@@ -208,20 +208,27 @@ test('POIs in sight at the start are discovered at turn 0', () => {
   assert.deepEqual(game.journal.entries, [{ turn: 0, ...game.log[0] }]);
 });
 
-test('a POI coming into sight is discovered once, logged, journalled, and interrupts', () => {
-  const { game, turns } = setup();
-  for (let q = 1; q <= 3; q++) {
-    const r = turns.perform(game, { type: 'move', to: hex(q, 0) });
-    assert.equal(r.interrupt, null, `step ${q}: nothing new`);
-  }
-  const r = turns.perform(game, { type: 'move', to: hex(4, 0) });
-  assert.deepEqual(r.events, [{ type: 'discovered', at: hex(7, 1), poi: 'camp', name: 'Cold hearth', from: hex(4, 0) }]);
+test('a POI coming into sight is discovered once, logged, journalled, and interrupts; a site is sighted first (W05)', () => {
+  const { game, world, turns } = setup();
+  world.setPoi(hex(9, 0), 'chest', 1, 'Half-buried chest');
+  assert.equal(turns.perform(game, { type: 'move', to: hex(1, 0) }).interrupt, null, 'step 1: nothing new');
+  // The camp is sighted from 6 hexes (W05), long before its hex is seen.
+  let r = turns.perform(game, { type: 'move', to: hex(2, 0) });
+  assert.deepEqual(r.events, [{ type: 'discovered', at: hex(7, 1), poi: 'camp', name: 'Cold hearth', from: hex(2, 0), sighted: true }]);
   assert.deepEqual(r.interrupt, { reason: 'discovery' });
-  assert.deepEqual(game.journal.entries.at(-1), { turn: 4, ...r.events[0] });
-  assert.equal(clockText.describeEvents(r.events), 'Discovered Cold hearth (abandoned camp) · 4 hexes east');
-  // Walking on past it, or back and forth, never discovers it again.
+  assert.deepEqual(game.journal.entries.at(-1), { turn: 2, ...r.events[0] });
+  assert.match(clockText.describeEvents(r.events), /^Sighted Cold hearth \(abandoned camp\) · 6 hexes east/);
+  assert.equal(game.memory.isSighted(hex(7, 1)), true);
+  assert.equal(game.memory.isKnown(hex(7, 1)), false);
+  for (const q of [3, 4]) assert.equal(turns.perform(game, { type: 'move', to: hex(q, 0) }).interrupt, null, `step ${q}: seeing its hex finds nothing new`);
+  assert.equal(game.memory.isKnown(hex(7, 1)), true);
+  // A chest is never sighted from afar: it is discovered when its hex is seen.
+  r = turns.perform(game, { type: 'move', to: hex(5, 0) });
+  assert.deepEqual(r.events, [{ type: 'discovered', at: hex(9, 0), poi: 'chest', name: 'Half-buried chest', from: hex(5, 0) }]);
+  assert.equal(clockText.describeEvents(r.events), 'Discovered Half-buried chest (chest) · 4 hexes east');
+  // Walking on past them, or back and forth, never discovers them again.
   const before = game.journal.entries.length;
-  for (const to of [hex(5, 0), hex(4, 0), hex(5, 0)]) assert.equal(turns.perform(game, { type: 'move', to }).interrupt, null);
+  for (const to of [hex(6, 0), hex(5, 0), hex(6, 0)]) assert.equal(turns.perform(game, { type: 'move', to }).interrupt, null);
   assert.equal(game.journal.entries.length, before);
 });
 
@@ -239,9 +246,10 @@ test('travel stops when a POI is sighted, and one tap resumes', () => {
   travel.start(path);
   while (timer.tick()) { /* */ }
   const e = events.at(-1);
-  assert.deepEqual([e.type, e.reason, e.done, hexKey(e.at)], ['interrupted', 'discovery', 4, '4,0']);
-  assert.equal(game.clock.turn, 4);
-  travel.start(path.slice(4));
+  // W05: the camp is sighted from 6 hexes, at the second step.
+  assert.deepEqual([e.type, e.reason, e.done, hexKey(e.at)], ['interrupted', 'discovery', 2, '2,0']);
+  assert.equal(game.clock.turn, 2);
+  travel.start(path.slice(2));
   while (timer.tick()) { /* */ }
   assert.equal(events.at(-1).type, 'arrived');
   assert.deepEqual(game.player.position, hex(6, 0));
@@ -278,13 +286,14 @@ test('opening a chest: one turn, the seeded find, opened for good', () => {
   assert.equal(snapshot(game), before);
 });
 
-test('ruins hold several searches, each with its own find', () => {
+test('ruins searched before they had events (W03) hold several searches, each with its own find', () => {
   const { game, world, turns } = setup();
   for (const to of [hex(1, 0), hex(2, 0)]) turns.perform(game, { type: 'move', to });
   const poi = world.poiAt(hex(3, 0));
+  game.changes.recordPoiUse(hex(3, 0), 1); // searched once, in a save from before W03
   const had = { ...game.player.inventory.items };
   const finds = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 1; i < 3; i++) {
     const r = turns.perform(game, { type: 'interact', at: hex(3, 0) });
     assert.equal(r.ok, true);
     assert.equal(r.events[0].use, i + 1);
@@ -296,7 +305,7 @@ test('ruins hold several searches, each with its own find', () => {
   const total = {};
   for (const f of finds) for (const [id, n] of Object.entries(f)) total[id] = (total[id] ?? 0) + n;
   for (const [id, n] of Object.entries(total)) assert.equal(countOf(game.player.inventory, id), (had[id] ?? 0) + n);
-  assert.equal(game.clock.turn, 5, 'two steps and three searches');
+  assert.equal(game.clock.turn, 4, 'two steps and two searches');
 });
 
 test('reading a shrine maps the land around it and discovers what is there', () => {
@@ -314,7 +323,7 @@ test('reading a shrine maps the land around it and discovers what is there', () 
   assert.equal(game.memory.isKnown(hex(11, 2)), false, 'the cave is beyond the shrine\'s reach');
   assert.equal(r.interrupt, null, 'knowledge, not sight: nothing to interrupt');
   assert.deepEqual(game.journal.entries.slice(-2).map((e) => [e.type, e.turn]), [['interacted', 1], ['discovered', 1]]);
-  assert.match(clockText.describeEvents(r.events), /^Read Wayshrine \(shrine\): the land around is revealed \(\d+ hexes mapped\) · Discovered Cold hearth \(abandoned camp\) · 8 hexes east$/, 'bearing from where you stand');
+  assert.match(clockText.describeEvents(r.events), /^Read Wayshrine \(shrine\): the land around is revealed \(\d+ hexes mapped\) · Discovered Cold hearth \(abandoned camp\) · 8 hexes east · Smoke rises from a camp\.$/, 'bearing from where you stand, and its hint (W05)');
   assert.equal(turns.perform(game, { type: 'interact', at: hex(0, 1) }).reason, 'spent');
 });
 
@@ -368,7 +377,7 @@ test('world changes: POI uses are counted per hex and validated on restore', () 
   c.recordPoiUse(hex(-4, 1));
   assert.equal(c.poiUsesTaken(hex(2, 3)), 3);
   assert.equal(c.poiUsedCount, 2);
-  assert.deepEqual(c.serialize(), { version: 2, gathered: [], pois: [[-4, 1, 1], [2, 3, 3]] });
+  assert.deepEqual(c.serialize(), { version: 3, gathered: [], pois: [[-4, 1, 1], [2, 3, 3]], events: [] });
   for (const bad of [{ version: 2, gathered: [], pois: [[1, 2, 0]] }, { version: 2, gathered: [], pois: [[1, 2, 1], [1, 2, 1]] }, { version: 2, gathered: [], pois: 'x' }]) {
     assert.equal(restoreWorldChanges(bad).ok, false, JSON.stringify(bad));
   }
@@ -404,8 +413,14 @@ test('POI text: names, states, outcomes, bearings and buttons', () => {
   assert.equal(P.poiName('ruins', 'Broken chapel'), 'Broken chapel (ruins)');
   assert.equal(P.poiName('camp', 'Abandoned camp'), 'Abandoned camp', 'no repeated type');
   const state = (type, uses, left, name = 'X') => ({ poi: { type, name, uses }, def: POI_TYPES[type], left });
-  assert.equal(P.describePoi(state('ruins', 3, 2, 'Sunken hall')), 'Sunken hall (ruins) · 2 searches left');
-  assert.equal(P.describePoi(state('ruins', 3, 1, 'Sunken hall')), 'Sunken hall (ruins) · 1 search left');
+  assert.equal(P.describePoi(state('ruins', 3, 2, 'Sunken hall')), 'Sunken hall (ruins) · 2 searches left · Broken walls on the skyline.');
+  assert.equal(P.describePoi(state('ruins', 3, 1, 'Sunken hall')), 'Sunken hall (ruins) · 1 search left · Broken walls on the skyline.');
+  // W05: a site's hint is its event's, when it has one; a used camp shows its cold hearth; a chest has none.
+  assert.equal(P.describePoi({ ...state('ruins', 3, 3, 'Sunken hall'), event: 'ruinsCellarStair' }), 'Sunken hall (ruins) · 3 searches left · A stair goes down into the dark.');
+  assert.equal(P.describePoi(state('camp', 1, 0, 'Abandoned camp')), 'Abandoned camp · searched · A cold hearth.');
+  assert.equal(P.siteHint('chest'), null);
+  assert.equal(P.describeDiscovered({ poi: 'ruins', name: 'Sunken hall', at: hex(0, -8), from: hex(0, 0), sighted: true, event: 'ruinsSentry' }),
+    'Sighted Sunken hall (ruins) · 8 hexes north-west · Something stands very still in the gateway.');
   assert.equal(P.describePoi(state('ruins', 3, 0, 'Sunken hall')), 'Sunken hall (ruins) · searched');
   assert.equal(P.describePoi(state('chest', 1, 1, 'Mossy strongbox')), 'Mossy strongbox (chest) · not yet opened');
   assert.equal(P.describePoi(state('chest', 1, 0, 'Mossy strongbox')), 'Mossy strongbox (chest) · opened');
@@ -458,7 +473,7 @@ test('the everwake start has a discovery in sight and POIs within a short walk',
   const game = createGame(w);
   assert.ok(game.journal.entries.length >= 1);
   assert.ok(new Set(w.pois.filter((p) => hexDistance(p, w.sanctuary) <= 12).map((p) => p.type)).size >= 3);
-  // Nothing about unmapped POIs leaks: every journal entry is on a known hex.
-  for (const e of game.journal.entries) assert.ok(game.memory.isKnown(e.at));
-  assert.equal(hexesInRange(w.sanctuary, 4).filter((h) => w.poiAt(h)).length, game.journal.entries.length);
+  // Nothing about unmapped POIs leaks: every journal entry is on a known hex, or a site sighted from afar (W05).
+  for (const e of game.journal.entries) assert.ok(game.memory.isKnown(e.at) || (game.memory.isSighted(e.at) && e.sighted), e.name);
+  assert.equal(hexesInRange(w.sanctuary, 4).filter((h) => w.poiAt(h)).length + game.memory.sightedHexes().length, game.journal.entries.length);
 });

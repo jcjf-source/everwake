@@ -1,0 +1,241 @@
+/**
+ * Browser check for the event panel (W02), on the debug preview
+ * (`?debug=event`, data/debugEvents.js), across the standard viewports:
+ *  - the scene opens with every option, the unmet one greyed with its need
+ *    and focusable, and the first open option focused;
+ *  - number keys take options (a greyed one only says what it needs);
+ *    arrow keys move focus; Escape doesn't leave a scene unanswered;
+ *  - a chain goes on to the follow-up; Enter, Escape and taps go on from
+ *    an outcome, and the panel closes when the scene ends;
+ *  - taps (touch on phones) take options; the panel fits the viewport
+ *    with no sideways scroll; no console errors;
+ *  - a real ruins scene (W03), from a game prepared in Node beside Inner or Mid
+ *    Wilds ruins: Search opens the scene of the event the site draws; a
+ *    reload resumes it; an option's outcome lists what it did, and the
+ *    readout tells it once the panel closes; a fight option's Continue is
+ *    "Fight" and opens the battle scene;
+ *  - a reward pick (W04) after an option that finds something: "Choose a
+ *    find" leads to its choices and Take nothing; a number key or a tap
+ *    takes one, and the outcome says what it gave.
+ *
+ * Usage: node tools/browser/check-events.mjs [--shots <dir>]
+ */
+import { startSession, VIEWPORTS } from './cdp.mjs';
+import { createWorld } from '../../src/world/world.js';
+import { createGame } from '../../src/core/game.js';
+import { serializeGame } from '../../src/systems/persistence.js';
+import { SAVE_KEY } from '../../src/systems/saveSlot.js';
+import { siteEventOf } from '../../src/systems/sites.js';
+import { sightRadiusOf } from '../../src/systems/expedition.js';
+import { EVENTS } from '../../src/data/events.js';
+import { tierOf } from '../../src/world/tiers.js';
+import { hexDistance, hexNeighbors } from '../../src/world/hex.js';
+
+const R = 40; // must match WORLD_RADIUS in src/main.js
+const world = createWorld('everwake', R);
+const fights = (o) => o.outcomes.some((x) => x.effects.some((e) => 'battle' in e));
+
+/**
+ * A new game standing beside Inner or Mid Wilds ruins (enemies near it gone), as a
+ * save: the first ruins whose event `want` accepts. `{ text, id }`.
+ */
+function ruinsSave(want) {
+  for (const poi of world.pois.filter((p) => p.type === 'ruins' && tierOf(world, p) !== 'deep')) {
+    const game = createGame(world);
+    const id = siteEventOf(game, poi);
+    if (!id || !want(EVENTS.byId[id])) continue;
+    const spot = hexNeighbors(poi).find((h) => world.isWalkable(h) && hexDistance(h, world.sanctuary) > 2);
+    if (!spot) continue;
+    for (const e of game.enemies.list) if (e.health > 0 && hexDistance(e.position, poi) <= 8) game.enemies.kill(e);
+    game.player.position = spot;
+    game.memory.observe(spot, sightRadiusOf(game));
+    return { text: JSON.stringify(serializeGame(game)), id };
+  }
+  return null;
+}
+
+const shotsAt = process.argv.indexOf('--shots');
+const shotsDir = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
+const s = await startSession({ serverPort: 8139 });
+const failures = [];
+const check = (ok, what) => { if (!ok) failures.push(what); };
+
+const KEYS = { Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38 };
+async function press(key) {
+  const code = KEYS[key] ?? key.charCodeAt(0);
+  const text = key === 'Enter' ? '\r' : key.length === 1 ? key : undefined;
+  await s.send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code: key.length === 1 ? `Digit${key}` : key, windowsVirtualKeyCode: code, text });
+  await s.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key.length === 1 ? `Digit${key}` : key, windowsVirtualKeyCode: code });
+  await s.frame();
+}
+
+const state = () => s.ev(`(() => {
+  const d = document.getElementById('event-dialog');
+  const opts = [...document.querySelectorAll('#event-options button[data-option]')];
+  const r = d.getBoundingClientRect();
+  return {
+    open: d.open, stage: d.dataset.stage, title: document.getElementById('event-title').textContent,
+    options: opts.map((b) => ({ label: b.getAttribute('aria-label'), greyed: b.getAttribute('aria-disabled') === 'true' })),
+    optionsHidden: document.getElementById('event-options').hidden,
+    focused: document.activeElement?.dataset?.option ?? document.activeElement?.id ?? null,
+    message: document.getElementById('event-message').textContent,
+    outcome: document.getElementById('event-outcome-text').textContent,
+    lines: [...document.querySelectorAll('#event-outcome-lines li')].map((li) => li.textContent),
+    next: document.getElementById('event-next').textContent,
+    fits: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5,
+    sideways: document.documentElement.scrollWidth > innerWidth || d.scrollWidth > d.clientWidth,
+  };
+})()`);
+
+async function tapSelector(sel, isTouch) {
+  const p = await s.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.scrollIntoView({ block: 'nearest' });
+    const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  await s.tap(p.x, p.y, isTouch);
+}
+
+try {
+  for (const vp of VIEWPORTS) {
+    const tag = (what) => `${vp.name}: ${what}`;
+    await s.setViewport(vp);
+    await s.send('Page.navigate', { url: `${s.appUrl}?seed=everwake&debug=event` });
+    await s.wait(1500);
+    await s.frame();
+    // After the first viewport the world is saved, so the start screen comes first and the
+    // preview waits for it to close.
+    if (await s.ev(`document.getElementById('event-dialog').open === false && !!document.querySelector('dialog[open]')`)) {
+      await s.ev(`document.getElementById('start-continue').click()`);
+      await s.frame();
+    }
+
+    let st = await state();
+    check(st.open && st.stage === 'choose', tag('panel opens on the scene'));
+    check(st.title === 'A wired corpse', tag(`scene title (${st.title})`));
+    check(st.options.length === 4, tag('four options'));
+    check(st.options[0]?.greyed && /Needs 1 hunting knife/.test(st.options[0].label), tag('unmet option greyed with its need'));
+    check(st.options.slice(1).every((o) => !o.greyed), tag('the other options open'));
+    check(st.focused === '1', tag(`first open option focused (${st.focused})`));
+    check(st.fits && !st.sideways, tag('panel fits, no sideways scroll'));
+    if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-scene.png`);
+
+    await press('ArrowUp');
+    check((await state()).focused === '0', tag('ArrowUp moves focus (greyed option is focusable)'));
+    await press('ArrowDown');
+    await press('ArrowDown');
+    check((await state()).focused === '2', tag('ArrowDown moves focus'));
+
+    await press('1');
+    st = await state();
+    check(st.stage === 'choose' && /^Needs 1 hunting knife/.test(st.message), tag(`greyed option only says its need (${st.message})`));
+    await press('Escape');
+    st = await state();
+    check(st.open && st.stage === 'choose', tag('Escape does not leave a scene'));
+
+    // Read the note (key 3): chains on.
+    await press('3');
+    st = await state();
+    check(st.stage === 'outcome' && /Ashford cache/.test(st.outcome), tag('number key takes an option'));
+    check(st.optionsHidden && st.next === 'Go on' && st.focused === 'event-next', tag('outcome shows Go on, focused'));
+    if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-outcome.png`);
+    await press('Enter');
+    st = await state();
+    check(st.open && st.stage === 'choose' && st.title === 'The back of the note', tag(`Enter goes on to the follow-up (${st.title})`));
+    check(st.options.length === 3 && st.options[0].greyed && /Needs Rope/.test(st.options[0].label), tag('follow-up: tool option greyed'));
+    check(st.fits && !st.sideways, tag('follow-up fits'));
+
+    // Tap the last option (touch on phones): the scene ends.
+    await tapSelector('#event-options button[data-option="2"]', vp.mobile);
+    st = await state();
+    check(st.stage === 'outcome' && st.next === 'Continue', tag('tap takes an option'));
+    check(st.lines.length === 1 && /lead/.test(st.lines[0]), tag(`outcome lists its effect (${st.lines})`));
+    if (vp.mobile) await tapSelector('#event-next', true);
+    else await press('Escape');
+    st = await state();
+    check(!st.open, tag(vp.mobile ? 'tapping Continue closes the panel' : 'Escape goes on and closes the panel'));
+  }
+
+  // A real ruins scene (W03), on the first desktop and the first phone viewport.
+  const calm = ruinsSave((d) => d.options.some((o) => !o.requires && !fights(o)));
+  const fight = ruinsSave((d) => d.options.some((o) => !o.requires && fights(o) && o.outcomes.length === 1));
+  check(calm && fight, 'this world has ruins with a calm scene and one with a fight');
+  async function openSaved(saved) {
+    await s.send('Page.navigate', { url: s.appUrl });
+    await s.wait(1200);
+    await s.ev(`localStorage.setItem(${JSON.stringify(SAVE_KEY)}, ${JSON.stringify(saved.text)})`);
+    await s.send('Page.navigate', { url: s.appUrl });
+    await s.wait(1200);
+    await s.ev(`document.getElementById('start-continue').click()`);
+    await s.frame();
+  }
+  const search = () => s.ev(`(() => { const b = [...document.querySelectorAll('#context-actions button')].find((x) => /^Search ruins/.test(x.textContent)); if (b) b.click(); return !!b; })()`);
+  const readout = () => s.ev(`document.getElementById('selection-readout').textContent`);
+  for (const vp of [VIEWPORTS.find((v) => !v.mobile), VIEWPORTS.find((v) => v.mobile)].filter(Boolean)) {
+    if (!calm || !fight) break;
+    const tag = (what) => `${vp.name} ruins: ${what}`;
+    await s.setViewport(vp);
+    await openSaved(calm);
+    const event = EVENTS.byId[calm.id];
+    check(await search(), tag('a Search ruins button'));
+    await s.frame();
+    let st = await state();
+    check(st.open && st.stage === 'choose' && st.title === event.title, tag(`Search opens the site's scene (${st.title})`));
+    check(st.options.length === event.options.length && st.fits && !st.sideways, tag('every option shown; the panel fits'));
+    // Reload mid-scene: it resumes.
+    await s.send('Page.navigate', { url: s.appUrl });
+    await s.wait(1200);
+    await s.ev(`document.getElementById('start-continue').click()`);
+    await s.frame();
+    st = await state();
+    check(st.open && st.title === event.title, tag('a reload resumes the scene'));
+    const index = event.options.findIndex((o) => !o.requires && !fights(o));
+    await tapSelector(`#event-options button[data-option="${index}"]`, vp.mobile);
+    st = await state();
+    check(st.stage === 'outcome' && st.outcome.length > 0, tag(`the option's outcome (${st.outcome})`));
+    if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-ruins.png`);
+    const followUp = /Go on/.test(st.next);
+    const picks = /Choose a find/.test(st.next);
+    await tapSelector('#event-next', vp.mobile);
+    st = await state();
+    if (picks) {
+      // W04: the pick, then what it gave.
+      check(st.open && st.stage === 'pick' && st.title === 'Choose one', tag(`Choose a find opens the pick (${st.stage} ${st.title})`));
+      check(st.options.length >= 4 && st.options.at(-1).label === 'Take nothing and go on', tag(`three choices and Take nothing (${st.options.length})`));
+      check(st.fits && !st.sideways && st.focused === '0', tag('the pick fits, its first choice focused'));
+      if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-pick.png`);
+      if (vp.mobile) await tapSelector('#event-options button[data-option="0"]', true);
+      else await press('1');
+      st = await state();
+      check(st.stage === 'outcome' && st.lines.length >= 1, tag(`the pick's outcome says what it gave (${st.lines})`));
+      await tapSelector('#event-next', vp.mobile);
+      st = await state();
+    }
+    if (!followUp) {
+      check(!st.open, tag('Continue closes the panel when the scene ends'));
+      const said = await readout();
+      check(picks ? said.length > 0 && !/^Welcome back/.test(said) : said.startsWith(event.options[index].label), tag(`the readout tells it (${said})`));
+      check(!(await search()), tag('the ruins are spent: no Search button'));
+    }
+
+    await openSaved(fight);
+    const fe = EVENTS.byId[fight.id];
+    await search();
+    await s.frame();
+    const fi = fe.options.findIndex((o) => !o.requires && fights(o) && o.outcomes.length === 1);
+    await tapSelector(`#event-options button[data-option="${fi}"]`, vp.mobile);
+    st = await state();
+    check(st.next === 'Fight', tag(`a fight's Continue says Fight (${st.next})`));
+    await tapSelector('#event-next', vp.mobile);
+    await s.frame();
+    const battle = await s.ev(`document.getElementById('battle-dialog').open`);
+    check(!(await state()).open && battle, tag('Fight closes the scene and opens the battle'));
+  }
+
+  const errors = s.logs.filter((l) => /^(EXC|error|LOG error)/.test(l));
+  check(errors.length === 0, `console errors: ${errors.join(' | ')}`);
+} finally {
+  await s.close();
+}
+
+if (failures.length) {
+  console.log(`FAIL (${failures.length})\n  ${failures.join('\n  ')}`);
+  process.exitCode = 1;
+} else console.log(`ok: event panel on ${VIEWPORTS.length} viewports, and a ruins scene on 2`);

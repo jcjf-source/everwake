@@ -24,6 +24,19 @@ export function placeLabel(h, terrain, sanctuary) {
 export const describePreview = (label, steps, cost) =>
   `Route to ${label} · ${plural(steps, 'step', 'steps')} · ${cost} · tap it again to travel`;
 
+/**
+ * The way towards a site sighted from afar (W05): "4 steps to the edge of
+ * your map nearest it · 9 stamina (you have 20) · tap it again to travel".
+ */
+export const describeTowards = (steps, cost) =>
+  `${plural(steps, 'step', 'steps')} to the edge of your map nearest it · ${cost} · tap it again to travel`;
+
+/** A sighted site with no mapped ground nearer it than where you stand (W05). */
+export const TOWARDS_HERE = 'you are as near as your map goes: walk on into the fog';
+
+/** A sighted site with mapped ground nearer it, but no mapped way there (W05). */
+export const TOWARDS_NO_WAY = 'no mapped way nearer it yet';
+
 export const describeImpassable = (label) => `${label} · impassable, no way through`;
 
 // Routes cross mapped hexes only, so "cut off" may also mean "not mapped yet".

@@ -22,6 +22,8 @@ import { fromBattleAction } from '../../src/systems/battleFlow.js';
 import { craft, craftView } from '../../src/systems/crafting.js';
 import { buyUpgrade, upgradeView } from '../../src/systems/progression.js';
 import { tierIndexOf } from '../../src/world/tiers.js';
+import { sceneEvent, scenePick } from '../../src/systems/sites.js';
+import { optionsOf, eventContextOf } from '../../src/systems/events.js';
 
 /**
  * The strategies (docs/gameplay/G15-playtest-tuning.md):
@@ -251,6 +253,30 @@ export function createExplorer(strategy) {
   }
 
   return { next, note, get turnedAt() { return turnedAt; }, get mode() { return mode; } };
+}
+
+// ---------------------------------------------------------------- site scenes (W03)
+
+/**
+ * The option the sim takes in a site's scene: the first it can take that
+ * isn't a gamble while health is under half, else the first it can take;
+ * in a reward pick (W04), a heal when under half health, else the first.
+ * (A stand-in until W14 tunes the sim for events: it plays them, it
+ * doesn't weigh them.)
+ */
+export function sceneChoice(game) {
+  // W04: a reward pick. A heal when under half health, else the first choice; never nothing.
+  const offer = scenePick(game);
+  if (offer) {
+    const low = game.player.health < 0.5 * game.player.maxHealth;
+    const heals = (c) => !!c.items && ['healingPotion', 'herbs'].some((id) => c.items[id] > 0);
+    const at = low ? offer.choices.findIndex(heals) : -1;
+    return { type: 'eventPick', choice: at >= 0 ? at : 0 };
+  }
+  const options = optionsOf(sceneEvent(game), eventContextOf(game)).filter((o) => o.available);
+  const low = game.player.health < 0.5 * game.player.maxHealth;
+  const pick = (low && options.find((o) => !o.risk)) || options[0];
+  return { type: 'eventChoose', option: pick.index };
 }
 
 // ---------------------------------------------------------------- battles

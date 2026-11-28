@@ -61,6 +61,25 @@ Task files are in `docs/gameplay/`; the design is `docs/EXPEDITION_DECK.md` as r
 - [ ] G15: Simulation and tuning pass (simulation, tuning and the arena fix done 2026-11-28; the manual playtest notes are still to come)
 **Exit criteria:** daily stamina pays for exploring and walked ground is cheaper. Every night raises the stakes. Fights play out in battle scenes, where charged cards are scarce and worth crafting. Distance from the sanctuary scales risk and reward. Several expeditions in one world feel like progress, whether they end in death or a return.
 
+## Exploration rework
+The design is `docs/EXPLORATION_REWORK.md` (approved 2026-11-28), and its §13 is the task list: each row there is the task's scope. It replaces stamina, fatigue, nights and threat with the Wake (W06), and POI find tables with events and reward picks (W03–W04). W01–W05 are a trial on ruins only, followed by a playtest gate before W06 starts. Do Task 14 after this work, or keep it to parts it doesn't touch.
+- [x] W01: Event engine (2026-11-28)
+- [x] W02: Event panel (2026-11-28)
+- [x] W03: Ruins events (2026-11-28)
+- [x] W04: Reward picks and relics (2026-11-28)
+- [x] W05: Sighting and hints (2026-11-28)
+- [ ] Playtest gate (after W05)
+- [ ] W06: The Wake
+- [ ] W07: Travel events and auto-walk
+- [ ] W08: Events for every site type
+- [ ] W09: Waystones and the hold
+- [ ] W10: The Hound
+- [ ] W11: Anomalies and probing
+- [ ] W12: Leads, lore and remains
+- [ ] W13: Research and tools
+- [ ] W14: Simulation and tuning
+**Exit criteria:** arriving at a site means choosing between options with different costs and risks. Rewards are picked, and relics change how a run plays. The Wake gives every expedition a rising arc and forces a return. Research opens new parts of the world.
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md`, `ROADMAP.md`, and the selected task file.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.

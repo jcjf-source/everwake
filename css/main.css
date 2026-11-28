@@ -608,6 +608,7 @@ html, body {
 .pack-row__detail { font-size: 0.75rem; color: var(--fog); overflow-wrap: anywhere; }
 .pack-row__note { flex: none; font-size: 0.72rem; color: var(--fog); }
 .pack-row--empty { color: var(--fog); font-size: 0.85rem; }
+.pack-row--slotted .pack-row__name { color: var(--gold); }
 .pack-row[data-resource] .pack-row__name::before {
   content: "";
   display: inline-block;
@@ -672,6 +673,70 @@ html, body {
 @media (max-height: 500px) {
   .camp-dialog .world-dialog__form { padding: 0.6rem 0.9rem 0.7rem; }
   .camp-dialog .report-rows { grid-template-columns: max-content 1fr max-content 1fr; }
+}
+
+/* The event panel (W02): a site's scene, its options (greyed with what they
+   need when they can't be taken) and the outcome. One scroll, the dialog's. */
+.event-dialog { width: min(calc(100vw - 2rem), 30rem); overflow-y: auto; overscroll-behavior: contain; }
+.event-dialog__text { margin: 0 0 0.9rem; font-size: 0.95rem; line-height: 1.45; color: var(--parchment); }
+.event-options { display: flex; flex-direction: column; gap: 0.45rem; margin: 0 0 0.5rem; padding: 0; list-style: none; }
+.event-options[hidden], .event-outcome[hidden], .event-outcome__lines[hidden] { display: none; }
+.event-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.55rem 0.7rem;
+  font: inherit;
+  text-align: left;
+  color: var(--parchment);
+  background: rgba(15, 22, 20, 0.75);
+  border: 1px solid rgba(194, 163, 90, 0.55);
+  border-radius: 5px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.event-option:hover { border-color: var(--gold); }
+.event-option:active { background: rgba(194, 163, 90, 0.2); }
+.event-option:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.event-option__key {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--gold);
+  border-radius: 3px;
+}
+.event-option__body { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; overflow-wrap: anywhere; }
+.event-option__label { font-size: 0.92rem; }
+.event-option__risk { font-size: 0.8rem; font-style: italic; color: #e6c48a; }
+.event-option__need { font-size: 0.8rem; color: var(--fog); }
+/* Can't be taken yet: greyed, but still focusable and readable. */
+.event-option[aria-disabled="true"] { color: var(--fog); border-color: rgba(154, 167, 160, 0.3); border-style: dashed; cursor: default; }
+.event-option[aria-disabled="true"]:hover { border-color: rgba(154, 167, 160, 0.5); }
+.event-option[aria-disabled="true"]:active { background: rgba(15, 22, 20, 0.75); }
+.event-option[aria-disabled="true"] .event-option__key { color: var(--fog); background: rgba(154, 167, 160, 0.2); }
+/* W04: a reward pick. A choice's detail reads plainly (not as a risk); Take nothing is quieter. */
+.event-option--pick .event-option__risk { font-style: normal; color: var(--fog); }
+.event-option--skip { justify-content: center; color: var(--fog); border-style: dashed; }
+.event-option--skip .event-option__label { font-size: 0.85rem; }
+.event-outcome { padding-left: 0.7rem; border-left: 2px solid var(--gold); }
+.event-outcome__lines { margin: 0 0 0.9rem; padding-left: 1.1rem; font-size: 0.86rem; color: var(--parchment); }
+.event-outcome__lines li + li { margin-top: 0.2rem; }
+.event-outcome .hud-button { min-width: 8rem; }
+@media (max-height: 500px) {
+  .event-dialog .world-dialog__form { padding: 0.6rem 0.9rem 0.7rem; }
+  .event-dialog h2 { margin-bottom: 0.3rem; }
+  .event-dialog__text { margin-bottom: 0.5rem; }
+  .event-options { display: grid; grid-template-columns: 1fr 1fr; }
+  .event-option { min-height: 44px; padding: 0.4rem 0.6rem; }
 }
 
 /* Saving and loading (Task 13). */

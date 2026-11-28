@@ -29,10 +29,12 @@
  *  - **return**: the `return` action, taken on sanctuary ground (the ward)
  *    once the expedition has taken at least one turn. The pack is kept: the
  *    next expedition sets out with it, topped up with the starting kit's
- *    basics (`resupply`), and so is the battle pouch (G11), charges and all;
+ *    basics (`resupply`), and so are the battle pouch (G11), charges and
+ *    all, and the relics (W04), slotted as they were;
  *  - **defeat**: health reaches 0 (systems/combat.js carries the player
- *    home). Everything carried and worn is lost, and the pouch with it; the
- *    next expedition sets out with the basic starting kit and an empty pouch.
+ *    home). Everything carried and worn is lost, and the pouch and the relics
+ *    with it; the next expedition sets out with the basic starting kit, an
+ *    empty pouch and no relics. Which relics are known stays (progress).
  * Either way the expedition is finished: its report goes into
  * `game.progress.history`, its insight is added to the balance
  * (systems/progression.js), and actions are refused (`noExpedition`) until
@@ -55,10 +57,11 @@ import { effectsOf } from '../data/upgrades.js';
 import { SLOTS } from '../data/items.js';
 import { createInventory, addItem, countOf, equip, equippedIn } from './inventory.js';
 import { inSanctuaryWard } from './enemies.js';
-import { discoverIn } from './pois.js';
+import { discoverIn, sightIn } from './pois.js';
 import { insightFor } from './progression.js';
 import { tierIndexOf, tierDef } from '../world/tiers.js';
 import { clearPouch } from './pouch.js';
+import { clearRelics } from './relics.js';
 import { maxStaminaOf } from './stamina.js';
 
 /** The player's sight radius: the base plus Cartographer. */
@@ -161,6 +164,8 @@ export function recordTurn(game, { action, events, stamina = 0 }) {
         addBundle(t.found, e.found);
         break;
       case 'enemyDefeated': add(t.defeated, e.enemy, 1); addBundle(t.found, e.loot); break;
+      // W03: what a site's scene gave.
+      case 'eventResolved': case 'eventContinued': case 'rewardPicked': addBundle(t.found, e.found); break;
       case 'defeated': t.farthest = Math.max(t.farthest, hexDistance(e.at, home)); ending = e; break;
       case 'returned': ending = e; break;
       case 'tierEntered': t.deepest = Math.max(t.deepest ?? 0, e.index); break;
@@ -193,6 +198,7 @@ export function finishExpedition(game, e) {
   if (outcome === 'defeated') {
     game.player.inventory = createInventory();
     clearPouch(game); // G11: the pouch is lost with the pack
+    clearRelics(game); // W04: and so are the relics, slotted or not
   }
   game.expedition.status = 'ended';
   // G09: the wild settles. Threat is back to 0, no dawn is pending, and the night's extra enemies are gone.
@@ -248,11 +254,15 @@ export function beginExpedition(game) {
   const inventory = kept ? resupply(game.player.inventory) : createInventory(STARTING_KIT);
   // The pouch as it is now: a defeat emptied it (finishExpedition), and crafting at the sanctuary (G13) may have added to it.
   const pouch = game.player.pouch ?? [];
-  game.player = createPlayer(game.world.sanctuary, { maxHealth: maxHealthOf(game), inventory, pouch });
+  // W04: the relics as they are now (a defeat lost them), slotted as they were.
+  const relics = game.player.relics ?? [];
+  game.player = createPlayer(game.world.sanctuary, { maxHealth: maxHealthOf(game), inventory, pouch, relics });
   game.enemies.reset();
   game.battle = null;
-  const found = discoverIn(game, game.memory.observe(game.player.position, sightRadiusOf(game)).newly);
+  const newly = game.memory.observe(game.player.position, sightRadiusOf(game)).newly;
   game.expedition = createExpedition(game, number);
+  // W05: discovered after the expedition begins, so a site's event is drawn for this expedition.
+  const found = [...discoverIn(game, newly), ...sightIn(game)];
   // G13: the cards crafted at the sanctuary since the last ending go into this expedition's report.
   game.expedition.tally.crafted = { ...(game.progress.prepared ?? {}) };
   game.progress.prepared = {};

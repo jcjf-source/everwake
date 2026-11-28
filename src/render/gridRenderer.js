@@ -22,7 +22,7 @@ import { drawStepRim, drawRoute, drawNoWayMarker, drawPlayer } from './entityArt
 import { FOG, canSee } from '../world/mapMemory.js';
 import { drawFogEdge } from './fogArt.js';
 import { drawResourceNodes, drawGatherTargets, NODE_MIN_SIZE } from './resourceArt.js';
-import { drawPois, drawInteractTargets, POI_MIN_SIZE } from './poiArt.js';
+import { drawPois, drawSightedPois, drawInteractTargets, POI_MIN_SIZE } from './poiArt.js';
 import { drawEnemies } from './enemyArt.js';
 
 /** The distance tier rings on the Map dialog (G10): a faint warm outline. */
@@ -97,6 +97,8 @@ function traceHex(ctx, cx, cy, size) {
  *   resource node state at a hex (gathering.js nodeState), asked only for
  *   mapped hexes; `gatherable`: nodes in reach now (ringed). `poiAt` and
  *   `usable`: the same for points of interest (systems/pois.js poiState).
+ *   `sighted` (W05): POI states of sites sighted from afar whose hex is not
+ *   mapped, drawn as silhouettes over the fog.
  *   `enemies`: enemies to draw (the caller passes only those in sight).
  */
 export function drawGrid(ctx, frame) {
@@ -174,6 +176,11 @@ export function drawGrid(ctx, frame) {
       ctx.fill();
     }
     drawFogEdge(ctx, view, cells, fog.stateAt);
+  }
+
+  // W05: sites sighted from afar, pinned in the fog over unknown ground.
+  if (frame.sighted?.length && size >= POI_MIN_SIZE) {
+    drawSightedPois(ctx, view, frame.sighted.filter((p) => isOnScreen(view, p.at, width, height)));
   }
 
   if (frame.walked) drawWalkedDebug(ctx, view, known.filter(frame.walked));

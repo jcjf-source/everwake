@@ -206,12 +206,12 @@ test('a fight with an empty pouch plays exactly as before', () => {
 test('restoring a battle refuses charged instances that do not fit', () => {
   const b = battleWith({ player: { cards: { slash: 2 }, pouch: [{ id: 'whirlwind', charges: 2 }] } });
   const good = b.serialize();
-  assert.equal(good.version, 3);
+  assert.equal(good.version, 4);
   const without = (pile) => good[pile].filter((x) => x !== 0);
   const where = good.hand.includes(0) ? 'hand' : 'draw';
   const cases = [
     [{ ...good, charged: [{ id: 'slash', charges: 1 }] }, /unknown charged card/],
-    [{ ...good, charged: [{ id: 'whirlwind', charges: 3 }] }, /impossible charges/],
+    [{ ...good, charged: [{ id: 'whirlwind', charges: 4 }] }, /impossible charges/],
     [{ ...good, charged: undefined }, /must be a list/],
     [{ ...good, [where]: without(where) }, /not where they should be/],
     [{ ...good, discard: [0] }, /not where they should be/],
@@ -275,7 +275,7 @@ test('the pouch: capacity counts cards, charges stay in range, unknown cards are
   assert.equal(pouchCapacityOf(game), 2);
   assert.equal(checkAddCard(game, 'slash').reason, 'notCharged');
   assert.equal(checkAddCard(game, 'dragonFire').reason, 'notCharged');
-  assert.equal(checkAddCard(game, 'whirlwind', 3).reason, 'badCharges');
+  assert.equal(checkAddCard(game, 'whirlwind', 4).reason, 'badCharges');
   assert.equal(checkAddCard(game, 'whirlwind', 0).reason, 'badCharges');
   assert.deepEqual(addCard(game, 'whirlwind'), { ok: true, card: { id: 'whirlwind', charges: 2 } });
   addCard(game, 'fireFlask');
@@ -284,7 +284,7 @@ test('the pouch: capacity counts cards, charges stay in range, unknown cards are
   assert.deepEqual(pouchList(game), [{ id: 'whirlwind', charges: 2 }, { id: 'fireFlask', charges: 1 }]);
   // After a battle: charges written back, clamped; spent cards leave.
   assert.deepEqual(applyBattleCharges(game, [5, 0]), ['fireFlask']);
-  assert.deepEqual(pouchList(game), [{ id: 'whirlwind', charges: 2 }], 'never above its maximum');
+  assert.deepEqual(pouchList(game), [{ id: 'whirlwind', charges: 3 }], 'never above its cap (one more than new, for an Ember Tooth)');
   assert.throws(() => applyBattleCharges(game, [1, 1]), /does not match/);
   // The debug pouch: the debug cards, full, up to capacity.
   const g = createGame(realWorld);
@@ -293,7 +293,7 @@ test('the pouch: capacity counts cards, charges stay in range, unknown cards are
   assert.equal(pouchProblem([]), null);
   assert.match(pouchProblem({}), /list/);
   assert.match(pouchProblem([{ id: 'slash', charges: 1 }]), /unknown card/);
-  assert.match(pouchProblem([{ id: 'whirlwind', charges: 3 }]), /impossible charges/);
+  assert.match(pouchProblem([{ id: 'whirlwind', charges: 4 }]), /impossible charges/);
   assert.match(pouchProblem([{ id: 'whirlwind', charges: 1, extra: 1 }]), /\{ id, charges \}/);
   assert.match(pouchProblem(Array(4).fill({ id: 'whirlwind', charges: 1 }), 3), /more than 3/);
   assert.equal(pouchProblem(Array(4).fill({ id: 'whirlwind', charges: 1 })), null, 'by default: the most any save may hold, every Bandolier level');
@@ -401,7 +401,7 @@ test('saves: mid-battle with charged instances, and between fights; corrupted po
   const { game: g } = battleGame([{ id: 'whirlwind', charges: 2 }]);
   const base = JSON.stringify(saveGame(g, { savedAt: 'x' }));
   assert.equal(JSON.parse(base).version, SAVE_VERSION);
-  assert.equal(SAVE_VERSION, 10);
+  assert.equal(SAVE_VERSION, 12);
   const rejects = (mutate, re) => {
     const d = JSON.parse(base);
     mutate(d);
@@ -411,7 +411,7 @@ test('saves: mid-battle with charged instances, and between fights; corrupted po
   };
   rejects((d) => { d.player.pouch = [{ id: 'slash', charges: 1 }]; }, /unknown card/);
   rejects((d) => { d.player.pouch = [{ id: 'ghostBlade', charges: 1 }]; }, /unknown card/);
-  rejects((d) => { d.player.pouch[0].charges = 3; }, /impossible charges/);
+  rejects((d) => { d.player.pouch[0].charges = 4; }, /impossible charges/);
   rejects((d) => { d.player.pouch[0].charges = 0; }, /impossible charges/);
   rejects((d) => { d.player.pouch = Array(3).fill({ id: 'whirlwind', charges: 2 }); }, /more than 2/);
   rejects((d) => { delete d.player.pouch; }, /pouch must be a list/);

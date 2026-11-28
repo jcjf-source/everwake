@@ -24,6 +24,8 @@
  * Since G08 fights are battle scenes: while one runs (`game.battle`) only
  * the battle actions are accepted (`inBattle` otherwise), and Task 10's
  * on-map Attack, Defend and Flee are gone.
+ * Since W03 a site's scene (`game.scene`, systems/sites.js) likewise
+ * accepts only `eventChoose` (and, W04, `eventPick`; `inScene` otherwise).
  * `validateAction` refuses an action the pool cannot pay for (`noStride`),
  * after the action's own checks, so other reasons come first.
  */
@@ -38,6 +40,8 @@ import { checkReturn, returnHome, tierEnteredEvent } from '../systems/expedition
 import { checkStamina } from '../systems/stamina.js';
 import { checkCamp, makeCamp, checkNightfall } from '../systems/night.js';
 import { checkDropCard, dropCard } from '../systems/pouch.js';
+import { checkChoose, chooseOption, checkPick, pickReward } from '../systems/sites.js';
+import { checkSlotRelic, slotRelic } from '../systems/relics.js';
 
 /** @typedef {{ q: number, r: number }} Hex */
 
@@ -177,6 +181,43 @@ export const ACTIONS = Object.freeze({
     apply: (game, action) => ({ events: dropCard(game, action.index) }),
   }),
   /**
+   * Take option `option` of the scene in front of the player (W03,
+   * systems/sites.js): `{ type: 'eventChoose', option }`. Not a turn
+   * (cost 0): no time passes, no stamina, nothing reacts; it is still
+   * logged and saved. While a scene is up it is the only action accepted
+   * (`inScene` otherwise), unless the scene started a battle.
+   */
+  eventChoose: Object.freeze({
+    cost: 0,
+    scene: true,
+    validate: (game, action) => checkChoose(game, action.option),
+    apply: (game, action) => ({ events: chooseOption(game, action.option) }),
+  }),
+  /**
+   * Take choice `choice` of the reward pick in front of the player (W04,
+   * systems/sites.js), or nothing (`choice: null`):
+   * `{ type: 'eventPick', choice }`. Like eventChoose: not a turn, and
+   * while a pick is up it is the scene's only action.
+   */
+  eventPick: Object.freeze({
+    cost: 0,
+    scene: true,
+    validate: (game, action) => checkPick(game, action.choice),
+    apply: (game, action) => ({ events: pickReward(game, action.choice) }),
+  }),
+  /**
+   * Slot (`slotted: true`) or unslot (`false`) the relic at `index` of
+   * those carried (W04, systems/relics.js; the Pack dialog):
+   * `{ type: 'slotRelic', index, relic, slotted }` (`relic`: its id, so a
+   * stale button cannot move another). Not a turn (cost 0), like dropping a
+   * card; refused in a battle or a scene like any other action.
+   */
+  slotRelic: Object.freeze({
+    cost: 0,
+    validate: (game, action) => checkSlotRelic(game, action.index, action.relic, action.slotted),
+    apply: (game, action) => ({ events: slotRelic(game, action.index, action.slotted) }),
+  }),
+  /**
    * Stay put and let a turn pass: `{ type: 'wait' }`. Refused at nightfall
    * (`nightfall`): when not enough stamina is left for any action, make camp.
    */
@@ -203,6 +244,8 @@ export function validateAction(game, action) {
   if (game.expedition && game.expedition.status !== 'active') return { ok: false, reason: 'noExpedition' };
   // While a battle is running (G08) only battle actions are taken.
   if (game.battle && !def.battle) return { ok: false, reason: 'inBattle' };
+  // While a site's scene is up (W03) only its options are taken.
+  if (!game.battle && game.scene && !def.scene) return { ok: false, reason: 'inScene' };
   const v = def.validate(game, action);
   if (!v.ok) return { ok: false, reason: v.reason };
   const s = checkStamina(game, action);

@@ -6,8 +6,16 @@
  * (the turn pipeline passes each step's newly seen hexes to `discoverIn`)
  * or by knowledge (a shrine maps the land around it). A `discovered` event
  * goes to the log and the journal, and sighting one interrupts travel.
- * Being discovered is therefore "its hex is mapped"; there is no separate
- * flag to keep in step.
+ * Being discovered is therefore "its hex is mapped", or (W05) "it has been
+ * sighted from afar" (systems/sighting.js: map memory pins it), whichever
+ * came first; `sightIn` discovers what the player can sight from where
+ * they stand (`discovered` with `sighted: true`), and `discoverIn` skips a
+ * site already sighted, so each is discovered once.
+ *
+ * W05: when a site that holds events (systems/sites.js) is discovered, its
+ * event is drawn and recorded then (`noteSiteEvent`), so its hint can be
+ * shown before the player gets there; the `discovered` event names it
+ * (`event: id`).
  *
  * Interaction: one `interact` action (src/core/actions.js), one turn, from
  * the POI's hex or a neighbour (INTERACT_REACH, as for gathering). Each use
@@ -20,6 +28,11 @@
  * shrine may also teach a blueprint. Which blueprint depends on those
  * already known, so it is picked when learned, by a seeded hash.
  *
+ * Since W03 a site with an event (systems/sites.js: the ruins of the Inner
+ * and Mid Wilds) opens its scene instead of rolling a find: the use spends
+ * the site, and the `interacted` event names the event (`event: id`) and
+ * finds nothing itself. What the scene gives comes with its choices.
+ *
  * Simulation only (no DOM).
  */
 import { POI_TYPES } from '../data/pois.js';
@@ -30,6 +43,8 @@ import { addItem } from './inventory.js';
 import { tierOf, tierIndexOf } from '../world/tiers.js';
 import { findCard } from './pouch.js';
 import { pickBlueprint, learnBlueprint } from './blueprints.js';
+import { siteEventOf, openScene, noteSiteEvent } from './sites.js';
+import { siteInSight } from './sighting.js';
 
 /** Hexes away from a POI that the player may use it from. */
 export const INTERACT_REACH = 1;
@@ -49,13 +64,27 @@ export function poiState(game, h) {
   const poi = game.world.poiAt ? game.world.poiAt(h) : null;
   if (!poi) return null;
   const used = game.changes.poiUsesTaken(h);
-  return { at: { q: poi.q, r: poi.r }, poi, def: POI_TYPES[poi.type], used, left: Math.max(0, poi.uses - used) };
+  // W05: the event recorded for it (its hint is shown before it is used), or null.
+  const event = game.changes.siteEvent(h)?.id ?? null;
+  return { at: { q: poi.q, r: poi.r }, poi, def: POI_TYPES[poi.type], used, left: Math.max(0, poi.uses - used), event };
+}
+
+/** The `discovered` event for `poi`, drawing its site event first (W05). */
+function discovered(game, p, sighted) {
+  const from = game.player.position;
+  const event = noteSiteEvent(game, p);
+  return {
+    type: 'discovered', at: { q: p.q, r: p.r }, poi: p.type, name: p.name, from: { q: from.q, r: from.r },
+    ...(sighted ? { sighted: true } : {}), ...(event ? { event } : {}),
+  };
 }
 
 /**
  * `discovered` events for the POIs on `hexes` (hexes that just became
- * known), nearest to the player first. Pure apart from reading state.
- * @returns {Array<{ type: 'discovered', at: Hex, poi: string, name: string, from: Hex }>}
+ * known), nearest to the player first, but not for sites already sighted
+ * (W05: they were discovered then). Draws the event of each site with
+ * events (see the header).
+ * @returns {Array<{ type: 'discovered', at: Hex, poi: string, name: string, from: Hex, event?: string }>}
  */
 export function discoverIn(game, hexes) {
   if (!game.world.poiAt || hexes.length === 0) return [];
@@ -63,10 +92,23 @@ export function discoverIn(game, hexes) {
   const found = [];
   for (const h of hexes) {
     const poi = game.world.poiAt(h);
-    if (poi) found.push(poi);
+    if (poi && !game.memory.isSighted?.(h)) found.push(poi);
   }
   found.sort((a, b) => hexDistance(a, from) - hexDistance(b, from) || a.r - b.r || a.q - b.q);
-  return found.map((p) => ({ type: 'discovered', at: { q: p.q, r: p.r }, poi: p.type, name: p.name, from: { q: from.q, r: from.r } }));
+  return found.map((p) => discovered(game, p, false));
+}
+
+/**
+ * Sight the sites the player can see from afar now (W05,
+ * systems/sighting.js): each is pinned in map memory and discovered
+ * (`discovered` with `sighted: true`), nearest first.
+ */
+export function sightIn(game) {
+  if (!game.memory.markSighted) return [];
+  return siteInSight(game).map((p) => {
+    game.memory.markSighted(p);
+    return discovered(game, p, true);
+  });
 }
 
 /**
@@ -98,6 +140,12 @@ export function checkInteract(game, at) {
  */
 export function interactWith(game, at) {
   const { poi, def, used } = poiState(game, at);
+  // W03: a site with an event opens its scene (systems/sites.js), which spends it.
+  const scene = def.effect === 'finds' ? siteEventOf(game, poi) : null;
+  if (scene) {
+    openScene(game, poi, scene);
+    return [{ type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left: 0, found: {}, event: scene }];
+  }
   game.changes.recordPoiUse(at, 1);
   const left = poiState(game, at).left;
   const event = { type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left };

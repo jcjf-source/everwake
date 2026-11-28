@@ -1,0 +1,243 @@
+/**
+ * Text for the event panel (W02; design: docs/EXPLORATION_REWORK.md §6):
+ * the scene, each option as a button (greyed with what it needs when it
+ * can't be taken), and the outcome. Pure; unit tested.
+ *
+ * Since W03 events happen in the game (systems/sites.js), and an outcome
+ * is told from what its effects actually did (`applied`, describeApplied)
+ * rather than as written.
+ *
+ * Since W04 a reward is a pick of 1 of 3 (`pickView`), and relics have
+ * names (ui/relicText.js).
+ *
+ * Ids of things that don't exist yet (tools, knowledge) are shown by a
+ * readable form of their id ("filterMask" → "Filter mask") until the tasks
+ * that add them (W11–W13) give them names.
+ */
+import { itemNoun, describeBundle, effectText } from './itemText.js';
+import { battleCardDef } from '../data/battleCards.js';
+import { ENEMY_TYPES } from '../data/enemies.js';
+import { relicDef } from '../data/relics.js';
+import { describeUses } from './pouchText.js';
+import { ITEMS } from '../data/items.js';
+
+const ITEM_KIND = Object.fromEntries(Object.values(ITEMS).map((d) => [d.id, d.kind]));
+import { catchText } from './relicText.js';
+
+/** "filterMask" → "Filter mask". */
+export function idName(id) {
+  const words = String(id).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+  return words[0].toUpperCase() + words.slice(1);
+}
+
+/**
+ * One unmet need (systems/events.js missingFor) in words:
+ * "Rope", "2 wood (you have 1)", "12 health (you have 8)".
+ */
+export function describeNeed(m) {
+  switch (m.kind) {
+    case 'items': return `${m.need} ${itemNoun(m.id, m.need)} (you have ${m.have})`;
+    case 'minHealth': return `${m.need} health (you have ${m.have})`;
+    case 'relic': return relicDef(m.id)?.name ?? idName(m.id);
+    default: return idName(m.id);
+  }
+}
+
+/** What an option still needs, as one line: "Needs Rope and 2 wood (you have 1)", or null. */
+export function describeNeeds(missing) {
+  if (!missing.length) return null;
+  const parts = missing.map(describeNeed);
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+  return `Needs ${list}`;
+}
+
+/**
+ * The option buttons (systems/events.js optionsOf), in order:
+ * `{ index, key, text, risk, need, enabled, label }`. `key` is the number
+ * key that takes it (1–4); `need` is set only for an option that can't be
+ * taken; `label` is the button's accessible name.
+ */
+export function optionButtons(options) {
+  return options.map((o) => {
+    const need = o.available ? null : describeNeeds(o.missing);
+    const label = [`${o.index + 1}. ${o.label}`, o.risk, need].filter(Boolean).join('. ');
+    return { index: o.index, key: o.index + 1, text: o.label, risk: o.risk, need, enabled: o.available, label };
+  });
+}
+
+/** The scene: `{ title, text, options }` (options from optionButtons). */
+export function sceneView(event, options) {
+  return { title: event.title, text: event.text, options: optionButtons(options) };
+}
+
+/** Why an option was refused (systems/events.js resolveOption), for the panel's message line. */
+export function describeRefused(result) {
+  if (result.reason === 'unmet') return `${describeNeeds(result.missing)}.`;
+  return 'That isn’t something you can do here.';
+}
+
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const itemKind = (id) => ITEM_KIND[id] ?? null;
+
+/** describeBundle, with rations read as one ration each ("1 ration"), as ui/campText.js does. */
+const bundleText = (bundle) => describeBundle(bundle).replace(/(^|\D)1 rations\b/, '$11 ration');
+
+const signed = (n) => (n > 0 ? `+${n}` : `−${-n}`);
+
+/**
+ * One effect as the outcome lists it, or null for one that says nothing on
+ * its own (`chain`: the scene goes on). These describe the effect as
+ * written; the task that applies it may report what actually happened
+ * instead (a heal capped at full health, say).
+ */
+export function describeEffect(effect) {
+  const [kind, v] = Object.entries(effect)[0];
+  switch (kind) {
+    case 'items': {
+      const gained = Object.fromEntries(Object.entries(v).filter(([, n]) => n > 0));
+      const lost = Object.fromEntries(Object.entries(v).filter(([, n]) => n < 0).map(([id, n]) => [id, -n]));
+      return [bundleText(gained) && `Found: ${bundleText(gained)}`, bundleText(lost) && `Lost: ${bundleText(lost)}`]
+        .filter(Boolean).join(' · ') || null;
+    }
+    case 'heal': return `${signed(v)} health`;
+    case 'damage': return `${signed(-v)} health`;
+    case 'wake': return `${signed(v)} Wake`;
+    case 'reward': return 'A find to choose from';
+    case 'battle': return `A fight: ${v.enemies.map((id) => ENEMY_TYPES[id]?.name ?? idName(id)).join(', ')}`;
+    case 'card': return `Card: ${battleCardDef(v)?.name ?? idName(v)}`;
+    case 'blueprint': return 'A blueprint';
+    case 'relic': return `Relic: ${relicDef(v)?.name ?? idName(v)}`;
+    case 'lead': return 'A lead, noted in your journal';
+    case 'lore': return 'Lore, noted in your journal';
+    case 'study': return `You learn how the ${idName(v).toLowerCase()} works`;
+    case 'reveal': return 'The land around is mapped';
+    case 'spawn': return `Something stirs nearby: ${ENEMY_TYPES[v]?.name.toLowerCase() ?? idName(v).toLowerCase()}`;
+    default: return null; // chain
+  }
+}
+
+/** Text for an outcome with none of its own. */
+export const QUIET_OUTCOME = 'You move on.';
+
+/**
+ * The outcome (systems/events.js resolveOption result):
+ * `{ text, lines, next }`. `lines` say what it did (from `lines` if the
+ * caller passes what actually happened, else from the effects as written);
+ * `next` is the Continue button: "Fight" when a battle starts (`fight`),
+ * "Go on" when the scene chains on.
+ */
+export function outcomeView(result, lines = null, { fight = false, pick = false } = {}) {
+  const said = lines ?? result.effects.map(describeEffect).filter(Boolean);
+  let next = { text: 'Continue', label: 'Continue: leave this place' };
+  if (fight) next = { text: 'Fight', label: 'Fight: the battle begins' };
+  else if (pick) next = { text: 'Choose a find', label: 'Choose a find: pick one of what you found' };
+  else if (result.chain) next = { text: 'Go on', label: 'Go on: the scene continues' };
+  return { text: result.text ?? QUIET_OUTCOME, lines: said, next };
+}
+
+const cardName = (id) => battleCardDef(id)?.name ?? idName(id);
+const cardLine = (a) => `Card: ${cardName(a.card)}${a.left ? ' (left behind: your pouch is full)' : ''}`;
+const blueprintLine = (id) => (id ? `Blueprint: ${cardName(id)}` : 'A blueprint, but there is nothing left here you don’t know');
+const relicName = (id) => relicDef(id)?.name ?? idName(id);
+const relicLine = (a) => {
+  if (a.slotted === null) return `The ${relicName(a.relic)}, but you carry one already`;
+  return `Relic: ${relicName(a.relic)}${a.slotted ? ' (slotted)' : ' (carried: both slots are taken)'}`;
+};
+
+/**
+ * What one effect did in the game (systems/sites.js `applied`), as a line,
+ * or null when there is nothing to say (a fight with no room for it).
+ */
+export function describeApplied(a) {
+  switch (a.kind) {
+    case 'items': return describeEffect({ items: a.items });
+    case 'heal': return a.amount > 0 ? `${signed(a.amount)} health` : 'You are already at full health';
+    case 'damage': return `${signed(-a.amount)} health`;
+    case 'reward': return null; // the pick that follows says what it offers
+    case 'card': return cardLine(a);
+    case 'blueprint': return blueprintLine(a.blueprint);
+    case 'relic': return relicLine(a);
+    case 'reveal': return a.mapped > 0 ? `The land around is mapped (${a.mapped} ${a.mapped === 1 ? 'hex' : 'hexes'})` : 'The land around is already on your map';
+    case 'spawn': return a.at ? describeEffect({ spawn: a.enemy }) : null;
+    case 'battle': return a.enemies.length ? describeEffect({ battle: { enemies: a.enemies } }) : null;
+    default: return null;
+  }
+}
+
+/** The outcome panel's lines for what an outcome did. */
+export const appliedLines = (applied) => applied.map(describeApplied).filter(Boolean);
+
+/** Effects whose own events tell them in the readout (`cardFound`, `blueprintLearned`, `battleStarted`, `relicFound`). */
+const toldElsewhere = (a) => a.kind === 'card' || a.kind === 'battle' || (a.kind === 'relic' && a.slotted !== null) || (a.kind === 'blueprint' && a.blueprint);
+
+/**
+ * The readout for a scene's events (systems/sites.js), or null for any
+ * other event: `eventResolved` names the option taken and what it did;
+ * `eventContinued` what the rest of it did after a battle won;
+ * `eventAbandoned` that the rest was lost.
+ */
+export function describeSceneEvent(e) {
+  const lines = (applied) => applied.filter((a) => !toldElsewhere(a)).map(describeApplied).filter(Boolean);
+  switch (e.type) {
+    case 'eventResolved': return [e.label, ...lines(e.applied)].join(' · ');
+    case 'eventContinued': return lines(e.applied).join(' · ');
+    case 'rewardPicked': return [e.picked ? null : 'You take nothing', ...lines(e.applied)].filter(Boolean).join(' · ');
+    case 'eventAbandoned': return e.outcome === 'fled' ? 'You got away, and left the rest behind' : '';
+    default: return null;
+  }
+}
+
+// ---------------------------------------------------------------- reward picks (W04)
+
+/** What each pool's pick says above its choices. */
+export const POOL_TEXT = Object.freeze({
+  satchel: 'Inside, a few things worth carrying. You can take one.',
+  cache: 'A cache, packed by someone who meant to come back. You can take one thing.',
+  reliquary: 'Old things, set aside with care. You can take one.',
+  materials: 'Good materials, more than you can carry. You can take one bundle.',
+});
+
+/**
+ * One choice of a pick (systems/rewards.js) as a button:
+ * `{ text, detail }`. `ctx` says what the player knows and carries:
+ * `{ known(relicId) → bool, charges(cardId) → n, pouchFull: bool }`.
+ */
+export function choiceText(c, ctx) {
+  if (c.items) {
+    const ids = Object.keys(c.items);
+    // What each thing in it does: +12 health, +3 attack; materials say nothing.
+    const said = ids.filter((id) => itemKind(id) !== 'material').map((id) => `${itemNoun(id)} ${effectText(id)}`);
+    return { text: cap(bundleText(c.items)), detail: said.length ? cap(said.join(' · ')) : null };
+  }
+  if (c.card) {
+    const def = battleCardDef(c.card);
+    const uses = describeUses(ctx.charges(c.card));
+    return { text: `${def?.name ?? idName(c.card)} · ${uses}`, detail: `${def?.about ?? ''}${ctx.pouchFull ? ' Your pouch is full: you would leave it.' : ''}`.trim() };
+  }
+  const d = relicDef(c.relic);
+  return { text: `Relic: ${d?.name ?? idName(c.relic)}`, detail: `${d.upside} Catch: ${catchText(c.relic, ctx.known(c.relic))}` };
+}
+
+/**
+ * The pick in front of the player: `{ title, text, choices, skip }`.
+ * `choices`: `[{ index, key, text, detail, label }]` (`key` the number key
+ * that takes it); `skip` the button that takes nothing.
+ */
+export function pickView(pick, ctx) {
+  const choices = pick.choices.map((c, index) => {
+    const t = choiceText(c, ctx);
+    return { index, key: index + 1, text: t.text, detail: t.detail, label: [`${index + 1}. ${t.text}`, t.detail].filter(Boolean).join('. ') };
+  });
+  return {
+    title: 'Choose one',
+    text: POOL_TEXT[pick.pool] ?? 'You can take one.',
+    choices,
+    skip: { text: 'Take nothing', label: 'Take nothing and go on' },
+  };
+}
+
+/** What a pick taken did, as the outcome panel's lines (`rewardPicked.applied`). */
+export function pickedLines(e) {
+  if (!e.picked) return ['You take nothing.', ...appliedLines(e.applied)];
+  return appliedLines(e.applied).map((line, i) => (i === 0 && e.applied[0].kind === 'items' ? line.replace(/^Found: /, 'Taken: ') : line));
+}

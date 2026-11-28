@@ -395,7 +395,7 @@ test('corrupted saves are refused with a clear reason', () => {
   // The pouch fits its capacity, with charges in range.
   refuses(midDay, (d) => { d.player.pouch.push({ id: 'smokeBomb', charges: 1 }); }, /more than 4 cards/);
   refuses(midDay, (d) => { d.progress.upgrades.bandolier = 1; }, /more than 3 cards/);
-  refuses(midDay, (d) => { d.player.pouch[0].charges = 3; }, /impossible charges/);
+  refuses(midDay, (d) => { d.player.pouch[0].charges = 4; }, /impossible charges/);
   refuses(midDay, (d) => { d.player.pouch[0].charges = 0; }, /impossible charges/);
   // Between expeditions: no battle, no pending dawn, threat and fatigue 0, no transient enemy.
   refuses(returned, (d) => { d.expedition.fatigue = 4; }, /threat and fatigue must be 0 between expeditions/);

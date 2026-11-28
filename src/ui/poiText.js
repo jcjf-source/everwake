@@ -10,6 +10,7 @@ import { hexDistance, hexToPixel } from '../world/hex.js';
 import { coordText } from './hud.js';
 import { DIRECTION_ARROWS, DIRECTION_NAMES } from './gatherText.js';
 import { cardPlural } from './craftText.js';
+import { EVENTS } from '../data/events.js';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
@@ -36,10 +37,40 @@ function stateText(s) {
 }
 
 /**
- * "Fallen watchtower (ruins) · 2 searches left".
- * @param {{ poi: { type: string, name: string, uses: number }, def: object, left: number }} s POI state (systems/pois.js)
+ * What a site looks like from afar when it holds no event of its own
+ * (W05; design §4): one line per type. A chest is never seen from afar.
  */
-export const describePoi = (s) => `${poiName(s.poi.type, s.poi.name)} · ${stateText(s)}`;
+export const TYPE_HINTS = Object.freeze({
+  ruins: 'Broken walls on the skyline.',
+  camp: 'Smoke rises from a camp.',
+  shrine: 'A pale stone.',
+  cave: 'A dark mouth in the rock.',
+});
+
+/** A visited camp's hearth has gone cold. */
+export const COLD_HEARTH = 'A cold hearth.';
+
+/**
+ * A site's hint (W05): the line from its event (data/events.js `hint`),
+ * true but incomplete, or its type's line (TYPE_HINTS), or null (a chest,
+ * or a site spent: a used camp shows its cold hearth). `event` is the event
+ * recorded for it, if any; `used` whether it has been used up.
+ */
+export function siteHint(type, { event = null, used = false } = {}) {
+  if (used) return type === 'camp' ? COLD_HEARTH : null;
+  const hint = event && Object.hasOwn(EVENTS.byId, event) ? EVENTS.byId[event].hint : null;
+  return hint ?? TYPE_HINTS[type] ?? null;
+}
+
+/** The hint of a POI state (systems/pois.js poiState: `event`, `left`). */
+const hintOf = (s) => siteHint(s.poi.type, { event: s.event ?? null, used: s.left <= 0 });
+
+/**
+ * "Fallen watchtower (ruins) · 2 searches left · A stair goes down into the
+ * dark." (W05: with its hint, when it has one).
+ * @param {{ poi: { type: string, name: string, uses: number }, def: object, left: number, event?: string | null }} s POI state (systems/pois.js)
+ */
+export const describePoi = (s) => [`${poiName(s.poi.type, s.poi.name)}`, stateText(s), hintOf(s)].filter(Boolean).join(' · ');
 
 /** Suffix for a readout about a hex: "" or " · <poi>". */
 export const poiNote = (s) => (s ? ` · ${describePoi(s)}` : '');
@@ -62,8 +93,24 @@ export function bearing(from, to) {
 /** "3 stone, 1 herbs, 1 healing potion" in item order. */
 export const describeFound = (found) => describeBundle(found);
 
-/** Readout for a `discovered` event: "Discovered Fallen watchtower (ruins) · 3 hexes north-east". */
-export const describeDiscovered = (e) => `Discovered ${poiName(e.poi, e.name)} · ${bearing(e.from, e.at)}`;
+/**
+ * Readout for a `discovered` event: "Discovered Fallen watchtower (ruins) ·
+ * 3 hexes north-east"; a site sighted from afar (W05): "Sighted …", and
+ * either way its hint, when it has one.
+ */
+export function describeDiscovered(e) {
+  const hint = siteHint(e.poi, { event: e.event ?? null });
+  return [`${e.sighted ? 'Sighted' : 'Discovered'} ${poiName(e.poi, e.name)}`, bearing(e.from, e.at), hint].filter(Boolean).join(' · ');
+}
+
+/**
+ * Readout for a sighted site the ground to which is not on the map yet
+ * (W05): "Sighted Broken chapel (ruins) · A stair goes down into the dark."
+ * then the way towards it (or why there is none).
+ */
+export function describeSightedSite(s, way) {
+  return [`Sighted ${poiName(s.poi.type, s.poi.name)}`, hintOf(s), way].filter(Boolean).join(' · ');
+}
 
 /** Readout for an `interacted` event. */
 export function describeInteracted(e) {
@@ -76,6 +123,8 @@ export function describeInteracted(e) {
       : 'the land around is already on your map';
     return `${verbed} ${name}: ${what}`;
   }
+  // W03: a site with an event opens its scene; what it gives is told by the scene.
+  if (e.event) return `${verbed} ${name}: ${EVENTS.byId[e.event]?.title ?? 'something happened here'}`;
   const rest = e.left > 0 ? ` · ${plural(e.left, ...(USE_NOUNS[def.verb] ?? ['use', 'uses']))} left` : '';
   const found = describeFound(e.found);
   if (found) return `${verbed} ${name}: found ${found}${rest}`;
@@ -111,7 +160,7 @@ export const journalWhen = (turn) => { const t = timeOf(turn); return `Day ${t.d
 
 /** A journal entry's line (no bearing: the journal is read from anywhere). */
 export function journalText(e) {
-  if (e.type === 'discovered') return `Discovered ${poiName(e.poi, e.name)} at ${coordText(e.at)}`;
+  if (e.type === 'discovered') return `${e.sighted ? 'Sighted' : 'Discovered'} ${poiName(e.poi, e.name)} at ${coordText(e.at)}`;
   if (e.type === 'blueprintLearned') return `Learned to make ${cardPlural(e.blueprint)} at ${poiName(e.poi, e.name)}, ${coordText(e.at)}`;
   return describeInteracted(e);
 }

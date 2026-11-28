@@ -331,17 +331,27 @@ test('walked ground: seeing is not walking; only known map hexes can be walked',
   assert.equal(m.knownCount, hexesInRange(ORIGIN, 3).length + 7);
 });
 
-test('walked ground: version 2 round trip; version 1 is refused (G14); malformed walked data rejected', () => {
+test('walked ground and sighted sites: version 3 round trip; version 2 loads; version 1 is refused (G14); malformed data rejected', () => {
   const R = 40;
   const m = createMapMemory(R);
   for (const at of [hex(0, 0), hex(3, -1), hex(-20, 10), hex(40, -40)]) { m.observe(at); m.markWalked(at); }
   m.markWalked(hex(1, 0));
+  assert.equal(m.markSighted(hex(9, 0)), true);
+  assert.equal(m.markSighted(hex(9, 0)), false, 'once');
+  m.markSighted(hex(-8, 2));
+  assert.equal(m.isSighted(hex(9, 0)), true);
+  assert.equal(m.isKnown(hex(9, 0)), false, 'a sighted hex stays unknown');
   const saved = JSON.parse(JSON.stringify(m.serialize()));
-  assert.equal(saved.version, 2);
+  assert.equal(saved.version, 3);
+  assert.deepEqual(saved.sighted, [[9, 0], [-8, 2]]);
   assert.ok(saved.walked.length < 900, `compact: ${saved.walked.length} chars`);
   const back = restoreMapMemory(saved, R);
   assert.ok(back.ok, back.error);
-  assert.equal(back.version, 2);
+  assert.equal(back.version, 3);
+  assert.deepEqual(back.memory.sightedHexes(), m.sightedHexes());
+  const v2 = restoreMapMemory({ version: 2, radius: R, known: saved.known, walked: saved.walked }, R);
+  assert.ok(v2.ok, v2.error);
+  assert.deepEqual(v2.memory.sightedHexes(), []);
   assert.deepEqual(back.memory.walkedHexes(), m.walkedHexes());
   assert.equal(back.memory.walkedCount(), 5);
   assert.deepEqual(back.memory.knownHexes(), m.knownHexes());
@@ -356,7 +366,10 @@ test('walked ground: version 2 round trip; version 1 is refused (G14); malformed
   reject({ ...saved, walked: undefined }, /walked ground/);
   reject({ ...saved, walked: '###' }, /walked ground is not valid base64/);
   reject({ ...saved, walked: 'AAAA' }, /walked ground has the wrong length/);
-  reject({ ...saved, version: 3 }, /unsupported/);
+  reject({ ...saved, version: 4 }, /unsupported/);
+  reject({ ...saved, sighted: [[9, 0], [9, 0]] }, /twice/);
+  reject({ ...saved, sighted: [[99, 0]] }, /on the map/);
+  reject({ ...saved, sighted: 'x' }, /must be a list/);
   // A walked hex that is not known.
   const ghost = createMapMemory(R);
   ghost.observe(hex(0, 0), 0);

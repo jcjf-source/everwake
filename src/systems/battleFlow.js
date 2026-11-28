@@ -42,8 +42,22 @@
  *  - a night ambush (G09, systems/night.js) left the night's dawn pending:
  *    after a win or a flee, dawn breaks now (systems/dawn.js breakDawn),
  *    with the same `dawn` event an undisturbed night gives;
+ *  - a battle a site's scene started (W03, systems/sites.js): won, the
+ *    scene's outcome goes on; fled or lost, the scene ends;
  *  - a defeat then runs the usual defeat (systems/combat.js `defeat`): the
  *    expedition ends, the pack is lost, and the sanctuary screen opens.
+ *
+ * **Relics** (W04, systems/relics.js): a battle is fought under the rules
+ * of the relics slotted when it starts (`battleRulesOf`: Weeping Stone's no
+ * fleeing, Thornknot's thorns and halved heals; systems/battle.js). A
+ * Hollow Coin brings one more enemy, of the first one's type, to the first
+ * battle of each expedition (`enemySpawned`, before `battleStarted`). After
+ * a battle won or fled, a Weeping Stone heals and an Ember Tooth hurts
+ * (never below 1 health): `relicHealth { rule, amount, health }` events. A
+ * catch that applies makes its relic known (`relicRevealed`): the Hollow
+ * Coin's extra enemy and the Weeping Stone's no fleeing at the start, the
+ * Ember Tooth's hurt at the end, and the Thornknot's halved heal when a
+ * herb or a potion is used.
  *
  * Saving: the battle's own save form is kept in the game save (README
  * decision 12); `battleFitProblem` checks a restored battle against the
@@ -61,6 +75,10 @@ import { breakDawn } from './dawn.js';
 import { createConditionReaction, defeat, playerStats } from './combat.js';
 import { addItems, removeItem } from './inventory.js';
 import { applyBattleCharges, findCard } from './pouch.js';
+import { continueScene } from './sites.js';
+import { relicRule, noteRule } from './relics.js';
+import { freeNeighbour, addTransient } from './dawn.js';
+import { hashInts } from '../core/rng.js';
 
 /** Hunting enemies this close to the player join a battle that starts (hex distance). */
 export const BATTLE_JOIN_RANGE = 2;
@@ -79,14 +97,41 @@ export function battleEnemiesFor(game, engaged) {
     && (ids.has(e.id) || (e.mode === 'hunting' && hexDistance(e.position, p) <= BATTLE_JOIN_RANGE)));
 }
 
+/** The rules of a battle starting now, from the relics slotted (W04; systems/battle.js NO_RULES for their shape). */
+export function battleRulesOf(game) {
+  return { noFlee: relicRule(game, 'noFlee'), thorns: relicRule(game, 'thorns'), halfHeal: relicRule(game, 'halfHeal') };
+}
+
+/** Is a battle starting now the first of this expedition? (none won or fled yet; a defeat ends the expedition) */
+const isFirstBattle = (game) => {
+  const t = game.expedition?.tally;
+  return !!t && (t.battlesWon ?? 0) + (t.battlesFled ?? 0) === 0;
+};
+
 /**
  * Start a battle with `engaged` (the enemy reaction calls this). Sets
- * `game.battle`; returns the `battleStarted` event.
+ * `game.battle`; returns the `battleStarted` event, after an
+ * `enemySpawned` one for a Hollow Coin's extra enemy and before any
+ * `relicRevealed` (W04, see the header).
  */
 export function startBattle(game, engaged) {
-  const foes = battleEnemiesFor(game, engaged);
+  const before = [];
+  const after = [];
+  let joined = engaged;
+  if (relicRule(game, 'firstBattleExtraEnemy') && isFirstBattle(game) && engaged.length) {
+    const p = game.player.position;
+    const h = freeNeighbour(game, p, hashInts(seedOf(game), p.q, p.r, game.clock.turn));
+    if (h) {
+      const extra = addTransient(game, engaged[0].type, h, 'hunting');
+      before.push({ type: 'enemySpawned', id: extra.id, enemy: extra.type, at: copy(h), transient: true, pair: false, relic: 'hollowCoin' });
+      after.push(...noteRule(game, 'firstBattleExtraEnemy'));
+      joined = [...engaged, extra];
+    }
+  }
+  const foes = battleEnemiesFor(game, joined);
   for (const e of foes) e.mode = 'hunting';
   const at = copy(game.player.position);
+  const rules = battleRulesOf(game);
   game.battle = createBattle({
     seedNumber: seedOf(game),
     arena: game.world,
@@ -96,8 +141,10 @@ export function startBattle(game, engaged) {
       id: e.id, type: e.type, position: copy(e.position), health: e.health, home: copy(e.home),
       maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), charge: chargeOf(game, e),
     })),
+    rules,
   });
-  return [{ type: 'battleStarted', at, ids: foes.map((e) => e.id), enemies: foes.map((e) => e.type), hand: game.battle.hand() }];
+  if (rules.noFlee) after.push(...noteRule(game, 'noFlee'));
+  return [...before, { type: 'battleStarted', at, ids: foes.map((e) => e.id), enemies: foes.map((e) => e.type), hand: game.battle.hand() }, ...after];
 }
 
 /** The reactions the game registers, in order: the enemies (starting battles), then the player's condition. */
@@ -154,6 +201,8 @@ export function applyBattleAction(game, action) {
   if (!r.ok) throw new Error(`a checked battle action was refused (${r.reason})`);
   const events = [...r.events];
   game.player.health = b.player().health;
+  // W04: a Thornknot's halved heal is its catch showing itself.
+  if (r.events.some((e) => e.type === 'battleUsed' && e.halved)) events.push(...noteRule(game, 'halfHeal'));
   for (const [id, n] of Object.entries(b.used())) {
     const more = n - (usedBefore[id] ?? 0);
     if (more > 0) removeItem(game.player.inventory, id, more);
@@ -200,6 +249,23 @@ export function endBattle(game, turnEvents = []) {
     }
   }
   events.push({ type: 'battleEnded', outcome, at, loot, chargesUsed });
+  // W04: relics that act after a fight (won or fled): a Weeping Stone heals, an Ember Tooth hurts (never below 1).
+  if (outcome === 'won' || outcome === 'fled') {
+    const p = game.player;
+    const heal = Math.min(relicRule(game, 'healAfterBattle'), p.maxHealth - p.health);
+    if (relicRule(game, 'healAfterBattle') > 0) {
+      p.health += heal;
+      events.push({ type: 'relicHealth', rule: 'healAfterBattle', amount: heal, health: p.health, maxHealth: p.maxHealth });
+    }
+    const hurt = Math.min(relicRule(game, 'hurtAfterBattle'), p.health - 1);
+    if (relicRule(game, 'hurtAfterBattle') > 0) {
+      p.health -= hurt;
+      events.push({ type: 'relicHealth', rule: 'hurtAfterBattle', amount: -hurt, health: p.health, maxHealth: p.maxHealth });
+      events.push(...noteRule(game, 'hurtAfterBattle'));
+    }
+  }
+  // W03: a battle a site's scene started; won, the scene goes on (systems/sites.js).
+  if (game.scene) events.push(...continueScene(game, outcome));
   const pending = game.expedition?.dawnPending;
   if (pending && outcome !== 'defeated') {
     game.expedition.dawnPending = null;
@@ -240,6 +306,8 @@ export function battleFitProblem(battle, game, { strength = true } = {}) {
   if (!samePack(bp.pack, battlePackFor(game.player.inventory))) return 'the battle pack does not match the pack';
   const pouch = game.player.pouch ?? [];
   const charged = battle.charged();
+  // W04: the rules it is fought under are the slotted relics' (they can't change during a battle).
+  if (JSON.stringify(battle.rules()) !== JSON.stringify(battleRulesOf(game))) return 'the battle\'s rules do not match the relics slotted';
   if (charged.length !== pouch.length || charged.some((c, i) => c.id !== pouch[i].id || c.charges > pouch[i].charges)) {
     return 'the battle\'s charged cards do not match the pouch';
   }

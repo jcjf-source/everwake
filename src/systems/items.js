@@ -15,6 +15,7 @@ import { CONSUMABLE_IDS, ITEMS, SLOTS, itemDef, slotOf } from '../data/items.js'
 import { countOf, equip, equippedIn, removeItem, unequip } from './inventory.js';
 import { playerStats } from './combat.js';
 import { pouchCapacityOf, pouchList } from './pouch.js';
+import { relicRule, noteRule, relicList, relicSlotsOf, checkSlotRelic, isRelicKnown } from './relics.js';
 
 // ---------------------------------------------------------------- use
 
@@ -30,13 +31,30 @@ export function checkUse(game, item) {
   return { ok: true };
 }
 
-/** Use one `item` (validated): heal by its amount, up to the maximum. */
+/**
+ * What `item` heals now: its amount, or half of it (rounded up) under a
+ * slotted Thornknot (W04, relic rule `halfHeal`).
+ */
+export function healOf(game, item) {
+  const heal = ITEMS[item].heal;
+  return relicRule(game, 'halfHeal').includes(item) ? Math.ceil(heal / 2) : heal;
+}
+
+/**
+ * Use one `item` (validated): heal by its amount (healOf), up to the
+ * maximum. A heal halved by a relic says so (`halved`), and shows that
+ * relic's catch (a `relicRevealed` event follows, W04).
+ */
 export function useItem(game, item) {
   const p = game.player;
   removeItem(p.inventory, item, 1);
-  const healed = Math.min(ITEMS[item].heal, p.maxHealth - p.health);
+  const halved = relicRule(game, 'halfHeal').includes(item);
+  const healed = Math.min(healOf(game, item), p.maxHealth - p.health);
   p.health += healed;
-  return [{ type: 'used', item, healed, health: p.health, maxHealth: p.maxHealth, left: countOf(p.inventory, item) }];
+  return [
+    { type: 'used', item, healed, health: p.health, maxHealth: p.maxHealth, left: countOf(p.inventory, item), ...(halved ? { halved: true } : {}) },
+    ...(halved ? noteRule(game, 'halfHeal') : []),
+  ];
 }
 
 /** Consumables the player could use now: `[{ item, def, count, heal }]` (none at full health). */
@@ -44,7 +62,7 @@ export function useOptions(game) {
   const p = game.player;
   if (p.health >= p.maxHealth) return [];
   return CONSUMABLE_IDS.filter((id) => countOf(p.inventory, id) > 0).map((id) => ({
-    item: id, def: ITEMS[id], count: countOf(p.inventory, id), heal: Math.min(ITEMS[id].heal, p.maxHealth - p.health),
+    item: id, def: ITEMS[id], count: countOf(p.inventory, id), heal: Math.min(healOf(game, id), p.maxHealth - p.health),
   }));
 }
 
@@ -120,6 +138,13 @@ export function inventoryView(game) {
     : game.battle ? { ok: false, reason: 'inBattle' } : { ok: true };
   return {
     stats: { attack, defense, health: p.health, maxHealth: p.maxHealth }, slots, items,
+    // W04: relics carried, whether each can be slotted or unslotted now, and whether its catch is known.
+    relics: relicList(game).map((r, index) => ({
+      index, id: r.id, slotted: r.slotted, known: isRelicKnown(game, r.id),
+      check: game.expedition && game.expedition.status !== 'active' ? { ok: false, reason: 'noExpedition' }
+        : game.battle ? { ok: false, reason: 'inBattle' } : checkSlotRelic(game, index, r.id, !r.slotted),
+    })),
+    relicSlots: relicSlotsOf(game),
     pouch: pouchList(game), pouchCapacity: pouchCapacityOf(game), drop,
   };
 }

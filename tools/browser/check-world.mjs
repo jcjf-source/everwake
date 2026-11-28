@@ -70,14 +70,14 @@ const T = await imp('src/ui/travelText.js');
 const K = await imp('src/ui/clockText.js');
 const G = await imp('src/ui/gatherText.js');
 const { nodeState, gatherOptions, planApproach } = await imp('src/systems/gathering.js');
-const { createWorldChanges } = await imp('src/world/worldChanges.js');
+const { createWorldChanges, restoreWorldChanges } = await imp('src/world/worldChanges.js');
 const { createInventory, addItem } = await imp('src/systems/inventory.js');
 const { STARTING_KIT } = await imp('src/entities/player.js');
 const { inventoryView } = await imp('src/systems/items.js');
 const IT = await imp('src/ui/itemText.js');
 const { NODE_KINDS } = await imp('src/data/resources.js');
 const P = await imp('src/ui/poiText.js');
-const { poiState, interactOptions, discoverIn } = await imp('src/systems/pois.js');
+const { poiState, interactOptions, discoverIn, sightIn } = await imp('src/systems/pois.js');
 const { rollFind } = await imp('src/world/poiPlacement.js');
 const { POI_TYPES } = await imp('src/data/pois.js');
 const { checkNightfall, campPreview, dayClockOf } = await imp('src/systems/night.js');
@@ -224,9 +224,20 @@ let inv = null;
 /** The world the mirrors belong to (the page's current seed). */
 let curWorld = null;
 const resetMemory = (world) => {
-  curWorld = world; mem = createMapMemory(R); mem.observe(world.sanctuary, SIGHT_RADIUS); mem.markWalked(world.sanctuary);
-  chg = createWorldChanges(); inv = createInventory(STARTING_KIT);
+  // W05: a new game's map memory and world changes, from a real new game: the start's sights
+  // (sites seen from afar are pinned) and the events drawn for the sites discovered there.
+  const start = createGame(world);
+  curWorld = world; mem = start.memory; chg = start.changes; inv = createInventory(STARTING_KIT);
   tierMirror = 0; mirrorKilled = new Set();
+};
+/**
+ * The page's discoveries when the player stands on `h` having just seen
+ * `newly`: places on those hexes, then sites sighted from afar (W05), as the
+ * turn pipeline finds them. Changes `memory` (pins) and `changes` (events drawn).
+ */
+const discoverAt = (world, h, newly, memory = mem, changes = chg) => {
+  const g = { world, player: { position: h }, memory, changes, expedition: { number: 1, status: 'active' }, progress: {} };
+  return [...discoverIn(g, newly), ...sightIn(g)];
 };
 /**
  * The player stood on each of these hexes, in order. Returns the POI
@@ -236,7 +247,7 @@ const walked = (hexes) => {
   let found = [];
   for (const h of hexes) {
     const seen = mem.observe(h, SIGHT_RADIUS).newly;
-    found = discoverIn({ world: curWorld, player: { position: h } }, seen);
+    found = discoverAt(curWorld, h, seen);
     mem.markWalked(h); // walked ground (G01): routes are planned by stamina, cheaper there
     tierMirror = Math.max(tierMirror, tierIndexOf(curWorld, h));
   }
@@ -258,12 +269,14 @@ const tierEventAt = (world, h) => {
 /** Would walking `path` discover a POI (and so be interrupted)? Leaves the mirror untouched. */
 function discoversAlong(world, path) {
   const copy = restoreMapMemory(mem.serialize(), R).memory;
-  return path.some((h) => copy.observe(h, SIGHT_RADIUS).newly.some((x) => world.poiAt(x)));
+  const changes = restoreWorldChanges(chg.serialize()).changes;
+  return path.some((h) => discoverAt(world, h, copy.observe(h, SIGHT_RADIUS).newly, copy, changes).length > 0);
 }
 /** POI discoveries a single step to `h` would make (for expected readouts), without walking it. */
 function peekDiscoveries(world, h) {
   const copy = restoreMapMemory(mem.serialize(), R).memory;
-  return discoverIn({ world, player: { position: h } }, copy.observe(h, SIGHT_RADIUS).newly);
+  const changes = restoreWorldChanges(chg.serialize()).changes;
+  return discoverAt(world, h, copy.observe(h, SIGHT_RADIUS).newly, copy, changes);
 }
 
 const terrainOf = (world, h) => { const t = world.tileAt(h); return t ? TERRAIN[t.terrain] : null; };
@@ -417,7 +430,8 @@ async function verifyMovement(world, w, h, isTouch) {
   /** A deterministic reachable destination on screen, a few steps away. */
   // Landscape phones (README decision 13) leave little map between the stamina
   // bar and the top HUD: if nothing fits the usual margin, targets may sit nearer the edges.
-  const pickTarget = (from, avoid = []) => pickWithin(from, avoid, 0.25) ?? (h <= 500 ? pickWithin(from, avoid, 0.15) : null);
+  // W05: sites sighted from afar make more routes interrupt, so portrait phones may need the wider margin too.
+  const pickTarget = (from, avoid = []) => pickWithin(from, avoid, 0.25) ?? (h <= 500 || w <= 500 ? pickWithin(from, avoid, 0.15) : null);
   const pickWithin = (from, avoid, f) => {
     for (const hh of hexesInRange(from, 8)) {
       if (hexDistance(hh, from) < 3 || !inner(hh, f) || avoid.some((a) => hexDistance(a, hh) < 3)) continue;
@@ -557,7 +571,8 @@ async function verifyMovement(world, w, h, isTouch) {
     // Fog: only a mapped hex can be explained. Walk toward the nearest hex
     // of the wanted kind (known to the check, not the player) until it is mapped.
     const explore = async (what) => {
-      for (let leg = 0; leg < 8; leg++) {
+      const tried = new Set(); // legs never head back to a hex already walked to (no oscillating)
+      for (let leg = 0; leg < 30; leg++) { // W05: sightings send legs further round
         st = await playerState();
         const found = hexesInRange(st.pos, 40).filter((hh) => wld.has(hh) && knows(hh) && hexDistance(hh, st.pos) > 1 && isKind[what](hh));
         if (found.length) return found.sort((x, y) => hexDistance(x, st.pos) - hexDistance(y, st.pos))[0];
@@ -565,11 +580,12 @@ async function verifyMovement(world, w, h, isTouch) {
         if (!goal) return null;
         await recentre();
         const tappable = (hh) => { const p = screenOf(hh); return !nearHud(p) && p.x > 4 && p.y > 4 && p.x < w - 4 && p.y < h - 4; };
-        const step = mem.knownHexes().filter((hh) => reach.has(hexKey(hh)) && tappable(hh))
+        const step = mem.knownHexes().filter((hh) => reach.has(hexKey(hh)) && tappable(hh) && !tried.has(hexKey(hh)))
           .sort((x, y) => hexDistance(x, goal) - hexDistance(y, goal))
           .map((hh) => ({ hh, r: planRoute(wld, st.pos, hh, routeOpts(wld)) }))
           .find((x) => x.r.status === 'ok' && x.r.path.length >= 2 && quietPath(wld, x.r.path));
         if (!step) { fail(`exploring toward ${what}: no tappable mapped hex to walk to`); return null; }
+        tried.add(hexKey(step.hh));
         await tapHex(step.hh);
         await tapHex(step.hh);
         const trip = await watchTravel(st.pos);
@@ -1177,7 +1193,8 @@ async function verifyPois(world, w, h, isTouch) {
 
   // At the start: what is in sight is already discovered and journalled.
   const start = world.sanctuary;
-  const entries = discoverIn({ world, player: { position: start } }, world.pois.filter((p) => knows(p))).map((e) => ({ turn: 0, ...e }));
+  // A new game's journal (W05: with the sites sighted from afar).
+  const entries = createGame(world).journal.entries.map((e) => ({ ...e }));
   if (entries.length === 0) { fail('everwake: no POI in sight of the start'); return; }
   await clickEl('#journal-button');
   let j = await journal();
@@ -1259,7 +1276,8 @@ async function verifyPois(world, w, h, isTouch) {
     .filter((x) => x.r.status === 'ok' && x.r.path.length >= 3 && quietPath(world, x.r.path))
     .map((x) => {
       const copy = restoreMapMemory(mem.serialize(), R).memory;
-      const k = x.r.path.findIndex((p) => copy.observe(p, SIGHT_RADIUS).newly.some((n) => world.poiAt(n)));
+      const changes = restoreWorldChanges(chg.serialize()).changes;
+      const k = x.r.path.findIndex((p) => discoverAt(world, p, copy.observe(p, SIGHT_RADIUS).newly, copy, changes).length > 0);
       return { ...x, k };
     })
     .find((x) => x.k >= 0 && x.k < x.r.path.length - 1);
@@ -1302,7 +1320,7 @@ async function verifyPois(world, w, h, isTouch) {
   const taught = lesson.teaches ? pickBlueprint({ progress: { blueprints: startingBlueprints() } }, tierIndexOf(sw, shrine), lesson.pick) : null;
   const sEvents = [{ type: 'interacted', at: sat, poi: 'shrine', name: shrine.name, use: 1, left: 0, revealed: newly.length },
     ...(taught ? [{ type: 'blueprintLearned', blueprint: taught, at: sat, poi: 'shrine', name: shrine.name }] : []),
-    ...discoverIn({ world: sw, player: { position: sat } }, newly)];
+    ...discoverAt(sw, sat, newly)];
   check((await readout()) === K.describeEvents(sEvents) && (await playerState()).turn === st.turn + 1 && mem.knownCount > known0,
     `reading the shrine maps the land around it: "${await readout()}"`);
   check(sEvents.some((e) => e.type === 'discovered'), `and discovers places there (${sEvents.filter((e) => e.type === 'discovered').map((e) => e.poi).join(', ')})`);
@@ -2208,7 +2226,8 @@ async function verifyFog(world, w, h, isTouch) {
   // Reveal boundary, read back through taps.
   let edgeOk = 0; let beyondOk = 0;
   const edge = ring(SIGHT_RADIUS).slice(0, 6);
-  const beyond = ring(SIGHT_RADIUS + 1).slice(0, 6);
+  // W05: a site sighted from afar is not just unexplored ground (tapping it routes towards it).
+  const beyond = ring(SIGHT_RADIUS + 1).filter((hh) => !mem.isSighted(hh)).slice(0, 6);
   for (const hh of edge) {
     const p = hexToScreen(view(), hh);
     await tap(p.x, p.y, isTouch);

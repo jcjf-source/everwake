@@ -326,7 +326,7 @@ test('restoreGame never throws and never changes its input, whatever it is given
       const r = restoreGame(d, opts);
       assert.equal(typeof r.ok, 'boolean');
       // any savedAt; an empty log; sight 7 (within Cartographer plus Scout, G03)
-      const valid = key === 'savedAt' || (key === 'version' && (v === SAVE_VERSION || v === 7)) || (key === 'log' && Array.isArray(v)) || (key === 'sight' && (v === 7 || v === 6)) || (key === 'battle' && v === null);
+      const valid = key === 'savedAt' || (key === 'version' && (v === SAVE_VERSION || v === 7)) || (key === 'log' && Array.isArray(v)) || (key === 'sight' && (v === 7 || v === 6)) || (key === 'battle' && v === null) || (key === 'scene' && v === null);
       if (!valid) assert.equal(r.ok, false, `${key} = ${JSON.stringify(v)}`);
       assert.equal(JSON.stringify(d), frozen, 'input unchanged');
     }

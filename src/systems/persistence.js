@@ -4,18 +4,19 @@
  * the whole game as versioned, validated JSON.
  *
  *   {
- *     format: 'everwake-save', version: 10, savedAt: ISO time,
+ *     format: 'everwake-save', version: 12, savedAt: ISO time,
  *     world:      { seed, radius, sanctuary, versions: { terrain, resources, pois, enemies } },
  *     clock:      clock.js serializeClock
  *     memory:     mapMemory.js serialize (known and walked hexes)
  *     sight:      last sight radius
- *     changes:    worldChanges.js serialize (spent nodes, used places)
+ *     changes:    worldChanges.js serialize (spent nodes, used places, site events)
  *     journal:    journal.js serialize
  *     enemies:    enemies.js serialize (position, health, mode per spawn; transient enemies, G09)
- *     player:     { position, health, maxHealth, inventory: { items, equipped }, pouch: [{ id, charges }] }
+ *     player:     { position, health, maxHealth, inventory: { items, equipped }, pouch: [{ id, charges }], relics: [{ id, slotted }] }
  *     expedition: { number, status, startTurn, knownAtStart, tally, nights, threat, hungry, fatigue, stamina, dayStamina, dawnPending }
  *     battle:     battle.js serialize (the battle under way), or null
- *     progress:   { insight, upgrades, history: [report…], blueprints: [id], prepared: { card: n } }
+ *     scene:      systems/sites.js serializeScene (the site scene under way), or null
+ *     progress:   { insight, upgrades, history: [report…], blueprints: [id], prepared: { card: n }, knownRelics: [id] }
  *     log:        the capped game log
  *   }
  *
@@ -45,7 +46,22 @@
  * (older tallies start them empty; older reports have none). Version 10
  * (G14) added the tally's `ambushes` and `cardsUsed` (charges played per
  * charged card; older tallies start at none), and a report's insight may
- * have a `depth` part.
+ * have a `depth` part. Version 11 (W03) added site events: the event
+ * drawn for each site (world changes version 3; older saves have none, so
+ * a ruins already searched keeps its finds) and the scene under way
+ * (`scene`; older saves have none). A recorded event must be one that can
+ * appear at its site, on an expedition that has happened, at a site whose
+ * uses are spent (since version 12, or one discovered and unused); a scene
+ * must fit the game (systems/sites.js sceneProblem).
+ * Version 12 (W04) added relics: those carried (`player.relics`, each
+ * once, at most RELIC_SLOTS slotted; none after a defeat) and those whose
+ * catch is known (`progress.knownRelics`); a battle's relic rules (battle
+ * version 4, which must match the relics slotted) and a scene's reward
+ * pick (`scene.pick`). Older saves load with no relics, none known, no
+ * rules and no pick; a pouch card may now hold one charge more than a new
+ * one (an Ember Tooth's). Version 12 (W05) also added sighted sites (map
+ * memory version 3; version 2 loads with none), and site events drawn on
+ * discovery.
  *
  * Cross-checks (G14): stamina ≤ `dayStamina` ≤ the day's ceiling
  * (`maxStaminaOf`, Endurance included) and `dayStamina` ≥ MIN_DAY_STAMINA;
@@ -92,9 +108,12 @@ import { tierIndexAt } from '../world/tiers.js';
 import { pouchProblem } from './pouch.js';
 import { CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { blueprintsProblem, startingBlueprints } from './blueprints.js';
+import { sceneProblem, serializeScene } from './sites.js';
+import { EVENTS } from '../data/events.js';
+import { relicsProblem, knownRelicsProblem } from './relics.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 12;
 
 /** The oldest save format that still loads (G14 removed the migrations for 1–4). */
 export const OLDEST_SAVE_VERSION = 5;
@@ -128,9 +147,11 @@ export function serializeGame(game, { savedAt = new Date().toISOString() } = {})
       position: copyHex(p.position), health: p.health, maxHealth: p.maxHealth,
       inventory: { items: { ...p.inventory.items }, equipped: { ...p.inventory.equipped } },
       pouch: (p.pouch ?? []).map((c) => ({ id: c.id, charges: c.charges })),
+      relics: (p.relics ?? []).map((r) => ({ id: r.id, slotted: r.slotted })),
     },
     expedition: clone(game.expedition),
     battle: game.battle ? game.battle.serialize() : null,
+    scene: serializeScene(game.scene),
     progress: clone(game.progress),
     log: clone(game.log),
   };
@@ -261,6 +282,8 @@ function progressProblem(p, turn) {
   if (bp) return bp;
   const prepared = bundleProblem(p.prepared, CHARGED_CARD_IDS, 'cards crafted at the sanctuary');
   if (prepared) return prepared;
+  const known = knownRelicsProblem(p.knownRelics);
+  if (known) return known;
   if (!Array.isArray(p.history)) return 'expedition history must be a list';
   for (let i = 0; i < p.history.length; i++) {
     const problem = reportProblem(p.history[i], i, turn);
@@ -299,6 +322,10 @@ function playerProblem(p, world, version, pouchCapacity) {
     const pouch = pouchProblem(p.pouch, pouchCapacity);
     if (pouch) return pouch;
   }
+  if (version >= 12) {
+    const relics = relicsProblem(p.relics);
+    if (relics) return relics;
+  }
   return packProblem(p.inventory, 'pack');
 }
 
@@ -307,8 +334,14 @@ function logProblem(log) {
   return log.every((e) => isPlain(e) && typeof e.type === 'string') ? null : 'log entries must be events';
 }
 
-/** Recorded uses must belong to a generated node or place and not exceed what it holds. */
-function changesProblem(saved, world) {
+/**
+ * Recorded uses must belong to a generated node or place and not exceed
+ * what it holds. A recorded site event must fit its site, at a site whose
+ * uses are spent (W03) or, since W05, one the player has discovered (its
+ * hex known or sighted): events are drawn on discovery. Sighted sites must
+ * be places of this world.
+ */
+function changesProblem(saved, world, memory) {
   for (const [q, r, taken] of saved.gathered ?? []) {
     const node = world.resourceAt({ q, r });
     if (!node || taken > node.uses) return `gathers recorded at ${q}, ${r} do not fit this world`;
@@ -317,6 +350,17 @@ function changesProblem(saved, world) {
     const poi = world.poiAt({ q, r });
     if (!poi || taken > poi.uses) return `place uses recorded at ${q}, ${r} do not fit this world`;
   }
+  const used = new Map((saved.pois ?? []).map(([q, r, taken]) => [`${q},${r}`, taken]));
+  for (const [q, r, id] of saved.events ?? []) {
+    const poi = world.poiAt({ q, r });
+    const event = Object.hasOwn(EVENTS.byId, id) ? EVENTS.byId[id] : null;
+    const spent = used.get(`${q},${r}`) === poi?.uses;
+    const found = memory.isKnown({ q, r }) || memory.isSighted({ q, r });
+    if (!poi || !event || !event.sites.includes(poi.type) || !(spent || (found && !used.has(`${q},${r}`)))) {
+      return `the site event recorded at ${q}, ${r} does not fit this world`;
+    }
+  }
+  for (const h of memory.sightedHexes()) if (!world.poiAt(h)) return `a site sighted at ${h.q}, ${h.r} is not in this world`;
   return null;
 }
 
@@ -357,7 +401,7 @@ function migrateExpedition(raw, data) {
  * now leave it: no threat, fatigue or hunger.
  */
 function withCardTally(ex, data) {
-  if (data.version >= SAVE_VERSION || !isPlain(ex)) return ex;
+  if (data.version >= 10 || !isPlain(ex)) return ex;
   const out = { ...ex };
   if (isPlain(ex.tally)) {
     const t = data.version < 9 ? { cardsFound: {}, cardsLeft: {}, crafted: {}, blueprints: [], ...ex.tally } : { ...ex.tally };
@@ -365,6 +409,12 @@ function withCardTally(ex, data) {
   }
   if (ex.status === 'ended') Object.assign(out, { threat: 0, fatigue: 0, hungry: false });
   return out;
+}
+
+/** Saves before version 12 (W04): no relics known. */
+function withKnownRelics(progress, data) {
+  if (data.version >= 12 || !isPlain(progress)) return progress;
+  return { knownRelics: [], ...progress };
 }
 
 /** Saves before version 9 (G12, G13): the starting blueprints, and no cards crafted at the sanctuary. */
@@ -403,7 +453,7 @@ function restore(data, radius, makeWorld) {
   if (!memory.ok) return fail(memory.error);
   const changes = restoreWorldChanges(data.changes);
   if (!changes.ok) return fail(changes.error);
-  const changeFit = changesProblem(data.changes, world);
+  const changeFit = changesProblem(data.changes, world, memory.memory);
   if (changeFit) return fail(changeFit);
   const journal = restoreJournal(data.journal);
   if (!journal.ok) return fail(journal.error);
@@ -415,7 +465,7 @@ function restore(data, radius, makeWorld) {
 
   const expedition = withCardTally(data.version < 7 ? migrateExpedition(data.expedition, data) : data.expedition, data);
   // Version 5 reports may carry the movement deck's `foundCards`: dropped.
-  const progress = withBlueprints(isPlain(data.progress) && Array.isArray(data.progress.history) && data.version < 6
+  const progress = withKnownRelics(withBlueprints(isPlain(data.progress) && Array.isArray(data.progress.history) && data.version < 6
     ? {
         ...data.progress,
         history: data.progress.history.map((r) => {
@@ -425,7 +475,7 @@ function restore(data, radius, makeWorld) {
           return copy;
         }),
       }
-    : data.progress, data);
+    : data.progress, data), data);
 
   const progressIssue = progressProblem(progress, turn);
   if (progressIssue) return fail(progressIssue);
@@ -448,6 +498,10 @@ function restore(data, radius, makeWorld) {
   if (data.version >= 8 && expedition.status === 'ended' && progress.history.at(-1)?.outcome === 'defeated' && data.player.pouch.length > craftedSince) {
     return fail('the pouch is kept after a defeat');
   }
+  const relics = data.version >= 12 ? data.player.relics : [];
+  if (expedition.status === 'ended' && progress.history.at(-1)?.outcome === 'defeated' && relics.length > 0) {
+    return fail('relics are kept after a defeat');
+  }
 
   let battle = null;
   let strength = true;
@@ -461,11 +515,15 @@ function restore(data, radius, makeWorld) {
   if (expedition.dawnPending && !battle) return fail('a dawn is pending but no battle is under way');
   if (battle && expedition.status !== 'active') return fail('a battle is under way between expeditions');
   if (expedition.status === 'active' && Object.keys(progress.prepared).length > 0) return fail('cards crafted at the sanctuary are saved during an expedition');
+  if (data.version >= 11 && !('scene' in data)) return fail('the save does not say whether a scene is under way');
+  const scene = data.version >= 11 ? data.scene : null;
+  if (changes.changes.siteEvents().some((e) => e.expedition > expedition.number)) return fail('a site event is recorded on an expedition still to come');
 
   const inv = data.player.inventory;
   const player = createPlayer(pos, {
     maxHealth: data.player.maxHealth,
     pouch: data.version >= 8 ? data.player.pouch : [],
+    relics,
     inventory: createInventory({
       items: { ...inv.items },
       equipped: Object.fromEntries(Object.entries(inv.equipped).filter(([, id]) => id !== null)),
@@ -475,12 +533,15 @@ function restore(data, radius, makeWorld) {
   const game = {
     world, player, memory: memory.memory, changes: changes.changes, journal: journal.journal, clock: clock.clock,
     log: clone(data.log), enemies: enemies.enemies, progress: clone(progress), expedition: clone(expedition),
-    battle,
+    battle, scene: null,
   };
   if (battle) {
     const misfit = battleFitProblem(battle, game, { strength });
     if (misfit) return fail(misfit);
   }
+  const sceneIssue = sceneProblem(scene, game);
+  if (sceneIssue) return fail(sceneIssue);
+  game.scene = scene === null ? null : clone(scene);
   game.memory.showSight(player.position, Math.min(data.sight, MAX_SIGHT));
   return { ok: true, game, savedAt: typeof data.savedAt === 'string' ? data.savedAt : null };
 }

@@ -102,6 +102,25 @@ export function hexRound(fq, fr) {
   return hex(q, r);
 }
 
+/**
+ * The hexes on the straight line from `a` to `b`, both included, in order
+ * (hexDistance(a, b) + 1 of them). Points along the line are nudged by a
+ * tiny fixed offset before rounding, so a line that runs exactly between two
+ * hexes always picks the same side (W05: line of sight).
+ */
+export function hexLine(a, b) {
+  const n = hexDistance(a, b);
+  if (n === 0) return [hex(a.q, a.r)];
+  const out = [];
+  const eq = 1e-6;
+  const er = 2e-6;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    out.push(hexRound(a.q + eq + (b.q - a.q) * t, a.r + er + (b.r - a.r) * t));
+  }
+  return out;
+}
+
 /** Centre of a hex in pixel space (pointy-top). */
 export function hexToPixel(h, size) {
   return {
