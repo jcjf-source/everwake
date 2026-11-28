@@ -30,10 +30,12 @@ const { hexDistance, hexEquals, hexNeighbors } = await imp('src/world/hex.js');
 const { createGame, createTurnSystem } = await imp('src/core/game.js');
 const { createCombatReactions } = await imp('src/systems/battleFlow.js');
 const { inSanctuaryWard } = await imp('src/systems/enemies.js');
-const { planRoute } = await imp('src/systems/movement.js');
+const { planRoute, planTowards } = await imp('src/systems/movement.js');
 const { planningCost } = await imp('src/systems/wake.js');
 const { SIGHT_RADIUS } = await imp('src/world/mapMemory.js');
 const { serializeGame } = await imp('src/systems/persistence.js');
+const { openTravelScene } = await imp('src/systems/sites.js');
+const { sightIn } = await imp('src/systems/pois.js');
 const SLOT = await imp('src/systems/saveSlot.js');
 
 const R = 40; // must match WORLD_RADIUS in src/main.js
@@ -171,6 +173,50 @@ async function verifyMovement(w, h, isTouch) {
   check(back && hexEquals(back.pos, st.pos) && back.turn === st.turn, `a reload resumes at turn ${back?.turn}`);
 }
 
+/**
+ * W07: auto-walk. Tapping a site sighted from afar twice walks towards it, and the walk goes on
+ * past the edge of the map it started from until the site is in reach. A travel event on the way
+ * is answered and the site tapped again.
+ */
+async function verifyAutoWalk(w, h, isTouch) {
+  await load();
+  const hud = await hudBoxes();
+  // A spot a few hexes out with a site sighted from it whose first leg ends short of it,
+  // so reaching it takes more than one leg.
+  let g = null, view = null, site = null, from = null;
+  const spots = [...world.cells].filter((x) => hexDistance(x, world.sanctuary) >= 4 && hexDistance(x, world.sanctuary) <= 10 && world.isWalkable(x) && !world.poiAt(x));
+  for (const spot of spots) {
+    const t = standOn(createGame(world), spot);
+    sightIn(t);
+    const v = C.cameraToView(cameraOn(spot, w, h), w, h);
+    const clear = (x) => { const p = hexToScreen(v, x); return p.x > 30 && p.x < w - 30 && p.y > 30 && p.y < h - 30 && !hud.some(([l, tp, r, b]) => p.x >= l && p.x <= r && p.y >= tp && p.y <= b); };
+    const found = t.memory.sightedHexes().filter((x) => !t.memory.isKnown(x) && clear(x)).find((x) => {
+      const way = planTowards(world, spot, x, { knows: t.memory.isKnown, stepCost: planningCost(t) });
+      return way.status === 'ok' && hexDistance(way.destination, x) >= 2;
+    });
+    if (found) { g = t; view = v; site = found; from = spot; break; }
+  }
+  if (!site) { console.log('  skip no sighted site on screen'); return; }
+  for (const e of g.enemies.list) if (hexDistance(e.position, from) <= 14) g.enemies.kill(e);
+  await load({ game: g });
+  const towards = (x) => planTowards(world, from, x, { knows: g.memory.isKnown, stepCost: planningCost(g) });
+  const first = towards(site);
+  const tapHex = async (x) => { const p = hexToScreen(view, x); await tap(p.x, p.y, isTouch); };
+  for (let round = 0; round < 4; round++) {
+    // The first tap previews; after a stop the route is still planned, and one tap walks on.
+    await tapHex(site);
+    if (!(await travelling())) await tapHex(site);
+    await until(async () => !(await travelling()), 20000);
+    if (await isOpen('event-dialog')) await answerScene();
+    if (await isOpen('battle-dialog')) break;
+    const st = await playerState();
+    if (hexDistance(st.pos, site) <= 1) break;
+  }
+  const st = await playerState();
+  const d = hexDistance(st.pos, site);
+  check(d <= 1 && hexDistance(first.destination, site) >= 2, `the walk goes on past the edge of the map until the site is in reach (${d} from it)`);
+}
+
 /** A ruins scene: the site's button opens it, Escape doesn't leave it, an option is taken, and it closes. */
 async function verifyScene(name) {
   const ruins = world.pois
@@ -189,7 +235,22 @@ async function verifyScene(name) {
   await shot(`${name}-scene`);
   await pressEscape();
   check(await isOpen('event-dialog'), 'Escape does not leave an unanswered scene');
-  // Answer it: an option, then a pick (take nothing) or the outcome's button, until it closes or a fight starts.
+  await answerScene();
+}
+
+/** W07: a travel event under way on the road (no site) reopens on load and can be answered. */
+async function verifyTravelScene() {
+  const at = hexNeighbors(world.sanctuary).flatMap((x) => hexNeighbors(x)).find((x) => world.isWalkable(x) && !inSanctuaryWard(world, x));
+  const g = standOn(createGame(world), at);
+  for (const e of g.enemies.list) if (hexDistance(e.position, at) <= 8) g.enemies.kill(e);
+  openTravelScene(g, 'travelCairn', 7);
+  await load({ game: g });
+  check(await isOpen('event-dialog') && (await text('event-title')) === 'The cairn', 'a travel event on the road reopens on load');
+  await answerScene();
+}
+
+/** Answer the open scene: an option, then a pick (take nothing) or the outcome's button, until it closes or a fight starts. */
+async function answerScene() {
   for (let i = 0; i < 6 && (await isOpen('event-dialog')) && !(await isOpen('battle-dialog')); i++) {
     if (await ev(`!document.getElementById('event-outcome').hidden`)) await clickEl('#event-next');
     else if (await ev(`!!document.querySelector('#event-options .event-option--skip')`)) await clickEl('#event-options .event-option--skip');
@@ -264,8 +325,11 @@ try {
     await verifyLayout(cfg.name, w);
     console.log('  -- movement');
     await verifyMovement(w, h, mobile);
+    console.log('  -- auto-walk');
+    await verifyAutoWalk(w, h, mobile);
     console.log('  -- a site scene');
     await verifyScene(cfg.name);
+    await verifyTravelScene();
     console.log('  -- a battle');
     await verifyBattle(cfg.name);
     console.log('  -- dialogs');

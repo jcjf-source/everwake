@@ -52,6 +52,7 @@ import { itemDef } from './items.js';
 import { isChargedCard } from './battleCards.js';
 import { ENEMY_TYPES } from './enemies.js';
 import { RUINS_EVENTS } from './events/ruins.js';
+import { TRAVEL_EVENTS } from './events/travel.js';
 import { REWARD_POOL_IDS } from './rewards.js';
 import { relicDef } from './relics.js';
 
@@ -206,6 +207,8 @@ function eventProblems(d, chains) {
   if (d.maxWake !== undefined && !intAtLeast(d.maxWake, 0)) problems.push(`${id}: maxWake must be an integer >= 0`);
   if (intAtLeast(d.minWake, 0) && intAtLeast(d.maxWake, 0) && d.maxWake < d.minWake) problems.push(`${id}: maxWake is below minWake`);
   for (const k of ['unique', 'followUp']) if (d[k] !== undefined && typeof d[k] !== 'boolean') problems.push(`${id}: ${k} must be true or false`);
+  // W07: which travel events a world has met is not recorded, so none can be unique yet.
+  if (d.unique === true && Array.isArray(d.sites) && d.sites.includes('travel')) problems.push(`${id}: a travel event cannot be unique yet`);
   if (d.weight !== undefined && !intAtLeast(d.weight, 1)) problems.push(`${id}: weight must be an integer >= 1`);
   if (!Array.isArray(d.options) || d.options.length === 0 || d.options.length > MAX_OPTIONS) {
     problems.push(`${id}: options must be a list of 1-${MAX_OPTIONS}`);
@@ -298,6 +301,6 @@ export function createEventSet(defs) {
 
 /**
  * The game's events, one file per site kind under data/events/: the ruins
- * (W03). W08 adds the rest. Every task adds to this one set.
+ * (W03) and the starter travel events (W07). W08 adds the rest. Every task adds to this one set.
  */
-export const EVENTS = createEventSet([...RUINS_EVENTS]);
+export const EVENTS = createEventSet([...RUINS_EVENTS, ...TRAVEL_EVENTS]);

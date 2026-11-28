@@ -2,7 +2,7 @@
  * The save format (Task 13): the whole game as versioned JSON.
  *
  *   {
- *     format: 'everwake-save', version: 13, savedAt: ISO time,
+ *     format: 'everwake-save', version: 14, savedAt: ISO time,
  *     world:      { seed, radius, sanctuary, versions: { terrain, resources, pois, enemies } },
  *     clock:      clock.js serializeClock
  *     memory:     mapMemory.js serialize (known, walked and sighted hexes)
@@ -11,7 +11,8 @@
  *     journal:    journal.js serialize
  *     enemies:    enemies.js serialize (position, health, mode per spawn; transient enemies)
  *     player:     { position, health, maxHealth, inventory: { items, equipped }, pouch: [{ id, charges }], relics: [{ id, slotted }] }
- *     expedition: { number, status, startTurn, knownAtStart, tally, wake, wakeCarry, hurtCarry }
+ *     expedition: { number, status, startTurn, knownAtStart, tally, wake, wakeCarry, hurtCarry,
+ *                   travelCarry, travelChecks, travelMet } (the travel state since W07, format 14)
  *     battle:     battle.js serialize (the battle under way), or null
  *     scene:      systems/sites.js serializeScene (the site scene under way), or null
  *     progress:   { insight, upgrades, history: [report…], blueprints: [id], prepared: { card: n }, knownRelics: [id] }
@@ -63,10 +64,12 @@ import { pouchProblem } from './pouch.js';
 import { CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { blueprintsProblem } from './blueprints.js';
 import { sceneProblem, serializeScene } from './sites.js';
+import { LEG_UNITS } from './travelEvents.js';
+import { EVENTS } from '../data/events.js';
 import { relicsProblem, knownRelicsProblem } from './relics.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 /** The widest sight a player can have (base plus every Cartographer level). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer'));
@@ -184,6 +187,9 @@ function expeditionProblem(x, history) {
   if (!isPlain(x.tally)) return 'expedition tally must be an object';
   if (!isInt(x.wake)) return 'expedition Wake must be a whole number';
   if (!isInt(x.wakeCarry, 0, EIGHTHS - 1) || !isInt(x.hurtCarry, 0, WAKE.hurtCost - 1)) return 'expedition Wake carries are out of range';
+  // W07: travel events.
+  if (!isInt(x.travelCarry, 0, LEG_UNITS - 1) || !isInt(x.travelChecks)) return 'expedition travel checks are out of range';
+  if (!Array.isArray(x.travelMet) || x.travelMet.some((id) => !EVENTS.byId[id]?.sites.includes('travel'))) return 'expedition travel events are not travel events';
   const finished = x.status === 'ended' ? x.number : x.number - 1;
   if (history.length !== finished) return `expedition ${x.number} does not match ${history.length} reports`;
   return null;

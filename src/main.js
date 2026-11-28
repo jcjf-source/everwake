@@ -32,7 +32,7 @@ async function boot() {
     { createGame, createTurnSystem, setOut },
     { planRoute, planTowards },
     { createTravel },
-    { decideTap },
+    { decideTap, nextLegTowards },
     text,
     clockText,
     { createMapPanel },
@@ -228,8 +228,9 @@ async function boot() {
   // UI/view state only: nothing here is game/world state and none is saved.
   // `preview` is a planned route awaiting confirmation; `noWay` marks a hex
   // that cannot be reached; `selected` is the hex the readout talks about;
-  // `travelTarget` is the node a route is walking next to, if any.
-  const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null };
+  // `travelTarget` is the node a route is walking next to, or the site it heads for, if any;
+  // `towards` (W07) is that site while the walk goes on in legs until it is in reach.
+  const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, towards: null };
   let readoutText = text.MOVE_HINT;
   let cam = null; // created once the canvas has a size
 
@@ -280,9 +281,14 @@ async function boot() {
   }
 
   // Each travel step is its own move action, and so its own turn.
+  const legState = () => ({ position: game.player.position, knows: memory.isKnown, enemyAt: enemyInfo, stepCost: planningCost(game) });
   const travel = createTravel({
     step: (to) => act({ type: 'move', to }),
     onEvent: onTravelEvent,
+    // W07: the walk never takes the step that would spend the last of your health past Breaking (§5.4).
+    guard: (to) => (routeEstimate(game, [to]).deadly ? 'deadly' : null),
+    // W07: a walk towards a sighted site goes on in legs, as the fog lifts, until the site is in reach.
+    next: () => (ui.towards ? nextLegTowards(world, legState(), ui.towards)?.path ?? null : null),
   });
 
   const surface = attachCanvasSurface(
@@ -375,7 +381,7 @@ async function boot() {
    */
   function showEnded() {
     travel.stop({ silent: true });
-    Object.assign(ui, { preview: null, travelTarget: null, selected: null, noWay: null });
+    Object.assign(ui, { preview: null, travelTarget: null, towards: null, selected: null, noWay: null });
     if (inventoryPanel.isOpen) inventoryPanel.close();
     readoutText = clockText.describeEvents(lastEvents);
     updateCamera(camera.centerOnHex(cam, player.position));
@@ -440,31 +446,44 @@ async function boot() {
   /** The Wake readout for a planned route. */
   const routeText = (path) => wakeText.describeRouteWake(routeEstimate(game, path));
 
+  /** A route's target as the readout names it: a site by its name (W05: its ground may be unmapped), else the hex. */
+  const targetLabel = (h) => {
+    const s = poiInfo(h);
+    return s && !memory.isKnown(h) ? poiText.poiName(s.poi.type, s.poi.name) : labelOf(h);
+  };
+
   function onTravelEvent(e) {
-    const label = labelOf(e.destination);
-    if (e.type === 'step') {
-      readoutText = clockText.withEvents(text.describeTravelling(label, e.done, e.total), lastEvents);
+    // W07: a walk towards a site is named by the site, whichever leg it is on.
+    const label = ui.towards ? targetLabel(ui.towards) : labelOf(e.destination);
+    if (e.type === 'step' || e.type === 'leg') {
+      readoutText = clockText.withEvents(text.describeTravelling(label, e.done, e.total), e.type === 'step' ? lastEvents : []);
+      if (e.type === 'leg') { refresh(); return; }
     } else if (e.type === 'arrived') {
-      // Walking next to a node: keep it selected and say it is in reach.
+      // Walking next to a node (or, W07, a site): keep it selected and say it is in reach.
       const target = ui.travelTarget;
       ui.travelTarget = null;
+      ui.towards = null;
       ui.selected = target;
       readoutText = clockText.withEvents(text.describeArrived(label, e.total) + noteFor(target ?? e.destination), lastEvents);
-    } else if (e.type === 'stopped' || e.type === 'interrupted') {
+    } else if (e.type === 'stopped' || e.type === 'interrupted' || e.type === 'halted') {
       // Keep the rest of the route as a preview: tapping the destination (or
-      // the node it leads to) resumes it.
+      // the node it leads to, or the site it heads for) resumes it.
       const rest = planRoute(world, player.position, e.destination, { knows: memory.isKnown, avoid: enemyInfo, stepCost: planningCost(game) });
       const target = ui.travelTarget;
+      const towards = !!ui.towards;
       ui.travelTarget = null;
+      ui.towards = null;
       ui.preview = rest.status === 'ok'
-        ? { destination: e.destination, path: rest.path, cost: rest.cost, ...(target ? { target } : {}) }
+        ? { destination: e.destination, path: rest.path, cost: rest.cost, ...(target ? { target } : {}), ...(towards ? { towards } : {}) }
         : null;
-      const resumeLabel = target ? labelOf(target) : label;
+      const resumeLabel = target ? targetLabel(target) : label;
       if (e.type === 'stopped') readoutText = text.describeStopped(resumeLabel, e.done, e.total);
+      else if (e.type === 'halted') readoutText = text.describeHalted(e.done, e.total);
       else readoutText = clockText.withEvents(text.describeInterrupted(resumeLabel, e.done, e.total), lastEvents);
     } else if (e.type === 'blocked') {
       ui.preview = null;
       ui.travelTarget = null;
+      ui.towards = null;
       ui.noWay = e.at;
       ui.selected = e.at;
       const blocker = e.reason === 'occupied' ? game.enemies.at(e.at) : null;
@@ -526,9 +545,11 @@ async function boot() {
         ui.preview = null;
         ui.selected = action.preview.target ?? action.preview.destination;
         ui.travelTarget = action.preview.target ?? null;
+        ui.towards = action.preview.towards ? action.preview.target : null;
         if (action.preview.path.length === 0) {
           // Already next to the node (the approach hex is where you stand).
           ui.travelTarget = null;
+          ui.towards = null;
           readoutText = gatherText.describeInReach(labelOf(action.preview.target), nodeInfo(action.preview.target));
           break;
         }
@@ -836,7 +857,7 @@ async function boot() {
     useGame(next);
     writeSeedToUrl(world.seed);
     worldPanel.showSeed(world.seed);
-    Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null });
+    Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null, towards: null });
     pendingEnd = null;
     lastEvents = [];
     sanctuaryPanel.close();

@@ -5,6 +5,14 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### W07: Travel events and auto-walk
+- **Travel events.** Every 6 move-cost of new ground (12 on walked ground, none on sanctuary ground) there is a check: 15% plus 1% per 4 Wake. A hit opens a short scene where you stand and stops the walk; the rest of the route stays planned. Opening one adds no Wake; its options may. Seven starter events (`src/data/events/travel.js`): a hurt traveller, a light in the grass, a cairn, fresh tracks, a fallen traveller, and from Stirring two hazards (something pacing you, a grave wind). W08 writes the full pool. Events met this expedition aren't met again while others fit.
+- **Auto-walk.** Tapping a sighted site twice now walks all the way: each leg goes to the edge of your map nearest it, and the walk carries on as the fog lifts until the site is in reach. After a stop, one tap on the site walks on. Steps are quicker (100 ms).
+- **Leg interrupts.** A walk also stops when the Wake crosses into a band, and past Breaking it halts before a step that would take the last of your health ("Halted after …"). A step by hand still can.
+- Fixed: after a stop, the readout named the terrain of a sighted site's unmapped hex. It now names the site.
+- **Save format 14:** the expedition's travel checks and the events met, and travel scenes (`travel: true, key`).
+- Tests: new `tests/travelEvents.test.js` (10 tests; 428 in all). The browser check gains an auto-walk flow and a travel scene reopened on load.
+
 ### Clean-up: less compatibility and testing while the game is early
 - **Saves:** only the current format (13) loads; an older save is refused with "start a new world". The migrations for formats 5–12 are gone, along with older versions of the map memory, world changes, enemy and battle save parts. Save checks now only stop a damaged save from crashing the game. Old report rows (days, nights, stamina, ambushes) are gone.
 - **Browser check:** `npm run check:browser` is now a smoke test (about 280 lines, down from about 2,500): layout, a step, Wait, a route, a reload, a ruins scene, a battle, the dialogs, Return and Set out, on four viewports. It checks that things happen, not exact text.

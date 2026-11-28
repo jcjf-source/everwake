@@ -70,7 +70,7 @@ The design is `docs/EXPLORATION_REWORK.md` (approved 2026-11-28), and its §13 i
 - [x] W05: Sighting and hints (2026-11-28)
 - [x] Playtest gate (after W05; passed 2026-11-28)
 - [x] W06: The Wake (2026-11-28)
-- [ ] W07: Travel events and auto-walk
+- [x] W07: Travel events and auto-walk (2026-11-28)
 - [ ] W08: Events for every site type
 - [ ] W09: Waystones and the hold
 - [ ] W10: The Hound

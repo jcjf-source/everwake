@@ -62,7 +62,14 @@ export const describeStopped = (label, done, total) =>
 export const describeBlocked = (at, done) =>
   `Route blocked at ${coordText(at)} · stopped after ${plural(done, 'step', 'steps')}`;
 
-/** A reaction (an encounter, Task 09) interrupted travel after a step. */
+/**
+ * W07: the walk would not take the next step, which would spend the last of
+ * your health past Breaking. A step by hand still can.
+ */
+export const describeHalted = (done, total) =>
+  `Halted after ${done} of ${plural(total, 'step', 'steps')} · the next step would take the last of your health`;
+
+/** Something on the way (an encounter, a travel event, a band crossed) interrupted travel after a step. */
 export const describeInterrupted = (label, done, total) =>
   `Interrupted after ${done} of ${plural(total, 'step', 'steps')} · tap ${label} again to continue`;
 

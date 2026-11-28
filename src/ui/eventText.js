@@ -174,7 +174,8 @@ const toldElsewhere = (a) => a.kind === 'card' || a.kind === 'battle' || (a.kind
  * The readout for a scene's events (systems/sites.js), or null for any
  * other event: `eventResolved` names the option taken and what it did;
  * `eventContinued` what the rest of it did after a battle won;
- * `eventAbandoned` that the rest was lost.
+ * `eventAbandoned` that the rest was lost; `travelEvent` (W07) that one
+ * happened on the way.
  */
 export function describeSceneEvent(e) {
   const lines = (applied) => applied.filter((a) => !toldElsewhere(a)).map(describeApplied).filter(Boolean);
@@ -183,6 +184,7 @@ export function describeSceneEvent(e) {
     case 'eventContinued': return lines(e.applied).join(' · ');
     case 'rewardPicked': return [e.picked ? null : 'You take nothing', ...lines(e.applied)].filter(Boolean).join(' · ');
     case 'eventAbandoned': return e.outcome === 'fled' ? 'You got away, and left the rest behind' : '';
+    case 'travelEvent': return `On the way: ${e.title.charAt(0).toLowerCase()}${e.title.slice(1)}`;
     default: return null;
   }
 }

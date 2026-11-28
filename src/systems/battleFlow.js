@@ -79,6 +79,7 @@ import { continueScene } from './sites.js';
 import { relicRule, noteRule } from './relics.js';
 import { freeNeighbour, addTransient } from './spawns.js';
 import { hashInts } from '../core/rng.js';
+import { createLegReaction } from './travelEvents.js';
 
 /** Hunting enemies this close to the player join a battle that starts (hex distance). */
 export const BATTLE_JOIN_RANGE = 2;
@@ -147,8 +148,11 @@ export function startBattle(game, engaged) {
   return [...before, { type: 'battleStarted', at, ids: foes.map((e) => e.id), enemies: foes.map((e) => e.type), hand: game.battle.hand() }, ...after];
 }
 
-/** The reactions the game registers, in order: the enemies (starting battles), then the player's condition. */
-export const createCombatReactions = () => [createEnemyReaction({ startBattle }), createConditionReaction()];
+/**
+ * The reactions the game registers, in order: the enemies (starting battles), the player's
+ * condition, then (W07) the leg: travel events and band crossings (systems/travelEvents.js).
+ */
+export const createCombatReactions = () => [createEnemyReaction({ startBattle }), createConditionReaction(), createLegReaction()];
 
 // ---------------------------------------------------------------- battle actions
 
