@@ -1,5 +1,7 @@
 # Task G03 — Stride costs
 
+> **Superseded** (2026-11-28): the costs carry over unchanged as stamina, but cards, the stride pool and card effects were removed. See `docs/EXPEDITION_REWORK.md` §1. Kept as history.
+
 ## Objective
 Make moving, gathering and searching cost stride from the day's pool, with new ground costing double. See `EXPEDITION_DECK.md` §2.
 

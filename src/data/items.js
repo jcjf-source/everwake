@@ -20,6 +20,8 @@
  * read one inventory.
  */
 
+import { battleCardDef, isChargedCard } from './battleCards.js';
+
 /** Equipment slots, in display order. */
 export const SLOTS = Object.freeze(['weapon', 'armor']);
 
@@ -58,12 +60,15 @@ export const slotOf = (id) => {
   return d && SLOTS.includes(d.kind) ? d.kind : null;
 };
 
-import { cardDef } from './movementCards.js';
-
 /**
- * Loot tables (POI finds, enemy rewards) are lists of `[weight, { item: count }]`.
- * Since G06 an entry may also hold one movement card, `{ card: 'scout' }`
- * (alongside items or alone): it goes to the movement deck's discard pile.
+ * Loot tables (POI finds, enemy rewards) are lists of `[weight, entry]`.
+ * An entry is one of (G12):
+ *  - items, `{ item: count }`;
+ *  - a charged battle card at full charges, `{ card: id }` (data/battleCards.js);
+ *    a table may only hold cards up to its own tier (`maxCardTier`);
+ *  - a blueprint, `{ blueprint: true }`: teaches a recipe not yet known, from
+ *    the table's tier and below (systems/blueprints.js), or nothing if every
+ *    one is known. Only find tables may hold them.
  * The entry a hash `u32` picks (weights summed, `u32 % total`). Returns a copy.
  */
 export function pickWeighted(table, u32) {
@@ -76,19 +81,42 @@ export function pickWeighted(table, u32) {
   return { ...table[table.length - 1][1] };
 }
 
-/** Problems with a loot table (empty if valid); `label` prefixes each. */
-export function validateLootTable(table, label) {
+/** What a loot entry holds: `'card'`, `'blueprint'` or `'items'`. */
+export const lootKind = (entry) => (Object.hasOwn(entry, 'card') ? 'card' : Object.hasOwn(entry, 'blueprint') ? 'blueprint' : 'items');
+
+/** The items a loot entry gives (`{}` for a card or a blueprint), as a copy. */
+export const lootItems = (entry) => (lootKind(entry) === 'items' ? { ...entry } : {});
+
+/** The charged card a loot entry gives, or null. */
+export const lootCard = (entry) => (lootKind(entry) === 'card' ? entry.card : null);
+
+/**
+ * Problems with a loot table (empty if valid); `label` prefixes each.
+ * `maxCardTier`: the highest card tier the table may hold (1 Inner Wilds, 2
+ * Mid Wilds, 3 Deep Frontier); `blueprints`: whether blueprint entries are
+ * allowed (find tables only).
+ */
+export function validateLootTable(table, label, { maxCardTier = 1, blueprints = false } = {}) {
   const problems = [];
   if (!Array.isArray(table) || table.length === 0) return [`${label}: must be a non-empty list`];
   for (const [w, items] of table) {
     if (!Number.isInteger(w) || w < 1) problems.push(`${label}: weight must be an integer >= 1`);
     const entries = Object.entries(items ?? {});
     if (entries.length === 0) problems.push(`${label}: an entry must contain something`);
+    const kind = entries.length ? lootKind(items) : 'items';
+    if (kind === 'card') {
+      const def = battleCardDef(items.card);
+      if (entries.length !== 1) problems.push(`${label}: a card entry holds only the card`);
+      if (!isChargedCard(items.card)) problems.push(`${label}: unknown charged card ${items.card}`);
+      else if (def.tier > maxCardTier) problems.push(`${label}: ${items.card} is tier ${def.tier}, above this table's tier ${maxCardTier}`);
+      continue;
+    }
+    if (kind === 'blueprint') {
+      if (entries.length !== 1 || items.blueprint !== true) problems.push(`${label}: a blueprint entry must be { blueprint: true }`);
+      if (!blueprints) problems.push(`${label}: only find tables may hold blueprints`);
+      continue;
+    }
     for (const [id, n] of entries) {
-      if (id === 'card') {
-        if (!cardDef(n) || !cardDef(n).playable) problems.push(`${label}: unknown movement card ${n}`);
-        continue;
-      }
       if (!itemDef(id)) problems.push(`${label}: unknown item ${id}`);
       if (!Number.isInteger(n) || n < 1) problems.push(`${label}: count for ${id} must be an integer >= 1`);
     }

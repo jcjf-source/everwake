@@ -10,9 +10,12 @@
  *
  * AI (deterministic; every enemy acts once per player action, in id order,
  * after the player and the clock, and never while the game is idle):
- *  - idle: stands at home. Notices the player within `detectRange` (hex
+ *  - idle: stands at home. Notices the player within `detectRangeOf` (hex
  *    distance; never more than the player's sight radius, so the enemy is in
  *    sight when it does): it starts hunting, which interrupts travel.
+ *    (G09: at threat 4+ a skeleton's "home" is its post beside a ruin,
+ *    systems/threat.js postOf: idle, it walks there; returning, it goes
+ *    there. Threat also widens notice and a boar's charge: threat.js.)
  *  - hunting: gives up (→ returning) when the player is farther than
  *    `leashRange`, beyond its `territory` from home, or inside the
  *    sanctuary ward. Otherwise it engages when within `attackRange`, else
@@ -47,7 +50,9 @@ import { ENEMY_TYPES } from '../data/enemies.js';
 import { TERRAIN } from '../data/terrain.js';
 import { DIRECTIONS, hexAdd, hexDistance, hexEquals, hexKey } from '../world/hex.js';
 import { findPath } from '../world/pathfinding.js';
-import { effectsOf } from '../data/upgrades.js';
+import { chargeOf, detectRangeOf, enemyMaxHealth, postOf } from './threat.js';
+
+export { detectRangeOf };
 
 /** Hexes closer than this to the sanctuary are warded: no enemy enters, and none hunts you there. */
 export const SANCTUARY_WARD = 2;
@@ -62,26 +67,52 @@ export const PATH_LIMIT = 400;
  */
 
 /**
- * The live roster, from generated spawns `[{ id, type, q, r }]`.
+ * The live roster, from generated spawns `[{ id, type, q, r }]`, in `world`
+ * (for each enemy's maximum health, which grows with its home's distance
+ * tier: G10, systems/threat.js enemyMaxHealth; without a world, the type's).
  * Positions change only through `moveTo`, which keeps the hex index in step.
+ *
+ * *Transient* enemies (G09: the extra spawns of threat 2+ and night
+ * ambushers) are added with `add(type, at, id, { transient: true })`. They
+ * belong to one expedition: `removeTransient` (at the expedition's end) and
+ * `reset` take them out of the roster.
  */
-export function createEnemies(spawns = []) {
+export function createEnemies(spawns = [], world = null) {
   /** @type {Enemy[]} */
   const list = [];
   const byHex = new Map();
   let nextId = 0;
+  const maxOf = (type, home) => (world ? enemyMaxHealth(world, { type, home }) : ENEMY_TYPES[type].health);
 
-  function add(type, at, id = nextId) {
+  /**
+   * Add an enemy living at `at` (its home). Options: `transient`, `mode`,
+   * and (restoring a save) `position` and `health`.
+   */
+  function add(type, at, id = nextId, { transient = false, mode = 'idle', position = at, health = null } = {}) {
     const def = ENEMY_TYPES[type];
     if (!def) throw new Error(`unknown enemy type ${type}`);
-    if (byHex.has(hexKey(at))) throw new Error(`hex ${hexKey(at)} is already occupied`);
-    const e = { id, type, home: { q: at.q, r: at.r }, position: { q: at.q, r: at.r }, health: def.health, mode: 'idle' };
+    if (list.some((x) => x.id === id)) throw new Error(`enemy id ${id} is taken`);
+    const home = { q: at.q, r: at.r };
+    const maxHealth = maxOf(type, home);
+    const e = { id, type, home, position: { q: position.q, r: position.r }, health: health ?? maxHealth, maxHealth, mode };
+    if (e.health > 0 && byHex.has(hexKey(position))) throw new Error(`hex ${hexKey(position)} is already occupied`);
+    if (transient) e.transient = true;
     list.push(e);
-    byHex.set(hexKey(at), e);
+    if (e.health > 0) byHex.set(hexKey(position), e);
     nextId = Math.max(nextId, id + 1);
     return e;
   }
   for (const s of spawns) add(s.type, s, s.id);
+
+  function removeTransient() {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const e = list[i];
+      if (!e.transient) continue;
+      if (byHex.get(hexKey(e.position)) === e) byHex.delete(hexKey(e.position));
+      list.splice(i, 1);
+    }
+    nextId = list.reduce((n, e) => Math.max(n, e.id + 1), 0);
+  }
 
   return {
     /** Every enemy, in id order. */
@@ -91,23 +122,29 @@ export function createEnemies(spawns = []) {
       const e = h ? byHex.get(hexKey(h)) : null;
       return e && e.health > 0 ? e : null;
     },
-    /** Place a new enemy (tests and later spawns). */
+    /** Place a new enemy (tests, and G09's transient spawns). */
     add,
+    /** The id the next added enemy gets by default. */
+    get nextId() { return nextId; },
+    /** Take every transient enemy (G09) out of the roster. */
+    removeTransient,
     /** Mark `enemy` dead (health 0) and free its hex. */
     kill(enemy) {
       enemy.health = 0;
       if (byHex.get(hexKey(enemy.position)) === enemy) byHex.delete(hexKey(enemy.position));
     },
     /**
-     * Between expeditions (systems/expedition.js): every living enemy goes
-     * back home, healed and unaware. Fallen enemies stay fallen.
+     * Between expeditions (systems/expedition.js): transient enemies are
+     * gone, and every other living enemy goes back home, healed and
+     * unaware. Fallen enemies stay fallen.
      */
     reset() {
+      removeTransient();
       byHex.clear();
       for (const e of list) {
         if (e.health <= 0) continue;
         e.position = { q: e.home.q, r: e.home.r };
-        e.health = ENEMY_TYPES[e.type].health;
+        e.health = e.maxHealth;
         e.mode = 'idle';
         byHex.set(hexKey(e.position), e);
       }
@@ -119,12 +156,20 @@ export function createEnemies(spawns = []) {
       byHex.set(hexKey(h), enemy);
     },
     /**
-     * Save form (Task 13): `{ version, list: [[id, q, r, health, mode], …] }`
-     * in id order. Type and home are not stored: they come from the world's
-     * spawns (restoreEnemies).
+     * Save form (Task 13; G09 version 2): `{ version, list: [[id, q, r,
+     * health, mode], …], transient: [[id, type, homeQ, homeR, q, r, health,
+     * mode], …] }` in id order. A spawn's type and home are not stored: they
+     * come from the world's spawns (restoreEnemies). Transient enemies carry
+     * theirs.
      */
     serialize() {
-      return { version: ENEMIES_VERSION, list: list.map((e) => [e.id, e.position.q, e.position.r, e.health, e.mode]) };
+      const spawned = list.filter((e) => !e.transient);
+      const extra = list.filter((e) => e.transient);
+      return {
+        version: ENEMIES_VERSION,
+        list: spawned.map((e) => [e.id, e.position.q, e.position.r, e.health, e.mode]),
+        transient: extra.map((e) => [e.id, e.type, e.home.q, e.home.r, e.position.q, e.position.r, e.health, e.mode]),
+      };
     },
     /** @internal used by restoreEnemies: put every enemy where the save says, then rebuild the hex index. */
     _place(states) {
@@ -140,24 +185,36 @@ export function createEnemies(spawns = []) {
   };
 }
 
-/** Version of the roster's save form. */
-export const ENEMIES_VERSION = 1;
+/** Version of the roster's save form. 2 (G09): transient enemies. Version 1 still loads (none). */
+export const ENEMIES_VERSION = 2;
 const ENEMY_MODES = Object.freeze(['idle', 'hunting', 'returning']);
 
 /**
  * Rebuild the live roster from its save form, over the world's generated
  * `spawns` (which give each enemy its type and home). Every spawn must be
  * listed exactly once; living enemies must stand on distinct walkable map
- * hexes outside the sanctuary ward. Never throws, never half-applies.
+ * hexes outside the sanctuary ward, with no more than their maximum health
+ * (their home tier's, G10). Transient enemies (version 2) need ids no spawn
+ * uses, a known type and a home on walkable ground outside the ward. Never
+ * throws, never half-applies.
  * @returns {{ ok: true, enemies: ReturnType<typeof createEnemies> } | { ok: false, error: string }}
  */
 export function restoreEnemies(data, spawns, world) {
   if (!data || typeof data !== 'object') return { ok: false, error: 'enemies save is not an object' };
-  if (data.version !== ENEMIES_VERSION) return { ok: false, error: `unsupported enemies version ${data.version}` };
+  if (data.version !== ENEMIES_VERSION && data.version !== 1) return { ok: false, error: `unsupported enemies version ${data.version}` };
   if (!Array.isArray(data.list)) return { ok: false, error: 'enemies must be a list' };
+  const extra = data.version === 1 ? [] : data.transient;
+  if (!Array.isArray(extra)) return { ok: false, error: 'transient enemies must be a list' };
   const byId = new Map(spawns.map((s) => [s.id, s]));
   const states = new Map();
   const taken = new Set();
+  const standOk = (id, q, r) => {
+    const at = { q, r };
+    if (!world.has(at) || !world.isWalkable(at) || inSanctuaryWard(world, at)) return `enemy ${id} stands where it cannot (${q}, ${r})`;
+    if (taken.has(hexKey(at))) return `two enemies share hex ${q}, ${r}`;
+    taken.add(hexKey(at));
+    return null;
+  };
   for (const e of data.list) {
     if (!Array.isArray(e) || e.length !== 5 || !e.slice(0, 4).every(Number.isSafeInteger)) return { ok: false, error: 'each enemy must be [id, q, r, health, mode]' };
     const [id, q, r, health, mode] = e;
@@ -165,18 +222,37 @@ export function restoreEnemies(data, spawns, world) {
     if (!spawn) return { ok: false, error: `enemy ${id} is not in this world` };
     if (states.has(id)) return { ok: false, error: `enemy ${id} is listed twice` };
     if (!ENEMY_MODES.includes(mode)) return { ok: false, error: `enemy ${id} has unknown mode ${mode}` };
-    if (health < 0 || health > ENEMY_TYPES[spawn.type].health) return { ok: false, error: `enemy ${id} has impossible health ${health}` };
+    if (health < 0 || health > enemyMaxHealth(world, { type: spawn.type, home: spawn })) return { ok: false, error: `enemy ${id} has impossible health ${health}` };
     if (health > 0) {
-      const at = { q, r };
-      if (!world.has(at) || !world.isWalkable(at) || inSanctuaryWard(world, at)) return { ok: false, error: `enemy ${id} stands where it cannot (${q}, ${r})` };
-      if (taken.has(hexKey(at))) return { ok: false, error: `two enemies share hex ${q}, ${r}` };
-      taken.add(hexKey(at));
+      const problem = standOk(id, q, r);
+      if (problem) return { ok: false, error: problem };
     }
     states.set(id, e);
   }
   if (states.size !== spawns.length) return { ok: false, error: `the save lists ${states.size} enemies; this world has ${spawns.length}` };
-  const enemies = createEnemies(spawns);
+  const transient = [];
+  for (const e of extra) {
+    if (!Array.isArray(e) || e.length !== 8 || ![0, 2, 3, 4, 5, 6].every((i) => Number.isSafeInteger(e[i]))) {
+      return { ok: false, error: 'each transient enemy must be [id, type, homeQ, homeR, q, r, health, mode]' };
+    }
+    const [id, type, hq, hr, q, r, health, mode] = e;
+    if (id < 0 || byId.has(id) || states.has(id) || transient.some((t) => t[0] === id)) return { ok: false, error: `transient enemy ${id} has an id already used` };
+    if (!Object.hasOwn(ENEMY_TYPES, type)) return { ok: false, error: `transient enemy ${id} has unknown type ${type}` };
+    if (!ENEMY_MODES.includes(mode)) return { ok: false, error: `enemy ${id} has unknown mode ${mode}` };
+    const home = { q: hq, r: hr };
+    if (!world.has(home) || !world.isWalkable(home) || inSanctuaryWard(world, home)) return { ok: false, error: `transient enemy ${id} has an impossible home` };
+    if (health < 0 || health > enemyMaxHealth(world, { type, home })) return { ok: false, error: `enemy ${id} has impossible health ${health}` };
+    if (health > 0) {
+      const problem = standOk(id, q, r);
+      if (problem) return { ok: false, error: problem };
+    }
+    transient.push(e);
+  }
+  const enemies = createEnemies(spawns, world);
   enemies._place(states);
+  for (const [id, type, hq, hr, q, r, health, mode] of transient) {
+    enemies.add(type, { q: hq, r: hr }, id, { transient: true, mode, position: { q, r }, health });
+  }
   return { ok: true, enemies };
 }
 
@@ -203,15 +279,15 @@ function lineDirection(from, to) {
 
 /** The hexes a charger would dash through (ending beside the player), or null if it cannot charge now. */
 export function chargePath(game, enemy) {
-  const def = ENEMY_TYPES[enemy.type];
-  if (!def.charge || enemy.mode !== 'hunting') return null;
+  const charge = chargeOf(game, enemy);
+  if (!charge || enemy.mode !== 'hunting') return null;
   const p = game.player.position;
-  if (hexDistance(enemy.position, p) !== def.charge) return null;
+  if (hexDistance(enemy.position, p) !== charge) return null;
   const dir = lineDirection(enemy.position, p);
   if (dir < 0) return null;
   const path = [];
   let h = enemy.position;
-  for (let i = 1; i < def.charge; i++) {
+  for (let i = 1; i < charge; i++) {
     h = hexAdd(h, DIRECTIONS[dir]);
     if (!canEnter(game, enemy, h)) return null;
     path.push(h);
@@ -260,15 +336,9 @@ function giveUpReason(game, enemy) {
   const p = game.player.position;
   if (inWard(game, p)) return 'sanctuary';
   if (hexDistance(enemy.position, p) > def.leashRange) return 'distance';
-  if (def.territory && hexDistance(enemy.home, p) > def.territory) return 'territory';
+  if (def.territory && hexDistance(postOf(game, enemy), p) > def.territory) return 'territory';
   return null;
 }
-
-/**
- * How close the player must be for `enemy` to notice them: its archetype's
- * range, less the Pathfinder upgrade (Task 12), never below 1.
- */
-export const detectRangeOf = (game, enemy) => Math.max(1, ENEMY_TYPES[enemy.type].detectRange - effectsOf(game).stealth);
 
 const notices = (game, enemy) => !inWard(game, game.player.position)
   && hexDistance(enemy.position, game.player.position) <= detectRangeOf(game, enemy)
@@ -312,12 +382,20 @@ function actEnemy(game, enemy, { turn }) {
       }
     }
   } else if (enemy.mode === 'returning' && moves) {
-    if (!hexEquals(enemy.position, enemy.home)) {
-      const next = stepToward(game, enemy, enemy.home);
+    const post = postOf(game, enemy);
+    if (!hexEquals(enemy.position, post)) {
+      const next = stepToward(game, enemy, post);
       if (next) game.enemies.moveTo(enemy, next);
     }
-    // Home, it settles only once you are out of its notice (G08), so it cannot turn on you at once.
-    if (hexEquals(enemy.position, enemy.home) && hexDistance(enemy.position, game.player.position) > detectRangeOf(game, enemy)) enemy.mode = 'idle';
+    // Home (or at its post), it settles only once you are out of its notice (G08), so it cannot turn on you at once.
+    if (hexEquals(enemy.position, post) && hexDistance(enemy.position, game.player.position) > detectRangeOf(game, enemy)) enemy.mode = 'idle';
+  } else if (enemy.mode === 'idle' && moves) {
+    // G09: at threat 4+ a skeleton leaves its ruin for a post beside another (systems/threat.js postOf).
+    const post = postOf(game, enemy);
+    if (!hexEquals(enemy.position, post)) {
+      const next = stepToward(game, enemy, post);
+      if (next) game.enemies.moveTo(enemy, next);
+    }
   }
 
   if (detected) {

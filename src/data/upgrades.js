@@ -10,7 +10,17 @@
  *  - cartographer `sight`: added to the sight radius (fog of war);
  *  - pathfinder   `stealth`: taken off every enemy's detection range
  *                 (never below 1, so a creature beside you always notices);
- *  - scavenger    `gather`: added to every gather's yield.
+ *  - scavenger    `gather`: added to every gather's yield; owning any
+ *                 level also makes a Gather cost `gatherStamina` (2)
+ *                 stamina instead of ACTION_COSTS.gather (systems/stamina.js);
+ *  - endurance    `stamina`: added to the day's ceiling, BASE_STAMINA
+ *                 (G14: day 1's stamina, and the figure fatigue is taken
+ *                 from at every dawn; systems/stamina.js maxStaminaOf);
+ *  - bandolier    `pouch`: added to the pouch's capacity in cards (G14;
+ *                 systems/pouch.js pouchCapacityOf).
+ *
+ * Upgrades are bought only between expeditions and never unlearned, so an
+ * effect only ever grows, and it is in force from the next set-out.
  *
  * Effects are derived from the levels whenever they are needed; nothing
  * copies them into the player, so there is one source of truth.
@@ -34,15 +44,27 @@ export const UPGRADES = Object.freeze({
   }),
   scavenger: Object.freeze({
     id: 'scavenger', name: 'Scavenger', effect: 'gather', perLevel: 1,
-    about: 'You know where to look: more from every gather.',
+    about: 'You know where to look: more from every gather, and gathering tires you less.',
     costs: Object.freeze([30, 60]),
+    /** G14: what a Gather costs in stamina with any level of Scavenger. */
+    gatherStamina: 2,
+  }),
+  endurance: Object.freeze({
+    id: 'endurance', name: 'Endurance', effect: 'stamina', perLevel: 4,
+    about: 'Long days on the trail: more stamina every day.',
+    costs: Object.freeze([30, 60, 100]),
+  }),
+  bandolier: Object.freeze({
+    id: 'bandolier', name: 'Bandolier', effect: 'pouch', perLevel: 1,
+    about: 'Loops and straps for more: the battle pouch holds another card.',
+    costs: Object.freeze([35, 70]),
   }),
 });
 
 export const UPGRADE_IDS = Object.freeze(Object.keys(UPGRADES));
 
 /** The effect names, each 0 with no upgrades. */
-export const NO_EFFECTS = Object.freeze({ maxHealth: 0, sight: 0, stealth: 0, gather: 0 });
+export const NO_EFFECTS = Object.freeze({ maxHealth: 0, sight: 0, stealth: 0, gather: 0, stamina: 0, pouch: 0 });
 
 /** Problems with an upgrade definition (an empty list when valid). */
 export function validateUpgrade(d) {
@@ -74,12 +96,15 @@ export function nextCost(levels, id) {
 /** The effect of `level` levels of `id` (e.g. survivor 2 → 8). */
 export const effectAt = (id, level) => UPGRADES[id].perLevel * level;
 
-/** Every effect from the levels owned: `{ maxHealth, sight, stealth, gather }`. */
+/** Every effect from the levels owned: `{ maxHealth, sight, stealth, gather, stamina, pouch }`. */
 export function upgradeEffects(levels) {
   const out = { ...NO_EFFECTS };
   for (const id of UPGRADE_IDS) out[UPGRADES[id].effect] += effectAt(id, levelOf(levels, id));
   return out;
 }
+
+/** The most an effect can reach, with every level of every upgrade (for save checks). */
+export const maxEffects = () => upgradeEffects(Object.fromEntries(UPGRADE_IDS.map((id) => [id, maxLevel(id)])));
 
 /** The effects for a game (`game.progress.upgrades`); none for a game without progress (tests, mirrors). */
 export const effectsOf = (game) => upgradeEffects(game?.progress?.upgrades);

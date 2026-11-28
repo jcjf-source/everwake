@@ -57,15 +57,20 @@ async function boot() {
     saveSlot,
     saveText,
     savePanels,
-    strideText,
-    { planningCost, routeEstimate, homeEstimate, suggestCard },
-    { createHandBar },
+    staminaText,
+    { planningCost, routeEstimate, homeEstimate },
+    { createStaminaBar },
     { checkNightfall, campPreview, dayClockOf },
     campText,
     { createCampPanel },
     battleFlow,
     battleText,
     { createBattlePanel },
+    { tierBoundaries },
+    { fillDebugPouch, pouchList, pouchCapacityOf },
+    pouchText,
+    { craft, craftView, dropAtSanctuary },
+    craftText,
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -106,21 +111,41 @@ async function boot() {
     import('./systems/saveSlot.js'),
     import('./ui/saveText.js'),
     import('./ui/savePanels.js'),
-    import('./ui/strideText.js'),
-    import('./systems/stride.js'),
-    import('./ui/handBar.js'),
+    import('./ui/staminaText.js'),
+    import('./systems/stamina.js'),
+    import('./ui/staminaBar.js'),
     import('./systems/night.js'),
     import('./ui/campText.js'),
     import('./ui/campPanel.js'),
     import('./systems/battleFlow.js'),
     import('./ui/battleText.js'),
     import('./ui/battlePanel.js'),
+    import('./world/tiers.js'),
+    import('./systems/pouch.js'),
+    import('./ui/pouchText.js'),
+    import('./systems/crafting.js'),
+    import('./ui/craftText.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
 
   // Debug only (G01): `?debug=walked` draws faint footprints on walked ground.
   const debugWalked = new URLSearchParams(window.location.search).getAll('debug').includes('walked');
+  // Debug only (G11): `?debug=pouch` fills the battle pouch on a new game (POUCH.debugCards, up to
+  // capacity), a testing aid beside the real sources (G12 loot, G13 crafting). Saved games are left alone.
+  const debugPouch = new URLSearchParams(window.location.search).getAll('debug').includes('pouch');
+  // Debug only (G14): `?debug=stamina` refills today's stamina to the day's figure after every turn and
+  // on loading, so flows about other things never run short. Saves stay ones a real game could make
+  // (stamina never above the day, the day never above its ceiling), which the save checks require.
+  const debugStamina = new URLSearchParams(window.location.search).getAll('debug').includes('stamina');
+  function refillStamina() {
+    if (debugStamina && game?.expedition?.status === 'active') game.expedition.stamina = game.expedition.dayStamina;
+  }
+  function newGame(seed) {
+    const g = createGame(createWorld(seed, WORLD_RADIUS));
+    if (debugPouch) fillDebugPouch(g);
+    return g;
+  }
 
   // The seed is also kept in the URL (?seed=…) so the link can be shared.
   // The save (Task 13) is what a reload restores; a link naming another
@@ -147,6 +172,7 @@ async function boot() {
   function useGame(next) {
     game = next;
     ({ world, player, memory } = next);
+    refillStamina();
   }
   // Saving (Task 13, systems/saveSlot.js): the saved world is loaded if it
   // can be. A damaged save is held (`damaged`) and never written over until
@@ -167,7 +193,7 @@ async function boot() {
     const t = dayClockOf(slot.game);
     saveStatus = { state: 'saved', turn: slot.game.clock.turn, day: t.day, part: t.part };
   }
-  useGame(slot.status === 'ok' ? slot.game : createGame(createWorld(urlSeed ?? randomSeed(), WORLD_RADIUS)));
+  useGame(slot.status === 'ok' ? slot.game : newGame(urlSeed ?? randomSeed()));
   writeSeedToUrl(world.seed);
 
   /** Save the game now (after every turn, setting out, an upgrade, a new world or an import). */
@@ -187,18 +213,15 @@ async function boot() {
   // Reactions: the enemies (an enemy that reaches you starts a battle,
   // systems/battleFlow.js), then the player's condition (defeat at 0 health,
   // recovery on sanctuary ground): systems/combat.js.
-  const turns = createTurnSystem({ reactions: battleFlow.createCombatReactions(), onSave: () => autosave() });
+  const turns = createTurnSystem({ reactions: battleFlow.createCombatReactions(), onSave: () => { refillStamina(); autosave(); } });
 
   // UI/view state only: nothing here is game/world state and none is saved.
   // `preview` is a planned route awaiting confirmation; `noWay` marks a hex
   // that cannot be reached; `selected` is the hex the readout talks about;
-  // `travelTarget` is the node a route is walking next to, if any;
-  // `stridePrompt` (G04) is `{ cost }` (the next step's price) after travel
-  // stopped for stride, until a card is played (which resumes the previewed
-  // route) or anything else is done.
+  // `travelTarget` is the node a route is walking next to, if any.
   // `nightOffered` (G05) is the night (`expedition:nights`) whose camp
   // screen has opened by itself, so closing it does not reopen it.
-  const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, stridePrompt: null, nightOffered: null };
+  const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, nightOffered: null };
   let readoutText = text.MOVE_HINT;
   let cam = null; // created once the canvas has a size
 
@@ -220,7 +243,7 @@ async function boot() {
   /** Enemies in sight, as the renderer draws them. */
   const visibleEnemies = () => game.enemies.list
     .filter((e) => e.health > 0 && memory.isVisible(e.position))
-    .map((e) => ({ position: e.position, type: e.type, health: e.health, maxHealth: ENEMY_TYPES[e.type].health, intent: enemyIntent(game, e) }));
+    .map((e) => ({ position: e.position, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: enemyIntent(game, e) }));
   // What can be done right here (ui/contextActions.js): combat, consumables,
   // POIs, then resource nodes in reach; nothing while travelling.
   const contextOptions = () => contextActions.contextOptions(game, { travelling: travel.active });
@@ -336,7 +359,7 @@ async function boot() {
    */
   function showEnded() {
     travel.stop({ silent: true });
-    Object.assign(ui, { preview: null, travelTarget: null, selected: null, noWay: null, stridePrompt: null });
+    Object.assign(ui, { preview: null, travelTarget: null, selected: null, noWay: null });
     if (inventoryPanel.isOpen) inventoryPanel.close();
     readoutText = clockText.describeEvents(lastEvents);
     updateCamera(camera.centerOnHex(cam, player.position));
@@ -363,7 +386,7 @@ async function boot() {
     hud.setCampState(!travel.active && game.expedition.status === 'active', nightfall);
     hud.showInventory(itemText.inventoryEntries(player.inventory));
     hud.showActions(contextOptions().map(buttonFor));
-    showHandBar();
+    showStaminaBar();
     surface.requestRepaint();
     mapPanel.refresh();
     journalPanel.refresh();
@@ -385,49 +408,31 @@ async function boot() {
   }
 
   /**
-   * The hand bar (G04): pool, counts, Home, the hand, and the short-on-stride
-   * prompt while it stands (it needs a route to resume and an expedition).
+   * The stamina bar: daily stamina meter, fatigue, Home estimate, and the
+   * nightfall prompt.
    */
-  function showHandBar() {
-    const deck = game.deck;
-    const hand = deck.hand();
-    const active = game.expedition.status === 'active';
-    if (ui.stridePrompt && (!ui.preview || travel.active || !active)) ui.stridePrompt = null;
-    // At nightfall (G05) the prompt says so and offers the camp screen instead.
+  function showStaminaBar() {
+    const x = game.expedition;
+    const active = x.status === 'active';
     const night = active && checkNightfall(game).night;
-    if (night) ui.stridePrompt = null;
-    const sp = ui.stridePrompt;
-    const suggested = sp ? suggestCard(hand, sp.cost - deck.pool()) : -1;
-    handBar.show({
-      pool: strideText.describePool(deck),
-      poolLabel: strideText.describePoolLabel(deck),
-      counts: strideText.describeCounts(deck),
-      home: strideText.describeHome(homeEstimate(game)),
-      cards: strideText.handButtons(hand, suggested),
-      enabled: active,
-      prompt: night ? campText.nightPrompt() : sp ? strideText.stridePrompt(sp.cost, deck.pool(), hand, suggested) : null,
+    const home = homeEstimate(game);
+    staminaBar.show({
+      stamina: x.stamina,
+      max: x.dayStamina,
+      text: staminaText.describeStamina(x.stamina, x.dayStamina),
+      label: staminaText.describeStaminaLabel(x.stamina, x.dayStamina),
+      fatigue: staminaText.describeFatigue(x.fatigue),
+      home: staminaText.describeHome(home),
+      homeShort: home.status === 'ok' && !home.covered,
+      prompt: night ? campText.nightPrompt() : null,
     });
   }
 
-  /** The stride readout for a planned route: "9 stride, about 2 cards (you have …)". */
-  const routeText = (path) => strideText.describeRouteStride(routeEstimate(game, path));
-
-  /** Travel the previewed route (after a card was played for it). */
-  function resumePreview() {
-    const p = ui.preview;
-    ui.stridePrompt = null;
-    if (!p || p.path.length === 0) return false;
-    ui.preview = null;
-    ui.noWay = null;
-    ui.selected = p.target ?? p.destination;
-    ui.travelTarget = p.target ?? null;
-    travel.start(p.path); // onTravelEvent updates the readout
-    return true;
-  }
+  /** The stamina readout for a planned route. */
+  const routeText = (path) => staminaText.describeRouteStamina(routeEstimate(game, path));
 
   function onTravelEvent(e) {
     const label = labelOf(e.destination);
-    ui.stridePrompt = null;
     if (e.type === 'step') {
       readoutText = clockText.withEvents(text.describeTravelling(label, e.done, e.total), lastEvents);
     } else if (e.type === 'arrived') {
@@ -436,9 +441,9 @@ async function boot() {
       ui.travelTarget = null;
       ui.selected = target;
       readoutText = clockText.withEvents(text.describeArrived(label, e.total) + noteFor(target ?? e.destination), lastEvents);
-    } else if (e.type === 'stopped' || e.type === 'interrupted' || e.type === 'needStride') {
+    } else if (e.type === 'stopped' || e.type === 'interrupted' || e.type === 'outOfStamina') {
       // Keep the rest of the route as a preview: tapping the destination (or
-      // the node it leads to) resumes.
+      // the node it leads to) resumes after resting.
       const rest = planRoute(world, player.position, e.destination, { knows: memory.isKnown, avoid: enemyInfo, stepCost: planningCost(game) });
       const target = ui.travelTarget;
       ui.travelTarget = null;
@@ -447,12 +452,9 @@ async function boot() {
         : null;
       const resumeLabel = target ? labelOf(target) : label;
       if (e.type === 'stopped') readoutText = text.describeStopped(resumeLabel, e.done, e.total);
-      else if (e.type === 'needStride') {
-        // The hand bar offers a card; playing any card resumes (G04).
-        if (ui.preview) ui.stridePrompt = { cost: e.cost };
-        readoutText = strideText.describeNeedStride(resumeLabel, e.done, e.total, e.cost, e.pool);
-      }
-      else readoutText = clockText.withEvents(text.describeInterrupted(resumeLabel, e.done, e.total), lastEvents);
+      else if (e.type === 'outOfStamina') {
+        readoutText = staminaText.describeOutOfStamina(resumeLabel, e.done, e.total, e.cost, e.stamina);
+      } else readoutText = clockText.withEvents(text.describeInterrupted(resumeLabel, e.done, e.total), lastEvents);
     } else if (e.type === 'blocked') {
       ui.preview = null;
       ui.travelTarget = null;
@@ -467,7 +469,6 @@ async function boot() {
 
   function applyTapAction(action) {
     ui.noWay = null;
-    ui.stridePrompt = null;
     switch (action.kind) {
       case 'clear':
         ui.preview = null;
@@ -485,7 +486,7 @@ async function boot() {
         const result = act({ type: 'move', to: action.to });
         if (result.ok) readoutText = clockText.withEvents(text.describeStepped(labelOf(action.to)) + noteFor(action.to), lastEvents);
         else if (result.reason === 'occupied') readoutText = enemyText.describeOccupied(labelOf(action.to), game.enemies.at(action.to));
-        else if (result.reason === 'noStride') readoutText = strideText.describeNoStride(labelOf(action.to), result.cost, result.pool);
+        else if (result.reason === 'noStamina') readoutText = staminaText.describeNoStamina(labelOf(action.to), result.cost, result.stamina);
         else readoutText = text.describeImpassable(labelOf(action.to));
         if (result.ok) followPlayer();
         break;
@@ -600,7 +601,6 @@ async function boot() {
         const result = act({ type: 'wait' });
         if (result.ok) {
           ui.noWay = null;
-          ui.stridePrompt = null;
           readoutText = clockText.withEvents(clockText.WAITED, lastEvents);
         } else readoutText = campText.describeWaitRefused(result.reason);
         refresh();
@@ -618,10 +618,9 @@ async function boot() {
         const result = act(actionFor(option));
         ui.preview = null;
         ui.noWay = null;
-        ui.stridePrompt = null;
         ui.selected = o.at ?? null;
         if (result.ok) readoutText = clockText.describeEvents(lastEvents);
-        else if (result.reason === 'noStride') readoutText = strideText.describeNoStride(labelOf(o.at ?? player.position), result.cost, result.pool);
+        else if (result.reason === 'noStamina') readoutText = staminaText.describeNoStamina(labelOf(o.at ?? player.position), result.cost, result.stamina);
         else if (kind === 'gather') readoutText = gatherText.describeGatherRefused(result.reason, labelOf(o.at));
         else if (kind === 'interact') readoutText = poiText.describeInteractRefused(result.reason, labelOf(o.at));
         else if (kind === 'return') readoutText = expeditionText.describeReturnRefused(result.reason);
@@ -631,42 +630,21 @@ async function boot() {
     },
   );
 
-  /**
-   * Play the card at `index` (G03: not a turn, so nothing reacts; a Scout's
-   * sight is mapped at once by the pipeline's observe step). After travel
-   * stopped for stride, a card played resumes the route (G04); if it was
-   * still not enough, travel stops again at once and prompts again.
-   */
-  function playCard(index) {
-    const resume = !!ui.stridePrompt && !travel.active;
-    const result = act({ type: 'playCard', index });
-    if (!result.ok) {
-      readoutText = strideText.describeCardRefused(result.reason);
-      refresh();
-      return;
-    }
-    readoutText = clockText.describeEvents(lastEvents);
-    if (!(resume && resumePreview())) refresh();
-  }
-
-  const handBar = createHandBar(
+  const staminaBar = createStaminaBar(
     {
-      root: document.getElementById('hand-bar'),
-      pool: document.getElementById('stride-pool'),
-      counts: document.getElementById('deck-counts'),
+      root: document.getElementById('stamina-bar'),
+      meter: document.getElementById('stamina-meter'),
+      text: document.getElementById('stamina-text'),
+      fatigue: document.getElementById('fatigue-status'),
       home: document.getElementById('home-estimate'),
-      cards: document.getElementById('hand'),
-      prompt: document.getElementById('stride-prompt'),
-      promptText: document.getElementById('stride-prompt-text'),
-      promptButton: document.getElementById('stride-prompt-play'),
+      prompt: document.getElementById('stamina-prompt'),
+      promptText: document.getElementById('stamina-prompt-text'),
+      campButton: document.getElementById('nightfall-camp'),
     },
     {
-      onPlayCard: (index) => playCard(index),
-      onPromptPlay() {
-        if (game.expedition.status === 'active' && checkNightfall(game).night) { campPanel.show(); return; }
-        if (!ui.stridePrompt) return;
-        const index = suggestCard(game.deck.hand(), ui.stridePrompt.cost - game.deck.pool());
-        if (index >= 0) playCard(index);
+      onCamp() {
+        if (travel.active) return;
+        campPanel.show();
       },
     },
   );
@@ -690,7 +668,7 @@ async function boot() {
         const result = act({ type: 'camp', rest });
         if (!result.ok) return campText.describeCampRefused(result.reason);
         campPanel.close();
-        Object.assign(ui, { preview: null, travelTarget: null, noWay: null, stridePrompt: null, selected: null });
+        Object.assign(ui, { preview: null, travelTarget: null, noWay: null, selected: null });
         readoutText = campText.describeDawnReport(lastEvents); // a defeat by hunger rewrites it
         refresh();
         return null;
@@ -724,7 +702,7 @@ async function boot() {
         if (!game.battle) {
           // Back on the map, where the battle started (or at the sanctuary after a defeat).
           battlePanel.close();
-          Object.assign(ui, { selected: null, noWay: null, stridePrompt: null });
+          Object.assign(ui, { selected: null, noWay: null });
           followPlayer();
         }
         refresh();
@@ -824,7 +802,7 @@ async function boot() {
       { offerExport: !damaged },
     );
     if (!ok || !(await clearDamaged())) { refresh(); return; }
-    adopt(createGame(createWorld(seed, WORLD_RADIUS)), text.MOVE_HINT);
+    adopt(newGame(seed), text.MOVE_HINT);
   }
 
   // Import: one hidden file input, shared by every panel that offers it.
@@ -920,6 +898,7 @@ async function boot() {
   );
 
   // Map overview: the same renderer, fitted to everything mapped so far.
+  const tierEdges = tierBoundaries(world);
   const mapPanel = createMapPanel(
     {
       button: document.getElementById('map-button'),
@@ -942,6 +921,8 @@ async function boot() {
           nodeAt: nodeInfo,
           poiAt: poiInfo,
           walked: debugWalked ? memory.isWalked : null,
+          // G10: where the Mid Wilds and the Deep Frontier begin, along mapped ground.
+          tierRings: tierEdges.map((r) => r.edges.filter(([a, b]) => memory.isKnown(a) || memory.isKnown(b))),
         });
         return view;
       },
@@ -962,7 +943,7 @@ async function boot() {
   );
 
   // Sanctuary screen: the report of the expedition that just ended, insight
-  // and upgrades, and Set out (the only way back to the map).
+  // and upgrades, crafting from blueprints (G13), and Set out (the only way back to the map).
   const sanctuaryPanel = createSanctuaryPanel(
     {
       dialog: document.getElementById('sanctuary-dialog'),
@@ -974,16 +955,31 @@ async function boot() {
       upgrades: document.getElementById('upgrade-list'),
       message: document.getElementById('sanctuary-message'),
       setOut: document.getElementById('set-out'),
+      crafts: document.getElementById('craft-list'),
+      pouch: document.getElementById('sanctuary-pouch'),
+      pouchHeading: document.getElementById('sanctuary-pouch-heading'),
     },
     {
       view: () => ({
         report: lastReport(game), insight: game.progress.insight, upgrades: upgradeView(game), next: game.expedition.number + 1,
+        crafts: craftView(game), pouch: pouchList(game), capacity: pouchCapacityOf(game),
       }),
       onBuy(id) {
         const r = buyUpgrade(game, id);
         if (r.ok) autosave();
         const shown = r.ok ? expeditionText.describeUpgraded(r.event) : expeditionText.describeBuyRefused(r.reason, r.cost ?? null);
         return shown;
+      },
+      // G13: crafting and dropping at the sanctuary are not turns; the game is saved straight after.
+      onCraft(id) {
+        const r = craft(game, id);
+        if (r.ok) autosave();
+        return r.ok ? craftText.describeCraftEvent(r.event) : craftText.describeCraftRefused(r);
+      },
+      onDrop(index, card) {
+        const r = dropAtSanctuary(game, index, card);
+        if (r.ok) autosave();
+        return r.ok ? pouchText.describePouchEvent(r.event) : craftText.describeCraftRefused(r);
       },
       onSetOut() {
         const r = setOut(game);
@@ -1032,6 +1028,8 @@ async function boot() {
       slots: document.getElementById('pack-slots'),
       list: document.getElementById('pack-list'),
       message: document.getElementById('pack-message'),
+      pouch: document.getElementById('pack-pouch'),
+      pouchHeading: document.getElementById('pack-pouch-heading'),
     },
     {
       view: () => inventoryView(game),
@@ -1040,7 +1038,8 @@ async function boot() {
       onAction(action) {
         const result = act(action);
         ui.noWay = null;
-        readoutText = result.ok ? clockText.describeEvents(lastEvents) : itemText.describeItemRefused(action.type, result.reason);
+        const refused = action.type === 'dropCard' ? pouchText.describePouchRefused : (reason) => itemText.describeItemRefused(action.type, reason);
+        readoutText = result.ok ? clockText.describeEvents(lastEvents) : refused(result.reason);
         const shown = readoutText;
         refresh(); // a defeat closes the dialog and rewrites the readout
         return shown;

@@ -3,44 +3,48 @@
  * until the player returns or falls, and what each ending keeps.
  *
  *   game.expedition = { number, status: 'active' | 'ended', startTurn, knownAtStart, tally,
- *                       nights, threat, hungry }
+ *                       nights, threat, hungry, fatigue, stamina, dayStamina, dawnPending }
  *
- * `nights`, `threat` and `hungry` (G05) belong to the nightly tick
- * (systems/night.js): nights camped, the threat level, and whether the last
- * supper was missed. They start at 0 with every expedition, as does the
- * movement deck, so returning to the sanctuary clears Weary cards, threat
- * and the night count.
+ * `nights`, `threat`, `hungry`, `fatigue`, `stamina` and `dayStamina` belong
+ * to the daily stamina and nightly tick (systems/night.js, systems/stamina.js):
+ * nights camped, the threat level, whether the last supper was missed, the
+ * fatigue that shrinks each dawn's stamina, and today's stamina left and
+ * granted. They reset with every expedition, so returning to the sanctuary
+ * clears fatigue, threat and the night count. `dawnPending` (G09) is
+ * `{ rest }` while a night ambush's battle runs (systems/night.js), else
+ * null. When an expedition ends, threat goes back to 0 and the night's
+ * transient enemies are removed (systems/threat.js, systems/dawn.js).
  *
- * *Expedition state*: the tally (steps, the farthest point reached, what was
- * gathered and found, movement cards found (G06: on the ground and in
- * places; they are expedition loot, gone when the next expedition sets out
- * with the starting deck), enemies defeated, battles won and fled (G08),
- * places discovered and explored) is
- * kept by the turn pipeline (core/game.js `recordTurn`) from each turn's
- * events, so it never drifts from what actually happened. Hexes mapped are
- * derived from map memory (`knownCount − knownAtStart`).
+ * *Expedition state*: the tally (steps, the farthest point reached and the
+ * deepest distance tier entered (G10), stamina spent, what was gathered
+ * and found, enemies defeated, battles won and fled, places discovered and
+ * explored, charged cards found and left behind, and blueprints learned (G12), and
+ * night ambushes and the charges of charged cards played in battle (G14)) is kept by the turn pipeline
+ * (core/game.js `recordTurn`) from each turn's events, so it never drifts
+ * from what actually happened. Hexes mapped are derived from map memory
+ * (`knownCount − knownAtStart`).
  *
  * An expedition ends in one of two ways, both ordinary turns through the
  * pipeline:
  *  - **return**: the `return` action, taken on sanctuary ground (the ward)
  *    once the expedition has taken at least one turn. The pack is kept: the
  *    next expedition sets out with it, topped up with the starting kit's
- *    basics (`resupply`);
+ *    basics (`resupply`), and so is the battle pouch (G11), charges and all;
  *  - **defeat**: health reaches 0 (systems/combat.js carries the player
- *    home). Everything carried and worn is lost; the next expedition sets
- *    out with the basic starting kit.
+ *    home). Everything carried and worn is lost, and the pouch with it; the
+ *    next expedition sets out with the basic starting kit and an empty pouch.
  * Either way the expedition is finished: its report goes into
  * `game.progress.history`, its insight is added to the balance
  * (systems/progression.js), and actions are refused (`noExpedition`) until
  * the player sets out again.
  *
  * What survives an ending is everything that is not expedition state: the
- * world and its seed, map memory, the journal, world changes (spent nodes,
- * used places), fallen enemies (they stay fallen), the clock, insight and
- * upgrades. Setting out (`beginExpedition`) resets the rest: a fresh player
- * at the sanctuary at full health (with the Survivor bonus), the pack as
- * above, a fresh movement deck (G03), and every surviving enemy back home,
- * healed and unaware.
+ * world and its seed, map memory (walked ground included), the journal,
+ * world changes (spent nodes, used places), fallen enemies (they stay
+ * fallen), the clock, insight, upgrades and blueprints (G12). Setting out (`beginExpedition`)
+ * resets the rest: a fresh player at the sanctuary at full health (with the
+ * Survivor bonus), the pack as above, a fresh day at `maxStaminaOf` (BASE_STAMINA plus Endurance), and every
+ * surviving enemy back home, healed and unaware.
  *
  * Simulation only (no DOM).
  */
@@ -53,35 +57,28 @@ import { createInventory, addItem, countOf, equip, equippedIn } from './inventor
 import { inSanctuaryWard } from './enemies.js';
 import { discoverIn } from './pois.js';
 import { insightFor } from './progression.js';
-import { createDeck } from './movementDeck.js';
+import { tierIndexOf, tierDef } from '../world/tiers.js';
+import { clearPouch } from './pouch.js';
+import { maxStaminaOf } from './stamina.js';
 
-/** The player's sight radius: the base plus Cartographer, plus today's Scout bonus (G03). */
-export const sightRadiusOf = (game) => SIGHT_RADIUS + effectsOf(game).sight + (game.deck?.sightBonus() ?? 0);
-
-/**
- * The movement deck an expedition sets out with (G03): the starting deck,
- * shuffled for this world and expedition, with day 1's hand drawn and an
- * empty stride pool. Later days are drawn at dawn (systems/night.js, G05).
- */
-export function createExpeditionDeck(game, number) {
-  const deck = createDeck({ seedNumber: (game.world.seedNumber ?? 0) >>> 0, expedition: number });
-  deck.drawHand(1);
-  return deck;
-}
+/** The player's sight radius: the base plus Cartographer. */
+export const sightRadiusOf = (game) => SIGHT_RADIUS + effectsOf(game).sight;
 
 /** The player's maximum health at the start of an expedition: the base plus Survivor. */
 export const maxHealthOf = (game) => PLAYER_BASE.maxHealth + effectsOf(game).maxHealth;
 
 const emptyTally = () => ({
-  steps: 0, farthest: 0, gathered: {}, found: {}, defeated: {}, places: 0, explored: 0, stride: 0, cards: 0, foundCards: {},
-  battlesWon: 0, battlesFled: 0,
+  steps: 0, farthest: 0, gathered: {}, found: {}, defeated: {}, places: 0, explored: 0, stamina: 0,
+  battlesWon: 0, battlesFled: 0, deepest: 0, cardsFound: {}, cardsLeft: {}, blueprints: [], crafted: {},
+  ambushes: 0, cardsUsed: {},
 });
 
 /** A new active expedition starting now (after the start's sight has been observed). */
 export function createExpedition(game, number) {
   return {
     number, status: 'active', startTurn: game.clock.turn, knownAtStart: game.memory.knownCount, tally: emptyTally(),
-    nights: 0, threat: 0, hungry: false,
+    nights: 0, threat: 0, hungry: false, fatigue: 0, stamina: maxStaminaOf(game), dayStamina: maxStaminaOf(game),
+    dawnPending: null,
   };
 }
 
@@ -99,9 +96,10 @@ export function summarize(game) {
     number: x.number, startTurn: x.startTurn, endTurn: game.clock.turn, turns: game.clock.turn - x.startTurn,
     steps: t.steps, farthest: t.farthest, mapped,
     gathered: { ...t.gathered }, found: { ...t.found }, defeated: { ...t.defeated },
-    places: t.places, explored: t.explored, stride: t.stride, cards: t.cards, nights: x.nights ?? 0,
-    foundCards: { ...(t.foundCards ?? {}) },
-    battlesWon: t.battlesWon ?? 0, battlesFled: t.battlesFled ?? 0,
+    places: t.places, explored: t.explored, stamina: t.stamina ?? 0, nights: x.nights ?? 0,
+    battlesWon: t.battlesWon ?? 0, battlesFled: t.battlesFled ?? 0, deepest: t.deepest ?? 0,
+    cardsFound: { ...(t.cardsFound ?? {}) }, cardsLeft: { ...(t.cardsLeft ?? {}) }, blueprints: [...(t.blueprints ?? [])],
+    crafted: { ...(t.crafted ?? {}) }, ambushes: t.ambushes ?? 0, cardsUsed: { ...(t.cardsUsed ?? {}) },
   };
   summary.insight = insightFor(summary);
   return summary;
@@ -124,6 +122,19 @@ export function returnHome(game) {
   return [{ type: 'returned', number: game.expedition.number }];
 }
 
+/**
+ * A `tierEntered { tier, name, index }` event (G10) if the player now stands
+ * in a distance tier further out than any this expedition has reached, else
+ * null. The move action reports it; the tally records it.
+ */
+export function tierEnteredEvent(game) {
+  if (!isActive(game)) return null;
+  const index = tierIndexOf(game.world, game.player.position);
+  if (index <= (game.expedition.tally.deepest ?? 0)) return null;
+  const def = tierDef(index);
+  return { type: 'tierEntered', tier: def.id, name: def.name, index };
+}
+
 // ---------------------------------------------------------------- the tally and the ending
 
 /**
@@ -131,14 +142,14 @@ export function returnHome(game) {
  * logging). A `returned` or `defeated` event finishes the expedition; the
  * finished report is returned, else null.
  * @param {object} game
- * @param {{ action: object, events: object[], stride?: number }} turn `stride`: stride it spent
+ * @param {{ action: object, events: object[], stamina?: number }} turn `stamina`: stamina spent
  */
-export function recordTurn(game, { action, events, stride = 0 }) {
+export function recordTurn(game, { action, events, stamina = 0 }) {
   if (!isActive(game)) return null;
   const t = game.expedition.tally;
   const home = game.world.sanctuary;
   if (action.type === 'move') t.steps += 1;
-  t.stride += stride;
+  t.stamina = (t.stamina ?? 0) + stamina;
   t.farthest = Math.max(t.farthest, hexDistance(game.player.position, home));
   let ending = null;
   for (const e of events) {
@@ -148,14 +159,17 @@ export function recordTurn(game, { action, events, stride = 0 }) {
       case 'interacted':
         t.explored += 1;
         addBundle(t.found, e.found);
-        if (e.card) add(t.foundCards, e.card, 1);
         break;
-      case 'cardFound': add(t.foundCards, e.card, 1); break;
       case 'enemyDefeated': add(t.defeated, e.enemy, 1); addBundle(t.found, e.loot); break;
       case 'defeated': t.farthest = Math.max(t.farthest, hexDistance(e.at, home)); ending = e; break;
       case 'returned': ending = e; break;
-      case 'cardPlayed': t.cards += 1; break;
+      case 'tierEntered': t.deepest = Math.max(t.deepest ?? 0, e.index); break;
+      // G12: charged cards found (into the pouch, or left behind when it was full) and blueprints learned.
+      case 'cardFound': add(e.left ? (t.cardsLeft ??= {}) : (t.cardsFound ??= {}), e.card, 1); break;
+      case 'blueprintLearned': (t.blueprints ??= []).push(e.blueprint); break;
+      case 'ambush': if (e.hit) t.ambushes = (t.ambushes ?? 0) + 1; break;
       case 'battleEnded':
+        addBundle((t.cardsUsed ??= {}), e.chargesUsed);
         if (e.outcome === 'won') t.battlesWon = (t.battlesWon ?? 0) + 1;
         else if (e.outcome === 'fled') t.battlesFled = (t.battlesFled ?? 0) + 1;
         break;
@@ -176,8 +190,18 @@ export function finishExpedition(game, e) {
     ...summarize(game), outcome, cause: outcome === 'defeated' ? e.enemy ?? (e.hunger ? 'hunger' : null) : null,
     pack: copyPack(game.player.inventory),
   };
-  if (outcome === 'defeated') game.player.inventory = createInventory();
+  if (outcome === 'defeated') {
+    game.player.inventory = createInventory();
+    clearPouch(game); // G11: the pouch is lost with the pack
+  }
   game.expedition.status = 'ended';
+  // G09: the wild settles. Threat is back to 0, no dawn is pending, and the night's extra enemies are gone.
+  // G14: fatigue and hunger are cleared too (the next set-out resets them anyway; the save checks rely on it).
+  game.expedition.threat = 0;
+  game.expedition.dawnPending = null;
+  game.expedition.fatigue = 0; // G14: between expeditions there is no fatigue either
+  game.expedition.hungry = false;
+  game.enemies.removeTransient();
   game.progress.insight += report.insight.total;
   game.progress.history.push(report);
   return report;
@@ -216,19 +240,21 @@ export function checkSetOut(game) {
  * Start the next expedition (checked). Resets expedition state only: a new
  * player at the sanctuary (Survivor health; the pack kept on a return,
  * the starting kit after a defeat), surviving enemies home and unaware.
- * Observes the start with the current sight radius (Cartographer) and
- * returns the events: `setOut`, then any places discovered from the start.
- * The caller (core/game.js `setOut`) logs them.
  */
 export function beginExpedition(game) {
   const last = lastReport(game);
   const number = (game.expedition?.number ?? 0) + 1;
-  const inventory = last?.outcome === 'returned' ? resupply(game.player.inventory) : createInventory(STARTING_KIT);
-  game.player = createPlayer(game.world.sanctuary, { maxHealth: maxHealthOf(game), inventory });
+  const kept = last?.outcome === 'returned';
+  const inventory = kept ? resupply(game.player.inventory) : createInventory(STARTING_KIT);
+  // The pouch as it is now: a defeat emptied it (finishExpedition), and crafting at the sanctuary (G13) may have added to it.
+  const pouch = game.player.pouch ?? [];
+  game.player = createPlayer(game.world.sanctuary, { maxHealth: maxHealthOf(game), inventory, pouch });
   game.enemies.reset();
-  game.deck = createExpeditionDeck(game, number);
   game.battle = null;
   const found = discoverIn(game, game.memory.observe(game.player.position, sightRadiusOf(game)).newly);
   game.expedition = createExpedition(game, number);
+  // G13: the cards crafted at the sanctuary since the last ending go into this expedition's report.
+  game.expedition.tally.crafted = { ...(game.progress.prepared ?? {}) };
+  game.progress.prepared = {};
   return [{ type: 'setOut', number, maxHealth: game.player.maxHealth, sight: sightRadiusOf(game) }, ...found];
 }

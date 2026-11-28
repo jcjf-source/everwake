@@ -1,5 +1,7 @@
 # Task G06 — Finding movement cards
 
+> **Superseded** (2026-11-28): movement card finds were removed with the deck. Battle cards become loot in G12 instead. See `docs/EXPEDITION_REWORK.md` §4. Kept as history.
+
 ## Objective
 Reward walking new ground with seeded movement-card finds that suit the terrain, and add movement cards to the rewards from places. See `EXPEDITION_DECK.md` §3.
 

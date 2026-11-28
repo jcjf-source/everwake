@@ -21,7 +21,7 @@ export const INTENT_TEXT = Object.freeze({
 /** "Wolf · health 8/8 · hunting you". */
 export function describeEnemy(enemy, intent) {
   const def = ENEMY_TYPES[enemy.type];
-  return `${def.name} · health ${enemy.health}/${def.health} · ${INTENT_TEXT[intent]}`;
+  return `${def.name} · health ${enemy.health}/${enemy.maxHealth ?? def.health} · ${INTENT_TEXT[intent]}`;
 }
 
 /** Suffix for a readout about a hex with a visible enemy: "" or " · <enemy>". */

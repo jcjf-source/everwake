@@ -92,10 +92,10 @@ test('clock: save round trip and malformed saves', () => {
 
 // ---------------------------------------------------------------- actions
 
-test('every action definition costs a whole number of turns ≥ 1, except playing a card (no turn)', () => {
+test('every action definition costs a whole number of turns ≥ 1, but dropping a pouch card (0: not a turn)', () => {
   for (const [type, def] of Object.entries(ACTIONS)) {
-    if (type === 'playCard') assert.equal(def.cost, 0, type);
-    else assert.ok(Number.isInteger(def.cost) && def.cost >= 1, type);
+    assert.ok(Number.isInteger(def.cost) && def.cost >= (type === 'dropCard' ? 0 : 1), type);
+    if (type === 'dropCard') assert.equal(def.cost, 0);
     assert.equal(typeof def.validate, 'function', type);
     assert.equal(typeof def.apply, 'function', type);
   }
@@ -219,8 +219,9 @@ test('reactions can ask to interrupt; the first request wins', () => {
 
 // ---------------------------------------------------------------- day parts
 
-test('the day part follows the hand (G05), not the turns: one event per boundary, logged with its turn', () => {
-  const { game } = asciiGame(MAP);
+test('the day part follows stamina spent, not raw turns: one event per boundary, logged with its turn', () => {
+  const { game } = asciiGame(MAP, null, { stride: 12 });
+  game.expedition.dayStamina = 12; // a 12-stamina day, so the thirds fall at 4 and 8 spent
   const turns = createTurnSystem();
   const seen = [];
   for (let i = 1; i <= TURNS_PER_DAY + 1; i++) {
@@ -229,19 +230,20 @@ test('the day part follows the hand (G05), not the turns: one event per boundary
     for (const e of r.events) seen.push(e);
   }
   assert.deepEqual(seen, [], 'waiting never moves the day clock');
-  // Five cards in hand: the second played brings the afternoon, the fourth the evening.
-  for (let i = 0; i < 5; i++) {
-    const r = turns.perform(game, { type: 'playCard', index: 0 });
+  // 12 stamina: new ground costs terrain × 2 after the ward (step 1 is free): grass 2, forest 4, grass 2.
+  // 2/12 spent (morning), 6/12 (afternoon), 8/12 (evening).
+  turns.perform(game, { type: 'move', to: hex(1, 0) }); // ward: 0
+  for (let q = 2; q <= 5; q++) {
+    const r = turns.perform(game, { type: 'move', to: hex(q, 0) });
     assert.equal(r.ok, true);
     for (const e of r.events) if (e.type === 'dayPart') seen.push(e);
   }
-  const t = TURNS_PER_DAY + 1;
   assert.deepEqual(seen, [
-    { type: 'dayPart', turn: t, day: 1, part: 'afternoon' },
-    { type: 'dayPart', turn: t, day: 1, part: 'evening' },
+    { type: 'dayPart', turn: TURNS_PER_DAY + 4, day: 1, part: 'afternoon' },
+    { type: 'dayPart', turn: TURNS_PER_DAY + 5, day: 1, part: 'evening' },
   ]);
   assert.deepEqual(game.log.filter((e) => e.type === 'dayPart'), seen);
-  assert.equal(clockText.describeClock({ day: 1, part: 'evening' }, game.clock.turn), `Evening · day 1 · turn ${t}`);
+  assert.equal(clockText.describeClock({ day: 1, part: 'evening' }, game.clock.turn), `Evening · day 1 · turn ${TURNS_PER_DAY + 6}`);
 });
 
 test('the log keeps only the most recent entries', () => {

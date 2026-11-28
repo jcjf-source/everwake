@@ -1,5 +1,7 @@
 # Expedition Deck — Design Proposal
 
+> **Revised** (2026-11-28): §1–§3 (the movement deck, stride and card finds) and the deck parts of §4 and §6 are replaced by daily stamina, fatigue and charged battle cards in [`EXPEDITION_REWORK.md`](EXPEDITION_REWORK.md). The rest (night and threat, battle scenes) still applies where the rework does not change it.
+
 **Status:** Draft for review. Nothing here is built yet.
 **Replaces:** the turn clock as the cost of actions, and the on-map combat from Task 10.
 **Keeps:** the persistent world, fog of war, health, inventory and gear, POIs, the sanctuary, insight and upgrades.

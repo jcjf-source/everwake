@@ -130,6 +130,20 @@ export function hexCorners(cx, cy, size) {
   return corners;
 }
 
+/** The hexes exactly `radius` steps from `center` (6 × radius of them; just `center` at 0), in ring order. */
+export function hexRing(center, radius) {
+  if (radius === 0) return [hex(center.q, center.r)];
+  const out = [];
+  let h = hex(center.q + DIRECTIONS[4].q * radius, center.r + DIRECTIONS[4].r * radius);
+  for (let side = 0; side < 6; side++) {
+    for (let j = 0; j < radius; j++) {
+      out.push(h);
+      h = hexNeighbor(h, side);
+    }
+  }
+  return out;
+}
+
 /** Every hex within `radius` steps of `center` (a hexagon-shaped region). */
 export function hexesInRange(center, radius) {
   const out = [];

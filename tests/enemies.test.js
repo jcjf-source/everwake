@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexEquals, hexKey, hexNeighbors } from '../src/world/hex.js';
+import { tierDefOf } from '../src/world/tiers.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS, validateEnemyType } from '../src/data/enemies.js';
 import { TERRAIN } from '../src/data/terrain.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
@@ -138,7 +139,8 @@ test('a new game puts every enemy at home, unaware, at full health', () => {
     const s = w.enemySpawns[e.id];
     assert.ok(hexEquals(e.position, s) && hexEquals(e.home, s));
     assert.equal(e.mode, 'idle');
-    assert.equal(e.health, ENEMY_TYPES[e.type].health);
+    assert.equal(e.health, ENEMY_TYPES[e.type].health + tierDefOf(w, s).health, 'full health for its home tier (G10)');
+    assert.equal(e.maxHealth, e.health);
     assert.equal(game.enemies.at(s), e);
   }
 });

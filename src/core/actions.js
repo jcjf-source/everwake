@@ -19,7 +19,7 @@
  *
  * Movement costs one turn per hex entered, whatever the terrain (decided in
  * Task 06). Since G03 actions also cost stride from the day's pool
- * (systems/stride.js): a step costs its terrain `moveCost`, doubled on
+ * (systems/stamina.js): a step costs its terrain `moveCost`, doubled on
  * ground never walked; Gather and Interact cost 3; the rest nothing.
  * Since G08 fights are battle scenes: while one runs (`game.battle`) only
  * the battle actions are accepted (`inBattle` otherwise), and Task 10's
@@ -34,16 +34,21 @@ import { checkBattleAction, applyBattleAction } from '../systems/battleFlow.js';
 import {
   checkUse, useItem, checkEquip, equipItem, checkUnequip, unequipSlot,
 } from '../systems/items.js';
-import { checkReturn, returnHome } from '../systems/expedition.js';
-import { checkStride, checkPlayCard, playCard } from '../systems/stride.js';
+import { checkReturn, returnHome, tierEnteredEvent } from '../systems/expedition.js';
+import { checkStamina } from '../systems/stamina.js';
 import { checkCamp, makeCamp, checkNightfall } from '../systems/night.js';
+import { checkDropCard, dropCard } from '../systems/pouch.js';
 
 /** @typedef {{ q: number, r: number }} Hex */
 
 const isHex = (h) => !!h && Number.isInteger(h.q) && Number.isInteger(h.r);
 
 export const ACTIONS = Object.freeze({
-  /** Step to an adjacent walkable hex that no enemy stands on: `{ type: 'move', to }`. */
+  /**
+   * Step to an adjacent walkable hex that no enemy stands on: `{ type: 'move', to }`.
+   * The first step this expedition into a distance tier further out reports
+   * `tierEntered` (G10).
+   */
   move: Object.freeze({
     cost: 1,
     validate(game, action) {
@@ -54,6 +59,8 @@ export const ACTIONS = Object.freeze({
     },
     apply(game, action) {
       game.player.position = { q: action.to.q, r: action.to.r };
+      const entered = tierEnteredEvent(game);
+      return entered ? { events: [entered] } : undefined;
     },
   }),
   /**
@@ -147,20 +154,10 @@ export const ACTIONS = Object.freeze({
     apply: (game, action) => ({ events: applyBattleAction(game, action) }),
   }),
   /**
-   * Play the movement card at `index` in the hand: `{ type: 'playCard', index }`
-   * (systems/stride.js). Costs no stride and is not a turn: it changes the
-   * deck only, so enemies do not react.
-   */
-  playCard: Object.freeze({
-    cost: 0,
-    validate: (game, action) => checkPlayCard(game, action.index),
-    apply: (game, action) => ({ events: playCard(game, action.index) }),
-  }),
-  /**
-   * Make camp where you stand and run the night (G05, systems/night.js):
+   * Make camp where you stand and run the night (systems/night.js):
    * `{ type: 'camp', rest?: boolean }`. Allowed at any time on an
-   * expedition; at nightfall it is the only way on. One turn, no stride.
-   * Rest costs food and a card at dawn, and takes a Weary card out.
+   * expedition; at nightfall it is the only way on. One turn, no stamina.
+   * Rest costs food and clears fatigue.
    */
   camp: Object.freeze({
     cost: 1,
@@ -168,8 +165,20 @@ export const ACTIONS = Object.freeze({
     apply: (game, action) => ({ events: makeCamp(game, action) }),
   }),
   /**
+   * Drop the charged battle card at `index` in the pouch (G11, the Pack
+   * dialog): `{ type: 'dropCard', index, card }` (`card`: its id, so a stale
+   * button cannot drop another). Not a turn (cost 0): no time passes, no
+   * stamina, nothing reacts; it is still logged and saved. Refused in a
+   * battle (`inBattle`) like any other non-battle action.
+   */
+  dropCard: Object.freeze({
+    cost: 0,
+    validate: (game, action) => checkDropCard(game, action.index, action.card),
+    apply: (game, action) => ({ events: dropCard(game, action.index) }),
+  }),
+  /**
    * Stay put and let a turn pass: `{ type: 'wait' }`. Refused at nightfall
-   * (`nightfall`, G05): when nothing is left to pay for, you make camp.
+   * (`nightfall`): when not enough stamina is left for any action, make camp.
    */
   wait: Object.freeze({
     cost: 1,
@@ -180,10 +189,10 @@ export const ACTIONS = Object.freeze({
 
 /**
  * Validate an action without changing anything: its own checks, then
- * whether the stride pool can pay for it.
- * @returns {{ ok: true, def: object, stride: number }
- *   | { ok: false, reason: string, cost?: number, pool?: number }}
- *   `stride`: what it will cost; on `noStride`, `cost` and `pool` say how short it is.
+ * whether daily stamina can pay for it.
+ * @returns {{ ok: true, def: object, stamina: number }
+ *   | { ok: false, reason: string, cost?: number, stamina?: number }}
+ *   `stamina`: what it will cost; on `noStamina`, `cost` and `stamina` say how short it is.
  */
 export function validateAction(game, action) {
   if (!action || typeof action !== 'object') return { ok: false, reason: 'badAction' };
@@ -196,7 +205,7 @@ export function validateAction(game, action) {
   if (game.battle && !def.battle) return { ok: false, reason: 'inBattle' };
   const v = def.validate(game, action);
   if (!v.ok) return { ok: false, reason: v.reason };
-  const s = checkStride(game, action);
-  if (!s.ok) return { ok: false, reason: s.reason, cost: s.cost, pool: s.pool };
-  return { ok: true, def, stride: s.cost };
+  const s = checkStamina(game, action);
+  if (!s.ok) return { ok: false, reason: s.reason, cost: s.cost, stamina: s.stamina };
+  return { ok: true, def, stamina: s.cost };
 }

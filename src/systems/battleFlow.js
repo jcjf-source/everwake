@@ -8,7 +8,10 @@
  * has acted, `startBattle` begins a battle with the engaged enemies and
  * every other hunting enemy within BATTLE_JOIN_RANGE hexes of the player.
  * The arena is the radius-3 area around the player's hex (README decision
- * 11); everyone starts where they stand on the map. Travel stops (the
+ * 11); everyone starts where they stand on the map. Each enemy fights with
+ * its derived stats (systems/threat.js: its home tier's health and damage,
+ * G10; the threat's damage and a boar's longer charge, G09). A night
+ * ambush (G09, systems/night.js) starts a battle the same way. Travel stops (the
  * reaction's interrupt reason is `battle`). The battle is `game.battle`
  * (the battle module's object) until it ends.
  *
@@ -25,11 +28,20 @@
  *  - every enemy that fell is removed from the world (`enemies.kill`) and
  *    its loot (enemyPlacement.rollLoot, as on the map before) is added to
  *    the pack, with an `enemyDefeated` event (`battle: true`) for the tally;
+ *    a charged card in its loot (G12, enemyPlacement.rollLootCard) goes into
+ *    the pouch after the charges below, or is left behind if the pouch is
+ *    full (a `cardFound` event either way);
  *  - survivors keep the wounds they took; after a flee they turn for home
  *    (`returning`: README decision 3, so the battle does not start again on
  *    your next step);
+ *  - the pouch (G11, systems/pouch.js) takes the charges its cards have
+ *    left; cards at 0 leave it (whatever the outcome; a defeat then empties
+ *    it with the pack);
  *  - a `battleEnded { outcome, at, loot }` event (the tally counts battles
  *    won and fled);
+ *  - a night ambush (G09, systems/night.js) left the night's dawn pending:
+ *    after a win or a flee, dawn breaks now (systems/dawn.js breakDawn),
+ *    with the same `dawn` event an undisturbed night gives;
  *  - a defeat then runs the usual defeat (systems/combat.js `defeat`): the
  *    expedition ends, the pack is lost, and the sanctuary screen opens.
  *
@@ -41,11 +53,14 @@
  */
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { ITEMS } from '../data/items.js';
-import { rollLoot } from '../world/enemyPlacement.js';
+import { rollLoot, rollLootCard } from '../world/enemyPlacement.js';
 import { createBattle, battlePlayerFrom, battlePackFor } from './battle.js';
 import { createEnemyReaction } from './enemies.js';
+import { chargeOf, enemyAttackOf } from './threat.js';
+import { breakDawn } from './dawn.js';
 import { createConditionReaction, defeat, playerStats } from './combat.js';
 import { addItems, removeItem } from './inventory.js';
+import { applyBattleCharges, findCard } from './pouch.js';
 
 /** Hunting enemies this close to the player join a battle that starts (hex distance). */
 export const BATTLE_JOIN_RANGE = 2;
@@ -77,7 +92,10 @@ export function startBattle(game, engaged) {
     arena: game.world,
     origin: at,
     player: battlePlayerFrom(game.player),
-    enemies: foes.map((e) => ({ id: e.id, type: e.type, position: copy(e.position), health: e.health, home: copy(e.home) })),
+    enemies: foes.map((e) => ({
+      id: e.id, type: e.type, position: copy(e.position), health: e.health, home: copy(e.home),
+      maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), charge: chargeOf(game, e),
+    })),
   });
   return [{ type: 'battleStarted', at, ids: foes.map((e) => e.id), enemies: foes.map((e) => e.type), hand: game.battle.hand() }];
 }
@@ -154,6 +172,14 @@ export function endBattle(game, turnEvents = []) {
   const outcome = b.outcome();
   const at = b.origin();
   game.battle = null;
+  // G14: charges spent in this battle, per card (the pouch still holds what it had when the battle began).
+  const chargesUsed = {};
+  const left = b.charged().map((c) => c.charges);
+  (game.player.pouch ?? []).forEach((c, i) => {
+    const n = c.charges - left[i];
+    if (n > 0) chargesUsed[c.id] = (chargesUsed[c.id] ?? 0) + n;
+  });
+  applyBattleCharges(game, left);
   const events = [];
   const loot = {};
   for (const e of b.enemies()) {
@@ -161,16 +187,24 @@ export function endBattle(game, turnEvents = []) {
     if (!foe || foe.health <= 0) continue;
     if (e.health <= 0) {
       const l = rollLoot(seedOf(game), foe);
+      const card = rollLootCard(seedOf(game), foe);
       game.enemies.kill(foe);
       addItems(game.player.inventory, l);
       for (const [id, n] of Object.entries(l)) loot[id] = (loot[id] ?? 0) + n;
       events.push({ type: 'enemyDefeated', id: foe.id, enemy: foe.type, at: copy(foe.position), loot: l, battle: true });
+      // G12: a card it carried goes into the pouch (after the battle's charges are back), or is left behind.
+      if (card) events.push(findCard(game, card, { at: copy(foe.position), enemy: foe.type }));
     } else {
       foe.health = e.health;
       if (outcome === 'fled') foe.mode = 'returning';
     }
   }
-  events.push({ type: 'battleEnded', outcome, at, loot });
+  events.push({ type: 'battleEnded', outcome, at, loot, chargesUsed });
+  const pending = game.expedition?.dawnPending;
+  if (pending && outcome !== 'defeated') {
+    game.expedition.dawnPending = null;
+    events.push(...breakDawn(game, pending.rest));
+  }
   if (outcome === 'defeated') {
     const blow = [...turnEvents].reverse().find((e) => e.type === 'battleEnemyAttack') ?? null;
     events.push(defeat(game, blow && { id: blow.id, enemy: blow.enemy }));
@@ -190,9 +224,12 @@ const samePack = (a, b) => {
  * Does a restored battle fit the rest of the restored game? A problem
  * (string) or null. It must be under way on an active expedition, centred
  * on the player's hex, with the player's health and stats, the pack's
- * consumables, and enemies that are alive in the world as the same type.
+ * consumables, the pouch's cards (G11: the same cards in the same order,
+ * with no more charges than the pouch holds), and enemies that are alive in the world as the same type,
+ * with the strength they have now (G09/G10; `strength: false` skips that
+ * for a battle saved before enemies carried their own stats).
  */
-export function battleFitProblem(battle, game) {
+export function battleFitProblem(battle, game, { strength = true } = {}) {
   if (game.expedition?.status !== 'active') return 'a battle is saved between expeditions';
   if (battle.outcome() !== null) return 'the saved battle is already over';
   if (!hexEquals(battle.origin(), game.player.position)) return 'the battle is not where the player stands';
@@ -201,10 +238,18 @@ export function battleFitProblem(battle, game) {
   if (bp.health !== game.player.health || bp.maxHealth !== game.player.maxHealth) return 'the battle has the wrong health';
   if (bp.attack !== stats.attack || bp.defense !== stats.defense) return 'the battle has the wrong attack or defense';
   if (!samePack(bp.pack, battlePackFor(game.player.inventory))) return 'the battle pack does not match the pack';
+  const pouch = game.player.pouch ?? [];
+  const charged = battle.charged();
+  if (charged.length !== pouch.length || charged.some((c, i) => c.id !== pouch[i].id || c.charges > pouch[i].charges)) {
+    return 'the battle\'s charged cards do not match the pouch';
+  }
   for (const e of battle.enemies()) {
     const foe = game.enemies.list.find((x) => x.id === e.id);
     if (!foe || foe.type !== e.type || foe.health <= 0) return `battle enemy ${e.id} is not alive in this world`;
     if (!hexEquals(foe.home, e.home)) return `battle enemy ${e.id} has the wrong home`;
+    if (strength && (e.maxHealth !== foe.maxHealth || e.attack !== enemyAttackOf(game, foe) || e.charge !== chargeOf(game, foe))) {
+      return `battle enemy ${e.id} has the wrong strength`;
+    }
   }
   for (const id of Object.keys(bp.pack)) if (!ITEMS[id]) return `unknown item ${id}`;
   return null;

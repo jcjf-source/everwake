@@ -4,12 +4,13 @@ import { hex, hexDistance, hexKey, hexNeighbors, hexesInRange } from '../src/wor
 import { TERRAIN } from '../src/data/terrain.js';
 import { POI_TYPES, POI_TYPE_IDS, validatePoiType } from '../src/data/pois.js';
 import {
-  placePois, poiSuitability, rollFind, POI_LAYOUT_VERSION, MIN_SPACING, SAME_TYPE_SPACING, SANCTUARY_CLEARANCE,
+  placePois, poiSuitability, rollFind, rollFindEntry, POI_LAYOUT_VERSION, MIN_SPACING, SAME_TYPE_SPACING, SANCTUARY_CLEARANCE,
 } from '../src/world/poiPlacement.js';
 import { poiState, checkInteract, interactOptions, discoverIn, INTERACT_REACH } from '../src/systems/pois.js';
 import { createJournal, restoreJournal } from '../src/systems/journal.js';
 import { createWorldChanges, restoreWorldChanges } from '../src/world/worldChanges.js';
 import { countOf } from '../src/systems/inventory.js';
+import { lootItems } from '../src/data/items.js';
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { createTravel } from '../src/systems/travel.js';
 import { createWorld } from '../src/world/world.js';
@@ -74,9 +75,13 @@ test('POI type definitions are valid, and broken ones are caught', () => {
     { ...ok, uses: [0, 1] },
     { ...ok, names: [] },
     { ...ok, finds: [] },
-    { ...ok, finds: [[1, {}]] },
-    { ...ok, finds: [[1, { gold: 1 }]] },
-    { ...ok, finds: [[0, { wood: 1 }]] },
+    { ...ok, finds: [[1, { wood: 1 }]] },
+    { ...ok, finds: { ...ok.finds, inner: [] } },
+    { ...ok, finds: { ...ok.finds, mid: [[1, {}]] } },
+    { ...ok, finds: { ...ok.finds, deep: [[1, { gold: 1 }]] } },
+    { ...ok, finds: { ...ok.finds, inner: [[0, { wood: 1 }]] } },
+    { ...ok, finds: { inner: ok.finds.inner, mid: ok.finds.mid } },
+    { ...ok, finds: { ...ok.finds, far: ok.finds.deep } },
     { ...ok, effect: 'teleport' },
     { ...POI_TYPES.shrine, revealRadius: 0 },
   ]) assert.ok(validatePoiType(bad).length > 0, JSON.stringify(bad));
@@ -165,14 +170,15 @@ const GOLDEN = '50:806017141';
 test('finds are fixed by the seed and come from the type table', () => {
   const poi = { q: 3, r: -2, type: 'ruins' };
   for (let use = 0; use < 3; use++) {
-    const f = rollFind(77, poi, use);
-    assert.deepEqual(f, rollFind(77, poi, use), 'same seed, hex and use: same find');
-    assert.ok(POI_TYPES.ruins.finds.some(([, items]) => JSON.stringify(items) === JSON.stringify(f)));
+    const f = rollFindEntry(77, poi, use);
+    assert.deepEqual(f, rollFindEntry(77, poi, use), 'same seed, hex and use: same find');
+    assert.ok(POI_TYPES.ruins.finds.inner.some(([, items]) => JSON.stringify(items) === JSON.stringify(f)));
+    assert.deepEqual(rollFind(77, poi, use), lootItems(f), 'rollFind gives the items of the entry');
   }
   assert.equal(rollFind(77, { q: 0, r: 0, type: 'shrine' }, 0), null, 'shrines have no finds');
   const seen = new Set();
-  for (let q = 0; q < 40; q++) seen.add(JSON.stringify(rollFind(5, { q, r: 0, type: 'chest' }, 0)));
-  assert.equal(seen.size, POI_TYPES.chest.finds.length, 'every chest find occurs');
+  for (let q = 0; q < 80; q++) seen.add(JSON.stringify(rollFindEntry(5, { q, r: 0, type: 'chest' }, 0)));
+  assert.equal(seen.size, POI_TYPES.chest.finds.inner.length, 'every chest find occurs');
 });
 
 // ---------------------------------------------------------------- map memory

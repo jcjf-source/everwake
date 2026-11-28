@@ -6,7 +6,7 @@ import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../src/data/enemies.js';
 import { POI_TYPES, POI_TYPE_IDS } from '../src/data/pois.js';
 import { PLAYER_BASE, STARTING_KIT } from '../src/entities/player.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
-import { rollLoot } from '../src/world/enemyPlacement.js';
+import { rollLoot, rollLootEntry } from '../src/world/enemyPlacement.js';
 import { createTurnSystem } from '../src/core/game.js';
 import {
   createInventory, addItem, addItems, countOf, removeItem, equip, unequip, equippedIn, equipmentBonus,
@@ -62,10 +62,13 @@ test('item definitions are valid; every loot table names real items', () => {
   assert.equal(slotOf('toString'), null);
   assert.equal(itemDef('constructor'), null);
   for (const t of ENEMY_TYPE_IDS) assert.deepEqual(validateLootTable(ENEMY_TYPES[t].loot, t), [], t);
-  for (const t of POI_TYPE_IDS) if (POI_TYPES[t].finds) assert.deepEqual(validateLootTable(POI_TYPES[t].finds, t), [], t);
+  const tables = POI_TYPE_IDS.flatMap((t) => (POI_TYPES[t].finds ? Object.values(POI_TYPES[t].finds) : []));
+  for (const t of POI_TYPE_IDS) {
+    Object.values(POI_TYPES[t].finds ?? {}).forEach((table, i) => assert.deepEqual(validateLootTable(table, 'finds', { maxCardTier: i + 1, blueprints: true }), []));
+  }
   assert.ok(validateLootTable([[1, { gold: 1 }]], 't').some((p) => p.includes('unknown item gold')));
   assert.ok(validateLootTable([], 't').length > 0);
-  const found = new Set(POI_TYPE_IDS.flatMap((t) => (POI_TYPES[t].finds ?? []).flatMap(([, b]) => Object.keys(b))));
+  const found = new Set(tables.flatMap((table) => table.flatMap(([, b]) => Object.keys(b))));
   for (const id of ['healingPotion', 'shortSword', 'ringMail', 'rations']) assert.ok(found.has(id), `${id} can be found`);
 });
 
@@ -223,7 +226,8 @@ test('a fallen enemy leaves its seeded loot in the same inventory', () => {
   skeleton.health = 1;
   const loot = rollLoot(world.seedNumber, skeleton);
   assert.deepEqual(loot, rollLoot(world.seedNumber, skeleton), 'deterministic');
-  assert.ok(ENEMY_TYPES.skeleton.loot.some(([, b]) => JSON.stringify(b) === JSON.stringify(loot)));
+  const entry = rollLootEntry(world.seedNumber, skeleton);
+  assert.ok(ENEMY_TYPES.skeleton.loot.some(([, b]) => JSON.stringify(b) === JSON.stringify(entry)));
   const had = { ...inv(game).items };
   turns.perform(game, { type: 'wait' }); // it engages: a battle
   const r = winBattle(turns, game);

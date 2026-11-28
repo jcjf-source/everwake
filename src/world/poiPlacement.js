@@ -24,7 +24,8 @@
  * persistent world changes (worldChanges.js), never here.
  */
 import { POI_TYPES, POI_TYPE_IDS } from '../data/pois.js';
-import { pickWeighted } from '../data/items.js';
+import { pickWeighted, lootItems } from '../data/items.js';
+import { BLUEPRINTS } from '../data/expeditionTuning.js';
 import { TERRAIN } from '../data/terrain.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { hexDistance, hexNeighbors } from './hex.js';
@@ -174,33 +175,52 @@ export function placePois(seedNumber, ctx) {
 }
 
 /**
- * The find from one use of a POI (0-based `useIndex`): a weighted roll of
- * its type's find table, from hashes of (seed, hex, use). Pure, so what a
- * chest holds is part of the world definition, not chosen when opened.
- * @returns {Record<string, number> | null} null for types without finds
+ * Version of the find tables and their rolls. 1: Task 08. 2: G10, a table
+ * per distance tier (the Inner Wilds keep version 1's tables and rolls).
+ * 3: G12, charged cards in every table and blueprints in Deep Frontier
+ * ruins (every tier's rolls change). Uses already taken stay taken: world
+ * changes record how many uses a POI has had, not what they gave, so a save
+ * keeps its spent places.
  */
-/**
- * Version of the find tables and their rolls. 1: Task 08; 2: G06 added rare
- * movement cards, which changes which entry a hash picks. Not part of the
- * world's baseline (saves): finds already taken stay taken, and only the
- * finds still to come follow the new tables.
- */
-export const FIND_TABLE_VERSION = 2;
+export const FIND_TABLE_VERSION = 3;
 
 /**
- * A shrine's movement card (G06: data/pois.js `cardFind`), for the read
- * with `useIndex`, or null. Seeded per shrine and use, apart from rollFind.
+ * The entry one use of a POI (0-based `useIndex`) rolls: a weighted roll of
+ * its type's find table for `tier` (G10: the POI's own distance tier,
+ * world/tiers.js tierOf; default the Inner Wilds), from hashes of (seed,
+ * hex, use). Items `{ item: n }`, `{ card: id }` or `{ blueprint: true }`
+ * (G12; data/items.js lootKind). Pure, so what a chest holds is part of the
+ * world definition, not chosen when opened.
+ * @returns {Record<string, unknown> | null} a copy; null for types without finds
  */
-export function rollShrineCard(seedNumber, poi, useIndex) {
-  const c = POI_TYPES[poi.type].cardFind;
-  if (!c) return null;
-  const s = (seedNumber ^ SALT) >>> 0;
-  return hashInts(s, poi.q, poi.r, 96 + useIndex) / 2 ** 32 < c.chance ? c.card : null;
-}
-
-export function rollFind(seedNumber, poi, useIndex) {
+export function rollFindEntry(seedNumber, poi, useIndex, tier = 'inner') {
   const def = POI_TYPES[poi.type];
   if (def.effect !== 'finds') return null;
   const s = (seedNumber ^ SALT) >>> 0;
-  return pickWeighted(def.finds, hashInts(s, poi.q, poi.r, 64 + useIndex));
+  return pickWeighted(def.finds[tier], hashInts(s, poi.q, poi.r, 64 + useIndex));
 }
+
+/**
+ * The items one use of a POI gives (rollFindEntry's items; `{}` when the
+ * entry is a card or a blueprint).
+ * @returns {Record<string, number> | null} null for types without finds
+ */
+export function rollFind(seedNumber, poi, useIndex, tier = 'inner') {
+  const entry = rollFindEntry(seedNumber, poi, useIndex, tier);
+  return entry && lootItems(entry);
+}
+
+/**
+ * Does reading this shrine teach a blueprint (G12; BLUEPRINTS.shrineChance)?
+ * From hashes of (seed, hex), so it is part of the world definition; which
+ * blueprint depends on what the player knows by then (systems/blueprints.js).
+ * Also gives the hash that picks it.
+ * @returns {{ teaches: boolean, pick: number }}
+ */
+export function shrineLesson(seedNumber, poi) {
+  const s = (seedNumber ^ SALT) >>> 0;
+  return { teaches: toUnit(hashInts(s, poi.q, poi.r, 90)) < BLUEPRINTS.shrineChance, pick: hashInts(s, poi.q, poi.r, 91) };
+}
+
+/** The hash that picks the blueprint a `{ blueprint: true }` find teaches (G12). */
+export const findBlueprintPick = (seedNumber, poi, useIndex) => hashInts((seedNumber ^ SALT) >>> 0, poi.q, poi.r, 128 + useIndex);

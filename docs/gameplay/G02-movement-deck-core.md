@@ -1,5 +1,7 @@
 # Task G02 — Movement deck core
 
+> **Superseded** (2026-11-28): the movement deck was removed and replaced by daily stamina and fatigue. See `docs/EXPEDITION_REWORK.md` §1. Kept as history.
+
 ## Objective
 Build the movement deck as a pure, seeded, saveable module, with no gameplay connected to it yet. See `EXPEDITION_DECK.md` §1.
 

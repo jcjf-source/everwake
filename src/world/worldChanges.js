@@ -73,13 +73,13 @@ function checkCounts(list, name) {
 
 /**
  * Validate and rebuild saved world changes. Never throws, never half-applies.
- * Version 1 (Task 07, gathers only) is accepted and read as having no POI uses.
+ * Version 1 (Task 07, gathers only) is refused since G14: no save that still loads holds it.
  * @returns {{ ok: true, changes: ReturnType<typeof createWorldChanges> } | { ok: false, error: string }}
  */
 export function restoreWorldChanges(data) {
   if (!data || typeof data !== 'object') return { ok: false, error: 'world changes save is not an object' };
-  if (data.version !== 1 && data.version !== WORLD_CHANGES_VERSION) return { ok: false, error: `unsupported world changes version ${data.version}` };
-  const pois = data.version === 1 ? [] : data.pois;
+  if (data.version !== WORLD_CHANGES_VERSION) return { ok: false, error: `unsupported world changes version ${data.version}` };
+  const pois = data.pois;
   const problem = checkCounts(data.gathered, 'gathered') ?? checkCounts(pois, 'pois');
   if (problem) return { ok: false, error: problem };
   const changes = createWorldChanges();

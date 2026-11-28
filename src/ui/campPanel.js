@@ -1,8 +1,8 @@
 /**
  * The camp screen (G05): what the night will bring before you confirm
- * (where you camp, supper and food, Weary cards after tonight, the hand at
- * dawn, the ambush chance once G09 knows it), and the choice: Make camp,
- * Rest (food and a card at dawn for one Weary card fewer) or Not yet.
+ * (where you camp, supper and food, fatigue after tonight, the stamina at
+ * dawn, tonight's threat and what it brings, and the ambush chance: G09),
+ * and the choice: Make camp, Rest (food for less fatigue) or Not yet.
  *
  * DOM only: the view comes from ui/campText.js campView (main.js passes it
  * in), and the choice is a `camp` action through the turn pipeline

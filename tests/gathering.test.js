@@ -191,13 +191,12 @@ test('a spent node stays spent when you leave and come back', () => {
   assert.equal(gatherOptions(game).some((o) => hexKey(o.at) === '1,0'), false, 'not offered');
 });
 
-test('a gather that spends the last stride brings nightfall: gather event first, then the clock (G05)', () => {
+test('a gather that spends the last stamina brings nightfall: gather event first, then the clock (G05)', () => {
   const { game, world, turns } = setup();
   world.setNode(hex(3, 2), 'deadfall', 2);
   game.player.position = hex(3, 1); // beyond the ward, next to the deadfall
   game.memory.observe(game.player.position, SIGHT_RADIUS);
-  game.deck.discardHand();
-  game.deck.spend(game.deck.pool() - 3);
+  game.expedition.stamina = 3; // exactly one Gather left
   const r = turns.perform(game, { type: 'gather', at: hex(3, 2) });
   assert.deepEqual(r.events.map((e) => e.type), ['gathered', 'dayPart']);
   assert.equal(clockText.describeEvents(r.events), 'Gathered 2 wood from deadfall · 1 gather left · Night falls');
@@ -217,12 +216,10 @@ test('world changes: save round trip and malformed saves', () => {
   const back = restoreWorldChanges(JSON.parse(JSON.stringify(saved)));
   assert.equal(back.ok, true);
   assert.deepEqual(back.changes.serialize(), saved);
-  // A Task 07 (version 1) save still loads, with no POI uses.
-  const v1 = restoreWorldChanges({ version: 1, gathered: [[3, -2, 3]] });
-  assert.equal(v1.ok, true);
-  assert.deepEqual(v1.changes.serialize(), { version: 2, gathered: [[3, -2, 3]], pois: [] });
-  for (const bad of [null, 5, { version: 3, gathered: [], pois: [] }, { version: 2, gathered: [] }, { version: 1 }, { version: 1, gathered: [[1, 2]] },
-    { version: 1, gathered: [[1, 2, 0]] }, { version: 1, gathered: [[1, 2, 1], [1, 2, 3]] }, { version: 1, gathered: [['a', 2, 1]] }]) {
+  // A Task 07 (version 1) save no longer loads (G14 removed its compatibility path).
+  assert.match(restoreWorldChanges({ version: 1, gathered: [[3, -2, 3]] }).error, /unsupported world changes version 1/);
+  for (const bad of [null, 5, { version: 3, gathered: [], pois: [] }, { version: 2, gathered: [] }, { version: 2, gathered: [[1, 2]], pois: [] },
+    { version: 2, gathered: [[1, 2, 0]], pois: [] }, { version: 2, gathered: [[1, 2, 1], [1, 2, 3]], pois: [] }, { version: 2, gathered: [['a', 2, 1]], pois: [] }]) {
     assert.equal(restoreWorldChanges(bad).ok, false, JSON.stringify(bad));
   }
   assert.throws(() => c.recordGather(hex(0, 0), 0), RangeError);

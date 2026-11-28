@@ -7,18 +7,18 @@ import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { nodeState } from '../src/systems/gathering.js';
 import { poiState } from '../src/systems/pois.js';
 import { buyUpgrade } from '../src/systems/progression.js';
-import { sightRadiusOf, createExpeditionDeck } from '../src/systems/expedition.js';
-import { HAND_SIZE } from '../src/data/deckTuning.js';
+import { sightRadiusOf } from '../src/systems/expedition.js';
+import { BASE_STAMINA } from '../src/data/expeditionTuning.js';
 import { createMapMemory, FOG } from '../src/world/mapMemory.js';
 import { restoreEnemies } from '../src/systems/enemies.js';
 import {
-  SAVE_FORMAT, SAVE_VERSION, serializeGame, restoreGame, parseSave, gameSummary,
+  SAVE_FORMAT, SAVE_VERSION, restoreGame, parseSave, gameSummary,
 } from '../src/systems/persistence.js';
 import {
   SAVE_KEY, DAMAGED_KEY, openStorage, readSave, writeSave, setAsideDamaged, exportText, exportFileName,
 } from '../src/systems/saveSlot.js';
 import * as S from '../src/ui/saveText.js';
-import { giveStride } from './helpers/stride.js';
+import { giveStamina, saveGame, settleStamina } from './helpers/stamina.js';
 import { fleeBattle, loseBattle } from './helpers/battle.js';
 
 const R = 40;
@@ -30,14 +30,14 @@ const worldFor = (seed) => {
 };
 const opts = { radius: R, makeWorld: (seed) => worldFor(seed) };
 const AT = 'x';
-const save = (game) => serializeGame(game, { savedAt: AT });
+const save = (game) => saveGame(game, { savedAt: AT });
 const text = (game) => JSON.stringify(save(game));
 const roundTrip = (game) => {
   const r = restoreGame(JSON.parse(text(game)), opts);
   assert.ok(r.ok, r.error);
   return r.game;
 };
-const newGame = (seed = SEED) => giveStride(createGame(worldFor(seed)));
+const newGame = (seed = SEED) => giveStamina(createGame(worldFor(seed)));
 const turnsFor = () => createTurnSystem({ reactions: createCombatReactions() });
 
 /** In-memory Web Storage stand-in. */
@@ -326,12 +326,12 @@ test('restoreGame never throws and never changes its input, whatever it is given
       const r = restoreGame(d, opts);
       assert.equal(typeof r.ok, 'boolean');
       // any savedAt; an empty log; sight 7 (within Cartographer plus Scout, G03)
-      const valid = key === 'savedAt' || (key === 'log' && Array.isArray(v)) || (key === 'sight' && v === 7) || (key === 'battle' && v === null);
+      const valid = key === 'savedAt' || (key === 'version' && (v === SAVE_VERSION || v === 7)) || (key === 'log' && Array.isArray(v)) || (key === 'sight' && (v === 7 || v === 6)) || (key === 'battle' && v === null);
       if (!valid) assert.equal(r.ok, false, `${key} = ${JSON.stringify(v)}`);
       assert.equal(JSON.stringify(d), frozen, 'input unchanged');
     }
   }
-  for (const part of ['player', 'expedition', 'progress', 'world', 'memory', 'deck']) {
+  for (const part of ['player', 'expedition', 'progress', 'world', 'memory']) {
     for (const key of Object.keys(data[part])) {
       for (const v of values) {
         const d = JSON.parse(base);
@@ -398,21 +398,9 @@ test('walked ground persists across a battle fled, a defeat, setting out, a retu
   assert.deepEqual(walkedKeys(newGame('another-1')), [`${worldFor('another-1').sanctuary.q},${worldFor('another-1').sanctuary.r}`]);
 });
 
-test('an old save (map memory version 1) loads: nothing walked but where the player stands', () => {
+test('a save holding map memory version 1 (before walked ground) is refused (G14)', () => {
   const { game } = busyGame();
-  const data = JSON.parse(text(game));
-  data.memory = { version: 1, radius: data.memory.radius, known: data.memory.known };
-  const r = restoreGame(data, opts);
-  assert.ok(r.ok, r.error);
-  const p = game.player.position;
-  assert.deepEqual(walkedKeys(r.game), [`${p.q},${p.r}`]);
-  assert.equal(r.game.memory.knownCount, game.memory.knownCount);
-  assert.equal(r.game.memory.serialize().version, 2, 'saved again in the new form');
-  // It plays on and saves in the new form.
-  const step = hexNeighbors(p).find((h) => r.game.world.isWalkable(h) && !r.game.enemies.at(h));
-  assert.ok(turnsFor().perform(r.game, { type: 'move', to: step }).ok);
-  assert.ok(r.game.memory.isWalked(step));
-  assert.ok(restoreGame(serializeGame(r.game), opts).ok);
+  rejects(game, (d) => { d.memory = { version: 1, radius: d.memory.radius, known: d.memory.known }; }, /unsupported map memory version 1/);
 });
 
 test('malformed walked ground is refused', () => {
@@ -424,70 +412,38 @@ test('malformed walked ground is refused', () => {
   rejects(game, (d) => { d.memory.walked = btoa(String.fromCharCode(...atob(d.memory.walked).split('').map(() => 255))); }, /not on the map/);
 });
 
-// ---------------------------------------------------------------- the movement deck (G03)
+// ---------------------------------------------------------------- stamina & fatigue saves
 
-test('the movement deck round-trips: piles, hand, pool and its card effects, day effects; play goes on identically', () => {
-  const game = createGame(worldFor(SEED)); // the real deck, no extra stride
+test('stamina, fatigue and tally round-trip; play goes on identically', () => {
+  const game = createGame(worldFor(SEED));
   const turns = turnsFor();
-  const climb = game.deck.hand().indexOf('climb');
-  for (const i of [climb >= 0 ? climb : 0, 0]) assert.ok(turns.perform(game, { type: 'playCard', index: i }).ok);
   wander(turns, game, 3);
-  game.deck.addFreeGathers(1);
-  game.deck.addSightBonus(2);
   const copy = roundTrip(game);
-  assert.deepEqual(copy.deck.serialize(), game.deck.serialize());
-  assert.deepEqual(copy.deck.portions(), game.deck.portions(), 'each portion keeps its card effect');
-  assert.equal(sightRadiusOf(copy), sightRadiusOf(game));
+  assert.deepEqual(copy.expedition, game.expedition);
   assert.equal(text(copy), text(game));
-  assert.ok(game.expedition.tally.stride > 0 && game.expedition.tally.cards === 2, 'the tally carries stride and cards');
-  // The same future: the next card, steps, and the draws after them.
+  assert.ok(game.expedition.tally.stamina > 0, 'the tally carries stamina spent');
   for (const g of [game, copy]) {
-    assert.ok(turns.perform(g, { type: 'playCard', index: 0 }).ok);
     wander(turns, g, 2);
-    g.deck.drawHand(2);
   }
   assert.equal(text(copy), text(game));
 });
 
-test('a version 1 save (before G03) loads with a fresh deck for its expedition and an uncounted tally', () => {
+test('saves from before version 5 are refused with a clear reason (G14 removed their migrations)', () => {
   const { game } = busyGame();
-  const data = JSON.parse(text(game));
-  data.version = 1;
-  delete data.deck;
-  delete data.expedition.tally.stride;
-  delete data.expedition.tally.cards;
-  const r = restoreGame(data, opts);
-  assert.ok(r.ok, r.error);
-  const d = r.game.deck;
-  assert.deepEqual([d.expedition, d.pool(), d.hand().length], [game.expedition.number, 0, HAND_SIZE]);
-  assert.deepEqual(d.serialize(), createExpeditionDeck(r.game, game.expedition.number).serialize());
-  assert.deepEqual([r.game.expedition.tally.stride, r.game.expedition.tally.cards], [0, 0]);
-  const again = save(r.game);
-  assert.equal(again.version, SAVE_VERSION);
-  assert.ok(restoreGame(JSON.parse(JSON.stringify(again)), opts).ok, 'saved again in the new form');
-  // A report filed before G03 has no stride or cards, and still loads.
-  const ended = newGame();
-  const t = turnsFor();
-  wander(t, ended, 1);
-  t.perform(ended, { type: 'move', to: ended.world.sanctuary });
-  assert.ok(t.perform(ended, { type: 'return' }).ok);
-  const old = JSON.parse(text(ended));
-  old.version = 1;
-  delete old.deck;
-  delete old.progress.history[0].stride;
-  delete old.progress.history[0].cards;
-  assert.ok(restoreGame(old, opts).ok);
+  for (const version of [1, 2, 3, 4]) {
+    rejects(game, (d) => { d.version = version; }, new RegExp(`too old to load \\(save format ${version}`));
+  }
+  rejects(game, (d) => { d.version = 0; }, /unsupported save format 0/);
+  rejects(game, (d) => { d.version = 'nine'; }, /unsupported save format/);
+  rejects(game, (d) => { d.version = SAVE_VERSION + 1; }, /newer version/);
 });
 
-test('a bad movement deck is refused', () => {
+test('bad stamina or fatigue values are refused', () => {
   const game = newGame();
-  rejects(game, (d) => { delete d.deck; }, /deck save is not an object/);
-  rejects(game, (d) => { d.deck.expedition = 2; }, /another expedition/);
-  rejects(game, (d) => { d.deck.hand.push('nope'); }, /unknown card nope/);
-  rejects(game, (d) => { d.deck.pool = [['walk', 0]]; }, /stride must be/);
-  rejects(game, (d) => { d.deck.sight = 9; }, /sight bonus/);
-  rejects(game, (d) => { d.expedition.tally.stride = -1; }, /tally stride/);
-  rejects(game, (d) => { delete d.expedition.tally.cards; }, /tally cards/);
+  rejects(game, (d) => { d.expedition.stamina = -1; }, /stamina/);
+  rejects(game, (d) => { d.expedition.dayStamina = 0; }, /dayStamina/);
+  rejects(game, (d) => { d.expedition.fatigue = -1; }, /fatigue/);
+  rejects(game, (d) => { d.expedition.tally.stamina = -1; }, /tally stamina/);
 });
 
 test('restoreEnemies rebuilds positions, health, modes and the hex index from the spawns', () => {
@@ -537,7 +493,7 @@ test('save slot: empty, then saved and read back', () => {
   const st = memoryStorage();
   assert.deepEqual(readSave(st, opts), { status: 'empty' });
   const { game } = busyGame();
-  const w = writeSave(st, game, { now: () => '2026-11-27T12:00:00.000Z' });
+  const w = writeSave(st, settleStamina(game), { now: () => '2026-11-27T12:00:00.000Z' });
   assert.ok(w.ok);
   assert.equal(w.bytes, st.getItem(SAVE_KEY).length);
   const r = readSave(st, opts);
@@ -558,7 +514,7 @@ test('save slot: a damaged save is reported with its reason and left exactly as 
   // Setting it aside copies it to the backup key before anything replaces it.
   assert.ok(setAsideDamaged(st, r.raw).ok);
   assert.equal(st.getItem(DAMAGED_KEY), broken);
-  assert.ok(writeSave(st, newGame()).ok);
+  assert.ok(writeSave(st, settleStamina(newGame())).ok);
   assert.equal(st.getItem(DAMAGED_KEY), broken, 'the backup survives the new save');
   // A valid-JSON save that fails validation is damaged too.
   const st2 = memoryStorage({ [SAVE_KEY]: JSON.stringify({ format: SAVE_FORMAT, version: 1 }) });
@@ -573,19 +529,19 @@ test('save slot: storage that refuses is reported, never thrown', () => {
   assert.equal(openStorage(() => memoryStorage()).ok, true);
   const full = memoryStorage();
   full.setItem = () => { const e = new Error('full'); e.name = 'QuotaExceededError'; throw e; };
-  const w = writeSave(full, newGame());
+  const w = writeSave(full, settleStamina(newGame()));
   assert.equal(w.ok, false);
   assert.equal(w.error, 'browser storage is full');
   assert.equal(setAsideDamaged(full, 'x').ok, false);
   // A write that does not stick is reported.
   const lossy = memoryStorage();
   lossy.setItem = (k, v) => lossy.map.set(k, v.slice(0, 10));
-  assert.equal(writeSave(lossy, newGame()).ok, false);
+  assert.equal(writeSave(lossy, settleStamina(newGame())).ok, false);
 });
 
 test('export: the file is the save, and it imports back', () => {
   const { game } = busyGame();
-  const file = exportText(game, { now: () => AT });
+  const file = exportText(settleStamina(game), { now: () => AT });
   const r = parseSave(file, opts);
   assert.ok(r.ok, r.error);
   assert.equal(text(r.game), text(game));

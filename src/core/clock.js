@@ -60,22 +60,23 @@ export function advanceClock(clock, turns) {
 }
 
 /**
- * The expedition's day clock (G05; design: docs/EXPEDITION_DECK.md §4.5).
- * The day number comes from the nights camped (day 1 before the first), and
- * the day part from the share of today's hand played: morning, afternoon,
- * then evening once two thirds of today's playable cards are played (or
- * there were none), and night once nightfall has come (nothing left to pay
- * for; systems/night.js). The turn counter above stays the internal step.
- * @param {{ nights: number, drawn: number, played: number, nightfall: boolean }} today
- *   `drawn` / `played`: playable cards drawn and played today (movementDeck.js `today()`).
+ * The expedition's day clock: the day number comes from the nights camped
+ * (day 1 before the first), and the day part from how much of today's
+ * stamina has been spent: morning, afternoon, evening once two thirds are
+ * spent, and night once nightfall has come (nothing left to pay for;
+ * systems/night.js). The turn counter above stays the internal step.
+ * @param {{ nights: number, stamina: number, dayStamina: number, nightfall: boolean }} today
  * @returns {{ day: number, part: 'morning'|'afternoon'|'evening'|'night', partIndex: number }}
  */
-export function dayClock({ nights, drawn, played, nightfall }) {
+export function dayClock({ nights, stamina, dayStamina, nightfall }) {
   const day = nights + 1;
   let partIndex;
   if (nightfall) partIndex = 3;
-  else if (drawn <= 0) partIndex = 2;
-  else partIndex = Math.min(2, Math.floor((played * 3) / drawn));
+  else if (dayStamina <= 0) partIndex = 2;
+  else {
+    const spent = Math.max(0, dayStamina - stamina);
+    partIndex = Math.min(2, Math.floor((spent * 3) / dayStamina));
+  }
   return { day, part: DAY_PARTS[partIndex], partIndex };
 }
 

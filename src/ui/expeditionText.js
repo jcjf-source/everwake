@@ -8,11 +8,10 @@ import { timeOf } from '../core/clock.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
 import { SLOTS } from '../data/items.js';
 import { UPGRADES } from '../data/upgrades.js';
+import { TIERS } from '../data/expeditionTuning.js';
 import { describeBundle, itemNoun } from './itemText.js';
-import { MOVEMENT_CARD_IDS, cardDef } from '../data/movementCards.js';
-
-/** "2 Wade, 1 Scout" (movement cards found, G06), or "". */
-export const describeCards = (cards) => MOVEMENT_CARD_IDS.filter((id) => cards?.[id] > 0).map((id) => `${cards[id]} ${cardDef(id).name}`).join(', ');
+import { BATTLE_CARDS, CHARGED_CARD_IDS } from '../data/battleCards.js';
+import { cardPlural, describeBlueprintList } from './craftText.js';
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -56,6 +55,7 @@ export function describeExpeditionEvent(e) {
   switch (e.type) {
     case 'returned': return `You return to the sanctuary · expedition ${e.number} ends`;
     case 'setOut': return `Expedition ${e.number} sets out from the sanctuary · health ${e.maxHealth} · sight ${e.sight}`;
+    case 'tierEntered': return `You enter the ${e.name}`;
     default: return null;
   }
 }
@@ -87,10 +87,30 @@ export function reportSummary(r) {
   return `You came back to the sanctuary after ${turns}. You keep your pack for the next expedition, along with your map, journal and insight.`;
 }
 
-/** "2 won, 1 fled" (battles, G08), or "none". */
-export function describeBattles(won, fled) {
-  if (won + fled === 0) return 'none';
-  return [won ? `${won} won` : '', fled ? `${fled} fled` : ''].filter(Boolean).join(', ');
+/** "2 won, 1 fled" (battles, G08), or "none"; with `ambushes` (G14): "2 won, 1 fled · 1 night ambush". */
+export function describeBattles(won, fled, ambushes = 0) {
+  const ambushed = ambushes > 0 ? [plural(ambushes, 'night ambush', 'night ambushes')] : [];
+  if (won + fled === 0) return ['none', ...ambushed].join(' · ');
+  return [[won ? `${won} won` : '', fled ? `${fled} fled` : ''].filter(Boolean).join(', '), ...ambushed].join(' · ');
+}
+
+/** Charges played per charged card (G14): "Fire Flask ×1, Whirlwind ×3" in card order, or "". */
+export function describeChargesUsed(used) {
+  return CHARGED_CARD_IDS.filter((id) => used?.[id] > 0).map((id) => `${BATTLE_CARDS[id].name} ×${used[id]}`).join(', ');
+}
+
+/** "Fire Flask, 2 Smoke Bombs" (charged cards counted by id, in card order), or "". */
+export function describeCardCounts(counts) {
+  return CHARGED_CARD_IDS.filter((id) => counts?.[id] > 0)
+    .map((id) => (counts[id] === 1 ? BATTLE_CARDS[id].name : `${counts[id]} ${cardPlural(id)}`)).join(', ');
+}
+
+/** The report's Cards row (G12): "Fire Flask, Smoke Bomb · left behind: Whirlwind", or "none". */
+export function describeCardsRow(found, left) {
+  const f = describeCardCounts(found);
+  const l = describeCardCounts(left);
+  if (!f && !l) return 'none';
+  return [f || 'none kept', ...(l ? [`left behind: ${l}`] : [])].join(' · ');
 }
 
 /** The report's rows: `[{ key, label, value }]`. */
@@ -101,33 +121,43 @@ export function reportRows(r) {
     { key: 'time', label: 'Time', value: 'nights' in r
       ? `${plural(r.nights + 1, 'day', 'days')}, ${plural(r.nights, 'night', 'nights')} camped · ${plural(r.turns, 'turn', 'turns')}`
       : `${plural(r.turns, 'turn', 'turns')} · ${when(r.startTurn)} to ${when(r.endTurn)}` },
+    ...('stamina' in r ? [{ key: 'stamina', label: 'Stamina spent', value: String(r.stamina) }] : []),
     { key: 'mapped', label: 'Hexes mapped', value: String(r.mapped) },
     { key: 'places', label: 'Places', value: `${r.places} discovered · ${r.explored} explored` },
     { key: 'gathered', label: 'Gathered', value: describeBundle(r.gathered) || 'nothing' },
     { key: 'found', label: 'Found', value: describeBundle(r.found) || 'nothing' },
-    ...('foundCards' in r ? [{ key: 'cards', label: 'Cards found', value: describeCards(r.foundCards) || 'none' }] : []),
     { key: 'enemies', label: 'Enemies defeated', value: describeDefeated(r.defeated) || 'none' },
-    ...('battlesWon' in r ? [{ key: 'battles', label: 'Battles', value: describeBattles(r.battlesWon, r.battlesFled ?? 0) }] : []),
+    ...('battlesWon' in r ? [{ key: 'battles', label: 'Battles', value: describeBattles(r.battlesWon, r.battlesFled ?? 0, r.ambushes ?? 0) }] : []),
+    ...('deepest' in r ? [{ key: 'deepest', label: 'Deepest', value: `the ${TIERS[r.deepest].name}` }] : []),
+    ...('cardsFound' in r ? [
+      { key: 'crafted', label: 'Crafted before setting out', value: describeCardCounts(r.crafted) || 'none' },
+      { key: 'cards', label: 'Cards found', value: describeCardsRow(r.cardsFound, r.cardsLeft) },
+      { key: 'blueprints', label: 'Blueprints learned', value: describeBlueprintList(r.blueprints ?? []) || 'none' },
+    ] : []),
+    ...('cardsUsed' in r ? [{ key: 'used', label: 'Charged cards used', value: describeChargesUsed(r.cardsUsed) || 'none' }] : []),
     { key: 'ended', label: 'Ended', value: r.outcome === 'defeated' ? `fell to ${causeName(r.cause) ?? 'the wilds'}` : 'returned safely' },
     { key: 'pack', label: r.outcome === 'defeated' ? 'Lost' : 'Kept', value: pack },
   ];
 }
 
-/** "+37 insight · mapping 12, places 10, explored 6, enemies 9" */
+/** "+37 insight · mapping 12, places 10, explored 6, enemies 9" (and ", depth 8" when a tier beyond the Inner Wilds was reached, G14) */
 export function describeInsight(i) {
-  return `+${i.total} insight · mapping ${i.mapping}, places ${i.places}, explored ${i.explored}, enemies ${i.enemies}`;
+  const depth = i.depth > 0 ? `, depth ${i.depth}` : '';
+  return `+${i.total} insight · mapping ${i.mapping}, places ${i.places}, explored ${i.explored}, enemies ${i.enemies}${depth}`;
 }
 
 /** "Insight 52" (the sanctuary's balance line). */
 export const describeBalance = (insight) => `Insight ${insight}`;
 
-/** An upgrade's effect at `amount`: "+4 maximum health", "+1 sight", … */
+/** An upgrade's effect at `amount`: "+4 maximum health", "+1 sight radius", "+4 stamina a day", … */
 export function effectText(id, amount) {
   switch (UPGRADES[id].effect) {
     case 'maxHealth': return `+${amount} maximum health`;
     case 'sight': return `+${amount} sight radius`;
     case 'stealth': return `enemies notice you ${plural(amount, 'hex', 'hexes')} closer`;
-    case 'gather': return `+${amount} per gather`;
+    case 'gather': return `+${amount} per gather, Gather costs ${UPGRADES.scavenger.gatherStamina} stamina`;
+    case 'stamina': return `+${amount} stamina a day`;
+    case 'pouch': return `+${plural(amount, 'card', 'cards')} in the pouch`;
     default: return `+${amount}`;
   }
 }

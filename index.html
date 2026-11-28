@@ -71,16 +71,17 @@
     </section>
 
     <div class="hud-bottom">
-      <section id="hand-bar" class="hand-bar" aria-label="Movement cards">
-        <div class="hand-bar__info">
-          <p id="stride-pool" class="hand-bar__pool" role="status"></p>
-          <p id="deck-counts" class="hand-bar__counts"></p>
-          <p id="home-estimate" class="hand-bar__home"></p>
+      <section id="stamina-bar" class="stamina-bar" aria-label="Stamina and return estimate">
+        <div class="stamina-bar__row">
+          <div id="stamina-meter" class="stamina-bar__meter" role="meter" aria-label="Stamina" aria-valuemin="0">
+            <span id="stamina-text" class="stamina-bar__text"></span>
+          </div>
+          <p id="fatigue-status" class="stamina-bar__fatigue" hidden></p>
+          <p id="home-estimate" class="stamina-bar__home"></p>
         </div>
-        <div id="hand" class="hand-bar__cards" role="group" aria-label="Cards in hand"></div>
-        <div id="stride-prompt" class="hand-bar__prompt" hidden>
-          <p id="stride-prompt-text" class="hand-bar__prompt-text" role="status"></p>
-          <button type="button" id="stride-prompt-play" class="hud-button hud-button--primary hand-bar__prompt-play"></button>
+        <div id="stamina-prompt" class="stamina-bar__prompt" hidden>
+          <p id="stamina-prompt-text" class="stamina-bar__prompt-text" role="status"></p>
+          <button type="button" id="nightfall-camp" class="hud-button hud-button--primary stamina-bar__camp"></button>
         </div>
       </section>
       <div id="context-actions" class="hud-actions-row" role="group" aria-label="Actions here" hidden></div>
@@ -203,8 +204,10 @@
       <ul id="pack-slots" class="pack-list"></ul>
       <h3 class="pack-heading">Carried</h3>
       <ul id="pack-list" class="pack-list pack-list--items"></ul>
+      <h3 id="pack-pouch-heading" class="pack-heading">Pouch</h3>
+      <ul id="pack-pouch" class="pack-list" aria-labelledby="pack-pouch-heading"></ul>
       <p id="pack-message" class="pack-message" aria-live="polite"></p>
-      <p class="world-dialog__note">Using or equipping an item takes one turn; enemies act after it.</p>
+      <p class="world-dialog__note">Using or equipping an item takes one turn; enemies act after it. Dropping a pouch card takes no time.</p>
       <div class="world-dialog__actions">
         <button type="submit" id="pack-close" class="hud-button">Close</button>
       </div>
@@ -220,8 +223,12 @@
       <p id="report-insight" class="report-insight"></p>
       <h3 class="pack-heading">Sanctuary · <span id="sanctuary-balance"></span></h3>
       <ul id="upgrade-list" class="pack-list upgrade-list" aria-label="Upgrades"></ul>
+      <h3 id="prepare-heading" class="pack-heading">Prepare</h3>
+      <ul id="craft-list" class="pack-list craft-list" aria-labelledby="prepare-heading"></ul>
+      <h3 id="sanctuary-pouch-heading" class="pack-heading">Pouch</h3>
+      <ul id="sanctuary-pouch" class="pack-list" aria-labelledby="sanctuary-pouch-heading"></ul>
       <p id="sanctuary-message" class="pack-message" aria-live="polite"></p>
-      <p class="world-dialog__note">Insight is earned by mapping land, finding and exploring places, and defeating enemies. Upgrades last for good and apply from your next expedition.</p>
+      <p class="world-dialog__note">Insight is earned by mapping land, finding and exploring places, and defeating enemies. Upgrades last for good and apply from your next expedition. Crafting takes materials from your pack and puts a fresh card in your pouch.</p>
       <div class="world-dialog__actions">
         <button type="button" id="sanctuary-world" class="hud-button" aria-haspopup="dialog"
                 title="World seed and save: new world, export or import">World &amp; save</button>

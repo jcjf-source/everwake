@@ -13,14 +13,23 @@
  * the POI's hex or a neighbour (INTERACT_REACH, as for gathering). Each use
  * is recorded in the persistent world changes; a POI with no uses left is
  * searched / opened / read for good. What a use yields is fixed by the world
- * seed (poiPlacement.rollFind), not chosen at the time.
+ * seed (poiPlacement.rollFindEntry) and the POI's distance tier (G10), not
+ * chosen at the time. Since G12 a find may be a charged card (into the
+ * pouch, or left behind if it is full: a `cardFound` event follows) or a
+ * blueprint (a `blueprintLearned` event, systems/blueprints.js); reading a
+ * shrine may also teach a blueprint. Which blueprint depends on those
+ * already known, so it is picked when learned, by a seeded hash.
  *
  * Simulation only (no DOM).
  */
 import { POI_TYPES } from '../data/pois.js';
-import { rollFind, rollShrineCard } from '../world/poiPlacement.js';
+import { rollFindEntry, shrineLesson, findBlueprintPick } from '../world/poiPlacement.js';
+import { lootItems, lootKind } from '../data/items.js';
 import { hexDistance, hexNeighbor, DIRECTIONS } from '../world/hex.js';
 import { addItem } from './inventory.js';
+import { tierOf, tierIndexOf } from '../world/tiers.js';
+import { findCard } from './pouch.js';
+import { pickBlueprint, learnBlueprint } from './blueprints.js';
 
 /** Hexes away from a POI that the player may use it from. */
 export const INTERACT_REACH = 1;
@@ -80,32 +89,46 @@ export function checkInteract(game, at) {
  * Use the POI at `at` once (already validated): record the use, then apply
  * its effect. Finds go into the inventory; a shrine maps the land within its
  * reveal radius, which may discover more POIs (their events follow).
- * @returns {Array<object>} an `interacted` event, then any `discovered` ones:
- *   `{ type: 'interacted', at, poi, name, use, left, found?: { item: n }, revealed?: n }`
+ * @returns {Array<object>} an `interacted` event, then a `cardFound` or
+ *   `blueprintLearned` one if the use gave a card or taught a blueprint (G12),
+ *   then any `discovered` ones:
+ *   `{ type: 'interacted', at, poi, name, use, left, found?: { item: n }, card?: id,
+ *     blueprint?: id | null, revealed?: n }` (`blueprint: null`: a blueprint
+ *   find with nothing left to learn)
  */
-/** A movement card found in a place (G06): into the discard pile; `event.card` says so. */
-function giveCard(game, card, event) {
-  if (game.deck?.addCard(card, 'discard').ok) event.card = card;
-}
-
 export function interactWith(game, at) {
   const { poi, def, used } = poiState(game, at);
   game.changes.recordPoiUse(at, 1);
   const left = poiState(game, at).left;
   const event = { type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left };
+  const seed = game.world.seedNumber ?? 0;
+  const tier = tierIndexOf(game.world, poi);
+  const where = { at: { q: poi.q, r: poi.r }, poi: poi.type, name: poi.name };
   if (def.effect === 'finds') {
-    const { card, ...found } = rollFind(game.world.seedNumber ?? 0, poi, used);
+    const entry = rollFindEntry(seed, poi, used, tierOf(game.world, poi));
+    const found = lootItems(entry);
     for (const [id, n] of Object.entries(found)) addItem(game.player.inventory, id, n);
     event.found = found;
-    if (card) giveCard(game, card, event);
+    const kind = lootKind(entry);
+    // G12: a charged card goes into the pouch (or is left behind); a blueprint is learned if any is left to learn.
+    if (kind === 'card') {
+      event.card = entry.card;
+      return [event, findCard(game, entry.card, where)];
+    }
+    if (kind === 'blueprint') {
+      const id = pickBlueprint(game, tier, findBlueprintPick(seed, poi, used));
+      event.blueprint = id;
+      return id ? [event, learnBlueprint(game, id, poi)] : [event];
+    }
     return [event];
   }
-  // 'reveal': knowledge of the land around the shrine (and perhaps a card, G06).
+  // 'reveal': knowledge of the land around the shrine, and perhaps a blueprint (G12).
   const { newly } = game.memory.reveal(at, def.revealRadius);
   event.revealed = newly.length;
-  const card = rollShrineCard(game.world.seedNumber ?? 0, poi, used);
-  if (card) giveCard(game, card, event);
-  return [event, ...discoverIn(game, newly)];
+  const lesson = shrineLesson(seed, poi);
+  const id = lesson.teaches ? pickBlueprint(game, tier, lesson.pick) : null;
+  const learned = id ? [learnBlueprint(game, id, poi)] : [];
+  return [event, ...learned, ...discoverIn(game, newly)];
 }
 
 /**

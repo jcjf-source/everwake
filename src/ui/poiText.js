@@ -5,11 +5,11 @@
  */
 import { POI_TYPES } from '../data/pois.js';
 import { describeBundle } from './itemText.js';
-import { cardNoun } from './strideText.js';
 import { timeOf } from '../core/clock.js';
 import { hexDistance, hexToPixel } from '../world/hex.js';
 import { coordText } from './hud.js';
 import { DIRECTION_ARROWS, DIRECTION_NAMES } from './gatherText.js';
+import { cardPlural } from './craftText.js';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
@@ -74,11 +74,14 @@ export function describeInteracted(e) {
     const what = e.revealed > 0
       ? `the land around is revealed (${plural(e.revealed, 'hex', 'hexes')} mapped)`
       : 'the land around is already on your map';
-    return `${verbed} ${name}: ${what}${e.card ? ` · you find ${cardNoun(e.card)}` : ''}`;
+    return `${verbed} ${name}: ${what}`;
   }
   const rest = e.left > 0 ? ` · ${plural(e.left, ...(USE_NOUNS[def.verb] ?? ['use', 'uses']))} left` : '';
-  const found = [describeFound(e.found), e.card ? cardNoun(e.card) : ''].filter(Boolean).join(' and ');
-  return `${verbed} ${name}: found ${found}${rest}`;
+  const found = describeFound(e.found);
+  if (found) return `${verbed} ${name}: found ${found}${rest}`;
+  // G12: a card or a blueprint is told by the event that follows; a blueprint with nothing left to learn gives nothing.
+  if (e.card || e.blueprint) return `${verbed} ${name}${rest}`;
+  return `${verbed} ${name}: found nothing${rest}`;
 }
 
 /** Why an interaction was refused (no turn passes). */
@@ -109,6 +112,7 @@ export const journalWhen = (turn) => { const t = timeOf(turn); return `Day ${t.d
 /** A journal entry's line (no bearing: the journal is read from anywhere). */
 export function journalText(e) {
   if (e.type === 'discovered') return `Discovered ${poiName(e.poi, e.name)} at ${coordText(e.at)}`;
+  if (e.type === 'blueprintLearned') return `Learned to make ${cardPlural(e.blueprint)} at ${poiName(e.poi, e.name)}, ${coordText(e.at)}`;
   return describeInteracted(e);
 }
 
@@ -116,7 +120,10 @@ export function journalText(e) {
 export function describeJournalSummary(entries) {
   const found = new Set();
   const used = new Set();
-  for (const e of entries) (e.type === 'discovered' ? found : used).add(`${e.at.q},${e.at.r}`);
+  for (const e of entries) {
+    if (e.type === 'discovered') found.add(`${e.at.q},${e.at.r}`);
+    else if (e.type === 'interacted') used.add(`${e.at.q},${e.at.r}`);
+  }
   if (found.size === 0) return 'Nothing recorded yet. Explore to discover places.';
   return `${plural(found.size, 'place', 'places')} discovered · ${used.size} explored`;
 }

@@ -4,9 +4,10 @@
  * model" in docs/TECHNICAL.md); saved with the game (systems/persistence.js).
  *
  * The turn pipeline (src/core/game.js) records every journal-worthy event
- * (`discovered`, `interacted`) with the turn it happened on. Unlike the game
+ * (`discovered`, `interacted`, and since G12 `blueprintLearned`: which
+ * recipe, and the place it was learned at) with the turn it happened on. Unlike the game
  * log, the journal is not capped: it grows only with discoveries and POI
- * uses, which the map bounds. Entries are plain data; src/ui/poiText.js
+ * uses, which the map bounds (and blueprints, of which there are few). Entries are plain data; src/ui/poiText.js
  * formats them.
  *
  * Simulation only (no DOM).
@@ -15,7 +16,7 @@
 export const JOURNAL_VERSION = 1;
 
 /** Event types the journal keeps. */
-export const JOURNAL_EVENTS = Object.freeze(['discovered', 'interacted']);
+export const JOURNAL_EVENTS = Object.freeze(['discovered', 'interacted', 'blueprintLearned']);
 
 const isHex = (h) => !!h && Number.isSafeInteger(h.q) && Number.isSafeInteger(h.r);
 

@@ -25,6 +25,9 @@ import { drawResourceNodes, drawGatherTargets, NODE_MIN_SIZE } from './resourceA
 import { drawPois, drawInteractTargets, POI_MIN_SIZE } from './poiArt.js';
 import { drawEnemies } from './enemyArt.js';
 
+/** The distance tier rings on the Map dialog (G10): a faint warm outline. */
+export const TIER_RING_STROKE = 'rgba(226,196,128,0.55)';
+
 /** Veil over remembered (seen before, not in sight) hexes. */
 export const REMEMBERED_VEIL = 'rgba(14,20,22,0.58)';
 
@@ -88,6 +91,7 @@ function traceHex(ctx, cx, cy, size) {
  *   usable?: Array<{q:number,r:number}>,
  *   enemies?: Array<{ position: {q:number,r:number}, type: string, health: number, maxHealth: number, intent: string }>,
  *   walked?: ((h: {q:number,r:number}) => boolean) | null,
+ *   tierRings?: Array<Array<[{q:number,r:number}, {q:number,r:number}]>> | null,
  * }} frame `fog` omitted: everything is drawn as visible. `walked`: debug
  *   only (G01): faint footprints on hexes the player has stood on. `nodeAt`: the
  *   resource node state at a hex (gathering.js nodeState), asked only for
@@ -173,6 +177,7 @@ export function drawGrid(ctx, frame) {
   }
 
   if (frame.walked) drawWalkedDebug(ctx, view, known.filter(frame.walked));
+  if (frame.tierRings) drawTierRings(ctx, view, frame.tierRings);
 
   // Hexes the player can step to with one tap, and nodes / POIs they can use now.
   if (frame.stepRim) drawStepRim(ctx, view, frame.stepRim);
@@ -235,6 +240,37 @@ export function drawGrid(ctx, frame) {
   vignette.addColorStop(1, 'rgba(0,0,0,0.45)');
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, width, height);
+}
+
+/**
+ * The distance tier rings (G10): for each ring, one batched path of the hex
+ * sides between an inside hex and its outside neighbour (world/tiers.js
+ * tierBoundaries). A shared side is centred between the two centres, at
+ * right angles to the line joining them, one hex side (= size) long.
+ */
+function drawTierRings(ctx, view, rings) {
+  const half = view.size / 2;
+  ctx.lineWidth = Math.max(1, Math.min(2.5, view.size * 0.22));
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = TIER_RING_STROKE;
+  for (const edges of rings) {
+    if (edges.length === 0) continue;
+    ctx.beginPath();
+    for (const [a, b] of edges) {
+      const ca = hexToScreen(view, a);
+      const cb = hexToScreen(view, b);
+      const dx = cb.x - ca.x;
+      const dy = cb.y - ca.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const mx = (ca.x + cb.x) / 2;
+      const my = (ca.y + cb.y) / 2;
+      const px = (-dy / len) * half;
+      const py = (dx / len) * half;
+      ctx.moveTo(mx - px, my - py);
+      ctx.lineTo(mx + px, my + py);
+    }
+    ctx.stroke();
+  }
 }
 
 /** Debug view of walked ground: a faint pair of footprints on each hex, in one batched fill. */

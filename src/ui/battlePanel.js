@@ -106,7 +106,9 @@ export function createBattlePanel(el, handlers, report) {
         li.append(name, ' ', intent);
         return li;
       }));
-      el.hand.replaceChildren(...hand.map((c) => button('battle-card', c.name, c.label, { key: `card${c.index}`, cardIndex: String(c.index), card: c.card },
+      // A charged card (G11) is marked, and its name carries its uses ("Whirlwind · 2 uses").
+      el.hand.replaceChildren(...hand.map((c) => button(c.charges === null ? 'battle-card' : 'battle-card battle-card--charged', c.name, c.label,
+        { key: `card${c.index}`, cardIndex: String(c.index), card: c.card, ...(c.charges === null ? {} : { charges: String(c.charges) }) },
         { enabled: c.enabled, armed: c.armed, sub: c.about })));
       el.basics.replaceChildren(...basics.map((x) => button('battle-basic hud-button', x.text, x.label, { key: `basic${x.kind}`, kind: x.kind },
         { enabled: x.enabled, armed: x.armed })));
