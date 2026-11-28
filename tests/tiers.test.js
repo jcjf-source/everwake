@@ -15,14 +15,13 @@ import { rollFind, rollFindEntry, FIND_TABLE_VERSION } from '../src/world/poiPla
 import { lootItems } from '../src/data/items.js';
 import { createGame, createTurnSystem, setOut } from '../src/core/game.js';
 import { createCombatReactions, startBattle } from '../src/systems/battleFlow.js';
-import { enemyAttackOf, enemyMaxHealth } from '../src/systems/threat.js';
+import { enemyAttackOf, enemyMaxHealth } from '../src/systems/bands.js';
 import { inSanctuaryWard } from '../src/systems/enemies.js';
-import { restoreGame } from '../src/systems/persistence.js';
+import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { lastReport } from '../src/systems/expedition.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
 import { reportRows } from '../src/ui/expeditionText.js';
 import * as K from '../src/ui/clockText.js';
-import { giveStamina, saveGame } from './helpers/stamina.js';
 
 const RADIUS = 40;
 const SEED = 'everwake';
@@ -32,7 +31,7 @@ const S = world.sanctuary;
 const at = (d) => hex(S.q + d, S.r);
 
 function setup() {
-  return { game: giveStamina(createGame(world)), turns: createTurnSystem({ reactions: createCombatReactions() }) };
+  return { game: createGame(world), turns: createTurnSystem({ reactions: createCombatReactions() }) };
 }
 function moveTo(game, h) {
   game.player.position = { q: h.q, r: h.r };
@@ -85,7 +84,7 @@ test('enemies have their home tier\'s health and damage, in battle', () => {
     const r = game.battle.serialize();
     assert.equal(r.enemies.find((e) => e.id === foe.id).attack, ENEMY_TYPES.wolf.attack + t.damage);
     // The saved battle fits only with the same strength.
-    const saved = saveGame(game, { savedAt: 'x' });
+    const saved = serializeGame(game, { savedAt: 'x' });
     assert.equal(restoreGame(JSON.parse(JSON.stringify(saved)), opts).ok, true);
     const off = JSON.parse(JSON.stringify(saved));
     off.battle.enemies[0].attack += 1;
@@ -160,17 +159,24 @@ test('saves from before G09/G10 still load with the same enemies; the deepest ti
   mid.health = ENEMY_TYPES[mid.type].health; // an old save's full health is its type's
   game.expedition.tally.farthest = 20;
   turns.perform(game, { type: 'wait' });
-  const now = saveGame(game, { savedAt: 'x' });
+  const now = serializeGame(game, { savedAt: 'x' });
   const old = JSON.parse(JSON.stringify(now));
   old.version = 6;
-  delete old.expedition.dawnPending;
+  old.expedition = { ...old.expedition, nights: 0, threat: 0, hungry: false, fatigue: 0, stamina: 28, dayStamina: 28, dawnPending: null };
+  delete old.expedition.wake;
+  delete old.expedition.wakeCarry;
+  delete old.expedition.hurtCarry;
+  delete old.expedition.tally.peakWake;
+  old.expedition.tally.stamina = 0;
+  old.expedition.tally.ambushes = 0;
   delete old.expedition.tally.deepest;
   old.enemies = { version: 1, list: old.enemies.list };
   const back = restoreGame(old, opts);
   assert.equal(back.ok, true, back.error);
   assert.deepEqual(back.game.enemies.serialize().list, now.enemies.list, 'the same enemies, where they were');
-  assert.equal(back.game.expedition.dawnPending, null);
-  assert.equal(back.game.expedition.tally.deepest, 1, 'farthest 20 is the Mid Wilds');
+  // W06: the expedition under way is ended on load as a return, and its report keeps the deepest tier.
+  assert.equal(back.game.expedition.status, 'ended');
+  assert.equal(back.game.progress.history.at(-1).deepest, 1, 'farthest 20 is the Mid Wilds');
   const m = back.game.enemies.list.find((e) => e.id === mid.id);
   assert.deepEqual([m.health, m.maxHealth], [ENEMY_TYPES[m.type].health, ENEMY_TYPES[m.type].health + tierDefOf(world, m.home).health]);
   // Saved health above its tier's maximum is refused.
@@ -182,21 +188,23 @@ test('saves from before G09/G10 still load with the same enemies; the deepest ti
   assert.match(restoreGame(tally, opts).error, /deepest/);
 });
 
-test('a battle saved before G09/G10 (battle version 1) still loads with its type stats', () => {
+test('a battle saved before W06 is dropped on load: the expedition it was in ends as a return', () => {
   const { game } = setup();
   const foe = game.enemies.list.find((e) => e.type === 'wolf' && tierOf(world, e.home) === 'mid');
   moveTo(game, hexNeighbors(foe.position).find((h) => world.isWalkable(h) && !game.enemies.at(h)));
   foe.mode = 'hunting';
   foe.health = ENEMY_TYPES.wolf.health;
   startBattle(game, [foe]);
-  const saved = saveGame(game, { savedAt: 'x' });
+  const saved = serializeGame(game, { savedAt: 'x' });
   saved.version = 6;
   saved.battle.version = 1;
   for (const e of saved.battle.enemies) { delete e.maxHealth; delete e.attack; delete e.charge; }
+  Object.assign(saved.expedition, { nights: 0, threat: 0, hungry: false, fatigue: 0, stamina: 28, dayStamina: 28, dawnPending: null });
   const back = restoreGame(saved, opts);
   assert.equal(back.ok, true, back.error);
-  const b = back.game.battle.enemies()[0];
-  assert.deepEqual([b.maxHealth, b.attack], [ENEMY_TYPES.wolf.health, ENEMY_TYPES.wolf.attack]);
+  assert.equal(back.game.battle, null);
+  assert.equal(back.game.expedition.status, 'ended');
+  assert.equal(back.game.progress.history.at(-1).outcome, 'returned');
 });
 
 test('hexRing and the tier boundaries for the Map dialog\'s rings', () => {

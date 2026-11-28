@@ -59,7 +59,7 @@ import { planApproach } from '../systems/gathering.js';
  *   `knows` is map memory's isKnown (omitted: everything is mapped);
  *   `nodeAt` is truthy for a mapped hex with a node that still has gathers;
  *   `enemyAt` is truthy for a hex with an enemy the player can see;
- *   `stepCost` weights routes (systems/stamina.js planningCost; omitted: terrain cost);
+ *   `stepCost` weights routes (systems/wake.js planningCost; omitted: terrain cost);
  *   `sightedAt` is truthy for an unmapped hex with a site sighted on it (W05).
  * @param {Hex | null} tapped the map hex under the tap, or null if off the map
  * @returns {{ stop: boolean, action: TapAction | null }} `stop`: stop travel

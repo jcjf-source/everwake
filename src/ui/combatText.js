@@ -21,7 +21,7 @@ export function describeCombatEvent(e) {
       return `The sanctuary's calm restores ${e.amount} health · ${e.health}/${e.maxHealth}`;
     case 'defeated':
       if (e.enemy) return `You fall to the ${nameOf(e.enemy)} · you wake at the sanctuary, wounds tended, your pack lost`;
-      if (e.hunger) return 'Hunger brings you down · you wake at the sanctuary, wounds tended, your pack lost';
+      if (e.wake) return 'The Wake takes the last of your strength · you wake at the sanctuary, wounds tended, your pack lost';
       return 'You fall · you wake at the sanctuary, wounds tended, your pack lost';
     default:
       return null;

@@ -22,13 +22,12 @@ import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { addCard, pouchList, findCard } from '../src/systems/pouch.js';
 import { learnableBlueprints, pickBlueprint, blueprintsProblem } from '../src/systems/blueprints.js';
 import { finishExpedition, lastReport } from '../src/systems/expedition.js';
-import { restoreGame, SAVE_VERSION } from '../src/systems/persistence.js';
+import { restoreGame, SAVE_VERSION, serializeGame } from '../src/systems/persistence.js';
 import { restoreJournal } from '../src/systems/journal.js';
 import { reportRows } from '../src/ui/expeditionText.js';
 import { journalText, describeInteracted } from '../src/ui/poiText.js';
 import { describeEvent } from '../src/ui/clockText.js';
 import { asciiGame } from './helpers/asciiMap.js';
-import { giveStamina, saveGame } from './helpers/stamina.js';
 import { winBattle } from './helpers/battle.js';
 
 const RADIUS = 40;
@@ -38,7 +37,7 @@ const opts = { radius: RADIUS, makeWorld: (s, r) => (s === SEED && r === RADIUS 
 
 const turnsFor = () => createTurnSystem({ reactions: createCombatReactions() });
 function setup(w = world) {
-  return { game: giveStamina(createGame(w)), turns: turnsFor() };
+  return { game: createGame(w), turns: turnsFor() };
 }
 /** Stand next to `poi` with it mapped and no enemy near. */
 function besides(game, poi) {
@@ -258,7 +257,7 @@ test('a Deep Frontier ruin can teach a blueprint; with nothing left to learn it 
   b.game.progress.blueprints = [...CHARGED_CARD_IDS];
   besides(b.game, made.poi);
   const rb = interact(b.turns, b.game, made.poi);
-  assert.deepEqual(rb.events.map((e) => e.type).filter((t) => t !== 'discovered'), ['interacted']);
+  assert.deepEqual(rb.events.map((e) => e.type).filter((t) => t !== 'discovered'), ['interacted', 'wake'], 'W06: opening a site raises the Wake');
   assert.equal(rb.events[0].blueprint, null);
   assert.match(describeInteracted(rb.events[0]), /: found nothing$/);
 });
@@ -301,7 +300,7 @@ test('saves keep blueprints and the card tally; older saves get the defaults; ba
   interact(turns, game, teaching);
   besides(game, cardPoi);
   interact(turns, game, cardPoi);
-  const data = saveGame(game, { savedAt: 'x' });
+  const data = serializeGame(game, { savedAt: 'x' });
   assert.equal(data.version, SAVE_VERSION);
   const back = restoreGame(JSON.parse(JSON.stringify(data)), opts);
   assert.equal(back.ok, true, back.error);
@@ -325,7 +324,7 @@ test('saves keep blueprints and the card tally; older saves get the defaults; ba
   rejects((d) => { delete d.expedition.tally.blueprints; }, /blueprints must be a list/);
 
   // A format 8 save (before G12) knows the starting blueprints, with an empty card tally.
-  const old = JSON.parse(JSON.stringify(saveGame(setup().game, { savedAt: 'x' })));
+  const old = JSON.parse(JSON.stringify(serializeGame(setup().game, { savedAt: 'x' })));
   old.version = 8;
   delete old.progress.blueprints;
   delete old.progress.prepared;

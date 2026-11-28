@@ -45,6 +45,7 @@ import { findCard } from './pouch.js';
 import { pickBlueprint, learnBlueprint } from './blueprints.js';
 import { siteEventOf, openScene, noteSiteEvent } from './sites.js';
 import { siteInSight } from './sighting.js';
+import { bandItems } from './bands.js';
 
 /** Hexes away from a POI that the player may use it from. */
 export const INTERACT_REACH = 1;
@@ -154,7 +155,7 @@ export function interactWith(game, at) {
   const where = { at: { q: poi.q, r: poi.r }, poi: poi.type, name: poi.name };
   if (def.effect === 'finds') {
     const entry = rollFindEntry(seed, poi, used, tierOf(game.world, poi));
-    const found = lootItems(entry);
+    const found = bandItems(game, lootItems(entry)); // W06: doubled at Breaking
     for (const [id, n] of Object.entries(found)) addItem(game.player.inventory, id, n);
     event.found = found;
     const kind = lootKind(entry);

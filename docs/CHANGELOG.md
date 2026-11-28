@@ -5,6 +5,18 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### W06: The Wake
+- **One clock.** The Wake replaces stamina, fatigue, days and day parts, hunger, nights, camping and threat. It starts at 0 on every expedition and only rises: +1 per 4 move-cost onto new ground, +1 per 8 on walked ground (counted in eighths, so short hops add up), +3 for opening a site, +2 for a battle won, +4 for one fled, +1 per Gather. Nothing costs Wake on sanctuary ground, and nothing is ever refused for it. Waiting neither raises it nor lowers it.
+- **Bands.** Quiet (0–24) is the world as generated. Stirring (25): enemies notice you from 1 hex further. Restless (50): an extra beast appears beyond sight after each site (wolves in pairs), boars charge from further, and skeletons leave their ruins. Surging (75): enemies hit 1 harder. Breaking (100): finds from sites are doubled, and every step costs health (1 per 4 move-cost, 1 more per 10 Wake above 100). Health at 0 from the Wake is a defeat ("fell to the Wake"). Crossing a band is said in the readout and flashes the bar.
+- **The Wake bar** replaces the stamina bar: the Wake with marks at each band and a colour per band, and the Home estimate ("Home +6 Wake", and past Breaking "· −9 health"). Route previews show their Wake and, past Breaking, their health cost. The HUD line reads "Expedition 2 · turn 14".
+- **Gone:** the Camp button, the camp screen, the nightfall prompt, supper and hunger, night ambushes, and the Endurance upgrade (a save that owned it gets its insight back). Scavenger now means a Gather raises no Wake. Food and rations only heal.
+- **Ruins scenes** weigh time and noise: a clatter at the sentry, sitting in the garden, shoring up the tower stair and taking both from the vault add Wake. Kneeling at the cold altar takes 3 away.
+- **Reports** show the peak Wake instead of days, nights and stamina; older reports keep theirs. Journal entries are stamped with their turn, and exported saves are named by expedition.
+- **Save format 13:** the Wake (`wake`, `wakeCarry`, `hurtCarry`) and the tally's `peakWake`. Older saves load: an expedition under way is ended as a return (the pack is kept; a battle or scene under way is dropped), and Endurance is refunded.
+- **Debug:** `?debug=calm` (in place of `?debug=stamina`) puts the Wake back to 0 after every turn.
+- The simulation turns home by the Wake (cautious when it would reach home at 60, greedy at 100, the rusher at 110 or when the way back costs too much health). First numbers: cautious visits 5 sites and never reaches Breaking, greedy reaches it on half its expeditions. Tuning is W14's.
+- Tests: new `tests/wake.test.js`, `tests/bands.test.js` (from the threat tests) and `tests/wakeRoute.test.js` (from the stamina route tests); `tests/progression.test.js` rewritten for the Wake; the stamina and night tests are gone (444 in all). The browser check's stamina, camp and ambush flows are replaced by one Wake flow.
+
 ### W05: Sighting and hints
 - **Sites are seen from afar.** Ruins from 8 hexes (10 when you stand on hills), camps and shrines from 6, caves from 5, if no dense forest or mountain is in the way. Chests are still found only when their hex comes into sight. A sighted site is pinned in the fog as a faded glyph in a dashed ring. The land around it stays unknown.
 - **Hints.** Sighting a site says what it looks like: a ruins' line comes from its event ("Something stands very still in the gateway."), and other sites have a line per type ("A pale stone.", "A cold hearth." once a camp is used). The hint also shows when you inspect the site. A site's event is now drawn when you discover it, so the hint is true.

@@ -448,7 +448,7 @@ test('POI text: names, states, outcomes, bearings and buttons', () => {
   assert.deepEqual(btn, { text: 'Open chest', where: '↗', label: 'Open Mossy strongbox to the north-east (not yet opened)' });
   assert.equal(P.interactButton({ ...state('ruins', 2, 2, 'Sunken hall'), direction: null }).where, 'here');
 
-  assert.equal(P.journalWhen(13), 'Day 1 · afternoon');
+  assert.equal(P.journalWhen(13), 'Turn 13');
   assert.equal(P.journalText({ turn: 3, type: 'discovered', at: hex(3, -2), poi: 'cave', name: 'Dark hollow', from: hex(0, 0) }),
     'Discovered Dark hollow (cave) at q 3, r −2');
   assert.equal(P.describeJournalSummary([]), 'Nothing recorded yet. Explore to discover places.');

@@ -9,9 +9,9 @@
  * every other hunting enemy within BATTLE_JOIN_RANGE hexes of the player.
  * The arena is the radius-3 area around the player's hex (README decision
  * 11); everyone starts where they stand on the map. Each enemy fights with
- * its derived stats (systems/threat.js: its home tier's health and damage,
- * G10; the threat's damage and a boar's longer charge, G09). A night
- * ambush (G09, systems/night.js) starts a battle the same way. Travel stops (the
+ * its derived stats (systems/bands.js: its home tier's health and damage,
+ * G10; the Wake band's damage and a boar's longer charge, W06). A site's
+ * scene (W03) starts a battle the same way. Travel stops (the
  * reaction's interrupt reason is `battle`). The battle is `game.battle`
  * (the battle module's object) until it ends.
  *
@@ -39,9 +39,8 @@
  *    it with the pack);
  *  - a `battleEnded { outcome, at, loot }` event (the tally counts battles
  *    won and fled);
- *  - a night ambush (G09, systems/night.js) left the night's dawn pending:
- *    after a win or a flee, dawn breaks now (systems/dawn.js breakDawn),
- *    with the same `dawn` event an undisturbed night gives;
+ *  - the Wake rises (W06, systems/wake.js): WAKE.battleWon after a win,
+ *    WAKE.battleFled after a flee (a `wake` event, source 'battle');
  *  - a battle a site's scene started (W03, systems/sites.js): won, the
  *    scene's outcome goes on; fled or lost, the scene ends;
  *  - a defeat then runs the usual defeat (systems/combat.js `defeat`): the
@@ -70,14 +69,15 @@ import { ITEMS } from '../data/items.js';
 import { rollLoot, rollLootCard } from '../world/enemyPlacement.js';
 import { createBattle, battlePlayerFrom, battlePackFor } from './battle.js';
 import { createEnemyReaction } from './enemies.js';
-import { chargeOf, enemyAttackOf } from './threat.js';
-import { breakDawn } from './dawn.js';
+import { chargeOf, enemyAttackOf } from './bands.js';
+import { raiseWake } from './wake.js';
+import { WAKE } from '../data/expeditionTuning.js';
 import { createConditionReaction, defeat, playerStats } from './combat.js';
 import { addItems, removeItem } from './inventory.js';
 import { applyBattleCharges, findCard } from './pouch.js';
 import { continueScene } from './sites.js';
 import { relicRule, noteRule } from './relics.js';
-import { freeNeighbour, addTransient } from './dawn.js';
+import { freeNeighbour, addTransient } from './spawns.js';
 import { hashInts } from '../core/rng.js';
 
 /** Hunting enemies this close to the player join a battle that starts (hex distance). */
@@ -264,13 +264,11 @@ export function endBattle(game, turnEvents = []) {
       events.push(...noteRule(game, 'hurtAfterBattle'));
     }
   }
+  // W06: a fight wakes the land, a flight more so.
+  if (outcome === 'won') events.push(...raiseWake(game, WAKE.battleWon, 'battle'));
+  else if (outcome === 'fled') events.push(...raiseWake(game, WAKE.battleFled, 'battle'));
   // W03: a battle a site's scene started; won, the scene goes on (systems/sites.js).
   if (game.scene) events.push(...continueScene(game, outcome));
-  const pending = game.expedition?.dawnPending;
-  if (pending && outcome !== 'defeated') {
-    game.expedition.dawnPending = null;
-    events.push(...breakDawn(game, pending.rest));
-  }
   if (outcome === 'defeated') {
     const blow = [...turnEvents].reverse().find((e) => e.type === 'battleEnemyAttack') ?? null;
     events.push(defeat(game, blow && { id: blow.id, enemy: blow.enemy }));

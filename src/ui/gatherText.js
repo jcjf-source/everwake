@@ -26,7 +26,7 @@ export const nodeNote = (s) => (s ? ` · ${describeNode(s)}` : '');
 /** A node next to the player on a hex they cannot enter. */
 export const describeInReach = (label, s) => `${label} · ${describeNode(s)} · in reach: tap Gather`;
 
-/** Preview of a route to a hex next to a node; `cost` is its stride readout (staminaText.describeRouteStride, G04). */
+/** Preview of a route to a hex next to a node; `cost` is its Wake readout (wakeText.describeRouteWake, W06). */
 export const describeApproach = (label, s, steps, cost) =>
   `Route next to ${label} · ${describeNode(s)} · ${plural(steps, 'step', 'steps')} · ${cost} · tap it again to travel`;
 

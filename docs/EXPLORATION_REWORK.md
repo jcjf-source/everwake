@@ -1,6 +1,6 @@
 # Exploration Rework — Sites, Choices, the Wake and Research
 
-**Status:** Approved (2026-11-28). Being built in the order of §13; W01–W05 are done, and the playtest gate is next. §15 records the open questions and the ones already settled. Until W06, the stamina, night and threat rules of `EXPEDITION_REWORK.md` stay in force in the game.
+**Status:** Approved (2026-11-28). Being built in the order of §13; W01–W06 are done, and the playtest gate after W05 passed (2026-11-28): the ruins scenes stay as they are. §15 records the open questions and the ones already settled. Since W06 the Wake is the game's only clock, and the stamina, night and threat rules of `EXPEDITION_REWORK.md` are gone.
 **Revises:** [`EXPEDITION_REWORK.md`](EXPEDITION_REWORK.md) §1 (stamina and fatigue), §2 (threat), §4 (loot) and §7 (progression), and the POI sections of [`GAME_DESIGN.md`](GAME_DESIGN.md).
 **Keeps:** the hex world, fog and walked ground, battle scenes with gear cards and charged cards (G07–G08, G11), distance tiers (G10), blueprints and sanctuary crafting (G12–G13), versioned saves (Task 13), and every design pillar in `GAME_DESIGN.md`.
 **Removes:** stamina, fatigue, day parts, hunger, nights, the camp screen and night ambushes (G05, G09). The Wake (§5) is the only clock.
@@ -66,7 +66,7 @@ One number replaces stamina, fatigue, day parts, hunger, nights and threat. **Th
 | Gain | Draft value |
 |---|---|
 | Travel | +1 per 4 move-cost onto new ground, +1 per 8 on walked ground (tracked as a fraction, so short hops still count) |
-| Resolving a site | +3 (some options say they add more or less) |
+| Resolving a site | +3 when it is opened (searched, opened or read), whatever is chosen; some options add more or take some away |
 | A battle | +2 when won, +4 when fled |
 | Gather | +1 |
 | Events | as written: "The bell rings out across the valley. (+10 Wake)" |
@@ -216,7 +216,7 @@ Relics are carried items that change the rules. The player has **relic slots** (
 
 Relics are lost on death, like the pack. Researching one makes it known and can unlock a permanent improvement (§10).
 
-W04 built the four relics that work before the Wake and anomalies exist: Hollow Coin, Weeping Stone, Thornknot and Ember Tooth. The Weeping Stone's catch shows itself at the start of its first fight, the Hollow Coin's at the first fight of an expedition, the Thornknot's at the first halved heal, and the Ember Tooth's after its first fight. The Ember Tooth's hurt never takes the player below 1 health. Glass Moth, Iron Seed and Still Hourglass come with W06 and W11. The materials pool's research sample comes with W13.
+W04 built the four relics that work before the Wake and anomalies exist: Hollow Coin, Weeping Stone, Thornknot and Ember Tooth. The Weeping Stone's catch shows itself at the start of its first fight, the Hollow Coin's at the first fight of an expedition, the Thornknot's at the first halved heal, and the Ember Tooth's after its first fight. The Ember Tooth's hurt never takes the player below 1 health. W06 left the Wake's relics for later: the Still Hourglass's catch needs the Hound (W10), and the Iron Seed comes with it, so that slotting a relic that changes maximum health is settled once. The Glass Moth comes with W11, and the materials pool's research sample with W13.
 
 ---
 
@@ -313,12 +313,12 @@ The first five tasks are a **vertical slice**. They test whether events and choi
 | W03 | Ruins events | W02 | done 2026-11-28: 8 events for ruins (inner + mid); ruins use events instead of find tables; deep ruins keep theirs until W08 |
 | W04 | Reward picks and relics | W03 | done 2026-11-28: pick 1 of 3 (§7.1); Hollow Coin, Weeping Stone, Thornknot and Ember Tooth, unidentified until their catch applies; 2 slots; the sentry and the cold altar hold reliquaries |
 | W05 | Sighting and hints | W03 | done 2026-11-28: sites seen from range (§4) and pinned in the fog, hint lines, a route towards a sighted site with the current costs; a site's event is drawn when it is discovered |
-| — | **Playtest gate** | W05 | does one ruins visit make the player stop and think? if not, change the events before going on |
-| W06 | The Wake | W05 | replaces stamina, fatigue, day parts, hunger, nights, camping and threat (§5), including the health cost past Breaking; removes the camp screen; save migration |
+| — | **Playtest gate** | W05 | passed 2026-11-28: one ruins visit makes the player stop and think, so the events stand |
+| W06 | The Wake | W05 | done 2026-11-28: replaces stamina, fatigue, day parts, hunger, nights, camping and threat (§5), with the bands' Quiet-to-Surging effects, doubled finds and the health cost past Breaking; the Wake bar; the camp screen and Endurance removed; ruins options with Wake costs; save format 13 |
 | W07 | Travel events and auto-walk | W06 | §5.4; leg interrupts |
 | W08 | Events for every site type | W06 | camps, chests, shrines, caves; travel event pool |
 | W09 | Waystones and the hold | W06 | §8, including attunement and set-out from a waystone |
-| W10 | The Hound | W06, W09 | §5.3 |
+| W10 | The Hound | W06, W09 | §5.3; the Iron Seed and the Still Hourglass (§7.2) |
 | W11 | Anomalies and probing | W06 | §9.2; journal entries |
 | W12 | Leads, lore and remains | W08 | §9.1, §9.3, §11 |
 | W13 | Research and tools | W11, W12 | §10; tool gates on deep water and mountains |

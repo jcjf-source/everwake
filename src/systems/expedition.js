@@ -3,23 +3,19 @@
  * until the player returns or falls, and what each ending keeps.
  *
  *   game.expedition = { number, status: 'active' | 'ended', startTurn, knownAtStart, tally,
- *                       nights, threat, hungry, fatigue, stamina, dayStamina, dawnPending }
+ *                       wake, wakeCarry, hurtCarry }
  *
- * `nights`, `threat`, `hungry`, `fatigue`, `stamina` and `dayStamina` belong
- * to the daily stamina and nightly tick (systems/night.js, systems/stamina.js):
- * nights camped, the threat level, whether the last supper was missed, the
- * fatigue that shrinks each dawn's stamina, and today's stamina left and
- * granted. They reset with every expedition, so returning to the sanctuary
- * clears fatigue, threat and the night count. `dawnPending` (G09) is
- * `{ rest }` while a night ambush's battle runs (systems/night.js), else
- * null. When an expedition ends, threat goes back to 0 and the night's
- * transient enemies are removed (systems/threat.js, systems/dawn.js).
+ * `wake`, `wakeCarry` and `hurtCarry` are the Wake (W06, systems/wake.js),
+ * which replaced G05's stamina, fatigue, hunger and nights and G09's
+ * threat. They start at 0 with every expedition (systems/wake.js
+ * freshWake), and when an expedition ends they go back to 0 and the
+ * transient enemies the Wake brought are removed (systems/bands.js).
  *
  * *Expedition state*: the tally (steps, the farthest point reached and the
- * deepest distance tier entered (G10), stamina spent, what was gathered
+ * deepest distance tier entered (G10), the peak Wake (W06), what was gathered
  * and found, enemies defeated, battles won and fled, places discovered and
- * explored, charged cards found and left behind, and blueprints learned (G12), and
- * night ambushes and the charges of charged cards played in battle (G14)) is kept by the turn pipeline
+ * explored (sites visited), charged cards found and left behind, and blueprints learned (G12), and
+ * the charges of charged cards played in battle (G14)) is kept by the turn pipeline
  * (core/game.js `recordTurn`) from each turn's events, so it never drifts
  * from what actually happened. Hexes mapped are derived from map memory
  * (`knownCount − knownAtStart`).
@@ -45,7 +41,7 @@
  * world changes (spent nodes, used places), fallen enemies (they stay
  * fallen), the clock, insight, upgrades and blueprints (G12). Setting out (`beginExpedition`)
  * resets the rest: a fresh player at the sanctuary at full health (with the
- * Survivor bonus), the pack as above, a fresh day at `maxStaminaOf` (BASE_STAMINA plus Endurance), and every
+ * Survivor bonus), the pack as above, the Wake at 0, and every
  * surviving enemy back home, healed and unaware.
  *
  * Simulation only (no DOM).
@@ -62,7 +58,7 @@ import { insightFor } from './progression.js';
 import { tierIndexOf, tierDef } from '../world/tiers.js';
 import { clearPouch } from './pouch.js';
 import { clearRelics } from './relics.js';
-import { maxStaminaOf } from './stamina.js';
+import { freshWake } from './wake.js';
 
 /** The player's sight radius: the base plus Cartographer. */
 export const sightRadiusOf = (game) => SIGHT_RADIUS + effectsOf(game).sight;
@@ -71,17 +67,16 @@ export const sightRadiusOf = (game) => SIGHT_RADIUS + effectsOf(game).sight;
 export const maxHealthOf = (game) => PLAYER_BASE.maxHealth + effectsOf(game).maxHealth;
 
 const emptyTally = () => ({
-  steps: 0, farthest: 0, gathered: {}, found: {}, defeated: {}, places: 0, explored: 0, stamina: 0,
+  steps: 0, farthest: 0, gathered: {}, found: {}, defeated: {}, places: 0, explored: 0, peakWake: 0,
   battlesWon: 0, battlesFled: 0, deepest: 0, cardsFound: {}, cardsLeft: {}, blueprints: [], crafted: {},
-  ambushes: 0, cardsUsed: {},
+  cardsUsed: {},
 });
 
 /** A new active expedition starting now (after the start's sight has been observed). */
 export function createExpedition(game, number) {
   return {
     number, status: 'active', startTurn: game.clock.turn, knownAtStart: game.memory.knownCount, tally: emptyTally(),
-    nights: 0, threat: 0, hungry: false, fatigue: 0, stamina: maxStaminaOf(game), dayStamina: maxStaminaOf(game),
-    dawnPending: null,
+    ...freshWake(),
   };
 }
 
@@ -99,10 +94,10 @@ export function summarize(game) {
     number: x.number, startTurn: x.startTurn, endTurn: game.clock.turn, turns: game.clock.turn - x.startTurn,
     steps: t.steps, farthest: t.farthest, mapped,
     gathered: { ...t.gathered }, found: { ...t.found }, defeated: { ...t.defeated },
-    places: t.places, explored: t.explored, stamina: t.stamina ?? 0, nights: x.nights ?? 0,
+    places: t.places, explored: t.explored, peakWake: t.peakWake ?? 0,
     battlesWon: t.battlesWon ?? 0, battlesFled: t.battlesFled ?? 0, deepest: t.deepest ?? 0,
     cardsFound: { ...(t.cardsFound ?? {}) }, cardsLeft: { ...(t.cardsLeft ?? {}) }, blueprints: [...(t.blueprints ?? [])],
-    crafted: { ...(t.crafted ?? {}) }, ambushes: t.ambushes ?? 0, cardsUsed: { ...(t.cardsUsed ?? {}) },
+    crafted: { ...(t.crafted ?? {}) }, cardsUsed: { ...(t.cardsUsed ?? {}) },
   };
   summary.insight = insightFor(summary);
   return summary;
@@ -145,14 +140,13 @@ export function tierEnteredEvent(game) {
  * logging). A `returned` or `defeated` event finishes the expedition; the
  * finished report is returned, else null.
  * @param {object} game
- * @param {{ action: object, events: object[], stamina?: number }} turn `stamina`: stamina spent
+ * @param {{ action: object, events: object[] }} turn
  */
-export function recordTurn(game, { action, events, stamina = 0 }) {
+export function recordTurn(game, { action, events }) {
   if (!isActive(game)) return null;
   const t = game.expedition.tally;
   const home = game.world.sanctuary;
   if (action.type === 'move') t.steps += 1;
-  t.stamina = (t.stamina ?? 0) + stamina;
   t.farthest = Math.max(t.farthest, hexDistance(game.player.position, home));
   let ending = null;
   for (const e of events) {
@@ -172,7 +166,6 @@ export function recordTurn(game, { action, events, stamina = 0 }) {
       // G12: charged cards found (into the pouch, or left behind when it was full) and blueprints learned.
       case 'cardFound': add(e.left ? (t.cardsLeft ??= {}) : (t.cardsFound ??= {}), e.card, 1); break;
       case 'blueprintLearned': (t.blueprints ??= []).push(e.blueprint); break;
-      case 'ambush': if (e.hit) t.ambushes = (t.ambushes ?? 0) + 1; break;
       case 'battleEnded':
         addBundle((t.cardsUsed ??= {}), e.chargesUsed);
         if (e.outcome === 'won') t.battlesWon = (t.battlesWon ?? 0) + 1;
@@ -192,7 +185,7 @@ export function recordTurn(game, { action, events, stamina = 0 }) {
 export function finishExpedition(game, e) {
   const outcome = e.type === 'defeated' ? 'defeated' : 'returned';
   const report = {
-    ...summarize(game), outcome, cause: outcome === 'defeated' ? e.enemy ?? (e.hunger ? 'hunger' : null) : null,
+    ...summarize(game), outcome, cause: outcome === 'defeated' ? e.enemy ?? (e.wake ? 'wake' : null) : null,
     pack: copyPack(game.player.inventory),
   };
   if (outcome === 'defeated') {
@@ -201,12 +194,9 @@ export function finishExpedition(game, e) {
     clearRelics(game); // W04: and so are the relics, slotted or not
   }
   game.expedition.status = 'ended';
-  // G09: the wild settles. Threat is back to 0, no dawn is pending, and the night's extra enemies are gone.
-  // G14: fatigue and hunger are cleared too (the next set-out resets them anyway; the save checks rely on it).
-  game.expedition.threat = 0;
-  game.expedition.dawnPending = null;
-  game.expedition.fatigue = 0; // G14: between expeditions there is no fatigue either
-  game.expedition.hungry = false;
+  // W06: the land settles. The Wake is back to 0 and the extra enemies it brought are gone
+  // (the next set-out resets it anyway; the save checks rely on it).
+  Object.assign(game.expedition, freshWake());
   game.enemies.removeTransient();
   game.progress.insight += report.insight.total;
   game.progress.history.push(report);

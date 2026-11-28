@@ -1,12 +1,12 @@
 /**
  * HTML overlay: the feedback readout, the player status line, the health
- * line, the world
- * clock with its Wait button, the inventory line, the contextual action
+ * line, the expedition
+ * and turn with the Wait button, the inventory line, the contextual action
  * buttons (Attack / Defend / Flee / Use in a fight, Search / Open / Read for
  * points of interest, Gather for resource nodes), the coordinate debug
  * toggle, and zoom / recentre buttons (an alternative to wheel and pinch).
- * Recentre centres on the player. Daily stamina, fatigue and the Home estimate have their
- * own bar (ui/staminaBar.js).
+ * Recentre centres on the player. The Wake and the Home estimate have their
+ * own bar (W06, ui/wakeBar.js).
  */
 import { hexDistance } from '../world/hex.js';
 
@@ -41,7 +41,7 @@ export function describeSelection(selected, terrain = null, sanctuary = null) {
  * @param {{
  *   readout: HTMLElement, status: HTMLElement, coordsToggle: HTMLButtonElement,
  *   zoomIn: HTMLButtonElement, zoomOut: HTMLButtonElement, recenter: HTMLButtonElement,
- *   clock: HTMLElement, wait: HTMLButtonElement, camp?: HTMLButtonElement, health: HTMLElement,
+ *   clock: HTMLElement, wait: HTMLButtonElement, health: HTMLElement,
  *   inventory: HTMLElement, actions: HTMLElement,
  * }} el
  * @param {{
@@ -49,7 +49,6 @@ export function describeSelection(selected, terrain = null, sanctuary = null) {
  *   onZoomStep: (factor: number) => void,
  *   onRecenter: () => void,
  *   onWait: () => void,
- *   onCamp: () => void,
  *   onAction: (index: number) => void,
  * }} handlers
  */
@@ -63,7 +62,6 @@ export function createHud(el, handlers) {
   el.zoomOut.addEventListener('click', () => handlers.onZoomStep(1 / 1.25));
   el.recenter.addEventListener('click', () => handlers.onRecenter());
   el.wait.addEventListener('click', () => handlers.onWait());
-  el.camp?.addEventListener('click', () => handlers.onCamp());
   el.actions.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-index]');
     if (btn) handlers.onAction(Number(btn.dataset.index));
@@ -92,10 +90,9 @@ export function createHud(el, handlers) {
       el.health.setAttribute('aria-valuemax', String(max));
       el.health.setAttribute('aria-valuetext', text);
     },
-    /** World clock text; `part` (morning…night) styles the day-part mark. */
-    showClock(text, part) {
-      el.clock.textContent = text;
-      el.clock.dataset.part = part;
+    /** The expedition and turn ("Expedition 2 · turn 14"). */
+    showClock(text) {
+      if (el.clock.textContent !== text) el.clock.textContent = text;
     },
     /**
      * Carried resources: `[{ id, name, count }]`. The text reads
@@ -143,12 +140,6 @@ export function createHud(el, handlers) {
     /** Wait is unavailable while a route is being walked. */
     setWaitEnabled(on) {
       el.wait.disabled = !on;
-    },
-    /** Camp (G05) is available on an expedition, when not travelling; `night` marks nightfall. */
-    setCampState(on, night) {
-      if (!el.camp) return;
-      el.camp.disabled = !on;
-      el.camp.toggleAttribute('data-night', night);
     },
     /** Disable zoom buttons at the zoom limits so they never do nothing silently. */
     showZoom(cam) {

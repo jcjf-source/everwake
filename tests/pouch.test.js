@@ -24,14 +24,13 @@ import {
 } from '../src/systems/pouch.js';
 import { createGame, createTurnSystem, setOut } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
-import { restoreGame, SAVE_VERSION } from '../src/systems/persistence.js';
+import { restoreGame, SAVE_VERSION, serializeGame } from '../src/systems/persistence.js';
 import { lastReport } from '../src/systems/expedition.js';
 import { inventoryView } from '../src/systems/items.js';
 import * as BT from '../src/ui/battleText.js';
 import * as PT from '../src/ui/pouchText.js';
 import { describeEvent, describeEvents } from '../src/ui/clockText.js';
 import { asciiWorld } from './helpers/asciiMap.js';
-import { giveStamina, saveGame } from './helpers/stamina.js';
 import { battleAct, fleeBattle, loseBattle, winBattle } from './helpers/battle.js';
 
 // ---------------------------------------------------------------- pure battles
@@ -239,14 +238,14 @@ const R = 40;
 const realWorld = createWorld('everwake', R);
 const opts = { radius: R, makeWorld: () => realWorld };
 const roundTrip = (game) => {
-  const r = restoreGame(JSON.parse(JSON.stringify(saveGame(game, { savedAt: 'x' }))), opts);
+  const r = restoreGame(JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' }))), opts);
   assert.ok(r.ok, r.error);
   return r.game;
 };
 const newTurns = () => createTurnSystem({ reactions: createCombatReactions() });
 /** A real-world game with `pouch` and a battle under way beside the nearest wolf. */
 function battleGame(pouch) {
-  const game = giveStamina(createGame(realWorld));
+  const game = createGame(realWorld);
   game.player.pouch = pouch.map((c) => ({ ...c }));
   const turns = newTurns();
   const wolf = game.enemies.list.find((e) => e.type === 'wolf');
@@ -339,7 +338,7 @@ test('a defeat loses the pouch with the pack; a return keeps it; each new expedi
   assert.equal(lastReport(game).outcome, 'defeated');
   assert.deepEqual(game.player.pouch, []);
   // Between expeditions, a saved pouch after a defeat is refused.
-  const bad = saveGame(game, { savedAt: 'x' });
+  const bad = serializeGame(game, { savedAt: 'x' });
   bad.player.pouch = [{ id: 'whirlwind', charges: 1 }];
   assert.match(restoreGame(bad, opts).error, /after a defeat/);
   setOut(game);
@@ -357,17 +356,17 @@ test('a defeat loses the pouch with the pack; a return keeps it; each new expedi
 });
 
 test('dropping a card: a pipeline action that is not a turn, logged and saved; refused in a battle or for a stale card', () => {
-  const game = giveStamina(createGame(realWorld));
+  const game = createGame(realWorld);
   fillDebugPouch(game);
   let saved = 0;
   const turns = createTurnSystem({ reactions: createCombatReactions(), onSave: () => { saved++; } });
-  const before = { turn: game.clock.turn, stamina: game.expedition.stamina, pos: { ...game.player.position } };
+  const before = { turn: game.clock.turn, wake: game.expedition.wake, pos: { ...game.player.position } };
   assert.equal(turns.perform(game, { type: 'dropCard', index: 1, card: 'fireFlask' }).reason, 'noCard', 'a stale button');
   assert.equal(turns.perform(game, { type: 'dropCard', index: 2 }).reason, 'noCard');
   assert.equal(saved, 0);
   const r = turns.perform(game, { type: 'dropCard', index: 1, card: 'whirlwind' });
   assert.equal(r.ok, true, r.reason);
-  assert.deepEqual([r.cost, r.stamina, game.clock.turn, game.expedition.stamina], [0, 0, before.turn, before.stamina]);
+  assert.deepEqual([r.cost, game.clock.turn, game.expedition.wake], [0, before.turn, before.wake]);
   assert.deepEqual(r.events, [{ type: 'cardDropped', card: 'whirlwind', charges: 2, index: 1 }]);
   assert.equal(describeEvents(r.events), 'You drop Whirlwind · 2 uses');
   assert.deepEqual(game.log.at(-1), r.events[0]);
@@ -399,9 +398,9 @@ test('saves: mid-battle with charged instances, and between fights; corrupted po
   assert.deepEqual(copy.player.pouch, game.player.pouch);
 
   const { game: g } = battleGame([{ id: 'whirlwind', charges: 2 }]);
-  const base = JSON.stringify(saveGame(g, { savedAt: 'x' }));
+  const base = JSON.stringify(serializeGame(g, { savedAt: 'x' }));
   assert.equal(JSON.parse(base).version, SAVE_VERSION);
-  assert.equal(SAVE_VERSION, 12);
+  assert.equal(SAVE_VERSION, 13);
   const rejects = (mutate, re) => {
     const d = JSON.parse(base);
     mutate(d);
@@ -419,7 +418,7 @@ test('saves: mid-battle with charged instances, and between fights; corrupted po
   rejects((d) => { d.player.pouch[0].charges = 1; }, /do not match the pouch/);
   rejects((d) => { d.player.pouch = [{ id: 'fireFlask', charges: 1 }]; d.battle.charged = [{ id: 'fireFlask', charges: 1 }]; d.player.pouch.push({ id: 'whirlwind', charges: 2 }); }, /do not match the pouch/);
   // A format 7 save (before the pouch) loads with an empty pouch.
-  const between = saveGame(giveStamina(createGame(realWorld)), { savedAt: 'x' });
+  const between = serializeGame(createGame(realWorld), { savedAt: 'x' });
   between.version = 7;
   delete between.player.pouch;
   const r = restoreGame(between, opts);

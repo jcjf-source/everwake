@@ -13,29 +13,23 @@
  * a flee from the edge, a defeat into the sanctuary screen), expeditions
  * (a voluntary return, the report after a return and after a defeat, learning
  * an upgrade, setting out again with the pack kept or lost), the seed dialog, URL seed retention, Centre, Coords, console cleanliness, and
- * drag frame times, and daily stamina (the stamina bar against a mirror,
- * layout per viewport, the free ward, paid steps, route previews with their
- * stamina, travel stopping when stamina runs out, refusals) and nightfall and
- * camp (G05: a spent day opens the camp screen by itself, its rows against a
- * mirror, Not yet, the night prompt, making camp with the keyboard or a tap,
- * the dawn report and the new day's stamina, a reload mid-day, and camping
- * early), and the battle pouch (G11: a `?debug=pouch` new game's Pack dialog
+ * drag frame times, and the Wake (W06: the Wake bar against a mirror,
+ * layout per viewport, the free ward, steps that add to it, no camp, a band
+ * crossed, said and flashed, and past Breaking a route's health cost and a
+ * step that costs health), and the battle pouch (G11: a `?debug=pouch` new game's Pack dialog
  * and Drop, then a battle showing charged cards' uses, one played to 0),
  * and card loot and blueprints (G12: a card found into the pouch, one left
  * behind by a full pouch, a shrine teaching a blueprint, the Journal entry),
  * and sanctuary crafting (G13: the Prepare section after a return, Craft by
  * keyboard or touch, a disabled card, Drop, and setting out with the cards).
  *
- * Stamina: flows about other things load a saved fresh game with plenty of
- * stamina (`load(url, { stride: PLENTY })`, then Continue), so they never run
- * short and the day part stays morning. Since G14 a save may not hold more
- * than the day's ceiling, so such a save holds a full real day and the page
- * is opened with `?debug=stamina` (main.js), which refills the day after
- * every turn; a prepared `game` is saved settled (`settleStamina`) and
- * mirrored as saved; the mirrors plan routes by stamina as
- * the page does (walked ground is mirrored too). Route previews end with a
- * stamina readout, worked out from the page's own stamina (`syncStamina`).
- * verifyStamina plays from a real BASE_STAMINA day.
+ * The Wake: flows about other things load a saved fresh game and open the
+ * page with `?debug=calm` (`load(url, { calm: true })`, then Continue;
+ * main.js), which puts the Wake back to 0 after every turn, so no band
+ * changes what they see; their mirror games do the same (`mirrorTurns`). The
+ * mirrors plan routes by the Wake as the page does (walked ground is
+ * mirrored too). Route previews end with a Wake readout, worked out from
+ * the page's own Wake (`syncWake`). verifyWake plays without calm.
  *
  * Usage: node tools/browser/check-world.mjs [screenshotDir]
  * Set VIEWPORT=<name fragment> (e.g. phone-390) to run a single viewport.
@@ -80,18 +74,15 @@ const P = await imp('src/ui/poiText.js');
 const { poiState, interactOptions, discoverIn, sightIn } = await imp('src/systems/pois.js');
 const { rollFind } = await imp('src/world/poiPlacement.js');
 const { POI_TYPES } = await imp('src/data/pois.js');
-const { checkNightfall, campPreview, dayClockOf } = await imp('src/systems/night.js');
-const CAMP = await imp('src/ui/campText.js');
-const { ambushRoll, campSite, CAMP_RISK, dawnStamina } = await imp('src/systems/night.js');
-const { ambushChance, enemyMaxHealth } = await imp('src/systems/threat.js');
+const { enemyMaxHealth } = await imp('src/systems/bands.js');
 const { tierIndexOf, tierDef, tierBoundaries } = await imp('src/world/tiers.js');
 const { hexRing } = await imp('src/world/hex.js');
-/** The clock line for a fresh expedition's first morning at `turn` (the day part follows stamina spent, not turns). */
-const firstMorning = (turn) => K.describeClock({ day: 1, part: 'morning' }, turn);
+/** The expedition line for the first expedition at `turn` (W06: no days or day parts). */
+const firstMorning = (turn) => K.describeClock({ number: 1, status: 'active' }, turn);
 const { ENEMY_TYPES } = await imp('src/data/enemies.js');
 const E = await imp('src/ui/enemyText.js');
 const { createGame, createTurnSystem } = await imp('src/core/game.js');
-const { enemyIntent } = await imp('src/systems/enemies.js');
+const { enemyIntent, inSanctuaryWard } = await imp('src/systems/enemies.js');
 const { createCombatReactions, fromBattleAction } = await imp('src/systems/battleFlow.js');
 const CT = await imp('src/ui/combatText.js');
 const { contextOptions, buttonFor, actionFor } = await imp('src/ui/contextActions.js');
@@ -99,22 +90,17 @@ const { setOut } = await imp('src/core/game.js');
 const { lastReport } = await imp('src/systems/expedition.js');
 const { buyUpgrade, upgradeView } = await imp('src/systems/progression.js');
 const X = await imp('src/ui/expeditionText.js');
-const { planningCostOf, planningCost, routeStamina, routeEstimate, homeEstimate, maxStaminaOf } = await imp('src/systems/stamina.js');
-const ST = await imp('src/ui/staminaText.js');
-const { BASE_STAMINA } = await imp('src/data/expeditionTuning.js');
+const { planningCostOf, planningCost, routeEstimate, homeEstimate, bandAt } = await imp('src/systems/wake.js');
+const WT = await imp('src/ui/wakeText.js');
 const { serializeGame, gameSummary: summaryOf } = await imp('src/systems/persistence.js');
 const SLOT = await imp('src/systems/saveSlot.js');
 const SAVE_TEXT = await imp('src/ui/saveText.js');
-/** Stamina given to flows that are not about stamina: more than any of them spends. */
-const PLENTY = 5000;
-/** Give a mirror game `n` stamina for the day (as tests/helpers/stamina.js giveStamina). */
-const giveStamina = (g, n) => { g.expedition.stamina = n; g.expedition.dayStamina = Math.max(g.expedition.dayStamina ?? 0, n); return g; };
-/** Bring a game given plenty back within the day's real ceiling (as tests/helpers/stamina.js settleStamina): saves must fit it (G14). */
-const settleStamina = (g) => {
-  const x = g.expedition;
-  if (x) { x.dayStamina = Math.min(x.dayStamina, maxStaminaOf(g)); x.stamina = Math.min(x.stamina, x.dayStamina); }
-  return g;
-};
+/** What opening a site adds to the readout (W06): its Wake, on a calm page always from 0. */
+const SITE_WAKE = { type: 'wake', amount: 3, wake: 3, source: 'site' };
+/** As main.js does with `?debug=calm`: the Wake back to 0 after a turn. */
+const calmWake = (g) => { if (g.expedition?.status === 'active') Object.assign(g.expedition, { wake: 0, wakeCarry: 0, hurtCarry: 0 }); };
+/** A mirror's turn pipeline, calm as the page is when the flow loaded it calm. */
+const mirrorTurns = () => createTurnSystem({ reactions: createCombatReactions(), onSave: (g) => { if (calmPage) calmWake(g); } });
 /**
  * Enemies (Task 09). The general flows keep every hex the player stands on
  * out of every enemy's detection range (`quietPath`), so enemies stay idle
@@ -138,18 +124,12 @@ function idleEnemyAt(world, h) {
 let mirrorKilled = new Set();
 /**
  * Route options as the page plans them: mapped hexes only, around enemies in
- * sight, cheapest in stamina (walked ground from the mirror).
+ * sight, raising the least Wake (walked ground from the mirror).
  */
 const routeOpts = (world) => ({
   knows: (h) => mem.isKnown(h), avoid: (h) => !!idleEnemyAt(world, h),
   stepCost: planningCostOf({ world, isWalked: (h) => mem.isWalked(h) }),
 });
-/**
- * The clock's event for the step that ends on `turn`, if it starts a new day
- * part. The day part follows stamina spent, and the flows that use this have
- * PLENTY of stamina: the part never changes.
- */
-const dayPartAt = () => [];
 const R = 40; // must match WORLD_RADIUS in src/main.js
 
 const s = await startSession();
@@ -173,27 +153,26 @@ async function clickEl(sel) {
 /**
  * Open `url`. The saved world (Task 13) is cleared first, so every flow
  * starts from a fresh world named by the URL, unless `keepSave` is set.
- * With `stride`, that fresh world is saved first with `stride` stamina for
- * the day, and the start screen's Continue is pressed: the game is the same
- * new game, but the flow never runs short of stamina.
+ * With `calm`, that fresh world is saved first and the start screen's
+ * Continue is pressed, and the page runs with `?debug=calm`: the game is
+ * the same new game, but the Wake never leaves Quiet.
  * `continuedText` is then the readout Continue leaves.
  */
 let continuedText = null;
-/** Whether the page runs with `?debug=stamina` (set by a `stride: PLENTY` load, kept through `keepSave` reloads). */
-let tireless = false;
-async function load(url, { keepSave = false, stride = 0, game = null } = {}) {
-  if (!keepSave) tireless = stride >= PLENTY;
-  if (tireless) { const u = new URL(url); if (!u.searchParams.getAll('debug').includes('stamina')) u.searchParams.append('debug', 'stamina'); url = u.href; }
+/** Whether the page runs with `?debug=calm` (set by a `calm` load, kept through `keepSave` reloads). */
+let calmPage = false;
+async function load(url, { keepSave = false, calm = false, game = null } = {}) {
+  if (!keepSave) calmPage = calm;
+  if (calmPage) { const u = new URL(url); if (!u.searchParams.getAll('debug').includes('calm')) u.searchParams.append('debug', 'calm'); url = u.href; }
   const seed = new URL(url).searchParams.get('seed');
   if (seed && !keepSave) resetMemory(createWorld(seed, R));
   if (!keepSave) await s.send('Storage.clearDataForOrigin', { origin: new URL(s.appUrl).origin, storageTypes: 'local_storage' });
   // `game` (G05): a game prepared in Node for this seed, saved and continued in place of a fresh one.
-  const seeded = !!seed && !keepSave && (stride > 0 || !!game);
+  const seeded = !!seed && !keepSave && (calm || !!game);
   continuedText = null;
   if (seeded) {
     const g = game ?? createGame(curWorld);
-    if (stride > 0) giveStamina(g, stride);
-    const saved = JSON.stringify(serializeGame(settleStamina(g)));
+    const saved = JSON.stringify(serializeGame(g));
     // Write it from a page of the app's origin: the one open now (the app
     // saves only after actions, never on unload), else open the app first.
     if ((await ev('location.origin')) !== new URL(s.appUrl).origin) {
@@ -248,7 +227,7 @@ const walked = (hexes) => {
   for (const h of hexes) {
     const seen = mem.observe(h, SIGHT_RADIUS).newly;
     found = discoverAt(curWorld, h, seen);
-    mem.markWalked(h); // walked ground (G01): routes are planned by stamina, cheaper there
+    mem.markWalked(h); // walked ground (G01): routes are planned by the Wake, cheaper there
     tierMirror = Math.max(tierMirror, tierIndexOf(curWorld, h));
   }
   return found;
@@ -290,27 +269,27 @@ const noteOf = (world, h) => G.nodeNote(nodeOf(world, h)) + P.poiNote(poiOf(worl
 const hereText = (world, pos) => `${describeSelection(pos, terrainOf(world, pos), world.sanctuary)} · you are here${noteOf(world, pos)}`;
 
 /**
- * The page's stamina as its stamina bar shows it, read before an expected
- * readout is worked out: route previews end with the stamina readout, which
- * depends on it. verifyStamina checks the bar itself against a full mirror game.
+ * The page's Wake as its Wake bar shows it, read before an expected readout
+ * is worked out: route previews end with the Wake readout, which depends on
+ * it. The flows that use this are calm (no carry, no health cost), and
+ * verifyWake checks the bar itself against a full mirror game.
  */
-let pageStamina = 0;
-async function syncStamina() {
-  pageStamina = Number(await ev(`document.getElementById('stamina-meter').getAttribute('aria-valuenow')`));
+let pageWake = 0;
+async function syncWake() {
+  pageWake = Number(await ev(`document.getElementById('wake-meter').getAttribute('aria-valuenow')`));
 }
-/** The stamina readout for `path` (staminaText.describeRouteStamina), from the mirrors and the page's stamina. */
+/** The Wake readout for `path` (wakeText.describeRouteWake), from the mirrors and the page's Wake. */
 function routeTextOf(world, path) {
-  const stamina = routeStamina({ world, isWalked: (x) => mem.isWalked(x) }, path);
-  const shortfall = Math.max(0, stamina - pageStamina);
-  return ST.describeRouteStamina({ stamina, available: pageStamina, shortfall, covered: shortfall === 0 });
+  const g = { world, memory: { isWalked: (x) => mem.isWalked(x) }, expedition: { wake: pageWake, wakeCarry: 0, hurtCarry: 0 }, player: { health: 1 } };
+  return WT.describeRouteWake(routeEstimate(g, path));
 }
-/** expectTap, with the page's stamina read first. */
+/** expectTap, with the page's Wake read first. */
 async function expectTapNow(world, pos, h, preview = null) {
-  await syncStamina();
+  await syncWake();
   return expectTap(world, pos, h, preview);
 }
 
-/** The readout the page should show after an idle tap on `h` (mirrors main.js applyTapAction); call syncStamina first. */
+/** The readout the page should show after an idle tap on `h` (mirrors main.js applyTapAction); call syncWake first. */
 function expectTap(world, pos, h, preview = null) {
   const enemyAt = (x) => idleEnemyAt(world, x);
   const { action } = decideTap(world, { position: pos, preview, travelling: null, knows, nodeAt: liveNodeOf(world), enemyAt, stepCost: routeOpts(world).stepCost }, h);
@@ -339,7 +318,7 @@ async function playerState() {
 }
 
 async function hudBoxes() {
-  return ev(`[...document.querySelectorAll('button, #selection-readout, #player-status, #clock-status, #inventory-status, .hud-bottom')].map(b => { const r = b.getBoundingClientRect(); /* Gather buttons can appear above the readout later: reserve room for a row (on short screens they share the stamina bar's line, so only its width). */ const shared = innerHeight <= 500 && !!document.getElementById('stamina-bar'); const g = b.classList.contains('hud-bottom') ? { x: 160, y: shared ? 0 : 56 } : { x: 0, y: 0 }; return [r.left - 24 - g.x, r.top - 24 - g.y, r.right + 24 + g.x, r.bottom + 24]; })`);
+  return ev(`[...document.querySelectorAll('button, #selection-readout, #player-status, #clock-status, #inventory-status, .hud-bottom')].map(b => { const r = b.getBoundingClientRect(); /* Gather buttons can appear above the readout later: reserve room for a row (on short screens they share the Wake bar's line, so only its width). */ const shared = innerHeight <= 500 && !!document.getElementById('wake-bar'); const g = b.classList.contains('hud-bottom') ? { x: 160, y: shared ? 0 : 56 } : { x: 0, y: 0 }; return [r.left - 24 - g.x, r.top - 24 - g.y, r.right + 24 + g.x, r.bottom + 24]; })`);
 }
 
 const initialCamera = (world, w, h) =>
@@ -417,7 +396,7 @@ function reachableKeys(world, from) {
 
 /** Tap-to-move flows: step, preview, travel, interrupt/resume, retarget, unreachable feedback. */
 async function verifyMovement(world, w, h, isTouch) {
-  await load(`${s.appUrl}?seed=everwake`, { stride: PLENTY });
+  await load(`${s.appUrl}?seed=everwake`, { calm: true });
   let cam = initialCamera(world, w, h);
   const tag = `${isTouch ? 'touch' : 'mouse'}-${w}x${h}`;
   const hud = await hudBoxes();
@@ -428,7 +407,7 @@ async function verifyMovement(world, w, h, isTouch) {
   const tapHex = async (hh) => { const p = screenOf(hh); await tap(p.x, p.y, isTouch); };
   const recentre = async () => { await clickEl('#recenter'); cam = C.centerOnHex(cam, (await playerState()).pos); };
   /** A deterministic reachable destination on screen, a few steps away. */
-  // Landscape phones (README decision 13) leave little map between the stamina
+  // Landscape phones (README decision 13) leave little map between the Wake
   // bar and the top HUD: if nothing fits the usual margin, targets may sit nearer the edges.
   // W05: sites sighted from afar make more routes interrupt, so portrait phones may need the wider margin too.
   const pickTarget = (from, avoid = []) => pickWithin(from, avoid, 0.25) ?? (h <= 500 || w <= 500 ? pickWithin(from, avoid, 0.15) : null);
@@ -475,7 +454,7 @@ async function verifyMovement(world, w, h, isTouch) {
   let target = pickTarget(st.pos);
   if (!target) { fail('no route target on screen'); return; }
   await tapHex(target.hex);
-  await syncStamina();
+  await syncWake();
   check((await readout()) === T.describePreview(labelOf(world, target.hex), target.path.length, routeTextOf(world, target.path)) + noteOf(world, target.hex), `first tap previews: "${await readout()}"`);
   check((await playerState()).turn === base, 'preview costs no turn');
   await shot(`${tag}-route-preview`);
@@ -637,20 +616,21 @@ async function verifyMovement(world, w, h, isTouch) {
   await recentre();
   await feedback(world, ['impassable']);
   const isle = createWorld('island-133', R);
-  await load(`${s.appUrl}?seed=island-133`, { stride: PLENTY });
+  await load(`${s.appUrl}?seed=island-133`, { calm: true });
   cam = initialCamera(isle, w, h);
   await feedback(isle, ['unreachable']);
 }
 
 /**
- * Daily stamina, from the real BASE_STAMINA day of a new game: the stamina
- * bar matches a Node mirror and fits each viewport; stepping within the
- * sanctuary's ward is free; a step beyond it spends stamina. Then, low on
- * stamina: a long route previews its shortfall, travel stops when stamina
- * runs out (keeping the rest of the route), a step it cannot pay for is
- * refused with no turn, and after a camp one tap walks on.
+ * The Wake (W06), from a real new game (no `?debug=calm`): the Wake bar
+ * matches a Node mirror and fits each viewport, stepping within the ward is
+ * free and a step beyond it adds to the Wake; there is no Camp button and
+ * Wait is never refused. Then a game saved just below Stirring: one step
+ * crosses into it, the readout says so and the bar flashes. Then a game
+ * saved past Breaking: a route previews its health cost, the Home estimate
+ * is marked, and a step costs health.
  */
-async function verifyStamina(world, w, h, isTouch) {
+async function verifyWake(world, w, h, isTouch) {
   await load(`${s.appUrl}?seed=${world.seed}`);
   let cam = initialCamera(world, w, h);
   const hud = await hudBoxes();
@@ -660,52 +640,52 @@ async function verifyStamina(world, w, h, isTouch) {
   const tapHex = async (hh) => { const p = screenOf(hh); await tap(p.x, p.y, isTouch); };
   const recentre = async () => { await clickEl('#recenter'); cam = C.centerOnHex(cam, (await playerState()).pos); };
   const mg = createGame(world);
-  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const turns = mirrorTurns();
   const seen = (x) => (mg.memory.isVisible(x) ? mg.enemies.at(x) : null);
   const note = (x) => G.nodeNote(mg.memory.isKnown(x) ? nodeState(mg, x) : null) + P.poiNote(mg.memory.isKnown(x) ? poiState(mg, x) : null)
     + (seen(x) ? E.enemyNote(seen(x), enemyIntent(mg, seen(x))) : '');
   /** Would walking `path` from the mirror's memory sight a POI (and so be interrupted)? */
   const sightsPoi = (path) => { const copy = restoreMapMemory(mg.memory.serialize(), R).memory; return path.some((x) => copy.observe(x, SIGHT_RADIUS).newly.some((n) => world.poiAt(n))); };
-  // The stamina bar as the page shows it, and as the mirror says it should.
-  const barShown = () => ev(`(() => { const t = (id) => document.getElementById(id).textContent, m = document.getElementById('stamina-meter'), f = document.getElementById('fatigue-status'), pr = document.getElementById('stamina-prompt'); return {
-    text: t('stamina-text'), label: m.getAttribute('aria-valuetext'), now: m.getAttribute('aria-valuenow'), max: m.getAttribute('aria-valuemax'),
-    fatigue: f.hidden ? null : f.textContent, home: t('home-estimate'), homeShort: document.getElementById('home-estimate').hasAttribute('data-short'),
-    prompt: pr.hidden ? null : [t('stamina-prompt-text'), t('nightfall-camp')],
+  // The Wake bar as the page shows it, and as the mirror says it should.
+  const barShown = () => ev(`(() => { const t = (id) => document.getElementById(id).textContent, m = document.getElementById('wake-meter'); return {
+    text: t('wake-text'), label: m.getAttribute('aria-valuetext'), now: m.getAttribute('aria-valuenow'), band: m.dataset.band,
+    home: t('home-estimate'), danger: document.getElementById('home-estimate').hasAttribute('data-danger'),
   }; })()`);
   const barWant = () => {
-    const x = mg.expedition;
+    const wake = mg.expedition.wake;
     const home = homeEstimate(mg);
-    const np = CAMP.nightPrompt();
     return {
-      text: ST.describeStamina(x.stamina, x.dayStamina), label: ST.describeStaminaLabel(x.stamina, x.dayStamina), now: String(x.stamina), max: String(x.dayStamina),
-      fatigue: ST.describeFatigue(x.fatigue) || null, home: ST.describeHome(home), homeShort: home.status === 'ok' && !home.covered,
-      prompt: checkNightfall(mg).night ? [np.text, np.button.text] : null,
+      text: WT.describeWake(wake), label: WT.describeWakeLabel(wake), now: String(wake), band: bandAt(wake).id,
+      home: WT.describeHome(home), danger: home.status === 'ok' && home.health > 0,
     };
   };
   const agrees = async (label) => {
     const got = await barShown();
     const st = await playerState();
     const want = barWant();
-    const ok = JSON.stringify(got) === JSON.stringify(want) && hexEquals(st.pos, mg.player.position) && st.turn === mg.clock.turn;
-    if (!ok) fail(`${label}: page ${JSON.stringify({ ...got, st })} want ${JSON.stringify({ ...want, pos: mg.player.position, turn: mg.clock.turn })}`);
+    const hp = await text('health-status');
+    const ok = JSON.stringify(got) === JSON.stringify(want) && hexEquals(st.pos, mg.player.position) && st.turn === mg.clock.turn
+      && hp === CT.describeHealth(mg.player.health, mg.player.maxHealth);
+    if (!ok) fail(`${label}: page ${JSON.stringify({ ...got, st, hp })} want ${JSON.stringify({ ...want, pos: mg.player.position, turn: mg.clock.turn })}`);
     return ok;
   };
-  const staminaText = () => text('stamina-text');
+  const wakeText = () => text('wake-text');
 
   check((await readout()) === T.MOVE_HINT, 'a new world shows the movement hint');
-  check(mg.expedition.stamina === BASE_STAMINA && (await agrees('a new expedition')),
-    `the stamina bar matches the mirror: "${await staminaText()}" · "${await text('home-estimate')}"`);
+  check(mg.expedition.wake === 0 && (await agrees('a new expedition')),
+    `the Wake bar matches the mirror: "${await wakeText()}" · "${await text('home-estimate')}"`);
+  check(!(await ev(`!!document.getElementById('camp-button') || !!document.getElementById('camp-dialog')`)), 'there is no camp (W06)');
   // Layout (README decision 13): the bar fits, and on desktop and portrait
   // phone the map's middle (where you stand) is clear.
-  const bar = await ev(`(() => { const b = document.getElementById('stamina-bar').getBoundingClientRect(), hb = document.querySelector('.hud-bottom').getBoundingClientRect(), m = document.getElementById('stamina-meter').getBoundingClientRect(); return {
+  const bar = await ev(`(() => { const b = document.getElementById('wake-bar').getBoundingClientRect(), hb = document.querySelector('.hud-bottom').getBoundingClientRect(), m = document.getElementById('wake-meter').getBoundingClientRect(); return {
     inside: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, top: hb.top, meter: m.width > 0 && m.height > 0, sw: document.scrollingElement.scrollWidth }; })()`);
   const short = h <= 500;
   /** The bottom stack covers none of the view controls (every viewport: they must stay usable). */
-  const clearOfControls = () => ev(`(() => { const bs = [...document.querySelectorAll('#stamina-bar, #selection-readout')].map(e => e.getBoundingClientRect()); return [...document.querySelectorAll('.hud-zoom button, .hud-info button')].every(c => { const r = c.getBoundingClientRect(); return bs.every(b => r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom); }); })()`);
-  check(await clearOfControls(), 'the stamina bar covers none of the view controls');
+  const clearOfControls = () => ev(`(() => { const bs = [...document.querySelectorAll('#wake-bar, #selection-readout')].map(e => e.getBoundingClientRect()); return [...document.querySelectorAll('.hud-zoom button, .hud-info button')].every(c => { const r = c.getBoundingClientRect(); return bs.every(b => r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom); }); })()`);
+  check(await clearOfControls(), 'the Wake bar covers none of the view controls');
   check(bar.inside && bar.meter && bar.sw <= w && (short || bar.top > h / 2 + 40),
-    `the stamina bar fits${short ? '' : ' and the map centre is clear'} ${JSON.stringify(bar)}`);
-  await shot(`stamina-bar-${w}x${h}`);
+    `the Wake bar fits${short ? '' : ' and the map centre is clear'} ${JSON.stringify(bar)}`);
+  await shot(`wake-bar-${w}x${h}`);
 
   // Within the ward steps are free; the first hex beyond it is not.
   const home = world.sanctuary;
@@ -716,251 +696,67 @@ async function verifyStamina(world, w, h, isTouch) {
   if (!pair) { fail('no quiet ward hex with a hex beyond it on screen'); return; }
   await tapHex(pair.a);
   let res = turns.perform(mg, { type: 'move', to: pair.a });
-  check(res.ok && res.stamina === 0 && (await readout()) === K.withEvents(T.describeStepped(labelOf(world, pair.a)) + note(pair.a), res.events) && (await agrees('in the ward')),
-    `a step on sanctuary ground is free: "${await readout()}"`);
+  check(res.ok && mg.expedition.wakeCarry === 0 && (await readout()) === K.withEvents(T.describeStepped(labelOf(world, pair.a)) + note(pair.a), res.events) && (await agrees('in the ward')),
+    `a step on sanctuary ground raises no Wake: "${await readout()}"`);
   await recentre();
   await tapHex(pair.b);
   res = turns.perform(mg, { type: 'move', to: pair.b });
-  check(res.ok && res.stamina > 0 && (await readout()) === K.withEvents(T.describeStepped(labelOf(world, pair.b)) + note(pair.b), res.events) && (await agrees('paid')),
-    `a step beyond the ward spends ${res.stamina} stamina, one turn; Home updated: "${await staminaText()}" · "${await text('home-estimate')}"`);
-  await shot(`stamina-paid-${w}x${h}`);
+  check(res.ok && mg.expedition.wakeCarry > 0 && (await readout()) === K.withEvents(T.describeStepped(labelOf(world, pair.b)) + note(pair.b), res.events) && (await agrees('beyond the ward')),
+    `a step beyond the ward adds ${mg.expedition.wakeCarry} eighths of a Wake, one turn: "${await wakeText()}" · "${await text('home-estimate')}"`);
+  // Wait is never refused: it takes a turn and raises nothing.
+  await clickEl('#wait-button');
+  res = turns.perform(mg, { type: 'wait' });
+  check(res.ok && (await readout()) === K.withEvents(K.WAITED, res.events) && (await agrees('waited')), `Wait takes a turn and raises no Wake: "${await readout()}"`);
 
-  // Late in the day: the same game, saved with little stamina left, and continued.
-  giveStamina(mg, 6);
+  // Just below Stirring: the same game, saved, and continued. One step onto new ground crosses into it.
+  mg.expedition.wake = 24;
+  mg.expedition.wakeCarry = 7;
+  mg.expedition.tally.peakWake = 24;
   await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
   await recentre();
-  check((await agrees('low on stamina')), `continued low on stamina: "${await staminaText()}"`);
-
-  // A route longer than today's stamina previews its shortfall, and travel stops when stamina runs out.
+  check(await agrees('continued at 24'), `continued at Wake 24: "${await wakeText()}"`);
   const pos = mg.player.position;
+  const fresh = hexNeighbors(pos).find((x) => world.isWalkable(x) && !mg.memory.isWalked(x) && quiet(world, x) && tappable(x) && !world.poiAt(x)
+    && hexDistance(x, home) >= 2 && !sightsPoi([x]));
+  if (!fresh) { fail('no quiet unwalked neighbour on screen'); return; }
+  await tapHex(fresh);
+  res = turns.perform(mg, { type: 'move', to: fresh });
+  const crossed = res.events.find((e) => e.type === 'wakeBand');
+  const flashed = await ev(`document.getElementById('wake-bar').hasAttribute('data-crossed')`);
+  check(res.ok && crossed?.band === 'stirring' && (await readout()) === K.withEvents(T.describeStepped(labelOf(world, fresh)) + note(fresh), res.events)
+    && (await readout()).includes(WT.BAND_LINES.stirring) && flashed && (await agrees('stirring')),
+  `crossing into Stirring is said and flashes the bar: "${await readout()}"`);
+  await shot(`wake-stirring-${w}x${h}`);
+
+  // Past Breaking: a route previews its health cost, the Home estimate is marked, and a step costs health.
+  mg.expedition.wake = 120;
+  mg.expedition.tally.peakWake = 120;
+  mg.player.health = mg.player.maxHealth;
+  await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
+  await recentre();
+  check(await agrees('breaking'), `continued past Breaking: "${await wakeText()}" · "${await text('home-estimate')}"`);
+  const at = mg.player.position;
   const opts = { knows: mg.memory.isKnown, avoid: (x) => !!seen(x), stepCost: planningCost(mg) };
   const far = mg.memory.knownHexes()
-    .filter((x) => hexDistance(x, pos) >= 3 && tappable(x) && !world.poiAt(x))
-    .map((x) => ({ x, r: planRoute(world, pos, x, opts) }))
-    .filter(({ r }) => r.status === 'ok' && r.path.length <= 10 && routeEstimate(mg, r.path).shortfall >= 4 && quietPath(world, r.path) && !sightsPoi(r.path))
+    .filter((x) => hexDistance(x, at) >= 3 && tappable(x) && !world.poiAt(x) && !inSanctuaryWard(world, x))
+    .map((x) => ({ x, r: planRoute(world, at, x, opts) }))
+    .filter(({ r }) => r.status === 'ok' && r.path.length <= 8 && quietPath(world, r.path) && !sightsPoi(r.path) && r.path.every((y) => !inSanctuaryWard(world, y)))
     .sort((p, q) => p.r.path.length - q.r.path.length)[0];
-  if (!far) { fail('no quiet mapped route longer than today\'s stamina on screen'); return; }
+  if (!far) { fail('no quiet mapped route beyond the ward on screen'); return; }
   await tapHex(far.x);
   const est = routeEstimate(mg, far.r.path);
-  check((await readout()) === T.describePreview(labelOf(world, far.x), far.r.path.length, ST.describeRouteStamina(est)) + note(far.x) && est.shortfall > 0,
-    `a long route previews its stamina and shortfall: "${await readout()}"`);
+  check(est.health > 0 && (await readout()) === T.describePreview(labelOf(world, far.x), far.r.path.length, WT.describeRouteWake(est)) + note(far.x),
+    `a route previews its Wake and its health: "${await readout()}"`);
   await tapHex(far.x);
-  const run = await watchTravel(pos);
+  const run = await watchTravel(at);
   let last = null;
   for (const x of run.seen.slice(1)) last = turns.perform(mg, { type: 'move', to: x });
-  const done = run.seen.length - 1;
-  const stop = done < far.r.path.length ? turns.perform(mg, { type: 'move', to: far.r.path[done] }) : null;
-  const night = checkNightfall(mg).night;
-  // If no action is affordable, night falls and the camp screen opens by itself: close it (Not yet).
-  check((await isOpen('camp-dialog')) === night, `the camp screen opens by itself only at nightfall (night: ${night})`);
-  if (night) await pressEscape();
-  check(!!stop && stop.reason === 'noStamina' && (!last || last.ok)
-    && run.readout === ST.describeOutOfStamina(labelOf(world, far.x), done, far.r.path.length, stop.cost, stop.stamina) && (await agrees('out of stamina')),
-    `travel stops when stamina runs out: "${run.readout}" · "${await staminaText()}"`);
-  await shot(`stamina-out-${w}x${h}`);
-  if (!stop) return;
-  check(await clearOfControls(), 'the stamina bar still covers no view control');
-
-  // The rest of the route is still planned: one tap tries it again (and stops at once).
-  await recentre();
-  await tapHex(far.x);
-  const again = await watchTravel(mg.player.position);
-  check(again.seen.length === 1 && again.readout === ST.describeOutOfStamina(labelOf(world, far.x), 0, far.r.path.length - done, stop.cost, stop.stamina) && (await agrees('still short')),
-    `the rest of the route stays: "${again.readout}"`);
-
-  // A single step stamina cannot pay for is refused: no turn, nothing spent.
-  const next = far.r.path[done];
-  if (tappable(next)) {
-    await tapHex(next);
-    check((await readout()) === ST.describeNoStamina(labelOf(world, next), stop.cost, stop.stamina) && (await agrees('refused')),
-      `a step stamina cannot pay for is refused, no turn: "${await readout()}"`);
-  }
-
-  // Make camp (from the Camp button beside the clock), and the next day the route goes on.
-  await clickEl('#camp-button');
-  await clickEl('#camp-confirm');
-  res = turns.perform(mg, { type: 'camp' });
-  check(res.ok && (await readout()) === CAMP.describeDawnReport(res.events) && (await agrees('dawn')),
-    `camping refills stamina for a new day: "${await readout()}" · "${await staminaText()}"`);
-  await recentre();
-  const rest = planRoute(world, mg.player.position, far.x, { ...opts, stepCost: planningCost(mg) });
-  await tapHex(far.x);
-  if ((await readout()).startsWith('Route')) await tapHex(far.x); // the dawn cleared the preview: the first tap previews again
-  const resumed = await watchTravel(mg.player.position);
-  let r2 = null;
-  let steps = 0;
-  for (const x of rest.path) {
-    r2 = turns.perform(mg, { type: 'move', to: x });
-    if (!r2.ok) break;
-    steps++;
-  }
-  const arrived = steps === rest.path.length;
-  const wantText = arrived
-    ? K.withEvents(T.describeArrived(labelOf(world, far.x), rest.path.length) + note(far.x), r2.events)
-    : ST.describeOutOfStamina(labelOf(world, far.x), steps, rest.path.length, r2.cost, r2.stamina);
-  check(resumed.seen.length - 1 === steps && steps > 0 && resumed.readout === wantText && (await agrees('resumed')),
-    `after camp the route goes on: ${steps} of ${rest.path.length} steps · "${resumed.readout}"`);
-  await shot(`stamina-resumed-${w}x${h}`);
-}
-
-/**
- * Nightfall and camp (G05): a full day → camp → dawn cycle. The mirror game
- * spends a day beyond the ward (steps, then the rest of its stamina), and the
- * page loads it: night has fallen. Then camp with the keyboard (or a tap on
- * touch screens), check the dawn, reload mid-day, and camp early.
- */
-async function verifyCamp(world, w, h, isTouch) {
-  const mg = createGame(world);
-  const turns = createTurnSystem({ reactions: createCombatReactions() });
-  const home = world.sanctuary;
-  // Three steps out: next to the ward a step home is always free, so night cannot fall there.
-  const ok = (x) => world.isWalkable(x) && quiet(world, x);
-  const path = hexNeighbors(home).filter(ok)
-    .flatMap((a) => hexNeighbors(a).filter((b) => hexDistance(b, home) === 2 && ok(b)).map((b) => [a, b]))
-    .flatMap(([a, b]) => hexNeighbors(b).filter((c) => hexDistance(c, home) === 3 && ok(c) && hexNeighbors(c).every((x) => quiet(world, x))).map((c) => [a, b, c]))[0];
-  if (!path) { fail('no quiet hex beyond the ward for a camp'); return; }
-  check(turns.perform(mg, { type: 'move', to: path[0] }).ok, 'mirror: a free step in the ward');
-  check(turns.perform(mg, { type: 'move', to: path[1] }).ok && turns.perform(mg, { type: 'move', to: path[2] }).ok, 'mirror: two paid steps beyond it');
-  mg.expedition.stamina = 0; // the rest of the day spent
-  if (!checkNightfall(mg).night) { fail('the mirror day did not end in nightfall'); return; }
-  await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
-
-  const campShown = () => ev(`(() => { const d = document.getElementById('camp-dialog'), t = (id) => document.getElementById(id).textContent; return { open: d.open,
-    title: t('camp-title'), intro: t('camp-intro'), rows: [...document.querySelectorAll('#camp-rows dd')].map(x => [x.dataset.key, x.textContent]),
-    rest: t('camp-rest'), restOn: !document.getElementById('camp-rest').disabled, note: t('camp-message') }; })()`);
-  const campWant = () => {
-    const v = CAMP.campView(campPreview(mg));
-    return { open: true, title: v.title, intro: v.intro, rows: v.rows.map((x) => [x.key, x.value]), rest: v.rest.text, restOn: v.rest.enabled, note: v.rest.note };
-  };
-  const dayAgrees = async (label) => {
-    const got = await ev(`({ clock: document.getElementById('clock-status').textContent, stamina: document.getElementById('stamina-text').textContent, fatigue: document.getElementById('fatigue-status').hidden ? null : document.getElementById('fatigue-status').textContent })`);
-    const x = mg.expedition;
-    const want = { clock: K.describeClock(dayClockOf(mg), mg.clock.turn), stamina: ST.describeStamina(x.stamina, x.dayStamina), fatigue: ST.describeFatigue(x.fatigue) || null };
-    const ok = JSON.stringify(got) === JSON.stringify(want);
-    if (!ok) fail(`${label}: page ${JSON.stringify(got)} want ${JSON.stringify(want)}`);
-    return ok;
-  };
-
-  // Night has fallen: the camp screen opens by itself and says what the night will bring.
-  let shown = await campShown();
-  check(JSON.stringify(shown) === JSON.stringify(campWant()), `at nightfall the camp screen opens with the night ahead: ${JSON.stringify(shown)}`);
-  const box = await ev(`(() => { const d = document.getElementById('camp-dialog').getBoundingClientRect(), bs = [...document.querySelectorAll('#camp-dialog button')].map(b => b.getBoundingClientRect()); return { inside: d.left >= 0 && d.top >= 0 && d.right <= innerWidth && d.bottom <= innerHeight, touch: bs.every(b => b.height >= 44), sw: document.scrollingElement.scrollWidth, focus: document.activeElement?.id }; })()`);
-  const short = h <= 500;
-  check(box.inside && box.sw <= w && box.focus === 'camp-confirm' && (short || box.touch), `the camp screen fits${short ? '' : ', its buttons are touch-sized'} and Make camp has focus ${JSON.stringify(box)}`);
-  await shot(`camp-night-${w}x${h}`);
-  // Not yet (Escape) closes it, no turn; the stamina bar says night has fallen.
-  const turn0 = mg.clock.turn;
-  await pressEscape();
-  const bar = await ev(`({ open: document.getElementById('camp-dialog').open, prompt: document.getElementById('stamina-prompt').hidden ? null : [document.getElementById('stamina-prompt-text').textContent, document.getElementById('nightfall-camp').textContent], night: document.getElementById('camp-button').hasAttribute('data-night') })`);
-  const np = CAMP.nightPrompt();
-  check(!bar.open && bar.night && JSON.stringify(bar.prompt) === JSON.stringify([np.text, np.button.text]) && (await playerState()).turn === turn0,
-    `Not yet closes it without a turn; the bar offers camp: ${JSON.stringify(bar)}`);
-  const pr = await ev(`(() => { const r = document.getElementById('nightfall-camp').getBoundingClientRect(); return r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`);
-  check(pr, 'the bar\'s Make camp button is on screen and touch-sized');
-  await clickEl('#wait-button');
-  check((await readout()) === CAMP.describeWaitRefused('nightfall') && (await playerState()).turn === turn0, `waiting is refused at nightfall: "${await readout()}"`);
-  await clickEl('#nightfall-camp');
-  check(await isOpen('camp-dialog'), 'the bar\'s Make camp reopens the camp screen');
-
-  // Make camp: with the keyboard on a desktop, a tap on touch screens.
-  if (isTouch) await clickEl('#camp-confirm');
-  else {
-    await s.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
-    await s.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
-    await frame();
-  }
-  let res = turns.perform(mg, { type: 'camp' });
-  check(res.ok && !(await isOpen('camp-dialog')) && (await readout()) === CAMP.describeDawnReport(res.events) && (await dayAgrees('dawn')),
-    `${isTouch ? 'a tap' : 'Enter'} makes camp; the dawn report and the new day's stamina: "${await readout()}"`);
-  await shot(`camp-dawn-${w}x${h}`);
-
-  // A reload mid-day resumes the same day (after a Wait: one turn, no stamina).
-  await clickEl('#wait-button');
-  turns.perform(mg, { type: 'wait' });
-  await load(`${s.appUrl}?seed=${world.seed}`, { keepSave: true });
-  await clickEl('#start-continue');
-  check(!(await isOpen('camp-dialog')) && (await dayAgrees('reloaded')), `a reload mid-day resumes the same stamina and clock: "${await text('clock-status')}"`);
-
-  // Camp early from the Camp button.
-  await clickEl('#camp-button');
-  shown = await campShown();
-  check(JSON.stringify(shown) === JSON.stringify(campWant()) && shown.title === CAMP.campView(campPreview(mg)).title && !campPreview(mg).nightfall,
-    `Camp opens the camp screen at any time: "${shown.title}"`);
-  await clickEl('#camp-confirm');
-  res = turns.perform(mg, { type: 'camp' });
-  check(res.ok && (await readout()) === CAMP.describeDawnReport(res.events) && (await dayAgrees('camped early')) && mg.expedition.nights === 2,
-    `camping early: "${await readout()}"`);
-}
-
-/** The page's clock, stamina and fatigue agree with mirror game `mg`. */
-async function dayAgreesWith(mg, label) {
-  const got = await ev(`({ clock: document.getElementById('clock-status').textContent, stamina: document.getElementById('stamina-text').textContent, fatigue: document.getElementById('fatigue-status').hidden ? null : document.getElementById('fatigue-status').textContent })`);
-  const x = mg.expedition;
-  const want = { clock: K.describeClock(dayClockOf(mg), mg.clock.turn), stamina: ST.describeStamina(x.stamina, x.dayStamina), fatigue: ST.describeFatigue(x.fatigue) || null };
-  const ok = JSON.stringify(got) === JSON.stringify(want);
-  if (!ok) fail(`${label}: page ${JSON.stringify(got)} want ${JSON.stringify(want)}`);
-  return ok;
-}
-
-/**
- * Night ambush (G09) on a fixed seed: a mirror game camps three hexes out
- * on a night whose ambush roll hits (threat 2 before it). The camp screen
- * shows the threat and the ambush chance; Make camp opens the battle scene
- * with the night's report (no dawn yet); a reload mid-ambush resumes the
- * battle; winning it brings the dawn, as an undisturbed night would.
- */
-async function verifyAmbush(world, w, h, isTouch) {
-  const mg = giveStamina(createGame(world), PLENTY);
-  const turns = createTurnSystem({ reactions: createCombatReactions() });
-  const home = world.sanctuary;
-  const camp = hexesInRange(home, 4).find((x) => hexDistance(x, home) === 3 && world.isWalkable(x) && !world.poiAt(x)
-    && hexNeighbors(x).every((n) => quiet(world, n)) && hexNeighbors(x).some((n) => world.isWalkable(n) && !world.poiAt(n) && hexDistance(n, home) >= 2));
-  if (!camp) { fail('no quiet camp three hexes out'); return; }
-  mg.player.position = { ...camp };
-  mg.memory.observe(camp, SIGHT_RADIUS);
-  mg.memory.markWalked(camp);
-  mg.expedition.threat = 2;
-  const chance = ambushChance(CAMP_RISK[campSite(world, camp)], 3);
-  let night = 1;
-  while (ambushRoll(mg, night) >= chance) night++;
-  mg.expedition.nights = night - 1;
-  addItem(mg.player.inventory, 'food', 2);
-  await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
-
-  await clickEl('#camp-button');
-  const rows = await ev(`[...document.querySelectorAll('#camp-rows dd')].map(x => [x.dataset.key, x.textContent])`);
-  const want = CAMP.campView(campPreview(mg)).rows.map((x) => [x.key, x.value]);
-  check(JSON.stringify(rows) === JSON.stringify(want), `the camp screen shows tonight's threat and the ambush chance: ${JSON.stringify(rows.slice(-2))}`);
-  await clickEl('#camp-confirm');
-  let res = turns.perform(mg, { type: 'camp' });
-  const hit = res.events.find((e) => e.type === 'ambush');
-  check(res.ok && hit?.hit && !!mg.battle && !res.events.some((e) => e.type === 'dawn'), `mirror: night ${night} is ambushed by a ${hit?.enemy} before dawn`);
-  if (!mg.battle) return;
-  let scene = await battleScene();
-  const report = CAMP.describeDawnReport(res.events);
-  check(scene.open && scene.message === report && (await readout()) === report, `the ambush opens the battle scene: "${scene.message}"`);
-  await sceneMatches(mg.battle, 'ambush start');
-  await battleLayout('ambush start');
-  await shot(`ambush-${w}x${h}`);
-
-  // A reload mid-ambush resumes the battle, still before dawn.
-  await load(`${s.appUrl}?seed=${world.seed}`, { keepSave: true });
-  await clickEl('#start-continue');
-  scene = await battleScene();
-  check(scene.open, 'a reload mid-ambush resumes the battle');
-  await sceneMatches(mg.battle, 'ambush after the reload');
-
-  for (let i = 0; i < 40 && mg.battle; i++) {
-    res = await playTurn(mg, turns, pickWin(mg.battle), { isTouch, how: i % 2 ? 'buttons' : 'tap', label: `ambush turn ${i + 1}` });
-    if (!res) return;
-  }
-  const dawn = res?.events.find((e) => e.type === 'dawn');
-  check(!!dawn && res.events.some((e) => e.type === 'battleEnded' && e.outcome === 'won') && !(await battleScene()).open,
-    `the ambush is won and dawn breaks: "${await readout()}"`);
-  check((await readout()) === K.describeEvents(res.events) && (await dayAgreesWith(mg, 'after the ambush'))
-    && dawn?.stamina === dawnStamina(mg.expedition.fatigue, mg.expedition.hungry, false),
-  `the usual dawn follows: ${dawn?.stamina} stamina, day ${dawn?.day}`);
-  await shot(`ambush-dawn-${w}x${h}`);
+  check(run.seen.length - 1 === far.r.path.length && last?.ok && mg.player.health < mg.player.maxHealth && (await agrees('walked at Breaking')),
+    `walking it costs health: "${await text('health-status')}" · "${await wakeText()}"`);
+  const back = homeEstimate(mg);
+  check(back.status !== 'ok' || back.health === 0 || (await barShown()).danger, `a way home that costs health is marked: "${await text('home-estimate')}"`);
+  await shot(`wake-breaking-${w}x${h}`);
+  check(await clearOfControls(), 'the Wake bar still covers no view control');
 }
 
 /**
@@ -969,8 +765,8 @@ async function verifyAmbush(world, w, h, isTouch) {
  * and the Map dialog draws the tier ring along mapped ground.
  */
 async function verifyTiers(world, w, h, isTouch) {
-  const mg = giveStamina(createGame(world), PLENTY);
-  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const mg = createGame(world);
+  const turns = mirrorTurns();
   const home = world.sanctuary;
   const ok = (x) => world.has(x) && world.isWalkable(x) && !world.poiAt(x);
   const pairs = hexRing(home, 14).filter(ok).flatMap((a) => hexNeighbors(a).filter((b) => hexDistance(b, home) === 15 && ok(b)).map((b) => [a, b]));
@@ -1050,7 +846,7 @@ const sameButtons = (got, want) => JSON.stringify(got.map(({ text, label }) => (
  * by tapping it (approach route), if one is mapped near the start.
  */
 async function verifyGathering(world, w, h, isTouch) {
-  await load(`${s.appUrl}?seed=everwake`, { stride: PLENTY });
+  await load(`${s.appUrl}?seed=everwake`, { calm: true });
   let cam = initialCamera(world, w, h);
   const hud = await hudBoxes();
   const view = () => C.cameraToView(cam, w, h);
@@ -1118,7 +914,7 @@ async function verifyGathering(world, w, h, isTouch) {
   // it. Such nodes are rare in sight of a start; shore-42 (found by searching
   // seeds) has mountain stone a few hexes from its sanctuary.
   const aw = createWorld('shore-42', R);
-  await load(`${s.appUrl}?seed=shore-42`, { stride: PLENTY });
+  await load(`${s.appUrl}?seed=shore-42`, { calm: true });
   cam = initialCamera(aw, w, h);
   st = await playerState();
   const far = aw.resourceNodes
@@ -1152,7 +948,7 @@ async function verifyGathering(world, w, h, isTouch) {
  * the land around it and discovers a chest.
  */
 async function verifyPois(world, w, h, isTouch) {
-  await load(`${s.appUrl}?seed=everwake`, { stride: PLENTY });
+  await load(`${s.appUrl}?seed=everwake`, { calm: true });
   let cam = initialCamera(world, w, h);
   const hud = await hudBoxes();
   const view = () => C.cameraToView(cam, w, h);
@@ -1233,7 +1029,7 @@ async function verifyPois(world, w, h, isTouch) {
   for (const [id, n] of Object.entries(found)) addItem(inv, id, n);
   const used = { type: 'interacted', at, poi: poi.type, name: poi.name, use: 1, left: poi.uses - 1, found };
   st = await playerState();
-  check(st.turn === turn0 + 1 && hexEquals(st.pos, at) && (await readout()) === K.describeEvents([used]),
+  check(st.turn === turn0 + 1 && hexEquals(st.pos, at) && (await readout()) === K.describeEvents([used, SITE_WAKE]),
     `using it takes one turn and has an outcome: "${await readout()}" (turn ${st.turn})`);
   check((await text('inventory-status')) === G.describeInventory(inv), `the find is carried: "${await text('inventory-status')}"`);
   entries.push({ turn: st.turn, ...used });
@@ -1247,7 +1043,7 @@ async function verifyPois(world, w, h, isTouch) {
     const away = hexNeighbors(at).find((n) => world.isWalkable(n) && tappable(n) && !world.poiAt(n));
     await tapHex(away);
     walked([away]);
-    await recentre(); // the step may have brought the view along (the camera follows clear of the stamina bar)
+    await recentre(); // the step may have brought the view along (the camera follows clear of the Wake bar)
     await tapHex(at);
     const backFound = walked([at]);
     check((await readout()) === K.withEvents(T.describeStepped(labelOf(world, at)) + noteOf(world, at), backFound) && poiOf(world, at).left === 0,
@@ -1288,7 +1084,7 @@ async function verifyPois(world, w, h, isTouch) {
   const cutFound = walked(cut.seen.slice(1));
   const cutAt = await playerState();
   check(cutAt.turn === st.turn + target.k + 1 && hexEquals(cutAt.pos, target.r.path[target.k])
-    && cut.readout === K.withEvents(T.describeInterrupted(labelOf(world, target.hh), target.k + 1, target.r.path.length), [...dayPartAt(cutAt.turn), ...cutFound]),
+    && cut.readout === K.withEvents(T.describeInterrupted(labelOf(world, target.hh), target.k + 1, target.r.path.length), [...cutFound]),
     `sighting a POI interrupts travel: "${cut.readout}"`);
   await shot(`poi-interrupt-${w}x${h}`);
   await recentre();
@@ -1299,7 +1095,7 @@ async function verifyPois(world, w, h, isTouch) {
 
   // A shrine: reading it maps the land around and discovers what is there.
   const sw = createWorld('shrine-64', R);
-  await load(`${s.appUrl}?seed=shrine-64`, { stride: PLENTY });
+  await load(`${s.appUrl}?seed=shrine-64`, { calm: true });
   cam = initialCamera(sw, w, h);
   const shrine = sw.pois.find((p) => p.type === 'shrine' && knows(p));
   if (shrine && !tappable(shrine)) await bringIntoView(shrine);
@@ -1320,7 +1116,7 @@ async function verifyPois(world, w, h, isTouch) {
   const taught = lesson.teaches ? pickBlueprint({ progress: { blueprints: startingBlueprints() } }, tierIndexOf(sw, shrine), lesson.pick) : null;
   const sEvents = [{ type: 'interacted', at: sat, poi: 'shrine', name: shrine.name, use: 1, left: 0, revealed: newly.length },
     ...(taught ? [{ type: 'blueprintLearned', blueprint: taught, at: sat, poi: 'shrine', name: shrine.name }] : []),
-    ...discoverAt(sw, sat, newly)];
+    ...discoverAt(sw, sat, newly), SITE_WAKE];
   check((await readout()) === K.describeEvents(sEvents) && (await playerState()).turn === st.turn + 1 && mem.knownCount > known0,
     `reading the shrine maps the land around it: "${await readout()}"`);
   check(sEvents.some((e) => e.type === 'discovered'), `and discovers places there (${sEvents.filter((e) => e.type === 'discovered').map((e) => e.poi).join(', ')})`);
@@ -1342,15 +1138,14 @@ async function verifyPois(world, w, h, isTouch) {
  * each readout, the health line and the buttons are compared exactly.
  */
 async function verifyEnemies(world, w, h, isTouch) {
-  await load(`${s.appUrl}?seed=everwake`, { stride: PLENTY });
+  await load(`${s.appUrl}?seed=everwake`, { calm: true });
   let cam = initialCamera(world, w, h);
   const view = () => C.cameraToView(cam, w, h);
   const screenOf = (hh) => hexToScreen(view(), hh);
   const tapHex = async (hh) => { const p = screenOf(hh); await tap(p.x, p.y, isTouch); };
   const recentre = async () => { await clickEl('#recenter'); cam = C.centerOnHex(cam, (await playerState()).pos); };
   const mg = createGame(world);
-  giveStamina(mg, PLENTY); // as the page's seeded save
-  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const turns = mirrorTurns();
   const seen = (x) => (mg.memory.isVisible(x) ? mg.enemies.at(x) : null);
   const note = (x) => G.nodeNote(mg.memory.isKnown(x) ? nodeState(mg, x) : null) + P.poiNote(mg.memory.isKnown(x) ? poiState(mg, x) : null)
     + (seen(x) ? E.enemyNote(seen(x), enemyIntent(mg, seen(x))) : '');
@@ -1525,9 +1320,8 @@ async function verifyEnemies(world, w, h, isTouch) {
  */
 function battleMirror(world, health = null, { pouch = false } = {}) {
   const mg = createGame(world);
-  giveStamina(mg, PLENTY); // as the page's seeded save
   if (pouch) fillDebugPouch(mg);
-  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const turns = mirrorTurns();
   const wolf = mg.enemies.list.filter((e) => e.type === 'wolf').sort((a, b) => hexDistance(a.home, world.sanctuary) - hexDistance(b.home, world.sanctuary))[0];
   const spot = hexNeighbors(wolf.position).find((x) => world.isWalkable(x) && !mg.enemies.at(x) && hexDistance(x, world.sanctuary) >= 3);
   mg.player.position = { ...spot };
@@ -1628,7 +1422,7 @@ async function verifyPouch(world, w, h, isTouch) {
   await load(`${s.appUrl}?seed=${world.seed}&debug=pouch`);
   const mg = createGame(world);
   fillDebugPouch(mg);
-  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const turns = mirrorTurns();
   const turn0 = (await playerState()).turn;
   await clickEl('#pack-button');
   check(await pouchAgrees(mg, 'debug pouch'), `?debug=pouch fills the pouch on a new game: ${JSON.stringify((await pouchShown()).rows.map((r) => r.name))}`);
@@ -1699,7 +1493,7 @@ const { tierOf } = await imp('src/world/tiers.js');
  * with `taken` of its uses already spent and `pouch` card ids in the pouch.
  */
 function besidePoi(world, poi, { taken = 0, pouch = [] } = {}) {
-  const mg = giveStamina(createGame(world), PLENTY);
+  const mg = createGame(world);
   const spot = hexNeighbors(poi).find((x) => world.isWalkable(x) && !world.poiAt(x) && !mg.enemies.at(x));
   for (const e of mg.enemies.list) if (hexDistance(e.position, spot) <= 8) mg.enemies.kill(e);
   if (taken) mg.changes.recordPoiUse(poi, taken);
@@ -1707,7 +1501,7 @@ function besidePoi(world, poi, { taken = 0, pouch = [] } = {}) {
   mg.player.position = { ...spot };
   mg.memory.observe(spot, SIGHT_RADIUS);
   mg.memory.markWalked(spot);
-  return { mg, turns: createTurnSystem({ reactions: createCombatReactions() }) };
+  return { mg, turns: mirrorTurns() };
 }
 
 /** Press the context button that uses `poi` in the page and in the mirror; the result, or null. */
@@ -1968,12 +1762,11 @@ async function verifySanctuary(mg, label) {
  * pack, which the next expedition sets out with.
  */
 async function verifyReturn(world, w, h, isTouch) {
-  await load(`${s.appUrl}?seed=${world.seed}`, { stride: PLENTY });
+  await load(`${s.appUrl}?seed=${world.seed}`, { calm: true });
   let cam = initialCamera(world, w, h);
   const tapHex = async (hh) => { const p = hexToScreen(C.cameraToView(cam, w, h), hh); await tap(p.x, p.y, isTouch); };
   const mg = createGame(world);
-  giveStamina(mg, PLENTY); // as the page's seeded save
-  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const turns = mirrorTurns();
   const home = world.sanctuary;
   /** One step by tapping a neighbour, recentred first so it is clear of the HUD. */
   const step = async (to) => {
@@ -2068,8 +1861,8 @@ async function pressButton(sel, how) {
  * no turn, and the next expedition sets out with the crafted card.
  */
 async function verifyCrafting(world, w, h, isTouch) {
-  const mg = giveStamina(createGame(world), PLENTY);
-  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const mg = createGame(world);
+  const turns = mirrorTurns();
   // G15: a Herbal Surge (4 herbs) and then a Smoke Bomb (1 wood, 2 herbs).
   addItem(mg.player.inventory, 'herbs', 6);
   addItem(mg.player.inventory, 'wood', 1);
@@ -2134,10 +1927,9 @@ async function verifyCrafting(world, w, h, isTouch) {
  * health), and Take off / Equip each take one turn and change the stats.
  */
 async function verifyPack(world, w, h, isTouch) {
-  await load(`${s.appUrl}?seed=${world.seed}`, { stride: PLENTY });
+  await load(`${s.appUrl}?seed=${world.seed}`, { calm: true });
   const mg = createGame(world);
-  giveStamina(mg, PLENTY); // as the page's seeded save
-  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const turns = mirrorTurns();
   const statsWant = () => { const v = inventoryView(mg).stats; return `${CT.describeHealth(v.health, v.maxHealth)} · ${IT.describeStats(v)}`; };
   const rows = () => ev(`[...document.querySelectorAll('#pack-slots .pack-row__name, #pack-list .pack-row__name')].map(e => e.textContent)`);
   const rowsWant = () => {
@@ -2214,7 +2006,7 @@ const colourDistance = (a, b) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
  * dialog shows and picks explored hexes.
  */
 async function verifyFog(world, w, h, isTouch) {
-  await load(`${s.appUrl}?seed=everwake`, { stride: PLENTY });
+  await load(`${s.appUrl}?seed=everwake`, { calm: true });
   let cam = initialCamera(world, w, h);
   const view = () => C.cameraToView(cam, w, h);
   const hud = await hudBoxes();
@@ -2374,9 +2166,8 @@ async function verifyPersistence(name, w, h, mobile) {
     await clickEl('#wait-button');
     g = await savedGame();
     check(g?.clock.turn === 2 && hexEquals(g.player.position, n), `every turn is saved (turn ${g?.clock.turn})`);
-    const t2 = dayClockOf(g);
     await clickEl('#seed-button');
-    check((await text('save-status')) === SV.describeSaveStatus({ state: 'saved', turn: 2, day: t2.day, part: t2.part }), `save status: "${await text('save-status')}"`);
+    check((await text('save-status')) === SV.describeSaveStatus({ state: 'saved', turn: 2 }), `save status: "${await text('save-status')}"`);
     await clickEl('#seed-cancel');
     check((await text('save-warning')) === '', 'no save warning while saving works');
     const saved = await stored(SAVE_KEY);
@@ -2444,13 +2235,12 @@ async function verifyPersistence(name, w, h, mobile) {
     check(await isOpen('sanctuary-dialog') && (await text('report-title')) === X.reportTitle(lastReport(g)), 'Continue reopens the sanctuary screen with the report');
     await clickEl('#sanctuary-world');
     check(await dialogOpen(), 'World & save opens over the sanctuary');
-    const tg = dayClockOf(g);
-    check((await text('save-status')) === SV.describeSaveStatus({ state: 'saved', turn: g.clock.turn, day: tg.day, part: tg.part }), `save status after loading: "${await text('save-status')}"`);
+    check((await text('save-status')) === SV.describeSaveStatus({ state: 'saved', turn: g.clock.turn }), `save status after loading: "${await text('save-status')}"`);
     await shot(`${name}-world-save`);
 
     // Export.
     await clickEl('#save-export');
-    const file = join(dir, exportFileName(g, dayClockOf(g).day));
+    const file = join(dir, exportFileName(g));
     check(await until(() => existsSync(file)), `Export downloads ${file}`);
     const exported = existsSync(file) ? parseSave(readFileSync(file, 'utf8'), { radius: R }) : { ok: false };
     check(exported.ok && exported.game.world.seed === 'other-1' && exported.game.expedition.status === 'ended', 'the exported file is the save');
@@ -2464,7 +2254,7 @@ async function verifyPersistence(name, w, h, mobile) {
     check(await until(async () => (await text('save-message')) === badMsg), `bad import refused: "${await text('save-message')}"`);
     check((await text('seed-text')) === 'other-1', 'a bad import changes nothing');
     const ng = createGame(createWorld('everwake', R));
-    const nt = createTurnSystem({ reactions: createCombatReactions() });
+    const nt = mirrorTurns();
     for (let i = 0; i < 3; i++) nt.perform(ng, { type: 'wait' });
     const good = join(dir, 'good.json');
     writeFileSync(good, exportText(ng));
@@ -2551,14 +2341,8 @@ try {
     console.log('  -- movement');
     await verifyMovement(world, w, h, mobile);
 
-    console.log('  -- stamina');
-    await verifyStamina(world, w, h, mobile);
-
-    console.log('  -- nightfall and camp');
-    await verifyCamp(world, w, h, mobile);
-
-    console.log('  -- night ambush (G09)');
-    await verifyAmbush(world, w, h, mobile);
+    console.log('  -- the Wake');
+    await verifyWake(world, w, h, mobile);
 
     console.log('  -- distance tiers (G10)');
     await verifyTiers(world, w, h, mobile);

@@ -7,10 +7,10 @@
  * Shape and rules: data/events.js. What each effect does in the game:
  * systems/sites.js. A `reward` is a pick of 1 of 3 from its pool for the
  * site's tier (W04, data/rewards.js); the sentry's iron box and the cold
- * altar's offerings are reliquaries, where relics are found. Until W06
- * there is no Wake, so these scenes weigh their options with health,
- * fights, what you carry and what you see instead. W06 adds Wake costs to
- * them.
+ * altar's offerings are reliquaries, where relics are found. Opening a
+ * site raises the Wake by WAKE.site (W06); options that take time or make
+ * noise add more (`wake`), and kneeling at the cold altar settles it a
+ * little.
  *
  * Writing them: the hint is true but incomplete; each scene asks the
  * player to choose between kinds of thing (a find, the map, health, safety);
@@ -61,7 +61,7 @@ export const RUINS_EVENTS = Object.freeze([
         risk: 'If it hears you, you’ll have to fight it anyway.',
         outcomes: [
           { weight: 2, text: 'You lift the box from the sill and are gone before it stirs.', effects: [{ reward: 'reliquary' }] },
-          { weight: 1, text: 'A loose stone clatters under your boot. It turns.', effects: [{ battle: { enemies: ['skeleton'] } }, { reward: 'reliquary' }] },
+          { weight: 1, text: 'A loose stone clatters under your boot. It turns.', effects: [{ wake: 3 }, { battle: { enemies: ['skeleton'] } }, { reward: 'reliquary' }] },
         ],
       },
       leave('You leave it to its watch.'),
@@ -84,7 +84,7 @@ export const RUINS_EVENTS = Object.freeze([
           { weight: 1, text: 'Your hands go numb, then burn.', effects: [{ damage: 3 }, { items: { herbs: 4 } }] },
         ],
       },
-      { label: 'Sit a while in the sun', outcomes: [{ weight: 1, text: 'Warm stone at your back, bees in the beds. Some of the ache goes out of you.', effects: [{ heal: 6 }] }] },
+      { label: 'Sit a while in the sun', outcomes: [{ weight: 1, text: 'Warm stone at your back, bees in the beds. Some of the ache goes out of you, but the land does not sleep while you sit.', effects: [{ heal: 6 }, { wake: 4 }] }] },
     ],
   },
   {
@@ -138,7 +138,7 @@ export const RUINS_EVENTS = Object.freeze([
           { weight: 1, text: 'The flames gutter. Behind you, bone scrapes on stone.', effects: [{ reward: 'reliquary' }, { spawn: 'skeleton' }] },
         ],
       },
-      { label: 'Kneel for a moment', outcomes: [{ weight: 1, text: 'You find yourself breathing slower. When you stand, you feel steadier.', effects: [{ heal: 4 }] }] },
+      { label: 'Kneel for a moment', outcomes: [{ weight: 1, text: 'You find yourself breathing slower. When you stand, you feel steadier, and the land around you seems to settle a little.', effects: [{ heal: 4 }, { wake: -3 }] }] },
       leave(),
     ],
   },
@@ -161,7 +161,7 @@ export const RUINS_EVENTS = Object.freeze([
       {
         label: 'Shore up the gaps, then climb',
         requires: { items: { wood: 2 } },
-        outcomes: [{ weight: 1, text: 'It takes a while, but every step holds. The land lies open below you.', effects: [{ items: { wood: -2 } }, { reveal: 6 }] }],
+        outcomes: [{ weight: 1, text: 'It takes a while, but every step holds. The land lies open below you.', effects: [{ items: { wood: -2 } }, { wake: 3 }, { reveal: 6 }] }],
       },
       { label: 'Search the guardroom', outcomes: [{ weight: 1, text: 'Under a collapsed bunk, a soldier’s kit.', effects: [{ reward: 'satchel' }] }] },
     ],
@@ -231,7 +231,7 @@ export const RUINS_EVENTS = Object.freeze([
       {
         label: 'Take your time over both',
         risk: 'The noise of the box will carry.',
-        outcomes: [{ weight: 1, text: 'You take the box and the map. As you leave, something outside is coming to see.', effects: [{ reward: 'cache' }, { reveal: 8 }, { spawn: 'skeleton' }] }],
+        outcomes: [{ weight: 1, text: 'You take the box and the map. As you leave, something outside is coming to see.', effects: [{ reward: 'cache' }, { reveal: 8 }, { wake: 5 }, { spawn: 'skeleton' }] }],
       },
     ],
   },

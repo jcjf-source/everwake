@@ -5,9 +5,9 @@
  * within the day part are all computed from it. Time only moves when a
  * successful action advances it (see game.js): nothing here runs on a timer.
  *
- * Since G05 the day and day part players see come from the expedition
- * (`dayClock` below); `timeOf` is the turn-based world clock, kept for
- * the journal's stamps.
+ * Since W06 the player sees no days or day parts: the Wake is the
+ * expedition's clock (systems/wake.js). The turn counter stays the
+ * internal step (journal stamps, reports); `timeOf` still breaks it down.
  *
  * A day has four parts of TURNS_PER_DAY_PART turns each. Turn 0 is the start
  * of the first morning (day 1). As a rough scale, a turn is about half an
@@ -57,27 +57,6 @@ export function advanceClock(clock, turns) {
     partChanged: a.day !== b.day || a.partIndex !== b.partIndex,
     dayChanged: a.day !== b.day,
   };
-}
-
-/**
- * The expedition's day clock: the day number comes from the nights camped
- * (day 1 before the first), and the day part from how much of today's
- * stamina has been spent: morning, afternoon, evening once two thirds are
- * spent, and night once nightfall has come (nothing left to pay for;
- * systems/night.js). The turn counter above stays the internal step.
- * @param {{ nights: number, stamina: number, dayStamina: number, nightfall: boolean }} today
- * @returns {{ day: number, part: 'morning'|'afternoon'|'evening'|'night', partIndex: number }}
- */
-export function dayClock({ nights, stamina, dayStamina, nightfall }) {
-  const day = nights + 1;
-  let partIndex;
-  if (nightfall) partIndex = 3;
-  else if (dayStamina <= 0) partIndex = 2;
-  else {
-    const spent = Math.max(0, dayStamina - stamina);
-    partIndex = Math.min(2, Math.floor((spent * 3) / dayStamina));
-  }
-  return { day, part: DAY_PARTS[partIndex], partIndex };
 }
 
 const CLOCK_SAVE_VERSION = 1;

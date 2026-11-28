@@ -13,9 +13,9 @@
  *  - idle: stands at home. Notices the player within `detectRangeOf` (hex
  *    distance; never more than the player's sight radius, so the enemy is in
  *    sight when it does): it starts hunting, which interrupts travel.
- *    (G09: at threat 4+ a skeleton's "home" is its post beside a ruin,
- *    systems/threat.js postOf: idle, it walks there; returning, it goes
- *    there. Threat also widens notice and a boar's charge: threat.js.)
+ *    (W06: from Restless a skeleton's "home" is its post beside a ruin,
+ *    systems/bands.js postOf: idle, it walks there; returning, it goes
+ *    there. The Wake also widens notice and a boar's charge: bands.js.)
  *  - hunting: gives up (→ returning) when the player is farther than
  *    `leashRange`, beyond its `territory` from home, or inside the
  *    sanctuary ward. Otherwise it engages when within `attackRange`, else
@@ -50,7 +50,7 @@ import { ENEMY_TYPES } from '../data/enemies.js';
 import { TERRAIN } from '../data/terrain.js';
 import { DIRECTIONS, hexAdd, hexDistance, hexEquals, hexKey } from '../world/hex.js';
 import { findPath } from '../world/pathfinding.js';
-import { chargeOf, detectRangeOf, enemyMaxHealth, postOf } from './threat.js';
+import { chargeOf, detectRangeOf, enemyMaxHealth, postOf } from './bands.js';
 
 export { detectRangeOf };
 
@@ -69,11 +69,11 @@ export const PATH_LIMIT = 400;
 /**
  * The live roster, from generated spawns `[{ id, type, q, r }]`, in `world`
  * (for each enemy's maximum health, which grows with its home's distance
- * tier: G10, systems/threat.js enemyMaxHealth; without a world, the type's).
+ * tier: G10, systems/bands.js enemyMaxHealth; without a world, the type's).
  * Positions change only through `moveTo`, which keeps the hex index in step.
  *
- * *Transient* enemies (G09: the extra spawns of threat 2+ and night
- * ambushers) are added with `add(type, at, id, { transient: true })`. They
+ * *Transient* enemies (G09, W06: the Wake's extra spawns and those a site
+ * scene brings) are added with `add(type, at, id, { transient: true })`. They
  * belong to one expedition: `removeTransient` (at the expedition's end) and
  * `reset` take them out of the roster.
  */
@@ -390,7 +390,7 @@ function actEnemy(game, enemy, { turn }) {
     // Home (or at its post), it settles only once you are out of its notice (G08), so it cannot turn on you at once.
     if (hexEquals(enemy.position, post) && hexDistance(enemy.position, game.player.position) > detectRangeOf(game, enemy)) enemy.mode = 'idle';
   } else if (enemy.mode === 'idle' && moves) {
-    // G09: at threat 4+ a skeleton leaves its ruin for a post beside another (systems/threat.js postOf).
+    // W06: from Restless a skeleton leaves its ruin for a post beside another (systems/bands.js postOf).
     const post = postOf(game, enemy);
     if (!hexEquals(enemy.position, post)) {
       const next = stepToward(game, enemy, post);

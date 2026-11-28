@@ -145,7 +145,7 @@ test('combat text', () => {
   assert.equal(describeEvent({ type: 'used', item: 'food', healed: 3, health: 20, maxHealth: 24 }), 'You eat food: +3 health · 20/24');
   assert.equal(describeEvent({ type: 'recovered', amount: 2, health: 24, maxHealth: 24 }), "The sanctuary's calm restores 2 health · 24/24");
   assert.equal(describeEvent({ type: 'defeated', enemy: 'boar' }), 'You fall to the boar · you wake at the sanctuary, wounds tended, your pack lost');
-  assert.equal(describeEvent({ type: 'defeated', enemy: null, hunger: true }), 'Hunger brings you down · you wake at the sanctuary, wounds tended, your pack lost');
+  assert.equal(describeEvent({ type: 'defeated', enemy: null, wake: true }), 'The Wake takes the last of your strength · you wake at the sanctuary, wounds tended, your pack lost');
   assert.equal(combatText.describeCombatRefused('use', 'fullHealth'), 'You are already at full health');
   assert.equal(combatText.describeCombatRefused('gather', 'inBattle'), 'You are in a battle: fight it out or flee from the arena edge');
   assert.deepEqual(combatText.combatButton('use', { item: 'food', def: ITEMS.food, heal: 3, count: 2 }), {

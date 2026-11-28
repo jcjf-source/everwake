@@ -1,9 +1,9 @@
 /**
  * Expedition simulation (G15): plays seeded runs of several expeditions
  * through the real turn pipeline with simple strategies (tools/sim/policy.mjs)
- * and reports how the loop plays: nights survived, hexes mapped, new hexes
- * per day, the deepest tier reached, defeats and their causes, charges left,
- * insight, and the G15 targets (docs/gameplay/G15-playtest-tuning.md).
+ * and reports how the loop plays: the peak Wake (W06), sites visited, hexes
+ * mapped, the deepest tier reached, defeats and their causes, charges left
+ * and insight. W14 extends it for the targets of docs/EXPLORATION_REWORK.md §14.
  *
  *   npm run sim                       50 seeds × 6 expeditions × every strategy
  *   npm run sim -- --seeds 10 --expeditions 4 --strategy cautious
@@ -22,9 +22,8 @@ import { lastReport } from '../../src/systems/expedition.js';
 import { STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf } from './policy.mjs';
 
 const WORLD_RADIUS = 40; // as src/main.js
-/** Safety caps: actions per expedition and nights per expedition (a stuck policy is reported, not looped forever). */
+/** Safety cap: actions per expedition (a stuck policy is reported, not looped forever). */
 const MAX_ACTIONS = 6000;
-const MAX_NIGHTS = 30;
 
 function args(argv) {
   const out = { seeds: 50, expeditions: 6, strategies: Object.keys(STRATEGIES), json: null, spend: 'frugal' };
@@ -49,18 +48,16 @@ function playExpedition(game, turns, strategy, spend) {
   const x = game.expedition;
   const rec = {
     number: x.number, chargesStart: chargesOf(game), pouchStart: game.player.pouch.length,
-    day1: null, chargesDay3: null, battles: [], stuck: false, refused: {},
+    atRestless: null, battles: [], stuck: false, refused: {},
   };
   let battle = null;
   let actions = 0;
-  const knownAt = () => game.memory.knownCount - x.knownAtStart;
   while (game.expedition.status === 'active') {
-    if (++actions > MAX_ACTIONS || game.expedition.nights > MAX_NIGHTS) { rec.stuck = true; break; }
+    if (++actions > MAX_ACTIONS) { rec.stuck = true; break; }
     if (game.battle && !battle) {
       battle = {
-        night: game.expedition.nights, health: game.player.health, maxHealth: game.player.maxHealth,
+        wake: game.expedition.wake, health: game.player.health, maxHealth: game.player.maxHealth,
         pouch: chargesOf(game), enemies: game.battle.enemies().map((e) => e.type), tier: null,
-        ambush: game.expedition.dawnPending !== null,
       };
     }
     const scene = !game.battle && game.scene;
@@ -72,8 +69,9 @@ function playExpedition(game, turns, strategy, spend) {
       if (scene) throw new Error(`scene option refused: ${r.reason}`);
     } else {
       for (const e of r.events) {
-        if (e.type === 'camped' && e.night === 1) rec.day1 = { mapped: knownAt(), farthest: game.expedition.tally.farthest };
-        if (e.type === 'dawn' && e.day === 3) rec.chargesDay3 = chargesOf(game);
+        if (e.type === 'wakeBand' && e.band === 'restless' && !rec.atRestless) {
+          rec.atRestless = { sites: game.expedition.tally.explored, farthest: game.expedition.tally.farthest, charges: chargesOf(game) };
+        }
         if (e.type === 'battleEnded' && battle) {
           rec.battles.push({ ...battle, outcome: e.outcome, used: Object.values(e.chargesUsed ?? {}).reduce((a, b) => a + b, 0) });
           battle = null;
@@ -84,12 +82,11 @@ function playExpedition(game, turns, strategy, spend) {
   }
   if (game.expedition.status === 'active') return { ...rec, outcome: 'stuck' };
   const rep = lastReport(game);
-  if (!rec.day1) rec.day1 = { mapped: rep.mapped, farthest: rep.farthest };
   return {
-    ...rec, outcome: rep.outcome, cause: rep.cause, nights: rep.nights, mapped: rep.mapped,
-    perDay: rep.mapped / (rep.nights + 1), deepest: rep.deepest, farthest: rep.farthest, insight: rep.insight.total,
-    chargesLeft: chargesOf(game), turnedAt: explorer.turnedAt, ambushes: rep.ambushes,
-    stamina: rep.stamina, cardsFound: Object.values(rep.cardsFound).reduce((a, b) => a + b, 0),
+    ...rec, outcome: rep.outcome, cause: rep.cause, peakWake: rep.peakWake, sites: rep.explored, mapped: rep.mapped,
+    turns: rep.turns, deepest: rep.deepest, farthest: rep.farthest, insight: rep.insight.total,
+    chargesLeft: chargesOf(game), turnedAt: explorer.turnedAt,
+    cardsFound: Object.values(rep.cardsFound).reduce((a, b) => a + b, 0),
   };
 }
 
@@ -142,18 +139,18 @@ function report(records, opts) {
     const all = records.filter((r) => r.strategy === s);
     const done = all.filter((r) => r.outcome !== 'stuck');
     lines.push('', `== ${s} (${done.length} expeditions${all.length !== done.length ? `, ${all.length - done.length} stuck` : ''})`);
-    const rows = [['expedition', 'n', 'nights', 'turn night', 'mapped', 'new/day', 'day-1 mapped', 'day-1 far', 'far', 'mid+', 'deep', 'defeats', 'charges set out', 'day 3', 'left', 'used', 'insight']];
+    const rows = [['expedition', 'n', 'peak Wake', 'turned at', 'breaking', 'sites', 'mapped', 'turns', 'far', 'mid+', 'deep', 'defeats', 'charges set out', 'at Restless', 'left', 'used', 'insight']];
     const groups = [...new Set(done.map((r) => r.number))].sort((a, b) => a - b).map((n) => [String(n), done.filter((r) => r.number === n)]);
     groups.push(['all', done]);
     for (const [name, g] of groups) {
       const returned = g.filter((r) => r.outcome === 'returned');
       rows.push([
-        name, g.length, median(g.map((r) => r.nights)), median(g.map((r) => r.turnedAt?.night ?? null)),
-        median(g.map((r) => r.mapped)), median(g.map((r) => r.perDay)), median(g.map((r) => r.day1.mapped)),
-        median(g.map((r) => r.day1.farthest)), median(g.map((r) => r.farthest)),
+        name, g.length, median(g.map((r) => r.peakWake)), median(g.map((r) => r.turnedAt?.wake ?? null)),
+        pct(count(g, (r) => r.peakWake >= 100), g.length), median(g.map((r) => r.sites)),
+        median(g.map((r) => r.mapped)), median(g.map((r) => r.turns)), median(g.map((r) => r.farthest)),
         pct(count(g, (r) => r.deepest >= 1), g.length), pct(count(g, (r) => r.deepest >= 2), g.length),
         pct(count(g, (r) => r.outcome === 'defeated'), g.length),
-        median(g.map((r) => r.chargesStart)), median(g.map((r) => r.chargesDay3)), median(returned.map((r) => r.chargesLeft)),
+        median(g.map((r) => r.chargesStart)), median(g.map((r) => r.atRestless?.charges ?? null)), median(returned.map((r) => r.chargesLeft)),
         (g.reduce((n, r) => n + r.battles.reduce((m, b) => m + b.used, 0), 0) / (g.length || 1)).toFixed(1),
         median(g.map((r) => r.insight)),
       ]);
@@ -164,10 +161,10 @@ function report(records, opts) {
     lines.push(`why it turned home: ${tally(done.map((r) => r.turnedAt?.reason ?? 'never'))}`);
     const battles = done.flatMap((r) => r.battles);
     const bare = battles.filter((b) => b.pouch === 0);
-    lines.push(`battles: ${battles.length} (${tally(battles.map((b) => b.outcome))}); ambushes ${count(battles, (b) => b.ambush)}; `
+    lines.push(`battles: ${battles.length} (${tally(battles.map((b) => b.outcome))}); `
       + `with an empty pouch ${bare.length} (${tally(bare.map((b) => b.outcome))}); charges used per battle ${median(battles.map((b) => b.used))}`);
     const lost = battles.filter((b) => b.outcome === 'defeated');
-    if (lost.length) lines.push(`battles lost: started at health ${median(lost.map((b) => b.health))} (median), night ${median(lost.map((b) => b.night))}; foes ${tally(lost.map((b) => b.enemies.join('+')))}`);
+    if (lost.length) lines.push(`battles lost: started at health ${median(lost.map((b) => b.health))} (median), Wake ${median(lost.map((b) => b.wake))}; foes ${tally(lost.map((b) => b.enemies.join('+')))}`);
     lines.push(`upgrades after the run: ${tally(all.filter((r, i, a) => i === a.length - 1 || a[i + 1].seed !== r.seed).flatMap((r) => Object.entries(r.upgrades).map(([k, v]) => `${k}${v}`)))}`);
     lines.push(`crafted: ${tally(done.flatMap((r) => r.crafted))}; cards found ${done.reduce((n, r) => n + (r.cardsFound ?? 0), 0)}`);
   }

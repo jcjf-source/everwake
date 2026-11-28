@@ -8,17 +8,15 @@ import { nodeState } from '../src/systems/gathering.js';
 import { poiState } from '../src/systems/pois.js';
 import { buyUpgrade } from '../src/systems/progression.js';
 import { sightRadiusOf } from '../src/systems/expedition.js';
-import { BASE_STAMINA } from '../src/data/expeditionTuning.js';
 import { createMapMemory, FOG } from '../src/world/mapMemory.js';
 import { restoreEnemies } from '../src/systems/enemies.js';
 import {
-  SAVE_FORMAT, SAVE_VERSION, restoreGame, parseSave, gameSummary,
-} from '../src/systems/persistence.js';
+  SAVE_FORMAT, SAVE_VERSION, restoreGame, parseSave, gameSummary, serializeGame } from '../src/systems/persistence.js';
+import { finishExpedition } from '../src/systems/expedition.js';
 import {
   SAVE_KEY, DAMAGED_KEY, openStorage, readSave, writeSave, setAsideDamaged, exportText, exportFileName,
 } from '../src/systems/saveSlot.js';
 import * as S from '../src/ui/saveText.js';
-import { giveStamina, saveGame, settleStamina } from './helpers/stamina.js';
 import { fleeBattle, loseBattle } from './helpers/battle.js';
 
 const R = 40;
@@ -30,14 +28,14 @@ const worldFor = (seed) => {
 };
 const opts = { radius: R, makeWorld: (seed) => worldFor(seed) };
 const AT = 'x';
-const save = (game) => saveGame(game, { savedAt: AT });
+const save = (game) => serializeGame(game, { savedAt: AT });
 const text = (game) => JSON.stringify(save(game));
 const roundTrip = (game) => {
   const r = restoreGame(JSON.parse(text(game)), opts);
   assert.ok(r.ok, r.error);
   return r.game;
 };
-const newGame = (seed = SEED) => giveStamina(createGame(worldFor(seed)));
+const newGame = (seed = SEED) => createGame(worldFor(seed));
 const turnsFor = () => createTurnSystem({ reactions: createCombatReactions() });
 
 /** In-memory Web Storage stand-in. */
@@ -412,16 +410,18 @@ test('malformed walked ground is refused', () => {
   rejects(game, (d) => { d.memory.walked = btoa(String.fromCharCode(...atob(d.memory.walked).split('').map(() => 255))); }, /not on the map/);
 });
 
-// ---------------------------------------------------------------- stamina & fatigue saves
+// ---------------------------------------------------------------- Wake saves (W06)
 
-test('stamina, fatigue and tally round-trip; play goes on identically', () => {
+test('the Wake, its carries and the peak round-trip; play goes on identically', () => {
   const game = createGame(worldFor(SEED));
   const turns = turnsFor();
-  wander(turns, game, 3);
+  wander(turns, game, 6);
   const copy = roundTrip(game);
   assert.deepEqual(copy.expedition, game.expedition);
   assert.equal(text(copy), text(game));
-  assert.ok(game.expedition.tally.stamina > 0, 'the tally carries stamina spent');
+  const x = game.expedition;
+  assert.ok(x.wake > 0 || x.wakeCarry > 0, 'travel raised the Wake');
+  assert.ok(x.tally.peakWake >= x.wake, 'the peak is kept');
   for (const g of [game, copy]) {
     wander(turns, g, 2);
   }
@@ -438,12 +438,67 @@ test('saves from before version 5 are refused with a clear reason (G14 removed t
   rejects(game, (d) => { d.version = SAVE_VERSION + 1; }, /newer version/);
 });
 
-test('bad stamina or fatigue values are refused', () => {
+test('bad Wake values are refused', () => {
   const game = newGame();
-  rejects(game, (d) => { d.expedition.stamina = -1; }, /stamina/);
-  rejects(game, (d) => { d.expedition.dayStamina = 0; }, /dayStamina/);
-  rejects(game, (d) => { d.expedition.fatigue = -1; }, /fatigue/);
-  rejects(game, (d) => { d.expedition.tally.stamina = -1; }, /tally stamina/);
+  rejects(game, (d) => { d.expedition.wake = -1; }, /Wake must be a whole number/);
+  rejects(game, (d) => { d.expedition.wake = 1.5; }, /Wake must be a whole number/);
+  rejects(game, (d) => { d.expedition.wakeCarry = 8; }, /carries are out of range/);
+  rejects(game, (d) => { d.expedition.hurtCarry = 4; }, /carries are out of range/);
+  rejects(game, (d) => { d.expedition.wake = 5; }, /above its peak/);
+  rejects(game, (d) => { d.expedition.tally.peakWake = -1; }, /tally peakWake/);
+  rejects(game, (d) => { d.expedition.status = 'ended'; d.expedition.wake = 3; d.expedition.tally.peakWake = 3; }, /./);
+});
+
+/** `data` as a version 12 save (before W06) would have held it. */
+function asVersion12(data, { active = true } = {}) {
+  const old = JSON.parse(JSON.stringify(data));
+  old.version = 12;
+  const x = old.expedition;
+  for (const k of ['wake', 'wakeCarry', 'hurtCarry']) delete x[k];
+  Object.assign(x, active
+    ? { nights: 1, threat: 1, hungry: false, fatigue: 4, stamina: 10, dayStamina: 24, dawnPending: null }
+    : { nights: 0, threat: 0, hungry: false, fatigue: 0, stamina: 28, dayStamina: 28, dawnPending: null });
+  delete x.tally.peakWake;
+  Object.assign(x.tally, { stamina: 31, ambushes: 1 });
+  return old;
+}
+
+test('a save from before W06 loads: the expedition under way ends as a return, its pack kept', () => {
+  const game = createGame(worldFor(SEED));
+  const turns = turnsFor();
+  wander(turns, game, 6);
+  const pack = JSON.parse(JSON.stringify(game.player.inventory.items));
+  const back = restoreGame(asVersion12(serializeGame(game, { savedAt: 'x' })), { radius: game.world.radius, makeWorld: () => worldFor(SEED) });
+  assert.equal(back.ok, true, back.error);
+  const g = back.game;
+  assert.equal(g.expedition.status, 'ended');
+  assert.deepEqual([g.expedition.wake, g.expedition.wakeCarry, g.expedition.hurtCarry], [0, 0, 0]);
+  for (const k of ['nights', 'threat', 'hungry', 'fatigue', 'stamina', 'dayStamina', 'dawnPending']) assert.equal(k in g.expedition, false, k);
+  const report = g.progress.history.at(-1);
+  assert.equal(report.outcome, 'returned');
+  assert.equal(report.number, game.expedition.number);
+  assert.deepEqual(report.pack.items, pack, 'the pack is kept');
+  assert.ok(hexEquals(g.player.position, g.world.sanctuary), 'the player is home');
+  assert.equal(g.enemies.list.some((e) => e.transient), false);
+  // It saves as version 13 and loads again unchanged.
+  const again = roundTrip(g);
+  assert.deepEqual(again.expedition, g.expedition);
+});
+
+test('a save from before W06 between expeditions loads as it was; Endurance is refunded as insight', () => {
+  const game = createGame(worldFor(SEED));
+  const turns = turnsFor();
+  wander(turns, game, 2);
+  game.player.position = { ...game.world.sanctuary };
+  finishExpedition(game, { type: 'returned', number: game.expedition.number });
+  const data = asVersion12(serializeGame(game, { savedAt: 'x' }), { active: false });
+  data.progress.upgrades = { survivor: 1, endurance: 2 };
+  data.progress.insight = 5;
+  const back = restoreGame(data, { radius: game.world.radius, makeWorld: () => worldFor(SEED) });
+  assert.equal(back.ok, true, back.error);
+  assert.deepEqual(back.game.progress.upgrades, { survivor: 1 });
+  assert.equal(back.game.progress.insight, 5 + 30 + 60, 'two levels of Endurance cost 30 + 60');
+  assert.equal(back.game.progress.history.length, game.progress.history.length, 'no report is added');
 });
 
 test('restoreEnemies rebuilds positions, health, modes and the hex index from the spawns', () => {
@@ -493,7 +548,7 @@ test('save slot: empty, then saved and read back', () => {
   const st = memoryStorage();
   assert.deepEqual(readSave(st, opts), { status: 'empty' });
   const { game } = busyGame();
-  const w = writeSave(st, settleStamina(game), { now: () => '2026-11-27T12:00:00.000Z' });
+  const w = writeSave(st, game, { now: () => '2026-11-27T12:00:00.000Z' });
   assert.ok(w.ok);
   assert.equal(w.bytes, st.getItem(SAVE_KEY).length);
   const r = readSave(st, opts);
@@ -514,7 +569,7 @@ test('save slot: a damaged save is reported with its reason and left exactly as 
   // Setting it aside copies it to the backup key before anything replaces it.
   assert.ok(setAsideDamaged(st, r.raw).ok);
   assert.equal(st.getItem(DAMAGED_KEY), broken);
-  assert.ok(writeSave(st, settleStamina(newGame())).ok);
+  assert.ok(writeSave(st, newGame()).ok);
   assert.equal(st.getItem(DAMAGED_KEY), broken, 'the backup survives the new save');
   // A valid-JSON save that fails validation is damaged too.
   const st2 = memoryStorage({ [SAVE_KEY]: JSON.stringify({ format: SAVE_FORMAT, version: 1 }) });
@@ -529,35 +584,36 @@ test('save slot: storage that refuses is reported, never thrown', () => {
   assert.equal(openStorage(() => memoryStorage()).ok, true);
   const full = memoryStorage();
   full.setItem = () => { const e = new Error('full'); e.name = 'QuotaExceededError'; throw e; };
-  const w = writeSave(full, settleStamina(newGame()));
+  const w = writeSave(full, newGame());
   assert.equal(w.ok, false);
   assert.equal(w.error, 'browser storage is full');
   assert.equal(setAsideDamaged(full, 'x').ok, false);
   // A write that does not stick is reported.
   const lossy = memoryStorage();
   lossy.setItem = (k, v) => lossy.map.set(k, v.slice(0, 10));
-  assert.equal(writeSave(lossy, settleStamina(newGame())).ok, false);
+  assert.equal(writeSave(lossy, newGame()).ok, false);
 });
 
 test('export: the file is the save, and it imports back', () => {
   const { game } = busyGame();
-  const file = exportText(settleStamina(game), { now: () => AT });
+  const file = exportText(game, { now: () => AT });
   const r = parseSave(file, opts);
   assert.ok(r.ok, r.error);
   assert.equal(text(r.game), text(game));
-  assert.equal(exportFileName(game, 3), 'everwake-everwake-day-3.json');
-  assert.equal(exportFileName({ world: { seed: 'Mossy fen 12' } }, 1), 'everwake-mossy-fen-12-day-1.json');
+  assert.equal(exportFileName(game, 3), 'everwake-everwake-expedition-3.json');
+  assert.equal(exportFileName(game), `everwake-everwake-expedition-${game.expedition.number}.json`, 'the expedition under way by default');
+  assert.equal(exportFileName({ world: { seed: 'Mossy fen 12' } }, 1), 'everwake-mossy-fen-12-expedition-1.json');
 });
 
 // ---------------------------------------------------------------- text
 
 test('save text', () => {
-  const s = { seed: 'misty-tarn-417', expedition: 3, status: 'active', day: 2, part: 'evening', turn: 70, insight: 37, upgrades: 2, mapped: 412, total: 4921, places: 5 };
-  assert.equal(S.describeSummary(s), 'misty-tarn-417 · expedition 3 under way · day 2, evening');
-  assert.equal(S.describeSummary({ ...s, status: 'ended' }), 'misty-tarn-417 · expedition 3 over · at the sanctuary · day 2, evening');
+  const s = { seed: 'misty-tarn-417', expedition: 3, status: 'active', wake: 32, turn: 70, insight: 37, upgrades: 2, mapped: 412, total: 4921, places: 5 };
+  assert.equal(S.describeSummary(s), 'misty-tarn-417 · expedition 3 under way · Wake 32');
+  assert.equal(S.describeSummary({ ...s, status: 'ended', wake: 0 }), 'misty-tarn-417 · expedition 3 over · at the sanctuary');
   assert.equal(S.describeProgress(s), '412 of 4,921 hexes mapped · 5 places found · 37 insight · 2 upgrade levels');
   assert.equal(S.describeProgress({ ...s, places: 1, upgrades: 1 }), '412 of 4,921 hexes mapped · 1 place found · 37 insight · 1 upgrade level');
-  assert.match(S.describeSaveStatus({ state: 'saved', turn: 70, day: 2, part: 'evening' }), /last saved on turn 70 \(day 2, evening\)/);
+  assert.match(S.describeSaveStatus({ state: 'saved', turn: 70 }), /last saved on turn 70\.$/);
   assert.match(S.describeSaveStatus({ state: 'failed', error: 'browser storage is full' }), /^Not saved: browser storage is full/);
   assert.match(S.describeSaveStatus({ state: 'unavailable', error: 'x' }), /^Not saving/);
   assert.equal(S.describeSaveStatus({ state: 'none' }), '');

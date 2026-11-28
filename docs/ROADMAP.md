@@ -68,8 +68,8 @@ The design is `docs/EXPLORATION_REWORK.md` (approved 2026-11-28), and its §13 i
 - [x] W03: Ruins events (2026-11-28)
 - [x] W04: Reward picks and relics (2026-11-28)
 - [x] W05: Sighting and hints (2026-11-28)
-- [ ] Playtest gate (after W05)
-- [ ] W06: The Wake
+- [x] Playtest gate (after W05; passed 2026-11-28)
+- [x] W06: The Wake (2026-11-28)
 - [ ] W07: Travel events and auto-walk
 - [ ] W08: Events for every site type
 - [ ] W09: Waystones and the hold

@@ -4,10 +4,10 @@
  * list. Pure; unit tested, and mirrored by the browser check
  * (tools/browser/check-world.mjs).
  */
-import { timeOf } from '../core/clock.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
 import { SLOTS } from '../data/items.js';
 import { UPGRADES } from '../data/upgrades.js';
+import { bandAt } from '../systems/wake.js';
 import { TIERS } from '../data/expeditionTuning.js';
 import { describeBundle, itemNoun } from './itemText.js';
 import { BATTLE_CARDS, CHARGED_CARD_IDS } from '../data/battleCards.js';
@@ -60,19 +60,18 @@ export function describeExpeditionEvent(e) {
   }
 }
 
-/** "morning, day 1" */
-const when = (turn) => { const t = timeOf(turn); return `${t.part}, day ${t.day}`; };
 
 /** The report dialog's title. */
 export const reportTitle = (r) => (r.outcome === 'defeated' ? `Expedition ${r.number} · fallen` : `Expedition ${r.number} · returned`);
 
-/** How long an expedition lasted: days since G05 (nights + 1), turns before. */
-const span = (r) => ('nights' in r ? plural(r.nights + 1, 'day', 'days') : plural(r.turns, 'turn', 'turns'));
+/** How long an expedition lasted: days from G05 to W06 (nights + 1), turns before and since. */
+const span = (r) => ('nights' in r && !('peakWake' in r) ? plural(r.nights + 1, 'day', 'days') : plural(r.turns, 'turn', 'turns'));
 
-/** What brought the player down: "the wolf", "hunger", or null. */
+/** What brought the player down: "the wolf", "the Wake" (W06), "hunger" (G05–W05), or null. */
 const causeName = (cause) => {
   if (!cause) return null;
   if (cause === 'hunger') return 'hunger';
+  if (cause === 'wake') return 'the Wake';
   return `the ${lower(ENEMY_TYPES[cause].name)}`;
 };
 
@@ -120,7 +119,8 @@ export function reportRows(r) {
     { key: 'distance', label: 'Distance', value: `${plural(r.steps, 'step', 'steps')} · farthest ${plural(r.farthest, 'hex', 'hexes')} from the sanctuary` },
     { key: 'time', label: 'Time', value: 'nights' in r
       ? `${plural(r.nights + 1, 'day', 'days')}, ${plural(r.nights, 'night', 'nights')} camped · ${plural(r.turns, 'turn', 'turns')}`
-      : `${plural(r.turns, 'turn', 'turns')} · ${when(r.startTurn)} to ${when(r.endTurn)}` },
+      : plural(r.turns, 'turn', 'turns') },
+    ...('peakWake' in r ? [{ key: 'wake', label: 'Peak Wake', value: `${r.peakWake} · ${bandAt(r.peakWake).name}` }] : []),
     ...('stamina' in r ? [{ key: 'stamina', label: 'Stamina spent', value: String(r.stamina) }] : []),
     { key: 'mapped', label: 'Hexes mapped', value: String(r.mapped) },
     { key: 'places', label: 'Places', value: `${r.places} discovered · ${r.explored} explored` },
@@ -155,8 +155,7 @@ export function effectText(id, amount) {
     case 'maxHealth': return `+${amount} maximum health`;
     case 'sight': return `+${amount} sight radius`;
     case 'stealth': return `enemies notice you ${plural(amount, 'hex', 'hexes')} closer`;
-    case 'gather': return `+${amount} per gather, Gather costs ${UPGRADES.scavenger.gatherStamina} stamina`;
-    case 'stamina': return `+${amount} stamina a day`;
+    case 'gather': return `+${amount} per gather, Gather raises no Wake`;
     case 'pouch': return `+${plural(amount, 'card', 'cards')} in the pouch`;
     default: return `+${amount}`;
   }

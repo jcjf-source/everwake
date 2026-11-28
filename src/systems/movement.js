@@ -9,9 +9,8 @@
  *
  * Every hex entered costs one turn. Route choice is weighted by cost: by
  * default the terrain `moveCost` (going around a forest beats pushing
- * through it); the game plans by stride instead (G03: `stepCost`, from
- * systems/stamina.js planningCost), so the planned route is the cheapest in
- * stride.
+ * through it); the game plans by the Wake instead (W06: `stepCost`, from
+ * systems/wake.js planningCost), so the planned route raises the least Wake.
  */
 import { TERRAIN } from '../data/terrain.js';
 import { hexDistance, hexRing, hexEquals } from '../world/hex.js';

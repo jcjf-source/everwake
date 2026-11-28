@@ -57,12 +57,9 @@ async function boot() {
     saveSlot,
     saveText,
     savePanels,
-    staminaText,
-    { planningCost, routeEstimate, homeEstimate },
-    { createStaminaBar },
-    { checkNightfall, campPreview, dayClockOf },
-    campText,
-    { createCampPanel },
+    wakeText,
+    { planningCost, routeEstimate, homeEstimate, bandAt },
+    { createWakeBar },
     battleFlow,
     battleText,
     { createBattlePanel },
@@ -119,12 +116,9 @@ async function boot() {
     import('./systems/saveSlot.js'),
     import('./ui/saveText.js'),
     import('./ui/savePanels.js'),
-    import('./ui/staminaText.js'),
-    import('./systems/stamina.js'),
-    import('./ui/staminaBar.js'),
-    import('./systems/night.js'),
-    import('./ui/campText.js'),
-    import('./ui/campPanel.js'),
+    import('./ui/wakeText.js'),
+    import('./systems/wake.js'),
+    import('./ui/wakeBar.js'),
     import('./systems/battleFlow.js'),
     import('./ui/battleText.js'),
     import('./ui/battlePanel.js'),
@@ -150,16 +144,16 @@ async function boot() {
   // Debug only (G11): `?debug=pouch` fills the battle pouch on a new game (POUCH.debugCards, up to
   // capacity), a testing aid beside the real sources (G12 loot, G13 crafting). Saved games are left alone.
   const debugPouch = new URLSearchParams(window.location.search).getAll('debug').includes('pouch');
-  // Debug only (G14): `?debug=stamina` refills today's stamina to the day's figure after every turn and
-  // on loading, so flows about other things never run short. Saves stay ones a real game could make
-  // (stamina never above the day, the day never above its ceiling), which the save checks require.
-  const debugStamina = new URLSearchParams(window.location.search).getAll('debug').includes('stamina');
+  // Debug only (W06, in place of G14's `?debug=stamina`): `?debug=calm` puts the Wake back to 0 after
+  // every turn and on loading, so flows about other things never meet its bands. Saves stay ones a
+  // real game could make (the Wake is never above its peak), which the save checks require.
+  const debugCalm = new URLSearchParams(window.location.search).getAll('debug').includes('calm');
   // Debug only (W02): `?debug=event` opens the event panel on a sample event (data/debugEvents.js)
   // when the page opens, before the game has events of its own (W03). Nothing is applied: the
   // outcome lists what its effects would do, and the game is not changed or saved.
   const debugEvent = new URLSearchParams(window.location.search).getAll('debug').includes('event');
-  function refillStamina() {
-    if (debugStamina && game?.expedition?.status === 'active') game.expedition.stamina = game.expedition.dayStamina;
+  function calmWake() {
+    if (debugCalm && game?.expedition?.status === 'active') Object.assign(game.expedition, { wake: 0, wakeCarry: 0, hurtCarry: 0 });
   }
   function newGame(seed) {
     const g = createGame(createWorld(seed, WORLD_RADIUS));
@@ -192,7 +186,7 @@ async function boot() {
   function useGame(next) {
     game = next;
     ({ world, player, memory } = next);
-    refillStamina();
+    calmWake();
   }
   // Saving (Task 13, systems/saveSlot.js): the saved world is loaded if it
   // can be. A damaged save is held (`damaged`) and never written over until
@@ -209,10 +203,7 @@ async function boot() {
   let saveStatus = { state: 'none' };
   if (slot.status === 'unavailable') saveStatus = { state: 'unavailable', error: slot.error };
   else if (damaged) saveStatus = { state: 'held' };
-  else if (slot.status === 'ok') {
-    const t = dayClockOf(slot.game);
-    saveStatus = { state: 'saved', turn: slot.game.clock.turn, day: t.day, part: t.part };
-  }
+  else if (slot.status === 'ok') saveStatus = { state: 'saved', turn: slot.game.clock.turn };
   useGame(slot.status === 'ok' ? slot.game : newGame(urlSeed ?? randomSeed()));
   writeSeedToUrl(world.seed);
 
@@ -221,8 +212,7 @@ async function boot() {
     if (!storage) return;
     if (damaged) { saveStatus = { state: 'held' }; return; }
     const r = saveSlot.writeSave(storage, game);
-    const t = dayClockOf(game);
-    saveStatus = r.ok ? { state: 'saved', turn: game.clock.turn, day: t.day, part: t.part } : { state: 'failed', error: r.error };
+    saveStatus = r.ok ? { state: 'saved', turn: game.clock.turn } : { state: 'failed', error: r.error };
     if (!r.ok) console.warn(`Everwake: ${r.error}`);
   }
 
@@ -233,15 +223,13 @@ async function boot() {
   // Reactions: the enemies (an enemy that reaches you starts a battle,
   // systems/battleFlow.js), then the player's condition (defeat at 0 health,
   // recovery on sanctuary ground): systems/combat.js.
-  const turns = createTurnSystem({ reactions: battleFlow.createCombatReactions(), onSave: () => { refillStamina(); autosave(); } });
+  const turns = createTurnSystem({ reactions: battleFlow.createCombatReactions(), onSave: () => { calmWake(); autosave(); } });
 
   // UI/view state only: nothing here is game/world state and none is saved.
   // `preview` is a planned route awaiting confirmation; `noWay` marks a hex
   // that cannot be reached; `selected` is the hex the readout talks about;
   // `travelTarget` is the node a route is walking next to, if any.
-  // `nightOffered` (G05) is the night (`expedition:nights`) whose camp
-  // screen has opened by itself, so closing it does not reopen it.
-  const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, nightOffered: null };
+  const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null };
   let readoutText = text.MOVE_HINT;
   let cam = null; // created once the canvas has a size
 
@@ -273,9 +261,11 @@ async function boot() {
   const contextOptions = () => contextActions.contextOptions(game, { travelling: travel.active });
   const { buttonFor, actionFor } = contextActions;
 
-  // Events (e.g. a new day part) from the most recent successful action,
-  // appended to the readout that describes that action.
+  // Events (e.g. the Wake crossing into a band) from the most recent
+  // successful action, appended to the readout that describes that action.
   let lastEvents = [];
+  // The Wake crossed into a band (W06) since the bar last showed it: flash it once.
+  let bandCrossed = false;
   // An expedition ended (return or defeat) by the most recent action,
   // handled on the next refresh.
   let pendingEnd = null;
@@ -284,6 +274,7 @@ async function boot() {
   function act(action) {
     const result = turns.perform(game, action);
     lastEvents = result.ok ? result.events : [];
+    if (lastEvents.some((e) => e.type === 'wakeBand')) bandCrossed = true;
     if (result.ok && result.ended) pendingEnd = result.ended;
     return result;
   }
@@ -404,14 +395,11 @@ async function boot() {
     worldPanel.showSaveStatus(saveText.describeSaveStatus(saveStatus));
     hud.showStatus(text.describePlayer(player));
     hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
-    const day = dayClockOf(game);
-    const nightfall = checkNightfall(game).night;
-    hud.showClock(clockText.describeClock(day, game.clock.turn), day.part);
+    hud.showClock(clockText.describeClock(game.expedition, game.clock.turn));
     hud.setWaitEnabled(!travel.active && game.expedition.status === 'active');
-    hud.setCampState(!travel.active && game.expedition.status === 'active', nightfall);
     hud.showInventory(itemText.inventoryEntries(player.inventory));
     hud.showActions(contextOptions().map(buttonFor));
-    showStaminaBar();
+    showWakeBar();
     surface.requestRepaint();
     mapPanel.refresh();
     journalPanel.refresh();
@@ -429,37 +417,28 @@ async function boot() {
       travel.stop({ silent: true });
       eventPanel.show();
     }
-    // Nightfall (G05): the camp screen opens by itself, once per night.
-    const nightKey = `${game.expedition.number}:${game.expedition.nights}`;
-    if (nightfall && !travel.active && ui.nightOffered !== nightKey && !document.querySelector('dialog[open]')) {
-      ui.nightOffered = nightKey;
-      campPanel.show();
+  }
+
+  /** The Wake bar (W06): the Wake with its band, and the Home estimate; a band crossed flashes it. */
+  function showWakeBar() {
+    const wake = game.expedition.status === 'active' ? game.expedition.wake : 0;
+    const home = homeEstimate(game);
+    wakeBar.show({
+      wake,
+      band: bandAt(wake).id,
+      text: wakeText.describeWake(wake),
+      label: wakeText.describeWakeLabel(wake),
+      home: wakeText.describeHome(home),
+      danger: home.status === 'ok' && home.health > 0,
+    });
+    if (bandCrossed) {
+      bandCrossed = false;
+      wakeBar.flash();
     }
   }
 
-  /**
-   * The stamina bar: daily stamina meter, fatigue, Home estimate, and the
-   * nightfall prompt.
-   */
-  function showStaminaBar() {
-    const x = game.expedition;
-    const active = x.status === 'active';
-    const night = active && checkNightfall(game).night;
-    const home = homeEstimate(game);
-    staminaBar.show({
-      stamina: x.stamina,
-      max: x.dayStamina,
-      text: staminaText.describeStamina(x.stamina, x.dayStamina),
-      label: staminaText.describeStaminaLabel(x.stamina, x.dayStamina),
-      fatigue: staminaText.describeFatigue(x.fatigue),
-      home: staminaText.describeHome(home),
-      homeShort: home.status === 'ok' && !home.covered,
-      prompt: night ? campText.nightPrompt() : null,
-    });
-  }
-
-  /** The stamina readout for a planned route. */
-  const routeText = (path) => staminaText.describeRouteStamina(routeEstimate(game, path));
+  /** The Wake readout for a planned route. */
+  const routeText = (path) => wakeText.describeRouteWake(routeEstimate(game, path));
 
   function onTravelEvent(e) {
     const label = labelOf(e.destination);
@@ -471,9 +450,9 @@ async function boot() {
       ui.travelTarget = null;
       ui.selected = target;
       readoutText = clockText.withEvents(text.describeArrived(label, e.total) + noteFor(target ?? e.destination), lastEvents);
-    } else if (e.type === 'stopped' || e.type === 'interrupted' || e.type === 'outOfStamina') {
+    } else if (e.type === 'stopped' || e.type === 'interrupted') {
       // Keep the rest of the route as a preview: tapping the destination (or
-      // the node it leads to) resumes after resting.
+      // the node it leads to) resumes it.
       const rest = planRoute(world, player.position, e.destination, { knows: memory.isKnown, avoid: enemyInfo, stepCost: planningCost(game) });
       const target = ui.travelTarget;
       ui.travelTarget = null;
@@ -482,9 +461,7 @@ async function boot() {
         : null;
       const resumeLabel = target ? labelOf(target) : label;
       if (e.type === 'stopped') readoutText = text.describeStopped(resumeLabel, e.done, e.total);
-      else if (e.type === 'outOfStamina') {
-        readoutText = staminaText.describeOutOfStamina(resumeLabel, e.done, e.total, e.cost, e.stamina);
-      } else readoutText = clockText.withEvents(text.describeInterrupted(resumeLabel, e.done, e.total), lastEvents);
+      else readoutText = clockText.withEvents(text.describeInterrupted(resumeLabel, e.done, e.total), lastEvents);
     } else if (e.type === 'blocked') {
       ui.preview = null;
       ui.travelTarget = null;
@@ -516,7 +493,6 @@ async function boot() {
         const result = act({ type: 'move', to: action.to });
         if (result.ok) readoutText = clockText.withEvents(text.describeStepped(labelOf(action.to)) + noteFor(action.to), lastEvents);
         else if (result.reason === 'occupied') readoutText = enemyText.describeOccupied(labelOf(action.to), game.enemies.at(action.to));
-        else if (result.reason === 'noStamina') readoutText = staminaText.describeNoStamina(labelOf(action.to), result.cost, result.stamina);
         else readoutText = text.describeImpassable(labelOf(action.to));
         if (result.ok) followPlayer();
         break;
@@ -630,7 +606,6 @@ async function boot() {
       recenter: document.getElementById('recenter'),
       clock: document.getElementById('clock-status'),
       wait: document.getElementById('wait-button'),
-      camp: document.getElementById('camp-button'),
       inventory: document.getElementById('inventory-status'),
       health: document.getElementById('health-status'),
       actions: document.getElementById('context-actions'),
@@ -653,12 +628,8 @@ async function boot() {
         if (result.ok) {
           ui.noWay = null;
           readoutText = clockText.withEvents(clockText.WAITED, lastEvents);
-        } else readoutText = campText.describeWaitRefused(result.reason);
+        }
         refresh();
-      },
-      onCamp() {
-        if (travel.active) return; // the button is disabled while travelling
-        campPanel.show();
       },
       onAction(index) {
         // Buttons are rebuilt on every refresh, so `index` names a current
@@ -671,7 +642,6 @@ async function boot() {
         ui.noWay = null;
         ui.selected = o.at ?? null;
         if (result.ok) readoutText = clockText.describeEvents(lastEvents);
-        else if (result.reason === 'noStamina') readoutText = staminaText.describeNoStamina(labelOf(o.at ?? player.position), result.cost, result.stamina);
         else if (kind === 'gather') readoutText = gatherText.describeGatherRefused(result.reason, labelOf(o.at));
         else if (kind === 'interact') readoutText = poiText.describeInteractRefused(result.reason, labelOf(o.at));
         else if (kind === 'return') readoutText = expeditionText.describeReturnRefused(result.reason);
@@ -681,52 +651,12 @@ async function boot() {
     },
   );
 
-  const staminaBar = createStaminaBar(
-    {
-      root: document.getElementById('stamina-bar'),
-      meter: document.getElementById('stamina-meter'),
-      text: document.getElementById('stamina-text'),
-      fatigue: document.getElementById('fatigue-status'),
-      home: document.getElementById('home-estimate'),
-      prompt: document.getElementById('stamina-prompt'),
-      promptText: document.getElementById('stamina-prompt-text'),
-      campButton: document.getElementById('nightfall-camp'),
-    },
-    {
-      onCamp() {
-        if (travel.active) return;
-        campPanel.show();
-      },
-    },
-  );
-
-  // The camp screen (G05): camp, or rest, as one turn through the pipeline.
-  const campPanel = createCampPanel(
-    {
-      dialog: document.getElementById('camp-dialog'),
-      title: document.getElementById('camp-title'),
-      intro: document.getElementById('camp-intro'),
-      rows: document.getElementById('camp-rows'),
-      message: document.getElementById('camp-message'),
-      cancel: document.getElementById('camp-cancel'),
-      rest: document.getElementById('camp-rest'),
-      confirm: document.getElementById('camp-confirm'),
-    },
-    {
-      view: () => campText.campView(campPreview(game)),
-      onCamp(rest) {
-        travel.stop({ silent: true });
-        const result = act({ type: 'camp', rest });
-        if (!result.ok) return campText.describeCampRefused(result.reason);
-        campPanel.close();
-        Object.assign(ui, { preview: null, travelTarget: null, noWay: null, selected: null });
-        readoutText = campText.describeDawnReport(lastEvents); // a defeat by hunger rewrites it
-        refresh();
-        return null;
-      },
-    },
-  );
-  document.getElementById('camp-dialog').addEventListener('close', () => refresh());
+  const wakeBar = createWakeBar({
+    root: document.getElementById('wake-bar'),
+    meter: document.getElementById('wake-meter'),
+    text: document.getElementById('wake-text'),
+    home: document.getElementById('home-estimate'),
+  });
 
   // The event panel (W02): the scene of a site (W03, systems/sites.js) while one is up. Each option
   // goes through the turn pipeline (not a turn: eventChoose costs nothing). The debug preview
@@ -877,7 +807,7 @@ async function boot() {
   /** Download the current world's save; returns what to show. */
   function exportSave() {
     if (damaged) return 'There is no world to export yet: download the damaged save instead.';
-    const name = saveSlot.exportFileName(game, dayClockOf(game).day);
+    const name = saveSlot.exportFileName(game);
     download(name, saveSlot.exportText(game));
     return `Save exported as ${name}.`;
   }
@@ -906,7 +836,7 @@ async function boot() {
     useGame(next);
     writeSeedToUrl(world.seed);
     worldPanel.showSeed(world.seed);
-    Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null, nightOffered: null });
+    Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null });
     pendingEnd = null;
     lastEvents = [];
     sanctuaryPanel.close();

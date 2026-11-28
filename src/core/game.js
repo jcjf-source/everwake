@@ -6,12 +6,10 @@
  *
  *   1. validate   the action (actions.js). Invalid: stop here; nothing
  *                 changes, no turn passes, nothing is logged or saved.
- *   2. apply      pay the action's stamina (systems/stamina.js), then the
- *                 player's own effect (e.g. the step, a gather); it may
- *                 return events of its own, which come first.
- *   3. advance    the world clock by the action's cost. If the action moved
- *                 the expedition's day clock (systems/night.js dayClockOf)
- *                 to a new part, a `dayPart` event follows the action's own.
+ *   2. apply      the player's own effect (e.g. the step, a gather),
+ *                 including the Wake it raises (W06, systems/wake.js); it
+ *                 may return events of its own, which come first.
+ *   3. advance    the world clock by the action's cost.
  *   4. react      each reaction (enemies: systems/enemies.js; the player's
  *                 condition: systems/combat.js) in registration order.
  *                 Battle turns skip this step, as their enemies act inside.
@@ -20,9 +18,8 @@
  *                 sighted from afar (W05, systems/sighting.js), and mark
  *                 the hex the player stands on as walked ground (G01).
  *   6. log        append this turn's events to the game log and journal.
- *   7. expedition add the turn to the expedition's tally (with the stamina
- *                 spent); a return or a defeat finishes the expedition and
- *                 files its report.
+ *   7. expedition add the turn to the expedition's tally; a return or a
+ *                 defeat finishes the expedition and files its report.
  *   8. save       call the save hook (main.js autosaves).
  *
  * Nothing here runs on its own: time passes only when an action succeeds.
@@ -42,8 +39,6 @@ import { createProgress } from '../systems/progression.js';
 import {
   createExpedition, recordTurn, beginExpedition, checkSetOut, sightRadiusOf, maxHealthOf,
 } from '../systems/expedition.js';
-import { payStamina } from '../systems/stamina.js';
-import { dayClockOf } from '../systems/night.js';
 
 /** Most recent log entries kept (older ones are dropped). */
 export const LOG_LIMIT = 100;
@@ -53,7 +48,7 @@ export const LOG_LIMIT = 100;
  * fresh map with the start revealed, an untouched world, every enemy at home
  * and unaware, an empty journal, and the clock at turn 0 (day 1, morning).
  * POIs in sight of the start are discovered at turn 0. Expedition 1 begins
- * active with full daily stamina.
+ * active, at Wake 0.
  */
 export function createGame(world) {
   const memory = createMapMemory(world.radius);
@@ -108,33 +103,22 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
     perform(game, action) {
       // 1. validate
       const v = validateAction(game, action);
-      if (!v.ok) {
-        const refused = { ok: false, action, reason: v.reason };
-        if (v.reason === 'noStamina') Object.assign(refused, { cost: v.cost, stamina: v.stamina });
-        return refused;
-      }
+      if (!v.ok) return { ok: false, action, reason: v.reason };
 
-      // 2. pay stamina, then apply (the action's own events come first)
+      // 2. apply (the action's own events come first)
       const from = { q: game.player.position.q, r: game.player.position.r };
-      const before = dayClockOf(game);
-      const paid = payStamina(game, action);
       const applied = v.def.apply(game, action);
       const events = applied?.events ? [...applied.events] : [];
 
       let turn = game.clock.turn;
       let interrupt = null;
-      // 3. advance the clock; a new day part is announced
+      // 3. advance the clock
       if (v.def.cost > 0) turn = advanceClock(game.clock, v.def.cost).to;
-      let time = dayClockOf(game);
-      // A camp (or an ambush battle ending in dawn, G09) reports the new day itself.
-      if ((time.day !== before.day || time.partIndex !== before.partIndex) && !events.some((e) => e.type === 'camped' || e.type === 'dawn')) {
-        events.push({ type: 'dayPart', turn, day: time.day, part: time.part });
-      }
 
       // 4. enemies and environment react (battle turns handle their own enemies)
       if (v.def.cost > 0 && !v.def.battle) {
         for (const react of reactions) {
-          const out = react(game, { action, turn, time, from, events });
+          const out = react(game, { action, turn, from, events });
           if (!out) continue;
           if (out.events) events.push(...out.events);
           if (out.interrupt && !interrupt) interrupt = out.interrupt;
@@ -155,10 +139,9 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
       appendLog(game, events);
 
       // 7. the expedition's tally; a return or a defeat ends the expedition
-      const ended = recordTurn(game, { action, events, stamina: paid.stamina });
+      const ended = recordTurn(game, { action, events });
 
-      time = dayClockOf(game);
-      const result = { ok: true, action, cost: v.def.cost, stamina: paid.stamina, turn, time, events, revealed, interrupt, ended };
+      const result = { ok: true, action, cost: v.def.cost, turn, events, revealed, interrupt, ended };
       // 8. save
       if (onSave) onSave(game, result);
       return result;

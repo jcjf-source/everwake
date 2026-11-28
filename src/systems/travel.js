@@ -5,10 +5,8 @@
  * move action through the turn pipeline, so one turn per hex) for each hex,
  * with a short delay between steps so the journey is visible.
  *
- * Stamina: a step remaining stamina cannot pay for is refused (`noStamina`)
- * and changes nothing. Travel then stops with an `outOfStamina` event
- * instead of `blocked`: the route is still good, so the caller keeps the
- * rest of it as a preview.
+ * A step the pipeline refuses stops travel with a `blocked` event. (W06
+ * removed G05's `outOfStamina` stop: the Wake never refuses a step.)
  *
  * The timer is injectable so tests can drive travel deterministically.
  */
@@ -21,8 +19,7 @@ export const STEP_DELAY_MS = 150;
  * @typedef {{ type: 'step' | 'arrived', at: Hex, done: number, total: number, destination: Hex }
  *   | { type: 'stopped', done: number, total: number, destination: Hex }
  *   | { type: 'blocked', at: Hex, reason: string, done: number, total: number, destination: Hex }
- *   | { type: 'interrupted', at: Hex, reason: string, done: number, total: number, destination: Hex }
- *   | { type: 'outOfStamina', at: Hex, cost: number, stamina: number, done: number, total: number, destination: Hex }} TravelEvent
+ *   | { type: 'interrupted', at: Hex, reason: string, done: number, total: number, destination: Hex }} TravelEvent
  */
 export function createTravel({ step, onEvent, delay = STEP_DELAY_MS, schedule = setTimeout, cancel = clearTimeout }) {
   /** @type {{ path: Hex[], index: number } | null} */
@@ -44,8 +41,7 @@ export function createTravel({ step, onEvent, delay = STEP_DELAY_MS, schedule = 
     if (!result.ok) {
       const done = route.index;
       finish();
-      if (result.reason === 'noStamina') onEvent({ type: 'outOfStamina', at: to, cost: result.cost, stamina: result.stamina, done, total: path.length, destination });
-      else onEvent({ type: 'blocked', at: to, reason: result.reason ?? 'blocked', done, total: path.length, destination });
+      onEvent({ type: 'blocked', at: to, reason: result.reason ?? 'blocked', done, total: path.length, destination });
       return;
     }
     route.index += 1;
