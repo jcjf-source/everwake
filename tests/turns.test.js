@@ -92,9 +92,10 @@ test('clock: save round trip and malformed saves', () => {
 
 // ---------------------------------------------------------------- actions
 
-test('every action definition costs a whole number of turns ≥ 1', () => {
+test('every action definition costs a whole number of turns ≥ 1, but dropping a pouch card (0: not a turn)', () => {
   for (const [type, def] of Object.entries(ACTIONS)) {
-    assert.ok(Number.isInteger(def.cost) && def.cost >= 1, type);
+    assert.ok(Number.isInteger(def.cost) && def.cost >= (type === 'dropCard' ? 0 : 1), type);
+    if (type === 'dropCard') assert.equal(def.cost, 0);
     assert.equal(typeof def.validate, 'function', type);
     assert.equal(typeof def.apply, 'function', type);
   }

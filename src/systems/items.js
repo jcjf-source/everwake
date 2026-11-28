@@ -14,6 +14,7 @@
 import { CONSUMABLE_IDS, ITEMS, SLOTS, itemDef, slotOf } from '../data/items.js';
 import { countOf, equip, equippedIn, removeItem, unequip } from './inventory.js';
 import { playerStats } from './combat.js';
+import { pouchCapacityOf, pouchList } from './pouch.js';
 
 // ---------------------------------------------------------------- use
 
@@ -95,7 +96,9 @@ export function unequipSlot(game, slot) {
  *  - `slots`: `[{ slot, item, def, unequip }]` (`unequip` is its check);
  *  - `items`: carried items in ITEM order, each `{ item, def, count, action }`
  *    where `action` is the item's button: `{ type: 'use' | 'equip', check }`
- *    or null for materials. A failed check is shown as a disabled button.
+ *    or null for materials. A failed check is shown as a disabled button;
+ *  - `pouch`, `pouchCapacity`, `drop` (G11): the charged battle cards
+ *    carried, how many fit, and whether one can be dropped now.
  */
 export function inventoryView(game) {
   const p = game.player;
@@ -112,5 +115,11 @@ export function inventoryView(game) {
     else if (slotOf(id)) action = { type: 'equip', check: checkEquip(game, id) };
     return { item: id, def, count: countOf(inv, id), action };
   });
-  return { stats: { attack, defense, health: p.health, maxHealth: p.maxHealth }, slots, items };
+  // G11: the pouch, and whether a card can be dropped now (only on an expedition, outside a battle).
+  const drop = game.expedition && game.expedition.status !== 'active' ? { ok: false, reason: 'noExpedition' }
+    : game.battle ? { ok: false, reason: 'inBattle' } : { ok: true };
+  return {
+    stats: { attack, defense, health: p.health, maxHealth: p.maxHealth }, slots, items,
+    pouch: pouchList(game), pouchCapacity: pouchCapacityOf(game), drop,
+  };
 }

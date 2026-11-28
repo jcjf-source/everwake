@@ -10,27 +10,52 @@
  *  - `uses` [min, max]: how many interactions it holds (each one turn);
  *  - `effect`: 'finds' (each use yields one roll of `finds`, weighted) or
  *    'reveal' (the shrine: maps the land within `revealRadius` of it).
- * Find tables list `[weight, { item: count }]` (data/items.js ids); every
+ * `finds` has one table per distance tier (G10, world/tiers.js):
+ * `{ inner, mid, deep }`, chosen by the POI's own tier. `inner` is the
+ * table every POI used before G10; the Mid Wilds and the Deep Frontier give
+ * more materials, and potions and gear more often.
+ * Find tables list `[weight, entry]` (data/items.js pickWeighted): items
+ * `{ item: count }`, a charged battle card `{ card: id }` (G12), or a
+ * blueprint `{ blueprint: true }` (G12; rare, in Deep Frontier ruins). Every
  * entry is non-empty, so each use has a real outcome. Besides materials and
- * herbs, ruins, chests, camps and caves can hold potions and old gear.
+ * herbs, ruins, chests, camps and caves can hold potions, old gear and
+ * charged cards: tier 1 cards in every table, tier 2 from the Mid Wilds out,
+ * tier 3 only in the Deep Frontier (validation refuses a card above its
+ * table's tier).
  */
 import { freezeLootTable, validateLootTable } from './items.js';
+import { TIERS } from './expeditionTuning.js';
+
+/** The tiers a find table is kept for (data/expeditionTuning.js TIERS ids). */
+export const FIND_TIERS = Object.freeze(TIERS.map((t) => t.id));
 
 const defs = [
   {
     id: 'ruins', name: 'Ruins', verb: 'Search', done: 'searched', uses: [2, 3], effect: 'finds',
     names: ['Fallen watchtower', 'Broken chapel', 'Sunken hall', 'Toppled colonnade', 'Old waystation'],
-    finds: [[3, { stone: 3 }], [2, { stone: 2, herbs: 1 }], [2, { herbs: 2 }], [2, { wood: 2, stone: 1 }], [1, { healingPotion: 1, stone: 1 }], [1, { ringMail: 1 }], [1, { shortSword: 1 }]],
+    finds: {
+      inner: [[3, { stone: 3 }], [2, { stone: 2, herbs: 1 }], [2, { herbs: 2 }], [2, { wood: 2, stone: 1 }], [1, { healingPotion: 1, stone: 1 }], [1, { ringMail: 1 }], [1, { shortSword: 1 }], [1, { card: 'herbalSurge' }]],
+      mid: [[2, { stone: 4 }], [2, { stone: 3, herbs: 2 }], [2, { wood: 3, stone: 2 }], [2, { healingPotion: 1, stone: 2 }], [2, { ringMail: 1 }], [2, { shortSword: 1 }], [1, { card: 'herbalSurge' }], [1, { card: 'piercingThrust' }]],
+      deep: [[2, { stone: 5, herbs: 2 }], [2, { wood: 3, stone: 3 }], [3, { healingPotion: 2 }], [2, { ringMail: 1, healingPotion: 1 }], [2, { shortSword: 1, healingPotion: 1 }], [1, { card: 'whirlwind' }], [1, { card: 'fireFlask' }], [1, { blueprint: true }]],
+    },
   },
   {
     id: 'camp', name: 'Abandoned camp', verb: 'Search', done: 'searched', uses: [1, 1], effect: 'finds',
     names: ['Abandoned camp', "Trapper's camp", 'Cold hearth', "Woodcutter's lean-to"],
-    finds: [[3, { food: 2 }], [2, { wood: 3 }], [2, { food: 1, herbs: 1 }], [2, { wood: 2, rations: 2 }], [1, { healingPotion: 1 }]],
+    finds: {
+      inner: [[3, { food: 2 }], [2, { wood: 3 }], [2, { food: 1, herbs: 1 }], [2, { wood: 2, rations: 2 }], [1, { healingPotion: 1 }], [1, { card: 'smokeBomb' }]],
+      mid: [[3, { food: 3 }], [2, { wood: 4 }], [2, { food: 2, herbs: 2 }], [2, { wood: 3, rations: 3 }], [2, { healingPotion: 1, food: 1 }], [1, { card: 'smokeBomb' }]],
+      deep: [[2, { food: 3, rations: 2 }], [2, { wood: 5 }], [2, { herbs: 3, food: 2 }], [3, { healingPotion: 1, rations: 2 }], [1, { shortSword: 1 }], [1, { card: 'smokeBomb' }], [1, { card: 'herbalSurge' }]],
+    },
   },
   {
     id: 'chest', name: 'Chest', verb: 'Open', done: 'opened', uses: [1, 1], effect: 'finds',
     names: ['Half-buried chest', 'Mossy strongbox', "Traveller's cache"],
-    finds: [[2, { healingPotion: 2 }], [2, { healingPotion: 1, herbs: 2 }], [2, { rations: 3, herbs: 2 }], [1, { shortSword: 1 }], [1, { ringMail: 1 }]],
+    finds: {
+      inner: [[2, { healingPotion: 2 }], [2, { healingPotion: 1, herbs: 2 }], [2, { rations: 3, herbs: 2 }], [1, { shortSword: 1 }], [1, { ringMail: 1 }], [1, { card: 'herbalSurge' }], [1, { card: 'smokeBomb' }]],
+      mid: [[2, { healingPotion: 2, herbs: 1 }], [2, { healingPotion: 1, herbs: 3 }], [2, { rations: 4, herbs: 2 }], [2, { shortSword: 1 }], [2, { ringMail: 1 }], [1, { card: 'smokeBomb' }], [1, { card: 'piercingThrust' }], [1, { card: 'whirlwind' }]],
+      deep: [[3, { healingPotion: 3 }], [2, { healingPotion: 2, rations: 3 }], [2, { shortSword: 1, healingPotion: 1 }], [2, { ringMail: 1, healingPotion: 1 }], [2, { card: 'fireFlask' }], [1, { card: 'piercingThrust' }]],
+    },
   },
   {
     id: 'shrine', name: 'Shrine', verb: 'Read', done: 'read', uses: [1, 1], effect: 'reveal', revealRadius: 7,
@@ -39,14 +64,21 @@ const defs = [
   {
     id: 'cave', name: 'Cave', verb: 'Search', done: 'searched', uses: [1, 1], effect: 'finds',
     names: ['Cave mouth', 'Dark hollow', 'Mountain cleft'],
-    finds: [[3, { stone: 3, herbs: 1 }], [2, { stone: 2 }], [2, { herbs: 2 }], [1, { shortSword: 1, stone: 1 }]],
+    finds: {
+      inner: [[3, { stone: 3, herbs: 1 }], [2, { stone: 2 }], [2, { herbs: 2 }], [1, { shortSword: 1, stone: 1 }], [1, { card: 'smokeBomb' }]],
+      mid: [[3, { stone: 4, herbs: 1 }], [2, { stone: 3, herbs: 2 }], [2, { herbs: 3 }], [1, { healingPotion: 1, stone: 2 }], [1, { shortSword: 1, stone: 1 }], [1, { card: 'whirlwind' }]],
+      deep: [[3, { stone: 5, herbs: 2 }], [2, { herbs: 4 }], [2, { healingPotion: 1, stone: 3 }], [2, { shortSword: 1, stone: 2 }], [1, { card: 'fireFlask' }], [1, { card: 'whirlwind' }]],
+    },
   },
 ];
 
 for (const d of defs) {
   Object.freeze(d.uses);
   Object.freeze(d.names);
-  if (d.finds) freezeLootTable(d.finds);
+  if (d.finds) {
+    for (const t of FIND_TIERS) freezeLootTable(d.finds[t]);
+    Object.freeze(d.finds);
+  }
   Object.freeze(d);
 }
 
@@ -65,7 +97,11 @@ export function validatePoiType(d) {
   const [lo, hi] = d.uses ?? [];
   if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo < 1 || hi < lo) problems.push(`${d.id}: uses must be [min >= 1, max >= min]`);
   if (d.effect === 'finds') {
-    problems.push(...validateLootTable(d.finds, `${d.id} finds`));
+    if (!d.finds || typeof d.finds !== 'object' || Array.isArray(d.finds)) problems.push(`${d.id}: finds must have a table per tier (${FIND_TIERS.join(', ')})`);
+    else {
+      FIND_TIERS.forEach((t, i) => problems.push(...validateLootTable(d.finds[t], `${d.id} ${t} finds`, { maxCardTier: i + 1, blueprints: true })));
+      for (const k of Object.keys(d.finds)) if (!FIND_TIERS.includes(k)) problems.push(`${d.id}: finds has unknown tier ${k}`);
+    }
   } else if (d.effect === 'reveal') {
     if (!Number.isInteger(d.revealRadius) || d.revealRadius < 1) problems.push(`${d.id}: revealRadius must be an integer >= 1`);
   } else {

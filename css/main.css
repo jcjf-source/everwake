@@ -332,6 +332,9 @@ html, body {
   .stamina-bar { width: auto; max-width: calc(100vw - 10rem); padding: 0.35rem 0.5rem; }
   .stamina-bar__prompt-text { display: none; }
   .stamina-bar__camp { padding: 0 0.7rem; }
+  /* The inventory line grows with what is carried and can reach under the stamina bar:
+     keep the Pack button in front of it, at a fixed spot it can always be tapped. */
+  .hud-inventory #pack-button { order: -1; }
 }
 
 /* Carried resources: a coloured dot per resource. */
@@ -615,6 +618,7 @@ html, body {
   background: var(--res, var(--fog));
 }
 .pack-button { flex: none; min-width: 4.5rem; }
+.pack-row[data-card] .pack-row__name { color: var(--gold); }
 .pack-message { min-height: 1.2em; margin: 0 0 0.3rem; font-size: 0.82rem; color: var(--parchment); overflow-wrap: anywhere; }
 
 /* Short landscape phones: keep the whole map dialog on screen without scrolling. */
@@ -734,6 +738,12 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 .battle-card:hover:not(:disabled) { border-color: #e6b3a3; }
+/* A charged card from the pouch (G11): a gold edge; its name carries its uses. */
+.battle-card--charged {
+  background: linear-gradient(to bottom, rgba(74, 58, 28, 0.95), rgba(38, 30, 20, 0.95));
+  border-color: var(--gold);
+}
+.battle-card--charged:hover:not(:disabled) { border-color: #f1d79a; }
 .battle-card:focus-visible, .battle-basic:focus-visible, .battle-choice:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .battle-card:disabled { cursor: default; opacity: 0.45; }
 .battle-card[aria-pressed="true"], .battle-basic[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--gold); }

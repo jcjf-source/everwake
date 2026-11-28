@@ -8,7 +8,8 @@
     "start": "node tools/serve.mjs",
     "test": "node --test",
     "check:browser": "node tools/browser/check-world.mjs",
-    "perf": "node tools/browser/perf.mjs"
+    "perf": "node tools/browser/perf.mjs",
+    "sim": "node tools/sim/expeditions.mjs"
   },
   "engines": {
     "node": ">=18"

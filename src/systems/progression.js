@@ -2,12 +2,15 @@
  * Permanent progression (Task 12): insight, the currency earned by
  * exploring, and the upgrades it buys at the sanctuary.
  *
- *   game.progress = { insight, upgrades: { id: level }, history: [report…] }
+ *   game.progress = { insight, upgrades: { id: level }, history: [report…], blueprints: [id], prepared: { card: n } }
  *
  * *Player persistent state* (see "State model" in docs/TECHNICAL.md): it
  * survives death and every expedition, and is saved with the game
  * (systems/persistence.js). `history` holds
- * every finished expedition's report (systems/expedition.js), oldest first.
+ * every finished expedition's report (systems/expedition.js), oldest first;
+ * `blueprints` the recipes known (G12, systems/blueprints.js); `prepared`
+ * the cards crafted at the sanctuary since the last expedition ended (G13,
+ * systems/crafting.js), which the next expedition's report lists.
  *
  * Insight rewards discovery more than fighting: hexes newly mapped, places
  * discovered and explored, and only then enemies defeated (INSIGHT). An
@@ -20,6 +23,7 @@
  * Simulation only (no DOM).
  */
 import { UPGRADES, UPGRADE_IDS, levelOf, maxLevel, nextCost, effectAt } from '../data/upgrades.js';
+import { startingBlueprints } from './blueprints.js';
 
 /** Insight per thing achieved on an expedition. */
 export const INSIGHT = Object.freeze({
@@ -31,16 +35,24 @@ export const INSIGHT = Object.freeze({
   explored: 2,
   /** Per enemy defeated. */
   enemy: 3,
+  /**
+   * G14: per distance tier beyond the Inner Wilds reached (the tally's
+   * `deepest`), so pushing deeper is rewarded. Nights earn nothing: camping
+   * in the sanctuary ward is safe, so a night bonus could be farmed.
+   * G15: 5 (was 8). Every expedition earns it again, so walking out along
+   * a known route to the Deep Frontier and back paid as well as exploring.
+   */
+  tier: 5,
 });
 
 export function createProgress() {
-  return { insight: 0, upgrades: {}, history: [] };
+  return { insight: 0, upgrades: {}, history: [], blueprints: startingBlueprints(), prepared: {} };
 }
 
 /**
  * The insight an expedition's tally earns:
- * `{ mapping, places, explored, enemies, total }`.
- * @param {{ mapped: number, places: number, explored: number, defeated: Record<string, number> }} t
+ * `{ mapping, places, explored, enemies, depth, total }` (`depth`: G14).
+ * @param {{ mapped: number, places: number, explored: number, defeated: Record<string, number>, deepest?: number }} t
  */
 export function insightFor(t) {
   const kills = Object.values(t.defeated ?? {}).reduce((a, b) => a + b, 0);
@@ -49,8 +61,9 @@ export function insightFor(t) {
     places: t.places * INSIGHT.place,
     explored: t.explored * INSIGHT.explored,
     enemies: kills * INSIGHT.enemy,
+    depth: (t.deepest ?? 0) * INSIGHT.tier,
   };
-  out.total = out.mapping + out.places + out.explored + out.enemies;
+  out.total = out.mapping + out.places + out.explored + out.enemies + out.depth;
   return out;
 }
 

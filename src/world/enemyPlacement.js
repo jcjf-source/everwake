@@ -17,7 +17,7 @@
  */
 import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
 import { hashInts, toUnit } from '../core/rng.js';
-import { pickWeighted } from '../data/items.js';
+import { pickWeighted, lootItems, lootCard } from '../data/items.js';
 import { hexDistance, hexNeighbor } from './hex.js';
 
 /** Bump when placement output changes (a golden test guards it). */
@@ -102,11 +102,18 @@ export function placeEnemies(seedNumber, ctx) {
 /**
  * What `enemy` leaves when it falls: one roll of its type's loot table from
  * hashes of (seed, home hex), so it is part of the world definition, like a
- * chest's contents. Pure.
+ * chest's contents. Items `{ item: n }` or a charged card `{ card: id }`
+ * (G12; data/items.js lootKind). Pure.
  * @param {{ type: string, home: {q:number,r:number} }} enemy
- * @returns {Record<string, number>}
+ * @returns {Record<string, unknown>} a copy
  */
-export function rollLoot(seedNumber, enemy) {
+export function rollLootEntry(seedNumber, enemy) {
   const s = (seedNumber ^ SALT) >>> 0;
   return pickWeighted(ENEMY_TYPES[enemy.type].loot, hashInts(s, enemy.home.q, enemy.home.r, 77));
 }
+
+/** The items `enemy` leaves (`{}` when its loot is a card). */
+export const rollLoot = (seedNumber, enemy) => lootItems(rollLootEntry(seedNumber, enemy));
+
+/** The charged card `enemy` leaves (G12; systems/battleFlow.js puts it in the pouch), or null. */
+export const rollLootCard = (seedNumber, enemy) => lootCard(rollLootEntry(seedNumber, enemy));

@@ -32,7 +32,7 @@ export const FOG = Object.freeze({ UNKNOWN: 0, REMEMBERED: 1, VISIBLE: 2 });
 /** Base sight radius in hexes. */
 export const SIGHT_RADIUS = 4;
 
-/** Version of the `serialize()` format (2 adds walked ground, G01; version 1 still loads). */
+/** Version of the `serialize()` format (2 adds walked ground, G01; version 1 no longer loads since G14). */
 export const MAP_MEMORY_VERSION = 2;
 
 const ORIGIN = Object.freeze({ q: 0, r: 0 });
@@ -198,24 +198,24 @@ export function createMapMemory(radius) {
  * back REMEMBERED; call `observe(playerPosition)` afterwards to restore
  * what is visible. Malformed data is reported, never half-applied.
  *
- * Version 1 (before walked ground) still loads, with nothing walked; the
- * caller marks the player's hex (systems/persistence.js). In version 2 every
- * walked hex must also be known.
+ * Every walked hex must also be known. Version 1 (before walked ground,
+ * G01) is refused: G14 removed its compatibility path, as no save that
+ * still loads (systems/persistence.js, version 5 on) can hold it.
  * @returns {{ ok: true, memory: ReturnType<typeof createMapMemory>, version: number } | { ok: false, error: string }}
  */
 export function restoreMapMemory(data, radius) {
   if (!data || typeof data !== 'object') return { ok: false, error: 'map memory missing' };
-  if (data.version !== 1 && data.version !== MAP_MEMORY_VERSION) return { ok: false, error: `unsupported map memory version ${data.version}` };
+  if (data.version !== MAP_MEMORY_VERSION) return { ok: false, error: `unsupported map memory version ${data.version}` };
   if (data.radius !== radius) return { ok: false, error: `map radius ${data.radius} does not match world radius ${radius}` };
   const cells = cellOrder(radius);
   const known = fromBitset(data.known, cells.length, 'map memory');
   if (!known.ok) return known;
-  const walked = data.version === 1 ? null : fromBitset(data.walked, cells.length, 'walked ground');
-  if (walked && !walked.ok) return walked;
-  if (walked && walked.bits.some((bit) => !hasBit(known.bytes, bit))) return { ok: false, error: 'walked ground includes hexes that are not on the map' };
+  const walked = fromBitset(data.walked, cells.length, 'walked ground');
+  if (!walked.ok) return walked;
+  if (walked.bits.some((bit) => !hasBit(known.bytes, bit))) return { ok: false, error: 'walked ground includes hexes that are not on the map' };
   const memory = createMapMemory(radius);
   cells.forEach((i, bit) => { if (hasBit(known.bytes, bit)) memory._markKnown(i); });
-  if (walked) for (const bit of walked.bits) memory._markWalked(cells[bit]);
+  for (const bit of walked.bits) memory._markWalked(cells[bit]);
   return { ok: true, memory, version: data.version };
 }
 

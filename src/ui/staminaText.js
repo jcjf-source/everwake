@@ -15,7 +15,7 @@ export const describeStaminaLabel = (stamina, dayStamina) => `${stamina} of ${da
 export const describeFatigue = (fatigue) => (fatigue > 0 ? `Fatigue −${fatigue}` : '');
 
 /**
- * The route cost from systems/stride.js routeEstimate:
+ * The route cost from systems/stamina.js routeEstimate:
  * "9 stamina (you have 18)" or "9 stamina (3 short today · you have 6)".
  */
 export function describeRouteStamina(e) {
@@ -24,7 +24,7 @@ export function describeRouteStamina(e) {
 }
 
 /**
- * The Home estimate (systems/stride.js homeEstimate):
+ * The Home estimate (systems/stamina.js homeEstimate):
  * "Home 14 stamina", "Home 14 stamina (4 short today)",
  * "Home: free from here", "Home: you are on sanctuary ground", "Home: no known route".
  */

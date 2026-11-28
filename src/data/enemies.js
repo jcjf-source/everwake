@@ -21,7 +21,9 @@
  * - loot: what it leaves when it falls, `[weight, { item: count }]` (as POI
  *   finds); which entry is fixed per enemy by the world seed
  *   (enemyPlacement.js rollLoot). Beasts give food; skeletons carry what
- *   the ruin's old defenders kept.
+ *   the ruin's old defenders kept, now and then a Smoke Bomb (G12: a
+ *   `{ card: id }` entry; enemy tables are the same everywhere, so they
+ *   may hold tier 1 cards only).
  * - habitat: suitability 0..1 of each terrain for a roaming spawn
  *   (src/world/enemyPlacement.js). Skeletons have no roaming habitat: they
  *   guard ruins.
@@ -50,7 +52,7 @@ const defs = [
     health: 10, attack: 3, defense: 2,
     detectRange: 3, leashRange: 10, moveEvery: 2, attackRange: 1,
     behaviour: 'Guards ruins: slow (moves every other turn) but follows a long way.',
-    loot: [[4, { healingPotion: 1 }], [3, { shortSword: 1 }], [3, { ringMail: 1 }]],
+    loot: [[4, { healingPotion: 1 }], [3, { shortSword: 1 }], [3, { ringMail: 1 }], [2, { card: 'smokeBomb' }]],
     habitat: {},
   },
 ];

@@ -19,6 +19,7 @@ import { BATTLE_CARDS, BASIC_STRIKE, battleCardDef } from '../data/battleCards.j
 import { CHARGE_BONUS, damageOf } from '../systems/combat.js';
 import { DIRECTION_ARROWS, DIRECTION_NAMES } from './gatherText.js';
 import { describeBundle, itemNoun } from './itemText.js';
+import { chargedName } from './pouchText.js';
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const nameOf = (type) => lower(ENEMY_TYPES[type].name);
@@ -39,10 +40,14 @@ export function describeBattleEvent(e) {
       return `Battle with ${list}`;
     }
     case 'battleStrike': {
-      const notes = [e.cover ? 'cover' : '', e.block ? 'guarded' : ''].filter(Boolean);
+      const notes = [e.pierce ? 'pierces' : '', e.cover ? 'cover' : '', e.block ? 'guarded' : ''].filter(Boolean);
       return `${cardName(e.card)}: the ${nameOf(e.enemy)} takes ${e.damage}${notes.length ? ` (${notes.join(', ')})` : ''} · ${e.health}/${e.maxHealth}`;
     }
     case 'battleEnemyDown': return `${The(e.enemy)} falls`;
+    // Charged cards (G11).
+    case 'battleSplash': return `${cardName(e.card)} splashes the ${nameOf(e.enemy)}: ${e.damage} · ${e.health}/${e.maxHealth}`;
+    case 'battleHeal': return `${cardName(e.card)}: +${e.healed} health · ${e.health}/${e.maxHealth}`;
+    case 'battleCardSpent': return `${cardName(e.card)} is spent`;
     case 'battleBlock': return `${cardName(e.card)}: +${e.block} defense until your next turn`;
     case 'battleStep': return e.card ? `${cardName(e.card)}: you step` : 'You step';
     case 'battleUsed': return `You use ${itemNoun(e.item)}: +${e.healed} health · ${e.health}/${e.maxHealth}`;
@@ -56,7 +61,8 @@ export function describeBattleEvent(e) {
       if (e.charge) return ''; // the charge's blow or miss says it
       return e.blocked ? `${The(e.enemy)} is blocked` : `${The(e.enemy)} closes in`;
     case 'battleEnemyDefend': return `${The(e.enemy)} guards (+${e.block})`;
-    case 'battleTurn': case 'battleWon': case 'battleFled': case 'battleDefeated':
+    case 'battleFled': return e.card ? `${cardName(e.card)}: you slip away` : '';
+    case 'battleTurn': case 'battleWon': case 'battleDefeated':
       return ''; // the panel shows the new hand; battleEnded says how it went
     case 'battleEnded': {
       const loot = describeBundle(e.loot ?? {});
@@ -108,8 +114,7 @@ export function describeBattleStatus(battle) {
 function intentDamage(battle, e) {
   const p = battle.player();
   const cover = battle.arena().find((h) => hexEquals(h, p.position))?.cover ?? 0;
-  const def = ENEMY_TYPES[e.type];
-  return damageOf(def.attack + (e.intent.kind === 'charge' ? CHARGE_BONUS : 0), p.defense + cover);
+  return damageOf((e.attack ?? ENEMY_TYPES[e.type].attack) + (e.intent.kind === 'charge' ? CHARGE_BONUS : 0), p.defense + cover);
 }
 
 /** What an enemy's intent says: "will attack: 3 damage". */
@@ -188,6 +193,8 @@ export function resolveChoice(battle, pending) {
 
 /** The attack bonus the source strikes with. */
 const bonusOf = (battle, source) => (source.kind === 'card' ? BATTLE_CARDS[battle.hand()[source.index]]?.attack?.bonus ?? 0 : BASIC_STRIKE.bonus);
+/** Does the source pierce (G11)? */
+const pierceOf = (battle, source) => source.kind === 'card' && !!BATTLE_CARDS[battle.hand()[source.index]]?.pierce;
 
 /**
  * The buttons for the current stage: `[{ key, text, label, pick }]`, where
@@ -213,9 +220,10 @@ export function choiceButtons(battle, pending) {
   if (r.stage === 'target') {
     const from = pending.to ?? p.position;
     const bonus = bonusOf(battle, pending.source);
+    const pierce = pierceOf(battle, pending.source);
     return r.actions.map((a) => {
       const e = battle.enemies().find((x) => x.id === a.target);
-      const blow = battle.previewStrike(a.target, bonus);
+      const blow = battle.previewStrike(a.target, bonus, { pierce });
       const d = directionTo(from, e.position);
       const arrow = d >= 0 ? ` ${DIRECTION_ARROWS[d]}` : '';
       return {
@@ -288,15 +296,20 @@ export function describeHint(battle, pending) {
   }
 }
 
-/** The hand as buttons: `[{ index, card, name, about, label, enabled, armed }]`. */
+/**
+ * The hand as buttons: `[{ index, card, name, about, label, enabled, armed, charges }]`.
+ * A charged card (G11) shows its uses left: "Whirlwind · 2 uses" (`charges`; null for gear).
+ */
 export function battleHandButtons(battle, pending) {
-  return battle.hand().map((id, index) => {
+  const cards = battle.handCards?.() ?? battle.hand().map((id) => ({ id, charges: null }));
+  return cards.map(({ id, charges }, index) => {
     const c = BATTLE_CARDS[id];
+    const name = chargedName(id, charges);
     const enabled = candidatesFor(battle, { kind: 'card', index }).length > 0;
     return {
-      index, card: id, name: c.name, about: c.about, enabled,
+      index, card: id, name, about: c.about, enabled, charges,
       armed: pending?.source.kind === 'card' && pending.source.index === index,
-      label: `${c.name}: ${c.about}${enabled ? '' : ' (not now: nothing in reach)'}`,
+      label: `${name}: ${c.about}${enabled ? '' : ' (not now: nothing in reach)'}`,
     };
   });
 }

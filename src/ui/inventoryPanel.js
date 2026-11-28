@@ -8,15 +8,20 @@
  * message line without a turn passing. The view itself comes from
  * systems/items.js `inventoryView`, so the dialog has no state of its own
  * beyond the last message.
+ *
+ * G11: the pouch's charged battle cards are listed too, each with a Drop
+ * button (the `dropCard` action: cost 0, so no turn passes, but it is logged
+ * and saved like any action).
  */
 import {
   describeSlot, describeStats, effectText, itemButton, refusalNote, unequipButton,
 } from './itemText.js';
 import { describeHealth } from './combatText.js';
+import { describePouchHeading, pouchRows } from './pouchText.js';
 
 /**
  * @param {{ button: HTMLButtonElement, dialog: HTMLDialogElement, stats: HTMLElement,
- *   slots: HTMLElement, list: HTMLElement, message: HTMLElement }} el
+ *   slots: HTMLElement, list: HTMLElement, message: HTMLElement, pouch: HTMLElement, pouchHeading: HTMLElement }} el
  * @param {{
  *   view: () => ReturnType<typeof import('../systems/items.js').inventoryView>,
  *   onAction: (action: object) => string,
@@ -36,7 +41,7 @@ export function createInventoryPanel(el, handlers) {
     btn.title = label;
     if (check && !check.ok) btn.disabled = true;
     btn.dataset.index = String(actions.length);
-    btn.dataset.key = `${action.type}:${action.item ?? action.slot}`;
+    btn.dataset.key = action.type === 'dropCard' ? `dropCard:${action.index}` : `${action.type}:${action.item ?? action.slot}`;
     actions.push(action);
     return btn;
   }
@@ -96,6 +101,31 @@ export function createInventoryPanel(el, handlers) {
       li.className = 'pack-row pack-row--empty';
       li.textContent = 'Nothing carried.';
       el.list.append(li);
+    }
+
+    // The pouch (G11).
+    el.pouchHeading.textContent = describePouchHeading(v.pouch.length, v.pouchCapacity);
+    el.pouch.replaceChildren(...pouchRows(v.pouch).map((r) => {
+      const li = document.createElement('li');
+      li.className = 'pack-row';
+      li.dataset.card = r.card;
+      const what = document.createElement('span');
+      what.className = 'pack-row__name';
+      what.textContent = r.name;
+      const detail = document.createElement('span');
+      detail.className = 'pack-row__detail';
+      detail.textContent = r.detail;
+      const text = document.createElement('span');
+      text.className = 'pack-row__text';
+      text.append(what, detail);
+      li.append(text, actionButton(r.drop.text, r.drop.label, { type: 'dropCard', index: r.index, card: r.card }, v.drop));
+      return li;
+    }));
+    if (v.pouch.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'pack-row pack-row--empty';
+      li.textContent = 'No battle cards.';
+      el.pouch.append(li);
     }
   }
 

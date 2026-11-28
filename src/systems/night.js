@@ -20,21 +20,34 @@
  *     3. Rest (if chosen): eat NIGHT.restFood more food and clear up to
  *        NIGHT.restFatigueCleared fatigue (so a well-fed explorer stays fresher).
  *        Rest needs supper *and* its own food;
- *     4. threat: `game.expedition.threat` increases by NIGHT.threatPerNight;
- *     5. ambush roll: placeholder for G09;
- *     6. dawn: any unspent stamina is lost, and stamina refills to
- *        `dawnStamina(fatigue, hungry, rest)`.
+ *     4. threat: `game.expedition.threat` increases by NIGHT.threatPerNight
+ *        (its effects: systems/threat.js);
+ *     5. ambush roll (G09): seeded on (seed, expedition, night), with the
+ *        chance from the camp site and tonight's threat (threat.js
+ *        ambushChance). On a hit an enemy suited to the place appears beside
+ *        the camp (transient) and a battle starts that you cannot avoid. The
+ *        ambush comes before dawn (README decision 22): the tick stops here,
+ *        leaving `expedition.dawnPending = { rest }`, and dawn breaks when
+ *        the battle is won or fled (systems/battleFlow.js endBattle). A
+ *        defeat is the usual defeat, with no dawn;
+ *     6. dawn (systems/dawn.js breakDawn): any unspent stamina is lost,
+ *        stamina refills to `dawnStamina(fatigue, hungry, rest, max)`, and at
+ *        threat 2+ extra beasts appear beyond your sight.
  *
  * Simulation only (no DOM).
  */
 import { DIRECTIONS, hexNeighbor } from '../world/hex.js';
-import { BASE_STAMINA, MIN_DAY_STAMINA, NIGHT } from '../data/deckTuning.js';
+import { NIGHT } from '../data/expeditionTuning.js';
 import { dayClock } from '../core/clock.js';
+import { hashInts, toUnit } from '../core/rng.js';
+import { ambushChance } from './threat.js';
+import { addTransient, beastFor, breakDawn, canSpawnAt, dawnStamina, freeNeighbour } from './dawn.js';
+import { startBattle } from './battleFlow.js';
 import { countOf, removeItem } from './inventory.js';
 import { inSanctuaryWard } from './enemies.js';
 import { checkGather } from './gathering.js';
 import { checkInteract } from './pois.js';
-import { stepStamina, staminaCost } from './stride.js';
+import { maxStaminaOf, stepStamina, staminaCost } from './stamina.js';
 
 /** Food-like items eaten at supper and for Rest, in the order they are eaten. */
 export const FOOD_ITEMS = Object.freeze(['food', 'rations']);
@@ -75,7 +88,7 @@ export function campSite(world, at) {
   return t && WOODS.includes(t.terrain) ? 'woods' : 'open';
 }
 
-/** The ambush risk of each camp site (keys of deckTuning THREAT.ambushChance; G09 reads it). */
+/** The ambush risk of each camp site (keys of expeditionTuning THREAT.ambushChance). */
 export const CAMP_RISK = Object.freeze({ sanctuary: 'none', woods: 'low', open: 'normal', lair: 'high' });
 
 // ---------------------------------------------------------------- nightfall
@@ -120,8 +133,8 @@ export function dayClockOf(game) {
   const x = game.expedition;
   return dayClock({
     nights: x?.nights ?? 0,
-    stamina: x?.stamina ?? BASE_STAMINA,
-    dayStamina: x?.dayStamina ?? BASE_STAMINA,
+    stamina: x?.stamina ?? maxStaminaOf(game),
+    dayStamina: x?.dayStamina ?? maxStaminaOf(game),
     nightfall: checkNightfall(game).night,
   });
 }
@@ -130,10 +143,31 @@ export function dayClockOf(game) {
 
 const foodNeeded = (rest) => NIGHT.supperFood + (rest ? NIGHT.restFood : 0);
 
-/** Daily stamina granted at the next dawn. */
-export function dawnStamina(fatigue, hungry, rest) {
-  const raw = BASE_STAMINA - fatigue - (hungry ? NIGHT.hungryStaminaPenalty : 0) - (rest ? NIGHT.restStaminaPenalty : 0);
-  return Math.max(MIN_DAY_STAMINA, raw);
+export { dawnStamina };
+
+const AMBUSH_SALT = 0x0a3b0574;
+
+/** The ambush roll (0..1) for `night` of the expedition under way: a hit if below the chance. */
+export const ambushRoll = (game, night) => toUnit(hashInts(((game.world.seedNumber ?? 0) ^ AMBUSH_SALT) >>> 0, game.expedition.number, night, 0));
+
+/**
+ * The enemy that would ambush a camp at `at` (G09): a skeleton beside ruins,
+ * else the beast that suits the camp's ground (a wolf if none does), on a
+ * free neighbour of the camp (or a hex two away). `{ type, at }` or null if
+ * there is no room.
+ */
+export function ambusherFor(game, at, site, salt) {
+  const beside = [at, ...DIRECTIONS.map((_, i) => hexNeighbor(at, i))];
+  const ruin = site === 'lair' && beside.some((h) => game.world.poiAt?.(h)?.type === 'ruins');
+  const type = ruin ? 'skeleton' : beastFor(game, at, salt) ?? 'wolf';
+  let h = freeNeighbour(game, at, salt);
+  if (!h) {
+    for (let i = 0; i < DIRECTIONS.length && !h; i++) {
+      const n = hexNeighbor(at, i);
+      if (game.world.has(n) && game.world.isWalkable(n)) h = freeNeighbour(game, n, salt);
+    }
+  }
+  return h && canSpawnAt(game, h) ? { type, at: h } : null;
 }
 
 /**
@@ -151,7 +185,7 @@ export function checkCamp(game, action) {
  * What camping here tonight would bring, for the camp screen:
  * `{ site, risk, night, food, supper: { item | null, damage, hungry }, foodAfter,
  *   fatigue: { now, after, afterRest }, stamina: { plain, rest, max }, rest: { ok, reason?, food },
- *   nightfall, ambush: null }`.
+ *   nightfall, threat: { now, after }, ambush }` (`ambush`: tonight's chance, 0..1, at the threat after tonight).
  */
 export function campPreview(game) {
   const inv = game.player.inventory;
@@ -163,6 +197,8 @@ export function campPreview(game) {
   const fatigueAfter = fatigueNow + NIGHT.fatiguePerNight;
   const fatigueAfterRest = Math.max(0, fatigueAfter - NIGHT.restFatigueCleared);
   const restCheck = checkCamp(game, { rest: true });
+  const threatNow = game.expedition?.threat ?? 0;
+  const threatAfter = threatNow + NIGHT.threatPerNight;
   return {
     site,
     risk: CAMP_RISK[site],
@@ -172,13 +208,14 @@ export function campPreview(game) {
     foodAfter: Math.max(0, food - NIGHT.supperFood),
     fatigue: { now: fatigueNow, after: fatigueAfter, afterRest: fatigueAfterRest },
     stamina: {
-      plain: dawnStamina(fatigueAfter, !fed, false),
-      rest: dawnStamina(fatigueAfterRest, !fed, true),
-      max: BASE_STAMINA,
+      plain: dawnStamina(fatigueAfter, !fed, false, maxStaminaOf(game)),
+      rest: dawnStamina(fatigueAfterRest, !fed, true, maxStaminaOf(game)),
+      max: maxStaminaOf(game),
     },
     rest: restCheck.ok ? { ok: true, food: NIGHT.restFood } : { ok: false, reason: restCheck.reason, food: NIGHT.restFood },
     nightfall: checkNightfall(game).night,
-    ambush: null,
+    threat: { now: threatNow, after: threatAfter },
+    ambush: ambushChance(CAMP_RISK[site], threatAfter),
   };
 }
 
@@ -190,7 +227,10 @@ export function campPreview(game) {
  *  - `fatigue { added, total }`;
  *  - `rested { eaten, cleared, fatigue, left }` when resting;
  *  - `threat { level }`;
- *  - `dawn { day, night, stamina, lost, hungry, rested, fatigue }`.
+ *  - `ambush { night, chance, hit }` (with `id, enemy, at` on a hit, then
+ *    the `battleStarted` event; nothing else follows until the battle ends);
+ *  - `dawn { day, night, stamina, lost, hungry, rested, fatigue }`, then any
+ *    `enemySpawned { id, enemy, at, transient, pair }` (systems/dawn.js).
  */
 export function makeCamp(game, action) {
   const x = game.expedition;
@@ -225,19 +265,26 @@ export function makeCamp(game, action) {
     events.push({ type: 'rested', eaten: restEaten, cleared, fatigue: x.fatigue, left: foodCount(p.inventory) });
   }
 
-  // 4. The wild wakes (read from G09).
+  // 4. The wild wakes (systems/threat.js).
   x.threat += NIGHT.threatPerNight;
   events.push({ type: 'threat', level: x.threat });
 
-  // 5. Ambush roll: G09.
+  // 5. Ambush roll (G09): before dawn.
+  const site = events[0].site;
+  const chance = ambushChance(CAMP_RISK[site], x.threat);
+  if (chance > 0 && ambushRoll(game, night) < chance) {
+    const foe = ambusherFor(game, at, site, hashInts(((game.world.seedNumber ?? 0) ^ AMBUSH_SALT) >>> 0, x.number, night, 1));
+    if (foe) {
+      const e = addTransient(game, foe.type, foe.at, 'hunting');
+      events.push({ type: 'ambush', night, chance, hit: true, id: e.id, enemy: e.type, at: { q: foe.at.q, r: foe.at.r } });
+      x.dawnPending = { rest };
+      events.push(...startBattle(game, [e]));
+      return events;
+    }
+  }
+  events.push({ type: 'ambush', night, chance, hit: false });
 
   // 6. Dawn.
-  const lost = x.stamina;
-  const next = dawnStamina(x.fatigue, x.hungry, rest);
-  x.stamina = next;
-  x.dayStamina = next;
-  events.push({
-    type: 'dawn', day: night + 1, night, stamina: next, lost, hungry: x.hungry, rested: rest, fatigue: x.fatigue,
-  });
+  events.push(...breakDawn(game, rest));
   return events;
 }

@@ -283,7 +283,11 @@ test('restore refuses bad saves', () => {
   const good = battleWith().serialize();
   const cases = [
     [null, /not an object/],
-    [{ ...good, version: 2 }, /version/],
+    [{ ...good, version: 4 }, /version/],
+    [{ ...good, enemies: [{ ...good.enemies[0], maxHealth: 1 }] }, /maximum health/],
+    [{ ...good, enemies: [{ ...good.enemies[0], maxHealth: 99 }] }, /maximum health/],
+    [{ ...good, enemies: [{ ...good.enemies[0], attack: 0 }] }, /attack/],
+    [{ ...good, enemies: [{ ...good.enemies[0], charge: 2 }] }, /charge/],
     [{ ...good, tiles: [] }, /arena/],
     [{ ...good, tiles: [...good.tiles, [99, 99, 'grassland']] }, /too far/],
     [{ ...good, tiles: [...good.tiles, good.tiles[0]] }, /twice/],
@@ -348,4 +352,24 @@ test('fuzz: random battles stay consistent and round-trip at every turn; scrambl
       assert.equal(typeof s.ok, 'boolean');
     }
   }
+});
+
+test('a cramped arena (G15): with no free open hex left, fighters keep their shallow-water hexes, and the save restores', () => {
+  // Shallow water everywhere but one grass hex, which the player takes: the wolf stays on its own (shallow) hex.
+  const rows = OPEN.map((line) => line.replace(/./g, '~'));
+  rows[3] = '~ ~ ~ . ~ ~ ~';
+  const b = battleWith({ rows, enemies: [wolfAt(hex(4, 3)), wolfAt(hex(2, 3), 2)] });
+  assert.deepEqual(b.player().position, O);
+  assert.deepEqual(foe(b, 1).position, hex(4, 3));
+  assert.deepEqual(foe(b, 2).position, hex(2, 3));
+  const back = restoreBattle(JSON.parse(JSON.stringify(b.serialize())), SEED);
+  assert.ok(back.ok, back.error);
+  // The player on shallow water too (the battle began where they waded).
+  const wading = battleWith({ rows: OPEN.map((line) => line.replace(/./g, '~')), enemies: [wolfAt(hex(4, 3))] });
+  assert.deepEqual(wading.player().position, O);
+  assert.deepEqual(foe(wading, 1).position, hex(4, 3));
+  assert.ok(restoreBattle(JSON.parse(JSON.stringify(wading.serialize())), SEED).ok);
+  // Mountains and deep water still are no place to stand.
+  const rock = OPEN.map((line) => line.replace(/./g, 'M'));
+  assert.throws(() => battleWith({ rows: rock }), /no room/);
 });

@@ -216,12 +216,10 @@ test('world changes: save round trip and malformed saves', () => {
   const back = restoreWorldChanges(JSON.parse(JSON.stringify(saved)));
   assert.equal(back.ok, true);
   assert.deepEqual(back.changes.serialize(), saved);
-  // A Task 07 (version 1) save still loads, with no POI uses.
-  const v1 = restoreWorldChanges({ version: 1, gathered: [[3, -2, 3]] });
-  assert.equal(v1.ok, true);
-  assert.deepEqual(v1.changes.serialize(), { version: 2, gathered: [[3, -2, 3]], pois: [] });
-  for (const bad of [null, 5, { version: 3, gathered: [], pois: [] }, { version: 2, gathered: [] }, { version: 1 }, { version: 1, gathered: [[1, 2]] },
-    { version: 1, gathered: [[1, 2, 0]] }, { version: 1, gathered: [[1, 2, 1], [1, 2, 3]] }, { version: 1, gathered: [['a', 2, 1]] }]) {
+  // A Task 07 (version 1) save no longer loads (G14 removed its compatibility path).
+  assert.match(restoreWorldChanges({ version: 1, gathered: [[3, -2, 3]] }).error, /unsupported world changes version 1/);
+  for (const bad of [null, 5, { version: 3, gathered: [], pois: [] }, { version: 2, gathered: [] }, { version: 2, gathered: [[1, 2]], pois: [] },
+    { version: 2, gathered: [[1, 2, 0]], pois: [] }, { version: 2, gathered: [[1, 2, 1], [1, 2, 3]], pois: [] }, { version: 2, gathered: [['a', 2, 1]], pois: [] }]) {
     assert.equal(restoreWorldChanges(bad).ok, false, JSON.stringify(bad));
   }
   assert.throws(() => c.recordGather(hex(0, 0), 0), RangeError);

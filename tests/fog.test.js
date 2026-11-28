@@ -11,7 +11,7 @@ import { fitView, hexToScreen, visibleHexes } from '../src/render/gridView.js';
 import { drawGrid, REMEMBERED_VEIL, WALKED_DEBUG_FILL } from '../src/render/gridRenderer.js';
 import { TERRAIN_PALETTE } from '../src/render/terrainStyle.js';
 import { asciiWorld } from './helpers/asciiMap.js';
-import { giveStride } from './helpers/stride.js';
+import { giveStamina } from './helpers/stamina.js';
 
 const ORIGIN = hex(0, 0);
 const keys = (hexes) => new Set(hexes.map(hexKey));
@@ -173,7 +173,7 @@ test('decideTap: unmapped hexes are explained, never routed to', () => {
 
 test('exploring a generated world: start reveals only nearby hexes; walking reveals the path corridor', () => {
   const world = createWorld('everwake', 40);
-  const game = giveStride(createGame(world));
+  const game = giveStamina(createGame(world));
   const { player, memory: m } = game;
   const turns = createTurnSystem();
   assert.deepEqual(keys(m.knownHexes()), keys(hexesInRange(world.sanctuary, SIGHT_RADIUS)), 'only nearby tiles at start');
@@ -331,7 +331,7 @@ test('walked ground: seeing is not walking; only known map hexes can be walked',
   assert.equal(m.knownCount, hexesInRange(ORIGIN, 3).length + 7);
 });
 
-test('walked ground: version 2 round trip; version 1 loads with nothing walked; malformed walked data rejected', () => {
+test('walked ground: version 2 round trip; version 1 is refused (G14); malformed walked data rejected', () => {
   const R = 40;
   const m = createMapMemory(R);
   for (const at of [hex(0, 0), hex(3, -1), hex(-20, 10), hex(40, -40)]) { m.observe(at); m.markWalked(at); }
@@ -346,18 +346,13 @@ test('walked ground: version 2 round trip; version 1 loads with nothing walked; 
   assert.equal(back.memory.walkedCount(), 5);
   assert.deepEqual(back.memory.knownHexes(), m.knownHexes());
 
-  const v1 = { version: 1, radius: R, known: saved.known };
-  const old = restoreMapMemory(v1, R);
-  assert.ok(old.ok, old.error);
-  assert.equal(old.version, 1);
-  assert.equal(old.memory.walkedCount(), 0);
-  assert.deepEqual(old.memory.knownHexes(), m.knownHexes());
-
   const reject = (data, pattern) => {
     const r = restoreMapMemory(data, R);
     assert.equal(r.ok, false, JSON.stringify(data).slice(0, 80));
     assert.match(r.error, pattern);
   };
+  // Version 1 (before walked ground): its compatibility path was removed in G14.
+  reject({ version: 1, radius: R, known: saved.known }, /unsupported map memory version 1/);
   reject({ ...saved, walked: undefined }, /walked ground/);
   reject({ ...saved, walked: '###' }, /walked ground is not valid base64/);
   reject({ ...saved, walked: 'AAAA' }, /walked ground has the wrong length/);
@@ -399,7 +394,7 @@ test('walked ground fuzz: random walks round-trip exactly; scrambled walked bits
 
 test('walked ground in play: a route marks exactly the hexes entered (and the start), never what was only seen', () => {
   const world = createWorld('everwake', 40);
-  const game = giveStride(createGame(world));
+  const game = giveStamina(createGame(world));
   const { memory: m } = game;
   const turns = createTurnSystem();
   assert.deepEqual(m.walkedHexes(), [world.sanctuary], 'the start is walked');

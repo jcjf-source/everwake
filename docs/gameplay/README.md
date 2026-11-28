@@ -14,13 +14,13 @@ These tasks build the design in [`../EXPEDITION_DECK.md`](../EXPEDITION_DECK.md)
 | G07 | [Battle rules](G07-battle-rules.md) | — (pure module) | done |
 | G08 | [Battle scene](G08-battle-scene.md) | G07, G04 | done |
 | — | Stamina and fatigue ([`EXPEDITION_REWORK.md`](../EXPEDITION_REWORK.md) §1) | G01, G05 | done; replaces G02–G04 and G06 |
-| G09 | [Threat levels and night ambushes](G09-threat-and-ambush.md) | G05, G08 | |
-| G10 | [Distance tiers](G10-distance-tiers.md) | G08 | |
-| G11 | [Battle pouch and charged cards](G11-charged-battle-cards.md) | G08 | |
-| G12 | [Card loot and blueprints](G12-card-loot-and-blueprints.md) | G10, G11 | |
-| G13 | [Sanctuary crafting](G13-sanctuary-crafting.md) | G12 | |
-| G14 | [Upgrades, report and save checks](G14-progression-and-report.md) | G09, G13 | |
-| G15 | [Simulation and tuning pass](G15-playtest-tuning.md) | G14 | |
+| G09 | [Threat levels and night ambushes](G09-threat-and-ambush.md) | G05, G08 | done |
+| G10 | [Distance tiers](G10-distance-tiers.md) | G08 | done |
+| G11 | [Battle pouch and charged cards](G11-charged-battle-cards.md) | G08 | done |
+| G12 | [Card loot and blueprints](G12-card-loot-and-blueprints.md) | G10, G11 | done |
+| G13 | [Sanctuary crafting](G13-sanctuary-crafting.md) | G12 | done |
+| G14 | [Upgrades, report and save checks](G14-progression-and-report.md) | G09, G13 | done |
+| G15 | [Simulation and tuning pass](G15-playtest-tuning.md) | G14 | built; manual playtest notes still to come |
 
 G10 and G11 don't depend on each other or on G09, so they can go in either order. Everything else follows the table. (G14 and G15 were G10 and G11 before the rework. They were renumbered and rewritten because their deck-based scope no longer applied.)
 
@@ -32,7 +32,7 @@ These settle the design's open questions and the gaps found when the design was 
 1. **No roads.** Roads have been dropped from the game, and the Road March card and road terrain have been removed from the proposal. Don't add road terrain or road rules.
 2. **Healing outside battle** (§9.1) costs **no stride** (now: no stamina). Eating is still an action, so it still takes one internal turn and enemies still react.
 3. **Fleeing a battle** (§9.2) is **free from the arena edge**, as drafted. Enemies you flee from switch to `returning`, so the battle doesn't start again on your next step.
-4. **Hungry** (§9.3), **hand size and stride values** (§9.4): use the drafted values. All tuning numbers live in one data module so the tuning pass (now G15) can change them in one place. *Rework:* there is no hand. Stamina, fatigue and hunger values are in `deckTuning.js`.
+4. **Hungry** (§9.3), **hand size and stride values** (§9.4): use the drafted values. All tuning numbers live in one data module so the tuning pass (now G15) can change them in one place. *Rework:* there is no hand. Stamina, fatigue and hunger values are in `expeditionTuning.js` (`deckTuning.js` until G14).
 5. **Found cards** (§9.5) last for **this expedition only**. *Rework:* obsolete, because movement cards are gone. Charged battle cards follow decision 17.
 6. **Threat** (§9.6) **resets with every expedition**.
 7. **Battle deck** (§9.7) comes from **gear only**. *Rework:* revised by decision 15.
@@ -48,11 +48,23 @@ These settle the design's open questions and the gaps found when the design was 
 15. **Gear cards stay unlimited**, and the basic actions are always there. The **pouch** adds charged cards on top of the gear's deck, shuffled into the same battle draw pile. A fight never soft-locks for want of a card.
 16. **Charges belong to the card for the whole expedition.** Every play spends one. A card with charges left goes to the battle's discard pile and can come round again in the same fight. At 0 it leaves the battle and the pouch. Nothing refills charges in the field.
 17. **Endings:** defeat loses the pouch with the pack. A return keeps it, charges and all. A new game starts with an empty pouch.
-18. **Pouch capacity counts cards, not charges.** It starts at 3 (*draft*), and Bandolier adds to it (G14).
+18. **Pouch capacity counts cards, not charges.** It starts at 2 (G15; drafted at 3), and Bandolier adds to it (G14).
 19. **Blueprints are permanent** (`game.progress`, kept through defeat). Two are known from the start. Crafting happens only on the sanctuary screen between expeditions, from materials in the pack.
 20. **A full pouch leaves a found card behind**, and the readout says so. Make room by dropping a card in the Pack dialog.
-21. **Distance tiers are derived, never stored:** from `hexDistance` to the sanctuary, with tiers starting at 15 and 29 (*draft*). Enemies scale by their home hex's tier at run time, so the enemy layout and the save baseline don't change.
+21. **Distance tiers are derived, never stored:** from `hexDistance` to the sanctuary, with tiers starting at 15 and 29 (kept in G15). Enemies scale by their home hex's tier at run time, so the enemy layout and the save baseline don't change.
 22. **The ambush comes before dawn** (tick step 5). You fight on tonight's health, and dawn follows if you win or flee.
+
+### G14 decisions (2026-11-28)
+23. **Insight for depth, not nights.** Each distance tier beyond the Inner Wilds reached adds `INSIGHT.tier` (5 since G15; drafted at 8). Nights add nothing, because camping in the ward is safe and could be farmed.
+24. **Old saves:** formats 1–4 (before the battle scene) are refused with a reason; format 5 (the format on `main`) and later still load. Map memory version 1 and world changes version 1 no longer load either.
+25. **Endings settle the expedition:** threat, fatigue and hunger are 0 between expeditions, and the save checks require it.
+26. **The browser check's plenty of stamina** comes from `?debug=stamina`, which refills the day after every turn, because a save can no longer hold more than the day's ceiling. This reverses the G03 note that the check never used a debug switch.
+
+### G15 decisions (2026-11-28)
+27. **The simulation is the tuning tool.** `npm run sim` (`tools/sim/`) plays seeded runs through the real pipeline with the cautious, greedy and rusher strategies. Rerun it after changing any tuning value, and record the new numbers in `TECHNICAL.md` → "Simulation and tuning pass". The cautious strategy also turns home on the threat (a 40% ambush chance in the open), because the stamina rule alone kept it lingering near home on the stamina floor.
+28. **Tuned values:** pouch capacity 2, Piercing Thrust 3 wood + 3 stone, Herbal Surge 4 herbs, depth insight 5 per tier. Everything else stays as drafted. Charges were left alone so that saved cards stay valid.
+29. **A cramped arena never throws** (a crash fix found by the simulation): when no free open hex is left, a fighter keeps their own hex if it is walkable on the map (shallow water), else the nearest free walkable one. Battle saves accept walkable positions to match.
+30. **Rule proposals are open, not decided:** depth insight once per tier, cheaper walked ground, an unreachable ambusher giving up, and a starting card for the first expedition (`TECHNICAL.md`, "Proposals").
 
 ## Notes for every task
 - Keep the simulation pure and seeded. Shuffles and rolls use `src/core/rng.js` / `hashInts` with seeds from (world seed, expedition, day), never `Math.random()`.

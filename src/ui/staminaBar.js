@@ -2,7 +2,7 @@
  * The stamina bar: daily stamina meter, fatigue, Home estimate, and the
  * nightfall Make camp prompt.
  *
- * DOM only: text comes from ui/strideText.js and ui/campText.js.
+ * DOM only: text comes from ui/staminaText.js and ui/campText.js.
  */
 
 /**

@@ -2,6 +2,7 @@
  * Nightfall, camp, fatigue, the nightly tick, the day clock and their saves.
  */
 import { test } from 'node:test';
+import { saveGame } from './helpers/stamina.js';
 import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
@@ -10,11 +11,11 @@ import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { addItem, countOf, removeItem } from '../src/systems/inventory.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
 import { dayClock } from '../src/core/clock.js';
-import { BASE_STAMINA, MIN_DAY_STAMINA, NIGHT } from '../src/data/deckTuning.js';
+import { BASE_STAMINA, MIN_DAY_STAMINA, NIGHT } from '../src/data/expeditionTuning.js';
 import {
   checkNightfall, cheapestAction, campSite, campPreview, dayClockOf, foodCount, dawnStamina, CAMP_RISK,
 } from '../src/systems/night.js';
-import { serializeGame, restoreGame, SAVE_VERSION } from '../src/systems/persistence.js';
+import { restoreGame, SAVE_VERSION } from '../src/systems/persistence.js';
 import { lastReport } from '../src/systems/expedition.js';
 import * as CT from '../src/ui/campText.js';
 import * as K from '../src/ui/clockText.js';
@@ -28,9 +29,12 @@ const MAP = [
   '. . . . . . .',
 ];
 const OUT = hex(4, 1);
+/** A world seed whose ambush rolls miss on nights 1-4 of expedition 1 at any camp site. */
+const QUIET_SEED = 2;
 
 function setup(stamina = BASE_STAMINA) {
   const { game, world } = asciiGame(MAP, null, { stride: stamina });
+  game.world.seedNumber = QUIET_SEED; // no ambush on nights 1-4 (ambushes have their own tests)
   game.player.position = OUT;
   game.memory.observe(OUT, SIGHT_RADIUS);
   game.memory.markWalked(OUT);
@@ -75,10 +79,10 @@ test('on sanctuary ground night never forces itself; nor between expeditions', (
 
 test('at nightfall waiting is refused; camping is the way on', () => {
   const { game, turns } = setup(0);
-  const before = JSON.stringify(serializeGame(game, { savedAt: 'x' }));
+  const before = JSON.stringify(saveGame(game, { savedAt: 'x' }));
   const w = turns.perform(game, { type: 'wait' });
   assert.deepEqual([w.ok, w.reason], [false, 'nightfall']);
-  assert.equal(JSON.stringify(serializeGame(game, { savedAt: 'x' })), before, 'nothing changed');
+  assert.equal(JSON.stringify(saveGame(game, { savedAt: 'x' })), before, 'nothing changed');
   assert.equal(CT.describeWaitRefused('nightfall'), 'Night has fallen: make camp to see the dawn');
   assert.equal(turns.perform(game, { type: 'camp' }).ok, true);
 });
@@ -116,7 +120,8 @@ test('camping early works: one turn, no stamina, unspent stamina gives way to a 
   const r = turns.perform(game, { type: 'camp' });
   assert.equal(r.ok, true);
   assert.deepEqual([r.cost, r.stamina, game.clock.turn], [1, 0, 1]);
-  assert.deepEqual(r.events.map((e) => e.type), ['camped', 'supper', 'fatigue', 'threat', 'dawn']);
+  assert.deepEqual(r.events.map((e) => e.type), ['camped', 'supper', 'fatigue', 'threat', 'ambush', 'dawn']);
+  assert.deepEqual(r.events[4], { type: 'ambush', night: 1, chance: 0.25, hit: false });
   const dawn = r.events.at(-1);
   const wantStamina = BASE_STAMINA - NIGHT.fatiguePerNight;
   assert.deepEqual([dawn.day, dawn.night, dawn.stamina, dawn.lost], [2, 1, wantStamina, 10]);
@@ -137,7 +142,7 @@ test('supper eats food before rations; fatigue accumulates each night', () => {
   assert.deepEqual([game.expedition.fatigue, countOf(game.player.inventory, 'rations')], [2 * NIGHT.fatiguePerNight, 1]);
   assert.equal(
     CT.describeDawnReport(r.events),
-    `Night 2 · you make camp · Supper: 1 ration (1 food left) · Fatigue grows (${2 * NIGHT.fatiguePerNight}) · Day 3 dawns: ${BASE_STAMINA - 2 * NIGHT.fatiguePerNight} stamina · ${BASE_STAMINA - NIGHT.fatiguePerNight} stamina lost`,
+    `Night 2 · you make camp · Supper: 1 ration (1 food left) · Fatigue grows (${2 * NIGHT.fatiguePerNight}) · Threat 2: more beasts now roam beyond your sight · Day 3 dawns: ${BASE_STAMINA - 2 * NIGHT.fatiguePerNight} stamina · ${BASE_STAMINA - NIGHT.fatiguePerNight} stamina lost`,
   );
 });
 
@@ -151,7 +156,7 @@ test('hunger costs health and stamina at the next dawn, and passes when you eat 
   assert.equal(game.expedition.hungry, true);
   const expectedHungry = dawnStamina(NIGHT.fatiguePerNight, true, false);
   assert.equal(game.expedition.stamina, expectedHungry);
-  assert.equal(r.events.at(-1).hungry, true);
+  assert.equal(r.events.find((e) => e.type === 'dawn').hungry, true);
   addItem(game.player.inventory, 'food', 1);
   turns.perform(game, { type: 'camp' });
   assert.equal(game.expedition.hungry, false);
@@ -182,7 +187,7 @@ test('Rest costs 2 food besides supper and clears tonight\'s fatigue', () => {
   turns.perform(game, { type: 'camp' });
   assert.equal(game.expedition.fatigue, 2 * NIGHT.fatiguePerNight);
   assert.equal(food(game), 0);
-  const before = JSON.stringify(serializeGame(game, { savedAt: 'x' }));
+  const before = JSON.stringify(saveGame(game, { savedAt: 'x' }));
   addItem(game.player.inventory, 'food', 2);
   let r = turns.perform(game, { type: 'camp', rest: true });
   assert.deepEqual([r.ok, r.reason], [false, 'noFood'], 'supper and 2 more are needed');
@@ -191,11 +196,11 @@ test('Rest costs 2 food besides supper and clears tonight\'s fatigue', () => {
   assert.equal(campPreview(game).rest.ok, true);
   r = turns.perform(game, { type: 'camp', rest: true });
   assert.equal(r.ok, true);
-  assert.deepEqual(r.events.map((e) => e.type), ['camped', 'supper', 'fatigue', 'rested', 'threat', 'dawn']);
+  assert.deepEqual(r.events.map((e) => e.type).filter((t) => t !== 'enemySpawned'), ['camped', 'supper', 'fatigue', 'rested', 'threat', 'ambush', 'dawn']);
   assert.deepEqual([game.expedition.fatigue, food(game), game.expedition.stamina],
     [2 * NIGHT.fatiguePerNight, 0, dawnStamina(2 * NIGHT.fatiguePerNight, false, true)]);
   assert.equal(turns.perform(game, { type: 'camp', rest: 'yes' }).reason, 'badAction');
-  assert.notEqual(before, JSON.stringify(serializeGame(game, { savedAt: 'x' })));
+  assert.notEqual(before, JSON.stringify(saveGame(game, { savedAt: 'x' })));
 });
 
 test('returning to the sanctuary clears fatigue, threat and the night count', () => {
@@ -234,7 +239,8 @@ test('the camp screen text', () => {
     ['food', '2 food in your pack'],
     ['fatigue', '4 after tonight (0 if you rest)'],
     ['dawn', '24 stamina (28 if you rest) · unspent stamina is lost'],
-    ['ambush', '—'],
+    ['threat', '1 after tonight: enemies now notice you from further away'],
+    ['ambush', 'normal (25%)'],
   ]);
   assert.deepEqual([v.rest.enabled, v.rest.note], [false, 'Rest needs 2 food besides supper.']);
   removeItem(game.player.inventory, 'rations', 2);
@@ -254,7 +260,7 @@ test('a reload mid-day or at camp resumes the same stamina, fatigue, nights and 
   turns.perform(game, { type: 'camp' });
   game.expedition.stamina = Math.floor(game.expedition.dayStamina / 2);
   removeItem(game.player.inventory, 'rations', countOf(game.player.inventory, 'rations'));
-  const data = JSON.parse(JSON.stringify(serializeGame(game)));
+  const data = JSON.parse(JSON.stringify(saveGame(game)));
   assert.equal(data.version, SAVE_VERSION);
   const r = restoreGame(data, opts(world));
   assert.ok(r.ok, r.error);
@@ -272,7 +278,7 @@ test('a reload mid-day or at camp resumes the same stamina, fatigue, nights and 
 test('saves: version 5 migrates onto stamina and fatigue; bad stamina state is refused', () => {
   const world = createWorld('everwake', 40);
   const game = createGame(world);
-  const good = JSON.parse(JSON.stringify(serializeGame(game)));
+  const good = JSON.parse(JSON.stringify(saveGame(game)));
   const v5 = JSON.parse(JSON.stringify(good));
   v5.version = 5;
   delete v5.expedition.fatigue;

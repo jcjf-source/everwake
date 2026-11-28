@@ -6,7 +6,7 @@
  *
  *   1. validate   the action (actions.js). Invalid: stop here; nothing
  *                 changes, no turn passes, nothing is logged or saved.
- *   2. apply      pay the action's stamina (systems/stride.js), then the
+ *   2. apply      pay the action's stamina (systems/stamina.js), then the
  *                 player's own effect (e.g. the step, a gather); it may
  *                 return events of its own, which come first.
  *   3. advance    the world clock by the action's cost. If the action moved
@@ -41,7 +41,7 @@ import { createProgress } from '../systems/progression.js';
 import {
   createExpedition, recordTurn, beginExpedition, checkSetOut, sightRadiusOf, maxHealthOf,
 } from '../systems/expedition.js';
-import { payStamina } from '../systems/stride.js';
+import { payStamina } from '../systems/stamina.js';
 import { dayClockOf } from '../systems/night.js';
 
 /** Most recent log entries kept (older ones are dropped). */
@@ -58,7 +58,7 @@ export function createGame(world) {
   const memory = createMapMemory(world.radius);
   const game = {
     world, player: null, memory, changes: createWorldChanges(), journal: createJournal(), clock: createClock(), log: [],
-    enemies: createEnemies(world.enemySpawns ?? []), progress: createProgress(), expedition: null,
+    enemies: createEnemies(world.enemySpawns ?? [], world), progress: createProgress(), expedition: null,
     battle: null,
   };
   game.player = createPlayer(world.sanctuary, { maxHealth: maxHealthOf(game) });
@@ -123,7 +123,8 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
       // 3. advance the clock; a new day part is announced
       if (v.def.cost > 0) turn = advanceClock(game.clock, v.def.cost).to;
       let time = dayClockOf(game);
-      if ((time.day !== before.day || time.partIndex !== before.partIndex) && !events.some((e) => e.type === 'camped')) {
+      // A camp (or an ambush battle ending in dawn, G09) reports the new day itself.
+      if ((time.day !== before.day || time.partIndex !== before.partIndex) && !events.some((e) => e.type === 'camped' || e.type === 'dawn')) {
         events.push({ type: 'dayPart', turn, day: time.day, part: time.part });
       }
 

@@ -20,7 +20,7 @@ export function placeLabel(h, terrain, sanctuary) {
   return `${name} · ${coordText(h)}`;
 }
 
-/** A planned route; `cost` is its stride readout (strideText.describeRouteStride, G04). */
+/** A planned route; `cost` is its stride readout (staminaText.describeRouteStride, G04). */
 export const describePreview = (label, steps, cost) =>
   `Route to ${label} · ${plural(steps, 'step', 'steps')} · ${cost} · tap it again to travel`;
 

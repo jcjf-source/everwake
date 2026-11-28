@@ -55,6 +55,7 @@ test('player starts at the given hex with full health and the starting kit', () 
   assert.deepEqual(p, {
     position: { q: 3, r: -2 }, health: 24, maxHealth: 24,
     inventory: { items: { rations: 2, healingPotion: 1 }, equipped: { weapon: 'huntingKnife', armor: 'paddedJerkin' } },
+    pouch: [],
   });
 });
 

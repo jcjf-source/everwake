@@ -12,6 +12,8 @@ import { describeItemEvent } from './itemText.js';
 import { describeExpeditionEvent } from './expeditionText.js';
 import { describeNightEvent } from './campText.js';
 import { describeBattleEvent } from './battleText.js';
+import { describePouchEvent } from './pouchText.js';
+import { describeCraftEvent } from './craftText.js';
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
@@ -38,6 +40,10 @@ export function describeEvent(e) {
   if (e.type === 'interacted') return describeInteracted(e);
   const battle = describeBattleEvent(e);
   if (battle !== null) return battle;
+  const pouch = describePouchEvent(e);
+  if (pouch !== null) return pouch;
+  const craft = describeCraftEvent(e);
+  if (craft !== null) return craft;
   const night = describeNightEvent(e);
   if (night !== undefined) return night ?? '';
   const trip = describeExpeditionEvent(e);

@@ -3,6 +3,7 @@
  * travel stopping when out of stamina, and route planning by stamina.
  */
 import { test } from 'node:test';
+import { saveGame } from './helpers/stamina.js';
 import assert from 'node:assert/strict';
 import { hex, hexDistance } from '../src/world/hex.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
@@ -10,15 +11,15 @@ import { createTurnSystem } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import {
   staminaCost, stepStamina, planningCost, checkStamina,
-} from '../src/systems/stride.js';
+} from '../src/systems/stamina.js';
 import { summarize } from '../src/systems/expedition.js';
 import { planRoute } from '../src/systems/movement.js';
 import { createTravel } from '../src/systems/travel.js';
 import { pathCost } from '../src/world/pathfinding.js';
-import { serializeGame } from '../src/systems/persistence.js';
-import { ACTION_COSTS, BASE_STAMINA } from '../src/data/deckTuning.js';
+
+import { ACTION_COSTS, BASE_STAMINA } from '../src/data/expeditionTuning.js';
 import { asciiGame, dijkstraCost } from './helpers/asciiMap.js';
-import * as ST from '../src/ui/strideText.js';
+import * as ST from '../src/ui/staminaText.js';
 
 const MAP = [
   '. . . . . . . . . . . .',
@@ -34,7 +35,7 @@ function setup(rows = MAP, stride = 0) {
 }
 const stepCost = (game, to) => staminaCost(game, { type: 'move', to });
 const walk = (game, h) => { game.memory.observe(h, 1); game.memory.markWalked(h); };
-const snapshot = (game) => JSON.stringify(serializeGame(game, { savedAt: 'x' }));
+const snapshot = (game) => JSON.stringify(saveGame(game, { savedAt: 'x' }));
 
 function stepEast(turns, game, n) {
   const spent = [];

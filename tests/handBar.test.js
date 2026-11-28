@@ -6,10 +6,10 @@ import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
 import { createTurnSystem } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
-import { routeStamina, routeEstimate, homeEstimate, planningCost } from '../src/systems/stride.js';
+import { routeStamina, routeEstimate, homeEstimate, planningCost } from '../src/systems/stamina.js';
 import { planRoute } from '../src/systems/movement.js';
 import { asciiGame } from './helpers/asciiMap.js';
-import * as ST from '../src/ui/strideText.js';
+import * as ST from '../src/ui/staminaText.js';
 
 function setup(rows, stride = 0) {
   const s = asciiGame(rows, null, { stride });

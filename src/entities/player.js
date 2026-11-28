@@ -26,15 +26,17 @@ export const STARTING_KIT = Object.freeze({
 /**
  * A player setting out from `position` (usually the sanctuary) at full
  * health. `maxHealth` includes the Survivor upgrade (systems/expedition.js
- * passes it); `inventory` is what they carry, the starting kit by default.
+ * passes it); `inventory` is what they carry, the starting kit by default;
+ * `pouch` the charged battle cards (G11, systems/pouch.js), empty by default.
  * @param {{ q: number, r: number }} position
- * @param {{ maxHealth?: number, inventory?: object }} [opts]
+ * @param {{ maxHealth?: number, inventory?: object, pouch?: { id: string, charges: number }[] }} [opts]
  */
-export function createPlayer(position, { maxHealth = PLAYER_BASE.maxHealth, inventory = createInventory(STARTING_KIT) } = {}) {
+export function createPlayer(position, { maxHealth = PLAYER_BASE.maxHealth, inventory = createInventory(STARTING_KIT), pouch = [] } = {}) {
   return {
     position: { q: position.q, r: position.r },
     health: maxHealth,
     maxHealth,
     inventory,
+    pouch: pouch.map((c) => ({ id: c.id, charges: c.charges })),
   };
 }

@@ -52,13 +52,13 @@ Task files are in `docs/gameplay/`; the design is `docs/EXPEDITION_DECK.md` as r
 - [x] G07: Battle rules (2026-11-28)
 - [x] G08: Battle scene (2026-11-28)
 - [x] Stamina and fatigue: daily stamina replaces the movement deck (2026-11-28)
-- [ ] G09: Threat levels and night ambushes
-- [ ] G10: Distance tiers
-- [ ] G11: Battle pouch and charged cards
-- [ ] G12: Card loot and blueprints
-- [ ] G13: Sanctuary crafting
-- [ ] G14: Upgrades, report and save checks
-- [ ] G15: Simulation and tuning pass
+- [x] G09: Threat levels and night ambushes (2026-11-28)
+- [x] G10: Distance tiers (2026-11-28)
+- [x] G11: Battle pouch and charged cards (2026-11-28)
+- [x] G12: Card loot and blueprints (2026-11-28)
+- [x] G13: Sanctuary crafting (2026-11-28)
+- [x] G14: Upgrades, report and save checks (2026-11-28)
+- [ ] G15: Simulation and tuning pass (simulation, tuning and the arena fix done 2026-11-28; the manual playtest notes are still to come)
 **Exit criteria:** daily stamina pays for exploring and walked ground is cheaper. Every night raises the stakes. Fights play out in battle scenes, where charged cards are scarce and worth crafting. Distance from the sanctuary scales risk and reward. Several expeditions in one world feel like progress, whether they end in death or a return.
 
 ## Rules for task execution

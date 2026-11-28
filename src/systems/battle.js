@@ -9,10 +9,13 @@
  * shallow) and mountains block movement, as does the map's edge. Everyone
  * starts where they stood on the map, clamped into the arena: someone
  * outside it, or on a blocked or taken hex, is put on the nearest free
- * open hex (ties in ring order).
+ * open hex (ties in ring order). In a cramped arena with no free open hex
+ * left (G15: a spit of land in a lake), they keep their own hex if it is
+ * walkable on the map (shallow water), else take the nearest free one that is.
  *
  * **A turn:** the hand is 3 cards drawn from the battle deck (built from the
- * gear worn, data/battleCards.js; README decision 7). The player plays one
+ * gear worn, data/battleCards.js; README decision 7, and the pouch's charged
+ * cards, G11: see below). The player plays one
  * card or one basic action, then every living enemy carries out the intent
  * it showed (id order), shows a new one, and the next hand is drawn. Cards
  * left in hand are discarded; an empty draw pile reshuffles the discard
@@ -40,8 +43,22 @@
  *
  * **Damage:** the Task 10 formula, `max(1, attack + bonus − (defense + cover
  * + block))` (systems/combat.js damageOf), with the player's attack and
- * defense from playerStats. Health is the player's real health: the result
+ * defense from playerStats. Each enemy brings its own `attack`,
+ * `maxHealth` and `charge` (G09 threat and G10 tiers raise them:
+ * systems/threat.js); without them, its type's. Health is the player's real health: the result
  * carries it back (G08).
+ *
+ * **Charged cards** (G11, README decisions 15–16): each pouch card
+ * (`player.pouch: [{ id, charges }]`) is its own *instance* in the battle,
+ * `charged[i]` for pouch card i. The piles hold gear cards by id (strings)
+ * and instances by index (numbers); `hand()` still lists card ids, and
+ * `handCards()` adds each one's charges. Playing an instance spends a
+ * charge: with charges left it goes to the discard like any card; at 0 it
+ * leaves the battle (`battleCardSpent`). `charged()` is what the pouch gets
+ * back (systems/battleFlow.js). Their effects: `heal` (up to the maximum),
+ * `fleeAnywhere` (the battle is fled at once, from any hex), `pierce` (the
+ * strike ignores the enemy's defense and block; cover still counts) and
+ * `splash` (flat damage to each other enemy beside the target).
  *
  * **Outcome:** `won` (every enemy down; loot from enemyPlacement.rollLoot
  * for each, by its home), `fled`, or `defeated` (the player at 0). After
@@ -56,13 +73,19 @@ import { DIRECTIONS, hexAdd, hexDistance, hexEquals, hexesInRange, hexKey } from
 import { TERRAIN } from '../data/terrain.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { ITEMS, itemDef, SLOTS } from '../data/items.js';
-import { BATTLE_CARDS, BASIC_STRIKE, battleCardDef } from '../data/battleCards.js';
+import { BATTLE_CARDS, BASIC_STRIKE, battleCardDef, isChargedCard } from '../data/battleCards.js';
 import { CHARGE_BONUS, damageOf, playerStats } from './combat.js';
 import { rollLoot } from '../world/enemyPlacement.js';
+import { MAX_TIER_HEALTH } from '../world/tiers.js';
 
 export const ARENA_RADIUS = 3;
 export const BATTLE_HAND = 3;
-export const BATTLE_SAVE_VERSION = 1;
+/**
+ * 2 (G09/G10): each enemy's attack, maximum health and charge are saved.
+ * 3 (G11): the charged instances (`charged`) and their places in the piles.
+ * Versions 1 and 2 still load (the type's stats; no charged cards).
+ */
+export const BATTLE_SAVE_VERSION = 3;
 /** Block an enemy's Defend intent gives until it acts again. */
 export const ENEMY_DEFEND_BLOCK = 2;
 /** Terrain no one can stand on in a battle. */
@@ -97,14 +120,25 @@ export function battlePackFor(inventory) {
 /**
  * The player's side of a battle from a game player (G08 calls this):
  * position, real health, attack and defense from playerStats, the gear's
- * deck and the pack's consumables.
+ * deck, the pack's consumables and the pouch's charged cards (G11).
  */
 export function battlePlayerFrom(player) {
   const { attack, defense } = playerStats(player);
   return {
     position: copy(player.position), health: player.health, maxHealth: player.maxHealth, attack, defense,
     cards: battleDeckFor(player.inventory), pack: battlePackFor(player.inventory),
+    pouch: (player.pouch ?? []).map((c) => ({ id: c.id, charges: c.charges })),
   };
+}
+
+/** Problem with a list of charged instances `[{ id, charges }]` (`atLeast`: the fewest charges allowed), or null. */
+function chargedProblem(list, atLeast) {
+  if (!Array.isArray(list)) return 'charged cards must be a list';
+  for (const c of list) {
+    if (!c || typeof c !== 'object' || !isChargedCard(c.id)) return `unknown charged card ${c?.id}`;
+    if (!Number.isSafeInteger(c.charges) || c.charges < atLeast || c.charges > BATTLE_CARDS[c.id].charges) return `charged card ${c.id} has impossible charges`;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------- creating
@@ -113,8 +147,9 @@ export function battlePlayerFrom(player) {
  * Start a battle.
  * @param {{ seedNumber: number, arena: { tileAt: (h: Hex) => { terrain: string } | null }, origin: Hex,
  *   player: { position: Hex, health: number, maxHealth: number, attack: number, defense: number,
- *     cards?: Record<string, number>, pack?: Record<string, number> },
- *   enemies: { id: number, type: string, position: Hex, health?: number, home?: Hex }[] }} options
+ *     cards?: Record<string, number>, pack?: Record<string, number>, pouch?: { id: string, charges: number }[] },
+ *   enemies: { id: number, type: string, position: Hex, health?: number, home?: Hex,
+ *     maxHealth?: number, attack?: number, charge?: number }[] }} options
  *   `arena` is anything with `tileAt` (the world): the terrain is copied.
  */
 export function createBattle({ seedNumber, arena, origin, player, enemies }) {
@@ -132,13 +167,20 @@ export function createBattle({ seedNumber, arena, origin, player, enemies }) {
   const terrain = new Map(tiles.map(([q, r, t]) => [hexKey({ q, r }), t]));
   const open = (h) => { const t = terrain.get(hexKey(h)); return !!t && !BLOCKING_TERRAIN.includes(t); };
   const taken = [];
-  /** The nearest free open arena hex to `h` (itself if it is one). */
+  const walkable = (h) => { const t = terrain.get(hexKey(h)); return !!t && TERRAIN[t].walkable; };
+  const arenaHexes = [...terrain.keys()].map((k) => { const [q, r] = k.split(',').map(Number); return { q, r }; });
+  /**
+   * The nearest free open arena hex to `h` (itself if it is one). G15: in a
+   * cramped arena with no free open hex left (a spit of land in a lake),
+   * `h` itself if it is free and walkable on the map (shallow water), else
+   * the nearest free walkable hex, rather than no battle at all.
+   */
   const place = (h) => {
-    const free = (x) => open(x) && !taken.some((y) => hexEquals(x, y));
-    if (free(h)) return copy(h);
-    const best = [...terrain.keys()].map((k) => { const [q, r] = k.split(',').map(Number); return { q, r }; })
-      .filter(free)
+    const untaken = (x) => !taken.some((y) => hexEquals(x, y));
+    const nearest = (ok) => arenaHexes.filter((x) => ok(x) && untaken(x))
       .sort((a, b) => hexDistance(a, h) - hexDistance(b, h) || hexDistance(a, origin) - hexDistance(b, origin) || a.r - b.r || a.q - b.q)[0];
+    if (open(h) && untaken(h)) return copy(h);
+    const best = nearest(open) ?? (walkable(h) && untaken(h) ? copy(h) : nearest(walkable));
     if (!best) throw new RangeError('the arena has no room for everyone');
     return best;
   };
@@ -160,20 +202,29 @@ export function createBattle({ seedNumber, arena, origin, player, enemies }) {
     if (!Number.isSafeInteger(e.id)) throw new RangeError('enemy id must be an integer');
     const position = place(e.position);
     taken.push(position);
+    const maxHealth = e.maxHealth ?? def.health;
+    const attack = e.attack ?? def.attack;
+    const charge = e.charge ?? def.charge ?? 0;
+    for (const [k, v] of [['maxHealth', maxHealth], ['attack', attack], ['charge', charge]]) {
+      if (!Number.isSafeInteger(v) || v < (k === 'charge' ? 0 : 1)) throw new RangeError(`enemy ${k} is invalid`);
+    }
     return {
       id: e.id, type: e.type, position, home: copy(e.home ?? e.position),
-      health: e.health ?? def.health, maxHealth: def.health, block: 0, intent: null,
+      health: e.health ?? maxHealth, maxHealth, attack, charge, block: 0, intent: null,
     };
   });
 
   const draw = [];
   for (const [id, n] of Object.entries(player.cards ?? {})) {
-    if (!battleCardDef(id)) throw new RangeError(`unknown battle card ${id}`);
+    if (!battleCardDef(id) || isChargedCard(id)) throw new RangeError(`unknown gear card ${id}`);
     for (let i = 0; i < n; i++) draw.push(id);
   }
+  const pouchErr = chargedProblem(player.pouch ?? [], 1);
+  if (pouchErr) throw new RangeError(`the pouch is invalid: ${pouchErr}`);
+  const charged = (player.pouch ?? []).map((c, i) => { draw.push(i); return { id: c.id, charges: c.charges }; });
   const battle = buildBattle({
     seedNumber, origin: copy(origin), tiles, turn: 1, shuffles: 0, player: p, enemies: foes,
-    draw, hand: [], discard: [], outcome: null, loot: {}, used: {},
+    draw, hand: [], discard: [], outcome: null, loot: {}, used: {}, charged,
   });
   battle._start();
   return battle;
@@ -184,8 +235,11 @@ export function createBattle({ seedNumber, arena, origin, player, enemies }) {
 function buildBattle(state) {
   const { seedNumber, origin, tiles } = state;
   let { turn, shuffles, outcome } = state;
-  const { player, enemies, loot, used } = state;
+  const { player, enemies, loot, used, charged } = state;
   let { draw, hand, discard } = state;
+  /** The card id behind a pile entry: a gear card's id, or a charged instance's index. */
+  const cardOf = (ref) => (typeof ref === 'number' ? charged[ref].id : ref);
+  const defOf = (ref) => BATTLE_CARDS[cardOf(ref)];
   const terrain = new Map(tiles.map(([q, r, t]) => [hexKey({ q, r }), t]));
   const seed = (seedNumber ^ SALT) >>> 0;
 
@@ -225,10 +279,9 @@ function buildBattle(state) {
 
   /** A clear straight line from `e` to the player (distance 2..charge): the direction index, or -1. */
   function chargeLine(e) {
-    const def = ENEMY_TYPES[e.type];
-    if (!def.charge) return -1;
+    if (!e.charge) return -1;
     const d = hexDistance(e.position, player.position);
-    if (d < 2 || d > def.charge) return -1;
+    if (d < 2 || d > e.charge) return -1;
     for (let dir = 0; dir < DIRECTIONS.length; dir++) {
       let h = e.position;
       let clear = true;
@@ -273,27 +326,46 @@ function buildBattle(state) {
 
   // ---------------------------------------------------------------- blows
 
-  /** The player's blow on `e` with `bonus`: `{ damage, cover, block }`. */
-  function playerBlow(e, bonus) {
+  /**
+   * The player's blow on `e` with `bonus`: `{ damage, cover, block }`. A
+   * piercing blow (G11) ignores the enemy's defense and block (cover counts),
+   * and says so (`pierce: true`).
+   */
+  function playerBlow(e, bonus, pierce = false) {
     const cover = coverAt(e.position);
     const def = ENEMY_TYPES[e.type];
+    if (pierce) return { damage: damageOf(player.attack + bonus, cover), cover, block: 0, pierce: true };
     return { damage: damageOf(player.attack + bonus, def.defense + cover + e.block), cover, block: e.block };
   }
   /** `e`'s blow on the player: `{ damage, cover, block }`. */
   function enemyBlow(e, charge) {
-    const def = ENEMY_TYPES[e.type];
     const cover = coverAt(player.position);
-    return { damage: damageOf(def.attack + (charge ? CHARGE_BONUS : 0), player.defense + cover + player.block), cover, block: player.block };
+    return { damage: damageOf(e.attack + (charge ? CHARGE_BONUS : 0), player.defense + cover + player.block), cover, block: player.block };
   }
 
-  function strike(e, bonus, card) {
-    const blow = playerBlow(e, bonus);
-    e.health = Math.max(0, e.health - blow.damage);
-    const events = [{ type: 'battleStrike', card, id: e.id, enemy: e.type, at: copy(e.position), ...blow, health: e.health, maxHealth: e.maxHealth }];
+  /** `e` takes `damage`: the `first` event, then `battleEnemyDown` (with its loot) if it falls. */
+  function wound(e, damage, first) {
+    e.health = Math.max(0, e.health - damage);
+    const events = [{ ...first, health: e.health, maxHealth: e.maxHealth }];
     if (e.health === 0) {
       const l = rollLoot(seedNumber, e);
       for (const [id, n] of Object.entries(l)) loot[id] = (loot[id] ?? 0) + n;
       events.push({ type: 'battleEnemyDown', id: e.id, enemy: e.type, at: copy(e.position), loot: l });
+    }
+    return events;
+  }
+
+  function strike(e, bonus, card, pierce = false) {
+    const blow = playerBlow(e, bonus, pierce);
+    return wound(e, blow.damage, { type: 'battleStrike', card, id: e.id, enemy: e.type, at: copy(e.position), ...blow });
+  }
+
+  /** Splash (G11): `damage` to each other living enemy beside `at`, whatever its defense. */
+  function splash(at, damage, card, except) {
+    const events = [];
+    for (const e of living()) {
+      if (e.id === except || hexDistance(e.position, at) !== 1) continue;
+      events.push(...wound(e, damage, { type: 'battleSplash', card, id: e.id, enemy: e.type, at: copy(e.position), damage }));
     }
     return events;
   }
@@ -315,7 +387,7 @@ function buildBattle(state) {
         return [{ type: 'battleEnemyMissed', id: e.id, enemy: e.type, at: copy(e.position) }];
       case 'charge': {
         let h = e.position;
-        for (let i = 1; i < def.charge; i++) {
+        for (let i = 1; i < e.charge; i++) {
           const next = hexAdd(h, DIRECTIONS[it.direction]);
           if (!free(next)) break;
           h = next;
@@ -356,7 +428,7 @@ function buildBattle(state) {
     switch (action.type) {
       case 'card': {
         if (!Number.isInteger(action.index) || action.index < 0 || action.index >= hand.length) return { ok: false, reason: 'noCard' };
-        const c = BATTLE_CARDS[hand[action.index]];
+        const c = defOf(hand[action.index]);
         let from = player.position;
         if (c.step) {
           // Lunge may strike without stepping (no `to`); Sidestep must step.
@@ -402,13 +474,26 @@ function buildBattle(state) {
     player.block = 0;
     switch (action.type) {
       case 'card': {
-        const id = hand.splice(action.index, 1)[0];
-        discard.push(id);
+        const ref = hand.splice(action.index, 1)[0];
+        const id = cardOf(ref);
         const c = BATTLE_CARDS[id];
         const events = [];
+        // A charged instance (G11) spends a charge: back to the discard while it has some, else gone.
+        let spent = null;
+        if (typeof ref === 'number') {
+          const inst = charged[ref];
+          inst.charges -= 1;
+          if (inst.charges > 0) discard.push(ref);
+          else spent = { type: 'battleCardSpent', card: id, instance: ref };
+        } else discard.push(ref);
         if (c.step && action.to !== undefined) {
           player.position = copy(action.to);
           events.push({ type: 'battleStep', card: id, to: copy(action.to) });
+        }
+        if (c.heal) {
+          const healed = Math.min(c.heal, player.maxHealth - player.health);
+          player.health += healed;
+          events.push({ type: 'battleHeal', card: id, healed, health: player.health, maxHealth: player.maxHealth });
         }
         if (c.block) {
           player.block = c.block;
@@ -418,8 +503,14 @@ function buildBattle(state) {
           const targets = c.attack.all
             ? living().filter((e) => hexDistance(e.position, player.position) <= c.attack.reach)
             : [enemyById(action.target)];
-          for (const e of targets) events.push(...strike(e, c.attack.bonus, id));
+          for (const e of targets) {
+            const at = copy(e.position);
+            events.push(...strike(e, c.attack.bonus, id, !!c.pierce));
+            if (c.splash) events.push(...splash(at, c.splash, id, e.id));
+          }
         }
+        if (c.fleeAnywhere) events.push({ type: 'battleFled', at: copy(player.position), card: id });
+        if (spent) events.push(spent);
         return events;
       }
       case 'strike':
@@ -452,17 +543,23 @@ function buildBattle(state) {
     inArena,
     isEdge: (h) => inArena(h) && isEdge(h),
     player: () => ({ ...player, position: copy(player.position), pack: { ...player.pack } }),
+    /** The charged instances (G11), by pouch index: `[{ id, charges }]` (0: spent). */
+    charged: () => charged.map((c) => ({ id: c.id, charges: c.charges })),
+    /** The hand with charges: `[{ id, charges, maxCharges }]` (`charges` null for a gear card). */
+    handCards: () => hand.map((ref) => (typeof ref === 'number'
+      ? { id: charged[ref].id, charges: charged[ref].charges, maxCharges: BATTLE_CARDS[charged[ref].id].charges }
+      : { id: ref, charges: null, maxCharges: null })),
     /** Every enemy (fallen ones with health 0), with its shown intent. */
     enemies: () => enemies.map((e) => ({ ...e, position: copy(e.position), home: copy(e.home), intent: e.intent && { ...e.intent, ...(e.intent.to ? { to: copy(e.intent.to) } : {}) } })),
-    hand: () => hand.slice(),
+    hand: () => hand.map(cardOf),
     drawCount: () => draw.length,
     discardCount: () => discard.length,
     /** What a win took: `{ item: n }` (rollLoot per enemy, by its home). */
     loot: () => ({ ...loot }),
     /** Consumables used: `{ item: n }`. */
     used: () => ({ ...used }),
-    /** The player's blow on enemy `id` with `bonus` (for previews), or null. */
-    previewStrike(id, bonus = BASIC_STRIKE.bonus) { const e = enemyById(id); return e ? playerBlow(e, bonus) : null; },
+    /** The player's blow on enemy `id` with `bonus` (for previews; `pierce`: a piercing card's), or null. */
+    previewStrike(id, bonus = BASIC_STRIKE.bonus, { pierce = false } = {}) { const e = enemyById(id); return e ? playerBlow(e, bonus, pierce) : null; },
 
     check,
 
@@ -474,8 +571,10 @@ function buildBattle(state) {
     act(action) {
       const v = check(action);
       if (!v.ok) return v;
+      // Flee from the edge, or anywhere with a Smoke Bomb (G11).
+      const fleeing = action.type === 'flee' || (action.type === 'card' && !!defOf(hand[action.index]).fleeAnywhere);
       const events = applyPlayer(action);
-      if (action.type === 'flee') {
+      if (fleeing) {
         outcome = 'fled';
         discard.push(...hand.splice(0));
         return { ok: true, events, outcome };
@@ -511,8 +610,8 @@ function buildBattle(state) {
       const out = [];
       const steps = DIRECTIONS.map((d) => hexAdd(player.position, d)).filter(canStepTo);
       const targets = living().map((e) => e.id);
-      hand.forEach((id, index) => {
-        const c = BATTLE_CARDS[id];
+      hand.forEach((ref, index) => {
+        const c = defOf(ref);
         const tos = c.step ? (c.attack ? [undefined, ...steps] : steps) : [undefined];
         for (const to of tos) {
           const ts = c.attack && !c.attack.all ? targets : [undefined];
@@ -539,10 +638,12 @@ function buildBattle(state) {
         player: { ...player, position: copy(player.position), pack: { ...player.pack } },
         enemies: enemies.map((e) => ({
           id: e.id, type: e.type, position: copy(e.position), home: copy(e.home), health: e.health, block: e.block,
+          maxHealth: e.maxHealth, attack: e.attack, charge: e.charge,
           intent: e.intent && JSON.parse(JSON.stringify(e.intent)),
         })),
         draw: draw.slice(), hand: hand.slice(), discard: discard.slice(),
         loot: { ...loot }, used: { ...used },
+        charged: charged.map((c) => ({ id: c.id, charges: c.charges })),
       };
     },
 
@@ -596,7 +697,7 @@ function restoreChecked(data, seedNumber) {
   const fail = (error) => ({ ok: false, error });
   if (!Number.isInteger(seedNumber) || seedNumber < 0 || seedNumber > 0xffffffff) return fail('battle restore needs the world seed number');
   if (!data || typeof data !== 'object' || Array.isArray(data)) return fail('battle save is not an object');
-  if (data.version !== BATTLE_SAVE_VERSION) return fail(`unsupported battle save version ${data.version}`);
+  if (![1, 2, BATTLE_SAVE_VERSION].includes(data.version)) return fail(`unsupported battle save version ${data.version}`);
   if (!isHex(data.origin)) return fail('battle origin must be a hex');
   if (!Array.isArray(data.tiles) || data.tiles.length === 0) return fail('battle arena must list its hexes');
   const keys = new Set();
@@ -608,7 +709,8 @@ function restoreChecked(data, seedNumber) {
     if (keys.has(k)) return fail('battle arena lists a hex twice');
     keys.add(k);
   }
-  const open = (h) => keys.has(hexKey(h)) && !BLOCKING_TERRAIN.includes(data.tiles.find((t) => t[0] === h.q && t[1] === h.r)[2]);
+  // Where someone may stand: any arena hex walkable on the map (G15: a cramped arena puts people on shallow water).
+  const open = (h) => keys.has(hexKey(h)) && TERRAIN[data.tiles.find((t) => t[0] === h.q && t[1] === h.r)[2]].walkable;
   if (!isCount(data.turn) || data.turn < 1 || data.turn > MAX_TURNS) return fail('battle turn is impossible');
   if (!isCount(data.shuffles)) return fail('battle shuffle count must be a whole number');
   if (![null, 'won', 'fled', 'defeated'].includes(data.outcome)) return fail(`unknown battle outcome ${data.outcome}`);
@@ -625,12 +727,21 @@ function restoreChecked(data, seedNumber) {
   if (!Array.isArray(data.enemies) || data.enemies.length === 0) return fail('a battle needs enemies');
   const ids = new Set();
   const spots = [hexKey(p.position)];
+  const statsOf = new Map();
   for (const e of data.enemies) {
     if (!e || typeof e !== 'object' || !Object.hasOwn(ENEMY_TYPES, e.type)) return fail('battle enemy is unknown');
     if (!Number.isSafeInteger(e.id) || ids.has(e.id)) return fail('battle enemy ids must be distinct integers');
     ids.add(e.id);
     if (!isHex(e.position) || !open(e.position) || !isHex(e.home)) return fail('a battle enemy stands where it cannot');
-    if (!Number.isSafeInteger(e.health) || e.health < 0 || e.health > ENEMY_TYPES[e.type].health) return fail('battle enemy health is impossible');
+    const def = ENEMY_TYPES[e.type];
+    const stats = data.version === 1
+      ? { maxHealth: def.health, attack: def.attack, charge: def.charge ?? 0 }
+      : { maxHealth: e.maxHealth, attack: e.attack, charge: e.charge };
+    if (!Number.isSafeInteger(stats.maxHealth) || stats.maxHealth < def.health || stats.maxHealth > def.health + MAX_TIER_HEALTH) return fail('battle enemy maximum health is impossible');
+    if (!Number.isSafeInteger(stats.attack) || stats.attack < def.attack) return fail('battle enemy attack is impossible');
+    if (!Number.isSafeInteger(stats.charge) || (def.charge ? stats.charge < def.charge : stats.charge !== 0)) return fail('battle enemy charge is impossible');
+    statsOf.set(e.id, stats);
+    if (!Number.isSafeInteger(e.health) || e.health < 0 || e.health > stats.maxHealth) return fail('battle enemy health is impossible');
     if (!isCount(e.block)) return fail('battle enemy block must be a whole number');
     if (e.health > 0) {
       if (spots.includes(hexKey(e.position))) return fail('two in the battle stand on one hex');
@@ -644,9 +755,21 @@ function restoreChecked(data, seedNumber) {
   const alive = data.enemies.filter((e) => e.health > 0).length;
   if ((alive === 0) !== (data.outcome === 'won')) return fail('the enemies left do not fit the outcome');
 
+  // Charged instances (G11, version 3): each with charges left is in exactly one pile, once; a spent one in none.
+  const charged = data.version >= 3 ? data.charged : [];
+  const chargedErr = chargedProblem(charged, 0);
+  if (chargedErr) return fail(`battle ${chargedErr}`);
+  const placed = new Array(charged.length).fill(0);
   for (const name of ['draw', 'hand', 'discard']) {
-    if (!Array.isArray(data[name]) || data[name].some((id) => !battleCardDef(id))) return fail(`battle ${name} must list battle cards`);
+    if (!Array.isArray(data[name])) return fail(`battle ${name} must list battle cards`);
+    for (const ref of data[name]) {
+      if (typeof ref === 'number') {
+        if (!Number.isInteger(ref) || ref < 0 || ref >= charged.length) return fail(`battle ${name} names an unknown charged card`);
+        placed[ref]++;
+      } else if (!battleCardDef(ref) || isChargedCard(ref)) return fail(`battle ${name} must list battle cards`);
+    }
   }
+  if (charged.some((c, i) => placed[i] !== (c.charges > 0 ? 1 : 0))) return fail('battle charged cards are not where they should be');
   if (data.hand.length > BATTLE_HAND) return fail('battle hand is too big');
   const lootErr = bundleProblem(data.loot, (id) => !!itemDef(id), 'battle loot') ?? bundleProblem(data.used, (id) => itemDef(id)?.kind === 'consumable', 'battle used');
   if (lootErr) return fail(lootErr);
@@ -663,10 +786,11 @@ function restoreChecked(data, seedNumber) {
     },
     enemies: data.enemies.map((e) => ({
       id: e.id, type: e.type, position: copy(e.position), home: copy(e.home), health: e.health,
-      maxHealth: ENEMY_TYPES[e.type].health, block: e.block, intent: e.intent ? JSON.parse(JSON.stringify(e.intent)) : null,
+      ...statsOf.get(e.id), block: e.block, intent: e.intent ? JSON.parse(JSON.stringify(e.intent)) : null,
     })),
     draw: data.draw.slice(), hand: data.hand.slice(), discard: data.discard.slice(),
     loot: { ...data.loot }, used: { ...data.used },
+    charged: charged.map((c) => ({ id: c.id, charges: c.charges })),
   });
   delete battle._start;
   return { ok: true, battle };

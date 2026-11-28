@@ -9,19 +9,32 @@
  * What costs what:
  *  - a step: the terrain's `moveCost` × NEW_GROUND_MULTIPLIER (2) onto a hex
  *    never walked (G01), × 1 onto walked ground;
- *  - Gather and Interact (search, open, read): ACTION_COSTS (3 each);
+ *  - Gather and Interact (search, open, read): ACTION_COSTS (3 each); a
+ *    Gather costs 2 with any level of Scavenger (G14, `gatherStamina`);
  *  - everything else nothing: eat, equip, unequip, battle actions, return, wait, camp;
  *  - nothing at all on sanctuary ground (the ward, systems/enemies.js): a
  *    step onto it, or a Gather or Interact made standing in it.
  *
+ * The day's ceiling is `maxStaminaOf(game)`: BASE_STAMINA plus Endurance
+ * (G14). Day 1 starts there, and every dawn takes fatigue from it
+ * (systems/dawn.js dawnStamina).
+ *
  * Simulation only (no DOM).
  */
 import { TERRAIN } from '../data/terrain.js';
-import { ACTION_COSTS, NEW_GROUND_MULTIPLIER } from '../data/deckTuning.js';
+import { ACTION_COSTS, BASE_STAMINA, NEW_GROUND_MULTIPLIER } from '../data/expeditionTuning.js';
+import { UPGRADES, effectsOf, levelOf } from '../data/upgrades.js';
 import { inSanctuaryWard } from './enemies.js';
 import { planRoute } from './movement.js';
 
 /** @typedef {{ q: number, r: number }} Hex */
+
+/** The day's stamina ceiling: BASE_STAMINA plus Endurance (G14). */
+export const maxStaminaOf = (game) => BASE_STAMINA + effectsOf(game).stamina;
+
+/** What a Gather costs away from the ward: ACTION_COSTS.gather, or Scavenger's `gatherStamina` with any level (G14). */
+export const gatherStaminaOf = (game) =>
+  (levelOf(game?.progress?.upgrades, 'scavenger') > 0 ? UPGRADES.scavenger.gatherStamina : ACTION_COSTS.gather);
 
 /**
  * The stamina a step onto `to` costs: Infinity if it is off the map or
@@ -59,7 +72,7 @@ const inWard = (game) => inSanctuaryWard(game.world, game.player.position);
 export function staminaCost(game, action) {
   switch (action.type) {
     case 'move': return stepStamina(stepContext(game), action.to);
-    case 'gather': return inWard(game) ? 0 : ACTION_COSTS.gather;
+    case 'gather': return inWard(game) ? 0 : gatherStaminaOf(game);
     case 'interact': return inWard(game) ? 0 : ACTION_COSTS.interact;
     default: return 0;
   }

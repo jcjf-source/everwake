@@ -9,20 +9,67 @@
  * Learning an upgrade re-renders the dialog in place and keeps focus on the
  * same button. The view comes from main.js (the last report and
  * progression.upgradeView), so the panel holds no game state.
+ *
+ * The Prepare section (G13), above Set out, lists every known blueprint
+ * with its charges, its cost against what the pack holds and a Craft
+ * button (disabled, with the reason, when crafting is refused), then the
+ * pouch with its capacity and a Drop button per card. Crafting and
+ * dropping re-render in place and keep focus, as learning an upgrade does.
  */
 import {
   reportTitle, reportSummary, reportRows, describeInsight, describeBalance, upgradeRow, setOutText,
 } from './expeditionText.js';
+import { craftRow } from './craftText.js';
+import { describePouchHeading, pouchRows } from './pouchText.js';
+
+/** A Pack-style row: a name, detail lines, an optional note, and one button. */
+function makeRow({ key, name, details, note, button }) {
+  const li = document.createElement('li');
+  li.className = 'pack-row upgrade-row';
+  const text = document.createElement('span');
+  text.className = 'pack-row__text';
+  const n = document.createElement('span');
+  n.className = 'pack-row__name';
+  n.textContent = name;
+  text.append(n);
+  for (const d of details) {
+    const el = document.createElement('span');
+    el.className = 'pack-row__detail';
+    el.textContent = d;
+    text.append(el);
+  }
+  li.append(text);
+  if (note) {
+    const el = document.createElement('span');
+    el.className = 'pack-row__note';
+    el.textContent = note;
+    li.append(el);
+  }
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'hud-button hud-button--small pack-button';
+  btn.dataset.key = key;
+  btn.textContent = button.text;
+  btn.setAttribute('aria-label', button.label);
+  btn.title = button.label;
+  btn.disabled = !!button.disabled;
+  li.append(btn);
+  return li;
+}
 
 /**
  * @param {{ dialog: HTMLDialogElement, title: HTMLElement, summary: HTMLElement, rows: HTMLElement,
  *   insight: HTMLElement, balance: HTMLElement, upgrades: HTMLElement, message: HTMLElement,
- *   setOut: HTMLButtonElement }} el
+ *   setOut: HTMLButtonElement, crafts: HTMLElement, pouch: HTMLElement, pouchHeading: HTMLElement }} el
  * @param {{
- *   view: () => { report: object, insight: number, upgrades: object[], next: number },
+ *   view: () => { report: object, insight: number, upgrades: object[], next: number,
+ *     crafts: object[], pouch: { id: string, charges: number }[], capacity: number },
  *   onBuy: (id: string) => string,
+ *   onCraft: (id: string) => string,
+ *   onDrop: (index: number, card: string) => string,
  *   onSetOut: () => void,
- * }} handlers `onBuy` learns the upgrade and returns the text to show.
+ * }} handlers `onBuy` learns the upgrade, `onCraft` crafts the card
+ *   (systems/crafting.js) and `onDrop` drops a pouch card; each returns the text to show.
  */
 export function createSanctuaryPanel(el, handlers) {
   el.dialog.addEventListener('cancel', (e) => e.preventDefault());
@@ -38,6 +85,52 @@ export function createSanctuaryPanel(el, handlers) {
     const same = el.upgrades.querySelector(`button[data-upgrade="${id}"]`);
     (same && !same.disabled ? same : el.setOut).focus();
   });
+
+  // Prepare (G13). Focus stays on the button pressed (for Drop: the one now at the same place),
+  // else the first enabled one in the section, else Set out.
+  const refocus = (same) => {
+    const next = same && !same.disabled ? same
+      : el.crafts.querySelector('button:not(:disabled)') ?? el.pouch.querySelector('button:not(:disabled)');
+    (next ?? el.setOut).focus();
+  };
+  el.crafts.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-key]');
+    if (!btn || btn.disabled) return;
+    const key = btn.dataset.key;
+    el.message.textContent = handlers.onCraft(key.slice('craft:'.length));
+    render();
+    refocus(el.crafts.querySelector(`button[data-key="${key}"]`));
+  });
+  el.pouch.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-key]');
+    if (!btn || btn.disabled) return;
+    const [, index, card] = btn.dataset.key.split(':');
+    el.message.textContent = handlers.onDrop(Number(index), card);
+    render();
+    const buttons = [...el.pouch.querySelectorAll('button')];
+    refocus(buttons[Math.min(Number(index), buttons.length - 1)] ?? null);
+  });
+
+  function renderPrepare(v) {
+    el.crafts.replaceChildren(...v.crafts.map((c) => {
+      const t = craftRow(c);
+      return makeRow({
+        key: `craft:${c.id}`, name: t.name, details: [t.about, t.cost], note: t.note,
+        button: { text: t.button, label: t.label, disabled: !c.check.ok },
+      });
+    }));
+    el.pouchHeading.textContent = describePouchHeading(v.pouch.length, v.capacity);
+    if (v.pouch.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'pack-row pack-row--empty';
+      li.textContent = 'No battle cards.';
+      el.pouch.replaceChildren(li);
+      return;
+    }
+    el.pouch.replaceChildren(...pouchRows(v.pouch).map((r) => makeRow({
+      key: `drop:${r.index}:${r.card}`, name: r.name, details: [r.detail], note: '', button: { text: r.drop.text, label: r.drop.label },
+    })));
+  }
 
   function render() {
     const v = handlers.view();
@@ -90,6 +183,7 @@ export function createSanctuaryPanel(el, handlers) {
       li.append(btn);
       return li;
     }));
+    renderPrepare(v);
     el.setOut.textContent = setOutText(v.next);
   }
 

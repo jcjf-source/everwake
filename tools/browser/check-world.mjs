@@ -19,11 +19,20 @@
  * camp (G05: a spent day opens the camp screen by itself, its rows against a
  * mirror, Not yet, the night prompt, making camp with the keyboard or a tap,
  * the dawn report and the new day's stamina, a reload mid-day, and camping
- * early).
+ * early), and the battle pouch (G11: a `?debug=pouch` new game's Pack dialog
+ * and Drop, then a battle showing charged cards' uses, one played to 0),
+ * and card loot and blueprints (G12: a card found into the pouch, one left
+ * behind by a full pouch, a shrine teaching a blueprint, the Journal entry),
+ * and sanctuary crafting (G13: the Prepare section after a return, Craft by
+ * keyboard or touch, a disabled card, Drop, and setting out with the cards).
  *
  * Stamina: flows about other things load a saved fresh game with plenty of
  * stamina (`load(url, { stride: PLENTY })`, then Continue), so they never run
- * short and the day part stays morning; the mirrors plan routes by stamina as
+ * short and the day part stays morning. Since G14 a save may not hold more
+ * than the day's ceiling, so such a save holds a full real day and the page
+ * is opened with `?debug=stamina` (main.js), which refills the day after
+ * every turn; a prepared `game` is saved settled (`settleStamina`) and
+ * mirrored as saved; the mirrors plan routes by stamina as
  * the page does (walked ground is mirrored too). Route previews end with a
  * stamina readout, worked out from the page's own stamina (`syncStamina`).
  * verifyStamina plays from a real BASE_STAMINA day.
@@ -73,6 +82,10 @@ const { rollFind } = await imp('src/world/poiPlacement.js');
 const { POI_TYPES } = await imp('src/data/pois.js');
 const { checkNightfall, campPreview, dayClockOf } = await imp('src/systems/night.js');
 const CAMP = await imp('src/ui/campText.js');
+const { ambushRoll, campSite, CAMP_RISK, dawnStamina } = await imp('src/systems/night.js');
+const { ambushChance, enemyMaxHealth } = await imp('src/systems/threat.js');
+const { tierIndexOf, tierDef, tierBoundaries } = await imp('src/world/tiers.js');
+const { hexRing } = await imp('src/world/hex.js');
 /** The clock line for a fresh expedition's first morning at `turn` (the day part follows stamina spent, not turns). */
 const firstMorning = (turn) => K.describeClock({ day: 1, part: 'morning' }, turn);
 const { ENEMY_TYPES } = await imp('src/data/enemies.js');
@@ -86,16 +99,22 @@ const { setOut } = await imp('src/core/game.js');
 const { lastReport } = await imp('src/systems/expedition.js');
 const { buyUpgrade, upgradeView } = await imp('src/systems/progression.js');
 const X = await imp('src/ui/expeditionText.js');
-const { planningCostOf, planningCost, routeStamina, routeEstimate, homeEstimate } = await imp('src/systems/stride.js');
-const ST = await imp('src/ui/strideText.js');
-const { BASE_STAMINA } = await imp('src/data/deckTuning.js');
+const { planningCostOf, planningCost, routeStamina, routeEstimate, homeEstimate, maxStaminaOf } = await imp('src/systems/stamina.js');
+const ST = await imp('src/ui/staminaText.js');
+const { BASE_STAMINA } = await imp('src/data/expeditionTuning.js');
 const { serializeGame, gameSummary: summaryOf } = await imp('src/systems/persistence.js');
 const SLOT = await imp('src/systems/saveSlot.js');
 const SAVE_TEXT = await imp('src/ui/saveText.js');
 /** Stamina given to flows that are not about stamina: more than any of them spends. */
 const PLENTY = 5000;
-/** Give a mirror game `n` stamina for the day (as tests/helpers/stride.js giveStride). */
+/** Give a mirror game `n` stamina for the day (as tests/helpers/stamina.js giveStamina). */
 const giveStamina = (g, n) => { g.expedition.stamina = n; g.expedition.dayStamina = Math.max(g.expedition.dayStamina ?? 0, n); return g; };
+/** Bring a game given plenty back within the day's real ceiling (as tests/helpers/stamina.js settleStamina): saves must fit it (G14). */
+const settleStamina = (g) => {
+  const x = g.expedition;
+  if (x) { x.dayStamina = Math.min(x.dayStamina, maxStaminaOf(g)); x.stamina = Math.min(x.stamina, x.dayStamina); }
+  return g;
+};
 /**
  * Enemies (Task 09). The general flows keep every hex the player stands on
  * out of every enemy's detection range (`quietPath`), so enemies stay idle
@@ -111,8 +130,12 @@ function idleEnemyAt(world, h) {
   if (!h || !mem.isVisible(h)) return null;
   if (!spawnIndex.has(world)) spawnIndex.set(world, new Map(world.enemySpawns.map((e) => [hexKey(e), e])));
   const sp = spawnIndex.get(world).get(hexKey(h));
-  return sp ? { id: sp.id, type: sp.type, health: ENEMY_TYPES[sp.type].health, mode: 'idle', position: sp, home: sp } : null;
+  if (!sp || mirrorKilled.has(sp.id)) return null;
+  const maxHealth = enemyMaxHealth(world, { type: sp.type, home: sp }); // G10: its home tier's health
+  return { id: sp.id, type: sp.type, health: maxHealth, maxHealth, mode: 'idle', position: sp, home: sp };
 }
+/** Enemies a flow's mirror game has taken out of the world before the page loaded it (by id). */
+let mirrorKilled = new Set();
 /**
  * Route options as the page plans them: mapped hexes only, around enemies in
  * sight, cheapest in stamina (walked ground from the mirror).
@@ -156,7 +179,11 @@ async function clickEl(sel) {
  * `continuedText` is then the readout Continue leaves.
  */
 let continuedText = null;
+/** Whether the page runs with `?debug=stamina` (set by a `stride: PLENTY` load, kept through `keepSave` reloads). */
+let tireless = false;
 async function load(url, { keepSave = false, stride = 0, game = null } = {}) {
+  if (!keepSave) tireless = stride >= PLENTY;
+  if (tireless) { const u = new URL(url); if (!u.searchParams.getAll('debug').includes('stamina')) u.searchParams.append('debug', 'stamina'); url = u.href; }
   const seed = new URL(url).searchParams.get('seed');
   if (seed && !keepSave) resetMemory(createWorld(seed, R));
   if (!keepSave) await s.send('Storage.clearDataForOrigin', { origin: new URL(s.appUrl).origin, storageTypes: 'local_storage' });
@@ -166,7 +193,7 @@ async function load(url, { keepSave = false, stride = 0, game = null } = {}) {
   if (seeded) {
     const g = game ?? createGame(curWorld);
     if (stride > 0) giveStamina(g, stride);
-    const saved = JSON.stringify(serializeGame(g));
+    const saved = JSON.stringify(serializeGame(settleStamina(g)));
     // Write it from a page of the app's origin: the one open now (the app
     // saves only after actions, never on unload), else open the app first.
     if ((await ev('location.origin')) !== new URL(s.appUrl).origin) {
@@ -199,6 +226,7 @@ let curWorld = null;
 const resetMemory = (world) => {
   curWorld = world; mem = createMapMemory(R); mem.observe(world.sanctuary, SIGHT_RADIUS); mem.markWalked(world.sanctuary);
   chg = createWorldChanges(); inv = createInventory(STARTING_KIT);
+  tierMirror = 0; mirrorKilled = new Set();
 };
 /**
  * The player stood on each of these hexes, in order. Returns the POI
@@ -210,10 +238,23 @@ const walked = (hexes) => {
     const seen = mem.observe(h, SIGHT_RADIUS).newly;
     found = discoverIn({ world: curWorld, player: { position: h } }, seen);
     mem.markWalked(h); // walked ground (G01): routes are planned by stamina, cheaper there
+    tierMirror = Math.max(tierMirror, tierIndexOf(curWorld, h));
   }
   return found;
 };
 const knows = (h) => mem.isKnown(h);
+/**
+ * Distance tiers (G10): the deepest tier the page's expedition has reached
+ * (mirrored by `walked`), and the `tierEntered` event a step onto `h` would
+ * report, which step readouts include.
+ */
+let tierMirror = 0;
+const tierEventAt = (world, h) => {
+  const index = tierIndexOf(world, h);
+  if (index <= tierMirror) return [];
+  const t = tierDef(index);
+  return [{ type: 'tierEntered', tier: t.id, name: t.name, index }];
+};
 /** Would walking `path` discover a POI (and so be interrupted)? Leaves the mirror untouched. */
 function discoversAlong(world, path) {
   const copy = restoreMapMemory(mem.serialize(), R).memory;
@@ -244,7 +285,7 @@ let pageStamina = 0;
 async function syncStamina() {
   pageStamina = Number(await ev(`document.getElementById('stamina-meter').getAttribute('aria-valuenow')`));
 }
-/** The stamina readout for `path` (strideText.describeRouteStamina), from the mirrors and the page's stamina. */
+/** The stamina readout for `path` (staminaText.describeRouteStamina), from the mirrors and the page's stamina. */
 function routeTextOf(world, path) {
   const stamina = routeStamina({ world, isWalked: (x) => mem.isWalked(x) }, path);
   const shortfall = Math.max(0, stamina - pageStamina);
@@ -265,7 +306,7 @@ function expectTap(world, pos, h, preview = null) {
     case 'unexplored': return T.describeUnexplored(h);
     case 'clear': return T.MOVE_HINT;
     case 'here': return hereText(world, pos);
-    case 'step': return K.withEvents(T.describeStepped(labelOf(world, h)) + noteOf(world, h), peekDiscoveries(world, h));
+    case 'step': return K.withEvents(T.describeStepped(labelOf(world, h)) + noteOf(world, h), [...tierEventAt(world, h), ...peekDiscoveries(world, h)]);
     case 'preview': return T.describePreview(labelOf(world, h), action.preview.path.length, routeTextOf(world, action.preview.path)) + noteOf(world, h);
     case 'impassable': return T.describeImpassable(labelOf(world, h)) + noteOf(world, h);
     case 'unreachable': return T.describeUnreachable(labelOf(world, h)) + noteOf(world, h);
@@ -835,6 +876,147 @@ async function verifyCamp(world, w, h, isTouch) {
     `camping early: "${await readout()}"`);
 }
 
+/** The page's clock, stamina and fatigue agree with mirror game `mg`. */
+async function dayAgreesWith(mg, label) {
+  const got = await ev(`({ clock: document.getElementById('clock-status').textContent, stamina: document.getElementById('stamina-text').textContent, fatigue: document.getElementById('fatigue-status').hidden ? null : document.getElementById('fatigue-status').textContent })`);
+  const x = mg.expedition;
+  const want = { clock: K.describeClock(dayClockOf(mg), mg.clock.turn), stamina: ST.describeStamina(x.stamina, x.dayStamina), fatigue: ST.describeFatigue(x.fatigue) || null };
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) fail(`${label}: page ${JSON.stringify(got)} want ${JSON.stringify(want)}`);
+  return ok;
+}
+
+/**
+ * Night ambush (G09) on a fixed seed: a mirror game camps three hexes out
+ * on a night whose ambush roll hits (threat 2 before it). The camp screen
+ * shows the threat and the ambush chance; Make camp opens the battle scene
+ * with the night's report (no dawn yet); a reload mid-ambush resumes the
+ * battle; winning it brings the dawn, as an undisturbed night would.
+ */
+async function verifyAmbush(world, w, h, isTouch) {
+  const mg = giveStamina(createGame(world), PLENTY);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const home = world.sanctuary;
+  const camp = hexesInRange(home, 4).find((x) => hexDistance(x, home) === 3 && world.isWalkable(x) && !world.poiAt(x)
+    && hexNeighbors(x).every((n) => quiet(world, n)) && hexNeighbors(x).some((n) => world.isWalkable(n) && !world.poiAt(n) && hexDistance(n, home) >= 2));
+  if (!camp) { fail('no quiet camp three hexes out'); return; }
+  mg.player.position = { ...camp };
+  mg.memory.observe(camp, SIGHT_RADIUS);
+  mg.memory.markWalked(camp);
+  mg.expedition.threat = 2;
+  const chance = ambushChance(CAMP_RISK[campSite(world, camp)], 3);
+  let night = 1;
+  while (ambushRoll(mg, night) >= chance) night++;
+  mg.expedition.nights = night - 1;
+  addItem(mg.player.inventory, 'food', 2);
+  await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
+
+  await clickEl('#camp-button');
+  const rows = await ev(`[...document.querySelectorAll('#camp-rows dd')].map(x => [x.dataset.key, x.textContent])`);
+  const want = CAMP.campView(campPreview(mg)).rows.map((x) => [x.key, x.value]);
+  check(JSON.stringify(rows) === JSON.stringify(want), `the camp screen shows tonight's threat and the ambush chance: ${JSON.stringify(rows.slice(-2))}`);
+  await clickEl('#camp-confirm');
+  let res = turns.perform(mg, { type: 'camp' });
+  const hit = res.events.find((e) => e.type === 'ambush');
+  check(res.ok && hit?.hit && !!mg.battle && !res.events.some((e) => e.type === 'dawn'), `mirror: night ${night} is ambushed by a ${hit?.enemy} before dawn`);
+  if (!mg.battle) return;
+  let scene = await battleScene();
+  const report = CAMP.describeDawnReport(res.events);
+  check(scene.open && scene.message === report && (await readout()) === report, `the ambush opens the battle scene: "${scene.message}"`);
+  await sceneMatches(mg.battle, 'ambush start');
+  await battleLayout('ambush start');
+  await shot(`ambush-${w}x${h}`);
+
+  // A reload mid-ambush resumes the battle, still before dawn.
+  await load(`${s.appUrl}?seed=${world.seed}`, { keepSave: true });
+  await clickEl('#start-continue');
+  scene = await battleScene();
+  check(scene.open, 'a reload mid-ambush resumes the battle');
+  await sceneMatches(mg.battle, 'ambush after the reload');
+
+  for (let i = 0; i < 40 && mg.battle; i++) {
+    res = await playTurn(mg, turns, pickWin(mg.battle), { isTouch, how: i % 2 ? 'buttons' : 'tap', label: `ambush turn ${i + 1}` });
+    if (!res) return;
+  }
+  const dawn = res?.events.find((e) => e.type === 'dawn');
+  check(!!dawn && res.events.some((e) => e.type === 'battleEnded' && e.outcome === 'won') && !(await battleScene()).open,
+    `the ambush is won and dawn breaks: "${await readout()}"`);
+  check((await readout()) === K.describeEvents(res.events) && (await dayAgreesWith(mg, 'after the ambush'))
+    && dawn?.stamina === dawnStamina(mg.expedition.fatigue, mg.expedition.hungry, false),
+  `the usual dawn follows: ${dawn?.stamina} stamina, day ${dawn?.day}`);
+  await shot(`ambush-dawn-${w}x${h}`);
+}
+
+/**
+ * Distance tiers (G10): stepping from the Inner Wilds into the Mid Wilds
+ * says so once ("You enter the Mid Wilds"; the readout mirror includes it),
+ * and the Map dialog draws the tier ring along mapped ground.
+ */
+async function verifyTiers(world, w, h, isTouch) {
+  const mg = giveStamina(createGame(world), PLENTY);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const home = world.sanctuary;
+  const ok = (x) => world.has(x) && world.isWalkable(x) && !world.poiAt(x);
+  const pairs = hexRing(home, 14).filter(ok).flatMap((a) => hexNeighbors(a).filter((b) => hexDistance(b, home) === 15 && ok(b)).map((b) => [a, b]));
+  const [inside, outside] = pairs.find(([a, b]) => mg.enemies.list.every((e) => hexDistance(e.position, a) > 6 && hexDistance(e.position, b) > 6)) ?? pairs[0] ?? [];
+  if (!inside) { fail('no walkable step across the Mid Wilds boundary'); return; }
+  for (const e of mg.enemies.list) if (hexDistance(e.position, inside) <= 8) mg.enemies.kill(e);
+  mg.player.position = { ...inside };
+  mg.memory.reveal(outside, 6);
+  mg.memory.observe(inside, SIGHT_RADIUS);
+  mg.memory.markWalked(inside);
+  await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
+  mem = restoreMapMemory(mg.memory.serialize(), R).memory;
+  tierMirror = 0;
+  mirrorKilled = new Set(mg.enemies.list.filter((e) => e.health <= 0).map((e) => e.id));
+
+  // Step across, then back, then across again: the page centres on the player at load.
+  const cam = C.centerOnHex(C.createCamera({ zoom: C.initialZoom(w, h), bounds: C.gridWorldBounds(R) }), inside);
+  const p = hexToScreen(C.cameraToView(cam, w, h), outside);
+  const wantStep = await expectTapNow(world, inside, outside);
+  await tap(p.x, p.y, isTouch);
+  const res = turns.perform(mg, { type: 'move', to: outside });
+  walked([outside]);
+  check(res.ok && res.events[0]?.type === 'tierEntered' && (await readout()) === wantStep && wantStep.includes('You enter the Mid Wilds'),
+    `stepping into the Mid Wilds is announced: "${await readout()}"`);
+  const back = hexToScreen(C.cameraToView(cam, w, h), inside);
+  await tap(back.x, back.y, isTouch);
+  turns.perform(mg, { type: 'move', to: inside });
+  walked([inside]);
+  await tap(p.x, p.y, isTouch);
+  const again = turns.perform(mg, { type: 'move', to: outside });
+  walked([outside]);
+  check(!again.events.some((e) => e.type === 'tierEntered') && !(await readout()).includes('You enter') && (await playerHere(mg)),
+    `only once per expedition: "${await readout()}"`);
+
+  // The Map dialog draws the ring where mapped ground crosses it.
+  await clickEl('#map-button');
+  await frame();
+  const box = await ev(`(() => { const r = document.getElementById('map-canvas').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+  const mview = fitView(mg.memory.knownHexes(), box.w, box.h, { maxSize: 16 }); // MAP_MAX_HEX in main.js
+  const ring = tierBoundaries(world)[0].edges.filter(([a, b]) => mg.memory.isKnown(a) || mg.memory.isKnown(b));
+  const mid = (a, b) => { const ca = hexToScreen(mview, a); const cb = hexToScreen(mview, b); return { x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2 }; };
+  const inBox = (q) => q.x > 6 && q.y > 6 && q.x < box.w - 6 && q.y < box.h - 6;
+  // Each ring side against the plain side between its outer hex and the next one out.
+  const probes = ring.filter(([a, b]) => mg.memory.isKnown(a) && mg.memory.isKnown(b)).map(([a, b]) => {
+    const beyond = hexNeighbors(b).find((x) => hexDistance(x, home) === 16 && mg.memory.isKnown(x));
+    return beyond ? { ring: mid(a, b), plain: mid(b, beyond) } : null;
+  }).filter((x) => x && inBox(x.ring) && inBox(x.plain)).slice(0, 12);
+  const colours = await ev(`(() => {
+    const c = document.getElementById('map-canvas'); const k = c.width / c.getBoundingClientRect().width;
+    const copy = document.createElement('canvas'); copy.width = c.width; copy.height = c.height;
+    const cc = copy.getContext('2d', { willReadFrequently: true }); cc.drawImage(c, 0, 0);
+    const at = (p) => { const d = cc.getImageData(Math.round(p.x * k) - 1, Math.round(p.y * k) - 1, 2, 2).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const n = d.length / 4; return [r / n, g / n, b / n]; };
+    return ${JSON.stringify(probes)}.map((pp) => [at(pp.ring), at(pp.plain)]);
+  })()`);
+  const sum = (c) => c[0] + c[1] + c[2];
+  const brighter = colours.filter(([r, q]) => sum(r) > sum(q) + 30).length;
+  check(ring.length > 0 && probes.length >= 3 && brighter >= Math.ceil(probes.length * 0.75),
+    `the Map dialog draws the Mid Wilds ring: ${brighter}/${probes.length} ring sides stand out (${ring.length} sides along mapped ground)`);
+  await shot(`tier-ring-${w}x${h}`);
+  await pressEscape();
+}
+
 /** The context buttons on the page: `[{ text, label, index }]`. */
 const contextButtons = () => ev(`[...document.querySelectorAll('#context-actions button')].map(b => ({ text: b.textContent, label: b.getAttribute('aria-label'), index: b.dataset.index }))`);
 /** The context buttons the page should show at `pos` (POIs first, then nodes; main.js contextOptions). */
@@ -1115,7 +1297,11 @@ async function verifyPois(world, w, h, isTouch) {
   await clickEl(`#context-actions button[data-index="${sbtn.index}"]`);
   chg.recordPoiUse(sat, 1);
   const { newly } = mem.reveal(sat, POI_REVEAL(shrine));
+  // G12: a teaching shrine also teaches a blueprint (a new game knows only the starting two).
+  const lesson = shrineLesson(sw.seedNumber, shrine);
+  const taught = lesson.teaches ? pickBlueprint({ progress: { blueprints: startingBlueprints() } }, tierIndexOf(sw, shrine), lesson.pick) : null;
   const sEvents = [{ type: 'interacted', at: sat, poi: 'shrine', name: shrine.name, use: 1, left: 0, revealed: newly.length },
+    ...(taught ? [{ type: 'blueprintLearned', blueprint: taught, at: sat, poi: 'shrine', name: shrine.name }] : []),
     ...discoverIn({ world: sw, player: { position: sat } }, newly)];
   check((await readout()) === K.describeEvents(sEvents) && (await playerState()).turn === st.turn + 1 && mem.knownCount > known0,
     `reading the shrine maps the land around it: "${await readout()}"`);
@@ -1314,10 +1500,15 @@ async function verifyEnemies(world, w, h, isTouch) {
   await shot(`battle-won-${w}x${h}`);
 }
 
-/** A battle under way beside the nearest wolf in `world` (mirror game and its turns), at `health` if given. */
-function battleMirror(world, health = null) {
+/**
+ * A battle under way beside the nearest wolf in `world` (mirror game and its
+ * turns), at `health` if given; with `pouch`, the `?debug=pouch` pouch (G11)
+ * is filled before it starts.
+ */
+function battleMirror(world, health = null, { pouch = false } = {}) {
   const mg = createGame(world);
   giveStamina(mg, PLENTY); // as the page's seeded save
+  if (pouch) fillDebugPouch(mg);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const wolf = mg.enemies.list.filter((e) => e.type === 'wolf').sort((a, b) => hexDistance(a.home, world.sanctuary) - hexDistance(b.home, world.sanctuary))[0];
   const spot = hexNeighbors(wolf.position).find((x) => world.isWalkable(x) && !mg.enemies.at(x) && hexDistance(x, world.sanctuary) >= 3);
@@ -1386,6 +1577,190 @@ async function verifyBattleDefeat(world, w, h, isTouch) {
   check(!!res?.ended && res.ended.outcome === 'defeated' && !(await battleScene()).open, `defeated in battle: "${await readout()}"`);
   check((await readout()) === K.describeEvents(res.events), 'the readout tells how it ended');
   await verifySanctuary(mg, `battle-defeat-${w}x${h}`);
+}
+
+// ---------------------------------------------------------------- the battle pouch (G11)
+const { fillDebugPouch, pouchCapacityOf } = await imp('src/systems/pouch.js');
+const PT = await imp('src/ui/pouchText.js');
+
+/** The Pack dialog's pouch section: its heading and rows (name, Drop button label). */
+const pouchShown = () => ev(`(() => ({ heading: document.getElementById('pack-pouch-heading').textContent,
+  rows: [...document.querySelectorAll('#pack-pouch .pack-row')].map(li => ({ name: (li.querySelector('.pack-row__name') ?? li).textContent, drop: li.querySelector('button')?.getAttribute('aria-label') ?? null })) }))()`);
+/** What it should show for mirror game `mg`. */
+const pouchWant = (mg) => ({
+  heading: PT.describePouchHeading(mg.player.pouch.length, pouchCapacityOf(mg)),
+  rows: mg.player.pouch.length ? PT.pouchRows(mg.player.pouch).map((r) => ({ name: r.name, drop: r.drop.label })) : [{ name: 'No battle cards.', drop: null }],
+});
+async function pouchAgrees(mg, label) {
+  const got = await pouchShown();
+  const want = pouchWant(mg);
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) fail(`${label}: the pouch shows ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+  return ok;
+}
+
+/**
+ * The battle pouch (G11). `?debug=pouch` fills it on a new game: the Pack
+ * dialog lists it, and Drop takes a card out with no turn passing (logged
+ * and saved). Then a saved battle with the debug pouch: the hand shows each
+ * charged card's uses, a Fire Flask played to 0 is spent (the message says
+ * so), and once the battle is won the pouch keeps what is left.
+ */
+async function verifyPouch(world, w, h, isTouch) {
+  await load(`${s.appUrl}?seed=${world.seed}&debug=pouch`);
+  const mg = createGame(world);
+  fillDebugPouch(mg);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const turn0 = (await playerState()).turn;
+  await clickEl('#pack-button');
+  check(await pouchAgrees(mg, 'debug pouch'), `?debug=pouch fills the pouch on a new game: ${JSON.stringify((await pouchShown()).rows.map((r) => r.name))}`);
+  const fit = await ev(`(() => { const dlg = document.getElementById('pack-dialog'); const d = dlg.getBoundingClientRect(); const bs = [...dlg.querySelectorAll('#pack-pouch button')]; return { inside: d.left >= 0 && d.top >= 0 && d.right <= innerWidth && d.bottom <= innerHeight, sw: document.scrollingElement.scrollWidth <= innerWidth, dw: dlg.scrollWidth <= dlg.clientWidth, touch: bs.length > 0 && bs.every(b => b.getBoundingClientRect().height >= 44) }; })()`);
+  check(fit.inside && fit.sw && fit.dw && fit.touch, `the pack with a full pouch fits the screen, Drop buttons touch-sized ${JSON.stringify(fit)}`);
+  await shot(`pouch-pack-${w}x${h}`);
+  // Drop the last card: no turn passes; logged, saved and shown.
+  const last = mg.player.pouch.length - 1;
+  const dropped = mg.player.pouch[last].id;
+  await clickEl(`#pack-pouch button[data-key="dropCard:${last}"]`);
+  const r = turns.perform(mg, { type: 'dropCard', index: last, card: dropped });
+  check(r.ok && (await text('pack-message')) === K.describeEvents(r.events), `Drop: "${await text('pack-message')}"`);
+  check((await pouchAgrees(mg, 'after the drop')) && (await playerState()).turn === turn0 && mg.clock.turn === turn0, `the card is gone and no turn passed (turn ${(await playerState()).turn})`);
+  const saved = await savedGame();
+  check(!!saved && JSON.stringify(saved.player.pouch) === JSON.stringify(mg.player.pouch) && saved.log.at(-1)?.type === 'cardDropped', 'the drop is saved and logged');
+  await clickEl('#pack-close');
+  check((await readout()) === K.describeEvents(r.events), `the readout reports it: "${await readout()}"`);
+
+  // A battle with the debug pouch: the hand holds the Fire Flask (1 use) and Whirlwind (2 uses).
+  const { mg: bg, turns: bt } = battleMirror(world, null, { pouch: true });
+  {
+    const data = bg.battle.serialize();
+    const gear = [...data.draw, ...data.hand, ...data.discard].filter((x) => typeof x === 'string');
+    const rest = [...data.draw, ...data.hand, ...data.discard].filter((x) => x !== 0 && x !== 1 && x !== gear[0]);
+    Object.assign(data, { hand: [0, 1, gear[0]], draw: rest, discard: [] });
+    bg.battle = restoreBattle(data, world.seedNumber >>> 0).battle;
+  }
+  await load(`${s.appUrl}?seed=${world.seed}`, { game: bg });
+  check((await battleScene()).open, 'a saved battle with a pouch opens on Continue');
+  await sceneMatches(bg.battle, 'pouch battle start');
+  const labels = (await battleScene()).hand.map((x) => x.label);
+  check(labels[0].startsWith('Fire Flask · 1 use:') && labels[1].startsWith('Whirlwind · 2 uses:'), `charged cards show their uses: ${JSON.stringify(labels.slice(0, 2))}`);
+  check((await ev(`document.querySelectorAll('#battle-hand .battle-card--charged').length`)) === 2, 'and are marked as charged');
+  await battleLayout('pouch battle');
+  await shot(`pouch-battle-${w}x${h}`);
+  const wolfId = bg.battle.enemies()[0].id;
+  const flask = bg.battle.options().find((a) => a.type === 'card' && a.index === 0 && a.target === wolfId);
+  let res = await playTurn(bg, bt, flask, { isTouch, how: 'tap', label: 'Fire Flask' });
+  if (!res) return;
+  check(res.events.some((e) => e.type === 'battleCardSpent' && e.card === 'fireFlask') && K.describeEvents(res.events).includes('Fire Flask is spent'),
+    `played to 0, the Fire Flask is spent: "${K.describeEvents(res.events)}"`);
+  for (let i = 0; i < 12 && bg.battle; i++) {
+    res = await playTurn(bg, bt, pickWin(bg.battle), { isTouch, how: 'buttons', label: `pouch battle turn ${i + 2}` });
+    if (!res) return;
+  }
+  check(!bg.battle && res.events.some((e) => e.type === 'battleEnded' && e.outcome === 'won'), `the battle is won: "${await readout()}"`);
+  const after = await savedGame();
+  check(!!after && JSON.stringify(after.player.pouch) === JSON.stringify(bg.player.pouch) && !bg.player.pouch.some((c) => c.id === 'fireFlask'),
+    `the pouch keeps what is left: ${JSON.stringify(bg.player.pouch)}`);
+  // With the loot carried the inventory line is longer: the Pack button must still be the one tapped.
+  const hit = await ev(`(() => { const b = document.getElementById('pack-button').getBoundingClientRect(); const el = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return el?.closest('#pack-button') ? 'pack-button' : (el?.id || el?.className || null); })()`);
+  check(hit === 'pack-button', `the Pack button can still be tapped with the loot carried (${hit})`);
+  await clickEl('#pack-button');
+  check(await pouchAgrees(bg, 'after the battle'), `the Pack dialog lists it: ${JSON.stringify((await pouchShown()).rows.map((x) => x.name))}`);
+  await clickEl('#pack-close');
+}
+
+// ---------------------------------------------------------------- card loot and blueprints (G12)
+const { rollFindEntry, shrineLesson } = await imp('src/world/poiPlacement.js');
+const { addCard } = await imp('src/systems/pouch.js');
+const { lootKind } = await imp('src/data/items.js');
+const { BATTLE_CARDS } = await imp('src/data/battleCards.js');
+const { pickBlueprint, startingBlueprints } = await imp('src/systems/blueprints.js');
+const { tierOf } = await imp('src/world/tiers.js');
+
+/**
+ * A mirror game standing beside `poi` (mapped, no enemy within 8 hexes),
+ * with `taken` of its uses already spent and `pouch` card ids in the pouch.
+ */
+function besidePoi(world, poi, { taken = 0, pouch = [] } = {}) {
+  const mg = giveStamina(createGame(world), PLENTY);
+  const spot = hexNeighbors(poi).find((x) => world.isWalkable(x) && !world.poiAt(x) && !mg.enemies.at(x));
+  for (const e of mg.enemies.list) if (hexDistance(e.position, spot) <= 8) mg.enemies.kill(e);
+  if (taken) mg.changes.recordPoiUse(poi, taken);
+  for (const id of pouch) addCard(mg, id);
+  mg.player.position = { ...spot };
+  mg.memory.observe(spot, SIGHT_RADIUS);
+  mg.memory.markWalked(spot);
+  return { mg, turns: createTurnSystem({ reactions: createCombatReactions() }) };
+}
+
+/** Press the context button that uses `poi` in the page and in the mirror; the result, or null. */
+async function usePoi(mg, turns, poi, label) {
+  const opt = interactOptions(mg).find((o) => hexEquals(o.at, poi));
+  const btn = opt && (await contextButtons()).find((b) => b.label === P.interactButton(opt).label);
+  if (!btn) { fail(`${label}: no button for ${poi.name}`); return null; }
+  await clickEl(`#context-actions button[data-index="${btn.index}"]`);
+  const res = turns.perform(mg, { type: 'interact', at: { q: poi.q, r: poi.r } });
+  check(res.ok && (await readout()) === K.describeEvents(res.events) && (await playerHere(mg)), `${label}: "${await readout()}"`);
+  return res;
+}
+
+/**
+ * Card loot and blueprints (G12) on the fixed seed: a search that finds a
+ * charged card puts it in the pouch (Pack dialog and save agree); with a
+ * full pouch the same find is left behind and the readout says so; a shrine
+ * that teaches gives a blueprint, which the Journal records with the place.
+ */
+async function verifyLoot(world, w, h, isTouch) {
+  // The first card find on this seed (any use of any place).
+  let spot = null;
+  for (const poi of world.pois) {
+    if (POI_TYPES[poi.type].effect !== 'finds') continue;
+    for (let u = 0; u < poi.uses && !spot; u++) if (lootKind(rollFindEntry(world.seedNumber, poi, u, tierOf(world, poi))) === 'card') spot = { poi, u };
+    if (spot) break;
+  }
+  if (!spot) { fail('no card find on this seed'); return; }
+  const card = rollFindEntry(world.seedNumber, spot.poi, spot.u, tierOf(world, spot.poi)).card;
+
+  let { mg, turns } = besidePoi(world, spot.poi, { taken: spot.u });
+  await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
+  let res = await usePoi(mg, turns, spot.poi, 'a card find');
+  if (!res) return;
+  const found = res.events.find((e) => e.type === 'cardFound');
+  check(found?.card === card && !found.left && (await readout()).includes(`You find a ${BATTLE_CARDS[card].name}`), `the card goes into the pouch (${card})`);
+  await clickEl('#pack-button');
+  check(await pouchAgrees(mg, 'after a card find'), `the Pack dialog lists it: ${JSON.stringify((await pouchShown()).rows.map((x) => x.name))}`);
+  await shot(`loot-card-${w}x${h}`);
+  await clickEl('#pack-close');
+  const saved = await savedGame();
+  check(!!saved && JSON.stringify(saved.player.pouch) === JSON.stringify(mg.player.pouch)
+    && JSON.stringify(saved.expedition.tally.cardsFound) === JSON.stringify({ [card]: 1 }), 'the card and the tally are saved');
+
+  // A full pouch: the same find is left behind.
+  ({ mg, turns } = besidePoi(world, spot.poi, { taken: spot.u, pouch: ['smokeBomb', 'smokeBomb', 'smokeBomb'] }));
+  await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
+  res = await usePoi(mg, turns, spot.poi, 'a card find with a full pouch');
+  if (!res) return;
+  check(res.events.some((e) => e.type === 'cardFound' && e.left) && (await readout()).includes('your pouch is full, so you leave it'), 'the card is left behind');
+  await clickEl('#pack-button');
+  check(await pouchAgrees(mg, 'full pouch'), 'the pouch is unchanged');
+  await clickEl('#pack-close');
+
+  // A shrine that teaches a blueprint.
+  const shrine = world.pois.find((p) => p.type === 'shrine' && shrineLesson(world.seedNumber, p).teaches);
+  if (!shrine) { fail('no teaching shrine on this seed'); return; }
+  ({ mg, turns } = besidePoi(world, shrine));
+  await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
+  res = await usePoi(mg, turns, shrine, 'reading a teaching shrine');
+  if (!res) return;
+  const learned = res.events.find((e) => e.type === 'blueprintLearned');
+  check(!!learned && (await readout()).includes(`You learn to make ${BATTLE_CARDS[learned.blueprint].plural}`), `a blueprint is learned (${learned?.blueprint})`);
+  const back = await savedGame();
+  check(!!back && JSON.stringify(back.progress.blueprints) === JSON.stringify(mg.progress.blueprints), `the blueprint is saved: ${JSON.stringify(back?.progress.blueprints)}`);
+  await clickEl('#journal-button');
+  const lines = await ev(`[...document.querySelectorAll('.journal-entry')].map(b => b.textContent)`);
+  const entry = mg.journal.entries.find((e) => e.type === 'blueprintLearned');
+  check(lines.includes(P.journalWhen(entry.turn) + P.journalText(entry)), `the Journal records where: "${P.journalText(entry)}"`);
+  await shot(`loot-blueprint-${w}x${h}`);
+  await pressEscape();
 }
 
 
@@ -1624,6 +1999,115 @@ async function verifyReturn(world, w, h, isTouch) {
   await clickEl('#wait-button');
   const wres = turns.perform(mg, { type: 'wait' });
   check(wres.ok && (await playerState()).turn === mg.clock.turn, `expedition 2 is under way: Wait takes a turn (turn ${mg.clock.turn})`);
+}
+
+// ---------------------------------------------------------------- sanctuary crafting (G13)
+const { craft: craftCard, craftView, dropAtSanctuary } = await imp('src/systems/crafting.js');
+const CRAFT = await imp('src/ui/craftText.js');
+
+/** What the Prepare section shows: craft rows and the pouch, with each button's state. */
+const prepareShown = () => ev(`(() => {
+  const rows = (id) => [...document.querySelectorAll('#' + id + ' li')].map(li => {
+    const b = li.querySelector('button');
+    return { text: [...li.querySelectorAll('.pack-row__name, .pack-row__detail, .pack-row__note')].map(e => e.textContent).join(' | ') || li.textContent,
+      key: b?.dataset.key ?? null, label: b?.getAttribute('aria-label') ?? null, disabled: b ? b.disabled : null };
+  });
+  return { crafts: rows('craft-list'), heading: document.getElementById('sanctuary-pouch-heading').textContent, pouch: rows('sanctuary-pouch'),
+    message: document.getElementById('sanctuary-message').textContent, focus: document.activeElement?.dataset?.key ?? document.activeElement?.id ?? null };
+})()`);
+/** What it should show for mirror game `mg`. */
+function prepareWant(mg) {
+  const crafts = craftView(mg).map((c) => {
+    const t = CRAFT.craftRow(c);
+    return { text: [t.name, t.about, t.cost, ...(t.note ? [t.note] : [])].join(' | '), key: `craft:${c.id}`, label: t.label, disabled: !c.check.ok };
+  });
+  const pouch = mg.player.pouch.length
+    ? PT.pouchRows(mg.player.pouch).map((r) => ({ text: [r.name, r.detail].join(' | '), key: `drop:${r.index}:${r.card}`, label: r.drop.label, disabled: false }))
+    : [{ text: 'No battle cards.', key: null, label: null, disabled: null }];
+  return { crafts, heading: PT.describePouchHeading(mg.player.pouch.length, pouchCapacityOf(mg)), pouch };
+}
+async function prepareAgrees(mg, label) {
+  const got = await prepareShown();
+  const want = prepareWant(mg);
+  const ok = ['crafts', 'heading', 'pouch'].every((k) => JSON.stringify(got[k]) === JSON.stringify(want[k]));
+  if (!ok) fail(`${label}: Prepare shows ${JSON.stringify({ crafts: got.crafts, heading: got.heading, pouch: got.pouch })}, want ${JSON.stringify(want)}`);
+  return ok;
+}
+/** Press a button: by keyboard (focus, Enter), by touch (a tap on it), or a click. */
+async function pressButton(sel, how) {
+  if (how === 'key') return pressSceneButton(sel, true);
+  const r = await ev(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.scrollIntoView({ block: 'nearest' }); const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+  if (how === 'touch') { await tap(r.x, r.y, true); await frame(); return undefined; }
+  return clickEl(sel);
+}
+
+/**
+ * Sanctuary crafting (G13): after a return with herbs and wood in the pack,
+ * the Prepare section lists the known blueprints against the pack; Craft
+ * (keyboard on desktop, touch on phones) takes the materials and puts the
+ * card in the pouch, keeping focus; a card without its materials is
+ * disabled with the reason; Drop makes room; it is all saved at once, takes
+ * no turn, and the next expedition sets out with the crafted card.
+ */
+async function verifyCrafting(world, w, h, isTouch) {
+  const mg = giveStamina(createGame(world), PLENTY);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  // G15: a Herbal Surge (4 herbs) and then a Smoke Bomb (1 wood, 2 herbs).
+  addItem(mg.player.inventory, 'herbs', 6);
+  addItem(mg.player.inventory, 'wood', 1);
+  addCard(mg, 'smokeBomb');
+  mg.progress.blueprints.push('smokeBomb'); // as if a shrine had taught it (G12)
+  turns.perform(mg, { type: 'wait' });
+  const ret = turns.perform(mg, { type: 'return' });
+  if (!ret.ok) { fail(`crafting: could not stage a return (${ret.reason})`); return; }
+  await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
+  if (!(await ev(`document.getElementById('sanctuary-dialog').open`))) { fail('crafting: the sanctuary screen is not open after a return'); return; }
+  const turn0 = mg.clock.turn;
+  check(await prepareAgrees(mg, 'after a return'), `Prepare lists the known blueprints against the pack: ${JSON.stringify((await prepareShown()).crafts.map((c) => c.text.split(' | ')[0] + (c.disabled ? ' (off)' : '')))}`);
+  const fit = await ev(`(() => { const d = document.getElementById('sanctuary-dialog'); const r = d.getBoundingClientRect(); const bs = [...d.querySelectorAll('#craft-list button, #sanctuary-pouch button')];
+    return { inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, sw: document.scrollingElement.scrollWidth <= innerWidth, dw: d.scrollWidth <= d.clientWidth,
+      touch: bs.length > 0 && bs.every(b => b.getBoundingClientRect().height >= 44), reach: bs.every(b => { b.scrollIntoView({ block: 'nearest' }); const q = b.getBoundingClientRect(); const el = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return el === b || b.contains(el); }) }; })()`);
+  check(fit.inside && fit.sw && fit.dw && fit.touch && fit.reach, `the Prepare section fits, touch-sized and reachable ${JSON.stringify(fit)}`);
+  const how = isTouch ? 'touch' : 'key';
+
+  // Piercing Thrust needs stone the pack lacks: disabled, with the reason.
+  const pierce = (await prepareShown()).crafts.find((c) => c.key === 'craft:piercingThrust');
+  check(pierce?.disabled && pierce.text.includes('need '), `a card without its materials is disabled with the reason: "${pierce?.text}"`);
+
+  // Craft a Herbal Surge (4 herbs).
+  await pressButton('#craft-list button[data-key="craft:herbalSurge"]', how);
+  let r = craftCard(mg, 'herbalSurge');
+  let got = await prepareShown();
+  check(r.ok && got.message === CRAFT.describeCraftEvent(r.event), `Craft (${how}): "${got.message}"`);
+  check(await prepareAgrees(mg, 'after crafting'), `the herbs are used and the card is in the pouch: "${got.heading}"`);
+  check(got.focus === (craftView(mg).find((c) => c.id === 'herbalSurge').check.ok ? 'craft:herbalSurge' : (craftView(mg).find((c) => c.check.ok) ? `craft:${craftView(mg).find((c) => c.check.ok).id}` : 'drop:0:smokeBomb')),
+    `focus stays in the Prepare section (${got.focus})`);
+  let saved = await savedGame();
+  check(!!saved && JSON.stringify(saved.player.pouch) === JSON.stringify(mg.player.pouch) && JSON.stringify(saved.player.inventory.items) === JSON.stringify(mg.player.inventory.items)
+    && JSON.stringify(saved.progress.prepared) === JSON.stringify(mg.progress.prepared) && saved.clock.turn === turn0, 'it is saved at once, and no turn passes');
+  await shot(`craft-${w}x${h}`);
+
+  // Drop the Smoke Bomb to make room, then craft one (1 wood, 2 herbs are left).
+  await pressButton('#sanctuary-pouch button[data-key="drop:0:smokeBomb"]', how);
+  r = dropAtSanctuary(mg, 0, 'smokeBomb');
+  got = await prepareShown();
+  check(r.ok && got.message === PT.describePouchEvent(r.event) && (await prepareAgrees(mg, 'after a drop')), `Drop at the sanctuary: "${got.message}"`);
+  await pressButton('#craft-list button[data-key="craft:smokeBomb"]', how);
+  r = craftCard(mg, 'smokeBomb');
+  got = await prepareShown();
+  check(r.ok && got.message === CRAFT.describeCraftEvent(r.event) && (await prepareAgrees(mg, 'after a second craft')), `a second craft: "${got.message}"`);
+
+  // Set out with them.
+  await clickEl('#set-out');
+  const so = setOut(mg);
+  check(so.ok && !(await ev(`document.getElementById('sanctuary-dialog').open`)), 'Set out closes the sanctuary screen');
+  saved = await savedGame();
+  check(!!saved && JSON.stringify(saved.player.pouch) === JSON.stringify(mg.player.pouch)
+    && JSON.stringify(saved.expedition.tally.crafted) === JSON.stringify({ herbalSurge: 1, smokeBomb: 1 }) && Object.keys(saved.progress.prepared).length === 0,
+  `the expedition sets out with the crafted cards: ${JSON.stringify(saved?.player.pouch)}`);
+  await clickEl('#pack-button');
+  check(await pouchAgrees(mg, 'set out with crafted cards'), `the Pack dialog lists them: ${JSON.stringify((await pouchShown()).rows.map((x) => x.name))}`);
+  await clickEl('#pack-close');
 }
 
 /**
@@ -2054,6 +2538,12 @@ try {
     console.log('  -- nightfall and camp');
     await verifyCamp(world, w, h, mobile);
 
+    console.log('  -- night ambush (G09)');
+    await verifyAmbush(world, w, h, mobile);
+
+    console.log('  -- distance tiers (G10)');
+    await verifyTiers(world, w, h, mobile);
+
     console.log('  -- gathering');
     await verifyGathering(world, w, h, mobile);
 
@@ -2069,11 +2559,20 @@ try {
     console.log('  -- defeat in a battle');
     await verifyBattleDefeat(world, w, h, mobile);
 
+    console.log('  -- the battle pouch (G11)');
+    await verifyPouch(world, w, h, mobile);
+
+    console.log('  -- card loot and blueprints (G12)');
+    await verifyLoot(world, w, h, mobile);
+
     console.log('  -- pack (inventory and equipment)');
     await verifyPack(world, w, h, mobile);
 
     console.log('  -- expeditions (return, report, upgrades, setting out)');
     await verifyReturn(world, w, h, mobile);
+
+    console.log('  -- sanctuary crafting (G13)');
+    await verifyCrafting(world, w, h, mobile);
 
     // Dialog and seed flows on one desktop and one phone viewport.
     if (cfg.name.startsWith('desktop-1280') || cfg.name.startsWith('phone-390')) {

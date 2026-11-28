@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexEquals } from '../src/world/hex.js';
+import { tierDefOf } from '../src/world/tiers.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
 import { ENEMY_TYPES } from '../src/data/enemies.js';
 import { PLAYER_BASE, STARTING_KIT } from '../src/entities/player.js';
@@ -20,8 +21,8 @@ import { rollLoot } from '../src/world/enemyPlacement.js';
 import { contextOptions, buttonFor, actionFor } from '../src/ui/contextActions.js';
 import { describeEvent } from '../src/ui/clockText.js';
 import * as X from '../src/ui/expeditionText.js';
-import { giveStride } from './helpers/stride.js';
-import { BASE_STAMINA } from '../src/data/deckTuning.js';
+import { giveStamina } from './helpers/stamina.js';
+import { BASE_STAMINA } from '../src/data/expeditionTuning.js';
 import { asciiGame } from './helpers/asciiMap.js';
 import { winBattle, loseBattle } from './helpers/battle.js';
 
@@ -70,20 +71,20 @@ test('upgrade data is valid; at least three upgrades exist, each with rising cos
   for (const id of UPGRADE_IDS) assert.deepEqual(validateUpgrade(UPGRADES[id]), [], id);
   assert.notDeepEqual(validateUpgrade({ ...UPGRADES.survivor, costs: [50, 20] }), []);
   assert.notDeepEqual(validateUpgrade({ ...UPGRADES.survivor, effect: 'flight' }), []);
-  assert.deepEqual(upgradeEffects({}), { maxHealth: 0, sight: 0, stealth: 0, gather: 0 });
-  assert.deepEqual(upgradeEffects({ survivor: 2, cartographer: 1, pathfinder: 1, scavenger: 2 }),
-    { maxHealth: 8, sight: 1, stealth: 1, gather: 2 });
+  assert.deepEqual(upgradeEffects({}), { maxHealth: 0, sight: 0, stealth: 0, gather: 0, stamina: 0, pouch: 0 });
+  assert.deepEqual(upgradeEffects({ survivor: 2, cartographer: 1, pathfinder: 1, scavenger: 2, endurance: 3, bandolier: 1 }),
+    { maxHealth: 8, sight: 1, stealth: 1, gather: 2, stamina: 12, pouch: 1 });
   assert.equal(nextCost({}, 'survivor'), UPGRADES.survivor.costs[0]);
   assert.equal(nextCost({ survivor: maxLevel('survivor') }, 'survivor'), null);
 });
 
 test('insight rewards discovery: mapping, places, explorations, then enemies', () => {
   assert.deepEqual(insightFor({ mapped: 0, places: 0, explored: 0, defeated: {} }),
-    { mapping: 0, places: 0, explored: 0, enemies: 0, total: 0 });
-  const i = insightFor({ mapped: 125, places: 2, explored: 3, defeated: { wolf: 1, boar: 1 } });
+    { mapping: 0, places: 0, explored: 0, enemies: 0, depth: 0, total: 0 });
+  const i = insightFor({ mapped: 125, places: 2, explored: 3, defeated: { wolf: 1, boar: 1 }, deepest: 2 });
   assert.deepEqual(i, {
-    mapping: 25, places: 2 * INSIGHT.place, explored: 3 * INSIGHT.explored, enemies: 2 * INSIGHT.enemy,
-    total: 25 + 2 * INSIGHT.place + 3 * INSIGHT.explored + 2 * INSIGHT.enemy,
+    mapping: 25, places: 2 * INSIGHT.place, explored: 3 * INSIGHT.explored, enemies: 2 * INSIGHT.enemy, depth: 2 * INSIGHT.tier,
+    total: 25 + 2 * INSIGHT.place + 3 * INSIGHT.explored + 2 * INSIGHT.enemy + 2 * INSIGHT.tier,
   });
   assert.ok(INSIGHT.place > INSIGHT.enemy, 'a discovery is worth more than a kill');
 });
@@ -96,7 +97,7 @@ test('a new game starts expedition 1 at the sanctuary with no insight or upgrade
   assert.equal(game.expedition.status, 'active');
   assert.equal(game.expedition.startTurn, 0);
   assert.equal(game.expedition.knownAtStart, game.memory.knownCount);
-  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [] });
+  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], blueprints: ['herbalSurge', 'piercingThrust'], prepared: {} });
   assert.ok(hexEquals(game.player.position, marks.S));
   assert.equal(game.player.maxHealth, PLAYER_BASE.maxHealth);
   assert.equal(lastReport(game), null);
@@ -180,7 +181,7 @@ test('setting out after a return keeps the pack, resupplies the basics, and rese
   assert.deepEqual(summarize(game).steps, 0, 'a fresh tally');
   assert.deepEqual([setOut(game).ok, setOut(game).reason], [false, 'onExpedition'], 'one expedition at a time');
   assert.deepEqual([game.expedition.stamina, game.expedition.dayStamina, game.expedition.fatigue], [BASE_STAMINA, BASE_STAMINA, 0], 'fresh stamina and zero fatigue');
-  giveStride(game);
+  giveStamina(game);
   // And the second expedition can be completed too.
   walkTo(turns, game, 2);
   walkTo(turns, game, 0);
@@ -253,7 +254,8 @@ test('between expeditions survivors go home healed and unaware; the fallen stay 
   setOut(game);
   assert.equal(prey.health, 0, 'the fallen wolf stays fallen');
   assert.ok(!game.enemies.list.some((e) => e.health > 0 && e.id === prey.id));
-  assert.deepEqual([hunter.position, hunter.health, hunter.mode], [hex(16, 2), ENEMY_TYPES.boar.health, 'idle']);
+  assert.deepEqual([hunter.position, hunter.health, hunter.mode], [hex(16, 2), hunter.maxHealth, 'idle']);
+  assert.equal(hunter.maxHealth, ENEMY_TYPES.boar.health + tierDefOf(game.world, hunter.home).health, 'healed to its home tier health (G10)');
   assert.equal(game.enemies.at(hex(16, 2)), hunter);
 });
 
@@ -307,7 +309,7 @@ function withUpgrades(levels, rows = FIELD) {
   s.game.progress.insight = 10000;
   for (const [id, n] of Object.entries(levels)) for (let i = 0; i < n; i++) assert.ok(buyUpgrade(s.game, id).ok);
   setOut(s.game);
-  giveStride(s.game);
+  giveStamina(s.game);
   return s;
 }
 

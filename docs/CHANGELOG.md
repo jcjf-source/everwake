@@ -5,6 +5,82 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### G15: Simulation and tuning pass
+- **Expedition simulation:** `npm run sim` plays 50 seeded worlds × 6 expeditions with three strategies (cautious, greedy, frontier-rusher) through the real game, and reports nights, hexes mapped, new hexes per day, depth, defeats and their causes, charges, and insight. Options: `--seeds`, `--expeditions`, `--strategy`, `--spend free`, `--json`. The output is the same on every run.
+- **Tuning:** the battle pouch holds 2 cards to start (was 3), Piercing Thrust costs 3 wood and 3 stone to craft (was 2 and 2), Herbal Surge costs 4 herbs (was 3), and each distance tier reached earns 5 insight (was 8). Everything else stays as drafted. The *draft* marks in `EXPEDITION_REWORK.md` are closed, and its status is Built.
+- **Fix:** a battle starting in a cramped arena (a spit of shallow water in a lake, with no free open ground nearby) no longer crashes the game. A fighter stands in the shallows instead.
+- **Saves:** a save from this branch with 3 cards in the pouch and no Bandolier is now refused ("the pouch holds more than 2 cards").
+- Tests: a cramped-arena test, and the crafting, pouch and progression tests follow the new values (409 tests). The browser check passes on all four viewports.
+- Not yet done: the manual playtest (three expeditions in the browser on desktop and portrait phone, including a death and a return with crafting).
+
+### G14: Upgrades, report and save checks
+- **Endurance** (new upgrade, 3 levels, 30 / 60 / 100 insight, draft): +4 stamina every day per level. Day 1 starts higher, and each dawn takes fatigue from the higher figure.
+- **Bandolier** (new upgrade, 2 levels, 35 / 70 insight, draft): the battle pouch holds one more card per level. The room is there at once, so you can craft into it before setting out.
+- **Scavenger** still adds to every gather, and now also makes a Gather cost 2 stamina instead of 3, at any level. Survivor, Cartographer and Pathfinder are unchanged.
+- The sanctuary shows the new effects ("+4 stamina a day", "+1 card in the pouch", "+1 per gather, Gather costs 2 stamina"). As before, every upgrade is in force from your next expedition.
+- **Report:** new "Stamina spent" and "Charged cards used" ("Whirlwind ×3, Fire Flask ×1") rows, and the Battles row counts night ambushes ("2 won · 1 night ambush"). Older reports show the rows they had.
+- **Insight for going deep:** +8 insight (draft) for each distance tier beyond the Inner Wilds you reach, shown as "depth" in the breakdown. Nights earn no insight, so a safe camp in the ward can't be farmed.
+- Ending an expedition now clears fatigue and hunger as well as threat.
+- **Saves:** format 10. A save is refused, with its reason, if it holds more stamina than the day, a day beyond what your upgrades allow, a pouch beyond its capacity, or between expeditions a battle, a pending dawn, threat or fatigue. **Saves from before the battle scene (formats 1–4) no longer load**: start a new game. Format 5 saves (the version on `main`) and later still load.
+- **Clean-up:** `deckTuning.js` is now `expeditionTuning.js`, and `stride.js` / `strideText.js` are `stamina.js` / `staminaText.js`.
+- `docs/GAME_DESIGN.md` now describes the stamina, night, battle and crafting loop.
+- `?debug=stamina` (testing aid): refills the day's stamina after every turn. The browser check uses it for flows about other things.
+- Tests: new `tests/progression.test.js`, including saves from every stage and a fuzz pass over the new checks (408 tests in all). The browser check runs with the new upgrades, report rows and save rules on all four viewports.
+
+### G13: Sanctuary crafting
+- **Prepare before you set out:** the sanctuary screen has a Prepare section above Set out. It lists every blueprint you know, with the card's uses, its cost against what your pack holds ("1 / 1 wood · 2 / 2 herbs"), and a Craft button. Crafting takes the materials from your pack and puts a fresh card in your pouch at full uses: "You craft a Smoke Bomb (1 use) from 1 wood and 2 herbs · it is in your pouch". It takes no time and is saved at once.
+- The button is disabled, with the reason, when you lack materials ("need 1 herbs") or the pouch is full. The pouch is shown below it ("Pouch · 2/3 cards"), with a Drop button per card to make room.
+- Crafting happens only between expeditions, so materials must be carried home: another reason to return rather than fall.
+- **Report:** the next expedition's report lists what you crafted before setting out ("Crafted before setting out").
+- **Saves:** format 9 (with G12) keeps the cards crafted since the last expedition ended.
+- Tests: new `tests/crafting.test.js` (394 tests in all). The browser check stages a return with herbs and wood, crafts a card by keyboard (desktop) or touch (phones), checks a disabled card, drops one, crafts another and sets out with both in the pouch, on all four viewports.
+
+### G12: Card loot and blueprints
+- **Charged cards in the world:** ruins, camps, chests and caves can hold a charged card. Tier 1 cards (Herbal Surge, Smoke Bomb) can turn up anywhere, tier 2 (Piercing Thrust, Whirlwind) from the Mid Wilds out, and the Fire Flask only in the Deep Frontier. Skeletons sometimes carry a Smoke Bomb. Find tables are version 3, so finds in places not yet searched change.
+- A found card goes into your pouch at full uses: "You find a Herbal Surge (2 uses) · into your pouch". With the pouch full you leave it: "You find a Fire Flask · your pouch is full, so you leave it". Drop a card in the Pack dialog to make room.
+- **Blueprints:** lasting recipes for charged cards, kept through defeat. You start knowing Herbal Surge and Piercing Thrust (draft). About one shrine in three teaches one you don't know, from its tier and below, and Deep Frontier ruins rarely hold one: "You learn to make Smoke Bombs". With nothing left to learn, they give nothing. The Journal records each blueprint and where you learned it.
+- **Report:** new "Cards found" (and left behind) and "Blueprints learned" rows.
+- **Saves:** format 9 adds the blueprints you know and the card tally. Older saves know the two starting blueprints.
+- Tests: new `tests/loot.test.js`. The browser check finds a card on a fixed seed, leaves one behind with a full pouch, and reads a shrine that teaches a blueprint, on all four viewports.
+
+### G11: Battle pouch and charged cards
+- **Charged battle cards:** scarce, strong cards with 1–3 uses each, carried in a **pouch** of 3 cards (draft) beside the gear cards that never run out. The draft set (all drafts):
+  - Herbal Surge: heal 4 and +2 defense (2 uses);
+  - Smoke Bomb: flee from any hex (1 use);
+  - Piercing Thrust: reach 2, +1 attack, ignores defense (3 uses);
+  - Whirlwind: every enemy beside you, +1 (2 uses);
+  - Fire Flask: reach 3, +2, and 1 damage to each enemy beside the target (1 use).
+  Each card also has a tier and a craft cost, ready for G13.
+- **In battle** each pouch card is shuffled into the draw pile as its own card. Each play spends a use. With uses left it comes round again in the same fight. At 0 it is gone: "Fire Flask is spent". When the battle ends, the pouch keeps the uses left. The hand shows them on the card and in its name ("Whirlwind · 2 uses"), with a gold edge.
+- **Endings:** a defeat loses the pouch with the pack. A return keeps it, uses and all. A new game starts with an empty pouch.
+- **The Pack dialog** lists the pouch ("Pouch · 2/3 cards"), with a Drop button per card. Dropping takes no time and is saved ("You drop Whirlwind · 2 uses").
+- **Fix (landscape phones):** carrying more (food from a battle, say) made the inventory line long enough to push the Pack button under the stamina bar, where it couldn't be tapped. On short screens the Pack button now comes before the inventory line.
+- **Testing aid:** `?debug=pouch` fills the pouch on a new game (Fire Flask, Whirlwind, Herbal Surge). G12 and G13 add the real ways to get cards; it stays as a testing aid.
+- **Saves:** format 8 adds the pouch, and a battle under way saves each card's uses. Older saves load with an empty pouch. Unknown cards, impossible uses, an overfull pouch and a battle that doesn't match the pouch are refused.
+- Tests: new `tests/pouch.test.js` (378 tests in all). The browser check opens a `?debug=pouch` game's Pack dialog and drops a card. It then fights a saved battle with the debug pouch, checks the uses shown, plays the Fire Flask to 0 and wins, on all four viewports.
+
+### G10: Distance tiers
+- **The wild has three rings:** the Inner Wilds (up to 14 hexes from the sanctuary), the Mid Wilds (15–28) and the Deep Frontier (29 to the edge). A place's tier comes from its distance and is never saved.
+- **Tougher enemies farther out:** an enemy whose home is in the Mid Wilds has +2 health and +1 damage, and in the Deep Frontier +4 and +2 (drafts). This shows on the map ("Wolf · health 10/10") and in battle. The enemy layout is unchanged, so saves keep the same enemies.
+- **Richer finds farther out:** ruins, camps, chests and caves have a find table per tier. The Inner Wilds keep today's tables and rolls. The Mid Wilds and the Deep Frontier give more materials, and potions and gear more often. Places you have already searched stay searched (find tables are version 2).
+- **"You enter the Mid Wilds":** the first step into a farther tier on an expedition says so in the readout. The report has a new "Deepest" row ("the Mid Wilds").
+- **The Map dialog** draws each tier's ring as a faint gold line along the ground you have mapped.
+- **Saves:** format 7 adds the deepest tier reached. Older saves take it from the farthest distance reached.
+- Tests: new `tests/tiers.test.js`. The browser check steps into the Mid Wilds (the readout mirror includes the tier event), checks it is announced only once, and checks the ring on the Map dialog by sampling pixels on all four viewports.
+
+### G09: Threat levels and night ambushes
+- **Every night the wild grows more dangerous.** Threat rises by 1 each night and goes back to 0 when the expedition ends:
+  - **1:** enemies notice you from 1 hex further (never beyond your sight);
+  - **2:** an extra beast appears each dawn somewhere beyond your sight;
+  - **3:** those wolves come in pairs, and boars charge from 4 hexes;
+  - **4:** skeletons leave their ruins and keep watch beside another ruin nearby, a different one each night;
+  - **5 and up:** enemies deal +1 damage per level above 4.
+- **Night ambushes:** each night may bring an enemy to your camp: none on sanctuary ground, 10% in the woods, 20% on open ground, 35% beside ruins or a cave, plus 5% per threat level (at most 90%; drafts). A skeleton comes beside ruins, otherwise a beast that suits the ground. The battle can't be avoided and comes **before dawn**: you fight on tonight's health, and if you win or flee, dawn breaks as usual. A defeat is the usual defeat.
+- **The camp screen** shows tonight's threat and what it brings ("3 after tonight: wolves now hunt in pairs, and boars charge from further") and the ambush chance in words ("low (15%)", "none").
+- **The dawn report** has a threat line ("Threat 2: more beasts now roam beyond your sight"). An ambush reads "Ambush! A wolf finds your camp in the night", and the battle scene opens.
+- **Saves:** format 7 saves a dawn still waiting on an ambush battle, so a reload mid-ambush still ends with the right dawn. It also saves the night's extra enemies (removed when you return) and each battle enemy's strength. Format 6 saves still load.
+- Tests: new `tests/threat.test.js` (363 tests in all). The night tests use a seed whose nights 1–4 are quiet. The browser check camps into a forced ambush on a fixed seed: the camp screen rows, the battle opening with the night's report, a reload mid-ambush, and the win ending with the usual dawn, on all four viewports.
+
 ### Stamina and fatigue (replaces the movement deck: G02–G04 and G06)
 - **Daily stamina instead of movement cards.** Each expedition day starts with a stamina meter: 28 on day 1 (`BASE_STAMINA`). Steps, Gather and Search/Open/Read spend it directly. There is no deck, hand, stride pool or card to play, so travel never stops to ask for a card.
 - **Costs are unchanged from G03:** a step costs the terrain's move cost, doubled on ground you have never walked (grass 2, forest 4; walked: 1, 2). Gather and Search cost 3. Sanctuary ground is free, and eating, equipping, fighting, waiting and camping cost nothing.
