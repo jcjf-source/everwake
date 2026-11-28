@@ -1,0 +1,124 @@
+/**
+ * Reward picks (W04; design: docs/EXPLORATION_REWORK.md §7.1): a `reward`
+ * effect offers a pick of 1 of 3 from a pool (data/rewards.js) for the
+ * site's distance tier, and the player takes one or none.
+ *
+ * **Drawing** (`drawPick`): one choice per slot table of the pool, then one
+ * more per Hollow Coin (relic rule `pickExtra`, from the pool's `extra`
+ * table). Each is a weighted roll by a seeded hash; a roll that would repeat
+ * a choice already offered, or offer a relic when none is left to find (or
+ * one already offered), is rolled again a few times and then taken from the
+ * pool's `fallback` table instead. So a pick never offers the same thing
+ * twice, and never a relic you carry. A choice is plain data, kept in the
+ * scene while the pick is up (systems/sites.js):
+ *   `{ items: { id: n } }`, `{ card: id }` or `{ relic: id }`.
+ *
+ * **Taking** (`takeChoice`): items go into the pack; a card into the pouch
+ * (left behind when it is full, as any found card); a relic is carried, and
+ * slotted if a slot is free (systems/relics.js).
+ *
+ * Pure apart from what taking a choice gives. Simulation only (no DOM).
+ */
+import { REWARD_POOLS, isRelicEntry } from '../data/rewards.js';
+import { pickWeighted, lootKind } from '../data/items.js';
+import { addItems } from './inventory.js';
+import { findCard, chargeCapOf, maxChargesOf, pouchCapacityOf } from './pouch.js';
+import { relicRule, relicsNotCarried, gainRelic } from './relics.js';
+
+/** Rolls of a choice's own table before it falls back. */
+const TRIES = 4;
+
+const keyOf = (c) => JSON.stringify(c);
+
+/** How many choices a pick of `poolId` offers now: the pool's slots plus the Hollow Coin's extra. */
+export const pickSizeOf = (game, poolId, tier) => REWARD_POOLS[poolId][tier].slots.length + relicRule(game, 'pickExtra');
+
+/**
+ * The choices a pick of `poolId` for `tier` offers now, drawn by
+ * `hash(n)` (a uint32 for draw number n; the caller seeds it by site and
+ * step). See the header.
+ * @param {(n: number) => number} hash
+ * @returns {Array<{ items: Record<string, number> } | { card: string } | { relic: string }>}
+ */
+export function drawPick(game, poolId, tier, hash) {
+  const pool = REWARD_POOLS[poolId]?.[tier];
+  if (!pool) throw new RangeError(`no reward pool ${poolId} for tier ${tier}`);
+  const tables = [...pool.slots];
+  for (let i = 0; i < relicRule(game, 'pickExtra'); i++) tables.push(pool.extra);
+  const free = relicsNotCarried(game);
+  const offered = [];
+  const seen = new Set();
+  const concrete = (entry, u32) => {
+    let choice;
+    if (isRelicEntry(entry)) {
+      const left = free.filter((id) => !offered.some((c) => c.relic === id));
+      if (left.length === 0) return null;
+      choice = { relic: left[u32 % left.length] };
+    } else if (lootKind(entry) === 'card') choice = { card: entry.card };
+    else choice = { items: { ...entry } };
+    return seen.has(keyOf(choice)) ? null : choice;
+  };
+  tables.forEach((table, i) => {
+    let choice = null;
+    for (let t = 0; t < TRIES && !choice; t++) {
+      const u = hash(i * 16 + t) >>> 0;
+      choice = concrete(pickWeighted(table, u), hash(i * 16 + 8 + t) >>> 0);
+    }
+    for (let t = 0; t < TRIES && !choice; t++) choice = concrete(pickWeighted(pool.fallback, hash(i * 16 + 4 + t) >>> 0), 0);
+    if (!choice) return; // nothing new left to offer here
+    offered.push(choice);
+    seen.add(keyOf(choice));
+  });
+  return offered;
+}
+
+/**
+ * What the pick panel needs to know to show choices truthfully
+ * (ui/eventText.js pickView): which relics' catches are known, how many
+ * charges a card taken now would have (an Ember Tooth adds one), and
+ * whether the pouch is full (a card taken would be left behind).
+ * @returns {{ known: (id: string) => boolean, charges: (id: string) => number, pouchFull: boolean }}
+ */
+export function pickContextOf(game) {
+  const known = new Set(game.progress?.knownRelics ?? []);
+  const extra = relicRule(game, 'extraCharge');
+  return {
+    known: (id) => known.has(id),
+    charges: (id) => Math.min(chargeCapOf(id), maxChargesOf(id) + extra),
+    pouchFull: (game.player.pouch ?? []).length >= pouchCapacityOf(game),
+  };
+}
+
+/** Is `c` a well-formed choice? (shape only; saves check it further) */
+export function choiceKind(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).length !== 1) return null;
+  if ('items' in c) return 'items';
+  if ('card' in c) return 'card';
+  if ('relic' in c) return 'relic';
+  return null;
+}
+
+/**
+ * Take choice `c` (from a pick): what it gave, `{ applied, events, found }`.
+ * `applied` is `{ kind: 'items', items }`, `{ kind: 'card', card, left? }`
+ * or `{ kind: 'relic', relic, slotted }`; `events` the `cardFound` or
+ * `relicFound` event it made; `found` the items added to the pack.
+ * @param {object} where context for the events (`at`, `poi`, `name`)
+ */
+export function takeChoice(game, c, where = {}) {
+  switch (choiceKind(c)) {
+    case 'items':
+      addItems(game.player.inventory, c.items);
+      return { applied: { kind: 'items', items: { ...c.items } }, events: [], found: { ...c.items } };
+    case 'card': {
+      const e = findCard(game, c.card, where);
+      return { applied: { kind: 'card', card: c.card, ...(e.left ? { left: true } : {}) }, events: [e], found: {} };
+    }
+    case 'relic': {
+      const e = gainRelic(game, c.relic, where);
+      return { applied: { kind: 'relic', relic: c.relic, slotted: e.slotted }, events: [e], found: {} };
+    }
+    default:
+      throw new Error('takeChoice: not a reward choice');
+  }
+}

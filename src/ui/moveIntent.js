@@ -8,6 +8,9 @@
  *  - the previewed destination again: travel the route;
  *  - impassable or unreachable hexes: explain why, nothing moves;
  *  - an unmapped hex (fog of war): say so; routes cross mapped hexes only;
+ *  - an unmapped hex with a site sighted from afar on it (W05): preview a
+ *    route to the mapped hex nearest it (tap the site again to travel), or,
+ *    already as near as the map goes, say what it is;
  *  - an impassable hex with a resource node: in reach if adjacent, else
  *    preview a route to a hex next to it, or say there is no way to it;
  *  - a hex with an enemy in sight: inspect it (nothing moves; routes go
@@ -18,7 +21,7 @@
  * an idle tap (retargeting).
  */
 import { hexDistance, hexEquals } from '../world/hex.js';
-import { planRoute } from '../systems/movement.js';
+import { planRoute, planTowards } from '../systems/movement.js';
 import { planApproach } from '../systems/gathering.js';
 
 /**
@@ -36,7 +39,12 @@ import { planApproach } from '../systems/gathering.js';
  *   | { kind: 'node', at: Hex }
  *   | { kind: 'approach', preview: RoutePreview }
  *   | { kind: 'blocked', at: Hex }
- *   | { kind: 'enemy', at: Hex }} TapAction
+ *   | { kind: 'enemy', at: Hex }
+ *   | { kind: 'towards', preview: RoutePreview }
+ *   | { kind: 'sighted', at: Hex }} TapAction
+ *   Sighted sites (W05): `towards` previews a route to the mapped hex nearest
+ *   one (`target` the site; tap it again to travel); `sighted` says what it
+ *   is when no mapped hex nearer it can be reached.
  *   Resource nodes on impassable hexes (stone on a mountain, fish in deep
  *   water): `node` it is in reach (inspect; gather with the Gather button);
  *   `approach` preview a route to a hex next to it (tap again to travel);
@@ -51,7 +59,8 @@ import { planApproach } from '../systems/gathering.js';
  *   `knows` is map memory's isKnown (omitted: everything is mapped);
  *   `nodeAt` is truthy for a mapped hex with a node that still has gathers;
  *   `enemyAt` is truthy for a hex with an enemy the player can see;
- *   `stepCost` weights routes (systems/stamina.js planningCost; omitted: terrain cost).
+ *   `stepCost` weights routes (systems/stamina.js planningCost; omitted: terrain cost);
+ *   `sightedAt` is truthy for an unmapped hex with a site sighted on it (W05).
  * @param {Hex | null} tapped the map hex under the tap, or null if off the map
  * @returns {{ stop: boolean, action: TapAction | null }} `stop`: stop travel
  *   first; `action`: what to do next (null: nothing more).
@@ -66,9 +75,17 @@ export function decideTap(world, state, tapped) {
   return { stop: false, action: idleTap(world, state, tapped) };
 }
 
-function idleTap(world, { position, preview, knows = null, nodeAt = null, enemyAt = null, stepCost = null }, tapped) {
+function idleTap(world, { position, preview, knows = null, nodeAt = null, enemyAt = null, stepCost = null, sightedAt = null }, tapped) {
   if (!tapped || !world.has(tapped)) return { kind: 'clear' };
   if (hexEquals(tapped, position)) return { kind: 'here' };
+  // W05: a site sighted from afar, its ground not mapped yet: head for it.
+  if (knows && !knows(tapped) && sightedAt && sightedAt(tapped)) {
+    const way = planTowards(world, position, tapped, { knows, avoid: enemyAt, stepCost });
+    if (way.status !== 'ok') return { kind: 'sighted', at: tapped };
+    const next = { destination: way.destination, target: tapped, path: way.path, cost: way.cost };
+    const confirm = preview && preview.target && hexEquals(preview.target, tapped);
+    return { kind: confirm ? 'travel' : 'towards', preview: next };
+  }
   if (knows && !knows(tapped)) return { kind: 'unexplored', at: tapped };
   if (enemyAt && enemyAt(tapped)) return { kind: 'enemy', at: tapped };
   // A node on a hex nobody can stand on is gathered from next to it.

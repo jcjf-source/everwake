@@ -16,8 +16,9 @@
  *                 condition: systems/combat.js) in registration order.
  *                 Battle turns skip this step, as their enemies act inside.
  *   5. observe    update visibility (fog of war) from the player's hex,
- *                 discover any POI on a newly seen hex, and mark the hex
- *                 the player stands on as walked ground (G01).
+ *                 discover any POI on a newly seen hex, then any site
+ *                 sighted from afar (W05, systems/sighting.js), and mark
+ *                 the hex the player stands on as walked ground (G01).
  *   6. log        append this turn's events to the game log and journal.
  *   7. expedition add the turn to the expedition's tally (with the stamina
  *                 spent); a return or a defeat finishes the expedition and
@@ -35,7 +36,7 @@ import { createClock, advanceClock } from './clock.js';
 import { validateAction } from './actions.js';
 import { createWorldChanges } from '../world/worldChanges.js';
 import { createJournal } from '../systems/journal.js';
-import { discoverIn } from '../systems/pois.js';
+import { discoverIn, sightIn } from '../systems/pois.js';
 import { createEnemies } from '../systems/enemies.js';
 import { createProgress } from '../systems/progression.js';
 import {
@@ -59,13 +60,15 @@ export function createGame(world) {
   const game = {
     world, player: null, memory, changes: createWorldChanges(), journal: createJournal(), clock: createClock(), log: [],
     enemies: createEnemies(world.enemySpawns ?? [], world), progress: createProgress(), expedition: null,
-    battle: null,
+    battle: null, scene: null,
   };
   game.player = createPlayer(world.sanctuary, { maxHealth: maxHealthOf(game) });
-  const found = discoverIn(game, memory.observe(game.player.position, sightRadiusOf(game)).newly);
+  const newly = memory.observe(game.player.position, sightRadiusOf(game)).newly;
   markStanding(game);
-  appendLog(game, found);
   game.expedition = createExpedition(game, 1);
+  // W05: discovered once expedition 1 exists, so a site's event is drawn for it.
+  const found = [...discoverIn(game, newly), ...sightIn(game)];
+  appendLog(game, found);
   return game;
 }
 
@@ -141,7 +144,8 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
       // 5. visibility, then discovery of POIs that just came into sight
       const { revealed, newly } = game.memory.observe(game.player.position, sightRadius ?? sightRadiusOf(game));
       markStanding(game);
-      const found = discoverIn(game, newly);
+      // W05: then the sites sighted from afar (systems/sighting.js).
+      const found = [...discoverIn(game, newly), ...sightIn(game)];
       if (found.length) {
         events.push(...found);
         if (!interrupt) interrupt = { reason: 'discovery' };

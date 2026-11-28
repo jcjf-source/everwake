@@ -163,9 +163,10 @@ function glint(ctx, x, y, r) {
  * @param {import('./gridView.js').GridView} view
  * @param {Array<{ at: {q:number,r:number}, poi: { type: string }, left: number }>} pois POI states (systems/pois.js)
  */
-export function drawPois(ctx, view, pois) {
+export function drawPois(ctx, view, pois, { glint: withGlint = true } = {}) {
   const s = view.size;
   if (s < POI_MIN_SIZE || pois.length === 0) return;
+  const base = ctx.globalAlpha;
 
   if (s < GLYPH_SIZE) {
     const r = Math.max(3.5, s * 0.36);
@@ -177,14 +178,14 @@ export function drawPois(ctx, view, pois) {
       ctx.lineTo(c.x, c.y + r);
       ctx.lineTo(c.x - r * 0.8, c.y);
       ctx.closePath();
-      ctx.globalAlpha = p.left > 0 ? 1 : 0.5;
+      ctx.globalAlpha = base * (p.left > 0 ? 1 : 0.5);
       ctx.fillStyle = POI_COLOURS[p.poi.type];
       ctx.fill();
       ctx.lineWidth = 1;
       ctx.strokeStyle = OUTLINE;
       ctx.stroke();
     }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = base;
     return;
   }
 
@@ -199,7 +200,7 @@ export function drawPois(ctx, view, pois) {
     ctx.fillStyle = 'rgba(12,16,14,0.6)';
     ctx.fill();
 
-    ctx.globalAlpha = live ? 1 : 0.55;
+    ctx.globalAlpha = base * (live ? 1 : 0.55);
     ctx.lineWidth = Math.max(1, u * 0.14);
     ctx.strokeStyle = OUTLINE;
     switch (p.poi.type) {
@@ -209,14 +210,45 @@ export function drawPois(ctx, view, pois) {
       case 'shrine': shrine(ctx, c, u, live); break;
       case 'cave': cave(ctx, c, u); break;
     }
-    ctx.globalAlpha = 1;
-    if (live) {
+    ctx.globalAlpha = base;
+    if (live && withGlint) {
       ctx.beginPath();
       glint(ctx, c.x + u * 1.0, c.y - u * 0.95, u * 0.42);
       ctx.fillStyle = 'rgb(240,212,140)';
       ctx.fill();
     }
   }
+}
+
+/**
+ * Sites sighted from afar whose ground is still unknown (W05): pinned in
+ * the fog as a silhouette. A dashed ring round the place, and its glyph
+ * faded with no glint, over the dark the fog leaves (nothing of the land
+ * around is drawn, so nothing hidden can be read from it).
+ * @param {Array<{ at: {q:number,r:number}, poi: { type: string }, left: number }>} sites POI states
+ */
+export function drawSightedPois(ctx, view, sites) {
+  const s = view.size;
+  if (s < POI_MIN_SIZE || sites.length === 0) return;
+  const u = Math.max(s * 0.21, 3.2);
+  ctx.save();
+  // The pin: a dashed ring round the glyph.
+  ctx.beginPath();
+  for (const p of sites) {
+    const c = poiMarkCentre(view, p.at);
+    const r = s < GLYPH_SIZE ? Math.max(5, s * 0.5) : u * 1.75;
+    ctx.moveTo(c.x + r, c.y);
+    ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+  }
+  ctx.setLineDash([Math.max(2, s * 0.12), Math.max(2, s * 0.1)]);
+  ctx.lineWidth = Math.max(1, s * 0.045);
+  ctx.strokeStyle = 'rgba(222,212,186,0.75)';
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // The glyph, faded and without its glint.
+  ctx.globalAlpha = 0.8;
+  drawPois(ctx, view, sites.map((p) => ({ ...p, left: 0 })), { glint: false });
+  ctx.restore();
 }
 
 /**

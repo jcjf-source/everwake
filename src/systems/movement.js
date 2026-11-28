@@ -14,7 +14,7 @@
  * stride.
  */
 import { TERRAIN } from '../data/terrain.js';
-import { hexDistance } from '../world/hex.js';
+import { hexDistance, hexRing, hexEquals } from '../world/hex.js';
 import { findPath } from '../world/pathfinding.js';
 
 /** Cost of entering a hex of this world (Infinity if impassable or off the map). */
@@ -57,6 +57,39 @@ export function planRoute(world, from, to, { knows = null, avoid = null, stepCos
   const result = findPath(from, to, { costOf });
   if (!result.found) return { status: 'unreachable' };
   return { status: 'ok', path: result.path.slice(1), cost: result.cost };
+}
+
+/** The furthest from a sighted site that planTowards looks for mapped ground to head for. */
+export const TOWARDS_REACH = 12;
+
+/**
+ * Plan a route towards a site sighted from afar (W05) whose ground is not
+ * mapped yet: to the mapped, walkable hex nearest to it that can be
+ * reached (the cheapest such route when several are as near), crossing
+ * mapped hexes only, as `planRoute` does, so nothing hidden leaks. As the
+ * player walks it, the fog lifts and the site's own hex comes onto the map.
+ * @param {{ knows: (h: {q:number,r:number}) => boolean,
+ *   avoid?: ((h: {q:number,r:number}) => boolean) | null,
+ *   stepCost?: ((h: {q:number,r:number}) => number) | null }} opts
+ * @returns {{ status: 'here' } | { status: 'unreachable' }
+ *   | { status: 'ok', destination: {q:number,r:number}, path: Array<{q:number,r:number}>, cost: number }}
+ *   `here`: no mapped ground nearer the site than where the player stands;
+ *   `unreachable`: there is some, but no mapped way to it.
+ */
+export function planTowards(world, from, site, { knows, avoid = null, stepCost = null }) {
+  const own = hexDistance(from, site);
+  let nearer = false;
+  for (let d = 1; d <= TOWARDS_REACH && d < own; d++) {
+    let best = null;
+    for (const h of hexRing(site, d)) {
+      if (!world.has(h) || !knows(h) || !world.isWalkable(h) || (avoid && avoid(h)) || hexEquals(h, from)) continue;
+      nearer = true;
+      const r = planRoute(world, from, h, { knows, avoid, stepCost });
+      if (r.status === 'ok' && (!best || r.cost < best.cost)) best = { destination: { q: h.q, r: h.r }, path: r.path, cost: r.cost };
+    }
+    if (best) return { status: 'ok', ...best };
+  }
+  return { status: nearer ? 'unreachable' : 'here' };
 }
 
 /**

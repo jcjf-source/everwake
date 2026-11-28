@@ -1,0 +1,303 @@
+/**
+ * Site events (W01; design: docs/EXPLORATION_REWORK.md §6). Gameplay data
+ * and its rules of shape only: drawing and resolving events is in
+ * src/systems/events.js, and their text on screen in W02's event panel.
+ *
+ * An event is a short scene at a site. It has:
+ *  - `id`, `title`, `text` (the scene) and `hint` (one line shown when the
+ *    site is sighted, true but incomplete);
+ *  - `sites`: the site kinds it can appear at (EVENT_SITES);
+ *  - `tiers`: the distance tiers it can appear in (world/tiers.js TIER_IDS);
+ *  - `minWake` / `maxWake` (optional): the Wake it needs (§5; inclusive);
+ *  - `unique` (optional): appears at most once per world (lore, set pieces);
+ *  - `followUp` (optional): never drawn for a site, only reached by a
+ *    `chain` effect from another event;
+ *  - `weight` (optional, default 1): how often it is drawn among the events
+ *    that fit;
+ *  - `options`: what the player can do, 1–4 of them.
+ *
+ * An option has a `label`, optional `requires` (REQUIREMENT_KINDS: what it
+ * needs; an unmet option is shown greyed, with what it needs), optional
+ * `risk` (words, never odds) and `outcomes`: `[{ weight, text?, effects }]`,
+ * one of which happens, weighted. An option with more than one outcome is a
+ * gamble and must say so in `risk`. Every event has at least one option with
+ * no requirements, so a player is never stuck in a scene.
+ *
+ * An effect is an object with exactly one key (EFFECT_KINDS):
+ *  - `reward: pool`: a pick of 1 of 3 from a reward pool (W04, data/rewards.js);
+ *  - `items: { id: n }`: n > 0 gives, n < 0 takes. An option may only take
+ *    what its `requires.items` guarantees is carried;
+ *  - `heal: n`, `damage: n`: health (n ≥ 1);
+ *  - `wake: n`: the Wake, up or down (n ≠ 0);
+ *  - `battle: { enemies: [id], modifiers?: [string] }`: a battle scene, then
+ *    the event goes on;
+ *  - `card: id`: a charged battle card at full charges;
+ *  - `blueprint: true`: a blueprint not yet known (systems/blueprints.js);
+ *  - `relic: id`: that relic (data/relics.js, W04), carried, and slotted if
+ *    a slot is free;
+ *  - `lead`, `lore`, `study`: ids of a lead or a
+ *    lore fragment (W12) or an anomaly (W11). Until those exist, only their
+ *    shape is checked;
+ *  - `reveal: radius`: maps the land around the site;
+ *  - `spawn: enemyId`: an enemy appears on the map near the site;
+ *  - `chain: eventId`: the scene goes on to a follow-up event at the same
+ *    site. At most one per outcome, and the last effect (W04). Chains never loop.
+ *
+ * Applying effects to the game is the job of the tasks that connect events
+ * to sites (W03 onwards). This module only describes and checks them.
+ */
+import { POI_TYPE_IDS } from './pois.js';
+import { TIERS } from './expeditionTuning.js';
+import { itemDef } from './items.js';
+import { isChargedCard } from './battleCards.js';
+import { ENEMY_TYPES } from './enemies.js';
+import { RUINS_EVENTS } from './events/ruins.js';
+import { REWARD_POOL_IDS } from './rewards.js';
+import { relicDef } from './relics.js';
+
+/** Where an event can happen: every POI type, and `travel` (travel events, §5.6). */
+export const EVENT_SITES = Object.freeze([...POI_TYPE_IDS, 'travel']);
+
+/** The distance tier ids an event may name. */
+export const EVENT_TIERS = Object.freeze(TIERS.map((t) => t.id));
+
+/** What an option can require. */
+export const REQUIREMENT_KINDS = Object.freeze(['tool', 'items', 'relic', 'knowledge', 'minHealth']);
+
+/** What an outcome can do. */
+export const EFFECT_KINDS = Object.freeze([
+  'reward', 'items', 'heal', 'damage', 'wake', 'battle', 'card', 'blueprint',
+  'relic', 'lead', 'lore', 'study', 'reveal', 'spawn', 'chain',
+]);
+
+/**
+ * The reward pools a `reward` effect may name (§7.1): a pick of 1 of 3 from
+ * the pool's tables for the site's tier (W04: data/rewards.js, drawn by
+ * systems/rewards.js).
+ */
+export const REWARD_POOLS = REWARD_POOL_IDS;
+
+/** Most options an event may offer. */
+export const MAX_OPTIONS = 4;
+
+const isText = (v) => typeof v === 'string' && v.trim().length > 0;
+const isId = (v) => typeof v === 'string' && /^[A-Za-z][A-Za-z0-9]*$/.test(v);
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const intAtLeast = (v, min) => Number.isInteger(v) && v >= min;
+
+/** Problems with an option's `requires` (empty if valid). */
+function requirementProblems(requires, label) {
+  if (requires === undefined) return [];
+  if (!isPlainObject(requires) || Object.keys(requires).length === 0) return [`${label}: requires must be an object naming at least one need`];
+  const problems = [];
+  for (const [kind, value] of Object.entries(requires)) {
+    if (!REQUIREMENT_KINDS.includes(kind)) { problems.push(`${label}: unknown requirement ${kind}`); continue; }
+    if (kind === 'items') {
+      if (!isPlainObject(value) || Object.keys(value).length === 0) { problems.push(`${label}: requires.items must name at least one item`); continue; }
+      for (const [id, n] of Object.entries(value)) {
+        if (!itemDef(id)) problems.push(`${label}: requires unknown item ${id}`);
+        if (!intAtLeast(n, 1)) problems.push(`${label}: requires.items ${id} must be an integer >= 1`);
+      }
+    } else if (kind === 'minHealth') {
+      if (!intAtLeast(value, 1)) problems.push(`${label}: requires.minHealth must be an integer >= 1`);
+    } else if (!isId(value)) {
+      problems.push(`${label}: requires.${kind} must be an id`);
+    }
+  }
+  return problems;
+}
+
+/** Problems with one effect (empty if valid). `chains` collects chain targets. */
+function effectProblems(effect, label, chains) {
+  if (!isPlainObject(effect)) return [`${label}: an effect must be an object`];
+  const keys = Object.keys(effect);
+  if (keys.length !== 1) return [`${label}: an effect has exactly one key, got ${keys.length}`];
+  const [kind] = keys;
+  const v = effect[kind];
+  switch (kind) {
+    case 'items': {
+      if (!isPlainObject(v) || Object.keys(v).length === 0) return [`${label}: items must name at least one item`];
+      const problems = [];
+      for (const [id, n] of Object.entries(v)) {
+        if (!itemDef(id)) problems.push(`${label}: unknown item ${id}`);
+        if (!Number.isInteger(n) || n === 0) problems.push(`${label}: items ${id} must be a non-zero integer`);
+      }
+      return problems;
+    }
+    case 'heal': case 'damage': case 'reveal':
+      return intAtLeast(v, 1) ? [] : [`${label}: ${kind} must be an integer >= 1`];
+    case 'wake':
+      return Number.isInteger(v) && v !== 0 ? [] : [`${label}: wake must be a non-zero integer`];
+    case 'battle': {
+      if (!isPlainObject(v) || !Array.isArray(v.enemies) || v.enemies.length === 0) return [`${label}: battle needs a non-empty enemies list`];
+      const problems = [];
+      for (const id of v.enemies) if (!Object.hasOwn(ENEMY_TYPES, id)) problems.push(`${label}: battle has unknown enemy ${id}`);
+      if (v.modifiers !== undefined && (!Array.isArray(v.modifiers) || !v.modifiers.every(isId))) problems.push(`${label}: battle modifiers must be a list of ids`);
+      for (const k of Object.keys(v)) if (k !== 'enemies' && k !== 'modifiers') problems.push(`${label}: battle has unknown field ${k}`);
+      return problems;
+    }
+    case 'card':
+      return isChargedCard(v) ? [] : [`${label}: unknown charged card ${v}`];
+    case 'blueprint':
+      return v === true ? [] : [`${label}: blueprint must be true`];
+    case 'spawn':
+      return Object.hasOwn(ENEMY_TYPES, v) ? [] : [`${label}: spawn has unknown enemy ${v}`];
+    case 'chain':
+      if (!isId(v)) return [`${label}: chain must be an event id`];
+      chains.push(v);
+      return [];
+    case 'reward':
+      return REWARD_POOLS.includes(v) ? [] : [`${label}: unknown reward pool ${v}`];
+    case 'relic':
+      return relicDef(v) ? [] : [`${label}: unknown relic ${v}`];
+    case 'lead': case 'lore': case 'study':
+      return isId(v) ? [] : [`${label}: ${kind} must be an id`];
+    default:
+      return [`${label}: unknown effect ${kind}`];
+  }
+}
+
+/** Problems with one outcome (empty if valid). */
+function outcomeProblems(outcome, label, requires, chains) {
+  if (!isPlainObject(outcome)) return [`${label}: an outcome must be an object`];
+  const problems = [];
+  if (!intAtLeast(outcome.weight, 1)) problems.push(`${label}: weight must be an integer >= 1`);
+  if (outcome.text !== undefined && !isText(outcome.text)) problems.push(`${label}: text must be non-empty when given`);
+  if (!Array.isArray(outcome.effects)) return [...problems, `${label}: effects must be a list (empty for nothing)`];
+  const before = chains.length;
+  const taken = {};
+  outcome.effects.forEach((e, i) => {
+    problems.push(...effectProblems(e, `${label} effect ${i + 1}`, chains));
+    if (isPlainObject(e) && isPlainObject(e.items)) {
+      for (const [id, n] of Object.entries(e.items)) if (Number.isInteger(n) && n < 0) taken[id] = (taken[id] ?? 0) - n;
+    }
+  });
+  if (chains.length - before > 1) problems.push(`${label}: at most one chain per outcome`);
+  // W04: a battle or a pick pauses the effects part-way, so a chain must come last to be kept.
+  const chainAt = outcome.effects.findIndex((e) => isPlainObject(e) && Object.hasOwn(e, 'chain'));
+  if (chainAt >= 0 && chainAt !== outcome.effects.length - 1) problems.push(`${label}: a chain must be the last effect`);
+  for (const [id, n] of Object.entries(taken)) {
+    const need = requires?.items?.[id] ?? 0;
+    if (need < n) problems.push(`${label}: takes ${n} ${id}, but the option only requires ${need}`);
+  }
+  return problems;
+}
+
+/**
+ * Problems with one event definition (empty if valid). Checks references
+ * to other events (chains) only by shape; validateEventSet checks them
+ * against the set.
+ */
+export function validateEvent(d) {
+  return eventProblems(d, []);
+}
+
+function eventProblems(d, chains) {
+  if (!isPlainObject(d)) return ['an event must be an object'];
+  const id = isId(d.id) ? d.id : '(no id)';
+  const problems = [];
+  if (!isId(d.id)) problems.push('missing or malformed id');
+  for (const k of ['title', 'text', 'hint']) if (!isText(d[k])) problems.push(`${id}: missing ${k}`);
+  if (!Array.isArray(d.sites) || d.sites.length === 0) problems.push(`${id}: sites must be a non-empty list`);
+  else for (const s of d.sites) if (!EVENT_SITES.includes(s)) problems.push(`${id}: unknown site ${s}`);
+  if (!Array.isArray(d.tiers) || d.tiers.length === 0) problems.push(`${id}: tiers must be a non-empty list`);
+  else for (const t of d.tiers) if (!EVENT_TIERS.includes(t)) problems.push(`${id}: unknown tier ${t}`);
+  if (d.minWake !== undefined && !intAtLeast(d.minWake, 0)) problems.push(`${id}: minWake must be an integer >= 0`);
+  if (d.maxWake !== undefined && !intAtLeast(d.maxWake, 0)) problems.push(`${id}: maxWake must be an integer >= 0`);
+  if (intAtLeast(d.minWake, 0) && intAtLeast(d.maxWake, 0) && d.maxWake < d.minWake) problems.push(`${id}: maxWake is below minWake`);
+  for (const k of ['unique', 'followUp']) if (d[k] !== undefined && typeof d[k] !== 'boolean') problems.push(`${id}: ${k} must be true or false`);
+  if (d.weight !== undefined && !intAtLeast(d.weight, 1)) problems.push(`${id}: weight must be an integer >= 1`);
+  if (!Array.isArray(d.options) || d.options.length === 0 || d.options.length > MAX_OPTIONS) {
+    problems.push(`${id}: options must be a list of 1-${MAX_OPTIONS}`);
+    return problems;
+  }
+  let open = 0;
+  d.options.forEach((o, i) => {
+    const label = `${id} option ${i + 1}`;
+    if (!isPlainObject(o)) { problems.push(`${label}: must be an object`); return; }
+    if (!isText(o.label)) problems.push(`${label}: missing label`);
+    problems.push(...requirementProblems(o.requires, label));
+    if (o.requires === undefined) open++;
+    if (o.risk !== undefined && !isText(o.risk)) problems.push(`${label}: risk must be non-empty when given`);
+    if (!Array.isArray(o.outcomes) || o.outcomes.length === 0) { problems.push(`${label}: outcomes must be a non-empty list`); return; }
+    if (o.outcomes.length > 1 && o.risk === undefined) problems.push(`${label}: a gamble (more than one outcome) must say its risk`);
+    o.outcomes.forEach((out, j) => problems.push(...outcomeProblems(out, `${label} outcome ${j + 1}`, isPlainObject(o.requires) ? o.requires : undefined, chains)));
+  });
+  if (open === 0) problems.push(`${id}: needs at least one option with no requirements`);
+  return problems;
+}
+
+/** The chain targets an event names, in order. */
+export function chainsOf(d) {
+  const chains = [];
+  eventProblems(d, chains);
+  return chains;
+}
+
+/**
+ * Problems with a whole set of events (empty if valid): each event, unique
+ * ids, every chain names an event in the set that is a follow-up, every
+ * follow-up is reached by some chain, and no chain loops.
+ */
+export function validateEventSet(defs) {
+  if (!Array.isArray(defs)) return ['an event set must be a list'];
+  const problems = [];
+  const byId = new Map();
+  for (const d of defs) {
+    problems.push(...validateEvent(d));
+    if (isPlainObject(d) && isId(d.id)) {
+      if (byId.has(d.id)) problems.push(`${d.id}: duplicate id`);
+      byId.set(d.id, d);
+    }
+  }
+  const edges = new Map();
+  const reached = new Set();
+  for (const [id, d] of byId) {
+    const targets = chainsOf(d);
+    edges.set(id, targets);
+    for (const t of targets) {
+      reached.add(t);
+      const target = byId.get(t);
+      if (!target) problems.push(`${id}: chains to unknown event ${t}`);
+      else if (target.followUp !== true) problems.push(`${id}: chains to ${t}, which is not a follow-up`);
+    }
+  }
+  for (const [id, d] of byId) if (d.followUp === true && !reached.has(id)) problems.push(`${id}: follow-up that no event chains to`);
+  // Loops: depth-first search over chain edges.
+  const state = new Map(); // id -> 1 visiting, 2 done
+  const visit = (id, path) => {
+    if (state.get(id) === 2) return;
+    if (state.get(id) === 1) { problems.push(`chain loop: ${[...path, id].join(' -> ')}`); return; }
+    state.set(id, 1);
+    for (const t of edges.get(id) ?? []) if (byId.has(t)) visit(t, [...path, id]);
+    state.set(id, 2);
+  };
+  for (const id of byId.keys()) visit(id, []);
+  return problems;
+}
+
+/** Deep-freeze an event definition in place and return it. */
+function deepFreeze(v) {
+  if (v && typeof v === 'object' && !Object.isFrozen(v)) {
+    Object.freeze(v);
+    for (const x of Object.values(v)) deepFreeze(x);
+  }
+  return v;
+}
+
+/**
+ * Build a frozen event set from definitions, refusing an invalid one.
+ * @returns {{ list: readonly object[], byId: Readonly<Record<string, object>> }}
+ */
+export function createEventSet(defs) {
+  const problems = validateEventSet(defs);
+  if (problems.length) throw new RangeError(`invalid event set:\n  ${problems.join('\n  ')}`);
+  const list = Object.freeze(defs.map(deepFreeze));
+  return Object.freeze({ list, byId: Object.freeze(Object.fromEntries(list.map((d) => [d.id, d]))) });
+}
+
+/**
+ * The game's events, one file per site kind under data/events/: the ruins
+ * (W03). W08 adds the rest. Every task adds to this one set.
+ */
+export const EVENTS = createEventSet([...RUINS_EVENTS]);

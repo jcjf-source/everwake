@@ -2,7 +2,8 @@
  * Permanent progression (Task 12): insight, the currency earned by
  * exploring, and the upgrades it buys at the sanctuary.
  *
- *   game.progress = { insight, upgrades: { id: level }, history: [report…], blueprints: [id], prepared: { card: n } }
+ *   game.progress = { insight, upgrades: { id: level }, history: [report…], blueprints: [id], prepared: { card: n },
+ *                     knownRelics: [id] }
  *
  * *Player persistent state* (see "State model" in docs/TECHNICAL.md): it
  * survives death and every expedition, and is saved with the game
@@ -10,7 +11,9 @@
  * every finished expedition's report (systems/expedition.js), oldest first;
  * `blueprints` the recipes known (G12, systems/blueprints.js); `prepared`
  * the cards crafted at the sanctuary since the last expedition ended (G13,
- * systems/crafting.js), which the next expedition's report lists.
+ * systems/crafting.js), which the next expedition's report lists;
+ * `knownRelics` the relics whose catch is known in this world (W04,
+ * systems/relics.js).
  *
  * Insight rewards discovery more than fighting: hexes newly mapped, places
  * discovered and explored, and only then enemies defeated (INSIGHT). An
@@ -46,7 +49,7 @@ export const INSIGHT = Object.freeze({
 });
 
 export function createProgress() {
-  return { insight: 0, upgrades: {}, history: [], blueprints: startingBlueprints(), prepared: {} };
+  return { insight: 0, upgrades: {}, history: [], blueprints: startingBlueprints(), prepared: {}, knownRelics: [] };
 }
 
 /**

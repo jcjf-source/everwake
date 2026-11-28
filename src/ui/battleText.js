@@ -50,7 +50,8 @@ export function describeBattleEvent(e) {
     case 'battleCardSpent': return `${cardName(e.card)} is spent`;
     case 'battleBlock': return `${cardName(e.card)}: +${e.block} defense until your next turn`;
     case 'battleStep': return e.card ? `${cardName(e.card)}: you step` : 'You step';
-    case 'battleUsed': return `You use ${itemNoun(e.item)}: +${e.healed} health · ${e.health}/${e.maxHealth}`;
+    case 'battleUsed': return `You use ${itemNoun(e.item)}: +${e.healed} health${e.halved ? ' (halved)' : ''} · ${e.health}/${e.maxHealth}`;
+    case 'battleThorns': return `${The(e.enemy)} catches on your thorns: ${e.damage} · ${e.health}/${e.maxHealth}`;
     case 'battleEnemyAttack': {
       const notes = [e.block ? 'blocked' : '', e.cover ? 'cover' : ''].filter(Boolean);
       const what = e.charge ? `${The(e.enemy)} charges into you` : `${The(e.enemy)} attacks`;
@@ -88,6 +89,7 @@ export function describeBattleRefused(reason) {
     case 'fullHealth': return 'You are at full health';
     case 'notUsable': return 'That cannot be used';
     case 'notEdge': return 'You can only flee from the edge of the arena';
+    case 'noFlee': return 'Your Weeping Stone won’t let you flee';
     default: return `You cannot do that (${reason})`;
   }
 }
@@ -284,6 +286,7 @@ export function startChoice(battle, source) {
 /** What the scene asks for now. */
 export function describeHint(battle, pending) {
   if (!pending) {
+    if (battle.rules?.().noFlee) return 'Play a card or take an action; the enemies act after you. Your Weeping Stone won’t let you flee.';
     return battle.isEdge(battle.player().position)
       ? 'Play a card or take an action; the enemies act after you. You are at the arena edge: you can flee.'
       : 'Play a card or take an action; the enemies act after you.';
@@ -323,11 +326,13 @@ const BASICS = Object.freeze([
 
 /** The basic actions as buttons: `[{ kind, text, label, enabled, armed }]`. */
 export function battleBasicButtons(battle, pending) {
+  const held = !!battle.rules?.().noFlee; // W04: a Weeping Stone
   return BASICS.map((b) => {
     const enabled = candidatesFor(battle, { kind: b.kind }).length > 0;
+    const not = b.kind === 'flee' && held ? 'your Weeping Stone won’t let you' : b.not;
     return {
       kind: b.kind, text: b.text, enabled, armed: pending?.source.kind === b.kind,
-      label: `${b.text}: ${b.about}${enabled ? '' : ` (not now: ${b.not})`}`,
+      label: `${b.text}: ${b.about}${enabled ? '' : ` (not now: ${not})`}`,
     };
   });
 }

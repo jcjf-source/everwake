@@ -138,7 +138,7 @@ test('gathering costs one turn, fills the inventory, logs, and depletes the node
   assert.equal(snapshot(game), before);
   // The generated baseline is untouched: depletion is a world change.
   assert.equal(game.world.resourceAt(hex(1, 0)).uses, 2);
-  assert.deepEqual(game.changes.serialize(), { version: 2, gathered: [[1, 0, 2]], pois: [] });
+  assert.deepEqual(game.changes.serialize(), { version: 3, gathered: [[1, 0, 2]], pois: [], events: [] });
 });
 
 test('invalid gathers cost no turn and change nothing', () => {
@@ -212,7 +212,7 @@ test('world changes: save round trip and malformed saves', () => {
   assert.equal(c.gathersTaken(hex(3, -2)), 3);
   assert.equal(c.gathersTaken(hex(0, 0)), 0);
   const saved = c.serialize();
-  assert.deepEqual(saved, { version: 2, gathered: [[3, -2, 3], [-1, 4, 1]], pois: [] });
+  assert.deepEqual(saved, { version: 3, gathered: [[3, -2, 3], [-1, 4, 1]], pois: [], events: [] });
   const back = restoreWorldChanges(JSON.parse(JSON.stringify(saved)));
   assert.equal(back.ok, true);
   assert.deepEqual(back.changes.serialize(), saved);

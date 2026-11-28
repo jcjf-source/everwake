@@ -92,10 +92,11 @@ test('clock: save round trip and malformed saves', () => {
 
 // ---------------------------------------------------------------- actions
 
-test('every action definition costs a whole number of turns ≥ 1, but dropping a pouch card (0: not a turn)', () => {
+test('every action definition costs a whole number of turns ≥ 1, but dropping a pouch card, a scene choice or pick, and slotting a relic (0: not a turn)', () => {
+  const free = ['dropCard', 'eventChoose', 'eventPick', 'slotRelic'];
   for (const [type, def] of Object.entries(ACTIONS)) {
-    assert.ok(Number.isInteger(def.cost) && def.cost >= (type === 'dropCard' ? 0 : 1), type);
-    if (type === 'dropCard') assert.equal(def.cost, 0);
+    assert.ok(Number.isInteger(def.cost) && def.cost >= (free.includes(type) ? 0 : 1), type);
+    if (free.includes(type)) assert.equal(def.cost, 0);
     assert.equal(typeof def.validate, 'function', type);
     assert.equal(typeof def.apply, 'function', type);
   }
@@ -110,10 +111,11 @@ test('a new game starts at turn 0, day 1 morning, on the sanctuary, with only th
   assert.deepEqual(game.player.position, world.sanctuary);
   assert.equal(game.memory.stateAt(world.sanctuary), FOG.VISIBLE);
   assert.equal(game.memory.knownCount, 61);
-  // The only log entries at the start are POIs already in sight (Task 08).
-  const inSight = world.pois.filter((p) => game.memory.isKnown(p));
+  // The only log entries at the start are POIs already in sight (Task 08), and sites sighted from afar (W05).
+  const inSight = world.pois.filter((p) => game.memory.isKnown(p) || game.memory.isSighted(p));
   assert.deepEqual(game.log.map((e) => [e.type, e.at.q, e.at.r]).sort(), inSight.map((p) => ['discovered', p.q, p.r]).sort());
   assert.equal(game.journal.entries.length, inSight.length);
+  assert.ok(game.log.some((e) => e.sighted), 'the everwake start sights a site');
 });
 
 test('a successful move costs exactly one turn and moves one hex', () => {

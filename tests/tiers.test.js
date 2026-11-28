@@ -113,7 +113,7 @@ test('find tables are chosen by the POI\'s tier, seeded and repeatable; cards no
 
 test('searching a place uses its own tier\'s table', () => {
   const { game, turns } = setup();
-  const poi = world.pois.find((p) => p.type !== 'shrine' && tierOf(world, p) === 'mid');
+  const poi = world.pois.find((p) => p.type !== 'shrine' && p.type !== 'ruins' && tierOf(world, p) === 'mid'); // W03: ruins open a scene
   assert.ok(poi, 'a place in the Mid Wilds');
   moveTo(game, poi);
   game.memory.observe(poi, SIGHT_RADIUS);

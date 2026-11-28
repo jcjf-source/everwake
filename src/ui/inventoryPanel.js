@@ -18,10 +18,12 @@ import {
 } from './itemText.js';
 import { describeHealth } from './combatText.js';
 import { describePouchHeading, pouchRows } from './pouchText.js';
+import { describeRelicHeading, relicRows } from './relicText.js';
 
 /**
  * @param {{ button: HTMLButtonElement, dialog: HTMLDialogElement, stats: HTMLElement,
- *   slots: HTMLElement, list: HTMLElement, message: HTMLElement, pouch: HTMLElement, pouchHeading: HTMLElement }} el
+ *   slots: HTMLElement, list: HTMLElement, message: HTMLElement, pouch: HTMLElement, pouchHeading: HTMLElement,
+ *   relics?: HTMLElement, relicsHeading?: HTMLElement }} el
  * @param {{
  *   view: () => ReturnType<typeof import('../systems/items.js').inventoryView>,
  *   onAction: (action: object) => string,
@@ -41,7 +43,8 @@ export function createInventoryPanel(el, handlers) {
     btn.title = label;
     if (check && !check.ok) btn.disabled = true;
     btn.dataset.index = String(actions.length);
-    btn.dataset.key = action.type === 'dropCard' ? `dropCard:${action.index}` : `${action.type}:${action.item ?? action.slot}`;
+    btn.dataset.key = action.type === 'dropCard' ? `dropCard:${action.index}`
+      : action.type === 'slotRelic' ? `slotRelic:${action.relic}` : `${action.type}:${action.item ?? action.slot}`;
     actions.push(action);
     return btn;
   }
@@ -126,6 +129,35 @@ export function createInventoryPanel(el, handlers) {
       li.className = 'pack-row pack-row--empty';
       li.textContent = 'No battle cards.';
       el.pouch.append(li);
+    }
+
+    // Relics (W04): each with Slot / Unslot (the slotRelic action: cost 0).
+    if (el.relics) {
+      el.relicsHeading.textContent = describeRelicHeading(v.relics.filter((r) => r.slotted).length, v.relicSlots);
+      el.relics.replaceChildren(...relicRows(v.relics).map((r) => {
+        const li = document.createElement('li');
+        li.className = `pack-row${r.slotted ? ' pack-row--slotted' : ''}`;
+        li.dataset.relic = r.relic;
+        const what = document.createElement('span');
+        what.className = 'pack-row__name';
+        what.textContent = r.name;
+        const detail = document.createElement('span');
+        detail.className = 'pack-row__detail';
+        detail.textContent = r.detail;
+        const text = document.createElement('span');
+        text.className = 'pack-row__text';
+        text.append(what, detail);
+        li.append(text);
+        if (r.note) li.append(note(r.note));
+        li.append(actionButton(r.button.text, r.button.label, r.button.action, { ok: r.enabled }));
+        return li;
+      }));
+      if (v.relics.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'pack-row pack-row--empty';
+        li.textContent = 'No relics.';
+        el.relics.append(li);
+      }
     }
   }
 

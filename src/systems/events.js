@@ -1,0 +1,148 @@
+/**
+ * The event engine (W01; design: docs/EXPLORATION_REWORK.md §6). Pure
+ * functions over an event set (data/events.js) and an **event context**:
+ * which event a site gets, which of its options the player can take, and
+ * what taking one does.
+ *
+ * Nothing here changes the game. Resolving an option returns the outcome's
+ * text and a copy of its effects. Applying them (giving items, starting a
+ * battle, following a chain) belongs to the tasks that connect events to
+ * sites (W03 onwards), so the engine can be tested and reused without a
+ * game, the same way battle.js is.
+ *
+ * Randomness comes in as a `u32` (a seeded hash, as for POI finds and
+ * loot: world/poiPlacement.js), never Math.random(), so the same site and
+ * seed always give the same event and the same outcome.
+ *
+ * The **context** is a plain object, so tests and the simulation can build
+ * one without a game:
+ *   { items: { id: n }, health, wake, tools: [id], relics: [id], knowledge: [id] }
+ * `eventContextOf(game)` builds it from a game; `relics` are the slotted
+ * ones (W04). Tools (W13), knowledge (W11–W12) and the Wake (W06) don't
+ * exist yet, so it reads them where those tasks will keep them and treats
+ * them as none until then.
+ */
+import { REQUIREMENT_KINDS } from '../data/events.js';
+
+/** @typedef {{ items: Record<string, number>, health: number, wake: number, tools: string[], relics: string[], knowledge: string[] }} EventContext */
+
+/** An event context from a game (see the module note for what it reads). */
+export function eventContextOf(game) {
+  const list = (v) => (Array.isArray(v) ? [...v] : []);
+  return {
+    items: { ...(game.player?.inventory?.items ?? {}) },
+    health: game.player?.health ?? 0,
+    wake: game.expedition?.wake ?? 0,
+    tools: list(game.progress?.tools),
+    // W04: the relics slotted (game.player.relics: [{ id, slotted }]); one only carried does nothing.
+    relics: list(game.player?.relics).filter((r) => r && r.slotted).map((r) => r.id),
+    knowledge: list(game.progress?.knowledge),
+  };
+}
+
+/** Weighted pick by a uint32 (weights summed, `u32 % total`), as data/items.js pickWeighted. */
+function pickIndex(weights, u32) {
+  const total = weights.reduce((n, w) => n + w, 0);
+  let pick = (u32 >>> 0) % total;
+  for (let i = 0; i < weights.length; i++) {
+    if (pick < weights[i]) return i;
+    pick -= weights[i];
+  }
+  return weights.length - 1;
+}
+
+/**
+ * The events a site could get, in set order.
+ * `used`: ids of events already met this expedition (not repeated while
+ * others fit); `seenUnique`: unique events already met in this world
+ * (never again). Follow-ups are never drawn.
+ * @param {{ list: readonly object[] }} set
+ * @param {{ site: string, tier: string, wake?: number, used?: Iterable<string>, seenUnique?: Iterable<string> }} where
+ */
+export function eventCandidates(set, { site, tier, wake = 0, used = [], seenUnique = [] }) {
+  const usedIds = new Set(used);
+  const uniqueIds = new Set(seenUnique);
+  const fits = set.list.filter((d) => !d.followUp
+    && d.sites.includes(site) && d.tiers.includes(tier)
+    && (d.minWake === undefined || wake >= d.minWake)
+    && (d.maxWake === undefined || wake <= d.maxWake)
+    && !(d.unique && uniqueIds.has(d.id)));
+  const fresh = fits.filter((d) => !usedIds.has(d.id));
+  // When every fitting event has been met this expedition, repeats are
+  // allowed (unique ones still never come back), so a site always gets one.
+  return fresh.length ? fresh : fits.filter((d) => !d.unique);
+}
+
+/**
+ * The id of the event a site gets, drawn by `u32` from eventCandidates
+ * (weighted by `weight`, default 1), or null if no event fits.
+ */
+export function drawEvent(set, where, u32) {
+  const candidates = eventCandidates(set, where);
+  if (candidates.length === 0) return null;
+  return candidates[pickIndex(candidates.map((d) => d.weight ?? 1), u32)].id;
+}
+
+/**
+ * What an option still needs, as a list (empty when it can be taken):
+ * `{ kind: 'tool' | 'relic' | 'knowledge', id }`,
+ * `{ kind: 'items', id, need, have }` or `{ kind: 'minHealth', need, have }`.
+ * @param {object} option
+ * @param {EventContext} ctx
+ */
+export function missingFor(option, ctx) {
+  const missing = [];
+  const req = option.requires ?? {};
+  for (const kind of REQUIREMENT_KINDS) {
+    if (!Object.hasOwn(req, kind)) continue;
+    const v = req[kind];
+    if (kind === 'items') {
+      for (const [id, need] of Object.entries(v)) {
+        const have = Object.hasOwn(ctx.items, id) ? ctx.items[id] : 0;
+        if (have < need) missing.push({ kind, id, need, have });
+      }
+    } else if (kind === 'minHealth') {
+      if (ctx.health < v) missing.push({ kind, need: v, have: ctx.health });
+    } else {
+      const owned = kind === 'tool' ? ctx.tools : kind === 'relic' ? ctx.relics : ctx.knowledge;
+      if (!owned.includes(v)) missing.push({ kind, id: v });
+    }
+  }
+  return missing;
+}
+
+/**
+ * Every option of an event as the player sees it: `{ index, label, risk,
+ * requires, available, missing }`. Unavailable options are still listed, so
+ * the panel can show them greyed with what they need.
+ */
+export function optionsOf(event, ctx) {
+  return event.options.map((o, index) => {
+    const missing = missingFor(o, ctx);
+    return { index, label: o.label, risk: o.risk ?? null, requires: o.requires ?? null, available: missing.length === 0, missing };
+  });
+}
+
+/** A deep copy of a plain data value (effects are small JSON-shaped objects). */
+const copy = (v) => (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);
+
+/**
+ * Take option `index` of `event`. Refuses without side effects when there
+ * is no such option or it isn't available:
+ *   `{ ok: false, reason: 'noOption' }` or `{ ok: false, reason: 'unmet', missing }`.
+ * Otherwise picks one outcome by `u32` (weighted) and returns
+ *   `{ ok: true, outcome, text, effects, chain }`:
+ * the outcome's index, its text (or null), a copy of its effects in order,
+ * and the follow-up event id its `chain` effect names (or null).
+ */
+export function resolveOption(event, index, ctx, u32) {
+  const option = Number.isInteger(index) ? event.options[index] : undefined;
+  if (!option) return { ok: false, reason: 'noOption' };
+  const missing = missingFor(option, ctx);
+  if (missing.length) return { ok: false, reason: 'unmet', missing };
+  const outcome = pickIndex(option.outcomes.map((o) => o.weight), u32);
+  const chosen = option.outcomes[outcome];
+  const effects = chosen.effects.map(copy);
+  const chainEffect = effects.find((e) => Object.hasOwn(e, 'chain'));
+  return { ok: true, outcome, text: chosen.text ?? null, effects, chain: chainEffect ? chainEffect.chain : null };
+}

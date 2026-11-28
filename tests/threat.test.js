@@ -311,8 +311,10 @@ test('a missed ambush roll: the night ends with the usual dawn and the threat li
   const ambush = r.events.find((e) => e.type === 'ambush');
   assert.deepEqual(ambush, { type: 'ambush', night, chance, hit: false });
   assert.equal(game.battle, null);
-  assert.equal(r.events.at(-1).type, 'dawn');
-  assert.match(CT.describeDawnReport(r.events), / · Threat 1: enemies now notice you from further away · Day \d+ dawns/);
+  // A site sighted from the camp (W05) may follow the dawn; it is no part of the night.
+  const nightEvents = r.events.filter((e) => e.type !== 'discovered');
+  assert.equal(nightEvents.at(-1).type, 'dawn');
+  assert.match(CT.describeDawnReport(nightEvents), / · Threat 1: enemies now notice you from further away · Day \d+ dawns/);
 });
 
 test('an ambush hit starts a battle you cannot avoid, before dawn; winning it brings the usual dawn', () => {
@@ -322,7 +324,7 @@ test('an ambush hit starts a battle you cannot avoid, before dawn; winning it br
   const stamina = game.expedition.stamina;
   const r = turns.perform(game, { type: 'camp' });
   assert.equal(r.ok, true);
-  const types = r.events.map((e) => e.type);
+  const types = r.events.map((e) => e.type).filter((t) => t !== 'discovered'); // W05: a site may be sighted from the camp
   assert.deepEqual(types, ['camped', 'supper', 'fatigue', 'threat', 'ambush', 'battleStarted']);
   const ambush = r.events[4];
   assert.equal(ambush.hit, true);

@@ -61,7 +61,7 @@ export const describeInventory = (inventory) =>
 export function describeItemEvent(e) {
   switch (e.type) {
     case 'used':
-      return `You ${lower(ITEMS[e.item].verb)} ${e.item === 'healingPotion' ? 'a ' : ''}${itemNoun(e.item)}: +${e.healed} health · ${e.health}/${e.maxHealth}`;
+      return `You ${lower(ITEMS[e.item].verb)} ${e.item === 'healingPotion' ? 'a ' : ''}${itemNoun(e.item)}: +${e.healed} health${e.halved ? ' (halved)' : ''} · ${e.health}/${e.maxHealth}`;
     case 'equipped': {
       const was = e.replaced ? ` (${itemNoun(e.replaced)} put away)` : '';
       return `You equip the ${itemNoun(e.item)}${was} · ${describeStats(e)}`;

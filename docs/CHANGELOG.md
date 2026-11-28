@@ -5,6 +5,45 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### W05: Sighting and hints
+- **Sites are seen from afar.** Ruins from 8 hexes (10 when you stand on hills), camps and shrines from 6, caves from 5, if no dense forest or mountain is in the way. Chests are still found only when their hex comes into sight. A sighted site is pinned in the fog as a faded glyph in a dashed ring. The land around it stays unknown.
+- **Hints.** Sighting a site says what it looks like: a ruins' line comes from its event ("Something stands very still in the gateway."), and other sites have a line per type ("A pale stone.", "A cold hearth." once a camp is used). The hint also shows when you inspect the site. A site's event is now drawn when you discover it, so the hint is true.
+- **Route towards a sighted site.** Tapping one previews a route to the edge of your map nearest it, with its stamina cost. Tap again to go.
+- Sighting a site interrupts travel and is written in the journal ("Sighted …").
+- Tests: new `tests/sighting.test.js` (8 tests); the discovery tests follow sites being seen earlier.
+
+### W04: Reward picks and relics
+- **Pick 1 of 3.** A scene's find is now a choice. A satchel offers a heal, supplies and a charged card; a cache offers supplies, a card and gear; a reliquary offers two relics and a card; materials offer wood, stone or herbs. You can also take nothing. The panel says what each choice does and warns when your pouch is full.
+- **Relics.** Four of them, each with a catch: the Hollow Coin (finds offer a fourth choice; the first fight of each expedition brings one more enemy), the Weeping Stone (+2 health after each fight; you can't flee), the Thornknot (enemies that strike you take 1; herbs and potions heal half) and the Ember Tooth (charged cards you find have one more use; lose 1 health after each fight, never below 1). A catch shows as "???" until it first applies. After that it is known for the rest of the world.
+- **Slots.** Two relics can be slotted. A found relic takes a free slot, else it is carried. Slot or unslot them in the Pack (no time passes). Relics are kept on a return and lost on a death.
+- The sentry's iron box and the cold altar's offerings are now reliquaries.
+- **Save format 12:** relics carried and known, a battle's relic rules (battle version 4), a scene paused on a pick, and sighted sites (map memory version 3). Format 11 saves load.
+- The simulation takes a heal from a pick when hurt, else the first choice.
+- Tests: new `tests/relics.test.js` (14 tests), plus a pick save test in `tests/sites.test.js`. `npm run check:events` now takes a pick in the real ruins scene.
+
+### W03: Ruins events
+- **Ruins hold scenes now.** Searching ruins in the Inner and Mid Wilds opens an event instead of rolling a find: eight scenes (`src/data/events/ruins.js`: the cellar stair, the sentry, the walled garden, the dry well, the cold altar, the tower stair, the trapped wolf, the sealed door and its vault). Each puts two to four options in front of the player: a find against the map, health against safety, a fight for a better find, or giving up wood, food or a potion for something else. Tool options (Rope, Lantern) are shown greyed for research to come.
+- **How a site gets its event** (`src/systems/sites.js`): drawn by seed the first time the ruins are searched, and recorded in the world. Events met this expedition aren't drawn again while others fit. One search spends the ruins; the scene can't be left unanswered, and only its options are accepted until it ends. Taking an option isn't a turn.
+- **Effects in play:** items given and taken, heal (up to full), damage (a defeat at 0), rewards, charged cards, blueprints, the land mapped around the site, an enemy appearing beside it, a battle (win it and the rest of the outcome follows; flee and it's lost) and follow-up scenes. Until W04, a reward is one roll of the ruins' find table. There's no Wake yet (W06), so options are weighed by health, fights, the pack and the map.
+- **The panel** tells what an outcome actually did (a heal capped at full, a card left behind when the pouch is full), says **Fight** when a battle follows, and reopens on a reload mid-scene. The readout and the journal record the scene.
+- Deep Frontier ruins, and ruins already searched in an older save, keep their find tables.
+- **Save format 11:** the event of each site (world changes version 3) and the scene under way. Format 10 saves load unchanged.
+- The simulation takes the first option it can (a safe one when hurt), until W14 tunes it for events.
+- Tests: new `tests/sites.test.js` (12 tests; 442 in all). `npm run check:events` now also plays a real ruins scene (open, reload, outcome, readout, a fight) on a desktop and a phone viewport.
+
+### W02: Event panel
+- **Event panel** (`src/ui/eventPanel.js`, text in `src/ui/eventText.js`): a modal scene with the event's title, text and every option. An option the player can't take is greyed and dashed, with what it needs ("Needs Rope", "Needs 12 health (you have 8)"); it stays focusable, and taking it only says what it needs. A gamble shows its risk in words. After a choice the panel shows the outcome's text and what it did, then **Go on** (a chain to a follow-up scene) or **Continue** (the scene ends).
+- **Keyboard and touch:** 1–4 take an option, arrow keys move between them, Enter or Space take the focused one; Escape goes on from an outcome but never leaves a scene unanswered. Options are full-width buttons at least 44px tall, in two columns on short landscape phones.
+- **Preview:** `?debug=event` opens the panel on two sample events (`src/data/debugEvents.js`) when the page loads. Nothing is applied to the game. Events still don't appear in play until W03.
+- Tests: new `tests/eventText.test.js` (9 tests; 430 in all). New browser check `npm run check:events` (keys, taps, chains and layout on the four standard viewports).
+
+### W01: Event engine
+- **Design:** `docs/EXPLORATION_REWORK.md` is approved, and its tasks (W01–W14) are in the roadmap.
+- **Event data and checks** (`src/data/events.js`): the shape of a site event (options, requirements, risk, weighted outcomes, effects, follow-up chains), with checks that refuse a malformed event or set at load. The game's event set is empty until W03.
+- **Event engine** (`src/systems/events.js`): draws a site's event by site, tier and Wake (unique events once per world, no repeats within an expedition while others fit), lists each option with what it still needs, and resolves an option to its outcome. It is seeded and has no side effects.
+- Nothing changes in play yet: W02 adds the event panel and W03 the first ruins events.
+- Tests: new `tests/events.test.js` (12 tests; 421 in all).
+
 ### G15: Simulation and tuning pass
 - **Expedition simulation:** `npm run sim` plays 50 seeded worlds × 6 expeditions with three strategies (cautious, greedy, frontier-rusher) through the real game, and reports nights, hexes mapped, new hexes per day, depth, defeats and their causes, charges, and insight. Options: `--seeds`, `--expeditions`, `--strategy`, `--spend free`, `--json`. The output is the same on every run.
 - **Tuning:** the battle pouch holds 2 cards to start (was 3), Piercing Thrust costs 3 wood and 3 stone to craft (was 2 and 2), Herbal Surge costs 4 herbs (was 3), and each distance tier reached earns 5 insight (was 8). Everything else stays as drafted. The *draft* marks in `EXPEDITION_REWORK.md` are closed, and its status is Built.

@@ -19,7 +19,7 @@ import { createWorld } from '../../src/world/world.js';
 import { createGame, createTurnSystem, setOut } from '../../src/core/game.js';
 import { createCombatReactions } from '../../src/systems/battleFlow.js';
 import { lastReport } from '../../src/systems/expedition.js';
-import { STRATEGIES, createExplorer, battleChoice, prepare, chargesOf } from './policy.mjs';
+import { STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf } from './policy.mjs';
 
 const WORLD_RADIUS = 40; // as src/main.js
 /** Safety caps: actions per expedition and nights per expedition (a stuck policy is reported, not looped forever). */
@@ -63,11 +63,13 @@ function playExpedition(game, turns, strategy, spend) {
         ambush: game.expedition.dawnPending !== null,
       };
     }
-    const action = game.battle ? battleChoice(game, { spend }) : explorer.next(game);
+    const scene = !game.battle && game.scene;
+    const action = game.battle ? battleChoice(game, { spend }) : scene ? sceneChoice(game) : explorer.next(game);
     const r = turns.perform(game, action);
     if (!r.ok) {
       rec.refused[r.reason] = (rec.refused[r.reason] ?? 0) + 1;
       if (game.battle) throw new Error(`battle action refused: ${r.reason}`);
+      if (scene) throw new Error(`scene option refused: ${r.reason}`);
     } else {
       for (const e of r.events) {
         if (e.type === 'camped' && e.night === 1) rec.day1 = { mapped: knownAt(), farthest: game.expedition.tally.farthest };
@@ -78,7 +80,7 @@ function playExpedition(game, turns, strategy, spend) {
         }
       }
     }
-    if (!game.battle) explorer.note(game, action, r);
+    if (!game.battle && !scene) explorer.note(game, action, r);
   }
   if (game.expedition.status === 'active') return { ...rec, outcome: 'stuck' };
   const rep = lastReport(game);

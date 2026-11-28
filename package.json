@@ -8,6 +8,7 @@
     "start": "node tools/serve.mjs",
     "test": "node --test",
     "check:browser": "node tools/browser/check-world.mjs",
+    "check:events": "node tools/browser/check-events.mjs",
     "perf": "node tools/browser/perf.mjs",
     "sim": "node tools/sim/expeditions.mjs"
   },

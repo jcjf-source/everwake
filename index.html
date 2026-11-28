@@ -206,8 +206,10 @@
       <ul id="pack-list" class="pack-list pack-list--items"></ul>
       <h3 id="pack-pouch-heading" class="pack-heading">Pouch</h3>
       <ul id="pack-pouch" class="pack-list" aria-labelledby="pack-pouch-heading"></ul>
+      <h3 id="pack-relics-heading" class="pack-heading">Relics</h3>
+      <ul id="pack-relics" class="pack-list" aria-labelledby="pack-relics-heading"></ul>
       <p id="pack-message" class="pack-message" aria-live="polite"></p>
-      <p class="world-dialog__note">Using or equipping an item takes one turn; enemies act after it. Dropping a pouch card takes no time.</p>
+      <p class="world-dialog__note">Using or equipping an item takes one turn; enemies act after it. Dropping a pouch card or slotting a relic takes no time. A relic works only while slotted, and its catch shows itself the first time it applies.</p>
       <div class="world-dialog__actions">
         <button type="submit" id="pack-close" class="hud-button">Close</button>
       </div>
@@ -248,6 +250,22 @@
         <button type="button" id="camp-rest" class="hud-button"></button>
         <button type="button" id="camp-confirm" class="hud-button hud-button--primary"></button>
       </div>
+    </div>
+  </dialog>
+
+  <dialog id="event-dialog" class="world-dialog event-dialog" aria-labelledby="event-title" aria-describedby="event-text">
+    <div class="world-dialog__form">
+      <h2 id="event-title"></h2>
+      <p id="event-text" class="event-dialog__text"></p>
+      <ol id="event-options" class="event-options" aria-label="What do you do?"></ol>
+      <div id="event-outcome" class="event-outcome" role="status" hidden>
+        <p id="event-outcome-text" class="event-dialog__text"></p>
+        <ul id="event-outcome-lines" class="event-outcome__lines"></ul>
+        <div class="world-dialog__actions">
+          <button type="button" id="event-next" class="hud-button hud-button--primary"></button>
+        </div>
+      </div>
+      <p id="event-message" class="pack-message" aria-live="polite"></p>
     </div>
   </dialog>
 

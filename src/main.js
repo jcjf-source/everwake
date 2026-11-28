@@ -23,14 +23,14 @@ async function boot() {
     { hexToScreen, screenToHex, visibleHexes, fitView },
     { drawGrid },
     { createWorld },
-    { normalizeSeed, randomSeed },
+    { normalizeSeed, randomSeed, seedToNumber },
     { TERRAIN },
     { hexEquals, hexNeighbors },
     { attachPointerInput },
     { createHud, describeSelection, coordText },
     { createWorldPanel },
     { createGame, createTurnSystem, setOut },
-    { planRoute },
+    { planRoute, planTowards },
     { createTravel },
     { decideTap },
     text,
@@ -71,6 +71,14 @@ async function boot() {
     pouchText,
     { craft, craftView, dropAtSanctuary },
     craftText,
+    { createEventPanel },
+    eventText,
+    { optionsOf, resolveOption, eventContextOf },
+    { sceneEvent, scenePick },
+    { DEBUG_EVENTS },
+    { hashInts },
+    { pickContextOf },
+    relicText,
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -125,6 +133,14 @@ async function boot() {
     import('./ui/pouchText.js'),
     import('./systems/crafting.js'),
     import('./ui/craftText.js'),
+    import('./ui/eventPanel.js'),
+    import('./ui/eventText.js'),
+    import('./systems/events.js'),
+    import('./systems/sites.js'),
+    import('./data/debugEvents.js'),
+    import('./core/rng.js'),
+    import('./systems/rewards.js'),
+    import('./ui/relicText.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
@@ -138,6 +154,10 @@ async function boot() {
   // on loading, so flows about other things never run short. Saves stay ones a real game could make
   // (stamina never above the day, the day never above its ceiling), which the save checks require.
   const debugStamina = new URLSearchParams(window.location.search).getAll('debug').includes('stamina');
+  // Debug only (W02): `?debug=event` opens the event panel on a sample event (data/debugEvents.js)
+  // when the page opens, before the game has events of its own (W03). Nothing is applied: the
+  // outcome lists what its effects would do, and the game is not changed or saved.
+  const debugEvent = new URLSearchParams(window.location.search).getAll('debug').includes('event');
   function refillStamina() {
     if (debugStamina && game?.expedition?.status === 'active') game.expedition.stamina = game.expedition.dayStamina;
   }
@@ -234,8 +254,12 @@ async function boot() {
   // Resource nodes as the player knows them: only on mapped hexes.
   const nodeInfo = (h) => (h && memory.isKnown(h) ? nodeState(game, h) : null);
   const liveNodeAt = (h) => { const s = nodeInfo(h); return s && s.left > 0 ? s : null; };
-  // Points of interest likewise: a mapped POI is a discovered one.
-  const poiInfo = (h) => (h && memory.isKnown(h) ? poiState(game, h) : null);
+  // Points of interest likewise: a mapped POI is a discovered one, and so (W05) is a site sighted from afar.
+  const poiInfo = (h) => (h && (memory.isKnown(h) || memory.isSighted(h)) ? poiState(game, h) : null);
+  /** A site sighted from afar whose ground is not mapped yet (W05): its POI state, or null. */
+  const sightedInfo = (h) => (h && memory.isSighted(h) && !memory.isKnown(h) ? poiState(game, h) : null);
+  /** Every such site, for the renderers (a few dozen at most). */
+  const sightedSites = () => memory.sightedHexes().map(sightedInfo).filter(Boolean);
   // Enemies are mobile: known only while their hex is in sight.
   const enemyInfo = (h) => (h && memory.isVisible(h) ? game.enemies.at(h) : null);
   const enemyNoteFor = (h) => { const e = enemyInfo(h); return e ? enemyText.enemyNote(e, enemyIntent(game, e)) : ''; };
@@ -292,6 +316,7 @@ async function boot() {
         fog: memory,
         nodeAt: nodeInfo,
         poiAt: poiInfo,
+        sighted: sightedSites(),
         gatherable: options.filter((x) => x.kind === 'gather').map((x) => x.o.at),
         usable: options.filter((x) => x.kind === 'interact').map((x) => x.o.at),
         enemies: visibleEnemies(),
@@ -399,6 +424,11 @@ async function boot() {
         battlePanel.show(readoutText);
       }
     } else if (battlePanel.open) battlePanel.close();
+    // A site's scene (W03) is its own panel over the map until it is answered; a reload resumes it.
+    if ((sceneEvent(game) || scenePick(game)) && !eventPanel.open && !document.querySelector('dialog[open]')) {
+      travel.stop({ silent: true });
+      eventPanel.show();
+    }
     // Nightfall (G05): the camp screen opens by itself, once per night.
     const nightKey = `${game.expedition.number}:${game.expedition.nights}`;
     if (nightfall && !travel.active && ui.nightOffered !== nightKey && !document.querySelector('dialog[open]')) {
@@ -533,6 +563,21 @@ async function boot() {
         ui.selected = action.at;
         readoutText = text.describeUnexplored(action.at);
         break;
+      case 'towards': {
+        // W05: a site sighted from afar; the route runs to the mapped hex nearest it.
+        const p = action.preview;
+        ui.preview = p;
+        ui.selected = p.target;
+        readoutText = poiText.describeSightedSite(sightedInfo(p.target), text.describeTowards(p.path.length, routeText(p.path)));
+        break;
+      }
+      case 'sighted': {
+        ui.preview = null;
+        ui.selected = action.at;
+        const near = planTowardsWay(action.at);
+        readoutText = poiText.describeSightedSite(sightedInfo(action.at), near);
+        break;
+      }
       case 'enemy': {
         // Inspect only (no turn): an enemy that reaches you starts a battle (G08).
         const foe = enemyInfo(action.at);
@@ -553,13 +598,19 @@ async function boot() {
     }
   }
 
+  /** Why there is no route towards a sighted site (W05): as near as the map goes, or no mapped way nearer. */
+  function planTowardsWay(site) {
+    const r = planTowards(world, player.position, site, { knows: memory.isKnown, avoid: enemyInfo, stepCost: planningCost(game) });
+    return r.status === 'here' ? text.TOWARDS_HERE : text.TOWARDS_NO_WAY;
+  }
+
   function handleTap(h) {
     const { stop, action } = decideTap(
       world,
       {
         position: player.position, preview: ui.preview, travelling: travel.destination,
         travelTarget: ui.travelTarget, knows: memory.isKnown, nodeAt: liveNodeAt, enemyAt: enemyInfo,
-        stepCost: planningCost(game),
+        stepCost: planningCost(game), sightedAt: sightedInfo,
       },
       h,
     );
@@ -676,6 +727,77 @@ async function boot() {
     },
   );
   document.getElementById('camp-dialog').addEventListener('close', () => refresh());
+
+  // The event panel (W02): the scene of a site (W03, systems/sites.js) while one is up. Each option
+  // goes through the turn pipeline (not a turn: eventChoose costs nothing). The debug preview
+  // (`?debug=event`) shows data/debugEvents.js instead, and changes nothing.
+  const eventPreview = { event: null, chain: null, picks: 0 };
+  function sceneChoose(index) {
+    const event = sceneEvent(game);
+    if (!event) return { refused: eventText.describeRefused({ reason: 'noOption' }) };
+    const missing = optionsOf(event, eventContextOf(game))[index]?.missing ?? [];
+    const result = act({ type: 'eventChoose', option: index });
+    if (!result.ok) return { refused: eventText.describeRefused({ reason: result.reason, missing }) };
+    readoutText = clockText.describeEvents(lastEvents);
+    const told = lastEvents.find((e) => e.type === 'eventResolved');
+    const lines = eventText.appliedLines(told.applied);
+    if (lastEvents.some((e) => e.type === 'defeated')) lines.push('You fall, and wake at the sanctuary.');
+    const view = eventText.outcomeView({ text: told.text, effects: [], chain: told.chain }, lines, { fight: !!game.battle, pick: !!scenePick(game) });
+    return { view };
+  }
+  // W04: a reward pick, through the pipeline like an option (eventPick: not a turn either).
+  function scenePickChoose(index) {
+    const result = act({ type: 'eventPick', choice: index });
+    if (!result.ok) return { refused: eventText.describeRefused({ reason: result.reason }) };
+    readoutText = clockText.describeEvents(lastEvents);
+    const told = lastEvents.find((e) => e.type === 'rewardPicked');
+    const lines = eventText.pickedLines(told);
+    if (lastEvents.some((e) => e.type === 'defeated')) lines.push('You fall, and wake at the sanctuary.');
+    const text = told.picked ? 'You pack it away.' : 'You leave it all where it lies.';
+    const view = eventText.outcomeView({ text, effects: [], chain: sceneEvent(game) ? game.scene.id : null }, lines, { fight: !!game.battle, pick: !!scenePick(game) });
+    return { view };
+  }
+  const eventPanel = createEventPanel(
+    {
+      dialog: document.getElementById('event-dialog'),
+      title: document.getElementById('event-title'),
+      text: document.getElementById('event-text'),
+      options: document.getElementById('event-options'),
+      outcome: document.getElementById('event-outcome'),
+      outcomeText: document.getElementById('event-outcome-text'),
+      outcomeLines: document.getElementById('event-outcome-lines'),
+      message: document.getElementById('event-message'),
+      next: document.getElementById('event-next'),
+    },
+    {
+      scene() {
+        const pick = eventPreview.event ? null : scenePick(game);
+        if (pick) return { pick: eventText.pickView(pick, pickContextOf(game)) };
+        const event = eventPreview.event ?? sceneEvent(game);
+        return event ? { event, options: optionsOf(event, eventContextOf(game)) } : null;
+      },
+      onPick: (index) => scenePickChoose(index),
+      onChoose(index) {
+        if (!eventPreview.event) return sceneChoose(index);
+        const u32 = hashInts(seedToNumber(world.seed), eventPreview.picks++, index);
+        const r = resolveOption(eventPreview.event, index, eventContextOf(game), u32);
+        if (!r.ok) return { refused: eventText.describeRefused(r) };
+        eventPreview.chain = r.chain;
+        return { view: eventText.outcomeView(r) };
+      },
+      onNext() {
+        if (!eventPreview.event) return; // the game has moved on already: a chain is the next scene
+        eventPreview.event = eventPreview.chain ? DEBUG_EVENTS.byId[eventPreview.chain] : null;
+        eventPreview.chain = null;
+      },
+    },
+  );
+  document.getElementById('event-dialog').addEventListener('close', () => { if (!eventPreview.event) refresh(); });
+  function openEventPreview() {
+    eventPreview.event = DEBUG_EVENTS.list[0];
+    eventPreview.chain = null;
+    eventPanel.show();
+  }
 
   // The battle scene (G08): every action in it is one battle turn through the pipeline.
   const battlePanel = createBattlePanel(
@@ -920,6 +1042,7 @@ async function boot() {
           fog: memory,
           nodeAt: nodeInfo,
           poiAt: poiInfo,
+          sighted: sightedSites(),
           walked: debugWalked ? memory.isWalked : null,
           // G10: where the Mid Wilds and the Deep Frontier begin, along mapped ground.
           tierRings: tierEdges.map((r) => r.edges.filter(([a, b]) => memory.isKnown(a) || memory.isKnown(b))),
@@ -934,7 +1057,8 @@ async function boot() {
         ui.preview = null;
         ui.noWay = null;
         ui.selected = h;
-        readoutText = describeSelection(h, terrainOf(h), world.sanctuary) + noteFor(h);
+        // W05: a site only sighted from afar: its ground is not on the map, so say nothing of it.
+        readoutText = memory.isKnown(h) ? describeSelection(h, terrainOf(h), world.sanctuary) + noteFor(h) : poiText.describeSightedSite(sightedInfo(h), null);
         refresh();
         updateCamera(camera.centerOnHex(cam, h));
       },
@@ -1011,7 +1135,8 @@ async function boot() {
         ui.preview = null;
         ui.noWay = null;
         ui.selected = h;
-        readoutText = describeSelection(h, terrainOf(h), world.sanctuary) + noteFor(h);
+        // W05: a site only sighted from afar: its ground is not on the map, so say nothing of it.
+        readoutText = memory.isKnown(h) ? describeSelection(h, terrainOf(h), world.sanctuary) + noteFor(h) : poiText.describeSightedSite(sightedInfo(h), null);
         refresh();
         updateCamera(camera.centerOnHex(cam, h));
       },
@@ -1030,6 +1155,8 @@ async function boot() {
       message: document.getElementById('pack-message'),
       pouch: document.getElementById('pack-pouch'),
       pouchHeading: document.getElementById('pack-pouch-heading'),
+      relics: document.getElementById('pack-relics'),
+      relicsHeading: document.getElementById('pack-relics-heading'),
     },
     {
       view: () => inventoryView(game),
@@ -1038,7 +1165,9 @@ async function boot() {
       onAction(action) {
         const result = act(action);
         ui.noWay = null;
-        const refused = action.type === 'dropCard' ? pouchText.describePouchRefused : (reason) => itemText.describeItemRefused(action.type, reason);
+        const refused = action.type === 'dropCard' ? pouchText.describePouchRefused
+          : action.type === 'slotRelic' ? relicText.describeRelicRefused
+            : (reason) => itemText.describeItemRefused(action.type, reason);
         readoutText = result.ok ? clockText.describeEvents(lastEvents) : refused(result.reason);
         const shown = readoutText;
         refresh(); // a defeat closes the dialog and rewrites the readout
@@ -1068,6 +1197,12 @@ async function boot() {
   }
   refresh();
   hud.showZoom(cam);
+  if (debugEvent) {
+    // After the start or recovery screen, if one is up.
+    const up = document.querySelector('dialog[open]');
+    if (up) up.addEventListener('close', openEventPreview, { once: true });
+    else openEventPreview();
+  }
 
   // Escape stops travel, or clears a planned route.
   window.addEventListener('keydown', (e) => {

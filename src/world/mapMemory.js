@@ -18,6 +18,11 @@
  * each turn on, and where each expedition starts. A walked hex is always
  * known. Stride costs (G03) and card finds (G06) will read it.
  *
+ * Since W05 map memory also records **sighted sites**: hexes of sites
+ * seen from afar (systems/sighting.js) while the ground there is still
+ * unknown. A sighted hex is not known: its terrain stays hidden, but the
+ * site on it is pinned on the map.
+ *
  * This is *player persistent state* (map knowledge survives death; see
  * TECHNICAL.md "State model"). Only "known or not" and "walked or not" need
  * saving: what is visible is recomputed from the player's position, so
@@ -32,8 +37,12 @@ export const FOG = Object.freeze({ UNKNOWN: 0, REMEMBERED: 1, VISIBLE: 2 });
 /** Base sight radius in hexes. */
 export const SIGHT_RADIUS = 4;
 
-/** Version of the `serialize()` format (2 adds walked ground, G01; version 1 no longer loads since G14). */
-export const MAP_MEMORY_VERSION = 2;
+/**
+ * Version of the `serialize()` format (2 adds walked ground, G01; 3 adds
+ * sighted sites, W05; version 1 no longer loads since G14, version 2 loads
+ * with none sighted).
+ */
+export const MAP_MEMORY_VERSION = 3;
 
 const ORIGIN = Object.freeze({ q: 0, r: 0 });
 
@@ -53,6 +62,8 @@ export function createMapMemory(radius) {
   let walkedCount = 0;
   /** Sight radius of the last observe (null before the first). */
   let sight = null;
+  /** Sighted sites (W05): dense index → { q, r }. */
+  const sighted = new Map();
 
   const inMap = (h) => !!h && Number.isInteger(h.q) && Number.isInteger(h.r) && hexDistance(h, ORIGIN) <= radius;
   const indexOf = (h) => (h.r + radius) * span + (h.q + radius);
@@ -111,6 +122,23 @@ export function createMapMemory(radius) {
     isWalked: (h) => inMap(h) && walked[indexOf(h)] === 1,
     /** Number of hexes ever stood on. */
     walkedCount: () => walkedCount,
+    /**
+     * Pin a site seen from afar at `h` (W05). Changes nothing else: the hex
+     * stays unknown until it is seen or mapped.
+     * @returns {boolean} whether it was pinned for the first time
+     */
+    markSighted(h) {
+      if (!inMap(h)) return false;
+      const i = indexOf(h);
+      if (sighted.has(i)) return false;
+      sighted.set(i, { q: h.q, r: h.r });
+      return true;
+    },
+    /** Has a site been sighted at `h`? */
+    isSighted: (h) => inMap(h) && sighted.has(indexOf(h)),
+    /** Every sighted site's hex, row by row. */
+    sightedHexes: () => [...sighted.values()].sort((a, b) => a.r - b.r || a.q - b.q).map((h) => ({ q: h.q, r: h.r })),
+
     /** Every walked hex, in a stable order (row by row). */
     walkedHexes() {
       return cellOrder(radius).filter((i) => walked[i]).map((i) => ({ q: (i % span) - radius, r: Math.floor(i / span) - radius }));
@@ -169,9 +197,10 @@ export function createMapMemory(radius) {
     },
 
     /**
-     * Save form: `{ version: 2, radius, known, walked }`. `known` and `walked`
-     * are base64 bitsets over every map hex, row by row (about 820 characters
-     * each for radius 40).
+     * Save form: `{ version: 3, radius, known, walked, sighted }`. `known`
+     * and `walked` are base64 bitsets over every map hex, row by row (about
+     * 820 characters each for radius 40); `sighted` lists the sighted sites
+     * as `[q, r]`, row by row (W05; a few dozen at most).
      */
     serialize() {
       const cells = cellOrder(radius);
@@ -179,6 +208,7 @@ export function createMapMemory(radius) {
         version: MAP_MEMORY_VERSION, radius,
         known: toBitset(cells, (i) => state[i] !== FOG.UNKNOWN),
         walked: toBitset(cells, (i) => walked[i] === 1),
+        sighted: [...sighted.values()].sort((a, b) => a.r - b.r || a.q - b.q).map((h) => [h.q, h.r]),
       };
     },
 
@@ -205,7 +235,7 @@ export function createMapMemory(radius) {
  */
 export function restoreMapMemory(data, radius) {
   if (!data || typeof data !== 'object') return { ok: false, error: 'map memory missing' };
-  if (data.version !== MAP_MEMORY_VERSION) return { ok: false, error: `unsupported map memory version ${data.version}` };
+  if (data.version !== MAP_MEMORY_VERSION && data.version !== 2) return { ok: false, error: `unsupported map memory version ${data.version}` };
   if (data.radius !== radius) return { ok: false, error: `map radius ${data.radius} does not match world radius ${radius}` };
   const cells = cellOrder(radius);
   const known = fromBitset(data.known, cells.length, 'map memory');
@@ -213,9 +243,21 @@ export function restoreMapMemory(data, radius) {
   const walked = fromBitset(data.walked, cells.length, 'walked ground');
   if (!walked.ok) return walked;
   if (walked.bits.some((bit) => !hasBit(known.bytes, bit))) return { ok: false, error: 'walked ground includes hexes that are not on the map' };
+  // W05: sighted sites (none before version 3).
+  const sighted = data.version >= 3 ? data.sighted : [];
+  if (!Array.isArray(sighted)) return { ok: false, error: 'sighted sites must be a list' };
+  const seen = new Set();
+  for (const h of sighted) {
+    const ok = Array.isArray(h) && h.length === 2 && h.every(Number.isSafeInteger) && hexDistance({ q: h[0], r: h[1] }, ORIGIN) <= radius;
+    if (!ok) return { ok: false, error: 'a sighted site must be [q, r] on the map' };
+    const k = `${h[0]},${h[1]}`;
+    if (seen.has(k)) return { ok: false, error: `site ${k} is sighted twice` };
+    seen.add(k);
+  }
   const memory = createMapMemory(radius);
   cells.forEach((i, bit) => { if (hasBit(known.bytes, bit)) memory._markKnown(i); });
   for (const bit of walked.bits) memory._markWalked(cells[bit]);
+  for (const [q, r] of sighted) memory.markSighted({ q, r });
   return { ok: true, memory, version: data.version };
 }
 
@@ -223,7 +265,8 @@ export function restoreMapMemory(data, radius) {
  * Whether an entity may be drawn or reported, given what the player knows.
  * Landmarks (the sanctuary, later discovered POIs) stay on the map once
  * their hex is known; anything that can move (enemies, Task 09) is shown
- * only while its hex is visible.
+ * only while its hex is visible. (A sighted site, W05, is drawn by its own
+ * pin: memory.isSighted.)
  * @param {{ isKnown: (h: any) => boolean, isVisible: (h: any) => boolean }} memory
  * @param {{ at: {q:number,r:number}, kind: 'landmark' | 'mobile' }} entity
  */

@@ -14,6 +14,8 @@ import { describeNightEvent } from './campText.js';
 import { describeBattleEvent } from './battleText.js';
 import { describePouchEvent } from './pouchText.js';
 import { describeCraftEvent } from './craftText.js';
+import { describeSceneEvent } from './eventText.js';
+import { describeRelicEvent } from './relicText.js';
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
@@ -38,6 +40,10 @@ export function describeEvent(e) {
   if (e.type === 'gathered') return describeGathered(e, NODE_KINDS[e.kind]);
   if (e.type === 'discovered') return describeDiscovered(e);
   if (e.type === 'interacted') return describeInteracted(e);
+  const scene = describeSceneEvent(e);
+  if (scene !== null) return scene;
+  const relic = describeRelicEvent(e);
+  if (relic !== null) return relic;
   const battle = describeBattleEvent(e);
   if (battle !== null) return battle;
   const pouch = describePouchEvent(e);

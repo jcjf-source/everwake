@@ -77,15 +77,44 @@ import { BATTLE_CARDS, BASIC_STRIKE, battleCardDef, isChargedCard } from '../dat
 import { CHARGE_BONUS, damageOf, playerStats } from './combat.js';
 import { rollLoot } from '../world/enemyPlacement.js';
 import { MAX_TIER_HEALTH } from '../world/tiers.js';
+import { MAX_EXTRA_CHARGE } from '../data/relics.js';
 
 export const ARENA_RADIUS = 3;
 export const BATTLE_HAND = 3;
 /**
  * 2 (G09/G10): each enemy's attack, maximum health and charge are saved.
  * 3 (G11): the charged instances (`charged`) and their places in the piles.
- * Versions 1 and 2 still load (the type's stats; no charged cards).
+ * 4 (W04): the relic rules the battle is fought under (`rules`).
+ * Versions 1–3 still load (the type's stats; no charged cards; no rules).
  */
-export const BATTLE_SAVE_VERSION = 3;
+export const BATTLE_SAVE_VERSION = 4;
+
+/**
+ * The rules a battle is fought under, from the relics slotted when it
+ * starts (W04, systems/relics.js): `noFlee` (Weeping Stone: neither Flee
+ * nor a fleeing card can be played), `thorns` (Thornknot: an enemy that
+ * strikes you takes that much damage) and `halfHeal` (Thornknot: those
+ * items heal half, rounded up). None by default.
+ */
+export const NO_RULES = Object.freeze({ noFlee: false, thorns: 0, halfHeal: Object.freeze([]) });
+
+/** Problem with battle rules, or null. */
+export function rulesProblem(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return 'battle rules must be an object';
+  if (Object.keys(r).sort().join() !== 'halfHeal,noFlee,thorns') return 'battle rules must be { noFlee, thorns, halfHeal }';
+  if (typeof r.noFlee !== 'boolean') return 'battle rule noFlee must be true or false';
+  if (!Number.isSafeInteger(r.thorns) || r.thorns < 0 || r.thorns > 3) return 'battle rule thorns is impossible';
+  if (!Array.isArray(r.halfHeal) || r.halfHeal.some((id) => itemDef(id)?.kind !== 'consumable') || new Set(r.halfHeal).size !== r.halfHeal.length) return 'battle rule halfHeal must list consumables';
+  return null;
+}
+
+const copyRules = (r) => ({ noFlee: r.noFlee, thorns: r.thorns, halfHeal: [...r.halfHeal] });
+
+/** What `item` heals under `rules` (half, rounded up, if halved). */
+export const healUnder = (rules, item) => {
+  const heal = ITEMS[item].heal;
+  return rules.halfHeal.includes(item) ? Math.ceil(heal / 2) : heal;
+};
 /** Block an enemy's Defend intent gives until it acts again. */
 export const ENEMY_DEFEND_BLOCK = 2;
 /** Terrain no one can stand on in a battle. */
@@ -136,7 +165,7 @@ function chargedProblem(list, atLeast) {
   if (!Array.isArray(list)) return 'charged cards must be a list';
   for (const c of list) {
     if (!c || typeof c !== 'object' || !isChargedCard(c.id)) return `unknown charged card ${c?.id}`;
-    if (!Number.isSafeInteger(c.charges) || c.charges < atLeast || c.charges > BATTLE_CARDS[c.id].charges) return `charged card ${c.id} has impossible charges`;
+    if (!Number.isSafeInteger(c.charges) || c.charges < atLeast || c.charges > BATTLE_CARDS[c.id].charges + MAX_EXTRA_CHARGE) return `charged card ${c.id} has impossible charges`;
   }
   return null;
 }
@@ -152,7 +181,9 @@ function chargedProblem(list, atLeast) {
  *     maxHealth?: number, attack?: number, charge?: number }[] }} options
  *   `arena` is anything with `tileAt` (the world): the terrain is copied.
  */
-export function createBattle({ seedNumber, arena, origin, player, enemies }) {
+export function createBattle({ seedNumber, arena, origin, player, enemies, rules = NO_RULES }) {
+  const ruleErr = rulesProblem(rules);
+  if (ruleErr) throw new RangeError(ruleErr);
   if (!Number.isInteger(seedNumber) || seedNumber < 0 || seedNumber > 0xffffffff) throw new RangeError(`seedNumber must be a uint32, got ${seedNumber}`);
   if (!arena || typeof arena.tileAt !== 'function') throw new TypeError('arena must have tileAt');
   if (!isHex(origin)) throw new TypeError('origin must be a hex');
@@ -224,7 +255,7 @@ export function createBattle({ seedNumber, arena, origin, player, enemies }) {
   const charged = (player.pouch ?? []).map((c, i) => { draw.push(i); return { id: c.id, charges: c.charges }; });
   const battle = buildBattle({
     seedNumber, origin: copy(origin), tiles, turn: 1, shuffles: 0, player: p, enemies: foes,
-    draw, hand: [], discard: [], outcome: null, loot: {}, used: {}, charged,
+    draw, hand: [], discard: [], outcome: null, loot: {}, used: {}, charged, rules: copyRules(rules),
   });
   battle._start();
   return battle;
@@ -235,7 +266,7 @@ export function createBattle({ seedNumber, arena, origin, player, enemies }) {
 function buildBattle(state) {
   const { seedNumber, origin, tiles } = state;
   let { turn, shuffles, outcome } = state;
-  const { player, enemies, loot, used, charged } = state;
+  const { player, enemies, loot, used, charged, rules } = state;
   let { draw, hand, discard } = state;
   /** The card id behind a pile entry: a gear card's id, or a charged instance's index. */
   const cardOf = (ref) => (typeof ref === 'number' ? charged[ref].id : ref);
@@ -370,10 +401,13 @@ function buildBattle(state) {
     return events;
   }
 
+  /** `e` strikes the player: the blow, then (W04: Thornknot, `rules.thorns`) the thorns it takes. */
   function enemyHit(e, charge) {
     const blow = enemyBlow(e, charge);
     player.health = Math.max(0, player.health - blow.damage);
-    return { type: 'battleEnemyAttack', id: e.id, enemy: e.type, at: copy(e.position), charge, ...blow, health: player.health, maxHealth: player.maxHealth };
+    const events = [{ type: 'battleEnemyAttack', id: e.id, enemy: e.type, at: copy(e.position), charge, ...blow, health: player.health, maxHealth: player.maxHealth }];
+    if (rules.thorns > 0) events.push(...wound(e, rules.thorns, { type: 'battleThorns', id: e.id, enemy: e.type, at: copy(e.position), damage: rules.thorns }));
+    return events;
   }
 
   /** Carry out `e`'s shown intent. */
@@ -383,7 +417,7 @@ function buildBattle(state) {
     e.block = 0;
     switch (it.kind) {
       case 'attack':
-        if (hexDistance(e.position, player.position) <= def.attackRange) return [enemyHit(e, false)];
+        if (hexDistance(e.position, player.position) <= def.attackRange) return enemyHit(e, false);
         return [{ type: 'battleEnemyMissed', id: e.id, enemy: e.type, at: copy(e.position) }];
       case 'charge': {
         let h = e.position;
@@ -395,7 +429,7 @@ function buildBattle(state) {
         const from = copy(e.position);
         e.position = copy(h);
         const events = [{ type: 'battleEnemyMove', id: e.id, enemy: e.type, from, to: copy(h), charge: true }];
-        if (hexDistance(h, player.position) <= def.attackRange) events.push(enemyHit(e, true));
+        if (hexDistance(h, player.position) <= def.attackRange) events.push(...enemyHit(e, true));
         else events.push({ type: 'battleEnemyMissed', id: e.id, enemy: e.type, at: copy(h) });
         return events;
       }
@@ -429,6 +463,7 @@ function buildBattle(state) {
       case 'card': {
         if (!Number.isInteger(action.index) || action.index < 0 || action.index >= hand.length) return { ok: false, reason: 'noCard' };
         const c = defOf(hand[action.index]);
+        if (c.fleeAnywhere && rules.noFlee) return { ok: false, reason: 'noFlee' };
         let from = player.position;
         if (c.step) {
           // Lunge may strike without stepping (no `to`); Sidestep must step.
@@ -463,6 +498,7 @@ function buildBattle(state) {
         return { ok: true };
       }
       case 'flee':
+        if (rules.noFlee) return { ok: false, reason: 'noFlee' };
         return isEdge(player.position) ? { ok: true } : { ok: false, reason: 'notEdge' };
       default:
         return { ok: false, reason: 'unknownAction' };
@@ -522,9 +558,10 @@ function buildBattle(state) {
         player.pack[action.item] -= 1;
         if (player.pack[action.item] === 0) delete player.pack[action.item];
         used[action.item] = (used[action.item] ?? 0) + 1;
-        const healed = Math.min(ITEMS[action.item].heal, player.maxHealth - player.health);
+        const halved = rules.halfHeal.includes(action.item);
+        const healed = Math.min(healUnder(rules, action.item), player.maxHealth - player.health);
         player.health += healed;
-        return [{ type: 'battleUsed', item: action.item, healed, health: player.health, maxHealth: player.maxHealth }];
+        return [{ type: 'battleUsed', item: action.item, healed, health: player.health, maxHealth: player.maxHealth, ...(halved ? { halved: true } : {}) }];
       }
       case 'flee':
         return [{ type: 'battleFled', at: copy(player.position) }];
@@ -543,6 +580,8 @@ function buildBattle(state) {
     inArena,
     isEdge: (h) => inArena(h) && isEdge(h),
     player: () => ({ ...player, position: copy(player.position), pack: { ...player.pack } }),
+    /** The relic rules the battle is fought under (W04): `{ noFlee, thorns, halfHeal }`. */
+    rules: () => copyRules(rules),
     /** The charged instances (G11), by pouch index: `[{ id, charges }]` (0: spent). */
     charged: () => charged.map((c) => ({ id: c.id, charges: c.charges })),
     /** The hand with charges: `[{ id, charges, maxCharges }]` (`charges` null for a gear card). */
@@ -591,6 +630,12 @@ function buildBattle(state) {
       if (player.health <= 0) {
         outcome = 'defeated';
         events.push({ type: 'battleDefeated', at: copy(player.position) });
+        return { ok: true, events, outcome };
+      }
+      // W04: thorns may fell the last enemy as it strikes.
+      if (living().length === 0) {
+        outcome = 'won';
+        events.push({ type: 'battleWon', loot: { ...loot } });
         return { ok: true, events, outcome };
       }
       discard.push(...hand.splice(0));
@@ -644,6 +689,7 @@ function buildBattle(state) {
         draw: draw.slice(), hand: hand.slice(), discard: discard.slice(),
         loot: { ...loot }, used: { ...used },
         charged: charged.map((c) => ({ id: c.id, charges: c.charges })),
+        rules: copyRules(rules),
       };
     },
 
@@ -697,7 +743,7 @@ function restoreChecked(data, seedNumber) {
   const fail = (error) => ({ ok: false, error });
   if (!Number.isInteger(seedNumber) || seedNumber < 0 || seedNumber > 0xffffffff) return fail('battle restore needs the world seed number');
   if (!data || typeof data !== 'object' || Array.isArray(data)) return fail('battle save is not an object');
-  if (![1, 2, BATTLE_SAVE_VERSION].includes(data.version)) return fail(`unsupported battle save version ${data.version}`);
+  if (![1, 2, 3, BATTLE_SAVE_VERSION].includes(data.version)) return fail(`unsupported battle save version ${data.version}`);
   if (!isHex(data.origin)) return fail('battle origin must be a hex');
   if (!Array.isArray(data.tiles) || data.tiles.length === 0) return fail('battle arena must list its hexes');
   const keys = new Set();
@@ -774,6 +820,10 @@ function restoreChecked(data, seedNumber) {
   const lootErr = bundleProblem(data.loot, (id) => !!itemDef(id), 'battle loot') ?? bundleProblem(data.used, (id) => itemDef(id)?.kind === 'consumable', 'battle used');
   if (lootErr) return fail(lootErr);
 
+  const rules = data.version >= 4 ? data.rules : NO_RULES;
+  const rulesErr = rulesProblem(rules);
+  if (rulesErr) return fail(rulesErr);
+
   const battle = buildBattle({
     seedNumber,
     origin: copy(data.origin),
@@ -791,6 +841,7 @@ function restoreChecked(data, seedNumber) {
     draw: data.draw.slice(), hand: data.hand.slice(), discard: data.discard.slice(),
     loot: { ...data.loot }, used: { ...data.used },
     charged: charged.map((c) => ({ id: c.id, charges: c.charges })),
+    rules: copyRules(rules),
   });
   delete battle._start;
   return { ok: true, battle };

@@ -1,0 +1,461 @@
+/**
+ * Site scenes (W03; design: docs/EXPLORATION_REWORK.md §6): where the
+ * event engine (systems/events.js, pure) meets the game. Which event a
+ * site holds, opening its scene, taking an option, and applying what the
+ * outcome does.
+ *
+ * **Which event.** A site's event is drawn when the player discovers it
+ * (W05: sighted from afar, or its hex seen or mapped; `noteSiteEvent`), so
+ * its hint can be shown before they arrive, or else the first time they
+ * use it; not at world generation, so later Wake gates can apply. By a seeded
+ * hash of the site, from the events that fit its kind and distance tier
+ * (data/events.js EVENTS). Events met this expedition are not drawn again
+ * while others fit, and unique ones never come back in this world. The
+ * draw is recorded in the world changes (world/worldChanges.js
+ * `siteEvent`), with the expedition it was met on. A site used before it
+ * had events (a save from before W03), or one no event fits (Deep Frontier
+ * ruins, for now), keeps its find table (systems/pois.js).
+ *
+ * **The scene** is `game.scene` while it lasts:
+ *   `{ at, id, step, stage: 'choose' | 'battle' | 'pick', after, pick }`
+ * (`at` the site's hex, `id` the event in front of the player, `step` how
+ * many options have been taken here, `after` while a battle it started is
+ * under way or a reward pick is up: `{ option, outcome, from }`, the
+ * effects still to apply; `pick` while a pick is up (W04):
+ * `{ pool, choices }`, else null).
+ * Opening one spends the site at once (all its uses), because a scene
+ * can't be left without answering it: every event has an option with no
+ * requirements, and while the scene is up the turn pipeline accepts only
+ * `eventChoose` and `eventPick` (core/actions.js; anything else is
+ * `inScene`). Taking an option or a pick is not a turn: no time passes and
+ * nothing reacts.
+ *
+ * **Effects** apply in order (APPLIED_EFFECTS):
+ *  - `reward` (W04): a pick of 1 of 3 from the pool for the site's tier
+ *    (systems/rewards.js drawPick, seeded by site, step and effect). The
+ *    scene waits (`stage: 'pick'`) until the player takes one or none
+ *    (`eventPick`, `pickReward`: a `rewardPicked` event), then the
+ *    outcome's remaining effects apply;
+ *  - `relic` (W04): that relic, carried, and slotted if a slot is free
+ *    (nothing if it is carried already);
+ *  - `items`, `heal` (up to full health), `damage` (at 0 health the player
+ *    is defeated, as in a battle, and the scene ends);
+ *  - `card` (into the pouch, or left behind when it is full), `blueprint`;
+ *  - `reveal`: maps the land around the site; places in it are discovered;
+ *  - `spawn`: a hunting enemy appears beside the site (it engages on your
+ *    next turn); nothing if there is no room;
+ *  - `battle`: the enemies appear beside the player and a battle starts
+ *    (systems/battleFlow.js). The scene waits (`stage: 'battle'`); when the
+ *    battle is won, the outcome's remaining effects apply (`continueScene`).
+ *    Fled or lost, the scene ends with them unclaimed;
+ *  - `chain`: the scene goes on to a follow-up event at the same site.
+ * Without a chain, a battle or a pick, the scene ends. The Wake, leads,
+ * lore and anomalies (W06–W12) don't exist yet: an event using them is
+ * refused by `unappliedEffects` (a test keeps EVENTS free of them).
+ *
+ * Simulation only (no DOM).
+ */
+import { EVENTS } from '../data/events.js';
+import { drawEvent, resolveOption, eventContextOf, missingFor } from './events.js';
+import { hashInts } from '../core/rng.js';
+import { hexDistance } from '../world/hex.js';
+import { tierOf, tierIndexOf } from '../world/tiers.js';
+import { addItems, removeItem } from './inventory.js';
+import { drawPick, takeChoice, choiceKind } from './rewards.js';
+import { carriesRelic, gainRelic } from './relics.js';
+import { REWARD_POOLS, PICK_SIZE } from '../data/rewards.js';
+import { relicDef, RELIC_IDS } from '../data/relics.js';
+import { itemDef } from '../data/items.js';
+import { isChargedCard } from '../data/battleCards.js';
+import { findCard } from './pouch.js';
+import { pickBlueprint, learnBlueprint } from './blueprints.js';
+import { discoverIn } from './pois.js';
+import { freeNeighbour, addTransient } from './dawn.js';
+import { startBattle } from './battleFlow.js';
+import { defeat } from './combat.js';
+
+/** The effects this task applies in the game. */
+export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'card', 'blueprint', 'relic', 'reveal', 'spawn', 'battle', 'chain']);
+
+const SALT = 0x5c3e7e01;
+const copy = (h) => ({ q: h.q, r: h.r });
+const seedOf = (game) => ((game.world.seedNumber ?? 0) ^ SALT) >>> 0;
+
+/** Effects of an event (and its follow-ups' own) that the game can't apply yet, as `kind` names. */
+export function unappliedEffects(event) {
+  const kinds = new Set();
+  for (const o of event.options) for (const out of o.outcomes) for (const e of out.effects) {
+    const [kind] = Object.keys(e);
+    if (!APPLIED_EFFECTS.includes(kind)) kinds.add(kind);
+  }
+  return [...kinds];
+}
+
+/**
+ * The event of the site `poi`: the one recorded for it, else the one it
+ * would draw now, else null (it keeps its finds: see the header).
+ */
+export function siteEventOf(game, poi) {
+  const recorded = game.changes.siteEvent(poi);
+  if (recorded) return recorded.id;
+  if (game.changes.poiUsesTaken(poi) > 0) return null;
+  const number = game.expedition?.number ?? 0;
+  const met = game.changes.siteEvents();
+  return drawEvent(EVENTS, {
+    site: poi.type,
+    tier: tierOf(game.world, poi),
+    wake: game.expedition?.wake ?? 0,
+    used: met.filter((e) => e.expedition === number).map((e) => e.id),
+    seenUnique: met.map((e) => e.id).filter((id) => EVENTS.byId[id]?.unique),
+  }, hashInts(seedOf(game), poi.q, poi.r, 0));
+}
+
+/**
+ * A site has just been discovered (W05, systems/pois.js): if it holds
+ * events and has none recorded, draw its event now and record it, so its
+ * hint can be shown before the player arrives. Returns the event id, or
+ * null (no events here, or already used before events).
+ */
+export function noteSiteEvent(game, poi) {
+  const recorded = game.changes.siteEvent(poi);
+  if (recorded) return recorded.id;
+  const id = siteEventOf(game, poi);
+  if (id) game.changes.recordSiteEvent(poi, id, game.expedition?.number ?? 1);
+  return id;
+}
+
+/**
+ * Open the scene of `id` at the site `poi` (systems/pois.js interactWith,
+ * after recording the use): record the event and spend the site.
+ */
+export function openScene(game, poi, id) {
+  const left = poi.uses - game.changes.poiUsesTaken(poi);
+  if (left > 0) game.changes.recordPoiUse(poi, left);
+  if (!game.changes.siteEvent(poi)) game.changes.recordSiteEvent(poi, id, game.expedition?.number ?? 1);
+  game.scene = { at: copy(poi), id, step: 0, stage: 'choose', after: null, pick: null };
+}
+
+/** The event in front of the player, or null (none, or a battle the scene started is under way, or a pick is up). */
+export function sceneEvent(game) {
+  return game.scene && game.scene.stage === 'choose' ? EVENTS.byId[game.scene.id] : null;
+}
+
+/** The reward pick in front of the player (W04): `{ pool, choices }`, or null. */
+export function scenePick(game) {
+  return game.scene && game.scene.stage === 'pick' ? game.scene.pick : null;
+}
+
+/**
+ * May the player take option `option` of the scene now? Changes nothing.
+ * Refusals: `noScene`, `noOption`, `unmet` (with `missing`).
+ */
+export function checkChoose(game, option) {
+  const event = sceneEvent(game);
+  if (!event) return { ok: false, reason: 'noScene' };
+  if (!Number.isInteger(option) || !event.options[option]) return { ok: false, reason: 'noOption' };
+  const missing = missingFor(event.options[option], eventContextOf(game));
+  return missing.length ? { ok: false, reason: 'unmet', missing } : { ok: true };
+}
+
+/**
+ * May the player take choice `choice` of the pick now (an index, or null
+ * for nothing)? Changes nothing. Refusals: `noPick`, `noChoice`.
+ */
+export function checkPick(game, choice) {
+  const pick = scenePick(game);
+  if (!pick) return { ok: false, reason: 'noPick' };
+  if (choice !== null && !(Number.isInteger(choice) && choice >= 0 && choice < pick.choices.length)) return { ok: false, reason: 'noChoice' };
+  return { ok: true };
+}
+
+/**
+ * Take choice `choice` of the pick (checked; null takes nothing), then the
+ * outcome's remaining effects. Returns `rewardPicked { at, poi, name,
+ * event, pool, choice, picked, applied, found }` (`picked` the choice
+ * taken, or null; `applied` what it and the remaining effects did, as for
+ * `eventResolved`), then the events of what it gave (`cardFound`,
+ * `relicFound`) and of the remaining effects.
+ */
+export function pickReward(game, choice) {
+  const s = game.scene;
+  const place = placeOf(game);
+  const picked = choice === null ? null : s.pick.choices[choice];
+  const head = { type: 'rewardPicked', ...place, event: s.id, pool: s.pick.pool, choice, picked: picked && JSON.parse(JSON.stringify(picked)), applied: [], found: {} };
+  const events = [];
+  if (picked) {
+    const t = takeChoice(game, picked, { at: copy(s.at), poi: place.poi, name: place.name });
+    head.applied.push(t.applied);
+    for (const [id, n] of Object.entries(t.found)) head.found[id] = (head.found[id] ?? 0) + n;
+    events.push(...t.events);
+  }
+  const { option, outcome, from } = s.after;
+  s.stage = 'choose';
+  s.after = null;
+  s.pick = null;
+  const effects = EVENTS.byId[s.id].options[option].outcomes[outcome].effects;
+  return [head, ...events, ...applyEffects(game, effects, from, { option, outcome }, head)];
+}
+
+const placeOf = (game) => {
+  const poi = game.world.poiAt(game.scene.at);
+  return { at: copy(game.scene.at), poi: poi.type, name: poi.name };
+};
+
+/**
+ * Take option `option` (checked). Returns the events: `eventResolved
+ * { at, poi, name, event, option, label, outcome, text, chain, applied, found }`
+ * first (`applied`: what each effect did, see applyEffects; `found`: the
+ * items it gave), then those of its effects (`cardFound`, `blueprintLearned`,
+ * `discovered`, `enemySpawned`, `battleStarted`, `defeated`).
+ */
+export function chooseOption(game, option) {
+  const s = game.scene;
+  const event = EVENTS.byId[s.id];
+  const r = resolveOption(event, option, eventContextOf(game), hashInts(seedOf(game), s.at.q, s.at.r, 1 + s.step));
+  if (!r.ok) throw new Error(`a checked scene option was refused (${r.reason})`);
+  s.step += 1;
+  const head = {
+    type: 'eventResolved', ...placeOf(game), event: s.id, option, label: event.options[option].label,
+    outcome: r.outcome, text: r.text, chain: r.chain, applied: [], found: {},
+  };
+  return [head, ...applyEffects(game, event.options[option].outcomes[r.outcome].effects, 0, { option, outcome: r.outcome }, head)];
+}
+
+/**
+ * After a battle the scene started (systems/battleFlow.js endBattle, with
+ * its outcome): won, the outcome's remaining effects apply (an
+ * `eventContinued { at, poi, name, event, applied, found }` event, then
+ * theirs); fled or lost, the scene ends (`eventAbandoned { at, poi, name,
+ * event, outcome }`).
+ */
+export function continueScene(game, outcome) {
+  const s = game.scene;
+  if (!s || s.stage !== 'battle') return [];
+  const { option, outcome: picked, from } = s.after;
+  const place = placeOf(game);
+  if (outcome !== 'won') {
+    game.scene = null;
+    return [{ type: 'eventAbandoned', ...place, event: s.id, outcome }];
+  }
+  s.stage = 'choose';
+  s.after = null;
+  s.pick = null;
+  const head = { type: 'eventContinued', ...place, event: s.id, applied: [], found: {} };
+  const effects = EVENTS.byId[s.id].options[option].outcomes[picked].effects;
+  return [head, ...applyEffects(game, effects, from, { option, outcome: picked }, head)];
+}
+
+/** A free hex beside `h` for a new enemy, else one beside a neighbour of the player, else null. */
+function roomBeside(game, h, salt) {
+  return freeNeighbour(game, h, salt) ?? freeNeighbour(game, game.player.position, salt + 1);
+}
+
+/**
+ * Apply `effects` from index `from` on, recording what each did in
+ * `head.applied` (and items given in `head.found`):
+ *   `{ kind: 'items', items }`, `{ kind: 'heal' | 'damage', amount }`,
+ *   `{ kind: 'reward', pool, offered }` (a pick of `offered` choices is up),
+ *   `{ kind: 'card', card, left? }`, `{ kind: 'blueprint', blueprint }` (null: nothing left to learn),
+ *   `{ kind: 'relic', relic, slotted }` (`slotted` null: carried already, nothing found),
+ *   `{ kind: 'reveal', mapped }`, `{ kind: 'spawn', enemy, at }` (`at` null: no room),
+ *   `{ kind: 'battle', enemies }` (empty: no room, no fight);
+ * and, once a pick is taken, the choice's own (systems/rewards.js takeChoice).
+ * Stops at a battle or a pick (the rest waits for it) or a defeat.
+ * @returns {object[]} the effects' own events
+ */
+function applyEffects(game, effects, from, ref, head) {
+  const s = game.scene;
+  const p = game.player;
+  const poi = game.world.poiAt(s.at);
+  const tier = tierOf(game.world, poi);
+  const where = { at: copy(s.at), poi: poi.type, name: poi.name };
+  const events = [];
+  const gain = (items) => {
+    addItems(p.inventory, items);
+    for (const [id, n] of Object.entries(items)) head.found[id] = (head.found[id] ?? 0) + n;
+  };
+  const learn = (u32) => {
+    const id = pickBlueprint(game, tierIndexOf(game.world, poi), u32);
+    if (id) events.push(learnBlueprint(game, id, poi));
+    return id;
+  };
+  const salt = (i) => hashInts(seedOf(game), s.at.q, s.at.r, 1000 + s.step * 16 + i);
+  let chain = null;
+  for (let i = from; i < effects.length; i++) {
+    const [kind, v] = Object.entries(effects[i])[0];
+    switch (kind) {
+      case 'reward': {
+        // W04: a pick of 1 of 3; the rest of the outcome waits for it.
+        const base = 0x10000 + s.step * 1024 + i * 128;
+        const choices = drawPick(game, v, tier, (n) => hashInts(seedOf(game), s.at.q, s.at.r, base + n));
+        head.applied.push({ kind, pool: v, offered: choices.length });
+        if (!choices.length) break;
+        s.stage = 'pick';
+        s.pick = { pool: v, choices };
+        s.after = { option: ref.option, outcome: ref.outcome, from: i + 1 };
+        return events;
+      }
+      case 'relic': {
+        if (carriesRelic(game, v)) { head.applied.push({ kind, relic: v, slotted: null }); break; }
+        const e = gainRelic(game, v, where);
+        events.push(e);
+        head.applied.push({ kind, relic: v, slotted: e.slotted });
+        break;
+      }
+      case 'items': {
+        for (const [id, n] of Object.entries(v)) {
+          if (n > 0) gain({ [id]: n });
+          else removeItem(p.inventory, id, -n);
+        }
+        head.applied.push({ kind, items: { ...v } });
+        break;
+      }
+      case 'heal': {
+        const amount = Math.max(0, Math.min(v, p.maxHealth - p.health));
+        p.health += amount;
+        head.applied.push({ kind, amount });
+        break;
+      }
+      case 'damage': {
+        const amount = Math.min(v, p.health);
+        p.health -= amount;
+        head.applied.push({ kind, amount });
+        if (p.health <= 0) {
+          game.scene = null;
+          events.push(defeat(game, null));
+          return events;
+        }
+        break;
+      }
+      case 'card': {
+        const e = findCard(game, v, where);
+        events.push(e);
+        head.applied.push({ kind, card: v, ...(e.left ? { left: true } : {}) });
+        break;
+      }
+      case 'blueprint':
+        head.applied.push({ kind, blueprint: learn(salt(i)) });
+        break;
+      case 'reveal': {
+        const { newly } = game.memory.reveal(s.at, v);
+        head.applied.push({ kind, mapped: newly.length });
+        events.push(...discoverIn(game, newly));
+        break;
+      }
+      case 'spawn': {
+        const h = roomBeside(game, s.at, salt(i));
+        if (!h) { head.applied.push({ kind, enemy: v, at: null }); break; }
+        const e = addTransient(game, v, h, 'hunting');
+        head.applied.push({ kind, enemy: v, at: copy(h) });
+        events.push({ type: 'enemySpawned', id: e.id, enemy: e.type, at: copy(h), transient: true, pair: false });
+        break;
+      }
+      case 'battle': {
+        const foes = [];
+        v.enemies.forEach((type, j) => {
+          const h = roomBeside(game, p.position, salt(i) + j);
+          if (h) foes.push(addTransient(game, type, h, 'hunting'));
+        });
+        head.applied.push({ kind, enemies: foes.map((e) => e.type) });
+        if (!foes.length) break;
+        s.stage = 'battle';
+        s.after = { option: ref.option, outcome: ref.outcome, from: i + 1 };
+        events.push(...startBattle(game, foes));
+        return events;
+      }
+      case 'chain':
+        chain = v;
+        break;
+      default:
+        throw new Error(`effect ${kind} is not applied yet`);
+    }
+  }
+  if (chain) {
+    s.id = chain;
+    s.stage = 'choose';
+    s.after = null;
+    s.pick = null;
+  } else game.scene = null;
+  return events;
+}
+
+// ---------------------------------------------------------------- saves
+
+const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isNat = (v) => Number.isSafeInteger(v) && v >= 0;
+
+/**
+ * Problem with a saved pick's choices (W04), or null: 1 to the most a pick
+ * can offer, each a well-formed choice (systems/rewards.js), none twice,
+ * and no relic the player already carries.
+ */
+function choicesProblem(choices, game) {
+  if (!Array.isArray(choices) || choices.length < 1 || choices.length > PICK_SIZE + RELIC_IDS.length) return 'the pick must offer 1 or more choices';
+  const seen = new Set();
+  for (const c of choices) {
+    const kind = choiceKind(c);
+    if (kind === 'items') {
+      const entries = isPlain(c.items) ? Object.entries(c.items) : [];
+      if (!entries.length || entries.some(([item, n]) => !itemDef(item) || !Number.isSafeInteger(n) || n < 1)) return 'a pick choice holds impossible items';
+    } else if (kind === 'card') {
+      if (!isChargedCard(c.card)) return 'a pick choice holds an unknown card';
+    } else if (kind === 'relic') {
+      if (!relicDef(c.relic)) return 'a pick choice holds an unknown relic';
+      if (carriesRelic(game, c.relic)) return 'a pick offers a relic already carried';
+    } else return 'a pick choice is malformed';
+    const key = JSON.stringify(c);
+    if (seen.has(key)) return 'a pick offers the same choice twice';
+    seen.add(key);
+  }
+  return null;
+}
+
+/**
+ * Does a restored scene fit the rest of the restored game? A problem
+ * (string) or null. It needs an active expedition, a site in reach whose
+ * event is recorded, a known event that can appear there, a battle
+ * under way exactly when it waits for one (`after` naming a battle
+ * effect), and a pick exactly when it waits for one (W04: `after` naming
+ * a reward effect of the pick's pool). Saves from before W04 have no
+ * `pick` (read as null).
+ */
+export function sceneProblem(scene, game) {
+  if (scene === null) return null;
+  if (!isPlain(scene)) return 'the scene must be an object or null';
+  if (game.expedition?.status !== 'active') return 'a scene is saved between expeditions';
+  const { at, id, step, stage, after } = scene;
+  const pick = scene.pick ?? null;
+  if (!isPlain(at) || !Number.isSafeInteger(at.q) || !Number.isSafeInteger(at.r)) return 'the scene has no site';
+  const poi = game.world.poiAt(at);
+  const event = Object.hasOwn(EVENTS.byId, id) ? EVENTS.byId[id] : null;
+  if (!poi || !game.changes.siteEvent(at)) return 'the scene is not at a site with an event';
+  if (!event || !event.sites.includes(poi.type)) return 'the scene names an event that cannot be there';
+  if (game.changes.poiUsesTaken(at) !== poi.uses) return 'the scene is at a site not yet used';
+  if (hexDistance(at, game.player.position) > 1) return 'the scene is out of reach';
+  if (!isNat(step)) return 'the scene step must be a whole number';
+  if (stage === 'choose') {
+    if (after !== null || pick !== null) return 'a scene waiting for a choice has nothing pending';
+    if (game.battle) return 'a battle is under way in a scene that waits for a choice';
+    return null;
+  }
+  if (stage === 'pick') {
+    if (game.battle) return 'a battle is under way in a scene that waits for a pick';
+    if (!isPlain(pick) || !Object.hasOwn(REWARD_POOLS, pick.pool)) return 'the scene’s pick is malformed';
+    const effects = isPlain(after) ? event.options[after.option]?.outcomes[after.outcome]?.effects : null;
+    if (!effects || !isNat(after.from) || after.from < 1 || after.from > effects.length || effects[after.from - 1].reward !== pick.pool) {
+      return 'the scene’s pending effects do not fit its event';
+    }
+    return choicesProblem(pick.choices, game);
+  }
+  if (stage !== 'battle') return 'unknown scene stage';
+  if (pick !== null) return 'a scene waiting for a battle has a pick up';
+  if (!game.battle) return 'the scene waits for a battle that is not under way';
+  const effects = isPlain(after) ? event.options[after.option]?.outcomes[after.outcome]?.effects : null;
+  if (!effects || !isNat(after.from) || after.from < 1 || after.from > effects.length || !('battle' in effects[after.from - 1])) {
+    return 'the scene’s pending effects do not fit its event';
+  }
+  return null;
+}
+
+/** The save form of a scene (plain data), or null. */
+export const serializeScene = (scene) => (scene ? JSON.parse(JSON.stringify(scene)) : null);
