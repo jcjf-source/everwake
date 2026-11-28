@@ -5,6 +5,12 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Prototype: tilted view and storm (URL flags, visual only)
+- **`?view=tilt`** draws the main map with a tilted camera: thick slab tiles with sides, standing trees, rocks and snow-capped peaks, and water as one surface below the land, shaded from shallows to deep water, with ripples and foam along the shores. Unknown ground is a low dark slab, so the fog still hides the terrain. Tapping accounts for height, and pans and pinch zooms follow the tilt. The Map dialog keeps the flat view.
+- **`?weather=storm`** adds a storm over the map on its own canvas: dark sky, drifting cloud shadows, mist, rain and lightning, at 30 frames a second, paused behind dialogs and still with reduced motion. With `?view=tilt` the land turns colder, trees and grass lean and the water is choppier. No effect on play.
+- Both can be combined (`?view=tilt&weather=storm`). Without them nothing changes.
+- Tests: new `tests/tiltView.test.js` (11 tests) and `tests/weatherArt.test.js` (1 test).
+
 ### Clean-up: documentation for the new direction
 - **Removed** docs the exploration rework made obsolete (all in git history): `docs/EXPEDITION_DECK.md`, `docs/EXPEDITION_REWORK.md`, the finished gameplay task files (`docs/gameplay/`), the finished prototype task files (`docs/tasks/00–13`) and the old `docs/README.md`.
 - **Kept decisions:** the gameplay review decisions still in force moved to `TECHNICAL.md` → "Standing decisions" (same numbers), and code comments now cite them there.

@@ -139,6 +139,15 @@ async function boot() {
 
   const canvas = document.getElementById('world-canvas');
 
+  // Prototype views (not saved; the URL chooses): `?view=tilt` draws the main map with the tilted
+  // camera (render/tiltView.js, render/tiltRenderer.js; the Map dialog stays flat), and
+  // `?weather=storm` draws a storm over it (render/weatherArt.js). Both are visual only.
+  const params = new URLSearchParams(window.location.search);
+  const tilted = params.get('view') === 'tilt';
+  const weather = params.get('weather') === 'storm' ? 'storm' : null;
+  const tilt = tilted ? await import('./render/tiltView.js') : null;
+  const drawTiltGrid = tilted ? (await import('./render/tiltRenderer.js')).drawTiltGrid : null;
+
   // Debug only (G01): `?debug=walked` draws faint footprints on walked ground.
   const debugWalked = new URLSearchParams(window.location.search).getAll('debug').includes('walked');
   // Debug only (G11): `?debug=pouch` fills the battle pouch on a new game (POUCH.debugCards, up to
@@ -291,17 +300,23 @@ async function boot() {
     next: () => (ui.towards ? nextLegTowards(world, legState(), ui.towards)?.path ?? null : null),
   });
 
+  /** The main map's view of the camera: flat, or tilted with `?view=tilt`. */
+  function mainView(width, height) {
+    if (!tilted) return camera.cameraToView(cam, width, height);
+    return tilt.createTiltView(cam, width, height, tilt.makeHeightAt(world.has, world.tileAt, memory), world.has);
+  }
+
   const surface = attachCanvasSurface(
     canvas,
     (ctx, width, height) => {
-      const view = camera.cameraToView(cam, width, height);
+      const view = mainView(width, height);
       const cells = visibleHexes(view, width, height, world.has);
       let route = null;
       if (travel.active) route = { path: travel.remaining, mode: 'travel' };
       else if (ui.preview) route = { path: ui.preview.path, mode: 'preview' };
       const options = contextOptions();
-      drawGrid(ctx, {
-        width, height, view, cells,
+      (tilted ? drawTiltGrid : drawGrid)(ctx, {
+        width, height, view, cells, weather,
         has: world.has,
         tileAt: world.tileAt,
         sanctuary: world.sanctuary,
@@ -332,10 +347,37 @@ async function boot() {
     player.position,
   );
 
+  // `?weather=storm`: the storm has its own canvas over the map, so only it redraws each frame
+  // (at WEATHER_FPS), and only while nothing is in front of it. Reduced motion: one still frame.
+  if (weather) {
+    const { drawStorm, WEATHER_FPS } = await import('./render/weatherArt.js');
+    const weatherCanvas = document.createElement('canvas');
+    weatherCanvas.className = 'weather-canvas';
+    weatherCanvas.setAttribute('aria-hidden', 'true');
+    canvas.after(weatherCanvas);
+    const motion = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const sky = attachCanvasSurface(
+      weatherCanvas,
+      (ctx, width, height) => drawStorm(ctx, width, height, performance.now() / 1000, { motion }),
+      report,
+    );
+    if (motion) {
+      let last = 0;
+      const tick = (now) => {
+        if (now - last >= 1000 / WEATHER_FPS && !document.querySelector('dialog[open]')) {
+          last = now;
+          sky.requestRepaint();
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+  }
+
   /** The world hex under a canvas point, or null if outside the map. */
   function hexAt(point) {
     const { width, height } = surface.getSize();
-    const h = screenToHex(camera.cameraToView(cam, width, height), point.x, point.y);
+    const h = screenToHex(mainView(width, height), point.x, point.y);
     return world.has(h) ? h : null;
   }
 
@@ -363,7 +405,7 @@ async function boot() {
    */
   function followPlayer() {
     const { width, height } = surface.getSize();
-    const view = camera.cameraToView(cam, width, height);
+    const view = mainView(width, height);
     const c = hexToScreen(view, player.position);
     const mx = Math.min(width * 0.4, Math.max(view.size * 2, width * 0.18));
     const my = Math.min(height * 0.4, Math.max(view.size * 2, height * 0.18));
@@ -638,7 +680,7 @@ async function boot() {
       },
       onZoomStep(factor) {
         const { width, height } = surface.getSize();
-        updateCamera(camera.zoomAt(cam, factor, width / 2, height / 2, width, height));
+        updateCamera((tilted ? tilt.zoomAtTilt : camera.zoomAt)(cam, factor, width / 2, height / 2, width, height));
       },
       onRecenter() {
         updateCamera(camera.centerOnHex(cam, player.position));
@@ -1172,11 +1214,11 @@ async function boot() {
       handleTap(hexAt(point));
     },
     onPan(dx, dy) {
-      updateCamera(camera.panBy(cam, dx, dy));
+      updateCamera((tilted ? tilt.panByTilt : camera.panBy)(cam, dx, dy));
     },
     onZoom(factor, x, y) {
       const { width, height } = surface.getSize();
-      updateCamera(camera.zoomAt(cam, factor, x, y, width, height));
+      updateCamera((tilted ? tilt.zoomAtTilt : camera.zoomAt)(cam, factor, x, y, width, height));
     },
     onDragChange(dragging) {
       if (dragging) lastPointer = null;

@@ -416,6 +416,15 @@ Fights are battle scenes since G08 (see "Battle rules" and "Battle scene" below)
 - Use requestAnimationFrame for rendering only; game simulation remains action-based and pauses when idle.
 - Handle resize, device pixel ratio, touch, mouse, wheel, and prevent accidental page scrolling in the play area.
 
+### Tilted view and weather (prototype, URL flags)
+Two visual prototypes, chosen by the URL and off by default. They change no game state and no save.
+- **`?view=tilt`** draws the main map with a camera looking down at an angle (`src/render/tiltView.js`, `src/render/tiltRenderer.js`). The Map dialog and the battle arena keep the flat view.
+  - **Projection** (`tiltView.js`): the flat view's world space plus a height. The ground is squashed vertically (`TILT_SQUASH`) and scaled by a mild perspective, so near rows are a little larger. The camera is unchanged: its centre is shown at the viewport centre at ground level. Pans scale vertical drags by the squash; zooms keep the ground point under the pinch fixed (`panByTilt`, `zoomAtTilt`).
+  - **One source of positions:** a `TiltView` carries `toScreen`, `toHex` and `visible`, and `gridView.js`'s `hexToScreen`, `screenToHex` and `visibleHexes` hand off to them. So rendering and hit-testing still share one view, and the overlay art (routes, markers, sites, enemies, the player, fog banks) draws on it unchanged, standing upright at each hex's top.
+  - **Heights:** each terrain has a slab height (`terrainHeight`; water is 0). Unknown hexes all get `UNKNOWN_HEIGHT` (`makeHeightAt`), so neither drawing nor tapping reveals the terrain under the fog. Tapping is height-aware: the front-most hex whose slab (top and sides) covers the point wins, as drawn (`pickHex`).
+  - **Drawing** (`tiltRenderer.js`): water first, as one surface: depth colours (shallows by the shore … open deep water) drawn at 1/10 resolution and scaled up so they blend, clipped to the water, with ripples and foam lines along every shore. Then slabs row by row from the far edge: the faces towards the camera, the tops, then trees, rocks, peaks and grass. Within a row, everything of one colour is one fill. Tile colours come from `terrainStyle.js`, as in the flat view, so the two views match.
+- **`?weather=storm`** draws a storm (`src/render/weatherArt.js`) on its own canvas over the map (`.weather-canvas`, no pointer events): a dark sky, drifting cloud shadows, mist, two layers of rain and lightning now and then. It animates at `WEATHER_FPS` (30) and skips frames while a dialog is open; the map canvas still redraws only on change. With reduced motion it draws one still frame without lightning. Everything is a function of time, so frames agree (`lightningAt`). With `?view=tilt` the map also turns colder and darker, trees and grass lean, and the water is choppier. Weather has no effect on play yet.
+
 ## Persistence
 - Prefer IndexedDB if saved state grows; localStorage is acceptable for small initial saves if schema/versioning and error handling are included.
 - Use versioned save data. Check data on load and handle malformed saves without deleting them automatically.

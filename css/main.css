@@ -44,6 +44,16 @@ html, body {
   display: block;
 }
 
+/* `?weather=storm` (prototype): drawn over the map; taps go through to it. */
+.weather-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
 /* HUD overlays. The containers ignore pointer events so taps reach the
    canvas; only the controls themselves are interactive. */
 .hud-top {
