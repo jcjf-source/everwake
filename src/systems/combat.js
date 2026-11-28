@@ -12,7 +12,7 @@
  *  - a boar's charge adds CHARGE_BONUS;
  *  - the player's attack and defense are their base stats plus what is worn.
  *
- * Health: at 0 the player is defeated (in a battle, or by hunger at camp).
+ * Health: at 0 the player is defeated (in a battle, or by the land past Breaking, W06).
  * `defeat` carries them back to the sanctuary with health restored; enemies
  * hunting them lose them and head home; the expedition ends and the pack is
  * lost (systems/expedition.js). Ending a turn on sanctuary ground (the ward)
@@ -50,18 +50,18 @@ const copy = (h) => ({ q: h.q, r: h.r });
 /**
  * Defeat: the player is carried back to the sanctuary with health restored,
  * and every enemy hunting them loses them and heads home. `by` is the blow
- * that felled them (`{ id, enemy }`), if known; with none, `hunger` marks a
- * defeat by hunger (G05: the event gets `hunger: true`, the report's cause
- * is 'hunger').
+ * that felled them (`{ id, enemy }`), if known; with none, `wake` marks a
+ * defeat by the Wake (W06: travel past Breaking took the last of their
+ * health; the event gets `wake: true`, the report's cause is 'wake').
  */
-export function defeat(game, by = null, { hunger = false } = {}) {
+export function defeat(game, by = null, { wake = false } = {}) {
   const p = game.player;
   const at = copy(p.position);
   p.position = copy(game.world.sanctuary);
   p.health = p.maxHealth;
   for (const e of game.enemies?.list ?? []) if (e.health > 0 && e.mode === 'hunting') e.mode = 'returning';
   const event = { type: 'defeated', at, id: by ? by.id : null, enemy: by ? by.enemy : null };
-  if (!by && hunger) event.hunger = true;
+  if (!by && wake) event.wake = true;
   return event;
 }
 
@@ -75,9 +75,9 @@ export function createConditionReaction() {
   return function condition(game, { events = [] } = {}) {
     const p = game.player;
     if (p.health <= 0) {
-      // A supper missed with the last of your health (G05) is a defeat by hunger.
-      const hunger = events.some((e) => e.type === 'supper' && e.damage > 0);
-      return { events: [defeat(game, null, { hunger })], interrupt: { reason: 'defeat' } };
+      // A step past Breaking that took the last of your health (W06) is a defeat by the Wake.
+      const wake = events.some((e) => e.type === 'wakeHurt');
+      return { events: [defeat(game, null, { wake })], interrupt: { reason: 'defeat' } };
     }
     if (p.health < p.maxHealth && inSanctuaryWard(game.world, p.position)) {
       const amount = Math.min(SANCTUARY_RECOVERY, p.maxHealth - p.health);

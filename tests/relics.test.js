@@ -18,13 +18,12 @@ import { createGame, createTurnSystem, setOut } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { createBattle, restoreBattle } from '../src/systems/battle.js';
 import { createWorld } from '../src/world/world.js';
-import { restoreGame } from '../src/systems/persistence.js';
+import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { countOf } from '../src/systems/inventory.js';
 import { pickView, choiceText } from '../src/ui/eventText.js';
 import { relicRows, describeRelicEvent, describeRelic } from '../src/ui/relicText.js';
 import { describeEvents } from '../src/ui/clockText.js';
 import { asciiGame } from './helpers/asciiMap.js';
-import { saveGame } from './helpers/stamina.js';
 import { winBattle, fleeBattle, loseBattle, battleAct } from './helpers/battle.js';
 import { hashInts } from '../src/core/rng.js';
 
@@ -273,7 +272,7 @@ test('saves: relics and known relics round-trip; impossible ones are refused; fo
   gainRelic(game, 'weepingStone');
   gainRelic(game, 'thornknot');
   noteRule(game, 'noFlee');
-  const base = JSON.stringify(saveGame(game, { savedAt: 'x' }));
+  const base = JSON.stringify(serializeGame(game, { savedAt: 'x' }));
   const back = restoreGame(JSON.parse(base), opts);
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.game.player.relics, game.player.relics);

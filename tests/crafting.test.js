@@ -5,7 +5,6 @@
  * expedition's report, saves, and the Prepare list's text.
  */
 import { test } from 'node:test';
-import { saveGame } from './helpers/stamina.js';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/world/world.js';
 import { BATTLE_CARDS, CHARGED_CARD_IDS } from '../src/data/battleCards.js';
@@ -15,7 +14,7 @@ import { addItem, countOf } from '../src/systems/inventory.js';
 import { addCard, pouchList } from '../src/systems/pouch.js';
 import { POUCH } from '../src/data/expeditionTuning.js';
 import { checkCraft, craft, craftView, craftCost, dropAtSanctuary } from '../src/systems/crafting.js';
-import { restoreGame } from '../src/systems/persistence.js';
+import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { reportRows } from '../src/ui/expeditionText.js';
 import * as CT from '../src/ui/craftText.js';
 import { describeEvent } from '../src/ui/clockText.js';
@@ -146,7 +145,7 @@ test('saves keep the cards crafted at the sanctuary; they are refused during an 
   const game = atSanctuary({ outcome: 'defeated' });
   give(game, BATTLE_CARDS.herbalSurge.craft);
   craft(game, 'herbalSurge');
-  const data = JSON.parse(JSON.stringify(saveGame(game, { savedAt: 'x' })));
+  const data = JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' })));
   const back = restoreGame(data, opts);
   assert.equal(back.ok, true, back.error);
   assert.deepEqual(back.game.progress.prepared, { herbalSurge: 1 });
@@ -163,7 +162,7 @@ test('saves keep the cards crafted at the sanctuary; they are refused during an 
   rejects((d) => { d.progress.prepared = { herbalSurge: 0 }; }, /herbalSurge must be a positive whole number/);
   const active = createGame(world);
   active.progress.prepared = { smokeBomb: 1 };
-  const r = restoreGame(JSON.parse(JSON.stringify(saveGame(active, { savedAt: 'x' }))), opts);
+  const r = restoreGame(JSON.parse(JSON.stringify(serializeGame(active, { savedAt: 'x' }))), opts);
   assert.equal(r.ok, false);
   assert.match(r.error, /during an expedition/);
 });

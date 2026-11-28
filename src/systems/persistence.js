@@ -1,10 +1,9 @@
 /**
- * The save format (Task 13, updated for stamina & fatigue in format 6, and
- * for threat, night ambushes and distance tiers in format 7):
- * the whole game as versioned, validated JSON.
+ * The save format (Task 13; format 13 replaced stamina, nights and threat
+ * with the Wake): the whole game as versioned, validated JSON.
  *
  *   {
- *     format: 'everwake-save', version: 12, savedAt: ISO time,
+ *     format: 'everwake-save', version: 13, savedAt: ISO time,
  *     world:      { seed, radius, sanctuary, versions: { terrain, resources, pois, enemies } },
  *     clock:      clock.js serializeClock
  *     memory:     mapMemory.js serialize (known and walked hexes)
@@ -13,7 +12,7 @@
  *     journal:    journal.js serialize
  *     enemies:    enemies.js serialize (position, health, mode per spawn; transient enemies, G09)
  *     player:     { position, health, maxHealth, inventory: { items, equipped }, pouch: [{ id, charges }], relics: [{ id, slotted }] }
- *     expedition: { number, status, startTurn, knownAtStart, tally, nights, threat, hungry, fatigue, stamina, dayStamina, dawnPending }
+ *     expedition: { number, status, startTurn, knownAtStart, tally, wake, wakeCarry, hurtCarry }
  *     battle:     battle.js serialize (the battle under way), or null
  *     scene:      systems/sites.js serializeScene (the site scene under way), or null
  *     progress:   { insight, upgrades, history: [report…], blueprints: [id], prepared: { card: n }, knownRelics: [id] }
@@ -22,18 +21,13 @@
  *
  * Saves from version 5 on load. Versions 1–4 (Task 13 to G07, before the
  * battle scene) are refused with a reason (G14 removed their migrations).
- * Version 5 carried the movement deck (G03–G08; it is dropped) and
- * migrates onto stamina and fatigue (`migrateExpedition`): fatigue is
- * taken as NIGHT.fatiguePerNight per night camped, the day's stamina is
- * what such a dawn grants, and stamina left is the old stride pool if it
- * held any, capped to that day, else the whole day. The tally's `stride`
- * becomes `stamina`; its `cards` and `foundCards` are dropped, and old
- * reports keep their `stride` and `cards` counts. Version 7 (G09, G10) added the pending dawn of a night ambush
- * (`dawnPending`; older saves have none), transient enemies (in the
- * enemies' own version 2), each battle enemy's strength (battle version 2)
- * and the tally's deepest tier (older saves take it from `farthest`). A
- * pending dawn needs a battle under way; between expeditions there is no
- * pending dawn and no transient enemy. Version 8 (G11) added the battle
+ * Version 5 carried the movement deck (G03–G08; it is dropped); the
+ * tally's `stride`, `cards` and `foundCards` are dropped, and old
+ * reports keep their `stride` and `cards` counts. Version 7 (G09, G10)
+ * added transient enemies (in the enemies' own version 2), each battle
+ * enemy's strength (battle version 2) and the tally's deepest tier (older
+ * saves take it from `farthest`); between expeditions there is no
+ * transient enemy. Version 8 (G11) added the battle
  * pouch (`player.pouch`; older saves load with an empty one) and the
  * charged instances of a battle under way (battle version 3). A pouch must
  * name charged cards, with charges in range, within its capacity, and a
@@ -62,14 +56,19 @@
  * one (an Ember Tooth's). Version 12 (W05) also added sighted sites (map
  * memory version 3; version 2 loads with none), and site events drawn on
  * discovery.
+ * Version 13 (W06) replaced stamina, fatigue, hunger, nights, threat and
+ * the pending dawn of a night ambush with the Wake (`wake`, `wakeCarry`,
+ * `hurtCarry`; systems/wake.js) and the tally's `stamina` and
+ * `ambushes` with `peakWake`; old reports keep theirs. An older save
+ * (`toWake`) has no Wake to convert: an expedition under way in it is
+ * ended on load as a return (the pack is kept; a battle or a scene under
+ * way is dropped, the site stays spent), and its report is filed. Endurance
+ * was cut, so levels of it are refunded as insight (`withoutEndurance`).
  *
- * Cross-checks (G14): stamina ≤ `dayStamina` ≤ the day's ceiling
- * (`maxStaminaOf`, Endurance included) and `dayStamina` ≥ MIN_DAY_STAMINA;
- * the pouch fits its capacity (Bandolier included); between expeditions
- * there is no battle, no pending dawn, no transient enemy, and threat and
- * fatigue are 0 (saves from before version 10 are settled on load, because
- * older endings left fatigue, and before G09 threat, as they were); walked
- * ground is known ground (world/mapMemory.js).
+ * Cross-checks: the Wake is whole numbers, its carries within range, and no
+ * higher than the tally's peak; the pouch fits its capacity (Bandolier
+ * included); between expeditions there is no battle, no transient enemy,
+ * and the Wake is 0; walked ground is known ground (world/mapMemory.js).
  *
  * The world itself is not saved: it is regenerated from the seed, and the
  * save records which generator versions made it (and where its sanctuary
@@ -88,8 +87,8 @@ import { createWorld } from '../world/world.js';
 import { normalizeSeed } from '../world/seed.js';
 import { hexEquals } from '../world/hex.js';
 import { serializeClock, restoreClock } from '../core/clock.js';
-import { dayClockOf, dawnStamina } from './night.js';
-import { BASE_STAMINA, MIN_DAY_STAMINA, NIGHT, POUCH } from '../data/expeditionTuning.js';
+import { POUCH, WAKE } from '../data/expeditionTuning.js';
+import { EIGHTHS } from './wake.js';
 import { restoreMapMemory, SIGHT_RADIUS } from '../world/mapMemory.js';
 import { restoreWorldChanges } from '../world/worldChanges.js';
 import { restoreJournal } from './journal.js';
@@ -99,7 +98,7 @@ import { createInventory } from './inventory.js';
 import { ITEM_IDS, SLOTS, slotOf } from '../data/items.js';
 import { ENEMY_TYPE_IDS } from '../data/enemies.js';
 import { UPGRADE_IDS, maxLevel, effectAt, upgradeEffects } from '../data/upgrades.js';
-import { sightRadiusOf } from './expedition.js';
+import { sightRadiusOf, finishExpedition } from './expedition.js';
 import { LOG_LIMIT } from '../core/game.js';
 import { restoreBattle } from './battle.js';
 import { battleFitProblem } from './battleFlow.js';
@@ -113,7 +112,7 @@ import { EVENTS } from '../data/events.js';
 import { relicsProblem, knownRelicsProblem } from './relics.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 /** The oldest save format that still loads (G14 removed the migrations for 1–4). */
 export const OLDEST_SAVE_VERSION = 5;
@@ -213,9 +212,10 @@ function packProblem(inv, name) {
 }
 
 const CARD_TALLY_BUNDLES = ['cardsFound', 'cardsLeft', 'crafted', 'cardsUsed'];
-const TALLY_COUNTS = ['steps', 'farthest', 'places', 'explored', 'stamina', 'battlesWon', 'battlesFled', 'deepest', 'ambushes'];
-const REPORT_COUNTS_SINCE_G03 = ['stride', 'cards', 'stamina', 'nights', 'battlesWon', 'battlesFled', 'ambushes'];
-const OTHER_CAUSES = ['hunger'];
+const TALLY_COUNTS = ['steps', 'farthest', 'places', 'explored', 'peakWake', 'battlesWon', 'battlesFled', 'deepest'];
+const REPORT_COUNTS_SINCE_G03 = ['stride', 'cards', 'stamina', 'nights', 'battlesWon', 'battlesFled', 'ambushes', 'peakWake'];
+/** Causes other than an enemy: hunger (G05 to W05), the Wake (W06). */
+const OTHER_CAUSES = ['hunger', 'wake'];
 const REPORT_COUNTS = ['startTurn', 'endTurn', 'turns', 'steps', 'farthest', 'mapped', 'places', 'explored'];
 const INSIGHT_PARTS = ['mapping', 'places', 'explored', 'enemies', 'total'];
 
@@ -292,7 +292,7 @@ function progressProblem(p, turn) {
   return null;
 }
 
-function expeditionProblem(x, { turn, known, history, maxStamina }) {
+function expeditionProblem(x, { turn, known, history }) {
   if (!isPlain(x)) return 'expedition must be an object';
   if (!isInt(x.number, 1)) return 'expedition number must be at least 1';
   if (x.status !== 'active' && x.status !== 'ended') return `unknown expedition status ${x.status}`;
@@ -300,17 +300,13 @@ function expeditionProblem(x, { turn, known, history, maxStamina }) {
   if (!isInt(x.knownAtStart, 0, known)) return 'expedition start map count is impossible';
   const finished = x.status === 'ended' ? x.number : x.number - 1;
   if (history.length !== finished) return `expedition ${x.number} does not match ${history.length} reports`;
-  if (!isInt(x.nights) || !isInt(x.threat)) return 'expedition nights and threat must be whole numbers';
-  if (typeof x.hungry !== 'boolean') return 'expedition hungry must be true or false';
-  if (!isInt(x.fatigue)) return 'expedition fatigue must be a whole number';
-  if (!isInt(x.dayStamina, MIN_DAY_STAMINA, maxStamina)) return `expedition dayStamina must be between ${MIN_DAY_STAMINA} and ${maxStamina}`;
-  if (!isInt(x.stamina, 0, x.dayStamina)) return 'expedition stamina must be a whole number, at most the day\'s';
-  if (x.dawnPending !== null && !(isPlain(x.dawnPending) && typeof x.dawnPending.rest === 'boolean' && Object.keys(x.dawnPending).length === 1)) {
-    return 'expedition dawnPending must be null or { rest }';
-  }
-  if (x.dawnPending && x.status !== 'active') return 'a dawn is pending between expeditions';
-  if (x.status === 'ended' && (x.threat !== 0 || x.fatigue !== 0)) return 'threat and fatigue must be 0 between expeditions';
-  return tallyProblem(x.tally, 'expedition tally');
+  if (!isInt(x.wake)) return 'expedition Wake must be a whole number';
+  if (!isInt(x.wakeCarry, 0, EIGHTHS - 1) || !isInt(x.hurtCarry, 0, WAKE.hurtCost - 1)) return 'expedition Wake carries are out of range';
+  if (x.status === 'ended' && (x.wake !== 0 || x.wakeCarry !== 0 || x.hurtCarry !== 0)) return 'the Wake must be 0 between expeditions';
+  const tally = tallyProblem(x.tally, 'expedition tally');
+  if (tally) return tally;
+  if (x.wake > x.tally.peakWake) return 'expedition Wake is above its peak';
+  return null;
 }
 
 function playerProblem(p, world, version, pouchCapacity) {
@@ -364,51 +360,57 @@ function changesProblem(saved, world, memory) {
   return null;
 }
 
-/** Migrate version 5–6 expedition fields onto stamina & fatigue (v5), the pending dawn and the deepest tier (v7). */
+/** Migrate version 5–6 tallies: the movement deck's counts go (v5) and the deepest tier comes from the farthest point (v7). */
 function migrateExpedition(raw, data) {
-  if (!isPlain(raw)) return raw;
-  const ex = { ...raw };
-  if (isPlain(ex.tally)) {
-    const t = { ...ex.tally };
-    if (data.version < 6 && !('stamina' in t)) t.stamina = isInt(t.stride) ? t.stride : 0;
-    delete t.stride;
-    delete t.cards;
-    delete t.foundCards;
-    if (data.version < 7 && !('deepest' in t)) t.deepest = isInt(t.farthest) ? tierIndexAt(t.farthest) : 0;
-    ex.tally = t;
-  }
-  if (data.version < 7 && !('dawnPending' in ex)) ex.dawnPending = null;
-  if (data.version < 6) {
-    const nights = isInt(ex.nights) ? ex.nights : 0;
-    const fatigue = isInt(ex.fatigue) ? ex.fatigue : nights * NIGHT.fatiguePerNight;
-    const dayStamina = dawnStamina(fatigue, ex.hungry === true, false);
-    let stamina = dayStamina;
-    if (isPlain(data.deck) && Array.isArray(data.deck.pool)) {
-      const poolSum = data.deck.pool.reduce((s, entry) => s + (Array.isArray(entry) && isInt(entry[1], 1) ? entry[1] : 0), 0);
-      if (poolSum > 0) stamina = Math.min(poolSum, dayStamina); // G14: never more than the day
-    }
-    ex.fatigue = fatigue;
-    ex.dayStamina = dayStamina;
-    ex.stamina = stamina;
-  }
-  return ex;
+  if (!isPlain(raw) || !isPlain(raw.tally)) return raw;
+  const t = { ...raw.tally };
+  delete t.stride;
+  delete t.cards;
+  delete t.foundCards;
+  if (data.version < 7 && !('deepest' in t)) t.deepest = isInt(t.farthest) ? tierIndexAt(t.farthest) : 0;
+  return { ...raw, tally: t };
 }
 
 /**
  * Saves before version 9 (G12, G13): the tally gains its charged-card
- * parts, empty; before version 10 (G14) its ambushes and charges used,
- * none. An ended expedition from before version 10 is settled as endings
- * now leave it: no threat, fatigue or hunger.
+ * parts, empty; before version 10 (G14) its charges used, none.
  */
 function withCardTally(ex, data) {
-  if (data.version >= 10 || !isPlain(ex)) return ex;
-  const out = { ...ex };
+  if (data.version >= 10 || !isPlain(ex) || !isPlain(ex.tally)) return ex;
+  const t = data.version < 9 ? { cardsFound: {}, cardsLeft: {}, crafted: {}, blueprints: [], ...ex.tally } : { ...ex.tally };
+  return { ...ex, tally: { cardsUsed: {}, ...t } };
+}
+
+const OLD_CLOCK_FIELDS = ['nights', 'threat', 'hungry', 'fatigue', 'stamina', 'dayStamina', 'dawnPending'];
+
+/**
+ * Saves before version 13 (W06): the day clock and threat go, and the
+ * Wake comes in at 0 (its peak too); the tally's stamina and ambushes go.
+ * `endOnLoad`: the expedition was under way, so it ends as a return once
+ * the game is built (restore).
+ */
+function toWake(ex, data) {
+  if (data.version >= 13 || !isPlain(ex)) return { expedition: ex, endOnLoad: false };
+  const out = { ...ex, wake: 0, wakeCarry: 0, hurtCarry: 0 };
+  for (const k of OLD_CLOCK_FIELDS) delete out[k];
   if (isPlain(ex.tally)) {
-    const t = data.version < 9 ? { cardsFound: {}, cardsLeft: {}, crafted: {}, blueprints: [], ...ex.tally } : { ...ex.tally };
-    out.tally = { ambushes: 0, cardsUsed: {}, ...t };
+    const t = { ...ex.tally, peakWake: 0 };
+    delete t.stamina;
+    delete t.ambushes;
+    out.tally = t;
   }
-  if (ex.status === 'ended') Object.assign(out, { threat: 0, fatigue: 0, hungry: false });
-  return out;
+  return { expedition: out, endOnLoad: ex.status === 'active' };
+}
+
+/** Saves before version 13 (W06): Endurance levels are gone, and the insight they cost comes back. */
+function withoutEndurance(progress, data) {
+  if (data.version >= 13 || !isPlain(progress) || !isPlain(progress.upgrades) || !Object.hasOwn(progress.upgrades, 'endurance')) return progress;
+  const ENDURANCE_COSTS = [30, 60, 100]; // its costs before W06 (data/upgrades.js)
+  const level = progress.upgrades.endurance;
+  const upgrades = { ...progress.upgrades };
+  delete upgrades.endurance;
+  const refund = isInt(level, 1, ENDURANCE_COSTS.length) ? ENDURANCE_COSTS.slice(0, level).reduce((a, b) => a + b, 0) : 0;
+  return { ...progress, upgrades, insight: isInt(progress.insight) ? progress.insight + refund : progress.insight };
 }
 
 /** Saves before version 12 (W04): no relics known. */
@@ -463,9 +465,9 @@ function restore(data, radius, makeWorld) {
   const enemies = restoreEnemies(data.enemies, world.enemySpawns ?? [], world);
   if (!enemies.ok) return fail(enemies.error);
 
-  const expedition = withCardTally(data.version < 7 ? migrateExpedition(data.expedition, data) : data.expedition, data);
+  const { expedition, endOnLoad } = toWake(withCardTally(data.version < 7 ? migrateExpedition(data.expedition, data) : data.expedition, data), data);
   // Version 5 reports may carry the movement deck's `foundCards`: dropped.
-  const progress = withKnownRelics(withBlueprints(isPlain(data.progress) && Array.isArray(data.progress.history) && data.version < 6
+  const progress = withoutEndurance(withKnownRelics(withBlueprints(isPlain(data.progress) && Array.isArray(data.progress.history) && data.version < 6
     ? {
         ...data.progress,
         history: data.progress.history.map((r) => {
@@ -475,14 +477,14 @@ function restore(data, radius, makeWorld) {
           return copy;
         }),
       }
-    : data.progress, data), data);
+    : data.progress, data), data), data);
 
   const progressIssue = progressProblem(progress, turn);
   if (progressIssue) return fail(progressIssue);
-  // G14: the ceilings the upgrades owned allow (systems/stamina.js maxStaminaOf, systems/pouch.js pouchCapacityOf).
+  // G14: the pouch's ceiling the upgrades owned allow (systems/pouch.js pouchCapacityOf).
   const effects = upgradeEffects(progress.upgrades);
   const problem = playerProblem(data.player, world, data.version, POUCH.capacity + effects.pouch)
-    ?? expeditionProblem(expedition, { turn, known: memory.memory.knownCount, history: progress.history, maxStamina: BASE_STAMINA + effects.stamina })
+    ?? expeditionProblem(expedition, { turn, known: memory.memory.knownCount, history: progress.history })
     ?? logProblem(data.log);
   if (problem) return fail(problem);
 
@@ -506,17 +508,17 @@ function restore(data, radius, makeWorld) {
   let battle = null;
   let strength = true;
   if (!('battle' in data)) return fail('the save does not say whether a battle is under way');
-  if (data.battle !== null) {
+  // W06: an expedition ended on load drops the battle it was in (its enemies' strength came from threat).
+  if (data.battle !== null && !endOnLoad) {
     const restored = restoreBattle(data.battle, world.seedNumber >>> 0);
     if (!restored.ok) return fail(restored.error);
     battle = restored.battle;
     strength = data.battle.version !== 1; // a battle saved before enemies carried their own strength
   }
-  if (expedition.dawnPending && !battle) return fail('a dawn is pending but no battle is under way');
   if (battle && expedition.status !== 'active') return fail('a battle is under way between expeditions');
   if (expedition.status === 'active' && Object.keys(progress.prepared).length > 0) return fail('cards crafted at the sanctuary are saved during an expedition');
   if (data.version >= 11 && !('scene' in data)) return fail('the save does not say whether a scene is under way');
-  const scene = data.version >= 11 ? data.scene : null;
+  const scene = data.version >= 11 && !endOnLoad ? data.scene : null;
   if (changes.changes.siteEvents().some((e) => e.expedition > expedition.number)) return fail('a site event is recorded on an expedition still to come');
 
   const inv = data.player.inventory;
@@ -542,22 +544,25 @@ function restore(data, radius, makeWorld) {
   const sceneIssue = sceneProblem(scene, game);
   if (sceneIssue) return fail(sceneIssue);
   game.scene = scene === null ? null : clone(scene);
-  game.memory.showSight(player.position, Math.min(data.sight, MAX_SIGHT));
+  if (endOnLoad) {
+    // W06: the expedition under way when the Wake came in ends as a return; the player is home.
+    finishExpedition(game, { type: 'returned', number: expedition.number });
+    game.player.position = copyHex(world.sanctuary);
+  }
+  game.memory.showSight(game.player.position, Math.min(data.sight, MAX_SIGHT));
   return { ok: true, game, savedAt: typeof data.savedAt === 'string' ? data.savedAt : null };
 }
 
 /**
  * What a save holds, for the start and confirm dialogs:
- * `{ seed, expedition, status, day, part, turn, insight, upgrades, mapped, total, places }`.
+ * `{ seed, expedition, status, wake, turn, insight, upgrades, mapped, total, places }`.
  */
 export function gameSummary(game) {
-  const t = dayClockOf(game);
   return {
     seed: game.world.seed,
     expedition: game.expedition.number,
     status: game.expedition.status,
-    day: t.day,
-    part: t.part,
+    wake: game.expedition.status === 'active' ? game.expedition.wake : 0,
     turn: game.clock.turn,
     insight: game.progress.insight,
     upgrades: Object.values(game.progress.upgrades).reduce((a, b) => a + b, 0),

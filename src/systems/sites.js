@@ -38,8 +38,11 @@
  *    outcome's remaining effects apply;
  *  - `relic` (W04): that relic, carried, and slotted if a slot is free
  *    (nothing if it is carried already);
- *  - `items`, `heal` (up to full health), `damage` (at 0 health the player
- *    is defeated, as in a battle, and the scene ends);
+ *  - `items` (doubled at Breaking, W06: systems/bands.js bandItems; what
+ *    an option costs is not), `heal` (up to full health), `damage` (at 0
+ *    health the player is defeated, as in a battle, and the scene ends);
+ *  - `wake` (W06): raises the Wake by that much, or lowers it
+ *    (systems/wake.js raiseWake; a `wake` event, source 'event');
  *  - `card` (into the pouch, or left behind when it is full), `blueprint`;
  *  - `reveal`: maps the land around the site; places in it are discovered;
  *  - `spawn`: a hunting enemy appears beside the site (it engages on your
@@ -49,9 +52,9 @@
  *    battle is won, the outcome's remaining effects apply (`continueScene`).
  *    Fled or lost, the scene ends with them unclaimed;
  *  - `chain`: the scene goes on to a follow-up event at the same site.
- * Without a chain, a battle or a pick, the scene ends. The Wake, leads,
- * lore and anomalies (W06–W12) don't exist yet: an event using them is
- * refused by `unappliedEffects` (a test keeps EVENTS free of them).
+ * Without a chain, a battle or a pick, the scene ends. Leads, lore and
+ * anomalies (W11–W12) don't exist yet: an event using them is refused by
+ * `unappliedEffects` (a test keeps EVENTS free of them).
  *
  * Simulation only (no DOM).
  */
@@ -70,12 +73,14 @@ import { isChargedCard } from '../data/battleCards.js';
 import { findCard } from './pouch.js';
 import { pickBlueprint, learnBlueprint } from './blueprints.js';
 import { discoverIn } from './pois.js';
-import { freeNeighbour, addTransient } from './dawn.js';
+import { freeNeighbour, addTransient } from './spawns.js';
+import { bandItems } from './bands.js';
+import { raiseWake } from './wake.js';
 import { startBattle } from './battleFlow.js';
 import { defeat } from './combat.js';
 
 /** The effects this task applies in the game. */
-export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'card', 'blueprint', 'relic', 'reveal', 'spawn', 'battle', 'chain']);
+export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'card', 'blueprint', 'relic', 'reveal', 'spawn', 'battle', 'chain']);
 
 const SALT = 0x5c3e7e01;
 const copy = (h) => ({ q: h.q, r: h.r });
@@ -303,11 +308,22 @@ function applyEffects(game, effects, from, ref, head) {
         break;
       }
       case 'items': {
+        const given = {};
         for (const [id, n] of Object.entries(v)) {
-          if (n > 0) gain({ [id]: n });
+          if (n > 0) given[id] = n;
           else removeItem(p.inventory, id, -n);
         }
-        head.applied.push({ kind, items: { ...v } });
+        // W06: at Breaking, what a site gives is doubled.
+        const more = bandItems(game, given);
+        for (const [id, n] of Object.entries(more)) gain({ [id]: n });
+        const items = { ...v, ...more };
+        head.applied.push({ kind, items });
+        break;
+      }
+      case 'wake': {
+        const before = game.expedition.wake;
+        events.push(...raiseWake(game, v, 'event'));
+        head.applied.push({ kind, amount: game.expedition.wake - before });
         break;
       }
       case 'heal': {

@@ -1,67 +1,62 @@
 /**
- * Expedition stamina, night and threat tuning. Every tuning number for
- * daily stamina, action costs, the nightly tick and threat lives here so
- * playtest passes change them in one place. G15 tuned them with the
- * expedition simulation (`npm run sim`, tools/sim/); the values and the
- * reasons for them are in docs/TECHNICAL.md, "Simulation and tuning pass".
+ * Expedition tuning: the Wake (W06, docs/EXPLORATION_REWORK.md §5), distance
+ * tiers, the battle pouch and blueprints. Every tuning number lives here so
+ * playtest passes change them in one place. The Wake values are the design
+ * drafts; W14 tunes them with the expedition simulation (`npm run sim`).
  */
 
-/** Base daily stamina at the start of an expedition (Day 1). */
-export const BASE_STAMINA = 28;
-
-/** Minimum stamina granted at dawn, even when heavily fatigued or hungry. */
-export const MIN_DAY_STAMINA = 8;
-
-/** Stamina costs of actions other than steps. */
-export const ACTION_COSTS = Object.freeze({ gather: 3, interact: 3 });
-
-/** A step onto ground never walked costs terrain cost × this. */
-export const NEW_GROUND_MULTIPLIER = 2;
-
-/** The nightly tick. */
-export const NIGHT = Object.freeze({
-  /** Food units eaten at supper (`food`, then `rations`). */
-  supperFood: 1,
-  /** Health lost when there is nothing to eat. */
-  hungerDamage: 2,
-  /** Stamina reduction at the next dawn when Hungry. */
-  hungryStaminaPenalty: 4,
-  /** Fatigue added each night (reduces next-day max stamina). */
-  fatiguePerNight: 4,
-  /** Threat added each night. */
-  threatPerNight: 1,
-  /** Rest at camp: food it costs, dawn stamina penalty, fatigue cleared. */
-  restFood: 2,
-  restStaminaPenalty: 0,
-  restFatigueCleared: 4,
+/**
+ * The Wake (W06): the one clock of an expedition. It only rises while you
+ * are out and is 0 again when you extract (systems/wake.js).
+ */
+export const WAKE = Object.freeze({
+  /** Travel: +1 Wake per this much move-cost onto ground never walked… */
+  newGroundCost: 4,
+  /** …and per this much onto walked ground (tracked in eighths, so short hops count). */
+  walkedCost: 8,
+  /** Searching, opening or reading a site (the interact that opens its scene or its finds). */
+  site: 3,
+  /** A battle won, and a battle fled. */
+  battleWon: 2,
+  battleFled: 4,
+  /** A Gather (none with Scavenger, data/upgrades.js). */
+  gather: 1,
+  /** Past Breaking, travel costs 1 health per this much move-cost… */
+  hurtCost: 4,
+  /** …and 1 more per this much Wake above Breaking (systems/wake.js hurtRate). */
+  hurtStep: 10,
 });
 
-/** Threat levels and night ambushes (G09, docs/EXPEDITION_REWORK.md §2; G15: kept as drafted). */
-export const THREAT = Object.freeze({
-  /** Threat 1+: enemies notice you from this many hexes further (capped at sight). */
+/**
+ * The Wake bands (W06, §5.2), lowest first; `from` is the first Wake in the
+ * band. What each does to the wild is in systems/bands.js.
+ */
+export const WAKE_BANDS = Object.freeze([
+  Object.freeze({ id: 'quiet', name: 'Quiet', from: 0 }),
+  Object.freeze({ id: 'stirring', name: 'Stirring', from: 25 }),
+  Object.freeze({ id: 'restless', name: 'Restless', from: 50 }),
+  Object.freeze({ id: 'surging', name: 'Surging', from: 75 }),
+  Object.freeze({ id: 'breaking', name: 'Breaking', from: 100 }),
+]);
+
+/** What the bands do (systems/bands.js; built on G09's threat table). */
+export const BAND_EFFECTS = Object.freeze({
+  /** Stirring+: enemies notice you from this many hexes further (capped at sight). */
   detectBonus: 1,
-  /** Threat at which extra spawns appear each dawn beyond sight, and how many. */
-  extraSpawnsFrom: 2,
-  extraSpawnsPerDawn: 1,
-  /** Threat at which wolves spawn in pairs and boars charge from further. */
-  packsFrom: 3,
+  /** Restless+: extra spawns beyond sight after each site, and how many. */
+  spawnsPerSite: 1,
+  /** Restless+: wolves come in pairs, boars charge this many hexes further. */
   boarChargeBonus: 1,
-  /** Threat at which skeletons may leave their ruins. */
-  skeletonsRoamFrom: 4,
-  /** Above this threat, enemies get +1 damage per level. */
-  damageAbove: 4,
+  /** Surging+: every enemy deals this much more damage. */
+  damage: 1,
   /** Extra spawns appear this many hexes beyond your sight, at most (at least 1 beyond). */
   spawnBeyondSight: 4,
   /** Hexes sampled for each extra spawn (none placed if every one is unsuitable). */
   spawnTries: 12,
-  /** At threat skeletonsRoamFrom+, a skeleton keeps watch beside any ruin within this many hexes of its home. */
+  /** Restless+: a skeleton keeps watch beside any ruin within this many hexes of its home. */
   skeletonRoamRange: 10,
-  /** Night ambush chance by camp site (sanctuary, woods, open ground, beside ruins or caves). */
-  ambushChance: Object.freeze({ none: 0, low: 0.1, normal: 0.2, high: 0.35 }),
-  /** Added to the ambush chance per threat level (not on sanctuary ground). */
-  ambushPerThreat: 0.05,
-  /** The ambush chance never goes above this. */
-  ambushMax: 0.9,
+  /** Breaking: `items` from site scenes and finds are multiplied by this. */
+  breakingRewards: 2,
 });
 
 /**

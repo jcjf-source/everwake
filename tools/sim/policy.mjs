@@ -1,8 +1,8 @@
 /**
  * The simulated player's choices (G15): where to go, when to turn for home,
- * when and how to camp, how to fight, and what to buy and craft between
+ * when to head home, how to fight, and what to buy and craft between
  * expeditions. Every choice is made from the game's own state and readouts
- * (homeEstimate, campPreview, battle.options, craftView, upgradeView), and
+ * (homeEstimate, battle.options, craftView, upgradeView), and
  * every action goes through the real turn pipeline, so the sim plays the
  * game as it is. Deterministic: no randomness of its own.
  */
@@ -11,9 +11,7 @@ import { TERRAIN } from '../../src/data/terrain.js';
 import { battleCardDef, BASIC_STRIKE, isChargedCard } from '../../src/data/battleCards.js';
 import { ITEMS } from '../../src/data/items.js';
 import { planRoute } from '../../src/systems/movement.js';
-import { homeEstimate, planningCost, stepStamina, staminaCost } from '../../src/systems/stamina.js';
-import { CAMP_RISK, campPreview, checkNightfall, foodCount } from '../../src/systems/night.js';
-import { ambushChance } from '../../src/systems/threat.js';
+import { homeEstimate, planningCost, stepEighths } from '../../src/systems/wake.js';
 import { gatherOptions } from '../../src/systems/gathering.js';
 import { interactOptions } from '../../src/systems/pois.js';
 import { inSanctuaryWard } from '../../src/systems/enemies.js';
@@ -26,28 +24,26 @@ import { sceneEvent, scenePick } from '../../src/systems/sites.js';
 import { optionsOf, eventContextOf } from '../../src/systems/events.js';
 
 /**
- * The strategies (docs/gameplay/G15-playtest-tuning.md):
- *  - `turnBack`: head home once the Home estimate is above this share of the
- *    stamina the next dawn would bring;
+ * The strategies (W06: the Wake in place of G15's stamina and nights; W14
+ * tunes them against docs/EXPLORATION_REWORK.md §14):
+ *  - `turnAt`: head home once the Wake on reaching home (the Home
+ *    estimate's `wakeAfter`) would be this or more;
  *  - `homeHealth`: head home below this share of health;
+ *  - `harmShare`: past Breaking, head home once the way home would cost
+ *    this share of the health left;
  *  - `rush`: frontier targets are scored by distance from home, and the
- *    stamina rule only applies once the Deep Frontier has been reached;
- *  - `rest`: rest at camp when the food allows;
- *  - `hungryHome`: head home when out of food after a night;
- *  - `ambushHome`: head home once tonight's ambush chance for a camp in
- *    the open (the threat's part of the camp screen's figure) reaches this, so a player near home does not linger
- *    night after night on the stamina floor while threat climbs (null: never).
+ *    Wake rule only applies once the Deep Frontier has been reached.
  */
 export const STRATEGIES = Object.freeze({
-  cautious: Object.freeze({ id: 'cautious', turnBack: 0.6, homeHealth: 0.5, rush: false, rest: true, hungryHome: true, ambushHome: 0.4 }),
-  greedy: Object.freeze({ id: 'greedy', turnBack: 0.9, homeHealth: 0.3, rush: false, rest: false, hungryHome: false, ambushHome: null }),
-  rusher: Object.freeze({ id: 'rusher', turnBack: 0.9, homeHealth: 0.3, rush: true, rest: false, hungryHome: false, ambushHome: null }),
+  cautious: Object.freeze({ id: 'cautious', turnAt: 60, homeHealth: 0.5, harmShare: 0.2, rush: false }),
+  greedy: Object.freeze({ id: 'greedy', turnAt: 100, homeHealth: 0.3, harmShare: 0.5, rush: false }),
+  rusher: Object.freeze({ id: 'rusher', turnAt: 110, homeHealth: 0.3, harmShare: 0.5, rush: true }),
 });
 
 /** Materials worth gathering up to this many (for crafting and healing). */
 const WANT = Object.freeze({ food: 6, herbs: 6, wood: 5, stone: 5 });
 /** Upgrades the sim buys, cheapest next level first among these. */
-const BUY = Object.freeze(['endurance', 'survivor', 'bandolier', 'scavenger']);
+const BUY = Object.freeze(['survivor', 'bandolier', 'scavenger']);
 
 // ---------------------------------------------------------------- the map
 
@@ -80,7 +76,7 @@ function heap() {
   };
 }
 
-/** Stamina-cheapest costs from the player to every reachable known hex (enemy hexes avoided). */
+/** Wake-cheapest costs (in eighths) from the player to every reachable known hex (enemy hexes avoided). */
 function costsFrom(game) {
   const { world, memory } = game;
   const ctx = { world, isWalked: memory.isWalked };
@@ -94,7 +90,7 @@ function costsFrom(game) {
     for (let i = 0; i < DIRECTIONS.length; i++) {
       const n = hexNeighbor(h, i);
       if (!memory.isKnown(n) || game.enemies.at(n)) continue;
-      const step = stepStamina(ctx, n);
+      const step = stepEighths(ctx, n);
       if (!Number.isFinite(step)) continue;
       const c = cost + Math.max(step, 0.5);
       const k = hexKey(n);
@@ -138,7 +134,7 @@ function pickTarget(game, strategy) {
   return best?.h ?? null;
 }
 
-/** The route to `to` the game itself would plan (by stamina, around enemies). */
+/** The route to `to` the game itself would plan (by the Wake, around enemies). */
 function routeTo(game, to) {
   const avoid = (h) => !!game.enemies.at(h);
   return planRoute(game.world, game.player.position, to, { knows: game.memory.isKnown, avoid, stepCost: planningCost(game) });
@@ -148,43 +144,31 @@ function routeTo(game, to) {
 
 /**
  * The world-map player for one expedition. `next(game)` gives the next
- * action (or `{ type: 'camp', rest }`); `note(result)` tells it what happened.
+ * action; `note(result)` tells it what happened.
  */
 export function createExplorer(strategy) {
   let mode = 'explore';
   let target = null;
   let path = [];
-  let turnedAt = null; // { night, reason } when it headed home
+  let turnedAt = null; // { wake, reason } when it headed home
   let failures = 0;
 
   function headHome(game, reason) {
     if (mode === 'home') return;
     mode = 'home';
-    turnedAt = { night: game.expedition.nights, reason };
+    turnedAt = { wake: game.expedition.wake, reason };
     path = [];
   }
 
   function shouldTurn(game) {
     const p = game.player;
     if (p.health < strategy.homeHealth * p.maxHealth) return 'health';
-    if (strategy.hungryHome && foodCount(p.inventory) === 0 && game.expedition.nights > 0) return 'food';
-    const preview = campPreview(game);
-    // The threat, not the ground underfoot: the chance a camp in the open would have tonight.
-    if (strategy.ambushHome !== null && ambushChance(CAMP_RISK.open, preview.threat.after) >= strategy.ambushHome) return 'threat';
-    if (strategy.rush && (game.expedition.tally.deepest ?? 0) < 2) return null;
     const home = homeEstimate(game);
     if (home.status !== 'ok') return null;
-    return home.stamina > strategy.turnBack * preview.stamina.plain ? 'stamina' : null;
+    if (home.health > 0 && home.health >= strategy.harmShare * p.health) return 'harm';
+    if (strategy.rush && (game.expedition.tally.deepest ?? 0) < 2) return null;
+    return home.wakeAfter >= strategy.turnAt ? 'wake' : null;
   }
-
-  function camp(game) {
-    const food = foodCount(game.player.inventory);
-    const rest = strategy.rest && game.expedition.fatigue > 0 && food >= 4;
-    path = [];
-    return { type: 'camp', rest };
-  }
-
-  const affordable = (game, action) => staminaCost(game, action) <= game.expedition.stamina;
 
   /** Gear found on the way is worn at once when it is better. */
   function better(game) {
@@ -195,14 +179,14 @@ export function createExplorer(strategy) {
     return null;
   }
 
-  /** Heal on the map from the pack (no stamina): herbs first, food only beyond tonight's supper. */
+  /** Heal on the map from the pack: herbs first, then a potion when low, then food. */
   function heal(game) {
     const p = game.player;
     if (p.health >= 0.6 * p.maxHealth) return null;
     const missing = p.maxHealth - p.health;
     if (countOf(p.inventory, 'herbs') > 0) return { type: 'use', item: 'herbs' };
     if (p.health < 0.4 * p.maxHealth && countOf(p.inventory, 'healingPotion') > 0) return { type: 'use', item: 'healingPotion' };
-    if (missing >= ITEMS.food.heal && countOf(p.inventory, 'food') > 2) return { type: 'use', item: 'food' };
+    if (missing >= ITEMS.food.heal && countOf(p.inventory, 'food') > 0) return { type: 'use', item: 'food' };
     return null;
   }
 
@@ -214,7 +198,6 @@ export function createExplorer(strategy) {
     const h = heal(game);
     if (h) return h;
     if (mode === 'home' && inSanctuaryWard(game.world, here) && game.clock.turn > x.startTurn) return { type: 'return' };
-    if (checkNightfall(game).night) return camp(game);
 
     if (mode === 'explore') {
       const why = shouldTurn(game);
@@ -223,9 +206,9 @@ export function createExplorer(strategy) {
     if (mode === 'explore') {
       // Use what is in reach first.
       const poi = interactOptions(game)[0];
-      if (poi && affordable(game, { type: 'interact', at: poi.at })) return { type: 'interact', at: poi.at };
+      if (poi) return { type: 'interact', at: poi.at };
       const node = gatherOptions(game).find((n) => wanted(game, n.node.resource));
-      if (node && affordable(game, { type: 'gather', at: node.at })) return { type: 'gather', at: node.at };
+      if (node) return { type: 'gather', at: node.at };
       if (!path.length) {
         target = pickTarget(game, strategy);
         if (!target) { headHome(game, 'explored'); return next(game); }
@@ -236,11 +219,9 @@ export function createExplorer(strategy) {
     } else if (!path.length) {
       const r = routeTo(game, game.world.sanctuary);
       path = r.status === 'ok' ? r.path : [];
-      if (!path.length) { failures += 1; return failures > 40 ? camp(game) : { type: 'wait' }; }
+      if (!path.length) { failures += 1; return { type: 'wait' }; }
     }
-    const step = { type: 'move', to: path[0] };
-    if (!affordable(game, step)) return camp(game);
-    return step;
+    return { type: 'move', to: path[0] };
   }
 
   function note(game, action, result) {

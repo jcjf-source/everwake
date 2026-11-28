@@ -11,14 +11,13 @@ import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { createWorld } from '../src/world/world.js';
 import { tierOf } from '../src/world/tiers.js';
 import { sightRadiusOf } from '../src/systems/expedition.js';
-import { restoreGame } from '../src/systems/persistence.js';
+import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { countOf } from '../src/systems/inventory.js';
 
 import * as clockText from '../src/ui/clockText.js';
 import * as eventText from '../src/ui/eventText.js';
 import * as poiText from '../src/ui/poiText.js';
 import { asciiGame } from './helpers/asciiMap.js';
-import { giveStamina, saveGame } from './helpers/stamina.js';
 import { winBattle, fleeBattle } from './helpers/battle.js';
 
 // ---------------------------------------------------------------- the ruins events
@@ -102,8 +101,8 @@ test('a heal is capped at full health; an unmet option is refused and changes no
   const { game, turns } = setup('ruinsWalledGarden');
   game.player.health = game.player.maxHealth - 2;
   enter(turns, game);
-  const r = choose(turns, game, 2); // Sit a while in the sun: heal 6
-  assert.deepEqual(r.events[0].applied, [{ kind: 'heal', amount: 2 }]);
+  const r = choose(turns, game, 2); // Sit a while in the sun: heal 6, +4 Wake
+  assert.deepEqual(r.events[0].applied, [{ kind: 'heal', amount: 2 }, { kind: 'wake', amount: 4 }]);
   assert.equal(game.player.health, game.player.maxHealth);
 
   const g = setup('ruinsDryWell');
@@ -119,11 +118,12 @@ test('taking what an option requires takes it from the pack', () => {
   game.player.inventory.items.wood = 3;
   enter(turns, game);
   const known = game.memory.knownCount;
-  const r = choose(turns, game, 1); // Shore up the gaps: −2 wood, reveal 6
+  const r = choose(turns, game, 1); // Shore up the gaps: −2 wood, +3 Wake, reveal 6
   assert.equal(r.ok, true, r.reason);
   assert.equal(countOf(game.player.inventory, 'wood'), 1);
-  assert.equal(r.events[0].applied[1].kind, 'reveal');
-  assert.equal(game.memory.knownCount - known, r.events[0].applied[1].mapped);
+  assert.deepEqual(r.events[0].applied[1], { kind: 'wake', amount: 3 });
+  assert.equal(r.events[0].applied[2].kind, 'reveal');
+  assert.equal(game.memory.knownCount - known, r.events[0].applied[2].mapped);
   assert.equal(eventText.describeApplied(r.events[0].applied[0]), 'Lost: 2 wood');
 });
 
@@ -260,11 +260,11 @@ test('events met this expedition are not drawn again while others fit; ruins sea
 const R = 40;
 const world = createWorld('everwake', R);
 const opts = { radius: R, makeWorld: () => world };
-const roundTrip = (game) => restoreGame(JSON.parse(JSON.stringify(saveGame(game, { savedAt: 'x' }))), opts);
+const roundTrip = (game) => restoreGame(JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' }))), opts);
 
 /** A real-world game standing beside an Inner Wilds ruins, with enemies near it gone. */
 function realGame() {
-  const game = giveStamina(createGame(world));
+  const game = createGame(world);
   const poi = world.pois.find((p) => p.type === 'ruins' && tierOf(world, p) === 'inner');
   const spot = hexNeighbors(poi).find((h) => world.isWalkable(h) && !game.enemies.at(h));
   for (const e of game.enemies.list) if (hexDistance(e.position, poi) <= 6) game.enemies.kill(e);
@@ -281,7 +281,7 @@ test('a scene under way is saved and resumed, and one that does not fit is refus
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.game.scene, game.scene);
   assert.deepEqual(back.game.changes.siteEvents(), game.changes.siteEvents());
-  const base = JSON.stringify(saveGame(game, { savedAt: 'x' }));
+  const base = JSON.stringify(serializeGame(game, { savedAt: 'x' }));
   const rejects = (mutate, re) => {
     const d = JSON.parse(base);
     mutate(d);
@@ -306,7 +306,7 @@ test('a scene under way is saved and resumed, and one that does not fit is refus
 
 test('a save from before W03 (format 10) loads with no scene and no site events', () => {
   const { game } = realGame();
-  const d = JSON.parse(JSON.stringify(saveGame(game, { savedAt: 'x' })));
+  const d = JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' })));
   d.version = 10;
   delete d.scene;
   d.changes = { version: 2, gathered: d.changes.gathered, pois: d.changes.pois };
@@ -325,7 +325,7 @@ test('a scene waiting on a reward pick (W04) is saved and resumed; a pick that d
   const back = roundTrip(game);
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.game.scene, game.scene);
-  const base = JSON.stringify(saveGame(game, { savedAt: 'x' }));
+  const base = JSON.stringify(serializeGame(game, { savedAt: 'x' }));
   const rejects = (mutate, re) => {
     const d = JSON.parse(base);
     mutate(d);

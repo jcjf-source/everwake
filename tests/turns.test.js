@@ -127,7 +127,8 @@ test('a successful move costs exactly one turn and moves one hex', () => {
   assert.equal(r.turn, 1);
   assert.equal(game.clock.turn, 1);
   assert.deepEqual(game.player.position, hex(1, 0));
-  assert.deepEqual(r.time, { day: 1, part: 'morning', partIndex: 0 }, 'the day clock (G05): no card played yet');
+  assert.equal('time' in r, false, 'W06: there is no day clock');
+  assert.equal(game.expedition.wake, 0, 'a step onto sanctuary ground raises no Wake');
 });
 
 test('a wait costs exactly one turn and stays put', () => {
@@ -219,33 +220,30 @@ test('reactions can ask to interrupt; the first request wins', () => {
   assert.equal(createTurnSystem().perform(game, { type: 'wait' }).interrupt, null);
 });
 
-// ---------------------------------------------------------------- day parts
+// ---------------------------------------------------------------- the Wake (W06)
 
-test('the day part follows stamina spent, not raw turns: one event per boundary, logged with its turn', () => {
-  const { game } = asciiGame(MAP, null, { stride: 12 });
-  game.expedition.dayStamina = 12; // a 12-stamina day, so the thirds fall at 4 and 8 spent
+test('the Wake follows travel, not raw turns: a band crossed is one event, logged with its turn', () => {
+  const { game } = asciiGame(MAP);
   const turns = createTurnSystem();
-  const seen = [];
   for (let i = 1; i <= TURNS_PER_DAY + 1; i++) {
     const r = turns.perform(game, { type: 'wait' });
     assert.equal(r.turn, i);
-    for (const e of r.events) seen.push(e);
+    assert.deepEqual(r.events, [], 'waiting raises no Wake');
   }
-  assert.deepEqual(seen, [], 'waiting never moves the day clock');
-  // 12 stamina: new ground costs terrain × 2 after the ward (step 1 is free): grass 2, forest 4, grass 2.
-  // 2/12 spent (morning), 6/12 (afternoon), 8/12 (evening).
-  turns.perform(game, { type: 'move', to: hex(1, 0) }); // ward: 0
-  for (let q = 2; q <= 5; q++) {
-    const r = turns.perform(game, { type: 'move', to: hex(q, 0) });
-    assert.equal(r.ok, true);
-    for (const e of r.events) if (e.type === 'dayPart') seen.push(e);
-  }
-  assert.deepEqual(seen, [
-    { type: 'dayPart', turn: TURNS_PER_DAY + 4, day: 1, part: 'afternoon' },
-    { type: 'dayPart', turn: TURNS_PER_DAY + 5, day: 1, part: 'evening' },
-  ]);
-  assert.deepEqual(game.log.filter((e) => e.type === 'dayPart'), seen);
-  assert.equal(clockText.describeClock({ day: 1, part: 'evening' }, game.clock.turn), `Evening · day 1 · turn ${TURNS_PER_DAY + 6}`);
+  assert.equal(game.expedition.wake, 0);
+  // Just below Stirring: the next steps onto new ground carry it over.
+  game.expedition.wake = 24;
+  game.expedition.tally.peakWake = 24;
+  game.expedition.wakeCarry = 7;
+  turns.perform(game, { type: 'move', to: hex(1, 0) }); // the ward: nothing
+  assert.deepEqual([game.expedition.wake, game.expedition.wakeCarry], [24, 7]);
+  const r = turns.perform(game, { type: 'move', to: hex(2, 0) }); // new ground: 2 eighths per move-cost
+  const band = r.events.filter((e) => e.type === 'wakeBand');
+  assert.deepEqual(band, [{ type: 'wakeBand', band: 'stirring', name: 'Stirring', index: 1, wake: 25 }]);
+  assert.equal(game.log.filter((e) => e.type === 'wakeBand').length, 1);
+  assert.match(clockText.describeEvents(r.events), /The Wake stirs/);
+  assert.equal(game.expedition.tally.peakWake, 25);
+  assert.equal(clockText.describeClock(game.expedition, game.clock.turn), `Expedition 1 · turn ${TURNS_PER_DAY + 3}`);
 });
 
 test('the log keeps only the most recent entries', () => {
@@ -330,16 +328,19 @@ test('idle time never advances the game', async () => {
 
 // ---------------------------------------------------------------- text
 
-test('clock and event text', () => {
-  assert.equal(clockText.describeClock({ day: 1, part: 'morning' }, 0), 'Morning · day 1 · turn 0');
-  assert.equal(clockText.describeClock({ day: 1, part: 'afternoon' }, 12), 'Afternoon · day 1 · turn 12');
-  assert.equal(clockText.describeClock({ day: 3, part: 'evening' }, 30), 'Evening · day 3 · turn 30');
-  assert.equal(clockText.describeClock({ day: 2, part: 'night' }, 47), 'Night · day 2 · turn 47');
-  assert.equal(clockText.describeEvent({ type: 'dayPart', day: 3, part: 'morning' }), 'Day 3 dawns');
-  assert.equal(clockText.describeEvent({ type: 'dayPart', day: 1, part: 'night' }), 'Night falls');
+test('expedition line and Wake event text', () => {
+  assert.equal(clockText.describeClock({ number: 1, status: 'active' }, 0), 'Expedition 1 · turn 0');
+  assert.equal(clockText.describeClock({ number: 3, status: 'active' }, 47), 'Expedition 3 · turn 47');
+  assert.equal(clockText.describeClock({ number: 3, status: 'ended' }, 47), 'At the sanctuary · turn 47');
+  assert.equal(clockText.describeEvent({ type: 'wake', amount: 3, wake: 10, source: 'site' }), '+3 Wake from the site');
+  assert.equal(clockText.describeEvent({ type: 'wake', amount: 1, wake: 10, source: 'gather' }), '+1 Wake from gathering');
+  assert.equal(clockText.describeEvent({ type: 'wake', amount: 4, wake: 10, source: 'battle' }), '+4 Wake from the fight');
+  assert.equal(clockText.describeEvent({ type: 'wake', amount: -3, wake: 7, source: 'event' }), '−3 Wake');
+  assert.match(clockText.describeEvent({ type: 'wakeBand', band: 'breaking', name: 'Breaking', index: 4, wake: 100 }), /^The Wake breaks: .*every step now costs health/);
+  assert.equal(clockText.describeEvent({ type: 'wakeHurt', damage: 2, health: 9, maxHealth: 24, wake: 104 }), 'The land bites: −2 health (9/24)');
   assert.equal(clockText.withEvents('You wait a turn', []), 'You wait a turn');
   assert.equal(
-    clockText.withEvents('You wait a turn', [{ type: 'dayPart', day: 1, part: 'evening' }]),
-    'You wait a turn · Evening draws in',
+    clockText.withEvents('You step', [{ type: 'wakeBand', band: 'surging', name: 'Surging', index: 3, wake: 75 }]),
+    'You step · The Wake surges: everything out here strikes harder',
   );
 });

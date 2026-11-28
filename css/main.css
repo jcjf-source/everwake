@@ -201,8 +201,8 @@ html, body {
   pointer-events: none;
 }
 
-/* Status block under the title, top left: player position, then the world
-   clock with the Wait button beside it. */
+/* Status block under the title, top left: player position, then the
+   expedition and turn with the Wait button beside it. */
 .hud-info {
   position: absolute;
   top: calc(max(0.6rem, env(safe-area-inset-top)) + 52px);
@@ -250,30 +250,16 @@ html, body {
     rgba(15, 22, 20, 0.6);
 }
 
-/* Clock: a small mark tinted by day part before the text. */
+/* Expedition and turn. */
 .hud-status--clock { color: var(--parchment); }
-.hud-status--clock::before {
-  content: "";
-  display: inline-block;
-  width: 0.6rem;
-  height: 0.6rem;
-  margin-right: 0.45rem;
-  vertical-align: -0.05rem;
-  border-radius: 50%;
-  background: #e9c46a;
-}
-.hud-status--clock[data-part="afternoon"]::before { background: #f4a259; }
-.hud-status--clock[data-part="evening"]::before { background: #c8553d; }
-.hud-status--clock[data-part="night"]::before {
-  background: transparent;
-  box-shadow: inset -0.2rem 0 0 0 #b8c7e0; /* crescent */
-}
 
 .hud-button--small { padding: 0 0.8rem; }
 
-/* Stamina bar: daily stamina meter, fatigue and Home estimate at the bottom
-   above the readout. Compact on desktop and phone viewports. */
-.stamina-bar {
+/* The Wake bar (W06): the Wake as a meter filled to --wake (0..1 of the
+   way to Breaking) with marks at each band, and the Home estimate, at the
+   bottom above the readout. Its colour follows the band (data-band), and
+   crossing into a band flashes it (data-crossed). */
+.wake-bar {
   pointer-events: auto;
   width: min(calc(100vw - 2rem), 30rem);
   display: flex;
@@ -284,7 +270,7 @@ html, body {
   border: 1px solid rgba(154, 167, 160, 0.25);
   border-radius: 6px;
 }
-.stamina-bar__row {
+.wake-bar__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -293,8 +279,10 @@ html, body {
   font-size: 0.78rem;
   letter-spacing: 0.02em;
 }
-.stamina-bar__row p { margin: 0; }
-.stamina-bar__meter {
+.wake-bar__row p { margin: 0; }
+.wake-bar__meter {
+  --fill: rgba(96, 134, 82, 0.6);
+  position: relative;
   flex: 1 1 9rem;
   min-width: 8rem;
   padding: 0.22rem 0.55rem;
@@ -303,36 +291,40 @@ html, body {
   border: 1px solid rgba(154, 167, 160, 0.3);
   border-radius: 4px;
   background:
-    linear-gradient(to right, rgba(96, 134, 82, 0.6) calc(var(--stamina, 1) * 100%), transparent 0) no-repeat,
+    linear-gradient(to right, var(--fill) calc(var(--wake, 0) * 100%), transparent 0) no-repeat,
     rgba(15, 22, 20, 0.6);
 }
-.stamina-bar__meter[data-low] {
-  border-color: rgba(214, 162, 76, 0.85);
-  background:
-    linear-gradient(to right, rgba(180, 124, 52, 0.75) calc(var(--stamina, 1) * 100%), transparent 0) no-repeat,
-    rgba(15, 22, 20, 0.6);
+.wake-bar__meter[data-band="stirring"] { --fill: rgba(150, 140, 70, 0.65); }
+.wake-bar__meter[data-band="restless"] { --fill: rgba(180, 124, 52, 0.75); }
+.wake-bar__meter[data-band="surging"] { --fill: rgba(190, 80, 52, 0.8); border-color: rgba(214, 120, 76, 0.7); }
+.wake-bar__meter[data-band="breaking"] { --fill: rgba(150, 40, 60, 0.9); border-color: rgba(230, 90, 90, 0.9); }
+.wake-bar__marks { position: absolute; inset: 0; pointer-events: none; }
+.wake-bar__marks i {
+  position: absolute;
+  top: 15%;
+  bottom: 15%;
+  width: 1px;
+  background: rgba(232, 220, 196, 0.35);
 }
-.stamina-bar__fatigue { color: var(--fog); font-size: 0.74rem; }
-.stamina-bar__fatigue[hidden] { display: none; }
-.stamina-bar__home { color: var(--gold); }
-.stamina-bar__home[data-short] { color: #e89b72; }
-.stamina-bar__prompt {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem 0.6rem;
-  padding-top: 0.1rem;
+.wake-bar__marks i:nth-child(1) { left: 25%; }
+.wake-bar__marks i:nth-child(2) { left: 50%; }
+.wake-bar__marks i:nth-child(3) { left: 75%; }
+.wake-bar__text { position: relative; }
+.wake-bar__home { color: var(--gold); }
+.wake-bar__home[data-danger] { color: #e89b72; }
+.wake-bar[data-crossed] { animation: wake-crossed 1.2s ease-out; }
+@keyframes wake-crossed {
+  0% { box-shadow: 0 0 0 0 rgba(230, 90, 90, 0.85); border-color: rgba(230, 90, 90, 1); }
+  100% { box-shadow: 0 0 0 14px rgba(230, 90, 90, 0); }
 }
-.stamina-bar__prompt[hidden] { display: none; }
-.stamina-bar__prompt-text { margin: 0; font-size: 0.8rem; color: var(--parchment); text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  .wake-bar[data-crossed] { animation: none; border-color: rgba(230, 90, 90, 1); }
+}
 @media (max-height: 500px) {
   .hud-bottom { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.3rem; }
   .hud-bottom .hud-readout { flex-basis: 100%; width: auto; }
-  .stamina-bar { width: auto; max-width: calc(100vw - 10rem); padding: 0.35rem 0.5rem; }
-  .stamina-bar__prompt-text { display: none; }
-  .stamina-bar__camp { padding: 0 0.7rem; }
-  /* The inventory line grows with what is carried and can reach under the stamina bar:
+  .wake-bar { width: auto; max-width: calc(100vw - 10rem); padding: 0.35rem 0.5rem; }
+  /* The inventory line grows with what is carried and can reach under the Wake bar:
      keep the Pack button in front of it, at a fixed spot it can always be tapped. */
   .hud-inventory #pack-button { order: -1; }
 }
@@ -667,14 +659,6 @@ html, body {
   .report-rows { grid-template-columns: max-content 1fr max-content 1fr; }
 }
 
-/* The camp screen (G05). */
-.camp-dialog { width: min(calc(100vw - 2rem), 28rem); overflow-y: auto; overscroll-behavior: contain; }
-.camp-dialog .world-dialog__actions .hud-button { min-height: 44px; }
-@media (max-height: 500px) {
-  .camp-dialog .world-dialog__form { padding: 0.6rem 0.9rem 0.7rem; }
-  .camp-dialog .report-rows { grid-template-columns: max-content 1fr max-content 1fr; }
-}
-
 /* The event panel (W02): a site's scene, its options (greyed with what they
    need when they can't be taken) and the outcome. One scroll, the dialog's. */
 .event-dialog { width: min(calc(100vw - 2rem), 30rem); overflow-y: auto; overscroll-behavior: contain; }
@@ -751,9 +735,6 @@ html, body {
 .recovery-dialog h2 { color: #e6b3a3; }
 .start-link { color: var(--parchment); }
 #world-dialog, .start-dialog, .recovery-dialog, .confirm-dialog { overflow-y: auto; overscroll-behavior: contain; }
-
-/* Camp at nightfall (G05): the Camp button stands out when it is the way on. */
-#camp-button[data-night] { color: var(--ink); background: var(--gold); border-color: var(--gold); }
 
 /* The battle scene (G08): the arena, the enemies and their intents, the hand
    and the basic actions. The dialog scrolls as one panel if it must. */

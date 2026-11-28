@@ -5,7 +5,6 @@
  */
 import { POI_TYPES } from '../data/pois.js';
 import { describeBundle } from './itemText.js';
-import { timeOf } from '../core/clock.js';
 import { hexDistance, hexToPixel } from '../world/hex.js';
 import { coordText } from './hud.js';
 import { DIRECTION_ARROWS, DIRECTION_NAMES } from './gatherText.js';
@@ -155,8 +154,8 @@ export function interactButton(o) {
   };
 }
 
-/** "Day 1 · morning" for a journal entry's turn. */
-export const journalWhen = (turn) => { const t = timeOf(turn); return `Day ${t.day} · ${t.part}`; };
+/** "Turn 13" for a journal entry's turn (W06: days and day parts are gone). */
+export const journalWhen = (turn) => `Turn ${turn}`;
 
 /** A journal entry's line (no bearing: the journal is read from anywhere). */
 export function journalText(e) {

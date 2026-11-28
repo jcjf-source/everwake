@@ -11,7 +11,6 @@ import { fitView, hexToScreen, visibleHexes } from '../src/render/gridView.js';
 import { drawGrid, REMEMBERED_VEIL, WALKED_DEBUG_FILL } from '../src/render/gridRenderer.js';
 import { TERRAIN_PALETTE } from '../src/render/terrainStyle.js';
 import { asciiWorld } from './helpers/asciiMap.js';
-import { giveStamina } from './helpers/stamina.js';
 
 const ORIGIN = hex(0, 0);
 const keys = (hexes) => new Set(hexes.map(hexKey));
@@ -173,7 +172,7 @@ test('decideTap: unmapped hexes are explained, never routed to', () => {
 
 test('exploring a generated world: start reveals only nearby hexes; walking reveals the path corridor', () => {
   const world = createWorld('everwake', 40);
-  const game = giveStamina(createGame(world));
+  const game = createGame(world);
   const { player, memory: m } = game;
   const turns = createTurnSystem();
   assert.deepEqual(keys(m.knownHexes()), keys(hexesInRange(world.sanctuary, SIGHT_RADIUS)), 'only nearby tiles at start');
@@ -407,7 +406,7 @@ test('walked ground fuzz: random walks round-trip exactly; scrambled walked bits
 
 test('walked ground in play: a route marks exactly the hexes entered (and the start), never what was only seen', () => {
   const world = createWorld('everwake', 40);
-  const game = giveStamina(createGame(world));
+  const game = createGame(world);
   const { memory: m } = game;
   const turns = createTurnSystem();
   assert.deepEqual(m.walkedHexes(), [world.sanctuary], 'the start is walked');

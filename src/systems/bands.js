@@ -1,0 +1,158 @@
+/**
+ * What the Wake's bands do to the wild (W06; design:
+ * docs/EXPLORATION_REWORK.md §5.2, built on G09's threat table), and the
+ * enemy stats that depend on where an enemy lives (G10 distance tiers,
+ * world/tiers.js).
+ *
+ * Every effect here is *derived* from the Wake (systems/wake.js: 0 between
+ * expeditions), the enemy's type and its home hex. Nothing is stored on
+ * the enemy, so Quiet in the Inner Wilds is exactly the world as generated:
+ *
+ * | Band      | Effect                                                          |
+ * |-----------|-----------------------------------------------------------------|
+ * | Stirring  | enemies notice you from BAND_EFFECTS.detectBonus hex further, capped at your sight radius |
+ * | Restless  | an extra spawn beyond sight after each site (`bandSpawns`); its wolves come in pairs; boars charge from BAND_EFFECTS.boarChargeBonus further; skeletons leave their ruins: each keeps watch at a *post* beside any ruin within BAND_EFFECTS.skeletonRoamRange of its home (`postOf`) |
+ * | Surging   | enemies deal BAND_EFFECTS.damage more                           |
+ * | Breaking  | `items` from sites are doubled (systems/sites.js, systems/pois.js); travel costs health (systems/wake.js) |
+ *
+ * Each band includes the ones below it. Later tasks add the rest of §5.2
+ * (travel events W07, waystone waves W09, the Hound W10, anomalies W11).
+ *
+ * Tiers (G10): an enemy whose home is in the Mid Wilds or the Deep Frontier
+ * has its tier's health and damage bonus (`enemyMaxHealth`, `enemyAttackOf`).
+ *
+ * Simulation only (no DOM).
+ */
+import { ENEMY_TYPES } from '../data/enemies.js';
+import { BAND_EFFECTS } from '../data/expeditionTuning.js';
+import { effectsOf } from '../data/upgrades.js';
+import { SIGHT_RADIUS } from '../world/mapMemory.js';
+import { DIRECTIONS, hexDistance, hexesInRange, hexKey, hexNeighbor } from '../world/hex.js';
+import { hashInts } from '../core/rng.js';
+import { tierDefOf } from '../world/tiers.js';
+import { inSanctuaryWard } from './enemies.js';
+import { atBand, wakeOf } from './wake.js';
+import { addTransient, beastFor, canSpawnAt, freeNeighbour } from './spawns.js';
+
+const POST_SALT = 0x5a1e7051;
+const SPAWN_SALT = 0x0d0a5e11;
+
+/** The player's sight radius (the base plus Cartographer). */
+const sightOf = (game) => SIGHT_RADIUS + effectsOf(game).sight;
+
+/**
+ * How close the player must be for `enemy` to notice them: its type's
+ * range, +BAND_EFFECTS.detectBonus from Stirring, never beyond the player's
+ * sight (so anything that notices you is in sight), less the Pathfinder
+ * upgrade (Task 12), never below 1.
+ */
+export function detectRangeOf(game, enemy) {
+  const base = ENEMY_TYPES[enemy.type].detectRange + (atBand(game, 'stirring') ? BAND_EFFECTS.detectBonus : 0);
+  return Math.max(1, Math.min(sightOf(game), base) - effectsOf(game).stealth);
+}
+
+/** How far `enemy` charges from (hexes in a straight line), or 0 for a type that does not charge. */
+export function chargeOf(game, enemy) {
+  const def = ENEMY_TYPES[enemy.type];
+  if (!def.charge) return 0;
+  return def.charge + (atBand(game, 'restless') ? BAND_EFFECTS.boarChargeBonus : 0);
+}
+
+/** `enemy`'s maximum health: its type's, plus its home tier's bonus (G10). Needs only the world. */
+export const enemyMaxHealth = (world, enemy) => ENEMY_TYPES[enemy.type].health + tierDefOf(world, enemy.home).health;
+
+/** Extra damage every enemy deals now (Surging and above). */
+export const bandDamage = (game) => (atBand(game, 'surging') ? BAND_EFFECTS.damage : 0);
+
+/** `enemy`'s attack now: its type's, plus its home tier's bonus (G10) and the band's (Surging+). */
+export const enemyAttackOf = (game, enemy) => ENEMY_TYPES[enemy.type].attack
+  + tierDefOf(game.world, enemy.home).damage + bandDamage(game);
+
+/** Items from sites at Breaking: `items` multiplied by BAND_EFFECTS.breakingRewards (a copy; as given below it). */
+export function bandItems(game, items) {
+  if (!atBand(game, 'breaking')) return items;
+  return Object.fromEntries(Object.entries(items).map(([id, n]) => [id, n * BAND_EFFECTS.breakingRewards]));
+}
+
+// ---------------------------------------------------------------- skeleton posts
+
+/** Per world: the hexes beside ruins a roaming skeleton may keep watch on, in a stable order. */
+const ruinPosts = new WeakMap();
+function postsBesideRuins(world) {
+  let posts = ruinPosts.get(world);
+  if (posts) return posts;
+  const seen = new Set();
+  posts = [];
+  for (const p of world.pois ?? []) {
+    if (p.type !== 'ruins') continue;
+    for (let i = 0; i < DIRECTIONS.length; i++) {
+      const h = hexNeighbor(p, i);
+      const k = hexKey(h);
+      if (seen.has(k) || !world.has(h) || !world.isWalkable(h) || world.poiAt?.(h) || inSanctuaryWard(world, h)) continue;
+      const t = world.tileAt(h).terrain;
+      if (t === 'shallowWater' || t === 'deepWater') continue;
+      seen.add(k);
+      posts.push({ q: h.q, r: h.r });
+    }
+  }
+  posts.sort((a, b) => a.r - b.r || a.q - b.q);
+  ruinPosts.set(world, posts);
+  return posts;
+}
+
+/**
+ * Where `enemy` keeps watch: its home, except a skeleton from Restless on,
+ * which watches beside any ruin within BAND_EFFECTS.skeletonRoamRange of
+ * its home, chosen from (seed, id, expedition, sites visited), so it moves
+ * on as the player works through the sites. Its AI walks there when idle
+ * and goes back there (not home) when it gives up a chase (systems/enemies.js).
+ */
+export function postOf(game, enemy) {
+  if (enemy.type !== 'skeleton' || !atBand(game, 'restless')) return enemy.home;
+  const near = postsBesideRuins(game.world).filter((h) => hexDistance(h, enemy.home) <= BAND_EFFECTS.skeletonRoamRange);
+  if (near.length === 0) return enemy.home;
+  const x = game.expedition;
+  const pick = hashInts((game.world.seedNumber ?? 0) ^ POST_SALT, enemy.id, x.number, x.tally.explored) % (near.length + 1);
+  return pick === near.length ? enemy.home : near[pick];
+}
+
+// ---------------------------------------------------------------- spawns
+
+const spawnedEvent = (e, pair) => ({ type: 'enemySpawned', id: e.id, enemy: e.type, at: { q: e.position.q, r: e.position.r }, transient: true, pair });
+
+/**
+ * The extra spawns after a site (Restless and above): `enemySpawned`
+ * events. Each is sought on BAND_EFFECTS.spawnTries seeded hexes
+ * 1..BAND_EFFECTS.spawnBeyondSight beyond your sight, from (seed,
+ * expedition, sites visited, spawn, try); a wolf comes with a second.
+ * None below Restless.
+ */
+export function bandSpawns(game) {
+  if (!atBand(game, 'restless')) return [];
+  const x = game.expedition;
+  const sight = sightOf(game);
+  const here = game.player.position;
+  const seed = ((game.world.seedNumber ?? 0) ^ SPAWN_SALT) >>> 0;
+  const events = [];
+  for (let i = 0; i < BAND_EFFECTS.spawnsPerSite; i++) {
+    const salt = hashInts(seed, x.number, x.tally.explored, i);
+    for (let t = 0; t < BAND_EFFECTS.spawnTries; t++) {
+      const roll = hashInts(salt, t, 0, 0);
+      const d = sight + 1 + (roll % BAND_EFFECTS.spawnBeyondSight);
+      const ring = hexesInRange(here, d).filter((h) => hexDistance(h, here) === d);
+      const h = ring[(roll >>> 8) % ring.length];
+      if (!canSpawnAt(game, h)) continue;
+      const type = beastFor(game, h, salt);
+      if (!type) continue;
+      const e = addTransient(game, type, h);
+      events.push(spawnedEvent(e, false));
+      if (type === 'wolf') {
+        const n = freeNeighbour(game, h, salt);
+        if (n) events.push(spawnedEvent(addTransient(game, 'wolf', n), true));
+      }
+      break;
+    }
+  }
+  return events;
+}
+

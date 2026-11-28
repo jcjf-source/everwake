@@ -20,13 +20,13 @@ export function placeLabel(h, terrain, sanctuary) {
   return `${name} · ${coordText(h)}`;
 }
 
-/** A planned route; `cost` is its stride readout (staminaText.describeRouteStride, G04). */
+/** A planned route; `cost` is its Wake readout (wakeText.describeRouteWake, W06). */
 export const describePreview = (label, steps, cost) =>
   `Route to ${label} · ${plural(steps, 'step', 'steps')} · ${cost} · tap it again to travel`;
 
 /**
  * The way towards a site sighted from afar (W05): "4 steps to the edge of
- * your map nearest it · 9 stamina (you have 20) · tap it again to travel".
+ * your map nearest it · +3 Wake (to 21) · tap it again to travel".
  */
 export const describeTowards = (steps, cost) =>
   `${plural(steps, 'step', 'steps')} to the edge of your map nearest it · ${cost} · tap it again to travel`;

@@ -99,8 +99,8 @@ export function setAsideDamaged(storage, raw) {
 /** The save as a file's text (pretty-printed JSON) for export. */
 export const exportText = (game, { now = () => new Date().toISOString() } = {}) => `${JSON.stringify(serializeGame(game, { savedAt: now() }), null, 1)}\n`;
 
-/** A file name for an exported save: "everwake-misty-tarn-417-day-3.json". */
-export function exportFileName(game, day) {
+/** A file name for an exported save: "everwake-misty-tarn-417-expedition-3.json" (W06: days are gone). */
+export function exportFileName(game, number = game.expedition?.number ?? 1) {
   const slug = game.world.seed.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '') || 'world';
-  return `everwake-${slug}-day-${day}.json`;
+  return `everwake-${slug}-expedition-${number}.json`;
 }

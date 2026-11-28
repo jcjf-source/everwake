@@ -19,14 +19,12 @@ import { restoreBattle, ARENA_RADIUS } from '../src/systems/battle.js';
 import {
   createCombatReactions, fromBattleAction, toBattleAction, BATTLE_JOIN_RANGE,
 } from '../src/systems/battleFlow.js';
-import { checkNightfall } from '../src/systems/night.js';
-import { restoreGame } from '../src/systems/persistence.js';
+import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { contextOptions } from '../src/ui/contextActions.js';
 import * as BT from '../src/ui/battleText.js';
 import { describeEvent, describeEvents } from '../src/ui/clockText.js';
 import { describeBattles, reportRows } from '../src/ui/expeditionText.js';
 import { asciiGame } from './helpers/asciiMap.js';
-import { giveStamina, saveGame } from './helpers/stamina.js';
 import { battleAct, fleeBattle, loseBattle, winBattle } from './helpers/battle.js';
 
 // An open field with a wood (f) and a pond (~). S (the sanctuary) is at the west end.
@@ -66,7 +64,7 @@ function setHand(game, cards) {
 }
 /** Everything a refused action must leave alone. */
 const snapshot = (game) => JSON.stringify({
-  turn: game.clock.turn, player: game.player, log: game.log.length, stamina: game.expedition.stamina,
+  turn: game.clock.turn, player: game.player, log: game.log.length, wake: game.expedition.wake,
   enemies: game.enemies.list.map((e) => [e.position, e.health, e.mode]), battle: game.battle?.serialize() ?? null,
 });
 
@@ -74,7 +72,6 @@ const snapshot = (game) => JSON.stringify({
 
 test('an enemy that reaches you starts a battle on the arena around you, and travel stops', () => {
   const { game, world, turns } = setup();
-  giveStamina(game);
   place(game, hex(5, 3));
   // A slow skeleton beside the route (it moves on even turns only, so it waits there).
   const skeleton = foe(game, 'skeleton', hex(8, 2));
@@ -137,7 +134,6 @@ test('a boar charges into a battle', () => {
 
 test('routing around enemies never starts a battle', () => {
   const { game, world, turns } = setup();
-  giveStamina(game);
   place(game, hex(2, 0));
   const wolf = foe(game, 'wolf', hex(9, 0), 'idle');
   const far = ENEMY_TYPES.wolf.detectRange + 1;
@@ -158,7 +154,6 @@ test('routing around enemies never starts a battle', () => {
 
 test('during a battle only battle actions are accepted; refusals cost nothing', () => {
   const { game, world, turns } = setup();
-  giveStamina(game);
   world.setNode(hex(6, 2), 'deadfall', 3);
   place(game, hex(6, 3));
   foe(game, 'wolf', hex(7, 3));
@@ -171,7 +166,7 @@ test('during a battle only battle actions are accepted; refusals cost nothing', 
   game.battle = restoreBattle(data, world.seedNumber >>> 0).battle;
   const world_ = [
     { type: 'move', to: hex(5, 3) }, { type: 'wait' }, { type: 'gather', at: hex(6, 2) }, { type: 'use', item: 'herbs' },
-    { type: 'equip', item: 'huntingKnife' }, { type: 'camp' }, { type: 'return' },
+    { type: 'equip', item: 'huntingKnife' }, { type: 'return' },
   ];
   for (const action of world_) {
     const before = snapshot(game);
@@ -197,7 +192,6 @@ test('during a battle only battle actions are accepted; refusals cost nothing', 
     assert.equal(snapshot(game), before);
   }
   assert.deepEqual(contextOptions(game), [], 'no context buttons in a battle');
-  assert.equal(checkNightfall(game).night, false, 'night does not fall mid-battle');
 });
 
 test('battle actions without a battle are refused', () => {
@@ -207,14 +201,13 @@ test('battle actions without a battle are refused', () => {
   }
 });
 
-test('battle turns are one turn each, cost no stamina, and the world map holds still', () => {
+test('battle turns are one turn each, raise no Wake until the end, and the world map holds still', () => {
   const { game, turns } = setup();
-  giveStamina(game);
   place(game, hex(6, 3));
   const wolf = foe(game, 'wolf', hex(7, 3));
   const other = foe(game, 'boar', hex(15, 3)); // hunting, far: it would close in on the map
   wait(turns, game);
-  const stamina = game.expedition.stamina;
+  const wake = game.expedition.wake;
   const otherAt = { ...other.position };
   const tally = game.expedition.tally.steps;
   for (let i = 0; i < 3 && game.battle; i++) {
@@ -222,10 +215,10 @@ test('battle turns are one turn each, cost no stamina, and the world map holds s
     const a = game.battle.options().find((o) => o.type === 'step') ?? game.battle.options()[0];
     const r = battleAct(turns, game, a);
     assert.ok(r.ok, r.reason);
-    assert.deepEqual([r.cost, r.stamina, game.clock.turn], [1, 0, turn + 1], 'one turn, no stamina');
+    assert.deepEqual([r.cost, game.clock.turn], [1, turn + 1], 'one turn');
+    if (game.battle) assert.equal(game.expedition.wake, wake, 'no Wake while the battle runs');
     assert.ok(!types(r).some((t) => t.startsWith('enemy')), 'no world reaction ran');
   }
-  assert.equal(game.expedition.stamina, stamina);
   assert.deepEqual(other.position, otherAt, 'world enemies do not move during a battle');
   assert.ok(hexEquals(game.player.position, hex(6, 3)), 'you stay on the world hex where it started');
   assert.equal(game.expedition.tally.steps, tally, 'battle steps are not world steps');
@@ -271,13 +264,13 @@ test('a win: the fallen are removed with their loot, you are back where it start
   assert.ok(hexEquals(game.player.position, hex(6, 3)));
   const t = game.expedition.tally;
   assert.deepEqual([t.battlesWon, t.battlesFled, t.defeated.wolf], [1, 0, 2]);
-  assert.ok(describeEvents(r.events).endsWith(`Battle won · you take ${'food' in loot ? `${loot.food} food` : ''}`));
+  assert.ok(describeEvents(r.events).endsWith(`Battle won · you take ${'food' in loot ? `${loot.food} food` : ''} · +2 Wake from the fight`), describeEvents(r.events));
+  assert.equal(game.expedition.wake, 2, 'W06: a battle won raises the Wake by 2');
   assert.equal(game.player.health, r.events.filter((e) => e.type === 'battleEnemyAttack').at(-1)?.health ?? game.player.health, 'your health is what the battle left');
 });
 
 test('a flee: only from the edge; survivors keep their wounds and turn home; the next step starts no battle', () => {
   const { game, turns } = setup();
-  giveStamina(game);
   place(game, hex(6, 3));
   const wolf = foe(game, 'wolf', hex(7, 3));
   wait(turns, game);
@@ -334,13 +327,13 @@ const R = 40;
 const realWorld = createWorld('everwake', R);
 const opts = { radius: R, makeWorld: () => realWorld };
 const roundTrip = (game) => {
-  const r = restoreGame(JSON.parse(JSON.stringify(saveGame(game, { savedAt: 'x' }))), opts);
+  const r = restoreGame(JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' }))), opts);
   assert.ok(r.ok, r.error);
   return r.game;
 };
 /** A real-world game with a battle under way beside the nearest wolf. */
 function battleGame() {
-  const game = giveStamina(createGame(realWorld));
+  const game = createGame(realWorld);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const wolf = game.enemies.list.find((e) => e.type === 'wolf');
   const spot = [...hexesInRange(wolf.position, 1)].find((h) => !hexEquals(h, wolf.position) && realWorld.isWalkable(h) && hexDistance(h, realWorld.sanctuary) >= 3);
@@ -366,14 +359,14 @@ test('a reload mid-battle resumes the same battle, and plays on identically', ()
     const r2 = battleAct(turns2, copy, a);
     assert.deepEqual(r2.events, r1.events);
   }
-  assert.equal(JSON.stringify(saveGame(copy, { savedAt: 'x' })), JSON.stringify(saveGame(game, { savedAt: 'x' })));
+  assert.equal(JSON.stringify(serializeGame(copy, { savedAt: 'x' })), JSON.stringify(serializeGame(game, { savedAt: 'x' })));
   // No battle: saved as null.
-  assert.equal(saveGame(createGame(realWorld)).battle, null);
+  assert.equal(serializeGame(createGame(realWorld)).battle, null);
 });
 
 test('a saved battle that does not fit the game is refused', () => {
   const { game } = battleGame();
-  const base = JSON.stringify(saveGame(game, { savedAt: 'x' }));
+  const base = JSON.stringify(serializeGame(game, { savedAt: 'x' }));
   const rejects = (mutate, pattern) => {
     const d = JSON.parse(base);
     mutate(d);

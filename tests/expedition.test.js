@@ -21,8 +21,6 @@ import { rollLoot } from '../src/world/enemyPlacement.js';
 import { contextOptions, buttonFor, actionFor } from '../src/ui/contextActions.js';
 import { describeEvent } from '../src/ui/clockText.js';
 import * as X from '../src/ui/expeditionText.js';
-import { giveStamina } from './helpers/stamina.js';
-import { BASE_STAMINA } from '../src/data/expeditionTuning.js';
 import { asciiGame } from './helpers/asciiMap.js';
 import { winBattle, loseBattle } from './helpers/battle.js';
 
@@ -71,9 +69,10 @@ test('upgrade data is valid; at least three upgrades exist, each with rising cos
   for (const id of UPGRADE_IDS) assert.deepEqual(validateUpgrade(UPGRADES[id]), [], id);
   assert.notDeepEqual(validateUpgrade({ ...UPGRADES.survivor, costs: [50, 20] }), []);
   assert.notDeepEqual(validateUpgrade({ ...UPGRADES.survivor, effect: 'flight' }), []);
-  assert.deepEqual(upgradeEffects({}), { maxHealth: 0, sight: 0, stealth: 0, gather: 0, stamina: 0, pouch: 0 });
-  assert.deepEqual(upgradeEffects({ survivor: 2, cartographer: 1, pathfinder: 1, scavenger: 2, endurance: 3, bandolier: 1 }),
-    { maxHealth: 8, sight: 1, stealth: 1, gather: 2, stamina: 12, pouch: 1 });
+  assert.deepEqual(upgradeEffects({}), { maxHealth: 0, sight: 0, stealth: 0, gather: 0, pouch: 0 });
+  assert.deepEqual(upgradeEffects({ survivor: 2, cartographer: 1, pathfinder: 1, scavenger: 2, bandolier: 1 }),
+    { maxHealth: 8, sight: 1, stealth: 1, gather: 2, pouch: 1 });
+  assert.equal(UPGRADES.endurance, undefined, 'W06 cut Endurance with stamina');
   assert.equal(nextCost({}, 'survivor'), UPGRADES.survivor.costs[0]);
   assert.equal(nextCost({ survivor: maxLevel('survivor') }, 'survivor'), null);
 });
@@ -180,8 +179,7 @@ test('setting out after a return keeps the pack, resupplies the basics, and rese
   assert.equal(countOf(game.player.inventory, 'healingPotion'), 1);
   assert.deepEqual(summarize(game).steps, 0, 'a fresh tally');
   assert.deepEqual([setOut(game).ok, setOut(game).reason], [false, 'onExpedition'], 'one expedition at a time');
-  assert.deepEqual([game.expedition.stamina, game.expedition.dayStamina, game.expedition.fatigue], [BASE_STAMINA, BASE_STAMINA, 0], 'fresh stamina and zero fatigue');
-  giveStamina(game);
+  assert.deepEqual([game.expedition.wake, game.expedition.wakeCarry, game.expedition.hurtCarry], [0, 0, 0], 'the Wake starts again at 0');
   // And the second expedition can be completed too.
   walkTo(turns, game, 2);
   walkTo(turns, game, 0);
@@ -309,7 +307,6 @@ function withUpgrades(levels, rows = FIELD) {
   s.game.progress.insight = 10000;
   for (const [id, n] of Object.entries(levels)) for (let i = 0; i < n; i++) assert.ok(buyUpgrade(s.game, id).ok);
   setOut(s.game);
-  giveStamina(s.game);
   return s;
 }
 
@@ -388,7 +385,7 @@ test('expedition text: events, refusals, the report and the upgrade rows', () =>
   assert.match(X.reportSummary(report), /^The wolf brought you down after 30 turns\. .*everything you carried and wore is lost/);
   const rows = Object.fromEntries(X.reportRows(report).map((r) => [r.key, r]));
   assert.equal(rows.distance.value, '1 step · farthest 9 hexes from the sanctuary');
-  assert.equal(rows.time.value, '30 turns · morning, day 1 to evening, day 1');
+  assert.equal(rows.time.value, '30 turns', 'W06: no days or day parts');
   assert.equal(rows.enemies.value, '2 wolves, 1 boar');
   assert.equal(rows.found.value, 'nothing');
   assert.equal(rows.pack.label, 'Lost');

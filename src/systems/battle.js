@@ -44,8 +44,8 @@
  * **Damage:** the Task 10 formula, `max(1, attack + bonus − (defense + cover
  * + block))` (systems/combat.js damageOf), with the player's attack and
  * defense from playerStats. Each enemy brings its own `attack`,
- * `maxHealth` and `charge` (G09 threat and G10 tiers raise them:
- * systems/threat.js); without them, its type's. Health is the player's real health: the result
+ * `maxHealth` and `charge` (the Wake's bands and G10 tiers raise them:
+ * systems/bands.js); without them, its type's. Health is the player's real health: the result
  * carries it back (G08).
  *
  * **Charged cards** (G11, README decisions 15–16): each pouch card

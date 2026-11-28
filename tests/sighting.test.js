@@ -12,12 +12,11 @@ import { planTowards } from '../src/systems/movement.js';
 import { decideTap } from '../src/ui/moveIntent.js';
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { createWorld } from '../src/world/world.js';
-import { restoreGame } from '../src/systems/persistence.js';
+import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { EVENTS } from '../src/data/events.js';
 import * as P from '../src/ui/poiText.js';
 import * as clockText from '../src/ui/clockText.js';
 import { asciiGame, asciiWorld } from './helpers/asciiMap.js';
-import { saveGame } from './helpers/stamina.js';
 
 test('hexLine runs from end to end, one hex per step, and never wobbles', () => {
   const a = hex(0, 0);
@@ -151,7 +150,7 @@ test('saves: sighted sites and events drawn on discovery round-trip; a sighted h
   const game = createGame(world);
   assert.ok(game.memory.sightedHexes().length > 0, 'the everwake start sights something');
   const opts = { radius: 40, makeWorld: () => world };
-  const base = JSON.stringify(saveGame(game, { savedAt: 'x' }));
+  const base = JSON.stringify(serializeGame(game, { savedAt: 'x' }));
   const back = restoreGame(JSON.parse(base), opts);
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.game.memory.sightedHexes(), game.memory.sightedHexes());

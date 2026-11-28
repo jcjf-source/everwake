@@ -18,16 +18,16 @@
  * a turn.
  *
  * Movement costs one turn per hex entered, whatever the terrain (decided in
- * Task 06). Since G03 actions also cost stride from the day's pool
- * (systems/stamina.js): a step costs its terrain `moveCost`, doubled on
- * ground never walked; Gather and Interact cost 3; the rest nothing.
+ * Task 06). Since W06 a step, a Gather and an Interact also raise the Wake
+ * (systems/wake.js), as part of their effect: a step by its terrain
+ * `moveCost` (more on ground never walked, and past Breaking it costs
+ * health too), a Gather by 1, an Interact (opening a site) by 3. Nothing is
+ * refused for the Wake: it has no limit, only consequences.
  * Since G08 fights are battle scenes: while one runs (`game.battle`) only
  * the battle actions are accepted (`inBattle` otherwise), and Task 10's
  * on-map Attack, Defend and Flee are gone.
  * Since W03 a site's scene (`game.scene`, systems/sites.js) likewise
  * accepts only `eventChoose` (and, W04, `eventPick`; `inScene` otherwise).
- * `validateAction` refuses an action the pool cannot pay for (`noStride`),
- * after the action's own checks, so other reasons come first.
  */
 import { checkStep } from '../systems/movement.js';
 import { checkGather, gatherFrom } from '../systems/gathering.js';
@@ -37,8 +37,8 @@ import {
   checkUse, useItem, checkEquip, equipItem, checkUnequip, unequipSlot,
 } from '../systems/items.js';
 import { checkReturn, returnHome, tierEnteredEvent } from '../systems/expedition.js';
-import { checkStamina } from '../systems/stamina.js';
-import { checkCamp, makeCamp, checkNightfall } from '../systems/night.js';
+import { chargeOf, payCharge } from '../systems/wake.js';
+import { bandSpawns } from '../systems/bands.js';
 import { checkDropCard, dropCard } from '../systems/pouch.js';
 import { checkChoose, chooseOption, checkPick, pickReward } from '../systems/sites.js';
 import { checkSlotRelic, slotRelic } from '../systems/relics.js';
@@ -62,9 +62,11 @@ export const ACTIONS = Object.freeze({
       return v;
     },
     apply(game, action) {
+      // W06: charged by the ground as it was before this step marks it walked (core/game.js step 5).
+      const charge = chargeOf(game, action);
       game.player.position = { q: action.to.q, r: action.to.r };
       const entered = tierEnteredEvent(game);
-      return entered ? { events: [entered] } : undefined;
+      return { events: [...(entered ? [entered] : []), ...payCharge(game, charge, 'travel')] };
     },
   }),
   /**
@@ -80,14 +82,17 @@ export const ACTIONS = Object.freeze({
       return v.ok ? { ok: true } : v;
     },
     apply(game, action) {
-      return { events: [gatherFrom(game, action.at)] };
+      const charge = chargeOf(game, action);
+      return { events: [gatherFrom(game, action.at), ...payCharge(game, charge, 'gather')] };
     },
   }),
   /**
    * Use the point of interest at `at` (own hex or a neighbour): search
    * ruins, a camp or a cave, open a chest, read a shrine:
    * `{ type: 'interact', at }`. One turn for every type, like gathering;
-   * each use is a persistent world change.
+   * each use is a persistent world change. It raises the Wake by WAKE.site
+   * (W06), and from Restless on, an extra enemy appears beyond sight
+   * (systems/bands.js bandSpawns).
    */
   interact: Object.freeze({
     cost: 1,
@@ -97,7 +102,11 @@ export const ACTIONS = Object.freeze({
       return v.ok ? { ok: true } : v;
     },
     apply(game, action) {
-      return { events: interactWith(game, action.at) };
+      const charge = chargeOf(game, action);
+      const events = interactWith(game, action.at);
+      events.push(...payCharge(game, charge, 'site'));
+      if (charge.whole > 0) events.push(...bandSpawns(game));
+      return { events };
     },
   }),
   /** Use one consumable (herbs, food, rations, a potion) to heal: `{ type: 'use', item }` (systems/items.js). */
@@ -136,7 +145,7 @@ export const ACTIONS = Object.freeze({
    * Battle (G08, systems/battleFlow.js): play the battle card at `card` in
    * the battle hand, `{ type: 'battlePlay', card, target?, to? }` (`target`
    * an enemy id, `to` the hex a stepping card steps to). One turn, no
-   * stride; only while a battle is running. The world's reactions do not
+   * Wake; only while a battle is running. The world's reactions do not
    * run (`battle: true`): the battle's enemies act inside it.
    */
   battlePlay: Object.freeze({
@@ -158,21 +167,10 @@ export const ACTIONS = Object.freeze({
     apply: (game, action) => ({ events: applyBattleAction(game, action) }),
   }),
   /**
-   * Make camp where you stand and run the night (systems/night.js):
-   * `{ type: 'camp', rest?: boolean }`. Allowed at any time on an
-   * expedition; at nightfall it is the only way on. One turn, no stamina.
-   * Rest costs food and clears fatigue.
-   */
-  camp: Object.freeze({
-    cost: 1,
-    validate: (game, action) => checkCamp(game, action),
-    apply: (game, action) => ({ events: makeCamp(game, action) }),
-  }),
-  /**
    * Drop the charged battle card at `index` in the pouch (G11, the Pack
    * dialog): `{ type: 'dropCard', index, card }` (`card`: its id, so a stale
    * button cannot drop another). Not a turn (cost 0): no time passes, no
-   * stamina, nothing reacts; it is still logged and saved. Refused in a
+   * Wake, nothing reacts; it is still logged and saved. Refused in a
    * battle (`inBattle`) like any other non-battle action.
    */
   dropCard: Object.freeze({
@@ -183,7 +181,7 @@ export const ACTIONS = Object.freeze({
   /**
    * Take option `option` of the scene in front of the player (W03,
    * systems/sites.js): `{ type: 'eventChoose', option }`. Not a turn
-   * (cost 0): no time passes, no stamina, nothing reacts; it is still
+   * (cost 0): no time passes, no Wake, nothing reacts; it is still
    * logged and saved. While a scene is up it is the only action accepted
    * (`inScene` otherwise), unless the scene started a battle.
    */
@@ -218,22 +216,19 @@ export const ACTIONS = Object.freeze({
     apply: (game, action) => ({ events: slotRelic(game, action.index, action.slotted) }),
   }),
   /**
-   * Stay put and let a turn pass: `{ type: 'wait' }`. Refused at nightfall
-   * (`nightfall`): when not enough stamina is left for any action, make camp.
+   * Stay put and let a turn pass: `{ type: 'wait' }`. It raises no Wake,
+   * and lowers none either (W06): there is no waiting the Wake out.
    */
   wait: Object.freeze({
     cost: 1,
-    validate: (game) => (checkNightfall(game).night ? { ok: false, reason: 'nightfall' } : { ok: true }),
+    validate: () => ({ ok: true }),
     apply() {},
   }),
 });
 
 /**
- * Validate an action without changing anything: its own checks, then
- * whether daily stamina can pay for it.
- * @returns {{ ok: true, def: object, stamina: number }
- *   | { ok: false, reason: string, cost?: number, stamina?: number }}
- *   `stamina`: what it will cost; on `noStamina`, `cost` and `stamina` say how short it is.
+ * Validate an action without changing anything.
+ * @returns {{ ok: true, def: object } | { ok: false, reason: string }}
  */
 export function validateAction(game, action) {
   if (!action || typeof action !== 'object') return { ok: false, reason: 'badAction' };
@@ -248,7 +243,5 @@ export function validateAction(game, action) {
   if (!game.battle && game.scene && !def.scene) return { ok: false, reason: 'inScene' };
   const v = def.validate(game, action);
   if (!v.ok) return { ok: false, reason: v.reason };
-  const s = checkStamina(game, action);
-  if (!s.ok) return { ok: false, reason: s.reason, cost: s.cost, stamina: s.stamina };
-  return { ok: true, def, stamina: s.cost };
+  return { ok: true, def };
 }
