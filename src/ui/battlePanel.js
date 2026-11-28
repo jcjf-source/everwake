@@ -1,5 +1,5 @@
 /**
- * The battle scene (G08; design: docs/EXPEDITION_DECK.md §5.2): a modal
+ * The battle scene (G08): a modal
  * dialog over the world map, so no tap reaches the map behind it. It shows
  * the arena (render/battleArt.js), the status line, each enemy with its
  * health and intent, the 3-card hand and the basic actions (Strike, Step,

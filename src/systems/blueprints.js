@@ -1,6 +1,6 @@
 /**
- * Blueprints (G12; design: docs/EXPEDITION_REWORK.md §4, README decision
- * 19): the permanent recipes for charged battle cards,
+ * Blueprints (G12; standing decision 19 in
+ * docs/TECHNICAL.md): the permanent recipes for charged battle cards,
  * `game.progress.blueprints: [id]` in the order they were learned.
  *
  * - A new game knows BLUEPRINTS.start (data/expeditionTuning.js: Herbal Surge and

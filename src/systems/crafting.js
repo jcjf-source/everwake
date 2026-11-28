@@ -1,6 +1,6 @@
 /**
- * Sanctuary crafting (G13; design: docs/EXPEDITION_REWORK.md §5, README
- * decision 19): turning materials carried home into fresh charged cards
+ * Sanctuary crafting (G13; standing
+ * decision 19 in docs/TECHNICAL.md): turning materials carried home into fresh charged cards
  * before setting out.
  *
  * - Crafting is allowed only between expeditions (on the sanctuary screen),

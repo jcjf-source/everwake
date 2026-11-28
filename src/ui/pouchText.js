@@ -37,7 +37,7 @@ export function pouchRows(pouch) {
 /**
  * A found charged card (G12): "You find a Fire Flask (1 use) · into your
  * pouch", or, with the pouch full, "You find a Fire Flask · your pouch is
- * full, so you leave it" (README decision 20).
+ * full, so you leave it" (standing decision 20).
  */
 export function describeCardFound(e) {
   const a = withArticle(battleCardDef(e.card)?.name ?? e.card);

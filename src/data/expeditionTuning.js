@@ -74,7 +74,7 @@ export const BAND_EFFECTS = Object.freeze({
 });
 
 /**
- * Distance tiers (G10, docs/EXPEDITION_REWORK.md §6): by hex distance from the
+ * Distance tiers (G10): by hex distance from the
  * sanctuary, innermost first. `from`: the first distance in the tier.
  * `health` / `damage`: what an enemy whose home is in the tier adds to its
  * type's health and attack. G15: kept as drafted (raising the health
@@ -87,7 +87,7 @@ export const TIERS = Object.freeze([
 ]);
 
 /**
- * The battle pouch (G11, docs/EXPEDITION_REWORK.md §3): how many charged
+ * The battle pouch (G11): how many charged
  * cards it holds (cards, not charges; G14's Bandolier adds to it), and the
  * cards a `?debug=pouch` new game starts with (a testing aid beside the
  * real sources, G12 loot and G13 crafting; at most `capacity` of them are
@@ -99,7 +99,7 @@ export const POUCH = Object.freeze({
 });
 
 /**
- * Blueprints (G12, docs/EXPEDITION_REWORK.md §4, README decision 19): the
+ * Blueprints (G12, standing decision 19 in docs/TECHNICAL.md): the
  * charged cards a new game knows how to make, and the chance that reading a
  * shrine teaches one you don't know yet (seeded per shrine). G15: kept as drafted.
  */

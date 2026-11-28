@@ -1,10 +1,10 @@
 /**
- * Battle rules (G07; design: docs/EXPEDITION_DECK.md §5.2–5.3, decisions in
- * docs/gameplay/README.md). A pure, seeded, saveable battle scene: nothing
+ * Battle rules (G07; decisions in docs/TECHNICAL.md "Standing
+ * decisions"). A pure, seeded, saveable battle scene: nothing
  * here touches the world, the turn pipeline or the DOM (G08 connects it).
  *
  * **The arena** is the radius-3 hex area around the place the battle
- * started (README decision 11): up to 37 hexes, terrain copied from the
+ * started (standing decision 11): up to 37 hexes, terrain copied from the
  * world. Woods give cover (data/terrain.js `cover`); water (deep and
  * shallow) and mountains block movement, as does the map's edge. Everyone
  * starts where they stood on the map, clamped into the arena: someone
@@ -14,7 +14,7 @@
  * walkable on the map (shallow water), else take the nearest free one that is.
  *
  * **A turn:** the hand is 3 cards drawn from the battle deck (built from the
- * gear worn, data/battleCards.js; README decision 7, and the pouch's charged
+ * gear worn, data/battleCards.js; standing decision 7, and the pouch's charged
  * cards, G11: see below). The player plays one
  * card or one basic action, then every living enemy carries out the intent
  * it showed (id order), shows a new one, and the next hand is drawn. Cards
@@ -24,7 +24,7 @@
  *  - Strike: a weak attack (−1) on an enemy beside you;
  *  - Step: move one hex;
  *  - Use item: a consumable from the battle's pack (heals, like Task 11);
- *  - Flee: only from an arena edge hex (README decision 3). Free; the
+ *  - Flee: only from an arena edge hex (standing decision 3). Free; the
  *    enemies do not act.
  *
  * **Intents** (attack, charge, defend, move) follow per-type rules like the
@@ -48,7 +48,7 @@
  * systems/bands.js); without them, its type's. Health is the player's real health: the result
  * carries it back (G08).
  *
- * **Charged cards** (G11, README decisions 15–16): each pouch card
+ * **Charged cards** (G11, standing decisions 15–16): each pouch card
  * (`player.pouch: [{ id, charges }]`) is its own *instance* in the battle,
  * `charged[i]` for pouch card i. The piles hold gear cards by id (strings)
  * and instances by index (numbers); `hand()` still lists card ids, and
@@ -129,7 +129,7 @@ const copy = (h) => ({ q: h.q, r: h.r });
 const isHex = (h) => !!h && typeof h === 'object' && Number.isSafeInteger(h.q) && Number.isSafeInteger(h.r);
 const isCount = (n) => Number.isSafeInteger(n) && n >= 0;
 
-/** The battle deck the gear in `inventory` gives: `{ cardId: count }` (gear only, README decision 7). */
+/** The battle deck the gear in `inventory` gives: `{ cardId: count }` (gear only, standing decision 7). */
 export function battleDeckFor(inventory) {
   const cards = {};
   for (const slot of SLOTS) {

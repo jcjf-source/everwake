@@ -1,5 +1,5 @@
 /**
- * Battles in the game (G08; design: docs/EXPEDITION_DECK.md §5.1 and §5.4):
+ * Battles in the game (G08; decisions in docs/TECHNICAL.md "Standing decisions"):
  * where the world map hands over to a battle scene (systems/battle.js, the
  * rules) and back.
  *
@@ -7,7 +7,7 @@
  * that would strike or charge the player engages instead; once every enemy
  * has acted, `startBattle` begins a battle with the engaged enemies and
  * every other hunting enemy within BATTLE_JOIN_RANGE hexes of the player.
- * The arena is the radius-3 area around the player's hex (README decision
+ * The arena is the radius-3 area around the player's hex (standing decision
  * 11); everyone starts where they stand on the map. Each enemy fights with
  * its derived stats (systems/bands.js: its home tier's health and damage,
  * G10; the Wake band's damage and a boar's longer charge, W06). A site's
@@ -18,7 +18,7 @@
  * **During a battle** the turn pipeline accepts only the battle actions
  * (core/actions.js: `battlePlay { card, target?, to? }` and
  * `battleBasic { kind, target?, to?, item? }`; anything else is refused
- * `inBattle`). Each is one turn and costs no stride (README decision 8);
+ * `inBattle`). Each is one turn and costs no stride (standing decision 8);
  * the world's reactions do not run: the battle's own enemy step does. The
  * player stays on the world hex where the battle started. After each battle
  * turn the player's real health is the battle's, and a consumable used is
@@ -32,7 +32,7 @@
  *    the pouch after the charges below, or is left behind if the pouch is
  *    full (a `cardFound` event either way);
  *  - survivors keep the wounds they took; after a flee they turn for home
- *    (`returning`: README decision 3, so the battle does not start again on
+ *    (`returning`: standing decision 3, so the battle does not start again on
  *    your next step);
  *  - the pouch (G11, systems/pouch.js) takes the charges its cards have
  *    left; cards at 0 leave it (whatever the outcome; a defeat then empties
@@ -58,7 +58,7 @@
  * Ember Tooth's hurt at the end, and the Thornknot's halved heal when a
  * herb or a potion is used.
  *
- * Saving: the battle's own save form is kept in the game save (README
+ * Saving: the battle's own save form is kept in the game save (standing
  * decision 12); `battleFitProblem` checks a restored battle against the
  * rest of the game.
  *

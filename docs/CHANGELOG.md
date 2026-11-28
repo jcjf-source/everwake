@@ -5,6 +5,11 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Clean-up: documentation for the new direction
+- **Removed** docs the exploration rework made obsolete (all in git history): `docs/EXPEDITION_DECK.md`, `docs/EXPEDITION_REWORK.md`, the finished gameplay task files (`docs/gameplay/`), the finished prototype task files (`docs/tasks/00–13`) and the old `docs/README.md`.
+- **Kept decisions:** the gameplay review decisions still in force moved to `TECHNICAL.md` → "Standing decisions" (same numbers), and code comments now cite them there.
+- **Rewritten:** `GAME_DESIGN.md` describes the Wake, sites, events, relics and research instead of stamina, nights and threat. The roadmap folds G01–G15 into one line, and the README describes the game as it plays now. TECHNICAL.md drops the notes on the removed on-map combat actions.
+
 ### W07: Travel events and auto-walk
 - **Travel events.** Every 6 move-cost of new ground (12 on walked ground, none on sanctuary ground) there is a check: 15% plus 1% per 4 Wake. A hit opens a short scene where you stand and stops the walk; the rest of the route stays planned. Opening one adds no Wake; its options may. Seven starter events (`src/data/events/travel.js`): a hurt traveller, a light in the grass, a cairn, fresh tracks, a fallen traveller, and from Stirring two hazards (something pacing you, a grave wind). W08 writes the full pool. Events met this expedition aren't met again while others fit.
 - **Auto-walk.** Tapping a sighted site twice now walks all the way: each leg goes to the edge of your map nearest it, and the walk carries on as the fog lifts until the site is in reach. After a stop, one tap on the site walks on. Steps are quicker (100 ms).
