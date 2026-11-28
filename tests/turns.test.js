@@ -125,7 +125,7 @@ test('a successful move costs exactly one turn and moves one hex', () => {
   assert.equal(r.turn, 1);
   assert.equal(game.clock.turn, 1);
   assert.deepEqual(game.player.position, hex(1, 0));
-  assert.deepEqual(r.time, timeOf(1));
+  assert.deepEqual(r.time, { day: 1, part: 'morning', partIndex: 0 }, 'the day clock (G05): no card played yet');
 });
 
 test('a wait costs exactly one turn and stays put', () => {
@@ -219,7 +219,7 @@ test('reactions can ask to interrupt; the first request wins', () => {
 
 // ---------------------------------------------------------------- day parts
 
-test('the day part changes predictably: one event per boundary, logged with its turn', () => {
+test('the day part follows the hand (G05), not the turns: one event per boundary, logged with its turn', () => {
   const { game } = asciiGame(MAP);
   const turns = createTurnSystem();
   const seen = [];
@@ -228,14 +228,20 @@ test('the day part changes predictably: one event per boundary, logged with its 
     assert.equal(r.turn, i);
     for (const e of r.events) seen.push(e);
   }
+  assert.deepEqual(seen, [], 'waiting never moves the day clock');
+  // Five cards in hand: the second played brings the afternoon, the fourth the evening.
+  for (let i = 0; i < 5; i++) {
+    const r = turns.perform(game, { type: 'playCard', index: 0 });
+    assert.equal(r.ok, true);
+    for (const e of r.events) if (e.type === 'dayPart') seen.push(e);
+  }
+  const t = TURNS_PER_DAY + 1;
   assert.deepEqual(seen, [
-    { type: 'dayPart', turn: 12, day: 1, part: 'afternoon' },
-    { type: 'dayPart', turn: 24, day: 1, part: 'evening' },
-    { type: 'dayPart', turn: 36, day: 1, part: 'night' },
-    { type: 'dayPart', turn: 48, day: 2, part: 'morning' },
+    { type: 'dayPart', turn: t, day: 1, part: 'afternoon' },
+    { type: 'dayPart', turn: t, day: 1, part: 'evening' },
   ]);
-  assert.deepEqual(game.log, seen);
-  assert.equal(clockText.describeClock(game.clock.turn), 'Morning · day 2 · turn 49');
+  assert.deepEqual(game.log.filter((e) => e.type === 'dayPart'), seen);
+  assert.equal(clockText.describeClock({ day: 1, part: 'evening' }, game.clock.turn), `Evening · day 1 · turn ${t}`);
 });
 
 test('the log keeps only the most recent entries', () => {
@@ -321,10 +327,10 @@ test('idle time never advances the game', async () => {
 // ---------------------------------------------------------------- text
 
 test('clock and event text', () => {
-  assert.equal(clockText.describeClock(0), 'Morning · day 1 · turn 0');
-  assert.equal(clockText.describeClock(12), 'Afternoon · day 1 · turn 12');
-  assert.equal(clockText.describeClock(30), 'Evening · day 1 · turn 30');
-  assert.equal(clockText.describeClock(47), 'Night · day 1 · turn 47');
+  assert.equal(clockText.describeClock({ day: 1, part: 'morning' }, 0), 'Morning · day 1 · turn 0');
+  assert.equal(clockText.describeClock({ day: 1, part: 'afternoon' }, 12), 'Afternoon · day 1 · turn 12');
+  assert.equal(clockText.describeClock({ day: 3, part: 'evening' }, 30), 'Evening · day 3 · turn 30');
+  assert.equal(clockText.describeClock({ day: 2, part: 'night' }, 47), 'Night · day 2 · turn 47');
   assert.equal(clockText.describeEvent({ type: 'dayPart', day: 3, part: 'morning' }), 'Day 3 dawns');
   assert.equal(clockText.describeEvent({ type: 'dayPart', day: 1, part: 'night' }), 'Night falls');
   assert.equal(clockText.withEvents('You wait a turn', []), 'You wait a turn');

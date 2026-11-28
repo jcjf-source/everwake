@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createWorld } from '../src/world/world.js';
 import { hexNeighbors, hexDistance, hexEquals, hexesInRange } from '../src/world/hex.js';
 import { createGame, createTurnSystem, setOut, LOG_LIMIT } from '../src/core/game.js';
-import { createCombatReactions } from '../src/systems/combat.js';
+import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { nodeState } from '../src/systems/gathering.js';
 import { poiState } from '../src/systems/pois.js';
 import { buyUpgrade } from '../src/systems/progression.js';
@@ -19,6 +19,7 @@ import {
 } from '../src/systems/saveSlot.js';
 import * as S from '../src/ui/saveText.js';
 import { giveStride } from './helpers/stride.js';
+import { fleeBattle, loseBattle } from './helpers/battle.js';
 
 const R = 40;
 const SEED = 'everwake';
@@ -199,9 +200,11 @@ test('a defeat persists: pack lost, at the sanctuary, report filed', () => {
   const e = game.enemies.list.find((x) => x.type === 'wolf');
   game.enemies.moveTo(e, spot);
   e.mode = 'hunting';
-  game.player.health = 1;
-  const r = turns.perform(game, { type: 'wait' });
+  assert.ok(turns.perform(game, { type: 'wait' }).ok);
+  assert.ok(game.battle, 'the wolf beside you starts a battle');
+  const r = loseBattle(turns, game);
   assert.equal(r.ended?.outcome, 'defeated');
+  assert.equal(game.battle, null);
   const copy = roundTrip(game);
   assert.equal(text(copy), text(game));
   assert.equal(copy.expedition.status, 'ended');
@@ -323,7 +326,7 @@ test('restoreGame never throws and never changes its input, whatever it is given
       const r = restoreGame(d, opts);
       assert.equal(typeof r.ok, 'boolean');
       // any savedAt; an empty log; sight 7 (within Cartographer plus Scout, G03)
-      const valid = key === 'savedAt' || (key === 'log' && Array.isArray(v)) || (key === 'sight' && v === 7);
+      const valid = key === 'savedAt' || (key === 'log' && Array.isArray(v)) || (key === 'sight' && v === 7) || (key === 'battle' && v === null);
       if (!valid) assert.equal(r.ok, false, `${key} = ${JSON.stringify(v)}`);
       assert.equal(JSON.stringify(d), frozen, 'input unchanged');
     }
@@ -344,7 +347,7 @@ test('restoreGame never throws and never changes its input, whatever it is given
 
 const walkedKeys = (game) => game.memory.walkedHexes().map((h) => `${h.q},${h.r}`);
 
-test('walked ground persists across a flee, a defeat, setting out, a return and reloads', () => {
+test('walked ground persists across a battle fled, a defeat, setting out, a return and reloads', () => {
   const game = newGame();
   const turns = turnsFor();
   const home = game.world.sanctuary;
@@ -353,24 +356,28 @@ test('walked ground persists across a flee, a defeat, setting out, a return and 
   assert.equal(trail.length, 5, 'the sanctuary and four steps');
   assert.deepEqual(walkedKeys(roundTrip(game)), trail, 'reload mid-expedition');
 
-  // Flee: the hex fled to is walked.
+  // A battle fled (G08): you are back on the hex where it started; the arena's steps are not world steps.
   const wolf = game.enemies.list.find((x) => x.type === 'wolf');
   const beside = hexNeighbors(game.player.position).find((h) => game.world.isWalkable(h) && !game.enemies.at(h) && !game.memory.isWalked(h));
+  const start = { ...game.player.position };
   game.enemies.moveTo(wolf, beside);
   wolf.mode = 'hunting';
   game.player.health = game.player.maxHealth;
-  const fled = turns.perform(game, { type: 'flee' });
+  assert.ok(turns.perform(game, { type: 'wait' }).ok);
+  assert.ok(game.battle);
+  assert.deepEqual(walkedKeys(roundTrip(game)), trail, 'reload mid-battle');
+  const fled = fleeBattle(turns, game);
   assert.ok(fled.ok, fled.reason);
   const at = game.player.position;
-  assert.ok(game.memory.isWalked(at), 'fled-to hex walked');
-  assert.equal(game.memory.walkedCount(), trail.length + (trail.includes(`${at.q},${at.r}`) ? 0 : 1));
+  assert.deepEqual(at, start, 'back where the battle started');
+  assert.deepEqual(walkedKeys(game), trail, 'nothing new walked');
 
   // Defeat: carried home; nothing walked is forgotten.
   const before = walkedKeys(game);
   game.enemies.moveTo(wolf, hexNeighbors(at).find((h) => game.world.isWalkable(h) && !game.enemies.at(h)));
   wolf.mode = 'hunting';
-  game.player.health = 1;
-  assert.equal(turns.perform(game, { type: 'wait' }).ended?.outcome, 'defeated');
+  turns.perform(game, { type: 'wait' });
+  assert.equal(loseBattle(turns, game).ended?.outcome, 'defeated');
   assert.deepEqual(game.player.position, home);
   assert.deepEqual(walkedKeys(game), before, 'the sanctuary was already walked; nothing lost');
   assert.deepEqual(walkedKeys(roundTrip(game)), before, 'reload between expeditions');

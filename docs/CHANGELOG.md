@@ -5,6 +5,53 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### G08: Battle scene
+- **Fights are battle scenes now.** An enemy that reaches you (or a boar that charges you) starts a battle instead of striking, and every other hunting enemy within 2 hexes joins in. Travel stops. The readout says "The wolf attacks · Battle with the wolf", and the battle scene opens over the map.
+- **The scene:** the radius-3 arena around you, drawn with the map's own terrain, you and the enemies where you stood. Each enemy shows its health and what it will do next ("will attack: 3 damage", "will charge", "will guard", "will close in"), on the arena and in a list. Below that: your 3 battle cards, and Strike, Step, Use item and Flee. Tap a card or action, then a highlighted hex (or a button: everything works by keyboard too). Cancel or Escape drops a choice; nothing closes the scene but the battle's end. Tapping an enemy with nothing chosen describes it.
+- **Battle turns** are one turn each and cost no stride; your movement hand is untouched, and the world map holds still while you fight. Items used in a battle come out of your pack.
+- **After a battle** you are back on the hex where it started. **Won:** the fallen are gone from the map and their loot is in your pack ("Battle won · you take 2 food"). **Fled** (only from the arena edge): the enemies keep their wounds and turn home, and they won't turn on you again until you have left and come back. **Defeated:** the usual defeat: the expedition ends, the pack is lost and the sanctuary screen opens.
+- **Removed:** Task 10's on-map Attack, Defend and Flee buttons and actions, and parting strikes. Use/Eat stays on the map.
+- **Enemies heading home** no longer turn back when they see you, and settle at home only once you are out of their notice.
+- **Saves:** format 5 saves a battle under way, so a reload resumes it with the same hand, and the tally's battles. Older saves load with no battle.
+- **The report** has a "Battles" row: "1 won, 1 fled".
+- **Phones:** the scene fits a portrait phone with large cards; on a landscape phone the arena sits beside the controls.
+- Tests: new `tests/battleScene.test.js` (379 tests total). On-map attack, defend, flee and parting-strike tests were removed or rewritten as battles. The browser check fights a battle from the approach to the win (arena taps, keyboard, choice buttons, a reload mid-battle, layout per viewport), flees one from the edge, and loses one into the sanctuary screen.
+
+### G07: Battle rules
+- **A pure battle module** (`src/systems/battle.js`), not yet connected to the game (that is G08): a radius-3 hex arena copied from the world (woods give cover; water and mountains block), starting positions clamped into it, a battle deck from the gear worn, 3 cards a turn, one card or basic action per turn, then every enemy carries out the intent it showed.
+- **Battle cards** (`src/data/battleCards.js`; gear lists its cards in `items.js`): Hunting knife: Slash ×3, Lunge. Padded jerkin: Brace ×2, Sidestep. Short sword: Slash ×3, Lunge, Cleave. Ring mail: Brace ×2, Hold Fast, Sidestep.
+- **Basic actions** are always there: Strike (a weak attack), Step, Use item, and Flee from an arena edge.
+- **Intents:** attack, charge (boars, in a clear line), defend (slow skeletons on odd turns; a hurt enemy now and then), move (closing in). Carried out as shown: an attack on someone who stepped away misses.
+- Damage uses the Task 10 formula with cover and block; outcomes are won (with loot), fled or defeated. Versioned save and restore.
+- Tests: the data, the arena, determinism, every card and basic action, every intent, cover and blocking, fleeing only from the edge, the three outcomes, the save round trip, refusals and a fuzz pass (375 tests total). The game and the browser check are unchanged by it.
+
+### G06: Finding movement cards
+- **New ground can hold a card:** the first time a hex is ever walked there is a 12% chance (seeded by the world and the hex) of a movement card, chosen by the ground: Wade by water and rivers, Climb on hills and rocky ground, Scout beside ruins, Walk or Second Wind on grassland, Walk elsewhere. It goes to the discard pile, so it comes up on a later draw: "You find a Wade card · into your discard pile (2)". Walking a hex again, or on a later expedition, finds nothing.
+- **Places:** ruins can hold a Scout card and chests a Second Wind (rare entries in their find tables), and reading a shrine has a 1-in-4 chance of a Scout.
+- Found cards last for this expedition only: the next expedition sets out with the starting deck. The tally and the report count them ("Cards found: 1 Wade").
+- Saves: format 4 adds the tally's cards found (older saves count none).
+- Tests: the same result for the same hex, about 12% of hexes, the ground rules, a first walk only, into the discard pile, cleared after a defeat or a return, place loot, and saves. The browser check mirrors finds in its expected readouts.
+
+### G05: Nightfall, camp and the nightly tick
+- **Night falls when nothing is left to pay for:** once the pool can't pay for the cheapest step or a Gather or Search in reach, and no card in hand can be played, night falls. The camp screen opens by itself, the hand bar says "Night has fallen" with a Make camp button, and the Camp button beside the clock turns gold. Waiting is refused. Night never forces itself on sanctuary ground, where acting is free.
+- **Camp at any time:** the new Camp button (beside Wait) opens the camp screen: where you camp (woods, open ground, beside ruins or a cave, sanctuary ground), supper and the food left, the Weary count after tonight, the hand at dawn, and the ambush chance ("—" until G09). Make camp takes one turn and no stride. Not yet, Escape or the backdrop close it.
+- **Every night is harder:** supper eats 1 food (food, then rations); with none you lose 2 health and go hungry (one card fewer at dawn), and hunger can bring you down. A Weary card is shuffled into the deck and threat rises by 1 (used from G09). At dawn the hand is discarded, unspent stride and the day's effects are lost, and a new hand is drawn.
+- **Rest:** on the camp screen, Rest costs 2 food besides supper and one card at dawn, and takes a Weary card out, so you grow no wearier that night.
+- **The dawn report** in the readout: "Night 1 · you make camp · Supper: 1 ration (1 food left) · You grow wearier (1 Weary) · Day 2 dawns: 5 cards".
+- **The day clock follows the hand:** the day is the nights camped + 1, and the part (morning, afternoon, evening, night) is the share of today's playable cards played; night is nightfall. Turns stay the internal step. The expedition report's time reads "4 days, 3 nights camped · 41 turns".
+- **Returning home** clears Weary cards, threat and the night count: the next expedition starts with the restored starting deck.
+- **Saves:** format 3 adds the nights, threat and hunger; the deck (version 3) adds today's counts. Version 2 saves load on day 1 of their expedition.
+- Tests: nightfall exactly when nothing is affordable (steps, walked ground, Gather, free Gather, sanctuary ground), the day clock, camping early, supper order, hunger costing health and a card and causing a defeat, Weary each night, Rest and its refusal, the return clearing everything, camp sites, the camp screen text, and saves mid-day and at camp (355 tests total). The browser check plays a spent day into nightfall: the camp screen against a mirror, its layout, Not yet, waiting refused, the bar's Make camp, camping by keyboard or tap, the dawn report and new hand, a reload mid-day, and camping early.
+
+### G04: Hand bar and route preview
+- **The hand bar:** a panel at the bottom of the screen always shows your stride ("Stride 7 · Climb: 4" while Climb's stride is in use), the deck and discard counts, the Home estimate, and one card per card in hand with its name, stride and effect ("hills ½", "+1 Gather", "+2 sight"…). Tap a card to play it. Weary shows but can't be played. It replaces G03's plain stride line and buttons.
+- **Routes show what they cost:** "Route to Ruins · 5 steps · 9 stride, about 2 cards (you have 3 stride + 4 cards)". If even your whole hand can't cover it: "not today: 5 stride short". The same goes for routes to a resource node.
+- **Home estimate:** how much stride it takes to get back to the sanctuary along the cheapest route over mapped ground (walked ground is cheaper). It updates after every step: "Home 14 stride, about 2 cards".
+- **Short on stride while travelling:** when travel stops because the next step costs more than you have, the bar suggests a card (the smallest that covers it, else the largest): "Play Walk +6 and go on". One tap plays it and travel carries on. Tap a different card instead and travel carries on just the same. The game never plays a card for you.
+- **Phones:** on a portrait phone the bar fits under the map with large cards. On a landscape phone it is one row that keeps clear of the view buttons (compact layouts come with Task 14). The view now also follows you before you walk under the bar.
+- **Accessibility:** cards have names such as "Walk, 6 stride. A steady day on foot.", take keyboard focus, and keep focus nearby after a card is played.
+- Tests: route stride on new, walked and mixed ground matching what walking spends, Climb in the pool, card counts, "not today", the Home estimate after every step and with no route, the suggested card, and stop, play and resume (338 tests total). The browser check compares the whole hand bar with a mirror game, checks the layout on all four viewports, checks route previews with their stride, and plays the suggested card to resume travel.
+
 ### G03: Stride costs
 - **Moving, gathering and searching now cost stride.** Each expedition sets out with the starting deck (8 Walk, 2 Trek, 1 Climb, 1 Forage), a hand of 5 cards and an empty stride pool. Play a card from the hand to add its stride to the pool; actions spend it.
 - **What things cost:** a step costs the terrain's move cost, **doubled on ground you have never walked** (grass 2, forest 4, dense forest 6; walked: 1, 2, 3). Gather and Search/Open/Read cost 3. Eating, equipping, fighting, fleeing, returning, waiting and playing cards cost nothing. **Sanctuary ground is free**: steps onto it, and gathering or searching from it.

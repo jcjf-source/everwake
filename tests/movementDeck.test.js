@@ -337,7 +337,12 @@ test('restore refuses bad saves', () => {
   const cases = [
     [null, /not an object/],
     [[], /not an object/],
-    [{ ...good, version: 3 }, /unsupported deck save version/],
+    [{ ...good, version: 4 }, /unsupported deck save version/],
+    [{ ...good, today: undefined }, /today must be/],
+    [{ ...good, today: [1] }, /today must be/],
+    [{ ...good, today: [0, 0] }, /today's counts are impossible/],
+    [{ ...good, today: [9, 1.5] }, /today's counts are impossible/],
+    [{ ...good, today: [9, -1] }, /today's counts are impossible/],
     [{ ...good, sight: -1 }, /sight bonus/],
     [{ ...good, sight: 99 }, /sight bonus/],
     [{ ...good, freeGathers: 1.5 }, /free gathers/],

@@ -60,17 +60,29 @@
         <p id="clock-status" class="hud-status hud-status--clock" aria-live="polite"></p>
         <button type="button" id="wait-button" class="hud-button hud-button--small"
                 title="Wait: let one turn pass where you stand">Wait</button>
+        <button type="button" id="camp-button" class="hud-button hud-button--small" aria-haspopup="dialog"
+                aria-label="Make camp: end the day here" title="Make camp: end the day here">Camp</button>
       </div>
       <div class="hud-inventory">
         <p id="inventory-status" class="hud-status hud-status--inventory" aria-label="Carried items"></p>
         <button type="button" id="pack-button" class="hud-button hud-button--small" aria-haspopup="dialog"
                 title="Pack: what you carry and wear; use and equip items">Pack</button>
       </div>
-      <p id="stride-status" class="hud-status hud-status--stride" aria-live="polite"></p>
     </section>
 
     <div class="hud-bottom">
-      <div id="hand" class="hud-hand" role="group" aria-label="Movement cards in hand"></div>
+      <section id="hand-bar" class="hand-bar" aria-label="Movement cards">
+        <div class="hand-bar__info">
+          <p id="stride-pool" class="hand-bar__pool" role="status"></p>
+          <p id="deck-counts" class="hand-bar__counts"></p>
+          <p id="home-estimate" class="hand-bar__home"></p>
+        </div>
+        <div id="hand" class="hand-bar__cards" role="group" aria-label="Cards in hand"></div>
+        <div id="stride-prompt" class="hand-bar__prompt" hidden>
+          <p id="stride-prompt-text" class="hand-bar__prompt-text" role="status"></p>
+          <button type="button" id="stride-prompt-play" class="hud-button hud-button--primary hand-bar__prompt-play"></button>
+        </div>
+      </section>
       <div id="context-actions" class="hud-actions-row" role="group" aria-label="Actions here" hidden></div>
       <p id="selection-readout" class="hud-readout" aria-live="polite"></p>
     </div>
@@ -215,6 +227,40 @@
                 title="World seed and save: new world, export or import">World &amp; save</button>
         <button type="button" id="set-out" class="hud-button hud-button--primary">Set out</button>
       </div>
+    </div>
+  </dialog>
+
+  <dialog id="camp-dialog" class="world-dialog camp-dialog" aria-labelledby="camp-title" aria-describedby="camp-intro">
+    <div class="world-dialog__form">
+      <h2 id="camp-title"></h2>
+      <p id="camp-intro" class="world-dialog__current"></p>
+      <dl id="camp-rows" class="report-rows"></dl>
+      <p id="camp-message" class="pack-message" aria-live="polite"></p>
+      <div class="world-dialog__actions">
+        <button type="button" id="camp-cancel" class="hud-button">Not yet</button>
+        <button type="button" id="camp-rest" class="hud-button"></button>
+        <button type="button" id="camp-confirm" class="hud-button hud-button--primary"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="battle-dialog" class="world-dialog battle-dialog" aria-labelledby="battle-title" aria-describedby="battle-hint">
+    <div class="world-dialog__form battle-dialog__form">
+      <div class="battle-dialog__head">
+        <h2 id="battle-title">Battle</h2>
+        <p id="battle-status" class="battle-dialog__status" role="status"></p>
+      </div>
+      <canvas id="battle-canvas" class="battle-dialog__canvas"
+              aria-label="The battle arena. Choose a card or action, then tap a highlighted hex, or use the buttons."></canvas>
+      <ul id="battle-enemies" class="battle-enemies" aria-label="Enemies"></ul>
+      <p id="battle-hint" class="battle-dialog__hint"></p>
+      <div id="battle-choice-row" class="battle-dialog__choices" hidden>
+        <div id="battle-choices" class="battle-choices" role="group" aria-label="Choose" hidden></div>
+        <button type="button" id="battle-cancel" class="hud-button battle-cancel" hidden>Cancel</button>
+      </div>
+      <div id="battle-hand" class="battle-hand" role="group" aria-label="Battle cards in hand"></div>
+      <div id="battle-basics" class="battle-basics" role="group" aria-label="Basic actions"></div>
+      <p id="battle-message" class="battle-dialog__message" aria-live="polite"></p>
     </div>
   </dialog>
 

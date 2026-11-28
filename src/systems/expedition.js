@@ -2,10 +2,20 @@
  * Expeditions (Task 12): one trip out from the sanctuary, from setting out
  * until the player returns or falls, and what each ending keeps.
  *
- *   game.expedition = { number, status: 'active' | 'ended', startTurn, knownAtStart, tally }
+ *   game.expedition = { number, status: 'active' | 'ended', startTurn, knownAtStart, tally,
+ *                       nights, threat, hungry }
+ *
+ * `nights`, `threat` and `hungry` (G05) belong to the nightly tick
+ * (systems/night.js): nights camped, the threat level, and whether the last
+ * supper was missed. They start at 0 with every expedition, as does the
+ * movement deck, so returning to the sanctuary clears Weary cards, threat
+ * and the night count.
  *
  * *Expedition state*: the tally (steps, the farthest point reached, what was
- * gathered and found, enemies defeated, places discovered and explored) is
+ * gathered and found, movement cards found (G06: on the ground and in
+ * places; they are expedition loot, gone when the next expedition sets out
+ * with the starting deck), enemies defeated, battles won and fled (G08),
+ * places discovered and explored) is
  * kept by the turn pipeline (core/game.js `recordTurn`) from each turn's
  * events, so it never drifts from what actually happened. Hexes mapped are
  * derived from map memory (`knownCount − knownAtStart`).
@@ -51,7 +61,7 @@ export const sightRadiusOf = (game) => SIGHT_RADIUS + effectsOf(game).sight + (g
 /**
  * The movement deck an expedition sets out with (G03): the starting deck,
  * shuffled for this world and expedition, with day 1's hand drawn and an
- * empty stride pool. (Nights and later days come in G05.)
+ * empty stride pool. Later days are drawn at dawn (systems/night.js, G05).
  */
 export function createExpeditionDeck(game, number) {
   const deck = createDeck({ seedNumber: (game.world.seedNumber ?? 0) >>> 0, expedition: number });
@@ -62,11 +72,17 @@ export function createExpeditionDeck(game, number) {
 /** The player's maximum health at the start of an expedition: the base plus Survivor. */
 export const maxHealthOf = (game) => PLAYER_BASE.maxHealth + effectsOf(game).maxHealth;
 
-const emptyTally = () => ({ steps: 0, farthest: 0, gathered: {}, found: {}, defeated: {}, places: 0, explored: 0, stride: 0, cards: 0 });
+const emptyTally = () => ({
+  steps: 0, farthest: 0, gathered: {}, found: {}, defeated: {}, places: 0, explored: 0, stride: 0, cards: 0, foundCards: {},
+  battlesWon: 0, battlesFled: 0,
+});
 
 /** A new active expedition starting now (after the start's sight has been observed). */
 export function createExpedition(game, number) {
-  return { number, status: 'active', startTurn: game.clock.turn, knownAtStart: game.memory.knownCount, tally: emptyTally() };
+  return {
+    number, status: 'active', startTurn: game.clock.turn, knownAtStart: game.memory.knownCount, tally: emptyTally(),
+    nights: 0, threat: 0, hungry: false,
+  };
 }
 
 const isActive = (game) => game.expedition?.status === 'active';
@@ -83,7 +99,9 @@ export function summarize(game) {
     number: x.number, startTurn: x.startTurn, endTurn: game.clock.turn, turns: game.clock.turn - x.startTurn,
     steps: t.steps, farthest: t.farthest, mapped,
     gathered: { ...t.gathered }, found: { ...t.found }, defeated: { ...t.defeated },
-    places: t.places, explored: t.explored, stride: t.stride, cards: t.cards,
+    places: t.places, explored: t.explored, stride: t.stride, cards: t.cards, nights: x.nights ?? 0,
+    foundCards: { ...(t.foundCards ?? {}) },
+    battlesWon: t.battlesWon ?? 0, battlesFled: t.battlesFled ?? 0,
   };
   summary.insight = insightFor(summary);
   return summary;
@@ -119,7 +137,7 @@ export function recordTurn(game, { action, events, stride = 0 }) {
   if (!isActive(game)) return null;
   const t = game.expedition.tally;
   const home = game.world.sanctuary;
-  if (action.type === 'move' || action.type === 'flee') t.steps += 1;
+  if (action.type === 'move') t.steps += 1;
   t.stride += stride;
   t.farthest = Math.max(t.farthest, hexDistance(game.player.position, home));
   let ending = null;
@@ -127,11 +145,20 @@ export function recordTurn(game, { action, events, stride = 0 }) {
     switch (e.type) {
       case 'gathered': add(t.gathered, e.resource, e.amount); break;
       case 'discovered': t.places += 1; break;
-      case 'interacted': t.explored += 1; addBundle(t.found, e.found); break;
+      case 'interacted':
+        t.explored += 1;
+        addBundle(t.found, e.found);
+        if (e.card) add(t.foundCards, e.card, 1);
+        break;
+      case 'cardFound': add(t.foundCards, e.card, 1); break;
       case 'enemyDefeated': add(t.defeated, e.enemy, 1); addBundle(t.found, e.loot); break;
       case 'defeated': t.farthest = Math.max(t.farthest, hexDistance(e.at, home)); ending = e; break;
       case 'returned': ending = e; break;
       case 'cardPlayed': t.cards += 1; break;
+      case 'battleEnded':
+        if (e.outcome === 'won') t.battlesWon = (t.battlesWon ?? 0) + 1;
+        else if (e.outcome === 'fled') t.battlesFled = (t.battlesFled ?? 0) + 1;
+        break;
       default: break;
     }
   }
@@ -146,7 +173,7 @@ export function recordTurn(game, { action, events, stride = 0 }) {
 export function finishExpedition(game, e) {
   const outcome = e.type === 'defeated' ? 'defeated' : 'returned';
   const report = {
-    ...summarize(game), outcome, cause: outcome === 'defeated' ? e.enemy ?? null : null,
+    ...summarize(game), outcome, cause: outcome === 'defeated' ? e.enemy ?? (e.hunger ? 'hunger' : null) : null,
     pack: copyPack(game.player.inventory),
   };
   if (outcome === 'defeated') game.player.inventory = createInventory();
@@ -200,6 +227,7 @@ export function beginExpedition(game) {
   game.player = createPlayer(game.world.sanctuary, { maxHealth: maxHealthOf(game), inventory });
   game.enemies.reset();
   game.deck = createExpeditionDeck(game, number);
+  game.battle = null;
   const found = discoverIn(game, game.memory.observe(game.player.position, sightRadiusOf(game)).newly);
   game.expedition = createExpedition(game, number);
   return [{ type: 'setOut', number, maxHealth: game.player.maxHealth, sight: sightRadiusOf(game) }, ...found];

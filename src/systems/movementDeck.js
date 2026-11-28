@@ -29,6 +29,11 @@
  * no stride). Both are cleared when a hand is drawn for a later day. The
  * rules that use them are in systems/stride.js.
  *
+ * Today's counts (G05): playable cards drawn and played since the day began
+ * (`today()`), for the day clock (core/clock.js `dayClock`): the day part
+ * follows the share of today's hand played. Reset when a hand is drawn for
+ * a later day. `clearPool()` empties the pool at nightfall.
+ *
  * Bad arguments (unknown card ids, wrong types) throw: they are bugs. Game
  * refusals (overspending, playing an unplayable card) return
  * `{ ok: false, error }` and change nothing.
@@ -38,8 +43,12 @@ import { createRng, hashInts } from '../core/rng.js';
 import { cardDef, strideEffectOf, MOVEMENT_CARD_IDS } from '../data/movementCards.js';
 import { STARTING_DECK, HAND_SIZE } from '../data/deckTuning.js';
 
-/** Version 2 (G03) adds the day effects; version 1 still loads, with none. */
-export const DECK_SAVE_VERSION = 2;
+/**
+ * Version 3 (G05) adds today's counts, version 2 (G03) the day effects.
+ * Older versions still load: with no day effects, and today's counts taken
+ * as the playable cards in hand, none played.
+ */
+export const DECK_SAVE_VERSION = 3;
 /** Upper bound on cards in one deck, so a save stays small. */
 export const MAX_DECK_CARDS = 200;
 /** The largest sight bonus any card gives (Scout). */
@@ -84,13 +93,13 @@ export function createDeck({ seedNumber, expedition, cards = STARTING_DECK } = {
   if (!isCount(expedition)) throw new RangeError(`expedition must be a non-negative integer, got ${expedition}`);
   return buildDeck({
     seedNumber, expedition, day: 1, shuffles: 0, inserts: 0,
-    deck: startingPile(cards), hand: [], discard: [], portions: [], sight: 0, freeGathers: 0,
+    deck: startingPile(cards), hand: [], discard: [], portions: [], sight: 0, freeGathers: 0, drawnToday: 0, playedToday: 0,
   });
 }
 
 function buildDeck(state) {
   const { seedNumber, expedition } = state;
-  let { day, shuffles, inserts, deck, hand, discard, portions, sight, freeGathers } = state;
+  let { day, shuffles, inserts, deck, hand, discard, portions, sight, freeGathers, drawnToday, playedToday } = state;
 
   const total = () => deck.length + hand.length + discard.length;
   const poolTotal = () => portions.reduce((n, p) => n + p.stride, 0);
@@ -120,6 +129,7 @@ function buildDeck(state) {
     }
     const id = deck.shift();
     hand.push(id);
+    if (cardDef(id).playable) drawnToday++;
     return id;
   }
 
@@ -153,7 +163,7 @@ function buildDeck(state) {
     drawHand(dayNumber, size = HAND_SIZE) {
       if (!Number.isSafeInteger(dayNumber) || dayNumber < day) throw new RangeError(`day must be an integer >= ${day}, got ${dayNumber}`);
       if (!isCount(size)) throw new RangeError(`size must be a non-negative integer, got ${size}`);
-      if (dayNumber > day) { sight = 0; freeGathers = 0; }
+      if (dayNumber > day) { sight = 0; freeGathers = 0; drawnToday = 0; playedToday = 0; }
       day = dayNumber;
       const drawn = [];
       for (let i = 0; i < size; i++) {
@@ -176,6 +186,7 @@ function buildDeck(state) {
       if (!def.playable) return { ok: false, error: `${def.name} cannot be played` };
       hand.splice(index, 1);
       discard.push(id);
+      playedToday++;
       let portion = null;
       if (def.stride > 0) {
         portion = makePortion(def.stride, id);
@@ -248,8 +259,17 @@ function buildDeck(state) {
       return true;
     },
 
+    /** Playable cards drawn and played today (since the latest `drawHand` for a new day). */
+    today: () => ({ drawn: drawnToday, played: playedToday }),
+
     /** Stride in the pool. */
     pool: poolTotal,
+    /** Empty the pool (nightfall, G05): unspent stride is lost. Returns how much. */
+    clearPool() {
+      const lost = poolTotal();
+      portions = [];
+      return lost;
+    },
     /** The pool's portions, oldest first (copies). */
     portions: () => portions.map(copyPortion),
     /** The stride effect of the stride in use (the oldest portion), or null. */
@@ -292,8 +312,8 @@ function buildDeck(state) {
 
     /**
      * Save form: `{ version, expedition, day, shuffles, inserts, total, deck,
-     * hand, discard, pool, sight, freeGathers }`, where `pool` is
-     * `[[card | null, stride]…]`.
+     * hand, discard, pool, sight, freeGathers, today }`, where `pool` is
+     * `[[card | null, stride]…]` and `today` is `[drawn, played]`.
      * The world seed is not included: the save records it elsewhere.
      */
     serialize() {
@@ -310,6 +330,7 @@ function buildDeck(state) {
         pool: portions.map((p) => [p.card, p.stride]),
         sight,
         freeGathers,
+        today: [drawnToday, playedToday],
       };
     },
   };
@@ -337,7 +358,7 @@ export function restoreDeck(data, seedNumber) {
 function restoreChecked(data, seedNumber) {
   if (!isUint32(seedNumber)) return { ok: false, error: 'deck restore needs the world seed number' };
   if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'deck save is not an object' };
-  if (data.version !== DECK_SAVE_VERSION && data.version !== 1) return { ok: false, error: `unsupported deck save version ${data.version}` };
+  if (data.version !== DECK_SAVE_VERSION && data.version !== 2 && data.version !== 1) return { ok: false, error: `unsupported deck save version ${data.version}` };
   if (!isCount(data.expedition)) return { ok: false, error: 'deck expedition must be a non-negative integer' };
   if (!Number.isSafeInteger(data.day) || data.day < 1) return { ok: false, error: 'deck day must be an integer >= 1' };
   if (!isCount(data.shuffles)) return { ok: false, error: 'deck shuffle count must be a non-negative integer' };
@@ -366,6 +387,16 @@ function restoreChecked(data, seedNumber) {
   const freeGathers = v1 ? 0 : data.freeGathers;
   if (!Number.isSafeInteger(sight) || sight < 0 || sight > MAX_SIGHT_BONUS) return { ok: false, error: 'deck sight bonus is impossible' };
   if (!Number.isSafeInteger(freeGathers) || freeGathers < 0 || freeGathers > MAX_DECK_CARDS) return { ok: false, error: 'deck free gathers are impossible' };
+  const playableInHand = data.hand.filter((id) => cardDef(id).playable).length;
+  let drawnToday = playableInHand;
+  let playedToday = 0;
+  if (data.version === DECK_SAVE_VERSION) {
+    if (!Array.isArray(data.today) || data.today.length !== 2) return { ok: false, error: 'deck today must be [drawn, played]' };
+    [drawnToday, playedToday] = data.today;
+    if (!isCount(drawnToday) || !isCount(playedToday) || drawnToday > MAX_DECK_CARDS || playedToday + playableInHand > drawnToday) {
+      return { ok: false, error: "deck today's counts are impossible" };
+    }
+  }
 
   return {
     ok: true,
@@ -381,6 +412,8 @@ function restoreChecked(data, seedNumber) {
       portions,
       sight,
       freeGathers,
+      drawnToday,
+      playedToday,
     }),
   };
 }

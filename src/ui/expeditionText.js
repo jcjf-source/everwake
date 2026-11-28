@@ -9,6 +9,10 @@ import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
 import { SLOTS } from '../data/items.js';
 import { UPGRADES } from '../data/upgrades.js';
 import { describeBundle, itemNoun } from './itemText.js';
+import { MOVEMENT_CARD_IDS, cardDef } from '../data/movementCards.js';
+
+/** "2 Wade, 1 Scout" (movement cards found, G06), or "". */
+export const describeCards = (cards) => MOVEMENT_CARD_IDS.filter((id) => cards?.[id] > 0).map((id) => `${cards[id]} ${cardDef(id).name}`).join(', ');
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -62,14 +66,31 @@ const when = (turn) => { const t = timeOf(turn); return `${t.part}, day ${t.day}
 /** The report dialog's title. */
 export const reportTitle = (r) => (r.outcome === 'defeated' ? `Expedition ${r.number} · fallen` : `Expedition ${r.number} · returned`);
 
+/** How long an expedition lasted: days since G05 (nights + 1), turns before. */
+const span = (r) => ('nights' in r ? plural(r.nights + 1, 'day', 'days') : plural(r.turns, 'turn', 'turns'));
+
+/** What brought the player down: "the wolf", "hunger", or null. */
+const causeName = (cause) => {
+  if (!cause) return null;
+  if (cause === 'hunger') return 'hunger';
+  return `the ${lower(ENEMY_TYPES[cause].name)}`;
+};
+
 /** The report's opening line: how it ended, and what that cost. */
 export function reportSummary(r) {
-  const turns = plural(r.turns, 'turn', 'turns');
+  const turns = span(r);
   if (r.outcome === 'defeated') {
-    const by = r.cause ? `The ${lower(ENEMY_TYPES[r.cause].name)} brought you down` : 'You were brought down';
+    const c = causeName(r.cause);
+    const by = c ? `${c[0].toUpperCase()}${c.slice(1)} brought you down` : 'You were brought down';
     return `${by} after ${turns}. You wake at the sanctuary, wounds tended, but everything you carried and wore is lost. Your map, journal and insight remain.`;
   }
   return `You came back to the sanctuary after ${turns}. You keep your pack for the next expedition, along with your map, journal and insight.`;
+}
+
+/** "2 won, 1 fled" (battles, G08), or "none". */
+export function describeBattles(won, fled) {
+  if (won + fled === 0) return 'none';
+  return [won ? `${won} won` : '', fled ? `${fled} fled` : ''].filter(Boolean).join(', ');
 }
 
 /** The report's rows: `[{ key, label, value }]`. */
@@ -77,13 +98,17 @@ export function reportRows(r) {
   const pack = describePack(r.pack) || 'nothing';
   return [
     { key: 'distance', label: 'Distance', value: `${plural(r.steps, 'step', 'steps')} · farthest ${plural(r.farthest, 'hex', 'hexes')} from the sanctuary` },
-    { key: 'time', label: 'Time', value: `${plural(r.turns, 'turn', 'turns')} · ${when(r.startTurn)} to ${when(r.endTurn)}` },
+    { key: 'time', label: 'Time', value: 'nights' in r
+      ? `${plural(r.nights + 1, 'day', 'days')}, ${plural(r.nights, 'night', 'nights')} camped · ${plural(r.turns, 'turn', 'turns')}`
+      : `${plural(r.turns, 'turn', 'turns')} · ${when(r.startTurn)} to ${when(r.endTurn)}` },
     { key: 'mapped', label: 'Hexes mapped', value: String(r.mapped) },
     { key: 'places', label: 'Places', value: `${r.places} discovered · ${r.explored} explored` },
     { key: 'gathered', label: 'Gathered', value: describeBundle(r.gathered) || 'nothing' },
     { key: 'found', label: 'Found', value: describeBundle(r.found) || 'nothing' },
+    ...('foundCards' in r ? [{ key: 'cards', label: 'Cards found', value: describeCards(r.foundCards) || 'none' }] : []),
     { key: 'enemies', label: 'Enemies defeated', value: describeDefeated(r.defeated) || 'none' },
-    { key: 'ended', label: 'Ended', value: r.outcome === 'defeated' ? `fell to the ${r.cause ? lower(ENEMY_TYPES[r.cause].name) : 'wilds'}` : 'returned safely' },
+    ...('battlesWon' in r ? [{ key: 'battles', label: 'Battles', value: describeBattles(r.battlesWon, r.battlesFled ?? 0) }] : []),
+    { key: 'ended', label: 'Ended', value: r.outcome === 'defeated' ? `fell to ${causeName(r.cause) ?? 'the wilds'}` : 'returned safely' },
     { key: 'pack', label: r.outcome === 'defeated' ? 'Lost' : 'Kept', value: pack },
   ];
 }

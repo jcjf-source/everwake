@@ -18,7 +18,7 @@
  * Simulation only (no DOM).
  */
 import { POI_TYPES } from '../data/pois.js';
-import { rollFind } from '../world/poiPlacement.js';
+import { rollFind, rollShrineCard } from '../world/poiPlacement.js';
 import { hexDistance, hexNeighbor, DIRECTIONS } from '../world/hex.js';
 import { addItem } from './inventory.js';
 
@@ -83,20 +83,28 @@ export function checkInteract(game, at) {
  * @returns {Array<object>} an `interacted` event, then any `discovered` ones:
  *   `{ type: 'interacted', at, poi, name, use, left, found?: { item: n }, revealed?: n }`
  */
+/** A movement card found in a place (G06): into the discard pile; `event.card` says so. */
+function giveCard(game, card, event) {
+  if (game.deck?.addCard(card, 'discard').ok) event.card = card;
+}
+
 export function interactWith(game, at) {
   const { poi, def, used } = poiState(game, at);
   game.changes.recordPoiUse(at, 1);
   const left = poiState(game, at).left;
   const event = { type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left };
   if (def.effect === 'finds') {
-    const found = rollFind(game.world.seedNumber ?? 0, poi, used);
+    const { card, ...found } = rollFind(game.world.seedNumber ?? 0, poi, used);
     for (const [id, n] of Object.entries(found)) addItem(game.player.inventory, id, n);
     event.found = found;
+    if (card) giveCard(game, card, event);
     return [event];
   }
-  // 'reveal': knowledge of the land around the shrine.
+  // 'reveal': knowledge of the land around the shrine (and perhaps a card, G06).
   const { newly } = game.memory.reveal(at, def.revealRadius);
   event.revealed = newly.length;
+  const card = rollShrineCard(game.world.seedNumber ?? 0, poi, used);
+  if (card) giveCard(game, card, event);
   return [event, ...discoverIn(game, newly)];
 }
 

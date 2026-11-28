@@ -8,6 +8,7 @@ import { createWorldChanges, restoreWorldChanges } from '../src/world/worldChang
 import { createInventory, addItem, countOf } from '../src/systems/inventory.js';
 import { nodeState, checkGather, gatherOptions, planApproach } from '../src/systems/gathering.js';
 import { createTurnSystem } from '../src/core/game.js';
+import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
 import { createWorld } from '../src/world/world.js';
 import { seedToNumber } from '../src/world/seed.js';
 import { hashString } from '../src/core/rng.js';
@@ -190,12 +191,16 @@ test('a spent node stays spent when you leave and come back', () => {
   assert.equal(gatherOptions(game).some((o) => hexKey(o.at) === '1,0'), false, 'not offered');
 });
 
-test('a gather crossing a day-part boundary: gather event first, then the clock', () => {
-  const { game, turns } = setup();
-  game.clock.turn = 11;
-  const r = turns.perform(game, { type: 'gather', at: hex(1, 0) });
+test('a gather that spends the last stride brings nightfall: gather event first, then the clock (G05)', () => {
+  const { game, world, turns } = setup();
+  world.setNode(hex(3, 2), 'deadfall', 2);
+  game.player.position = hex(3, 1); // beyond the ward, next to the deadfall
+  game.memory.observe(game.player.position, SIGHT_RADIUS);
+  game.deck.discardHand();
+  game.deck.spend(game.deck.pool() - 3);
+  const r = turns.perform(game, { type: 'gather', at: hex(3, 2) });
   assert.deepEqual(r.events.map((e) => e.type), ['gathered', 'dayPart']);
-  assert.equal(clockText.describeEvents(r.events), 'Gathered 2 wood from deadfall · 1 gather left · The sun passes noon');
+  assert.equal(clockText.describeEvents(r.events), 'Gathered 2 wood from deadfall · 1 gather left · Night falls');
 });
 
 // ---------------------------------------------------------------- world changes and inventory
@@ -298,8 +303,8 @@ test('gather text', () => {
   assert.equal(G.describeGatherRefused('tooFar', 'Forest · q 2, r 0'), 'Forest · q 2, r 0 · too far to gather: stand on it or next to it');
   assert.equal(G.describeGatherRefused('depleted', 'X'), 'X · picked clean, nothing left to gather');
   assert.equal(G.describeInReach('Mountains · q 1, r 1', nodeState(game, hex(1, 1))), 'Mountains · q 1, r 1 · Loose stone (stone) · 3 gathers left · in reach: tap Gather');
-  assert.equal(G.describeApproach('Deep water · q 5, r 0', nodeState(game, hex(5, 0)), 4, 6),
-    'Route next to Deep water · q 5, r 0 · Fish shoal (food) · 2 gathers left · 4 steps, route cost 6 · tap it again to travel');
+  assert.equal(G.describeApproach('Deep water · q 5, r 0', nodeState(game, hex(5, 0)), 4, '6 stride, no card needed (you have 9 stride + 5 cards)'),
+    'Route next to Deep water · q 5, r 0 · Fish shoal (food) · 2 gathers left · 4 steps · 6 stride, no card needed (you have 9 stride + 5 cards) · tap it again to travel');
   assert.equal(G.describeNodeBlocked('Deep water · q 6, r 1', nodeState(game, hex(6, 1))),
     'Deep water · q 6, r 1 · Fish shoal (food) · 2 gathers left · blocked: no route to a hex next to it');
   assert.deepEqual(G.gatherButton({ ...s, direction: null }), { text: 'Gather wood', where: 'here', label: 'Gather wood from deadfall here (2 gathers left)' });

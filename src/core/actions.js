@@ -21,20 +21,22 @@
  * Task 06). Since G03 actions also cost stride from the day's pool
  * (systems/stride.js): a step costs its terrain `moveCost`, doubled on
  * ground never walked; Gather and Interact cost 3; the rest nothing.
+ * Since G08 fights are battle scenes: while one runs (`game.battle`) only
+ * the battle actions are accepted (`inBattle` otherwise), and Task 10's
+ * on-map Attack, Defend and Flee are gone.
  * `validateAction` refuses an action the pool cannot pay for (`noStride`),
  * after the action's own checks, so other reasons come first.
  */
 import { checkStep } from '../systems/movement.js';
 import { checkGather, gatherFrom } from '../systems/gathering.js';
 import { checkInteract, interactWith } from '../systems/pois.js';
-import {
-  checkAttack, attackEnemy, checkDefend, defend, checkFlee, flee,
-} from '../systems/combat.js';
+import { checkBattleAction, applyBattleAction } from '../systems/battleFlow.js';
 import {
   checkUse, useItem, checkEquip, equipItem, checkUnequip, unequipSlot,
 } from '../systems/items.js';
 import { checkReturn, returnHome } from '../systems/expedition.js';
 import { checkStride, checkPlayCard, playCard } from '../systems/stride.js';
+import { checkCamp, makeCamp, checkNightfall } from '../systems/night.js';
 
 /** @typedef {{ q: number, r: number }} Hex */
 
@@ -87,40 +89,6 @@ export const ACTIONS = Object.freeze({
       return { events: interactWith(game, action.at) };
     },
   }),
-  /**
-   * Strike the enemy in sight on the neighbouring hex `at`:
-   * `{ type: 'attack', at }` (systems/combat.js). Not from sanctuary ground.
-   */
-  attack: Object.freeze({
-    cost: 1,
-    validate(game, action) {
-      if (!isHex(action.at)) return { ok: false, reason: 'badTarget' };
-      const v = checkAttack(game, action.at);
-      return v.ok ? { ok: true } : v;
-    },
-    apply(game, action) {
-      return { events: attackEnemy(game, action.at) };
-    },
-  }),
-  /** Brace: +2 defense against blows this turn, while an enemy in sight hunts you: `{ type: 'defend' }`. */
-  defend: Object.freeze({
-    cost: 1,
-    validate: (game) => checkDefend(game),
-    apply: () => ({ events: defend() }),
-  }),
-  /**
-   * Break away from the enemies beside you: `{ type: 'flee' }`. Steps to the
-   * safest neighbour (systems/combat.js fleeTarget); no parting strike, and
-   * the enemies fled from lose their turn.
-   */
-  flee: Object.freeze({
-    cost: 1,
-    validate(game) {
-      const v = checkFlee(game);
-      return v.ok ? { ok: true } : v;
-    },
-    apply: (game) => ({ events: flee(game) }),
-  }),
   /** Use one consumable (herbs, food, rations, a potion) to heal: `{ type: 'use', item }` (systems/items.js). */
   use: Object.freeze({
     cost: 1,
@@ -154,6 +122,31 @@ export const ACTIONS = Object.freeze({
     apply: (game) => ({ events: returnHome(game) }),
   }),
   /**
+   * Battle (G08, systems/battleFlow.js): play the battle card at `card` in
+   * the battle hand, `{ type: 'battlePlay', card, target?, to? }` (`target`
+   * an enemy id, `to` the hex a stepping card steps to). One turn, no
+   * stride; only while a battle is running. The world's reactions do not
+   * run (`battle: true`): the battle's enemies act inside it.
+   */
+  battlePlay: Object.freeze({
+    cost: 1,
+    battle: true,
+    validate: (game, action) => checkBattleAction(game, action),
+    apply: (game, action) => ({ events: applyBattleAction(game, action) }),
+  }),
+  /**
+   * A basic battle action, always there whatever the hand:
+   * `{ type: 'battleBasic', kind: 'strike', target }`, `{ kind: 'step', to }`,
+   * `{ kind: 'use', item }` or `{ kind: 'flee' }` (only from an arena edge).
+   * As battlePlay.
+   */
+  battleBasic: Object.freeze({
+    cost: 1,
+    battle: true,
+    validate: (game, action) => checkBattleAction(game, action),
+    apply: (game, action) => ({ events: applyBattleAction(game, action) }),
+  }),
+  /**
    * Play the movement card at `index` in the hand: `{ type: 'playCard', index }`
    * (systems/stride.js). Costs no stride and is not a turn: it changes the
    * deck only, so enemies do not react.
@@ -163,10 +156,24 @@ export const ACTIONS = Object.freeze({
     validate: (game, action) => checkPlayCard(game, action.index),
     apply: (game, action) => ({ events: playCard(game, action.index) }),
   }),
-  /** Stay put and let a turn pass: `{ type: 'wait' }`. */
+  /**
+   * Make camp where you stand and run the night (G05, systems/night.js):
+   * `{ type: 'camp', rest?: boolean }`. Allowed at any time on an
+   * expedition; at nightfall it is the only way on. One turn, no stride.
+   * Rest costs food and a card at dawn, and takes a Weary card out.
+   */
+  camp: Object.freeze({
+    cost: 1,
+    validate: (game, action) => checkCamp(game, action),
+    apply: (game, action) => ({ events: makeCamp(game, action) }),
+  }),
+  /**
+   * Stay put and let a turn pass: `{ type: 'wait' }`. Refused at nightfall
+   * (`nightfall`, G05): when nothing is left to pay for, you make camp.
+   */
   wait: Object.freeze({
     cost: 1,
-    validate: () => ({ ok: true }),
+    validate: (game) => (checkNightfall(game).night ? { ok: false, reason: 'nightfall' } : { ok: true }),
     apply() {},
   }),
 });
@@ -185,6 +192,8 @@ export function validateAction(game, action) {
   // Between expeditions (after a return or a defeat) nothing happens in the
   // world until the player sets out again (core/game.js setOut).
   if (game.expedition && game.expedition.status !== 'active') return { ok: false, reason: 'noExpedition' };
+  // While a battle is running (G08) only battle actions are taken.
+  if (game.battle && !def.battle) return { ok: false, reason: 'inBattle' };
   const v = def.validate(game, action);
   if (!v.ok) return { ok: false, reason: v.reason };
   const s = checkStride(game, action);

@@ -9,7 +9,9 @@
  *  - 'consumable': used up by a `use` action (one turn) to restore `heal`
  *    health, up to the maximum; `verb` is the button word (Eat, Drink…);
  *  - 'weapon' / 'armor': worn in the slot of the same name by an `equip`
- *    action (one turn), adding `attack` / `defense` to the player's stats.
+ *    action (one turn), adding `attack` / `defense` to the player's stats,
+ *    and `battleCards` (G07): the battle cards it adds to the battle deck,
+ *    `{ cardId: count }` (data/battleCards.js; checked by validateGearCards).
  *
  * Gathered resources (data/resources.js) keep their ids here: wood, stone,
  * herbs and food (what you forage or fish). Rations are the food you set
@@ -28,12 +30,15 @@ const defs = [
   { id: 'food', name: 'Food', kind: 'consumable', verb: 'Eat', heal: 3, about: 'Berries, fish or game, found on the way.' },
   { id: 'rations', name: 'Rations', kind: 'consumable', verb: 'Eat', heal: 4, about: 'Dried food packed at the sanctuary.' },
   { id: 'healingPotion', name: 'Healing potion', plural: 'Healing potions', kind: 'consumable', verb: 'Drink', heal: 12, about: 'A small flask of restorative tincture.' },
-  { id: 'huntingKnife', name: 'Hunting knife', plural: 'Hunting knives', kind: 'weapon', attack: 2, about: 'Plain, sharp, and better than bare hands.' },
-  { id: 'shortSword', name: 'Short sword', plural: 'Short swords', kind: 'weapon', attack: 3, about: 'Old but sound steel.' },
-  { id: 'paddedJerkin', name: 'Padded jerkin', plural: 'Padded jerkins', kind: 'armor', defense: 1, about: 'Quilted cloth that softens a blow.' },
-  { id: 'ringMail', name: 'Ring mail', kind: 'armor', defense: 2, about: 'Heavy rings on leather; turns teeth and blades.' },
+  { id: 'huntingKnife', name: 'Hunting knife', plural: 'Hunting knives', kind: 'weapon', attack: 2, battleCards: { slash: 3, lunge: 1 }, about: 'Plain, sharp, and better than bare hands.' },
+  { id: 'shortSword', name: 'Short sword', plural: 'Short swords', kind: 'weapon', attack: 3, battleCards: { slash: 3, lunge: 1, cleave: 1 }, about: 'Old but sound steel.' },
+  { id: 'paddedJerkin', name: 'Padded jerkin', plural: 'Padded jerkins', kind: 'armor', defense: 1, battleCards: { brace: 2, sidestep: 1 }, about: 'Quilted cloth that softens a blow.' },
+  { id: 'ringMail', name: 'Ring mail', kind: 'armor', defense: 2, battleCards: { brace: 2, holdFast: 1, sidestep: 1 }, about: 'Heavy rings on leather; turns teeth and blades.' },
 ];
-for (const d of defs) Object.freeze(d);
+for (const d of defs) {
+  if (d.battleCards) Object.freeze(d.battleCards);
+  Object.freeze(d);
+}
 
 /** Items keyed by id. */
 export const ITEMS = Object.freeze(Object.fromEntries(defs.map((d) => [d.id, d])));
@@ -53,8 +58,12 @@ export const slotOf = (id) => {
   return d && SLOTS.includes(d.kind) ? d.kind : null;
 };
 
+import { cardDef } from './movementCards.js';
+
 /**
  * Loot tables (POI finds, enemy rewards) are lists of `[weight, { item: count }]`.
+ * Since G06 an entry may also hold one movement card, `{ card: 'scout' }`
+ * (alongside items or alone): it goes to the movement deck's discard pile.
  * The entry a hash `u32` picks (weights summed, `u32 % total`). Returns a copy.
  */
 export function pickWeighted(table, u32) {
@@ -76,6 +85,10 @@ export function validateLootTable(table, label) {
     const entries = Object.entries(items ?? {});
     if (entries.length === 0) problems.push(`${label}: an entry must contain something`);
     for (const [id, n] of entries) {
+      if (id === 'card') {
+        if (!cardDef(n) || !cardDef(n).playable) problems.push(`${label}: unknown movement card ${n}`);
+        continue;
+      }
       if (!itemDef(id)) problems.push(`${label}: unknown item ${id}`);
       if (!Number.isInteger(n) || n < 1) problems.push(`${label}: count for ${id} must be an integer >= 1`);
     }

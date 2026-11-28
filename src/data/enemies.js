@@ -3,7 +3,7 @@
  * lives in src/render/enemyArt.js).
  *
  * - health / attack / defense: combat stats (systems/combat.js): a blow deals
- *   attack − defense (at least 1), with terrain cover, Defend and a charge
+ *   attack − defense (at least 1), with terrain cover, a block and a charge
  *   adjusting it.
  * - detectRange: hex distance at which an idle enemy notices the player.
  *   Kept at or below the player's sight radius (mapMemory SIGHT_RADIUS = 4),

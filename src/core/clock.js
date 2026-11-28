@@ -5,6 +5,10 @@
  * within the day part are all computed from it. Time only moves when a
  * successful action advances it (see game.js): nothing here runs on a timer.
  *
+ * Since G05 the day and day part players see come from the expedition
+ * (`dayClock` below); `timeOf` is the turn-based world clock, kept for
+ * the journal's stamps.
+ *
  * A day has four parts of TURNS_PER_DAY_PART turns each. Turn 0 is the start
  * of the first morning (day 1). As a rough scale, a turn is about half an
  * hour: 12 turns per part, 48 per day.
@@ -53,6 +57,26 @@ export function advanceClock(clock, turns) {
     partChanged: a.day !== b.day || a.partIndex !== b.partIndex,
     dayChanged: a.day !== b.day,
   };
+}
+
+/**
+ * The expedition's day clock (G05; design: docs/EXPEDITION_DECK.md §4.5).
+ * The day number comes from the nights camped (day 1 before the first), and
+ * the day part from the share of today's hand played: morning, afternoon,
+ * then evening once two thirds of today's playable cards are played (or
+ * there were none), and night once nightfall has come (nothing left to pay
+ * for; systems/night.js). The turn counter above stays the internal step.
+ * @param {{ nights: number, drawn: number, played: number, nightfall: boolean }} today
+ *   `drawn` / `played`: playable cards drawn and played today (movementDeck.js `today()`).
+ * @returns {{ day: number, part: 'morning'|'afternoon'|'evening'|'night', partIndex: number }}
+ */
+export function dayClock({ nights, drawn, played, nightfall }) {
+  const day = nights + 1;
+  let partIndex;
+  if (nightfall) partIndex = 3;
+  else if (drawn <= 0) partIndex = 2;
+  else partIndex = Math.min(2, Math.floor((played * 3) / drawn));
+  return { day, part: DAY_PARTS[partIndex], partIndex };
 }
 
 const CLOCK_SAVE_VERSION = 1;

@@ -9,7 +9,7 @@ import { placeEnemies, CLEARANCE, ENEMY_LAYOUT_VERSION } from '../src/world/enem
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { createTravel } from '../src/systems/travel.js';
 import {
-  createEnemies, createEnemyReaction, enemyIntent, stubAttack, SANCTUARY_WARD,
+  createEnemies, createEnemyReaction, enemyIntent, SANCTUARY_WARD,
 } from '../src/systems/enemies.js';
 import { decideTap } from '../src/ui/moveIntent.js';
 import { planRoute } from '../src/systems/movement.js';
@@ -194,25 +194,30 @@ test('a hunting enemy approaches one hex per turn and attacks only when adjacent
   assert.deepEqual(types(r), [], 'arriving beside you is not yet an attack');
   const before = JSON.stringify(game.player);
   r = wait(turns, game);
-  assert.deepEqual(types(r), ['enemyAttack']);
-  assert.deepEqual(r.interrupt, { reason: 'enemy' });
-  assert.equal(r.events[0].stub, true, 'combat is a Task 10 handoff');
-  assert.equal(r.events[0].damage, 0);
-  assert.equal(JSON.stringify(game.player), before, 'the stub attack changes nothing');
-  assert.equal(hexDistance(wolf.position, game.player.position), 1, 'it holds its ground to attack');
+  assert.deepEqual(types(r), ['enemyEngaged']);
+  assert.deepEqual(r.interrupt, { reason: 'battle' });
+  assert.equal(r.events[0].charge, false);
+  assert.equal(JSON.stringify(game.player), before, 'engaging deals no blow on the map (G08: battles do)');
+  assert.equal(hexDistance(wolf.position, game.player.position), 1, 'it holds its ground to engage');
 });
 
-test('the combat handoff receives each attack', () => {
+test('the battle handoff receives every enemy that engages, after all have acted', () => {
   const { game } = asciiGame(FIELD);
   const calls = [];
-  const attack = (g, enemy, opts) => { calls.push([enemy.type, opts.charge]); return [{ type: 'enemyAttack', id: enemy.id, enemy: enemy.type, at: enemy.position, charge: opts.charge, damage: 2 }]; };
-  const turns = createTurnSystem({ reactions: [createEnemyReaction({ attack })] });
+  const startBattle = (g, engaged) => { calls.push(engaged.map((e) => e.type)); return [{ type: 'battleStarted' }]; };
+  const turns = createTurnSystem({ reactions: [createEnemyReaction({ startBattle })] });
   game.enemies.add('wolf', hex(8, 2));
+  game.enemies.add('wolf', hex(6, 2));
   place(game, hex(7, 2));
   const r = wait(turns, game);
-  assert.deepEqual(calls, [['wolf', false]]);
-  assert.equal(r.events.at(-1).damage, 2);
-  assert.deepEqual(stubAttack(game, game.enemies.list[0]).map((e) => e.stub), [true]);
+  assert.deepEqual(calls, [['wolf', 'wolf']]);
+  assert.deepEqual(types(r).slice(-1), ['battleStarted']);
+  assert.deepEqual(r.interrupt, { reason: 'battle' });
+  // While a battle runs, the world's enemies do nothing.
+  game.battle = {};
+  const pos = JSON.stringify(game.enemies.list);
+  assert.equal(createEnemyReaction({ startBattle })(game, { turn: 5, action: { type: 'wait' } }), undefined);
+  assert.equal(JSON.stringify(game.enemies.list), pos);
 });
 
 test('enemies path around obstacles and never step onto blocked terrain', () => {
@@ -315,7 +320,7 @@ test('a boar charges along a straight line and strikes in the same turn', () => 
   place(game, hex(8, 2)); // 4 away: out of its detect range (3)
   const r0 = move(turns, game, hex(9, 2)); // 3 away in a straight line
   assert.equal(boar.mode, 'hunting');
-  assert.deepEqual(types(r0), ['enemyDetected', 'enemyAttack']);
+  assert.deepEqual(types(r0), ['enemyDetected', 'enemyEngaged']);
   assert.equal(r0.events[1].charge, true);
   assert.ok(hexEquals(boar.position, hex(10, 2)), 'two hexes in one turn, ending beside you');
   assert.equal(enemyIntent(game, boar), 'attack');
@@ -335,7 +340,7 @@ test('a boar off the line closes in one hex at a time; a blocked line stops the 
   const b2 = t.game.enemies.add('boar', hex(9, 2));
   place(t.game, hex(6, 2)); // a straight line, but the dash (8,2 → 7,2) would cross the mountain at 7,2
   const r2 = wait(t.turns, t.game);
-  assert.ok(!r2.events.some((e) => e.type === 'enemyAttack'), 'no charge through a mountain');
+  assert.ok(!r2.events.some((e) => e.type === 'enemyEngaged'), 'no charge through a mountain');
   assert.ok(t.world.isWalkable(b2.position));
 });
 
@@ -367,7 +372,7 @@ test('a skeleton moves only every other turn but attacks every turn', () => {
   for (let i = 0; i < 6; i++) {
     const before = sk.position;
     const r = wait(turns, game);
-    moved.push(!hexEquals(before, sk.position) ? `m${r.turn % 2}` : types(r).includes('enemyAttack') ? 'a' : '-');
+    moved.push(!hexEquals(before, sk.position) ? `m${r.turn % 2}` : types(r).includes('enemyEngaged') ? 'a' : '-');
   }
   // Turns 1..6: moves on even turns only; adjacent from turn 4, then attacks every turn.
   assert.deepEqual(moved, ['-', 'm0', '-', 'm0', 'a', 'a']);
@@ -470,9 +475,8 @@ test('enemy text', () => {
   assert.equal(enemyText.enemyNote(wolf, 'idle'), ' · Wolf · health 8/8 · has not noticed you');
   assert.match(enemyText.describeEnemyHex('Grassland · q 3, r 1', { type: 'boar', health: 12 }, 'charge'), /^Grassland · q 3, r 1 · Boar · health 12\/12 · about to charge · Charges/);
   assert.equal(describeEvent({ type: 'enemyDetected', enemy: 'wolf', at: hex(3, 0), from: hex(0, 0) }), 'A wolf has noticed you · 3 hexes east');
-  assert.equal(describeEvent({ type: 'enemyAttack', enemy: 'wolf', charge: false, stub: true }), 'The wolf attacks (combat not implemented yet: no damage)');
-  assert.equal(describeEvent({ type: 'enemyAttack', enemy: 'boar', charge: true, stub: true }), 'The boar charges into you (combat not implemented yet: no damage)');
-  assert.equal(describeEvent({ type: 'enemyAttack', enemy: 'boar', charge: false }), 'The boar attacks');
+  assert.equal(describeEvent({ type: 'enemyEngaged', enemy: 'wolf', charge: false }), 'The wolf attacks');
+  assert.equal(describeEvent({ type: 'enemyEngaged', enemy: 'boar', charge: true }), 'The boar charges you');
   assert.equal(describeEvent({ type: 'enemyDisengaged', enemy: 'wolf', reason: 'distance' }), 'The wolf gives up the chase');
   assert.equal(describeEvent({ type: 'enemyDisengaged', enemy: 'boar', reason: 'territory' }), 'The boar turns back to its ground');
   assert.equal(describeEvent({ type: 'enemyDisengaged', enemy: 'skeleton', reason: 'sanctuary' }), 'The skeleton will not follow you into the sanctuary');

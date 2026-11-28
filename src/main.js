@@ -35,7 +35,6 @@ async function boot() {
     { decideTap },
     text,
     clockText,
-    { timeOf },
     { createMapPanel },
     { nodeState },
     gatherText,
@@ -45,7 +44,6 @@ async function boot() {
     { enemyIntent },
     enemyText,
     { ENEMY_TYPES },
-    combat,
     combatText,
     { createSanctuaryPanel },
     contextActions,
@@ -60,7 +58,14 @@ async function boot() {
     saveText,
     savePanels,
     strideText,
-    { planningCost },
+    { planningCost, routeEstimate, homeEstimate, suggestCard },
+    { createHandBar },
+    { checkNightfall, campPreview, dayClockOf },
+    campText,
+    { createCampPanel },
+    battleFlow,
+    battleText,
+    { createBattlePanel },
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -79,7 +84,6 @@ async function boot() {
     import('./ui/moveIntent.js'),
     import('./ui/travelText.js'),
     import('./ui/clockText.js'),
-    import('./core/clock.js'),
     import('./ui/mapPanel.js'),
     import('./systems/gathering.js'),
     import('./ui/gatherText.js'),
@@ -89,7 +93,6 @@ async function boot() {
     import('./systems/enemies.js'),
     import('./ui/enemyText.js'),
     import('./data/enemies.js'),
-    import('./systems/combat.js'),
     import('./ui/combatText.js'),
     import('./ui/sanctuaryPanel.js'),
     import('./ui/contextActions.js'),
@@ -105,6 +108,13 @@ async function boot() {
     import('./ui/savePanels.js'),
     import('./ui/strideText.js'),
     import('./systems/stride.js'),
+    import('./ui/handBar.js'),
+    import('./systems/night.js'),
+    import('./ui/campText.js'),
+    import('./ui/campPanel.js'),
+    import('./systems/battleFlow.js'),
+    import('./ui/battleText.js'),
+    import('./ui/battlePanel.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
@@ -154,7 +164,7 @@ async function boot() {
   if (slot.status === 'unavailable') saveStatus = { state: 'unavailable', error: slot.error };
   else if (damaged) saveStatus = { state: 'held' };
   else if (slot.status === 'ok') {
-    const t = timeOf(slot.game.clock.turn);
+    const t = dayClockOf(slot.game);
     saveStatus = { state: 'saved', turn: slot.game.clock.turn, day: t.day, part: t.part };
   }
   useGame(slot.status === 'ok' ? slot.game : createGame(createWorld(urlSeed ?? randomSeed(), WORLD_RADIUS)));
@@ -165,7 +175,7 @@ async function boot() {
     if (!storage) return;
     if (damaged) { saveStatus = { state: 'held' }; return; }
     const r = saveSlot.writeSave(storage, game);
-    const t = timeOf(game.clock.turn);
+    const t = dayClockOf(game);
     saveStatus = r.ok ? { state: 'saved', turn: game.clock.turn, day: t.day, part: t.part } : { state: 'failed', error: r.error };
     if (!r.ok) console.warn(`Everwake: ${r.error}`);
   }
@@ -174,15 +184,21 @@ async function boot() {
   // the clock, reactions (enemies, systems/enemies.js), visibility, log,
   // expedition tally, save. Invalid actions cost no turn and are not saved;
   // nothing happens while idle.
-  // Reactions: the enemies (with real blows), then the player's condition
-  // (defeat at 0 health, recovery on sanctuary ground): systems/combat.js.
-  const turns = createTurnSystem({ reactions: combat.createCombatReactions(), onSave: () => autosave() });
+  // Reactions: the enemies (an enemy that reaches you starts a battle,
+  // systems/battleFlow.js), then the player's condition (defeat at 0 health,
+  // recovery on sanctuary ground): systems/combat.js.
+  const turns = createTurnSystem({ reactions: battleFlow.createCombatReactions(), onSave: () => autosave() });
 
   // UI/view state only: nothing here is game/world state and none is saved.
   // `preview` is a planned route awaiting confirmation; `noWay` marks a hex
   // that cannot be reached; `selected` is the hex the readout talks about;
-  // `travelTarget` is the node a route is walking next to, if any.
-  const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null };
+  // `travelTarget` is the node a route is walking next to, if any;
+  // `stridePrompt` (G04) is `{ cost }` (the next step's price) after travel
+  // stopped for stride, until a card is played (which resumes the previewed
+  // route) or anything else is done.
+  // `nightOffered` (G05) is the night (`expedition:nights`) whose camp
+  // screen has opened by itself, so closing it does not reopen it.
+  const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, stridePrompt: null, nightOffered: null };
   let readoutText = text.MOVE_HINT;
   let cam = null; // created once the canvas has a size
 
@@ -295,14 +311,20 @@ async function boot() {
     surface.requestRepaint();
   }
 
-  /** Camera follow: recentre when the player nears the edge of the view. */
+  const hudBottom = document.querySelector('.hud-bottom');
+  /**
+   * Camera follow: recentre when the player nears the edge of the view, or
+   * goes under the bottom stack (the hand bar, G04, is tall on phones).
+   */
   function followPlayer() {
     const { width, height } = surface.getSize();
     const view = camera.cameraToView(cam, width, height);
     const c = hexToScreen(view, player.position);
     const mx = Math.min(width * 0.4, Math.max(view.size * 2, width * 0.18));
     const my = Math.min(height * 0.4, Math.max(view.size * 2, height * 0.18));
-    if (c.x < mx || c.x > width - mx || c.y < my || c.y > height - my) {
+    const under = height - hudBottom.getBoundingClientRect().top + view.size;
+    const myBottom = Math.min(height * 0.45, Math.max(my, under));
+    if (c.x < mx || c.x > width - mx || c.y < my || c.y > height - myBottom) {
       updateCamera(camera.centerOnHex(cam, player.position));
     }
   }
@@ -314,7 +336,7 @@ async function boot() {
    */
   function showEnded() {
     travel.stop({ silent: true });
-    Object.assign(ui, { preview: null, travelTarget: null, selected: null, noWay: null });
+    Object.assign(ui, { preview: null, travelTarget: null, selected: null, noWay: null, stridePrompt: null });
     if (inventoryPanel.isOpen) inventoryPanel.close();
     readoutText = clockText.describeEvents(lastEvents);
     updateCamera(camera.centerOnHex(cam, player.position));
@@ -334,20 +356,78 @@ async function boot() {
     worldPanel.showSaveStatus(saveText.describeSaveStatus(saveStatus));
     hud.showStatus(text.describePlayer(player));
     hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
-    hud.showClock(clockText.describeClock(game.clock.turn), timeOf(game.clock.turn).part);
+    const day = dayClockOf(game);
+    const nightfall = checkNightfall(game).night;
+    hud.showClock(clockText.describeClock(day, game.clock.turn), day.part);
     hud.setWaitEnabled(!travel.active && game.expedition.status === 'active');
+    hud.setCampState(!travel.active && game.expedition.status === 'active', nightfall);
     hud.showInventory(itemText.inventoryEntries(player.inventory));
     hud.showActions(contextOptions().map(buttonFor));
-    hud.showStride(strideText.describeStride(game.deck));
-    hud.showHand(strideText.handButtons(game.deck.hand()), game.expedition.status === 'active');
+    showHandBar();
     surface.requestRepaint();
     mapPanel.refresh();
     journalPanel.refresh();
     inventoryPanel.refresh();
+    // A battle (G08) is its own scene over the map, until it ends; a reload resumes it.
+    if (game.battle) {
+      if (battlePanel.open) battlePanel.show();
+      else if (!document.querySelector('dialog[open]')) {
+        travel.stop({ silent: true });
+        battlePanel.show(readoutText);
+      }
+    } else if (battlePanel.open) battlePanel.close();
+    // Nightfall (G05): the camp screen opens by itself, once per night.
+    const nightKey = `${game.expedition.number}:${game.expedition.nights}`;
+    if (nightfall && !travel.active && ui.nightOffered !== nightKey && !document.querySelector('dialog[open]')) {
+      ui.nightOffered = nightKey;
+      campPanel.show();
+    }
+  }
+
+  /**
+   * The hand bar (G04): pool, counts, Home, the hand, and the short-on-stride
+   * prompt while it stands (it needs a route to resume and an expedition).
+   */
+  function showHandBar() {
+    const deck = game.deck;
+    const hand = deck.hand();
+    const active = game.expedition.status === 'active';
+    if (ui.stridePrompt && (!ui.preview || travel.active || !active)) ui.stridePrompt = null;
+    // At nightfall (G05) the prompt says so and offers the camp screen instead.
+    const night = active && checkNightfall(game).night;
+    if (night) ui.stridePrompt = null;
+    const sp = ui.stridePrompt;
+    const suggested = sp ? suggestCard(hand, sp.cost - deck.pool()) : -1;
+    handBar.show({
+      pool: strideText.describePool(deck),
+      poolLabel: strideText.describePoolLabel(deck),
+      counts: strideText.describeCounts(deck),
+      home: strideText.describeHome(homeEstimate(game)),
+      cards: strideText.handButtons(hand, suggested),
+      enabled: active,
+      prompt: night ? campText.nightPrompt() : sp ? strideText.stridePrompt(sp.cost, deck.pool(), hand, suggested) : null,
+    });
+  }
+
+  /** The stride readout for a planned route: "9 stride, about 2 cards (you have …)". */
+  const routeText = (path) => strideText.describeRouteStride(routeEstimate(game, path));
+
+  /** Travel the previewed route (after a card was played for it). */
+  function resumePreview() {
+    const p = ui.preview;
+    ui.stridePrompt = null;
+    if (!p || p.path.length === 0) return false;
+    ui.preview = null;
+    ui.noWay = null;
+    ui.selected = p.target ?? p.destination;
+    ui.travelTarget = p.target ?? null;
+    travel.start(p.path); // onTravelEvent updates the readout
+    return true;
   }
 
   function onTravelEvent(e) {
     const label = labelOf(e.destination);
+    ui.stridePrompt = null;
     if (e.type === 'step') {
       readoutText = clockText.withEvents(text.describeTravelling(label, e.done, e.total), lastEvents);
     } else if (e.type === 'arrived') {
@@ -367,7 +447,11 @@ async function boot() {
         : null;
       const resumeLabel = target ? labelOf(target) : label;
       if (e.type === 'stopped') readoutText = text.describeStopped(resumeLabel, e.done, e.total);
-      else if (e.type === 'needStride') readoutText = strideText.describeNeedStride(resumeLabel, e.done, e.total, e.cost, e.pool);
+      else if (e.type === 'needStride') {
+        // The hand bar offers a card; playing any card resumes (G04).
+        if (ui.preview) ui.stridePrompt = { cost: e.cost };
+        readoutText = strideText.describeNeedStride(resumeLabel, e.done, e.total, e.cost, e.pool);
+      }
       else readoutText = clockText.withEvents(text.describeInterrupted(resumeLabel, e.done, e.total), lastEvents);
     } else if (e.type === 'blocked') {
       ui.preview = null;
@@ -383,6 +467,7 @@ async function boot() {
 
   function applyTapAction(action) {
     ui.noWay = null;
+    ui.stridePrompt = null;
     switch (action.kind) {
       case 'clear':
         ui.preview = null;
@@ -409,14 +494,14 @@ async function boot() {
         const p = action.preview;
         ui.preview = p;
         ui.selected = p.destination;
-        readoutText = text.describePreview(labelOf(p.destination), p.path.length, p.cost) + noteFor(p.destination);
+        readoutText = text.describePreview(labelOf(p.destination), p.path.length, routeText(p.path)) + noteFor(p.destination);
         break;
       }
       case 'approach': {
         const p = action.preview;
         ui.preview = p;
         ui.selected = p.target;
-        readoutText = gatherText.describeApproach(labelOf(p.target), nodeInfo(p.target), p.path.length, p.cost);
+        readoutText = gatherText.describeApproach(labelOf(p.target), nodeInfo(p.target), p.path.length, routeText(p.path));
         break;
       }
       case 'node':
@@ -448,7 +533,7 @@ async function boot() {
         readoutText = text.describeUnexplored(action.at);
         break;
       case 'enemy': {
-        // Inspect only (no turn): fighting is done with the Attack button.
+        // Inspect only (no turn): an enemy that reaches you starts a battle (G08).
         const foe = enemyInfo(action.at);
         ui.preview = null;
         ui.selected = action.at;
@@ -493,11 +578,10 @@ async function boot() {
       recenter: document.getElementById('recenter'),
       clock: document.getElementById('clock-status'),
       wait: document.getElementById('wait-button'),
+      camp: document.getElementById('camp-button'),
       inventory: document.getElementById('inventory-status'),
       health: document.getElementById('health-status'),
       actions: document.getElementById('context-actions'),
-      stride: document.getElementById('stride-status'),
-      hand: document.getElementById('hand'),
     },
     {
       onToggleCoords(on) {
@@ -516,16 +600,14 @@ async function boot() {
         const result = act({ type: 'wait' });
         if (result.ok) {
           ui.noWay = null;
+          ui.stridePrompt = null;
           readoutText = clockText.withEvents(clockText.WAITED, lastEvents);
-        }
+        } else readoutText = campText.describeWaitRefused(result.reason);
         refresh();
       },
-      onPlayCard(index) {
-        // Not a turn (G03): the deck changes, nothing else. A Scout card's
-        // sight is applied at once by the pipeline's observe step.
-        const result = act({ type: 'playCard', index });
-        readoutText = result.ok ? clockText.describeEvents(lastEvents) : strideText.describeCardRefused(result.reason);
-        refresh();
+      onCamp() {
+        if (travel.active) return; // the button is disabled while travelling
+        campPanel.show();
       },
       onAction(index) {
         // Buttons are rebuilt on every refresh, so `index` names a current
@@ -536,18 +618,123 @@ async function boot() {
         const result = act(actionFor(option));
         ui.preview = null;
         ui.noWay = null;
+        ui.stridePrompt = null;
         ui.selected = o.at ?? null;
         if (result.ok) readoutText = clockText.describeEvents(lastEvents);
         else if (result.reason === 'noStride') readoutText = strideText.describeNoStride(labelOf(o.at ?? player.position), result.cost, result.pool);
         else if (kind === 'gather') readoutText = gatherText.describeGatherRefused(result.reason, labelOf(o.at));
         else if (kind === 'interact') readoutText = poiText.describeInteractRefused(result.reason, labelOf(o.at));
         else if (kind === 'return') readoutText = expeditionText.describeReturnRefused(result.reason);
-        else readoutText = combatText.describeCombatRefused(kind, result.reason, o.at && kind === 'attack' ? labelOf(o.at) : '');
-        if (result.ok && kind === 'flee') followPlayer();
+        else readoutText = combatText.describeCombatRefused(kind, result.reason);
         refresh();
       },
     },
   );
+
+  /**
+   * Play the card at `index` (G03: not a turn, so nothing reacts; a Scout's
+   * sight is mapped at once by the pipeline's observe step). After travel
+   * stopped for stride, a card played resumes the route (G04); if it was
+   * still not enough, travel stops again at once and prompts again.
+   */
+  function playCard(index) {
+    const resume = !!ui.stridePrompt && !travel.active;
+    const result = act({ type: 'playCard', index });
+    if (!result.ok) {
+      readoutText = strideText.describeCardRefused(result.reason);
+      refresh();
+      return;
+    }
+    readoutText = clockText.describeEvents(lastEvents);
+    if (!(resume && resumePreview())) refresh();
+  }
+
+  const handBar = createHandBar(
+    {
+      root: document.getElementById('hand-bar'),
+      pool: document.getElementById('stride-pool'),
+      counts: document.getElementById('deck-counts'),
+      home: document.getElementById('home-estimate'),
+      cards: document.getElementById('hand'),
+      prompt: document.getElementById('stride-prompt'),
+      promptText: document.getElementById('stride-prompt-text'),
+      promptButton: document.getElementById('stride-prompt-play'),
+    },
+    {
+      onPlayCard: (index) => playCard(index),
+      onPromptPlay() {
+        if (game.expedition.status === 'active' && checkNightfall(game).night) { campPanel.show(); return; }
+        if (!ui.stridePrompt) return;
+        const index = suggestCard(game.deck.hand(), ui.stridePrompt.cost - game.deck.pool());
+        if (index >= 0) playCard(index);
+      },
+    },
+  );
+
+  // The camp screen (G05): camp, or rest, as one turn through the pipeline.
+  const campPanel = createCampPanel(
+    {
+      dialog: document.getElementById('camp-dialog'),
+      title: document.getElementById('camp-title'),
+      intro: document.getElementById('camp-intro'),
+      rows: document.getElementById('camp-rows'),
+      message: document.getElementById('camp-message'),
+      cancel: document.getElementById('camp-cancel'),
+      rest: document.getElementById('camp-rest'),
+      confirm: document.getElementById('camp-confirm'),
+    },
+    {
+      view: () => campText.campView(campPreview(game)),
+      onCamp(rest) {
+        travel.stop({ silent: true });
+        const result = act({ type: 'camp', rest });
+        if (!result.ok) return campText.describeCampRefused(result.reason);
+        campPanel.close();
+        Object.assign(ui, { preview: null, travelTarget: null, noWay: null, stridePrompt: null, selected: null });
+        readoutText = campText.describeDawnReport(lastEvents); // a defeat by hunger rewrites it
+        refresh();
+        return null;
+      },
+    },
+  );
+  document.getElementById('camp-dialog').addEventListener('close', () => refresh());
+
+  // The battle scene (G08): every action in it is one battle turn through the pipeline.
+  const battlePanel = createBattlePanel(
+    {
+      dialog: document.getElementById('battle-dialog'),
+      status: document.getElementById('battle-status'),
+      canvas: document.getElementById('battle-canvas'),
+      enemies: document.getElementById('battle-enemies'),
+      hint: document.getElementById('battle-hint'),
+      choiceRow: document.getElementById('battle-choice-row'),
+      choices: document.getElementById('battle-choices'),
+      cancel: document.getElementById('battle-cancel'),
+      hand: document.getElementById('battle-hand'),
+      basics: document.getElementById('battle-basics'),
+      message: document.getElementById('battle-message'),
+    },
+    {
+      scene: () => (game.battle ? { battle: game.battle, tileAt: world.tileAt, sanctuary: world.sanctuary } : null),
+      onAct(a) {
+        const result = act(battleFlow.fromBattleAction(a));
+        if (!result.ok) return battleText.describeBattleRefused(result.reason);
+        const shown = clockText.describeEvents(lastEvents);
+        readoutText = shown;
+        if (!game.battle) {
+          // Back on the map, where the battle started (or at the sanctuary after a defeat).
+          battlePanel.close();
+          Object.assign(ui, { selected: null, noWay: null, stridePrompt: null });
+          followPlayer();
+        }
+        refresh();
+        return shown;
+      },
+    },
+    report,
+  );
+  // The battle cannot be skipped: if the dialog is closed while a battle runs (Escape on some browsers), it reopens.
+  document.getElementById('battle-dialog').addEventListener('close', () => { if (game.battle) refresh(); });
 
   const worldPanel = createWorldPanel(
     {
@@ -590,7 +777,7 @@ async function boot() {
   /** Download the current world's save; returns what to show. */
   function exportSave() {
     if (damaged) return 'There is no world to export yet: download the damaged save instead.';
-    const name = saveSlot.exportFileName(game, timeOf(game.clock.turn).day);
+    const name = saveSlot.exportFileName(game, dayClockOf(game).day);
     download(name, saveSlot.exportText(game));
     return `Save exported as ${name}.`;
   }
@@ -615,10 +802,11 @@ async function boot() {
   /** Put `next` in play (a new world or an imported save), save it, and show it. */
   function adopt(next, readout) {
     travel.stop({ silent: true });
+    battlePanel.close();
     useGame(next);
     writeSeedToUrl(world.seed);
     worldPanel.showSeed(world.seed);
-    Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null });
+    Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null, nightOffered: null });
     pendingEnd = null;
     lastEvents = [];
     sanctuaryPanel.close();

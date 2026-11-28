@@ -3,9 +3,10 @@
  * line, the world
  * clock with its Wait button, the inventory line, the contextual action
  * buttons (Attack / Defend / Flee / Use in a fight, Search / Open / Read for
- * points of interest, Gather for resource nodes), the stride line and one
- * button per movement card in hand (G03), the coordinate debug toggle, and zoom / recentre buttons (an
- * alternative to wheel and pinch). Recentre centres on the player.
+ * points of interest, Gather for resource nodes), the coordinate debug
+ * toggle, and zoom / recentre buttons (an alternative to wheel and pinch).
+ * Recentre centres on the player. The movement cards and stride have their
+ * own bar (ui/handBar.js, G04).
  */
 import { hexDistance } from '../world/hex.js';
 
@@ -40,16 +41,16 @@ export function describeSelection(selected, terrain = null, sanctuary = null) {
  * @param {{
  *   readout: HTMLElement, status: HTMLElement, coordsToggle: HTMLButtonElement,
  *   zoomIn: HTMLButtonElement, zoomOut: HTMLButtonElement, recenter: HTMLButtonElement,
- *   clock: HTMLElement, wait: HTMLButtonElement, health: HTMLElement,
- *   inventory: HTMLElement, actions: HTMLElement, stride: HTMLElement, hand: HTMLElement,
+ *   clock: HTMLElement, wait: HTMLButtonElement, camp?: HTMLButtonElement, health: HTMLElement,
+ *   inventory: HTMLElement, actions: HTMLElement,
  * }} el
  * @param {{
  *   onToggleCoords: (on: boolean) => void,
  *   onZoomStep: (factor: number) => void,
  *   onRecenter: () => void,
  *   onWait: () => void,
+ *   onCamp: () => void,
  *   onAction: (index: number) => void,
- *   onPlayCard: (index: number) => void,
  * }} handlers
  */
 export function createHud(el, handlers) {
@@ -62,16 +63,12 @@ export function createHud(el, handlers) {
   el.zoomOut.addEventListener('click', () => handlers.onZoomStep(1 / 1.25));
   el.recenter.addEventListener('click', () => handlers.onRecenter());
   el.wait.addEventListener('click', () => handlers.onWait());
+  el.camp?.addEventListener('click', () => handlers.onCamp());
   el.actions.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-index]');
     if (btn) handlers.onAction(Number(btn.dataset.index));
   });
-  el.hand.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-card-index]');
-    if (btn && !btn.disabled) handlers.onPlayCard(Number(btn.dataset.cardIndex));
-  });
   let actionsSig = null;
-  let handSig = null;
 
   return {
     /** Main feedback line (selection, route, travel progress). */
@@ -116,10 +113,10 @@ export function createHud(el, handlers) {
       });
     },
     /**
-     * One button per thing that can be done here (`[{ key, kind: 'attack' |
-     * 'defend' | 'flee' | 'use' | 'interact' | 'gather', poi?, resource?,
-     * enemy?, text, where, label }]`): combat first, then POIs, then
-     * resource nodes; hidden when there is none. Buttons are rebuilt only
+     * One button per thing that can be done here (`[{ key, kind: 'use' |
+     * 'interact' | 'gather' | 'return', poi?, resource?, text, where,
+     * label }]`): consumables first, then POIs, then resource nodes;
+     * hidden when there is none. Buttons are rebuilt only
      * when the set changes, so focus survives a refresh.
      */
     showActions(buttons) {
@@ -132,7 +129,6 @@ export function createHud(el, handlers) {
         btn.className = `hud-button hud-button--action hud-button--${b.kind}`;
         if (b.resource) btn.dataset.resource = b.resource;
         if (b.poi) btn.dataset.poi = b.poi;
-        if (b.enemy) btn.dataset.enemy = b.enemy;
         btn.dataset.index = String(i);
         btn.setAttribute('aria-label', b.label);
         btn.title = b.label;
@@ -144,35 +140,15 @@ export function createHud(el, handlers) {
       }));
       el.actions.hidden = buttons.length === 0;
     },
-    /** The stride line (strideText.describeStride). */
-    showStride(text) {
-      if (el.stride.textContent !== text) el.stride.textContent = text;
-    },
-    /**
-     * One button per card in hand (`[{ index, card, text, label, playable }]`,
-     * strideText.handButtons); unplayable cards (Weary) are shown disabled.
-     * Rebuilt only when the hand changes, so focus survives a refresh.
-     */
-    showHand(cards, enabled = true) {
-      const sig = JSON.stringify([cards, enabled]);
-      if (sig === handSig) return;
-      handSig = sig;
-      el.hand.replaceChildren(...cards.map((c) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'hud-button hud-button--small hud-button--card';
-        btn.dataset.card = c.card;
-        btn.dataset.cardIndex = String(c.index);
-        btn.disabled = !c.playable || !enabled;
-        btn.setAttribute('aria-label', c.label);
-        btn.title = c.label;
-        btn.textContent = c.text;
-        return btn;
-      }));
-    },
     /** Wait is unavailable while a route is being walked. */
     setWaitEnabled(on) {
       el.wait.disabled = !on;
+    },
+    /** Camp (G05) is available on an expedition, when not travelling; `night` marks nightfall. */
+    setCampState(on, night) {
+      if (!el.camp) return;
+      el.camp.disabled = !on;
+      el.camp.toggleAttribute('data-night', night);
     },
     /** Disable zoom buttons at the zoom limits so they never do nothing silently. */
     showZoom(cam) {
