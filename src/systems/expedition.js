@@ -59,6 +59,7 @@ import { tierIndexOf, tierDef } from '../world/tiers.js';
 import { clearPouch } from './pouch.js';
 import { clearRelics } from './relics.js';
 import { freshWake } from './wake.js';
+import { freshTravel } from './travelEvents.js';
 
 /** The player's sight radius: the base plus Cartographer. */
 export const sightRadiusOf = (game) => SIGHT_RADIUS + effectsOf(game).sight;
@@ -77,6 +78,7 @@ export function createExpedition(game, number) {
   return {
     number, status: 'active', startTurn: game.clock.turn, knownAtStart: game.memory.knownCount, tally: emptyTally(),
     ...freshWake(),
+    ...freshTravel(),
   };
 }
 
@@ -196,7 +198,7 @@ export function finishExpedition(game, e) {
   game.expedition.status = 'ended';
   // W06: the land settles. The Wake is back to 0 and the extra enemies it brought are gone
   // (the next set-out resets it anyway; the save checks rely on it).
-  Object.assign(game.expedition, freshWake());
+  Object.assign(game.expedition, freshWake(), freshTravel());
   game.enemies.removeTransient();
   game.progress.insight += report.insight.total;
   game.progress.history.push(report);

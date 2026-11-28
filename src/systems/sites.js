@@ -18,6 +18,10 @@
  *
  * **The scene** is `game.scene` while it lasts:
  *   `{ at, id, step, stage: 'choose' | 'battle' | 'pick', after, pick }`
+ * and, for a travel event (W07, systems/travelEvents.js), also
+ * `travel: true, key`: `at` is where the player stood when it happened,
+ * there is no site to spend, and its randomness comes from `key` (a
+ * seeded hash of the expedition and the check) instead of the site's hex.
  * (`at` the site's hex, `id` the event in front of the player, `step` how
  * many options have been taken here, `after` while a battle it started is
  * under way or a reward pick is up: `{ option, outcome, from }`, the
@@ -83,8 +87,14 @@ import { defeat } from './combat.js';
 export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'card', 'blueprint', 'relic', 'reveal', 'spawn', 'battle', 'chain']);
 
 const SALT = 0x5c3e7e01;
+const TRAVEL_SALT = 0x7a3e11c5;
 const copy = (h) => ({ q: h.q, r: h.r });
 const seedOf = (game) => ((game.world.seedNumber ?? 0) ^ SALT) >>> 0;
+
+/** The scene's randomness for draw `n`: by its site's hex, or (W07) by a travel event's key. */
+const sceneHash = (game, s, n) => (s.travel
+  ? hashInts((seedOf(game) ^ TRAVEL_SALT) >>> 0, s.key, 0, n)
+  : hashInts(seedOf(game), s.at.q, s.at.r, n));
 
 /** Effects of an event (and its follow-ups' own) that the game can't apply yet, as `kind` names. */
 export function unappliedEffects(event) {
@@ -138,6 +148,14 @@ export function openScene(game, poi, id) {
   if (left > 0) game.changes.recordPoiUse(poi, left);
   if (!game.changes.siteEvent(poi)) game.changes.recordSiteEvent(poi, id, game.expedition?.number ?? 1);
   game.scene = { at: copy(poi), id, step: 0, stage: 'choose', after: null, pick: null };
+}
+
+/**
+ * Open the travel event `id` where the player stands (W07,
+ * systems/travelEvents.js): no site is spent; `key` seeds its outcomes.
+ */
+export function openTravelScene(game, id, key) {
+  game.scene = { at: copy(game.player.position), travel: true, key: key >>> 0, id, step: 0, stage: 'choose', after: null, pick: null };
 }
 
 /** The event in front of the player, or null (none, or a battle the scene started is under way, or a pick is up). */
@@ -201,9 +219,12 @@ export function pickReward(game, choice) {
   return [head, ...events, ...applyEffects(game, effects, from, { option, outcome }, head)];
 }
 
+/** Where the scene is, as its events say it: the site, or (W07) `poi: 'travel'` named by the event. */
 const placeOf = (game) => {
-  const poi = game.world.poiAt(game.scene.at);
-  return { at: copy(game.scene.at), poi: poi.type, name: poi.name };
+  const s = game.scene;
+  if (s.travel) return { at: copy(s.at), poi: 'travel', name: EVENTS.byId[s.id].title };
+  const poi = game.world.poiAt(s.at);
+  return { at: copy(s.at), poi: poi.type, name: poi.name };
 };
 
 /**
@@ -216,7 +237,7 @@ const placeOf = (game) => {
 export function chooseOption(game, option) {
   const s = game.scene;
   const event = EVENTS.byId[s.id];
-  const r = resolveOption(event, option, eventContextOf(game), hashInts(seedOf(game), s.at.q, s.at.r, 1 + s.step));
+  const r = resolveOption(event, option, eventContextOf(game), sceneHash(game, s, 1 + s.step));
   if (!r.ok) throw new Error(`a checked scene option was refused (${r.reason})`);
   s.step += 1;
   const head = {
@@ -271,20 +292,20 @@ function roomBeside(game, h, salt) {
 function applyEffects(game, effects, from, ref, head) {
   const s = game.scene;
   const p = game.player;
-  const poi = game.world.poiAt(s.at);
-  const tier = tierOf(game.world, poi);
-  const where = { at: copy(s.at), poi: poi.type, name: poi.name };
+  const tier = tierOf(game.world, s.at);
+  const where = placeOf(game);
+  const place = { q: s.at.q, r: s.at.r, type: where.poi, name: where.name };
   const events = [];
   const gain = (items) => {
     addItems(p.inventory, items);
     for (const [id, n] of Object.entries(items)) head.found[id] = (head.found[id] ?? 0) + n;
   };
   const learn = (u32) => {
-    const id = pickBlueprint(game, tierIndexOf(game.world, poi), u32);
-    if (id) events.push(learnBlueprint(game, id, poi));
+    const id = pickBlueprint(game, tierIndexOf(game.world, s.at), u32);
+    if (id) events.push(learnBlueprint(game, id, place));
     return id;
   };
-  const salt = (i) => hashInts(seedOf(game), s.at.q, s.at.r, 1000 + s.step * 16 + i);
+  const salt = (i) => sceneHash(game, s, 1000 + s.step * 16 + i);
   let chain = null;
   for (let i = from; i < effects.length; i++) {
     const [kind, v] = Object.entries(effects[i])[0];
@@ -292,7 +313,7 @@ function applyEffects(game, effects, from, ref, head) {
       case 'reward': {
         // W04: a pick of 1 of 3; the rest of the outcome waits for it.
         const base = 0x10000 + s.step * 1024 + i * 128;
-        const choices = drawPick(game, v, tier, (n) => hashInts(seedOf(game), s.at.q, s.at.r, base + n));
+        const choices = drawPick(game, v, tier, (n) => sceneHash(game, s, base + n));
         head.applied.push({ kind, pool: v, offered: choices.length });
         if (!choices.length) break;
         s.stage = 'pick';
@@ -442,12 +463,19 @@ export function sceneProblem(scene, game) {
   const { at, id, step, stage, after } = scene;
   const pick = scene.pick ?? null;
   if (!isPlain(at) || !Number.isSafeInteger(at.q) || !Number.isSafeInteger(at.r)) return 'the scene has no site';
-  const poi = game.world.poiAt(at);
   const event = Object.hasOwn(EVENTS.byId, id) ? EVENTS.byId[id] : null;
-  if (!poi || !game.changes.siteEvent(at)) return 'the scene is not at a site with an event';
-  if (!event || !event.sites.includes(poi.type)) return 'the scene names an event that cannot be there';
-  if (game.changes.poiUsesTaken(at) !== poi.uses) return 'the scene is at a site not yet used';
-  if (hexDistance(at, game.player.position) > 1) return 'the scene is out of reach';
+  if (scene.travel !== undefined) {
+    // W07: a travel event happens where the player stood; there is no site.
+    if (scene.travel !== true || !Number.isSafeInteger(scene.key) || scene.key < 0 || scene.key > 0xffffffff) return 'the travel scene is malformed';
+    if (!game.world.has(at)) return 'the travel scene is off the map';
+    if (!event || !event.sites.includes('travel')) return 'the scene names an event that cannot be there';
+  } else {
+    const poi = game.world.poiAt(at);
+    if (!poi || !game.changes.siteEvent(at)) return 'the scene is not at a site with an event';
+    if (!event || !event.sites.includes(poi.type)) return 'the scene names an event that cannot be there';
+    if (game.changes.poiUsesTaken(at) !== poi.uses) return 'the scene is at a site not yet used';
+    if (hexDistance(at, game.player.position) > 1) return 'the scene is out of reach';
+  }
   if (!isNat(step)) return 'the scene step must be a whole number';
   if (stage === 'choose') {
     if (after !== null || pick !== null) return 'a scene waiting for a choice has nothing pending';

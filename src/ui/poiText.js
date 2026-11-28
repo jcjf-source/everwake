@@ -23,6 +23,8 @@ const USE_NOUNS = { Search: ['search', 'searches'], Open: ['opening', 'openings'
 
 /** "Fallen watchtower (ruins)"; just the name when it already says the type ("Abandoned camp"). */
 export function poiName(type, name) {
+  // W07: a travel event is named by its title alone (it has no site type).
+  if (!POI_TYPES[type]) return name;
   const t = lower(POI_TYPES[type].name);
   return lower(name) === t ? name : `${name} (${t})`;
 }

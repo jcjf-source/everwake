@@ -1,6 +1,6 @@
 # Exploration Rework — Sites, Choices, the Wake and Research
 
-**Status:** Approved (2026-11-28). Being built in the order of §13; W01–W06 are done, and the playtest gate after W05 passed (2026-11-28): the ruins scenes stay as they are. §15 records the open questions and the ones already settled. Since W06 the Wake is the game's only clock, and the stamina, night and threat rules of `EXPEDITION_REWORK.md` are gone.
+**Status:** Approved (2026-11-28). Being built in the order of §13; W01–W07 are done, and the playtest gate after W05 passed (2026-11-28): the ruins scenes stay as they are. §15 records the open questions and the ones already settled. Since W06 the Wake is the game's only clock, and the stamina, night and threat rules of `EXPEDITION_REWORK.md` are gone.
 **Revises:** [`EXPEDITION_REWORK.md`](EXPEDITION_REWORK.md) §1 (stamina and fatigue), §2 (threat), §4 (loot) and §7 (progression), and the POI sections of [`GAME_DESIGN.md`](GAME_DESIGN.md).
 **Keeps:** the hex world, fog and walked ground, battle scenes with gear cards and charged cards (G07–G08, G11), distance tiers (G10), blueprints and sanctuary crafting (G12–G13), versioned saves (Task 13), and every design pillar in `GAME_DESIGN.md`.
 **Removes:** stamina, fatigue, day parts, hunger, nights, the camp screen and night ambushes (G05, G09). The Wake (§5) is the only clock.
@@ -315,7 +315,7 @@ The first five tasks are a **vertical slice**. They test whether events and choi
 | W05 | Sighting and hints | W03 | done 2026-11-28: sites seen from range (§4) and pinned in the fog, hint lines, a route towards a sighted site with the current costs; a site's event is drawn when it is discovered |
 | — | **Playtest gate** | W05 | passed 2026-11-28: one ruins visit makes the player stop and think, so the events stand |
 | W06 | The Wake | W05 | done 2026-11-28: replaces stamina, fatigue, day parts, hunger, nights, camping and threat (§5), with the bands' Quiet-to-Surging effects, doubled finds and the health cost past Breaking; the Wake bar; the camp screen and Endurance removed; ruins options with Wake costs; save format 13 |
-| W07 | Travel events and auto-walk | W06 | §5.4; leg interrupts |
+| W07 | Travel events and auto-walk | W06 | done 2026-11-28: travel event checks (§5.6) and 7 starter travel events; a walk towards a sighted site goes on in legs until it is in reach; legs stop for a travel event or a band crossed, and the walk never takes a step that would kill you past Breaking (§5.4); save format 14 |
 | W08 | Events for every site type | W06 | camps, chests, shrines, caves; travel event pool |
 | W09 | Waystones and the hold | W06 | §8, including attunement and set-out from a waystone |
 | W10 | The Hound | W06, W09 | §5.3; the Iron Seed and the Still Hourglass (§7.2) |
@@ -344,7 +344,7 @@ Simulation targets (W14), to be checked with `npm run sim`:
 - Each research project needs 1–3 expeditions aimed at it.
 
 ## 15. Open questions
-1. **Turn granularity in travel.** Should auto-walk still move one hex per internal turn (keeps enemy reactions and the pipeline as they are) or resolve whole legs at once (faster, but enemies need a different check)? Recommendation: keep one hex per turn and animate it quickly.
+1. ~~**Turn granularity in travel.**~~ Settled (W07, 2026-11-28): auto-walk moves one hex per turn, so enemy reactions and the pipeline stay as they are, at 100 ms a step.
 2. ~~**Camping.**~~ Settled (2026-11-28): no camping. The Wake rising past Breaking is what forces a return (§5.4).
 3. ~~**The premise.**~~ Settled (2026-11-28): the premise in §9.3 is adopted.
 4. ~~**Gather.**~~ Settled (2026-11-28): resource nodes and Gather stay as they are, with +1 Wake per gather (§5.1).

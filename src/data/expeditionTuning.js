@@ -28,6 +28,20 @@ export const WAKE = Object.freeze({
 });
 
 /**
+ * Travel events (W07, §5.6): a short scene on the way. Checked every
+ * `newGroundEvery` move-cost walked onto new ground (every `walkedEvery` on
+ * walked ground; tracked as a fraction, so short hops count), none on
+ * sanctuary ground. Each check has a `chance` in 100, +1 per `wakePerPoint`
+ * Wake (systems/travelEvents.js).
+ */
+export const TRAVEL_EVENTS = Object.freeze({
+  newGroundEvery: 6,
+  walkedEvery: 12,
+  chance: 15,
+  wakePerPoint: 4,
+});
+
+/**
  * The Wake bands (W06, §5.2), lowest first; `from` is the first Wake in the
  * band. What each does to the wild is in systems/bands.js.
  */
