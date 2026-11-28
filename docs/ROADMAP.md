@@ -37,24 +37,29 @@ Task files are executed one at a time. Mark a task complete only after its accep
 **Exit criteria:** complete multiple expeditions in one persistent world and progress between them.
 
 ## Milestone 6 — Usability and deployment
-- [ ] Task 14: Responsive UI, polish, accessibility pass (includes compact landscape-phone layouts for the hand bar, camp screen and battle scene, deferred from G04–G11 by `docs/gameplay/README.md` decision 13)
+- [ ] Task 14: Responsive UI, polish, accessibility pass (includes compact landscape-phone layouts for the stamina bar, camp screen, battle scene and sanctuary Prepare section, deferred from the gameplay tasks by `docs/gameplay/README.md` decision 13)
 - [ ] Task 15: GitHub Pages deployment verification
 **Exit criteria:** usable on desktop and mobile browser, documented deployment, no blocking errors.
 
-## Gameplay: Expedition deck
-Task files are in `docs/gameplay/`; the design is `docs/EXPEDITION_DECK.md`. Order, dependencies and review decisions are in `docs/gameplay/README.md`. Task 15 can go first. Do Task 14 after G11, or keep it to parts these tasks don't touch.
+## Gameplay: Expedition deck and rework
+Task files are in `docs/gameplay/`; the design is `docs/EXPEDITION_DECK.md` as revised by `docs/EXPEDITION_REWORK.md`. Order, dependencies and review decisions are in `docs/gameplay/README.md`. Task 15 can go first. Do Task 14 after G15, or keep it to parts these tasks don't touch.
 - [x] G01: Walked ground (2026-11-28)
-- [x] G02: Movement deck core (2026-11-28)
-- [x] G03: Stride costs (2026-11-28)
-- [x] G04: Hand bar and route preview (2026-11-28)
-- [x] G05: Nightfall, camp and the nightly tick (2026-11-28)
-- [x] G06: Finding movement cards (2026-11-28)
+- [x] G02: Movement deck core (2026-11-28; superseded by stamina and fatigue)
+- [x] G03: Stride costs (2026-11-28; superseded by stamina and fatigue)
+- [x] G04: Hand bar and route preview (2026-11-28; superseded by stamina and fatigue)
+- [x] G05: Nightfall, camp and the nightly tick (2026-11-28; revised for stamina)
+- [x] G06: Finding movement cards (2026-11-28; superseded by stamina and fatigue)
 - [x] G07: Battle rules (2026-11-28)
 - [x] G08: Battle scene (2026-11-28)
+- [x] Stamina and fatigue: daily stamina replaces the movement deck (2026-11-28)
 - [ ] G09: Threat levels and night ambushes
-- [ ] G10: Upgrades, report and save checks
-- [ ] G11: Playtest and tuning pass
-**Exit criteria:** movement is paid for with cards, walked ground is cheaper, every night raises the stakes, and fights play out in separate battle scenes. Several expeditions in one world feel like progress.
+- [ ] G10: Distance tiers
+- [ ] G11: Battle pouch and charged cards
+- [ ] G12: Card loot and blueprints
+- [ ] G13: Sanctuary crafting
+- [ ] G14: Upgrades, report and save checks
+- [ ] G15: Simulation and tuning pass
+**Exit criteria:** daily stamina pays for exploring and walked ground is cheaper. Every night raises the stakes. Fights play out in battle scenes, where charged cards are scarce and worth crafting. Distance from the sanctuary scales risk and reward. Several expeditions in one world feel like progress, whether they end in death or a return.
 
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md`, `ROADMAP.md`, and the selected task file.
