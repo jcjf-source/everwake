@@ -3,7 +3,8 @@
  * wolf, a heavy brown boar with pale tusks, a bone-white skeleton), a health
  * bar above it, and an intent ring around its hex:
  *  - amber: hunting you (approach), red: about to strike (attack / charge),
- *    dashed grey: heading back; none while it has not noticed you.
+ *    dashed grey: heading back; blue: guarding (battle scenes, G08); none
+ *    while it has not noticed you.
  * Below a 14px hex an enemy is a type-coloured token with its ring; below
  * 4px nothing is drawn. Reads state only.
  *
@@ -28,13 +29,15 @@ const INTENT_RING = Object.freeze({
   charge: { colour: 'rgba(222,92,78,0.98)', dash: false },
   attack: { colour: 'rgba(222,92,78,0.98)', dash: false },
   return: { colour: 'rgba(170,176,170,0.7)', dash: true },
+  /** Battle scenes (G08): guarding this turn. */
+  defend: { colour: 'rgba(120,166,206,0.95)', dash: false },
 });
 
 const OUTLINE = 'rgb(20,24,22)';
 
 /**
  * @param {Array<{ position: {q:number,r:number}, type: string, health: number, maxHealth: number,
- *   intent: 'idle' | 'approach' | 'charge' | 'attack' | 'return' }>} enemies
+ *   intent: 'idle' | 'approach' | 'charge' | 'attack' | 'return' | 'defend' }>} enemies
  */
 export function drawEnemies(ctx, view, enemies) {
   const s = view.size;

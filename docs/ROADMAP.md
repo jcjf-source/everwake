@@ -46,11 +46,11 @@ Task files are in `docs/gameplay/`; the design is `docs/EXPEDITION_DECK.md`. Ord
 - [x] G01: Walked ground (2026-11-28)
 - [x] G02: Movement deck core (2026-11-28)
 - [x] G03: Stride costs (2026-11-28)
-- [ ] G04: Hand bar and route preview
-- [ ] G05: Nightfall, camp and the nightly tick
-- [ ] G06: Finding movement cards
-- [ ] G07: Battle rules
-- [ ] G08: Battle scene
+- [x] G04: Hand bar and route preview (2026-11-28)
+- [x] G05: Nightfall, camp and the nightly tick (2026-11-28)
+- [x] G06: Finding movement cards (2026-11-28)
+- [x] G07: Battle rules (2026-11-28)
+- [x] G08: Battle scene (2026-11-28)
 - [ ] G09: Threat levels and night ambushes
 - [ ] G10: Upgrades, report and save checks
 - [ ] G11: Playtest and tuning pass

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { hex, hexDistance } from '../src/world/hex.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
 import { createTurnSystem } from '../src/core/game.js';
-import { createCombatReactions } from '../src/systems/combat.js';
+import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { createDeck } from '../src/systems/movementDeck.js';
 import { strideCost, stepStride, planningCost, checkStride } from '../src/systems/stride.js';
 import { sightRadiusOf, summarize } from '../src/systems/expedition.js';
@@ -82,13 +82,13 @@ test('new ground costs terrain × 2, walked ground × 1: grass 2 and 1, dense fo
   assert.equal(stepStride({ world: game.world, isWalked: () => false }, hex(99, 99)), Infinity, 'off the map');
 });
 
-test('gather and interact cost 3; eating, equipping, fighting, waiting and playing cost nothing', () => {
+test('gather and interact cost 3; eating, equipping, battle turns, waiting and playing cost nothing', () => {
   const { game } = setup();
   game.player.position = hex(3, 0);
   for (const type of ['gather', 'interact']) assert.equal(strideCost(game, { type, at: hex(4, 0) }), ACTION_COSTS[type]);
   assert.equal(ACTION_COSTS.gather, 3);
   assert.equal(ACTION_COSTS.interact, 3);
-  for (const type of ['use', 'equip', 'unequip', 'attack', 'defend', 'flee', 'return', 'wait', 'playCard']) {
+  for (const type of ['use', 'equip', 'unequip', 'battlePlay', 'battleBasic', 'return', 'wait', 'playCard']) {
     assert.equal(strideCost(game, { type, at: hex(4, 0), item: 'rations', slot: 'weapon', index: 0 }), 0, type);
   }
 });
@@ -237,7 +237,8 @@ test('playing a card takes no turn and enemies do not react; Weary cannot be pla
   assert.deepEqual([r.ok, r.cost, r.stride, r.turn, game.clock.turn], [true, 0, 0, 0, 0]);
   assert.equal(game.player.health, health, 'no blow');
   assert.deepEqual(wolf.position, hex(5, 0));
-  assert.deepEqual(game.log.at(-1), { type: 'cardPlayed', card: 'walk', stride: 6, pool: 6 });
+  // The only playable card is played: the day clock moves on to evening (G05).
+  assert.deepEqual(game.log.slice(-2), [{ type: 'cardPlayed', card: 'walk', stride: 6, pool: 6 }, { type: 'dayPart', turn: 0, day: 1, part: 'evening' }]);
   assert.deepEqual(game.deck.hand(), ['weary']);
   assert.equal(game.deck.discardCount(), 1);
   const before = snapshot(game);
@@ -317,7 +318,7 @@ test('travel stops when stride runs out, and the rest of the route stays to walk
   assert.equal(game.clock.turn, 3, 'the refused step took no turn');
   const rest = planRoute(game.world, game.player.position, hex(6, 0), { stepCost: planningCost(game) });
   assert.deepEqual(rest.path, route.path.slice(3), 'the rest of the route is unchanged');
-  assert.match(ST.describeNeedStride('Grassland · q 6, r 0', 3, 6, 2, 1), /^Out of stride after 3 of 6 steps: the next step needs 2, you have 1/);
+  assert.match(ST.describeNeedStride('Grassland · q 6, r 0', 3, 6, 2, 1), /^Out of stride after 3 of 6 steps: the next step needs 2, you have 1 · play a card to go on to Grassland/);
 });
 
 test('routes are planned cheapest in stride: walked ground beats a shorter new way', () => {
@@ -359,13 +360,14 @@ test('planning costs are what pathfinding accepts: finite and ≥ 1 where you ca
 test('stride text: the line, the hand buttons, played cards and refusals', () => {
   const { game, turns } = setup();
   handOf(game, { climb: 1, weary: 1, forage: 1 });
-  assert.equal(ST.describeStride(game.deck), 'Stride 0 · deck 0 · discard 0');
+  assert.equal(ST.describePool(game.deck), 'Stride 0');
+  assert.equal(ST.describeCounts(game.deck), 'Deck 0 · Discard 0');
   play(turns, game, 'climb');
   play(turns, game, 'forage');
-  assert.equal(ST.describeStride(game.deck), 'Stride 9 · deck 0 · discard 2 · hills and rocky ground at half cost · 1 free Gather');
-  const buttons = ST.handButtons(['walk', 'weary']);
-  assert.deepEqual(buttons.map((b) => [b.index, b.text, b.playable]), [[0, 'Walk 6', true], [1, 'Weary', false]]);
-  assert.match(buttons[0].label, /^Play Walk: \+6 stride\./);
+  assert.equal(ST.describePool(game.deck), 'Stride 9 · Climb: 6 · 1 free Gather');
+  assert.equal(ST.describePoolLabel(game.deck),
+    '9 stride to spend, Climb: 6 left, hills and rocky ground cost half while this stride lasts, 1 free Gather');
+  assert.equal(ST.describeCounts(game.deck), 'Deck 0 · Discard 2');
   assert.equal(describeEvent({ type: 'cardPlayed', card: 'walk', stride: 6, pool: 6 }), 'You play Walk: +6 stride, 6 to spend');
   assert.equal(describeEvent({ type: 'cardPlayed', card: 'scout', stride: 2, sight: 2, pool: 2 }), 'You play Scout: +2 stride, 2 to spend · sight +2 today');
   assert.equal(describeEvent({ type: 'cardPlayed', card: 'secondWind', stride: 4, drew: null, pool: 4 }), 'You play Second Wind: +4 stride, 4 to spend · no card left to draw');

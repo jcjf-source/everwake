@@ -1,0 +1,211 @@
+/**
+ * Battles in the game (G08; design: docs/EXPEDITION_DECK.md §5.1 and §5.4):
+ * where the world map hands over to a battle scene (systems/battle.js, the
+ * rules) and back.
+ *
+ * **Starting:** in the enemy reaction (systems/enemies.js), a hunting enemy
+ * that would strike or charge the player engages instead; once every enemy
+ * has acted, `startBattle` begins a battle with the engaged enemies and
+ * every other hunting enemy within BATTLE_JOIN_RANGE hexes of the player.
+ * The arena is the radius-3 area around the player's hex (README decision
+ * 11); everyone starts where they stand on the map. Travel stops (the
+ * reaction's interrupt reason is `battle`). The battle is `game.battle`
+ * (the battle module's object) until it ends.
+ *
+ * **During a battle** the turn pipeline accepts only the battle actions
+ * (core/actions.js: `battlePlay { card, target?, to? }` and
+ * `battleBasic { kind, target?, to?, item? }`; anything else is refused
+ * `inBattle`). Each is one turn and costs no stride (README decision 8);
+ * the world's reactions do not run: the battle's own enemy step does. The
+ * player stays on the world hex where the battle started. After each battle
+ * turn the player's real health is the battle's, and a consumable used is
+ * taken from the pack.
+ *
+ * **Ending** (`endBattle`, run by the battle action that decided it):
+ *  - every enemy that fell is removed from the world (`enemies.kill`) and
+ *    its loot (enemyPlacement.rollLoot, as on the map before) is added to
+ *    the pack, with an `enemyDefeated` event (`battle: true`) for the tally;
+ *  - survivors keep the wounds they took; after a flee they turn for home
+ *    (`returning`: README decision 3, so the battle does not start again on
+ *    your next step);
+ *  - a `battleEnded { outcome, at, loot }` event (the tally counts battles
+ *    won and fled);
+ *  - a defeat then runs the usual defeat (systems/combat.js `defeat`): the
+ *    expedition ends, the pack is lost, and the sanctuary screen opens.
+ *
+ * Saving: the battle's own save form is kept in the game save (README
+ * decision 12); `battleFitProblem` checks a restored battle against the
+ * rest of the game.
+ *
+ * Simulation only (no DOM).
+ */
+import { hexDistance, hexEquals } from '../world/hex.js';
+import { ITEMS } from '../data/items.js';
+import { rollLoot } from '../world/enemyPlacement.js';
+import { createBattle, battlePlayerFrom, battlePackFor } from './battle.js';
+import { createEnemyReaction } from './enemies.js';
+import { createConditionReaction, defeat, playerStats } from './combat.js';
+import { addItems, removeItem } from './inventory.js';
+
+/** Hunting enemies this close to the player join a battle that starts (hex distance). */
+export const BATTLE_JOIN_RANGE = 2;
+
+/** The basic battle actions (`battleBasic.kind`). */
+export const BATTLE_BASICS = Object.freeze(['strike', 'step', 'use', 'flee']);
+
+const copy = (h) => ({ q: h.q, r: h.r });
+const seedOf = (game) => (game.world.seedNumber ?? 0) >>> 0;
+
+/** The enemies a battle starting now would hold: the engaged ones and hunting enemies within BATTLE_JOIN_RANGE, in id order. */
+export function battleEnemiesFor(game, engaged) {
+  const ids = new Set(engaged.map((e) => e.id));
+  const p = game.player.position;
+  return game.enemies.list.filter((e) => e.health > 0
+    && (ids.has(e.id) || (e.mode === 'hunting' && hexDistance(e.position, p) <= BATTLE_JOIN_RANGE)));
+}
+
+/**
+ * Start a battle with `engaged` (the enemy reaction calls this). Sets
+ * `game.battle`; returns the `battleStarted` event.
+ */
+export function startBattle(game, engaged) {
+  const foes = battleEnemiesFor(game, engaged);
+  for (const e of foes) e.mode = 'hunting';
+  const at = copy(game.player.position);
+  game.battle = createBattle({
+    seedNumber: seedOf(game),
+    arena: game.world,
+    origin: at,
+    player: battlePlayerFrom(game.player),
+    enemies: foes.map((e) => ({ id: e.id, type: e.type, position: copy(e.position), health: e.health, home: copy(e.home) })),
+  });
+  return [{ type: 'battleStarted', at, ids: foes.map((e) => e.id), enemies: foes.map((e) => e.type), hand: game.battle.hand() }];
+}
+
+/** The reactions the game registers, in order: the enemies (starting battles), then the player's condition. */
+export const createCombatReactions = () => [createEnemyReaction({ startBattle }), createConditionReaction()];
+
+// ---------------------------------------------------------------- battle actions
+
+/**
+ * The battle module's action for a pipeline battle action, or null if it is
+ * malformed: `battlePlay { card, target?, to? }` → `{ type: 'card', index }`,
+ * `battleBasic { kind, target?, to?, item? }` → `{ type: kind, … }`.
+ */
+export function toBattleAction(action) {
+  if (!action || typeof action !== 'object') return null;
+  const extra = {};
+  if (action.target !== undefined) extra.target = action.target;
+  if (action.to !== undefined) extra.to = action.to;
+  if (action.type === 'battlePlay') return { type: 'card', index: action.card, ...extra };
+  if (action.type === 'battleBasic' && BATTLE_BASICS.includes(action.kind)) {
+    if (action.kind === 'use') return { type: 'use', item: action.item };
+    return { type: action.kind, ...extra };
+  }
+  return null;
+}
+
+/** The pipeline action for a battle module action (the inverse of toBattleAction). */
+export function fromBattleAction(a) {
+  const extra = {};
+  if (a.target !== undefined) extra.target = a.target;
+  if (a.to !== undefined) extra.to = copy(a.to);
+  if (a.type === 'card') return { type: 'battlePlay', card: a.index, ...extra };
+  if (a.type === 'use') return { type: 'battleBasic', kind: 'use', item: a.item };
+  return { type: 'battleBasic', kind: a.type, ...extra };
+}
+
+/** May the player take battle `action` now? Changes nothing. Refusals: `noBattle`, `badAction`, or the battle's own. */
+export function checkBattleAction(game, action) {
+  if (!game.battle) return { ok: false, reason: 'noBattle' };
+  const a = toBattleAction(action);
+  if (!a) return { ok: false, reason: 'badAction' };
+  const v = game.battle.check(a);
+  return v.ok ? { ok: true } : { ok: false, reason: v.reason };
+}
+
+/**
+ * Take battle `action` (checked): the battle turn, then the player's health
+ * and pack follow the battle's; a battle that ends here is ended.
+ * @returns {object[]} events
+ */
+export function applyBattleAction(game, action) {
+  const b = game.battle;
+  const usedBefore = b.used();
+  const r = b.act(toBattleAction(action));
+  if (!r.ok) throw new Error(`a checked battle action was refused (${r.reason})`);
+  const events = [...r.events];
+  game.player.health = b.player().health;
+  for (const [id, n] of Object.entries(b.used())) {
+    const more = n - (usedBefore[id] ?? 0);
+    if (more > 0) removeItem(game.player.inventory, id, more);
+  }
+  if (r.outcome) events.push(...endBattle(game, r.events));
+  return events;
+}
+
+/**
+ * End the battle that has just been decided (see the header). `turnEvents`:
+ * the deciding turn's battle events (a defeat names the last blow's enemy).
+ * @returns {object[]} events
+ */
+export function endBattle(game, turnEvents = []) {
+  const b = game.battle;
+  const outcome = b.outcome();
+  const at = b.origin();
+  game.battle = null;
+  const events = [];
+  const loot = {};
+  for (const e of b.enemies()) {
+    const foe = game.enemies.list.find((x) => x.id === e.id);
+    if (!foe || foe.health <= 0) continue;
+    if (e.health <= 0) {
+      const l = rollLoot(seedOf(game), foe);
+      game.enemies.kill(foe);
+      addItems(game.player.inventory, l);
+      for (const [id, n] of Object.entries(l)) loot[id] = (loot[id] ?? 0) + n;
+      events.push({ type: 'enemyDefeated', id: foe.id, enemy: foe.type, at: copy(foe.position), loot: l, battle: true });
+    } else {
+      foe.health = e.health;
+      if (outcome === 'fled') foe.mode = 'returning';
+    }
+  }
+  events.push({ type: 'battleEnded', outcome, at, loot });
+  if (outcome === 'defeated') {
+    const blow = [...turnEvents].reverse().find((e) => e.type === 'battleEnemyAttack') ?? null;
+    events.push(defeat(game, blow && { id: blow.id, enemy: blow.enemy }));
+  }
+  return events;
+}
+
+// ---------------------------------------------------------------- saves
+
+const samePack = (a, b) => {
+  const ka = Object.keys(a).sort();
+  const kb = Object.keys(b).sort();
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k]);
+};
+
+/**
+ * Does a restored battle fit the rest of the restored game? A problem
+ * (string) or null. It must be under way on an active expedition, centred
+ * on the player's hex, with the player's health and stats, the pack's
+ * consumables, and enemies that are alive in the world as the same type.
+ */
+export function battleFitProblem(battle, game) {
+  if (game.expedition?.status !== 'active') return 'a battle is saved between expeditions';
+  if (battle.outcome() !== null) return 'the saved battle is already over';
+  if (!hexEquals(battle.origin(), game.player.position)) return 'the battle is not where the player stands';
+  const bp = battle.player();
+  const stats = playerStats(game.player);
+  if (bp.health !== game.player.health || bp.maxHealth !== game.player.maxHealth) return 'the battle has the wrong health';
+  if (bp.attack !== stats.attack || bp.defense !== stats.defense) return 'the battle has the wrong attack or defense';
+  if (!samePack(bp.pack, battlePackFor(game.player.inventory))) return 'the battle pack does not match the pack';
+  for (const e of battle.enemies()) {
+    const foe = game.enemies.list.find((x) => x.id === e.id);
+    if (!foe || foe.type !== e.type || foe.health <= 0) return `battle enemy ${e.id} is not alive in this world`;
+    if (!hexEquals(foe.home, e.home)) return `battle enemy ${e.id} has the wrong home`;
+  }
+  for (const id of Object.keys(bp.pack)) if (!ITEMS[id]) return `unknown item ${id}`;
+  return null;
+}

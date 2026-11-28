@@ -40,16 +40,8 @@ export function describeEnemyEvent(e) {
   switch (e.type) {
     case 'enemyDetected':
       return `A ${lower(ENEMY_TYPES[e.enemy].name)} has noticed you · ${bearing(e.from, e.at)}`;
-    case 'enemyAttack': {
-      let what = `${The(e.enemy)} attacks`;
-      if (e.charge) what = `${The(e.enemy)} charges into you`;
-      else if (e.parting) what = `${The(e.enemy)} strikes as you pull away`;
-      // The AI's default stub (systems/enemies.js) deals no damage; the game uses real blows.
-      if (e.stub) return `${what} (combat not implemented yet: no damage)`;
-      if (e.health === undefined) return what;
-      const notes = [e.guarded ? 'defended' : '', e.cover ? 'cover' : ''].filter(Boolean);
-      return `${what}: ${e.damage} damage${notes.length ? ` (${notes.join(', ')})` : ''} · health ${e.health}/${e.maxHealth}`;
-    }
+    case 'enemyEngaged':
+      return e.charge ? `${The(e.enemy)} charges you` : `${The(e.enemy)} attacks`;
     case 'enemyDisengaged':
       switch (e.reason) {
         case 'sanctuary': return `${The(e.enemy)} will not follow you into the sanctuary`;

@@ -179,6 +179,25 @@ export function placePois(seedNumber, ctx) {
  * chest holds is part of the world definition, not chosen when opened.
  * @returns {Record<string, number> | null} null for types without finds
  */
+/**
+ * Version of the find tables and their rolls. 1: Task 08; 2: G06 added rare
+ * movement cards, which changes which entry a hash picks. Not part of the
+ * world's baseline (saves): finds already taken stay taken, and only the
+ * finds still to come follow the new tables.
+ */
+export const FIND_TABLE_VERSION = 2;
+
+/**
+ * A shrine's movement card (G06: data/pois.js `cardFind`), for the read
+ * with `useIndex`, or null. Seeded per shrine and use, apart from rollFind.
+ */
+export function rollShrineCard(seedNumber, poi, useIndex) {
+  const c = POI_TYPES[poi.type].cardFind;
+  if (!c) return null;
+  const s = (seedNumber ^ SALT) >>> 0;
+  return hashInts(s, poi.q, poi.r, 96 + useIndex) / 2 ** 32 < c.chance ? c.card : null;
+}
+
 export function rollFind(seedNumber, poi, useIndex) {
   const def = POI_TYPES[poi.type];
   if (def.effect !== 'finds') return null;

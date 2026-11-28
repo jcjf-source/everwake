@@ -7,20 +7,29 @@
  * turn clock (one turn per step and per Wait, none for anything else),
  * gathering, points of interest (discovery, interrupting travel, the
  * context buttons, used state on revisit, the shrine's reveal, the Journal
- * dialog), enemies and combat (being noticed interrupts travel, approach,
- * real blows and the health line, inspecting, no movement while idle, the
- * combat buttons, Defend, Flee, disengaging at the sanctuary and recovering
- * there, fighting an enemy until it falls, being defeated), expeditions
+ * dialog), enemies (being noticed interrupts travel, approach) and battle
+ * scenes (G08: an enemy reaching you opens the scene; its contents against a
+ * mirror, layout, Escape, arena taps, keyboard, a reload mid-battle, a win,
+ * a flee from the edge, a defeat into the sanctuary screen), expeditions
  * (a voluntary return, the report after a return and after a defeat, learning
  * an upgrade, setting out again with the pack kept or lost), the seed dialog, URL seed retention, Centre, Coords, console cleanliness, and
  * drag frame times, and stride (G03: costs from an empty pool, playing cards
- * from the hand, refusals, travel running out of stride).
+ * from the hand, refusals, travel running out of stride) and the hand bar
+ * (G04: pool, counts, Home and cards against a mirror, layout per viewport,
+ * the route's stride and cards, the short-on-stride prompt resuming travel)
+ * and nightfall and camp (G05: a spent day opens the camp screen by itself,
+ * its rows against a mirror, Not yet, the night prompt, making camp with the
+ * keyboard or a tap, the dawn report and the new hand, a reload mid-day, and
+ * camping early), and movement cards found (G06: the mirrors add the
+ * `cardFound` event of each hex walked for the first time, and a place's
+ * card, to the readouts they expect).
  *
  * Stride: flows about other things load a saved fresh game with plenty of
  * plain stride in the pool (`load(url, { stride: PLENTY })`, then Continue),
  * so they never run short; the mirrors plan routes by stride as the page
- * does (walked ground is mirrored too). verifyStride plays from the real,
- * empty pool.
+ * does (walked ground is mirrored too). Route previews end with a stride
+ * readout, worked out from the page's own pool and hand (`syncDeck`).
+ * verifyStride plays from the real, empty pool.
  *
  * Usage: node tools/browser/check-world.mjs [screenshotDir]
  * Set VIEWPORT=<name fragment> (e.g. phone-390) to run a single viewport.
@@ -63,21 +72,25 @@ const IT = await imp('src/ui/itemText.js');
 const { NODE_KINDS } = await imp('src/data/resources.js');
 const P = await imp('src/ui/poiText.js');
 const { poiState, interactOptions, discoverIn } = await imp('src/systems/pois.js');
-const { rollFind } = await imp('src/world/poiPlacement.js');
+const { rollFind, rollShrineCard } = await imp('src/world/poiPlacement.js');
+const { cardFindAt } = await imp('src/world/cardFinds.js');
 const { POI_TYPES } = await imp('src/data/pois.js');
-const { timeOf } = await imp('src/core/clock.js');
+const { checkNightfall, campPreview, dayClockOf } = await imp('src/systems/night.js');
+const CAMP = await imp('src/ui/campText.js');
+/** The clock line for a fresh expedition's first morning at `turn` (G05: the day comes from the hand, not the turns). */
+const firstMorning = (turn) => K.describeClock({ day: 1, part: 'morning' }, turn);
 const { ENEMY_TYPES } = await imp('src/data/enemies.js');
 const E = await imp('src/ui/enemyText.js');
 const { createGame, createTurnSystem } = await imp('src/core/game.js');
 const { enemyIntent } = await imp('src/systems/enemies.js');
-const { createCombatReactions } = await imp('src/systems/combat.js');
+const { createCombatReactions, fromBattleAction } = await imp('src/systems/battleFlow.js');
 const CT = await imp('src/ui/combatText.js');
 const { contextOptions, buttonFor, actionFor } = await imp('src/ui/contextActions.js');
 const { setOut } = await imp('src/core/game.js');
 const { lastReport } = await imp('src/systems/expedition.js');
 const { buyUpgrade, upgradeView } = await imp('src/systems/progression.js');
 const X = await imp('src/ui/expeditionText.js');
-const { planningCostOf, planningCost } = await imp('src/systems/stride.js');
+const { planningCostOf, planningCost, routeStride, cardsToCover, routeEstimate, homeEstimate, suggestCard } = await imp('src/systems/stride.js');
 const ST = await imp('src/ui/strideText.js');
 const { serializeGame, gameSummary: summaryOf } = await imp('src/systems/persistence.js');
 const SLOT = await imp('src/systems/saveSlot.js');
@@ -110,11 +123,12 @@ const routeOpts = (world) => ({
   knows: (h) => mem.isKnown(h), avoid: (h) => !!idleEnemyAt(world, h),
   stepCost: planningCostOf({ world, isWalked: (h) => mem.isWalked(h), effect: null }),
 });
-/** The clock's event for the step that ends on `turn`, if it starts a new day part (game.js pipeline order: before discoveries). */
-const dayPartAt = (turn) => {
-  const t = timeOf(turn);
-  return t.partIndex !== timeOf(turn - 1).partIndex ? [{ type: 'dayPart', turn, day: t.day, part: t.part }] : [];
-};
+/**
+ * The clock's event for the step that ends on `turn`, if it starts a new day
+ * part. Since G05 the day part follows the hand, and the flows that use this
+ * play no cards and never run short of stride: the part never changes.
+ */
+const dayPartAt = () => [];
 const R = 40; // must match WORLD_RADIUS in src/main.js
 
 const s = await startSession();
@@ -144,15 +158,16 @@ async function clickEl(sel) {
  * `continuedText` is then the readout Continue leaves.
  */
 let continuedText = null;
-async function load(url, { keepSave = false, stride = 0 } = {}) {
+async function load(url, { keepSave = false, stride = 0, game = null } = {}) {
   const seed = new URL(url).searchParams.get('seed');
   if (seed && !keepSave) resetMemory(createWorld(seed, R));
   if (!keepSave) await s.send('Storage.clearDataForOrigin', { origin: new URL(s.appUrl).origin, storageTypes: 'local_storage' });
-  const seeded = !!seed && !keepSave && stride > 0;
+  // `game` (G05): a game prepared in Node for this seed, saved and continued in place of a fresh one.
+  const seeded = !!seed && !keepSave && (stride > 0 || !!game);
   continuedText = null;
   if (seeded) {
-    const g = createGame(curWorld);
-    g.deck.addStride(stride);
+    const g = game ?? createGame(curWorld);
+    if (stride > 0) g.deck.addStride(stride);
     const saved = JSON.stringify(serializeGame(g));
     // Write it from a page of the app's origin: the one open now (the app
     // saves only after actions, never on unload), else open the app first.
@@ -185,8 +200,27 @@ let inv = null;
 let curWorld = null;
 const resetMemory = (world) => {
   curWorld = world; mem = createMapMemory(R); mem.observe(world.sanctuary, SIGHT_RADIUS); mem.markWalked(world.sanctuary);
-  chg = createWorldChanges(); inv = createInventory(STARTING_KIT);
+  chg = createWorldChanges(); inv = createInventory(STARTING_KIT); discardMirror = 0;
 };
+/**
+ * The page's discard pile (G06): the flows that use the mirrors play no
+ * cards, so it holds only the cards found since the page loaded.
+ */
+let discardMirror = 0;
+/** The `cardFound` event for a first walk onto `h` (G06), or none; `commit` puts it in the mirror's discard. */
+function cardFoundAt(h, commit) {
+  if (mem.isWalked(h)) return [];
+  const card = cardFindAt(curWorld, h);
+  if (!card) return [];
+  if (commit) discardMirror++;
+  return [{ type: 'cardFound', card, at: { q: h.q, r: h.r }, discard: commit ? discardMirror : discardMirror + 1 }];
+}
+/** A place's movement card (G06), added to the mirror's discard; returns the card or null. */
+function placeCard(world, poi, use) {
+  const card = POI_TYPES[poi.type].effect === 'finds' ? rollFind(world.seedNumber, poi, use).card ?? null : rollShrineCard(world.seedNumber, poi, use);
+  if (card) discardMirror++;
+  return card;
+}
 /**
  * The player stood on each of these hexes, in order. Returns the POI
  * discoveries of the last one (the events its readout ends with).
@@ -194,7 +228,9 @@ const resetMemory = (world) => {
 const walked = (hexes) => {
   let found = [];
   for (const h of hexes) {
-    found = discoverIn({ world: curWorld, player: { position: h } }, mem.observe(h, SIGHT_RADIUS).newly);
+    const seen = mem.observe(h, SIGHT_RADIUS).newly;
+    const card = cardFoundAt(h, true); // the pipeline: card find, then discoveries
+    found = [...card, ...discoverIn({ world: curWorld, player: { position: h } }, seen)];
     mem.markWalked(h); // walked ground (G01): routes are planned by stride, cheaper there
   }
   return found;
@@ -208,7 +244,7 @@ function discoversAlong(world, path) {
 /** POI discoveries a single step to `h` would make (for expected readouts), without walking it. */
 function peekDiscoveries(world, h) {
   const copy = restoreMapMemory(mem.serialize(), R).memory;
-  return discoverIn({ world, player: { position: h } }, copy.observe(h, SIGHT_RADIUS).newly);
+  return [...cardFoundAt(h, false), ...discoverIn({ world, player: { position: h } }, copy.observe(h, SIGHT_RADIUS).newly)];
 }
 
 const terrainOf = (world, h) => { const t = world.tileAt(h); return t ? TERRAIN[t.terrain] : null; };
@@ -221,7 +257,30 @@ const poiOf = (world, h) => (h && knows(h) ? poiState({ world, changes: chg }, h
 const noteOf = (world, h) => G.nodeNote(nodeOf(world, h)) + P.poiNote(poiOf(world, h)) + E.enemyNote(idleEnemyAt(world, h), 'idle');
 const hereText = (world, pos) => `${describeSelection(pos, terrainOf(world, pos), world.sanctuary)} · you are here${noteOf(world, pos)}`;
 
-/** The readout the page should show after an idle tap on `h` (mirrors main.js applyTapAction). */
+/**
+ * The page's pool and hand as its hand bar shows them (G04), read before an
+ * expected readout is worked out: route previews end with the stride
+ * readout, which depends on them. The flows here never play cards, so the
+ * pool is one plain portion (the seeded save's) or empty. verifyStride
+ * checks the hand bar itself against a full mirror game.
+ */
+let pageDeck = { pool: 0, hand: [] };
+async function syncDeck() {
+  pageDeck = await ev(`({ pool: Number(document.getElementById('stride-pool').textContent.match(/^Stride (\\d+)/)?.[1]), hand: [...document.querySelectorAll('#hand button')].map(b => b.dataset.card) })`);
+}
+/** The stride readout for `path` (strideText.describeRouteStride), from the mirrors and the page's pool. */
+function routeTextOf(world, path) {
+  const portions = pageDeck.pool > 0 ? [{ stride: pageDeck.pool, effect: null }] : [];
+  const { stride, shortfall } = routeStride({ world, isWalked: (x) => mem.isWalked(x), portions }, path);
+  return ST.describeRouteStride({ stride, pool: pageDeck.pool, shortfall, ...cardsToCover(shortfall, pageDeck.hand) });
+}
+/** expectTap, with the page's pool and hand read first. */
+async function expectTapNow(world, pos, h, preview = null) {
+  await syncDeck();
+  return expectTap(world, pos, h, preview);
+}
+
+/** The readout the page should show after an idle tap on `h` (mirrors main.js applyTapAction); call syncDeck first. */
 function expectTap(world, pos, h, preview = null) {
   const enemyAt = (x) => idleEnemyAt(world, x);
   const { action } = decideTap(world, { position: pos, preview, travelling: null, knows, nodeAt: liveNodeOf(world), enemyAt, stepCost: routeOpts(world).stepCost }, h);
@@ -231,11 +290,11 @@ function expectTap(world, pos, h, preview = null) {
     case 'clear': return T.MOVE_HINT;
     case 'here': return hereText(world, pos);
     case 'step': return K.withEvents(T.describeStepped(labelOf(world, h)) + noteOf(world, h), peekDiscoveries(world, h));
-    case 'preview': return T.describePreview(labelOf(world, h), action.preview.path.length, action.preview.cost) + noteOf(world, h);
+    case 'preview': return T.describePreview(labelOf(world, h), action.preview.path.length, routeTextOf(world, action.preview.path)) + noteOf(world, h);
     case 'impassable': return T.describeImpassable(labelOf(world, h)) + noteOf(world, h);
     case 'unreachable': return T.describeUnreachable(labelOf(world, h)) + noteOf(world, h);
     case 'node': return G.describeInReach(labelOf(world, h), nodeOf(world, h));
-    case 'approach': return G.describeApproach(labelOf(world, h), nodeOf(world, h), action.preview.path.length, action.preview.cost);
+    case 'approach': return G.describeApproach(labelOf(world, h), nodeOf(world, h), action.preview.path.length, routeTextOf(world, action.preview.path));
     case 'blocked': return G.describeNodeBlocked(labelOf(world, h), nodeOf(world, h));
     default: return `(${action.kind})`;
   }
@@ -285,7 +344,7 @@ async function verifyPicking(label, world, cam, w, h, isTouch) {
       await tap(p.x, p.y, isTouch);
       total++;
       const got = await readout();
-      const want = expectTap(world, pos, target);
+      const want = await expectTapNow(world, pos, target);
       if (got === want) { ok++; kinds.add(decideTap(world, { position: pos, preview: null, travelling: null, knows }, target).action.kind); } else fail(`${label}: ${hexKey(target)} -> "${got}" want "${want}"`);
       await tap(me.x, me.y, isTouch); // tap yourself: clears the preview
     }
@@ -339,9 +398,12 @@ async function verifyMovement(world, w, h, isTouch) {
   const tapHex = async (hh) => { const p = screenOf(hh); await tap(p.x, p.y, isTouch); };
   const recentre = async () => { await clickEl('#recenter'); cam = C.centerOnHex(cam, (await playerState()).pos); };
   /** A deterministic reachable destination on screen, a few steps away. */
-  const pickTarget = (from, avoid = []) => {
+  // Landscape phones (README decision 13) leave little map between the hand
+  // bar and the top HUD: if nothing fits the usual margin, targets may sit nearer the edges.
+  const pickTarget = (from, avoid = []) => pickWithin(from, avoid, 0.25) ?? (h <= 500 ? pickWithin(from, avoid, 0.15) : null);
+  const pickWithin = (from, avoid, f) => {
     for (const hh of hexesInRange(from, 8)) {
-      if (hexDistance(hh, from) < 3 || !inner(hh) || avoid.some((a) => hexDistance(a, hh) < 3)) continue;
+      if (hexDistance(hh, from) < 3 || !inner(hh, f) || avoid.some((a) => hexDistance(a, hh) < 3)) continue;
       const r = planRoute(world, from, hh, routeOpts(world));
       // A route that sights a POI is interrupted (checked in verifyPois), and so is one that wakes an enemy.
       // The flows recentre on the player mid-route and tap the destination again: it must stay clear of the HUD from every hex on the way.
@@ -353,7 +415,7 @@ async function verifyMovement(world, w, h, isTouch) {
 
   let st = await playerState();
   check(st && hexEquals(st.pos, world.sanctuary) && st.turn === 0, `player starts on the sanctuary at turn 0: ${await text('player-status')}`);
-  check((await text('clock-status')) === K.describeClock(0), `clock starts at day 1, morning: "${await text('clock-status')}"`);
+  check((await text('clock-status')) === firstMorning(0), `clock starts at day 1, morning: "${await text('clock-status')}"`);
   check((await readout()) === continuedText, `the start screen's Continue says where you are: "${await readout()}"`);
 
   // One-tap step to a neighbour, and back.
@@ -366,7 +428,7 @@ async function verifyMovement(world, w, h, isTouch) {
   walked([world.sanctuary]);
   st = await playerState();
   check(hexEquals(st.pos, world.sanctuary) && st.turn === 2, 'stepping back works: one turn per step');
-  check((await text('clock-status')) === K.describeClock(2), 'clock shows the turn');
+  check((await text('clock-status')) === firstMorning(2), 'clock shows the turn');
 
   // Wait: one turn passes where you stand; idle time never advances.
   await clickEl('#wait-button');
@@ -382,15 +444,16 @@ async function verifyMovement(world, w, h, isTouch) {
   let target = pickTarget(st.pos);
   if (!target) { fail('no route target on screen'); return; }
   await tapHex(target.hex);
-  check((await readout()) === T.describePreview(labelOf(world, target.hex), target.path.length, target.cost) + noteOf(world, target.hex), `first tap previews: "${await readout()}"`);
+  await syncDeck();
+  check((await readout()) === T.describePreview(labelOf(world, target.hex), target.path.length, routeTextOf(world, target.path)) + noteOf(world, target.hex), `first tap previews: "${await readout()}"`);
   check((await playerState()).turn === base, 'preview costs no turn');
   await shot(`${tag}-route-preview`);
   await tapHex(target.hex);
   let run = await watchTravel(st.pos);
-  walked(target.path);
+  const arriveEvents = walked(target.path); // a card found on the last hex (G06)
   check(samePath(run.seen, [st.pos, ...target.path]), `travel walks the planned path hex by hex (${run.seen.length - 1} of ${target.path.length} positions observed)`);
   check(contiguous(run.seen), 'every observed move is to a neighbour (no teleport)');
-  check(run.readout === T.describeArrived(labelOf(world, target.hex), target.path.length) + noteOf(world, target.hex) && run.turn === base + target.path.length, `arrives: "${run.readout}", turn ${run.turn} (one per hex)`);
+  check(run.readout === K.withEvents(T.describeArrived(labelOf(world, target.hex), target.path.length) + noteOf(world, target.hex), arriveEvents) && run.turn === base + target.path.length, `arrives: "${run.readout}", turn ${run.turn} (one per hex)`);
   check(run.waitDisabledSeen, 'Wait is disabled while travelling');
   check(!(await ev(`document.getElementById('wait-button').disabled`)), 'Wait is enabled again on arrival');
 
@@ -430,7 +493,7 @@ async function verifyMovement(world, w, h, isTouch) {
   walked(a.path.slice(0, a.path.findIndex((hh) => hexEquals(hh, mid.pos)) + 1));
   await s.wait(400);
   check(hexEquals((await playerState()).pos, mid.pos), 'tapping another hex stops travel');
-  check((await readout()) === expectTap(world, mid.pos, b.hex), `and plans the new route: "${await readout()}"`);
+  check((await readout()) === await expectTapNow(world, mid.pos, b.hex), `and plans the new route: "${await readout()}"`);
   await tapHex(b.hex);
   run = await watchTravel(mid.pos);
   walked(run.seen.slice(1));
@@ -529,7 +592,7 @@ async function verifyMovement(world, w, h, isTouch) {
       }
       await tapHex(hh);
       const got = await readout();
-      check(got === expectTap(wld, st.pos, hh) && (await playerState()).turn === st.turn, `${what} target explained, no move: "${got}"`);
+      check(got === await expectTapNow(wld, st.pos, hh) && (await playerState()).turn === st.turn, `${what} target explained, no move: "${got}"`);
       await shot(`${tag}-${what}`);
       // Zoom back in so later exploring legs tap at a comfortable size.
       for (let i = 0; i < outs; i++) {
@@ -568,22 +631,52 @@ async function verifyStride(world, w, h, isTouch) {
   const seen = (x) => (mg.memory.isVisible(x) ? mg.enemies.at(x) : null);
   const note = (x) => G.nodeNote(mg.memory.isKnown(x) ? nodeState(mg, x) : null) + P.poiNote(mg.memory.isKnown(x) ? poiState(mg, x) : null)
     + (seen(x) ? E.enemyNote(seen(x), enemyIntent(mg, seen(x))) : '');
-  const handShown = () => ev(`[...document.querySelectorAll('#hand button')].map(b => ({ text: b.textContent, label: b.getAttribute('aria-label'), disabled: b.disabled }))`);
-  const handWant = () => ST.handButtons(mg.deck.hand()).map((b) => ({ text: b.text, label: b.label, disabled: !b.playable }));
-  const agrees = async (label) => {
-    const got = { line: await text('stride-status'), hand: await handShown(), st: await playerState() };
-    const want = { line: ST.describeStride(mg.deck), hand: handWant() };
-    const ok = got.line === want.line && JSON.stringify(got.hand) === JSON.stringify(want.hand)
+  // The hand bar (G04) as the page shows it, and as the mirror says it should.
+  const barShown = () => ev(`(() => { const t = (id) => document.getElementById(id).textContent; const pr = document.getElementById('stride-prompt'), pb = document.getElementById('stride-prompt-play'); return {
+    pool: t('stride-pool'), poolLabel: document.getElementById('stride-pool').getAttribute('aria-label'), counts: t('deck-counts'), home: t('home-estimate'),
+    hand: [...document.querySelectorAll('#hand button')].map(b => ({ card: b.dataset.card, index: Number(b.dataset.cardIndex), label: b.getAttribute('aria-label'), unplayable: b.getAttribute('aria-disabled') === 'true', disabled: b.disabled, suggested: b.hasAttribute('data-suggested') })),
+    prompt: pr.hidden ? null : { text: t('stride-prompt-text'), button: pb.hidden ? null : pb.textContent },
+  }; })()`);
+  /** `promptCost`: the next step's price while the short-on-stride prompt stands. */
+  const barWant = (promptCost = null) => {
+    const hand = mg.deck.hand();
+    const sug = promptCost === null ? -1 : suggestCard(hand, promptCost - mg.deck.pool());
+    const p = promptCost === null ? null : ST.stridePrompt(promptCost, mg.deck.pool(), hand, sug);
+    return {
+      pool: ST.describePool(mg.deck), poolLabel: ST.describePoolLabel(mg.deck), counts: ST.describeCounts(mg.deck), home: ST.describeHome(homeEstimate(mg)),
+      hand: ST.handButtons(hand, sug).map((b) => ({ card: b.card, index: b.index, label: b.label, unplayable: !b.playable, disabled: false, suggested: b.suggested })),
+      prompt: p && { text: p.text, button: p.button ? p.button.text : null },
+    };
+  };
+  const agrees = async (label, promptCost = null) => {
+    const got = { ...(await barShown()), st: await playerState() };
+    const want = barWant(promptCost);
+    const ok = JSON.stringify({ ...got, st: undefined }) === JSON.stringify(want)
       && hexEquals(got.st.pos, mg.player.position) && got.st.turn === mg.clock.turn;
     if (!ok) fail(`${label}: page ${JSON.stringify(got)} want ${JSON.stringify({ ...want, pos: mg.player.position, turn: mg.clock.turn })}`);
     return ok;
   };
+  const poolText = () => text('stride-pool');
 
   check((await readout()) === T.MOVE_HINT, 'a new world shows the movement hint');
-  check(await agrees('a new expedition'), `the stride line and a hand of ${mg.deck.hand().length}: "${await text('stride-status')}" ${JSON.stringify((await handShown()).map((b) => b.text))}`);
-  const fit = await ev(`(() => { const bs = [...document.querySelectorAll('#hand button')]; return bs.length > 0 && bs.every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.height >= 44; }); })()`);
-  check(fit, 'the hand buttons fit the screen and are touch-sized');
+  check(await agrees('a new expedition'), `the hand bar matches the deck: "${await poolText()}" · "${await text('deck-counts')}" · "${await text('home-estimate')}" ${JSON.stringify((await barShown()).hand.map((b) => b.card))}`);
+  // Layout (README decision 13): on desktop and portrait phone the bar fits,
+  // its cards are touch-sized and the map's middle (where you stand) is
+  // clear; on landscape phone every card can still be reached.
+  const bar = await ev(`(() => { const b = document.getElementById('hand-bar').getBoundingClientRect(), hb = document.querySelector('.hud-bottom').getBoundingClientRect(), cs = [...document.querySelectorAll('#hand button')], box = document.getElementById('hand').getBoundingClientRect(); return {
+    inside: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, top: hb.top, cardsOk: cs.length > 0 && cs.every(c => { const r = c.getBoundingClientRect(); return r.height >= 44 && r.width >= 44; }),
+    allShown: cs.every(c => { const r = c.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1; }), scrolls: document.getElementById('hand').scrollWidth > document.getElementById('hand').clientWidth + 1,
+    sw: document.scrollingElement.scrollWidth }; })()`);
+  const short = h <= 500;
+  /** The bottom stack covers none of the view controls (every viewport: they must stay usable). */
+  const clearOfControls = () => ev(`(() => { const bs = [...document.querySelectorAll('#hand-bar, #selection-readout')].map(e => e.getBoundingClientRect()); return [...document.querySelectorAll('.hud-zoom button, .hud-info button')].every(c => { const r = c.getBoundingClientRect(); return bs.every(b => r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom); }); })()`);
+  check(await clearOfControls(), 'the hand bar covers none of the view controls');
+  check(bar.inside && bar.cardsOk && bar.sw <= w && (short ? bar.allShown || bar.scrolls : bar.allShown && bar.top > h / 2 + 40),
+    `the hand bar fits${short ? ' (landscape phone: cards reachable)' : ', its cards are touch-sized and the map centre is clear'} ${JSON.stringify(bar)}`);
   await shot(`stride-hand-${w}x${h}`);
+  // Keyboard: the cards take focus.
+  const focusable = await ev(`(() => { const b = document.querySelector('#hand button'); b.focus(); const ok = document.activeElement === b; b.blur(); return ok; })()`);
+  check(focusable, 'a card takes keyboard focus');
 
   // Within the ward steps are free; the first hex beyond it is not.
   const home = world.sanctuary;
@@ -610,15 +703,16 @@ async function verifyStride(world, w, h, isTouch) {
   await clickEl(`#hand button[data-card-index="${index}"]`);
   res = turns.perform(mg, { type: 'playCard', index });
   check(res.ok && res.cost === 0 && (await readout()) === K.describeEvents(res.events) && (await agrees('played')),
-    `playing a card takes no turn: "${await readout()}" · "${await text('stride-status')}"`);
+    `playing a card takes no turn: "${await readout()}" · "${await poolText()}"`);
   await tapHex(pair.b);
   res = turns.perform(mg, { type: 'move', to: pair.b });
   check(res.ok && res.stride === refused.cost && (await readout()) === K.withEvents(T.describeStepped(labelOf(world, pair.b)) + note(pair.b), res.events) && (await agrees('paid')),
-    `now the step is paid: ${res.stride} stride, one turn: "${await text('stride-status')}"`);
+    `now the step is paid: ${res.stride} stride, one turn; Home updated: "${await poolText()}" · "${await text('home-estimate')}"`);
   walked([pair.b]);
   await shot(`stride-paid-${w}x${h}`);
 
-  // A route longer than the pool: travel stops when stride runs out.
+  // A route longer than the pool: the preview gives its stride and cards,
+  // and travel stops when stride runs out.
   await recentre();
   const pos = mg.player.position;
   const opts = { knows: mg.memory.isKnown, avoid: (x) => !!seen(x), stepCost: planningCost(mg) };
@@ -629,23 +723,141 @@ async function verifyStride(world, w, h, isTouch) {
     .sort((p, q) => p.r.path.length - q.r.path.length)[0];
   if (!far) { fail('no quiet mapped route longer than the pool on screen'); return; }
   await tapHex(far.x);
-  check((await readout()).startsWith('Route to'), `a long route previews: "${await readout()}"`);
+  const est = routeEstimate(mg, far.r.path);
+  check((await readout()) === T.describePreview(labelOf(world, far.x), far.r.path.length, ST.describeRouteStride(est)) + note(far.x) && est.shortfall > 0,
+    `a long route previews its stride and cards: "${await readout()}"`);
   await tapHex(far.x);
   const run = await watchTravel(pos);
   let last = null;
   for (const x of run.seen.slice(1)) { last = turns.perform(mg, { type: 'move', to: x }); walked([x]); }
   const done = run.seen.length - 1;
-  const short = done < far.r.path.length ? turns.perform(mg, { type: 'move', to: far.r.path[done] }) : null;
-  check(!!short && short.reason === 'noStride' && (!last || last.ok)
-    && run.readout === ST.describeNeedStride(labelOf(world, far.x), done, far.r.path.length, short.cost, short.pool) && (await agrees('out of stride')),
-    `travel stops when stride runs out: "${run.readout}"`);
+  const stop = done < far.r.path.length ? turns.perform(mg, { type: 'move', to: far.r.path[done] }) : null;
+  check(!!stop && stop.reason === 'noStride' && (!last || last.ok)
+    && run.readout === ST.describeNeedStride(labelOf(world, far.x), done, far.r.path.length, stop.cost, stop.pool) && (await agrees('out of stride', stop?.cost ?? null)),
+    `travel stops when stride runs out, and the bar suggests a card: "${run.readout}" · "${(await barShown()).prompt?.button}"`);
   await shot(`stride-out-${w}x${h}`);
+  if (!stop) return;
+  // The prompt sits inside the screen, its button touch-sized.
+  const pr = await ev(`(() => { const r = document.getElementById('stride-prompt-play').getBoundingClientRect(); return r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`);
+  check(pr && (await clearOfControls()), 'the prompt button is on screen and touch-sized, and covers no view control');
   // The rest of the route is still planned: one tap tries it again (and stops at once).
   await recentre();
   await tapHex(far.x);
   const again = await watchTravel(mg.player.position);
-  check(again.seen.length === 1 && again.readout === ST.describeNeedStride(labelOf(world, far.x), 0, far.r.path.length - done, short?.cost, short?.pool) && (await agrees('still short')),
+  check(again.seen.length === 1 && again.readout === ST.describeNeedStride(labelOf(world, far.x), 0, far.r.path.length - done, stop.cost, stop.pool) && (await agrees('still short', stop.cost)),
     `the rest of the route stays: "${again.readout}"`);
+
+  // One tap on the prompt plays the suggested card and travel goes on.
+  const sug = suggestCard(mg.deck.hand(), stop.cost - mg.deck.pool());
+  const turnBefore = mg.clock.turn;
+  await clickEl('#stride-prompt-play');
+  res = turns.perform(mg, { type: 'playCard', index: sug });
+  const resumed = await watchTravel(mg.player.position);
+  const rest = far.r.path.slice(done);
+  let r2 = null;
+  let steps = 0;
+  for (const x of rest) {
+    r2 = turns.perform(mg, { type: 'move', to: x });
+    if (!r2.ok) break;
+    walked([x]);
+    steps++;
+  }
+  const arrived = steps === rest.length;
+  const wantText = arrived
+    ? K.withEvents(T.describeArrived(labelOf(world, far.x), rest.length) + note(far.x), r2.events)
+    : ST.describeNeedStride(labelOf(world, far.x), steps, rest.length, r2.cost, r2.pool);
+  check(res.ok && resumed.seen.length - 1 === steps && steps > 0 && mg.clock.turn === turnBefore + steps && resumed.readout === wantText
+    && (await agrees('resumed', arrived ? null : r2.cost)),
+    `the prompt plays the suggested card and travel resumes: ${steps} of ${rest.length} steps · "${resumed.readout}"`);
+  await shot(`stride-resumed-${w}x${h}`);
+}
+
+/**
+ * Nightfall and camp (G05): a full day → camp → dawn cycle. The mirror game
+ * spends a day beyond the ward (steps, every card played, the pool emptied),
+ * and the page loads it: night has fallen. Then camp with the keyboard (or a
+ * tap on touch screens), check the dawn, reload mid-day, and camp early.
+ */
+async function verifyCamp(world, w, h, isTouch) {
+  const mg = createGame(world);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const home = world.sanctuary;
+  // Three steps out: next to the ward a step home is always free, so night cannot fall there.
+  const ok = (x) => world.isWalkable(x) && quiet(world, x);
+  const path = hexNeighbors(home).filter(ok)
+    .flatMap((a) => hexNeighbors(a).filter((b) => hexDistance(b, home) === 2 && ok(b)).map((b) => [a, b]))
+    .flatMap(([a, b]) => hexNeighbors(b).filter((c) => hexDistance(c, home) === 3 && ok(c) && hexNeighbors(c).every((x) => quiet(world, x))).map((c) => [a, b, c]))[0];
+  if (!path) { fail('no quiet hex beyond the ward for a camp'); return; }
+  check(turns.perform(mg, { type: 'move', to: path[0] }).ok, 'mirror: a free step in the ward');
+  while (mg.deck.hand().length) turns.perform(mg, { type: 'playCard', index: 0 });
+  check(turns.perform(mg, { type: 'move', to: path[1] }).ok && turns.perform(mg, { type: 'move', to: path[2] }).ok, 'mirror: two paid steps beyond it');
+  mg.deck.spend(mg.deck.pool());
+  while (mg.deck.useFreeGather());
+  if (!checkNightfall(mg).night) { fail('the mirror day did not end in nightfall'); return; }
+  await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
+
+  const campShown = () => ev(`(() => { const d = document.getElementById('camp-dialog'), t = (id) => document.getElementById(id).textContent; return { open: d.open,
+    title: t('camp-title'), intro: t('camp-intro'), rows: [...document.querySelectorAll('#camp-rows dd')].map(x => [x.dataset.key, x.textContent]),
+    rest: t('camp-rest'), restOn: !document.getElementById('camp-rest').disabled, note: t('camp-message') }; })()`);
+  const campWant = () => {
+    const v = CAMP.campView(campPreview(mg));
+    return { open: true, title: v.title, intro: v.intro, rows: v.rows.map((x) => [x.key, x.value]), rest: v.rest.text, restOn: v.rest.enabled, note: v.rest.note };
+  };
+  const dayAgrees = async (label) => {
+    const got = await ev(`({ clock: document.getElementById('clock-status').textContent, hand: [...document.querySelectorAll('#hand button')].map(b => b.dataset.card), counts: document.getElementById('deck-counts').textContent, pool: document.getElementById('stride-pool').textContent })`);
+    const want = { clock: K.describeClock(dayClockOf(mg), mg.clock.turn), hand: mg.deck.hand(), counts: ST.describeCounts(mg.deck), pool: ST.describePool(mg.deck) };
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    if (!ok) fail(`${label}: page ${JSON.stringify(got)} want ${JSON.stringify(want)}`);
+    return ok;
+  };
+
+  // Night has fallen: the camp screen opens by itself and says what the night will bring.
+  let shown = await campShown();
+  check(JSON.stringify(shown) === JSON.stringify(campWant()), `at nightfall the camp screen opens with the night ahead: ${JSON.stringify(shown)}`);
+  const box = await ev(`(() => { const d = document.getElementById('camp-dialog').getBoundingClientRect(), bs = [...document.querySelectorAll('#camp-dialog button')].map(b => b.getBoundingClientRect()); return { inside: d.left >= 0 && d.top >= 0 && d.right <= innerWidth && d.bottom <= innerHeight, touch: bs.every(b => b.height >= 44), sw: document.scrollingElement.scrollWidth, focus: document.activeElement?.id }; })()`);
+  const short = h <= 500;
+  check(box.inside && box.sw <= w && box.focus === 'camp-confirm' && (short || box.touch), `the camp screen fits${short ? '' : ', its buttons are touch-sized'} and Make camp has focus ${JSON.stringify(box)}`);
+  await shot(`camp-night-${w}x${h}`);
+  // Not yet (Escape) closes it, no turn; the hand bar says night has fallen.
+  const turn0 = mg.clock.turn;
+  await pressEscape();
+  const bar = await ev(`({ open: document.getElementById('camp-dialog').open, prompt: document.getElementById('stride-prompt').hidden ? null : [document.getElementById('stride-prompt-text').textContent, document.getElementById('stride-prompt-play').textContent], night: document.getElementById('camp-button').hasAttribute('data-night') })`);
+  const np = CAMP.nightPrompt();
+  check(!bar.open && bar.night && JSON.stringify(bar.prompt) === JSON.stringify([np.text, np.button.text]) && (await playerState()).turn === turn0,
+    `Not yet closes it without a turn; the bar offers camp: ${JSON.stringify(bar)}`);
+  await clickEl('#wait-button');
+  check((await readout()) === CAMP.describeWaitRefused('nightfall') && (await playerState()).turn === turn0, `waiting is refused at nightfall: "${await readout()}"`);
+  await clickEl('#stride-prompt-play');
+  check(await isOpen('camp-dialog'), 'the bar\'s Make camp reopens the camp screen');
+
+  // Make camp: with the keyboard on a desktop, a tap on touch screens.
+  if (isTouch) await clickEl('#camp-confirm');
+  else {
+    await s.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+    await s.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    await frame();
+  }
+  let res = turns.perform(mg, { type: 'camp' });
+  check(res.ok && !(await isOpen('camp-dialog')) && (await readout()) === CAMP.describeDawnReport(res.events) && (await dayAgrees('dawn')),
+    `${isTouch ? 'a tap' : 'Enter'} makes camp; the dawn report and a new hand: "${await readout()}"`);
+  await shot(`camp-dawn-${w}x${h}`);
+
+  // A reload mid-day resumes the same day.
+  await clickEl('#hand button');
+  turns.perform(mg, { type: 'playCard', index: 0 });
+  await load(`${s.appUrl}?seed=${world.seed}`, { keepSave: true });
+  await clickEl('#start-continue');
+  check(!(await isOpen('camp-dialog')) && (await dayAgrees('reloaded')), `a reload mid-day resumes the same hand and clock: "${await text('clock-status')}"`);
+
+  // Camp early from the Camp button.
+  await clickEl('#camp-button');
+  shown = await campShown();
+  check(JSON.stringify(shown) === JSON.stringify(campWant()) && shown.title === CAMP.campView(campPreview(mg)).title && !campPreview(mg).nightfall,
+    `Camp opens the camp screen at any time: "${shown.title}"`);
+  await clickEl('#camp-confirm');
+  res = turns.perform(mg, { type: 'camp' });
+  check(res.ok && (await readout()) === CAMP.describeDawnReport(res.events) && (await dayAgrees('camped early')) && mg.expedition.nights === 2,
+    `camping early: "${await readout()}"`);
 }
 
 /** The context buttons on the page: `[{ text, label, index }]`. */
@@ -689,12 +901,12 @@ async function verifyGathering(world, w, h, isTouch) {
   if (!node) { fail('no walkable resource node near the start'); return; }
   const at = { q: node.n.q, r: node.n.r };
   await tapHex(at);
-  check((await readout()) === expectTap(world, st.pos, at), `tapping a node previews a route and names it: "${await readout()}"`);
+  check((await readout()) === await expectTapNow(world, st.pos, at), `tapping a node previews a route and names it: "${await readout()}"`);
   await tapHex(at);
   const run = await watchTravel(st.pos);
-  walked(node.r.path);
+  const nodeEvents = walked(node.r.path);
   st = await playerState();
-  check(hexEquals(st.pos, at) && run.readout === T.describeArrived(labelOf(world, at), node.r.path.length) + noteOf(world, at), `arrive on the node: "${run.readout}"`);
+  check(hexEquals(st.pos, at) && run.readout === K.withEvents(T.describeArrived(labelOf(world, at), node.r.path.length) + noteOf(world, at), nodeEvents), `arrive on the node: "${run.readout}"`);
   const got = await buttons();
   check(sameButtons(got, wantButtons(st.pos)), `Gather buttons for nodes in reach: ${got.map((b) => b.text).join(', ')}`);
   await shot(`gather-${w}x${h}`);
@@ -744,12 +956,12 @@ async function verifyGathering(world, w, h, isTouch) {
   if (!far) { fail('shore-42: no mapped impassable node to approach'); return; }
   const fat = { q: far.n.q, r: far.n.r };
   await tapHex(fat);
-  check((await readout()) === expectTap(aw, st.pos, fat) && (await readout()).startsWith('Route next to'), `tapping a far impassable node previews a route next to it: "${await readout()}"`);
+  check((await readout()) === await expectTapNow(aw, st.pos, fat) && (await readout()).startsWith('Route next to'), `tapping a far impassable node previews a route next to it: "${await readout()}"`);
   await tapHex(fat);
   const run2 = await watchTravel(st.pos);
-  walked(far.a.path);
+  const farEvents = walked(far.a.path);
   const end = await playerState();
-  check(hexEquals(end.pos, far.a.destination) && run2.readout === T.describeArrived(labelOf(aw, far.a.destination), far.a.path.length) + noteOf(aw, fat), `walks next to it: "${run2.readout}"`);
+  check(hexEquals(end.pos, far.a.destination) && run2.readout === K.withEvents(T.describeArrived(labelOf(aw, far.a.destination), far.a.path.length) + noteOf(aw, fat), farEvents), `walks next to it: "${run2.readout}"`);
   const opt = gatherOptions({ world: aw, changes: chg, memory: mem, player: { position: end.pos } }).find((o) => hexEquals(o.at, fat));
   check(!!opt && (await buttons()).some((x) => x.label === G.gatherButton(opt).label), `and can gather it from there (${opt ? G.gatherButton(opt).label : 'not in reach'})`);
   await tapHex(fat);
@@ -824,7 +1036,7 @@ async function verifyPois(world, w, h, isTouch) {
   if (!tappable(at)) await bringIntoView(at);
   if (!tappable(at)) { fail(`POI ${hexKey(at)} is not tappable on this viewport`); return; }
   await tapHex(at);
-  check((await readout()) === expectTap(world, start, at) && (await readout()).includes(P.describePoi(poiOf(world, at))),
+  check((await readout()) === await expectTapNow(world, start, at) && (await readout()).includes(P.describePoi(poiOf(world, at))),
     `tapping a POI previews the route and names it: "${await readout()}"`);
   const route = planRoute(world, start, at, routeOpts(world));
   check(quietPath(world, route.path), 'the route to the first POI wakes no enemy');
@@ -843,9 +1055,10 @@ async function verifyPois(world, w, h, isTouch) {
   const turn0 = st.turn;
   await clickEl(`#context-actions button[data-index="${btn.index}"]`);
   chg.recordPoiUse(at, 1);
-  const found = rollFind(world.seedNumber, poi, 0);
-  for (const [id, n] of Object.entries(found ?? {})) addItem(inv, id, n);
-  const used = { type: 'interacted', at, poi: poi.type, name: poi.name, use: 1, left: poi.uses - 1, ...(found ? { found } : {}) };
+  const { card: _card, ...found } = rollFind(world.seedNumber, poi, 0) ?? {};
+  for (const [id, n] of Object.entries(found)) addItem(inv, id, n);
+  const card = placeCard(world, poi, 0);
+  const used = { type: 'interacted', at, poi: poi.type, name: poi.name, use: 1, left: poi.uses - 1, found, ...(card ? { card } : {}) };
   st = await playerState();
   check(st.turn === turn0 + 1 && hexEquals(st.pos, at) && (await readout()) === K.describeEvents([used]),
     `using it takes one turn and has an outcome: "${await readout()}" (turn ${st.turn})`);
@@ -861,6 +1074,7 @@ async function verifyPois(world, w, h, isTouch) {
     const away = hexNeighbors(at).find((n) => world.isWalkable(n) && tappable(n) && !world.poiAt(n));
     await tapHex(away);
     walked([away]);
+    await recentre(); // the step may have brought the view along (G04: the camera follows clear of the hand bar)
     await tapHex(at);
     const backFound = walked([at]);
     check((await readout()) === K.withEvents(T.describeStepped(labelOf(world, at)) + noteOf(world, at), backFound) && poiOf(world, at).left === 0,
@@ -927,7 +1141,8 @@ async function verifyPois(world, w, h, isTouch) {
   await clickEl(`#context-actions button[data-index="${sbtn.index}"]`);
   chg.recordPoiUse(sat, 1);
   const { newly } = mem.reveal(sat, POI_REVEAL(shrine));
-  const sEvents = [{ type: 'interacted', at: sat, poi: 'shrine', name: shrine.name, use: 1, left: 0, revealed: newly.length },
+  const sCard = placeCard(sw, shrine, 0);
+  const sEvents = [{ type: 'interacted', at: sat, poi: 'shrine', name: shrine.name, use: 1, left: 0, revealed: newly.length, ...(sCard ? { card: sCard } : {}) },
     ...discoverIn({ world: sw, player: { position: sat } }, newly)];
   check((await readout()) === K.describeEvents(sEvents) && (await playerState()).turn === st.turn + 1 && mem.knownCount > known0,
     `reading the shrine maps the land around it: "${await readout()}"`);
@@ -939,16 +1154,13 @@ async function verifyPois(world, w, h, isTouch) {
   await clickEl('#map-close');
 }
 /**
- * Enemies and combat (Tasks 09–10). Walk toward the nearest enemy of the
+ * Enemies and battles (Tasks 09, G08). Walk toward the nearest enemy of the
  * everwake world and travel into its detection range (it notices you and
- * travel is interrupted); wait while it closes in and strikes (real damage:
- * the health line drops); inspect it (no turn) and see that nothing moves
- * while idle; check the combat buttons; Defend (a softened blow) and Flee
- * (no parting strike); walk back to the sanctuary (it follows and gives up
- * at the ward) and recover there; go back out and fight it with the Attack
- * button until it falls; then wait beside the next enemy until you are
- * defeated (the sanctuary screen opens with the report; learn an upgrade if
- * affordable, then set out again with the basic kit).
+ * travel is interrupted); wait while it closes in until it reaches you and
+ * a battle starts; check the scene (contents, layout, Escape and taps outside
+ * change nothing, tapping an enemy describes it), then fight it out by
+ * tapping the arena, by keyboard and with the choice buttons, reloading
+ * mid-battle once, until it is won and the scene closes with the loot.
  * Every turn is mirrored by a Node game run through the real pipeline, so
  * each readout, the health line and the buttons are compared exactly.
  */
@@ -1077,120 +1289,253 @@ async function verifyEnemies(world, w, h, isTouch) {
   check(allEvents.some((e) => e.type === 'enemyDetected'), `an enemy noticed you: "${E.describeEnemyEvent(allEvents.find((e) => e.type === 'enemyDetected') ?? { type: 'none' })}"`);
   await shot(`enemy-noticed-${w}x${h}`);
 
-  // Wait while it closes in, until it strikes: real damage now.
-  let attack = null;
-  for (let i = 0; i < 12 && !attack; i++) {
+  // G08: an enemy that reaches you starts a battle scene. Wait while it closes in.
+  let started = null;
+  for (let i = 0; i < 12 && !started; i++) {
     const res = await waitTurn(`wait ${i + 1}`);
     if (!res) return;
-    attack = res.events.find((e) => e.type === 'enemyAttack') ?? null;
+    if (has(res, 'battleStarted')) started = res;
   }
-  check(!!attack && !attack.stub && attack.damage > 0 && mg.player.health === 24 - attack.damage, `it strikes only once beside you: "${await readout()}"`);
-  check((await text('health-status')) === CT.describeHealth(mg.player.health, 24), `the health line drops: "${await text('health-status')}"`);
-  const attacker = attack && mg.enemies.list[attack.id];
-  if (!attacker) return;
+  check(!!started && !!mg.battle, `it reaches you and a battle starts: "${await readout()}"`);
+  if (!mg.battle) return;
+  check(hexEquals(mg.battle.origin(), mg.player.position) && started.interrupt?.reason === 'battle', 'the arena is centred where you stand; travel would stop (interrupt: battle)');
+  const opened = await battleScene();
+  check(opened.open && opened.message === (await readout()), `the battle scene opens: "${opened.message}"`);
+  await sceneMatches(mg.battle, 'battle start');
+  await battleLayout('battle start');
+  await shot(`battle-start-${w}x${h}`);
 
-  // Hurt: drink the healing potion from the Pack. One turn; the enemy acts after it.
-  await clickEl('#pack-button');
-  const potionKey = '#pack-list button[data-key="use:healingPotion"]';
-  check(await ev(`!!document.querySelector('${potionKey}') && !document.querySelector('${potionKey}').disabled`), 'hurt: the Drink button is enabled');
-  await clickEl(potionKey);
-  const drunk = turns.perform(mg, { type: 'use', item: 'healingPotion' });
-  allEvents.push(...drunk.events);
-  const drinkMsg = await text('pack-message');
-  check(drunk.ok && drinkMsg === K.describeEvents(drunk.events), `drinking takes a turn and the enemy acts: "${drinkMsg}"`);
-  if (defeatedIn(drunk)) return;
-  check(!(await ev(`!!document.querySelector('${potionKey}')`)), 'the only potion is gone from the pack');
-  await clickEl('#pack-close');
-  check((await synced('after the potion')) && (await text('inventory-status')) === G.describeInventory(mg.player.inventory), `the HUD line agrees: "${await text('inventory-status')}"`);
-  check(hexDistance(attacker.position, mg.player.position) <= ENEMY_TYPES[attacker.type].attackRange, 'the attacker is within its attack range');
-  await shot(`enemy-attack-${w}x${h}`);
+  // It cannot be skipped: Escape stays, and taps outside it reach nothing.
+  const turn0 = mg.clock.turn;
+  await pressEscape();
+  await tap(4, Math.round(h / 2), isTouch);
+  check((await battleScene()).open && (await synced('escape and a tap outside')), 'Escape and taps outside the scene change nothing');
+  // Tapping an enemy in the arena with nothing chosen describes it (no turn).
+  const look = BT.battleEnemies(mg.battle)[0];
+  await tapArena(mg.battle, look.at, isTouch);
+  check((await battleScene()).message === `${look.label} · ${ENEMY_TYPES[look.type].behaviour}` && mg.clock.turn === turn0 && (await synced('look')),
+    `tapping an enemy describes it, no turn: "${(await battleScene()).message}"`);
 
-  // Inspect it: no turn, and its intent shows.
-  await recentre();
-  await tapHex(attacker.position);
-  const insp = E.describeEnemyHex(labelOf(world, attacker.position), attacker, enemyIntent(mg, attacker));
-  check((await readout()) === insp && (await synced('inspect')), `tapping it inspects it, no turn: "${await readout()}"`);
-  await s.wait(600);
-  await tapHex(attacker.position);
-  check((await readout()) === insp && (await synced('idle')), 'idle: nothing moves while waiting for input');
-
-  // The combat buttons: Attack (with its damage), Defend, Flee.
-  const kinds = contextOptions(mg).map((o) => o.kind);
-  check((await buttonsMatch('combat buttons')) && ['attack', 'defend', 'flee'].every((k) => kinds.includes(k)), `combat buttons: ${JSON.stringify(await pageButtons())}`);
-  const fit = await ev(`(() => { const r = document.getElementById('context-actions').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && [...document.querySelectorAll('#context-actions button')].every(b => b.getBoundingClientRect().height >= 44); })()`);
-  check(fit, 'the combat buttons fit the screen and are touch-sized');
-  await shot(`combat-buttons-${w}x${h}`);
-
-  // Defend: the blow that turn is softened.
-  const d = await press('defend', 'defend');
-  if (!d) return;
-  const guardedHit = d.events.find((e) => e.type === 'enemyAttack');
-  check(d.events[0].type === 'defended' && (!guardedHit || guardedHit.guarded), `Defend takes a turn and softens the blow: "${await readout()}"`);
-
-  // Flee: a clean break, no parting strike, and the gap opens.
-  const hp1 = mg.player.health;
-  const f = await press('flee', 'flee');
-  if (!f) return;
-  check(f.events[0].type === 'fled' && !has(f, 'enemyAttack') && mg.player.health === hp1 && hexDistance(attacker.position, mg.player.position) >= 2,
-    `Flee breaks away without a strike: "${await readout()}"`);
-
-  // Walk home: it follows, then gives up at the sanctuary's ward.
-  let off = null;
-  for (let i = 0; i < 60 && !off; i++) {
-    const r = planRoute(world, mg.player.position, world.sanctuary, opts());
-    if (r.status !== 'ok') { fail(`no way back to the sanctuary from ${hexKey(mg.player.position)} (${r.status})`); return; }
-    const res = await step(r.path[0], `retreat step ${i + 1}`);
+  // Fight: by tapping the arena, then by keyboard and the choice buttons, with a reload in between.
+  let res = null;
+  for (let i = 0; i < 40 && mg.battle; i++) {
+    const how = i === 1 ? 'key' : i === 2 ? 'buttons' : 'tap';
+    res = await playTurn(mg, turns, pickWin(mg.battle), { isTouch, how, label: `battle turn ${i + 1} (${how})` });
     if (!res) return;
-    off = res.events.find((e) => e.type === 'enemyDisengaged' && e.id === attacker.id) ?? null;
+    allEvents.push(...res.events);
+    if (i === 0 && mg.battle) {
+      await load(`${s.appUrl}?seed=everwake`, { keepSave: true });
+      if (await ev(`document.getElementById('start-dialog').open`)) await clickEl('#start-continue');
+      check((await battleScene()).open, 'a reload mid-battle resumes the battle');
+      await sceneMatches(mg.battle, 'after the reload');
+    }
   }
-  check(!!off, `the ${attacker.type} disengages: "${off ? E.describeEnemyEvent(off) : 'never'}"`);
-  // It heads back home; nothing hunts you here, and the sanctuary heals.
-  for (let i = 0; i < 14 && (i < 4 || mg.player.health < mg.player.maxHealth); i++) if (!(await waitTurn(`wait at home ${i + 1}`))) return;
-  check(attacker.mode !== 'hunting' && mg.enemies.list.every((e) => e.mode !== 'hunting'), `no enemy hunts you near the sanctuary (the ${attacker.type} is ${attacker.mode})`);
-  check(allEvents.some((e) => e.type === 'recovered') && mg.player.health === mg.player.maxHealth, `resting on sanctuary ground heals: "${await text('health-status')}"`);
-  await shot(`enemy-retreat-${w}x${h}`);
+  const end = res?.events.find((e) => e.type === 'battleEnded');
+  check(end?.outcome === 'won' && !mg.battle, `the battle is won: "${await readout()}"`);
+  const after = await battleScene();
+  check(!after.open && (await readout()) === K.describeEvents(res.events) && (await synced('after the battle')), 'the scene closes; back on the world hex where it started');
+  check((await text('inventory-status')) === G.describeInventory(mg.player.inventory), `its loot is carried: "${await text('inventory-status')}"`);
+  const fought = started.events.find((e) => e.type === 'battleStarted').ids;
+  check(mg.enemies.list.filter((e) => fought.includes(e.id)).every((e) => e.health === 0 && !mg.enemies.at(e.position)), 'the fallen are gone from the map');
+  check(mg.expedition.tally.battlesWon === 1, 'the tally counts a battle won');
+  await shot(`battle-won-${w}x${h}`);
+}
 
-  // Back out to fight it to the end with the Attack button.
-  if (!(await approach(attacker, 'return step', () => hexDistance(mg.player.position, attacker.position) <= 1))) return;
-  for (let i = 0; i < 12 && hexDistance(mg.player.position, attacker.position) > 1; i++) if (!(await waitTurn(`wait for it ${i + 1}`))) return;
-  let fallen = null;
-  for (let i = 0; i < 12 && !fallen && attacker.health > 0; i++) {
-    const res = await press('attack', `attack ${i + 1}`);
-    if (!res) return;
-    if (defeatedIn(res)) break;
-    fallen = res.events.find((e) => e.type === 'enemyDefeated') ?? null;
+/** A battle under way beside the nearest wolf in `world` (mirror game and its turns), at `health` if given. */
+function battleMirror(world, health = null) {
+  const mg = createGame(world);
+  mg.deck.addStride(PLENTY);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const wolf = mg.enemies.list.filter((e) => e.type === 'wolf').sort((a, b) => hexDistance(a.home, world.sanctuary) - hexDistance(b.home, world.sanctuary))[0];
+  const spot = hexNeighbors(wolf.position).find((x) => world.isWalkable(x) && !mg.enemies.at(x) && hexDistance(x, world.sanctuary) >= 3);
+  mg.player.position = { ...spot };
+  mg.memory.observe(spot, SIGHT_RADIUS);
+  mg.memory.markWalked(spot);
+  wolf.mode = 'hunting';
+  turns.perform(mg, { type: 'wait' });
+  if (!mg.battle) throw new Error('battleMirror: no battle started');
+  if (health !== null) {
+    mg.player.health = health;
+    const data = mg.battle.serialize();
+    data.player.health = health;
+    mg.battle = restoreBattle(data, world.seedNumber >>> 0).battle;
   }
-  check(!!fallen && attacker.health === 0 && !mg.enemies.at(attacker.position), `the ${attacker.type} falls: "${await readout()}"`);
-  check(!!fallen && !!fallen.loot && (await readout()).includes(`you take ${IT.describeBundle(fallen.loot)}`)
-    && (await text('inventory-status')) === G.describeInventory(mg.player.inventory), `its loot is carried: "${await text('inventory-status')}"`);
-  check((await buttonsMatch('after the fight')) && !contextOptions(mg).some((o) => o.kind === 'attack'), 'no Attack button once it has fallen');
-  await shot(`enemy-defeated-${w}x${h}`);
+  return { mg, turns, wolf };
+}
 
-  // Stand beside the next enemy and wait until you fall.
-  const next = mg.enemies.list
-    .filter((e) => e.health > 0)
-    .map((e) => ({ e, r: planRoute(world, mg.player.position, e.position) }))
-    .filter((x) => x.r.status === 'ok')
-    .sort((a, b) => a.r.path.length - b.r.path.length)[0];
-  if (!next) { fail('no second enemy on foot'); return; }
-  console.log(`  waiting beside the ${next.e.type} at ${hexKey(next.e.position)} to be defeated`);
-  if (!(await approach(next.e, 'to the next enemy'))) return;
-  let fell = null;
-  for (let i = 0; i < 60 && !fell; i++) {
-    const res = await waitTurn(`wait to fall ${i + 1}`);
+/**
+ * Fleeing a battle (G08, README decision 3): a saved battle is continued;
+ * Flee is off until you stand on the arena edge; step there by tapping the
+ * arena, flee, and the scene closes on the world hex where it started. The
+ * enemy turns home, and the next turn starts no battle.
+ */
+async function verifyBattleFlee(world, w, h, isTouch) {
+  const { mg, turns, wolf } = battleMirror(world);
+  await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
+  check((await battleScene()).open, 'a saved battle opens on Continue');
+  await sceneMatches(mg.battle, 'flee start');
+  let res = null;
+  for (let i = 0; i < 12 && mg.battle; i++) {
+    const b = mg.battle;
+    const flee = b.options().find((a) => a.type === 'flee');
+    const out = (a) => -hexDistance(a.to, b.origin());
+    const a = flee ?? b.options().filter((x) => x.type === 'step').sort((x, y) => out(x) - out(y))[0];
+    if (!a) { fail('no way to the arena edge'); return; }
+    if (!flee) check((await battleScene()).basics.find((x) => x.label.startsWith('Flee')).disabled, 'Flee is off away from the edge');
+    res = await playTurn(mg, turns, a, { isTouch, how: 'tap', label: `flee turn ${i + 1}` });
     if (!res) return;
-    fell = res.events.find((e) => e.type === 'defeated') ?? null;
   }
-  check(!!fell, `defeated at turn ${mg.clock.turn}: "${await readout()}"`);
-  if (!fell) return;
-  check(hexEquals(mg.player.position, world.sanctuary) && (await synced('after defeat')), `you wake at the sanctuary: ${await text('player-status')} · ${await text('health-status')}`);
-  check(lastReport(mg)?.outcome === 'defeated' && (await text('inventory-status')) === G.describeInventory(mg.player.inventory), `the pack is lost: "${await text('inventory-status')}"`);
-  await shot(`defeat-${w}x${h}`);
-  if (!(await verifySanctuary(mg, `defeat-${w}x${h}`))) return;
-  check(JSON.stringify(mg.player.inventory) === JSON.stringify(createInventory(STARTING_KIT)), 'after a defeat you set out with the basic kit');
-  check(mg.enemies.list.every((e) => e.health <= 0 || (e.mode === 'idle' && hexEquals(e.position, e.home))), 'survivors are home and unaware; the fallen stay fallen');
-  check(attacker.health === 0 && !mg.enemies.at(attacker.home), `the ${attacker.type} you defeated is still gone`);
-  await waitTurn('wait on the next expedition');
+  check(!!res?.events.some((e) => e.type === 'battleEnded' && e.outcome === 'fled') && !(await battleScene()).open, `you flee: "${await readout()}"`);
+  check((await readout()) === K.describeEvents(res.events) && (await playerHere(mg)), 'back on the world hex where the battle started');
+  check(wolf.mode === 'returning' && mg.expedition.tally.battlesFled === 1, `the wolf turns home (${wolf.mode}); the tally counts a flee`);
+  await clickEl('#wait-button');
+  const wres = turns.perform(mg, { type: 'wait' });
+  check(!mg.battle && !(await battleScene()).open && (await readout()) === K.withEvents(K.WAITED, wres.events), `the next turn starts no battle: "${await readout()}"`);
+  await shot(`battle-fled-${w}x${h}`);
+}
+
+/**
+ * Defeat in a battle: a saved battle at 1 health; strike, and the wolf's
+ * blow brings you down: the scene closes, the expedition ends with the pack
+ * lost, and the sanctuary screen opens with the report.
+ */
+async function verifyBattleDefeat(world, w, h, isTouch) {
+  const { mg, turns } = battleMirror(world, 1);
+  await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
+  check((await battleScene()).open, 'a saved battle at 1 health opens on Continue');
+  let res = null;
+  for (let i = 0; i < 6 && mg.battle; i++) {
+    const b = mg.battle;
+    const a = b.options().find((x) => x.type === 'strike') ?? b.options().find((x) => x.type !== 'flee');
+    res = await playTurn(mg, turns, a, { isTouch, how: 'buttons', label: `defeat turn ${i + 1}` });
+    if (!res) return;
+  }
+  check(!!res?.ended && res.ended.outcome === 'defeated' && !(await battleScene()).open, `defeated in battle: "${await readout()}"`);
+  check((await readout()) === K.describeEvents(res.events), 'the readout tells how it ended');
+  await verifySanctuary(mg, `battle-defeat-${w}x${h}`);
+}
+
+
+// ---------------------------------------------------------------- battle scenes (G08)
+const { arenaView } = await imp('src/render/battleArt.js');
+const BT = await imp('src/ui/battleText.js');
+const { restoreBattle } = await imp('src/systems/battle.js');
+
+/** What the battle scene shows now. */
+const battleScene = () => ev(`(() => {
+  const d = document.getElementById('battle-dialog'); const t = (id) => document.getElementById(id).textContent;
+  const lab = (q) => [...document.querySelectorAll(q)].map(b => ({ label: b.getAttribute('aria-label'), disabled: b.disabled }));
+  return { open: d.open, status: t('battle-status'), hint: t('battle-hint'), message: t('battle-message'),
+    enemies: [...document.querySelectorAll('#battle-enemies li')].map(e => e.textContent),
+    hand: lab('#battle-hand button'), basics: lab('#battle-basics button'),
+    choices: [...document.querySelectorAll('#battle-choices button')].map(b => b.getAttribute('aria-label')),
+    focusIn: d.contains(document.activeElement) };
+})()`);
+/** What the scene should show for mirror battle `b` with `pending` chosen. */
+const wantScene = (b, pending = null) => ({
+  status: BT.describeBattleStatus(b), hint: BT.describeHint(b, pending),
+  enemies: BT.battleEnemies(b).map((e) => `${e.name} ${e.health}/${e.maxHealth} ${e.intentText}`),
+  hand: BT.battleHandButtons(b, pending).map((c) => ({ label: c.label, disabled: !c.enabled })),
+  basics: BT.battleBasicButtons(b, pending).map((x) => ({ label: x.label, disabled: !x.enabled })),
+  choices: pending ? BT.choiceButtons(b, pending).map((c) => c.label) : [],
+});
+async function sceneMatches(b, label, pending = null) {
+  const got = await battleScene();
+  const want = wantScene(b, pending);
+  const bad = Object.keys(want).filter((k) => JSON.stringify(got[k]) !== JSON.stringify(want[k]));
+  if (bad.length) fail(`${label}: the scene's ${bad.join(', ')}: ${bad.map((k) => `${JSON.stringify(got[k])} want ${JSON.stringify(want[k])}`).join(' | ')}`);
+  return bad.length === 0;
+}
+/**
+ * The scene's layout: inside the screen with no sideways scroll; on desktop
+ * and portrait phones every control shows at once and is touch-sized; on a
+ * landscape phone (README decision 13) every control can be scrolled to.
+ */
+async function battleLayout(label) {
+  const l = await ev(`(() => {
+    const d = document.getElementById('battle-dialog'); const r = d.getBoundingClientRect();
+    const btns = [...d.querySelectorAll('#battle-hand button, #battle-basics button')];
+    const inView = (el) => { const b = el.getBoundingClientRect(); return b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight + 0.5 && b.right <= innerWidth + 0.5; };
+    const allNow = btns.every(inView) && inView(document.getElementById('battle-canvas'));
+    const reach = [...btns, document.getElementById('battle-canvas')].every((el) => { el.scrollIntoView({ block: 'nearest' }); return inView(el); });
+    d.scrollTop = 0;
+    return { inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, sw: document.scrollingElement.scrollWidth <= innerWidth && d.scrollWidth <= d.clientWidth,
+      touch: btns.every(b => b.getBoundingClientRect().height >= 44), allNow, reach, canvas: document.getElementById('battle-canvas').getBoundingClientRect().height,
+      focusIn: d.contains(document.activeElement), landscape: innerHeight <= 500 };
+  })()`);
+  check(l.inside && l.sw && l.reach && l.canvas >= 200 && l.focusIn, `${label}: the scene fits, every control can be reached, focus is in it ${JSON.stringify(l)}`);
+  if (!l.landscape) check(l.allNow && l.touch, `${label}: the arena and every control show at once, touch-sized`);
+}
+/** Tap arena hex `hx` of mirror battle `b` on the scene's canvas. */
+async function tapArena(b, hx, isTouch) {
+  const r = await ev(`(() => { const c = document.getElementById('battle-canvas'); c.scrollIntoView({ block: 'nearest' }); const b = c.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; })()`);
+  const p = hexToScreen(arenaView(b.arena(), r.w, r.h), hx);
+  await tap(r.x + p.x, r.y + p.y, isTouch);
+  await frame();
+}
+async function pressKey(key, code, vk) {
+  await s.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk, ...(key === 'Enter' ? { text: '\r' } : {}) });
+  await s.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk });
+  await frame();
+}
+/** Press a scene button: a click, or (`key`) focus it and press Enter. */
+async function pressSceneButton(sel, key) {
+  if (!key) return clickEl(sel);
+  await ev(`document.querySelector(${JSON.stringify(sel)}).focus()`);
+  return pressKey('Enter', 'Enter', 13);
+}
+/** The page's player is where the mirror's stands, on the same turn. */
+const playerHere = async (mg) => { const st = await playerState(); return hexEquals(st.pos, mg.player.position) && st.turn === mg.clock.turn; };
+/** A sensible move to win: strike with a card, else a basic strike, else step closer. */
+function pickWin(b) {
+  const opts = b.options();
+  const near = (a) => Math.min(...b.enemies().filter((e) => e.health > 0).map((e) => hexDistance(e.position, a.to)));
+  return opts.find((o) => o.type === 'card' && o.target !== undefined) ?? opts.find((o) => o.target !== undefined)
+    ?? opts.filter((o) => o.type === 'step').sort((x, y) => near(x) - near(y))[0] ?? opts[0];
+}
+/**
+ * Take battle action `a` (battle module form) through the scene, as a player
+ * would: press its card or basic action (`how` 'key': by keyboard), then
+ * pick where and whom by tapping the arena (`how` 'tap') or with the choice
+ * buttons; checks the choices shown at each stage. Mirrors it on `mg`, and
+ * checks the turn's message (or, once it ends, the readout) and the scene.
+ */
+async function playTurn(mg, turns, a, { isTouch, how = 'tap', label }) {
+  const b = mg.battle;
+  const source = a.type === 'card' ? { kind: 'card', index: a.index } : { kind: a.type };
+  const sel = a.type === 'card' ? `#battle-hand button[data-card-index="${a.index}"]` : `#battle-basics button[data-kind="${a.type}"]`;
+  await pressSceneButton(sel, how === 'key');
+  let st = BT.startChoice(b, source);
+  for (let i = 0; i < 4 && st?.pending; i++) {
+    if (!(await sceneMatches(b, `${label} choosing`, st.pending))) return null;
+    const r = BT.resolveChoice(b, st.pending);
+    const buttons = BT.choiceButtons(b, st.pending);
+    let pick;
+    if (r.stage === 'to') pick = { to: a.to ?? null };
+    else if (r.stage === 'item') pick = { item: a.item };
+    else pick = { action: r.actions.find((x) => x.target === a.target) };
+    const idx = buttons.findIndex((x) => JSON.stringify(x.pick) === JSON.stringify(pick));
+    if (idx < 0) { fail(`${label}: no choice for ${JSON.stringify(pick)}`); return null; }
+    if (how === 'tap' && r.stage !== 'item') {
+      const at = r.stage === 'to' ? (pick.to ?? b.player().position) : b.enemies().find((e) => e.id === a.target).position;
+      await tapArena(b, at, isTouch);
+    } else await pressSceneButton(`#battle-choices button[data-choice="${idx}"]`, how === 'key');
+    st = BT.pickChoice(b, st.pending, pick);
+  }
+  const res = turns.perform(mg, fromBattleAction(a));
+  if (!res.ok) { fail(`${label}: the mirror refused ${JSON.stringify(a)} (${res.reason})`); return null; }
+  const want = K.describeEvents(res.events);
+  if (mg.battle) {
+    const got = (await battleScene()).message;
+    if (got !== want) { fail(`${label}: message "${got}" want "${want}"`); return null; }
+    if (!(await sceneMatches(mg.battle, label))) return null;
+  } else {
+    await frame();
+    if ((await readout()) !== want) { fail(`${label}: readout "${await readout()}" want "${want}"`); return null; }
+  }
+  const hp = await text('health-status');
+  if (hp !== CT.describeHealth(mg.player.health, mg.player.maxHealth) || !(await playerHere(mg))) { fail(`${label}: page "${hp}" not in step with the mirror`); return null; }
+  return res;
 }
 
 /**
@@ -1411,7 +1756,7 @@ async function verifyFog(world, w, h, isTouch) {
     const p = hexToScreen(view(), hh);
     await tap(p.x, p.y, isTouch);
     const got = await readout();
-    if (!got.startsWith('Unexplored') && got === expectTap(world, start, hh)) edgeOk++; else fail(`edge ${hexKey(hh)}: "${got}"`);
+    if (!got.startsWith('Unexplored') && got === await expectTapNow(world, start, hh)) edgeOk++; else fail(`edge ${hexKey(hh)}: "${got}"`);
     await tap(me.x, me.y, isTouch);
   }
   for (const hh of beyond) {
@@ -1444,14 +1789,14 @@ async function verifyFog(world, w, h, isTouch) {
   walked([nb]);
   const cVisible = await sample(pp);
   await tap(pp.x, pp.y, isTouch);
-  check((await readout()) === expectTap(world, nb, probe) && !(await readout()).startsWith('Unexplored'), `a step reveals the next ring: "${await readout()}"`);
+  check((await readout()) === await expectTapNow(world, nb, probe) && !(await readout()).startsWith('Unexplored'), `a step reveals the next ring: "${await readout()}"`);
   await tap(hexToScreen(view(), nb).x, hexToScreen(view(), nb).y, isTouch); // tap yourself: clear
   await tap(me.x, me.y, isTouch); // step back to the sanctuary
   walked([start]);
   const cRemembered = await sample(pp);
   await tap(pp.x, pp.y, isTouch);
   const memText = await readout();
-  check(memText === expectTap(world, start, probe) && !memText.startsWith('Unexplored'), `out of sight but still mapped: "${memText}"`);
+  check(memText === await expectTapNow(world, start, probe) && !memText.startsWith('Unexplored'), `out of sight but still mapped: "${memText}"`);
   await tap(me.x, me.y, isTouch);
   if (cDeep) check(cDeep.v < 40, `deep fog draws no terrain: brightness ${cDeep.v.toFixed(0)}`);
   check(colourDistance(cUnknown, cVisible) > 8 && cRemembered.v < cVisible.v * 0.75,
@@ -1484,7 +1829,7 @@ async function verifyFog(world, w, h, isTouch) {
     `tapping a mapped hex closes the map and looks there: "${pickedText}"`);
   cam = C.centerOnHex(cam, pick);
   await tap(w / 2, h / 2, isTouch);
-  check((await readout()) === expectTap(world, start, pick), 'the view is centred on the picked hex');
+  check((await readout()) === await expectTapNow(world, start, pick), 'the view is centred on the picked hex');
   check((await playerState()).turn === turn0, 'map use costs no turn');
 }
 
@@ -1553,7 +1898,7 @@ async function verifyPersistence(name, w, h, mobile) {
     await clickEl('#wait-button');
     g = await savedGame();
     check(g?.clock.turn === 2 && hexEquals(g.player.position, n), `every turn is saved (turn ${g?.clock.turn})`);
-    const t2 = timeOf(2);
+    const t2 = dayClockOf(g);
     await clickEl('#seed-button');
     check((await text('save-status')) === SV.describeSaveStatus({ state: 'saved', turn: 2, day: t2.day, part: t2.part }), `save status: "${await text('save-status')}"`);
     await clickEl('#seed-cancel');
@@ -1623,13 +1968,13 @@ async function verifyPersistence(name, w, h, mobile) {
     check(await isOpen('sanctuary-dialog') && (await text('report-title')) === X.reportTitle(lastReport(g)), 'Continue reopens the sanctuary screen with the report');
     await clickEl('#sanctuary-world');
     check(await dialogOpen(), 'World & save opens over the sanctuary');
-    const tg = timeOf(g.clock.turn);
+    const tg = dayClockOf(g);
     check((await text('save-status')) === SV.describeSaveStatus({ state: 'saved', turn: g.clock.turn, day: tg.day, part: tg.part }), `save status after loading: "${await text('save-status')}"`);
     await shot(`${name}-world-save`);
 
     // Export.
     await clickEl('#save-export');
-    const file = join(dir, exportFileName(g, timeOf(g.clock.turn).day));
+    const file = join(dir, exportFileName(g, dayClockOf(g).day));
     check(await until(() => existsSync(file)), `Export downloads ${file}`);
     const exported = existsSync(file) ? parseSave(readFileSync(file, 'utf8'), { radius: R }) : { ok: false };
     check(exported.ok && exported.game.world.seed === 'other-1' && exported.game.expedition.status === 'ended', 'the exported file is the save');
@@ -1733,14 +2078,23 @@ try {
     console.log('  -- stride');
     await verifyStride(world, w, h, mobile);
 
+    console.log('  -- nightfall and camp');
+    await verifyCamp(world, w, h, mobile);
+
     console.log('  -- gathering');
     await verifyGathering(world, w, h, mobile);
 
     console.log('  -- points of interest');
     await verifyPois(world, w, h, mobile);
 
-    console.log('  -- enemies and combat');
+    console.log('  -- enemies and battles');
     await verifyEnemies(world, w, h, mobile);
+
+    console.log('  -- fleeing a battle');
+    await verifyBattleFlee(world, w, h, mobile);
+
+    console.log('  -- defeat in a battle');
+    await verifyBattleDefeat(world, w, h, mobile);
 
     console.log('  -- pack (inventory and equipment)');
     await verifyPack(world, w, h, mobile);
@@ -1794,7 +2148,7 @@ try {
       cam = C.centerOnHex(cam, world.sanctuary);
       check((await readout()) === T.MOVE_HINT, 'selection cleared on new world');
       check((await text('player-status')) === T.describePlayer({ position: world.sanctuary }), 'player reset to the new sanctuary');
-      check((await text('clock-status')) === K.describeClock(0), 'clock reset for the new world');
+      check((await text('clock-status')) === firstMorning(0), 'clock reset for the new world');
       await tap(w / 2, h / 2, mobile);
       check((await readout()).startsWith('Sanctuary'), 'new world centred on its sanctuary');
       await tap(w / 2, h / 2, mobile);

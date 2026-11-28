@@ -15,29 +15,28 @@
  *    sight when it does): it starts hunting, which interrupts travel.
  *  - hunting: gives up (→ returning) when the player is farther than
  *    `leashRange`, beyond its `territory` from home, or inside the
- *    sanctuary ward. Otherwise it attacks when within `attackRange`, else
+ *    sanctuary ward. Otherwise it engages when within `attackRange`, else
  *    closes in: one hex per move along an A* path over walkable terrain that
  *    avoids other enemies, the player and the ward. A charger (boar) at
  *    exactly `charge` hexes along a straight hex line with clear ground
- *    dashes beside the player and attacks in the same turn.
- *  - returning: walks home one hex per move, becoming idle there; noticing
- *    the player again on the way turns it back to hunting.
- * Slow enemies (`moveEvery` 2) move only on even turns; attacks are never
+ *    dashes beside the player and engages in the same turn.
+ *  - returning: walks home one hex per move. It does not notice the player
+ *    on the way (G08: enemies you flee from turn home, so the battle does
+ *    not start again on your next step). Home, it becomes idle once the
+ *    player is beyond its detect range, and then notices as usual.
+ * Slow enemies (`moveEvery` 2) move only on even turns; engaging is never
  * slowed.
  *
- * Breaking off (Task 10): a hunting enemy that was within reach of the player
- * before the action keeps them honest:
- *  - a plain `move` out of its reach gives it a parting strike (it attacks
- *    as the player pulls away, and does not move that turn);
- *  - `flee` (systems/combat.js) breaks away cleanly: no parting strike, and
- *    the enemies fled from lose that turn (no move, no attack).
+ * Engaging (G08, replacing Task 10's on-map blows and parting strikes): an
+ * enemy that would strike the player engages instead (`enemyEngaged`
+ * event; travel is interrupted). After every enemy has acted, if any
+ * engaged, the reaction hands them to `startBattle(game, engaged)`
+ * (systems/battleFlow.js), which starts a battle scene with them and every
+ * other hunting enemy within BATTLE_JOIN_RANGE; the interrupt's reason is
+ * then `battle`. Without `startBattle` (AI tests) only the events are
+ * reported. While a battle is running (`game.battle`) the reaction does
+ * nothing: the battle's own enemy step acts instead.
  * Once the player is defeated, no further enemy acts that turn.
- *
- * Attacks are a handoff to combat: the reaction calls `attack(game, enemy,
- * { charge, parting, action })` and appends the events it returns. The game
- * passes the real one (systems/combat.js `enemyStrike`); the default
- * `stubAttack` reports the attack and changes nothing, which keeps AI tests
- * independent of damage.
  *
  * Enemies never enter the sanctuary or its neighbours (SANCTUARY_WARD), and
  * occupy hexes: no two enemies share one, and none shares the player's.
@@ -250,16 +249,10 @@ export function enemyIntent(game, enemy) {
   return 'approach';
 }
 
-/**
- * Combat handoff used until Task 10: the attack is reported and nothing
- * changes (no damage is dealt).
- */
-export function stubAttack(game, enemy, { charge = false } = {}) {
-  return [{
-    type: 'enemyAttack', id: enemy.id, enemy: enemy.type,
-    at: { q: enemy.position.q, r: enemy.position.r }, charge, damage: 0, stub: true,
-  }];
-}
+/** `enemy` engages the player (G08): the event; the battle itself is started by the reaction. */
+const engagedEvent = (enemy, charge) => ({
+  type: 'enemyEngaged', id: enemy.id, enemy: enemy.type, at: { q: enemy.position.q, r: enemy.position.r }, charge,
+});
 
 /** Why a hunting enemy should give up now, or null. */
 function giveUpReason(game, enemy) {
@@ -281,18 +274,17 @@ const notices = (game, enemy) => !inWard(game, game.player.position)
   && hexDistance(enemy.position, game.player.position) <= detectRangeOf(game, enemy)
   && !giveUpReason(game, enemy);
 
-/** One enemy's turn. @returns {{ events: object[], interrupt: boolean }} */
-function actEnemy(game, enemy, { turn, action = null, from = null }, attack) {
+/** One enemy's turn. @returns {{ events: object[], interrupt: boolean, engaged: boolean }} */
+function actEnemy(game, enemy, { turn }) {
   const def = ENEMY_TYPES[enemy.type];
   const events = [];
-  // Was it already hunting, within reach of where the player stood before acting?
-  const wasEngaged = enemy.mode === 'hunting' && !!from && hexDistance(enemy.position, from) <= def.attackRange;
   let detected = false;
   let interrupt = false;
+  let engaged = false;
   const moves = turn % def.moveEvery === 0;
   const where = () => ({ q: enemy.position.q, r: enemy.position.r });
 
-  if (enemy.mode !== 'hunting' && notices(game, enemy)) {
+  if (enemy.mode === 'idle' && notices(game, enemy)) {
     enemy.mode = 'hunting';
     detected = true;
     interrupt = true;
@@ -303,20 +295,16 @@ function actEnemy(game, enemy, { turn, action = null, from = null }, attack) {
     if (reason) {
       enemy.mode = 'returning';
       events.push({ type: 'enemyDisengaged', id: enemy.id, enemy: enemy.type, at: where(), reason });
-    } else if (wasEngaged && action?.type === 'flee') {
-      // Thrown off by a clean break: it loses this turn.
     } else if (hexDistance(enemy.position, game.player.position) <= def.attackRange) {
-      events.push(...attack(game, enemy, { charge: false, parting: false, action }));
-      interrupt = true;
-    } else if (wasEngaged && action?.type === 'move') {
-      // The player walked out of reach: it strikes as they pull away.
-      events.push(...attack(game, enemy, { charge: false, parting: true, action }));
+      events.push(engagedEvent(enemy, false));
+      engaged = true;
       interrupt = true;
     } else if (moves) {
       const dash = chargePath(game, enemy);
       if (dash) {
         game.enemies.moveTo(enemy, dash[dash.length - 1]);
-        events.push(...attack(game, enemy, { charge: true, parting: false, action }));
+        events.push(engagedEvent(enemy, true));
+        engaged = true;
         interrupt = true;
       } else {
         const next = stepToward(game, enemy, game.player.position);
@@ -324,39 +312,43 @@ function actEnemy(game, enemy, { turn, action = null, from = null }, attack) {
       }
     }
   } else if (enemy.mode === 'returning' && moves) {
-    if (hexEquals(enemy.position, enemy.home)) enemy.mode = 'idle';
-    else {
+    if (!hexEquals(enemy.position, enemy.home)) {
       const next = stepToward(game, enemy, enemy.home);
       if (next) game.enemies.moveTo(enemy, next);
-      if (hexEquals(enemy.position, enemy.home)) enemy.mode = 'idle';
     }
+    // Home, it settles only once you are out of its notice (G08), so it cannot turn on you at once.
+    if (hexEquals(enemy.position, enemy.home) && hexDistance(enemy.position, game.player.position) > detectRangeOf(game, enemy)) enemy.mode = 'idle';
   }
 
   if (detected) {
     const p = game.player.position;
     events.unshift({ type: 'enemyDetected', id: enemy.id, enemy: enemy.type, at: where(), from: { q: p.q, r: p.r } });
   }
-  return { events, interrupt };
+  return { events, interrupt, engaged };
 }
 
 /**
  * The enemy reaction for the turn pipeline (core/game.js): every enemy acts
- * once, in id order. Being noticed or attacked interrupts travel.
- * @param {{ attack?: (game: object, enemy: Enemy, opts: { charge: boolean, parting: boolean, action: object | null }) => object[] }} [opts]
- *   `attack`: the combat handoff (default `stubAttack`; the game uses systems/combat.js `enemyStrike`).
+ * once, in id order. Being noticed or engaged interrupts travel.
+ * @param {{ startBattle?: ((game: object, engaged: Enemy[]) => object[]) | null }} [opts]
+ *   `startBattle`: starts the battle scene (systems/battleFlow.js); its events follow the enemies'.
  */
-export function createEnemyReaction({ attack = stubAttack } = {}) {
+export function createEnemyReaction({ startBattle = null } = {}) {
   return function enemiesReact(game, ctx) {
-    if (!game.enemies) return undefined;
+    if (!game.enemies || game.battle) return undefined;
     const events = [];
+    const engaged = [];
     let interrupt = false;
     for (const enemy of game.enemies.list) {
-      if (game.player.health <= 0) break; // defeated: the fight is over (systems/combat.js)
+      if (game.player.health <= 0) break; // defeated: nothing more happens (systems/combat.js)
       if (enemy.health <= 0) continue;
-      const out = actEnemy(game, enemy, ctx, attack);
+      const out = actEnemy(game, enemy, ctx);
       events.push(...out.events);
+      if (out.engaged) engaged.push(enemy);
       interrupt = interrupt || out.interrupt;
     }
-    return { events, interrupt: interrupt ? { reason: 'enemy' } : null };
+    if (engaged.length && startBattle) events.push(...startBattle(game, engaged));
+    if (!interrupt) return { events, interrupt: null };
+    return { events, interrupt: { reason: engaged.length ? 'battle' : 'enemy' } };
   };
 }

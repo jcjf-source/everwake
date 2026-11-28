@@ -5,7 +5,7 @@ import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
 import { ENEMY_TYPES } from '../src/data/enemies.js';
 import { PLAYER_BASE, STARTING_KIT } from '../src/entities/player.js';
 import { createGame, createTurnSystem, setOut } from '../src/core/game.js';
-import { createCombatReactions } from '../src/systems/combat.js';
+import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { addItem, countOf, createInventory, unequip } from '../src/systems/inventory.js';
 import {
   UPGRADES, UPGRADE_IDS, validateUpgrade, upgradeEffects, nextCost, maxLevel, effectsOf,
@@ -23,6 +23,7 @@ import * as X from '../src/ui/expeditionText.js';
 import { giveStride } from './helpers/stride.js';
 import { HAND_SIZE } from '../src/data/deckTuning.js';
 import { asciiGame } from './helpers/asciiMap.js';
+import { winBattle, loseBattle } from './helpers/battle.js';
 
 // An open field, 24 wide. S (the sanctuary) at the west end.
 const FIELD = [
@@ -50,12 +51,13 @@ function walkTo(turns, game, q) {
   return r;
 }
 /** Put a hunting enemy beside the player and wait until it fells them. */
+/** An enemy of `type` beside you starts a battle (G08), which you lose. */
 function fall(turns, game, type = 'wolf') {
   const p = game.player.position;
   const e = game.enemies.add(type, hex(p.q + 1, p.r));
   e.mode = 'hunting';
-  game.player.health = 1;
-  return act(turns, game, { type: 'wait' });
+  act(turns, game, { type: 'wait' });
+  return loseBattle(turns, game);
 }
 const snapshot = (game) => JSON.stringify({
   turn: game.clock.turn, player: game.player, log: game.log.length, progress: game.progress, expedition: game.expedition,
@@ -238,9 +240,10 @@ test('between expeditions survivors go home healed and unaware; the fallen stay 
   const prey = game.enemies.add('wolf', hex(11, 2));
   const hunter = game.enemies.add('boar', hex(16, 2));
   prey.mode = 'hunting';
-  game.player.health = 99;
-  game.player.maxHealth = 99;
-  while (prey.health > 0) assert.ok(act(turns, game, { type: 'attack', at: prey.position }).ok);
+  assert.ok(act(turns, game, { type: 'wait' }).ok);
+  assert.ok(game.battle, 'the wolf beside you starts a battle');
+  winBattle(turns, game);
+  assert.equal(game.battle, null);
   hunter.mode = 'hunting';
   game.enemies.moveTo(hunter, hex(12, 1));
   hunter.health = 3;

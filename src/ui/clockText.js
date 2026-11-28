@@ -3,7 +3,6 @@
  * movement. Pure; unit tested, and mirrored by the browser check
  * (tools/browser/check-world.mjs).
  */
-import { timeOf } from '../core/clock.js';
 import { NODE_KINDS } from '../data/resources.js';
 import { describeGathered } from './gatherText.js';
 import { describeDiscovered, describeInteracted } from './poiText.js';
@@ -11,14 +10,18 @@ import { describeEnemyEvent } from './enemyText.js';
 import { describeCombatEvent } from './combatText.js';
 import { describeItemEvent } from './itemText.js';
 import { describeExpeditionEvent } from './expeditionText.js';
-import { describeCardPlayed } from './strideText.js';
+import { describeCardPlayed, describeCardFound } from './strideText.js';
+import { describeNightEvent } from './campText.js';
+import { describeBattleEvent } from './battleText.js';
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
-/** Clock display: "Morning · day 1 · turn 0". */
-export function describeClock(turn) {
-  const t = timeOf(turn);
-  return `${cap(t.part)} · day ${t.day} · turn ${turn}`;
+/**
+ * Clock display: "Morning · day 1 · turn 0". `clock` is the expedition's
+ * day clock (G05, systems/night.js dayClockOf); the turn is the internal step.
+ */
+export function describeClock(clock, turn) {
+  return `${cap(clock.part)} · day ${clock.day} · turn ${turn}`;
 }
 
 /** One game event (see game.js) as a short sentence. */
@@ -35,6 +38,11 @@ export function describeEvent(e) {
   if (e.type === 'discovered') return describeDiscovered(e);
   if (e.type === 'interacted') return describeInteracted(e);
   if (e.type === 'cardPlayed') return describeCardPlayed(e);
+  if (e.type === 'cardFound') return describeCardFound(e);
+  const battle = describeBattleEvent(e);
+  if (battle !== null) return battle;
+  const night = describeNightEvent(e);
+  if (night !== undefined) return night ?? '';
   const trip = describeExpeditionEvent(e);
   if (trip !== null) return trip;
   const item = describeItemEvent(e);
@@ -45,13 +53,13 @@ export function describeEvent(e) {
   return String(e.type);
 }
 
-/** Append this turn's events to a readout line. */
+/** Append this turn's events to a readout line (events with nothing to say, such as threat before G09, are left out). */
 export function withEvents(text, events) {
   if (!events || events.length === 0) return text;
-  return [text, ...events.map(describeEvent)].join(' · ');
+  return [text, ...events.map(describeEvent).filter(Boolean)].join(' · ');
 }
 
 /** A turn's events as one readout line (the first is usually the action's own). */
-export const describeEvents = (events) => events.map(describeEvent).join(' · ');
+export const describeEvents = (events) => events.map(describeEvent).filter(Boolean).join(' · ');
 
 export const WAITED = 'You wait a turn';

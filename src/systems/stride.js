@@ -38,12 +38,17 @@
  * day ends (read by expedition.js `sightRadiusOf`), Forage adds its free
  * Gather. Weary cannot be played.
  *
+ * Route estimates (G04): `routeStride` / `routeEstimate` price a planned
+ * route as the pipeline will, `homeEstimate` the cheapest way home, and
+ * `suggestCard` picks the card the hand bar offers when travel runs short.
+ *
  * Simulation only (no DOM).
  */
 import { TERRAIN } from '../data/terrain.js';
 import { cardDef } from '../data/movementCards.js';
 import { ACTION_COSTS, NEW_GROUND_MULTIPLIER } from '../data/deckTuning.js';
 import { inSanctuaryWard } from './enemies.js';
+import { planRoute } from './movement.js';
 
 /** @typedef {{ q: number, r: number }} Hex */
 
@@ -120,6 +125,112 @@ export function payStride(game, action) {
   const paid = game.deck.spend(cost);
   if (!paid.ok) throw new Error(`stride was checked but cannot be paid (${paid.error})`);
   return { stride: cost, freeGather: false };
+}
+
+// ---------------------------------------------------------------- route estimates (G04)
+
+/**
+ * The stride `path` will take from the pool now, priced step by step as the
+ * pipeline will price it: each step by the effect of the stride in use when
+ * it starts (the oldest portion with stride left), spending oldest first.
+ * Once the pool is used up, steps are priced as plain stride: cards not yet
+ * played may change that (a Climb played for hills), which is why the card
+ * count is an estimate. Walking a path never re-enters a hex, so walked
+ * ground is read as it is now. Pure.
+ * @param {{ world: object, isWalked: (h: Hex) => boolean, portions: { stride: number, effect: object | null }[] }} ctx
+ * @param {Hex[]} path the hexes to enter, in order (not the start)
+ * @returns {{ stride: number, shortfall: number }} `shortfall`: the part the pool cannot cover
+ *   (Infinity if a step cannot be walked at all)
+ */
+export function routeStride({ world, isWalked, portions }, path) {
+  const pool = portions.map((p) => ({ stride: p.stride, effect: p.effect }));
+  let stride = 0;
+  let shortfall = 0;
+  for (const to of path) {
+    const effect = pool.length > 0 ? pool[0].effect : null;
+    let cost = stepStride({ world, isWalked, effect }, to);
+    if (!Number.isFinite(cost)) return { stride: Infinity, shortfall: Infinity };
+    stride += cost;
+    while (cost > 0 && pool.length > 0) {
+      const take = Math.min(pool[0].stride, cost);
+      pool[0].stride -= take;
+      cost -= take;
+      if (pool[0].stride === 0) pool.shift();
+    }
+    shortfall += cost;
+  }
+  return { stride, shortfall };
+}
+
+/**
+ * How many cards from `hand` cover `shortfall` stride, playing the largest
+ * first (README G04: "about N cards"). Weary and other unplayable cards
+ * do not count.
+ * @param {string[]} hand card ids
+ * @returns {{ cards: number, covered: boolean, short: number, playable: number }}
+ *   `short`: stride still missing after the whole hand (0 if covered);
+ *   `playable`: playable cards in the hand.
+ */
+export function cardsToCover(shortfall, hand) {
+  const strides = hand.map(cardDef).filter((d) => d.playable).map((d) => d.stride).sort((a, b) => b - a);
+  let left = shortfall;
+  let cards = 0;
+  for (const s of strides) {
+    if (left <= 0) break;
+    left -= s;
+    cards++;
+  }
+  return { cards, covered: left <= 0, short: Math.max(0, left), playable: strides.length };
+}
+
+/**
+ * The route readout's numbers for `path` from where the player stands now.
+ * @returns {{ stride: number, pool: number, shortfall: number, cards: number, covered: boolean, short: number, playable: number }}
+ */
+export function routeEstimate(game, path) {
+  const { stride, shortfall } = routeStride(
+    { world: game.world, isWalked: game.memory.isWalked, portions: game.deck.portions() }, path,
+  );
+  return { stride, pool: game.deck.pool(), shortfall, ...cardsToCover(shortfall, game.deck.hand()) };
+}
+
+/**
+ * The Home estimate: the stride to reach the sanctuary from where the player
+ * stands, along the cheapest route in stride over mapped ground (walked
+ * hexes cost less, G01/G03). Enemies are not avoided: it is an estimate, and
+ * should not jump about as they move.
+ * @returns {{ status: 'home' } | { status: 'noRoute' }
+ *   | ({ status: 'ok', steps: number } & ReturnType<typeof routeEstimate>)}
+ *   `home`: standing on sanctuary ground (the sanctuary and its neighbours).
+ */
+export function homeEstimate(game) {
+  const { world, player, memory } = game;
+  if (inSanctuaryWard(world, player.position)) return { status: 'home' };
+  const route = planRoute(world, player.position, world.sanctuary, { knows: memory.isKnown, stepCost: planningCost(game) });
+  if (route.status !== 'ok') return { status: 'noRoute' };
+  return { status: 'ok', steps: route.path.length, ...routeEstimate(game, route.path) };
+}
+
+/**
+ * The card to suggest when the next step needs `need` more stride than the
+ * pool holds: the smallest playable card that covers it, else the largest
+ * (the first in the hand on a tie). Returns its hand index, or -1 if no card
+ * can be played.
+ * @param {string[]} hand
+ */
+export function suggestCard(hand, need) {
+  let best = -1;
+  let bestCovers = false;
+  hand.forEach((id, i) => {
+    const d = cardDef(id);
+    if (!d.playable) return;
+    const covers = d.stride >= need;
+    if (best < 0) { best = i; bestCovers = covers; return; }
+    const b = cardDef(hand[best]).stride;
+    if (covers && (!bestCovers || d.stride < b)) { best = i; bestCovers = true; }
+    else if (!covers && !bestCovers && d.stride > b) best = i;
+  });
+  return best;
 }
 
 // ---------------------------------------------------------------- playing cards

@@ -11,12 +11,14 @@ import { createTurnSystem } from '../src/core/game.js';
 import {
   createInventory, addItem, addItems, countOf, removeItem, equip, unequip, equippedIn, equipmentBonus,
 } from '../src/systems/inventory.js';
-import { createCombatReactions, playerStats, playerBlow, enemyBlow } from '../src/systems/combat.js';
+import { playerStats } from '../src/systems/combat.js';
+import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { inventoryView, useOptions } from '../src/systems/items.js';
 import * as itemText from '../src/ui/itemText.js';
 import { describeEvent } from '../src/ui/clockText.js';
 import { contextOptions } from '../src/ui/contextActions.js';
 import { asciiGame } from './helpers/asciiMap.js';
+import { winBattle } from './helpers/battle.js';
 
 const FIELD = [
   '. . . . . . . . . . . .',
@@ -114,13 +116,13 @@ test('an expedition starts with basic gear worn and modest supplies: attack 4, d
 
 // ---------------------------------------------------------------- equip / unequip
 
-test('equipping costs a turn, swaps gear and updates the stats and blows', () => {
+test('equipping costs a turn, swaps gear and updates the stats', () => {
   const { game, turns } = setup();
   place(game, hex(5, 2));
   addItem(inv(game), 'shortSword', 1);
   addItem(inv(game), 'ringMail', 1);
-  const wolf = foe(game, 'wolf', hex(9, 2)); // in sight, hunting, not in reach
-  const before = playerBlow(game, wolf).damage;
+  foe(game, 'wolf', hex(9, 2)); // in sight, hunting, not in reach
+  const before = playerStats(game.player).attack;
 
   let r = turns.perform(game, { type: 'equip', item: 'shortSword' });
   assert.ok(r.ok);
@@ -129,12 +131,12 @@ test('equipping costs a turn, swaps gear and updates the stats and blows', () =>
   assert.deepEqual(r.events[0], { type: 'equipped', item: 'shortSword', slot: 'weapon', replaced: 'huntingKnife', attack: 5, defense: 1 });
   assert.equal(countOf(inv(game), 'huntingKnife'), 1, 'the knife is carried again');
   assert.equal(countOf(inv(game), 'shortSword'), 0);
-  assert.equal(playerBlow(game, wolf).damage, before + 1);
+  assert.equal(playerStats(game.player).attack, before + 1);
 
   r = turns.perform(game, { type: 'equip', item: 'ringMail' });
   assert.ok(r.ok);
   assert.deepEqual(r.events[0], { type: 'equipped', item: 'ringMail', slot: 'armor', replaced: 'paddedJerkin', attack: 5, defense: 2 });
-  assert.equal(enemyBlow(game, wolf).damage, ENEMY_TYPES.wolf.attack - 2);
+  assert.equal(playerStats(game.player).defense, 2);
 
   r = turns.perform(game, { type: 'unequip', slot: 'armor' });
   assert.ok(r.ok);
@@ -178,16 +180,19 @@ test('invalid item actions are refused and cost nothing', () => {
   assert.equal(snapshot(game), before);
 });
 
-test('equipping beside an enemy gives it a turn to strike', () => {
+test('equipping beside an enemy gives it a turn: it starts a battle, with the new gear and its cards', () => {
   const { game, turns } = setup();
   place(game, hex(5, 2));
   addItem(inv(game), 'ringMail', 1);
   foe(game, 'wolf', hex(6, 2));
   const r = turns.perform(game, { type: 'equip', item: 'ringMail' });
   assert.ok(r.ok);
-  const hit = r.events.find((e) => e.type === 'enemyAttack');
-  assert.ok(hit, 'the wolf strikes');
-  assert.equal(hit.damage, ENEMY_TYPES.wolf.attack - 2, 'the new armor already counts');
+  assert.ok(r.events.some((e) => e.type === 'battleStarted'), 'the wolf engages');
+  assert.equal(game.battle.player().defense, 2, 'the new armor already counts');
+  const deck = [...game.battle.hand(), ...game.battle.serialize().draw];
+  assert.ok(deck.includes('holdFast'), 'ring mail gives Hold Fast');
+  // Gear cannot be changed mid-battle.
+  assert.equal(turns.perform(game, { type: 'unequip', slot: 'armor' }).reason, 'inBattle');
 });
 
 // ---------------------------------------------------------------- consumables
@@ -220,9 +225,11 @@ test('a fallen enemy leaves its seeded loot in the same inventory', () => {
   assert.deepEqual(loot, rollLoot(world.seedNumber, skeleton), 'deterministic');
   assert.ok(ENEMY_TYPES.skeleton.loot.some(([, b]) => JSON.stringify(b) === JSON.stringify(loot)));
   const had = { ...inv(game).items };
-  const r = turns.perform(game, { type: 'attack', at: hex(6, 2) });
+  turns.perform(game, { type: 'wait' }); // it engages: a battle
+  const r = winBattle(turns, game);
   const fell = r.events.find((e) => e.type === 'enemyDefeated');
   assert.deepEqual(fell.loot, loot);
+  assert.deepEqual(r.events.find((e) => e.type === 'battleEnded').loot, loot);
   for (const [id, n] of Object.entries(loot)) assert.equal(countOf(inv(game), id), (had[id] ?? 0) + n);
   // Different homes give different rolls across many enemies.
   const seen = new Set();
@@ -278,7 +285,7 @@ test('item text', () => {
   assert.equal(describeEvent({ type: 'equipped', item: 'ringMail', slot: 'armor', replaced: null, attack: 4, defense: 2 }),
     'You equip the ring mail · Attack 4 · Defense 2');
   assert.equal(describeEvent({ type: 'unequipped', item: 'ringMail', slot: 'armor', attack: 4, defense: 0 }), 'You take off the ring mail · Attack 4 · Defense 0');
-  assert.equal(describeEvent({ type: 'enemyDefeated', enemy: 'wolf', loot: { food: 2 } }), 'The wolf falls · you take 2 food');
+  assert.equal(describeEvent({ type: 'battleEnded', outcome: 'won', loot: { food: 2 } }), 'Battle won · you take 2 food');
   assert.equal(T.describeItemRefused('equip', 'alreadyEquipped'), 'You are already wearing that');
   assert.equal(T.describeItemRefused('unequip', 'emptySlot'), 'Nothing is worn there');
   assert.equal(T.describeSlot('weapon', 'huntingKnife'), 'Weapon: Hunting knife (+2 attack)');
