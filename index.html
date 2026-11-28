@@ -71,16 +71,17 @@
     </section>
 
     <div class="hud-bottom">
-      <section id="hand-bar" class="hand-bar" aria-label="Movement cards">
-        <div class="hand-bar__info">
-          <p id="stride-pool" class="hand-bar__pool" role="status"></p>
-          <p id="deck-counts" class="hand-bar__counts"></p>
-          <p id="home-estimate" class="hand-bar__home"></p>
+      <section id="stamina-bar" class="stamina-bar" aria-label="Stamina and return estimate">
+        <div class="stamina-bar__row">
+          <div id="stamina-meter" class="stamina-bar__meter" role="meter" aria-label="Stamina" aria-valuemin="0">
+            <span id="stamina-text" class="stamina-bar__text"></span>
+          </div>
+          <p id="fatigue-status" class="stamina-bar__fatigue" hidden></p>
+          <p id="home-estimate" class="stamina-bar__home"></p>
         </div>
-        <div id="hand" class="hand-bar__cards" role="group" aria-label="Cards in hand"></div>
-        <div id="stride-prompt" class="hand-bar__prompt" hidden>
-          <p id="stride-prompt-text" class="hand-bar__prompt-text" role="status"></p>
-          <button type="button" id="stride-prompt-play" class="hud-button hud-button--primary hand-bar__prompt-play"></button>
+        <div id="stamina-prompt" class="stamina-bar__prompt" hidden>
+          <p id="stamina-prompt-text" class="stamina-bar__prompt-text" role="status"></p>
+          <button type="button" id="nightfall-camp" class="hud-button hud-button--primary stamina-bar__camp"></button>
         </div>
       </section>
       <div id="context-actions" class="hud-actions-row" role="group" aria-label="Actions here" hidden></div>

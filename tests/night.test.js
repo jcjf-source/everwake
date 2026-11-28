@@ -1,5 +1,5 @@
 /**
- * G05: nightfall, camp, the nightly tick, the day clock and their saves.
+ * Nightfall, camp, fatigue, the nightly tick, the day clock and their saves.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,13 +7,12 @@ import { hex } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
 import { createGame, createTurnSystem, setOut } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
-import { createDeck, restoreDeck } from '../src/systems/movementDeck.js';
 import { addItem, countOf, removeItem } from '../src/systems/inventory.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
 import { dayClock } from '../src/core/clock.js';
-import { HAND_SIZE, NIGHT } from '../src/data/deckTuning.js';
+import { BASE_STAMINA, MIN_DAY_STAMINA, NIGHT } from '../src/data/deckTuning.js';
 import {
-  checkNightfall, cheapestAction, campSite, campPreview, dayClockOf, foodCount, CAMP_RISK,
+  checkNightfall, cheapestAction, campSite, campPreview, dayClockOf, foodCount, dawnStamina, CAMP_RISK,
 } from '../src/systems/night.js';
 import { serializeGame, restoreGame, SAVE_VERSION } from '../src/systems/persistence.js';
 import { lastReport } from '../src/systems/expedition.js';
@@ -22,8 +21,6 @@ import * as K from '../src/ui/clockText.js';
 import { reportRows, reportSummary } from '../src/ui/expeditionText.js';
 import { asciiGame } from './helpers/asciiMap.js';
 
-// S at (0,0). The player works from (4,1), well beyond the ward: grass all
-// round except forest at (5,1) and hills at (4,2).
 const MAP = [
   'S . . . . . .',
   '. . . . . f .',
@@ -32,57 +29,43 @@ const MAP = [
 ];
 const OUT = hex(4, 1);
 
-function setup({ cards = { walk: 2 } } = {}) {
-  const { game, world } = asciiGame(MAP, null, { stride: 0 });
-  game.deck = createDeck({ seedNumber: 1, expedition: 1, cards });
-  game.deck.drawHand(1, 2);
+function setup(stamina = BASE_STAMINA) {
+  const { game, world } = asciiGame(MAP, null, { stride: stamina });
   game.player.position = OUT;
   game.memory.observe(OUT, SIGHT_RADIUS);
   game.memory.markWalked(OUT);
   return { game, world, turns: createTurnSystem({ reactions: createCombatReactions() }) };
 }
-const weary = (game) => game.deck.cardCounts().weary ?? 0;
 const food = (game) => foodCount(game.player.inventory);
-/** Play every card in hand, then spend the pool down to `left`. */
-function spendDay(turns, game, left = 0) {
-  while (game.deck.hand().length) assert.ok(turns.perform(game, { type: 'playCard', index: 0 }).ok);
-  game.deck.spend(game.deck.pool() - left);
-}
 
 // ---------------------------------------------------------------- nightfall
 
-test('night falls exactly when nothing is affordable and no card can be played', () => {
-  const { game, turns } = setup();
+test('night falls exactly when stamina cannot pay for the cheapest action', () => {
+  const { game } = setup(4);
   assert.equal(cheapestAction(game), 2, 'new grass: 1 × 2');
-  assert.equal(checkNightfall(game).night, false, 'cards in hand');
-  spendDay(turns, game, 2);
-  assert.deepEqual(checkNightfall(game), { night: false, cheapest: 2, pool: 2 }, 'the pool still pays for a step');
-  game.deck.spend(1);
-  assert.deepEqual(checkNightfall(game), { night: true, cheapest: 2, pool: 1 });
+  assert.deepEqual(checkNightfall(game), { night: false, cheapest: 2, stamina: 4 });
+  game.expedition.stamina = 2;
+  assert.deepEqual(checkNightfall(game), { night: false, cheapest: 2, stamina: 2 });
+  game.expedition.stamina = 1;
+  assert.deepEqual(checkNightfall(game), { night: true, cheapest: 2, stamina: 1 });
   // Walked ground is cheaper: a walked neighbour makes a step affordable again.
   game.memory.markWalked(hex(3, 1));
   assert.equal(checkNightfall(game).night, false);
-  game.deck.spend(1);
+  game.expedition.stamina = 0;
   assert.equal(checkNightfall(game).night, true);
-  // A Gather in reach counts, and a free Gather costs nothing.
-  game.deck.addFreeGathers(1);
-  assert.equal(cheapestAction(game), 1, 'no node yet');
 });
 
-test('a Gather or Interact in reach counts as an action; a free Gather keeps the day going', () => {
-  const { game, world, turns } = setup();
+test('a Gather or Interact in reach counts as an action for cheapestAction', () => {
+  const { game, world } = setup(3);
   world.setNode(hex(5, 1), 'deadfall', 2);
   game.memory.observe(OUT, SIGHT_RADIUS);
-  spendDay(turns, game, 0);
+  assert.equal(cheapestAction(game), 2, 'step is still 2, gather is 3');
+  game.expedition.stamina = 1;
   assert.equal(checkNightfall(game).night, true);
-  game.deck.addFreeGathers(1);
-  assert.equal(cheapestAction(game), 0);
-  assert.equal(checkNightfall(game).night, false);
 });
 
 test('on sanctuary ground night never forces itself; nor between expeditions', () => {
-  const { game, turns } = setup();
-  spendDay(turns, game, 0);
+  const { game } = setup(0);
   game.player.position = hex(1, 0);
   assert.equal(checkNightfall(game).night, false);
   game.player.position = OUT;
@@ -91,8 +74,7 @@ test('on sanctuary ground night never forces itself; nor between expeditions', (
 });
 
 test('at nightfall waiting is refused; camping is the way on', () => {
-  const { game, turns } = setup();
-  spendDay(turns, game, 0);
+  const { game, turns } = setup(0);
   const before = JSON.stringify(serializeGame(game, { savedAt: 'x' }));
   const w = turns.perform(game, { type: 'wait' });
   assert.deepEqual([w.ok, w.reason], [false, 'nightfall']);
@@ -103,19 +85,17 @@ test('at nightfall waiting is refused; camping is the way on', () => {
 
 // ---------------------------------------------------------------- the day clock
 
-test('the day clock: day from the nights, part from the share of the hand played', () => {
-  assert.deepEqual(dayClock({ nights: 0, drawn: 5, played: 0, nightfall: false }), { day: 1, part: 'morning', partIndex: 0 });
-  assert.equal(dayClock({ nights: 0, drawn: 5, played: 1, nightfall: false }).part, 'morning');
-  assert.equal(dayClock({ nights: 0, drawn: 5, played: 2, nightfall: false }).part, 'afternoon');
-  assert.equal(dayClock({ nights: 2, drawn: 5, played: 4, nightfall: false }).part, 'evening');
-  assert.equal(dayClock({ nights: 2, drawn: 5, played: 5, nightfall: false }).part, 'evening');
-  assert.equal(dayClock({ nights: 2, drawn: 0, played: 0, nightfall: false }).part, 'evening', 'a hand of Weary cards');
-  assert.deepEqual(dayClock({ nights: 3, drawn: 5, played: 5, nightfall: true }), { day: 4, part: 'night', partIndex: 3 });
+test('the day clock: day from nights, part from stamina spent', () => {
+  assert.deepEqual(dayClock({ nights: 0, stamina: 28, dayStamina: 28, nightfall: false }), { day: 1, part: 'morning', partIndex: 0 });
+  assert.equal(dayClock({ nights: 0, stamina: 20, dayStamina: 28, nightfall: false }).part, 'morning');
+  assert.equal(dayClock({ nights: 0, stamina: 18, dayStamina: 28, nightfall: false }).part, 'afternoon');
+  assert.equal(dayClock({ nights: 2, stamina: 8, dayStamina: 20, nightfall: false }).part, 'afternoon', "12 of 20 spent: under two thirds");
+  assert.equal(dayClock({ nights: 2, stamina: 6, dayStamina: 20, nightfall: false }).part, 'evening');
+  assert.deepEqual(dayClock({ nights: 3, stamina: 1, dayStamina: 20, nightfall: true }), { day: 4, part: 'night', partIndex: 3 });
 });
 
 test('the pipeline announces night falling and the dawn; turns stay the internal step', () => {
-  const { game, turns } = setup();
-  spendDay(turns, game, 2);
+  const { game, turns } = setup(2);
   assert.equal(dayClockOf(game).part, 'evening');
   const r = turns.perform(game, { type: 'move', to: hex(3, 1) });
   assert.equal(r.ok, true);
@@ -131,50 +111,55 @@ test('the pipeline announces night falling and the dawn; turns stay the internal
 
 // ---------------------------------------------------------------- camp and the nightly tick
 
-test('camping early works: one turn, no stride, the hand and pool give way to a new day', () => {
-  const { game, turns } = setup({ cards: { walk: 6, trek: 2 } });
-  turns.perform(game, { type: 'playCard', index: 0 });
-  const pool = game.deck.pool();
-  assert.ok(pool > 0);
-  game.deck.addSightBonus(2);
+test('camping early works: one turn, no stamina, unspent stamina gives way to a fatigued new day', () => {
+  const { game, turns } = setup(10);
   const r = turns.perform(game, { type: 'camp' });
   assert.equal(r.ok, true);
-  assert.deepEqual([r.cost, r.stride, game.clock.turn], [1, 0, 1]);
-  assert.deepEqual(r.events.map((e) => e.type), ['camped', 'supper', 'weary', 'threat', 'dawn']);
+  assert.deepEqual([r.cost, r.stamina, game.clock.turn], [1, 0, 1]);
+  assert.deepEqual(r.events.map((e) => e.type), ['camped', 'supper', 'fatigue', 'threat', 'dawn']);
   const dawn = r.events.at(-1);
-  assert.deepEqual([dawn.day, dawn.night, dawn.drawn, dawn.lost], [2, 1, HAND_SIZE, pool]);
-  assert.deepEqual([game.deck.pool(), game.deck.sightBonus(), game.deck.day(), game.deck.hand().length], [0, 0, 2, HAND_SIZE]);
+  const wantStamina = BASE_STAMINA - NIGHT.fatiguePerNight;
+  assert.deepEqual([dawn.day, dawn.night, dawn.stamina, dawn.lost], [2, 1, wantStamina, 10]);
+  assert.deepEqual([game.expedition.stamina, game.expedition.dayStamina, game.expedition.fatigue], [wantStamina, wantStamina, NIGHT.fatiguePerNight]);
   assert.deepEqual([game.expedition.nights, game.expedition.threat], [1, 1]);
   assert.equal(r.events[0].site, 'open');
 });
 
-test('supper eats food before rations; Weary goes into the draw pile each night', () => {
+test('supper eats food before rations; fatigue accumulates each night', () => {
   const { game, turns } = setup();
   addItem(game.player.inventory, 'food', 1);
   assert.deepEqual([countOf(game.player.inventory, 'food'), countOf(game.player.inventory, 'rations')], [1, 2]);
   let r = turns.perform(game, { type: 'camp' });
   assert.deepEqual(r.events[1].eaten, { food: 1 });
-  assert.equal(r.events[2].count, 1);
+  assert.equal(r.events[2].total, NIGHT.fatiguePerNight);
   r = turns.perform(game, { type: 'camp' });
   assert.deepEqual(r.events[1].eaten, { rations: 1 });
-  assert.deepEqual([weary(game), countOf(game.player.inventory, 'rations')], [2, 1]);
-  assert.equal(CT.describeDawnReport(r.events), 'Night 2 · you make camp · Supper: 1 ration (1 food left) · You grow wearier (2 Weary) · Day 3 dawns: 4 cards');
+  assert.deepEqual([game.expedition.fatigue, countOf(game.player.inventory, 'rations')], [2 * NIGHT.fatiguePerNight, 1]);
+  assert.equal(
+    CT.describeDawnReport(r.events),
+    `Night 2 · you make camp · Supper: 1 ration (1 food left) · Fatigue grows (${2 * NIGHT.fatiguePerNight}) · Day 3 dawns: ${BASE_STAMINA - 2 * NIGHT.fatiguePerNight} stamina · ${BASE_STAMINA - NIGHT.fatiguePerNight} stamina lost`,
+  );
 });
 
-test('hunger costs health and a card at the next dawn, and passes when you eat again', () => {
-  const { game, turns } = setup({ cards: { walk: 8 } });
+test('hunger costs health and stamina at the next dawn, and passes when you eat again', () => {
+  const { game, turns } = setup();
   removeItem(game.player.inventory, 'rations', 2);
   const health = game.player.health;
   const r = turns.perform(game, { type: 'camp' });
   const supper = r.events.find((e) => e.type === 'supper');
   assert.deepEqual([supper.hungry, supper.damage, game.player.health], [true, NIGHT.hungerDamage, health - NIGHT.hungerDamage]);
   assert.equal(game.expedition.hungry, true);
-  assert.equal(game.deck.hand().length, HAND_SIZE - 1);
+  const expectedHungry = dawnStamina(NIGHT.fatiguePerNight, true, false);
+  assert.equal(game.expedition.stamina, expectedHungry);
   assert.equal(r.events.at(-1).hungry, true);
   addItem(game.player.inventory, 'food', 1);
   turns.perform(game, { type: 'camp' });
   assert.equal(game.expedition.hungry, false);
-  assert.equal(game.deck.hand().length, HAND_SIZE);
+  assert.equal(game.expedition.stamina, dawnStamina(2 * NIGHT.fatiguePerNight, false, false));
+});
+
+test('dawn stamina never drops below MIN_DAY_STAMINA', () => {
+  assert.equal(dawnStamina(100, true, false), MIN_DAY_STAMINA);
 });
 
 test('hunger can be a defeat, through the usual defeat flow', () => {
@@ -191,11 +176,11 @@ test('hunger can be a defeat, through the usual defeat flow', () => {
   assert.equal(reportRows(lastReport(game)).find((x) => x.key === 'ended').value, 'fell to hunger');
 });
 
-test('Rest costs 2 food besides supper and a card at dawn, and takes a Weary card out', () => {
-  const { game, turns } = setup({ cards: { walk: 8 } });
+test('Rest costs 2 food besides supper and clears tonight\'s fatigue', () => {
+  const { game, turns } = setup();
   turns.perform(game, { type: 'camp' });
   turns.perform(game, { type: 'camp' });
-  assert.equal(weary(game), 2);
+  assert.equal(game.expedition.fatigue, 2 * NIGHT.fatiguePerNight);
   assert.equal(food(game), 0);
   const before = JSON.stringify(serializeGame(game, { savedAt: 'x' }));
   addItem(game.player.inventory, 'food', 2);
@@ -206,25 +191,26 @@ test('Rest costs 2 food besides supper and a card at dawn, and takes a Weary car
   assert.equal(campPreview(game).rest.ok, true);
   r = turns.perform(game, { type: 'camp', rest: true });
   assert.equal(r.ok, true);
-  assert.deepEqual(r.events.map((e) => e.type), ['camped', 'supper', 'weary', 'rested', 'threat', 'dawn']);
-  assert.deepEqual([weary(game), food(game), game.deck.hand().length], [2, 0, HAND_SIZE - 1], 'no wearier for the night');
+  assert.deepEqual(r.events.map((e) => e.type), ['camped', 'supper', 'fatigue', 'rested', 'threat', 'dawn']);
+  assert.deepEqual([game.expedition.fatigue, food(game), game.expedition.stamina],
+    [2 * NIGHT.fatiguePerNight, 0, dawnStamina(2 * NIGHT.fatiguePerNight, false, true)]);
   assert.equal(turns.perform(game, { type: 'camp', rest: 'yes' }).reason, 'badAction');
   assert.notEqual(before, JSON.stringify(serializeGame(game, { savedAt: 'x' })));
 });
 
-test('returning to the sanctuary clears Weary cards, threat and the night count', () => {
+test('returning to the sanctuary clears fatigue, threat and the night count', () => {
   const world = createWorld('everwake', 40);
   const game = createGame(world);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   for (let i = 0; i < 3; i++) assert.ok(turns.perform(game, { type: 'camp' }).ok);
-  assert.deepEqual([game.expedition.nights, game.expedition.threat, weary(game)], [3, 3, 3]);
+  assert.deepEqual([game.expedition.nights, game.expedition.threat, game.expedition.fatigue], [3, 3, 3 * NIGHT.fatiguePerNight]);
   const r = turns.perform(game, { type: 'return' });
   assert.equal(r.ok, true);
   assert.equal(lastReport(game).nights, 3);
   assert.equal(reportRows(lastReport(game)).find((x) => x.key === 'time').value, '4 days, 3 nights camped · 4 turns');
   setOut(game);
-  assert.deepEqual([game.expedition.nights, game.expedition.threat, game.expedition.hungry, weary(game)], [0, 0, false, 0]);
-  assert.deepEqual(game.deck.cardCounts(), { walk: 8, trek: 2, climb: 1, forage: 1 });
+  assert.deepEqual([game.expedition.nights, game.expedition.threat, game.expedition.hungry, game.expedition.fatigue, game.expedition.stamina],
+    [0, 0, false, 0, BASE_STAMINA]);
   assert.deepEqual(dayClockOf(game), { day: 1, part: 'morning', partIndex: 0 });
 });
 
@@ -239,16 +225,15 @@ test('camp sites: sanctuary, woods, open ground, beside ruins or a cave', () => 
 });
 
 test('the camp screen text', () => {
-  const { game, turns } = setup();
-  spendDay(turns, game, 0);
+  const { game } = setup(0);
   const v = CT.campView(campPreview(game));
   assert.equal(v.title, 'Night 1 falls');
   assert.deepEqual(v.rows.map((r) => [r.key, r.value]), [
     ['site', 'Open ground'],
     ['supper', 'you eat 1 ration (1 food left after)'],
     ['food', '2 food in your pack'],
-    ['weary', '1 Weary after tonight (0 Weary if you rest)'],
-    ['dawn', '5 cards (4 cards if you rest) · unspent stride is lost'],
+    ['fatigue', '4 after tonight (0 if you rest)'],
+    ['dawn', '24 stamina (28 if you rest) · unspent stamina is lost'],
     ['ambush', '—'],
   ]);
   assert.deepEqual([v.rest.enabled, v.rest.note], [false, 'Rest needs 2 food besides supper.']);
@@ -262,51 +247,54 @@ test('the camp screen text', () => {
 
 const opts = (world) => ({ radius: world.radius ?? 40, makeWorld: () => world });
 
-test('a reload mid-day or at camp resumes the same hand, pool, nights and dawns', () => {
+test('a reload mid-day or at camp resumes the same stamina, fatigue, nights and dawns', () => {
   const world = createWorld('everwake', 40);
   const game = createGame(world);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
-  turns.perform(game, { type: 'playCard', index: 0 });
   turns.perform(game, { type: 'camp' });
-  turns.perform(game, { type: 'playCard', index: 0 });
-  turns.perform(game, { type: 'playCard', index: 0 });
+  game.expedition.stamina = Math.floor(game.expedition.dayStamina / 2);
   removeItem(game.player.inventory, 'rations', countOf(game.player.inventory, 'rations'));
   const data = JSON.parse(JSON.stringify(serializeGame(game)));
   assert.equal(data.version, SAVE_VERSION);
   const r = restoreGame(data, opts(world));
   assert.ok(r.ok, r.error);
   const g2 = r.game;
-  assert.deepEqual(g2.deck.serialize(), game.deck.serialize());
   assert.deepEqual(dayClockOf(g2), dayClockOf(game));
   assert.deepEqual(dayClockOf(g2), { day: 2, part: 'afternoon', partIndex: 1 });
-  // Both nights go on identically.
   const t2 = createTurnSystem({ reactions: createCombatReactions() });
   const a = turns.perform(game, { type: 'camp' });
   const b = t2.perform(g2, { type: 'camp' });
   assert.deepEqual(b.events, a.events);
-  assert.deepEqual([g2.expedition.hungry, g2.expedition.nights, g2.expedition.threat], [true, 2, 2]);
-  assert.deepEqual(g2.deck.serialize(), game.deck.serialize());
+  assert.deepEqual([g2.expedition.hungry, g2.expedition.nights, g2.expedition.threat, g2.expedition.fatigue],
+    [true, 2, 2, 2 * NIGHT.fatiguePerNight]);
 });
 
-test('saves: version 2 loads as day 1; bad night state is refused', () => {
+test('saves: version 5 migrates onto stamina and fatigue; bad stamina state is refused', () => {
   const world = createWorld('everwake', 40);
   const game = createGame(world);
   const good = JSON.parse(JSON.stringify(serializeGame(game)));
-  const v2 = JSON.parse(JSON.stringify(good));
-  v2.version = 2;
-  for (const k of ['nights', 'threat', 'hungry']) delete v2.expedition[k];
-  v2.deck.version = 2;
-  delete v2.deck.today;
-  const old = restoreGame(v2, opts(world));
-  assert.ok(old.ok, old.error);
-  assert.deepEqual([old.game.expedition.nights, old.game.expedition.threat, old.game.expedition.hungry], [0, 0, false]);
-  assert.deepEqual(old.game.deck.today(), { drawn: HAND_SIZE, played: 0 });
+  const v5 = JSON.parse(JSON.stringify(good));
+  v5.version = 5;
+  delete v5.expedition.fatigue;
+  delete v5.expedition.stamina;
+  delete v5.expedition.dayStamina;
+  v5.expedition.tally.stride = 10;
+  v5.expedition.tally.cards = 2;
+  v5.expedition.tally.foundCards = { walk: 1 };
+  delete v5.expedition.tally.stamina;
+  v5.deck = { version: 3, expedition: 1, day: 1, shuffles: 1, inserts: 0, total: 1, deck: [], hand: ['walk'], discard: [], pool: [['walk', 6]], sight: 0, freeGathers: 0, today: [1, 0] };
+  const migrated = restoreGame(v5, opts(world));
+  assert.ok(migrated.ok, migrated.error);
+  assert.deepEqual([migrated.game.expedition.stamina, migrated.game.expedition.dayStamina, migrated.game.expedition.fatigue, migrated.game.expedition.tally.stamina],
+    [6, BASE_STAMINA, 0, 10]);
 
   const cases = [
     [(d) => { d.expedition.nights = -1; }, /nights and threat/],
     [(d) => { d.expedition.threat = 1.5; }, /nights and threat/],
     [(d) => { d.expedition.hungry = 'no'; }, /hungry/],
-    [(d) => { d.expedition.nights = 2; }, /another day of the expedition/],
+    [(d) => { d.expedition.fatigue = -1; }, /fatigue/],
+    [(d) => { d.expedition.dayStamina = 0; }, /dayStamina/],
+    [(d) => { d.expedition.stamina = -1; }, /stamina/],
     [(d) => { d.progress.history = [{ cause: 'boredom' }]; }, /./],
   ];
   for (const [mutate, re] of cases) {
@@ -316,20 +304,4 @@ test('saves: version 2 loads as day 1; bad night state is refused', () => {
     assert.equal(r.ok, false);
     assert.match(r.error, re);
   }
-});
-
-test("deck today's counts survive a round trip and reset with a new day", () => {
-  const deck = createDeck({ seedNumber: 7, expedition: 1, cards: { walk: 6, weary: 2 } });
-  deck.drawHand(1);
-  const playable = deck.hand().filter((id) => id !== 'weary').length;
-  deck.play(deck.hand().indexOf('walk'));
-  assert.deepEqual(deck.today(), { drawn: playable, played: 1 });
-  const r = restoreDeck(JSON.parse(JSON.stringify(deck.serialize())), 7);
-  assert.ok(r.ok, r.error);
-  assert.deepEqual(r.deck.today(), deck.today());
-  assert.equal(deck.clearPool(), 6);
-  assert.equal(deck.pool(), 0);
-  deck.discardHand();
-  deck.drawHand(2);
-  assert.equal(deck.today().played, 0);
 });

@@ -1,48 +1,40 @@
 /**
- * Expedition deck tuning (G02; design: docs/EXPEDITION_DECK.md, decisions in
- * docs/gameplay/README.md). Every tuning number for the deck, the nightly
- * tick and threat lives here, so the playtest pass (G11) changes them in one
- * place. Rules live in the systems that read these values.
- *
- * Nothing reads the values marked with a later task yet. They are the
- * drafted values from the proposal, recorded now so that task doesn't add
- * its own constants.
+ * Expedition stamina, night and threat tuning. Every tuning number for
+ * daily stamina, action costs, the nightly tick and threat lives here so
+ * playtest passes change them in one place.
  */
 
-/** Cards each expedition starts with, by card id (data/movementCards.js). */
-export const STARTING_DECK = Object.freeze({ walk: 8, trek: 2, climb: 1, forage: 1 });
+/** Base daily stamina at the start of an expedition (Day 1). */
+export const BASE_STAMINA = 28;
 
-/** Cards drawn at each dawn. */
-export const HAND_SIZE = 5;
+/** Minimum stamina granted at dawn, even when heavily fatigued or hungry. */
+export const MIN_DAY_STAMINA = 8;
 
-/** Stride costs of actions other than steps (G03). */
+/** Stamina costs of actions other than steps. */
 export const ACTION_COSTS = Object.freeze({ gather: 3, interact: 3 });
 
-/** A step onto ground never walked costs terrain cost × this (G03). */
+/** A step onto ground never walked costs terrain cost × this. */
 export const NEW_GROUND_MULTIPLIER = 2;
 
-/** Chance of finding a card on the first step onto a hex (G06). */
-export const FIND_CHANCE = 0.12;
-
-/** The nightly tick (G05). */
+/** The nightly tick. */
 export const NIGHT = Object.freeze({
-  /** Food units eaten at supper (`food`, then `rations`; README decision 9). */
+  /** Food units eaten at supper (`food`, then `rations`). */
   supperFood: 1,
   /** Health lost when there is nothing to eat. */
   hungerDamage: 2,
-  /** Cards fewer at the next dawn when Hungry. */
-  hungryHandPenalty: 1,
-  /** Weary cards added to the deck each night. */
-  wearyPerNight: 1,
+  /** Stamina reduction at the next dawn when Hungry. */
+  hungryStaminaPenalty: 4,
+  /** Fatigue added each night (reduces next-day max stamina). */
+  fatiguePerNight: 4,
   /** Threat added each night. */
   threatPerNight: 1,
-  /** Rest at camp: food it costs, cards fewer next dawn, Weary cards removed. */
+  /** Rest at camp: food it costs, dawn stamina penalty, fatigue cleared. */
   restFood: 2,
-  restHandPenalty: 1,
-  restWearyRemoved: 1,
+  restStaminaPenalty: 0,
+  restFatigueCleared: 4,
 });
 
-/** Threat levels and night ambushes (G09). Drafts until G11. */
+/** Threat levels and night ambushes (G09). Drafts until playtesting. */
 export const THREAT = Object.freeze({
   /** Threat 1+: enemies notice you from this many hexes further (capped at sight). */
   detectBonus: 1,

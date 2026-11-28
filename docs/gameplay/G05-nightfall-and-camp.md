@@ -1,5 +1,7 @@
 # Task G05 — Nightfall, camp and the nightly tick
 
+> **Superseded in part** (2026-11-28): nightfall, the nightly tick and the day clock now run on stamina and fatigue instead of the hand and Weary cards. Camp sites, the camp screen, supper, hunger, Rest (now clearing fatigue) and threat are as built here. See `docs/EXPEDITION_REWORK.md` §1.
+
 ## Objective
 End each day when the hand runs out, make the player camp, and make every night harder. See `EXPEDITION_DECK.md` §4 (except the threat effects and ambushes, which are in G09).
 

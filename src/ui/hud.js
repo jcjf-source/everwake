@@ -5,8 +5,8 @@
  * buttons (Attack / Defend / Flee / Use in a fight, Search / Open / Read for
  * points of interest, Gather for resource nodes), the coordinate debug
  * toggle, and zoom / recentre buttons (an alternative to wheel and pinch).
- * Recentre centres on the player. The movement cards and stride have their
- * own bar (ui/handBar.js, G04).
+ * Recentre centres on the player. Daily stamina, fatigue and the Home estimate have their
+ * own bar (ui/staminaBar.js).
  */
 import { hexDistance } from '../world/hex.js';
 

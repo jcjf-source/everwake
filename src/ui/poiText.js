@@ -5,7 +5,6 @@
  */
 import { POI_TYPES } from '../data/pois.js';
 import { describeBundle } from './itemText.js';
-import { cardNoun } from './strideText.js';
 import { timeOf } from '../core/clock.js';
 import { hexDistance, hexToPixel } from '../world/hex.js';
 import { coordText } from './hud.js';
@@ -74,10 +73,10 @@ export function describeInteracted(e) {
     const what = e.revealed > 0
       ? `the land around is revealed (${plural(e.revealed, 'hex', 'hexes')} mapped)`
       : 'the land around is already on your map';
-    return `${verbed} ${name}: ${what}${e.card ? ` · you find ${cardNoun(e.card)}` : ''}`;
+    return `${verbed} ${name}: ${what}`;
   }
   const rest = e.left > 0 ? ` · ${plural(e.left, ...(USE_NOUNS[def.verb] ?? ['use', 'uses']))} left` : '';
-  const found = [describeFound(e.found), e.card ? cardNoun(e.card) : ''].filter(Boolean).join(' and ');
+  const found = describeFound(e.found);
   return `${verbed} ${name}: found ${found}${rest}`;
 }
 

@@ -191,13 +191,12 @@ test('a spent node stays spent when you leave and come back', () => {
   assert.equal(gatherOptions(game).some((o) => hexKey(o.at) === '1,0'), false, 'not offered');
 });
 
-test('a gather that spends the last stride brings nightfall: gather event first, then the clock (G05)', () => {
+test('a gather that spends the last stamina brings nightfall: gather event first, then the clock (G05)', () => {
   const { game, world, turns } = setup();
   world.setNode(hex(3, 2), 'deadfall', 2);
   game.player.position = hex(3, 1); // beyond the ward, next to the deadfall
   game.memory.observe(game.player.position, SIGHT_RADIUS);
-  game.deck.discardHand();
-  game.deck.spend(game.deck.pool() - 3);
+  game.expedition.stamina = 3; // exactly one Gather left
   const r = turns.perform(game, { type: 'gather', at: hex(3, 2) });
   assert.deepEqual(r.events.map((e) => e.type), ['gathered', 'dayPart']);
   assert.equal(clockText.describeEvents(r.events), 'Gathered 2 wood from deadfall · 1 gather left · Night falls');

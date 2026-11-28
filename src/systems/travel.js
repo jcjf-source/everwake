@@ -2,17 +2,13 @@
  * Stepwise route following.
  *
  * Walks a planned path one hex at a time by calling `step(hex)` (normally a
- * move action through the turn pipeline, so one turn per hex) for each hex, with a short delay between steps so the
- * journey is visible. Every step is re-validated, so a route that has
- * become blocked stops safely at the last good hex. Travel can be stopped
- * at any time, and a step may ask to interrupt it (`interrupt` in the step
- * result: an encounter, say), which stops travel after that step; nothing happens between steps unless a route is active, and
- * no timer is left running once travel ends.
+ * move action through the turn pipeline, so one turn per hex) for each hex,
+ * with a short delay between steps so the journey is visible.
  *
- * Stride (G03): a step the pool cannot pay for is refused (`noStride`) and
- * changes nothing. Travel then stops with a `needStride` event instead of
- * `blocked`: the route is still good, so the caller keeps the rest of it as
- * a preview. Travel never plays cards by itself.
+ * Stamina: a step remaining stamina cannot pay for is refused (`noStamina`)
+ * and changes nothing. Travel then stops with an `outOfStamina` event
+ * instead of `blocked`: the route is still good, so the caller keeps the
+ * rest of it as a preview.
  *
  * The timer is injectable so tests can drive travel deterministically.
  */
@@ -26,16 +22,7 @@ export const STEP_DELAY_MS = 150;
  *   | { type: 'stopped', done: number, total: number, destination: Hex }
  *   | { type: 'blocked', at: Hex, reason: string, done: number, total: number, destination: Hex }
  *   | { type: 'interrupted', at: Hex, reason: string, done: number, total: number, destination: Hex }
- *   | { type: 'needStride', at: Hex, cost: number, pool: number, done: number, total: number, destination: Hex }} TravelEvent
- *   `needStride`: the next step (`at`) costs `cost` and the pool holds `pool`.
- *
- * @param {{
- *   step: (to: Hex) => { ok: boolean, reason?: string, cost?: number, pool?: number, interrupt?: { reason: string } | null },
- *   onEvent: (e: TravelEvent) => void,
- *   delay?: number,
- *   schedule?: (fn: () => void, ms: number) => unknown,
- *   cancel?: (id: unknown) => void,
- * }} opts
+ *   | { type: 'outOfStamina', at: Hex, cost: number, stamina: number, done: number, total: number, destination: Hex }} TravelEvent
  */
 export function createTravel({ step, onEvent, delay = STEP_DELAY_MS, schedule = setTimeout, cancel = clearTimeout }) {
   /** @type {{ path: Hex[], index: number } | null} */
@@ -57,7 +44,7 @@ export function createTravel({ step, onEvent, delay = STEP_DELAY_MS, schedule = 
     if (!result.ok) {
       const done = route.index;
       finish();
-      if (result.reason === 'noStride') onEvent({ type: 'needStride', at: to, cost: result.cost, pool: result.pool, done, total: path.length, destination });
+      if (result.reason === 'noStamina') onEvent({ type: 'outOfStamina', at: to, cost: result.cost, stamina: result.stamina, done, total: path.length, destination });
       else onEvent({ type: 'blocked', at: to, reason: result.reason ?? 'blocked', done, total: path.length, destination });
       return;
     }
@@ -74,7 +61,7 @@ export function createTravel({ step, onEvent, delay = STEP_DELAY_MS, schedule = 
       return;
     }
     onEvent({ type: 'step', at: to, done, total: path.length, destination });
-    if (route) timer = schedule(runStep, delay); // onEvent may have stopped travel
+    if (route) timer = schedule(runStep, delay);
   }
 
   return {

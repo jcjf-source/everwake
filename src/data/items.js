@@ -58,12 +58,8 @@ export const slotOf = (id) => {
   return d && SLOTS.includes(d.kind) ? d.kind : null;
 };
 
-import { cardDef } from './movementCards.js';
-
 /**
  * Loot tables (POI finds, enemy rewards) are lists of `[weight, { item: count }]`.
- * Since G06 an entry may also hold one movement card, `{ card: 'scout' }`
- * (alongside items or alone): it goes to the movement deck's discard pile.
  * The entry a hash `u32` picks (weights summed, `u32 % total`). Returns a copy.
  */
 export function pickWeighted(table, u32) {
@@ -85,10 +81,6 @@ export function validateLootTable(table, label) {
     const entries = Object.entries(items ?? {});
     if (entries.length === 0) problems.push(`${label}: an entry must contain something`);
     for (const [id, n] of entries) {
-      if (id === 'card') {
-        if (!cardDef(n) || !cardDef(n).playable) problems.push(`${label}: unknown movement card ${n}`);
-        continue;
-      }
       if (!itemDef(id)) problems.push(`${label}: unknown item ${id}`);
       if (!Number.isInteger(n) || n < 1) problems.push(`${label}: count for ${id} must be an integer >= 1`);
     }

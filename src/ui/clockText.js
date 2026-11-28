@@ -10,7 +10,6 @@ import { describeEnemyEvent } from './enemyText.js';
 import { describeCombatEvent } from './combatText.js';
 import { describeItemEvent } from './itemText.js';
 import { describeExpeditionEvent } from './expeditionText.js';
-import { describeCardPlayed, describeCardFound } from './strideText.js';
 import { describeNightEvent } from './campText.js';
 import { describeBattleEvent } from './battleText.js';
 
@@ -37,8 +36,6 @@ export function describeEvent(e) {
   if (e.type === 'gathered') return describeGathered(e, NODE_KINDS[e.kind]);
   if (e.type === 'discovered') return describeDiscovered(e);
   if (e.type === 'interacted') return describeInteracted(e);
-  if (e.type === 'cardPlayed') return describeCardPlayed(e);
-  if (e.type === 'cardFound') return describeCardFound(e);
   const battle = describeBattleEvent(e);
   if (battle !== null) return battle;
   const night = describeNightEvent(e);

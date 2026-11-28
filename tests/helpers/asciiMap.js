@@ -66,14 +66,14 @@ export function asciiWorld(rows) {
 /**
  * A game (core/game.js) on a hand-drawn map, starting on `S` (or `start`).
  * Map memory needs a radius: ascii maps sit at q, r ≥ 0, so 2 × the larger
- * side covers every hex. The pool starts with `stride` (default plenty, see
- * helpers/stride.js; pass 0 for the real, empty pool).
+ * side covers every hex. Daily stamina starts at `stride` (default plenty, see
+ * helpers/stride.js; pass 0 for none, or null to keep the real BASE_STAMINA day).
  */
 export function asciiGame(rows, start = null, { stride = PLENTY } = {}) {
   const { world, marks } = asciiWorld(rows);
   const radius = 2 * Math.max(rows.length, ...rows.map((l) => l.replace(/\s+/g, '').length));
   const game = createGame({ ...world, sanctuary: start ?? marks.S, radius });
-  if (stride > 0) giveStride(game, stride);
+  if (stride !== null) giveStride(game, stride);
   return { game, world: game.world, marks };
 }
 

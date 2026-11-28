@@ -21,7 +21,7 @@ import { contextOptions, buttonFor, actionFor } from '../src/ui/contextActions.j
 import { describeEvent } from '../src/ui/clockText.js';
 import * as X from '../src/ui/expeditionText.js';
 import { giveStride } from './helpers/stride.js';
-import { HAND_SIZE } from '../src/data/deckTuning.js';
+import { BASE_STAMINA } from '../src/data/deckTuning.js';
 import { asciiGame } from './helpers/asciiMap.js';
 import { winBattle, loseBattle } from './helpers/battle.js';
 
@@ -179,7 +179,7 @@ test('setting out after a return keeps the pack, resupplies the basics, and rese
   assert.equal(countOf(game.player.inventory, 'healingPotion'), 1);
   assert.deepEqual(summarize(game).steps, 0, 'a fresh tally');
   assert.deepEqual([setOut(game).ok, setOut(game).reason], [false, 'onExpedition'], 'one expedition at a time');
-  assert.deepEqual([game.deck.expedition, game.deck.pool(), game.deck.hand().length], [2, 0, HAND_SIZE], 'a fresh movement deck (G03)');
+  assert.deepEqual([game.expedition.stamina, game.expedition.dayStamina, game.expedition.fatigue], [BASE_STAMINA, BASE_STAMINA, 0], 'fresh stamina and zero fatigue');
   giveStride(game);
   // And the second expedition can be completed too.
   walkTo(turns, game, 2);

@@ -13,23 +13,20 @@
  * a flee from the edge, a defeat into the sanctuary screen), expeditions
  * (a voluntary return, the report after a return and after a defeat, learning
  * an upgrade, setting out again with the pack kept or lost), the seed dialog, URL seed retention, Centre, Coords, console cleanliness, and
- * drag frame times, and stride (G03: costs from an empty pool, playing cards
- * from the hand, refusals, travel running out of stride) and the hand bar
- * (G04: pool, counts, Home and cards against a mirror, layout per viewport,
- * the route's stride and cards, the short-on-stride prompt resuming travel)
- * and nightfall and camp (G05: a spent day opens the camp screen by itself,
- * its rows against a mirror, Not yet, the night prompt, making camp with the
- * keyboard or a tap, the dawn report and the new hand, a reload mid-day, and
- * camping early), and movement cards found (G06: the mirrors add the
- * `cardFound` event of each hex walked for the first time, and a place's
- * card, to the readouts they expect).
+ * drag frame times, and daily stamina (the stamina bar against a mirror,
+ * layout per viewport, the free ward, paid steps, route previews with their
+ * stamina, travel stopping when stamina runs out, refusals) and nightfall and
+ * camp (G05: a spent day opens the camp screen by itself, its rows against a
+ * mirror, Not yet, the night prompt, making camp with the keyboard or a tap,
+ * the dawn report and the new day's stamina, a reload mid-day, and camping
+ * early).
  *
- * Stride: flows about other things load a saved fresh game with plenty of
- * plain stride in the pool (`load(url, { stride: PLENTY })`, then Continue),
- * so they never run short; the mirrors plan routes by stride as the page
- * does (walked ground is mirrored too). Route previews end with a stride
- * readout, worked out from the page's own pool and hand (`syncDeck`).
- * verifyStride plays from the real, empty pool.
+ * Stamina: flows about other things load a saved fresh game with plenty of
+ * stamina (`load(url, { stride: PLENTY })`, then Continue), so they never run
+ * short and the day part stays morning; the mirrors plan routes by stamina as
+ * the page does (walked ground is mirrored too). Route previews end with a
+ * stamina readout, worked out from the page's own stamina (`syncStamina`).
+ * verifyStamina plays from a real BASE_STAMINA day.
  *
  * Usage: node tools/browser/check-world.mjs [screenshotDir]
  * Set VIEWPORT=<name fragment> (e.g. phone-390) to run a single viewport.
@@ -72,12 +69,11 @@ const IT = await imp('src/ui/itemText.js');
 const { NODE_KINDS } = await imp('src/data/resources.js');
 const P = await imp('src/ui/poiText.js');
 const { poiState, interactOptions, discoverIn } = await imp('src/systems/pois.js');
-const { rollFind, rollShrineCard } = await imp('src/world/poiPlacement.js');
-const { cardFindAt } = await imp('src/world/cardFinds.js');
+const { rollFind } = await imp('src/world/poiPlacement.js');
 const { POI_TYPES } = await imp('src/data/pois.js');
 const { checkNightfall, campPreview, dayClockOf } = await imp('src/systems/night.js');
 const CAMP = await imp('src/ui/campText.js');
-/** The clock line for a fresh expedition's first morning at `turn` (G05: the day comes from the hand, not the turns). */
+/** The clock line for a fresh expedition's first morning at `turn` (the day part follows stamina spent, not turns). */
 const firstMorning = (turn) => K.describeClock({ day: 1, part: 'morning' }, turn);
 const { ENEMY_TYPES } = await imp('src/data/enemies.js');
 const E = await imp('src/ui/enemyText.js');
@@ -90,13 +86,16 @@ const { setOut } = await imp('src/core/game.js');
 const { lastReport } = await imp('src/systems/expedition.js');
 const { buyUpgrade, upgradeView } = await imp('src/systems/progression.js');
 const X = await imp('src/ui/expeditionText.js');
-const { planningCostOf, planningCost, routeStride, cardsToCover, routeEstimate, homeEstimate, suggestCard } = await imp('src/systems/stride.js');
+const { planningCostOf, planningCost, routeStamina, routeEstimate, homeEstimate } = await imp('src/systems/stride.js');
 const ST = await imp('src/ui/strideText.js');
+const { BASE_STAMINA } = await imp('src/data/deckTuning.js');
 const { serializeGame, gameSummary: summaryOf } = await imp('src/systems/persistence.js');
 const SLOT = await imp('src/systems/saveSlot.js');
 const SAVE_TEXT = await imp('src/ui/saveText.js');
-/** Stride given to flows that are not about stride: more than any of them spends. */
+/** Stamina given to flows that are not about stamina: more than any of them spends. */
 const PLENTY = 5000;
+/** Give a mirror game `n` stamina for the day (as tests/helpers/stride.js giveStride). */
+const giveStamina = (g, n) => { g.expedition.stamina = n; g.expedition.dayStamina = Math.max(g.expedition.dayStamina ?? 0, n); return g; };
 /**
  * Enemies (Task 09). The general flows keep every hex the player stands on
  * out of every enemy's detection range (`quietPath`), so enemies stay idle
@@ -116,17 +115,16 @@ function idleEnemyAt(world, h) {
 }
 /**
  * Route options as the page plans them: mapped hexes only, around enemies in
- * sight, cheapest in stride (walked ground from the mirror; plain stride, as
- * the seeded pool is).
+ * sight, cheapest in stamina (walked ground from the mirror).
  */
 const routeOpts = (world) => ({
   knows: (h) => mem.isKnown(h), avoid: (h) => !!idleEnemyAt(world, h),
-  stepCost: planningCostOf({ world, isWalked: (h) => mem.isWalked(h), effect: null }),
+  stepCost: planningCostOf({ world, isWalked: (h) => mem.isWalked(h) }),
 });
 /**
  * The clock's event for the step that ends on `turn`, if it starts a new day
- * part. Since G05 the day part follows the hand, and the flows that use this
- * play no cards and never run short of stride: the part never changes.
+ * part. The day part follows stamina spent, and the flows that use this have
+ * PLENTY of stamina: the part never changes.
  */
 const dayPartAt = () => [];
 const R = 40; // must match WORLD_RADIUS in src/main.js
@@ -152,9 +150,9 @@ async function clickEl(sel) {
 /**
  * Open `url`. The saved world (Task 13) is cleared first, so every flow
  * starts from a fresh world named by the URL, unless `keepSave` is set.
- * With `stride` (G03), that fresh world is saved first with `stride` plain
- * stride in its pool, and the start screen's Continue is pressed: the game
- * is the same new game, but the flow never runs short of stride.
+ * With `stride`, that fresh world is saved first with `stride` stamina for
+ * the day, and the start screen's Continue is pressed: the game is the same
+ * new game, but the flow never runs short of stamina.
  * `continuedText` is then the readout Continue leaves.
  */
 let continuedText = null;
@@ -167,7 +165,7 @@ async function load(url, { keepSave = false, stride = 0, game = null } = {}) {
   continuedText = null;
   if (seeded) {
     const g = game ?? createGame(curWorld);
-    if (stride > 0) g.deck.addStride(stride);
+    if (stride > 0) giveStamina(g, stride);
     const saved = JSON.stringify(serializeGame(g));
     // Write it from a page of the app's origin: the one open now (the app
     // saves only after actions, never on unload), else open the app first.
@@ -200,27 +198,8 @@ let inv = null;
 let curWorld = null;
 const resetMemory = (world) => {
   curWorld = world; mem = createMapMemory(R); mem.observe(world.sanctuary, SIGHT_RADIUS); mem.markWalked(world.sanctuary);
-  chg = createWorldChanges(); inv = createInventory(STARTING_KIT); discardMirror = 0;
+  chg = createWorldChanges(); inv = createInventory(STARTING_KIT);
 };
-/**
- * The page's discard pile (G06): the flows that use the mirrors play no
- * cards, so it holds only the cards found since the page loaded.
- */
-let discardMirror = 0;
-/** The `cardFound` event for a first walk onto `h` (G06), or none; `commit` puts it in the mirror's discard. */
-function cardFoundAt(h, commit) {
-  if (mem.isWalked(h)) return [];
-  const card = cardFindAt(curWorld, h);
-  if (!card) return [];
-  if (commit) discardMirror++;
-  return [{ type: 'cardFound', card, at: { q: h.q, r: h.r }, discard: commit ? discardMirror : discardMirror + 1 }];
-}
-/** A place's movement card (G06), added to the mirror's discard; returns the card or null. */
-function placeCard(world, poi, use) {
-  const card = POI_TYPES[poi.type].effect === 'finds' ? rollFind(world.seedNumber, poi, use).card ?? null : rollShrineCard(world.seedNumber, poi, use);
-  if (card) discardMirror++;
-  return card;
-}
 /**
  * The player stood on each of these hexes, in order. Returns the POI
  * discoveries of the last one (the events its readout ends with).
@@ -229,9 +208,8 @@ const walked = (hexes) => {
   let found = [];
   for (const h of hexes) {
     const seen = mem.observe(h, SIGHT_RADIUS).newly;
-    const card = cardFoundAt(h, true); // the pipeline: card find, then discoveries
-    found = [...card, ...discoverIn({ world: curWorld, player: { position: h } }, seen)];
-    mem.markWalked(h); // walked ground (G01): routes are planned by stride, cheaper there
+    found = discoverIn({ world: curWorld, player: { position: h } }, seen);
+    mem.markWalked(h); // walked ground (G01): routes are planned by stamina, cheaper there
   }
   return found;
 };
@@ -244,7 +222,7 @@ function discoversAlong(world, path) {
 /** POI discoveries a single step to `h` would make (for expected readouts), without walking it. */
 function peekDiscoveries(world, h) {
   const copy = restoreMapMemory(mem.serialize(), R).memory;
-  return [...cardFoundAt(h, false), ...discoverIn({ world, player: { position: h } }, copy.observe(h, SIGHT_RADIUS).newly)];
+  return discoverIn({ world, player: { position: h } }, copy.observe(h, SIGHT_RADIUS).newly);
 }
 
 const terrainOf = (world, h) => { const t = world.tileAt(h); return t ? TERRAIN[t.terrain] : null; };
@@ -258,29 +236,27 @@ const noteOf = (world, h) => G.nodeNote(nodeOf(world, h)) + P.poiNote(poiOf(worl
 const hereText = (world, pos) => `${describeSelection(pos, terrainOf(world, pos), world.sanctuary)} · you are here${noteOf(world, pos)}`;
 
 /**
- * The page's pool and hand as its hand bar shows them (G04), read before an
- * expected readout is worked out: route previews end with the stride
- * readout, which depends on them. The flows here never play cards, so the
- * pool is one plain portion (the seeded save's) or empty. verifyStride
- * checks the hand bar itself against a full mirror game.
+ * The page's stamina as its stamina bar shows it, read before an expected
+ * readout is worked out: route previews end with the stamina readout, which
+ * depends on it. verifyStamina checks the bar itself against a full mirror game.
  */
-let pageDeck = { pool: 0, hand: [] };
-async function syncDeck() {
-  pageDeck = await ev(`({ pool: Number(document.getElementById('stride-pool').textContent.match(/^Stride (\\d+)/)?.[1]), hand: [...document.querySelectorAll('#hand button')].map(b => b.dataset.card) })`);
+let pageStamina = 0;
+async function syncStamina() {
+  pageStamina = Number(await ev(`document.getElementById('stamina-meter').getAttribute('aria-valuenow')`));
 }
-/** The stride readout for `path` (strideText.describeRouteStride), from the mirrors and the page's pool. */
+/** The stamina readout for `path` (strideText.describeRouteStamina), from the mirrors and the page's stamina. */
 function routeTextOf(world, path) {
-  const portions = pageDeck.pool > 0 ? [{ stride: pageDeck.pool, effect: null }] : [];
-  const { stride, shortfall } = routeStride({ world, isWalked: (x) => mem.isWalked(x), portions }, path);
-  return ST.describeRouteStride({ stride, pool: pageDeck.pool, shortfall, ...cardsToCover(shortfall, pageDeck.hand) });
+  const stamina = routeStamina({ world, isWalked: (x) => mem.isWalked(x) }, path);
+  const shortfall = Math.max(0, stamina - pageStamina);
+  return ST.describeRouteStamina({ stamina, available: pageStamina, shortfall, covered: shortfall === 0 });
 }
-/** expectTap, with the page's pool and hand read first. */
+/** expectTap, with the page's stamina read first. */
 async function expectTapNow(world, pos, h, preview = null) {
-  await syncDeck();
+  await syncStamina();
   return expectTap(world, pos, h, preview);
 }
 
-/** The readout the page should show after an idle tap on `h` (mirrors main.js applyTapAction); call syncDeck first. */
+/** The readout the page should show after an idle tap on `h` (mirrors main.js applyTapAction); call syncStamina first. */
 function expectTap(world, pos, h, preview = null) {
   const enemyAt = (x) => idleEnemyAt(world, x);
   const { action } = decideTap(world, { position: pos, preview, travelling: null, knows, nodeAt: liveNodeOf(world), enemyAt, stepCost: routeOpts(world).stepCost }, h);
@@ -309,7 +285,7 @@ async function playerState() {
 }
 
 async function hudBoxes() {
-  return ev(`[...document.querySelectorAll('button, #selection-readout, #player-status, #clock-status, #inventory-status, .hud-bottom')].map(b => { const r = b.getBoundingClientRect(); /* Gather buttons can appear above the readout later: reserve room for a row (on short screens they share the hand's line, G03, so only its width). */ const shared = innerHeight <= 500 && document.querySelector('#hand button'); const g = b.classList.contains('hud-bottom') ? { x: 160, y: shared ? 0 : 56 } : { x: 0, y: 0 }; return [r.left - 24 - g.x, r.top - 24 - g.y, r.right + 24 + g.x, r.bottom + 24]; })`);
+  return ev(`[...document.querySelectorAll('button, #selection-readout, #player-status, #clock-status, #inventory-status, .hud-bottom')].map(b => { const r = b.getBoundingClientRect(); /* Gather buttons can appear above the readout later: reserve room for a row (on short screens they share the stamina bar's line, so only its width). */ const shared = innerHeight <= 500 && !!document.getElementById('stamina-bar'); const g = b.classList.contains('hud-bottom') ? { x: 160, y: shared ? 0 : 56 } : { x: 0, y: 0 }; return [r.left - 24 - g.x, r.top - 24 - g.y, r.right + 24 + g.x, r.bottom + 24]; })`);
 }
 
 const initialCamera = (world, w, h) =>
@@ -398,7 +374,7 @@ async function verifyMovement(world, w, h, isTouch) {
   const tapHex = async (hh) => { const p = screenOf(hh); await tap(p.x, p.y, isTouch); };
   const recentre = async () => { await clickEl('#recenter'); cam = C.centerOnHex(cam, (await playerState()).pos); };
   /** A deterministic reachable destination on screen, a few steps away. */
-  // Landscape phones (README decision 13) leave little map between the hand
+  // Landscape phones (README decision 13) leave little map between the stamina
   // bar and the top HUD: if nothing fits the usual margin, targets may sit nearer the edges.
   const pickTarget = (from, avoid = []) => pickWithin(from, avoid, 0.25) ?? (h <= 500 ? pickWithin(from, avoid, 0.15) : null);
   const pickWithin = (from, avoid, f) => {
@@ -444,13 +420,13 @@ async function verifyMovement(world, w, h, isTouch) {
   let target = pickTarget(st.pos);
   if (!target) { fail('no route target on screen'); return; }
   await tapHex(target.hex);
-  await syncDeck();
+  await syncStamina();
   check((await readout()) === T.describePreview(labelOf(world, target.hex), target.path.length, routeTextOf(world, target.path)) + noteOf(world, target.hex), `first tap previews: "${await readout()}"`);
   check((await playerState()).turn === base, 'preview costs no turn');
   await shot(`${tag}-route-preview`);
   await tapHex(target.hex);
   let run = await watchTravel(st.pos);
-  const arriveEvents = walked(target.path); // a card found on the last hex (G06)
+  const arriveEvents = walked(target.path);
   check(samePath(run.seen, [st.pos, ...target.path]), `travel walks the planned path hex by hex (${run.seen.length - 1} of ${target.path.length} positions observed)`);
   check(contiguous(run.seen), 'every observed move is to a neighbour (no teleport)');
   check(run.readout === K.withEvents(T.describeArrived(labelOf(world, target.hex), target.path.length) + noteOf(world, target.hex), arriveEvents) && run.turn === base + target.path.length, `arrives: "${run.readout}", turn ${run.turn} (one per hex)`);
@@ -610,14 +586,14 @@ async function verifyMovement(world, w, h, isTouch) {
 }
 
 /**
- * Stride (G03), from the real, empty pool of a new game: the stride line and
- * the hand's buttons match a Node mirror; stepping within the sanctuary's
- * ward is free; a step beyond it is refused with no turn; playing a card
- * takes no turn and fills the pool; the step then spends its stride; and a
- * route longer than the pool stops when stride runs out, keeping the rest
- * of the route (one tap tries it again).
+ * Daily stamina, from the real BASE_STAMINA day of a new game: the stamina
+ * bar matches a Node mirror and fits each viewport; stepping within the
+ * sanctuary's ward is free; a step beyond it spends stamina. Then, low on
+ * stamina: a long route previews its shortfall, travel stops when stamina
+ * runs out (keeping the rest of the route), a step it cannot pay for is
+ * refused with no turn, and after a camp one tap walks on.
  */
-async function verifyStride(world, w, h, isTouch) {
+async function verifyStamina(world, w, h, isTouch) {
   await load(`${s.appUrl}?seed=${world.seed}`);
   let cam = initialCamera(world, w, h);
   const hud = await hudBoxes();
@@ -631,52 +607,48 @@ async function verifyStride(world, w, h, isTouch) {
   const seen = (x) => (mg.memory.isVisible(x) ? mg.enemies.at(x) : null);
   const note = (x) => G.nodeNote(mg.memory.isKnown(x) ? nodeState(mg, x) : null) + P.poiNote(mg.memory.isKnown(x) ? poiState(mg, x) : null)
     + (seen(x) ? E.enemyNote(seen(x), enemyIntent(mg, seen(x))) : '');
-  // The hand bar (G04) as the page shows it, and as the mirror says it should.
-  const barShown = () => ev(`(() => { const t = (id) => document.getElementById(id).textContent; const pr = document.getElementById('stride-prompt'), pb = document.getElementById('stride-prompt-play'); return {
-    pool: t('stride-pool'), poolLabel: document.getElementById('stride-pool').getAttribute('aria-label'), counts: t('deck-counts'), home: t('home-estimate'),
-    hand: [...document.querySelectorAll('#hand button')].map(b => ({ card: b.dataset.card, index: Number(b.dataset.cardIndex), label: b.getAttribute('aria-label'), unplayable: b.getAttribute('aria-disabled') === 'true', disabled: b.disabled, suggested: b.hasAttribute('data-suggested') })),
-    prompt: pr.hidden ? null : { text: t('stride-prompt-text'), button: pb.hidden ? null : pb.textContent },
+  /** Would walking `path` from the mirror's memory sight a POI (and so be interrupted)? */
+  const sightsPoi = (path) => { const copy = restoreMapMemory(mg.memory.serialize(), R).memory; return path.some((x) => copy.observe(x, SIGHT_RADIUS).newly.some((n) => world.poiAt(n))); };
+  // The stamina bar as the page shows it, and as the mirror says it should.
+  const barShown = () => ev(`(() => { const t = (id) => document.getElementById(id).textContent, m = document.getElementById('stamina-meter'), f = document.getElementById('fatigue-status'), pr = document.getElementById('stamina-prompt'); return {
+    text: t('stamina-text'), label: m.getAttribute('aria-valuetext'), now: m.getAttribute('aria-valuenow'), max: m.getAttribute('aria-valuemax'),
+    fatigue: f.hidden ? null : f.textContent, home: t('home-estimate'), homeShort: document.getElementById('home-estimate').hasAttribute('data-short'),
+    prompt: pr.hidden ? null : [t('stamina-prompt-text'), t('nightfall-camp')],
   }; })()`);
-  /** `promptCost`: the next step's price while the short-on-stride prompt stands. */
-  const barWant = (promptCost = null) => {
-    const hand = mg.deck.hand();
-    const sug = promptCost === null ? -1 : suggestCard(hand, promptCost - mg.deck.pool());
-    const p = promptCost === null ? null : ST.stridePrompt(promptCost, mg.deck.pool(), hand, sug);
+  const barWant = () => {
+    const x = mg.expedition;
+    const home = homeEstimate(mg);
+    const np = CAMP.nightPrompt();
     return {
-      pool: ST.describePool(mg.deck), poolLabel: ST.describePoolLabel(mg.deck), counts: ST.describeCounts(mg.deck), home: ST.describeHome(homeEstimate(mg)),
-      hand: ST.handButtons(hand, sug).map((b) => ({ card: b.card, index: b.index, label: b.label, unplayable: !b.playable, disabled: false, suggested: b.suggested })),
-      prompt: p && { text: p.text, button: p.button ? p.button.text : null },
+      text: ST.describeStamina(x.stamina, x.dayStamina), label: ST.describeStaminaLabel(x.stamina, x.dayStamina), now: String(x.stamina), max: String(x.dayStamina),
+      fatigue: ST.describeFatigue(x.fatigue) || null, home: ST.describeHome(home), homeShort: home.status === 'ok' && !home.covered,
+      prompt: checkNightfall(mg).night ? [np.text, np.button.text] : null,
     };
   };
-  const agrees = async (label, promptCost = null) => {
-    const got = { ...(await barShown()), st: await playerState() };
-    const want = barWant(promptCost);
-    const ok = JSON.stringify({ ...got, st: undefined }) === JSON.stringify(want)
-      && hexEquals(got.st.pos, mg.player.position) && got.st.turn === mg.clock.turn;
-    if (!ok) fail(`${label}: page ${JSON.stringify(got)} want ${JSON.stringify({ ...want, pos: mg.player.position, turn: mg.clock.turn })}`);
+  const agrees = async (label) => {
+    const got = await barShown();
+    const st = await playerState();
+    const want = barWant();
+    const ok = JSON.stringify(got) === JSON.stringify(want) && hexEquals(st.pos, mg.player.position) && st.turn === mg.clock.turn;
+    if (!ok) fail(`${label}: page ${JSON.stringify({ ...got, st })} want ${JSON.stringify({ ...want, pos: mg.player.position, turn: mg.clock.turn })}`);
     return ok;
   };
-  const poolText = () => text('stride-pool');
+  const staminaText = () => text('stamina-text');
 
   check((await readout()) === T.MOVE_HINT, 'a new world shows the movement hint');
-  check(await agrees('a new expedition'), `the hand bar matches the deck: "${await poolText()}" · "${await text('deck-counts')}" · "${await text('home-estimate')}" ${JSON.stringify((await barShown()).hand.map((b) => b.card))}`);
-  // Layout (README decision 13): on desktop and portrait phone the bar fits,
-  // its cards are touch-sized and the map's middle (where you stand) is
-  // clear; on landscape phone every card can still be reached.
-  const bar = await ev(`(() => { const b = document.getElementById('hand-bar').getBoundingClientRect(), hb = document.querySelector('.hud-bottom').getBoundingClientRect(), cs = [...document.querySelectorAll('#hand button')], box = document.getElementById('hand').getBoundingClientRect(); return {
-    inside: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, top: hb.top, cardsOk: cs.length > 0 && cs.every(c => { const r = c.getBoundingClientRect(); return r.height >= 44 && r.width >= 44; }),
-    allShown: cs.every(c => { const r = c.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1; }), scrolls: document.getElementById('hand').scrollWidth > document.getElementById('hand').clientWidth + 1,
-    sw: document.scrollingElement.scrollWidth }; })()`);
+  check(mg.expedition.stamina === BASE_STAMINA && (await agrees('a new expedition')),
+    `the stamina bar matches the mirror: "${await staminaText()}" · "${await text('home-estimate')}"`);
+  // Layout (README decision 13): the bar fits, and on desktop and portrait
+  // phone the map's middle (where you stand) is clear.
+  const bar = await ev(`(() => { const b = document.getElementById('stamina-bar').getBoundingClientRect(), hb = document.querySelector('.hud-bottom').getBoundingClientRect(), m = document.getElementById('stamina-meter').getBoundingClientRect(); return {
+    inside: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, top: hb.top, meter: m.width > 0 && m.height > 0, sw: document.scrollingElement.scrollWidth }; })()`);
   const short = h <= 500;
   /** The bottom stack covers none of the view controls (every viewport: they must stay usable). */
-  const clearOfControls = () => ev(`(() => { const bs = [...document.querySelectorAll('#hand-bar, #selection-readout')].map(e => e.getBoundingClientRect()); return [...document.querySelectorAll('.hud-zoom button, .hud-info button')].every(c => { const r = c.getBoundingClientRect(); return bs.every(b => r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom); }); })()`);
-  check(await clearOfControls(), 'the hand bar covers none of the view controls');
-  check(bar.inside && bar.cardsOk && bar.sw <= w && (short ? bar.allShown || bar.scrolls : bar.allShown && bar.top > h / 2 + 40),
-    `the hand bar fits${short ? ' (landscape phone: cards reachable)' : ', its cards are touch-sized and the map centre is clear'} ${JSON.stringify(bar)}`);
-  await shot(`stride-hand-${w}x${h}`);
-  // Keyboard: the cards take focus.
-  const focusable = await ev(`(() => { const b = document.querySelector('#hand button'); b.focus(); const ok = document.activeElement === b; b.blur(); return ok; })()`);
-  check(focusable, 'a card takes keyboard focus');
+  const clearOfControls = () => ev(`(() => { const bs = [...document.querySelectorAll('#stamina-bar, #selection-readout')].map(e => e.getBoundingClientRect()); return [...document.querySelectorAll('.hud-zoom button, .hud-info button')].every(c => { const r = c.getBoundingClientRect(); return bs.every(b => r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom); }); })()`);
+  check(await clearOfControls(), 'the stamina bar covers none of the view controls');
+  check(bar.inside && bar.meter && bar.sw <= w && (short || bar.top > h / 2 + 40),
+    `the stamina bar fits${short ? '' : ' and the map centre is clear'} ${JSON.stringify(bar)}`);
+  await shot(`stamina-bar-${w}x${h}`);
 
   // Within the ward steps are free; the first hex beyond it is not.
   const home = world.sanctuary;
@@ -687,96 +659,98 @@ async function verifyStride(world, w, h, isTouch) {
   if (!pair) { fail('no quiet ward hex with a hex beyond it on screen'); return; }
   await tapHex(pair.a);
   let res = turns.perform(mg, { type: 'move', to: pair.a });
-  check(res.ok && res.stride === 0 && (await readout()) === K.withEvents(T.describeStepped(labelOf(world, pair.a)) + note(pair.a), res.events) && (await agrees('in the ward')),
+  check(res.ok && res.stamina === 0 && (await readout()) === K.withEvents(T.describeStepped(labelOf(world, pair.a)) + note(pair.a), res.events) && (await agrees('in the ward')),
     `a step on sanctuary ground is free: "${await readout()}"`);
-  walked([pair.a]);
   await recentre();
-  await tapHex(pair.b);
-  const refused = turns.perform(mg, { type: 'move', to: pair.b });
-  check(!refused.ok && refused.reason === 'noStride' && (await readout()) === ST.describeNoStride(labelOf(world, pair.b), refused.cost, 0) && (await agrees('refused')),
-    `a step beyond the ward with an empty pool is refused, no turn: "${await readout()}"`);
-
-  // Play a card: no turn, the pool fills, the hand shrinks.
-  // A plain card (Walk or Trek), so no card effect changes the price.
-  const index = mg.deck.hand().findIndex((id) => id === 'walk' || id === 'trek');
-  if (index < 0) { fail(`no Walk or Trek in the opening hand ${JSON.stringify(mg.deck.hand())}`); return; }
-  await clickEl(`#hand button[data-card-index="${index}"]`);
-  res = turns.perform(mg, { type: 'playCard', index });
-  check(res.ok && res.cost === 0 && (await readout()) === K.describeEvents(res.events) && (await agrees('played')),
-    `playing a card takes no turn: "${await readout()}" · "${await poolText()}"`);
   await tapHex(pair.b);
   res = turns.perform(mg, { type: 'move', to: pair.b });
-  check(res.ok && res.stride === refused.cost && (await readout()) === K.withEvents(T.describeStepped(labelOf(world, pair.b)) + note(pair.b), res.events) && (await agrees('paid')),
-    `now the step is paid: ${res.stride} stride, one turn; Home updated: "${await poolText()}" · "${await text('home-estimate')}"`);
-  walked([pair.b]);
-  await shot(`stride-paid-${w}x${h}`);
+  check(res.ok && res.stamina > 0 && (await readout()) === K.withEvents(T.describeStepped(labelOf(world, pair.b)) + note(pair.b), res.events) && (await agrees('paid')),
+    `a step beyond the ward spends ${res.stamina} stamina, one turn; Home updated: "${await staminaText()}" · "${await text('home-estimate')}"`);
+  await shot(`stamina-paid-${w}x${h}`);
 
-  // A route longer than the pool: the preview gives its stride and cards,
-  // and travel stops when stride runs out.
+  // Late in the day: the same game, saved with little stamina left, and continued.
+  giveStamina(mg, 6);
+  await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
   await recentre();
+  check((await agrees('low on stamina')), `continued low on stamina: "${await staminaText()}"`);
+
+  // A route longer than today's stamina previews its shortfall, and travel stops when stamina runs out.
   const pos = mg.player.position;
   const opts = { knows: mg.memory.isKnown, avoid: (x) => !!seen(x), stepCost: planningCost(mg) };
   const far = mg.memory.knownHexes()
     .filter((x) => hexDistance(x, pos) >= 3 && tappable(x) && !world.poiAt(x))
     .map((x) => ({ x, r: planRoute(world, pos, x, opts) }))
-    .filter(({ r }) => r.status === 'ok' && r.path.length <= 10 && r.cost >= mg.deck.pool() + 4 && quietPath(world, r.path) && !discoversAlong(world, r.path))
+    .filter(({ r }) => r.status === 'ok' && r.path.length <= 10 && routeEstimate(mg, r.path).shortfall >= 4 && quietPath(world, r.path) && !sightsPoi(r.path))
     .sort((p, q) => p.r.path.length - q.r.path.length)[0];
-  if (!far) { fail('no quiet mapped route longer than the pool on screen'); return; }
+  if (!far) { fail('no quiet mapped route longer than today\'s stamina on screen'); return; }
   await tapHex(far.x);
   const est = routeEstimate(mg, far.r.path);
-  check((await readout()) === T.describePreview(labelOf(world, far.x), far.r.path.length, ST.describeRouteStride(est)) + note(far.x) && est.shortfall > 0,
-    `a long route previews its stride and cards: "${await readout()}"`);
+  check((await readout()) === T.describePreview(labelOf(world, far.x), far.r.path.length, ST.describeRouteStamina(est)) + note(far.x) && est.shortfall > 0,
+    `a long route previews its stamina and shortfall: "${await readout()}"`);
   await tapHex(far.x);
   const run = await watchTravel(pos);
   let last = null;
-  for (const x of run.seen.slice(1)) { last = turns.perform(mg, { type: 'move', to: x }); walked([x]); }
+  for (const x of run.seen.slice(1)) last = turns.perform(mg, { type: 'move', to: x });
   const done = run.seen.length - 1;
   const stop = done < far.r.path.length ? turns.perform(mg, { type: 'move', to: far.r.path[done] }) : null;
-  check(!!stop && stop.reason === 'noStride' && (!last || last.ok)
-    && run.readout === ST.describeNeedStride(labelOf(world, far.x), done, far.r.path.length, stop.cost, stop.pool) && (await agrees('out of stride', stop?.cost ?? null)),
-    `travel stops when stride runs out, and the bar suggests a card: "${run.readout}" · "${(await barShown()).prompt?.button}"`);
-  await shot(`stride-out-${w}x${h}`);
+  const night = checkNightfall(mg).night;
+  // If no action is affordable, night falls and the camp screen opens by itself: close it (Not yet).
+  check((await isOpen('camp-dialog')) === night, `the camp screen opens by itself only at nightfall (night: ${night})`);
+  if (night) await pressEscape();
+  check(!!stop && stop.reason === 'noStamina' && (!last || last.ok)
+    && run.readout === ST.describeOutOfStamina(labelOf(world, far.x), done, far.r.path.length, stop.cost, stop.stamina) && (await agrees('out of stamina')),
+    `travel stops when stamina runs out: "${run.readout}" · "${await staminaText()}"`);
+  await shot(`stamina-out-${w}x${h}`);
   if (!stop) return;
-  // The prompt sits inside the screen, its button touch-sized.
-  const pr = await ev(`(() => { const r = document.getElementById('stride-prompt-play').getBoundingClientRect(); return r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`);
-  check(pr && (await clearOfControls()), 'the prompt button is on screen and touch-sized, and covers no view control');
+  check(await clearOfControls(), 'the stamina bar still covers no view control');
+
   // The rest of the route is still planned: one tap tries it again (and stops at once).
   await recentre();
   await tapHex(far.x);
   const again = await watchTravel(mg.player.position);
-  check(again.seen.length === 1 && again.readout === ST.describeNeedStride(labelOf(world, far.x), 0, far.r.path.length - done, stop.cost, stop.pool) && (await agrees('still short', stop.cost)),
+  check(again.seen.length === 1 && again.readout === ST.describeOutOfStamina(labelOf(world, far.x), 0, far.r.path.length - done, stop.cost, stop.stamina) && (await agrees('still short')),
     `the rest of the route stays: "${again.readout}"`);
 
-  // One tap on the prompt plays the suggested card and travel goes on.
-  const sug = suggestCard(mg.deck.hand(), stop.cost - mg.deck.pool());
-  const turnBefore = mg.clock.turn;
-  await clickEl('#stride-prompt-play');
-  res = turns.perform(mg, { type: 'playCard', index: sug });
+  // A single step stamina cannot pay for is refused: no turn, nothing spent.
+  const next = far.r.path[done];
+  if (tappable(next)) {
+    await tapHex(next);
+    check((await readout()) === ST.describeNoStamina(labelOf(world, next), stop.cost, stop.stamina) && (await agrees('refused')),
+      `a step stamina cannot pay for is refused, no turn: "${await readout()}"`);
+  }
+
+  // Make camp (from the Camp button beside the clock), and the next day the route goes on.
+  await clickEl('#camp-button');
+  await clickEl('#camp-confirm');
+  res = turns.perform(mg, { type: 'camp' });
+  check(res.ok && (await readout()) === CAMP.describeDawnReport(res.events) && (await agrees('dawn')),
+    `camping refills stamina for a new day: "${await readout()}" · "${await staminaText()}"`);
+  await recentre();
+  const rest = planRoute(world, mg.player.position, far.x, { ...opts, stepCost: planningCost(mg) });
+  await tapHex(far.x);
+  if ((await readout()).startsWith('Route')) await tapHex(far.x); // the dawn cleared the preview: the first tap previews again
   const resumed = await watchTravel(mg.player.position);
-  const rest = far.r.path.slice(done);
   let r2 = null;
   let steps = 0;
-  for (const x of rest) {
+  for (const x of rest.path) {
     r2 = turns.perform(mg, { type: 'move', to: x });
     if (!r2.ok) break;
-    walked([x]);
     steps++;
   }
-  const arrived = steps === rest.length;
+  const arrived = steps === rest.path.length;
   const wantText = arrived
-    ? K.withEvents(T.describeArrived(labelOf(world, far.x), rest.length) + note(far.x), r2.events)
-    : ST.describeNeedStride(labelOf(world, far.x), steps, rest.length, r2.cost, r2.pool);
-  check(res.ok && resumed.seen.length - 1 === steps && steps > 0 && mg.clock.turn === turnBefore + steps && resumed.readout === wantText
-    && (await agrees('resumed', arrived ? null : r2.cost)),
-    `the prompt plays the suggested card and travel resumes: ${steps} of ${rest.length} steps · "${resumed.readout}"`);
-  await shot(`stride-resumed-${w}x${h}`);
+    ? K.withEvents(T.describeArrived(labelOf(world, far.x), rest.path.length) + note(far.x), r2.events)
+    : ST.describeOutOfStamina(labelOf(world, far.x), steps, rest.path.length, r2.cost, r2.stamina);
+  check(resumed.seen.length - 1 === steps && steps > 0 && resumed.readout === wantText && (await agrees('resumed')),
+    `after camp the route goes on: ${steps} of ${rest.path.length} steps · "${resumed.readout}"`);
+  await shot(`stamina-resumed-${w}x${h}`);
 }
 
 /**
  * Nightfall and camp (G05): a full day → camp → dawn cycle. The mirror game
- * spends a day beyond the ward (steps, every card played, the pool emptied),
- * and the page loads it: night has fallen. Then camp with the keyboard (or a
- * tap on touch screens), check the dawn, reload mid-day, and camp early.
+ * spends a day beyond the ward (steps, then the rest of its stamina), and the
+ * page loads it: night has fallen. Then camp with the keyboard (or a tap on
+ * touch screens), check the dawn, reload mid-day, and camp early.
  */
 async function verifyCamp(world, w, h, isTouch) {
   const mg = createGame(world);
@@ -789,10 +763,8 @@ async function verifyCamp(world, w, h, isTouch) {
     .flatMap(([a, b]) => hexNeighbors(b).filter((c) => hexDistance(c, home) === 3 && ok(c) && hexNeighbors(c).every((x) => quiet(world, x))).map((c) => [a, b, c]))[0];
   if (!path) { fail('no quiet hex beyond the ward for a camp'); return; }
   check(turns.perform(mg, { type: 'move', to: path[0] }).ok, 'mirror: a free step in the ward');
-  while (mg.deck.hand().length) turns.perform(mg, { type: 'playCard', index: 0 });
   check(turns.perform(mg, { type: 'move', to: path[1] }).ok && turns.perform(mg, { type: 'move', to: path[2] }).ok, 'mirror: two paid steps beyond it');
-  mg.deck.spend(mg.deck.pool());
-  while (mg.deck.useFreeGather());
+  mg.expedition.stamina = 0; // the rest of the day spent
   if (!checkNightfall(mg).night) { fail('the mirror day did not end in nightfall'); return; }
   await load(`${s.appUrl}?seed=${world.seed}`, { game: mg });
 
@@ -804,8 +776,9 @@ async function verifyCamp(world, w, h, isTouch) {
     return { open: true, title: v.title, intro: v.intro, rows: v.rows.map((x) => [x.key, x.value]), rest: v.rest.text, restOn: v.rest.enabled, note: v.rest.note };
   };
   const dayAgrees = async (label) => {
-    const got = await ev(`({ clock: document.getElementById('clock-status').textContent, hand: [...document.querySelectorAll('#hand button')].map(b => b.dataset.card), counts: document.getElementById('deck-counts').textContent, pool: document.getElementById('stride-pool').textContent })`);
-    const want = { clock: K.describeClock(dayClockOf(mg), mg.clock.turn), hand: mg.deck.hand(), counts: ST.describeCounts(mg.deck), pool: ST.describePool(mg.deck) };
+    const got = await ev(`({ clock: document.getElementById('clock-status').textContent, stamina: document.getElementById('stamina-text').textContent, fatigue: document.getElementById('fatigue-status').hidden ? null : document.getElementById('fatigue-status').textContent })`);
+    const x = mg.expedition;
+    const want = { clock: K.describeClock(dayClockOf(mg), mg.clock.turn), stamina: ST.describeStamina(x.stamina, x.dayStamina), fatigue: ST.describeFatigue(x.fatigue) || null };
     const ok = JSON.stringify(got) === JSON.stringify(want);
     if (!ok) fail(`${label}: page ${JSON.stringify(got)} want ${JSON.stringify(want)}`);
     return ok;
@@ -818,16 +791,18 @@ async function verifyCamp(world, w, h, isTouch) {
   const short = h <= 500;
   check(box.inside && box.sw <= w && box.focus === 'camp-confirm' && (short || box.touch), `the camp screen fits${short ? '' : ', its buttons are touch-sized'} and Make camp has focus ${JSON.stringify(box)}`);
   await shot(`camp-night-${w}x${h}`);
-  // Not yet (Escape) closes it, no turn; the hand bar says night has fallen.
+  // Not yet (Escape) closes it, no turn; the stamina bar says night has fallen.
   const turn0 = mg.clock.turn;
   await pressEscape();
-  const bar = await ev(`({ open: document.getElementById('camp-dialog').open, prompt: document.getElementById('stride-prompt').hidden ? null : [document.getElementById('stride-prompt-text').textContent, document.getElementById('stride-prompt-play').textContent], night: document.getElementById('camp-button').hasAttribute('data-night') })`);
+  const bar = await ev(`({ open: document.getElementById('camp-dialog').open, prompt: document.getElementById('stamina-prompt').hidden ? null : [document.getElementById('stamina-prompt-text').textContent, document.getElementById('nightfall-camp').textContent], night: document.getElementById('camp-button').hasAttribute('data-night') })`);
   const np = CAMP.nightPrompt();
   check(!bar.open && bar.night && JSON.stringify(bar.prompt) === JSON.stringify([np.text, np.button.text]) && (await playerState()).turn === turn0,
     `Not yet closes it without a turn; the bar offers camp: ${JSON.stringify(bar)}`);
+  const pr = await ev(`(() => { const r = document.getElementById('nightfall-camp').getBoundingClientRect(); return r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`);
+  check(pr, 'the bar\'s Make camp button is on screen and touch-sized');
   await clickEl('#wait-button');
   check((await readout()) === CAMP.describeWaitRefused('nightfall') && (await playerState()).turn === turn0, `waiting is refused at nightfall: "${await readout()}"`);
-  await clickEl('#stride-prompt-play');
+  await clickEl('#nightfall-camp');
   check(await isOpen('camp-dialog'), 'the bar\'s Make camp reopens the camp screen');
 
   // Make camp: with the keyboard on a desktop, a tap on touch screens.
@@ -839,15 +814,15 @@ async function verifyCamp(world, w, h, isTouch) {
   }
   let res = turns.perform(mg, { type: 'camp' });
   check(res.ok && !(await isOpen('camp-dialog')) && (await readout()) === CAMP.describeDawnReport(res.events) && (await dayAgrees('dawn')),
-    `${isTouch ? 'a tap' : 'Enter'} makes camp; the dawn report and a new hand: "${await readout()}"`);
+    `${isTouch ? 'a tap' : 'Enter'} makes camp; the dawn report and the new day's stamina: "${await readout()}"`);
   await shot(`camp-dawn-${w}x${h}`);
 
-  // A reload mid-day resumes the same day.
-  await clickEl('#hand button');
-  turns.perform(mg, { type: 'playCard', index: 0 });
+  // A reload mid-day resumes the same day (after a Wait: one turn, no stamina).
+  await clickEl('#wait-button');
+  turns.perform(mg, { type: 'wait' });
   await load(`${s.appUrl}?seed=${world.seed}`, { keepSave: true });
   await clickEl('#start-continue');
-  check(!(await isOpen('camp-dialog')) && (await dayAgrees('reloaded')), `a reload mid-day resumes the same hand and clock: "${await text('clock-status')}"`);
+  check(!(await isOpen('camp-dialog')) && (await dayAgrees('reloaded')), `a reload mid-day resumes the same stamina and clock: "${await text('clock-status')}"`);
 
   // Camp early from the Camp button.
   await clickEl('#camp-button');
@@ -1055,10 +1030,9 @@ async function verifyPois(world, w, h, isTouch) {
   const turn0 = st.turn;
   await clickEl(`#context-actions button[data-index="${btn.index}"]`);
   chg.recordPoiUse(at, 1);
-  const { card: _card, ...found } = rollFind(world.seedNumber, poi, 0) ?? {};
+  const found = rollFind(world.seedNumber, poi, 0) ?? {};
   for (const [id, n] of Object.entries(found)) addItem(inv, id, n);
-  const card = placeCard(world, poi, 0);
-  const used = { type: 'interacted', at, poi: poi.type, name: poi.name, use: 1, left: poi.uses - 1, found, ...(card ? { card } : {}) };
+  const used = { type: 'interacted', at, poi: poi.type, name: poi.name, use: 1, left: poi.uses - 1, found };
   st = await playerState();
   check(st.turn === turn0 + 1 && hexEquals(st.pos, at) && (await readout()) === K.describeEvents([used]),
     `using it takes one turn and has an outcome: "${await readout()}" (turn ${st.turn})`);
@@ -1074,7 +1048,7 @@ async function verifyPois(world, w, h, isTouch) {
     const away = hexNeighbors(at).find((n) => world.isWalkable(n) && tappable(n) && !world.poiAt(n));
     await tapHex(away);
     walked([away]);
-    await recentre(); // the step may have brought the view along (G04: the camera follows clear of the hand bar)
+    await recentre(); // the step may have brought the view along (the camera follows clear of the stamina bar)
     await tapHex(at);
     const backFound = walked([at]);
     check((await readout()) === K.withEvents(T.describeStepped(labelOf(world, at)) + noteOf(world, at), backFound) && poiOf(world, at).left === 0,
@@ -1141,8 +1115,7 @@ async function verifyPois(world, w, h, isTouch) {
   await clickEl(`#context-actions button[data-index="${sbtn.index}"]`);
   chg.recordPoiUse(sat, 1);
   const { newly } = mem.reveal(sat, POI_REVEAL(shrine));
-  const sCard = placeCard(sw, shrine, 0);
-  const sEvents = [{ type: 'interacted', at: sat, poi: 'shrine', name: shrine.name, use: 1, left: 0, revealed: newly.length, ...(sCard ? { card: sCard } : {}) },
+  const sEvents = [{ type: 'interacted', at: sat, poi: 'shrine', name: shrine.name, use: 1, left: 0, revealed: newly.length },
     ...discoverIn({ world: sw, player: { position: sat } }, newly)];
   check((await readout()) === K.describeEvents(sEvents) && (await playerState()).turn === st.turn + 1 && mem.knownCount > known0,
     `reading the shrine maps the land around it: "${await readout()}"`);
@@ -1172,7 +1145,7 @@ async function verifyEnemies(world, w, h, isTouch) {
   const tapHex = async (hh) => { const p = screenOf(hh); await tap(p.x, p.y, isTouch); };
   const recentre = async () => { await clickEl('#recenter'); cam = C.centerOnHex(cam, (await playerState()).pos); };
   const mg = createGame(world);
-  mg.deck.addStride(PLENTY); // as the page's seeded save
+  giveStamina(mg, PLENTY); // as the page's seeded save
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const seen = (x) => (mg.memory.isVisible(x) ? mg.enemies.at(x) : null);
   const note = (x) => G.nodeNote(mg.memory.isKnown(x) ? nodeState(mg, x) : null) + P.poiNote(mg.memory.isKnown(x) ? poiState(mg, x) : null)
@@ -1344,7 +1317,7 @@ async function verifyEnemies(world, w, h, isTouch) {
 /** A battle under way beside the nearest wolf in `world` (mirror game and its turns), at `health` if given. */
 function battleMirror(world, health = null) {
   const mg = createGame(world);
-  mg.deck.addStride(PLENTY);
+  giveStamina(mg, PLENTY); // as the page's seeded save
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const wolf = mg.enemies.list.filter((e) => e.type === 'wolf').sort((a, b) => hexDistance(a.home, world.sanctuary) - hexDistance(b.home, world.sanctuary))[0];
   const spot = hexNeighbors(wolf.position).find((x) => world.isWalkable(x) && !mg.enemies.at(x) && hexDistance(x, world.sanctuary) >= 3);
@@ -1606,7 +1579,7 @@ async function verifyReturn(world, w, h, isTouch) {
   let cam = initialCamera(world, w, h);
   const tapHex = async (hh) => { const p = hexToScreen(C.cameraToView(cam, w, h), hh); await tap(p.x, p.y, isTouch); };
   const mg = createGame(world);
-  mg.deck.addStride(PLENTY);
+  giveStamina(mg, PLENTY); // as the page's seeded save
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const home = world.sanctuary;
   /** One step by tapping a neighbour, recentred first so it is clear of the HUD. */
@@ -1661,7 +1634,7 @@ async function verifyReturn(world, w, h, isTouch) {
 async function verifyPack(world, w, h, isTouch) {
   await load(`${s.appUrl}?seed=${world.seed}`, { stride: PLENTY });
   const mg = createGame(world);
-  mg.deck.addStride(PLENTY);
+  giveStamina(mg, PLENTY); // as the page's seeded save
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const statsWant = () => { const v = inventoryView(mg).stats; return `${CT.describeHealth(v.health, v.maxHealth)} · ${IT.describeStats(v)}`; };
   const rows = () => ev(`[...document.querySelectorAll('#pack-slots .pack-row__name, #pack-list .pack-row__name')].map(e => e.textContent)`);
@@ -2075,8 +2048,8 @@ try {
     console.log('  -- movement');
     await verifyMovement(world, w, h, mobile);
 
-    console.log('  -- stride');
-    await verifyStride(world, w, h, mobile);
+    console.log('  -- stamina');
+    await verifyStamina(world, w, h, mobile);
 
     console.log('  -- nightfall and camp');
     await verifyCamp(world, w, h, mobile);

@@ -9,10 +9,6 @@ import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
 import { SLOTS } from '../data/items.js';
 import { UPGRADES } from '../data/upgrades.js';
 import { describeBundle, itemNoun } from './itemText.js';
-import { MOVEMENT_CARD_IDS, cardDef } from '../data/movementCards.js';
-
-/** "2 Wade, 1 Scout" (movement cards found, G06), or "". */
-export const describeCards = (cards) => MOVEMENT_CARD_IDS.filter((id) => cards?.[id] > 0).map((id) => `${cards[id]} ${cardDef(id).name}`).join(', ');
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -105,7 +101,6 @@ export function reportRows(r) {
     { key: 'places', label: 'Places', value: `${r.places} discovered · ${r.explored} explored` },
     { key: 'gathered', label: 'Gathered', value: describeBundle(r.gathered) || 'nothing' },
     { key: 'found', label: 'Found', value: describeBundle(r.found) || 'nothing' },
-    ...('foundCards' in r ? [{ key: 'cards', label: 'Cards found', value: describeCards(r.foundCards) || 'none' }] : []),
     { key: 'enemies', label: 'Enemies defeated', value: describeDefeated(r.defeated) || 'none' },
     ...('battlesWon' in r ? [{ key: 'battles', label: 'Battles', value: describeBattles(r.battlesWon, r.battlesFled ?? 0) }] : []),
     { key: 'ended', label: 'Ended', value: r.outcome === 'defeated' ? `fell to ${causeName(r.cause) ?? 'the wilds'}` : 'returned safely' },

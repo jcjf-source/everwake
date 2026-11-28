@@ -66,7 +66,7 @@ function setHand(game, cards) {
 }
 /** Everything a refused action must leave alone. */
 const snapshot = (game) => JSON.stringify({
-  turn: game.clock.turn, player: game.player, log: game.log.length, pool: game.deck.pool(),
+  turn: game.clock.turn, player: game.player, log: game.log.length, stamina: game.expedition.stamina,
   enemies: game.enemies.list.map((e) => [e.position, e.health, e.mode]), battle: game.battle?.serialize() ?? null,
 });
 
@@ -171,7 +171,7 @@ test('during a battle only battle actions are accepted; refusals cost nothing', 
   game.battle = restoreBattle(data, world.seedNumber >>> 0).battle;
   const world_ = [
     { type: 'move', to: hex(5, 3) }, { type: 'wait' }, { type: 'gather', at: hex(6, 2) }, { type: 'use', item: 'herbs' },
-    { type: 'equip', item: 'huntingKnife' }, { type: 'camp' }, { type: 'playCard', index: 0 }, { type: 'return' },
+    { type: 'equip', item: 'huntingKnife' }, { type: 'camp' }, { type: 'return' },
   ];
   for (const action of world_) {
     const before = snapshot(game);
@@ -207,15 +207,14 @@ test('battle actions without a battle are refused', () => {
   }
 });
 
-test('battle turns are one turn each, cost no stride, and the world map holds still', () => {
+test('battle turns are one turn each, cost no stamina, and the world map holds still', () => {
   const { game, turns } = setup();
   giveStride(game);
   place(game, hex(6, 3));
   const wolf = foe(game, 'wolf', hex(7, 3));
   const other = foe(game, 'boar', hex(15, 3)); // hunting, far: it would close in on the map
   wait(turns, game);
-  const pool = game.deck.pool();
-  const hand = game.deck.hand();
+  const stamina = game.expedition.stamina;
   const otherAt = { ...other.position };
   const tally = game.expedition.tally.steps;
   for (let i = 0; i < 3 && game.battle; i++) {
@@ -223,11 +222,10 @@ test('battle turns are one turn each, cost no stride, and the world map holds st
     const a = game.battle.options().find((o) => o.type === 'step') ?? game.battle.options()[0];
     const r = battleAct(turns, game, a);
     assert.ok(r.ok, r.reason);
-    assert.deepEqual([r.cost, r.stride, game.clock.turn], [1, 0, turn + 1], 'one turn, no stride');
+    assert.deepEqual([r.cost, r.stamina, game.clock.turn], [1, 0, turn + 1], 'one turn, no stamina');
     assert.ok(!types(r).some((t) => t.startsWith('enemy')), 'no world reaction ran');
   }
-  assert.equal(game.deck.pool(), pool);
-  assert.deepEqual(game.deck.hand(), hand, 'the movement hand is untouched');
+  assert.equal(game.expedition.stamina, stamina);
   assert.deepEqual(other.position, otherAt, 'world enemies do not move during a battle');
   assert.ok(hexEquals(game.player.position, hex(6, 3)), 'you stay on the world hex where it started');
   assert.equal(game.expedition.tally.steps, tally, 'battle steps are not world steps');

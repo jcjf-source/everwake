@@ -1,5 +1,7 @@
 # Task G04 — Hand bar and route preview
 
+> **Superseded** (2026-11-28): the stamina bar replaced the hand bar. The Home estimate and route readouts remain, priced in stamina. See `docs/EXPEDITION_REWORK.md` §1. Kept as history.
+
 ## Objective
 Show the hand, the stride pool and the deck at all times, let the player choose which card to play, and show route costs in stride and cards. See `EXPEDITION_DECK.md` §1 ("always shown") and §2.2.
 

@@ -9,23 +9,18 @@
  *    nothing is left ("searched");
  *  - `uses` [min, max]: how many interactions it holds (each one turn);
  *  - `effect`: 'finds' (each use yields one roll of `finds`, weighted) or
- *    'reveal' (the shrine: maps the land within `revealRadius` of it);
- *  - `cardFind` (optional, G06): `{ chance, card }`, a movement card a
- *    reveal may also give (seeded per use; world/poiPlacement.js rollShrineCard).
- * Since G06 find tables hold rare movement cards too (`{ card: id }`):
- * Scout in ruins, Second Wind in chests; a shrine may give a Scout.
+ *    'reveal' (the shrine: maps the land within `revealRadius` of it).
  * Find tables list `[weight, { item: count }]` (data/items.js ids); every
  * entry is non-empty, so each use has a real outcome. Besides materials and
  * herbs, ruins, chests, camps and caves can hold potions and old gear.
  */
 import { freezeLootTable, validateLootTable } from './items.js';
-import { cardDef } from './movementCards.js';
 
 const defs = [
   {
     id: 'ruins', name: 'Ruins', verb: 'Search', done: 'searched', uses: [2, 3], effect: 'finds',
     names: ['Fallen watchtower', 'Broken chapel', 'Sunken hall', 'Toppled colonnade', 'Old waystation'],
-    finds: [[3, { stone: 3 }], [2, { stone: 2, herbs: 1 }], [2, { herbs: 2 }], [2, { wood: 2, stone: 1 }], [1, { healingPotion: 1, stone: 1 }], [1, { ringMail: 1 }], [1, { shortSword: 1 }], [1, { card: 'scout' }]],
+    finds: [[3, { stone: 3 }], [2, { stone: 2, herbs: 1 }], [2, { herbs: 2 }], [2, { wood: 2, stone: 1 }], [1, { healingPotion: 1, stone: 1 }], [1, { ringMail: 1 }], [1, { shortSword: 1 }]],
   },
   {
     id: 'camp', name: 'Abandoned camp', verb: 'Search', done: 'searched', uses: [1, 1], effect: 'finds',
@@ -35,11 +30,10 @@ const defs = [
   {
     id: 'chest', name: 'Chest', verb: 'Open', done: 'opened', uses: [1, 1], effect: 'finds',
     names: ['Half-buried chest', 'Mossy strongbox', "Traveller's cache"],
-    finds: [[2, { healingPotion: 2 }], [2, { healingPotion: 1, herbs: 2 }], [2, { rations: 3, herbs: 2 }], [1, { shortSword: 1 }], [1, { ringMail: 1 }], [1, { card: 'secondWind' }]],
+    finds: [[2, { healingPotion: 2 }], [2, { healingPotion: 1, herbs: 2 }], [2, { rations: 3, herbs: 2 }], [1, { shortSword: 1 }], [1, { ringMail: 1 }]],
   },
   {
     id: 'shrine', name: 'Shrine', verb: 'Read', done: 'read', uses: [1, 1], effect: 'reveal', revealRadius: 7,
-    cardFind: { chance: 0.25, card: 'scout' },
     names: ['Moss-grown shrine', 'Wayshrine', 'Weathered stele', 'Carved waystone'],
   },
   {
@@ -52,7 +46,6 @@ const defs = [
 for (const d of defs) {
   Object.freeze(d.uses);
   Object.freeze(d.names);
-  if (d.cardFind) Object.freeze(d.cardFind);
   if (d.finds) freezeLootTable(d.finds);
   Object.freeze(d);
 }
@@ -75,10 +68,6 @@ export function validatePoiType(d) {
     problems.push(...validateLootTable(d.finds, `${d.id} finds`));
   } else if (d.effect === 'reveal') {
     if (!Number.isInteger(d.revealRadius) || d.revealRadius < 1) problems.push(`${d.id}: revealRadius must be an integer >= 1`);
-    if (d.cardFind !== undefined) {
-      const c = d.cardFind;
-      if (!c || !(c.chance > 0 && c.chance <= 1) || !cardDef(c.card)?.playable) problems.push(`${d.id}: cardFind must be { chance in (0, 1], card }`);
-    }
   } else {
     problems.push(`${d.id}: unknown effect ${d.effect}`);
   }

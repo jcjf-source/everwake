@@ -35,7 +35,7 @@ import {
   checkUse, useItem, checkEquip, equipItem, checkUnequip, unequipSlot,
 } from '../systems/items.js';
 import { checkReturn, returnHome } from '../systems/expedition.js';
-import { checkStride, checkPlayCard, playCard } from '../systems/stride.js';
+import { checkStamina } from '../systems/stride.js';
 import { checkCamp, makeCamp, checkNightfall } from '../systems/night.js';
 
 /** @typedef {{ q: number, r: number }} Hex */
@@ -147,20 +147,10 @@ export const ACTIONS = Object.freeze({
     apply: (game, action) => ({ events: applyBattleAction(game, action) }),
   }),
   /**
-   * Play the movement card at `index` in the hand: `{ type: 'playCard', index }`
-   * (systems/stride.js). Costs no stride and is not a turn: it changes the
-   * deck only, so enemies do not react.
-   */
-  playCard: Object.freeze({
-    cost: 0,
-    validate: (game, action) => checkPlayCard(game, action.index),
-    apply: (game, action) => ({ events: playCard(game, action.index) }),
-  }),
-  /**
-   * Make camp where you stand and run the night (G05, systems/night.js):
+   * Make camp where you stand and run the night (systems/night.js):
    * `{ type: 'camp', rest?: boolean }`. Allowed at any time on an
-   * expedition; at nightfall it is the only way on. One turn, no stride.
-   * Rest costs food and a card at dawn, and takes a Weary card out.
+   * expedition; at nightfall it is the only way on. One turn, no stamina.
+   * Rest costs food and clears fatigue.
    */
   camp: Object.freeze({
     cost: 1,
@@ -169,7 +159,7 @@ export const ACTIONS = Object.freeze({
   }),
   /**
    * Stay put and let a turn pass: `{ type: 'wait' }`. Refused at nightfall
-   * (`nightfall`, G05): when nothing is left to pay for, you make camp.
+   * (`nightfall`): when not enough stamina is left for any action, make camp.
    */
   wait: Object.freeze({
     cost: 1,
@@ -180,10 +170,10 @@ export const ACTIONS = Object.freeze({
 
 /**
  * Validate an action without changing anything: its own checks, then
- * whether the stride pool can pay for it.
- * @returns {{ ok: true, def: object, stride: number }
- *   | { ok: false, reason: string, cost?: number, pool?: number }}
- *   `stride`: what it will cost; on `noStride`, `cost` and `pool` say how short it is.
+ * whether daily stamina can pay for it.
+ * @returns {{ ok: true, def: object, stamina: number }
+ *   | { ok: false, reason: string, cost?: number, stamina?: number }}
+ *   `stamina`: what it will cost; on `noStamina`, `cost` and `stamina` say how short it is.
  */
 export function validateAction(game, action) {
   if (!action || typeof action !== 'object') return { ok: false, reason: 'badAction' };
@@ -196,7 +186,7 @@ export function validateAction(game, action) {
   if (game.battle && !def.battle) return { ok: false, reason: 'inBattle' };
   const v = def.validate(game, action);
   if (!v.ok) return { ok: false, reason: v.reason };
-  const s = checkStride(game, action);
-  if (!s.ok) return { ok: false, reason: s.reason, cost: s.cost, pool: s.pool };
-  return { ok: true, def, stride: s.cost };
+  const s = checkStamina(game, action);
+  if (!s.ok) return { ok: false, reason: s.reason, cost: s.cost, stamina: s.stamina };
+  return { ok: true, def, stamina: s.cost };
 }
