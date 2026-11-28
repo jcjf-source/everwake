@@ -328,19 +328,3 @@ test('idle time never advances the game', async () => {
 
 // ---------------------------------------------------------------- text
 
-test('expedition line and Wake event text', () => {
-  assert.equal(clockText.describeClock({ number: 1, status: 'active' }, 0), 'Expedition 1 · turn 0');
-  assert.equal(clockText.describeClock({ number: 3, status: 'active' }, 47), 'Expedition 3 · turn 47');
-  assert.equal(clockText.describeClock({ number: 3, status: 'ended' }, 47), 'At the sanctuary · turn 47');
-  assert.equal(clockText.describeEvent({ type: 'wake', amount: 3, wake: 10, source: 'site' }), '+3 Wake from the site');
-  assert.equal(clockText.describeEvent({ type: 'wake', amount: 1, wake: 10, source: 'gather' }), '+1 Wake from gathering');
-  assert.equal(clockText.describeEvent({ type: 'wake', amount: 4, wake: 10, source: 'battle' }), '+4 Wake from the fight');
-  assert.equal(clockText.describeEvent({ type: 'wake', amount: -3, wake: 7, source: 'event' }), '−3 Wake');
-  assert.match(clockText.describeEvent({ type: 'wakeBand', band: 'breaking', name: 'Breaking', index: 4, wake: 100 }), /^The Wake breaks: .*every step now costs health/);
-  assert.equal(clockText.describeEvent({ type: 'wakeHurt', damage: 2, health: 9, maxHealth: 24, wake: 104 }), 'The land bites: −2 health (9/24)');
-  assert.equal(clockText.withEvents('You wait a turn', []), 'You wait a turn');
-  assert.equal(
-    clockText.withEvents('You step', [{ type: 'wakeBand', band: 'surging', name: 'Surging', index: 3, wake: 75 }]),
-    'You step · The Wake surges: everything out here strikes harder',
-  );
-});

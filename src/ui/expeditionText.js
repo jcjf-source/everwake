@@ -64,13 +64,12 @@ export function describeExpeditionEvent(e) {
 /** The report dialog's title. */
 export const reportTitle = (r) => (r.outcome === 'defeated' ? `Expedition ${r.number} · fallen` : `Expedition ${r.number} · returned`);
 
-/** How long an expedition lasted: days from G05 to W06 (nights + 1), turns before and since. */
-const span = (r) => ('nights' in r && !('peakWake' in r) ? plural(r.nights + 1, 'day', 'days') : plural(r.turns, 'turn', 'turns'));
+/** How long an expedition lasted, in turns. */
+const span = (r) => plural(r.turns, 'turn', 'turns');
 
-/** What brought the player down: "the wolf", "the Wake" (W06), "hunger" (G05–W05), or null. */
+/** What brought the player down: "the wolf", "the Wake", or null. */
 const causeName = (cause) => {
   if (!cause) return null;
-  if (cause === 'hunger') return 'hunger';
   if (cause === 'wake') return 'the Wake';
   return `the ${lower(ENEMY_TYPES[cause].name)}`;
 };
@@ -86,11 +85,10 @@ export function reportSummary(r) {
   return `You came back to the sanctuary after ${turns}. You keep your pack for the next expedition, along with your map, journal and insight.`;
 }
 
-/** "2 won, 1 fled" (battles, G08), or "none"; with `ambushes` (G14): "2 won, 1 fled · 1 night ambush". */
-export function describeBattles(won, fled, ambushes = 0) {
-  const ambushed = ambushes > 0 ? [plural(ambushes, 'night ambush', 'night ambushes')] : [];
-  if (won + fled === 0) return ['none', ...ambushed].join(' · ');
-  return [[won ? `${won} won` : '', fled ? `${fled} fled` : ''].filter(Boolean).join(', '), ...ambushed].join(' · ');
+/** "2 won, 1 fled" (battles, G08), or "none". */
+export function describeBattles(won, fled) {
+  if (won + fled === 0) return 'none';
+  return [won ? `${won} won` : '', fled ? `${fled} fled` : ''].filter(Boolean).join(', ');
 }
 
 /** Charges played per charged card (G14): "Fire Flask ×1, Whirlwind ×3" in card order, or "". */
@@ -117,24 +115,19 @@ export function reportRows(r) {
   const pack = describePack(r.pack) || 'nothing';
   return [
     { key: 'distance', label: 'Distance', value: `${plural(r.steps, 'step', 'steps')} · farthest ${plural(r.farthest, 'hex', 'hexes')} from the sanctuary` },
-    { key: 'time', label: 'Time', value: 'nights' in r
-      ? `${plural(r.nights + 1, 'day', 'days')}, ${plural(r.nights, 'night', 'nights')} camped · ${plural(r.turns, 'turn', 'turns')}`
-      : plural(r.turns, 'turn', 'turns') },
-    ...('peakWake' in r ? [{ key: 'wake', label: 'Peak Wake', value: `${r.peakWake} · ${bandAt(r.peakWake).name}` }] : []),
-    ...('stamina' in r ? [{ key: 'stamina', label: 'Stamina spent', value: String(r.stamina) }] : []),
+    { key: 'time', label: 'Time', value: plural(r.turns, 'turn', 'turns') },
+    { key: 'wake', label: 'Peak Wake', value: `${r.peakWake ?? 0} · ${bandAt(r.peakWake ?? 0).name}` },
     { key: 'mapped', label: 'Hexes mapped', value: String(r.mapped) },
     { key: 'places', label: 'Places', value: `${r.places} discovered · ${r.explored} explored` },
     { key: 'gathered', label: 'Gathered', value: describeBundle(r.gathered) || 'nothing' },
     { key: 'found', label: 'Found', value: describeBundle(r.found) || 'nothing' },
     { key: 'enemies', label: 'Enemies defeated', value: describeDefeated(r.defeated) || 'none' },
-    ...('battlesWon' in r ? [{ key: 'battles', label: 'Battles', value: describeBattles(r.battlesWon, r.battlesFled ?? 0, r.ambushes ?? 0) }] : []),
-    ...('deepest' in r ? [{ key: 'deepest', label: 'Deepest', value: `the ${TIERS[r.deepest].name}` }] : []),
-    ...('cardsFound' in r ? [
-      { key: 'crafted', label: 'Crafted before setting out', value: describeCardCounts(r.crafted) || 'none' },
-      { key: 'cards', label: 'Cards found', value: describeCardsRow(r.cardsFound, r.cardsLeft) },
-      { key: 'blueprints', label: 'Blueprints learned', value: describeBlueprintList(r.blueprints ?? []) || 'none' },
-    ] : []),
-    ...('cardsUsed' in r ? [{ key: 'used', label: 'Charged cards used', value: describeChargesUsed(r.cardsUsed) || 'none' }] : []),
+    { key: 'battles', label: 'Battles', value: describeBattles(r.battlesWon ?? 0, r.battlesFled ?? 0) },
+    { key: 'deepest', label: 'Deepest', value: `the ${TIERS[r.deepest ?? 0].name}` },
+    { key: 'crafted', label: 'Crafted before setting out', value: describeCardCounts(r.crafted) || 'none' },
+    { key: 'cards', label: 'Cards found', value: describeCardsRow(r.cardsFound, r.cardsLeft) },
+    { key: 'blueprints', label: 'Blueprints learned', value: describeBlueprintList(r.blueprints ?? []) || 'none' },
+    { key: 'used', label: 'Charged cards used', value: describeChargesUsed(r.cardsUsed) || 'none' },
     { key: 'ended', label: 'Ended', value: r.outcome === 'defeated' ? `fell to ${causeName(r.cause) ?? 'the wilds'}` : 'returned safely' },
     { key: 'pack', label: r.outcome === 'defeated' ? 'Lost' : 'Kept', value: pack },
   ];

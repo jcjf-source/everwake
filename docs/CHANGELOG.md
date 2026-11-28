@@ -5,6 +5,12 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Clean-up: less compatibility and testing while the game is early
+- **Saves:** only the current format (13) loads; an older save is refused with "start a new world". The migrations for formats 5–12 are gone, along with older versions of the map memory, world changes, enemy and battle save parts. Save checks now only stop a damaged save from crashing the game. Old report rows (days, nights, stamina, ambushes) are gone.
+- **Browser check:** `npm run check:browser` is now a smoke test (about 280 lines, down from about 2,500): layout, a step, Wait, a route, a reload, a ruins scene, a battle, the dialogs, Return and Set out, on four viewports. It checks that things happen, not exact text.
+- **Tests:** compatibility, corruption and fuzz tests for saves are gone, and the per-module text tests are replaced by `tests/text.test.js` (a few checks per module). 418 tests.
+- **Docs:** `TECHNICAL.md` drops the notes on removed systems (the movement deck, stamina, nights, threat).
+
 ### W06: The Wake
 - **One clock.** The Wake replaces stamina, fatigue, days and day parts, hunger, nights, camping and threat. It starts at 0 on every expedition and only rises: +1 per 4 move-cost onto new ground, +1 per 8 on walked ground (counted in eighths, so short hops add up), +3 for opening a site, +2 for a battle won, +4 for one fled, +1 per Gather. Nothing costs Wake on sanctuary ground, and nothing is ever refused for it. Waiting neither raises it nor lowers it.
 - **Bands.** Quiet (0–24) is the world as generated. Stirring (25): enemies notice you from 1 hex further. Restless (50): an extra beast appears beyond sight after each site (wolves in pairs), boars charge from further, and skeletons leave their ruins. Surging (75): enemies hit 1 harder. Breaking (100): finds from sites are doubled, and every step costs health (1 per 4 move-cost, 1 more per 10 Wake above 100). Health at 0 from the Wake is a defeat ("fell to the Wake"). Crossing a band is said in the readout and flashes the bar.

@@ -409,54 +409,6 @@ test('journal keeps only discoveries and POI uses, and round-trips', () => {
 
 // ---------------------------------------------------------------- text
 
-test('POI text: names, states, outcomes, bearings and buttons', () => {
-  assert.equal(P.poiName('ruins', 'Broken chapel'), 'Broken chapel (ruins)');
-  assert.equal(P.poiName('camp', 'Abandoned camp'), 'Abandoned camp', 'no repeated type');
-  const state = (type, uses, left, name = 'X') => ({ poi: { type, name, uses }, def: POI_TYPES[type], left });
-  assert.equal(P.describePoi(state('ruins', 3, 2, 'Sunken hall')), 'Sunken hall (ruins) · 2 searches left · Broken walls on the skyline.');
-  assert.equal(P.describePoi(state('ruins', 3, 1, 'Sunken hall')), 'Sunken hall (ruins) · 1 search left · Broken walls on the skyline.');
-  // W05: a site's hint is its event's, when it has one; a used camp shows its cold hearth; a chest has none.
-  assert.equal(P.describePoi({ ...state('ruins', 3, 3, 'Sunken hall'), event: 'ruinsCellarStair' }), 'Sunken hall (ruins) · 3 searches left · A stair goes down into the dark.');
-  assert.equal(P.describePoi(state('camp', 1, 0, 'Abandoned camp')), 'Abandoned camp · searched · A cold hearth.');
-  assert.equal(P.siteHint('chest'), null);
-  assert.equal(P.describeDiscovered({ poi: 'ruins', name: 'Sunken hall', at: hex(0, -8), from: hex(0, 0), sighted: true, event: 'ruinsSentry' }),
-    'Sighted Sunken hall (ruins) · 8 hexes north-west · Something stands very still in the gateway.');
-  assert.equal(P.describePoi(state('ruins', 3, 0, 'Sunken hall')), 'Sunken hall (ruins) · searched');
-  assert.equal(P.describePoi(state('chest', 1, 1, 'Mossy strongbox')), 'Mossy strongbox (chest) · not yet opened');
-  assert.equal(P.describePoi(state('chest', 1, 0, 'Mossy strongbox')), 'Mossy strongbox (chest) · opened');
-  assert.equal(P.describePoi(state('shrine', 1, 0, 'Wayshrine')), 'Wayshrine (shrine) · read');
-  assert.equal(P.poiNote(null), '');
-
-  // Bearings: each of the six directions, by screen sector.
-  const names = ['east', 'north-east', 'north-west', 'west', 'south-west', 'south-east'];
-  [[2, 0], [2, -2], [0, -2], [-2, 0], [-2, 2], [0, 2]].forEach(([q, r], i) => {
-    assert.equal(P.bearing(hex(0, 0), hex(q, r)), `2 hexes ${names[i]}`);
-  });
-  assert.equal(P.bearing(hex(0, 0), hex(1, 0)), '1 hex east');
-  assert.equal(P.bearing(hex(4, 4), hex(4, 4)), 'here');
-
-  assert.equal(P.describeFound({ herbs: 1, stone: 3 }), '3 stone, 1 herbs', 'fixed resource order');
-  const searched = { type: 'interacted', at: hex(3, 0), poi: 'ruins', name: 'Broken chapel', use: 1, left: 2, found: { stone: 3 } };
-  assert.equal(P.describeInteracted(searched), 'Searched Broken chapel (ruins): found 3 stone · 2 searches left');
-  assert.equal(P.describeInteracted({ ...searched, poi: 'chest', name: 'Mossy strongbox', left: 0, found: { food: 3, herbs: 2 } }),
-    'Opened Mossy strongbox (chest): found 2 herbs, 3 food');
-  assert.equal(P.describeInteracted({ type: 'interacted', at: hex(0, 1), poi: 'shrine', name: 'Wayshrine', use: 1, left: 0, revealed: 0 }),
-    'Read Wayshrine (shrine): the land around is already on your map');
-  assert.equal(P.describeInteractRefused('spent', 'Forest · q 1, r 0'), 'Forest · q 1, r 0 · nothing more to find here');
-
-  const btn = P.interactButton({ ...state('chest', 1, 1, 'Mossy strongbox'), direction: 1 });
-  assert.deepEqual(btn, { text: 'Open chest', where: '↗', label: 'Open Mossy strongbox to the north-east (not yet opened)' });
-  assert.equal(P.interactButton({ ...state('ruins', 2, 2, 'Sunken hall'), direction: null }).where, 'here');
-
-  assert.equal(P.journalWhen(13), 'Turn 13');
-  assert.equal(P.journalText({ turn: 3, type: 'discovered', at: hex(3, -2), poi: 'cave', name: 'Dark hollow', from: hex(0, 0) }),
-    'Discovered Dark hollow (cave) at q 3, r −2');
-  assert.equal(P.describeJournalSummary([]), 'Nothing recorded yet. Explore to discover places.');
-  assert.equal(P.describeJournalSummary([
-    { type: 'discovered', at: hex(1, 0) }, { type: 'discovered', at: hex(3, 0) }, { type: 'interacted', at: hex(3, 0) }, { type: 'interacted', at: hex(3, 0) },
-  ]), '2 places discovered · 1 explored');
-});
-
 test('every type has a button verb and readable states for each use count', () => {
   for (const id of POI_TYPE_IDS) {
     const def = POI_TYPES[id];

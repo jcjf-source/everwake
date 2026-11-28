@@ -290,26 +290,3 @@ test('walkable node hexes keep normal movement taps', () => {
 
 // ---------------------------------------------------------------- text
 
-test('gather text', () => {
-  const { game } = setup();
-  const s = nodeState(game, hex(1, 0));
-  assert.equal(G.describeNode(s), 'Deadfall (wood) · 2 gathers left');
-  assert.equal(G.nodeNote(s), ' · Deadfall (wood) · 2 gathers left');
-  assert.equal(G.nodeNote(null), '');
-  assert.equal(G.describeNode({ ...s, left: 1 }), 'Deadfall (wood) · 1 gather left');
-  assert.equal(G.describeNode({ ...s, left: 0 }), 'Deadfall (wood) · picked clean');
-  assert.equal(G.describeGathered({ amount: 2, resource: 'wood', left: 0 }, NODE_KINDS.deadfall), 'Gathered 2 wood from deadfall · deadfall is spent');
-  assert.equal(G.describeGatherRefused('tooFar', 'Forest · q 2, r 0'), 'Forest · q 2, r 0 · too far to gather: stand on it or next to it');
-  assert.equal(G.describeGatherRefused('depleted', 'X'), 'X · picked clean, nothing left to gather');
-  assert.equal(G.describeInReach('Mountains · q 1, r 1', nodeState(game, hex(1, 1))), 'Mountains · q 1, r 1 · Loose stone (stone) · 3 gathers left · in reach: tap Gather');
-  assert.equal(G.describeApproach('Deep water · q 5, r 0', nodeState(game, hex(5, 0)), 4, '6 stride, no card needed (you have 9 stride + 5 cards)'),
-    'Route next to Deep water · q 5, r 0 · Fish shoal (food) · 2 gathers left · 4 steps · 6 stride, no card needed (you have 9 stride + 5 cards) · tap it again to travel');
-  assert.equal(G.describeNodeBlocked('Deep water · q 6, r 1', nodeState(game, hex(6, 1))),
-    'Deep water · q 6, r 1 · Fish shoal (food) · 2 gathers left · blocked: no route to a hex next to it');
-  assert.deepEqual(G.gatherButton({ ...s, direction: null }), { text: 'Gather wood', where: 'here', label: 'Gather wood from deadfall here (2 gathers left)' });
-  assert.deepEqual(G.gatherButton({ ...nodeState(game, hex(1, 1)), direction: 5 }),
-    { text: 'Gather stone', where: '↘', label: 'Gather stone from loose stone to the south-east (3 gathers left)' });
-  const inv = createInventory();
-  addItem(inv, 'herbs', 3);
-  assert.equal(G.describeInventory(inv), 'Wood 0 · Stone 0 · Herbs 3 · Food 0');
-});

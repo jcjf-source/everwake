@@ -290,10 +290,9 @@ const samePack = (a, b) => {
  * on the player's hex, with the player's health and stats, the pack's
  * consumables, the pouch's cards (G11: the same cards in the same order,
  * with no more charges than the pouch holds), and enemies that are alive in the world as the same type,
- * with the strength they have now (G09/G10; `strength: false` skips that
- * for a battle saved before enemies carried their own stats).
+ * with the strength they have now (G10 tiers, W06 bands).
  */
-export function battleFitProblem(battle, game, { strength = true } = {}) {
+export function battleFitProblem(battle, game) {
   if (game.expedition?.status !== 'active') return 'a battle is saved between expeditions';
   if (battle.outcome() !== null) return 'the saved battle is already over';
   if (!hexEquals(battle.origin(), game.player.position)) return 'the battle is not where the player stands';
@@ -313,7 +312,7 @@ export function battleFitProblem(battle, game, { strength = true } = {}) {
     const foe = game.enemies.list.find((x) => x.id === e.id);
     if (!foe || foe.type !== e.type || foe.health <= 0) return `battle enemy ${e.id} is not alive in this world`;
     if (!hexEquals(foe.home, e.home)) return `battle enemy ${e.id} has the wrong home`;
-    if (strength && (e.maxHealth !== foe.maxHealth || e.attack !== enemyAttackOf(game, foe) || e.charge !== chargeOf(game, foe))) {
+    if ((e.maxHealth !== foe.maxHealth || e.attack !== enemyAttackOf(game, foe) || e.charge !== chargeOf(game, foe))) {
       return `battle enemy ${e.id} has the wrong strength`;
     }
   }

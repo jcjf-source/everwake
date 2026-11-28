@@ -112,15 +112,14 @@ function checkEvents(list) {
 
 /**
  * Validate and rebuild saved world changes. Never throws, never half-applies.
- * Version 1 (Task 07, gathers only) is refused since G14: no save that still loads holds it.
- * Version 2 (before W03) loads with no site events.
+ * Only the current version loads (no compatibility while the game is early).
  * @returns {{ ok: true, changes: ReturnType<typeof createWorldChanges> } | { ok: false, error: string }}
  */
 export function restoreWorldChanges(data) {
   if (!data || typeof data !== 'object') return { ok: false, error: 'world changes save is not an object' };
-  if (data.version !== WORLD_CHANGES_VERSION && data.version !== 2) return { ok: false, error: `unsupported world changes version ${data.version}` };
+  if (data.version !== WORLD_CHANGES_VERSION) return { ok: false, error: `unsupported world changes version ${data.version}` };
   const pois = data.pois;
-  const events = data.version >= 3 ? data.events : [];
+  const events = data.events;
   const problem = checkCounts(data.gathered, 'gathered') ?? checkCounts(pois, 'pois') ?? checkEvents(events);
   if (problem) return { ok: false, error: problem };
   const changes = createWorldChanges();

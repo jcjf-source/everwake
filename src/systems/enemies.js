@@ -194,16 +194,16 @@ const ENEMY_MODES = Object.freeze(['idle', 'hunting', 'returning']);
  * `spawns` (which give each enemy its type and home). Every spawn must be
  * listed exactly once; living enemies must stand on distinct walkable map
  * hexes outside the sanctuary ward, with no more than their maximum health
- * (their home tier's, G10). Transient enemies (version 2) need ids no spawn
+ * (their home tier's, G10). Transient enemies need ids no spawn
  * uses, a known type and a home on walkable ground outside the ward. Never
  * throws, never half-applies.
  * @returns {{ ok: true, enemies: ReturnType<typeof createEnemies> } | { ok: false, error: string }}
  */
 export function restoreEnemies(data, spawns, world) {
   if (!data || typeof data !== 'object') return { ok: false, error: 'enemies save is not an object' };
-  if (data.version !== ENEMIES_VERSION && data.version !== 1) return { ok: false, error: `unsupported enemies version ${data.version}` };
+  if (data.version !== ENEMIES_VERSION) return { ok: false, error: `unsupported enemies version ${data.version}` };
   if (!Array.isArray(data.list)) return { ok: false, error: 'enemies must be a list' };
-  const extra = data.version === 1 ? [] : data.transient;
+  const extra = data.transient;
   if (!Array.isArray(extra)) return { ok: false, error: 'transient enemies must be a list' };
   const byId = new Map(spawns.map((s) => [s.id, s]));
   const states = new Map();

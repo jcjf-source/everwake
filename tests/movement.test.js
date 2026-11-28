@@ -187,19 +187,3 @@ test('decideTap: while travelling, a tap stops; other hexes then retarget', () =
   assert.equal(far.action.kind, 'preview', 'retarget needs a confirming tap like any route');
 });
 
-test('movement readout text', () => {
-  const sanctuary = hex(0, 0);
-  const forest = text.placeLabel(hex(3, -2), TERRAIN.forest, sanctuary);
-  assert.equal(forest, 'Forest · q 3, r −2');
-  assert.equal(text.placeLabel(hex(0, 0), TERRAIN.grassland, sanctuary), 'Sanctuary · q 0, r 0');
-  assert.equal(text.describePreview(forest, 5, '9 stamina (you have 18)'), 'Route to Forest · q 3, r −2 · 5 steps · 9 stamina (you have 18) · tap it again to travel');
-  assert.equal(text.describePreview(forest, 1, '2 stamina (you have 6)'), 'Route to Forest · q 3, r −2 · 1 step · 2 stamina (you have 6) · tap it again to travel');
-  assert.equal(text.describeTravelling(forest, 2, 5), 'Travelling to Forest · q 3, r −2 · step 2 of 5 · tap to stop');
-  assert.equal(text.describeArrived(forest, 5), 'Arrived at Forest · q 3, r −2 · 5 steps');
-  assert.equal(text.describeStopped(forest, 2, 5), 'Stopped after 2 of 5 steps · tap Forest · q 3, r −2 again to continue');
-  assert.equal(text.describeBlocked(hex(1, 1), 1), 'Route blocked at q 1, r 1 · stopped after 1 step');
-  assert.match(text.describeImpassable('Mountains · q 1, r 1'), /impassable/);
-  assert.match(text.describeUnreachable('Grassland · q 9, r 0'), /no route/);
-  assert.equal(text.describePlayer({ position: hex(-1, 4) }), 'You · q −1, r 4');
-  assert.equal(text.describeInterrupted(forest, 2, 5), 'Interrupted after 2 of 5 steps · tap Forest · q 3, r −2 again to continue');
-});

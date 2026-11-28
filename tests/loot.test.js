@@ -294,7 +294,7 @@ test('blueprints survive a defeat and a return; the report lists cards and bluep
 
 // ---------------------------------------------------------------- saves
 
-test('saves keep blueprints and the card tally; older saves get the defaults; bad lists are refused', () => {
+test('saves keep blueprints and the card tally', () => {
   const { game, turns } = setup();
   besides(game, teaching);
   interact(turns, game, teaching);
@@ -308,31 +308,4 @@ test('saves keep blueprints and the card tally; older saves get the defaults; ba
   assert.deepEqual(back.game.expedition.tally.cardsFound, game.expedition.tally.cardsFound);
   assert.deepEqual(back.game.expedition.tally.blueprints, game.expedition.tally.blueprints);
   assert.deepEqual(back.game.journal.entries, game.journal.entries);
-
-  const rejects = (mutate, re) => {
-    const d = JSON.parse(JSON.stringify(data));
-    mutate(d);
-    const r = restoreGame(d, opts);
-    assert.equal(r.ok, false, String(re));
-    assert.match(r.error, re);
-  };
-  rejects((d) => { d.progress.blueprints.push('herbalSurge'); }, /listed twice/);
-  rejects((d) => { d.progress.blueprints.push('slash'); }, /unknown blueprint slash/);
-  rejects((d) => { delete d.progress.blueprints; }, /blueprints must be a list/);
-  rejects((d) => { d.expedition.tally.cardsFound = { brace: 1 }; }, /cardsFound names unknown brace/);
-  rejects((d) => { d.expedition.tally.cardsLeft = { fireFlask: 0 }; }, /cardsLeft fireFlask/);
-  rejects((d) => { delete d.expedition.tally.blueprints; }, /blueprints must be a list/);
-
-  // A format 8 save (before G12) knows the starting blueprints, with an empty card tally.
-  const old = JSON.parse(JSON.stringify(serializeGame(setup().game, { savedAt: 'x' })));
-  old.version = 8;
-  delete old.progress.blueprints;
-  delete old.progress.prepared;
-  for (const k of ['cardsFound', 'cardsLeft', 'crafted', 'blueprints']) delete old.expedition.tally[k];
-  const o = restoreGame(old, opts);
-  assert.equal(o.ok, true, o.error);
-  assert.deepEqual(o.game.progress.blueprints, ['herbalSurge', 'piercingThrust']);
-  assert.deepEqual(o.game.progress.prepared, {});
-  assert.deepEqual(o.game.expedition.tally.cardsFound, {});
-  assert.deepEqual(o.game.expedition.tally.blueprints, []);
 });

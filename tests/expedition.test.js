@@ -370,39 +370,3 @@ test('the Return button appears only on sanctuary ground once the expedition has
   assert.deepEqual(contextOptions(game, { travelling: true }), []);
 });
 
-test('expedition text: events, refusals, the report and the upgrade rows', () => {
-  assert.equal(describeEvent({ type: 'returned', number: 2 }), 'You return to the sanctuary · expedition 2 ends');
-  assert.equal(describeEvent({ type: 'setOut', number: 3, maxHealth: 28, sight: 5 }),
-    'Expedition 3 sets out from the sanctuary · health 28 · sight 5');
-  assert.equal(X.describeReturnRefused('notAtSanctuary'), 'You can only end an expedition on sanctuary ground');
-  const report = {
-    number: 1, outcome: 'defeated', cause: 'wolf', startTurn: 0, endTurn: 30, turns: 30, steps: 1, farthest: 9, mapped: 140,
-    gathered: { wood: 2 }, found: {}, defeated: { wolf: 2, boar: 1 }, places: 2, explored: 1,
-    insight: insightFor({ mapped: 140, places: 2, explored: 1, defeated: { wolf: 2, boar: 1 } }),
-    pack: { items: { wood: 2 }, equipped: { weapon: 'huntingKnife', armor: null } },
-  };
-  assert.equal(X.reportTitle(report), 'Expedition 1 · fallen');
-  assert.match(X.reportSummary(report), /^The wolf brought you down after 30 turns\. .*everything you carried and wore is lost/);
-  const rows = Object.fromEntries(X.reportRows(report).map((r) => [r.key, r]));
-  assert.equal(rows.distance.value, '1 step · farthest 9 hexes from the sanctuary');
-  assert.equal(rows.time.value, '30 turns', 'W06: no days or day parts');
-  assert.equal(rows.enemies.value, '2 wolves, 1 boar');
-  assert.equal(rows.found.value, 'nothing');
-  assert.equal(rows.pack.label, 'Lost');
-  assert.equal(rows.pack.value, 'hunting knife (worn), 2 wood');
-  assert.equal(X.describeInsight(report.insight), `+${report.insight.total} insight · mapping 28, places 10, explored 2, enemies 9`);
-  const back = { ...report, outcome: 'returned', cause: null };
-  assert.equal(X.reportTitle(back), 'Expedition 1 · returned');
-  assert.equal(Object.fromEntries(X.reportRows(back).map((r) => [r.key, r])).pack.label, 'Kept');
-  const { game } = withUpgrades({ survivor: 1 });
-  game.progress.insight = 10;
-  game.expedition.status = 'ended';
-  const rowsU = Object.fromEntries(upgradeView(game).map((u) => [u.id, X.upgradeRow(u)]));
-  assert.equal(rowsU.survivor.detail, 'Now +4 maximum health · next: +8 maximum health');
-  assert.equal(rowsU.survivor.button, 'Learn · 50');
-  assert.equal(rowsU.survivor.note, 'need 50');
-  assert.equal(rowsU.pathfinder.detail, 'Not learned · next: enemies notice you 1 hex closer');
-  assert.equal(X.describeUpgraded({ id: 'survivor', level: 2, cost: 50, insight: 3 }),
-    'Survivor level 2: +8 maximum health, from your next expedition · 3 insight left');
-  assert.equal(X.describeBuyRefused('tooCostly', 50), 'Not enough insight: it costs 50');
-});

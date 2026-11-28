@@ -743,7 +743,7 @@ function restoreChecked(data, seedNumber) {
   const fail = (error) => ({ ok: false, error });
   if (!Number.isInteger(seedNumber) || seedNumber < 0 || seedNumber > 0xffffffff) return fail('battle restore needs the world seed number');
   if (!data || typeof data !== 'object' || Array.isArray(data)) return fail('battle save is not an object');
-  if (![1, 2, 3, BATTLE_SAVE_VERSION].includes(data.version)) return fail(`unsupported battle save version ${data.version}`);
+  if (data.version !== BATTLE_SAVE_VERSION) return fail(`unsupported battle save version ${data.version}`);
   if (!isHex(data.origin)) return fail('battle origin must be a hex');
   if (!Array.isArray(data.tiles) || data.tiles.length === 0) return fail('battle arena must list its hexes');
   const keys = new Set();
@@ -780,9 +780,7 @@ function restoreChecked(data, seedNumber) {
     ids.add(e.id);
     if (!isHex(e.position) || !open(e.position) || !isHex(e.home)) return fail('a battle enemy stands where it cannot');
     const def = ENEMY_TYPES[e.type];
-    const stats = data.version === 1
-      ? { maxHealth: def.health, attack: def.attack, charge: def.charge ?? 0 }
-      : { maxHealth: e.maxHealth, attack: e.attack, charge: e.charge };
+    const stats = { maxHealth: e.maxHealth, attack: e.attack, charge: e.charge };
     if (!Number.isSafeInteger(stats.maxHealth) || stats.maxHealth < def.health || stats.maxHealth > def.health + MAX_TIER_HEALTH) return fail('battle enemy maximum health is impossible');
     if (!Number.isSafeInteger(stats.attack) || stats.attack < def.attack) return fail('battle enemy attack is impossible');
     if (!Number.isSafeInteger(stats.charge) || (def.charge ? stats.charge < def.charge : stats.charge !== 0)) return fail('battle enemy charge is impossible');
@@ -801,8 +799,8 @@ function restoreChecked(data, seedNumber) {
   const alive = data.enemies.filter((e) => e.health > 0).length;
   if ((alive === 0) !== (data.outcome === 'won')) return fail('the enemies left do not fit the outcome');
 
-  // Charged instances (G11, version 3): each with charges left is in exactly one pile, once; a spent one in none.
-  const charged = data.version >= 3 ? data.charged : [];
+  // Charged instances (G11): each with charges left is in exactly one pile, once; a spent one in none.
+  const charged = data.charged;
   const chargedErr = chargedProblem(charged, 0);
   if (chargedErr) return fail(`battle ${chargedErr}`);
   const placed = new Array(charged.length).fill(0);
@@ -820,7 +818,7 @@ function restoreChecked(data, seedNumber) {
   const lootErr = bundleProblem(data.loot, (id) => !!itemDef(id), 'battle loot') ?? bundleProblem(data.used, (id) => itemDef(id)?.kind === 'consumable', 'battle used');
   if (lootErr) return fail(lootErr);
 
-  const rules = data.version >= 4 ? data.rules : NO_RULES;
+  const rules = data.rules;
   const rulesErr = rulesProblem(rules);
   if (rulesErr) return fail(rulesErr);
 

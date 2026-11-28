@@ -325,7 +325,7 @@ The first five tasks are a **vertical slice**. They test whether events and choi
 | W14 | Simulation and tuning | W13 | extend `tools/sim/` for the Wake and holds; set the draft values |
 
 ### Save compatibility
-W03 changes what a ruins site holds, and W06 changes the expedition state, so both bump the save version. The world, the map, walked ground, blueprints and insight carry over. An expedition in progress at the time of the upgrade is ended as a return (the pack is kept) so no state has to be converted mid-run.
+Not kept while the game is early (decided 2026-11-28): a task that changes what is saved bumps the save version, and older saves are refused with a reason. Revisit when real players have saves worth keeping.
 
 ## 14. How we'll know it's working
 Playtest questions, for the gate after W05 and again after W14:

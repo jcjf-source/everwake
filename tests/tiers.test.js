@@ -148,63 +148,6 @@ test('the first step into a farther tier is announced once per expedition, and t
   moveTo(game, inside);
   r = turns.perform(game, { type: 'move', to: outside });
   assert.equal(r.events[0].type, 'tierEntered', 'a new expedition announces it again');
-  // Reports from before G10 have no row.
-  const { deepest, ...old } = report;
-  assert.equal(reportRows(old).some((x) => x.key === 'deepest'), false);
-});
-
-test('saves from before G09/G10 still load with the same enemies; the deepest tier comes from farthest', () => {
-  const { game, turns } = setup();
-  const mid = game.enemies.list.find((e) => tierOf(world, e.home) === 'mid');
-  mid.health = ENEMY_TYPES[mid.type].health; // an old save's full health is its type's
-  game.expedition.tally.farthest = 20;
-  turns.perform(game, { type: 'wait' });
-  const now = serializeGame(game, { savedAt: 'x' });
-  const old = JSON.parse(JSON.stringify(now));
-  old.version = 6;
-  old.expedition = { ...old.expedition, nights: 0, threat: 0, hungry: false, fatigue: 0, stamina: 28, dayStamina: 28, dawnPending: null };
-  delete old.expedition.wake;
-  delete old.expedition.wakeCarry;
-  delete old.expedition.hurtCarry;
-  delete old.expedition.tally.peakWake;
-  old.expedition.tally.stamina = 0;
-  old.expedition.tally.ambushes = 0;
-  delete old.expedition.tally.deepest;
-  old.enemies = { version: 1, list: old.enemies.list };
-  const back = restoreGame(old, opts);
-  assert.equal(back.ok, true, back.error);
-  assert.deepEqual(back.game.enemies.serialize().list, now.enemies.list, 'the same enemies, where they were');
-  // W06: the expedition under way is ended on load as a return, and its report keeps the deepest tier.
-  assert.equal(back.game.expedition.status, 'ended');
-  assert.equal(back.game.progress.history.at(-1).deepest, 1, 'farthest 20 is the Mid Wilds');
-  const m = back.game.enemies.list.find((e) => e.id === mid.id);
-  assert.deepEqual([m.health, m.maxHealth], [ENEMY_TYPES[m.type].health, ENEMY_TYPES[m.type].health + tierDefOf(world, m.home).health]);
-  // Saved health above its tier's maximum is refused.
-  const bad = JSON.parse(JSON.stringify(now));
-  bad.enemies.list.find((e) => e[0] === mid.id)[3] = m.maxHealth + 1;
-  assert.match(restoreGame(bad, opts).error, /impossible health/);
-  const tally = JSON.parse(JSON.stringify(now));
-  tally.expedition.tally.deepest = 3;
-  assert.match(restoreGame(tally, opts).error, /deepest/);
-});
-
-test('a battle saved before W06 is dropped on load: the expedition it was in ends as a return', () => {
-  const { game } = setup();
-  const foe = game.enemies.list.find((e) => e.type === 'wolf' && tierOf(world, e.home) === 'mid');
-  moveTo(game, hexNeighbors(foe.position).find((h) => world.isWalkable(h) && !game.enemies.at(h)));
-  foe.mode = 'hunting';
-  foe.health = ENEMY_TYPES.wolf.health;
-  startBattle(game, [foe]);
-  const saved = serializeGame(game, { savedAt: 'x' });
-  saved.version = 6;
-  saved.battle.version = 1;
-  for (const e of saved.battle.enemies) { delete e.maxHealth; delete e.attack; delete e.charge; }
-  Object.assign(saved.expedition, { nights: 0, threat: 0, hungry: false, fatigue: 0, stamina: 28, dayStamina: 28, dawnPending: null });
-  const back = restoreGame(saved, opts);
-  assert.equal(back.ok, true, back.error);
-  assert.equal(back.game.battle, null);
-  assert.equal(back.game.expedition.status, 'ended');
-  assert.equal(back.game.progress.history.at(-1).outcome, 'returned');
 });
 
 test('hexRing and the tier boundaries for the Map dialog\'s rings', () => {

@@ -291,29 +291,11 @@ test('a scene under way is saved and resumed, and one that does not fit is refus
   };
   rejects((d) => { d.scene.id = 'nope'; }, /cannot be there/);
   rejects((d) => { d.scene.stage = 'battle'; }, /battle/);
-  rejects((d) => { d.scene.after = { option: 0, outcome: 0, from: 1 }; }, /nothing pending/);
-  rejects((d) => { d.player.position = { ...world.sanctuary }; }, /out of reach|sanctuary/);
-  rejects((d) => { delete d.scene; }, /scene/);
-  rejects((d) => { d.changes.events[0][2] = 'ruinsNope'; }, /site event/);
-  rejects((d) => { d.changes.pois = []; }, /site event|scene/);
-  rejects((d) => { d.changes.events[0][3] = 9; }, /still to come/);
   // Through the scene and its save, step for step.
   const option = sceneEvent(game).options.findIndex((o) => !o.requires);
   const a = choose(turns, game, option);
   const b = choose(turns, back.game, option);
   assert.deepEqual(b.events, a.events);
-});
-
-test('a save from before W03 (format 10) loads with no scene and no site events', () => {
-  const { game } = realGame();
-  const d = JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' })));
-  d.version = 10;
-  delete d.scene;
-  d.changes = { version: 2, gathered: d.changes.gathered, pois: d.changes.pois };
-  const r = restoreGame(d, opts);
-  assert.ok(r.ok, r.error);
-  assert.equal(r.game.scene, null);
-  assert.deepEqual(r.game.changes.siteEvents(), []);
 });
 
 test('a scene waiting on a reward pick (W04) is saved and resumed; a pick that does not fit is refused', () => {
