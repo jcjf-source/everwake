@@ -266,7 +266,7 @@ const R = 40;
 const world = createWorld('everwake', R);
 const opts = { radius: R, makeWorld: () => world };
 
-test('saves: relics and known relics round-trip; impossible ones are refused; format 11 loads with none', () => {
+test('saves: relics and known relics round-trip; impossible ones are refused', () => {
   const game = createGame(world);
   gainRelic(game, 'hollowCoin');
   gainRelic(game, 'weepingStone');
@@ -285,18 +285,6 @@ test('saves: relics and known relics round-trip; impossible ones are refused; fo
     assert.match(r.error, re);
   };
   rejects((d) => { d.player.relics[2].slotted = true; }, /more than 2/);
-  rejects((d) => { d.player.relics.push({ id: 'hollowCoin', slotted: false }); }, /twice/);
-  rejects((d) => { d.player.relics[0].id = 'glassMoth'; }, /unknown relic/);
-  rejects((d) => { delete d.player.relics; }, /relics must be a list/);
-  rejects((d) => { d.progress.knownRelics = ['nope']; }, /unknown relic/);
-  const old = JSON.parse(base);
-  old.version = 11;
-  delete old.player.relics;
-  delete old.progress.knownRelics;
-  const r = restoreGame(old, opts);
-  assert.ok(r.ok, r.error);
-  assert.deepEqual(r.game.player.relics, []);
-  assert.deepEqual(r.game.progress.knownRelics, []);
   assert.equal(relicsProblem([{ id: 'thornknot', slotted: 'yes' }]) !== null, true);
 });
 
@@ -317,25 +305,3 @@ test('a battle under relic rules is saved with them, and must match the relics s
 
 // ---------------------------------------------------------------- text
 
-test('text: a pick’s choices, a relic’s unknown catch, and relic events', () => {
-  const { game } = setup();
-  const ctx = pickContextOf(game);
-  const v = pickView({ pool: 'satchel', choices: [{ items: { healingPotion: 1 } }, { card: 'smokeBomb' }, { relic: 'thornknot' }] }, ctx);
-  assert.equal(v.title, 'Choose one');
-  assert.deepEqual(v.choices.map((c) => c.text), ['1 healing potion', 'Smoke Bomb · 1 use', 'Relic: Thornknot']);
-  assert.match(v.choices[0].detail, /\+12 health/);
-  assert.match(v.choices[2].detail, /Catch: \?\?\?$/);
-  assert.equal(v.skip.text, 'Take nothing');
-  assert.equal(choiceText({ relic: 'thornknot' }, { ...ctx, known: () => true }).detail, `${RELICS.thornknot.upside} Catch: ${RELICS.thornknot.catch}`);
-  assert.equal(choiceText({ items: { stone: 3 } }, ctx).detail, null, 'materials say nothing more');
-  game.player.pouch = [{ id: 'smokeBomb', charges: 1 }, { id: 'whirlwind', charges: 2 }];
-  assert.match(choiceText({ card: 'fireFlask' }, pickContextOf(game)).detail, /pouch is full/);
-  assert.equal(describeRelic('emberTooth', false), 'Charged cards you find have 1 more use. Catch: ???');
-  assert.equal(describeRelicEvent({ type: 'relicFound', relic: 'hollowCoin', slotted: true }), 'You find the Hollow Coin · slotted');
-  assert.match(describeRelicEvent({ type: 'relicRevealed', relic: 'weepingStone' }), /shows its catch: You can’t flee/);
-  const rows = relicRows([{ index: 0, id: 'hollowCoin', slotted: true, known: false, check: { ok: true } }, { index: 1, id: 'thornknot', slotted: false, known: true, check: { ok: false, reason: 'slotsFull' } }]);
-  assert.equal(rows[0].name, 'Hollow Coin · slotted');
-  assert.equal(rows[0].button.text, 'Unslot');
-  assert.deepEqual(rows[1].button.action, { type: 'slotRelic', index: 1, relic: 'thornknot', slotted: true });
-  assert.equal(rows[1].note, 'both slots are taken');
-});

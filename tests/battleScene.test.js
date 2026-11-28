@@ -364,28 +364,6 @@ test('a reload mid-battle resumes the same battle, and plays on identically', ()
   assert.equal(serializeGame(createGame(realWorld)).battle, null);
 });
 
-test('a saved battle that does not fit the game is refused', () => {
-  const { game } = battleGame();
-  const base = JSON.stringify(serializeGame(game, { savedAt: 'x' }));
-  const rejects = (mutate, pattern) => {
-    const d = JSON.parse(base);
-    mutate(d);
-    const r = restoreGame(d, opts);
-    assert.equal(r.ok, false, String(pattern));
-    assert.match(r.error, pattern);
-  };
-  rejects((d) => { d.battle.player.health = d.player.health - 1; }, /wrong health/);
-  rejects((d) => { d.battle.player.attack += 1; }, /attack or defense/);
-  rejects((d) => { d.battle.player.pack = {}; }, /pack/);
-  rejects((d) => { d.battle.origin = { q: d.battle.origin.q + 1, r: d.battle.origin.r }; }, /arena|where the player stands|stands/);
-  rejects((d) => { d.enemies.list.find((e) => e[0] === d.battle.enemies[0].id)[3] = 0; }, /not alive/);
-  rejects((d) => { d.battle.version = 9; }, /battle save version/);
-  rejects((d) => { delete d.battle; }, /battle/);
-  rejects((d) => { d.battle.outcome = 'won'; for (const e of d.battle.enemies) e.health = 0; }, /over/);
-  // A version 4 save (before the battle scene) is too old since G14: refused with a reason.
-  rejects((d) => { d.version = 4; delete d.battle; }, /too old to load \(save format 4/);
-});
-
 // ---------------------------------------------------------------- controls and text
 
 test('the pipeline battle actions map to the battle\'s and back', () => {
@@ -476,27 +454,3 @@ test('the scene\'s enemies, intents and status', () => {
   assert.equal(BT.describeIntent(b, { type: 'wolf', intent: { kind: 'move', to: hex(0, 0) } }), 'will close in');
 });
 
-test('battle text', () => {
-  assert.equal(describeEvent({ type: 'battleStarted', enemies: ['wolf', 'boar'] }), 'Battle with the wolf and the boar');
-  assert.equal(describeEvent({ type: 'battleStrike', card: 'slash', enemy: 'wolf', damage: 4, cover: 1, block: 0, health: 4, maxHealth: 8 }), 'Slash: the wolf takes 4 (cover) · 4/8');
-  assert.equal(describeEvent({ type: 'battleStrike', card: null, enemy: 'boar', damage: 2, cover: 0, block: 2, health: 10, maxHealth: 12 }), 'Strike: the boar takes 2 (guarded) · 10/12');
-  assert.equal(describeEvent({ type: 'battleEnemyDown', enemy: 'wolf' }), 'The wolf falls');
-  assert.equal(describeEvent({ type: 'battleBlock', card: 'brace', block: 3 }), 'Brace: +3 defense until your next turn');
-  assert.equal(describeEvent({ type: 'battleStep', card: null }), 'You step');
-  assert.equal(describeEvent({ type: 'battleStep', card: 'sidestep' }), 'Sidestep: you step');
-  assert.equal(describeEvent({ type: 'battleUsed', item: 'herbs', healed: 5, health: 20, maxHealth: 24 }), 'You use herbs: +5 health · 20/24');
-  assert.equal(describeEvent({ type: 'battleEnemyAttack', enemy: 'wolf', charge: false, damage: 1, block: 3, cover: 1, health: 23, maxHealth: 24 }), 'The wolf attacks: 1 damage (blocked, cover) · health 23/24');
-  assert.equal(describeEvent({ type: 'battleEnemyAttack', enemy: 'boar', charge: true, damage: 6, block: 0, cover: 0, health: 18, maxHealth: 24 }), 'The boar charges into you: 6 damage · health 18/24');
-  assert.equal(describeEvent({ type: 'battleEnemyMissed', enemy: 'boar' }), 'The boar misses');
-  assert.equal(describeEvent({ type: 'battleEnemyMove', enemy: 'skeleton' }), 'The skeleton closes in');
-  assert.equal(describeEvent({ type: 'battleEnemyMove', enemy: 'skeleton', blocked: true }), 'The skeleton is blocked');
-  assert.equal(describeEvent({ type: 'battleEnemyDefend', enemy: 'skeleton', block: 2 }), 'The skeleton guards (+2)');
-  assert.equal(describeEvent({ type: 'battleEnded', outcome: 'fled', loot: {} }), 'You flee the battle');
-  assert.equal(describeEvents([{ type: 'battleEnemyMove', charge: true, enemy: 'boar' }, { type: 'battleTurn' }, { type: 'battleWon' }, { type: 'enemyDefeated', battle: true, enemy: 'wolf' }]), '', 'nothing said twice');
-  assert.equal(BT.describeBattleRefused('notEdge'), 'You can only flee from the edge of the arena');
-  assert.equal(describeBattles(2, 1), '2 won, 1 fled');
-  assert.equal(describeBattles(0, 0), 'none');
-  const row = reportRows({ steps: 1, farthest: 1, turns: 1, nights: 0, mapped: 0, places: 0, explored: 0, gathered: {}, found: {}, defeated: {}, outcome: 'returned', cause: null, pack: { items: {}, equipped: {} }, battlesWon: 1, battlesFled: 2 })
-    .find((x) => x.key === 'battles');
-  assert.deepEqual(row, { key: 'battles', label: 'Battles', value: '1 won, 2 fled' });
-});

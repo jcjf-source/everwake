@@ -330,7 +330,7 @@ test('walked ground: seeing is not walking; only known map hexes can be walked',
   assert.equal(m.knownCount, hexesInRange(ORIGIN, 3).length + 7);
 });
 
-test('walked ground and sighted sites: version 3 round trip; version 2 loads; version 1 is refused (G14); malformed data rejected', () => {
+test('walked ground and sighted sites round-trip; malformed data rejected', () => {
   const R = 40;
   const m = createMapMemory(R);
   for (const at of [hex(0, 0), hex(3, -1), hex(-20, 10), hex(40, -40)]) { m.observe(at); m.markWalked(at); }
@@ -348,9 +348,6 @@ test('walked ground and sighted sites: version 3 round trip; version 2 loads; ve
   assert.ok(back.ok, back.error);
   assert.equal(back.version, 3);
   assert.deepEqual(back.memory.sightedHexes(), m.sightedHexes());
-  const v2 = restoreMapMemory({ version: 2, radius: R, known: saved.known, walked: saved.walked }, R);
-  assert.ok(v2.ok, v2.error);
-  assert.deepEqual(v2.memory.sightedHexes(), []);
   assert.deepEqual(back.memory.walkedHexes(), m.walkedHexes());
   assert.equal(back.memory.walkedCount(), 5);
   assert.deepEqual(back.memory.knownHexes(), m.knownHexes());
@@ -360,8 +357,7 @@ test('walked ground and sighted sites: version 3 round trip; version 2 loads; ve
     assert.equal(r.ok, false, JSON.stringify(data).slice(0, 80));
     assert.match(r.error, pattern);
   };
-  // Version 1 (before walked ground): its compatibility path was removed in G14.
-  reject({ version: 1, radius: R, known: saved.known }, /unsupported map memory version 1/);
+  reject({ version: 2, radius: R, known: saved.known, walked: saved.walked }, /unsupported map memory version 2/);
   reject({ ...saved, walked: undefined }, /walked ground/);
   reject({ ...saved, walked: '###' }, /walked ground is not valid base64/);
   reject({ ...saved, walked: 'AAAA' }, /walked ground has the wrong length/);

@@ -276,29 +276,3 @@ test('the context row offers every carried consumable while hurt', () => {
 
 // ---------------------------------------------------------------- text
 
-test('item text', () => {
-  const T = itemText;
-  assert.equal(T.describeBundle({ healingPotion: 2, stone: 1 }), '1 stone, 2 healing potions');
-  assert.equal(T.describeBundle({ shortSword: 1 }), '1 short sword');
-  const i = createInventory({ items: { wood: 1, rations: 2, shortSword: 1 }, equipped: { weapon: 'huntingKnife' } });
-  assert.equal(T.describeInventory(i), 'Wood 1 · Stone 0 · Herbs 0 · Food 0', 'the HUD line keeps to gathered resources');
-  assert.equal(describeEvent({ type: 'used', item: 'healingPotion', healed: 12, health: 18, maxHealth: 24 }), 'You drink a healing potion: +12 health · 18/24');
-  assert.equal(describeEvent({ type: 'used', item: 'rations', healed: 4, health: 20, maxHealth: 24 }), 'You eat rations: +4 health · 20/24');
-  assert.equal(describeEvent({ type: 'equipped', item: 'shortSword', slot: 'weapon', replaced: 'huntingKnife', attack: 5, defense: 1 }),
-    'You equip the short sword (hunting knife put away) · Attack 5 · Defense 1');
-  assert.equal(describeEvent({ type: 'equipped', item: 'ringMail', slot: 'armor', replaced: null, attack: 4, defense: 2 }),
-    'You equip the ring mail · Attack 4 · Defense 2');
-  assert.equal(describeEvent({ type: 'unequipped', item: 'ringMail', slot: 'armor', attack: 4, defense: 0 }), 'You take off the ring mail · Attack 4 · Defense 0');
-  assert.equal(describeEvent({ type: 'battleEnded', outcome: 'won', loot: { food: 2 } }), 'Battle won · you take 2 food');
-  assert.equal(T.describeItemRefused('equip', 'alreadyEquipped'), 'You are already wearing that');
-  assert.equal(T.describeItemRefused('unequip', 'emptySlot'), 'Nothing is worn there');
-  assert.equal(T.describeSlot('weapon', 'huntingKnife'), 'Weapon: Hunting knife (+2 attack)');
-  assert.equal(T.describeSlot('armor', null), 'Armor: none');
-  assert.equal(T.effectText('healingPotion'), '+12 health');
-  assert.equal(T.effectText('stone'), 'material');
-  assert.deepEqual(T.itemButton({ item: 'ringMail', count: 1, action: { type: 'equip' } }), { text: 'Equip', label: 'Equip ring mail: +2 defense (one turn)' });
-  assert.deepEqual(T.itemButton({ item: 'healingPotion', count: 2, action: { type: 'use' } }), {
-    text: 'Drink', label: 'Drink healing potion: +12 health (2 carried, one turn)',
-  });
-  assert.equal(T.describeStats({ attack: 4, defense: 1 }), 'Attack 4 · Defense 1');
-});

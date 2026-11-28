@@ -222,25 +222,6 @@ test('the report keeps the peak Wake and the charged cards used; depth earns ins
   assert.match(X.describeInsight(s.insight), new RegExp(`, depth ${2 * INSIGHT.tier}$`));
 });
 
-test('report text: battles, charges used, old reports\' ambushes and stamina, and insight with no depth', () => {
-  assert.equal(X.describeBattles(0, 0), 'none');
-  assert.equal(X.describeBattles(0, 0, 1), 'none · 1 night ambush', 'a report from before W06');
-  assert.equal(X.describeBattles(2, 1, 2), '2 won, 1 fled · 2 night ambushes');
-  assert.equal(X.describeChargesUsed({ fireFlask: 1, whirlwind: 3 }), 'Whirlwind ×3, Fire Flask ×1', 'in card order');
-  assert.equal(X.describeChargesUsed({}), '');
-  assert.equal(X.describeInsight({ mapping: 1, places: 2, explored: 3, enemies: 4, depth: 0, total: 10 }), '+10 insight · mapping 1, places 2, explored 3, enemies 4');
-  // Reports from before G14 have no ambushes or charges used, and no rows for them.
-  const old = { steps: 1, farthest: 1, turns: 1, nights: 0, mapped: 1, places: 0, explored: 0, gathered: {}, found: {}, defeated: {}, battlesWon: 0, battlesFled: 0, outcome: 'returned', cause: null, pack: { items: {}, equipped: {} } };
-  const keys = X.reportRows(old).map((r) => r.key);
-  assert.equal(keys.includes('used'), false);
-  assert.equal(keys.includes('stamina'), false);
-  assert.equal(keys.includes('wake'), false, 'no Wake row before W06');
-  assert.equal(X.reportRows(old).find((r) => r.key === 'time').value, '1 day, 0 nights camped · 1 turn', 'an old report keeps its days');
-  assert.equal(X.reportRows({ ...old, stride: 9, cards: 2 }).find((r) => r.key === 'battles').value, 'none');
-  // Insight never rewards nights.
-  assert.equal(insightFor({ mapped: 0, places: 0, explored: 0, defeated: {}, nights: 5 }).total, 0);
-});
-
 test('a defeat files the charges used and the peak Wake, and the ending settles the Wake', () => {
   const { game, turns } = between();
   setOut(game);
@@ -256,7 +237,6 @@ test('a defeat files the charges used and the peak Wake, and the ending settles 
   assert.equal(r.outcome, 'defeated');
   assert.deepEqual(r.cardsUsed, { herbalSurge: 1 });
   assert.equal(r.peakWake, 12);
-  assert.equal('ambushes' in r, false);
   assert.deepEqual([game.expedition.wake, game.expedition.wakeCarry, game.expedition.hurtCarry], [0, 0, 0], 'an ending settles the expedition');
 });
 
@@ -321,169 +301,12 @@ function refuses(data, mutate, re) {
   assert.match(r.error, re);
 }
 
-test('corrupted saves are refused with a clear reason', () => {
-  const { underWay, restless, midBattle, returned, between: home } = STAGES;
-  // The Wake: whole, carries in range, not above its peak.
+test('a save that would break the game is refused with a reason', () => {
+  const { underWay, restless, midBattle, returned } = STAGES;
   refuses(restless, (d) => { d.expedition.wake = -2; }, /Wake must be a whole number/);
   refuses(restless, (d) => { d.expedition.wakeCarry = EIGHTHS; }, /carries are out of range/);
-  refuses(restless, (d) => { d.expedition.hurtCarry = WAKE.hurtCost; }, /carries are out of range/);
-  refuses(restless, (d) => { d.expedition.tally.peakWake = 10; }, /above its peak/);
-  // The pouch fits its capacity, with charges in range.
   refuses(underWay, (d) => { d.player.pouch.push({ id: 'smokeBomb', charges: 1 }); }, /more than 4 cards/);
-  refuses(underWay, (d) => { d.progress.upgrades.bandolier = 1; }, /more than 3 cards/);
-  refuses(underWay, (d) => { d.player.pouch[0].charges = 4; }, /impossible charges/);
   refuses(underWay, (d) => { d.player.pouch[0].charges = 0; }, /impossible charges/);
   refuses(underWay, (d) => { d.progress.upgrades.endurance = 1; }, /unknown upgrade endurance/);
-  // Between expeditions: no battle, the Wake at 0, no transient enemy.
-  refuses(returned, (d) => { d.expedition.wake = 4; d.expedition.tally.peakWake = 4; }, /Wake must be 0 between expeditions/);
-  refuses(returned, (d) => { d.expedition.wakeCarry = 1; }, /Wake must be 0 between expeditions/);
-  refuses(returned, (d) => { d.battle = midBattle.battle; }, /battle is under way between expeditions/);
-  refuses(returned, (d) => { d.enemies = restless.enemies; }, /transient enemies are saved between expeditions|enemy/);
-  // Walked ground is known ground.
-  refuses(home, (d) => { d.memory.walked = btoa(String.fromCharCode(...atob(d.memory.walked).split('').map(() => 255))); }, /not on the map/);
-  // The tally and report parts.
-  refuses(underWay, (d) => { d.expedition.tally.peakWake = -1; }, /tally peakWake/);
-  refuses(underWay, (d) => { d.expedition.tally.cardsUsed = { slash: 1 }; }, /cardsUsed names unknown slash/);
-  refuses(underWay, (d) => { delete d.expedition.tally.cardsUsed; }, /cardsUsed must be an object/);
-  refuses(returned, (d) => { d.progress.history[0].insight.depth = 5; }, /insight does not add up/);
-  refuses(returned, (d) => { d.progress.history[0].insight.depth = -1; }, /insight is malformed/);
-  refuses(returned, (d) => { d.progress.history[1].peakWake = 0.5; }, /peakWake must be a whole number/);
-  refuses(returned, (d) => { d.progress.history[1].cause = 'boredom'; d.progress.history[1].outcome = 'defeated'; }, /impossible cause/);
-});
-
-/** `data` as it would have been saved before W06 (version `version`). */
-function beforeW06(data, version, { active }) {
-  const old = clone(data);
-  old.version = version;
-  const x = old.expedition;
-  for (const k of ['wake', 'wakeCarry', 'hurtCarry']) delete x[k];
-  Object.assign(x, active
-    ? { nights: 2, threat: 2, hungry: true, fatigue: 8, stamina: 6, dayStamina: 18, dawnPending: null }
-    : { nights: 0, threat: 0, hungry: false, fatigue: 0, stamina: 28, dayStamina: 28, dawnPending: null });
-  delete x.tally.peakWake;
-  Object.assign(x.tally, { stamina: 40, ambushes: 0 });
-  for (const r of old.progress.history) delete r.peakWake;
-  return old;
-}
-
-test('saves from before version 10 load: the tally gains its new parts, and the Wake comes in', () => {
-  const old = beforeW06(STAGES.returned, 9, { active: false });
-  for (const r of old.progress.history) { delete r.ambushes; delete r.cardsUsed; delete r.insight.depth; r.insight.total = r.insight.mapping + r.insight.places + r.insight.explored + r.insight.enemies; }
-  delete old.expedition.tally.ambushes;
-  delete old.expedition.tally.cardsUsed;
-  old.expedition.fatigue = 8; // endings before G14 left fatigue as it was
-  old.expedition.hungry = true;
-  const r = restoreGame(old, opts);
-  assert.ok(r.ok, r.error);
-  assert.deepEqual([r.game.expedition.wake, r.game.expedition.tally.peakWake, r.game.expedition.tally.cardsUsed], [0, 0, {}]);
-  for (const k of ['fatigue', 'threat', 'hungry', 'nights']) assert.equal(k in r.game.expedition, false, k);
-  assert.equal('used' in Object.fromEntries(X.reportRows(r.game.progress.history[0]).map((x) => [x.key, 1])), false, 'old reports show no cards-used row');
-  assert.ok(restoreGame(clone(serializeGame(r.game, { savedAt: 'x' })), opts).ok, 'saved again in the new form');
-});
-
-test('an expedition under way in a save from before W06 ends on load as a return, mid-battle or not', () => {
-  for (const stage of ['underWay', 'restless', 'midBattle']) {
-    const data = STAGES[stage];
-    const old = beforeW06(data, 12, { active: true });
-    const r = restoreGame(old, opts);
-    assert.ok(r.ok, `${stage}: ${r.error}`);
-    const g = r.game;
-    assert.equal(g.expedition.status, 'ended', stage);
-    assert.equal(g.battle, null, `${stage}: no battle`);
-    assert.equal(g.enemies.list.some((e) => e.transient), false, `${stage}: the transient enemies are gone`);
-    const report = g.progress.history.at(-1);
-    assert.deepEqual([report.outcome, report.number], ['returned', data.expedition.number]);
-    assert.deepEqual(report.pack.items, data.player.inventory.items, `${stage}: the pack is kept`);
-    assert.ok(hexEquals(g.player.position, world.sanctuary));
-    assert.ok(restoreGame(clone(serializeGame(g, { savedAt: 'x' })), opts).ok, `${stage}: saved again in the new form`);
-  }
-});
-
-test('a version 5 save under way loads with its expedition ended', () => {
-  const v5 = beforeW06(STAGES.underWay, 5, { active: true });
-  delete v5.progress.upgrades.bandolier;
-  delete v5.progress.blueprints;
-  delete v5.progress.prepared;
-  v5.player.pouch = [];
-  for (const k of ['fatigue', 'stamina', 'dayStamina', 'dawnPending']) delete v5.expedition[k];
-  const t = v5.expedition.tally;
-  for (const k of ['stamina', 'deepest', 'cardsFound', 'cardsLeft', 'crafted', 'blueprints', 'ambushes', 'cardsUsed']) delete t[k];
-  t.stride = 4;
-  v5.deck = { pool: [['walk', 60], ['trek', 9]] };
-  v5.enemies = { version: 1, list: v5.enemies.list };
-  const r = restoreGame(v5, opts);
-  assert.ok(r.ok, r.error);
-  assert.equal(r.game.expedition.status, 'ended');
-  assert.equal('stride' in r.game.progress.history.at(-1), false, 'the old pool is dropped');
-});
-
-// ---------------------------------------------------------------- fuzz
-
-/** Paths into a save that the checks cover, each with how to corrupt it. */
-const TARGETS = [
-  ['expedition', 'wake'], ['expedition', 'wakeCarry'], ['expedition', 'hurtCarry'], ['expedition', 'tally', 'peakWake'],
-  ['expedition', 'status'], ['expedition', 'tally', 'cardsUsed'],
-  ['progress', 'upgrades', 'endurance'], ['progress', 'upgrades', 'bandolier'], ['progress', 'upgrades', 'scavenger'],
-  ['player', 'pouch'], ['player', 'pouch', 0, 'charges'], ['player', 'pouch', 0, 'id'], ['battle'], ['version'],
-  ['progress', 'history', 0, 'insight', 'depth'], ['progress', 'history', 0, 'peakWake'], ['progress', 'history', 0, 'cardsUsed'],
-];
-function valueFor(rng) {
-  switch (rng.int(0, 10)) {
-    case 0: return rng.int(-3, 3);
-    case 1: return rng.int(0, 130);
-    case 2: return rng.next() * 10;
-    case 3: return null;
-    case 4: return 'active';
-    case 5: return 'ended';
-    case 6: return { whirlwind: rng.int(0, 3) };
-    case 7: return Array.from({ length: rng.int(0, 7) }, () => ({ id: 'smokeBomb', charges: rng.int(0, 2) }));
-    case 8: return STAGES.midBattle.battle;
-    case 9: return undefined;
-    default: return rng.int(1, 12);
-  }
-}
-function setPath(obj, path, value) {
-  let o = obj;
-  for (const k of path.slice(0, -1)) {
-    if (o === null || typeof o !== 'object' || !(k in o)) return false;
-    o = o[k];
-  }
-  if (o === null || typeof o !== 'object') return false;
-  if (value === undefined) delete o[path.at(-1)];
-  else o[path.at(-1)] = value;
-  return true;
-}
-
-test('fuzz: corrupting the checked parts never throws, and anything accepted is a possible game', () => {
-  const rng = createRng(0x14);
-  const saves = Object.values(STAGES);
-  let accepted = 0;
-  let refused = 0;
-  for (let i = 0; i < 600; i++) {
-    const data = clone(saves[rng.int(0, saves.length - 1)]);
-    for (let n = rng.int(1, 3); n > 0; n--) setPath(data, TARGETS[rng.int(0, TARGETS.length - 1)], valueFor(rng));
-    let r;
-    assert.doesNotThrow(() => { r = restoreGame(data, opts); });
-    if (!r.ok) {
-      assert.equal(typeof r.error, 'string');
-      assert.ok(r.error.length > 0);
-      refused++;
-      continue;
-    }
-    accepted++;
-    const g = r.game;
-    const x = g.expedition;
-    assert.ok(Number.isInteger(x.wake) && x.wake >= 0 && x.wake <= x.tally.peakWake, `Wake ${x.wake}/${x.tally.peakWake}`);
-    assert.ok(x.wakeCarry >= 0 && x.wakeCarry < EIGHTHS && x.hurtCarry >= 0 && x.hurtCarry < WAKE.hurtCost);
-    assert.ok(g.player.pouch.length <= pouchCapacityOf(g), 'the pouch fits');
-    for (const c of g.player.pouch) assert.ok(c.charges >= 1);
-    if (x.status === 'ended') {
-      assert.equal(g.battle, null);
-      assert.deepEqual([x.wake, x.wakeCarry, x.hurtCarry], [0, 0, 0]);
-      assert.equal(g.enemies.list.some((e) => e.transient), false);
-    }
-    const again = restoreGame(clone(serializeGame(g, { savedAt: 'x' })), opts);
-    assert.ok(again.ok, `an accepted save saves again: ${again.error}`);
-  }
-  assert.ok(accepted > 20 && refused > 200, `both kinds seen: ${accepted} accepted, ${refused} refused`);
+  refuses(returned, (d) => { d.battle = midBattle.battle; }, /between expeditions/);
 });

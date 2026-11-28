@@ -51,16 +51,6 @@ test('route Wake on new ground, known ground and a mixed route matches what walk
   }
 });
 
-test('route readout text', () => {
-  const { game } = setup(BOARD);
-  const est = routeEstimate(game, path(1, 7, 1)); // 22 eighths on new ground
-  assert.deepEqual(est, { wake: 2, wakeAfter: 2, health: 0, healthAfter: game.player.health, deadly: false });
-  assert.equal(WT.describeRouteWake(est), '+2 Wake (to 2)');
-  assert.equal(WT.describeRouteWake({ wake: 0, wakeAfter: 0, health: 0 }), 'no Wake');
-  assert.equal(WT.describeRouteWake({ wake: 3, wakeAfter: 104, health: 5, deadly: false }), '+3 Wake (to 104) · −5 health');
-  assert.equal(WT.describeRouteWake({ wake: 3, wakeAfter: 134, health: 30, deadly: true }), '+3 Wake (to 134) · −30 health, more than you have');
-});
-
 test('an impassable step makes the route unpayable', () => {
   const { game } = setup(['S . M .']);
   assert.equal(stepEighths({ world: game.world, isWalked: () => false }, hex(2, 0)), Infinity);

@@ -38,9 +38,8 @@ export const FOG = Object.freeze({ UNKNOWN: 0, REMEMBERED: 1, VISIBLE: 2 });
 export const SIGHT_RADIUS = 4;
 
 /**
- * Version of the `serialize()` format (2 adds walked ground, G01; 3 adds
- * sighted sites, W05; version 1 no longer loads since G14, version 2 loads
- * with none sighted).
+ * Version of the `serialize()` format (known, walked and sighted hexes).
+ * Only the current version loads.
  */
 export const MAP_MEMORY_VERSION = 3;
 
@@ -228,14 +227,12 @@ export function createMapMemory(radius) {
  * back REMEMBERED; call `observe(playerPosition)` afterwards to restore
  * what is visible. Malformed data is reported, never half-applied.
  *
- * Every walked hex must also be known. Version 1 (before walked ground,
- * G01) is refused: G14 removed its compatibility path, as no save that
- * still loads (systems/persistence.js, version 5 on) can hold it.
+ * Every walked hex must also be known.
  * @returns {{ ok: true, memory: ReturnType<typeof createMapMemory>, version: number } | { ok: false, error: string }}
  */
 export function restoreMapMemory(data, radius) {
   if (!data || typeof data !== 'object') return { ok: false, error: 'map memory missing' };
-  if (data.version !== MAP_MEMORY_VERSION && data.version !== 2) return { ok: false, error: `unsupported map memory version ${data.version}` };
+  if (data.version !== MAP_MEMORY_VERSION) return { ok: false, error: `unsupported map memory version ${data.version}` };
   if (data.radius !== radius) return { ok: false, error: `map radius ${data.radius} does not match world radius ${radius}` };
   const cells = cellOrder(radius);
   const known = fromBitset(data.known, cells.length, 'map memory');
@@ -243,8 +240,7 @@ export function restoreMapMemory(data, radius) {
   const walked = fromBitset(data.walked, cells.length, 'walked ground');
   if (!walked.ok) return walked;
   if (walked.bits.some((bit) => !hasBit(known.bytes, bit))) return { ok: false, error: 'walked ground includes hexes that are not on the map' };
-  // W05: sighted sites (none before version 3).
-  const sighted = data.version >= 3 ? data.sighted : [];
+  const sighted = data.sighted;
   if (!Array.isArray(sighted)) return { ok: false, error: 'sighted sites must be a list' };
   const seen = new Set();
   for (const h of sighted) {

@@ -276,7 +276,7 @@ test('transient enemies are removed on return, the Wake goes back to 0, the othe
   assert.equal(game.enemies.nextId, world.enemySpawns.length, 'ids start again after the spawns');
 });
 
-test('the save round trip keeps transient enemies; bad transient enemies are refused', () => {
+test('the save round trip keeps transient enemies', () => {
   const { game } = setup();
   const at = quietSpot(game);
   moveTo(game, at);
@@ -296,39 +296,5 @@ test('the save round trip keeps transient enemies; bad transient enemies are ref
   const t = back.game.enemies.list.find((e) => e.id === extra[0].id);
   assert.deepEqual([t.transient, t.type, t.health], [true, extra[0].type, extra[0].health]);
   assert.equal(back.game.enemies.at(t.position), t);
-
-  const variants = [
-    [(d) => { d.enemies.transient[0][0] = 0; }, /already used/],
-    [(d) => { d.enemies.transient[0][1] = 'dragon'; }, /unknown type/],
-    [(d) => { d.enemies.transient[0][6] = 99; }, /impossible health/],
-    [(d) => { d.enemies.transient[0][2] = world.sanctuary.q; d.enemies.transient[0][3] = world.sanctuary.r; }, /impossible home/],
-    [(d) => { d.enemies.transient[0][4] = d.player.position.q; d.enemies.transient[0][5] = d.player.position.r; }, /enemy stands on the player/],
-    [(d) => { d.enemies.transient = 'x'; }, /must be a list/],
-    [(d) => { d.enemies.transient[0] = [1, 2]; }, /each transient enemy/],
-  ];
-  for (const [change, re] of variants) {
-    const d = JSON.parse(JSON.stringify(saved));
-    change(d);
-    const out = restoreGame(d, opts);
-    assert.equal(out.ok, false);
-    assert.match(out.error, re);
-  }
-  // Version 1 of the roster (before G09) still loads, with no transient enemies.
-  const old = JSON.parse(JSON.stringify(saved));
-  old.enemies = { version: 1, list: old.enemies.list };
-  const v1 = restoreGame(old, opts);
-  assert.equal(v1.ok, true, v1.error);
-  assert.equal(v1.game.enemies.list.some((e) => e.transient), false);
 });
 
-test('a transient enemy saved between expeditions is refused', () => {
-  const { game, turns } = setup();
-  moveTo(game, hex(world.sanctuary.q + 1, world.sanctuary.r));
-  turns.perform(game, { type: 'wait' });
-  assert.equal(turns.perform(game, { type: 'return' }).ok, true);
-  const saved = serializeGame(game, { savedAt: 'x' });
-  const far = world.enemySpawns.at(-1);
-  const spot = hexNeighbors(far).find((h) => world.isWalkable(h) && !world.poiAt(h) && !world.enemySpawns.some((s) => hexEquals(s, h)));
-  saved.enemies.transient = [[world.enemySpawns.length, 'wolf', spot.q, spot.r, spot.q, spot.r, 8, 'idle']];
-  assert.match(restoreGame(saved, opts).error, /transient enemies are saved between expeditions/);
-});

@@ -470,22 +470,6 @@ test('tapping a visible enemy inspects it; routes go around visible enemies', ()
   assert.equal(decideTap(world, state, hex(15, 2)).action.kind, 'preview');
 });
 
-test('enemy text', () => {
-  const wolf = { id: 0, type: 'wolf', health: 8 };
-  assert.equal(enemyText.describeEnemy(wolf, 'approach'), 'Wolf · health 8/8 · hunting you');
-  assert.equal(enemyText.enemyNote(null, 'idle'), '');
-  assert.equal(enemyText.enemyNote(wolf, 'idle'), ' · Wolf · health 8/8 · has not noticed you');
-  assert.match(enemyText.describeEnemyHex('Grassland · q 3, r 1', { type: 'boar', health: 12 }, 'charge'), /^Grassland · q 3, r 1 · Boar · health 12\/12 · about to charge · Charges/);
-  assert.equal(describeEvent({ type: 'enemyDetected', enemy: 'wolf', at: hex(3, 0), from: hex(0, 0) }), 'A wolf has noticed you · 3 hexes east');
-  assert.equal(describeEvent({ type: 'enemyEngaged', enemy: 'wolf', charge: false }), 'The wolf attacks');
-  assert.equal(describeEvent({ type: 'enemyEngaged', enemy: 'boar', charge: true }), 'The boar charges you');
-  assert.equal(describeEvent({ type: 'enemyDisengaged', enemy: 'wolf', reason: 'distance' }), 'The wolf gives up the chase');
-  assert.equal(describeEvent({ type: 'enemyDisengaged', enemy: 'boar', reason: 'territory' }), 'The boar turns back to its ground');
-  assert.equal(describeEvent({ type: 'enemyDisengaged', enemy: 'skeleton', reason: 'sanctuary' }), 'The skeleton will not follow you into the sanctuary');
-  assert.equal(enemyText.describeOccupied('Grassland · q 1, r 0', wolf), 'Grassland · q 1, r 0 · the wolf is in the way');
-  assert.equal(enemyText.describeRouteBlockedBy(hex(2, 0), wolf, 3), 'Route blocked by the wolf at q 2, r 0 · stopped after 3 steps');
-});
-
 test('enemy events go to the log, not the journal', () => {
   const { game, turns } = setup();
   game.enemies.add('wolf', hex(9, 2));

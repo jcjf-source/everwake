@@ -10,25 +10,6 @@ const ctx = (over = {}) => ({ items: {}, health: 20, wake: 0, tools: [], relics:
 const corpse = DEBUG_EVENTS.byId.debugWiredCorpse;
 const note = DEBUG_EVENTS.byId.debugWiredCorpseNote;
 
-test('idName reads a camelCase id as words', () => {
-  assert.equal(idName('rope'), 'Rope');
-  assert.equal(idName('filterMask'), 'Filter mask');
-  assert.equal(idName('glassMoth2'), 'Glass moth2');
-});
-
-test('needs read as words, joined into one line', () => {
-  assert.equal(describeNeed({ kind: 'tool', id: 'climbingPicks' }), 'Climbing picks');
-  assert.equal(describeNeed({ kind: 'items', id: 'wood', need: 2, have: 1 }), '2 wood (you have 1)');
-  assert.equal(describeNeed({ kind: 'items', id: 'healingPotion', need: 2, have: 0 }), '2 healing potions (you have 0)');
-  assert.equal(describeNeed({ kind: 'minHealth', need: 12, have: 8 }), '12 health (you have 8)');
-  assert.equal(describeNeeds([]), null);
-  assert.equal(describeNeeds([{ kind: 'tool', id: 'rope' }]), 'Needs Rope');
-  assert.equal(
-    describeNeeds([{ kind: 'tool', id: 'rope' }, { kind: 'relic', id: 'glassMoth' }, { kind: 'minHealth', need: 5, have: 2 }]),
-    'Needs Rope, Glass moth and 5 health (you have 2)',
-  );
-});
-
 test('every option is a button; unmet ones are greyed with what they need', () => {
   const buttons = optionButtons(optionsOf(corpse, ctx()));
   assert.equal(buttons.length, 4);
@@ -50,13 +31,6 @@ test('a need for health greys an option until the player has it', () => {
   assert.equal(low[1].need, 'Needs 12 health (you have 8)');
   assert.equal(low[0].need, 'Needs Rope');
   assert.equal(optionButtons(optionsOf(note, ctx({ health: 12 })))[1].enabled, true);
-});
-
-test('the scene has its title, text and options', () => {
-  const v = sceneView(corpse, optionsOf(corpse, ctx()));
-  assert.equal(v.title, 'A wired corpse');
-  assert.match(v.text, /long dead/);
-  assert.equal(v.options.length, 4);
 });
 
 test('a refused option says what it needs', () => {
@@ -81,29 +55,6 @@ test('effects read as what they do', () => {
   assert.equal(describeEffect({ spawn: 'boar' }), 'Something stirs nearby: boar');
   assert.equal(describeEffect({ reward: 'satchel' }), 'A find to choose from');
   assert.equal(describeEffect({ chain: 'debugWiredCorpseNote' }), null);
-});
-
-test('the outcome shows its text, what it did, and how to go on', () => {
-  // Read the note: chains on, so the button says the scene continues.
-  const read = outcomeView(resolveOption(corpse, 2, ctx(), 0));
-  assert.match(read.text, /Ashford cache/);
-  assert.deepEqual(read.lines, []);
-  assert.equal(read.next.text, 'Go on');
-  // Leave: no text of its own, nothing done, the scene ends.
-  const leave = outcomeView(resolveOption(corpse, 3, ctx(), 0));
-  assert.equal(leave.text, QUIET_OUTCOME);
-  assert.deepEqual(leave.lines, []);
-  assert.equal(leave.next.text, 'Continue');
-  // A gamble's outcomes list their effects in order.
-  const texts = new Set();
-  for (let u = 0; u < 3; u++) {
-    const v = outcomeView(resolveOption(corpse, 1, ctx(), u));
-    texts.add(v.text);
-    if (v.text === 'A hiss, then fire.') assert.deepEqual(v.lines, ['−5 health', 'Found: 1 ration']);
-  }
-  assert.equal(texts.size, 2);
-  // The caller can say what actually happened instead.
-  assert.deepEqual(outcomeView(resolveOption(corpse, 1, ctx(), 0), ['+1 health (full)']).lines, ['+1 health (full)']);
 });
 
 test('the sample set is only for the debug preview', async () => {

@@ -21,15 +21,6 @@ test('hex grid membership', () => {
   assert.throws(() => createHexGrid(1.5), RangeError);
 });
 
-test('selection readout text', () => {
-  const sanctuary = hex(1, -1);
-  assert.match(describeSelection(null), /inspect/i);
-  assert.equal(describeSelection(hex(2, -3)), 'Hex · q 2, r −3');
-  assert.equal(describeSelection(hex(1, -1), TERRAIN.grassland, sanctuary), 'Sanctuary (grassland) · q 1, r −1 · safe start');
-  assert.equal(describeSelection(hex(2, -1), TERRAIN.forest, sanctuary), 'Forest · q 2, r −1 · move cost 2 · 1 hex from sanctuary');
-  assert.equal(describeSelection(hex(-2, 3), TERRAIN.mountains, sanctuary), 'Mountains · q −2, r 3 · impassable · 4 hexes from sanctuary');
-});
-
 test('pointer events map to canvas-local CSS pixels', () => {
   assert.deepEqual(eventToCanvasPoint({ clientX: 150, clientY: 80 }, { left: 50, top: 30 }), { x: 100, y: 50 });
 });

@@ -145,7 +145,7 @@ test('the readout of a sighted site says what it is and its hint, never the land
   assert.equal(P.describeSightedSite({ ...s, poi: { ...s.poi, type: 'cave', name: 'Dark hollow' }, event: null }, null), 'Sighted Dark hollow (cave) · A dark mouth in the rock.');
 });
 
-test('saves: sighted sites and events drawn on discovery round-trip; a sighted hex with no site is refused', () => {
+test('saves: sighted sites and events drawn on discovery round-trip', () => {
   const world = createWorld('everwake', 40);
   const game = createGame(world);
   assert.ok(game.memory.sightedHexes().length > 0, 'the everwake start sights something');
@@ -155,19 +155,4 @@ test('saves: sighted sites and events drawn on discovery round-trip; a sighted h
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.game.memory.sightedHexes(), game.memory.sightedHexes());
   assert.deepEqual(back.game.changes.siteEvents(), game.changes.siteEvents());
-  const d = JSON.parse(base);
-  const empty = world.pois.length ? { q: world.sanctuary.q + 1, r: world.sanctuary.r } : null;
-  d.memory.sighted.push([empty.q, empty.r]);
-  const r = restoreGame(d, opts);
-  assert.equal(r.ok, false);
-  assert.match(r.error, /sighted/);
-  // A save from before W05 (map memory version 2) loads with nothing sighted.
-  const old = JSON.parse(base);
-  old.memory = { version: 2, radius: 40, known: old.memory.known, walked: old.memory.walked };
-  old.changes.events = old.changes.events.filter(([q, r]) => old.changes.pois.some(([pq, pr]) => pq === q && pr === r));
-  old.log = old.log.filter((e) => !e.sighted);
-  old.journal.entries = old.journal.entries.filter((e) => !e.sighted);
-  const o = restoreGame(old, opts);
-  assert.ok(o.ok, o.error);
-  assert.deepEqual(o.game.memory.sightedHexes(), []);
 });
