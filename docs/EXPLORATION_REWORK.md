@@ -1,7 +1,7 @@
 # Exploration Rework — Sites, Choices, the Wake and Research
 
-**Status:** Approved (2026-11-28). Being built in the order of §13; W01–W07 are done, and the playtest gate after W05 passed (2026-11-28): the ruins scenes stay as they are. §15 records the open questions and the ones already settled. Since W06 the Wake is the game's only clock, and the stamina, night and threat rules of `EXPEDITION_REWORK.md` are gone.
-**Revises:** [`EXPEDITION_REWORK.md`](EXPEDITION_REWORK.md) §1 (stamina and fatigue), §2 (threat), §4 (loot) and §7 (progression), and the POI sections of [`GAME_DESIGN.md`](GAME_DESIGN.md).
+**Status:** Approved (2026-11-28). Being built in the order of §13; W01–W07 are done, and the playtest gate after W05 passed (2026-11-28): the ruins scenes stay as they are. §15 records the open questions and the ones already settled. Since W06 the Wake is the game's only clock, and the stamina, night and threat rules of the earlier expedition rework are gone.
+**Revises:** the earlier expedition rework's stamina and fatigue, threat, loot and progression (that document was removed after W07; it is in git history), and the POI sections of [`GAME_DESIGN.md`](GAME_DESIGN.md).
 **Keeps:** the hex world, fog and walked ground, battle scenes with gear cards and charged cards (G07–G08, G11), distance tiers (G10), blueprints and sanctuary crafting (G12–G13), versioned saves (Task 13), and every design pillar in `GAME_DESIGN.md`.
 **Removes:** stamina, fatigue, day parts, hunger, nights, the camp screen and night ambushes (G05, G09). The Wake (§5) is the only clock.
 

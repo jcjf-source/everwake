@@ -1,11 +1,11 @@
 /**
- * Battle cards (G07; design: docs/EXPEDITION_DECK.md §5.3, and §3 of
- * docs/EXPEDITION_REWORK.md for charged cards, G11). Gameplay data only: the
+ * Battle cards (G07, charged cards G11; decisions in docs/TECHNICAL.md
+ * "Standing decisions"). Gameplay data only: the
  * rules are in src/systems/battle.js.
  *
  * There are two kinds:
  *  - **Gear cards** never run out. The battle deck is built from the gear
- *    worn (README decision 7); each weapon and armor in src/data/items.js
+ *    worn (standing decision 7); each weapon and armor in src/data/items.js
  *    lists the cards it gives (`battleCards: { id: count }`). They have no
  *    `charges` or `tier`.
  *  - **Charged cards** (G11) are carried in the pouch (systems/pouch.js) and

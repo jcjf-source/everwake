@@ -1,8 +1,8 @@
 /**
- * Distance tiers (G10; design: docs/EXPEDITION_REWORK.md §6): the Inner
+ * Distance tiers (G10): the Inner
  * Wilds, the Mid Wilds and the Deep Frontier, by hex distance from the
  * sanctuary (thresholds in data/expeditionTuning.js TIERS). A place's tier is
- * derived from where it is, never stored (README decision 21), so the
+ * derived from where it is, never stored (standing decision 21), so the
  * world's layout and every save baseline stay as they were.
  *
  * Pure.

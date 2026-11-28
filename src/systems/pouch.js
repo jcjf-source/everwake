@@ -1,6 +1,6 @@
 /**
- * The battle pouch (G11; design: docs/EXPEDITION_REWORK.md §3, README
- * decisions 15–18): the charged battle cards the player carries between
+ * The battle pouch (G11; standing
+ * decisions 15–18 in docs/TECHNICAL.md): the charged battle cards the player carries between
  * fights, `game.player.pouch: [{ id, charges }]`, in the order they were
  * added.
  *
@@ -98,7 +98,7 @@ export function dropCard(game, index) {
 }
 
 /**
- * A charged card found in the world (G12, README decision 20): it goes into
+ * A charged card found in the world (G12, standing decision 20): it goes into
  * the pouch at full charges, or is left behind if the pouch is full.
  * `where` adds context to the event (`at`, and the POI or enemy it came
  * from). Returns the `cardFound { card, charges, left?, …where }` event
