@@ -5,6 +5,12 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Music
+- **Everwake has its own music**, composed by rule and synthesised in the browser (no audio files). A soft pad, a bass and a bell-like melody with a long reverb, in 4-bar phrases that resolve. Each world has its own melodies.
+- It follows the game: warm and slow in the sanctuary; on an expedition the key darkens and the tempo rises with the Wake's band (Dorian, then Aeolian, then Phrygian at Breaking), with a low heartbeat from Surging; faster with drums in a battle. Moods change at the next bar.
+- A **music button** (♪) joins the view buttons; on or off is remembered. It starts on your first tap or key press (browsers block sound before that), is off by default if you prefer reduced motion, and pauses while the tab is hidden. On a landscape phone the view buttons are now two columns.
+- Tests: `tests/music.test.js` (3 tests).
+
 ### W12: Leads, lore and remains
 - **Lore:** the story of the land comes in ten numbered fragments: the order of wardens who put the land to sleep, and the Corran Company, who went to find out why it is waking. Nine can be found now, in five unique scenes (Wren Hale's camp in the Inner Wilds, a paymaster's desk in mid ruins, two shrines and a cave mouth deep in) and at lead sites; the tenth belongs to the set piece still to come. Each fragment is written in your journal, and lore read counts as knowledge for event options.
 - **Leads:** some scenes give a lead, a note or a reading that points at a place. A dashed search circle (radius 3) appears on the map, and the place is hidden somewhere inside it. Come within a hex of it and it shows (a walk stops there); **Search** it to open its scene, which holds more than its tier usually gives: lore, a blueprint, a relic pick or the next lead. Four leads now, in a chain from Wren Hale's torn page to his last camp.

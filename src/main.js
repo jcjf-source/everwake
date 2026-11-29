@@ -41,7 +41,7 @@ async function boot() {
     { poiState },
     poiText,
     { createJournalPanel },
-    { enemyIntent },
+    { enemyIntent, inSanctuaryWard },
     enemyText,
     { ENEMY_TYPES },
     combatText,
@@ -58,7 +58,7 @@ async function boot() {
     saveText,
     savePanels,
     wakeText,
-    { planningCost, routeEstimate, homeEstimate, bandAt },
+    { planningCost, routeEstimate, homeEstimate, bandAt, bandIndexOf },
     { createWakeBar },
     battleFlow,
     battleText,
@@ -81,6 +81,8 @@ async function boot() {
     anomalyText,
     leads,
     leadText,
+    { createMusic },
+    { moodOf },
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -145,6 +147,8 @@ async function boot() {
     import('./ui/anomalyText.js'),
     import('./systems/leads.js'),
     import('./ui/leadText.js'),
+    import('./audio/music.js'),
+    import('./audio/score.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
@@ -487,6 +491,44 @@ async function boot() {
     sanctuaryPanel.show();
   }
 
+  // Music (src/audio): Everwake's own score, synthesised in the browser. It follows the game's mood
+  // (the sanctuary, the Wake's band, a battle) and starts on the first tap or key press.
+  const musicButton = document.getElementById('music-toggle');
+  let musicStorage = null;
+  try { musicStorage = window.localStorage; } catch { musicStorage = null; }
+  const music = createMusic({
+    storage: musicStorage,
+    prefersReducedMotion: !motion,
+    seed: () => (world?.seedNumber ?? 0) >>> 0, // each world has its own melodies
+    onChange: (on) => showMusicButton(on),
+  });
+  function showMusicButton(on) {
+    if (!musicButton) return;
+    musicButton.setAttribute('aria-pressed', String(on));
+    const label = on ? 'Music: on (turn it off)' : 'Music: off (turn it on)';
+    musicButton.setAttribute('aria-label', label);
+    musicButton.title = label;
+  }
+  showMusicButton(music.on);
+  musicButton?.addEventListener('click', () => music.toggle());
+  // Browsers let sound start only from a gesture that counts as one: a click, a released touch or a
+  // key (not Escape). The first of them starts the music; Coords, a hex or any button will do.
+  const unlockMusic = (e) => {
+    if (e.type === 'keydown' && (e.key === 'Escape' || e.repeat)) return;
+    for (const type of ['click', 'pointerup', 'keydown']) window.removeEventListener(type, unlockMusic, true);
+    music.unlock();
+  };
+  for (const type of ['click', 'pointerup', 'keydown']) window.addEventListener(type, unlockMusic, true);
+  function showMusicMood() {
+    const x = game.expedition;
+    music.setMood(moodOf({
+      status: x.status,
+      band: x.status === 'active' ? bandIndexOf(game) : 0,
+      battle: !!game.battle,
+      ward: inSanctuaryWard(world, game.player.position),
+    }));
+  }
+
   function refresh() {
     if (pendingEnd) {
       pendingEnd = null;
@@ -505,6 +547,7 @@ async function boot() {
     hud.showInventory(itemText.inventoryEntries(player.inventory));
     hud.showActions(contextOptions().map(buttonFor));
     showWakeBar();
+    showMusicMood();
     surface.requestRepaint();
     mapPanel.refresh();
     journalPanel.refresh();

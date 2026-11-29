@@ -656,6 +656,11 @@ The design is [`EXPLORATION_REWORK.md`](EXPLORATION_REWORK.md); the tasks are it
 - **UI:** context options `searchLead` and `recoverRemains` (`ui/contextActions.js`); words in `ui/leadText.js` (readout, outcome lines, journal entries for `loreFound`, `leadFound`, `remainsRecovered`, and `openLeadLines` for the sanctuary's Open leads list); `render/leadArt.js` draws the circles, revealed sites and the remains on both views and the Map dialog (which fits the circles in). The defeat report says the pack was left where you fell.
 - **Saves:** format 17 adds `progress.lore`, `progress.leads`, `progress.remains` (`leadsProblem`) and lead scenes.
 
+### Music
+- `src/audio/score.js` (pure): `moodOf({ status, band, battle, ward })` → `{ id: 'sanctuary' | 'wild' | 'battle', intensity }`; `scaleOf`, `tempoOf`; `barPlan(mood, bar, seed)` gives a bar's chord, bass, melody (4-bar phrases from a seeded motif: state, repeat, vary, answer on a chord tone), pulse and hats. Key of D.
+- `src/audio/music.js` (Web Audio): `createMusic({ storage, prefersReducedMotion, seed, onChange, context })`. Pads are detuned saws through a lowpass that opens with intensity; melody bells and the pad go to a generated-impulse convolver; a lookahead scheduler (60 ms tick, 0.4 s ahead) queues whole bars. `unlock()` on the first click, released touch or key (main.js), `toggle()` (localStorage `everwake-music`), `setMood()` (from main.js `refresh`), and `renderUntil(t)` to render into an OfflineAudioContext (previews; no real time).
+- Music is not part of the game state and is not saved.
+
 ## Testing
 - Unit tests for hex geometry, coordinate conversions, distance, neighbors, deterministic generation, and pathfinding.
 - Integration/manual checks for movement, action turn costs, fog updates, encounter interruption, death return, and persistence across reload.

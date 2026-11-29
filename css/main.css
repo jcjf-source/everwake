@@ -343,6 +343,8 @@ html, body {
   /* The inventory line grows with what is carried and can reach under the Wake bar:
      keep the Pack button in front of it, at a fixed spot it can always be tapped. */
   .hud-inventory #pack-button { order: -1; }
+  /* Six view buttons are too tall a stack on a landscape phone: two columns. */
+  .hud-zoom { display: grid; grid-template-columns: repeat(2, 44px); }
 }
 
 /* Carried resources: a coloured dot per resource. */
@@ -833,3 +835,7 @@ html, body {
   .battle-card { min-height: 52px; }
   .battle-card__about { display: none; }
 }
+
+/* Music toggle: a slash through the note while it is off. */
+#music-toggle .music-off-slash { display: inline; }
+#music-toggle[aria-pressed="true"] .music-off-slash { display: none; }
