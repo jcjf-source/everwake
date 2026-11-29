@@ -32,7 +32,7 @@
  */
 import { attachCanvasSurface } from '../render/canvasSurface.js';
 import { hexToScreen, screenToHex } from '../render/gridView.js';
-import { drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, LINEUP_PLAYER } from '../render/battleArt.js';
+import { drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTiltView, lineupTiltGround, LINEUP_PLAYER } from '../render/battleArt.js';
 import { hexEquals } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
 import {
@@ -58,7 +58,10 @@ const PLATE_NARROW = 112;
  *   drawPile: HTMLElement, discardPile: HTMLElement, cornerL: HTMLElement, cornerR: HTMLElement }} el
  * @param {{ scene: () => { battle: object, tileAt: Function, sanctuary: object } | null,
  *   onAct: (action: object) => string | { text: string, events: object[], ended: boolean },
- *   onEnded?: () => void, onSound?: (sounds: { at: number, name: string }[]) => void, motion?: boolean }} handlers
+ *   onEnded?: () => void, onSound?: (sounds: { at: number, name: string }[]) => void, motion?: boolean,
+ *   createGl?: ((canvas: HTMLCanvasElement, onRestore: () => void) => { draw: Function, render: Function }) | null }} handlers
+ *   `createGl`: makes the WebGL terrain under the scene's canvas (render/glTerrain.js), where the main
+ *   map has it; the ground is then drawn in 3D under the tilted camera. Without it the picture is flat.
  *   `onAct` takes a battle-module action (main.js turns it into a pipeline action). Refused, it
  *   returns why (a string). Taken, it returns what to show, the events it made, and whether the
  *   battle is over; then `onEnded` is called once the last blow has been shown.
@@ -91,6 +94,32 @@ export function createBattlePanel(el, handlers, report) {
   const motion = handlers.motion !== false;
   const now = () => globalThis.performance?.now?.() ?? Date.now();
 
+  // The WebGL ground: made when the first battle is drawn; if it cannot be made the picture stays flat.
+  let gl = null;
+  let glTried = false;
+  function terrain3d() {
+    if (!glTried) {
+      glTried = true;
+      try {
+        gl = handlers.createGl ? handlers.createGl(el.canvas, () => surface.requestRepaint()) : null;
+      } catch {
+        gl = null;
+      }
+    }
+    return gl;
+  }
+  /** While the scene is open the water and the wind move on, about 30 times a second. */
+  let ambient = false;
+  let ambientAt = 0;
+  function breathe(at) {
+    if (!el.dialog.open || !gl) { ambient = false; return; }
+    if (at - ambientAt >= 33) {
+      ambientAt = at;
+      try { gl.render(now() / 1000); } catch (err) { report(err, 'Render failed'); }
+    }
+    requestAnimationFrame(breathe);
+  }
+
   /** Keep each enemy in its place while effects play; otherwise close the line up. */
   function syncSlots(enemies) {
     const ids = enemies.map((e) => e.id);
@@ -105,7 +134,8 @@ export function createBattlePanel(el, handlers, report) {
     const put = (node, at) => {
       const c = hexToScreen(view, at);
       node.style.width = `${width}px`;
-      node.style.transform = `translate(${Math.round(c.x - width / 2)}px, ${Math.round(c.y + s * 1.02)}px)`;
+      // Under the hex: a tilted hex is shallower on screen.
+      node.style.transform = `translate(${Math.round(c.x - width / 2)}px, ${Math.round(c.y + s * (view.kind === 'tilt' ? 0.74 : 1.02))}px)`;
       node.classList.toggle('is-narrow', width < PLATE_NARROW);
     };
     put(el.you, LINEUP_PLAYER);
@@ -133,12 +163,16 @@ export function createBattlePanel(el, handlers, report) {
     } else if (frozen && fx) data = { ...frozen, targets: [], previews: [] }; // the battle is over: its last blow plays out
     else return;
     const line = lineupTiles(slots.length);
-    lastView = lineupView(line, width, height, PLATE_ROOM);
+    const g = terrain3d();
+    lastView = g ? lineupTiltView(line, width, height, PLATE_ROOM, data.ground.terrain) : lineupView(line, width, height, PLATE_ROOM);
     placePlates(lastView);
     drawBattle(ctx, {
-      width, height, view: lastView, tiles: lineupGround(lastView, width, height, line), ...data, slots, hovered, aim,
+      width, height, view: lastView, ...data, slots, hovered, aim,
+      tiles: g ? lineupTiltGround(lastView, line) : lineupGround(lastView, width, height, line),
+      gl: g, t: now() / 1000,
       fx: fx ? visualsAt(fx.timeline, now() - fx.t0) : null,
     });
+    if (g && motion && !ambient) { ambient = true; requestAnimationFrame(breathe); }
   }, report);
 
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };

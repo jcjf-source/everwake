@@ -9,6 +9,7 @@ This file records notable project changes. It begins as a documentation scaffold
 - **The main map's land is drawn in 3D.** Slabs of land with soil sides are lit by a low sun and cast shadows; forests are thicker, with pines and broadleaf trees that sway; mountains are broken rock with snow on the high peaks; water ripples, pales towards the shore and laps foam along it. Colours, heights and the fog are the game's own, and everything else on the map (sites, routes, enemies, you) is drawn as before, in the same places.
 - **Storms** (`?weather=storm`) turn the light cold, lean the trees in gusts and roughen the water.
 - **The map turns.** Drag with the right mouse button (or hold Shift and drag), twist with two fingers, or use the two new turn buttons, which step a sixth of a turn. Everything on the map turns with it and taps still land where you see them. The light stays put, so turning shows the shaded side of the hills and trees.
+- **Battles are fought on the same ground.** The battle scene shows the land you are standing on in 3D, seen at the same angle as the map: a fight in a forest is in a clearing among the trees, one by the water has the water moving beside it. Cards, enemies and everything you tap work as before.
 - **Faster to drag** when a lot of land is on screen.
 - Where WebGL is not available the map is drawn as before; `?view=tilt` asks for that, and `?view=flat` still draws it flat. The Map dialog and battles are unchanged.
 - Adds three.js (one vendored file; still no build step).

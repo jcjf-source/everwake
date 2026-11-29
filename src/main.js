@@ -176,10 +176,11 @@ async function boot() {
   // The tilted view's terrain is drawn with WebGL (render/glTerrain.js) where there is WebGL;
   // without it, or with `?view=tilt`, on 2D canvases as before. The overlays are the same either way.
   let gl = null;
+  let glArt = null;
   let glFps = 0;
   if (tilted && viewParam !== 'tilt') {
     try {
-      const glArt = await import('./render/glTerrain.js');
+      glArt = await import('./render/glTerrain.js');
       gl = glArt.createGlTerrain(canvas, { motion, onRestore: () => surface.requestRepaint() });
       glFps = glArt.GL_AMBIENT_FPS;
     } catch (err) {
@@ -1014,6 +1015,8 @@ async function boot() {
       },
       onSound: (sounds) => sfx.playAll(sounds),
       motion,
+      // The battle's ground is drawn like the main map's: in 3D where that is.
+      createGl: gl ? (under, onRestore) => glArt.createGlTerrain(under, { motion, onRestore }) : null,
     },
     report,
   );
