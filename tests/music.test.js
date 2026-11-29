@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { moodOf, scaleOf, tempoOf, barPlan, frequencyOf, ROOT, BEATS } from '../src/audio/score.js';
+import { moodOf, scaleOf, tempoOf, barPlan, frequencyOf, ROOT, BEATS, MELODY_TOP } from '../src/audio/score.js';
 import { createMusic } from '../src/audio/music.js';
 
 const MOODS = [
@@ -37,6 +37,7 @@ test('each bar is seeded, in key, within the bar, and phrases resolve', () => {
         notes++;
         assert.ok(scale.has((((n.midi - ROOT) % 12) + 12) % 12) || a.chord.some((c) => (c - n.midi) % 12 === 0), `${mood.id} note ${n.midi} in key`);
         assert.ok(n.beat >= 0 && n.beat < BEATS && n.dur > 0 && n.beat + n.dur <= BEATS + 1e-9);
+        assert.ok(n.midi <= MELODY_TOP, `${mood.id} note ${n.midi} is not shrill`);
       }
       if (bar % 4 === 3) {
         const last = a.melody.at(-1);
