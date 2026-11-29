@@ -503,7 +503,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
       const tc = tileColour(tile);
       const i = pools.land.add(x, 0, z, 1, top, 1, 0, lin(tc[0] * LIFT), lin(tc[1] * LIFT), lin(tc[2] * LIFT), veil);
       pools.land.x.aGround.set([SOIL_MIX[terrain] ?? 0, GREEN.has(terrain) ? 1 : 0, 0], i * 3);
-      if (!props) continue;
+      // `frame.bare`: ground kept clear of anything standing (the battle scene's line).
+      if (!props || frame.bare?.(h)) continue;
       const j = (salt) => hashCoords(h.q, h.r, salt);
 
       if (terrain === 'forest' || terrain === 'denseForest') {

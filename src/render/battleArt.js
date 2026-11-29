@@ -14,11 +14,19 @@
  *    the one pointed at (`aim`);
  *  - what just happened (`fx`, ui/battleFx.js visualsAt): numbers that
  *    rise and fade, and a figure lit for a moment when it is struck.
- * Reads state only.
+ *
+ * With the WebGL terrain (`frame.gl`, glTerrain.js) the ground is drawn in
+ * 3D under the tilted camera, as on the main map, and the figures stand on
+ * it: the view is then a TiltView (`lineupTiltView`), which the rest of the
+ * scene takes like the flat one. Reads state only.
  */
-import { hexCorners, hexEquals, hexKey } from '../world/hex.js';
+import { hexCorners, hexEquals, hexKey, hexToPixel } from '../world/hex.js';
 import { fitView, hexToScreen } from './gridView.js';
 import { drawGrid } from './gridRenderer.js';
+import { BASE_HEX_SIZE } from './camera.js';
+import { createTiltView, hexPolygon, terrainHeight, tiltVisibleHexes, TILT_SQUASH } from './tiltView.js';
+import { drawEnemies } from './enemyArt.js';
+import { drawPlayer } from './entityArt.js';
 
 /** Largest hex size (CSS px): the line never grows beyond this on big screens. */
 export const LINEUP_MAX_HEX = 80;
@@ -81,6 +89,35 @@ export function lineupGround(view, width, height, tiles) {
   return out;
 }
 
+/**
+ * The tilted view of the picture, for the WebGL ground: the line across the
+ * middle, as large as fits (up to LINEUP_MAX_HEX), with `below` (CSS px) of
+ * room under the figures for their plates. `terrain`: the ground fought on,
+ * for its height.
+ */
+export function lineupTiltView(tiles, width, height, below = 0, terrain = 'grassland') {
+  const xs = tiles.map((h) => hexToPixel(h, BASE_HEX_SIZE).x);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const hexW = Math.sqrt(3) * BASE_HEX_SIZE;
+  const zoom = Math.max(0.2, Math.min(LINEUP_MAX_HEX / BASE_HEX_SIZE, (width - 20) / (maxX - minX + hexW), height / (BASE_HEX_SIZE * 4.4)));
+  const z = terrainHeight(terrain);
+  // Where the line's row is shown: the middle, or higher if the plates need the room.
+  const size = BASE_HEX_SIZE * zoom;
+  const rowY = Math.max(height * 0.3, Math.min(height * 0.52, height - below - size * 0.8));
+  const cam = { x: (minX + maxX) / 2, y: -(rowY - height / 2 + z * zoom) / (TILT_SQUASH * zoom), zoom };
+  return createTiltView(cam, width, height, () => z);
+}
+
+/** The ground under a tilted view of the picture: every hex that shows, or `tiles` if that would be too many. */
+export function lineupTiltGround(view, tiles) {
+  const out = tiltVisibleHexes(view, () => true);
+  return out.length > GROUND_MAX * 3 ? tiles : out;
+}
+
+/** Ground the WebGL scene keeps clear: the row the figures stand on, and the one in front of it. */
+const lineupBare = (h) => h.r === 0 || h.r === 1;
+
 /** The slot drawn at hex `h` (of `count` slots), or -1. */
 export const lineupIndexAt = (h, count) => (h && h.r === 0 && h.q >= 2 && h.q < 2 + count ? h.q - 2 : -1);
 
@@ -89,8 +126,10 @@ const TONES = Object.freeze({
   damage: 'rgb(244,120,104)', block: 'rgb(156,196,228)', heal: 'rgb(156,214,150)', status: 'rgb(232,200,128)', miss: 'rgb(214,214,206)',
 });
 
-function tracePoly(ctx, c, r) {
-  const pts = hexCorners(c.x, c.y, r);
+/** A hex's outline at a fraction of its size: on its slab's top in a tilted view. */
+function tracePoly(ctx, view, h, scale) {
+  const c = hexToScreen(view, h);
+  const pts = view.kind === 'tilt' ? hexPolygon(view, h, view.heightAt(h), scale) : hexCorners(c.x, c.y, view.size * scale);
   ctx.moveTo(pts[0].x, pts[0].y);
   for (let i = 1; i < 6; i++) ctx.lineTo(pts[i].x, pts[i].y);
   ctx.closePath();
@@ -174,16 +213,34 @@ export function drawBattle(ctx, frame) {
     const i = slotOf(who);
     return i >= 0 ? hexToScreen(view, lineupHex(i)) : null;
   };
+  const hexOf = (who) => (who === 'player' ? LINEUP_PLAYER : slotOf(who) >= 0 ? lineupHex(slotOf(who)) : null);
+  const figures = spots.map((e) => ({ position: e.at, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: RING[e.intent] ?? 'idle' }));
   const hovered = frame.hovered && spots.some((e) => hexEquals(e.at, frame.hovered)) ? frame.hovered : null;
-  drawGrid(ctx, {
+  const tileAt = (h) => ({ ...ground, q: h.q, r: h.r });
+  if (frame.gl) {
+    // The ground in 3D (every hex is the ground fought on, all in plain view), then the figures over it.
+    frame.gl.draw({ width, height, view, cells: tiles, tileAt, has: () => true, bare: lineupBare }, frame.t ?? 0);
+    ctx.clearRect(0, 0, width, height);
+    if (hovered) {
+      ctx.beginPath();
+      tracePoly(ctx, view, hovered, 0.9);
+      ctx.fillStyle = 'rgba(228,220,198,0.12)';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, s * 0.05);
+      ctx.strokeStyle = 'rgba(228,220,198,0.5)';
+      ctx.stroke();
+    }
+    drawEnemies(ctx, view, figures);
+    drawPlayer(ctx, view, LINEUP_PLAYER);
+  } else drawGrid(ctx, {
     width, height, view,
     cells: tiles,
     has: (h) => keys.has(hexKey(h)),
-    tileAt: (h) => ({ ...ground, q: h.q, r: h.r }),
+    tileAt,
     sanctuary: null,
     ui: { hovered, selected: null, showCoords: false },
     player: LINEUP_PLAYER,
-    enemies: spots.map((e) => ({ position: e.at, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: RING[e.intent] ?? 'idle' })),
+    enemies: figures,
   });
 
   // Intents.
@@ -199,7 +256,7 @@ export function drawBattle(ctx, frame) {
   const offered = spots.filter((e) => frame.targets.includes(e.id));
   if (offered.length) {
     ctx.beginPath();
-    for (const e of offered) tracePoly(ctx, hexToScreen(view, e.at), s * 0.84);
+    for (const e of offered) tracePoly(ctx, view, e.at, 0.84);
     ctx.fillStyle = 'rgba(232,200,128,0.16)';
     ctx.fill();
     ctx.lineWidth = Math.max(2, s * 0.08);
@@ -210,7 +267,7 @@ export function drawBattle(ctx, frame) {
   const aimed = frame.aim === null || frame.aim === undefined ? null : spots.find((e) => e.id === frame.aim);
   if (aimed) {
     ctx.beginPath();
-    tracePoly(ctx, hexToScreen(view, aimed.at), s * 0.92);
+    tracePoly(ctx, view, aimed.at, 0.92);
     ctx.lineWidth = Math.max(3, s * 0.12);
     ctx.strokeStyle = 'rgb(250,226,160)';
     ctx.stroke();
@@ -227,10 +284,10 @@ export function drawBattle(ctx, frame) {
   const fx = frame.fx;
   if (!fx) return;
   for (const f of fx.flashes) {
-    const c = placeOf(f.who);
-    if (!c) continue;
+    const at = hexOf(f.who);
+    if (!at) continue;
     ctx.beginPath();
-    tracePoly(ctx, c, s * 0.86);
+    tracePoly(ctx, view, at, 0.86);
     ctx.fillStyle = `rgba(255,244,226,${(0.55 * (1 - f.p)).toFixed(3)})`;
     ctx.fill();
   }
