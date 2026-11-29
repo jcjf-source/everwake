@@ -11,7 +11,7 @@
  * movement reads it: route planning, single steps, the Wake of a step, the
  * travel event count, the HUD and the save check of where the player stands.
  * The world's rim wall (world.js isRim) is never opened.
- * Enemies, spawns, placement and battle arenas keep the generated world's
+ * Enemies, spawns and placement keep the generated world's
  * walkability (`world.isWalkable`), so tools never change the world.
  *
  * Simulation only (no DOM).

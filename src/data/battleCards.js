@@ -15,16 +15,18 @@
  *    Bombs", G12). Each play spends a charge; at 0 the card is gone.
  *
  * Every card has an `id`, a `name`, an `about` line and its effect:
- *  - `attack: { bonus, reach, all? }`: strike an enemy within `reach`
- *    (1: adjacent) with attack + bonus; `all` strikes every enemy in reach;
+ *  - `attack: { bonus, all? }`: strike an enemy with attack + bonus; `all`
+ *    strikes every enemy. A battle has no positions (systems/battle.js), so
+ *    nothing is ever out of reach;
  *  - `pierce: true` (with `attack`): the strike ignores the enemy's defense
- *    and block (cover still counts);
- *  - `splash: n` (with `attack`): n damage to each other enemy beside the
- *    target, whatever its defense;
- *  - `step: 1`: move one hex first (Lunge strikes after it, Sidestep blocks);
+ *    and block;
+ *  - `splash: n` (with `attack`): n damage to every other enemy, whatever
+ *    its defense;
  *  - `block: n`: +n defense against every blow until your next turn;
+ *  - `dodge: n`: the next n blows against you this turn miss altogether;
  *  - `heal: n`: restore up to n health (never above the maximum);
- *  - `fleeAnywhere: true`: flee the battle from any hex, at once.
+ *  - `fleeAnywhere: true`: flee the battle at once (the basic Flee lets the
+ *    enemies act first).
  *
  * The gear's cards (the task names the knife's and jerkin's; the rest are
  * ours, documented in docs/TECHNICAL.md):
@@ -34,39 +36,38 @@
  *    its stats already);
  *  - Padded jerkin: Brace ×2, Sidestep;
  *  - Ring mail: Brace ×2, Hold Fast (a heavier block), Sidestep.
- * Spear cards (Thrust, reach 2; Set Against Charge) wait until spears exist.
  *
  * The charged set (G11; numbers tuned in G15, docs/TECHNICAL.md "Simulation and tuning pass"):
  * Herbal Surge, Smoke Bomb, Piercing Thrust, Whirlwind and Fire Flask.
  */
 
 const defs = [
-  { id: 'slash', name: 'Slash', about: 'Strike beside you, +1 attack.', attack: { bonus: 1, reach: 1 } },
-  { id: 'lunge', name: 'Lunge', about: 'Step one hex, then strike.', step: 1, attack: { bonus: 0, reach: 1 } },
-  { id: 'cleave', name: 'Cleave', about: 'Strike every enemy beside you, −1 attack.', attack: { bonus: -1, reach: 1, all: true } },
+  { id: 'slash', name: 'Slash', about: 'Strike, +1 attack.', attack: { bonus: 1 } },
+  { id: 'lunge', name: 'Lunge', about: 'Strike, and +1 defense until your next turn.', attack: { bonus: 0 }, block: 1 },
+  { id: 'cleave', name: 'Cleave', about: 'Strike every enemy, −1 attack.', attack: { bonus: -1, all: true } },
   { id: 'brace', name: 'Brace', about: '+3 defense until your next turn.', block: 3 },
   { id: 'holdFast', name: 'Hold Fast', about: '+5 defense until your next turn.', block: 5 },
-  { id: 'sidestep', name: 'Sidestep', about: 'Step one hex, then +1 defense until your next turn.', step: 1, block: 1 },
+  { id: 'sidestep', name: 'Sidestep', about: 'The next blow against you this turn misses.', dodge: 1 },
   // Charged cards (G11).
   {
     id: 'herbalSurge', name: 'Herbal Surge', plural: 'Herbal Surges', about: 'Heal 4, and +2 defense until your next turn.',
     heal: 4, block: 2, charges: 2, tier: 1, craft: { herbs: 4 },
   },
   {
-    id: 'smokeBomb', name: 'Smoke Bomb', plural: 'Smoke Bombs', about: 'Flee the battle from any hex.',
+    id: 'smokeBomb', name: 'Smoke Bomb', plural: 'Smoke Bombs', about: 'Flee the battle at once: no enemy gets a blow in.',
     fleeAnywhere: true, charges: 1, tier: 1, craft: { wood: 1, herbs: 2 },
   },
   {
-    id: 'piercingThrust', name: 'Piercing Thrust', plural: 'Piercing Thrusts', about: 'Strike up to 2 hexes away, +1 attack, ignoring defense.',
-    attack: { bonus: 1, reach: 2 }, pierce: true, charges: 3, tier: 2, craft: { wood: 3, stone: 3 },
+    id: 'piercingThrust', name: 'Piercing Thrust', plural: 'Piercing Thrusts', about: 'Strike, +1 attack, ignoring defense.',
+    attack: { bonus: 1 }, pierce: true, charges: 3, tier: 2, craft: { wood: 3, stone: 3 },
   },
   {
-    id: 'whirlwind', name: 'Whirlwind', plural: 'Whirlwinds', about: 'Strike every enemy beside you, +1 attack.',
-    attack: { bonus: 1, reach: 1, all: true }, charges: 2, tier: 2, craft: { wood: 1, stone: 3 },
+    id: 'whirlwind', name: 'Whirlwind', plural: 'Whirlwinds', about: 'Strike every enemy, +1 attack.',
+    attack: { bonus: 1, all: true }, charges: 2, tier: 2, craft: { wood: 1, stone: 3 },
   },
   {
-    id: 'fireFlask', name: 'Fire Flask', plural: 'Fire Flasks', about: 'Strike up to 3 hexes away, +2 attack, and 1 damage to each enemy beside it.',
-    attack: { bonus: 2, reach: 3 }, splash: 1, charges: 1, tier: 3, craft: { wood: 2, stone: 1, herbs: 2 },
+    id: 'fireFlask', name: 'Fire Flask', plural: 'Fire Flasks', about: 'Strike, +2 attack, and 1 damage to every other enemy.',
+    attack: { bonus: 2 }, splash: 1, charges: 1, tier: 3, craft: { wood: 2, stone: 1, herbs: 2 },
   },
 ];
 for (const d of defs) {
@@ -94,11 +95,11 @@ export const CHARGED_CARD_IDS = Object.freeze(BATTLE_CARD_IDS.filter(isChargedCa
 export const GEAR_CARD_IDS = Object.freeze(BATTLE_CARD_IDS.filter((id) => !isChargedCard(id)));
 
 /**
- * The basic actions, always available whatever is drawn (§5.3), as card-like
- * data for the rules: Strike is a weak attack (−1), Step moves one hex. Use
- * item and Flee have rules of their own (systems/battle.js).
+ * The basic actions, always available whatever is drawn, as card-like data
+ * for the rules: Strike is a weak attack (−1). Use item and Flee have rules
+ * of their own (systems/battle.js).
  */
-export const BASIC_STRIKE = Object.freeze({ bonus: -1, reach: 1 });
+export const BASIC_STRIKE = Object.freeze({ bonus: -1 });
 
 /** Materials a craft cost may name (G13 crafts from the pack). */
 export const CRAFT_MATERIALS = Object.freeze(['wood', 'stone', 'herbs']);
@@ -110,18 +111,19 @@ export function validateBattleCard(d) {
   if (typeof d.id !== 'string' || !d.id) problems.push('missing id');
   if (typeof d.name !== 'string' || !d.name) problems.push(`${d.id}: missing name`);
   if (typeof d.about !== 'string' || !d.about) problems.push(`${d.id}: missing about`);
-  if (!d.attack && !d.step && !d.block && !d.heal && !d.fleeAnywhere) problems.push(`${d.id}: a card must attack, step, block, heal or flee`);
+  if (!d.attack && !d.block && !d.dodge && !d.heal && !d.fleeAnywhere) problems.push(`${d.id}: a card must attack, block, dodge, heal or flee`);
   if (d.attack !== undefined) {
     const a = d.attack;
     if (!a || !Number.isInteger(a.bonus)) problems.push(`${d.id}: attack bonus must be an integer`);
-    if (!a || !Number.isInteger(a.reach) || a.reach < 1) problems.push(`${d.id}: attack reach must be an integer >= 1`);
+    if (a && a.reach !== undefined) problems.push(`${d.id}: attacks have no reach (battles have no positions)`);
     if (a && a.all !== undefined && a.all !== true) problems.push(`${d.id}: attack all must be true`);
   }
-  if (d.step !== undefined && d.step !== 1) problems.push(`${d.id}: step must be 1`);
+  if (d.step !== undefined) problems.push(`${d.id}: cards can't step (battles have no positions)`);
+  if (d.dodge !== undefined && (!Number.isInteger(d.dodge) || d.dodge < 1)) problems.push(`${d.id}: dodge must be an integer >= 1`);
   if (d.block !== undefined && (!Number.isInteger(d.block) || d.block < 1)) problems.push(`${d.id}: block must be an integer >= 1`);
   if (d.heal !== undefined && (!Number.isInteger(d.heal) || d.heal < 1)) problems.push(`${d.id}: heal must be an integer >= 1`);
   if (d.fleeAnywhere !== undefined && d.fleeAnywhere !== true) problems.push(`${d.id}: fleeAnywhere must be true`);
-  if (d.fleeAnywhere && (d.attack || d.step || d.block || d.heal)) problems.push(`${d.id}: a flee card does nothing else`);
+  if (d.fleeAnywhere && (d.attack || d.block || d.dodge || d.heal)) problems.push(`${d.id}: a flee card does nothing else`);
   if (d.pierce !== undefined && (d.pierce !== true || !d.attack)) problems.push(`${d.id}: pierce must be true, on an attack`);
   if (d.splash !== undefined && (!Number.isInteger(d.splash) || d.splash < 1 || !d.attack || d.attack.all)) {
     problems.push(`${d.id}: splash must be an integer >= 1, on a single-target attack`);

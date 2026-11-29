@@ -162,7 +162,7 @@ test('Hollow Coin: the first battle of an expedition brings one more enemy, and 
   assert.ok(!again.events.some((e) => e.type === 'relicRevealed'));
 });
 
-test('Weeping Stone: no fleeing (by the edge or a card), and +2 health after a fight', () => {
+test('Weeping Stone: no fleeing (by Flee or a card), and +2 health after a fight', () => {
   const { game, turns } = setup();
   gainRelic(game, 'weepingStone');
   const r = fight(game, turns);
@@ -172,9 +172,9 @@ test('Weeping Stone: no fleeing (by the edge or a card), and +2 health after a f
   assert.ok(!game.battle.options().some((a) => a.type === 'flee'));
   // A Smoke Bomb can't be played either (the battle module checks the card).
   const b = createBattle({
-    seedNumber: 1, arena: game.world, origin: hex(6, 2),
-    player: { position: hex(6, 2), health: 10, maxHealth: 10, attack: 3, defense: 0, cards: {}, pouch: [{ id: 'smokeBomb', charges: 1 }] },
-    enemies: [{ id: 1, type: 'wolf', position: hex(7, 2) }], rules: { noFlee: true, thorns: 0, halfHeal: [] },
+    seedNumber: 1, origin: hex(6, 2),
+    player: { health: 10, maxHealth: 10, attack: 3, defense: 0, cards: {}, pouch: [{ id: 'smokeBomb', charges: 1 }] },
+    enemies: [{ id: 1, type: 'wolf', home: hex(7, 2) }], rules: { noFlee: true, thorns: 0, halfHeal: [] },
   });
   assert.equal(b.check({ type: 'card', index: 0 }).reason, 'noFlee');
   const end = winBattle(turns, game, { sturdy: false });

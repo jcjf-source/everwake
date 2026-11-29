@@ -7,17 +7,17 @@
  * that would strike or charge the player engages instead; once every enemy
  * has acted, `startBattle` begins a battle with the engaged enemies and
  * every other hunting enemy within BATTLE_JOIN_RANGE hexes of the player.
- * The arena is the radius-3 area around the player's hex (standing decision
- * 11); everyone starts where they stand on the map. Each enemy fights with
+ * A battle has no arena and no positions (systems/battle.js): it is fought
+ * where the player stands. Each enemy fights with
  * its derived stats (systems/bands.js: its home tier's health and damage,
- * G10; the Wake band's damage and a boar's longer charge, W06). A site's
+ * G10; the Wake band's damage and a boar's longer charge, W06: in a battle a harder one). A site's
  * scene (W03) starts a battle the same way. Travel stops (the
  * reaction's interrupt reason is `battle`). The battle is `game.battle`
  * (the battle module's object) until it ends.
  *
  * **During a battle** the turn pipeline accepts only the battle actions
- * (core/actions.js: `battlePlay { card, target?, to? }` and
- * `battleBasic { kind, target?, to?, item? }`; anything else is refused
+ * (core/actions.js: `battlePlay { card, target? }` and
+ * `battleBasic { kind, target?, item? }`; anything else is refused
  * `inBattle`). Each is one turn and costs no stride (standing decision 8);
  * the world's reactions do not run: the battle's own enemy step does. The
  * player stays on the world hex where the battle started. After each battle
@@ -92,7 +92,7 @@ import { createHoundReaction, isHound, houndSlain } from './hound.js';
 export const BATTLE_JOIN_RANGE = 2;
 
 /** The basic battle actions (`battleBasic.kind`). */
-export const BATTLE_BASICS = Object.freeze(['strike', 'step', 'use', 'flee']);
+export const BATTLE_BASICS = Object.freeze(['strike', 'use', 'flee']);
 
 const copy = (h) => ({ q: h.q, r: h.r });
 const seedOf = (game) => (game.world.seedNumber ?? 0) >>> 0;
@@ -142,11 +142,10 @@ export function startBattle(game, engaged) {
   const rules = battleRulesOf(game);
   game.battle = createBattle({
     seedNumber: seedOf(game),
-    arena: game.world,
     origin: at,
     player: battlePlayerFrom(game.player),
     enemies: foes.map((e) => ({
-      id: e.id, type: e.type, position: copy(e.position), health: e.health, home: copy(e.home),
+      id: e.id, type: e.type, health: e.health, home: copy(e.home),
       maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), charge: chargeOf(game, e),
     })),
     rules,
@@ -168,14 +167,13 @@ export const createCombatReactions = () => [
 
 /**
  * The battle module's action for a pipeline battle action, or null if it is
- * malformed: `battlePlay { card, target?, to? }` → `{ type: 'card', index }`,
- * `battleBasic { kind, target?, to?, item? }` → `{ type: kind, … }`.
+ * malformed: `battlePlay { card, target? }` → `{ type: 'card', index }`,
+ * `battleBasic { kind, target?, item? }` → `{ type: kind, … }`.
  */
 export function toBattleAction(action) {
   if (!action || typeof action !== 'object') return null;
   const extra = {};
   if (action.target !== undefined) extra.target = action.target;
-  if (action.to !== undefined) extra.to = action.to;
   if (action.type === 'battlePlay') return { type: 'card', index: action.card, ...extra };
   if (action.type === 'battleBasic' && BATTLE_BASICS.includes(action.kind)) {
     if (action.kind === 'use') return { type: 'use', item: action.item };
@@ -188,7 +186,6 @@ export function toBattleAction(action) {
 export function fromBattleAction(a) {
   const extra = {};
   if (a.target !== undefined) extra.target = a.target;
-  if (a.to !== undefined) extra.to = copy(a.to);
   if (a.type === 'card') return { type: 'battlePlay', card: a.index, ...extra };
   if (a.type === 'use') return { type: 'battleBasic', kind: 'use', item: a.item };
   return { type: 'battleBasic', kind: a.type, ...extra };

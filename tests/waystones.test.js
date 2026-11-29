@@ -82,12 +82,11 @@ test('a hold has one wave in the Quiet and one more per band; waves are spread o
 });
 
 test('the battle rules of a hold: the reserve arrives on its turns, and living through the turns wins', () => {
-  const arena = { tileAt: () => ({ terrain: 'grassland' }) };
-  const player = { position: hex(0, 0), health: 200, maxHealth: 200, attack: 0, defense: 9, cards: { brace: 4 }, pack: {} };
+  const player = { health: 200, maxHealth: 200, attack: 0, defense: 9, cards: { brace: 4 }, pack: {} };
   const b = createBattle({
-    seedNumber: 3, arena, origin: hex(0, 0), player,
-    enemies: [{ id: 1, type: 'boar', position: hex(3, 0) }],
-    hold: { turns: 4, reserve: [{ id: 2, type: 'wolf', position: hex(-3, 0), arrive: 3 }] },
+    seedNumber: 3, origin: hex(0, 0), player,
+    enemies: [{ id: 1, type: 'boar', home: hex(3, 0) }],
+    hold: { turns: 4, reserve: [{ id: 2, type: 'wolf', home: hex(-3, 0), arrive: 3 }] },
   });
   assert.deepEqual(b.hold(), { turns: 4, left: 4, waiting: 1, next: 3 });
   const play = () => b.act(b.options().find((a) => a.type === 'card') ?? b.options()[0]);
@@ -97,7 +96,7 @@ test('the battle rules of a hold: the reserve arrives on its turns, and living t
   r = play();
   assert.ok(r.events.some((e) => e.type === 'battleArrived' && e.enemies[0].enemy === 'wolf'), 'the wolf arrives on turn 3');
   assert.equal(b.hold().waiting, 0);
-  assert.equal(hexDistance(b.enemies().find((e) => e.id === 2).position, hex(0, 0)), 3, 'on the rim');
+  assert.equal(b.enemies().find((e) => e.id === 2).intent.kind, 'attack', 'and shows what it will do');
   // Round trip mid-hold.
   const back = restoreBattle(JSON.parse(JSON.stringify(b.serialize())), 3);
   assert.equal(back.ok, true, back.error);
@@ -109,17 +108,16 @@ test('the battle rules of a hold: the reserve arrives on its turns, and living t
 });
 
 test('a hold with nobody standing brings the next group at once', () => {
-  const arena = { tileAt: () => ({ terrain: 'grassland' }) };
   const b = createBattle({
-    seedNumber: 3, arena, origin: hex(0, 0),
-    player: { position: hex(0, 0), health: 50, maxHealth: 50, attack: 30, defense: 0, cards: {}, pack: {} },
-    enemies: [{ id: 1, type: 'boar', position: hex(1, 0) }],
-    hold: { turns: 6, reserve: [{ id: 2, type: 'wolf', position: hex(-3, 0), arrive: 5 }] },
+    seedNumber: 3, origin: hex(0, 0),
+    player: { health: 50, maxHealth: 50, attack: 30, defense: 0, cards: {}, pack: {} },
+    enemies: [{ id: 1, type: 'boar', home: hex(1, 0) }],
+    hold: { turns: 6, reserve: [{ id: 2, type: 'wolf', home: hex(-3, 0), arrive: 5 }] },
   });
   const r = b.act({ type: 'strike', target: 1 });
   assert.equal(r.outcome, null, 'not won while someone is still to come');
   assert.ok(r.events.some((e) => e.type === 'battleArrived'), 'the wolf comes now, not on turn 5');
-  const r2 = b.act({ type: 'step', to: hex(-1, 0) });
+  const r2 = b.act({ type: 'strike', target: 2 });
   assert.equal(r2.ok, true);
 });
 

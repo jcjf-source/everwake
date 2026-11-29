@@ -15,7 +15,7 @@ import { createTravel } from '../src/systems/travel.js';
 import { planRoute } from '../src/systems/movement.js';
 import { addItem, countOf, createInventory } from '../src/systems/inventory.js';
 import { rollLoot } from '../src/world/enemyPlacement.js';
-import { restoreBattle, ARENA_RADIUS } from '../src/systems/battle.js';
+import { restoreBattle } from '../src/systems/battle.js';
 import {
   createCombatReactions, fromBattleAction, toBattleAction, BATTLE_JOIN_RANGE,
 } from '../src/systems/battleFlow.js';
@@ -70,7 +70,7 @@ const snapshot = (game) => JSON.stringify({
 
 // ---------------------------------------------------------------- starting
 
-test('an enemy that reaches you starts a battle on the arena around you, and travel stops', () => {
+test('an enemy that reaches you starts a battle where you stand, and travel stops', () => {
   const { game, world, turns } = setup();
   place(game, hex(5, 3));
   // A slow skeleton beside the route (it moves on even turns only, so it waits there).
@@ -91,12 +91,9 @@ test('an enemy that reaches you starts a battle on the arena around you, and tra
   assert.equal(stop.done, 2, 'stopped beside it; the rest of the route is not walked');
   const b = game.battle;
   assert.ok(b, 'a battle is under way');
-  assert.deepEqual(b.origin(), game.player.position, 'centred where you stand');
-  assert.ok(hexEquals(b.player().position, game.player.position));
-  assert.deepEqual(b.enemies().map((e) => [e.id, e.position]), [[skeleton.id, skeleton.position]], 'everyone starts where they stand on the map');
-  const arena = b.arena();
-  assert.equal(arena.length, hexesInRange(b.origin(), ARENA_RADIUS).filter(world.has).length);
-  for (const t of arena) assert.equal(t.terrain, world.tileAt(t).terrain, `${hexKey(t)} copies the world`);
+  assert.deepEqual(b.origin(), game.player.position, 'fought where you stand');
+  assert.deepEqual(b.enemies().map((e) => [e.id, e.home]), [[skeleton.id, skeleton.home]]);
+  assert.equal(b.player().position, undefined, 'a battle has no positions');
   assert.equal(b.player().health, game.player.health);
   assert.equal(b.hand().length, 3);
   const last = game.log.at(-1);
@@ -179,11 +176,9 @@ test('during a battle only battle actions are accepted; refusals cost nothing', 
     [{ type: 'battlePlay' }, 'noCard'],
     [{ type: 'battleBasic', kind: 'dance' }, 'badAction'],
     [{ type: 'battleBasic', kind: 'strike', target: 999 }, 'noTarget'],
-    [{ type: 'battleBasic', kind: 'step', to: hex(7, 3) }, 'blocked'],
-    [{ type: 'battleBasic', kind: 'step', to: hex(9, 3) }, 'blocked'],
+    [{ type: 'battleBasic', kind: 'step', to: hex(7, 3) }, 'badAction'],
     [{ type: 'battleBasic', kind: 'use', item: 'stone' }, 'notUsable'],
     [{ type: 'battleBasic', kind: 'use', item: 'food' }, 'noItem'],
-    [{ type: 'battleBasic', kind: 'flee' }, 'notEdge'],
   ];
   for (const [action, reason] of bad) {
     const before = snapshot(game);
@@ -212,7 +207,7 @@ test('battle turns are one turn each, raise no Wake until the end, and the world
   const tally = game.expedition.tally.steps;
   for (let i = 0; i < 3 && game.battle; i++) {
     const turn = game.clock.turn;
-    const a = game.battle.options().find((o) => o.type === 'step') ?? game.battle.options()[0];
+    const a = game.battle.options().find((o) => o.type === 'card' && o.target === undefined) ?? game.battle.options().find((o) => o.type === 'strike');
     const r = battleAct(turns, game, a);
     assert.ok(r.ok, r.reason);
     assert.deepEqual([r.cost, game.clock.turn], [1, turn + 1], 'one turn');
@@ -222,7 +217,7 @@ test('battle turns are one turn each, raise no Wake until the end, and the world
   assert.deepEqual(other.position, otherAt, 'world enemies do not move during a battle');
   assert.ok(hexEquals(game.player.position, hex(6, 3)), 'you stay on the world hex where it started');
   assert.equal(game.expedition.tally.steps, tally, 'battle steps are not world steps');
-  assert.equal(wolf.health, ENEMY_TYPES.wolf.health, 'world health changes only when it ends');
+  if (game.battle) assert.equal(wolf.health, ENEMY_TYPES.wolf.health, 'world health changes only when it ends');
 });
 
 test('a consumable used in battle comes out of the pack; your health is the battle\'s', () => {
@@ -269,7 +264,7 @@ test('a win: the fallen are removed with their loot, you are back where it start
   assert.equal(game.player.health, r.events.filter((e) => e.type === 'battleEnemyAttack').at(-1)?.health ?? game.player.health, 'your health is what the battle left');
 });
 
-test('a flee: only from the edge; survivors keep their wounds and turn home; the next step starts no battle', () => {
+test('a flee: the enemies act first; survivors keep their wounds and turn home; the next step starts no battle', () => {
   const { game, turns } = setup();
   place(game, hex(6, 3));
   const wolf = foe(game, 'wolf', hex(7, 3));
@@ -279,8 +274,8 @@ test('a flee: only from the edge; survivors keep their wounds and turn home; the
   battleAct(turns, game, game.battle.options().find((o) => o.type === 'card'));
   const hurt = game.battle.enemies()[0].health;
   assert.ok(hurt < ENEMY_TYPES.wolf.health);
-  assert.equal(turns.perform(game, { type: 'battleBasic', kind: 'flee' }).reason, 'notEdge', 'not from the middle');
   const r = fleeBattle(turns, game);
+  assert.ok(types(r).includes('battleEnemyAttack'), 'the wolf gets its blow in as you go');
   assert.equal(game.battle, null);
   assert.equal(r.events.find((e) => e.type === 'battleEnded').outcome, 'fled');
   assert.ok(hexEquals(game.player.position, hex(6, 3)), 'back where it started');
@@ -368,9 +363,8 @@ test('a reload mid-battle resumes the same battle, and plays on identically', ()
 
 test('the pipeline battle actions map to the battle\'s and back', () => {
   const cases = [
-    [{ type: 'card', index: 1, target: 3, to: hex(1, 2) }, { type: 'battlePlay', card: 1, target: 3, to: hex(1, 2) }],
+    [{ type: 'card', index: 1, target: 3 }, { type: 'battlePlay', card: 1, target: 3 }],
     [{ type: 'strike', target: 2 }, { type: 'battleBasic', kind: 'strike', target: 2 }],
-    [{ type: 'step', to: hex(0, 1) }, { type: 'battleBasic', kind: 'step', to: hex(0, 1) }],
     [{ type: 'use', item: 'herbs' }, { type: 'battleBasic', kind: 'use', item: 'herbs' }],
     [{ type: 'flee' }, { type: 'battleBasic', kind: 'flee' }],
   ];
@@ -379,6 +373,7 @@ test('the pipeline battle actions map to the battle\'s and back', () => {
     assert.deepEqual(toBattleAction(p), b);
   }
   assert.equal(toBattleAction({ type: 'battleBasic', kind: 'nap' }), null);
+  assert.equal(toBattleAction({ type: 'battleBasic', kind: 'step', to: hex(0, 1) }), null, 'there is no stepping');
   assert.equal(toBattleAction({ type: 'move' }), null);
 });
 
@@ -400,37 +395,30 @@ test('choosing in the scene: one choice is taken at once; several are picked in 
 
   // Brace: nothing to choose.
   assert.deepEqual(BT.startChoice(b, { kind: 'card', index: 1 }), { action: { type: 'card', index: 1 } });
-  // Slash: two wolves beside you: choose a target.
+  // Slash: two wolves: choose a target.
   let c = BT.startChoice(b, { kind: 'card', index: 2 });
   assert.ok(c.pending);
   assert.equal(BT.resolveChoice(b, c.pending).stage, 'target');
   const buttons = BT.choiceButtons(b, c.pending);
-  assert.deepEqual(buttons.map((x) => x.text), [`Wolf 1 → −${b.previewStrike(w1.id, 1).damage}`, `Wolf 2 ↘ −${b.previewStrike(w2.id, 1).damage}`]);
-  assert.deepEqual(BT.choiceHexes(b, c.pending), [w1.position, w2.position]);
-  assert.deepEqual(BT.tapChoice(b, c.pending, w2.position), { action: { type: 'card', index: 2, target: w2.id } });
-  assert.equal(BT.tapChoice(b, c.pending, hex(5, 3)), null, 'not a choice');
-  // Lunge: where to step (or strike from here), then whom.
+  assert.deepEqual(buttons.map((x) => x.text), [`Wolf 1 −${b.previewStrike(w1.id, 1).damage}`, `Wolf 2 −${b.previewStrike(w2.id, 1).damage}`]);
+  assert.deepEqual(BT.choiceTargets(b, c.pending), [w1.id, w2.id]);
+  assert.deepEqual(BT.tapChoice(b, c.pending, w2.id), { action: { type: 'card', index: 2, target: w2.id } });
+  assert.equal(BT.tapChoice(b, c.pending, 999), null, 'not a choice');
+  assert.equal(BT.tapChoice(b, c.pending, null), null, 'a tap on no enemy');
+  // Lunge strikes too: whom.
   c = BT.startChoice(b, { kind: 'card', index: 0 });
-  assert.equal(BT.resolveChoice(b, c.pending).stage, 'to');
-  const tos = BT.choiceButtons(b, c.pending);
-  assert.equal(tos[0].text, 'Strike from here');
-  assert.ok(tos.slice(1).every((x) => x.text.startsWith('Step ')));
-  const stay = BT.pickChoice(b, c.pending, { to: null });
-  assert.equal(BT.resolveChoice(b, stay.pending).stage, 'target', 'two wolves in reach from here');
-  const tap = BT.tapChoice(b, c.pending, b.player().position);
-  assert.deepEqual(tap, stay, 'tapping your own hex is "strike from here"');
+  assert.equal(BT.resolveChoice(b, c.pending).stage, 'target');
   // Use item: choose what (rations and herbs); one choice goes at once.
   c = BT.startChoice(b, { kind: 'use' });
   assert.equal(BT.resolveChoice(b, c.pending).stage, 'item');
   assert.deepEqual(BT.pickChoice(b, c.pending, { item: 'herbs' }), { action: { type: 'use', item: 'herbs' } });
-  // Flee: not from here.
-  assert.equal(BT.startChoice(b, { kind: 'flee' }), null);
-  assert.equal(BT.battleBasicButtons(b, null).find((x) => x.kind === 'flee').enabled, false);
-  assert.match(BT.battleBasicButtons(b, null).find((x) => x.kind === 'flee').label, /arena edge/);
+  // Flee: nothing to choose.
+  assert.deepEqual(BT.startChoice(b, { kind: 'flee' }), { action: { type: 'flee' } });
+  assert.deepEqual(BT.battleBasicButtons(b, null).map((x) => [x.kind, x.enabled]), [['strike', true], ['use', true], ['flee', true]]);
   // The hand as buttons; the armed one is marked.
   const hand = BT.battleHandButtons(b, { source: { kind: 'card', index: 2 } });
   assert.deepEqual(hand.map((x) => [x.name, x.enabled, x.armed]), [['Lunge', true, false], ['Brace', true, false], ['Slash', true, true]]);
-  assert.equal(BT.describeHint(b, null), 'Play a card or take an action; the enemies act after you.');
+  assert.equal(BT.describeHint(b, null), 'Play a card or take an action; the enemies then do what they show.');
   assert.equal(BT.describeHint(b, { source: { kind: 'card', index: 2 } }), 'Tap an enemy to strike (or a button below)');
   // Choosing changes nothing.
   assert.ok(b.hand().length === 3 && b.turn() === 1);
@@ -450,7 +438,9 @@ test('the scene\'s enemies, intents and status', () => {
   assert.equal(wolf.damage, ENEMY_TYPES.wolf.attack - b.player().defense);
   assert.equal(wolf.label, `Wolf · 8/8 · will attack: ${wolf.damage} damage`);
   assert.match(BT.describeBattleStatus(b), /^Turn 1 · Health 24\/24 · Deck \d+ · Discard 0$/);
-  assert.equal(BT.describeIntent(b, { type: 'wolf', intent: { kind: 'defend', block: 2 } }), 'will guard (+2 defense)');
-  assert.equal(BT.describeIntent(b, { type: 'wolf', intent: { kind: 'move', to: hex(0, 0) } }), 'will close in');
+  assert.equal(list[1].intent, 'defend', 'a skeleton guards first');
+  assert.equal(list[1].damage, null);
+  assert.equal(BT.describeIntent(b, { id: 1, type: 'wolf', intent: { kind: 'defend', block: 2 } }), 'will guard (+2 defense)');
+  assert.equal(BT.describeIntent(b, { id: 1, type: 'boar', intent: { kind: 'windUp' } }), 'is gathering itself: it charges next turn');
 });
 

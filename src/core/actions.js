@@ -183,8 +183,8 @@ export const ACTIONS = Object.freeze({
   }),
   /**
    * Battle (G08, systems/battleFlow.js): play the battle card at `card` in
-   * the battle hand, `{ type: 'battlePlay', card, target?, to? }` (`target`
-   * an enemy id, `to` the hex a stepping card steps to). One turn, no
+   * the battle hand, `{ type: 'battlePlay', card, target? }` (`target`
+   * an enemy id). One turn, no
    * Wake; only while a battle is running. The world's reactions do not
    * run (`battle: true`): the battle's enemies act inside it.
    */
@@ -196,8 +196,8 @@ export const ACTIONS = Object.freeze({
   }),
   /**
    * A basic battle action, always there whatever the hand:
-   * `{ type: 'battleBasic', kind: 'strike', target }`, `{ kind: 'step', to }`,
-   * `{ kind: 'use', item }` or `{ kind: 'flee' }` (only from an arena edge).
+   * `{ type: 'battleBasic', kind: 'strike', target }`,
+   * `{ kind: 'use', item }` or `{ kind: 'flee' }` (the enemies act first).
    * As battlePlay.
    */
   battleBasic: Object.freeze({

@@ -1,57 +1,56 @@
 /**
- * The battle scene's arena (G08): the radius-3 hex area drawn with the same
- * hex and terrain renderer as the world map (gridRenderer.js drawGrid),
- * fitted to the canvas at a fixed zoom, with the player, the enemies
- * (enemyArt.js: health bars and intent rings) and the scene's own marks:
- *  - the arena edge (a faint dashed rim on open edge hexes: where you can
- *    flee from);
- *  - each enemy's intent: an arrow to the hex it will close in to, a dashed
- *    red line along a charge, a badge with the damage of an attack or
- *    charge, a small shield for a guard;
- *  - the hexes the current choice offers (a gold rim), and hover.
+ * The battle scene's picture (G08; no arena since the combat rework): you
+ * on the left and the living enemies in a line on the right, on a strip of
+ * the ground the fight is on, drawn with the same hex and terrain renderer
+ * as the world map (gridRenderer.js drawGrid). Where anyone stands means
+ * nothing in the rules (systems/battle.js): the line is only a picture, and
+ * a way to tap an enemy.
+ *
+ * Over the line, each enemy's intent: a badge with the damage of an attack
+ * or charge, a small shield for a guard, an amber mark while a charger
+ * gathers itself; and a gold rim on the enemies the current choice offers.
  * Reads state only.
  */
-import { hexCorners, hexKey } from '../world/hex.js';
+import { hexCorners, hexEquals, hexKey } from '../world/hex.js';
 import { fitView, hexToScreen } from './gridView.js';
 import { drawGrid } from './gridRenderer.js';
 
-/** Largest arena hex size (CSS px): the arena never grows beyond this on big screens. */
-export const ARENA_MAX_HEX = 46;
+/** Largest hex size (CSS px): the line never grows beyond this on big screens. */
+export const LINEUP_MAX_HEX = 46;
 
 /** Enemy intents (systems/battle.js) as the enemy art's rings. */
-const RING = Object.freeze({ attack: 'attack', charge: 'charge', move: 'approach', defend: 'defend' });
+const RING = Object.freeze({ attack: 'attack', charge: 'charge', windUp: 'approach', defend: 'defend' });
 
-/** The view that fits the arena `tiles` (`[{ q, r }]`) into a width × height canvas. */
-export const arenaView = (tiles, width, height) => fitView(tiles, width, height, { margin: 10, maxSize: ARENA_MAX_HEX });
+/** Where the player stands in the picture. */
+export const LINEUP_PLAYER = Object.freeze({ q: 0, r: 0 });
+
+/** Where the `i`th living enemy stands in the picture (a gap of one hex from the player). */
+export const lineupHex = (i) => ({ q: 2 + i, r: 0 });
+
+/**
+ * The picture's hexes for `count` living enemies: the row everyone stands
+ * on, and a row of ground above and below it.
+ */
+export function lineupTiles(count) {
+  const last = 2 + Math.max(1, count); // one spare hex past the last enemy
+  const out = [];
+  for (let q = -1; q <= last; q++) out.push({ q, r: 0 });
+  for (let q = 0; q <= last; q++) out.push({ q, r: -1 });
+  for (let q = -1; q < last; q++) out.push({ q, r: 1 });
+  return out;
+}
+
+/** The view that fits the picture's `tiles` into a width × height canvas. */
+export const lineupView = (tiles, width, height) => fitView(tiles, width, height, { margin: 10, maxSize: LINEUP_MAX_HEX });
+
+/** The index of the living enemy drawn at hex `h`, or -1. */
+export const lineupIndexAt = (h, count) => (h && h.r === 0 && h.q >= 2 && h.q < 2 + count ? h.q - 2 : -1);
 
 function tracePoly(ctx, c, r) {
   const pts = hexCorners(c.x, c.y, r);
   ctx.moveTo(pts[0].x, pts[0].y);
   for (let i = 1; i < 6; i++) ctx.lineTo(pts[i].x, pts[i].y);
   ctx.closePath();
-}
-
-function drawArrow(ctx, a, b, s, colour) {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len;
-  const uy = dy / len;
-  const from = { x: a.x + ux * s * 0.5, y: a.y + uy * s * 0.5 };
-  const to = { x: b.x - ux * s * 0.35, y: b.y - uy * s * 0.35 };
-  const head = s * 0.28;
-  ctx.lineCap = 'round';
-  for (const [w, col] of [[Math.max(3, s * 0.14), 'rgba(12,16,14,0.55)'], [Math.max(1.5, s * 0.07), colour]]) {
-    ctx.beginPath();
-    ctx.moveTo(from.x, from.y);
-    ctx.lineTo(to.x, to.y);
-    ctx.moveTo(to.x - ux * head - uy * head * 0.7, to.y - uy * head + ux * head * 0.7);
-    ctx.lineTo(to.x, to.y);
-    ctx.lineTo(to.x - ux * head + uy * head * 0.7, to.y - uy * head - ux * head * 0.7);
-    ctx.lineWidth = w;
-    ctx.strokeStyle = col;
-    ctx.stroke();
-  }
 }
 
 function drawBadge(ctx, c, s, text, fill) {
@@ -93,60 +92,42 @@ function drawShield(ctx, c, s) {
 /**
  * @param {CanvasRenderingContext2D} ctx
  * @param {{ width: number, height: number, view: object,
- *   tiles: Array<{ q: number, r: number, terrain: string, open: boolean, edge: boolean }>,
- *   tileAt: (h: object) => object, sanctuary: object | null,
- *   player: { q: number, r: number },
- *   enemies: Array<{ at: object, type: string, health: number, maxHealth: number, intent: string | null,
- *     intentTo?: object | null, damage?: number | null, block?: number | null }>,
- *   choices: Array<{ q: number, r: number }>, hovered: { q: number, r: number } | null }} frame
+ *   tiles: Array<{ q: number, r: number }>, ground: object | null,
+ *   enemies: Array<{ id: number, type: string, health: number, maxHealth: number, intent: string | null, damage?: number | null }>,
+ *   targets: number[], hovered: { q: number, r: number } | null }} frame
+ *   `ground`: the world tile the battle is fought on (every hex of the picture is drawn as it);
+ *   `enemies`: the living enemies in line order; `targets`: the ids the current choice offers.
  */
 export function drawBattle(ctx, frame) {
-  const { width, height, view, tiles } = frame;
+  const { width, height, view, tiles, ground } = frame;
   const keys = new Set(tiles.map(hexKey));
   const s = view.size;
+  const spots = frame.enemies.map((e, i) => ({ ...e, at: lineupHex(i) }));
+  const hovered = frame.hovered && spots.some((e) => hexEquals(e.at, frame.hovered)) ? frame.hovered : null;
   drawGrid(ctx, {
     width, height, view,
-    cells: tiles.map((t) => ({ q: t.q, r: t.r })),
+    cells: tiles,
     has: (h) => keys.has(hexKey(h)),
-    tileAt: frame.tileAt,
-    sanctuary: frame.sanctuary && keys.has(hexKey(frame.sanctuary)) ? frame.sanctuary : null,
-    ui: { hovered: frame.hovered, selected: null, showCoords: false },
-    player: frame.player,
-    enemies: frame.enemies.map((e) => ({ position: e.at, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: RING[e.intent] ?? 'idle' })),
+    tileAt: (h) => ({ ...ground, q: h.q, r: h.r }),
+    sanctuary: null,
+    ui: { hovered, selected: null, showCoords: false },
+    player: LINEUP_PLAYER,
+    enemies: spots.map((e) => ({ position: e.at, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: RING[e.intent] ?? 'idle' })),
   });
 
-  // The arena edge: where you can flee from.
-  ctx.beginPath();
-  for (const t of tiles) if (t.edge && t.open) tracePoly(ctx, hexToScreen(view, t), s * 0.9);
-  ctx.setLineDash([Math.max(2, s * 0.1), Math.max(2, s * 0.12)]);
-  ctx.lineWidth = Math.max(1, s * 0.04);
-  ctx.strokeStyle = 'rgba(236,230,212,0.32)';
-  ctx.stroke();
-  ctx.setLineDash([]);
-
   // Intents.
-  for (const e of frame.enemies) {
+  for (const e of spots) {
     const c = hexToScreen(view, e.at);
-    if (e.intent === 'move' && e.intentTo) drawArrow(ctx, c, hexToScreen(view, e.intentTo), s, 'rgba(226,160,82,0.95)');
-    if (e.intent === 'charge' && e.intentTo) {
-      const to = hexToScreen(view, e.intentTo);
-      ctx.beginPath();
-      ctx.moveTo(c.x, c.y);
-      ctx.lineTo(to.x, to.y);
-      ctx.setLineDash([Math.max(3, s * 0.16), Math.max(3, s * 0.12)]);
-      ctx.lineWidth = Math.max(2, s * 0.08);
-      ctx.strokeStyle = 'rgba(222,92,78,0.9)';
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
     if ((e.intent === 'attack' || e.intent === 'charge') && e.damage) drawBadge(ctx, c, s, String(e.damage), 'rgb(176,58,46)');
+    if (e.intent === 'windUp') drawBadge(ctx, c, s, '…', 'rgb(176,120,52)');
     if (e.intent === 'defend') drawShield(ctx, c, s);
   }
 
-  // What the current choice offers.
-  if (frame.choices.length) {
+  // Whom the current choice offers.
+  const offered = spots.filter((e) => frame.targets.includes(e.id));
+  if (offered.length) {
     ctx.beginPath();
-    for (const h of frame.choices) tracePoly(ctx, hexToScreen(view, h), s * 0.84);
+    for (const e of offered) tracePoly(ctx, hexToScreen(view, e.at), s * 0.84);
     ctx.fillStyle = 'rgba(232,200,128,0.16)';
     ctx.fill();
     ctx.lineWidth = Math.max(2, s * 0.08);

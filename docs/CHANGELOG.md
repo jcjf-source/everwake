@@ -5,6 +5,16 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Combat is just combat: no arena
+- **A battle has no positions any more.** No hex arena, no stepping, no reach, no cover and no edge to flee from: it is you against a line of enemies. Every card can strike any enemy, and every enemy that means to strike you does.
+- **Intents carry the fight.** Each enemy shows what it will do next, with the damage. A wolf attacks every turn. A boar gathers itself (nothing), charges (attack +2), then attacks, and round again. A skeleton guards and attacks in turn. A hurt wolf sometimes guards.
+- **Cards:** Lunge is now a strike with +1 defense. Sidestep makes the next blow against you this turn miss altogether (best against one big hit; Brace is better against several). Cleave and Whirlwind strike every enemy. Piercing Thrust and Fire Flask no longer have a range, and Fire Flask's splash hits every other enemy.
+- **Basic actions:** Strike, Use item and Flee. Step is gone. Flee works from anywhere, but the enemies do what they show first, so a blow may land as you go (and can defeat you). A Smoke Bomb still gets you away at once, which is now what it is for.
+- **The Wake's longer boar charge** (Restless and up) is a harder charge in battle: +1 damage.
+- **The scene** shows you and the enemies in a line on the ground you are fighting on, each with its intent; tap an enemy to target it.
+- **The simulation's fighter** was rewritten for the new rules. In a short run (4 seeds × 4 expeditions) fights came out deadlier than before: cautious 13% of expeditions lost (was 0%), greedy 44% (was 25%). Numbers are untuned; W14 owns that.
+- Old saves are refused (save format 20, battle save version 6).
+
 ### The larger world
 - **The world is bigger:** radius 85 instead of 40, about 4.5 times the land. The Mid Wilds now start 25 hexes out and the Deep Frontier 55, so reaching the far side of the map is a real undertaking, and attuned waystones matter for getting there.
 - **Broader land:** lakes, ridges, forests and rivers are about half as wide again, so a region takes a while to cross.

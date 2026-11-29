@@ -38,11 +38,11 @@ import { battleAct, fleeBattle, loseBattle, winBattle } from './helpers/battle.j
 const OPEN = Array.from({ length: 7 }, () => '. . . . . . .');
 const O = hex(3, 3);
 const SEED = 4242;
-const arena = asciiWorld(OPEN).world;
-const you = (over = {}) => ({ position: O, health: 24, maxHealth: 24, attack: 4, defense: 1, cards: {}, pack: {}, ...over });
-const wolfAt = (h, id = 1, over = {}) => ({ id, type: 'wolf', position: h, home: h, ...over });
+const you = (over = {}) => ({ health: 24, maxHealth: 24, attack: 4, defense: 1, cards: {}, pack: {}, ...over });
+/** A wolf whose home is `h` (a battle has no positions: the hex only seeds its loot). */
+const wolfAt = (h, id = 1, over = {}) => ({ id, type: 'wolf', home: h, ...over });
 const battleWith = ({ player = {}, enemies = [wolfAt(hex(4, 3))] } = {}) =>
-  createBattle({ seedNumber: SEED, arena, origin: O, player: you(player), enemies });
+  createBattle({ seedNumber: SEED, origin: O, player: you(player), enemies });
 /** A battle with `pouch`, whose hand is `hand` (pile entries: gear ids or instance indices) and nothing else drawn. */
 function withHand(pouch, hand, opts = {}) {
   const b = battleWith({ ...opts, player: { ...opts.player, pouch } });
@@ -107,10 +107,9 @@ test('heal restores health up to the maximum (Herbal Surge also blocks)', () => 
   assert.equal(b.act({ type: 'card', index: 0 }).events.find((e) => e.type === 'battleHeal').healed, 0);
 });
 
-test('flee anywhere: a Smoke Bomb flees from the middle of the arena, and the enemies do not act', () => {
+test('flee anywhere: a Smoke Bomb flees at once, and the enemies do not act', () => {
   const b = withHand([{ id: 'smokeBomb', charges: 1 }], [0]);
-  assert.equal(b.isEdge(O), false);
-  assert.equal(b.check({ type: 'flee' }).reason, 'notEdge');
+  assert.equal(b.enemies()[0].intent.kind, 'attack', 'a plain Flee would take this blow');
   const r = b.act({ type: 'card', index: 0 });
   assert.equal(r.outcome, 'fled');
   assert.deepEqual(r.events.map((e) => e.type), ['battleFled', 'battleCardSpent']);
@@ -119,48 +118,37 @@ test('flee anywhere: a Smoke Bomb flees from the middle of the arena, and the en
   assert.equal(describeEvents(r.events), 'Smoke Bomb: you slip away · Smoke Bomb is spent');
 });
 
-test('pierce: the strike ignores the enemy\'s defense and block; cover still counts', () => {
-  const wolf = wolfAt(hex(5, 3)); // two hexes away: Piercing Thrust reaches 2
+test('pierce: the strike ignores the enemy\'s defense and block', () => {
+  const wolf = wolfAt(hex(5, 3));
   let b = withHand([{ id: 'piercingThrust', charges: 3 }], [0], { enemies: [wolf] });
   const data = b.serialize();
   data.enemies[0].block = 2;
   b = restoreBattle(data, SEED).battle;
   const preview = b.previewStrike(1, 1, { pierce: true });
-  assert.deepEqual(preview, { damage: 5, cover: 0, block: 0, pierce: true });
+  assert.deepEqual(preview, { damage: 5, block: 0, pierce: true });
   assert.equal(b.previewStrike(1, 1).damage, damageOf(5, ENEMY_TYPES.wolf.defense + 2), 'without pierce: defense and block');
   const r = b.act(cardAction(b, 0, { target: 1 }));
   const hit = r.events.find((e) => e.type === 'battleStrike');
   assert.deepEqual([hit.damage, hit.block, hit.pierce], [5, 0, true]);
   assert.equal(foe(b).health, 8 - 5);
   assert.match(describeEvent(hit), /^Piercing Thrust: the wolf takes 5 \(pierces\)/);
-  // Cover still counts: a wolf in the woods.
-  const woods = asciiWorld(['. . . . . . .', '. . . . . . .', '. . . . . . .', '. . . . . f .', '. . . . . . .', '. . . . . . .', '. . . . . . .']).world;
-  const c = createBattle({ seedNumber: SEED, arena: woods, origin: O, player: you({ pouch: [{ id: 'piercingThrust', charges: 3 }] }), enemies: [wolf] });
-  assert.ok(c.previewStrike(1, 1, { pierce: true }).cover > 0);
-  assert.equal(c.previewStrike(1, 1, { pierce: true }).damage, damageOf(5, c.previewStrike(1, 1, { pierce: true }).cover));
 });
 
-test('splash: each other enemy beside the target takes the splash, and may fall; enemies farther off do not', () => {
-  const target = wolfAt(hex(5, 3), 1, { maxHealth: 12, health: 12 }); // a Deep Frontier wolf // 2 away: Fire Flask reaches 3
-  const beside = wolfAt(hex(5, 2), 2, { health: 1 });
-  const besideToo = wolfAt(hex(6, 3), 3);
-  const away = wolfAt(hex(1, 3), 4);
-  const b = withHand([{ id: 'fireFlask', charges: 1 }], [0], { enemies: [target, beside, besideToo, away] });
+test('splash: every other enemy takes the splash, and may fall', () => {
+  const target = wolfAt(hex(5, 3), 1, { maxHealth: 12, health: 12 }); // a Deep Frontier wolf
+  const weak = wolfAt(hex(5, 2), 2, { health: 1 });
+  const other = wolfAt(hex(6, 3), 3);
+  const b = withHand([{ id: 'fireFlask', charges: 1 }], [0], { enemies: [target, weak, other] });
   const r = b.act(cardAction(b, 0, { target: 1 }));
   const splashes = r.events.filter((e) => e.type === 'battleSplash');
   assert.deepEqual(splashes.map((e) => [e.id, e.damage]), [[2, 1], [3, 1]]);
   assert.equal(foe(b, 2).health, 0);
   assert.ok(r.events.some((e) => e.type === 'battleEnemyDown' && e.id === 2), 'a splash can bring one down');
-  assert.deepEqual(b.loot(), rollLoot(SEED, beside), 'with its loot');
+  assert.deepEqual(b.loot(), rollLoot(SEED, weak), 'with its loot');
   assert.equal(foe(b, 3).health, 8 - 1);
-  assert.equal(foe(b, 4).health, 8, 'not beside the target');
   assert.equal(foe(b, 1).health, 12 - damageOf(4 + 2, ENEMY_TYPES.wolf.defense));
   assert.equal(describeEvent(splashes[1]), 'Fire Flask splashes the wolf: 1 · 7/8');
   assert.equal(r.events.at(-1).type === 'battleTurn' && r.events.some((e) => e.type === 'battleCardSpent'), true);
-  // Reach 3 works; 4 does not.
-  const far = withHand([{ id: 'fireFlask', charges: 1 }], [0], { enemies: [wolfAt(hex(6, 2))] });
-  assert.equal(hexDistance(hex(6, 2), O), 3);
-  assert.equal(far.check({ type: 'card', index: 0, target: 1 }).ok, true);
 });
 
 test('charges: each play spends one; a card with charges left comes back in the same fight; at 0 it leaves the battle', () => {
@@ -405,7 +393,7 @@ test('the battle panel shows uses on the card and in its name; the Pack dialog l
   const b = withHand([{ id: 'whirlwind', charges: 2 }], [0, 'slash']);
   const [ww, slash] = BT.battleHandButtons(b, null);
   assert.deepEqual([ww.name, ww.charges], ['Whirlwind · 2 uses', 2]);
-  assert.equal(ww.label, 'Whirlwind · 2 uses: Strike every enemy beside you, +1 attack.');
+  assert.equal(ww.label, 'Whirlwind · 2 uses: Strike every enemy, +1 attack.');
   assert.deepEqual([slash.name, slash.charges], ['Slash', null]);
   b.act({ type: 'card', index: 0 });
   assert.equal(BT.battleHandButtons(b, null).find((c) => c.card === 'whirlwind')?.name ?? 'Whirlwind · 1 use', 'Whirlwind · 1 use');
@@ -413,7 +401,7 @@ test('the battle panel shows uses on the card and in its name; the Pack dialog l
   assert.equal(PT.chargedName('fireFlask', 1), 'Fire Flask · 1 use');
   assert.equal(PT.describePouchHeading(2, 3), 'Pouch · 2/3 cards');
   assert.deepEqual(PT.pouchRows([{ id: 'whirlwind', charges: 1 }]), [{
-    index: 0, card: 'whirlwind', name: 'Whirlwind · 1 use', detail: 'Strike every enemy beside you, +1 attack. (of 2 uses when new)',
+    index: 0, card: 'whirlwind', name: 'Whirlwind · 1 use', detail: 'Strike every enemy, +1 attack. (of 2 uses when new)',
     drop: { text: 'Drop', label: 'Drop Whirlwind · 1 use: it is gone for good' },
   }]);
   // A piercing card's target buttons preview the pierced damage.

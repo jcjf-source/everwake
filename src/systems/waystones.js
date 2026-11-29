@@ -6,9 +6,9 @@
  * there (systems/battle.js `hold`). It lasts HOLD.turns battle turns, and
  * enemies come in waves: HOLD.wavesBase + HOLD.wavesPerBand per Wake band
  * (Quiet 1 … Breaking 5) of HOLD.waveSize each, drawn from HOLD.foes for the
- * stone's distance tier. The first wave is there at the start, standing on
- * the arena's rim; the others wait on the map just outside it as transient
- * enemies (systems/spawns.js) and arrive spread over the hold. Lived
+ * stone's distance tier. The first wave is there at the start; the
+ * others wait on the map near the stone as transient enemies
+ * (systems/spawns.js) and arrive spread over the hold. Lived
  * through (or every enemy down), the waystone opens: the player is back at
  * the sanctuary with everything they carry, and the expedition ends as a
  * return (systems/battleFlow.js `endBattle`, a `returned` event with `via:
@@ -29,7 +29,7 @@ import { HOLD, TIERS } from '../data/expeditionTuning.js';
 import { hexDistance, hexEquals, hexesInRange } from '../world/hex.js';
 import { hashInts } from '../core/rng.js';
 import { tierOf } from '../world/tiers.js';
-import { createBattle, battlePlayerFrom, ARENA_RADIUS } from './battle.js';
+import { createBattle, battlePlayerFrom } from './battle.js';
 import { canSpawnAt, addTransient } from './spawns.js';
 import { enemyAttackOf, chargeOf } from './bands.js';
 import { bandIndexOf } from './wake.js';
@@ -69,13 +69,16 @@ export function attune(game, h) {
 }
 
 /**
- * Where the hold's enemies wait: dry land just outside reach, nearest the
- * arena's rim first, in a seeded order. As many as there is room for.
+ * Where the hold's enemies wait on the map: dry land WAIT_RANGE hexes from
+ * the stone, nearest first, in a seeded order. As many as there is room for.
+ * (The battle itself has no positions: this is only where they stand on the
+ * map until they come, or leave.)
  */
+const WAIT_RANGE = 3;
 function waitingSpots(game, at, count) {
   const seed = ((game.world.seedNumber ?? 0) ^ SALT) >>> 0;
-  const spots = hexesInRange(at, ARENA_RADIUS + 1)
-    .filter((h) => hexDistance(h, at) >= ARENA_RADIUS && canSpawnAt(game, h))
+  const spots = hexesInRange(at, WAIT_RANGE + 1)
+    .filter((h) => hexDistance(h, at) >= WAIT_RANGE && canSpawnAt(game, h))
     .map((h) => ({ h, d: hexDistance(h, at), k: hashInts(seed, h.q, h.r, game.expedition?.number ?? 0) }))
     .sort((a, b) => a.d - b.d || a.k - b.k);
   return spots.slice(0, count).map((s) => s.h);
@@ -105,7 +108,7 @@ export function startHold(game, poi) {
     const type = foes[hashInts(seed, h.q, h.r, game.clock.turn + i) % foes.length];
     const e = addTransient(game, type, h, 'hunting');
     const spec = {
-      id: e.id, type: e.type, position: copy(e.position), home: copy(e.home), health: e.health,
+      id: e.id, type: e.type, home: copy(e.home), health: e.health,
       maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), charge: chargeOf(game, e),
     };
     if (wave === 0) first.push(spec);
@@ -118,7 +121,6 @@ export function startHold(game, poi) {
   }
   game.battle = createBattle({
     seedNumber: (game.world.seedNumber ?? 0) >>> 0,
-    arena: game.world,
     origin,
     player: battlePlayerFrom(game.player),
     enemies: first,
