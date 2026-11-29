@@ -83,6 +83,9 @@ async function boot() {
     leadText,
     { createMusic },
     { moodOf },
+    { groundOf, terrainOn, toolsOf },
+    research,
+    researchText,
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -149,6 +152,9 @@ async function boot() {
     import('./ui/leadText.js'),
     import('./audio/music.js'),
     import('./audio/score.js'),
+    import('./systems/tools.js'),
+    import('./systems/research.js'),
+    import('./ui/researchText.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
@@ -262,10 +268,8 @@ async function boot() {
   let readoutText = text.MOVE_HINT;
   let cam = null; // created once the canvas has a size
 
-  const terrainOf = (h) => {
-    const t = world.tileAt(h);
-    return t ? TERRAIN[t.terrain] : null;
-  };
+  // W13: the terrain as the player meets it (the Raft and the Picks open deep water and mountains).
+  const terrainOf = (h) => terrainOn(groundOf(game), h);
   const labelOf = (h) => text.placeLabel(h, terrainOf(h), world.sanctuary);
 
   // Resource nodes as the player knows them: only on mapped hexes.
@@ -345,7 +349,7 @@ async function boot() {
     // W07: the walk never takes the step that would spend the last of your health past Breaking (§5.4).
     guard: (to) => (routeEstimate(game, [to]).deadly ? 'deadly' : null),
     // W07: a walk towards a sighted site goes on in legs, as the fog lifts, until the site is in reach.
-    next: () => (ui.towards ? nextLegTowards(world, legState(), ui.towards)?.path ?? null : null),
+    next: () => (ui.towards ? nextLegTowards(groundOf(game), legState(), ui.towards)?.path ?? null : null),
   });
 
   /** The main map's view of the camera: flat, or tilted with `?view=tilt`. */
@@ -370,7 +374,7 @@ async function boot() {
         sanctuary: world.sanctuary,
         ui,
         player: player.position,
-        stepRim: travel.active ? [] : hexNeighbors(player.position).filter((h) => world.isWalkable(h) && !enemyInfo(h)),
+        stepRim: travel.active ? [] : hexNeighbors(player.position).filter((h) => groundOf(game).isWalkable(h) && !enemyInfo(h)),
         route,
         noWay: ui.noWay,
         fog: memory,
@@ -610,7 +614,7 @@ async function boot() {
     } else if (e.type === 'stopped' || e.type === 'interrupted' || e.type === 'halted') {
       // Keep the rest of the route as a preview: tapping the destination (or
       // the node it leads to, or the site it heads for) resumes it.
-      const rest = planRoute(world, player.position, e.destination, { knows: memory.isKnown, avoid: enemyInfo, stepCost: planningCost(game) });
+      const rest = planRoute(groundOf(game), player.position, e.destination, { knows: memory.isKnown, avoid: enemyInfo, stepCost: planningCost(game) });
       const target = ui.travelTarget;
       const towards = !!ui.towards;
       ui.travelTarget = null;
@@ -739,13 +743,13 @@ async function boot() {
 
   /** Why there is no route towards a sighted site (W05): as near as the map goes, or no mapped way nearer. */
   function planTowardsWay(site) {
-    const r = planTowards(world, player.position, site, { knows: memory.isKnown, avoid: enemyInfo, stepCost: planningCost(game) });
+    const r = planTowards(groundOf(game), player.position, site, { knows: memory.isKnown, avoid: enemyInfo, stepCost: planningCost(game) });
     return r.status === 'here' ? text.TOWARDS_HERE : text.TOWARDS_NO_WAY;
   }
 
   function handleTap(h) {
     const { stop, action } = decideTap(
-      world,
+      groundOf(game),
       {
         position: player.position, preview: ui.preview, travelling: travel.destination,
         travelTarget: ui.travelTarget, knows: memory.isKnown, nodeAt: liveNodeAt, enemyAt: enemyInfo,
@@ -1186,6 +1190,8 @@ async function boot() {
       startsHeading: document.getElementById('start-heading'),
       leads: document.getElementById('lead-list'),
       leadsHeading: document.getElementById('lead-heading'),
+      research: document.getElementById('research-list'),
+      tools: document.getElementById('workshop-tools'),
     },
     {
       view: () => ({
@@ -1197,7 +1203,20 @@ async function boot() {
         })),
         // W12: the open leads and the remains.
         leads: leadText.openLeadLines(leads.leadsOf(game), leads.remainsOf(game), world.sanctuary),
+        // W13: the Workshop.
+        research: research.researchView(game), tools: toolsOf(game),
       }),
+      // W13: research and studies are not turns either; saved straight after.
+      onResearch(id) {
+        const r = research.doResearch(game, id);
+        if (r.ok) autosave();
+        return r.ok ? researchText.describeResearchEvent(r.event) : researchText.describeResearchRefused(r);
+      },
+      onStudy(target) {
+        const r = research.study(game, target);
+        if (r.ok) autosave();
+        return r.ok ? researchText.describeResearchEvent(r.events[0]) : researchText.describeResearchRefused(r);
+      },
       onBuy(id) {
         const r = buyUpgrade(game, id);
         if (r.ok) autosave();

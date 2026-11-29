@@ -616,7 +616,8 @@ html, body {
 .pack-row__name { flex: 1; min-width: 0; font-size: 0.9rem; }
 .pack-row__text .pack-row__name { flex: none; }
 .pack-row__detail { font-size: 0.75rem; color: var(--fog); overflow-wrap: anywhere; }
-.pack-row__note { flex: none; font-size: 0.72rem; color: var(--fog); }
+/* A note may wrap, but never takes more than a third of the row (W13: the Workshop's "need …" notes are long). */
+.pack-row__note { flex: 0 1 auto; max-width: 33%; font-size: 0.72rem; color: var(--fog); overflow-wrap: anywhere; text-align: right; }
 .pack-row--empty { color: var(--fog); font-size: 0.85rem; }
 .pack-row--slotted .pack-row__name { color: var(--gold); }
 .pack-row[data-resource] .pack-row__name::before {

@@ -1,4 +1,6 @@
 import { EVENTS } from '../src/data/events.js';
+import { isGated } from '../src/systems/tools.js';
+import { TIERS } from '../src/data/expeditionTuning.js';
 import { findsOnly } from './helpers/findsOnly.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -119,14 +121,17 @@ test('placement: deterministic, terrain-appropriate, spaced, off nodes and clear
     const w = createWorld(seed, 40);
     for (const p of w.pois) {
       const t = w.tileAt(p);
-      assert.ok(TERRAIN[t.terrain].walkable && t.terrain !== 'shallowWater', `${seed} ${hexKey(p)} on dry land`);
+      // W13: gated sites stand in deep water or among mountains, reached only with a tool.
+      const gated = ['deepWater', 'mountains'].includes(t.terrain);
+      if (gated) assert.ok(isGated(w, p) && hexDistance(p, w.sanctuary) >= TIERS[1].from, `${seed} ${hexKey(p)} gated, beyond the Inner Wilds`);
+      else assert.ok(TERRAIN[t.terrain].walkable && t.terrain !== 'shallowWater', `${seed} ${hexKey(p)} on dry land`);
       assert.equal(w.resourceAt(p), null, 'never on a resource node');
       assert.ok(hexDistance(p, w.sanctuary) >= SANCTUARY_CLEARANCE, 'clear of the sanctuary');
       assert.equal(w.poiAt(p), p);
       assert.ok(POI_TYPES[p.type].names.includes(p.name));
       const [lo, hi] = POI_TYPES[p.type].uses;
       assert.ok(p.uses >= lo && p.uses <= hi);
-      if (p.type === 'cave') {
+      if (p.type === 'cave' && !gated) {
         assert.ok(['rocky', 'hills'].includes(t.terrain) && hexNeighbors(p).some((n) => w.tileAt(n)?.terrain === 'mountains'),
           `${seed} cave ${hexKey(p)} at a mountain foot`);
       }
@@ -144,7 +149,7 @@ test('placement: every type appears, in plausible numbers, across seeds', () => 
   const totals = Object.fromEntries(POI_TYPE_IDS.map((id) => [id, 0]));
   for (let i = 0; i < 20; i++) {
     const w = createWorld(`poi-${i}`, 40);
-    assert.ok(w.pois.length >= 30 && w.pois.length <= 70, `poi-${i}: ${w.pois.length} POIs`);
+    assert.ok(w.pois.length >= 30 && w.pois.length <= 75, `poi-${i}: ${w.pois.length} POIs`);
     const types = new Set(w.pois.map((p) => p.type));
     assert.ok(types.size >= 4, `poi-${i}: ${[...types].join(', ')}`);
     for (const p of w.pois) totals[p.type]++;
@@ -167,7 +172,7 @@ test('placement golden fingerprint (bump POI_LAYOUT_VERSION if this changes on p
   const fp = hashString(w.pois.map((p) => `${p.q},${p.r},${p.type},${p.name},${p.uses}`).join(';'));
   assert.equal(`${w.pois.length}:${fp}`, GOLDEN);
 });
-const GOLDEN = '64:2319849676'; // W09: waystones (POI_LAYOUT_VERSION 2); W11: anomaly hearts
+const GOLDEN = '67:2150364023'; // W09: waystones (POI_LAYOUT_VERSION 2); W11: anomaly hearts; W13: gated sites (3)
 
 test('finds are fixed by the seed and come from the type table', () => {
   const poi = { q: 3, r: -2, type: 'ruins' };

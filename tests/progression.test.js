@@ -22,7 +22,7 @@ import { nodeState } from '../src/systems/gathering.js';
 import { POUCH, WAKE } from '../src/data/expeditionTuning.js';
 import { INSIGHT, buyUpgrade, checkBuy, insightFor } from '../src/systems/progression.js';
 import { lastReport, sightRadiusOf, summarize } from '../src/systems/expedition.js';
-import { chargeOf, gatherWakeOf, EIGHTHS } from '../src/systems/wake.js';
+import { chargeOf, gatherWakeOf, WAKE_UNITS } from '../src/systems/wake.js';
 import { bandSpawns } from '../src/systems/bands.js';
 import { addCard, checkAddCard, MAX_POUCH_CAPACITY, pouchCapacityOf } from '../src/systems/pouch.js';
 import { detectRangeOf, inSanctuaryWard } from '../src/systems/enemies.js';
@@ -199,11 +199,11 @@ test('the report keeps the peak Wake and the charged cards used; depth earns ins
   assert.equal(ended.chargesUsed.whirlwind, 1);
   assert.equal(game.expedition.tally.cardsUsed.whirlwind, 1);
   assert.equal(game.expedition.wake, WAKE.battleWon, 'a battle won raises the Wake');
-  // A real step onto new ground adds eighths of a Wake.
+  // A real step onto new ground adds units of a Wake.
   const carry = game.expedition.wakeCarry;
   const step = hexNeighbors(game.player.position).find((h) => world.isWalkable(h) && !game.enemies.at(h) && !inSanctuaryWard(world, h) && !game.memory.isWalked(h));
   assert.ok(turns.perform(game, { type: 'move', to: step }).ok);
-  assert.ok(game.expedition.wake * EIGHTHS + game.expedition.wakeCarry > WAKE.battleWon * EIGHTHS + carry);
+  assert.ok(game.expedition.wake * WAKE_UNITS + game.expedition.wakeCarry > WAKE.battleWon * WAKE_UNITS + carry);
   // The peak stays when the Wake falls (an event can lower it).
   setWake(game, 40);
   game.expedition.wake = 30;
@@ -211,7 +211,7 @@ test('the report keeps the peak Wake and the charged cards used; depth earns ins
   const s = summarize(game);
   assert.equal(s.peakWake, 40);
   assert.equal(s.insight.depth, 2 * INSIGHT.tier);
-  assert.equal(s.insight.total, s.insight.mapping + s.insight.places + s.insight.explored + s.insight.enemies + s.insight.depth);
+  assert.equal(s.insight.total, s.insight.places + s.insight.explored + s.insight.lore + s.insight.studied + s.insight.depth);
   // The rows a finished report shows.
   const rows = Object.fromEntries(X.reportRows({ ...s, outcome: 'returned', cause: null, pack: { items: {}, equipped: {} } }).map((r) => [r.key, r.value]));
   assert.equal(rows.wake, '40 · Stirring');
@@ -304,7 +304,7 @@ function refuses(data, mutate, re) {
 test('a save that would break the game is refused with a reason', () => {
   const { underWay, restless, midBattle, returned } = STAGES;
   refuses(restless, (d) => { d.expedition.wake = -2; }, /Wake must be a whole number/);
-  refuses(restless, (d) => { d.expedition.wakeCarry = EIGHTHS; }, /carries are out of range/);
+  refuses(restless, (d) => { d.expedition.wakeCarry = WAKE_UNITS; }, /carries are out of range/);
   refuses(underWay, (d) => { d.player.pouch.push({ id: 'smokeBomb', charges: 1 }); }, /more than 4 cards/);
   refuses(underWay, (d) => { d.player.pouch[0].charges = 0; }, /impossible charges/);
   refuses(underWay, (d) => { d.progress.upgrades.endurance = 1; }, /unknown upgrade endurance/);

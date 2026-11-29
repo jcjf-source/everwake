@@ -12,7 +12,7 @@
 export const WAKE = Object.freeze({
   /** Travel: +1 Wake per this much move-cost onto ground never walked… */
   newGroundCost: 4,
-  /** …and per this much onto walked ground (tracked in eighths, so short hops count). */
+  /** …and per this much onto walked ground (tracked in units of a Wake, systems/wake.js WAKE_UNITS, so short hops count). */
   walkedCost: 8,
   /** Searching, opening or reading a site (the interact that opens its scene or its finds). */
   site: 3,

@@ -30,6 +30,7 @@
  * accepts only `eventChoose` (and, W04, `eventPick`; `inScene` otherwise).
  */
 import { checkStep } from '../systems/movement.js';
+import { groundOf } from '../systems/tools.js';
 import { checkGather, gatherFrom } from '../systems/gathering.js';
 import { checkInteract, interactWith } from '../systems/pois.js';
 import { checkBattleAction, applyBattleAction } from '../systems/battleFlow.js';
@@ -96,7 +97,7 @@ export const ACTIONS = Object.freeze({
     cost: 1,
     validate(game, action) {
       if (!isHex(action.to)) return { ok: false, reason: 'badTarget' };
-      const v = checkStep(game.player, game.world, action.to);
+      const v = checkStep(game.player, groundOf(game), action.to); // W13: the tools' ground
       if (v.ok && game.enemies?.at(action.to)) return { ok: false, reason: 'occupied' };
       return v;
     },

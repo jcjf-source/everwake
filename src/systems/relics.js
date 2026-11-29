@@ -26,6 +26,7 @@
  * Simulation only (no DOM).
  */
 import { RELICS, RELIC_IDS, RELIC_SLOTS, relicDef, RELIC_FLAGS } from '../data/relics.js';
+import { researchEffect } from './tools.js';
 
 const list = (game) => {
   if (!Array.isArray(game.player.relics)) game.player.relics = [];
@@ -41,8 +42,8 @@ export const slottedRelics = (game) => (game.player.relics ?? []).filter((r) => 
 /** Is relic `id` carried (slotted or not)? */
 export const carriesRelic = (game, id) => (game.player.relics ?? []).some((r) => r.id === id);
 
-/** How many relic slots the player has (RELIC_SLOTS; research adds to it in W13). */
-export const relicSlotsOf = () => RELIC_SLOTS;
+/** How many relic slots the player has: RELIC_SLOTS, and one more per level of the Relic case (W13, systems/tools.js). */
+export const relicSlotsOf = (game) => RELIC_SLOTS + researchEffect(game, 'relicSlots');
 
 /** Is the catch of relic `id` known in this world? */
 export const isRelicKnown = (game, id) => (game.progress?.knownRelics ?? []).includes(id);
@@ -152,7 +153,7 @@ export function clearRelics(game) {
 }
 
 /** Problem with saved relics (a list of `{ id, slotted }`), or null. */
-export function relicsProblem(relics) {
+export function relicsProblem(relics, slots = RELIC_SLOTS) {
   if (!Array.isArray(relics)) return 'the relics must be a list';
   const seen = new Set();
   let slotted = 0;
@@ -164,7 +165,7 @@ export function relicsProblem(relics) {
     seen.add(r.id);
     if (r.slotted) slotted++;
   }
-  if (slotted > RELIC_SLOTS) return `more than ${RELIC_SLOTS} relics are slotted`;
+  if (slotted > slots) return `more than ${slots} relics are slotted`;
   return null;
 }
 

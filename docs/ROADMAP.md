@@ -59,7 +59,7 @@ The design is `docs/EXPLORATION_REWORK.md` (approved 2026-11-28), and its §13 i
 - [x] W10: The Hound (2026-11-29)
 - [x] W11: Anomalies and probing (2026-11-29)
 - [x] W12: Leads, lore and remains (2026-11-29)
-- [ ] W13: Research and tools
+- [x] W13: Research and tools (2026-11-29)
 - [ ] W14: Simulation and tuning
 **Exit criteria:** arriving at a site means choosing between options with different costs and risks. Rewards are picked, and relics change how a run plays. The Wake gives every expedition a rising arc and forces a return. Research opens new parts of the world.
 

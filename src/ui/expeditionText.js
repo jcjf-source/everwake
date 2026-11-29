@@ -145,10 +145,13 @@ export function reportRows(r) {
   ];
 }
 
-/** "+37 insight · mapping 12, places 10, explored 6, enemies 9" (and ", depth 8" when a tier beyond the Inner Wilds was reached, G14) */
+/**
+ * "+37 insight · places 10, explored 9, lore 8, studied 6, depth 5": W13,
+ * lore, studied and depth only when they earned something.
+ */
 export function describeInsight(i) {
-  const depth = i.depth > 0 ? `, depth ${i.depth}` : '';
-  return `+${i.total} insight · mapping ${i.mapping}, places ${i.places}, explored ${i.explored}, enemies ${i.enemies}${depth}`;
+  const extra = [['lore', i.lore], ['studied', i.studied], ['depth', i.depth]].filter(([, n]) => n > 0).map(([k, n]) => `, ${k} ${n}`).join('');
+  return `+${i.total} insight · places ${i.places}, explored ${i.explored}${extra}`;
 }
 
 /** "Insight 52" (the sanctuary's balance line). */

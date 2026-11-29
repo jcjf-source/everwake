@@ -234,10 +234,10 @@ test('the Wake follows travel, not raw turns: a band crossed is one event, logge
   // Just below Stirring: the next steps onto new ground carry it over.
   game.expedition.wake = 24;
   game.expedition.tally.peakWake = 24;
-  game.expedition.wakeCarry = 7;
+  game.expedition.wakeCarry = 39;
   turns.perform(game, { type: 'move', to: hex(1, 0) }); // the ward: nothing
-  assert.deepEqual([game.expedition.wake, game.expedition.wakeCarry], [24, 7]);
-  const r = turns.perform(game, { type: 'move', to: hex(2, 0) }); // new ground: 2 eighths per move-cost
+  assert.deepEqual([game.expedition.wake, game.expedition.wakeCarry], [24, 39]);
+  const r = turns.perform(game, { type: 'move', to: hex(2, 0) }); // new ground: 10 units per move-cost
   const band = r.events.filter((e) => e.type === 'wakeBand');
   assert.deepEqual(band, [{ type: 'wakeBand', band: 'stirring', name: 'Stirring', index: 1, wake: 25 }]);
   assert.equal(game.log.filter((e) => e.type === 'wakeBand').length, 1);

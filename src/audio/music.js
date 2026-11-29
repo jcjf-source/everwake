@@ -48,6 +48,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   let out = null;
   let wet = null;
   let padFilter = null;
+  let bellFilter = null;
   let timer = null;
   let bar = 0;
   let nextBar = 0;
@@ -75,6 +76,12 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     padFilter.frequency.value = 700;
     padFilter.connect(out);
     padFilter.connect(wet);
+    bellFilter = ctx.createBiquadFilter();
+    bellFilter.type = 'lowpass';
+    bellFilter.Q.value = 0.5;
+    bellFilter.frequency.value = 2200;
+    bellFilter.connect(out);
+    bellFilter.connect(wet);
     // A second of white noise, for the battle's hats.
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noise.getChannelData(0);
@@ -98,16 +105,21 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     o.stop(t + dur + release + 0.05);
   }
 
-  /** A bell-like note: a sine and a quiet octave, struck and fading. */
+  /**
+   * A bell-like note: a sine, a quiet octave and a fainter twelfth, struck
+   * softly and fading. Higher notes are played quieter (the ear hears them
+   * as louder), and the bells pass through a gentle low-pass so they ring
+   * rather than ping.
+   */
   function bell(freq, t, dur, vel) {
+    const peak = 0.2 * vel * Math.min(1, (440 / freq) ** 0.5);
     const g = ctx.createGain();
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.24 * vel, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.08 * vel, t + 0.4);
+    g.gain.linearRampToValueAtTime(peak, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(peak / 3, t + 0.4);
     g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.6, dur) + 1.2);
-    g.connect(out);
-    g.connect(wet);
-    for (const [mult, level, type] of [[1, 1, 'sine'], [2, 0.18, 'sine'], [3.01, 0.06, 'triangle']]) {
+    g.connect(bellFilter);
+    for (const [mult, level, type] of [[1, 1, 'sine'], [2, 0.1, 'sine'], [3.01, 0.025, 'sine']]) {
       const o = ctx.createOscillator();
       o.type = type;
       o.frequency.value = freq * mult;

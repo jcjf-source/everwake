@@ -23,6 +23,7 @@
  * them as none until then.
  */
 import { REQUIREMENT_KINDS } from '../data/events.js';
+import { toolsOf } from './tools.js';
 
 /** @typedef {{ items: Record<string, number>, health: number, wake: number, tools: string[], relics: string[], knowledge: string[] }} EventContext */
 
@@ -33,7 +34,8 @@ export function eventContextOf(game) {
     items: { ...(game.player?.inventory?.items ?? {}) },
     health: game.player?.health ?? 0,
     wake: game.expedition?.wake ?? 0,
-    tools: list(game.progress?.tools),
+    // W13: the tools researched (systems/tools.js, from game.progress.research).
+    tools: toolsOf(game),
     // W04: the relics slotted (game.player.relics: [{ id, slotted }]); one only carried does nothing.
     relics: list(game.player?.relics).filter((r) => r && r.slotted).map((r) => r.id),
     // W12: lore fragments read count as knowledge (data/lore.js ids).

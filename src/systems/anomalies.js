@@ -36,6 +36,7 @@
  * Simulation only (no DOM).
  */
 import { ANOMALY, ANOMALIES, anomalyDef } from '../data/anomalies.js';
+import { hasTool } from './tools.js';
 import { hexDistance, hexEquals, hexNeighbors, hexNeighbor } from '../world/hex.js';
 import { hashInts } from '../core/rng.js';
 import { relicRule, noteRule } from './relics.js';
@@ -128,6 +129,8 @@ function applyRule(game, f) {
       break;
     }
     case 'mirefog': {
+      // W13: with the Filter Mask, the fog still hides you but no longer hurts.
+      if (hasTool(game, 'mask')) { events.push({ type: 'anomalyMire', at, damage: 0, health: p.health, masked: true }); break; }
       const x = game.expedition;
       x.mireCarry = (x.mireCarry ?? 0) + 1;
       if (x.mireCarry >= ANOMALY.mireSteps) {

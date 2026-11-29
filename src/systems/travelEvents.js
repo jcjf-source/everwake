@@ -32,7 +32,7 @@
 import { raiseWake } from './wake.js';
 import { relicRule, noteRule } from './relics.js';
 import { TRAVEL_EVENTS } from '../data/expeditionTuning.js';
-import { TERRAIN } from '../data/terrain.js';
+import { groundOf, terrainOn } from './tools.js';
 import { EVENTS } from '../data/events.js';
 import { hashInts } from '../core/rng.js';
 import { tierOf } from '../world/tiers.js';
@@ -50,12 +50,12 @@ export const freshTravel = () => ({ travelCarry: 0, travelChecks: 0, travelMet: 
 
 /**
  * The units a step onto `to` adds towards the next check: 0 off the map,
- * onto impassable ground or onto sanctuary ground.
+ * onto impassable ground or onto sanctuary ground. `world` is the
+ * player’s ground (W13: systems/tools.js groundOf).
  * @param {{ world: object, isWalked: (h: {q:number,r:number}) => boolean }} ctx
  */
 export function stepUnits({ world, isWalked }, to) {
-  const tile = world.tileAt(to);
-  const terrain = tile ? TERRAIN[tile.terrain] : null;
+  const terrain = terrainOn(world, to);
   if (!terrain || !terrain.walkable || inSanctuaryWard(world, to)) return 0;
   const every = isWalked(to) ? TRAVEL_EVENTS.walkedEvery : TRAVEL_EVENTS.newGroundEvery;
   return Math.round((terrain.moveCost * LEG_UNITS) / every);
@@ -99,7 +99,7 @@ export function createLegReaction() {
     let interrupt = events.some((e) => e.type === 'wakeBand') ? { reason: 'wakeBand' } : null;
     const out = [];
     // The hex stepped onto is marked walked only in step 5, so this is the ground as it was.
-    const carried = x.travelCarry + stepUnits({ world: game.world, isWalked: game.memory.isWalked }, action.to);
+    const carried = x.travelCarry + stepUnits({ world: groundOf(game), isWalked: game.memory.isWalked }, action.to);
     x.travelCarry = carried % LEG_UNITS;
     for (let due = Math.floor(carried / LEG_UNITS); due > 0; due--) {
       // W11: the Glass Moth's catch: every leg adds Wake.

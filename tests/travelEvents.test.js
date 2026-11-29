@@ -150,7 +150,7 @@ test('events met this expedition are not met again while others fit', () => {
 test('crossing into a band stops travel, and a check never lands in the ward', () => {
   const { game, turns } = setup();
   game.player.position = hex(10, 1);
-  Object.assign(game.expedition, { wake: 24, wakeCarry: 7 });
+  Object.assign(game.expedition, { wake: 24, wakeCarry: 39 });
   const r = turns.perform(game, { type: 'move', to: hex(11, 1) });
   assert.equal(game.expedition.wake, 25);
   assert.equal(r.interrupt?.reason, game.scene ? 'travelEvent' : 'wakeBand');

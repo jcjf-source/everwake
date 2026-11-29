@@ -22,7 +22,7 @@
  * | satchel   | a heal, other supplies, a charged card          |
  * | cache     | supplies, a charged card, a piece of gear       |
  * | reliquary | two relics and a charged card                   |
- * | materials | wood, stone, herbs (a research sample: W13)     |
+ * | materials | wood or stone, herbs, a research sample (W13)  |
  */
 import { freezeLootTable, validateLootTable } from './items.js';
 import { TIERS } from './expeditionTuning.js';
@@ -59,6 +59,13 @@ const gear = {
 const wood = { inner: [[1, { wood: 3 }]], mid: [[1, { wood: 4 }]], deep: [[1, { wood: 5 }]] };
 const stone = { inner: [[1, { stone: 3 }]], mid: [[1, { stone: 4 }]], deep: [[1, { stone: 5 }]] };
 const herbs = { inner: [[2, { herbs: 2 }], [1, { herbs: 1, food: 2 }]], mid: [[2, { herbs: 3 }], [1, { herbs: 2, food: 2 }]], deep: [[2, { herbs: 4 }], [1, { herbs: 3, healingPotion: 1 }]] };
+// W13: anomaly samples (data/research.js), research inputs; Mirefog is found from the Mid Wilds on.
+const sample = {
+  inner: [[1, { stillwaterSample: 1 }], [1, { driftSample: 1 }], [1, { hollowLightSample: 1 }]],
+  mid: [[1, { stillwaterSample: 1 }], [1, { driftSample: 1 }], [1, { hollowLightSample: 1 }], [1, { mirefogSample: 1 }]],
+  deep: [[1, { stillwaterSample: 1 }], [1, { driftSample: 1 }], [1, { hollowLightSample: 1 }], [1, { mirefogSample: 1 }]],
+};
+const woodOrStone = Object.fromEntries(['inner', 'mid', 'deep'].map((t) => [t, [...wood[t], ...stone[t]]]));
 const relic = { inner: [[1, { relic: true }]], mid: [[1, { relic: true }]], deep: [[1, { relic: true }]] };
 const mixed = {
   inner: [[2, { wood: 2, stone: 2 }], [1, { herbs: 2, rations: 1 }]],
@@ -77,7 +84,7 @@ const defs = {
   satchel: pool([heal, supplies, cards], mixed, supplies),
   cache: pool([supplies, cards, gear], heal, mixed),
   reliquary: pool([relic, relic, cards], heal, heal),
-  materials: pool([wood, stone, herbs], mixed, mixed),
+  materials: pool([woodOrStone, herbs, sample], mixed, mixed),
 };
 
 /** Is `entry` a relic entry (`{ relic: true }`)? */

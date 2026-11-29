@@ -409,7 +409,7 @@ test('bad Wake values are refused', () => {
   const game = newGame();
   rejects(game, (d) => { d.expedition.wake = -1; }, /Wake must be a whole number/);
   rejects(game, (d) => { d.expedition.wake = 1.5; }, /Wake must be a whole number/);
-  rejects(game, (d) => { d.expedition.wakeCarry = 8; }, /carries are out of range/);
+  rejects(game, (d) => { d.expedition.wakeCarry = 40; }, /carries are out of range/);
   rejects(game, (d) => { d.expedition.hurtCarry = 4; }, /carries are out of range/);
 });
 

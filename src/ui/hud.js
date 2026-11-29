@@ -9,6 +9,7 @@
  * own bar (W06, ui/wakeBar.js).
  */
 import { hexDistance } from '../world/hex.js';
+import { toolDef } from '../data/research.js';
 
 const fmt = (n) => (n < 0 ? `−${-n}` : String(n)); // proper minus sign
 
@@ -29,7 +30,8 @@ export function describeSelection(selected, terrain = null, sanctuary = null) {
     parts.push('safe start');
     return parts.join(' · ');
   }
-  if (terrain) parts.push(terrain.walkable ? `move cost ${terrain.moveCost}` : 'impassable');
+  // W13: ground a tool opens says which (systems/tools.js terrainWith).
+  if (terrain) parts.push(terrain.walkable ? `move cost ${terrain.moveCost}${terrain.tool ? ` with your ${toolDef(terrain.tool)?.short.toLowerCase() ?? terrain.tool}` : ''}` : 'impassable');
   if (sanctuary) {
     const d = hexDistance(selected, sanctuary);
     parts.push(`${d} ${d === 1 ? 'hex' : 'hexes'} from sanctuary`);

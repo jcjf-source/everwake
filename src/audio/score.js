@@ -76,11 +76,13 @@ export const barSeconds = (mood) => (BEATS * 60) / tempoOf(mood);
 
 const progressionOf = (mood) => (mood.id === 'wild' && mood.intensity >= 0.75 ? PROGRESSIONS.dark : PROGRESSIONS[mood.id]);
 
-/** Melody notes available: the scale over two octaves from the key's root an octave up. */
+/** The melody's highest note: A5 (MIDI 81). Above it the bells turn shrill. */
+export const MELODY_TOP = ROOT + 31;
+
+/** Melody notes available: the scale from the key's root an octave up, as far as MELODY_TOP. */
 function melodyPitches(scale) {
   const out = [];
-  for (const o of [12, 24]) for (const s of scale) out.push(ROOT + o + s);
-  out.push(ROOT + 36);
+  for (const o of [12, 24]) for (const s of scale) if (ROOT + o + s <= MELODY_TOP) out.push(ROOT + o + s);
   return out;
 }
 
@@ -148,7 +150,7 @@ export function barPlan(mood, bar, seed = 0) {
     const last = melody.at(-1);
     if (!last) melody.push({ beat: 0, midi: chord[0] + 12, dur: 3, vel: 0.7 });
     else {
-      const tones = chord.flatMap((c) => [c, c + 12, c + 24]);
+      const tones = chord.flatMap((c) => [c, c + 12, c + 24]).filter((c) => c <= MELODY_TOP);
       last.midi = tones.reduce((a, b) => (Math.abs(b - last.midi) < Math.abs(a - last.midi) ? b : a));
       last.dur = Math.max(last.dur, Math.min(2, BEATS - last.beat));
     }

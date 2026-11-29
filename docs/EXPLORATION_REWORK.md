@@ -1,6 +1,6 @@
 # Exploration Rework — Sites, Choices, the Wake and Research
 
-**Status:** Approved (2026-11-28). Being built in the order of §13; W01–W12 are done, and the playtest gate after W05 passed (2026-11-28): the ruins scenes stay as they are. §15 records the open questions and the ones already settled. Since W06 the Wake is the game's only clock, and the stamina, night and threat rules of the earlier expedition rework are gone.
+**Status:** Approved (2026-11-28). Being built in the order of §13; W01–W13 are done, and the playtest gate after W05 passed (2026-11-28): the ruins scenes stay as they are. §15 records the open questions and the ones already settled. Since W06 the Wake is the game's only clock, and the stamina, night and threat rules of the earlier expedition rework are gone.
 **Revises:** the earlier expedition rework's stamina and fatigue, threat, loot and progression (that document was removed after W07; it is in git history), and the POI sections of [`GAME_DESIGN.md`](GAME_DESIGN.md).
 **Keeps:** the hex world, fog and walked ground, battle scenes with gear cards and charged cards (G07–G08, G11), distance tiers (G10), blueprints and sanctuary crafting (G12–G13), versioned saves (Task 13), and every design pillar in `GAME_DESIGN.md`.
 **Removes:** stamina, fatigue, day parts, hunger, nights, the camp screen and night ambushes (G05, G09). The Wake (§5) is the only clock.
@@ -216,7 +216,7 @@ Relics are carried items that change the rules. The player has **relic slots** (
 
 Relics are lost on death, like the pack. Researching one makes it known and can unlock a permanent improvement (§10).
 
-W04 built the four relics that work before the Wake and anomalies exist: Hollow Coin, Weeping Stone, Thornknot and Ember Tooth. The Weeping Stone's catch shows itself at the start of its first fight, the Hollow Coin's at the first fight of an expedition, the Thornknot's at the first halved heal, and the Ember Tooth's after its first fight. The Ember Tooth's hurt never takes the player below 1 health. W06 left the Wake's relics for later; W10 built the Iron Seed (its maximum health changes as soon as it is slotted or unslotted, and its catch shows when an expedition starts with it) and the Still Hourglass (its catch shows when the Hound comes early). The Glass Moth comes with W11, and the materials pool's research sample with W13.
+W04 built the four relics that work before the Wake and anomalies exist: Hollow Coin, Weeping Stone, Thornknot and Ember Tooth. The Weeping Stone's catch shows itself at the start of its first fight, the Hollow Coin's at the first fight of an expedition, the Thornknot's at the first halved heal, and the Ember Tooth's after its first fight. The Ember Tooth's hurt never takes the player below 1 health. W06 left the Wake's relics for later; W10 built the Iron Seed (its maximum health changes as soon as it is slotted or unslotted, and its catch shows when an expedition starts with it) and the Still Hourglass (its catch shows when the Hound comes early). The Glass Moth comes with W11, and the materials pool's research sample with W13 (built).
 
 ---
 
@@ -234,7 +234,7 @@ The hold reuses the battle scene (G08) with a turn counter and arrival waves. It
 A **lead** is a note, a reading or a rumour that points at a place. It's stored permanently in the journal and survives death.
 
 - A lead marks a **search circle** on the map (radius 2–3), not an exact hex: "Split oak, east of the drowned chapel."
-- Inside the circle, the hidden site is revealed when the player is within 1 hex of it, or at once with the right relic. (W12 built the reveal by distance; the relic waits for W13's research and relics.)
+- Inside the circle, the hidden site is revealed when the player is within 1 hex of it, or at once with the right relic. (W12 built the reveal by distance. The relic is not built yet: no relic in §7.2 does it, and W13 left it for a later relic.)
 - A lead's site holds something better than its tier usually allows: a unique event, a blueprint, a relic or a lore entry.
 - The sanctuary's set-out screen lists open leads, so a lead is also a goal for the next expedition.
 
@@ -266,7 +266,7 @@ Between expeditions the sanctuary's **Workshop** lists research projects. Each n
 
 | Project | Needs | Unlocks |
 |---|---|---|
-| Climbing Rope | 6 wood, any ruins lore | **Rope**: cliff and chasm sites; "climb" options |
+| Climbing Rope | 6 wood, any lore (W13: one fragment of any kind, since only one is found in ruins) | **Rope**: cliff and chasm sites; "climb" options |
 | Lantern | 4 stone, a Hollow Light sample | **Lantern**: deep cave rooms; "in the dark" options |
 | Filter Mask | 6 herbs, a Mirefog sample | **Filter Mask**: Mirefog is safe to walk |
 | Raft | 10 wood, a Drift sample | **Raft**: cross deep water (today unwalkable) |
@@ -321,7 +321,7 @@ The first five tasks are a **vertical slice**. They test whether events and choi
 | W10 | The Hound | W06, W09 | done 2026-11-29: the Hound at Breaking (80 with the Still Hourglass), at the edge of sight, never leashing; slain, a relic and the Wake back to 85; the Iron Seed and the Still Hourglass |
 | W11 | Anomalies and probing | W06 | done 2026-11-29: 2/3/4 fields per tier, 3–7 hexes, each with a heart event for its kind; the four rules, Surging's growth, studying (an event, or the first time a rule applies), probing with a stone, journal entries, routes round known ground; the Glass Moth |
 | W12 | Leads, lore and remains | W08 | done 2026-11-29: 10 lore fragments (9 findable; the 10th is the set piece's), in 5 unique site events and at lead sites; 4 leads in a chain (search circle radius 3, site 6–16 hexes away in the lead's tier, revealed within 1 hex, searched for its scene); remains of the last defeat (pack and relics, not the pouch), recovered from beside them; open leads and remains listed at the sanctuary; save format 17 |
-| W13 | Research and tools | W11, W12 | §10; tool gates on deep water and mountains |
+| W13 | Research and tools | W11, W12 | done 2026-11-29: the Workshop (§10.1: seven projects, relic and sample studies); five tools, the Raft and the Picks opening deep water and mountains to the player only; tool options in events; a sample per anomaly kind (hearts, the materials pool); gated sites (1 mid, 2 deep, in deep water or mountains) with picks a tier richer; insight by discovery only (§10.3); save format 18 |
 | W14 | Simulation and tuning | W13 | extend `tools/sim/` for the Wake and holds; set the draft values |
 
 ### Save compatibility
@@ -348,5 +348,5 @@ Simulation targets (W14), to be checked with `npm run sim`:
 2. ~~**Camping.**~~ Settled (2026-11-28): no camping. The Wake rising past Breaking is what forces a return (§5.4).
 3. ~~**The premise.**~~ Settled (2026-11-28): the premise in §9.3 is adopted.
 4. ~~**Gather.**~~ Settled (2026-11-28): resource nodes and Gather stay as they are, with +1 Wake per gather (§5.1).
-5. ~~**Insight.**~~ Settled for now (2026-11-28): insight stays for the stat upgrades (§10.3). Revisit after W13.
+5. ~~**Insight.**~~ Settled for now (2026-11-28): insight stays for the stat upgrades (§10.3). W13 made it earned by discovery only (places, sites opened, lore, anomalies studied, tiers); its amounts are W14's to tune.
 6. ~~**Relic catches.**~~ Settled for now (2026-11-28): a catch stays hidden until it first triggers or the relic is researched (§7.2). Revisit if playtests find it unfair.

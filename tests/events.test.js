@@ -18,7 +18,7 @@ function fixtureDefs() {
       hint: 'Something metal catches the light.',
       text: 'A man sits against the wall, long dead, a satchel in his lap.',
       options: [
-        { label: 'Cut the wire', requires: { tool: 'knife' }, outcomes: [{ weight: 1, text: 'The wire parts cleanly.', effects: [{ reward: 'satchel' }] }] },
+        { label: 'Cut the wire', requires: { tool: 'lantern' }, outcomes: [{ weight: 1, text: 'The wire parts cleanly.', effects: [{ reward: 'satchel' }] }] },
         {
           label: 'Pull the satchel free', risk: 'Something may be waiting for that.',
           outcomes: [
@@ -195,7 +195,7 @@ test('missingFor and optionsOf say what an option still needs', () => {
     ['Cut the wire', false], ['Pull the satchel free', true], ['Read the note', true], ['Leave', true],
   ]);
   assert.equal(opts[1].risk, 'Something may be waiting for that.');
-  assert.deepEqual(opts[0].missing, [{ kind: 'tool', id: 'knife' }]);
+  assert.deepEqual(opts[0].missing, [{ kind: 'tool', id: 'lantern' }]);
 });
 
 test('resolveOption refuses an unknown or unmet option', () => {
@@ -204,7 +204,7 @@ test('resolveOption refuses an unknown or unmet option', () => {
   assert.deepEqual(resolveOption(corpse, 9, ctxOf(), 0), { ok: false, reason: 'noOption' });
   assert.deepEqual(resolveOption(corpse, -1, ctxOf(), 0), { ok: false, reason: 'noOption' });
   assert.deepEqual(resolveOption(corpse, '1', ctxOf(), 0), { ok: false, reason: 'noOption' });
-  assert.deepEqual(resolveOption(corpse, 0, ctxOf(), 0), { ok: false, reason: 'unmet', missing: [{ kind: 'tool', id: 'knife' }] });
+  assert.deepEqual(resolveOption(corpse, 0, ctxOf(), 0), { ok: false, reason: 'unmet', missing: [{ kind: 'tool', id: 'lantern' }] });
 });
 
 test('resolveOption picks a weighted outcome and returns a copy of its effects', () => {

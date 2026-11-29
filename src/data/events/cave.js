@@ -92,6 +92,11 @@ export const CAVE_EVENTS = Object.freeze([
         ],
       },
       { label: 'Take the armour that’s loose', outcomes: [{ weight: 1, text: 'Most of it has rusted through. Some of it hasn’t.', effects: [{ reward: 'satchel' }] }] },
+      {
+        label: 'Light the passage behind them',
+        requires: { tool: 'lantern' },
+        outcomes: [{ weight: 1, text: 'Behind the heap, a passage the dark kept hidden, and at its end, whatever they died guarding.', effects: [{ wake: 3 }, { reward: 'reliquary' }] }],
+      },
       leave('You let the dead keep their cave.'),
     ],
   },
@@ -111,6 +116,11 @@ export const CAVE_EVENTS = Object.freeze([
           { weight: 2, text: 'It comes out in great clean blocks.', effects: [{ wake: 4 }, { reward: 'materials' }, { reward: 'materials' }] },
           { weight: 1, text: 'The ceiling comes down. You crawl out from under it with what you can carry.', effects: [{ wake: 4 }, { damage: 6 }, { reward: 'materials' }] },
         ],
+      },
+      {
+        label: 'Rope down to where it glows',
+        requires: { tool: 'rope' },
+        outcomes: [{ weight: 1, text: 'Down a shaft at the back, the vein opens out, and one stone in it shines with a light of its own.', effects: [{ items: { stone: 4, hollowLightSample: 1 } }] }],
       },
       leave(),
     ],

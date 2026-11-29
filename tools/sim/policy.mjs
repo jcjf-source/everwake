@@ -11,7 +11,8 @@ import { TERRAIN } from '../../src/data/terrain.js';
 import { battleCardDef, BASIC_STRIKE, isChargedCard } from '../../src/data/battleCards.js';
 import { ITEMS } from '../../src/data/items.js';
 import { planRoute } from '../../src/systems/movement.js';
-import { homeEstimate, planningCost, stepEighths } from '../../src/systems/wake.js';
+import { homeEstimate, planningCost, stepWake, stepContext } from '../../src/systems/wake.js';
+import { groundOf } from '../../src/systems/tools.js';
 import { gatherOptions } from '../../src/systems/gathering.js';
 import { interactOptions } from '../../src/systems/pois.js';
 import { inSanctuaryWard } from '../../src/systems/enemies.js';
@@ -76,10 +77,10 @@ function heap() {
   };
 }
 
-/** Wake-cheapest costs (in eighths) from the player to every reachable known hex (enemy hexes avoided). */
+/** Wake-cheapest costs (in Wake units) from the player to every reachable known hex (enemy hexes avoided). */
 function costsFrom(game) {
-  const { world, memory } = game;
-  const ctx = { world, isWalked: memory.isWalked };
+  const { memory } = game;
+  const ctx = stepContext(game); // W13: tools and the Ward Charm
   const start = game.player.position;
   const dist = new Map([[hexKey(start), { h: start, cost: 0 }]]);
   const q = heap();
@@ -90,7 +91,7 @@ function costsFrom(game) {
     for (let i = 0; i < DIRECTIONS.length; i++) {
       const n = hexNeighbor(h, i);
       if (!memory.isKnown(n) || game.enemies.at(n)) continue;
-      const step = stepEighths(ctx, n);
+      const step = stepWake(ctx, n);
       if (!Number.isFinite(step)) continue;
       const c = cost + Math.max(step, 0.5);
       const k = hexKey(n);
@@ -137,7 +138,7 @@ function pickTarget(game, strategy) {
 /** The route to `to` the game itself would plan (by the Wake, around enemies). */
 function routeTo(game, to) {
   const avoid = (h) => !!game.enemies.at(h);
-  return planRoute(game.world, game.player.position, to, { knows: game.memory.isKnown, avoid, stepCost: planningCost(game) });
+  return planRoute(groundOf(game), game.player.position, to, { knows: game.memory.isKnown, avoid, stepCost: planningCost(game) });
 }
 
 // ---------------------------------------------------------------- one expedition's choices
