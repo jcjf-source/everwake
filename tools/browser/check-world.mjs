@@ -262,7 +262,11 @@ async function verifyTravelScene() {
 async function answerScene() {
   for (let i = 0; i < 6 && (await isOpen('event-dialog')) && !(await isOpen('battle-dialog')); i++) {
     if (await ev(`!document.getElementById('event-outcome').hidden`)) await clickEl('#event-next');
-    else if (await ev(`!!document.querySelector('#event-options .event-option--skip')`)) await clickEl('#event-options .event-option--skip');
+    else if (await ev(`!!document.querySelector('#event-options .event-option--skip')`)) {
+      await clickEl('#event-options .event-option--skip');
+      // A pick goes straight on after a moment (ui/eventPanel.js TAKEN_HOLD).
+      await until(async () => (await ev(`document.getElementById('event-dialog').dataset.stage`)) !== 'taken' || !(await isOpen('event-dialog')), 3000);
+    }
     else {
       const opt = await ev(`[...document.querySelectorAll('#event-options button[data-option]')].find(b => b.getAttribute('aria-disabled') !== 'true')?.dataset.option ?? null`);
       if (opt === null) break;

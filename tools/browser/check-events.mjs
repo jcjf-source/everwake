@@ -98,8 +98,11 @@ try {
   for (const vp of VIEWPORTS) {
     const tag = (what) => `${vp.name}: ${what}`;
     await s.setViewport(vp);
+    await s.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); // measured as it opens: no slide-in (css/motion.css)
     await s.send('Page.navigate', { url: `${s.appUrl}?seed=everwake&debug=event` });
-    await s.wait(1500);
+    // Wait for the page to be up (the preview, or the start screen before it), not for a fixed time.
+    for (const end = Date.now() + 10000; Date.now() < end && !(await s.ev(`!!document.querySelector('dialog[open]')`));) await s.wait(100);
+    await s.wait(300);
     await s.frame();
     // After the first viewport the world is saved, so the start screen comes first and the
     // preview waits for it to close.
@@ -173,6 +176,7 @@ try {
     if (!calm || !fight) break;
     const tag = (what) => `${vp.name} ruins: ${what}`;
     await s.setViewport(vp);
+    await s.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); // measured as it opens: no slide-in (css/motion.css)
     await openSaved(calm);
     const event = EVENTS.byId[calm.id];
     check(await search(), tag('a Search ruins button'));
@@ -205,9 +209,7 @@ try {
       if (vp.mobile) await tapSelector('#event-options button[data-option="0"]', true);
       else await press('1');
       st = await state();
-      check(st.stage === 'outcome' && st.lines.length >= 1, tag(`the pick's outcome says what it gave (${st.lines})`));
-      await tapSelector('#event-next', vp.mobile);
-      st = await state();
+      check(st.stage !== 'outcome' && st.stage !== 'taken', tag(`taking a find goes straight on, with no screen between (${st.stage})`));
     }
     // Ruins go on: the way further in is offered. Leave, and the scene ends.
     if (!followUp && st.open && st.title === 'Further in') {
@@ -216,12 +218,9 @@ try {
       if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-rooms.png`);
       await tapSelector('#event-options button[data-option="skip"]', vp.mobile);
       st = await state();
-      check(st.stage === 'outcome', tag('leaving says so'));
-      await tapSelector('#event-next', vp.mobile);
-      st = await state();
     }
     if (!followUp) {
-      check(!st.open, tag('Continue closes the panel when the scene ends'));
+      check(!st.open, tag('the panel closes when the scene ends'));
       const said = await readout();
       check(picks ? said.length > 0 && !/^Welcome back/.test(said) : said.startsWith(event.options[index].label), tag(`the readout tells it (${said})`));
       check(!(await search()), tag('the ruins are spent: no Search button'));

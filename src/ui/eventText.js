@@ -70,9 +70,60 @@ export function optionButtons(options) {
   });
 }
 
-/** The scene: `{ title, text, options }` (options from optionButtons). */
+/**
+ * What kind of thing an option is, for the mark on its button. Only what the
+ * option already says of itself, so nothing hidden is given away:
+ *  - 'locked': it can't be taken yet;
+ *  - 'tool': it asks for something you have (a tool, items, health, knowledge);
+ *  - 'fight': every way it can go starts a fight;
+ *  - 'leave': it does nothing, however it goes;
+ *  - 'risk': it names a risk;
+ *  - 'act': anything else.
+ * @param {object} option the event's option (data/events.js)
+ * @param {boolean} available
+ */
+export function optionNature(option, available = true) {
+  if (!available) return 'locked';
+  if (option.requires) return 'tool';
+  const outcomes = option.outcomes ?? [];
+  if (outcomes.length && outcomes.every((o) => (o.effects ?? []).some((e) => 'battle' in e))) return 'fight';
+  if (outcomes.length && outcomes.every((o) => (o.effects ?? []).length === 0)) return 'leave';
+  return option.risk ? 'risk' : 'act';
+}
+
+/** The scene: `{ title, text, options }` (options from optionButtons, each with its `nature`: optionNature). */
 export function sceneView(event, options) {
-  return { title: event.title, text: event.text, options: optionButtons(options) };
+  return {
+    title: event.title,
+    text: event.text,
+    options: optionButtons(options).map((b) => ({ ...b, nature: optionNature(event.options[b.index] ?? {}, b.enabled) })),
+  };
+}
+
+/**
+ * How an outcome's line reads, for its colour: 'loss' (health lost, things
+ * lost, a fall), 'wake' (the land stirs), 'fight', 'gain' (anything found,
+ * learned or healed) or 'plain'.
+ */
+export function lineTone(line) {
+  if (/^−\d+ health|^Lost:|You fall|left behind|but you carry one already/.test(line)) return 'loss';
+  if (/Wake|the land hears you|Something stirs/.test(line)) return 'wake';
+  if (/^A fight:/.test(line)) return 'fight';
+  if (/^\+\d+ health|^Found:|^Taken:|^Card:|^Relic:|^Blueprint:|^You learn|joins your deck|is honed|is mapped|in your journal|^A (find|blueprint|technique|lead)|^Lore|^One of the wardens|^Marks/.test(line)) return 'gain';
+  return 'plain';
+}
+
+/** What each kind of place is called over its scene. */
+const PLACE_KICKER = Object.freeze({ travel: 'On the way', spoils: 'After the fight', lead: 'A lead followed' });
+
+/**
+ * The line over a scene's title: the kind of place and its name
+ * ("Ruins · Fallen watchtower"), or where a scene with no place happens.
+ * @param {{ kind: string, typeName?: string | null, name?: string | null }} place
+ */
+export function placeKicker(place) {
+  if (PLACE_KICKER[place.kind]) return PLACE_KICKER[place.kind];
+  return [place.typeName, place.name].filter(Boolean).join(' · ') || 'A place';
 }
 
 /** Why an option was refused (systems/events.js resolveOption), for the panel's message line. */

@@ -61,3 +61,39 @@ test('the sample set is only for the debug preview', async () => {
   const { EVENTS } = await import('../src/data/events.js');
   for (const d of DEBUG_EVENTS.list) assert.equal(EVENTS.byId[d.id], undefined);
 });
+
+test('an option is marked by what it says of itself, and nothing hidden', async () => {
+  const { optionNature, lineTone, placeKicker } = await import('../src/ui/eventText.js');
+  const fight = { battle: { enemies: ['wolf'] } };
+  assert.equal(optionNature({ outcomes: [{ effects: [fight] }] }), 'fight');
+  // A fight that only may happen is not given away: the option reads as its risk, or as plain.
+  assert.equal(optionNature({ risk: 'It may hear you.', outcomes: [{ effects: [] }, { effects: [fight] }] }), 'risk');
+  assert.equal(optionNature({ outcomes: [{ effects: [{ reward: 'cache' }] }, { effects: [fight] }] }), 'act');
+  assert.equal(optionNature({ outcomes: [{ effects: [] }] }), 'leave');
+  assert.equal(optionNature({ requires: { tool: 'lantern' }, outcomes: [{ effects: [fight] }] }), 'tool');
+  assert.equal(optionNature({ requires: { tool: 'lantern' }, outcomes: [{ effects: [] }] }, false), 'locked');
+  // Every option of a real scene gets a nature.
+  const view = sceneView(corpse, optionsOf(corpse, ctx()));
+  assert.ok(view.options.every((o) => ['locked', 'tool', 'fight', 'leave', 'risk', 'act'].includes(o.nature)));
+
+  assert.equal(lineTone('+4 health'), 'gain');
+  assert.equal(lineTone('−3 health'), 'loss');
+  assert.equal(lineTone('+3 Wake'), 'wake');
+  assert.equal(lineTone('Found: 2 wood'), 'gain');
+  assert.equal(lineTone('Lost: 1 stone'), 'loss');
+  assert.equal(lineTone('A fight: Wolf'), 'fight');
+  assert.equal(lineTone('You take nothing.'), 'plain');
+
+  assert.equal(placeKicker({ kind: 'ruins', typeName: 'Ruins', name: 'Fallen watchtower' }), 'Ruins · Fallen watchtower');
+  assert.equal(placeKicker({ kind: 'travel' }), 'On the way');
+  assert.equal(placeKicker({ kind: 'spoils' }), 'After the fight');
+});
+
+test('there is a picture for every kind of place a scene can be at', async () => {
+  const { SCENE_KINDS, SCENE_ACCENT } = await import('../src/render/sceneArt.js');
+  const { POI_TYPE_IDS } = await import('../src/data/pois.js');
+  for (const kind of [...POI_TYPE_IDS, 'travel', 'spoils', 'lead']) {
+    assert.ok(SCENE_KINDS.includes(kind), kind);
+    assert.ok(SCENE_ACCENT[kind], `${kind} accent`);
+  }
+});
