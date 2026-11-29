@@ -310,12 +310,22 @@ async function verifyReturn(name) {
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const step = hexNeighbors(world.sanctuary).find((x) => world.isWalkable(x));
   turns.perform(g, { type: 'move', to: step });
+  // W13: enough brought home for the Climbing rope.
+  g.player.inventory.items.wood = 6;
+  g.progress.lore = ['wrenJournal'];
   await load({ game: g });
   const btn = await ev(`[...document.querySelectorAll('#context-actions button.hud-button--return')][0]?.dataset.index ?? null`);
   if (btn === null) { fail('no Return button on sanctuary ground'); return; }
   await clickEl(`#context-actions button[data-index="${btn}"]`);
   check(await until(() => isOpen('sanctuary-dialog')), 'Return opens the sanctuary screen with the report');
   await shot(`${name}-sanctuary`);
+  // W13: the Workshop lists its projects; researching the rope makes it a tool at once.
+  const projects = await ev(`document.querySelectorAll('#research-list button[data-key^="research:"]').length`);
+  check(projects === 7, `the Workshop lists 7 projects (${projects})`);
+  await clickEl('#research-list button[data-key="research:rope"]');
+  check(await until(async () => (await text('workshop-tools')) === 'Tools: Climbing rope'), `researching the rope makes it a tool: "${await text('workshop-tools')}"`);
+  await ev(`document.getElementById('workshop-heading').scrollIntoView()`);
+  await shot(`${name}-workshop`);
   await clickEl('#set-out');
   check(await until(async () => !(await isOpen('sanctuary-dialog'))), 'Set out starts the next expedition');
   check((await text('clock-status')).startsWith('Expedition 2'), `expedition 2 is under way: "${await text('clock-status')}"`);

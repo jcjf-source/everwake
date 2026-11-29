@@ -6,6 +6,8 @@
  * `kind` and a short `about` line:
  *  - 'material': wood and stone. Carried, not used (crafting and building
  *    come later);
+ *  - 'sample' (W13): an anomaly sample, carried home for research
+ *    (data/research.js); not used in the field;
  *  - 'consumable': used up by a `use` action (one turn) to restore `heal`
  *    health, up to the maximum; `verb` is the button word (Eat, Drink…);
  *  - 'weapon' / 'armor': worn in the slot of the same name by an `equip`
@@ -32,6 +34,11 @@ const defs = [
   { id: 'food', name: 'Food', kind: 'consumable', verb: 'Eat', heal: 3, about: 'Berries, fish or game, found on the way.' },
   { id: 'rations', name: 'Rations', kind: 'consumable', verb: 'Eat', heal: 4, about: 'Dried food packed at the sanctuary.' },
   { id: 'healingPotion', name: 'Healing potion', plural: 'Healing potions', kind: 'consumable', verb: 'Drink', heal: 12, about: 'A small flask of restorative tincture.' },
+  // W13: anomaly samples, research inputs (data/research.js SAMPLES).
+  { id: 'stillwaterSample', name: 'Stillwater sample', plural: 'Stillwater samples', kind: 'sample', about: 'A sealed flask of water that never ripples.' },
+  { id: 'driftSample', name: 'Drift sample', plural: 'Drift samples', kind: 'sample', about: 'A twist of air that keeps turning in its jar.' },
+  { id: 'hollowLightSample', name: 'Hollow light sample', plural: 'Hollow light samples', kind: 'sample', about: 'A stone that glows with a light of its own.' },
+  { id: 'mirefogSample', name: 'Mirefog sample', plural: 'Mirefog samples', kind: 'sample', about: 'A stoppered vial of fog. Don’t breathe it.' },
   { id: 'huntingKnife', name: 'Hunting knife', plural: 'Hunting knives', kind: 'weapon', attack: 2, battleCards: { slash: 3, lunge: 1 }, about: 'Plain, sharp, and better than bare hands.' },
   { id: 'shortSword', name: 'Short sword', plural: 'Short swords', kind: 'weapon', attack: 3, battleCards: { slash: 3, lunge: 1, cleave: 1 }, about: 'Old but sound steel.' },
   { id: 'paddedJerkin', name: 'Padded jerkin', plural: 'Padded jerkins', kind: 'armor', defense: 1, battleCards: { brace: 2, sidestep: 1 }, about: 'Quilted cloth that softens a blow.' },
@@ -138,7 +145,7 @@ export function validateItem(d) {
   if (typeof d.about !== 'string' || !d.about) problems.push(`${d.id}: missing about`);
   const posInt = (v) => Number.isInteger(v) && v >= 1;
   switch (d.kind) {
-    case 'material': break;
+    case 'material': case 'sample': break;
     case 'consumable':
       if (typeof d.verb !== 'string' || !d.verb) problems.push(`${d.id}: missing verb`);
       if (!posInt(d.heal)) problems.push(`${d.id}: heal must be an integer >= 1`);

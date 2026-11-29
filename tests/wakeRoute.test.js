@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
 import { createTurnSystem } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
-import { routeEstimate, homeEstimate, planningCost, stepEighths, EIGHTHS } from '../src/systems/wake.js';
+import { routeEstimate, homeEstimate, planningCost, stepWake, WAKE_UNITS } from '../src/systems/wake.js';
 import { planRoute } from '../src/systems/movement.js';
 import { asciiGame } from './helpers/asciiMap.js';
 import * as WT from '../src/ui/wakeText.js';
@@ -32,28 +32,28 @@ const BOARD = [
 ];
 
 test('route Wake on new ground, known ground and a mixed route matches what walking it adds', () => {
-  // Eighths per step: 2 per move-cost on new ground, 1 on walked ground, none in the ward (q 1).
-  for (const [name, walkedQs, eighths] of [
-    ['new ground', [], 0 + 2 + 4 + 6 + 4 + 4 + 2],
-    ['known ground', [2, 3, 4, 5, 6, 7], 0 + 1 + 2 + 3 + 2 + 2 + 1],
-    ['mixed', [3, 5], 0 + 2 + 2 + 6 + 2 + 4 + 2],
+  // Units per step: 10 per move-cost on new ground, 5 on walked ground, none in the ward (q 1).
+  for (const [name, walkedQs, units] of [
+    ['new ground', [], 0 + 10 + 20 + 30 + 20 + 20 + 10],
+    ['known ground', [2, 3, 4, 5, 6, 7], 0 + 5 + 10 + 15 + 10 + 10 + 5],
+    ['mixed', [3, 5], 0 + 10 + 10 + 30 + 10 + 20 + 10],
   ]) {
     const { game, turns } = setup(BOARD);
     for (const q of walkedQs) walk(game, hex(q, 1));
     const p = path(1, 7, 1);
     const est = routeEstimate(game, p);
-    assert.equal(est.wake, Math.floor(eighths / EIGHTHS), `${name}: ${est.wake}`);
+    assert.equal(est.wake, Math.floor(units / WAKE_UNITS), `${name}: ${est.wake}`);
     assert.equal(est.health, 0);
     assert.equal(est.deadly, false);
     walkPath(turns, game, p);
     assert.equal(game.expedition.wake, est.wake, `${name}: walking it adds the same`);
-    assert.equal(game.expedition.wakeCarry, eighths % EIGHTHS, `${name}: the rest is carried`);
+    assert.equal(game.expedition.wakeCarry, units % WAKE_UNITS, `${name}: the rest is carried`);
   }
 });
 
 test('an impassable step makes the route unpayable', () => {
   const { game } = setup(['S . M .']);
-  assert.equal(stepEighths({ world: game.world, isWalked: () => false }, hex(2, 0)), Infinity);
+  assert.equal(stepWake({ world: game.world, isWalked: () => false }, hex(2, 0)), Infinity);
   assert.equal(routeEstimate(game, [hex(1, 0), hex(2, 0)]).wake, Infinity);
 });
 

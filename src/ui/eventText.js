@@ -10,9 +10,8 @@
  * Since W04 a reward is a pick of 1 of 3 (`pickView`), and relics have
  * names (ui/relicText.js).
  *
- * Ids of things that don't exist yet (tools, knowledge) are shown by a
- * readable form of their id ("filterMask" → "Filter mask") until the tasks
- * that add them (W11–W13) give them names.
+ * Tools have names since W13 (data/research.js); any other id without a
+ * name is shown by a readable form of it ("filterMask" → "Filter mask").
  */
 import { describeLeadApplied } from './leadText.js';
 import { anomalyDef } from '../data/anomalies.js';
@@ -20,6 +19,7 @@ import { itemNoun, describeBundle, effectText } from './itemText.js';
 import { battleCardDef } from '../data/battleCards.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { relicDef } from '../data/relics.js';
+import { toolDef } from '../data/research.js';
 import { describeUses } from './pouchText.js';
 import { ITEMS } from '../data/items.js';
 
@@ -41,6 +41,7 @@ export function describeNeed(m) {
     case 'items': return `${m.need} ${itemNoun(m.id, m.need)} (you have ${m.have})`;
     case 'minHealth': return `${m.need} health (you have ${m.have})`;
     case 'relic': return relicDef(m.id)?.name ?? idName(m.id);
+    case 'tool': return toolDef(m.id)?.short ?? idName(m.id);
     default: return idName(m.id);
   }
 }

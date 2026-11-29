@@ -15,12 +15,20 @@
  * button (disabled, with the reason, when crafting is refused), then the
  * pouch with its capacity and a Drop button per card. Crafting and
  * dropping re-render in place and keep focus, as learning an upgrade does.
+ *
+ * The Workshop (W13), after the upgrades: the tools owned, every research
+ * project with what its next level gives and needs against what you have,
+ * and a Research button (disabled, with what is missing); then a Study
+ * row for each relic carried with an unknown catch and each anomaly
+ * sample of a kind not yet studied. `onResearch(id)` and `onStudy(target)`
+ * return the text to show.
  */
 import {
   reportTitle, reportSummary, reportRows, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
 } from './expeditionText.js';
 import { craftRow } from './craftText.js';
 import { describePouchHeading, pouchRows } from './pouchText.js';
+import { projectRow, studyRow, describeTools } from './researchText.js';
 
 /** A Pack-style row: a name, detail lines, an optional note, and one button. */
 function makeRow({ key, name, details, note, button }) {
@@ -125,6 +133,41 @@ export function createSanctuaryPanel(el, handlers) {
     refocus(buttons[Math.min(Number(index), buttons.length - 1)] ?? null);
   });
 
+  // W13: the Workshop (research projects, then studies). Focus as in Prepare.
+  if (el.research) {
+    el.research.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-key]');
+      if (!btn || btn.disabled) return;
+      const key = btn.dataset.key;
+      const [kind, id] = key.split(':');
+      el.message.textContent = kind === 'research' ? handlers.onResearch(id)
+        : handlers.onStudy(kind === 'relic' ? { relic: id } : { sample: id });
+      render();
+      const same = el.research.querySelector(`button[data-key="${key}"]`);
+      (same && !same.disabled ? same : el.research.querySelector('button:not(:disabled)') ?? el.setOut).focus();
+    });
+  }
+
+  function renderResearch(v) {
+    if (!el.research || !v.research) return;
+    el.tools.textContent = describeTools(v.tools ?? []);
+    el.research.replaceChildren(
+      ...v.research.projects.map((p) => {
+        const t = projectRow(p);
+        return makeRow({
+          // The detail line already shows each need against what you have, so no note; the button's label says what is missing.
+          key: `research:${p.id}`, name: t.name, details: [t.about, t.detail], note: '',
+          button: { text: t.button, label: t.label, disabled: !p.check.ok },
+        });
+      }),
+      ...v.research.studies.map((s) => {
+        const t = studyRow(s);
+        const key = s.target.relic ? `relic:${s.target.relic}` : `sample:${s.target.sample}`;
+        return makeRow({ key, name: t.name, details: [t.about], note: '', button: { text: t.button, label: t.label, disabled: !s.check.ok } });
+      }),
+    );
+  }
+
   function renderPrepare(v) {
     el.crafts.replaceChildren(...v.crafts.map((c) => {
       const t = craftRow(c);
@@ -197,6 +240,7 @@ export function createSanctuaryPanel(el, handlers) {
       li.append(btn);
       return li;
     }));
+    renderResearch(v);
     renderPrepare(v);
     renderStarts(v);
     renderLeads(v);

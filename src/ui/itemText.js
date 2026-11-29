@@ -35,6 +35,7 @@ export function effectText(id) {
   const d = ITEMS[id];
   if (d.kind === 'consumable') return `+${d.heal} health`;
   if (d.kind === 'material') return 'material';
+  if (d.kind === 'sample') return 'research sample';
   return bonusText(id);
 }
 

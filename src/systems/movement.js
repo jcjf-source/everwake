@@ -12,15 +12,20 @@
  * through it); the game plans by the Wake instead (W06: `stepCost`, from
  * systems/wake.js planningCost), so the planned route raises the least Wake.
  */
-import { TERRAIN } from '../data/terrain.js';
+import { terrainOn } from './tools.js';
 import { hexDistance, hexRing, hexEquals } from '../world/hex.js';
 import { findPath } from '../world/pathfinding.js';
 
-/** Cost of entering a hex of this world (Infinity if impassable or off the map). */
+/**
+ * Cost of entering a hex of this world (Infinity if impassable or off the
+ * map). W13: every rule here takes `world` as the player's ground
+ * (systems/tools.js groundOf), so the Raft and the Picks open deep water
+ * and mountains; a plain world is the ground with no tools.
+ */
 export function moveCostFn(world) {
   return (h) => {
-    const t = world.tileAt(h);
-    return t ? TERRAIN[t.terrain].moveCost : Infinity;
+    const t = terrainOn(world, h);
+    return t && t.walkable ? t.moveCost : Infinity;
   };
 }
 

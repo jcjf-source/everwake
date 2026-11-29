@@ -5,10 +5,31 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### W13: Research and tools
+- **The Workshop** on the sanctuary screen: seven research projects, each needing specific things brought home. What you have of each need is shown against it, and research is done between expeditions, like crafting.
+  - **Climbing rope** (6 wood, 1 lore fragment read) opens "climb" options.
+  - **Lantern** (4 stone, a Hollow light sample) opens "in the dark" options.
+  - **Filter mask** (6 herbs, a Mirefog sample): Mirefog still hides you but no longer hurts.
+  - **Raft** (10 wood, a Drift sample): deep water can be crossed (move cost 3).
+  - **Climbing picks** (8 stone, the rope, 4 lore read): mountains can be crossed, slowly (move cost 4).
+  - **Ward charm**, two levels (6 wood and 4 stone; then 8 stone, 4 herbs and 3 lore): the Wake from travel goes down 15% per level.
+  - **Relic case**, two levels (2, then 4 relics known): one more relic slot per level.
+  - Materials and samples are used up. Lore, research and known relics are only needed, not spent. Tools and research are kept through death.
+- **Studies:** a relic you carry whose catch you don't know can be studied to learn it (you keep the relic). An anomaly sample can be studied to learn its kind (the sample is used up), with a journal entry.
+- **Samples:** four new items, one per anomaly kind. Every anomaly heart gives its kind's sample (fill a flask, take a shard of the light, a jar of the current, a vial of fog), and the materials reward pick now offers one.
+- **Tool options:** new options for every tool: a lantern passage behind the bone pile, roping down to the crystal vein's glow (a Hollow light sample) and up the tower stair, poling a raft into the drowned chapel, climbing into the collapsed hall with the picks, and searching the Mirefog heart behind your mask. Options needing a tool name it ("Needs Filter mask").
+- **Gated sites:** one place in the Mid Wilds and two in the Deep Frontier stand out in deep water (a shrine) or among mountains (a cave), at least two hexes from anywhere you can walk without tools. Only the Raft or the Picks gets you beside them, and their reward picks draw from the next tier out.
+- **Insight** is now earned by discovery only: places found (5), sites opened (3, was 2), lore fragments read (8), anomaly kinds studied in the field (6) and tiers reached (5). Hexes mapped and enemies defeated no longer earn any.
+- The readout says when a tool lets you cross a hex ("move cost 3 with your raft").
+- Fix: a long note on a Pack, Prepare or Workshop row no longer squeezes the row's text into a narrow column.
+- **Saves:** format 18 (research, and the Wake carried in fortieths so the Ward charm's 15% can be counted). POI layout version 3 (gated sites). Older saves are refused.
+- Tests: `tests/research.test.js` (10 tests); the browser check researches the rope on the sanctuary screen.
+
 ### Music
 - **Everwake has its own music**, composed by rule and synthesised in the browser (no audio files). A soft pad, a bass and a bell-like melody with a long reverb, in 4-bar phrases that resolve. Each world has its own melodies.
 - It follows the game: warm and slow in the sanctuary; on an expedition the key darkens and the tempo rises with the Wake's band (Dorian, then Aeolian, then Phrygian at Breaking), with a low heartbeat from Surging; faster with drums in a battle. Moods change at the next bar.
 - A **music button** (♪) joins the view buttons; on or off is remembered. It starts on your first tap or key press (browsers block sound before that), is off by default if you prefer reduced motion, and pauses while the tab is hidden. On a landscape phone the view buttons are now two columns.
+- The melody bells are softer: they stay at or below A5, with gentler overtones, a slower strike, a low-pass filter, and higher notes played quieter.
 - Tests: `tests/music.test.js` (3 tests).
 
 ### W12: Leads, lore and remains

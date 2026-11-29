@@ -36,6 +36,7 @@
  *
  * **Effects** apply in order (APPLIED_EFFECTS):
  *  - `reward` (W04): a pick of 1 of 3 from the pool for the site's tier
+ *    (W13: one tier richer at a gated site, `rewardTierOf`)
  *    (systems/rewards.js drawPick, seeded by site, step and effect). The
  *    scene waits (`stage: 'pick'`) until the player takes one or none
  *    (`eventPick`, `pickReward`: a `rewardPicked` event), then the
@@ -76,7 +77,8 @@ import { EVENTS } from '../data/events.js';
 import { drawEvent, resolveOption, eventContextOf, missingFor } from './events.js';
 import { hashInts } from '../core/rng.js';
 import { hexDistance } from '../world/hex.js';
-import { tierOf, tierIndexOf } from '../world/tiers.js';
+import { tierOf, tierIndexOf, TIER_IDS } from '../world/tiers.js';
+import { isGated } from './tools.js';
 import { addItems, removeItem } from './inventory.js';
 import { drawPick, takeChoice, choiceKind } from './rewards.js';
 import { carriesRelic, gainRelic } from './relics.js';
@@ -313,10 +315,21 @@ function roomBeside(game, h, salt) {
  * Stops at a battle or a pick (the rest waits for it) or a defeat.
  * @returns {object[]} the effects' own events
  */
+/**
+ * The tier a scene's reward picks draw from: its site's distance tier, or
+ * W13, at a gated site (systems/tools.js isGated: reached only with the
+ * Raft or the Picks), the next tier out (the Deep Frontier's own at most).
+ * Travel scenes and lead sites use their tier as it is.
+ */
+export function rewardTierOf(game, s) {
+  const tier = tierOf(game.world, s.at);
+  if (s.travel || s.lead || !isGated(game.world, s.at)) return tier;
+  return TIER_IDS[Math.min(TIER_IDS.indexOf(tier) + 1, TIER_IDS.length - 1)];
+}
+
 function applyEffects(game, effects, from, ref, head) {
   const s = game.scene;
   const p = game.player;
-  const tier = tierOf(game.world, s.at);
   const where = placeOf(game);
   const place = { q: s.at.q, r: s.at.r, type: where.poi, name: where.name };
   const events = [];
@@ -337,7 +350,7 @@ function applyEffects(game, effects, from, ref, head) {
       case 'reward': {
         // W04: a pick of 1 of 3; the rest of the outcome waits for it.
         const base = 0x10000 + s.step * 1024 + i * 128;
-        const choices = drawPick(game, v, tier, (n) => sceneHash(game, s, base + n));
+        const choices = drawPick(game, v, rewardTierOf(game, s), (n) => sceneHash(game, s, base + n));
         head.applied.push({ kind, pool: v, offered: choices.length });
         if (!choices.length) break;
         s.stage = 'pick';

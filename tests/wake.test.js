@@ -12,7 +12,7 @@ import { createTurnSystem, setOut } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { WAKE, WAKE_BANDS } from '../src/data/expeditionTuning.js';
 import {
-  bandAt, bandIndexAt, hurtRate, raiseWake, wakeOf, BREAKING, EIGHTHS,
+  bandAt, bandIndexAt, hurtRate, raiseWake, wakeOf, BREAKING, WAKE_UNITS,
 } from '../src/systems/wake.js';
 import { lastReport } from '../src/systems/expedition.js';
 import { describeEvents } from '../src/ui/clockText.js';
@@ -66,16 +66,16 @@ test('raiseWake: a whole amount with its event and band crossings; never below 0
   assert.equal(wakeOf(game), 0);
 });
 
-test('travel: ward steps are free, new ground costs twice walked ground, the rest carries in eighths', () => {
+test('travel: ward steps are free, new ground costs twice walked ground, the rest carries in units', () => {
   const { game, turns } = setup();
   turns.perform(game, { type: 'move', to: hex(1, 0) });
   assert.deepEqual([game.expedition.wake, game.expedition.wakeCarry], [0, 0], 'sanctuary ground');
-  for (let q = 2; q <= 5; q++) turns.perform(game, { type: 'move', to: hex(q, 0) }); // 4 new grass hexes: 8 eighths
+  for (let q = 2; q <= 5; q++) turns.perform(game, { type: 'move', to: hex(q, 0) }); // 4 new grass hexes: 40 units
   assert.deepEqual([game.expedition.wake, game.expedition.wakeCarry], [1, 0]);
-  for (let q = 4; q >= 2; q--) turns.perform(game, { type: 'move', to: hex(q, 0) }); // 3 walked: 3 eighths
-  assert.deepEqual([game.expedition.wake, game.expedition.wakeCarry], [1, 3]);
+  for (let q = 4; q >= 2; q--) turns.perform(game, { type: 'move', to: hex(q, 0) }); // 3 walked: 15 units
+  assert.deepEqual([game.expedition.wake, game.expedition.wakeCarry], [1, 15]);
   assert.equal(WAKE.newGroundCost * 2, WAKE.walkedCost);
-  assert.equal(EIGHTHS, 8);
+  assert.equal(WAKE_UNITS, 40);
 });
 
 test('opening a site raises the Wake by 3; leaving it then costs nothing more', () => {

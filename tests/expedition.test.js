@@ -78,15 +78,15 @@ test('upgrade data is valid; at least three upgrades exist, each with rising cos
   assert.equal(nextCost({ survivor: maxLevel('survivor') }, 'survivor'), null);
 });
 
-test('insight rewards discovery: mapping, places, explorations, then enemies', () => {
+test('insight rewards discovery: places, sites opened, lore, anomalies studied and tiers (W13: not mapping or kills)', () => {
   assert.deepEqual(insightFor({ mapped: 0, places: 0, explored: 0, defeated: {} }),
-    { mapping: 0, places: 0, explored: 0, enemies: 0, depth: 0, total: 0 });
-  const i = insightFor({ mapped: 125, places: 2, explored: 3, defeated: { wolf: 1, boar: 1 }, deepest: 2 });
+    { places: 0, explored: 0, lore: 0, studied: 0, depth: 0, total: 0 });
+  const i = insightFor({ mapped: 125, places: 2, explored: 3, defeated: { wolf: 1, boar: 1 }, lore: 1, studied: 2, deepest: 2 });
   assert.deepEqual(i, {
-    mapping: 25, places: 2 * INSIGHT.place, explored: 3 * INSIGHT.explored, enemies: 2 * INSIGHT.enemy, depth: 2 * INSIGHT.tier,
-    total: 25 + 2 * INSIGHT.place + 3 * INSIGHT.explored + 2 * INSIGHT.enemy + 2 * INSIGHT.tier,
+    places: 2 * INSIGHT.place, explored: 3 * INSIGHT.explored, lore: INSIGHT.lore, studied: 2 * INSIGHT.studied, depth: 2 * INSIGHT.tier,
+    total: 2 * INSIGHT.place + 3 * INSIGHT.explored + INSIGHT.lore + 2 * INSIGHT.studied + 2 * INSIGHT.tier,
   });
-  assert.ok(INSIGHT.place > INSIGHT.enemy, 'a discovery is worth more than a kill');
+  assert.equal(insightFor({ mapped: 500, places: 0, explored: 0, defeated: { wolf: 9 } }).total, 0, 'hexes mapped and kills earn nothing');
 });
 
 // ---------------------------------------------------------------- the first expedition
@@ -97,7 +97,7 @@ test('a new game starts expedition 1 at the sanctuary with no insight or upgrade
   assert.equal(game.expedition.status, 'active');
   assert.equal(game.expedition.startTurn, 0);
   assert.equal(game.expedition.knownAtStart, game.memory.knownCount);
-  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], blueprints: ['herbalSurge', 'piercingThrust'], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null });
+  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], blueprints: ['herbalSurge', 'piercingThrust'], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {} });
   assert.ok(hexEquals(game.player.position, marks.S));
   assert.equal(game.player.maxHealth, PLAYER_BASE.maxHealth);
   assert.equal(lastReport(game), null);
@@ -140,7 +140,6 @@ test('a voluntary return ends the expedition with a report, keeps the pack and a
   assert.deepEqual([rep.startTurn, rep.endTurn], [0, 24]);
   assert.equal(rep.mapped, mapped);
   assert.ok(mapped > 0);
-  assert.equal(rep.insight.mapping, Math.floor(mapped / INSIGHT.hexesPerPoint));
   assert.equal(game.progress.insight, rep.insight.total);
   assert.equal(rep.pack.items.stone, 3, 'the report lists what you brought back');
   assert.equal(countOf(game.player.inventory, 'stone'), 3, 'and you still have it');

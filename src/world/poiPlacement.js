@@ -32,11 +32,12 @@ import { POI_TYPES } from '../data/pois.js';
 import { pickWeighted, lootItems } from '../data/items.js';
 import { BLUEPRINTS, HOLD, TIERS } from '../data/expeditionTuning.js';
 import { TERRAIN } from '../data/terrain.js';
+import { GATED } from '../data/research.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { hexDistance, hexNeighbors } from './hex.js';
 
-/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. */
-export const POI_LAYOUT_VERSION = 2;
+/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. 3: W13, gated sites. */
+export const POI_LAYOUT_VERSION = 3;
 
 /** Cell size in hexes (axial). Must exceed MIN_SPACING. */
 export const CELL = 7;
@@ -159,6 +160,7 @@ export function placePois(seedNumber, ctx) {
     if (ok) kept.push(c);
   }
   kept.push(...placeWaystones(s, ctx, allowed, kept));
+  kept.push(...placeGated(s, ctx, kept));
   kept.sort((a, b) => a.r - b.r || a.q - b.q);
 
   const byIndex = new Map();
@@ -217,6 +219,89 @@ function placeWaystones(s, ctx, allowed, others) {
       if (placed.some((w) => hexDistance(w, c) < HOLD.spacing)) continue;
       if (others.some((o) => hexDistance(o, c) < MIN_SPACING)) continue;
       placed.push({ q: c.q, r: c.r, type: 'waystone' });
+      n++;
+    }
+  });
+  return placed;
+}
+
+/**
+ * Map hexes reachable from `starts` by 6-neighbour steps onto hexes `open`
+ * allows: `{ marks, list }`, `marks[ctx.indexOf(h)]` 1 for each.
+ */
+function flood(ctx, starts, open, size) {
+  const marks = new Uint8Array(size);
+  const list = [];
+  for (const h of starts) { marks[ctx.indexOf(h)] = 1; list.push(h); }
+  for (let i = 0; i < list.length; i++) {
+    for (const n of hexNeighbors(list[i])) {
+      const k = ctx.indexOf(n);
+      if (k < 0 || marks[k] || !open(n)) continue;
+      marks[k] = 1;
+      list.push(n);
+    }
+  }
+  return { marks, list };
+}
+
+/**
+ * Gated sites (W13; data/research.js GATED): for each tier, GATED.perTier
+ * places on deep water (a shrine) or mountains (a cave) that the Raft or
+ * the Picks can reach from the sanctuary's ground but nothing else can:
+ * at least GATED.fromHome hexes from any hex walkable from the sanctuary
+ * without tools, not on a resource node or the map's rim, and spaced from
+ * the other places as the cells' places are (MIN_SPACING, SAME_TYPE_SPACING). A seeded score picks them, one of each gate first
+ * where a tier holds two.
+ * @returns {Array<{ q: number, r: number, type: string }>}
+ */
+function placeGated(s, ctx, others) {
+  const size = (2 * ctx.radius + 1) ** 2; // ctx.indexOf's dense layout (world.js)
+  const terrainAt = (h) => ctx.tileAt(h)?.terrain ?? null;
+  const home = flood(ctx, [ctx.sanctuary], (h) => ctx.isWalkable(h), size);
+  // Hexes closer than GATED.fromHome to the home ground: home, then a ring at a time.
+  const near = Uint8Array.from(home.marks);
+  let edge = home.list;
+  for (let d = 1; d < GATED.fromHome; d++) {
+    const next = [];
+    for (const h of edge) {
+      for (const n of hexNeighbors(h)) {
+        const k = ctx.indexOf(n);
+        if (k >= 0 && !near[k]) { near[k] = 1; next.push(n); }
+      }
+    }
+    edge = next;
+  }
+  const placed = [];
+  const byGate = Object.entries(GATED.types).map(([terrain, type]) => {
+    const reach = flood(ctx, home.list, (h) => ctx.isWalkable(h) || terrainAt(h) === terrain, size);
+    const list = [];
+    for (const h of reach.list) {
+      if (near[ctx.indexOf(h)]) continue;
+      if (terrainAt(h) !== terrain || ctx.resourceAt(h) || !hexNeighbors(h).every(ctx.has)) continue;
+      list.push({ q: h.q, r: h.r, type, gate: terrain, score: toUnit(hashInts(s, h.q, h.r, 0x6a7e)) });
+    }
+    return list;
+  });
+  TIERS.forEach((tier, i) => {
+    const want = GATED.perTier[tier.id] ?? 0;
+    if (want <= 0) return;
+    const to = i + 1 < TIERS.length ? TIERS[i + 1].from - 1 : Infinity;
+    const inRing = (c) => { const d = hexDistance(c, ctx.sanctuary); return d >= tier.from && d <= to; };
+    const apart = (o, c) => { const d = hexDistance(o, c); return d >= MIN_SPACING && (o.type !== c.type || d >= SAME_TYPE_SPACING); };
+    const free = (c) => placed.every((p) => apart(p, c)) && others.every((o) => apart(o, c));
+    const gates = byGate.map((list) => list.filter(inRing).sort((a, b) => b.score - a.score || a.r - b.r || a.q - b.q));
+    let n = 0;
+    // One of each gate first (the better-scoring gate first), then the best left.
+    const firsts = gates.map((g) => g.find(free)).filter(Boolean).sort((a, b) => b.score - a.score);
+    for (const c of firsts) {
+      if (n >= want || !free(c)) continue;
+      placed.push({ q: c.q, r: c.r, type: c.type });
+      n++;
+    }
+    for (const c of gates.flat().sort((a, b) => b.score - a.score || a.r - b.r || a.q - b.q)) {
+      if (n >= want) break;
+      if (!free(c)) continue;
+      placed.push({ q: c.q, r: c.r, type: c.type });
       n++;
     }
   });

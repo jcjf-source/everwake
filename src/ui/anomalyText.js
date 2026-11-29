@@ -12,7 +12,7 @@ export function describeAnomalyEvent(e) {
     case 'anomalyDrift': return `The ground runs like a river and carries you ${e.hexes === 1 ? 'a hex' : `${e.hexes} hexes`} along`;
     case 'anomalyStill': return 'Nothing moves here, not even the grass. The land feels every step';
     case 'anomalyLight': return `Light from nowhere shows the land around${e.drawn ? ` · ${e.drawn === 1 ? 'something sees' : `${e.drawn} things see`} you, and comes` : ''}`;
-    case 'anomalyMire': return e.damage ? `The fog burns your lungs · −${e.damage} health` : 'The fog hides you';
+    case 'anomalyMire': return e.damage ? `The fog burns your lungs · −${e.damage} health` : e.masked ? 'The fog hides you · your filter mask keeps it out' : 'The fog hides you';
     case 'anomalyStudied': return `You understand the ${nameOf(e.kind).toLowerCase()} now: ${ANOMALIES[e.kind].rule}`;
     case 'probed': {
       if (!e.field) return 'The stone lands with a thud. Nothing strange there';

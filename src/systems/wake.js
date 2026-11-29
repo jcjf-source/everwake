@@ -6,14 +6,14 @@
  * expedition ends. There is no resting and no waiting it out.
  *
  *   game.expedition.wake       the whole Wake (bands and effects use it)
- *   game.expedition.wakeCarry  eighths of a Wake from travel, not yet whole (0–7)
+ *   game.expedition.wakeCarry  units of a Wake (WAKE_UNITS) from travel, not yet whole
  *   game.expedition.hurtCarry  past Breaking: move-cost not yet paid in health (0 to WAKE.hurtCost − 1)
  *   tally.peakWake             the highest Wake of the expedition (its report keeps it)
  *
  * **What raises it** (data/expeditionTuning.js WAKE):
  *  - travel: +1 per WAKE.newGroundCost move-cost onto ground never walked,
- *    +1 per WAKE.walkedCost onto walked ground, counted in eighths
- *    (`stepEighths`), so short hops add up;
+ *    +1 per WAKE.walkedCost onto walked ground, counted in units (WAKE_UNITS to a Wake;
+ *    `stepWake`), so short hops add up; W13: the Ward Charm takes a share off;
  *  - searching, opening or reading a site (the interact that opens its
  *    scene or gives its finds): WAKE.site; an event option may add more or
  *    take some away (its `wake` effect, systems/sites.js);
@@ -41,7 +41,8 @@
  */
 import { anomalyAvoidCost } from './anomalies.js';
 import { relicRule } from './relics.js';
-import { TERRAIN } from '../data/terrain.js';
+import { groundOf, researchEffect, terrainOn } from './tools.js';
+import { RESEARCH } from '../data/research.js';
 import { WAKE, WAKE_BANDS } from '../data/expeditionTuning.js';
 import { levelOf } from '../data/upgrades.js';
 import { inSanctuaryWard } from './enemies.js';
@@ -49,8 +50,12 @@ import { planRoute } from './movement.js';
 
 /** @typedef {{ q: number, r: number }} Hex */
 
-/** Travel Wake is counted in eighths of a Wake. */
-export const EIGHTHS = 8;
+/**
+ * Travel Wake is counted in fortieths of a Wake (W13; eighths before), so
+ * the Ward Charm's 15% off a step can be counted: a step onto new grass is
+ * 10 units, 8.5 → 9 with one level of the charm.
+ */
+export const WAKE_UNITS = 40;
 
 /** The Wake now: the expedition's, or 0 between expeditions. */
 export const wakeOf = (game) => (game.expedition?.status === 'active' ? game.expedition.wake ?? 0 : 0);
@@ -83,35 +88,39 @@ export const hurtRate = (wake) => (wake < BREAKING ? 0 : 1 + Math.floor((wake - 
 // ---------------------------------------------------------------- what things cost
 
 /**
- * The eighths of a Wake a step onto `to` adds: Infinity if it is off the
- * map or impassable, 0 onto sanctuary ground.
- * @param {{ world: object, isWalked: (h: Hex) => boolean }} ctx
+ * The units (WAKE_UNITS to a Wake) a step onto `to` adds: Infinity if it
+ * is off the map or impassable, 0 onto sanctuary ground. `world` is the
+ * player's ground (systems/tools.js groundOf: the Raft and the Picks open
+ * terrain); `ward` the Ward Charm's level (each takes RESEARCH.wardPerLevel %
+ * off, rounded per step).
+ * @param {{ world: object, isWalked: (h: Hex) => boolean, ward?: number }} ctx
  */
-export function stepEighths({ world, isWalked }, to) {
-  const tile = world.tileAt(to);
-  const terrain = tile ? TERRAIN[tile.terrain] : null;
+export function stepWake({ world, isWalked, ward = 0 }, to) {
+  const terrain = terrainOn(world, to);
   if (!terrain || !terrain.walkable) return Infinity;
   if (inSanctuaryWard(world, to)) return 0;
   const per = isWalked(to) ? WAKE.walkedCost : WAKE.newGroundCost;
-  return Math.round((terrain.moveCost * EIGHTHS) / per);
+  const share = Math.max(0, 100 - RESEARCH.wardPerLevel * ward);
+  return Math.round((terrain.moveCost * WAKE_UNITS * share) / (per * 100));
 }
 
 /** The move-cost a step onto `to` counts towards the health cost past Breaking (0 onto sanctuary ground). */
 export function stepHurtCost(world, to) {
-  const tile = world.tileAt(to);
-  if (!tile || inSanctuaryWard(world, to)) return 0;
-  return TERRAIN[tile.terrain].moveCost;
+  const terrain = terrainOn(world, to);
+  if (!terrain || !terrain.walkable || inSanctuaryWard(world, to)) return 0;
+  return terrain.moveCost;
 }
 
-/** Route planning weights (world/pathfinding.js needs finite costs ≥ 1): the Wake in eighths, free steps as 1. */
+/** Route planning weights (world/pathfinding.js needs finite costs ≥ 1): the Wake in units, free steps as 1. */
 export function planningCostOf(ctx) {
   return (h) => {
-    const c = stepEighths(ctx, h);
+    const c = stepWake(ctx, h);
     return c === 0 ? 1 : c;
   };
 }
 
-const stepContext = (game) => ({ world: game.world, isWalked: game.memory.isWalked });
+/** W13: a step's context: the player's ground (tools) and the Ward Charm's level. */
+export const stepContext = (game) => ({ world: groundOf(game), isWalked: game.memory.isWalked, ward: researchEffect(game, 'ward') });
 
 /**
  * How `game` plans routes: the least Wake (walked ground costs half). W11:
@@ -129,26 +138,26 @@ export const gatherWakeOf = (game) => (levelOf(game?.progress?.upgrades, 'scaven
 
 /**
  * The Wake `action` will add, worked out before it applies (so a step is
- * charged by the ground as it was): `{ eighths, hurtCost, whole }`.
- * `eighths` and `hurtCost` are a step's; `whole` is a Gather's or an Interact's.
+ * charged by the ground as it was): `{ units, hurtCost, whole }`.
+ * `units` and `hurtCost` are a step's; `whole` is a Gather's or an Interact's.
  */
 export function chargeOf(game, action) {
-  if (game.expedition?.status !== 'active') return { eighths: 0, hurtCost: 0, whole: 0 };
+  if (game.expedition?.status !== 'active') return { units: 0, hurtCost: 0, whole: 0 };
   switch (action.type) {
     case 'move': {
-      const e = stepEighths(stepContext(game), action.to);
-      return { eighths: Number.isFinite(e) ? e : 0, hurtCost: stepHurtCost(game.world, action.to), whole: 0 };
+      const e = stepWake(stepContext(game), action.to);
+      return { units: Number.isFinite(e) ? e : 0, hurtCost: stepHurtCost(groundOf(game), action.to), whole: 0 };
     }
-    case 'gather': return { eighths: 0, hurtCost: 0, whole: inWard(game) ? 0 : gatherWakeOf(game) };
+    case 'gather': return { units: 0, hurtCost: 0, whole: inWard(game) ? 0 : gatherWakeOf(game) };
     // W09: activating a waystone adds no Wake of its own (the hold's battle does).
     // W10: the Still Hourglass (`siteNoWake`): opening a site adds no Wake.
     case 'interact': return {
-      eighths: 0, hurtCost: 0,
+      units: 0, hurtCost: 0,
       whole: inWard(game) || game.world.poiAt?.(action.at)?.type === 'waystone' || relicRule(game, 'siteNoWake') ? 0 : WAKE.site,
     };
     // W12: searching a lead's site is opening a site.
-    case 'searchLead': return { eighths: 0, hurtCost: 0, whole: inWard(game) || relicRule(game, 'siteNoWake') ? 0 : WAKE.site };
-    default: return { eighths: 0, hurtCost: 0, whole: 0 };
+    case 'searchLead': return { units: 0, hurtCost: 0, whole: inWard(game) || relicRule(game, 'siteNoWake') ? 0 : WAKE.site };
+    default: return { units: 0, hurtCost: 0, whole: 0 };
   }
 }
 
@@ -191,7 +200,7 @@ export function raiseWake(game, amount, source) {
 
 /**
  * Pay a charge worked out by `chargeOf` (the action has applied). A step's
- * eighths are carried; past Breaking its move-cost is paid in health at
+ * units are carried; past Breaking its move-cost is paid in health at
  * the Wake before it. Returns any `wakeBand` events, `wakeHurt { damage,
  * health, maxHealth, wake }` when the land hurts, and for a Gather or an
  * Interact a `wake` event.
@@ -213,10 +222,10 @@ export function payCharge(game, charge, source) {
       }
     }
   }
-  if (charge.eighths > 0) {
-    const carried = (x.wakeCarry ?? 0) + charge.eighths;
-    x.wakeCarry = carried % EIGHTHS;
-    events.push(...setWake(game, x.wake + Math.floor(carried / EIGHTHS)));
+  if (charge.units > 0) {
+    const carried = (x.wakeCarry ?? 0) + charge.units;
+    x.wakeCarry = carried % WAKE_UNITS;
+    events.push(...setWake(game, x.wake + Math.floor(carried / WAKE_UNITS)));
   }
   return events;
 }
@@ -243,17 +252,17 @@ export function routeEstimate(game, path) {
   let hurt = x?.hurtCarry ?? 0;
   let health = 0;
   for (const to of path) {
-    const e = stepEighths(ctx, to);
+    const e = stepWake(ctx, to);
     if (!Number.isFinite(e)) return { wake: Infinity, wakeAfter: Infinity, health: Infinity, healthAfter: 0, deadly: true };
     const rate = hurtRate(wake);
     if (rate > 0) {
-      const owed = hurt + stepHurtCost(game.world, to) * rate;
+      const owed = hurt + stepHurtCost(ctx.world, to) * rate;
       health += Math.floor(owed / WAKE.hurtCost);
       hurt = owed % WAKE.hurtCost;
     }
     carry += e;
-    wake += Math.floor(carry / EIGHTHS);
-    carry %= EIGHTHS;
+    wake += Math.floor(carry / WAKE_UNITS);
+    carry %= WAKE_UNITS;
   }
   const have = game.player.health;
   return { wake: wake - start, wakeAfter: wake, health, healthAfter: Math.max(0, have - health), deadly: health >= have };
@@ -268,7 +277,7 @@ export function routeEstimate(game, path) {
 export function homeEstimate(game) {
   const { world, player, memory } = game;
   if (inSanctuaryWard(world, player.position)) return { status: 'home' };
-  const route = planRoute(world, player.position, world.sanctuary, { knows: memory.isKnown, stepCost: planningCost(game) });
+  const route = planRoute(groundOf(game), player.position, world.sanctuary, { knows: memory.isKnown, stepCost: planningCost(game) });
   if (route.status !== 'ok') return { status: 'noRoute' };
   return { status: 'ok', steps: route.path.length, ...routeEstimate(game, route.path) };
 }

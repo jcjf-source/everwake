@@ -7,8 +7,9 @@
  * Each has a `study` option, which fills in the journal entry for its kind
  * and shows every field of that kind for good (systems/anomalies.js).
  *
- * Shape and rules: data/events.js. Samples (§10, research inputs) come with
- * W13; until then the "fill a flask" of §6.2 is studying the pool.
+ * Shape and rules: data/events.js. W13: each heart also gives its kind's
+ * sample (data/items.js, a research input, data/research.js), the "fill a
+ * flask" of §6.2.
  */
 
 export const ANOMALY_EVENTS = Object.freeze([
@@ -23,6 +24,7 @@ export const ANOMALY_EVENTS = Object.freeze([
     options: [
       { label: 'Wade in', outcomes: [{ weight: 1, text: 'The cold closes over every wound you have, and closes them. The land feels you there the whole time.', effects: [{ heal: 99 }, { wake: 20 }] }] },
       { label: 'Study the water', outcomes: [{ weight: 1, text: 'You watch it a long time, testing it with stones and a stick, until you understand the ground around it.', effects: [{ study: 'stillwater' }] }] },
+      { label: 'Fill a flask', outcomes: [{ weight: 1, text: 'The water goes into the flask without a sound, and lies still in it.', effects: [{ items: { stillwaterSample: 1 } }] }] },
       {
         label: 'Throw in something you don’t need',
         requires: { items: { stone: 2 } },
@@ -48,7 +50,7 @@ export const ANOMALY_EVENTS = Object.freeze([
         ],
       },
       { label: 'Study the currents', outcomes: [{ weight: 1, text: 'You drop leaves and watch where they go, until you can see the river in the air.', effects: [{ study: 'drift' }] }] },
-      { label: 'Pick over the edges', outcomes: [{ weight: 1, text: 'Driftwood and stones the current has polished smooth.', effects: [{ reward: 'materials' }] }] },
+      { label: 'Pick over the edges', outcomes: [{ weight: 1, text: 'Driftwood and stones the current has polished smooth, and a jar you hold open to the wind until something turns inside it.', effects: [{ items: { driftSample: 1 } }, { reward: 'materials' }] }] },
     ],
   },
   {
@@ -62,6 +64,7 @@ export const ANOMALY_EVENTS = Object.freeze([
     options: [
       { label: 'Gather what the light shows', outcomes: [{ weight: 1, text: 'Every lost thing for yards around is lit up for you.', effects: [{ wake: 4 }, { reward: 'cache' }] }] },
       { label: 'Study the light', outcomes: [{ weight: 1, text: 'You stand in it and look out, and learn how far it reaches and what it calls.', effects: [{ study: 'hollowLight' }, { reveal: 6 }] }] },
+      { label: 'Take a shard of the light', outcomes: [{ weight: 1, text: 'A pebble in the middle of it glows, and keeps glowing in your hand.', effects: [{ items: { hollowLightSample: 1 } }] }] },
       { label: 'Step out of it', outcomes: [{ weight: 1, text: 'You don’t like being so easy to see.', effects: [] }] },
     ],
   },
@@ -83,7 +86,19 @@ export const ANOMALY_EVENTS = Object.freeze([
         ],
       },
       { label: 'Study the fog', outcomes: [{ weight: 1, text: 'You learn its edges and how it hides you, and how it hurts.', effects: [{ study: 'mirefog' }] }] },
-      { label: 'Get out of the fog', outcomes: [{ weight: 1, text: 'Whatever is in there can stay there.', effects: [] }] },
+      {
+        label: 'Stopper a vial of it',
+        risk: 'The fog eats at you the longer you stay.',
+        outcomes: [
+          { weight: 2, text: 'You hold your breath, fill the vial and get out.', effects: [{ damage: 2 }, { items: { mirefogSample: 1 } }] },
+          { weight: 1, text: 'The stopper sticks. By the time it seals, you are coughing.', effects: [{ damage: 5 }, { items: { mirefogSample: 1 } }] },
+        ],
+      },
+      {
+        label: 'Search the mound behind your mask',
+        requires: { tool: 'mask' },
+        outcomes: [{ weight: 1, text: 'You breathe easy and take your time, and stopper a vial of the fog before you go.', effects: [{ reward: 'reliquary' }, { items: { mirefogSample: 1 } }] }],
+      },
     ],
   },
 ]);

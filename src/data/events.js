@@ -50,6 +50,7 @@
  * to sites (W03 onwards). This module only describes and checks them.
  */
 import { POI_TYPE_IDS } from './pois.js';
+import { toolDef } from './research.js';
 import { TIERS } from './expeditionTuning.js';
 import { itemDef } from './items.js';
 import { isChargedCard } from './battleCards.js';
@@ -119,6 +120,8 @@ function requirementProblems(requires, label) {
       if (!intAtLeast(value, 1)) problems.push(`${label}: requires.minHealth must be an integer >= 1`);
     } else if (!isId(value)) {
       problems.push(`${label}: requires.${kind} must be an id`);
+    } else if (kind === 'tool' && !toolDef(value)) {
+      problems.push(`${label}: requires unknown tool ${value}`); // W13: data/research.js
     }
   }
   return problems;

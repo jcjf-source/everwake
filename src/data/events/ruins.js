@@ -164,6 +164,11 @@ export const RUINS_EVENTS = Object.freeze([
         outcomes: [{ weight: 1, text: 'It takes a while, but every step holds. The land lies open below you.', effects: [{ items: { wood: -2 } }, { wake: 3 }, { reveal: 6 }] }],
       },
       { label: 'Search the guardroom', outcomes: [{ weight: 1, text: 'Under a collapsed bunk, a soldier’s kit.', effects: [{ reward: 'satchel' }] }] },
+      {
+        label: 'Rope up past the gaps',
+        requires: { tool: 'rope' },
+        outcomes: [{ weight: 1, text: 'You go up quickly and safely. In the room at the top, someone left a bundle on the sill.', effects: [{ reveal: 6 }, { reward: 'cache' }] }],
+      },
     ],
   },
   {
@@ -252,6 +257,11 @@ export const RUINS_EVENTS = Object.freeze([
         ],
       },
       { label: 'Climb the bell tower', outcomes: [{ weight: 1, text: 'The bell is long gone, but the view isn’t.', effects: [{ reveal: 8 }] }] },
+      {
+        label: 'Pole the raft through the doorway',
+        requires: { tool: 'raft' },
+        outcomes: [{ weight: 1, text: 'You float in over the altar and reach down for it, dry, and take the offerings round it too.', effects: [{ reward: 'reliquary' }, { reward: 'satchel' }] }],
+      },
       leave('You leave the chapel to the water.'),
     ],
   },
@@ -293,6 +303,11 @@ export const RUINS_EVENTS = Object.freeze([
         outcomes: [{ weight: 1, text: 'It takes skin off you, but you get through.', effects: [{ damage: 3 }, { reward: 'cache' }] }],
       },
       { label: 'Pick over the rubble', outcomes: [{ weight: 1, text: 'Dressed stone and old timber.', effects: [{ reward: 'materials' }] }] },
+      {
+        label: 'Climb in over the roof',
+        requires: { tool: 'picks' },
+        outcomes: [{ weight: 1, text: 'The picks bite into the fallen stone, and you go in from above without a sound.', effects: [{ reward: 'cache' }] }],
+      },
     ],
   },
   {

@@ -75,14 +75,14 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 - At zero health the expedition ends with a report, and the player wakes at the sanctuary.
 - **Lost on death:** the pack, the pouch and the relics carried. **Kept:** the world, the map and walked ground, discoveries, attuned waystones, known relics, blueprints, lore, leads, studied anomalies, insight, upgrades and persistent world changes.
 - **Your remains:** the pack and relics stay where you fell (the pouch doesn't). Reach them on a later expedition and you take them back. A newer defeat replaces older remains.
-- **Insight** buys the stat upgrades: Survivor (maximum health), Cartographer (sight), Pathfinder (enemies notice you from closer), Scavenger (more from each gather, and gathering raises no Wake) and Bandolier (a bigger pouch).
-- **Research** (to come) turns what you bring home (relics, samples, lore, materials) into permanent tools and gains. Tools open new terrain and event options, so progression unlocks places, not only bigger numbers. Progression never hard-gates the Inner and Mid Wilds: everything there can be reached with no tools.
+- **Insight**, earned by discovery (places, sites opened, lore, anomalies studied, tiers reached), buys the stat upgrades: Survivor (maximum health), Cartographer (sight), Pathfinder (enemies notice you from closer), Scavenger (more from each gather, and gathering raises no Wake) and Bandolier (a bigger pouch).
+- **Research** in the sanctuary's Workshop turns what you bring home (materials, anomaly samples, lore read, relics known) into permanent tools and gains: the Climbing rope, Lantern, Filter mask, Raft (deep water) and Climbing picks (mountains), the Ward charm (less Wake from travel) and the Relic case (more relic slots). Relics and samples can also be studied. Tools open new terrain, event options and a few gated sites set out in deep water or among mountains, so progression unlocks places, not only bigger numbers. Progression never hard-gates the Inner and Mid Wilds: everything there can be reached with no tools.
 
 ## Sanctuary
 - A safe starting point and return destination: its ward raises no Wake, and enemies don't enter it.
 - Between expeditions the sanctuary screen shows the last report, insight and upgrades, and a **Prepare** section: craft charged cards from known blueprints with materials carried home, or drop a card to make room. Then set out.
 - **Set out from:** the sanctuary, or any attuned waystone.
-- To come: research in a Workshop.
+- The **Workshop**: research projects and studies (see Death and permanent progression).
 
 ## Interface and visual direction
 - Atmospheric, quiet, mysterious, natural, slightly melancholic. Avoid bright generic MMO fantasy.

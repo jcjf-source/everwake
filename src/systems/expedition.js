@@ -76,7 +76,7 @@ export const maxHealthOf = (game) => PLAYER_BASE.maxHealth + effectsOf(game).max
 const emptyTally = () => ({
   steps: 0, farthest: 0, gathered: {}, found: {}, defeated: {}, places: 0, explored: 0, peakWake: 0,
   battlesWon: 0, battlesFled: 0, deepest: 0, cardsFound: {}, cardsLeft: {}, blueprints: [], crafted: {},
-  cardsUsed: {},
+  cardsUsed: {}, lore: 0, studied: 0,
 });
 
 /** A new active expedition starting now (after the start's sight has been observed). */
@@ -107,6 +107,7 @@ export function summarize(game) {
     battlesWon: t.battlesWon ?? 0, battlesFled: t.battlesFled ?? 0, deepest: t.deepest ?? 0,
     cardsFound: { ...(t.cardsFound ?? {}) }, cardsLeft: { ...(t.cardsLeft ?? {}) }, blueprints: [...(t.blueprints ?? [])],
     crafted: { ...(t.crafted ?? {}) }, cardsUsed: { ...(t.cardsUsed ?? {}) },
+    lore: t.lore ?? 0, studied: t.studied ?? 0,
   };
   summary.insight = insightFor(summary);
   return summary;
@@ -172,6 +173,9 @@ export function recordTurn(game, { action, events }) {
       case 'defeated': t.farthest = Math.max(t.farthest, hexDistance(e.at, home)); ending = e; break;
       case 'returned': ending = e; break;
       case 'tierEntered': t.deepest = Math.max(t.deepest ?? 0, e.index); break;
+      // W13: lore read and anomaly kinds studied earn insight (systems/progression.js).
+      case 'loreFound': t.lore = (t.lore ?? 0) + 1; break;
+      case 'anomalyStudied': t.studied = (t.studied ?? 0) + 1; break;
       // G12: charged cards found (into the pouch, or left behind when it was full) and blueprints learned.
       case 'cardFound': add(e.left ? (t.cardsLeft ??= {}) : (t.cardsFound ??= {}), e.card, 1); break;
       case 'blueprintLearned': (t.blueprints ??= []).push(e.blueprint); break;

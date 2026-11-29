@@ -1,0 +1,112 @@
+/**
+ * Words for the Workshop (W13): research projects, studies and tools, for
+ * the sanctuary screen (ui/sanctuaryPanel.js). Pure; tested in
+ * tests/research.test.js.
+ */
+import { PROJECTS, TOOLS, RESEARCH, toolDef, sampleKindOf } from '../data/research.js';
+import { ANOMALIES } from '../data/anomalies.js';
+import { relicDef, RELIC_SLOTS } from '../data/relics.js';
+import { itemNoun } from './itemText.js';
+
+const plural = (n, one, many) => (n === 1 ? one : many);
+
+/** One need (systems/research.js needsOf) as "3 / 6 wood", "1 / 1 lore fragment", "Climbing rope researched". */
+export function describeResearchNeed(n) {
+  switch (n.kind) {
+    case 'item': return `${n.have} / ${n.need} ${itemNoun(n.id, n.need)}`;
+    case 'lore': return `${n.have} / ${n.need} ${plural(n.need, 'lore fragment', 'lore fragments')} read`;
+    case 'research': return `${PROJECTS[n.id]?.name ?? n.id} researched${n.have ? '' : ' (not yet)'}`;
+    case 'knownRelics': return `${n.have} / ${n.need} relics known`;
+    default: return '';
+  }
+}
+
+/** A short line for what is still missing: "need 3 wood, 1 lore fragment". */
+function missingNote(missing) {
+  return `need ${missing.map((n) => {
+    switch (n.kind) {
+      case 'item': return `${n.need - n.have} ${itemNoun(n.id, n.need - n.have)}`;
+      case 'lore': return `${n.need - n.have} more lore`;
+      case 'research': return PROJECTS[n.id]?.name ?? n.id;
+      case 'knownRelics': return `${n.need - n.have} more known ${plural(n.need - n.have, 'relic', 'relics')}`;
+      default: return '';
+    }
+  }).join(', ')}`;
+}
+
+/** What a project gives, in words: "Tool: Raft · Cross deep water." / "Travel stirs the land 15% less". */
+export function projectGives(def, level = 1) {
+  if (def.tool) return `Tool: ${TOOLS[def.tool].name} · ${TOOLS[def.tool].about}`;
+  if (def.effect === 'ward') return `Travel stirs the land ${RESEARCH.wardPerLevel * level}% less`;
+  if (def.effect === 'relicSlots') return `${RELIC_SLOTS + level} relic slots`;
+  return '';
+}
+
+/**
+ * One row of the Workshop (systems/research.js researchView projects):
+ * `{ name, about, detail, note, button, label, done }`.
+ */
+export function projectRow(p) {
+  const multi = p.max > 1;
+  const done = p.level >= p.max;
+  const name = multi ? `${p.def.name} · ${done ? 'done' : `level ${p.level + 1} of ${p.max}`}` : `${p.def.name}${done ? ' · done' : ''}`;
+  const gives = projectGives(p.def, done ? p.level : p.level + 1);
+  const detail = done ? gives : `${gives} · ${p.needs.map(describeResearchNeed).join(' · ')}`;
+  let note = '';
+  if (!p.check.ok) {
+    if (p.check.reason === 'missing') note = missingNote(p.check.missing);
+    else if (p.check.reason === 'onExpedition') note = 'at the sanctuary';
+  }
+  return {
+    name, about: p.def.about, detail, note, done,
+    button: done ? 'Done' : 'Research',
+    label: done ? `${p.def.name}: researched` : `Research ${p.def.name}${multi ? ` level ${p.level + 1}` : ''}${note ? `: ${note}` : ''}`,
+  };
+}
+
+/** One study row (researchView studies): `{ name, about, button, label }`. */
+export function studyRow(s) {
+  if (s.target.relic) {
+    const name = relicDef(s.target.relic)?.name ?? s.target.relic;
+    return { name: `Study the ${name}`, about: 'Learn its catch for good. You keep the relic.', button: 'Study', label: `Study the ${name}: learn its catch` };
+  }
+  const kind = sampleKindOf(s.target.sample);
+  const name = ANOMALIES[kind]?.name ?? kind;
+  return {
+    name: `Study the ${itemNoun(s.target.sample, 1)}`,
+    about: `Uses the sample. You learn how ${name.toLowerCase()} works: its fields show on the map and routes go round them.`,
+    button: 'Study', label: `Study the ${itemNoun(s.target.sample, 1)}: learn ${name}`,
+  };
+}
+
+/** "Tools: Climbing rope, Raft", or "No tools yet". */
+export function describeTools(tools) {
+  return tools.length ? `Tools: ${tools.map((t) => toolDef(t)?.name ?? t).join(', ')}` : 'No tools yet';
+}
+
+/** What a Workshop action did (researched / studied events). */
+export function describeResearchEvent(e) {
+  if (e.type === 'researched') {
+    const def = PROJECTS[e.project];
+    const spent = Object.entries(e.spent ?? {}).map(([id, n]) => `${n} ${itemNoun(id, n)}`).join(', ');
+    const from = spent ? ` from ${spent}` : '';
+    if (def.tool) return `You make the ${TOOLS[def.tool].name.toLowerCase()}${from} · it is yours for good: ${TOOLS[def.tool].about.toLowerCase()}`;
+    const lvl = e.levels > 1 ? ` (level ${e.level})` : '';
+    return `You finish the ${def.name.toLowerCase()}${lvl}${from} · ${projectGives(def, e.level).toLowerCase()} from your next expedition`;
+  }
+  if (e.type === 'studied' && e.relic) return `You study the ${relicDef(e.relic)?.name ?? e.relic} until you know its catch`;
+  if (e.type === 'studied' && e.sample) return `You study the ${itemNoun(e.sample, 1)} · you understand the ${(ANOMALIES[e.kind]?.name ?? e.kind).toLowerCase()} now`;
+  return '';
+}
+
+/** Why the Workshop refused. */
+export function describeResearchRefused(v) {
+  switch (v.reason) {
+    case 'missing': return `Not yet: you ${missingNote(v.missing)}`;
+    case 'done': return 'That is already done';
+    case 'onExpedition': return 'Research is done at the sanctuary, between expeditions';
+    case 'notCarried': return 'You are not carrying that';
+    case 'known': return 'You already know that';
+    default: return `Cannot do that (${v.reason})`;
+  }
+}

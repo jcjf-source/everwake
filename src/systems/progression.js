@@ -19,8 +19,10 @@
  * `knownRelics` the relics whose catch is known in this world (W04,
  * systems/relics.js).
  *
- * Insight rewards discovery more than fighting: hexes newly mapped, places
- * discovered and explored, and only then enemies defeated (INSIGHT). An
+ * Insight rewards discovery (W13, design §10.3): places discovered and
+ * explored, lore fragments read, anomaly kinds studied and distance tiers
+ * reached (INSIGHT). Since W13 it is no longer earned per hex mapped or
+ * per enemy defeated, so it rewards finding things, not covering ground. An
  * expedition earns the same insight whether it ends in a return or a
  * defeat; what a defeat costs is the pack (systems/expedition.js).
  *
@@ -34,14 +36,14 @@ import { startingBlueprints } from './blueprints.js';
 
 /** Insight per thing achieved on an expedition. */
 export const INSIGHT = Object.freeze({
-  /** One insight per this many hexes first mapped (rounded down). */
-  hexesPerPoint: 5,
   /** Per place (POI) discovered. */
   place: 5,
-  /** Per use of a place (a search, an opened chest, a read shrine). */
-  explored: 2,
-  /** Per enemy defeated. */
-  enemy: 3,
+  /** Per use of a place (a search, an opened chest, a read shrine). W13: 3 (was 2). */
+  explored: 3,
+  /** W13: per lore fragment read. */
+  lore: 8,
+  /** W13: per anomaly kind studied in the field. */
+  studied: 6,
   /**
    * G14: per distance tier beyond the Inner Wilds reached (the tally's
    * `deepest`), so pushing deeper is rewarded. Nights earn nothing: camping
@@ -53,24 +55,23 @@ export const INSIGHT = Object.freeze({
 });
 
 export function createProgress() {
-  return { insight: 0, upgrades: {}, history: [], blueprints: startingBlueprints(), prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null };
+  return { insight: 0, upgrades: {}, history: [], blueprints: startingBlueprints(), prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {} };
 }
 
 /**
  * The insight an expedition's tally earns:
- * `{ mapping, places, explored, enemies, depth, total }` (`depth`: G14).
- * @param {{ mapped: number, places: number, explored: number, defeated: Record<string, number>, deepest?: number }} t
+ * `{ places, explored, lore, studied, depth, total }` (`depth`: G14; `lore`, `studied`: W13).
+ * @param {{ places: number, explored: number, lore?: number, studied?: number, deepest?: number }} t
  */
 export function insightFor(t) {
-  const kills = Object.values(t.defeated ?? {}).reduce((a, b) => a + b, 0);
   const out = {
-    mapping: Math.floor(t.mapped / INSIGHT.hexesPerPoint),
     places: t.places * INSIGHT.place,
     explored: t.explored * INSIGHT.explored,
-    enemies: kills * INSIGHT.enemy,
+    lore: (t.lore ?? 0) * INSIGHT.lore,
+    studied: (t.studied ?? 0) * INSIGHT.studied,
     depth: (t.deepest ?? 0) * INSIGHT.tier,
   };
-  out.total = out.mapping + out.places + out.explored + out.enemies + out.depth;
+  out.total = out.places + out.explored + out.lore + out.studied + out.depth;
   return out;
 }
 
