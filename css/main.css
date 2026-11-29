@@ -813,12 +813,53 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 .battle-card:hover:not(:disabled) { border-color: #e6b3a3; }
+/* Cards can be dragged onto an enemy, so a touch on one doesn't scroll the dialog. */
+.battle-card { touch-action: none; user-select: none; -webkit-user-select: none; transition: transform 0.12s ease-out, box-shadow 0.12s ease-out; }
+/* A card lifts when you reach for it, and stays up while it is aimed. */
+.battle-card:hover:not(:disabled), .battle-card:focus-visible:not(:disabled) { transform: translateY(-4px); box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45); }
+.battle-card[aria-pressed="true"], .battle-card--dragging { transform: translateY(-8px); }
+.battle-card--dragging { opacity: 0.55; }
+.battle-hand--dragging .battle-card:not(.battle-card--dragging) { transform: none; box-shadow: none; }
+/* What is being dragged: the card's name, following the pointer; gold when letting go would play it. */
+.battle-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  pointer-events: none;
+  padding: 0.3rem 0.6rem;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  white-space: nowrap;
+  color: var(--parchment);
+  background: rgba(36, 26, 24, 0.95);
+  border: 1px solid rgba(214, 140, 110, 0.9);
+  border-radius: 5px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+.battle-ghost.is-ready { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 2px rgba(232, 200, 128, 0.35), 0 6px 14px rgba(0, 0, 0, 0.5); }
+/* A technique picked up this expedition: a green edge. */
+.battle-card--technique {
+  background: linear-gradient(to bottom, rgba(34, 58, 50, 0.95), rgba(20, 32, 28, 0.95));
+  border-color: rgba(140, 196, 168, 0.75);
+}
+.battle-card--technique:hover:not(:disabled) { border-color: #bfe6d2; }
+@media (prefers-reduced-motion: reduce) {
+  .battle-card { transition: none; }
+  .battle-card:hover:not(:disabled), .battle-card:focus-visible:not(:disabled), .battle-card[aria-pressed="true"], .battle-card--dragging { transform: none; }
+}
 /* A charged card from the pouch (G11): a gold edge; its name carries its uses. */
 .battle-card--charged {
   background: linear-gradient(to bottom, rgba(74, 58, 28, 0.95), rgba(38, 30, 20, 0.95));
   border-color: var(--gold);
 }
 .battle-card--charged:hover:not(:disabled) { border-color: #f1d79a; }
+/* A charged card is a made thing: a second, inner line round it, and its uses as pips along the bottom. */
+.battle-card--charged { box-shadow: inset 0 0 0 3px rgba(20, 16, 10, 0.9), inset 0 0 0 4px rgba(232, 200, 128, 0.55); padding-bottom: 0.7rem; }
+.battle-card--charged:hover:not(:disabled), .battle-card--charged:focus-visible:not(:disabled) {
+  box-shadow: inset 0 0 0 3px rgba(20, 16, 10, 0.9), inset 0 0 0 4px rgba(232, 200, 128, 0.55), 0 6px 12px rgba(0, 0, 0, 0.45);
+}
+.battle-card__uses { position: absolute; left: 0; right: 0; bottom: 0.18rem; font-size: 0.5rem; letter-spacing: 0.25em; text-align: center; color: var(--gold); }
 /* A honed card: a pale edge. */
 .battle-card--honed { border-color: #cfe0c8; }
 /* What a card costs: a pip in its corner. */

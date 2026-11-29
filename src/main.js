@@ -82,7 +82,7 @@ async function boot() {
     anomalyText,
     leads,
     leadText,
-    { createMusic },
+    { createMusic, createSfx },
     { moodOf },
     { groundOf, terrainOn, toolsOf },
     research,
@@ -555,11 +555,13 @@ async function boot() {
   function showMusicButton(on) {
     if (!musicButton) return;
     musicButton.setAttribute('aria-pressed', String(on));
-    const label = on ? 'Music: on (turn it off)' : 'Music: off (turn it on)';
+    const label = on ? 'Music and sound: on (turn them off)' : 'Music and sound: off (turn them on)';
     musicButton.setAttribute('aria-label', label);
     musicButton.title = label;
   }
   showMusicButton(music.on);
+  // Battle sounds (src/audio/sfx.js): one for each kind of thing a card or an enemy does, on the same switch.
+  const sfx = createSfx({ isOn: () => music.on });
   musicButton?.addEventListener('click', () => music.toggle());
   // Browsers let sound start only from a gesture that counts as one: a click, a released touch or a
   // key (not Escape). The first of them starts the music; Coords, a hex or any button will do.
@@ -609,7 +611,7 @@ async function boot() {
         travel.stop({ silent: true });
         battlePanel.show(readoutText);
       }
-    } else if (battlePanel.open) battlePanel.close();
+    } else if (battlePanel.open && !battlePanel.ending) battlePanel.close(); // (while its last blow is shown, the panel hands back itself)
     // A site's scene (W03) is its own panel over the map until it is answered; a reload resumes it.
     if ((sceneEvent(game) || scenePick(game)) && !eventPanel.open && !document.querySelector('dialog[open]')) {
       travel.stop({ silent: true });
@@ -970,15 +972,21 @@ async function boot() {
         if (!result.ok) return battleText.describeBattleRefused(result.reason);
         const shown = clockText.describeEvents(lastEvents);
         readoutText = shown;
-        if (!game.battle) {
-          // Back on the map, where the battle started (or at the sanctuary after a defeat).
-          battlePanel.close();
-          Object.assign(ui, { selected: null, noWay: null });
-          followPlayer();
-        }
-        refresh();
-        return shown;
+        const ended = !game.battle;
+        // While the battle goes on, show its new state at once. When it has ended the panel shows
+        // the last blow first, then calls onEnded.
+        if (!ended) refresh();
+        return { text: shown, events: lastEvents, ended };
       },
+      onEnded() {
+        // Back on the map, where the battle started (or at the sanctuary after a defeat).
+        battlePanel.close();
+        Object.assign(ui, { selected: null, noWay: null });
+        followPlayer();
+        refresh();
+      },
+      onSound: (sounds) => sfx.playAll(sounds),
+      motion,
     },
     report,
   );
