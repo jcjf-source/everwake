@@ -1,0 +1,299 @@
+/* The battle scene: the whole screen. The fight takes the upper part; the hand
+   is held in a fan along the bottom edge (src/ui/battleHand.js), with the
+   piles and actions in the bottom corners (in a row above the hand on a
+   narrow screen). Colours beyond main.css's palette are set here. */
+.battle-dialog {
+  --gold-hi: #e8c880;
+  --blood: #c8644f;
+  --steel: #9cc0e0;
+  --card-face: #ece4cf;
+  --card-shade: #cdc2a3;
+  --card-ink: #1d2521;
+  --card-w: 150px;   /* set by the hand, from the screen */
+  --hand-h: 190px;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 70% at 50% 36%, rgba(63, 82, 67, 0.5), transparent 70%),
+    linear-gradient(#131c19, var(--ink) 70%);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.battle-stage {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto var(--hand-h);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.battle-top {
+  display: flex;
+  align-items: baseline;
+  gap: 0.2rem 0.8rem;
+  flex-wrap: wrap;
+  padding: 0.5rem max(1rem, env(safe-area-inset-right, 0px)) 0.15rem max(1rem, env(safe-area-inset-left, 0px));
+}
+.battle-dialog h2 { margin: 0; color: #e6b3a3; }
+.battle-top__turn { margin: 0; font-size: 0.8rem; letter-spacing: 0.05em; color: var(--fog); font-variant-numeric: tabular-nums; }
+.battle-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The fight: the picture, and under each figure its name, health and what it will do. */
+.battle-arena { position: relative; min-height: 0; }
+.battle-arena::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 75% 85% at 50% 45%, transparent 45%, rgba(15, 22, 20, 0.92) 100%);
+}
+.battle-dialog__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: pointer;
+}
+.battle-enemies { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.battle-plate {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 3px 5px 4px;
+  border-radius: 6px;
+  background: rgba(15, 22, 20, 0.78);
+  font-size: 0.74rem;
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: none;
+}
+.battle-plate[hidden] { display: none; }
+.battle-plate__name { font-family: var(--font-display); font-weight: 700; font-size: 1.02rem; line-height: 1; letter-spacing: 0.02em; }
+.battle-bar { position: relative; display: block; width: 100%; height: 15px; border-radius: 8px; overflow: hidden; background: #0a0f0d; border: 1px solid #2c3a33; }
+.battle-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#d2705a, #9c4534); transition: width 0.35s ease-out; }
+.battle-plate--you .battle-bar i { background: linear-gradient(#8fb887, #5c8558); }
+.battle-bar b { position: relative; display: block; font-size: 0.66rem; line-height: 13px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
+.battle-plate__tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 3px; }
+.battle-plate__tags:empty { display: none; }
+.battle-tag { padding: 0 5px; border-radius: 8px; font-size: 0.66rem; font-weight: 600; background: #26332d; white-space: nowrap; }
+.battle-tag[data-tag="Block"], .battle-tag[data-tag="Dodging"] { background: #24384a; color: var(--steel); }
+.battle-tag[data-tag="Bleed"] { background: #3a1b16; color: #eea08f; }
+.battle-enemy__intent { color: var(--fog); }
+.battle-enemy[data-intent="attack"] .battle-enemy__intent { color: #eea08f; }
+.battle-enemy[data-intent="guard"] .battle-enemy__intent,
+.battle-enemy[data-intent="ward"] .battle-enemy__intent { color: var(--steel); }
+.battle-enemy[data-intent="wait"] .battle-enemy__intent,
+.battle-enemy[data-intent="roar"] .battle-enemy__intent { color: #e2b072; }
+/* A small figure has a narrow plate: the badge over the figure says what it will do. */
+.battle-plate.is-narrow { padding: 2px 3px 3px; }
+.battle-plate.is-narrow .battle-enemy__intent { display: none; }
+.battle-plate.is-narrow .battle-plate__name { font-size: 0.86rem; }
+
+/* What is happening, the piles and the actions. */
+.battle-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "say say say say" "orb basics draw discard";
+  align-items: center;
+  gap: 5px 8px;
+  padding: 2px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
+}
+.battle-say { grid-area: say; min-width: 0; text-align: center; }
+.battle-dialog__message { margin: 0; min-height: 1.3em; font-size: 0.86rem; color: var(--parchment); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.battle-dialog__hint { margin: 0; font-size: 0.78rem; color: var(--fog); }
+.battle-dialog__choices { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem; margin-top: 4px; }
+.battle-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
+.battle-dialog__choices[hidden], .battle-choices[hidden], .battle-cancel[hidden] { display: none; }
+.battle-choice, .battle-cancel, .battle-basic { min-height: 44px; }
+.battle-choice { border-color: var(--gold); color: var(--parchment); }
+.battle-corner { display: contents; }
+.battle-orb {
+  grid-area: orb;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  background: radial-gradient(circle at 35% 30%, #f4dc9d, var(--gold) 55%, #7d6230);
+  color: #1a1408;
+  box-shadow: 0 0 0 3px var(--ink), 0 0 0 4px var(--gold), 0 0 22px rgba(232, 200, 128, 0.35);
+  font-variant-numeric: tabular-nums;
+  transition: filter 0.2s;
+}
+.battle-orb b { font-size: 1.05rem; line-height: 1; }
+.battle-orb span { display: none; font-size: 0.56rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
+.battle-orb.is-empty { filter: saturate(0.25) brightness(0.6); }
+.battle-pilebox { display: grid; justify-items: center; gap: 5px; font-size: 0.64rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fog); }
+.battle-pilebox--draw { grid-area: draw; }
+.battle-pilebox--discard { grid-area: discard; }
+.battle-pilebox span { display: none; }
+.battle-pile {
+  --pile-w: 30px;
+  width: var(--pile-w);
+  height: calc(var(--pile-w) * 1.4);
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  background: repeating-linear-gradient(45deg, #2f4034 0 6px, #293a2f 6px 12px);
+  box-shadow: inset 0 0 0 1px #1b2420, inset 0 0 0 2px var(--gold), 2px 2px 0 #18201c, 3px 3px 0 #33453a;
+  color: var(--gold-hi);
+  font-weight: 700;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.battle-pile.is-empty { background: none; box-shadow: inset 0 0 0 1px #33453a; color: var(--fog); }
+.battle-pile--discard { transform: rotate(4deg); }
+.battle-basics { grid-area: basics; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.battle-basic { justify-content: center; padding: 0 0.2rem; font-size: 0.76rem; letter-spacing: 0; background: rgba(15, 22, 20, 0.85); color: var(--parchment); }
+.battle-basic--end { border-color: var(--gold); color: var(--gold-hi); font-weight: 600; }
+.battle-basic:disabled { opacity: 0.45; cursor: default; }
+.battle-basic:focus-visible, .battle-choice:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* The hand. Each card is placed by the script; the pointer is read on the whole scene. */
+.battle-hand { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+.battle-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--card-w);
+  height: calc(var(--card-w) * 1.4);
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--card-w) * 0.07);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  text-align: center;
+  font-family: var(--font-ui);
+  color: var(--card-ink);
+  background: linear-gradient(155deg, var(--card-face) 30%, var(--card-shade));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 5px 12px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  will-change: transform;
+  transition: box-shadow 0.15s, filter 0.2s, opacity 0.18s;
+  -webkit-tap-highlight-color: transparent;
+}
+.battle-card::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--card-w) * 0.035);
+  border: 1px solid rgba(29, 37, 33, 0.35);
+  border-radius: calc(var(--card-w) * 0.045);
+}
+.battle-card__cost {
+  position: absolute;
+  left: calc(var(--card-w) * -0.045);
+  top: calc(var(--card-w) * -0.045);
+  z-index: 1;
+  width: calc(var(--card-w) * 0.25);
+  height: calc(var(--card-w) * 0.25);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: calc(var(--card-w) * 0.15);
+  color: #1a1408;
+  background: radial-gradient(circle at 35% 30%, #f4dc9d, var(--gold) 60%, #7d6230);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.battle-card__name {
+  display: grid;
+  place-items: center;
+  min-height: calc(var(--card-w) * 0.27);
+  padding: calc(var(--card-w) * 0.085) calc(var(--card-w) * 0.2) calc(var(--card-w) * 0.05);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(var(--card-w) * 0.13);
+  line-height: 1.02;
+}
+.battle-card__art {
+  min-height: 0;
+  margin: 0 calc(var(--card-w) * 0.09);
+  border-radius: calc(var(--card-w) * 0.03);
+  display: grid;
+  place-items: center;
+  color: var(--card-face);
+  background: radial-gradient(circle at 50% 40%, var(--art-hi), var(--art));
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.battle-card__art svg { height: 62%; aspect-ratio: 1; fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.battle-card--attack { --art: #5f2a20; --art-hi: #8a4033; }
+.battle-card--block { --art: #263c4d; --art-hi: #3f5d75; }
+.battle-card--dodge { --art: #3d3a55; --art-hi: #5b577c; }
+.battle-card--trick { --art: #2f4034; --art-hi: #4d6853; }
+.battle-card--heal { --art: #3d5a2f; --art-hi: #5f8548; }
+.battle-card__about {
+  min-height: calc(var(--card-w) * 0.37);
+  padding: calc(var(--card-w) * 0.05) calc(var(--card-w) * 0.085) 0;
+  font-size: calc(var(--card-w) * 0.085);
+  line-height: 1.22;
+}
+.battle-card__foot {
+  padding: calc(var(--card-w) * 0.02) 0 calc(var(--card-w) * 0.07);
+  font-size: calc(var(--card-w) * 0.062);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(29, 37, 33, 0.62);
+}
+/* A technique picked up this expedition: a green face. A charged card from the pouch: a gold edge, its uses as pips. A honed card: a pale rim. */
+.battle-card--technique { background: linear-gradient(155deg, #e2ead6 30%, #b9c9ae); }
+.battle-card--charged { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 0 3px var(--gold), 0 5px 12px rgba(0, 0, 0, 0.6); }
+.battle-card--charged .battle-card__foot { color: #6f5417; }
+.battle-card--honed::before { border: 2px solid rgba(63, 82, 67, 0.75); }
+.battle-card[data-key]:disabled { filter: saturate(0.35) brightness(0.68); }
+.battle-card.is-held { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 34px 46px rgba(0, 0, 0, 0.7); }
+.battle-card[aria-pressed="true"], .battle-card.is-ready {
+  box-shadow: 0 0 0 3px var(--gold-hi), 0 0 30px 6px rgba(232, 200, 128, 0.5), 0 30px 44px rgba(0, 0, 0, 0.7);
+  filter: none;
+}
+.battle-card.is-bad { box-shadow: 0 0 0 3px var(--blood), 0 30px 44px rgba(0, 0, 0, 0.7); }
+.battle-card.is-waiting, .battle-card.is-fading { opacity: 0; }
+.battle-card.is-fading { transition: box-shadow 0.15s, opacity 0.3s 0.08s; }
+.battle-card:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 3px; }
+
+/* A wide screen, or a phone on its side: the piles and actions sit in the bottom corners, beside the hand. */
+@media (min-width: 860px), (max-height: 500px) and (min-width: 600px) {
+  .battle-controls { display: block; padding-block: 2px 6px; }
+  .battle-say { max-width: 44rem; margin: 0 auto; }
+  .battle-dialog__message { font-size: 0.95rem; -webkit-line-clamp: 2; line-clamp: 2; }
+  .battle-corner { position: absolute; z-index: 2; bottom: max(18px, env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-end; gap: 14px; }
+  .battle-corner--l { left: max(20px, env(safe-area-inset-left, 0px)); }
+  .battle-corner--r { right: max(20px, env(safe-area-inset-right, 0px)); }
+  .battle-orb { width: 68px; height: 68px; }
+  .battle-orb b { font-size: 1.5rem; }
+  .battle-orb span { display: block; }
+  .battle-pilebox span { display: block; }
+  .battle-pile { --pile-w: 62px; border-radius: 5px; font-size: 1.1rem; box-shadow: inset 0 0 0 2px #1b2420, inset 0 0 0 3px var(--gold), 2px 2px 0 #18201c, 3px 3px 0 #33453a, 5px 5px 0 #18201c, 6px 6px 0 #33453a, 0 10px 16px rgba(0, 0, 0, 0.5); }
+  .battle-pile.is-empty { box-shadow: inset 0 0 0 1px #33453a; }
+  .battle-basics { grid-template-columns: repeat(2, minmax(5.4rem, 1fr)); gap: 6px; }
+  .battle-basic { font-size: 0.85rem; padding: 0 0.6rem; }
+}
+/* A phone on its side has little height: smaller corners, and no standing hint. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .battle-top { padding-block: 0.2rem 0; }
+  .battle-dialog__hint { display: none; }
+  .battle-orb { width: 54px; height: 54px; }
+  .battle-pile { --pile-w: 44px; }
+  .battle-pilebox span { display: none; }
+  .battle-basic { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-card, .battle-bar i { transition: none; }
+}

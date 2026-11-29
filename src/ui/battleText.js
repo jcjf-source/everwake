@@ -137,13 +137,34 @@ export function enemyNames(enemies) {
  */
 export function describeBattleStatus(battle) {
   const p = battle.player();
-  const hold = battle.hold?.() ?? null;
-  const turn = hold
-    ? `Hold the stone: turn ${Math.min(battle.turn(), hold.turns)} of ${hold.turns}${hold.waiting ? ` · ${hold.waiting} more to come` : ''}`
-    : `Turn ${battle.turn()}`;
-  const yours = [p.block ? `Block ${p.block}` : '', p.dodge ? 'Dodging' : '', p.bleed ? `Bleed ${p.bleed}` : ''].filter(Boolean);
+  const turn = describeBattleTurn(battle);
+  const yours = playerTags(p);
   return [turn, `Energy ${p.energy}/${BATTLE_ENERGY + battle.rules().energy}`, `Health ${p.health}/${p.maxHealth}`, ...yours,
     `Deck ${battle.drawCount()}`, `Discard ${battle.discardCount()}`].join(' · ');
+}
+
+/** Which turn it is: "Turn 2", or in a waystone's hold "Hold the stone: turn 2 of 6 · 2 more to come". */
+export function describeBattleTurn(battle) {
+  const hold = battle.hold?.() ?? null;
+  return hold
+    ? `Hold the stone: turn ${Math.min(battle.turn(), hold.turns)} of ${hold.turns}${hold.waiting ? ` · ${hold.waiting} more to come` : ''}`
+    : `Turn ${battle.turn()}`;
+}
+
+/** Your own statuses as short tags: `["Block 3", "Dodging"]`. */
+const playerTags = (p) => [p.block ? `Block ${p.block}` : '', p.dodge ? 'Dodging' : '', p.bleed ? `Bleed ${p.bleed}` : ''].filter(Boolean);
+
+/**
+ * What the scene shows round the fight, as numbers: the turn, your energy
+ * (the orb), the piles, and your health and statuses (under your figure):
+ * `{ turn, energy, maxEnergy, draw, discard, health, maxHealth, tags }`.
+ */
+export function battleTable(battle) {
+  const p = battle.player();
+  return {
+    turn: describeBattleTurn(battle), energy: p.energy, maxEnergy: BATTLE_ENERGY + battle.rules().energy,
+    draw: battle.drawCount(), discard: battle.discardCount(), health: p.health, maxHealth: p.maxHealth, tags: playerTags(p),
+  };
 }
 
 /** The damage an attack intent shows: "4", or "2×3" for several hits. */
@@ -323,10 +344,14 @@ export function describeHint(battle, pending) {
   }
 }
 
+/** A card's picture, by what it mainly does: 'attack', 'heal', 'block', 'dodge' or 'trick'. */
+export const cardArt = (def) => (def?.attack ? 'attack' : def?.heal ? 'heal' : def?.block ? 'block' : def?.dodge ? 'dodge' : 'trick');
+
 /**
- * The hand as buttons: `[{ index, card, name, about, cost, label, enabled, armed, charges, honed, kind }]`
- * (`kind`: 'gear', 'technique' or 'charged', for the card's frame).
- * A charged card shows its uses left: "Whirlwind · 2 uses" (`charges`; null for the rest).
+ * The hand as cards: `[{ index, card, name, title, about, cost, label, enabled, why, armed, charges, honed, kind, art, retain }]`
+ * (`kind`: 'gear', 'technique' or 'charged', for the card's frame; `art`: its picture, `cardArt`;
+ * `title`: the name on its face; `why`: why it can't be played, '' when it can; `retain`: it stays in hand at the end of the turn).
+ * A charged card's name carries its uses left: "Whirlwind · 2 uses" (`charges`; null for the rest).
  */
 export function battleHandButtons(battle, pending) {
   const p = battle.player();
@@ -335,8 +360,10 @@ export function battleHandButtons(battle, pending) {
     const enabled = candidatesFor(battle, { kind: 'card', index }).length > 0;
     const held = !!battleCardDef(c.id).fleeAnywhere && !!battle.rules?.().noFlee;
     const why = held ? 'your Weeping Stone won’t let you' : c.cost > p.energy ? 'not enough energy' : 'not now';
+    const def = battleCardDef(c.id);
     return {
-      index, card: c.id, name, about: c.about, cost: c.cost, enabled, charges: c.charges, honed: c.honed,
+      index, card: c.id, name, title: c.name, about: c.about, cost: c.cost, enabled, why: enabled ? '' : why, charges: c.charges, honed: c.honed,
+      art: cardArt(def), retain: !!def.retain,
       kind: c.charges !== null ? 'charged' : isTechnique(c.id) ? 'technique' : 'gear',
       armed: pending?.source.kind === 'card' && pending.source.index === index,
       label: `${name}, ${c.cost} energy: ${c.about}${enabled ? '' : ` (${why})`}`,

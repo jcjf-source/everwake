@@ -1,0 +1,77 @@
+/**
+ * Where the cards of a hand sit, as numbers only (ui/battleHand.js moves
+ * the cards; nothing here touches the page).
+ *
+ * The hand is held in a fan along the bottom edge of the battle scene: the
+ * cards overlap, each turned a little further than the one before, and the
+ * outer ones sit lower, as cards do in a hand. Coordinates are CSS px in
+ * the scene, a card's place being its centre.
+ */
+
+/** A card's height over its width. */
+export const CARD_RATIO = 1.4;
+/** How much of a resting card's height shows above the bottom edge. */
+export const HAND_SHOWS = 0.9;
+/** The widest the whole fan turns (degrees), and how much each card adds. */
+const FAN_MAX = 30;
+const FAN_STEP = 6;
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+/** How wide a card is in a scene `width` × `height` (CSS px): large, but five still fit a phone. */
+export const cardWidth = (width, height) => Math.round(clamp(Math.min(width * 0.3, height * 0.24), 84, 205));
+
+/** How large a card is shown when it is looked at (hovered or pressed): at least readable. */
+export const peekScale = (cw) => clamp(150 / cw, 1.15, 1.6);
+
+/**
+ * The resting places of `n` cards: `[{ x, y, r }]` (`r`: degrees turned).
+ * @param {number} n
+ * @param {{ centreX: number, baseY: number, cardWidth: number, room: number }} at
+ *   `baseY`: the middle card's centre; `room`: the width the hand may take.
+ */
+export function handSlots(n, { centreX, baseY, cardWidth: cw, room }) {
+  const step = n > 1 ? Math.min(cw * 0.8, (Math.max(room, cw) - cw) / (n - 1)) : 0;
+  const total = Math.min(FAN_STEP * (n - 1), FAN_MAX);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const t = i - (n - 1) / 2;
+    out.push({ x: centreX + t * step, y: baseY + t * t * cw * 0.03, r: n > 1 ? (i / (n - 1) - 0.5) * total : 0 });
+  }
+  return out;
+}
+
+/**
+ * Which resting card is at `x`: the index of the topmost one there (later
+ * cards lie over earlier ones), or -1. Going by where cards rest, not where
+ * they are, keeps a card that lifts under the pointer from flickering.
+ */
+export function slotAt(slots, cw, x) {
+  for (let i = slots.length - 1; i >= 0; i--) {
+    if (x >= slots[i].x - cw / 2 && x <= slots[i].x + cw / 2) return i;
+  }
+  return -1;
+}
+
+/**
+ * One step of a damped spring: `[value, velocity]` after `dt` seconds.
+ * A stiffness of 230 with a damping of 24 settles in about a third of a
+ * second with a slight overshoot.
+ */
+export function spring(value, velocity, target, stiffness, damping, dt) {
+  const v = velocity + (stiffness * (target - value) - damping * velocity) * dt;
+  return [value + v * dt, v];
+}
+
+/**
+ * Which cards of the hand on the table stay when the battle's hand becomes
+ * `next`: how many, counted from the front. `was` and `next` are lists of
+ * card keys; `stays` says which of `was` are expected to stay. If the cards
+ * expected to stay are not how `next` begins, nothing is kept (the hand is
+ * dealt afresh).
+ */
+export function keptCount(was, stays, next) {
+  const kept = was.filter((_, i) => stays[i]);
+  if (kept.length > next.length || kept.some((k, i) => k !== next[i])) return 0;
+  return kept.length;
+}

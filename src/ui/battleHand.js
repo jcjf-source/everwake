@@ -1,0 +1,398 @@
+/**
+ * The hand of cards in the battle scene: large cards held in a fan along
+ * the bottom edge, which move like cards.
+ *
+ *  - A card looked at (the mouse over it, or a finger pressed on it) comes
+ *    up out of the fan, upright and larger, and its neighbours make room.
+ *  - A card dragged leaves the hand, which closes the gap. It trails the
+ *    pointer a little and swings and tilts with the movement. Lifted clear
+ *    of the hand it shows whether letting go would play it.
+ *  - A card played flies to what it was played on, then to the discard
+ *    pile (or fades, if it is used up). New cards come from the draw pile.
+ *
+ * DOM only, and no rules: what a card is and whether it can be played come
+ * from ui/battleText.js (`battleHandButtons`), and what a tap or a drop
+ * does is the panel's (ui/battlePanel.js) through the callbacks. The
+ * numbers are in ui/handLayout.js. Each card is a button, so the keyboard
+ * reaches it; the pointer is read on the whole scene, going by where the
+ * cards rest.
+ */
+import { CARD_RATIO, HAND_SHOWS, cardWidth, handSlots, keptCount, peekScale, slotAt, spring } from './handLayout.js';
+
+/** How far the pointer must move before a press is a drag and not a tap (CSS px). */
+const DRAG_START = 8;
+/** Between one card dealt, or put away, and the next (ms). */
+const DEAL_STEP = 90;
+const DISCARD_STEP = 55;
+/** How long a played card takes to reach what it was played on, and a card to fade once it is put away (ms). */
+const FLY = 200;
+const FADE = 380;
+
+const PROPS = ['x', 'y', 'r', 's', 'rx', 'ry'];
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+/** Each card's picture, by what it mainly does (battleText.js `art`). */
+const GLYPHS = Object.freeze({
+  attack: 'M24 82 80 22M44 86 86 44M16 62 58 16',
+  block: 'M50 12 82 24V50C82 70 66 84 50 90 34 84 18 70 18 50V24Z',
+  dodge: 'M26 24 50 50 26 76M52 24 76 50 52 76',
+  heal: 'M50 90C18 70 18 30 50 10 82 30 82 70 50 90ZM50 84V34',
+  trick: 'M50 12 60 40 88 50 60 60 50 88 40 60 12 50 40 40Z',
+});
+const SVG = 'http://www.w3.org/2000/svg';
+
+/**
+ * @param {{ stage: HTMLElement, layer: HTMLElement, drawPile: HTMLElement, discardPile: HTMLElement,
+ *   cornerL: HTMLElement, cornerR: HTMLElement }} el
+ *   `layer` covers the scene and holds the cards; `stage` is where the pointer is read.
+ * @param {{ canUse: () => boolean, onTap: (index: number) => void, onDragStart: (index: number) => boolean,
+ *   onDragMove: (index: number, e: PointerEvent, lifted: boolean) => 'ready' | 'bad' | '',
+ *   onDrop: (index: number, e: PointerEvent, lifted: boolean) => void, onDragEnd: () => void }} cb
+ *   `lifted`: the card has been carried clear of the hand.
+ * @param {{ motion?: boolean }} [options] `motion: false` (reduced motion): cards are simply where they belong.
+ */
+export function createBattleHand(el, cb, { motion = true } = {}) {
+  /** The cards in the hand, in order; and every card on the table (those, and any flying away). */
+  let hand = [];
+  const live = new Set();
+  let W = 0; let H = 0; let cw = 120; let ch = 168; let handH = 150; let room = 300;
+  let hover = null;
+  /** A press on a card: `{ view, id, sx, sy, offX, offY, active, lifted }`. */
+  let drag = null;
+  let resting = []; let slots = [];
+  let running = false;
+  let last = 0;
+  let timers = [];
+  const ptr = { x: 0, y: 0, t: 0 };
+  const pv = { x: 0, y: 0 };
+  const now = () => performance.now();
+  const later = (ms, fn) => { timers.push(setTimeout(fn, ms)); };
+
+  function measure() {
+    const r = el.layer.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return;
+    W = r.width; H = r.height;
+    cw = cardWidth(W, H);
+    ch = cw * CARD_RATIO;
+    handH = Math.round(ch * HAND_SHOWS);
+    el.stage.style.setProperty('--card-w', `${cw}px`);
+    el.stage.style.setProperty('--hand-h', `${handH}px`);
+    // Wide screens keep the piles and actions in the bottom corners, beside the hand.
+    const beside = getComputedStyle(el.cornerL).position === 'absolute';
+    room = beside ? W - 2 * (Math.max(el.cornerL.offsetWidth, el.cornerR.offsetWidth) + 40) : W - 28;
+  }
+  /** The centre of `node` in the scene. */
+  function centreOf(node) {
+    const s = el.layer.getBoundingClientRect();
+    const r = node.getBoundingClientRect();
+    return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 };
+  }
+  const liftLine = () => H - handH - ch * 0.25;
+
+  // ---------------------------------------------------------------- the cards
+
+  function span(cls, text) {
+    const s = document.createElement('span');
+    s.className = cls;
+    if (text !== undefined) s.textContent = text;
+    return s;
+  }
+  function footOf(c) {
+    if (c.kind === 'charged') return `Charged ${'◆'.repeat(c.charges)}`;
+    return `${c.honed ? 'Honed ' : ''}${c.kind === 'technique' ? 'technique' : 'gear'}`;
+  }
+  function mount(c, from) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `battle-card battle-card--${c.kind} battle-card--${c.art}${c.honed ? ' battle-card--honed' : ''}`;
+    const cost = span('battle-card__cost', String(c.cost));
+    cost.setAttribute('aria-hidden', 'true');
+    const art = span('battle-card__art');
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(SVG, 'path');
+    path.setAttribute('d', GLYPHS[c.art] ?? GLYPHS.trick);
+    svg.append(path);
+    art.append(svg);
+    b.append(cost, span('battle-card__name', c.title), art, span('battle-card__about', c.about), span('battle-card__foot', footOf(c)));
+    el.layer.append(b);
+    const p = { x: from.x, y: from.y, r: -30, s: 0.25, rx: 0, ry: 0 };
+    const view = { c, el: b, p, t: { ...p }, v: { x: 0, y: 0, r: 0, s: 0, rx: 0, ry: 0 }, z: -1, waitUntil: 0, shown: '' };
+    live.add(view);
+    update(view, c);
+    return view;
+  }
+  function update(view, c) {
+    view.c = c;
+    const b = view.el;
+    b.dataset.key = `card${c.index}`;
+    b.dataset.cardIndex = String(c.index);
+    b.dataset.card = c.card;
+    if (c.charges !== null) b.dataset.charges = String(c.charges);
+    b.setAttribute('aria-label', c.label);
+    b.disabled = !c.enabled;
+    if (c.armed) b.setAttribute('aria-pressed', 'true'); else b.removeAttribute('aria-pressed');
+  }
+  /** `view` is no longer a card in the hand: nothing reaches it. */
+  function retire(view) {
+    const b = view.el;
+    b.disabled = true;
+    delete b.dataset.key;
+    delete b.dataset.cardIndex;
+    b.removeAttribute('aria-pressed');
+    b.classList.remove('is-held', 'is-ready', 'is-bad');
+    if (hover === view) hover = null;
+    if (drag?.view === view) drag = null;
+  }
+  function remove(view) {
+    view.el.remove();
+    live.delete(view);
+  }
+  /** Put `view` away: onto `pile`, or (no pile) up and gone. */
+  function putAway(view, pile) {
+    if (!live.has(view)) return;
+    if (!motion) { remove(view); return; }
+    if (pile) {
+      const to = centreOf(pile);
+      Object.assign(view.t, { x: to.x, y: to.y, s: 0.25, r: 30, rx: 0, ry: 0 });
+    } else Object.assign(view.t, { y: view.t.y - ch * 0.5, s: 0.9, rx: 0, ry: 0 });
+    view.el.classList.add('is-fading');
+    later(FADE, () => remove(view));
+  }
+
+  /**
+   * The battle's hand is now `cards` (battleText.js `battleHandButtons`).
+   * Cards already on the table stay where they are in the order; the rest
+   * go to the discard pile and new ones come from the draw pile. `fresh`:
+   * a new turn's hand (only cards that are retained stay); `delay`: how
+   * long before the new cards are dealt (ms).
+   */
+  function sync(cards, { fresh = false, delay = 0 } = {}) {
+    measure();
+    const key = (c) => `${c.card}|${c.honed}|${c.charges}`;
+    const n = keptCount(hand.map((v) => key(v.c)), hand.map((v) => !fresh || v.c.retain), cards.map(key));
+    const stays = n ? hand.filter((v) => !fresh || v.c.retain) : [];
+    hand.filter((v) => !stays.includes(v)).forEach((v, i) => {
+      retire(v);
+      if (motion) later(i * DISCARD_STEP, () => putAway(v, el.discardPile)); else remove(v);
+    });
+    hand = stays;
+    hand.forEach((v, i) => update(v, cards[i]));
+    const from = centreOf(el.drawPile);
+    cards.slice(hand.length).forEach((c, i) => {
+      const v = mount(c, from);
+      if (motion) {
+        v.waitUntil = now() + delay + i * DEAL_STEP;
+        v.el.classList.add('is-waiting');
+      }
+      hand.push(v);
+    });
+  }
+
+  /**
+   * The card at `index` has been played: it leaves the hand for `to` (a
+   * point on the page, `{ clientX, clientY }`; the middle of the fight when
+   * null), then the discard pile, or nowhere when it is `gone` (used up).
+   */
+  function play(index, to, gone) {
+    const view = hand[index];
+    if (!view) return;
+    hand.splice(index, 1);
+    retire(view);
+    if (!motion) { remove(view); return; }
+    const s = el.layer.getBoundingClientRect();
+    const at = to ? { x: to.clientX - s.left, y: to.clientY - s.top } : { x: W / 2, y: (H - handH) * 0.5 };
+    Object.assign(view.t, { x: at.x, y: at.y, s: to ? 0.5 : 1.05, r: 0, rx: 0, ry: 0 });
+    view.z = 300;
+    view.el.style.zIndex = '300';
+    view.el.classList.remove('is-waiting');
+    view.el.classList.add('is-held');
+    later(FLY, () => putAway(view, gone ? null : el.discardPile));
+  }
+
+  // ---------------------------------------------------------------- where each card wants to be
+
+  function layout(t) {
+    const held = drag?.active ? drag.view : null;
+    resting = hand.filter((v) => v !== held);
+    slots = handSlots(resting.length, { centreX: W / 2, baseY: H - handH + ch / 2, cardWidth: cw, room });
+    const hi = hover ? resting.indexOf(hover) : -1;
+    const ps = peekScale(cw);
+    resting.forEach((v, i) => {
+      if (v.waitUntil) {
+        if (t < v.waitUntil) return; // still in the draw pile
+        v.waitUntil = 0;
+        v.el.classList.remove('is-waiting');
+      }
+      let { x, y, r } = slots[i];
+      let s = 1;
+      let z = 10 + i;
+      if (hi >= 0 && i !== hi) {
+        const d = i - hi;
+        const near = Math.abs(d) === 1;
+        x += Math.sign(d) * ((near ? 0.5 : 0.2) * cw * (ps - 1) + (near ? cw * 0.12 : 0));
+      }
+      if (v.c.armed) { y -= ch * 0.3; r = 0; s = 1.06; z = 150; }
+      if (i === hi) { s = ps; y = H - (ch * s) / 2 - 10; r = 0; z = 200; x = clamp(x, (cw * s) / 2 + 8, W - (cw * s) / 2 - 8); }
+      Object.assign(v.t, { x, y, r, s, rx: 0, ry: 0 });
+      if (v.z !== z) { v.z = z; v.el.style.zIndex = String(z); }
+    });
+  }
+  /** The card of the hand at a point of the scene, or null. */
+  function pick(x, y) {
+    const cards = resting.filter((v) => !v.waitUntil);
+    const at = slots.filter((_, i) => !resting[i].waitUntil);
+    if (y < H - handH - 4) {
+      // Above the hand there is only a card that has come up to be looked at.
+      if (!hover || !cards.includes(hover)) return null;
+      const s = peekScale(cw);
+      return Math.abs(x - hover.p.x) <= (cw * s) / 2 && y >= H - ch * s - 14 ? hover : null;
+    }
+    const i = slotAt(at, cw, x);
+    return i < 0 ? null : cards[i];
+  }
+
+  function paint(view, dt, held) {
+    for (const k of PROPS) {
+      if (!motion) { view.p[k] = view.t[k]; continue; }
+      let stiff = 230; let damp = 24;
+      if (k === 'r' || k === 'rx' || k === 'ry') { stiff = 170; damp = 15; } else if (k === 's') { stiff = 300; damp = 28; } else if (held) { stiff = 1000; damp = 52; }
+      [view.p[k], view.v[k]] = spring(view.p[k], view.v[k], view.t[k], stiff, damp, dt);
+    }
+    const p = view.p;
+    const text = `translate3d(${(p.x - cw / 2).toFixed(1)}px,${(p.y - ch / 2).toFixed(1)}px,0) rotate(${p.r.toFixed(2)}deg) perspective(700px) rotateX(${p.rx.toFixed(1)}deg) rotateY(${p.ry.toFixed(1)}deg) scale(${p.s.toFixed(3)})`;
+    if (text !== view.shown) { view.shown = text; view.el.style.transform = text; }
+  }
+  function tick(t) {
+    if (!running) return;
+    const dt = Math.min(0.033, Math.max(0.001, (t - last) / 1000));
+    last = t;
+    if (W > 0) {
+      layout(t);
+      if (drag?.active) {
+        // It trails the hand that carries it, and swings with the movement.
+        Object.assign(drag.view.t, {
+          x: ptr.x - drag.offX, y: ptr.y - drag.offY, s: 1.08,
+          r: clamp(pv.x * 0.02, -16, 16), ry: clamp(pv.x * 0.016, -16, 16), rx: clamp(-pv.y * 0.014, -14, 14),
+        });
+      }
+      pv.x *= 0.86; pv.y *= 0.86;
+      for (const v of live) paint(v, dt, drag?.active && drag.view === v);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // ---------------------------------------------------------------- the pointer
+
+  function track(e) {
+    const r = el.layer.getBoundingClientRect();
+    const x = e.clientX - r.left; const y = e.clientY - r.top; const t = now();
+    const dt = Math.max(4, t - ptr.t);
+    pv.x = pv.x * 0.6 + ((x - ptr.x) / dt) * 400;
+    pv.y = pv.y * 0.6 + ((y - ptr.y) / dt) * 400;
+    Object.assign(ptr, { x, y, t });
+  }
+  const onControl = (e) => !!e.target.closest?.('button, a, input, select');
+  const isLifted = () => ptr.y - drag.offY < liftLine();
+  function mark(view, state) {
+    view.el.classList.toggle('is-ready', state === 'ready');
+    view.el.classList.toggle('is-bad', state === 'bad');
+  }
+
+  el.stage.addEventListener('pointerdown', (e) => {
+    if (!running || drag || (e.button !== undefined && e.button > 0) || onControl(e)) return;
+    track(e);
+    pv.x = 0; pv.y = 0;
+    const view = pick(ptr.x, ptr.y);
+    if (!view || !cb.canUse()) return;
+    e.preventDefault();
+    drag = { view, id: e.pointerId, sx: ptr.x, sy: ptr.y, offX: ptr.x - view.p.x, offY: ptr.y - view.p.y, active: false };
+    if (e.pointerType !== 'mouse') hover = view; // a press shows the card large, under the thumb
+    try { el.stage.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ }
+  });
+  el.stage.addEventListener('pointermove', (e) => {
+    if (!running) return;
+    if (!drag) {
+      if (e.pointerType !== 'mouse') return;
+      track(e);
+      hover = onControl(e) ? null : pick(ptr.x, ptr.y);
+      el.stage.style.cursor = hover ? 'grab' : '';
+      return;
+    }
+    if (e.pointerId !== drag.id) return;
+    track(e);
+    const view = drag.view;
+    if (!drag.active) {
+      if (Math.hypot(ptr.x - drag.sx, ptr.y - drag.sy) < DRAG_START) return;
+      if (cb.onDragStart(view.c.index) === false) { drag = null; hover = null; return; }
+      drag.active = true;
+      drag.offX = ptr.x - view.p.x; drag.offY = ptr.y - view.p.y;
+      hover = null;
+      view.z = 400;
+      view.el.style.zIndex = '400';
+      view.el.classList.add('is-held');
+    }
+    e.preventDefault();
+    mark(view, cb.onDragMove(view.c.index, e, isLifted()));
+  });
+  function release(e, cancelled) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    const lifted = d.active && isLifted();
+    drag = null;
+    try { el.stage.releasePointerCapture?.(d.id); } catch { /* already released */ }
+    d.view.el.classList.remove('is-held', 'is-ready', 'is-bad');
+    if (e.pointerType !== 'mouse') hover = null;
+    if (!live.has(d.view) || d.view.el.dataset.cardIndex === undefined) return; // it left the hand meanwhile
+    if (cancelled) { if (d.active) cb.onDragEnd(); return; }
+    if (d.active) cb.onDrop(d.view.c.index, e, lifted); else cb.onTap(d.view.c.index);
+  }
+  el.stage.addEventListener('pointerup', (e) => release(e, false));
+  el.stage.addEventListener('pointercancel', (e) => release(e, true));
+  el.stage.addEventListener('pointerleave', () => { if (!drag) hover = null; });
+  // The keyboard (and anything else that clicks a card's button).
+  el.layer.addEventListener('click', (e) => {
+    const b = e.target.closest?.('button[data-card-index]');
+    if (b && !b.disabled && cb.canUse()) cb.onTap(Number(b.dataset.cardIndex));
+  });
+  if ('ResizeObserver' in window) new ResizeObserver(measure).observe(el.layer);
+  window.addEventListener('resize', measure);
+
+  function clear() {
+    for (const t of timers) clearTimeout(t);
+    timers = [];
+    for (const v of live) v.el.remove();
+    live.clear();
+    hand = [];
+    hover = null;
+    drag = null;
+  }
+
+  return {
+    sync,
+    play,
+    /** The scene has opened: start moving the cards (an empty hand). */
+    start() {
+      clear();
+      measure();
+      if (running) return;
+      running = true;
+      last = now();
+      requestAnimationFrame(tick);
+    },
+    /** The scene has closed: put everything away. */
+    stop() {
+      running = false;
+      clear();
+    },
+    /** Let go of a card being dragged (it goes back to the hand). */
+    drop() {
+      if (!drag) return;
+      drag.view.el.classList.remove('is-held', 'is-ready', 'is-bad');
+      drag = null;
+    },
+    /** Is a card being dragged? */
+    get dragging() { return !!drag?.active; },
+  };
+}

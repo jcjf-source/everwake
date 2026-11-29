@@ -954,9 +954,17 @@ async function boot() {
   const battlePanel = createBattlePanel(
     {
       dialog: document.getElementById('battle-dialog'),
+      stage: document.getElementById('battle-stage'),
+      turn: document.getElementById('battle-turn'),
       status: document.getElementById('battle-status'),
       canvas: document.getElementById('battle-canvas'),
       enemies: document.getElementById('battle-enemies'),
+      you: document.getElementById('battle-you'),
+      energy: document.getElementById('battle-energy'),
+      drawPile: document.getElementById('battle-draw'),
+      discardPile: document.getElementById('battle-discard'),
+      cornerL: document.getElementById('battle-corner-left'),
+      cornerR: document.getElementById('battle-corner-right'),
       hint: document.getElementById('battle-hint'),
       choiceRow: document.getElementById('battle-choice-row'),
       choices: document.getElementById('battle-choices'),

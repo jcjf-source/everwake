@@ -1,0 +1,74 @@
+/**
+ * The hand of cards in the battle scene, as numbers (src/ui/handLayout.js),
+ * and what the scene shows round the fight (src/ui/battleText.js).
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { hex } from '../src/world/hex.js';
+import { createBattle, NO_RULES } from '../src/systems/battle.js';
+import { battleCardDef } from '../src/data/battleCards.js';
+import { battleHandButtons, battleTable, cardArt } from '../src/ui/battleText.js';
+import { cardWidth, handSlots, keptCount, peekScale, slotAt, spring } from '../src/ui/handLayout.js';
+
+test('the fan: centred, overlapping when there is no room, turned and lowered towards its ends', () => {
+  const at = { centreX: 400, baseY: 500, cardWidth: 100, room: 800 };
+  assert.deepEqual(handSlots(0, at), []);
+  assert.deepEqual(handSlots(1, at), [{ x: 400, y: 500, r: 0 }]);
+  const five = handSlots(5, at);
+  assert.deepEqual(five.map((s) => s.x), [240, 320, 400, 480, 560]); // 80% of a card apart when there is room
+  assert.deepEqual(five.map((s) => s.r), [-12, -6, 0, 6, 12]);
+  assert.ok(five[0].y > five[1].y && five[1].y > five[2].y && five[0].y === five[4].y);
+  // Ten cards in a narrow hand still fit its room, and the fan never opens past 30 degrees.
+  const ten = handSlots(10, { ...at, room: 360 });
+  assert.ok(ten[0].x - 50 >= 400 - 180 - 1e-9 && ten[9].x + 50 <= 400 + 180 + 1e-9);
+  assert.equal(ten[9].r - ten[0].r, 30);
+});
+
+test('the card at a point is the topmost one resting there', () => {
+  const slots = handSlots(5, { centreX: 400, baseY: 500, cardWidth: 100, room: 800 });
+  assert.equal(slotAt(slots, 100, 200), 0);
+  assert.equal(slotAt(slots, 100, 300), 1); // cards 0 and 1 are both here: the later one lies on top
+  assert.equal(slotAt(slots, 100, 609), 4);
+  assert.equal(slotAt(slots, 100, 150), -1);
+  assert.equal(slotAt(slots, 100, 620), -1);
+});
+
+test('card size and springs', () => {
+  assert.equal(cardWidth(390, 844), 117);   // a phone: five overlap across it
+  assert.equal(cardWidth(1280, 800), 192);  // a desktop: large
+  assert.equal(cardWidth(3000, 2000), 205); // never huge
+  assert.equal(cardWidth(844, 390), 94);
+  assert.ok(peekScale(100) === 1.5 && peekScale(200) === 1.15 && peekScale(60) === 1.6);
+  // A spring comes to rest on its target.
+  let p = 0; let v = 0;
+  for (let i = 0; i < 240; i++) [p, v] = spring(p, v, 100, 230, 24, 1 / 60);
+  assert.ok(Math.abs(p - 100) < 0.01 && Math.abs(v) < 0.01);
+});
+
+test('which cards stay on the table when the hand changes', () => {
+  // A card was played (it has already left): the rest stay, and anything after them is new.
+  assert.equal(keptCount(['a', 'b'], [true, true], ['a', 'b', 'c']), 2);
+  // A new turn: only what is retained stays.
+  assert.equal(keptCount(['a', 'b', 'c'], [false, true, false], ['b', 'x', 'y']), 1);
+  assert.equal(keptCount(['a', 'b'], [false, false], ['a', 'b']), 0);
+  // Not what was expected: deal afresh.
+  assert.equal(keptCount(['a', 'b'], [true, true], ['b', 'a']), 0);
+  assert.equal(keptCount(['a', 'b'], [true, true], ['a']), 0);
+});
+
+test('what the scene shows round the fight, and each card\'s face', () => {
+  const b = createBattle({
+    seedNumber: 7, origin: hex(3, 3), enemies: [{ id: 1, type: 'wolf', home: hex(5, 3) }], rules: { ...NO_RULES, halfHeal: [] },
+    player: { health: 20, maxHealth: 24, attack: 4, defense: 1, cards: { slash: 4, brace: 3, riposte: 1 }, pack: {} },
+  });
+  const t = battleTable(b);
+  assert.deepEqual([t.turn, t.energy, t.maxEnergy, t.health, t.maxHealth, t.tags], ['Turn 1', 3, 3, 20, 24, []]);
+  assert.equal(t.draw + t.discard + b.hand().length, 8);
+  for (const c of battleHandButtons(b, null)) {
+    assert.equal(c.title, battleCardDef(c.card).name);
+    assert.equal(c.art, { slash: 'attack', brace: 'block', riposte: 'block' }[c.card]);
+    assert.equal(c.retain, c.card === 'riposte');
+    assert.equal(c.why, '');
+  }
+  assert.deepEqual(['slash', 'herbalSurge', 'brace', 'sidestep', 'feint', 'smokeBomb'].map((id) => cardArt(battleCardDef(id))), ['attack', 'heal', 'block', 'dodge', 'trick', 'trick']);
+});
