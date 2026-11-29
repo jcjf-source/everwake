@@ -4,7 +4,7 @@ import { createHexGrid } from '../src/world/hexGrid.js';
 import { hex } from '../src/world/hex.js';
 import { describeSelection } from '../src/ui/hud.js';
 import { eventToCanvasPoint, wheelZoomFactor, pinchStep } from '../src/ui/pointerInput.js';
-import { tilePaletteIndex, TERRAIN_PALETTE, SHADES } from '../src/render/terrainStyle.js';
+import { tilePaletteIndex, TERRAIN_PALETTE, SHADES, TINTS } from '../src/render/terrainStyle.js';
 import { TERRAIN, TERRAIN_IDS } from '../src/data/terrain.js';
 
 test('hex grid membership', () => {
@@ -51,7 +51,7 @@ test('pinch: spread zooms in about the midpoint; moving both fingers pans', () =
 });
 
 test('tile colour bucket is deterministic, matches its terrain, and uses relief', () => {
-  const perTerrain = SHADES.length;
+  const perTerrain = SHADES.length * TINTS.length;
   assert.equal(TERRAIN_PALETTE.length, TERRAIN_IDS.length * perTerrain);
   for (const terrain of TERRAIN_IDS) {
     const shades = new Set();
@@ -61,10 +61,10 @@ test('tile colour bucket is deterministic, matches its terrain, and uses relief'
         const i = tilePaletteIndex(tile);
         assert.equal(i, tilePaletteIndex({ ...tile }));
         assert.equal(Math.floor(i / perTerrain), TERRAIN_IDS.indexOf(terrain), 'bucket belongs to its terrain');
-        shades.add(i % perTerrain);
+        shades.add(i % SHADES.length);
       }
     }
-    assert.equal(shades.size, perTerrain, `${terrain} uses every shade`);
+    assert.equal(shades.size, SHADES.length, `${terrain} uses every shade`);
   }
   // Higher ground is never darker than lower ground at the same hex.
   const low = tilePaletteIndex({ q: 0, r: 0, terrain: 'hills', elevation: 0.2 });

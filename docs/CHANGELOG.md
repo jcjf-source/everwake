@@ -5,6 +5,10 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Varied ground
+- **Colour drifts across the land.** Ground is lighter and darker in soft patches a few hexes across, and lusher or drier in wider sweeps, instead of each hex picking its own shade.
+- **Patches lie over hex edges.** Pale and dark washes cross the border between two hexes of the same ground, on the map, in the Map dialog and under a battle. They never spill onto other terrain or onto ground not yet seen.
+
 ### The battle table
 - **Battles fill the screen.** The fight takes the upper part, on ground that runs to the edges. Each figure has its name, a health bar and its statuses under it, and an enemy says what it will do.
 - **Large cards, held in a fan.** The hand runs along the bottom edge: parchment cards with their cost, a picture, their text and their kind, overlapping and turned as cards are in a hand. A card you point at (or press, on a phone) comes up out of the fan, upright and larger.

@@ -4,6 +4,7 @@
  */
 import { TERRAIN_IDS } from '../data/terrain.js';
 import { hashCoords } from '../core/hash.js';
+import { createNoise2D } from '../world/noise.js';
 
 /** Muted base colour per terrain id (moss, slate, earth, desaturated blue). */
 export const TERRAIN_COLORS = Object.freeze({
@@ -21,23 +22,55 @@ export const TERRAIN_COLORS = Object.freeze({
 /** Brightness steps; the middle one is the base colour. */
 export const SHADES = Object.freeze([0.84, 0.92, 1, 1.08, 1.16]);
 
-/** One CSS colour per (terrain, shade) bucket, in TERRAIN_IDS order. */
+/**
+ * Tints, as red, green and blue factors: a cooler, lusher cast, the base
+ * colour, and a drier, yellower one. The middle one is the base colour.
+ */
+export const TINTS = Object.freeze([[0.93, 1.01, 1.04], [1, 1, 1], [1.09, 1.02, 0.88]]);
+
+/** Terrains whose colour does not drift between lush and dry. */
+const UNTINTED = new Set(['deepWater', 'shallowWater', 'mountains']);
+
+/** One CSS colour per (terrain, tint, shade) bucket, in TERRAIN_IDS order; the shade is the index modulo SHADES.length. */
 export const TERRAIN_PALETTE = Object.freeze(
   TERRAIN_IDS.flatMap((id) => {
     const [r, g, b] = TERRAIN_COLORS[id];
-    return SHADES.map((s) => `rgb(${Math.min(255, Math.round(r * s))},${Math.min(255, Math.round(g * s))},${Math.min(255, Math.round(b * s))})`);
+    const channel = (v) => Math.min(255, Math.round(v));
+    return TINTS.flatMap(([tr, tg, tb]) => SHADES.map((s) => `rgb(${channel(r * s * tr)},${channel(g * s * tg)},${channel(b * s * tb)})`));
   }),
 );
 
 const TERRAIN_INDEX = Object.freeze(Object.fromEntries(TERRAIN_IDS.map((id, i) => [id, i])));
 
+// Looks only: the same for every world. Patches of light and dark a few hexes across, and wider drifts between lush and dry.
+const patchNoise = createNoise2D(4021);
+const dryNoise = createNoise2D(977);
+const SQRT3 = Math.sqrt(3);
+/** Tiles of a world are kept, so each one's bucket is worked out once. */
+const known = new WeakMap();
+
 /**
  * Palette bucket for a tile: terrain colour, shaded by elevation (relief)
- * plus a little per-hex variation. Deterministic per tile.
+ * and by soft patches that run across several hexes, with a little per-hex
+ * variation; and tinted lusher or drier in wider drifts. Neighbouring hexes
+ * mostly differ by a step, so the ground reads as land and not as a
+ * chequerboard. Deterministic per tile.
  */
 export function tilePaletteIndex(tile) {
+  const had = known.get(tile);
+  if (had !== undefined) return had;
+  const x = SQRT3 * (tile.q + tile.r / 2);
+  const y = 1.5 * tile.r;
   const relief = (tile.elevation - 0.5) * 5; // roughly -2.5..2.5
-  const jitter = hashCoords(tile.q, tile.r, 3) - 0.5;
-  const shade = Math.max(0, Math.min(SHADES.length - 1, Math.round(2 + relief * 0.6 + jitter)));
-  return TERRAIN_INDEX[tile.terrain] * SHADES.length + shade;
+  const patches = patchNoise(x * 0.17, y * 0.17) + 0.5 * patchNoise(x * 0.43 + 31.7, y * 0.43 - 12.3);
+  const jitter = (hashCoords(tile.q, tile.r, 3) - 0.5) * 0.6;
+  const shade = Math.max(0, Math.min(SHADES.length - 1, Math.round(2 + relief * 0.6 + patches * 1.1 + jitter)));
+  const dry = dryNoise(x * 0.09 + 40.2, y * 0.09 - 17.6) + (hashCoords(tile.q, tile.r, 4) - 0.5) * 0.12;
+  const tint = UNTINTED.has(tile.terrain) ? 1 : dry < -0.2 ? 0 : dry > 0.2 ? 2 : 1;
+  const index = (TERRAIN_INDEX[tile.terrain] * TINTS.length + tint) * SHADES.length + shade;
+  if (Object.isFrozen(tile)) known.set(tile, index);
+  return index;
 }
+
+/** A tile's tint (TINTS), as red, green and blue factors: lusher, plain or drier. */
+export const tileTint = (tile) => TINTS[Math.floor(tilePaletteIndex(tile) / SHADES.length) % TINTS.length];

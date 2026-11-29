@@ -31,8 +31,8 @@ import { drawLeads } from './leadArt.js';
 import { hexEquals, hexToPixel } from '../world/hex.js';
 import { hexToScreen } from './gridView.js';
 import { BASE_HEX_SIZE } from './camera.js';
-import { TERRAIN_COLORS, SHADES, tilePaletteIndex } from './terrainStyle.js';
-import { drawSanctuary } from './terrainArt.js';
+import { TERRAIN_COLORS, SHADES, tilePaletteIndex, tileTint } from './terrainStyle.js';
+import { drawSanctuary, groundPatches, tracePatch, PATCH_MIN_SIZE, PATCH_LIGHT, PATCH_DARK } from './terrainArt.js';
 import { drawRoute, drawNoWayMarker, drawPlayer } from './entityArt.js';
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
@@ -73,8 +73,10 @@ const scale = (a, k) => [Math.min(255, a[0] * k), Math.min(255, a[1] * k), Math.
 
 /** A tile's top colour: its flat-view colour, a little brighter as a lit surface. */
 function tileColour(tile) {
-  const shade = SHADES[tilePaletteIndex(tile) % SHADES.length];
-  return scale(TERRAIN_COLORS[tile.terrain], shade * 1.14);
+  const shade = SHADES[tilePaletteIndex(tile) % SHADES.length] * 1.14;
+  const [r, g, b] = TERRAIN_COLORS[tile.terrain];
+  const [tr, tg, tb] = tileTint(tile);
+  return [Math.min(255, r * shade * tr), Math.min(255, g * shade * tg), Math.min(255, b * shade * tb)];
 }
 
 /** Paths gathered by fill colour, filled together. */
@@ -495,7 +497,11 @@ function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm, rings }) {
   const faces = new Batch();
   const tops = new Batch();
   const details = new Batch();
+  const patches = new Batch();
   const outline = size >= 10;
+  // Soft patches lie over the edges between hexes of the same ground (never onto ground not yet seen).
+  const has = frame.has ?? (() => true);
+  const sameGround = (n, terrain) => has(n) && stateAt(n) !== FOG.UNKNOWN && tileAt(n)?.terrain === terrain;
 
   for (const r of order) {
     const row = rows.get(r).sort((a, b) => b.off - a.off);
@@ -522,6 +528,7 @@ function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm, rings }) {
       addPoly(tops.get(rgb(top)), topPoly);
       if (outline && ring <= 2) addPoly(edges, topPoly);
       if (!unknown && size >= PROP_MIN_SIZE) {
+        if (size >= PATCH_MIN_SIZE) addPatches(patches, view, h, tile, z, sameGround);
         addGround(details, view, h, tile, z, st, tone, storm);
         scene.trees += addStanding(standing, view, h, tile, z, st, tone);
       }
@@ -533,8 +540,23 @@ function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm, rings }) {
       ctx.strokeStyle = 'rgba(236,230,212,0.08)';
       ctx.stroke(edges);
     }
+    patches.fill(ctx);
     details.fill(ctx);
     if (standing.length) scene.propRows.push(standing);
+  }
+}
+
+/**
+ * Soft patches of lighter and darker ground, lying on the slab's top over
+ * the edge to a neighbour of the same ground (terrainArt.js groundPatches).
+ * Only towards the same row or the row behind, whose tops are already drawn.
+ */
+function addPatches(batch, view, h, tile, z, sameGround) {
+  const list = groundPatches(tile, sameGround, true);
+  if (!list.length) return;
+  const p = hexToPixel(h, BASE_HEX_SIZE);
+  for (const patch of list) {
+    tracePatch(batch.get(patch.light ? PATCH_LIGHT : PATCH_DARK), patch.points.map(([x, y]) => project(view, p.x + x * BASE_HEX_SIZE, p.y + y * BASE_HEX_SIZE, z)));
   }
 }
 
