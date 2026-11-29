@@ -50,6 +50,14 @@ html, body {
   pointer-events: none;
 }
 
+/* The WebGL terrain (render/glTerrain.js): the sky behind the land is the canvas's own background. */
+.gl-layer {
+  background: linear-gradient(#18221f, #0b1011);
+}
+.gl-layer.gl-storm {
+  background: linear-gradient(#10161c, #0b1011);
+}
+
 /* `?weather=storm` (prototype): drawn over the map; taps go through to it. */
 .weather-canvas {
   position: absolute;

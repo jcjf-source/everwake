@@ -166,13 +166,28 @@ async function boot() {
   // Map dialog stays flat); `?view=flat` draws it flat instead. `?weather=storm` draws a storm over
   // it (render/weatherArt.js). Both are visual only and not saved.
   const params = new URLSearchParams(window.location.search);
-  const tilted = params.get('view') !== 'flat';
+  const viewParam = params.get('view');
+  const tilted = viewParam !== 'flat';
   const weather = params.get('weather') === 'storm' ? 'storm' : null;
   const tilt = tilted ? await import('./render/tiltView.js') : null;
   const tiltArt = tilted ? await import('./render/tiltRenderer.js') : null;
   // Water, swaying trees and weather move unless the player prefers reduced motion.
   const motion = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const tiltLayers = tilted ? tiltArt.createTiltLayers(canvas) : null;
+  // The tilted view's terrain is drawn with WebGL (render/glTerrain.js) where there is WebGL;
+  // without it, or with `?view=tilt`, on 2D canvases as before. The overlays are the same either way.
+  let gl = null;
+  let glFps = 0;
+  if (tilted && viewParam !== 'tilt') {
+    try {
+      const glArt = await import('./render/glTerrain.js');
+      gl = glArt.createGlTerrain(canvas, { motion, onRestore: () => surface.requestRepaint() });
+      glFps = glArt.GL_AMBIENT_FPS;
+    } catch (err) {
+      console.warn('Everwake: drawing the map without WebGL.', err);
+      gl = null;
+    }
+  }
+  const tiltLayers = tilted && !gl ? tiltArt.createTiltLayers(canvas) : null;
   /** What the moving layers redraw from between full frames (tiltRenderer.drawTiltAmbient). */
   let tiltScene = null;
 
@@ -412,7 +427,10 @@ async function boot() {
         enemies: visibleEnemies(),
         walked: debugWalked ? memory.isWalked : null,
       };
-      if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, performance.now() / 1000, motion);
+      if (gl) {
+        gl.draw(frame, performance.now() / 1000);
+        tiltArt.drawTiltOverlays(ctx, frame);
+      } else if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, performance.now() / 1000, motion);
       else drawGrid(ctx, frame);
     },
     report,
@@ -432,7 +450,7 @@ async function boot() {
   // is in front of them; the map itself still only redraws when something changes. Reduced motion:
   // everything holds still.
   let sky = null;
-  let fps = tiltArt?.AMBIENT_FPS ?? 30;
+  let fps = glFps || (tiltArt?.AMBIENT_FPS ?? 30);
   if (weather) {
     const { drawStorm, WEATHER_FPS } = await import('./render/weatherArt.js');
     fps = WEATHER_FPS;
@@ -452,7 +470,8 @@ async function boot() {
       if (now - last >= 1000 / fps && !document.querySelector('dialog[open]')) {
         last = now;
         try {
-          if (tiltArt?.tiltSceneMoves(tiltScene)) tiltArt.drawTiltAmbient(tiltLayers, tiltScene, now / 1000);
+          if (gl) gl.render(now / 1000);
+          else if (tiltArt?.tiltSceneMoves(tiltScene)) tiltArt.drawTiltAmbient(tiltLayers, tiltScene, now / 1000);
         } catch (err) {
           report(err, 'Render failed');
         }
@@ -1403,6 +1422,32 @@ async function boot() {
     else openEventPreview();
   }
 
+  // The turn buttons: a sixth of a turn each, so the hexes sit as they did; eased unless motion is reduced.
+  if (gl) {
+    let left = 0;
+    const ease = () => {
+      const step = Math.abs(left) < 0.004 ? left : left * 0.28;
+      left -= step;
+      setCamera(tilt.rotateTilt(cam, step));
+      if (left) requestAnimationFrame(ease);
+      // Land exactly on the sixth, so rounding never leaves the map a hair off square.
+      else setCamera(tilt.rotateTilt({ ...cam, angle: 0 }, Math.round((cam.angle ?? 0) / (Math.PI / 3)) * (Math.PI / 3)));
+    };
+    for (const [id, way] of [['turn-left', -1], ['turn-right', 1]]) {
+      const button = document.getElementById(id);
+      button.hidden = false;
+      button.addEventListener('click', () => {
+        // From wherever a drag left it, go on to the next sixth that way.
+        const sixth = Math.PI / 3;
+        const now = (cam.angle ?? 0) + left;
+        const target = (way > 0 ? Math.floor(now / sixth + 1e-6) + 1 : Math.ceil(now / sixth - 1e-6) - 1) * sixth;
+        const idle = left === 0;
+        left = target - (cam.angle ?? 0);
+        if (!motion) { left = 0; updateCamera(tilt.rotateTilt(cam, target - (cam.angle ?? 0))); } else if (idle) requestAnimationFrame(ease);
+      });
+    }
+  }
+
   // Escape stops travel, or clears a planned route.
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
@@ -1426,6 +1471,8 @@ async function boot() {
       const { width, height } = surface.getSize();
       updateCamera((tilted ? tilt.zoomAtTilt : camera.zoomAt)(cam, factor, x, y, width, height));
     },
+    // Only the WebGL terrain can be turned (the 2D layers paint in rows from the far edge).
+    onRotate: gl ? (radians) => updateCamera(tilt.rotateTilt(cam, radians)) : undefined,
     onDragChange(dragging) {
       if (dragging) lastPointer = null;
       canvas.style.cursor = dragging ? 'grabbing' : 'grab';

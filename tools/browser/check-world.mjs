@@ -25,8 +25,8 @@ const shotDir = process.argv[2] ?? null;
 const imp = (p) => import(pathToFileURL(join(REPO, p)).href);
 const C = await imp('src/render/camera.js');
 const T = await imp('src/render/tiltView.js');
-/** The main view to check: the tilted view (the default) or `EVERWAKE_VIEW=flat`. */
-const VIEW = process.env.EVERWAKE_VIEW === 'flat' ? 'flat' : 'tilt';
+/** The main view to check: the tilted view drawn with WebGL (the default), `EVERWAKE_VIEW=tilt` (on 2D canvases) or `EVERWAKE_VIEW=flat`. */
+const VIEW = ['flat', 'tilt'].includes(process.env.EVERWAKE_VIEW) ? process.env.EVERWAKE_VIEW : 'gl';
 /** The page's main view of `cam` for a Node game's fog (`memory`): tilted or flat, as VIEW. */
 const mainView = (cam, w, h, memory = null) => (VIEW === 'flat'
   ? C.cameraToView(cam, w, h)
