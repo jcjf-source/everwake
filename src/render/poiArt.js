@@ -27,6 +27,7 @@ export const POI_COLOURS = Object.freeze({
   shrine: 'rgb(160,214,206)',
   cave: 'rgb(132,124,116)',
   waystone: 'rgb(150,170,214)', // W09
+  anomaly: 'rgb(206,196,240)', // W11
 });
 
 /** Glyph centre for a POI hex. */
@@ -146,6 +147,21 @@ function waystone(ctx, c, u, attuned) {
   ctx.stroke();
 }
 
+/** W11: an anomaly's heart: a bright spiral, the same for every kind (it doesn't give the kind away). */
+function anomaly(ctx, c, u, live) {
+  ctx.beginPath();
+  for (let i = 0; i <= 28; i++) {
+    const a = i * 0.42;
+    const r = u * (0.12 + i * 0.03);
+    const x = c.x + Math.cos(a) * r;
+    const y = c.y + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.lineWidth = Math.max(1.2, u * 0.2);
+  ctx.strokeStyle = live ? POI_COLOURS.anomaly : 'rgb(110,104,128)';
+  ctx.stroke();
+}
+
 function cave(ctx, c, u) {
   ctx.beginPath();
   ctx.moveTo(c.x - 1.05 * u, c.y + 0.8 * u);
@@ -230,6 +246,7 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true } = {}) {
       case 'shrine': shrine(ctx, c, u, live); break;
       case 'cave': cave(ctx, c, u); break;
       case 'waystone': waystone(ctx, c, u, !!p.attuned); break;
+      case 'anomaly': anomaly(ctx, c, u, live); break;
     }
     ctx.globalAlpha = base;
     if (live && withGlint && p.poi.type !== 'waystone') {

@@ -77,6 +77,8 @@ async function boot() {
     { pickContextOf },
     relicText,
     { attunedOf },
+    anomalies,
+    anomalyText,
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -137,6 +139,8 @@ async function boot() {
     import('./systems/rewards.js'),
     import('./ui/relicText.js'),
     import('./systems/waystones.js'),
+    import('./systems/anomalies.js'),
+    import('./ui/anomalyText.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
@@ -275,7 +279,28 @@ async function boot() {
     .map((e) => ({ position: e.position, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: enemyIntent(game, e) }));
   // What can be done right here (ui/contextActions.js): combat, consumables,
   // POIs, then resource nodes in reach; nothing while travelling.
-  const contextOptions = () => contextActions.contextOptions(game, { travelling: travel.active });
+  const contextOptions = () => contextActions.contextOptions(game, {
+    travelling: travel.active,
+    // W11: a selected hex other than your own can have a stone thrown at it.
+    selected: ui.selected && !hexEquals(ui.selected, game.player.position) ? ui.selected : null,
+  });
+  /**
+   * W11: the anomalies to draw among `cells`: field ground the player knows
+   * (mapped, and a studied kind, a probed hex or a Glass Moth), and the
+   * shimmer of each field whose heart is seen or sighted but not understood.
+   */
+  function anomalyView(cells) {
+    const known = [];
+    for (const h of cells) {
+      if (!memory.isKnown(h)) continue;
+      const f = anomalies.knownAnomalyAt(game, h);
+      if (f) known.push({ at: h, kind: f.kind, dir: f.dir });
+    }
+    const shimmers = world.anomalies
+      .filter((f) => (memory.isKnown(f.heart) || memory.isSighted(f.heart)) && !anomalies.knownAnomalyAt(game, f.heart))
+      .map((f) => ({ at: f.heart }));
+    return { known, shimmers };
+  }
   const { buttonFor, actionFor } = contextActions;
 
   // Events (e.g. the Wake crossing into a band) from the most recent
@@ -336,6 +361,7 @@ async function boot() {
         nodeAt: nodeInfo,
         poiAt: poiInfo,
         sighted: sightedSites(),
+        anomalies: anomalyView(cells),
         gatherable: options.filter((x) => x.kind === 'gather').map((x) => x.o.at),
         usable: options.filter((x) => x.kind === 'interact').map((x) => x.o.at),
         enemies: visibleEnemies(),
@@ -726,6 +752,7 @@ async function boot() {
         else if (kind === 'gather') readoutText = gatherText.describeGatherRefused(result.reason, labelOf(o.at));
         else if (kind === 'interact') readoutText = poiText.describeInteractRefused(result.reason, labelOf(o.at));
         else if (kind === 'return') readoutText = expeditionText.describeReturnRefused(result.reason);
+        else if (kind === 'probe') readoutText = anomalyText.describeProbeRefused(result.reason);
         else readoutText = combatText.describeCombatRefused(kind, result.reason);
         refresh();
       },
@@ -1042,9 +1069,11 @@ async function boot() {
     {
       draw(ctx, width, height) {
         const view = fitView(memory.knownHexes(), width, height, { maxSize: MAP_MAX_HEX });
+        const cells = visibleHexes(view, width, height, memory.isKnown, 0);
         drawGrid(ctx, {
           width, height, view,
-          cells: visibleHexes(view, width, height, memory.isKnown, 0),
+          cells,
+          anomalies: anomalyView(cells), // W11
           has: world.has,
           tileAt: world.tileAt,
           sanctuary: world.sanctuary,

@@ -62,6 +62,7 @@
  *
  * Simulation only (no DOM).
  */
+import { studyAnomaly } from './anomalies.js';
 import { EVENTS } from '../data/events.js';
 import { drawEvent, resolveOption, eventContextOf, missingFor } from './events.js';
 import { hashInts } from '../core/rng.js';
@@ -84,7 +85,7 @@ import { startBattle } from './battleFlow.js';
 import { defeat } from './combat.js';
 
 /** The effects this task applies in the game. */
-export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'card', 'blueprint', 'relic', 'reveal', 'spawn', 'battle', 'chain']);
+export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'card', 'blueprint', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study']);
 
 const SALT = 0x5c3e7e01;
 const TRAVEL_SALT = 0x7a3e11c5;
@@ -125,6 +126,8 @@ export function siteEventOf(game, poi) {
     wake: game.expedition?.wake ?? 0,
     used: met.filter((e) => e.expedition === number).map((e) => e.id),
     seenUnique: met.map((e) => e.id).filter((id) => EVENTS.byId[id]?.unique),
+    // W11: an anomaly's heart draws its own kind's event.
+    anomaly: poi.type === 'anomaly' ? game.world.anomalyFieldAt?.(poi)?.kind ?? null : null,
   }, hashInts(seedOf(game), poi.q, poi.r, 0));
 }
 
@@ -380,6 +383,13 @@ function applyEffects(game, effects, from, ref, head) {
         const { newly } = game.memory.reveal(s.at, v);
         head.applied.push({ kind, mapped: newly.length });
         events.push(...discoverIn(game, newly));
+        break;
+      }
+      case 'study': {
+        // W11: an anomaly kind is studied.
+        const studied = studyAnomaly(game, v, s.at);
+        head.applied.push({ kind, anomaly: v, already: studied.length === 0 });
+        events.push(...studied);
         break;
       }
       case 'spawn': {

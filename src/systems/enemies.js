@@ -46,6 +46,7 @@
  *
  * Simulation only (no DOM).
  */
+import { anomalyAt } from './anomalies.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { TERRAIN } from '../data/terrain.js';
 import { DIRECTIONS, hexAdd, hexDistance, hexEquals, hexKey } from '../world/hex.js';
@@ -263,6 +264,8 @@ const inWard = (game, h) => inSanctuaryWard(game.world, h);
 /** Can `enemy` stand on `h` right now? (on the map, walkable, empty, outside the ward) */
 function canEnter(game, enemy, h) {
   if (!game.world.has(h) || !game.world.isWalkable(h) || inWard(game, h)) return false;
+  // W11: no enemy enters Stillwater.
+  if (anomalyAt(game, h)?.kind === 'stillwater') return false;
   if (hexEquals(h, game.player.position)) return false;
   const other = game.enemies.at(h);
   return !other || other === enemy;
@@ -334,6 +337,8 @@ const engagedEvent = (enemy, charge) => ({
 function giveUpReason(game, enemy) {
   const def = ENEMY_TYPES[enemy.type];
   const p = game.player.position;
+  // W11: in Mirefog nothing can see you, not even the Hound.
+  if (anomalyAt(game, p)?.kind === 'mirefog') return 'hidden';
   // W10: a hunter (the Hound) never gives up; it waits outside the ward instead (actEnemy).
   if (def.hunter) return null;
   if (inWard(game, p)) return 'sanctuary';
@@ -368,8 +373,9 @@ function actEnemy(game, enemy, { turn }) {
     if (reason) {
       enemy.mode = 'returning';
       events.push({ type: 'enemyDisengaged', id: enemy.id, enemy: enemy.type, at: where(), reason });
-    } else if (def.hunter && inWard(game, game.player.position)) {
-      // W10: the Hound can't follow you onto sanctuary ground; it waits where it stands.
+    } else if ((def.hunter && inWard(game, game.player.position)) || anomalyAt(game, game.player.position)?.kind === 'stillwater') {
+      // W10: the Hound can't follow you onto sanctuary ground; W11: no enemy reaches into Stillwater.
+      // It waits where it stands.
     } else if (hexDistance(enemy.position, game.player.position) <= def.attackRange) {
       events.push(engagedEvent(enemy, false));
       engaged = true;

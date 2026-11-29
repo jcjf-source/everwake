@@ -10,7 +10,8 @@
  *  - `uses` [min, max]: how many interactions it holds (each one turn);
  *  - `effect`: 'finds' (each use yields one roll of `finds`, weighted),
  *    'reveal' (the shrine: maps the land within `revealRadius` of it) or
- *    'waystone' (W09: activating starts a hold; never spent).
+ *    'waystone' (W09: activating starts a hold; never spent) or 'anomaly'
+ *    (W11: always an event, drawn for the field's kind).
  * Since W08 every type holds site events (data/events/), and a site opens
  * its event instead; `effect` and its tables are what a site used before it
  * had events (a save from before W03) still does.
@@ -80,6 +81,12 @@ const defs = [
     id: 'waystone', name: 'Waystone', verb: 'Activate', done: 'activated', uses: [1, 1], effect: 'waystone',
     names: ['Waystone', 'Old waystone', 'Ringed stone', 'Tall stone'],
   },
+  {
+    // W11: the heart of an anomaly field (world/anomalyPlacement.js names it); its event is drawn
+    // for the field's kind (data/events/anomaly.js). Placed with the fields, not by the cells.
+    id: 'anomaly', name: 'Anomaly', verb: 'Approach', done: 'emptied', uses: [1, 1], effect: 'anomaly',
+    names: ['Shimmering ground', 'Strange ground', 'Bright hollow', 'Quiet ground'],
+  },
 ];
 
 for (const d of defs) {
@@ -114,7 +121,7 @@ export function validatePoiType(d) {
     }
   } else if (d.effect === 'reveal') {
     if (!Number.isInteger(d.revealRadius) || d.revealRadius < 1) problems.push(`${d.id}: revealRadius must be an integer >= 1`);
-  } else if (d.effect !== 'waystone') {
+  } else if (d.effect !== 'waystone' && d.effect !== 'anomaly') {
     problems.push(`${d.id}: unknown effect ${d.effect}`);
   }
   return problems;

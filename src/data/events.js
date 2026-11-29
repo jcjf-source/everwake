@@ -14,6 +14,8 @@
  *    `chain` effect from another event;
  *  - `weight` (optional, default 1): how often it is drawn among the events
  *    that fit;
+ *  - `anomaly` (optional, W11, `anomaly` sites only): the anomaly kind
+ *    whose field it can appear at (data/anomalies.js);
  *  - `options`: what the player can do, 1–4 of them.
  *
  * An option has a `label`, optional `requires` (REQUIREMENT_KINDS: what it
@@ -35,9 +37,9 @@
  *  - `blueprint: true`: a blueprint not yet known (systems/blueprints.js);
  *  - `relic: id`: that relic (data/relics.js, W04), carried, and slotted if
  *    a slot is free;
- *  - `lead`, `lore`, `study`: ids of a lead or a
- *    lore fragment (W12) or an anomaly (W11). Until those exist, only their
- *    shape is checked;
+ *  - `lead`, `lore`: ids of a lead or a lore fragment (W12). Until those
+ *    exist, only their shape is checked;
+ *  - `study: kind`: the anomaly kind is studied (W11, systems/anomalies.js);
  *  - `reveal: radius`: maps the land around the site;
  *  - `spawn: enemyId`: an enemy appears on the map near the site;
  *  - `chain: eventId`: the scene goes on to a follow-up event at the same
@@ -57,6 +59,8 @@ import { CAMP_EVENTS } from './events/camp.js';
 import { CHEST_EVENTS } from './events/chest.js';
 import { SHRINE_EVENTS } from './events/shrine.js';
 import { CAVE_EVENTS } from './events/cave.js';
+import { ANOMALY_EVENTS } from './events/anomaly.js';
+import { anomalyDef } from './anomalies.js';
 import { REWARD_POOL_IDS } from './rewards.js';
 import { relicDef } from './relics.js';
 
@@ -155,7 +159,9 @@ function effectProblems(effect, label, chains) {
       return REWARD_POOLS.includes(v) ? [] : [`${label}: unknown reward pool ${v}`];
     case 'relic':
       return relicDef(v) ? [] : [`${label}: unknown relic ${v}`];
-    case 'lead': case 'lore': case 'study':
+    case 'study':
+      return anomalyDef(v) ? [] : [`${label}: study must name an anomaly kind`];
+    case 'lead': case 'lore':
       return isId(v) ? [] : [`${label}: ${kind} must be an id`];
     default:
       return [`${label}: unknown effect ${kind}`];
@@ -211,6 +217,9 @@ function eventProblems(d, chains) {
   if (d.maxWake !== undefined && !intAtLeast(d.maxWake, 0)) problems.push(`${id}: maxWake must be an integer >= 0`);
   if (intAtLeast(d.minWake, 0) && intAtLeast(d.maxWake, 0) && d.maxWake < d.minWake) problems.push(`${id}: maxWake is below minWake`);
   for (const k of ['unique', 'followUp']) if (d[k] !== undefined && typeof d[k] !== 'boolean') problems.push(`${id}: ${k} must be true or false`);
+  // W11: an anomaly event names its kind, and only anomaly events do.
+  if (d.anomaly !== undefined && !(anomalyDef(d.anomaly) && Array.isArray(d.sites) && d.sites.every((s) => s === 'anomaly'))) problems.push(`${id}: anomaly must name a kind, at anomaly sites only`);
+  if (d.anomaly === undefined && Array.isArray(d.sites) && d.sites.includes('anomaly')) problems.push(`${id}: an anomaly event must name its kind`);
   // W07: which travel events a world has met is not recorded, so none can be unique yet.
   if (d.unique === true && Array.isArray(d.sites) && d.sites.includes('travel')) problems.push(`${id}: a travel event cannot be unique yet`);
   if (d.weight !== undefined && !intAtLeast(d.weight, 1)) problems.push(`${id}: weight must be an integer >= 1`);
@@ -309,5 +318,5 @@ export function createEventSet(defs) {
  * camps, chests, shrines and caves (W08). Every task adds to this one set.
  */
 export const EVENTS = createEventSet([
-  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...TRAVEL_EVENTS,
+  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...ANOMALY_EVENTS, ...TRAVEL_EVENTS,
 ]);

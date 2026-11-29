@@ -67,6 +67,7 @@
  *
  * Simulation only (no DOM).
  */
+import { createAnomalyReaction } from './anomalies.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { ITEMS } from '../data/items.js';
 import { rollLoot, rollLootCard } from '../world/enemyPlacement.js';
@@ -157,7 +158,9 @@ export function startBattle(game, engaged) {
  * The reactions the game registers, in order: the enemies (starting battles), the player's
  * condition, then (W07) the leg: travel events and band crossings (systems/travelEvents.js).
  */
-export const createCombatReactions = () => [createEnemyReaction({ startBattle }), createConditionReaction(), createLegReaction(), createHoundReaction()];
+export const createCombatReactions = () => [
+  createEnemyReaction({ startBattle }), createAnomalyReaction(), createConditionReaction(), createLegReaction(), createHoundReaction(),
+];
 
 // ---------------------------------------------------------------- battle actions
 

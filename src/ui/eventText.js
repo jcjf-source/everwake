@@ -14,6 +14,7 @@
  * readable form of their id ("filterMask" → "Filter mask") until the tasks
  * that add them (W11–W13) give them names.
  */
+import { anomalyDef } from '../data/anomalies.js';
 import { itemNoun, describeBundle, effectText } from './itemText.js';
 import { battleCardDef } from '../data/battleCards.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
@@ -109,7 +110,7 @@ export function describeEffect(effect) {
     case 'relic': return `Relic: ${relicDef(v)?.name ?? idName(v)}`;
     case 'lead': return 'A lead, noted in your journal';
     case 'lore': return 'Lore, noted in your journal';
-    case 'study': return `You learn how the ${idName(v).toLowerCase()} works`;
+    case 'study': return `You learn how the ${(anomalyDef(v)?.name ?? idName(v)).toLowerCase()} works`;
     case 'reveal': return 'The land around is mapped';
     case 'spawn': return `Something stirs nearby: ${ENEMY_TYPES[v]?.name.toLowerCase() ?? idName(v).toLowerCase()}`;
     default: return null; // chain

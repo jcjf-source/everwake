@@ -42,12 +42,26 @@ import { bandSpawns } from '../systems/bands.js';
 import { checkDropCard, dropCard } from '../systems/pouch.js';
 import { checkChoose, chooseOption, checkPick, pickReward } from '../systems/sites.js';
 import { checkSlotRelic, slotRelic } from '../systems/relics.js';
+import { checkProbe, probe } from '../systems/anomalies.js';
 
 /** @typedef {{ q: number, r: number }} Hex */
 
 const isHex = (h) => !!h && Number.isInteger(h.q) && Number.isInteger(h.r);
 
 export const ACTIONS = Object.freeze({
+  /**
+   * W11: throw a stone at a hex within ANOMALY.probeRange: `{ type: 'probe', at }`.
+   * Costs 1 stone and a turn, but no Wake. Shows whether the hex is anomaly ground.
+   */
+  probe: Object.freeze({
+    cost: 1,
+    validate(game, action) {
+      return checkProbe(game, action.at);
+    },
+    apply(game, action) {
+      return { events: probe(game, action.at) };
+    },
+  }),
   /**
    * Step to an adjacent walkable hex that no enemy stands on: `{ type: 'move', to }`.
    * The first step this expedition into a distance tier further out reports

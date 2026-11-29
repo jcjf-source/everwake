@@ -59,11 +59,13 @@ function pickIndex(weights, u32) {
  * @param {{ list: readonly object[] }} set
  * @param {{ site: string, tier: string, wake?: number, used?: Iterable<string>, seenUnique?: Iterable<string> }} where
  */
-export function eventCandidates(set, { site, tier, wake = 0, used = [], seenUnique = [] }) {
+export function eventCandidates(set, { site, tier, wake = 0, used = [], seenUnique = [], anomaly = null }) {
   const usedIds = new Set(used);
   const uniqueIds = new Set(seenUnique);
   const fits = set.list.filter((d) => !d.followUp
     && d.sites.includes(site) && d.tiers.includes(tier)
+    // W11: at an anomaly's heart, only its own kind's events.
+    && (anomaly === null || d.anomaly === undefined || d.anomaly === anomaly)
     && (d.minWake === undefined || wake >= d.minWake)
     && (d.maxWake === undefined || wake <= d.maxWake)
     && !(d.unique && uniqueIds.has(d.id)));

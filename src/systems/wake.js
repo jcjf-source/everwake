@@ -39,6 +39,7 @@
  *
  * Simulation only (no DOM).
  */
+import { anomalyAvoidCost } from './anomalies.js';
 import { relicRule } from './relics.js';
 import { TERRAIN } from '../data/terrain.js';
 import { WAKE, WAKE_BANDS } from '../data/expeditionTuning.js';
@@ -112,8 +113,14 @@ export function planningCostOf(ctx) {
 
 const stepContext = (game) => ({ world: game.world, isWalked: game.memory.isWalked });
 
-/** How `game` plans routes: the least Wake (walked ground costs half). */
-export const planningCost = (game) => planningCostOf(stepContext(game));
+/**
+ * How `game` plans routes: the least Wake (walked ground costs half). W11:
+ * known anomaly ground costs ANOMALY.avoidCost more, so routes go round it.
+ */
+export function planningCost(game) {
+  const base = planningCostOf(stepContext(game));
+  return (h) => base(h) + anomalyAvoidCost(game, h);
+}
 
 const inWard = (game) => inSanctuaryWard(game.world, game.player.position);
 

@@ -1,6 +1,6 @@
 # Exploration Rework — Sites, Choices, the Wake and Research
 
-**Status:** Approved (2026-11-28). Being built in the order of §13; W01–W10 are done, and the playtest gate after W05 passed (2026-11-28): the ruins scenes stay as they are. §15 records the open questions and the ones already settled. Since W06 the Wake is the game's only clock, and the stamina, night and threat rules of the earlier expedition rework are gone.
+**Status:** Approved (2026-11-28). Being built in the order of §13; W01–W11 are done, and the playtest gate after W05 passed (2026-11-28): the ruins scenes stay as they are. §15 records the open questions and the ones already settled. Since W06 the Wake is the game's only clock, and the stamina, night and threat rules of the earlier expedition rework are gone.
 **Revises:** the earlier expedition rework's stamina and fatigue, threat, loot and progression (that document was removed after W07; it is in git history), and the POI sections of [`GAME_DESIGN.md`](GAME_DESIGN.md).
 **Keeps:** the hex world, fog and walked ground, battle scenes with gear cards and charged cards (G07–G08, G11), distance tiers (G10), blueprints and sanctuary crafting (G12–G13), versioned saves (Task 13), and every design pillar in `GAME_DESIGN.md`.
 **Removes:** stamina, fatigue, day parts, hunger, nights, the camp screen and night ambushes (G05, G09). The Wake (§5) is the only clock.
@@ -248,7 +248,7 @@ Anomaly fields are clusters of hexes with rules. Before an anomaly is **studied*
 | Hollow Light | reveals radius 6 around it while you stand in it; draws every enemy within 8 | caches |
 | Mirefog | enemies can't see you; −1 health per 2 steps without a Filter Mask | the richest relics |
 
-**Probing:** the player can throw a stone (1 stone, no Wake) at a hex within 3. If the hex is part of an anomaly field, the probe shows it. That gives stone a use in the field, and makes crossing an unknown field a careful, step-by-step business.
+**Probing:** the player can throw a stone (1 stone, no Wake; W11 made it take a turn) at a hex within 3. If the hex is part of an anomaly field, the probe shows it. That gives stone a use in the field, and makes crossing an unknown field a careful, step-by-step business.
 
 ### 9.3 Lore and the centre
 The lore runs as about 10 numbered **fragments**, found in unique events, leads and research. Taken in order, they answer one question and point to one place deep in the Frontier.
@@ -319,7 +319,7 @@ The first five tasks are a **vertical slice**. They test whether events and choi
 | W08 | Events for every site type | W06 | done 2026-11-29: 6 camp, 5 chest, 6 shrine and 6 cave events across the tiers, 4 for deep ruins; the travel pool filled to 16, hostile at Breaking; shrines open scenes, their reveal an option at each |
 | W09 | Waystones and the hold | W06 | done 2026-11-29: 1 waystone in the Inner Wilds and 2 in each other tier, on high ground; the hold (6 turns, 1 wave in the Quiet and 1 more per band); attunement kept through death; set-out from an attuned waystone at Wake 10; save format 15 |
 | W10 | The Hound | W06, W09 | done 2026-11-29: the Hound at Breaking (80 with the Still Hourglass), at the edge of sight, never leashing; slain, a relic and the Wake back to 85; the Iron Seed and the Still Hourglass |
-| W11 | Anomalies and probing | W06 | §9.2; journal entries |
+| W11 | Anomalies and probing | W06 | done 2026-11-29: 2/3/4 fields per tier, 3–7 hexes, each with a heart event for its kind; the four rules, Surging's growth, studying (an event, or the first time a rule applies), probing with a stone, journal entries, routes round known ground; the Glass Moth |
 | W12 | Leads, lore and remains | W08 | §9.1, §9.3, §11 |
 | W13 | Research and tools | W11, W12 | §10; tool gates on deep water and mountains |
 | W14 | Simulation and tuning | W13 | extend `tools/sim/` for the Wake and holds; set the draft values |

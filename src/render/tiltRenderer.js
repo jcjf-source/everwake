@@ -26,6 +26,7 @@
  * the fog still hides the terrain (as in the flat view, where they are not
  * drawn at all). Colours come from terrainStyle.js, as in the Map dialog.
  */
+import { drawAnomalies } from './anomalyArt.js';
 import { hexEquals, hexToPixel } from '../world/hex.js';
 import { hexToScreen } from './gridView.js';
 import { BASE_HEX_SIZE } from './camera.js';
@@ -189,6 +190,8 @@ export function drawTiltGrid(ctx, frame, layers, t = 0, motion = true) {
   if (frame.nodeAt && size >= NODE_MIN_SIZE) {
     drawResourceNodes(ctx, view, known.map(frame.nodeAt).filter(Boolean));
   }
+  // W11: anomaly ground the player knows, and the shimmer of fields not yet understood.
+  if (frame.anomalies) drawAnomalies(ctx, view, frame.anomalies);
   if (frame.poiAt && size >= POI_MIN_SIZE) {
     drawPois(ctx, view, known.map(frame.poiAt).filter(Boolean));
   }

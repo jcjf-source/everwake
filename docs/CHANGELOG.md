@@ -5,6 +5,15 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### W11: Anomalies and probing
+- **Anomaly fields:** two to four in each tier, 3–7 hexes each, of four kinds. **Drift** pushes you one or two hexes along its current. **Stillwater** keeps every enemy out, but each step inside adds 3 Wake. **Hollow Light** maps the land within 6 hexes and draws every enemy within 8. **Mirefog** hides you from enemies (even the Hound), but every 2 steps in it cost 1 health. From Surging every field grows by one ring.
+- **A shimmer** marks a field you haven't understood yet, once its heart is seen or sighted (from 4 hexes). **Studying** a kind, at a field's heart or the first time its rule catches you, shows its fields' hexes for good, writes it in the journal, and makes routes go round them.
+- **Throw a stone:** select a hex within 3 and throw a stone at it (1 stone, a turn, no Wake) to test whether it is field ground.
+- **Each field's heart** has a scene of its own: the still pool that heals you, relics where the currents meet, caches in the light, and the richest relics in the fog.
+- **New relic:** the **Glass Moth** shows every field's exact hexes (catch: every leg of travel adds 1 Wake).
+- **Saves:** format 16 (anomaly knowledge). Older saves are refused, and the world's places change (anomaly hearts are new).
+- Tests: `tests/anomalies.test.js` (10 tests).
+
 ### W10: The Hound
 - **The Hound** comes for players who stay out too long. Once per expedition, when the Wake reaches Breaking (100), it appears at the edge of your sight and starts hunting. It moves every turn, never gives up and is stronger the deeper it is. It can't follow you onto sanctuary ground, but it waits outside.
 - **Killing it** is possible but costly. It drops a relic and sets the Wake back to 85, which buys a little time. The usual answer is to run for a waystone or the ward.

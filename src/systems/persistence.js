@@ -16,7 +16,8 @@
  *     battle:     battle.js serialize (the battle under way), or null
  *     scene:      systems/sites.js serializeScene (the site scene under way), or null
  *     progress:   { insight, upgrades, history: [report…], blueprints: [id], prepared: { card: n }, knownRelics: [id],
- *                   attuned: [hex] } (the waystones attuned, W09, format 15)
+ *                   attuned: [hex], studied: [kind], probed: [hex] } (the waystones attuned, W09, format 15;
+ *                   anomaly knowledge, W11, format 16)
  *     (battle, format 15: a waystone's hold, battle.js save version 5)
  *     log:        the capped game log
  *   }
@@ -44,6 +45,7 @@
  *
  * Simulation only (no DOM).
  */
+import { anomalyKnowledgeProblem } from './anomalies.js';
 import { createWorld } from '../world/world.js';
 import { normalizeSeed } from '../world/seed.js';
 import { hexEquals } from '../world/hex.js';
@@ -73,7 +75,7 @@ import { EVENTS } from '../data/events.js';
 import { relicsProblem, knownRelicsProblem } from './relics.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 
 /** The widest sight a player can have (base plus every Cartographer level). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer'));
@@ -83,6 +85,7 @@ const copyHex = (h) => ({ q: h.q, r: h.r });
 /** Generator versions that together make a world's baseline. */
 const worldVersions = (w) => ({
   terrain: w.generatorVersion, resources: w.resourceLayoutVersion, pois: w.poiLayoutVersion, enemies: w.enemyLayoutVersion,
+  anomalies: w.anomalyLayoutVersion, // W11
 });
 
 /** The save form of `game` (plain JSON data). */
@@ -197,6 +200,8 @@ function expeditionProblem(x, history) {
   // W10: the Hound.
   const hound = houndProblem(x.hound);
   if (hound) return hound;
+  // W11: steps in Mirefog towards the next lost health.
+  if (x.mireCarry !== undefined && !isInt(x.mireCarry, 0, 99)) return 'expedition Mirefog steps are out of range';
   const finished = x.status === 'ended' ? x.number : x.number - 1;
   if (history.length !== finished) return `expedition ${x.number} does not match ${history.length} reports`;
   return null;
@@ -265,6 +270,7 @@ function restore(data, radius, makeWorld) {
   const { progress, expedition } = data;
   const problem = progressProblem(progress)
     ?? attunedProblem(progress.attuned, world)
+    ?? anomalyKnowledgeProblem(progress, world)
     ?? playerProblem(data.player, world, POUCH.capacity + upgradeEffects(progress.upgrades).pouch)
     ?? expeditionProblem(expedition, progress.history)
     ?? logProblem(data.log);

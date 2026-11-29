@@ -21,6 +21,7 @@ import { seedToNumber } from './seed.js';
 import { placeResourceNodes, RESOURCE_LAYOUT_VERSION } from './resourceNodes.js';
 import { placePois, POI_LAYOUT_VERSION } from './poiPlacement.js';
 import { placeEnemies, ENEMY_LAYOUT_VERSION } from './enemyPlacement.js';
+import { placeAnomalies, ANOMALY_LAYOUT_VERSION } from './anomalyPlacement.js';
 
 const ORIGIN = hex(0, 0);
 
@@ -58,6 +59,20 @@ export function createWorld(seed, radius) {
   const enemySpawns = placeEnemies(seedNumber, {
     radius, has: grid.has, tileAt, isWalkable, poiAt: pois.poiAt, pois: pois.pois, sanctuary: sanctuary.hex,
   });
+  // W11: anomaly fields, placed last and clear of everything else; their hearts are places too.
+  const anomalies = placeAnomalies(seedNumber, {
+    radius, has: grid.has, tileAt, isWalkable, sanctuary: sanctuary.hex, pois: pois.pois, resourceAt: resources.nodeAt, enemySpawns,
+  });
+  const heartAt = new Map(anomalies.hearts.map((h) => [`${h.q},${h.r}`, Object.freeze(h)]));
+  const fieldAt = new Map();
+  for (const f of anomalies.fields) {
+    Object.freeze(f.heart);
+    for (const h of f.hexes) { Object.freeze(h); fieldAt.set(`${h.q},${h.r}`, f); }
+    Object.freeze(f.hexes);
+    Object.freeze(f);
+  }
+  const allPois = Object.freeze([...pois.pois, ...heartAt.values()].sort((a, b) => a.r - b.r || a.q - b.q));
+  const poiAt = (h) => pois.poiAt(h) ?? heartAt.get(`${h.q},${h.r}`) ?? null;
 
   return Object.freeze({
     seed,
@@ -78,10 +93,15 @@ export function createWorld(seed, radius) {
     /** Every generated resource node, in map row order. */
     resourceNodes: resources.nodes,
     poiLayoutVersion: POI_LAYOUT_VERSION,
-    /** The generated point of interest at a hex (baseline: never used), or null. */
-    poiAt: pois.poiAt,
+    /** The generated point of interest at a hex (baseline: never used), or null. W11: anomaly hearts too. */
+    poiAt,
     /** Every generated point of interest, in map row order. */
-    pois: pois.pois,
+    pois: allPois,
+    anomalyLayoutVersion: ANOMALY_LAYOUT_VERSION,
+    /** W11: the anomaly fields `{ id, kind, heart, hexes, dir }`, by tier then placement order. */
+    anomalies: Object.freeze(anomalies.fields),
+    /** W11: the anomaly field a hex belongs to (as placed; systems/anomalies.js adds Surging's growth), or null. */
+    anomalyFieldAt: (h) => fieldAt.get(`${h.q},${h.r}`) ?? null,
     enemyLayoutVersion: ENEMY_LAYOUT_VERSION,
     /** Where each enemy lives (baseline: live positions are game state, systems/enemies.js), row order. */
     enemySpawns,

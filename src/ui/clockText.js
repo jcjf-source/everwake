@@ -16,6 +16,7 @@ import { describePouchEvent } from './pouchText.js';
 import { describeCraftEvent } from './craftText.js';
 import { describeSceneEvent } from './eventText.js';
 import { describeRelicEvent } from './relicText.js';
+import { describeAnomalyEvent } from './anomalyText.js';
 
 /**
  * The expedition line: "Expedition 2 · turn 14" (W06: no days or day parts;
@@ -36,6 +37,8 @@ export function describeEvent(e) {
   if (scene !== null) return scene;
   const relic = describeRelicEvent(e);
   if (relic !== null) return relic;
+  const anomaly = describeAnomalyEvent(e); // W11
+  if (anomaly !== null) return anomaly;
   const battle = describeBattleEvent(e);
   if (battle !== null) return battle;
   const pouch = describePouchEvent(e);

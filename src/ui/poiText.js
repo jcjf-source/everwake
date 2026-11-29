@@ -3,6 +3,7 @@
  * outcomes, the contextual buttons, and journal entries. Pure; unit tested,
  * and mirrored by the browser check (tools/browser/check-world.mjs).
  */
+import { anomalyJournalText } from './anomalyText.js';
 import { POI_TYPES } from '../data/pois.js';
 import { describeBundle } from './itemText.js';
 import { hexDistance, hexToPixel } from '../world/hex.js';
@@ -16,7 +17,7 @@ const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 /** Short word for a type, used on buttons: "ruins", "camp", "chest", "shrine", "cave". */
-export const TYPE_WORDS = Object.freeze({ ruins: 'ruins', camp: 'camp', chest: 'chest', shrine: 'shrine', cave: 'cave', waystone: 'waystone' });
+export const TYPE_WORDS = Object.freeze({ ruins: 'ruins', camp: 'camp', chest: 'chest', shrine: 'shrine', cave: 'cave', waystone: 'waystone', anomaly: 'anomaly' });
 
 /** Nouns for counting uses left, by verb. */
 const USE_NOUNS = { Search: ['search', 'searches'], Open: ['opening', 'openings'], Read: ['reading', 'readings'] };
@@ -49,6 +50,7 @@ export const TYPE_HINTS = Object.freeze({
   shrine: 'A pale stone.',
   cave: 'A dark mouth in the rock.',
   waystone: 'A tall stone against the sky.', // W09
+  anomaly: 'A shimmer in the air.', // W11
 });
 
 /** A visited camp's hearth has gone cold. */
@@ -166,6 +168,7 @@ export const journalWhen = (turn) => `Turn ${turn}`;
 
 /** A journal entry's line (no bearing: the journal is read from anywhere). */
 export function journalText(e) {
+  if (e.type === 'anomalyStudied') return anomalyJournalText(e); // W11
   if (e.type === 'discovered') return `${e.sighted ? 'Sighted' : 'Discovered'} ${poiName(e.poi, e.name)} at ${coordText(e.at)}`;
   if (e.type === 'blueprintLearned') return `Learned to make ${cardPlural(e.blueprint)} at ${poiName(e.poi, e.name)}, ${coordText(e.at)}`;
   return describeInteracted(e);
