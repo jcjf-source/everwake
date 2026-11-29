@@ -5,6 +5,18 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Champions, and three more affixes
+Above the elites there are now **champions**: a handful in each world (five to ten in the three worlds counted), none in the Inner Wilds. A champion has 1.8 times its usual health and **two** affixes, and the technique offered for beating one is **epic or better**.
+- **Seeing one:** two gold rings and a crown on the map; tapping it gives "Champion Bear (Enraged, Warded)" and what each affix does. In a fight it is "Champion Bear", on a brighter plate with both affixes as tags.
+- **Wakeful:** it can't be put to sleep or Staggered. No stalling it.
+- **Hushed:** while it stands, your loud cards are twice as loud. A deck of spells pays for the fight on the map.
+- **Rallying:** two more of its kind join the fight as it begins, already at half health. Only creatures that run in company rally (wolves, skeletons, adders, crows); a boar, a bear, a wisp or a husk never does. Flee and come back, and the same company is still there: no more come.
+- **Vengeful answers at half strength** (it was its attack less 4), so the answer no longer outgrows what a big creature's own blows do.
+- **Enraged stops at +5.** Without a limit, an enraged champion bear could not be beaten at all.
+- **Plate tags are shorter** ("Enraged +1", "Vengeful ↩3"), so two fit; the whole sentence is in the enemy's label for screen readers.
+- Saves from before this change are refused (save format 26).
+- **Measured, not played:** against a deck built for it (spells, reach, a few rares) the battle lab's bots beat most champions every time, and a warded, wakeful bear nine times in ten. An **enraged, vengeful champion bear** is still beaten only 13% to 40% of the time: it is the hardest thing in the world short of the Hound, and may be too hard. The bots never use healing items and see one turn ahead. Hushed changes nothing a bot can see (its cost is the Wake).
+
 ### Elite enemies (first pass)
 Some enemies are now **elites**: the same creature with half as much health again, one **affix** that changes what the fight asks of you, and a better reward.
 - **Which ones:** about one placed enemy in five, a little more further out, and none within 12 hexes of the sanctuary. It is fixed by the world: the same wolf is an elite every expedition. The Wake's extra spawns, a scene's enemies and the Hound are never elite.

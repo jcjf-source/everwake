@@ -4,7 +4,7 @@
  * tested, and mirrored by the browser check (tools/browser/check-world.mjs).
  */
 import { ENEMY_TYPES } from '../data/enemies.js';
-import { affixDef } from '../data/elites.js';
+import { affixDef, rankOf } from '../data/elites.js';
 import { coordText } from './hud.js';
 import { bearing } from './poiText.js';
 
@@ -19,11 +19,30 @@ export const INTENT_TEXT = Object.freeze({
   return: 'heading back',
 });
 
-/** "Wolf · health 8/8 · hunting you"; an elite (data/elites.js) goes by its affix: "Enraged Wolf (elite) · …". */
+/** The rank of an enemy carrying `affixes`, for how it is drawn: 'elite', 'champion' or null (data/elites.js). */
+export const rankId = (affixes) => rankOf(affixes)?.id ?? null;
+
+/** An enemy's name on the map by its affixes (data/elites.js): "Wolf", "Enraged Wolf (elite)", "Champion Wolf (Enraged, Warded)". */
+export function rankedName(type, affixes) {
+  const name = ENEMY_TYPES[type].name;
+  const rank = rankOf(affixes);
+  if (!rank) return name;
+  const names = affixes.map((a) => affixDef(a)?.name ?? a);
+  return rank.id === 'champion' ? `Champion ${name} (${names.join(', ')})` : `${names[0]} ${name} (elite)`;
+}
+
+/** What an elite's or a champion's affixes do, and what beating it earns; '' for a plain enemy. */
+export function describeRank(affixes) {
+  const rank = rankOf(affixes);
+  if (!rank) return '';
+  const what = affixes.map((a) => `${affixDef(a).name}: ${affixDef(a).about}`).join(' ');
+  return `${what} Beating it earns ${/^[aeiou]/.test(rank.reward) ? 'an' : 'a'} ${rank.reward} technique or better.`;
+}
+
+/** "Wolf · health 8/8 · hunting you"; an elite or a champion goes by its name: "Enraged Wolf (elite) · …". */
 export function describeEnemy(enemy, intent) {
   const def = ENEMY_TYPES[enemy.type];
-  const affix = affixDef(enemy.elite);
-  return `${affix ? `${affix.name} ${def.name} (elite)` : def.name} · health ${enemy.health}/${enemy.maxHealth ?? def.health} · ${INTENT_TEXT[intent]}`;
+  return `${rankedName(enemy.type, enemy.elite)} · health ${enemy.health}/${enemy.maxHealth ?? def.health} · ${INTENT_TEXT[intent]}`;
 }
 
 /** Suffix for a readout about a hex with a visible enemy: "" or " · <enemy>". */
@@ -31,7 +50,7 @@ export const enemyNote = (enemy, intent) => (enemy ? ` · ${describeEnemy(enemy,
 
 /** Readout for tapping a hex with a visible enemy (no turn passes). */
 export const describeEnemyHex = (label, enemy, intent) =>
-  `${label} · ${describeEnemy(enemy, intent)} · ${ENEMY_TYPES[enemy.type].behaviour}${affixDef(enemy.elite) ? ` · ${affixDef(enemy.elite).name}: ${affixDef(enemy.elite).about} Beating it earns a rarer technique.` : ''}`;
+  `${label} · ${describeEnemy(enemy, intent)} · ${ENEMY_TYPES[enemy.type].behaviour}${rankOf(enemy.elite) ? ` · ${describeRank(enemy.elite)}` : ''}`;
 
 /** "the wolf" */
 const the = (type) => `the ${lower(ENEMY_TYPES[type].name)}`;
@@ -41,8 +60,11 @@ const The = (type) => `The ${lower(ENEMY_TYPES[type].name)}`;
 export function describeEnemyEvent(e) {
   switch (e.type) {
     case 'enemyDetected':
-      if (affixDef(e.elite)) return `${/^[aeiou]/i.test(affixDef(e.elite).name) ? 'An' : 'A'} ${lower(affixDef(e.elite).name)} ${lower(ENEMY_TYPES[e.enemy].name)}, an elite, has noticed you · ${bearing(e.from, e.at)}`;
+      if (rankOf(e.elite)?.id === 'champion') return `A champion ${lower(ENEMY_TYPES[e.enemy].name)} has noticed you · ${bearing(e.from, e.at)}`;
+      if (rankOf(e.elite)) return `${/^[aeiou]/i.test(affixDef(e.elite[0]).name) ? 'An' : 'A'} ${lower(affixDef(e.elite[0]).name)} ${lower(ENEMY_TYPES[e.enemy].name)}, an elite, has noticed you · ${bearing(e.from, e.at)}`;
       return `${/^[aeiou]/i.test(ENEMY_TYPES[e.enemy].name) ? 'An' : 'A'} ${lower(ENEMY_TYPES[e.enemy].name)} has noticed you · ${bearing(e.from, e.at)}`;
+    case 'enemySpawned':
+      return e.rally !== undefined ? `Another ${lower(ENEMY_TYPES[e.enemy].name)} comes at its call` : String(e.type);
     case 'enemyEngaged':
       return e.charge ? `${The(e.enemy)} charges you` : `${The(e.enemy)} attacks`;
     case 'enemyDisengaged':

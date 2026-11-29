@@ -29,7 +29,7 @@
 import { createBattle, restoreBattle, BATTLE_ENERGY, BATTLE_HAND } from '../../src/systems/battle.js';
 import { battleCardDef } from '../../src/data/battleCards.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
-import { eliteHealth } from '../../src/data/elites.js';
+import { rankedHealth } from '../../src/data/elites.js';
 import { TIERS } from '../../src/data/expeditionTuning.js';
 
 const MAX_ACTIONS = 400;
@@ -50,7 +50,9 @@ export const STYLES = Object.freeze({
 
 /**
  * A battle of `player` ({ health, attack, defense, cards }) against `foes` in distance tier `tier`.
- * A foe is an enemy type id, or an elite as `type!affix` ("wolf!enraged", data/elites.js).
+ * A foe is an enemy type id, an elite as `type!affix` ("wolf!enraged") or a champion as `type!affix!affix`
+ * (data/elites.js). A rallying one's company is not added here: list it among the foes, each as
+ * `type:half` (it comes at half health).
  */
 export function start(player, tier, foes, seed) {
   const t = TIERS.find((x) => x.id === tier);
@@ -58,9 +60,10 @@ export function start(player, tier, foes, seed) {
     seedNumber: seed, origin: { q: seed % 97, r: (seed * 7) % 89 },
     player: { health: player.health, maxHealth: player.health, attack: player.attack, defense: player.defense, cards: { ...player.cards }, honed: [...(player.honed ?? [])] },
     enemies: foes.map((foe, i) => {
-      const [type, affix = null] = foe.split('!');
-      const health = ENEMY_TYPES[type].health + t.health;
-      return { id: i + 1, type, affix, home: { q: i, r: seed % 13 }, maxHealth: affix ? eliteHealth(health) : health, attack: ENEMY_TYPES[type].attack + t.damage };
+      const [name, ...affixes] = foe.split('!');
+      const [type, hurt] = name.split(':');
+      const maxHealth = rankedHealth(ENEMY_TYPES[type].health + t.health, affixes);
+      return { id: i + 1, type, affixes, home: { q: i, r: seed % 13 }, maxHealth, health: hurt === 'half' ? Math.ceil(maxHealth / 2) : maxHealth, attack: ENEMY_TYPES[type].attack + t.damage };
     }),
   });
 }

@@ -63,8 +63,8 @@ export const PATH_LIMIT = 400;
 /**
  * @typedef {{ q: number, r: number }} Hex
  * @typedef {'idle' | 'hunting' | 'returning'} EnemyMode
- * @typedef {{ id: number, type: string, home: Hex, position: Hex, health: number, mode: EnemyMode, elite?: string }} Enemy
- *   (`elite`: its affix, if the world made it an elite: systems/bands.js eliteOf; never saved, always derived)
+ * @typedef {{ id: number, type: string, home: Hex, position: Hex, health: number, mode: EnemyMode, elite?: string[] }} Enemy
+ *   (`elite`: its affixes, if the world made it an elite (one) or a champion (two): systems/bands.js eliteOf; never saved, always derived)
  * @typedef {'idle' | 'approach' | 'charge' | 'attack' | 'return'} EnemyIntent
  */
 
@@ -414,7 +414,7 @@ function actEnemy(game, enemy, { turn }) {
 
   if (detected) {
     const p = game.player.position;
-    events.unshift({ type: 'enemyDetected', id: enemy.id, enemy: enemy.type, at: where(), from: { q: p.q, r: p.r }, ...(enemy.elite ? { elite: enemy.elite } : {}) });
+    events.unshift({ type: 'enemyDetected', id: enemy.id, enemy: enemy.type, at: where(), from: { q: p.q, r: p.r }, ...(enemy.elite ? { elite: [...enemy.elite] } : {}) });
   }
   return { events, interrupt, engaged };
 }

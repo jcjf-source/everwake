@@ -82,6 +82,8 @@ import { addItems, removeItem } from './inventory.js';
 import { applyBattleCharges, findCard } from './pouch.js';
 import { continueScene, offerSpoils } from './sites.js';
 import { BATTLE_RULE_DEFAULTS } from '../data/relics.js';
+import { AFFIXES, rewardOf } from '../data/elites.js';
+import { RARITIES } from '../data/battleCards.js';
 import { relicRule, noteRule } from './relics.js';
 import { freeNeighbour, addTransient } from './spawns.js';
 import { hashInts } from '../core/rng.js';
@@ -143,6 +145,19 @@ export function startBattle(game, engaged) {
       joined = [...engaged, extra];
     }
   }
+  // A rallying elite's company (data/elites.js): more of its kind beside it, unless they are already there.
+  for (const leader of joined.filter((e) => e.elite?.includes('rallying'))) {
+    const { pack } = AFFIXES.rallying;
+    const there = game.enemies.list.filter((x) => x.transient && x.health > 0 && x.type === leader.type && hexDistance(x.position, leader.position) <= BATTLE_JOIN_RANGE).length;
+    for (let i = there; i < pack; i++) {
+      const h = freeNeighbour(game, leader.position, hashInts(seedOf(game), leader.id, i, game.clock.turn));
+      if (!h) break;
+      const extra = addTransient(game, leader.type, h, 'hunting');
+      extra.health = Math.max(1, Math.ceil(extra.maxHealth * AFFIXES.rallying.health));
+      before.push({ type: 'enemySpawned', id: extra.id, enemy: extra.type, at: copy(h), transient: true, pair: false, rally: leader.id });
+      joined = [...joined, extra];
+    }
+  }
   const foes = battleEnemiesFor(game, joined);
   for (const e of foes) e.mode = 'hunting';
   const at = copy(game.player.position);
@@ -153,7 +168,7 @@ export function startBattle(game, engaged) {
     player: battlePlayerFrom(game.player),
     enemies: foes.map((e) => ({
       id: e.id, type: e.type, health: e.health, home: copy(e.home),
-      maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), charge: chargeOf(game, e), affix: e.elite ?? null,
+      maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), charge: chargeOf(game, e), affixes: [...(e.elite ?? [])],
     })),
     rules,
   });
@@ -241,8 +256,9 @@ export function endBattle(game, turnEvents = []) {
   const hold = b.hold();
   const waiting = b.reserve();
   const noise = b.noise();
-  // An elite that fell (data/elites.js): the technique offered for the fight is a better one.
-  const elite = b.enemies().some((e) => e.affix && e.health <= 0);
+  // An elite or a champion that fell (data/elites.js): the technique offered for the fight is a better one, the best any of them earns.
+  const reward = b.enemies().filter((e) => e.health <= 0).map((e) => rewardOf(e.affixes))
+    .reduce((best, r) => (r && RARITIES.indexOf(r) > RARITIES.indexOf(best) ? r : best), null);
   game.battle = null;
   // G14: charges spent in this battle, per card (the pouch still holds what it had when the battle began).
   const chargesUsed = {};
@@ -301,8 +317,8 @@ export function endBattle(game, turnEvents = []) {
   // W03: a battle a site's scene started; won, the scene goes on (systems/sites.js).
   // A fight won offers a technique (systems/deck.js): in the scene that started it, or in a scene of its own.
   // (Not after a hold: the stone carries you home, and the run deck ends with the expedition.)
-  if (game.scene) events.push(...continueScene(game, outcome, { elite }));
-  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game, { elite }));
+  if (game.scene) events.push(...continueScene(game, outcome, { reward }));
+  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game, { reward }));
   // W09: a hold lived through opens the waystone; otherwise those still waiting never come.
   if (hold) {
     dismissReserve(game, waiting);
@@ -353,7 +369,7 @@ export function battleFitProblem(battle, game) {
     const foe = game.enemies.list.find((x) => x.id === e.id);
     if (!foe || foe.type !== e.type || foe.health <= 0) return `battle enemy ${e.id} is not alive in this world`;
     if (!hexEquals(foe.home, e.home)) return `battle enemy ${e.id} has the wrong home`;
-    if ((e.maxHealth !== foe.maxHealth || e.attack !== enemyAttackOf(game, foe) || e.charge !== chargeOf(game, foe) || (e.affix ?? null) !== (foe.elite ?? null))) {
+    if ((e.maxHealth !== foe.maxHealth || e.attack !== enemyAttackOf(game, foe) || e.charge !== chargeOf(game, foe) || JSON.stringify(e.affixes ?? []) !== JSON.stringify(foe.elite ?? []))) {
       return `battle enemy ${e.id} has the wrong strength`;
     }
   }

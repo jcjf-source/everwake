@@ -92,7 +92,7 @@ export function battleFx(events) {
       case 'battleMend': float('player', 'Bleeding stopped', 'heal', t); sound('heal'); break;
       case 'battleLater': float('player', 'Next turn', 'status', t); sound('status'); break;
       case 'battleBurst': flash(e.id); float(e.id, `−${e.damage}`, 'damage'); sound(e.damage >= HEAVY ? 'heavy' : 'strike'); break;
-      case 'battleResisted': float(e.id, 'Won’t sleep', 'miss'); break;
+      case 'battleResisted': float(e.id, e.status === 'staggered' ? 'Unshaken' : 'Won’t sleep', 'miss'); break;
       case 'battleBurn':
         if (!enemyPhase) beat();
         float(e.id, `−${e.damage}`, 'damage', t);

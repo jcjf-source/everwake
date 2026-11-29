@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexEquals, hexKey, hexNeighbors } from '../src/world/hex.js';
 import { tierDefOf } from '../src/world/tiers.js';
-import { eliteHealth } from '../src/data/elites.js';
+import { rankedHealth } from '../src/data/elites.js';
 import { WORLD } from '../src/data/expeditionTuning.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS, validateEnemyType } from '../src/data/enemies.js';
 import { TERRAIN } from '../src/data/terrain.js';
@@ -154,7 +154,7 @@ test('a new game puts every enemy at home, unaware, at full health', () => {
     assert.ok(hexEquals(e.position, s) && hexEquals(e.home, s));
     assert.equal(e.mode, 'idle');
     const base = ENEMY_TYPES[e.type].health + tierDefOf(w, s).health;
-    assert.equal(e.health, e.elite ? eliteHealth(base) : base, 'full health for its home tier (G10), an elite\'s share more');
+    assert.equal(e.health, rankedHealth(base, e.elite), 'full health for its home tier (G10), an elite\'s share more');
     assert.equal(e.maxHealth, e.health);
     assert.equal(game.enemies.at(s), e);
   }

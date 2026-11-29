@@ -45,6 +45,15 @@ const GEARED = Object.freeze({
   cards: { slash: 4, lunge: 1, cleave: 1, brace: 4, holdFast: 1, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1, hamstring: 1, twistBlade: 1 },
 });
 
+/** Deep Frontier: a deck someone has built, with spells, reach and a few rares, some of it honed. */
+const BUILT = Object.freeze({
+  name: 'built', health: 36, attack: 5, defense: 2, honed: ['slash', 'brace', 'cinder'],
+  cards: {
+    slash: 4, lunge: 1, cleave: 1, brace: 4, holdFast: 1, sidestep: 1,
+    rend: 1, findGap: 1, cinder: 2, stoneSign: 1, longReach: 1, guardBreak: 1, hollowLight: 1, siphon: 1, setTheEdge: 1, plantFeet: 1,
+  },
+});
+
 const MATCHUPS = [
   [STARTER, 'inner', ['wolf']],
   [STARTER, 'inner', ['boar']],
@@ -66,6 +75,19 @@ const MATCHUPS = [
   [GEARED, 'mid', ['bear!enraged']],
   [GEARED, 'mid', ['husk!warded']],
   [GEARED, 'mid', ['wolf!vengeful', 'wolf']],
+  [GEARED, 'mid', ['skeleton!wakeful']],
+  [GEARED, 'mid', ['wolf!rallying', 'wolf:half', 'wolf:half']],
+  [GEARED, 'mid', ['skeleton!rallying', 'skeleton:half', 'skeleton:half']],
+  // Champions: twice the health and two affixes.
+  [GEARED, 'mid', ['wolf!enraged!warded']],
+  [GEARED, 'mid', ['skeleton!vengeful!wakeful']],
+  [GEARED, 'mid', ['bear!enraged!vengeful']],
+  [GEARED, 'mid', ['adder!hushed!rallying', 'adder:half', 'adder:half']],
+  // …and against a deck built for them: a few rares, spells for what answers, a blow with reach.
+  [BUILT, 'deep', ['skeleton!vengeful!wakeful']],
+  [BUILT, 'deep', ['bear!enraged!vengeful']],
+  [BUILT, 'deep', ['bear!warded!wakeful']],
+  [BUILT, 'deep', ['wolf!enraged!rallying', 'wolf:half', 'wolf:half']],
 ];
 
 function main() {

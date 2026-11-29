@@ -101,7 +101,6 @@ import { drawEvent, resolveOption, eventContextOf, missingFor } from './events.j
 import { hashInts } from '../core/rng.js';
 import { hexDistance } from '../world/hex.js';
 import { tierOf, tierIndexOf, TIER_IDS } from '../world/tiers.js';
-import { ELITE } from '../data/elites.js';
 import { isGated } from './tools.js';
 import { addItems, removeItem } from './inventory.js';
 import { drawPick, takeChoice, choiceKind } from './rewards.js';
@@ -284,12 +283,12 @@ export function openLeadScene(game, lead, id, at) {
 /**
  * The technique pick a fight won at `at` offers, drawn now (seeded by the
  * place and the turn): `{ pool: 'technique', choices }`, or null when
- * there is nothing to offer. `elite`: an elite fell in it, so one of the
- * techniques is rare or better (data/elites.js ELITE.reward).
+ * there is nothing to offer. `reward`: an elite or a champion fell in it,
+ * so one of the techniques is of that rarity or better (data/elites.js).
  */
-function spoilsPick(game, at, elite = false) {
+function spoilsPick(game, at, reward = null) {
   const key = hashInts(seedOf(game), at.q, at.r, 0x5901 + game.clock.turn) >>> 0;
-  const choices = drawPick(game, 'technique', tierOf(game.world, at), (n) => hashInts(key, n, 0, 7), elite ? { minRarity: ELITE.reward } : {});
+  const choices = drawPick(game, 'technique', tierOf(game.world, at), (n) => hashInts(key, n, 0, 7), reward ? { minRarity: reward } : {});
   return choices.length ? { key, pick: { pool: 'technique', choices } } : null;
 }
 
@@ -298,13 +297,13 @@ function spoilsPick(game, at, elite = false) {
  * spoils scene where the player stands. Returns `spoilsOffered { at }`, or
  * nothing when there is nothing to offer.
  */
-export function offerSpoils(game, { elite = false } = {}) {
+export function offerSpoils(game, { reward = null } = {}) {
   if (game.scene) return [];
   const at = copy(game.player.position);
-  const drawn = spoilsPick(game, at, elite);
+  const drawn = spoilsPick(game, at, reward);
   if (!drawn) return [];
   game.scene = { at, spoils: true, key: drawn.key, id: null, step: 0, stage: 'pick', after: null, pick: drawn.pick };
-  return [{ type: 'spoilsOffered', at: copy(at), ...(elite ? { elite: true } : {}) }];
+  return [{ type: 'spoilsOffered', at: copy(at), ...(reward ? { elite: true, reward } : {}) }];
 }
 
 /** The event in front of the player, or null (none, or a battle the scene started is under way, or a pick is up). */
@@ -432,7 +431,7 @@ export function chooseOption(game, option) {
  * theirs); fled or lost, the scene ends (`eventAbandoned { at, poi, name,
  * event, outcome }`).
  */
-export function continueScene(game, outcome, { elite = false } = {}) {
+export function continueScene(game, outcome, { reward = null } = {}) {
   const s = game.scene;
   if (!s || s.stage !== 'battle') return [];
   const { option, outcome: picked, from } = s.after;
@@ -442,11 +441,11 @@ export function continueScene(game, outcome, { elite = false } = {}) {
     return [{ type: 'eventAbandoned', ...place, event: s.id, outcome }];
   }
   // The spoils first: the pick waits with `after` still naming the battle, and pickReward goes on from there.
-  const drawn = spoilsPick(game, s.at, elite);
+  const drawn = spoilsPick(game, s.at, reward);
   if (drawn) {
     s.stage = 'pick';
     s.pick = drawn.pick;
-    return [{ type: 'spoilsOffered', at: copy(s.at), ...(elite ? { elite: true } : {}) }];
+    return [{ type: 'spoilsOffered', at: copy(s.at), ...(reward ? { elite: true, reward } : {}) }];
   }
   s.stage = 'choose';
   s.after = null;

@@ -12,7 +12,7 @@
  * until an action is taken.
  */
 import { ENEMY_TYPES } from '../data/enemies.js';
-import { AFFIXES, affixDef } from '../data/elites.js';
+import { AFFIXES, affixDef, rankOf } from '../data/elites.js';
 import { ITEMS } from '../data/items.js';
 import { BASIC_STRIKE, battleCardDef, isTechnique } from '../data/battleCards.js';
 import { BATTLE_ENERGY, USE_COST } from '../systems/battle.js';
@@ -80,7 +80,7 @@ export function describeBattleEvent(e) {
     case 'battleLater': return `${cardName(e.card)}: set by for your next turn`;
     case 'battleKept': return '';
     case 'battleNoise': return '';
-    case 'battleResisted': return `${The(e.enemy)} will not sleep`;
+    case 'battleResisted': return e.status === 'staggered' ? `${The(e.enemy)} can’t be staggered` : `${The(e.enemy)} will not sleep`;
     case 'battleCardSpent': return `${cardName(e.card)} is spent`;
     case 'battleExhausted': return '';
     case 'battleBlock': return `${cardName(e.card)}: ${e.block} block (${e.total} now)`;
@@ -139,35 +139,51 @@ export function describeBattleRefused(reason) {
 
 // ---------------------------------------------------------------- the scene
 
-/** An enemy's name with its affix, if it is an elite (data/elites.js): "Enraged Wolf". */
-export const eliteName = (type, affix) => `${affixDef(affix) ? `${affixDef(affix).name} ` : ''}${ENEMY_TYPES[type]?.name ?? type}`;
+/**
+ * An enemy's name by its affixes (a list, or none; data/elites.js): an
+ * elite goes by its one affix ("Enraged Wolf"), a champion by its rank
+ * ("Champion Wolf": its two affixes are on its plate).
+ */
+export function eliteName(type, affixes) {
+  const name = ENEMY_TYPES[type]?.name ?? type;
+  const rank = rankOf(affixes);
+  if (!rank) return name;
+  return rank.id === 'champion' ? `Champion ${name}` : `${affixDef(affixes[0])?.name ?? 'Elite'} ${name}`;
+}
 
 /**
  * Enemy display names: "Wolf", or "Wolf 1", "Wolf 2" when there are several of a kind (by id).
- * An elite goes by its affix, and is not counted among the plain ones: "Enraged Wolf".
+ * An elite or a champion goes by its own name, and is not counted among the plain ones.
  */
 export function enemyNames(enemies) {
   const out = new Map();
-  const kind = (e) => `${e.affix ?? ''}:${e.type}`;
+  const kind = (e) => eliteName(e.type, e.affixes);
   for (const k of new Set(enemies.map(kind))) {
     const same = enemies.filter((e) => kind(e) === k).sort((x, y) => x.id - y.id);
-    same.forEach((e, i) => out.set(e.id, same.length > 1 ? `${eliteName(e.type, e.affix)} ${i + 1}` : eliteName(e.type, e.affix)));
+    same.forEach((e, i) => out.set(e.id, same.length > 1 ? `${k} ${i + 1}` : k));
   }
   return out;
 }
 
-/** What an elite's affix means now, for its plate: "Enraged: +1 attack a turn". Null for a plain enemy. */
-export function affixTag(battle, e) {
-  switch (e.affix) {
-    case 'enraged': return `Enraged: +${AFFIXES.enraged.rage} attack a turn`;
-    case 'warded': return `Warded: +${AFFIXES.warded.block} block a turn`;
+/** One affix of enemy `e` as a plate tag, a word and a number at most (a plate is narrow): "Enraged +1", "Vengeful ↩3". */
+function affixTag(battle, e, affix) {
+  switch (affix) {
+    case 'enraged': return e.fury >= AFFIXES.enraged.most ? 'Enraged' : `Enraged +${AFFIXES.enraged.rage}`;
+    case 'warded': return `Warded +${AFFIXES.warded.block}`;
     case 'vengeful': {
       const d = e.intent?.kind === 'counter' ? null : battle.previewCounter(e.id);
-      return d ? `Vengeful: answers ${d.each}` : 'Vengeful';
+      return d ? `Vengeful ↩${d.each}` : 'Vengeful';
     }
-    default: return null;
+    case 'hushed': return `Hushed ×${AFFIXES.hushed.noise}`;
+    default: return affixDef(affix)?.name ?? String(affix);
   }
 }
+
+/** An elite's or a champion's affixes as plate tags, in order; none for a plain enemy. */
+export const affixTags = (battle, e) => (e.affixes ?? []).map((a) => affixTag(battle, e, a));
+
+/** The same affixes said in full, for the enemy's label: "Enraged: Its attack grows by 1 after each of its turns, up to 5 more." */
+export const affixNotes = (e) => (e.affixes ?? []).map((a) => `${affixDef(a)?.name ?? a}: ${affixDef(a)?.about ?? ''}`.trim());
 
 /**
  * "Turn 2 · Energy 2/3 · Health 18/24 · Block 3 · Deck 4 · Discard 2"; in
@@ -314,7 +330,7 @@ export function enemyTags(e) {
 
 /**
  * The living enemies as the scene lists and draws them, in line order:
- * `[{ id, type, name, affix, health, maxHealth, intent, intentText, brief, damage, counter, open, pose,
+ * `[{ id, type, name, affixes, rank, health, maxHealth, intent, intentText, brief, damage, counter, open, pose,
  * heavy, weight, progress, wait, tags, label }]` (`intent`: the step's kind; `brief`: it in a few
  * words; `damage`: an attack's, as text, with no block; `counter`: what a countering enemy sends
  * back at each card, as text; `open`: what blows on it gain while it is off balance; each null
@@ -331,8 +347,8 @@ export function battleEnemies(battle) {
     const d = battle.previewIntent(e.id);
     const back = battle.previewCounter(e.id);
     const open = e.intent?.kind === 'wait' ? e.intent.open ?? null : null;
-    const elite = affixTag(battle, e);
-    const tags = [...(elite ? [elite] : []), ...enemyTags(e)];
+    const own = enemyTags(e);
+    const tags = [...affixTags(battle, e), ...own];
     const heavy = !!d && d.total * 3 >= you.maxHealth;
     const wait = turnsToAttack(e);
     const length = ENEMY_TYPES[e.type].pattern.length;
@@ -340,10 +356,10 @@ export function battleEnemies(battle) {
       brief: briefIntent(battle, e), pose: poseOf(e.intent, heavy), heavy,
       weight: d ? Math.min(1, d.total / Math.max(1, you.health)) : 0,
       wait, progress: wait === null ? 0 : Math.max(0, Math.min(1, (length - wait) / Math.max(1, length - 1))),
-      id: e.id, type: e.type, name: names.get(e.id), affix: e.affix ?? null, health: e.health, maxHealth: e.maxHealth,
+      id: e.id, type: e.type, name: names.get(e.id), affixes: [...(e.affixes ?? [])], rank: rankOf(e.affixes)?.id ?? null, health: e.health, maxHealth: e.maxHealth,
       intent: e.intent?.kind ?? null, intentText: intent, damage: d ? damageText(d) : null,
       counter: back ? String(back.each) : null, open, tags,
-      label: [`${names.get(e.id)} · ${e.health}/${e.maxHealth}`, ...tags, intent].join(' · '),
+      label: [`${names.get(e.id)} · ${e.health}/${e.maxHealth}`, ...affixNotes(e), ...own, intent].join(' · '),
     };
   });
 }

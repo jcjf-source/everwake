@@ -24,7 +24,7 @@
  * Simulation only (no DOM).
  */
 import { ENEMY_TYPES } from '../data/enemies.js';
-import { AFFIX_IDS, ELITE, eliteHealth } from '../data/elites.js';
+import { AFFIXES, AFFIX_IDS, CHAMPION, ELITE, ELITE_FROM, rankedHealth } from '../data/elites.js';
 import { BAND_EFFECTS } from '../data/expeditionTuning.js';
 import { effectsOf } from '../data/upgrades.js';
 import { SIGHT_RADIUS } from '../world/mapMemory.js';
@@ -62,25 +62,33 @@ export function chargeOf(game, enemy) {
 const ELITE_SALT = 0x51ed270b;
 
 /**
- * The affix `enemy` carries if it is an elite (data/elites.js), or null.
- * Part of the world: a hash of the seed and its home, for enemies the
- * world placed (`{ type, home, transient? }`); never a transient enemy or
- * the Hound, and none within ELITE.from hexes of the sanctuary.
+ * The affixes `enemy` carries if it is an elite (one) or a champion (two;
+ * data/elites.js), or null for a plain enemy. Part of the world: a hash of
+ * the seed and its home, for enemies the world placed (`{ type, home,
+ * transient? }`); never a transient enemy or the Hound, and none within
+ * ELITE_FROM hexes of the sanctuary. A new list each call.
  */
 export function eliteOf(world, enemy) {
   if (!world?.sanctuary || enemy.transient || ENEMY_TYPES[enemy.type].hunter) return null;
   const { q, r } = enemy.home;
-  if (hexDistance(enemy.home, world.sanctuary) < ELITE.from) return null;
+  if (hexDistance(enemy.home, world.sanctuary) < ELITE_FROM) return null;
   const s = ((world.seedNumber ?? 0) ^ ELITE_SALT) >>> 0;
-  if ((hashInts(s, q, r, 1) >>> 0) / 0x100000000 >= ELITE.chance[tierIndexOf(world, enemy.home)]) return null;
-  return AFFIX_IDS[(hashInts(s, q, r, 2) >>> 0) % AFFIX_IDS.length];
+  const tier = tierIndexOf(world, enemy.home);
+  const unit = (n) => (hashInts(s, q, r, n) >>> 0) / 0x100000000;
+  const pick = (n, of) => (hashInts(s, q, r, n) >>> 0) % of;
+  // The affixes this kind of creature can carry: one that keeps to itself never rallies.
+  const ids = ENEMY_TYPES[enemy.type].health >= AFFIXES.rallying.lone ? AFFIX_IDS.filter((id) => id !== 'rallying') : AFFIX_IDS;
+  const count = ids.length;
+  if (unit(3) < CHAMPION.chance[tier]) {
+    const first = pick(4, count);
+    return [ids[first], ids[(first + 1 + pick(5, count - 1)) % count]];
+  }
+  if (unit(1) >= ELITE.chance[tier]) return null;
+  return [ids[pick(2, count)]];
 }
 
-/** `enemy`'s maximum health: its type's, plus its home tier's bonus (G10), and an elite's share more. Needs only the world. */
-export function enemyMaxHealth(world, enemy) {
-  const health = ENEMY_TYPES[enemy.type].health + tierDefOf(world, enemy.home).health;
-  return eliteOf(world, enemy) ? eliteHealth(health) : health;
-}
+/** `enemy`'s maximum health: its type's, plus its home tier's bonus (G10), times its rank's share for an elite or a champion. Needs only the world. */
+export const enemyMaxHealth = (world, enemy) => rankedHealth(ENEMY_TYPES[enemy.type].health + tierDefOf(world, enemy.home).health, eliteOf(world, enemy));
 
 /** Extra damage every enemy deals now (Surging and above). */
 export const bandDamage = (game) => (atBand(game, 'surging') ? BAND_EFFECTS.damage : 0);
