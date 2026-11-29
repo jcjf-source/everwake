@@ -423,6 +423,7 @@ Fights are battle scenes since G08 (see "Battle rules" and "Battle scene" below)
 - **With the score:** the score plays until a track's first `playing` event (`live`), then fades out and stops scheduling bars. A track that fails to load (`error`) turns the tracks off for the session and brings the score back. The mood (`setMood`) still only drives the score.
 - **Starting:** tracks start from `start()`, which runs in the first gesture or the music button's click. If the browser still refuses a `play()` (`NotAllowedError`), it is tried again on the next tap or key.
 - **Off and hidden:** the track bus fades with the score's; the current element is paused when the music is off or the page hidden, and goes on from there.
+- **Volume:** `setVolume(0..1)` (remembered as `everwake-volume`; full by default) scales the score and the tracks through `settle`, which is the one place their bus levels are set; the gain is the square of the slider. The slider is `#volume` in the view controls (`.hud-volume`: a range input turned on end, lying down in the two-column layout). Battle sounds take the same level (`createSfx({ level })`).
 - **Dev server:** `tools/serve.mjs` serves `.mp3` and answers byte ranges (`parseRange`), which Safari needs to play audio. GitHub Pages does both already.
 
 ### Tilted view (the default) and weather

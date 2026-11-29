@@ -20,10 +20,11 @@ export const SOUND_NAMES = Object.freeze([
 const MASTER = 0.5;
 
 /**
- * @param {{ isOn?: () => boolean, context?: AudioContext | null }} [opts]
+ * @param {{ isOn?: () => boolean, context?: AudioContext | null, level?: () => number }} [opts]
+ *   `level`: the gain to play at now, 0 to 1 (the volume slider's, shared with the music).
  *   `context`: an audio context to use instead of making one (tests).
  */
-export function createSfx({ isOn = () => true, context = null } = {}) {
+export function createSfx({ isOn = () => true, context = null, level = () => 1 } = {}) {
   let ctx = context;
   let out = null;
   let noiseBuf = null;
@@ -123,6 +124,7 @@ export function createSfx({ isOn = () => true, context = null } = {}) {
       if (!isOn() || !Object.hasOwn(SOUNDS, name)) return false;
       if (!out && !build()) return false;
       if (ctx.state === 'suspended') ctx.resume?.();
+      out.gain.value = MASTER * Math.max(0, Math.min(1, level()));
       SOUNDS[name](ctx.currentTime + Math.max(0, delayMs) / 1000 + 0.005);
       return true;
     },
