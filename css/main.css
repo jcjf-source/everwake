@@ -859,7 +859,8 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 /* The event panel (W02): a site's scene, its options (greyed with what they
    need when they can't be taken) and the outcome. One scroll, the dialog's. */
 .event-dialog { width: min(calc(100vw - 1.5rem), 42rem); overflow-y: auto; overscroll-behavior: contain; }
-.event-dialog[data-stage="pick"] { width: min(calc(100vw - 1.5rem), 56rem); }
+/* (`taken`: the moment after a tile is pressed. The panel must keep the pick's shape through it.) */
+.event-dialog[data-stage="pick"], .event-dialog[data-stage="taken"] { width: min(calc(100vw - 1.5rem), 56rem); }
 .event-dialog h2 { font-size: 2.1rem; }
 .event-dialog__text {
   margin: 0 0 1.3rem;
@@ -1076,12 +1077,14 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   background: linear-gradient(to bottom, transparent, rgba(12, 18, 16, 0.85));
   pointer-events: none;
 }
+.event-word { display: inline-block; }
+.event-banner::after { z-index: 2; }
 .event-banner__kicker {
   position: absolute;
   left: 1.5rem;
   right: 1.5rem;
   bottom: 0.7rem;
-  z-index: 1;
+  z-index: 3;
   margin: 0;
   font-size: 0.86rem;
   font-weight: 700;
@@ -1155,7 +1158,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .event-option.is-passed { opacity: 0.3; }
 .event-dialog[data-stage="taken"] .event-option { pointer-events: none; }
 /* A pick needs the room for its tiles: a shorter picture. */
-.event-dialog[data-stage="pick"] .event-banner { height: clamp(5.5rem, 13vh, 8rem); }
+.event-dialog[data-stage="pick"] .event-banner, .event-dialog[data-stage="taken"] .event-banner { height: clamp(5.5rem, 13vh, 8rem); }
 .event-option--skip .event-option__body { flex: none; }
 /* Tiles turn a little as they are dealt (css/motion.css): that must never start a sideways scroll. */
 .event-dialog { overflow-x: hidden; }

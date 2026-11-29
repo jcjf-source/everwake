@@ -5,6 +5,12 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### A scene arrives
+- **The picture first.** When a scene opens, the place's picture fills the panel for a moment, then draws up to its place at the top.
+- **Then the title, then the words.** The place's name and the scene's title show, and the scene's text comes in word by word at a reading pace, with a breath at each comma and full stop. The options arrive when the text is done.
+- **Skip it any time:** a tap, a click or any key goes straight to the options, and chooses nothing.
+- A scene that follows another in the same panel (going further in) starts at its title. Picks and outcomes are as before. With reduced motion a scene is simply there.
+
 ### Scenes with a face
 - **Every scene has a picture.** At the head of the panel, the place you are at is painted as a dusk landscape: broken columns for ruins, a tent and its fire for a camp, a cave mouth, a chest on a rock, a shrine's stele with its rune alight, a waystone, an anomaly's crystals, a cairn by the road, a blade in the ground after a fight. The ridges behind it are the terrain's (trees, mountains, open water), and each place always looks the same.
 - **The sky is the Wake's:** green dusk and stars while the land is Quiet, amber as it grows Restless, red at Breaking.
