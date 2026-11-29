@@ -5,6 +5,15 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Card feel
+- **Drag a card to play it.** Onto an enemy when there are several, or just out of the hand when there is only one thing it can do. Tapping still works, and so do the keyboard buttons.
+- **Damage preview.** While a card is aimed or dragged, each enemy it could strike shows what it would take, with a mark when the blow would fell it.
+- **Cards lift** when you hover, focus or aim them.
+- **Floating numbers and a hit pause.** Damage, block, heals and statuses rise from whoever they land on. Your own blow holds for a moment first (longer for a heavy one). The enemies' acts play out one after another instead of all at once, and the scene stays for the last blow before a battle closes.
+- **Sounds,** synthesised like the music: a different one for a strike, a heavy strike, a blow turned, block, a dodge, a heal, a status, energy, a draw, being hit, a roar, an enemy falling, and the end of a fight. The music button now switches both.
+- **Frames:** techniques have a green edge; charged cards a gold double line with their uses as pips.
+- With reduced motion set, nothing moves or waits; sounds still play if they are on.
+
 ### Mystery and pace: the wardens' script, going deeper, the camp
 - **The wardens' script.** Nine marks: three for the rings of the land and six words. Some shrines carry an inscription you can copy into your journal; the journal shows it as marks and reads whatever you have since learned. Marks are learned for good at primer stones, from a translator's notes, behind a warden door and by the campfire.
 - **Warden doors** in some ruins and caves show one mark and ask for three words. Four are offered. The right ones open it; wrong ones cost Wake and health and shut it until your next expedition. The answer is written somewhere else, in marks.

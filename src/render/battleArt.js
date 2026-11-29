@@ -1,15 +1,19 @@
 /**
- * The battle scene's picture (G08; no arena since the combat rework): you
- * on the left and the living enemies in a line on the right, on a strip of
- * the ground the fight is on, drawn with the same hex and terrain renderer
- * as the world map (gridRenderer.js drawGrid). Where anyone stands means
- * nothing in the rules (systems/battle.js): the line is only a picture, and
- * a way to tap an enemy.
+ * The battle scene's picture: you on the left and the enemies in a line on
+ * the right, on a strip of the ground the fight is on, drawn with the same
+ * hex and terrain renderer as the world map (gridRenderer.js drawGrid).
+ * Where anyone stands means nothing in the rules (systems/battle.js): the
+ * line is only a picture, and a way to point at an enemy.
  *
- * Over the line, each enemy's intent: a badge with the damage of an attack
- * ("2×3" for three hits), a small shield for a guard or a ward, an amber
- * mark for a wait or a roar; and a gold rim on the enemies the current
- * choice offers.
+ * Over the line:
+ *  - each enemy's intent: a badge with the damage of an attack ("2×3" for
+ *    three hits), a small shield for a guard or a ward, an amber mark for
+ *    a wait or a roar;
+ *  - a gold rim on the enemies the current choice offers, and under each
+ *    what the card in hand would do to it (`previews`: "−4"), brighter on
+ *    the one pointed at (`aim`);
+ *  - what just happened (`fx`, ui/battleFx.js visualsAt): numbers that
+ *    rise and fade, and a figure lit for a moment when it is struck.
  * Reads state only.
  */
 import { hexCorners, hexEquals, hexKey } from '../world/hex.js';
@@ -25,12 +29,12 @@ const RING = Object.freeze({ attack: 'attack', wait: 'approach', guard: 'defend'
 /** Where the player stands in the picture. */
 export const LINEUP_PLAYER = Object.freeze({ q: 0, r: 0 });
 
-/** Where the `i`th living enemy stands in the picture (a gap of one hex from the player). */
+/** Where the enemy in slot `i` stands in the picture (a gap of one hex from the player). */
 export const lineupHex = (i) => ({ q: 2 + i, r: 0 });
 
 /**
- * The picture's hexes for `count` living enemies: the row everyone stands
- * on, and a row of ground above and below it.
+ * The picture's hexes for `count` slots: the row everyone stands on, and a
+ * row of ground above and below it.
  */
 export function lineupTiles(count) {
   const last = 2 + Math.max(1, count); // one spare hex past the last enemy
@@ -44,8 +48,13 @@ export function lineupTiles(count) {
 /** The view that fits the picture's `tiles` into a width × height canvas. */
 export const lineupView = (tiles, width, height) => fitView(tiles, width, height, { margin: 10, maxSize: LINEUP_MAX_HEX });
 
-/** The index of the living enemy drawn at hex `h`, or -1. */
+/** The slot drawn at hex `h` (of `count` slots), or -1. */
 export const lineupIndexAt = (h, count) => (h && h.r === 0 && h.q >= 2 && h.q < 2 + count ? h.q - 2 : -1);
+
+/** What a floating number is coloured, by tone. */
+const TONES = Object.freeze({
+  damage: 'rgb(244,120,104)', block: 'rgb(156,196,228)', heal: 'rgb(156,214,150)', status: 'rgb(232,200,128)', miss: 'rgb(214,214,206)',
+});
 
 function tracePoly(ctx, c, r) {
   const pts = hexCorners(c.x, c.y, r);
@@ -90,20 +99,48 @@ function drawShield(ctx, c, s) {
   ctx.stroke();
 }
 
+/** Outlined text centred at (x, y). */
+function drawLabel(ctx, text, x, y, px, fill, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = `700 ${Math.round(px)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(2.5, px * 0.22);
+  ctx.strokeStyle = 'rgba(10,14,12,0.9)';
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = fill;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
 /**
  * @param {CanvasRenderingContext2D} ctx
  * @param {{ width: number, height: number, view: object,
  *   tiles: Array<{ q: number, r: number }>, ground: object | null,
  *   enemies: Array<{ id: number, type: string, health: number, maxHealth: number, intent: string | null, damage?: string | null }>,
- *   targets: number[], hovered: { q: number, r: number } | null }} frame
+ *   slots?: Array<number | null>, targets: number[], hovered: { q: number, r: number } | null,
+ *   previews?: Array<{ id: number, text: string, kills?: boolean }>, aim?: number | null,
+ *   fx?: { floats: Array<{ who: number | 'player', text: string, tone: string, p: number, n: number }>,
+ *     flashes: Array<{ who: number | 'player', p: number }> } | null }} frame
  *   `ground`: the world tile the battle is fought on (every hex of the picture is drawn as it);
- *   `enemies`: the living enemies in line order; `targets`: the ids the current choice offers.
+ *   `enemies`: the living enemies; `slots`: which enemy id stands in each place (null: an empty
+ *   place), in line order when left out; `targets`: the ids the current choice offers.
  */
 export function drawBattle(ctx, frame) {
   const { width, height, view, tiles, ground } = frame;
   const keys = new Set(tiles.map(hexKey));
   const s = view.size;
-  const spots = frame.enemies.map((e, i) => ({ ...e, at: lineupHex(i) }));
+  const slots = frame.slots ?? frame.enemies.map((e) => e.id);
+  const slotOf = (id) => slots.indexOf(id);
+  const spots = frame.enemies.filter((e) => slotOf(e.id) >= 0).map((e) => ({ ...e, at: lineupHex(slotOf(e.id)) }));
+  /** Where a figure stands on screen: an enemy by id (even one that has fallen: its slot), or the player. */
+  const placeOf = (who) => {
+    if (who === 'player') return hexToScreen(view, LINEUP_PLAYER);
+    const i = slotOf(who);
+    return i >= 0 ? hexToScreen(view, lineupHex(i)) : null;
+  };
   const hovered = frame.hovered && spots.some((e) => hexEquals(e.at, frame.hovered)) ? frame.hovered : null;
   drawGrid(ctx, {
     width, height, view,
@@ -135,5 +172,44 @@ export function drawBattle(ctx, frame) {
     ctx.lineWidth = Math.max(2, s * 0.08);
     ctx.strokeStyle = 'rgba(232,200,128,0.95)';
     ctx.stroke();
+  }
+  // The one pointed at: a brighter rim.
+  const aimed = frame.aim === null || frame.aim === undefined ? null : spots.find((e) => e.id === frame.aim);
+  if (aimed) {
+    ctx.beginPath();
+    tracePoly(ctx, hexToScreen(view, aimed.at), s * 0.92);
+    ctx.lineWidth = Math.max(3, s * 0.12);
+    ctx.strokeStyle = 'rgb(250,226,160)';
+    ctx.stroke();
+  }
+  // What the card in hand would do to each.
+  for (const p of frame.previews ?? []) {
+    const c = placeOf(p.id);
+    if (!c) continue;
+    const on = aimed && aimed.id === p.id;
+    drawLabel(ctx, p.kills ? `${p.text} ✕` : p.text, c.x, c.y + s * 0.78, Math.max(11, s * (on ? 0.42 : 0.34)), p.kills ? 'rgb(250,226,160)' : 'rgb(240,232,214)', on || !aimed ? 1 : 0.7);
+  }
+
+  // What just happened: figures lit as they are struck, and numbers that rise and fade.
+  const fx = frame.fx;
+  if (!fx) return;
+  for (const f of fx.flashes) {
+    const c = placeOf(f.who);
+    if (!c) continue;
+    ctx.beginPath();
+    tracePoly(ctx, c, s * 0.86);
+    ctx.fillStyle = `rgba(255,244,226,${(0.55 * (1 - f.p)).toFixed(3)})`;
+    ctx.fill();
+  }
+  for (const f of fx.floats) {
+    const c = placeOf(f.who);
+    if (!c) continue;
+    // Rise quickly, then drift; fade over the last third. Later numbers on the same figure start a little lower and to the side.
+    const rise = 1 - (1 - f.p) ** 2;
+    const y = c.y - s * 0.35 - rise * s * 0.95 + f.n * s * 0.34;
+    const x = c.x - s * 0.18 + (f.n % 2 ? 1 : -1) * Math.ceil(f.n / 2) * s * 0.3; // a little left, clear of the intent badge
+    const alpha = f.p < 0.66 ? 1 : Math.max(0, 1 - (f.p - 0.66) / 0.34);
+    const pop = f.p < 0.12 ? 1 + (0.12 - f.p) * 3 : 1;
+    drawLabel(ctx, f.text, x, y, Math.max(14, s * 0.56) * pop, TONES[f.tone] ?? TONES.miss, alpha);
   }
 }

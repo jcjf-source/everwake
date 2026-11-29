@@ -273,7 +273,7 @@ async function answerScene() {
 }
 
 /** A battle: a hunting wolf beside the player opens the scene on load; a basic action takes a turn. */
-async function verifyBattle(name) {
+async function verifyBattle(name, mobile = false) {
   const g = createGame(world);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const wolf = g.enemies.list.find((e) => e.type === 'wolf' && hexNeighbors(e.position).some((x) => world.isWalkable(x) && !g.enemies.at(x) && !inSanctuaryWard(world, x)));
@@ -287,6 +287,36 @@ async function verifyBattle(name) {
   const fits = await ev(`(() => { const r = document.getElementById('battle-dialog').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5 && document.scrollingElement.scrollWidth <= innerWidth; })()`);
   check(fits, 'the battle scene fits the viewport');
   await shot(`${name}-battle`);
+  // Drag a card that strikes onto the wolf: over it the card is ready, and letting go plays it.
+  const card = await ev(`(() => { const b = [...document.querySelectorAll('#battle-hand .battle-card:not([disabled])')].find((x) => ['slash', 'lunge'].includes(x.dataset.card));
+    if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  if (card) {
+    const box = await ev(`(() => { const r = document.getElementById('battle-canvas').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; })()`);
+    const energy = () => ev(`Number((document.getElementById('battle-status').textContent.match(/Energy ([0-9]+)/) ?? [])[1])`);
+    // A finger on phones, the mouse elsewhere.
+    const press = (x, y) => (mobile ? s.touch('touchStart', [{ x, y }]) : mouse('mousePressed', x, y, { clickCount: 1 }));
+    const move = (x, y) => (mobile ? s.touch('touchMove', [{ x, y }]) : mouse('mouseMoved', x, y, { buttons: 1 }));
+    const release = (x, y) => (mobile ? s.touch('touchEnd', []) : mouse('mouseReleased', x, y, { clickCount: 1 }));
+    const had = await energy();
+    await press(card.x, card.y);
+    await move(card.x, card.y - 30);
+    let over = null;
+    for (let i = 1; i < 30 && over === null; i++) {
+      const x = box.left + (box.width * i) / 30;
+      await move(x, box.top + box.height / 2);
+      await frame();
+      if (await ev(`!!document.querySelector('.battle-ghost.is-ready')`)) over = x;
+    }
+    check(over !== null, 'a card dragged over the enemy is ready to play');
+    await shot(`${name}-battle-drag`);
+    await release(over ?? card.x, box.top + box.height / 2);
+    await frame();
+    check(over === null || (await energy()) === had - 1, `letting go plays it (energy ${had} to ${await energy()})`);
+    check(!(await ev(`!!document.querySelector('.battle-ghost')`)), 'the dragged card is put away');
+    await s.wait(140);
+    await shot(`${name}-battle-hit`);
+    await s.wait(900);
+  }
   const before = (await playerState()).turn;
   const kind = await ev(`[...document.querySelectorAll('#battle-basics button[data-kind]')].find(b => !b.disabled)?.dataset.kind ?? null`);
   if (!kind) { fail('no basic battle action enabled'); return; }
@@ -350,7 +380,7 @@ try {
     await verifyScene(cfg.name);
     await verifyTravelScene();
     console.log('  -- a battle');
-    await verifyBattle(cfg.name);
+    await verifyBattle(cfg.name, mobile);
     console.log('  -- dialogs');
     await verifyDialogs();
     console.log('  -- return and set out');

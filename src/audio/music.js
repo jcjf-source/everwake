@@ -16,6 +16,9 @@
  */
 import { barPlan, frequencyOf, BEATS, tempoOf } from './score.js';
 
+// The battle's sound effects live beside the music and share its on/off switch (main.js).
+export { createSfx } from './sfx.js';
+
 const STORAGE_KEY = 'everwake-music';
 const SCHEDULE_AHEAD = 0.4;
 const TICK_MS = 60;

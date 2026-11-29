@@ -13,7 +13,7 @@
  */
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { ITEMS } from '../data/items.js';
-import { BASIC_STRIKE, battleCardDef } from '../data/battleCards.js';
+import { BASIC_STRIKE, battleCardDef, isTechnique } from '../data/battleCards.js';
 import { BATTLE_ENERGY, USE_COST } from '../systems/battle.js';
 import { describeBundle, itemNoun } from './itemText.js';
 import { chargedName } from './pouchText.js';
@@ -256,6 +256,24 @@ export function choiceButtons(battle, pending) {
   return [];
 }
 
+/**
+ * What the pending card or Strike would do to each enemy it could be aimed
+ * at, for the scene to show under them: `[{ id, text, kills }]` ("−4";
+ * `kills`: it would fell that enemy). Empty when nothing is being aimed.
+ */
+export function targetPreviews(battle, pending) {
+  if (!pending) return [];
+  const r = resolveChoice(battle, pending);
+  if (r.stage !== 'target') return [];
+  const foes = battle.enemies();
+  return r.actions.map((act) => {
+    const blow = battle.previewOn(act, act.target);
+    if (!blow) return null;
+    const e = foes.find((x) => x.id === act.target);
+    return { id: act.target, text: blow.damage > 0 ? `−${blow.damage}` : blow.blocked ? 'Blocked' : '0', kills: blow.damage >= e.health };
+  }).filter(Boolean);
+}
+
 /** The enemy ids the current stage offers as targets (for the scene's highlights). */
 export function choiceTargets(battle, pending) {
   if (!pending) return [];
@@ -306,7 +324,8 @@ export function describeHint(battle, pending) {
 }
 
 /**
- * The hand as buttons: `[{ index, card, name, about, cost, label, enabled, armed, charges, honed }]`.
+ * The hand as buttons: `[{ index, card, name, about, cost, label, enabled, armed, charges, honed, kind }]`
+ * (`kind`: 'gear', 'technique' or 'charged', for the card's frame).
  * A charged card shows its uses left: "Whirlwind · 2 uses" (`charges`; null for the rest).
  */
 export function battleHandButtons(battle, pending) {
@@ -318,6 +337,7 @@ export function battleHandButtons(battle, pending) {
     const why = held ? 'your Weeping Stone won’t let you' : c.cost > p.energy ? 'not enough energy' : 'not now';
     return {
       index, card: c.id, name, about: c.about, cost: c.cost, enabled, charges: c.charges, honed: c.honed,
+      kind: c.charges !== null ? 'charged' : isTechnique(c.id) ? 'technique' : 'gear',
       armed: pending?.source.kind === 'card' && pending.source.index === index,
       label: `${name}, ${c.cost} energy: ${c.about}${enabled ? '' : ` (${why})`}`,
     };
