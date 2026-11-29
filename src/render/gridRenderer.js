@@ -139,13 +139,7 @@ export function drawGrid(ctx, frame) {
     if (outline) ctx.stroke();
   }
 
-  // Soft patches lie over the edges between hexes of the same ground (never onto ground not yet seen).
-  const sameGround = (h, terrain) => {
-    if (fog && fog.stateAt(h) === FOG.UNKNOWN) return false;
-    const t = tileAt(h);
-    return !!t && t.terrain === terrain;
-  };
-  drawTerrainDetails(ctx, view, tiles, sameGround);
+  drawTerrainDetails(ctx, view, tiles);
 
   const showSanctuary = sanctuary && (!fog || canSee(fog, { at: sanctuary, kind: 'landmark' }));
   if (showSanctuary && isOnScreen(view, sanctuary, width, height)) drawSanctuary(ctx, view, sanctuary);

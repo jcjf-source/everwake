@@ -97,7 +97,7 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 
 ## Interface and visual direction
 - Atmospheric, quiet, mysterious, natural, slightly melancholic. Avoid bright generic MMO fantasy.
-- Muted greens, moss, slate, earthy browns, desaturated blues, parchment, restrained gold accents.
+- Deep, natural greens, moss, slate, earthy browns, desaturated blues, parchment, restrained gold accents.
 - The world view is the primary focus; hex borders subtle, terrain varied, layered vegetation/objects/entities/fog.
 - Canvas renders the world; HTML/CSS handles panels and accessible controls.
 - UI: health and status, the Wake bar (its band, in words) with the Home estimate, the seed, contextual actions, inventory, map, journal, and the event panel for scenes.

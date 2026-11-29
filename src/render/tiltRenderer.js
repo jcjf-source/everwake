@@ -32,7 +32,8 @@ import { hexEquals, hexToPixel } from '../world/hex.js';
 import { hexToScreen } from './gridView.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { TERRAIN_COLORS, SHADES, tilePaletteIndex, tileTint } from './terrainStyle.js';
-import { drawSanctuary, groundPatches, tracePatch, PATCH_MIN_SIZE, PATCH_LIGHT, PATCH_DARK } from './terrainArt.js';
+import { drawSanctuary } from './terrainArt.js';
+import { groundWashes, WASH_COLOURS, WASH_MIN_SIZE } from './groundWash.js';
 import { drawRoute, drawNoWayMarker, drawPlayer } from './entityArt.js';
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
@@ -49,6 +50,9 @@ const EDGE_NEIGHBOURS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 const FACE_SHADE = { 0: 0.5, 1: 0.6, 2: 0.44, 3: 0.68 };
 
 const BG = [14, 20, 22];
+/** Bare earth: the sides of a slab of land are part ground colour, part soil. */
+const SOIL = [74, 54, 36];
+const SOIL_MIX = { sand: 0.15, grassland: 0.5, forest: 0.5, denseForest: 0.45, hills: 0.4, rocky: 0.2, mountains: 0 };
 const STORM_TINT = [26, 36, 48];
 const UNKNOWN_TOP = [36, 42, 54];
 /** Unknown slabs are drawn this many rings past the known ground, fading into the background; none beyond. */
@@ -71,9 +75,9 @@ const rgb = ([r, g, b]) => `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const scale = (a, k) => [Math.min(255, a[0] * k), Math.min(255, a[1] * k), Math.min(255, a[2] * k)];
 
-/** A tile's top colour: its flat-view colour, a little brighter as a lit surface. */
+/** A tile's top colour: its flat-view colour, a touch brighter as a lit surface. */
 function tileColour(tile) {
-  const shade = SHADES[tilePaletteIndex(tile) % SHADES.length] * 1.14;
+  const shade = SHADES[tilePaletteIndex(tile) % SHADES.length] * 1.06;
   const [r, g, b] = TERRAIN_COLORS[tile.terrain];
   const [tr, tg, tb] = tileTint(tile);
   return [Math.min(255, r * shade * tr), Math.min(255, g * shade * tg), Math.min(255, b * shade * tb)];
@@ -499,7 +503,7 @@ function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm, rings }) {
   const details = new Batch();
   const patches = new Batch();
   const outline = size >= 10;
-  // Soft patches lie over the edges between hexes of the same ground (never onto ground not yet seen).
+  // Is the hex `n` known ground of that terrain? (Peaks join into ranges, never towards ground not yet seen.)
   const has = frame.has ?? (() => true);
   const sameGround = (n, terrain) => has(n) && stateAt(n) !== FOG.UNKNOWN && tileAt(n)?.terrain === terrain;
 
@@ -517,20 +521,25 @@ function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm, rings }) {
         ? mix(UNKNOWN_TOP, BG, Math.sqrt(ring / (UNKNOWN_FADE_RINGS + 1)))
         : tone(tileColour(tile));
       if (st === FOG.REMEMBERED) top = mix(top, BG, REMEMBERED_MIX);
+      let side = top;
+      if (!unknown) {
+        side = tone(mix(tileColour(tile), SOIL, SOIL_MIX[tile.terrain] ?? 0));
+        if (st === FOG.REMEMBERED) side = mix(side, BG, REMEMBERED_MIX);
+      }
       const inset = unknown ? 0.92 : 0.965;
       const topPoly = hexPolygon(view, h, z, inset);
       const basePoly = hexPolygon(view, h, 0, inset);
       // Faces towards the camera: down-right and down-left always, and the side facing the centre.
       for (const i of [left ? 0 : 3, 1, 2]) {
         const j = (i + 1) % 6;
-        addPoly(faces.get(rgb(scale(top, FACE_SHADE[i]))), [topPoly[i], topPoly[j], basePoly[j], basePoly[i]]);
+        addPoly(faces.get(rgb(scale(side, FACE_SHADE[i]))), [topPoly[i], topPoly[j], basePoly[j], basePoly[i]]);
       }
       addPoly(tops.get(rgb(top)), topPoly);
       if (outline && ring <= 2) addPoly(edges, topPoly);
       if (!unknown && size >= PROP_MIN_SIZE) {
-        if (size >= PATCH_MIN_SIZE) addPatches(patches, view, h, tile, z, sameGround);
+        if (size >= WASH_MIN_SIZE) addWashes(patches, view, h, tile, z);
         addGround(details, view, h, tile, z, st, tone, storm);
-        scene.trees += addStanding(standing, view, h, tile, z, st, tone);
+        scene.trees += addStanding(standing, view, h, tile, z, st, tone, sameGround);
       }
     }
     faces.fill(ctx);
@@ -546,17 +555,17 @@ function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm, rings }) {
   }
 }
 
-/**
- * Soft patches of lighter and darker ground, lying on the slab's top over
- * the edge to a neighbour of the same ground (terrainArt.js groundPatches).
- * Only towards the same row or the row behind, whose tops are already drawn.
- */
-function addPatches(batch, view, h, tile, z, sameGround) {
-  const list = groundPatches(tile, sameGround, true);
+/** Washes of lighter, darker, drier and lusher ground within the hex (groundWash.js), on the slab's top. */
+function addWashes(batch, view, h, tile, z) {
+  const list = groundWashes(tile);
   if (!list.length) return;
   const p = hexToPixel(h, BASE_HEX_SIZE);
-  for (const patch of list) {
-    tracePatch(batch.get(patch.light ? PATCH_LIGHT : PATCH_DARK), patch.points.map(([x, y]) => project(view, p.x + x * BASE_HEX_SIZE, p.y + y * BASE_HEX_SIZE, z)));
+  for (const { wash, points } of list) {
+    const path = batch.get(WASH_COLOURS[wash]);
+    for (let i = 0; i < points.length; i++) {
+      const at = project(view, p.x + points[i][0] * BASE_HEX_SIZE, p.y + points[i][1] * BASE_HEX_SIZE, z);
+      if (i) path.lineTo(at.x, at.y); else path.moveTo(at.x, at.y);
+    }
   }
 }
 
@@ -568,8 +577,10 @@ function addGround(batch, view, h, tile, z, st, tone, storm) {
   const at = (ox, oy) => project(view, p.x + ox * BASE_HEX_SIZE, p.y + oy * BASE_HEX_SIZE, z);
   const j = (salt) => hashCoords(h.q, h.r, salt) - 0.5;
   if (tile.terrain === 'grassland' && size >= 22 && st === FOG.VISIBLE) {
-    const blade = batch.get(dim([128, 156, 98]));
-    for (let i = 0; i < 3; i++) {
+    // Clumps in the light and in shade: two greens give the sward some depth.
+    const blades = [batch.get(dim([112, 150, 66])), batch.get(dim([38, 66, 30]))];
+    for (let i = 0; i < 5; i++) {
+      const blade = blades[i % 2];
       const b = at(j(80 + i) * 1.1, j(90 + i) * 0.9);
       const u = size * b.s / 32;
       const L = (storm ? 0.16 : 0) * 30 * u;
@@ -596,12 +607,16 @@ const TREE_SLOTS = {
   denseForest: [[-0.18, -0.36], [0.22, -0.32], [-0.42, 0.04], [0.4, 0.06], [0.0, 0.32]],
 };
 const SHADOW = 'rgba(6,12,8,0.3)';
+/** The six neighbours (axial): east, south-east, south-west, west, north-west, north-east. */
+const RANGE_WAYS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+/** Ridge peaks stand towards the east and the two nearer neighbours: the index into RANGE_WAYS, and where (in hex sizes). */
+const RIDGE_WAYS = [[0, 0.87, 0], [2, -0.43, 0.75], [1, 0.43, 0.75]];
 
 /**
  * Trees, rocks and peaks standing on a tile, as items for drawProps (which
  * draws them each ambient frame, trees swaying). Returns how many trees.
  */
-function addStanding(items, view, h, tile, z, st, tone) {
+function addStanding(items, view, h, tile, z, st, tone, sameGround) {
   const { size } = view;
   const full = size >= FULL_PROP_SIZE;
   const dim = (c) => rgb(st === FOG.REMEMBERED ? mix(tone(c), BG, REMEMBERED_MIX) : tone(c));
@@ -623,13 +638,13 @@ function addStanding(items, view, h, tile, z, st, tone) {
       const broad = !dense && full && j(45 + i) > 0.05;
       const tint = 0.9 + 0.2 * (j(50 + i) + 0.5) > 1.03 ? 1.1 : j(50 + i) < -0.2 ? 0.9 : 1;
       const colours = broad
-        ? { dark: dim(scale([50, 88, 54], tint)), lit: dim(scale([84, 126, 72], tint)), hi: dim(scale([112, 150, 88], tint)) }
+        ? { dark: dim(scale([38, 76, 38], tint)), lit: dim(scale([70, 116, 50], tint)), hi: dim(scale([104, 146, 66], tint)) }
         : dense
-          ? { lit: dim(scale([50, 90, 62], tint)), dark: dim(scale([28, 56, 42], tint)) }
-          : { lit: dim(scale([66, 112, 72], tint)), dark: dim(scale([40, 76, 54], tint)) };
+          ? { lit: dim(scale([36, 78, 48], tint)), dark: dim(scale([18, 44, 32], tint)) }
+          : { lit: dim(scale([48, 96, 54], tint)), dark: dim(scale([24, 58, 38], tint)) };
       items.push({
         kind: broad ? 'broad' : 'pine', x: b.x, y: b.y, u, full,
-        phase: (j(40 + i) + 0.5) * Math.PI * 2, trunk: dim([62, 46, 34]), ...colours,
+        phase: (j(40 + i) + 0.5) * Math.PI * 2, trunk: dim([58, 40, 28]), ...colours,
       });
     }
     return slots.length;
@@ -638,9 +653,20 @@ function addStanding(items, view, h, tile, z, st, tone) {
     const big = terrain === 'mountains';
     const stone = big ? [118, 116, 110] : [112, 106, 94];
     const rocks = big ? [[-0.05, 0.05, 1.7]] : terrain === 'rocky' ? [[-0.2, -0.05, 0.85], [0.28, 0.2, 0.6]] : [[0.1, 0.05, 0.55]];
-    if (big && full) rocks.push([0.38, 0.28, 0.75]);
+    if (big) {
+      // A range, not single peaks: a peak deep in the mountains stands taller, and a lower
+      // one stands on the edge to each mountain hex beside and in front, closing the gap.
+      const joined = RANGE_WAYS.map(([dq, dr]) => sameGround({ q: h.q + dq, r: h.r + dr }, 'mountains'));
+      const among = joined.filter(Boolean).length;
+      rocks[0][2] = 1.35 + 0.14 * among + 0.5 * (j(6) + 0.5);
+      RIDGE_WAYS.forEach(([way, ox, oy], i) => {
+        if (joined[way]) rocks.push([ox + j(60 + i) * 0.3, oy + j(63 + i) * 0.12, 1.0 + 0.7 * (j(66 + i) + 0.5)]);
+      });
+      if (full && !joined[1] && !joined[2]) rocks.push([0.38, 0.28, 0.75]);
+      rocks.sort((p, q) => p[1] - q[1]);
+    }
     for (const [ox, oy, k] of rocks) {
-      const b = at(ox + j(50) * 0.1, oy);
+      const b = at(ox + (big ? 0 : j(50) * 0.1), oy);
       items.push({
         kind: 'rock', x: b.x, y: b.y, u: size * b.s * k / 32, big,
         light: dim(scale(stone, 1.16)), mid: dim(scale(stone, 0.86)), dark: dim(scale(stone, 0.58)), snow: dim([226, 230, 232]),
