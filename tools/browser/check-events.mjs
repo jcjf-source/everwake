@@ -30,8 +30,9 @@ import { sightRadiusOf } from '../../src/systems/expedition.js';
 import { EVENTS } from '../../src/data/events.js';
 import { tierOf } from '../../src/world/tiers.js';
 import { hexDistance, hexNeighbors } from '../../src/world/hex.js';
+import { WORLD } from '../../src/data/expeditionTuning.js';
 
-const R = 40; // must match WORLD_RADIUS in src/main.js
+const R = WORLD.radius; // as WORLD_RADIUS in src/main.js
 const world = createWorld('everwake', R);
 const fights = (o) => o.outcomes.some((x) => x.effects.some((e) => 'battle' in e));
 

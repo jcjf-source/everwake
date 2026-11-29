@@ -14,8 +14,8 @@ import { TERRAIN, RESOURCE_KINDS } from '../data/terrain.js';
 import { nodeKindFor } from '../data/resources.js';
 import { hashInts, toUnit } from '../core/rng.js';
 
-/** Bump when placement output changes (a golden test guards it). */
-export const RESOURCE_LAYOUT_VERSION = 1;
+/** Bump when placement output changes (a golden test guards it). 2: none on the rim wall (larger world). */
+export const RESOURCE_LAYOUT_VERSION = 2;
 
 /** Chance of a node on a hex whose best suitability is 1. */
 export const NODE_DENSITY = 0.15;

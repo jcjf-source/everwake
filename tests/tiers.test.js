@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexKey, hexNeighbors, hexRing } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
-import { TIERS } from '../src/data/expeditionTuning.js';
+import { TIERS, WORLD } from '../src/data/expeditionTuning.js';
 import { ENEMY_TYPES } from '../src/data/enemies.js';
 import { POI_TYPES, validatePoiType } from '../src/data/pois.js';
 import { tierOf, tierIndexAt, tierDefOf, tierBoundaries, TIER_IDS } from '../src/world/tiers.js';
@@ -24,7 +24,9 @@ import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
 import { reportRows } from '../src/ui/expeditionText.js';
 import * as K from '../src/ui/clockText.js';
 
-const RADIUS = 40;
+const RADIUS = WORLD.radius;
+const MID = TIERS[1].from;
+const DEEP = TIERS[2].from;
 const SEED = 'everwake';
 const world = createWorld(SEED, RADIUS);
 const opts = { radius: RADIUS, makeWorld: (s, r) => (s === SEED && r === RADIUS ? world : createWorld(s, r)) };
@@ -42,14 +44,14 @@ function moveTo(game, h) {
 
 test('tierOf at the thresholds; derived from the distance to the sanctuary', () => {
   assert.deepEqual(TIER_IDS, ['inner', 'mid', 'deep']);
-  assert.deepEqual([0, 14, 15, 28, 29, 40, 99].map(tierIndexAt), [0, 0, 1, 1, 2, 2, 2]);
+  assert.deepEqual([0, MID - 1, MID, DEEP - 1, DEEP, RADIUS, 999].map(tierIndexAt), [0, 0, 1, 1, 2, 2, 2]);
   assert.equal(tierOf(world, S), 'inner');
-  assert.equal(tierOf(world, at(14)), 'inner');
-  assert.equal(tierOf(world, at(15)), 'mid');
-  assert.equal(tierOf(world, hex(S.q, S.r - 28)), 'mid');
-  assert.equal(tierOf(world, hex(S.q - 29, S.r + 29)), 'deep');
-  assert.equal(tierDefOf(world, at(15)).name, 'Mid Wilds');
-  assert.deepEqual(TIERS.map((t) => t.from), [0, 15, 29]);
+  assert.equal(tierOf(world, at(MID - 1)), 'inner');
+  assert.equal(tierOf(world, at(MID)), 'mid');
+  assert.equal(tierOf(world, hex(S.q, S.r - (DEEP - 1))), 'mid');
+  assert.equal(tierOf(world, hex(S.q - DEEP, S.r + DEEP)), 'deep');
+  assert.equal(tierDefOf(world, at(MID)).name, 'Mid Wilds');
+  assert.deepEqual(TIERS.map((t) => t.from), [0, 25, 55]);
 });
 
 test('enemies have their home tier\'s health and damage, on the map', () => {
@@ -126,8 +128,8 @@ test('searching a place uses its own tier\'s table', () => {
 
 test('the first step into a farther tier is announced once per expedition, and the report shows the deepest', () => {
   const { game, turns } = setup();
-  const inside = hexRing(S, 14).find((h) => world.isWalkable(h) && hexNeighbors(h).some((n) => hexDistance(n, S) === 15 && world.isWalkable(n)));
-  const outside = hexNeighbors(inside).find((n) => hexDistance(n, S) === 15 && world.isWalkable(n));
+  const inside = hexRing(S, MID - 1).find((h) => world.isWalkable(h) && hexNeighbors(h).some((n) => hexDistance(n, S) === MID && world.isWalkable(n)));
+  const outside = hexNeighbors(inside).find((n) => hexDistance(n, S) === MID && world.isWalkable(n));
   for (const e of game.enemies.list) if (hexDistance(e.position, inside) <= 8) game.enemies.kill(e);
   moveTo(game, inside);
   let r = turns.perform(game, { type: 'move', to: outside });
@@ -154,7 +156,7 @@ test('the first step into a farther tier is announced once per expedition, and t
 
 test('hexRing and the tier boundaries for the Map dialog\'s rings', () => {
   assert.deepEqual(hexRing(S, 0), [S]);
-  for (const r of [1, 2, 15]) {
+  for (const r of [1, 2, MID]) {
     const ring = hexRing(S, r);
     assert.equal(ring.length, 6 * r);
     assert.equal(new Set(ring.map(hexKey)).size, ring.length);

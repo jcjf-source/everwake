@@ -24,7 +24,16 @@ import { createNoise2D, fbm } from './noise.js';
 import { DIRECTIONS } from './hex.js';
 
 /** Bump when generation output changes, so saves can detect old worlds. */
-export const GENERATOR_VERSION = 1;
+export const GENERATOR_VERSION = 2;
+
+/**
+ * How broad the land's features are (larger-world pass, generator 2): every
+ * large-scale noise period is multiplied by this, so lakes, ridges, forests
+ * and river courses are about this much wider and a region takes a while to
+ * cross. The fine detail that softens band edges is left as it was.
+ */
+export const REGION_SCALE = 1.5;
+const S = REGION_SCALE;
 
 // Thresholds (elevation is roughly 0..1).
 const DEEP = 0.315;
@@ -61,13 +70,13 @@ export function createTerrainGenerator(seedNumber) {
   const rawCache = new Map();
 
   function elevationAt(x, y) {
-    const base = fbm(elevationNoise, x / 34, y / 34, 4) * 0.5 + 0.5;
-    const ridge = 1 - Math.abs(fbm(ridgeNoise, x / 26, y / 26, 3));
-    const mask = smoothstep(-0.05, 0.35, fbm(ridgeMaskNoise, x / 60, y / 60, 2));
+    const base = fbm(elevationNoise, x / (34 * S), y / (34 * S), 4) * 0.5 + 0.5;
+    const ridge = 1 - Math.abs(fbm(ridgeNoise, x / (26 * S), y / (26 * S), 3));
+    const mask = smoothstep(-0.05, 0.35, fbm(ridgeMaskNoise, x / (60 * S), y / (60 * S), 2));
     return base * 0.85 + Math.pow(ridge, 4) * mask * 0.48;
   }
 
-  const riverAt = (x, y) => fbm(riverNoise, x / 64, y / 64, 3);
+  const riverAt = (x, y) => fbm(riverNoise, x / (64 * S), y / (64 * S), 3);
 
   function isRiver(q, r, here, e) {
     if (e >= RIVER_MAX_ELEVATION || e < SHALLOW || here >= 0) return false;
@@ -89,7 +98,7 @@ export function createTerrainGenerator(seedNumber) {
     const riverValue = riverAt(x, y);
     const nearRiver = 1 - smoothstep(0, 0.1, Math.abs(riverValue));
     const m = clamp01(
-      fbm(moistureNoise, x / 22, y / 22, 3) * 0.5 + 0.5
+      fbm(moistureNoise, x / (22 * S), y / (22 * S), 3) * 0.5 + 0.5
       + nearRiver * 0.15
       + (0.5 - e) * 0.25,
     );

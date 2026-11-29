@@ -16,12 +16,13 @@
  */
 import { writeFileSync } from 'node:fs';
 import { createWorld } from '../../src/world/world.js';
+import { WORLD } from '../../src/data/expeditionTuning.js';
 import { createGame, createTurnSystem, setOut } from '../../src/core/game.js';
 import { createCombatReactions } from '../../src/systems/battleFlow.js';
 import { lastReport } from '../../src/systems/expedition.js';
 import { STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf } from './policy.mjs';
 
-const WORLD_RADIUS = 40; // as src/main.js
+const WORLD_RADIUS = WORLD.radius; // as src/main.js
 /** Safety cap: actions per expedition (a stuck policy is reported, not looped forever). */
 const MAX_ACTIONS = 6000;
 

@@ -7,6 +7,10 @@ import { createTerrainGenerator, GENERATOR_VERSION } from '../src/world/worldGen
 import { createWorld, floodWalkable } from '../src/world/world.js';
 import { TERRAIN, TERRAIN_IDS, RESOURCE_KINDS, validateTerrainDef } from '../src/data/terrain.js';
 import { hex, hexDistance, hexNeighbors, hexesInRange } from '../src/world/hex.js';
+import { WORLD } from '../src/data/expeditionTuning.js';
+
+/** Inside the world's rim (world.js createRim): what the terrain generator alone decides. */
+const inland = (h, radius) => radius - hexDistance(h, hex(0, 0)) > WORLD.rimMax;
 
 const R = 40;
 const SEEDS = Array.from({ length: 24 }, (_, i) => `test-seed-${i}`);
@@ -184,11 +188,14 @@ test('generation is independent of order and map size (chunk-ready)', () => {
   for (const i of order) shuffled[i] = shuffledGen.tileAt(coords[i].q, coords[i].r);
   assert.deepEqual(shuffled, expected);
 
-  // A tile is the same whether the map is small or large, and far-away
-  // coordinates (a future chunk) generate without a map at all.
-  const small = createWorld('order-check', 10);
+  // A tile is the same whether the map is small or large (inside the small
+  // map's rim, which is the edge's own rule), and far-away coordinates (a
+  // future chunk) generate without a map at all.
+  const small = createWorld('order-check', 16);
   const large = createWorld('order-check', R);
-  for (const h of small.cells) assert.deepEqual(small.tileAt(h), large.tileAt(h));
+  const inner = small.cells.filter((h) => inland(h, 16));
+  assert.ok(inner.length > 100);
+  for (const h of inner) assert.deepEqual(small.tileAt(h), large.tileAt(h));
   const far = createTerrainGenerator(seedNumber).tileAt(1000, -2500);
   assert.deepEqual(far, createTerrainGenerator(seedNumber).tileAt(1000, -2500));
   assert.ok(TERRAIN[far.terrain]);
@@ -197,9 +204,29 @@ test('generation is independent of order and map size (chunk-ready)', () => {
 test('golden fingerprint (bump GENERATOR_VERSION if this changes on purpose)', () => {
   const w = createWorld('everwake', R);
   const sig = hashString(w.cells.map((h) => w.tileAt(h).terrain[0] + w.tileAt(h).terrain.length).join(''));
-  assert.equal(GENERATOR_VERSION, 1);
-  assert.equal(sig, 3479629727);
-  assert.deepEqual(w.sanctuary, hex(-1, 1));
+  assert.equal(GENERATOR_VERSION, 2);
+  assert.equal(sig, 2003750449);
+  assert.deepEqual(w.sanctuary, hex(-1, 0));
+});
+
+test('the world ends in a natural rim of sea or mountains, never open ground', () => {
+  for (const seed of SEEDS.slice(0, 8)) {
+    const w = worldFor(seed);
+    for (const h of w.cells) {
+      const inward = R - hexDistance(h, hex(0, 0));
+      const t = w.tileAt(h).terrain;
+      if (inward < WORLD.rimMin) assert.ok(t === 'deepWater' || t === 'mountains', `${seed} ${h.q},${h.r}: ${t} in the rim`);
+      if (t === 'deepWater') {
+        for (const n of hexNeighbors(h)) {
+          const u = w.tileAt(n);
+          if (u && inward <= WORLD.rimMax) assert.ok(u.terrain === 'deepWater' || u.terrain === 'shallowWater' || u.terrain === 'mountains', `${seed}: the rim sea has a shallow margin`);
+        }
+      }
+    }
+    // Nothing walkable reaches the last rimMin rings, so the void is never in reach.
+    const far = Math.max(...floodWalkable(w.sanctuary, w.isWalkable).map((h) => hexDistance(h, hex(0, 0))));
+    assert.ok(far <= R - WORLD.rimMin, `${seed}: walkable ground at ${far}`);
+  }
 });
 
 test('different seeds noticeably differ', () => {
@@ -226,6 +253,7 @@ test('terrain is coherent: no speckles, sensible mix, plausible transitions', ()
     let peakLowland = 0;
     const counts = {};
     for (const h of w.cells) {
+      if (!inland(h, R)) continue; // the rim is the edge's own rule (its own test below)
       const t = w.tileAt(h).terrain;
       counts[t] = (counts[t] ?? 0) + 1;
       totals[t]++;

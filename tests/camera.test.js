@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  MIN_ZOOM,
   BASE_HEX_SIZE, createCamera, clampCamera, cameraToView, screenToWorld, worldToScreen,
   panBy, zoomAt, centerOn, centerOnHex, gridWorldBounds, initialZoom,
 } from '../src/render/camera.js';
@@ -95,9 +96,9 @@ test('camera centre is clamped to world bounds', () => {
 
 test('initial zoom fits roughly 11 hexes across the short side, within bounds', () => {
   const z = initialZoom(390, 844);
-  assert.ok(z >= 0.4 && z <= 2.5);
+  assert.ok(z >= MIN_ZOOM && z <= 2.5);
   const across = 390 / (Math.sqrt(3) * BASE_HEX_SIZE * z);
   assert.ok(near(across, 11, 1e-6));
-  assert.equal(initialZoom(10, 10), 0.4);
+  assert.equal(initialZoom(10, 10), MIN_ZOOM);
   assert.equal(initialZoom(1e5, 1e5), 2.5);
 });

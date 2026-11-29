@@ -68,7 +68,7 @@ export const RESEARCH = Object.freeze({
  * Their rewards are one tier richer (systems/sites.js).
  */
 export const GATED = Object.freeze({
-  perTier: Object.freeze({ inner: 0, mid: 1, deep: 2 }),
+  perTier: Object.freeze({ inner: 0, mid: 2, deep: 3 }), // larger world: was 0/1/2
   fromHome: 2,
   types: Object.freeze({ deepWater: 'shrine', mountains: 'cave' }),
 });

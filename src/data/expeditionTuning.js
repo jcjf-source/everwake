@@ -44,7 +44,7 @@ export const HOUND = Object.freeze({ at: 100, setBack: 85 });
  * through, the waystone opens and returns you to the sanctuary with
  * everything you carry. An expedition set out from an attuned waystone
  * starts at Wake `setOutWake`. Activating adds no Wake of its own.
- * Waystones are placed `perTier` to each distance tier, at least
+ * Waystones are placed `perTier` to each distance tier (the larger world: 1, 3, 4), at least
  * `innerFrom` hexes from the sanctuary and `spacing` apart.
  */
 export const HOLD = Object.freeze({
@@ -53,7 +53,7 @@ export const HOLD = Object.freeze({
   wavesPerBand: 1,
   waveSize: 1,
   setOutWake: 10,
-  perTier: Object.freeze({ inner: 1, mid: 2, deep: 2 }),
+  perTier: Object.freeze({ inner: 1, mid: 3, deep: 4 }),
   innerFrom: 8,
   spacing: 10,
   /** The enemies a wave is drawn from, by the waystone's distance tier. */
@@ -115,9 +115,19 @@ export const BAND_EFFECTS = Object.freeze({
  */
 export const TIERS = Object.freeze([
   Object.freeze({ id: 'inner', name: 'Inner Wilds', from: 0, health: 0, damage: 0 }),
-  Object.freeze({ id: 'mid', name: 'Mid Wilds', from: 15, health: 2, damage: 1 }),
-  Object.freeze({ id: 'deep', name: 'Deep Frontier', from: 29, health: 4, damage: 2 }),
+  Object.freeze({ id: 'mid', name: 'Mid Wilds', from: 25, health: 2, damage: 1 }),
+  Object.freeze({ id: 'deep', name: 'Deep Frontier', from: 55, health: 4, damage: 2 }),
 ]);
+
+/**
+ * The world's size (larger-world pass): the map is a hexagon of `radius`
+ * hexes round (0,0). At the draft Wake rates (about 0.46 Wake per new hex),
+ * walking from the sanctuary to the rim costs about 40 Wake one way, so the
+ * Deep Frontier is a commitment and its far side is for waystones. The
+ * outermost `rimMin`–`rimMax` rings are the world's natural edge (sea, or
+ * cliffs where the land is high; world/world.js), so the void is never in reach.
+ */
+export const WORLD = Object.freeze({ radius: 85, rimMin: 3, rimMax: 6 });
 
 /**
  * The battle pouch (G11): how many charged

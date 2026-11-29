@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexEquals, hexKey, hexNeighbors } from '../src/world/hex.js';
 import { tierDefOf } from '../src/world/tiers.js';
+import { WORLD } from '../src/data/expeditionTuning.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS, validateEnemyType } from '../src/data/enemies.js';
 import { TERRAIN } from '../src/data/terrain.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
@@ -119,8 +120,10 @@ test('beasts live in their habitat and skeletons guard ruins', () => {
 });
 
 test('placement does not depend on map size away from the edge (chunk-ready)', () => {
-  const big = worldOf('everwake');
-  const small = createWorld('everwake', 30);
+  // Tier-placed sites (waystones, gated sites) are chosen per ring, so the
+  // smaller map must hold the whole Inner Wilds and its rim must stay clear of it.
+  const big = createWorld('everwake', WORLD.radius);
+  const small = worldOf('everwake');
   assert.ok(hexEquals(big.sanctuary, small.sanctuary));
   const inner = (list) => list.filter((e) => hexDistance(e, hex(0, 0)) <= 20).map((e) => `${e.type}@${hexKey(e)}`);
   assert.deepEqual(inner(small.enemySpawns), inner(big.enemySpawns));
@@ -131,9 +134,9 @@ test('golden fingerprint (bump ENEMY_LAYOUT_VERSION if this changes on purpose)'
   assert.equal(w.enemyLayoutVersion, ENEMY_LAYOUT_VERSION);
   let h = 0;
   for (const e of w.enemySpawns) h = (Math.imul(h, 31) + e.q * 131 + e.r * 7 + e.type.length) | 0;
-  assert.deepEqual({ n: w.enemySpawns.length, h }, { n: 34, h: GOLDEN_HASH });
+  assert.deepEqual({ n: w.enemySpawns.length, h }, { n: 29, h: GOLDEN_HASH });
 });
-const GOLDEN_HASH = -1342458541;
+const GOLDEN_HASH = -660604029; // larger-world pass: terrain generator 2 (same placement rules)
 
 test('a new game puts every enemy at home, unaware, at full health', () => {
   const w = worldOf('everwake');

@@ -78,7 +78,7 @@ export const ANOMALY_IDS = Object.freeze(defs.map((d) => d.id));
  *    one ring further (§5.2).
  */
 export const ANOMALY = Object.freeze({
-  perTier: Object.freeze({ inner: 2, mid: 3, deep: 4 }),
+  perTier: Object.freeze({ inner: 2, mid: 5, deep: 8 }),
   size: Object.freeze({ inner: Object.freeze([3, 4]), mid: Object.freeze([4, 5]), deep: Object.freeze([5, 7]) }),
   spacing: 9,
   clear: 4,

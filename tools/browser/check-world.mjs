@@ -45,7 +45,8 @@ const { openTravelScene } = await imp('src/systems/sites.js');
 const { sightIn } = await imp('src/systems/pois.js');
 const SLOT = await imp('src/systems/saveSlot.js');
 
-const R = 40; // must match WORLD_RADIUS in src/main.js
+const { WORLD } = await imp('src/data/expeditionTuning.js');
+const R = WORLD.radius; // as WORLD_RADIUS in src/main.js
 const SEED = 'everwake';
 const world = createWorld(SEED, R);
 

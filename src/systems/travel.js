@@ -24,9 +24,11 @@
 
 /**
  * Pause between route steps, in milliseconds. Presentation pacing only
- * (W07: one hex per turn, animated quickly; §15 question 1).
+ * (W07: one hex per turn; §15 question 1). Larger-world pass: 220 (was 100),
+ * with the token gliding between hexes (render/motion.js), so a long walk
+ * reads as distance covered rather than a jump.
  */
-export const STEP_DELAY_MS = 100;
+export const STEP_DELAY_MS = 220;
 
 /**
  * @typedef {{ q: number, r: number }} Hex

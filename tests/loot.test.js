@@ -13,7 +13,7 @@ import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
 import { POI_TYPES, POI_TYPE_IDS, validatePoiType } from '../src/data/pois.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS, validateEnemyType } from '../src/data/enemies.js';
 import { BATTLE_CARDS, CHARGED_CARD_IDS } from '../src/data/battleCards.js';
-import { BLUEPRINTS } from '../src/data/expeditionTuning.js';
+import { BLUEPRINTS, WORLD } from '../src/data/expeditionTuning.js';
 import { validateLootTable, lootKind } from '../src/data/items.js';
 import { rollFindEntry, shrineLesson } from '../src/world/poiPlacement.js';
 import { rollLootCard } from '../src/world/enemyPlacement.js';
@@ -31,7 +31,7 @@ import { describeEvent } from '../src/ui/clockText.js';
 import { asciiGame } from './helpers/asciiMap.js';
 import { winBattle } from './helpers/battle.js';
 
-const RADIUS = 40;
+const RADIUS = WORLD.radius;
 const SEED = 'everwake';
 const world = createWorld(SEED, RADIUS);
 const opts = { radius: RADIUS, makeWorld: (s, r) => (s === SEED && r === RADIUS ? world : createWorld(s, r)) };
