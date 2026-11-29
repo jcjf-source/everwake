@@ -11,6 +11,14 @@
  *   mid-phrase; the pad's filter follows the intensity smoothly.
  * - **On or off** is remembered in localStorage (`everwake-music`). With no
  *   choice saved it is on, unless the player prefers reduced motion.
+ * - **Recorded tracks** (`tracks`, MP3 files in src/audio/assets/): where they
+ *   are given they are the music, and the synthesised score only plays until
+ *   the first of them sounds, or if one cannot be loaded. The calm tracks
+ *   take turns, each fading into the next as it ends; while the Wake is high
+ *   (`setTense`) the high track plays in their place, looping, and the calm
+ *   one waits where it was. Every change is a crossfade. They are streamed
+ *   (an audio element each, fetched when first played), not decoded whole,
+ *   so three long tracks cost little memory and nothing at start-up.
  * - The context is suspended while the page is hidden, and nothing is
  *   scheduled more than SCHEDULE_AHEAD seconds ahead, so it costs little.
  */
@@ -23,6 +31,10 @@ const STORAGE_KEY = 'everwake-music';
 const SCHEDULE_AHEAD = 0.4;
 const TICK_MS = 60;
 const MASTER = 0.6;
+/** Recorded tracks: their level, the seconds a crossfade takes, and how long before a calm track's end the next one starts. */
+const TRACK_LEVEL = 0.8;
+const TRACK_FADE = 4;
+const TRACK_HANDOVER = 6;
 
 /** A stereo impulse response: decaying noise, for a cavern-like reverb. */
 function impulse(ctx, seconds = 4.2, decay = 2.6) {
@@ -40,9 +52,11 @@ function impulse(ctx, seconds = 4.2, decay = 2.6) {
 }
 
 /**
- * @param {{ storage?: Storage | null, prefersReducedMotion?: boolean, seed?: number | (() => number), onChange?: (on: boolean) => void }} [opts]
+ * @param {{ storage?: Storage | null, prefersReducedMotion?: boolean, seed?: number | (() => number), onChange?: (on: boolean) => void,
+ *   tracks?: { calm: string[], high: string } | null }} [opts]
+ *   `tracks`: URLs of the recorded music: the calm tracks, which take turns, and the one for a high Wake.
  */
-export function createMusic({ storage = null, prefersReducedMotion = false, seed = 0, onChange = () => {}, context = null } = {}) {
+export function createMusic({ storage = null, prefersReducedMotion = false, seed = 0, onChange = () => {}, context = null, tracks = null } = {}) {
   let saved = null;
   try { saved = storage?.getItem(STORAGE_KEY) ?? null; } catch { saved = null; }
   let on = saved === null ? !prefersReducedMotion : saved === 'on';
@@ -57,6 +71,15 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   let nextBar = 0;
   let unlocked = false;
   let noise = null;
+  // Recorded tracks: their own bus, a player each, which one should sound, and whether one has started (`live`) or failed (`broken`).
+  let trackOut = null;
+  let players = null;
+  let current = null;
+  let calmIndex = 0;
+  let tense = false;
+  let live = false;
+  let broken = false;
+  let retry = false;
 
   function build() {
     const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext;
@@ -89,7 +112,118 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    buildTracks();
     return true;
+  }
+
+  /** The recorded tracks' players, where there are tracks and a browser to play them. */
+  function buildTracks() {
+    if (!tracks || context || typeof globalThis.Audio !== 'function' || !ctx.createMediaElementSource) return;
+    try {
+      trackOut = ctx.createGain();
+      trackOut.gain.value = 0;
+      trackOut.connect(ctx.destination);
+      const calm = tracks.calm.map((url) => player(url, tracks.calm.length === 1));
+      players = { calm, high: player(tracks.high, true) };
+      calmIndex = ((typeof seed === 'function' ? seed() : seed) >>> 0) % calm.length;
+    } catch {
+      players = null;
+    }
+  }
+
+  function player(url, loop) {
+    const el = new globalThis.Audio();
+    el.preload = 'none';
+    el.loop = loop;
+    el.src = url;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    ctx.createMediaElementSource(el).connect(gain).connect(trackOut);
+    const p = { el, gain, url, turn: 0 };
+    el.addEventListener('playing', () => {
+      if (p !== current || live || broken) return;
+      // The first track sounds: the synthesised score bows out under it.
+      live = true;
+      out.gain.cancelScheduledValues(ctx.currentTime);
+      out.gain.setTargetAtTime(0, ctx.currentTime, 0.9);
+    });
+    el.addEventListener('error', () => fail());
+    // A calm track near its end hands over to the next one.
+    el.addEventListener('timeupdate', () => {
+      if (p === current && !tense && !el.loop && el.duration - el.currentTime < TRACK_HANDOVER) nextCalm();
+    });
+    el.addEventListener('ended', () => { el.currentTime = 0; if (p === current) nextCalm(); });
+    return p;
+  }
+
+  /** A track cannot be loaded: the synthesised score takes over for good. */
+  function fail() {
+    if (broken) return;
+    broken = true;
+    live = false;
+    for (const p of [...players.calm, players.high]) p.el.pause();
+    current = null;
+    if (on && ctx) {
+      out.gain.cancelScheduledValues(ctx.currentTime);
+      out.gain.setTargetAtTime(MASTER, ctx.currentTime, 0.8);
+    }
+  }
+
+  function fade(p, to) {
+    const t = ctx.currentTime;
+    p.gain.gain.cancelScheduledValues(t);
+    p.gain.gain.setValueAtTime(p.gain.gain.value, t);
+    p.gain.gain.linearRampToValueAtTime(to, t + TRACK_FADE);
+  }
+
+  function play(p) {
+    const started = p.el.play();
+    // Not allowed yet (no tap has reached this element): try again on the next one.
+    started?.catch?.((err) => {
+      if (err?.name !== 'NotAllowedError' || retry) return;
+      retry = true;
+      const again = () => {
+        retry = false;
+        for (const type of ['pointerup', 'keydown']) globalThis.removeEventListener?.(type, again, true);
+        syncTracks();
+      };
+      for (const type of ['pointerup', 'keydown']) globalThis.addEventListener?.(type, again, true);
+    });
+  }
+
+  /** Crossfade to `p`. The one left is paused once it is silent; `rewind` puts it back to its start. */
+  function switchTo(p, rewind = false) {
+    if (p === current) return;
+    const old = current;
+    current = p;
+    if (old) {
+      fade(old, 0);
+      const turn = ++old.turn;
+      setTimeout(() => {
+        if (old.turn !== turn || current === old) return;
+        old.el.pause();
+        if (rewind) old.el.currentTime = 0;
+      }, TRACK_FADE * 1000 + 150);
+    }
+    p.turn++;
+    play(p);
+    fade(p, 1);
+  }
+
+  function nextCalm() {
+    if (tense || broken) return;
+    const from = players.calm[calmIndex];
+    calmIndex = (calmIndex + 1) % players.calm.length;
+    const to = players.calm[calmIndex];
+    if (to === from) play(to); else switchTo(to, true);
+  }
+
+  /** Make the right track the one that sounds: the high one while the Wake is high, else the calm one whose turn it is. */
+  function syncTracks() {
+    if (!players || broken || !on || !ctx) return;
+    const want = tense ? players.high : players.calm[calmIndex];
+    if (want !== current) switchTo(want);
+    else if (want.el.paused) play(want);
   }
 
   /** An enveloped oscillator into `dest`. */
@@ -185,6 +319,9 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
 
   function tick() {
     if (!ctx || ctx.state !== 'running') return;
+    // A recorded track is sounding: the score rests.
+    if (live) return;
+    if (nextBar < ctx.currentTime) nextBar = ctx.currentTime + 0.1;
     while (nextBar < ctx.currentTime + SCHEDULE_AHEAD) nextBar += scheduleBar(nextBar);
   }
 
@@ -192,25 +329,39 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (!ctx && !build()) return;
     ctx.resume?.();
     out.gain.cancelScheduledValues(ctx.currentTime);
-    out.gain.setTargetAtTime(MASTER, ctx.currentTime, 0.8);
+    out.gain.setTargetAtTime(live ? 0 : MASTER, ctx.currentTime, 0.8);
     if (nextBar < ctx.currentTime) nextBar = ctx.currentTime + 0.1;
     if (!timer) timer = setInterval(tick, TICK_MS);
     tick();
+    if (trackOut) {
+      trackOut.gain.cancelScheduledValues(ctx.currentTime);
+      trackOut.gain.setTargetAtTime(TRACK_LEVEL, ctx.currentTime, 0.8);
+      syncTracks();
+    }
   }
 
   function stop() {
     if (!ctx) return;
     out.gain.cancelScheduledValues(ctx.currentTime);
     out.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
+    if (trackOut) {
+      trackOut.gain.cancelScheduledValues(ctx.currentTime);
+      trackOut.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
+    }
     clearInterval(timer);
     timer = null;
-    setTimeout(() => { if (!on) ctx?.suspend?.(); }, 1200);
+    setTimeout(() => {
+      if (on) return;
+      // Held where it was, to go on from there when the music is turned back on.
+      current?.el.pause();
+      ctx?.suspend?.();
+    }, 1200);
   }
 
   const visibility = () => {
     if (!ctx || !on) return;
-    if (globalThis.document?.hidden) ctx.suspend?.();
-    else { ctx.resume?.(); nextBar = Math.max(nextBar, ctx.currentTime + 0.1); }
+    if (globalThis.document?.hidden) { current?.el.pause(); ctx.suspend?.(); }
+    else { ctx.resume?.(); nextBar = Math.max(nextBar, ctx.currentTime + 0.1); syncTracks(); }
   };
   globalThis.document?.addEventListener?.('visibilitychange', visibility);
 
@@ -234,6 +385,17 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       if (next.id !== mood.id) bar = 0;
       mood = { id: next.id, intensity: next.intensity };
     },
+    /**
+     * Is the Wake high (past half)? While it is, the high track plays in place of the calm ones.
+     * Only matters where there are recorded tracks.
+     */
+    setTense(next) {
+      if (tense === !!next) return;
+      tense = !!next;
+      if (unlocked) syncTracks();
+    },
+    /** The recorded track sounding now (its URL), or null (none has started, or they cannot be played): for checks. */
+    get track() { return live && current && !broken ? current.url : null; },
     /** Turn it on or off (remembered). Returns the new state. */
     toggle(want = !on) {
       on = !!want;

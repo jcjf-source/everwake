@@ -5,6 +5,11 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Recorded music
+- **Three recorded tracks** are now the game's music. "Abandoned Camps" and "The Unresolved Fifth" take turns in normal play, each fading into the other as it ends. Once the Wake is past half (Restless and on), "The Wrong Victory" fades in over them, and the calm track waits where it was until the Wake is low again.
+- The music button, and pausing when the page is hidden, work as before. The generated music is still there underneath: it plays until the first track has loaded, and if a track cannot be loaded.
+- Tracks are fetched when first needed, so the game starts as quickly as before.
+
 ### WebGL terrain
 - **The main map's land is drawn in 3D.** Slabs of land with soil sides are lit by a low sun and cast shadows; forests are thicker, with pines and broadleaf trees that sway; mountains are broken rock with snow on the high peaks; water ripples, pales towards the shore and laps foam along it. Colours, heights and the fog are the game's own, and everything else on the map (sites, routes, enemies, you) is drawn as before, in the same places.
 - **Storms** (`?weather=storm`) turn the light cold, lean the trees in gusts and roughen the water.

@@ -416,6 +416,15 @@ Fights are battle scenes since G08 (see "Battle rules" and "Battle scene" below)
 - Use requestAnimationFrame for rendering only; game simulation remains action-based and pauses when idle.
 - Handle resize, device pixel ratio, touch, mouse, wheel, and prevent accidental page scrolling in the play area.
 
+### Recorded music
+`src/audio/music.js` plays MP3 tracks from `src/audio/assets/` where `createMusic` is given `tracks` (`{ calm: [urls], high: url }`, set in `main.js`); without them, in Node, or on an offline context it is the synthesised score alone, as before.
+- **Players:** one `<audio>` element per track (never in the document, `preload="none"`), each through its own gain into a track bus beside the score's. They are streamed, not decoded: three tracks of about five megabytes would be some 70 MB each as decoded samples. A gain node sets the level because iOS ignores an element's `volume`.
+- **Which sounds** (`syncTracks`): the high track while `setTense(true)` (`main.js`: an expedition with the Wake at Restless or above, half the bar), else the calm track whose turn it is. Every change is a `TRACK_FADE` (4 s) crossfade; the track left is paused once silent and keeps its place. A calm track hands over to the next `TRACK_HANDOVER` (6 s) before its end and is rewound; the high track loops. The world's seed picks which calm track is first.
+- **With the score:** the score plays until a track's first `playing` event (`live`), then fades out and stops scheduling bars. A track that fails to load (`error`) turns the tracks off for the session and brings the score back. The mood (`setMood`) still only drives the score.
+- **Starting:** tracks start from `start()`, which runs in the first gesture or the music button's click. If the browser still refuses a `play()` (`NotAllowedError`), it is tried again on the next tap or key.
+- **Off and hidden:** the track bus fades with the score's; the current element is paused when the music is off or the page hidden, and goes on from there.
+- **Dev server:** `tools/serve.mjs` serves `.mp3` and answers byte ranges (`parseRange`), which Safari needs to play audio. GitHub Pages does both already.
+
 ### Tilted view (the default) and weather
 The main map is drawn with the tilted view; `?view=flat` draws it flat, as before. `?weather=storm` is a visual prototype, off by default. Neither changes game state or the save.
 - **The tilted view** draws the main map with a camera looking down at an angle (`src/render/tiltView.js`, `src/render/tiltRenderer.js`). The Map dialog keeps the flat view; the battle arena is tilted where there is WebGL (see "WebGL terrain") and flat otherwise.
