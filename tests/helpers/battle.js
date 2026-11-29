@@ -7,40 +7,51 @@
 import { DIRECTIONS, hexAdd } from '../../src/world/hex.js';
 import { fromBattleAction } from '../../src/systems/battleFlow.js';
 import { restoreBattle } from '../../src/systems/battle.js';
+import { scenePick } from '../../src/systems/sites.js';
 
-const MAX_TURNS = 200;
+const MAX_ACTIONS = 600;
 
 /** Is battle action `a` an attack (a strike, or a card that strikes)? */
-const isAttack = (battle, a) => a.type === 'strike' || (a.type === 'card' && a.target !== undefined) || (a.type === 'card' && battle.hand()[a.index] === 'cleave');
+const isAttack = (battle, a) => a.type === 'strike' || (a.type === 'card' && !!battle.cardAt(a.index).attack);
 
 /** Take battle action `a` (battle module form). */
 export const battleAct = (turns, game, a) => turns.perform(game, fromBattleAction(a));
 
 /**
  * Win the battle under way (the player is made sturdy enough first unless
- * `sturdy` is false): strike, turn after turn. Returns the last result.
+ * `sturdy` is false): strike while there is energy, then end the turn.
+ * The technique pick a win offers is skipped unless `spoils` is 'leave'.
+ * Returns the last battle result, with the skipped pick's events added.
  */
-export function winBattle(turns, game, { sturdy = true } = {}) {
+export function winBattle(turns, game, { sturdy = true, spoils = 'skip' } = {}) {
   if (sturdy) { game.player.maxHealth = 999; game.player.health = 999; patchHealth(game); }
   let r = null;
-  for (let i = 0; i < MAX_TURNS && game.battle; i++) {
+  for (let i = 0; i < MAX_ACTIONS && game.battle; i++) {
     const b = game.battle;
     const opts = b.options();
-    r = battleAct(turns, game, opts.find((a) => isAttack(b, a)) ?? opts[0]);
+    r = battleAct(turns, game, opts.find((a) => isAttack(b, a)) ?? { type: 'endTurn' });
     if (!r.ok) throw new Error(`battle action refused: ${r.reason}`);
   }
+  if (spoils === 'skip') skipSpoils(turns, game, r);
   return r;
 }
 
-/** Lose the battle under way: at 1 health, strike weakly until a blow lands (the enemies are made sturdy first). */
+/** Take nothing from the technique pick a fight won offers, if one is up; its events are added to `into.events`. */
+export function skipSpoils(turns, game, into = null) {
+  if (scenePick(game)?.pool !== 'technique') return null;
+  const r = turns.perform(game, { type: 'eventPick', choice: null });
+  if (!r.ok) throw new Error(`skipping the spoils was refused: ${r.reason}`);
+  if (into) into.events.push(...r.events);
+  return r;
+}
+
+/** Lose the battle under way: at 1 health, end turn after turn until a blow lands (the enemies are made sturdy first). */
 export function loseBattle(turns, game) {
   game.player.health = 1;
   patchHealth(game, (data) => { for (const e of data.enemies) if (e.health > 0) e.health = e.maxHealth; });
   let r = null;
-  for (let i = 0; i < MAX_TURNS && game.battle; i++) {
-    const b = game.battle;
-    const strike = b.options().find((a) => a.type === 'strike');
-    r = battleAct(turns, game, strike);
+  for (let i = 0; i < MAX_ACTIONS && game.battle; i++) {
+    r = battleAct(turns, game, { type: 'endTurn' });
     if (!r.ok) throw new Error(`battle action refused: ${r.reason}`);
   }
   return r;

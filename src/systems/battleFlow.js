@@ -80,7 +80,8 @@ import { WAKE } from '../data/expeditionTuning.js';
 import { createConditionReaction, defeat, playerStats } from './combat.js';
 import { addItems, removeItem } from './inventory.js';
 import { applyBattleCharges, findCard } from './pouch.js';
-import { continueScene } from './sites.js';
+import { continueScene, offerSpoils } from './sites.js';
+import { BATTLE_RULE_DEFAULTS } from '../data/relics.js';
 import { relicRule, noteRule } from './relics.js';
 import { freeNeighbour, addTransient } from './spawns.js';
 import { hashInts } from '../core/rng.js';
@@ -92,7 +93,10 @@ import { createHoundReaction, isHound, houndSlain } from './hound.js';
 export const BATTLE_JOIN_RANGE = 2;
 
 /** The basic battle actions (`battleBasic.kind`). */
-export const BATTLE_BASICS = Object.freeze(['strike', 'use', 'flee']);
+export const BATTLE_BASICS = Object.freeze(['strike', 'use', 'endTurn', 'flee']);
+
+/** The battle rules that are a relic's catch, shown as soon as a fight starts under them. */
+const START_CATCHES = Object.freeze(['noFlee', 'drawLess', 'enemyDamage', 'startBleed', 'slowStart', 'blockLess']);
 
 const copy = (h) => ({ q: h.q, r: h.r });
 const seedOf = (game) => (game.world.seedNumber ?? 0) >>> 0;
@@ -107,8 +111,11 @@ export function battleEnemiesFor(game, engaged) {
 
 /** The rules of a battle starting now, from the relics slotted (W04; systems/battle.js NO_RULES for their shape). */
 export function battleRulesOf(game) {
-  return { noFlee: relicRule(game, 'noFlee'), thorns: relicRule(game, 'thorns'), halfHeal: relicRule(game, 'halfHeal') };
+  return Object.fromEntries(Object.keys(BATTLE_RULE_DEFAULTS).map((k) => [k, relicRule(game, k)]));
 }
+
+/** The `relicRevealed` events for the catches a battle starting under `rules` shows at once. */
+export const startCatches = (game, rules) => START_CATCHES.filter((k) => rules[k]).flatMap((k) => noteRule(game, k));
 
 /** Is a battle starting now the first of this expedition? (none won or fled yet; a defeat ends the expedition) */
 const isFirstBattle = (game) => {
@@ -150,7 +157,7 @@ export function startBattle(game, engaged) {
     })),
     rules,
   });
-  if (rules.noFlee) after.push(...noteRule(game, 'noFlee'));
+  after.push(...startCatches(game, rules));
   return [...before, { type: 'battleStarted', at, ids: foes.map((e) => e.id), enemies: foes.map((e) => e.type), hand: game.battle.hand() }, ...after];
 }
 
@@ -280,12 +287,18 @@ export function endBattle(game, turnEvents = []) {
     }
   }
   // W06: a fight wakes the land, a flight more so.
-  if (outcome === 'won') events.push(...raiseWake(game, WAKE.battleWon, 'battle'));
-  else if (outcome === 'fled') events.push(...raiseWake(game, WAKE.battleFled, 'battle'));
+  // A Crow Feather (`battleWake`) makes every fight wake it more: its catch.
+  const more = relicRule(game, 'battleWake');
+  if (outcome === 'won') events.push(...raiseWake(game, WAKE.battleWon + more, 'battle'));
+  else if (outcome === 'fled') events.push(...raiseWake(game, WAKE.battleFled + more, 'battle'));
+  if (more > 0 && outcome !== 'defeated') events.push(...noteRule(game, 'battleWake'));
   // W10: the Hound slain: a relic, and the Wake set back.
   if (hound && game.expedition?.status === 'active') events.push(...houndSlain(game));
   // W03: a battle a site's scene started; won, the scene goes on (systems/sites.js).
+  // A fight won offers a technique (systems/deck.js): in the scene that started it, or in a scene of its own.
+  // (Not after a hold: the stone carries you home, and the run deck ends with the expedition.)
   if (game.scene) events.push(...continueScene(game, outcome));
+  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game));
   // W09: a hold lived through opens the waystone; otherwise those still waiting never come.
   if (hold) {
     dismissReserve(game, waiting);
@@ -327,6 +340,7 @@ export function battleFitProblem(battle, game) {
   const charged = battle.charged();
   // W04: the rules it is fought under are the slotted relics' (they can't change during a battle).
   if (JSON.stringify(battle.rules()) !== JSON.stringify(battleRulesOf(game))) return 'the battle\'s rules do not match the relics slotted';
+  if (JSON.stringify([...battle.honed()].sort()) !== JSON.stringify([...(game.player.deck?.honed ?? [])].sort())) return 'the battle\'s honed cards do not match the deck';
   if (charged.length !== pouch.length || charged.some((c, i) => c.id !== pouch[i].id || c.charges > pouch[i].charges)) {
     return 'the battle\'s charged cards do not match the pouch';
   }

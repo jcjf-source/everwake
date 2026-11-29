@@ -57,6 +57,7 @@ test('player starts at the given hex with full health and the starting kit', () 
     inventory: { items: { rations: 2, healingPotion: 1 }, equipped: { weapon: 'huntingKnife', armor: 'paddedJerkin' } },
     pouch: [],
     relics: [],
+    deck: { techniques: [], honed: [], cut: {} },
   });
 });
 

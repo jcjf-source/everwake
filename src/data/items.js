@@ -39,10 +39,10 @@ const defs = [
   { id: 'driftSample', name: 'Drift sample', plural: 'Drift samples', kind: 'sample', about: 'A twist of air that keeps turning in its jar.' },
   { id: 'hollowLightSample', name: 'Hollow light sample', plural: 'Hollow light samples', kind: 'sample', about: 'A stone that glows with a light of its own.' },
   { id: 'mirefogSample', name: 'Mirefog sample', plural: 'Mirefog samples', kind: 'sample', about: 'A stoppered vial of fog. Don’t breathe it.' },
-  { id: 'huntingKnife', name: 'Hunting knife', plural: 'Hunting knives', kind: 'weapon', attack: 2, battleCards: { slash: 3, lunge: 1 }, about: 'Plain, sharp, and better than bare hands.' },
-  { id: 'shortSword', name: 'Short sword', plural: 'Short swords', kind: 'weapon', attack: 3, battleCards: { slash: 3, lunge: 1, cleave: 1 }, about: 'Old but sound steel.' },
-  { id: 'paddedJerkin', name: 'Padded jerkin', plural: 'Padded jerkins', kind: 'armor', defense: 1, battleCards: { brace: 2, sidestep: 1 }, about: 'Quilted cloth that softens a blow.' },
-  { id: 'ringMail', name: 'Ring mail', kind: 'armor', defense: 2, battleCards: { brace: 2, holdFast: 1, sidestep: 1 }, about: 'Heavy rings on leather; turns teeth and blades.' },
+  { id: 'huntingKnife', name: 'Hunting knife', plural: 'Hunting knives', kind: 'weapon', attack: 2, battleCards: { slash: 4, lunge: 1 }, about: 'Plain, sharp, and better than bare hands.' },
+  { id: 'shortSword', name: 'Short sword', plural: 'Short swords', kind: 'weapon', attack: 3, battleCards: { slash: 4, lunge: 1, cleave: 1 }, about: 'Old but sound steel.' },
+  { id: 'paddedJerkin', name: 'Padded jerkin', plural: 'Padded jerkins', kind: 'armor', defense: 1, battleCards: { brace: 4, sidestep: 1 }, about: 'Quilted cloth that softens a blow.' },
+  { id: 'ringMail', name: 'Ring mail', kind: 'armor', defense: 2, battleCards: { brace: 4, holdFast: 1, sidestep: 1 }, about: 'Heavy rings on leather; turns teeth and blades.' },
 ];
 for (const d of defs) {
   if (d.battleCards) Object.freeze(d.battleCards);

@@ -3,8 +3,8 @@
  * dialog over the world map, so no tap reaches the map behind it. It shows
  * you and the line of enemies (render/battleArt.js; a picture only: a
  * battle has no positions), the status line, each enemy with its health
- * and intent, the 3-card hand and the basic actions (Strike, Use item,
- * Flee), and what the last turn did.
+ * intent and statuses, the hand (each card with its energy cost) and the
+ * basic actions (Strike, Use item, End turn, Flee), and what last happened.
  *
  * DOM only. What it shows comes from ui/battleText.js; every action it takes
  * is a battle action through the turn pipeline (main.js `onAct`). Choosing a
@@ -57,7 +57,7 @@ export function createBattlePanel(el, handlers, report) {
 
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
-  function button(cls, text, label, data, { enabled = true, armed = false, sub = '' } = {}) {
+  function button(cls, text, label, data, { enabled = true, armed = false, sub = '', cost = null } = {}) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = cls;
@@ -69,6 +69,13 @@ export function createBattlePanel(el, handlers, report) {
     const name = document.createElement('span');
     name.className = `${cls.split(' ')[0]}__name`;
     name.textContent = text;
+    if (cost !== null) {
+      const pip = document.createElement('span');
+      pip.className = `${cls.split(' ')[0]}__cost`;
+      pip.textContent = String(cost);
+      pip.setAttribute('aria-hidden', 'true');
+      b.append(pip);
+    }
     b.append(name);
     if (sub) {
       const small = document.createElement('span');
@@ -104,14 +111,21 @@ export function createBattlePanel(el, handlers, report) {
         const intent = document.createElement('span');
         intent.className = 'battle-enemy__intent';
         intent.textContent = e.intentText;
-        li.append(name, ' ', intent);
+        li.append(name, ' ');
+        if (e.tags.length) {
+          const tags = document.createElement('span');
+          tags.className = 'battle-enemy__tags';
+          tags.textContent = e.tags.join(' · ');
+          li.append(tags, ' ');
+        }
+        li.append(intent);
         return li;
       }));
       // A charged card (G11) is marked, and its name carries its uses ("Whirlwind · 2 uses").
-      el.hand.replaceChildren(...hand.map((c) => button(c.charges === null ? 'battle-card' : 'battle-card battle-card--charged', c.name, c.label,
+      el.hand.replaceChildren(...hand.map((c) => button(`battle-card${c.charges === null ? '' : ' battle-card--charged'}${c.honed ? ' battle-card--honed' : ''}`, c.name, c.label,
         { key: `card${c.index}`, cardIndex: String(c.index), card: c.card, ...(c.charges === null ? {} : { charges: String(c.charges) }) },
-        { enabled: c.enabled, armed: c.armed, sub: c.about })));
-      el.basics.replaceChildren(...basics.map((x) => button('battle-basic hud-button', x.text, x.label, { key: `basic${x.kind}`, kind: x.kind },
+        { enabled: c.enabled, armed: c.armed, sub: c.about, cost: c.cost })));
+      el.basics.replaceChildren(...basics.map((x) => button(`battle-basic hud-button${x.kind === 'endTurn' ? ' battle-basic--end' : ''}`, x.text, x.label, { key: `basic${x.kind}`, kind: x.kind },
         { enabled: x.enabled, armed: x.armed })));
       el.choices.replaceChildren(...choices.map((c, i) => button('battle-choice hud-button', c.text, c.label, { key: `choice${c.key}`, choice: String(i) })));
       el.choices.hidden = choices.length === 0;
@@ -119,7 +133,7 @@ export function createBattlePanel(el, handlers, report) {
       el.choiceRow.hidden = !pending;
       // Keep focus near where it was: the same control, else the first choice, else the first usable card or action.
       const again = focusKey && el.dialog.querySelector(`button[data-key="${focusKey}"]:not([disabled])`);
-      const first = el.choices.querySelector('button') ?? el.dialog.querySelector('.battle-card:not([disabled]), .battle-basic:not([disabled])');
+      const first = el.choices.querySelector('button') ?? el.dialog.querySelector('.battle-card:not([disabled])') ?? el.dialog.querySelector('.battle-basic--end');
       if (el.dialog.open && (again || first) && (!el.dialog.contains(document.activeElement) || !again)) (again || first).focus({ preventScroll: true });
     }
     surface.requestRepaint();

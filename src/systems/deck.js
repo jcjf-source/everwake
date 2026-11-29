@@ -1,0 +1,204 @@
+/**
+ * The run deck: the cards a player fights with on this expedition, and how
+ * it grows.
+ *
+ * **What it is.** `game.player.deck: { techniques, honed, cut }`:
+ *  - `techniques`: the technique cards picked up this expedition (ids, a
+ *    card may be held more than once);
+ *  - `honed`: the card ids honed this expedition. Honing is by card, not
+ *    by copy: every Slash you hold is Slash+ once Slash is honed;
+ *  - `cut`: how many copies of each gear card have been cut,
+ *    `{ cardId: n }` (a cut technique is simply taken out of `techniques`).
+ * The deck itself is derived: the gear's cards, less the cut, plus the
+ * techniques (systems/battle.js runCardsFor), so changing gear in the
+ * field changes the deck with it. A new expedition starts with an empty
+ * `deck` (entities/player.js): the run deck never outlasts the expedition,
+ * whether it ends in a return or a defeat.
+ *
+ * **How it grows.** Three picks (systems/rewards.js draws them through
+ * these; a choice is `{ technique: id }`, `{ hone: id }` or `{ cut: id }`):
+ *  - `technique`: one of three techniques, after every fight won
+ *    (systems/battleFlow.js) and wherever an event says. Drawn from the
+ *    techniques known;
+ *  - `hone`: one of up to three cards in the deck to hone;
+ *  - `cut`: one of up to three cards in the deck to cut (never below
+ *    MIN_DECK cards).
+ *
+ * **What is permanent.** `game.progress.techniques`: the techniques that
+ * can turn up, in the order learned. A new game knows TECHNIQUES_START
+ * (data/battleCards.js); a `teach` effect (systems/sites.js) adds one, of
+ * a tier the place's distance allows. Kept through defeat, like blueprints.
+ *
+ * Simulation only (no DOM).
+ */
+import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, battleCardDef, canHone, isTechnique, GEAR_CARD_IDS } from '../data/battleCards.js';
+import { runCardsFor } from './battle.js';
+
+/** A deck is never cut below this many cards. */
+export const MIN_DECK = 6;
+/** The most techniques one expedition can hold (a save check; far more than fights allow). */
+export const MAX_TECHNIQUES = 60;
+/** The picks this module draws (data/rewards.js DECK_POOL_IDS names the same three). */
+export const DECK_POOLS = Object.freeze(['technique', 'hone', 'cut']);
+/** Choices a deck pick offers before relics add to it. */
+const PICK = 3;
+
+/** A new expedition's run deck. */
+export const emptyDeck = () => ({ techniques: [], honed: [], cut: {} });
+
+const deckOf = (game) => {
+  const d = game.player.deck;
+  if (!d || typeof d !== 'object') game.player.deck = emptyDeck();
+  return game.player.deck;
+};
+
+// ---------------------------------------------------------------- reading
+
+/** The deck as counts, `{ cardId: n }` (the pouch's charged cards aside). */
+export const deckCards = (game) => runCardsFor(game.player);
+
+/** How many cards the deck holds. */
+export const deckSize = (game) => Object.values(deckCards(game)).reduce((a, b) => a + b, 0);
+
+/** Is card `id` honed this expedition? */
+export const isHoned = (game, id) => (game.player.deck?.honed ?? []).includes(id);
+
+/**
+ * The deck for display, gear cards first, then techniques, each in data
+ * order: `[{ id, count, honed, kind: 'gear' | 'technique' }]`.
+ */
+export function deckList(game) {
+  const cards = deckCards(game);
+  const order = [...GEAR_CARD_IDS, ...TECHNIQUE_IDS].filter((id) => cards[id] > 0);
+  return order.map((id) => ({ id, count: cards[id], honed: isHoned(game, id), kind: isTechnique(id) ? 'technique' : 'gear' }));
+}
+
+// ---------------------------------------------------------------- what is known
+
+/** The techniques a new game knows (a copy). */
+export const startingTechniques = () => [...TECHNIQUES_START];
+
+/** The techniques that can turn up now, in the order learned. */
+export const knownTechniques = (game) => game.progress?.techniques ?? startingTechniques();
+
+/**
+ * The techniques a place of distance tier `tierIndex` (0 inner, 1 mid,
+ * 2 deep) could teach now: not yet known, tier ≤ tierIndex + 2 (so the
+ * Inner Wilds teach tier 2, and anywhere beyond teaches everything), in
+ * TECHNIQUE_IDS order.
+ */
+export function learnableTechniques(game, tierIndex) {
+  const known = knownTechniques(game);
+  return TECHNIQUE_IDS.filter((id) => !known.includes(id) && BATTLE_CARDS[id].tier <= tierIndex + 2);
+}
+
+/**
+ * Learn a technique at a place of tier `tierIndex`, picked by hash `u32`
+ * among those it could teach: a `techniqueLearned { technique, …where }`
+ * event, or null when there is nothing left to learn there.
+ */
+export function teachTechnique(game, tierIndex, u32, where = {}) {
+  const options = learnableTechniques(game, tierIndex);
+  if (!options.length) return null;
+  const id = options[(u32 >>> 0) % options.length];
+  game.progress.techniques = [...knownTechniques(game), id];
+  return { type: 'techniqueLearned', technique: id, ...where };
+}
+
+// ---------------------------------------------------------------- picks
+
+/** The card ids in the deck that could be honed now. */
+export const honeable = (game) => Object.keys(deckCards(game)).filter((id) => canHone(id) && !isHoned(game, id));
+
+/** The card ids in the deck that could be cut now (none once the deck is down to MIN_DECK). */
+export const cuttable = (game) => (deckSize(game) > MIN_DECK ? Object.keys(deckCards(game)) : []);
+
+/** Up to `n` of `ids`, in an order seeded by `hash(i)` (a uint32 for draw i). */
+function sample(ids, n, hash) {
+  const left = [...ids];
+  const out = [];
+  for (let i = 0; i < n && left.length; i++) out.push(left.splice((hash(i) >>> 0) % left.length, 1)[0]);
+  return out;
+}
+
+/**
+ * The choices a deck pick of `pool` offers now, drawn by `hash(n)`; `extra`
+ * more than the usual three (a Hollow Coin). Fewer, or none, when the deck
+ * has less to offer.
+ * @returns {Array<{ technique: string } | { hone: string } | { cut: string }>}
+ */
+export function drawDeckPick(game, pool, hash, extra = 0) {
+  const n = PICK + extra;
+  const data = (ids) => ids.sort((a, b) => TECHNIQUE_IDS.concat(GEAR_CARD_IDS).indexOf(a) - TECHNIQUE_IDS.concat(GEAR_CARD_IDS).indexOf(b));
+  switch (pool) {
+    case 'technique': return sample(knownTechniques(game), n, hash).map((id) => ({ technique: id }));
+    case 'hone': return sample(data(honeable(game)), n, hash).map((id) => ({ hone: id }));
+    case 'cut': return sample(data(cuttable(game)), n, hash).map((id) => ({ cut: id }));
+    default: throw new RangeError(`no deck pick ${pool}`);
+  }
+}
+
+/** Which kind of deck choice `c` is (`technique`, `hone`, `cut`), or null. */
+export function deckChoiceKind(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).length !== 1) return null;
+  return DECK_POOLS.find((k) => k in c) ?? null;
+}
+
+/**
+ * Take deck choice `c` (checked by the caller as a current choice): what
+ * it did, `{ kind: 'technique' | 'hone' | 'cut', card }`.
+ */
+export function takeDeckChoice(game, c) {
+  const d = deckOf(game);
+  const kind = deckChoiceKind(c);
+  const id = c[kind];
+  if (kind === 'technique') d.techniques.push(id);
+  else if (kind === 'hone') { if (!d.honed.includes(id)) d.honed.push(id); }
+  else if (kind === 'cut') {
+    const at = d.techniques.indexOf(id);
+    if (at >= 0) d.techniques.splice(at, 1);
+    else d.cut[id] = (d.cut[id] ?? 0) + 1;
+  } else throw new Error('takeDeckChoice: not a deck choice');
+  return { kind, card: id };
+}
+
+/** Problem with one saved deck choice against the game, or null. */
+export function deckChoiceProblem(c, game) {
+  const kind = deckChoiceKind(c);
+  if (!kind) return 'a pick choice is malformed';
+  const id = c[kind];
+  if (kind === 'technique') return isTechnique(id) ? null : 'a pick offers an unknown technique';
+  const cards = deckCards(game);
+  if (!(cards[id] > 0)) return 'a pick names a card that is not in the deck';
+  if (kind === 'hone' && (!canHone(id) || isHoned(game, id))) return 'a pick offers a card that can’t be honed';
+  return null;
+}
+
+// ---------------------------------------------------------------- saves
+
+/**
+ * Problem with a saved run deck, or null. (The cut may name gear no longer
+ * worn: it then cuts nothing, systems/battle.js runCardsFor.)
+ */
+export function deckProblem(deck) {
+  if (!deck || typeof deck !== 'object' || Array.isArray(deck)) return 'the deck must be an object';
+  if (Object.keys(deck).sort().join() !== 'cut,honed,techniques') return 'the deck must be { techniques, honed, cut }';
+  if (!Array.isArray(deck.techniques) || deck.techniques.length > MAX_TECHNIQUES || deck.techniques.some((id) => !isTechnique(id))) return 'the deck holds unknown techniques';
+  if (!Array.isArray(deck.honed) || deck.honed.some((id) => !canHone(id)) || new Set(deck.honed).size !== deck.honed.length) return 'the deck’s honed cards are impossible';
+  if (!deck.cut || typeof deck.cut !== 'object' || Array.isArray(deck.cut)) return 'the deck’s cut cards must be an object';
+  for (const [id, n] of Object.entries(deck.cut)) {
+    if (!GEAR_CARD_IDS.includes(id) || !Number.isSafeInteger(n) || n < 1 || n > 20) return 'the deck’s cut cards are impossible';
+  }
+  return null;
+}
+
+/** Problem with a saved list of known techniques, or null: technique ids, each once, the starting ones among them. */
+export function techniquesProblem(list) {
+  if (!Array.isArray(list)) return 'known techniques must be a list';
+  if (list.some((id) => !isTechnique(id)) || new Set(list).size !== list.length) return 'known techniques must be techniques, each once';
+  if (TECHNIQUES_START.some((id) => !list.includes(id))) return 'the starting techniques must be known';
+  return null;
+}
+
+/** The name of card `id` as the deck shows it ("Slash+", when honed). */
+export const cardNameIn = (game, id) => `${battleCardDef(id)?.name ?? id}${isHoned(game, id) ? '+' : ''}`;

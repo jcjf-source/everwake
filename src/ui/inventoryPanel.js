@@ -17,7 +17,7 @@ import {
   describeSlot, describeStats, effectText, itemButton, refusalNote, unequipButton,
 } from './itemText.js';
 import { describeHealth } from './combatText.js';
-import { describePouchHeading, pouchRows } from './pouchText.js';
+import { describePouchHeading, pouchRows, describeDeckHeading, deckRows } from './pouchText.js';
 import { describeRelicHeading, relicRows } from './relicText.js';
 
 /**
@@ -104,6 +104,27 @@ export function createInventoryPanel(el, handlers) {
       li.className = 'pack-row pack-row--empty';
       li.textContent = 'Nothing carried.';
       el.list.append(li);
+    }
+
+    // The run deck: what you fight with, apart from the pouch.
+    if (el.deck) {
+      el.deckHeading.textContent = describeDeckHeading(v.deckSize);
+      el.deck.replaceChildren(...deckRows(v.deck).map((r) => {
+        const li = document.createElement('li');
+        li.className = 'pack-row';
+        li.dataset.card = r.card;
+        const what = document.createElement('span');
+        what.className = 'pack-row__name';
+        what.textContent = r.name;
+        const detail = document.createElement('span');
+        detail.className = 'pack-row__detail';
+        detail.textContent = r.detail;
+        const text = document.createElement('span');
+        text.className = 'pack-row__text';
+        text.append(what, detail);
+        li.append(text);
+        return li;
+      }));
     }
 
     // The pouch (G11).

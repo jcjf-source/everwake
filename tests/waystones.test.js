@@ -89,7 +89,7 @@ test('the battle rules of a hold: the reserve arrives on its turns, and living t
     hold: { turns: 4, reserve: [{ id: 2, type: 'wolf', home: hex(-3, 0), arrive: 3 }] },
   });
   assert.deepEqual(b.hold(), { turns: 4, left: 4, waiting: 1, next: 3 });
-  const play = () => b.act(b.options().find((a) => a.type === 'card') ?? b.options()[0]);
+  const play = () => b.act({ type: 'endTurn' });
   let r = play();
   assert.equal(r.outcome, null);
   assert.equal(b.enemies().length, 1, 'turn 2: still one');
@@ -114,9 +114,11 @@ test('a hold with nobody standing brings the next group at once', () => {
     enemies: [{ id: 1, type: 'boar', home: hex(1, 0) }],
     hold: { turns: 6, reserve: [{ id: 2, type: 'wolf', home: hex(-3, 0), arrive: 5 }] },
   });
-  const r = b.act({ type: 'strike', target: 1 });
+  let r = b.act({ type: 'strike', target: 1 });
   assert.equal(r.outcome, null, 'not won while someone is still to come');
-  assert.ok(r.events.some((e) => e.type === 'battleArrived'), 'the wolf comes now, not on turn 5');
+  assert.ok(r.events.some((e) => e.type === 'battleEnemyDown'));
+  r = b.act({ type: 'endTurn' });
+  assert.ok(r.events.some((e) => e.type === 'battleArrived'), 'the wolf comes at the end of the turn, not on turn 5');
   const r2 = b.act({ type: 'strike', target: 2 });
   assert.equal(r2.ok, true);
 });

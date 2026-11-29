@@ -15,6 +15,7 @@ import { CONSUMABLE_IDS, ITEMS, SLOTS, itemDef, slotOf } from '../data/items.js'
 import { countOf, equip, equippedIn, removeItem, unequip } from './inventory.js';
 import { playerStats } from './combat.js';
 import { pouchCapacityOf, pouchList } from './pouch.js';
+import { deckList, deckSize } from './deck.js';
 import { relicRule, noteRule, relicList, relicSlotsOf, checkSlotRelic, isRelicKnown } from './relics.js';
 
 // ---------------------------------------------------------------- use
@@ -146,5 +147,7 @@ export function inventoryView(game) {
     })),
     relicSlots: relicSlotsOf(game),
     pouch: pouchList(game), pouchCapacity: pouchCapacityOf(game), drop,
+    // The run deck (systems/deck.js): the gear's cards and this expedition's techniques.
+    deck: deckList(game), deckSize: deckSize(game),
   };
 }

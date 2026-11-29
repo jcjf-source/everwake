@@ -142,4 +142,18 @@ export const CAVE_EVENTS = Object.freeze([
       leave('You back out slowly.'),
     ],
   },
+  {
+    // The run deck: somewhere dry and quiet to think.
+    id: 'caveQuietLedge',
+    title: 'The quiet ledge',
+    sites: ['cave'],
+    tiers: ['inner', 'mid', 'deep'],
+    hint: 'A shallow cave, dry and out of the wind.',
+    text: 'A shallow cave with a dry ledge at the back, out of the wind. Nothing lives here. It is the first place in days where nothing is watching you.',
+    options: [
+      { label: 'Practise where nothing can see', outcomes: [{ weight: 1, text: 'You go through it again and again in the half dark.', effects: [{ reward: 'hone' }] }] },
+      { label: 'Rest, and think about what to leave behind', outcomes: [{ weight: 1, text: 'You sleep a little, and wake knowing what you can do without.', effects: [{ heal: 4 }, { reward: 'cut' }] }] },
+      leave(),
+    ],
+  },
 ]);

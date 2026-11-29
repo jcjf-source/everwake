@@ -4,7 +4,7 @@
  * uses"), the pouch's rows in the Pack dialog, and the pouch's events. Pure;
  * unit tested, and mirrored by the browser check.
  */
-import { battleCardDef } from '../data/battleCards.js';
+import { battleCardDef, cardAs } from '../data/battleCards.js';
 import { withArticle } from './craftText.js';
 
 /** "1 use", "2 uses". */
@@ -42,6 +42,23 @@ export function pouchRows(pouch) {
 export function describeCardFound(e) {
   const a = withArticle(battleCardDef(e.card)?.name ?? e.card);
   return e.left ? `You find ${a} · your pouch is full, so you leave it` : `You find ${a} (${describeUses(e.charges)}) · into your pouch`;
+}
+
+/** "Deck · 10 cards". */
+export const describeDeckHeading = (size) => `Deck · ${size} ${size === 1 ? 'card' : 'cards'}`;
+
+/**
+ * The run deck as rows (systems/deck.js deckList): `[{ card, name, detail }]`,
+ * "Slash+ ×4" with what the card does as it now plays.
+ */
+export function deckRows(deck) {
+  return deck.map((c) => {
+    const def = cardAs(c.id, c.honed);
+    return {
+      card: c.id, name: `${def.name}${c.count > 1 ? ` ×${c.count}` : ''}`,
+      detail: `${def.cost} energy · ${def.about}${c.kind === 'technique' ? ' (a technique: lost when the expedition ends)' : ''}`,
+    };
+  });
 }
 
 /** One pouch event as a sentence, or null if it is not one. */

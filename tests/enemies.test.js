@@ -48,12 +48,14 @@ const types = (result) => result.events.map((e) => e.type);
 // ---------------------------------------------------------------- data
 
 test('every enemy archetype is valid, and they are distinguishable', () => {
-  assert.deepEqual([...ENEMY_TYPE_IDS], ['wolf', 'boar', 'skeleton', 'hound']);
+  assert.deepEqual([...ENEMY_TYPE_IDS], ['wolf', 'boar', 'skeleton', 'adder', 'crows', 'bear', 'wisp', 'husk', 'hound']);
   for (const id of ENEMY_TYPE_IDS) assert.deepEqual(validateEnemyType(ENEMY_TYPES[id], SIGHT_RADIUS), [], id);
   const sig = (d) => JSON.stringify([d.health, d.attack, d.defense, d.detectRange, d.leashRange, d.moveEvery, d.charge ?? 0, d.territory ?? 0]);
-  assert.equal(new Set(ENEMY_TYPE_IDS.map((id) => sig(ENEMY_TYPES[id]))).size, 4, 'distinct stats');
+  assert.equal(new Set(ENEMY_TYPE_IDS.map((id) => sig(ENEMY_TYPES[id]))).size, ENEMY_TYPE_IDS.length, 'distinct stats');
   // W10: the Hound is the strongest, never placed on the map, and the only hunter.
-  assert.ok(ENEMY_TYPE_IDS.every((id) => id === 'hound' || ENEMY_TYPES.hound.attack > ENEMY_TYPES[id].attack));
+  // (A wisp's one blast is heavier, but it is put out long before the Hound would be.)
+  assert.ok(ENEMY_TYPE_IDS.every((id) => id === 'hound' || id === 'wisp' || ENEMY_TYPES.hound.attack > ENEMY_TYPES[id].attack));
+  assert.ok(ENEMY_TYPE_IDS.every((id) => id === 'hound' || ENEMY_TYPES.hound.health > ENEMY_TYPES[id].health));
   assert.deepEqual(ENEMY_TYPES.hound.habitat, {});
   assert.deepEqual(ENEMY_TYPE_IDS.filter((id) => ENEMY_TYPES[id].hunter), ['hound']);
   assert.ok(ENEMY_TYPES.boar.attack > ENEMY_TYPES.wolf.attack, 'boars hit hardest');
@@ -98,7 +100,8 @@ test('spawns are deterministic, on dry walkable land, apart, and clear of the sa
     });
     assert.equal(keys.size, w.enemySpawns.length, 'one enemy per hex');
   }
-  assert.deepEqual([...seen].sort(), ['boar', 'skeleton', 'wolf']);
+  // Bears, wisps and warden husks keep to the Mid Wilds and beyond, so these small maps may hold none.
+  assert.deepEqual([...seen].filter((t) => !['bear', 'wisp', 'husk'].includes(t)).sort(), ['adder', 'boar', 'crows', 'skeleton', 'wolf']);
 });
 
 test('beasts live in their habitat and skeletons guard ruins', () => {
@@ -107,13 +110,16 @@ test('beasts live in their habitat and skeletons guard ruins', () => {
   for (const seed of SEEDS) {
     const w = worldOf(seed);
     for (const e of w.enemySpawns) {
-      if (e.type === 'skeleton') {
-        assert.ok(hexNeighbors(e).some((n) => w.poiAt(n)?.type === 'ruins'), `${seed}: skeleton ${hexKey(e)} beside ruins`);
+      if (e.type === 'skeleton' || e.type === 'husk') {
+        assert.ok(hexNeighbors(e).some((n) => w.poiAt(n)?.type === 'ruins'), `${seed}: ${e.type} ${hexKey(e)} beside ruins`);
+        // A husk stands guard only far enough out.
+        if (e.type === 'husk') assert.ok(hexNeighbors(e).some((n) => w.poiAt(n)?.type === 'ruins' && hexDistance(n, w.sanctuary) >= ENEMY_TYPES.husk.guards.from));
       } else {
         assert.ok((ENEMY_TYPES[e.type].habitat[w.tileAt(e).terrain] ?? 0) > 0, `${seed}: ${e.type} on ${w.tileAt(e).terrain}`);
+        assert.ok(hexDistance(e, w.sanctuary) >= (ENEMY_TYPES[e.type].from ?? 0), `${seed}: ${e.type} too near the sanctuary`);
       }
     }
-    guards += w.enemySpawns.filter((e) => e.type === 'skeleton').length;
+    guards += w.enemySpawns.filter((e) => e.type === 'skeleton' || e.type === 'husk').length;
     ruins += w.pois.filter((p) => p.type === 'ruins' && hexDistance(p, w.sanctuary) > CLEARANCE).length;
   }
   assert.ok(guards >= ruins * 0.5, `most ruins are guarded (${guards} of ${ruins})`);
@@ -134,9 +140,9 @@ test('golden fingerprint (bump ENEMY_LAYOUT_VERSION if this changes on purpose)'
   assert.equal(w.enemyLayoutVersion, ENEMY_LAYOUT_VERSION);
   let h = 0;
   for (const e of w.enemySpawns) h = (Math.imul(h, 31) + e.q * 131 + e.r * 7 + e.type.length) | 0;
-  assert.deepEqual({ n: w.enemySpawns.length, h }, { n: 29, h: GOLDEN_HASH });
+  assert.deepEqual({ n: w.enemySpawns.length, h }, { n: 28, h: GOLDEN_HASH });
 });
-const GOLDEN_HASH = -660604029; // larger-world pass: terrain generator 2 (same placement rules)
+const GOLDEN_HASH = -1592366271; // layout 2: adders, crows, bears, wisps and warden husks
 
 test('a new game puts every enemy at home, unaware, at full health', () => {
   const w = worldOf('everwake');

@@ -64,6 +64,13 @@
  * can't apply is refused by `unappliedEffects` (a test keeps EVENTS free
  * of them).
  *
+ * **Spoils.** A fight won offers a technique (systems/deck.js): one of
+ * three, or none. After a battle a scene started, the scene shows that
+ * pick first (`stage: 'pick'`, pool `technique`, `after` still naming
+ * the battle effect) and then goes on. After any other battle a scene of
+ * its own holds it: `{ at, spoils: true, key, id: null, step: 0, stage:
+ * 'pick', after: null, pick }`, which ends when the pick is taken.
+ *
  * W12: a lead's site (systems/leads.js searchLead) opens a scene with
  * `lead: id` instead: `at` is the lead's site, which is not a place on the
  * map, and nothing is spent here (the lead is marked done).
@@ -81,8 +88,9 @@ import { tierOf, tierIndexOf, TIER_IDS } from '../world/tiers.js';
 import { isGated } from './tools.js';
 import { addItems, removeItem } from './inventory.js';
 import { drawPick, takeChoice, choiceKind } from './rewards.js';
+import { teachTechnique, deckChoiceProblem } from './deck.js';
 import { carriesRelic, gainRelic } from './relics.js';
-import { REWARD_POOLS, PICK_SIZE } from '../data/rewards.js';
+import { PICK_POOL_IDS, PICK_SIZE } from '../data/rewards.js';
 import { relicDef, RELIC_IDS } from '../data/relics.js';
 import { itemDef } from '../data/items.js';
 import { isChargedCard } from '../data/battleCards.js';
@@ -96,7 +104,7 @@ import { startBattle } from './battleFlow.js';
 import { defeat } from './combat.js';
 
 /** The effects this task applies in the game. */
-export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'card', 'blueprint', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lead', 'lore']);
+export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'card', 'blueprint', 'teach', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lead', 'lore']);
 
 const SALT = 0x5c3e7e01;
 const TRAVEL_SALT = 0x7a3e11c5;
@@ -104,7 +112,7 @@ const copy = (h) => ({ q: h.q, r: h.r });
 const seedOf = (game) => ((game.world.seedNumber ?? 0) ^ SALT) >>> 0;
 
 /** The scene's randomness for draw `n`: by its site's hex, or (W07) by a travel event's key. */
-const sceneHash = (game, s, n) => (s.travel
+const sceneHash = (game, s, n) => (s.travel || s.spoils
   ? hashInts((seedOf(game) ^ TRAVEL_SALT) >>> 0, s.key, 0, n)
   : hashInts(seedOf(game), s.at.q, s.at.r, n));
 
@@ -183,6 +191,31 @@ export function openLeadScene(game, lead, id, at) {
   game.scene = { at: copy(at), lead, id, step: 0, stage: 'choose', after: null, pick: null };
 }
 
+/**
+ * The technique pick a fight won at `at` offers, drawn now (seeded by the
+ * place and the turn): `{ pool: 'technique', choices }`, or null when
+ * there is nothing to offer.
+ */
+function spoilsPick(game, at) {
+  const key = hashInts(seedOf(game), at.q, at.r, 0x5901 + game.clock.turn) >>> 0;
+  const choices = drawPick(game, 'technique', tierOf(game.world, at), (n) => hashInts(key, n, 0, 7));
+  return choices.length ? { key, pick: { pool: 'technique', choices } } : null;
+}
+
+/**
+ * A fight won outside any scene (systems/battleFlow.js endBattle): open the
+ * spoils scene where the player stands. Returns `spoilsOffered { at }`, or
+ * nothing when there is nothing to offer.
+ */
+export function offerSpoils(game) {
+  if (game.scene) return [];
+  const at = copy(game.player.position);
+  const drawn = spoilsPick(game, at);
+  if (!drawn) return [];
+  game.scene = { at, spoils: true, key: drawn.key, id: null, step: 0, stage: 'pick', after: null, pick: drawn.pick };
+  return [{ type: 'spoilsOffered', at: copy(at) }];
+}
+
 /** The event in front of the player, or null (none, or a battle the scene started is under way, or a pick is up). */
 export function sceneEvent(game) {
   return game.scene && game.scene.stage === 'choose' ? EVENTS.byId[game.scene.id] : null;
@@ -236,6 +269,11 @@ export function pickReward(game, choice) {
     for (const [id, n] of Object.entries(t.found)) head.found[id] = (head.found[id] ?? 0) + n;
     events.push(...t.events);
   }
+  // The spoils of a fight outside any scene: nothing more to do.
+  if (s.spoils) {
+    game.scene = null;
+    return [head, ...events];
+  }
   const { option, outcome, from } = s.after;
   s.stage = 'choose';
   s.after = null;
@@ -247,6 +285,7 @@ export function pickReward(game, choice) {
 /** Where the scene is, as its events say it: the site, or (W07) `poi: 'travel'` named by the event. */
 const placeOf = (game) => {
   const s = game.scene;
+  if (s.spoils) return { at: copy(s.at), poi: 'battle', name: 'After the fight' };
   if (s.travel) return { at: copy(s.at), poi: 'travel', name: EVENTS.byId[s.id].title };
   if (s.lead) return { at: copy(s.at), poi: 'lead', name: leadDef(s.lead).name };
   const poi = game.world.poiAt(s.at);
@@ -289,6 +328,13 @@ export function continueScene(game, outcome) {
     game.scene = null;
     return [{ type: 'eventAbandoned', ...place, event: s.id, outcome }];
   }
+  // The spoils first: the pick waits with `after` still naming the battle, and pickReward goes on from there.
+  const drawn = spoilsPick(game, s.at);
+  if (drawn) {
+    s.stage = 'pick';
+    s.pick = drawn.pick;
+    return [{ type: 'spoilsOffered', at: copy(s.at) }];
+  }
   s.stage = 'choose';
   s.after = null;
   s.pick = null;
@@ -323,7 +369,7 @@ function roomBeside(game, h, salt) {
  */
 export function rewardTierOf(game, s) {
   const tier = tierOf(game.world, s.at);
-  if (s.travel || s.lead || !isGated(game.world, s.at)) return tier;
+  if (s.travel || s.lead || s.spoils || !isGated(game.world, s.at)) return tier;
   return TIER_IDS[Math.min(TIER_IDS.indexOf(tier) + 1, TIER_IDS.length - 1)];
 }
 
@@ -410,6 +456,13 @@ function applyEffects(game, effects, from, ref, head) {
       case 'blueprint':
         head.applied.push({ kind, blueprint: learn(salt(i)) });
         break;
+      case 'teach': {
+        // A technique learned for good: it can turn up after fights from now on (systems/deck.js).
+        const e = teachTechnique(game, tierIndexOf(game.world, s.at), salt(i), where);
+        if (e) events.push(e);
+        head.applied.push({ kind, technique: e ? e.technique : null });
+        break;
+      }
       case 'reveal': {
         const { newly } = game.memory.reveal(s.at, v);
         head.applied.push({ kind, mapped: newly.length });
@@ -497,7 +550,10 @@ function choicesProblem(choices, game) {
     } else if (kind === 'relic') {
       if (!relicDef(c.relic)) return 'a pick choice holds an unknown relic';
       if (carriesRelic(game, c.relic)) return 'a pick offers a relic already carried';
-    } else return 'a pick choice is malformed';
+    } else {
+      const dp = deckChoiceProblem(c, game);
+      if (dp) return dp;
+    }
     const key = JSON.stringify(c);
     if (seen.has(key)) return 'a pick offers the same choice twice';
     seen.add(key);
@@ -521,6 +577,14 @@ export function sceneProblem(scene, game) {
   const { at, id, step, stage, after } = scene;
   const pick = scene.pick ?? null;
   if (!isPlain(at) || !Number.isSafeInteger(at.q) || !Number.isSafeInteger(at.r)) return 'the scene has no site';
+  if (scene.spoils !== undefined) {
+    // The spoils of a fight outside any scene: a technique pick where the player stands, and nothing else.
+    if (scene.spoils !== true || !Number.isSafeInteger(scene.key) || scene.key < 0 || scene.key > 0xffffffff) return 'the spoils scene is malformed';
+    if (id !== null || step !== 0 || stage !== 'pick' || after !== null) return 'the spoils scene is malformed';
+    if (!game.world.has(at) || game.battle) return 'the spoils scene is out of place';
+    if (!isPlain(pick) || pick.pool !== 'technique') return 'the spoils scene’s pick is malformed';
+    return choicesProblem(pick.choices, game);
+  }
   const event = Object.hasOwn(EVENTS.byId, id) ? EVENTS.byId[id] : null;
   if (scene.travel !== undefined) {
     // W07: a travel event happens where the player stood; there is no site.
@@ -548,9 +612,11 @@ export function sceneProblem(scene, game) {
   }
   if (stage === 'pick') {
     if (game.battle) return 'a battle is under way in a scene that waits for a pick';
-    if (!isPlain(pick) || !Object.hasOwn(REWARD_POOLS, pick.pool)) return 'the scene’s pick is malformed';
+    if (!isPlain(pick) || !PICK_POOL_IDS.includes(pick.pool)) return 'the scene’s pick is malformed';
     const effects = isPlain(after) ? event.options[after.option]?.outcomes[after.outcome]?.effects : null;
-    if (!effects || !isNat(after.from) || after.from < 1 || after.from > effects.length || effects[after.from - 1].reward !== pick.pool) {
+    // A pick follows its reward effect, or (the spoils) a battle effect, with a technique pick.
+    const fits = (e) => e.reward === pick.pool || ('battle' in e && pick.pool === 'technique');
+    if (!effects || !isNat(after.from) || after.from < 1 || after.from > effects.length || !fits(effects[after.from - 1])) {
       return 'the scene’s pending effects do not fit its event';
     }
     return choicesProblem(pick.choices, game);

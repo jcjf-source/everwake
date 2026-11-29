@@ -10,7 +10,8 @@
  *     changes:    worldChanges.js serialize (spent nodes, used places, site events)
  *     journal:    journal.js serialize
  *     enemies:    enemies.js serialize (position, health, mode per spawn; transient enemies)
- *     player:     { position, health, maxHealth, inventory: { items, equipped }, pouch: [{ id, charges }], relics: [{ id, slotted }] }
+ *     player:     { position, health, maxHealth, inventory: { items, equipped }, pouch: [{ id, charges }], relics: [{ id, slotted }],
+ *                   deck: { techniques: [id], honed: [id], cut: { id: n } } (the run deck, format 21: systems/deck.js) }
  *     expedition: { number, status, startTurn, knownAtStart, tally, wake, wakeCarry, hurtCarry,
  *                   travelCarry, travelChecks, travelMet } (the travel state since W07, format 14)
  *     battle:     battle.js serialize (the battle under way), or null
@@ -21,7 +22,7 @@
  *                   lore, leads and remains, W12, format 17: systems/leads.js;
  *                   research: { project: level }, W13, format 18: systems/research.js)
  *     (expedition.wakeCarry, format 18: units of a Wake, systems/wake.js WAKE_UNITS)
- *     (battle, format 15: a waystone's hold; format 20: no arena, battle.js save version 6)
+ *     (battle, format 15: a waystone's hold; format 20: no arena; format 21: energy and statuses, battle.js save version 7)
  *     log:        the capped game log
  *   }
  *
@@ -70,6 +71,7 @@ import { battleFitProblem } from './battleFlow.js';
 import { pouchProblem } from './pouch.js';
 import { CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { blueprintsProblem } from './blueprints.js';
+import { deckProblem, techniquesProblem } from './deck.js';
 import { attunedProblem } from './waystones.js';
 import { leadsProblem } from './leads.js';
 import { houndProblem } from './hound.js';
@@ -81,7 +83,7 @@ import { researchProblem } from './research.js';
 import { groundOf } from './tools.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 20; // 20: battles without an arena (battle.js save version 6)
+export const SAVE_VERSION = 21; // 21: energy and statuses (battle.js save version 7), the run deck, known techniques, new enemies
 
 /** The widest sight a player can have (base plus every Cartographer level). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer'));
@@ -114,6 +116,7 @@ export function serializeGame(game, { savedAt = new Date().toISOString() } = {})
       inventory: { items: { ...p.inventory.items }, equipped: { ...p.inventory.equipped } },
       pouch: (p.pouch ?? []).map((c) => ({ id: c.id, charges: c.charges })),
       relics: (p.relics ?? []).map((r) => ({ id: r.id, slotted: r.slotted })),
+      deck: { techniques: [...(p.deck?.techniques ?? [])], honed: [...(p.deck?.honed ?? [])], cut: { ...(p.deck?.cut ?? {}) } },
     },
     expedition: clone(game.expedition),
     battle: game.battle ? game.battle.serialize() : null,
@@ -188,6 +191,7 @@ function progressProblem(p) {
   }
   return researchProblem(p.research)
     ?? blueprintsProblem(p.blueprints)
+    ?? techniquesProblem(p.techniques)
     ?? bundleProblem(p.prepared, CHARGED_CARD_IDS, 'cards crafted at the sanctuary')
     ?? knownRelicsProblem(p.knownRelics)
     ?? (Array.isArray(p.history) && p.history.every(isPlain) ? null : 'expedition history must be a list of reports');
@@ -220,7 +224,7 @@ function playerProblem(p, ground, pouchCapacity, relicSlots) {
   if (!isHex(p.position) || !ground.has(p.position) || !ground.isWalkable(p.position)) return 'player stands where they cannot';
   if (!isInt(p.maxHealth, 1)) return 'player maximum health must be at least 1';
   if (!isInt(p.health, 1, p.maxHealth)) return 'player health is impossible';
-  return pouchProblem(p.pouch, pouchCapacity) ?? relicsProblem(p.relics, relicSlots) ?? packProblem(p.inventory, 'pack');
+  return pouchProblem(p.pouch, pouchCapacity) ?? relicsProblem(p.relics, relicSlots) ?? deckProblem(p.deck) ?? packProblem(p.inventory, 'pack');
 }
 
 function logProblem(log) {
@@ -302,6 +306,7 @@ function restore(data, radius, makeWorld) {
     maxHealth: data.player.maxHealth,
     pouch: data.player.pouch,
     relics: data.player.relics,
+    deck: data.player.deck,
     inventory: createInventory({
       items: { ...inv.items },
       equipped: Object.fromEntries(Object.entries(inv.equipped).filter(([, id]) => id !== null)),

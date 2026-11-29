@@ -16,7 +16,7 @@
 import { describeLeadApplied } from './leadText.js';
 import { anomalyDef } from '../data/anomalies.js';
 import { itemNoun, describeBundle, effectText } from './itemText.js';
-import { battleCardDef } from '../data/battleCards.js';
+import { battleCardDef, cardAs } from '../data/battleCards.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { relicDef } from '../data/relics.js';
 import { toolDef } from '../data/research.js';
@@ -109,6 +109,7 @@ export function describeEffect(effect) {
     case 'battle': return `A fight: ${v.enemies.map((id) => ENEMY_TYPES[id]?.name ?? idName(id)).join(', ')}`;
     case 'card': return `Card: ${battleCardDef(v)?.name ?? idName(v)}`;
     case 'blueprint': return 'A blueprint';
+    case 'teach': return 'A technique, learned for good';
     case 'relic': return `Relic: ${relicDef(v)?.name ?? idName(v)}`;
     case 'lead': return 'A lead, noted in your journal';
     case 'lore': return 'Lore, noted in your journal';
@@ -159,6 +160,12 @@ export function describeApplied(a) {
     case 'reward': return null; // the pick that follows says what it offers
     case 'card': return cardLine(a);
     case 'blueprint': return blueprintLine(a.blueprint);
+    case 'teach': return a.technique
+      ? `You learn ${cardName(a.technique)}: it can turn up after your fights from now on`
+      : 'There is nothing here you don’t already know';
+    case 'technique': return `${cardName(a.card)} joins your deck for this expedition`;
+    case 'hone': return `${cardName(a.card)} is honed: ${cardAs(a.card, true)?.about ?? ''}`;
+    case 'cut': return `You put ${cardName(a.card)} out of your deck`;
     case 'relic': return relicLine(a);
     case 'reveal': return a.mapped > 0 ? `The land around is mapped (${a.mapped} ${a.mapped === 1 ? 'hex' : 'hexes'})` : 'The land around is already on your map';
     case 'spawn': return a.at ? describeEffect({ spawn: a.enemy }) : null;
@@ -173,7 +180,8 @@ export const appliedLines = (applied) => applied.map(describeApplied).filter(Boo
 
 /** Effects whose own events tell them in the readout (`cardFound`, `blueprintLearned`, `battleStarted`, `relicFound`). */
 const toldElsewhere = (a) => a.kind === 'card' || a.kind === 'battle' || (a.kind === 'relic' && a.slotted !== null) || (a.kind === 'blueprint' && a.blueprint)
-  || (a.kind === 'lore' && !a.already) || (a.kind === 'lead' && a.placed); // W12: loreFound, leadFound
+  || (a.kind === 'lore' && !a.already) || (a.kind === 'lead' && a.placed) // W12: loreFound, leadFound
+  || (a.kind === 'teach' && a.technique); // techniqueLearned
 
 /**
  * The readout for a scene's events (systems/sites.js), or null for any
@@ -202,6 +210,9 @@ export const POOL_TEXT = Object.freeze({
   cache: 'A cache, packed by someone who meant to come back. You can take one thing.',
   reliquary: 'Old things, set aside with care. You can take one.',
   materials: 'Good materials, more than you can carry. You can take one bundle.',
+  technique: 'The fight taught you something. Take one technique into your deck for this expedition, or none.',
+  hone: 'Time and quiet to work on what you know. Hone one card: every copy of it plays better for this expedition.',
+  cut: 'A lighter deck draws what matters more often. Put one card out of your deck for this expedition, or none.',
 });
 
 /**
@@ -220,6 +231,18 @@ export function choiceText(c, ctx) {
     const def = battleCardDef(c.card);
     const uses = describeUses(ctx.charges(c.card));
     return { text: `${def?.name ?? idName(c.card)} · ${uses}`, detail: `${def?.about ?? ''}${ctx.pouchFull ? ' Your pouch is full: you would leave it.' : ''}`.trim() };
+  }
+  if (c.technique) {
+    const def = cardAs(c.technique, ctx.honed?.(c.technique));
+    return { text: `${def?.name ?? idName(c.technique)} · ${def.cost} energy`, detail: def?.about ?? '' };
+  }
+  if (c.hone) {
+    const now = battleCardDef(c.hone);
+    return { text: `Hone ${now?.name ?? idName(c.hone)}`, detail: `Now: ${now.about} Honed: ${cardAs(c.hone, true).about}` };
+  }
+  if (c.cut) {
+    const def = cardAs(c.cut, ctx.honed?.(c.cut));
+    return { text: `Cut ${def?.name ?? idName(c.cut)}`, detail: `One copy leaves your deck. ${def.about}` };
   }
   const d = relicDef(c.relic);
   return { text: `Relic: ${d?.name ?? idName(c.relic)}`, detail: `${d.upside} Catch: ${catchText(c.relic, ctx.known(c.relic))}` };

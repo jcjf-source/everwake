@@ -7,8 +7,9 @@
  * a way to tap an enemy.
  *
  * Over the line, each enemy's intent: a badge with the damage of an attack
- * or charge, a small shield for a guard, an amber mark while a charger
- * gathers itself; and a gold rim on the enemies the current choice offers.
+ * ("2×3" for three hits), a small shield for a guard or a ward, an amber
+ * mark for a wait or a roar; and a gold rim on the enemies the current
+ * choice offers.
  * Reads state only.
  */
 import { hexCorners, hexEquals, hexKey } from '../world/hex.js';
@@ -19,7 +20,7 @@ import { drawGrid } from './gridRenderer.js';
 export const LINEUP_MAX_HEX = 46;
 
 /** Enemy intents (systems/battle.js) as the enemy art's rings. */
-const RING = Object.freeze({ attack: 'attack', charge: 'charge', windUp: 'approach', defend: 'defend' });
+const RING = Object.freeze({ attack: 'attack', wait: 'approach', guard: 'defend', ward: 'defend', roar: 'approach' });
 
 /** Where the player stands in the picture. */
 export const LINEUP_PLAYER = Object.freeze({ q: 0, r: 0 });
@@ -54,7 +55,7 @@ function tracePoly(ctx, c, r) {
 }
 
 function drawBadge(ctx, c, s, text, fill) {
-  const r = Math.max(7, s * 0.26);
+  const r = Math.max(7, s * 0.26) * (text.length > 2 ? 1.25 : 1);
   const x = c.x + s * 0.55;
   const y = c.y - s * 0.55;
   ctx.beginPath();
@@ -64,7 +65,7 @@ function drawBadge(ctx, c, s, text, fill) {
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = 'rgba(12,16,14,0.8)';
   ctx.stroke();
-  ctx.font = `600 ${Math.round(r * 1.2)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.font = `600 ${Math.round(r * (text.length > 2 ? 0.8 : 1.2))}px system-ui, -apple-system, "Segoe UI", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = 'rgb(250,244,232)';
@@ -93,7 +94,7 @@ function drawShield(ctx, c, s) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {{ width: number, height: number, view: object,
  *   tiles: Array<{ q: number, r: number }>, ground: object | null,
- *   enemies: Array<{ id: number, type: string, health: number, maxHealth: number, intent: string | null, damage?: number | null }>,
+ *   enemies: Array<{ id: number, type: string, health: number, maxHealth: number, intent: string | null, damage?: string | null }>,
  *   targets: number[], hovered: { q: number, r: number } | null }} frame
  *   `ground`: the world tile the battle is fought on (every hex of the picture is drawn as it);
  *   `enemies`: the living enemies in line order; `targets`: the ids the current choice offers.
@@ -118,9 +119,10 @@ export function drawBattle(ctx, frame) {
   // Intents.
   for (const e of spots) {
     const c = hexToScreen(view, e.at);
-    if ((e.intent === 'attack' || e.intent === 'charge') && e.damage) drawBadge(ctx, c, s, String(e.damage), 'rgb(176,58,46)');
-    if (e.intent === 'windUp') drawBadge(ctx, c, s, '…', 'rgb(176,120,52)');
-    if (e.intent === 'defend') drawShield(ctx, c, s);
+    if (e.intent === 'attack' && e.damage) drawBadge(ctx, c, s, String(e.damage), 'rgb(176,58,46)');
+    if (e.intent === 'wait') drawBadge(ctx, c, s, '…', 'rgb(176,120,52)');
+    if (e.intent === 'roar') drawBadge(ctx, c, s, '!', 'rgb(176,120,52)');
+    if (e.intent === 'guard' || e.intent === 'ward') drawShield(ctx, c, s);
   }
 
   // Whom the current choice offers.

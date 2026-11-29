@@ -19,7 +19,8 @@
  *
  * Pure apart from what taking a choice gives. Simulation only (no DOM).
  */
-import { REWARD_POOLS, isRelicEntry } from '../data/rewards.js';
+import { REWARD_POOLS, DECK_POOL_IDS, isRelicEntry } from '../data/rewards.js';
+import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned } from './deck.js';
 import { pickWeighted, lootKind } from '../data/items.js';
 import { addItems } from './inventory.js';
 import { findCard, chargeCapOf, maxChargesOf, pouchCapacityOf } from './pouch.js';
@@ -41,6 +42,8 @@ export const pickSizeOf = (game, poolId, tier) => REWARD_POOLS[poolId][tier].slo
  * @returns {Array<{ items: Record<string, number> } | { card: string } | { relic: string }>}
  */
 export function drawPick(game, poolId, tier, hash) {
+  // A deck pick (a technique, a card to hone, a card to cut) is drawn from the deck, not a table.
+  if (DECK_POOL_IDS.includes(poolId)) return drawDeckPick(game, poolId, hash, relicRule(game, 'pickExtra'));
   const pool = REWARD_POOLS[poolId]?.[tier];
   if (!pool) throw new RangeError(`no reward pool ${poolId} for tier ${tier}`);
   const tables = [...pool.slots];
@@ -77,7 +80,7 @@ export function drawPick(game, poolId, tier, hash) {
  * (ui/eventText.js pickView): which relics' catches are known, how many
  * charges a card taken now would have (an Ember Tooth adds one), and
  * whether the pouch is full (a card taken would be left behind).
- * @returns {{ known: (id: string) => boolean, charges: (id: string) => number, pouchFull: boolean }}
+ * @returns {{ known: (id: string) => boolean, charges: (id: string) => number, pouchFull: boolean, honed: (id: string) => boolean }}
  */
 export function pickContextOf(game) {
   const known = new Set(game.progress?.knownRelics ?? []);
@@ -86,6 +89,7 @@ export function pickContextOf(game) {
     known: (id) => known.has(id),
     charges: (id) => Math.min(chargeCapOf(id), maxChargesOf(id) + extra),
     pouchFull: (game.player.pouch ?? []).length >= pouchCapacityOf(game),
+    honed: (id) => isHoned(game, id),
   };
 }
 
@@ -95,7 +99,7 @@ export function choiceKind(c) {
   if ('items' in c) return 'items';
   if ('card' in c) return 'card';
   if ('relic' in c) return 'relic';
-  return null;
+  return deckChoiceKind(c);
 }
 
 /**
@@ -118,6 +122,8 @@ export function takeChoice(game, c, where = {}) {
       const e = gainRelic(game, c.relic, where);
       return { applied: { kind: 'relic', relic: c.relic, slotted: e.slotted }, events: [e], found: {} };
     }
+    case 'technique': case 'hone': case 'cut':
+      return { applied: takeDeckChoice(game, c), events: [], found: {} };
     default:
       throw new Error('takeChoice: not a reward choice');
   }

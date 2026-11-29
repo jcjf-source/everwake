@@ -4,6 +4,7 @@ import { asciiGame } from './helpers/asciiMap.js';
 import { hex, hexDistance } from '../src/world/hex.js';
 import { createTurnSystem, setOut, createGame } from '../src/core/game.js';
 import { createCombatReactions, fromBattleAction } from '../src/systems/battleFlow.js';
+import { patchHealth, skipSpoils } from './helpers/battle.js';
 import { houndThreshold, houndProblem } from '../src/systems/hound.js';
 import { gainRelic, slotRelic, isRelicKnown } from '../src/systems/relics.js';
 import { sightRadiusOf, beginExpedition } from '../src/systems/expedition.js';
@@ -92,9 +93,11 @@ test('killing the Hound gives a relic and sets the Wake back to 85', () => {
   game.enemies.moveTo(h, hex(11, 6));
   let r = turns.perform(game, { type: 'wait' });
   assert.ok(game.battle, 'the Hound engages');
-  for (let i = 0; i < 60 && game.battle; i++) {
-    const opts = game.battle.options().filter((a) => a.type !== 'flee');
-    r = turns.perform(game, fromBattleAction(opts.find((a) => a.type === 'strike') ?? opts.find((a) => a.type === 'card') ?? opts[0]));
+  game.player.health = game.player.maxHealth = 999;
+  patchHealth(game);
+  for (let i = 0; i < 600 && game.battle; i++) {
+    const opts = game.battle.options();
+    r = turns.perform(game, fromBattleAction(opts.find((a) => a.type === 'strike') ?? { type: 'endTurn' }));
   }
   assert.equal(game.battle, null);
   const slain = r.events.find((e) => e.type === 'houndSlain');
@@ -103,6 +106,8 @@ test('killing the Hound gives a relic and sets the Wake back to 85', () => {
   assert.ok(slain.relic && game.player.relics.some((x) => x.id === slain.relic), 'a relic');
   assert.equal(game.expedition.hound.slain, true);
   assert.match(describeEvents([slain]), /The Hound is dead · the land quiets to Wake 85/);
+  // The fight's spoils are answered like any other's.
+  assert.ok(skipSpoils(turns, game));
   // It doesn't come back this expedition.
   game.expedition.wake = 120;
   const again = turns.perform(game, { type: 'wait' });

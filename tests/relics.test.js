@@ -16,7 +16,7 @@ import {
 } from '../src/systems/relics.js';
 import { createGame, createTurnSystem, setOut } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
-import { createBattle, restoreBattle } from '../src/systems/battle.js';
+import { createBattle, restoreBattle, NO_RULES } from '../src/systems/battle.js';
 import { createWorld } from '../src/world/world.js';
 import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { countOf } from '../src/systems/inventory.js';
@@ -56,7 +56,8 @@ function fight(game, turns) {
 
 test('the relic and reward data are valid, and every pool offers different kinds of thing', () => {
   assert.equal(RELIC_SLOTS, 2);
-  assert.deepEqual([...RELIC_IDS], ['hollowCoin', 'weepingStone', 'thornknot', 'emberTooth', 'ironSeed', 'stillHourglass', 'glassMoth']);
+  assert.deepEqual([...RELIC_IDS], ['hollowCoin', 'weepingStone', 'thornknot', 'emberTooth', 'ironSeed', 'stillHourglass', 'glassMoth',
+    'twinFang', 'coalHeart', 'redThread', 'standingStone', 'crowFeather', 'whettedShard']);
   for (const id of RELIC_IDS) assert.deepEqual(validateRelic(RELICS[id]), [], id);
   assert.deepEqual(validateRewardPools(REWARD_POOLS), []);
   assert.deepEqual([...REWARD_POOL_IDS], ['satchel', 'cache', 'reliquary', 'materials']);
@@ -167,14 +168,14 @@ test('Weeping Stone: no fleeing (by Flee or a card), and +2 health after a fight
   gainRelic(game, 'weepingStone');
   const r = fight(game, turns);
   assert.ok(r.events.some((e) => e.type === 'relicRevealed' && e.relic === 'weepingStone'), 'its catch applies at once');
-  assert.deepEqual(game.battle.rules(), { noFlee: true, thorns: 0, halfHeal: [] });
+  assert.deepEqual(game.battle.rules(), { ...NO_RULES, halfHeal: [], noFlee: true });
   assert.equal(battleAct(turns, game, { type: 'flee' }).reason, 'noFlee');
   assert.ok(!game.battle.options().some((a) => a.type === 'flee'));
   // A Smoke Bomb can't be played either (the battle module checks the card).
   const b = createBattle({
     seedNumber: 1, origin: hex(6, 2),
     player: { health: 10, maxHealth: 10, attack: 3, defense: 0, cards: {}, pouch: [{ id: 'smokeBomb', charges: 1 }] },
-    enemies: [{ id: 1, type: 'wolf', home: hex(7, 2) }], rules: { noFlee: true, thorns: 0, halfHeal: [] },
+    enemies: [{ id: 1, type: 'wolf', home: hex(7, 2) }], rules: { ...NO_RULES, halfHeal: [], noFlee: true },
   });
   assert.equal(b.check({ type: 'card', index: 0 }).reason, 'noFlee');
   const end = winBattle(turns, game, { sturdy: false });
@@ -202,7 +203,7 @@ test('Thornknot: an enemy that strikes you takes 1; herbs and potions heal half,
   game.player.health = 20;
   let thorns = null;
   for (let i = 0; i < 12 && game.battle && !thorns; i++) {
-    const r = battleAct(turns, game, game.battle.options().find((a) => a.type === 'step') ?? game.battle.options()[0]);
+    const r = battleAct(turns, game, { type: 'endTurn' });
     thorns = r.events.find((e) => e.type === 'battleThorns');
   }
   assert.ok(thorns, 'the wolf struck and was pricked');
@@ -293,7 +294,7 @@ test('a battle under relic rules is saved with them, and must match the relics s
   gainRelic(game, 'weepingStone');
   fight(game, turns);
   const data = game.battle.serialize();
-  assert.deepEqual(data.rules, { noFlee: true, thorns: 0, halfHeal: [] });
+  assert.deepEqual(data.rules, { ...NO_RULES, halfHeal: [], noFlee: true });
   const back = restoreBattle(data, game.world.seedNumber >>> 0);
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.battle.rules(), data.rules);
