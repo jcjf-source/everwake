@@ -564,6 +564,7 @@ async function boot() {
   // Music (src/audio): Everwake's own score, synthesised in the browser. It follows the game's mood
   // (the sanctuary, the Wake's band, a battle) and starts on the first tap or key press.
   const musicButton = document.getElementById('music-toggle');
+  const trackUrl = (name) => new URL(`./audio/assets/${encodeURIComponent(name)}.mp3`, import.meta.url).href;
   let musicStorage = null;
   try { musicStorage = window.localStorage; } catch { musicStorage = null; }
   const music = createMusic({
@@ -571,6 +572,11 @@ async function boot() {
     prefersReducedMotion: !motion,
     seed: () => (world?.seedNumber ?? 0) >>> 0, // each world has its own melodies
     onChange: (on) => showMusicButton(on),
+    // Recorded music (src/audio/assets/): two calm tracks that take turns, and one for a Wake past half.
+    tracks: {
+      calm: ['Abandoned Camps', 'The Unresolved Fifth'].map(trackUrl),
+      high: trackUrl('The Wrong Victory'),
+    },
   });
   function showMusicButton(on) {
     if (!musicButton) return;
@@ -599,6 +605,8 @@ async function boot() {
       battle: !!game.battle,
       ward: inSanctuaryWard(world, game.player.position),
     }));
+    // Past half the Wake bar (Restless and on), "The Wrong Victory" takes over from the calm tracks.
+    music.setTense(x.status === 'active' && bandIndexOf(game) >= 2);
   }
 
   function refresh() {

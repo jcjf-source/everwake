@@ -25,6 +25,7 @@ export const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg',
 };
 
 /** Resolve a URL path to a file inside ROOT, or null if it escapes ROOT. */
@@ -34,6 +35,15 @@ export function resolveRequestPath(root, urlPath) {
   const full = resolve(join(root, relative));
   if (full !== root && !full.startsWith(root + sep)) return null;
   return full;
+}
+
+/** A `Range: bytes=a-b` header as inclusive byte positions within `size`, or null (none, or not one we serve). */
+export function parseRange(header, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
+  if (!m || (m[1] === '' && m[2] === '') || size === 0) return null;
+  const start = m[1] === '' ? Math.max(0, size - Number(m[2])) : Number(m[1]);
+  const end = m[1] === '' || m[2] === '' ? size - 1 : Math.min(size - 1, Number(m[2]));
+  return start <= end && start < size ? { start, end } : null;
 }
 
 async function handle(req, res) {
@@ -55,10 +65,19 @@ async function handle(req, res) {
       info = await stat(filePath);
     }
     const body = await readFile(filePath);
-    res.writeHead(200, {
+    const headers = {
       'Content-Type': MIME_TYPES[extname(filePath).toLowerCase()] || 'application/octet-stream',
       'Cache-Control': 'no-store',
-    });
+      'Accept-Ranges': 'bytes',
+    };
+    // Part of a file (Safari will not play audio from a server that cannot send parts).
+    const range = parseRange(req.headers.range, body.length);
+    if (range) {
+      res.writeHead(206, { ...headers, 'Content-Range': `bytes ${range.start}-${range.end}/${body.length}`, 'Content-Length': range.end - range.start + 1 });
+      res.end(body.subarray(range.start, range.end + 1));
+      return;
+    }
+    res.writeHead(200, headers);
     res.end(body);
   } catch (err) {
     if (err.code === 'ENOENT' || err.code === 'ENOTDIR') {
