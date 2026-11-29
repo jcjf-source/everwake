@@ -1,0 +1,385 @@
+/**
+ * The 3D models of the player, the enemies, the sites and the sanctuary
+ * (glFigures.js draws them): low-poly and flat-shaded like the trees and
+ * rocks of glTerrain.js, each built once from a few simple solids merged
+ * into one geometry with vertex colours.
+ *
+ * Units are hex sizes (a hex is 1 from centre to corner), y up, feet at
+ * y = 0. Creatures face +x; sites show their front to +z, the near edge of
+ * an unturned map. Parts marked with a glow give off their own light (a
+ * lantern, a rune, a wisp), as far as the instance's `aLit` lets them.
+ *
+ * The art follows the 2D figures (entityArt.js, enemyArt.js, poiArt.js,
+ * terrainArt.js): the same colours and the same idea of each thing.
+ */
+import * as THREE from '../vendor/three.module.min.js';
+import { colour, merge } from './glKit.js';
+
+const PI = Math.PI;
+
+// Solids, built at the origin and then moved; `spin` turns about y first.
+const ico = (rx, ry, rz, x, y, z, detail = 0) => new THREE.IcosahedronGeometry(1, detail).scale(rx, ry, rz).translate(x, y, z);
+const box = (w, h, d, x, y, z, spin = 0) => new THREE.BoxGeometry(w, h, d).rotateY(spin).translate(x, y, z);
+/** A cylinder of height h centred at (x, y, z), upright unless turned (`rx`, `rz` about x and z). */
+const cyl = (rt, rb, h, x, y, z, { seg = 7, rx = 0, rz = 0, spin = 0 } = {}) => new THREE.CylinderGeometry(rt, rb, h, seg)
+  .rotateY(spin).rotateX(rx).rotateZ(rz).translate(x, y, z);
+/** A cone of height h centred at (x, y, z), its tip up unless turned. */
+const cone = (r, h, x, y, z, { seg = 6, rx = 0, rz = 0, spin = 0 } = {}) => new THREE.ConeGeometry(r, h, seg)
+  .rotateY(spin).rotateX(rx).rotateZ(rz).translate(x, y, z);
+const octa = (rx, ry, rz, x, y, z, { tx = 0, tz = 0 } = {}) => new THREE.OctahedronGeometry(1).scale(rx, ry, rz).rotateX(tx).rotateZ(tz).translate(x, y, z);
+const torus = (r, tube, x, y, z) => new THREE.TorusGeometry(r, tube, 5, 12).rotateX(PI / 2).translate(x, y, z);
+
+const C = (r, g, b) => colour(r, g, b);
+/** A part: [geometry, colour, leaf (unused here), glow]. */
+const part = (geo, c, glow = 0) => [geo, c, false, glow];
+
+/** The player: a hooded wanderer in a green-grey cloak, a pack on the back, a staff, and a lantern that glows. */
+function player() {
+  const cloak = C(52, 66, 60);
+  const trim = C(206, 196, 170);
+  const dark = C(18, 22, 20);
+  const pack = C(96, 74, 52);
+  const wood = C(90, 66, 44);
+  return [
+    part(cone(0.17, 0.5, 0, 0.25, 0, { seg: 8 }).scale(1, 1, 0.85), cloak),
+    part(cyl(0.172, 0.178, 0.035, 0, 0.018, 0, { seg: 8 }).scale(1, 1, 0.85), trim),
+    part(ico(0.11, 0.08, 0.1, 0, 0.42, 0), cloak),
+    part(ico(0.092, 0.1, 0.088, 0, 0.52, 0), cloak),
+    part(cone(0.06, 0.13, -0.035, 0.6, 0, { rz: 0.55 }), cloak),
+    part(ico(0.034, 0.052, 0.05, 0.072, 0.51, 0), dark),
+    part(box(0.09, 0.17, 0.15, -0.13, 0.38, 0), pack),
+    part(cyl(0.038, 0.038, 0.17, -0.14, 0.49, 0, { rx: PI / 2 }), C(120, 104, 80)),
+    part(cyl(0.012, 0.012, 0.7, 0.1, 0.34, 0.13, { seg: 5, rz: -0.08 }), wood),
+    part(cyl(0.024, 0.03, 0.17, 0.05, 0.34, -0.1, { seg: 5, rx: -0.55, rz: -0.5 }), cloak),
+    part(ico(0.022, 0.022, 0.022, 0.1, 0.27, -0.14), C(170, 140, 110)),
+    part(box(0.055, 0.07, 0.055, 0.12, 0.25, -0.14), C(252, 214, 130), 1),
+    part(cone(0.042, 0.035, 0.12, 0.3, -0.14, { seg: 4, spin: PI / 4 }), dark),
+    part(cyl(0.007, 0.007, 0.1, 0.12, 0.33, -0.14, { seg: 4 }), dark),
+  ];
+}
+/** Where the player's lantern hangs (model space), for the light that goes with it (glFigures.js). */
+export const LANTERN_AT = Object.freeze({ x: 0.12, y: 0.25, z: -0.14 });
+
+/** A wolf's shape; the Hound is a larger, darker one with burning eyes and a spined back. */
+function canine({ coat, legs, belly, eyes = null, spines = null }) {
+  const out = [
+    part(ico(0.2, 0.085, 0.08, -0.02, 0.25, 0), coat),
+    part(ico(0.11, 0.1, 0.085, 0.12, 0.27, 0), coat),
+    part(ico(0.1, 0.05, 0.06, 0.06, 0.2, 0), belly),
+    part(ico(0.075, 0.065, 0.06, 0.24, 0.33, 0), coat),
+    part(cone(0.032, 0.11, 0.33, 0.31, 0, { seg: 5, rz: -PI / 2 }), coat),
+    part(ico(0.016, 0.016, 0.018, 0.385, 0.31, 0), C(20, 20, 22)),
+    part(cone(0.022, 0.06, 0.22, 0.4, 0.035, { seg: 4 }), coat),
+    part(cone(0.022, 0.06, 0.22, 0.4, -0.035, { seg: 4 }), coat),
+    part(cone(0.035, 0.17, -0.28, 0.22, 0, { seg: 5, rz: 2.0 }), coat),
+  ];
+  for (const x of [-0.13, 0.12]) {
+    for (const z of [-0.045, 0.045]) {
+      out.push(part(cyl(0.03, 0.02, 0.2, x, 0.11, z, { seg: 5 }), legs));
+      out.push(part(ico(0.026, 0.014, 0.022, x + 0.012, 0.012, z), legs));
+    }
+  }
+  if (eyes) for (const z of [-0.032, 0.032]) out.push(part(ico(0.014, 0.012, 0.012, 0.29, 0.35, z), eyes, 1));
+  if (spines) for (const [x, h] of [[-0.12, 0.07], [-0.02, 0.09], [0.08, 0.08]]) out.push(part(cone(0.022, h, x, 0.33 + h / 2 - 0.02, 0, { seg: 4, rz: 0.35 }), spines));
+  return out;
+}
+
+function boar() {
+  const hide = C(116, 82, 58);
+  const dark = C(80, 56, 40);
+  const tusk = C(232, 224, 200);
+  const out = [
+    part(ico(0.21, 0.13, 0.12, -0.02, 0.22, 0), hide),
+    part(ico(0.1, 0.09, 0.085, 0.19, 0.2, 0), hide),
+    part(cyl(0.04, 0.045, 0.06, 0.29, 0.18, 0, { rz: -PI / 2 }), C(150, 110, 90)),
+    part(cone(0.014, 0.07, 0.27, 0.22, 0.05, { seg: 4, rz: -0.4 }), tusk),
+    part(cone(0.014, 0.07, 0.27, 0.22, -0.05, { seg: 4, rz: -0.4 }), tusk),
+    part(cone(0.03, 0.05, 0.15, 0.3, 0.05, { seg: 4 }), dark),
+    part(cone(0.03, 0.05, 0.15, 0.3, -0.05, { seg: 4 }), dark),
+    part(cone(0.02, 0.08, -0.24, 0.24, 0, { seg: 4, rz: 2.2 }), dark),
+  ];
+  for (const x of [-0.15, -0.05, 0.05]) out.push(part(cone(0.026, 0.07, x, 0.36, 0, { seg: 4 }), dark));
+  for (const x of [-0.12, 0.12]) for (const z of [-0.06, 0.06]) out.push(part(cyl(0.025, 0.02, 0.12, x, 0.06, z, { seg: 5 }), dark));
+  return out;
+}
+
+function skeleton() {
+  const bone = C(222, 214, 192);
+  const dark = C(30, 28, 26);
+  const blade = C(150, 146, 136);
+  const out = [
+    part(ico(0.065, 0.07, 0.06, 0, 0.62, 0, 1), bone),
+    part(ico(0.016, 0.02, 0.016, 0.055, 0.63, 0.025), dark),
+    part(ico(0.016, 0.02, 0.016, 0.055, 0.63, -0.025), dark),
+    part(box(0.05, 0.025, 0.07, 0.02, 0.56, 0), bone),
+    part(cyl(0.014, 0.014, 0.24, 0, 0.42, 0, { seg: 5 }), bone),
+    part(box(0.06, 0.04, 0.12, 0, 0.31, 0), bone),
+    part(cyl(0.014, 0.012, 0.3, 0, 0.15, 0.04, { seg: 5 }), bone),
+    part(cyl(0.014, 0.012, 0.3, 0, 0.15, -0.04, { seg: 5 }), bone),
+    part(cyl(0.012, 0.012, 0.22, 0.03, 0.42, 0.095, { seg: 5, rx: 0.25 }), bone),
+    part(cyl(0.012, 0.012, 0.22, 0.03, 0.42, -0.095, { seg: 5, rx: -0.25 }), bone),
+    part(box(0.26, 0.026, 0.012, 0.16, 0.32, 0.12), blade),
+    part(box(0.02, 0.06, 0.03, 0.04, 0.32, 0.12), C(90, 66, 44)),
+  ];
+  for (let i = 0; i < 3; i++) out.push(part(box(0.035, 0.018, 0.15 - i * 0.02, 0.02, 0.4 + i * 0.045, 0), bone));
+  return out;
+}
+
+function adder() {
+  const scale = C(122, 138, 84);
+  const band = C(80, 92, 54);
+  return [
+    part(torus(0.12, 0.04, -0.02, 0.04, 0), scale),
+    part(torus(0.075, 0.034, 0, 0.11, 0), band),
+    part(cyl(0.028, 0.034, 0.2, 0.08, 0.2, 0, { seg: 6, rz: -0.55 }), scale),
+    part(ico(0.06, 0.034, 0.045, 0.16, 0.29, 0), scale),
+    part(ico(0.01, 0.01, 0.01, 0.19, 0.305, 0.03), C(236, 206, 120), 0.4),
+    part(ico(0.01, 0.01, 0.01, 0.19, 0.305, -0.03), C(236, 206, 120), 0.4),
+    part(box(0.05, 0.004, 0.012, 0.23, 0.28, 0), C(180, 60, 50)),
+  ];
+}
+
+/** One crow, built facing +x, then turned (`spin`) and placed. */
+function crow(x, y, z, spin, flap) {
+  const black = C(42, 44, 54);
+  const beak = C(150, 140, 110);
+  const at = (geo) => geo.rotateY(spin).translate(x, y, z);
+  return [
+    part(at(ico(0.055, 0.035, 0.035, 0, 0, 0)), black),
+    part(at(ico(0.03, 0.028, 0.028, 0.05, 0.02, 0)), black),
+    part(at(cone(0.011, 0.035, 0.09, 0.018, 0, { seg: 4, rz: -PI / 2 })), beak),
+    part(at(box(0.07, 0.008, 0.1, -0.01, 0.01, 0.055).rotateX(-flap)), black),
+    part(at(box(0.07, 0.008, 0.1, -0.01, 0.01, -0.055).rotateX(flap)), black),
+    part(at(box(0.06, 0.008, 0.04, -0.07, 0, 0)), black),
+  ];
+}
+const crows = () => [...crow(0, 0.55, 0, 0, 0.5), ...crow(-0.13, 0.4, 0.13, 0.6, -0.3), ...crow(0.1, 0.46, -0.14, -0.5, 0.2)];
+
+function bear() {
+  const fur = C(84, 62, 48);
+  const dark = C(54, 40, 32);
+  const out = [
+    part(ico(0.25, 0.17, 0.16, -0.03, 0.3, 0), fur),
+    part(ico(0.13, 0.1, 0.12, 0.07, 0.42, 0), fur),
+    part(ico(0.1, 0.09, 0.09, 0.25, 0.37, 0), fur),
+    part(ico(0.05, 0.04, 0.045, 0.34, 0.35, 0), C(130, 100, 76)),
+    part(ico(0.018, 0.016, 0.02, 0.388, 0.36, 0), C(20, 18, 16)),
+    part(ico(0.03, 0.03, 0.02, 0.22, 0.46, 0.06), fur),
+    part(ico(0.03, 0.03, 0.02, 0.22, 0.46, -0.06), fur),
+  ];
+  for (const x of [-0.15, 0.13]) for (const z of [-0.08, 0.08]) out.push(part(cyl(0.045, 0.04, 0.2, x, 0.1, z, { seg: 6 }), dark));
+  return out;
+}
+
+function wisp() {
+  const light = C(190, 214, 176);
+  return [
+    part(ico(0.11, 0.11, 0.11, 0, 0.5, 0, 1), C(120, 170, 140), 0.3),
+    part(ico(0.06, 0.06, 0.06, 0.075, 0.52, 0, 1), C(230, 244, 200), 0.8),
+    part(cone(0.07, 0.26, 0, 0.33, 0, { seg: 6, rx: PI }), C(96, 140, 116), 0.2),
+    part(ico(0.024, 0.024, 0.024, 0.16, 0.58, 0.04), light, 1),
+    part(ico(0.02, 0.02, 0.02, -0.12, 0.62, -0.1), light, 1),
+    part(ico(0.018, 0.018, 0.018, -0.05, 0.42, 0.15), light, 1),
+  ];
+}
+
+function husk() {
+  const stone = C(118, 128, 124);
+  const dark = C(70, 78, 76);
+  const shine = C(160, 214, 206);
+  return [
+    part(cone(0.17, 0.56, 0, 0.28, 0, { seg: 7 }), stone),
+    part(ico(0.13, 0.07, 0.12, 0, 0.52, 0), stone),
+    part(box(0.1, 0.12, 0.1, 0, 0.64, 0), dark),
+    part(box(0.012, 0.016, 0.07, 0.051, 0.65, 0), shine, 1),
+    part(box(0.04, 0.42, 0.28, 0.17, 0.32, 0), C(92, 100, 96)),
+    part(box(0.045, 0.44, 0.03, 0.17, 0.32, 0.14), dark),
+    part(box(0.045, 0.44, 0.03, 0.17, 0.32, -0.14), dark),
+    part(box(0.012, 0.13, 0.05, 0.193, 0.36, 0), shine, 0.8),
+    part(cyl(0.03, 0.03, 0.2, 0.09, 0.4, 0.08, { seg: 5, rz: -0.9 }), stone),
+  ];
+}
+
+function ruins() {
+  const stone = C(200, 190, 164);
+  const worn = C(150, 142, 122);
+  const moss = C(104, 118, 80);
+  return [
+    part(box(0.62, 0.06, 0.42, 0, 0.03, 0), worn),
+    part(cyl(0.055, 0.062, 0.56, -0.2, 0.34, -0.08, { seg: 8 }), stone),
+    part(box(0.15, 0.05, 0.15, -0.2, 0.64, -0.08), stone),
+    part(cyl(0.055, 0.062, 0.22, 0.03, 0.17, -0.1, { seg: 8 }), stone),
+    part(cyl(0.055, 0.062, 0.42, 0.22, 0.27, -0.06, { seg: 8 }), stone),
+    part(box(0.34, 0.07, 0.09, 0.04, 0.095, 0.13, 0.3), stone),
+    part(ico(0.05, 0.04, 0.05, -0.18, 0.07, 0.14), moss),
+    part(ico(0.04, 0.035, 0.04, 0.24, 0.07, 0.12), moss),
+    part(ico(0.035, 0.03, 0.035, 0.1, 0.08, -0.16), worn),
+  ];
+}
+
+function camp() {
+  const canvas = C(176, 138, 92);
+  const dark = C(40, 30, 24);
+  const wood = C(90, 66, 44);
+  const stone = C(120, 116, 108);
+  const out = [
+    part(cone(0.25, 0.36, -0.07, 0.18, -0.06, { seg: 4, spin: PI / 4 }), canvas),
+    part(cone(0.075, 0.17, -0.07, 0.085, 0.11, { seg: 4, spin: PI / 4 }).scale(1, 1, 0.5), dark),
+    part(cyl(0.008, 0.008, 0.08, -0.07, 0.38, -0.06, { seg: 4 }), wood),
+    part(cyl(0.018, 0.018, 0.16, 0.19, 0.025, 0.14, { seg: 5, rz: PI / 2, spin: 0.6 }), wood),
+    part(cyl(0.018, 0.018, 0.16, 0.19, 0.025, 0.14, { seg: 5, rz: PI / 2, spin: -0.6 }), wood),
+    part(cone(0.045, 0.12, 0.19, 0.09, 0.14, { seg: 5 }), C(250, 150, 70), 1),
+    part(cone(0.025, 0.07, 0.19, 0.07, 0.14, { seg: 5 }), C(255, 220, 140), 1),
+  ];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * PI * 2;
+    out.push(part(ico(0.03, 0.022, 0.03, 0.19 + Math.cos(a) * 0.08, 0.015, 0.14 + Math.sin(a) * 0.08), stone));
+  }
+  out.push(part(cyl(0.03, 0.03, 0.18, -0.02, 0.03, 0.22, { seg: 6, rz: PI / 2 }), wood));
+  return out;
+}
+
+function chest(open) {
+  const wood = C(110, 76, 46);
+  const band = C(214, 176, 96);
+  const out = [
+    part(box(0.24, 0.13, 0.16, 0, 0.065, 0), wood),
+    part(box(0.03, 0.135, 0.165, -0.08, 0.066, 0), band),
+    part(box(0.03, 0.135, 0.165, 0.08, 0.066, 0), band),
+  ];
+  if (open) {
+    out.push(part(box(0.25, 0.17, 0.03, 0, 0.21, -0.085), wood));
+    out.push(part(box(0.21, 0.01, 0.13, 0, 0.125, 0), C(24, 18, 14)));
+  } else {
+    out.push(part(box(0.25, 0.06, 0.17, 0, 0.16, 0), wood));
+    out.push(part(box(0.035, 0.065, 0.175, -0.08, 0.16, 0), band));
+    out.push(part(box(0.035, 0.065, 0.175, 0.08, 0.16, 0), band));
+    out.push(part(box(0.04, 0.05, 0.012, 0, 0.12, 0.085), band, 0.15));
+  }
+  return out;
+}
+
+function shrine() {
+  const stone = C(150, 152, 142);
+  const base = C(104, 106, 98);
+  return [
+    part(box(0.36, 0.05, 0.26, 0, 0.025, 0), base),
+    part(box(0.26, 0.05, 0.18, 0, 0.075, 0), base),
+    part(box(0.14, 0.48, 0.07, 0, 0.34, 0), stone),
+    part(cone(0.1, 0.08, 0, 0.62, 0, { seg: 4, spin: PI / 4 }).scale(1, 1, 0.55), stone),
+    part(box(0.055, 0.15, 0.076, 0, 0.38, 0), C(160, 214, 206), 1),
+    part(box(0.03, 0.03, 0.076, 0, 0.5, 0), C(160, 214, 206), 1),
+  ];
+}
+
+function cave() {
+  const rock = C(116, 110, 102);
+  const moss = C(96, 108, 76);
+  return [
+    part(ico(0.36, 0.3, 0.3, 0, 0.12, -0.04, 1), rock),
+    part(ico(0.18, 0.14, 0.16, 0.18, 0.28, -0.1), rock),
+    part(ico(0.12, 0.05, 0.12, -0.12, 0.38, -0.08), moss),
+    part(ico(0.1, 0.08, 0.09, 0.27, 0.05, 0.15), rock),
+    part(ico(0.08, 0.07, 0.08, -0.28, 0.05, 0.12), rock),
+    part(ico(0.11, 0.13, 0.05, 0, 0.06, 0.245), C(14, 12, 12)),
+  ];
+}
+
+function waystone() {
+  const stone = C(130, 136, 150);
+  const shine = C(150, 170, 214);
+  return [
+    part(box(0.3, 0.05, 0.3, 0, 0.025, 0, 0.3), C(96, 100, 108)),
+    part(cyl(0.07, 0.1, 0.78, 0, 0.44, 0, { seg: 4, spin: PI / 4 }), stone),
+    part(cone(0.075, 0.08, 0, 0.87, 0, { seg: 4, spin: PI / 4 }), stone),
+    ...[0.36, 0.48, 0.6].map((y) => part(box(0.128, 0.03, 0.128, 0, y, 0), shine, 1)),
+  ];
+}
+
+function anomaly() {
+  const crystal = C(206, 196, 240);
+  return [
+    part(ico(0.17, 0.05, 0.17, 0, 0.02, 0), C(60, 56, 74)),
+    part(octa(0.05, 0.22, 0.05, 0, 0.2, 0), crystal, 0.8),
+    part(octa(0.04, 0.15, 0.04, 0.1, 0.13, 0.05, { tz: -0.4 }), crystal, 0.8),
+    part(octa(0.035, 0.12, 0.035, -0.09, 0.11, -0.03, { tz: 0.5 }), crystal, 0.8),
+    part(octa(0.03, 0.1, 0.03, 0.02, 0.09, -0.11, { tx: -0.5 }), crystal, 0.8),
+  ];
+}
+
+/** The sanctuary: a ring of standing stones round the hex, and a hearth behind the middle (where you stand). */
+function sanctuary() {
+  const stone = C(176, 170, 150);
+  const out = [];
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * PI * 2 + PI / 2;
+    const h = 0.2 + 0.06 * ((i * 5) % 3) / 2;
+    out.push(part(box(0.075, h, 0.05, Math.cos(a) * 0.64, h / 2, Math.sin(a) * 0.64, -a + PI / 2), stone));
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * PI * 2;
+    out.push(part(ico(0.03, 0.024, 0.03, Math.cos(a) * 0.09, 0.016, -0.34 + Math.sin(a) * 0.09), C(110, 104, 96)));
+  }
+  out.push(part(cone(0.055, 0.15, 0, 0.09, -0.34, { seg: 5 }), C(236, 170, 90), 1));
+  out.push(part(cone(0.03, 0.09, 0, 0.07, -0.34, { seg: 5 }), C(255, 226, 150), 1));
+  return out;
+}
+
+/** Every model's parts, by key: 'player', each enemy type, each site model (figurePlace.js siteModel) and 'sanctuary'. */
+const BUILDERS = Object.freeze({
+  player,
+  wolf: () => canine({ coat: C(104, 110, 116), legs: C(70, 74, 80), belly: C(140, 142, 140) }),
+  hound: () => canine({ coat: C(58, 44, 48), legs: C(40, 30, 34), belly: C(74, 58, 62), eyes: C(240, 80, 40), spines: C(36, 28, 30) }),
+  boar,
+  skeleton,
+  adder,
+  crows,
+  bear,
+  wisp,
+  husk,
+  ruins,
+  camp,
+  chest: () => chest(false),
+  chestOpen: () => chest(true),
+  shrine,
+  cave,
+  waystone,
+  anomaly,
+  sanctuary,
+});
+export const MODEL_KEYS = Object.freeze(Object.keys(BUILDERS));
+
+/** Creatures and sites are built small and drawn this much larger, so they read at the map's usual zoom. */
+const CREATURE = 1.6;
+const SITE = 1.25;
+/** How large each model is drawn (the Hound is a wolf at a larger size; the chest is small for its glints). */
+export const MODEL_SCALE = Object.freeze({
+  player: CREATURE, wolf: CREATURE, hound: CREATURE * 1.35, boar: CREATURE, skeleton: CREATURE, adder: CREATURE,
+  crows: CREATURE, bear: CREATURE, wisp: CREATURE, husk: CREATURE,
+  ruins: SITE, camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: SITE, anomaly: SITE,
+  sanctuary: 1,
+});
+
+/**
+ * How each model idles (glFigures.js, while motion is allowed): `breath`
+ * stretches it a little, `hover` lifts and lowers it.
+ */
+export const MODEL_IDLE = Object.freeze({
+  player: { breath: 0.012, hover: 0 },
+  wolf: { breath: 0.03, hover: 0 },
+  hound: { breath: 0.04, hover: 0 },
+  boar: { breath: 0.03, hover: 0 },
+  skeleton: { breath: 0.015, hover: 0 },
+  adder: { breath: 0.05, hover: 0 },
+  crows: { breath: 0, hover: 0.04 },
+  bear: { breath: 0.03, hover: 0 },
+  wisp: { breath: 0.03, hover: 0.05 },
+  husk: { breath: 0.01, hover: 0 },
+});
+
+/** Builds the geometry of model `key` (one of MODEL_KEYS). */
+export function buildModel(key) {
+  const build = BUILDERS[key];
+  if (!build) throw new Error(`no model for ${key}`);
+  return merge(build());
+}

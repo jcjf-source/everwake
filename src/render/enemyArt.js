@@ -15,6 +15,7 @@
  */
 import { hexCorners } from '../world/hex.js';
 import { hexToScreen } from './gridView.js';
+import { hexPolygon } from './tiltView.js';
 
 /** Smallest on-screen hex size at which enemies are drawn at all. */
 export const ENEMY_MIN_SIZE = 4;
@@ -43,17 +44,28 @@ const INTENT_RING = Object.freeze({
 
 const OUTLINE = 'rgb(20,24,22)';
 
+/** Below this hex size an enemy is a token; from it, a figure (in 3D where there is WebGL: figurePlace.js). */
+export const ENEMY_FIGURE_SIZE = 14;
+
 /**
  * @param {Array<{ position: {q:number,r:number}, type: string, health: number, maxHealth: number,
  *   intent: 'idle' | 'approach' | 'charge' | 'attack' | 'return' | 'defend' }>} enemies
+ * @param {{ bodies?: boolean, bars?: boolean, barLift?: ((type: string) => number) | null }} [opts]
+ *   `bodies: false` when the figures are drawn in 3D: only the rings, health bars and (below
+ *   ENEMY_FIGURE_SIZE) tokens are drawn; `barLift` then gives how high (hex sizes) a figure's
+ *   bar stands over its hex, above the model. `bars: false` leaves the bars out (the battle
+ *   scene has its own).
  */
-export function drawEnemies(ctx, view, enemies) {
+export function drawEnemies(ctx, view, enemies, { bodies = true, bars = true, barLift = null } = {}) {
   const s = view.size;
   if (enemies.length === 0 || s < ENEMY_MIN_SIZE) return;
   for (const e of enemies) {
     const c = hexToScreen(view, e.position);
-    drawIntentRing(ctx, c, s, e.intent);
-    if (s < 14) drawToken(ctx, c, s, e.type);
+    // Round a 3D figure, the ring lies on the ground (its slab's top); round a drawn one it stands up as the figure does.
+    const flat = !bodies && view.kind === 'tilt' ? hexPolygon(view, e.position, view.heightAt(e.position), 0.82) : null;
+    drawIntentRing(ctx, c, s, e.intent, flat);
+    if (s < ENEMY_FIGURE_SIZE) drawToken(ctx, c, s, e.type);
+    else if (!bodies) { /* the 3D figure stands here */ }
     else if (e.type === 'wolf') drawWolf(ctx, c, s);
     else if (e.type === 'hound') drawHound(ctx, c, s);
     else if (e.type === 'boar') drawBoar(ctx, c, s);
@@ -63,14 +75,16 @@ export function drawEnemies(ctx, view, enemies) {
     else if (e.type === 'wisp') drawWisp(ctx, c, s);
     else if (e.type === 'husk') drawHusk(ctx, c, s);
     else drawSkeleton(ctx, c, s);
-    if (s >= 10) drawHealthBar(ctx, c, s, e.health / e.maxHealth);
+    const lift = !bodies && barLift && s >= ENEMY_FIGURE_SIZE ? barLift(e.type) : 0.66;
+    if (bars && s >= 10) drawHealthBar(ctx, c, s, e.health / e.maxHealth, lift);
   }
 }
 
-function drawIntentRing(ctx, c, s, intent) {
+/** `pts`: the ring's corners when it lies on the ground (a 3D figure); else a hexagon round the hex's centre. */
+function drawIntentRing(ctx, c, s, intent, pts = null) {
   const ring = INTENT_RING[intent];
   if (!ring) return;
-  const pts = hexCorners(c.x, c.y, s * 0.82);
+  pts ??= hexCorners(c.x, c.y, s * 0.82);
   ctx.beginPath();
   ctx.moveTo(pts[0].x, pts[0].y);
   for (let i = 1; i < 6; i++) ctx.lineTo(pts[i].x, pts[i].y);
@@ -407,11 +421,12 @@ function drawHusk(ctx, c, s) {
 }
 
 /** A slim bar above the figure: dark track, muted red fill. */
-function drawHealthBar(ctx, c, s, fraction) {
+/** `lift`: how far above the hex's centre the bar stands, in hex sizes. */
+function drawHealthBar(ctx, c, s, fraction, lift = 0.66) {
   const w = s * 0.8;
   const h = Math.max(2, s * 0.08);
   const x = c.x - w / 2;
-  const y = c.y - s * 0.66;
+  const y = c.y - s * lift;
   ctx.fillStyle = 'rgba(12,16,14,0.8)';
   ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
   ctx.fillStyle = 'rgb(196,84,70)';

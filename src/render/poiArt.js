@@ -14,7 +14,9 @@
 import { hexToScreen } from './gridView.js';
 
 export const POI_MIN_SIZE = 4;
-const GLYPH_SIZE = 18;
+/** Below this hex size a POI is a diamond; from it, a glyph (or a 3D model where there is WebGL: figurePlace.js). */
+export const POI_GLYPH_SIZE = 18;
+const GLYPH_SIZE = POI_GLYPH_SIZE;
 
 /** Glyph centre offset within the hex, in units of hex size. */
 const OFFSET = { x: -0.42, y: -0.2 };
@@ -198,11 +200,31 @@ function glint(ctx, x, y, r) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {import('./gridView.js').GridView} view
  * @param {Array<{ at: {q:number,r:number}, poi: { type: string }, left: number }>} pois POI states (systems/pois.js)
+ * @param {{ glint?: boolean, bodies?: boolean, top?: (h: {q:number,r:number}) => {x:number,y:number} }} [opts]
+ *   `bodies: false` when the sites are 3D models: from POI_GLYPH_SIZE only the glint is drawn,
+ *   just above the model's top (`top`, the screen point there)
  */
-export function drawPois(ctx, view, pois, { glint: withGlint = true } = {}) {
+export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = true, top = null } = {}) {
   const s = view.size;
   if (s < POI_MIN_SIZE || pois.length === 0) return;
   const base = ctx.globalAlpha;
+
+  if (!bodies && s >= GLYPH_SIZE) {
+    if (!withGlint) return;
+    const r = s * 0.21 * 0.42;
+    ctx.beginPath();
+    for (const p of pois) {
+      if (!(p.left > 0) || p.poi.type === 'waystone') continue;
+      const c = top(p.at);
+      glint(ctx, c.x, c.y, r);
+    }
+    ctx.fillStyle = 'rgb(240,212,140)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, r * 0.25);
+    ctx.strokeStyle = 'rgba(24,26,24,0.7)';
+    ctx.stroke();
+    return;
+  }
 
   if (s < GLYPH_SIZE) {
     const r = Math.max(3.5, s * 0.36);
@@ -291,14 +313,24 @@ export function drawSightedPois(ctx, view, sites) {
 
 /**
  * Gold ring round each POI the player can use from where they stand.
+ * `foot` (3D sites, from POI_GLYPH_SIZE): the screen point of the model's
+ * foot; the ring then lies on the ground round it.
  * @param {Array<{q:number,r:number}>} hexes
+ * @param {{ foot?: ((h: {q:number,r:number}) => {x:number,y:number}) | null }} [opts]
  */
-export function drawInteractTargets(ctx, view, hexes) {
+export function drawInteractTargets(ctx, view, hexes, { foot = null } = {}) {
   const s = view.size;
   if (s < POI_MIN_SIZE || hexes.length === 0) return;
+  const onGround = foot && s >= GLYPH_SIZE;
   const r = s < GLYPH_SIZE ? Math.max(4, s * 0.42) : s * 0.21 * 1.55;
   ctx.beginPath();
   for (const h of hexes) {
+    if (onGround) {
+      const c = foot(h);
+      ctx.moveTo(c.x + r * 1.25, c.y);
+      ctx.ellipse(c.x, c.y, r * 1.25, r * 0.7, 0, 0, Math.PI * 2);
+      continue;
+    }
     const c = poiMarkCentre(view, h);
     ctx.moveTo(c.x + r, c.y);
     ctx.arc(c.x, c.y, r, 0, Math.PI * 2);

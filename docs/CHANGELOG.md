@@ -5,6 +5,16 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Figures in 3D
+- **You, the enemies and the places you find stand on the land in 3D.** Where the map is drawn with WebGL, the wanderer (cloak, pack, staff and a lantern that lights the ground round it), each of the nine enemies, the ruins, camps, chests, shrines, caves, waystones, anomaly hearts and the sanctuary's standing stones are low-poly models, lit by the same sun and casting shadows like the trees.
+- **They show what has happened:** an emptied chest stands open, a spent camp's fire is out, a shrine's rune goes dark once read, an attuned waystone's bands glow, and a site with nothing left is dimmer.
+- **They move like things in the world:** you face the way you last walked; an enemy that has noticed you turns to face you; creatures breathe, and crows and wisps hover. With reduced motion they hold still.
+- **Nothing hides them:** trees and rocks keep clear of a place's model, and you and any enemy show as a pale outline where trees or a hill stand in front.
+- **Battles too:** you and the enemies face each other on the ground you fight on, larger than on the map. A figure that is struck lights up and rocks back.
+- The marks stay as before, now placed on the models: health bars above each enemy, its intent ring on the ground round it, a site's glint above it and the gold ring on the ground at its foot.
+- Zoomed far out, and without WebGL (`?view=tilt`, `?view=flat`), the figures are drawn flat as before.
+- For development: `tools/browser/gallery.html` shows every model on a strip of ground (`node tools/browser/gallery.mjs <out.png>` screenshots it).
+
 ### Recorded music
 - **Three recorded tracks** are now the game's music. "Abandoned Camps" and "The Unresolved Fifth" take turns in normal play, each fading into the other as it ends. Once the Wake is past half (Restless and on), "The Wrong Victory" fades in over them, and the calm track waits where it was until the Wake is low again.
 - The music button, and pausing when the page is hidden, work as before. The generated music is still there underneath: it plays until the first track has loaded, and if a track cannot be loaded.

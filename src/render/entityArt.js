@@ -92,6 +92,9 @@ export function drawNoWayMarker(ctx, view, h) {
   ctx.stroke();
 }
 
+/** Below this hex size the player is a ringed token; from it, a figure (in 3D where there is WebGL: figurePlace.js). */
+export const PLAYER_FIGURE_SIZE = 14;
+
 /**
  * The player: a hooded wanderer carrying a lantern. Simplified to a ringed
  * token when hexes are small, so the player is findable at every zoom.
@@ -110,7 +113,7 @@ export function drawPlayer(ctx, view, h, at = null) {
   ctx.arc(c.x, c.y, s * 1.1, 0, Math.PI * 2);
   ctx.fill();
 
-  if (s < 14) {
+  if (s < PLAYER_FIGURE_SIZE) {
     const r = Math.max(3.5, s * 0.42);
     ctx.beginPath();
     ctx.arc(c.x, c.y, r, 0, Math.PI * 2);

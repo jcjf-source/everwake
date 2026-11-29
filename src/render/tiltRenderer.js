@@ -43,6 +43,7 @@ import { drawPois, drawSightedPois, drawInteractTargets, POI_MIN_SIZE } from './
 import { drawEnemies } from './enemyArt.js';
 import { hashCoords } from '../core/hash.js';
 import { project, hexPolygon, worldCorner, isWaterTerrain } from './tiltView.js';
+import { modelsAt, siteAnchor, ENEMY_MODEL_TOP } from './figurePlace.js';
 
 /** Neighbour offsets in the order of the edge normals 0°, 60°, … 300° (edge i joins corners i and i+1). */
 export const EDGE_NEIGHBOURS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
@@ -203,28 +204,37 @@ export function drawTiltGrid(ctx, frame, layers, t = 0, motion = true) {
 
 /**
  * The overlays alone, on the main canvas: for the WebGL terrain (glTerrain.js), which draws
- * the water, ground and standing things itself. Takes the same frame as drawTiltGrid.
+ * the water, ground and standing things itself, and the player, enemies, sites and
+ * sanctuary as 3D models (glFigures.js) once hexes are large enough (figurePlace.js
+ * modelsAt). Here they keep only their marks: rings, health bars, glints. Takes the
+ * same frame as drawTiltGrid.
  */
 export function drawTiltOverlays(ctx, frame) {
   const stateAt = frame.fog ? frame.fog.stateAt : () => FOG.VISIBLE;
-  drawOverlays(ctx, frame, frame.cells.filter((h) => stateAt(h) !== FOG.UNKNOWN));
+  drawOverlays(ctx, frame, frame.cells.filter((h) => stateAt(h) !== FOG.UNKNOWN), modelsAt(frame.view.size));
 }
 
-/** Everything that stands up off the map, then the vignette. `known`: the cells that are not unknown. */
-function drawOverlays(ctx, frame, known) {
+/** Nothing is a 3D model (the 2D tilted view). */
+const NO_MODELS = Object.freeze({ player: false, enemies: false, sites: false, sanctuary: false });
+
+/**
+ * Everything that stands up off the map, then the vignette. `known`: the cells that are not
+ * unknown. `models`: which kinds are drawn as 3D models instead (figurePlace.js modelsAt).
+ */
+function drawOverlays(ctx, frame, known, models = NO_MODELS) {
   const { width, height, view, cells, sanctuary, ui } = frame;
   const { size } = view;
   const fog = frame.fog ?? null;
   ctx.clearRect(0, 0, width, height);
   const showSanctuary = sanctuary && (!fog || canSee(fog, { at: sanctuary, kind: 'landmark' }));
-  if (showSanctuary && isOnScreen(view, sanctuary, width, height)) drawSanctuary(ctx, view, sanctuary);
+  if (showSanctuary && isOnScreen(view, sanctuary, width, height)) drawSanctuary(ctx, view, sanctuary, { glowOnly: models.sanctuary });
   if (frame.nodeAt && size >= NODE_MIN_SIZE) {
     drawResourceNodes(ctx, view, known.map(frame.nodeAt).filter(Boolean));
   }
   // W11: anomaly ground the player knows, and the shimmer of fields not yet understood.
   if (frame.anomalies) drawAnomalies(ctx, view, frame.anomalies);
   if (frame.poiAt && size >= POI_MIN_SIZE) {
-    drawPois(ctx, view, known.map(frame.poiAt).filter(Boolean));
+    drawPois(ctx, view, known.map(frame.poiAt).filter(Boolean), { bodies: !models.sites, top: (h) => siteAnchor(view, h, 0.85) });
   }
   if (fog) drawFogEdge(ctx, view, cells, fog.stateAt);
   if (frame.sighted?.length && size >= POI_MIN_SIZE) {
@@ -241,7 +251,7 @@ function drawOverlays(ctx, frame, known) {
     ctx.stroke(rim);
   }
   if (frame.gatherable) drawGatherTargets(ctx, view, frame.gatherable);
-  if (frame.usable) drawInteractTargets(ctx, view, frame.usable);
+  if (frame.usable) drawInteractTargets(ctx, view, frame.usable, { foot: models.sites ? (h) => siteAnchor(view, h) : null });
 
   if (ui.hovered && !(ui.selected && hexEquals(ui.hovered, ui.selected))) {
     outlineTop(ctx, view, ui.hovered, 'rgba(228,220,198,0.12)', 'rgba(228,220,198,0.5)', Math.max(1, size * 0.05));
@@ -255,8 +265,8 @@ function drawOverlays(ctx, frame, known) {
 
   if (frame.route && frame.player) drawRoute(ctx, view, frame.player, frame.route.path, frame.route.mode);
   if (frame.noWay) drawNoWayMarker(ctx, view, frame.noWay);
-  if (frame.enemies) drawEnemies(ctx, view, frame.enemies.filter((e) => isOnScreen(view, e.position, width, height)));
-  if (frame.player && isOnScreen(view, frame.player, width, height)) drawPlayer(ctx, view, frame.player, playerPoint(view, frame));
+  if (frame.enemies) drawEnemies(ctx, view, frame.enemies.filter((e) => isOnScreen(view, e.position, width, height)), { bodies: !models.enemies, barLift: (type) => (ENEMY_MODEL_TOP[type] ?? 0.8) + 0.12 });
+  if (frame.player && !models.player && isOnScreen(view, frame.player, width, height)) drawPlayer(ctx, view, frame.player, playerPoint(view, frame));
 
   if (ui.showCoords && size >= 15) {
     ctx.font = `${Math.min(14, size * 0.36)}px system-ui, -apple-system, "Segoe UI", sans-serif`;

@@ -76,7 +76,7 @@ src/render/           Canvas sizing, camera, view transform, terrain, resource n
 src/ui/               Pointer input, tap intent, HUD (readout, status, inventory, context actions, zoom, Coords), seed and save dialog, start / confirm / recovery dialogs, Map dialog, Journal dialog, Pack dialog
 tests/                Unit tests (node --test)
 tools/serve.mjs       Zero-dependency local dev server
-tools/browser/        Headless-Chrome checks and frame-time benchmark (CDP)
+tools/browser/        Headless-Chrome checks, frame-time benchmark (CDP) and the 3D model gallery
 docs/                 Design, roadmap, technical notes, open task files
 ```
 

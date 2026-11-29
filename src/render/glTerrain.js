@@ -6,8 +6,11 @@
  * It replaces the tilted view's three lower canvases (water, ground,
  * standing things) with one. The camera is tiltView's projection as a
  * matrix (glCamera.js), so everything lands exactly where the 2D overlays
- * on the main canvas and the hit-testing expect: those are unchanged
- * (tiltRenderer.drawTiltOverlays).
+ * on the main canvas and the hit-testing expect (tiltRenderer.drawTiltOverlays).
+ *
+ * The frame may also carry `figures` and `clearings` (figurePlace.js): the
+ * player, enemies, sites and sanctuary are then drawn as 3D models
+ * (glFigures.js), and nothing grows where a site's model stands.
  *
  * Scene space is in hex sizes, y up (see glCamera.js). Every kind of thing
  * is one instanced mesh, refilled from the frame's visible cells on a full
@@ -30,6 +33,8 @@ import {
   WATER_CALM, WATER_STORM, REMEMBERED_MIX, RIDGE_WAYS,
 } from './tiltRenderer.js';
 import { glClipMatrix } from './glCamera.js';
+import { colour, extend, lin, merge, Pool } from './glKit.js';
+import { createFigures } from './glFigures.js';
 
 /** Frames per second for the water and the wind between repaints. */
 export const GL_AMBIENT_FPS = 30;
@@ -44,13 +49,6 @@ const TUFT_MIN_SIZE = 22;
 const LIFT = 0.9;
 const GREEN = new Set(['grassland', 'hills', 'forest', 'denseForest']);
 const BG = [14, 20, 22];
-
-/** sRGB channel (0…255) to linear light. */
-const lin = (v) => {
-  const c = Math.min(255, Math.max(0, v)) / 255;
-  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-};
-const colour = (r, g, b, k = 1) => new THREE.Color(lin(r * k), lin(g * k), lin(b * k));
 
 // Value noise for building the peak shapes (once, at start-up).
 function vnoise(x, y, s) {
@@ -103,57 +101,6 @@ const WIND = `
   mvPosition = modelViewMatrix * mvPosition;
   gl_Position = projectionMatrix * mvPosition;`;
 
-let materialId = 0;
-/**
- * Adds to a standard material's shaders. Every material here takes the
- * per-instance `aVeil`: how far the finished colour is mixed towards the
- * background (remembered ground, and unknown ground fading out).
- */
-function extend(mat, uniforms, { vDecl = '', vBegin = '', vColor = '', vProject = null, fDecl = '', fColor = '', fNormal = '', glint = null }) {
-  const key = `everwake-${materialId++}`;
-  mat.customProgramCacheKey = () => key;
-  mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms);
-    let v = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute float aVeil; varying float vVeil;\n${vDecl}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvVeil = aVeil;\n${vBegin}`)
-      .replace('#include <color_vertex>', `#include <color_vertex>\n${vColor}`);
-    if (vProject) v = v.replace('#include <project_vertex>', vProject);
-    s.vertexShader = v;
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform vec3 uBg; varying float vVeil;\n${fDecl}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${fColor}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fNormal}`)
-      .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uBg, vVeil);\n#include <tonemapping_fragment>');
-    // `glint`: how much of the sun's mirror glare is kept, and its ceiling (the map can be turned to face the sun).
-    if (glint) {
-      const sum = 'vec3 totalSpecular = reflectedLight.directSpecular + reflectedLight.indirectSpecular;';
-      s.fragmentShader = s.fragmentShader.replace(sum, `${sum}\ntotalSpecular = min(totalSpecular * ${glint[0].toFixed(3)}, vec3(${glint[1].toFixed(3)}));`);
-    }
-  };
-  return mat;
-}
-
-/** Plain geometries merged into one, each part with a vertex colour and a `aLeaf` flag (takes the instance's tint). */
-function merge(parts) {
-  const pos = [];
-  const nor = [];
-  const col = [];
-  const leaf = [];
-  for (const [geo, c, isLeaf] of parts) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    pos.push(...g.attributes.position.array);
-    nor.push(...g.attributes.normal.array);
-    for (let i = 0; i < g.attributes.position.count; i++) { col.push(c.r, c.g, c.b); leaf.push(isLeaf ? 1 : 0); }
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  out.setAttribute('aLeaf', new THREE.Float32BufferAttribute(leaf, 1));
-  return out;
-}
-
 /** A broken rock peak: base radius about 1, height 1, with strata and a mask for where snow lies. */
 function peakGeometry(seed) {
   const g = new THREE.ConeGeometry(1, 1, 13, 7, true).toNonIndexed();
@@ -176,83 +123,6 @@ function peakGeometry(seed) {
   g.setAttribute('aSnowAt', new THREE.Float32BufferAttribute(snow, 1));
   g.computeVertexNormals();
   return g;
-}
-
-/**
- * One instanced mesh that is refilled each repaint: `begin`, `add` per
- * instance, `end`. Grows as needed. `extras` are further per-instance
- * attributes ({ name: item size }), written through `x[name]` after `add`.
- */
-class Pool {
-  constructor(scene, geo, mat, { cast = true, extras = {} } = {}) {
-    this.scene = scene;
-    this.geo = geo;
-    this.mat = mat;
-    this.cast = cast;
-    this.sizes = { aVeil: 1, ...extras };
-    this.n = 0;
-    this.cap = 0;
-    this.mesh = null;
-    this.x = {};
-    this.alloc(256);
-  }
-
-  alloc(cap) {
-    const grown = (old, per) => {
-      const next = new Float32Array(cap * per);
-      if (old) next.set(old.subarray(0, this.n * per));
-      return next;
-    };
-    this.m = grown(this.m, 16);
-    this.c = grown(this.c, 3);
-    for (const [name, per] of Object.entries(this.sizes)) this.x[name] = grown(this.x[name], per);
-    this.cap = cap;
-    this.stale = true;
-  }
-
-  begin() { this.n = 0; }
-
-  /** Place an instance: position, scale, a turn about the upright, colour (linear), veil. Returns its index. */
-  add(x, y, z, sx, sy, sz, turn, r, g, b, veil) {
-    if (this.n === this.cap) this.alloc(this.cap * 2);
-    const i = this.n++;
-    const m = this.m;
-    const o = i * 16;
-    const cs = Math.cos(turn);
-    const sn = Math.sin(turn);
-    m[o] = cs * sx; m[o + 1] = 0; m[o + 2] = -sn * sx; m[o + 3] = 0;
-    m[o + 4] = 0; m[o + 5] = sy; m[o + 6] = 0; m[o + 7] = 0;
-    m[o + 8] = sn * sz; m[o + 9] = 0; m[o + 10] = cs * sz; m[o + 11] = 0;
-    m[o + 12] = x; m[o + 13] = y; m[o + 14] = z; m[o + 15] = 1;
-    this.c[i * 3] = r; this.c[i * 3 + 1] = g; this.c[i * 3 + 2] = b;
-    this.x.aVeil[i] = veil;
-    return i;
-  }
-
-  end() {
-    if (this.stale) {
-      if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.dispose(); }
-      const geo = this.geo.clone();
-      for (const [name, per] of Object.entries(this.sizes)) {
-        geo.setAttribute(name, new THREE.InstancedBufferAttribute(this.x[name], per).setUsage(THREE.DynamicDrawUsage));
-      }
-      const mesh = new THREE.InstancedMesh(geo, this.mat, this.cap);
-      mesh.instanceMatrix = new THREE.InstancedBufferAttribute(this.m, 16).setUsage(THREE.DynamicDrawUsage);
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(this.c, 3).setUsage(THREE.DynamicDrawUsage);
-      mesh.castShadow = this.cast;
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false; // the cells are already those in view
-      this.scene.add(mesh);
-      this.mesh = mesh;
-      this.stale = false;
-    }
-    const { mesh } = this;
-    mesh.count = this.n;
-    mesh.visible = this.n > 0;
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor.needsUpdate = true;
-    for (const name of Object.keys(this.sizes)) mesh.geometry.attributes[name].needsUpdate = true;
-  }
 }
 
 /**
@@ -438,6 +308,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     rocks: [0, 1, 2].map((seed) => new Pool(scene, peakGeometry(seed), rockMat, { extras: { aSnow: 1 } })),
   };
   const all = [pools.land, pools.water, pools.pine, pools.broad, pools.tuft, ...pools.rocks];
+  // The player, enemies, sites and sanctuary (glFigures.js), placed by the frame's `figures` (figurePlace.js).
+  const figures = createFigures(scene, U);
 
   const PINE = [34, 72, 44];
   const DENSE_PINE = [24, 56, 38];
@@ -465,6 +337,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     const palette = storm ? WATER_STORM : WATER_CALM;
     const box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
     for (const pool of all) pool.begin();
+    // `frame.clearings` (figurePlace.js): nothing stands this close to a site's model, so it shows.
+    const clearAt = new Map();
+    for (const c of frame.clearings ?? []) {
+      const key = fogKey(c.at.q, c.at.r);
+      if (!clearAt.has(key)) clearAt.set(key, []);
+      clearAt.get(key).push(c);
+    }
 
     for (const h of cells) {
       const st = stateAt(h);
@@ -506,6 +385,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
       // `frame.bare`: ground kept clear of anything standing (the battle scene's line).
       if (!props || frame.bare?.(h)) continue;
       const j = (salt) => hashCoords(h.q, h.r, salt);
+      // Whether something standing at (px, pz), `foot` across, would cover a clearing in this hex.
+      const clear = clearAt.get(fogKey(h.q, h.r));
+      const blocked = clear ? (px, pz, foot) => clear.some((c) => Math.hypot(px - c.x, pz - c.z) < c.radius + foot) : () => false;
 
       if (terrain === 'forest' || terrain === 'denseForest') {
         // A forest mixes pines and broadleaf trees; dense forest is all dark pines, and more of them.
@@ -520,8 +402,11 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
           const broad = !dense && j(45 + k) > 0.55;
           const tint = 0.86 + 0.28 * j(50 + k);
           const base = broad ? BROAD : dense ? DENSE_PINE : PINE;
+          const tx = x + Math.cos(a) * d;
+          const tz = z + Math.sin(a) * d;
+          if (blocked(tx, tz, wid * 0.3)) continue;
           (broad ? pools.broad : pools.pine).add(
-            x + Math.cos(a) * d, top - 0.01, z + Math.sin(a) * d, wid, broad ? hgt * 0.85 : hgt, wid, j(55 + k) * TAU,
+            tx, top - 0.01, tz, wid, broad ? hgt * 0.85 : hgt, wid, j(55 + k) * TAU,
             lin(base[0] * tint), lin(base[1] * tint), lin(base[2] * tint * 0.96), veil,
           );
         }
@@ -540,6 +425,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
           if (full && !joined[1] && !joined[2]) rocks.push([0.38, 0.28, 0.75]);
         }
         rocks.forEach(([ox, oy, k], n) => {
+          if (blocked(x + ox, z + oy, 0.55 * k * 0.6)) return;
           const pool = pools.rocks[Math.floor(j(70 + n) * 3) % 3];
           const tint = 0.9 + 0.2 * j(73 + n);
           const at = pool.add(
@@ -551,14 +437,18 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
       } else if (terrain === 'grassland' && size >= TUFT_MIN_SIZE && st === FOG.VISIBLE) {
         for (let k = 0; k < 5; k++) {
           const c = TUFTS[k % 2];
+          const tx = x + (j(80 + k) - 0.5) * 1.1;
+          const tz = z + (j(90 + k) - 0.5) * 0.9;
+          if (blocked(tx, tz, 0)) continue;
           pools.tuft.add(
-            x + (j(80 + k) - 0.5) * 1.1, top, z + (j(90 + k) - 0.5) * 0.9, 0.1, 0.11 + 0.07 * j(95 + k), 0.1, (j(97 + k) - 0.5) * 1.2,
+            tx, top, tz, 0.1, 0.11 + 0.07 * j(95 + k), 0.1, (j(97 + k) - 0.5) * 1.2,
             lin(c[0]), lin(c[1]), lin(c[2]), 0,
           );
         }
       }
     }
     for (const pool of all) pool.end();
+    figures.fill(frame.figures ?? []);
     return box;
   }
 
