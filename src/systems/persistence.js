@@ -86,7 +86,7 @@ import { researchProblem } from './research.js';
 import { groundOf } from './tools.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 22; // 22: the wardens' script, going deeper, the camp, the land turning over
+export const SAVE_VERSION = 23; // 23: battle stances (counters, openings) and the enemies retuned for them
 
 /** The widest sight a player can have (base plus every Cartographer level). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer'));

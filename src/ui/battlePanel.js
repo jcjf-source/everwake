@@ -233,6 +233,7 @@ export function createBattlePanel(el, handlers, report) {
       }
       node.dataset.enemy = e.type;
       node.dataset.intent = e.intent ?? '';
+      node.toggleAttribute('data-open', !!e.open);
       node.setAttribute('aria-label', e.label);
       fillPlate(node, { name: e.name, health: e.health, maxHealth: e.maxHealth, tags: e.tags, intent: e.intentText });
     }

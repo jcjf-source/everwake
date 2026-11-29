@@ -44,7 +44,7 @@ test('your own blow: a flash, a hit pause, then its number; a status follows it'
 test('a card that doesn\'t strike has no hit pause, and each kind of card has its own sound', () => {
   const b = battle(['brace', 'sidestep', 'surge', 'steadyBreath', 'slash'], undefined, { health: 20 });
   let fx = battleFx(b.act({ type: 'card', index: 0 }).events);
-  assert.deepEqual([fx.pause, floats(fx), names(fx)], [0, [['player', '+3 block', 'block', 0]], ['block']]);
+  assert.deepEqual([fx.pause, floats(fx), names(fx)], [0, [['player', '+5 block', 'block', 0]], ['block']]);
   fx = battleFx(b.act({ type: 'card', index: 0 }).events);
   assert.deepEqual([floats(fx)[0][1], names(fx)], ['Dodge', ['dodge']]);
   fx = battleFx(b.act({ type: 'card', index: 0 }).events);

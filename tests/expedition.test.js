@@ -97,7 +97,7 @@ test('a new game starts expedition 1 at the sanctuary with no insight or upgrade
   assert.equal(game.expedition.status, 'active');
   assert.equal(game.expedition.startTurn, 0);
   assert.equal(game.expedition.knownAtStart, game.memory.knownCount);
-  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], blueprints: ['herbalSurge', 'piercingThrust'], techniques: ['rend', 'feint', 'findGap', 'flick', 'steadyBreath', 'riposte'], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {} });
+  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], blueprints: ['herbalSurge', 'piercingThrust'], techniques: ['rend', 'feint', 'findGap', 'flick', 'steadyBreath', 'riposte', 'shieldBash'], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {} });
   assert.ok(hexEquals(game.player.position, marks.S));
   assert.equal(game.player.maxHealth, PLAYER_BASE.maxHealth);
   assert.equal(lastReport(game), null);

@@ -32,7 +32,7 @@ import { battleFigures } from './figurePlace.js';
 export const LINEUP_MAX_HEX = 80;
 
 /** Enemy intents (systems/battle.js) as the enemy art's rings. */
-const RING = Object.freeze({ attack: 'attack', wait: 'approach', guard: 'defend', ward: 'defend', roar: 'approach' });
+const RING = Object.freeze({ attack: 'attack', wait: 'approach', counter: 'defend', guard: 'defend', ward: 'defend', roar: 'approach' });
 
 /** Where the player stands in the picture. */
 export const LINEUP_PLAYER = Object.freeze({ q: 0, r: 0 });
@@ -191,7 +191,7 @@ function drawLabel(ctx, text, x, y, px, fill, alpha = 1) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {{ width: number, height: number, view: object,
  *   tiles: Array<{ q: number, r: number }>, ground: object | null,
- *   enemies: Array<{ id: number, type: string, health: number, maxHealth: number, intent: string | null, damage?: string | null }>,
+ *   enemies: Array<{ id: number, type: string, health: number, maxHealth: number, intent: string | null, damage?: string | null, counter?: string | null, open?: number | null }>,
  *   slots?: Array<number | null>, targets: number[], hovered: { q: number, r: number } | null,
  *   previews?: Array<{ id: number, text: string, kills?: boolean }>, aim?: number | null,
  *   fx?: { floats: Array<{ who: number | 'player', text: string, tone: string, p: number, n: number }>,
@@ -250,7 +250,10 @@ export function drawBattle(ctx, frame) {
   for (const e of spots) {
     const c = hexToScreen(view, e.at);
     if (e.intent === 'attack' && e.damage) drawBadge(ctx, c, s, String(e.damage), 'rgb(176,58,46)');
-    if (e.intent === 'wait') drawBadge(ctx, c, s, '…', 'rgb(176,120,52)');
+    // Off balance: what your blows gain, in green; a plain wait is an ellipsis.
+    if (e.intent === 'wait') drawBadge(ctx, c, s, e.open ? `+${e.open}` : '…', e.open ? 'rgb(74,132,84)' : 'rgb(176,120,52)');
+    // A counter: what each of your cards is answered with, in steel.
+    if (e.intent === 'counter') drawBadge(ctx, c, s, `↩${e.counter ?? ''}`, 'rgb(72,100,128)');
     if (e.intent === 'roar') drawBadge(ctx, c, s, '!', 'rgb(176,120,52)');
     if (e.intent === 'guard' || e.intent === 'ward') drawShield(ctx, c, s);
   }

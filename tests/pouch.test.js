@@ -95,10 +95,10 @@ test('heal restores health up to the maximum (Herbal Surge also blocks)', () => 
   assert.equal(r.ok, true);
   const heal = r.events.find((e) => e.type === 'battleHeal');
   assert.deepEqual([heal.healed, heal.health], [4, 14]);
-  assert.ok(r.events.some((e) => e.type === 'battleBlock' && e.block === 3));
-  assert.deepEqual([b.player().block, b.player().energy], [3, 2], 'it costs 1 energy, and the turn goes on');
+  assert.ok(r.events.some((e) => e.type === 'battleBlock' && e.block === 4));
+  assert.deepEqual([b.player().block, b.player().energy], [4, 2], 'it costs 1 energy, and the turn goes on');
   const blow = b.act({ type: 'endTurn' }).events.find((e) => e.type === 'battleEnemyAttack');
-  assert.equal(blow.blocked, 3, 'the block holds against the wolf');
+  assert.equal(blow.blocked, 4, 'the block holds against the wolf');
   // Near full health it heals only what is missing; at full health it can still be played for its block.
   b = withHand([{ id: 'herbalSurge', charges: 2 }], [0], { player: { health: 23 } });
   r = b.act(cardAction(b, 0));

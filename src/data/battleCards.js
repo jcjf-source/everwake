@@ -17,8 +17,9 @@
  *
  * Every card has an `id`, a `name`, an `about` line, a `cost` in energy
  * (0–3) and its effect:
- *  - `attack: { bonus, all?, hits? }`: strike an enemy with attack + bonus;
- *    `all` strikes every enemy; `hits` strikes that many times. A battle
+ *  - `attack: { bonus, all?, hits?, block? }`: strike an enemy with attack + bonus;
+ *    `all` strikes every enemy; `hits` strikes that many times; `block`
+ *    adds the block you have when it is played. A battle
  *    has no positions, so nothing is ever out of reach;
  *  - `pierce: true` (with `attack`): the strike ignores the enemy's defense
  *    and block;
@@ -44,22 +45,24 @@
 const defs = [
   // Gear cards.
   { id: 'slash', name: 'Slash', cost: 1, about: 'Strike, +1 attack.', attack: { bonus: 1 }, plus: { about: 'Strike, +3 attack.', attack: { bonus: 3 } } },
-  { id: 'lunge', name: 'Lunge', cost: 1, about: 'Strike, and 2 block.', attack: { bonus: 0 }, block: 2, plus: { about: 'Strike, +1 attack, and 4 block.', attack: { bonus: 1 }, block: 4 } },
+  { id: 'lunge', name: 'Lunge', cost: 1, about: 'Strike, and 3 block.', attack: { bonus: 0 }, block: 3, plus: { about: 'Strike, +1 attack, and 5 block.', attack: { bonus: 1 }, block: 5 } },
   { id: 'cleave', name: 'Cleave', cost: 1, about: 'Strike every enemy, −1 attack.', attack: { bonus: -1, all: true }, plus: { about: 'Strike every enemy, +1 attack.', attack: { bonus: 1, all: true } } },
-  { id: 'brace', name: 'Brace', cost: 1, about: '3 block.', block: 3, plus: { about: '5 block.', block: 5 } },
-  { id: 'holdFast', name: 'Hold Fast', cost: 2, about: '7 block.', block: 7, plus: { about: '7 block, for 1 energy.', cost: 1 } },
+  { id: 'brace', name: 'Brace', cost: 1, about: '5 block.', block: 5, plus: { about: '8 block.', block: 8 } },
+  { id: 'holdFast', name: 'Hold Fast', cost: 2, about: '10 block.', block: 10, plus: { about: '10 block, for 1 energy.', cost: 1 } },
   { id: 'sidestep', name: 'Sidestep', cost: 1, about: 'The next attack against you this turn misses.', dodge: 1, plus: { about: 'The next attack against you this turn misses. Costs nothing.', cost: 0 } },
   // Techniques, tier 1 (a new game knows these: TECHNIQUES_START).
   { id: 'rend', name: 'Rend', kind: 'technique', tier: 1, cost: 1, about: 'Strike, and Bleed 3.', attack: { bonus: 0 }, bleed: 3, plus: { about: 'Strike, and Bleed 5.', bleed: 5 } },
   { id: 'feint', name: 'Feint', kind: 'technique', tier: 1, cost: 0, about: 'Stagger an enemy for 1 turn. Draw a card.', aim: true, stagger: 1, draw: 1, plus: { about: 'Stagger an enemy for 2 turns. Draw a card.', stagger: 2 } },
   { id: 'findGap', name: 'Find the Gap', kind: 'technique', tier: 1, cost: 1, about: 'Strike, and Expose for 2 turns.', attack: { bonus: 0 }, expose: 2, plus: { about: 'Strike, +1 attack, and Expose for 3 turns.', attack: { bonus: 1 }, expose: 3 } },
   { id: 'flick', name: 'Flick', kind: 'technique', tier: 1, cost: 0, about: 'Strike, −1 attack. Costs nothing.', attack: { bonus: -1 }, plus: { about: 'Strike, +1 attack. Costs nothing.', attack: { bonus: 1 } } },
-  { id: 'steadyBreath', name: 'Steady Breath', kind: 'technique', tier: 1, cost: 1, about: '3 block. Draw a card.', block: 3, draw: 1, plus: { about: '5 block. Draw a card.', block: 5 } },
-  { id: 'riposte', name: 'Riposte', kind: 'technique', tier: 1, cost: 1, about: '4 block. Retain: it stays in hand until played.', block: 4, retain: true, plus: { about: '7 block. Retain: it stays in hand until played.', block: 7 } },
+  { id: 'steadyBreath', name: 'Steady Breath', kind: 'technique', tier: 1, cost: 1, about: '4 block. Draw a card.', block: 4, draw: 1, plus: { about: '6 block. Draw a card.', block: 6 } },
+  { id: 'riposte', name: 'Riposte', kind: 'technique', tier: 1, cost: 1, about: '5 block. Retain: it stays in hand until played.', block: 5, retain: true, plus: { about: '8 block. Retain: it stays in hand until played.', block: 8 } },
+  { id: 'shieldBash', name: 'Shield Bash', kind: 'technique', tier: 1, cost: 1, about: 'Strike, adding the block you have to the attack.', attack: { bonus: 0, block: true }, plus: { about: 'Strike, +2 attack, adding the block you have.', attack: { bonus: 2, block: true } } },
   // Tier 2.
   { id: 'flurry', name: 'Flurry', kind: 'technique', tier: 2, cost: 1, about: 'Strike 3 times, −2 attack.', attack: { bonus: -2, hits: 3 }, plus: { about: 'Strike 4 times, −2 attack.', attack: { bonus: -2, hits: 4 } } },
   { id: 'hamstring', name: 'Hamstring', kind: 'technique', tier: 2, cost: 1, about: 'Strike, and Stagger for 2 turns.', attack: { bonus: 0 }, stagger: 2, plus: { about: 'Strike, +2 attack, and Stagger for 2 turns.', attack: { bonus: 2 } } },
-  { id: 'bulwark', name: 'Bulwark', kind: 'technique', tier: 2, cost: 2, about: '9 block.', block: 9, plus: { about: '13 block.', block: 13 } },
+  { id: 'bulwark', name: 'Bulwark', kind: 'technique', tier: 2, cost: 2, about: '12 block.', block: 12, plus: { about: '16 block.', block: 16 } },
+  { id: 'lowGuard', name: 'Low Guard', kind: 'technique', tier: 2, cost: 1, about: '4 block. Stagger an enemy for 1 turn.', block: 4, aim: true, stagger: 1, plus: { about: '6 block. Stagger an enemy for 2 turns.', block: 6, stagger: 2 } },
   { id: 'surge', name: 'Surge', kind: 'technique', tier: 2, cost: 0, about: 'Gain 2 energy. Exhaust.', energy: 2, exhaust: true, plus: { about: 'Gain 3 energy. Exhaust.', energy: 3 } },
   { id: 'twistBlade', name: 'Twist the Blade', kind: 'technique', tier: 2, cost: 1, about: 'Strike; +5 attack against a bleeding enemy.', attack: { bonus: 0 }, ifBleeding: 5, plus: { about: 'Strike; +8 attack against a bleeding enemy.', ifBleeding: 8 } },
   // Tier 3.
@@ -68,8 +71,8 @@ const defs = [
   { id: 'deepBreath', name: 'Deep Breath', kind: 'technique', tier: 3, cost: 1, about: 'Heal 3. Draw a card. Exhaust.', heal: 3, draw: 1, exhaust: true, plus: { about: 'Heal 5. Draw a card. Exhaust.', heal: 5 } },
   // Charged cards.
   {
-    id: 'herbalSurge', name: 'Herbal Surge', plural: 'Herbal Surges', cost: 1, about: 'Heal 4, and 3 block.',
-    heal: 4, block: 3, charges: 2, tier: 1, craft: { herbs: 4 },
+    id: 'herbalSurge', name: 'Herbal Surge', plural: 'Herbal Surges', cost: 1, about: 'Heal 4, and 4 block.',
+    heal: 4, block: 4, charges: 2, tier: 1, craft: { herbs: 4 },
   },
   {
     id: 'smokeBomb', name: 'Smoke Bomb', plural: 'Smoke Bombs', cost: 0, about: 'Flee the battle at once: no enemy gets a blow in.',
@@ -173,6 +176,7 @@ export function validateBattleCard(d) {
     if (a && a.reach !== undefined) problems.push(`${d.id}: attacks have no reach (battles have no positions)`);
     if (a && a.all !== undefined && a.all !== true) problems.push(`${d.id}: attack all must be true`);
     if (a && a.hits !== undefined && (!posInt(a.hits) || a.hits < 2)) problems.push(`${d.id}: attack hits must be an integer >= 2`);
+    if (a && a.block !== undefined && a.block !== true) problems.push(`${d.id}: attack block must be true`);
   }
   if (d.step !== undefined) problems.push(`${d.id}: cards can't step (battles have no positions)`);
   for (const k of ['block', 'dodge', 'heal', 'draw', 'energy', 'bleed', 'expose', 'stagger', 'ifBleeding', 'splash']) {

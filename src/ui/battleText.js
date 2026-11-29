@@ -37,9 +37,13 @@ export const STATUS_TEXT = Object.freeze({
 /** What an enemy's named step is called when it acts ("charges into you"), by step name. */
 const ATTACK_VERB = Object.freeze({
   charge: 'charges into you', bite: 'bites', mob: 'mobs you', blast: 'looses its light at you', maul: 'mauls you',
+  counter: 'strikes back', parry: 'parries and strikes back', coil: 'bites from its coil', hackles: 'snaps back at you',
 });
 /** What a waiting step looks like when it happens. */
-const WAIT_TEXT = Object.freeze({ windUp: 'gathers itself to charge', channel: 'draws in light' });
+const WAIT_TEXT = Object.freeze({
+  windUp: 'gathers itself to charge', channel: 'draws in light', circle: 'circles',
+  parry: 'lowers its guard', coil: 'uncoils', hackles: 'settles',
+});
 /** What a guarding step is called. */
 const GUARD_VERB = Object.freeze({ coil: 'coils', wheel: 'wheels away' });
 
@@ -179,7 +183,15 @@ export function describeIntent(battle, e) {
       const verb = { charge: 'will charge', bite: 'will bite', mob: 'will mob you', blast: 'will loose its light', maul: 'will maul you' }[it.name] ?? 'will attack';
       return `${verb}: ${d ? damageText(d) : '?'} damage${it.bleed ? `, and Bleed ${it.bleed} if it gets through` : ''}`;
     }
-    case 'wait': return { windUp: 'is gathering itself: it charges next turn', channel: 'is drawing in light' }[it.name] ?? 'is waiting';
+    case 'wait': {
+      const what = { windUp: 'is gathering itself: it charges next turn', channel: 'is drawing in light', circle: 'is circling' }[it.name] ?? 'is waiting';
+      return it.open ? `${what} · off balance: blows on it deal ${it.open} more` : what;
+    }
+    case 'counter': {
+      const d = battle.previewCounter(e.id);
+      const what = { parry: 'stands ready to parry', coil: 'is coiled', hackles: 'has its hackles up' }[it.name] ?? 'is braced';
+      return `${what}: each card that strikes it is answered, ${d ? d.each : '?'} damage${it.bleed ? `, and Bleed ${it.bleed} if it gets through` : ''}`;
+    }
     case 'guard': return `will guard (${it.block} block)`;
     case 'ward': return `will ward every enemy (${it.block} block each)`;
     case 'roar': return `will roar (+${it.rage} attack for the rest of the fight)`;
@@ -197,8 +209,10 @@ export function enemyTags(e) {
 
 /**
  * The living enemies as the scene lists and draws them, in line order:
- * `[{ id, type, name, health, maxHealth, intent, intentText, damage, tags, label }]`
- * (`intent`: the step's kind; `damage`: an attack's, as text, with no block; null otherwise).
+ * `[{ id, type, name, health, maxHealth, intent, intentText, damage, counter, open, tags, label }]`
+ * (`intent`: the step's kind; `damage`: an attack's, as text, with no block; `counter`: what a
+ * countering enemy sends back at each card, as text; `open`: what blows on it gain while it is
+ * off balance; each null otherwise).
  */
 export function battleEnemies(battle) {
   const all = battle.enemies();
@@ -206,10 +220,13 @@ export function battleEnemies(battle) {
   return all.filter((e) => e.health > 0).map((e) => {
     const intent = describeIntent(battle, e);
     const d = battle.previewIntent(e.id);
+    const back = battle.previewCounter(e.id);
+    const open = e.intent?.kind === 'wait' ? e.intent.open ?? null : null;
     const tags = enemyTags(e);
     return {
       id: e.id, type: e.type, name: names.get(e.id), health: e.health, maxHealth: e.maxHealth,
-      intent: e.intent?.kind ?? null, intentText: intent, damage: d ? damageText(d) : null, tags,
+      intent: e.intent?.kind ?? null, intentText: intent, damage: d ? damageText(d) : null,
+      counter: back ? String(back.each) : null, open, tags,
       label: [`${names.get(e.id)} · ${e.health}/${e.maxHealth}`, ...tags, intent].join(' · '),
     };
   });
