@@ -260,7 +260,9 @@ async function verifyTravelScene() {
 
 /** Answer the open scene: an option, then a pick (take nothing) or the outcome's button, until it closes or a fight starts. */
 async function answerScene() {
-  for (let i = 0; i < 6 && (await isOpen('event-dialog')) && !(await isOpen('battle-dialog')); i++) {
+  for (let i = 0; i < 8 && (await isOpen('event-dialog')) && !(await isOpen('battle-dialog')); i++) {
+    // A scene arrives in steps (ui/eventPanel.js): a click on its title skips to the options, and takes nothing.
+    if (await ev(`!!document.getElementById('event-dialog').dataset.intro`)) { await clickEl('#event-title'); await s.wait(450); }
     if (await ev(`!document.getElementById('event-outcome').hidden`)) await clickEl('#event-next');
     else if (await ev(`!!document.querySelector('#event-options .event-option--skip')`)) {
       await clickEl('#event-options .event-option--skip');

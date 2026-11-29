@@ -18,6 +18,12 @@
  * requirements for that (data/events.js), so leaving is a choice like any
  * other.
  *
+ * A scene arrives in order (with motion): the place's picture fills the
+ * panel, then draws up to its place at the head of it; the title shows; the
+ * scene's text comes in word by word at a reading pace; then the options.
+ * A tap, a click or any key skips to the options at once, and takes nothing.
+ * With reduced motion the scene is simply there.
+ *
  * A reward pick (W04) is shown the same way: its choices as tiles (1–4),
  * then **Take nothing**. Taking one marks the tile for a moment and goes
  * straight on (to what follows, or back to the map): there is no screen
@@ -220,8 +226,80 @@ export function createEventPanel(el, handlers) {
     (bs.find((b) => !b.hasAttribute('aria-disabled')) ?? bs[0])?.focus({ preventScroll: true });
   };
 
+  const MOTION = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   /** How long a taken tile stays lit before the panel goes on (ms); nothing with reduced motion. */
-  const TAKEN_HOLD = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 480;
+  const TAKEN_HOLD = MOTION ? 480 : 0;
+
+  // ---------------------------------------------------------------- a scene's arrival
+  // The dialog's `data-intro` is the step it is at ('banner', 'title', 'text'; css/motion.css does
+  // the rest), and is gone once the options are up.
+  /** The picture's hold, its drawing up, and the title's moment before the text starts (ms). */
+  const INTRO = Object.freeze({ hold: 1000, rise: 950, title: 500, after: 450 });
+  /** A word's turn in the text (ms), and the longer breath after the end of a sentence or a clause. */
+  const WORD = Object.freeze({ step: 75, sentence: 300, clause: 120 });
+  let introTimers = [];
+  let introOn = false;
+  let skippedAt = -Infinity;
+
+  /** Set `node`'s text as words that come in one after another; returns how long they take (ms). */
+  function spreadWords(node, text) {
+    let at = 0;
+    node.replaceChildren(...text.split(/(\s+)/).filter(Boolean).map((part) => {
+      if (!part.trim()) return document.createTextNode(part);
+      const w = document.createElement('span');
+      w.className = 'event-word';
+      w.textContent = part;
+      w.style.setProperty('--d', `${at}ms`);
+      at += WORD.step + (/[.!?:…][”’"')]*$/.test(part) ? WORD.sentence : /[,;—]$/.test(part) ? WORD.clause : 0);
+      return w;
+    }));
+    return at;
+  }
+
+  function endIntro() {
+    for (const t of introTimers) clearTimeout(t);
+    introTimers = [];
+    if (!introOn) return;
+    introOn = false;
+    // The text has arrived: its plain entrance (css/motion.css) must not play over it again.
+    el.dialog.dataset.arrived = '1';
+    delete el.dialog.dataset.intro;
+    el.dialog.style.removeProperty('--intro-h');
+    el.dialog.style.removeProperty('--banner-h');
+  }
+  /**
+   * Skip to the options (a tap or a key during the arrival). `byPointer`: the press that skipped
+   * is followed by its own click, which must not also choose whatever has appeared under it.
+   */
+  function skipIntro(byPointer = false) {
+    endIntro();
+    if (byPointer) skippedAt = performance.now();
+  }
+
+  /**
+   * Play the scene's arrival. `withPicture`: the panel has just opened, so the picture starts
+   * large; a scene that follows another in the same panel starts at its title.
+   */
+  function playIntro(withPicture) {
+    endIntro();
+    if (!MOTION) return;
+    const words = spreadWords(el.text, el.text.textContent);
+    const later = (ms, fn) => introTimers.push(setTimeout(fn, ms));
+    const step = (name) => { el.dialog.dataset.intro = name; };
+    const toText = () => { step('text'); later(words + INTRO.after, endIntro); };
+    const banner = el.dialog.querySelector('.event-banner');
+    introOn = true;
+    // No picture to speak of (a phone on its side): start at the title.
+    if (withPicture && banner && banner.clientHeight > 40) {
+      el.dialog.style.setProperty('--banner-h', `${banner.clientHeight}px`);
+      el.dialog.style.setProperty('--intro-h', `${Math.max(banner.clientHeight, el.dialog.clientHeight - 12)}px`);
+      step('banner');
+      later(INTRO.hold, () => { step('title'); later(INTRO.rise, toText); });
+    } else {
+      step('title');
+      later(INTRO.title, toText);
+    }
+  }
   let leaving = 0;
 
   function choose(index) {
@@ -248,6 +326,7 @@ export function createEventPanel(el, handlers) {
     if (renderScene()) {
       el.dialog.scrollTop = 0;
       focusFirst();
+      if (stage === 'choose') playIntro(false);
     } else close();
   }
 
@@ -258,17 +337,26 @@ export function createEventPanel(el, handlers) {
 
   const close = () => { if (el.dialog.open) el.dialog.close(); };
 
+  el.dialog.addEventListener('pointerdown', () => { if (introOn) skipIntro(true); });
   el.options.addEventListener('click', (e) => {
+    // The tap that skipped the arrival is not also a choice (nor is Enter on the focused option during it).
+    if (introOn) { skipIntro(); return; }
+    if (performance.now() - skippedAt < 350) return;
     const b = e.target.closest('button[data-option]');
     if (b) choose(b.dataset.option === 'skip' ? null : Number(b.dataset.option));
   });
   el.next.addEventListener('click', goOn);
-  el.dialog.addEventListener('close', () => { el.banner?.stop(); if (leaving) { clearTimeout(leaving); leaving = 0; } });
+  el.dialog.addEventListener('close', () => { el.banner?.stop(); endIntro(); delete el.dialog.dataset.arrived; if (leaving) { clearTimeout(leaving); leaving = 0; } });
   el.dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
     goOn(); // only on an outcome; a scene waits for a choice
   });
   el.dialog.addEventListener('keydown', (e) => {
+    if (introOn && !['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) {
+      e.preventDefault();
+      skipIntro();
+      return;
+    }
     if (e.altKey || e.ctrlKey || e.metaKey || (stage !== 'choose' && stage !== 'pick')) return;
     const bs = optionButtons();
     if (/^[1-9]$/.test(e.key)) {
@@ -292,9 +380,11 @@ export function createEventPanel(el, handlers) {
     /** Show the current scene (handlers.scene), with the first option it can take focused. */
     show() {
       if (!renderScene()) return;
-      if (!el.dialog.open) el.dialog.showModal();
+      const opening = !el.dialog.open;
+      if (opening) el.dialog.showModal();
       el.dialog.scrollTop = 0;
       focusFirst();
+      if (opening && stage === 'choose') playIntro(true);
     },
     close,
     get open() { return el.dialog.open; },
