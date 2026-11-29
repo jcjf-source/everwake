@@ -236,9 +236,11 @@ export function drawTerrainDetails(ctx, view, tiles) {
 
 /**
  * The sanctuary: a warm glow, a ring of standing stones, and a hearth.
- * Drawn at every zoom level so the start is always findable.
+ * Drawn at every zoom level so the start is always findable. `glowOnly`:
+ * from DETAIL_MIN_SIZE the stones and hearth are a 3D model (figurePlace.js),
+ * so only the warm glow is drawn here.
  */
-export function drawSanctuary(ctx, view, h) {
+export function drawSanctuary(ctx, view, h, { glowOnly = false } = {}) {
   const c = hexToScreen(view, h);
   const s = view.size;
 
@@ -263,6 +265,7 @@ export function drawSanctuary(ctx, view, h) {
     ctx.fill();
     return;
   }
+  if (glowOnly) return;
 
   // Standing stones around the hearth.
   const stones = new Path2D();

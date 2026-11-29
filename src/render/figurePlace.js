@@ -1,0 +1,203 @@
+/**
+ * Where the 3D figures stand (glFigures.js): the player, enemies, sites and
+ * the sanctuary, worked out from the same frame the 2D overlays take. Pure,
+ * so it can be tested without WebGL.
+ *
+ * Scene space is in hex sizes, y up, as glTerrain.js: a hex's centre is
+ * `hexWorld(h)`, and a world pixel (hexToPixel at BASE_HEX_SIZE) divided by
+ * BASE_HEX_SIZE. Every model faces +x when its `turn` is 0 (creatures) or
+ * shows its front to +z, the near edge of an unturned map (sites).
+ *
+ * A figure is a model only while hexes are large enough for the 2D art to
+ * draw it in detail: the same sizes (`*_FIGURE_SIZE`) decide both, so below
+ * them the 2D tokens that keep things findable are drawn as before.
+ */
+import { hashCoords } from '../core/hash.js';
+import { FOG } from '../world/mapMemory.js';
+import { BASE_HEX_SIZE } from './camera.js';
+import { project } from './tiltView.js';
+import { easeInOut, HOP } from './motion.js';
+import { PLAYER_FIGURE_SIZE } from './entityArt.js';
+import { ENEMY_FIGURE_SIZE } from './enemyArt.js';
+import { POI_GLYPH_SIZE } from './poiArt.js';
+import { DETAIL_MIN_SIZE } from './terrainArt.js';
+
+/** How far the map's remembered ground is veiled (tiltRenderer.js REMEMBERED_MIX). */
+const REMEMBERED_VEIL = 0.58;
+
+/** Where a site's model stands in its hex: towards the back left, clear of a player in the middle. */
+export const SITE_OFFSET = Object.freeze({ x: -0.34, z: -0.26 });
+/** Trees and rocks keep this far from a site's model (hex sizes). */
+export const SITE_CLEARING = 0.45;
+
+/**
+ * How tall each enemy's model stands on the map (hex sizes; figureModels.js, checked by
+ * tests/figures.test.js), so its health bar can sit just above it.
+ */
+export const ENEMY_MODEL_TOP = Object.freeze({
+  wolf: 0.69, hound: 0.93, boar: 0.63, skeleton: 1.1, adder: 0.51, crows: 0.98, bear: 0.81, wisp: 1.02, husk: 1.12,
+});
+
+/** The scene position of a hex's centre (hex sizes). */
+export function hexWorld(h) {
+  return { x: Math.sqrt(3) * (h.q + h.r / 2), z: 1.5 * h.r };
+}
+
+/** The turn that faces a creature model (built facing +x) along (dx, dz). */
+export const facingTurn = (dx, dz) => Math.atan2(-dz, dx);
+
+/** Whether the hexes are large enough for each kind of model (see the module note). */
+export const modelsAt = (size) => ({
+  player: size >= PLAYER_FIGURE_SIZE,
+  enemies: size >= ENEMY_FIGURE_SIZE,
+  sites: size >= POI_GLYPH_SIZE,
+  sanctuary: size >= DETAIL_MIN_SIZE,
+});
+
+/**
+ * A site's model, by its state (systems/pois.js poiState): `key` picks the
+ * model and `lit` whether its light is on (a camp's fire, a shrine's rune, an
+ * attuned waystone, an anomaly heart not yet drawn from). A site with nothing
+ * left is drawn dimmer (`dim`).
+ */
+export function siteModel(p) {
+  const live = p.left > 0;
+  switch (p.poi.type) {
+    case 'chest': return { key: live ? 'chest' : 'chestOpen', lit: 0, dim: !live };
+    case 'waystone': return { key: 'waystone', lit: p.attuned ? 1 : 0, dim: false };
+    case 'camp':
+    case 'shrine':
+    case 'anomaly':
+      return { key: p.poi.type, lit: live ? 1 : 0, dim: !live };
+    default: return { key: p.poi.type, lit: 0, dim: !live };
+  }
+}
+
+/** The scene point of a site's model in hex `h` (its foot), `lift` hex sizes above the ground. */
+export function siteWorld(view, h, lift = 0) {
+  const c = hexWorld(h);
+  return { x: c.x + SITE_OFFSET.x, y: view.heightAt(h) / BASE_HEX_SIZE + lift, z: c.z + SITE_OFFSET.z };
+}
+
+/** Where a site's model in hex `h` shows on screen, `lift` hex sizes above its foot (for its marks). */
+export function siteAnchor(view, h, lift = 0) {
+  const w = siteWorld(view, h, lift);
+  const p = project(view, w.x * BASE_HEX_SIZE, w.z * BASE_HEX_SIZE, w.y * BASE_HEX_SIZE);
+  return { x: p.x, y: p.y };
+}
+
+/**
+ * @typedef {{ key: string, x: number, y: number, z: number, turn: number,
+ *   veil: number, lit: number, bright: number, ghost: boolean, lamp?: boolean, scale?: number }} Figure
+ *   `bright` multiplies the model's colours (dim sites below 1, a struck figure above);
+ *   `scale` multiplies the model's own size (figureModels.js MODEL_SCALE; the battle's are larger);
+ *   `ghost`: an outline shows where it is hidden behind trees or hills; `lamp`: the
+ *   player's lantern light follows it.
+ */
+
+/**
+ * The figures on the main map, from the frame drawTiltOverlays takes
+ * (main.js): the sanctuary, the sites on ground that is not unknown, the
+ * enemies in sight and the player (gliding while `frame.playerMotion` is
+ * set, facing the way it last stepped, `frame.playerCameFrom`). Also the
+ * clearings round the sites' models, where glTerrain.js plants nothing.
+ * @returns {{ figures: Figure[], clearings: Array<{ at: {q:number,r:number}, x: number, z: number, radius: number }> }}
+ */
+export function mapFigures(frame) {
+  const { view, cells } = frame;
+  const at = modelsAt(view.size);
+  const stateAt = frame.fog ? frame.fog.stateAt : () => FOG.VISIBLE;
+  const groundY = (h) => view.heightAt(h) / BASE_HEX_SIZE;
+  const figures = [];
+  const clearings = [];
+
+  for (const h of cells) {
+    const st = stateAt(h);
+    if (st === FOG.UNKNOWN) continue;
+    const veil = st === FOG.REMEMBERED ? REMEMBERED_VEIL : 0;
+    if (at.sanctuary && frame.sanctuary && h.q === frame.sanctuary.q && h.r === frame.sanctuary.r) {
+      const c = hexWorld(h);
+      figures.push({ key: 'sanctuary', x: c.x, y: groundY(h), z: c.z, turn: 0, veil, lit: 1, bright: 1, ghost: false });
+      clearings.push({ at: h, x: c.x, z: c.z, radius: 1 });
+      continue;
+    }
+    const p = at.sites && frame.poiAt ? frame.poiAt(h) : null;
+    if (!p) continue;
+    const m = siteModel(p);
+    const w = siteWorld(view, h);
+    figures.push({ key: m.key, x: w.x, y: w.y, z: w.z, turn: 0, veil, lit: m.lit, bright: m.dim ? 0.62 : 1, ghost: false });
+    clearings.push({ at: h, x: w.x, z: w.z, radius: SITE_CLEARING });
+  }
+
+  const player = frame.player;
+  if (at.enemies) {
+    for (const e of frame.enemies ?? []) {
+      const c = hexWorld(e.position);
+      // A creature that has noticed you faces you; one that hasn't faces a way of its own.
+      let turn = hashCoords(e.position.q, e.position.r, 211) * Math.PI * 2;
+      if (player && e.intent && e.intent !== 'idle') {
+        const p = hexWorld(player);
+        if (p.x !== c.x || p.z !== c.z) turn = facingTurn(p.x - c.x, p.z - c.z);
+      }
+      figures.push({ key: e.type, x: c.x, y: groundY(e.position), z: c.z, turn, veil: 0, lit: 1, bright: 1, ghost: true });
+    }
+  }
+
+  if (at.player && player) {
+    const m = frame.playerMotion;
+    let x; let y; let z;
+    if (m) {
+      const a = hexWorld(m.from);
+      const b = hexWorld(m.to);
+      const k = easeInOut(m.t);
+      x = a.x + (b.x - a.x) * k;
+      z = a.z + (b.z - a.z) * k;
+      y = groundY(m.from) + (groundY(m.to) - groundY(m.from)) * k + Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * HOP;
+    } else {
+      ({ x, z } = hexWorld(player));
+      y = groundY(player);
+    }
+    const from = m ? m.from : frame.playerCameFrom;
+    const to = m ? m.to : player;
+    let turn = -Math.PI / 2; // towards the near edge of an unturned map
+    if (from && (from.q !== to.q || from.r !== to.r)) {
+      const a = hexWorld(from);
+      const b = hexWorld(to);
+      turn = facingTurn(b.x - a.x, b.z - a.z);
+    }
+    figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true });
+  }
+  return { figures, clearings };
+}
+
+/** Player and enemies face each other across the battle line. */
+const BATTLE_FACING = Object.freeze({ player: 0, enemy: Math.PI });
+/** The battle is a stage: its figures stand larger than on the map. */
+export const BATTLE_SCALE = 1.45;
+
+/**
+ * The figures in the battle scene (battleArt.js): the player at `player` and
+ * each enemy at its place, facing each other. `struck`: who was just hit
+ * ('player' or an enemy id) → how far the flash has run (0…1): the figure
+ * is lit and knocked back a little.
+ * @param {(h: {q:number,r:number}) => number} groundY the ground's height, hex sizes
+ * @param {{q:number,r:number}} player
+ * @param {Array<{ id: number, type: string, at: {q:number,r:number} }>} enemies
+ * @param {Map<number | 'player', number>} [struck]
+ */
+export function battleFigures(groundY, player, enemies, struck = new Map()) {
+  const one = (key, who, h, turn, lamp) => {
+    const c = hexWorld(h);
+    const p = struck.get(who);
+    const kick = p === undefined ? 0 : Math.sin(Math.PI * Math.min(1, p)) * 0.12;
+    const back = turn === 0 ? -1 : 1; // away from the other side
+    return {
+      key, x: c.x + back * kick, y: groundY(h), z: c.z, turn, veil: 0, lit: 1,
+      bright: p === undefined ? 1 : 1 + 0.9 * (1 - p), ghost: false, lamp, scale: BATTLE_SCALE,
+    };
+  };
+  return [
+    one('player', 'player', player, BATTLE_FACING.player, true),
+    ...enemies.map((e) => one(e.type, e.id, e.at, BATTLE_FACING.enemy, false)),
+  ];
+}

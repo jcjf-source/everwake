@@ -178,8 +178,11 @@ async function boot() {
   let gl = null;
   let glArt = null;
   let glFps = 0;
+  /** Where the 3D figures stand (render/figurePlace.js), with the WebGL terrain. */
+  let figureArt = null;
   if (tilted && viewParam !== 'tilt') {
     try {
+      figureArt = await import('./render/figurePlace.js');
       glArt = await import('./render/glTerrain.js');
       gl = glArt.createGlTerrain(canvas, { motion, onRestore: () => surface.requestRepaint() });
       glFps = glArt.GL_AMBIENT_FPS;
@@ -383,11 +386,14 @@ async function boot() {
   // starts a glide from where it was drawn last; anything longer (home, a waystone) snaps.
   let shownAt = { ...player.position };
   let walkGlide = null;
+  /** The hex the player last stepped from (one away), so the 3D figure faces the way it walked; null after a jump. */
+  let cameFrom = null;
   function playerMotion() {
     const now = performance.now();
     if (!hexEquals(shownAt, player.position)) {
-      walkGlide = motion && hexDistance(shownAt, player.position) === 1
-        ? { from: shownAt, to: { ...player.position }, start: now } : null;
+      const step = hexDistance(shownAt, player.position) === 1;
+      cameFrom = step ? shownAt : null;
+      walkGlide = motion && step ? { from: shownAt, to: { ...player.position }, start: now } : null;
       shownAt = { ...player.position };
     }
     if (!walkGlide) return null;
@@ -414,6 +420,7 @@ async function boot() {
         ui,
         player: player.position,
         playerMotion: playerMotion(),
+        playerCameFrom: cameFrom,
         stepRim: travel.active ? [] : hexNeighbors(player.position).filter((h) => groundOf(game).isWalkable(h) && !enemyInfo(h)),
         route,
         noWay: ui.noWay,
@@ -429,6 +436,7 @@ async function boot() {
         walked: debugWalked ? memory.isWalked : null,
       };
       if (gl) {
+        Object.assign(frame, figureArt.mapFigures(frame));
         gl.draw(frame, performance.now() / 1000);
         tiltArt.drawTiltOverlays(ctx, frame);
       } else if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, performance.now() / 1000, motion);

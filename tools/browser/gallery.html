@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everwake model gallery</title>
+<!--
+  Dev tool: every 3D figure (src/render/figureModels.js) on a strip of
+  ground, drawn by the game's own WebGL terrain (glTerrain.js). Serve the
+  repository root (npm start) and open /tools/browser/gallery.html.
+  ?size=<hex px> (default 70), ?angle=<degrees> turns the map,
+  ?ground=<terrain> (default grassland), ?keys=a,b,c shows only those models.
+  tools/browser/gallery.mjs screenshots it.
+-->
+<link rel="stylesheet" href="../../css/main.css">
+<style>
+  html, body { margin: 0; height: 100%; background: rgb(14,20,22); overflow: hidden; }
+  .stage { position: fixed; inset: 0; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .labels { position: fixed; inset: 0; pointer-events: none; font: 12px system-ui, sans-serif; color: rgb(236,230,212); }
+  .labels span { position: absolute; transform: translate(-50%, 0); text-shadow: 0 1px 2px #000; }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="top" class="world-canvas"></canvas></div>
+<div class="labels" id="labels"></div>
+<script type="module">
+  import { createGlTerrain } from '../../src/render/glTerrain.js';
+  import { createTiltView, terrainHeight } from '../../src/render/tiltView.js';
+  import { BASE_HEX_SIZE } from '../../src/render/camera.js';
+  import { hexToPixel } from '../../src/world/hex.js';
+  import { MODEL_KEYS } from '../../src/render/figureModels.js';
+  import { hexWorld, siteAnchor } from '../../src/render/figurePlace.js';
+
+  const params = new URLSearchParams(location.search);
+  const size = Number(params.get('size') ?? 70);
+  const angle = (Number(params.get('angle') ?? 0) * Math.PI) / 180;
+  const ground = params.get('ground') ?? 'grassland';
+  const keys = params.get('keys') ? params.get('keys').split(',') : MODEL_KEYS;
+  const scale = Number(params.get('scale') ?? 1);
+
+  const top = document.getElementById('top');
+  const gl = createGlTerrain(top, { motion: false });
+  const W = innerWidth;
+  const H = innerHeight;
+  // Models in rows of `per`, two hexes apart.
+  const per = Math.max(1, Math.floor(W / (size * Math.sqrt(3) * 2)));
+  const at = keys.map((key, i) => ({ key, h: { q: (i % per) * 2 - Math.floor(Math.floor(i / per) * 1.5), r: Math.floor(i / per) * 3 } }));
+  const xs = at.map(({ h }) => hexToPixel(h, BASE_HEX_SIZE));
+  const cx = (Math.min(...xs.map((p) => p.x)) + Math.max(...xs.map((p) => p.x))) / 2;
+  const cy = (Math.min(...xs.map((p) => p.y)) + Math.max(...xs.map((p) => p.y))) / 2;
+  const z = terrainHeight(ground);
+  const view = createTiltView({ x: cx, y: cy, zoom: size / BASE_HEX_SIZE, angle }, W, H, () => z);
+  const cells = view.visible(W, H, () => true, 1);
+  const figures = at.map(({ key, h }) => {
+    const c = hexWorld(h);
+    return { key, x: c.x, y: z / BASE_HEX_SIZE, z: c.z, turn: -Math.PI / 4, veil: 0, lit: 1, bright: 1, ghost: true, lamp: key === 'player', scale };
+  });
+  gl.draw({ width: W, height: H, view, cells, tileAt: (h) => ({ q: h.q, r: h.r, terrain: ground, elevation: 0.5, moisture: 0.5 }), has: () => true, bare: () => true, figures }, 0);
+  const labels = document.getElementById('labels');
+  for (const { key, h } of at) {
+    const p = view.toScreen(h);
+    const el = document.createElement('span');
+    el.textContent = key;
+    el.style.left = `${p.x}px`;
+    el.style.top = `${p.y + size * 0.35}px`;
+    labels.append(el);
+  }
+  document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

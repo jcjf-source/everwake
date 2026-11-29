@@ -1,0 +1,156 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ENEMY_TYPE_IDS } from '../src/data/enemies.js';
+import { POI_TYPE_IDS } from '../src/data/pois.js';
+import { FOG } from '../src/world/mapMemory.js';
+import { BASE_HEX_SIZE } from '../src/render/camera.js';
+import { createTiltView, project } from '../src/render/tiltView.js';
+import { MODEL_KEYS, buildModel, MODEL_SCALE } from '../src/render/figureModels.js';
+import {
+  mapFigures, battleFigures, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
+} from '../src/render/figurePlace.js';
+
+const W = 900;
+const H = 600;
+/** A tilted view at hex size `size`, the ground everywhere 9 high. */
+const viewAt = (size, heightAt = () => 9) => createTiltView({ x: 0, y: 0, zoom: size / BASE_HEX_SIZE }, W, H, heightAt);
+const site = (type, q, r, extra = {}) => ({ at: { q, r }, poi: { type, q, r }, left: 1, ...extra });
+
+test('every enemy type and every kind of site has a model', () => {
+  for (const id of ENEMY_TYPE_IDS) assert.ok(MODEL_KEYS.includes(id), id);
+  for (const type of POI_TYPE_IDS) {
+    for (const left of [0, 1]) assert.ok(MODEL_KEYS.includes(siteModel(site(type, 0, 0, { left })).key), `${type} left ${left}`);
+  }
+  assert.ok(MODEL_KEYS.includes('player') && MODEL_KEYS.includes('sanctuary'));
+});
+
+test('every model stands on the ground and fits within its hex', () => {
+  const creatures = new Set(['player', ...ENEMY_TYPE_IDS]);
+  for (const key of MODEL_KEYS) {
+    const geo = buildModel(key);
+    for (const name of ['position', 'normal', 'color', 'aGlow']) assert.ok(geo.attributes[name], `${key} ${name}`);
+    geo.computeBoundingBox();
+    const { min, max } = geo.boundingBox;
+    const k = MODEL_SCALE[key] ?? 1;
+    // A site may be sunk into its slab (a cave's mound); a creature stands on the ground.
+    assert.ok(min.y > (creatures.has(key) ? -0.02 : -0.2), `${key} goes below the ground (${min.y})`);
+    assert.ok(max.y * k < 1.3, `${key} is too tall (${max.y * k})`);
+    // A creature stands in the middle of its hex (inner radius 0.87); a site's model, set back in it, must leave the middle clear.
+    const reach = Math.max(-min.x, max.x, -min.z, max.z) * k;
+    const limit = key === 'sanctuary' ? 0.9 : creatures.has(key) ? 0.87 : 0.5;
+    assert.ok(reach < limit, `${key} reaches ${reach.toFixed(2)} from its foot`);
+  }
+});
+
+test('each enemy\'s health bar height matches its model', () => {
+  for (const id of ENEMY_TYPE_IDS) {
+    const geo = buildModel(id);
+    geo.computeBoundingBox();
+    const top = geo.boundingBox.max.y * (MODEL_SCALE[id] ?? 1);
+    assert.ok(Math.abs(ENEMY_MODEL_TOP[id] - top) < 0.05, `${id}: table ${ENEMY_MODEL_TOP[id]}, model ${top.toFixed(2)}`);
+  }
+});
+
+test('a site is drawn by what is left of it', () => {
+  assert.deepEqual(siteModel(site('chest', 0, 0)), { key: 'chest', lit: 0, dim: false });
+  assert.deepEqual(siteModel(site('chest', 0, 0, { left: 0 })), { key: 'chestOpen', lit: 0, dim: true });
+  assert.equal(siteModel(site('camp', 0, 0)).lit, 1);
+  assert.equal(siteModel(site('camp', 0, 0, { left: 0 })).lit, 0);
+  assert.equal(siteModel(site('waystone', 0, 0, { left: 0, attuned: true })).lit, 1);
+  assert.equal(siteModel(site('waystone', 0, 0, { attuned: false })).lit, 0);
+  assert.equal(siteModel(site('waystone', 0, 0, { left: 0 })).dim, false);
+});
+
+test('a facing turn points a model built along +x the given way', () => {
+  for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0.6, -0.8]]) {
+    const t = facingTurn(dx, dz);
+    // glKit Pool.add maps the model's +x to (cos t, −sin t) in (x, z).
+    assert.ok(Math.abs(Math.cos(t) - dx / Math.hypot(dx, dz)) < 1e-9 && Math.abs(-Math.sin(t) - dz / Math.hypot(dx, dz)) < 1e-9);
+  }
+});
+
+test('models stand in for the 2D art only where hexes are large enough', () => {
+  assert.deepEqual(modelsAt(10), { player: false, enemies: false, sites: false, sanctuary: false });
+  assert.deepEqual(modelsAt(12), { player: false, enemies: false, sites: false, sanctuary: true });
+  assert.deepEqual(modelsAt(15), { player: true, enemies: true, sites: false, sanctuary: true });
+  assert.deepEqual(modelsAt(40), { player: true, enemies: true, sites: true, sanctuary: true });
+});
+
+/** A map frame round the origin: a ruin at (2, 0) and a chest at (−1, 3), a wolf at (0, 2), the player at (0, 0). */
+function frameAt(size, { fog = null, player = { q: 0, r: 0 }, enemies = null, playerMotion = null, playerCameFrom = null } = {}) {
+  const cells = [];
+  for (let q = -4; q <= 4; q++) for (let r = -4; r <= 4; r++) cells.push({ q, r });
+  const sites = new Map([['2,0', site('ruins', 2, 0)], ['-1,3', site('chest', -1, 3, { left: 0 })]]);
+  return {
+    view: viewAt(size), cells, fog, sanctuary: null, player, playerMotion, playerCameFrom,
+    poiAt: (h) => sites.get(`${h.q},${h.r}`) ?? null,
+    enemies: enemies ?? [{ position: { q: 0, r: 2 }, type: 'wolf', intent: 'approach' }],
+  };
+}
+
+test('the map frame becomes figures: sites at the back of their hex with a clearing, enemies, the player', () => {
+  const { figures, clearings } = mapFigures(frameAt(40));
+  const by = (key) => figures.filter((f) => f.key === key);
+  const [ruin] = by('ruins');
+  const c = hexWorld({ q: 2, r: 0 });
+  assert.ok(Math.abs(ruin.x - (c.x + SITE_OFFSET.x)) < 1e-9 && Math.abs(ruin.z - (c.z + SITE_OFFSET.z)) < 1e-9);
+  assert.equal(ruin.y, 9 / BASE_HEX_SIZE);
+  assert.equal(by('chestOpen')[0].bright < 1, true, 'an emptied chest is dimmer');
+  assert.equal(clearings.length, 2);
+  assert.deepEqual(clearings.map((x) => `${x.at.q},${x.at.r}`).sort(), ['-1,3', '2,0']);
+  const [wolf] = by('wolf');
+  assert.equal(wolf.ghost, true);
+  // The wolf at (0, 2) hunts the player at (0, 0): it faces back up the map.
+  const p = hexWorld({ q: 0, r: 0 });
+  const w = hexWorld({ q: 0, r: 2 });
+  assert.ok(Math.abs(wolf.turn - facingTurn(p.x - w.x, p.z - w.z)) < 1e-9);
+  const [me] = by('player');
+  assert.equal(me.lamp, true);
+  assert.equal(me.turn, -Math.PI / 2, 'standing still with no last step, the player faces the near edge');
+});
+
+test('small hexes keep the 2D tokens: no models', () => {
+  const { figures, clearings } = mapFigures(frameAt(10));
+  assert.deepEqual(figures, []);
+  assert.deepEqual(clearings, []);
+});
+
+test('nothing is placed on unknown ground, and remembered sites are veiled', () => {
+  const fog = { stateAt: (h) => (h.q === 2 ? FOG.REMEMBERED : h.r === 3 ? FOG.UNKNOWN : FOG.VISIBLE) };
+  const { figures } = mapFigures(frameAt(40, { fog }));
+  assert.equal(figures.filter((f) => f.key === 'chestOpen').length, 0);
+  assert.ok(figures.find((f) => f.key === 'ruins').veil > 0);
+});
+
+test('the player glides between hexes facing the way it walks, with a hop', () => {
+  const from = { q: 0, r: 0 };
+  const to = { q: 1, r: 0 };
+  const mid = mapFigures(frameAt(40, { player: to, playerMotion: { from, to, t: 0.5 } })).figures.find((f) => f.key === 'player');
+  const a = hexWorld(from);
+  const b = hexWorld(to);
+  assert.ok(Math.abs(mid.x - (a.x + b.x) / 2) < 1e-9);
+  assert.ok(mid.y > 9 / BASE_HEX_SIZE, 'off the ground mid-step');
+  assert.ok(Math.abs(mid.turn - facingTurn(1, 0)) < 1e-9, 'facing east');
+  const after = mapFigures(frameAt(40, { player: to, playerCameFrom: from })).figures.find((f) => f.key === 'player');
+  assert.ok(Math.abs(after.turn - facingTurn(1, 0)) < 1e-9, 'still facing east after the step');
+});
+
+test('a site\'s marks are drawn where its model stands', () => {
+  const view = viewAt(40);
+  const h = { q: 3, r: -1 };
+  const w = siteWorld(view, h, 0.5);
+  const want = project(view, w.x * BASE_HEX_SIZE, w.z * BASE_HEX_SIZE, w.y * BASE_HEX_SIZE);
+  const got = siteAnchor(view, h, 0.5);
+  assert.ok(Math.abs(got.x - want.x) < 1e-9 && Math.abs(got.y - want.y) < 1e-9);
+  assert.ok(siteAnchor(view, h, 0.5).y < siteAnchor(view, h).y, 'lifted marks are higher on screen');
+});
+
+test('in a battle the two sides face each other, and a struck figure is lit and knocked back', () => {
+  const enemies = [{ id: 7, type: 'boar', at: { q: 2, r: 0 } }];
+  const [me, boar] = battleFigures(() => 0, { q: 0, r: 0 }, enemies);
+  assert.equal(me.key, 'player');
+  assert.ok(Math.abs(Math.cos(me.turn) - 1) < 1e-9 && Math.abs(Math.cos(boar.turn) + 1) < 1e-9);
+  const [, hit] = battleFigures(() => 0, { q: 0, r: 0 }, enemies, new Map([[7, 0.5]]));
+  assert.ok(hit.x > boar.x, 'pushed away from the player');
+  assert.ok(hit.bright > 1);
+});

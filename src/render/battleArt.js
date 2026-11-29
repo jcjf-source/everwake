@@ -26,7 +26,7 @@ import { drawGrid } from './gridRenderer.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { createTiltView, hexPolygon, terrainHeight, tiltVisibleHexes, TILT_SQUASH } from './tiltView.js';
 import { drawEnemies } from './enemyArt.js';
-import { drawPlayer } from './entityArt.js';
+import { battleFigures } from './figurePlace.js';
 
 /** Largest hex size (CSS px): the line never grows beyond this on big screens. */
 export const LINEUP_MAX_HEX = 80;
@@ -218,8 +218,12 @@ export function drawBattle(ctx, frame) {
   const hovered = frame.hovered && spots.some((e) => hexEquals(e.at, frame.hovered)) ? frame.hovered : null;
   const tileAt = (h) => ({ ...ground, q: h.q, r: h.r });
   if (frame.gl) {
-    // The ground in 3D (every hex is the ground fought on, all in plain view), then the figures over it.
-    frame.gl.draw({ width, height, view, cells: tiles, tileAt, has: () => true, bare: lineupBare }, frame.t ?? 0);
+    // The ground and the figures in 3D (every hex is the ground fought on, all in plain view);
+    // over them only the marks: rims, rings and health bars. A figure just struck is lit and
+    // knocked back a little.
+    const struck = new Map((frame.fx?.flashes ?? []).map((f) => [f.who, f.p]));
+    const figures3d = battleFigures((h) => view.heightAt(h) / BASE_HEX_SIZE, LINEUP_PLAYER, spots, struck);
+    frame.gl.draw({ width, height, view, cells: tiles, tileAt, has: () => true, bare: lineupBare, figures: figures3d }, frame.t ?? 0);
     ctx.clearRect(0, 0, width, height);
     if (hovered) {
       ctx.beginPath();
@@ -230,8 +234,7 @@ export function drawBattle(ctx, frame) {
       ctx.strokeStyle = 'rgba(228,220,198,0.5)';
       ctx.stroke();
     }
-    drawEnemies(ctx, view, figures);
-    drawPlayer(ctx, view, LINEUP_PLAYER);
+    drawEnemies(ctx, view, figures, { bodies: false, bars: false });
   } else drawGrid(ctx, {
     width, height, view,
     cells: tiles,

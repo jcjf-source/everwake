@@ -1,0 +1,166 @@
+/**
+ * Shared pieces for the WebGL drawing (glTerrain.js, glFigures.js): colour
+ * conversion, the shader additions every material here takes, merged
+ * low-poly geometry and the instanced-mesh pool that is refilled each
+ * repaint.
+ */
+import * as THREE from '../vendor/three.module.min.js';
+
+/** sRGB channel (0…255) to linear light. */
+export const lin = (v) => {
+  const c = Math.min(255, Math.max(0, v)) / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+export const colour = (r, g, b, k = 1) => new THREE.Color(lin(r * k), lin(g * k), lin(b * k));
+
+let materialId = 0;
+/**
+ * Adds to a standard material's shaders. Every material here takes the
+ * per-instance `aVeil`: how far the finished colour is mixed towards the
+ * background (remembered ground, and unknown ground fading out).
+ */
+export function extend(mat, uniforms, { vDecl = '', vBegin = '', vColor = '', vProject = null, fDecl = '', fColor = '', fNormal = '', fEmissive = '', glint = null }) {
+  const key = `everwake-${materialId++}`;
+  mat.customProgramCacheKey = () => key;
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uniforms);
+    let v = s.vertexShader
+      .replace('#include <common>', `#include <common>\nattribute float aVeil; varying float vVeil;\n${vDecl}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvVeil = aVeil;\n${vBegin}`)
+      .replace('#include <color_vertex>', `#include <color_vertex>\n${vColor}`);
+    if (vProject) v = v.replace('#include <project_vertex>', vProject);
+    s.vertexShader = v;
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform vec3 uBg; varying float vVeil;\n${fDecl}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${fColor}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fNormal}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${fEmissive}`)
+      .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uBg, vVeil);\n#include <tonemapping_fragment>');
+    // `glint`: how much of the sun's mirror glare is kept, and its ceiling (the map can be turned to face the sun).
+    if (glint) {
+      const sum = 'vec3 totalSpecular = reflectedLight.directSpecular + reflectedLight.indirectSpecular;';
+      s.fragmentShader = s.fragmentShader.replace(sum, `${sum}\ntotalSpecular = min(totalSpecular * ${glint[0].toFixed(3)}, vec3(${glint[1].toFixed(3)}));`);
+    }
+  };
+  return mat;
+}
+
+/**
+ * Plain geometries merged into one. Each part is `[geometry, colour, leaf, glow]`:
+ * a vertex colour, an `aLeaf` flag (the part takes the instance's tint) and an
+ * `aGlow` amount (0…1: the part gives off its own light, glFigures.js).
+ */
+export function merge(parts) {
+  const pos = [];
+  const nor = [];
+  const col = [];
+  const leaf = [];
+  const glow = [];
+  for (const [geo, c, isLeaf, shine = 0] of parts) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    pos.push(...g.attributes.position.array);
+    nor.push(...g.attributes.normal.array);
+    for (let i = 0; i < g.attributes.position.count; i++) { col.push(c.r, c.g, c.b); leaf.push(isLeaf ? 1 : 0); glow.push(shine); }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  out.setAttribute('aLeaf', new THREE.Float32BufferAttribute(leaf, 1));
+  out.setAttribute('aGlow', new THREE.Float32BufferAttribute(glow, 1));
+  return out;
+}
+
+/**
+ * One instanced mesh that is refilled each repaint: `begin`, `add` per
+ * instance, `end`. Grows as needed. `extras` are further per-instance
+ * attributes ({ name: item size }), written through `x[name]` after `add`.
+ * `ghost`: a second material drawn with the same instances (glFigures.js
+ * uses it for the outline of a figure hidden behind trees or hills).
+ */
+export class Pool {
+  constructor(scene, geo, mat, { cast = true, extras = {}, ghost = null, order = 0 } = {}) {
+    this.scene = scene;
+    this.geo = geo;
+    this.mat = mat;
+    this.cast = cast;
+    this.ghostMat = ghost;
+    this.order = order;
+    this.sizes = { aVeil: 1, ...extras };
+    this.n = 0;
+    this.cap = 0;
+    this.mesh = null;
+    this.ghost = null;
+    this.x = {};
+    this.alloc(256);
+  }
+
+  alloc(cap) {
+    const grown = (old, per) => {
+      const next = new Float32Array(cap * per);
+      if (old) next.set(old.subarray(0, this.n * per));
+      return next;
+    };
+    this.m = grown(this.m, 16);
+    this.c = grown(this.c, 3);
+    for (const [name, per] of Object.entries(this.sizes)) this.x[name] = grown(this.x[name], per);
+    this.cap = cap;
+    this.stale = true;
+  }
+
+  begin() { this.n = 0; }
+
+  /** Place an instance: position, scale, a turn about the upright, colour (linear), veil. Returns its index. */
+  add(x, y, z, sx, sy, sz, turn, r, g, b, veil) {
+    if (this.n === this.cap) this.alloc(this.cap * 2);
+    const i = this.n++;
+    const m = this.m;
+    const o = i * 16;
+    const cs = Math.cos(turn);
+    const sn = Math.sin(turn);
+    m[o] = cs * sx; m[o + 1] = 0; m[o + 2] = -sn * sx; m[o + 3] = 0;
+    m[o + 4] = 0; m[o + 5] = sy; m[o + 6] = 0; m[o + 7] = 0;
+    m[o + 8] = sn * sz; m[o + 9] = 0; m[o + 10] = cs * sz; m[o + 11] = 0;
+    m[o + 12] = x; m[o + 13] = y; m[o + 14] = z; m[o + 15] = 1;
+    this.c[i * 3] = r; this.c[i * 3 + 1] = g; this.c[i * 3 + 2] = b;
+    this.x.aVeil[i] = veil;
+    return i;
+  }
+
+  end() {
+    if (this.stale) {
+      for (const old of [this.mesh, this.ghost]) if (old) this.scene.remove(old);
+      if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.dispose(); }
+      const geo = this.geo.clone();
+      for (const [name, per] of Object.entries(this.sizes)) {
+        geo.setAttribute(name, new THREE.InstancedBufferAttribute(this.x[name], per).setUsage(THREE.DynamicDrawUsage));
+      }
+      const mesh = new THREE.InstancedMesh(geo, this.mat, this.cap);
+      mesh.instanceMatrix = new THREE.InstancedBufferAttribute(this.m, 16).setUsage(THREE.DynamicDrawUsage);
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(this.c, 3).setUsage(THREE.DynamicDrawUsage);
+      mesh.castShadow = this.cast;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false; // the cells are already those in view
+      mesh.renderOrder = this.order;
+      this.scene.add(mesh);
+      this.mesh = mesh;
+      this.ghost = null;
+      if (this.ghostMat) {
+        const ghost = new THREE.InstancedMesh(geo, this.ghostMat, this.cap);
+        ghost.instanceMatrix = mesh.instanceMatrix;
+        ghost.frustumCulled = false;
+        ghost.renderOrder = this.order - 1;
+        this.scene.add(ghost);
+        this.ghost = ghost;
+      }
+      this.stale = false;
+    }
+    const { mesh, ghost } = this;
+    mesh.count = this.n;
+    mesh.visible = this.n > 0;
+    if (ghost) { ghost.count = this.n; ghost.visible = this.n > 0; }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
+    for (const name of Object.keys(this.sizes)) mesh.geometry.attributes[name].needsUpdate = true;
+  }
+}
