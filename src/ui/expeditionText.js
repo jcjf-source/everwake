@@ -4,6 +4,7 @@
  * list. Pure; unit tested, and mirrored by the browser check
  * (tools/browser/check-world.mjs).
  */
+import { HOLD } from '../data/expeditionTuning.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
 import { SLOTS } from '../data/items.js';
 import { UPGRADES } from '../data/upgrades.js';
@@ -53,8 +54,19 @@ export function describePack(pack) {
 /** One expedition event as a short sentence, or null if it is not one. */
 export function describeExpeditionEvent(e) {
   switch (e.type) {
-    case 'returned': return `You return to the sanctuary · expedition ${e.number} ends`;
-    case 'setOut': return `Expedition ${e.number} sets out from the sanctuary · health ${e.maxHealth} · sight ${e.sight}`;
+    case 'returned': return e.via === 'waystone'
+      ? `The waystone carries you home · expedition ${e.number} ends`
+      : `You return to the sanctuary · expedition ${e.number} ends`;
+    // W09: waystones.
+    case 'attuned': return `${e.name} is attuned: you can set out from it`;
+    case 'holdStarted': return e.waves
+      ? `The stone wakes under your hand · hold it for ${e.turns} turns against ${e.waves} ${e.waves === 1 ? 'wave' : 'waves'}`
+      : 'The stone wakes under your hand, and nothing comes';
+    case 'waystoneOpened': return 'The stone opens';
+    case 'setOut': return `Expedition ${e.number} sets out from ${e.from ? (e.fromName ?? 'a waystone') : 'the sanctuary'}${e.wake ? ` · Wake ${e.wake}` : ''} · health ${e.maxHealth} · sight ${e.sight}`;
+    // W10: the Hound.
+    case 'houndCame': return `The Wake has called something. A Hound is coming, ${e.distance} hexes off, and it won’t give up`;
+    case 'houndSlain': return `The Hound is dead${e.wake !== undefined ? ` · the land quiets to Wake ${e.wake}` : ''}`;
     case 'tierEntered': return `You enter the ${e.name}`;
     default: return null;
   }
@@ -80,7 +92,7 @@ export function reportSummary(r) {
   if (r.outcome === 'defeated') {
     const c = causeName(r.cause);
     const by = c ? `${c[0].toUpperCase()}${c.slice(1)} brought you down` : 'You were brought down';
-    return `${by} after ${turns}. You wake at the sanctuary, wounds tended, but everything you carried and wore is lost. Your map, journal and insight remain.`;
+    return `${by} after ${turns}. You wake at the sanctuary, wounds tended, but everything you carried and wore is left where you fell. Your map, journal, leads and insight remain.`;
   }
   return `You came back to the sanctuary after ${turns}. You keep your pack for the next expedition, along with your map, journal and insight.`;
 }
@@ -129,7 +141,7 @@ export function reportRows(r) {
     { key: 'blueprints', label: 'Blueprints learned', value: describeBlueprintList(r.blueprints ?? []) || 'none' },
     { key: 'used', label: 'Charged cards used', value: describeChargesUsed(r.cardsUsed) || 'none' },
     { key: 'ended', label: 'Ended', value: r.outcome === 'defeated' ? `fell to ${causeName(r.cause) ?? 'the wilds'}` : 'returned safely' },
-    { key: 'pack', label: r.outcome === 'defeated' ? 'Lost' : 'Kept', value: pack },
+    { key: 'pack', label: r.outcome === 'defeated' ? 'Left where you fell' : 'Kept', value: pack },
   ];
 }
 
@@ -193,4 +205,13 @@ export function describeBuyRefused(reason, cost = null) {
 }
 
 /** The Set out button's text. */
-export const setOutText = (number) => `Set out · expedition ${number}`;
+export const setOutText = (number, from = null) => `Set out · expedition ${number}${from ? ` · from ${from}` : ''}`;
+
+/**
+ * W09: a row of the "Set out from" list: the sanctuary (`s` null) or an
+ * attuned waystone `{ name, tier, distance }`.
+ */
+export function startRow(s) {
+  if (!s) return { name: 'The sanctuary', detail: 'Wake starts at 0', label: 'Set out from the sanctuary' };
+  return { name: s.name, detail: `${s.tier} · ${s.distance} hexes out · Wake starts at ${HOLD.setOutWake}`, label: `Set out from ${s.name}` };
+}

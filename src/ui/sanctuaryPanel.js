@@ -17,7 +17,7 @@
  * dropping re-render in place and keep focus, as learning an upgrade does.
  */
 import {
-  reportTitle, reportSummary, reportRows, describeInsight, describeBalance, upgradeRow, setOutText,
+  reportTitle, reportSummary, reportRows, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
 } from './expeditionText.js';
 import { craftRow } from './craftText.js';
 import { describePouchHeading, pouchRows } from './pouchText.js';
@@ -60,20 +60,34 @@ function makeRow({ key, name, details, note, button }) {
 /**
  * @param {{ dialog: HTMLDialogElement, title: HTMLElement, summary: HTMLElement, rows: HTMLElement,
  *   insight: HTMLElement, balance: HTMLElement, upgrades: HTMLElement, message: HTMLElement,
- *   setOut: HTMLButtonElement, crafts: HTMLElement, pouch: HTMLElement, pouchHeading: HTMLElement }} el
+ *   setOut: HTMLButtonElement, crafts: HTMLElement, pouch: HTMLElement, pouchHeading: HTMLElement,
+ *   starts: HTMLElement, startsHeading: HTMLElement, leads?: HTMLElement, leadsHeading?: HTMLElement }} el
  * @param {{
  *   view: () => { report: object, insight: number, upgrades: object[], next: number,
- *     crafts: object[], pouch: { id: string, charges: number }[], capacity: number },
+ *     crafts: object[], pouch: { id: string, charges: number }[], capacity: number,
+ *     starts: { at: { q: number, r: number }, name: string, tier: string, distance: number }[],
+ *     leads?: { title: string, text: string }[] },
  *   onBuy: (id: string) => string,
  *   onCraft: (id: string) => string,
  *   onDrop: (index: number, card: string) => string,
- *   onSetOut: () => void,
- * }} handlers `onBuy` learns the upgrade, `onCraft` crafts the card
+ *   onSetOut: (from: { q: number, r: number } | null) => void,
+ * }} handlers (W12: `leads` are the open leads' lines, ui/leadText.js openLeadLines; W09: `starts` are the attuned waystones an expedition can set
+ *   out from; the one chosen, or null for the sanctuary, goes to `onSetOut`) `onBuy` learns the upgrade, `onCraft` crafts the card
  *   (systems/crafting.js) and `onDrop` drops a pouch card; each returns the text to show.
  */
 export function createSanctuaryPanel(el, handlers) {
   el.dialog.addEventListener('cancel', (e) => e.preventDefault());
-  el.setOut.addEventListener('click', () => handlers.onSetOut());
+  /** W09: where the next expedition sets out from: null (the sanctuary) or an attuned waystone's hex. */
+  let from = null;
+  el.setOut.addEventListener('click', () => handlers.onSetOut(from));
+  el.starts.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-key]');
+    if (!btn || btn.disabled) return;
+    const [, q, r] = btn.dataset.key.split(':');
+    from = q === 'home' ? null : { q: Number(q), r: Number(r) };
+    render();
+    el.starts.querySelector(`button[data-key="${btn.dataset.key}"]`)?.focus();
+  });
   el.upgrades.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-upgrade]');
     if (!btn || btn.disabled) return;
@@ -184,7 +198,50 @@ export function createSanctuaryPanel(el, handlers) {
       return li;
     }));
     renderPrepare(v);
-    el.setOut.textContent = setOutText(v.next);
+    renderStarts(v);
+    renderLeads(v);
+    el.setOut.textContent = setOutText(v.next, from && v.starts.find((s) => s.at.q === from.q && s.at.r === from.r)?.name);
+  }
+
+  // W12: open leads (and your remains), so a lead is a goal for the next expedition. Hidden when there are none.
+  function renderLeads(v) {
+    if (!el.leads) return;
+    const lines = v.leads ?? [];
+    el.leadsHeading.hidden = lines.length === 0;
+    el.leads.hidden = lines.length === 0;
+    el.leads.replaceChildren(...lines.map((t) => {
+      const li = document.createElement('li');
+      li.className = 'pack-row lead-row';
+      const text = document.createElement('span');
+      text.className = 'pack-row__text';
+      const n = document.createElement('span');
+      n.className = 'pack-row__name';
+      n.textContent = t.title;
+      const d = document.createElement('span');
+      d.className = 'pack-row__detail';
+      d.textContent = t.text;
+      text.append(n, d);
+      li.append(text);
+      return li;
+    }));
+  }
+
+  // W09: set out from the sanctuary or an attuned waystone. Hidden until one is attuned.
+  function renderStarts(v) {
+    const starts = v.starts ?? [];
+    if (from && !starts.some((s) => s.at.q === from.q && s.at.r === from.r)) from = null;
+    el.startsHeading.hidden = starts.length === 0;
+    el.starts.hidden = starts.length === 0;
+    if (starts.length === 0) { el.starts.replaceChildren(); return; }
+    const row = (key, t, chosen) => {
+      const li = makeRow({ key, name: t.name, details: [t.detail], note: '', button: { text: chosen ? 'Chosen' : 'Choose', label: t.label } });
+      li.querySelector('button').setAttribute('aria-pressed', String(chosen));
+      return li;
+    };
+    el.starts.replaceChildren(
+      row('start:home:', startRow(null), from === null),
+      ...starts.map((s) => row(`start:${s.at.q}:${s.at.r}`, startRow(s), !!from && from.q === s.at.q && from.r === s.at.r)),
+    );
   }
 
   return {

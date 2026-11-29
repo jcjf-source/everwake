@@ -5,6 +5,63 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Music
+- **Everwake has its own music**, composed by rule and synthesised in the browser (no audio files). A soft pad, a bass and a bell-like melody with a long reverb, in 4-bar phrases that resolve. Each world has its own melodies.
+- It follows the game: warm and slow in the sanctuary; on an expedition the key darkens and the tempo rises with the Wake's band (Dorian, then Aeolian, then Phrygian at Breaking), with a low heartbeat from Surging; faster with drums in a battle. Moods change at the next bar.
+- A **music button** (♪) joins the view buttons; on or off is remembered. It starts on your first tap or key press (browsers block sound before that), is off by default if you prefer reduced motion, and pauses while the tab is hidden. On a landscape phone the view buttons are now two columns.
+- Tests: `tests/music.test.js` (3 tests).
+
+### W12: Leads, lore and remains
+- **Lore:** the story of the land comes in ten numbered fragments: the order of wardens who put the land to sleep, and the Corran Company, who went to find out why it is waking. Nine can be found now, in five unique scenes (Wren Hale's camp in the Inner Wilds, a paymaster's desk in mid ruins, two shrines and a cave mouth deep in) and at lead sites; the tenth belongs to the set piece still to come. Each fragment is written in your journal, and lore read counts as knowledge for event options.
+- **Leads:** some scenes give a lead, a note or a reading that points at a place. A dashed search circle (radius 3) appears on the map, and the place is hidden somewhere inside it. Come within a hex of it and it shows (a walk stops there); **Search** it to open its scene, which holds more than its tier usually gives: lore, a blueprint, a relic pick or the next lead. Four leads now, in a chain from Wren Hale's torn page to his last camp.
+- **Your remains:** when you fall, the pack and relics you had stay where you fell (not the pouch). On a later expedition, step beside them and **Take back** everything. A newer defeat replaces older remains.
+- **The sanctuary** lists your open leads and your remains, with where they lie, before you set out. The Map dialog shows the circles too.
+- Leads, lore and remains are kept through death.
+- **Saves:** format 17 (lore, leads and remains). Older saves are refused.
+- Tests: `tests/leads.test.js` (10 tests).
+
+### W11: Anomalies and probing
+- **Anomaly fields:** two to four in each tier, 3–7 hexes each, of four kinds. **Drift** pushes you one or two hexes along its current. **Stillwater** keeps every enemy out, but each step inside adds 3 Wake. **Hollow Light** maps the land within 6 hexes and draws every enemy within 8. **Mirefog** hides you from enemies (even the Hound), but every 2 steps in it cost 1 health. From Surging every field grows by one ring.
+- **A shimmer** marks a field you haven't understood yet, once its heart is seen or sighted (from 4 hexes). **Studying** a kind, at a field's heart or the first time its rule catches you, shows its fields' hexes for good, writes it in the journal, and makes routes go round them.
+- **Throw a stone:** select a hex within 3 and throw a stone at it (1 stone, a turn, no Wake) to test whether it is field ground.
+- **Each field's heart** has a scene of its own: the still pool that heals you, relics where the currents meet, caches in the light, and the richest relics in the fog.
+- **New relic:** the **Glass Moth** shows every field's exact hexes (catch: every leg of travel adds 1 Wake).
+- **Saves:** format 16 (anomaly knowledge). Older saves are refused, and the world's places change (anomaly hearts are new).
+- Tests: `tests/anomalies.test.js` (10 tests).
+
+### W10: The Hound
+- **The Hound** comes for players who stay out too long. Once per expedition, when the Wake reaches Breaking (100), it appears at the edge of your sight and starts hunting. It moves every turn, never gives up and is stronger the deeper it is. It can't follow you onto sanctuary ground, but it waits outside.
+- **Killing it** is possible but costly. It drops a relic and sets the Wake back to 85, which buys a little time. The usual answer is to run for a waystone or the ward.
+- **New relics:** the **Iron Seed** (6 more maximum health; catch: each expedition starts at Wake 15) and the **Still Hourglass** (opening a site adds no Wake; catch: the Hound comes at 80).
+- Tests: `tests/hound.test.js` (7 tests).
+
+### The tilted view is the default
+- The main map is now drawn with the tilted view. `?view=flat` brings back the flat view. The Map dialog stays flat.
+- `npm run check:browser` checks the tilted view; `EVERWAKE_VIEW=flat` checks the flat one. Both pass.
+
+### W09: Waystones and the hold
+- **Waystones** stand on high ground: one in the Inner Wilds and two each in the Mid Wilds and the Deep Frontier. They are sighted from 8 hexes (10 from hills) and drawn as a tall stone with a ring that glows once attuned.
+- **Activating** a waystone starts a **hold**: a battle on the stone that lasts 6 turns while enemies arrive in waves, one wave in the Quiet and one more for each band (Breaking: five). The battle shows "Hold the stone: turn 2 of 6 · 2 more to come". Hold it, and the stone carries you home with everything you carry. Flee, and the hold is over and you stay out.
+- **Attuning:** the first activation attunes the waystone for good, even through death. The sanctuary screen then has a **Set out from** list: the sanctuary, or any attuned waystone, starting at Wake 10.
+- Waystones are never used up, and activating one adds no Wake of its own.
+- **Saves:** format 15 (attuned waystones, and a hold under way). Older saves are refused, and the world's places move (waystones are new), so start a new world.
+- Tests: `tests/waystones.test.js` (11 tests): placement, wave counts and timing, the hold's battle rules and save, activating and extracting, fleeing, attunement, set-out and saves.
+
+### W08: Events for every site type
+- **Camps, chests, shrines and caves** now open a scene with choices, as ruins do: 6 camp, 5 chest, 6 shrine and 6 cave events, spread across the Inner Wilds, Mid Wilds and Deep Frontier. Camps are about food, rest and other people’s leftovers; chests about getting them open; caves about the dark; shrines about the order that put the land to sleep.
+- **Deep Frontier ruins** have four events of their own (the drowned chapel, the ossuary, the collapsed hall, the beacon) instead of their find table.
+- **Shrines:** reading one is still how you map the land around it, now as one option among others: rest, a blueprint, a relic, or quieting the Wake a little.
+- **Travel events:** the pool has 16 (was 7): more gifts in the Quiet, more hazards from Stirring, and two hostile ones at Breaking that only offer costs to choose between.
+- **Fix:** a battle in tight terrain could leave the player with no action at all. Boxed in, with nowhere to step and no enemy beside you, you can now always flee.
+- Tests: W08 coverage and scene tests (`tests/sites.test.js`), the travel pool at Breaking (`tests/travelEvents.test.js`), the boxed-in battle (`tests/battle.test.js`); tests of the find tables use `tests/helpers/findsOnly.js`.
+
+### Prototype: tilted view and storm (URL flags, visual only)
+- **`?view=tilt`** draws the main map with a tilted camera: thick slab tiles with sides, standing trees, rocks and snow-capped peaks, and water as one surface below the land, shaded from shallows to deep water, with ripples and foam along the shores. Unknown ground is a low dark slab, so the fog still hides the terrain. Tapping accounts for height, and pans and pinch zooms follow the tilt. The Map dialog keeps the flat view.
+- **`?weather=storm`** adds a storm over the map on its own canvas: dark sky, drifting cloud shadows, mist, rain and lightning, at 30 frames a second, paused behind dialogs and still with reduced motion. With `?view=tilt` the land turns colder, trees and grass lean and the water is choppier. No effect on play.
+- Both can be combined (`?view=tilt&weather=storm`). Without them nothing changes.
+- **Moving water and trees** (`?view=tilt`): the water now ripples, glints and laps foam at the shores, and trees sway, each on its own beat (harder and gustier in a storm). Forests mix pines with round broadleaf trees; dense forest stays dark pines; trees cast soft shadows. The water's depth colours blend more smoothly. Water, trees and weather have their own canvases and redraw about 20 times a second (30 in a storm), so the map itself still only redraws when something changes. All of it holds still with reduced motion.
+- Tests: new `tests/tiltView.test.js` (11 tests) and `tests/weatherArt.test.js` (1 test).
+
 ### Clean-up: documentation for the new direction
 - **Removed** docs the exploration rework made obsolete (all in git history): `docs/EXPEDITION_DECK.md`, `docs/EXPEDITION_REWORK.md`, the finished gameplay task files (`docs/gameplay/`), the finished prototype task files (`docs/tasks/00–13`) and the old `docs/README.md`.
 - **Kept decisions:** the gameplay review decisions still in force moved to `TECHNICAL.md` → "Standing decisions" (same numbers), and code comments now cite them there.

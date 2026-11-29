@@ -1,3 +1,5 @@
+import { EVENTS } from '../src/data/events.js';
+import { findsOnly } from './helpers/findsOnly.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexKey, hexNeighbors, hexesInRange } from '../src/world/hex.js';
@@ -68,7 +70,7 @@ function manualTimer() {
 // ---------------------------------------------------------------- data
 
 test('POI type definitions are valid, and broken ones are caught', () => {
-  assert.deepEqual([...POI_TYPE_IDS].sort(), ['camp', 'cave', 'chest', 'ruins', 'shrine']);
+  assert.deepEqual([...POI_TYPE_IDS].sort(), ['anomaly', 'camp', 'cave', 'chest', 'ruins', 'shrine', 'waystone']);
   for (const d of Object.values(POI_TYPES)) assert.deepEqual(validatePoiType(d), [], d.id);
   const ok = POI_TYPES.chest;
   for (const bad of [
@@ -156,7 +158,7 @@ test('placement does not depend on how far the cell scan reaches', () => {
   const wider = placePois(w.seedNumber, {
     radius: 60, has: w.has, tileAt: w.tileAt, isWalkable: w.isWalkable, resourceAt: w.resourceAt, indexOf, sanctuary: w.sanctuary,
   });
-  assert.deepEqual(wider.pois, w.pois);
+  assert.deepEqual(wider.pois, w.pois.filter((p) => p.type !== 'anomaly')); // W11: hearts are placed with their fields
 });
 
 test('placement golden fingerprint (bump POI_LAYOUT_VERSION if this changes on purpose)', () => {
@@ -165,7 +167,7 @@ test('placement golden fingerprint (bump POI_LAYOUT_VERSION if this changes on p
   const fp = hashString(w.pois.map((p) => `${p.q},${p.r},${p.type},${p.name},${p.uses}`).join(';'));
   assert.equal(`${w.pois.length}:${fp}`, GOLDEN);
 });
-const GOLDEN = '50:806017141';
+const GOLDEN = '64:2319849676'; // W09: waystones (POI_LAYOUT_VERSION 2); W11: anomaly hearts
 
 test('finds are fixed by the seed and come from the type table', () => {
   const poi = { q: 3, r: -2, type: 'ruins' };
@@ -204,7 +206,8 @@ test('POIs in sight at the start are discovered at turn 0', () => {
   world.setPoi(hex(2, 0), 'chest');
   world.setPoi(hex(9, 0), 'ruins', 2);
   const game = createGame(world);
-  assert.deepEqual(game.log, [{ type: 'discovered', at: hex(2, 0), poi: 'chest', name: 'Test chest', from: hex(0, 0) }]);
+  const event = game.changes.siteEvent(hex(2, 0)).id; // W08: chests have events, drawn on discovery
+  assert.deepEqual(game.log, [{ type: 'discovered', at: hex(2, 0), poi: 'chest', name: 'Test chest', from: hex(0, 0), event }]);
   assert.deepEqual(game.journal.entries, [{ turn: 0, ...game.log[0] }]);
 });
 
@@ -214,7 +217,7 @@ test('a POI coming into sight is discovered once, logged, journalled, and interr
   assert.equal(turns.perform(game, { type: 'move', to: hex(1, 0) }).interrupt, null, 'step 1: nothing new');
   // The camp is sighted from 6 hexes (W05), long before its hex is seen.
   let r = turns.perform(game, { type: 'move', to: hex(2, 0) });
-  assert.deepEqual(r.events, [{ type: 'discovered', at: hex(7, 1), poi: 'camp', name: 'Cold hearth', from: hex(2, 0), sighted: true }]);
+  assert.deepEqual(r.events, [{ type: 'discovered', at: hex(7, 1), poi: 'camp', name: 'Cold hearth', from: hex(2, 0), sighted: true, event: game.changes.siteEvent(hex(7, 1)).id }]);
   assert.deepEqual(r.interrupt, { reason: 'discovery' });
   assert.deepEqual(game.journal.entries.at(-1), { turn: 2, ...r.events[0] });
   assert.match(clockText.describeEvents(r.events), /^Sighted Cold hearth \(abandoned camp\) · 6 hexes east/);
@@ -224,8 +227,8 @@ test('a POI coming into sight is discovered once, logged, journalled, and interr
   assert.equal(game.memory.isKnown(hex(7, 1)), true);
   // A chest is never sighted from afar: it is discovered when its hex is seen.
   r = turns.perform(game, { type: 'move', to: hex(5, 0) });
-  assert.deepEqual(r.events, [{ type: 'discovered', at: hex(9, 0), poi: 'chest', name: 'Half-buried chest', from: hex(5, 0) }]);
-  assert.equal(clockText.describeEvents(r.events), 'Discovered Half-buried chest (chest) · 4 hexes east');
+  assert.deepEqual(r.events, [{ type: 'discovered', at: hex(9, 0), poi: 'chest', name: 'Half-buried chest', from: hex(5, 0), event: game.changes.siteEvent(hex(9, 0)).id }]);
+  assert.equal(clockText.describeEvents(r.events), `Discovered Half-buried chest (chest) · 4 hexes east · ${EVENTS.byId[game.changes.siteEvent(hex(9, 0)).id].hint}`, 'its hint once it is seen (W08: chests have events)');
   // Walking on past them, or back and forth, never discovers them again.
   const before = game.journal.entries.length;
   for (const to of [hex(6, 0), hex(5, 0), hex(6, 0)]) assert.equal(turns.perform(game, { type: 'move', to }).interrupt, null);
@@ -263,8 +266,9 @@ test('discoverIn: nearest first, only POI hexes', () => {
 
 // ---------------------------------------------------------------- interaction
 
-test('opening a chest: one turn, the seeded find, opened for good', () => {
+test('opening a chest without events (helpers/findsOnly.js): one turn, the seeded find, opened for good', () => {
   const { game, world, turns } = setup();
+  findsOnly(game);
   const find = rollFind(world.seedNumber, world.poiAt(hex(1, 0)), 0);
   const had = { ...game.player.inventory.items };
   const r = turns.perform(game, { type: 'interact', at: hex(1, 0) });
@@ -308,8 +312,9 @@ test('ruins searched before they had events (W03) hold several searches, each wi
   assert.equal(game.clock.turn, 4, 'two steps and two searches');
 });
 
-test('reading a shrine maps the land around it and discovers what is there', () => {
+test('reading a shrine without events (helpers/findsOnly.js) maps the land around it and discovers what is there', () => {
   const { game, turns } = setup();
+  findsOnly(game);
   assert.equal(game.memory.isKnown(hex(7, 1)), false);
   const knownBefore = game.memory.knownCount;
   const r = turns.perform(game, { type: 'interact', at: hex(0, 1) });
@@ -358,6 +363,8 @@ test('interact options: own hex first, then neighbours in direction order; used-
 
 test('a used POI stays used when you leave and come back, and survives a save round trip', () => {
   const { game, turns } = setup();
+  findsOnly(game); // a find, not a scene, so the walk away is not held up
+
   turns.perform(game, { type: 'interact', at: hex(1, 0) });
   const path = [hex(1, 0), hex(2, 0), hex(3, 0), hex(4, 0), hex(5, 0), hex(4, 0), hex(3, 0), hex(2, 0), hex(1, 0)];
   for (const to of path) assert.equal(turns.perform(game, { type: 'move', to }).ok, true, hexKey(to));
@@ -416,7 +423,7 @@ test('every type has a button verb and readable states for each use count', () =
       const text = P.describePoi({ poi: { type: id, name: def.names[0], uses: def.uses[1] }, def, left });
       assert.ok(!/undefined|NaN/.test(text), text);
     }
-    assert.match(P.interactButton({ poi: { type: id, name: def.names[0], uses: 1 }, def, left: 1, direction: 0 }).text, /^(Search|Open|Read) \w+$/);
+    assert.match(P.interactButton({ poi: { type: id, name: def.names[0], uses: 1 }, def, left: 1, direction: 0 }).text, /^(Search|Open|Read|Activate|Approach) \w+$/);
   }
 });
 

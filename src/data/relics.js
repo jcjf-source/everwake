@@ -10,8 +10,8 @@
  *
  * W04 adds the four relics whose upside and catch both work before the
  * Wake (W06) and anomalies (W11) exist: Hollow Coin, Weeping Stone,
- * Thornknot and Ember Tooth. Glass Moth, Iron Seed and Still Hourglass
- * join with the systems they need.
+ * Thornknot and Ember Tooth. W10 adds the Iron Seed and the Still
+ * Hourglass (with the Hound), and W11 the Glass Moth (with anomalies).
  */
 
 /** How many relics can be slotted at once (§7.2: 2 to start; research raises it, W13). */
@@ -29,14 +29,27 @@ export const RELIC_SLOTS = 2;
  *  - `extraCharge: n`: a charged card found comes with n more charges than
  *    a new one has (systems/pouch.js);
  *  - `hurtAfterBattle: n`: lose n health after each battle won or fled
- *    (never below 1).
+ *    (never below 1);
+ *  - `maxHealth: n` (W10): n more maximum health while slotted
+ *    (systems/relics.js slotRelic, systems/expedition.js);
+ *  - `startWake: n` (W10): each expedition starts at Wake n (or higher);
+ *  - `siteNoWake: true` (W10): opening a site adds no Wake (systems/wake.js);
+ *  - `houndAt: n` (W10): the Hound comes at Wake n instead of HOUND.at
+ *    (systems/hound.js);
+ *  - `showAnomalies: true` (W11): every anomaly field shows its hexes
+ *    (systems/anomalies.js knownAnomalyAt);
+ *  - `wakePerLeg: n` (W11): each travel leg adds n Wake (systems/travelEvents.js).
  * Which rules are the upside and which the catch is in `catchRules`: the
  * catch is unknown ("???") until one of those rules first applies, or the
  * relic is studied (W13).
  */
 export const RELIC_RULES = Object.freeze([
   'pickExtra', 'firstBattleExtraEnemy', 'healAfterBattle', 'noFlee', 'thorns', 'halfHeal', 'extraCharge', 'hurtAfterBattle',
+  'maxHealth', 'startWake', 'siteNoWake', 'houndAt', 'showAnomalies', 'wakePerLeg',
 ]);
+
+/** The rules that are flags (true when set); the rest are numbers, except `halfHeal`. */
+export const RELIC_FLAGS = Object.freeze(['firstBattleExtraEnemy', 'noFlee', 'siteNoWake', 'showAnomalies']);
 
 const defs = [
   {
@@ -75,6 +88,36 @@ const defs = [
     rules: { extraCharge: 1, hurtAfterBattle: 1 },
     catchRules: ['hurtAfterBattle'],
   },
+  {
+    // W10. Its catch shows when an expedition starts with it slotted.
+    id: 'ironSeed',
+    name: 'Iron Seed',
+    about: 'A seed of black iron, heavier than it should be. Something in it is growing.',
+    upside: '6 more maximum health.',
+    catch: 'Each expedition starts at Wake 15.',
+    rules: { maxHealth: 6, startWake: 15 },
+    catchRules: ['startWake'],
+  },
+  {
+    // W10. Its catch shows when the Hound comes early.
+    id: 'stillHourglass',
+    name: 'Still Hourglass',
+    about: 'An hourglass whose sand doesn’t fall, whichever way up you hold it.',
+    upside: 'Opening a site adds no Wake.',
+    catch: 'The Hound comes at Wake 80, not 100.',
+    rules: { siteNoWake: true, houndAt: 80 },
+    catchRules: ['houndAt'],
+  },
+  {
+    // W11. Its catch shows on the first leg of travel with it slotted.
+    id: 'glassMoth',
+    name: 'Glass Moth',
+    about: 'A moth of clear glass that flutters when nothing moves it.',
+    upside: 'Anomaly fields show their exact hexes.',
+    catch: 'Every leg of travel adds 1 Wake.',
+    rules: { showAnomalies: true, wakePerLeg: 1 },
+    catchRules: ['wakePerLeg'],
+  },
 ];
 
 for (const d of defs) {
@@ -107,7 +150,7 @@ export function validateRelic(d) {
     for (const [k, v] of Object.entries(d.rules)) {
       if (!RELIC_RULES.includes(k)) problems.push(`${d.id}: unknown rule ${k}`);
       else if (k === 'halfHeal') { if (!Array.isArray(v) || v.length === 0) problems.push(`${d.id}: halfHeal must list items`); }
-      else if (k === 'firstBattleExtraEnemy' || k === 'noFlee') { if (v !== true) problems.push(`${d.id}: ${k} must be true`); }
+      else if (RELIC_FLAGS.includes(k)) { if (v !== true) problems.push(`${d.id}: ${k} must be true`); }
       else if (!Number.isInteger(v) || v < 1) problems.push(`${d.id}: ${k} must be an integer >= 1`);
     }
   }

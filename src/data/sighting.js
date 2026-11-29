@@ -8,14 +8,15 @@
  * clear line of sight (no `blocksSight` terrain between: dense forest,
  * mountains). `hills`: how much further it is sighted from when the player
  * stands on hills. A type with no entry (the chest) is only found by seeing
- * its hex, as before W05. Waystones and anomaly fields (W09, W11) add their
- * rows when they exist.
+ * its hex, as before W05. An anomaly (W11) is sighted by its heart.
  */
 export const SIGHTING = Object.freeze({
   ruins: Object.freeze({ range: 8, hills: 2 }),
   camp: Object.freeze({ range: 6, hills: 0 }),
   shrine: Object.freeze({ range: 6, hills: 0 }),
   cave: Object.freeze({ range: 5, hills: 0 }),
+  waystone: Object.freeze({ range: 8, hills: 2 }), // W09
+  anomaly: Object.freeze({ range: 4, hills: 0 }), // W11: a shimmer
 });
 
 /** The furthest any site can be sighted from (for bounding the search around the player). */

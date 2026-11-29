@@ -39,6 +39,8 @@
  *
  * Simulation only (no DOM).
  */
+import { anomalyAvoidCost } from './anomalies.js';
+import { relicRule } from './relics.js';
 import { TERRAIN } from '../data/terrain.js';
 import { WAKE, WAKE_BANDS } from '../data/expeditionTuning.js';
 import { levelOf } from '../data/upgrades.js';
@@ -111,8 +113,14 @@ export function planningCostOf(ctx) {
 
 const stepContext = (game) => ({ world: game.world, isWalked: game.memory.isWalked });
 
-/** How `game` plans routes: the least Wake (walked ground costs half). */
-export const planningCost = (game) => planningCostOf(stepContext(game));
+/**
+ * How `game` plans routes: the least Wake (walked ground costs half). W11:
+ * known anomaly ground costs ANOMALY.avoidCost more, so routes go round it.
+ */
+export function planningCost(game) {
+  const base = planningCostOf(stepContext(game));
+  return (h) => base(h) + anomalyAvoidCost(game, h);
+}
 
 const inWard = (game) => inSanctuaryWard(game.world, game.player.position);
 
@@ -132,7 +140,14 @@ export function chargeOf(game, action) {
       return { eighths: Number.isFinite(e) ? e : 0, hurtCost: stepHurtCost(game.world, action.to), whole: 0 };
     }
     case 'gather': return { eighths: 0, hurtCost: 0, whole: inWard(game) ? 0 : gatherWakeOf(game) };
-    case 'interact': return { eighths: 0, hurtCost: 0, whole: inWard(game) ? 0 : WAKE.site };
+    // W09: activating a waystone adds no Wake of its own (the hold's battle does).
+    // W10: the Still Hourglass (`siteNoWake`): opening a site adds no Wake.
+    case 'interact': return {
+      eighths: 0, hurtCost: 0,
+      whole: inWard(game) || game.world.poiAt?.(action.at)?.type === 'waystone' || relicRule(game, 'siteNoWake') ? 0 : WAKE.site,
+    };
+    // W12: searching a lead's site is opening a site.
+    case 'searchLead': return { eighths: 0, hurtCost: 0, whole: inWard(game) || relicRule(game, 'siteNoWake') ? 0 : WAKE.site };
     default: return { eighths: 0, hurtCost: 0, whole: 0 };
   }
 }

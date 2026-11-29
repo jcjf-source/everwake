@@ -31,6 +31,8 @@
  *    home). Everything carried and worn is lost, and the pouch and the relics
  *    with it; the next expedition sets out with the basic starting kit, an
  *    empty pouch and no relics. Which relics are known stays (progress).
+ *    W12: the pack and relics are left as remains where the player fell
+ *    (systems/leads.js), to be recovered on a later expedition.
  * Either way the expedition is finished: its report goes into
  * `game.progress.history`, its insight is added to the balance
  * (systems/progression.js), and actions are refused (`noExpedition`) until
@@ -46,6 +48,9 @@
  *
  * Simulation only (no DOM).
  */
+import { relicRule, noteRule } from './relics.js';
+import { relicDef } from '../data/relics.js';
+import { HOLD } from '../data/expeditionTuning.js';
 import { createPlayer, PLAYER_BASE, STARTING_KIT } from '../entities/player.js';
 import { SIGHT_RADIUS } from '../world/mapMemory.js';
 import { hexDistance } from '../world/hex.js';
@@ -58,6 +63,7 @@ import { insightFor } from './progression.js';
 import { tierIndexOf, tierDef } from '../world/tiers.js';
 import { clearPouch } from './pouch.js';
 import { clearRelics } from './relics.js';
+import { leaveRemains } from './leads.js';
 import { freshWake } from './wake.js';
 import { freshTravel } from './travelEvents.js';
 
@@ -77,6 +83,7 @@ const emptyTally = () => ({
 export function createExpedition(game, number) {
   return {
     number, status: 'active', startTurn: game.clock.turn, knownAtStart: game.memory.knownCount, tally: emptyTally(),
+    hound: null, // W10: systems/hound.js
     ...freshWake(),
     ...freshTravel(),
   };
@@ -191,6 +198,7 @@ export function finishExpedition(game, e) {
     pack: copyPack(game.player.inventory),
   };
   if (outcome === 'defeated') {
+    leaveRemains(game, e.at); // W12: the pack and relics stay where you fell
     game.player.inventory = createInventory();
     clearPouch(game); // G11: the pouch is lost with the pack
     clearRelics(game); // W04: and so are the relics, slotted or not
@@ -238,8 +246,10 @@ export function checkSetOut(game) {
  * Start the next expedition (checked). Resets expedition state only: a new
  * player at the sanctuary (Survivor health; the pack kept on a return,
  * the starting kit after a defeat), surviving enemies home and unaware.
+ * W09: `from`, an attuned waystone (systems/waystones.js checkStartAt), sets
+ * out from there instead, with the Wake at HOLD.setOutWake.
  */
-export function beginExpedition(game) {
+export function beginExpedition(game, { from = null } = {}) {
   const last = lastReport(game);
   const number = (game.expedition?.number ?? 0) + 1;
   const kept = last?.outcome === 'returned';
@@ -248,15 +258,23 @@ export function beginExpedition(game) {
   const pouch = game.player.pouch ?? [];
   // W04: the relics as they are now (a defeat lost them), slotted as they were.
   const relics = game.player.relics ?? [];
-  game.player = createPlayer(game.world.sanctuary, { maxHealth: maxHealthOf(game), inventory, pouch, relics });
+  // W10: a slotted Iron Seed (`maxHealth`) adds to maximum health (relics carry over on a return).
+  const relicHealth = (relics ?? []).filter((r) => r.slotted).reduce((n, r) => n + (relicDef(r.id)?.rules.maxHealth ?? 0), 0);
+  game.player = createPlayer(from ?? game.world.sanctuary, { maxHealth: maxHealthOf(game) + relicHealth, inventory, pouch, relics });
   game.enemies.reset();
   game.battle = null;
   const newly = game.memory.observe(game.player.position, sightRadiusOf(game)).newly;
   game.expedition = createExpedition(game, number);
+  // W09: from a waystone the Wake starts at HOLD.setOutWake; W10: an Iron Seed (`startWake`) starts it higher.
+  const startWake = Math.max(from ? HOLD.setOutWake : 0, relicRule(game, 'startWake'));
+  game.expedition.wake = startWake;
+  game.expedition.tally.peakWake = startWake;
+  const seedCatch = relicRule(game, 'startWake') > 0 ? noteRule(game, 'startWake') : [];
   // W05: discovered after the expedition begins, so a site's event is drawn for this expedition.
   const found = [...discoverIn(game, newly), ...sightIn(game)];
   // G13: the cards crafted at the sanctuary since the last ending go into this expedition's report.
   game.expedition.tally.crafted = { ...(game.progress.prepared ?? {}) };
   game.progress.prepared = {};
-  return [{ type: 'setOut', number, maxHealth: game.player.maxHealth, sight: sightRadiusOf(game) }, ...found];
+  const start = from ? { from: { q: from.q, r: from.r }, fromName: game.world.poiAt(from)?.name ?? 'Waystone' } : {};
+  return [{ type: 'setOut', number, maxHealth: game.player.maxHealth, sight: sightRadiusOf(game), ...(startWake ? { wake: startWake } : {}), ...start }, ...seedCatch, ...found];
 }

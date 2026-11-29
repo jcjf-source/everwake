@@ -8,18 +8,24 @@
  */
 import { hex, hexToPixel, pixelToHex } from '../world/hex.js';
 
-/** @typedef {{ originX: number, originY: number, size: number }} GridView */
+/**
+ * @typedef {{ originX: number, originY: number, size: number }} GridView
+ * A view may also carry its own projection (`toScreen`, `toHex`, `visible`),
+ * as the tilted view does (tiltView.js); the helpers below hand off to it.
+ */
 
 const SQRT3 = Math.sqrt(3);
 
 /** Screen-space centre of a hex. */
 export function hexToScreen(view, h) {
+  if (view.toScreen) return view.toScreen(h);
   const p = hexToPixel(h, view.size);
   return { x: view.originX + p.x, y: view.originY + p.y };
 }
 
 /** The hex under a screen-space point. */
 export function screenToHex(view, x, y) {
+  if (view.toHex) return view.toHex(x, y);
   return pixelToHex(x - view.originX, y - view.originY, view.size);
 }
 
@@ -36,6 +42,7 @@ export function screenToHex(view, x, y) {
  * @param {number} [padding] extra hexes beyond the edges
  */
 export function visibleHexes(view, width, height, include, padding = 1) {
+  if (view.visible) return view.visible(width, height, include, padding);
   const { originX, originY, size } = view;
   const rowHeight = 1.5 * size;
   const hexWidth = SQRT3 * size;

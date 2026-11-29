@@ -50,7 +50,7 @@ test('effects read as what they do', () => {
   assert.equal(describeEffect({ wake: -15 }), '−15 Wake');
   assert.equal(describeEffect({ battle: { enemies: ['wolf', 'wolf'] } }), 'A fight: Wolf, Wolf');
   assert.equal(describeEffect({ card: 'herbalSurge' }), 'Card: Herbal Surge');
-  assert.equal(describeEffect({ relic: 'glassMoth' }), 'Relic: Glass moth');
+  assert.equal(describeEffect({ relic: 'glassMoth' }), 'Relic: Glass Moth');
   assert.equal(describeEffect({ study: 'mirefog' }), 'You learn how the mirefog works');
   assert.equal(describeEffect({ spawn: 'boar' }), 'Something stirs nearby: boar');
   assert.equal(describeEffect({ reward: 'satchel' }), 'A find to choose from');

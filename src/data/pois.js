@@ -8,8 +8,13 @@
  *  - `verb` / `done`: what interacting does ("Search") and the state once
  *    nothing is left ("searched");
  *  - `uses` [min, max]: how many interactions it holds (each one turn);
- *  - `effect`: 'finds' (each use yields one roll of `finds`, weighted) or
- *    'reveal' (the shrine: maps the land within `revealRadius` of it).
+ *  - `effect`: 'finds' (each use yields one roll of `finds`, weighted),
+ *    'reveal' (the shrine: maps the land within `revealRadius` of it) or
+ *    'waystone' (W09: activating starts a hold; never spent) or 'anomaly'
+ *    (W11: always an event, drawn for the field's kind).
+ * Since W08 every type holds site events (data/events/), and a site opens
+ * its event instead; `effect` and its tables are what a site used before it
+ * had events (a save from before W03) still does.
  * `finds` has one table per distance tier (G10, world/tiers.js):
  * `{ inner, mid, deep }`, chosen by the POI's own tier. `inner` is the
  * table every POI used before G10; the Mid Wilds and the Deep Frontier give
@@ -59,7 +64,7 @@ const defs = [
   },
   {
     id: 'shrine', name: 'Shrine', verb: 'Read', done: 'read', uses: [1, 1], effect: 'reveal', revealRadius: 7,
-    names: ['Moss-grown shrine', 'Wayshrine', 'Weathered stele', 'Carved waystone'],
+    names: ['Moss-grown shrine', 'Wayshrine', 'Weathered stele', 'Carved stele'],
   },
   {
     id: 'cave', name: 'Cave', verb: 'Search', done: 'searched', uses: [1, 1], effect: 'finds',
@@ -69,6 +74,18 @@ const defs = [
       mid: [[3, { stone: 4, herbs: 1 }], [2, { stone: 3, herbs: 2 }], [2, { herbs: 3 }], [1, { healingPotion: 1, stone: 2 }], [1, { shortSword: 1, stone: 1 }], [1, { card: 'whirlwind' }]],
       deep: [[3, { stone: 5, herbs: 2 }], [2, { herbs: 4 }], [2, { healingPotion: 1, stone: 3 }], [2, { shortSword: 1, stone: 2 }], [1, { card: 'fireFlask' }], [1, { card: 'whirlwind' }]],
     },
+  },
+  {
+    // W09: extraction and fast travel (systems/waystones.js). Never spent: it can be activated
+    // on every expedition. Placed by world/poiPlacement.js placeWaystones, not by the cells.
+    id: 'waystone', name: 'Waystone', verb: 'Activate', done: 'activated', uses: [1, 1], effect: 'waystone',
+    names: ['Waystone', 'Old waystone', 'Ringed stone', 'Tall stone'],
+  },
+  {
+    // W11: the heart of an anomaly field (world/anomalyPlacement.js names it); its event is drawn
+    // for the field's kind (data/events/anomaly.js). Placed with the fields, not by the cells.
+    id: 'anomaly', name: 'Anomaly', verb: 'Approach', done: 'emptied', uses: [1, 1], effect: 'anomaly',
+    names: ['Shimmering ground', 'Strange ground', 'Bright hollow', 'Quiet ground'],
   },
 ];
 
@@ -104,7 +121,7 @@ export function validatePoiType(d) {
     }
   } else if (d.effect === 'reveal') {
     if (!Number.isInteger(d.revealRadius) || d.revealRadius < 1) problems.push(`${d.id}: revealRadius must be an integer >= 1`);
-  } else {
+  } else if (d.effect !== 'waystone' && d.effect !== 'anomaly') {
     problems.push(`${d.id}: unknown effect ${d.effect}`);
   }
   return problems;

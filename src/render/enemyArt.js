@@ -22,6 +22,7 @@ export const ENEMY_COLOURS = Object.freeze({
   wolf: 'rgb(132,140,146)',
   boar: 'rgb(116,82,58)',
   skeleton: 'rgb(222,214,192)',
+  hound: 'rgb(58,44,48)', // W10
 });
 
 const INTENT_RING = Object.freeze({
@@ -47,6 +48,7 @@ export function drawEnemies(ctx, view, enemies) {
     drawIntentRing(ctx, c, s, e.intent);
     if (s < 14) drawToken(ctx, c, s, e.type);
     else if (e.type === 'wolf') drawWolf(ctx, c, s);
+    else if (e.type === 'hound') drawHound(ctx, c, s);
     else if (e.type === 'boar') drawBoar(ctx, c, s);
     else drawSkeleton(ctx, c, s);
     if (s >= 10) drawHealthBar(ctx, c, s, e.health / e.maxHealth);
@@ -111,7 +113,7 @@ function finish(ctx, s, fill) {
 }
 
 /** A lean wolf in profile facing left: long body, raised pointed ears, low tail. */
-function drawWolf(ctx, c, s) {
+function drawWolf(ctx, c, s, colour = ENEMY_COLOURS.wolf) {
   const u = s * 0.5;
   const base = c.y + u * 0.55;
   shadow(ctx, c.x, base, u * 0.75);
@@ -132,11 +134,31 @@ function drawWolf(ctx, c, s) {
   ctx.lineTo(c.x - u * 0.44, c.y + u * 0.02);
   ctx.lineTo(c.x - u * 0.62, c.y - u * 0.02);
   ctx.closePath();
-  finish(ctx, s, ENEMY_COLOURS.wolf);
+  finish(ctx, s, colour);
   // Eye.
   ctx.beginPath();
   ctx.arc(c.x - u * 0.5, c.y - u * 0.24, Math.max(0.8, u * 0.05), 0, Math.PI * 2);
   ctx.fillStyle = 'rgb(236,206,120)';
+  ctx.fill();
+}
+
+/** W10: the Hound: a wolf's shape, bigger and darker, with burning eyes and a ridge of raised hackles. */
+function drawHound(ctx, c, s) {
+  const big = s * 1.22;
+  drawWolf(ctx, c, big, ENEMY_COLOURS.hound);
+  const u = big * 0.5;
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const x = c.x - u * 0.28 + i * u * 0.18;
+    ctx.moveTo(x, c.y - u * 0.34);
+    ctx.lineTo(x + u * 0.06, c.y - u * 0.52);
+    ctx.lineTo(x + u * 0.12, c.y - u * 0.32);
+  }
+  ctx.fillStyle = 'rgb(30,22,24)';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(c.x - u * 0.5, c.y - u * 0.24, Math.max(1.2, u * 0.08), 0, Math.PI * 2);
+  ctx.fillStyle = 'rgb(236,92,60)';
   ctx.fill();
 }
 

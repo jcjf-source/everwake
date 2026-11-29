@@ -1,6 +1,6 @@
 # Exploration Rework — Sites, Choices, the Wake and Research
 
-**Status:** Approved (2026-11-28). Being built in the order of §13; W01–W07 are done, and the playtest gate after W05 passed (2026-11-28): the ruins scenes stay as they are. §15 records the open questions and the ones already settled. Since W06 the Wake is the game's only clock, and the stamina, night and threat rules of the earlier expedition rework are gone.
+**Status:** Approved (2026-11-28). Being built in the order of §13; W01–W12 are done, and the playtest gate after W05 passed (2026-11-28): the ruins scenes stay as they are. §15 records the open questions and the ones already settled. Since W06 the Wake is the game's only clock, and the stamina, night and threat rules of the earlier expedition rework are gone.
 **Revises:** the earlier expedition rework's stamina and fatigue, threat, loot and progression (that document was removed after W07; it is in git history), and the POI sections of [`GAME_DESIGN.md`](GAME_DESIGN.md).
 **Keeps:** the hex world, fog and walked ground, battle scenes with gear cards and charged cards (G07–G08, G11), distance tiers (G10), blueprints and sanctuary crafting (G12–G13), versioned saves (Task 13), and every design pillar in `GAME_DESIGN.md`.
 **Removes:** stamina, fatigue, day parts, hunger, nights, the camp screen and night ambushes (G05, G09). The Wake (§5) is the only clock.
@@ -85,7 +85,7 @@ Walked ground stays cheaper, so known paths home stay cheap, as they are today. 
 The HUD shows the Wake as a bar with the band marks. Crossing a band gets a readout line and a short screen effect, because it's meant to be noticed.
 
 ### 5.3 The Hound
-At 100, one Hound is placed at the edge of sight. It moves every turn, never leashes and gets stronger the deeper it is (tier scaling, as for other enemies). Killing it is possible but costly. It drops a guaranteed relic and sets the Wake back to 85, which buys a little time but not much. The usual answer is to run for a waystone or the ward.
+At 100, one Hound is placed at the edge of sight (once per expedition; W10). It moves every turn, never leashes and gets stronger the deeper it is (tier scaling, as for other enemies). Killing it is possible but costly. It drops a guaranteed relic and sets the Wake back to 85, which buys a little time but not much. The usual answer is to run for a waystone or the ward.
 
 ### 5.4 Past Breaking: why you can't stay
 The Wake has no cap. From 100 on, travel costs health as well as Wake: **1 health per 4 move-cost, +1 for every 10 Wake above 100**. At 100 a walk home over known ground is survivable. At 130 the same walk costs four times as much health, and every site visited makes it worse. The bar shows the health cost of the route home once Breaking is reached.
@@ -216,14 +216,14 @@ Relics are carried items that change the rules. The player has **relic slots** (
 
 Relics are lost on death, like the pack. Researching one makes it known and can unlock a permanent improvement (§10).
 
-W04 built the four relics that work before the Wake and anomalies exist: Hollow Coin, Weeping Stone, Thornknot and Ember Tooth. The Weeping Stone's catch shows itself at the start of its first fight, the Hollow Coin's at the first fight of an expedition, the Thornknot's at the first halved heal, and the Ember Tooth's after its first fight. The Ember Tooth's hurt never takes the player below 1 health. W06 left the Wake's relics for later: the Still Hourglass's catch needs the Hound (W10), and the Iron Seed comes with it, so that slotting a relic that changes maximum health is settled once. The Glass Moth comes with W11, and the materials pool's research sample with W13.
+W04 built the four relics that work before the Wake and anomalies exist: Hollow Coin, Weeping Stone, Thornknot and Ember Tooth. The Weeping Stone's catch shows itself at the start of its first fight, the Hollow Coin's at the first fight of an expedition, the Thornknot's at the first halved heal, and the Ember Tooth's after its first fight. The Ember Tooth's hurt never takes the player below 1 health. W06 left the Wake's relics for later; W10 built the Iron Seed (its maximum health changes as soon as it is slotted or unslotted, and its catch shows when an expedition starts with it) and the Still Hourglass (its catch shows when the Hound comes early). The Glass Moth comes with W11, and the materials pool's research sample with W13.
 
 ---
 
 ## 8. Extraction: waystones
 Walking home still works. Waystones are the alternative, and they're how a deep run ends with a bang instead of a long walk back.
 
-- **Activating** a waystone starts a **hold**: a battle scene on the waystone's hex in which enemies arrive in waves (2 waves plus 1 per Wake band) for a set number of battle turns (draft: 6). Survive, and the waystone opens and returns you to the sanctuary, keeping everything. Smoke Bomb and fleeing end the hold without extracting.
+- **Activating** a waystone starts a **hold**: a battle scene on the waystone's hex in which enemies arrive in waves for a set number of battle turns (draft: 6). W09 settled the number of waves at 1 in the Quiet and 1 more per Wake band (Breaking: 5), one enemy each, as a draft for W14. Survive, and the waystone opens and returns you to the sanctuary, keeping everything. Smoke Bomb and fleeing end the hold without extracting.
 - **The first activation attunes** the waystone permanently. From then on, the sanctuary's set-out screen can start an expedition from any attuned waystone, with the Wake starting at 10. That is what makes the deep tiers reachable without a long walk back over the Inner Wilds every time.
 - Activating at Wake 0–24 is cheap (1 wave) and at Breaking it is a real fight. Pushing deeper makes the way out harder too.
 
@@ -234,7 +234,7 @@ The hold reuses the battle scene (G08) with a turn counter and arrival waves. It
 A **lead** is a note, a reading or a rumour that points at a place. It's stored permanently in the journal and survives death.
 
 - A lead marks a **search circle** on the map (radius 2–3), not an exact hex: "Split oak, east of the drowned chapel."
-- Inside the circle, the hidden site is revealed when the player is within 1 hex of it, or at once with the right relic.
+- Inside the circle, the hidden site is revealed when the player is within 1 hex of it, or at once with the right relic. (W12 built the reveal by distance; the relic waits for W13's research and relics.)
 - A lead's site holds something better than its tier usually allows: a unique event, a blueprint, a relic or a lore entry.
 - The sanctuary's set-out screen lists open leads, so a lead is also a goal for the next expedition.
 
@@ -248,7 +248,7 @@ Anomaly fields are clusters of hexes with rules. Before an anomaly is **studied*
 | Hollow Light | reveals radius 6 around it while you stand in it; draws every enemy within 8 | caches |
 | Mirefog | enemies can't see you; −1 health per 2 steps without a Filter Mask | the richest relics |
 
-**Probing:** the player can throw a stone (1 stone, no Wake) at a hex within 3. If the hex is part of an anomaly field, the probe shows it. That gives stone a use in the field, and makes crossing an unknown field a careful, step-by-step business.
+**Probing:** the player can throw a stone (1 stone, no Wake; W11 made it take a turn) at a hex within 3. If the hex is part of an anomaly field, the probe shows it. That gives stone a use in the field, and makes crossing an unknown field a careful, step-by-step business.
 
 ### 9.3 Lore and the centre
 The lore runs as about 10 numbered **fragments**, found in unique events, leads and research. Taken in order, they answer one question and point to one place deep in the Frontier.
@@ -316,11 +316,11 @@ The first five tasks are a **vertical slice**. They test whether events and choi
 | — | **Playtest gate** | W05 | passed 2026-11-28: one ruins visit makes the player stop and think, so the events stand |
 | W06 | The Wake | W05 | done 2026-11-28: replaces stamina, fatigue, day parts, hunger, nights, camping and threat (§5), with the bands' Quiet-to-Surging effects, doubled finds and the health cost past Breaking; the Wake bar; the camp screen and Endurance removed; ruins options with Wake costs; save format 13 |
 | W07 | Travel events and auto-walk | W06 | done 2026-11-28: travel event checks (§5.6) and 7 starter travel events; a walk towards a sighted site goes on in legs until it is in reach; legs stop for a travel event or a band crossed, and the walk never takes a step that would kill you past Breaking (§5.4); save format 14 |
-| W08 | Events for every site type | W06 | camps, chests, shrines, caves; travel event pool |
-| W09 | Waystones and the hold | W06 | §8, including attunement and set-out from a waystone |
-| W10 | The Hound | W06, W09 | §5.3; the Iron Seed and the Still Hourglass (§7.2) |
-| W11 | Anomalies and probing | W06 | §9.2; journal entries |
-| W12 | Leads, lore and remains | W08 | §9.1, §9.3, §11 |
+| W08 | Events for every site type | W06 | done 2026-11-29: 6 camp, 5 chest, 6 shrine and 6 cave events across the tiers, 4 for deep ruins; the travel pool filled to 16, hostile at Breaking; shrines open scenes, their reveal an option at each |
+| W09 | Waystones and the hold | W06 | done 2026-11-29: 1 waystone in the Inner Wilds and 2 in each other tier, on high ground; the hold (6 turns, 1 wave in the Quiet and 1 more per band); attunement kept through death; set-out from an attuned waystone at Wake 10; save format 15 |
+| W10 | The Hound | W06, W09 | done 2026-11-29: the Hound at Breaking (80 with the Still Hourglass), at the edge of sight, never leashing; slain, a relic and the Wake back to 85; the Iron Seed and the Still Hourglass |
+| W11 | Anomalies and probing | W06 | done 2026-11-29: 2/3/4 fields per tier, 3–7 hexes, each with a heart event for its kind; the four rules, Surging's growth, studying (an event, or the first time a rule applies), probing with a stone, journal entries, routes round known ground; the Glass Moth |
+| W12 | Leads, lore and remains | W08 | done 2026-11-29: 10 lore fragments (9 findable; the 10th is the set piece's), in 5 unique site events and at lead sites; 4 leads in a chain (search circle radius 3, site 6–16 hexes away in the lead's tier, revealed within 1 hex, searched for its scene); remains of the last defeat (pack and relics, not the pouch), recovered from beside them; open leads and remains listed at the sanctuary; save format 17 |
 | W13 | Research and tools | W11, W12 | §10; tool gates on deep water and mountains |
 | W14 | Simulation and tuning | W13 | extend `tools/sim/` for the Wake and holds; set the draft values |
 

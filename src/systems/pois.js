@@ -44,6 +44,7 @@ import { tierOf, tierIndexOf } from '../world/tiers.js';
 import { findCard } from './pouch.js';
 import { pickBlueprint, learnBlueprint } from './blueprints.js';
 import { siteEventOf, openScene, noteSiteEvent } from './sites.js';
+import { startHold, isAttuned } from './waystones.js';
 import { siteInSight } from './sighting.js';
 import { bandItems } from './bands.js';
 
@@ -67,7 +68,9 @@ export function poiState(game, h) {
   const used = game.changes.poiUsesTaken(h);
   // W05: the event recorded for it (its hint is shown before it is used), or null.
   const event = game.changes.siteEvent(h)?.id ?? null;
-  return { at: { q: poi.q, r: poi.r }, poi, def: POI_TYPES[poi.type], used, left: Math.max(0, poi.uses - used), event };
+  // W09: whether a waystone is attuned.
+  const attuned = poi.type === 'waystone' ? isAttuned(game, poi) : undefined;
+  return { at: { q: poi.q, r: poi.r }, poi, def: POI_TYPES[poi.type], used, left: Math.max(0, poi.uses - used), event, ...(attuned !== undefined ? { attuned } : {}) };
 }
 
 /** The `discovered` event for `poi`, drawing its site event first (W05). */
@@ -141,8 +144,14 @@ export function checkInteract(game, at) {
  */
 export function interactWith(game, at) {
   const { poi, def, used } = poiState(game, at);
-  // W03: a site with an event opens its scene (systems/sites.js), which spends it.
-  const scene = def.effect === 'finds' ? siteEventOf(game, poi) : null;
+  // W09: a waystone is never spent; activating it starts a hold (systems/waystones.js).
+  if (def.effect === 'waystone') {
+    return [{ type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left: 1, found: {}, hold: true }, ...startHold(game, poi)];
+  }
+  // W03: a site with an event opens its scene (systems/sites.js), which spends it. Since W08
+  // every site type has events, shrines included; the finds and the shrine's reveal below are
+  // left for a site used before it had events (a save from before W03).
+  const scene = siteEventOf(game, poi);
   if (scene) {
     openScene(game, poi, scene);
     return [{ type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left: 0, found: {}, event: scene }];

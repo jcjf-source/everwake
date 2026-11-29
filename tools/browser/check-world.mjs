@@ -24,6 +24,13 @@ import { startSession, REPO, VIEWPORTS } from './cdp.mjs';
 const shotDir = process.argv[2] ?? null;
 const imp = (p) => import(pathToFileURL(join(REPO, p)).href);
 const C = await imp('src/render/camera.js');
+const T = await imp('src/render/tiltView.js');
+/** The main view to check: the tilted view (the default) or `EVERWAKE_VIEW=flat`. */
+const VIEW = process.env.EVERWAKE_VIEW === 'flat' ? 'flat' : 'tilt';
+/** The page's main view of `cam` for a Node game's fog (`memory`): tilted or flat, as VIEW. */
+const mainView = (cam, w, h, memory = null) => (VIEW === 'flat'
+  ? C.cameraToView(cam, w, h)
+  : T.createTiltView(cam, w, h, T.makeHeightAt(world.has, world.tileAt, memory), world.has));
 const { hexToScreen } = await imp('src/render/gridView.js');
 const { createWorld } = await imp('src/world/world.js');
 const { hexDistance, hexEquals, hexNeighbors } = await imp('src/world/hex.js');
@@ -85,7 +92,7 @@ const travelling = async () => (await text('selection-readout')).startsWith('Tra
  * with `keepSave`, storage is left as it is (a reload).
  */
 async function load({ game = null, keepSave = false } = {}) {
-  const url = `${s.appUrl}?seed=${SEED}`;
+  const url = `${s.appUrl}?seed=${SEED}&view=${VIEW}`;
   if (!keepSave) {
     await s.send('Storage.clearDataForOrigin', { origin: new URL(s.appUrl).origin, storageTypes: 'local_storage' });
     if (game) {
@@ -140,7 +147,7 @@ async function verifyLayout(name, w) {
 /** A step, Wait, and a route walked each take turns; a reload resumes the game. */
 async function verifyMovement(w, h, isTouch) {
   await load();
-  const view = C.cameraToView(cameraOn(world.sanctuary, w, h), w, h);
+  const view = mainView(cameraOn(world.sanctuary, w, h), w, h, createGame(world).memory);
   const hud = await hudBoxes();
   const clear = (x) => { const p = hexToScreen(view, x); return p.x > 30 && p.x < w - 30 && p.y > 30 && p.y < h - 30 && !hud.some(([l, t, r, b]) => p.x >= l && p.x <= r && p.y >= t && p.y <= b); };
   const tapHex = async (x) => { const p = hexToScreen(view, x); await tap(p.x, p.y, isTouch); };
@@ -188,7 +195,7 @@ async function verifyAutoWalk(w, h, isTouch) {
   for (const spot of spots) {
     const t = standOn(createGame(world), spot);
     sightIn(t);
-    const v = C.cameraToView(cameraOn(spot, w, h), w, h);
+    const v = mainView(cameraOn(spot, w, h), w, h, t.memory);
     const clear = (x) => { const p = hexToScreen(v, x); return p.x > 30 && p.x < w - 30 && p.y > 30 && p.y < h - 30 && !hud.some(([l, tp, r, b]) => p.x >= l && p.x <= r && p.y >= tp && p.y <= b); };
     const found = t.memory.sightedHexes().filter((x) => !t.memory.isKnown(x) && clear(x)).find((x) => {
       const way = planTowards(world, spot, x, { knows: t.memory.isKnown, stepCost: planningCost(t) });

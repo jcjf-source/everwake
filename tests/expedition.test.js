@@ -1,3 +1,4 @@
+import { findsOnly } from './helpers/findsOnly.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexEquals } from '../src/world/hex.js';
@@ -96,7 +97,7 @@ test('a new game starts expedition 1 at the sanctuary with no insight or upgrade
   assert.equal(game.expedition.status, 'active');
   assert.equal(game.expedition.startTurn, 0);
   assert.equal(game.expedition.knownAtStart, game.memory.knownCount);
-  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], blueprints: ['herbalSurge', 'piercingThrust'], prepared: {}, knownRelics: [] });
+  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], blueprints: ['herbalSurge', 'piercingThrust'], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null });
   assert.ok(hexEquals(game.player.position, marks.S));
   assert.equal(game.player.maxHealth, PLAYER_BASE.maxHealth);
   assert.equal(lastReport(game), null);
@@ -259,6 +260,7 @@ test('between expeditions survivors go home healed and unaware; the fallen stay 
 
 test('the tally counts places discovered and explored, and their finds', () => {
   const { game, turns, world } = setup();
+  findsOnly(game); // the chest's find table, not its event (W08)
   world.setPoi(hex(9, 2), 'chest', 1, 'Old chest');
   walkTo(turns, game, 6); // the chest comes into sight at distance 4 (q 5)
   act(turns, game, { type: 'move', to: hex(7, 2) });

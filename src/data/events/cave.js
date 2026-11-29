@@ -1,0 +1,135 @@
+/**
+ * Cave events (W08; design: docs/EXPLORATION_REWORK.md §6): caves in every
+ * tier. Caves are about the dark: what lives there, what washed in, and
+ * what is worth the risk of going further in. Several options need the
+ * Lantern (W13) and show greyed until then.
+ *
+ * Shape and rules: data/events.js. What each effect does in the game:
+ * systems/sites.js. Searching a cave raises the Wake by WAKE.site (W06).
+ */
+
+const leave = (text) => ({ label: 'Leave it be', outcomes: [{ weight: 1, ...(text ? { text } : {}), effects: [] }] });
+
+export const CAVE_EVENTS = Object.freeze([
+  {
+    id: 'caveDarkMouth',
+    title: 'The dark mouth',
+    sites: ['cave'],
+    tiers: ['inner', 'mid'],
+    hint: 'A dark mouth in the rock.',
+    text: 'The cave goes back further than the daylight does. Loose rock and old bones are scattered across the floor of the mouth.',
+    options: [
+      { label: 'Search the mouth', outcomes: [{ weight: 1, text: 'Good stone, broken loose and easy to carry.', effects: [{ items: { stone: 3 } }] }] },
+      {
+        label: 'Feel your way in',
+        risk: 'You can’t see the floor.',
+        outcomes: [
+          { weight: 2, text: 'Far back, a dry ledge where someone stored things.', effects: [{ reward: 'materials' }] },
+          { weight: 1, text: 'The floor drops away under you. You climb out bruised, but not empty-handed.', effects: [{ damage: 4 }, { reward: 'materials' }] },
+        ],
+      },
+      {
+        label: 'Light the way in',
+        requires: { tool: 'lantern' },
+        outcomes: [{ weight: 1, text: 'By lamplight, the whole cave: the ledge, and the cache behind it.', effects: [{ reward: 'materials' }, { reward: 'cache' }] }],
+      },
+    ],
+  },
+  {
+    id: 'caveSleepingBoar',
+    title: 'The sleeping boar',
+    sites: ['cave'],
+    tiers: ['inner'],
+    hint: 'Fresh tracks lead inside.',
+    text: 'Just inside, a boar sleeps on a nest of leaves, snoring. Behind it, a pack someone dropped and never came back for.',
+    options: [
+      { label: 'Fight it for the pack', outcomes: [{ weight: 1, text: 'It is awake and on its feet before you are halfway there.', effects: [{ battle: { enemies: ['boar'] } }, { reward: 'satchel' }] }] },
+      {
+        label: 'Creep past it',
+        risk: 'If it wakes, it will be between you and the way out.',
+        outcomes: [
+          { weight: 2, text: 'It snores on while you lift the pack and back away.', effects: [{ reward: 'satchel' }] },
+          { weight: 1, text: 'A pebble skitters. One small eye opens.', effects: [{ wake: 2 }, { battle: { enemies: ['boar'] } }, { reward: 'satchel' }] },
+        ],
+      },
+      leave('You let it sleep.'),
+    ],
+  },
+  {
+    id: 'caveSpring',
+    title: 'The spring',
+    sites: ['cave'],
+    tiers: ['inner', 'mid'],
+    hint: 'Water running somewhere in the rock.',
+    text: 'A spring wells up in a stone basin at the back of the cave and runs off into the dark through a low tunnel.',
+    options: [
+      { label: 'Drink and rest', outcomes: [{ weight: 1, text: 'The water is cold enough to ache. You sit by it until you feel whole again.', effects: [{ heal: 8 }, { wake: 3 }] }] },
+      {
+        label: 'Follow the stream',
+        risk: 'The tunnel is low and wet.',
+        outcomes: [
+          { weight: 2, text: 'It comes out on a hillside far from where you went in, and you can see the land from there.', effects: [{ reveal: 6 }] },
+          { weight: 1, text: 'You get stuck, badly, before you get through.', effects: [{ damage: 4 }, { reveal: 6 }] },
+        ],
+      },
+      { label: 'Gather the cress by the basin', outcomes: [{ weight: 1, text: 'Peppery, and good for wounds.', effects: [{ items: { herbs: 3 } }] }] },
+    ],
+  },
+  {
+    id: 'caveBonePile',
+    title: 'The bone pile',
+    sites: ['cave'],
+    tiers: ['mid', 'deep'],
+    hint: 'Old bones at the cave mouth.',
+    text: 'Bones are heaped against the back wall, human and not. Some of them still wear armour. A lantern hangs from a spike above them, its glass cracked.',
+    options: [
+      {
+        label: 'Search the bones',
+        risk: 'Not all of them may be done.',
+        outcomes: [
+          { weight: 2, text: 'Under the heap, a small iron box.', effects: [{ reward: 'reliquary' }] },
+          { weight: 1, text: 'The heap shifts and stands up.', effects: [{ battle: { enemies: ['skeleton'] } }, { reward: 'reliquary' }] },
+        ],
+      },
+      { label: 'Take the armour that’s loose', outcomes: [{ weight: 1, text: 'Most of it has rusted through. Some of it hasn’t.', effects: [{ reward: 'satchel' }] }] },
+      leave('You let the dead keep their cave.'),
+    ],
+  },
+  {
+    id: 'caveCrystalVein',
+    title: 'The crystal vein',
+    sites: ['cave'],
+    tiers: ['mid', 'deep'],
+    hint: 'Something glitters in the rock.',
+    text: 'A vein of pale crystal runs through the cave wall, glittering even in the dim light. The ceiling over it is cracked.',
+    options: [
+      { label: 'Chip at the edges', outcomes: [{ weight: 1, text: 'Small pieces, but clean.', effects: [{ items: { stone: 4 } }] }] },
+      {
+        label: 'Dig into the vein',
+        risk: 'The ceiling doesn’t look like it wants you to.',
+        outcomes: [
+          { weight: 2, text: 'It comes out in great clean blocks.', effects: [{ wake: 4 }, { reward: 'materials' }, { reward: 'materials' }] },
+          { weight: 1, text: 'The ceiling comes down. You crawl out from under it with what you can carry.', effects: [{ wake: 4 }, { damage: 6 }, { reward: 'materials' }] },
+        ],
+      },
+      leave(),
+    ],
+  },
+  {
+    id: 'caveWolfDen',
+    title: 'The wolf den',
+    sites: ['cave'],
+    tiers: ['deep'],
+    hint: 'A low growl from the dark.',
+    text: 'The cave is a den. Two wolves watch you from the back, over the remains of a traveller and the traveller’s pack.',
+    options: [
+      { label: 'Fight them for it', outcomes: [{ weight: 1, text: 'They come at you together.', effects: [{ battle: { enemies: ['wolf', 'wolf'] } }, { reward: 'cache' }] }] },
+      {
+        label: 'Throw them food',
+        requires: { items: { food: 2 } },
+        outcomes: [{ weight: 1, text: 'They fight over it while you take the pack.', effects: [{ items: { food: -2 } }, { reward: 'cache' }] }],
+      },
+      leave('You back out slowly.'),
+    ],
+  },
+]);

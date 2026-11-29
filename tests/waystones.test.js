@@ -1,0 +1,235 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { asciiGame } from './helpers/asciiMap.js';
+import { hex, hexDistance, hexEquals } from '../src/world/hex.js';
+import { createWorld } from '../src/world/world.js';
+import { tierOf } from '../src/world/tiers.js';
+import { HOLD } from '../src/data/expeditionTuning.js';
+import { SIGHTING } from '../src/data/sighting.js';
+import { createTurnSystem, setOut } from '../src/core/game.js';
+import { createCombatReactions, fromBattleAction, battleFitProblem } from '../src/systems/battleFlow.js';
+import { createBattle, restoreBattle } from '../src/systems/battle.js';
+import { arrivalTurn, holdWaves, isAttuned, attunedOf, checkStartAt } from '../src/systems/waystones.js';
+import { serializeGame, restoreGame } from '../src/systems/persistence.js';
+import { describeEvents } from '../src/ui/clockText.js';
+
+const MAP = [
+  'S . . . . . . . . . . . . . . .',
+  '. . . . . . . . . . . . . . . .',
+  '. . . . . . . . . . . . . . . .',
+  '. . . . . . . . . . . . . . . .',
+  '. . . . . . . . . . . . . . . .',
+  '. . . . . . . . . . . . . . . .',
+  '. . . . . . . . . . . . . . . .',
+  '. . . . . . . . . . . . . . . .',
+  '. . . . . . . . . . . . . . . .',
+];
+const STONE = hex(8, 4);
+
+function setup({ wake = 0, health = 80 } = {}) {
+  const { game, world } = asciiGame(MAP);
+  world.setPoi(STONE, 'waystone', 1, 'Old waystone');
+  game.player.position = hex(7, 4);
+  game.memory.observe(game.player.position, 8);
+  game.player.maxHealth = health;
+  game.player.health = health;
+  game.expedition.wake = wake;
+  // A long first step: the start turn can't be a return.
+  game.clock.turn = 5;
+  return { game, world, turns: createTurnSystem({ reactions: createCombatReactions() }) };
+}
+
+/** Play the battle out with the first option each turn (a strike or a step). */
+function playOut(turns, game, limit = 40) {
+  const results = [];
+  for (let i = 0; i < limit && game.battle; i++) {
+    const opts = game.battle.options().filter((a) => a.type !== 'flee');
+    const a = opts.find((o) => o.type === 'strike') ?? opts.find((o) => o.type === 'card') ?? opts[0];
+    const r = turns.perform(game, fromBattleAction(a));
+    assert.equal(r.ok, true, r.reason);
+    results.push(r);
+  }
+  return results;
+}
+
+test('waystones are placed in every tier, on high ground, spaced apart, and sighted from afar', () => {
+  for (const seed of ['everwake', 'alder', 'brine', 'sim-9']) {
+    const w = createWorld(seed, 40);
+    const stones = w.pois.filter((p) => p.type === 'waystone');
+    for (const tier of ['inner', 'mid', 'deep']) {
+      const n = stones.filter((p) => tierOf(w, p) === tier).length;
+      assert.ok(n >= 1 && n <= HOLD.perTier[tier], `${seed} ${tier}: ${n}`);
+    }
+    for (const s of stones) {
+      assert.ok(['hills', 'rocky', 'grassland', 'forest', 'sand'].includes(w.tileAt(s).terrain), `${seed}: ${w.tileAt(s).terrain}`);
+      assert.ok(w.isWalkable(s));
+      assert.ok(hexDistance(s, w.sanctuary) >= HOLD.innerFrom);
+      for (const o of stones) if (o !== s) assert.ok(hexDistance(o, s) >= HOLD.spacing);
+    }
+  }
+  assert.deepEqual(SIGHTING.waystone, { range: 8, hills: 2 });
+});
+
+test('a hold has one wave in the Quiet and one more per band; waves are spread over its turns', () => {
+  const { game } = setup();
+  assert.equal(holdWaves(game), 1);
+  game.expedition.wake = 50;
+  assert.equal(holdWaves(game), 3);
+  game.expedition.wake = 120;
+  assert.equal(holdWaves(game), 5);
+  assert.deepEqual([0, 1, 2].map((k) => arrivalTurn(k, 3, 6)), [1, 3, 5]);
+  assert.deepEqual([0, 1, 2, 3, 4].map((k) => arrivalTurn(k, 5, 6)), [1, 2, 3, 4, 5]);
+});
+
+test('the battle rules of a hold: the reserve arrives on its turns, and living through the turns wins', () => {
+  const arena = { tileAt: () => ({ terrain: 'grassland' }) };
+  const player = { position: hex(0, 0), health: 200, maxHealth: 200, attack: 0, defense: 9, cards: { brace: 4 }, pack: {} };
+  const b = createBattle({
+    seedNumber: 3, arena, origin: hex(0, 0), player,
+    enemies: [{ id: 1, type: 'boar', position: hex(3, 0) }],
+    hold: { turns: 4, reserve: [{ id: 2, type: 'wolf', position: hex(-3, 0), arrive: 3 }] },
+  });
+  assert.deepEqual(b.hold(), { turns: 4, left: 4, waiting: 1, next: 3 });
+  const play = () => b.act(b.options().find((a) => a.type === 'card') ?? b.options()[0]);
+  let r = play();
+  assert.equal(r.outcome, null);
+  assert.equal(b.enemies().length, 1, 'turn 2: still one');
+  r = play();
+  assert.ok(r.events.some((e) => e.type === 'battleArrived' && e.enemies[0].enemy === 'wolf'), 'the wolf arrives on turn 3');
+  assert.equal(b.hold().waiting, 0);
+  assert.equal(hexDistance(b.enemies().find((e) => e.id === 2).position, hex(0, 0)), 3, 'on the rim');
+  // Round trip mid-hold.
+  const back = restoreBattle(JSON.parse(JSON.stringify(b.serialize())), 3);
+  assert.equal(back.ok, true, back.error);
+  assert.deepEqual(back.battle.hold(), b.hold());
+  play();
+  r = play();
+  assert.equal(r.outcome, 'won');
+  assert.ok(r.events.some((e) => e.type === 'battleHeld' && e.turns === 4));
+});
+
+test('a hold with nobody standing brings the next group at once', () => {
+  const arena = { tileAt: () => ({ terrain: 'grassland' }) };
+  const b = createBattle({
+    seedNumber: 3, arena, origin: hex(0, 0),
+    player: { position: hex(0, 0), health: 50, maxHealth: 50, attack: 30, defense: 0, cards: {}, pack: {} },
+    enemies: [{ id: 1, type: 'boar', position: hex(1, 0) }],
+    hold: { turns: 6, reserve: [{ id: 2, type: 'wolf', position: hex(-3, 0), arrive: 5 }] },
+  });
+  const r = b.act({ type: 'strike', target: 1 });
+  assert.equal(r.outcome, null, 'not won while someone is still to come');
+  assert.ok(r.events.some((e) => e.type === 'battleArrived'), 'the wolf comes now, not on turn 5');
+  const r2 = b.act({ type: 'step', to: hex(-1, 0) });
+  assert.equal(r2.ok, true);
+});
+
+test('activating a waystone attunes it and starts a hold on the stone; living through it carries you home with everything', () => {
+  const { game, turns } = setup();
+  game.player.inventory.items.stone = 7;
+  const wake = game.expedition.wake;
+  const r = turns.perform(game, { type: 'interact', at: STONE });
+  assert.equal(r.ok, true, r.reason);
+  assert.deepEqual(r.events.map((e) => e.type).slice(0, 4), ['interacted', 'attuned', 'holdStarted', 'battleStarted']);
+  assert.ok(isAttuned(game, STONE));
+  assert.deepEqual(attunedOf(game), [STONE]);
+  assert.ok(hexEquals(game.player.position, STONE), 'the hold is fought on the stone');
+  assert.ok(game.battle?.hold(), 'a hold');
+  assert.equal(game.expedition.wake, wake, 'activating adds no Wake of its own');
+  assert.match(describeEvents(r.events), /attuned: you can set out from it · The stone wakes under your hand · hold it for 6 turns against 1 wave/);
+
+  const results = playOut(turns, game);
+  const last = results.at(-1).events;
+  assert.ok(last.some((e) => e.type === 'waystoneOpened'));
+  assert.ok(last.some((e) => e.type === 'returned' && e.via === 'waystone'));
+  assert.equal(game.battle, null);
+  assert.equal(game.expedition.status, 'ended');
+  assert.equal(game.progress.history.at(-1).outcome, 'returned');
+  assert.ok(hexEquals(game.player.position, game.world.sanctuary));
+  assert.equal(game.player.inventory.items.stone, 7, 'the pack is kept');
+  assert.equal(game.enemies.list.filter((e) => e.transient && e.health > 0).length, 0, 'the hold\'s enemies are gone');
+  assert.match(describeEvents(last), /The waystone carries you home/);
+});
+
+test('a waystone is never spent, and activating it again keeps it attuned once', () => {
+  const { game, turns } = setup();
+  turns.perform(game, { type: 'interact', at: STONE });
+  playOut(turns, game);
+  assert.equal(setOut(game).ok, true);
+  game.player.position = hex(7, 4);
+  game.player.health = 80;
+  game.player.maxHealth = 80;
+  const r = turns.perform(game, { type: 'interact', at: STONE });
+  assert.equal(r.ok, true, r.reason);
+  assert.ok(!r.events.some((e) => e.type === 'attuned'));
+  assert.deepEqual(attunedOf(game), [STONE]);
+});
+
+test('later bands bring more waves, waiting on the map until they arrive; fleeing sends them away', () => {
+  const { game, turns } = setup({ wake: 50 });
+  const r = turns.perform(game, { type: 'interact', at: STONE });
+  assert.equal(r.ok, true, r.reason);
+  const started = r.events.find((e) => e.type === 'holdStarted');
+  assert.equal(started.waves, 3);
+  assert.equal(started.enemies.length, 3);
+  const waiting = game.battle.reserve();
+  assert.equal(waiting.length, 2);
+  for (const e of waiting) assert.ok(game.enemies.list.find((x) => x.id === e.id && x.health > 0), 'waiting on the map');
+  // A save mid-hold restores and fits the game (the reserve is on the map).
+  const back = restoreBattle(JSON.parse(JSON.stringify(game.battle.serialize())), game.world.seedNumber >>> 0);
+  assert.equal(back.ok, true, back.error);
+  assert.deepEqual(back.battle.hold(), game.battle.hold());
+  assert.equal(battleFitProblem(back.battle, game), null);
+  // Walk to the rim and flee.
+  for (let i = 0; i < 10 && game.battle && !game.battle.options().some((a) => a.type === 'flee'); i++) {
+    const step = game.battle.options().filter((a) => a.type === 'step').sort((a, b) => hexDistance(b.to, STONE) - hexDistance(a.to, STONE))[0];
+    turns.perform(game, fromBattleAction(step ?? game.battle.options()[0]));
+  }
+  const stillWaiting = game.battle ? game.battle.reserve() : [];
+  if (game.battle) {
+    const fled = turns.perform(game, { type: 'battleBasic', kind: 'flee' });
+    assert.equal(fled.ok, true, fled.reason);
+  }
+  assert.equal(game.battle, null);
+  assert.equal(game.expedition.status, 'active', 'fleeing does not extract');
+  for (const e of stillWaiting) assert.ok(game.enemies.list.find((x) => x.id === e.id).health <= 0, 'those still waiting never came');
+});
+
+test('an attuned waystone survives a defeat, and an expedition can set out from it at Wake 10', () => {
+  const { game, turns } = setup();
+  turns.perform(game, { type: 'interact', at: STONE });
+  playOut(turns, game);
+  assert.deepEqual(checkStartAt(game, hex(3, 3)), { ok: false, reason: 'notWaystone' });
+  const r = setOut(game, { from: STONE });
+  assert.equal(r.ok, true, r.reason);
+  assert.ok(hexEquals(game.player.position, STONE));
+  assert.equal(game.expedition.wake, HOLD.setOutWake);
+  assert.match(describeEvents(r.events), /^Expedition 2 sets out from Old waystone · Wake 10/);
+  // A defeat keeps it attuned.
+  game.player.health = 1;
+  game.expedition.status = 'ended';
+  game.progress.history.push({ ...game.progress.history.at(-1), outcome: 'defeated' });
+  assert.ok(isAttuned(game, STONE));
+});
+
+test('a waystone not yet attuned can\'t be set out from', () => {
+  const { game, turns } = setup();
+  turns.perform(game, { type: 'interact', at: STONE });
+  playOut(turns, game);
+  game.progress.attuned = [];
+  assert.deepEqual(setOut(game, { from: STONE }), { ok: false, reason: 'notAttuned' });
+});
+
+test('saves keep attuned waystones, and refuse one that names no waystone', async () => {
+  const { createGame } = await import('../src/core/game.js');
+  const w = createWorld('everwake', 40);
+  const game = createGame(w);
+  const stone = w.pois.find((p) => p.type === 'waystone');
+  game.progress.attuned = [{ q: stone.q, r: stone.r }];
+  const data = JSON.parse(JSON.stringify(serializeGame(game)));
+  const back = restoreGame(data, { radius: 40 });
+  assert.equal(back.ok, true, back.error);
+  assert.deepEqual(back.game.progress.attuned, [{ q: stone.q, r: stone.r }]);
+  const bad = JSON.parse(JSON.stringify(data));
+  bad.progress.attuned = [{ q: w.sanctuary.q, r: w.sanctuary.r }];
+  assert.match(restoreGame(bad, { radius: 40 }).error, /no waystone/);
+});

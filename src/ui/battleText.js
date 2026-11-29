@@ -27,6 +27,8 @@ const The = (type) => `The ${nameOf(type)}`;
 const cardName = (id) => battleCardDef(id)?.name ?? 'Strike';
 
 /** The direction index from `a` to its neighbour `b`, or -1. */
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+const a = (type) => { const n = nameOf(type); return `${/^[aeiou]/i.test(n) ? 'an' : 'a'} ${n}`; };
 const directionTo = (a, b) => DIRECTIONS.findIndex((d) => hexEquals(hexAdd(a, d), b));
 
 // ---------------------------------------------------------------- events
@@ -63,6 +65,13 @@ export function describeBattleEvent(e) {
       return e.blocked ? `${The(e.enemy)} is blocked` : `${The(e.enemy)} closes in`;
     case 'battleEnemyDefend': return `${The(e.enemy)} guards (+${e.block})`;
     case 'battleFled': return e.card ? `${cardName(e.card)}: you slip away` : '';
+    // W09: a waystone's hold.
+    case 'battleArrived': {
+      const names = e.enemies.map((x) => `${a(x.enemy)}`);
+      const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+      return `${cap(list)} ${e.enemies.length > 1 ? 'arrive' : 'arrives'}${e.waiting ? ` · ${e.waiting} more to come` : ''}`;
+    }
+    case 'battleHeld': return `You hold the stone for ${e.turns} turns`;
     case 'battleTurn': case 'battleWon': case 'battleDefeated':
       return ''; // the panel shows the new hand; battleEnded says how it went
     case 'battleEnded': {
@@ -106,10 +115,17 @@ export function enemyNames(enemies) {
   return out;
 }
 
-/** "Turn 2 · Health 18/24 · Block 3 · Deck 4 · Discard 2". */
+/**
+ * "Turn 2 · Health 18/24 · Block 3 · Deck 4 · Discard 2"; in a waystone's
+ * hold (W09) "Hold the stone: turn 2 of 6 · 2 more to come · Health 18/24 · …".
+ */
 export function describeBattleStatus(battle) {
   const p = battle.player();
-  return `Turn ${battle.turn()} · Health ${p.health}/${p.maxHealth}${p.block ? ` · Block ${p.block}` : ''} · Deck ${battle.drawCount()} · Discard ${battle.discardCount()}`;
+  const hold = battle.hold?.() ?? null;
+  const turn = hold
+    ? `Hold the stone: turn ${Math.min(battle.turn(), hold.turns)} of ${hold.turns}${hold.waiting ? ` · ${hold.waiting} more to come` : ''}`
+    : `Turn ${battle.turn()}`;
+  return `${turn} · Health ${p.health}/${p.maxHealth}${p.block ? ` · Block ${p.block}` : ''} · Deck ${battle.drawCount()} · Discard ${battle.discardCount()}`;
 }
 
 /** The damage `e`'s shown intent would deal if you take no block (cover where you stand counts). */

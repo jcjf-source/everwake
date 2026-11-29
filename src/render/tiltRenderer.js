@@ -1,0 +1,691 @@
+/**
+ * Draws the main map in the tilted view (prototype, `?view=tilt`; the
+ * projection is in tiltView.js). Takes the same frame as drawGrid
+ * (gridRenderer.js), plus `weather` ('storm' or null). Reads state only.
+ *
+ * The view is four stacked canvases, so the parts that move can be redrawn
+ * on their own (`drawTiltAmbient`, about 30 times a second) while the rest
+ * is only redrawn when something changes, as before:
+ *  1. Water (moves): one continuous surface below the land, each water hex
+ *     coloured by depth (shallow by the shore, deep in open water), drawn
+ *     small and scaled up so the colours blend, with drifting ripples,
+ *     glints and foam lapping at every shore.
+ *  2. Ground: the background, with a hole where the water is, and the land
+ *     and unknown ground as slabs, row by row from the far edge: the sides
+ *     facing the camera, then the tops, grass and pebbles.
+ *  3. Standing things (move): trees, which sway, and rocks and peaks, back
+ *     to front, so nearer ones cover farther ones.
+ *  4. Overlays (the main canvas, which takes input): the sanctuary,
+ *     resource nodes, sites, fog banks, routes, enemies, the player, from
+ *     the existing art modules. They take this view like a flat one
+ *     (gridView.js hands positions to the tilted projection), so they are
+ *     drawn upright.
+ *
+ * Within a row everything of one colour is one fill, so a frame costs a few
+ * fills per row. Unknown hexes are all drawn as the same low, dark slab, so
+ * the fog still hides the terrain (as in the flat view, where they are not
+ * drawn at all). Colours come from terrainStyle.js, as in the Map dialog.
+ */
+import { drawAnomalies } from './anomalyArt.js';
+import { drawLeads } from './leadArt.js';
+import { hexEquals, hexToPixel } from '../world/hex.js';
+import { hexToScreen } from './gridView.js';
+import { BASE_HEX_SIZE } from './camera.js';
+import { TERRAIN_COLORS, SHADES, tilePaletteIndex } from './terrainStyle.js';
+import { drawSanctuary } from './terrainArt.js';
+import { drawRoute, drawNoWayMarker, drawPlayer } from './entityArt.js';
+import { FOG, canSee } from '../world/mapMemory.js';
+import { drawFogEdge } from './fogArt.js';
+import { drawResourceNodes, drawGatherTargets, NODE_MIN_SIZE } from './resourceArt.js';
+import { drawPois, drawSightedPois, drawInteractTargets, POI_MIN_SIZE } from './poiArt.js';
+import { drawEnemies } from './enemyArt.js';
+import { hashCoords } from '../core/hash.js';
+import { project, hexPolygon, worldCorner, isWaterTerrain } from './tiltView.js';
+
+/** Neighbour offsets in the order of the edge normals 0°, 60°, … 300° (edge i joins corners i and i+1). */
+const EDGE_NEIGHBOURS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+/** Darkening of each side face by the direction it faces (light from the upper left). */
+const FACE_SHADE = { 0: 0.5, 1: 0.6, 2: 0.44, 3: 0.68 };
+
+const BG = [14, 20, 22];
+const STORM_TINT = [26, 36, 48];
+const UNKNOWN_TOP = [36, 42, 54];
+const WATER_CALM = [[74, 132, 128], [58, 112, 120], [42, 88, 104], [30, 64, 82]];
+const WATER_STORM = [[70, 104, 108], [56, 90, 100], [42, 74, 88], [30, 56, 72]];
+const REMEMBERED_MIX = 0.58; // as the flat view's REMEMBERED_VEIL
+/** Below this on-screen hex size, trees, rocks and grass are left out. */
+const PROP_MIN_SIZE = 10;
+const FULL_PROP_SIZE = 18;
+/** Below this size, or with more trees than this on screen, trees hold still (too small to see sway). */
+const SWAY_MIN_SIZE = 14;
+const SWAY_MAX_TREES = 1800;
+/** Water colours are drawn at this fraction of full resolution, then scaled up to blend. */
+const WATER_BLEND = 1 / 16;
+/** Frames per second for the water and trees when calm (a storm uses weatherArt's WEATHER_FPS). */
+export const AMBIENT_FPS = 20;
+
+const rgb = ([r, g, b]) => `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const scale = (a, k) => [Math.min(255, a[0] * k), Math.min(255, a[1] * k), Math.min(255, a[2] * k)];
+
+/** A tile's top colour: its flat-view colour, a little brighter as a lit surface. */
+function tileColour(tile) {
+  const shade = SHADES[tilePaletteIndex(tile) % SHADES.length];
+  return scale(TERRAIN_COLORS[tile.terrain], shade * 1.14);
+}
+
+/** Paths gathered by fill colour, filled together. */
+class Batch {
+  constructor() { this.paths = new Map(); }
+  get(colour) {
+    let p = this.paths.get(colour);
+    if (!p) { p = new Path2D(); this.paths.set(colour, p); }
+    return p;
+  }
+  fill(ctx) {
+    for (const [colour, p] of this.paths) { ctx.fillStyle = colour; ctx.fill(p); }
+    this.paths.clear();
+  }
+}
+
+function addPoly(path, pts) {
+  path.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) path.lineTo(pts[i].x, pts[i].y);
+  path.closePath();
+}
+
+/**
+ * Creates the water, ground and standing-things canvases under `top` (the
+ * main canvas, which keeps the overlays and takes input). They take the
+ * main canvas's class for sizing and let pointer events through.
+ * @param {HTMLCanvasElement} top
+ */
+export function createTiltLayers(top) {
+  const make = (name) => {
+    const c = document.createElement('canvas');
+    c.className = `${top.className} tilt-layer tilt-${name}`;
+    c.removeAttribute('id');
+    c.setAttribute('aria-hidden', 'true');
+    top.before(c);
+    return c;
+  };
+  const water = make('water');
+  const ground = make('ground');
+  const props = make('props');
+  return { water, ground, props, blend: document.createElement('canvas') };
+}
+
+/** Matches a layer canvas to the main canvas's pixel size and returns its context in CSS pixels. */
+function layerContext(layer, pxW, pxH, dpr) {
+  if (layer.width !== pxW || layer.height !== pxH) { layer.width = pxW; layer.height = pxH; }
+  const c = layer.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return c;
+}
+
+/**
+ * Draws a frame: ground and overlays now, water and standing things through
+ * `drawTiltAmbient` at time `t`. Returns the scene `drawTiltAmbient` redraws
+ * from between frames.
+ * @param {CanvasRenderingContext2D} ctx the main (overlay) canvas, in CSS pixels
+ * @param {object} frame as drawGrid's, with `view` a TiltView and optional `weather`
+ * @param {ReturnType<typeof createTiltLayers>} layers
+ * @param {number} t seconds, for the moving parts
+ * @param {boolean} motion false to hold everything still (reduced motion)
+ */
+export function drawTiltGrid(ctx, frame, layers, t = 0, motion = true) {
+  const { width, height, view, cells, tileAt, sanctuary, ui } = frame;
+  const { size } = view;
+  const fog = frame.fog ?? null;
+  const storm = frame.weather === 'storm';
+  const tone = storm ? (c) => mix(c, STORM_TINT, 0.36) : (c) => c;
+  const stateAt = fog ? fog.stateAt : () => FOG.VISIBLE;
+  const dpr = ctx.canvas.width / width;
+  const pxW = ctx.canvas.width;
+  const pxH = ctx.canvas.height;
+
+  const known = [];
+  const water = [];
+  const slabs = [];
+  for (const h of cells) {
+    const st = stateAt(h);
+    if (st === FOG.UNKNOWN) { slabs.push(h); continue; }
+    known.push(h);
+    if (isWaterTerrain(tileAt(h).terrain)) water.push(h);
+    else slabs.push(h);
+  }
+  const has = frame.has ?? (() => true);
+  const isKnownWater = (h) => has(h) && stateAt(h) !== FOG.UNKNOWN && isWaterTerrain(tileAt(h).terrain);
+
+  const scene = {
+    width, height, pxW, pxH, dpr, view, storm, tone,
+    waterScene: prepareWater(frame, layers, { water, known, isKnownWater, stateAt, storm, has }),
+    propRows: [],
+    trees: 0,
+  };
+
+  // Ground: background with a hole for the water, then the slabs.
+  const g = layerContext(layers.ground, pxW, pxH, dpr);
+  g.clearRect(0, 0, width, height);
+  const bg = g.createLinearGradient(0, 0, 0, height);
+  bg.addColorStop(0, storm ? '#10161c' : '#18221f');
+  bg.addColorStop(1, '#0b1011');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, width, height);
+  if (scene.waterScene) {
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = '#000';
+    g.fill(scene.waterScene.region);
+    g.globalCompositeOperation = 'source-over';
+  }
+  drawSlabs(g, frame, scene, { slabs, stateAt, tone, storm });
+  scene.sway = motion && size >= SWAY_MIN_SIZE && scene.trees <= SWAY_MAX_TREES;
+  scene.motion = motion;
+
+  drawTiltAmbient(layers, scene, t);
+
+  // Overlays that stand up off the map.
+  ctx.clearRect(0, 0, width, height);
+  const showSanctuary = sanctuary && (!fog || canSee(fog, { at: sanctuary, kind: 'landmark' }));
+  if (showSanctuary && isOnScreen(view, sanctuary, width, height)) drawSanctuary(ctx, view, sanctuary);
+  if (frame.nodeAt && size >= NODE_MIN_SIZE) {
+    drawResourceNodes(ctx, view, known.map(frame.nodeAt).filter(Boolean));
+  }
+  // W11: anomaly ground the player knows, and the shimmer of fields not yet understood.
+  if (frame.anomalies) drawAnomalies(ctx, view, frame.anomalies);
+  if (frame.poiAt && size >= POI_MIN_SIZE) {
+    drawPois(ctx, view, known.map(frame.poiAt).filter(Boolean));
+  }
+  if (fog) drawFogEdge(ctx, view, cells, fog.stateAt);
+  if (frame.sighted?.length && size >= POI_MIN_SIZE) {
+    drawSightedPois(ctx, view, frame.sighted.filter((p) => isOnScreen(view, p.at, width, height)));
+  }
+  // W12: open leads' search circles, revealed lead sites and your remains.
+  if (frame.leads) drawLeads(ctx, view, frame.leads);
+
+  if (frame.stepRim?.length && size >= 8) {
+    const rim = new Path2D();
+    for (const h of frame.stepRim) addPoly(rim, hexPolygon(view, h, view.heightAt(h), 0.84));
+    ctx.lineWidth = Math.max(1, size * 0.05);
+    ctx.strokeStyle = 'rgba(228,220,198,0.34)';
+    ctx.stroke(rim);
+  }
+  if (frame.gatherable) drawGatherTargets(ctx, view, frame.gatherable);
+  if (frame.usable) drawInteractTargets(ctx, view, frame.usable);
+
+  if (ui.hovered && !(ui.selected && hexEquals(ui.hovered, ui.selected))) {
+    outlineTop(ctx, view, ui.hovered, 'rgba(228,220,198,0.12)', 'rgba(228,220,198,0.5)', Math.max(1, size * 0.05));
+  }
+  if (ui.selected) {
+    outlineTop(ctx, view, ui.selected, 'rgba(194,163,90,0.24)', 'rgba(214,183,110,0.95)', Math.max(1.5, size * 0.09));
+  }
+  if (frame.player && isOnScreen(view, frame.player, width, height)) {
+    outlineTop(ctx, view, frame.player, 'rgba(236,214,160,0.16)', 'rgba(236,214,160,0.6)', Math.max(1, size * 0.06));
+  }
+
+  if (frame.route && frame.player) drawRoute(ctx, view, frame.player, frame.route.path, frame.route.mode);
+  if (frame.noWay) drawNoWayMarker(ctx, view, frame.noWay);
+  if (frame.enemies) drawEnemies(ctx, view, frame.enemies.filter((e) => isOnScreen(view, e.position, width, height)));
+  if (frame.player && isOnScreen(view, frame.player, width, height)) drawPlayer(ctx, view, frame.player);
+
+  if (ui.showCoords && size >= 15) {
+    ctx.font = `${Math.min(14, size * 0.36)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(10,14,12,0.75)';
+    ctx.fillStyle = 'rgba(236,230,212,0.9)';
+    for (const h of cells) {
+      const c = hexToScreen(view, h);
+      ctx.strokeText(`${h.q},${h.r}`, c.x, c.y);
+      ctx.fillText(`${h.q},${h.r}`, c.x, c.y);
+    }
+  }
+
+  const vignette = ctx.createRadialGradient(
+    width / 2, height * 0.55, Math.min(width, height) * 0.4,
+    width / 2, height * 0.55, Math.max(width, height) * 0.85,
+  );
+  vignette.addColorStop(0, 'rgba(0,0,0,0)');
+  vignette.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, width, height);
+  return scene;
+}
+
+/**
+ * Redraws the moving layers (water, and standing things when trees sway)
+ * for time `t`, from the scene the last full frame left. Cheap enough to
+ * run about 30 times a second.
+ */
+export function drawTiltAmbient(layers, scene, t) {
+  const time = scene.motion ? t : 0;
+  const w = layerContext(layers.water, scene.pxW, scene.pxH, scene.dpr);
+  w.clearRect(0, 0, scene.width, scene.height);
+  if (scene.waterScene) drawWater(w, scene, time);
+  if (scene.sway || !scene.propsDrawn) {
+    const p = layerContext(layers.props, scene.pxW, scene.pxH, scene.dpr);
+    p.clearRect(0, 0, scene.width, scene.height);
+    drawProps(p, scene, time);
+    scene.propsDrawn = true;
+  }
+}
+
+/** Whether the scene has anything that moves. */
+export function tiltSceneMoves(scene) {
+  return Boolean(scene && scene.motion && (scene.waterScene || scene.sway));
+}
+
+function outlineTop(ctx, view, h, fill, stroke, lineWidth) {
+  const p = new Path2D();
+  addPoly(p, hexPolygon(view, h, view.heightAt(h), 0.92));
+  ctx.fillStyle = fill;
+  ctx.fill(p);
+  ctx.lineWidth = lineWidth;
+  ctx.strokeStyle = stroke;
+  ctx.stroke(p);
+}
+
+/** Depth level 0 (shallows by the shore) … 3 (open deep water). */
+function depthLevel(h, terrain, isKnownWater, has, terrainAt) {
+  // Deep water beside shallows is a step lighter than open deep water.
+  let shore = false;
+  let shallow = false;
+  for (const [dq, dr] of EDGE_NEIGHBOURS) {
+    const n = { q: h.q + dq, r: h.r + dr };
+    if (!has(n)) continue;
+    if (!isKnownWater(n)) shore = true;
+    else if (terrain === 'deepWater' && terrainAt(n) === 'shallowWater') shallow = true;
+  }
+  if (terrain === 'shallowWater') return shore ? 0 : 1;
+  return shore || shallow ? 2 : 3;
+}
+
+/**
+ * Everything about the water that does not change between ambient frames:
+ * its outline, the blended depth colours, and where ripples, glints and
+ * foam go. Null with no water in view.
+ */
+function prepareWater(frame, layers, { water, known, isKnownWater, stateAt, storm, has }) {
+  const { view, width, height, tileAt } = frame;
+  const shores = known.filter((h) => !isKnownWater(h)
+    && EDGE_NEIGHBOURS.some(([dq, dr]) => isKnownWater({ q: h.q + dq, r: h.r + dr })));
+  if (water.length === 0) return null;
+  const palette = storm ? WATER_STORM : WATER_CALM;
+  const terrainAt = (h) => tileAt(h).terrain;
+
+  // The outline: water hexes, a little oversize so they reach under the land's inset edges.
+  const region = new Path2D();
+  const byColour = new Batch();
+  const colourOf = (h, level) => {
+    const c = palette[level];
+    return rgb(stateAt(h) === FOG.REMEMBERED ? mix(c, BG, 0.45) : c);
+  };
+  const levels = [];
+  for (const h of water) {
+    const poly = hexPolygon(view, h, 0, 1.04);
+    addPoly(region, poly);
+    const level = depthLevel(h, terrainAt(h), isKnownWater, has, terrainAt);
+    levels.push(level);
+    addPoly(byColour.get(colourOf(h, level)), poly);
+  }
+  // Shore land is coloured as shallows in the blend, so the water lightens towards every bank.
+  for (const h of shores) addPoly(byColour.get(colourOf(h, 0)), hexPolygon(view, h, 0, 1.04));
+
+  const lw = Math.max(1, Math.ceil(width * WATER_BLEND));
+  const lh = Math.max(1, Math.ceil(height * WATER_BLEND));
+  const blend = layers.blend;
+  if (blend.width !== lw || blend.height !== lh) { blend.width = lw; blend.height = lh; }
+  const lc = blend.getContext('2d');
+  lc.setTransform(1, 0, 0, 1, 0, 0);
+  lc.fillStyle = rgb(palette[1]);
+  lc.fillRect(0, 0, lw, lh);
+  lc.setTransform(WATER_BLEND, 0, 0, WATER_BLEND, 0, 0);
+  byColour.fill(lc);
+
+  // Ripples and glints: fixed spots per hex, animated in drawWater.
+  const ripples = [];
+  const glints = [];
+  if (view.size >= 14) {
+    const n = storm ? 3 : 2;
+    water.forEach((h, i) => {
+      const p = hexToPixel(h, BASE_HEX_SIZE);
+      const dim = stateAt(h) === FOG.REMEMBERED ? 0.45 : 1;
+      for (let j = 0; j < n; j++) {
+        ripples.push({
+          x: p.x + (hashCoords(h.q, h.r, 60 + j) - 0.5) * BASE_HEX_SIZE * 1.1,
+          y: p.y + (hashCoords(h.q, h.r, 70 + j) - 0.5) * BASE_HEX_SIZE * 0.9,
+          w: 0.22 + 0.16 * hashCoords(h.q, h.r, 80 + j),
+          phase: hashCoords(h.q, h.r, 90 + j) * Math.PI * 2,
+          dim,
+        });
+      }
+      if (levels[i] >= 1 && dim === 1 && hashCoords(h.q, h.r, 95) > 0.35) {
+        glints.push({
+          x: p.x + (hashCoords(h.q, h.r, 96) - 0.5) * BASE_HEX_SIZE,
+          y: p.y + (hashCoords(h.q, h.r, 97) - 0.5) * BASE_HEX_SIZE * 0.8,
+          phase: hashCoords(h.q, h.r, 98) * Math.PI * 2,
+          speed: 0.7 + 0.6 * hashCoords(h.q, h.r, 99),
+        });
+      }
+    });
+  }
+
+  // Foam: every shore edge, in four groups that lap out of step with each other.
+  const foam = [];
+  for (const h of shores) {
+    const dim = stateAt(h) === FOG.REMEMBERED;
+    for (let i = 0; i < 6; i++) {
+      const [dq, dr] = EDGE_NEIGHBOURS[i];
+      if (!isKnownWater({ q: h.q + dq, r: h.r + dr })) continue;
+      foam.push({ h, i, group: Math.floor(hashCoords(h.q * 7 + i, h.r, 140) * 4), dim });
+    }
+  }
+  return { region, ripples, glints, foam, palette, blend, lw, lh };
+}
+
+
+function drawWater(ctx, scene, t) {
+  const { view, height, storm, waterScene: ws } = scene;
+  const { size } = view;
+  ctx.save();
+  ctx.clip(ws.region);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(ws.blend, 0, 0, ws.lw, ws.lh, 0, 0, ws.lw / WATER_BLEND, ws.lh / WATER_BLEND);
+
+  // The sky, reflected more strongly towards the far edge.
+  const sky = ctx.createLinearGradient(0, 0, 0, height * 0.6);
+  sky.addColorStop(0, storm ? 'rgba(150,168,184,0.18)' : 'rgba(178,208,212,0.16)');
+  sky.addColorStop(1, 'rgba(178,208,212,0)');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, scene.width, height);
+
+  // Ripples drift back and forth and fade in and out, each on its own beat.
+  if (ws.ripples.length) {
+    const alphas = storm ? [0.12, 0.26, 0.42] : [0.1, 0.22, 0.36];
+    const paths = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+    const drift = BASE_HEX_SIZE * (storm ? 0.22 : 0.12);
+    const speed = storm ? 1.6 : 0.8;
+    for (const r of ws.ripples) {
+      const k = 0.5 + 0.5 * Math.sin(t * speed + r.phase);
+      const bucket = Math.min(2, Math.floor(k * 3)) + (r.dim < 1 ? 3 : 0);
+      const a = project(view, r.x + Math.sin(t * 0.4 * speed + r.phase * 1.3) * drift, r.y, 0);
+      const w = r.w * size * a.s * (storm ? 1.25 : 1);
+      const p = paths[bucket];
+      p.moveTo(a.x - w, a.y);
+      p.quadraticCurveTo(a.x, a.y - w * (storm ? 0.32 : 0.18), a.x + w, a.y);
+    }
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(1, size * 0.035);
+    paths.forEach((p, i) => {
+      ctx.strokeStyle = `rgba(214,236,232,${alphas[i % 3] * (i >= 3 ? 0.45 : 1)})`;
+      ctx.stroke(p);
+    });
+  }
+
+  // Glints: brief flashes of light on open water (none under storm clouds).
+  if (!storm && ws.glints.length) {
+    const levels = [new Path2D(), new Path2D(), new Path2D()];
+    for (const g of ws.glints) {
+      const k = Math.max(0, Math.sin(t * g.speed + g.phase)) ** 10;
+      if (k < 0.08) continue;
+      const a = project(view, g.x, g.y, 0);
+      const rx = size * a.s * (0.05 + 0.07 * k);
+      const p = levels[Math.min(2, Math.floor(k * 3))];
+      p.moveTo(a.x + rx, a.y);
+      p.ellipse(a.x, a.y, rx, rx * 0.28, 0, 0, Math.PI * 2);
+    }
+    levels.forEach((p, i) => {
+      ctx.fillStyle = `rgba(246,250,238,${0.3 + 0.3 * i})`;
+      ctx.fill(p);
+    });
+  }
+  ctx.restore();
+
+  // Foam: a bright line at the water's edge, and bands that lap outwards and fade.
+  ctx.lineCap = 'round';
+  const edgeLine = (path, f, sc) => {
+    const c1 = worldCorner(f.h, f.i, sc);
+    const c2 = worldCorner(f.h, f.i + 1, sc);
+    const a = project(view, c1.x, c1.y, 0);
+    const b = project(view, c2.x, c2.y, 0);
+    path.moveTo(a.x, a.y);
+    path.lineTo(b.x, b.y);
+  };
+  for (let group = 0; group < 4; group++) {
+    const k = 0.5 + 0.5 * Math.sin(t * (storm ? 1.7 : 1.05) + group * (Math.PI / 2));
+    const sc = storm ? 1.05 + 0.13 * k : 1.03 + 0.08 * k;
+    const band = new Path2D();
+    for (const f of ws.foam) if (f.group === group && !f.dim) edgeLine(band, f, sc);
+    ctx.lineWidth = Math.max(1, size * (0.08 + 0.1 * k) * (storm ? 1.4 : 1));
+    ctx.strokeStyle = `rgba(234,244,240,${(storm ? 0.14 : 0.08) + (storm ? 0.22 : 0.16) * (1 - k)})`;
+    ctx.stroke(band);
+  }
+  const line = new Path2D();
+  const faint = new Path2D();
+  for (const f of ws.foam) edgeLine(f.dim ? faint : line, f, 1.02);
+  ctx.lineWidth = Math.max(1, size * (storm ? 0.08 : 0.06));
+  ctx.strokeStyle = 'rgba(242,248,246,0.75)';
+  ctx.stroke(line);
+  ctx.strokeStyle = 'rgba(242,248,246,0.3)';
+  ctx.stroke(faint);
+}
+
+function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm }) {
+  const { view, tileAt } = frame;
+  const { size } = view;
+  // Rows back to front; within a row from the edges in (see tiltView.drawOrderKey).
+  const rows = new Map();
+  for (const h of slabs) {
+    const p = hexToPixel(h, BASE_HEX_SIZE);
+    const sx = project(view, p.x, p.y, 0).x;
+    const entry = { h, p, off: Math.abs(sx - view.cx), left: sx < view.cx };
+    if (!rows.has(h.r)) rows.set(h.r, []);
+    rows.get(h.r).push(entry);
+  }
+  const order = [...rows.keys()].sort((a, b) => a - b);
+  const faces = new Batch();
+  const tops = new Batch();
+  const details = new Batch();
+  const outline = size >= 10;
+
+  for (const r of order) {
+    const row = rows.get(r).sort((a, b) => b.off - a.off);
+    const edges = new Path2D();
+    const standing = [];
+    for (const { h, left } of row) {
+      const st = stateAt(h);
+      const unknown = st === FOG.UNKNOWN;
+      const tile = unknown ? null : tileAt(h);
+      const z = view.heightAt(h);
+      let top = unknown ? UNKNOWN_TOP : tone(tileColour(tile));
+      if (st === FOG.REMEMBERED) top = mix(top, BG, REMEMBERED_MIX);
+      const inset = unknown ? 0.92 : 0.965;
+      const topPoly = hexPolygon(view, h, z, inset);
+      const basePoly = hexPolygon(view, h, 0, inset);
+      // Faces towards the camera: down-right and down-left always, and the side facing the centre.
+      for (const i of [left ? 0 : 3, 1, 2]) {
+        const j = (i + 1) % 6;
+        addPoly(faces.get(rgb(scale(top, FACE_SHADE[i]))), [topPoly[i], topPoly[j], basePoly[j], basePoly[i]]);
+      }
+      addPoly(tops.get(rgb(top)), topPoly);
+      if (outline) addPoly(edges, topPoly);
+      if (!unknown && size >= PROP_MIN_SIZE) {
+        addGround(details, view, h, tile, z, st, tone, storm);
+        scene.trees += addStanding(standing, view, h, tile, z, st, tone);
+      }
+    }
+    faces.fill(ctx);
+    tops.fill(ctx);
+    if (outline) {
+      ctx.lineWidth = Math.max(0.6, size * 0.025);
+      ctx.strokeStyle = 'rgba(236,230,212,0.08)';
+      ctx.stroke(edges);
+    }
+    details.fill(ctx);
+    if (standing.length) scene.propRows.push(standing);
+  }
+}
+
+/** Grass and pebbles: flat on the ground, drawn once per frame. */
+function addGround(batch, view, h, tile, z, st, tone, storm) {
+  const { size } = view;
+  const dim = (c) => rgb(st === FOG.REMEMBERED ? mix(tone(c), BG, REMEMBERED_MIX) : tone(c));
+  const p = hexToPixel(h, BASE_HEX_SIZE);
+  const at = (ox, oy) => project(view, p.x + ox * BASE_HEX_SIZE, p.y + oy * BASE_HEX_SIZE, z);
+  const j = (salt) => hashCoords(h.q, h.r, salt) - 0.5;
+  if (tile.terrain === 'grassland' && size >= 22 && st === FOG.VISIBLE) {
+    const blade = batch.get(dim([128, 156, 98]));
+    for (let i = 0; i < 3; i++) {
+      const b = at(j(80 + i) * 1.1, j(90 + i) * 0.9);
+      const u = size * b.s / 32;
+      const L = (storm ? 0.16 : 0) * 30 * u;
+      for (const dx of [-2.5, 0, 2.5]) {
+        blade.moveTo(b.x + dx * u - 0.7 * u, b.y);
+        blade.lineTo(b.x + dx * 1.8 * u + L, b.y - 7 * u);
+        blade.lineTo(b.x + dx * u + 0.7 * u, b.y);
+        blade.closePath();
+      }
+    }
+  } else if (tile.terrain === 'sand' && size >= FULL_PROP_SIZE) {
+    const pebble = batch.get(dim([150, 138, 106]));
+    for (let i = 0; i < 3; i++) {
+      const b = at(j(100 + i) * 1.1, j(110 + i) * 0.9);
+      const rr = size * b.s * (0.04 + 0.03 * (j(120 + i) + 0.5));
+      pebble.moveTo(b.x + rr, b.y);
+      pebble.ellipse(b.x, b.y, rr, rr * 0.6, 0, 0, Math.PI * 2);
+    }
+  }
+}
+
+const TREE_SLOTS = {
+  forest: [[0.02, -0.34], [-0.34, 0.08], [0.32, 0.18]],
+  denseForest: [[-0.18, -0.36], [0.22, -0.32], [-0.42, 0.04], [0.4, 0.06], [0.0, 0.32]],
+};
+const SHADOW = 'rgba(6,12,8,0.3)';
+
+/**
+ * Trees, rocks and peaks standing on a tile, as items for drawProps (which
+ * draws them each ambient frame, trees swaying). Returns how many trees.
+ */
+function addStanding(items, view, h, tile, z, st, tone) {
+  const { size } = view;
+  const full = size >= FULL_PROP_SIZE;
+  const dim = (c) => rgb(st === FOG.REMEMBERED ? mix(tone(c), BG, REMEMBERED_MIX) : tone(c));
+  const p = hexToPixel(h, BASE_HEX_SIZE);
+  const at = (ox, oy) => project(view, p.x + ox * BASE_HEX_SIZE, p.y + oy * BASE_HEX_SIZE, z);
+  const j = (salt) => hashCoords(h.q, h.r, salt) - 0.5;
+  const terrain = tile.terrain;
+
+  if (terrain === 'forest' || terrain === 'denseForest') {
+    const dense = terrain === 'denseForest';
+    let slots = TREE_SLOTS[terrain];
+    if (!full) slots = slots.slice(0, dense ? 2 : 1);
+    slots = [...slots].sort((a, b) => a[1] - b[1]);
+    for (let i = 0; i < slots.length; i++) {
+      const [ox, oy] = slots[i];
+      const b = at(ox + j(10 + i) * 0.14, oy + j(20 + i) * 0.1);
+      const u = (size * b.s * (0.85 + 0.35 * (j(30 + i) + 0.5)) / 32) * (dense ? 1.12 : 1);
+      // A forest mixes pines and broadleaf trees; dense forest is all dark pines.
+      const broad = !dense && full && j(45 + i) > 0.05;
+      const tint = 0.9 + 0.2 * (j(50 + i) + 0.5) > 1.03 ? 1.1 : j(50 + i) < -0.2 ? 0.9 : 1;
+      const colours = broad
+        ? { dark: dim(scale([50, 88, 54], tint)), lit: dim(scale([84, 126, 72], tint)), hi: dim(scale([112, 150, 88], tint)) }
+        : dense
+          ? { lit: dim(scale([50, 90, 62], tint)), dark: dim(scale([28, 56, 42], tint)) }
+          : { lit: dim(scale([66, 112, 72], tint)), dark: dim(scale([40, 76, 54], tint)) };
+      items.push({
+        kind: broad ? 'broad' : 'pine', x: b.x, y: b.y, u, full,
+        phase: (j(40 + i) + 0.5) * Math.PI * 2, trunk: dim([62, 46, 34]), ...colours,
+      });
+    }
+    return slots.length;
+  }
+  if (terrain === 'rocky' || terrain === 'mountains' || (terrain === 'hills' && j(5) > 0)) {
+    const big = terrain === 'mountains';
+    const stone = big ? [118, 116, 110] : [112, 106, 94];
+    const rocks = big ? [[-0.05, 0.05, 1.7]] : terrain === 'rocky' ? [[-0.2, -0.05, 0.85], [0.28, 0.2, 0.6]] : [[0.1, 0.05, 0.55]];
+    if (big && full) rocks.push([0.38, 0.28, 0.75]);
+    for (const [ox, oy, k] of rocks) {
+      const b = at(ox + j(50) * 0.1, oy);
+      items.push({
+        kind: 'rock', x: b.x, y: b.y, u: size * b.s * k / 32, big,
+        light: dim(scale(stone, 1.16)), mid: dim(scale(stone, 0.86)), dark: dim(scale(stone, 0.58)), snow: dim([226, 230, 232]),
+      });
+    }
+  }
+  return 0;
+}
+
+/** How far a tree's top leans at time t (in hex sizes): a gentle sway, or a gusting storm. */
+function windLean(t, phase, storm) {
+  if (storm) return 0.15 + 0.06 * Math.sin(t * 1.9 + phase) + 0.05 * Math.sin(t * 0.37 + phase * 0.2);
+  return 0.03 * Math.sin(t * 1.25 + phase) + 0.012 * Math.sin(t * 0.5 + phase * 0.7);
+}
+
+function drawProps(ctx, scene, t) {
+  const { storm, view } = scene;
+  const size = view.size;
+  for (const row of scene.propRows) {
+    const batch = new Batch();
+    batch.get(SHADOW);
+    for (const it of row) {
+      const { x, y, u } = it;
+      if (it.kind === 'rock') {
+        const w = 20 * u;
+        const ht = 28 * u * (it.big ? 1.25 : 1);
+        const peak = { x: x - w * 0.15, y: y - ht };
+        const ridge = { x: x + w * 0.1, y: y - ht * 0.5 };
+        const shoulder = { x: x + w * 0.6, y: y - ht * 0.62 };
+        addPoly(batch.get(it.light), [{ x: x - w, y }, peak, ridge, { x, y: y + 2 * u }]);
+        addPoly(batch.get(it.mid), [peak, shoulder, ridge]);
+        addPoly(batch.get(it.dark), [{ x, y: y + 2 * u }, ridge, shoulder, { x: x + w, y }]);
+        if (it.big) {
+          addPoly(batch.get(it.snow), [
+            { x: peak.x - w * 0.22, y: peak.y + ht * 0.24 }, peak, { x: peak.x + w * 0.24, y: peak.y + ht * 0.2 }, { x: peak.x, y: peak.y + ht * 0.3 },
+          ]);
+        }
+        continue;
+      }
+      const sway = (scene.sway ? windLean(t, it.phase, storm) : storm ? 0.15 : 0) * size * (u * 32 / size);
+      const shadow = batch.get(SHADOW);
+      shadow.moveTo(x + 15 * u, y + 1 * u);
+      shadow.ellipse(x + 3 * u, y + 1 * u, 13 * u, 4.5 * u, 0, 0, Math.PI * 2);
+      addPoly(batch.get(it.trunk), [
+        { x: x - 2.2 * u, y }, { x: x + 2.2 * u, y },
+        { x: x + 2.2 * u + sway * 0.12, y: y - 9 * u }, { x: x - 2.2 * u + sway * 0.12, y: y - 9 * u },
+      ]);
+      if (it.kind === 'broad') {
+        // A round crown: a dark mass, a lit side and a highlight, swaying as one.
+        const cx = x + sway * 0.7;
+        const cy = y - 20 * u;
+        const blob = (path, ox, oy, rx, ry) => {
+          path.moveTo(cx + ox + rx, cy + oy);
+          path.ellipse(cx + ox, cy + oy, rx, ry, 0, 0, Math.PI * 2);
+        };
+        const dark = batch.get(it.dark);
+        blob(dark, 0, 0, 12.5 * u, 11 * u);
+        blob(dark, 6 * u, 3 * u, 8 * u, 7 * u);
+        blob(batch.get(it.lit), -3 * u, -3 * u, 9 * u, 8 * u);
+        blob(batch.get(it.hi), -5.5 * u, -6.5 * u, 4 * u, 3.4 * u);
+        continue;
+      }
+      const tiers = it.full ? [[15, 5, 24], [12, 15, 34], [8.5, 25, 44]] : [[13, 5, 26], [9, 16, 38]];
+      tiers.forEach(([w, y0, y1], k) => {
+        const L = sway * (k + 1) / tiers.length;
+        const base = y - y0 * u;
+        const apex = { x: x + L, y: y - y1 * u };
+        const mid = { x: x + L * 0.5, y: base + 2 * u };
+        addPoly(batch.get(it.lit), [{ x: x - w * u + L * 0.5, y: base }, apex, mid]);
+        addPoly(batch.get(it.dark), [mid, apex, { x: x + w * u + L * 0.5, y: base }]);
+      });
+    }
+    batch.fill(ctx);
+  }
+}
+
+function isOnScreen(view, h, width, height) {
+  const c = hexToScreen(view, h);
+  const m = view.size * 2;
+  return c.x > -m && c.y > -m && c.x < width + m && c.y < height + m;
+}

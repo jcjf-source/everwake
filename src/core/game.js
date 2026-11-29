@@ -27,6 +27,7 @@
  * `setOut` starts the next one.
  * Simulation only (no DOM).
  */
+import { checkStartAt } from '../systems/waystones.js';
 import { createPlayer } from '../entities/player.js';
 import { createMapMemory } from '../world/mapMemory.js';
 import { createClock, advanceClock } from './clock.js';
@@ -82,12 +83,15 @@ function appendLog(game, events) {
 
 /**
  * Set out on the next expedition from the sanctuary (Task 12), once the last
- * one has ended. Not a turn: no time passes and nothing reacts.
+ * one has ended, or (W09) from `from`, an attuned waystone. Not a turn: no
+ * time passes and nothing reacts.
  */
-export function setOut(game) {
+export function setOut(game, { from = null } = {}) {
   const v = checkSetOut(game);
   if (!v.ok) return v;
-  const events = beginExpedition(game);
+  const at = checkStartAt(game, from);
+  if (!at.ok) return at;
+  const events = beginExpedition(game, { from: from && { q: from.q, r: from.r } });
   markStanding(game);
   appendLog(game, events);
   return { ok: true, events };

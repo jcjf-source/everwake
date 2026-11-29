@@ -25,7 +25,7 @@ async function boot() {
     { createWorld },
     { normalizeSeed, randomSeed, seedToNumber },
     { TERRAIN },
-    { hexEquals, hexNeighbors },
+    { hexEquals, hexNeighbors, hexDistance },
     { attachPointerInput },
     { createHud, describeSelection, coordText },
     { createWorldPanel },
@@ -41,7 +41,7 @@ async function boot() {
     { poiState },
     poiText,
     { createJournalPanel },
-    { enemyIntent },
+    { enemyIntent, inSanctuaryWard },
     enemyText,
     { ENEMY_TYPES },
     combatText,
@@ -58,12 +58,12 @@ async function boot() {
     saveText,
     savePanels,
     wakeText,
-    { planningCost, routeEstimate, homeEstimate, bandAt },
+    { planningCost, routeEstimate, homeEstimate, bandAt, bandIndexOf },
     { createWakeBar },
     battleFlow,
     battleText,
     { createBattlePanel },
-    { tierBoundaries },
+    { tierBoundaries, tierDefOf },
     { fillDebugPouch, pouchList, pouchCapacityOf },
     pouchText,
     { craft, craftView, dropAtSanctuary },
@@ -76,6 +76,13 @@ async function boot() {
     { hashInts },
     { pickContextOf },
     relicText,
+    { attunedOf },
+    anomalies,
+    anomalyText,
+    leads,
+    leadText,
+    { createMusic },
+    { moodOf },
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -135,9 +142,30 @@ async function boot() {
     import('./core/rng.js'),
     import('./systems/rewards.js'),
     import('./ui/relicText.js'),
+    import('./systems/waystones.js'),
+    import('./systems/anomalies.js'),
+    import('./ui/anomalyText.js'),
+    import('./systems/leads.js'),
+    import('./ui/leadText.js'),
+    import('./audio/music.js'),
+    import('./audio/score.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
+
+  // The main map is drawn with the tilted camera (render/tiltView.js, render/tiltRenderer.js; the
+  // Map dialog stays flat); `?view=flat` draws it flat instead. `?weather=storm` draws a storm over
+  // it (render/weatherArt.js). Both are visual only and not saved.
+  const params = new URLSearchParams(window.location.search);
+  const tilted = params.get('view') !== 'flat';
+  const weather = params.get('weather') === 'storm' ? 'storm' : null;
+  const tilt = tilted ? await import('./render/tiltView.js') : null;
+  const tiltArt = tilted ? await import('./render/tiltRenderer.js') : null;
+  // Water, swaying trees and weather move unless the player prefers reduced motion.
+  const motion = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const tiltLayers = tilted ? tiltArt.createTiltLayers(canvas) : null;
+  /** What the moving layers redraw from between full frames (tiltRenderer.drawTiltAmbient). */
+  let tiltScene = null;
 
   // Debug only (G01): `?debug=walked` draws faint footprints on walked ground.
   const debugWalked = new URLSearchParams(window.location.search).getAll('debug').includes('walked');
@@ -259,7 +287,36 @@ async function boot() {
     .map((e) => ({ position: e.position, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: enemyIntent(game, e) }));
   // What can be done right here (ui/contextActions.js): combat, consumables,
   // POIs, then resource nodes in reach; nothing while travelling.
-  const contextOptions = () => contextActions.contextOptions(game, { travelling: travel.active });
+  const contextOptions = () => contextActions.contextOptions(game, {
+    travelling: travel.active,
+    // W11: a selected hex other than your own can have a stone thrown at it.
+    selected: ui.selected && !hexEquals(ui.selected, game.player.position) ? ui.selected : null,
+  });
+  /**
+   * W11: the anomalies to draw among `cells`: field ground the player knows
+   * (mapped, and a studied kind, a probed hex or a Glass Moth), and the
+   * shimmer of each field whose heart is seen or sighted but not understood.
+   */
+  function anomalyView(cells) {
+    const known = [];
+    for (const h of cells) {
+      if (!memory.isKnown(h)) continue;
+      const f = anomalies.knownAnomalyAt(game, h);
+      if (f) known.push({ at: h, kind: f.kind, dir: f.dir });
+    }
+    const shimmers = world.anomalies
+      .filter((f) => (memory.isKnown(f.heart) || memory.isSighted(f.heart)) && !anomalies.knownAnomalyAt(game, f.heart))
+      .map((f) => ({ at: f.heart }));
+    return { known, shimmers };
+  }
+  /** W12: open leads' circles (with the site once revealed) and the remains, for the renderers. */
+  function leadView() {
+    const r = leads.remainsOf(game);
+    return {
+      circles: leads.openLeads(game).map((l) => ({ centre: l.centre, radius: l.radius, site: l.revealed ? l.at : null })),
+      remains: r ? r.at : null,
+    };
+  }
   const { buttonFor, actionFor } = contextActions;
 
   // Events (e.g. the Wake crossing into a band) from the most recent
@@ -291,17 +348,23 @@ async function boot() {
     next: () => (ui.towards ? nextLegTowards(world, legState(), ui.towards)?.path ?? null : null),
   });
 
+  /** The main map's view of the camera: flat, or tilted with `?view=tilt`. */
+  function mainView(width, height) {
+    if (!tilted) return camera.cameraToView(cam, width, height);
+    return tilt.createTiltView(cam, width, height, tilt.makeHeightAt(world.has, world.tileAt, memory), world.has);
+  }
+
   const surface = attachCanvasSurface(
     canvas,
     (ctx, width, height) => {
-      const view = camera.cameraToView(cam, width, height);
+      const view = mainView(width, height);
       const cells = visibleHexes(view, width, height, world.has);
       let route = null;
       if (travel.active) route = { path: travel.remaining, mode: 'travel' };
       else if (ui.preview) route = { path: ui.preview.path, mode: 'preview' };
       const options = contextOptions();
-      drawGrid(ctx, {
-        width, height, view, cells,
+      const frame = {
+        width, height, view, cells, weather,
         has: world.has,
         tileAt: world.tileAt,
         sanctuary: world.sanctuary,
@@ -314,11 +377,15 @@ async function boot() {
         nodeAt: nodeInfo,
         poiAt: poiInfo,
         sighted: sightedSites(),
+        anomalies: anomalyView(cells),
+        leads: leadView(),
         gatherable: options.filter((x) => x.kind === 'gather').map((x) => x.o.at),
         usable: options.filter((x) => x.kind === 'interact').map((x) => x.o.at),
         enemies: visibleEnemies(),
         walked: debugWalked ? memory.isWalked : null,
-      });
+      };
+      if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, performance.now() / 1000, motion);
+      else drawGrid(ctx, frame);
     },
     report,
   );
@@ -332,10 +399,46 @@ async function boot() {
     player.position,
   );
 
+  // `?weather=storm`: the storm has its own canvas over the map. It, and the tilted view's water
+  // and trees, are redrawn on their own (20 frames a second when calm, 30 in a storm) while nothing
+  // is in front of them; the map itself still only redraws when something changes. Reduced motion:
+  // everything holds still.
+  let sky = null;
+  let fps = tiltArt?.AMBIENT_FPS ?? 30;
+  if (weather) {
+    const { drawStorm, WEATHER_FPS } = await import('./render/weatherArt.js');
+    fps = WEATHER_FPS;
+    const weatherCanvas = document.createElement('canvas');
+    weatherCanvas.className = 'weather-canvas';
+    weatherCanvas.setAttribute('aria-hidden', 'true');
+    canvas.after(weatherCanvas);
+    sky = attachCanvasSurface(
+      weatherCanvas,
+      (ctx, width, height) => drawStorm(ctx, width, height, performance.now() / 1000, { motion }),
+      report,
+    );
+  }
+  if (motion && (weather || tilted)) {
+    let last = 0;
+    const tick = (now) => {
+      if (now - last >= 1000 / fps && !document.querySelector('dialog[open]')) {
+        last = now;
+        try {
+          if (tiltArt?.tiltSceneMoves(tiltScene)) tiltArt.drawTiltAmbient(tiltLayers, tiltScene, now / 1000);
+        } catch (err) {
+          report(err, 'Render failed');
+        }
+        sky?.requestRepaint();
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
   /** The world hex under a canvas point, or null if outside the map. */
   function hexAt(point) {
     const { width, height } = surface.getSize();
-    const h = screenToHex(camera.cameraToView(cam, width, height), point.x, point.y);
+    const h = screenToHex(mainView(width, height), point.x, point.y);
     return world.has(h) ? h : null;
   }
 
@@ -363,7 +466,7 @@ async function boot() {
    */
   function followPlayer() {
     const { width, height } = surface.getSize();
-    const view = camera.cameraToView(cam, width, height);
+    const view = mainView(width, height);
     const c = hexToScreen(view, player.position);
     const mx = Math.min(width * 0.4, Math.max(view.size * 2, width * 0.18));
     const my = Math.min(height * 0.4, Math.max(view.size * 2, height * 0.18));
@@ -388,6 +491,44 @@ async function boot() {
     sanctuaryPanel.show();
   }
 
+  // Music (src/audio): Everwake's own score, synthesised in the browser. It follows the game's mood
+  // (the sanctuary, the Wake's band, a battle) and starts on the first tap or key press.
+  const musicButton = document.getElementById('music-toggle');
+  let musicStorage = null;
+  try { musicStorage = window.localStorage; } catch { musicStorage = null; }
+  const music = createMusic({
+    storage: musicStorage,
+    prefersReducedMotion: !motion,
+    seed: () => (world?.seedNumber ?? 0) >>> 0, // each world has its own melodies
+    onChange: (on) => showMusicButton(on),
+  });
+  function showMusicButton(on) {
+    if (!musicButton) return;
+    musicButton.setAttribute('aria-pressed', String(on));
+    const label = on ? 'Music: on (turn it off)' : 'Music: off (turn it on)';
+    musicButton.setAttribute('aria-label', label);
+    musicButton.title = label;
+  }
+  showMusicButton(music.on);
+  musicButton?.addEventListener('click', () => music.toggle());
+  // Browsers let sound start only from a gesture that counts as one: a click, a released touch or a
+  // key (not Escape). The first of them starts the music; Coords, a hex or any button will do.
+  const unlockMusic = (e) => {
+    if (e.type === 'keydown' && (e.key === 'Escape' || e.repeat)) return;
+    for (const type of ['click', 'pointerup', 'keydown']) window.removeEventListener(type, unlockMusic, true);
+    music.unlock();
+  };
+  for (const type of ['click', 'pointerup', 'keydown']) window.addEventListener(type, unlockMusic, true);
+  function showMusicMood() {
+    const x = game.expedition;
+    music.setMood(moodOf({
+      status: x.status,
+      band: x.status === 'active' ? bandIndexOf(game) : 0,
+      battle: !!game.battle,
+      ward: inSanctuaryWard(world, game.player.position),
+    }));
+  }
+
   function refresh() {
     if (pendingEnd) {
       pendingEnd = null;
@@ -406,6 +547,7 @@ async function boot() {
     hud.showInventory(itemText.inventoryEntries(player.inventory));
     hud.showActions(contextOptions().map(buttonFor));
     showWakeBar();
+    showMusicMood();
     surface.requestRepaint();
     mapPanel.refresh();
     journalPanel.refresh();
@@ -638,7 +780,7 @@ async function boot() {
       },
       onZoomStep(factor) {
         const { width, height } = surface.getSize();
-        updateCamera(camera.zoomAt(cam, factor, width / 2, height / 2, width, height));
+        updateCamera((tilted ? tilt.zoomAtTilt : camera.zoomAt)(cam, factor, width / 2, height / 2, width, height));
       },
       onRecenter() {
         updateCamera(camera.centerOnHex(cam, player.position));
@@ -666,6 +808,8 @@ async function boot() {
         else if (kind === 'gather') readoutText = gatherText.describeGatherRefused(result.reason, labelOf(o.at));
         else if (kind === 'interact') readoutText = poiText.describeInteractRefused(result.reason, labelOf(o.at));
         else if (kind === 'return') readoutText = expeditionText.describeReturnRefused(result.reason);
+        else if (kind === 'probe') readoutText = anomalyText.describeProbeRefused(result.reason);
+        else if (kind === 'searchLead' || kind === 'recoverRemains') readoutText = leadText.describeLeadRefused(kind, result.reason);
         else readoutText = combatText.describeCombatRefused(kind, result.reason);
         refresh();
       },
@@ -981,10 +1125,15 @@ async function boot() {
     },
     {
       draw(ctx, width, height) {
-        const view = fitView(memory.knownHexes(), width, height, { maxSize: MAP_MAX_HEX });
+        // W12: open leads' circles are fitted in too, so the map shows where they point.
+        const lv = leadView();
+        const view = fitView([...memory.knownHexes(), ...lv.circles.map((c) => c.centre)], width, height, { maxSize: MAP_MAX_HEX });
+        const cells = visibleHexes(view, width, height, memory.isKnown, 0);
         drawGrid(ctx, {
           width, height, view,
-          cells: visibleHexes(view, width, height, memory.isKnown, 0),
+          cells,
+          anomalies: anomalyView(cells), // W11
+          leads: lv, // W12
           has: world.has,
           tileAt: world.tileAt,
           sanctuary: world.sanctuary,
@@ -1033,11 +1182,21 @@ async function boot() {
       crafts: document.getElementById('craft-list'),
       pouch: document.getElementById('sanctuary-pouch'),
       pouchHeading: document.getElementById('sanctuary-pouch-heading'),
+      starts: document.getElementById('start-list'),
+      startsHeading: document.getElementById('start-heading'),
+      leads: document.getElementById('lead-list'),
+      leadsHeading: document.getElementById('lead-heading'),
     },
     {
       view: () => ({
         report: lastReport(game), insight: game.progress.insight, upgrades: upgradeView(game), next: game.expedition.number + 1,
         crafts: craftView(game), pouch: pouchList(game), capacity: pouchCapacityOf(game),
+        // W09: the attuned waystones an expedition can set out from.
+        starts: attunedOf(game).map((at) => ({
+          at, name: world.poiAt(at)?.name ?? 'Waystone', tier: tierDefOf(world, at).name, distance: hexDistance(at, world.sanctuary),
+        })),
+        // W12: the open leads and the remains.
+        leads: leadText.openLeadLines(leads.leadsOf(game), leads.remainsOf(game), world.sanctuary),
       }),
       onBuy(id) {
         const r = buyUpgrade(game, id);
@@ -1056,8 +1215,8 @@ async function boot() {
         if (r.ok) autosave();
         return r.ok ? pouchText.describePouchEvent(r.event) : craftText.describeCraftRefused(r);
       },
-      onSetOut() {
-        const r = setOut(game);
+      onSetOut(from) {
+        const r = setOut(game, { from });
         if (!r.ok) return;
         useGame(game); // a new expedition has a new player
         autosave();
@@ -1172,11 +1331,11 @@ async function boot() {
       handleTap(hexAt(point));
     },
     onPan(dx, dy) {
-      updateCamera(camera.panBy(cam, dx, dy));
+      updateCamera((tilted ? tilt.panByTilt : camera.panBy)(cam, dx, dy));
     },
     onZoom(factor, x, y) {
       const { width, height } = surface.getSize();
-      updateCamera(camera.zoomAt(cam, factor, x, y, width, height));
+      updateCamera((tilted ? tilt.zoomAtTilt : camera.zoomAt)(cam, factor, x, y, width, height));
     },
     onDragChange(dragging) {
       if (dragging) lastPointer = null;

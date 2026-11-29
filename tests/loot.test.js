@@ -4,6 +4,7 @@
  * and deep-ruin blueprints (nothing when all are known), blueprints kept
  * through a defeat, the tally and report, the journal, and saves.
  */
+import { findsOnly } from './helpers/findsOnly.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexNeighbors } from '../src/world/hex.js';
@@ -37,7 +38,8 @@ const opts = { radius: RADIUS, makeWorld: (s, r) => (s === SEED && r === RADIUS 
 
 const turnsFor = () => createTurnSystem({ reactions: createCombatReactions() });
 function setup(w = world) {
-  return { game: createGame(w), turns: turnsFor() };
+  // These tests are about the find tables: sites keep them when no site event fits (helpers/findsOnly.js).
+  return { game: findsOnly(createGame(w)), turns: turnsFor() };
 }
 /** Stand next to `poi` with it mapped and no enemy near. */
 function besides(game, poi) {

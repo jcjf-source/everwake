@@ -283,7 +283,7 @@ test('restore refuses bad saves', () => {
   const good = battleWith().serialize();
   const cases = [
     [null, /not an object/],
-    [{ ...good, version: 5 }, /version/],
+    [{ ...good, version: 99 }, /version/],
     [{ ...good, rules: { noFlee: 'yes', thorns: 0, halfHeal: [] } }, /noFlee/],
     [{ ...good, enemies: [{ ...good.enemies[0], maxHealth: 1 }] }, /maximum health/],
     [{ ...good, enemies: [{ ...good.enemies[0], maxHealth: 99 }] }, /maximum health/],
@@ -373,4 +373,24 @@ test('a cramped arena (G15): with no free open hex left, fighters keep their sha
   // Mountains and deep water still are no place to stand.
   const rock = OPEN.map((line) => line.replace(/./g, 'M'));
   assert.throws(() => battleWith({ rows: rock }), /no room/);
+});
+
+test('W08: boxed in, with nowhere to step and no enemy beside you, the player can always walk away', async () => {
+  const { createBattle } = await import('../src/systems/battle.js');
+  // A ring of mountains round the player's hex, with the wolf outside it: nobody can reach anybody.
+  const terrainAt = (h) => {
+    const d = (Math.abs(h.q) + Math.abs(h.r) + Math.abs(h.q + h.r)) / 2;
+    return d === 1 ? 'mountains' : 'grassland';
+  };
+  const b = createBattle({
+    seedNumber: 7,
+    origin: { q: 0, r: 0 },
+    arena: { tileAt: (h) => ({ terrain: terrainAt(h) }) },
+    player: { position: { q: 0, r: 0 }, health: 20, maxHealth: 20, attack: 3, defense: 0, cards: {}, pack: {} },
+    enemies: [{ id: 1, type: 'wolf', position: { q: 3, r: 0 } }],
+    rules: { noFlee: true, thorns: 0, halfHeal: [] },
+  });
+  assert.deepEqual(b.player().position, { q: 0, r: 0 });
+  assert.equal(b.check({ type: 'flee' }).ok, true, 'even with a relic that forbids fleeing');
+  assert.ok(b.options().some((a) => a.type === 'flee'));
 });

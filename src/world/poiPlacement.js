@@ -20,18 +20,23 @@
  * POIs sit only on walkable land (never water), never on a resource node,
  * and never within SANCTUARY_CLEARANCE of the sanctuary.
  *
+ * Waystones (W09) are placed afterwards, by distance tier rather than by
+ * cell (`placeWaystones`): HOLD.perTier of them in each tier's ring, on its
+ * highest ground (hills and rocky ground first, then hilltops), spaced
+ * apart and clear of the other POIs.
+ *
  * This is the baseline only: what has been searched or opened lives in the
  * persistent world changes (worldChanges.js), never here.
  */
-import { POI_TYPES, POI_TYPE_IDS } from '../data/pois.js';
+import { POI_TYPES } from '../data/pois.js';
 import { pickWeighted, lootItems } from '../data/items.js';
-import { BLUEPRINTS } from '../data/expeditionTuning.js';
+import { BLUEPRINTS, HOLD, TIERS } from '../data/expeditionTuning.js';
 import { TERRAIN } from '../data/terrain.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { hexDistance, hexNeighbors } from './hex.js';
 
-/** Bump when placement output changes (a golden test guards it). */
-export const POI_LAYOUT_VERSION = 1;
+/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. */
+export const POI_LAYOUT_VERSION = 2;
 
 /** Cell size in hexes (axial). Must exceed MIN_SPACING. */
 export const CELL = 7;
@@ -46,6 +51,9 @@ const CANDIDATES = 6;
 const CELL_CHANCE = 0.7;
 const MIN_SCORE = 0.45;
 const SALT = 0x9013a1e5;
+
+/** The types the cells propose, in a fixed order (their index salts the jitter). Waystones are placed apart. */
+const CELL_TYPES = Object.freeze(['ruins', 'camp', 'chest', 'shrine', 'cave']);
 
 /** Relative frequency of each type, applied to its terrain score. */
 const TYPE_WEIGHT = Object.freeze({ ruins: 1, camp: 1, chest: 0.8, shrine: 0.88, cave: 1.6 });
@@ -91,7 +99,7 @@ function cellProposal(s, cq, cr, ctx) {
     const h = { q: cq * CELL + (hq % CELL), r: cr * CELL + ((hq >>> 12) % CELL) };
     if (!ctx.allowed(h)) continue;
     const suit = poiSuitability(ctx.tileAt(h), hexNeighbors(h).map(ctx.tileAt));
-    POI_TYPE_IDS.forEach((id, ti) => {
+    CELL_TYPES.forEach((id, ti) => {
       if (suit[id] <= 0) return;
       const jitter = 0.6 + 0.8 * toUnit(hashInts(s, h.q, h.r, 16 + ti));
       const score = suit[id] * TYPE_WEIGHT[id] * jitter;
@@ -150,6 +158,7 @@ export function placePois(seedNumber, ctx) {
     }
     if (ok) kept.push(c);
   }
+  kept.push(...placeWaystones(s, ctx, allowed, kept));
   kept.sort((a, b) => a.r - b.r || a.q - b.q);
 
   const byIndex = new Map();
@@ -172,6 +181,46 @@ export function placePois(seedNumber, ctx) {
     },
     pois: Object.freeze(list),
   };
+}
+
+/**
+ * Waystones (W09; see the header): for each distance tier, HOLD.perTier of
+ * them on the best high ground in its ring, by a seeded score, each at
+ * least HOLD.spacing from the others and MIN_SPACING from every other POI.
+ * @returns {Array<{ q: number, r: number, type: 'waystone' }>}
+ */
+function placeWaystones(s, ctx, allowed, others) {
+  const placed = [];
+  const lift = { hills: 1, rocky: 0.85, grassland: 0.3, forest: 0.2, sand: 0.15 };
+  TIERS.forEach((tier, i) => {
+    const from = Math.max(tier.from, i === 0 ? HOLD.innerFrom : 0);
+    const to = i + 1 < TIERS.length ? TIERS[i + 1].from - 1 : Infinity;
+    const ring = [];
+    for (let q = -ctx.radius; q <= ctx.radius; q++) {
+      for (let r = -ctx.radius; r <= ctx.radius; r++) {
+        const h = { q, r };
+        const d = hexDistance(h, ctx.sanctuary);
+        // Not on the map's rim, so the ring doesn't depend on how far the scan reaches.
+        if (d < from || d > to || !allowed(h) || !hexNeighbors(h).every(ctx.has)) continue;
+        const tile = ctx.tileAt(h);
+        const base = lift[tile.terrain] ?? 0;
+        if (base <= 0) continue;
+        const neighbours = hexNeighbors(h).map((n) => (ctx.has(n) ? ctx.tileAt(n) : null)).filter(Boolean);
+        const hilltop = neighbours.length === 6 && neighbours.every((n) => n.elevation <= tile.elevation);
+        ring.push({ q, r, score: (base + (hilltop ? 0.5 : 0) + tile.elevation) * (0.8 + 0.4 * toUnit(hashInts(s, q, r, 77))) });
+      }
+    }
+    ring.sort((a, b) => b.score - a.score || a.r - b.r || a.q - b.q);
+    let n = 0;
+    for (const c of ring) {
+      if (n >= (HOLD.perTier[tier.id] ?? 0)) break;
+      if (placed.some((w) => hexDistance(w, c) < HOLD.spacing)) continue;
+      if (others.some((o) => hexDistance(o, c) < MIN_SPACING)) continue;
+      placed.push({ q: c.q, r: c.r, type: 'waystone' });
+      n++;
+    }
+  });
+  return placed;
 }
 
 /**

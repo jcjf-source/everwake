@@ -14,6 +14,8 @@
  * into one path per mark type, so a frame costs a fixed number of fill calls
  * regardless of how many hexes are on screen.
  */
+import { drawAnomalies } from './anomalyArt.js';
+import { drawLeads } from './leadArt.js';
 import { hexCorners, hexEquals } from '../world/hex.js';
 import { hexToScreen } from './gridView.js';
 import { TERRAIN_PALETTE, tilePaletteIndex } from './terrainStyle.js';
@@ -152,6 +154,8 @@ export function drawGrid(ctx, frame) {
     drawResourceNodes(ctx, view, nodes);
   }
   // Points of interest are landmarks too: shown once their hex is mapped.
+  // W11: anomaly ground the player knows, and the shimmer of fields not yet understood.
+  if (frame.anomalies) drawAnomalies(ctx, view, frame.anomalies);
   if (frame.poiAt && size >= POI_MIN_SIZE) {
     const pois = [];
     for (const h of known) {
@@ -182,6 +186,8 @@ export function drawGrid(ctx, frame) {
   if (frame.sighted?.length && size >= POI_MIN_SIZE) {
     drawSightedPois(ctx, view, frame.sighted.filter((p) => isOnScreen(view, p.at, width, height)));
   }
+  // W12: open leads' search circles, revealed lead sites and your remains.
+  if (frame.leads) drawLeads(ctx, view, frame.leads);
 
   if (frame.walked) drawWalkedDebug(ctx, view, known.filter(frame.walked));
   if (frame.tierRings) drawTierRings(ctx, view, frame.tierRings);

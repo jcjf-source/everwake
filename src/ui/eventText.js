@@ -14,6 +14,8 @@
  * readable form of their id ("filterMask" → "Filter mask") until the tasks
  * that add them (W11–W13) give them names.
  */
+import { describeLeadApplied } from './leadText.js';
+import { anomalyDef } from '../data/anomalies.js';
 import { itemNoun, describeBundle, effectText } from './itemText.js';
 import { battleCardDef } from '../data/battleCards.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
@@ -109,7 +111,7 @@ export function describeEffect(effect) {
     case 'relic': return `Relic: ${relicDef(v)?.name ?? idName(v)}`;
     case 'lead': return 'A lead, noted in your journal';
     case 'lore': return 'Lore, noted in your journal';
-    case 'study': return `You learn how the ${idName(v).toLowerCase()} works`;
+    case 'study': return `You learn how the ${(anomalyDef(v)?.name ?? idName(v)).toLowerCase()} works`;
     case 'reveal': return 'The land around is mapped';
     case 'spawn': return `Something stirs nearby: ${ENEMY_TYPES[v]?.name.toLowerCase() ?? idName(v).toLowerCase()}`;
     default: return null; // chain
@@ -160,6 +162,7 @@ export function describeApplied(a) {
     case 'reveal': return a.mapped > 0 ? `The land around is mapped (${a.mapped} ${a.mapped === 1 ? 'hex' : 'hexes'})` : 'The land around is already on your map';
     case 'spawn': return a.at ? describeEffect({ spawn: a.enemy }) : null;
     case 'battle': return a.enemies.length ? describeEffect({ battle: { enemies: a.enemies } }) : null;
+    case 'lead': case 'lore': return describeLeadApplied(a); // W12
     default: return null;
   }
 }
@@ -168,7 +171,8 @@ export function describeApplied(a) {
 export const appliedLines = (applied) => applied.map(describeApplied).filter(Boolean);
 
 /** Effects whose own events tell them in the readout (`cardFound`, `blueprintLearned`, `battleStarted`, `relicFound`). */
-const toldElsewhere = (a) => a.kind === 'card' || a.kind === 'battle' || (a.kind === 'relic' && a.slotted !== null) || (a.kind === 'blueprint' && a.blueprint);
+const toldElsewhere = (a) => a.kind === 'card' || a.kind === 'battle' || (a.kind === 'relic' && a.slotted !== null) || (a.kind === 'blueprint' && a.blueprint)
+  || (a.kind === 'lore' && !a.already) || (a.kind === 'lead' && a.placed); // W12: loreFound, leadFound
 
 /**
  * The readout for a scene's events (systems/sites.js), or null for any

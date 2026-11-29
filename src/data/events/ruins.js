@@ -1,8 +1,8 @@
 /**
  * Ruins events (W03; design: docs/EXPLORATION_REWORK.md §6): the first
  * site events. Eight scenes for ruins in the Inner and Mid Wilds, and one
- * follow-up. Deep Frontier ruins keep their find tables until W08 writes
- * events for them.
+ * follow-up (W03); four for the Deep Frontier (W08), which until then kept
+ * their find tables.
  *
  * Shape and rules: data/events.js. What each effect does in the game:
  * systems/sites.js. A `reward` is a pick of 1 of 3 from its pool for the
@@ -233,6 +233,79 @@ export const RUINS_EVENTS = Object.freeze([
         risk: 'The noise of the box will carry.',
         outcomes: [{ weight: 1, text: 'You take the box and the map. As you leave, something outside is coming to see.', effects: [{ reward: 'cache' }, { reveal: 8 }, { wake: 5 }, { spawn: 'skeleton' }] }],
       },
+    ],
+  },
+  {
+    id: 'ruinsDrownedChapel',
+    title: 'The drowned chapel',
+    sites: ['ruins'],
+    tiers: ['deep'],
+    hint: 'A roof showing above black water.',
+    text: 'A chapel stands waist-deep in a black pool that wasn’t here when it was built. Through the doorway you can see the altar under the water, and something on it that shines.',
+    options: [
+      {
+        label: 'Dive for the altar',
+        risk: 'The water is very cold, and very dark.',
+        outcomes: [
+          { weight: 2, text: 'Your hands find it on the second dive.', effects: [{ reward: 'reliquary' }] },
+          { weight: 1, text: 'You come up gasping, cut on something under the water. But you came up with it.', effects: [{ damage: 6 }, { reward: 'reliquary' }] },
+        ],
+      },
+      { label: 'Climb the bell tower', outcomes: [{ weight: 1, text: 'The bell is long gone, but the view isn’t.', effects: [{ reveal: 8 }] }] },
+      leave('You leave the chapel to the water.'),
+    ],
+  },
+  {
+    id: 'ruinsOssuary',
+    title: 'The ossuary',
+    sites: ['ruins'],
+    tiers: ['deep'],
+    hint: 'Skulls set into the walls.',
+    text: 'A vaulted room, its walls built from skulls set in rows. Each one has a closed eye scratched into its brow. In the niches between them, the dead were left their things.',
+    options: [
+      {
+        label: 'Search the niches',
+        risk: 'The dead here were left to keep watch.',
+        outcomes: [
+          { weight: 1, text: 'The skulls watch you work, and that is all they do.', effects: [{ reward: 'cache' }] },
+          { weight: 1, text: 'Two of them come loose from the wall, and the rest of them follows.', effects: [{ battle: { enemies: ['skeleton', 'skeleton'] } }, { reward: 'cache' }] },
+        ],
+      },
+      {
+        label: 'Read the inscriptions over the door',
+        outcomes: [{ weight: 1, text: 'Instructions for the dead, and for the living who tend them. Some of it you can use.', effects: [{ wake: 4 }, { blueprint: true }] }],
+      },
+      leave('You back out the way you came, quietly.'),
+    ],
+  },
+  {
+    id: 'ruinsCollapsedHall',
+    title: 'The collapsed hall',
+    sites: ['ruins'],
+    tiers: ['deep'],
+    hint: 'A great hall, fallen in on itself.',
+    text: 'The roof of a great hall has come down, but not all of it. Through a gap in the rubble you can see a room still standing, and shelves still full.',
+    options: [
+      { label: 'Dig a way through', outcomes: [{ weight: 1, text: 'Hours of hauling stone. The noise carries, but the room is yours.', effects: [{ wake: 6 }, { reward: 'cache' }, { reward: 'materials' }] }] },
+      {
+        label: 'Squeeze through the gap',
+        requires: { minHealth: 15 },
+        outcomes: [{ weight: 1, text: 'It takes skin off you, but you get through.', effects: [{ damage: 3 }, { reward: 'cache' }] }],
+      },
+      { label: 'Pick over the rubble', outcomes: [{ weight: 1, text: 'Dressed stone and old timber.', effects: [{ reward: 'materials' }] }] },
+    ],
+  },
+  {
+    id: 'ruinsBeacon',
+    title: 'The beacon',
+    sites: ['ruins'],
+    tiers: ['deep'],
+    hint: 'A watchtower with a fire-basket on top.',
+    text: 'At the top of a squat watchtower, an iron fire-basket still holds dry wood, and beside it, jars of lamp oil sealed with wax.',
+    options: [
+      { label: 'Light the beacon', outcomes: [{ weight: 1, text: 'The fire roars up and lights the land for miles. Everything for miles sees it too.', effects: [{ wake: 12 }, { reveal: 10 }] }] },
+      { label: 'Take the oil', outcomes: [{ weight: 1, text: 'Good oil, and it will burn hot.', effects: [{ card: 'fireFlask' }] }] },
+      { label: 'Search the guardroom', outcomes: [{ weight: 1, text: 'The last watch left their kit behind.', effects: [{ reward: 'satchel' }] }] },
     ],
   },
 ]);

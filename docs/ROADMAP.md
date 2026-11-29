@@ -54,11 +54,11 @@ The design is `docs/EXPLORATION_REWORK.md` (approved 2026-11-28), and its §13 i
 - [x] Playtest gate (after W05; passed 2026-11-28)
 - [x] W06: The Wake (2026-11-28)
 - [x] W07: Travel events and auto-walk (2026-11-28)
-- [ ] W08: Events for every site type
-- [ ] W09: Waystones and the hold
-- [ ] W10: The Hound
-- [ ] W11: Anomalies and probing
-- [ ] W12: Leads, lore and remains
+- [x] W08: Events for every site type (2026-11-29)
+- [x] W09: Waystones and the hold (2026-11-29)
+- [x] W10: The Hound (2026-11-29)
+- [x] W11: Anomalies and probing (2026-11-29)
+- [x] W12: Leads, lore and remains (2026-11-29)
 - [ ] W13: Research and tools
 - [ ] W14: Simulation and tuning
 **Exit criteria:** arriving at a site means choosing between options with different costs and risks. Rewards are picked, and relics change how a run plays. The Wake gives every expedition a rising arc and forces a return. Research opens new parts of the world.

@@ -38,6 +38,7 @@ export function asciiWorld(rows) {
   const has = (h) => !!h && tiles.has(hexKey(h));
   const nodes = new Map();
   const pois = new Map();
+  const fields = new Map();
   const world = {
     seedNumber: 1,
     has,
@@ -58,6 +59,16 @@ export function asciiWorld(rows) {
       pois.set(hexKey(h), Object.freeze({ q: h.q, r: h.r, type, name, uses }));
     },
     cells: () => [...tiles.values()].map((t) => hex(t.q, t.r)),
+    /** W11: hand-placed anomaly fields (none unless a test adds them). */
+    anomalies: [],
+    anomalyFieldAt: (h) => fields.get(hexKey(h)) ?? null,
+    /** Place an anomaly field of `kind` over `hexes` (the first is its heart); a Drift's current runs along `dir`. */
+    setAnomaly(kind, hexes, dir = 0) {
+      const f = Object.freeze({ id: world.anomalies.length, kind, heart: hexes[0], hexes, dir });
+      world.anomalies.push(f);
+      for (const h of hexes) fields.set(hexKey(h), f);
+      return f;
+    },
   };
   return { world, marks, costOf: (h) => { const t = tileAt(h); return t ? TERRAIN[t.terrain].moveCost : Infinity; } };
 }

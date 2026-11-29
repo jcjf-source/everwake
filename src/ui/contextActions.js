@@ -3,7 +3,8 @@
  * each option, and the action each one performs. Pure (no DOM); main.js
  * renders it through hud.showActions, and the browser check mirrors it.
  *
- * Order: consumables while hurt, then points of interest in reach, then resource
+ * Order: consumables while hurt, then points of interest in reach (W12: then a
+ * lead's site and your remains), then resource
  * nodes in reach, and last Return (end the expedition) on sanctuary
  * ground once it has begun. Only valid options are offered, and each still goes
  * through the turn pipeline when pressed. Nothing is offered while
@@ -19,17 +20,29 @@ import { gatherButton } from './gatherText.js';
 import { interactButton } from './poiText.js';
 import { checkReturn } from '../systems/expedition.js';
 import { returnButton } from './expeditionText.js';
+import { checkProbe } from '../systems/anomalies.js';
+import { probeButton } from './anomalyText.js';
+import { hexDistance } from '../world/hex.js';
+import { searchOptions, recoverOptions } from '../systems/leads.js';
+import { searchButton, recoverButton } from './leadText.js';
 
 /**
- * @typedef {{ kind: 'use' | 'interact' | 'gather' | 'return', o: object }} ContextOption
+ * @typedef {{ kind: 'use' | 'interact' | 'searchLead' | 'recoverRemains' | 'gather' | 'probe' | 'return', o: object }} ContextOption
  * @returns {ContextOption[]}
  */
-export function contextOptions(game, { travelling = false } = {}) {
+export function contextOptions(game, { travelling = false, selected = null } = {}) {
   if (travelling || game.battle) return [];
+  // W11: with a hex selected within reach of a throw, and a stone to throw, test the ground.
+  const probe = selected && !game.scene && game.expedition?.status === 'active' && checkProbe(game, selected).ok
+    ? [{ kind: 'probe', o: { at: { q: selected.q, r: selected.r }, distance: hexDistance(selected, game.player.position) } }] : [];
   return [
     ...useOptions(game).map((o) => ({ kind: 'use', o })),
     ...interactOptions(game).map((o) => ({ kind: 'interact', o })),
+    // W12: a revealed lead's site, and your remains, in reach.
+    ...searchOptions(game).map((o) => ({ kind: 'searchLead', o })),
+    ...recoverOptions(game).map((o) => ({ kind: 'recoverRemains', o })),
     ...gatherOptions(game).map((o) => ({ kind: 'gather', o })),
+    ...probe,
     ...(checkReturn(game).ok ? [{ kind: 'return', o: {} }] : []),
   ];
 }
@@ -41,6 +54,9 @@ export function buttonFor({ kind, o }) {
     case 'interact': return { key: `p${o.at.q},${o.at.r}`, kind, poi: o.poi.type, ...interactButton(o) };
     case 'use': return { key: `u${o.item}`, kind, resource: o.item, ...combatButton(kind, o) };
     case 'return': return { key: kind, kind, ...returnButton() };
+    case 'probe': return { key: `t${o.at.q},${o.at.r}`, kind, resource: 'stone', ...probeButton(o.distance) };
+    case 'searchLead': return { key: `l${o.at.q},${o.at.r}`, kind, poi: 'lead', ...searchButton(o) };
+    case 'recoverRemains': return { key: `x${o.at.q},${o.at.r}`, kind, poi: 'remains', ...recoverButton() };
     default: return { key: kind, kind, text: kind, where: '', label: kind };
   }
 }

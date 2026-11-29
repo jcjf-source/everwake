@@ -3,7 +3,11 @@
  * exploring, and the upgrades it buys at the sanctuary.
  *
  *   game.progress = { insight, upgrades: { id: level }, history: [report…], blueprints: [id], prepared: { card: n },
- *                     knownRelics: [id] }
+ *                     knownRelics: [id], attuned: [hex] }
+ * (`attuned`: the waystones attuned in this world, W09, systems/waystones.js;
+ * `studied`, `probed`: anomaly kinds studied and hexes probed, W11, systems/anomalies.js;
+ * `lore`, `leads`, `remains`: lore fragments read, leads held and the remains of the last defeat,
+ * W12, systems/leads.js.)
  *
  * *Player persistent state* (see "State model" in docs/TECHNICAL.md): it
  * survives death and every expedition, and is saved with the game
@@ -49,7 +53,7 @@ export const INSIGHT = Object.freeze({
 });
 
 export function createProgress() {
-  return { insight: 0, upgrades: {}, history: [], blueprints: startingBlueprints(), prepared: {}, knownRelics: [] };
+  return { insight: 0, upgrades: {}, history: [], blueprints: startingBlueprints(), prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null };
 }
 
 /**

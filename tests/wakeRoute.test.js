@@ -100,6 +100,7 @@ test('past Breaking the route home costs health, and the estimate matches what w
   const p = path(1, 7, 1);
   game.expedition.wake = 120; // 3 health per 4 move-cost
   game.expedition.tally.peakWake = 120;
+  game.expedition.hound = { id: 0, slain: true }; // W10: this is about the walk, not the Hound
   game.player.health = game.player.maxHealth = 40;
   const est = routeEstimate(game, p);
   // Move-cost outside the ward: 1 + 2 + 3 + 2 + 2 + 1 = 11 → 33 owed → 8 health, 1 carried.

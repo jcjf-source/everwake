@@ -42,12 +42,51 @@ import { bandSpawns } from '../systems/bands.js';
 import { checkDropCard, dropCard } from '../systems/pouch.js';
 import { checkChoose, chooseOption, checkPick, pickReward } from '../systems/sites.js';
 import { checkSlotRelic, slotRelic } from '../systems/relics.js';
+import { checkProbe, probe } from '../systems/anomalies.js';
+import { checkSearch, searchLead, checkRecover, recoverRemains } from '../systems/leads.js';
 
 /** @typedef {{ q: number, r: number }} Hex */
 
 const isHex = (h) => !!h && Number.isInteger(h.q) && Number.isInteger(h.r);
 
 export const ACTIONS = Object.freeze({
+  /**
+   * W11: throw a stone at a hex within ANOMALY.probeRange: `{ type: 'probe', at }`.
+   * Costs 1 stone and a turn, but no Wake. Shows whether the hex is anomaly ground.
+   */
+  probe: Object.freeze({
+    cost: 1,
+    validate(game, action) {
+      return checkProbe(game, action.at);
+    },
+    apply(game, action) {
+      return { events: probe(game, action.at) };
+    },
+  }),
+  /**
+   * W12: search a revealed lead's site in reach: `{ type: 'searchLead', at }`.
+   * A turn, and the Wake a site adds; its event opens (systems/leads.js).
+   */
+  searchLead: Object.freeze({
+    cost: 1,
+    validate: (game, action) => checkSearch(game, action.at),
+    apply(game, action) {
+      const charge = chargeOf(game, action);
+      const events = searchLead(game, action.at);
+      events.push(...payCharge(game, charge, 'site'));
+      if (charge.whole > 0) events.push(...bandSpawns(game));
+      return { events };
+    },
+  }),
+  /**
+   * W12: take back the pack and relics left where you last fell:
+   * `{ type: 'recoverRemains', at }`. A turn, no Wake.
+   */
+  recoverRemains: Object.freeze({
+    cost: 1,
+    validate: (game, action) => checkRecover(game, action.at),
+    apply: (game) => ({ events: recoverRemains(game) }),
+  }),
   /**
    * Step to an adjacent walkable hex that no enemy stands on: `{ type: 'move', to }`.
    * The first step this expedition into a distance tier further out reports

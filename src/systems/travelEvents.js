@@ -29,6 +29,8 @@
  *
  * Simulation only (no DOM).
  */
+import { raiseWake } from './wake.js';
+import { relicRule, noteRule } from './relics.js';
 import { TRAVEL_EVENTS } from '../data/expeditionTuning.js';
 import { TERRAIN } from '../data/terrain.js';
 import { EVENTS } from '../data/events.js';
@@ -100,6 +102,9 @@ export function createLegReaction() {
     const carried = x.travelCarry + stepUnits({ world: game.world, isWalked: game.memory.isWalked }, action.to);
     x.travelCarry = carried % LEG_UNITS;
     for (let due = Math.floor(carried / LEG_UNITS); due > 0; due--) {
+      // W11: the Glass Moth's catch: every leg adds Wake.
+      const perLeg = relicRule(game, 'wakePerLeg');
+      if (perLeg > 0) out.push(...raiseWake(game, perLeg, 'relic'), ...noteRule(game, 'wakePerLeg'));
       if (!canOpen(game)) {
         x.travelChecks += 1; // lost, but counted, so the rolls after it stay the same
         continue;

@@ -16,7 +16,7 @@
 export const JOURNAL_VERSION = 1;
 
 /** Event types the journal keeps. */
-export const JOURNAL_EVENTS = Object.freeze(['discovered', 'interacted', 'blueprintLearned']);
+export const JOURNAL_EVENTS = Object.freeze(['discovered', 'interacted', 'blueprintLearned', 'anomalyStudied', 'loreFound', 'leadFound', 'remainsRecovered']); // W11: anomalies studied; W12: lore, leads and remains
 
 const isHex = (h) => !!h && Number.isSafeInteger(h.q) && Number.isSafeInteger(h.r);
 

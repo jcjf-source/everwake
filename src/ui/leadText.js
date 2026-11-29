@@ -1,0 +1,96 @@
+/**
+ * Words for leads, lore and remains (W12; systems/leads.js): the readout
+ * of their events, the outcome lines, the context buttons, the journal
+ * entries and the sanctuary's list of open leads.
+ */
+import { leadDef } from '../data/leads.js';
+import { loreDef, LORE } from '../data/lore.js';
+import { itemDef } from '../data/items.js';
+import { relicDef } from '../data/relics.js';
+import { bearing } from './poiText.js';
+
+const leadName = (id) => leadDef(id)?.name ?? 'a place';
+
+/** "2 food, 1 hunting knife" for a bundle. */
+function bundle(items) {
+  return Object.entries(items).map(([id, n]) => {
+    const d = itemDef(id);
+    const name = (n === 1 ? d?.name : d?.plural ?? `${d?.name ?? id}s`) ?? id;
+    return `${n} ${name.toLowerCase()}`;
+  }).join(', ');
+}
+
+/** Readout text for a lead, lore or remains event, or null if `e` isn't one. */
+export function describeLeadEvent(e) {
+  switch (e.type) {
+    case 'loreFound': return `Lore ${e.number}: ${e.title}, noted in your journal`;
+    case 'leadFound': return `A lead: ${leadName(e.lead).toLowerCase()}. Its search circle is on your map`;
+    case 'leadRevealed': return `You have found it: ${leadName(e.lead).toLowerCase()}`;
+    case 'leadSearched': return `You search ${leadName(e.lead).toLowerCase()}`;
+    case 'remainsRecovered': {
+      const what = [bundle(e.items), ...e.relics.map((id) => relicDef(id)?.name ?? id)].filter(Boolean).join(', ');
+      return `You take back what you lost${what ? `: ${what}` : ''}`;
+    }
+    default: return null;
+  }
+}
+
+/** What a `lead` or `lore` effect did (systems/sites.js `applied`), as an outcome line, or null. */
+export function describeLeadApplied(a) {
+  if (a.kind === 'lore') {
+    const d = loreDef(a.lore);
+    return a.already ? `${d.title}: you have read this before` : `Lore ${d.number}: ${d.title}`;
+  }
+  if (a.kind === 'lead') {
+    if (a.already) return `${leadName(a.lead)}: a lead you already hold`;
+    return a.placed ? `A lead: ${leadName(a.lead)} (marked on your map)` : `A lead, but it points nowhere you can go`;
+  }
+  return null;
+}
+
+/** The journal line for a lead, lore or remains entry, or null. */
+export function leadJournalText(e) {
+  switch (e.type) {
+    case 'loreFound': return `Lore ${e.number}, ${e.title}: ${loreDef(e.lore)?.text ?? ''}`;
+    case 'leadFound': return `A lead, from ${e.name}: ${leadDef(e.lead)?.clue ?? ''}`;
+    case 'remainsRecovered': return 'Took back the pack and relics left where you fell';
+    default: return null;
+  }
+}
+
+/** The context button for searching a lead's site (`o`: systems/leads.js searchOptions). */
+export function searchButton(o) {
+  return { text: 'Search', where: leadName(o.lead), label: `Search ${leadName(o.lead).toLowerCase()} (a lead's site)` };
+}
+
+/** The context button for recovering the remains. */
+export function recoverButton() {
+  return { text: 'Take back', where: 'your remains', label: 'Take back the pack and relics you lost here' };
+}
+
+/** Why a search or a recovery was refused. */
+export function describeLeadRefused(kind, reason) {
+  const what = kind === 'recoverRemains' ? 'Take back' : 'Search';
+  switch (reason) {
+    case 'tooFar': return `${what} · step next to it first`;
+    case 'notActive': return `${what} · set out first`;
+    default: return `${what} · nothing there`;
+  }
+}
+
+/**
+ * The sanctuary's "Open leads" lines: `[{ title, text }]` for each open
+ * lead (its clue, and where its circle lies from the sanctuary), then the
+ * remains if there are any.
+ */
+export function openLeadLines(leads, remains, sanctuary) {
+  const lines = leads.filter((l) => !l.done).map((l) => ({
+    title: leadDef(l.id).name,
+    text: `${leadDef(l.id).clue} The search circle is ${bearing(sanctuary, l.centre)}${l.revealed ? '; you have found the spot' : ''}.`,
+  }));
+  if (remains) lines.push({ title: 'Your remains', text: `Where you last fell, ${bearing(sanctuary, remains.at)}: your pack and relics are still there.` });
+  return lines;
+}
+
+/** "Lore: 3 of 10 fragments" for the journal and the sanctuary. */
+export const loreSummary = (lore) => `Lore: ${lore.length} of ${LORE.length} fragments`;

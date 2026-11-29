@@ -1,0 +1,287 @@
+/**
+ * The tilted view (prototype, `?view=tilt`): the main map seen by a camera
+ * that looks down at an angle, with near rows a little larger than far ones.
+ *
+ * World space is the same as the flat view's (hexToPixel at BASE_HEX_SIZE,
+ * see camera.js), plus a height `z` in the same units. A world point is
+ * shown at
+ *
+ *   X = (x - cam.x) * zoom,  Y = (y - cam.y) * zoom,  s = P / (P - Y)
+ *   screen = (cx + X * s,  cy + (Y * SQUASH - z * zoom) * s)
+ *
+ * where P is the perspective distance in CSS pixels. The camera centre is
+ * shown at the viewport centre at ground level, as in the flat view, so
+ * the camera itself (pan, zoom bounds, follow) is unchanged.
+ *
+ * A TiltView carries `toScreen`, `toHex` and `visible`, which gridView.js
+ * hands calls to, so the overlay art (routes, markers, enemies, the player)
+ * and the main view's hit-testing work on it unchanged, and the Map dialog
+ * keeps the flat view. All functions are pure.
+ */
+import { hex, hexToPixel, pixelToHex, hexesInRange } from '../world/hex.js';
+import { BASE_HEX_SIZE, clampCamera } from './camera.js';
+import { FOG } from '../world/mapMemory.js';
+
+/** How much the ground is flattened vertically (1 = looking straight down). */
+export const TILT_SQUASH = 0.62;
+/** Perspective distance as a multiple of the viewport height: larger is flatter. */
+export const PERSPECTIVE = 4.5;
+/** Nearest a point may come to the camera, as a fraction of P (keeps s finite). */
+const MIN_DEPTH = 0.2;
+
+/** Slab thickness in world units, and each terrain's top height in slabs. */
+export const SLAB = 9;
+const HEIGHTS = Object.freeze({
+  deepWater: 0, shallowWater: 0,
+  sand: 0.75, grassland: 1, forest: 1, denseForest: 1.05,
+  hills: 1.7, rocky: 1.9, mountains: 2.6,
+});
+/** Unknown ground is drawn as one flat, low slab, so it gives nothing away. */
+export const UNKNOWN_HEIGHT = 0.6 * SLAB;
+/** Highest anything stands (mountain tops plus trees), for culling. */
+const MAX_PROP_HEIGHT = 2.6 * SLAB + 60;
+
+export function isWaterTerrain(terrain) {
+  return terrain === 'deepWater' || terrain === 'shallowWater';
+}
+
+/** Height of a tile's top in world units. */
+export function terrainHeight(terrain) {
+  return (HEIGHTS[terrain] ?? 1) * SLAB;
+}
+
+/**
+ * Height of the top of the hex as the player sees it: unknown hexes are all
+ * one height, so neither drawing nor tapping reveals what is under the fog.
+ * @param {(h:{q:number,r:number}) => boolean} has
+ * @param {(h:{q:number,r:number}) => {terrain:string}} tileAt
+ * @param {{ stateAt: (h:{q:number,r:number}) => number } | null} fog
+ */
+export function makeHeightAt(has, tileAt, fog) {
+  return (h) => {
+    if (!has(h)) return 0;
+    if (fog && fog.stateAt(h) === FOG.UNKNOWN) return UNKNOWN_HEIGHT;
+    return terrainHeight(tileAt(h).terrain);
+  };
+}
+
+/**
+ * @typedef {{
+ *   kind: 'tilt', cam: {x:number,y:number,zoom:number}, zoom: number,
+ *   cx: number, cy: number, P: number, width: number, height: number,
+ *   size: number, originX: number, originY: number,
+ *   heightAt: (h:{q:number,r:number}) => number,
+ *   toScreen: (h:{q:number,r:number}) => {x:number,y:number},
+ *   toHex: (x:number, y:number) => {q:number,r:number},
+ *   visible: Function,
+ * }} TiltView
+ */
+
+/**
+ * @param {{x:number,y:number,zoom:number}} cam
+ * @param {number} width
+ * @param {number} height
+ * @param {(h:{q:number,r:number}) => number} [heightAt] tile top height (world units)
+ * @param {(h:{q:number,r:number}) => boolean} [has] which hexes exist, for hit-testing
+ * @returns {TiltView}
+ */
+export function createTiltView(cam, width, height, heightAt = () => 0, has = () => true) {
+  const view = {
+    kind: 'tilt',
+    cam: { x: cam.x, y: cam.y, zoom: cam.zoom },
+    zoom: cam.zoom,
+    cx: width / 2,
+    cy: height / 2,
+    P: PERSPECTIVE * Math.max(height, 320),
+    width,
+    height,
+    // Hex size at the camera centre: the art's scale for markers and lines.
+    size: BASE_HEX_SIZE * cam.zoom,
+    // Kept so code that reads a GridView's origin still gets numbers.
+    originX: width / 2 - cam.x * cam.zoom,
+    originY: height / 2 - cam.y * cam.zoom,
+    heightAt,
+  };
+  view.toScreen = (h) => hexTopCentre(view, h);
+  view.toHex = (x, y) => pickHex(view, x, y, has);
+  view.visible = (w, hgt, include, padding = 1) => tiltVisibleHexes(view, include, padding);
+  return view;
+}
+
+/** Screen position and scale of a world point at height z. */
+export function project(view, wx, wy, z = 0) {
+  const X = (wx - view.cam.x) * view.zoom;
+  const Y = (wy - view.cam.y) * view.zoom;
+  const d = Math.max(view.P * MIN_DEPTH, view.P - Y);
+  const s = view.P / d;
+  return { x: view.cx + X * s, y: view.cy + (Y * TILT_SQUASH - z * view.zoom) * s, s };
+}
+
+/** Screen centre of a hex's top. */
+export function hexTopCentre(view, h) {
+  const p = hexToPixel(h, BASE_HEX_SIZE);
+  const { x, y } = project(view, p.x, p.y, view.heightAt(h));
+  return { x, y };
+}
+
+/**
+ * The world point at height z that is shown at (sx, sy), or null above the
+ * horizon. Inverse of `project`.
+ */
+export function unproject(view, sx, sy, z = 0) {
+  const k = (sy - view.cy) / view.P;
+  if (TILT_SQUASH + k <= 1e-6) return null;
+  const Y = (k * view.P + z * view.zoom) / (TILT_SQUASH + k);
+  const d = Math.max(view.P * MIN_DEPTH, view.P - Y);
+  const s = view.P / d;
+  const X = (sx - view.cx) / s;
+  return { x: view.cam.x + X / view.zoom, y: view.cam.y + Y / view.zoom };
+}
+
+/** Unit corner directions (pointy-top, as hexCorners), computed once. */
+const CORNERS = Array.from({ length: 6 }, (_, i) => {
+  const a = (Math.PI / 180) * (60 * i - 30);
+  return [Math.cos(a), Math.sin(a)];
+});
+
+/** World corner i (0…6, wrapping) of a hex, at a fraction of its size. */
+export function worldCorner(h, i, scale = 1) {
+  const p = hexToPixel(h, BASE_HEX_SIZE);
+  const [cx, cy] = CORNERS[i % 6];
+  return { x: p.x + BASE_HEX_SIZE * scale * cx, y: p.y + BASE_HEX_SIZE * scale * cy };
+}
+
+/** The six projected corners of a hex at height z and a fraction of its size. */
+export function hexPolygon(view, h, z, scale = 1) {
+  const p = hexToPixel(h, BASE_HEX_SIZE);
+  const r = BASE_HEX_SIZE * scale;
+  const out = new Array(6);
+  for (let i = 0; i < 6; i++) {
+    const q = project(view, p.x + r * CORNERS[i][0], p.y + r * CORNERS[i][1], z);
+    out[i] = { x: q.x, y: q.y };
+  }
+  return out;
+}
+
+function cross(o, a, b) {
+  return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+}
+
+/** Convex hull (monotone chain), counter-clockwise in screen space. */
+function convexHull(points) {
+  const pts = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  const lower = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper = [];
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  upper.pop();
+  lower.pop();
+  return lower.concat(upper);
+}
+
+function insideConvex(poly, x, y) {
+  let sign = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    const c = (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
+    if (Math.abs(c) < 1e-9) continue;
+    const sg = Math.sign(c);
+    if (sign === 0) sign = sg;
+    else if (sg !== sign) return false;
+  }
+  return true;
+}
+
+/**
+ * Draw order of hexes in the tilted view: far rows first, and within a row
+ * from the edges towards the centre (so side faces overlap correctly).
+ * Later in this order means in front.
+ */
+export function drawOrderKey(view, h) {
+  const p = hexToPixel(h, BASE_HEX_SIZE);
+  const sx = project(view, p.x, p.y, 0).x;
+  return h.r * 1e6 - Math.abs(sx - view.cx);
+}
+
+/**
+ * The hex under a screen point, taking height into account: a raised hex
+ * (its top and its sides) covers whatever is behind it, as drawn. Hexes not
+ * in `has` are skipped; with nothing under the point the ground hex is
+ * returned (callers check it exists).
+ */
+export function pickHex(view, sx, sy, has = () => true) {
+  const ground = unproject(view, sx, sy, 0);
+  if (!ground) return pixelToHex(0, -1e9, BASE_HEX_SIZE);
+  const g = pixelToHex(ground.x, ground.y, BASE_HEX_SIZE);
+  let best = null;
+  let bestKey = -Infinity;
+  // A raised top is drawn above its ground position: look a few rows nearer the camera too.
+  for (const h of hexesInRange(g, 3)) {
+    if (!has(h)) continue;
+    const z = view.heightAt(h);
+    const prism = convexHull([...hexPolygon(view, h, z), ...hexPolygon(view, h, 0)]);
+    if (!insideConvex(prism, sx, sy)) continue;
+    const key = drawOrderKey(view, h);
+    if (key > bestKey) { best = h; bestKey = key; }
+  }
+  return best ?? g;
+}
+
+/**
+ * Every hex whose slab (or what stands on it) may show in the viewport,
+ * filtered by `include`, in no particular order. Work is proportional to
+ * the hexes on screen.
+ */
+export function tiltVisibleHexes(view, include, padding = 1) {
+  const { width, height } = view;
+  // Far edge: the top of the screen at ground level (above the horizon, the far limit).
+  const top = unproject(view, view.cx, 0, 0);
+  const farY = top ? top.y : view.cam.y - (view.P * (1 - MIN_DEPTH)) / view.zoom;
+  // Near edge: tall things below the bottom of the screen can still reach into it.
+  const bottom = unproject(view, view.cx, height, MAX_PROP_HEIGHT);
+  const nearY = bottom ? bottom.y : view.cam.y;
+  const rowH = 1.5 * BASE_HEX_SIZE;
+  const hexW = Math.sqrt(3) * BASE_HEX_SIZE;
+  const rMin = Math.floor((farY - BASE_HEX_SIZE) / rowH) - padding;
+  const rMax = Math.ceil((nearY + BASE_HEX_SIZE) / rowH) + padding;
+  const out = [];
+  for (let r = rMin; r <= rMax; r++) {
+    const wy = r * rowH;
+    const s = project(view, view.cam.x, wy, 0).s;
+    const half = (width / 2) / (s * view.zoom) + hexW;
+    const qMin = Math.floor((view.cam.x - half) / hexW - r / 2) - padding;
+    const qMax = Math.ceil((view.cam.x + half) / hexW - r / 2) + padding;
+    for (let q = qMin; q <= qMax; q++) {
+      const h = hex(q, r);
+      if (include(h)) out.push(h);
+    }
+  }
+  return out;
+}
+
+/**
+ * Zoom by `factor` keeping the ground point under (sx, sy) fixed, as
+ * camera.zoomAt does for the flat view.
+ */
+export function zoomAtTilt(cam, factor, sx, sy, width, height) {
+  if (!(factor > 0) || !Number.isFinite(factor)) return cam;
+  const before = unproject(createTiltView(cam, width, height), sx, sy, 0);
+  const zoom = Math.min(cam.maxZoom, Math.max(cam.minZoom, cam.zoom * factor));
+  const next = { ...cam, zoom };
+  const after = unproject(createTiltView(next, width, height), sx, sy, 0);
+  if (!before || !after) return clampCamera(next);
+  return clampCamera({ ...next, x: cam.x + before.x - after.x, y: cam.y + before.y - after.y });
+}
+
+/** A drag of (dx, dy) screen pixels, with vertical drags scaled for the tilt. */
+export function panByTilt(cam, dx, dy) {
+  return clampCamera({ ...cam, x: cam.x - dx / cam.zoom, y: cam.y - dy / (cam.zoom * TILT_SQUASH) });
+}
