@@ -141,11 +141,11 @@ async function boot() {
 
   const canvas = document.getElementById('world-canvas');
 
-  // Prototype views (not saved; the URL chooses): `?view=tilt` draws the main map with the tilted
-  // camera (render/tiltView.js, render/tiltRenderer.js; the Map dialog stays flat), and
-  // `?weather=storm` draws a storm over it (render/weatherArt.js). Both are visual only.
+  // The main map is drawn with the tilted camera (render/tiltView.js, render/tiltRenderer.js; the
+  // Map dialog stays flat); `?view=flat` draws it flat instead. `?weather=storm` draws a storm over
+  // it (render/weatherArt.js). Both are visual only and not saved.
   const params = new URLSearchParams(window.location.search);
-  const tilted = params.get('view') === 'tilt';
+  const tilted = params.get('view') !== 'flat';
   const weather = params.get('weather') === 'storm' ? 'storm' : null;
   const tilt = tilted ? await import('./render/tiltView.js') : null;
   const tiltArt = tilted ? await import('./render/tiltRenderer.js') : null;

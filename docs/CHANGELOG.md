@@ -5,6 +5,10 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### The tilted view is the default
+- The main map is now drawn with the tilted view. `?view=flat` brings back the flat view. The Map dialog stays flat.
+- `npm run check:browser` checks the tilted view; `EVERWAKE_VIEW=flat` checks the flat one. Both pass.
+
 ### W09: Waystones and the hold
 - **Waystones** stand on high ground: one in the Inner Wilds and two each in the Mid Wilds and the Deep Frontier. They are sighted from 8 hexes (10 from hills) and drawn as a tall stone with a ring that glows once attuned.
 - **Activating** a waystone starts a **hold**: a battle on the stone that lasts 6 turns while enemies arrive in waves, one wave in the Quiet and one more for each band (Breaking: five). The battle shows "Hold the stone: turn 2 of 6 · 2 more to come". Hold it, and the stone carries you home with everything you carry. Flee, and the hold is over and you stay out.
