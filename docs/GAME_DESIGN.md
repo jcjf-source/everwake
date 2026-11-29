@@ -24,11 +24,11 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 
 ## World
 - A single seeded world persists across expeditions. The same seed and coordinates produce stable terrain.
-- The long-term design is chunk-based and expandable in every direction; the prototype uses a bounded hexagon (radius 40).
+- The long-term design is chunk-based and expandable in every direction; the prototype uses a bounded hexagon (radius 85) whose edge is a natural rim of sea and mountains that no tool crosses.
 - Generate terrain in coherent layers: elevation and water flow; temperature/moisture; biome; terrain and vegetation; landmarks; structures; creatures and events.
 - Terrain: grassland, forest, dense forest, water, shallow water, hills, mountains, sand, rocky ground, ruins. There are no roads. Deep water and mountains are walls until research gives the tools to cross them.
 - Points of interest should fit their surroundings. Ruins may be on defensible terrain; caves in rocky/mountainous regions; settlements near water and fertile land.
-- **Distance tiers:** the Inner Wilds, the Mid Wilds and the Deep Frontier are rings by distance from the sanctuary. Further out, sites hold richer rewards and enemies are stronger. Entering a tier for the first time is announced, and the Map shows the rings.
+- **Distance tiers:** the Inner Wilds, the Mid Wilds and the Deep Frontier are rings by distance from the sanctuary (from 0, 25 and 55 hexes). Further out, sites hold richer rewards and enemies are stronger. Entering a tier for the first time is announced, and the Map shows the rings.
 - The world seed is displayed and retained. Creating a new world asks for confirmation before replacing the old one.
 
 ## Hex movement and map

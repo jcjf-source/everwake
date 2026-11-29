@@ -161,7 +161,7 @@ test('placement does not depend on how far the cell scan reaches', () => {
   const w = createWorld('everwake', 40);
   const indexOf = (h) => (w.has(h) ? (h.r + 40) * 81 + (h.q + 40) : -1);
   const wider = placePois(w.seedNumber, {
-    radius: 60, has: w.has, tileAt: w.tileAt, isWalkable: w.isWalkable, resourceAt: w.resourceAt, indexOf, sanctuary: w.sanctuary,
+    radius: 60, has: w.has, isRim: w.isRim, tileAt: w.tileAt, isWalkable: w.isWalkable, resourceAt: w.resourceAt, indexOf, sanctuary: w.sanctuary,
   });
   assert.deepEqual(wider.pois, w.pois.filter((p) => p.type !== 'anomaly')); // W11: hearts are placed with their fields
 });
@@ -172,7 +172,7 @@ test('placement golden fingerprint (bump POI_LAYOUT_VERSION if this changes on p
   const fp = hashString(w.pois.map((p) => `${p.q},${p.r},${p.type},${p.name},${p.uses}`).join(';'));
   assert.equal(`${w.pois.length}:${fp}`, GOLDEN);
 });
-const GOLDEN = '67:2150364023'; // W09: waystones (POI_LAYOUT_VERSION 2); W11: anomaly hearts; W13: gated sites (3)
+const GOLDEN = '49:10570946'; // W09: waystones (POI_LAYOUT_VERSION 2); W11: anomaly hearts; W13: gated sites (3); larger world (4)
 
 test('finds are fixed by the seed and come from the type table', () => {
   const poi = { q: 3, r: -2, type: 'ruins' };

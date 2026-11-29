@@ -95,9 +95,11 @@ export function drawNoWayMarker(ctx, view, h) {
 /**
  * The player: a hooded wanderer carrying a lantern. Simplified to a ringed
  * token when hexes are small, so the player is findable at every zoom.
+ * `at` (optional): the screen point to draw at instead of `h`'s centre,
+ * for the glide between hexes (render/motion.js).
  */
-export function drawPlayer(ctx, view, h) {
-  const c = hexToScreen(view, h);
+export function drawPlayer(ctx, view, h, at = null) {
+  const c = at ?? hexToScreen(view, h);
   const s = view.size;
 
   const glow = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, s * 1.1);

@@ -21,6 +21,7 @@ import { hexToScreen } from './gridView.js';
 import { TERRAIN_PALETTE, tilePaletteIndex } from './terrainStyle.js';
 import { drawTerrainDetails, drawSanctuary } from './terrainArt.js';
 import { drawStepRim, drawRoute, drawNoWayMarker, drawPlayer } from './entityArt.js';
+import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
 import { drawFogEdge } from './fogArt.js';
 import { drawResourceNodes, drawGatherTargets, NODE_MIN_SIZE } from './resourceArt.js';
@@ -223,7 +224,7 @@ export function drawGrid(ctx, frame) {
   if (frame.route && frame.player) drawRoute(ctx, view, frame.player, frame.route.path, frame.route.mode);
   if (frame.noWay) drawNoWayMarker(ctx, view, frame.noWay);
   if (frame.enemies) drawEnemies(ctx, view, frame.enemies.filter((e) => isOnScreen(view, e.position, width, height)));
-  if (frame.player && isOnScreen(view, frame.player, width, height)) drawPlayer(ctx, view, frame.player);
+  if (frame.player && isOnScreen(view, frame.player, width, height)) drawPlayer(ctx, view, frame.player, playerPoint(view, frame));
 
   // Coordinate debug labels (only when hexes are big enough to read).
   if (ui.showCoords && size >= MIN_LABEL_SIZE) {
@@ -310,4 +311,15 @@ function isOnScreen(view, h, width, height) {
   const c = hexToScreen(view, h);
   const m = view.size * 2;
   return c.x > -m && c.y > -m && c.x < width + m && c.y < height + m;
+}
+
+/**
+ * Where the player's token is drawn: gliding between hexes while
+ * `frame.playerMotion` `{ from, to, t }` is set (render/motion.js), else null
+ * (the player's hex centre).
+ */
+function playerPoint(view, frame) {
+  const m = frame.playerMotion;
+  if (!m) return null;
+  return tokenPoint(hexToScreen(view, m.from), hexToScreen(view, m.to), m.t, view.size);
 }

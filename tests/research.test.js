@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { WORLD } from '../src/data/expeditionTuning.js';
 import { asciiGame } from './helpers/asciiMap.js';
 import { hex } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
@@ -181,7 +182,7 @@ test('the Filter Mask: Mirefog still hides you but no longer hurts', () => {
 
 test('gated sites: in deep water or mountains, reached only with a tool, beyond the Inner Wilds, with richer picks', () => {
   for (const seed of ['everwake', 'sim-1', 'shore-42']) {
-    const w = createWorld(seed, 40);
+    const w = createWorld(seed, WORLD.radius);
     const gated = w.pois.filter((p) => ['deepWater', 'mountains'].includes(w.tileAt(p).terrain));
     assert.ok(gated.length >= 1 && gated.length <= GATED.perTier.mid + GATED.perTier.deep, `${seed}: ${gated.length}`);
     for (const p of gated) {
@@ -204,23 +205,29 @@ test('saves keep research and refuse an impossible level', () => {
   assert.equal(researchProblem(game.progress.research), null);
   assert.match(researchProblem({ raft: 2 }), /impossible level/);
   assert.match(researchProblem({ boat: 1 }), /unknown research/);
-  const w = createWorld('everwake', 40);
+  const w = createWorld('everwake', WORLD.radius);
   const g = createGame(w);
   g.progress.research = { rope: 1, wardCharm: 2 };
   const data = JSON.parse(JSON.stringify(serializeGame(g, { savedAt: 'x' })));
-  const back = restoreGame(data, { radius: 40, makeWorld: () => w });
+  const back = restoreGame(data, { radius: WORLD.radius, makeWorld: () => w });
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.game.progress.research, { rope: 1, wardCharm: 2 });
   data.progress.research = { rope: 3 };
-  assert.match(restoreGame(data, { radius: 40, makeWorld: () => w }).error, /impossible level/);
+  assert.match(restoreGame(data, { radius: WORLD.radius, makeWorld: () => w }).error, /impossible level/);
   // A player out on deep water loads with the Raft, and is refused without it.
-  const water = w.cells.find((h) => w.tileAt(h).terrain === 'deepWater' && !w.poiAt(h) && !g.enemies.at(h));
+  const water = w.cells.find((h) => w.tileAt(h).terrain === 'deepWater' && !w.isRim(h) && !w.poiAt(h) && !g.enemies.at(h));
   g.player.position = water;
   g.progress.research = { raft: 1 };
   const afloat = JSON.parse(JSON.stringify(serializeGame(g, { savedAt: 'x' })));
-  assert.ok(restoreGame(afloat, { radius: 40, makeWorld: () => w }).ok);
+  assert.ok(restoreGame(afloat, { radius: WORLD.radius, makeWorld: () => w }).ok);
   afloat.progress.research = {};
-  assert.match(restoreGame(afloat, { radius: 40, makeWorld: () => w }).error, /stands where they cannot/);
+  assert.match(restoreGame(afloat, { radius: WORLD.radius, makeWorld: () => w }).error, /stands where they cannot/);
+  // The world's rim wall stays shut even with the Raft and the Picks.
+  const rim = w.cells.find((h) => w.isRim(h) && w.tileAt(h).terrain === 'deepWater');
+  g.player.position = rim;
+  g.progress.research = { raft: 1 };
+  const adrift = JSON.parse(JSON.stringify(serializeGame(g, { savedAt: 'x' })));
+  assert.match(restoreGame(adrift, { radius: WORLD.radius, makeWorld: () => w }).error, /stands where they cannot/);
 });
 
 test('Workshop text', () => {

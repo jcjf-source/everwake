@@ -344,7 +344,7 @@ Simulation targets (W14), to be checked with `npm run sim`:
 - Each research project needs 1–3 expeditions aimed at it.
 
 ## 15. Open questions
-1. ~~**Turn granularity in travel.**~~ Settled (W07, 2026-11-28): auto-walk moves one hex per turn, so enemy reactions and the pipeline stay as they are, at 100 ms a step.
+1. ~~**Turn granularity in travel.**~~ Settled (W07, 2026-11-28): auto-walk moves one hex per turn, so enemy reactions and the pipeline stay as they are, at 100 ms a step (220 ms with a glide since the larger-world pass).
 2. ~~**Camping.**~~ Settled (2026-11-28): no camping. The Wake rising past Breaking is what forces a return (§5.4).
 3. ~~**The premise.**~~ Settled (2026-11-28): the premise in §9.3 is adopted.
 4. ~~**Gather.**~~ Settled (2026-11-28): resource nodes and Gather stay as they are, with +1 Wake per gather (§5.1).

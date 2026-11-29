@@ -11,12 +11,13 @@ const report = installErrorReporter({
   dismiss: document.getElementById('error-dismiss'),
 });
 
-// Bounded prototype map (1 + 3*R*(R+1) = 4921 hexes); see world.js for chunking.
-const WORLD_RADIUS = 40;
+// Bounded prototype map (radius in data/expeditionTuning.js WORLD; set at boot); see world.js for chunking.
+let WORLD_RADIUS = 0;
 // Largest hex size in the Map overview (a small explored area is not blown up).
 const MAP_MAX_HEX = 16;
 
 async function boot() {
+  WORLD_RADIUS = (await import('./data/expeditionTuning.js')).WORLD.radius;
   const [
     { attachCanvasSurface },
     camera,
@@ -86,6 +87,7 @@ async function boot() {
     { groundOf, terrainOn, toolsOf },
     research,
     researchText,
+    glide,
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -155,6 +157,7 @@ async function boot() {
     import('./systems/tools.js'),
     import('./systems/research.js'),
     import('./ui/researchText.js'),
+    import('./render/motion.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
@@ -358,6 +361,24 @@ async function boot() {
     return tilt.createTiltView(cam, width, height, tilt.makeHeightAt(world.has, world.tileAt, memory), world.has);
   }
 
+  // Larger-world pass: the token glides one hex at a time (render/motion.js). A move of one hex
+  // starts a glide from where it was drawn last; anything longer (home, a waystone) snaps.
+  let shownAt = { ...player.position };
+  let walkGlide = null;
+  function playerMotion() {
+    const now = performance.now();
+    if (!hexEquals(shownAt, player.position)) {
+      walkGlide = motion && hexDistance(shownAt, player.position) === 1
+        ? { from: shownAt, to: { ...player.position }, start: now } : null;
+      shownAt = { ...player.position };
+    }
+    if (!walkGlide) return null;
+    const t = glide.progress(walkGlide.start, glide.STEP_GLIDE_MS, now);
+    if (t >= 1) { walkGlide = null; return null; }
+    requestAnimationFrame(() => surface.requestRepaint());
+    return { from: walkGlide.from, to: walkGlide.to, t };
+  }
+
   const surface = attachCanvasSurface(
     canvas,
     (ctx, width, height) => {
@@ -374,6 +395,7 @@ async function boot() {
         sanctuary: world.sanctuary,
         ui,
         player: player.position,
+        playerMotion: playerMotion(),
         stepRim: travel.active ? [] : hexNeighbors(player.position).filter((h) => groundOf(game).isWalkable(h) && !enemyInfo(h)),
         route,
         noWay: ui.noWay,
@@ -455,7 +477,29 @@ async function boot() {
     return true;
   }
 
+  // Larger-world pass: a recentre that follows the player glides there (render/motion.js);
+  // any other camera change (a pan, a zoom, a jump) cancels the glide.
+  let camGlide = null;
+  function glideCamera(target) {
+    if (!motion) { updateCamera(target); return; }
+    camGlide = { fromX: cam.x, fromY: cam.y, toX: target.x, toY: target.y, start: performance.now() };
+    const tick = () => {
+      if (!camGlide) return;
+      const t = glide.easeInOut(glide.progress(camGlide.start, glide.CAMERA_GLIDE_MS, performance.now()));
+      const g = camGlide;
+      setCamera(camera.clampCamera({ ...cam, x: g.fromX + (g.toX - g.fromX) * t, y: g.fromY + (g.toY - g.fromY) * t }));
+      if (t < 1) requestAnimationFrame(tick);
+      else camGlide = null;
+    };
+    requestAnimationFrame(tick);
+  }
+
   function updateCamera(next) {
+    camGlide = null;
+    setCamera(next);
+  }
+
+  function setCamera(next) {
     cam = next;
     hud.showZoom(cam);
     // The world moved under a stationary mouse: keep hover truthful.
@@ -477,7 +521,7 @@ async function boot() {
     const under = height - hudBottom.getBoundingClientRect().top + view.size;
     const myBottom = Math.min(height * 0.45, Math.max(my, under));
     if (c.x < mx || c.x > width - mx || c.y < my || c.y > height - myBottom) {
-      updateCamera(camera.centerOnHex(cam, player.position));
+      if (!camGlide) glideCamera(camera.centerOnHex(cam, player.position));
     }
   }
 

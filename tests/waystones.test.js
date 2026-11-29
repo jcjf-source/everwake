@@ -4,7 +4,7 @@ import { asciiGame } from './helpers/asciiMap.js';
 import { hex, hexDistance, hexEquals } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
 import { tierOf } from '../src/world/tiers.js';
-import { HOLD } from '../src/data/expeditionTuning.js';
+import { HOLD, WORLD } from '../src/data/expeditionTuning.js';
 import { SIGHTING } from '../src/data/sighting.js';
 import { createTurnSystem, setOut } from '../src/core/game.js';
 import { createCombatReactions, fromBattleAction, battleFitProblem } from '../src/systems/battleFlow.js';
@@ -54,7 +54,7 @@ function playOut(turns, game, limit = 40) {
 
 test('waystones are placed in every tier, on high ground, spaced apart, and sighted from afar', () => {
   for (const seed of ['everwake', 'alder', 'brine', 'sim-9']) {
-    const w = createWorld(seed, 40);
+    const w = createWorld(seed, WORLD.radius);
     const stones = w.pois.filter((p) => p.type === 'waystone');
     for (const tier of ['inner', 'mid', 'deep']) {
       const n = stones.filter((p) => tierOf(w, p) === tier).length;
@@ -221,15 +221,15 @@ test('a waystone not yet attuned can\'t be set out from', () => {
 
 test('saves keep attuned waystones, and refuse one that names no waystone', async () => {
   const { createGame } = await import('../src/core/game.js');
-  const w = createWorld('everwake', 40);
+  const w = createWorld('everwake', WORLD.radius);
   const game = createGame(w);
   const stone = w.pois.find((p) => p.type === 'waystone');
   game.progress.attuned = [{ q: stone.q, r: stone.r }];
   const data = JSON.parse(JSON.stringify(serializeGame(game)));
-  const back = restoreGame(data, { radius: 40 });
+  const back = restoreGame(data, { radius: WORLD.radius });
   assert.equal(back.ok, true, back.error);
   assert.deepEqual(back.game.progress.attuned, [{ q: stone.q, r: stone.r }]);
   const bad = JSON.parse(JSON.stringify(data));
   bad.progress.attuned = [{ q: w.sanctuary.q, r: w.sanctuary.r }];
-  assert.match(restoreGame(bad, { radius: 40 }).error, /no waystone/);
+  assert.match(restoreGame(bad, { radius: WORLD.radius }).error, /no waystone/);
 });

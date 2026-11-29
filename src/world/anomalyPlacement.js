@@ -23,7 +23,8 @@ import { TIERS } from '../data/expeditionTuning.js';
 import { SANCTUARY_CLEARANCE } from './poiPlacement.js';
 
 /** Bump when the fields this places change. */
-export const ANOMALY_LAYOUT_VERSION = 1;
+/** 2: larger world, fields 2/5/8 by tier. */
+export const ANOMALY_LAYOUT_VERSION = 2;
 
 const SALT = 0x0a4011a1;
 const isWater = (t) => t === 'deepWater' || t === 'shallowWater';

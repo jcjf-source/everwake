@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { WORLD } from '../src/data/expeditionTuning.js';
 import { asciiGame } from './helpers/asciiMap.js';
 import { hex, hexDistance, hexEquals, hexNeighbor } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
@@ -33,8 +34,8 @@ function setup({ wake = 0, at = hex(6, 4) } = {}) {
 
 test('fields are placed in every tier, 3–7 hexes, more deeper in, on dry ground clear of everything else', () => {
   for (const seed of ['everwake', 'alder', 'brine', 'sim-9']) {
-    const w = createWorld(seed, 40);
-    assert.deepEqual(w.anomalies, createWorld(seed, 40).anomalies, 'deterministic');
+    const w = createWorld(seed, WORLD.radius);
+    assert.deepEqual(w.anomalies, createWorld(seed, WORLD.radius).anomalies, 'deterministic');
     for (const tier of ['inner', 'mid', 'deep']) {
       const n = w.anomalies.filter((f) => tierOf(w, f.heart) === tier).length;
       assert.ok(n >= 1 && n <= ANOMALY.perTier[tier], `${seed} ${tier}: ${n}`);
@@ -188,19 +189,19 @@ test('the Glass Moth shows every field, and each leg of travel adds 1 Wake', () 
 });
 
 test('saves keep what has been studied and probed, and refuse nonsense', () => {
-  const w = createWorld('everwake', 40);
+  const w = createWorld('everwake', WORLD.radius);
   const game = createGame(w);
   const f = w.anomalies[0];
   game.progress.studied = ['drift'];
   game.progress.probed = [{ q: f.hexes[0].q, r: f.hexes[0].r }];
   const data = JSON.parse(JSON.stringify(serializeGame(game)));
-  const back = restoreGame(data, { radius: 40 });
+  const back = restoreGame(data, { radius: WORLD.radius });
   assert.equal(back.ok, true, back.error);
   assert.deepEqual(back.game.progress.studied, ['drift']);
   assert.deepEqual(back.game.progress.probed, game.progress.probed);
   assert.equal(anomalyKnowledgeProblem({ studied: ['nope'] }, w), 'studied anomalies must be distinct kinds');
   const bad = JSON.parse(JSON.stringify(data));
   bad.progress.probed = [{ q: 999, r: 0 }];
-  assert.match(restoreGame(bad, { radius: 40 }).error, /probed/);
+  assert.match(restoreGame(bad, { radius: WORLD.radius }).error, /probed/);
   assert.ok(Object.keys(ANOMALIES).every((k) => ANOMALIES[k].rule && ANOMALIES[k].about));
 });

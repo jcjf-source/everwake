@@ -17,6 +17,9 @@ import { TERRAIN } from '../data/terrain.js';
 import { hex, hexDistance, hexNeighbors, hexesInRange } from './hex.js';
 import { createHexGrid } from './hexGrid.js';
 import { createTerrainGenerator, GENERATOR_VERSION } from './worldGen.js';
+import { createNoise2D, fbm } from './noise.js';
+import { hashInts } from '../core/rng.js';
+import { WORLD } from '../data/expeditionTuning.js';
 import { seedToNumber } from './seed.js';
 import { placeResourceNodes, RESOURCE_LAYOUT_VERSION } from './resourceNodes.js';
 import { placePois, POI_LAYOUT_VERSION } from './poiPlacement.js';
@@ -38,7 +41,23 @@ export function createWorld(seed, radius) {
   const span = 2 * radius + 1;
   const indexOf = (h) => (grid.has(h) ? (h.r + radius) * span + (h.q + radius) : -1);
   const tiles = new Array(span * span).fill(null);
-  for (const h of grid.cells) tiles[indexOf(h)] = gen.tileAt(h.q, h.r);
+  const rim = createRim(seedNumber, radius);
+  for (const h of grid.cells) tiles[indexOf(h)] = rim(gen.tileAt(h.q, h.r));
+  // The rim's sea keeps a shallow margin wherever it meets land, as lakes do (worldGen layer 5).
+  const margin = [];
+  for (const h of grid.cells) {
+    const t = tiles[indexOf(h)];
+    if (t.terrain !== 'deepWater' || radius - hexDistance(h, ORIGIN) > WORLD.rimMax) continue;
+    if (hexNeighbors(h).some((n) => grid.has(n) && !isWaterId(tiles[indexOf(n)].terrain) && tiles[indexOf(n)].terrain !== 'mountains')) margin.push(h);
+  }
+  for (const h of margin) tiles[indexOf(h)] = Object.freeze({ ...tiles[indexOf(h)], terrain: 'shallowWater', river: false });
+  // The rim's wall: its deep water and mountains, which no tool opens (systems/tools.js groundOf).
+  const rimWall = new Uint8Array(span * span);
+  for (const h of grid.cells) {
+    const t = tiles[indexOf(h)].terrain;
+    if (radius - hexDistance(h, ORIGIN) <= WORLD.rimMax && (t === 'deepWater' || t === 'mountains')) rimWall[indexOf(h)] = 1;
+  }
+  const isRim = (h) => { const i = indexOf(h); return i >= 0 && rimWall[i] === 1; };
 
   /** @returns {import('./worldGen.js').Tile | null} */
   function tileAt(h) {
@@ -52,9 +71,10 @@ export function createWorld(seed, radius) {
   };
 
   const sanctuary = placeSanctuary(grid, tileAt, isWalkable, radius);
-  const resources = placeResourceNodes(seedNumber, grid.cells, tileAt, indexOf, sanctuary.hex);
+  // No resource nodes on the rim wall: nothing could ever reach them.
+  const resources = placeResourceNodes(seedNumber, grid.cells.filter((h) => !isRim(h)), tileAt, indexOf, sanctuary.hex);
   const pois = placePois(seedNumber, {
-    radius, has: grid.has, tileAt, isWalkable, resourceAt: resources.nodeAt, indexOf, sanctuary: sanctuary.hex,
+    radius, has: grid.has, isRim, tileAt, isWalkable, resourceAt: resources.nodeAt, indexOf, sanctuary: sanctuary.hex,
   });
   const enemySpawns = placeEnemies(seedNumber, {
     radius, has: grid.has, tileAt, isWalkable, poiAt: pois.poiAt, pois: pois.pois, sanctuary: sanctuary.hex,
@@ -84,6 +104,8 @@ export function createWorld(seed, radius) {
     has: grid.has,
     tileAt,
     isWalkable,
+    /** The world's rim wall (createRim): deep water and mountains at the edge that no tool opens. */
+    isRim,
     sanctuary: sanctuary.hex,
     /** Size of the walkable region reachable from the sanctuary. */
     reachableFromSanctuary: sanctuary.reachable,
@@ -106,6 +128,41 @@ export function createWorld(seed, radius) {
     /** Where each enemy lives (baseline: live positions are game state, systems/enemies.js), row order. */
     enemySpawns,
   });
+}
+
+const RIM_SALT = 0x51a7e0d9;
+const isWaterId = (t) => t === 'deepWater' || t === 'shallowWater';
+/** Elevation from which the rim is a wall of mountains rather than open sea. */
+const RIM_CLIFF = 0.6;
+
+/**
+ * The world's natural edge (larger-world pass): the outermost rings of the
+ * bounded map become open sea, or a wall of mountains where the land runs
+ * high, so the end of the map reads as a coast or a range rather than a
+ * void. The band is WORLD.rimMin–rimMax hexes deep, varying smoothly round
+ * the map, with a shallow margin on its inner edge where it is sea. Pure:
+ * a function of the seed, the radius and the tile. Rim tiles keep their
+ * elevation and moisture, so nothing downstream (resources, sites) treats
+ * them as anything but water or mountains.
+ */
+export function createRim(seedNumber, radius) {
+  const noise = createNoise2D(hashInts(seedNumber, RIM_SALT));
+  const { rimMin, rimMax } = WORLD;
+  const span = rimMax - rimMin;
+  return (tile) => {
+    const inward = radius - hexDistance(tile, ORIGIN);
+    if (inward >= rimMax + 1) return tile;
+    const x = Math.sqrt(3) * (tile.q + tile.r / 2);
+    const y = 1.5 * tile.r;
+    const depth = rimMin + span * (fbm(noise, x / 14, y / 14, 2) * 0.5 + 0.5);
+    if (inward >= depth + 1) return tile;
+    const cliff = tile.elevation >= RIM_CLIFF;
+    let terrain;
+    if (inward >= depth) terrain = cliff ? tile.terrain : 'shallowWater';
+    else terrain = cliff ? 'mountains' : 'deepWater';
+    if (terrain === tile.terrain) return tile;
+    return Object.freeze({ ...tile, terrain, river: false });
+  };
 }
 
 /** Walkable hexes connected to `start` (6-neighbour flood fill). */

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { WORLD } from '../src/data/expeditionTuning.js';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexKey } from '../src/world/hex.js';
 import { TERRAIN } from '../src/data/terrain.js';
@@ -96,8 +97,9 @@ test('placement: deterministic, terrain-appropriate, never on the sanctuary', ()
 test('placement is a pure function of (seed, tile): order- and map-size-independent', () => {
   const seed = seedToNumber('everwake');
   const big = createWorld('everwake', 40);
-  const small = createWorld('everwake', 12);
+  const small = createWorld('everwake', 16);
   for (const h of small.cells) {
+    if (16 - hexDistance(h, hex(0, 0)) <= WORLD.rimMax) continue; // the rim is the edge's own terrain
     if (hexDistance(h, small.sanctuary) === 0 || hexDistance(h, big.sanctuary) === 0) continue;
     assert.deepEqual(small.resourceAt(h), big.resourceAt(h), hexKey(h));
     assert.deepEqual(nodeForTile(seed, big.tileAt(h)), big.resourceAt(h));
@@ -110,7 +112,7 @@ test('placement golden fingerprint (bump RESOURCE_LAYOUT_VERSION if this changes
   const fp = hashString(w.resourceNodes.map((n) => `${n.q},${n.r},${n.kind},${n.uses}`).join(';'));
   assert.equal(`${w.resourceNodes.length}:${fp}`, GOLDEN);
 });
-const GOLDEN = '490:2841906290';
+const GOLDEN = '367:838592151'; // larger world: terrain generator 2, none on the rim wall (RESOURCE_LAYOUT_VERSION 2)
 
 // ---------------------------------------------------------------- gather action
 

@@ -5,6 +5,15 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### The larger world
+- **The world is bigger:** radius 85 instead of 40, about 4.5 times the land. The Mid Wilds now start 25 hexes out and the Deep Frontier 55, so reaching the far side of the map is a real undertaking, and attuned waystones matter for getting there.
+- **Broader land:** lakes, ridges, forests and rivers are about half as wide again, so a region takes a while to cross.
+- **A natural edge:** the map ends in open sea, or a wall of mountains where the land runs high, instead of a void. Not even the Raft or the Picks get you through it.
+- **More to find further out:** waystones 1/3/4 by tier (was 1/2/2), anomaly fields 2/5/8 (was 2/3/4), gated sites 0/2/3 (was 0/1/2).
+- **Travel you can see:** a walk steps every 220 ms (was 100), and the wanderer glides from hex to hex with a small footstep; the camera glides when it recentres. Reduced motion keeps the snap.
+- **Zoom:** the world view zooms out to 0.6 at most (was 0.4); the Map dialog is the overview.
+- Old saves are refused (save format 19).
+
 ### W13: Research and tools
 - **The Workshop** on the sanctuary screen: seven research projects, each needing specific things brought home. What you have of each need is shown against it, and research is done between expeditions, like crafting.
   - **Climbing rope** (6 wood, 1 lore fragment read) opens "climb" options.

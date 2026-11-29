@@ -15,6 +15,11 @@
 import { hexToPixel, hexDimensions } from '../world/hex.js';
 
 export const BASE_HEX_SIZE = 32;
+/**
+ * The furthest the world view zooms out (larger-world pass: 0.6, was 0.4).
+ * Held in, so the land stays bigger than the screen; the Map dialog is the overview.
+ */
+export const MIN_ZOOM = 0.6;
 
 /**
  * @typedef {{
@@ -30,7 +35,7 @@ export function createCamera(opts = {}) {
     x: 0,
     y: 0,
     zoom: 1,
-    minZoom: 0.4,
+    minZoom: MIN_ZOOM,
     maxZoom: 2.5,
     bounds: null,
     ...opts,
@@ -125,7 +130,7 @@ export function gridWorldBounds(radius) {
  * A comfortable starting zoom: about `hexesAcross` hexes across the shorter
  * viewport dimension, clamped to the camera's zoom bounds.
  */
-export function initialZoom(width, height, { hexesAcross = 11, minZoom = 0.4, maxZoom = 2.5 } = {}) {
+export function initialZoom(width, height, { hexesAcross = 11, minZoom = MIN_ZOOM, maxZoom = 2.5 } = {}) {
   const { width: hexW } = hexDimensions(BASE_HEX_SIZE);
   const zoom = Math.min(width, height) / (hexW * hexesAcross);
   return Math.min(maxZoom, Math.max(minZoom, zoom));

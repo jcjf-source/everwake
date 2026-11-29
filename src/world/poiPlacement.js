@@ -36,8 +36,8 @@ import { GATED } from '../data/research.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { hexDistance, hexNeighbors } from './hex.js';
 
-/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. 3: W13, gated sites. */
-export const POI_LAYOUT_VERSION = 3;
+/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. 3: W13, gated sites. 4: larger world, waystones 1/3/4 by tier. */
+export const POI_LAYOUT_VERSION = 4;
 
 /** Cell size in hexes (axial). Must exceed MIN_SPACING. */
 export const CELL = 7;
@@ -249,7 +249,7 @@ function flood(ctx, starts, open, size) {
  * places on deep water (a shrine) or mountains (a cave) that the Raft or
  * the Picks can reach from the sanctuary's ground but nothing else can:
  * at least GATED.fromHome hexes from any hex walkable from the sanctuary
- * without tools, not on a resource node or the map's rim, and spaced from
+ * without tools, not on a resource node, the map's last ring or the world's rim wall (world.js isRim), and spaced from
  * the other places as the cells' places are (MIN_SPACING, SAME_TYPE_SPACING). A seeded score picks them, one of each gate first
  * where a tier holds two.
  * @returns {Array<{ q: number, r: number, type: string }>}
@@ -273,11 +273,11 @@ function placeGated(s, ctx, others) {
   }
   const placed = [];
   const byGate = Object.entries(GATED.types).map(([terrain, type]) => {
-    const reach = flood(ctx, home.list, (h) => ctx.isWalkable(h) || terrainAt(h) === terrain, size);
+    const reach = flood(ctx, home.list, (h) => ctx.isWalkable(h) || (terrainAt(h) === terrain && !ctx.isRim?.(h)), size);
     const list = [];
     for (const h of reach.list) {
       if (near[ctx.indexOf(h)]) continue;
-      if (terrainAt(h) !== terrain || ctx.resourceAt(h) || !hexNeighbors(h).every(ctx.has)) continue;
+      if (terrainAt(h) !== terrain || ctx.resourceAt(h) || ctx.isRim?.(h) || !hexNeighbors(h).every(ctx.has)) continue;
       list.push({ q: h.q, r: h.r, type, gate: terrain, score: toUnit(hashInts(s, h.q, h.r, 0x6a7e)) });
     }
     return list;

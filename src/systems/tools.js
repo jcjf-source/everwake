@@ -10,6 +10,7 @@
  * (data/research.js TOOL_TERRAIN gives what they cost). Only the player's
  * movement reads it: route planning, single steps, the Wake of a step, the
  * travel event count, the HUD and the save check of where the player stands.
+ * The world's rim wall (world.js isRim) is never opened.
  * Enemies, spawns, placement and battle arenas keep the generated world's
  * walkability (`world.isWalkable`), so tools never change the world.
  *
@@ -73,9 +74,11 @@ export function groundOf(game) {
   if (!byTools) groundCache.set(world, (byTools = new Map()));
   let ground = byTools.get(key);
   if (!ground) {
+    // The world's rim wall stays shut whatever the tools (larger-world pass, world.js isRim).
     const terrainAt = (h) => {
       const t = world.tileAt(h);
-      return t ? terrainWith(tools, t.terrain) : null;
+      if (!t) return null;
+      return world.isRim?.(h) ? TERRAIN[t.terrain] : terrainWith(tools, t.terrain);
     };
     ground = Object.freeze(Object.create(world, {
       terrainAt: { value: terrainAt },

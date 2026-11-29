@@ -19,7 +19,7 @@ import { PLAYER_BASE } from '../src/entities/player.js';
 import { ENEMY_TYPES } from '../src/data/enemies.js';
 import { UPGRADES, UPGRADE_IDS, effectsOf, maxLevel } from '../src/data/upgrades.js';
 import { nodeState } from '../src/systems/gathering.js';
-import { POUCH, WAKE } from '../src/data/expeditionTuning.js';
+import { POUCH, WAKE, WORLD } from '../src/data/expeditionTuning.js';
 import { INSIGHT, buyUpgrade, checkBuy, insightFor } from '../src/systems/progression.js';
 import { lastReport, sightRadiusOf, summarize } from '../src/systems/expedition.js';
 import { chargeOf, gatherWakeOf, WAKE_UNITS } from '../src/systems/wake.js';
@@ -30,7 +30,7 @@ import { restoreGame, SAVE_VERSION, serializeGame } from '../src/systems/persist
 import * as X from '../src/ui/expeditionText.js';
 import { battleAct, loseBattle, winBattle } from './helpers/battle.js';
 
-const RADIUS = 40;
+const RADIUS = WORLD.radius;
 const SEED = 'everwake';
 const world = createWorld(SEED, RADIUS);
 const opts = { radius: RADIUS, makeWorld: (s, r) => (s === SEED && r === RADIUS ? world : createWorld(s, r)) };
@@ -143,7 +143,7 @@ test('Scavenger: a real Gather raises no Wake and yields its bonus, at any level
     learn(game, 'scavenger', level);
     setOut(game);
     assert.equal(gatherWakeOf(game), level > 0 ? 0 : WAKE.gather);
-    const node = world.resourceNodes.find((n) => hexDistance(n, world.sanctuary) > 4);
+    const node = world.resourceNodes.find((n) => hexDistance(n, world.sanctuary) > 4 && hexNeighbors(n).some((h) => world.isWalkable(h) && !inSanctuaryWard(world, h)));
     const spot = hexNeighbors(node).find((h) => world.isWalkable(h) && !game.enemies.at(h) && !inSanctuaryWard(world, h));
     moveTo(game, spot);
     const before = game.expedition.wake;

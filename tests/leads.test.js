@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { WORLD } from '../src/data/expeditionTuning.js';
 import { hexDistance, hexEquals, hexNeighbor } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
 import { tierOf } from '../src/world/tiers.js';
@@ -22,7 +23,7 @@ import { journalText } from '../src/ui/poiText.js';
 import { contextOptions, buttonFor, actionFor } from '../src/ui/contextActions.js';
 import { openLeadLines } from '../src/ui/leadText.js';
 
-const RADIUS = 40;
+const RADIUS = WORLD.radius;
 
 /** All effects of an event's options, flattened. */
 const effectsOf = (d) => d.options.flatMap((o) => o.outcomes.flatMap((out) => out.effects));
