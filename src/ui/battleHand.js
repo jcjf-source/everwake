@@ -17,6 +17,7 @@
  * reaches it; the pointer is read on the whole scene, going by where the
  * cards rest.
  */
+import { createCardFace } from './cardFace.js';
 import { CARD_RATIO, HAND_SHOWS, cardWidth, handSlots, keptCount, peekScale, slotAt, spring } from './handLayout.js';
 
 /** How far the pointer must move before a press is a drag and not a tap (CSS px). */
@@ -30,16 +31,6 @@ const FADE = 380;
 
 const PROPS = ['x', 'y', 'r', 's', 'rx', 'ry'];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-
-/** Each card's picture, by what it mainly does (battleText.js `art`). */
-const GLYPHS = Object.freeze({
-  attack: 'M24 82 80 22M44 86 86 44M16 62 58 16',
-  block: 'M50 12 82 24V50C82 70 66 84 50 90 34 84 18 70 18 50V24Z',
-  dodge: 'M26 24 50 50 26 76M52 24 76 50 52 76',
-  heal: 'M50 90C18 70 18 30 50 10 82 30 82 70 50 90ZM50 84V34',
-  trick: 'M50 12 60 40 88 50 60 60 50 88 40 60 12 50 40 40Z',
-});
-const SVG = 'http://www.w3.org/2000/svg';
 
 /**
  * @param {{ stage: HTMLElement, layer: HTMLElement, drawPile: HTMLElement, discardPile: HTMLElement,
@@ -91,31 +82,8 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
 
   // ---------------------------------------------------------------- the cards
 
-  function span(cls, text) {
-    const s = document.createElement('span');
-    s.className = cls;
-    if (text !== undefined) s.textContent = text;
-    return s;
-  }
-  function footOf(c) {
-    if (c.kind === 'charged') return `Charged ${'◆'.repeat(c.charges)}`;
-    return `${c.honed ? 'Honed ' : ''}${c.kind === 'technique' ? 'technique' : 'gear'}`;
-  }
   function mount(c, from) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = `battle-card battle-card--${c.kind} battle-card--${c.art}${c.honed ? ' battle-card--honed' : ''}`;
-    const cost = span('battle-card__cost', String(c.cost));
-    cost.setAttribute('aria-hidden', 'true');
-    const art = span('battle-card__art');
-    const svg = document.createElementNS(SVG, 'svg');
-    svg.setAttribute('viewBox', '0 0 100 100');
-    svg.setAttribute('aria-hidden', 'true');
-    const path = document.createElementNS(SVG, 'path');
-    path.setAttribute('d', GLYPHS[c.art] ?? GLYPHS.trick);
-    svg.append(path);
-    art.append(svg);
-    b.append(cost, span('battle-card__name', c.title), art, span('battle-card__about', c.about), span('battle-card__foot', footOf(c)));
+    const b = createCardFace(c, 'button');
     el.layer.append(b);
     const p = { x: from.x, y: from.y, r: -30, s: 0.25, rx: 0, ry: 0 };
     const view = { c, el: b, p, t: { ...p }, v: { x: 0, y: 0, r: 0, s: 0, rx: 0, ry: 0 }, z: -1, waitUntil: 0, shown: '' };

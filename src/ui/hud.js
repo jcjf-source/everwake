@@ -69,11 +69,20 @@ export function createHud(el, handlers) {
     if (btn) handlers.onAction(Number(btn.dataset.index));
   });
   let actionsSig = null;
+  /** When the readout last changed, and whether the player lets things move. */
+  let readoutAt = 0;
+  const motion = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   return {
     /** Main feedback line (selection, route, travel progress). */
     showReadout(text) {
+      if (el.readout.textContent === text) return;
       el.readout.textContent = text;
+      // A new line settles in (css/motion.css has the rest of the motion). Not while lines follow
+      // one another quickly, as on a walk, where it would only flicker.
+      const now = Date.now();
+      if (motion && now - readoutAt > 700) el.readout.animate?.([{ opacity: 0.3, transform: 'translateY(0.3rem)' }, { opacity: 1, transform: 'none' }], { duration: 360, easing: 'ease-out' });
+      readoutAt = now;
     },
     /** Player position. */
     showStatus(text) {

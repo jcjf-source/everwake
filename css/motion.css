@@ -1,0 +1,153 @@
+/* Everwake — motion. Every entrance, exit and transition of the interface is here, so the feel
+   can be tuned in one place. Nothing in this file changes where anything ends up: with reduced
+   motion set (the whole file is inside the media query) the interface is simply there at once.
+
+   Panels move by a short slide and a fade, never by scale: code that measures a panel as it
+   opens (the map's canvas, the battle hand) must find it at its real size. */
+
+/* The health bar and the Wake meter fill smoothly: a registered property can be animated. */
+@property --hp { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --wake { syntax: "<number>"; inherits: true; initial-value: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+
+  /* ------------------------------------------------------------ panels
+     A panel rises into place as its backdrop darkens, and sinks away when closed. The exit
+     needs \`allow-discrete\` (the dialog leaves the top layer only when the transition ends);
+     browsers without it close at once, as before. A closing panel takes no clicks. */
+  .world-dialog {
+    opacity: 0;
+    translate: 0 1.1rem;
+    transition:
+      opacity 0.25s ease-in,
+      translate 0.25s ease-in,
+      overlay 0.25s allow-discrete,
+      display 0.25s allow-discrete;
+  }
+  .world-dialog[open] {
+    opacity: 1;
+    translate: 0 0;
+    transition:
+      opacity 0.42s var(--ease-out),
+      translate 0.59s var(--ease-out),
+      overlay 0.59s allow-discrete,
+      display 0.59s allow-discrete;
+  }
+  @starting-style {
+    .world-dialog[open] { opacity: 0; translate: 0 1.6rem; }
+  }
+  .world-dialog:not([open]) { pointer-events: none; }
+  .world-dialog::backdrop {
+    opacity: 0;
+    transition: opacity 0.28s ease-in, overlay 0.28s allow-discrete, display 0.28s allow-discrete;
+  }
+  .world-dialog[open]::backdrop { opacity: 1; transition: opacity 0.56s ease-out, overlay 0.56s allow-discrete, display 0.56s allow-discrete; }
+  @starting-style {
+    .world-dialog[open]::backdrop { opacity: 0; }
+  }
+  /* The start screen and the sanctuary are arrivals: slower, from further. */
+  .start-dialog[open], .sanctuary-dialog[open] { transition-duration: 0.7s, 0.91s, 0.91s, 0.91s; }
+  @starting-style {
+    .start-dialog[open], .sanctuary-dialog[open] { translate: 0 2.4rem; }
+  }
+  /* The battle takes the whole screen: it fades in over the map, and its table follows. */
+  .battle-dialog, .battle-dialog[open] { translate: none; }
+  .battle-dialog[open] { transition-duration: 0.63s; }
+  @starting-style {
+    .battle-dialog[open] { translate: none; }
+  }
+  .battle-dialog[open] .battle-top,
+  .battle-dialog[open] .battle-controls { animation: fade-in 0.7s 0.28s ease-out backwards; }
+  .battle-dialog[open] .battle-plate { animation: fade-in 0.56s 0.49s ease-out backwards; }
+
+  /* A panel's heading rule draws itself from the left. */
+  .world-dialog[open] h2::after { animation: rule-draw 0.98s 0.14s var(--ease-out) backwards; transform-origin: left; }
+
+  /* ------------------------------------------------------------ scenes and picks
+     A scene's text comes first, then its options one after another; a pick's tiles are dealt. */
+  .event-dialog[open] .event-dialog__text { animation: rise-in 0.63s 0.11s var(--ease-out) backwards; }
+  .event-options > li { animation: rise-in 0.56s var(--ease-out) backwards; }
+  .event-options > li:nth-child(1) { animation-delay: 0.22s; }
+  .event-options > li:nth-child(2) { animation-delay: 0.32s; }
+  .event-options > li:nth-child(3) { animation-delay: 0.42s; }
+  .event-options > li:nth-child(4) { animation-delay: 0.52s; }
+  .event-options > li:nth-child(n + 5) { animation-delay: 0.62s; }
+  .event-options[data-pick] > li { animation-name: deal-in; animation-duration: 0.7s; animation-timing-function: var(--ease-spring); }
+  .event-options[data-pick] > li:nth-child(1) { animation-delay: 0.17s; }
+  .event-options[data-pick] > li:nth-child(2) { animation-delay: 0.31s; }
+  .event-options[data-pick] > li:nth-child(3) { animation-delay: 0.45s; }
+  .event-options[data-pick] > li:nth-child(4) { animation-delay: 0.59s; }
+  .event-options[data-pick] > .event-options__skip { animation-name: fade-in; animation-delay: 0.77s; }
+  /* A tile leans towards the pointer; its card comes up a little, as one does from a hand. */
+  .event-pick { transition: border-color 0.15s, background-color 0.15s, transform 0.22s var(--ease-spring), box-shadow 0.2s; }
+  .event-pick:hover { transform: translateY(-5px); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--kind); }
+  .event-pick .battle-card { transition: transform 0.28s var(--ease-spring), box-shadow 0.2s; }
+  .event-pick:hover .battle-card, .event-pick:focus-visible .battle-card { transform: translateY(-6px) rotate(-1.5deg) scale(1.03); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 16px 26px rgba(0, 0, 0, 0.6); }
+  .event-pick:not(.event-pick--card) .event-option__body::before { animation: emblem-glow 2.8s ease-in-out infinite; }
+  /* What came of it: the text, then each line, then the way on. */
+  .event-outcome:not([hidden]) { animation: rise-in 0.56s var(--ease-out) backwards; }
+  .event-outcome__lines li { animation: slide-in 0.49s var(--ease-out) backwards; }
+  .event-outcome__lines li:nth-child(1) { animation-delay: 0.25s; }
+  .event-outcome__lines li:nth-child(2) { animation-delay: 0.36s; }
+  .event-outcome__lines li:nth-child(3) { animation-delay: 0.48s; }
+  .event-outcome__lines li:nth-child(n + 4) { animation-delay: 0.59s; }
+  .event-outcome .world-dialog__actions { animation: fade-in 0.56s 0.56s ease-out backwards; }
+
+  /* ------------------------------------------------------------ tabs and lists */
+  .tabs__tab { transition: color 0.18s, background-color 0.18s, box-shadow 0.25s var(--ease-out); }
+  .tabs__panel:not([hidden]) { animation: tab-in 0.45s var(--ease-out); }
+  .pack-row, .journal-entry { transition: background-color 0.15s; }
+  .pack-row:hover { background: rgba(201, 169, 92, 0.05); }
+  .pack-message:not(:empty) { animation: fade-in 0.42s ease-out; }
+
+  /* ------------------------------------------------------------ buttons
+     A button lifts under the pointer and sinks when pressed; the main one catches the light. */
+  .hud-button { transition: border-color 0.15s, color 0.15s, background-color 0.15s, transform 0.16s var(--ease-spring), box-shadow 0.16s; }
+  .hud-button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 5px 12px rgba(0, 0, 0, 0.45); }
+  .hud-button:active:not(:disabled) { transform: translateY(1px) scale(0.98); transition-duration: 0.05s; }
+  .hud-button--primary, .battle-basic--end { position: relative; overflow: hidden; }
+  .hud-button--primary::after, .battle-basic--end::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.45) 50%, transparent 65%);
+    translate: -110% 0;
+    pointer-events: none;
+  }
+  .hud-button--primary:hover:not(:disabled)::after, .battle-basic--end:hover:not(:disabled)::after { translate: 110% 0; transition: translate 0.6s ease-out; }
+  /* Set out waits for you: a slow glow. */
+  .sanctuary-dialog[open] #set-out { animation: beckon 2.6s 1.4s ease-in-out infinite; }
+
+  /* ------------------------------------------------------------ the map's overlay
+     The status panel and the bottom stack settle in when the page opens; what can be done here
+     pops up when it changes; the bars fill rather than jump. */
+  .hud-top { animation: fade-in 1.12s ease-out backwards; }
+  .hud-info { animation: slide-in 0.84s 0.21s var(--ease-out) backwards; }
+  .hud-zoom { animation: fade-in 0.84s 0.42s ease-out backwards; }
+  .hud-bottom { animation: fade-in 0.84s 0.35s ease-out backwards; }
+  .hud-actions-row .hud-button { animation: pop-in 0.3s var(--ease-spring) backwards; }
+  .hud-actions-row .hud-button:nth-child(2) { animation-delay: 0.07s; }
+  .hud-actions-row .hud-button:nth-child(n + 3) { animation-delay: 0.14s; }
+  .hud-status--health { transition: --hp 0.7s var(--ease-out), border-color 0.42s; }
+  .wake-bar__meter { transition: --wake 0.98s var(--ease-out), border-color 0.56s; }
+
+  /* ------------------------------------------------------------ the battle's table */
+  .battle-orb { transition: filter 0.25s, transform 0.25s var(--ease-spring); }
+  .battle-orb.is-empty { transform: scale(0.92); }
+  .battle-tag { animation: pop-in 0.35s var(--ease-spring); }
+  .battle-dialog__choices:not([hidden]) { animation: rise-in 0.35s var(--ease-out); }
+
+  @keyframes fade-in { from { opacity: 0; } }
+  @keyframes rise-in { from { opacity: 0; transform: translateY(0.7rem); } }
+  @keyframes slide-in { from { opacity: 0; transform: translateX(-0.8rem); } }
+  @keyframes tab-in { from { opacity: 0; transform: translateY(0.5rem); } }
+  @keyframes deal-in { from { opacity: 0; transform: translateY(2.2rem) rotate(-3deg); } }
+  @keyframes pop-in { from { opacity: 0; transform: scale(0.85); } }
+  @keyframes rule-draw { from { transform: scaleX(0); opacity: 0; } }
+  @keyframes emblem-glow { 50% { filter: brightness(1.35); } }
+  @keyframes beckon { 50% { box-shadow: 0 0 0 4px rgba(236, 208, 140, 0.22), 0 0 26px rgba(236, 208, 140, 0.4); } }
+}

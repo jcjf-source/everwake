@@ -9,6 +9,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/battle.css">
+  <link rel="stylesheet" href="css/motion.css">
 </head>
 <body>
   <main id="app" class="app">
@@ -17,12 +18,14 @@
     <header class="hud-top">
       <h1 class="hud-title">Everwake</h1>
       <div class="hud-actions">
-        <button type="button" id="seed-button" class="hud-button hud-button--seed"
-                aria-haspopup="dialog" title="World seed: view or create a new world">
-          <span class="hud-button__label">Seed</span> <span id="seed-text" class="hud-button__value"></span>
+        <button type="button" id="seed-button" class="hud-button hud-button--menu"
+                aria-haspopup="dialog" aria-label="Menu: world, save and settings" title="Menu: world, save and settings">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <span class="hud-button__text">Menu</span>
+          <span id="seed-text" class="sr-only"></span>
         </button>
-        <button type="button" id="coords-toggle" class="hud-button" aria-pressed="false"
-                title="Show axial (q, r) coordinates on each hex">Coords</button>
       </div>
     </header>
 
@@ -61,9 +64,6 @@
           <path class="music-off-slash" d="M4 4l16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
         </svg>
       </button>
-      <div class="hud-volume">
-        <input type="range" id="volume" min="0" max="100" step="5" value="100" aria-label="Volume of music and sounds" title="Volume">
-      </div>
     </nav>
 
     <section class="hud-info" aria-label="Status">
@@ -104,7 +104,18 @@
 
   <dialog id="world-dialog" class="world-dialog" aria-labelledby="world-dialog-title">
     <form id="world-form" class="world-dialog__form" method="dialog" novalidate>
-      <h2 id="world-dialog-title">World seed</h2>
+      <h2 id="world-dialog-title">Menu</h2>
+      <h3 class="pack-heading">Settings</h3>
+      <div class="setting-row">
+        <label for="volume" class="setting-row__label">Volume</label>
+        <input type="range" id="volume" class="setting-row__range" min="0" max="100" step="5" value="100" aria-label="Volume of music and sounds" title="Volume">
+      </div>
+      <div class="setting-row">
+        <span class="setting-row__label" id="coords-label">Hex coordinates</span>
+        <button type="button" id="coords-toggle" class="hud-button hud-button--toggle" aria-pressed="false" aria-labelledby="coords-label"
+                title="Show axial (q, r) coordinates on each hex, and your own position">Show</button>
+      </div>
+      <h3 class="pack-heading">World</h3>
       <p class="world-dialog__current">Current world: <strong id="world-current-seed"></strong></p>
       <label for="seed-input" class="world-dialog__label">Seed for a new world</label>
       <div class="world-dialog__row">
@@ -233,27 +244,45 @@
     <div class="world-dialog__form">
       <h2 id="report-title"></h2>
       <p id="report-summary" class="world-dialog__current"></p>
-      <dl id="report-rows" class="report-rows"></dl>
-      <p id="report-insight" class="report-insight"></p>
-      <h3 class="pack-heading">Sanctuary · <span id="sanctuary-balance"></span></h3>
-      <ul id="upgrade-list" class="pack-list upgrade-list" aria-label="Upgrades"></ul>
-      <h3 id="workshop-heading" class="pack-heading">Workshop</h3>
-      <p id="workshop-tools" class="world-dialog__current"></p>
-      <ul id="research-list" class="pack-list" aria-labelledby="workshop-heading"></ul>
-      <h3 id="prepare-heading" class="pack-heading">Prepare</h3>
-      <ul id="craft-list" class="pack-list craft-list" aria-labelledby="prepare-heading"></ul>
-      <h3 id="sanctuary-pouch-heading" class="pack-heading">Pouch</h3>
-      <ul id="sanctuary-pouch" class="pack-list" aria-labelledby="sanctuary-pouch-heading"></ul>
-      <h3 id="lead-heading" class="pack-heading" hidden>Open leads</h3>
-      <ul id="lead-list" class="pack-list" aria-labelledby="lead-heading" hidden></ul>
-      <h3 id="start-heading" class="pack-heading" hidden>Set out from</h3>
-      <ul id="start-list" class="pack-list" aria-labelledby="start-heading" hidden></ul>
-      <p id="sanctuary-message" class="pack-message" aria-live="polite"></p>
-      <p class="world-dialog__note">Insight is earned by finding and exploring places, reading lore, studying anomalies and reaching deeper tiers. Upgrades last for good and apply from your next expedition. Research in the Workshop takes what you brought home and gives tools and gains for good, from your next expedition. Crafting takes materials from your pack and puts a fresh card in your pouch. A waystone you have held is attuned: you can set out from it. Leads, lore and your remains are kept when you fall.</p>
-      <div class="world-dialog__actions">
-        <button type="button" id="sanctuary-world" class="hud-button" aria-haspopup="dialog"
-                title="World seed and save: new world, export or import">World &amp; save</button>
-        <button type="button" id="set-out" class="hud-button hud-button--primary">Set out</button>
+      <div id="sanctuary-tabs" class="tabs" role="tablist" aria-label="The sanctuary">
+        <button type="button" class="tabs__tab" role="tab" id="tab-report" data-tab="report" aria-controls="panel-report" aria-selected="true">Report</button>
+        <button type="button" class="tabs__tab" role="tab" id="tab-insight" data-tab="insight" aria-controls="panel-insight" aria-selected="false" tabindex="-1">Insight</button>
+        <button type="button" class="tabs__tab" role="tab" id="tab-workshop" data-tab="workshop" aria-controls="panel-workshop" aria-selected="false" tabindex="-1">Workshop</button>
+        <button type="button" class="tabs__tab" role="tab" id="tab-prepare" data-tab="prepare" aria-controls="panel-prepare" aria-selected="false" tabindex="-1">Prepare</button>
+      </div>
+      <section id="panel-report" class="tabs__panel" role="tabpanel" aria-labelledby="tab-report" data-tab="report">
+        <dl id="report-rows" class="report-rows"></dl>
+        <p id="report-insight" class="report-insight"></p>
+        <h3 id="lead-heading" class="pack-heading" hidden>Open leads</h3>
+        <ul id="lead-list" class="pack-list" aria-labelledby="lead-heading" hidden></ul>
+      </section>
+      <section id="panel-insight" class="tabs__panel" role="tabpanel" aria-labelledby="tab-insight" data-tab="insight" hidden>
+        <h3 class="pack-heading">Sanctuary · <span id="sanctuary-balance"></span></h3>
+        <ul id="upgrade-list" class="pack-list upgrade-list" aria-label="Upgrades"></ul>
+        <p class="world-dialog__note">Insight is earned by finding and exploring places, reading lore, studying anomalies and reaching deeper tiers. Upgrades last for good and apply from your next expedition.</p>
+      </section>
+      <section id="panel-workshop" class="tabs__panel" role="tabpanel" aria-labelledby="tab-workshop" data-tab="workshop" hidden>
+        <h3 id="workshop-heading" class="pack-heading">Workshop</h3>
+        <p id="workshop-tools" class="world-dialog__current"></p>
+        <ul id="research-list" class="pack-list" aria-labelledby="workshop-heading"></ul>
+        <p class="world-dialog__note">Research takes what you brought home and gives tools and gains for good, from your next expedition.</p>
+      </section>
+      <section id="panel-prepare" class="tabs__panel" role="tabpanel" aria-labelledby="tab-prepare" data-tab="prepare" hidden>
+        <h3 id="prepare-heading" class="pack-heading">Prepare</h3>
+        <ul id="craft-list" class="pack-list craft-list" aria-labelledby="prepare-heading"></ul>
+        <h3 id="sanctuary-pouch-heading" class="pack-heading">Pouch</h3>
+        <ul id="sanctuary-pouch" class="pack-list" aria-labelledby="sanctuary-pouch-heading"></ul>
+        <p class="world-dialog__note">Crafting takes materials from your pack and puts a fresh card in your pouch.</p>
+      </section>
+      <div class="sanctuary-foot">
+        <h3 id="start-heading" class="pack-heading" hidden>Set out from</h3>
+        <ul id="start-list" class="pack-list" aria-labelledby="start-heading" hidden></ul>
+        <p id="sanctuary-message" class="pack-message" aria-live="polite"></p>
+        <div class="world-dialog__actions">
+          <button type="button" id="sanctuary-world" class="hud-button" aria-haspopup="dialog"
+                  title="Menu: world, save and settings">Menu</button>
+          <button type="button" id="set-out" class="hud-button hud-button--primary hud-button--large">Set out</button>
+        </div>
       </div>
     </div>
   </dialog>

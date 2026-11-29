@@ -85,6 +85,30 @@ function makeRow({ key, name, details, note, button }) {
  */
 export function createSanctuaryPanel(el, handlers) {
   el.dialog.addEventListener('cancel', (e) => e.preventDefault());
+
+  // The screen's four parts are tabs (Report, Insight, Workshop, Prepare): one shows at a time, and
+  // Set out stays in reach below them. Arrow keys move between tabs, as a tablist's do.
+  const tabs = [...el.dialog.querySelectorAll('[role="tab"][data-tab]')];
+  const panels = [...el.dialog.querySelectorAll('[role="tabpanel"][data-tab]')];
+  function showTab(name, { focus = false } = {}) {
+    for (const t of tabs) {
+      const on = t.dataset.tab === name;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      if (on && focus) t.focus();
+    }
+    for (const p of panels) p.hidden = p.dataset.tab !== name;
+    el.dialog.dataset.tab = name;
+  }
+  for (const t of tabs) {
+    t.addEventListener('click', () => { showTab(t.dataset.tab); el.dialog.scrollTop = 0; });
+    t.addEventListener('keydown', (e) => {
+      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      showTab(tabs[(tabs.indexOf(t) + step + tabs.length) % tabs.length].dataset.tab, { focus: true });
+    });
+  }
   /** W09: where the next expedition sets out from: null (the sanctuary) or an attuned waystone's hex. */
   let from = null;
   el.setOut.addEventListener('click', () => handlers.onSetOut(from));
@@ -293,7 +317,10 @@ export function createSanctuaryPanel(el, handlers) {
     show() {
       el.message.textContent = '';
       render();
-      if (!el.dialog.open) el.dialog.showModal();
+      if (!el.dialog.open) {
+        if (tabs.length) showTab('report');
+        el.dialog.showModal();
+      }
       // Focus Set out without scrolling to it: the report opens at its top.
       el.setOut.focus({ preventScroll: true });
       el.dialog.scrollTop = 0;

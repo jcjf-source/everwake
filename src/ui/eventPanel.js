@@ -22,6 +22,7 @@
  * then **Take nothing**. Taking one shows what it gave, like an outcome.
  */
 import { sceneView } from './eventText.js';
+import { createCardFace } from './cardFace.js';
 
 /**
  * @param {{ dialog: HTMLDialogElement, title: HTMLElement, text: HTMLElement, options: HTMLElement,
@@ -54,13 +55,20 @@ export function createEventPanel(el, handlers) {
       const li = document.createElement('li');
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'event-option event-option--pick';
+      b.className = 'event-option event-option--pick event-pick';
       b.dataset.option = String(c.index);
+      b.dataset.kind = c.face.kind;
       b.setAttribute('aria-label', c.label);
       const key = document.createElement('span');
       key.className = 'event-option__key';
       key.setAttribute('aria-hidden', 'true');
       key.textContent = String(c.key);
+      const tag = document.createElement('span');
+      tag.className = 'event-pick__tag';
+      tag.textContent = c.face.tag;
+      const head = document.createElement('span');
+      head.className = 'event-pick__head';
+      head.append(key, tag);
       const body = document.createElement('span');
       body.className = 'event-option__body';
       const label = document.createElement('span');
@@ -73,11 +81,20 @@ export function createEventPanel(el, handlers) {
         s.textContent = c.detail;
         body.append(s);
       }
-      b.append(key, body);
+      b.append(head);
+      // A card is shown as the card it is; its text is on its face, so the lines under it are for screen readers and small screens.
+      if (c.face.card) {
+        const face = createCardFace(c.face.card);
+        face.setAttribute('aria-hidden', 'true');
+        b.classList.add('event-pick--card');
+        b.append(face);
+      }
+      b.append(body);
       li.append(b);
       return li;
     });
     const li = document.createElement('li');
+    li.className = 'event-options__skip';
     const skip = document.createElement('button');
     skip.type = 'button';
     skip.className = 'event-option event-option--skip';
@@ -92,6 +109,7 @@ export function createEventPanel(el, handlers) {
     skip.append(body);
     li.append(skip);
     el.options.replaceChildren(...items, li);
+    el.options.dataset.pick = String(v.choices.length);
     el.options.hidden = false;
     el.outcome.hidden = true;
     setText(el.message, '');
@@ -105,6 +123,7 @@ export function createEventPanel(el, handlers) {
     const v = sceneView(sc.event, sc.options);
     stage = 'choose';
     el.dialog.dataset.stage = stage;
+    delete el.options.dataset.pick;
     setText(el.title, v.title);
     setText(el.text, v.text);
     el.options.replaceChildren(...v.options.map((o) => {
