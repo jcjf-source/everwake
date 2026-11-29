@@ -1,25 +1,30 @@
 /**
  * Card lab: what is each card worth? Every gear card and technique is
  * added to a plain deck, two copies, and the same fights are played with
- * and without it by the planner bot (tools/sim/battleBots.mjs).
+ * and without it by three bots (tools/sim/battleBots.mjs STYLES): an
+ * attacker, a defender and a neutral one.
  *
  *   npm run sim:cards                    every card × 24 seeds a matchup
  *   npm run sim:cards -- --seeds 60
  *   npm run sim:cards -- --only cinder,stoneSign
  *   npm run sim:cards -- --honed         the honed forms
  *   npm run sim:cards -- --part 1/4      a quarter of the cards (to run in parallel)
+ *   npm run sim:cards -- --bots neutral  one style only (a third of the time)
  *
- * **worth** is the health the card saves a fight, against the same deck
- * without it (a defeat counts as all your health and 8 more). It is the
- * number to compare within a rarity: a common worth more than a rare is
- * mispriced. **turns** is how much sooner the fight ends; **noise** what
- * the card adds to the Wake a fight. A bot that sees one turn ahead
+ * For each style, **worth** is the health the card saves a fight, against
+ * the same deck without it in the same bot's hands (a defeat counts as all
+ * your health and 8 more), and **turns** how much sooner the fight ends.
+ * An attack card earns its keep in turns and in the attacker's worth, a
+ * block card in the defender's; a card every style rates is strong, and
+ * within a rarity a common that beats a rare on all three is mispriced.
+ * **noise** is what the card adds to the Wake a fight (the neutral bot's,
+ * or the first style asked for). A bot that sees one turn ahead
  * undervalues slow cards, so read a low score on a setup card with care.
  *
  * Node only. Repeatable.
  */
 import { BATTLE_CARDS, BATTLE_CARD_IDS, RARITIES, isChargedCard } from '../../src/data/battleCards.js';
-import { fight } from './battleBots.mjs';
+import { fight, STYLES } from './battleBots.mjs';
 
 const COPIES = 2;
 const DEFEAT = 8;
@@ -40,15 +45,15 @@ const MATCHUPS = [
 
 const arg = (name) => { const at = process.argv.indexOf(`--${name}`); return at > 0 ? process.argv[at + 1] ?? '' : null; };
 
-/** The mean cost, turns and noise of every matchup played with `extra` cards added (`honed`: as honed). */
-function play(extra, seeds, honed) {
+/** The mean cost, turns and noise of every matchup played by `bot` with `extra` cards added (`honed`: as honed). */
+function play(bot, extra, seeds, honed) {
   let cost = 0; let turns = 0; let noise = 0; let won = 0; let n = 0;
   for (const [base, tier, foes] of MATCHUPS) {
     const player = { ...base, cards: { ...base.cards } };
     for (const [id, k] of Object.entries(extra)) player.cards[id] = (player.cards[id] ?? 0) + k;
     if (honed) player.honed = Object.keys(extra);
     for (let s = 1; s <= seeds; s++) {
-      const r = fight('planner', player, tier, foes, s * 7919);
+      const r = fight(bot, player, tier, foes, s * 7919);
       cost += r.outcome === 'won' ? r.lost : base.health + DEFEAT;
       turns += r.turns; noise += r.noise; won += r.outcome === 'won' ? 1 : 0; n += 1;
     }
@@ -63,19 +68,27 @@ function main() {
   const [part, parts] = (arg('part') ?? '1/1').split('/').map(Number);
   let ids = BATTLE_CARD_IDS.filter((id) => !isChargedCard(id) && (!only || only.includes(id)));
   ids = ids.filter((_, i) => i % parts === part - 1);
-  const base = play({}, seeds, false);
+  const bots = (arg('bots')?.split(',').filter(Boolean) ?? Object.keys(STYLES));
+  for (const b of bots) if (!STYLES[b]) throw new RangeError(`no style ${b}: ${Object.keys(STYLES).join(', ')}`);
+  const lead = bots.includes('neutral') ? 'neutral' : bots[0];
+  const base = Object.fromEntries(bots.map((b) => [b, play(b, {}, seeds, false)]));
   const rows = ids.map((id) => {
-    const r = play({ [id]: COPIES }, seeds, honed);
-    return { id, def: BATTLE_CARDS[id], worth: base.cost - r.cost, turns: base.turns - r.turns, noise: r.noise, won: r.won };
+    const by = Object.fromEntries(bots.map((b) => {
+      const r = play(b, { [id]: COPIES }, seeds, honed);
+      return [b, { worth: base[b].cost - r.cost, turns: base[b].turns - r.turns, noise: r.noise }];
+    }));
+    return { id, def: BATTLE_CARDS[id], by, mean: bots.reduce((n, b) => n + by[b].worth, 0) / bots.length };
   });
   const rank = (d) => RARITIES.indexOf(d.rarity);
-  rows.sort((a, b) => rank(a.def) - rank(b.def) || b.worth - a.worth);
+  rows.sort((a, b) => rank(a.def) - rank(b.def) || b.mean - a.mean);
   const pad = (s, k) => String(s).padEnd(k);
   const num = (v) => (v >= 0 ? '+' : '') + v.toFixed(1);
-  console.log(`Everwake card lab · ${COPIES} copies${honed ? ', honed' : ''} · ${seeds} seeds × ${MATCHUPS.length} matchups · without: ${base.won.toFixed(0)}% won, ${base.cost.toFixed(1)} health a fight`);
-  console.log(`${pad('rarity', 11)}${pad('card', 20)}${pad('cost', 5)}${pad('worth', 7)}${pad('turns', 7)}${pad('noise', 6)}won`);
+  console.log(`Everwake card lab · ${COPIES} copies${honed ? ', honed' : ''} · ${seeds} seeds × ${MATCHUPS.length} matchups · worth and turns saved, by style`);
+  console.log(`without: ${bots.map((b) => `${b} ${base[b].won.toFixed(0)}% won, ${base[b].cost.toFixed(1)} health and ${base[b].turns.toFixed(1)} turns a fight`).join(' · ')}`);
+  console.log(`${pad('rarity', 11)}${pad('card', 20)}${pad('cost', 5)}${bots.map((b) => pad(b, 14)).join('')}${pad('mean', 7)}noise`);
   for (const r of rows) {
-    console.log(`${pad(r.def.rarity, 11)}${pad(r.id, 20)}${pad(r.def.cost, 5)}${pad(num(r.worth), 7)}${pad(num(r.turns), 7)}${pad(r.noise.toFixed(1), 6)}${r.won.toFixed(0)}%`);
+    const cells = bots.map((b) => pad(`${num(r.by[b].worth)} ${num(r.by[b].turns)}t`, 14)).join('');
+    console.log(`${pad(r.def.rarity, 11)}${pad(r.id, 20)}${pad(r.def.cost, 5)}${cells}${pad(num(r.mean), 7)}${r.by[lead].noise.toFixed(1)}`);
   }
 }
 
