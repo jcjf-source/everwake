@@ -11,6 +11,7 @@ This file records notable project changes. It begins as a documentation scaffold
 - **A natural edge:** the map ends in open sea, or a wall of mountains where the land runs high, instead of a void. Not even the Raft or the Picks get you through it.
 - **More to find further out:** waystones 1/3/4 by tier (was 1/2/2), anomaly fields 2/5/8 (was 2/3/4), gated sites 0/2/3 (was 0/1/2).
 - **Travel you can see:** a walk steps every 220 ms (was 100), and the wanderer glides from hex to hex with a small footstep; the camera glides when it recentres. Reduced motion keeps the snap.
+- **Fading fog:** in the world view, hidden hexes now dim ring by ring and vanish four rings past the mapped ground, instead of the whole hidden map showing as dark slabs.
 - **Zoom:** the world view zooms out to 0.6 at most (was 0.4); the Map dialog is the overview.
 - Old saves are refused (save format 19).
 
