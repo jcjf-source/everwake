@@ -250,7 +250,7 @@ export function createBattlePanel(el, handlers, report) {
       }
       node.dataset.enemy = e.type;
       node.dataset.intent = e.intent ?? '';
-      node.toggleAttribute('data-elite', !!e.affix);
+      if (e.rank) node.dataset.elite = e.rank; else delete node.dataset.elite;
       node.toggleAttribute('data-open', !!e.open);
       node.toggleAttribute('data-heavy', !!e.heavy);
       node.setAttribute('aria-label', e.label);

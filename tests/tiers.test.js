@@ -10,7 +10,7 @@ import { hex, hexDistance, hexKey, hexNeighbors, hexRing } from '../src/world/he
 import { createWorld } from '../src/world/world.js';
 import { TIERS, WORLD } from '../src/data/expeditionTuning.js';
 import { ENEMY_TYPES } from '../src/data/enemies.js';
-import { eliteHealth } from '../src/data/elites.js';
+import { rankedHealth } from '../src/data/elites.js';
 import { POI_TYPES, validatePoiType } from '../src/data/pois.js';
 import { tierOf, tierIndexAt, tierDefOf, tierBoundaries, TIER_IDS } from '../src/world/tiers.js';
 import { rollFind, rollFindEntry, FIND_TABLE_VERSION } from '../src/world/poiPlacement.js';
@@ -61,7 +61,7 @@ test('enemies have their home tier\'s health and damage, on the map', () => {
   for (const e of game.enemies.list) {
     const t = tierDefOf(world, e.home);
     seen.add(t.id);
-    assert.equal(e.maxHealth, e.elite ? eliteHealth(ENEMY_TYPES[e.type].health + t.health) : ENEMY_TYPES[e.type].health + t.health);
+    assert.equal(e.maxHealth, rankedHealth(ENEMY_TYPES[e.type].health + t.health, e.elite));
     assert.equal(e.health, e.maxHealth);
     assert.equal(enemyAttackOf(game, e), ENEMY_TYPES[e.type].attack + t.damage);
   }

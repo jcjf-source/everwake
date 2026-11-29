@@ -6,13 +6,13 @@
  *   VIEWPORT=phone-390 node tools/browser/battle-shot.mjs out.png wisp,bear
  *   node tools/browser/battle-shot.mjs out.png skeleton,boar --turns 1 --wait 1500
  *   node tools/browser/battle-shot.mjs out.png wolf --deck cinder,stoneSign,warCry
- *   node tools/browser/battle-shot.mjs out.png --elite warded     a fight with an elite of the world's
+ *   node tools/browser/battle-shot.mjs out.png --elite warded     a fight with an elite of the world's (or: champion)
  *   node tools/browser/battle-shot.mjs out.png --elite any --map   that elite on the map, two hexes off
  *
  * The enemies are placed beside the player as transient ones and the
  * battle is started in Node, saved, and continued in the page. In a pack
  * each enemy starts a step further along its pattern, so the order given
- * decides which intents show. `--elite affix|any` fights an elite the world
+ * decides which intents show. `--elite affix|any|champion` fights an elite the world
  * placed instead (data/elites.js; they can't be added, only found), and
  * with `--map` shows it on the map with no fight begun. `--turns n` ends that many turns first (in
  * Node); `--wait ms` waits before the shot (default 1600: the hand is dealt
@@ -57,12 +57,13 @@ if (wantElite) {
   const reach = (e) => (mapOnly
     ? [...world.cells].filter((h) => hexDistance(h, e.position) === 2 && free(h))
     : hexNeighbors(e.position).filter((h) => free(h) && !world.poiAt(h)));
-  const elite = game.enemies.list.find((e) => e.elite && (wantElite === 'any' || e.elite === wantElite) && reach(e).length > 0);
+  const wanted = (e) => (wantElite === 'any' ? true : wantElite === 'champion' ? e.elite.length === 2 : e.elite.includes(wantElite));
+  const elite = game.enemies.list.find((e) => e.elite && wanted(e) && reach(e).length > 0);
   if (!elite) throw new Error(`no ${wantElite} elite with room beside it in this world`);
   at = reach(elite)[0];
   elite.mode = 'hunting';
   foes = [elite];
-  console.log(`elite: ${elite.elite} ${elite.type} at ${elite.position.q},${elite.position.r}`);
+  console.log(`elite: ${elite.elite.join('+')} ${elite.type} at ${elite.position.q},${elite.position.r}`);
 } else {
   at = [...world.cells].find((h) => free(h) && hexNeighbors(h).filter(free).length >= types.length);
 }

@@ -50,7 +50,8 @@ export const ENEMY_FIGURE_SIZE = 14;
 /**
  * @param {Array<{ position: {q:number,r:number}, type: string, health: number, maxHealth: number,
  *   intent: 'idle' | 'approach' | 'charge' | 'attack' | 'return' | 'defend', elite?: string | null }>} enemies
- *   (`elite`: its affix, data/elites.js: a gold ring round it and a gold gem over it, whatever it is doing)
+ *   (`elite`: its rank, 'elite' or 'champion', data/elites.js: a gold ring round it and a gold gem over it,
+ *   whatever it is doing; a champion has two rings and a crown)
  * @param {{ bodies?: boolean, bars?: boolean, barLift?: ((type: string) => number) | null }} [opts]
  *   `bodies: false` when the figures are drawn in 3D: only the rings, health bars and (below
  *   ENEMY_FIGURE_SIZE) tokens are drawn; `barLift` then gives how high (hex sizes) a figure's
@@ -65,6 +66,7 @@ export function drawEnemies(ctx, view, enemies, { bodies = true, bars = true, ba
     // Round a 3D figure, the ring lies on the ground (its slab's top); round a drawn one it stands up as the figure does.
     const flat = !bodies && view.kind === 'tilt' ? hexPolygon(view, e.position, view.heightAt(e.position), 0.82) : null;
     if (e.elite) drawEliteRing(ctx, c, s, !bodies && view.kind === 'tilt' ? hexPolygon(view, e.position, view.heightAt(e.position), 0.97) : null);
+    if (e.elite === 'champion') drawEliteRing(ctx, c, s, !bodies && view.kind === 'tilt' ? hexPolygon(view, e.position, view.heightAt(e.position), 1.12) : hexCorners(c.x, c.y, s * 1.12));
     drawIntentRing(ctx, c, s, e.intent, flat);
     if (s < ENEMY_FIGURE_SIZE) drawToken(ctx, c, s, e.type);
     else if (!bodies) { /* the 3D figure stands here */ }
@@ -80,7 +82,8 @@ export function drawEnemies(ctx, view, enemies, { bodies = true, bars = true, ba
     const lift = !bodies && barLift && s >= ENEMY_FIGURE_SIZE ? barLift(e.type) : 0.66;
     if (bars && s >= 10) drawHealthBar(ctx, c, s, e.health / e.maxHealth, lift);
     // Over its health bar; a battle scene has no bars here, and says it on the plate.
-    if (e.elite && bars) drawEliteGem(ctx, c.x, c.y - s * (s >= 10 ? lift + 0.2 : 0.74), Math.max(3, s * 0.13));
+    if (e.elite === 'champion' && bars) drawCrown(ctx, c.x, c.y - s * (s >= 10 ? lift + 0.24 : 0.78), Math.max(4, s * 0.19));
+    else if (e.elite && bars) drawEliteGem(ctx, c.x, c.y - s * (s >= 10 ? lift + 0.2 : 0.74), Math.max(3, s * 0.13));
   }
 }
 
@@ -100,6 +103,29 @@ function drawEliteRing(ctx, c, s, pts = null) {
   ctx.strokeStyle = ELITE_GOLD;
   ctx.stroke();
   ctx.fillStyle = 'rgba(240,178,62,0.1)';
+  ctx.fill();
+}
+
+/** A champion's crown: three gold points on a band, of half-width `r` about (x, y), over its health bar. */
+function drawCrown(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.moveTo(x - r, y + r * 0.55);
+  ctx.lineTo(x - r, y - r * 0.45);
+  ctx.lineTo(x - r * 0.5, y + r * 0.05);
+  ctx.lineTo(x, y - r * 0.75);
+  ctx.lineTo(x + r * 0.5, y + r * 0.05);
+  ctx.lineTo(x + r, y - r * 0.45);
+  ctx.lineTo(x + r, y + r * 0.55);
+  ctx.closePath();
+  ctx.fillStyle = ELITE_GOLD;
+  ctx.fill();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(1, r * 0.2);
+  ctx.strokeStyle = OUTLINE;
+  ctx.stroke();
+  ctx.fillStyle = 'rgb(196,62,48)';
+  ctx.beginPath();
+  ctx.arc(x, y + r * 0.2, r * 0.17, 0, Math.PI * 2);
   ctx.fill();
 }
 

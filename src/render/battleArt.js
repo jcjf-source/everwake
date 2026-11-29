@@ -267,7 +267,7 @@ export function drawBattle(ctx, frame) {
     return i >= 0 ? hexToScreen(view, lineupHex(i)) : null;
   };
   const hexOf = (who) => (who === 'player' ? LINEUP_PLAYER : slotOf(who) >= 0 ? lineupHex(slotOf(who)) : null);
-  const figures = spots.map((e) => ({ position: e.at, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: RING[e.intent] ?? 'idle', elite: e.affix ?? null }));
+  const figures = spots.map((e) => ({ position: e.at, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: RING[e.intent] ?? 'idle', elite: e.rank ?? null }));
   const t = frame.t ?? 0;
   const motion = !!frame.motion;
   /** A slow beat (0…1…0) for things that should draw the eye. */

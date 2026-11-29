@@ -312,7 +312,7 @@ async function boot() {
   /** Enemies in sight, as the renderer draws them. */
   const visibleEnemies = () => game.enemies.list
     .filter((e) => e.health > 0 && memory.isVisible(e.position))
-    .map((e) => ({ position: e.position, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: enemyIntent(game, e), elite: e.elite ?? null }));
+    .map((e) => ({ position: e.position, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: enemyIntent(game, e), elite: enemyText.rankId(e.elite) }));
   // What can be done right here (ui/contextActions.js): combat, consumables,
   // POIs, then resource nodes in reach; nothing while travelling.
   const contextOptions = () => contextActions.contextOptions(game, {
