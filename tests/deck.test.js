@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
-import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START } from '../src/data/battleCards.js';
+import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES } from '../src/data/battleCards.js';
 import { EVENTS } from '../src/data/events.js';
 import {
   MIN_DECK, deckCards, deckList, deckSize, drawDeckPick, takeDeckChoice, honeable, cuttable, isHoned,
@@ -69,11 +69,42 @@ test('the deck is the gear\'s cards, less the cut, plus the techniques; honing i
   assert.deepEqual(drawDeckPick(game, 'cut', hash), []);
 });
 
+test('picks are drawn by rarity: commons most, and the rare more the further out', () => {
+  const { game } = setup();
+  game.progress.techniques = [...TECHNIQUE_IDS];
+  const count = (tier) => {
+    const seen = Object.fromEntries(RARITIES.map((r) => [r, 0]));
+    for (let s = 0; s < 600; s++) {
+      const picks = drawDeckPick(game, 'technique', (i) => Math.imul(s * 31 + i + 1, 0x9e3779b1) >>> 0, 0, tier);
+      assert.equal(new Set(picks.map((c) => c.technique)).size, 3, 'none twice');
+      for (const c of picks) seen[BATTLE_CARDS[c.technique].rarity] += 1;
+    }
+    return seen;
+  };
+  const inner = count(0);
+  const deep = count(2);
+  const pool = (r) => TECHNIQUE_IDS.filter((id) => BATTLE_CARDS[id].rarity === r).length;
+  // Card for card, a common is offered far more than a legendary.
+  assert.ok(inner.common / pool('common') > 8 * (inner.legendary / pool('legendary')), JSON.stringify(inner));
+  assert.ok(inner.common > inner.rare && inner.rare > inner.legendary);
+  assert.ok(deep.legendary > inner.legendary && deep.epic > inner.epic && deep.common < inner.common, JSON.stringify([inner, deep]));
+});
+
 test('picks: three techniques from those known, up to three cards to hone or to cut, none twice', () => {
   const { game } = setup();
   const techniques = drawPick(game, 'technique', 'inner', hash);
   assert.equal(techniques.length, 3);
-  assert.ok(techniques.every((c) => choiceKind(c) === 'technique' && TECHNIQUES_START.includes(c.technique)), 'only what is known');
+  assert.ok(techniques.every((c) => choiceKind(c) === 'technique'));
+  assert.ok(techniques.slice(0, 2).every((c) => TECHNIQUES_START.includes(c.technique)), 'two that are known');
+  // The last is one not met before, of a tier the ground allows; taking it learns it for good.
+  const fresh = techniques[2].technique;
+  assert.ok(!TECHNIQUES_START.includes(fresh) && BATTLE_CARDS[fresh].tier === 1, 'and one to find, of the first tier in the Inner Wilds');
+  assert.ok(drawPick(game, 'technique', 'deep', hash).every((c) => BATTLE_CARDS[c.technique].tier <= 3));
+  const before = knownTechniques(game).length;
+  const probe = setup().game;
+  assert.deepEqual(takeDeckChoice(probe, { technique: fresh }), { kind: 'technique', card: fresh, learned: true });
+  assert.ok(knownTechniques(probe).includes(fresh) && knownTechniques(probe).length === before + 1);
+  assert.deepEqual(takeDeckChoice(probe, { technique: fresh }), { kind: 'technique', card: fresh }, 'known now: nothing more to learn');
   assert.equal(new Set(techniques.map((c) => c.technique)).size, 3);
   assert.deepEqual(drawPick(game, 'technique', 'inner', hash), techniques, 'seeded');
   const hone = drawPick(game, 'hone', 'inner', hash);
@@ -117,7 +148,7 @@ test('at a site: a shrine hones a card, teaches a technique for good, and a bare
   const learned = r.events.find((e) => e.type === 'techniqueLearned');
   assert.ok(learned && !TECHNIQUES_START.includes(learned.technique));
   assert.deepEqual(knownTechniques(game), [...TECHNIQUES_START, learned.technique]);
-  assert.equal(BATTLE_CARDS[learned.technique].tier, 2, 'the Inner Wilds teach the second tier');
+  assert.ok(BATTLE_CARDS[learned.technique].tier <= 2, 'the Inner Wilds teach up to the second tier');
   assert.deepEqual(r.events[0].applied.at(-1), { kind: 'teach', technique: learned.technique });
   assert.equal(describeEvent(learned), `You learn ${BATTLE_CARDS[learned.technique].name}: it can turn up after your fights from now on`);
   // What is learned survives the expedition's end and widens the pick; the run deck does not.

@@ -36,6 +36,22 @@
  *    of your turns, counting this one.
  *  - **Staggered n** (enemies): its blows deal STAGGER_PENALTY less, for
  *    its next n turns.
+ *  - **Burn n** (enemies): it takes n at the start of its turn, then the
+ *    burn halves (rounded down): a hard start that dies away.
+ *  - **Asleep** (enemies; `lulled`): it does nothing on its next turn (or
+ *    turns), whatever it showed, and its pattern waits for it. A sleeping
+ *    enemy shows that it is asleep, and a counter it held is dropped. The
+ *    Hound can't be lulled.
+ *  - **Might n** / **Focus n** (you): your strikes / your spells deal n
+ *    more, for the rest of the fight.
+ *  - **Ward n** (you): soaks damage like block, after it, and is not lost
+ *    between turns.
+ *
+ * **Spells** (`attack.spell`) deal their own power plus your Focus, not
+ * your weapon's attack; armor doesn't turn them (block does) and a
+ * countering enemy doesn't answer them. Most are **loud**: each adds to
+ * the fight's `noise`, which the land hears when the fight is over
+ * (systems/battleFlow.js adds it to the Wake).
  *
  * **Intents** follow each type's `pattern` (data/enemies.js), step by step,
  * round and round, by the count of intents it has carried out (`turns`):
@@ -109,8 +125,9 @@ export const STAGGER_PENALTY = 2;
  * 6 (no arena): no tiles or positions.
  * 7 (energy and statuses): energy, the exhausted pile, honed cards, statuses, pattern intents, the wider rules.
  * 8 (stances): the counter intent, open waits, cards that strike with your block.
+ * 9 (spells): Burn and sleep, Might, Focus and Ward, effects held for next turn, noise.
  */
-export const BATTLE_SAVE_VERSION = 8;
+export const BATTLE_SAVE_VERSION = 9;
 
 /** Longest a hold may last, in battle turns. */
 export const MAX_HOLD_TURNS = 20;
@@ -240,7 +257,12 @@ function foeFrom(e) {
 }
 
 /** A fresh enemy's battle state. */
-const fresh = () => ({ block: 0, turns: 0, rage: 0, bleed: 0, exposed: 0, staggered: 0, intent: null });
+const fresh = () => ({ block: 0, turns: 0, rage: 0, bleed: 0, exposed: 0, staggered: 0, burn: 0, lulled: 0, intent: null });
+/** What an enemy shows while it sleeps. */
+const ASLEEP = Object.freeze({ kind: 'wait', name: 'asleep' });
+/** Nothing held over for next turn. */
+const noNext = () => ({ energy: 0, draw: 0, block: 0 });
+const MAX_NOISE = 999;
 
 /**
  * Start a battle.
@@ -269,6 +291,7 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
   const p = {
     health: player.health, maxHealth: player.maxHealth, attack: player.attack, defense: player.defense,
     block: 0, dodge: 0, bleed: 0, energy: 0, twinUsed: false, pack: { ...(player.pack ?? {}) },
+    might: 0, focus: 0, ward: 0, next: noNext(),
   };
   // Each enemy after the first starts a step further along its pattern, so a pack doesn't all strike on the same turns.
   const foes = enemies.map((e, i) => ({ ...foeFrom(e), ...fresh(), turns: i % ENEMY_TYPES[e.type].pattern.length }));
@@ -303,7 +326,7 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
   const charged = (player.pouch ?? []).map((c, i) => { draw.push(i); return { id: c.id, charges: c.charges }; });
   const battle = buildBattle({
     seedNumber, origin: copy(origin), turn: 1, shuffles: 0, player: p, enemies: foes,
-    draw, hand: [], discard: [], exhausted: [], outcome: null, loot: {}, used: {}, charged, honed, rules: copyRules(rules), hold: holdState,
+    draw, hand: [], discard: [], exhausted: [], outcome: null, loot: {}, used: {}, charged, honed, rules: copyRules(rules), hold: holdState, noise: 0,
   });
   battle._start();
   return battle;
@@ -314,6 +337,7 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
 function buildBattle(state) {
   const { seedNumber, origin } = state;
   let { turn, shuffles, outcome } = state;
+  let noise = state.noise ?? 0;
   const { player, enemies, loot, used, charged, honed, rules, exhausted } = state;
   const hold = state.hold ?? null;
   let { draw, hand, discard } = state;
@@ -358,6 +382,7 @@ function buildBattle(state) {
   /** What `e` will do next turn (shown now). Deterministic from the state and the seed. */
   function intentOf(e) {
     const def = ENEMY_TYPES[e.type];
+    if (e.lulled > 0) return { ...ASLEEP };
     const step = def.pattern[e.turns % def.pattern.length];
     if (def.hurtGuard && e.health * 2 < e.maxHealth && hashInts(seed, turn, e.id, 9) % 3 === 0) return { kind: 'guard', block: def.hurtGuard };
     return { ...step };
@@ -374,7 +399,10 @@ function buildBattle(state) {
   const openOf = (e) => (e.intent?.kind === 'wait' ? e.intent.open ?? 0 : 0);
 
   /** A card's strike as `blowsOn` takes it: a card that strikes with your block adds the block you have now. */
-  const specOf = (c) => ({ bonus: c.attack.bonus + (c.attack.block ? player.block : 0), hits: c.attack.hits, pierce: !!c.pierce, ifBleeding: c.ifBleeding });
+  const specOf = (c) => ({
+    bonus: c.attack.bonus + (c.attack.block ? player.block : 0), hits: c.attack.hits, pierce: !!c.pierce, spell: !!c.attack.spell, sunder: !!c.sunder,
+    ifBleeding: c.ifBleeding, ifExposed: c.ifExposed, ifBurning: c.ifBurning,
+  });
 
   /**
    * What a strike from the player would do to `e`: `{ damage, blocked,
@@ -383,11 +411,14 @@ function buildBattle(state) {
    */
   function blowsOn(e, spec) {
     const def = ENEMY_TYPES[e.type];
-    const atk = player.attack + spec.bonus + (spec.ifBleeding && e.bleed > 0 ? spec.ifBleeding : 0);
+    const found = (spec.ifBleeding && e.bleed > 0 ? spec.ifBleeding : 0) + (spec.ifExposed && e.exposed > 0 ? spec.ifExposed : 0) + (spec.ifBurning && e.burn > 0 ? spec.ifBurning : 0);
     const open = openOf(e);
     const more = (e.exposed > 0 ? EXPOSED_BONUS + rules.exposePlus : 0) + open;
-    const each = damageOf(atk, spec.pierce ? 0 : def.defense) + more;
-    let block = spec.pierce ? 0 : e.block;
+    // A spell: its own power and your Focus, and armor doesn't turn it. A strike: your attack and your Might.
+    const each = (spec.spell
+      ? Math.max(1, spec.bonus + player.focus + found)
+      : damageOf(player.attack + player.might + spec.bonus + found, spec.pierce ? 0 : def.defense)) + more;
+    let block = spec.pierce || spec.sunder ? 0 : e.block;
     let health = e.health;
     let damage = 0; let blocked = 0; let hits = 0;
     for (let i = 0; i < (spec.hits ?? 1) && health > 0; i++) {
@@ -415,6 +446,7 @@ function buildBattle(state) {
   }
 
   function strike(e, spec, card) {
+    if (spec.sunder) e.block = 0;
     const blow = blowsOn(e, spec);
     if (!spec.pierce) e.block -= blow.blocked;
     return wound(e, blow.damage, { type: 'battleStrike', card, id: e.id, enemy: e.type, ...blow });
@@ -427,6 +459,12 @@ function buildBattle(state) {
   function counterOf(e) {
     if (e.health <= 0 || player.health <= 0 || e.intent?.kind !== 'counter') return [];
     return enemyAttack(e, { ...e.intent, kind: 'attack', name: e.intent.name ?? 'counter' }, true);
+  }
+
+  /** A card that sets off what an enemy already carries (`burst: 'bleed' | 'burn'`): it takes that much now, past block and armor; the status stays. */
+  function burstOn(e, c, card) {
+    if (!c.burst || e.health <= 0 || !(e[c.burst] > 0)) return [];
+    return wound(e, e[c.burst], { type: 'battleBurst', card, id: e.id, enemy: e.type, status: c.burst, damage: e[c.burst] });
   }
 
   /** Splash: `damage` to every other living enemy, whatever its defense or block. */
@@ -449,6 +487,16 @@ function buildBattle(state) {
     if (c.bleed) add('bleed', c.bleed + rules.bleedPlus);
     if (c.expose) add('exposed', c.expose);
     if (c.stagger) add('staggered', c.stagger);
+    if (c.burn) add('burn', c.burn);
+    if (c.lull) {
+      if (ENEMY_TYPES[e.type].hunter) events.push({ type: 'battleResisted', card, id: e.id, enemy: e.type, status: 'lulled' });
+      else {
+        // Asleep from now: whatever it showed is off, a counter with it.
+        e.lulled = Math.max(e.lulled, c.lull);
+        e.intent = { ...ASLEEP };
+        events.push({ type: 'battleStatus', card, id: e.id, enemy: e.type, status: 'lulled', amount: c.lull, total: e.lulled });
+      }
+    }
     return events;
   }
 
@@ -470,8 +518,10 @@ function buildBattle(state) {
     for (let i = 0; i < hits && player.health > 0; i++) {
       const soaked = Math.min(player.block, each);
       player.block -= soaked;
-      blocked += soaked;
-      const through = Math.min(player.health, each - soaked);
+      const warded = Math.min(player.ward, each - soaked);
+      player.ward -= warded;
+      blocked += soaked + warded;
+      const through = Math.min(player.health, each - soaked - warded);
       player.health -= through;
       damage += through;
     }
@@ -484,6 +534,11 @@ function buildBattle(state) {
 
   /** Carry out `e`'s shown intent. */
   function carryOut(e) {
+    // Asleep: nothing happens, and its pattern waits for it.
+    if (e.lulled > 0) {
+      e.lulled -= 1;
+      return [{ type: 'battleEnemyWait', id: e.id, enemy: e.type, name: 'asleep' }];
+    }
     const it = e.intent;
     e.turns = Math.min(MAX_TURNS, e.turns + 1);
     const head = { id: e.id, enemy: e.type, ...(it.name ? { name: it.name } : {}) };
@@ -514,6 +569,11 @@ function buildBattle(state) {
       if (e.bleed > 0) {
         events.push(...wound(e, e.bleed, { type: 'battleBleed', id: e.id, enemy: e.type, damage: e.bleed }));
         e.bleed -= 1;
+        if (e.health <= 0) continue;
+      }
+      if (e.burn > 0) {
+        events.push(...wound(e, e.burn, { type: 'battleBurn', id: e.id, enemy: e.type, damage: e.burn }));
+        e.burn = Math.floor(e.burn / 2);
         if (e.health <= 0) continue;
       }
       events.push(...carryOut(e));
@@ -602,6 +662,12 @@ function buildBattle(state) {
       if (inst.charges > 0) pile.push(ref);
       else spent = { type: 'battleCardSpent', card: id, instance: ref };
     } else pile.push(ref);
+    if (c.pain) {
+      // Paid in health; it never takes the last of it.
+      const damage = Math.min(c.pain, player.health - 1);
+      player.health -= damage;
+      events.push({ type: 'battlePain', card: id, damage, health: player.health, maxHealth: player.maxHealth });
+    }
     if (c.heal) {
       const healed = Math.min(c.heal, player.maxHealth - player.health);
       player.health += healed;
@@ -611,6 +677,20 @@ function buildBattle(state) {
       const block = Math.max(1, c.block - rules.blockLess);
       player.block = cap(player.block + block);
       events.push({ type: 'battleBlock', card: id, block, total: player.block });
+    }
+    if (c.doubleBlock && player.block > 0) {
+      const block = cap(player.block * 2) - player.block;
+      player.block += block;
+      events.push({ type: 'battleBlock', card: id, block, total: player.block });
+    }
+    for (const buff of ['ward', 'might', 'focus']) {
+      if (!c[buff]) continue;
+      player[buff] = cap(player[buff] + c[buff]);
+      events.push({ type: 'battleBuff', card: id, buff, amount: c[buff], total: player[buff] });
+    }
+    if (c.mend && player.bleed > 0) {
+      events.push({ type: 'battleMend', card: id, bleed: player.bleed });
+      player.bleed = 0;
     }
     if (c.dodge) {
       player.dodge = cap(player.dodge + c.dodge);
@@ -634,11 +714,30 @@ function buildBattle(state) {
           if (c.splash) events.push(...splash(c.splash, id, e.id));
         }
       }
-      // A countering enemy answers the card once, however many times it struck.
-      for (const e of struck) events.push(...counterOf(e));
-      for (const e of c.attack.all ? living() : [enemyById(action.target)].filter(Boolean)) events.push(...afflict(e, c, id));
+      if (c.leech) {
+        const drawn = events.reduce((n, e) => n + (e.type === 'battleStrike' ? e.damage : 0), 0);
+        const healed = Math.min(drawn, player.maxHealth - player.health);
+        player.health += healed;
+        if (healed > 0) events.push({ type: 'battleHeal', card: id, healed, health: player.health, maxHealth: player.maxHealth });
+      }
+      // A countering enemy answers a card that strikes it, once, however many times it struck. A spell is not answered, nor a blow with reach.
+      if (!c.attack.spell && !c.reach) for (const e of struck) events.push(...counterOf(e));
+      for (const e of c.attack.all ? living() : [enemyById(action.target)].filter(Boolean)) {
+        events.push(...afflict(e, c, id));
+        events.push(...burstOn(e, c, id));
+      }
     } else if (c.aim) {
-      events.push(...afflict(enemyById(action.target), c, id));
+      const e = enemyById(action.target);
+      events.push(...afflict(e, c, id));
+      events.push(...burstOn(e, c, id));
+    }
+    if (c.later) {
+      for (const k of ['energy', 'draw', 'block']) player.next[k] = cap(player.next[k] + (c.later[k] ?? 0));
+      events.push({ type: 'battleLater', card: id, ...c.later });
+    }
+    if (c.loud) {
+      noise = Math.min(MAX_NOISE, noise + c.loud);
+      events.push({ type: 'battleNoise', card: id, noise: c.loud, total: noise });
     }
     if (c.draw) {
       const came = drawCards(c.draw);
@@ -686,12 +785,17 @@ function buildBattle(state) {
       player.bleed -= 1;
       events.push({ type: 'battleBleed', player: true, damage, health: player.health, maxHealth: player.maxHealth });
     }
-    player.energy = energyFor(turn);
+    // What was set by for this turn (cards with `later`).
+    const held = player.next;
+    player.next = noNext();
+    if (held.block) player.block = cap(player.block + held.block);
+    player.energy = cap(energyFor(turn) + held.energy);
     // Unplayed cards go to the discard; Retain cards stay.
     const kept = [];
     for (const ref of hand) (defOf(ref).retain ? kept : discard).push(ref);
     hand = kept;
-    drawCards(handSize());
+    drawCards(handSize() + held.draw);
+    if (held.energy || held.draw || held.block) events.push({ type: 'battleKept', ...held });
     return events;
   }
 
@@ -700,7 +804,9 @@ function buildBattle(state) {
     origin: () => copy(origin),
     turn: () => turn,
     outcome: () => outcome,
-    player: () => ({ ...player, pack: { ...player.pack } }),
+    player: () => ({ ...player, pack: { ...player.pack }, next: { ...player.next } }),
+    /** What the fight's loud cards have added so far: the land hears it when the fight is over. */
+    noise: () => noise,
     /** The rules the battle is fought under (data/relics.js BATTLE_RULE_DEFAULTS). */
     rules: () => copyRules(rules),
     /** The card ids honed this expedition. */
@@ -754,6 +860,27 @@ function buildBattle(state) {
       const c = action.type === 'card' ? api.cardAt(action.index) : null;
       if (!c?.attack) return null;
       return blowsOn(e, specOf(c));
+    },
+    /**
+     * What the enemies' shown attacks would do to you if you ended the turn
+     * now: `{ raw, taken, lethal }` (`raw`: with no block or dodge; `taken`:
+     * past the block and dodge you hold; `lethal`: it would be your last).
+     */
+    previewTurn() {
+      let block = player.block + player.ward; let dodge = player.dodge; let raw = 0; let taken = 0;
+      for (const e of living()) {
+        if (e.intent?.kind !== 'attack') continue;
+        const each = damageOf(attackOf(e, e.intent), player.defense);
+        const hits = e.intent.hits ?? 1;
+        raw += each * hits;
+        if (dodge > 0) { dodge -= 1; continue; }
+        for (let i = 0; i < hits; i++) {
+          const soaked = Math.min(block, each);
+          block -= soaked;
+          taken += each - soaked;
+        }
+      }
+      return { raw, taken, lethal: taken >= player.health };
     },
     /**
      * What enemy `id` sends back at each card that strikes it, if it shows
@@ -854,9 +981,11 @@ function buildBattle(state) {
         version: BATTLE_SAVE_VERSION,
         origin: copy(origin),
         turn, shuffles, outcome,
-        player: { ...player, pack: { ...player.pack } },
+        noise,
+        player: { ...player, pack: { ...player.pack }, next: { ...player.next } },
         enemies: enemies.map((e) => ({
           ...foe(e), block: e.block, turns: e.turns, rage: e.rage, bleed: e.bleed, exposed: e.exposed, staggered: e.staggered,
+          burn: e.burn, lulled: e.lulled,
           intent: e.intent && { ...e.intent },
         })),
         draw: draw.slice(), hand: hand.slice(), discard: discard.slice(), exhausted: exhausted.slice(),
@@ -937,7 +1066,9 @@ function restoreChecked(data, seedNumber) {
   if (!Number.isSafeInteger(p.health) || p.health < 0 || p.health > p.maxHealth) return fail('player health is impossible');
   if ((p.health === 0) !== (data.outcome === 'defeated')) return fail('player health does not fit the outcome');
   for (const k of ['attack', 'defense']) if (!isCount(p[k])) return fail(`player ${k} must be a whole number`);
-  for (const k of ['block', 'dodge', 'bleed', 'energy']) if (!smallCount(p[k])) return fail(`player ${k} must be a small whole number`);
+  for (const k of ['block', 'dodge', 'bleed', 'energy', 'might', 'focus', 'ward']) if (!smallCount(p[k])) return fail(`player ${k} must be a small whole number`);
+  if (!p.next || typeof p.next !== 'object' || Object.keys(p.next).sort().join() !== 'block,draw,energy' || !Object.values(p.next).every(smallCount)) return fail('what the player holds for next turn is impossible');
+  if (!isCount(data.noise) || data.noise > MAX_NOISE) return fail('battle noise is impossible');
   if (typeof p.twinUsed !== 'boolean') return fail('player twinUsed must be true or false');
   const packErr = bundleProblem(p.pack, (id) => itemDef(id)?.kind === 'consumable', 'battle pack');
   if (packErr) return fail(packErr);
@@ -953,7 +1084,7 @@ function restoreChecked(data, seedNumber) {
     if (sp) return fail(sp);
     if (!Number.isSafeInteger(e.health) || e.health < 0 || e.health > e.maxHealth) return fail('battle enemy health is impossible');
     if (!isCount(e.turns) || e.turns > MAX_TURNS) return fail('battle enemy turns must be a whole number');
-    for (const k of ['block', 'rage', 'bleed', 'exposed', 'staggered']) if (!smallCount(e[k])) return fail(`battle enemy ${k} must be a small whole number`);
+    for (const k of ['block', 'rage', 'bleed', 'exposed', 'staggered', 'burn', 'lulled']) if (!smallCount(e[k])) return fail(`battle enemy ${k} must be a small whole number`);
     if (e.health > 0 && data.outcome === null) {
       const ip = intentProblem(e.intent);
       if (ip) return fail(ip);
@@ -1013,12 +1144,15 @@ function restoreChecked(data, seedNumber) {
     turn: data.turn,
     shuffles: data.shuffles,
     outcome: data.outcome,
+    noise: data.noise,
     player: {
       health: p.health, maxHealth: p.maxHealth, attack: p.attack, defense: p.defense,
       block: p.block, dodge: p.dodge, bleed: p.bleed, energy: p.energy, twinUsed: p.twinUsed, pack: { ...p.pack },
+      might: p.might, focus: p.focus, ward: p.ward, next: { ...p.next },
     },
     enemies: data.enemies.map((e) => ({
       ...foe(e), block: e.block, turns: e.turns, rage: e.rage, bleed: e.bleed, exposed: e.exposed, staggered: e.staggered,
+      burn: e.burn, lulled: e.lulled,
       intent: e.intent ? { ...e.intent } : null,
     })),
     draw: data.draw.slice(), hand: data.hand.slice(), discard: data.discard.slice(), exhausted: data.exhausted.slice(),

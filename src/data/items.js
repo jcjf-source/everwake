@@ -41,7 +41,11 @@ const defs = [
   { id: 'mirefogSample', name: 'Mirefog sample', plural: 'Mirefog samples', kind: 'sample', about: 'A stoppered vial of fog. Don’t breathe it.' },
   { id: 'huntingKnife', name: 'Hunting knife', plural: 'Hunting knives', kind: 'weapon', attack: 2, battleCards: { slash: 4, lunge: 1 }, about: 'Plain, sharp, and better than bare hands.' },
   { id: 'shortSword', name: 'Short sword', plural: 'Short swords', kind: 'weapon', attack: 3, battleCards: { slash: 4, lunge: 1, cleave: 1 }, about: 'Old but sound steel.' },
+  { id: 'hatchet', name: 'Hatchet', kind: 'weapon', attack: 2, battleCards: { hack: 4, chop: 1 }, about: 'A woodsman’s tool. What it opens stays open.' },
+  { id: 'spear', name: 'Spear', kind: 'weapon', attack: 2, battleCards: { thrust: 4, setSpear: 1 }, about: 'Ash and a leaf of iron: it keeps a thing at its length.' },
+  { id: 'ashStaff', name: 'Ash staff', plural: 'Ash staves', kind: 'weapon', attack: 1, battleCards: { spark: 3, lunge: 2, attune: 1 }, about: 'Cut with the wardens’ marks. It is warm where you hold it.' },
   { id: 'paddedJerkin', name: 'Padded jerkin', plural: 'Padded jerkins', kind: 'armor', defense: 1, battleCards: { brace: 4, sidestep: 1 }, about: 'Quilted cloth that softens a blow.' },
+  { id: 'wardedCloak', name: 'Warded cloak', kind: 'armor', defense: 1, battleCards: { brace: 3, veil: 2, sidestep: 1 }, about: 'Grey wool with a thread of the old marks in its hem.' },
   { id: 'ringMail', name: 'Ring mail', kind: 'armor', defense: 2, battleCards: { brace: 4, holdFast: 1, sidestep: 1 }, about: 'Heavy rings on leather; turns teeth and blades.' },
 ];
 for (const d of defs) {

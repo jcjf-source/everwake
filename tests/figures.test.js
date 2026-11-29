@@ -7,7 +7,7 @@ import { BASE_HEX_SIZE } from '../src/render/camera.js';
 import { createTiltView, project } from '../src/render/tiltView.js';
 import { MODEL_KEYS, buildModel, MODEL_SCALE } from '../src/render/figureModels.js';
 import {
-  mapFigures, battleFigures, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
+  mapFigures, battleFigures, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
 } from '../src/render/figurePlace.js';
 
 const W = 900;
@@ -153,4 +153,29 @@ test('in a battle the two sides face each other, and a struck figure is lit and 
   const [, hit] = battleFigures(() => 0, { q: 0, r: 0 }, enemies, new Map([[7, 0.5]]));
   assert.ok(hit.x > boar.x, 'pushed away from the player');
   assert.ok(hit.bright > 1);
+});
+
+test('in a battle an enemy carries itself for what it means to do', () => {
+  const at = { q: 2, r: 0 };
+  const stand = (pose, live) => battleFigures(() => 0, { q: 0, r: 0 }, [{ id: 7, type: 'boar', at, pose }], new Map(), live)[1];
+  const idle = stand('idle');
+  // About to strike: nearer you, out of the line and tipped forward; a heavy blow more so, larger and reddened.
+  const attack = stand('attack');
+  const heavy = stand('heavy');
+  assert.ok(attack.x < idle.x && attack.z > idle.z && attack.lean > 0);
+  assert.ok(heavy.x < attack.x && heavy.lean > attack.lean && heavy.sy > 1 && heavy.tint[0] > heavy.tint[2]);
+  // Winding up: drawn back and low. A counter: side on and cold. Off balance: rocked back.
+  const wind = stand('windUp');
+  assert.ok(wind.x > idle.x && wind.sy < 1);
+  const counter = stand('counter');
+  assert.ok(counter.turn !== idle.turn && counter.tint[2] > counter.tint[0]);
+  assert.ok(stand('open').lean < 0);
+  // Without motion a pose is the same whenever it is drawn; with it, a counter still does not move.
+  assert.deepEqual(stand('circle', { t: 1 }), stand('circle', { t: 9 }));
+  assert.notDeepEqual(stand('circle', { t: 1, motion: true }), stand('circle', { t: 2, motion: true }));
+  assert.deepEqual(stand('counter', { t: 1, motion: true }), stand('counter', { t: 2, motion: true }));
+  // A channel swells and brightens as it nears its end.
+  assert.ok(poseAt('channel', 0, false, { progress: 1 }).lit > poseAt('channel', 0, false, { progress: 0.5 }).lit);
+  assert.deepEqual(poseAt('nonsense'), poseAt('idle'));
+  assert.ok(Object.isFrozen(BATTLE_POSES));
 });

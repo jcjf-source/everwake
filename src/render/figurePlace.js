@@ -176,28 +176,101 @@ const BATTLE_FACING = Object.freeze({ player: 0, enemy: Math.PI });
 export const BATTLE_SCALE = 1.45;
 
 /**
+ * How an enemy carries itself for what it means to do (ui/battleText.js
+ * gives each enemy its `pose`), so an intent is seen in the body before it
+ * is read. Each pose is where it stands and how, at rest (`fwd`: towards
+ * you, in hex sizes; `side`: out of the line, towards the viewer; `lean`: tipped towards you; `sx`/`sy`: stretched along
+ * and up; `turn`: turned aside; `tint`), and how it moves while motion is
+ * allowed (see `poseAt`).
+ *  - attack: a step towards you and out of the line, weight forward, feinting;
+ *  - heavy: further out and towards you, larger, reddened, straining to go;
+ *  - windUp: drawn back and low, trembling: the spring before the blow;
+ *  - channel: swelling and brightening as it draws in light;
+ *  - circle: pacing a loop, side on, its flank to you;
+ *  - open: rocked back on its heels, turned half away;
+ *  - counter: square, side on and dead still, cold;
+ *  - guard: back a little and low, cold;
+ *  - roar: reared up, swelling;
+ *  - asleep: sunk low and dim, and still.
+ */
+export const BATTLE_POSES = Object.freeze({
+  idle: {},
+  attack: { fwd: 0.16, side: 0.1, lean: 0.2, tint: [1.1, 0.97, 0.95] },
+  heavy: { fwd: 0.24, side: 0.24, lean: 0.32, sx: 1.1, sy: 1.1, tint: [1.3, 0.86, 0.82] },
+  windUp: { fwd: -0.28, lean: -0.1, sx: 1.1, sy: 0.86 },
+  channel: { tint: [1.1, 1.05, 0.9] },
+  circle: { fwd: -0.05, lean: -0.06, turn: 0.9 },
+  open: { fwd: -0.12, lean: -0.24, turn: 0.6 },
+  counter: { fwd: -0.06, sy: 0.96, turn: 0.5, tint: [0.84, 0.96, 1.2] },
+  guard: { fwd: -0.16, sy: 0.93, tint: [0.88, 0.97, 1.14] },
+  roar: { lean: -0.12, sy: 1.12, tint: [1.15, 1.0, 0.85] },
+  asleep: { fwd: -0.1, lean: -0.16, sx: 1.06, sy: 0.74, tint: [0.72, 0.76, 0.9] },
+});
+
+/**
+ * A pose at time `t` (seconds), `motion` allowed or not: the offsets a
+ * battle figure takes, `{ fwd, side, up, lean, sx, sy, turn, tint, lit }`.
+ * `progress` (0…1) is how far a channel has come. `phase` sets figures
+ * out of step with each other.
+ */
+export function poseAt(name, t = 0, motion = false, { progress = 0, phase = 0 } = {}) {
+  const p = BATTLE_POSES[name] ?? BATTLE_POSES.idle;
+  const o = { fwd: p.fwd ?? 0, side: p.side ?? 0, up: 0, lean: p.lean ?? 0, sx: p.sx ?? 1, sy: p.sy ?? 1, turn: p.turn ?? 0, tint: p.tint ?? null, lit: 1 };
+  const w = (rate) => Math.sin(t * rate + phase);
+  if (name === 'channel') {
+    const k = 1 + 0.22 * progress;
+    o.sx *= k; o.sy *= k; o.lit = 1 + 1.4 * progress;
+    o.tint = [1 + 0.5 * progress, 1 + 0.4 * progress, 0.9 + 0.2 * progress];
+  }
+  if (!motion) return o;
+  switch (name) {
+    case 'attack': o.fwd += 0.05 * Math.max(0, w(3)); o.lean += 0.04 * w(3); break;
+    // Straining forward and settling, faster than anything else on the field.
+    case 'heavy': o.fwd += 0.07 * Math.max(0, w(6)); o.lean += 0.06 * w(6); o.sy *= 1 + 0.03 * w(6); break;
+    case 'windUp': o.side += 0.022 * w(26); o.sy *= 1 + 0.03 * w(4); o.fwd -= 0.03 * (1 + w(4)); break;
+    case 'channel': { const k = 1 + 0.05 * (0.5 + progress) * w(5 + 6 * progress); o.sx *= k; o.sy *= k; o.up += 0.04 * progress * (1 + w(3)); break; }
+    case 'circle': {
+      // A loop in front of its place; it faces along the loop, so its flank comes round to you.
+      const a = t * 1.5 + phase;
+      o.fwd = 0.05 + 0.2 * Math.cos(a);
+      o.side = 0.22 * Math.sin(a);
+      o.turn = a + Math.PI / 2;
+      break;
+    }
+    case 'open': o.lean += 0.07 * w(2.2); o.side += 0.04 * w(1.1); break;
+    case 'roar': o.sy *= 1 + 0.06 * Math.max(0, w(7)); o.lean += 0.03 * w(7); break;
+    default: break; // a counter and a guard are still: that is the point of them
+  }
+  return o;
+}
+
+/**
  * The figures in the battle scene (battleArt.js): the player at `player` and
- * each enemy at its place, facing each other. `struck`: who was just hit
- * ('player' or an enemy id) → how far the flash has run (0…1): the figure
- * is lit and knocked back a little.
+ * each enemy at its place, facing each other, each enemy carrying itself
+ * for what it means to do (`pose`, see BATTLE_POSES). `struck`: who was
+ * just hit ('player' or an enemy id) → how far the flash has run (0…1): the
+ * figure is lit and knocked back a little.
  * @param {(h: {q:number,r:number}) => number} groundY the ground's height, hex sizes
  * @param {{q:number,r:number}} player
- * @param {Array<{ id: number, type: string, at: {q:number,r:number} }>} enemies
+ * @param {Array<{ id: number, type: string, at: {q:number,r:number}, pose?: string, progress?: number }>} enemies
  * @param {Map<number | 'player', number>} [struck]
+ * @param {{ t?: number, motion?: boolean }} [live] the time (seconds) and whether anything may move
  */
-export function battleFigures(groundY, player, enemies, struck = new Map()) {
-  const one = (key, who, h, turn, lamp) => {
+export function battleFigures(groundY, player, enemies, struck = new Map(), { t = 0, motion = false } = {}) {
+  const one = (key, who, h, turn, lamp, pose = null) => {
     const c = hexWorld(h);
     const p = struck.get(who);
     const kick = p === undefined ? 0 : Math.sin(Math.PI * Math.min(1, p)) * 0.12;
     const back = turn === 0 ? -1 : 1; // away from the other side
+    const o = pose ?? poseAt('idle');
     return {
-      key, x: c.x + back * kick, y: groundY(h), z: c.z, turn, veil: 0, lit: 1,
+      key, x: c.x + back * (kick - o.fwd), y: groundY(h) + o.up, z: c.z + o.side, turn: turn + o.turn, veil: 0, lit: o.lit,
       bright: p === undefined ? 1 : 1 + 0.9 * (1 - p), ghost: false, lamp, scale: BATTLE_SCALE,
+      sx: o.sx, sy: o.sy, lean: o.lean, tint: o.tint,
     };
   };
   return [
     one('player', 'player', player, BATTLE_FACING.player, true),
-    ...enemies.map((e) => one(e.type, e.id, e.at, BATTLE_FACING.enemy, false)),
+    ...enemies.map((e, i) => one(e.type, e.id, e.at, BATTLE_FACING.enemy, false, poseAt(e.pose ?? 'idle', t, motion, { progress: e.progress ?? 0, phase: i * 1.9 }))),
   ];
 }

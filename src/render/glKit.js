@@ -110,8 +110,11 @@ export class Pool {
 
   begin() { this.n = 0; }
 
-  /** Place an instance: position, scale, a turn about the upright, colour (linear), veil. Returns its index. */
-  add(x, y, z, sx, sy, sz, turn, r, g, b, veil) {
+  /**
+   * Place an instance: position, scale, a turn about the upright, colour (linear), veil. Returns its index.
+   * `lean` tips it the way it faces (its top moves that far forward for each unit of height; negative: back).
+   */
+  add(x, y, z, sx, sy, sz, turn, r, g, b, veil, lean = 0) {
     if (this.n === this.cap) this.alloc(this.cap * 2);
     const i = this.n++;
     const m = this.m;
@@ -119,7 +122,7 @@ export class Pool {
     const cs = Math.cos(turn);
     const sn = Math.sin(turn);
     m[o] = cs * sx; m[o + 1] = 0; m[o + 2] = -sn * sx; m[o + 3] = 0;
-    m[o + 4] = 0; m[o + 5] = sy; m[o + 6] = 0; m[o + 7] = 0;
+    m[o + 4] = lean * cs * sy; m[o + 5] = sy; m[o + 6] = -lean * sn * sy; m[o + 7] = 0;
     m[o + 8] = sn * sz; m[o + 9] = 0; m[o + 10] = cs * sz; m[o + 11] = 0;
     m[o + 12] = x; m[o + 13] = y; m[o + 14] = z; m[o + 15] = 1;
     this.c[i * 3] = r; this.c[i * 3 + 1] = g; this.c[i * 3 + 2] = b;

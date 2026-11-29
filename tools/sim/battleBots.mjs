@@ -1,0 +1,139 @@
+/**
+ * The bots the battle labs play with (tools/sim/battles.mjs, cards.mjs).
+ *
+ *  - **spam** plays the way a bored player does: every attack it can pay
+ *    for (the hardest-hitting first, on the weakest enemy), then whatever
+ *    else is in hand with the energy left over, then the basic Strike,
+ *    then End turn. It never looks at an intent.
+ *  - **reader** tries every order of play its energy allows this turn,
+ *    lets the enemies answer, and keeps the line that trades best (damage
+ *    dealt against health lost, health counting double). It sees one turn
+ *    ahead and no further.
+ *  - **planner** is the reader with a price on what a turn leaves behind:
+ *    Ward, Might and Focus, what is set by for next turn, Burn still to
+ *    run, an enemy still asleep, Exposed or Staggered. Without it a card
+ *    that pays off later is never played, and can't be measured.
+ *
+ * Node only. Repeatable: battles are seeded and the bots have no
+ * randomness of their own.
+ */
+import { createBattle, restoreBattle, BATTLE_ENERGY, BATTLE_HAND } from '../../src/systems/battle.js';
+import { battleCardDef } from '../../src/data/battleCards.js';
+import { ENEMY_TYPES } from '../../src/data/enemies.js';
+import { TIERS } from '../../src/data/expeditionTuning.js';
+
+const MAX_ACTIONS = 400;
+/** What a point of your own health is worth to the reader, in points of enemy health. */
+const HEALTH_WEIGHT = 2;
+
+/** A battle of `player` ({ health, attack, defense, cards }) against `foes` (enemy type ids) in distance tier `tier`. */
+export function start(player, tier, foes, seed) {
+  const t = TIERS.find((x) => x.id === tier);
+  return createBattle({
+    seedNumber: seed, origin: { q: seed % 97, r: (seed * 7) % 89 },
+    player: { health: player.health, maxHealth: player.health, attack: player.attack, defense: player.defense, cards: { ...player.cards }, honed: [...(player.honed ?? [])] },
+    enemies: foes.map((type, i) => ({
+      id: i + 1, type, home: { q: i, r: seed % 13 },
+      maxHealth: ENEMY_TYPES[type].health + t.health, attack: ENEMY_TYPES[type].attack + t.damage,
+    })),
+  });
+}
+
+const living = (b) => b.enemies().filter((e) => e.health > 0);
+
+/** Every attack first, then leftover block, then End turn. */
+function spam(b) {
+  const opts = b.options();
+  const foes = living(b);
+  const healthOf = (id) => foes.find((e) => e.id === id)?.health ?? 0;
+  const attacks = opts.filter((a) => a.type === 'card' && b.cardAt(a.index).attack)
+    .map((a) => ({ a, damage: a.target === undefined ? foes.reduce((n, e) => n + (b.previewOn(a, e.id)?.damage ?? 0), 0) : b.previewOn(a, a.target)?.damage ?? 0 }))
+    .sort((x, y) => y.damage - x.damage || healthOf(x.a.target) - healthOf(y.a.target));
+  if (attacks[0]) return attacks[0].a;
+  const other = opts.find((a) => a.type === 'card');
+  if (other) return other;
+  const strikes = opts.filter((a) => a.type === 'strike').sort((x, y) => healthOf(x.target) - healthOf(y.target));
+  return strikes[0] ?? { type: 'endTurn' };
+}
+
+const clone = (b) => restoreBattle(b.serialize(), b.seedNumber).battle;
+const foeHealth = (b) => b.enemies().reduce((n, e) => n + e.health, 0);
+const foeBleed = (b) => living(b).reduce((n, e) => n + e.bleed, 0);
+
+/**
+ * What a position holds beyond health traded, in points of enemy health
+ * (the planner's price list). `ctx`: `{ strikes, spells }`, how many cards
+ * of each the deck holds, for what Might and Focus are worth to it.
+ */
+function held(x, ctx) {
+  const p = x.player();
+  let v = p.ward + Math.min(6, 0.6 * ctx.strikes) * p.might + Math.min(6, 1.2 * ctx.spells) * p.focus;
+  if (!x.outcome()) {
+    // The new turn has begun: what was set by for it is already in hand.
+    v += 2.5 * (p.energy - BATTLE_ENERGY) + 1.2 * (x.hand().length - BATTLE_HAND) + 0.8 * p.block;
+  }
+  for (const e of living(x)) {
+    v += 0.8 * Math.min(e.health, 2 * e.burn) + 1.5 * e.lulled * (e.attack ?? 4) + 1.5 * Math.min(3, e.exposed) + 1.5 * Math.min(3, e.staggered);
+  }
+  return v;
+}
+
+/** The best line for this turn: every order of play, the enemies' answer, and the trade it makes (`extra`: more to count, the planner's). */
+function reader(b, extra = null) {
+  const before = { foes: foeHealth(b), health: b.player().health };
+  let best = { score: -Infinity, first: { type: 'endTurn' } };
+  const seen = new Set();
+  const value = (x) => {
+    const o = x.outcome();
+    return (before.foes - foeHealth(x)) + foeBleed(x) + (o === 'won' ? 40 : 0) - (o === 'defeated' ? 1000 : 0)
+      - HEALTH_WEIGHT * (before.health - x.player().health) + 6 * (b.enemies().filter((e) => e.health > 0).length - living(x).length)
+      + (extra ? extra(x) : 0);
+  };
+  const walk = (x, first, depth) => {
+    for (const a of x.options()) {
+      if (a.type === 'flee' || a.type === 'use') continue;
+      const y = clone(x);
+      const r = y.act(a);
+      if (!r.ok) continue;
+      const f = first ?? a;
+      if (a.type === 'endTurn' || y.outcome()) {
+        const score = value(y);
+        if (score > best.score) best = { score, first: f };
+        continue;
+      }
+      // The same hand, energy and enemies reached another way is the same position.
+      const p = y.player();
+      const key = JSON.stringify([y.hand().slice().sort(), p.energy, p.block, p.dodge, p.health, p.ward, p.might, p.focus, p.next,
+        y.enemies().map((e) => [e.health, e.block, e.bleed, e.exposed, e.staggered, e.burn, e.lulled])]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (depth < 8) walk(y, f, depth + 1);
+    }
+  };
+  walk(b, null, 0);
+  return best.first;
+}
+
+/** How many strikes and spells a deck (`{ cardId: n }`) holds. */
+function deckShape(cards) {
+  let strikes = 0; let spells = 0;
+  for (const [id, n] of Object.entries(cards)) {
+    const a = battleCardDef(id)?.attack;
+    if (a?.spell) spells += n * (a.hits ?? 1);
+    else if (a) strikes += n * (a.hits ?? 1);
+  }
+  return { strikes, spells };
+}
+
+export const BOTS = { spam, reader: (b) => reader(b), planner: (b, ctx) => reader(b, (x) => held(x, ctx)) };
+
+/** One fight, played by bot `bot`: `{ outcome, lost, turns, noise }` (`lost`: health lost; `noise`: what its loud cards added). */
+export function fight(bot, player, tier, foes, seed) {
+  const b = start(player, tier, foes, seed);
+  const ctx = deckShape(player.cards);
+  for (let i = 0; i < MAX_ACTIONS && !b.outcome(); i++) {
+    const r = b.act(BOTS[bot](b, ctx));
+    if (!r.ok) throw new Error(`${bot} chose a refused action: ${r.reason}`);
+  }
+  return { outcome: b.outcome() ?? 'stuck', lost: player.health - b.player().health, turns: b.turn(), noise: b.noise() };
+}

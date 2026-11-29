@@ -57,14 +57,14 @@ const supplies = {
   deep: [[2, { rations: 4 }], [2, { food: 4, herbs: 2 }], [1, { rations: 2, healingPotion: 1 }]],
 };
 const cards = {
-  inner: [[2, { card: 'herbalSurge' }], [2, { card: 'smokeBomb' }]],
-  mid: [[2, { card: 'herbalSurge' }], [2, { card: 'smokeBomb' }], [2, { card: 'piercingThrust' }], [1, { card: 'whirlwind' }]],
-  deep: [[2, { card: 'fireFlask' }], [2, { card: 'whirlwind' }], [1, { card: 'piercingThrust' }], [1, { card: 'herbalSurge' }]],
+  inner: [[2, { card: 'herbalSurge' }], [2, { card: 'smokeBomb' }], [2, { card: 'bandage' }], [2, { card: 'throwingAxe' }], [1, { card: 'wardStone' }]],
+  mid: [[2, { card: 'herbalSurge' }], [2, { card: 'smokeBomb' }], [2, { card: 'piercingThrust' }], [1, { card: 'whirlwind' }], [2, { card: 'keenOil' }], [2, { card: 'lampOil' }], [2, { card: 'sleepDust' }], [1, { card: 'wardStone' }]],
+  deep: [[2, { card: 'fireFlask' }], [2, { card: 'whirlwind' }], [1, { card: 'piercingThrust' }], [1, { card: 'herbalSurge' }], [2, { card: 'thunderstone' }], [2, { card: 'sleepDust' }], [1, { card: 'keenOil' }], [1, { card: 'lampOil' }]],
 };
 const gear = {
-  inner: [[2, { shortSword: 1 }], [2, { ringMail: 1 }]],
-  mid: [[2, { shortSword: 1 }], [2, { ringMail: 1 }], [1, { healingPotion: 1, shortSword: 1 }]],
-  deep: [[2, { shortSword: 1, healingPotion: 1 }], [2, { ringMail: 1, healingPotion: 1 }]],
+  inner: [[2, { shortSword: 1 }], [2, { ringMail: 1 }], [2, { hatchet: 1 }], [2, { spear: 1 }], [1, { ashStaff: 1 }], [1, { wardedCloak: 1 }]],
+  mid: [[2, { shortSword: 1 }], [2, { ringMail: 1 }], [1, { healingPotion: 1, shortSword: 1 }], [2, { hatchet: 1 }], [2, { spear: 1 }], [2, { ashStaff: 1 }], [2, { wardedCloak: 1 }]],
+  deep: [[2, { shortSword: 1, healingPotion: 1 }], [2, { ringMail: 1, healingPotion: 1 }], [2, { ashStaff: 1, healingPotion: 1 }], [2, { wardedCloak: 1, healingPotion: 1 }], [1, { spear: 1, healingPotion: 1 }], [1, { hatchet: 1, healingPotion: 1 }]],
 };
 const wood = { inner: [[1, { wood: 3 }]], mid: [[1, { wood: 4 }]], deep: [[1, { wood: 5 }]] };
 const stone = { inner: [[1, { stone: 3 }]], mid: [[1, { stone: 4 }]], deep: [[1, { stone: 5 }]] };

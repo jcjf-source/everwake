@@ -240,6 +240,7 @@ export function endBattle(game, turnEvents = []) {
   const at = b.origin();
   const hold = b.hold();
   const waiting = b.reserve();
+  const noise = b.noise();
   game.battle = null;
   // G14: charges spent in this battle, per card (the pouch still holds what it had when the battle began).
   const chargesUsed = {};
@@ -288,10 +289,11 @@ export function endBattle(game, turnEvents = []) {
   }
   // W06: a fight wakes the land, a flight more so.
   // A Crow Feather (`battleWake`) makes every fight wake it more: its catch.
-  const more = relicRule(game, 'battleWake');
+  // Loud cards (spells, mostly) add the fight's noise.
+  const more = relicRule(game, 'battleWake') + noise;
   if (outcome === 'won') events.push(...raiseWake(game, WAKE.battleWon + more, 'battle'));
   else if (outcome === 'fled') events.push(...raiseWake(game, WAKE.battleFled + more, 'battle'));
-  if (more > 0 && outcome !== 'defeated') events.push(...noteRule(game, 'battleWake'));
+  if (more > noise && outcome !== 'defeated') events.push(...noteRule(game, 'battleWake'));
   // W10: the Hound slain: a relic, and the Wake set back.
   if (hound && game.expedition?.status === 'active') events.push(...houndSlain(game));
   // W03: a battle a site's scene started; won, the scene goes on (systems/sites.js).

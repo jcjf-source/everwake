@@ -36,7 +36,7 @@ import { drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTil
 import { hexEquals } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
 import {
-  battleEnemies, battleHandButtons, battleBasicButtons, battleTable, choiceButtons, choiceTargets, describeBattleStatus,
+  battleEnemies, battleThreat, battleHandButtons, battleBasicButtons, battleTable, choiceButtons, choiceTargets, describeBattleStatus,
   describeHint, pickChoice, startChoice, tapChoice, targetPreviews,
 } from './battleText.js';
 import { battleFx, soundsOf, visualsAt, FX } from './battleFx.js';
@@ -153,13 +153,20 @@ export function createBattlePanel(el, handlers, report) {
       const enemies = battleEnemies(sc.battle);
       syncSlots(enemies);
       frozen = { enemies, ground: sc.tileAt(sc.battle.origin()) };
+      const me = sc.battle.player();
+      const threat = { ...battleThreat(sc.battle), health: me.health };
       // A dragged card with only one enemy to strike needs no aiming, but still shows what it would do.
       const solo = !pending && drag?.solo ? drag.solo : null;
       data = {
         ...frozen,
         targets: solo ? [solo.id] : choiceTargets(sc.battle, pending),
         previews: solo ? [solo] : targetPreviews(sc.battle, pending),
+        threat,
       };
+      // What a countering enemy would send back at the card being aimed, past the block held.
+      const aimedAt = aim !== null && aim !== undefined ? data.previews.filter((p) => p.id === aim) : data.previews.length === 1 ? data.previews : [];
+      const back = aimedAt.reduce((n, p) => n + (p.kills ? 0 : Number(enemies.find((e) => e.id === p.id)?.counter ?? 0)), 0);
+      data.recoil = me.dodge > 0 ? 0 : Math.max(0, back - me.block);
     } else if (frozen && fx) data = { ...frozen, targets: [], previews: [] }; // the battle is over: its last blow plays out
     else return;
     const line = lineupTiles(slots.length);
@@ -169,7 +176,7 @@ export function createBattlePanel(el, handlers, report) {
     drawBattle(ctx, {
       width, height, view: lastView, ...data, slots, hovered, aim,
       tiles: g ? lineupTiltGround(lastView, line) : lineupGround(lastView, width, height, line),
-      gl: g, t: now() / 1000,
+      gl: g, t: now() / 1000, motion,
       fx: fx ? visualsAt(fx.timeline, now() - fx.t0) : null,
     });
     if (g && motion && !ambient) { ambient = true; requestAnimationFrame(breathe); }
@@ -197,15 +204,19 @@ export function createBattlePanel(el, handlers, report) {
 
   const part = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
   /** Fill a plate: a name, a health bar, statuses, and (an enemy) what it will do. */
-  function fillPlate(node, { name, health, maxHealth, tags, intent }) {
+  function fillPlate(node, { name, health, maxHealth, tags, intent, losing = 0 }) {
     if (!node.firstChild) {
       const bar = part('span', 'battle-bar');
-      bar.append(document.createElement('i'), document.createElement('b'));
+      // The fill, the part of it about to be lost (yours only), and the numbers.
+      bar.append(document.createElement('i'), document.createElement('u'), document.createElement('b'));
       node.append(part('span', 'battle-plate__name'), bar, part('span', 'battle-plate__tags'), part('span', 'battle-enemy__intent'));
     }
     const [nameEl, bar, tagsEl, intentEl] = node.children;
     setText(nameEl, name);
     bar.firstChild.style.width = `${Math.max(0, Math.min(100, (100 * health) / maxHealth))}%`;
+    const lost = Math.max(0, Math.min(health, losing));
+    bar.children[1].style.left = `${(100 * (health - lost)) / maxHealth}%`;
+    bar.children[1].style.width = `${(100 * lost) / maxHealth}%`;
     setText(bar.lastChild, `${health}/${maxHealth}`);
     if (tagsEl.dataset.tags !== tags.join('|')) {
       tagsEl.dataset.tags = tags.join('|');
@@ -220,7 +231,9 @@ export function createBattlePanel(el, handlers, report) {
   }
   function renderPlates(enemies, table) {
     el.you.hidden = false;
-    fillPlate(el.you, { name: 'You', health: table.health, maxHealth: table.maxHealth, tags: table.tags });
+    const threat = table.threat;
+    el.you.dataset.threat = threat.state;
+    fillPlate(el.you, { name: 'You', health: table.health, maxHealth: table.maxHealth, tags: table.tags, intent: threat.text, losing: threat.taken });
     for (const [id, node] of plates) {
       if (!enemies.some((e) => e.id === id)) { node.remove(); plates.delete(id); }
     }
@@ -234,8 +247,9 @@ export function createBattlePanel(el, handlers, report) {
       node.dataset.enemy = e.type;
       node.dataset.intent = e.intent ?? '';
       node.toggleAttribute('data-open', !!e.open);
+      node.toggleAttribute('data-heavy', !!e.heavy);
       node.setAttribute('aria-label', e.label);
-      fillPlate(node, { name: e.name, health: e.health, maxHealth: e.maxHealth, tags: e.tags, intent: e.intentText });
+      fillPlate(node, { name: e.name, health: e.health, maxHealth: e.maxHealth, tags: e.tags, intent: e.brief });
     }
   }
 
@@ -246,7 +260,7 @@ export function createBattlePanel(el, handlers, report) {
     const sc = handlers.scene();
     if (!sc || acting) return;
     const b = sc.battle;
-    const table = battleTable(b);
+    const table = { ...battleTable(b), threat: battleThreat(b) };
     setText(el.turn, table.turn);
     setText(el.status, describeBattleStatus(b));
     setText(el.hint, describeHint(b, pending));

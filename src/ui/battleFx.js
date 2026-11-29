@@ -33,7 +33,8 @@ export const FX = Object.freeze({
 export const HEAVY = 8;
 
 /** What each status is called on a floating label. */
-const STATUS = Object.freeze({ bleed: 'Bleed', exposed: 'Exposed', staggered: 'Staggered' });
+const STATUS = Object.freeze({ bleed: 'Bleed', exposed: 'Exposed', staggered: 'Staggered', burn: 'Burn', lulled: 'Asleep' });
+const BUFF = Object.freeze({ might: 'Might', focus: 'Focus', ward: 'Ward' });
 
 const ENEMY_ACTS = new Set(['battleEnemyAttack', 'battleEnemyMissed', 'battleEnemyWait', 'battleEnemyDefend', 'battleEnemyWard', 'battleEnemyRoar']);
 
@@ -86,6 +87,17 @@ export function battleFx(events) {
         }
         break;
       case 'battleBlock': float('player', `+${e.block} block`, 'block', t); sound('block'); break;
+      case 'battleBuff': float('player', `${BUFF[e.buff]} +${e.amount}`, e.buff === 'ward' ? 'block' : 'status', t); sound(e.buff === 'ward' ? 'block' : 'energy'); break;
+      case 'battlePain': if (e.damage > 0) { flash('player'); float('player', `−${e.damage}`, 'damage', t); sound('bleed'); } break;
+      case 'battleMend': float('player', 'Bleeding stopped', 'heal', t); sound('heal'); break;
+      case 'battleLater': float('player', 'Next turn', 'status', t); sound('status'); break;
+      case 'battleBurst': flash(e.id); float(e.id, `−${e.damage}`, 'damage'); sound(e.damage >= HEAVY ? 'heavy' : 'strike'); break;
+      case 'battleResisted': float(e.id, 'Won’t sleep', 'miss'); break;
+      case 'battleBurn':
+        if (!enemyPhase) beat();
+        float(e.id, `−${e.damage}`, 'damage', t);
+        sound('bleed');
+        break;
       case 'battleDodge': float('player', 'Dodge', 'block', t); sound('dodge'); break;
       case 'battleHeal':
         if (e.healed > 0) float('player', `+${e.healed}`, 'heal', t);

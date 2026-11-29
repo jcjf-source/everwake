@@ -5,6 +5,41 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Many more cards, and the wardens' craft
+The card set goes from 27 to 97: 72 techniques (was 16), 13 gear cards (was 6) and 12 charged cards (was 5). Every gear card and technique has a honed form.
+- **Spells.** A spell deals its own power, not your weapon's. Armor does not turn it, and a countering enemy does not answer it, so spells are the way through a parry. Most are **loud**: the fight's noise is added to the Wake when the fight is over, so magic is paid for on the map. Spell cards have a pale frame and a flame.
+- **Burn** starts hard and halves each turn (Cinder, Kindle, Wildfire); Flare and Ember Storm set it off at once. **Sleep**: The First Verse, The Long Sleep and Sleep Dust put an enemy out for a turn or two, whatever it showed. The Hound will not sleep.
+- **Lasting gifts.** **Might** (strikes deal more for the rest of the fight), **Focus** (spells do) and **Ward** (block that is not lost between turns).
+- **Cards for a quiet turn.** Catch Your Breath, Bide Your Time, Plant Your Feet and Foresee give energy, cards or block at the start of your next turn: something to do while an enemy stands ready to counter.
+- **New ways to build.** Break block (Guard Break, Unravel, Break the Line), set off Bleed (Rupture, Bleed It Out), punish Exposed (Press the Gap), stack block (Entrench, Stand Like Stone), pay in health (Grit Your Teeth, Blood Frenzy, Blood Price), heal by striking (Siphon, Hollow Out).
+- **Reach.** A spear's Thrust, and Long Reach, are not answered by a counter.
+- **New gear, each with its own cards:** the hatchet (Hack, Chop), the spear (Thrust, Set the Spear), the ash staff (Spark, Attune) and the warded cloak (Veil). They turn up where swords and mail do.
+- **New charged cards:** Bandage, Throwing Axe, Ward Stone, Keen Oil, Lamp Oil, Sleep Dust and Thunderstone, found and craftable like the others.
+- **Finding techniques.** A new game knows the common techniques of the body and three spells (Cinder, Stone Sign, Pull the Thread). After a fight won, the third technique offered is one you have not met, of a tier the ground allows; taking it learns it for good. Shrines, doors and the campfire still teach.
+- Saves from before this change are refused (save format 24).
+
+### Rarity, and a first balance pass
+Every card is now **common, uncommon, rare, epic or legendary** (27, 34, 22, 9 and 5 of them).
+- **On the card:** a gem at the top right in the rarity's colour (grey, green, blue, purple, gold), cut and glowing from rare up; the rarity named on the foot line and coloured along the bottom edge; a gold rim on a legendary. In the hand, where cards overlap, the cost coin wears the rarity as a ring. Screen readers hear the rarity with the card's name.
+- **In what you are offered:** technique picks are drawn by rarity. In the Inner Wilds a common is thirty times likelier than a legendary, card for card; in the Deep Frontier five times. Epics need the Mid Wilds and legendaries the Deep Frontier to be found at all.
+- **At the start:** a new game knows the 12 common techniques of the body and the three spells. Feint is now uncommon, so it is found, not known.
+- **Two new legendaries:** Second Wind (free: heal 5, 2 energy, 2 cards) and The Unmaking (a spell for 3: break its block, then 18 damage). With A Thousand Cuts, The Long Sleep and Storm of Threads that makes five.
+- **Ward costs more than block.** It was block that lasts at block's price. Stone Sign 5 → 4, Hush 3 → 2, Cairn 10 → 8, Stand Like Stone 6 → 5, Ward Stone 8 → 6.
+- **Toned down:** Siphon 4 → 3 damage (it heals what it deals), Cinder 4 → 3 damage, Kindle Burn 6 → 5, Open a Vein Bleed 5 → 4, Plant Your Feet 6 → 5 block, Throwing Axe 3 → 2 uses.
+- **Catch Your Breath** costs 1 and gives 2 energy next turn (it was free for 1: always right to play, so never a choice).
+- **Brought up:** The First Verse costs 1 (was 2), The Long Sleep 2 (was 3), Storm of Threads 4 damage a hit (was 3), A Thousand Cuts −1 attack (was −2), Break the Line +4 (was +3), Shower of Sparks 3 damage (was 2), Blood Frenzy costs 2 health (was 3).
+- **How it was measured:** `npm run sim:cards` adds two copies of each card to a plain deck and plays the same fights with and without it. It is a first pass by a bot that sees one turn ahead: cards that need a partner (Flare, Rupture, Focus) and what loudness costs on the map are judged by eye, not measured.
+
+### Intents you can see
+What an enemy meant to do was a small badge and a sentence to read. Now it shows in how the enemy stands, in a mark you can tell by its shape, and on your own health.
+- **Enemies carry themselves for what they mean to do.** One about to strike steps out of the line towards you and tips forward; a heavy blow comes further out, larger and reddened, straining to go. A boar winding up draws back low and trembles. A wolf circling paces a loop with its flank to you. A parrying skeleton turns side on and goes cold and still. A wisp swells and brightens as it draws in light. A roaring bear rears.
+- **A mark over each head, by shape.** A red blade pointing at you for an attack, larger the more of your health it would take, and beating when it is a heavy one. A steel shield for a counter or a guard. A green burst for an enemy off balance. An amber ring that fills as a wait runs out, with the turns left.
+- **What it comes to, on you.** Over your own head is the total coming this turn past the block you hold, and the part of your health bar it would take is striped and pulsing. Play a Brace and it shrinks; cover all of it and the mark turns to a shield. A turn that would kill you says so.
+- **Aiming at a countering enemy** shows what its answer would cost you, beside you, before you let go.
+- **Plates say it in a few words** ("Charges · 15", "Parrying · answers 6", "Circling · takes +2"); the whole sentence is still read out to screen readers.
+- With reduced motion the poses and marks are there and nothing moves.
+- For development: `node tools/browser/battle-shot.mjs out.png skeleton,boar,wolf` screenshots a battle against chosen enemies.
+
 ### Fights that ask for a different turn (first pass)
 Playing every attack and then whatever block was left won every early fight. This pass makes what an enemy shows matter.
 - **Counters.** Some enemies take up a stance: a skeleton stands ready to parry, an adder coils, the Hound's hackles rise. While it shows, each card of yours that strikes it and leaves it standing is answered at once, on your own turn. The answer lands on the block you have, so block first and then strike, strike something else, or wait it out. Bleed doesn't set it off. The badge over the enemy is a steel "↩" with the damage.

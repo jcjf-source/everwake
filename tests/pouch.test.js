@@ -59,7 +59,8 @@ const cardAction = (b, index, extra = {}) => b.options().find((a) => a.type === 
   && Object.entries(extra).every(([k, v]) => JSON.stringify(a[k]) === JSON.stringify(v)));
 
 test('the charged draft set is valid; gear cards have no charges; validation catches bad cards', () => {
-  assert.deepEqual(CHARGED_CARD_IDS, ['herbalSurge', 'smokeBomb', 'piercingThrust', 'whirlwind', 'fireFlask']);
+  assert.deepEqual(CHARGED_CARD_IDS.slice(0, 5), ['herbalSurge', 'smokeBomb', 'piercingThrust', 'whirlwind', 'fireFlask']);
+  assert.ok(CHARGED_CARD_IDS.length >= 12);
   for (const id of [...CHARGED_CARD_IDS, ...GEAR_CARD_IDS]) assert.deepEqual(validateBattleCard(BATTLE_CARDS[id]), [], id);
   for (const id of GEAR_CARD_IDS) assert.ok(!('charges' in BATTLE_CARDS[id]) && !('tier' in BATTLE_CARDS[id]), id);
   for (const id of ITEM_IDS.filter(slotOf)) assert.deepEqual(validateGearCards(ITEMS[id]), [], id);
@@ -399,7 +400,7 @@ test('the battle panel shows uses on the card and in its name; the Pack dialog l
   const b = withHand([{ id: 'whirlwind', charges: 2 }], [0, 'slash']);
   const [ww, slash] = BT.battleHandButtons(b, null);
   assert.deepEqual([ww.name, ww.charges], ['Whirlwind · 2 uses', 2]);
-  assert.equal(ww.label, 'Whirlwind · 2 uses, 1 energy: Strike every enemy, +2 attack.');
+  assert.equal(ww.label, 'Whirlwind · 2 uses, uncommon, 1 energy: Strike every enemy, +2 attack.');
   assert.deepEqual([slash.name, slash.charges, slash.cost], ['Slash', null, 1]);
   assert.equal(PT.describeUses(1), '1 use');
   assert.equal(PT.chargedName('fireFlask', 1), 'Fire Flask · 1 use');

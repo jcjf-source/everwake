@@ -15,6 +15,14 @@
  *    `charges` (1–3: uses when new), a `tier`, a `craft` cost in materials
  *    and a `plural`. Each play spends a charge; at 0 the card is gone.
  *
+ * Every card has a `rarity` (RARITIES: common, uncommon, rare, epic or
+ * legendary). It says how strong a card is allowed to be and how often it
+ * turns up: a technique pick draws by RARITY_WEIGHT, which leans further
+ * towards the rare the further out the fight was (systems/deck.js). It
+ * goes with the tier: the first tier holds commons and uncommons, the
+ * second uncommons to epics, the third rares to legendaries (RARITY_TIERS).
+ * A new game knows the common techniques of the body, and three spells.
+ *
  * Every card has an `id`, a `name`, an `about` line, a `cost` in energy
  * (0–3) and its effect:
  *  - `attack: { bonus, all?, hits?, block? }`: strike an enemy with attack + bonus;
@@ -38,66 +46,188 @@
  *  - `retain: true`: the card stays in hand at the end of the turn;
  *  - `fleeAnywhere: true`: flee the battle at once (the basic Flee lets the
  *    enemies act first).
+ *  - `attack.spell: true`: a spell. It deals `bonus` (its power) plus your
+ *    Focus, not your weapon's attack; armor doesn't turn it; a countering
+ *    enemy doesn't answer it. `school: 'magic'` marks the wardens' craft
+ *    (a spell, or a sign that only wards or lulls), for the card's frame;
+ *  - `reach: true` (with `attack`): a countering enemy doesn't answer it;
+ *  - `sunder: true` (with `attack`): the enemy's block is broken first;
+ *  - `leech: true` (with `attack`): you heal the damage it deals;
+ *  - `ifExposed: n`, `ifBurning: n` (with `attack`): n more against an
+ *    Exposed / a burning enemy;
+ *  - `burn: n`: Burn (damage at the start of its turn, then it halves);
+ *    `lull: n`: the enemy sleeps through its next n turns;
+ *  - `burst: 'bleed' | 'burn'`: the enemy takes that status as damage at once;
+ *  - `might: n`, `focus: n`: your strikes / spells deal n more for the rest
+ *    of the fight; `ward: n`: block that isn't lost between turns;
+ *  - `doubleBlock: true`: your block is doubled; `mend: true`: your bleeding stops;
+ *  - `pain: n`: you lose n health (never your last);
+ *  - `later: { energy?, draw?, block? }`: yours at the start of your next turn;
+ *  - `loud: n` (1–3): the fight is that much louder, and the land hears
+ *    it when the fight is over (the Wake rises by the fight's noise);
  * `plus` (gear cards and techniques) is what honing changes
  * (systems/deck.js): the fields it replaces, with its own `about`.
  */
 
 const defs = [
   // Gear cards.
-  { id: 'slash', name: 'Slash', cost: 1, about: 'Strike, +1 attack.', attack: { bonus: 1 }, plus: { about: 'Strike, +3 attack.', attack: { bonus: 3 } } },
-  { id: 'lunge', name: 'Lunge', cost: 1, about: 'Strike, and 3 block.', attack: { bonus: 0 }, block: 3, plus: { about: 'Strike, +1 attack, and 5 block.', attack: { bonus: 1 }, block: 5 } },
-  { id: 'cleave', name: 'Cleave', cost: 1, about: 'Strike every enemy, −1 attack.', attack: { bonus: -1, all: true }, plus: { about: 'Strike every enemy, +1 attack.', attack: { bonus: 1, all: true } } },
-  { id: 'brace', name: 'Brace', cost: 1, about: '5 block.', block: 5, plus: { about: '8 block.', block: 8 } },
-  { id: 'holdFast', name: 'Hold Fast', cost: 2, about: '10 block.', block: 10, plus: { about: '10 block, for 1 energy.', cost: 1 } },
-  { id: 'sidestep', name: 'Sidestep', cost: 1, about: 'The next attack against you this turn misses.', dodge: 1, plus: { about: 'The next attack against you this turn misses. Costs nothing.', cost: 0 } },
-  // Techniques, tier 1 (a new game knows these: TECHNIQUES_START).
-  { id: 'rend', name: 'Rend', kind: 'technique', tier: 1, cost: 1, about: 'Strike, and Bleed 3.', attack: { bonus: 0 }, bleed: 3, plus: { about: 'Strike, and Bleed 5.', bleed: 5 } },
-  { id: 'feint', name: 'Feint', kind: 'technique', tier: 1, cost: 0, about: 'Stagger an enemy for 1 turn. Draw a card.', aim: true, stagger: 1, draw: 1, plus: { about: 'Stagger an enemy for 2 turns. Draw a card.', stagger: 2 } },
-  { id: 'findGap', name: 'Find the Gap', kind: 'technique', tier: 1, cost: 1, about: 'Strike, and Expose for 2 turns.', attack: { bonus: 0 }, expose: 2, plus: { about: 'Strike, +1 attack, and Expose for 3 turns.', attack: { bonus: 1 }, expose: 3 } },
-  { id: 'flick', name: 'Flick', kind: 'technique', tier: 1, cost: 0, about: 'Strike, −1 attack. Costs nothing.', attack: { bonus: -1 }, plus: { about: 'Strike, +1 attack. Costs nothing.', attack: { bonus: 1 } } },
-  { id: 'steadyBreath', name: 'Steady Breath', kind: 'technique', tier: 1, cost: 1, about: '4 block. Draw a card.', block: 4, draw: 1, plus: { about: '6 block. Draw a card.', block: 6 } },
-  { id: 'riposte', name: 'Riposte', kind: 'technique', tier: 1, cost: 1, about: '5 block. Retain: it stays in hand until played.', block: 5, retain: true, plus: { about: '8 block. Retain: it stays in hand until played.', block: 8 } },
-  { id: 'shieldBash', name: 'Shield Bash', kind: 'technique', tier: 1, cost: 1, about: 'Strike, adding the block you have to the attack.', attack: { bonus: 0, block: true }, plus: { about: 'Strike, +2 attack, adding the block you have.', attack: { bonus: 2, block: true } } },
+  { id: 'slash', name: 'Slash', rarity: 'common', cost: 1, about: 'Strike, +1 attack.', attack: { bonus: 1 }, plus: { about: 'Strike, +3 attack.', attack: { bonus: 3 } } },
+  { id: 'lunge', name: 'Lunge', rarity: 'common', cost: 1, about: 'Strike, and 3 block.', attack: { bonus: 0 }, block: 3, plus: { about: 'Strike, +1 attack, and 5 block.', attack: { bonus: 1 }, block: 5 } },
+  { id: 'cleave', name: 'Cleave', rarity: 'uncommon', cost: 1, about: 'Strike every enemy, −1 attack.', attack: { bonus: -1, all: true }, plus: { about: 'Strike every enemy, +1 attack.', attack: { bonus: 1, all: true } } },
+  { id: 'brace', name: 'Brace', rarity: 'common', cost: 1, about: '5 block.', block: 5, plus: { about: '8 block.', block: 8 } },
+  { id: 'holdFast', name: 'Hold Fast', rarity: 'uncommon', cost: 2, about: '10 block.', block: 10, plus: { about: '10 block, for 1 energy.', cost: 1 } },
+  { id: 'sidestep', name: 'Sidestep', rarity: 'common', cost: 1, about: 'The next attack against you this turn misses.', dodge: 1, plus: { about: 'The next attack against you this turn misses. Costs nothing.', cost: 0 } },
+  // More gear cards: the hatchet, the spear, the ash staff and the warded cloak (data/items.js).
+  { id: 'hack', name: 'Hack', rarity: 'common', cost: 1, about: 'Strike, and Bleed 1.', attack: { bonus: 0 }, bleed: 1, plus: { about: 'Strike, +1 attack, and Bleed 2.', attack: { bonus: 1 }, bleed: 2 } },
+  { id: 'chop', name: 'Chop', rarity: 'uncommon', cost: 2, about: 'Strike, +5 attack.', attack: { bonus: 5 }, plus: { about: 'Strike, +8 attack.', attack: { bonus: 8 } } },
+  { id: 'thrust', name: 'Thrust', rarity: 'common', cost: 1, about: 'Strike. Reach: a countering enemy can’t answer it.', attack: { bonus: 0 }, reach: true, plus: { about: 'Strike, +2 attack. Reach: a countering enemy can’t answer it.', attack: { bonus: 2 } } },
+  { id: 'setSpear', name: 'Set the Spear', rarity: 'uncommon', cost: 1, about: '4 block now, and 4 at the start of your next turn.', block: 4, later: { block: 4 }, plus: { about: '5 block now, and 6 at the start of your next turn.', block: 5, later: { block: 6 } } },
+  { id: 'spark', name: 'Spark', rarity: 'common', cost: 1, about: 'A spell: 4 damage. Loud.', attack: { bonus: 4, spell: true }, loud: 1, plus: { about: 'A spell: 6 damage. Loud.', attack: { bonus: 6, spell: true } } },
+  { id: 'attune', name: 'Attune', rarity: 'uncommon', cost: 1, about: 'Gain 1 Focus: your spells deal 1 more for the rest of the fight. Exhaust.', focus: 1, exhaust: true, plus: { about: 'Gain 2 Focus: your spells deal 2 more for the rest of the fight. Exhaust.', focus: 2 } },
+  { id: 'veil', name: 'Veil', rarity: 'uncommon', cost: 1, about: 'Ward 3: it soaks damage like block, and isn’t lost between turns.', ward: 3, plus: { about: 'Ward 5: it soaks damage like block, and isn’t lost between turns.', ward: 5 } },
+  // Techniques, tier 1 (a new game knows the ones of the body, and three spells: TECHNIQUES_START).
+  { id: 'rend', name: 'Rend', kind: 'technique', tier: 1, rarity: 'common', cost: 1, about: 'Strike, and Bleed 3.', attack: { bonus: 0 }, bleed: 3, plus: { about: 'Strike, and Bleed 5.', bleed: 5 } },
+  { id: 'feint', name: 'Feint', kind: 'technique', tier: 1, rarity: 'uncommon', cost: 0, about: 'Stagger an enemy for 1 turn. Draw a card.', aim: true, stagger: 1, draw: 1, plus: { about: 'Stagger an enemy for 2 turns. Draw a card.', stagger: 2 } },
+  { id: 'findGap', name: 'Find the Gap', kind: 'technique', tier: 1, rarity: 'common', cost: 1, about: 'Strike, and Expose for 2 turns.', attack: { bonus: 0 }, expose: 2, plus: { about: 'Strike, +1 attack, and Expose for 3 turns.', attack: { bonus: 1 }, expose: 3 } },
+  { id: 'flick', name: 'Flick', kind: 'technique', tier: 1, rarity: 'common', cost: 0, about: 'Strike, −1 attack. Costs nothing.', attack: { bonus: -1 }, plus: { about: 'Strike, +1 attack. Costs nothing.', attack: { bonus: 1 } } },
+  { id: 'steadyBreath', name: 'Steady Breath', kind: 'technique', tier: 1, rarity: 'common', cost: 1, about: '4 block. Draw a card.', block: 4, draw: 1, plus: { about: '6 block. Draw a card.', block: 6 } },
+  { id: 'riposte', name: 'Riposte', kind: 'technique', tier: 1, rarity: 'common', cost: 1, about: '5 block. Retain: it stays in hand until played.', block: 5, retain: true, plus: { about: '8 block. Retain: it stays in hand until played.', block: 8 } },
+  { id: 'shieldBash', name: 'Shield Bash', kind: 'technique', tier: 1, rarity: 'uncommon', cost: 1, about: 'Strike, adding the block you have to the attack.', attack: { bonus: 0, block: true }, plus: { about: 'Strike, +2 attack, adding the block you have.', attack: { bonus: 2, block: true } } },
   // Tier 2.
-  { id: 'flurry', name: 'Flurry', kind: 'technique', tier: 2, cost: 1, about: 'Strike 3 times, −2 attack.', attack: { bonus: -2, hits: 3 }, plus: { about: 'Strike 4 times, −2 attack.', attack: { bonus: -2, hits: 4 } } },
-  { id: 'hamstring', name: 'Hamstring', kind: 'technique', tier: 2, cost: 1, about: 'Strike, and Stagger for 2 turns.', attack: { bonus: 0 }, stagger: 2, plus: { about: 'Strike, +2 attack, and Stagger for 2 turns.', attack: { bonus: 2 } } },
-  { id: 'bulwark', name: 'Bulwark', kind: 'technique', tier: 2, cost: 2, about: '12 block.', block: 12, plus: { about: '16 block.', block: 16 } },
-  { id: 'lowGuard', name: 'Low Guard', kind: 'technique', tier: 2, cost: 1, about: '4 block. Stagger an enemy for 1 turn.', block: 4, aim: true, stagger: 1, plus: { about: '6 block. Stagger an enemy for 2 turns.', block: 6, stagger: 2 } },
-  { id: 'surge', name: 'Surge', kind: 'technique', tier: 2, cost: 0, about: 'Gain 2 energy. Exhaust.', energy: 2, exhaust: true, plus: { about: 'Gain 3 energy. Exhaust.', energy: 3 } },
-  { id: 'twistBlade', name: 'Twist the Blade', kind: 'technique', tier: 2, cost: 1, about: 'Strike; +5 attack against a bleeding enemy.', attack: { bonus: 0 }, ifBleeding: 5, plus: { about: 'Strike; +8 attack against a bleeding enemy.', ifBleeding: 8 } },
+  { id: 'flurry', name: 'Flurry', kind: 'technique', tier: 2, rarity: 'uncommon', cost: 1, about: 'Strike 3 times, −2 attack.', attack: { bonus: -2, hits: 3 }, plus: { about: 'Strike 4 times, −2 attack.', attack: { bonus: -2, hits: 4 } } },
+  { id: 'hamstring', name: 'Hamstring', kind: 'technique', tier: 2, rarity: 'uncommon', cost: 1, about: 'Strike, and Stagger for 2 turns.', attack: { bonus: 0 }, stagger: 2, plus: { about: 'Strike, +2 attack, and Stagger for 2 turns.', attack: { bonus: 2 } } },
+  { id: 'bulwark', name: 'Bulwark', kind: 'technique', tier: 2, rarity: 'uncommon', cost: 2, about: '12 block.', block: 12, plus: { about: '16 block.', block: 16 } },
+  { id: 'lowGuard', name: 'Low Guard', kind: 'technique', tier: 2, rarity: 'uncommon', cost: 1, about: '4 block. Stagger an enemy for 1 turn.', block: 4, aim: true, stagger: 1, plus: { about: '6 block. Stagger an enemy for 2 turns.', block: 6, stagger: 2 } },
+  { id: 'surge', name: 'Surge', kind: 'technique', tier: 2, rarity: 'rare', cost: 0, about: 'Gain 2 energy. Exhaust.', energy: 2, exhaust: true, plus: { about: 'Gain 3 energy. Exhaust.', energy: 3 } },
+  { id: 'twistBlade', name: 'Twist the Blade', kind: 'technique', tier: 2, rarity: 'uncommon', cost: 1, about: 'Strike; +5 attack against a bleeding enemy.', attack: { bonus: 0 }, ifBleeding: 5, plus: { about: 'Strike; +8 attack against a bleeding enemy.', ifBleeding: 8 } },
   // Tier 3.
-  { id: 'finisher', name: 'Finisher', kind: 'technique', tier: 3, cost: 2, about: 'Strike, +8 attack. Exhaust.', attack: { bonus: 8 }, exhaust: true, plus: { about: 'Strike, +12 attack. Exhaust.', attack: { bonus: 12 } } },
-  { id: 'reapingArc', name: 'Reaping Arc', kind: 'technique', tier: 3, cost: 2, about: 'Strike every enemy, +1 attack, and Bleed 2.', attack: { bonus: 1, all: true }, bleed: 2, plus: { about: 'Strike every enemy, +1 attack, and Bleed 4.', bleed: 4 } },
-  { id: 'deepBreath', name: 'Deep Breath', kind: 'technique', tier: 3, cost: 1, about: 'Heal 3. Draw a card. Exhaust.', heal: 3, draw: 1, exhaust: true, plus: { about: 'Heal 5. Draw a card. Exhaust.', heal: 5 } },
+  { id: 'finisher', name: 'Finisher', kind: 'technique', tier: 3, rarity: 'rare', cost: 2, about: 'Strike, +8 attack. Exhaust.', attack: { bonus: 8 }, exhaust: true, plus: { about: 'Strike, +12 attack. Exhaust.', attack: { bonus: 12 } } },
+  { id: 'reapingArc', name: 'Reaping Arc', kind: 'technique', tier: 3, rarity: 'rare', cost: 2, about: 'Strike every enemy, +1 attack, and Bleed 2.', attack: { bonus: 1, all: true }, bleed: 2, plus: { about: 'Strike every enemy, +1 attack, and Bleed 4.', bleed: 4 } },
+  { id: 'deepBreath', name: 'Deep Breath', kind: 'technique', tier: 3, rarity: 'rare', cost: 1, about: 'Heal 3. Draw a card. Exhaust.', heal: 3, draw: 1, exhaust: true, plus: { about: 'Heal 5. Draw a card. Exhaust.', heal: 5 } },
+  // ---- More techniques of the body. Tier 1.
+  { id: 'crossCut', name: 'Cross Cut', kind: 'technique', tier: 1, rarity: 'common', cost: 1, about: 'Strike twice, −1 attack.', attack: { bonus: -1, hits: 2 }, plus: { about: 'Strike twice.', attack: { bonus: 0, hits: 2 } } },
+  { id: 'guardBreak', name: 'Guard Break', kind: 'technique', tier: 1, rarity: 'common', cost: 1, about: 'Break its block, then strike, +1 attack.', attack: { bonus: 1 }, sunder: true, plus: { about: 'Break its block, then strike, +3 attack.', attack: { bonus: 3 } } },
+  { id: 'pressTheGap', name: 'Press the Gap', kind: 'technique', tier: 1, rarity: 'common', cost: 1, about: 'Strike; +4 attack against an Exposed enemy.', attack: { bonus: 0 }, ifExposed: 4, plus: { about: 'Strike; +7 attack against an Exposed enemy.', ifExposed: 7 } },
+  { id: 'warCry', name: 'War Cry', kind: 'technique', tier: 1, rarity: 'uncommon', cost: 1, about: 'Gain 1 Might: your strikes deal 1 more for the rest of the fight. Exhaust. Loud.', might: 1, exhaust: true, loud: 1, plus: { about: 'Gain 2 Might: your strikes deal 2 more for the rest of the fight. Exhaust. Loud.', might: 2 } },
+  { id: 'catchBreath', name: 'Catch Your Breath', kind: 'technique', tier: 1, rarity: 'uncommon', cost: 1, about: 'Next turn: 2 more energy.', later: { energy: 2 }, plus: { about: 'Next turn: 2 more energy and 1 more card.', later: { energy: 2, draw: 1 } } },
+  { id: 'bideTime', name: 'Bide Your Time', kind: 'technique', tier: 1, rarity: 'common', cost: 1, about: '4 block. Next turn: draw 2 more cards.', block: 4, later: { draw: 2 }, plus: { about: '6 block. Next turn: draw 2 more cards.', block: 6 } },
+  { id: 'bindWounds', name: 'Bind Your Wounds', kind: 'technique', tier: 1, rarity: 'common', cost: 1, about: 'Stop your bleeding. 3 block.', mend: true, block: 3, plus: { about: 'Stop your bleeding. 6 block.', block: 6 } },
+  { id: 'slip', name: 'Slip', kind: 'technique', tier: 1, rarity: 'uncommon', cost: 1, about: 'The next attack against you this turn misses. Draw a card.', dodge: 1, draw: 1, plus: { about: 'The next attack against you this turn misses. Draw a card. Costs nothing.', cost: 0 } },
+  { id: 'trip', name: 'Trip', kind: 'technique', tier: 1, rarity: 'common', cost: 1, about: 'Expose an enemy for 1 turn and Stagger it for 1.', aim: true, expose: 1, stagger: 1, plus: { about: 'Expose an enemy for 2 turns and Stagger it for 2.', expose: 2, stagger: 2 } },
+  { id: 'harry', name: 'Harry', kind: 'technique', tier: 1, rarity: 'common', cost: 1, about: 'Strike. Draw a card.', attack: { bonus: 0 }, draw: 1, plus: { about: 'Strike, +2 attack. Draw a card.', attack: { bonus: 2 } } },
+  // Tier 2.
+  { id: 'entrench', name: 'Entrench', kind: 'technique', tier: 2, rarity: 'rare', cost: 2, about: 'Double your block.', doubleBlock: true, plus: { about: 'Double your block, for 1 energy.', cost: 1 } },
+  { id: 'plantFeet', name: 'Plant Your Feet', kind: 'technique', tier: 2, rarity: 'uncommon', cost: 1, about: '5 block now, and 4 at the start of your next turn.', block: 5, later: { block: 4 }, plus: { about: '7 block now, and 6 at the start of your next turn.', block: 7, later: { block: 6 } } },
+  { id: 'openVein', name: 'Open a Vein', kind: 'technique', tier: 2, rarity: 'uncommon', cost: 1, about: 'Bleed 4.', aim: true, bleed: 4, plus: { about: 'Bleed 7.', bleed: 7 } },
+  { id: 'rupture', name: 'Rupture', kind: 'technique', tier: 2, rarity: 'rare', cost: 1, about: 'The enemy takes its Bleed at once.', aim: true, burst: 'bleed', plus: { about: 'The enemy takes its Bleed at once. Costs nothing.', cost: 0 } },
+  { id: 'overhead', name: 'Overhead Blow', kind: 'technique', tier: 2, rarity: 'uncommon', cost: 2, about: 'Strike, +6 attack.', attack: { bonus: 6 }, plus: { about: 'Strike, +9 attack.', attack: { bonus: 9 } } },
+  { id: 'scatter', name: 'Scatter Them', kind: 'technique', tier: 2, rarity: 'rare', cost: 2, about: 'Strike every enemy, +2 attack, and Stagger each for 1 turn.', attack: { bonus: 2, all: true }, stagger: 1, plus: { about: 'Strike every enemy, +4 attack, and Stagger each for 1 turn.', attack: { bonus: 4, all: true } } },
+  { id: 'grit', name: 'Grit Your Teeth', kind: 'technique', tier: 2, rarity: 'rare', cost: 0, about: 'Lose 2 health. Gain 2 energy.', pain: 2, energy: 2, plus: { about: 'Lose 1 health. Gain 2 energy.', pain: 1 } },
+  { id: 'setTheEdge', name: 'Set the Edge', kind: 'technique', tier: 2, rarity: 'rare', cost: 1, about: 'Gain 2 Might. Exhaust.', might: 2, exhaust: true, plus: { about: 'Gain 3 Might. Exhaust.', might: 3 } },
+  { id: 'readTheBeast', name: 'Read the Beast', kind: 'technique', tier: 2, rarity: 'uncommon', cost: 0, about: 'Draw 2 cards. Exhaust.', draw: 2, exhaust: true, plus: { about: 'Draw 3 cards. Exhaust.', draw: 3 } },
+  { id: 'pinDown', name: 'Pin It Down', kind: 'technique', tier: 2, rarity: 'rare', cost: 2, about: 'Stagger an enemy for 3 turns and Expose it for 2.', aim: true, stagger: 3, expose: 2, plus: { about: 'Stagger an enemy for 3 turns and Expose it for 2, for 1 energy.', cost: 1 } },
+  { id: 'longReach', name: 'Long Reach', kind: 'technique', tier: 2, rarity: 'uncommon', cost: 1, about: 'Strike, +2 attack. Reach: a countering enemy can’t answer it.', attack: { bonus: 2 }, reach: true, plus: { about: 'Strike, +4 attack. Reach: a countering enemy can’t answer it.', attack: { bonus: 4 } } },
+  // Tier 3.
+  { id: 'breakTheLine', name: 'Break the Line', kind: 'technique', tier: 3, rarity: 'epic', cost: 2, about: 'Break every enemy’s block, then strike them all, +4 attack.', attack: { bonus: 4, all: true }, sunder: true, plus: { about: 'Break every enemy’s block, then strike them all, +6 attack.', attack: { bonus: 6, all: true } } },
+  { id: 'bloodFrenzy', name: 'Blood Frenzy', kind: 'technique', tier: 3, rarity: 'epic', cost: 1, about: 'Lose 2 health. Gain 3 Might. Exhaust. Loud.', pain: 2, might: 3, exhaust: true, loud: 1, plus: { about: 'Lose 2 health. Gain 4 Might. Exhaust. Loud.', might: 4 } },
+  { id: 'standLikeStone', name: 'Stand Like Stone', kind: 'technique', tier: 3, rarity: 'rare', cost: 2, about: '8 block and Ward 5.', block: 8, ward: 5, plus: { about: '10 block and Ward 7.', block: 10, ward: 7 } },
+  { id: 'thousandCuts', name: 'A Thousand Cuts', kind: 'technique', tier: 3, rarity: 'legendary', cost: 2, about: 'Strike 5 times, −1 attack.', attack: { bonus: -1, hits: 5 }, plus: { about: 'Strike 6 times, −1 attack.', attack: { bonus: -1, hits: 6 } } },
+  { id: 'secondWind', name: 'Second Wind', kind: 'technique', tier: 3, rarity: 'legendary', cost: 0, about: 'Heal 5. Gain 2 energy. Draw 2 cards. Exhaust.', heal: 5, energy: 2, draw: 2, exhaust: true, plus: { about: 'Heal 8. Gain 2 energy. Draw 2 cards. Exhaust.', heal: 8 } },
+  { id: 'lastStand', name: 'Last Stand', kind: 'technique', tier: 3, rarity: 'rare', cost: 1, about: '14 block. Exhaust.', block: 14, exhaust: true, plus: { about: '20 block. Exhaust.', block: 20 } },
+  { id: 'bleedOut', name: 'Bleed It Out', kind: 'technique', tier: 3, rarity: 'epic', cost: 2, about: 'Strike, Bleed 4, and the enemy takes its Bleed at once.', attack: { bonus: 0 }, bleed: 4, burst: 'bleed', plus: { about: 'Strike, Bleed 6, and the enemy takes its Bleed at once.', bleed: 6 } },
+  // ---- Spells (school: 'magic'): the wardens' craft. A spell deals its own power, not your weapon's; armor does
+  // not turn it and a countering enemy does not answer it. Most are loud, and the land hears. Tier 1.
+  { id: 'cinder', name: 'Cinder', kind: 'technique', tier: 1, school: 'magic', rarity: 'common', cost: 1, about: 'A spell: 3 damage, and Burn 3. Loud.', attack: { bonus: 3, spell: true }, burn: 3, loud: 1, plus: { about: 'A spell: 4 damage, and Burn 5. Loud.', attack: { bonus: 4, spell: true }, burn: 5 } },
+  { id: 'stoneSign', name: 'Stone Sign', kind: 'technique', tier: 1, school: 'magic', rarity: 'common', cost: 1, about: 'Ward 4: it soaks damage like block, and isn’t lost between turns.', ward: 4, plus: { about: 'Ward 6: it soaks damage like block, and isn’t lost between turns.', ward: 6 } },
+  { id: 'watchSign', name: 'Watch Sign', kind: 'technique', tier: 1, school: 'magic', rarity: 'uncommon', cost: 0, about: 'Expose an enemy for 2 turns. Loud.', aim: true, expose: 2, loud: 1, plus: { about: 'Expose an enemy for 3 turns. Loud.', expose: 3 } },
+  { id: 'pullTheThread', name: 'Pull the Thread', kind: 'technique', tier: 1, school: 'magic', rarity: 'common', cost: 1, about: 'A spell: 3 damage. Draw a card. Loud.', attack: { bonus: 3, spell: true }, draw: 1, loud: 1, plus: { about: 'A spell: 5 damage. Draw a card. Loud.', attack: { bonus: 5, spell: true } } },
+  { id: 'stillMind', name: 'Still Mind', kind: 'technique', tier: 1, school: 'magic', rarity: 'uncommon', cost: 1, about: 'Gain 1 Focus: your spells deal 1 more for the rest of the fight. Exhaust.', focus: 1, exhaust: true, plus: { about: 'Gain 2 Focus: your spells deal 2 more for the rest of the fight. Exhaust.', focus: 2 } },
+  { id: 'hush', name: 'Hush', kind: 'technique', tier: 1, school: 'magic', rarity: 'common', cost: 1, about: '3 block and Ward 2.', block: 3, ward: 2, plus: { about: '5 block and Ward 3.', block: 5, ward: 3 } },
+  { id: 'sparkShower', name: 'Shower of Sparks', kind: 'technique', tier: 1, school: 'magic', rarity: 'uncommon', cost: 1, about: 'A spell: 3 damage to every enemy. Loud.', attack: { bonus: 3, spell: true, all: true }, loud: 1, plus: { about: 'A spell: 5 damage to every enemy. Loud.', attack: { bonus: 5, spell: true, all: true } } },
+  // Tier 2.
+  { id: 'firstVerse', name: 'The First Verse', kind: 'technique', tier: 2, school: 'magic', rarity: 'rare', cost: 1, about: 'An enemy sleeps through its next turn. Exhaust.', aim: true, lull: 1, exhaust: true, plus: { about: 'An enemy sleeps through its next turn. Draw a card. Exhaust.', draw: 1 } },
+  { id: 'hollowLight', name: 'Hollow Light', kind: 'technique', tier: 2, school: 'magic', rarity: 'rare', cost: 2, about: 'A spell: 10 damage. Very loud.', attack: { bonus: 10, spell: true }, loud: 2, plus: { about: 'A spell: 14 damage. Very loud.', attack: { bonus: 14, spell: true } } },
+  { id: 'kindle', name: 'Kindle', kind: 'technique', tier: 2, school: 'magic', rarity: 'uncommon', cost: 1, about: 'Burn 5. Loud.', aim: true, burn: 5, loud: 1, plus: { about: 'Burn 8. Loud.', burn: 8 } },
+  { id: 'flare', name: 'Flare', kind: 'technique', tier: 2, school: 'magic', rarity: 'rare', cost: 1, about: 'The enemy takes its Burn at once. Loud.', aim: true, burst: 'burn', loud: 1, plus: { about: 'The enemy takes its Burn at once. Costs nothing. Loud.', cost: 0 } },
+  { id: 'siphon', name: 'Siphon', kind: 'technique', tier: 2, school: 'magic', rarity: 'rare', cost: 1, about: 'A spell: 3 damage, and you heal what it takes. Loud.', attack: { bonus: 3, spell: true }, leech: true, loud: 1, plus: { about: 'A spell: 5 damage, and you heal what it takes. Loud.', attack: { bonus: 5, spell: true } } },
+  { id: 'cairn', name: 'Cairn', kind: 'technique', tier: 2, school: 'magic', rarity: 'uncommon', cost: 2, about: 'Ward 8.', ward: 8, plus: { about: 'Ward 11.', ward: 11 } },
+  { id: 'songOfEdges', name: 'Song of Edges', kind: 'technique', tier: 2, school: 'magic', rarity: 'rare', cost: 1, about: 'Gain 1 Might and 1 Focus. Exhaust. Loud.', might: 1, focus: 1, exhaust: true, loud: 1, plus: { about: 'Gain 1 Might and 1 Focus, for no energy. Exhaust. Loud.', cost: 0 } },
+  { id: 'threadOfSparks', name: 'Thread of Sparks', kind: 'technique', tier: 2, school: 'magic', rarity: 'uncommon', cost: 1, about: 'A spell: 2 damage, 3 times. Loud.', attack: { bonus: 2, spell: true, hits: 3 }, loud: 1, plus: { about: 'A spell: 2 damage, 4 times. Loud.', attack: { bonus: 2, spell: true, hits: 4 } } },
+  { id: 'unravel', name: 'Unravel', kind: 'technique', tier: 2, school: 'magic', rarity: 'uncommon', cost: 1, about: 'A spell: break its block, then 4 damage. Loud.', attack: { bonus: 4, spell: true }, sunder: true, loud: 1, plus: { about: 'A spell: break its block, then 7 damage. Loud.', attack: { bonus: 7, spell: true } } },
+  { id: 'foresee', name: 'Foresee', kind: 'technique', tier: 2, school: 'magic', rarity: 'rare', cost: 1, about: 'Next turn: 1 more energy and 2 more cards.', later: { energy: 1, draw: 2 }, plus: { about: 'Next turn: 1 more energy and 2 more cards. Costs nothing.', cost: 0 } },
+  { id: 'searingBrand', name: 'Searing Brand', kind: 'technique', tier: 2, school: 'magic', rarity: 'uncommon', cost: 1, about: 'A spell: 3 damage; 6 more against a burning enemy. Loud.', attack: { bonus: 3, spell: true }, ifBurning: 6, loud: 1, plus: { about: 'A spell: 3 damage; 9 more against a burning enemy. Loud.', ifBurning: 9 } },
+  { id: 'resound', name: 'Resound', kind: 'technique', tier: 2, school: 'magic', rarity: 'uncommon', cost: 1, about: 'A spell: 5 damage. Retain: it stays in hand until played. Loud.', attack: { bonus: 5, spell: true }, retain: true, loud: 1, plus: { about: 'A spell: 8 damage. Retain: it stays in hand until played. Loud.', attack: { bonus: 8, spell: true } } },
+  // Tier 3.
+  { id: 'wildfire', name: 'Wildfire', kind: 'technique', tier: 3, school: 'magic', rarity: 'epic', cost: 2, about: 'A spell: 4 damage and Burn 4 to every enemy. Deafening.', attack: { bonus: 4, spell: true, all: true }, burn: 4, loud: 3, plus: { about: 'A spell: 6 damage and Burn 6 to every enemy. Deafening.', attack: { bonus: 6, spell: true, all: true }, burn: 6 } },
+  { id: 'longSleep', name: 'The Long Sleep', kind: 'technique', tier: 3, school: 'magic', rarity: 'legendary', cost: 2, about: 'An enemy sleeps through its next 2 turns. Exhaust.', aim: true, lull: 2, exhaust: true, plus: { about: 'An enemy sleeps through its next 2 turns, for 1 energy. Exhaust.', cost: 1 } },
+  { id: 'hollowOut', name: 'Hollow Out', kind: 'technique', tier: 3, school: 'magic', rarity: 'epic', cost: 2, about: 'A spell: 6 damage, you heal what it takes, and Expose for 2 turns. Very loud.', attack: { bonus: 6, spell: true }, leech: true, expose: 2, loud: 2, plus: { about: 'A spell: 9 damage, you heal what it takes, and Expose for 2 turns. Very loud.', attack: { bonus: 9, spell: true } } },
+  { id: 'stormOfThreads', name: 'Storm of Threads', kind: 'technique', tier: 3, school: 'magic', rarity: 'legendary', cost: 3, about: 'A spell: 4 damage, 5 times. Deafening.', attack: { bonus: 4, spell: true, hits: 5 }, loud: 3, plus: { about: 'A spell: 5 damage, 5 times. Deafening.', attack: { bonus: 5, spell: true, hits: 5 } } },
+  { id: 'listen', name: 'Listen', kind: 'technique', tier: 3, school: 'magic', rarity: 'rare', cost: 2, about: 'Gain 3 Focus. Exhaust.', focus: 3, exhaust: true, plus: { about: 'Gain 4 Focus. Exhaust.', focus: 4 } },
+  { id: 'bloodPrice', name: 'Blood Price', kind: 'technique', tier: 3, school: 'magic', rarity: 'epic', cost: 0, about: 'Lose 3 health. A spell: 9 damage. Loud.', pain: 3, attack: { bonus: 9, spell: true }, loud: 1, plus: { about: 'Lose 3 health. A spell: 13 damage. Loud.', attack: { bonus: 13, spell: true } } },
+  { id: 'theVow', name: 'The Vow', kind: 'technique', tier: 3, school: 'magic', rarity: 'epic', cost: 2, about: 'Ward 8, 1 Might and 1 Focus. Exhaust.', ward: 8, might: 1, focus: 1, exhaust: true, plus: { about: 'Ward 12, 1 Might and 1 Focus. Exhaust.', ward: 12 } },
+  { id: 'emberStorm', name: 'Ember Storm', kind: 'technique', tier: 3, school: 'magic', rarity: 'epic', cost: 2, about: 'Burn 5 on an enemy, and it takes its Burn at once. Very loud.', aim: true, burn: 5, burst: 'burn', loud: 2, plus: { about: 'Burn 8 on an enemy, and it takes its Burn at once. Very loud.', burn: 8 } },
+  { id: 'unmaking', name: 'The Unmaking', kind: 'technique', tier: 3, school: 'magic', rarity: 'legendary', cost: 3, about: 'A spell: break its block, then 18 damage. Deafening. Exhaust.', attack: { bonus: 18, spell: true }, sunder: true, exhaust: true, loud: 3, plus: { about: 'A spell: break its block, then 24 damage. Deafening. Exhaust.', attack: { bonus: 24, spell: true } } },
   // Charged cards.
   {
-    id: 'herbalSurge', name: 'Herbal Surge', plural: 'Herbal Surges', cost: 1, about: 'Heal 4, and 4 block.',
+    id: 'herbalSurge', name: 'Herbal Surge', plural: 'Herbal Surges', rarity: 'common', cost: 1, about: 'Heal 4, and 4 block.',
     heal: 4, block: 4, charges: 2, tier: 1, craft: { herbs: 4 },
   },
   {
-    id: 'smokeBomb', name: 'Smoke Bomb', plural: 'Smoke Bombs', cost: 0, about: 'Flee the battle at once: no enemy gets a blow in.',
+    id: 'smokeBomb', name: 'Smoke Bomb', plural: 'Smoke Bombs', rarity: 'common', cost: 0, about: 'Flee the battle at once: no enemy gets a blow in.',
     fleeAnywhere: true, charges: 1, tier: 1, craft: { wood: 1, herbs: 2 },
   },
   {
-    id: 'piercingThrust', name: 'Piercing Thrust', plural: 'Piercing Thrusts', cost: 1, about: 'Strike, +2 attack, ignoring defense and block.',
+    id: 'piercingThrust', name: 'Piercing Thrust', plural: 'Piercing Thrusts', rarity: 'uncommon', cost: 1, about: 'Strike, +2 attack, ignoring defense and block.',
     attack: { bonus: 2 }, pierce: true, charges: 3, tier: 2, craft: { wood: 3, stone: 3 },
   },
   {
-    id: 'whirlwind', name: 'Whirlwind', plural: 'Whirlwinds', cost: 1, about: 'Strike every enemy, +2 attack.',
+    id: 'whirlwind', name: 'Whirlwind', plural: 'Whirlwinds', rarity: 'uncommon', cost: 1, about: 'Strike every enemy, +2 attack.',
     attack: { bonus: 2, all: true }, charges: 2, tier: 2, craft: { wood: 1, stone: 3 },
   },
   {
-    id: 'fireFlask', name: 'Fire Flask', plural: 'Fire Flasks', cost: 1, about: 'Strike, +5 attack, and 3 damage to every other enemy.',
+    id: 'fireFlask', name: 'Fire Flask', plural: 'Fire Flasks', rarity: 'rare', cost: 1, about: 'Strike, +5 attack, and 3 damage to every other enemy.',
     attack: { bonus: 5 }, splash: 3, charges: 1, tier: 3, craft: { wood: 2, stone: 1, herbs: 2 },
   },
+  { id: 'bandage', name: 'Bandage', plural: 'Bandages', rarity: 'common', cost: 1, about: 'Heal 6, and stop your bleeding.', heal: 6, mend: true, charges: 2, tier: 1, craft: { herbs: 3, wood: 1 } },
+  { id: 'throwingAxe', name: 'Throwing Axe', plural: 'Throwing Axes', rarity: 'common', cost: 0, about: 'Strike, +2 attack. Costs nothing.', attack: { bonus: 2 }, charges: 2, tier: 1, craft: { wood: 2, stone: 2 } },
+  { id: 'wardStone', name: 'Ward Stone', plural: 'Ward Stones', rarity: 'uncommon', cost: 0, about: 'Ward 6. Costs nothing.', ward: 6, charges: 2, tier: 1, craft: { stone: 4 }, school: 'magic' },
+  { id: 'keenOil', name: 'Keen Oil', plural: 'Keen Oils', rarity: 'rare', cost: 0, about: 'Gain 2 Might. Costs nothing.', might: 2, charges: 2, tier: 2, craft: { stone: 2, herbs: 2 } },
+  { id: 'lampOil', name: 'Lamp Oil', plural: 'Lamp Oils', rarity: 'uncommon', cost: 1, about: 'Strike, and Burn 6.', attack: { bonus: 0 }, burn: 6, charges: 2, tier: 2, craft: { wood: 2, herbs: 2 } },
+  { id: 'sleepDust', name: 'Sleep Dust', plural: 'Sleep Dusts', rarity: 'rare', cost: 1, about: 'An enemy sleeps through its next turn.', aim: true, lull: 1, charges: 2, tier: 2, craft: { herbs: 4, stone: 1 }, school: 'magic' },
+  { id: 'thunderstone', name: 'Thunderstone', plural: 'Thunderstones', rarity: 'epic', cost: 1, about: 'A spell: 6 damage to every enemy, and Stagger each for 1 turn. Deafening.', attack: { bonus: 6, spell: true, all: true }, stagger: 1, loud: 3, charges: 1, tier: 3, craft: { stone: 5, herbs: 1 }, school: 'magic' },
 ];
 
+/** The rarities, from the plainest up. */
+export const RARITIES = Object.freeze(['common', 'uncommon', 'rare', 'epic', 'legendary']);
+
+/**
+ * How often a rarity turns up in a technique pick, by distance tier
+ * (0 inner, 1 mid, 2 deep): the weight of one card of that rarity among
+ * those that could be offered (systems/deck.js).
+ */
+export const RARITY_WEIGHT = Object.freeze({
+  common: Object.freeze([60, 42, 30]),
+  uncommon: Object.freeze([30, 30, 28]),
+  rare: Object.freeze([12, 18, 24]),
+  epic: Object.freeze([5, 8, 14]),
+  legendary: Object.freeze([2, 3, 6]),
+});
+
+/** The rarities a tier may hold: `RARITY_TIERS[tier - 1]`. */
+export const RARITY_TIERS = Object.freeze([
+  Object.freeze(['common', 'uncommon']),
+  Object.freeze(['uncommon', 'rare', 'epic']),
+  Object.freeze(['rare', 'epic', 'legendary']),
+]);
+
 /** The fields a card's `plus` may replace. */
-export const PLUS_FIELDS = Object.freeze(['about', 'cost', 'attack', 'block', 'dodge', 'heal', 'draw', 'energy', 'bleed', 'expose', 'stagger', 'ifBleeding', 'splash']);
+export const PLUS_FIELDS = Object.freeze(['about', 'cost', 'attack', 'block', 'dodge', 'heal', 'draw', 'energy', 'bleed', 'expose', 'stagger', 'ifBleeding', 'splash',
+  'burn', 'lull', 'might', 'focus', 'ward', 'pain', 'later', 'ifExposed', 'ifBurning', 'loud']);
 
 const freezeCard = (d) => {
   if (d.attack) Object.freeze(d.attack);
   if (d.craft) Object.freeze(d.craft);
+  if (d.later) Object.freeze(d.later);
   return Object.freeze(d);
 };
 /** Each card's honed form, by id (cards with a `plus` only). */
@@ -105,6 +235,7 @@ const honedDefs = {};
 for (const d of defs) {
   if (d.plus) {
     if (d.plus.attack) Object.freeze(d.plus.attack);
+    if (d.plus.later) Object.freeze(d.plus.later);
     Object.freeze(d.plus);
     const { plus, ...base } = d;
     honedDefs[d.id] = freezeCard({ ...base, ...plus, name: `${d.name}+`, honed: true });
@@ -139,8 +270,17 @@ export const CHARGED_CARD_IDS = Object.freeze(BATTLE_CARD_IDS.filter(isChargedCa
 /** Technique ids, in a stable order. */
 export const TECHNIQUE_IDS = Object.freeze(BATTLE_CARD_IDS.filter(isTechnique));
 
-/** The techniques a new game knows: every tier 1 technique. */
-export const TECHNIQUES_START = Object.freeze(TECHNIQUE_IDS.filter((id) => BATTLE_CARDS[id].tier === 1));
+/** The spells a new game knows; the rest of the wardens' craft is found (systems/deck.js). */
+export const SPELLS_START = Object.freeze(['cinder', 'stoneSign', 'pullTheThread']);
+
+/** Is `id` of the wardens' craft (a spell or a sign)? */
+export const isMagic = (id) => battleCardDef(id)?.school === 'magic';
+
+/** The techniques a new game knows: every common technique of the body, and SPELLS_START. */
+export const TECHNIQUES_START = Object.freeze(TECHNIQUE_IDS.filter((id) => (isMagic(id) ? SPELLS_START.includes(id) : BATTLE_CARDS[id].rarity === 'common')));
+
+/** The weight of card `id` in a pick at distance tier `tierIndex` (0 inner, 1 mid, 2 deep). */
+export const rarityWeight = (id, tierIndex = 0) => RARITY_WEIGHT[battleCardDef(id)?.rarity]?.[Math.max(0, Math.min(2, tierIndex))] ?? 0;
 
 /** Gear card ids: from what is worn. */
 export const GEAR_CARD_IDS = Object.freeze(BATTLE_CARD_IDS.filter((id) => !isChargedCard(id) && !isTechnique(id)));
@@ -168,7 +308,9 @@ export function validateBattleCard(d) {
   if (typeof d.name !== 'string' || !d.name) problems.push(`${d.id}: missing name`);
   if (typeof d.about !== 'string' || !d.about) problems.push(`${d.id}: missing about`);
   if (!Number.isInteger(d.cost) || d.cost < 0 || d.cost > 3) problems.push(`${d.id}: cost must be 0 to 3`);
-  const does = ['attack', 'block', 'dodge', 'heal', 'draw', 'energy', 'fleeAnywhere', 'stagger', 'expose', 'bleed'];
+  if (!RARITIES.includes(d.rarity)) problems.push(`${d.id}: rarity must be one of ${RARITIES.join(', ')}`);
+  const does = ['attack', 'block', 'dodge', 'heal', 'draw', 'energy', 'fleeAnywhere', 'stagger', 'expose', 'bleed',
+    'burn', 'lull', 'burst', 'might', 'focus', 'ward', 'doubleBlock', 'mend', 'later'];
   if (!does.some((k) => d[k])) problems.push(`${d.id}: a card must do something`);
   if (d.attack !== undefined) {
     const a = d.attack;
@@ -177,24 +319,37 @@ export function validateBattleCard(d) {
     if (a && a.all !== undefined && a.all !== true) problems.push(`${d.id}: attack all must be true`);
     if (a && a.hits !== undefined && (!posInt(a.hits) || a.hits < 2)) problems.push(`${d.id}: attack hits must be an integer >= 2`);
     if (a && a.block !== undefined && a.block !== true) problems.push(`${d.id}: attack block must be true`);
+    if (a && a.spell !== undefined && a.spell !== true) problems.push(`${d.id}: attack spell must be true`);
+    if (a && a.spell && (a.bonus < 1 || a.block || d.pierce || d.reach)) problems.push(`${d.id}: a spell has a power of 1 or more, and needs no pierce, reach or block`);
   }
   if (d.step !== undefined) problems.push(`${d.id}: cards can't step (battles have no positions)`);
-  for (const k of ['block', 'dodge', 'heal', 'draw', 'energy', 'bleed', 'expose', 'stagger', 'ifBleeding', 'splash']) {
+  for (const k of ['block', 'dodge', 'heal', 'draw', 'energy', 'bleed', 'expose', 'stagger', 'ifBleeding', 'splash', 'burn', 'lull', 'might', 'focus', 'ward', 'pain', 'ifExposed', 'ifBurning', 'loud']) {
     if (d[k] !== undefined && !posInt(d[k])) problems.push(`${d.id}: ${k} must be an integer >= 1`);
   }
-  for (const k of ['fleeAnywhere', 'pierce', 'aim', 'exhaust', 'retain']) {
+  for (const k of ['fleeAnywhere', 'pierce', 'aim', 'exhaust', 'retain', 'reach', 'sunder', 'leech', 'doubleBlock', 'mend']) {
     if (d[k] !== undefined && d[k] !== true) problems.push(`${d.id}: ${k} must be true`);
   }
   if (d.fleeAnywhere && does.some((k) => k !== 'fleeAnywhere' && d[k])) problems.push(`${d.id}: a flee card does nothing else`);
   if ((d.pierce || d.ifBleeding) && !d.attack) problems.push(`${d.id}: pierce and ifBleeding go with an attack`);
+  if ((d.reach || d.sunder || d.leech || d.ifExposed || d.ifBurning) && !d.attack) problems.push(`${d.id}: reach, sunder, leech, ifExposed and ifBurning go with an attack`);
+  if (d.burst !== undefined && !['bleed', 'burn'].includes(d.burst)) problems.push(`${d.id}: burst must be 'bleed' or 'burn'`);
+  if (d.loud !== undefined && d.loud > 3) problems.push(`${d.id}: loud must be 1 to 3`);
+  if (d.school !== undefined && d.school !== 'magic') problems.push(`${d.id}: unknown school ${d.school}`);
+  if (d.later !== undefined) {
+    const l = d.later;
+    if (!l || typeof l !== 'object' || Array.isArray(l) || Object.keys(l).length === 0 || Object.entries(l).some(([k, v]) => !['energy', 'draw', 'block'].includes(k) || !posInt(v))) {
+      problems.push(`${d.id}: later must be { energy?, draw?, block? } of integers >= 1`);
+    }
+  }
   if (d.splash !== undefined && (!d.attack || d.attack.all)) problems.push(`${d.id}: splash goes with a single-target attack`);
   if (d.aim && d.attack) problems.push(`${d.id}: a card that strikes needs no aim`);
-  if ((d.bleed || d.expose || d.stagger) && !d.attack && !d.aim) problems.push(`${d.id}: a status needs an attack or an aim`);
+  if ((d.bleed || d.expose || d.stagger || d.burn || d.lull || d.burst) && !d.attack && !d.aim) problems.push(`${d.id}: a status needs an attack or an aim`);
   if (d.kind !== undefined && d.kind !== 'technique') problems.push(`${d.id}: unknown kind ${d.kind}`);
   const charged = d.charges !== undefined || d.craft !== undefined;
   if (d.plural !== undefined && (typeof d.plural !== 'string' || !d.plural)) problems.push(`${d.id}: plural must be a non-empty string`);
   if (d.kind === 'technique' || charged) {
     if (!Number.isInteger(d.tier) || d.tier < 1 || d.tier > 3) problems.push(`${d.id}: tier must be 1 to 3`);
+    else if (RARITIES.includes(d.rarity) && !RARITY_TIERS[d.tier - 1].includes(d.rarity)) problems.push(`${d.id}: a tier ${d.tier} card can't be ${d.rarity}`);
   }
   if (charged) {
     if (d.kind === 'technique') problems.push(`${d.id}: a technique has no charges`);

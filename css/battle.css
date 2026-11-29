@@ -98,7 +98,32 @@
 .battle-tag { padding: 1px 6px; border-radius: 8px; font-size: 0.76rem; font-weight: 600; background: #26332d; white-space: nowrap; }
 .battle-tag[data-tag="Block"], .battle-tag[data-tag="Dodging"] { background: #24384a; color: var(--steel); }
 .battle-tag[data-tag="Bleed"] { background: #3a1b16; color: #eea08f; }
-.battle-enemy__intent { color: var(--fog); }
+.battle-tag[data-tag="Burn"] { background: #40260e; color: #f2b46a; }
+.battle-tag[data-tag="Ward"] { background: #2c2846; color: #c0b6ee; }
+.battle-tag[data-tag="Might"] { background: #3a2f12; color: #e8cc7a; }
+.battle-tag[data-tag="Focus"] { background: #2c2846; color: #c0b6ee; }
+/* The part of your health the blows on their way would take, past the block you hold. */
+.battle-bar u {
+  position: absolute; top: 0; bottom: 0; width: 0;
+  background: repeating-linear-gradient(135deg, #f0604a 0 4px, #7a1e14 4px 8px);
+  transition: left 0.25s ease-out, width 0.25s ease-out;
+  animation: battle-losing 0.7s ease-in-out infinite alternate;
+}
+@keyframes battle-losing { from { opacity: 0.5; } to { opacity: 1; } }
+.battle-enemy__intent { color: var(--fog); font-weight: 700; font-size: 0.92rem; }
+/* A plate's edge takes the colour of what its enemy means to do; a heavy blow's glows. */
+.battle-enemy[data-intent="attack"] { border-color: rgba(214, 96, 78, 0.6); }
+.battle-enemy[data-heavy] { border-color: #e0604e; animation: battle-heavy 0.55s ease-in-out infinite alternate; }
+@keyframes battle-heavy {
+  from { box-shadow: 0 0 0 1px rgba(224, 96, 78, 0.35), 0 0 6px rgba(224, 72, 54, 0.25); }
+  to { box-shadow: 0 0 0 1px rgba(224, 96, 78, 0.7), 0 0 16px rgba(224, 72, 54, 0.6); }
+}
+.battle-enemy[data-intent="counter"] { border-color: rgba(120, 164, 208, 0.7); }
+.battle-enemy[data-open] { border-color: rgba(120, 196, 128, 0.7); }
+.battle-plate--you .battle-enemy__intent { color: #eea08f; }
+.battle-plate--you .battle-enemy__intent:empty { display: none; }
+.battle-plate--you[data-threat="safe"] .battle-enemy__intent { color: var(--steel); }
+.battle-plate--you[data-threat="lethal"] { border-color: #e0604e; animation: battle-heavy 0.55s ease-in-out infinite alternate; }
 .battle-enemy[data-intent="attack"] .battle-enemy__intent { color: #eea08f; }
 .battle-enemy[data-intent="counter"] .battle-enemy__intent { color: #9fc0e0; font-weight: 600; }
 .battle-enemy[data-open] .battle-enemy__intent { color: #9fd49a; }
@@ -247,6 +272,8 @@
 .battle-card--dodge { --art: #3d3a55; --art-hi: #5b577c; }
 .battle-card--trick { --art: #2f4034; --art-hi: #4d6853; }
 .battle-card--heal { --art: #3d5a2f; --art-hi: #5f8548; }
+.battle-card--spell { --art: #4a2a5e; --art-hi: #7a4a96; }
+.battle-card--power { --art: #5a4a1e; --art-hi: #8a7434; }
 .battle-card__about {
   min-height: calc(var(--card-w) * 0.37);
   padding: calc(var(--card-w) * 0.05) calc(var(--card-w) * 0.085) 0;
@@ -263,9 +290,59 @@
 }
 /* A technique picked up this expedition: a green face. A charged card from the pouch: a gold edge, its uses as pips. A honed card: a pale rim. */
 .battle-card--technique { background: linear-gradient(155deg, #e2ead6 30%, #b9c9ae); }
+/* The wardens' craft: a cold, pale frame. */
+.battle-card--magic { background: linear-gradient(155deg, #e4e0f0 30%, #b8b0d4); }
 .battle-card--charged { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 0 3px var(--gold), 0 5px 12px rgba(0, 0, 0, 0.6); }
 .battle-card--charged .battle-card__foot { color: #6f5417; }
 .battle-card--honed::before { border: 2px solid rgba(63, 82, 67, 0.75); }
+/*
+ * Rarity: a gem at the top right, and for an uncommon card and up the same colour along the foot and in its
+ * name on the foot line. Rare and up, the gem is cut (a diamond) and glows; a legendary card's rim is gold.
+ * Common cards carry a dull gem and nothing else.
+ */
+.battle-card { --rarity: #8d938b; --rarity-ink: rgba(29, 37, 33, 0.62); }
+.battle-card--uncommon { --rarity: #4fa35c; --rarity-ink: #2c6a37; }
+.battle-card--rare { --rarity: #3f86dd; --rarity-ink: #1f5199; }
+.battle-card--epic { --rarity: #a455e0; --rarity-ink: #6a2aa0; }
+.battle-card--legendary { --rarity: #f0a22c; --rarity-ink: #8a5306; }
+.battle-card__gem {
+  position: absolute;
+  right: calc(var(--card-w) * 0.06);
+  top: calc(var(--card-w) * 0.06);
+  z-index: 1;
+  width: calc(var(--card-w) * 0.085);
+  height: calc(var(--card-w) * 0.085);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0, var(--rarity) 45%, color-mix(in srgb, var(--rarity) 55%, #000));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.battle-card--rare .battle-card__gem, .battle-card--epic .battle-card__gem, .battle-card--legendary .battle-card__gem {
+  border-radius: 12%;
+  transform: rotate(45deg);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 calc(var(--card-w) * 0.06) var(--rarity);
+}
+/* In a fanned hand only a card's left edge shows, so the cost coin wears the rarity as a ring. */
+.battle-card--uncommon .battle-card__cost, .battle-card--rare .battle-card__cost, .battle-card--epic .battle-card__cost, .battle-card--legendary .battle-card__cost {
+  box-shadow: 0 0 0 2px var(--ink), 0 0 0 calc(2px + var(--card-w) * 0.022) var(--rarity);
+}
+.battle-card--epic .battle-card__cost, .battle-card--legendary .battle-card__cost {
+  box-shadow: 0 0 0 2px var(--ink), 0 0 0 calc(2px + var(--card-w) * 0.022) var(--rarity), 0 0 calc(var(--card-w) * 0.09) calc(var(--card-w) * 0.02) var(--rarity);
+}
+.battle-card--epic .battle-card__gem, .battle-card--legendary .battle-card__gem { width: calc(var(--card-w) * 0.1); height: calc(var(--card-w) * 0.1); }
+.battle-card--uncommon .battle-card__foot, .battle-card--rare .battle-card__foot, .battle-card--epic .battle-card__foot, .battle-card--legendary .battle-card__foot { color: var(--rarity-ink); }
+.battle-card--uncommon::after, .battle-card--rare::after, .battle-card--epic::after, .battle-card--legendary::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--card-w) * 0.035);
+  border-radius: 0 0 calc(var(--card-w) * 0.07) calc(var(--card-w) * 0.07);
+  background: linear-gradient(90deg, transparent, var(--rarity) 25%, var(--rarity) 75%, transparent);
+}
+.battle-card--epic::before { border-color: rgba(106, 42, 160, 0.6); }
+.battle-card--legendary::before { border: 2px solid rgba(190, 128, 20, 0.85); }
+.battle-card--legendary { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 calc(var(--card-w) * 0.12) rgba(240, 162, 44, 0.55), 0 5px 12px rgba(0, 0, 0, 0.6); }
 .battle-card[data-key]:disabled { filter: saturate(0.35) brightness(0.68); }
 .battle-card.is-held { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 34px 46px rgba(0, 0, 0, 0.7); }
 .battle-card[aria-pressed="true"], .battle-card.is-ready {
@@ -308,7 +385,9 @@
   .battle-dialog h2 { font-size: 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .battle-card, .battle-bar i { transition: none; }
+  .battle-card, .battle-bar i, .battle-bar u { transition: none; }
+  .battle-bar u, .battle-enemy[data-heavy], .battle-plate--you[data-threat="lethal"] { animation: none; }
+  .battle-enemy[data-heavy], .battle-plate--you[data-threat="lethal"] { box-shadow: 0 0 0 1px rgba(224, 96, 78, 0.7), 0 0 12px rgba(224, 72, 54, 0.5); }
 }
 /* A narrow screen: four actions share a row, so their words may take two short lines. */
 @media (max-width: 859px) and (min-height: 501px) {
