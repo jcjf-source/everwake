@@ -46,8 +46,8 @@ import { ENEMY_TYPES } from '../data/enemies.js';
 /** The longest the scene stays after the battle's last blow (ms). */
 const END_HOLD = 700;
 /** The room a figure's plate (name, health, statuses, intent) takes under its hex (CSS px), and the widest a plate is. */
-const PLATE_ROOM = 76;
-const PLATE_MAX = 168;
+const PLATE_ROOM = 92;
+const PLATE_MAX = 210;
 /** A plate narrower than this drops the intent's sentence (the badge over the figure says it). */
 const PLATE_NARROW = 112;
 

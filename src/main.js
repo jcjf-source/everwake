@@ -1205,7 +1205,8 @@ async function boot() {
     },
     {
       onContinue() {
-        readoutText = saveText.describeContinued(gameSummary(game));
+        // A battle under way opens at once: its own lines say what is happening.
+        readoutText = game.battle ? '' : saveText.describeContinued(gameSummary(game));
         refresh(); // between expeditions this opens the sanctuary screen
       },
       onNewWorld: () => worldPanel.open(urlSeed && urlSeed !== world.seed ? urlSeed : null),

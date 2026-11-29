@@ -2,13 +2,16 @@
    is held in a fan along the bottom edge (src/ui/battleHand.js), with the
    piles and actions in the bottom corners (in a row above the hand on a
    narrow screen). Colours beyond main.css's palette are set here. */
-.battle-dialog {
-  --gold-hi: #e8c880;
+:root {
+  /* A card's colours: cards are also shown outside the battle (a pick's choices, ui/eventPanel.js). */
   --blood: #c8644f;
   --steel: #9cc0e0;
   --card-face: #ece4cf;
   --card-shade: #cdc2a3;
   --card-ink: #1d2521;
+  --card-w: 150px;
+}
+.battle-dialog {
   --card-w: 150px;   /* set by the hand, from the screen */
   --hand-h: 190px;
   position: fixed;
@@ -44,8 +47,9 @@
   flex-wrap: wrap;
   padding: 0.5rem max(1rem, env(safe-area-inset-right, 0px)) 0.15rem max(1rem, env(safe-area-inset-left, 0px));
 }
-.battle-dialog h2 { margin: 0; color: #e6b3a3; }
-.battle-top__turn { margin: 0; font-size: 0.8rem; letter-spacing: 0.05em; color: var(--fog); font-variant-numeric: tabular-nums; }
+.battle-dialog h2 { margin: 0; font-size: 1.6rem; color: #f0b9a8; }
+.battle-dialog h2::after { display: none; }
+.battle-top__turn { margin: 0; font-size: 0.95rem; letter-spacing: 0.05em; color: var(--fog); font-variant-numeric: tabular-nums; }
 .battle-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* The fight: the picture, and under each figure its name, health and what it will do. */
@@ -74,23 +78,24 @@
   display: grid;
   justify-items: center;
   gap: 2px;
-  padding: 3px 5px 4px;
-  border-radius: 6px;
-  background: rgba(15, 22, 20, 0.78);
-  font-size: 0.74rem;
+  padding: 4px 7px 5px;
+  border-radius: 7px;
+  background: rgba(13, 20, 18, 0.84);
+  border: 1px solid rgba(201, 169, 92, 0.3);
+  font-size: 0.86rem;
   line-height: 1.2;
   text-align: center;
   pointer-events: none;
 }
 .battle-plate[hidden] { display: none; }
-.battle-plate__name { font-family: var(--font-display); font-weight: 700; font-size: 1.02rem; line-height: 1; letter-spacing: 0.02em; }
-.battle-bar { position: relative; display: block; width: 100%; height: 15px; border-radius: 8px; overflow: hidden; background: #0a0f0d; border: 1px solid #2c3a33; }
+.battle-plate__name { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; line-height: 1; letter-spacing: 0.02em; }
+.battle-bar { position: relative; display: block; width: 100%; height: 18px; border-radius: 8px; overflow: hidden; background: #0a0f0d; border: 1px solid #2c3a33; }
 .battle-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#d2705a, #9c4534); transition: width 0.35s ease-out; }
 .battle-plate--you .battle-bar i { background: linear-gradient(#8fb887, #5c8558); }
-.battle-bar b { position: relative; display: block; font-size: 0.66rem; line-height: 13px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
+.battle-bar b { position: relative; display: block; font-size: 0.76rem; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
 .battle-plate__tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 3px; }
 .battle-plate__tags:empty { display: none; }
-.battle-tag { padding: 0 5px; border-radius: 8px; font-size: 0.66rem; font-weight: 600; background: #26332d; white-space: nowrap; }
+.battle-tag { padding: 1px 6px; border-radius: 8px; font-size: 0.76rem; font-weight: 600; background: #26332d; white-space: nowrap; }
 .battle-tag[data-tag="Block"], .battle-tag[data-tag="Dodging"] { background: #24384a; color: var(--steel); }
 .battle-tag[data-tag="Bleed"] { background: #3a1b16; color: #eea08f; }
 .battle-enemy__intent { color: var(--fog); }
@@ -102,7 +107,7 @@
 /* A small figure has a narrow plate: the badge over the figure says what it will do. */
 .battle-plate.is-narrow { padding: 2px 3px 3px; }
 .battle-plate.is-narrow .battle-enemy__intent { display: none; }
-.battle-plate.is-narrow .battle-plate__name { font-size: 0.86rem; }
+.battle-plate.is-narrow .battle-plate__name { font-size: 0.95rem; }
 
 /* What is happening, the piles and the actions. */
 .battle-controls {
@@ -114,12 +119,13 @@
   padding: 2px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
 }
 .battle-say { grid-area: say; min-width: 0; text-align: center; }
-.battle-dialog__message { margin: 0; min-height: 1.3em; font-size: 0.86rem; color: var(--parchment); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
-.battle-dialog__hint { margin: 0; font-size: 0.78rem; color: var(--fog); }
+.battle-dialog__message { margin: 0; min-height: 1.3em; font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; color: var(--parchment); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.battle-dialog__hint { margin: 0; font-size: 0.9rem; color: var(--fog); }
 .battle-dialog__choices { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem; margin-top: 4px; }
 .battle-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
 .battle-dialog__choices[hidden], .battle-choices[hidden], .battle-cancel[hidden] { display: none; }
-.battle-choice, .battle-cancel, .battle-basic { min-height: 44px; }
+.battle-choice, .battle-cancel, .battle-basic { min-height: var(--tap); }
+.battle-choice, .battle-cancel { font-size: 1rem; }
 .battle-choice { border-color: var(--gold); color: var(--parchment); }
 .battle-corner { display: contents; }
 .battle-orb {
@@ -138,9 +144,9 @@
   transition: filter 0.2s;
 }
 .battle-orb b { font-size: 1.05rem; line-height: 1; }
-.battle-orb span { display: none; font-size: 0.56rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
+.battle-orb span { display: none; font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
 .battle-orb.is-empty { filter: saturate(0.25) brightness(0.6); }
-.battle-pilebox { display: grid; justify-items: center; gap: 5px; font-size: 0.64rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fog); }
+.battle-pilebox { display: grid; justify-items: center; gap: 5px; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fog); }
 .battle-pilebox--draw { grid-area: draw; }
 .battle-pilebox--discard { grid-area: discard; }
 .battle-pilebox span { display: none; }
@@ -161,8 +167,9 @@
 .battle-pile.is-empty { background: none; box-shadow: inset 0 0 0 1px #33453a; color: var(--fog); }
 .battle-pile--discard { transform: rotate(4deg); }
 .battle-basics { grid-area: basics; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-.battle-basic { justify-content: center; padding: 0 0.2rem; font-size: 0.76rem; letter-spacing: 0; background: rgba(15, 22, 20, 0.85); color: var(--parchment); }
-.battle-basic--end { border-color: var(--gold); color: var(--gold-hi); font-weight: 600; }
+.battle-basic { justify-content: center; padding: 0 0.2rem; font-size: 0.86rem; letter-spacing: 0; }
+.battle-basic--end { color: #1a1408; font-weight: 700; background: linear-gradient(180deg, #e3c780, #b8964c); border-color: var(--gold-hi); }
+.battle-basic--end:hover { color: #1a1408; background: linear-gradient(180deg, #f0d695, #c5a258); }
 .battle-basic:disabled { opacity: 0.45; cursor: default; }
 .battle-basic:focus-visible, .battle-choice:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
@@ -272,28 +279,36 @@
 @media (min-width: 860px), (max-height: 500px) and (min-width: 600px) {
   .battle-controls { display: block; padding-block: 2px 6px; }
   .battle-say { max-width: 44rem; margin: 0 auto; }
-  .battle-dialog__message { font-size: 0.95rem; -webkit-line-clamp: 2; line-clamp: 2; }
+  .battle-dialog__message { font-size: 1.3rem; -webkit-line-clamp: 2; line-clamp: 2; }
   .battle-corner { position: absolute; z-index: 2; bottom: max(18px, env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-end; gap: 14px; }
   .battle-corner--l { left: max(20px, env(safe-area-inset-left, 0px)); }
   .battle-corner--r { right: max(20px, env(safe-area-inset-right, 0px)); }
-  .battle-orb { width: 68px; height: 68px; }
-  .battle-orb b { font-size: 1.5rem; }
+  .battle-orb { width: 4.4rem; height: 4.4rem; }
+  .battle-orb b { font-size: 1.7rem; }
   .battle-orb span { display: block; }
   .battle-pilebox span { display: block; }
   .battle-pile { --pile-w: 62px; border-radius: 5px; font-size: 1.1rem; box-shadow: inset 0 0 0 2px #1b2420, inset 0 0 0 3px var(--gold), 2px 2px 0 #18201c, 3px 3px 0 #33453a, 5px 5px 0 #18201c, 6px 6px 0 #33453a, 0 10px 16px rgba(0, 0, 0, 0.5); }
   .battle-pile.is-empty { box-shadow: inset 0 0 0 1px #33453a; }
-  .battle-basics { grid-template-columns: repeat(2, minmax(5.4rem, 1fr)); gap: 6px; }
-  .battle-basic { font-size: 0.85rem; padding: 0 0.6rem; }
+  .battle-basics { grid-template-columns: repeat(2, minmax(6.6rem, 1fr)); gap: 0.45rem; }
+  .battle-basic { min-height: 3rem; font-size: 1.02rem; padding: 0 0.8rem; }
 }
 /* A phone on its side has little height: smaller corners, and no standing hint. */
 @media (max-height: 500px) and (min-width: 600px) {
   .battle-top { padding-block: 0.2rem 0; }
   .battle-dialog__hint { display: none; }
   .battle-orb { width: 54px; height: 54px; }
+  .battle-orb b { font-size: 1.3rem; }
   .battle-pile { --pile-w: 44px; }
   .battle-pilebox span { display: none; }
-  .battle-basic { min-height: 40px; }
+  .battle-basics { grid-template-columns: repeat(2, minmax(5.4rem, 1fr)); }
+  .battle-basic { min-height: 40px; font-size: 0.9rem; }
+  .battle-dialog__message { font-size: 1.05rem; }
+  .battle-dialog h2 { font-size: 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .battle-card, .battle-bar i { transition: none; }
+}
+/* A narrow screen: four actions share a row, so their words may take two short lines. */
+@media (max-width: 859px) and (min-height: 501px) {
+  .battle-basic { font-size: 0.82rem; line-height: 1.12; }
 }

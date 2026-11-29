@@ -267,15 +267,42 @@ export function choiceText(c, ctx) {
   return { text: `Relic: ${d?.name ?? idName(c.relic)}`, detail: `${d.upside} Catch: ${catchText(c.relic, ctx.known(c.relic))}` };
 }
 
+/** A card's face (ui/cardFace.js) for a pick: `kind` its frame, `charges` a charged card's uses. */
+function cardFaceOf(id, { honed = false, kind = null, charges = null } = {}) {
+  const def = cardAs(id, honed);
+  if (!def) return null;
+  const art = def.attack ? 'attack' : def.heal ? 'heal' : def.block ? 'block' : def.dodge ? 'dodge' : 'trick'; // as battleText.js cardArt
+  return { title: def.name, cost: def.cost, about: def.about, art, kind: kind ?? (def.kind === 'technique' ? 'technique' : 'gear'), honed, charges };
+}
+
+/**
+ * How a choice of a pick is shown, beside its text: `{ kind, tag, card }`.
+ * `kind`: 'supplies', 'card', 'relic', 'room', 'technique', 'hone' or 'cut';
+ * `tag`: the word over it; `card`: the card's face when the choice is a
+ * card (for a hone, the card as it would become), else null.
+ */
+export function choiceFace(c, ctx) {
+  if (c.items) return { kind: 'supplies', tag: 'Supplies', card: null };
+  if (c.card) return { kind: 'card', tag: 'Charged card', card: cardFaceOf(c.card, { kind: 'charged', charges: ctx.charges?.(c.card) ?? null }) };
+  if (c.room) return { kind: 'room', tag: 'A way on', card: null };
+  if (c.technique) return { kind: 'technique', tag: 'Technique', card: cardFaceOf(c.technique, { honed: !!ctx.honed?.(c.technique) }) };
+  if (c.hone) return { kind: 'hone', tag: 'Hone', card: cardFaceOf(c.hone, { honed: true }) };
+  if (c.cut) return { kind: 'cut', tag: 'Cut', card: cardFaceOf(c.cut, { honed: !!ctx.honed?.(c.cut) }) };
+  return { kind: 'relic', tag: 'Relic', card: null };
+}
+
 /**
  * The pick in front of the player: `{ title, text, choices, skip }`.
- * `choices`: `[{ index, key, text, detail, label }]` (`key` the number key
- * that takes it); `skip` the button that takes nothing.
+ * `choices`: `[{ index, key, text, detail, label, face }]` (`key` the number
+ * key that takes it; `face`: `choiceFace`); `skip` the button that takes nothing.
  */
 export function pickView(pick, ctx) {
   const choices = pick.choices.map((c, index) => {
     const t = choiceText(c, ctx);
-    return { index, key: index + 1, text: t.text, detail: t.detail, label: [`${index + 1}. ${t.text}`, t.detail].filter(Boolean).join('. ') };
+    return {
+      index, key: index + 1, text: t.text, detail: t.detail, label: [`${index + 1}. ${t.text}`, t.detail].filter(Boolean).join('. '),
+      face: choiceFace(c, ctx),
+    };
   });
   return {
     title: pick.pool === 'rooms' ? 'Further in' : 'Choose one',

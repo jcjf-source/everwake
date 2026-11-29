@@ -5,6 +5,24 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### A larger, themed interface
+- **Everything is bigger.** Text, buttons and panels are sized from the screen: the same as before on a phone, and up to about a third larger on a desktop monitor. Panels are wider (the sanctuary, the Pack, the Journal and the Map most of all).
+- **One look throughout:** dark slate panels with a gold edge, serif headings over a fine rule, gold for the main action of each panel, and scrollbars to match.
+- **Choices are large.** A scene's text is set like a page of a book, and each option is a tall button with its number, its risk and what it needs.
+- **Picks are tiles, and cards are cards.** After a fight the techniques on offer are shown as the cards themselves, side by side; a find's choices (a relic, supplies, a charged card, a way further in) are tall tiles that say what kind of thing each is. On a phone they stack, each card beside its text.
+- **The status panel:** health is a bar with its number on it, over the expedition and turn with Wait, and what you carry with the Pack. It pulses when health is low.
+- **The Menu** (top right) replaces the Seed and Coords buttons: the volume, hex coordinates (which also show your own position), the world seed and the save. The volume slider left the side of the map.
+- **The sanctuary has tabs:** Report, Insight, Workshop and Prepare, with Set out always in reach below. The report is in two columns on a wide screen.
+- **Battles:** larger name plates, messages and action buttons; End turn is the gold button.
+- Fix: loading into a battle no longer shows the "Welcome back" line as the battle's message.
+
+### Motion
+- **Panels arrive and leave.** Every menu rises into place as the map dims behind it, and sinks away when closed; its heading rule draws itself. The start screen and the sanctuary come in more slowly; a battle fades in over the map.
+- **Scenes unfold.** A scene's text comes first, then its options one after another. A pick's tiles are dealt in, and a tile lifts towards the pointer with its card coming up out of it. An outcome's lines follow one another.
+- **Small things answer.** Buttons lift under the pointer and sink when pressed, and the gold ones catch the light; Set out glows slowly. Tabs slide their page in. What you can do here pops up when it changes, and a new line in the readout settles in.
+- **Bars fill.** Health and the Wake move to their new value instead of jumping.
+- With reduced motion set, none of this happens: everything is simply there.
+
 ### Figures in 3D
 - **You, the enemies and the places you find stand on the land in 3D.** Where the map is drawn with WebGL, the wanderer (cloak, pack, staff and a lantern that lights the ground round it), each of the nine enemies, the ruins, camps, chests, shrines, caves, waystones, anomaly hearts and the sanctuary's standing stones are low-poly models, lit by the same sun and casting shadows like the trees.
 - **They show what has happened:** an emptied chest stands open, a spent camp's fire is out, a shrine's rune goes dark once read, an attuned waystone's bands glow, and a site with nothing left is dimmer.

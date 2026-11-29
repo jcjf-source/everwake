@@ -133,7 +133,7 @@ async function verifyLayout(name, w) {
   check(st && hexEquals(st.pos, world.sanctuary) && st.turn === 0, 'a new game starts on the sanctuary at turn 0');
   const box = await ev(`(() => {
     const vis = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5; };
-    const ids = ['player-status', 'health-status', 'clock-status', 'wait-button', 'pack-button', 'wake-bar', 'selection-readout', 'zoom-in', 'zoom-out', 'recenter'];
+    const ids = ['seed-button', 'health-status', 'clock-status', 'wait-button', 'pack-button', 'wake-bar', 'selection-readout', 'zoom-in', 'zoom-out', 'recenter'];
     const bad = ids.filter((id) => !vis(id));
     const bs = [...document.querySelectorAll('#wake-bar, #selection-readout')].map(e => e.getBoundingClientRect());
     const covered = [...document.querySelectorAll('.hud-zoom button, .hud-info button')].filter(c => { const r = c.getBoundingClientRect(); return bs.some(b => !(r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom)); }).map(c => c.id);
@@ -356,6 +356,8 @@ async function verifyReturn(name) {
   // W13: the Workshop lists its projects; researching the rope makes it a tool at once.
   const projects = await ev(`document.querySelectorAll('#research-list button[data-key^="research:"]').length`);
   check(projects === 7, `the Workshop lists 7 projects (${projects})`);
+  await clickEl('#tab-workshop');
+  check(await ev(`!document.getElementById('panel-workshop').hidden && document.getElementById('panel-report').hidden`), 'the Workshop tab shows the workshop');
   await clickEl('#research-list button[data-key="research:rope"]');
   check(await until(async () => (await text('workshop-tools')) === 'Tools: Climbing rope'), `researching the rope makes it a tool: "${await text('workshop-tools')}"`);
   await ev(`document.getElementById('workshop-heading').scrollIntoView()`);
