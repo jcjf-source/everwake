@@ -21,7 +21,7 @@ import { fitView, hexToScreen } from './gridView.js';
 import { drawGrid } from './gridRenderer.js';
 
 /** Largest hex size (CSS px): the line never grows beyond this on big screens. */
-export const LINEUP_MAX_HEX = 46;
+export const LINEUP_MAX_HEX = 80;
 
 /** Enemy intents (systems/battle.js) as the enemy art's rings. */
 const RING = Object.freeze({ attack: 'attack', wait: 'approach', guard: 'defend', ward: 'defend', roar: 'approach' });
@@ -45,8 +45,41 @@ export function lineupTiles(count) {
   return out;
 }
 
-/** The view that fits the picture's `tiles` into a width × height canvas. */
-export const lineupView = (tiles, width, height) => fitView(tiles, width, height, { margin: 10, maxSize: LINEUP_MAX_HEX });
+/**
+ * The view that fits the picture's `tiles` into a width × height canvas.
+ * `below` (CSS px) is the room each figure needs under its hex's middle row
+ * for its name and health (ui/battlePanel.js): when the hexes are too small
+ * for the row of ground below to give it, the picture is fitted a little
+ * higher up.
+ */
+export function lineupView(tiles, width, height, below = 0) {
+  const fit = (h) => fitView(tiles, width, h, { margin: 10, maxSize: LINEUP_MAX_HEX });
+  const view = fit(height);
+  const short = below - view.size * 1.5;
+  return short > 0 ? fit(Math.max(60, height - short)) : view;
+}
+
+/** The most hexes of ground drawn round the line. */
+const GROUND_MAX = 700;
+
+/**
+ * The ground the fight stands on: every hex that shows in a width × height
+ * canvas under `view`, so the picture fills the scene. Falls back to `tiles`
+ * (the line's own strip) if that would be too many.
+ */
+export function lineupGround(view, width, height, tiles) {
+  const s = view.size;
+  const out = [];
+  const r0 = Math.floor(-view.originY / (1.5 * s)) - 1;
+  const r1 = Math.ceil((height - view.originY) / (1.5 * s)) + 1;
+  for (let r = r0; r <= r1; r++) {
+    const q0 = Math.floor(-view.originX / (Math.sqrt(3) * s) - r / 2) - 1;
+    const q1 = Math.ceil((width - view.originX) / (Math.sqrt(3) * s) - r / 2) + 1;
+    for (let q = q0; q <= q1; q++) out.push({ q, r });
+    if (out.length > GROUND_MAX) return tiles;
+  }
+  return out;
+}
 
 /** The slot drawn at hex `h` (of `count` slots), or -1. */
 export const lineupIndexAt = (h, count) => (h && h.r === 0 && h.q >= 2 && h.q < 2 + count ? h.q - 2 : -1);

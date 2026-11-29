@@ -8,6 +8,7 @@
   <title>Everwake</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/battle.css">
 </head>
 <body>
   <main id="app" class="app">
@@ -269,22 +270,37 @@
   </dialog>
 
   <dialog id="battle-dialog" class="world-dialog battle-dialog" aria-labelledby="battle-title" aria-describedby="battle-hint">
-    <div class="world-dialog__form battle-dialog__form">
-      <div class="battle-dialog__head">
+    <div id="battle-stage" class="battle-stage">
+      <div class="battle-top">
         <h2 id="battle-title">Battle</h2>
-        <p id="battle-status" class="battle-dialog__status" role="status"></p>
+        <p id="battle-turn" class="battle-top__turn"></p>
+        <p id="battle-status" class="battle-sr" role="status"></p>
       </div>
-      <canvas id="battle-canvas" class="battle-dialog__canvas"
-              aria-label="You and the enemies you face. Choose a card or action, then tap a highlighted enemy, or drag a card onto one, or use the buttons."></canvas>
-      <ul id="battle-enemies" class="battle-enemies" aria-label="Enemies"></ul>
-      <p id="battle-hint" class="battle-dialog__hint"></p>
-      <div id="battle-choice-row" class="battle-dialog__choices" hidden>
-        <div id="battle-choices" class="battle-choices" role="group" aria-label="Choose" hidden></div>
-        <button type="button" id="battle-cancel" class="hud-button battle-cancel" hidden>Cancel</button>
+      <div class="battle-arena">
+        <canvas id="battle-canvas" class="battle-dialog__canvas"
+                aria-label="You and the enemies you face. Choose a card or action, then tap a highlighted enemy, or drag a card onto one, or use the buttons."></canvas>
+        <ul id="battle-enemies" class="battle-enemies" aria-label="Enemies"></ul>
+        <div id="battle-you" class="battle-plate battle-plate--you" hidden></div>
+      </div>
+      <div class="battle-controls">
+        <div class="battle-say">
+          <p id="battle-message" class="battle-dialog__message" aria-live="polite"></p>
+          <p id="battle-hint" class="battle-dialog__hint"></p>
+          <div id="battle-choice-row" class="battle-dialog__choices" hidden>
+            <div id="battle-choices" class="battle-choices" role="group" aria-label="Choose" hidden></div>
+            <button type="button" id="battle-cancel" class="hud-button battle-cancel" hidden>Cancel</button>
+          </div>
+        </div>
+        <div id="battle-corner-left" class="battle-corner battle-corner--l">
+          <div id="battle-energy" class="battle-orb" role="img"><b></b><span>Energy</span></div>
+          <div class="battle-pilebox battle-pilebox--draw"><div id="battle-draw" class="battle-pile" role="img"></div><span>Draw</span></div>
+        </div>
+        <div id="battle-corner-right" class="battle-corner battle-corner--r">
+          <div id="battle-basics" class="battle-basics" role="group" aria-label="Basic actions"></div>
+          <div class="battle-pilebox battle-pilebox--discard"><div id="battle-discard" class="battle-pile battle-pile--discard" role="img"></div><span>Discard</span></div>
+        </div>
       </div>
       <div id="battle-hand" class="battle-hand" role="group" aria-label="Battle cards in hand"></div>
-      <div id="battle-basics" class="battle-basics" role="group" aria-label="Basic actions"></div>
-      <p id="battle-message" class="battle-dialog__message" aria-live="polite"></p>
     </div>
   </dialog>
 

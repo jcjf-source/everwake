@@ -288,8 +288,10 @@ async function verifyBattle(name, mobile = false) {
   check(fits, 'the battle scene fits the viewport');
   await shot(`${name}-battle`);
   // Drag a card that strikes onto the wolf: over it the card is ready, and letting go plays it.
+  // The hand is a fan of overlapping cards, dealt one by one: wait for it, then take a card by its left edge (the part that shows).
+  await s.wait(900);
   const card = await ev(`(() => { const b = [...document.querySelectorAll('#battle-hand .battle-card:not([disabled])')].find((x) => ['slash', 'lunge'].includes(x.dataset.card));
-    if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width * 0.25, y: r.top + r.height * 0.4 }; })()`);
   if (card) {
     const box = await ev(`(() => { const r = document.getElementById('battle-canvas').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; })()`);
     const energy = () => ev(`Number((document.getElementById('battle-status').textContent.match(/Energy ([0-9]+)/) ?? [])[1])`);
@@ -305,14 +307,14 @@ async function verifyBattle(name, mobile = false) {
       const x = box.left + (box.width * i) / 30;
       await move(x, box.top + box.height / 2);
       await frame();
-      if (await ev(`!!document.querySelector('.battle-ghost.is-ready')`)) over = x;
+      if (await ev(`!!document.querySelector('.battle-card.is-ready')`)) over = x;
     }
     check(over !== null, 'a card dragged over the enemy is ready to play');
     await shot(`${name}-battle-drag`);
     await release(over ?? card.x, box.top + box.height / 2);
     await frame();
     check(over === null || (await energy()) === had - 1, `letting go plays it (energy ${had} to ${await energy()})`);
-    check(!(await ev(`!!document.querySelector('.battle-ghost')`)), 'the dragged card is put away');
+    check(!(await ev(`!!document.querySelector('.battle-card[data-key].is-held')`)), 'the dragged card is put away');
     await s.wait(140);
     await shot(`${name}-battle-hit`);
     await s.wait(900);

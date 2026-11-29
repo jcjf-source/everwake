@@ -5,6 +5,14 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### The battle table
+- **Battles fill the screen.** The fight takes the upper part, on ground that runs to the edges. Each figure has its name, a health bar and its statuses under it, and an enemy says what it will do.
+- **Large cards, held in a fan.** The hand runs along the bottom edge: parchment cards with their cost, a picture, their text and their kind, overlapping and turned as cards are in a hand. A card you point at (or press, on a phone) comes up out of the fan, upright and larger.
+- **Cards move like cards.** A dragged card leaves the hand, which closes the gap; it trails the pointer and swings and tilts with the movement. Lifted clear of the hand it glows when letting go would play it. A played card flies to what it was played on, then to the discard pile; new cards are dealt from the draw pile.
+- **A card you can't afford can still be picked up.** It goes back, and the scene says why.
+- **Energy and the piles are things on the table:** an energy orb and the draw pile to the left of the hand, the discard pile and the four actions to the right (in a row above the hand on a phone).
+- Tapping a card and then an enemy still works, and so do the keyboard and the choice buttons. With reduced motion set, cards are simply where they belong.
+
 ### Card feel
 - **Drag a card to play it.** Onto an enemy when there are several, or just out of the hand when there is only one thing it can do. Tapping still works, and so do the keyboard buttons.
 - **Damage preview.** While a card is aimed or dragged, each enemy it could strike shows what it would take, with a mark when the blow would fell it.
