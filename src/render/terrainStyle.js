@@ -6,27 +6,27 @@ import { TERRAIN_IDS } from '../data/terrain.js';
 import { hashCoords } from '../core/hash.js';
 import { createNoise2D } from '../world/noise.js';
 
-/** Muted base colour per terrain id (moss, slate, earth, desaturated blue). */
+/** Base colour per terrain id: deep greens, warm earth and stone, dark water. */
 export const TERRAIN_COLORS = Object.freeze({
   deepWater: [30, 48, 60],
   shallowWater: [52, 78, 86],
-  sand: [128, 118, 88],
-  grassland: [84, 100, 70],
-  forest: [56, 78, 58],
-  denseForest: [38, 56, 44],
-  hills: [100, 100, 74],
-  rocky: [104, 100, 90],
-  mountains: [112, 112, 108],
+  sand: [146, 126, 84],
+  grassland: [62, 94, 46],
+  forest: [40, 70, 40],
+  denseForest: [24, 48, 32],
+  hills: [92, 98, 52],
+  rocky: [102, 90, 74],
+  mountains: [104, 104, 102],
 });
 
 /** Brightness steps; the middle one is the base colour. */
-export const SHADES = Object.freeze([0.84, 0.92, 1, 1.08, 1.16]);
+export const SHADES = Object.freeze([0.8, 0.9, 1, 1.09, 1.18]);
 
 /**
  * Tints, as red, green and blue factors: a cooler, lusher cast, the base
  * colour, and a drier, yellower one. The middle one is the base colour.
  */
-export const TINTS = Object.freeze([[0.93, 1.01, 1.04], [1, 1, 1], [1.09, 1.02, 0.88]]);
+export const TINTS = Object.freeze([[0.9, 1.01, 1.02], [1, 1, 1], [1.08, 1.02, 0.9]]);
 
 /** Terrains whose colour does not drift between lush and dry. */
 const UNTINTED = new Set(['deepWater', 'shallowWater', 'mountains']);
@@ -63,7 +63,7 @@ export function tilePaletteIndex(tile) {
   const y = 1.5 * tile.r;
   const relief = (tile.elevation - 0.5) * 5; // roughly -2.5..2.5
   const patches = patchNoise(x * 0.17, y * 0.17) + 0.5 * patchNoise(x * 0.43 + 31.7, y * 0.43 - 12.3);
-  const jitter = (hashCoords(tile.q, tile.r, 3) - 0.5) * 0.6;
+  const jitter = (hashCoords(tile.q, tile.r, 3) - 0.5) * 0.3;
   const shade = Math.max(0, Math.min(SHADES.length - 1, Math.round(2 + relief * 0.6 + patches * 1.1 + jitter)));
   const dry = dryNoise(x * 0.09 + 40.2, y * 0.09 - 17.6) + (hashCoords(tile.q, tile.r, 4) - 0.5) * 0.12;
   const tint = UNTINTED.has(tile.terrain) ? 1 : dry < -0.2 ? 0 : dry > 0.2 ? 2 : 1;

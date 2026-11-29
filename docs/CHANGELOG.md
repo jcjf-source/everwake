@@ -5,6 +5,13 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Richer ground
+- **Deeper colours.** Grass, forest floor and hills are darker, fuller greens; sand, rock and soil are warmer.
+- **Earth under the land.** In the tilted view the sides of a slab of land show soil under the grass instead of a darker green.
+- **More than one colour to a hex.** Lighter, darker, drier and lusher ground runs in bands through the hexes and on into the next, so the land reads as a landscape under the grid. This replaces the blobs that lay over hex edges.
+- **Mountain ranges.** In the tilted view, peaks next to each other join: lower peaks stand between them, and peaks deep in the mountains are taller.
+- **Grass in two greens.** Grassland has more clumps, some in the light and some in shade. Trees are darker and less blue.
+
 ### Varied ground
 - **Colour drifts across the land.** Ground is lighter and darker in soft patches a few hexes across, and lusher or drier in wider sweeps, instead of each hex picking its own shade.
 - **Patches lie over hex edges.** Pale and dark washes cross the border between two hexes of the same ground, on the map, in the Map dialog and under a battle. They never spill onto other terrain or onto ground not yet seen.
