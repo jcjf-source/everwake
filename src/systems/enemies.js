@@ -334,14 +334,17 @@ const engagedEvent = (enemy, charge) => ({
 function giveUpReason(game, enemy) {
   const def = ENEMY_TYPES[enemy.type];
   const p = game.player.position;
+  // W10: a hunter (the Hound) never gives up; it waits outside the ward instead (actEnemy).
+  if (def.hunter) return null;
   if (inWard(game, p)) return 'sanctuary';
   if (hexDistance(enemy.position, p) > def.leashRange) return 'distance';
   if (def.territory && hexDistance(postOf(game, enemy), p) > def.territory) return 'territory';
   return null;
 }
 
+// W10: a hunter (the Hound) picks up the trail again from anywhere once it is back where it started.
 const notices = (game, enemy) => !inWard(game, game.player.position)
-  && hexDistance(enemy.position, game.player.position) <= detectRangeOf(game, enemy)
+  && (ENEMY_TYPES[enemy.type].hunter || hexDistance(enemy.position, game.player.position) <= detectRangeOf(game, enemy))
   && !giveUpReason(game, enemy);
 
 /** One enemy's turn. @returns {{ events: object[], interrupt: boolean, engaged: boolean }} */
@@ -365,6 +368,8 @@ function actEnemy(game, enemy, { turn }) {
     if (reason) {
       enemy.mode = 'returning';
       events.push({ type: 'enemyDisengaged', id: enemy.id, enemy: enemy.type, at: where(), reason });
+    } else if (def.hunter && inWard(game, game.player.position)) {
+      // W10: the Hound can't follow you onto sanctuary ground; it waits where it stands.
     } else if (hexDistance(enemy.position, game.player.position) <= def.attackRange) {
       events.push(engagedEvent(enemy, false));
       engaged = true;

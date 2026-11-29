@@ -66,6 +66,7 @@ import { pouchProblem } from './pouch.js';
 import { CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { blueprintsProblem } from './blueprints.js';
 import { attunedProblem } from './waystones.js';
+import { houndProblem } from './hound.js';
 import { sceneProblem, serializeScene } from './sites.js';
 import { LEG_UNITS } from './travelEvents.js';
 import { EVENTS } from '../data/events.js';
@@ -193,6 +194,9 @@ function expeditionProblem(x, history) {
   // W07: travel events.
   if (!isInt(x.travelCarry, 0, LEG_UNITS - 1) || !isInt(x.travelChecks)) return 'expedition travel checks are out of range';
   if (!Array.isArray(x.travelMet) || x.travelMet.some((id) => !EVENTS.byId[id]?.sites.includes('travel'))) return 'expedition travel events are not travel events';
+  // W10: the Hound.
+  const hound = houndProblem(x.hound);
+  if (hound) return hound;
   const finished = x.status === 'ended' ? x.number : x.number - 1;
   if (history.length !== finished) return `expedition ${x.number} does not match ${history.length} reports`;
   return null;

@@ -84,6 +84,7 @@ import { freeNeighbour, addTransient } from './spawns.js';
 import { hashInts } from '../core/rng.js';
 import { createLegReaction } from './travelEvents.js';
 import { openWaystone, dismissReserve } from './waystones.js';
+import { createHoundReaction, isHound, houndSlain } from './hound.js';
 
 /** Hunting enemies this close to the player join a battle that starts (hex distance). */
 export const BATTLE_JOIN_RANGE = 2;
@@ -156,7 +157,7 @@ export function startBattle(game, engaged) {
  * The reactions the game registers, in order: the enemies (starting battles), the player's
  * condition, then (W07) the leg: travel events and band crossings (systems/travelEvents.js).
  */
-export const createCombatReactions = () => [createEnemyReaction({ startBattle }), createConditionReaction(), createLegReaction()];
+export const createCombatReactions = () => [createEnemyReaction({ startBattle }), createConditionReaction(), createLegReaction(), createHoundReaction()];
 
 // ---------------------------------------------------------------- battle actions
 
@@ -241,10 +242,12 @@ export function endBattle(game, turnEvents = []) {
   applyBattleCharges(game, left);
   const events = [];
   const loot = {};
+  let hound = false;
   for (const e of b.enemies()) {
     const foe = game.enemies.list.find((x) => x.id === e.id);
     if (!foe || foe.health <= 0) continue;
     if (e.health <= 0) {
+      if (isHound(game, foe)) hound = true;
       const l = rollLoot(seedOf(game), foe);
       const card = rollLootCard(seedOf(game), foe);
       game.enemies.kill(foe);
@@ -277,6 +280,8 @@ export function endBattle(game, turnEvents = []) {
   // W06: a fight wakes the land, a flight more so.
   if (outcome === 'won') events.push(...raiseWake(game, WAKE.battleWon, 'battle'));
   else if (outcome === 'fled') events.push(...raiseWake(game, WAKE.battleFled, 'battle'));
+  // W10: the Hound slain: a relic, and the Wake set back.
+  if (hound && game.expedition?.status === 'active') events.push(...houndSlain(game));
   // W03: a battle a site's scene started; won, the scene goes on (systems/sites.js).
   if (game.scene) events.push(...continueScene(game, outcome));
   // W09: a hold lived through opens the waystone; otherwise those still waiting never come.

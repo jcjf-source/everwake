@@ -27,6 +27,9 @@
  * - habitat: suitability 0..1 of each terrain for a roaming spawn
  *   (src/world/enemyPlacement.js). Skeletons have no roaming habitat: they
  *   guard ruins.
+ * - hunter (optional, W10): it never gives up the hunt (no leash, no
+ *   territory) and is never placed on the map: the Hound
+ *   (systems/hound.js) comes for players who stay out too long.
  */
 import { freezeLootTable, validateLootTable } from './items.js';
 
@@ -53,6 +56,15 @@ const defs = [
     detectRange: 3, leashRange: 10, moveEvery: 2, attackRange: 1,
     behaviour: 'Guards ruins: slow (moves every other turn) but follows a long way.',
     loot: [[4, { healingPotion: 1 }], [3, { shortSword: 1 }], [3, { ringMail: 1 }], [2, { card: 'smokeBomb' }]],
+    habitat: {},
+  },
+  {
+    // W10 (§5.3): placed at the edge of sight once the Wake reaches Breaking; never leashes.
+    id: 'hound', name: 'Hound',
+    health: 24, attack: 6, defense: 2,
+    detectRange: 4, leashRange: 99, moveEvery: 1, attackRange: 1, hunter: true,
+    behaviour: 'Comes for those who stay out too long. Never gives up the hunt.',
+    loot: [[1, { food: 2 }]],
     habitat: {},
   },
 ];
@@ -87,6 +99,7 @@ export function validateEnemyType(d, sightRadius = 4) {
     p.push(`${d.id}: charge must be an integer in 3..detectRange`);
   }
   if (typeof d.behaviour !== 'string' || !d.behaviour) p.push(`${d.id}: missing behaviour text`);
+  if (d.hunter !== undefined && d.hunter !== true) p.push(`${d.id}: hunter must be true when given`);
   p.push(...validateLootTable(d.loot, `${d.id} loot`));
   for (const [t, v] of Object.entries(d.habitat ?? {})) {
     if (typeof v !== 'number' || !(v > 0 && v <= 1)) p.push(`${d.id}: habitat.${t} must be in (0, 1]`);

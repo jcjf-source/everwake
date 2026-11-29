@@ -60,7 +60,7 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 - Each battle turn you play a card from your hand or take a basic action: Strike, Step, Use item, or Flee (free from the arena's edge). Enemies show their intent and act after you.
 - The battle deck is your **gear's cards**, which never run out, plus each **charged card** in the pouch. A charged card has 1–3 uses for the whole expedition. Gear cards and the basic actions mean a fight never soft-locks.
 - Enemies you flee from turn back. Winning drops each enemy's loot, which may include a charged card.
-- Enemy archetypes: wolf (aggressive pursuit, pairs from Restless), boar (charge, high damage), skeleton (slow, persistent, ruin-associated, leaves its ruins from Restless). The Hound will hunt players who stay past Breaking.
+- Enemy archetypes: wolf (aggressive pursuit, pairs from Restless), boar (charge, high damage), skeleton (slow, persistent, ruin-associated, leaves its ruins from Restless). The **Hound** comes for players who reach Breaking: it appears at the edge of sight, moves every turn and never gives up the hunt, though it can't follow you onto sanctuary ground. Killing it is possible but costly; it drops a relic and sets the Wake back to 85.
 - AI is understandable and deterministic. Every roll and shuffle is seeded.
 - Combat is readable, not animation-heavy.
 

@@ -63,7 +63,10 @@ export function describeExpeditionEvent(e) {
       ? `The stone wakes under your hand · hold it for ${e.turns} turns against ${e.waves} ${e.waves === 1 ? 'wave' : 'waves'}`
       : 'The stone wakes under your hand, and nothing comes';
     case 'waystoneOpened': return 'The stone opens';
-    case 'setOut': return `Expedition ${e.number} sets out from ${e.from ? `${e.fromName ?? 'a waystone'} · Wake ${e.wake}` : 'the sanctuary'} · health ${e.maxHealth} · sight ${e.sight}`;
+    case 'setOut': return `Expedition ${e.number} sets out from ${e.from ? (e.fromName ?? 'a waystone') : 'the sanctuary'}${e.wake ? ` · Wake ${e.wake}` : ''} · health ${e.maxHealth} · sight ${e.sight}`;
+    // W10: the Hound.
+    case 'houndCame': return `The Wake has called something. A Hound is coming, ${e.distance} hexes off, and it won’t give up`;
+    case 'houndSlain': return `The Hound is dead${e.wake !== undefined ? ` · the land quiets to Wake ${e.wake}` : ''}`;
     case 'tierEntered': return `You enter the ${e.name}`;
     default: return null;
   }

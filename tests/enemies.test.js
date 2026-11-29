@@ -47,10 +47,14 @@ const types = (result) => result.events.map((e) => e.type);
 // ---------------------------------------------------------------- data
 
 test('every enemy archetype is valid, and they are distinguishable', () => {
-  assert.deepEqual([...ENEMY_TYPE_IDS], ['wolf', 'boar', 'skeleton']);
+  assert.deepEqual([...ENEMY_TYPE_IDS], ['wolf', 'boar', 'skeleton', 'hound']);
   for (const id of ENEMY_TYPE_IDS) assert.deepEqual(validateEnemyType(ENEMY_TYPES[id], SIGHT_RADIUS), [], id);
   const sig = (d) => JSON.stringify([d.health, d.attack, d.defense, d.detectRange, d.leashRange, d.moveEvery, d.charge ?? 0, d.territory ?? 0]);
-  assert.equal(new Set(ENEMY_TYPE_IDS.map((id) => sig(ENEMY_TYPES[id]))).size, 3, 'distinct stats');
+  assert.equal(new Set(ENEMY_TYPE_IDS.map((id) => sig(ENEMY_TYPES[id]))).size, 4, 'distinct stats');
+  // W10: the Hound is the strongest, never placed on the map, and the only hunter.
+  assert.ok(ENEMY_TYPE_IDS.every((id) => id === 'hound' || ENEMY_TYPES.hound.attack > ENEMY_TYPES[id].attack));
+  assert.deepEqual(ENEMY_TYPES.hound.habitat, {});
+  assert.deepEqual(ENEMY_TYPE_IDS.filter((id) => ENEMY_TYPES[id].hunter), ['hound']);
   assert.ok(ENEMY_TYPES.boar.attack > ENEMY_TYPES.wolf.attack, 'boars hit hardest');
   assert.ok(ENEMY_TYPES.boar.charge, 'boars charge');
   assert.equal(ENEMY_TYPES.skeleton.moveEvery, 2, 'skeletons are slow');

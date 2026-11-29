@@ -39,6 +39,7 @@
  *
  * Simulation only (no DOM).
  */
+import { relicRule } from './relics.js';
 import { TERRAIN } from '../data/terrain.js';
 import { WAKE, WAKE_BANDS } from '../data/expeditionTuning.js';
 import { levelOf } from '../data/upgrades.js';
@@ -133,7 +134,11 @@ export function chargeOf(game, action) {
     }
     case 'gather': return { eighths: 0, hurtCost: 0, whole: inWard(game) ? 0 : gatherWakeOf(game) };
     // W09: activating a waystone adds no Wake of its own (the hold's battle does).
-    case 'interact': return { eighths: 0, hurtCost: 0, whole: inWard(game) || game.world.poiAt?.(action.at)?.type === 'waystone' ? 0 : WAKE.site };
+    // W10: the Still Hourglass (`siteNoWake`): opening a site adds no Wake.
+    case 'interact': return {
+      eighths: 0, hurtCost: 0,
+      whole: inWard(game) || game.world.poiAt?.(action.at)?.type === 'waystone' || relicRule(game, 'siteNoWake') ? 0 : WAKE.site,
+    };
     default: return { eighths: 0, hurtCost: 0, whole: 0 };
   }
 }

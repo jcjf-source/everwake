@@ -28,6 +28,14 @@ export const WAKE = Object.freeze({
 });
 
 /**
+ * The Hound (W10; docs/EXPLORATION_REWORK.md §5.3): once per expedition,
+ * when the Wake reaches `at` (the Still Hourglass's catch brings it earlier,
+ * data/relics.js `houndAt`), a Hound is placed at the edge of the player's
+ * sight. Killing it gives a relic and sets the Wake back to `setBack`.
+ */
+export const HOUND = Object.freeze({ at: 100, setBack: 85 });
+
+/**
  * Waystones and the hold (W09; docs/EXPLORATION_REWORK.md §8). Draft values,
  * for W14 to tune. Activating a waystone starts a hold: a battle on its hex
  * that lasts `turns` battle turns, with `wavesBase + wavesPerBand × band`

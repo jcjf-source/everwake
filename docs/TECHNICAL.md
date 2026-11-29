@@ -630,6 +630,12 @@ The design is [`EXPLORATION_REWORK.md`](EXPLORATION_REWORK.md); the tasks are it
 - **Set out from a waystone:** `core/game.js setOut(game, { from })` checks `checkStartAt` (a waystone, attuned); `expedition.beginExpedition` starts the player there with the Wake at `HOLD.setOutWake`. The sanctuary screen's "Set out from" list (`sanctuaryPanel.js`, `expeditionText.startRow`) shows once a waystone is attuned.
 - **Saves:** format 15 adds `progress.attuned` (each must be a waystone in this world: `attunedProblem`) and the battle's `hold`.
 
+### The Hound, the Iron Seed and the Still Hourglass (W10)
+- **The Hound** (`systems/hound.js`, enemy type `hound` with `hunter: true`): a reaction (`createHoundReaction`, last in `createCombatReactions`) places it once per expedition, after a turn that leaves the Wake at `houndThreshold` (HOUND.at 100, or a relic's `houndAt`), on dry land at the edge of sight (the ring at the sight radius, else up to 3 beyond), hunting. It interrupts travel (`reason: 'hound'`). It is a transient enemy, so it is gone when the expedition ends. `game.expedition.hound` is null or `{ id, slain }` (saved; `houndProblem`).
+- **Hunters** (`enemies.js`) never give up (`giveUpReason` is null), notice the player from anywhere once idle again (after a flee they walk back to where they came from, then pick up the trail), and don't engage a player on sanctuary ground: they wait outside.
+- **Slain** (`battleFlow.endBattle` → `houndSlain`): after the battle's Wake, the Wake is set to `min(Wake, HOUND.setBack)` (85) and a relic the player doesn't carry is chosen by the seed and found (`relicFound { from: 'hound' }`). It doesn't come back that expedition.
+- **Relic rules** (`data/relics.js`): `maxHealth` (applied when slotted or found slotted, `relics.js applyRelicHealth`, and at set-out; unslotting keeps health within the new maximum), `startWake` (each expedition starts at the higher of it and the waystone's 10; its catch shows at set-out), `siteNoWake` (`wake.js chargeOf`: opening a site adds no Wake), `houndAt` (the catch shows when the Hound comes early). Flags are listed in `RELIC_FLAGS`.
+
 ## Testing
 - Unit tests for hex geometry, coordinate conversions, distance, neighbors, deterministic generation, and pathfinding.
 - Integration/manual checks for movement, action turn costs, fog updates, encounter interruption, death return, and persistence across reload.

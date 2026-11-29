@@ -5,6 +5,12 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### W10: The Hound
+- **The Hound** comes for players who stay out too long. Once per expedition, when the Wake reaches Breaking (100), it appears at the edge of your sight and starts hunting. It moves every turn, never gives up and is stronger the deeper it is. It can't follow you onto sanctuary ground, but it waits outside.
+- **Killing it** is possible but costly. It drops a relic and sets the Wake back to 85, which buys a little time. The usual answer is to run for a waystone or the ward.
+- **New relics:** the **Iron Seed** (6 more maximum health; catch: each expedition starts at Wake 15) and the **Still Hourglass** (opening a site adds no Wake; catch: the Hound comes at 80).
+- Tests: `tests/hound.test.js` (7 tests).
+
 ### The tilted view is the default
 - The main map is now drawn with the tilted view. `?view=flat` brings back the flat view. The Map dialog stays flat.
 - `npm run check:browser` checks the tilted view; `EVERWAKE_VIEW=flat` checks the flat one. Both pass.

@@ -25,7 +25,7 @@
  *
  * Simulation only (no DOM).
  */
-import { RELICS, RELIC_IDS, RELIC_SLOTS, relicDef } from '../data/relics.js';
+import { RELICS, RELIC_IDS, RELIC_SLOTS, relicDef, RELIC_FLAGS } from '../data/relics.js';
 
 const list = (game) => {
   if (!Array.isArray(game.player.relics)) game.player.relics = [];
@@ -62,7 +62,7 @@ export function relicRule(game, rule) {
     else if (typeof v === 'number') out = (out ?? 0) + v;
     else out = out || v;
   }
-  if (out === null) return rule === 'firstBattleExtraEnemy' || rule === 'noFlee' ? false : 0;
+  if (out === null) return RELIC_FLAGS.includes(rule) ? false : 0;
   return out;
 }
 
@@ -102,6 +102,7 @@ export function gainRelic(game, id, where = {}) {
   if (carriesRelic(game, id)) throw new Error(`gainRelic: ${id} is already carried`);
   const slotted = slottedRelics(game).length < relicSlotsOf(game);
   list(game).push({ id, slotted });
+  if (slotted) applyRelicHealth(game, id, true);
   return { type: 'relicFound', relic: id, slotted, ...where };
 }
 
@@ -124,10 +125,24 @@ export function checkSlotRelic(game, index, relic, slotted) {
   return { ok: true };
 }
 
+/**
+ * W10: a relic with `maxHealth` (the Iron Seed) slotted or unslotted
+ * changes maximum health at once. Slotting doesn't heal; unslotting keeps
+ * health within the new maximum (never below 1).
+ */
+function applyRelicHealth(game, id, slotted) {
+  const n = RELICS[id].rules.maxHealth ?? 0;
+  if (!n) return;
+  const p = game.player;
+  p.maxHealth = Math.max(1, p.maxHealth + (slotted ? n : -n));
+  p.health = Math.max(1, Math.min(p.health, p.maxHealth));
+}
+
 /** The `slotRelic` action's effect (checked): `[{ type: 'relicSlotted', relic, slotted, index }]`. */
 export function slotRelic(game, index, slotted) {
   const r = list(game)[index];
   r.slotted = slotted;
+  applyRelicHealth(game, r.id, slotted);
   return [{ type: 'relicSlotted', relic: r.id, slotted, index }];
 }
 
