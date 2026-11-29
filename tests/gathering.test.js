@@ -203,7 +203,7 @@ test('a gather raises the Wake by 1 (W06): gather event first, then the Wake, an
   const r = turns.perform(game, { type: 'gather', at: hex(3, 2) });
   assert.deepEqual(r.events.map((e) => e.type), ['gathered', 'wake', 'wakeBand']);
   assert.equal(game.expedition.wake, 25);
-  assert.match(clockText.describeEvents(r.events), /^Gathered 2 wood from deadfall · 1 gather left · \+1 Wake from gathering · The Wake stirs/);
+  assert.match(clockText.describeEvents(r.events), /^Gathered 2 wood from deadfall · 1 gather left · The land stirs \(gathering\) · The Wake stirs/);
 });
 
 // ---------------------------------------------------------------- world changes and inventory

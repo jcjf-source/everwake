@@ -261,7 +261,7 @@ test('a win: the fallen are removed with their loot, you are back where it start
   assert.ok(hexEquals(game.player.position, hex(6, 3)));
   const t = game.expedition.tally;
   assert.deepEqual([t.battlesWon, t.battlesFled, t.defeated.wolf], [1, 0, 2]);
-  assert.ok(describeEvents(r.events).endsWith(`Battle won · you take ${'food' in loot ? `${loot.food} food` : ''} · +2 Wake from the fight`), describeEvents(r.events));
+  assert.ok(describeEvents(r.events).endsWith(`Battle won · you take ${'food' in loot ? `${loot.food} food` : ''} · The land stirs (the fight)`), describeEvents(r.events));
   assert.equal(game.expedition.wake, 2, 'W06: a battle won raises the Wake by 2');
   // The spoils: a technique to take, or none; nothing else can be done until it is answered.
   assert.equal(r.events.at(-1).type, 'spoilsOffered');

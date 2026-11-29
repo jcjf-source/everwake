@@ -45,6 +45,7 @@ import { checkChoose, chooseOption, checkPick, pickReward } from '../systems/sit
 import { checkSlotRelic, slotRelic } from '../systems/relics.js';
 import { checkProbe, probe } from '../systems/anomalies.js';
 import { checkSearch, searchLead, checkRecover, recoverRemains } from '../systems/leads.js';
+import { checkCamp, makeCamp } from '../systems/camp.js';
 
 /** @typedef {{ q: number, r: number }} Hex */
 
@@ -205,6 +206,16 @@ export const ACTIONS = Object.freeze({
     battle: true,
     validate: (game, action) => checkBattleAction(game, action),
     apply: (game, action) => ({ events: applyBattleAction(game, action) }),
+  }),
+  /**
+   * Make camp (systems/camp.js): `{ type: 'camp' }`, once an expedition.
+   * Not a turn (cost 0): the Wake it raises is its price, and its scene
+   * opens at once.
+   */
+  camp: Object.freeze({
+    cost: 0,
+    validate: (game) => checkCamp(game),
+    apply: (game) => ({ events: makeCamp(game) }),
   }),
   /**
    * Drop the charged battle card at `index` in the pouch (G11, the Pack

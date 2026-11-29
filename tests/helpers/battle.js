@@ -45,6 +45,14 @@ export function skipSpoils(turns, game, into = null) {
   return r;
 }
 
+/** Leave a site whose way on is offered (going deeper), if it is; returns the result, or null. */
+export function leaveRooms(turns, game) {
+  if (scenePick(game)?.pool !== 'rooms') return null;
+  const r = turns.perform(game, { type: 'eventPick', choice: null });
+  if (!r.ok) throw new Error(`leaving the site was refused: ${r.reason}`);
+  return r;
+}
+
 /** Lose the battle under way: at 1 health, end turn after turn until a blow lands (the enemies are made sturdy first). */
 export function loseBattle(turns, game) {
   game.player.health = 1;

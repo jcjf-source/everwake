@@ -61,6 +61,29 @@ export const HOLD = Object.freeze({
 });
 
 /**
+ * Going deeper (systems/sites.js): ruins and caves have more than one room.
+ * After a room is done the way on is offered: up to `choices` rooms to pick
+ * between, each `wake` more Wake, until the site's rooms (data/pois.js
+ * `rooms`, by distance tier) are done. From room `richFrom` on, a room's
+ * finds are a tier richer.
+ */
+export const DELVE = Object.freeze({ choices: 3, wake: 3, richFrom: 2 });
+
+/**
+ * The camp (systems/camp.js): once an expedition, a fire. It costs `wake`
+ * Wake at once, and its rest heals `heal`.
+ */
+export const CAMP = Object.freeze({ wake: 5, heal: 8 });
+
+/**
+ * The land turns over between expeditions (systems/landShift.js): each
+ * spent site has `chance` in 100 of being changed when the next expedition
+ * sets out (a new scene, as if never searched). Sites opened `familiar`
+ * times teach the player to read that kind from afar (ui/poiText.js).
+ */
+export const SHIFT = Object.freeze({ chance: 25, familiar: 2 });
+
+/**
  * Travel events (W07, §5.6): a short scene on the way. Checked every
  * `newGroundEvery` move-cost walked onto new ground (every `walkedEvery` on
  * walked ground; tracked as a fraction, so short hops count), none on

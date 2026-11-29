@@ -64,6 +64,22 @@
  * can't apply is refused by `unappliedEffects` (a test keeps EVENTS free
  * of them).
  *
+ * **Going deeper.** Ruins and caves have more than one room (data/pois.js
+ * `rooms`, by distance tier). Such a site's scene carries `delve: { depth,
+ * max, seen }`: the room the player is in (1 for the first, which is the
+ * site's own event), how many it has, and the events met in it. When a
+ * room is done and there are more, the way on is offered as a pick
+ * (`stage: 'pick'`, pool `rooms`, choices `{ room: eventId }`, `after:
+ * null`): each choice shows only that room's hint. Taking one costs
+ * DELVE.wake and makes that event the scene; taking none leaves the site.
+ * From room DELVE.richFrom on, finds are a tier richer (`rewardTierOf`).
+ *
+ * **Doors.** An event with `puzzle: 'door'` (systems/script.js) is shown
+ * with the mark of the ring it stands in and its four watchwords written
+ * into its speaking options (`eventFor`). Speaking the ring's own takes
+ * the option's first outcome; any other takes its second and shuts the
+ * door until the land next turns over.
+ *
  * **Spoils.** A fight won offers a technique (systems/deck.js): one of
  * three, or none. After a battle a scene started, the scene shows that
  * pick first (`stage: 'pick'`, pool `technique`, `after` still naming
@@ -89,6 +105,10 @@ import { isGated } from './tools.js';
 import { addItems, removeItem } from './inventory.js';
 import { drawPick, takeChoice, choiceKind } from './rewards.js';
 import { teachTechnique, deckChoiceProblem } from './deck.js';
+import { doorChoices, knowsGlyph, learnGlyph, copyInscription, shutDoor } from './script.js';
+import { glyphDef } from '../data/glyphs.js';
+import { POI_TYPES } from '../data/pois.js';
+import { DELVE } from '../data/expeditionTuning.js';
 import { carriesRelic, gainRelic } from './relics.js';
 import { PICK_POOL_IDS, PICK_SIZE } from '../data/rewards.js';
 import { relicDef, RELIC_IDS } from '../data/relics.js';
@@ -104,7 +124,7 @@ import { startBattle } from './battleFlow.js';
 import { defeat } from './combat.js';
 
 /** The effects this task applies in the game. */
-export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'card', 'blueprint', 'teach', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lead', 'lore']);
+export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'card', 'blueprint', 'teach', 'glyph', 'inscription', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lead', 'lore']);
 
 const SALT = 0x5c3e7e01;
 const TRAVEL_SALT = 0x7a3e11c5;
@@ -173,6 +193,75 @@ export function openScene(game, poi, id) {
   if (left > 0) game.changes.recordPoiUse(poi, left);
   if (!game.changes.siteEvent(poi)) game.changes.recordSiteEvent(poi, id, game.expedition?.number ?? 1);
   game.scene = { at: copy(poi), id, step: 0, stage: 'choose', after: null, pick: null };
+  const rooms = roomsOf(game, poi);
+  if (rooms > 1) game.scene.delve = { depth: 1, max: rooms, seen: [id] };
+  // Every site opened makes its kind a little more familiar (ui/poiText.js: hints from afar).
+  if (game.progress) game.progress.familiar = { ...(game.progress.familiar ?? {}), [poi.type]: (game.progress.familiar?.[poi.type] ?? 0) + 1 };
+}
+
+/** How many rooms the site `poi` has (1: no going deeper). */
+export const roomsOf = (game, poi) => POI_TYPES[poi.type]?.rooms?.[tierOf(game.world, poi)] ?? 1;
+
+/** The word a glyph means, as a door's option says it: "Sleep". */
+const spoken = (id) => { const w = glyphDef(id).word; return w[0].toUpperCase() + w.slice(1); };
+
+/**
+ * The event of scene `s` as the player meets it. Most are their data; a
+ * warden door (`puzzle: 'door'`) has its ring's mark written into its text
+ * (with the word, once that glyph is known) and its four watchwords into
+ * its speaking options.
+ */
+export function eventFor(game, s) {
+  const event = EVENTS.byId[s.id];
+  if (event?.puzzle !== 'door') return event;
+  const door = doorChoices(game, s.at);
+  const ring = glyphDef(door.ring);
+  const mark = knowsGlyph(game, door.ring) ? `${ring.mark} (“${ring.word}”)` : ring.mark;
+  return {
+    ...event,
+    text: event.text.replace('{ring}', mark),
+    options: event.options.map((o) => (o.speak === undefined ? o : { ...o, label: `Say: ${door.choices[o.speak].map(spoken).join(', ')}` })),
+  };
+}
+
+/**
+ * The rooms the way on from scene `s` offers now: up to DELVE.choices
+ * events that fit the site and haven't been met in it, seeded by the site
+ * and the depth. Never a unique event, a door, a follow-up or a manual one.
+ */
+function roomChoices(game, s) {
+  const poi = game.world.poiAt(s.at);
+  const tier = tierOf(game.world, s.at);
+  const wake = game.expedition?.wake ?? 0;
+  const fits = EVENTS.list.filter((d) => !d.followUp && !d.manual && !d.unique && !d.puzzle
+    && d.sites.includes(poi.type) && d.tiers.includes(tier) && !s.delve.seen.includes(d.id)
+    && (d.minWake === undefined || wake >= d.minWake) && (d.maxWake === undefined || wake <= d.maxWake));
+  const out = [];
+  for (let i = 0; i < DELVE.choices && fits.length; i++) {
+    out.push({ room: fits.splice(sceneHash(game, s, 0x20000 + s.delve.depth * 64 + i) % fits.length, 1)[0].id });
+  }
+  return out;
+}
+
+/**
+ * The room the player is in is done: offer the way on if the site has
+ * more rooms (a `deeperOffered { at, depth }` event is added to `events`),
+ * else the scene ends.
+ */
+function endRoom(game, events) {
+  const s = game.scene;
+  const d = s.delve;
+  if (d && d.depth < d.max) {
+    const choices = roomChoices(game, s);
+    if (choices.length) {
+      s.stage = 'pick';
+      s.pick = { pool: 'rooms', choices };
+      s.after = null;
+      events.push({ type: 'deeperOffered', at: copy(s.at), depth: d.depth });
+      return;
+    }
+  }
+  game.scene = null;
 }
 
 /**
@@ -218,7 +307,7 @@ export function offerSpoils(game) {
 
 /** The event in front of the player, or null (none, or a battle the scene started is under way, or a pick is up). */
 export function sceneEvent(game) {
-  return game.scene && game.scene.stage === 'choose' ? EVENTS.byId[game.scene.id] : null;
+  return game.scene && game.scene.stage === 'choose' ? eventFor(game, game.scene) : null;
 }
 
 /** The reward pick in front of the player (W04): `{ pool, choices }`, or null. */
@@ -263,6 +352,23 @@ export function pickReward(game, choice) {
   const picked = choice === null ? null : s.pick.choices[choice];
   const head = { type: 'rewardPicked', ...place, event: s.id, pool: s.pick.pool, choice, picked: picked && JSON.parse(JSON.stringify(picked)), applied: [], found: {} };
   const events = [];
+  // The way on (going deeper): into the room chosen, for more Wake, or out.
+  if (s.pick.pool === 'rooms') {
+    if (!picked) {
+      game.scene = null;
+      return [head];
+    }
+    s.delve.depth += 1;
+    s.delve.seen.push(picked.room);
+    s.id = picked.room;
+    s.stage = 'choose';
+    s.pick = null;
+    s.after = null;
+    const before = game.expedition.wake;
+    const woke = raiseWake(game, DELVE.wake, 'deeper');
+    head.applied.push({ kind: 'room', event: picked.room, depth: s.delve.depth, wake: game.expedition.wake - before });
+    return [head, ...woke];
+  }
   if (picked) {
     const t = takeChoice(game, picked, { at: copy(s.at), poi: place.poi, name: place.name });
     head.applied.push(t.applied);
@@ -301,13 +407,18 @@ const placeOf = (game) => {
  */
 export function chooseOption(game, option) {
   const s = game.scene;
-  const event = EVENTS.byId[s.id];
-  const r = resolveOption(event, option, eventContextOf(game), sceneHash(game, s, 1 + s.step));
+  const event = eventFor(game, s);
+  // A door: the ring's own watchword takes the first outcome, any other the second (and shuts it).
+  const speak = event.options[option]?.speak;
+  const right = speak === undefined ? null : doorChoices(game, s.at).answer === speak;
+  const r = resolveOption(event, option, eventContextOf(game), right === null ? sceneHash(game, s, 1 + s.step) : right ? 0 : 1);
   if (!r.ok) throw new Error(`a checked scene option was refused (${r.reason})`);
+  if (right === false) shutDoor(game, s.at);
   s.step += 1;
   const head = {
     type: 'eventResolved', ...placeOf(game), event: s.id, option, label: event.options[option].label,
     outcome: r.outcome, text: r.text, chain: r.chain, applied: [], found: {},
+    ...(right === null ? {} : { door: right ? 'opened' : 'shut' }),
   };
   return [head, ...applyEffects(game, event.options[option].outcomes[r.outcome].effects, 0, { option, outcome: r.outcome }, head)];
 }
@@ -369,8 +480,9 @@ function roomBeside(game, h, salt) {
  */
 export function rewardTierOf(game, s) {
   const tier = tierOf(game.world, s.at);
-  if (s.travel || s.lead || s.spoils || !isGated(game.world, s.at)) return tier;
-  return TIER_IDS[Math.min(TIER_IDS.indexOf(tier) + 1, TIER_IDS.length - 1)];
+  // A gated site is a tier richer, and so is a room deep in a site.
+  const richer = (!s.travel && !s.lead && !s.spoils && isGated(game.world, s.at) ? 1 : 0) + (s.delve && s.delve.depth >= DELVE.richFrom ? 1 : 0);
+  return TIER_IDS[Math.min(TIER_IDS.indexOf(tier) + richer, TIER_IDS.length - 1)];
 }
 
 function applyEffects(game, effects, from, ref, head) {
@@ -456,6 +568,20 @@ function applyEffects(game, effects, from, ref, head) {
       case 'blueprint':
         head.applied.push({ kind, blueprint: learn(salt(i)) });
         break;
+      case 'glyph': {
+        // A glyph of the wardens' script, known for good (systems/script.js).
+        const e = learnGlyph(game, salt(i), where);
+        if (e) events.push(e);
+        head.applied.push({ kind, glyph: e ? e.glyph : null });
+        break;
+      }
+      case 'inscription': {
+        // The inscription here, copied into the journal as it is seen.
+        const c = copyInscription(game, s.at, where);
+        events.push(...c.events);
+        head.applied.push({ kind, ring: c.ring, already: c.already });
+        break;
+      }
       case 'teach': {
         // A technique learned for good: it can turn up after fights from now on (systems/deck.js).
         const e = teachTechnique(game, tierIndexOf(game.world, s.at), salt(i), where);
@@ -523,7 +649,7 @@ function applyEffects(game, effects, from, ref, head) {
     s.stage = 'choose';
     s.after = null;
     s.pick = null;
-  } else game.scene = null;
+  } else endRoom(game, events);
   return events;
 }
 
@@ -586,6 +712,13 @@ export function sceneProblem(scene, game) {
     return choicesProblem(pick.choices, game);
   }
   const event = Object.hasOwn(EVENTS.byId, id) ? EVENTS.byId[id] : null;
+  // Going deeper: only at a site with rooms, and within them.
+  if (scene.delve !== undefined) {
+    const d = scene.delve;
+    const poi = scene.travel === undefined && scene.lead === undefined ? game.world.poiAt(at) : null;
+    if (!poi || !isPlain(d) || !Number.isSafeInteger(d.depth) || d.depth < 1 || d.max !== roomsOf(game, poi) || d.depth > d.max) return 'the scene’s rooms do not fit its site';
+    if (!Array.isArray(d.seen) || d.seen.length !== d.depth || d.seen.some((x) => !EVENTS.byId[x]?.sites.includes(poi.type)) || d.seen.at(-1) !== id) return 'the scene’s rooms are not rooms of its site';
+  }
   if (scene.travel !== undefined) {
     // W07: a travel event happens where the player stood; there is no site.
     if (scene.travel !== true || !Number.isSafeInteger(scene.key) || scene.key < 0 || scene.key > 0xffffffff) return 'the travel scene is malformed';
@@ -612,6 +745,16 @@ export function sceneProblem(scene, game) {
   }
   if (stage === 'pick') {
     if (game.battle) return 'a battle is under way in a scene that waits for a pick';
+    if (isPlain(pick) && pick.pool === 'rooms') {
+      // The way on: rooms of this site not yet met in it, and nothing pending.
+      const d = scene.delve;
+      if (!d || after !== null || d.depth >= d.max) return 'the way on is offered where there is none';
+      const poi = game.world.poiAt(at);
+      if (!Array.isArray(pick.choices) || pick.choices.length < 1 || pick.choices.length > DELVE.choices) return 'the way on must offer rooms';
+      const rooms = pick.choices.map((c) => (isPlain(c) && Object.keys(c).length === 1 ? c.room : null));
+      if (rooms.some((x) => !EVENTS.byId[x]?.sites.includes(poi.type) || d.seen.includes(x)) || new Set(rooms).size !== rooms.length) return 'the way on offers rooms that are not this site’s';
+      return null;
+    }
     if (!isPlain(pick) || !PICK_POOL_IDS.includes(pick.pool)) return 'the scene’s pick is malformed';
     const effects = isPlain(after) ? event.options[after.option]?.outcomes[after.outcome]?.effects : null;
     // A pick follows its reward effect, or (the spoils) a battle effect, with a technique pick.

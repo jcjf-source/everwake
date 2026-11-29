@@ -44,11 +44,23 @@ test('health, items and places', () => {
 });
 
 test('the Wake bar and its events', () => {
-  assert.equal(wake.describeWake(32), 'Wake 32 · Stirring');
+  // The Wake is told in words, never as a number: its band, and whether it leans towards the next.
+  assert.equal(wake.describeWake(32), 'Stirring');
+  assert.equal(wake.describeWake(44), 'Stirring · growing restless');
+  assert.equal(wake.describeWakeLabel(44), 'The Wake: Stirring, growing restless');
+  assert.deepEqual([0, 7, 9, 17, 24, 25, 99, 100, 140].map(wake.wakeShown), [0, 0, 8, 17, 17, 25, 92, 100, 100], 'the bar moves in thirds of a band');
   assert.equal(wake.describeHome({ status: 'home' }), 'Home: you are on sanctuary ground');
-  assert.equal(wake.describeHome({ status: 'ok', wake: 6, health: 9 }), 'Home +6 Wake · −9 health');
+  assert.equal(wake.describeHome({ status: 'ok', wake: 6, health: 9 }), 'Home: some Wake · −9 health');
+  assert.equal(wake.describeHome({ status: 'ok', wake: 9, wakeAfter: 52, health: 0 }), 'Home: a good deal of Wake · into Restless');
+  assert.equal(wake.describeRouteWake({ wake: 2, wakeAfter: 5, health: 0 }), 'a little Wake');
+  assert.equal(wake.describeRouteWake({ wake: 3, wakeAfter: 26, health: 0 }), 'some Wake · into Stirring');
+  assert.equal(describeEvent({ type: 'wake', amount: 3, wake: 10, source: 'site' }), 'The land wakes a little (the site)');
+  assert.equal(describeEvent({ type: 'wake', amount: -4, wake: 10, source: 'event' }), 'The land settles');
+  // The exact count is still there for tuning (`?debug=wake`).
+  wake.setWakeExact(true);
+  assert.equal(wake.describeWake(32), 'Wake 32 · Stirring');
   assert.equal(wake.describeRouteWake({ wake: 2, wakeAfter: 5, health: 0 }), '+2 Wake (to 5)');
-  assert.equal(describeEvent({ type: 'wake', amount: 3, wake: 10, source: 'site' }), '+3 Wake from the site');
+  wake.setWakeExact(false);
   assert.match(describeEvent({ type: 'wakeBand', band: 'breaking', name: 'Breaking', index: 4, wake: 100 }), /^The Wake breaks/);
 });
 
@@ -63,5 +75,5 @@ test('the report and the save summary', () => {
   const rows = Object.fromEntries(trip.reportRows(report).map((r) => [r.key, r.value]));
   assert.equal(rows.wake, '40 · Stirring');
   assert.equal(rows.ended, 'fell to the Wake');
-  assert.equal(saves.describeSummary({ seed: 'misty-tarn-417', expedition: 3, status: 'active', wake: 32 }), 'misty-tarn-417 · expedition 3 under way · Wake 32');
+  assert.equal(saves.describeSummary({ seed: 'misty-tarn-417', expedition: 3, status: 'active', wake: 32 }), 'misty-tarn-417 · expedition 3 under way · Stirring');
 });

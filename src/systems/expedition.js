@@ -64,6 +64,7 @@ import { tierIndexOf, tierDef } from '../world/tiers.js';
 import { clearPouch } from './pouch.js';
 import { clearRelics } from './relics.js';
 import { leaveRemains } from './leads.js';
+import { turnLand } from './landShift.js';
 import { freshWake } from './wake.js';
 import { freshTravel } from './travelEvents.js';
 
@@ -84,6 +85,7 @@ export function createExpedition(game, number) {
   return {
     number, status: 'active', startTurn: game.clock.turn, knownAtStart: game.memory.knownCount, tally: emptyTally(),
     hound: null, // W10: systems/hound.js
+    camped: false, // the one camp of the expedition (systems/camp.js)
     ...freshWake(),
     ...freshTravel(),
   };
@@ -268,6 +270,8 @@ export function beginExpedition(game, { from = null } = {}) {
   game.enemies.reset();
   game.battle = null;
   const newly = game.memory.observe(game.player.position, sightRadiusOf(game)).newly;
+  // The land has turned over since the last expedition: some spent sites have changed (systems/landShift.js).
+  const turned = turnLand(game, number);
   game.expedition = createExpedition(game, number);
   // W09: from a waystone the Wake starts at HOLD.setOutWake; W10: an Iron Seed (`startWake`) starts it higher.
   const startWake = Math.max(from ? HOLD.setOutWake : 0, relicRule(game, 'startWake'));
@@ -280,5 +284,5 @@ export function beginExpedition(game, { from = null } = {}) {
   game.expedition.tally.crafted = { ...(game.progress.prepared ?? {}) };
   game.progress.prepared = {};
   const start = from ? { from: { q: from.q, r: from.r }, fromName: game.world.poiAt(from)?.name ?? 'Waystone' } : {};
-  return [{ type: 'setOut', number, maxHealth: game.player.maxHealth, sight: sightRadiusOf(game), ...(startWake ? { wake: startWake } : {}), ...start }, ...seedCatch, ...found];
+  return [{ type: 'setOut', number, maxHealth: game.player.maxHealth, sight: sightRadiusOf(game), ...(startWake ? { wake: startWake } : {}), ...start }, ...turned, ...seedCatch, ...found];
 }

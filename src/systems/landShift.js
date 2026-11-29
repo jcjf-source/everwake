@@ -1,0 +1,51 @@
+/**
+ * The land turns over in its sleep: what changes between expeditions.
+ *
+ * When an expedition sets out (systems/expedition.js beginExpedition):
+ *  - every warden door shut by a wrong answer can be tried again
+ *    (`progress.shut`, systems/script.js): it is the same door, with the
+ *    same words;
+ *  - from the second expedition on, each **spent site** has SHIFT.chance in
+ *    100 of having changed: its uses are back and its event forgotten, so
+ *    it draws a new one, as if never searched (world/worldChanges.js
+ *    `resetPoi`). Seeded by the world, the site and the expedition, so the
+ *    same world turns the same way. Never a site whose event was unique
+ *    (those are met once in a world), a door, or a site with no event.
+ * The player is told how many places changed, never which: a
+ * `landTurned { count }` event.
+ *
+ * Simulation only (no DOM).
+ */
+import { hashInts } from '../core/rng.js';
+import { EVENTS } from '../data/events.js';
+import { SHIFT } from '../data/expeditionTuning.js';
+import { shutDoors } from './script.js';
+
+const SALT = 0x7e11a0f3;
+
+/** Will the spent site at `h`, holding event `id`, have changed when expedition `number` sets out? */
+export function turnsOver(game, h, id, number) {
+  const event = EVENTS.byId[id];
+  if (!event || event.unique || event.puzzle) return false;
+  const seed = ((game.world.seedNumber ?? 0) ^ SALT) >>> 0;
+  return hashInts(seed, h.q, h.r, number) % 100 < SHIFT.chance;
+}
+
+/**
+ * Turn the land for expedition `number` (see the header). Returns
+ * `[landTurned { count }]`, or nothing when no place changed.
+ */
+export function turnLand(game, number) {
+  for (const h of shutDoors(game)) if (game.world.poiAt?.(h)) game.changes.reopenPoi(h);
+  if (game.progress) game.progress.shut = [];
+  if (number < 2 || !game.world.poiAt) return [];
+  let count = 0;
+  for (const e of game.changes.siteEvents()) {
+    const poi = game.world.poiAt(e);
+    if (!poi || game.changes.poiUsesTaken(e) < poi.uses) continue; // gone, or not spent
+    if (!turnsOver(game, e, e.id, number)) continue;
+    game.changes.resetPoi(e);
+    count++;
+  }
+  return count ? [{ type: 'landTurned', count }] : [];
+}

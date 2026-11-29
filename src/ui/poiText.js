@@ -61,16 +61,20 @@ export const COLD_HEARTH = 'A cold hearth.';
  * A site's hint (W05): the line from its event (data/events.js `hint`),
  * true but incomplete, or its type's line (TYPE_HINTS), or null (a chest,
  * or a site spent: a used camp shows its cold hearth). `event` is the event
- * recorded for it, if any; `used` whether it has been used up.
+ * recorded for it, if any; `used` whether it has been used up; `familiar`
+ * whether the player has opened enough sites of this kind to tell one
+ * from another at a distance (systems/pois.js isFamiliar): until then the
+ * event's own hint is withheld.
  */
-export function siteHint(type, { event = null, used = false } = {}) {
+export function siteHint(type, { event = null, used = false, familiar = true } = {}) {
   if (used) return type === 'camp' ? COLD_HEARTH : null;
-  const hint = event && Object.hasOwn(EVENTS.byId, event) ? EVENTS.byId[event].hint : null;
+  // A kind of site not yet familiar shows only what any of its kind looks like from afar.
+  const hint = familiar && event && Object.hasOwn(EVENTS.byId, event) ? EVENTS.byId[event].hint : null;
   return hint ?? TYPE_HINTS[type] ?? null;
 }
 
 /** The hint of a POI state (systems/pois.js poiState: `event`, `left`). */
-const hintOf = (s) => siteHint(s.poi.type, { event: s.event ?? null, used: s.left <= 0 });
+const hintOf = (s) => siteHint(s.poi.type, { event: s.event ?? null, used: s.left <= 0, familiar: s.familiar !== false });
 
 /**
  * "Fallen watchtower (ruins) · 2 searches left · A stair goes down into the
@@ -106,7 +110,7 @@ export const describeFound = (found) => describeBundle(found);
  * either way its hint, when it has one.
  */
 export function describeDiscovered(e) {
-  const hint = siteHint(e.poi, { event: e.event ?? null });
+  const hint = siteHint(e.poi, { event: e.event ?? null, familiar: e.familiar !== false });
   return [`${e.sighted ? 'Sighted' : 'Discovered'} ${poiName(e.poi, e.name)}`, bearing(e.from, e.at), hint].filter(Boolean).join(' · ');
 }
 

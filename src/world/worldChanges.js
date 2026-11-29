@@ -33,6 +33,8 @@ function createCounter(what) {
       else map.set(k, { q: h.q, r: h.r, taken: n });
     },
     get size() { return map.size; },
+    /** Forget the count at `h` (the land has turned over there). */
+    clear(h) { map.delete(hexKey(h)); },
     list: () => [...map.values()].sort((a, b) => a.r - b.r || a.q - b.q).map((e) => [e.q, e.r, e.taken]),
   };
 }
@@ -52,6 +54,16 @@ export function createWorldChanges() {
     poiUsesTaken: poiUses.get,
     /** Record `n` more uses of the POI at `h`. */
     recordPoiUse(h, n = 1) { poiUses.add(h, n); },
+    /**
+     * The site at `h` can be used again, and still holds the event it held
+     * (a warden door shut by a wrong answer, systems/landShift.js).
+     */
+    reopenPoi(h) { poiUses.clear(h); },
+    /**
+     * The site at `h` is as if never used: its uses are back and its event
+     * forgotten, so it draws a new one (systems/landShift.js).
+     */
+    resetPoi(h) { poiUses.clear(h); events.delete(hexKey(h)); },
     /** Number of POIs that have been used at least once. */
     get poiUsedCount() { return poiUses.size; },
     /** The event drawn for the site at `h` (W03): `{ id, expedition }`, or null. */

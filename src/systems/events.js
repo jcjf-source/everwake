@@ -58,14 +58,15 @@ function pickIndex(weights, u32) {
  * The events a site could get, in set order.
  * `used`: ids of events already met this expedition (not repeated while
  * others fit); `seenUnique`: unique events already met in this world
- * (never again). Follow-ups are never drawn.
+ * (never again). Follow-ups are never drawn, nor `manual` events (opened
+ * by a rule of their own: the camp).
  * @param {{ list: readonly object[] }} set
  * @param {{ site: string, tier: string, wake?: number, used?: Iterable<string>, seenUnique?: Iterable<string> }} where
  */
 export function eventCandidates(set, { site, tier, wake = 0, used = [], seenUnique = [], anomaly = null }) {
   const usedIds = new Set(used);
   const uniqueIds = new Set(seenUnique);
-  const fits = set.list.filter((d) => !d.followUp
+  const fits = set.list.filter((d) => !d.followUp && !d.manual
     && d.sites.includes(site) && d.tiers.includes(tier)
     // W11: at an anomaly's heart, only its own kind's events.
     && (anomaly === null || d.anomaly === undefined || d.anomaly === anomaly)

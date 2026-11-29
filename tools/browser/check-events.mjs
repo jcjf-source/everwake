@@ -209,6 +209,17 @@ try {
       await tapSelector('#event-next', vp.mobile);
       st = await state();
     }
+    // Ruins go on: the way further in is offered. Leave, and the scene ends.
+    if (!followUp && st.open && st.title === 'Further in') {
+      check(st.stage === 'pick' && st.options.at(-1).label === 'Leave this place', tag(`the way on is offered (${st.options.length - 1} rooms, and Leave)`));
+      check(st.fits && !st.sideways, tag('the way on fits'));
+      if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-rooms.png`);
+      await tapSelector('#event-options button[data-option="skip"]', vp.mobile);
+      st = await state();
+      check(st.stage === 'outcome', tag('leaving says so'));
+      await tapSelector('#event-next', vp.mobile);
+      st = await state();
+    }
     if (!followUp) {
       check(!st.open, tag('Continue closes the panel when the scene ends'));
       const said = await readout();

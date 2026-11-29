@@ -779,6 +779,13 @@ html, body {
 .battle-enemy[data-intent="ward"] .battle-enemy__intent { color: #9cc0e0; }
 .battle-enemy[data-intent="wait"] .battle-enemy__intent,
 .battle-enemy[data-intent="roar"] .battle-enemy__intent { color: #e2b072; }
+/* The journal's page on the wardens' marks: what is known, and what was copied. */
+.journal-script { margin: 0 0 0.6rem; padding: 0.5rem 0.65rem; border: 1px solid rgba(214, 196, 150, 0.28); border-radius: 4px; background: rgba(12, 16, 14, 0.35); }
+.journal-script[hidden] { display: none; }
+.journal-script p { margin: 0; }
+.journal-script__heading { font-size: 0.8rem; color: var(--gold); }
+.journal-script__key { margin-top: 0.3rem; font-size: 0.86rem; line-height: 1.7; color: var(--fog); }
+.journal-script__inscription { margin-top: 0.35rem; font-size: 1rem; letter-spacing: 0.04em; color: var(--parchment); }
 .battle-dialog__hint { margin: 0; font-size: 0.84rem; color: var(--parchment); }
 .battle-dialog__choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .battle-choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }

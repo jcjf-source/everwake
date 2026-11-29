@@ -29,6 +29,7 @@ export function describeCombatEvent(e) {
 }
 
 /** Why a context action was refused (no turn passes). */
+/* The camp is refused in its own words (ui/scriptText.js). */
 export function describeCombatRefused(kind, reason, label = '') {
   if (reason === 'inBattle') return 'You are in a battle: fight it out or flee';
   if (kind === 'use') return describeItemRefused(kind, reason);

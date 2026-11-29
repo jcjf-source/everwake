@@ -25,6 +25,8 @@ import { ITEMS } from '../data/items.js';
 
 const ITEM_KIND = Object.fromEntries(Object.values(ITEMS).map((d) => [d.id, d.kind]));
 import { catchText } from './relicText.js';
+import { glyphDef } from '../data/glyphs.js';
+import { EVENTS } from '../data/events.js';
 
 /** "filterMask" → "Filter mask". */
 export function idName(id) {
@@ -110,6 +112,8 @@ export function describeEffect(effect) {
     case 'card': return `Card: ${battleCardDef(v)?.name ?? idName(v)}`;
     case 'blueprint': return 'A blueprint';
     case 'teach': return 'A technique, learned for good';
+    case 'glyph': return 'One of the wardens’ marks, learned';
+    case 'inscription': return 'Marks, copied into your journal';
     case 'relic': return `Relic: ${relicDef(v)?.name ?? idName(v)}`;
     case 'lead': return 'A lead, noted in your journal';
     case 'lore': return 'Lore, noted in your journal';
@@ -128,12 +132,17 @@ export const QUIET_OUTCOME = 'You move on.';
  * `{ text, lines, next }`. `lines` say what it did (from `lines` if the
  * caller passes what actually happened, else from the effects as written);
  * `next` is the Continue button: "Fight" when a battle starts (`fight`),
- * "Go on" when the scene chains on.
+ * "Go on" when the scene chains on. `pick` is the pool of the pick that
+ * follows (or true for a find): the way further in and the deck picks say
+ * what they are.
  */
 export function outcomeView(result, lines = null, { fight = false, pick = false } = {}) {
   const said = lines ?? result.effects.map(describeEffect).filter(Boolean);
   let next = { text: 'Continue', label: 'Continue: leave this place' };
   if (fight) next = { text: 'Fight', label: 'Fight: the battle begins' };
+  else if (pick === 'rooms') next = { text: 'Look further in', label: 'Look further in: the place goes on' };
+  else if (pick === 'technique') next = { text: 'What you learned', label: 'What you learned: a technique to take from the fight' };
+  else if (pick === 'hone' || pick === 'cut') next = { text: 'Choose a card', label: 'Choose a card from your deck' };
   else if (pick) next = { text: 'Choose a find', label: 'Choose a find: pick one of what you found' };
   else if (result.chain) next = { text: 'Go on', label: 'Go on: the scene continues' };
   return { text: result.text ?? QUIET_OUTCOME, lines: said, next };
@@ -163,6 +172,12 @@ export function describeApplied(a) {
     case 'teach': return a.technique
       ? `You learn ${cardName(a.technique)}: it can turn up after your fights from now on`
       : 'There is nothing here you don’t already know';
+    case 'glyph': {
+      const g = a.glyph ? glyphDef(a.glyph) : null;
+      return g ? `You learn one of the wardens’ marks: ${g.mark} means “${g.word}”` : 'There is no mark here you don’t already know';
+    }
+    case 'inscription': return a.already ? 'You have these marks in your journal already' : 'The marks are in your journal';
+    case 'room': return a.wake > 0 ? 'You go further in, and the land hears you' : 'You go further in';
     case 'technique': return `${cardName(a.card)} joins your deck for this expedition`;
     case 'hone': return `${cardName(a.card)} is honed: ${cardAs(a.card, true)?.about ?? ''}`;
     case 'cut': return `You put ${cardName(a.card)} out of your deck`;
@@ -181,7 +196,8 @@ export const appliedLines = (applied) => applied.map(describeApplied).filter(Boo
 /** Effects whose own events tell them in the readout (`cardFound`, `blueprintLearned`, `battleStarted`, `relicFound`). */
 const toldElsewhere = (a) => a.kind === 'card' || a.kind === 'battle' || (a.kind === 'relic' && a.slotted !== null) || (a.kind === 'blueprint' && a.blueprint)
   || (a.kind === 'lore' && !a.already) || (a.kind === 'lead' && a.placed) // W12: loreFound, leadFound
-  || (a.kind === 'teach' && a.technique); // techniqueLearned
+  || (a.kind === 'teach' && a.technique) // techniqueLearned
+  || (a.kind === 'glyph' && a.glyph) || (a.kind === 'inscription' && !a.already) || a.kind === 'room'; // glyphLearned, inscriptionCopied, the Wake
 
 /**
  * The readout for a scene's events (systems/sites.js), or null for any
@@ -210,6 +226,7 @@ export const POOL_TEXT = Object.freeze({
   cache: 'A cache, packed by someone who meant to come back. You can take one thing.',
   reliquary: 'Old things, set aside with care. You can take one.',
   materials: 'Good materials, more than you can carry. You can take one bundle.',
+  rooms: 'The place goes on. Going further in wakes the land a little more, and what lies deeper is better kept. Choose a way, or leave.',
   technique: 'The fight taught you something. Take one technique into your deck for this expedition, or none.',
   hone: 'Time and quiet to work on what you know. Hone one card: every copy of it plays better for this expedition.',
   cut: 'A lighter deck draws what matters more often. Put one card out of your deck for this expedition, or none.',
@@ -232,6 +249,8 @@ export function choiceText(c, ctx) {
     const uses = describeUses(ctx.charges(c.card));
     return { text: `${def?.name ?? idName(c.card)} · ${uses}`, detail: `${def?.about ?? ''}${ctx.pouchFull ? ' Your pouch is full: you would leave it.' : ''}`.trim() };
   }
+  // A way further in (going deeper): only what can be seen of the room from here.
+  if (c.room) return { text: EVENTS.byId[c.room]?.hint ?? 'A way on.', detail: null };
   if (c.technique) {
     const def = cardAs(c.technique, ctx.honed?.(c.technique));
     return { text: `${def?.name ?? idName(c.technique)} · ${def.cost} energy`, detail: def?.about ?? '' };
@@ -259,10 +278,10 @@ export function pickView(pick, ctx) {
     return { index, key: index + 1, text: t.text, detail: t.detail, label: [`${index + 1}. ${t.text}`, t.detail].filter(Boolean).join('. ') };
   });
   return {
-    title: 'Choose one',
+    title: pick.pool === 'rooms' ? 'Further in' : 'Choose one',
     text: POOL_TEXT[pick.pool] ?? 'You can take one.',
     choices,
-    skip: { text: 'Take nothing', label: 'Take nothing and go on' },
+    skip: pick.pool === 'rooms' ? { text: 'Leave', label: 'Leave this place' } : { text: 'Take nothing', label: 'Take nothing and go on' },
   };
 }
 

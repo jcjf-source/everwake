@@ -4,9 +4,11 @@
  * (main.js centres the view on it). Text comes from poiText.js.
  */
 import { journalText, journalWhen, describeJournalSummary } from './poiText.js';
+import { scriptPage } from './scriptText.js';
 
 /**
- * @param {{ button: HTMLButtonElement, dialog: HTMLDialogElement, list: HTMLOListElement, summary: HTMLElement }} el
+ * @param {{ button: HTMLButtonElement, dialog: HTMLDialogElement, list: HTMLOListElement, summary: HTMLElement, script?: HTMLElement }} el
+ *   `script`: where the page on the wardens' marks goes (ui/scriptText.js); `handlers.game` gives the game it reads.
  *   The dialog's Close button is a `method="dialog"` submit, so it needs no handler.
  * @param {{
  *   entries: () => ReadonlyArray<{ turn: number, type: string, at: {q:number,r:number} }>,
@@ -21,6 +23,19 @@ export function createJournalPanel(el, handlers) {
   function render() {
     const entries = handlers.entries();
     el.summary.textContent = describeJournalSummary(entries);
+    // The wardens' marks: what is known of them and what has been copied, read as it can be read now.
+    const page = el.script && handlers.game ? scriptPage(handlers.game()) : null;
+    if (el.script) {
+      el.script.hidden = !page;
+      if (page) {
+        const line = (cls, text) => { const p = document.createElement('p'); p.className = cls; p.textContent = text; return p; };
+        el.script.replaceChildren(
+          line('journal-script__heading', page.heading),
+          line('journal-script__key', page.key),
+          ...page.inscriptions.map((t) => line('journal-script__inscription', t)),
+        );
+      }
+    }
     shown = [...entries].reverse();
     el.list.replaceChildren(...shown.map((e, i) => {
       const li = document.createElement('li');

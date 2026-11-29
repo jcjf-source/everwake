@@ -75,8 +75,8 @@ test('the Home estimate: on sanctuary ground, then the least Wake home, updated 
   const back = planRoute(game.world, game.player.position, game.world.sanctuary, { knows: game.memory.isKnown, stepCost: planningCost(game) });
   assert.equal(h.steps, back.path.length);
   assert.equal(h.wake, routeEstimate(game, back.path).wake);
-  assert.equal(WT.describeHome({ status: 'ok', wake: 2, health: 0 }), 'Home +2 Wake');
-  assert.equal(WT.describeHome({ status: 'ok', wake: 6, health: 9, deadly: false }), 'Home +6 Wake · −9 health');
+  assert.equal(WT.describeHome({ status: 'ok', wake: 2, health: 0 }), 'Home: a little Wake');
+  assert.equal(WT.describeHome({ status: 'ok', wake: 6, health: 9, deadly: false }), 'Home: some Wake · −9 health');
 });
 
 test('the Home estimate counts walked ground as cheaper and says when there is no known route', () => {
@@ -109,6 +109,6 @@ test('past Breaking the route home costs health, and the estimate matches what w
   walkPath(turns, game, p);
   assert.equal(game.player.health, 32);
   assert.equal(game.expedition.hurtCarry, 1);
-  assert.equal(WT.describeHome(homeEstimate(game)).startsWith('Home +'), true);
+  assert.match(WT.describeHome(homeEstimate(game)), /^Home: .* Wake · −\d+ health/);
   assert.ok(homeEstimate(game).health > 0, 'the way back costs health too');
 });
