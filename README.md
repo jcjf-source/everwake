@@ -6,7 +6,7 @@ A turn-based, hex-grid exploration roguelite for the browser. You set out from a
 
 ## Tech
 
-- Plain HTML, CSS, and JavaScript (ES modules) with Canvas 2D.
+- Plain HTML, CSS, and JavaScript (ES modules) with Canvas 2D, and WebGL (three.js, vendored in `src/vendor/`) for the main map's terrain.
 - No framework, no build step, no runtime dependencies.
 - Static files only, so it can be hosted on GitHub Pages.
 

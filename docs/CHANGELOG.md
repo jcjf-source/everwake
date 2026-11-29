@@ -5,6 +5,14 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### WebGL terrain
+- **The main map's land is drawn in 3D.** Slabs of land with soil sides are lit by a low sun and cast shadows; forests are thicker, with pines and broadleaf trees that sway; mountains are broken rock with snow on the high peaks; water ripples, pales towards the shore and laps foam along it. Colours, heights and the fog are the game's own, and everything else on the map (sites, routes, enemies, you) is drawn as before, in the same places.
+- **Storms** (`?weather=storm`) turn the light cold, lean the trees in gusts and roughen the water.
+- **The map turns.** Drag with the right mouse button (or hold Shift and drag), twist with two fingers, or use the two new turn buttons, which step a sixth of a turn. Everything on the map turns with it and taps still land where you see them. The light stays put, so turning shows the shaded side of the hills and trees.
+- **Faster to drag** when a lot of land is on screen.
+- Where WebGL is not available the map is drawn as before; `?view=tilt` asks for that, and `?view=flat` still draws it flat. The Map dialog and battles are unchanged.
+- Adds three.js (one vendored file; still no build step).
+
 ### Richer ground
 - **Deeper colours.** Grass, forest floor and hills are darker, fuller greens; sand, rock and soil are warmer.
 - **Earth under the land.** In the tilted view the sides of a slab of land show soil under the grass instead of a darker green.

@@ -1,5 +1,5 @@
 /**
- * Draws the main map in the tilted view (prototype, `?view=tilt`; the
+ * Draws the main map in the tilted view on 2D canvases (`?view=tilt`, and wherever there is no WebGL: glTerrain.js draws the terrain otherwise; the
  * projection is in tiltView.js). Takes the same frame as drawGrid
  * (gridRenderer.js), plus `weather` ('storm' or null). Reads state only.
  *
@@ -45,21 +45,21 @@ import { hashCoords } from '../core/hash.js';
 import { project, hexPolygon, worldCorner, isWaterTerrain } from './tiltView.js';
 
 /** Neighbour offsets in the order of the edge normals 0°, 60°, … 300° (edge i joins corners i and i+1). */
-const EDGE_NEIGHBOURS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+export const EDGE_NEIGHBOURS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 /** Darkening of each side face by the direction it faces (light from the upper left). */
 const FACE_SHADE = { 0: 0.5, 1: 0.6, 2: 0.44, 3: 0.68 };
 
 const BG = [14, 20, 22];
 /** Bare earth: the sides of a slab of land are part ground colour, part soil. */
 const SOIL = [74, 54, 36];
-const SOIL_MIX = { sand: 0.15, grassland: 0.5, forest: 0.5, denseForest: 0.45, hills: 0.4, rocky: 0.2, mountains: 0 };
+export const SOIL_MIX = { sand: 0.15, grassland: 0.5, forest: 0.5, denseForest: 0.45, hills: 0.4, rocky: 0.2, mountains: 0 };
 const STORM_TINT = [26, 36, 48];
-const UNKNOWN_TOP = [36, 42, 54];
+export const UNKNOWN_TOP = [36, 42, 54];
 /** Unknown slabs are drawn this many rings past the known ground, fading into the background; none beyond. */
-const UNKNOWN_FADE_RINGS = 4;
-const WATER_CALM = [[74, 132, 128], [58, 112, 120], [42, 88, 104], [30, 64, 82]];
-const WATER_STORM = [[70, 104, 108], [56, 90, 100], [42, 74, 88], [30, 56, 72]];
-const REMEMBERED_MIX = 0.58; // as the flat view's REMEMBERED_VEIL
+export const UNKNOWN_FADE_RINGS = 4;
+export const WATER_CALM = [[74, 132, 128], [58, 112, 120], [42, 88, 104], [30, 64, 82]];
+export const WATER_STORM = [[70, 104, 108], [56, 90, 100], [42, 74, 88], [30, 56, 72]];
+export const REMEMBERED_MIX = 0.58; // as the flat view's REMEMBERED_VEIL
 /** Below this on-screen hex size, trees, rocks and grass are left out. */
 const PROP_MIN_SIZE = 10;
 const FULL_PROP_SIZE = 18;
@@ -76,7 +76,7 @@ const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[
 const scale = (a, k) => [Math.min(255, a[0] * k), Math.min(255, a[1] * k), Math.min(255, a[2] * k)];
 
 /** A tile's top colour: its flat-view colour, a touch brighter as a lit surface. */
-function tileColour(tile) {
+export function tileColour(tile) {
   const shade = SHADES[tilePaletteIndex(tile) % SHADES.length] * 1.06;
   const [r, g, b] = TERRAIN_COLORS[tile.terrain];
   const [tr, tg, tb] = tileTint(tile);
@@ -197,8 +197,24 @@ export function drawTiltGrid(ctx, frame, layers, t = 0, motion = true) {
   scene.motion = motion;
 
   drawTiltAmbient(layers, scene, t);
+  drawOverlays(ctx, frame, known);
+  return scene;
+}
 
-  // Overlays that stand up off the map.
+/**
+ * The overlays alone, on the main canvas: for the WebGL terrain (glTerrain.js), which draws
+ * the water, ground and standing things itself. Takes the same frame as drawTiltGrid.
+ */
+export function drawTiltOverlays(ctx, frame) {
+  const stateAt = frame.fog ? frame.fog.stateAt : () => FOG.VISIBLE;
+  drawOverlays(ctx, frame, frame.cells.filter((h) => stateAt(h) !== FOG.UNKNOWN));
+}
+
+/** Everything that stands up off the map, then the vignette. `known`: the cells that are not unknown. */
+function drawOverlays(ctx, frame, known) {
+  const { width, height, view, cells, sanctuary, ui } = frame;
+  const { size } = view;
+  const fog = frame.fog ?? null;
   ctx.clearRect(0, 0, width, height);
   const showSanctuary = sanctuary && (!fog || canSee(fog, { at: sanctuary, kind: 'landmark' }));
   if (showSanctuary && isOnScreen(view, sanctuary, width, height)) drawSanctuary(ctx, view, sanctuary);
@@ -264,7 +280,6 @@ export function drawTiltGrid(ctx, frame, layers, t = 0, motion = true) {
   vignette.addColorStop(1, 'rgba(0,0,0,0.5)');
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, width, height);
-  return scene;
 }
 
 /**
@@ -301,7 +316,7 @@ function outlineTop(ctx, view, h, fill, stroke, lineWidth) {
 }
 
 /** Depth level 0 (shallows by the shore) … 3 (open deep water). */
-function depthLevel(h, terrain, isKnownWater, has, terrainAt) {
+export function depthLevel(h, terrain, isKnownWater, has, terrainAt) {
   // Deep water beside shallows is a step lighter than open deep water.
   let shore = false;
   let shallow = false;
@@ -610,7 +625,7 @@ const SHADOW = 'rgba(6,12,8,0.3)';
 /** The six neighbours (axial): east, south-east, south-west, west, north-west, north-east. */
 const RANGE_WAYS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 /** Ridge peaks stand towards the east and the two nearer neighbours: the index into RANGE_WAYS, and where (in hex sizes). */
-const RIDGE_WAYS = [[0, 0.87, 0], [2, -0.43, 0.75], [1, 0.43, 0.75]];
+export const RIDGE_WAYS = [[0, 0.87, 0], [2, -0.43, 0.75], [1, 0.43, 0.75]];
 
 /**
  * Trees, rocks and peaks standing on a tile, as items for drawProps (which

@@ -12,11 +12,28 @@
  * - A second touch starts a pinch (zoom about the midpoint + pan with it).
  *   Once a pinch has happened, nothing selects until all fingers lift.
  * - The wheel zooms about the cursor. Trackpad pinch (wheel + ctrlKey) too.
+ * - Turning (where `onRotate` is given): a drag with the right mouse button,
+ *   or with Shift held, turns the map; so does twisting two fingers, once
+ *   the twist is clearly meant (TWIST_START), so a plain pinch stays square.
  * Page scrolling/zooming is prevented inside the canvas (CSS touch-action:
  * none, plus preventDefault on wheel and Safari gesture events).
  */
 
 export const TAP_SLOP = 10;
+/** Radians turned per pixel of a turning drag. */
+export const TURN_PER_PX = 0.006;
+/** How far two fingers must twist (radians) before the map starts to turn with them. */
+export const TWIST_START = 0.14;
+
+/** How far the line between two fingers turned in one step (radians, clockwise on screen positive). */
+export function pinchTwist(prevA, prevB, nextA, nextB) {
+  const before = Math.atan2(prevB.y - prevA.y, prevB.x - prevA.x);
+  const after = Math.atan2(nextB.y - nextA.y, nextB.x - nextA.x);
+  let d = after - before;
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
 
 /** Convert a pointer event to canvas-local CSS pixel coordinates. */
 export function eventToCanvasPoint(event, rect) {
@@ -59,22 +76,25 @@ export function pinchStep(prevA, prevB, nextA, nextB) {
  *   onTap: (point: {x:number,y:number}) => void,
  *   onPan: (dx: number, dy: number) => void,
  *   onZoom: (factor: number, x: number, y: number) => void,
+ *   onRotate?: (radians: number) => void,
  *   onDragChange?: (dragging: boolean) => void,
  * }} handlers
  */
 export function attachPointerInput(canvas, handlers) {
   /** @type {Map<number, {x:number, y:number, startX:number, startY:number}>} */
   const pointers = new Map();
-  /** @type {'idle'|'press'|'pan'|'pinch'} */
+  /** @type {'idle'|'press'|'pan'|'pinch'|'turn'} */
   let mode = 'idle';
   let multiTouchUsed = false;
+  let twist = 0;
+  let twisting = false;
 
   const local = (e) => eventToCanvasPoint(e, canvas.getBoundingClientRect());
 
   function setMode(next) {
-    const wasDragging = mode === 'pan' || mode === 'pinch';
+    const wasDragging = mode === 'pan' || mode === 'pinch' || mode === 'turn';
     mode = next;
-    const dragging = mode === 'pan' || mode === 'pinch';
+    const dragging = mode === 'pan' || mode === 'pinch' || mode === 'turn';
     if (dragging !== wasDragging) handlers.onDragChange?.(dragging);
   }
 
@@ -84,14 +104,18 @@ export function attachPointerInput(canvas, handlers) {
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const turn = !!handlers.onRotate && e.pointerType === 'mouse' && (e.button === 2 || (e.button === 0 && e.shiftKey));
+    if (e.pointerType === 'mouse' && e.button !== 0 && !turn) return;
     const p = local(e);
     pointers.set(e.pointerId, { x: p.x, y: p.y, startX: p.x, startY: p.y });
     try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
     if (pointers.size === 1) {
-      setMode('press');
+      if (turn) handlers.onHover(null);
+      setMode(turn ? 'turn' : 'press');
     } else if (pointers.size === 2) {
       multiTouchUsed = true;
+      twist = 0;
+      twisting = false;
       handlers.onHover(null);
       setMode('pinch');
     }
@@ -117,6 +141,15 @@ export function attachPointerInput(canvas, handlers) {
       const step = pinchStep(prevA, prevB, a, b);
       if (step.dx || step.dy) handlers.onPan(step.dx, step.dy);
       if (step.factor !== 1) handlers.onZoom(step.factor, step.midX, step.midY);
+      if (handlers.onRotate) {
+        let turned = pinchTwist(prevA, prevB, a, b);
+        if (!twisting) {
+          twist += turned;
+          turned = 0;
+          if (Math.abs(twist) > TWIST_START) twisting = true;
+        }
+        if (turned) handlers.onRotate(turned);
+      }
       return;
     }
 
@@ -134,6 +167,9 @@ export function attachPointerInput(canvas, handlers) {
       }
     } else if (mode === 'pan') {
       handlers.onPan(dx, dy);
+    } else if (mode === 'turn') {
+      // The ground under the pointer follows it sideways.
+      if (dx) handlers.onRotate(-dx * TURN_PER_PX);
     }
   });
 
@@ -164,6 +200,9 @@ export function attachPointerInput(canvas, handlers) {
     const p = local(e);
     handlers.onZoom(wheelZoomFactor(e, canvas.clientHeight), p.x, p.y);
   }, { passive: false });
+
+  // The right button turns the map, so it must not open the browser's menu.
+  if (handlers.onRotate) canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // iOS Safari pinch-to-zoom the page despite touch-action in some versions.
   for (const type of ['gesturestart', 'gesturechange']) {

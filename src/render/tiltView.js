@@ -9,7 +9,9 @@
  *   X = (x - cam.x) * zoom,  Y = (y - cam.y) * zoom,  s = P / (P - Y)
  *   screen = (cx + X * s,  cy + (Y * SQUASH - z * zoom) * s)
  *
- * where P is the perspective distance in CSS pixels. The camera centre is
+ * where P is the perspective distance in CSS pixels. With a turn (`cam.angle`,
+ * radians; the WebGL terrain only, see `rotateTilt`), (x - cam.x, y - cam.y) is
+ * first turned about the camera centre by that angle. The camera centre is
  * shown at the viewport centre at ground level, as in the flat view, so
  * the camera itself (pan, zoom bounds, follow) is unchanged.
  *
@@ -92,6 +94,10 @@ export function createTiltView(cam, width, height, heightAt = () => 0, has = () 
     zoom: cam.zoom,
     cx: width / 2,
     cy: height / 2,
+    // How far the map is turned about the camera centre, and its cosine and sine.
+    angle: cam.angle ?? 0,
+    ca: Math.cos(cam.angle ?? 0),
+    sa: Math.sin(cam.angle ?? 0),
     P: PERSPECTIVE * Math.max(height, 320),
     width,
     height,
@@ -110,8 +116,10 @@ export function createTiltView(cam, width, height, heightAt = () => 0, has = () 
 
 /** Screen position and scale of a world point at height z. */
 export function project(view, wx, wy, z = 0) {
-  const X = (wx - view.cam.x) * view.zoom;
-  const Y = (wy - view.cam.y) * view.zoom;
+  const dx = wx - view.cam.x;
+  const dy = wy - view.cam.y;
+  const X = (dx * view.ca - dy * view.sa) * view.zoom;
+  const Y = (dx * view.sa + dy * view.ca) * view.zoom;
   const d = Math.max(view.P * MIN_DEPTH, view.P - Y);
   const s = view.P / d;
   return { x: view.cx + X * s, y: view.cy + (Y * TILT_SQUASH - z * view.zoom) * s, s };
@@ -135,7 +143,10 @@ export function unproject(view, sx, sy, z = 0) {
   const d = Math.max(view.P * MIN_DEPTH, view.P - Y);
   const s = view.P / d;
   const X = (sx - view.cx) / s;
-  return { x: view.cam.x + X / view.zoom, y: view.cam.y + Y / view.zoom };
+  return {
+    x: view.cam.x + (X * view.ca + Y * view.sa) / view.zoom,
+    y: view.cam.y + (-X * view.sa + Y * view.ca) / view.zoom,
+  };
 }
 
 /** Unit corner directions (pointy-top, as hexCorners), computed once. */
@@ -208,7 +219,10 @@ function insideConvex(poly, x, y) {
 export function drawOrderKey(view, h) {
   const p = hexToPixel(h, BASE_HEX_SIZE);
   const sx = project(view, p.x, p.y, 0).x;
-  return h.r * 1e6 - Math.abs(sx - view.cx);
+  if (!view.angle) return h.r * 1e6 - Math.abs(sx - view.cx);
+  // Turned: rows no longer run across the screen, so order by how near the hex is, in rows.
+  const depth = ((p.x - view.cam.x) * view.sa + (p.y - view.cam.y) * view.ca) / (1.5 * BASE_HEX_SIZE);
+  return depth * 1e6 - Math.abs(sx - view.cx);
 }
 
 /**
@@ -241,6 +255,7 @@ export function pickHex(view, sx, sy, has = () => true) {
  * the hexes on screen.
  */
 export function tiltVisibleHexes(view, include, padding = 1) {
+  if (view.angle) return turnedVisibleHexes(view, include, padding);
   const { width, height } = view;
   // Far edge: the top of the screen at ground level (above the horizon, the far limit).
   const top = unproject(view, view.cx, 0, 0);
@@ -268,6 +283,59 @@ export function tiltVisibleHexes(view, include, padding = 1) {
 }
 
 /**
+ * tiltVisibleHexes for a turned view: the hexes in the box around the ground
+ * the screen shows, kept if their centre is shown on or near the screen.
+ */
+function turnedVisibleHexes(view, include, padding) {
+  const { width, height } = view;
+  const rowH = 1.5 * BASE_HEX_SIZE;
+  const hexW = Math.sqrt(3) * BASE_HEX_SIZE;
+  // Tall things below the bottom of the screen can still reach into it.
+  const corners = [
+    unproject(view, 0, 0, 0), unproject(view, width, 0, 0),
+    unproject(view, 0, height, MAX_PROP_HEIGHT), unproject(view, width, height, MAX_PROP_HEIGHT),
+  ];
+  if (corners.some((c) => !c)) return [];
+  const pad = (2 + padding) * hexW;
+  const minX = Math.min(...corners.map((c) => c.x)) - pad;
+  const maxX = Math.max(...corners.map((c) => c.x)) + pad;
+  const minY = Math.min(...corners.map((c) => c.y)) - pad;
+  const maxY = Math.max(...corners.map((c) => c.y)) + pad;
+  const side = (1 + padding) * hexW * view.zoom * 1.5;
+  const below = (MAX_PROP_HEIGHT + (1 + padding) * hexW) * view.zoom * 1.5;
+  const out = [];
+  for (let r = Math.floor(minY / rowH); r <= Math.ceil(maxY / rowH); r++) {
+    const qMin = Math.floor(minX / hexW - r / 2);
+    const qMax = Math.ceil(maxX / hexW - r / 2);
+    for (let q = qMin; q <= qMax; q++) {
+      const h = hex(q, r);
+      if (!include(h)) continue;
+      const p = hexToPixel(h, BASE_HEX_SIZE);
+      const at = project(view, p.x, p.y, 0);
+      if (at.x < -side || at.x > width + side || at.y < -side || at.y > height + below) continue;
+      out.push(h);
+    }
+  }
+  return out;
+}
+
+/**
+ * Turn the map about the camera centre by `delta` radians (a positive turn is
+ * clockwise on screen). Only the WebGL terrain draws a turned map: the 2D
+ * layers paint row by row from the far edge and stay unturned.
+ */
+export function rotateTilt(cam, delta) {
+  if (!Number.isFinite(delta) || delta === 0) return cam;
+  const full = Math.PI * 2;
+  let angle = ((cam.angle ?? 0) + delta) % full;
+  if (angle > Math.PI) angle -= full;
+  if (angle < -Math.PI) angle += full;
+  // Close enough to square on is square on, so the unturned paths are used again.
+  if (Math.abs(angle) < 1e-4) angle = 0;
+  return { ...cam, angle };
+}
+
+/**
  * Zoom by `factor` keeping the ground point under (sx, sy) fixed, as
  * camera.zoomAt does for the flat view.
  */
@@ -283,5 +351,9 @@ export function zoomAtTilt(cam, factor, sx, sy, width, height) {
 
 /** A drag of (dx, dy) screen pixels, with vertical drags scaled for the tilt. */
 export function panByTilt(cam, dx, dy) {
-  return clampCamera({ ...cam, x: cam.x - dx / cam.zoom, y: cam.y - dy / (cam.zoom * TILT_SQUASH) });
+  const X = dx / cam.zoom;
+  const Y = dy / (cam.zoom * TILT_SQUASH);
+  const ca = Math.cos(cam.angle ?? 0);
+  const sa = Math.sin(cam.angle ?? 0);
+  return clampCamera({ ...cam, x: cam.x - (X * ca + Y * sa), y: cam.y - (-X * sa + Y * ca) });
 }
