@@ -193,11 +193,19 @@ test('a battle in a scene: won, the outcome goes on; fled, it is lost', () => {
   assert.deepEqual(game.scene.after, { option: 0, outcome: 0, from: 1 });
   assert.equal(sceneEvent(game), null, 'no options while it is fought');
   assert.equal(choose(turns, game, 0).reason, 'inBattle');
-  r = winBattle(turns, game);
-  const cont = r.events.find((e) => e.type === 'eventContinued');
-  assert.ok(cont, 'the scene goes on after the win');
-  assert.equal(cont.applied[0].kind, 'reward');
+  r = winBattle(turns, game, { spoils: 'leave' });
+  // The spoils first: a technique pick in the same scene, which still remembers where it was.
+  assert.ok(r.events.some((e) => e.type === 'spoilsOffered'));
+  assert.deepEqual([game.scene.stage, game.scene.pick.pool], ['pick', 'technique']);
+  assert.deepEqual(game.scene.after, { option: 0, outcome: 0, from: 1 });
+  const technique = game.scene.pick.choices[1].technique;
+  r = turns.perform(game, { type: 'eventPick', choice: 1 });
+  assert.ok(r.ok, r.reason);
+  assert.deepEqual(game.player.deck.techniques, [technique]);
+  // Then the scene goes on: the outcome's own reward.
+  assert.deepEqual(r.events[0].applied.map((a) => a.kind), ['technique', 'reward']);
   assert.equal(game.scene.stage, 'pick', 'then the pick');
+  assert.notEqual(game.scene.pick.pool, 'technique');
   assert.equal(turns.perform(game, { type: 'eventPick', choice: 0 }).ok, true);
   assert.equal(game.scene, null);
 

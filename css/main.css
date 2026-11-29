@@ -774,19 +774,21 @@ html, body {
 .battle-enemies { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin: 0; padding: 0; list-style: none; font-size: 0.84rem; }
 .battle-enemy__name { font-weight: 600; }
 .battle-enemy__intent { color: var(--fog); }
-.battle-enemy[data-intent="attack"] .battle-enemy__intent,
-.battle-enemy[data-intent="charge"] .battle-enemy__intent { color: #eea08f; }
-.battle-enemy[data-intent="defend"] .battle-enemy__intent { color: #9cc0e0; }
-.battle-enemy[data-intent="windUp"] .battle-enemy__intent { color: #e2b072; }
+.battle-enemy[data-intent="attack"] .battle-enemy__intent { color: #eea08f; }
+.battle-enemy[data-intent="guard"] .battle-enemy__intent,
+.battle-enemy[data-intent="ward"] .battle-enemy__intent { color: #9cc0e0; }
+.battle-enemy[data-intent="wait"] .battle-enemy__intent,
+.battle-enemy[data-intent="roar"] .battle-enemy__intent { color: #e2b072; }
 .battle-dialog__hint { margin: 0; font-size: 0.84rem; color: var(--parchment); }
 .battle-dialog__choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .battle-choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .battle-dialog__choices[hidden], .battle-choices[hidden], .battle-cancel[hidden] { display: none; }
 .battle-choice, .battle-cancel, .battle-basic { min-height: 44px; }
 .battle-choice { border-color: var(--gold); }
-.battle-hand { display: flex; gap: 0.45rem; }
+.battle-hand { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .battle-card {
-  flex: 1 1 0;
+  position: relative;
+  flex: 1 1 17%;
   min-width: 0;
   min-height: 64px;
   display: flex;
@@ -810,15 +812,40 @@ html, body {
   border-color: var(--gold);
 }
 .battle-card--charged:hover:not(:disabled) { border-color: #f1d79a; }
+/* A honed card: a pale edge. */
+.battle-card--honed { border-color: #cfe0c8; }
+/* What a card costs: a pip in its corner. */
+.battle-card__cost {
+  position: absolute;
+  top: -0.4rem;
+  left: -0.3rem;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  display: grid;
+  place-items: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--gold);
+  border: 1px solid rgba(12, 16, 14, 0.8);
+  border-radius: 999px;
+}
+.battle-basic--end { border-color: var(--gold); color: var(--gold); }
+.battle-enemy__tags { color: #cfd6c8; }
 .battle-card:focus-visible, .battle-basic:focus-visible, .battle-choice:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .battle-card:disabled { cursor: default; opacity: 0.45; }
 .battle-card[aria-pressed="true"], .battle-basic[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--gold); }
-.battle-card__name { font-family: var(--font-display); font-size: 1.05rem; letter-spacing: 0.04em; }
+.battle-card__name { font-family: var(--font-display); font-size: 0.98rem; letter-spacing: 0.03em; text-align: center; }
 .battle-card__about { font-size: 0.68rem; line-height: 1.2; color: var(--fog); text-align: center; }
 .battle-basics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
 .battle-basic { justify-content: center; padding: 0 0.3rem; }
 .battle-basic:disabled { opacity: 0.45; cursor: default; }
 .battle-dialog__message { min-height: 2.4em; margin: 0; font-size: 0.82rem; color: var(--parchment); overflow-wrap: anywhere; }
+/* A narrow screen: three cards to a row, so names and what they do stay readable. */
+@media (max-width: 520px) {
+  .battle-hand { gap: 0.6rem 0.45rem; }
+  .battle-card { flex: 1 1 28%; min-height: 58px; }
+}
 @media (max-width: 380px) {
   .battle-card__about { display: none; }
 }

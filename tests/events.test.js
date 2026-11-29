@@ -73,7 +73,7 @@ test('the game set is valid, and the fixture set is valid', () => {
 test('event sites are the POI types plus travel and lead; kinds are listed', () => {
   assert.deepEqual([...EVENT_SITES], [...POI_TYPE_IDS, 'travel', 'lead']);
   assert.deepEqual([...EVENT_TIERS], ['inner', 'mid', 'deep']);
-  assert.equal(EFFECT_KINDS.length, 15);
+  assert.equal(EFFECT_KINDS.length, 16);
   assert.deepEqual([...REQUIREMENT_KINDS], ['tool', 'items', 'relic', 'knowledge', 'minHealth']);
 });
 

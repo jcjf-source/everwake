@@ -1,20 +1,20 @@
 /**
- * Text and controls for the battle scene (G08; no arena since the combat
- * rework): battle events as sentences, the scene's status line, the enemies
- * and their intents, the hand and the basic actions, and the choice of a
- * target.
+ * Text and controls for the battle scene: battle events as sentences, the
+ * scene's status line, the enemies with their intents and statuses, the
+ * hand and the basic actions, and the choice of a target.
  *
  * Choosing is staged and pure, so the browser check can mirror it. A card
  * or a basic action is the *source*; the candidates are the battle's own
  * legal actions for it (systems/battle.js `options`). One candidate: it is
  * taken at once. Several: the player picks what to use (`item`) or whom to
  * strike (`target`), by tapping an enemy in the scene or a choice button.
- * The pending choice is UI state only: nothing is saved and no turn passes
+ * The pending choice is UI state only: nothing is saved and nothing happens
  * until an action is taken.
  */
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { ITEMS } from '../data/items.js';
-import { BATTLE_CARDS, BASIC_STRIKE, battleCardDef } from '../data/battleCards.js';
+import { BASIC_STRIKE, battleCardDef } from '../data/battleCards.js';
+import { BATTLE_ENERGY, USE_COST } from '../systems/battle.js';
 import { describeBundle, itemNoun } from './itemText.js';
 import { chargedName } from './pouchText.js';
 
@@ -25,6 +25,23 @@ const cardName = (id) => battleCardDef(id)?.name ?? 'Strike';
 
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 const a = (type) => { const n = nameOf(type); return `${/^[aeiou]/i.test(n) ? 'an' : 'a'} ${n}`; };
+const times = (n) => (n > 1 ? ` (${n} hits)` : '');
+
+/** What each status is called, and what it does (for labels). */
+export const STATUS_TEXT = Object.freeze({
+  bleed: { name: 'Bleed', about: 'takes that much damage at the start of its turn, then 1 less each turn' },
+  exposed: { name: 'Exposed', about: 'blows on it deal 2 more, for that many of your turns' },
+  staggered: { name: 'Staggered', about: 'its blows deal 2 less, for that many turns' },
+});
+
+/** What an enemy's named step is called when it acts ("charges into you"), by step name. */
+const ATTACK_VERB = Object.freeze({
+  charge: 'charges into you', bite: 'bites', mob: 'mobs you', blast: 'looses its light at you', maul: 'mauls you',
+});
+/** What a waiting step looks like when it happens. */
+const WAIT_TEXT = Object.freeze({ windUp: 'gathers itself to charge', channel: 'draws in light' });
+/** What a guarding step is called. */
+const GUARD_VERB = Object.freeze({ coil: 'coils', wheel: 'wheels away' });
 
 // ---------------------------------------------------------------- events
 
@@ -37,25 +54,33 @@ export function describeBattleEvent(e) {
       return `Battle with ${list}`;
     }
     case 'battleStrike': {
-      const notes = [e.pierce ? 'pierces' : '', e.block ? 'guarded' : ''].filter(Boolean);
-      return `${cardName(e.card)}: the ${nameOf(e.enemy)} takes ${e.damage}${notes.length ? ` (${notes.join(', ')})` : ''} · ${e.health}/${e.maxHealth}`;
+      const notes = [e.pierce ? 'pierces' : '', e.exposed ? 'exposed' : '', e.blocked ? `${e.blocked} blocked` : ''].filter(Boolean);
+      return `${cardName(e.card)}: the ${nameOf(e.enemy)} takes ${e.damage}${times(e.hits)}${notes.length ? ` (${notes.join(', ')})` : ''} · ${e.health}/${e.maxHealth}`;
     }
     case 'battleEnemyDown': return `${The(e.enemy)} falls`;
-    // Charged cards (G11).
     case 'battleSplash': return `${cardName(e.card)} splashes the ${nameOf(e.enemy)}: ${e.damage} · ${e.health}/${e.maxHealth}`;
+    case 'battleStatus': return `${The(e.enemy)}: ${STATUS_TEXT[e.status].name} ${e.total}`;
+    case 'battleBleed':
+      return e.player ? `You bleed: ${e.damage} damage · health ${e.health}/${e.maxHealth}` : `${The(e.enemy)} bleeds: ${e.damage} · ${e.health}/${e.maxHealth}`;
     case 'battleHeal': return `${cardName(e.card)}: +${e.healed} health · ${e.health}/${e.maxHealth}`;
     case 'battleCardSpent': return `${cardName(e.card)} is spent`;
-    case 'battleBlock': return `${cardName(e.card)}: +${e.block} defense until your next turn`;
-    case 'battleDodge': return `${cardName(e.card)}: the next blow will miss`;
+    case 'battleExhausted': return '';
+    case 'battleBlock': return `${cardName(e.card)}: ${e.block} block (${e.total} now)`;
+    case 'battleDodge': return `${cardName(e.card)}: the next attack will miss`;
+    case 'battleEnergy': return `${cardName(e.card)}: +${e.energy} energy`;
+    case 'battleDraw': return e.drawn ? `${cardName(e.card)}: you draw ${e.drawn}` : '';
     case 'battleUsed': return `You use ${itemNoun(e.item)}: +${e.healed} health${e.halved ? ' (halved)' : ''} · ${e.health}/${e.maxHealth}`;
     case 'battleThorns': return `${The(e.enemy)} catches on your thorns: ${e.damage} · ${e.health}/${e.maxHealth}`;
     case 'battleEnemyAttack': {
-      const what = e.charge ? `${The(e.enemy)} charges into you` : `${The(e.enemy)} attacks`;
-      return `${what}: ${e.damage} damage${e.block ? ' (blocked)' : ''} · health ${e.health}/${e.maxHealth}`;
+      const what = `${The(e.enemy)} ${ATTACK_VERB[e.name] ?? 'attacks'}`;
+      const notes = [e.hits > 1 ? `${e.hits} hits` : '', e.blocked ? `${e.blocked} blocked` : ''].filter(Boolean);
+      return `${what}: ${e.damage} damage${notes.length ? ` (${notes.join(', ')})` : ''}${e.bleed ? ` · you are bleeding (${e.bleed})` : ''} · health ${e.health}/${e.maxHealth}`;
     }
     case 'battleEnemyMissed': return e.charge ? `${The(e.enemy)} charges past you` : `${The(e.enemy)} misses`;
-    case 'battleEnemyWindUp': return `${The(e.enemy)} gathers itself to charge`;
-    case 'battleEnemyDefend': return `${The(e.enemy)} guards (+${e.block})`;
+    case 'battleEnemyWait': return `${The(e.enemy)} ${WAIT_TEXT[e.name] ?? 'waits'}`;
+    case 'battleEnemyDefend': return `${The(e.enemy)} ${GUARD_VERB[e.name] ?? 'guards'} (${e.block} block)`;
+    case 'battleEnemyWard': return `${The(e.enemy)} raises a ward: ${e.block} block for every enemy`;
+    case 'battleEnemyRoar': return `${The(e.enemy)} roars: +${e.rage} attack`;
     case 'battleFled': return e.card ? `${cardName(e.card)}: you slip away` : '';
     // W09: a waystone's hold.
     case 'battleArrived': {
@@ -72,17 +97,19 @@ export function describeBattleEvent(e) {
       if (e.outcome === 'fled') return `You flee the battle${loot ? ` · you take ${loot}` : ''}`;
       return '';
     }
+    case 'spoilsOffered': return '';
     case 'enemyDefeated': return e.battle ? '' : null;
     default: return null;
   }
 }
 
-/** Why a battle action was refused (no turn passes). */
+/** Why a battle action was refused (nothing happens). */
 export function describeBattleRefused(reason) {
   switch (reason) {
     case 'noBattle': return 'There is no battle';
     case 'over': return 'The battle is over';
     case 'noCard': return 'That card is not in your hand';
+    case 'noEnergy': return 'Not enough energy: end your turn';
     case 'noTarget': return 'No enemy there to strike';
     case 'noItem': return 'You have none of that left';
     case 'fullHealth': return 'You are at full health';
@@ -105,8 +132,8 @@ export function enemyNames(enemies) {
 }
 
 /**
- * "Turn 2 · Health 18/24 · Block 3 · Deck 4 · Discard 2"; in a waystone's
- * hold (W09) "Hold the stone: turn 2 of 6 · 2 more to come · Health 18/24 · …".
+ * "Turn 2 · Energy 2/3 · Health 18/24 · Block 3 · Deck 4 · Discard 2"; in
+ * a waystone's hold (W09) it opens "Hold the stone: turn 2 of 6 · 2 more to come".
  */
 export function describeBattleStatus(battle) {
   const p = battle.player();
@@ -114,35 +141,55 @@ export function describeBattleStatus(battle) {
   const turn = hold
     ? `Hold the stone: turn ${Math.min(battle.turn(), hold.turns)} of ${hold.turns}${hold.waiting ? ` · ${hold.waiting} more to come` : ''}`
     : `Turn ${battle.turn()}`;
-  return `${turn} · Health ${p.health}/${p.maxHealth}${p.block ? ` · Block ${p.block}` : ''} · Deck ${battle.drawCount()} · Discard ${battle.discardCount()}`;
+  const yours = [p.block ? `Block ${p.block}` : '', p.dodge ? 'Dodging' : '', p.bleed ? `Bleed ${p.bleed}` : ''].filter(Boolean);
+  return [turn, `Energy ${p.energy}/${BATTLE_ENERGY + battle.rules().energy}`, `Health ${p.health}/${p.maxHealth}`, ...yours,
+    `Deck ${battle.drawCount()}`, `Discard ${battle.discardCount()}`].join(' · ');
 }
+
+/** The damage an attack intent shows: "4", or "2×3" for several hits. */
+const damageText = (d) => (d.hits > 1 ? `${d.each}×${d.hits}` : String(d.total));
 
 /** What an enemy's intent says: "will attack: 3 damage". */
 export function describeIntent(battle, e) {
-  switch (e.intent?.kind) {
-    case 'attack': return `will attack: ${battle.previewIntent(e.id)} damage`;
-    case 'charge': return `will charge: ${battle.previewIntent(e.id)} damage`;
-    case 'windUp': return 'is gathering itself: it charges next turn';
-    case 'defend': return `will guard (+${e.intent.block} defense)`;
+  const it = e.intent;
+  switch (it?.kind) {
+    case 'attack': {
+      const d = battle.previewIntent(e.id);
+      const verb = { charge: 'will charge', bite: 'will bite', mob: 'will mob you', blast: 'will loose its light', maul: 'will maul you' }[it.name] ?? 'will attack';
+      return `${verb}: ${d ? damageText(d) : '?'} damage${it.bleed ? `, and Bleed ${it.bleed} if it gets through` : ''}`;
+    }
+    case 'wait': return { windUp: 'is gathering itself: it charges next turn', channel: 'is drawing in light' }[it.name] ?? 'is waiting';
+    case 'guard': return `will guard (${it.block} block)`;
+    case 'ward': return `will ward every enemy (${it.block} block each)`;
+    case 'roar': return `will roar (+${it.rage} attack for the rest of the fight)`;
     default: return '';
   }
 }
 
+/** An enemy's statuses as short tags: `["Block 6", "Bleed 3"]`. */
+export function enemyTags(e) {
+  return [
+    e.block ? `Block ${e.block}` : '', e.bleed ? `Bleed ${e.bleed}` : '', e.exposed ? `Exposed ${e.exposed}` : '',
+    e.staggered ? `Staggered ${e.staggered}` : '', e.rage ? `Rage +${e.rage}` : '',
+  ].filter(Boolean);
+}
+
 /**
  * The living enemies as the scene lists and draws them, in line order:
- * `[{ id, type, name, health, maxHealth, intent, intentText, damage, label }]`
- * (`damage`: an attack's or charge's, with no block; null otherwise).
+ * `[{ id, type, name, health, maxHealth, intent, intentText, damage, tags, label }]`
+ * (`intent`: the step's kind; `damage`: an attack's, as text, with no block; null otherwise).
  */
 export function battleEnemies(battle) {
   const all = battle.enemies();
   const names = enemyNames(all);
   return all.filter((e) => e.health > 0).map((e) => {
     const intent = describeIntent(battle, e);
+    const d = battle.previewIntent(e.id);
+    const tags = enemyTags(e);
     return {
       id: e.id, type: e.type, name: names.get(e.id), health: e.health, maxHealth: e.maxHealth,
-      intent: e.intent?.kind ?? null, intentText: intent,
-      damage: battle.previewIntent(e.id),
-      label: `${names.get(e.id)} · ${e.health}/${e.maxHealth} · ${intent}`,
+      intent: e.intent?.kind ?? null, intentText: intent, damage: d ? damageText(d) : null, tags,
+      label: [`${names.get(e.id)} · ${e.health}/${e.maxHealth}`, ...tags, intent].join(' · '),
     };
   });
 }
@@ -150,7 +197,7 @@ export function battleEnemies(battle) {
 // ---------------------------------------------------------------- choosing
 
 /**
- * @typedef {{ kind: 'card', index: number } | { kind: 'strike' | 'use' | 'flee' }} BattleSource
+ * @typedef {{ kind: 'card', index: number } | { kind: 'strike' | 'use' | 'endTurn' | 'flee' }} BattleSource
  * @typedef {{ source: BattleSource, item?: string }} BattlePending
  */
 
@@ -178,11 +225,6 @@ export function resolveChoice(battle, pending) {
   return { stage: 'target', actions: c };
 }
 
-/** The attack bonus the source strikes with. */
-const bonusOf = (battle, source) => (source.kind === 'card' ? BATTLE_CARDS[battle.hand()[source.index]]?.attack?.bonus ?? 0 : BASIC_STRIKE.bonus);
-/** Does the source pierce (G11)? */
-const pierceOf = (battle, source) => source.kind === 'card' && !!BATTLE_CARDS[battle.hand()[source.index]]?.pierce;
-
 /**
  * The buttons for the current stage: `[{ key, text, label, pick }]`, where
  * `pick` is what choosing it adds (`{ item }` or `{ action }`).
@@ -198,15 +240,15 @@ export function choiceButtons(battle, pending) {
     });
   }
   if (r.stage === 'target') {
-    const bonus = bonusOf(battle, pending.source);
-    const pierce = pierceOf(battle, pending.source);
     return r.actions.map((act) => {
       const e = battle.enemies().find((x) => x.id === act.target);
-      const blow = battle.previewStrike(act.target, bonus, { pierce });
+      const blow = battle.previewOn(act, act.target);
+      const said = blow ? ` −${blow.damage}` : '';
+      const what = blow ? `${blow.damage} damage${blow.blocked ? ` (${blow.blocked} blocked)` : ''}` : 'no damage';
       return {
         key: `t${act.target}`,
-        text: `${names.get(e.id)} −${blow.damage}`,
-        label: `Strike the ${names.get(e.id)}: ${blow.damage} damage${blow.block ? ' (it is guarding)' : ''}, ${e.health}/${e.maxHealth}`,
+        text: `${names.get(e.id)}${said}`,
+        label: `${names.get(e.id)}: ${what}, ${e.health}/${e.maxHealth}`,
         pick: { action: act },
       };
     });
@@ -252,50 +294,51 @@ export function startChoice(battle, source) {
 /** What the scene asks for now. */
 export function describeHint(battle, pending) {
   if (!pending) {
-    return battle.rules?.().noFlee
-      ? 'Play a card or take an action; the enemies then do what they show. Your Weeping Stone won’t let you flee.'
-      : 'Play a card or take an action; the enemies then do what they show.';
+    const p = battle.player();
+    const left = p.energy > 0 ? `You have ${p.energy} energy: play cards, then end your turn.` : 'No energy left: end your turn.';
+    return `${left} The enemies then do what they show.${battle.rules?.().noFlee ? ' Your Weeping Stone won’t let you flee.' : ''}`;
   }
   switch (resolveChoice(battle, pending).stage) {
     case 'item': return 'Choose what to use';
-    case 'target': return 'Tap an enemy to strike (or a button below)';
+    case 'target': return 'Tap an enemy (or a button below)';
     default: return 'That cannot be done now';
   }
 }
 
 /**
- * The hand as buttons: `[{ index, card, name, about, label, enabled, armed, charges }]`.
- * A charged card (G11) shows its uses left: "Whirlwind · 2 uses" (`charges`; null for gear).
+ * The hand as buttons: `[{ index, card, name, about, cost, label, enabled, armed, charges, honed }]`.
+ * A charged card shows its uses left: "Whirlwind · 2 uses" (`charges`; null for the rest).
  */
 export function battleHandButtons(battle, pending) {
-  const cards = battle.handCards?.() ?? battle.hand().map((id) => ({ id, charges: null }));
-  return cards.map(({ id, charges }, index) => {
-    const c = BATTLE_CARDS[id];
-    const name = chargedName(id, charges);
+  const p = battle.player();
+  return battle.handCards().map((c, index) => {
+    const name = c.charges === null ? c.name : chargedName(c.id, c.charges);
     const enabled = candidatesFor(battle, { kind: 'card', index }).length > 0;
-    const held = !!c.fleeAnywhere && !!battle.rules?.().noFlee;
+    const held = !!battleCardDef(c.id).fleeAnywhere && !!battle.rules?.().noFlee;
+    const why = held ? 'your Weeping Stone won’t let you' : c.cost > p.energy ? 'not enough energy' : 'not now';
     return {
-      index, card: id, name, about: c.about, enabled, charges,
+      index, card: c.id, name, about: c.about, cost: c.cost, enabled, charges: c.charges, honed: c.honed,
       armed: pending?.source.kind === 'card' && pending.source.index === index,
-      label: `${name}: ${c.about}${enabled ? '' : ` (not now${held ? ': your Weeping Stone won’t let you' : ''})`}`,
+      label: `${name}, ${c.cost} energy: ${c.about}${enabled ? '' : ` (${why})`}`,
     };
   });
 }
 
 const BASICS = Object.freeze([
-  { kind: 'strike', text: 'Strike', about: 'A weak attack (−1).', not: 'no enemy to strike' },
-  { kind: 'use', text: 'Use item', about: 'Heal with a consumable from your pack.', not: 'nothing to use, or at full health' },
-  { kind: 'flee', text: 'Flee', about: 'Get away, after the enemies do what they show.', not: 'you can’t' },
+  { kind: 'strike', text: 'Strike', cost: BASIC_STRIKE.cost, about: 'A weak attack (−1), for 1 energy.', not: 'not enough energy' },
+  { kind: 'use', text: 'Use item', cost: USE_COST, about: 'Heal with a consumable from your pack, for 1 energy.', not: 'nothing to use, at full health, or no energy' },
+  { kind: 'endTurn', text: 'End turn', cost: 0, about: 'The enemies do what they show; then you draw a new hand.', not: '' },
+  { kind: 'flee', text: 'Flee', cost: 0, about: 'Get away, after the enemies do what they show.', not: 'you can’t' },
 ]);
 
-/** The basic actions as buttons: `[{ kind, text, label, enabled, armed }]`. */
+/** The basic actions as buttons: `[{ kind, text, cost, label, enabled, armed }]`. */
 export function battleBasicButtons(battle, pending) {
   const held = !!battle.rules?.().noFlee; // W04: a Weeping Stone
   return BASICS.map((b) => {
     const enabled = candidatesFor(battle, { kind: b.kind }).length > 0;
     const not = b.kind === 'flee' && held ? 'your Weeping Stone won’t let you' : b.not;
     return {
-      kind: b.kind, text: b.text, enabled, armed: pending?.source.kind === b.kind,
+      kind: b.kind, text: b.text, cost: b.cost, enabled, armed: pending?.source.kind === b.kind,
       label: `${b.text}: ${b.about}${enabled ? '' : ` (not now: ${not})`}`,
     };
   });

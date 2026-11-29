@@ -63,7 +63,7 @@ import { SHRINE_EVENTS } from './events/shrine.js';
 import { CAVE_EVENTS } from './events/cave.js';
 import { ANOMALY_EVENTS } from './events/anomaly.js';
 import { anomalyDef } from './anomalies.js';
-import { REWARD_POOL_IDS } from './rewards.js';
+import { PICK_POOL_IDS } from './rewards.js';
 import { relicDef } from './relics.js';
 import { leadDef } from './leads.js';
 import { loreDef } from './lore.js';
@@ -84,7 +84,7 @@ export const REQUIREMENT_KINDS = Object.freeze(['tool', 'items', 'relic', 'knowl
 
 /** What an outcome can do. */
 export const EFFECT_KINDS = Object.freeze([
-  'reward', 'items', 'heal', 'damage', 'wake', 'battle', 'card', 'blueprint',
+  'reward', 'items', 'heal', 'damage', 'wake', 'battle', 'card', 'blueprint', 'teach',
   'relic', 'lead', 'lore', 'study', 'reveal', 'spawn', 'chain',
 ]);
 
@@ -93,7 +93,7 @@ export const EFFECT_KINDS = Object.freeze([
  * the pool's tables for the site's tier (W04: data/rewards.js, drawn by
  * systems/rewards.js).
  */
-export const REWARD_POOLS = REWARD_POOL_IDS;
+export const REWARD_POOLS = PICK_POOL_IDS;
 
 /** Most options an event may offer. */
 export const MAX_OPTIONS = 4;
@@ -160,6 +160,8 @@ function effectProblems(effect, label, chains) {
       return isChargedCard(v) ? [] : [`${label}: unknown charged card ${v}`];
     case 'blueprint':
       return v === true ? [] : [`${label}: blueprint must be true`];
+    case 'teach':
+      return v === true ? [] : [`${label}: teach must be true`];
     case 'spawn':
       return Object.hasOwn(ENEMY_TYPES, v) ? [] : [`${label}: spawn has unknown enemy ${v}`];
     case 'chain':

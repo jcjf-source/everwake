@@ -136,4 +136,37 @@ export const SHRINE_EVENTS = Object.freeze([
       },
     ],
   },
+  {
+    // The run deck: a shrine hones a card, or teaches a technique for good.
+    id: 'shrineWardensForms',
+    title: 'The wardens’ forms',
+    sites: ['shrine'],
+    tiers: ['inner', 'mid', 'deep'],
+    hint: 'A pale stone ringed with small carved figures.',
+    text: 'Round the foot of the stone runs a frieze of small figures, each in a different stance: a guard, a cut, a turn of the wrist. The wardens kept more than the land asleep.',
+    options: [
+      { label: 'Work through the forms', outcomes: [{ weight: 1, text: 'You follow the figures round the stone, slowly, until one of the movements is yours.', effects: [{ reward: 'hone' }] }] },
+      {
+        label: 'Study the last figure, the one half worn away',
+        risk: 'It will take a while, and the land will notice.',
+        outcomes: [{ weight: 1, text: 'It takes the better part of an hour to see what the hands are doing. You won’t forget it.', effects: [{ wake: 3 }, { teach: true }] }],
+      },
+      { label: 'Read the rings cut above them', outcomes: [{ weight: 1, text: 'Above the figures, the land around, ring on ring.', effects: [{ reveal: 7 }] }] },
+      leave(),
+    ],
+  },
+  {
+    id: 'shrineBareStone',
+    title: 'The bare stone',
+    sites: ['shrine'],
+    tiers: ['inner', 'mid', 'deep'],
+    hint: 'A plain grey stone, with nothing carved on it.',
+    text: 'A stone with nothing on it at all: no carving, no moss, no offerings. Standing in front of it, you find you are thinking very clearly.',
+    options: [
+      { label: 'Let go of what you don’t need', outcomes: [{ weight: 1, text: 'Some of what you carry in your hands you have never once been glad of.', effects: [{ reward: 'cut' }] }] },
+      { label: 'Stand a while', outcomes: [{ weight: 1, text: 'The quiet goes a little way out from the stone, and you with it.', effects: [{ heal: 3 }, { wake: -2 }] }] },
+      { label: 'Climb it and look out', outcomes: [{ weight: 1, text: 'From the top of it you can see a long way.', effects: [{ reveal: 6 }] }] },
+      leave(),
+    ],
+  },
 ]);

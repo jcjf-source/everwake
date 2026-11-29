@@ -27,8 +27,18 @@
 import { freezeLootTable, validateLootTable } from './items.js';
 import { TIERS } from './expeditionTuning.js';
 
-/** The pools a `reward` effect may name (data/events.js checks it). */
+/** The loot pools a `reward` effect may name (data/events.js checks it). */
 export const REWARD_POOL_IDS = Object.freeze(['satchel', 'cache', 'reliquary', 'materials']);
+
+/**
+ * The deck picks a `reward` effect may name as well (systems/deck.js draws
+ * them from the run deck and the techniques known, not from a table):
+ * a technique to add, a card to hone, a card to cut.
+ */
+export const DECK_POOL_IDS = Object.freeze(['technique', 'hone', 'cut']);
+
+/** Every pick a `reward` effect may name. */
+export const PICK_POOL_IDS = Object.freeze([...REWARD_POOL_IDS, ...DECK_POOL_IDS]);
 
 /** The tiers a pool has tables for. */
 export const REWARD_TIERS = Object.freeze(TIERS.map((t) => t.id));

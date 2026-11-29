@@ -57,7 +57,7 @@ export const HOLD = Object.freeze({
   innerFrom: 8,
   spacing: 10,
   /** The enemies a wave is drawn from, by the waystone's distance tier. */
-  foes: Object.freeze({ inner: Object.freeze(['wolf', 'boar']), mid: Object.freeze(['wolf', 'boar', 'skeleton']), deep: Object.freeze(['skeleton', 'wolf']) }),
+  foes: Object.freeze({ inner: Object.freeze(['wolf', 'boar', 'adder', 'crows']), mid: Object.freeze(['wolf', 'boar', 'skeleton', 'crows', 'bear']), deep: Object.freeze(['skeleton', 'wolf', 'husk', 'bear']) }),
 });
 
 /**
@@ -115,8 +115,8 @@ export const BAND_EFFECTS = Object.freeze({
  */
 export const TIERS = Object.freeze([
   Object.freeze({ id: 'inner', name: 'Inner Wilds', from: 0, health: 0, damage: 0 }),
-  Object.freeze({ id: 'mid', name: 'Mid Wilds', from: 25, health: 2, damage: 1 }),
-  Object.freeze({ id: 'deep', name: 'Deep Frontier', from: 55, health: 4, damage: 2 }),
+  Object.freeze({ id: 'mid', name: 'Mid Wilds', from: 25, health: 6, damage: 1 }),
+  Object.freeze({ id: 'deep', name: 'Deep Frontier', from: 55, health: 12, damage: 2 }),
 ]);
 
 /**

@@ -5,6 +5,22 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Combat rework: energy, statuses, new enemies and a deck that grows
+- **Energy and a hand of 5.** Each turn you have 3 energy and draw 5 cards. Play as many as you can pay for, then press End turn; the enemies act only then. Strike and Use item cost 1 energy.
+- **Block is a pool.** Block soaks up damage point for point until your next turn, and stacks. Armor still takes 1 or 2 off every blow, so it matters most against many small hits.
+- **Statuses:** Bleed (damage at the start of the bearer's turn, 1 less each turn), Exposed (blows on it deal 2 more), Staggered (its blows deal 2 less). Enemies can make you bleed.
+- **Keywords:** Exhaust (gone for the fight once played) and Retain (stays in hand at the end of the turn).
+- **Five new enemies,** each with a pattern of its own: the adder (a bleeding bite), the crow flock (three hits a turn), the bear (roars and grows stronger), the wisp (two turns of warning, then a very heavy blast) and the warden husk (wards every enemy with block; guards ruins in the Mid Wilds and beyond). Bears and wisps keep to the Mid Wilds and beyond.
+- **Patterns for the old ones:** a wolf attacks twice then circles; in a pack each enemy starts a step further along its pattern. The Hound mauls every third turn, which makes you bleed.
+- **Techniques:** 14 new cards that are not gear. After every fight won you may take one of three into your deck for the rest of the expedition. Six are known from the start; the other eight are learned for good at certain shrines and camps, and can turn up from then on.
+- **Honing and cutting:** new scenes at shrines, camps and caves let you hone a card (every copy becomes its better form, shown as "Slash+") or cut one out of your deck (never below 6 cards). The Pack dialog lists your deck.
+- **The run deck ends with the expedition,** whether you return or fall. What you keep is the wider pool of techniques.
+- **Six new relics** that shape a deck: Twin Fang, Coal Heart, Red Thread, Standing Stone, Crow Feather and Whetted Shard, each with its catch.
+- **Numbers:** enemies have about twice the health they had and hit harder, since you now play about three cards a turn. The starting kit gives 10 cards (Slash ×4, Lunge, Brace ×4, Sidestep). Charged cards cost 0–1 energy and were strengthened to match.
+- **Balance, roughly tuned:** in a short simulation (4 seeds × 4 expeditions) the cautious player lost 6% of expeditions, the greedy 19% and the rusher 50%. A lone enemy costs 1–6 health with the starting deck; a pair costs 7–16. W14 still owns the fine tuning.
+- Not done: choosing a starting loadout at the sanctuary.
+- Old saves are refused (save format 21, battle save version 7; the enemy layout changed).
+
 ### Combat is just combat: no arena
 - **A battle has no positions any more.** No hex arena, no stepping, no reach, no cover and no edge to flee from: it is you against a line of enemies. Every card can strike any enemy, and every enemy that means to strike you does.
 - **Intents carry the fight.** Each enemy shows what it will do next, with the damage. A wolf attacks every turn. A boar gathers itself (nothing), charges (attack +2), then attacks, and round again. A skeleton guards and attacks in turn. A hurt wolf sometimes guards.

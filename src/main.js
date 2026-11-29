@@ -896,7 +896,9 @@ async function boot() {
     const told = lastEvents.find((e) => e.type === 'rewardPicked');
     const lines = eventText.pickedLines(told);
     if (lastEvents.some((e) => e.type === 'defeated')) lines.push('You fall, and wake at the sanctuary.');
-    const text = told.picked ? 'You pack it away.' : 'You leave it all where it lies.';
+    const deckPick = ['technique', 'hone', 'cut'].includes(told.pool);
+    const text = deckPick ? (told.picked ? 'You go over it once more, and walk on.' : 'You leave your deck as it is.')
+      : told.picked ? 'You pack it away.' : 'You leave it all where it lies.';
     const view = eventText.outcomeView({ text, effects: [], chain: sceneEvent(game) ? game.scene.id : null }, lines, { fight: !!game.battle, pick: !!scenePick(game) });
     return { view };
   }
@@ -1328,6 +1330,8 @@ async function boot() {
       message: document.getElementById('pack-message'),
       pouch: document.getElementById('pack-pouch'),
       pouchHeading: document.getElementById('pack-pouch-heading'),
+      deck: document.getElementById('pack-deck'),
+      deckHeading: document.getElementById('pack-deck-heading'),
       relics: document.getElementById('pack-relics'),
       relicsHeading: document.getElementById('pack-relics-heading'),
     },

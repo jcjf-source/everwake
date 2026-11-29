@@ -39,7 +39,7 @@ const The = (type) => `The ${lower(ENEMY_TYPES[type].name)}`;
 export function describeEnemyEvent(e) {
   switch (e.type) {
     case 'enemyDetected':
-      return `A ${lower(ENEMY_TYPES[e.enemy].name)} has noticed you · ${bearing(e.from, e.at)}`;
+      return `${/^[aeiou]/i.test(ENEMY_TYPES[e.enemy].name) ? 'An' : 'A'} ${lower(ENEMY_TYPES[e.enemy].name)} has noticed you · ${bearing(e.from, e.at)}`;
     case 'enemyEngaged':
       return e.charge ? `${The(e.enemy)} charges you` : `${The(e.enemy)} attacks`;
     case 'enemyDisengaged':

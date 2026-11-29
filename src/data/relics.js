@@ -18,6 +18,30 @@
 export const RELIC_SLOTS = 2;
 
 /**
+ * The rules a battle is fought under (systems/battle.js), with what each is
+ * when no relic sets it. Every one is a relic rule of the same name
+ * (systems/battleFlow.js battleRulesOf reads them from the relics slotted):
+ *  - `noFlee`: neither Flee nor a fleeing card can be played;
+ *  - `thorns: n`: an enemy that strikes you takes n damage;
+ *  - `halfHeal: [itemId]`: those items heal half (rounded up);
+ *  - `energy: n`: n more energy each turn; `slowStart: n`: n less on the
+ *    first turn of a fight;
+ *  - `draw: n`: n more cards each turn; `drawLess: n`: n fewer;
+ *  - `twinStrike`: the first card that strikes each turn strikes twice;
+ *  - `keepBlock`: block isn't lost at the start of your turn;
+ *  - `enemyDamage: n`: every enemy blow deals n more;
+ *  - `bleedPlus: n`: Bleed you apply is n higher; `startBleed: n`: you
+ *    start each fight with Bleed n;
+ *  - `exposePlus: n`: blows on an Exposed enemy deal n more still;
+ *    `blockLess: n`: your block cards give n less (at least 1).
+ */
+export const BATTLE_RULE_DEFAULTS = Object.freeze({
+  noFlee: false, thorns: 0, halfHeal: Object.freeze([]),
+  energy: 0, slowStart: 0, draw: 0, drawLess: 0, twinStrike: false, keepBlock: false,
+  enemyDamage: 0, bleedPlus: 0, startBleed: 0, exposePlus: 0, blockLess: 0,
+});
+
+/**
  * What a relic's rules may say, and where each applies:
  *  - `pickExtra: n`: each reward pick shows n more choices (systems/rewards.js);
  *  - `firstBattleExtraEnemy: true`: the first battle of each expedition
@@ -46,10 +70,11 @@ export const RELIC_SLOTS = 2;
 export const RELIC_RULES = Object.freeze([
   'pickExtra', 'firstBattleExtraEnemy', 'healAfterBattle', 'noFlee', 'thorns', 'halfHeal', 'extraCharge', 'hurtAfterBattle',
   'maxHealth', 'startWake', 'siteNoWake', 'houndAt', 'showAnomalies', 'wakePerLeg',
+  ...Object.keys(BATTLE_RULE_DEFAULTS).filter((k) => !['noFlee', 'thorns', 'halfHeal'].includes(k)), 'battleWake',
 ]);
 
 /** The rules that are flags (true when set); the rest are numbers, except `halfHeal`. */
-export const RELIC_FLAGS = Object.freeze(['firstBattleExtraEnemy', 'noFlee', 'siteNoWake', 'showAnomalies']);
+export const RELIC_FLAGS = Object.freeze(['firstBattleExtraEnemy', 'noFlee', 'siteNoWake', 'showAnomalies', 'twinStrike', 'keepBlock']);
 
 const defs = [
   {
@@ -117,6 +142,62 @@ const defs = [
     catch: 'Every leg of travel adds 1 Wake.',
     rules: { showAnomalies: true, wakePerLeg: 1 },
     catchRules: ['wakePerLeg'],
+  },
+  // The combat rework: relics that shape a deck. Their catches show when a fight starts with them slotted
+  // (the Crow Feather's when it ends).
+  {
+    id: 'twinFang',
+    name: 'Twin Fang',
+    about: 'Two teeth grown from one root. They never quite stop clicking.',
+    upside: 'The first card that strikes each turn strikes twice.',
+    catch: 'You draw 1 fewer card each turn.',
+    rules: { twinStrike: true, drawLess: 1 },
+    catchRules: ['drawLess'],
+  },
+  {
+    id: 'coalHeart',
+    name: 'Coal Heart',
+    about: 'A lump of something black that beats, slowly, when you run.',
+    upside: '1 more energy each turn.',
+    catch: 'Every enemy blow deals 1 more damage.',
+    rules: { energy: 1, enemyDamage: 1 },
+    catchRules: ['enemyDamage'],
+  },
+  {
+    id: 'redThread',
+    name: 'Red Thread',
+    about: 'A thread that is always wet, and stains whatever it is wound round.',
+    upside: 'Bleed you cause is 2 higher.',
+    catch: 'You start each fight with Bleed 3.',
+    rules: { bleedPlus: 2, startBleed: 3 },
+    catchRules: ['startBleed'],
+  },
+  {
+    id: 'standingStone',
+    name: 'Standing Stone',
+    about: 'A finger of grey stone that is very hard to knock over.',
+    upside: 'Your block isn’t lost between turns.',
+    catch: '1 less energy on the first turn of each fight.',
+    rules: { keepBlock: true, slowStart: 1 },
+    catchRules: ['slowStart'],
+  },
+  {
+    id: 'crowFeather',
+    name: 'Crow Feather',
+    about: 'Black, glossy, and never where you left it.',
+    upside: 'You draw 1 more card each turn.',
+    catch: 'Each fight adds 2 more Wake.',
+    rules: { draw: 1, battleWake: 2 },
+    catchRules: ['battleWake'],
+  },
+  {
+    id: 'whettedShard',
+    name: 'Whetted Shard',
+    about: 'A sliver of something that was never a blade, and cuts anyway.',
+    upside: 'Blows on an Exposed enemy deal 2 more damage.',
+    catch: 'Your block cards give 1 less block.',
+    rules: { exposePlus: 2, blockLess: 1 },
+    catchRules: ['blockLess'],
   },
 ];
 

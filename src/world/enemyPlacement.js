@@ -9,7 +9,10 @@
  *    hexes; a cell may hold one, at the best of a few sampled hexes in its
  *    interior, as the archetype whose habitat suits that terrain best
  *    (wolves in woods and hills, boars in grassland and forest);
- *  - ruin guards: a skeleton beside most ruins (POIs, poiPlacement.js).
+ *  - ruin guards: a skeleton beside most ruins (POIs, poiPlacement.js), or,
+ *    far enough out, a type whose `guards` names ruins (a warden husk) for
+ *    its share of them.
+ * A type with `from` roams only that far from the sanctuary or farther.
  * Spawns sit on walkable dry land, never on a POI, and at least CLEARANCE
  * hexes from the sanctuary, so nothing notices you at the start. Sampling
  * only a cell's interior keeps beasts from neighbouring cells apart, and a
@@ -21,7 +24,7 @@ import { pickWeighted, lootItems, lootCard } from '../data/items.js';
 import { hexDistance, hexNeighbor } from './hex.js';
 
 /** Bump when placement output changes (a golden test guards it). */
-export const ENEMY_LAYOUT_VERSION = 1;
+export const ENEMY_LAYOUT_VERSION = 2; // 2: adders, crows, bears, wisps and warden husks
 
 /** Cell size in hexes (axial). */
 export const CELL = 8;
@@ -37,6 +40,18 @@ const MIN_SCORE = 0.2;
 const SALT = 0x3e1d07c5;
 
 const isWater = (t) => t === 'deepWater' || t === 'shallowWater';
+
+/** The types that stand guard at sites in place of the usual guard (data/enemies.js `guards`). */
+const SPECIAL_GUARDS = ENEMY_TYPE_IDS.filter((id) => ENEMY_TYPES[id].guards);
+
+/** Who guards the ruin `p`, `far` hexes from the sanctuary: a skeleton, or a special guard for its share. */
+function guardFor(s, p, far) {
+  for (const id of SPECIAL_GUARDS) {
+    const g = ENEMY_TYPES[id].guards;
+    if (g.site === p.type && far >= g.from && toUnit(hashInts(s, p.q, p.r, 3)) < g.share) return id;
+  }
+  return 'skeleton';
+}
 
 /**
  * Enemy spawns for a bounded map.
@@ -65,7 +80,7 @@ export function placeEnemies(seedNumber, ctx) {
     const start = hashInts(s, p.q, p.r, 2) % 6;
     for (let i = 0; i < 6; i++) {
       const h = hexNeighbor(p, (start + i) % 6);
-      if (allowed(h)) { guards.push({ type: 'skeleton', q: h.q, r: h.r }); break; }
+      if (allowed(h)) { guards.push({ type: guardFor(s, p, hexDistance(p, ctx.sanctuary)), q: h.q, r: h.r }); break; }
     }
   }
 
@@ -82,9 +97,10 @@ export function placeEnemies(seedNumber, ctx) {
         const h = { q: cq * CELL + 1 + (hq % (CELL - 2)), r: cr * CELL + 1 + ((hq >>> 12) % (CELL - 2)) };
         if (!allowed(h)) continue;
         const terrain = ctx.tileAt(h).terrain;
+        const far = hexDistance(h, ctx.sanctuary);
         ENEMY_TYPE_IDS.forEach((id, ti) => {
           const suit = ENEMY_TYPES[id].habitat[terrain] ?? 0;
-          if (suit <= 0) return;
+          if (suit <= 0 || far < (ENEMY_TYPES[id].from ?? 0)) return;
           const score = suit * (0.6 + 0.8 * toUnit(hashInts(s, h.q, h.r, 20 + ti)));
           if (!best || score > best.score) best = { type: id, q: h.q, r: h.r, score };
         });

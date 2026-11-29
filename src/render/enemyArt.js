@@ -1,6 +1,8 @@
 /**
  * Procedural art for enemies: one silhouette per archetype (a lean grey
- * wolf, a heavy brown boar with pale tusks, a bone-white skeleton), a health
+ * wolf, a heavy brown boar with pale tusks, a bone-white skeleton, a coiled
+ * adder, a flock of crows, a bear, a glowing wisp, a warden husk behind its
+ * shield), a health
  * bar above it, and an intent ring around its hex:
  *  - amber: hunting you (approach), red: about to strike (attack / charge),
  *    dashed grey: heading back; blue: guarding (battle scenes, G08); none
@@ -23,6 +25,11 @@ export const ENEMY_COLOURS = Object.freeze({
   boar: 'rgb(116,82,58)',
   skeleton: 'rgb(222,214,192)',
   hound: 'rgb(58,44,48)', // W10
+  adder: 'rgb(122,138,84)',
+  crows: 'rgb(42,44,54)',
+  bear: 'rgb(84,62,48)',
+  wisp: 'rgb(214,226,196)',
+  husk: 'rgb(118,128,124)',
 });
 
 const INTENT_RING = Object.freeze({
@@ -50,6 +57,11 @@ export function drawEnemies(ctx, view, enemies) {
     else if (e.type === 'wolf') drawWolf(ctx, c, s);
     else if (e.type === 'hound') drawHound(ctx, c, s);
     else if (e.type === 'boar') drawBoar(ctx, c, s);
+    else if (e.type === 'adder') drawAdder(ctx, c, s);
+    else if (e.type === 'crows') drawCrows(ctx, c, s);
+    else if (e.type === 'bear') drawBear(ctx, c, s);
+    else if (e.type === 'wisp') drawWisp(ctx, c, s);
+    else if (e.type === 'husk') drawHusk(ctx, c, s);
     else drawSkeleton(ctx, c, s);
     if (s >= 10) drawHealthBar(ctx, c, s, e.health / e.maxHealth);
   }
@@ -76,12 +88,12 @@ function drawIntentRing(ctx, c, s, intent) {
 function drawToken(ctx, c, s, type) {
   const r = Math.max(2.5, s * 0.38);
   ctx.beginPath();
-  if (type === 'wolf') { // wedge
+  if (type === 'wolf' || type === 'hound' || type === 'adder' || type === 'crows') { // wedge
     ctx.moveTo(c.x, c.y - r);
     ctx.lineTo(c.x + r, c.y + r * 0.8);
     ctx.lineTo(c.x - r, c.y + r * 0.8);
     ctx.closePath();
-  } else if (type === 'boar') { // block
+  } else if (type === 'boar' || type === 'bear') { // block
     ctx.rect(c.x - r, c.y - r * 0.75, r * 2, r * 1.5);
   } else { // diamond
     ctx.moveTo(c.x, c.y - r);
@@ -249,6 +261,149 @@ function drawSkeleton(ctx, c, s) {
   ctx.arc(c.x + u * 0.08, c.y - u * 0.58, u * 0.06, 0, Math.PI * 2);
   ctx.fillStyle = 'rgb(30,22,20)';
   ctx.fill();
+}
+
+/** A coiled adder: two loops of body and a raised head facing left. */
+function drawAdder(ctx, c, s) {
+  const u = s * 0.5;
+  const base = c.y + u * 0.5;
+  shadow(ctx, c.x, base, u * 0.6);
+  const body = () => {
+    ctx.beginPath();
+    ctx.ellipse(c.x + u * 0.08, c.y + u * 0.3, u * 0.5, u * 0.2, 0, 0, Math.PI * 2);
+    ctx.moveTo(c.x + u * 0.36, c.y + u * 0.12);
+    ctx.ellipse(c.x + u * 0.04, c.y + u * 0.12, u * 0.32, u * 0.14, 0, 0, Math.PI * 2);
+    ctx.moveTo(c.x - u * 0.2, c.y + u * 0.08);
+    ctx.quadraticCurveTo(c.x - u * 0.06, c.y - u * 0.4, c.x - u * 0.42, c.y - u * 0.44);
+  };
+  ctx.lineCap = 'round';
+  body();
+  ctx.lineWidth = Math.max(3, s * 0.15);
+  ctx.strokeStyle = OUTLINE;
+  ctx.stroke();
+  body();
+  ctx.lineWidth = Math.max(1.6, s * 0.09);
+  ctx.strokeStyle = ENEMY_COLOURS.adder;
+  ctx.stroke();
+  // Head.
+  ctx.beginPath();
+  ctx.ellipse(c.x - u * 0.5, c.y - u * 0.44, u * 0.16, u * 0.1, -0.2, 0, Math.PI * 2);
+  finish(ctx, s, ENEMY_COLOURS.adder);
+  ctx.beginPath();
+  ctx.arc(c.x - u * 0.54, c.y - u * 0.47, Math.max(0.7, u * 0.04), 0, Math.PI * 2);
+  ctx.fillStyle = 'rgb(236,206,120)';
+  ctx.fill();
+}
+
+/** One crow in flight at (x, y): a body and two swept wings. */
+function crow(ctx, x, y, w) {
+  ctx.moveTo(x - w, y - w * 0.3);
+  ctx.quadraticCurveTo(x - w * 0.4, y - w * 0.55, x, y);
+  ctx.quadraticCurveTo(x + w * 0.4, y - w * 0.55, x + w, y - w * 0.3);
+  ctx.quadraticCurveTo(x + w * 0.4, y - w * 0.1, x, y + w * 0.32);
+  ctx.quadraticCurveTo(x - w * 0.4, y - w * 0.1, x - w, y - w * 0.3);
+  ctx.closePath();
+}
+
+/** A flock of crows: four dark birds wheeling over the hex. */
+function drawCrows(ctx, c, s) {
+  const u = s * 0.5;
+  shadow(ctx, c.x, c.y + u * 0.55, u * 0.6);
+  ctx.beginPath();
+  crow(ctx, c.x - u * 0.34, c.y - u * 0.26, u * 0.3);
+  crow(ctx, c.x + u * 0.3, c.y - u * 0.4, u * 0.26);
+  crow(ctx, c.x + u * 0.1, c.y + u * 0.08, u * 0.34);
+  crow(ctx, c.x - u * 0.4, c.y + u * 0.28, u * 0.22);
+  finish(ctx, s, ENEMY_COLOURS.crows);
+}
+
+/** A bear on all fours facing left: a high shoulder, a heavy head held low, round ears. */
+function drawBear(ctx, c, s) {
+  const u = s * 0.56;
+  const base = c.y + u * 0.52;
+  shadow(ctx, c.x, base, u * 0.85);
+  ctx.beginPath();
+  ctx.moveTo(c.x - u * 0.9, c.y + u * 0.02); // nose
+  ctx.lineTo(c.x - u * 0.78, c.y - u * 0.2);
+  ctx.quadraticCurveTo(c.x - u * 0.6, c.y - u * 0.42, c.x - u * 0.44, c.y - u * 0.36); // brow
+  ctx.quadraticCurveTo(c.x - u * 0.2, c.y - u * 0.78, c.x + u * 0.14, c.y - u * 0.6); // shoulder
+  ctx.quadraticCurveTo(c.x + u * 0.8, c.y - u * 0.5, c.x + u * 0.84, c.y + u * 0.04); // rump
+  ctx.lineTo(c.x + u * 0.74, base);
+  ctx.lineTo(c.x + u * 0.46, base);
+  ctx.lineTo(c.x + u * 0.42, c.y + u * 0.26);
+  ctx.lineTo(c.x - u * 0.22, c.y + u * 0.26);
+  ctx.lineTo(c.x - u * 0.26, base);
+  ctx.lineTo(c.x - u * 0.56, base);
+  ctx.lineTo(c.x - u * 0.58, c.y + u * 0.2);
+  ctx.closePath();
+  finish(ctx, s, ENEMY_COLOURS.bear);
+  // Ear and eye.
+  ctx.beginPath();
+  ctx.arc(c.x - u * 0.46, c.y - u * 0.4, u * 0.1, 0, Math.PI * 2);
+  finish(ctx, s, ENEMY_COLOURS.bear);
+  ctx.beginPath();
+  ctx.arc(c.x - u * 0.66, c.y - u * 0.16, Math.max(0.8, u * 0.045), 0, Math.PI * 2);
+  ctx.fillStyle = 'rgb(20,16,14)';
+  ctx.fill();
+}
+
+/** A wisp: a pale core in a soft glow, with a thin tail curling down. */
+function drawWisp(ctx, c, s) {
+  const u = s * 0.5;
+  const y = c.y - u * 0.12;
+  const glow = ctx.createRadialGradient(c.x, y, 0, c.x, y, u * 0.8);
+  glow.addColorStop(0, 'rgba(226,240,206,0.7)');
+  glow.addColorStop(1, 'rgba(226,240,206,0)');
+  ctx.beginPath();
+  ctx.arc(c.x, y, u * 0.8, 0, Math.PI * 2);
+  ctx.fillStyle = glow;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(c.x - u * 0.2, y + u * 0.1);
+  ctx.quadraticCurveTo(c.x - u * 0.1, y + u * 0.5, c.x + u * 0.12, y + u * 0.72);
+  ctx.quadraticCurveTo(c.x + u * 0.06, y + u * 0.4, c.x + u * 0.2, y + u * 0.1);
+  ctx.closePath();
+  finish(ctx, s, ENEMY_COLOURS.wisp);
+  ctx.beginPath();
+  ctx.arc(c.x, y, u * 0.26, 0, Math.PI * 2);
+  finish(ctx, s, 'rgb(244,250,232)');
+}
+
+/** A warden husk: a hunched figure in a hooded mail coat, behind a tall shield. */
+function drawHusk(ctx, c, s) {
+  const u = s * 0.5;
+  const base = c.y + u * 0.62;
+  shadow(ctx, c.x, base, u * 0.6);
+  // The coat.
+  ctx.beginPath();
+  ctx.moveTo(c.x - u * 0.1, c.y - u * 0.7);
+  ctx.quadraticCurveTo(c.x + u * 0.34, c.y - u * 0.66, c.x + u * 0.36, c.y - u * 0.2);
+  ctx.lineTo(c.x + u * 0.46, base);
+  ctx.lineTo(c.x - u * 0.3, base);
+  ctx.lineTo(c.x - u * 0.34, c.y - u * 0.3);
+  ctx.quadraticCurveTo(c.x - u * 0.36, c.y - u * 0.62, c.x - u * 0.1, c.y - u * 0.7);
+  ctx.closePath();
+  finish(ctx, s, ENEMY_COLOURS.husk);
+  // The dark of the hood.
+  ctx.beginPath();
+  ctx.ellipse(c.x - u * 0.06, c.y - u * 0.4, u * 0.16, u * 0.18, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgb(22,26,26)';
+  ctx.fill();
+  // The shield, held to the left.
+  ctx.beginPath();
+  ctx.moveTo(c.x - u * 0.62, c.y - u * 0.24);
+  ctx.lineTo(c.x - u * 0.14, c.y - u * 0.24);
+  ctx.lineTo(c.x - u * 0.14, c.y + u * 0.2);
+  ctx.quadraticCurveTo(c.x - u * 0.2, c.y + u * 0.5, c.x - u * 0.38, c.y + u * 0.6);
+  ctx.quadraticCurveTo(c.x - u * 0.56, c.y + u * 0.5, c.x - u * 0.62, c.y + u * 0.2);
+  ctx.closePath();
+  finish(ctx, s, 'rgb(86,98,104)');
+  ctx.beginPath();
+  ctx.moveTo(c.x - u * 0.38, c.y - u * 0.16);
+  ctx.lineTo(c.x - u * 0.38, c.y + u * 0.46);
+  ctx.lineWidth = Math.max(0.8, s * 0.03);
+  ctx.strokeStyle = 'rgb(168,150,96)';
+  ctx.stroke();
 }
 
 /** A slim bar above the figure: dark track, muted red fill. */

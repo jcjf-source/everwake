@@ -128,4 +128,36 @@ export const CAMP_EVENTS = Object.freeze([
       },
     ],
   },
+  {
+    // The run deck: a camp is where you practise, or put a habit down.
+    id: 'campPracticePost',
+    title: 'The practice post',
+    sites: ['camp'],
+    tiers: ['inner', 'mid', 'deep'],
+    hint: 'A camp with a post driven into the ground.',
+    text: 'Someone drove a post into the ground here and hacked at it every morning: it is cut to ribbons at shoulder height. The camp around it is long cold.',
+    options: [
+      { label: 'Drill against the post', outcomes: [{ weight: 1, text: 'An hour of the same movement, until it stops being something you think about.', effects: [{ reward: 'hone' }] }] },
+      { label: 'Sit, and go over how you fight', outcomes: [{ weight: 1, text: 'There are things you do in a fight only because you always have.', effects: [{ reward: 'cut' }] }] },
+      { label: 'Search the camp instead', outcomes: [{ weight: 1, text: 'Whoever trained here left in a hurry.', effects: [{ reward: 'satchel' }] }] },
+      leave(),
+    ],
+  },
+  {
+    id: 'campDrillBook',
+    title: 'The company drill book',
+    sites: ['camp'],
+    tiers: ['mid', 'deep'],
+    hint: 'A camp with a book left open on a crate.',
+    text: 'On a crate, under a stone to keep the pages down, a book of drawings: the Corran Company’s drill, every guard and cut numbered and named.',
+    options: [
+      {
+        label: 'Read it through by the fire',
+        risk: 'A fire, and an hour of it.',
+        outcomes: [{ weight: 1, text: 'By the time the fire is low you know one of them well enough to keep.', effects: [{ wake: 4 }, { teach: true }] }],
+      },
+      { label: 'Take one page to heart', outcomes: [{ weight: 1, text: 'One drawing, studied until you can see it with your eyes shut.', effects: [{ reward: 'technique' }] }] },
+      leave(),
+    ],
+  },
 ]);

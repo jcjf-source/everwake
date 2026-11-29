@@ -25,7 +25,8 @@ import * as BT from '../src/ui/battleText.js';
 import { describeEvent, describeEvents } from '../src/ui/clockText.js';
 import { describeBattles, reportRows } from '../src/ui/expeditionText.js';
 import { asciiGame } from './helpers/asciiMap.js';
-import { battleAct, fleeBattle, loseBattle, winBattle } from './helpers/battle.js';
+import { battleAct, fleeBattle, loseBattle, winBattle, skipSpoils } from './helpers/battle.js';
+import { scenePick } from '../src/systems/sites.js';
 
 // An open field with a wood (f) and a pond (~). S (the sanctuary) is at the west end.
 const FIELD = [
@@ -95,7 +96,8 @@ test('an enemy that reaches you starts a battle where you stand, and travel stop
   assert.deepEqual(b.enemies().map((e) => [e.id, e.home]), [[skeleton.id, skeleton.home]]);
   assert.equal(b.player().position, undefined, 'a battle has no positions');
   assert.equal(b.player().health, game.player.health);
-  assert.equal(b.hand().length, 3);
+  assert.equal(b.hand().length, 5);
+  assert.equal(b.player().energy, 3);
   const last = game.log.at(-1);
   assert.equal(last.type, 'battleStarted');
   assert.deepEqual(last.enemies, ['skeleton']);
@@ -244,7 +246,7 @@ test('a win: the fallen are removed with their loot, you are back where it start
   const b = foe(game, 'wolf', hex(5, 3));
   wait(turns, game);
   const had = { ...game.player.inventory.items };
-  const r = winBattle(turns, game);
+  const r = winBattle(turns, game, { spoils: 'leave' });
   assert.equal(game.battle, null);
   const end = r.events.find((e) => e.type === 'battleEnded');
   assert.equal(end.outcome, 'won');
@@ -261,6 +263,16 @@ test('a win: the fallen are removed with their loot, you are back where it start
   assert.deepEqual([t.battlesWon, t.battlesFled, t.defeated.wolf], [1, 0, 2]);
   assert.ok(describeEvents(r.events).endsWith(`Battle won · you take ${'food' in loot ? `${loot.food} food` : ''} · +2 Wake from the fight`), describeEvents(r.events));
   assert.equal(game.expedition.wake, 2, 'W06: a battle won raises the Wake by 2');
+  // The spoils: a technique to take, or none; nothing else can be done until it is answered.
+  assert.equal(r.events.at(-1).type, 'spoilsOffered');
+  const pick = scenePick(game);
+  assert.deepEqual([pick.pool, pick.choices.length, pick.choices.every((c) => typeof c.technique === 'string')], ['technique', 3, true]);
+  assert.equal(turns.perform(game, { type: 'wait' }).reason, 'inScene');
+  const took = turns.perform(game, { type: 'eventPick', choice: 0 });
+  assert.ok(took.ok, took.reason);
+  assert.deepEqual(game.player.deck.techniques, [pick.choices[0].technique], 'it joins the run deck');
+  assert.equal(game.scene, null);
+  assert.equal(skipSpoils(turns, game), null, 'nothing more to answer');
   assert.equal(game.player.health, r.events.filter((e) => e.type === 'battleEnemyAttack').at(-1)?.health ?? game.player.health, 'your health is what the battle left');
 });
 
@@ -377,7 +389,7 @@ test('the pipeline battle actions map to the battle\'s and back', () => {
   assert.equal(toBattleAction({ type: 'move' }), null);
 });
 
-test('choosing in the scene: one choice is taken at once; several are picked in order', () => {
+test('choosing in the scene: one choice is taken at once; several are picked', () => {
   const { game, turns } = setup();
   place(game, hex(6, 3));
   const w1 = foe(game, 'wolf', hex(7, 3));
@@ -389,58 +401,74 @@ test('choosing in the scene: one choice is taken at once; several are picked in 
   const data = game.battle.serialize();
   data.player.health = 20;
   data.player.pack = { ...data.player.pack, herbs: (data.player.pack.herbs ?? 0) + 1 };
-  data.hand = ['lunge', 'brace', 'slash'];
+  data.hand = ['lunge', 'brace', 'slash', 'holdFast'];
+  data.player.energy = 1;
   game.battle = restoreBattle(data, game.world.seedNumber >>> 0).battle;
   const b = game.battle;
 
   // Brace: nothing to choose.
   assert.deepEqual(BT.startChoice(b, { kind: 'card', index: 1 }), { action: { type: 'card', index: 1 } });
-  // Slash: two wolves: choose a target.
+  // Slash: two wolves: choose a target, with what it would do to each.
   let c = BT.startChoice(b, { kind: 'card', index: 2 });
   assert.ok(c.pending);
   assert.equal(BT.resolveChoice(b, c.pending).stage, 'target');
-  const buttons = BT.choiceButtons(b, c.pending);
-  assert.deepEqual(buttons.map((x) => x.text), [`Wolf 1 −${b.previewStrike(w1.id, 1).damage}`, `Wolf 2 −${b.previewStrike(w2.id, 1).damage}`]);
+  const dmg = (id) => b.previewOn({ type: 'card', index: 2 }, id).damage;
+  assert.deepEqual(BT.choiceButtons(b, c.pending).map((x) => x.text), [`Wolf 1 −${dmg(w1.id)}`, `Wolf 2 −${dmg(w2.id)}`]);
   assert.deepEqual(BT.choiceTargets(b, c.pending), [w1.id, w2.id]);
   assert.deepEqual(BT.tapChoice(b, c.pending, w2.id), { action: { type: 'card', index: 2, target: w2.id } });
   assert.equal(BT.tapChoice(b, c.pending, 999), null, 'not a choice');
   assert.equal(BT.tapChoice(b, c.pending, null), null, 'a tap on no enemy');
-  // Lunge strikes too: whom.
-  c = BT.startChoice(b, { kind: 'card', index: 0 });
-  assert.equal(BT.resolveChoice(b, c.pending).stage, 'target');
   // Use item: choose what (rations and herbs); one choice goes at once.
   c = BT.startChoice(b, { kind: 'use' });
   assert.equal(BT.resolveChoice(b, c.pending).stage, 'item');
   assert.deepEqual(BT.pickChoice(b, c.pending, { item: 'herbs' }), { action: { type: 'use', item: 'herbs' } });
-  // Flee: nothing to choose.
+  // End turn and Flee: nothing to choose.
+  assert.deepEqual(BT.startChoice(b, { kind: 'endTurn' }), { action: { type: 'endTurn' } });
   assert.deepEqual(BT.startChoice(b, { kind: 'flee' }), { action: { type: 'flee' } });
-  assert.deepEqual(BT.battleBasicButtons(b, null).map((x) => [x.kind, x.enabled]), [['strike', true], ['use', true], ['flee', true]]);
-  // The hand as buttons; the armed one is marked.
+  assert.deepEqual(BT.battleBasicButtons(b, null).map((x) => [x.kind, x.enabled]), [['strike', true], ['use', true], ['endTurn', true], ['flee', true]]);
+  // The hand as buttons, each with its cost; one that costs too much is greyed and says why; the armed one is marked.
   const hand = BT.battleHandButtons(b, { source: { kind: 'card', index: 2 } });
-  assert.deepEqual(hand.map((x) => [x.name, x.enabled, x.armed]), [['Lunge', true, false], ['Brace', true, false], ['Slash', true, true]]);
-  assert.equal(BT.describeHint(b, null), 'Play a card or take an action; the enemies then do what they show.');
-  assert.equal(BT.describeHint(b, { source: { kind: 'card', index: 2 } }), 'Tap an enemy to strike (or a button below)');
+  assert.deepEqual(hand.map((x) => [x.name, x.cost, x.enabled, x.armed]), [['Lunge', 1, true, false], ['Brace', 1, true, false], ['Slash', 1, true, true], ['Hold Fast', 2, false, false]]);
+  assert.equal(hand[3].label, 'Hold Fast, 2 energy: 7 block. (not enough energy)');
+  assert.equal(BT.describeHint(b, null), 'You have 1 energy: play cards, then end your turn. The enemies then do what they show.');
+  assert.equal(BT.describeHint(b, { source: { kind: 'card', index: 2 } }), 'Tap an enemy (or a button below)');
+  assert.equal(BT.describeBattleRefused('noEnergy'), 'Not enough energy: end your turn');
   // Choosing changes nothing.
-  assert.ok(b.hand().length === 3 && b.turn() === 1);
+  assert.ok(b.hand().length === 4 && b.turn() === 1 && b.player().energy === 1);
 });
 
-test('the scene\'s enemies, intents and status', () => {
+test('the scene\'s enemies, intents, statuses and status line', () => {
   const { game, turns } = setup();
   place(game, hex(6, 3));
   foe(game, 'wolf', hex(7, 3));
   foe(game, 'skeleton', hex(6, 5));
   wait(turns, game);
-  const b = game.battle;
-  const list = BT.battleEnemies(b);
+  let b = game.battle;
+  let list = BT.battleEnemies(b);
   assert.deepEqual(list.map((e) => e.name), ['Wolf', 'Skeleton']);
   const wolf = list[0];
-  assert.equal(wolf.intent, 'attack');
-  assert.equal(wolf.damage, ENEMY_TYPES.wolf.attack - b.player().defense);
-  assert.equal(wolf.label, `Wolf · 8/8 · will attack: ${wolf.damage} damage`);
-  assert.match(BT.describeBattleStatus(b), /^Turn 1 · Health 24\/24 · Deck \d+ · Discard 0$/);
-  assert.equal(list[1].intent, 'defend', 'a skeleton guards first');
-  assert.equal(list[1].damage, null);
-  assert.equal(BT.describeIntent(b, { id: 1, type: 'wolf', intent: { kind: 'defend', block: 2 } }), 'will guard (+2 defense)');
-  assert.equal(BT.describeIntent(b, { id: 1, type: 'boar', intent: { kind: 'windUp' } }), 'is gathering itself: it charges next turn');
+  const bite = ENEMY_TYPES.wolf.attack - b.player().defense;
+  assert.deepEqual([wolf.intent, wolf.damage, wolf.tags], ['attack', String(bite), []]);
+  assert.equal(wolf.label, `Wolf · ${ENEMY_TYPES.wolf.health}/${ENEMY_TYPES.wolf.health} · will attack: ${bite} damage`);
+  assert.deepEqual([list[1].intent, list[1].damage], ['attack', String(ENEMY_TYPES.skeleton.attack - b.player().defense)], 'the second in line starts a step along: a skeleton attacks');
+  assert.match(BT.describeBattleStatus(b), /^Turn 1 · Energy 3\/3 · Health 24\/24 · Deck \d+ · Discard 0$/);
+  // Statuses show as tags on the enemy and in your status line.
+  const data = b.serialize();
+  Object.assign(data.enemies[0], { bleed: 3, exposed: 1, block: 4 });
+  Object.assign(data.player, { block: 5, bleed: 2 });
+  b = restoreBattle(data, game.world.seedNumber >>> 0).battle;
+  list = BT.battleEnemies(b);
+  assert.deepEqual(list[0].tags, ['Block 4', 'Bleed 3', 'Exposed 1']);
+  assert.match(list[0].label, /^Wolf · \d+\/\d+ · Block 4 · Bleed 3 · Exposed 1 · will attack/);
+  assert.match(BT.describeBattleStatus(b), /Health 24\/24 · Block 5 · Bleed 2 · Deck/);
+  // Every kind of intent says what it will do.
+  const said = (intent) => BT.describeIntent(b, { id: 1, type: 'wolf', intent });
+  assert.equal(said({ kind: 'guard', block: 6 }), 'will guard (6 block)');
+  assert.equal(said({ kind: 'wait', name: 'windUp' }), 'is gathering itself: it charges next turn');
+  assert.equal(said({ kind: 'wait', name: 'channel' }), 'is drawing in light');
+  assert.equal(said({ kind: 'ward', block: 5 }), 'will ward every enemy (5 block each)');
+  assert.equal(said({ kind: 'roar', rage: 2 }), 'will roar (+2 attack for the rest of the fight)');
+  assert.equal(describeEvent({ type: 'battleEnemyAttack', id: 1, enemy: 'crows', name: 'mob', hits: 3, damage: 4, blocked: 2, health: 20, maxHealth: 24 }),
+    'The crow flock mobs you: 4 damage (3 hits, 2 blocked) · health 20/24');
+  assert.equal(describeEvent({ type: 'battleStatus', card: 'rend', id: 1, enemy: 'wolf', status: 'bleed', amount: 3, total: 3 }), 'The wolf: Bleed 3');
 });
-

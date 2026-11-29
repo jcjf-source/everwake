@@ -33,7 +33,7 @@ import { createBattle, battlePlayerFrom } from './battle.js';
 import { canSpawnAt, addTransient } from './spawns.js';
 import { enemyAttackOf, chargeOf } from './bands.js';
 import { bandIndexOf } from './wake.js';
-import { battleRulesOf } from './battleFlow.js';
+import { battleRulesOf, startCatches } from './battleFlow.js';
 
 const SALT = 0x3a7e5701;
 const copy = (h) => ({ q: h.q, r: h.r });
@@ -119,16 +119,18 @@ export function startHold(game, poi) {
     events.push({ type: 'holdStarted', at, name: poi.name, turns: HOLD.turns, waves: 0, enemies: [] });
     return [...events, ...openWaystone(game, at)];
   }
+  const rules = battleRulesOf(game);
   game.battle = createBattle({
     seedNumber: (game.world.seedNumber ?? 0) >>> 0,
     origin,
     player: battlePlayerFrom(game.player),
     enemies: first,
-    rules: battleRulesOf(game),
+    rules,
     hold: { turns: HOLD.turns, reserve },
   });
   events.push({ type: 'holdStarted', at, name: poi.name, turns: HOLD.turns, waves, enemies: [...first, ...reserve].map((e) => e.type) });
   events.push({ type: 'battleStarted', at: origin, ids: first.map((e) => e.id), enemies: first.map((e) => e.type), hand: game.battle.hand(), hold: true });
+  events.push(...startCatches(game, rules));
   return events;
 }
 

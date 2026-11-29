@@ -11,7 +11,7 @@
  * Simulation only (no DOM).
  */
 import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
-import { DIRECTIONS, hexEquals, hexNeighbor } from '../world/hex.js';
+import { DIRECTIONS, hexDistance, hexEquals, hexNeighbor } from '../world/hex.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { inSanctuaryWard } from './enemies.js';
 
@@ -26,15 +26,16 @@ export function canSpawnAt(game, h) {
 }
 
 /**
- * The roaming type that suits `h` best (wolf or boar by habitat, with a
+ * The roaming type that suits `h` best (by habitat, and far enough out for it, with a
  * seeded jitter as in world/enemyPlacement.js), or null if none lives there.
  */
 export function beastFor(game, h, salt) {
   const terrain = game.world.tileAt(h)?.terrain;
   let best = null;
+  const far = hexDistance(h, game.world.sanctuary);
   ENEMY_TYPE_IDS.forEach((id, i) => {
     const suit = ENEMY_TYPES[id].habitat[terrain] ?? 0;
-    if (suit <= 0) return;
+    if (suit <= 0 || far < (ENEMY_TYPES[id].from ?? 0)) return;
     const score = suit * (0.6 + 0.8 * toUnit(hashInts(salt, h.q, h.r, 20 + i)));
     if (!best || score > best.score) best = { id, score };
   });
