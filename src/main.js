@@ -25,7 +25,7 @@ async function boot() {
     { createWorld },
     { normalizeSeed, randomSeed, seedToNumber },
     { TERRAIN },
-    { hexEquals, hexNeighbors },
+    { hexEquals, hexNeighbors, hexDistance },
     { attachPointerInput },
     { createHud, describeSelection, coordText },
     { createWorldPanel },
@@ -63,7 +63,7 @@ async function boot() {
     battleFlow,
     battleText,
     { createBattlePanel },
-    { tierBoundaries },
+    { tierBoundaries, tierDefOf },
     { fillDebugPouch, pouchList, pouchCapacityOf },
     pouchText,
     { craft, craftView, dropAtSanctuary },
@@ -76,6 +76,7 @@ async function boot() {
     { hashInts },
     { pickContextOf },
     relicText,
+    { attunedOf },
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -135,6 +136,7 @@ async function boot() {
     import('./core/rng.js'),
     import('./systems/rewards.js'),
     import('./ui/relicText.js'),
+    import('./systems/waystones.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
@@ -1091,11 +1093,17 @@ async function boot() {
       crafts: document.getElementById('craft-list'),
       pouch: document.getElementById('sanctuary-pouch'),
       pouchHeading: document.getElementById('sanctuary-pouch-heading'),
+      starts: document.getElementById('start-list'),
+      startsHeading: document.getElementById('start-heading'),
     },
     {
       view: () => ({
         report: lastReport(game), insight: game.progress.insight, upgrades: upgradeView(game), next: game.expedition.number + 1,
         crafts: craftView(game), pouch: pouchList(game), capacity: pouchCapacityOf(game),
+        // W09: the attuned waystones an expedition can set out from.
+        starts: attunedOf(game).map((at) => ({
+          at, name: world.poiAt(at)?.name ?? 'Waystone', tier: tierDefOf(world, at).name, distance: hexDistance(at, world.sanctuary),
+        })),
       }),
       onBuy(id) {
         const r = buyUpgrade(game, id);
@@ -1114,8 +1122,8 @@ async function boot() {
         if (r.ok) autosave();
         return r.ok ? pouchText.describePouchEvent(r.event) : craftText.describeCraftRefused(r);
       },
-      onSetOut() {
-        const r = setOut(game);
+      onSetOut(from) {
+        const r = setOut(game, { from });
         if (!r.ok) return;
         useGame(game); // a new expedition has a new player
         autosave();

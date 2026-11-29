@@ -48,11 +48,12 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 - Health is the second limit. With no rest it comes back only from items, events, relics and cards, so every fight costs something for the rest of the run.
 
 ## Sites, events and rewards
-- **Sites** are ruins, abandoned camps, caves, chests and shrines, with waystones, anomaly fields and wrecks to come. Each holds one **event**: a short scene with two to four options, each with a different cost or risk (a fight, a gamble, a tool or item check, the map, health against safety). An option you can't take is shown greyed with what it needs, which shows what research would open up. Risks are described in words, never as odds.
+- **Sites** are ruins, abandoned camps, caves, chests and shrines, with anomaly fields and wrecks to come. Each holds one **event**: a short scene with two to four options, each with a different cost or risk (a fight, a gamble, a tool or item check, the map, health against safety). An option you can't take is shown greyed with what it needs, which shows what research would open up. Risks are described in words, never as odds.
 - Most good outcomes give a **pick 1 of 3**: a heal, a charged card, a relic or supplies, rather than three piles of the same thing.
 - **Relics** bend the rules, and most come with a catch that stays hidden until it first applies. Two can be slotted at once.
 - Resource nodes (wood, stone, herbs, food) are terrain-appropriate, gatherable, and deplete. Materials craft cards and will feed research.
 - Discoveries are recorded in a journal.
+- **Waystones** stand on high ground, one or two to each tier. Activating one starts a **hold**: a battle on the stone where enemies arrive in waves (one wave in the Quiet, one more for each band) for six battle turns. Hold it, and the stone carries you home with everything you carry. The first activation **attunes** it for good, and from then on an expedition can set out from it (at Wake 10).
 
 ## Combat
 - An enemy that reaches you, or an event, starts a **battle scene**: a separate turn-based fight on a radius-3 hex arena around where it began, with the terrain under it (cover and obstacles matter).
@@ -70,14 +71,15 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 
 ## Death and permanent progression
 - At zero health the expedition ends with a report, and the player wakes at the sanctuary.
-- **Lost on death:** the pack, the pouch and the relics carried. **Kept:** the world, the map and walked ground, discoveries, known relics, blueprints, insight, upgrades and persistent world changes.
+- **Lost on death:** the pack, the pouch and the relics carried. **Kept:** the world, the map and walked ground, discoveries, attuned waystones, known relics, blueprints, insight, upgrades and persistent world changes.
 - **Insight** buys the stat upgrades: Survivor (maximum health), Cartographer (sight), Pathfinder (enemies notice you from closer), Scavenger (more from each gather, and gathering raises no Wake) and Bandolier (a bigger pouch).
 - **Research** (to come) turns what you bring home (relics, samples, lore, materials) into permanent tools and gains. Tools open new terrain and event options, so progression unlocks places, not only bigger numbers. Progression never hard-gates the Inner and Mid Wilds: everything there can be reached with no tools.
 
 ## Sanctuary
 - A safe starting point and return destination: its ward raises no Wake, and enemies don't enter it.
 - Between expeditions the sanctuary screen shows the last report, insight and upgrades, and a **Prepare** section: craft charged cards from known blueprints with materials carried home, or drop a card to make room. Then set out.
-- To come: research in a Workshop, and setting out from an attuned waystone.
+- **Set out from:** the sanctuary, or any attuned waystone.
+- To come: research in a Workshop.
 
 ## Interface and visual direction
 - Atmospheric, quiet, mysterious, natural, slightly melancholic. Avoid bright generic MMO fantasy.

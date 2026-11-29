@@ -46,6 +46,7 @@
  *
  * Simulation only (no DOM).
  */
+import { HOLD } from '../data/expeditionTuning.js';
 import { createPlayer, PLAYER_BASE, STARTING_KIT } from '../entities/player.js';
 import { SIGHT_RADIUS } from '../world/mapMemory.js';
 import { hexDistance } from '../world/hex.js';
@@ -238,8 +239,10 @@ export function checkSetOut(game) {
  * Start the next expedition (checked). Resets expedition state only: a new
  * player at the sanctuary (Survivor health; the pack kept on a return,
  * the starting kit after a defeat), surviving enemies home and unaware.
+ * W09: `from`, an attuned waystone (systems/waystones.js checkStartAt), sets
+ * out from there instead, with the Wake at HOLD.setOutWake.
  */
-export function beginExpedition(game) {
+export function beginExpedition(game, { from = null } = {}) {
   const last = lastReport(game);
   const number = (game.expedition?.number ?? 0) + 1;
   const kept = last?.outcome === 'returned';
@@ -248,15 +251,20 @@ export function beginExpedition(game) {
   const pouch = game.player.pouch ?? [];
   // W04: the relics as they are now (a defeat lost them), slotted as they were.
   const relics = game.player.relics ?? [];
-  game.player = createPlayer(game.world.sanctuary, { maxHealth: maxHealthOf(game), inventory, pouch, relics });
+  game.player = createPlayer(from ?? game.world.sanctuary, { maxHealth: maxHealthOf(game), inventory, pouch, relics });
   game.enemies.reset();
   game.battle = null;
   const newly = game.memory.observe(game.player.position, sightRadiusOf(game)).newly;
   game.expedition = createExpedition(game, number);
+  if (from) {
+    game.expedition.wake = HOLD.setOutWake;
+    game.expedition.tally.peakWake = HOLD.setOutWake;
+  }
   // W05: discovered after the expedition begins, so a site's event is drawn for this expedition.
   const found = [...discoverIn(game, newly), ...sightIn(game)];
   // G13: the cards crafted at the sanctuary since the last ending go into this expedition's report.
   game.expedition.tally.crafted = { ...(game.progress.prepared ?? {}) };
   game.progress.prepared = {};
-  return [{ type: 'setOut', number, maxHealth: game.player.maxHealth, sight: sightRadiusOf(game) }, ...found];
+  const start = from ? { from: { q: from.q, r: from.r }, fromName: game.world.poiAt(from)?.name ?? 'Waystone', wake: HOLD.setOutWake } : {};
+  return [{ type: 'setOut', number, maxHealth: game.player.maxHealth, sight: sightRadiusOf(game), ...start }, ...found];
 }

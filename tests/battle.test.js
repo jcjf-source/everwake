@@ -283,7 +283,7 @@ test('restore refuses bad saves', () => {
   const good = battleWith().serialize();
   const cases = [
     [null, /not an object/],
-    [{ ...good, version: 5 }, /version/],
+    [{ ...good, version: 99 }, /version/],
     [{ ...good, rules: { noFlee: 'yes', thorns: 0, halfHeal: [] } }, /noFlee/],
     [{ ...good, enemies: [{ ...good.enemies[0], maxHealth: 1 }] }, /maximum health/],
     [{ ...good, enemies: [{ ...good.enemies[0], maxHealth: 99 }] }, /maximum health/],

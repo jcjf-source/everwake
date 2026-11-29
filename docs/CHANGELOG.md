@@ -5,6 +5,14 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### W09: Waystones and the hold
+- **Waystones** stand on high ground: one in the Inner Wilds and two each in the Mid Wilds and the Deep Frontier. They are sighted from 8 hexes (10 from hills) and drawn as a tall stone with a ring that glows once attuned.
+- **Activating** a waystone starts a **hold**: a battle on the stone that lasts 6 turns while enemies arrive in waves, one wave in the Quiet and one more for each band (Breaking: five). The battle shows "Hold the stone: turn 2 of 6 · 2 more to come". Hold it, and the stone carries you home with everything you carry. Flee, and the hold is over and you stay out.
+- **Attuning:** the first activation attunes the waystone for good, even through death. The sanctuary screen then has a **Set out from** list: the sanctuary, or any attuned waystone, starting at Wake 10.
+- Waystones are never used up, and activating one adds no Wake of its own.
+- **Saves:** format 15 (attuned waystones, and a hold under way). Older saves are refused, and the world's places move (waystones are new), so start a new world.
+- Tests: `tests/waystones.test.js` (11 tests): placement, wave counts and timing, the hold's battle rules and save, activating and extracting, fleeing, attunement, set-out and saves.
+
 ### W08: Events for every site type
 - **Camps, chests, shrines and caves** now open a scene with choices, as ruins do: 6 camp, 5 chest, 6 shrine and 6 cave events, spread across the Inner Wilds, Mid Wilds and Deep Frontier. Camps are about food, rest and other people’s leftovers; chests about getting them open; caves about the dark; shrines about the order that put the land to sleep.
 - **Deep Frontier ruins** have four events of their own (the drowned chapel, the ossuary, the collapsed hall, the beacon) instead of their find table.

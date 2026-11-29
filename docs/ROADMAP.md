@@ -55,7 +55,7 @@ The design is `docs/EXPLORATION_REWORK.md` (approved 2026-11-28), and its §13 i
 - [x] W06: The Wake (2026-11-28)
 - [x] W07: Travel events and auto-walk (2026-11-28)
 - [x] W08: Events for every site type (2026-11-29)
-- [ ] W09: Waystones and the hold
+- [x] W09: Waystones and the hold (2026-11-29)
 - [ ] W10: The Hound
 - [ ] W11: Anomalies and probing
 - [ ] W12: Leads, lore and remains

@@ -70,7 +70,7 @@ function manualTimer() {
 // ---------------------------------------------------------------- data
 
 test('POI type definitions are valid, and broken ones are caught', () => {
-  assert.deepEqual([...POI_TYPE_IDS].sort(), ['camp', 'cave', 'chest', 'ruins', 'shrine']);
+  assert.deepEqual([...POI_TYPE_IDS].sort(), ['camp', 'cave', 'chest', 'ruins', 'shrine', 'waystone']);
   for (const d of Object.values(POI_TYPES)) assert.deepEqual(validatePoiType(d), [], d.id);
   const ok = POI_TYPES.chest;
   for (const bad of [
@@ -167,7 +167,7 @@ test('placement golden fingerprint (bump POI_LAYOUT_VERSION if this changes on p
   const fp = hashString(w.pois.map((p) => `${p.q},${p.r},${p.type},${p.name},${p.uses}`).join(';'));
   assert.equal(`${w.pois.length}:${fp}`, GOLDEN);
 });
-const GOLDEN = '50:806017141';
+const GOLDEN = '55:2029065067'; // W09: waystones (POI_LAYOUT_VERSION 2)
 
 test('finds are fixed by the seed and come from the type table', () => {
   const poi = { q: 3, r: -2, type: 'ruins' };
@@ -423,7 +423,7 @@ test('every type has a button verb and readable states for each use count', () =
       const text = P.describePoi({ poi: { type: id, name: def.names[0], uses: def.uses[1] }, def, left });
       assert.ok(!/undefined|NaN/.test(text), text);
     }
-    assert.match(P.interactButton({ poi: { type: id, name: def.names[0], uses: 1 }, def, left: 1, direction: 0 }).text, /^(Search|Open|Read) \w+$/);
+    assert.match(P.interactButton({ poi: { type: id, name: def.names[0], uses: 1 }, def, left: 1, direction: 0 }).text, /^(Search|Open|Read|Activate) \w+$/);
   }
 });
 

@@ -64,6 +64,14 @@
  * for each, by its home), `fled`, or `defeated` (the player at 0). After
  * that every action is refused (`over`).
  *
+ * **A hold** (W09, a waystone; `hold: { turns, reserve }`): enemies in
+ * `reserve` arrive later, each on its `arrive` turn (`battleArrived`),
+ * placed on the free open arena hex nearest where it waits (its
+ * `position`, on the arena's rim); when no enemy is left standing the next
+ * group comes at once. The hold is `won` when the player has lived through
+ * `turns` turns (`battleHeld`), or when every enemy, the reserve included,
+ * is down. Fleeing ends it like any battle.
+ *
  * Bad arguments to `createBattle` throw (they are bugs); refused actions
  * return `{ ok: false, reason }` and change nothing. `serialize` /
  * `restoreBattle` are versioned; restore never throws or half-applies.
@@ -85,9 +93,12 @@ export const BATTLE_HAND = 3;
  * 2 (G09/G10): each enemy's attack, maximum health and charge are saved.
  * 3 (G11): the charged instances (`charged`) and their places in the piles.
  * 4 (W04): the relic rules the battle is fought under (`rules`).
- * Versions 1–3 still load (the type's stats; no charged cards; no rules).
+ * 5 (W09): a hold's turns and the enemies still to arrive (`hold`, or null).
  */
-export const BATTLE_SAVE_VERSION = 4;
+export const BATTLE_SAVE_VERSION = 5;
+
+/** Longest a hold may last, in battle turns. */
+export const MAX_HOLD_TURNS = 20;
 
 /**
  * The rules a battle is fought under, from the relics slotted when it
@@ -181,7 +192,7 @@ function chargedProblem(list, atLeast) {
  *     maxHealth?: number, attack?: number, charge?: number }[] }} options
  *   `arena` is anything with `tileAt` (the world): the terrain is copied.
  */
-export function createBattle({ seedNumber, arena, origin, player, enemies, rules = NO_RULES }) {
+export function createBattle({ seedNumber, arena, origin, player, enemies, rules = NO_RULES, hold = null }) {
   const ruleErr = rulesProblem(rules);
   if (ruleErr) throw new RangeError(ruleErr);
   if (!Number.isInteger(seedNumber) || seedNumber < 0 || seedNumber > 0xffffffff) throw new RangeError(`seedNumber must be a uint32, got ${seedNumber}`);
@@ -245,6 +256,28 @@ export function createBattle({ seedNumber, arena, origin, player, enemies, rules
     };
   });
 
+  // W09: a hold's enemies still to come. They wait off the field until their turn (see the header).
+  let holdState = null;
+  if (hold !== null) {
+    if (!hold || typeof hold !== 'object' || !Number.isInteger(hold.turns) || hold.turns < 1 || hold.turns > MAX_HOLD_TURNS) throw new RangeError('a hold needs 1-20 turns');
+    if (!Array.isArray(hold.reserve)) throw new RangeError('a hold needs a reserve list');
+    const ids = new Set(foes.map((e) => e.id));
+    const reserve = hold.reserve.map((e) => {
+      const def = ENEMY_TYPES[e.type];
+      if (!def) throw new RangeError(`unknown enemy type ${e.type}`);
+      if (!Number.isSafeInteger(e.id) || ids.has(e.id)) throw new RangeError('reserve enemy ids must be distinct integers');
+      ids.add(e.id);
+      if (!Number.isInteger(e.arrive) || e.arrive < 2 || e.arrive > hold.turns) throw new RangeError('a reserve enemy arrives on a turn of the hold after the first');
+      if (!isHex(e.position)) throw new TypeError('a reserve enemy needs a position');
+      const maxHealth = e.maxHealth ?? def.health;
+      return {
+        id: e.id, type: e.type, position: copy(e.position), home: copy(e.home ?? e.position), arrive: e.arrive,
+        health: e.health ?? maxHealth, maxHealth, attack: e.attack ?? def.attack, charge: e.charge ?? def.charge ?? 0,
+      };
+    });
+    holdState = { turns: hold.turns, reserve };
+  }
+
   const draw = [];
   for (const [id, n] of Object.entries(player.cards ?? {})) {
     if (!battleCardDef(id) || isChargedCard(id)) throw new RangeError(`unknown gear card ${id}`);
@@ -255,7 +288,7 @@ export function createBattle({ seedNumber, arena, origin, player, enemies, rules
   const charged = (player.pouch ?? []).map((c, i) => { draw.push(i); return { id: c.id, charges: c.charges }; });
   const battle = buildBattle({
     seedNumber, origin: copy(origin), tiles, turn: 1, shuffles: 0, player: p, enemies: foes,
-    draw, hand: [], discard: [], outcome: null, loot: {}, used: {}, charged, rules: copyRules(rules),
+    draw, hand: [], discard: [], outcome: null, loot: {}, used: {}, charged, rules: copyRules(rules), hold: holdState,
   });
   battle._start();
   return battle;
@@ -267,6 +300,7 @@ function buildBattle(state) {
   const { seedNumber, origin, tiles } = state;
   let { turn, shuffles, outcome } = state;
   const { player, enemies, loot, used, charged, rules } = state;
+  const hold = state.hold ?? null;
   let { draw, hand, discard } = state;
   /** The card id behind a pile entry: a gear card's id, or a charged instance's index. */
   const cardOf = (ref) => (typeof ref === 'number' ? charged[ref].id : ref);
@@ -450,6 +484,32 @@ function buildBattle(state) {
   // ---------------------------------------------------------------- the player's actions
 
   const canStepTo = (to) => isHex(to) && hexDistance(to, player.position) === 1 && free(to);
+  /** W09: does a hold still have enemies to come? */
+  const waiting = () => !!hold && hold.reserve.length > 0;
+
+  /**
+   * W09: bring in the reserve enemies due by now (`all`: the next group at
+   * once, when nobody is left standing). Each takes the free open arena hex
+   * nearest where it waits; one with no room waits a turn longer.
+   * @returns {object[]} a `battleArrived` event, or none
+   */
+  function arrive(all) {
+    if (!waiting()) return [];
+    const next = Math.min(...hold.reserve.map((e) => e.arrive));
+    const due = hold.reserve.filter((e) => e.arrive <= turn || (all && e.arrive === next));
+    const came = [];
+    for (const e of due) {
+      const spot = tiles.map(([q, r]) => ({ q, r })).filter(free)
+        .sort((a, b) => hexDistance(a, e.position) - hexDistance(b, e.position) || hexDistance(b, origin) - hexDistance(a, origin) || a.r - b.r || a.q - b.q)[0];
+      if (!spot) { e.arrive = turn + 1; continue; }
+      hold.reserve.splice(hold.reserve.indexOf(e), 1);
+      const { arrive: _, ...rest } = e;
+      enemies.push({ ...rest, position: spot, block: 0, intent: null });
+      came.push({ id: e.id, enemy: e.type, at: copy(spot) });
+    }
+    return came.length ? [{ type: 'battleArrived', turn, enemies: came, waiting: hold.reserve.length }] : [];
+  }
+
   /** No free hex to step to and no living enemy beside the player: a stalemate (see `flee`). */
   const boxedIn = () => !DIRECTIONS.some((d) => canStepTo(hexAdd(player.position, d)))
     && !living().some((e) => hexDistance(e.position, player.position) === 1);
@@ -589,6 +649,17 @@ function buildBattle(state) {
     player: () => ({ ...player, position: copy(player.position), pack: { ...player.pack } }),
     /** The relic rules the battle is fought under (W04): `{ noFlee, thorns, halfHeal }`. */
     rules: () => copyRules(rules),
+    /**
+     * W09: a hold's state, or null: `{ turns, left, waiting, next }` (turns
+     * still to live through, counting this one; enemies still to come; the
+     * turn the next of them arrives, or null).
+     */
+    hold: () => (hold ? {
+      turns: hold.turns, left: Math.max(0, hold.turns - turn + 1), waiting: hold.reserve.length,
+      next: hold.reserve.length ? Math.min(...hold.reserve.map((e) => e.arrive)) : null,
+    } : null),
+    /** W09: the enemies still to arrive in a hold (`[]` otherwise), each with its `arrive` turn. */
+    reserve: () => (hold ? hold.reserve.map((e) => ({ ...e, position: copy(e.position), home: copy(e.home) })) : []),
     /** The charged instances (G11), by pouch index: `[{ id, charges }]` (0: spent). */
     charged: () => charged.map((c) => ({ id: c.id, charges: c.charges })),
     /** The hand with charges: `[{ id, charges, maxCharges }]` (`charges` null for a gear card). */
@@ -625,7 +696,7 @@ function buildBattle(state) {
         discard.push(...hand.splice(0));
         return { ok: true, events, outcome };
       }
-      if (living().length === 0) {
+      if (living().length === 0 && !waiting()) {
         outcome = 'won';
         events.push({ type: 'battleWon', loot: { ...loot } });
         return { ok: true, events, outcome };
@@ -640,13 +711,20 @@ function buildBattle(state) {
         return { ok: true, events, outcome };
       }
       // W04: thorns may fell the last enemy as it strikes.
-      if (living().length === 0) {
+      if (living().length === 0 && !waiting()) {
         outcome = 'won';
         events.push({ type: 'battleWon', loot: { ...loot } });
         return { ok: true, events, outcome };
       }
       discard.push(...hand.splice(0));
       turn = Math.min(MAX_TURNS, turn + 1);
+      // W09: a hold lived through is won, whoever is still standing.
+      if (hold && turn > hold.turns) {
+        outcome = 'won';
+        events.push({ type: 'battleHeld', turns: hold.turns }, { type: 'battleWon', loot: { ...loot } });
+        return { ok: true, events, outcome };
+      }
+      if (hold) events.push(...arrive(living().length === 0));
       showIntents();
       drawHand();
       events.push({ type: 'battleTurn', turn, hand: hand.slice() });
@@ -697,6 +775,7 @@ function buildBattle(state) {
         loot: { ...loot }, used: { ...used },
         charged: charged.map((c) => ({ id: c.id, charges: c.charges })),
         rules: copyRules(rules),
+        hold: hold && { turns: hold.turns, reserve: hold.reserve.map((e) => ({ ...e, position: copy(e.position), home: copy(e.home) })) },
       };
     },
 
@@ -803,8 +882,29 @@ function restoreChecked(data, seedNumber) {
       }
     }
   }
+  // W09: a hold's reserve: enemies still to arrive, each on a later turn of the hold.
+  const h = data.hold ?? null;
+  if (h !== null) {
+    if (!h || typeof h !== 'object' || !Number.isInteger(h.turns) || h.turns < 1 || h.turns > MAX_HOLD_TURNS) return fail('a hold has impossible turns');
+    if (data.turn > h.turns + 1) return fail('the hold should be over');
+    if (!Array.isArray(h.reserve)) return fail('a hold must list its reserve');
+    for (const e of h.reserve) {
+      if (!e || typeof e !== 'object' || !Object.hasOwn(ENEMY_TYPES, e.type)) return fail('reserve enemy is unknown');
+      if (!Number.isSafeInteger(e.id) || ids.has(e.id)) return fail('battle enemy ids must be distinct integers');
+      ids.add(e.id);
+      if (!isHex(e.position) || !isHex(e.home)) return fail('a reserve enemy has no place');
+      if (!Number.isInteger(e.arrive) || e.arrive <= data.turn - 1 || e.arrive > MAX_TURNS) return fail('a reserve enemy should have arrived');
+      const def = ENEMY_TYPES[e.type];
+      if (!Number.isSafeInteger(e.maxHealth) || e.maxHealth < def.health || e.maxHealth > def.health + MAX_TIER_HEALTH) return fail('reserve enemy maximum health is impossible');
+      if (!Number.isSafeInteger(e.health) || e.health < 1 || e.health > e.maxHealth) return fail('reserve enemy health is impossible');
+      if (!Number.isSafeInteger(e.attack) || e.attack < def.attack) return fail('reserve enemy attack is impossible');
+      if (!Number.isSafeInteger(e.charge) || (def.charge ? e.charge < def.charge : e.charge !== 0)) return fail('reserve enemy charge is impossible');
+    }
+  }
   const alive = data.enemies.filter((e) => e.health > 0).length;
-  if ((alive === 0) !== (data.outcome === 'won')) return fail('the enemies left do not fit the outcome');
+  const waitingFor = h ? h.reserve.length : 0;
+  if (data.outcome === null && alive === 0 && waitingFor === 0) return fail('the enemies left do not fit the outcome');
+  if (data.outcome === 'won' && alive > 0 && !h) return fail('the enemies left do not fit the outcome');
 
   // Charged instances (G11): each with charges left is in exactly one pile, once; a spent one in none.
   const charged = data.charged;
@@ -847,6 +947,7 @@ function restoreChecked(data, seedNumber) {
     loot: { ...data.loot }, used: { ...data.used },
     charged: charged.map((c) => ({ id: c.id, charges: c.charges })),
     rules: copyRules(rules),
+    hold: h && { turns: h.turns, reserve: h.reserve.map((e) => ({ id: e.id, type: e.type, position: copy(e.position), home: copy(e.home), arrive: e.arrive, health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge })) },
   });
   delete battle._start;
   return { ok: true, battle };

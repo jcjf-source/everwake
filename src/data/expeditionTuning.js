@@ -28,6 +28,31 @@ export const WAKE = Object.freeze({
 });
 
 /**
+ * Waystones and the hold (W09; docs/EXPLORATION_REWORK.md §8). Draft values,
+ * for W14 to tune. Activating a waystone starts a hold: a battle on its hex
+ * that lasts `turns` battle turns, with `wavesBase + wavesPerBand × band`
+ * waves of `waveSize` enemies (Quiet 1 wave … Breaking 5); the first wave is
+ * there at the start and the rest arrive spread over the hold. Lived
+ * through, the waystone opens and returns you to the sanctuary with
+ * everything you carry. An expedition set out from an attuned waystone
+ * starts at Wake `setOutWake`. Activating adds no Wake of its own.
+ * Waystones are placed `perTier` to each distance tier, at least
+ * `innerFrom` hexes from the sanctuary and `spacing` apart.
+ */
+export const HOLD = Object.freeze({
+  turns: 6,
+  wavesBase: 1,
+  wavesPerBand: 1,
+  waveSize: 1,
+  setOutWake: 10,
+  perTier: Object.freeze({ inner: 1, mid: 2, deep: 2 }),
+  innerFrom: 8,
+  spacing: 10,
+  /** The enemies a wave is drawn from, by the waystone's distance tier. */
+  foes: Object.freeze({ inner: Object.freeze(['wolf', 'boar']), mid: Object.freeze(['wolf', 'boar', 'skeleton']), deep: Object.freeze(['skeleton', 'wolf']) }),
+});
+
+/**
  * Travel events (W07, §5.6): a short scene on the way. Checked every
  * `newGroundEvery` move-cost walked onto new ground (every `walkedEvery` on
  * walked ground; tracked as a fraction, so short hops count), none on

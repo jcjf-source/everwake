@@ -16,7 +16,7 @@ const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 /** Short word for a type, used on buttons: "ruins", "camp", "chest", "shrine", "cave". */
-export const TYPE_WORDS = Object.freeze({ ruins: 'ruins', camp: 'camp', chest: 'chest', shrine: 'shrine', cave: 'cave' });
+export const TYPE_WORDS = Object.freeze({ ruins: 'ruins', camp: 'camp', chest: 'chest', shrine: 'shrine', cave: 'cave', waystone: 'waystone' });
 
 /** Nouns for counting uses left, by verb. */
 const USE_NOUNS = { Search: ['search', 'searches'], Open: ['opening', 'openings'], Read: ['reading', 'readings'] };
@@ -31,6 +31,8 @@ export function poiName(type, name) {
 
 /** What is left: "not yet searched", "2 searches left", "opened". */
 function stateText(s) {
+  // W09: a waystone is never spent; what matters is whether it is attuned.
+  if (s.def.effect === 'waystone') return s.attuned ? 'attuned' : 'not yet attuned';
   if (s.left <= 0) return s.def.done;
   if (s.poi.uses === 1) return `not yet ${s.def.done}`;
   const [one, many] = USE_NOUNS[s.def.verb] ?? ['use', 'uses'];
@@ -46,6 +48,7 @@ export const TYPE_HINTS = Object.freeze({
   camp: 'Smoke rises from a camp.',
   shrine: 'A pale stone.',
   cave: 'A dark mouth in the rock.',
+  waystone: 'A tall stone against the sky.', // W09
 });
 
 /** A visited camp's hearth has gone cold. */
@@ -118,6 +121,8 @@ export function describeInteracted(e) {
   const def = POI_TYPES[e.poi];
   const verbed = cap(def.done);
   const name = poiName(e.poi, e.name);
+  // W09: activating a waystone; the hold is told by the events that follow.
+  if (e.hold) return '';
   // W03: a site with an event opens its scene; what it gives is told by the scene (W08: shrines too).
   if (e.event) return `${verbed} ${name}: ${EVENTS.byId[e.event]?.title ?? 'something happened here'}`;
   if (def.effect === 'reveal') {

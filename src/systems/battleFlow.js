@@ -44,7 +44,10 @@
  *  - a battle a site's scene started (W03, systems/sites.js): won, the
  *    scene's outcome goes on; fled or lost, the scene ends;
  *  - a defeat then runs the usual defeat (systems/combat.js `defeat`): the
- *    expedition ends, the pack is lost, and the sanctuary screen opens.
+ *    expedition ends, the pack is lost, and the sanctuary screen opens;
+ *  - a waystone's hold (W09, systems/waystones.js): won, the waystone opens
+ *    and the expedition ends as a return; otherwise the enemies still
+ *    waiting to arrive leave the map.
  *
  * **Relics** (W04, systems/relics.js): a battle is fought under the rules
  * of the relics slotted when it starts (`battleRulesOf`: Weeping Stone's no
@@ -80,6 +83,7 @@ import { relicRule, noteRule } from './relics.js';
 import { freeNeighbour, addTransient } from './spawns.js';
 import { hashInts } from '../core/rng.js';
 import { createLegReaction } from './travelEvents.js';
+import { openWaystone, dismissReserve } from './waystones.js';
 
 /** Hunting enemies this close to the player join a battle that starts (hex distance). */
 export const BATTLE_JOIN_RANGE = 2;
@@ -224,6 +228,8 @@ export function endBattle(game, turnEvents = []) {
   const b = game.battle;
   const outcome = b.outcome();
   const at = b.origin();
+  const hold = b.hold();
+  const waiting = b.reserve();
   game.battle = null;
   // G14: charges spent in this battle, per card (the pouch still holds what it had when the battle began).
   const chargesUsed = {};
@@ -273,6 +279,11 @@ export function endBattle(game, turnEvents = []) {
   else if (outcome === 'fled') events.push(...raiseWake(game, WAKE.battleFled, 'battle'));
   // W03: a battle a site's scene started; won, the scene goes on (systems/sites.js).
   if (game.scene) events.push(...continueScene(game, outcome));
+  // W09: a hold lived through opens the waystone; otherwise those still waiting never come.
+  if (hold) {
+    dismissReserve(game, waiting);
+    if (outcome === 'won') events.push(...openWaystone(game, at));
+  }
   if (outcome === 'defeated') {
     const blow = [...turnEvents].reverse().find((e) => e.type === 'battleEnemyAttack') ?? null;
     events.push(defeat(game, blow && { id: blow.id, enemy: blow.enemy }));
@@ -312,7 +323,8 @@ export function battleFitProblem(battle, game) {
   if (charged.length !== pouch.length || charged.some((c, i) => c.id !== pouch[i].id || c.charges > pouch[i].charges)) {
     return 'the battle\'s charged cards do not match the pouch';
   }
-  for (const e of battle.enemies()) {
+  // W09: a hold's enemies still to arrive are on the map too, waiting.
+  for (const e of [...battle.enemies(), ...battle.reserve()]) {
     const foe = game.enemies.list.find((x) => x.id === e.id);
     if (!foe || foe.type !== e.type || foe.health <= 0) return `battle enemy ${e.id} is not alive in this world`;
     if (!hexEquals(foe.home, e.home)) return `battle enemy ${e.id} has the wrong home`;

@@ -1,6 +1,6 @@
 # Exploration Rework — Sites, Choices, the Wake and Research
 
-**Status:** Approved (2026-11-28). Being built in the order of §13; W01–W08 are done, and the playtest gate after W05 passed (2026-11-28): the ruins scenes stay as they are. §15 records the open questions and the ones already settled. Since W06 the Wake is the game's only clock, and the stamina, night and threat rules of the earlier expedition rework are gone.
+**Status:** Approved (2026-11-28). Being built in the order of §13; W01–W09 are done, and the playtest gate after W05 passed (2026-11-28): the ruins scenes stay as they are. §15 records the open questions and the ones already settled. Since W06 the Wake is the game's only clock, and the stamina, night and threat rules of the earlier expedition rework are gone.
 **Revises:** the earlier expedition rework's stamina and fatigue, threat, loot and progression (that document was removed after W07; it is in git history), and the POI sections of [`GAME_DESIGN.md`](GAME_DESIGN.md).
 **Keeps:** the hex world, fog and walked ground, battle scenes with gear cards and charged cards (G07–G08, G11), distance tiers (G10), blueprints and sanctuary crafting (G12–G13), versioned saves (Task 13), and every design pillar in `GAME_DESIGN.md`.
 **Removes:** stamina, fatigue, day parts, hunger, nights, the camp screen and night ambushes (G05, G09). The Wake (§5) is the only clock.
@@ -223,7 +223,7 @@ W04 built the four relics that work before the Wake and anomalies exist: Hollow 
 ## 8. Extraction: waystones
 Walking home still works. Waystones are the alternative, and they're how a deep run ends with a bang instead of a long walk back.
 
-- **Activating** a waystone starts a **hold**: a battle scene on the waystone's hex in which enemies arrive in waves (2 waves plus 1 per Wake band) for a set number of battle turns (draft: 6). Survive, and the waystone opens and returns you to the sanctuary, keeping everything. Smoke Bomb and fleeing end the hold without extracting.
+- **Activating** a waystone starts a **hold**: a battle scene on the waystone's hex in which enemies arrive in waves for a set number of battle turns (draft: 6). W09 settled the number of waves at 1 in the Quiet and 1 more per Wake band (Breaking: 5), one enemy each, as a draft for W14. Survive, and the waystone opens and returns you to the sanctuary, keeping everything. Smoke Bomb and fleeing end the hold without extracting.
 - **The first activation attunes** the waystone permanently. From then on, the sanctuary's set-out screen can start an expedition from any attuned waystone, with the Wake starting at 10. That is what makes the deep tiers reachable without a long walk back over the Inner Wilds every time.
 - Activating at Wake 0–24 is cheap (1 wave) and at Breaking it is a real fight. Pushing deeper makes the way out harder too.
 
@@ -317,7 +317,7 @@ The first five tasks are a **vertical slice**. They test whether events and choi
 | W06 | The Wake | W05 | done 2026-11-28: replaces stamina, fatigue, day parts, hunger, nights, camping and threat (§5), with the bands' Quiet-to-Surging effects, doubled finds and the health cost past Breaking; the Wake bar; the camp screen and Endurance removed; ruins options with Wake costs; save format 13 |
 | W07 | Travel events and auto-walk | W06 | done 2026-11-28: travel event checks (§5.6) and 7 starter travel events; a walk towards a sighted site goes on in legs until it is in reach; legs stop for a travel event or a band crossed, and the walk never takes a step that would kill you past Breaking (§5.4); save format 14 |
 | W08 | Events for every site type | W06 | done 2026-11-29: 6 camp, 5 chest, 6 shrine and 6 cave events across the tiers, 4 for deep ruins; the travel pool filled to 16, hostile at Breaking; shrines open scenes, their reveal an option at each |
-| W09 | Waystones and the hold | W06 | §8, including attunement and set-out from a waystone |
+| W09 | Waystones and the hold | W06 | done 2026-11-29: 1 waystone in the Inner Wilds and 2 in each other tier, on high ground; the hold (6 turns, 1 wave in the Quiet and 1 more per band); attunement kept through death; set-out from an attuned waystone at Wake 10; save format 15 |
 | W10 | The Hound | W06, W09 | §5.3; the Iron Seed and the Still Hourglass (§7.2) |
 | W11 | Anomalies and probing | W06 | §9.2; journal entries |
 | W12 | Leads, lore and remains | W08 | §9.1, §9.3, §11 |

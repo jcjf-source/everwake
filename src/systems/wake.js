@@ -132,7 +132,8 @@ export function chargeOf(game, action) {
       return { eighths: Number.isFinite(e) ? e : 0, hurtCost: stepHurtCost(game.world, action.to), whole: 0 };
     }
     case 'gather': return { eighths: 0, hurtCost: 0, whole: inWard(game) ? 0 : gatherWakeOf(game) };
-    case 'interact': return { eighths: 0, hurtCost: 0, whole: inWard(game) ? 0 : WAKE.site };
+    // W09: activating a waystone adds no Wake of its own (the hold's battle does).
+    case 'interact': return { eighths: 0, hurtCost: 0, whole: inWard(game) || game.world.poiAt?.(action.at)?.type === 'waystone' ? 0 : WAKE.site };
     default: return { eighths: 0, hurtCost: 0, whole: 0 };
   }
 }

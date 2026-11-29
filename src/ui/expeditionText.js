@@ -4,6 +4,7 @@
  * list. Pure; unit tested, and mirrored by the browser check
  * (tools/browser/check-world.mjs).
  */
+import { HOLD } from '../data/expeditionTuning.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
 import { SLOTS } from '../data/items.js';
 import { UPGRADES } from '../data/upgrades.js';
@@ -53,8 +54,16 @@ export function describePack(pack) {
 /** One expedition event as a short sentence, or null if it is not one. */
 export function describeExpeditionEvent(e) {
   switch (e.type) {
-    case 'returned': return `You return to the sanctuary · expedition ${e.number} ends`;
-    case 'setOut': return `Expedition ${e.number} sets out from the sanctuary · health ${e.maxHealth} · sight ${e.sight}`;
+    case 'returned': return e.via === 'waystone'
+      ? `The waystone carries you home · expedition ${e.number} ends`
+      : `You return to the sanctuary · expedition ${e.number} ends`;
+    // W09: waystones.
+    case 'attuned': return `${e.name} is attuned: you can set out from it`;
+    case 'holdStarted': return e.waves
+      ? `The stone wakes under your hand · hold it for ${e.turns} turns against ${e.waves} ${e.waves === 1 ? 'wave' : 'waves'}`
+      : 'The stone wakes under your hand, and nothing comes';
+    case 'waystoneOpened': return 'The stone opens';
+    case 'setOut': return `Expedition ${e.number} sets out from ${e.from ? `${e.fromName ?? 'a waystone'} · Wake ${e.wake}` : 'the sanctuary'} · health ${e.maxHealth} · sight ${e.sight}`;
     case 'tierEntered': return `You enter the ${e.name}`;
     default: return null;
   }
@@ -193,4 +202,13 @@ export function describeBuyRefused(reason, cost = null) {
 }
 
 /** The Set out button's text. */
-export const setOutText = (number) => `Set out · expedition ${number}`;
+export const setOutText = (number, from = null) => `Set out · expedition ${number}${from ? ` · from ${from}` : ''}`;
+
+/**
+ * W09: a row of the "Set out from" list: the sanctuary (`s` null) or an
+ * attuned waystone `{ name, tier, distance }`.
+ */
+export function startRow(s) {
+  if (!s) return { name: 'The sanctuary', detail: 'Wake starts at 0', label: 'Set out from the sanctuary' };
+  return { name: s.name, detail: `${s.tier} · ${s.distance} hexes out · Wake starts at ${HOLD.setOutWake}`, label: `Set out from ${s.name}` };
+}
