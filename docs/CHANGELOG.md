@@ -5,6 +5,18 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Mystery and pace: the wardens' script, going deeper, the camp
+- **The wardens' script.** Nine marks: three for the rings of the land and six words. Some shrines carry an inscription you can copy into your journal; the journal shows it as marks and reads whatever you have since learned. Marks are learned for good at primer stones, from a translator's notes, behind a warden door and by the campfire.
+- **Warden doors** in some ruins and caves show one mark and ask for three words. Four are offered. The right ones open it; wrong ones cost Wake and health and shut it until your next expedition. The answer is written somewhere else, in marks.
+- **The lore holds back.** Eight fragments were rewritten so that none states why the land wakes. The pieces are still there.
+- **Hints wait.** A kind of site shows only its general look from afar until you have opened two of that kind.
+- **The land turns over.** Each new expedition, every site you had emptied has a 25% chance of holding a new scene. You are told how many changed, not which.
+- **The Wake is in words.** The bar shows the band and whether it leans towards the next, and moves in steps. Route and Home costs read "a little", "some", "a good deal" or "a great deal" of Wake, with "into Restless" when a band would be crossed. Health costs stay exact. `?debug=wake` brings the numbers back.
+- **Going deeper.** Ruins and caves have two or three rooms. After each, up to three ways on are offered by their look alone; each costs Wake and is a tier richer. Or you leave.
+- **The camp.** A Make camp button, once an expedition: some Wake at once, then one of rest, honing a card, or learning a mark.
+- **Not done** from the same list: anomaly fields that move, a map that grows unreliable, gear wear and quirks, route planning at the sanctuary, and a dash to the stone after a hold.
+- Old saves are refused (save format 22).
+
 ### Combat rework: energy, statuses, new enemies and a deck that grows
 - **Energy and a hand of 5.** Each turn you have 3 energy and draw 5 cards. Play as many as you can pay for, then press End turn; the enemies act only then. Strike and Use item cost 1 energy.
 - **Block is a pool.** Block soaks up damage point for point until your next turn, and stacks. Armor still takes 1 or 2 off every blow, so it matters most against many small hits.

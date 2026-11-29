@@ -69,6 +69,8 @@ import { leadDef } from './leads.js';
 import { loreDef } from './lore.js';
 import { LORE_EVENTS } from './events/lore.js';
 import { LEAD_EVENTS } from './events/lead.js';
+import { SCRIPT_EVENTS } from './events/script.js';
+import { DOOR_CHOICES } from './glyphs.js';
 
 /**
  * Where an event can happen: every POI type, `travel` (travel events, §5.6)
@@ -84,7 +86,7 @@ export const REQUIREMENT_KINDS = Object.freeze(['tool', 'items', 'relic', 'knowl
 
 /** What an outcome can do. */
 export const EFFECT_KINDS = Object.freeze([
-  'reward', 'items', 'heal', 'damage', 'wake', 'battle', 'card', 'blueprint', 'teach',
+  'reward', 'items', 'heal', 'damage', 'wake', 'battle', 'card', 'blueprint', 'teach', 'glyph', 'inscription',
   'relic', 'lead', 'lore', 'study', 'reveal', 'spawn', 'chain',
 ]);
 
@@ -162,6 +164,8 @@ function effectProblems(effect, label, chains) {
       return v === true ? [] : [`${label}: blueprint must be true`];
     case 'teach':
       return v === true ? [] : [`${label}: teach must be true`];
+    case 'glyph': case 'inscription':
+      return v === true ? [] : [`${label}: ${kind} must be true`];
     case 'spawn':
       return Object.hasOwn(ENEMY_TYPES, v) ? [] : [`${label}: spawn has unknown enemy ${v}`];
     case 'chain':
@@ -231,7 +235,19 @@ function eventProblems(d, chains) {
   if (d.minWake !== undefined && !intAtLeast(d.minWake, 0)) problems.push(`${id}: minWake must be an integer >= 0`);
   if (d.maxWake !== undefined && !intAtLeast(d.maxWake, 0)) problems.push(`${id}: maxWake must be an integer >= 0`);
   if (intAtLeast(d.minWake, 0) && intAtLeast(d.maxWake, 0) && d.maxWake < d.minWake) problems.push(`${id}: maxWake is below minWake`);
-  for (const k of ['unique', 'followUp']) if (d[k] !== undefined && typeof d[k] !== 'boolean') problems.push(`${id}: ${k} must be true or false`);
+  for (const k of ['unique', 'followUp', 'manual']) if (d[k] !== undefined && typeof d[k] !== 'boolean') problems.push(`${id}: ${k} must be true or false`);
+  // A warden door (systems/script.js): four options that each speak a watchword, the right one first of two outcomes.
+  if (d.puzzle !== undefined && d.puzzle !== 'door') problems.push(`${id}: unknown puzzle ${d.puzzle}`);
+  if (Array.isArray(d.options)) {
+    const spoken = d.options.filter((o) => isPlainObject(o) && o.speak !== undefined);
+    if (d.puzzle !== 'door' && spoken.length) problems.push(`${id}: only a door's options speak`);
+    if (d.puzzle === 'door') {
+      if (d.unique || d.followUp) problems.push(`${id}: a door is neither unique nor a follow-up`);
+      if (spoken.map((o) => o.speak).sort().join() !== [...Array(DOOR_CHOICES).keys()].join()) problems.push(`${id}: a door needs one option for each of its ${DOOR_CHOICES} watchwords`);
+      if (spoken.some((o) => !Array.isArray(o.outcomes) || o.outcomes.length !== 2 || o.requires !== undefined)) problems.push(`${id}: a speaking option has two outcomes (right, wrong) and no requirements`);
+      if (typeof d.text !== 'string' || !d.text.includes('{ring}')) problems.push(`${id}: a door's text must show its {ring}`);
+    }
+  }
   // W11: an anomaly event names its kind, and only anomaly events do.
   if (d.anomaly !== undefined && !(anomalyDef(d.anomaly) && Array.isArray(d.sites) && d.sites.every((s) => s === 'anomaly'))) problems.push(`${id}: anomaly must name a kind, at anomaly sites only`);
   if (d.anomaly === undefined && Array.isArray(d.sites) && d.sites.includes('anomaly')) problems.push(`${id}: an anomaly event must name its kind`);
@@ -240,7 +256,7 @@ function eventProblems(d, chains) {
   // W12: a lead's site is only ever its own place.
   if (Array.isArray(d.sites) && d.sites.includes('lead') && d.sites.length !== 1) problems.push(`${id}: a lead event is at a lead site only`);
   if (d.weight !== undefined && !intAtLeast(d.weight, 1)) problems.push(`${id}: weight must be an integer >= 1`);
-  if (!Array.isArray(d.options) || d.options.length === 0 || d.options.length > MAX_OPTIONS) {
+  if (!Array.isArray(d.options) || d.options.length === 0 || d.options.length > (d.puzzle === 'door' ? DOOR_CHOICES + 1 : MAX_OPTIONS)) {
     problems.push(`${id}: options must be a list of 1-${MAX_OPTIONS}`);
     return problems;
   }
@@ -336,5 +352,5 @@ export function createEventSet(defs) {
  * lore events and lead sites (W12). Every task adds to this one set.
  */
 export const EVENTS = createEventSet([
-  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...ANOMALY_EVENTS, ...LORE_EVENTS, ...LEAD_EVENTS, ...TRAVEL_EVENTS,
+  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...ANOMALY_EVENTS, ...LORE_EVENTS, ...LEAD_EVENTS, ...TRAVEL_EVENTS, ...SCRIPT_EVENTS,
 ]);

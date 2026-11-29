@@ -25,9 +25,11 @@ import { probeButton } from './anomalyText.js';
 import { hexDistance } from '../world/hex.js';
 import { searchOptions, recoverOptions } from '../systems/leads.js';
 import { searchButton, recoverButton } from './leadText.js';
+import { checkCamp } from '../systems/camp.js';
+import { campButton } from './scriptText.js';
 
 /**
- * @typedef {{ kind: 'use' | 'interact' | 'searchLead' | 'recoverRemains' | 'gather' | 'probe' | 'return', o: object }} ContextOption
+ * @typedef {{ kind: 'use' | 'interact' | 'searchLead' | 'recoverRemains' | 'gather' | 'probe' | 'camp' | 'return', o: object }} ContextOption
  * @returns {ContextOption[]}
  */
 export function contextOptions(game, { travelling = false, selected = null } = {}) {
@@ -43,6 +45,8 @@ export function contextOptions(game, { travelling = false, selected = null } = {
     ...recoverOptions(game).map((o) => ({ kind: 'recoverRemains', o })),
     ...gatherOptions(game).map((o) => ({ kind: 'gather', o })),
     ...probe,
+    // The one camp of the expedition (systems/camp.js).
+    ...(!game.scene && checkCamp(game).ok ? [{ kind: 'camp', o: {} }] : []),
     ...(checkReturn(game).ok ? [{ kind: 'return', o: {} }] : []),
   ];
 }
@@ -54,6 +58,7 @@ export function buttonFor({ kind, o }) {
     case 'interact': return { key: `p${o.at.q},${o.at.r}`, kind, poi: o.poi.type, ...interactButton(o) };
     case 'use': return { key: `u${o.item}`, kind, resource: o.item, ...combatButton(kind, o) };
     case 'return': return { key: kind, kind, ...returnButton() };
+    case 'camp': return { key: kind, kind, ...campButton() };
     case 'probe': return { key: `t${o.at.q},${o.at.r}`, kind, resource: 'stone', ...probeButton(o.distance) };
     case 'searchLead': return { key: `l${o.at.q},${o.at.r}`, kind, poi: 'lead', ...searchButton(o) };
     case 'recoverRemains': return { key: `x${o.at.q},${o.at.r}`, kind, poi: 'remains', ...recoverButton() };
@@ -65,6 +70,7 @@ export function buttonFor({ kind, o }) {
 export function actionFor({ kind, o }) {
   switch (kind) {
     case 'return': return { type: 'return' };
+    case 'camp': return { type: 'camp' };
     case 'use': return { type: 'use', item: o.item };
     default: return { type: kind, at: o.at }; // interact, gather
   }

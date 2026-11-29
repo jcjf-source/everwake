@@ -222,7 +222,7 @@ test('a POI coming into sight is discovered once, logged, journalled, and interr
   assert.equal(turns.perform(game, { type: 'move', to: hex(1, 0) }).interrupt, null, 'step 1: nothing new');
   // The camp is sighted from 6 hexes (W05), long before its hex is seen.
   let r = turns.perform(game, { type: 'move', to: hex(2, 0) });
-  assert.deepEqual(r.events, [{ type: 'discovered', at: hex(7, 1), poi: 'camp', name: 'Cold hearth', from: hex(2, 0), sighted: true, event: game.changes.siteEvent(hex(7, 1)).id }]);
+  assert.deepEqual(r.events, [{ type: 'discovered', at: hex(7, 1), poi: 'camp', name: 'Cold hearth', from: hex(2, 0), sighted: true, event: game.changes.siteEvent(hex(7, 1)).id, familiar: false }]);
   assert.deepEqual(r.interrupt, { reason: 'discovery' });
   assert.deepEqual(game.journal.entries.at(-1), { turn: 2, ...r.events[0] });
   assert.match(clockText.describeEvents(r.events), /^Sighted Cold hearth \(abandoned camp\) · 6 hexes east/);

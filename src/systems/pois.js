@@ -47,6 +47,14 @@ import { siteEventOf, openScene, noteSiteEvent } from './sites.js';
 import { startHold, isAttuned } from './waystones.js';
 import { siteInSight } from './sighting.js';
 import { bandItems } from './bands.js';
+import { SHIFT } from '../data/expeditionTuning.js';
+import { SIGHTING } from '../data/sighting.js';
+
+/**
+ * Has the player opened enough sites of `type` to read one from afar (its event's own hint)?
+ * A kind never seen from afar (a chest: data/sighting.js) is found underfoot, so it is always plain.
+ */
+export const isFamiliar = (game, type) => !Object.hasOwn(SIGHTING, type) || (game.progress?.familiar?.[type] ?? 0) >= SHIFT.familiar;
 
 /** Hexes away from a POI that the player may use it from. */
 export const INTERACT_REACH = 1;
@@ -70,7 +78,10 @@ export function poiState(game, h) {
   const event = game.changes.siteEvent(h)?.id ?? null;
   // W09: whether a waystone is attuned.
   const attuned = poi.type === 'waystone' ? isAttuned(game, poi) : undefined;
-  return { at: { q: poi.q, r: poi.r }, poi, def: POI_TYPES[poi.type], used, left: Math.max(0, poi.uses - used), event, ...(attuned !== undefined ? { attuned } : {}) };
+  return {
+    at: { q: poi.q, r: poi.r }, poi, def: POI_TYPES[poi.type], used, left: Math.max(0, poi.uses - used), event,
+    familiar: isFamiliar(game, poi.type), ...(attuned !== undefined ? { attuned } : {}),
+  };
 }
 
 /** The `discovered` event for `poi`, drawing its site event first (W05). */
@@ -80,6 +91,8 @@ function discovered(game, p, sighted) {
   return {
     type: 'discovered', at: { q: p.q, r: p.r }, poi: p.type, name: p.name, from: { q: from.q, r: from.r },
     ...(sighted ? { sighted: true } : {}), ...(event ? { event } : {}),
+    // Until its kind is familiar, only what any such place looks like is told (ui/poiText.js).
+    ...(isFamiliar(game, p.type) ? {} : { familiar: false }),
   };
 }
 

@@ -185,6 +185,8 @@ async function boot() {
   // every turn and on loading, so flows about other things never meet its bands. Saves stay ones a
   // real game could make (the Wake is never above its peak), which the save checks require.
   const debugCalm = new URLSearchParams(window.location.search).getAll('debug').includes('calm');
+  // Debug only: `?debug=wake` shows the Wake as exact numbers instead of in words (ui/wakeText.js).
+  wakeText.setWakeExact(new URLSearchParams(window.location.search).getAll('debug').includes('wake'));
   // Debug only (W02): `?debug=event` opens the event panel on a sample event (data/debugEvents.js)
   // when the page opens, before the game has events of its own (W03). Nothing is applied: the
   // outcome lists what its effects would do, and the game is not changed or saved.
@@ -620,7 +622,7 @@ async function boot() {
     const wake = game.expedition.status === 'active' ? game.expedition.wake : 0;
     const home = homeEstimate(game);
     wakeBar.show({
-      wake,
+      wake: wakeText.wakeShown(wake), // in steps, never the exact count (ui/wakeText.js)
       band: bandAt(wake).id,
       text: wakeText.describeWake(wake),
       label: wakeText.describeWakeLabel(wake),
@@ -857,6 +859,7 @@ async function boot() {
         else if (kind === 'interact') readoutText = poiText.describeInteractRefused(result.reason, labelOf(o.at));
         else if (kind === 'return') readoutText = expeditionText.describeReturnRefused(result.reason);
         else if (kind === 'probe') readoutText = anomalyText.describeProbeRefused(result.reason);
+        else if (kind === 'camp') readoutText = 'You cannot make camp now';
         else if (kind === 'searchLead' || kind === 'recoverRemains') readoutText = leadText.describeLeadRefused(kind, result.reason);
         else readoutText = combatText.describeCombatRefused(kind, result.reason);
         refresh();
@@ -885,7 +888,7 @@ async function boot() {
     const told = lastEvents.find((e) => e.type === 'eventResolved');
     const lines = eventText.appliedLines(told.applied);
     if (lastEvents.some((e) => e.type === 'defeated')) lines.push('You fall, and wake at the sanctuary.');
-    const view = eventText.outcomeView({ text: told.text, effects: [], chain: told.chain }, lines, { fight: !!game.battle, pick: !!scenePick(game) });
+    const view = eventText.outcomeView({ text: told.text, effects: [], chain: told.chain }, lines, { fight: !!game.battle, pick: scenePick(game)?.pool ?? false });
     return { view };
   }
   // W04: a reward pick, through the pipeline like an option (eventPick: not a turn either).
@@ -897,9 +900,10 @@ async function boot() {
     const lines = eventText.pickedLines(told);
     if (lastEvents.some((e) => e.type === 'defeated')) lines.push('You fall, and wake at the sanctuary.');
     const deckPick = ['technique', 'hone', 'cut'].includes(told.pool);
-    const text = deckPick ? (told.picked ? 'You go over it once more, and walk on.' : 'You leave your deck as it is.')
+    const text = told.pool === 'rooms' ? (told.picked ? 'You go on, further in.' : 'You turn back for the open air.')
+      : deckPick ? (told.picked ? 'You go over it once more, and walk on.' : 'You leave your deck as it is.')
       : told.picked ? 'You pack it away.' : 'You leave it all where it lies.';
-    const view = eventText.outcomeView({ text, effects: [], chain: sceneEvent(game) ? game.scene.id : null }, lines, { fight: !!game.battle, pick: !!scenePick(game) });
+    const view = eventText.outcomeView({ text, effects: [], chain: sceneEvent(game) ? game.scene.id : null }, lines, { fight: !!game.battle, pick: scenePick(game)?.pool ?? false });
     return { view };
   }
   const eventPanel = createEventPanel(
@@ -1301,9 +1305,11 @@ async function boot() {
       dialog: document.getElementById('journal-dialog'),
       list: document.getElementById('journal-list'),
       summary: document.getElementById('journal-summary'),
+      script: document.getElementById('journal-script'),
     },
     {
       entries: () => game.journal.entries,
+      game: () => game,
       // As with the map, travel would carry on behind the modal: stop it.
       onOpen: () => travel.stop(),
       onPick(h) {

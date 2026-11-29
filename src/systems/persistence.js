@@ -23,6 +23,7 @@
  *                   research: { project: level }, W13, format 18: systems/research.js)
  *     (expedition.wakeCarry, format 18: units of a Wake, systems/wake.js WAKE_UNITS)
  *     (battle, format 15: a waystone's hold; format 20: no arena; format 21: energy and statuses, battle.js save version 7)
+ *     (progress.glyphs, .inscriptions, .shut, .familiar; scene.delve; expedition.camped: format 22)
  *     log:        the capped game log
  *   }
  *
@@ -74,6 +75,8 @@ import { blueprintsProblem } from './blueprints.js';
 import { deckProblem, techniquesProblem } from './deck.js';
 import { attunedProblem } from './waystones.js';
 import { leadsProblem } from './leads.js';
+import { scriptProblem } from './script.js';
+import { POI_TYPE_IDS } from '../data/pois.js';
 import { houndProblem } from './hound.js';
 import { sceneProblem, serializeScene } from './sites.js';
 import { LEG_UNITS } from './travelEvents.js';
@@ -83,7 +86,7 @@ import { researchProblem } from './research.js';
 import { groundOf } from './tools.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 21; // 21: energy and statuses (battle.js save version 7), the run deck, known techniques, new enemies
+export const SAVE_VERSION = 22; // 22: the wardens' script, going deeper, the camp, the land turning over
 
 /** The widest sight a player can have (base plus every Cartographer level). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer'));
@@ -197,6 +200,13 @@ function progressProblem(p) {
     ?? (Array.isArray(p.history) && p.history.every(isPlain) ? null : 'expedition history must be a list of reports');
 }
 
+/** Problem with the saved count of sites opened by kind, or null. */
+function familiarProblem(f) {
+  if (!isPlain(f)) return 'site familiarity must be an object';
+  for (const [type, n] of Object.entries(f)) if (!POI_TYPE_IDS.includes(type) || !isInt(n, 1)) return 'site familiarity must count sites by kind';
+  return null;
+}
+
 function expeditionProblem(x, history) {
   if (!isPlain(x)) return 'expedition must be an object';
   if (!isInt(x.number, 1)) return 'expedition number must be at least 1';
@@ -211,6 +221,7 @@ function expeditionProblem(x, history) {
   // W10: the Hound.
   const hound = houndProblem(x.hound);
   if (hound) return hound;
+  if (typeof x.camped !== 'boolean') return 'expedition camp must be true or false';
   // W11: steps in Mirefog towards the next lost health.
   if (x.mireCarry !== undefined && !isInt(x.mireCarry, 0, 99)) return 'expedition Mirefog steps are out of range';
   const finished = x.status === 'ended' ? x.number : x.number - 1;
@@ -284,6 +295,8 @@ function restore(data, radius, makeWorld) {
     ?? attunedProblem(progress.attuned, world)
     ?? anomalyKnowledgeProblem(progress, world)
     ?? leadsProblem(progress, world)
+    ?? scriptProblem(progress, world)
+    ?? familiarProblem(progress.familiar)
     ?? playerProblem(data.player, groundOf({ world, progress }), POUCH.capacity + upgradeEffects(progress.upgrades).pouch, relicSlotsOf({ progress }))
     ?? expeditionProblem(expedition, progress.history)
     ?? logProblem(data.log);

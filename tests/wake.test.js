@@ -48,8 +48,8 @@ test('the bands: Quiet, Stirring, Restless, Surging and Breaking, from 0, 25, 50
   assert.equal(BREAKING, 100);
   // Past Breaking: 1 health per 4 move-cost, 1 more per 10 Wake above it.
   assert.deepEqual([99, 100, 109, 110, 130].map(hurtRate), [0, 1, 1, 2, 4]);
-  assert.equal(WT.describeWake(32), 'Wake 32 · Stirring');
-  assert.equal(WT.describeWakeLabel(104), 'Wake 104 of 100, Breaking');
+  assert.equal(WT.describeWake(32), 'Stirring');
+  assert.equal(WT.describeWakeLabel(104), 'The Wake: Breaking');
 });
 
 test('raiseWake: a whole amount with its event and band crossings; never below 0; the peak is kept; nothing between expeditions', () => {

@@ -99,6 +99,7 @@ export function choiceKind(c) {
   if ('items' in c) return 'items';
   if ('card' in c) return 'card';
   if ('relic' in c) return 'relic';
+  if ('room' in c) return 'room';
   return deckChoiceKind(c);
 }
 

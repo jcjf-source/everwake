@@ -23,7 +23,7 @@ import * as clockText from '../src/ui/clockText.js';
 import * as eventText from '../src/ui/eventText.js';
 import * as poiText from '../src/ui/poiText.js';
 import { asciiGame } from './helpers/asciiMap.js';
-import { winBattle, fleeBattle } from './helpers/battle.js';
+import { winBattle, fleeBattle, leaveRooms } from './helpers/battle.js';
 
 // ---------------------------------------------------------------- the ruins events
 
@@ -89,7 +89,9 @@ test('using ruins opens the scene of its event: the site is spent, and only its 
   const id = r.events[0].event;
   assert.ok(EVENTS.byId[id], 'an event was drawn');
   assert.deepEqual(r.events[0], { type: 'interacted', at: hex(3, 1), poi: 'ruins', name: 'Broken chapel', use: 1, left: 0, found: {}, event: id });
-  assert.deepEqual(game.scene, { at: hex(3, 1), id, step: 0, stage: 'choose', after: null, pick: null });
+  // Ruins in the Inner Wilds go two rooms deep: the scene remembers which it is in.
+  assert.deepEqual(game.scene, { at: hex(3, 1), id, step: 0, stage: 'choose', after: null, pick: null, delve: { depth: 1, max: 2, seen: [id] } });
+  assert.deepEqual(game.progress.familiar, { ruins: 1 });
   assert.equal(poiState(game, hex(3, 1)).left, 0);
   assert.deepEqual(game.changes.siteEvent(hex(3, 1)), { id, expedition: 1 });
   for (const action of [{ type: 'wait' }, { type: 'move', to: hex(1, 1) }, { type: 'interact', at: hex(3, 1) }]) {
@@ -113,6 +115,9 @@ test('an option is not a turn; its outcome applies, is told, tallied, and ends t
   assert.deepEqual(r.events[0].applied, [{ kind: 'items', items: { herbs: 2 } }]);
   assert.deepEqual(r.events[0].found, { herbs: 2 });
   assert.equal(countOf(game.player.inventory, 'herbs'), herbs + 2);
+  // The room is done; the ruins go on (going deeper is its own test). Leaving ends the scene.
+  assert.equal(scenePick(game).pool, 'rooms');
+  leaveRooms(turns, game);
   assert.equal(game.scene, null);
   assert.equal(game.expedition.tally.found.herbs, 2);
   assert.equal(clockText.describeEvents(r.events), 'Pick what you know · Found: 2 herbs');
@@ -169,6 +174,7 @@ test('a reward is a pick of 1 of 3 (W04): the scene waits for it, then ends', ()
   assert.equal(game.clock.turn, turn, 'not a turn');
   assert.equal(p.events[0].type, 'rewardPicked');
   assert.deepEqual(p.events[0].picked, choice);
+  leaveRooms(turns, game);
   assert.equal(game.scene, null);
   if (choice.items) for (const [id, n] of Object.entries(choice.items)) assert.ok(countOf(game.player.inventory, id) >= n, id);
   // Taking nothing is a choice too.
@@ -180,6 +186,7 @@ test('a reward is a pick of 1 of 3 (W04): the scene waits for it, then ends', ()
   assert.equal(none.ok, true);
   assert.equal(none.events[0].picked, null);
   assert.equal(JSON.stringify(g.game.player), before);
+  leaveRooms(g.turns, g.game);
   assert.equal(g.game.scene, null);
 });
 
@@ -207,6 +214,7 @@ test('a battle in a scene: won, the outcome goes on; fled, it is lost', () => {
   assert.equal(game.scene.stage, 'pick', 'then the pick');
   assert.notEqual(game.scene.pick.pool, 'technique');
   assert.equal(turns.perform(game, { type: 'eventPick', choice: 0 }).ok, true);
+  leaveRooms(turns, game);
   assert.equal(game.scene, null);
 
   const g = setup('ruinsSentry');
@@ -235,6 +243,7 @@ test('a chain goes on to the follow-up at the same site, after its battle if it 
   assert.ok(spawn.at, 'room for it');
   assert.ok(hexDistance(spawn.at, hex(3, 1)) <= 2);
   assert.equal(game.enemies.at(spawn.at).mode, 'hunting');
+  leaveRooms(turns, game);
   assert.equal(game.scene, null);
 });
 
@@ -319,7 +328,7 @@ test('a scene under way is saved and resumed, and one that does not fit is refus
     assert.equal(res.ok, false, String(re));
     assert.match(res.error, re);
   };
-  rejects((d) => { d.scene.id = 'nope'; }, /cannot be there/);
+  rejects((d) => { d.scene.id = 'nope'; }, /cannot be there|rooms/);
   rejects((d) => { d.scene.stage = 'battle'; }, /battle/);
   // Through the scene and its save, step for step.
   const option = sceneEvent(game).options.findIndex((o) => !o.requires);

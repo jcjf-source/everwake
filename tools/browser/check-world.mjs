@@ -174,7 +174,8 @@ async function verifyMovement(w, h, isTouch) {
   await until(async () => !(await travelling()), 15000);
   st = await playerState();
   check(st.turn > 2 && !hexEquals(st.pos, step), `the second tap walks the route, a turn a step (turn ${st.turn})`);
-  check((await text('wake-text')).startsWith('Wake '), `the Wake bar shows the Wake: "${await text('wake-text')}"`);
+  // The Wake is told in words: its band, never a number (ui/wakeText.js).
+  check(/^(Quiet|Stirring|Restless|Surging|Breaking)/.test(await text('wake-text')) && !/\d/.test(await text('wake-text')), `the Wake bar shows the Wake's band: "${await text('wake-text')}"`);
 
   await load({ keepSave: true });
   const back = await playerState();

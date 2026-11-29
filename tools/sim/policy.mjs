@@ -250,6 +250,8 @@ export function sceneChoice(game) {
   // W04: a reward pick. A heal when under half health, else the first choice; never nothing.
   const offer = scenePick(game);
   if (offer && offer.pool === 'cut') return { type: 'eventPick', choice: null };
+  // The way further in: on while in good health, else out.
+  if (offer && offer.pool === 'rooms') return { type: 'eventPick', choice: game.player.health >= 0.6 * game.player.maxHealth ? 0 : null };
   if (offer && (offer.pool === 'technique' || offer.pool === 'hone')) return { type: 'eventPick', choice: 0 };
   if (offer) {
     const low = game.player.health < 0.5 * game.player.maxHealth;
@@ -257,7 +259,10 @@ export function sceneChoice(game) {
     const at = low ? offer.choices.findIndex(heals) : -1;
     return { type: 'eventPick', choice: at >= 0 ? at : 0 };
   }
-  const options = optionsOf(sceneEvent(game), eventContextOf(game)).filter((o) => o.available);
+  const event = sceneEvent(game);
+  // A warden door: the sim doesn't read the marks, so it never guesses.
+  if (event.puzzle === 'door') return { type: 'eventChoose', option: event.options.findIndex((o) => o.speak === undefined) };
+  const options = optionsOf(event, eventContextOf(game)).filter((o) => o.available);
   const low = game.player.health < 0.5 * game.player.maxHealth;
   const pick = (low && options.find((o) => !o.risk)) || options[0];
   return { type: 'eventChoose', option: pick.index };

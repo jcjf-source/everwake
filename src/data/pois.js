@@ -37,6 +37,8 @@ export const FIND_TIERS = Object.freeze(TIERS.map((t) => t.id));
 const defs = [
   {
     id: 'ruins', name: 'Ruins', verb: 'Search', done: 'searched', uses: [2, 3], effect: 'finds',
+    // How many rooms deep it goes, by distance tier (systems/sites.js: going deeper).
+    rooms: Object.freeze({ inner: 2, mid: 3, deep: 3 }),
     names: ['Fallen watchtower', 'Broken chapel', 'Sunken hall', 'Toppled colonnade', 'Old waystation'],
     finds: {
       inner: [[3, { stone: 3 }], [2, { stone: 2, herbs: 1 }], [2, { herbs: 2 }], [2, { wood: 2, stone: 1 }], [1, { healingPotion: 1, stone: 1 }], [1, { ringMail: 1 }], [1, { shortSword: 1 }], [1, { card: 'herbalSurge' }]],
@@ -68,6 +70,7 @@ const defs = [
   },
   {
     id: 'cave', name: 'Cave', verb: 'Search', done: 'searched', uses: [1, 1], effect: 'finds',
+    rooms: Object.freeze({ inner: 2, mid: 2, deep: 3 }),
     names: ['Cave mouth', 'Dark hollow', 'Mountain cleft'],
     finds: {
       inner: [[3, { stone: 3, herbs: 1 }], [2, { stone: 2 }], [2, { herbs: 2 }], [1, { shortSword: 1, stone: 1 }], [1, { card: 'smokeBomb' }]],

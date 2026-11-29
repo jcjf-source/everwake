@@ -15,6 +15,7 @@ import { describeBattleEvent } from './battleText.js';
 import { describePouchEvent } from './pouchText.js';
 import { describeCraftEvent } from './craftText.js';
 import { describeSceneEvent } from './eventText.js';
+import { describeScriptEvent } from './scriptText.js';
 import { describeRelicEvent } from './relicText.js';
 import { describeAnomalyEvent } from './anomalyText.js';
 import { describeLeadEvent } from './leadText.js';
@@ -36,6 +37,8 @@ export function describeEvent(e) {
   if (e.type === 'interacted') return describeInteracted(e);
   const scene = describeSceneEvent(e);
   if (scene !== null) return scene;
+  const script = describeScriptEvent(e); // the wardens' marks, the camp, the land turning over
+  if (script !== null) return script;
   const relic = describeRelicEvent(e);
   if (relic !== null) return relic;
   const anomaly = describeAnomalyEvent(e); // W11

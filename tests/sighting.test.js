@@ -80,7 +80,10 @@ test('a ruins is sighted from 8 hexes with a clear line, pinned, discovered once
   assert.equal(game.memory.isSighted(hex(12, 0)), true);
   assert.equal(game.memory.isKnown(hex(12, 0)), false, 'the ground there stays unknown');
   assert.equal(game.memory.isKnown(hex(11, 0)), false);
-  assert.equal(clockText.describeEvents(r.events), `Sighted Broken chapel (ruins) · 8 hexes east · ${EVENTS.byId[e.event].hint}`);
+  // Ruins are not yet familiar: only what any ruins look like from afar. Once two have been opened, its own hint.
+  assert.equal(e.familiar, false);
+  assert.equal(clockText.describeEvents(r.events), 'Sighted Broken chapel (ruins) · 8 hexes east · Broken walls on the skyline.');
+  assert.equal(clockText.describeEvents([{ ...e, familiar: undefined }]), `Sighted Broken chapel (ruins) · 8 hexes east · ${EVENTS.byId[e.event].hint}`);
   assert.equal(P.journalText(game.journal.entries.at(-1)), 'Sighted Broken chapel (ruins) at q 12, r 0');
   // Seeing its hex later finds nothing new; the chest is found only when its hex is seen.
   for (let q = 5; q <= 9; q++) {

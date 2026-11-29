@@ -22,6 +22,7 @@ import { describeEvents } from '../src/ui/clockText.js';
 import { journalText } from '../src/ui/poiText.js';
 import { contextOptions, buttonFor, actionFor } from '../src/ui/contextActions.js';
 import { openLeadLines } from '../src/ui/leadText.js';
+import { leaveRooms } from './helpers/battle.js';
 
 const RADIUS = WORLD.radius;
 
@@ -179,6 +180,7 @@ test('a chain of leads: the cache gives the next lead, deep in', () => {
   const ruins = world.pois.find((p) => p.type === 'ruins' && tierOf(world, p) === 'mid');
   openAt(game, ruins, 'ruinsCompanyLedger');
   choose(turns, game, 0);
+  leaveRooms(turns, game); // the ruins go on; the lead is elsewhere
   const cache = leadAt(game, game.progress.leads[0].at);
   assert.equal(cache.id, 'companyCache');
   assert.equal(tierOf(world, cache.at), 'deep');
