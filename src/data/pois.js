@@ -10,6 +10,9 @@
  *  - `uses` [min, max]: how many interactions it holds (each one turn);
  *  - `effect`: 'finds' (each use yields one roll of `finds`, weighted) or
  *    'reveal' (the shrine: maps the land within `revealRadius` of it).
+ * Since W08 every type holds site events (data/events/), and a site opens
+ * its event instead; `effect` and its tables are what a site used before it
+ * had events (a save from before W03) still does.
  * `finds` has one table per distance tier (G10, world/tiers.js):
  * `{ inner, mid, deep }`, chosen by the POI's own tier. `inner` is the
  * table every POI used before G10; the Mid Wilds and the Deep Frontier give

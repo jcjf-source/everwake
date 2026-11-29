@@ -5,6 +5,14 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### W08: Events for every site type
+- **Camps, chests, shrines and caves** now open a scene with choices, as ruins do: 6 camp, 5 chest, 6 shrine and 6 cave events, spread across the Inner Wilds, Mid Wilds and Deep Frontier. Camps are about food, rest and other people’s leftovers; chests about getting them open; caves about the dark; shrines about the order that put the land to sleep.
+- **Deep Frontier ruins** have four events of their own (the drowned chapel, the ossuary, the collapsed hall, the beacon) instead of their find table.
+- **Shrines:** reading one is still how you map the land around it, now as one option among others: rest, a blueprint, a relic, or quieting the Wake a little.
+- **Travel events:** the pool has 16 (was 7): more gifts in the Quiet, more hazards from Stirring, and two hostile ones at Breaking that only offer costs to choose between.
+- **Fix:** a battle in tight terrain could leave the player with no action at all. Boxed in, with nowhere to step and no enemy beside you, you can now always flee.
+- Tests: W08 coverage and scene tests (`tests/sites.test.js`), the travel pool at Breaking (`tests/travelEvents.test.js`), the boxed-in battle (`tests/battle.test.js`); tests of the find tables use `tests/helpers/findsOnly.js`.
+
 ### Prototype: tilted view and storm (URL flags, visual only)
 - **`?view=tilt`** draws the main map with a tilted camera: thick slab tiles with sides, standing trees, rocks and snow-capped peaks, and water as one surface below the land, shaded from shallows to deep water, with ripples and foam along the shores. Unknown ground is a low dark slab, so the fog still hides the terrain. Tapping accounts for height, and pans and pinch zooms follow the tilt. The Map dialog keeps the flat view.
 - **`?weather=storm`** adds a storm over the map on its own canvas: dark sky, drifting cloud shadows, mist, rain and lightning, at 30 frames a second, paused behind dialogs and still with reduced motion. With `?view=tilt` the land turns colder, trees and grass lean and the water is choppier. No effect on play.

@@ -450,6 +450,9 @@ function buildBattle(state) {
   // ---------------------------------------------------------------- the player's actions
 
   const canStepTo = (to) => isHex(to) && hexDistance(to, player.position) === 1 && free(to);
+  /** No free hex to step to and no living enemy beside the player: a stalemate (see `flee`). */
+  const boxedIn = () => !DIRECTIONS.some((d) => canStepTo(hexAdd(player.position, d)))
+    && !living().some((e) => hexDistance(e.position, player.position) === 1);
 
   /**
    * Check an action: `{ type: 'card', index, target?, to? }`, `{ type: 'strike', target }`,
@@ -498,6 +501,10 @@ function buildBattle(state) {
         return { ok: true };
       }
       case 'flee':
+        // W08: boxed in (nowhere to step and no enemy beside you, as on a spit of land in a cramped
+        // arena), neither side can reach the other: the player may always walk away, so a battle
+        // can never leave them without an action.
+        if (boxedIn()) return { ok: true };
         if (rules.noFlee) return { ok: false, reason: 'noFlee' };
         return isEdge(player.position) ? { ok: true } : { ok: false, reason: 'notEdge' };
       default:

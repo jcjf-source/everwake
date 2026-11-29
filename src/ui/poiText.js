@@ -118,14 +118,14 @@ export function describeInteracted(e) {
   const def = POI_TYPES[e.poi];
   const verbed = cap(def.done);
   const name = poiName(e.poi, e.name);
+  // W03: a site with an event opens its scene; what it gives is told by the scene (W08: shrines too).
+  if (e.event) return `${verbed} ${name}: ${EVENTS.byId[e.event]?.title ?? 'something happened here'}`;
   if (def.effect === 'reveal') {
     const what = e.revealed > 0
       ? `the land around is revealed (${plural(e.revealed, 'hex', 'hexes')} mapped)`
       : 'the land around is already on your map';
     return `${verbed} ${name}: ${what}`;
   }
-  // W03: a site with an event opens its scene; what it gives is told by the scene.
-  if (e.event) return `${verbed} ${name}: ${EVENTS.byId[e.event]?.title ?? 'something happened here'}`;
   const rest = e.left > 0 ? ` · ${plural(e.left, ...(USE_NOUNS[def.verb] ?? ['use', 'uses']))} left` : '';
   const found = describeFound(e.found);
   if (found) return `${verbed} ${name}: found ${found}${rest}`;

@@ -53,6 +53,10 @@ import { isChargedCard } from './battleCards.js';
 import { ENEMY_TYPES } from './enemies.js';
 import { RUINS_EVENTS } from './events/ruins.js';
 import { TRAVEL_EVENTS } from './events/travel.js';
+import { CAMP_EVENTS } from './events/camp.js';
+import { CHEST_EVENTS } from './events/chest.js';
+import { SHRINE_EVENTS } from './events/shrine.js';
+import { CAVE_EVENTS } from './events/cave.js';
 import { REWARD_POOL_IDS } from './rewards.js';
 import { relicDef } from './relics.js';
 
@@ -301,6 +305,9 @@ export function createEventSet(defs) {
 
 /**
  * The game's events, one file per site kind under data/events/: the ruins
- * (W03) and the starter travel events (W07). W08 adds the rest. Every task adds to this one set.
+ * (W03, deep ruins W08), travel events (W07, filled out by W08), and
+ * camps, chests, shrines and caves (W08). Every task adds to this one set.
  */
-export const EVENTS = createEventSet([...RUINS_EVENTS, ...TRAVEL_EVENTS]);
+export const EVENTS = createEventSet([
+  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...TRAVEL_EVENTS,
+]);

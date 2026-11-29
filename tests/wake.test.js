@@ -4,6 +4,7 @@
  * extra spawns after a site. Route estimates: wakeRoute.test.js; what each
  * band does to enemies: bands.test.js.
  */
+import { findsOnly } from './helpers/findsOnly.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
@@ -141,6 +142,7 @@ test('past Breaking the land hurts: travel costs health, and at 0 the Wake bring
 test('at Breaking a find table gives twice as much', () => {
   const found = (wake) => {
     const { game, world, turns } = setup();
+    findsOnly(game); // the find table, not the chest's event (W08)
     world.setPoi(hex(4, 1), 'chest', 1, 'Old chest');
     game.player.position = hex(3, 1);
     game.memory.observe(game.player.position, 8);

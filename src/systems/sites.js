@@ -108,7 +108,10 @@ export function unappliedEffects(event) {
 
 /**
  * The event of the site `poi`: the one recorded for it, else the one it
- * would draw now, else null (it keeps its finds: see the header).
+ * would draw now, else null (it keeps its finds: see the header). Draws
+ * from `game.events` when a game has its own set (tests and the simulation
+ * can leave out site events to exercise the find tables; never saved),
+ * else from EVENTS.
  */
 export function siteEventOf(game, poi) {
   const recorded = game.changes.siteEvent(poi);
@@ -116,7 +119,7 @@ export function siteEventOf(game, poi) {
   if (game.changes.poiUsesTaken(poi) > 0) return null;
   const number = game.expedition?.number ?? 0;
   const met = game.changes.siteEvents();
-  return drawEvent(EVENTS, {
+  return drawEvent(game.events ?? EVENTS, {
     site: poi.type,
     tier: tierOf(game.world, poi),
     wake: game.expedition?.wake ?? 0,

@@ -3,6 +3,7 @@
  * the map and in battle, find tables by tier, older saves, the tier event,
  * the report row and the Map dialog's rings.
  */
+import { findsOnly } from './helpers/findsOnly.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexKey, hexNeighbors, hexRing } from '../src/world/hex.js';
@@ -112,7 +113,8 @@ test('find tables are chosen by the POI\'s tier, seeded and repeatable; cards no
 
 test('searching a place uses its own tier\'s table', () => {
   const { game, turns } = setup();
-  const poi = world.pois.find((p) => p.type !== 'shrine' && p.type !== 'ruins' && tierOf(world, p) === 'mid'); // W03: ruins open a scene
+  findsOnly(game); // W03/W08: sites open scenes; this is about the find tables they fall back on
+  const poi = world.pois.find((p) => p.type !== 'shrine' && tierOf(world, p) === 'mid');
   assert.ok(poi, 'a place in the Mid Wilds');
   moveTo(game, poi);
   game.memory.observe(poi, SIGHT_RADIUS);

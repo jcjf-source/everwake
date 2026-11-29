@@ -1,3 +1,8 @@
+import { CAMP_EVENTS } from '../src/data/events/camp.js';
+import { CHEST_EVENTS } from '../src/data/events/chest.js';
+import { SHRINE_EVENTS } from '../src/data/events/shrine.js';
+import { CAVE_EVENTS } from '../src/data/events/cave.js';
+import { POI_TYPE_IDS } from '../src/data/pois.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexNeighbors } from '../src/world/hex.js';
@@ -22,20 +27,37 @@ import { winBattle, fleeBattle } from './helpers/battle.js';
 
 // ---------------------------------------------------------------- the ruins events
 
-test('the ruins have eight events for the Inner and Mid Wilds, all of them playable now', () => {
+test('the ruins have eight events for the Inner and Mid Wilds and four for the Deep Frontier, all of them playable now', () => {
   const drawn = RUINS_EVENTS.filter((d) => !d.followUp);
-  assert.equal(drawn.length, 8);
+  assert.equal(drawn.filter((d) => !d.tiers.includes('deep')).length, 8);
+  assert.equal(drawn.filter((d) => d.tiers.includes('deep')).length, 4, 'W08: deep ruins have events');
   for (const d of RUINS_EVENTS) {
     assert.deepEqual(d.sites, ['ruins'], d.id);
-    assert.ok(d.tiers.every((t) => t === 'inner' || t === 'mid'), d.id);
     assert.deepEqual(unappliedEffects(d), [], `${d.id} uses only effects the game applies (${APPLIED_EFFECTS.join(', ')})`);
     assert.ok(d.options.length >= 2, `${d.id}: a choice, not a single button`);
   }
   for (const tier of ['inner', 'mid']) assert.ok(eventCandidates(EVENTS, { site: 'ruins', tier }).length >= 6, tier);
-  assert.equal(eventCandidates(EVENTS, { site: 'ruins', tier: 'deep' }).length, 0, 'deep ruins keep their finds until W08');
   // Some option in the set shows each kind of need the panel greys.
   const needs = new Set(RUINS_EVENTS.flatMap((d) => d.options.flatMap((o) => Object.keys(o.requires ?? {}))));
   for (const k of ['tool', 'items', 'minHealth']) assert.ok(needs.has(k), k);
+});
+
+test('W08: every site type has events in every tier, all of them playable now, so no site falls back on its finds', () => {
+  for (const [site, list] of [['camp', CAMP_EVENTS], ['chest', CHEST_EVENTS], ['shrine', SHRINE_EVENTS], ['cave', CAVE_EVENTS]]) {
+    for (const d of list) {
+      assert.deepEqual(d.sites, [site], d.id);
+      assert.deepEqual(unappliedEffects(d), [], `${d.id} uses only effects the game applies`);
+      assert.ok(d.options.length >= 2, `${d.id}: a choice, not a single button`);
+    }
+  }
+  for (const site of POI_TYPE_IDS) {
+    for (const tier of ['inner', 'mid', 'deep']) {
+      assert.ok(eventCandidates(EVENTS, { site, tier, wake: 0 }).length >= 2, `${site} ${tier}: at least two to draw from`);
+      assert.ok(eventCandidates(EVENTS, { site, tier, wake: 130 }).length >= 2, `${site} ${tier} at Breaking`);
+    }
+  }
+  // The shrine's old reveal is an option at every shrine.
+  for (const d of SHRINE_EVENTS) assert.ok(d.options.some((o) => !o.requires && o.outcomes.every((out) => out.effects.some((e) => e.reveal))), `${d.id}: an option that maps the land`);
 });
 
 // ---------------------------------------------------------------- scenes on a small map
@@ -325,4 +347,31 @@ test('a scene waiting on a reward pick (W04) is saved and resumed; a pick that d
   const a = turns.perform(game, { type: 'eventPick', choice: 1 });
   const b = turns.perform(back.game, { type: 'eventPick', choice: 1 });
   assert.deepEqual(b.events, a.events);
+});
+
+test('W08: a shrine opens its scene like any site; reading it maps the land', () => {
+  const { game, world, turns } = setup();
+  world.setPoi(hex(2, 2), 'shrine', 1, 'Wayshrine');
+  game.changes.recordSiteEvent(hex(2, 2), 'shrineMossStele', 1);
+  const r = enter(turns, game, hex(2, 2));
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(game.scene.id, 'shrineMossStele');
+  assert.equal(r.events[0].event, 'shrineMossStele');
+  assert.match(poiText.describeInteracted(r.events[0]), /^Read Wayshrine \(shrine\): The moss-grown stele$/);
+  const read = choose(turns, game, 0);
+  assert.equal(read.ok, true, read.reason);
+  assert.equal(game.scene, null, 'the scene is over');
+  assert.ok(read.events[0].applied.some((a) => a.kind === 'reveal'), 'the land around is mapped');
+});
+
+test('W08: chests, camps and caves open scenes too, each drawn from its own type and tier', () => {
+  for (const type of ['chest', 'camp', 'cave']) {
+    const { game, world, turns } = setup();
+    world.setPoi(hex(2, 2), type, 1, `Test ${type}`);
+    const r = enter(turns, game, hex(2, 2));
+    assert.equal(r.ok, true, `${type}: ${r.reason}`);
+    const event = EVENTS.byId[game.scene.id];
+    assert.ok(event.sites.includes(type) && event.tiers.includes('inner'), `${type}: ${event.id}`);
+    assert.deepEqual(r.events[0].found, {}, 'no find table roll');
+  }
 });

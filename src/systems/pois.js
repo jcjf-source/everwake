@@ -141,8 +141,10 @@ export function checkInteract(game, at) {
  */
 export function interactWith(game, at) {
   const { poi, def, used } = poiState(game, at);
-  // W03: a site with an event opens its scene (systems/sites.js), which spends it.
-  const scene = def.effect === 'finds' ? siteEventOf(game, poi) : null;
+  // W03: a site with an event opens its scene (systems/sites.js), which spends it. Since W08
+  // every site type has events, shrines included; the finds and the shrine's reveal below are
+  // left for a site used before it had events (a save from before W03).
+  const scene = siteEventOf(game, poi);
   if (scene) {
     openScene(game, poi, scene);
     return [{ type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left: 0, found: {}, event: scene }];

@@ -615,6 +615,12 @@ The design is [`EXPLORATION_REWORK.md`](EXPLORATION_REWORK.md); the tasks are it
 - **Auto-walk:** `moveIntent.nextLegTowards(world, state, site)` is the next leg towards a site (`planApproach` once its hex is mapped, else `planTowards`), or null when in reach or no nearer. Each leg ends nearer, so a walk ends. Towards previews carry `towards: true`; after a stop, tapping the site re-plans with it and travels at once. `travel.js` takes `next()` (asked on arrival unless the last step interrupted; a `leg` event, then the steps) and `guard(hex)` (a reason halts before the step: a `halted` event). main.js guards with `routeEstimate(game, [to]).deadly`. `STEP_DELAY_MS` is 100.
 - **Saves:** format 14 adds `travelCarry` (0–11), `travelChecks` and `travelMet` (travel event ids) to the expedition, reset by `freshTravel()` at set-out and at every ending.
 
+### Events for every site type (W08)
+- **Data:** `src/data/events/camp.js` (6), `chest.js` (5), `shrine.js` (6), `cave.js` (6), four Deep Frontier ruins in `ruins.js`, and the travel pool filled to 16 in `travel.js`, all in the one `EVENTS` set. Every site type has at least two events in every tier, in the Quiet and at Breaking, so a site never falls back on its find table in play. Hostile travel events (`minWake: 100`) give nothing away; the gentlest ones end at a `maxWake`.
+- **Shrines** open scenes like every other site (`pois.interactWith` asks `siteEventOf` for every type). Their old reveal is an option at every shrine; others rest, teach a blueprint, give a relic, or lower the Wake a little. The find tables and the shrine's direct reveal are kept for a site no event fits (none in `EVENTS`).
+- **`game.events`** (never saved): a game may carry its own event set, which `siteEventOf` draws from instead of `EVENTS`. Tests of the find tables give a set with no site events (`tests/helpers/findsOnly.js`).
+- **Boxed in:** a player with no free hex to step to and no enemy beside them may always flee, even with a relic that forbids it (`battle.js` `boxedIn`). Event battles at sites in tight terrain made this reachable, and without it the battle had no action at all (standing decision 15).
+
 ## Testing
 - Unit tests for hex geometry, coordinate conversions, distance, neighbors, deterministic generation, and pathfinding.
 - Integration/manual checks for movement, action turn costs, fog updates, encounter interruption, death return, and persistence across reload.

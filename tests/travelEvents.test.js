@@ -55,6 +55,21 @@ test('the starter travel events are travel-only, playable now, and turn darker f
   assert.ok(eventCandidates(EVENTS, { site: 'ruins', tier: 'inner' }).every((d) => !d.sites.includes('travel')), 'sites never draw travel events');
 });
 
+test('W08: the travel pool is full, and at Breaking it is hostile: no gifts, only costs to choose between', () => {
+  assert.ok(TRAVEL_EVENTS.length >= 15, `${TRAVEL_EVENTS.length} travel events`);
+  for (const tier of ['inner', 'mid', 'deep']) {
+    const breaking = eventCandidates(EVENTS, { site: 'travel', tier, wake: 100 });
+    assert.ok(breaking.some((d) => d.minWake === 100), `${tier}: hostile events join at Breaking`);
+    assert.ok(!breaking.some((d) => d.maxWake !== undefined && d.maxWake < 100), `${tier}: the gentlest are gone by Breaking`);
+  }
+  for (const d of TRAVEL_EVENTS.filter((e) => e.minWake === 100)) {
+    for (const o of d.options) {
+      const gives = o.outcomes.some((out) => out.effects.some((e) => e.reward || e.heal || (e.items && Object.values(e.items).some((n) => n > 0))));
+      assert.ok(!gives, `${d.id}: ${o.label} gives nothing away`);
+    }
+  }
+});
+
 test('checks come every 6 move-cost of new ground and every 12 of walked ground, none in the ward; the chance rises with the Wake', () => {
   const { game, world } = setup();
   const ctx = { world, isWalked: game.memory.isWalked };
