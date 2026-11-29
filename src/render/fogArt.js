@@ -79,6 +79,48 @@ export function fogFrontier(cells, stateAt) {
   return { edge, outer };
 }
 
+/**
+ * How many rings each unknown hex lies from the nearest known one, out to
+ * `maxRings` (1 = touching a known hex). Unknown hexes further out are left
+ * out. Only on-screen cells are walked, and only which hexes are known
+ * matters, so this reveals nothing hidden. Pure; unit tested.
+ * @param {Array<{q:number,r:number}>} cells candidate hexes (on screen)
+ * @param {(h: {q:number,r:number}) => number} stateAt FOG state
+ * @param {number} maxRings
+ * @returns {Map<number, number>} keyed by fogKey(q, r)
+ */
+export function fogRings(cells, stateAt, maxRings) {
+  const onScreen = new Set();
+  let frontier = [];
+  for (const h of cells) {
+    onScreen.add(fogKey(h.q, h.r));
+    if (stateAt(h) !== FOG.UNKNOWN) frontier.push(h);
+  }
+  const seen = new Set(frontier.map((h) => fogKey(h.q, h.r)));
+  const rings = new Map();
+  for (let ring = 1; ring <= maxRings && frontier.length; ring++) {
+    const next = [];
+    for (const h of frontier) {
+      for (const d of DIRECTIONS) {
+        const q = h.q + d.q;
+        const r = h.r + d.r;
+        const id = fogKey(q, r);
+        if (seen.has(id) || !onScreen.has(id)) continue;
+        seen.add(id);
+        rings.set(id, ring);
+        next.push({ q, r });
+      }
+    }
+    frontier = next;
+  }
+  return rings;
+}
+
+/** Map key for a hex, as fogRings uses. */
+export function fogKey(q, r) {
+  return q * 65536 + r;
+}
+
 let sprites; // undefined: not built yet; null: no canvas API (Node tests)
 
 function makeCanvas(px) {

@@ -450,3 +450,15 @@ test('renderer: walked footprints are drawn only when asked (debug), on walked k
   assert.equal(footprints({ ...base, walked: null }).length, 0);
   assert.equal(footprints({ ...base, walked: m.isWalked }).length, 4, 'two prints on each of the two walked hexes');
 });
+
+test('fogRings counts rings out from known hexes and stops at the limit', async () => {
+  const { fogRings, fogKey } = await import('../src/render/fogArt.js');
+  const cells = hexesInRange(ORIGIN, 6);
+  const stateAt = (h) => (h.q === 0 && h.r === 0 ? FOG.VISIBLE : FOG.UNKNOWN);
+  const rings = fogRings(cells, stateAt, 3);
+  assert.equal(rings.has(fogKey(0, 0)), false);
+  for (const h of cells) {
+    const d = hexDistance(ORIGIN, h);
+    assert.equal(rings.get(fogKey(h.q, h.r)), d >= 1 && d <= 3 ? d : undefined);
+  }
+});

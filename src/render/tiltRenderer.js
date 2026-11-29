@@ -36,7 +36,7 @@ import { drawSanctuary } from './terrainArt.js';
 import { drawRoute, drawNoWayMarker, drawPlayer } from './entityArt.js';
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
-import { drawFogEdge } from './fogArt.js';
+import { drawFogEdge, fogRings, fogKey } from './fogArt.js';
 import { drawResourceNodes, drawGatherTargets, NODE_MIN_SIZE } from './resourceArt.js';
 import { drawPois, drawSightedPois, drawInteractTargets, POI_MIN_SIZE } from './poiArt.js';
 import { drawEnemies } from './enemyArt.js';
@@ -51,6 +51,8 @@ const FACE_SHADE = { 0: 0.5, 1: 0.6, 2: 0.44, 3: 0.68 };
 const BG = [14, 20, 22];
 const STORM_TINT = [26, 36, 48];
 const UNKNOWN_TOP = [36, 42, 54];
+/** Unknown slabs are drawn this many rings past the known ground, fading into the background; none beyond. */
+const UNKNOWN_FADE_RINGS = 4;
 const WATER_CALM = [[74, 132, 128], [58, 112, 120], [42, 88, 104], [30, 64, 82]];
 const WATER_STORM = [[70, 104, 108], [56, 90, 100], [42, 74, 88], [30, 56, 72]];
 const REMEMBERED_MIX = 0.58; // as the flat view's REMEMBERED_VEIL
@@ -148,9 +150,14 @@ export function drawTiltGrid(ctx, frame, layers, t = 0, motion = true) {
   const known = [];
   const water = [];
   const slabs = [];
+  // Unknown slabs fade out ring by ring past the known ground, then stop.
+  const rings = fog ? fogRings(cells, stateAt, UNKNOWN_FADE_RINGS) : null;
   for (const h of cells) {
     const st = stateAt(h);
-    if (st === FOG.UNKNOWN) { slabs.push(h); continue; }
+    if (st === FOG.UNKNOWN) {
+      if (rings.has(fogKey(h.q, h.r))) slabs.push(h);
+      continue;
+    }
     known.push(h);
     if (isWaterTerrain(tileAt(h).terrain)) water.push(h);
     else slabs.push(h);
@@ -179,7 +186,7 @@ export function drawTiltGrid(ctx, frame, layers, t = 0, motion = true) {
     g.fill(scene.waterScene.region);
     g.globalCompositeOperation = 'source-over';
   }
-  drawSlabs(g, frame, scene, { slabs, stateAt, tone, storm });
+  drawSlabs(g, frame, scene, { slabs, stateAt, tone, storm, rings });
   scene.sway = motion && size >= SWAY_MIN_SIZE && scene.trees <= SWAY_MAX_TREES;
   scene.motion = motion;
 
@@ -472,7 +479,7 @@ function drawWater(ctx, scene, t) {
   ctx.stroke(faint);
 }
 
-function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm }) {
+function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm, rings }) {
   const { view, tileAt } = frame;
   const { size } = view;
   // Rows back to front; within a row from the edges in (see tiltView.drawOrderKey).
@@ -499,7 +506,10 @@ function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm }) {
       const unknown = st === FOG.UNKNOWN;
       const tile = unknown ? null : tileAt(h);
       const z = view.heightAt(h);
-      let top = unknown ? UNKNOWN_TOP : tone(tileColour(tile));
+      const ring = unknown ? rings.get(fogKey(h.q, h.r)) : 0;
+      let top = unknown
+        ? mix(UNKNOWN_TOP, BG, Math.sqrt(ring / (UNKNOWN_FADE_RINGS + 1)))
+        : tone(tileColour(tile));
       if (st === FOG.REMEMBERED) top = mix(top, BG, REMEMBERED_MIX);
       const inset = unknown ? 0.92 : 0.965;
       const topPoly = hexPolygon(view, h, z, inset);
@@ -510,7 +520,7 @@ function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm }) {
         addPoly(faces.get(rgb(scale(top, FACE_SHADE[i]))), [topPoly[i], topPoly[j], basePoly[j], basePoly[i]]);
       }
       addPoly(tops.get(rgb(top)), topPoly);
-      if (outline) addPoly(edges, topPoly);
+      if (outline && ring <= 2) addPoly(edges, topPoly);
       if (!unknown && size >= PROP_MIN_SIZE) {
         addGround(details, view, h, tile, z, st, tone, storm);
         scene.trees += addStanding(standing, view, h, tile, z, st, tone);
