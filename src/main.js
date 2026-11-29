@@ -587,7 +587,19 @@ async function boot() {
   }
   showMusicButton(music.on);
   // Battle sounds (src/audio/sfx.js): one for each kind of thing a card or an enemy does, on the same switch.
-  const sfx = createSfx({ isOn: () => music.on });
+  const sfx = createSfx({ isOn: () => music.on, level: () => music.volume ** 2 });
+  // The volume slider under the music button: music and sounds together, remembered.
+  const volumeSlider = document.getElementById('volume');
+  if (volumeSlider) {
+    const showVolume = () => {
+      const pct = Math.round(music.volume * 100);
+      volumeSlider.value = String(pct);
+      volumeSlider.setAttribute('aria-valuetext', `${pct}%`);
+      volumeSlider.title = `Volume: ${pct}%`;
+    };
+    showVolume();
+    volumeSlider.addEventListener('input', () => { music.setVolume(Number(volumeSlider.value) / 100); showVolume(); });
+  }
   musicButton?.addEventListener('click', () => music.toggle());
   // Browsers let sound start only from a gesture that counts as one: a click, a released touch or a
   // key (not Escape). The first of them starts the music; Coords, a hex or any button will do.

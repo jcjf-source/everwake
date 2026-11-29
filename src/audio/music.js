@@ -19,6 +19,9 @@
  *   one waits where it was. Every change is a crossfade. They are streamed
  *   (an audio element each, fetched when first played), not decoded whole,
  *   so three long tracks cost little memory and nothing at start-up.
+ * - **Volume** (`setVolume`, 0 to 1) is remembered too (`everwake-volume`;
+ *   full with nothing saved). The level follows its square, so the slider
+ *   sounds even along its length. It scales the score and the tracks alike.
  * - The context is suspended while the page is hidden, and nothing is
  *   scheduled more than SCHEDULE_AHEAD seconds ahead, so it costs little.
  */
@@ -28,6 +31,7 @@ import { barPlan, frequencyOf, BEATS, tempoOf } from './score.js';
 export { createSfx } from './sfx.js';
 
 const STORAGE_KEY = 'everwake-music';
+const VOLUME_KEY = 'everwake-volume';
 const SCHEDULE_AHEAD = 0.4;
 const TICK_MS = 60;
 const MASTER = 0.6;
@@ -60,6 +64,24 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   let saved = null;
   try { saved = storage?.getItem(STORAGE_KEY) ?? null; } catch { saved = null; }
   let on = saved === null ? !prefersReducedMotion : saved === 'on';
+  let volume = 1;
+  try {
+    const v = Number.parseFloat(storage?.getItem(VOLUME_KEY) ?? '');
+    if (v >= 0 && v <= 1) volume = v;
+  } catch { volume = 1; }
+  /** The volume as a gain: its square. */
+  const level = () => volume * volume;
+  /** Move the score's and the tracks' buses to where they should be now, over about `seconds`. */
+  function settle(seconds) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    out.gain.cancelScheduledValues(t);
+    out.gain.setTargetAtTime(on && !live ? MASTER * level() : 0, t, seconds);
+    if (trackOut) {
+      trackOut.gain.cancelScheduledValues(t);
+      trackOut.gain.setTargetAtTime(on ? TRACK_LEVEL * level() : 0, t, seconds);
+    }
+  }
   let mood = { id: 'sanctuary', intensity: 0 };
   let ctx = null;
   let out = null;
@@ -144,8 +166,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       if (p !== current || live || broken) return;
       // The first track sounds: the synthesised score bows out under it.
       live = true;
-      out.gain.cancelScheduledValues(ctx.currentTime);
-      out.gain.setTargetAtTime(0, ctx.currentTime, 0.9);
+      settle(0.9);
     });
     el.addEventListener('error', () => fail());
     // A calm track near its end hands over to the next one.
@@ -163,10 +184,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     live = false;
     for (const p of [...players.calm, players.high]) p.el.pause();
     current = null;
-    if (on && ctx) {
-      out.gain.cancelScheduledValues(ctx.currentTime);
-      out.gain.setTargetAtTime(MASTER, ctx.currentTime, 0.8);
-    }
+    settle(0.8);
   }
 
   function fade(p, to) {
@@ -328,26 +346,16 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   function start() {
     if (!ctx && !build()) return;
     ctx.resume?.();
-    out.gain.cancelScheduledValues(ctx.currentTime);
-    out.gain.setTargetAtTime(live ? 0 : MASTER, ctx.currentTime, 0.8);
+    settle(0.8);
     if (nextBar < ctx.currentTime) nextBar = ctx.currentTime + 0.1;
     if (!timer) timer = setInterval(tick, TICK_MS);
     tick();
-    if (trackOut) {
-      trackOut.gain.cancelScheduledValues(ctx.currentTime);
-      trackOut.gain.setTargetAtTime(TRACK_LEVEL, ctx.currentTime, 0.8);
-      syncTracks();
-    }
+    syncTracks();
   }
 
   function stop() {
     if (!ctx) return;
-    out.gain.cancelScheduledValues(ctx.currentTime);
-    out.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
-    if (trackOut) {
-      trackOut.gain.cancelScheduledValues(ctx.currentTime);
-      trackOut.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
-    }
+    settle(0.25);
     clearInterval(timer);
     timer = null;
     setTimeout(() => {
@@ -396,6 +404,17 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     },
     /** The recorded track sounding now (its URL), or null (none has started, or they cannot be played): for checks. */
     get track() { return live && current && !broken ? current.url : null; },
+    /** How loud, 0 to 1 (the slider's position; the gain is its square). */
+    get volume() { return volume; },
+    /** Set how loud (remembered). Returns the volume kept. */
+    setVolume(next) {
+      const v = Math.max(0, Math.min(1, Number(next)));
+      if (!Number.isFinite(v)) return volume;
+      volume = v;
+      try { storage?.setItem(VOLUME_KEY, String(v)); } catch { /* private mode: not remembered */ }
+      if (on) settle(0.05);
+      return volume;
+    },
     /** Turn it on or off (remembered). Returns the new state. */
     toggle(want = !on) {
       on = !!want;

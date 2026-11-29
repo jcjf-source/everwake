@@ -138,6 +138,30 @@ html, body {
   gap: 0.5rem;
   pointer-events: none;
 }
+/* The volume slider under the music button: an ordinary range input turned on end (up is louder),
+   which every browser draws; lying down where the buttons are in two columns. */
+.hud-volume {
+  pointer-events: auto;
+  position: relative;
+  width: 44px;
+  height: 104px;
+  background: rgba(15, 22, 20, 0.75);
+  border: 1px solid rgba(154, 167, 160, 0.35);
+  border-radius: 4px;
+}
+.hud-volume input {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 88px;
+  height: 40px;
+  margin: 0;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  accent-color: var(--gold);
+  cursor: pointer;
+  touch-action: none;
+}
+.hud-volume input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .hud-button--icon {
   width: 44px;
   height: 44px;
@@ -353,6 +377,8 @@ html, body {
   .hud-inventory #pack-button { order: -1; }
   /* Six view buttons are too tall a stack on a landscape phone: two columns. */
   .hud-zoom { display: grid; grid-template-columns: repeat(2, 44px); }
+  .hud-volume { grid-column: 1 / -1; width: auto; height: 44px; }
+  .hud-volume input { transform: translate(-50%, -50%); }
 }
 
 /* Carried resources: a coloured dot per resource. */

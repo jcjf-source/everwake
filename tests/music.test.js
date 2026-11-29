@@ -69,3 +69,18 @@ test('the engine remembers on or off, and makes no sound without the Web Audio A
   assert.equal(m.mood.id, 'battle');
   assert.ok(m.tempo > 90);
 });
+
+test('the volume is full until set, is kept within 0 to 1, and is remembered', () => {
+  const kept = new Map();
+  const storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  const m = createMusic({ storage });
+  assert.equal(m.volume, 1);
+  assert.equal(m.setVolume(0.35), 0.35);
+  assert.equal(m.setVolume(7), 1);
+  assert.equal(m.setVolume(-2), 0);
+  assert.equal(m.setVolume('x'), 0, 'nonsense changes nothing');
+  m.setVolume(0.6);
+  assert.equal(createMusic({ storage }).volume, 0.6);
+  kept.set('everwake-volume', 'loud');
+  assert.equal(createMusic({ storage }).volume, 1, 'a saved value that is not a volume is ignored');
+});
