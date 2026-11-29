@@ -280,13 +280,15 @@ function blowOf(b, a) {
   const card = cardOf(b, a);
   if (a.type !== 'strike' && !card?.attack) return { damage: 0, kills: 0 };
   const foes = card?.attack?.all ? living(b) : living(b).filter((e) => e.id === a.target);
-  let damage = 0; let kills = 0;
+  let damage = 0; let kills = 0; let back = 0;
   for (const e of foes) {
     const d = b.previewOn(a, e.id)?.damage ?? 0;
     damage += d;
     if (d >= e.health) kills += 1;
+    // A countering enemy left standing strikes back.
+    else back += b.previewCounter(e.id)?.each ?? 0;
   }
-  return { damage, kills };
+  return { damage, kills, back };
 }
 
 /**
@@ -296,6 +298,8 @@ function blowOf(b, a) {
  *    Flee when the blows on their way won't finish you;
  *  - a card that costs nothing;
  *  - a blow that fells an enemy;
+ *  - never a blow on an enemy that would counter it for more than the
+ *    block held (a block card first, when that is all there is to hit);
  *  - when what is coming would hurt (more than the block you have): a dodge
  *    against one heavy blow, else the block card that covers it best;
  *  - a heal at half health or less;
@@ -343,7 +347,10 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
   if (free) return pick(free);
 
   const strikes = opts.filter((a) => a.type === 'strike' || (a.type === 'card' && cardOf(b, a).attack))
-    .map((a) => ({ a, ...blowOf(b, a), cost: Math.max(1, costOf(b, a)), charged: isCharged(b, a) }));
+    .map((a) => ({ a, ...blowOf(b, a), cost: Math.max(1, costOf(b, a)), charged: isCharged(b, a) }))
+    // A blow that a counter would answer for more than the block held is not worth it unless it kills.
+    .map((x) => ({ ...x, costly: (b.player().dodge > 0 ? 0 : Math.max(0, x.back - p.block)) >= 2 }));
+  const safe = strikes.filter((x) => !x.costly || x.kills > 0);
   // A blow that fells an enemy (a gear blow before a charged one, the cheapest first).
   const kill = strikes.filter((x) => x.kills > 0 && (!x.charged || spend === 'free' || foes.length === x.kills || share <= 0.5))
     .sort((x, y) => y.kills - x.kills || Number(x.charged) - Number(y.charged) || x.cost - y.cost)[0];
@@ -365,15 +372,20 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
   }
 
   // A charged strike that hits two or more.
-  const crowd = strikes.filter((x) => x.charged && ((cardOf(b, x.a).attack.all && foes.length >= 2) || (spend === 'free' && x.damage > 0)))
+  const crowd = safe.filter((x) => x.charged && ((cardOf(b, x.a).attack.all && foes.length >= 2) || (spend === 'free' && x.damage > 0)))
     .sort((x, y) => y.damage - x.damage)[0];
   if (crowd) return pick(crowd.a);
 
   // The best gear attack for its energy; a card that leaves a status goes first.
   const status = (a) => { const c = cardOf(b, a); return c && (c.expose || c.bleed || c.stagger) ? 1 : 0; };
-  const best = strikes.filter((x) => !x.charged && x.damage > 0)
+  const best = safe.filter((x) => !x.charged && x.damage > 0)
     .sort((x, y) => status(y.a) - status(x.a) || y.damage / y.cost - x.damage / x.cost || aim(x.a) - aim(y.a))[0];
   if (best) return pick(best.a);
+  // Only countering enemies to hit: put block up first, so the next blow is safe.
+  if (strikes.some((x) => x.costly && x.damage > 0) && p.energy >= 2) {
+    const cover = guards.find((a) => cardOf(b, a).block) ?? guards[0];
+    if (cover) return pick(cover);
+  }
   // Energy left and nothing to hit with: block with it.
   if (need > 0 && guards[0]) return pick(guards[0]);
   // Last, flee a fight that is going badly.

@@ -26,7 +26,7 @@ import { inSanctuaryWard } from './enemies.js';
 import { equipmentBonus } from './inventory.js';
 
 /** Extra attack for a charge. */
-export const CHARGE_BONUS = 2;
+export const CHARGE_BONUS = 4;
 /** Health restored for each turn ended on sanctuary ground. */
 export const SANCTUARY_RECOVERY = 2;
 

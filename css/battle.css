@@ -100,6 +100,8 @@
 .battle-tag[data-tag="Bleed"] { background: #3a1b16; color: #eea08f; }
 .battle-enemy__intent { color: var(--fog); }
 .battle-enemy[data-intent="attack"] .battle-enemy__intent { color: #eea08f; }
+.battle-enemy[data-intent="counter"] .battle-enemy__intent { color: #9fc0e0; font-weight: 600; }
+.battle-enemy[data-open] .battle-enemy__intent { color: #9fd49a; }
 .battle-enemy[data-intent="guard"] .battle-enemy__intent,
 .battle-enemy[data-intent="ward"] .battle-enemy__intent { color: var(--steel); }
 .battle-enemy[data-intent="wait"] .battle-enemy__intent,

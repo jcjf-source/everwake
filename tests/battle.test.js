@@ -171,12 +171,12 @@ test('strikes: armor counts against each blow, and block soaks the rest', () => 
   assert.equal(foe(b, 2).health, WOLF.health - SLASH, 'no enemy is out of reach');
   assert.equal(foe(b, 1).health, WOLF.health);
 
-  // Against a guarding skeleton: its block soaks the first blows.
-  b = withHand(['slash', 'slash', 'slash'], { enemies: [enemy('skeleton')] });
-  b.act({ type: 'endTurn' }); // it guards
-  const block = ENEMY_TYPES.skeleton.pattern[0].block;
+  // Against a husk behind its ward: its block soaks the first blows.
+  b = withHand(['slash', 'slash', 'slash'], { enemies: [enemy('husk')] });
+  b.act({ type: 'endTurn' }); // it wards
+  const block = ENEMY_TYPES.husk.pattern[0].block;
   assert.equal(foe(b).block, block);
-  const each = damageOf(5, ENEMY_TYPES.skeleton.defense);
+  const each = damageOf(5, ENEMY_TYPES.husk.defense);
   b = patched(b, (d) => { d.hand = ['slash', 'slash', 'slash']; });
   r = b.act({ type: 'card', index: 0, target: 1 });
   assert.deepEqual([r.events[0].damage, r.events[0].blocked, foe(b).block], [Math.max(0, each - block), Math.min(each, block), Math.max(0, block - each)]);
@@ -317,7 +317,7 @@ test('fleeing: the enemies act first, then you are away; a Weeping Stone forbids
 
   // Against an enemy that isn't about to strike, you get away clean.
   const s = battleWith({ enemies: [enemy('skeleton')] });
-  assert.equal(foe(s).intent.kind, 'guard');
+  assert.equal(foe(s).intent.kind, 'counter');
   assert.equal(s.act({ type: 'flee' }).outcome, 'fled');
   assert.equal(s.player().health, 24);
 
@@ -327,6 +327,82 @@ test('fleeing: the enemies act first, then you are away; a Weeping Stone forbids
 });
 
 // ---------------------------------------------------------------- enemies
+
+test('a counter answers each card that strikes it, against your block as it stands', () => {
+  const skeleton = ENEMY_TYPES.skeleton;
+  const back = damageOf(skeleton.attack - skeleton.pattern[0].less, 1);
+  // A parrying skeleton: every Slash is answered, at once, on your own turn.
+  let b = withHand(['slash', 'slash', 'brace'], { enemies: [enemy('skeleton')] });
+  assert.equal(foe(b).intent.kind, 'counter');
+  assert.deepEqual(b.previewCounter(1), { each: back });
+  assert.equal(b.previewIntent(1), null, 'a counter is not an attack on its way');
+  let r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual(types(r), ['battleStrike', 'battleEnemyAttack']);
+  assert.deepEqual([r.events[1].counter, r.events[1].name, r.events[1].damage], [true, 'parry', back]);
+  assert.equal(b.player().health, 24 - back);
+  // Block first, and the answer lands on it: the order of play matters.
+  b.act({ type: 'card', index: 1 });
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual([r.events[1].damage, r.events[1].blocked], [0, back]);
+  assert.equal(b.player().health, 24 - back);
+  // The basic Strike is answered too; at the enemies' turn the stance just ends.
+  r = b.act({ type: 'strike', target: 1 });
+  assert.equal(r.ok, false, 'no energy left');
+  r = b.act({ type: 'endTurn' });
+  assert.ok(!r.events.some((e) => e.type === 'battleEnemyAttack'), 'it does nothing more at the end of the turn');
+  assert.equal(foe(b).intent.kind, 'attack');
+
+  // A blow that fells it is not answered; nor is Bleed; a dodge makes the answer miss.
+  b = withHand(['slash'], { enemies: [enemy('skeleton', 1, { health: 2 })] });
+  assert.deepEqual(types(b.act({ type: 'card', index: 0, target: 1 })), ['battleStrike', 'battleEnemyDown', 'battleWon']);
+  b = withHand(['sidestep', 'slash'], { enemies: [enemy('skeleton')] });
+  b.act({ type: 'card', index: 0 });
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(r.events[1].type, 'battleEnemyMissed');
+  // Cleave is answered by each countering enemy it leaves standing, once.
+  b = withHand(['cleave'], { enemies: [enemy('skeleton', 1), wolf(2)] });
+  r = b.act({ type: 'card', index: 0 });
+  assert.equal(r.events.filter((e) => e.type === 'battleEnemyAttack').length, 1);
+
+  // A counter can be the blow that ends it, on your own turn.
+  b = withHand(['slash'], { player: { health: 1 }, enemies: [enemy('skeleton')] });
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual([r.outcome, types(r).at(-1)], ['defeated', 'battleDefeated']);
+
+  // Saved and restored mid-stance, it is the same battle.
+  b = withHand(['slash'], { enemies: [enemy('skeleton')] });
+  const again = restoreBattle(JSON.parse(JSON.stringify(b.serialize())), SEED);
+  assert.equal(again.ok, true, again.error);
+  assert.deepEqual(again.battle.previewCounter(1), b.previewCounter(1));
+});
+
+test('an enemy off balance takes more from every blow while it shows it', () => {
+  const open = ENEMY_TYPES.boar.pattern[0].open;
+  assert.ok(open > 0);
+  let b = withHand(['slash', 'slash'], { enemies: [enemy('boar')] });
+  assert.equal(foe(b).intent.open, open);
+  assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, SLASH + open);
+  let r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual([r.events[0].damage, r.events[0].open], [SLASH + open, true]);
+  // The turn after, it charges, and blows are their usual size again.
+  b.act({ type: 'endTurn' });
+  b = patched(b, (d) => { d.hand = ['slash']; d.player.energy = 3; });
+  assert.equal(foe(b).intent.name, 'charge');
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual([r.events[0].damage, r.events[0].open], [SLASH, undefined]);
+});
+
+test('Shield Bash strikes with the block you hold', () => {
+  const b = withHand(['brace', 'shieldBash']);
+  const bare = b.previewOn({ type: 'card', index: 1 }, 1).damage;
+  assert.equal(bare, damageOf(4, 1));
+  b.act({ type: 'card', index: 0 });
+  const block = BATTLE_CARDS.brace.block;
+  assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, bare + block, 'the preview counts it');
+  const r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(r.events[0].damage, bare + block);
+  assert.equal(b.player().block, block, 'the block is not spent');
+});
 
 test('patterns are carried out as shown, round and round', () => {
   const run = (type, turns, over = {}) => {
@@ -349,15 +425,15 @@ test('patterns are carried out as shown, round and round', () => {
   assert.ok(seen.every((s) => s.preview === null ? s.dealt === 0 : s.preview === s.dealt), 'what is shown is what is done');
   assert.equal(chargeBonusOf({ type: 'boar', charge: boar.charge + 1 }), CHARGE_BONUS + 1, 'a longer charge (the Wake) hits harder');
 
-  // A skeleton guards and attacks turn about; a wisp draws in light twice, then looses it.
-  assert.deepEqual(run('skeleton', 3).seen.map((s) => s.name), ['guard', 'attack', 'guard']);
+  // A skeleton parries and attacks turn about; a wisp draws in light twice, then looses it.
+  assert.deepEqual(run('skeleton', 3).seen.map((s) => s.name), ['parry', 'attack', 'parry']);
   ({ seen } = run('wisp', 3));
   assert.deepEqual(seen.map((s) => [s.name, s.dealt]), [['channel', 0], ['channel', 0], ['blast', damageOf(ENEMY_TYPES.wisp.attack, 1)]]);
 
   // A bear's roar makes every later blow harder.
   ({ seen } = run('bear', 5));
   const bear = ENEMY_TYPES.bear;
-  assert.deepEqual(seen.map((s) => s.dealt), [0, damageOf(bear.attack + 2, 1), damageOf(bear.attack + 2, 1), 0, damageOf(bear.attack + 4, 1)]);
+  assert.deepEqual(seen.map((s) => s.dealt), [0, damageOf(bear.attack + bear.pattern[0].rage, 1), damageOf(bear.attack + bear.pattern[0].rage, 1), 0, damageOf(bear.attack + 2 * bear.pattern[0].rage, 1)]);
 
   // An adder's bite leaves you bleeding only if it gets through your block.
   let b = withHand(['brace', 'brace'], { enemies: [enemy('adder')] });
@@ -379,7 +455,7 @@ test('patterns are carried out as shown, round and round', () => {
   b = battleWith({ player: { health: 999, maxHealth: 999 }, enemies: [enemy('husk', 1), wolf(2)] });
   b.act({ type: 'endTurn' });
   assert.deepEqual([foe(b, 1).block, foe(b, 2).block], [5, 5]);
-  assert.equal(b.previewOn({ type: 'strike', target: 2 }, 2).blocked, damageOf(3, WOLF.defense));
+  assert.equal(b.previewOn({ type: 'strike', target: 2 }, 2).blocked, damageOf(3, WOLF.defense) + WOLF.pattern[2].open, 'the wolf is circling: the ward soaks the harder blow');
   b.act({ type: 'endTurn' });
   assert.deepEqual([foe(b, 1).block, foe(b, 2).block], [0, 0], 'gone when the enemies next act');
 });

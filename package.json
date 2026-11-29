@@ -10,7 +10,8 @@
     "check:browser": "node tools/browser/check-world.mjs",
     "check:events": "node tools/browser/check-events.mjs",
     "perf": "node tools/browser/perf.mjs",
-    "sim": "node tools/sim/expeditions.mjs"
+    "sim": "node tools/sim/expeditions.mjs",
+    "sim:battles": "node tools/sim/battles.mjs"
   },
   "engines": {
     "node": ">=18"

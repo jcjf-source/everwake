@@ -5,6 +5,17 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Fights that ask for a different turn (first pass)
+Playing every attack and then whatever block was left won every early fight. This pass makes what an enemy shows matter.
+- **Counters.** Some enemies take up a stance: a skeleton stands ready to parry, an adder coils, the Hound's hackles rise. While it shows, each card of yours that strikes it and leaves it standing is answered at once, on your own turn. The answer lands on the block you have, so block first and then strike, strike something else, or wait it out. Bleed doesn't set it off. The badge over the enemy is a steel "↩" with the damage.
+- **Openings.** A wolf circling and a boar gathering itself are off balance: blows on them deal 2 more while they show it (a green "+2" badge). That is the turn to spend everything on attacks.
+- **Heavier blows.** A boar's charge adds 4, not 2. A bear's roar adds 3. The Hound hits for 12.
+- **Longer fights.** Every enemy has more health (a wolf 22, a boar 40, a skeleton 24, a bear 52, the Hound 70), so a pattern comes round more than once.
+- **Block is worth its energy.** Brace gives 5 (honed 8), Hold Fast 10, Bulwark 12, Riposte 5, Steady Breath 4, Lunge 3 with its strike, Herbal Surge 4.
+- **Two new techniques.** Shield Bash (known from the start): a strike that adds the block you hold. Low Guard (taught further out): 4 block and Stagger for a turn.
+- **Measured:** `npm run sim:battles` fights each matchup with a bot that only attacks and one that reads intents. Before, the attack-only bot lost about a third of its health to a boar or a skeleton and always won; now it loses half to a boar, most of it to a skeleton (and one fight in seven), and three fights in four against a boar with crows.
+- Saves from before this change are refused (save format 23).
+
 ### A scene arrives
 - **The picture first.** When a scene opens, the place's picture fills the panel for a moment, then draws up to its place at the top.
 - **Then the title, then the words.** The place's name and the scene's title show, and the scene's text comes in word by word at a reading pace, with a breath at each comma and full stop. The options arrive when the text is done.

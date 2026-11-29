@@ -41,7 +41,16 @@
  * round and round, by the count of intents it has carried out (`turns`):
  * attack (perhaps several hits, a charge, a bleeding bite), wait (the
  * warning before a heavy blow), guard, ward (block for every enemy) and
- * roar (more attack for the rest of the fight). A type with `hurtGuard`
+ * roar (more attack for the rest of the fight). Two intents are in force
+ * *while they are shown*, during your turn, and so ask for a different
+ * turn from you:
+ *  - **counter** (a stance): each card or Strike of yours that strikes it
+ *    and leaves it standing brings a blow straight back (its attack less
+ *    the step's `less`), against your block and dodge as they stand, so
+ *    the order you play in matters. Bleed and splash don't set it off. A
+ *    counter can be the blow that defeats you, on your own turn;
+ *  - **wait** with `open` (off balance): blows on it deal that much more.
+ * A type with `hurtGuard`
  * guards instead, below half health, on a seeded 1-in-3 roll. An intent
  * is carried out as shown. Each enemy brings its own `attack`,
  * `maxHealth` and `charge` (the Wake's bands and distance tiers raise
@@ -99,8 +108,9 @@ export const STAGGER_PENALTY = 2;
 /**
  * 6 (no arena): no tiles or positions.
  * 7 (energy and statuses): energy, the exhausted pile, honed cards, statuses, pattern intents, the wider rules.
+ * 8 (stances): the counter intent, open waits, cards that strike with your block.
  */
-export const BATTLE_SAVE_VERSION = 7;
+export const BATTLE_SAVE_VERSION = 8;
 
 /** Longest a hold may last, in battle turns. */
 export const MAX_HOLD_TURNS = 20;
@@ -358,7 +368,13 @@ function buildBattle(state) {
   // ---------------------------------------------------------------- blows
 
   /** The attack one of `e`'s blows comes with under intent `it`. */
-  const attackOf = (e, it) => Math.max(0, e.attack + e.rage + (it.charge ? chargeBonusOf(e) : 0) + rules.enemyDamage - (e.staggered > 0 ? STAGGER_PENALTY : 0));
+  const attackOf = (e, it) => Math.max(0, e.attack + e.rage + (it.charge ? chargeBonusOf(e) : 0) + rules.enemyDamage - (e.staggered > 0 ? STAGGER_PENALTY : 0) - (it.less ?? 0));
+
+  /** What blows on `e` gain while it shows itself off balance (a wait with `open`). */
+  const openOf = (e) => (e.intent?.kind === 'wait' ? e.intent.open ?? 0 : 0);
+
+  /** A card's strike as `blowsOn` takes it: a card that strikes with your block adds the block you have now. */
+  const specOf = (c) => ({ bonus: c.attack.bonus + (c.attack.block ? player.block : 0), hits: c.attack.hits, pierce: !!c.pierce, ifBleeding: c.ifBleeding });
 
   /**
    * What a strike from the player would do to `e`: `{ damage, blocked,
@@ -368,7 +384,8 @@ function buildBattle(state) {
   function blowsOn(e, spec) {
     const def = ENEMY_TYPES[e.type];
     const atk = player.attack + spec.bonus + (spec.ifBleeding && e.bleed > 0 ? spec.ifBleeding : 0);
-    const more = e.exposed > 0 ? EXPOSED_BONUS + rules.exposePlus : 0;
+    const open = openOf(e);
+    const more = (e.exposed > 0 ? EXPOSED_BONUS + rules.exposePlus : 0) + open;
     const each = damageOf(atk, spec.pierce ? 0 : def.defense) + more;
     let block = spec.pierce ? 0 : e.block;
     let health = e.health;
@@ -382,7 +399,7 @@ function buildBattle(state) {
       damage += through;
       hits++;
     }
-    return { damage, blocked, hits, ...(spec.pierce ? { pierce: true } : {}), ...(more ? { exposed: true } : {}) };
+    return { damage, blocked, hits, ...(spec.pierce ? { pierce: true } : {}), ...(more > open ? { exposed: true } : {}), ...(open ? { open: true } : {}) };
   }
 
   /** `e` takes `damage`: the `first` event, then `battleEnemyDown` (with its loot) if it falls. */
@@ -401,6 +418,15 @@ function buildBattle(state) {
     const blow = blowsOn(e, spec);
     if (!spec.pierce) e.block -= blow.blocked;
     return wound(e, blow.damage, { type: 'battleStrike', card, id: e.id, enemy: e.type, ...blow });
+  }
+
+  /**
+   * The blow a countering enemy sends back when a card of yours strikes it
+   * and leaves it standing: none unless it shows a counter (and you live).
+   */
+  function counterOf(e) {
+    if (e.health <= 0 || player.health <= 0 || e.intent?.kind !== 'counter') return [];
+    return enemyAttack(e, { ...e.intent, kind: 'attack', name: e.intent.name ?? 'counter' }, true);
   }
 
   /** Splash: `damage` to every other living enemy, whatever its defense or block. */
@@ -432,8 +458,8 @@ function buildBattle(state) {
    * a bleeding bite takes hold if any of it gets through, and (Thornknot,
    * `rules.thorns`) the attacker takes the thorns.
    */
-  function enemyAttack(e, it) {
-    const head = { id: e.id, enemy: e.type, ...(it.name ? { name: it.name } : {}), ...(it.charge ? { charge: true } : {}) };
+  function enemyAttack(e, it, counter = false) {
+    const head = { id: e.id, enemy: e.type, ...(it.name ? { name: it.name } : {}), ...(it.charge ? { charge: true } : {}), ...(counter ? { counter: true } : {}) };
     if (player.dodge > 0) {
       player.dodge -= 1;
       return [{ type: 'battleEnemyMissed', ...head }];
@@ -464,6 +490,8 @@ function buildBattle(state) {
     switch (it.kind) {
       case 'attack': return enemyAttack(e, it);
       case 'wait': return [{ type: 'battleEnemyWait', ...head }];
+      // A counter was in force during your turn; at the enemies' turn the stance simply ends.
+      case 'counter': return [{ type: 'battleEnemyWait', ...head }];
       case 'guard':
         e.block = cap(e.block + it.block);
         return [{ type: 'battleEnemyDefend', ...head, block: it.block }];
@@ -596,14 +624,18 @@ function buildBattle(state) {
       // Twin Fang (`twinStrike`): the first card that strikes each turn strikes twice.
       const twice = rules.twinStrike && !player.twinUsed;
       if (rules.twinStrike) player.twinUsed = true;
-      const spec = { bonus: c.attack.bonus, hits: c.attack.hits, pierce: !!c.pierce, ifBleeding: c.ifBleeding };
+      const spec = specOf(c);
+      const struck = [];
       for (let round = 0; round < (twice ? 2 : 1); round++) {
         const targets = c.attack.all ? living() : [enemyById(action.target)].filter(Boolean);
         for (const e of targets) {
           events.push(...strike(e, spec, id));
+          if (!struck.includes(e)) struck.push(e);
           if (c.splash) events.push(...splash(c.splash, id, e.id));
         }
       }
+      // A countering enemy answers the card once, however many times it struck.
+      for (const e of struck) events.push(...counterOf(e));
       for (const e of c.attack.all ? living() : [enemyById(action.target)].filter(Boolean)) events.push(...afflict(e, c, id));
     } else if (c.aim) {
       events.push(...afflict(enemyById(action.target), c, id));
@@ -622,9 +654,11 @@ function buildBattle(state) {
   function applyPlayer(action) {
     switch (action.type) {
       case 'card': return playCard(action);
-      case 'strike':
+      case 'strike': {
         player.energy -= BASIC_STRIKE.cost;
-        return strike(enemyById(action.target), { bonus: BASIC_STRIKE.bonus }, null);
+        const e = enemyById(action.target);
+        return [...strike(e, { bonus: BASIC_STRIKE.bonus }, null), ...counterOf(e)];
+      }
       case 'use': {
         player.energy -= USE_COST;
         player.pack[action.item] -= 1;
@@ -719,7 +753,16 @@ function buildBattle(state) {
       if (action.type === 'strike') return blowsOn(e, { bonus: BASIC_STRIKE.bonus });
       const c = action.type === 'card' ? api.cardAt(action.index) : null;
       if (!c?.attack) return null;
-      return blowsOn(e, { bonus: c.attack.bonus, hits: c.attack.hits, pierce: !!c.pierce, ifBleeding: c.ifBleeding });
+      return blowsOn(e, specOf(c));
+    },
+    /**
+     * What enemy `id` sends back at each card that strikes it, if it shows
+     * a counter: `{ each }` with no block or dodge, or null.
+     */
+    previewCounter(id) {
+      const e = enemyById(id);
+      if (e?.intent?.kind !== 'counter') return null;
+      return { each: damageOf(attackOf(e, e.intent), player.defense) };
     },
     /**
      * What enemy `id`'s shown attack would deal if you had no block or
@@ -759,6 +802,8 @@ function buildBattle(state) {
         const slipping = action.type === 'card' && !!defOf(hand[action.index]).fleeAnywhere;
         events.push(...applyPlayer(action));
         if (slipping) return done('fled');
+        // A counter may be the blow that ends it, on your own turn.
+        if (player.health <= 0) return done('defeated', { type: 'battleDefeated' });
         if (allDown()) return won();
         return { ok: true, events, outcome };
       }
