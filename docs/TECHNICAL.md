@@ -466,6 +466,11 @@ The gameplay tasks G01–G15 built these. Their task files and design documents 
 - **Used by** the Wake (W06): a step onto walked ground adds half as much.
 - **Tests:** `tests/fog.test.js` covers storage (seeing is not walking; walked ⊆ known), round trips and refusals, a fuzz pass with random walks and scrambled bits, a generated-world route, and the debug overlay.
 
+### Varied ground (2026-11-29)
+- **Colour** (`render/terrainStyle.js`): `tilePaletteIndex` adds two fixed noise fields (the same for every world) to the elevation shade: patches about six hexes across move the shade, and a wider field picks one of three `TINTS` (lusher, plain, drier; water and mountains stay plain). The per-hex jitter is smaller. `TERRAIN_PALETTE` is terrain × tint × shade (135 colours); the shade is still the index modulo `SHADES.length`. A world's tiles are frozen and kept, so each index is cached in a `WeakMap`. `tileTint(tile)` gives the tint for the tilted view.
+- **Patches** (`render/terrainArt.js`): `groundPatches(tile, sameGround, farOnly)` gives up to two blobs per land tile, each centred on the edge to a neighbour of the same terrain and longer across the edge than along it, so it stays on those two hexes. `sameGround` refuses unknown hexes. They are filled as one pale and one dark wash (`PATCH_LIGHT`, `PATCH_DARK`) from `PATCH_MIN_SIZE` (14 px hexes) up. The flat view draws them before the terrain details; the tilted view projects them onto the slab tops, row by row, and only towards the same row or the one behind (`farOnly`), whose tops are already drawn.
+- **Cost:** `npm run perf` is within noise of before.
+
 ### The battle table (2026-11-29)
 This replaces the scene's layout and the hand's dragging in "Card feel" below; the timeline, sounds and previews there still hold.
 - **Layout** (`css/battle.css`, `index.html`): `#battle-dialog` fills the viewport. `#battle-stage` is a grid: a top line (title and `#battle-turn`), the arena, the controls, and a row `--hand-h` tall where the hand rests. `#battle-status` keeps the full status line for screen readers (and the browser check). From 860 px wide, or on a phone on its side, the energy orb and draw pile (`#battle-corner-left`) and the actions and discard pile (`#battle-corner-right`) sit in the bottom corners; narrower, they are a row above the hand.
