@@ -18,10 +18,13 @@
  * requirements for that (data/events.js), so leaving is a choice like any
  * other.
  *
- * A reward pick (W04) is shown the same way: its choices as buttons (1–4),
- * then **Take nothing**. Taking one shows what it gave, like an outcome.
+ * A reward pick (W04) is shown the same way: its choices as tiles (1–4),
+ * then **Take nothing**. Taking one marks the tile for a moment and goes
+ * straight on (to what follows, or back to the map): there is no screen
+ * to say what the tile already said. Only when there is more to tell (a
+ * fight starts, or the player fell) is it shown like an outcome.
  */
-import { sceneView } from './eventText.js';
+import { sceneView, lineTone, placeKicker } from './eventText.js';
 import { createCardFace } from './cardFace.js';
 
 /**
@@ -30,7 +33,7 @@ import { createCardFace } from './cardFace.js';
  *   next: HTMLButtonElement }} el
  * @param {{ scene: () => { event: object, options: object[] } | { pick: object } | null,
  *   onChoose: (index: number) => { refused: string } | { view: { text: string, lines: string[], next: { text: string, label: string } } },
- *   onPick?: (index: number | null) => { refused: string } | { view: object },
+ *   onPick?: (index: number | null) => { refused: string } | { view: object, straightOn?: boolean },
  *   onNext: () => void }} handlers
  *   `scene` is the event in front of the player and its options (systems/events.js optionsOf), or
  *   a reward pick (`{ pick }`: ui/eventText.js pickView), or null when there is none. `onChoose`
@@ -39,12 +42,42 @@ import { createCardFace } from './cardFace.js';
  *   player goes on from an outcome; if `scene` then returns a scene (a chain or a pick), the panel
  *   shows it, else it closes.
  */
+/** The mark on an option's button, by its nature (ui/eventText.js optionNature): 24-unit line drawings. */
+const MARKS = Object.freeze({
+  fight: 'M5 19 19 5M6.5 14.5l3 3M19 19 5 5M17.5 14.5l-3 3',
+  risk: 'M12 3 21 12 12 21 3 12ZM12 8v5M12 16.2v.3',
+  tool: 'M8 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM10.8 11H20M17 11v3M20 11v2',
+  locked: 'M7.5 11V8a4.5 4.5 0 0 1 9 0v3M5.5 11h13v9h-13Z',
+  leave: 'M19 12H7M11 8l-4 4 4 4M19.5 5v14',
+  act: 'M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6ZM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
+});
+const SVG = 'http://www.w3.org/2000/svg';
+function markOf(nature) {
+  const wrap = document.createElement('span');
+  wrap.className = 'event-option__mark';
+  wrap.setAttribute('aria-hidden', 'true');
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('d', MARKS[nature] ?? MARKS.act);
+  svg.append(path);
+  wrap.append(svg);
+  return wrap;
+}
+
 export function createEventPanel(el, handlers) {
   /** 'choose' while the options are up, 'pick' while a reward pick is, 'outcome' after one is taken. */
   let stage = 'choose';
 
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   const optionButtons = () => [...el.options.querySelectorAll('button[data-option]')];
+
+  /** The place the scene is at (`{ kind, typeName, name, terrain, band, seed }`, from the caller), or nothing. */
+  function showPlace(place) {
+    if (place) el.dialog.dataset.site = place.kind; else delete el.dialog.dataset.site;
+    if (el.kicker) setText(el.kicker, place ? placeKicker(place) : '');
+    el.banner?.show(place ?? null);
+  }
 
   function renderPick(v) {
     stage = 'pick';
@@ -119,6 +152,7 @@ export function createEventPanel(el, handlers) {
   function renderScene() {
     const sc = handlers.scene();
     if (!sc) return false;
+    showPlace(sc.place);
     if (sc.pick) return renderPick(sc.pick);
     const v = sceneView(sc.event, sc.options);
     stage = 'choose';
@@ -133,6 +167,7 @@ export function createEventPanel(el, handlers) {
       b.className = 'event-option';
       b.dataset.option = String(o.index);
       b.setAttribute('aria-label', o.label);
+      b.dataset.nature = o.nature;
       if (!o.enabled) b.setAttribute('aria-disabled', 'true');
       const key = document.createElement('span');
       key.className = 'event-option__key';
@@ -151,7 +186,7 @@ export function createEventPanel(el, handlers) {
         s.textContent = line;
         body.append(s);
       }
-      b.append(key, body);
+      b.append(key, body, markOf(o.nature));
       li.append(b);
       return li;
     }));
@@ -170,6 +205,7 @@ export function createEventPanel(el, handlers) {
     el.outcomeLines.replaceChildren(...view.lines.map((line) => {
       const li = document.createElement('li');
       li.textContent = line;
+      li.dataset.tone = lineTone(line);
       return li;
     }));
     el.outcomeLines.hidden = view.lines.length === 0;
@@ -184,20 +220,40 @@ export function createEventPanel(el, handlers) {
     (bs.find((b) => !b.hasAttribute('aria-disabled')) ?? bs[0])?.focus({ preventScroll: true });
   };
 
+  /** How long a taken tile stays lit before the panel goes on (ms); nothing with reduced motion. */
+  const TAKEN_HOLD = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 480;
+  let leaving = 0;
+
   function choose(index) {
     if (stage !== 'choose' && stage !== 'pick') return;
-    const r = stage === 'pick' ? handlers.onPick(index) : handlers.onChoose(index);
-    if ('refused' in r) setText(el.message, r.refused);
-    else renderOutcome(r.view);
+    const picking = stage === 'pick';
+    const r = picking ? handlers.onPick(index) : handlers.onChoose(index);
+    if ('refused' in r) { setText(el.message, r.refused); return; }
+    if (!(picking && r.straightOn)) { renderOutcome(r.view); return; }
+    // A pick taken: light the tile, let the others fall back, and go on.
+    stage = 'taken';
+    el.dialog.dataset.stage = stage;
+    for (const b of optionButtons()) {
+      const mine = b.dataset.option === (index === null ? 'skip' : String(index));
+      b.classList.add(mine ? 'is-taken' : 'is-passed');
+    }
+    if (TAKEN_HOLD === 0) { advance(); return; }
+    leaving = setTimeout(advance, TAKEN_HOLD);
   }
 
-  function goOn() {
-    if (stage !== 'outcome') return;
+  /** On to whatever is in front of the player now: the next scene or pick, or back to the map. */
+  function advance() {
+    leaving = 0;
     handlers.onNext();
     if (renderScene()) {
       el.dialog.scrollTop = 0;
       focusFirst();
     } else close();
+  }
+
+  function goOn() {
+    if (stage !== 'outcome') return;
+    advance();
   }
 
   const close = () => { if (el.dialog.open) el.dialog.close(); };
@@ -207,6 +263,7 @@ export function createEventPanel(el, handlers) {
     if (b) choose(b.dataset.option === 'skip' ? null : Number(b.dataset.option));
   });
   el.next.addEventListener('click', goOn);
+  el.dialog.addEventListener('close', () => { el.banner?.stop(); if (leaving) { clearTimeout(leaving); leaving = 0; } });
   el.dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
     goOn(); // only on an outcome; a scene waits for a choice
@@ -241,7 +298,7 @@ export function createEventPanel(el, handlers) {
     },
     close,
     get open() { return el.dialog.open; },
-    /** 'choose', 'pick' or 'outcome'. */
+    /** 'choose', 'pick', 'taken' (a pick's tile is lit, just before the panel goes on) or 'outcome'. */
     get stage() { return stage; },
   };
 }

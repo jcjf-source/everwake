@@ -88,6 +88,15 @@
   .event-pick .battle-card { transition: transform 0.28s var(--ease-spring), box-shadow 0.2s; }
   .event-pick:hover .battle-card, .event-pick:focus-visible .battle-card { transform: translateY(-6px) rotate(-1.5deg) scale(1.03); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 16px 26px rgba(0, 0, 0, 0.6); }
   .event-pick:not(.event-pick--card) .event-option__body::before { animation: emblem-glow 2.8s ease-in-out infinite; }
+  /* A pick taken: its tile comes forward and the others fall away. */
+  .event-option.is-taken { animation: taken 0.48s var(--ease-spring) forwards; }
+  .event-option.is-passed { transition: opacity 0.25s, transform 0.3s; transform: scale(0.97); }
+  /* The place's picture comes up out of the dark, drawing back a little; the line over it follows. */
+  .event-dialog[open] .event-banner__art { animation: banner-in 1.6s var(--ease-out) backwards; }
+  .event-dialog[open] .event-banner__kicker { animation: slide-in 0.6s 0.35s var(--ease-out) backwards; }
+  /* An option's mark turns to you as you reach for it. */
+  .event-option__mark { transition: transform 0.25s var(--ease-spring), background-color 0.2s; }
+  .event-option:hover .event-option__mark { transform: scale(1.14) rotate(-6deg); background: color-mix(in srgb, var(--nature) 26%, transparent); }
   /* What came of it: the text, then each line, then the way on. */
   .event-outcome:not([hidden]) { animation: rise-in 0.56s var(--ease-out) backwards; }
   .event-outcome__lines li { animation: slide-in 0.49s var(--ease-out) backwards; }
@@ -142,6 +151,8 @@
   .battle-dialog__choices:not([hidden]) { animation: rise-in 0.35s var(--ease-out); }
 
   @keyframes fade-in { from { opacity: 0; } }
+  @keyframes taken { 40% { transform: translateY(-8px) scale(1.04); } 100% { transform: translateY(-4px) scale(1.02); } }
+  @keyframes banner-in { from { opacity: 0; transform: scale(1.08); } }
   @keyframes rise-in { from { opacity: 0; transform: translateY(0.7rem); } }
   @keyframes slide-in { from { opacity: 0; transform: translateX(-0.8rem); } }
   @keyframes tab-in { from { opacity: 0; transform: translateY(0.5rem); } }

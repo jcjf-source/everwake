@@ -954,10 +954,35 @@ async function boot() {
       : deckPick ? (told.picked ? 'You go over it once more, and walk on.' : 'You leave your deck as it is.')
       : told.picked ? 'You pack it away.' : 'You leave it all where it lies.';
     const view = eventText.outcomeView({ text, effects: [], chain: sceneEvent(game) ? game.scene.id : null }, lines, { fight: !!game.battle, pick: scenePick(game)?.pool ?? false });
-    return { view };
+    // What was taken is on the tile just pressed and in the readout: the panel goes straight on
+    // (ui/eventPanel.js), unless there is more to tell (a fight starts, or you fell).
+    const fell = lastEvents.some((e) => e.type === 'defeated');
+    return { view, straightOn: !game.battle && !fell };
   }
+  /**
+   * Where the scene in front of the player is, for its picture and heading (ui/sceneBanner.js,
+   * ui/eventText.js placeKicker): the kind of place, its name, the ground it stands on and the Wake's band.
+   */
+  const [{ createSceneBanner }, { POI_TYPES }] = await Promise.all([import('./ui/sceneBanner.js'), import('./data/pois.js')]);
+  function scenePlace() {
+    const sc = game.scene;
+    const at = sc?.at ?? player.position;
+    const poi = sc && !sc.spoils && !sc.travel && !sc.lead ? world.poiAt(at) : null;
+    const kind = !sc ? 'travel' : sc.spoils ? 'spoils' : sc.travel ? 'travel' : sc.lead ? 'lead' : poi?.type ?? 'travel';
+    return {
+      kind,
+      typeName: poi ? POI_TYPES[poi.type]?.name ?? null : null,
+      name: poi?.name ?? null,
+      terrain: world.tileAt(at)?.terrain ?? 'grassland',
+      band: game.expedition.status === 'active' ? bandIndexOf(game) : 0,
+      seed: hashInts(seedToNumber(world.seed), at.q, at.r) >>> 0,
+    };
+  }
+  const eventDialog = document.getElementById('event-dialog');
   const eventPanel = createEventPanel(
     {
+      banner: createSceneBanner(document.getElementById('event-banner'), { motion, isShown: () => eventDialog.open }),
+      kicker: document.getElementById('event-kicker'),
       dialog: document.getElementById('event-dialog'),
       title: document.getElementById('event-title'),
       text: document.getElementById('event-text'),
@@ -971,9 +996,9 @@ async function boot() {
     {
       scene() {
         const pick = eventPreview.event ? null : scenePick(game);
-        if (pick) return { pick: eventText.pickView(pick, pickContextOf(game)) };
+        if (pick) return { pick: eventText.pickView(pick, pickContextOf(game)), place: scenePlace() };
         const event = eventPreview.event ?? sceneEvent(game);
-        return event ? { event, options: optionsOf(event, eventContextOf(game)) } : null;
+        return event ? { event, options: optionsOf(event, eventContextOf(game)), place: scenePlace() } : null;
       },
       onPick: (index) => scenePickChoose(index),
       onChoose(index) {

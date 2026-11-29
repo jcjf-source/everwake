@@ -1044,3 +1044,118 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   .event-pick[data-kind="technique"] .event-option__body { display: none; }
   .event-pick .battle-card { --card-w: 11.5rem; }
 }
+
+/* ------------------------------------------------------------------ scenes: the place and its colours
+   The picture of the place heads the panel (ui/sceneBanner.js), with the kind of place and its
+   name over it. Each kind of place has its own accent (--accent), which the panel's edge, rule and
+   outcome take. */
+.event-dialog { --accent: var(--gold); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.event-dialog[data-site="ruins"] { --accent: #d6c8a4; }
+.event-dialog[data-site="camp"] { --accent: #f0a45a; }
+.event-dialog[data-site="chest"] { --accent: #ecc468; }
+.event-dialog[data-site="shrine"] { --accent: #96e2d6; }
+.event-dialog[data-site="cave"] { --accent: #a4b8cc; }
+.event-dialog[data-site="waystone"] { --accent: #a0b8f0; }
+.event-dialog[data-site="anomaly"] { --accent: #ceb4fa; }
+.event-dialog[data-site="spoils"] { --accent: #e88a72; }
+.event-banner {
+  position: relative;
+  height: clamp(7.5rem, 23vh, 13rem);
+  margin: calc(-1.5rem + 6px) calc(-1.6rem + 6px) 1.2rem;
+  overflow: hidden;
+  border-radius: 5px 5px 0 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: #0c1210;
+}
+.event-banner__art { display: block; width: 100%; height: 100%; }
+.event-banner::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 45%;
+  background: linear-gradient(to bottom, transparent, rgba(12, 18, 16, 0.85));
+  pointer-events: none;
+}
+.event-banner__kicker {
+  position: absolute;
+  left: 1.5rem;
+  right: 1.5rem;
+  bottom: 0.7rem;
+  z-index: 1;
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-shadow: 0 1px 4px #000, 0 0 12px rgba(0, 0, 0, 0.8);
+}
+.event-dialog h2::after { background: linear-gradient(to right, var(--accent), color-mix(in srgb, var(--accent) 15%, transparent) 70%, transparent); }
+.event-outcome { border-left-color: var(--accent); }
+
+/* An option's mark says what kind of thing it is (ui/eventText.js optionNature), and its edge takes the colour. */
+.event-option { --nature: var(--gold); }
+.event-option[data-nature="risk"] { --nature: #eaa850; }
+.event-option[data-nature="fight"] { --nature: #e87862; }
+.event-option[data-nature="tool"] { --nature: #8fd8c8; }
+.event-option[data-nature="leave"] { --nature: #9aa7a0; }
+.event-option[data-nature="locked"] { --nature: #7d8882; }
+.event-option[data-nature] {
+  border-color: color-mix(in srgb, var(--nature) 62%, transparent);
+  box-shadow: inset 4px 0 0 var(--nature), inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 3px 10px rgba(0, 0, 0, 0.35);
+  padding-left: 1.25rem;
+}
+.event-option[data-nature]:hover { border-color: var(--nature); box-shadow: inset 6px 0 0 var(--nature), 0 6px 18px rgba(0, 0, 0, 0.5), 0 0 22px color-mix(in srgb, var(--nature) 22%, transparent); }
+.event-option[data-nature="tool"] { background: linear-gradient(180deg, rgba(34, 58, 54, 0.92), rgba(15, 26, 24, 0.92)); }
+.event-option[data-nature="fight"] { background: linear-gradient(180deg, rgba(58, 36, 32, 0.92), rgba(24, 16, 15, 0.92)); }
+.event-option[data-nature="leave"] .event-option__label { color: #c9d0c8; }
+.event-option[data-nature="locked"] { box-shadow: inset 4px 0 0 var(--nature); }
+.event-option__body { flex: 1; }
+.event-option__mark {
+  flex: none;
+  width: 2.6rem;
+  height: 2.6rem;
+  display: grid;
+  place-items: center;
+  color: var(--nature);
+  border: 1px solid color-mix(in srgb, var(--nature) 55%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--nature) 12%, transparent);
+}
+.event-option__mark svg { width: 1.45rem; height: 1.45rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* What came of it: each line in the colour of what it is. */
+.event-outcome__lines { padding-left: 0; list-style: none; }
+.event-outcome__lines li { position: relative; padding-left: 1.5rem; color: var(--parchment); }
+.event-outcome__lines li::before { content: "◆"; position: absolute; left: 0.1rem; top: 0.1em; font-size: 0.7em; color: var(--fog); }
+.event-outcome__lines li[data-tone="gain"] { color: #cfe6a4; }
+.event-outcome__lines li[data-tone="gain"]::before { content: "▲"; color: #a9d070; }
+.event-outcome__lines li[data-tone="loss"] { color: #f4a896; }
+.event-outcome__lines li[data-tone="loss"]::before { content: "▼"; color: #e8705a; }
+.event-outcome__lines li[data-tone="wake"] { color: #f0c078; }
+.event-outcome__lines li[data-tone="wake"]::before { content: "≋"; font-size: 0.95em; top: 0; color: #eaa850; }
+.event-outcome__lines li[data-tone="fight"] { color: #f4a896; }
+.event-outcome__lines li[data-tone="fight"]::before { content: "✕"; color: #e8705a; }
+
+@media (max-width: 620px) {
+  .event-banner { height: 7.5rem; margin: calc(-1.2rem + 6px) calc(-1.1rem + 6px) 0.9rem; }
+  .event-banner__kicker { left: 1rem; right: 1rem; font-size: 0.76rem; letter-spacing: 0.12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .event-option__mark { width: 2.2rem; height: 2.2rem; }
+}
+/* A phone on its side has no room for the picture: the line over the title stays. */
+@media (max-height: 500px) {
+  .event-banner { height: auto; margin: 0 0 0.2rem; border: 0; background: none; overflow: visible; }
+  .event-banner::after, .event-banner__art { display: none; }
+  .event-banner__kicker { position: static; font-size: 0.74rem; }
+  .event-option__mark { width: 2rem; height: 2rem; }
+  .event-option__mark svg { width: 1.15rem; height: 1.15rem; }
+}
+/* A pick taken: its tile is lit for a moment, and the rest fall back, before the panel goes on. */
+.event-option.is-taken { border-color: var(--gold-hi); box-shadow: 0 0 0 2px var(--gold-hi), 0 0 34px rgba(236, 208, 140, 0.55); }
+.event-option.is-passed { opacity: 0.3; }
+.event-dialog[data-stage="taken"] .event-option { pointer-events: none; }
+/* A pick needs the room for its tiles: a shorter picture. */
+.event-dialog[data-stage="pick"] .event-banner { height: clamp(5.5rem, 13vh, 8rem); }
+.event-option--skip .event-option__body { flex: none; }
+/* Tiles turn a little as they are dealt (css/motion.css): that must never start a sideways scroll. */
+.event-dialog { overflow-x: hidden; }

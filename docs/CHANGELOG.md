@@ -5,6 +5,16 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Scenes with a face
+- **Every scene has a picture.** At the head of the panel, the place you are at is painted as a dusk landscape: broken columns for ruins, a tent and its fire for a camp, a cave mouth, a chest on a rock, a shrine's stele with its rune alight, a waystone, an anomaly's crystals, a cairn by the road, a blade in the ground after a fight. The ridges behind it are the terrain's (trees, mountains, open water), and each place always looks the same.
+- **The sky is the Wake's:** green dusk and stars while the land is Quiet, amber as it grows Restless, red at Breaking.
+- **It moves a little:** a camp's fire flickers and throws sparks, runes breathe, mist drifts along the ground and fireflies rise. With reduced motion it is a still picture.
+- **The place is named** over the picture ("Ruins · Fallen watchtower"), and each kind of place has its own colour for the panel's edge, rule and outcome.
+- **Options are marked by what they are:** crossed blades where a fight is certain, a warning where a risk is named, a key where you have what it asks, a lock where you don't, a way out for leaving. Nothing the option's own words don't say is given away: a fight that only might happen is not marked.
+- **Outcomes are coloured:** what you gained, what you lost, how the land stirred.
+- On a phone held sideways there is no room for the picture; the place's name stays.
+- **Taking a find goes straight on.** The screen that repeated what you had just taken ("You pack it away", then Continue) is gone: the tile you chose lights for a moment, the others fall back, and you are on to what follows or back on the map. The readout still says what you took. It is only shown when there is more to tell (a fight starts, or you fell).
+
 ### A larger, themed interface
 - **Everything is bigger.** Text, buttons and panels are sized from the screen: the same as before on a phone, and up to about a third larger on a desktop monitor. Panels are wider (the sanctuary, the Pack, the Journal and the Map most of all).
 - **One look throughout:** dark slate panels with a gold edge, serif headings over a fine rule, gold for the main action of each panel, and scrollbars to match.
