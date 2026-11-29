@@ -29,6 +29,7 @@
 import { createBattle, restoreBattle, BATTLE_ENERGY, BATTLE_HAND } from '../../src/systems/battle.js';
 import { battleCardDef } from '../../src/data/battleCards.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
+import { eliteHealth } from '../../src/data/elites.js';
 import { TIERS } from '../../src/data/expeditionTuning.js';
 
 const MAX_ACTIONS = 400;
@@ -47,16 +48,20 @@ export const STYLES = Object.freeze({
   defender: Object.freeze({ health: 3, offence: 0.7, defence: 1.4 }),
 });
 
-/** A battle of `player` ({ health, attack, defense, cards }) against `foes` (enemy type ids) in distance tier `tier`. */
+/**
+ * A battle of `player` ({ health, attack, defense, cards }) against `foes` in distance tier `tier`.
+ * A foe is an enemy type id, or an elite as `type!affix` ("wolf!enraged", data/elites.js).
+ */
 export function start(player, tier, foes, seed) {
   const t = TIERS.find((x) => x.id === tier);
   return createBattle({
     seedNumber: seed, origin: { q: seed % 97, r: (seed * 7) % 89 },
     player: { health: player.health, maxHealth: player.health, attack: player.attack, defense: player.defense, cards: { ...player.cards }, honed: [...(player.honed ?? [])] },
-    enemies: foes.map((type, i) => ({
-      id: i + 1, type, home: { q: i, r: seed % 13 },
-      maxHealth: ENEMY_TYPES[type].health + t.health, attack: ENEMY_TYPES[type].attack + t.damage,
-    })),
+    enemies: foes.map((foe, i) => {
+      const [type, affix = null] = foe.split('!');
+      const health = ENEMY_TYPES[type].health + t.health;
+      return { id: i + 1, type, affix, home: { q: i, r: seed % 13 }, maxHealth: affix ? eliteHealth(health) : health, attack: ENEMY_TYPES[type].attack + t.damage };
+    }),
   });
 }
 

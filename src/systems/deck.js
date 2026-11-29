@@ -33,7 +33,7 @@
  *
  * Simulation only (no DOM).
  */
-import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, battleCardDef, canHone, isTechnique, GEAR_CARD_IDS, rarityWeight } from '../data/battleCards.js';
+import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES, battleCardDef, canHone, isTechnique, GEAR_CARD_IDS, rarityWeight } from '../data/battleCards.js';
 import { runCardsFor } from './battle.js';
 
 /** A deck is never cut below this many cards. */
@@ -157,17 +157,28 @@ function sampleByRarity(ids, n, hash, tierIndex) {
 /**
  * The choices a deck pick of `pool` offers now, drawn by `hash(n)`; `extra`
  * more than the usual three (a Hollow Coin). Fewer, or none, when the deck
- * has less to offer.
+ * has less to offer. `minRarity` (a technique pick after an elite fell,
+ * data/elites.js): the last technique offered is of that rarity or rarer,
+ * one not yet known if the ground can teach one (learnableTechniques: a
+ * tier further than a plain fight shows), else one already known.
  * @returns {Array<{ technique: string } | { hone: string } | { cut: string }>}
  */
-export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0) {
+export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRarity = null } = {}) {
   const n = PICK + extra;
   const data = (ids) => ids.sort((a, b) => TECHNIQUE_IDS.concat(GEAR_CARD_IDS).indexOf(a) - TECHNIQUE_IDS.concat(GEAR_CARD_IDS).indexOf(b));
   switch (pool) {
     case 'technique': {
       // The last of them is one not yet known, if the ground here has one to show (systems/deck.js discoverable).
-      const fresh = sampleByRarity(discoverable(game, tierIndex), 1, (i) => hash(i + 101), tierIndex);
-      return [...sampleByRarity(knownTechniques(game), n - fresh.length, hash, tierIndex), ...fresh].map((id) => ({ technique: id }));
+      const last = (i) => hash(i + 101);
+      const known = knownTechniques(game);
+      let fresh = [];
+      if (minRarity) {
+        const atLeast = (id) => RARITIES.indexOf(BATTLE_CARDS[id].rarity) >= RARITIES.indexOf(minRarity);
+        const prize = learnableTechniques(game, tierIndex).filter(atLeast);
+        fresh = sampleByRarity(prize.length ? prize : known.filter(atLeast), 1, last, tierIndex);
+      }
+      if (!fresh.length) fresh = sampleByRarity(discoverable(game, tierIndex), 1, last, tierIndex);
+      return [...sampleByRarity(known.filter((id) => !fresh.includes(id)), n - fresh.length, hash, tierIndex), ...fresh].map((id) => ({ technique: id }));
     }
     case 'hone': return sample(data(honeable(game)), n, hash).map((id) => ({ hone: id }));
     case 'cut': return sample(data(cuttable(game)), n, hash).map((id) => ({ cut: id }));

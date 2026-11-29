@@ -165,7 +165,11 @@ export function createBattlePanel(el, handlers, report) {
       };
       // What a countering enemy would send back at the card being aimed, past the block held.
       const aimedAt = aim !== null && aim !== undefined ? data.previews.filter((p) => p.id === aim) : data.previews.length === 1 ? data.previews : [];
-      const back = aimedAt.reduce((n, p) => n + (p.kills ? 0 : Number(enemies.find((e) => e.id === p.id)?.counter ?? 0)), 0);
+      // Only a blow is answered, and not a spell or one with reach (systems/battle.js).
+      const src = pending?.source ?? null;
+      const card = src?.kind === 'card' ? sc.battle.cardAt(src.index) : null;
+      const answered = src ? (card ? !!card.attack && !card.attack.spell && !card.reach : src.kind === 'strike') : true;
+      const back = !answered ? 0 : aimedAt.reduce((n, p) => n + (p.kills ? 0 : Number(enemies.find((e) => e.id === p.id)?.counter ?? 0)), 0);
       data.recoil = me.dodge > 0 ? 0 : Math.max(0, back - me.block);
     } else if (frozen && fx) data = { ...frozen, targets: [], previews: [] }; // the battle is over: its last blow plays out
     else return;
@@ -246,6 +250,7 @@ export function createBattlePanel(el, handlers, report) {
       }
       node.dataset.enemy = e.type;
       node.dataset.intent = e.intent ?? '';
+      node.toggleAttribute('data-elite', !!e.affix);
       node.toggleAttribute('data-open', !!e.open);
       node.toggleAttribute('data-heavy', !!e.heavy);
       node.setAttribute('aria-label', e.label);

@@ -59,6 +59,13 @@ const MATCHUPS = [
   [GEARED, 'mid', ['husk', 'skeleton']],
   [GEARED, 'mid', ['wolf', 'wolf', 'boar']],
   [GEARED, 'mid', ['hound']],
+  // Elites (data/elites.js): each affix should cost one way of playing more than another.
+  [SEASONED, 'inner', ['wolf!enraged']],
+  [SEASONED, 'inner', ['skeleton!vengeful']],
+  [SEASONED, 'inner', ['boar!warded']],
+  [GEARED, 'mid', ['bear!enraged']],
+  [GEARED, 'mid', ['husk!warded']],
+  [GEARED, 'mid', ['wolf!vengeful', 'wolf']],
 ];
 
 function main() {
@@ -70,8 +77,8 @@ function main() {
   const num = (n) => n.toFixed(1).padStart(5);
   console.log(`Everwake battle lab · ${seeds} seeds a matchup · health lost is of the fights won`);
   console.log(styles
-    ? `${pad('player', 9)}${pad('enemies', 22)}${bots.map((b) => pad(`${b}: won  lost turns`, 28)).join('')}`
-    : `${pad('player', 9)}${pad('enemies', 22)}${pad('spam: won  lost turns', 26)}${pad('reader: won  lost turns', 28)}gap`);
+    ? `${pad('player', 9)}${pad('enemies', 26)}${bots.map((b) => pad(`${b}: won  lost turns`, 28)).join('')}`
+    : `${pad('player', 9)}${pad('enemies', 26)}${pad('spam: won  lost turns', 26)}${pad('reader: won  lost turns', 28)}gap`);
   for (const [player, tier, foes] of MATCHUPS) {
     const row = {};
     for (const bot of bots) {
@@ -83,11 +90,11 @@ function main() {
     }
     const cell = (x) => `${x.won.toFixed(0).padStart(4)}% ${num(x.lost)} ${num(x.turns)}`;
     if (styles) {
-      console.log(`${pad(player.name, 9)}${pad(`${foes.join('+')} (${tier})`, 22)}${bots.map((b) => pad(`${' '.repeat(b.length - 2)}${cell(row[b])}`, 28)).join('')}`);
+      console.log(`${pad(player.name, 9)}${pad(`${foes.join('+')} (${tier})`, 26)}${bots.map((b) => pad(`${' '.repeat(b.length - 2)}${cell(row[b])}`, 28)).join('')}`);
       continue;
     }
     const gap = row.spam.lost - row.reader.lost;
-    console.log(`${pad(player.name, 9)}${pad(`${foes.join('+')} (${tier})`, 22)}${pad(`     ${cell(row.spam)}`, 26)}${pad(`       ${cell(row.reader)}`, 28)}${Number.isNaN(gap) ? '   —' : num(gap)}`);
+    console.log(`${pad(player.name, 9)}${pad(`${foes.join('+')} (${tier})`, 26)}${pad(`     ${cell(row.spam)}`, 26)}${pad(`       ${cell(row.reader)}`, 28)}${Number.isNaN(gap) ? '   —' : num(gap)}`);
   }
 }
 

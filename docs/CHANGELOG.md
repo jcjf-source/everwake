@@ -5,6 +5,20 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Elite enemies (first pass)
+Some enemies are now **elites**: the same creature with half as much health again, one **affix** that changes what the fight asks of you, and a better reward.
+- **Which ones:** about one placed enemy in five, a little more further out, and none within 12 hexes of the sanctuary. It is fixed by the world: the same wolf is an elite every expedition. The Wake's extra spawns, a scene's enemies and the Hound are never elite.
+- **Enraged:** its attack grows by 1 after each of its turns. A slow, careful fight is a losing one.
+- **Warded:** it starts behind 5 block and takes it up again after each of its turns. Break it (Guard Break, Unravel), go through it (Piercing Thrust) or outlast it.
+- **Vengeful:** every card or Strike that hits it and leaves it standing is answered at once, whatever it is showing. Block first, strike with Reach, or use a spell.
+- **The reward:** the technique offered after beating one is **rare or better**, and one you have not met if the ground can teach one (a tier further than a plain fight shows).
+- **Seeing one:** on the map an elite stands in a gold ring with a gold gem over its health bar, whether or not it has noticed you. Tapping it names it ("Enraged Wolf (elite)") and says what its affix does. In a fight its plate is gold, with the affix first among its tags.
+- **Aiming a spell or a blow with Reach** at a countering enemy no longer shows an answer that wouldn't come.
+- An affix is idle while its enemy sleeps.
+- Saves from before this change are refused (save format 25).
+- For development: the battle lab plays elite matchups (`wolf!enraged`), and `battle-shot.mjs` takes `--elite affix|any` and `--map`.
+- **Measured, not played:** in the battle lab the careful bot wins 78% against an enraged bear where it wins every time against a plain one, and playing every attack loses to a vengeful skeleton every time. Warded mostly makes a fight longer. None of this has been played by hand.
+
 ### Many more cards, and the wardens' craft
 The card set goes from 27 to 97: 72 techniques (was 16), 13 gear cards (was 6) and 12 charged cards (was 5). Every gear card and technique has a honed form.
 - **Spells.** A spell deals its own power, not your weapon's. Armor does not turn it, and a countering enemy does not answer it, so spells are the way through a parry. Most are **loud**: the fight's noise is added to the Wake when the fight is over, so magic is paid for on the map. Spell cards have a pale frame and a flame.

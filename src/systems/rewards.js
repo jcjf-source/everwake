@@ -37,13 +37,14 @@ export const pickSizeOf = (game, poolId, tier) => REWARD_POOLS[poolId][tier].slo
 /**
  * The choices a pick of `poolId` for `tier` offers now, drawn by
  * `hash(n)` (a uint32 for draw number n; the caller seeds it by site and
- * step). See the header.
+ * step). See the header. `opts` goes to a deck pick (systems/deck.js
+ * drawDeckPick: `minRarity`).
  * @param {(n: number) => number} hash
  * @returns {Array<{ items: Record<string, number> } | { card: string } | { relic: string }>}
  */
-export function drawPick(game, poolId, tier, hash) {
+export function drawPick(game, poolId, tier, hash, opts = {}) {
   // A deck pick (a technique, a card to hone, a card to cut) is drawn from the deck, not a table.
-  if (DECK_POOL_IDS.includes(poolId)) return drawDeckPick(game, poolId, hash, relicRule(game, 'pickExtra'), Math.max(0, ['inner', 'mid', 'deep'].indexOf(tier)));
+  if (DECK_POOL_IDS.includes(poolId)) return drawDeckPick(game, poolId, hash, relicRule(game, 'pickExtra'), Math.max(0, ['inner', 'mid', 'deep'].indexOf(tier)), opts);
   const pool = REWARD_POOLS[poolId]?.[tier];
   if (!pool) throw new RangeError(`no reward pool ${poolId} for tier ${tier}`);
   const tables = [...pool.slots];

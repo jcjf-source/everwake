@@ -24,12 +24,13 @@
  * Simulation only (no DOM).
  */
 import { ENEMY_TYPES } from '../data/enemies.js';
+import { AFFIX_IDS, ELITE, eliteHealth } from '../data/elites.js';
 import { BAND_EFFECTS } from '../data/expeditionTuning.js';
 import { effectsOf } from '../data/upgrades.js';
 import { SIGHT_RADIUS } from '../world/mapMemory.js';
 import { DIRECTIONS, hexDistance, hexesInRange, hexKey, hexNeighbor } from '../world/hex.js';
 import { hashInts } from '../core/rng.js';
-import { tierDefOf } from '../world/tiers.js';
+import { tierDefOf, tierIndexOf } from '../world/tiers.js';
 import { inSanctuaryWard } from './enemies.js';
 import { atBand, wakeOf } from './wake.js';
 import { addTransient, beastFor, canSpawnAt, freeNeighbour } from './spawns.js';
@@ -58,8 +59,28 @@ export function chargeOf(game, enemy) {
   return def.charge + (atBand(game, 'restless') ? BAND_EFFECTS.boarChargeBonus : 0);
 }
 
-/** `enemy`'s maximum health: its type's, plus its home tier's bonus (G10). Needs only the world. */
-export const enemyMaxHealth = (world, enemy) => ENEMY_TYPES[enemy.type].health + tierDefOf(world, enemy.home).health;
+const ELITE_SALT = 0x51ed270b;
+
+/**
+ * The affix `enemy` carries if it is an elite (data/elites.js), or null.
+ * Part of the world: a hash of the seed and its home, for enemies the
+ * world placed (`{ type, home, transient? }`); never a transient enemy or
+ * the Hound, and none within ELITE.from hexes of the sanctuary.
+ */
+export function eliteOf(world, enemy) {
+  if (!world?.sanctuary || enemy.transient || ENEMY_TYPES[enemy.type].hunter) return null;
+  const { q, r } = enemy.home;
+  if (hexDistance(enemy.home, world.sanctuary) < ELITE.from) return null;
+  const s = ((world.seedNumber ?? 0) ^ ELITE_SALT) >>> 0;
+  if ((hashInts(s, q, r, 1) >>> 0) / 0x100000000 >= ELITE.chance[tierIndexOf(world, enemy.home)]) return null;
+  return AFFIX_IDS[(hashInts(s, q, r, 2) >>> 0) % AFFIX_IDS.length];
+}
+
+/** `enemy`'s maximum health: its type's, plus its home tier's bonus (G10), and an elite's share more. Needs only the world. */
+export function enemyMaxHealth(world, enemy) {
+  const health = ENEMY_TYPES[enemy.type].health + tierDefOf(world, enemy.home).health;
+  return eliteOf(world, enemy) ? eliteHealth(health) : health;
+}
 
 /** Extra damage every enemy deals now (Surging and above). */
 export const bandDamage = (game) => (atBand(game, 'surging') ? BAND_EFFECTS.damage : 0);
