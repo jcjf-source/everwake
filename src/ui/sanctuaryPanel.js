@@ -61,16 +61,17 @@ function makeRow({ key, name, details, note, button }) {
  * @param {{ dialog: HTMLDialogElement, title: HTMLElement, summary: HTMLElement, rows: HTMLElement,
  *   insight: HTMLElement, balance: HTMLElement, upgrades: HTMLElement, message: HTMLElement,
  *   setOut: HTMLButtonElement, crafts: HTMLElement, pouch: HTMLElement, pouchHeading: HTMLElement,
- *   starts: HTMLElement, startsHeading: HTMLElement }} el
+ *   starts: HTMLElement, startsHeading: HTMLElement, leads?: HTMLElement, leadsHeading?: HTMLElement }} el
  * @param {{
  *   view: () => { report: object, insight: number, upgrades: object[], next: number,
  *     crafts: object[], pouch: { id: string, charges: number }[], capacity: number,
- *     starts: { at: { q: number, r: number }, name: string, tier: string, distance: number }[] },
+ *     starts: { at: { q: number, r: number }, name: string, tier: string, distance: number }[],
+ *     leads?: { title: string, text: string }[] },
  *   onBuy: (id: string) => string,
  *   onCraft: (id: string) => string,
  *   onDrop: (index: number, card: string) => string,
  *   onSetOut: (from: { q: number, r: number } | null) => void,
- * }} handlers (W09: `starts` are the attuned waystones an expedition can set
+ * }} handlers (W12: `leads` are the open leads' lines, ui/leadText.js openLeadLines; W09: `starts` are the attuned waystones an expedition can set
  *   out from; the one chosen, or null for the sanctuary, goes to `onSetOut`) `onBuy` learns the upgrade, `onCraft` crafts the card
  *   (systems/crafting.js) and `onDrop` drops a pouch card; each returns the text to show.
  */
@@ -198,7 +199,31 @@ export function createSanctuaryPanel(el, handlers) {
     }));
     renderPrepare(v);
     renderStarts(v);
+    renderLeads(v);
     el.setOut.textContent = setOutText(v.next, from && v.starts.find((s) => s.at.q === from.q && s.at.r === from.r)?.name);
+  }
+
+  // W12: open leads (and your remains), so a lead is a goal for the next expedition. Hidden when there are none.
+  function renderLeads(v) {
+    if (!el.leads) return;
+    const lines = v.leads ?? [];
+    el.leadsHeading.hidden = lines.length === 0;
+    el.leads.hidden = lines.length === 0;
+    el.leads.replaceChildren(...lines.map((t) => {
+      const li = document.createElement('li');
+      li.className = 'pack-row lead-row';
+      const text = document.createElement('span');
+      text.className = 'pack-row__text';
+      const n = document.createElement('span');
+      n.className = 'pack-row__name';
+      n.textContent = t.title;
+      const d = document.createElement('span');
+      d.className = 'pack-row__detail';
+      d.textContent = t.text;
+      text.append(n, d);
+      li.append(text);
+      return li;
+    }));
   }
 
   // W09: set out from the sanctuary or an attuned waystone. Hidden until one is attuned.

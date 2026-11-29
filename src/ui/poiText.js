@@ -4,6 +4,7 @@
  * and mirrored by the browser check (tools/browser/check-world.mjs).
  */
 import { anomalyJournalText } from './anomalyText.js';
+import { leadJournalText } from './leadText.js';
 import { POI_TYPES } from '../data/pois.js';
 import { describeBundle } from './itemText.js';
 import { hexDistance, hexToPixel } from '../world/hex.js';
@@ -169,6 +170,8 @@ export const journalWhen = (turn) => `Turn ${turn}`;
 /** A journal entry's line (no bearing: the journal is read from anywhere). */
 export function journalText(e) {
   if (e.type === 'anomalyStudied') return anomalyJournalText(e); // W11
+  const lead = leadJournalText(e); // W12
+  if (lead !== null) return lead;
   if (e.type === 'discovered') return `${e.sighted ? 'Sighted' : 'Discovered'} ${poiName(e.poi, e.name)} at ${coordText(e.at)}`;
   if (e.type === 'blueprintLearned') return `Learned to make ${cardPlural(e.blueprint)} at ${poiName(e.poi, e.name)}, ${coordText(e.at)}`;
   return describeInteracted(e);

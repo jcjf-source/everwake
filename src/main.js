@@ -79,6 +79,8 @@ async function boot() {
     { attunedOf },
     anomalies,
     anomalyText,
+    leads,
+    leadText,
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -141,6 +143,8 @@ async function boot() {
     import('./systems/waystones.js'),
     import('./systems/anomalies.js'),
     import('./ui/anomalyText.js'),
+    import('./systems/leads.js'),
+    import('./ui/leadText.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
@@ -301,6 +305,14 @@ async function boot() {
       .map((f) => ({ at: f.heart }));
     return { known, shimmers };
   }
+  /** W12: open leads' circles (with the site once revealed) and the remains, for the renderers. */
+  function leadView() {
+    const r = leads.remainsOf(game);
+    return {
+      circles: leads.openLeads(game).map((l) => ({ centre: l.centre, radius: l.radius, site: l.revealed ? l.at : null })),
+      remains: r ? r.at : null,
+    };
+  }
   const { buttonFor, actionFor } = contextActions;
 
   // Events (e.g. the Wake crossing into a band) from the most recent
@@ -362,6 +374,7 @@ async function boot() {
         poiAt: poiInfo,
         sighted: sightedSites(),
         anomalies: anomalyView(cells),
+        leads: leadView(),
         gatherable: options.filter((x) => x.kind === 'gather').map((x) => x.o.at),
         usable: options.filter((x) => x.kind === 'interact').map((x) => x.o.at),
         enemies: visibleEnemies(),
@@ -753,6 +766,7 @@ async function boot() {
         else if (kind === 'interact') readoutText = poiText.describeInteractRefused(result.reason, labelOf(o.at));
         else if (kind === 'return') readoutText = expeditionText.describeReturnRefused(result.reason);
         else if (kind === 'probe') readoutText = anomalyText.describeProbeRefused(result.reason);
+        else if (kind === 'searchLead' || kind === 'recoverRemains') readoutText = leadText.describeLeadRefused(kind, result.reason);
         else readoutText = combatText.describeCombatRefused(kind, result.reason);
         refresh();
       },
@@ -1068,12 +1082,15 @@ async function boot() {
     },
     {
       draw(ctx, width, height) {
-        const view = fitView(memory.knownHexes(), width, height, { maxSize: MAP_MAX_HEX });
+        // W12: open leads' circles are fitted in too, so the map shows where they point.
+        const lv = leadView();
+        const view = fitView([...memory.knownHexes(), ...lv.circles.map((c) => c.centre)], width, height, { maxSize: MAP_MAX_HEX });
         const cells = visibleHexes(view, width, height, memory.isKnown, 0);
         drawGrid(ctx, {
           width, height, view,
           cells,
           anomalies: anomalyView(cells), // W11
+          leads: lv, // W12
           has: world.has,
           tileAt: world.tileAt,
           sanctuary: world.sanctuary,
@@ -1124,6 +1141,8 @@ async function boot() {
       pouchHeading: document.getElementById('sanctuary-pouch-heading'),
       starts: document.getElementById('start-list'),
       startsHeading: document.getElementById('start-heading'),
+      leads: document.getElementById('lead-list'),
+      leadsHeading: document.getElementById('lead-heading'),
     },
     {
       view: () => ({
@@ -1133,6 +1152,8 @@ async function boot() {
         starts: attunedOf(game).map((at) => ({
           at, name: world.poiAt(at)?.name ?? 'Waystone', tier: tierDefOf(world, at).name, distance: hexDistance(at, world.sanctuary),
         })),
+        // W12: the open leads and the remains.
+        leads: leadText.openLeadLines(leads.leadsOf(game), leads.remainsOf(game), world.sanctuary),
       }),
       onBuy(id) {
         const r = buyUpgrade(game, id);

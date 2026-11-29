@@ -26,7 +26,7 @@ function fixtureDefs() {
             { weight: 1, text: 'A hiss, then fire.', effects: [{ damage: 5 }, { reward: 'satchel' }] },
           ],
         },
-        { label: 'Read the note', outcomes: [{ weight: 1, text: 'Ashford cache.', effects: [{ lead: 'ashfordCache' }, { chain: 'wiredCorpseNote' }] }] },
+        { label: 'Read the note', outcomes: [{ weight: 1, text: 'Ashford cache.', effects: [{ lead: 'companyCache' }, { chain: 'wiredCorpseNote' }] }] },
         leaveOption(),
       ],
     },
@@ -41,7 +41,7 @@ function fixtureDefs() {
     {
       id: 'lastCamp', title: 'The last camp', unique: true, sites: ['camp'], tiers: ['inner'],
       hint: 'A cold fire.', text: 'A bedroll, a cold fire, a journal.',
-      options: [{ label: 'Read the journal', outcomes: [{ weight: 1, effects: [{ lore: 'fragment1' }] }] }],
+      options: [{ label: 'Read the journal', outcomes: [{ weight: 1, effects: [{ lore: 'wrenJournal' }] }] }],
     },
     {
       id: 'bell', title: 'The bell', weight: 3, sites: ['ruins'], tiers: ['mid'], minWake: 25, maxWake: 74,
@@ -70,8 +70,8 @@ test('the game set is valid, and the fixture set is valid', () => {
   assert.ok(Object.isFrozen(EVENTS) && Object.isFrozen(EVENTS.list));
 });
 
-test('event sites are the POI types plus travel; kinds are listed', () => {
-  assert.deepEqual([...EVENT_SITES], [...POI_TYPE_IDS, 'travel']);
+test('event sites are the POI types plus travel and lead; kinds are listed', () => {
+  assert.deepEqual([...EVENT_SITES], [...POI_TYPE_IDS, 'travel', 'lead']);
   assert.deepEqual([...EVENT_TIERS], ['inner', 'mid', 'deep']);
   assert.equal(EFFECT_KINDS.length, 15);
   assert.deepEqual([...REQUIREMENT_KINDS], ['tool', 'items', 'relic', 'knowledge', 'minHealth']);
@@ -220,7 +220,7 @@ test('resolveOption picks a weighted outcome and returns a copy of its effects',
 
   const note = resolveOption(corpse, 2, ctxOf(), 12345);
   assert.equal(note.chain, 'wiredCorpseNote');
-  assert.deepEqual(note.effects, [{ lead: 'ashfordCache' }, { chain: 'wiredCorpseNote' }]);
+  assert.deepEqual(note.effects, [{ lead: 'companyCache' }, { chain: 'wiredCorpseNote' }]);
 
   const left = resolveOption(corpse, 3, ctxOf(), 1);
   assert.deepEqual(left, { ok: true, outcome: 0, text: null, effects: [], chain: null });

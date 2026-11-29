@@ -37,8 +37,9 @@
  *  - `blueprint: true`: a blueprint not yet known (systems/blueprints.js);
  *  - `relic: id`: that relic (data/relics.js, W04), carried, and slotted if
  *    a slot is free;
- *  - `lead`, `lore`: ids of a lead or a lore fragment (W12). Until those
- *    exist, only their shape is checked;
+ *  - `lead: id`: a lead (W12, data/leads.js): its hidden site is placed and
+ *    its search circle marked on the map;
+ *  - `lore: id`: a lore fragment (W12, data/lore.js), kept for good;
  *  - `study: kind`: the anomaly kind is studied (W11, systems/anomalies.js);
  *  - `reveal: radius`: maps the land around the site;
  *  - `spawn: enemyId`: an enemy appears on the map near the site;
@@ -63,9 +64,16 @@ import { ANOMALY_EVENTS } from './events/anomaly.js';
 import { anomalyDef } from './anomalies.js';
 import { REWARD_POOL_IDS } from './rewards.js';
 import { relicDef } from './relics.js';
+import { leadDef } from './leads.js';
+import { loreDef } from './lore.js';
+import { LORE_EVENTS } from './events/lore.js';
+import { LEAD_EVENTS } from './events/lead.js';
 
-/** Where an event can happen: every POI type, and `travel` (travel events, §5.6). */
-export const EVENT_SITES = Object.freeze([...POI_TYPE_IDS, 'travel']);
+/**
+ * Where an event can happen: every POI type, `travel` (travel events, §5.6)
+ * and `lead` (W12: a lead's hidden site, data/leads.js; never drawn).
+ */
+export const EVENT_SITES = Object.freeze([...POI_TYPE_IDS, 'travel', 'lead']);
 
 /** The distance tier ids an event may name. */
 export const EVENT_TIERS = Object.freeze(TIERS.map((t) => t.id));
@@ -161,8 +169,10 @@ function effectProblems(effect, label, chains) {
       return relicDef(v) ? [] : [`${label}: unknown relic ${v}`];
     case 'study':
       return anomalyDef(v) ? [] : [`${label}: study must name an anomaly kind`];
-    case 'lead': case 'lore':
-      return isId(v) ? [] : [`${label}: ${kind} must be an id`];
+    case 'lead':
+      return leadDef(v) ? [] : [`${label}: unknown lead ${v}`];
+    case 'lore':
+      return loreDef(v) && !loreDef(v).setPiece ? [] : [`${label}: unknown lore fragment ${v}`];
     default:
       return [`${label}: unknown effect ${kind}`];
   }
@@ -222,6 +232,8 @@ function eventProblems(d, chains) {
   if (d.anomaly === undefined && Array.isArray(d.sites) && d.sites.includes('anomaly')) problems.push(`${id}: an anomaly event must name its kind`);
   // W07: which travel events a world has met is not recorded, so none can be unique yet.
   if (d.unique === true && Array.isArray(d.sites) && d.sites.includes('travel')) problems.push(`${id}: a travel event cannot be unique yet`);
+  // W12: a lead's site is only ever its own place.
+  if (Array.isArray(d.sites) && d.sites.includes('lead') && d.sites.length !== 1) problems.push(`${id}: a lead event is at a lead site only`);
   if (d.weight !== undefined && !intAtLeast(d.weight, 1)) problems.push(`${id}: weight must be an integer >= 1`);
   if (!Array.isArray(d.options) || d.options.length === 0 || d.options.length > MAX_OPTIONS) {
     problems.push(`${id}: options must be a list of 1-${MAX_OPTIONS}`);
@@ -315,8 +327,9 @@ export function createEventSet(defs) {
 /**
  * The game's events, one file per site kind under data/events/: the ruins
  * (W03, deep ruins W08), travel events (W07, filled out by W08), and
- * camps, chests, shrines and caves (W08). Every task adds to this one set.
+ * camps, chests, shrines and caves (W08), anomaly hearts (W11), and the
+ * lore events and lead sites (W12). Every task adds to this one set.
  */
 export const EVENTS = createEventSet([
-  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...ANOMALY_EVENTS, ...TRAVEL_EVENTS,
+  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...ANOMALY_EVENTS, ...LORE_EVENTS, ...LEAD_EVENTS, ...TRAVEL_EVENTS,
 ]);

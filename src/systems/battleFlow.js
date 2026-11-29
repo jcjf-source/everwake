@@ -68,6 +68,7 @@
  * Simulation only (no DOM).
  */
 import { createAnomalyReaction } from './anomalies.js';
+import { createLeadReaction } from './leads.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { ITEMS } from '../data/items.js';
 import { rollLoot, rollLootCard } from '../world/enemyPlacement.js';
@@ -160,6 +161,7 @@ export function startBattle(game, engaged) {
  */
 export const createCombatReactions = () => [
   createEnemyReaction({ startBattle }), createAnomalyReaction(), createConditionReaction(), createLegReaction(), createHoundReaction(),
+  createLeadReaction(), // W12: lead sites near the player are revealed
 ];
 
 // ---------------------------------------------------------------- battle actions

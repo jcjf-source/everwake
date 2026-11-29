@@ -31,6 +31,8 @@
  *    home). Everything carried and worn is lost, and the pouch and the relics
  *    with it; the next expedition sets out with the basic starting kit, an
  *    empty pouch and no relics. Which relics are known stays (progress).
+ *    W12: the pack and relics are left as remains where the player fell
+ *    (systems/leads.js), to be recovered on a later expedition.
  * Either way the expedition is finished: its report goes into
  * `game.progress.history`, its insight is added to the balance
  * (systems/progression.js), and actions are refused (`noExpedition`) until
@@ -61,6 +63,7 @@ import { insightFor } from './progression.js';
 import { tierIndexOf, tierDef } from '../world/tiers.js';
 import { clearPouch } from './pouch.js';
 import { clearRelics } from './relics.js';
+import { leaveRemains } from './leads.js';
 import { freshWake } from './wake.js';
 import { freshTravel } from './travelEvents.js';
 
@@ -195,6 +198,7 @@ export function finishExpedition(game, e) {
     pack: copyPack(game.player.inventory),
   };
   if (outcome === 'defeated') {
+    leaveRemains(game, e.at); // W12: the pack and relics stay where you fell
     game.player.inventory = createInventory();
     clearPouch(game); // G11: the pouch is lost with the pack
     clearRelics(game); // W04: and so are the relics, slotted or not

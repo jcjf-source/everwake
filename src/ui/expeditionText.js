@@ -92,7 +92,7 @@ export function reportSummary(r) {
   if (r.outcome === 'defeated') {
     const c = causeName(r.cause);
     const by = c ? `${c[0].toUpperCase()}${c.slice(1)} brought you down` : 'You were brought down';
-    return `${by} after ${turns}. You wake at the sanctuary, wounds tended, but everything you carried and wore is lost. Your map, journal and insight remain.`;
+    return `${by} after ${turns}. You wake at the sanctuary, wounds tended, but everything you carried and wore is left where you fell. Your map, journal, leads and insight remain.`;
   }
   return `You came back to the sanctuary after ${turns}. You keep your pack for the next expedition, along with your map, journal and insight.`;
 }
@@ -141,7 +141,7 @@ export function reportRows(r) {
     { key: 'blueprints', label: 'Blueprints learned', value: describeBlueprintList(r.blueprints ?? []) || 'none' },
     { key: 'used', label: 'Charged cards used', value: describeChargesUsed(r.cardsUsed) || 'none' },
     { key: 'ended', label: 'Ended', value: r.outcome === 'defeated' ? `fell to ${causeName(r.cause) ?? 'the wilds'}` : 'returned safely' },
-    { key: 'pack', label: r.outcome === 'defeated' ? 'Lost' : 'Kept', value: pack },
+    { key: 'pack', label: r.outcome === 'defeated' ? 'Left where you fell' : 'Kept', value: pack },
   ];
 }
 

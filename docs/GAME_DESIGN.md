@@ -54,6 +54,7 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 - Resource nodes (wood, stone, herbs, food) are terrain-appropriate, gatherable, and deplete. Materials craft cards and will feed research.
 - Discoveries are recorded in a journal.
 - **Anomaly fields** are clusters of 3–7 hexes where the land has rules of its own: **Drift** pushes you along its current, **Stillwater** keeps enemies out but every step wakes the land, **Hollow Light** shows the land around and draws every enemy near, and **Mirefog** hides you but hurts. Until a kind is **studied** (at a field's heart, or the first time its rule catches you), a field shows only as a shimmer. Studied ground shows on the map, goes in the journal, and routes go round it. **Throwing a stone** (1 stone, no Wake) at a hex within 3 shows whether it is field ground. From Surging the fields grow by a ring.
+- **Lore** comes in ten fragments, found in unique scenes and at lead sites: the order of wardens who put the land to sleep, and the expedition company who went to find out why it is waking. **Leads** are notes and readings that point at a place: a search circle appears on the map, the place shows when you come within a hex of it, and searching it gives more than its tier usually does, sometimes the next lead. The sanctuary lists the open leads before you set out.
 - **Waystones** stand on high ground, one or two to each tier. Activating one starts a **hold**: a battle on the stone where enemies arrive in waves (one wave in the Quiet, one more for each band) for six battle turns. Hold it, and the stone carries you home with everything you carry. The first activation **attunes** it for good, and from then on an expedition can set out from it (at Wake 10).
 
 ## Combat
@@ -72,7 +73,8 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 
 ## Death and permanent progression
 - At zero health the expedition ends with a report, and the player wakes at the sanctuary.
-- **Lost on death:** the pack, the pouch and the relics carried. **Kept:** the world, the map and walked ground, discoveries, attuned waystones, known relics, blueprints, insight, upgrades and persistent world changes.
+- **Lost on death:** the pack, the pouch and the relics carried. **Kept:** the world, the map and walked ground, discoveries, attuned waystones, known relics, blueprints, lore, leads, studied anomalies, insight, upgrades and persistent world changes.
+- **Your remains:** the pack and relics stay where you fell (the pouch doesn't). Reach them on a later expedition and you take them back. A newer defeat replaces older remains.
 - **Insight** buys the stat upgrades: Survivor (maximum health), Cartographer (sight), Pathfinder (enemies notice you from closer), Scavenger (more from each gather, and gathering raises no Wake) and Bandolier (a bigger pouch).
 - **Research** (to come) turns what you bring home (relics, samples, lore, materials) into permanent tools and gains. Tools open new terrain and event options, so progression unlocks places, not only bigger numbers. Progression never hard-gates the Inner and Mid Wilds: everything there can be reached with no tools.
 

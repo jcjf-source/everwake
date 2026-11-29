@@ -55,7 +55,7 @@ export const DEBUG_EVENTS = createEventSet([
           { weight: 1, text: 'The ledge crumbles under you.', effects: [{ damage: 8 }] },
         ],
       },
-      { label: 'Pocket the note and go', outcomes: [{ weight: 1, effects: [{ lead: 'ashfordCache' }] }] },
+      { label: 'Pocket the note and go', outcomes: [{ weight: 1, effects: [{ lead: 'companyCache' }] }] },
     ],
   },
 ]);

@@ -2,7 +2,7 @@
  * The save format (Task 13): the whole game as versioned JSON.
  *
  *   {
- *     format: 'everwake-save', version: 14, savedAt: ISO time,
+ *     format: 'everwake-save', version: 17, savedAt: ISO time,
  *     world:      { seed, radius, sanctuary, versions: { terrain, resources, pois, enemies } },
  *     clock:      clock.js serializeClock
  *     memory:     mapMemory.js serialize (known, walked and sighted hexes)
@@ -16,8 +16,9 @@
  *     battle:     battle.js serialize (the battle under way), or null
  *     scene:      systems/sites.js serializeScene (the site scene under way), or null
  *     progress:   { insight, upgrades, history: [report…], blueprints: [id], prepared: { card: n }, knownRelics: [id],
- *                   attuned: [hex], studied: [kind], probed: [hex] } (the waystones attuned, W09, format 15;
- *                   anomaly knowledge, W11, format 16)
+ *                   attuned: [hex], studied: [kind], probed: [hex], lore: [id], leads: [lead], remains }
+ *                   (the waystones attuned, W09, format 15; anomaly knowledge, W11, format 16;
+ *                   lore, leads and remains, W12, format 17: systems/leads.js)
  *     (battle, format 15: a waystone's hold, battle.js save version 5)
  *     log:        the capped game log
  *   }
@@ -68,6 +69,7 @@ import { pouchProblem } from './pouch.js';
 import { CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { blueprintsProblem } from './blueprints.js';
 import { attunedProblem } from './waystones.js';
+import { leadsProblem } from './leads.js';
 import { houndProblem } from './hound.js';
 import { sceneProblem, serializeScene } from './sites.js';
 import { LEG_UNITS } from './travelEvents.js';
@@ -75,7 +77,7 @@ import { EVENTS } from '../data/events.js';
 import { relicsProblem, knownRelicsProblem } from './relics.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 /** The widest sight a player can have (base plus every Cartographer level). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer'));
@@ -271,6 +273,7 @@ function restore(data, radius, makeWorld) {
   const problem = progressProblem(progress)
     ?? attunedProblem(progress.attuned, world)
     ?? anomalyKnowledgeProblem(progress, world)
+    ?? leadsProblem(progress, world)
     ?? playerProblem(data.player, world, POUCH.capacity + upgradeEffects(progress.upgrades).pouch)
     ?? expeditionProblem(expedition, progress.history)
     ?? logProblem(data.log);

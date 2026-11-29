@@ -56,13 +56,22 @@
  *    battle is won, the outcome's remaining effects apply (`continueScene`).
  *    Fled or lost, the scene ends with them unclaimed;
  *  - `chain`: the scene goes on to a follow-up event at the same site.
- * Without a chain, a battle or a pick, the scene ends. Leads, lore and
- * anomalies (W11–W12) don't exist yet: an event using them is refused by
- * `unappliedEffects` (a test keeps EVENTS free of them).
+ *  - `study` (W11): an anomaly kind is studied (systems/anomalies.js);
+ *  - `lore` (W12): a lore fragment is recorded; `lead` (W12): a lead's
+ *    site is placed and its circle marked (systems/leads.js).
+ * Without a chain, a battle or a pick, the scene ends. An effect the game
+ * can't apply is refused by `unappliedEffects` (a test keeps EVENTS free
+ * of them).
+ *
+ * W12: a lead's site (systems/leads.js searchLead) opens a scene with
+ * `lead: id` instead: `at` is the lead's site, which is not a place on the
+ * map, and nothing is spent here (the lead is marked done).
  *
  * Simulation only (no DOM).
  */
 import { studyAnomaly } from './anomalies.js';
+import { learnLore, giveLead, leadAt } from './leads.js';
+import { leadDef } from '../data/leads.js';
 import { EVENTS } from '../data/events.js';
 import { drawEvent, resolveOption, eventContextOf, missingFor } from './events.js';
 import { hashInts } from '../core/rng.js';
@@ -85,7 +94,7 @@ import { startBattle } from './battleFlow.js';
 import { defeat } from './combat.js';
 
 /** The effects this task applies in the game. */
-export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'card', 'blueprint', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study']);
+export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'card', 'blueprint', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lead', 'lore']);
 
 const SALT = 0x5c3e7e01;
 const TRAVEL_SALT = 0x7a3e11c5;
@@ -164,6 +173,14 @@ export function openTravelScene(game, id, key) {
   game.scene = { at: copy(game.player.position), travel: true, key: key >>> 0, id, step: 0, stage: 'choose', after: null, pick: null };
 }
 
+/**
+ * Open the event `id` of lead `lead` at its site `at` (W12,
+ * systems/leads.js searchLead): the site is the lead's, not a map place.
+ */
+export function openLeadScene(game, lead, id, at) {
+  game.scene = { at: copy(at), lead, id, step: 0, stage: 'choose', after: null, pick: null };
+}
+
 /** The event in front of the player, or null (none, or a battle the scene started is under way, or a pick is up). */
 export function sceneEvent(game) {
   return game.scene && game.scene.stage === 'choose' ? EVENTS.byId[game.scene.id] : null;
@@ -229,6 +246,7 @@ export function pickReward(game, choice) {
 const placeOf = (game) => {
   const s = game.scene;
   if (s.travel) return { at: copy(s.at), poi: 'travel', name: EVENTS.byId[s.id].title };
+  if (s.lead) return { at: copy(s.at), poi: 'lead', name: leadDef(s.lead).name };
   const poi = game.world.poiAt(s.at);
   return { at: copy(s.at), poi: poi.type, name: poi.name };
 };
@@ -392,6 +410,20 @@ function applyEffects(game, effects, from, ref, head) {
         events.push(...studied);
         break;
       }
+      case 'lore': {
+        // W12: a fragment, kept for good.
+        const read = learnLore(game, v, where);
+        head.applied.push({ kind, lore: v, already: read.length === 0 });
+        events.push(...read);
+        break;
+      }
+      case 'lead': {
+        // W12: the lead's site is placed and its circle marked.
+        const given = giveLead(game, v, where);
+        head.applied.push({ kind, lead: v, placed: given.placed, already: given.already });
+        events.push(...given.events);
+        break;
+      }
       case 'spawn': {
         const h = roomBeside(game, s.at, salt(i));
         if (!h) { head.applied.push({ kind, enemy: v, at: null }); break; }
@@ -482,6 +514,12 @@ export function sceneProblem(scene, game) {
     if (scene.travel !== true || !Number.isSafeInteger(scene.key) || scene.key < 0 || scene.key > 0xffffffff) return 'the travel scene is malformed';
     if (!game.world.has(at)) return 'the travel scene is off the map';
     if (!event || !event.sites.includes('travel')) return 'the scene names an event that cannot be there';
+  } else if (scene.lead !== undefined) {
+    // W12: a lead's site, searched (so done) and in reach.
+    const lead = leadAt(game, at);
+    if (!lead || lead.id !== scene.lead || !lead.done) return 'the lead scene is not at a searched lead site';
+    if (!event || event.id !== leadDef(lead.id).event) return 'the scene names an event that cannot be there';
+    if (hexDistance(at, game.player.position) > 1) return 'the scene is out of reach';
   } else {
     const poi = game.world.poiAt(at);
     if (!poi || !game.changes.siteEvent(at)) return 'the scene is not at a site with an event';

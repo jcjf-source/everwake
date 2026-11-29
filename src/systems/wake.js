@@ -146,6 +146,8 @@ export function chargeOf(game, action) {
       eighths: 0, hurtCost: 0,
       whole: inWard(game) || game.world.poiAt?.(action.at)?.type === 'waystone' || relicRule(game, 'siteNoWake') ? 0 : WAKE.site,
     };
+    // W12: searching a lead's site is opening a site.
+    case 'searchLead': return { eighths: 0, hurtCost: 0, whole: inWard(game) || relicRule(game, 'siteNoWake') ? 0 : WAKE.site };
     default: return { eighths: 0, hurtCost: 0, whole: 0 };
   }
 }

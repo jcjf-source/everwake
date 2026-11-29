@@ -27,6 +27,7 @@
  * drawn at all). Colours come from terrainStyle.js, as in the Map dialog.
  */
 import { drawAnomalies } from './anomalyArt.js';
+import { drawLeads } from './leadArt.js';
 import { hexEquals, hexToPixel } from '../world/hex.js';
 import { hexToScreen } from './gridView.js';
 import { BASE_HEX_SIZE } from './camera.js';
@@ -199,6 +200,8 @@ export function drawTiltGrid(ctx, frame, layers, t = 0, motion = true) {
   if (frame.sighted?.length && size >= POI_MIN_SIZE) {
     drawSightedPois(ctx, view, frame.sighted.filter((p) => isOnScreen(view, p.at, width, height)));
   }
+  // W12: open leads' search circles, revealed lead sites and your remains.
+  if (frame.leads) drawLeads(ctx, view, frame.leads);
 
   if (frame.stepRim?.length && size >= 8) {
     const rim = new Path2D();

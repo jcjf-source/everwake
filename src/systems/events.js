@@ -36,7 +36,8 @@ export function eventContextOf(game) {
     tools: list(game.progress?.tools),
     // W04: the relics slotted (game.player.relics: [{ id, slotted }]); one only carried does nothing.
     relics: list(game.player?.relics).filter((r) => r && r.slotted).map((r) => r.id),
-    knowledge: list(game.progress?.knowledge),
+    // W12: lore fragments read count as knowledge (data/lore.js ids).
+    knowledge: [...list(game.progress?.knowledge), ...list(game.progress?.lore)],
   };
 }
 

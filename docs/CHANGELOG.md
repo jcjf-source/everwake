@@ -5,6 +5,15 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### W12: Leads, lore and remains
+- **Lore:** the story of the land comes in ten numbered fragments: the order of wardens who put the land to sleep, and the Corran Company, who went to find out why it is waking. Nine can be found now, in five unique scenes (Wren Hale's camp in the Inner Wilds, a paymaster's desk in mid ruins, two shrines and a cave mouth deep in) and at lead sites; the tenth belongs to the set piece still to come. Each fragment is written in your journal, and lore read counts as knowledge for event options.
+- **Leads:** some scenes give a lead, a note or a reading that points at a place. A dashed search circle (radius 3) appears on the map, and the place is hidden somewhere inside it. Come within a hex of it and it shows (a walk stops there); **Search** it to open its scene, which holds more than its tier usually gives: lore, a blueprint, a relic pick or the next lead. Four leads now, in a chain from Wren Hale's torn page to his last camp.
+- **Your remains:** when you fall, the pack and relics you had stay where you fell (not the pouch). On a later expedition, step beside them and **Take back** everything. A newer defeat replaces older remains.
+- **The sanctuary** lists your open leads and your remains, with where they lie, before you set out. The Map dialog shows the circles too.
+- Leads, lore and remains are kept through death.
+- **Saves:** format 17 (lore, leads and remains). Older saves are refused.
+- Tests: `tests/leads.test.js` (10 tests).
+
 ### W11: Anomalies and probing
 - **Anomaly fields:** two to four in each tier, 3–7 hexes each, of four kinds. **Drift** pushes you one or two hexes along its current. **Stillwater** keeps every enemy out, but each step inside adds 3 Wake. **Hollow Light** maps the land within 6 hexes and draws every enemy within 8. **Mirefog** hides you from enemies (even the Hound), but every 2 steps in it cost 1 health. From Surging every field grows by one ring.
 - **A shimmer** marks a field you haven't understood yet, once its heart is seen or sighted (from 4 hexes). **Studying** a kind, at a field's heart or the first time its rule catches you, shows its fields' hexes for good, writes it in the journal, and makes routes go round them.
