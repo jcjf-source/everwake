@@ -1,25 +1,26 @@
 /**
  * The battle scene (G08): a modal
  * dialog over the world map, so no tap reaches the map behind it. It shows
- * the arena (render/battleArt.js), the status line, each enemy with its
- * health and intent, the 3-card hand and the basic actions (Strike, Step,
- * Use item, Flee), and what the last turn did.
+ * you and the line of enemies (render/battleArt.js; a picture only: a
+ * battle has no positions), the status line, each enemy with its health
+ * and intent, the 3-card hand and the basic actions (Strike, Use item,
+ * Flee), and what the last turn did.
  *
  * DOM only. What it shows comes from ui/battleText.js; every action it takes
  * is a battle action through the turn pipeline (main.js `onAct`). Choosing a
  * target is UI state only (battleText.js startChoice / pickChoice /
- * tapChoice): tap a card or action, then a hex in the arena or one of the
+ * tapChoice): tap a card or action, then an enemy in the picture or one of the
  * choice buttons (keyboard users have the buttons). Escape or Cancel drops
  * the choice; nothing closes the scene but the battle's end (it cannot be
  * skipped).
  */
 import { attachCanvasSurface } from '../render/canvasSurface.js';
 import { screenToHex } from '../render/gridView.js';
-import { arenaView, drawBattle } from '../render/battleArt.js';
+import { drawBattle, lineupIndexAt, lineupTiles, lineupView, LINEUP_PLAYER } from '../render/battleArt.js';
 import { hexEquals } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
 import {
-  battleEnemies, battleHandButtons, battleBasicButtons, choiceButtons, choiceHexes, describeBattleStatus,
+  battleEnemies, battleHandButtons, battleBasicButtons, choiceButtons, choiceTargets, describeBattleStatus,
   describeHint, pickChoice, startChoice, tapChoice,
 } from './battleText.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
@@ -43,13 +44,13 @@ export function createBattlePanel(el, handlers, report) {
   const surface = attachCanvasSurface(el.canvas, (ctx, width, height) => {
     const sc = el.dialog.open ? handlers.scene() : null;
     if (!sc) return;
-    const tiles = sc.battle.arena();
-    lastView = arenaView(tiles, width, height);
+    const enemies = battleEnemies(sc.battle);
+    const tiles = lineupTiles(enemies.length);
+    lastView = lineupView(tiles, width, height);
     drawBattle(ctx, {
-      width, height, view: lastView, tiles, tileAt: sc.tileAt, sanctuary: sc.sanctuary,
-      player: sc.battle.player().position,
-      enemies: battleEnemies(sc.battle),
-      choices: choiceHexes(sc.battle, pending),
+      width, height, view: lastView, tiles, ground: sc.tileAt(sc.battle.origin()),
+      enemies,
+      targets: choiceTargets(sc.battle, pending),
       hovered,
     });
   }, report);
@@ -167,27 +168,25 @@ export function createBattlePanel(el, handlers, report) {
   });
 
   const hexOf = (e) => {
-    if (!lastView) return null;
+    if (!lastView || !handlers.scene()) return null;
     const p = eventToCanvasPoint(e, el.canvas.getBoundingClientRect());
-    const h = screenToHex(lastView, p.x, p.y);
-    const sc = handlers.scene();
-    return sc && sc.battle.inArena(h) ? h : null;
+    return screenToHex(lastView, p.x, p.y);
   };
   el.canvas.addEventListener('click', (e) => {
     const sc = handlers.scene();
     const h = hexOf(e);
     if (!sc || !h) return;
+    const foe = battleEnemies(sc.battle)[lineupIndexAt(h, battleEnemies(sc.battle).length)] ?? null;
     if (pending) {
-      const r = tapChoice(sc.battle, pending, h);
+      const r = tapChoice(sc.battle, pending, foe?.id ?? null);
       if (!r) return;
       if (r.action) take(r.action);
       else { pending = r.pending; render(); }
       return;
     }
     // Nothing chosen: tapping looks (no turn).
-    const foe = battleEnemies(sc.battle).find((x) => hexEquals(x.at, h));
     if (foe) setText(el.message, `${foe.label} · ${ENEMY_TYPES[foe.type].behaviour}`);
-    else if (hexEquals(h, sc.battle.player().position)) setText(el.message, describeBattleStatus(sc.battle));
+    else if (hexEquals(h, LINEUP_PLAYER)) setText(el.message, describeBattleStatus(sc.battle));
   });
   el.canvas.addEventListener('pointermove', (e) => {
     const h = hexOf(e);

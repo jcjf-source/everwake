@@ -30,7 +30,7 @@ export function describeCombatEvent(e) {
 
 /** Why a context action was refused (no turn passes). */
 export function describeCombatRefused(kind, reason, label = '') {
-  if (reason === 'inBattle') return 'You are in a battle: fight it out or flee from the arena edge';
+  if (reason === 'inBattle') return 'You are in a battle: fight it out or flee';
   if (kind === 'use') return describeItemRefused(kind, reason);
   return `${label ? `${label} · ` : ''}cannot ${kind} (${reason})`;
 }

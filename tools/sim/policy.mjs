@@ -265,7 +265,7 @@ export function sceneChoice(game) {
 
 const living = (b) => b.enemies().filter((e) => e.health > 0);
 
-/** The damage option `a` would deal to its target, and whether it kills it (0 for a non-attack). */
+/** The damage option `a` would deal, and how many it kills (0 for a non-attack). */
 function blowOf(b, a) {
   if (a.type === 'strike') {
     const e = living(b).find((x) => x.id === a.target);
@@ -275,10 +275,7 @@ function blowOf(b, a) {
   if (a.type !== 'card') return { damage: 0, kills: 0 };
   const card = battleCardDef(b.hand()[a.index]);
   if (!card.attack) return { damage: 0, kills: 0 };
-  const from = a.to ?? b.player().position;
-  const foes = card.attack.all
-    ? living(b).filter((e) => hexDistance(e.position, from) <= card.attack.reach)
-    : living(b).filter((e) => e.id === a.target);
+  const foes = card.attack.all ? living(b) : living(b).filter((e) => e.id === a.target);
   let damage = 0; let kills = 0;
   for (const e of foes) {
     const d = b.previewStrike(e.id, card.attack.bonus, { pierce: !!card.pierce }).damage;
@@ -292,9 +289,11 @@ const isCharged = (b, a) => a.type === 'card' && isChargedCard(b.hand()[a.index]
 const cardOf = (b, a) => (a.type === 'card' ? battleCardDef(b.hand()[a.index]) : null);
 
 /**
- * The battle action to take (pipeline form). The policy: when in danger,
- * flee (edge or Smoke Bomb) or heal; a charged card when it kills or a heal
- * is needed; else the best gear card; else the basic actions.
+ * The battle action to take (pipeline form). A battle has no positions, so
+ * the policy weighs blows against what the enemies show: when in danger,
+ * a killing blow on a lone foe, else a Smoke Bomb, a heal, or Flee; a
+ * charged card when it kills or hits a crowd; a dodge or a block when a
+ * heavy blow is coming; else the best gear attack, else a basic strike.
  * `spend: 'free'` plays any charged attack that lands, for a player who
  * spends charges freely (`--spend free`; the default is the frugal policy above).
  */
@@ -304,24 +303,25 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
   const p = b.player();
   const share = p.health / p.maxHealth;
   const foes = living(b);
-  const adjacent = foes.filter((e) => hexDistance(e.position, p.position) === 1);
-  const threatened = foes.some((e) => e.intent && (e.intent.kind === 'attack' || e.intent.kind === 'charge'));
+  /** What the enemies' shown blows would take with no block. */
+  const coming = foes.reduce((n, e) => n + (b.previewIntent(e.id) ?? 0), 0);
+  const heaviest = Math.max(0, ...foes.map((e) => b.previewIntent(e.id) ?? 0));
   const pick = (a) => fromBattleAction(a);
   const find = (f) => opts.find(f);
 
-  // Danger: get out, or heal.
+  // Danger: finish it, get out, or heal.
   if (share <= 0.3) {
-    const flee = find((a) => a.type === 'flee') ?? find((a) => cardOf(b, a)?.fleeAnywhere);
-    const surge = find((a) => cardOf(b, a)?.heal);
-    const potion = find((a) => a.type === 'use' && a.item === 'healingPotion') ?? find((a) => a.type === 'use' && a.item === 'herbs');
     const kill = opts.filter((a) => blowOf(b, a).kills > 0 && foes.length === 1)[0];
     if (kill) return pick(kill);
-    if (flee) return pick(flee);
+    const bomb = find((a) => cardOf(b, a)?.fleeAnywhere);
+    if (bomb) return pick(bomb);
+    const surge = find((a) => cardOf(b, a)?.heal);
     if (surge) return pick(surge);
+    const potion = find((a) => a.type === 'use' && a.item === 'healingPotion') ?? find((a) => a.type === 'use' && a.item === 'herbs');
     if (potion) return pick(potion);
-    // Head for the edge.
-    const toEdge = opts.filter((a) => a.type === 'step').sort((x, y) => hexDistance(y.to, b.origin()) - hexDistance(x.to, b.origin()))[0];
-    if (toEdge && !adjacent.length) return pick(toEdge);
+    // Flee if the parting blows won't finish you.
+    const flee = find((a) => a.type === 'flee');
+    if (flee && coming < p.health) return pick(flee);
   }
   if (share <= 0.5) {
     const surge = find((a) => cardOf(b, a)?.heal);
@@ -335,32 +335,28 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
     .sort((x, y) => y.kills - x.kills || y.damage - x.damage)[0];
   if (charged) return pick(charged.a);
 
-  // The best gear attack, or a basic strike.
   const attacks = opts.filter((a) => (a.type === 'strike' || (a.type === 'card' && !isCharged(b, a) && cardOf(b, a).attack)))
     .map((a) => ({ a, ...blowOf(b, a) }))
-    .filter((x) => x.damage > 0)
-    .sort((x, y) => y.kills - x.kills || y.damage - x.damage || (x.a.to ? 1 : 0) - (y.a.to ? 1 : 0))[0];
-  if (attacks) return pick(attacks.a);
+    .sort((x, y) => y.kills - x.kills || y.damage - x.damage);
+  // A gear blow that ends the fight comes first.
+  if (attacks[0] && attacks[0].kills >= foes.length) return pick(attacks[0].a);
 
-  // Nothing to hit: block a blow on its way, else close in.
-  if (threatened) {
-    const block = opts.filter((a) => a.type === 'card' && !isCharged(b, a) && cardOf(b, a).block && !cardOf(b, a).heal)
+  // A heavy blow on its way (a charge, or several at once): dodge one big hit, else block.
+  if (heaviest >= 5 || coming >= 6) {
+    const dodge = find((a) => a.type === 'card' && cardOf(b, a).dodge);
+    if (dodge && heaviest * 2 >= coming) return pick(dodge);
+    const block = opts.filter((a) => a.type === 'card' && !isCharged(b, a) && cardOf(b, a).block && !cardOf(b, a).attack && !cardOf(b, a).heal)
       .sort((x, y) => cardOf(b, y).block - cardOf(b, x).block)[0];
     if (block) return pick(block);
+    if (dodge) return pick(dodge);
   }
-  const near = (h) => Math.min(...foes.map((e) => hexDistance(e.position, h)));
-  const step = opts.filter((a) => a.type === 'step').sort((x, y) => near(x.to) - near(y.to))[0];
-  if (step && near(step.to) < near(p.position) && b.turn() < 30) return pick(step);
-  // A stalemate (no way to close in, e.g. a foe across water) or a fight dragging on: leave.
-  const flee = find((a) => a.type === 'flee');
-  if (flee && (!step || near(step.to) >= near(p.position) || b.turn() >= 30)) return pick(flee);
-  if (b.turn() >= 30) {
-    const out = opts.filter((a) => a.type === 'step').sort((x, y) => hexDistance(y.to, b.origin()) - hexDistance(x.to, b.origin()))[0];
-    if (out) return pick(out);
+
+  // A fight dragging on: leave.
+  if (b.turn() >= 40) {
+    const flee = find((a) => a.type === 'flee');
+    if (flee) return pick(flee);
   }
-  const block = find((a) => a.type === 'card' && !isCharged(b, a) && cardOf(b, a).block);
-  if (block) return pick(block);
-  return pick(step ?? opts[0]);
+  return pick(attacks[0]?.a ?? opts[0]);
 }
 
 // ---------------------------------------------------------------- the sanctuary

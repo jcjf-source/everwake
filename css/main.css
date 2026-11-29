@@ -765,7 +765,7 @@ html, body {
 .battle-dialog__canvas {
   display: block;
   width: 100%;
-  height: clamp(220px, 42dvh, 360px);
+  height: clamp(130px, 24dvh, 210px);
   border-radius: 4px;
   background: var(--ink);
   touch-action: manipulation;
@@ -777,6 +777,7 @@ html, body {
 .battle-enemy[data-intent="attack"] .battle-enemy__intent,
 .battle-enemy[data-intent="charge"] .battle-enemy__intent { color: #eea08f; }
 .battle-enemy[data-intent="defend"] .battle-enemy__intent { color: #9cc0e0; }
+.battle-enemy[data-intent="windUp"] .battle-enemy__intent { color: #e2b072; }
 .battle-dialog__hint { margin: 0; font-size: 0.84rem; color: var(--parchment); }
 .battle-dialog__choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .battle-choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
