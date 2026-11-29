@@ -86,7 +86,7 @@ import { researchProblem } from './research.js';
 import { groundOf } from './tools.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 24; // 24: spells and the wider card set (Burn, sleep, Might, Focus, Ward, noise)
+export const SAVE_VERSION = 25; // 25: elite enemies (more health, an affix in battle)
 
 /** The widest sight a player can have (base plus every Cartographer level). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer'));

@@ -88,6 +88,10 @@
   pointer-events: none;
 }
 .battle-plate[hidden] { display: none; }
+/* An elite (data/elites.js): a gold plate, its name in gold, its affix the first of its tags. */
+.battle-enemy[data-elite] { border-color: rgba(240, 178, 62, 0.85); box-shadow: 0 0 0 1px rgba(240, 178, 62, 0.3), 0 0 14px rgba(240, 178, 62, 0.25); }
+.battle-enemy[data-elite] .battle-plate__name { color: #f4c66a; }
+.battle-enemy[data-elite] .battle-plate__name::before { content: "◆ "; font-size: 0.7em; vertical-align: 0.15em; }
 .battle-plate__name { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; line-height: 1; letter-spacing: 0.02em; }
 .battle-bar { position: relative; display: block; width: 100%; height: 18px; border-radius: 8px; overflow: hidden; background: #0a0f0d; border: 1px solid #2c3a33; }
 .battle-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#d2705a, #9c4534); transition: width 0.35s ease-out; }

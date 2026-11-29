@@ -59,7 +59,7 @@ export async function startSession({ serverPort = 8137 } = {}) {
 
   const profile = mkdtempSync(join(tmpdir(), 'everwake-chrome-'));
   const chrome = spawn(chromePath, [
-    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    '--headless=new', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--window-size=1440,900', 'about:blank',
   ], { stdio: 'ignore' });
   const port = await waitFor(() => readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(), 'Chrome DevTools port');

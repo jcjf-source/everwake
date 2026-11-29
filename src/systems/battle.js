@@ -102,6 +102,7 @@
  */
 import { createRng, hashInts } from '../core/rng.js';
 import { ENEMY_TYPES, stepProblem } from '../data/enemies.js';
+import { AFFIXES, affixDef, eliteHealth } from '../data/elites.js';
 import { ITEMS, itemDef, SLOTS } from '../data/items.js';
 import { BATTLE_CARDS, BASIC_STRIKE, battleCardDef, cardAs, canHone, isChargedCard, needsTarget } from '../data/battleCards.js';
 import { CHARGE_BONUS, damageOf, playerStats } from './combat.js';
@@ -126,8 +127,9 @@ export const STAGGER_PENALTY = 2;
  * 7 (energy and statuses): energy, the exhausted pile, honed cards, statuses, pattern intents, the wider rules.
  * 8 (stances): the counter intent, open waits, cards that strike with your block.
  * 9 (spells): Burn and sleep, Might, Focus and Ward, effects held for next turn, noise.
+ * 10 (elites): an enemy's affix.
  */
-export const BATTLE_SAVE_VERSION = 9;
+export const BATTLE_SAVE_VERSION = 10;
 
 /** Longest a hold may last, in battle turns. */
 export const MAX_HOLD_TURNS = 20;
@@ -253,8 +255,13 @@ function foeFrom(e) {
   for (const [k, v] of [['maxHealth', maxHealth], ['attack', attack], ['charge', charge]]) {
     if (!Number.isSafeInteger(v) || v < (k === 'charge' ? 0 : 1)) throw new RangeError(`enemy ${k} is invalid`);
   }
-  return { id: e.id, type: e.type, home: copy(e.home), health: e.health ?? maxHealth, maxHealth, attack, charge };
+  const affix = e.affix ?? null;
+  if (affix !== null && !affixDef(affix)) throw new RangeError(`unknown affix ${affix}`);
+  return { id: e.id, type: e.type, home: copy(e.home), health: e.health ?? maxHealth, maxHealth, attack, charge, affix };
 }
+
+/** The block an enemy with `affix` holds as a fight begins (a warded elite's). */
+const startBlock = (affix) => (affix === 'warded' ? AFFIXES.warded.block : 0);
 
 /** A fresh enemy's battle state. */
 const fresh = () => ({ block: 0, turns: 0, rage: 0, bleed: 0, exposed: 0, staggered: 0, burn: 0, lulled: 0, intent: null });
@@ -294,7 +301,7 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
     might: 0, focus: 0, ward: 0, next: noNext(),
   };
   // Each enemy after the first starts a step further along its pattern, so a pack doesn't all strike on the same turns.
-  const foes = enemies.map((e, i) => ({ ...foeFrom(e), ...fresh(), turns: i % ENEMY_TYPES[e.type].pattern.length }));
+  const foes = enemies.map((e, i) => ({ ...foeFrom(e), ...fresh(), turns: i % ENEMY_TYPES[e.type].pattern.length, block: startBlock(e.affix ?? null) }));
   const ids = new Set(foes.map((e) => e.id));
   if (ids.size !== foes.length) throw new RangeError('enemy ids must be distinct');
 
@@ -453,12 +460,37 @@ function buildBattle(state) {
   }
 
   /**
+   * The blow `e` would send back at a card that strikes it, as an attack
+   * intent, or null: the counter it shows, or a vengeful elite's answer
+   * whatever it shows (data/elites.js; not while it sleeps).
+   */
+  function answerOf(e) {
+    if (e.intent?.kind === 'counter') return { ...e.intent, kind: 'attack', name: e.intent.name ?? 'counter' };
+    if (e.affix === 'vengeful' && !(e.lulled > 0)) return { kind: 'attack', name: 'vengeance', less: AFFIXES.vengeful.less };
+    return null;
+  }
+
+  /**
    * The blow a countering enemy sends back when a card of yours strikes it
-   * and leaves it standing: none unless it shows a counter (and you live).
+   * and leaves it standing: none unless it has an answer (and you live).
    */
   function counterOf(e) {
-    if (e.health <= 0 || player.health <= 0 || e.intent?.kind !== 'counter') return [];
-    return enemyAttack(e, { ...e.intent, kind: 'attack', name: e.intent.name ?? 'counter' }, true);
+    const it = e.health > 0 && player.health > 0 ? answerOf(e) : null;
+    return it ? enemyAttack(e, it, true) : [];
+  }
+
+  /** What `e`'s affix does after its own turn (data/elites.js): an enraged elite's attack grows, a warded one takes up its block. */
+  function affixTurn(e) {
+    const head = { id: e.id, enemy: e.type, affix: e.affix };
+    if (e.affix === 'enraged') {
+      e.rage = cap(e.rage + AFFIXES.enraged.rage);
+      return [{ type: 'battleEnemyRoar', ...head, rage: AFFIXES.enraged.rage, total: e.rage }];
+    }
+    if (e.affix === 'warded') {
+      e.block = cap(e.block + AFFIXES.warded.block);
+      return [{ type: 'battleEnemyDefend', ...head, block: AFFIXES.warded.block }];
+    }
+    return [];
   }
 
   /** A card that sets off what an enemy already carries (`burst: 'bleed' | 'burn'`): it takes that much now, past block and armor; the status stays. */
@@ -576,7 +608,9 @@ function buildBattle(state) {
         e.burn = Math.floor(e.burn / 2);
         if (e.health <= 0) continue;
       }
+      const asleep = e.lulled > 0;
       events.push(...carryOut(e));
+      if (e.affix && !asleep && e.health > 0 && player.health > 0) events.push(...affixTurn(e));
       if (e.staggered > 0) e.staggered -= 1;
       if (player.health <= 0) break;
     }
@@ -602,7 +636,7 @@ function buildBattle(state) {
     for (const e of due) {
       hold.reserve.splice(hold.reserve.indexOf(e), 1);
       const { arrive: _, ...rest } = e;
-      enemies.push({ ...rest, ...fresh() });
+      enemies.push({ ...rest, ...fresh(), block: startBlock(rest.affix) });
       came.push({ id: e.id, enemy: e.type });
     }
     return came.length ? [{ type: 'battleArrived', turn, enemies: came, waiting: hold.reserve.length }] : [];
@@ -884,12 +918,12 @@ function buildBattle(state) {
     },
     /**
      * What enemy `id` sends back at each card that strikes it, if it shows
-     * a counter: `{ each }` with no block or dodge, or null.
+     * a counter or is a vengeful elite: `{ each }` with no block or dodge, or null.
      */
     previewCounter(id) {
       const e = enemyById(id);
-      if (e?.intent?.kind !== 'counter') return null;
-      return { each: damageOf(attackOf(e, e.intent), player.defense) };
+      const it = e ? answerOf(e) : null;
+      return it ? { each: damageOf(attackOf(e, it), player.defense) } : null;
     },
     /**
      * What enemy `id`'s shown attack would deal if you had no block or
@@ -976,7 +1010,7 @@ function buildBattle(state) {
 
     /** Save form (plain JSON). The world seed is kept elsewhere by the game save. */
     serialize() {
-      const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge });
+      const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge, affix: e.affix ?? null });
       return {
         version: BATTLE_SAVE_VERSION,
         origin: copy(origin),
@@ -1029,7 +1063,9 @@ function intentProblem(it) {
 /** Problem with a saved enemy's strength (`what`: "battle enemy" or "reserve enemy"), or null. */
 function strengthProblem(e, what) {
   const def = ENEMY_TYPES[e.type];
-  if (!Number.isSafeInteger(e.maxHealth) || e.maxHealth < def.health || e.maxHealth > def.health + MAX_TIER_HEALTH) return `${what} maximum health is impossible`;
+  if (e.affix !== null && !affixDef(e.affix)) return `${what} has an unknown affix`;
+  const most = e.affix ? eliteHealth(def.health + MAX_TIER_HEALTH) : def.health + MAX_TIER_HEALTH;
+  if (!Number.isSafeInteger(e.maxHealth) || e.maxHealth < def.health || e.maxHealth > most) return `${what} maximum health is impossible`;
   if (!Number.isSafeInteger(e.attack) || e.attack < def.attack) return `${what} attack is impossible`;
   if (!Number.isSafeInteger(e.charge) || (def.charge ? e.charge < def.charge : e.charge !== 0)) return `${what} charge is impossible`;
   return null;
@@ -1137,7 +1173,7 @@ function restoreChecked(data, seedNumber) {
   const rulesErr = rulesProblem(rules);
   if (rulesErr) return fail(rulesErr);
 
-  const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge });
+  const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge, affix: e.affix });
   const battle = buildBattle({
     seedNumber,
     origin: copy(data.origin),

@@ -49,7 +49,8 @@ export const ENEMY_FIGURE_SIZE = 14;
 
 /**
  * @param {Array<{ position: {q:number,r:number}, type: string, health: number, maxHealth: number,
- *   intent: 'idle' | 'approach' | 'charge' | 'attack' | 'return' | 'defend' }>} enemies
+ *   intent: 'idle' | 'approach' | 'charge' | 'attack' | 'return' | 'defend', elite?: string | null }>} enemies
+ *   (`elite`: its affix, data/elites.js: a gold ring round it and a gold gem over it, whatever it is doing)
  * @param {{ bodies?: boolean, bars?: boolean, barLift?: ((type: string) => number) | null }} [opts]
  *   `bodies: false` when the figures are drawn in 3D: only the rings, health bars and (below
  *   ENEMY_FIGURE_SIZE) tokens are drawn; `barLift` then gives how high (hex sizes) a figure's
@@ -63,6 +64,7 @@ export function drawEnemies(ctx, view, enemies, { bodies = true, bars = true, ba
     const c = hexToScreen(view, e.position);
     // Round a 3D figure, the ring lies on the ground (its slab's top); round a drawn one it stands up as the figure does.
     const flat = !bodies && view.kind === 'tilt' ? hexPolygon(view, e.position, view.heightAt(e.position), 0.82) : null;
+    if (e.elite) drawEliteRing(ctx, c, s, !bodies && view.kind === 'tilt' ? hexPolygon(view, e.position, view.heightAt(e.position), 0.97) : null);
     drawIntentRing(ctx, c, s, e.intent, flat);
     if (s < ENEMY_FIGURE_SIZE) drawToken(ctx, c, s, e.type);
     else if (!bodies) { /* the 3D figure stands here */ }
@@ -77,7 +79,50 @@ export function drawEnemies(ctx, view, enemies, { bodies = true, bars = true, ba
     else drawSkeleton(ctx, c, s);
     const lift = !bodies && barLift && s >= ENEMY_FIGURE_SIZE ? barLift(e.type) : 0.66;
     if (bars && s >= 10) drawHealthBar(ctx, c, s, e.health / e.maxHealth, lift);
+    // Over its health bar; a battle scene has no bars here, and says it on the plate.
+    if (e.elite && bars) drawEliteGem(ctx, c.x, c.y - s * (s >= 10 ? lift + 0.2 : 0.74), Math.max(3, s * 0.13));
   }
+}
+
+const ELITE_GOLD = 'rgb(240,178,62)';
+
+/** An elite's ring: gold, outside the intent ring, there whether or not it has noticed you. `pts` as for drawIntentRing. */
+function drawEliteRing(ctx, c, s, pts = null) {
+  pts ??= hexCorners(c.x, c.y, s * 0.97);
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < 6; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.closePath();
+  ctx.lineWidth = Math.max(3, s * 0.12);
+  ctx.strokeStyle = 'rgba(12,16,14,0.55)';
+  ctx.stroke();
+  ctx.lineWidth = Math.max(1.5, s * 0.06);
+  ctx.strokeStyle = ELITE_GOLD;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(240,178,62,0.1)';
+  ctx.fill();
+}
+
+/** An elite's gem: a gold diamond of half-height `r` at (x, y), over its health bar. */
+function drawEliteGem(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.lineTo(x + r * 0.78, y);
+  ctx.lineTo(x, y + r);
+  ctx.lineTo(x - r * 0.78, y);
+  ctx.closePath();
+  ctx.fillStyle = ELITE_GOLD;
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, r * 0.28);
+  ctx.strokeStyle = OUTLINE;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x, y - r * 0.55);
+  ctx.lineTo(x + r * 0.34, y - r * 0.05);
+  ctx.lineTo(x - r * 0.1, y - r * 0.05);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255,244,210,0.85)';
+  ctx.fill();
 }
 
 /** `pts`: the ring's corners when it lies on the ground (a 3D figure); else a hexagon round the hex's centre. */

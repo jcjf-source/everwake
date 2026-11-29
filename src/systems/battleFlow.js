@@ -153,7 +153,7 @@ export function startBattle(game, engaged) {
     player: battlePlayerFrom(game.player),
     enemies: foes.map((e) => ({
       id: e.id, type: e.type, health: e.health, home: copy(e.home),
-      maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), charge: chargeOf(game, e),
+      maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), charge: chargeOf(game, e), affix: e.elite ?? null,
     })),
     rules,
   });
@@ -241,6 +241,8 @@ export function endBattle(game, turnEvents = []) {
   const hold = b.hold();
   const waiting = b.reserve();
   const noise = b.noise();
+  // An elite that fell (data/elites.js): the technique offered for the fight is a better one.
+  const elite = b.enemies().some((e) => e.affix && e.health <= 0);
   game.battle = null;
   // G14: charges spent in this battle, per card (the pouch still holds what it had when the battle began).
   const chargesUsed = {};
@@ -299,8 +301,8 @@ export function endBattle(game, turnEvents = []) {
   // W03: a battle a site's scene started; won, the scene goes on (systems/sites.js).
   // A fight won offers a technique (systems/deck.js): in the scene that started it, or in a scene of its own.
   // (Not after a hold: the stone carries you home, and the run deck ends with the expedition.)
-  if (game.scene) events.push(...continueScene(game, outcome));
-  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game));
+  if (game.scene) events.push(...continueScene(game, outcome, { elite }));
+  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game, { elite }));
   // W09: a hold lived through opens the waystone; otherwise those still waiting never come.
   if (hold) {
     dismissReserve(game, waiting);
@@ -351,7 +353,7 @@ export function battleFitProblem(battle, game) {
     const foe = game.enemies.list.find((x) => x.id === e.id);
     if (!foe || foe.type !== e.type || foe.health <= 0) return `battle enemy ${e.id} is not alive in this world`;
     if (!hexEquals(foe.home, e.home)) return `battle enemy ${e.id} has the wrong home`;
-    if ((e.maxHealth !== foe.maxHealth || e.attack !== enemyAttackOf(game, foe) || e.charge !== chargeOf(game, foe))) {
+    if ((e.maxHealth !== foe.maxHealth || e.attack !== enemyAttackOf(game, foe) || e.charge !== chargeOf(game, foe) || (e.affix ?? null) !== (foe.elite ?? null))) {
       return `battle enemy ${e.id} has the wrong strength`;
     }
   }

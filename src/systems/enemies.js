@@ -51,7 +51,7 @@ import { ENEMY_TYPES } from '../data/enemies.js';
 import { TERRAIN } from '../data/terrain.js';
 import { DIRECTIONS, hexAdd, hexDistance, hexEquals, hexKey } from '../world/hex.js';
 import { findPath } from '../world/pathfinding.js';
-import { chargeOf, detectRangeOf, enemyMaxHealth, postOf } from './bands.js';
+import { chargeOf, detectRangeOf, eliteOf, enemyMaxHealth, postOf } from './bands.js';
 
 export { detectRangeOf };
 
@@ -63,7 +63,8 @@ export const PATH_LIMIT = 400;
 /**
  * @typedef {{ q: number, r: number }} Hex
  * @typedef {'idle' | 'hunting' | 'returning'} EnemyMode
- * @typedef {{ id: number, type: string, home: Hex, position: Hex, health: number, mode: EnemyMode }} Enemy
+ * @typedef {{ id: number, type: string, home: Hex, position: Hex, health: number, mode: EnemyMode, elite?: string }} Enemy
+ *   (`elite`: its affix, if the world made it an elite: systems/bands.js eliteOf; never saved, always derived)
  * @typedef {'idle' | 'approach' | 'charge' | 'attack' | 'return'} EnemyIntent
  */
 
@@ -83,7 +84,7 @@ export function createEnemies(spawns = [], world = null) {
   const list = [];
   const byHex = new Map();
   let nextId = 0;
-  const maxOf = (type, home) => (world ? enemyMaxHealth(world, { type, home }) : ENEMY_TYPES[type].health);
+  const maxOf = (type, home, transient) => (world ? enemyMaxHealth(world, { type, home, transient }) : ENEMY_TYPES[type].health);
 
   /**
    * Add an enemy living at `at` (its home). Options: `transient`, `mode`,
@@ -94,8 +95,10 @@ export function createEnemies(spawns = [], world = null) {
     if (!def) throw new Error(`unknown enemy type ${type}`);
     if (list.some((x) => x.id === id)) throw new Error(`enemy id ${id} is taken`);
     const home = { q: at.q, r: at.r };
-    const maxHealth = maxOf(type, home);
+    const maxHealth = maxOf(type, home, transient);
     const e = { id, type, home, position: { q: position.q, r: position.r }, health: health ?? maxHealth, maxHealth, mode };
+    const elite = world ? eliteOf(world, { type, home, transient }) : null;
+    if (elite) e.elite = elite;
     if (e.health > 0 && byHex.has(hexKey(position))) throw new Error(`hex ${hexKey(position)} is already occupied`);
     if (transient) e.transient = true;
     list.push(e);
@@ -242,7 +245,7 @@ export function restoreEnemies(data, spawns, world) {
     if (!ENEMY_MODES.includes(mode)) return { ok: false, error: `enemy ${id} has unknown mode ${mode}` };
     const home = { q: hq, r: hr };
     if (!world.has(home) || !world.isWalkable(home) || inSanctuaryWard(world, home)) return { ok: false, error: `transient enemy ${id} has an impossible home` };
-    if (health < 0 || health > enemyMaxHealth(world, { type, home })) return { ok: false, error: `enemy ${id} has impossible health ${health}` };
+    if (health < 0 || health > enemyMaxHealth(world, { type, home, transient: true })) return { ok: false, error: `enemy ${id} has impossible health ${health}` };
     if (health > 0) {
       const problem = standOk(id, q, r);
       if (problem) return { ok: false, error: problem };
@@ -411,7 +414,7 @@ function actEnemy(game, enemy, { turn }) {
 
   if (detected) {
     const p = game.player.position;
-    events.unshift({ type: 'enemyDetected', id: enemy.id, enemy: enemy.type, at: where(), from: { q: p.q, r: p.r } });
+    events.unshift({ type: 'enemyDetected', id: enemy.id, enemy: enemy.type, at: where(), from: { q: p.q, r: p.r }, ...(enemy.elite ? { elite: enemy.elite } : {}) });
   }
   return { events, interrupt, engaged };
 }

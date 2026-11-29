@@ -4,6 +4,7 @@
  *
  *   npm run sim:battles                 every matchup × 200 seeds
  *   npm run sim:battles -- --seeds 50
+ *   npm run sim:battles -- --styles     the attacker, neutral and defender bots instead
  *
  * The bots:
  *  - **spam** plays the way a bored player does: every attack it can pay
@@ -18,10 +19,15 @@
  * The number to watch is the gap between them: if spam does as well as
  * reader, the fight has no decision in it.
  *
+ * `--styles` plays the same matchups with the three styled bots
+ * (attacker, neutral, defender): how a fight goes for someone who races,
+ * someone who turtles and someone between. If one style wins everything
+ * at no cost, the fights favour it.
+ *
  * Node only. Repeatable: battles are seeded and the bots have no
  * randomness of their own.
  */
-import { fight, BOTS } from './battleBots.mjs';
+import { fight, STYLES } from './battleBots.mjs';
 
 /** A new wanderer: knife and jerkin, nothing learned. */
 const STARTER = Object.freeze({
@@ -53,18 +59,29 @@ const MATCHUPS = [
   [GEARED, 'mid', ['husk', 'skeleton']],
   [GEARED, 'mid', ['wolf', 'wolf', 'boar']],
   [GEARED, 'mid', ['hound']],
+  // Elites (data/elites.js): each affix should cost one way of playing more than another.
+  [SEASONED, 'inner', ['wolf!enraged']],
+  [SEASONED, 'inner', ['skeleton!vengeful']],
+  [SEASONED, 'inner', ['boar!warded']],
+  [GEARED, 'mid', ['bear!enraged']],
+  [GEARED, 'mid', ['husk!warded']],
+  [GEARED, 'mid', ['wolf!vengeful', 'wolf']],
 ];
 
 function main() {
   const at = process.argv.indexOf('--seeds');
   const seeds = at > 0 ? Number(process.argv[at + 1]) : 200;
+  const styles = process.argv.includes('--styles');
+  const bots = styles ? Object.keys(STYLES) : ['spam', 'reader'];
   const pad = (s, n) => String(s).padEnd(n);
   const num = (n) => n.toFixed(1).padStart(5);
   console.log(`Everwake battle lab · ${seeds} seeds a matchup · health lost is of the fights won`);
-  console.log(`${pad('player', 9)}${pad('enemies', 22)}${pad('spam: won  lost turns', 26)}${pad('reader: won  lost turns', 28)}gap`);
+  console.log(styles
+    ? `${pad('player', 9)}${pad('enemies', 26)}${bots.map((b) => pad(`${b}: won  lost turns`, 28)).join('')}`
+    : `${pad('player', 9)}${pad('enemies', 26)}${pad('spam: won  lost turns', 26)}${pad('reader: won  lost turns', 28)}gap`);
   for (const [player, tier, foes] of MATCHUPS) {
     const row = {};
-    for (const bot of ['spam', 'reader']) {
+    for (const bot of bots) {
       const runs = [];
       for (let s = 1; s <= seeds; s++) runs.push(fight(bot, player, tier, foes, s * 7919));
       const won = runs.filter((r) => r.outcome === 'won');
@@ -72,8 +89,12 @@ function main() {
       row[bot] = { won: (100 * won.length) / runs.length, lost: mean((r) => r.lost), turns: mean((r) => r.turns) };
     }
     const cell = (x) => `${x.won.toFixed(0).padStart(4)}% ${num(x.lost)} ${num(x.turns)}`;
+    if (styles) {
+      console.log(`${pad(player.name, 9)}${pad(`${foes.join('+')} (${tier})`, 26)}${bots.map((b) => pad(`${' '.repeat(b.length - 2)}${cell(row[b])}`, 28)).join('')}`);
+      continue;
+    }
     const gap = row.spam.lost - row.reader.lost;
-    console.log(`${pad(player.name, 9)}${pad(`${foes.join('+')} (${tier})`, 22)}${pad(`     ${cell(row.spam)}`, 26)}${pad(`       ${cell(row.reader)}`, 28)}${Number.isNaN(gap) ? '   —' : num(gap)}`);
+    console.log(`${pad(player.name, 9)}${pad(`${foes.join('+')} (${tier})`, 26)}${pad(`     ${cell(row.spam)}`, 26)}${pad(`       ${cell(row.reader)}`, 28)}${Number.isNaN(gap) ? '   —' : num(gap)}`);
   }
 }
 
