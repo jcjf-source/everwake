@@ -19,7 +19,9 @@
  * these; a choice is `{ technique: id }`, `{ hone: id }` or `{ cut: id }`):
  *  - `technique`: one of three techniques, after every fight won
  *    (systems/battleFlow.js) and wherever an event says. Drawn from the
- *    techniques known;
+ *    techniques known, by rarity (data/battleCards.js RARITY_WEIGHT): the
+ *    common ones turn up most, and the rarer ones more the further out
+ *    the fight was;
  *  - `hone`: one of up to three cards in the deck to hone;
  *  - `cut`: one of up to three cards in the deck to cut (never below
  *    MIN_DECK cards).
@@ -31,7 +33,7 @@
  *
  * Simulation only (no DOM).
  */
-import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, battleCardDef, canHone, isTechnique, GEAR_CARD_IDS } from '../data/battleCards.js';
+import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, battleCardDef, canHone, isTechnique, GEAR_CARD_IDS, rarityWeight } from '../data/battleCards.js';
 import { runCardsFor } from './battle.js';
 
 /** A deck is never cut below this many cards. */
@@ -97,10 +99,21 @@ export function learnableTechniques(game, tierIndex) {
  * among those it could teach: a `techniqueLearned { technique, …where }`
  * event, or null when there is nothing left to learn there.
  */
+/**
+ * The techniques a fight in distance tier `tierIndex` can show for the
+ * first time: those not yet known, of that tier or lower (the Inner Wilds
+ * the first tier, the Deep Frontier all three). One is offered beside the
+ * known ones after a fight won; taking it learns it for good.
+ */
+export function discoverable(game, tierIndex) {
+  const known = knownTechniques(game);
+  return TECHNIQUE_IDS.filter((id) => !known.includes(id) && BATTLE_CARDS[id].tier <= tierIndex + 1);
+}
+
 export function teachTechnique(game, tierIndex, u32, where = {}) {
   const options = learnableTechniques(game, tierIndex);
   if (!options.length) return null;
-  const id = options[(u32 >>> 0) % options.length];
+  const [id] = sampleByRarity(options, 1, () => u32, tierIndex);
   game.progress.techniques = [...knownTechniques(game), id];
   return { type: 'techniqueLearned', technique: id, ...where };
 }
@@ -122,16 +135,40 @@ function sample(ids, n, hash) {
 }
 
 /**
+ * Up to `n` of the cards `ids`, each drawn with the weight of its rarity
+ * at distance tier `tierIndex` (data/battleCards.js rarityWeight), by
+ * `hash(i)`. Function declaration: teachTechnique, above, draws with it.
+ */
+function sampleByRarity(ids, n, hash, tierIndex) {
+  const left = [...ids];
+  const out = [];
+  for (let i = 0; i < n && left.length; i++) {
+    const total = left.reduce((sum, id) => sum + rarityWeight(id, tierIndex), 0);
+    let at = 0;
+    if (total > 0) {
+      let roll = (hash(i) >>> 0) % total;
+      while (roll >= rarityWeight(left[at], tierIndex)) { roll -= rarityWeight(left[at], tierIndex); at += 1; }
+    }
+    out.push(left.splice(at, 1)[0]);
+  }
+  return out;
+}
+
+/**
  * The choices a deck pick of `pool` offers now, drawn by `hash(n)`; `extra`
  * more than the usual three (a Hollow Coin). Fewer, or none, when the deck
  * has less to offer.
  * @returns {Array<{ technique: string } | { hone: string } | { cut: string }>}
  */
-export function drawDeckPick(game, pool, hash, extra = 0) {
+export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0) {
   const n = PICK + extra;
   const data = (ids) => ids.sort((a, b) => TECHNIQUE_IDS.concat(GEAR_CARD_IDS).indexOf(a) - TECHNIQUE_IDS.concat(GEAR_CARD_IDS).indexOf(b));
   switch (pool) {
-    case 'technique': return sample(knownTechniques(game), n, hash).map((id) => ({ technique: id }));
+    case 'technique': {
+      // The last of them is one not yet known, if the ground here has one to show (systems/deck.js discoverable).
+      const fresh = sampleByRarity(discoverable(game, tierIndex), 1, (i) => hash(i + 101), tierIndex);
+      return [...sampleByRarity(knownTechniques(game), n - fresh.length, hash, tierIndex), ...fresh].map((id) => ({ technique: id }));
+    }
     case 'hone': return sample(data(honeable(game)), n, hash).map((id) => ({ hone: id }));
     case 'cut': return sample(data(cuttable(game)), n, hash).map((id) => ({ cut: id }));
     default: throw new RangeError(`no deck pick ${pool}`);
@@ -152,14 +189,22 @@ export function takeDeckChoice(game, c) {
   const d = deckOf(game);
   const kind = deckChoiceKind(c);
   const id = c[kind];
-  if (kind === 'technique') d.techniques.push(id);
+  let learned = false;
+  if (kind === 'technique') {
+    d.techniques.push(id);
+    // One met for the first time is learned for good.
+    if (game.progress && !knownTechniques(game).includes(id)) {
+      game.progress.techniques = [...knownTechniques(game), id];
+      learned = true;
+    }
+  }
   else if (kind === 'hone') { if (!d.honed.includes(id)) d.honed.push(id); }
   else if (kind === 'cut') {
     const at = d.techniques.indexOf(id);
     if (at >= 0) d.techniques.splice(at, 1);
     else d.cut[id] = (d.cut[id] ?? 0) + 1;
-  } else throw new Error('takeDeckChoice: not a deck choice');
-  return { kind, card: id };
+  } else if (kind !== 'technique') throw new Error('takeDeckChoice: not a deck choice');
+  return { kind, card: id, ...(learned ? { learned: true } : {}) };
 }
 
 /** Problem with one saved deck choice against the game, or null. */

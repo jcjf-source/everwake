@@ -55,6 +55,7 @@ export function createFigures(scene, uniforms) {
     return pool;
   }
   const NO_IDLE = { breath: 0, hover: 0 };
+  const WHITE = [1, 1, 1];
 
   /**
    * Draws `figures` (figurePlace.js Figure) until the next fill.
@@ -67,7 +68,9 @@ export function createFigures(scene, uniforms) {
       const pool = poolFor(f.key, f.ghost);
       const k = (MODEL_SCALE[f.key] ?? 1) * (f.scale ?? 1);
       const b = f.bright;
-      const i = pool.add(f.x, f.y, f.z, k, k, k, f.turn, b, b, b, f.veil);
+      // A pose (figurePlace.js battleFigures): a stretch along and up, a tint and a lean.
+      const [tr, tg, tb] = f.tint ?? WHITE;
+      const i = pool.add(f.x, f.y, f.z, k * (f.sx ?? 1), k * (f.sy ?? 1), k, f.turn, b * tr, b * tg, b * tb, f.veil, f.lean ?? 0);
       pool.x.aLit[i] = f.lit;
       const idle = MODEL_IDLE[f.key] ?? NO_IDLE;
       pool.x.aIdle[i * 2] = idle.breath;

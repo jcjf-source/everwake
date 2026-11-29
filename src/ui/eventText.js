@@ -304,7 +304,7 @@ export function choiceText(c, ctx) {
   if (c.room) return { text: EVENTS.byId[c.room]?.hint ?? 'A way on.', detail: null };
   if (c.technique) {
     const def = cardAs(c.technique, ctx.honed?.(c.technique));
-    return { text: `${def?.name ?? idName(c.technique)} · ${def.cost} energy`, detail: def?.about ?? '' };
+    return { text: `${def?.name ?? idName(c.technique)} · ${def.rarity === 'common' ? '' : `${def.rarity} · `}${def.cost} energy`, detail: def?.about ?? '' };
   }
   if (c.hone) {
     const now = battleCardDef(c.hone);
@@ -322,8 +322,9 @@ export function choiceText(c, ctx) {
 function cardFaceOf(id, { honed = false, kind = null, charges = null } = {}) {
   const def = cardAs(id, honed);
   if (!def) return null;
-  const art = def.attack ? 'attack' : def.heal ? 'heal' : def.block ? 'block' : def.dodge ? 'dodge' : 'trick'; // as battleText.js cardArt
-  return { title: def.name, cost: def.cost, about: def.about, art, kind: kind ?? (def.kind === 'technique' ? 'technique' : 'gear'), honed, charges };
+  const art = def.attack?.spell ? 'spell' : def.attack ? 'attack' : def.heal ? 'heal' : def.block || def.ward || def.doubleBlock ? 'block'
+    : def.dodge ? 'dodge' : def.might || def.focus ? 'power' : def.school === 'magic' ? 'spell' : 'trick'; // as battleText.js cardArt
+  return { title: def.name, cost: def.cost, about: def.about, art, kind: kind ?? (def.kind === 'technique' ? 'technique' : 'gear'), honed, charges, school: def.school ?? null, rarity: def.rarity };
 }
 
 /**

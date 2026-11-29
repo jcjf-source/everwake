@@ -32,7 +32,11 @@ export const STATUS_TEXT = Object.freeze({
   bleed: { name: 'Bleed', about: 'takes that much damage at the start of its turn, then 1 less each turn' },
   exposed: { name: 'Exposed', about: 'blows on it deal 2 more, for that many of your turns' },
   staggered: { name: 'Staggered', about: 'its blows deal 2 less, for that many turns' },
+  burn: { name: 'Burn', about: 'takes that much damage at the start of its turn, then half as much each turn' },
+  lulled: { name: 'Asleep', about: 'does nothing for that many turns' },
 });
+/** What each lasting gift of your own is called. */
+const BUFF_TEXT = Object.freeze({ might: 'Might', focus: 'Focus', ward: 'Ward' });
 
 /** What an enemy's named step is called when it acts ("charges into you"), by step name. */
 const ATTACK_VERB = Object.freeze({
@@ -42,7 +46,7 @@ const ATTACK_VERB = Object.freeze({
 /** What a waiting step looks like when it happens. */
 const WAIT_TEXT = Object.freeze({
   windUp: 'gathers itself to charge', channel: 'draws in light', circle: 'circles',
-  parry: 'lowers its guard', coil: 'uncoils', hackles: 'settles',
+  parry: 'lowers its guard', coil: 'uncoils', hackles: 'settles', asleep: 'sleeps',
 });
 /** What a guarding step is called. */
 const GUARD_VERB = Object.freeze({ coil: 'coils', wheel: 'wheels away' });
@@ -67,6 +71,15 @@ export function describeBattleEvent(e) {
     case 'battleBleed':
       return e.player ? `You bleed: ${e.damage} damage · health ${e.health}/${e.maxHealth}` : `${The(e.enemy)} bleeds: ${e.damage} · ${e.health}/${e.maxHealth}`;
     case 'battleHeal': return `${cardName(e.card)}: +${e.healed} health · ${e.health}/${e.maxHealth}`;
+    case 'battleBurn': return `${The(e.enemy)} burns: ${e.damage} · ${e.health}/${e.maxHealth}`;
+    case 'battleBurst': return `${cardName(e.card)}: the ${nameOf(e.enemy)}’s ${STATUS_TEXT[e.status].name} takes ${e.damage} at once · ${e.health}/${e.maxHealth}`;
+    case 'battleBuff': return `${cardName(e.card)}: ${BUFF_TEXT[e.buff]} ${e.total}`;
+    case 'battlePain': return e.damage ? `${cardName(e.card)} costs you ${e.damage} health · ${e.health}/${e.maxHealth}` : '';
+    case 'battleMend': return `${cardName(e.card)}: your bleeding stops`;
+    case 'battleLater': return `${cardName(e.card)}: set by for your next turn`;
+    case 'battleKept': return '';
+    case 'battleNoise': return '';
+    case 'battleResisted': return `${The(e.enemy)} will not sleep`;
     case 'battleCardSpent': return `${cardName(e.card)} is spent`;
     case 'battleExhausted': return '';
     case 'battleBlock': return `${cardName(e.card)}: ${e.block} block (${e.total} now)`;
@@ -156,7 +169,10 @@ export function describeBattleTurn(battle) {
 }
 
 /** Your own statuses as short tags: `["Block 3", "Dodging"]`. */
-const playerTags = (p) => [p.block ? `Block ${p.block}` : '', p.dodge ? 'Dodging' : '', p.bleed ? `Bleed ${p.bleed}` : ''].filter(Boolean);
+const playerTags = (p) => [
+  p.block ? `Block ${p.block}` : '', p.ward ? `Ward ${p.ward}` : '', p.dodge ? 'Dodging' : '', p.bleed ? `Bleed ${p.bleed}` : '',
+  p.might ? `Might ${p.might}` : '', p.focus ? `Focus ${p.focus}` : '',
+].filter(Boolean);
 
 /**
  * What the scene shows round the fight, as numbers: the turn, your energy
@@ -184,7 +200,7 @@ export function describeIntent(battle, e) {
       return `${verb}: ${d ? damageText(d) : '?'} damage${it.bleed ? `, and Bleed ${it.bleed} if it gets through` : ''}`;
     }
     case 'wait': {
-      const what = { windUp: 'is gathering itself: it charges next turn', channel: 'is drawing in light', circle: 'is circling' }[it.name] ?? 'is waiting';
+      const what = { windUp: 'is gathering itself: it charges next turn', channel: 'is drawing in light', circle: 'is circling', asleep: 'is asleep: it will do nothing this turn' }[it.name] ?? 'is waiting';
       return it.open ? `${what} · off balance: blows on it deal ${it.open} more` : what;
     }
     case 'counter': {
@@ -199,31 +215,109 @@ export function describeIntent(battle, e) {
   }
 }
 
+/** How many turns until `e` next carries out an attack (1: the turn after this one), by its pattern; null if it shows one now. */
+export function turnsToAttack(e) {
+  const pattern = ENEMY_TYPES[e.type]?.pattern ?? [];
+  if (e.intent?.kind === 'attack' || pattern.length === 0) return null;
+  for (let d = 1; d <= pattern.length; d++) if (pattern[(e.turns + d) % pattern.length].kind === 'attack') return d;
+  return null;
+}
+
+/**
+ * How an enemy carries itself for its intent (render/figurePlace.js
+ * BATTLE_POSES): `heavy` when the blow it shows is a third of your
+ * maximum health or more.
+ */
+export function poseOf(it, heavy = false) {
+  switch (it?.kind) {
+    case 'attack': return heavy ? 'heavy' : 'attack';
+    case 'wait': return { circle: 'circle', windUp: 'windUp', channel: 'channel', asleep: 'asleep' }[it.name] ?? (it.open ? 'open' : 'idle');
+    case 'counter': return 'counter';
+    case 'guard': case 'ward': return 'guard';
+    case 'roar': return 'roar';
+    default: return 'idle';
+  }
+}
+
+/**
+ * An intent in a few words, for the plate under the enemy ("Charges · 15",
+ * "Parrying · answers 6"). The whole sentence is `describeIntent`.
+ */
+export function briefIntent(battle, e) {
+  const it = e.intent;
+  switch (it?.kind) {
+    case 'attack': {
+      const d = battle.previewIntent(e.id);
+      const verb = { charge: 'Charges', bite: 'Bites', mob: 'Mobs you', blast: 'Looses its light', maul: 'Mauls' }[it.name] ?? 'Attacks';
+      return `${verb} · ${d ? damageText(d) : '?'}${it.bleed ? ` + Bleed ${it.bleed}` : ''}`;
+    }
+    case 'wait': {
+      if (it.name === 'asleep') return 'Asleep';
+      const n = turnsToAttack(e);
+      const what = { windUp: 'Winding up', channel: 'Drawing in light', circle: 'Circling' }[it.name] ?? 'Waiting';
+      if (it.open) return `${what} · takes +${it.open}`;
+      return n ? `${what} · strikes in ${n}` : what;
+    }
+    case 'counter': {
+      const d = battle.previewCounter(e.id);
+      const what = { parry: 'Parrying', coil: 'Coiled', hackles: 'Hackles up' }[it.name] ?? 'Braced';
+      return `${what} · answers ${d ? d.each : '?'}${it.bleed ? ` + Bleed ${it.bleed}` : ''}`;
+    }
+    case 'guard': return `Guarding · +${it.block} block`;
+    case 'ward': return `Warding all · +${it.block} block`;
+    case 'roar': return `Roaring · +${it.rage} attack`;
+    default: return '';
+  }
+}
+
+/**
+ * What is coming at you this turn (systems/battle.js previewTurn) and how
+ * to say it under your figure: `{ raw, taken, lethal, state, text }`
+ * (`state`: '' nothing coming, 'safe' all of it covered, 'hurt', 'lethal').
+ */
+export function battleThreat(battle) {
+  const t = battle.previewTurn();
+  const covered = t.raw - t.taken;
+  const state = t.raw === 0 ? '' : t.taken === 0 ? 'safe' : t.lethal ? 'lethal' : 'hurt';
+  const text = { '': '', safe: `${t.raw} coming · all covered`, hurt: `${t.taken} coming${covered ? ` · ${covered} covered` : ''}`, lethal: `${t.taken} coming · it would kill you` }[state];
+  return { ...t, state, text };
+}
+
 /** An enemy's statuses as short tags: `["Block 6", "Bleed 3"]`. */
 export function enemyTags(e) {
   return [
-    e.block ? `Block ${e.block}` : '', e.bleed ? `Bleed ${e.bleed}` : '', e.exposed ? `Exposed ${e.exposed}` : '',
+    e.block ? `Block ${e.block}` : '', e.bleed ? `Bleed ${e.bleed}` : '', e.burn ? `Burn ${e.burn}` : '', e.exposed ? `Exposed ${e.exposed}` : '',
     e.staggered ? `Staggered ${e.staggered}` : '', e.rage ? `Rage +${e.rage}` : '',
   ].filter(Boolean);
 }
 
 /**
  * The living enemies as the scene lists and draws them, in line order:
- * `[{ id, type, name, health, maxHealth, intent, intentText, damage, counter, open, tags, label }]`
- * (`intent`: the step's kind; `damage`: an attack's, as text, with no block; `counter`: what a
- * countering enemy sends back at each card, as text; `open`: what blows on it gain while it is
- * off balance; each null otherwise).
+ * `[{ id, type, name, health, maxHealth, intent, intentText, brief, damage, counter, open, pose,
+ * heavy, weight, progress, wait, tags, label }]` (`intent`: the step's kind; `brief`: it in a few
+ * words; `damage`: an attack's, as text, with no block; `counter`: what a countering enemy sends
+ * back at each card, as text; `open`: what blows on it gain while it is off balance; each null
+ * otherwise. `pose`: how it carries itself; `heavy`: its blow is a third of your maximum health
+ * or more; `weight` (0…1): its blow against the health you have; `wait`: turns until it next
+ * attacks; `progress` (0…1): how far through its wait before that it is).
  */
 export function battleEnemies(battle) {
   const all = battle.enemies();
   const names = enemyNames(all);
+  const you = battle.player();
   return all.filter((e) => e.health > 0).map((e) => {
     const intent = describeIntent(battle, e);
     const d = battle.previewIntent(e.id);
     const back = battle.previewCounter(e.id);
     const open = e.intent?.kind === 'wait' ? e.intent.open ?? null : null;
     const tags = enemyTags(e);
+    const heavy = !!d && d.total * 3 >= you.maxHealth;
+    const wait = turnsToAttack(e);
+    const length = ENEMY_TYPES[e.type].pattern.length;
     return {
+      brief: briefIntent(battle, e), pose: poseOf(e.intent, heavy), heavy,
+      weight: d ? Math.min(1, d.total / Math.max(1, you.health)) : 0,
+      wait, progress: wait === null ? 0 : Math.max(0, Math.min(1, (length - wait) / Math.max(1, length - 1))),
       id: e.id, type: e.type, name: names.get(e.id), health: e.health, maxHealth: e.maxHealth,
       intent: e.intent?.kind ?? null, intentText: intent, damage: d ? damageText(d) : null,
       counter: back ? String(back.each) : null, open, tags,
@@ -361,11 +455,12 @@ export function describeHint(battle, pending) {
   }
 }
 
-/** A card's picture, by what it mainly does: 'attack', 'heal', 'block', 'dodge' or 'trick'. */
-export const cardArt = (def) => (def?.attack ? 'attack' : def?.heal ? 'heal' : def?.block ? 'block' : def?.dodge ? 'dodge' : 'trick');
+/** A card's picture, by what it mainly does: 'spell', 'attack', 'heal', 'block', 'dodge', 'power' (a lasting gift) or 'trick'. */
+export const cardArt = (def) => (def?.attack?.spell ? 'spell' : def?.attack ? 'attack' : def?.heal ? 'heal' : def?.block || def?.ward || def?.doubleBlock ? 'block'
+  : def?.dodge ? 'dodge' : def?.might || def?.focus ? 'power' : def?.school === 'magic' ? 'spell' : 'trick');
 
 /**
- * The hand as cards: `[{ index, card, name, title, about, cost, label, enabled, why, armed, charges, honed, kind, art, retain }]`
+ * The hand as cards: `[{ index, card, name, title, about, cost, label, enabled, why, armed, charges, honed, kind, art, retain, rarity }]`
  * (`kind`: 'gear', 'technique' or 'charged', for the card's frame; `art`: its picture, `cardArt`;
  * `title`: the name on its face; `why`: why it can't be played, '' when it can; `retain`: it stays in hand at the end of the turn).
  * A charged card's name carries its uses left: "Whirlwind · 2 uses" (`charges`; null for the rest).
@@ -380,10 +475,10 @@ export function battleHandButtons(battle, pending) {
     const def = battleCardDef(c.id);
     return {
       index, card: c.id, name, title: c.name, about: c.about, cost: c.cost, enabled, why: enabled ? '' : why, charges: c.charges, honed: c.honed,
-      art: cardArt(def), retain: !!def.retain,
+      art: cardArt(def), retain: !!def.retain, school: def.school ?? null, rarity: def.rarity,
       kind: c.charges !== null ? 'charged' : isTechnique(c.id) ? 'technique' : 'gear',
       armed: pending?.source.kind === 'card' && pending.source.index === index,
-      label: `${name}, ${c.cost} energy: ${c.about}${enabled ? '' : ` (${why})`}`,
+      label: `${name}, ${def.rarity === 'common' ? '' : `${def.rarity}, `}${c.cost} energy: ${c.about}${enabled ? '' : ` (${why})`}`,
     };
   });
 }

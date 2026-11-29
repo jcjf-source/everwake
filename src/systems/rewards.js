@@ -43,7 +43,7 @@ export const pickSizeOf = (game, poolId, tier) => REWARD_POOLS[poolId][tier].slo
  */
 export function drawPick(game, poolId, tier, hash) {
   // A deck pick (a technique, a card to hone, a card to cut) is drawn from the deck, not a table.
-  if (DECK_POOL_IDS.includes(poolId)) return drawDeckPick(game, poolId, hash, relicRule(game, 'pickExtra'));
+  if (DECK_POOL_IDS.includes(poolId)) return drawDeckPick(game, poolId, hash, relicRule(game, 'pickExtra'), Math.max(0, ['inner', 'mid', 'deep'].indexOf(tier)));
   const pool = REWARD_POOLS[poolId]?.[tier];
   if (!pool) throw new RangeError(`no reward pool ${poolId} for tier ${tier}`);
   const tables = [...pool.slots];
@@ -123,8 +123,10 @@ export function takeChoice(game, c, where = {}) {
       const e = gainRelic(game, c.relic, where);
       return { applied: { kind: 'relic', relic: c.relic, slotted: e.slotted }, events: [e], found: {} };
     }
-    case 'technique': case 'hone': case 'cut':
-      return { applied: takeDeckChoice(game, c), events: [], found: {} };
+    case 'technique': case 'hone': case 'cut': {
+      const applied = takeDeckChoice(game, c);
+      return { applied, events: applied.learned ? [{ type: 'techniqueLearned', technique: applied.card, ...where }] : [], found: {} };
+    }
     default:
       throw new Error('takeChoice: not a reward choice');
   }

@@ -10,7 +10,7 @@ import { createRng } from '../src/core/rng.js';
 import { ITEMS, ITEM_IDS, slotOf } from '../src/data/items.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../src/data/enemies.js';
 import {
-  BATTLE_CARDS, BATTLE_CARD_IDS, TECHNIQUE_IDS, TECHNIQUES_START, cardAs, canHone, validateBattleCard, validateGearCards,
+  BATTLE_CARDS, BATTLE_CARD_IDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES, RARITY_WEIGHT, RARITY_TIERS, rarityWeight, cardAs, canHone, validateBattleCard, validateGearCards,
 } from '../src/data/battleCards.js';
 import {
   createBattle, restoreBattle, battleDeckFor, battlePlayerFrom, runCardsFor, chargeBonusOf,
@@ -70,7 +70,7 @@ test('battle cards and the gear that gives them are valid', () => {
   for (const id of ITEM_IDS.filter(slotOf)) assert.deepEqual(validateGearCards(ITEMS[id]), [], id);
   assert.deepEqual(ITEMS.huntingKnife.battleCards, { slash: 4, lunge: 1 });
   assert.deepEqual(ITEMS.paddedJerkin.battleCards, { brace: 4, sidestep: 1 });
-  const bad = (more) => validateBattleCard({ id: 'x', name: 'X', about: 'x.', cost: 1, ...more }).length > 0;
+  const bad = (more) => validateBattleCard({ id: 'x', name: 'X', about: 'x.', cost: 1, rarity: 'common', ...more }).length > 0;
   assert.ok(bad({}), 'a card must do something');
   assert.ok(bad({ attack: { bonus: 0, reach: 2 } }), 'no reach: battles have no positions');
   assert.ok(bad({ step: 1, block: 1 }), 'no steps');
@@ -81,7 +81,21 @@ test('battle cards and the gear that gives them are valid', () => {
   assert.ok(validateGearCards({ id: 'x', battleCards: { rend: 1 } }).length > 0, 'gear gives gear cards only');
   // Techniques: a tier each, and the first tier is known from the start.
   assert.ok(TECHNIQUE_IDS.length >= 12);
-  assert.deepEqual(TECHNIQUES_START, TECHNIQUE_IDS.filter((id) => BATTLE_CARDS[id].tier === 1));
+  assert.ok(TECHNIQUES_START.length >= 15 && TECHNIQUES_START.every((id) => BATTLE_CARDS[id].tier === 1 && BATTLE_CARDS[id].rarity === 'common'), 'a new game knows common first-tier techniques only');
+  // Rarity: every card has one, it goes with the tier, and each is rarer than the last wherever you are.
+  assert.deepEqual(RARITIES, ['common', 'uncommon', 'rare', 'epic', 'legendary']);
+  for (const id of BATTLE_CARD_IDS) assert.ok(RARITIES.includes(BATTLE_CARDS[id].rarity), id);
+  for (const r of RARITIES) assert.ok(TECHNIQUE_IDS.some((id) => BATTLE_CARDS[id].rarity === r), `a ${r} technique`);
+  for (const id of TECHNIQUE_IDS) assert.ok(RARITY_TIERS[BATTLE_CARDS[id].tier - 1].includes(BATTLE_CARDS[id].rarity), id);
+  for (let tier = 0; tier < 3; tier++) {
+    const w = RARITIES.map((r) => RARITY_WEIGHT[r][tier]);
+    assert.ok(w.every((x, i) => x > 0 && (i === 0 || x <= w[i - 1])), `weights fall with rarity in tier ${tier}`);
+  }
+  assert.ok(RARITY_WEIGHT.legendary[2] > RARITY_WEIGHT.legendary[0] && RARITY_WEIGHT.common[2] < RARITY_WEIGHT.common[0], 'further out, the rare turn up more');
+  assert.deepEqual([rarityWeight('rend', 0), rarityWeight('thousandCuts', 2), rarityWeight('nope', 0)], [RARITY_WEIGHT.common[0], RARITY_WEIGHT.legendary[2], 0]);
+  assert.ok(bad({ block: 2, rarity: 'mythic' }) && bad({ block: 2, rarity: undefined }), 'a card needs a rarity');
+  assert.ok(validateBattleCard({ id: 'x', name: 'X', about: 'x', cost: 1, block: 2, kind: 'technique', tier: 1, rarity: 'legendary', plus: { about: 'y', block: 3 } }).length > 0, 'a first-tier card is no legendary');
+  assert.deepEqual(TECHNIQUES_START.filter((id) => BATTLE_CARDS[id].school === 'magic'), ['cinder', 'stoneSign', 'pullTheThread'], 'and three spells');
   assert.ok(TECHNIQUE_IDS.some((id) => BATTLE_CARDS[id].tier === 3));
   // Honing: gear cards and techniques have a better form; charged cards don't.
   for (const id of BATTLE_CARD_IDS) assert.equal(canHone(id), BATTLE_CARDS[id].charges === undefined, id);
@@ -376,6 +390,26 @@ test('a counter answers each card that strikes it, against your block as it stan
   assert.deepEqual(again.battle.previewCounter(1), b.previewCounter(1));
 });
 
+test('previewTurn adds up what is coming, past the block and dodge you hold', () => {
+  // Two wolves: the first bites now, the second is a step on (it bites too).
+  let b = withHand(['brace', 'sidestep', 'brace'], { enemies: [wolf(1), wolf(2)] });
+  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE, taken: 2 * BITE, lethal: false });
+  b.act({ type: 'card', index: 0 });
+  const block = BATTLE_CARDS.brace.block;
+  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE, taken: 2 * BITE - block, lethal: false });
+  // A dodge takes the first attack whole; the block is left for the second.
+  b.act({ type: 'card', index: 0 });
+  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE, taken: Math.max(0, BITE - block), lethal: false });
+  // It is what ending the turn does.
+  const before = b.player().health;
+  const coming = b.previewTurn().taken;
+  b.act({ type: 'endTurn' });
+  assert.equal(before - b.player().health, coming);
+  // A blow that would be your last says so; an enemy that is not attacking adds nothing.
+  assert.equal(battleWith({ player: { health: BITE } }).previewTurn().lethal, true);
+  assert.deepEqual(battleWith({ enemies: [enemy('skeleton')] }).previewTurn(), { raw: 0, taken: 0, lethal: false });
+});
+
 test('an enemy off balance takes more from every blow while it shows it', () => {
   const open = ENEMY_TYPES.boar.pattern[0].open;
   assert.ok(open > 0);
@@ -390,6 +424,105 @@ test('an enemy off balance takes more from every blow while it shows it', () => 
   assert.equal(foe(b).intent.name, 'charge');
   r = b.act({ type: 'card', index: 0, target: 1 });
   assert.deepEqual([r.events[0].damage, r.events[0].open], [SLASH, undefined]);
+});
+
+test('spells: their own power and your Focus, past armor, and no counter answers them', () => {
+  const power = BATTLE_CARDS.spark.attack.bonus;
+  // A skeleton (defense 2) standing ready to parry: the spell lands whole and is not answered.
+  let b = withHand(['spark', 'attune', 'spark', 'thrust', 'slash'], { enemies: [enemy('skeleton')], player: { cards: {} } });
+  b = patched(b, (d) => { d.player.energy = 9; });
+  assert.equal(foe(b).intent.kind, 'counter');
+  let r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual(types(r), ['battleStrike', 'battleNoise']);
+  assert.equal(r.events[0].damage, power, 'armor does not turn it');
+  // Focus adds to every spell after it, and to nothing else.
+  r = b.act({ type: 'card', index: 0 });
+  assert.deepEqual([r.events[0].type, r.events[0].buff, b.player().focus], ['battleBuff', 'focus', 1]);
+  assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, power + 1);
+  const slash = b.previewOn({ type: 'card', index: 2 }, 1).damage;
+  assert.equal(slash, damageOf(5, ENEMY_TYPES.skeleton.defense));
+  b.act({ type: 'card', index: 0, target: 1 });
+  // A blow with reach is not answered either; a plain Slash is.
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.ok(!r.events.some((e) => e.type === 'battleEnemyAttack'), 'reach');
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.ok(r.events.some((e) => e.type === 'battleEnemyAttack' && e.counter));
+  // The fight is as loud as its loud cards.
+  assert.equal(b.noise(), 2 * BATTLE_CARDS.spark.loud);
+  const again = restoreBattle(JSON.parse(JSON.stringify(b.serialize())), SEED);
+  assert.equal(again.ok, true, again.error);
+  assert.deepEqual([again.battle.noise(), again.battle.player().focus], [b.noise(), 1]);
+});
+
+test('Burn starts hard and halves; a sleeping enemy does nothing and its pattern waits', () => {
+  let b = withHand(['kindle', 'firstVerse'], { player: { health: 24 } });
+  b = patched(b, (d) => { d.player.energy = 9; });
+  const burn = BATTLE_CARDS.kindle.burn;
+  b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(foe(b).burn, burn);
+  assert.equal(foe(b).intent.kind, 'attack');
+  // Lulled: what it showed is off at once.
+  let r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual([foe(b).lulled, foe(b).intent.name], [1, 'asleep']);
+  assert.deepEqual(b.previewTurn(), { raw: 0, taken: 0, lethal: false });
+  r = b.act({ type: 'endTurn' });
+  assert.equal(b.player().health, 24, 'it slept through its bite');
+  assert.equal(r.events.find((e) => e.type === 'battleBurn').damage, burn);
+  assert.deepEqual([foe(b).burn, foe(b).lulled, foe(b).turns], [Math.floor(burn / 2), 0, 0]);
+  assert.equal(foe(b).intent.kind, 'attack', 'awake, and at the step it was on');
+  // The Hound can't be lulled.
+  b = withHand(['firstVerse'], { enemies: [enemy('hound')] });
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual([r.events[0].type, foe(b).lulled], ['battleResisted', 0]);
+});
+
+test('Ward lasts, Might adds to strikes, and what is set by comes next turn', () => {
+  let b = withHand(['stoneSign', 'warCry', 'catchBreath', 'plantFeet'], { player: { cards: { slash: 6 } } });
+  b = patched(b, (d) => { d.player.energy = 9; d.hand = ['stoneSign', 'warCry', 'catchBreath', 'plantFeet']; d.draw = ['slash', 'slash', 'slash', 'slash', 'slash', 'slash']; });
+  const ward = BATTLE_CARDS.stoneSign.ward;
+  for (let i = 0; i < 4; i++) assert.equal(b.act({ type: 'card', index: 0 }).ok, true);
+  assert.deepEqual([b.player().ward, b.player().might, b.player().next], [ward, 1, { energy: BATTLE_CARDS.catchBreath.later.energy, draw: 0, block: BATTLE_CARDS.plantFeet.later.block }]);
+  // The bite lands on the block, then the ward; the ward is still there next turn, with the block set by.
+  const block = BATTLE_CARDS.plantFeet.block;
+  const r = b.act({ type: 'endTurn' });
+  assert.equal(b.player().health, 24);
+  assert.equal(b.player().ward, ward - Math.max(0, BITE - block));
+  assert.equal(b.player().block, BATTLE_CARDS.plantFeet.later.block);
+  assert.equal(b.player().energy, BATTLE_ENERGY + BATTLE_CARDS.catchBreath.later.energy);
+  assert.ok(r.events.some((e) => e.type === 'battleKept'));
+  assert.deepEqual(b.player().next, { energy: 0, draw: 0, block: 0 });
+  assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, SLASH + 1, 'Might adds to a strike');
+});
+
+test('breaking block, setting off a status, drinking a blow and paying in health', () => {
+  // Guard Break: the husk's ward is gone before the blow lands.
+  let b = withHand(['guardBreak'], { enemies: [enemy('husk')] });
+  b.act({ type: 'endTurn' });
+  b = patched(b, (d) => { d.hand = ['guardBreak']; d.player.energy = 3; });
+  assert.ok(foe(b).block > 0);
+  let r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual([r.events[0].blocked, foe(b).block], [0, 0]);
+  // Rupture: its Bleed, at once, and the Bleed stays.
+  b = withHand(['openVein', 'rupture']);
+  b.act({ type: 'card', index: 0, target: 1 });
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  const bleed = BATTLE_CARDS.openVein.bleed;
+  assert.deepEqual([r.events[0].type, r.events[0].damage, foe(b).bleed, foe(b).health], ['battleBurst', bleed, bleed, WOLF.health - bleed]);
+  // Siphon heals what it takes; Blood Price takes health first, but never the last of it.
+  b = withHand(['siphon'], { player: { health: 10 } });
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(b.player().health, 10 + BATTLE_CARDS.siphon.attack.bonus);
+  b = withHand(['bloodPrice'], { player: { health: 2 } });
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual([r.events[0].type, r.events[0].damage, b.player().health], ['battlePain', 1, 1]);
+  // Entrench doubles the block held; Bind Your Wounds stops a bleed.
+  b = withHand(['brace', 'entrench']);
+  b.act({ type: 'card', index: 0 });
+  b.act({ type: 'card', index: 0 });
+  assert.equal(b.player().block, 2 * BATTLE_CARDS.brace.block);
+  b = patched(withHand(['bindWounds']), (d) => { d.player.bleed = 3; });
+  b.act({ type: 'card', index: 0 });
+  assert.equal(b.player().bleed, 0);
 });
 
 test('Shield Bash strikes with the block you hold', () => {

@@ -6,9 +6,16 @@
  * line is only a picture, and a way to point at an enemy.
  *
  * Over the line:
- *  - each enemy's intent: a badge with the damage of an attack ("2×3" for
- *    three hits), a small shield for a guard or a ward, an amber mark for
- *    a wait or a roar;
+ *  - each enemy's intent, as an emblem over its head whose shape says what
+ *    kind of turn it asks of you before its number is read: a red blade
+ *    pointing at you for an attack (larger the more of your health it
+ *    would take, and beating when the blow is a heavy one), a steel shield
+ *    for a counter or a guard, a green burst for an enemy off balance, an
+ *    amber ring that fills as a wait runs out. In 3D the enemies carry
+ *    themselves to match (figurePlace.js BATTLE_POSES);
+ *  - over your own head, what all of that comes to this turn past the
+ *    block you hold (`threat`), and, while a card is aimed at a countering
+ *    enemy, what it would cost you (`recoil`);
  *  - a gold rim on the enemies the current choice offers, and under each
  *    what the card in hand would do to it (`previews`: "−4"), brighter on
  *    the one pointed at (`aim`);
@@ -26,7 +33,7 @@ import { drawGrid } from './gridRenderer.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { createTiltView, hexPolygon, terrainHeight, tiltVisibleHexes, TILT_SQUASH } from './tiltView.js';
 import { drawEnemies } from './enemyArt.js';
-import { battleFigures } from './figurePlace.js';
+import { battleFigures, BATTLE_SCALE, ENEMY_MODEL_TOP } from './figurePlace.js';
 
 /** Largest hex size (CSS px): the line never grows beyond this on big screens. */
 export const LINEUP_MAX_HEX = 80;
@@ -135,40 +142,84 @@ function tracePoly(ctx, view, h, scale) {
   ctx.closePath();
 }
 
-function drawBadge(ctx, c, s, text, fill) {
-  const r = Math.max(7, s * 0.26) * (text.length > 2 ? 1.25 : 1);
-  const x = c.x + s * 0.55;
-  const y = c.y - s * 0.55;
+/** What each emblem is filled with. */
+const EMBLEM = Object.freeze({
+  attack: 'rgb(178,56,44)', heavy: 'rgb(208,44,34)', steel: 'rgb(70,104,140)', open: 'rgb(62,132,80)', wait: 'rgb(168,114,48)', safe: 'rgb(70,104,140)',
+});
+
+/** The outline of an emblem of radius `r` about the origin. */
+function emblemPath(ctx, shape, r, spin = 0) {
   ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = 'rgba(12,16,14,0.8)';
-  ctx.stroke();
-  ctx.font = `600 ${Math.round(r * (text.length > 2 ? 0.8 : 1.2))}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgb(250,244,232)';
-  ctx.fillText(text, x, y + 0.5);
+  if (shape === 'blade') {
+    // A disc drawn out to a point, at you (to the left).
+    const a = Math.atan2(0.84, 0.55);
+    ctx.moveTo(-r * 1.7, 0);
+    ctx.lineTo(-r * 0.55, -r * 0.84);
+    ctx.arc(0, 0, r, Math.PI + a, Math.PI - a, false);
+    ctx.closePath();
+  } else if (shape === 'drop') {
+    // A disc drawn down to a point: what lands on the figure under it.
+    const a = Math.atan2(0.55, 0.84);
+    ctx.moveTo(0, r * 1.7);
+    ctx.lineTo(-r * 0.84, r * 0.55);
+    ctx.arc(0, 0, r, Math.PI - a, Math.PI * 2 + a, false);
+    ctx.closePath();
+  } else if (shape === 'shield') {
+    ctx.moveTo(-r, -r * 0.9);
+    ctx.lineTo(r, -r * 0.9);
+    ctx.lineTo(r, r * 0.1);
+    ctx.quadraticCurveTo(r * 0.85, r * 0.95, 0, r * 1.25);
+    ctx.quadraticCurveTo(-r * 0.85, r * 0.95, -r, r * 0.1);
+    ctx.closePath();
+  } else if (shape === 'burst') {
+    for (let i = 0; i < 16; i++) {
+      const a = spin + (i * Math.PI) / 8;
+      const d = i % 2 ? r * 0.92 : r * 1.3;
+      if (i === 0) ctx.moveTo(Math.cos(a) * d, Math.sin(a) * d); else ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+    }
+    ctx.closePath();
+  } else ctx.arc(0, 0, r, 0, Math.PI * 2);
 }
 
-function drawShield(ctx, c, s) {
-  const w = Math.max(6, s * 0.22);
-  const x = c.x + s * 0.55;
-  const y = c.y - s * 0.6;
-  ctx.beginPath();
-  ctx.moveTo(x - w, y - w * 0.8);
-  ctx.lineTo(x + w, y - w * 0.8);
-  ctx.lineTo(x + w, y);
-  ctx.quadraticCurveTo(x + w * 0.8, y + w, x, y + w * 1.3);
-  ctx.quadraticCurveTo(x - w * 0.8, y + w, x - w, y);
-  ctx.closePath();
-  ctx.fillStyle = 'rgb(92,132,168)';
+/**
+ * An intent's emblem centred at (x, y): `shape` ('blade', 'drop',
+ * 'shield', 'burst', 'disc') filled with `fill`, `text` on it. `glow`
+ * (0…1) is a bright rim for a blow that matters; `fillTo` (0…1) an arc
+ * round a disc showing how far a wait has run.
+ */
+function drawEmblem(ctx, x, y, r, shape, text, fill, { glow = 0, spin = 0, fillTo = null } = {}) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineJoin = 'round';
+  if (glow > 0) {
+    emblemPath(ctx, shape, r * 1.18, spin);
+    ctx.fillStyle = `rgba(255,196,160,${(0.3 * glow).toFixed(3)})`;
+    ctx.fill();
+  }
+  emblemPath(ctx, shape, r, spin);
+  ctx.fillStyle = fill;
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = 'rgba(12,16,14,0.8)';
+  ctx.lineWidth = Math.max(2, r * 0.14);
+  ctx.strokeStyle = glow > 0 ? `rgba(255,236,214,${(0.55 + 0.45 * glow).toFixed(3)})` : 'rgba(12,16,14,0.85)';
   ctx.stroke();
+  if (fillTo !== null) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, fillTo));
+    ctx.lineWidth = Math.max(2.5, r * 0.2);
+    ctx.strokeStyle = 'rgb(244,214,150)';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+  const px = r * (text.length > 3 ? 0.74 : text.length > 2 ? 0.9 : 1.15);
+  ctx.font = `700 ${Math.round(px)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = Math.max(2, px * 0.16);
+  ctx.strokeStyle = 'rgba(10,14,12,0.55)';
+  ctx.strokeText(text, 0, r * (shape === 'shield' ? 0.1 : 0.04));
+  ctx.fillStyle = 'rgb(252,246,236)';
+  ctx.fillText(text, 0, r * (shape === 'shield' ? 0.1 : 0.04));
+  ctx.restore();
 }
 
 /** Outlined text centred at (x, y). */
@@ -191,7 +242,9 @@ function drawLabel(ctx, text, x, y, px, fill, alpha = 1) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {{ width: number, height: number, view: object,
  *   tiles: Array<{ q: number, r: number }>, ground: object | null,
- *   enemies: Array<{ id: number, type: string, health: number, maxHealth: number, intent: string | null, damage?: string | null, counter?: string | null, open?: number | null }>,
+ *   enemies: Array<{ id: number, type: string, health: number, maxHealth: number, intent: string | null, damage?: string | null, counter?: string | null, open?: number | null,
+ *     pose?: string, heavy?: boolean, weight?: number, wait?: number | null, progress?: number }>,
+ *   threat?: { raw: number, taken: number, lethal: boolean, health?: number } | null, recoil?: number, motion?: boolean,
  *   slots?: Array<number | null>, targets: number[], hovered: { q: number, r: number } | null,
  *   previews?: Array<{ id: number, text: string, kills?: boolean }>, aim?: number | null,
  *   fx?: { floats: Array<{ who: number | 'player', text: string, tone: string, p: number, n: number }>,
@@ -215,6 +268,10 @@ export function drawBattle(ctx, frame) {
   };
   const hexOf = (who) => (who === 'player' ? LINEUP_PLAYER : slotOf(who) >= 0 ? lineupHex(slotOf(who)) : null);
   const figures = spots.map((e) => ({ position: e.at, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: RING[e.intent] ?? 'idle' }));
+  const t = frame.t ?? 0;
+  const motion = !!frame.motion;
+  /** A slow beat (0…1…0) for things that should draw the eye. */
+  const beat = (rate) => (motion ? 0.5 + 0.5 * Math.sin(t * rate) : 0.6);
   const hovered = frame.hovered && spots.some((e) => hexEquals(e.at, frame.hovered)) ? frame.hovered : null;
   const tileAt = (h) => ({ ...ground, q: h.q, r: h.r });
   if (frame.gl) {
@@ -222,7 +279,7 @@ export function drawBattle(ctx, frame) {
     // over them only the marks: rims, rings and health bars. A figure just struck is lit and
     // knocked back a little.
     const struck = new Map((frame.fx?.flashes ?? []).map((f) => [f.who, f.p]));
-    const figures3d = battleFigures((h) => view.heightAt(h) / BASE_HEX_SIZE, LINEUP_PLAYER, spots, struck);
+    const figures3d = battleFigures((h) => view.heightAt(h) / BASE_HEX_SIZE, LINEUP_PLAYER, spots, struck, { t, motion });
     frame.gl.draw({ width, height, view, cells: tiles, tileAt, has: () => true, bare: lineupBare, figures: figures3d }, frame.t ?? 0);
     ctx.clearRect(0, 0, width, height);
     if (hovered) {
@@ -246,17 +303,48 @@ export function drawBattle(ctx, frame) {
     enemies: figures,
   });
 
-  // Intents.
+  // Intents: an emblem over each enemy's head (in 3D, over its model; flat, over its hex).
+  const base = Math.max(12, Math.min(26, s * 0.3));
+  const headOf = (c, top, r) => Math.max(r * 1.4 + 2, c.y - (frame.gl ? s * top * BATTLE_SCALE : s * 0.62) - r * 1.35 - 4);
   for (const e of spots) {
     const c = hexToScreen(view, e.at);
-    if (e.intent === 'attack' && e.damage) drawBadge(ctx, c, s, String(e.damage), 'rgb(176,58,46)');
-    // Off balance: what your blows gain, in green; a plain wait is an ellipsis.
-    if (e.intent === 'wait') drawBadge(ctx, c, s, e.open ? `+${e.open}` : '…', e.open ? 'rgb(74,132,84)' : 'rgb(176,120,52)');
-    // A counter: what each of your cards is answered with, in steel.
-    if (e.intent === 'counter') drawBadge(ctx, c, s, `↩${e.counter ?? ''}`, 'rgb(72,100,128)');
-    if (e.intent === 'roar') drawBadge(ctx, c, s, '!', 'rgb(176,120,52)');
-    if (e.intent === 'guard' || e.intent === 'ward') drawShield(ctx, c, s);
+    const top = ENEMY_MODEL_TOP[e.type] ?? 0.9;
+    if (e.intent === 'attack' && e.damage) {
+      // The more of your health it would take, the larger; a heavy blow beats.
+      const r = base * (1 + 0.4 * (e.weight ?? 0)) * (e.heavy ? 1 + 0.07 * (beat(6) - 0.5) : 1);
+      drawEmblem(ctx, c.x, headOf(c, top, r), r, 'blade', String(e.damage), e.heavy ? EMBLEM.heavy : EMBLEM.attack, { glow: e.heavy ? 0.4 + 0.6 * beat(6) : 0 });
+    } else if (e.intent === 'counter') {
+      const r = base * 1.1;
+      drawEmblem(ctx, c.x, headOf(c, top, r), r, 'shield', `↩${e.counter ?? ''}`, EMBLEM.steel);
+    } else if (e.intent === 'wait' && e.pose === 'asleep') {
+      drawEmblem(ctx, c.x, headOf(c, top * 0.74, base * 0.9), base * 0.9, 'disc', 'z', 'rgb(84,88,128)');
+    } else if (e.intent === 'wait' && e.open) {
+      // Off balance: what your blows gain, turning slowly.
+      const r = base * (1 + 0.06 * (beat(3) - 0.5));
+      drawEmblem(ctx, c.x, headOf(c, top, r * 1.3), r, 'burst', `+${e.open}`, EMBLEM.open, { spin: motion ? t * 0.5 : 0 });
+    } else if (e.intent === 'wait') {
+      // A wait before a blow: a ring that fills as it runs out, and the turns left.
+      const r = base * (0.9 + 0.25 * (e.progress ?? 0));
+      drawEmblem(ctx, c.x, headOf(c, top, r * 1.22), r, 'disc', e.wait ? String(e.wait) : '…', EMBLEM.wait, { fillTo: e.wait ? e.progress ?? 0 : null, glow: (e.progress ?? 0) >= 1 ? beat(5) : 0 });
+    } else if (e.intent === 'roar') {
+      const r = base * (1 + 0.08 * (beat(7) - 0.5));
+      drawEmblem(ctx, c.x, headOf(c, top, r * 1.3), r, 'burst', '!', EMBLEM.wait);
+    } else if (e.intent === 'guard' || e.intent === 'ward') {
+      drawEmblem(ctx, c.x, headOf(c, top, base), base, 'shield', '', EMBLEM.steel);
+    }
   }
+
+  // Over your own head: what is coming this turn past the block you hold.
+  const you = hexToScreen(view, LINEUP_PLAYER);
+  const threat = frame.threat ?? null;
+  if (threat && threat.raw > 0) {
+    const hurt = threat.taken > 0;
+    const r = base * (hurt ? 1 + 0.4 * Math.min(1, threat.taken / Math.max(1, threat.health ?? threat.taken)) : 1) * (threat.lethal ? 1 + 0.08 * (beat(7) - 0.5) : 1);
+    drawEmblem(ctx, you.x, headOf(you, 1.02, r * (hurt ? 1.5 : 1)), r, hurt ? 'drop' : 'shield', hurt ? `−${threat.taken}` : '0', hurt ? (threat.lethal ? EMBLEM.heavy : EMBLEM.attack) : EMBLEM.safe,
+      { glow: threat.lethal ? 0.4 + 0.6 * beat(7) : 0 });
+  }
+  // A card aimed at a countering enemy: what its answer would cost you.
+  if (frame.recoil > 0) drawLabel(ctx, `↩ −${frame.recoil}`, you.x, you.y + s * 0.78, Math.max(12, s * 0.4), 'rgb(244,150,130)');
 
   // Whom the current choice offers.
   const offered = spots.filter((e) => frame.targets.includes(e.id));

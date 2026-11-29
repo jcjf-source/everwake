@@ -13,6 +13,9 @@ const GLYPHS = Object.freeze({
   dodge: 'M26 24 50 50 26 76M52 24 76 50 52 76',
   heal: 'M50 90C18 70 18 30 50 10 82 30 82 70 50 90ZM50 84V34',
   trick: 'M50 12 60 40 88 50 60 60 50 88 40 60 12 50 40 40Z',
+  // A flame: a spell. Three chevrons rising: a lasting gift.
+  spell: 'M50 8C62 28 80 40 76 62 73 80 61 92 50 92 39 92 27 80 24 62 22 48 32 40 38 30 40 44 46 48 50 50 46 34 46 22 50 8ZM50 62C44 68 42 76 50 84 58 76 56 68 50 62Z',
+  power: 'M20 44 50 18 80 44M20 66 50 40 80 66M20 88 50 62 80 88',
 });
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -23,22 +26,24 @@ function span(cls, text) {
   return s;
 }
 
-/** The line at a card's foot: its kind, and a charged card's uses as pips. */
+/** The line at a card's foot: its rarity and kind, and a charged card's uses as pips. */
 export function cardFoot(c) {
-  if (c.kind === 'charged') return `Charged ${'◆'.repeat(c.charges ?? 0)}`.trim();
-  return `${c.honed ? 'Honed ' : ''}${c.kind === 'technique' ? 'technique' : 'gear'}`;
+  const rarity = c.rarity && c.rarity !== 'common' ? `${c.rarity} ` : '';
+  if (c.kind === 'charged') return `${rarity}charged ${'◆'.repeat(c.charges ?? 0)}`.trim();
+  return `${rarity}${c.school === 'magic' ? 'spell' : c.kind === 'technique' ? 'technique' : 'gear'}`;
 }
 
 /**
  * @param {{ title: string, cost: number, about: string, art: string,
- *   kind: 'gear' | 'technique' | 'charged', honed?: boolean, charges?: number | null }} c
+ *   kind: 'gear' | 'technique' | 'charged', honed?: boolean, charges?: number | null,
+ *   rarity?: string, school?: string | null }} c `rarity`: its gem, edge and foot (data/battleCards.js RARITIES)
  * @param {'button' | 'span'} [tag] a button in the hand; a span where the card is only shown
  * @returns {HTMLElement}
  */
 export function createCardFace(c, tag = 'span') {
   const el = document.createElement(tag);
   if (tag === 'button') el.type = 'button';
-  el.className = `battle-card battle-card--${c.kind} battle-card--${c.art}${c.honed ? ' battle-card--honed' : ''}`;
+  el.className = `battle-card battle-card--${c.kind} battle-card--${c.art}${c.honed ? ' battle-card--honed' : ''}${c.school === 'magic' ? ' battle-card--magic' : ''}${c.rarity ? ` battle-card--${c.rarity}` : ''}`;
   const cost = span('battle-card__cost', String(c.cost));
   cost.setAttribute('aria-hidden', 'true');
   const art = span('battle-card__art');
@@ -49,6 +54,8 @@ export function createCardFace(c, tag = 'span') {
   path.setAttribute('d', GLYPHS[c.art] ?? GLYPHS.trick);
   svg.append(path);
   art.append(svg);
-  el.append(cost, span('battle-card__name', c.title), art, span('battle-card__about', c.about), span('battle-card__foot', cardFoot(c)));
+  const gem = span('battle-card__gem');
+  gem.setAttribute('aria-hidden', 'true');
+  el.append(cost, gem, span('battle-card__name', c.title), art, span('battle-card__about', c.about), span('battle-card__foot', cardFoot(c)));
   return el;
 }

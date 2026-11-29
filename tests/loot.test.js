@@ -178,9 +178,9 @@ test('a new game knows the two starting blueprints; the learnable ones depend on
   const { game } = setup();
   assert.deepEqual(game.progress.blueprints, ['herbalSurge', 'piercingThrust']);
   assert.deepEqual(BLUEPRINTS.start, ['herbalSurge', 'piercingThrust']);
-  assert.deepEqual(learnableBlueprints(game, 0), ['smokeBomb']);
-  assert.deepEqual(learnableBlueprints(game, 1), ['smokeBomb', 'whirlwind']);
-  assert.deepEqual(learnableBlueprints(game, 2), ['smokeBomb', 'whirlwind', 'fireFlask']);
+  const upTo = (tier) => CHARGED_CARD_IDS.filter((id) => !BLUEPRINTS.start.includes(id) && BATTLE_CARDS[id].tier <= tier);
+  assert.ok(learnableBlueprints(game, 0).includes('smokeBomb') && !learnableBlueprints(game, 0).includes('whirlwind'));
+  for (const t of [0, 1, 2]) assert.deepEqual([...learnableBlueprints(game, t)].sort(), upTo(t + 1).sort());
   game.progress.blueprints = [...CHARGED_CARD_IDS];
   assert.equal(pickBlueprint(game, 2, 12345), null, 'nothing left to learn');
   assert.equal(blueprintsProblem(['smokeBomb', 'smokeBomb']), 'blueprint smokeBomb is listed twice');
@@ -251,7 +251,7 @@ test('a Deep Frontier ruin can teach a blueprint; with nothing left to learn it 
   const [used, learned] = r.events;
   assert.equal(learned.type, 'blueprintLearned');
   assert.equal(used.blueprint, learned.blueprint);
-  assert.ok(['smokeBomb', 'whirlwind', 'fireFlask'].includes(learned.blueprint));
+  assert.ok(CHARGED_CARD_IDS.includes(learned.blueprint) && !BLUEPRINTS.start.includes(learned.blueprint));
   assert.ok(game.progress.blueprints.includes(learned.blueprint));
   assert.doesNotMatch(describeInteracted(used), /nothing/);
 

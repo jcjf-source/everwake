@@ -429,7 +429,7 @@ test('choosing in the scene: one choice is taken at once; several are picked', (
   // The hand as buttons, each with its cost; one that costs too much is greyed and says why; the armed one is marked.
   const hand = BT.battleHandButtons(b, { source: { kind: 'card', index: 2 } });
   assert.deepEqual(hand.map((x) => [x.name, x.cost, x.enabled, x.armed]), [['Lunge', 1, true, false], ['Brace', 1, true, false], ['Slash', 1, true, true], ['Hold Fast', 2, false, false]]);
-  assert.equal(hand[3].label, 'Hold Fast, 2 energy: 10 block. (not enough energy)');
+  assert.equal(hand[3].label, 'Hold Fast, uncommon, 2 energy: 10 block. (not enough energy)');
   assert.equal(BT.describeHint(b, null), 'You have 1 energy: play cards, then end your turn. The enemies then do what they show.');
   assert.equal(BT.describeHint(b, { source: { kind: 'card', index: 2 } }), 'Tap an enemy (or a button below)');
   assert.equal(BT.describeBattleRefused('noEnergy'), 'Not enough energy: end your turn');
@@ -470,6 +470,19 @@ test('the scene\'s enemies, intents, statuses and status line', () => {
   assert.equal(said({ kind: 'roar', rage: 2 }), 'will roar (+2 attack for the rest of the fight)');
   assert.equal(said({ kind: 'wait', name: 'circle', open: 2 }), 'is circling · off balance: blows on it deal 2 more');
   assert.match(said({ kind: 'counter', name: 'parry', less: 3 }), /^stands ready to parry: each card that strikes it is answered, /);
+  // The plate says it in a few words, and each intent has a pose.
+  const brief = (type, intent, turns = 0) => BT.briefIntent(b, { id: 1, type, intent, turns });
+  assert.match(brief('wolf', { kind: 'attack' }), /^Attacks · \d+$/);
+  assert.equal(brief('wolf', { kind: 'wait', name: 'circle', open: 2 }), 'Circling · takes +2');
+  assert.equal(brief('wisp', { kind: 'wait', name: 'channel' }, 0), 'Drawing in light · strikes in 2');
+  assert.equal(brief('wisp', { kind: 'wait', name: 'channel' }, 1), 'Drawing in light · strikes in 1');
+  assert.equal(brief('husk', { kind: 'ward', block: 5 }), 'Warding all · +5 block');
+  assert.deepEqual(['attack', 'counter', 'guard', 'roar'].map((kind) => BT.poseOf({ kind })), ['attack', 'counter', 'guard', 'roar']);
+  assert.deepEqual([BT.poseOf({ kind: 'attack' }, true), BT.poseOf({ kind: 'wait', name: 'circle', open: 2 }), BT.poseOf({ kind: 'wait', name: 'channel' }), BT.poseOf({ kind: 'wait', open: 1 }), BT.poseOf(null)],
+    ['heavy', 'circle', 'channel', 'open', 'idle']);
+  // What is coming at you, for your own plate.
+  const threat = BT.battleThreat(b);
+  assert.equal(threat.state, threat.raw === 0 ? '' : threat.taken === 0 ? 'safe' : threat.lethal ? 'lethal' : 'hurt');
   assert.equal(describeEvent({ type: 'battleEnemyAttack', id: 1, enemy: 'crows', name: 'mob', hits: 3, damage: 4, blocked: 2, health: 20, maxHealth: 24 }),
     'The crow flock mobs you: 4 damage (3 hits, 2 blocked) · health 20/24');
   assert.equal(describeEvent({ type: 'battleStatus', card: 'rend', id: 1, enemy: 'wolf', status: 'bleed', amount: 3, total: 3 }), 'The wolf: Bleed 3');
