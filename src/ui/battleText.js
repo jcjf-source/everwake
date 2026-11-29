@@ -83,6 +83,7 @@ export function describeBattleEvent(e) {
     case 'battleResisted': return e.status === 'staggered' ? `${The(e.enemy)} can’t be staggered` : `${The(e.enemy)} will not sleep`;
     case 'battleCardSpent': return `${cardName(e.card)} is spent`;
     case 'battleExhausted': return '';
+    case 'battleFollowUp': return `${cardName(e.card)}: follow-up`;
     case 'battleBlock': return `${cardName(e.card)}: ${e.block} block (${e.total} now)`;
     case 'battleDodge': return `${cardName(e.card)}: the next attack will miss`;
     case 'battleEnergy': return `${cardName(e.card)}: +${e.energy} energy`;
@@ -498,9 +499,9 @@ export const cardArt = (def) => (def?.attack?.spell ? 'spell' : def?.attack ? 'a
   : def?.dodge ? 'dodge' : def?.might || def?.focus ? 'power' : def?.school === 'magic' ? 'spell' : 'trick');
 
 /**
- * The hand as cards: `[{ index, card, name, title, about, cost, label, enabled, why, armed, charges, honed, kind, art, retain, rarity }]`
+ * The hand as cards: `[{ index, card, name, title, about, cost, label, enabled, why, armed, charges, honed, kind, art, retain, rarity, ready }]`
  * (`kind`: 'gear', 'technique' or 'charged', for the card's frame; `art`: its picture, `cardArt`;
- * `title`: the name on its face; `why`: why it can't be played, '' when it can; `retain`: it stays in hand at the end of the turn).
+ * `title`: the name on its face; `why`: why it can't be played, '' when it can; `retain`: it stays in hand at the end of the turn; `ready`: its Follow-up is in force).
  * A charged card's name carries its uses left: "Whirlwind · 2 uses" (`charges`; null for the rest).
  */
 export function battleHandButtons(battle, pending) {
@@ -514,9 +515,11 @@ export function battleHandButtons(battle, pending) {
     return {
       index, card: c.id, name, title: c.name, about: c.about, cost: c.cost, enabled, why: enabled ? '' : why, charges: c.charges, honed: c.honed,
       art: cardArt(def), retain: !!def.retain, school: def.school ?? null, rarity: def.rarity,
+      // Follow-up: it gets its follow-up if played now (you have struck this turn).
+      ready: !!def.followUp && (p.struck ?? 0) > 0,
       kind: c.charges !== null ? 'charged' : isTechnique(c.id) ? 'technique' : 'gear',
       armed: pending?.source.kind === 'card' && pending.source.index === index,
-      label: `${name}, ${def.rarity === 'common' ? '' : `${def.rarity}, `}${c.cost} energy: ${c.about}${enabled ? '' : ` (${why})`}`,
+      label: `${name}, ${def.rarity === 'common' ? '' : `${def.rarity}, `}${c.cost} energy: ${c.about}${def.followUp && (p.struck ?? 0) > 0 ? ' (follow-up ready)' : ''}${enabled ? '' : ` (${why})`}`,
     };
   });
 }

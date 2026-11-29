@@ -5,11 +5,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
-import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES } from '../src/data/battleCards.js';
+import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES, cardTags } from '../src/data/battleCards.js';
 import { EVENTS } from '../src/data/events.js';
 import {
   MIN_DECK, deckCards, deckList, deckSize, drawDeckPick, takeDeckChoice, honeable, cuttable, isHoned,
-  knownTechniques, learnableTechniques, teachTechnique, deckProblem, techniquesProblem, deckChoiceProblem,
+  knownTechniques, learnableTechniques, teachTechnique, deckProblem, techniquesProblem, deckChoiceProblem, deckBuilds, buildLean,
 } from '../src/systems/deck.js';
 import { drawPick, choiceKind, takeChoice, pickContextOf } from '../src/systems/rewards.js';
 import { scenePick, sceneProblem } from '../src/systems/sites.js';
@@ -88,6 +88,33 @@ test('picks are drawn by rarity: commons most, and the rare more the further out
   assert.ok(inner.common / pool('common') > 8 * (inner.legendary / pool('legendary')), JSON.stringify(inner));
   assert.ok(inner.common > inner.rare && inner.rare > inner.legendary);
   assert.ok(deep.legendary > inner.legendary && deep.epic > inner.epic && deep.common < inner.common, JSON.stringify([inner, deep]));
+});
+
+test('picks lean towards the build the deck already holds', () => {
+  const { game } = setup();
+  game.progress.techniques = [...TECHNIQUE_IDS];
+  const share = (tag) => {
+    let hits = 0; let all = 0;
+    for (let s = 0; s < 800; s++) {
+      for (const c of drawDeckPick(game, 'technique', (i) => Math.imul(s * 31 + i + 1, 0x9e3779b1) >>> 0, 0, 1)) {
+        all += 1;
+        if (cardTags(c.technique).includes(tag)) hits += 1;
+      }
+    }
+    return hits / all;
+  };
+  const plain = share('bleed');
+  assert.deepEqual(deckBuilds(game), {}, 'a new run deck holds no build');
+  for (const id of ['rend', 'openVein']) takeDeckChoice(game, { technique: id });
+  assert.deepEqual(deckBuilds(game), { bleed: 2 });
+  assert.equal(buildLean('twistBlade', deckBuilds(game)), 2);
+  assert.equal(buildLean('brace', deckBuilds(game)), 0);
+  const leaning = share('bleed');
+  assert.ok(leaning > plain * 1.4, `Bleed turns up more once the deck bleeds: ${plain.toFixed(2)} → ${leaning.toFixed(2)}`);
+  assert.ok(leaning < 0.9, 'but the rest still turn up');
+  assert.deepEqual(cardTags('twistBlade'), ['bleed']);
+  assert.deepEqual(cardTags('slash'), []);
+  assert.ok(cardTags('pressOn').includes('followUp'));
 });
 
 test('picks: three techniques from those known, up to three cards to hone or to cut, none twice', () => {

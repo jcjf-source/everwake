@@ -37,7 +37,7 @@
  *  - **Staggered n** (enemies): its blows deal STAGGER_PENALTY less, for
  *    its next n turns.
  *  - **Burn n** (enemies): it takes n at the start of its turn, then the
- *    burn halves (rounded down): a hard start that dies away.
+ *    burn loses a third (rounded up): a hard start that dies away.
  *  - **Asleep** (enemies; `lulled`): it does nothing on its next turn (or
  *    turns), whatever it showed, and its pattern waits for it. A sleeping
  *    enemy shows that it is asleep, and a counter it held is dropped. The
@@ -71,6 +71,15 @@
  * is carried out as shown. Each enemy brings its own `attack`,
  * `maxHealth` and `charge` (the Wake's bands and distance tiers raise
  * them: systems/bands.js); without them, its type's.
+ *
+ * **Payoffs scale.** A card's `ifBleeding` / `ifBurning` is more attack for
+ * each point of the enemy's Bleed / Burn, and `ifExposed` for each turn of
+ * Exposed it has left, so stacking a status pays.
+ *
+ * **Follow-up** (`followUp`): a card played after you have already struck
+ * this turn (`player.struck`, the cards and basic Strikes that struck)
+ * gets its follow-up too: more attack on its own strike, cards, energy or
+ * block.
  *
  * **Cards** (data/battleCards.js) cost energy. A honed card (`honed`, the
  * ids honed this expedition) plays as its better form. An Exhaust card
@@ -299,7 +308,7 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
   }
   const p = {
     health: player.health, maxHealth: player.maxHealth, attack: player.attack, defense: player.defense,
-    block: 0, dodge: 0, bleed: 0, energy: 0, twinUsed: false, pack: { ...(player.pack ?? {}) },
+    block: 0, dodge: 0, bleed: 0, energy: 0, twinUsed: false, struck: 0, pack: { ...(player.pack ?? {}) },
     might: 0, focus: 0, ward: 0, next: noNext(),
   };
   // Each enemy after the first starts a step further along its pattern, so a pack doesn't all strike on the same turns.
@@ -411,20 +420,24 @@ function buildBattle(state) {
   /** What blows on `e` gain while it shows itself off balance (a wait with `open`). */
   const openOf = (e) => (e.intent?.kind === 'wait' ? e.intent.open ?? 0 : 0);
 
-  /** A card's strike as `blowsOn` takes it: a card that strikes with your block adds the block you have now. */
+  /** Is a card's Follow-up in force now: have you already struck this turn? */
+  const followsUp = (c) => !!c.followUp && player.struck > 0;
+
+  /** A card's strike as `blowsOn` takes it: a card that strikes with your block adds the block you have now, and a Follow-up its bonus. */
   const specOf = (c) => ({
-    bonus: c.attack.bonus + (c.attack.block ? player.block : 0), hits: c.attack.hits, pierce: !!c.pierce, spell: !!c.attack.spell, sunder: !!c.sunder,
+    bonus: c.attack.bonus + (c.attack.block ? player.block : 0) + (followsUp(c) ? c.followUp.bonus ?? 0 : 0), hits: c.attack.hits, pierce: !!c.pierce, spell: !!c.attack.spell, sunder: !!c.sunder,
     ifBleeding: c.ifBleeding, ifExposed: c.ifExposed, ifBurning: c.ifBurning,
   });
 
   /**
    * What a strike from the player would do to `e`: `{ damage, blocked,
    * hits }` (`damage` gets through, `blocked` is soaked by its block).
-   * `spec`: `{ bonus, hits?, pierce?, ifBleeding? }`. Changes nothing.
+   * `spec`: `{ bonus, hits?, pierce?, ifBleeding? }` (`ifBleeding`, `ifExposed`,
+   * `ifBurning`: that much more for each stack of the status). Changes nothing.
    */
   function blowsOn(e, spec) {
     const def = ENEMY_TYPES[e.type];
-    const found = (spec.ifBleeding && e.bleed > 0 ? spec.ifBleeding : 0) + (spec.ifExposed && e.exposed > 0 ? spec.ifExposed : 0) + (spec.ifBurning && e.burn > 0 ? spec.ifBurning : 0);
+    const found = (spec.ifBleeding ?? 0) * e.bleed + (spec.ifExposed ?? 0) * e.exposed + (spec.ifBurning ?? 0) * e.burn;
     const open = openOf(e);
     const more = (e.exposed > 0 ? EXPOSED_BONUS + rules.exposePlus : 0) + open;
     // A spell: its own power and your Focus, and armor doesn't turn it. A strike: your attack and your Might.
@@ -620,7 +633,7 @@ function buildBattle(state) {
       }
       if (e.burn > 0) {
         events.push(...wound(e, e.burn, { type: 'battleBurn', id: e.id, enemy: e.type, damage: e.burn }));
-        e.burn = Math.floor(e.burn / 2);
+        e.burn -= Math.ceil(e.burn / 3);
         if (e.health <= 0) continue;
       }
       const asleep = e.lulled > 0;
@@ -701,6 +714,9 @@ function buildBattle(state) {
     const id = cardOf(ref);
     const c = defOf(ref);
     const events = [];
+    // Follow-up: judged before this card's own strike counts.
+    const chained = followsUp(c) ? c.followUp : null;
+    if (chained) events.push({ type: 'battleFollowUp', card: id });
     player.energy -= c.cost;
     // A charged instance spends a charge: on to a pile while it has some, else gone.
     let spent = null;
@@ -722,8 +738,9 @@ function buildBattle(state) {
       player.health += healed;
       events.push({ type: 'battleHeal', card: id, healed, health: player.health, maxHealth: player.maxHealth });
     }
-    if (c.block) {
-      const block = Math.max(1, c.block - rules.blockLess);
+    for (const more of [c.block, chained?.block]) {
+      if (!more) continue;
+      const block = Math.max(1, more - rules.blockLess);
       player.block = cap(player.block + block);
       events.push({ type: 'battleBlock', card: id, block, total: player.block });
     }
@@ -745,15 +762,17 @@ function buildBattle(state) {
       player.dodge = cap(player.dodge + c.dodge);
       events.push({ type: 'battleDodge', card: id, dodge: c.dodge });
     }
-    if (c.energy) {
-      player.energy = cap(player.energy + c.energy);
-      events.push({ type: 'battleEnergy', card: id, energy: c.energy });
+    for (const more of [c.energy, chained?.energy]) {
+      if (!more) continue;
+      player.energy = cap(player.energy + more);
+      events.push({ type: 'battleEnergy', card: id, energy: more });
     }
     if (c.attack) {
       // Twin Fang (`twinStrike`): the first card that strikes each turn strikes twice.
       const twice = rules.twinStrike && !player.twinUsed;
       if (rules.twinStrike) player.twinUsed = true;
       const spec = specOf(c);
+      player.struck = cap(player.struck + 1);
       const struck = [];
       for (let round = 0; round < (twice ? 2 : 1); round++) {
         const targets = c.attack.all ? living() : [enemyById(action.target)].filter(Boolean);
@@ -790,8 +809,9 @@ function buildBattle(state) {
       noise = Math.min(MAX_NOISE, noise + loud);
       events.push({ type: 'battleNoise', card: id, noise: loud, total: noise });
     }
-    if (c.draw) {
-      const came = drawCards(c.draw);
+    const toDraw = (c.draw ?? 0) + (chained?.draw ?? 0);
+    if (toDraw) {
+      const came = drawCards(toDraw);
       events.push({ type: 'battleDraw', card: id, drawn: came });
     }
     if (c.fleeAnywhere) events.push({ type: 'battleFled', card: id });
@@ -807,6 +827,7 @@ function buildBattle(state) {
       case 'strike': {
         player.energy -= BASIC_STRIKE.cost;
         const e = enemyById(action.target);
+        player.struck = cap(player.struck + 1);
         return [...strike(e, { bonus: BASIC_STRIKE.bonus }, null), ...counterOf(e)];
       }
       case 'use': {
@@ -830,6 +851,7 @@ function buildBattle(state) {
     if (!rules.keepBlock) player.block = 0;
     player.dodge = 0;
     player.twinUsed = false;
+    player.struck = 0;
     if (player.bleed > 0) {
       const damage = Math.min(player.health, player.bleed);
       player.health -= damage;
@@ -1124,6 +1146,8 @@ function restoreChecked(data, seedNumber) {
   if (!p.next || typeof p.next !== 'object' || Object.keys(p.next).sort().join() !== 'block,draw,energy' || !Object.values(p.next).every(smallCount)) return fail('what the player holds for next turn is impossible');
   if (!isCount(data.noise) || data.noise > MAX_NOISE) return fail('battle noise is impossible');
   if (typeof p.twinUsed !== 'boolean') return fail('player twinUsed must be true or false');
+  // A save from before Follow-up has no `struck`: nothing struck yet this turn.
+  if (p.struck !== undefined && !smallCount(p.struck)) return fail('player struck must be a small whole number');
   const packErr = bundleProblem(p.pack, (id) => itemDef(id)?.kind === 'consumable', 'battle pack');
   if (packErr) return fail(packErr);
 
@@ -1201,7 +1225,7 @@ function restoreChecked(data, seedNumber) {
     noise: data.noise,
     player: {
       health: p.health, maxHealth: p.maxHealth, attack: p.attack, defense: p.defense,
-      block: p.block, dodge: p.dodge, bleed: p.bleed, energy: p.energy, twinUsed: p.twinUsed, pack: { ...p.pack },
+      block: p.block, dodge: p.dodge, bleed: p.bleed, energy: p.energy, twinUsed: p.twinUsed, struck: p.struck ?? 0, pack: { ...p.pack },
       might: p.might, focus: p.focus, ward: p.ward, next: { ...p.next },
     },
     enemies: data.enemies.map((e) => ({

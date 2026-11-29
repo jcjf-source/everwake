@@ -72,3 +72,14 @@ test('what the scene shows round the fight, and each card\'s face', () => {
   }
   assert.deepEqual(['slash', 'herbalSurge', 'brace', 'sidestep', 'feint', 'smokeBomb'].map((id) => cardArt(battleCardDef(id))), ['attack', 'heal', 'block', 'dodge', 'trick', 'trick']);
 });
+
+test('a Follow-up card lights up once you have struck this turn', () => {
+  const b = createBattle({
+    seedNumber: 7, origin: hex(3, 3), enemies: [{ id: 1, type: 'boar', home: hex(5, 3) }], rules: { ...NO_RULES, halfHeal: [] },
+    player: { health: 24, maxHealth: 24, attack: 4, defense: 1, cards: { pressOn: 5 }, pack: {} },
+  });
+  assert.ok(battleHandButtons(b, null).every((c) => !c.ready), 'nothing struck yet');
+  assert.ok(b.act({ type: 'card', index: 0, target: 1 }).ok);
+  const hand = battleHandButtons(b, null);
+  assert.ok(hand.length > 0 && hand.every((c) => c.ready && c.label.includes('follow-up ready')));
+});
