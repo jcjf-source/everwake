@@ -9,6 +9,7 @@ This file records notable project changes. It begins as a documentation scaffold
 - **`?view=tilt`** draws the main map with a tilted camera: thick slab tiles with sides, standing trees, rocks and snow-capped peaks, and water as one surface below the land, shaded from shallows to deep water, with ripples and foam along the shores. Unknown ground is a low dark slab, so the fog still hides the terrain. Tapping accounts for height, and pans and pinch zooms follow the tilt. The Map dialog keeps the flat view.
 - **`?weather=storm`** adds a storm over the map on its own canvas: dark sky, drifting cloud shadows, mist, rain and lightning, at 30 frames a second, paused behind dialogs and still with reduced motion. With `?view=tilt` the land turns colder, trees and grass lean and the water is choppier. No effect on play.
 - Both can be combined (`?view=tilt&weather=storm`). Without them nothing changes.
+- **Moving water and trees** (`?view=tilt`): the water now ripples, glints and laps foam at the shores, and trees sway, each on its own beat (harder and gustier in a storm). Forests mix pines with round broadleaf trees; dense forest stays dark pines; trees cast soft shadows. The water's depth colours blend more smoothly. Water, trees and weather have their own canvases and redraw about 20 times a second (30 in a storm), so the map itself still only redraws when something changes. All of it holds still with reduced motion.
 - Tests: new `tests/tiltView.test.js` (11 tests) and `tests/weatherArt.test.js` (1 test).
 
 ### Clean-up: documentation for the new direction

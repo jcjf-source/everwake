@@ -44,6 +44,12 @@ html, body {
   display: block;
 }
 
+/* `?view=tilt` (prototype): water, ground and trees on their own canvases under the map's;
+   taps go to the map's canvas on top. */
+.tilt-layer {
+  pointer-events: none;
+}
+
 /* `?weather=storm` (prototype): drawn over the map; taps go through to it. */
 .weather-canvas {
   position: absolute;

@@ -146,7 +146,12 @@ async function boot() {
   const tilted = params.get('view') === 'tilt';
   const weather = params.get('weather') === 'storm' ? 'storm' : null;
   const tilt = tilted ? await import('./render/tiltView.js') : null;
-  const drawTiltGrid = tilted ? (await import('./render/tiltRenderer.js')).drawTiltGrid : null;
+  const tiltArt = tilted ? await import('./render/tiltRenderer.js') : null;
+  // Water, swaying trees and weather move unless the player prefers reduced motion.
+  const motion = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const tiltLayers = tilted ? tiltArt.createTiltLayers(canvas) : null;
+  /** What the moving layers redraw from between full frames (tiltRenderer.drawTiltAmbient). */
+  let tiltScene = null;
 
   // Debug only (G01): `?debug=walked` draws faint footprints on walked ground.
   const debugWalked = new URLSearchParams(window.location.search).getAll('debug').includes('walked');
@@ -315,7 +320,7 @@ async function boot() {
       if (travel.active) route = { path: travel.remaining, mode: 'travel' };
       else if (ui.preview) route = { path: ui.preview.path, mode: 'preview' };
       const options = contextOptions();
-      (tilted ? drawTiltGrid : drawGrid)(ctx, {
+      const frame = {
         width, height, view, cells, weather,
         has: world.has,
         tileAt: world.tileAt,
@@ -333,7 +338,9 @@ async function boot() {
         usable: options.filter((x) => x.kind === 'interact').map((x) => x.o.at),
         enemies: visibleEnemies(),
         walked: debugWalked ? memory.isWalked : null,
-      });
+      };
+      if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, performance.now() / 1000, motion);
+      else drawGrid(ctx, frame);
     },
     report,
   );
@@ -347,31 +354,40 @@ async function boot() {
     player.position,
   );
 
-  // `?weather=storm`: the storm has its own canvas over the map, so only it redraws each frame
-  // (at WEATHER_FPS), and only while nothing is in front of it. Reduced motion: one still frame.
+  // `?weather=storm`: the storm has its own canvas over the map. It, and the tilted view's water
+  // and trees, are redrawn on their own (20 frames a second when calm, 30 in a storm) while nothing
+  // is in front of them; the map itself still only redraws when something changes. Reduced motion:
+  // everything holds still.
+  let sky = null;
+  let fps = tiltArt?.AMBIENT_FPS ?? 30;
   if (weather) {
     const { drawStorm, WEATHER_FPS } = await import('./render/weatherArt.js');
+    fps = WEATHER_FPS;
     const weatherCanvas = document.createElement('canvas');
     weatherCanvas.className = 'weather-canvas';
     weatherCanvas.setAttribute('aria-hidden', 'true');
     canvas.after(weatherCanvas);
-    const motion = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const sky = attachCanvasSurface(
+    sky = attachCanvasSurface(
       weatherCanvas,
       (ctx, width, height) => drawStorm(ctx, width, height, performance.now() / 1000, { motion }),
       report,
     );
-    if (motion) {
-      let last = 0;
-      const tick = (now) => {
-        if (now - last >= 1000 / WEATHER_FPS && !document.querySelector('dialog[open]')) {
-          last = now;
-          sky.requestRepaint();
+  }
+  if (motion && (weather || tilted)) {
+    let last = 0;
+    const tick = (now) => {
+      if (now - last >= 1000 / fps && !document.querySelector('dialog[open]')) {
+        last = now;
+        try {
+          if (tiltArt?.tiltSceneMoves(tiltScene)) tiltArt.drawTiltAmbient(tiltLayers, tiltScene, now / 1000);
+        } catch (err) {
+          report(err, 'Render failed');
         }
-        requestAnimationFrame(tick);
-      };
+        sky?.requestRepaint();
+      }
       requestAnimationFrame(tick);
-    }
+    };
+    requestAnimationFrame(tick);
   }
 
   /** The world hex under a canvas point, or null if outside the map. */
