@@ -195,7 +195,7 @@ html, body {
 
 .world-canvas { cursor: grab; }
 
-/* Bottom centre: the Wake, contextual actions, then the feedback readout. */
+/* Bottom centre: the place in reach on its card, the other things to do here, the Wake, then the feedback readout. */
 .hud-bottom {
   position: absolute;
   left: 50%;
@@ -209,7 +209,82 @@ html, body {
   gap: 0.5rem;
   pointer-events: none;
 }
-/* Contextual actions: Search / Open / Read for places, Gather for nodes. */
+/* The place card: the site in reach, said in full, with its one main button. */
+.place-card {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  width: min(34rem, calc(100vw - 1.5rem));
+  padding: 0.75rem 0.9rem 0.75rem 1.1rem;
+  background: var(--panel);
+  border: 1px solid var(--gold-line);
+  border-left: 3px solid var(--poi, var(--gold));
+  border-radius: 8px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+.place-card[hidden] { display: none; }
+.place-card__text { flex: 1 1 auto; min-width: 0; }
+.place-card__kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-hi);
+}
+.place-card__title {
+  margin: 0.1rem 0 0.25rem;
+  font-family: var(--serif, Georgia, 'Times New Roman', serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--parchment);
+}
+.place-card__lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  color: var(--parchment);
+}
+.place-card__lines li[data-kind="hint"] { opacity: 0.72; font-style: italic; }
+/* Who holds it, in the colour of how the fight reads. */
+.place-card__lines li[data-kind="guard"] { font-weight: 600; }
+.place-card[data-threat="beneath"] li[data-kind="guard"] { color: rgb(170, 196, 160); }
+.place-card[data-threat="fair"] li[data-kind="guard"] { color: var(--gold-hi); }
+.place-card[data-threat="dangerous"] li[data-kind="guard"] { color: rgb(236, 158, 86); }
+.place-card[data-threat="beyond"] li[data-kind="guard"] { color: rgb(232, 104, 92); }
+.place-card[data-threat="dangerous"] { border-left-color: rgb(236, 158, 86); }
+.place-card[data-threat="beyond"] { border-left-color: rgb(232, 104, 92); }
+.place-card__action { flex: 0 0 auto; }
+.hud-button--main { min-height: 3.2rem; padding: 0 1.4rem; font-size: 1.05rem; }
+@media (max-width: 520px) {
+  /* Narrow screens: the card keeps to the left, clear of the view buttons down the right edge. */
+  .place-card { flex-direction: column; align-items: stretch; gap: 0.6rem; padding: 0.65rem 0.8rem; width: calc(100vw - var(--tap) - 3.4rem); align-self: flex-start; }
+  .place-card .hud-button--main { width: 100%; justify-content: center; }
+}
+
+/* Healing, beside the health it restores (top left). */
+.hud-heal { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.hud-heal[hidden] { display: none; }
+.hud-button--heal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.hud-button--heal::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--res, var(--gold));
+}
+/* Beside Wait: making camp, when it can be made. */
+.hud-clock__buttons, .hud-utility { display: inline-flex; align-items: center; gap: 0.35rem; }
+.hud-utility:empty { display: none; }
+
+/* The other things to do here: Gather for nodes, making camp, returning. */
 .hud-actions-row {
   display: flex;
   flex-wrap: wrap;
@@ -449,6 +524,11 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   .hud-status--health { padding-block: 0.15rem; }
   .hud-zoom { display: grid; grid-template-columns: repeat(2, var(--tap)); gap: 0.35rem; }
   .hud-button--action { min-height: var(--tap); }
+  /* The place card in one line: its name, who holds it, its button. */
+  .place-card { width: auto; max-width: calc(100vw - 2 * var(--tap) - 4rem); padding: 0.3rem 0.5rem 0.3rem 0.7rem; gap: 0.6rem; }
+  .place-card__kicker, .place-card__lines li:not([data-kind="guard"]) { display: none; }
+  .place-card__title { margin: 0; font-size: 1rem; }
+  .hud-button--heal { min-height: 2rem; }
 }
 @media (max-width: 420px) {
   .hud-status--health { min-width: 0; }

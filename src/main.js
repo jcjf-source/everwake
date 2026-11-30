@@ -951,6 +951,14 @@ async function boot() {
       inventory: document.getElementById('inventory-status'),
       health: document.getElementById('health-status'),
       actions: document.getElementById('context-actions'),
+      // What can be done here is shown in three places (ui/hud.js showActions).
+      heal: document.getElementById('heal-actions'),
+      utility: document.getElementById('utility-actions'),
+      place: document.getElementById('place-card'),
+      placeKicker: document.getElementById('place-kicker'),
+      placeTitle: document.getElementById('place-title'),
+      placeLines: document.getElementById('place-lines'),
+      placeAction: document.getElementById('place-action'),
     },
     {
       onToggleCoords(on) {

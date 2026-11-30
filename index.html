@@ -71,10 +71,14 @@
       <p id="player-status" class="hud-status"></p>
       <p id="health-status" class="hud-status hud-status--health" role="meter" aria-label="Health"
          aria-valuemin="0"></p>
+      <div id="heal-actions" class="hud-heal" role="group" aria-label="Heal" hidden></div>
       <div class="hud-clock">
         <p id="clock-status" class="hud-status hud-status--clock" aria-live="polite"></p>
-        <button type="button" id="wait-button" class="hud-button hud-button--small"
-                title="Wait: let one turn pass where you stand">Wait</button>
+        <span class="hud-clock__buttons">
+          <span id="utility-actions" class="hud-utility"></span>
+          <button type="button" id="wait-button" class="hud-button hud-button--small"
+                  title="Wait: let one turn pass where you stand">Wait</button>
+        </span>
       </div>
       <div class="hud-inventory">
         <p id="inventory-status" class="hud-status hud-status--inventory" aria-label="Carried items"></p>
@@ -84,6 +88,15 @@
     </section>
 
     <div class="hud-bottom">
+      <section id="place-card" class="place-card" aria-labelledby="place-title" hidden>
+        <div class="place-card__text">
+          <p id="place-kicker" class="place-card__kicker"></p>
+          <h2 id="place-title" class="place-card__title"></h2>
+          <ul id="place-lines" class="place-card__lines"></ul>
+        </div>
+        <div id="place-action" class="place-card__action"></div>
+      </section>
+      <div id="context-actions" class="hud-actions-row" role="group" aria-label="Actions here" hidden></div>
       <section id="wake-bar" class="wake-bar" aria-label="The Wake and the way home">
         <div class="wake-bar__row">
           <div id="wake-meter" class="wake-bar__meter" role="meter" aria-label="Wake" aria-valuemin="0" aria-valuemax="100">
@@ -94,7 +107,6 @@
         </div>
         <p id="weather-line" class="wake-bar__weather" hidden></p>
       </section>
-      <div id="context-actions" class="hud-actions-row" role="group" aria-label="Actions here" hidden></div>
       <p id="selection-readout" class="hud-readout" aria-live="polite"></p>
     </div>
 

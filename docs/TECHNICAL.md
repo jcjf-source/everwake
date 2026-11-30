@@ -814,6 +814,14 @@ The pass out of the land and the Stair-warden that holds it: the first piece of 
 - **Tools:** `tools/sim/battles.mjs` plays the warden against four decks (`stairWarden:bandN` for a later Wake band); `tools/sim/policy.mjs` keeps the expedition bots off the pass.
 - Tests: `tests/guardian.test.js` (15).
 
+### Where actions are shown (2026-11-30)
+`ui/contextActions.js` still gives one flat list of what can be done here, and `hud.showActions(buttons)` (`ui/hud.js`) still takes it whole; what changed is where each button is drawn. `data-index` is a button's place in that list wherever it is drawn, and all four containers send presses to the same `onAction(index)`.
+- **Place card** (`#place-card`): the first button with a `card` (`ui/poiText.js placeCard(o)`, added by `buttonFor` for `interact`): `{ kicker, title, lines: [{ kind: 'guard' | 'state' | 'hint', text }], threat }`. The card's `data-threat` colours the guard line and its edge; `data-poi` gives the edge the site's colour otherwise.
+- **Heal row** (`#heal-actions`, in the status panel under the health bar): the `use` buttons, small, with their `short` text (`ui/combatText.js combatButton`).
+- **Beside Wait** (`#utility-actions`): `camp`, small, with its `short` text.
+- **The row** (`#context-actions`, now above the Wake bar): the rest.
+- Styles: `css/main.css` (`.place-card`, `.hud-heal`, `.hud-utility`). The browser checks find action buttons by `button[data-index]`, not by container.
+
 ### Site guards and threat (2026-11-30)
 - **Guard tables** (`data/guards.js`): `SITE_GUARDS[kind]` gives the share of sites of that kind that are held, by tier, and who can hold them (`[weight, { type }]`). `GUARD` is what holding adds (`health` 1.75×, `attack` +4). `GUARD_FROM` (5): no guard nearer the sanctuary.
 - **Placement** (`world/enemyPlacement.js`): for each site with a table, a seeded roll against its tier's share, a type from its tier's list, and the first free hex beside it. The spawn carries `site: { q, r }`. A guard may stand nearer the sanctuary than a roaming beast (`CLEARANCE` 10), because it notices nothing. The husk's old `guards` field is gone. `ENEMY_LAYOUT_VERSION` 4.

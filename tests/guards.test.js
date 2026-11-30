@@ -21,6 +21,7 @@ import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import * as enemyText from '../src/ui/enemyText.js';
 import * as poiText from '../src/ui/poiText.js';
 import { describeEvent } from '../src/ui/clockText.js';
+import { contextOptions, buttonFor } from '../src/ui/contextActions.js';
 import { winBattle, fleeBattle } from './helpers/battle.js';
 
 const R = 40;
@@ -226,4 +227,45 @@ test('threat in a game: read from the player as they are, and it changes as they
   const roamer = game.enemies.list.find((e) => !e.site);
   assert.ok(enemyText.describeEnemy(roamer, 'idle', threatOf(game, roamer)).endsWith(enemyText.THREAT_TEXT[threatOf(game, roamer)]));
   assert.ok(!/undefined/.test(enemyText.describeEnemy(roamer, 'idle')), 'and left out when not given');
+});
+
+// ---------------------------------------------------------------- the place card
+
+test('the place card: a held site says what it is, who holds it and how that reads, with one main button', () => {
+  const { game, guard, site } = atHeldSite((e) => !e.elite);
+  const o = interactOptions(game).find((x) => hexEquals(x.at, site));
+  const card = poiText.placeCard(o);
+  const name = ENEMY_TYPES[guard.type].name;
+  assert.equal(card.title, site.name);
+  assert.match(card.kicker, new RegExp(`^${o.def.name} · (here|to the [a-z-]+)$`));
+  assert.equal(card.threat, o.guard.threat);
+  assert.deepEqual(card.lines[0], { kind: 'guard', text: `Held by ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} (${enemyText.THREAT_TEXT[o.guard.threat]})` });
+  assert.ok(!card.lines.some((l) => l.kind === 'state'), 'what is left of the site waits until it is yours');
+  assert.ok(card.lines.every((l) => l.text && !/undefined/.test(l.text)));
+  // The HUD's buttons: the place carries its card, and healing and camping say their short forms.
+  game.player.health = 5;
+  const buttons = contextOptions(game).map(buttonFor);
+  const place = buttons.find((b) => b.kind === 'interact');
+  assert.deepEqual(place.card, poiText.placeCard(interactOptions(game).find((x) => hexEquals(x.at, site))));
+  assert.match(place.text, /^Fight /);
+  const heals = buttons.filter((b) => b.kind === 'use');
+  assert.ok(heals.length >= 1 && heals.every((b) => b.short && !/^(Use|Eat|Drink) /.test(b.short) && /^\+\d+$/.test(b.where)), 'heal buttons have a short form: "Rations +4"');
+  assert.equal(buttons.find((b) => b.kind === 'camp')?.short, 'Camp');
+});
+
+test('the place card: a free site says what is left of it and its hint, and reads no threat', () => {
+  const game = createGame(world);
+  const free = world.pois.find((p) => SITE_GUARDS[p.type] && siteGuards(game, p).length === 0
+    && hexNeighbors(p).some((h) => world.isWalkable(h) && !game.enemies.at(h) && !world.poiAt(h)));
+  const stand = hexNeighbors(free).find((h) => world.isWalkable(h) && !game.enemies.at(h) && !world.poiAt(h));
+  game.player.position = { ...stand };
+  game.memory.observe(stand, 4);
+  const o = interactOptions(game).find((x) => hexEquals(x.at, free));
+  const card = poiText.placeCard(o);
+  assert.equal(card.threat, null);
+  assert.equal(card.title, free.name);
+  assert.equal(card.lines[0].kind, 'state');
+  assert.match(card.lines[0].text, /^(Not yet |\d+ )/);
+  assert.ok(card.lines.length <= 2 && card.lines.slice(1).every((l) => l.kind === 'hint'));
+  assert.equal(poiText.placeCard({ ...o, direction: null }).kicker, `${o.def.name} · here`);
 });
