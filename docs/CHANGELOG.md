@@ -5,6 +5,13 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Nicer water
+- **One body of water:** all the water in view is one surface, not a floor of hex tiles. Every point of it takes its depth colour and its distance from the shore from where it is in the world, so the depth, the pale shallows, the foam and the shimmer all run on across hex edges with nothing to show where one hex meets the next. (The hexes stay underneath, a hair lower, for the water's sides where it meets fog or the map's edge.)
+- **The low sun glitters on it:** two wave trains cross under fine ripples, with a clearer reflection and a few sparkles that come and go. Fewer in a storm.
+- **Light plays on the shallows:** a faint, warped caustic shimmer near shore.
+- **Foam laps** in and out along known shores, broken up, with a wet sheen at the water's edge.
+- Storms still darken it and whip up caps. With reduced motion it all holds still.
+
 ### Every card has its own picture
 Each of the 106 battle cards now shows a small drawn scene in place of the glyph its kind shared (slash marks for every attack, a shield for every block…): a sword at the end of its swing for Slash, a shield set square with a blow breaking on it for Brace, the wanderer stepping aside as a blow passes through where they stood for Sidestep, a moon and sleep for The First Verse, a flask of fire for Fire Flask. They are drawn flat and faceted like the figures, lit from the upper left, on the colour of the card's kind, and show wherever a card is: the hand, picks, the Pack.
 - A long one-word name ("Thunderstone") no longer widens a card: it hyphenates.
