@@ -17,7 +17,9 @@ let WORLD_RADIUS = 0;
 const MAP_MAX_HEX = 16;
 
 async function boot() {
-  WORLD_RADIUS = (await import('./data/expeditionTuning.js')).WORLD.radius;
+  const tuning = await import('./data/expeditionTuning.js');
+  WORLD_RADIUS = tuning.WORLD.radius;
+  const WAKESTORM_WARN = tuning.WAKESTORM.warn;
   const [
     { attachCanvasSurface },
     camera,
@@ -96,6 +98,8 @@ async function boot() {
     wispArt,
     { isPassOpen },
     briefText,
+    { createAmbience, thunderDelayMs },
+    { quake, quakeFor },
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -174,6 +178,8 @@ async function boot() {
     import('./render/wispArt.js'),
     import('./systems/relics.js'),
     import('./ui/briefText.js'),
+    import('./audio/ambience.js'),
+    import('./ui/quake.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
@@ -196,6 +202,8 @@ async function boot() {
   const tiltArt = tilted ? await import('./render/tiltRenderer.js') : null;
   // Water, swaying trees and weather move unless the player prefers reduced motion.
   const motion = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // The weather's sound and the Wakestorm's (src/audio/ambience.js), made with the music below.
+  let ambience = null;
   // The tilted view's terrain is drawn with WebGL (render/glTerrain.js) where there is WebGL;
   // without it, or with `?view=tilt`, on 2D canvases as before. The overlays are the same either way.
   let gl = null;
@@ -385,11 +393,24 @@ async function boot() {
   // handled on the next refresh.
   let pendingEnd = null;
 
+  /** The Wakestorm felt (systems/wakestorm.js): its sounds (audio/ambience.js) and the ground shaking (ui/quake.js). */
+  function feelWakestorm(events) {
+    for (const e of events) {
+      const kind = quakeFor(e);
+      if (!kind || !ambience) continue;
+      quake(document.getElementById('app'), kind, { motion, vibrate: (p) => navigator.vibrate?.(p) });
+      if (e.type === 'wakestormWarned') ambience.inhale();
+      else if (e.type === 'wakestormNear') ambience.near(e.left);
+      else ambience.exhale(!!e.shelter);
+    }
+  }
+
   /** Perform one action through the turn pipeline. */
   function act(action) {
     const result = turns.perform(game, action);
     lastEvents = result.ok ? result.events : [];
     if (lastEvents.some((e) => e.type === 'wakeBand')) bandCrossed = true;
+    feelWakestorm(lastEvents);
     if (result.ok && result.ended) pendingEnd = result.ended;
     return result;
   }
@@ -715,7 +736,7 @@ async function boot() {
     storage: musicStorage,
     prefersReducedMotion: !motion,
     seed: () => (world?.seedNumber ?? 0) >>> 0, // each world has its own melodies
-    onChange: (on) => showMusicButton(on),
+    onChange: (on) => { showMusicButton(on); ambience?.refresh(); },
     // Recorded music (src/audio/assets/): two calm tracks that take turns, and one for a Wake past half.
     tracks: {
       calm: ['Abandoned Camps', 'The Unresolved Fifth'].map(trackUrl),
@@ -732,6 +753,29 @@ async function boot() {
   showMusicButton(music.on);
   // Battle sounds (src/audio/sfx.js): one for each kind of thing a card or an enemy does, on the same switch.
   const sfx = createSfx({ isOn: () => music.on, level: () => music.volume ** 2 });
+  // Rain, wind and thunder, and the Wakestorm's drone and breath: on the same switch and volume.
+  ambience = createAmbience({ isOn: () => music.on, level: () => music.volume ** 2 });
+  /** Tell the ambience what is out now (called with the music's mood, on every refresh). */
+  function showAmbience() {
+    if (!ambience) return;
+    const w = game.expedition.status === 'active' ? game.expedition.wakestorm : null;
+    ambience.set({
+      weather: weatherNow(),
+      storm: w && !w.struck ? { left: w.left, warn: WAKESTORM_WARN } : null,
+      duck: !!game.battle,
+    });
+  }
+  // Thunder follows the lightning drawn in a storm (render/weatherArt.js lightningAt: the same clock),
+  // a little after the flash, by how far off it fell. It sounds with reduced motion too, when nothing flashes.
+  let thunderPeriod = null;
+  setInterval(() => {
+    if (weatherNow() !== 'storm') return;
+    const strike = weatherArt.lightningAt(performance.now() / 1000);
+    if (!strike || strike.period === thunderPeriod) return;
+    thunderPeriod = strike.period;
+    const distance = (hashInts(strike.period >>> 0, 41, 7) >>> 0) / 0x100000000;
+    ambience.thunder(distance, thunderDelayMs(distance));
+  }, 120);
   // The volume slider under the music button: music and sounds together, remembered.
   const volumeSlider = document.getElementById('volume');
   if (volumeSlider) {
@@ -742,7 +786,7 @@ async function boot() {
       volumeSlider.title = `Volume: ${pct}%`;
     };
     showVolume();
-    volumeSlider.addEventListener('input', () => { music.setVolume(Number(volumeSlider.value) / 100); showVolume(); });
+    volumeSlider.addEventListener('input', () => { music.setVolume(Number(volumeSlider.value) / 100); showVolume(); ambience.refresh(); });
   }
   musicButton?.addEventListener('click', () => music.toggle());
   // Browsers let sound start only from a gesture that counts as one: a click, a released touch or a
@@ -751,6 +795,7 @@ async function boot() {
     if (e.type === 'keydown' && (e.key === 'Escape' || e.repeat)) return;
     for (const type of ['click', 'pointerup', 'keydown']) window.removeEventListener(type, unlockMusic, true);
     music.unlock();
+    ambience.unlock();
   };
   for (const type of ['click', 'pointerup', 'keydown']) window.addEventListener(type, unlockMusic, true);
   function showMusicMood() {
@@ -763,6 +808,7 @@ async function boot() {
     }));
     // Past half the Wake bar (Restless and on), "The Wrong Victory" takes over from the calm tracks.
     music.setTense(x.status === 'active' && bandIndexOf(game) >= 2);
+    showAmbience();
   }
 
   function refresh() {

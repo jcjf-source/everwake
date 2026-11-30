@@ -5,6 +5,13 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### The weather and the Wakestorm can be heard, and felt
+- **Rain you can hear:** a drizzle is a light patter of single drops; rain fills in to a steady wash; a storm is heavy rain under gusting wind. Fog has only a low stir of air. The sound fades from one to the next as the weather changes, and is quiet at the sanctuary.
+- **Thunder** follows each lightning flash in a storm: a crack and a long roll when it falls close, a low rumble a few seconds later when it is far off.
+- **The Wakestorm:** when the sky reddens the land draws a long breath and the ground trembles; a low drone and a heaving breath grow through the warning; at 3 and 1 turns left a heartbeat and a jolt; when it strikes, a huge exhale and the whole screen shakes (less under shelter). Phones that can vibrate buzz on a strike in the open.
+- All of it is synthesised (no audio files), on the same switch and volume as the music, and quieter during a battle. With reduced motion set nothing shakes or vibrates; the sound is unchanged.
+- Tests: `tests/ambience.test.js`.
+
 ### Fewer travel events
 - **Travel events come about a fifth less often:** each check is now 12% plus 1% per 5 Wake (was 15% plus 1% per 4), so 12% in the Quiet, 22% at Wake 50 and 32% at Wake 100 (was 15%, 27% and 40%). Checks still come every 6 move-cost of new ground and every 12 on walked ground.
 - **Measured** (`npm run sim`, cautious bots, 12 seeds × 4 expeditions): walks are stopped about 9 times per 100 steps, down from 11. Travel events fell from 3.5 to 2.8 per 100 steps; sighting a new site (3 per 100) is now the commonest stop.
