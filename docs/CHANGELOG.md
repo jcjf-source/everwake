@@ -5,6 +5,13 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Water that never reads as a pattern
+The sun's glitter lay evenly over all the water, like a texture. Now:
+- **Wind patches (cat's paws):** broad patches where the wind is roughening the water drift downwind across it, with glassy stretches between. The fine ripples and the sparkles gather in the rough patches and fade on the glassy ones.
+- **Waves in groups:** six wave trains, spread about the wind's way, each rising in some places and dying away in others as its groups move on; their crests are warped at two scales so none runs straight for long.
+- **No grid:** each layer of noise is turned before the next, so the square grid value noise is built on never lines up and shows.
+- The storm, reduced motion and the shore are as before.
+
 ### The water, deeper
 - **Colour from depth:** each point of the water knows how deep it is (shoaling smoothly to known land) and takes its colour from light absorbed with depth, red first: green-blue in the shallows, dark blue in the deep. Kept dim, so the glints have room under the tone mapping.
 - **Waves that stay on the ground:** four wave trains cross at no simple ratio, their phases warped by noise so no pattern repeats, with fine ripples on top. They are built in the world and turned to the view, so they no longer swing round with the screen when the map is turned. Near a shore a train runs in towards it, and the water calms right at the edge.

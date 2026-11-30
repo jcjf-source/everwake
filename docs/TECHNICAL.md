@@ -837,6 +837,9 @@ The pass out of the land and the Stair-warden that holds it: the first piece of 
 - The generator and rarity in the UI came next: see the section above.
 - Tests: `tests/gear.test.js` (12).
 
+### Water that never reads as a pattern (2026-11-30)
+- Water shader (render/glTerrain.js): `fbmR` (3 octaves of `vn`, each turned by `ROT` = a 37° rotation, so the value-noise lattice never lines up); `gust(p, t)`, broad wind patches drifting downwind (0 glassy … 1 rough), computed once per pixel as `wRough` and scaling the fine ripples (0.08 … 0.48) and the sparkles (25% … 100%); `waves()` now six trains at angles about the wind's way (from the west), each with a group amplitude (`vn` at 0.16 a unit, moving with the train) and a phase warped at two scales (`fbmR` at 0.3, `vn` at 1.1).
+
 ### The water, deeper (2026-11-30)
 - `extend()` (render/glKit.js) gains `fRoughness` (after `roughnessmap_fragment`: set `roughnessFactor`) and `fLight` (after `lights_fragment_end`: add to `reflectedLight`). `glint: [scale, cap]` is now a soft ceiling (`x / (1 + x / cap)`), not `min`. `tests/glKit.test.js` checks every hook lands after its r150 chunk, in order.
 - `waterSurfaceArrays` now gives `aDepth` (scene units: the average of its hexes' `LEVEL_DEPTH`, at most `0.12 + 1.1 × aShoreD`) and `aShoreDir` (vec2: unit vector to the nearest known land, across the edge facing the point; 0 with none within two rings), instead of vertex colour and `aLevel`. Water hexes no longer carry a colour.
