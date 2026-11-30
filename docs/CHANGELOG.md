@@ -5,6 +5,9 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### The Bandolier says what it does
+- Its description read "the battle pouch holds another card", which could be taken for a sixth card in hand. It now reads: "Carry one more charged card (the found and crafted ones) on an expedition. Your hand in a fight stays at 5." What it does is unchanged.
+
 ### A mastered technique keeps its hone
 Honing was lost with every expedition, mastered or not, and nothing said so until it was gone. Now a hone can be made to last, and the end of an expedition says what went with it.
 - **Hone a technique you have mastered and it is honed for good.** It starts honed in your deck on every expedition from then on, through a return and through a defeat.
