@@ -5,6 +5,19 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Mastery: what beating a guard leaves you with
+Beating a site's guard now gives something you keep for good, so coming back stronger is real.
+- **Master a technique.** After you beat a guard and take (or leave) the fight's technique, a second pick comes up: **master one technique in your deck**, or none. Up to three are offered, the one you have just taken among them.
+- **A mastered technique starts in your deck on every expedition from then on**, through a return and through a defeat. A new wanderer sets out with ten cards from their gear; each mastery is one more that is yours from the first turn.
+- **It is for good.** There is no unlearning one yet, so the pick says so, and "none" is always there.
+- **Eight at most** (`MASTERY.most`), so the deck you set out with stays one you chose. Each technique can be mastered once. After the eighth, guards give their fight's technique pick and their site, as before.
+- **Only guards give it.** Not a roaming beast, an elite that roams, a scene's fight or the Stair-warden. Fleeing or falling gives nothing.
+- **You need something to master.** The pick draws from the techniques in this expedition's deck, so a guard beaten before you have taken any technique offers only the one from its own fight; take none there and there is nothing to master.
+- **Told where you look:** a guard's readout says "Beat it and you can master a technique for good", and the Pack's deck list marks a mastered card ("mastered: it starts in your deck on every expedition").
+- **Fights read easier as you master more:** the threat word counts the techniques in your deck.
+- Saves keep working (no save-format change): a save from before has mastered nothing.
+- **Not measured, not played:** no lab run was made with decks that start with mastered techniques, so how much eight masteries change the early game is not known. The eight is a first guess.
+
 ### Guards that hold their ground, and how a fight reads
 The first step towards feeling weak at the start and stronger with each expedition: things you can see and can't yet beat, that wait for you.
 - **Guards.** About half the sites in the world are now **held** by an enemy standing beside them: 99 of 201 in the default world (6 in the Inner Wilds, 24 in the Mid Wilds, 69 in the Deep Frontier). Ruins, caves, camps, shrines and chests can all be held; before, only ruins had guards. Waystones, anomalies and the pass are as they were.

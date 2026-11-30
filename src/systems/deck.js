@@ -11,9 +11,10 @@
  *    `{ cardId: n }` (a cut technique is simply taken out of `techniques`).
  * The deck itself is derived: the gear's cards, less the cut, plus the
  * techniques (systems/battle.js runCardsFor), so changing gear in the
- * field changes the deck with it. A new expedition starts with an empty
- * `deck` (entities/player.js): the run deck never outlasts the expedition,
- * whether it ends in a return or a defeat.
+ * field changes the deck with it. The run deck never outlasts the
+ * expedition, whether it ends in a return or a defeat: a new one starts
+ * with only the techniques **mastered** (below) in it.
+ * (systems/expedition.js beginExpedition).
  *
  * **How it grows.** Three picks (systems/rewards.js draws them through
  * these; a choice is `{ technique: id }`, `{ hone: id }` or `{ cut: id }`):
@@ -27,32 +28,57 @@
  *    three times as often, so a run finds its shape;
  *  - `hone`: one of up to three cards in the deck to hone;
  *  - `cut`: one of up to three cards in the deck to cut (never below
- *    MIN_DECK cards).
+ *    MIN_DECK cards);
+ *  - `master`: one of up to three techniques in the deck to master, after
+ *    beating a site's guard (systems/sites.js offers it after the fight's
+ *    technique pick). Not a pick an event can name.
  *
  * **What is permanent.** `game.progress.techniques`: the techniques that
  * can turn up, in the order learned. A new game knows TECHNIQUES_START
  * (data/battleCards.js); a `teach` effect (systems/sites.js) adds one, of
  * a tier the place's distance allows. Kept through defeat, like blueprints.
+ * `game.progress.mastered`: the techniques mastered, in the order mastered,
+ * MASTERY.most at most, each once. Every expedition's run deck starts with
+ * one copy of each (`startingDeck`). This is what a guard beaten leaves you
+ * with for good: the deck you set out with grows, expedition by expedition.
  *
  * Simulation only (no DOM).
  */
 import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES, battleCardDef, canHone, isTechnique, GEAR_CARD_IDS, rarityWeight, cardTags } from '../data/battleCards.js';
 import { runCardsFor } from './battle.js';
+import { MASTERY } from '../data/expeditionTuning.js';
 
 /** A deck is never cut below this many cards. */
 export const MIN_DECK = 6;
 /** The most techniques one expedition can hold (a save check; far more than fights allow). */
 export const MAX_TECHNIQUES = 60;
 /** The picks this module draws (data/rewards.js DECK_POOL_IDS names the same three). */
-export const DECK_POOLS = Object.freeze(['technique', 'hone', 'cut']);
+export const DECK_POOLS = Object.freeze(['technique', 'hone', 'cut', 'master']);
 /** Choices a deck pick offers before relics add to it. */
 const PICK = 3;
 /** How far a pick leans towards the deck's build: a technique's weight is × (LEAN_BASE + shared) / LEAN_BASE, `shared` at most LEAN_MOST. */
 export const LEAN_BASE = 2;
 export const LEAN_MOST = 4;
 
-/** A new expedition's run deck. */
+/** A run deck with nothing in it. */
 export const emptyDeck = () => ({ techniques: [], honed: [], cut: {} });
+
+/** The techniques mastered, in the order mastered (a copy). */
+export const masteredTechniques = (game) => [...(game.progress?.mastered ?? [])];
+
+/** A new expedition's run deck: one copy of each technique mastered. */
+export const startingDeck = (game) => ({ techniques: masteredTechniques(game), honed: [], cut: {} });
+
+/** Is technique `id` mastered? */
+export const isMastered = (game, id) => (game.progress?.mastered ?? []).includes(id);
+
+/** How many more techniques can be mastered. */
+export const masteryLeft = (game) => Math.max(0, MASTERY.most - (game.progress?.mastered ?? []).length);
+
+/** The techniques in the run deck that could be mastered now: each once, none already mastered, none once MASTERY.most are. */
+export const masterable = (game) => (masteryLeft(game) > 0
+  ? [...new Set(game.player.deck?.techniques ?? [])].filter((id) => !isMastered(game, id))
+  : []);
 
 const deckOf = (game) => {
   const d = game.player.deck;
@@ -73,12 +99,13 @@ export const isHoned = (game, id) => (game.player.deck?.honed ?? []).includes(id
 
 /**
  * The deck for display, gear cards first, then techniques, each in data
- * order: `[{ id, count, honed, kind: 'gear' | 'technique' }]`.
+ * order: `[{ id, count, honed, kind: 'gear' | 'technique', mastered }]`
+ * (`mastered`: it starts in the deck on every expedition).
  */
 export function deckList(game) {
   const cards = deckCards(game);
   const order = [...GEAR_CARD_IDS, ...TECHNIQUE_IDS].filter((id) => cards[id] > 0);
-  return order.map((id) => ({ id, count: cards[id], honed: isHoned(game, id), kind: isTechnique(id) ? 'technique' : 'gear' }));
+  return order.map((id) => ({ id, count: cards[id], honed: isHoned(game, id), kind: isTechnique(id) ? 'technique' : 'gear', mastered: isMastered(game, id) }));
 }
 
 // ---------------------------------------------------------------- what is known
@@ -190,7 +217,7 @@ function sampleByRarity(ids, n, hash, tierIndex, builds = null) {
  * data/elites.js): the last technique offered is of that rarity or rarer,
  * one not yet known if the ground can teach one (learnableTechniques: a
  * tier further than a plain fight shows), else one already known.
- * @returns {Array<{ technique: string } | { hone: string } | { cut: string }>}
+ * @returns {Array<{ technique: string } | { hone: string } | { cut: string } | { master: string }>}
  */
 export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRarity = null } = {}) {
   const n = PICK + extra;
@@ -212,11 +239,12 @@ export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRa
     }
     case 'hone': return sample(data(honeable(game)), n, hash).map((id) => ({ hone: id }));
     case 'cut': return sample(data(cuttable(game)), n, hash).map((id) => ({ cut: id }));
+    case 'master': return sample(data(masterable(game)), n, hash).map((id) => ({ master: id }));
     default: throw new RangeError(`no deck pick ${pool}`);
   }
 }
 
-/** Which kind of deck choice `c` is (`technique`, `hone`, `cut`), or null. */
+/** Which kind of deck choice `c` is (`technique`, `hone`, `cut`, `master`), or null. */
 export function deckChoiceKind(c) {
   if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).length !== 1) return null;
   return DECK_POOLS.find((k) => k in c) ?? null;
@@ -224,7 +252,7 @@ export function deckChoiceKind(c) {
 
 /**
  * Take deck choice `c` (checked by the caller as a current choice): what
- * it did, `{ kind: 'technique' | 'hone' | 'cut', card }`.
+ * it did, `{ kind: 'technique' | 'hone' | 'cut' | 'master', card }`.
  */
 export function takeDeckChoice(game, c) {
   const d = deckOf(game);
@@ -240,6 +268,8 @@ export function takeDeckChoice(game, c) {
     }
   }
   else if (kind === 'hone') { if (!d.honed.includes(id)) d.honed.push(id); }
+  // Mastered: it is in this deck already, and in every deck from now on.
+  else if (kind === 'master') { if (game.progress && !isMastered(game, id)) game.progress.mastered = [...(game.progress.mastered ?? []), id]; }
   else if (kind === 'cut') {
     const at = d.techniques.indexOf(id);
     if (at >= 0) d.techniques.splice(at, 1);
@@ -256,6 +286,7 @@ export function deckChoiceProblem(c, game) {
   if (kind === 'technique') return isTechnique(id) ? null : 'a pick offers an unknown technique';
   const cards = deckCards(game);
   if (!(cards[id] > 0)) return 'a pick names a card that is not in the deck';
+  if (kind === 'master') return isTechnique(id) && !isMastered(game, id) && masteryLeft(game) > 0 ? null : 'a pick offers a technique that can’t be mastered';
   if (kind === 'hone' && (!canHone(id) || isHoned(game, id))) return 'a pick offers a card that can’t be honed';
   return null;
 }
@@ -283,6 +314,17 @@ export function techniquesProblem(list) {
   if (!Array.isArray(list)) return 'known techniques must be a list';
   if (list.some((id) => !isTechnique(id)) || new Set(list).size !== list.length) return 'known techniques must be techniques, each once';
   if (TECHNIQUES_START.some((id) => !list.includes(id))) return 'the starting techniques must be known';
+  return null;
+}
+
+/**
+ * Problem with a saved list of mastered techniques, or null: techniques that are known (`known`), each once,
+ * MASTERY.most at most. A save from before mastery has none.
+ */
+export function masteredProblem(list, known) {
+  if (list === undefined) return null;
+  if (!Array.isArray(list) || list.length > MASTERY.most) return `mastered techniques must be a list of at most ${MASTERY.most}`;
+  if (list.some((id) => !isTechnique(id) || !known.includes(id)) || new Set(list).size !== list.length) return 'mastered techniques must be known techniques, each once';
   return null;
 }
 

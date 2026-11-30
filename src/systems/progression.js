@@ -56,7 +56,7 @@ export const INSIGHT = Object.freeze({
 });
 
 export function createProgress() {
-  return { insight: 0, upgrades: {}, history: [], blueprints: startingBlueprints(), techniques: [...TECHNIQUES_START], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {} };
+  return { insight: 0, upgrades: {}, history: [], blueprints: startingBlueprints(), techniques: [...TECHNIQUES_START], mastered: [], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {} };
 }
 
 /**

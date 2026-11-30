@@ -62,6 +62,7 @@ import { discoverIn, sightIn } from './pois.js';
 import { insightFor } from './progression.js';
 import { tierIndexOf, tierDef } from '../world/tiers.js';
 import { clearPouch } from './pouch.js';
+import { startingDeck } from './deck.js';
 import { clearRelics } from './relics.js';
 import { leaveRemains } from './leads.js';
 import { turnLand } from './landShift.js';
@@ -268,7 +269,8 @@ export function beginExpedition(game, { from = null } = {}) {
   const relics = game.player.relics ?? [];
   // W10: a slotted Iron Seed (`maxHealth`) adds to maximum health (relics carry over on a return).
   const relicHealth = (relics ?? []).filter((r) => r.slotted).reduce((n, r) => n + (relicDef(r.id)?.rules.maxHealth ?? 0), 0);
-  game.player = createPlayer(from ?? game.world.sanctuary, { maxHealth: maxHealthOf(game) + relicHealth, inventory, pouch, relics });
+  // The run deck starts with the techniques mastered (systems/deck.js): what beating guards has left for good.
+  game.player = createPlayer(from ?? game.world.sanctuary, { maxHealth: maxHealthOf(game) + relicHealth, inventory, pouch, relics, deck: startingDeck(game) });
   game.enemies.reset();
   game.battle = null;
   const newly = game.memory.observe(game.player.position, sightRadiusOf(game)).newly;

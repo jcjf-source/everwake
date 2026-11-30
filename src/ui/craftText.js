@@ -30,6 +30,7 @@ export function describeMaterials(bundle) {
 export function describeCraftEvent(e) {
   switch (e.type) {
     case 'blueprintLearned': return `You learn to make ${cardPlural(e.blueprint)}`;
+    case 'techniqueMastered': return `You master ${battleCardDef(e.technique)?.name ?? e.technique}: it starts in your deck on every expedition from now on`;
     case 'techniqueLearned': return `You learn ${battleCardDef(e.technique)?.name ?? e.technique}: it can turn up after your fights from now on`;
     case 'crafted': return `You craft ${withArticle(battleCardDef(e.card).name)} (${uses(e.charges)}) from ${describeMaterials(e.cost)} · it is in your pouch`;
     default: return null;

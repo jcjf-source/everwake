@@ -1,0 +1,229 @@
+/**
+ * Mastery: what beating a site's guard leaves you with for good. One
+ * technique from the run deck is mastered, and mastered techniques start
+ * in the deck on every expedition after.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { hexDistance, hexNeighbors } from '../src/world/hex.js';
+import { createWorld } from '../src/world/world.js';
+import { MASTERY } from '../src/data/expeditionTuning.js';
+import { TECHNIQUE_IDS } from '../src/data/battleCards.js';
+import { createGame, createTurnSystem, setOut } from '../src/core/game.js';
+import { createCombatReactions } from '../src/systems/battleFlow.js';
+import { scenePick } from '../src/systems/sites.js';
+import {
+  masteredTechniques, masterable, masteryLeft, isMastered, startingDeck, deckList, deckCards, drawDeckPick, masteredProblem, knownTechniques,
+} from '../src/systems/deck.js';
+import { threatScore } from '../src/systems/threat.js';
+import { restoreGame, serializeGame } from '../src/systems/persistence.js';
+import * as eventText from '../src/ui/eventText.js';
+import { deckRows } from '../src/ui/pouchText.js';
+import { describeEvent } from '../src/ui/clockText.js';
+import { GUARD_NOTE } from '../src/ui/enemyText.js';
+import { winBattle, fleeBattle, loseBattle } from './helpers/battle.js';
+
+const R = 40;
+const world = createWorld('everwake', R);
+const roundTrip = (game) => restoreGame(JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' }))), { radius: R, makeWorld: () => world });
+const T = TECHNIQUE_IDS;
+
+/** A game with the player beside a held site, and a roaming enemy to compare with. */
+function atHeldSite(skip = 0) {
+  const game = createGame(world);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  let n = 0;
+  for (const guard of game.enemies.list.filter((e) => e.site)) {
+    const stand = hexNeighbors(guard.site).find((h) => world.isWalkable(h) && !game.enemies.at(h) && !world.poiAt(h)
+      && !['shallowWater', 'deepWater'].includes(world.tileAt(h).terrain) && hexDistance(h, world.sanctuary) >= 3);
+    if (!stand || n++ < skip) continue;
+    game.player.position = { ...stand };
+    game.memory.observe(stand, 4);
+    return { game, turns, guard, at: { q: guard.site.q, r: guard.site.r } };
+  }
+  throw new Error('no held site with room beside it');
+}
+const fightGuard = (turns, game, at) => { const r = turns.perform(game, { type: 'interact', at }); assert.ok(r.ok && game.battle, 'the fight starts'); return r; };
+const pick = (turns, game, choice) => { const r = turns.perform(game, { type: 'eventPick', choice }); assert.ok(r.ok, r.reason); return r; };
+
+// ---------------------------------------------------------------- the rule
+
+test('a new game has mastered nothing, and its deck starts as the gear gives it', () => {
+  const game = createGame(world);
+  assert.deepEqual(masteredTechniques(game), []);
+  assert.equal(masteryLeft(game), MASTERY.most);
+  assert.deepEqual(startingDeck(game), { techniques: [], honed: [], cut: {} });
+  assert.deepEqual(masterable(game), [], 'nothing in the deck to master yet');
+  assert.deepEqual(drawDeckPick(game, 'master', (n) => n), []);
+});
+
+test('only techniques in the run deck can be mastered: each once, never one already mastered, none past the most', () => {
+  const game = createGame(world);
+  game.player.deck.techniques = [T[0], T[1], T[1], T[2]];
+  assert.deepEqual(masterable(game), [T[0], T[1], T[2]]);
+  game.progress.mastered = [T[1]];
+  assert.deepEqual(masterable(game), [T[0], T[2]]);
+  assert.ok(isMastered(game, T[1]) && !isMastered(game, T[0]));
+  const offered = drawDeckPick(game, 'master', (n) => n * 7);
+  assert.deepEqual(offered.map((c) => c.master).sort(), [T[0], T[2]].sort());
+  game.progress.mastered = T.slice(3, 3 + MASTERY.most);
+  assert.equal(masteryLeft(game), 0);
+  assert.deepEqual(masterable(game), [], 'all slots used');
+  // The save check.
+  const known = knownTechniques(game);
+  assert.equal(masteredProblem(undefined, known), null, 'a save from before mastery');
+  assert.equal(masteredProblem([], known), null);
+  assert.equal(masteredProblem([known[0]], known), null);
+  assert.match(masteredProblem([known[0], known[0]], known), /each once/);
+  assert.match(masteredProblem(['slash'], known), /known techniques/);
+  assert.match(masteredProblem([T.find((id) => !known.includes(id))], known), /known techniques/);
+  assert.match(masteredProblem(Array(MASTERY.most + 1).fill(known[0]), known), /at most/);
+});
+
+// ---------------------------------------------------------------- earning it
+
+test('beating a site’s guard: the technique pick, then a mastery pick from the deck, the technique just taken included', () => {
+  const { game, turns, at } = atHeldSite();
+  fightGuard(turns, game, at);
+  const won = winBattle(turns, game, { spoils: 'leave' });
+  const offered = won.events.find((e) => e.type === 'spoilsOffered');
+  assert.equal(offered.master, true);
+  assert.equal(scenePick(game).pool, 'technique');
+  assert.equal(game.scene.master, true);
+  assert.ok(roundTrip(game).ok, 'saved with a mastery still owed');
+  // Take the first technique: it is the only one in the deck, so it is what can be mastered.
+  const took = scenePick(game).choices[0].technique;
+  const r = pick(turns, game, 0);
+  assert.ok(r.events.some((e) => e.type === 'masteryOffered'));
+  const offer = scenePick(game);
+  assert.equal(offer.pool, 'master');
+  assert.deepEqual(offer.choices, [{ master: took }]);
+  assert.equal(game.scene.master, undefined);
+  const saved = roundTrip(game);
+  assert.ok(saved.ok, saved.error);
+  // The panel says what it is, in words.
+  const view = eventText.pickView(offer, { known: () => false, charges: () => 0, pouchFull: false, honed: () => false });
+  assert.equal(view.title, 'Master a technique');
+  assert.match(view.text, /every expedition from now on/);
+  assert.match(view.choices[0].text, /^Master /);
+  assert.match(view.choices[0].detail, /^It starts in your deck on every expedition\./);
+  assert.equal(view.choices[0].face.tag, 'Master');
+  // Master it.
+  const done = pick(turns, game, 0);
+  const told = done.events.find((e) => e.type === 'rewardPicked');
+  assert.deepEqual(told.applied, [{ kind: 'master', card: took }]);
+  assert.match(eventText.describeApplied(told.applied[0]), /is mastered: it starts in your deck on every expedition from now on$/);
+  const mastered = done.events.find((e) => e.type === 'techniqueMastered');
+  assert.equal(mastered.technique, took);
+  assert.match(describeEvent(mastered), /^You master .*: it starts in your deck on every expedition from now on$/);
+  assert.deepEqual(masteredTechniques(game), [took]);
+  assert.equal(game.scene, null);
+  assert.deepEqual(game.player.deck.techniques, [took], 'still one copy in this deck');
+  assert.ok(deckList(game).find((c) => c.id === took).mastered);
+  assert.match(deckRows(deckList(game)).find((c) => c.card === took).detail, /\(mastered: it starts in your deck on every expedition\)$/);
+  assert.ok(roundTrip(game).ok);
+  assert.match(GUARD_NOTE, /master a technique for good/);
+});
+
+test('mastery can be declined, and taking no technique with an empty deck leaves nothing to master', () => {
+  // Decline the mastery.
+  let { game, turns, at } = atHeldSite();
+  fightGuard(turns, game, at);
+  winBattle(turns, game, { spoils: 'leave' });
+  pick(turns, game, 0);
+  assert.equal(scenePick(game).pool, 'master');
+  pick(turns, game, null);
+  assert.deepEqual(masteredTechniques(game), []);
+  assert.equal(game.scene, null);
+  // Take no technique: the deck has none, so there is nothing to master and the scene ends.
+  ({ game, turns, at } = atHeldSite());
+  fightGuard(turns, game, at);
+  winBattle(turns, game, { spoils: 'leave' });
+  const r = pick(turns, game, null);
+  assert.ok(!r.events.some((e) => e.type === 'masteryOffered'));
+  assert.equal(game.scene, null);
+  assert.deepEqual(masteredTechniques(game), []);
+});
+
+test('only a guard’s fall earns it: not a roaming beast, not a fight fled or lost', () => {
+  // A roaming wolf.
+  const game = createGame(world);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const wolf = game.enemies.list.find((e) => e.type === 'wolf' && !e.site);
+  const spot = hexNeighbors(wolf.position).find((h) => world.isWalkable(h) && !game.enemies.at(h) && hexDistance(h, world.sanctuary) >= 3);
+  game.player.position = { ...spot };
+  game.memory.observe(spot, 4);
+  wolf.mode = 'hunting';
+  turns.perform(game, { type: 'wait' });
+  assert.ok(game.battle);
+  const won = winBattle(turns, game, { spoils: 'leave' });
+  assert.equal(won.events.find((e) => e.type === 'spoilsOffered').master, undefined);
+  assert.equal(game.scene.master, undefined);
+  pick(turns, game, 0);
+  assert.equal(game.scene, null, 'no mastery after an ordinary fight');
+  // A guard fled from, and a guard lost to.
+  let held = atHeldSite();
+  fightGuard(held.turns, held.game, held.at);
+  fleeBattle(held.turns, held.game);
+  assert.equal(held.game.scene, null);
+  held = atHeldSite();
+  fightGuard(held.turns, held.game, held.at);
+  loseBattle(held.turns, held.game);
+  assert.deepEqual(masteredTechniques(held.game), []);
+});
+
+// ---------------------------------------------------------------- keeping it
+
+test('a mastered technique starts in the deck on every expedition after, through a return and through a defeat', () => {
+  const { game, turns, at } = atHeldSite();
+  fightGuard(turns, game, at);
+  winBattle(turns, game, { spoils: 'leave' });
+  const took = scenePick(game).choices[0].technique;
+  pick(turns, game, 0);
+  pick(turns, game, 0);
+  assert.deepEqual(masteredTechniques(game), [took]);
+  const base = Object.values(deckCards(createGame(world))).reduce((a, b) => a + b, 0);
+  // Fall to another guard: the pack is lost, the mastery is not.
+  const other = game.enemies.list.find((e) => e.site && e.health > 0 && hexNeighbors(e.site).some((h) => world.isWalkable(h) && !game.enemies.at(h) && !world.poiAt(h)));
+  const stand = hexNeighbors(other.site).find((h) => world.isWalkable(h) && !game.enemies.at(h) && !world.poiAt(h));
+  game.player.position = { ...stand };
+  game.memory.observe(stand, 4);
+  fightGuard(turns, game, { q: other.site.q, r: other.site.r });
+  const lost = loseBattle(turns, game);
+  assert.ok(lost.events.some((e) => e.type === 'defeated'));
+  assert.deepEqual(masteredTechniques(game), [took], 'kept through the defeat');
+  assert.ok(setOut(game).ok);
+  assert.equal(game.expedition.number, 2);
+  assert.deepEqual(game.player.deck, { techniques: [took], honed: [], cut: {} });
+  assert.equal(Object.values(deckCards(game)).reduce((a, b) => a + b, 0), base + 1, 'one more card than a new wanderer sets out with');
+  assert.ok(deckList(game).find((c) => c.id === took).mastered);
+  // And it is not offered for mastery again.
+  assert.deepEqual(masterable(game), []);
+  const back = roundTrip(game);
+  assert.ok(back.ok, back.error);
+  assert.deepEqual(masteredTechniques(back.game), [took]);
+  // Again on the expedition after, this time after a return.
+  assert.ok(turns.perform(game, { type: 'wait' }).ok);
+  const home = turns.perform(game, { type: 'return' });
+  assert.ok(home.ok, home.reason);
+  assert.ok(setOut(game).ok);
+  assert.equal(game.expedition.number, 3);
+  assert.deepEqual(game.player.deck.techniques, [took]);
+});
+
+test('a deck that starts with mastered techniques reads every fight a little easier', () => {
+  const you = (techniques) => ({ health: 24, attack: 4, defense: 1, techniques });
+  const foe = { type: 'skeleton', health: 42, attack: 12 };
+  assert.ok(threatScore(you(4), foe) < threatScore(you(0), foe));
+});
+
+test('a save with impossible mastery is refused', () => {
+  const game = createGame(world);
+  const data = JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' })));
+  data.progress.mastered = ['slash'];
+  assert.match(restoreGame(data, { radius: R, makeWorld: () => world }).error, /mastered techniques/);
+  delete data.progress.mastered;
+  const old = restoreGame(data, { radius: R, makeWorld: () => world });
+  assert.ok(old.ok, old.error);
+  assert.deepEqual(masteredTechniques(old.game), []);
+});

@@ -195,6 +195,7 @@ export function outcomeView(result, lines = null, { fight = false, pick = false 
   else if (pick === 'rooms') next = { text: 'Look further in', label: 'Look further in: the place goes on' };
   else if (pick === 'technique') next = { text: 'What you learned', label: 'What you learned: a technique to take from the fight' };
   else if (pick === 'hone' || pick === 'cut') next = { text: 'Choose a card', label: 'Choose a card from your deck' };
+  else if (pick === 'master') next = { text: 'Master a technique', label: 'Master a technique: one in your deck, kept for good' };
   else if (pick) next = { text: 'Choose a find', label: 'Choose a find: pick one of what you found' };
   else if (result.chain) next = { text: 'Go on', label: 'Go on: the scene continues' };
   return { text: result.text ?? QUIET_OUTCOME, lines: said, next };
@@ -233,6 +234,7 @@ export function describeApplied(a) {
     case 'technique': return `${cardName(a.card)} joins your deck for this expedition`;
     case 'hone': return `${cardName(a.card)} is honed: ${cardAs(a.card, true)?.about ?? ''}`;
     case 'cut': return `You put ${cardName(a.card)} out of your deck`;
+    case 'master': return `${cardName(a.card)} is mastered: it starts in your deck on every expedition from now on`;
     case 'relic': return relicLine(a);
     case 'reveal': return a.mapped > 0 ? `The land around is mapped (${a.mapped} ${a.mapped === 1 ? 'hex' : 'hexes'})` : 'The land around is already on your map';
     case 'spawn': return a.at ? describeEffect({ spawn: a.enemy }) : null;
@@ -283,6 +285,7 @@ export const POOL_TEXT = Object.freeze({
   technique: 'The fight taught you something. Take one technique into your deck for this expedition, or none.',
   hone: 'Time and quiet to work on what you know. Hone one card: every copy of it plays better for this expedition.',
   cut: 'A lighter deck draws what matters more often. Put one card out of your deck for this expedition, or none.',
+  master: 'You took this place from what held it, and something of the fight stays with you. Master one technique in your deck: it will start in your deck on every expedition from now on. This is for good, so choose one you would always want, or none.',
 });
 
 /**
@@ -316,6 +319,10 @@ export function choiceText(c, ctx) {
     const def = cardAs(c.cut, ctx.honed?.(c.cut));
     return { text: `Cut ${def?.name ?? idName(c.cut)}`, detail: `One copy leaves your deck. ${def.about}` };
   }
+  if (c.master) {
+    const def = battleCardDef(c.master);
+    return { text: `Master ${def?.name ?? idName(c.master)}`, detail: `It starts in your deck on every expedition. ${def.about}` };
+  }
   const d = relicDef(c.relic);
   return { text: `Relic: ${d?.name ?? idName(c.relic)}`, detail: `${d.upside} Catch: ${catchText(c.relic, ctx.known(c.relic))}` };
 }
@@ -342,6 +349,7 @@ export function choiceFace(c, ctx) {
   if (c.technique) return { kind: 'technique', tag: 'Technique', card: cardFaceOf(c.technique, { honed: !!ctx.honed?.(c.technique) }) };
   if (c.hone) return { kind: 'hone', tag: 'Hone', card: cardFaceOf(c.hone, { honed: true }) };
   if (c.cut) return { kind: 'cut', tag: 'Cut', card: cardFaceOf(c.cut, { honed: !!ctx.honed?.(c.cut) }) };
+  if (c.master) return { kind: 'master', tag: 'Master', card: cardFaceOf(c.master) };
   return { kind: 'relic', tag: 'Relic', card: null };
 }
 
@@ -359,7 +367,7 @@ export function pickView(pick, ctx) {
     };
   });
   return {
-    title: pick.pool === 'rooms' ? 'Further in' : 'Choose one',
+    title: pick.pool === 'rooms' ? 'Further in' : pick.pool === 'master' ? 'Master a technique' : 'Choose one',
     text: POOL_TEXT[pick.pool] ?? 'You can take one.',
     choices,
     skip: pick.pool === 'rooms' ? { text: 'Leave', label: 'Leave this place' } : { text: 'Take nothing', label: 'Take nothing and go on' },

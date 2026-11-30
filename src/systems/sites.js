@@ -88,6 +88,11 @@
  * the battle effect) and then goes on. After any other battle a scene of
  * its own holds it: `{ at, spoils: true, key, id: null, step: 0, stage:
  * 'pick', after: null, pick }`, which ends when the pick is taken.
+ * **Mastery:** when a site's guard fell in that fight (data/guards.js), the
+ * spoils scene carries `master: true`, and once the technique pick is
+ * answered it goes on to a second pick, pool `master` (systems/deck.js): a
+ * technique in the deck to master, or none. With no technique to offer
+ * first, the mastery pick is the scene's only one.
  *
  * **The pass** (data/pois.js `pass`; systems/pois.js) is the one site a
  * scene does not spend: `openPassScene` opens its scene as often as the
@@ -112,7 +117,7 @@ import { tierOf, tierIndexOf, TIER_IDS } from '../world/tiers.js';
 import { isGated } from './tools.js';
 import { addItems, removeItem } from './inventory.js';
 import { drawPick, takeChoice, choiceKind } from './rewards.js';
-import { teachTechnique, deckChoiceProblem } from './deck.js';
+import { teachTechnique, deckChoiceProblem, drawDeckPick } from './deck.js';
 import { doorChoices, knowsGlyph, learnGlyph, copyInscription, shutDoor } from './script.js';
 import { glyphDef } from '../data/glyphs.js';
 import { POI_TYPES } from '../data/pois.js';
@@ -312,18 +317,33 @@ function spoilsPick(game, at, reward = null) {
   return choices.length ? { key, pick: { pool: 'technique', choices } } : null;
 }
 
+/** The mastery pick of spoils scene `s` (seeded by its key): `{ pool: 'master', choices }`, or null when nothing in the deck can be mastered. */
+function masteryPick(game, s) {
+  const choices = drawDeckPick(game, 'master', (n) => hashInts(s.key, n, 0, 11));
+  return choices.length ? { pool: 'master', choices } : null;
+}
+
 /**
  * A fight won outside any scene (systems/battleFlow.js endBattle): open the
  * spoils scene where the player stands. Returns `spoilsOffered { at }`, or
- * nothing when there is nothing to offer.
+ * nothing when there is nothing to offer. `master`: a site's guard fell in
+ * it, so a mastery pick follows the technique pick (see the header); with
+ * no technique to offer, `masteryOffered { at }` and the mastery pick alone.
  */
-export function offerSpoils(game, { reward = null } = {}) {
+export function offerSpoils(game, { reward = null, master = false } = {}) {
   if (game.scene) return [];
   const at = copy(game.player.position);
   const drawn = spoilsPick(game, at, reward);
-  if (!drawn) return [];
-  game.scene = { at, spoils: true, key: drawn.key, id: null, step: 0, stage: 'pick', after: null, pick: drawn.pick };
-  return [{ type: 'spoilsOffered', at: copy(at), ...(reward ? { elite: true, reward } : {}) }];
+  if (drawn) {
+    game.scene = { at, spoils: true, key: drawn.key, id: null, step: 0, stage: 'pick', after: null, pick: drawn.pick, ...(master ? { master: true } : {}) };
+    return [{ type: 'spoilsOffered', at: copy(at), ...(reward ? { elite: true, reward } : {}), ...(master ? { master: true } : {}) }];
+  }
+  if (!master) return [];
+  const scene = { at, spoils: true, key: hashInts(seedOf(game), at.q, at.r, 0x5901 + game.clock.turn) >>> 0, id: null, step: 0, stage: 'pick', after: null, pick: null };
+  scene.pick = masteryPick(game, scene);
+  if (!scene.pick) return [];
+  game.scene = scene;
+  return [{ type: 'masteryOffered', at: copy(at) }];
 }
 
 /** The event in front of the player, or null (none, or a battle the scene started is under way, or a pick is up). */
@@ -396,8 +416,15 @@ export function pickReward(game, choice) {
     for (const [id, n] of Object.entries(t.found)) head.found[id] = (head.found[id] ?? 0) + n;
     events.push(...t.events);
   }
-  // The spoils of a fight outside any scene: nothing more to do.
+  // The spoils of a fight outside any scene: a mastery pick next if a guard fell (and the deck holds something
+  // to master, the technique just taken included), else nothing more to do.
   if (s.spoils) {
+    const next = s.master ? masteryPick(game, s) : null;
+    if (next) {
+      delete s.master;
+      s.pick = next;
+      return [head, ...events, { type: 'masteryOffered', at: copy(s.at) }];
+    }
     game.scene = null;
     return [head, ...events];
   }
@@ -745,7 +772,9 @@ export function sceneProblem(scene, game) {
     if (scene.spoils !== true || !Number.isSafeInteger(scene.key) || scene.key < 0 || scene.key > 0xffffffff) return 'the spoils scene is malformed';
     if (id !== null || step !== 0 || stage !== 'pick' || after !== null) return 'the spoils scene is malformed';
     if (!game.world.has(at) || game.battle) return 'the spoils scene is out of place';
-    if (!isPlain(pick) || pick.pool !== 'technique') return 'the spoils scene’s pick is malformed';
+    if (scene.master !== undefined && scene.master !== true) return 'the spoils scene is malformed';
+    // (A mastery pick comes after the technique pick, so none is still owed while it is up.)
+    if (!isPlain(pick) || !(pick.pool === 'technique' || (pick.pool === 'master' && scene.master === undefined))) return 'the spoils scene’s pick is malformed';
     return choicesProblem(pick.choices, game);
   }
   const event = Object.hasOwn(EVENTS.byId, id) ? EVENTS.byId[id] : null;

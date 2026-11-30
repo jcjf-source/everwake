@@ -128,6 +128,10 @@ export function takeChoice(game, c, where = {}) {
       const applied = takeDeckChoice(game, c);
       return { applied, events: applied.learned ? [{ type: 'techniqueLearned', technique: applied.card, ...where }] : [], found: {} };
     }
+    case 'master': {
+      const applied = takeDeckChoice(game, c);
+      return { applied, events: [{ type: 'techniqueMastered', technique: applied.card, ...where }], found: {} };
+    }
     default:
       throw new Error('takeChoice: not a reward choice');
   }

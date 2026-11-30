@@ -68,7 +68,7 @@ export const describeEnemyHex = (label, enemy, intent, threat = null) =>
   `${label} · ${describeEnemy(enemy, intent, threat)} · ${ENEMY_TYPES[enemy.type].behaviour}${enemy.site ? ` · ${GUARD_NOTE}` : ''}${rankOf(enemy.elite) ? ` · ${describeRank(enemy.elite)}` : ''}`;
 
 /** What a site's guard is, told when it is looked at. */
-export const GUARD_NOTE = 'It holds the place beside it and will not leave it: the fight is yours to start.';
+export const GUARD_NOTE = 'It holds the place beside it and will not leave it: the fight is yours to start. Beat it and you can master a technique for good.';
 
 /** "the wolf" */
 const the = (type) => `the ${lower(ENEMY_TYPES[type].name)}`;

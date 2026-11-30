@@ -121,6 +121,7 @@ export function describeBattleEvent(e) {
       return '';
     }
     case 'spoilsOffered': return '';
+    case 'masteryOffered': return '';
     case 'enemyDefeated': return e.battle ? '' : null;
     default: return null;
   }
