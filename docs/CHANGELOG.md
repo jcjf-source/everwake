@@ -5,6 +5,30 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### The Stair-warden retuned
+It had become easy to beat without a built deck: two honed masteries won about half the time, and Deep Frontier gear with nothing learned two times in five. Bleed went straight past its ward and armor, and gear or Survivor levels could simply outlast it.
+- **Raising its ward stops its bleeding.** Bleed still hurts it, but it can't be stacked to wear the warden down on its own.
+- **Hurt, it grows angrier.** Below half health, each ward it raises also adds 2 to its attack for the rest of the fight, so a slow fight that only outlasts it is lost. A deck that breaks the ward and hits hard finishes before this counts for much.
+- Its intent says both ("its bleeding stops", "+2 attack for the rest of the fight"), and the log and the battle floats show them when they happen.
+- **Measured** (battle lab, 40–60 seeds; the neutral bot unless the reader is named):
+
+  | Who | Before | After |
+  |---|---|---|
+  | a new wanderer, 2 honed masteries | 48% | 0% |
+  | a new wanderer, 4 honed masteries | 48% | 0% |
+  | a new wanderer, 8 honed masteries | 80% | 58% |
+  | a new wanderer, 8 chosen masteries honed | 85% | 48% |
+  | a new wanderer in Deep Frontier gear | 40% | 8% |
+  | a new wanderer in a champion's gear | 50% | 20% |
+  | every Survivor level, the gear's cards (reader) | 35% | 3% |
+  | Mid Wilds deck (reader) | 33% | 5% |
+  | a built deck (reader) | 100% | 95% |
+  | a built deck, second Wake band (reader) | 83% | 78% |
+  | a built deck, fourth Wake band (reader) | 47% | 43% |
+
+- **What that says:** what the lab asks of the warden holds again. A new wanderer or upgrades alone don't beat it, and a built deck does, less surely the later it comes. Eight honed masteries still beat it about half the time, which is a long road to have walked.
+- A guard step may now carry `staunch` and `rage` (data/enemies.js); nothing else uses them yet.
+
 ### Gear is found, rolled for where you find it
 Every place that used to give a plain sword or mail now gives a piece of gear rolled for its tier, with affixes.
 - **Where it turns up:** the gear choice of a cache pick; chests, ruins, caves and deep camps; skeletons and warden husks.

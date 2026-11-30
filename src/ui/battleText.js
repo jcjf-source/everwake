@@ -101,7 +101,11 @@ export function describeBattleEvent(e) {
     // A blow from behind a ward that was broken: it never comes.
     case 'battleEnemyBroken': return `${The(e.enemy)}’s ward is broken: the blow never comes`;
     case 'battleEnemyPhase': return `${The(e.enemy)} is hurt, and stands the harder for it`;
-    case 'battleEnemyDefend': return e.affix ? `${The(e.enemy)}’s ward closes again (${e.block} block)` : `${The(e.enemy)} ${GUARD_VERB[e.name] ?? 'guards'} (${e.block} block)`;
+    case 'battleEnemyDefend': {
+      if (e.affix) return `${The(e.enemy)}’s ward closes again (${e.block} block)`;
+      const also = [e.staunched ? `its wounds close (${e.staunched} Bleed gone)` : '', e.rage ? `+${e.rage} attack` : ''].filter(Boolean);
+      return `${The(e.enemy)} ${GUARD_VERB[e.name] ?? 'guards'} (${e.block} block)${also.length ? ` · ${also.join(' · ')}` : ''}`;
+    }
     case 'battleEnemyWard': return `${The(e.enemy)} raises a ward: ${e.block} block for every enemy`;
     case 'battleEnemyRoar': return e.affix ? `${The(e.enemy)}’s rage grows: +${e.rage} attack` : `${The(e.enemy)} roars: +${e.rage} attack`;
     case 'battleFled': return e.card ? `${cardName(e.card)}: you slip away` : '';
@@ -257,7 +261,11 @@ export function describeIntent(battle, e) {
       const what = { parry: 'stands ready to parry', coil: 'is coiled', hackles: 'has its hackles up' }[it.name] ?? 'is braced';
       return `${what}: each card that strikes it is answered, ${d ? d.each : '?'} damage${it.bleed ? `, and Bleed ${it.bleed} if it gets through` : ''}${d ? ` · ${coverText(d)}` : ''}`;
     }
-    case 'guard': return it.name === 'raiseWard' ? `will raise its ward (${it.block} block), and strike from behind it the turn after` : `will guard (${it.block} block)`;
+    case 'guard': {
+      const what = it.name === 'raiseWard' ? `will raise its ward (${it.block} block), and strike from behind it the turn after` : `will guard (${it.block} block)`;
+      const also = [it.staunch ? 'its bleeding stops' : '', it.rage ? `+${it.rage} attack for the rest of the fight` : ''].filter(Boolean);
+      return also.length ? `${what} · ${also.join(' · ')}` : what;
+    }
     case 'ward': return `will ward every enemy (${it.block} block each)`;
     case 'roar': return `will roar (+${it.rage} attack for the rest of the fight)`;
     default: return '';
@@ -326,7 +334,7 @@ export function briefIntent(battle, e) {
       const cover = !d || d.taken === d.each ? '' : d.taken === 0 ? ' · blocked' : ` · ${d.taken} gets through`;
       return `${what} · answers ${d ? d.each : '?'}${it.bleed ? ` + Bleed ${it.bleed}` : ''}${cover}`;
     }
-    case 'guard': return it.name === 'raiseWard' ? `Raising its ward · +${it.block} block` : `Guarding · +${it.block} block`;
+    case 'guard': return `${it.name === 'raiseWard' ? 'Raising its ward' : 'Guarding'} · +${it.block} block${it.staunch ? ' · stops bleeding' : ''}${it.rage ? ` · +${it.rage} attack` : ''}`;
     case 'ward': return `Warding all · +${it.block} block`;
     case 'roar': return `Roaring · +${it.rage} attack`;
     default: return '';

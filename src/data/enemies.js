@@ -149,15 +149,17 @@ const defs = [
   {
     // The first guardian (docs/THE_CENTRE.md §4.1): it holds the cliff stair out of the first land.
     // Every third turn it raises a ward and strikes from behind it: break the ward and the blow never comes.
+    // The ward stops its bleeding (`staunch`), so stacked Bleed alone can't wear it down; hurt, each ward
+    // also adds 2 attack (`rage`), so a slow fight that only outlasts it is lost (tools/sim/battles.mjs).
     id: 'stairWarden', name: 'Stair-warden', guardian: true,
     health: 170, attack: 13, defense: 2,
-    pattern: [{ kind: 'guard', name: 'raiseWard', block: 18 }, attack({ name: 'hammer', behind: true, more: 10 }), attack()],
+    pattern: [{ kind: 'guard', name: 'raiseWard', block: 18, staunch: 9 }, attack({ name: 'hammer', behind: true, more: 10 }), attack()],
     phases: [{
       below: 0.5,
-      pattern: [{ kind: 'guard', name: 'raiseWard', block: 24 }, attack({ name: 'hammer', behind: true, more: 14 }), attack({ name: 'sweep', hits: 2 })],
+      pattern: [{ kind: 'guard', name: 'raiseWard', block: 24, staunch: 9, rage: 2 }, attack({ name: 'hammer', behind: true, more: 14 }), attack({ name: 'sweep', hits: 2 })],
     }],
     detectRange: 1, leashRange: 2, moveEvery: 1, attackRange: 1,
-    behaviour: 'A great husk on the stair. It raises a ward, then brings its hammer down from behind it: break the ward first and the blow never comes. Hurt, it wards harder and strikes twice.',
+    behaviour: 'A great husk on the stair. It raises a ward, then brings its hammer down from behind it: break the ward first and the blow never comes. Raising the ward stops its bleeding. Hurt, it wards harder, strikes twice, and grows angrier with every ward.',
     loot: [[1, { healingPotion: 2 }]],
     habitat: {},
   },
@@ -201,14 +203,14 @@ export function phaseOf(def, health, maxHealth) {
 export const STEP_KINDS = Object.freeze(['attack', 'wait', 'counter', 'guard', 'ward', 'roar']);
 
 /** The largest values a step may carry (saves are checked against them). */
-export const STEP_LIMITS = Object.freeze({ hits: 6, bleed: 9, block: 30, rage: 9, open: 9, less: 30, more: 30 });
+export const STEP_LIMITS = Object.freeze({ hits: 6, bleed: 9, block: 30, rage: 9, open: 9, less: 30, more: 30, staunch: 9 });
 
 const posInt = (v) => Number.isInteger(v) && v >= 1;
 
 /** Problem with one pattern step (a string), or null. */
 export function stepProblem(step) {
   if (!step || typeof step !== 'object' || Array.isArray(step) || !STEP_KINDS.includes(step.kind)) return 'unknown step';
-  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind'], wait: ['open'], counter: ['less', 'bleed'], guard: ['block'], ward: ['block'], roar: ['rage'] }[step.kind];
+  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind'], wait: ['open'], counter: ['less', 'bleed'], guard: ['block', 'staunch', 'rage'], ward: ['block'], roar: ['rage'] }[step.kind];
   for (const [k, v] of Object.entries(step)) {
     if (k === 'kind') continue;
     if (k === 'name') { if (typeof v !== 'string' || !v) return 'a step name must be text'; continue; }
