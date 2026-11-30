@@ -1039,6 +1039,15 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   box-shadow: inset 0 -3px 0 var(--gold);
 }
 .tabs__panel[hidden] { display: none; }
+/* A narrow screen: four tabs must share it, so smaller words and no tab running into the next. */
+@media (max-width: 480px) {
+  .tabs { gap: 0.15rem; }
+  .tabs__tab { flex: 1 1 auto; padding: 0 0.3rem; font-size: 1rem; letter-spacing: 0; white-space: nowrap; }
+  /* The sanctuary's rows (research, upgrades, crafting): the text takes the whole width, its button under it. */
+  .sanctuary-dialog .pack-row { flex-wrap: wrap; row-gap: 0.45rem; }
+  .sanctuary-dialog .pack-row__text { flex-basis: 100%; }
+  .sanctuary-dialog .pack-row .pack-button { margin-left: auto; }
+}
 .sanctuary-dialog .world-dialog__form > .tabs__panel { flex: 1 1 auto; min-height: 6rem; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.5rem; }
 /* The report: the sanctuary's picture at the head of the screen, the expedition's numbers as tiles, then what is left to say. */
 /* (Named with its dialog, so it outranks the event banner's own height, which comes later in this file.) */
