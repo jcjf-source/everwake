@@ -72,7 +72,7 @@ import { battleFitProblem } from './battleFlow.js';
 import { pouchProblem } from './pouch.js';
 import { CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { blueprintsProblem } from './blueprints.js';
-import { deckProblem, techniquesProblem, masteredProblem } from './deck.js';
+import { deckProblem, techniquesProblem, masteredProblem, honedMasteryProblem } from './deck.js';
 import { attunedProblem } from './waystones.js';
 import { leadsProblem } from './leads.js';
 import { scriptProblem } from './script.js';
@@ -197,6 +197,7 @@ function progressProblem(p) {
     ?? blueprintsProblem(p.blueprints)
     ?? techniquesProblem(p.techniques)
     ?? masteredProblem(p.mastered, p.techniques)
+    ?? honedMasteryProblem(p.honedMastery, p.mastered)
     ?? bundleProblem(p.prepared, CHARGED_CARD_IDS, 'cards crafted at the sanctuary')
     ?? knownRelicsProblem(p.knownRelics)
     ?? (Array.isArray(p.history) && p.history.every(isPlain) ? null : 'expedition history must be a list of reports');

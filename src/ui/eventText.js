@@ -232,9 +232,9 @@ export function describeApplied(a) {
     case 'inscription': return a.already ? 'You have these marks in your journal already' : 'The marks are in your journal';
     case 'room': return a.wake > 0 ? 'You go further in, and the land hears you' : 'You go further in';
     case 'technique': return `${cardName(a.card)} joins your deck for this expedition`;
-    case 'hone': return `${cardName(a.card)} is honed: ${cardAs(a.card, true)?.about ?? ''}`;
+    case 'hone': return `${cardName(a.card)} is honed${a.kept ? ', for good (you have mastered it)' : ''}: ${cardAs(a.card, true)?.about ?? ''}`;
     case 'cut': return `You put ${cardName(a.card)} out of your deck`;
-    case 'master': return `${cardName(a.card)} is mastered: it starts in your deck on every expedition from now on`;
+    case 'master': return `${cardName(a.card)} is mastered: it starts in your deck${a.honed ? ', honed,' : ''} on every expedition from now on`;
     case 'relic': return relicLine(a);
     case 'reveal': return a.mapped > 0 ? `The land around is mapped (${a.mapped} ${a.mapped === 1 ? 'hex' : 'hexes'})` : 'The land around is already on your map';
     case 'spawn': return a.at ? describeEffect({ spawn: a.enemy }) : null;
@@ -283,9 +283,9 @@ export const POOL_TEXT = Object.freeze({
   materials: 'Good materials, more than you can carry. You can take one bundle.',
   rooms: 'The place goes on. Going further in wakes the land a little more, and what lies deeper is better kept. Choose a way, or leave.',
   technique: 'The fight taught you something. Take one technique into your deck for this expedition, or none.',
-  hone: 'Time and quiet to work on what you know. Hone one card: every copy of it plays better for this expedition.',
+  hone: 'Time and quiet to work on what you know. Hone one card: every copy of it plays better for this expedition. A technique you have mastered keeps its hone for good.',
   cut: 'A lighter deck draws what matters more often. Put one card out of your deck for this expedition, or none.',
-  master: 'You took this place from what held it, and something of the fight stays with you. Master one technique in your deck: it will start in your deck on every expedition from now on. It stays until you forget it at the sanctuary, and a place given up must be earned again, so choose one you would always want, or none.',
+  master: 'You took this place from what held it, and something of the fight stays with you. Master one technique in your deck: it will start in your deck on every expedition from now on, and one you have honed keeps its hone. It stays until you forget it at the sanctuary, and a place given up must be earned again, so choose one you would always want, or none.',
 });
 
 /**
@@ -313,7 +313,8 @@ export function choiceText(c, ctx) {
   }
   if (c.hone) {
     const now = battleCardDef(c.hone);
-    return { text: `Hone ${now?.name ?? idName(c.hone)}`, detail: `Now: ${now.about} Honed: ${cardAs(c.hone, true).about}` };
+    // A mastered technique keeps the hone: said first, since it is the one that lasts.
+    return { text: `Hone ${now?.name ?? idName(c.hone)}`, detail: `${ctx.mastered?.(c.hone) ? 'Mastered: it stays honed for good. ' : ''}Now: ${now.about} Honed: ${cardAs(c.hone, true).about}` };
   }
   if (c.cut) {
     const def = cardAs(c.cut, ctx.honed?.(c.cut));
@@ -321,7 +322,8 @@ export function choiceText(c, ctx) {
   }
   if (c.master) {
     const def = battleCardDef(c.master);
-    return { text: `Master ${def?.name ?? idName(c.master)}`, detail: `It starts in your deck on every expedition. ${def.about}` };
+    const honed = !!ctx.honed?.(c.master);
+    return { text: `Master ${def?.name ?? idName(c.master)}${honed ? '+' : ''}`, detail: `It starts in your deck${honed ? ', honed,' : ''} on every expedition. ${cardAs(c.master, honed).about}` };
   }
   const d = relicDef(c.relic);
   return { text: `Relic: ${d?.name ?? idName(c.relic)}`, detail: `${d.upside} Catch: ${catchText(c.relic, ctx.known(c.relic))}` };
@@ -347,9 +349,9 @@ export function choiceFace(c, ctx) {
   if (c.card) return { kind: 'card', tag: 'Charged card', card: cardFaceOf(c.card, { kind: 'charged', charges: ctx.charges?.(c.card) ?? null }) };
   if (c.room) return { kind: 'room', tag: 'A way on', card: null };
   if (c.technique) return { kind: 'technique', tag: 'Technique', card: cardFaceOf(c.technique, { honed: !!ctx.honed?.(c.technique) }) };
-  if (c.hone) return { kind: 'hone', tag: 'Hone', card: cardFaceOf(c.hone, { honed: true }) };
+  if (c.hone) return { kind: 'hone', tag: ctx.mastered?.(c.hone) ? 'Hone for good' : 'Hone', card: cardFaceOf(c.hone, { honed: true }) };
   if (c.cut) return { kind: 'cut', tag: 'Cut', card: cardFaceOf(c.cut, { honed: !!ctx.honed?.(c.cut) }) };
-  if (c.master) return { kind: 'master', tag: 'Master', card: cardFaceOf(c.master) };
+  if (c.master) return { kind: 'master', tag: 'Master', card: cardFaceOf(c.master, { honed: !!ctx.honed?.(c.master) }) };
   return { kind: 'relic', tag: 'Relic', card: null };
 }
 

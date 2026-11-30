@@ -29,8 +29,8 @@
  * deck with 0, 2, 4 and 8 mastered techniques in it, against guards and
  * the Stair-warden, played by the neutral bot. `plain` masters the common
  * techniques a first few expeditions offer; `chosen` is eight picked to
- * work together, rarer ones among them; `honed` is a what-if, the plain
- * eight each in its honed form. The cost of a fight is the health
+ * work together, rarer ones among them. Each is played plain and honed (a
+ * mastered technique keeps its hone). The cost of a fight is the health
  * lost plus what its healing items gave back, as a share of starting
  * health (a fight lost counts as 150%).
  *
@@ -42,6 +42,7 @@
  * randomness of their own.
  */
 import { fight, STYLES } from './battleBots.mjs';
+import { canHone } from '../../src/data/battleCards.js';
 
 /** What each fighter carries to heal with (`--no-items`: nothing). The starter's is the expedition's starting kit. */
 const KIT = Object.freeze({ rations: 2, healingPotion: 1 });
@@ -142,11 +143,13 @@ const MASTERY_LINES = Object.freeze({
   chosen: Object.freeze(['rend', 'twistBlade', 'pressOn', 'setTheEdge', 'stoneSign', 'siphon', 'longReach', 'deepBreath']),
 });
 /**
- * The decks of the mastery table: `[label, line, how many of it, honed?]`. The last is a what-if, not the game's
- * rule: the same eight techniques, each in its honed form.
+ * The decks of the mastery table: `[label, line, how many of it, honed?]`. A mastered technique keeps its hone
+ * once it is honed (systems/deck.js), so each count is played plain and honed: the honed decks are what a
+ * wanderer who has spent hones on their masteries sets out with.
  */
 const MASTERY_DECKS = Object.freeze([
-  ['none', 'plain', 0], ['plain 2', 'plain', 2], ['plain 4', 'plain', 4], ['plain 8', 'plain', 8], ['chosen 8', 'chosen', 8], ['plain 8, honed', 'plain', 8, true],
+  ['none', 'plain', 0], ['2', 'plain', 2], ['2 honed', 'plain', 2, true], ['4', 'plain', 4], ['4 honed', 'plain', 4, true],
+  ['8', 'plain', 8], ['8 honed', 'plain', 8, true], ['chosen 8', 'chosen', 8], ['chosen 8 honed', 'chosen', 8, true],
 ]);
 /** What they fight: `[tier, foes]`. */
 const MASTERY_FOES = Object.freeze([
@@ -167,7 +170,7 @@ function masteryTable(seeds, items) {
       const cards = { ...STARTER.cards };
       const mastered = MASTERY_LINES[line].slice(0, n);
       for (const id of mastered) cards[id] = (cards[id] ?? 0) + 1;
-      const player = { ...STARTER, cards, honed: honed ? mastered : [], pack: items ? STARTER.pack : {} };
+      const player = { ...STARTER, cards, honed: honed ? mastered.filter((id) => canHone(id)) : [], pack: items ? STARTER.pack : {} };
       const runs = [];
       for (let s = 1; s <= seeds; s++) runs.push(fight('neutral', player, tier, foes, s * 7919));
       const won = runs.filter((r) => r.outcome === 'won').length;
