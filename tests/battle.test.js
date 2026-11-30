@@ -352,7 +352,7 @@ test('a counter answers each card that strikes it, against your block as it stan
   // A parrying skeleton: every Slash is answered, at once, on your own turn.
   let b = withHand(['slash', 'slash', 'brace'], { enemies: [enemy('skeleton')] });
   assert.equal(foe(b).intent.kind, 'counter');
-  assert.deepEqual(b.previewCounter(1), { each: back });
+  assert.deepEqual(b.previewCounter(1), { each: back, taken: back });
   assert.equal(b.previewIntent(1), null, 'a counter is not an attack on its way');
   let r = b.act({ type: 'card', index: 0, target: 1 });
   assert.deepEqual(types(r), ['battleStrike', 'battleEnemyAttack']);

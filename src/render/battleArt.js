@@ -315,7 +315,10 @@ export function drawBattle(ctx, frame) {
       drawEmblem(ctx, c.x, headOf(c, top, r), r, 'blade', String(e.damage), e.heavy ? EMBLEM.heavy : EMBLEM.attack, { glow: e.heavy ? 0.4 + 0.6 * beat(6) : 0 });
     } else if (e.intent === 'counter') {
       const r = base * 1.1;
-      drawEmblem(ctx, c.x, headOf(c, top, r), r, 'shield', `↩${e.counter ?? ''}`, EMBLEM.steel);
+      // What its answer would cost you with the block you hold: all of it (steel), or less; nothing at all is green.
+      const taken = e.counterTaken ?? null;
+      const covered = taken !== null && taken < Number(e.counter);
+      drawEmblem(ctx, c.x, headOf(c, top, r), r, 'shield', `↩${covered ? taken : e.counter ?? ''}`, covered && taken === 0 ? EMBLEM.open : EMBLEM.steel);
     } else if (e.intent === 'wait' && e.pose === 'asleep') {
       drawEmblem(ctx, c.x, headOf(c, top * 0.74, base * 0.9), base * 0.9, 'disc', 'z', 'rgb(84,88,128)');
     } else if (e.intent === 'wait' && e.open) {
