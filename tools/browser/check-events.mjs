@@ -170,7 +170,7 @@ try {
     await s.ev(`document.getElementById('start-continue').click()`);
     await s.frame();
   }
-  const search = () => s.ev(`(() => { const b = [...document.querySelectorAll('#context-actions button')].find((x) => /^Search ruins/.test(x.textContent)); if (b) b.click(); return !!b; })()`);
+  const search = () => s.ev(`(() => { const b = [...document.querySelectorAll('button[data-index]')].find((x) => /^Search ruins/.test(x.textContent)); if (b) b.click(); return !!b; })()`);
   const readout = () => s.ev(`document.getElementById('selection-readout').textContent`);
   for (const vp of [VIEWPORTS.find((v) => !v.mobile), VIEWPORTS.find((v) => v.mobile)].filter(Boolean)) {
     if (!calm || !fight) break;

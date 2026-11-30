@@ -237,9 +237,9 @@ async function verifyScene(name) {
   if (!g.changes.siteEvent(ruins)) g.changes.recordSiteEvent(ruins, 'ruinsCellarStair', 1);
   for (const e of g.enemies.list) if (hexDistance(e.position, beside) <= 8) g.enemies.kill(e);
   await load({ game: g });
-  const btn = await ev(`[...document.querySelectorAll('#context-actions button')].find(b => b.dataset.poi === 'ruins')?.dataset.index ?? null`);
+  const btn = await ev(`[...document.querySelectorAll('button[data-index]')].find(b => b.dataset.poi === 'ruins')?.dataset.index ?? null`);
   if (btn === null) { fail('no button for the ruins beside the player'); return; }
-  await clickEl(`#context-actions button[data-index="${btn}"]`);
+  await clickEl(`#place-card button[data-index="${btn}"]`);
   check(await isOpen('event-dialog'), `the ruins' button opens its scene: "${await text('event-title')}"`);
   await shot(`${name}-scene`);
   await pressEscape();

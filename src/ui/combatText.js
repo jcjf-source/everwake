@@ -40,8 +40,11 @@ export function describeCombatRefused(kind, reason, label = '') {
 /** Button text and accessible name for a use-item option (ui/contextActions.js): `{ kind: 'use', o }`. */
 export function combatButton(kind, o) {
   if (kind === 'use') {
+    const noun = itemNoun(o.item);
     return {
-      text: `${o.def.verb} ${itemNoun(o.item)}`,
+      text: `${o.def.verb} ${noun}`,
+      // Beside the health bar there is no need for the verb: "Herbs +5".
+      short: noun[0].toUpperCase() + noun.slice(1),
       where: `+${o.heal}`,
       label: `${o.def.verb} ${itemNoun(o.item)}: +${o.heal} health (${o.count} carried)`,
     };

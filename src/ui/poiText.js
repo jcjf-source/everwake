@@ -199,6 +199,24 @@ export function interactButton(o) {
   };
 }
 
+/**
+ * The place card (ui/hud.js): what the HUD shows of the site in reach, above its one main button.
+ * `{ kicker, title, lines: [{ kind: 'guard' | 'state' | 'hint', text }], threat }`: the kind of place and
+ * where it is ("Ruins · to the east"), its name, then who holds it and how the fight reads, what is left
+ * of it, and its hint. `threat` (systems/threat.js) is the guard's reading, or null for a site nobody holds.
+ */
+export function placeCard(o) {
+  const where = o.direction === null || o.direction === undefined ? 'here' : `to the ${DIRECTION_NAMES[o.direction]}`;
+  const guard = guardText(o);
+  const hint = hintOf(o);
+  const lines = [];
+  if (guard) lines.push({ kind: 'guard', text: cap(guard) });
+  // (A held site's own state waits until it is yours to use.)
+  else lines.push({ kind: 'state', text: cap(stateText(o)) });
+  if (hint) lines.push({ kind: 'hint', text: hint });
+  return { kicker: `${o.def.name} · ${where}`, title: o.poi.name, lines, threat: o.guard?.threat ?? null };
+}
+
 /** "Turn 13" for a journal entry's turn (W06: days and day parts are gone). */
 export const journalWhen = (turn) => `Turn ${turn}`;
 

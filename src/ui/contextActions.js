@@ -17,7 +17,7 @@ import { interactOptions } from '../systems/pois.js';
 import { gatherOptions } from '../systems/gathering.js';
 import { combatButton } from './combatText.js';
 import { gatherButton } from './gatherText.js';
-import { interactButton } from './poiText.js';
+import { interactButton, placeCard } from './poiText.js';
 import { checkReturn } from '../systems/expedition.js';
 import { returnButton } from './expeditionText.js';
 import { checkProbe } from '../systems/anomalies.js';
@@ -55,7 +55,8 @@ export function contextOptions(game, { travelling = false, selected = null } = {
 export function buttonFor({ kind, o }) {
   switch (kind) {
     case 'gather': return { key: `g${o.at.q},${o.at.r}`, kind, resource: o.node.resource, ...gatherButton(o) };
-    case 'interact': return { key: `p${o.at.q},${o.at.r}`, kind, poi: o.poi.type, ...interactButton(o) };
+    // A place: its button, and the card the HUD shows it on (ui/poiText.js placeCard).
+    case 'interact': return { key: `p${o.at.q},${o.at.r}`, kind, poi: o.poi.type, ...interactButton(o), card: placeCard(o) };
     case 'use': return { key: `u${o.item}`, kind, resource: o.item, ...combatButton(kind, o) };
     case 'return': return { key: kind, kind, ...returnButton() };
     case 'camp': return { key: kind, kind, ...campButton() };

@@ -64,10 +64,13 @@ export function createHud(el, handlers) {
   el.zoomOut.addEventListener('click', () => handlers.onZoomStep(1 / 1.25));
   el.recenter.addEventListener('click', () => handlers.onRecenter());
   el.wait.addEventListener('click', () => handlers.onWait());
-  el.actions.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-index]');
-    if (btn) handlers.onAction(Number(btn.dataset.index));
-  });
+  // What can be done here is shown in four places (showActions); a press in any of them is the same action.
+  for (const box of [el.actions, el.heal, el.place, el.utility]) {
+    box?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-index]');
+      if (btn) handlers.onAction(Number(btn.dataset.index));
+    });
+  }
   let actionsSig = null;
   /** When the readout last changed, and whether the player lets things move. */
   let readoutAt = 0;
@@ -121,20 +124,31 @@ export function createHud(el, handlers) {
       });
     },
     /**
-     * One button per thing that can be done here (`[{ key, kind: 'use' |
-     * 'interact' | 'gather' | 'return', poi?, resource?, text, where,
-     * label }]`): consumables first, then POIs, then resource nodes;
-     * hidden when there is none. Buttons are rebuilt only
+     * What can be done here (`[{ key, kind: 'use' | 'interact' | 'gather' |
+     * 'return' | …, poi?, resource?, text, where, label, card? }]`, in the
+     * order ui/contextActions.js gives them), each as one button, in the
+     * place it belongs:
+     *  - healing (`use`) beside the health bar, top left, as small buttons
+     *    with the short form of their text ("Herbs +5");
+     *  - making camp beside Wait: like waiting, it is always there to do;
+     *  - the place in reach (the first button with a `card`: ui/poiText.js
+     *    placeCard) on the **place card** at the bottom: what it is, who
+     *    holds it and how that fight reads, its hint, and its one main
+     *    button;
+     *  - everything else (gathering, returning, a second place) in the row
+     *    under the card.
+     * `data-index` is the button's place in `buttons` wherever it is shown.
+     * Each part is hidden when it has nothing. Buttons are rebuilt only
      * when the set changes, so focus survives a refresh.
      */
     showActions(buttons) {
       const sig = JSON.stringify(buttons);
       if (sig === actionsSig) return;
       actionsSig = sig;
-      el.actions.replaceChildren(...buttons.map((b, i) => {
+      const make = (b, i, extra = '', { small = false } = {}) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `hud-button hud-button--action hud-button--${b.kind}`;
+        btn.className = `hud-button ${small ? 'hud-button--small' : 'hud-button--action'} hud-button--${b.kind}${extra}`;
         if (b.resource) btn.dataset.resource = b.resource;
         if (b.poi) btn.dataset.poi = b.poi;
         btn.dataset.index = String(i);
@@ -143,10 +157,38 @@ export function createHud(el, handlers) {
         const where = document.createElement('span');
         where.className = 'hud-button__where';
         where.textContent = b.where;
-        btn.append(`${b.text} `, where);
+        btn.append(`${small ? b.short ?? b.text : b.text} `, where);
         return btn;
-      }));
-      el.actions.hidden = buttons.length === 0;
+      };
+      const all = buttons.map((b, i) => ({ b, i }));
+      const place = el.place ? all.find((x) => x.b.card) ?? null : null;
+      const heals = el.heal ? all.filter((x) => x.b.kind === 'use') : [];
+      const utility = el.utility ? all.filter((x) => x.b.kind === 'camp') : [];
+      const rest = all.filter((x) => x !== place && !heals.includes(x) && !utility.includes(x));
+      if (el.utility) el.utility.replaceChildren(...utility.map((x) => make(x.b, x.i, '', { small: true })));
+      if (el.heal) {
+        el.heal.replaceChildren(...heals.map((x) => make(x.b, x.i, ' hud-button--heal', { small: true })));
+        el.heal.hidden = heals.length === 0;
+      }
+      if (el.place) {
+        el.place.hidden = !place;
+        if (place) {
+          const c = place.b.card;
+          el.place.dataset.poi = place.b.poi ?? '';
+          if (c.threat) el.place.dataset.threat = c.threat; else delete el.place.dataset.threat;
+          el.placeKicker.textContent = c.kicker;
+          el.placeTitle.textContent = c.title;
+          el.placeLines.replaceChildren(...c.lines.map((line) => {
+            const li = document.createElement('li');
+            li.dataset.kind = line.kind;
+            li.textContent = line.text;
+            return li;
+          }));
+          el.placeAction.replaceChildren(make(place.b, place.i, ' hud-button--main'));
+        } else el.placeAction.replaceChildren();
+      }
+      el.actions.replaceChildren(...rest.map((x) => make(x.b, x.i)));
+      el.actions.hidden = rest.length === 0;
     },
     /** Wait is unavailable while a route is being walked. */
     setWaitEnabled(on) {

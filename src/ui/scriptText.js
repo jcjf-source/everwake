@@ -56,7 +56,7 @@ export function describeScriptEvent(e) {
 }
 
 /** The Make camp button. */
-export const campButton = () => ({ text: 'Make camp', where: '', label: 'Make camp: one evening by a fire, once an expedition. The fire wakes the land a little.' });
+export const campButton = () => ({ text: 'Make camp', short: 'Camp', where: '', label: 'Make camp: one evening by a fire, once an expedition. The fire wakes the land a little.' });
 
 /** Why making camp was refused. */
 export function describeCampRefused(reason) {

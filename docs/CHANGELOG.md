@@ -5,6 +5,16 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Actions where they belong: a place card, and healing by the health bar
+Everything you could do used to sit in one row of equal buttons at the bottom of the screen. It is now in three places, by what it is.
+- **The place card.** Beside a site, a card at the bottom centre says what it is and where ("Ruins · to the west"), its name, who holds it and how that fight reads in its colour ("Held by a Skeleton (beyond you)" in red), or what is left of it, then its hint, with **one main button**: Fight skeleton, Search ruins, Climb stair.
+- **Healing is beside the health bar,** top left, as small buttons that say what they give ("Herbs +5", "Rations +4", "Healing potion +11"). As before, they are there only when you are hurt and carry something.
+- **Camp sits beside Wait.** Like waiting, it is something you can do anywhere, so it no longer takes a row at the bottom.
+- **Under the card,** only what is left: gathering from a node in reach, returning at the sanctuary, a lead's site.
+- **Phones:** the card stacks its button under its words and keeps to the left, clear of the view buttons; on a phone on its side it is styled as one line (name, who holds it, button), which was not looked at.
+- Nothing about what the buttons do has changed, nor their accessible names.
+- **Checked in the page** on a desktop and a phone-sized screen, beside a held ruins while hurt. Both browser checks pass.
+
 ### Measured: what mastery is worth
 No rule changes. Two tools were taught to measure mastery, and the answer is that **as built it does not make a wanderer stronger**, for the bots.
 - **Battle lab:** `npm run sim:battles -- --mastery` plays a new wanderer's deck with 0, 2, 4 and 8 techniques mastered against guards and the Stair-warden. **Expedition sim:** `--no-mastery` makes the bots decline every mastery pick, and the report gains the techniques each expedition set out with, the guards beaten, and the fights for held sites.
