@@ -21,6 +21,11 @@
  * or the first style asked for). A bot that sees one turn ahead
  * undervalues slow cards, so read a low score on a setup card with care.
  *
+ * The fighters carry the expedition's starting kit (KIT) and the bots use
+ * it when they must; what the items healed still counts as health lost,
+ * so a card's worth is the damage it saves, and an item only changes it
+ * by turning a defeat into a win. `--no-items`: they carry nothing.
+ *
  * Node only. Repeatable.
  */
 import { BATTLE_CARDS, BATTLE_CARD_IDS, RARITIES, isChargedCard } from '../../src/data/battleCards.js';
@@ -28,9 +33,11 @@ import { fight, STYLES } from './battleBots.mjs';
 
 const COPIES = 2;
 const DEFEAT = 8;
+/** The healing items each fighter carries: the expedition's starting kit (entities/player.js STARTING_KIT). */
+const KIT = Object.freeze({ rations: 2, healingPotion: 1 });
 
-const STARTER = Object.freeze({ name: 'starter', health: 24, attack: 4, defense: 1, cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1 } });
-const GEARED = Object.freeze({ name: 'geared', health: 32, attack: 5, defense: 2, cards: { slash: 4, lunge: 1, cleave: 1, brace: 4, holdFast: 1, sidestep: 1, rend: 1, findGap: 1 } });
+const STARTER = Object.freeze({ name: 'starter', health: 24, attack: 4, defense: 1, pack: KIT, cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1 } });
+const GEARED = Object.freeze({ name: 'geared', health: 32, attack: 5, defense: 2, pack: KIT, cards: { slash: 4, lunge: 1, cleave: 1, brace: 4, holdFast: 1, sidestep: 1, rend: 1, findGap: 1 } });
 
 const MATCHUPS = [
   [STARTER, 'inner', ['boar']],
@@ -43,18 +50,21 @@ const MATCHUPS = [
   [GEARED, 'mid', ['hound']],
 ];
 
+/** `--no-items`: the fighters carry nothing to heal with. */
+const ITEMS = !process.argv.includes('--no-items');
+
 const arg = (name) => { const at = process.argv.indexOf(`--${name}`); return at > 0 ? process.argv[at + 1] ?? '' : null; };
 
 /** The mean cost, turns and noise of every matchup played by `bot` with `extra` cards added (`honed`: as honed). */
 function play(bot, extra, seeds, honed) {
   let cost = 0; let turns = 0; let noise = 0; let won = 0; let n = 0;
   for (const [base, tier, foes] of MATCHUPS) {
-    const player = { ...base, cards: { ...base.cards } };
+    const player = { ...base, cards: { ...base.cards }, pack: ITEMS ? base.pack : {} };
     for (const [id, k] of Object.entries(extra)) player.cards[id] = (player.cards[id] ?? 0) + k;
     if (honed) player.honed = Object.keys(extra);
     for (let s = 1; s <= seeds; s++) {
       const r = fight(bot, player, tier, foes, s * 7919);
-      cost += r.outcome === 'won' ? r.lost : base.health + DEFEAT;
+      cost += r.outcome === 'won' ? r.lost + r.healed : base.health + DEFEAT; // items' healing still counts as damage taken
       turns += r.turns; noise += r.noise; won += r.outcome === 'won' ? 1 : 0; n += 1;
     }
   }

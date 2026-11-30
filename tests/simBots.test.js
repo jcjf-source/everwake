@@ -1,0 +1,72 @@
+/**
+ * The simulation bots use healing items (tools/sim/battleBots.mjs, tools/sim/policy.mjs).
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { restoreBattle } from '../src/systems/battle.js';
+import { BOTS, start, fight } from '../tools/sim/battleBots.mjs';
+import { createExplorer, STRATEGIES } from '../tools/sim/policy.mjs';
+import { createWorld } from '../src/world/world.js';
+import { createGame } from '../src/core/game.js';
+import { addItem } from '../src/systems/inventory.js';
+
+const FIGHTER = { health: 24, attack: 4, defense: 1, cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1 }, pack: { rations: 2, healingPotion: 1 } };
+
+/** A battle against a wolf (it bites on its first turn) with a fighter at `health` who has nothing to block with. */
+function hurt(health, seed = 7919) {
+  const b = start({ ...FIGHTER, cards: { slash: 10 } }, 'inner', ['wolf'], seed);
+  const data = b.serialize();
+  data.player.health = health;
+  return restoreBattle(data, seed).battle;
+}
+
+/** Play bot `bot`'s first turn. */
+function firstTurn(b, bot) {
+  const turn = b.turn();
+  for (let i = 0; i < 30 && b.turn() === turn && !b.outcome(); i++) assert.ok(b.act(BOTS[bot](b, { strikes: 5, spells: 0 })).ok);
+  return b.used();
+}
+
+test('the reader and the styles heal when the health matters now, not at a scratch', () => {
+  // (With block in hand they would rather block: a heal is spent only when the blow can't be met.)
+  for (const bot of ['reader', 'neutral', 'defender']) {
+    assert.deepEqual(firstTurn(hurt(23), bot), {}, `${bot}: no item at 23/24`);
+    const low = firstTurn(hurt(3), bot);
+    assert.ok(Object.values(low).reduce((n, k) => n + k, 0) >= 1, `${bot}: heals at 3/24 (${JSON.stringify(low)})`);
+  }
+});
+
+test('spam drinks its biggest heal when low', () => {
+  const b = hurt(6);
+  assert.deepEqual(BOTS.spam(b), { type: 'use', item: 'healingPotion' });
+  assert.notEqual(BOTS.spam(hurt(20)).type, 'use');
+});
+
+test('a fight reports the items used and what they healed', () => {
+  let any = null;
+  for (let s = 1; s <= 30 && !any; s++) {
+    const r = fight('reader', FIGHTER, 'mid', ['wolf', 'wolf', 'boar'], s * 7919);
+    if (Object.keys(r.used).length) any = r;
+  }
+  assert.ok(any, 'a hard fight uses something');
+  assert.ok(any.healed > 0);
+  const none = fight('reader', { ...FIGHTER, pack: {} }, 'mid', ['wolf', 'wolf', 'boar'], 7919);
+  assert.deepEqual(none.used, {});
+  assert.equal(none.healed, 0);
+});
+
+test('the expedition bot eats rations and food before herbs, and keeps the potion for when it is low', () => {
+  const game = createGame(createWorld('everwake', 40));
+  const p = game.player;
+  addItem(p.inventory, 'herbs', 2);
+  p.health = Math.floor(0.55 * p.maxHealth);
+  const explorer = createExplorer(STRATEGIES.greedy);
+  assert.deepEqual(explorer.next(game), { type: 'use', item: 'rations' });
+  p.inventory.items.rations = 0;
+  delete p.inventory.items.rations;
+  assert.deepEqual(explorer.next(game), { type: 'use', item: 'herbs' });
+  delete p.inventory.items.herbs;
+  assert.notDeepEqual(explorer.next(game), { type: 'use', item: 'healingPotion' }, 'not at 55%');
+  p.health = Math.floor(0.3 * p.maxHealth);
+  assert.deepEqual(explorer.next(game), { type: 'use', item: 'healingPotion' });
+});

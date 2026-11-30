@@ -42,6 +42,11 @@ export const STRATEGIES = Object.freeze({
   rusher: Object.freeze({ id: 'rusher', turnAt: 110, homeHealth: 0.3, harmShare: 0.5, rush: true }),
 });
 
+/** The healing items in `inventory`, biggest heal first. */
+const healingItems = (inventory) => Object.keys(ITEMS)
+  .filter((id) => ITEMS[id].kind === 'consumable' && ITEMS[id].heal > 0 && countOf(inventory, id) > 0)
+  .sort((a, b) => ITEMS[b].heal - ITEMS[a].heal || a.localeCompare(b));
+
 /** Materials worth gathering up to this many (for crafting and healing). */
 const WANT = Object.freeze({ food: 6, herbs: 6, wood: 5, stone: 5 });
 /** Upgrades the sim buys, cheapest next level first among these. */
@@ -181,14 +186,22 @@ export function createExplorer(strategy) {
     return null;
   }
 
-  /** Heal on the map from the pack: herbs first, then a potion when low, then food. */
+  /**
+   * Heal on the map from the pack, under 60% health: the small heals that nothing is wasted of, food
+   * and rations before herbs (herbs also heal in a fight); a potion only under 40%; else the smallest
+   * heal there is.
+   */
   function heal(game) {
     const p = game.player;
     if (p.health >= 0.6 * p.maxHealth) return null;
     const missing = p.maxHealth - p.health;
-    if (countOf(p.inventory, 'herbs') > 0) return { type: 'use', item: 'herbs' };
-    if (p.health < 0.4 * p.maxHealth && countOf(p.inventory, 'healingPotion') > 0) return { type: 'use', item: 'healingPotion' };
-    if (missing >= ITEMS.food.heal && countOf(p.inventory, 'food') > 0) return { type: 'use', item: 'food' };
+    const have = healingItems(p.inventory);
+    const small = have.filter((id) => id !== 'healingPotion');
+    const first = (id) => (id === 'herbs' ? 1 : 0);
+    const fits = small.filter((id) => ITEMS[id].heal <= missing).sort((a, b) => first(a) - first(b));
+    if (fits.length) return { type: 'use', item: fits[0] };
+    if (p.health < 0.4 * p.maxHealth && have.includes('healingPotion')) return { type: 'use', item: 'healingPotion' };
+    if (small.length) return { type: 'use', item: small.at(-1) };
     return null;
   }
 
@@ -337,7 +350,8 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
     if (bomb && need >= p.health) return pick(bomb);
     const surge = find((a) => cardOf(b, a)?.heal);
     if (surge) return pick(surge);
-    const potion = find((a) => a.type === 'use' && a.item === 'healingPotion') ?? find((a) => a.type === 'use' && a.item === 'herbs');
+    // The biggest heal in the pack.
+    const potion = opts.filter((a) => a.type === 'use' && ITEMS[a.item]?.heal).sort((x, y) => ITEMS[y.item].heal - ITEMS[x.item].heal)[0];
     if (potion) return pick(potion);
   }
   // A fight dragging on: leave.
