@@ -54,10 +54,11 @@ export function contextOptions(game, { travelling = false, selected = null } = {
 /** The HUD button (hud.showActions) for one option. */
 export function buttonFor({ kind, o }) {
   switch (kind) {
-    case 'gather': return { key: `g${o.at.q},${o.at.r}`, kind, resource: o.node.resource, ...gatherButton(o) };
+    // `icon`: the name of its drawn icon (ui/iconArt.js ICONS): the gathering spot, or the item used.
+    case 'gather': return { key: `g${o.at.q},${o.at.r}`, kind, resource: o.node.resource, icon: o.def.id, ...gatherButton(o) };
     // A place: its button, and the card the HUD shows it on (ui/poiText.js placeCard).
     case 'interact': return { key: `p${o.at.q},${o.at.r}`, kind, poi: o.poi.type, ...interactButton(o), card: placeCard(o) };
-    case 'use': return { key: `u${o.item}`, kind, resource: o.item, ...combatButton(kind, o) };
+    case 'use': return { key: `u${o.item}`, kind, resource: o.item, icon: o.item, ...combatButton(kind, o) };
     case 'return': return { key: kind, kind, ...returnButton() };
     case 'camp': return { key: kind, kind, ...campButton() };
     case 'probe': return { key: `t${o.at.q},${o.at.r}`, kind, resource: 'stone', ...probeButton(o.distance) };

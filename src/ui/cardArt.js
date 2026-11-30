@@ -9,28 +9,29 @@
  * wanderer, a beast, sparks, blood, flame, wards…), so a new card is a line
  * in SCENES. A card with no scene keeps its glyph. Pure strings, no DOM,
  * except `ensureCardArtDefs`, which puts the shared gradients in the page
- * once. tools/browser/card-art.html shows every card.
+ * once. tools/browser/card-art.html shows every card. The parts are
+ * exported for ui/iconArt.js, which draws icons in the same style.
  */
 
 // ---------------------------------------------------------------- drawing
 
-const f = (n) => Math.round(n * 10) / 10;
-const pts = (list) => list.map(([x, y]) => `${f(x)} ${f(y)}`).join('L');
-const poly = (list, fill, extra = '') => `<path d="M${pts(list)}Z" fill="${fill}"${extra}/>`;
-const line = (list, stroke, w, extra = '') => `<path d="M${pts(list)}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${extra}/>`;
-const circle = (x, y, r, fill, extra = '') => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${fill}"${extra}/>`;
+export const f = (n) => Math.round(n * 10) / 10;
+export const pts = (list) => list.map(([x, y]) => `${f(x)} ${f(y)}`).join('L');
+export const poly = (list, fill, extra = '') => `<path d="M${pts(list)}Z" fill="${fill}"${extra}/>`;
+export const line = (list, stroke, w, extra = '') => `<path d="M${pts(list)}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${extra}/>`;
+export const circle = (x, y, r, fill, extra = '') => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${fill}"${extra}/>`;
 /** `inner` placed at (x, y), turned `rot` degrees and scaled by `s`. */
-const at = (x, y, rot, s, inner, extra = '') => `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)}) scale(${s})"${extra}>${inner}</g>`;
-const fade = (o, inner) => `<g opacity="${o}">${inner}</g>`;
+export const at = (x, y, rot, s, inner, extra = '') => `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)}) scale(${s})"${extra}>${inner}</g>`;
+export const fade = (o, inner) => `<g opacity="${o}">${inner}</g>`;
 
-const STEEL = ['#eef2f3', '#a9b8bf', '#7d8e96'];
-const GOLD = ['#f2d68e', '#c9a95c', '#8f7232'];
-const WOOD = ['#b08a58', '#9a774a', '#86663e', '#6f5432'];
-const LEATHER = '#5a3a22';
-const BLOOD = ['#e2584e', '#b52d2a', '#7c1a18'];
-const FIRE = ['#fff2b8', '#f6b440', '#e46a26', '#b8401c'];
-const WARD = '#cfc6ff';
-const LEAF = ['#a8de7c', '#74b04e', '#4f8236'];
+export const STEEL = ['#eef2f3', '#a9b8bf', '#7d8e96'];
+export const GOLD = ['#f2d68e', '#c9a95c', '#8f7232'];
+export const WOOD = ['#b08a58', '#9a774a', '#86663e', '#6f5432'];
+export const LEATHER = '#5a3a22';
+export const BLOOD = ['#e2584e', '#b52d2a', '#7c1a18'];
+export const FIRE = ['#fff2b8', '#f6b440', '#e46a26', '#b8401c'];
+export const WARD = '#cfc6ff';
+export const LEAF = ['#a8de7c', '#74b04e', '#4f8236'];
 
 // ---------------------------------------------------------------- the kit
 
@@ -38,10 +39,10 @@ const LEAF = ['#a8de7c', '#74b04e', '#4f8236'];
 const ground = (y = 92, o = 0.28, rx = 58) => `<ellipse cx="67" cy="${y}" rx="${rx}" ry="7" fill="#000" opacity="${o}"/>`;
 
 /** A four-pointed glint with a soft glow. */
-const spark = (x, y, r = 7) => `${circle(x, y, r * 1.7, 'url(#ca-glow)')}${poly([[x, y - r], [x + r * 0.24, y - r * 0.24], [x + r, y], [x + r * 0.24, y + r * 0.24], [x, y + r], [x - r * 0.24, y + r * 0.24], [x - r, y], [x - r * 0.24, y - r * 0.24]], '#fffaf0')}`;
+export const spark = (x, y, r = 7) => `${circle(x, y, r * 1.7, 'url(#ca-glow)')}${poly([[x, y - r], [x + r * 0.24, y - r * 0.24], [x + r, y], [x + r * 0.24, y + r * 0.24], [x, y + r], [x - r * 0.24, y + r * 0.24], [x - r, y], [x - r * 0.24, y - r * 0.24]], '#fffaf0')}`;
 
 /** A burst: rays from (x, y). */
-function burst(x, y, r, color = '#fff2cc', n = 8, o = 0.9) {
+export function burst(x, y, r, color = '#fff2cc', n = 8, o = 0.9) {
   let s = circle(x, y, r * 0.9, 'url(#ca-glow)');
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + 0.3;
@@ -63,7 +64,7 @@ function trail(x1, y1, cx, cy, x2, y2, o = 1) {
 const streaks = (list, o = 0.55, w = 2.2, color = '#fff') => list.map(([a, b, c, d]) => line([[a, b], [c, d]], color, w, ` opacity="${o}"`)).join('');
 
 /** A sword along +x from its guard at the origin, `len` long (place it with `at`). */
-function blade(len = 70, { w = 3.6, grip = 16, guard = 12, metal = STEEL } = {}) {
+export function blade(len = 70, { w = 3.6, grip = 16, guard = 12, metal = STEEL } = {}) {
   return line([[0, 0], [-grip, 0]], LEATHER, 5.5)
     + line([[-3, 0], [-grip + 3, 0]], '#7a5436', 1.5, ' stroke-dasharray="2 2.4"')
     + circle(-grip - 2.6, 0, 3.8, GOLD[1]) + circle(-grip - 3.4, -1.2, 1.4, GOLD[0])
@@ -74,12 +75,12 @@ function blade(len = 70, { w = 3.6, grip = 16, guard = 12, metal = STEEL } = {})
     + poly([[-2.4, -guard], [2, -guard], [2, 0], [-2.4, 0]], GOLD[0]);
 }
 /** A sword from guard (gx, gy) pointing `rot` degrees (0: right, -90: up). */
-const sword = (gx, gy, rot, len = 70, opts) => at(gx, gy, rot, 1, blade(len, opts));
+export const sword = (gx, gy, rot, len = 70, opts) => at(gx, gy, rot, 1, blade(len, opts));
 /** A dagger: short and narrow. */
-const dagger = (gx, gy, rot, len = 34) => at(gx, gy, rot, 1, blade(len, { w: 2.8, grip: 11, guard: 7 }));
+export const dagger = (gx, gy, rot, len = 34) => at(gx, gy, rot, 1, blade(len, { w: 2.8, grip: 11, guard: 7 }));
 
 /** A hatchet from its grip end at (x, y), its handle along `rot`; `s` its size. */
-function hatchet(x, y, rot, s = 1) {
+export function hatchet(x, y, rot, s = 1) {
   const inner = line([[0, 0], [58, 0]], '#7a5436', 5) + line([[4, 0], [16, 0]], LEATHER, 6)
     // The head: a socket round the handle's end, and a bit flaring to one side with a curved edge.
     + poly([[47, -5], [61, -5], [60, 6], [48, 6]], STEEL[2])
@@ -90,7 +91,7 @@ function hatchet(x, y, rot, s = 1) {
 }
 
 /** A spear from (x, y) along `rot`, `len` of shaft before its head. */
-function spear(x, y, rot, len = 90, s = 1) {
+export function spear(x, y, rot, len = 90, s = 1) {
   const inner = line([[0, 0], [len, 0]], '#7a5436', 4.4) + line([[len - 4, 0], [len - 13, 0]], LEATHER, 5.6)
     + poly([[len - 4, 0], [len + 4, -6.5], [len + 28, 0]], STEEL[0])
     + poly([[len - 4, 0], [len + 28, 0], [len + 4, 6.5]], STEEL[1]);
@@ -98,7 +99,7 @@ function spear(x, y, rot, len = 90, s = 1) {
 }
 
 /** A staff from (x, y) along `rot`, with a glow of `glow` at its head. */
-function staff(x, y, rot, len = 80, glow = '#d8c8ff') {
+export function staff(x, y, rot, len = 80, glow = '#d8c8ff') {
   const inner = line([[0, 0], [len, 0]], '#6f4f30', 4.2) + line([[len * 0.4, 0], [len * 0.4 + 8, 0]], LEATHER, 5.4)
     + poly([[len - 2, -4], [len + 8, -7], [len + 12, 0], [len + 8, 7], [len - 2, 4]], '#8a6a44')
     + circle(len + 14, 0, 11, glow, ' opacity="0.35"') + circle(len + 14, 0, 5, '#fffaf0');
@@ -106,14 +107,14 @@ function staff(x, y, rot, len = 80, glow = '#d8c8ff') {
 }
 
 /** A torch from (x, y) along `rot`, burning. */
-function torch(x, y, rot, s = 1) {
+export function torch(x, y, rot, s = 1) {
   const inner = line([[0, 0], [44, 0]], '#7a5436', 5) + poly([[40, -5], [52, -6], [52, 6], [40, 5]], '#4a3420')
     + at(56, 0, 90, 0.75, flameShape());
   return at(x, y, rot, s, inner);
 }
 
 /** A faceted round shield at (cx, cy), radius r; `face`: four tones, light to dark. */
-function shield(cx, cy, r, face = WOOD, rim = '#c9c2a8') {
+export function shield(cx, cy, r, face = WOOD, rim = '#c9c2a8') {
   const v = (k, rr) => { const a = ((22.5 + 45 * k) * Math.PI) / 180; return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; };
   const shade = [3, 3, 2, 1, 0, 0, 1, 2];
   let s = '';
@@ -135,7 +136,7 @@ function towerShield(cx, cy, s = 1) {
 }
 
 /** A faceted stone at (cx, cy), `s` its size; `rune`: a glowing mark on it in that colour. */
-function stone(cx, cy, s = 1, rune = null) {
+export function stone(cx, cy, s = 1, rune = null) {
   const inner = poly([[-20, 4], [-14, -12], [2, -16], [18, -8], [6, 2]], '#a8a49a') + poly([[-20, 4], [6, 2], [18, -8], [20, 8], [8, 16], [-12, 14]], '#77736b')
     + poly([[6, 2], [18, -8], [20, 8]], '#8d897f')
     + (rune ? circle(0, -2, 9, rune, ' opacity="0.3"') + line([[-4, -8], [0, 2], [4, -8]], rune, 2.4) + line([[-5, 4], [5, 4]], rune, 2.4) : '');
@@ -143,7 +144,7 @@ function stone(cx, cy, s = 1, rune = null) {
 }
 
 /** The wanderer, hooded, as the figure on the map: `x` its middle, `o` its opacity, `ghost`: a flat lavender after-image. */
-function wanderer(x, o = 1, ghost = false, s = 0.8, y = 90) {
+export function wanderer(x, o = 1, ghost = false, s = 0.8, y = 90) {
   const t = (list) => list.map(([a, b]) => [a + x - 86, b]);
   const c = (col) => (ghost ? '#c4bcf0' : col);
   const inner = poly(t([[76, 36], [86, 36], [84, 86], [64, 86]]), c('#4c6355'))
@@ -159,7 +160,7 @@ function wanderer(x, o = 1, ghost = false, s = 0.8, y = 90) {
 }
 
 /** A beast (a wolf), facing left, standing at (x, y); `s` its size, `tilt` degrees it is knocked. */
-function beast(x, y, s = 1, tilt = 0, o = 1) {
+export function beast(x, y, s = 1, tilt = 0, o = 1) {
   const inner = poly([[-6, -14], [18, -16], [28, -8], [24, 2], [-4, 2]], '#8b8d86')
     + poly([[-4, 2], [24, 2], [20, 6], [-2, 6]], '#5e605a')
     + poly([[-6, -14], [-20, -12], [-30, -6], [-24, -2], [-8, 0]], '#9c9e97')
@@ -173,7 +174,7 @@ function beast(x, y, s = 1, tilt = 0, o = 1) {
 }
 
 /** Drops of blood: `[[x, y, size], …]`. */
-const drops = (list) => list.map(([x, y, s = 4]) => `<path d="M${f(x)} ${f(y - s * 1.4)}C${f(x + s)} ${f(y - s * 0.2)} ${f(x + s)} ${f(y + s)} ${f(x)} ${f(y + s)}C${f(x - s)} ${f(y + s)} ${f(x - s)} ${f(y - s * 0.2)} ${f(x)} ${f(y - s * 1.4)}Z" fill="${BLOOD[1]}"/>${circle(x - s * 0.35, y, s * 0.28, BLOOD[0])}`).join('');
+export const drops = (list) => list.map(([x, y, s = 4]) => `<path d="M${f(x)} ${f(y - s * 1.4)}C${f(x + s)} ${f(y - s * 0.2)} ${f(x + s)} ${f(y + s)} ${f(x)} ${f(y + s)}C${f(x - s)} ${f(y + s)} ${f(x - s)} ${f(y - s * 0.2)} ${f(x)} ${f(y - s * 1.4)}Z" fill="${BLOOD[1]}"/>${circle(x - s * 0.35, y, s * 0.28, BLOOD[0])}`).join('');
 
 /** Claw-like cuts: three parallel red slashes centred at (x, y). */
 const cuts = (x, y, s = 1) => at(x, y, -35, s, [-9, 0, 9].map((o) => `<path d="M${o - 2} -22Q${o + 3} 0 ${o - 2} 22Q${o - 0.5} 0 ${o - 2} -22Z" fill="${BLOOD[0]}"/>`).join(''));
@@ -182,10 +183,10 @@ const cuts = (x, y, s = 1) => at(x, y, -35, s, [-9, 0, 9].map((o) => `<path d="M
 const flameShape = () => `<path d="M0 -24C10 -10 14 -2 12 8C10 16 4 20 0 20C-4 20-10 16-12 8C-14-2-6-8 0-24Z" fill="${FIRE[2]}"/>`
   + `<path d="M0 -12C6 -4 8 2 7 9C6 14 3 16 0 16C-3 16-6 14-7 9C-8 3-4-2 0-12Z" fill="${FIRE[1]}"/>`
   + `<path d="M0 0C3 4 4 7 3 11C2 13 1 14 0 14C-1 14-2 13-3 11C-4 7-2 4 0 0Z" fill="${FIRE[0]}"/>`;
-const flame = (x, y, s = 1) => `${circle(x, y + 2, 18 * s, FIRE[1], ' opacity="0.22"')}${at(x, y, 0, s, flameShape())}`;
+export const flame = (x, y, s = 1) => `${circle(x, y + 2, 18 * s, FIRE[1], ' opacity="0.22"')}${at(x, y, 0, s, flameShape())}`;
 
 /** Daze: small stars round a ring over (cx, cy). */
-function stars(cx, cy, r = 12, n = 3) {
+export function stars(cx, cy, r = 12, n = 3) {
   let s = `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(r)}" ry="${f(r * 0.34)}" fill="none" stroke="#ffe9a8" stroke-width="1.2" opacity="0.6"/>`;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + 0.6;
@@ -196,7 +197,7 @@ function stars(cx, cy, r = 12, n = 3) {
 }
 
 /** An eye at (cx, cy). */
-const eye = (cx, cy, s = 1, iris = '#4a7fa6') => at(cx, cy, 0, s, `<path d="M-20 0Q0 -14 20 0Q0 14 -20 0Z" fill="#f2ead2"/>`
+export const eye = (cx, cy, s = 1, iris = '#4a7fa6') => at(cx, cy, 0, s, `<path d="M-20 0Q0 -14 20 0Q0 14 -20 0Z" fill="#f2ead2"/>`
   + circle(0, 0, 6.5, iris) + circle(0, 0, 2.8, '#111') + circle(-2, -2, 1.4, '#fff')
   + `<path d="M-20 0Q0 -14 20 0" fill="none" stroke="#2a2a26" stroke-width="2"/>`);
 
@@ -208,7 +209,7 @@ const target = (cx, cy, r = 20, color = '#ffd2b8') => `<circle cx="${cx}" cy="${
   + circle(cx, cy, 2.2, color);
 
 /** A jagged crack through `list` points. */
-const crack = (list) => line(list, '#1a1410', 3.4) + line(list.map(([x, y]) => [x - 0.8, y - 0.8]), '#fff6dc', 1.3);
+export const crack = (list) => line(list, '#1a1410', 3.4) + line(list.map(([x, y]) => [x - 0.8, y - 0.8]), '#fff6dc', 1.3);
 
 /** Cards, fanned, at (cx, cy): `n` of them. */
 function cards(cx, cy, n = 2, s = 1) {
@@ -232,13 +233,13 @@ function orbs(cx, cy, n = 1, r = 9) {
 }
 
 /** A healing leaf at (cx, cy). */
-const leaf = (cx, cy, s = 1, rot = -20) => at(cx, cy, rot, s, `<path d="M0 -20C15 -10 15 10 0 20C-15 10-15-10 0-20Z" fill="${LEAF[1]}"/><path d="M0 -20C15 -10 15 10 0 20Z" fill="${LEAF[2]}"/>`
+export const leaf = (cx, cy, s = 1, rot = -20) => at(cx, cy, rot, s, `<path d="M0 -20C15 -10 15 10 0 20C-15 10-15-10 0-20Z" fill="${LEAF[1]}"/><path d="M0 -20C15 -10 15 10 0 20Z" fill="${LEAF[2]}"/>`
   + line([[0, -16], [0, 18]], LEAF[0], 1.6) + line([[0, -4], [6, -9]], LEAF[0], 1.2) + line([[0, 5], [-6, 0]], LEAF[0], 1.2));
 /** A plus of light. */
-const plus = (x, y, r = 6, color = '#d8ffc0') => line([[x - r, y], [x + r, y]], color, r * 0.5) + line([[x, y - r], [x, y + r]], color, r * 0.5);
+export const plus = (x, y, r = 6, color = '#d8ffc0') => line([[x - r, y], [x + r, y]], color, r * 0.5) + line([[x, y - r], [x, y + r]], color, r * 0.5);
 
 /** A ward: a hexagon of light with marks on it, at (cx, cy). */
-function ward(cx, cy, r = 30, color = WARD, o = 1) {
+export function ward(cx, cy, r = 30, color = WARD, o = 1) {
   const v = (k, rr) => { const a = ((30 + 60 * k) * Math.PI) / 180; return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; };
   const hex = (rr) => `M${pts([0, 1, 2, 3, 4, 5].map((k) => v(k, rr)))}Z`;
   let s = `<path d="${hex(r)}" fill="${color}" opacity="${0.16 * o}"/><path d="${hex(r)}" fill="none" stroke="${color}" stroke-width="2.6" opacity="${0.9 * o}" stroke-linejoin="round"/>`
@@ -248,7 +249,7 @@ function ward(cx, cy, r = 30, color = WARD, o = 1) {
 }
 
 /** A ring of runes at (cx, cy): a spell's circle. */
-function runes(cx, cy, r = 24, color = '#e6dcff', o = 1) {
+export function runes(cx, cy, r = 24, color = '#e6dcff', o = 1) {
   let s = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="2" opacity="${0.85 * o}"/><circle cx="${cx}" cy="${cy}" r="${f(r * 0.72)}" fill="none" stroke="${color}" stroke-width="1" opacity="${0.5 * o}"/>`;
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
@@ -282,7 +283,7 @@ const rings = (x, y, n = 3, color = '#fff0d0', dir = 1) => Array.from({ length: 
 }).join('');
 
 /** A flask at (cx, cy), `liquid` its colour. */
-const flask = (cx, cy, liquid = '#e46a26', s = 1) => at(cx, cy, 0, s, `<rect x="-5" y="-26" width="10" height="12" fill="#d8e4e6" opacity="0.8"/><rect x="-6" y="-30" width="12" height="6" rx="1.5" fill="#8a6a44"/>`
+export const flask = (cx, cy, liquid = '#e46a26', s = 1) => at(cx, cy, 0, s, `<rect x="-5" y="-26" width="10" height="12" fill="#d8e4e6" opacity="0.8"/><rect x="-6" y="-30" width="12" height="6" rx="1.5" fill="#8a6a44"/>`
   + circle(0, 0, 17, '#d8e4e6', ' opacity="0.45"') + `<path d="M-16 3A16 16 0 0 0 16 3Z" fill="${liquid}"/>` + `<path d="M-16 3A16 16 0 0 0 16 3Z" fill="#000" opacity="0.18" transform="translate(4 2) scale(0.7)"/>`
   + `<circle cx="0" cy="0" r="17" fill="none" stroke="#eef6f8" stroke-width="1.6" opacity="0.85"/>` + circle(-6, -7, 3.2, '#fff', ' opacity="0.7"'));
 
@@ -291,7 +292,7 @@ const bandage = (cx, cy, s = 1) => at(cx, cy, 0, s, `<path d="M0 6Q20 14 40 4Q52
   + `<ellipse cx="0" cy="0" rx="13" ry="15" fill="#e6dfcd"/><ellipse cx="0" cy="0" rx="8" ry="10" fill="#f6f1e4"/><ellipse cx="0" cy="0" rx="3" ry="4" fill="#b9ae94"/>`);
 
 /** An hourglass at (cx, cy). */
-const hourglass = (cx, cy, s = 1) => at(cx, cy, 0, s, `<rect x="-13" y="-22" width="26" height="4" rx="1.5" fill="${WOOD[1]}"/><rect x="-13" y="18" width="26" height="4" rx="1.5" fill="${WOOD[2]}"/>`
+export const hourglass = (cx, cy, s = 1) => at(cx, cy, 0, s, `<rect x="-13" y="-22" width="26" height="4" rx="1.5" fill="${WOOD[1]}"/><rect x="-13" y="18" width="26" height="4" rx="1.5" fill="${WOOD[2]}"/>`
   + `<path d="M-10 -18L10 -18L2 0L10 18L-10 18L-2 0Z" fill="#dfe9ee" opacity="0.5"/>` + poly([[-6, -10], [6, -10], [0, -2]], GOLD[0]) + poly([[-9, 18], [9, 18], [0, 8]], GOLD[1])
   + line([[0, -2], [0, 12]], GOLD[0], 1.2) + `<path d="M-10 -18L10 -18L2 0L10 18L-10 18L-2 0Z" fill="none" stroke="#eef6f8" stroke-width="1.4"/>`);
 
@@ -464,7 +465,7 @@ export function cardScene(id) {
 /** The ids of every card with a drawn scene. */
 export const DRAWN_CARD_IDS = Object.freeze(Object.keys(SCENES));
 
-/** The gradients the scenes share (`#ca-glow`, `#ca-trail`), put in the page once. */
+/** The gradients the scenes share (`#ca-glow`, `#ca-trail`, `#ca-dark`), put in the page once. */
 export function ensureCardArtDefs(doc = globalThis.document) {
   if (!doc || doc.getElementById('card-art-defs')) return;
   const holder = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -474,6 +475,7 @@ export function ensureCardArtDefs(doc = globalThis.document) {
   holder.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden');
   holder.innerHTML = `<defs>
     <radialGradient id="ca-glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff6d8" stop-opacity="0.95"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ca-dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.92"/></linearGradient>
     <linearGradient id="ca-trail" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe8c8" stop-opacity="0"/><stop offset="0.65" stop-color="#ffe8c8" stop-opacity="0.55"/><stop offset="1" stop-color="#fff4e0" stop-opacity="0.9"/></linearGradient>
   </defs>`;
   doc.body.append(holder);

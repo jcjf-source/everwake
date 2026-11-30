@@ -23,6 +23,9 @@
   .grid { display: flex; flex-wrap: wrap; gap: 22px 16px; padding-top: 8px; }
   .battle-card { position: relative; pointer-events: none; }
   .battle-card.is-bare { outline: 3px solid #e0604e; outline-offset: 3px; }
+  .icon-cell { margin: 0; display: grid; justify-items: center; gap: 4px; width: 110px; font-size: 0.75rem; color: var(--fog); }
+  .icon-cell--room { width: 150px; text-align: center; }
+  .icon-cell svg { width: 96px; height: 96px; border-radius: 10px; background: radial-gradient(circle at 50% 35%, #2f4036, #141c18); }
 </style>
 </head>
 <body>
@@ -35,7 +38,10 @@
   import { createCardFace } from '../../src/ui/cardFace.js';
   import { cardFaceOf } from '../../src/ui/eventText.js';
   import { BATTLE_CARD_IDS, BATTLE_CARDS, isChargedCard, isTechnique } from '../../src/data/battleCards.js';
-  import { DRAWN_CARD_IDS } from '../../src/ui/cardArt.js';
+  import { DRAWN_CARD_IDS, ensureCardArtDefs } from '../../src/ui/cardArt.js';
+  import { ICONS, iconSvg, roomIcon, ROOM_ICON_IDS } from '../../src/ui/iconArt.js';
+  import { EVENTS } from '../../src/data/events.js';
+  ensureCardArtDefs(document);
 
   const q = new URLSearchParams(location.search);
   const only = q.get('ids')?.split(',');
@@ -62,6 +68,30 @@
     }
     document.getElementById('groups').append(h, grid);
   }
+  // The drawn icons (src/ui/iconArt.js): gathering spots, items, gear, relics, the way on. `?icons=only` shows just these.
+  if (q.get('icons') === 'only') document.getElementById('groups').replaceChildren();
+  const h = document.createElement('h2');
+  h.textContent = `Icons (${Object.keys(ICONS).length})`;
+  const grid = document.createElement('div');
+  grid.className = 'grid';
+  for (const [name, draw] of Object.entries(ICONS)) {
+    const cell = document.createElement('figure');
+    cell.className = 'icon-cell';
+    cell.innerHTML = `${iconSvg(draw())}<figcaption>${name}</figcaption>`;
+    grid.append(cell);
+  }
+  document.getElementById('groups').append(h, grid);
+  const rh = document.createElement('h2');
+  rh.textContent = `Rooms (${ROOM_ICON_IDS.length})`;
+  const rgrid = document.createElement('div');
+  rgrid.className = 'grid';
+  for (const id of ROOM_ICON_IDS) {
+    const cell = document.createElement('figure');
+    cell.className = 'icon-cell icon-cell--room';
+    cell.innerHTML = `${iconSvg(roomIcon(id))}<figcaption>${EVENTS.byId[id]?.hint ?? id}</figcaption>`;
+    rgrid.append(cell);
+  }
+  document.getElementById('groups').append(rh, rgrid);
   document.body.dataset.ready = '1';
 </script>
 </body>

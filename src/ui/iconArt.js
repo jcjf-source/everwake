@@ -1,0 +1,284 @@
+/**
+ * Drawn icons: small pictures, in the same flat, faceted style as the card
+ * art (ui/cardArt.js, whose parts they share), for the things the player
+ * gathers, carries and is offered:
+ *  - what a gathering spot gives (`nodeIcon`: deadfall, loose stone, an herb
+ *    patch, berry bushes, a fish shoal), on the Gather buttons;
+ *  - items (`itemIcon`): supplies, samples, and every base of gear (a piece
+ *    built from parts shows its base);
+ *  - the relics, each its own (`relicIcon`); the way on, by the room it
+ *    leads to (`roomIcon`: the stair into the dark, the well with something
+ *    glinting in it, eyes in a cave mouth…), or a plain arch (`ICONS.room`);
+ *  - a bundle of things (`bundleIcon`): its first one or two, overlapping.
+ * Each is SVG markup in a 100 × 100 box (`iconSvg` wraps it). Pure strings;
+ * the page needs ensureCardArtDefs (ui/cardArt.js) for the shared glow.
+ */
+import {
+  f, poly, line, circle, at, fade, STEEL, GOLD, WOOD, LEATHER, BLOOD, FIRE, WARD, LEAF,
+  spark, sword, dagger, hatchet, spear, staff, torch, shield, stone, drops, flame, leaf, runes, flask, hourglass,
+} from './cardArt.js';
+import { baseOf } from '../data/items.js';
+
+// ---------------------------------------------------------------- new parts
+
+/** A log lying along `rot`, centred at (x, y): bark, and a cut end with rings. */
+function log(x, y, rot, len = 62, r = 9) {
+  const inner = poly([[-len / 2, -r], [len / 2, -r], [len / 2, 0], [-len / 2, 0]], '#8a6440')
+    + poly([[-len / 2, 0], [len / 2, 0], [len / 2, r], [-len / 2, r]], '#6a4a2c')
+    + line([[-len / 2 + 8, -r * 0.45], [len / 2 - 14, -r * 0.55]], '#5a3c22', 1.6) + line([[-len / 2 + 14, r * 0.5], [len / 2 - 8, r * 0.4]], '#4c3220', 1.6)
+    + `<ellipse cx="${f(len / 2)}" cy="0" rx="${f(r * 0.55)}" ry="${r}" fill="#d2b07a"/>`
+    + `<ellipse cx="${f(len / 2)}" cy="0" rx="${f(r * 0.3)}" ry="${f(r * 0.55)}" fill="none" stroke="#a7834f" stroke-width="1.2"/>`;
+  return at(x, y, rot, 1, inner);
+}
+
+/** A fish, nose to the right, at (x, y). */
+function fish(x, y, s = 1, rot = 0) {
+  const inner = `<path d="M-24 0C-12 -13 10 -13 22 0C10 13 -12 13 -24 0Z" fill="#b9c8cf"/><path d="M-24 0C-12 13 10 13 22 0Z" fill="#7f939c"/>`
+    + poly([[-22, 0], [-36, -11], [-33, 0], [-36, 11]], '#8fa2aa') + circle(13, -2.5, 2.2, '#1a2326') + line([[4, -8], [6, 8]], '#5f747c', 1.4);
+  return at(x, y, rot, s, inner);
+}
+
+/** A cluster of berries, with a leaf, at (x, y). */
+function berries(x, y, s = 1) {
+  const inner = leaf(10, -18, 0.55, 40) + [[-8, 2, 8], [6, 4, 8], [-1, -9, 7.5], [12, -8, 6.5], [-14, -8, 6]].map(([bx, by, r]) => circle(bx, by, r, '#b0283c') + circle(bx - r * 0.35, by - r * 0.35, r * 0.3, '#f08a96')).join('');
+  return at(x, y, 0, s, inner);
+}
+
+/** A parcel of rations, cloth-wrapped and tied. */
+function parcel(x, y, s = 1) {
+  const inner = poly([[-26, -8], [0, -20], [26, -8], [0, 4]], '#d9c49a') + poly([[-26, -8], [0, 4], [0, 24], [-26, 10]], '#b89c6a') + poly([[0, 4], [26, -8], [26, 10], [0, 24]], '#97794c')
+    + line([[-13, -14], [13, -2], [13, 17]], '#6a4a2c', 2.4) + line([[13, -14], [-13, -2], [-13, 17]], '#6a4a2c', 2.4) + circle(0, -8, 3, '#6a4a2c');
+  return at(x, y, 0, s, inner);
+}
+
+/** A sample vial: a narrow tube of `liquid`, stoppered; `glow` makes it shine. */
+function vial(x, y, liquid, s = 1, glow = false) {
+  const inner = (glow ? circle(0, 6, 26, liquid, ' opacity="0.3"') : '') + `<rect x="-9" y="-26" width="18" height="50" rx="9" fill="#dfe9ee" opacity="0.45"/>`
+    + `<rect x="-9" y="-4" width="18" height="28" rx="9" fill="${liquid}"/>` + `<rect x="-10" y="-32" width="20" height="8" rx="2" fill="#8a6a44"/>`
+    + `<rect x="-9" y="-26" width="18" height="50" rx="9" fill="none" stroke="#eef6f8" stroke-width="1.8"/>` + line([[-4, -20], [-4, 14]], '#fff', 2, ' opacity="0.6"');
+  return at(x, y, 0, s, inner);
+}
+
+/** A garment (armor), front on: `body` light and dark tones; `hood` for a cloak; `rings` for mail. */
+function garment(x, y, body, { hood = false, rings = false, s = 1 } = {}) {
+  const inner = poly([[-30, -14], [-14, -24], [0, -18], [0, 30], [-22, 30], [-22, 0], [-34, -2]], body[0])
+    + poly([[30, -14], [14, -24], [0, -18], [0, 30], [22, 30], [22, 0], [34, -2]], body[1])
+    + (hood ? poly([[-14, -24], [0, -40], [14, -24], [0, -14]], body[0]) + poly([[0, -40], [14, -24], [0, -14]], body[1]) + poly([[-6, -24], [6, -24], [0, -16]], '#1a1a18')
+      : poly([[-8, -22], [8, -22], [0, -12]], '#2a2420'))
+    + (rings ? [[-12, -2], [0, 2], [12, -2], [-14, 12], [-2, 14], [10, 12], [-10, 24], [6, 24]].map(([rx, ry]) => `<circle cx="${rx}" cy="${ry}" r="4.4" fill="none" stroke="#dfe6e8" stroke-width="1.6" opacity="0.8"/>`).join('') : '')
+    + line([[-20, 30], [20, 30]], '#00000055', 2.4);
+  return at(x, y, 0, s, inner);
+}
+
+/** A disc on a cord: a token or seal, `metal` its tones, with a mark of `mark`. */
+function disc(x, y, metal, mark = null, s = 1, hole = false) {
+  const inner = line([[-14, -34], [0, -22], [14, -34]], '#5a3a22', 2)
+    + circle(0, 0, 22, metal[1]) + `<path d="M-22 0A22 22 0 0 1 22 0Z" fill="${metal[0]}"/>` + `<circle cx="0" cy="0" r="17" fill="none" stroke="${metal[2]}" stroke-width="2"/>`
+    + (hole ? `<rect x="-5" y="-5" width="10" height="10" fill="#14201c" transform="rotate(45)"/>` : '') + (mark ? mark : '');
+  return at(x, y, 0, s, inner);
+}
+
+/** A fang, point down, at (x, y). */
+const fang = (x, y, s = 1, rot = 0, col = ['#f2ead2', '#cfc4a4']) => at(x, y, rot, s, poly([[-8, -22], [0, -24], [0, 24]], col[0]) + poly([[0, -24], [8, -22], [0, 24]], col[1]));
+
+// ---------------------------------------------------------------- the icons
+
+/** Every icon, by name: SVG markup in a 100 × 100 box. */
+export const ICONS = Object.freeze({
+  // What gathering spots give.
+  deadfall: () => log(46, 60, -18) + log(54, 44, 14, 56, 8) + leaf(80, 30, 0.45, 30),
+  looseStone: () => stone(36, 62, 1.15) + stone(66, 56, 0.95) + stone(52, 34, 0.75),
+  herbPatch: () => leaf(36, 52, 0.85, -35) + leaf(64, 50, 0.85, 30) + leaf(50, 42, 1, 0),
+  berryBushes: () => berries(50, 54, 1.25),
+  fishShoal: () => `<path d="M10 76Q30 70 50 76T90 76" fill="none" stroke="#9cc0e0" stroke-width="2.4" opacity="0.6"/>` + fish(46, 46, 1.15, -12) + fade(0.65, fish(70, 70, 0.6, 8)),
+  // Supplies and samples.
+  healingPotion: () => flask(50, 56, '#c8404a', 1.3),
+  herbs: () => leaf(40, 52, 0.95, -25) + leaf(60, 50, 0.95, 25),
+  food: () => berries(50, 54, 1.15),
+  rations: () => parcel(50, 52, 1.2),
+  wood: () => log(48, 56, -14) + log(52, 40, 10, 54, 8),
+  stone: () => stone(40, 58, 1.1) + stone(64, 50, 0.85),
+  stillwaterSample: () => vial(50, 52, '#5a9cc8', 1.15),
+  driftSample: () => vial(50, 52, '#c8d6e6', 1.15) + `<path d="M40 54C46 46 56 62 60 52" fill="none" stroke="#fff" stroke-width="2" opacity="0.8"/>`,
+  hollowLightSample: () => vial(50, 52, '#fff0b8', 1.15, true),
+  mirefogSample: () => vial(50, 52, '#8fa58a', 1.15),
+  // Gear, by its base.
+  huntingKnife: () => at(50, 50, 0, 1.45, dagger(-16, 16, -45, 40)),
+  shortSword: () => sword(24, 78, -45, 70),
+  hatchet: () => hatchet(24, 84, -62, 1.05),
+  spear: () => spear(14, 86, -45, 74, 1),
+  ashStaff: () => staff(18, 88, -50, 66, '#f6e3a2'),
+  paddedJerkin: () => garment(50, 54, ['#9a7a50', '#7c603c']),
+  wardedCloak: () => garment(50, 56, ['#6f8478', '#4e6256'], { hood: true }),
+  ringMail: () => garment(50, 54, ['#9aa8b0', '#6f7e86'], { rings: true }),
+  buckler: () => shield(50, 52, 34),
+  parryingDagger: () => at(50, 50, 0, 1.4, dagger(-16, 16, -45, 38) + poly([[-24, 10], [-10, 24], [-13, 27], [-27, 13]], GOLD[1])),
+  torch: () => torch(26, 86, -60, 1.15),
+  emberStone: () => stone(50, 58, 1.3, '#ffb060') + spark(64, 34, 5),
+  haresFoot: () => line([[50, 14], [50, 30]], '#5a3a22', 2) + at(50, 58, 0, 1, `<path d="M-14 -26C-4 -32 8 -30 12 -18C18 0 16 22 4 30C-8 34 -18 26 -18 12C-20 -2 -22 -18 -14 -26Z" fill="#c9b08a"/><path d="M12 -18C18 0 16 22 4 30C-2 24 0 0 -2 -24C4 -26 10 -24 12 -18Z" fill="#a88c66"/>`) + [[42, 82], [50, 86], [58, 82]].map(([x, y]) => circle(x, y, 4, '#e6d8bc')).join(''),
+  bronzeToken: () => disc(50, 58, ['#e0b070', '#b07a3a', '#7a5020'], line([[-7, -8], [0, 4], [7, -8]], '#f6dcae', 2.4)),
+  ironRing: () => `<ellipse cx="50" cy="56" rx="26" ry="22" fill="none" stroke="#6f7e86" stroke-width="11"/><ellipse cx="50" cy="56" rx="26" ry="22" fill="none" stroke="#b9c6cc" stroke-width="4" stroke-dasharray="30 120" transform="rotate(200 50 56)"/>`,
+  boneTalisman: () => `<path d="M14 26Q50 50 86 26" fill="none" stroke="#5a3a22" stroke-width="2.4"/>` + [[28, 40, -20], [42, 46, -8], [58, 46, 8], [72, 40, 20]].map(([x, y, r]) => fang(x, y + 16, 0.75, r)).join(''),
+  // The relics, each its own.
+  hollowCoin: () => disc(50, 54, ['#f2d68e', '#c9a95c', '#8f7232'], null, 1.15, true),
+  weepingStone: () => stone(50, 52, 1.35, '#9cc6e8') + drops([[40, 82, 3.6], [58, 88, 3]]).replace(/#b52d2a/g, '#5a9cc8').replace(/#e2584e/g, '#bfe0f4'),
+  thornknot: () => `<path d="M24 60C24 30 76 30 76 50S34 76 34 50 70 30 78 64" fill="none" stroke="#5a4a2a" stroke-width="7" stroke-linecap="round"/><path d="M24 60C24 30 76 30 76 50S34 76 34 50 70 30 78 64" fill="none" stroke="#8a7440" stroke-width="2.4" stroke-linecap="round"/>`
+    + [[30, 36, -30], [56, 34, 20], [74, 46, 70], [44, 72, 200], [64, 62, 150], [28, 62, 240]].map(([x, y, r]) => at(x, y, r, 1, poly([[-2.6, 0], [0, -9], [2.6, 0]], '#c9b080'))).join(''),
+  emberTooth: () => circle(50, 54, 30, FIRE[1], ' opacity="0.18"') + fang(50, 52, 1.5, 0, ['#ffd8a0', '#e46a26']) + spark(62, 30, 4),
+  ironSeed: () => at(50, 54, 20, 1, `<path d="M0 -32C18 -14 18 14 0 32C-18 14 -18 -14 0 -32Z" fill="#8d9aa0"/><path d="M0 -32C18 -14 18 14 0 32Z" fill="#5f6c72"/>`) + line([[44, 34], [56, 74]], '#c9d4d8', 1.6, ' opacity="0.7"'),
+  stillHourglass: () => hourglass(50, 52, 1.6),
+  glassMoth: () => at(50, 52, 0, 1, `<path d="M0 -4C-14 -30 -40 -24 -36 -4C-32 10 -14 6 0 0Z" fill="#dff2ff" opacity="0.55"/><path d="M0 -4C14 -30 40 -24 36 -4C32 10 14 6 0 0Z" fill="#dff2ff" opacity="0.55"/><path d="M0 2C-10 12 -26 26 -16 30C-8 32 -2 18 0 8Z" fill="#cfe6f6" opacity="0.45"/><path d="M0 2C10 12 26 26 16 30C8 32 2 18 0 8Z" fill="#cfe6f6" opacity="0.45"/>`
+    + `<path d="M0 -4C-14 -30 -40 -24 -36 -4C-32 10 -14 6 0 0ZM0 -4C14 -30 40 -24 36 -4C32 10 14 6 0 0Z" fill="none" stroke="#fff" stroke-width="1.4"/>` + `<ellipse cx="0" cy="4" rx="3.6" ry="14" fill="#4a3a30"/>` + line([[-2, -10], [-10, -22]], '#4a3a30', 1.2) + line([[2, -10], [10, -22]], '#4a3a30', 1.2)),
+  twinFang: () => fang(38, 50, 1.3, -12) + fang(62, 50, 1.3, 12),
+  coalHeart: () => circle(50, 54, 30, FIRE[2], ' opacity="0.2"') + at(50, 54, 0, 2.4, `<path d="M0 12C-14 2-14-10-6-10C-3-10-1-8 0-6C1-8 3-10 6-10C14-10 14 2 0 12Z" fill="#2a2420"/><path d="M0 12C14 2 14-10 6-10C3-10 1-8 0-6Z" fill="#1a1614"/>`) + line([[42, 46], [50, 56], [46, 64]], FIRE[1], 2.2) + line([[56, 44], [54, 54]], FIRE[2], 1.8),
+  redThread: () => `<path d="M20 70C10 40 50 20 60 40S30 76 50 70 90 40 80 26" fill="none" stroke="#b0283c" stroke-width="4" stroke-linecap="round"/><path d="M20 70C10 40 50 20 60 40S30 76 50 70 90 40 80 26" fill="none" stroke="#f08a96" stroke-width="1.2" stroke-linecap="round"/>`,
+  standingStone: () => `<ellipse cx="50" cy="88" rx="26" ry="5" fill="#000" opacity="0.3"/>` + poly([[34, 88], [38, 22], [52, 12], [50, 88]], '#a8a49a') + poly([[50, 88], [52, 12], [64, 24], [66, 88]], '#77736b') + line([[44, 40], [48, 50], [44, 60]], WARD, 2.4, ' opacity="0.8"'),
+  crowFeather: () => at(50, 52, -35, 1, `<path d="M0 -40C14 -20 14 20 0 40C-14 20 -14 -20 0 -40Z" fill="#2a2e36"/><path d="M0 -40C14 -20 14 20 0 40Z" fill="#1a1d24"/>` + line([[0, -38], [0, 46]], '#6a7080', 1.6) + [-24, -12, 0, 12, 24].map((yy) => line([[0, yy], [-9, yy - 6]], '#3c424e', 1)).join('')),
+  whettedShard: () => at(50, 50, -30, 1, poly([[-6, 36], [-10, -10], [0, -40], [4, -6]], STEEL[0]) + poly([[-6, 36], [4, -6], [0, -40], [10, -4], [6, 36]], STEEL[1]) + line([[0, -40], [-6, 36]], '#fff', 0.8)) + spark(66, 22, 5),
+  wardensSeal: () => disc(50, 56, ['#8fb0a0', '#5f8272', '#3f5a4e'], runes(0, 0, 11, '#e8fff4', 0.9), 1.1),
+  // The way on: an arch of old stone, light beyond it, a step up.
+  room: () => poly([[20, 90], [20, 40], [30, 40], [30, 90]], '#8d897f') + poly([[70, 90], [70, 40], [80, 40], [80, 90]], '#77736b')
+    + `<path d="M20 42A30 30 0 0 1 80 42L70 42A20 20 0 0 0 30 42Z" fill="#a8a49a"/>` + `<path d="M30 90L30 42A20 20 0 0 1 70 42L70 90Z" fill="#fff4cc" opacity="0.5"/>`
+    + circle(50, 60, 20, '#fff4cc', ' opacity="0.35"') + poly([[30, 90], [70, 90], [64, 82], [36, 82]], '#5f5b54'),
+});
+
+// ---------------------------------------------------------------- rooms (the way on, further in)
+
+/** Rough stone blocks in rows from (x, y) for w × h, lit from the upper left. */
+function masonry(x, y, w, h, rows = 4) {
+  let s = '';
+  const rh = h / rows;
+  for (let r = 0; r < rows; r++) {
+    const off = r % 2 ? 0 : 9;
+    for (let cx = x - off; cx < x + w; cx += 18) {
+      const a = Math.max(x, cx); const b = Math.min(x + w, cx + 17);
+      if (b - a < 3) continue;
+      s += poly([[a, y + r * rh], [b, y + r * rh], [b, y + (r + 1) * rh - 1.2], [a, y + (r + 1) * rh - 1.2]], (r + Math.round(cx / 18)) % 3 === 0 ? '#9a968c' : (r + Math.round(cx / 18)) % 3 === 1 ? '#8a867c' : '#7a766d');
+    }
+  }
+  return s;
+}
+
+/** A rock face with a dark mouth in it, as a cave's way in. */
+function caveRock(mouth = true) {
+  return `<ellipse cx="50" cy="92" rx="44" ry="5" fill="#000" opacity="0.3"/>`
+    + poly([[6, 92], [10, 54], [26, 28], [50, 16], [50, 92]], '#8a8378') + poly([[50, 16], [76, 26], [93, 52], [95, 92], [50, 92]], '#665f56')
+    + poly([[26, 28], [50, 16], [44, 34], [30, 40]], '#a49d90') + poly([[50, 16], [76, 26], [62, 34], [44, 34]], '#857d72')
+    + (mouth ? `<path d="M28 92L31 66Q50 34 69 66L72 92Z" fill="#0b0e0d"/><path d="M28 92L31 66Q50 34 69 66" fill="none" stroke="#4e4840" stroke-width="2"/>` : '');
+}
+
+/** A gateway: two stone posts and a lintel, `inner` seen through it. */
+const gateway = (inner = '') => masonry(10, 20, 80, 72, 5)
+  + `<path d="M32 92L32 46Q50 26 68 46L68 92Z" fill="#141a18"/>` + inner
+  + `<path d="M32 92L32 46Q50 26 68 46L68 92" fill="none" stroke="#b5b0a4" stroke-width="3"/>`;
+
+/** A skull, facing out, at (x, y). */
+const skull = (x, y, s = 1) => at(x, y, 0, s, `<path d="M-9 2C-11 -10 -6 -15 0 -15C6 -15 11 -10 9 2L6 4L6 9L-6 9L-6 4Z" fill="#e8dfc6"/><path d="M0 -15C6 -15 11 -10 9 2L6 4L6 9L0 9Z" fill="#c8bea2"/>`
+  + circle(-3.6, -3, 2.8, '#1a1714') + circle(3.6, -3, 2.8, '#1a1714') + poly([[-1, 1], [1, 1], [0, 4]], '#1a1714'));
+
+/** Two eyes glinting in the dark at (x, y). */
+const eyes = (x, y, s = 1, col = '#f2c94c') => at(x, y, 0, s, `<ellipse cx="-6" cy="0" rx="3.2" ry="2" fill="${col}"/><ellipse cx="6" cy="0" rx="3.2" ry="2" fill="${col}"/>` + circle(-6, 0, 6, col, ' opacity="0.25"') + circle(6, 0, 6, col, ' opacity="0.25"'));
+
+/** A bone lying at `rot`. */
+const bone = (x, y, rot, len = 26) => at(x, y, rot, 1, line([[-len / 2, 0], [len / 2, 0]], '#e2d8be', 4.4) + [-1, 1].map((k) => circle(k * len / 2, -2.4, 3, '#e2d8be') + circle(k * len / 2, 2.4, 3, '#cfc4a6')).join(''));
+
+/** Small candle flames standing at (x, y). */
+const candle = (x, y, h = 12) => `<rect x="${f(x - 2.5)}" y="${f(y - h)}" width="5" height="${h}" fill="#e8dfc6"/>` + at(x, y - h - 5, 0, 0.32, `${circle(0, 2, 16, FIRE[1], ' opacity="0.4"')}<path d="M0 -24C10 -10 14 -2 12 8C10 16 4 20 0 20C-4 20-10 16-12 8C-14-2-6-8 0-24Z" fill="${FIRE[1]}"/>`);
+
+/** Hoofprints in a line, going up into (x, y). */
+const tracks = (list) => list.map(([x, y, s]) => at(x, y, 0, s, `<ellipse cx="-3" cy="0" rx="2.6" ry="4.4" fill="#2a2118"/><ellipse cx="3" cy="0" rx="2.6" ry="4.4" fill="#2a2118"/>`)).join('');
+
+/** Rooms, by the event each leads to (data/events: ruins and caves), drawn to match what its line says. */
+const ROOMS = Object.freeze({
+  // "A stair goes down into the dark."
+  ruinsCellarStair: () => masonry(8, 14, 84, 30, 2) + poly([[8, 44], [92, 44], [92, 92], [8, 92]], '#141a18')
+    + [0, 1, 2, 3, 4].map((i) => poly([[16 + i * 8, 48 + i * 9], [84 - i * 8, 48 + i * 9], [80 - i * 8, 55 + i * 9], [20 + i * 8, 55 + i * 9]], i % 2 ? '#7a766d' : '#8a867c')).join('')
+    + `<rect x="8" y="44" width="84" height="48" fill="url(#ca-dark)"/>`,
+  // "Something stands very still in the gateway."
+  ruinsSentry: () => gateway(at(50, 92, 0, 1, poly([[-7, -46], [0, -46], [0, 0], [-8, 0], [-10, -22]], '#7d827e') + poly([[0, -46], [7, -46], [10, -22], [8, 0], [0, 0]], '#5c615d') + circle(0, -52, 7, '#7d827e') + eyes(0, -53, 0.32, '#e8f4ff'))),
+  // "Green growing behind broken walls."
+  ruinsWalledGarden: () => leaf(30, 40, 0.9, -30) + leaf(52, 30, 1, 10) + leaf(72, 42, 0.85, 35) + circle(42, 50, 4, '#f2a6c8') + circle(64, 36, 3.6, '#f2e08a')
+    + poly([[8, 92], [8, 58], [20, 54], [28, 62], [36, 56], [36, 92]], '#8a867c') + poly([[60, 92], [60, 62], [70, 54], [80, 60], [92, 56], [92, 92]], '#7a766d')
+    + masonry(36, 74, 24, 18, 2),
+  // "A well, and something glinting at the bottom."
+  ruinsDryWell: () => `<ellipse cx="50" cy="44" rx="34" ry="14" fill="#8a867c"/><ellipse cx="50" cy="46" rx="26" ry="10" fill="#0b0e0d"/>`
+    + poly([[16, 44], [84, 44], [84, 80], [16, 80]], '#7a766d') + `<ellipse cx="50" cy="80" rx="34" ry="12" fill="#6a665f"/>` + masonry(16, 48, 68, 30, 3).replace(/#9a968c/g, '#8a867c')
+    + spark(54, 47, 5),
+  // "Candles burn where nobody lives."
+  ruinsColdAltar: () => masonry(8, 10, 84, 40, 3).replace(/#9a968c|#8a867c|#7a766d/g, (m) => ({ '#9a968c': '#5e5b54', '#8a867c': '#55524c', '#7a766d': '#4c4944' }[m]))
+    + poly([[22, 62], [78, 62], [74, 92], [26, 92]], '#8a867c') + poly([[18, 56], [82, 56], [78, 64], [22, 64]], '#a8a49a')
+    + candle(32, 56, 12) + candle(46, 56, 16) + candle(62, 56, 10) + candle(72, 56, 14),
+  // "A tower still stands, mostly."
+  ruinsTowerStair: () => `<ellipse cx="50" cy="92" rx="30" ry="4" fill="#000" opacity="0.3"/>` + poly([[34, 92], [36, 22], [46, 14], [52, 22], [58, 12], [64, 24], [66, 92]], '#8a867c')
+    + poly([[50, 92], [52, 22], [58, 12], [64, 24], [66, 92]], '#6f6b63') + `<path d="M45 56L45 48Q50 42 55 48L55 56Z" fill="#141a18"/><path d="M45 80L45 70Q50 64 55 70L55 80Z" fill="#141a18"/>`
+    + poly([[24, 92], [30, 84], [36, 88], [32, 92]], '#7a766d'),
+  // "Low growling under a fallen roof."
+  ruinsTrappedWolf: () => poly([[8, 92], [8, 70], [92, 50], [92, 92]], '#141a18') + poly([[4, 72], [96, 46], [96, 56], [4, 80]], '#7a5436') + poly([[4, 72], [96, 46], [96, 50], [4, 76]], '#9a7a50')
+    + poly([[20, 92], [26, 76], [34, 92]], '#6a665f') + eyes(58, 74, 1) + line([[40, 84], [48, 82], [44, 88]], '#c8c2ee', 1.4, ' opacity="0.6"'),
+  // "A door with no handle, and fresh scratches."
+  ruinsSealedDoor: () => masonry(8, 12, 84, 80, 5) + poly([[30, 92], [30, 32], [70, 32], [70, 92]], '#5a3c24') + poly([[50, 92], [50, 32], [70, 32], [70, 92]], '#4a3220')
+    + line([[30, 50], [70, 50]], '#2a1c12', 2) + line([[30, 72], [70, 72]], '#2a1c12', 2)
+    + [[38, 58], [44, 56], [50, 54]].map(([x, y]) => line([[x, y], [x + 8, y + 14]], '#e8d8b8', 1.6)).join(''),
+  // "A roof showing above black water."
+  ruinsDrownedChapel: () => poly([[6, 58], [94, 58], [94, 92], [6, 92]], '#0e1a1e') + poly([[24, 62], [50, 26], [76, 62]], '#6a665f') + poly([[50, 26], [76, 62], [50, 62]], '#55524c')
+    + poly([[47, 26], [53, 26], [53, 14], [47, 14]], '#6a665f') + line([[44, 18], [56, 18]], '#6a665f', 3)
+    + `<path d="M10 66Q30 62 50 66T90 66M16 78Q36 74 56 78T96 78" fill="none" stroke="#5a7a86" stroke-width="1.6" opacity="0.7"/>`,
+  // "Skulls set into the walls."
+  ruinsOssuary: () => masonry(6, 10, 88, 82, 5).replace(/#9a968c|#8a867c|#7a766d/g, (m) => ({ '#9a968c': '#7d796f', '#8a867c': '#716d64', '#7a766d': '#66625a' }[m]))
+    + [[24, 30], [50, 30], [76, 30], [37, 56], [63, 56], [24, 80], [50, 80], [76, 80]].map(([x, y]) => circle(x, y, 11, '#1a1714') + skull(x, y + 2, 0.72)).join(''),
+  // "A great hall, fallen in on itself."
+  ruinsCollapsedHall: () => `<ellipse cx="50" cy="90" rx="44" ry="5" fill="#000" opacity="0.3"/>`
+    + [[16, 26], [40, 40], [62, 18], [84, 50]].map(([x, top]) => poly([[x - 6, 90], [x - 6, top], [x + 6, top + 6], [x + 6, 90]], '#9a968c') + poly([[x, 90], [x, top + 3], [x + 6, top + 6], [x + 6, 90]], '#7a766d')).join('')
+    + poly([[22, 70], [52, 58], [56, 64], [26, 76]], '#8a867c') + poly([[30, 90], [40, 78], [52, 82], [60, 90]], '#7a766d') + poly([[60, 90], [66, 80], [78, 84], [80, 90]], '#8a867c'),
+  // "A watchtower with a fire-basket on top."
+  ruinsBeacon: () => `<ellipse cx="50" cy="92" rx="22" ry="4" fill="#000" opacity="0.3"/>` + poly([[38, 92], [40, 40], [50, 36], [50, 92]], '#8a867c') + poly([[50, 92], [50, 36], [60, 40], [62, 92]], '#6f6b63')
+    + poly([[34, 38], [66, 38], [62, 30], [38, 30]], '#4a4440') + flame(50, 18, 0.9) + `<path d="M46 60L46 52Q50 48 54 52L54 60Z" fill="#141a18"/>`,
+  // "A dark mouth in the rock."
+  caveDarkMouth: () => caveRock(),
+  // "Fresh tracks lead inside."
+  // (Mud in front of the mouth, so the prints show.)
+  caveSleepingBoar: () => caveRock() + `<ellipse cx="50" cy="92" rx="30" ry="7" fill="#8a6f52"/>` + tracks([[38, 95, 1.1], [52, 92, 1], [44, 88, 0.85], [56, 86, 0.75]]),
+  // "Water running somewhere in the rock."
+  caveSpring: () => caveRock(false) + `<path d="M36 40C38 54 34 66 40 80" fill="none" stroke="#9cd0ee" stroke-width="4" stroke-linecap="round"/><path d="M36 40C38 54 34 66 40 80" fill="none" stroke="#e8f6ff" stroke-width="1.4"/>`
+    + `<ellipse cx="46" cy="84" rx="22" ry="6" fill="#4f86a8"/><ellipse cx="46" cy="84" rx="14" ry="3.4" fill="none" stroke="#bfe0f4" stroke-width="1.2"/>`,
+  // "Old bones at the cave mouth."
+  caveBonePile: () => caveRock() + bone(36, 88, 12) + bone(56, 86, -20, 22) + skull(66, 82, 0.8) + bone(44, 80, 70, 20),
+  // "Something glitters in the rock."
+  caveCrystalVein: () => caveRock(false) + [[34, 56, -18, 1], [46, 48, 6, 1.3], [58, 58, 24, 1], [44, 66, -40, 0.8]].map(([x, y, r, s]) => at(x, y, r, s, poly([[-5, 8], [0, -14], [5, 8]], '#b9a8f0') + poly([[0, -14], [5, 8], [0, 8]], '#8a74d0'))).join('')
+    + spark(48, 40, 5) + spark(62, 52, 3),
+  // "A low growl from the dark."
+  caveWolfDen: () => caveRock() + eyes(50, 70, 1.1) + line([[40, 56], [44, 52], [48, 56]], '#c8c2ee', 1.2, ' opacity="0.5"'),
+  // "A shallow cave, dry and out of the wind."
+  caveQuietLedge: () => `<ellipse cx="50" cy="92" rx="44" ry="5" fill="#000" opacity="0.3"/>` + poly([[4, 50], [20, 22], [60, 14], [96, 30], [96, 46], [70, 40], [30, 42]], '#8a8378')
+    + poly([[60, 14], [96, 30], [96, 46], [70, 40]], '#665f56') + poly([[10, 48], [90, 44], [92, 92], [8, 92]], '#2a2622')
+    + poly([[24, 84], [70, 80], [72, 88], [26, 92]], '#7a5436') + poly([[24, 84], [70, 80], [70, 82], [24, 86]], '#9a7a50') + line([[80, 58], [92, 54]], '#cfe6ff', 1.4, ' opacity="0.4"'),
+});
+
+/** The picture of the room a choice leads to (an event id); the plain way on for any other. */
+export const roomIcon = (id) => (ROOMS[id] ?? ICONS.room)();
+
+/** The rooms drawn, by event id (for tests and the gallery). */
+export const ROOM_ICON_IDS = Object.freeze(Object.keys(ROOMS));
+
+/** The icon of an item id: its own, or its base's for a piece built from parts; null if none. */
+export function itemIcon(id) {
+  const name = ICONS[id] ? id : ICONS[baseOf(id)] ? baseOf(id) : null;
+  return name ? ICONS[name]() : null;
+}
+
+/** The icon of a gathering spot's kind (data/resources.js NODE_KINDS); null if none. */
+export const nodeIcon = (type) => (ICONS[type] ? ICONS[type]() : null);
+
+/** The icon of a relic; a plain seal if it has none of its own. */
+export const relicIcon = (id) => (ICONS[id] ?? ICONS.wardensSeal)();
+
+/** A bundle of items (`{ id: count }`): its first one, or its first two overlapping; null if none has an icon. */
+export function bundleIcon(items) {
+  const ids = Object.keys(items ?? {}).filter((id) => itemIcon(id));
+  if (ids.length === 0) return null;
+  if (ids.length === 1) return itemIcon(ids[0]);
+  return at(-14, -10, 0, 0.82, itemIcon(ids[0])) + at(32, 28, 0, 0.7, itemIcon(ids[1]));
+}
+
+/** An icon's markup as a whole SVG element (viewBox 0 0 100 100), for innerHTML. */
+export const iconSvg = (inner, cls = 'icon-art') => `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true">${inner}</svg>`;
