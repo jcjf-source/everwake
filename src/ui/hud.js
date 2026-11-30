@@ -11,7 +11,7 @@
 import { hexDistance } from '../world/hex.js';
 import { toolDef } from '../data/research.js';
 import { ensureCardArtDefs } from './cardArt.js';
-import { ICONS, iconSvg } from './iconArt.js';
+import { ICONS, iconSvg, itemIcon } from './iconArt.js';
 
 const fmt = (n) => (n < 0 ? `−${-n}` : String(n)); // proper minus sign
 
@@ -66,6 +66,11 @@ export function createHud(el, handlers) {
   el.zoomOut.addEventListener('click', () => handlers.onZoomStep(1 / 1.25));
   el.recenter.addEventListener('click', () => handlers.onRecenter());
   el.wait.addEventListener('click', () => handlers.onWait());
+  // The Pack button on the left edge is a drawn rucksack.
+  if (el.packArt) {
+    ensureCardArtDefs(document);
+    el.packArt.innerHTML = iconSvg(ICONS.pack());
+  }
   // What can be done here is shown in four places (showActions); a press in any of them is the same action.
   for (const box of [el.actions, el.heal, el.place, el.utility]) {
     box?.addEventListener('click', (e) => {
@@ -111,19 +116,25 @@ export function createHud(el, handlers) {
       if (el.clock.textContent !== text) el.clock.textContent = text;
     },
     /**
-     * Carried resources: `[{ id, name, count }]`. The text reads
-     * "Wood 2 · Stone 0 · …" (gatherText.describeInventory).
+     * Carried resources: `[{ id, name, count }]`, each its small drawing
+     * (ui/iconArt.js) and its count; the name is in the title and read out
+     * ("Wood 2"). Rebuilt only when a count changes.
      */
     showInventory(entries) {
-      el.inventory.replaceChildren();
-      entries.forEach((e, i) => {
-        if (i > 0) el.inventory.append(' · ');
+      const sig = entries.map((e) => `${e.id}:${e.count}`).join();
+      if (el.inventory.dataset.said === sig) return;
+      el.inventory.dataset.said = sig;
+      ensureCardArtDefs(document);
+      el.inventory.replaceChildren(...entries.map((e) => {
         const span = document.createElement('span');
         span.className = e.count > 0 ? 'inv-item' : 'inv-item inv-item--empty';
         span.dataset.resource = e.id;
-        span.textContent = `${e.name} ${e.count}`;
-        el.inventory.append(span);
-      });
+        span.title = `${e.name} ${e.count}`;
+        const art = itemIcon(e.id);
+        span.innerHTML = `${art ? iconSvg(art, 'icon-art inv-item__icon') : ''}<span class="sr-only">${e.name} </span>`;
+        span.append(String(e.count));
+        return span;
+      }));
     },
     /**
      * What can be done here (`[{ key, kind: 'use' | 'interact' | 'gather' |

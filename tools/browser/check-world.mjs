@@ -136,7 +136,7 @@ async function verifyLayout(name, w) {
     const ids = ['seed-button', 'health-status', 'clock-status', 'wait-button', 'pack-button', 'wake-bar', 'selection-readout', 'zoom-in', 'zoom-out', 'recenter'];
     const bad = ids.filter((id) => !vis(id));
     const bs = [...document.querySelectorAll('#wake-bar, #selection-readout')].map(e => e.getBoundingClientRect());
-    const covered = [...document.querySelectorAll('.hud-zoom button, .hud-info button')].filter(c => { const r = c.getBoundingClientRect(); return bs.some(b => !(r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom)); }).map(c => c.id);
+    const covered = [...document.querySelectorAll('.hud-zoom button, .hud-info button, .hud-pack button')].filter(c => { const r = c.getBoundingClientRect(); return bs.some(b => !(r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom)); }).map(c => c.id);
     return { bad, covered, sw: document.scrollingElement.scrollWidth };
   })()`);
   check(box.bad.length === 0, `the HUD is on screen ${box.bad.join(', ')}`);

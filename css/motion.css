@@ -169,7 +169,7 @@
      pops up when it changes; the bars fill rather than jump. */
   .hud-top { animation: fade-in 1.12s ease-out backwards; }
   .hud-info { animation: slide-in 0.84s 0.21s var(--ease-out) backwards; }
-  .hud-zoom { animation: fade-in 0.84s 0.42s ease-out backwards; }
+  .hud-zoom, .hud-pack { animation: fade-in 0.84s 0.42s ease-out backwards; }
   .hud-bottom { animation: fade-in 0.84s 0.35s ease-out backwards; }
   .hud-actions-row .hud-button { animation: pop-in 0.3s var(--ease-spring) backwards; }
   .hud-actions-row .hud-button:nth-child(2) { animation-delay: 0.07s; }

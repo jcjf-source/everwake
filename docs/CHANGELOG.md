@@ -5,6 +5,10 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### The Pack on the left, resources as pictures
+- **The Pack is a drawn rucksack** on its own button at the left edge, halfway down (the view buttons' mirror on the right); on a phone on its side, where the status panel fills the left, it sits at the bottom left.
+- **Carried resources are small pictures with their counts** in the status panel (logs, stones, herbs, berries), each named in its tooltip and read out in full; what you have none of is greyed.
+
 ### A visual pass
 Every screen the browser checks reach was looked over at four sizes (desktop, large desktop, phone upright and on its side). Fixed:
 - **Battle, phone upright:** the four actions (Strike, Use item, End turn, Flee) stand in two rows of two beside the orb, so none breaks its words onto two lines.

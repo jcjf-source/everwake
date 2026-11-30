@@ -1008,6 +1008,7 @@ async function boot() {
       clock: document.getElementById('clock-status'),
       wait: document.getElementById('wait-button'),
       inventory: document.getElementById('inventory-status'),
+      packArt: document.getElementById('pack-art'),
       health: document.getElementById('health-status'),
       actions: document.getElementById('context-actions'),
       // What can be done here is shown in three places (ui/hud.js showActions).
