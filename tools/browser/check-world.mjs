@@ -108,6 +108,8 @@ async function load({ game = null, keepSave = false } = {}) {
   await until(() => ev(`!!document.getElementById('seed-text') && document.getElementById('seed-text').textContent.length > 0`));
   await frame();
   if (await isOpen('start-dialog')) await clickEl('#start-continue');
+  // A new wanderer's brief (ui/briefText.js) is put away, as a player would, so the map is clear to tap.
+  if (await ev(`!document.getElementById('brief').hidden && !document.querySelector('dialog[open]')`)) await clickEl('#brief-close');
   await frame();
 }
 

@@ -260,6 +260,42 @@ html, body {
 .place-card[data-threat="dangerous"] { border-left-color: rgb(236, 158, 86); }
 .place-card[data-threat="beyond"] { border-left-color: rgb(232, 104, 92); }
 .place-card__action { flex: 0 0 auto; }
+/* What beating a guard is worth: in gold, under who holds it. */
+.place-card__lines li[data-kind="mastery"] { color: var(--gold-hi); font-style: italic; }
+
+/* The brief (ui/briefText.js): what a new wanderer is told on setting out, above the rest of the bottom stack. */
+.hud-brief {
+  width: min(34rem, calc(100vw - 1.5rem));
+  padding: 0.7rem 0.9rem 0.75rem 1.1rem;
+  background: var(--panel);
+  border: 1px solid var(--gold-line);
+  border-left: 3px solid var(--gold-hi);
+  border-radius: 8px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0.2rem 0.8rem;
+}
+.hud-brief[hidden] { display: none; }
+.hud-brief__title {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-hi);
+}
+.hud-brief__lines { margin: 0; padding: 0 0 0 1.1rem; font-size: 0.92rem; line-height: 1.4; color: var(--parchment); }
+.hud-brief__lines li + li { margin-top: 0.2rem; }
+.hud-brief__lines li::marker { color: var(--gold); }
+.hud-brief .hud-button { min-height: 2.2rem; }
+@media (max-width: 520px) {
+  .hud-brief { grid-template-columns: 1fr; width: calc(100vw - var(--tap) - 3.4rem); align-self: flex-start; }
+  .hud-brief__lines { font-size: 0.86rem; }
+  .hud-brief .hud-button { justify-self: end; }
+}
 .hud-button--main { min-height: 3.2rem; padding: 0 1.4rem; font-size: 1.05rem; }
 @media (max-width: 520px) {
   /* Narrow screens: the card keeps to the left, clear of the view buttons down the right edge. */
@@ -267,21 +303,27 @@ html, body {
   .place-card .hud-button--main { width: 100%; justify-content: center; }
 }
 
-/* Healing, beside the health it restores (top left). */
-.hud-heal { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+/*
+ * Healing: a column above the Pack on the left edge, as wide as it. Each is the drawing of what it uses and
+ * what it heals ("+5"); its name is in its title and read out ("Eat herbs: +5 health (2 carried)").
+ */
+.hud-heal { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
 .hud-heal[hidden] { display: none; }
 .hud-button--heal {
-  display: inline-flex;
+  width: 4.6rem;
+  min-height: 2.9rem;
+  padding: 0.2rem 0.35rem 0.2rem 0.25rem;
+  display: flex;
   align-items: center;
-  gap: 0.4em;
+  justify-content: space-between;
+  gap: 0.2rem;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  line-height: 1;
 }
-.hud-button--heal::before {
-  content: "";
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 50%;
-  background: var(--res, var(--gold));
-}
+.hud-button--heal.has-icon .hud-button__label { display: none; }
+.hud-button--heal .hud-button__where { color: var(--gold-hi); font-weight: 700; }
+.hud-button--heal:not(.has-icon) { flex-direction: column; justify-content: center; font-size: 0.75rem; }
 /* Beside Wait: making camp, when it can be made. */
 .hud-clock__buttons, .hud-utility { display: inline-flex; align-items: center; gap: 0.35rem; }
 .hud-utility:empty { display: none; }
@@ -359,7 +401,6 @@ html, body {
 }
 .hud-button--gather .hud-button__icon { width: 3.2rem; height: 3.2rem; }
 .hud-button--use.has-icon .hud-button__icon { width: 2.4rem; height: 2.4rem; }
-.hud-button--heal.has-icon { padding-left: 0.3rem; }
 
 .hud-readout {
   width: max-content;
@@ -575,8 +616,10 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   /* The place card in one line: its name, who holds it, its button. */
   .place-card { width: auto; max-width: calc(100vw - 2 * var(--tap) - 4rem); padding: 0.3rem 0.5rem 0.3rem 0.7rem; gap: 0.6rem; }
   .place-card__kicker, .place-card__lines li:not([data-kind="guard"]) { display: none; }
+  .hud-brief { flex-basis: 100%; width: auto; padding: 0.35rem 0.6rem; }
+  .hud-brief__title { display: none; }
+  .hud-brief__lines { font-size: 0.78rem; line-height: 1.3; }
   .place-card__title { margin: 0; font-size: 1rem; }
-  .hud-button--heal { min-height: 2rem; }
 }
 @media (max-width: 420px) {
   .hud-status--health { min-width: 0; }
@@ -594,11 +637,17 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 /* The Pack: a drawn rucksack on the left edge, vertically centred (the view buttons' mirror on the right). */
 .hud-pack {
   position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
   left: max(0.75rem, env(safe-area-inset-left));
   top: 50%;
   transform: translateY(-50%);
   pointer-events: none;
 }
+/* With healing above it, the column starts a little above the middle, and never higher than just under the status panel. */
+.hud-pack:has(.hud-heal:not([hidden])) { top: max(16rem, calc(50% - 8rem)); transform: none; }
 .hud-button--pack {
   width: 4.6rem;
   height: 5.2rem;
@@ -620,9 +669,15 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 /* A phone on its side: under the status panel there is no room, so the Pack goes to the bottom left,
    beside the bottom stack (which keeps clear of both edges). */
 @media (max-height: 500px) {
-  .hud-pack { top: auto; bottom: max(0.6rem, env(safe-area-inset-bottom)); transform: none; }
+  .hud-pack, .hud-pack:has(.hud-heal:not([hidden])) { top: auto; bottom: max(0.6rem, env(safe-area-inset-bottom)); transform: none; }
   .hud-button--pack { width: 4rem; height: 4.4rem; font-size: 0.85rem; }
   .hud-button--pack .hud-button__icon { width: 2.8rem; height: 2.8rem; }
+  /* The healing above it in two columns, each its drawing and "+5", to stay under the status panel. */
+  .hud-pack { align-items: flex-start; }
+  .hud-heal { display: grid; grid-template-columns: repeat(2, 2.9rem); gap: 0.3rem; }
+  .hud-heal[hidden] { display: none; }
+  .hud-button--heal { width: 2.9rem; min-height: 0; padding: 0.2rem 0 0.15rem; flex-direction: column; justify-content: center; font-size: 0.72rem; border-radius: 10px; }
+  .hud-button--use.has-icon .hud-button__icon { width: 1.8rem; height: 1.8rem; }
   .inv-item__icon { width: 1.7rem; height: 1.7rem; }
 }
 [data-resource="wood"] { --res: rgb(168, 120, 76); }

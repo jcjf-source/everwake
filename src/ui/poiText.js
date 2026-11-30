@@ -89,7 +89,10 @@ const hintOf = (s) => siteHint(s.poi.type, { event: s.event ?? null, used: s.lef
  * dark." (W05: with its hint, when it has one).
  * @param {{ poi: { type: string, name: string, uses: number }, def: object, left: number, event?: string | null }} s POI state (systems/pois.js)
  */
-export const describePoi = (s) => [`${poiName(s.poi.type, s.poi.name)}`, guardText(s), stateText(s), hintOf(s)].filter(Boolean).join(' · ');
+export const describePoi = (s) => [`${poiName(s.poi.type, s.poi.name)}`, guardText(s), masteryText(s), stateText(s), hintOf(s)].filter(Boolean).join(' · ');
+
+/** What beating a site's guard is worth: "beat it to master a technique"; null when nobody holds it, or no more can be mastered. */
+export const masteryText = (s) => (s.guard?.masters ? 'beat it to master a technique' : null);
 
 /** Who holds a site, and how the fight reads: "held by a Skeleton (a fair fight)"; null for a site nobody holds. */
 export function guardText(s) {
@@ -189,7 +192,7 @@ export function interactButton(o) {
     return {
       text: `Fight ${foe}`,
       where,
-      label: `Fight the ${foe} that holds ${o.poi.name} ${whereLong} (${THREAT_TEXT[o.guard.threat]})`,
+      label: `Fight the ${foe} that holds ${o.poi.name} ${whereLong} (${THREAT_TEXT[o.guard.threat]})${o.guard.masters ? ': win to master a technique' : ''}`,
     };
   }
   return {
@@ -201,18 +204,20 @@ export function interactButton(o) {
 
 /**
  * The place card (ui/hud.js): what the HUD shows of the site in reach, above its one main button.
- * `{ kicker, title, lines: [{ kind: 'guard' | 'state' | 'hint', text }], threat }`: the kind of place and
- * where it is ("Ruins · to the east"), its name, then who holds it and how the fight reads, what is left
- * of it, and its hint. `threat` (systems/threat.js) is the guard's reading, or null for a site nobody holds.
+ * `{ kicker, title, lines: [{ kind: 'guard' | 'mastery' | 'state' | 'hint', text }], threat }`: the kind of
+ * place and where it is ("Ruins · to the east"), its name, then who holds it and how the fight reads and
+ * what beating it is worth (a technique mastered for good), what is left of it, and its hint. `threat` (systems/threat.js) is the guard's reading, or null for a site nobody holds.
  */
 export function placeCard(o) {
   const where = o.direction === null || o.direction === undefined ? 'here' : `to the ${DIRECTION_NAMES[o.direction]}`;
   const guard = guardText(o);
   const hint = hintOf(o);
   const lines = [];
-  if (guard) lines.push({ kind: 'guard', text: cap(guard) });
+  if (guard) {
+    lines.push({ kind: 'guard', text: cap(guard) });
+    if (o.guard.masters) lines.push({ kind: 'mastery', text: 'Beat it to master a technique: it starts in your deck on every expedition after' });
   // (A held site's own state waits until it is yours to use.)
-  else lines.push({ kind: 'state', text: cap(stateText(o)) });
+  } else lines.push({ kind: 'state', text: cap(stateText(o)) });
   if (hint) lines.push({ kind: 'hint', text: hint });
   return { kicker: `${o.def.name} · ${where}`, title: o.poi.name, lines, threat: o.guard?.threat ?? null };
 }

@@ -111,13 +111,22 @@ test('a guard holds its site: it never notices you, never moves, and says so', (
 test('a held site says who holds it and how the fight reads, and its button starts the fight', () => {
   const { game, guard, site } = atHeldSite((e) => !e.elite);
   const s = poiState(game, site);
-  assert.deepEqual(s.guard, { id: guard.id, type: guard.type, elite: null, health: guard.health, maxHealth: guard.maxHealth, threat: threatOf(game, guard) });
+  assert.deepEqual(s.guard, { id: guard.id, type: guard.type, elite: null, health: guard.health, maxHealth: guard.maxHealth, threat: threatOf(game, guard), masters: true });
   const name = ENEMY_TYPES[guard.type].name;
+  // What beating it is worth, said wherever it is held: the readout, the button, the place card.
+  assert.ok(poiText.describePoi(s).includes('beat it to master a technique'));
   assert.ok(poiText.describePoi(s).includes(`held by ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} (${enemyText.THREAT_TEXT[s.guard.threat]})`), poiText.describePoi(s));
   const o = interactOptions(game).find((x) => hexEquals(x.at, site));
   const button = poiText.interactButton(o);
   assert.equal(button.text, `Fight ${name.toLowerCase()}`);
-  assert.match(button.label, new RegExp(`^Fight the ${name.toLowerCase()} that holds ${site.name} .*\\(${enemyText.THREAT_TEXT[s.guard.threat]}\\)$`));
+  assert.match(button.label, new RegExp(`^Fight the ${name.toLowerCase()} that holds ${site.name} .*\\(${enemyText.THREAT_TEXT[s.guard.threat]}\\): win to master a technique$`));
+  assert.ok(poiText.placeCard(o).lines.some((l) => l.kind === 'mastery'));
+  // With no room to master another, nothing is promised.
+  game.progress.mastered = Array.from({ length: 8 }, (_, i) => `t${i}`);
+  const full = interactOptions(game).find((x) => hexEquals(x.at, site));
+  assert.equal(full.guard.masters, false);
+  assert.ok(!poiText.placeCard(full).lines.some((l) => l.kind === 'mastery') && !/master/.test(poiText.interactButton(full).label));
+  game.progress.mastered = [];
   // A guard standing on ground not yet on the map is not told.
   const fresh = createGame(world);
   assert.equal(poiState(fresh, site).guard, undefined);

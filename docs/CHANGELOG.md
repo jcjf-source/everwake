@@ -5,6 +5,18 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Healing beside the Pack
+- **Herbs, food, rations and healing potions are a column above the Pack** on the left edge, each as wide as the Pack button: the drawing of what it uses and what it heals ("+5"). The name is in its tooltip and read out in full. With healing to show, the column starts just under the status panel; on a phone on its side the buttons sit two by two above the Pack, at the bottom left.
+
+### Told what guards are worth
+- **A brief on setting out**, until your first technique is mastered: sites on the skyline hold what you came for; beat a site's guard to master a technique, which starts in your deck on every expedition after; every step, gather and fight wakes the land, and when it breaks the Hound hunts you. It sits above the Wake bar for the first 12 turns of an expedition, or until put away with **Got it**.
+- **Held sites say it too:** the place card adds, in gold, *Beat it to master a technique: it starts in your deck on every expedition after*; the readout says *beat it to master a technique*, and so does the fight button's full name. Nothing is promised once there is no room left to master another.
+
+### Stone, herbs and berries stand in the world
+- **Gathering spots are things on the ground**, not marks over the hex: a heap of grey stones, a clump of herbs with pale flowers, berry bushes hung with red berries. They stand in the front right of their hex, turned each their own way, and trees keep off them. A spent spot shows what was taken: the stones gone, leaving scraped earth and a few chips; the herbs cut down to stalks; the bush bare of berries.
+- **The ring round one you can gather** lies on the ground at its foot.
+- Deadfall and fish keep their marks for now; zoomed far out, every spot is still a coloured dot.
+
 ### The Pack on the left, resources as pictures
 - **The Pack is a drawn rucksack** on its own button at the left edge, halfway down (the view buttons' mirror on the right); on a phone on its side, where the status panel fills the left, it sits at the bottom left.
 - **Carried resources are small pictures with their counts** in the status panel (logs, stones, herbs, berries), each named in its tooltip and read out in full; what you have none of is greyed.

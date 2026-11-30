@@ -95,6 +95,7 @@ async function boot() {
     wakestormText,
     wispArt,
     { isPassOpen },
+    briefText,
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -172,6 +173,7 @@ async function boot() {
     import('./ui/wakestormText.js'),
     import('./render/wispArt.js'),
     import('./systems/relics.js'),
+    import('./ui/briefText.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
@@ -313,7 +315,8 @@ async function boot() {
   // that cannot be reached; `selected` is the hex the readout talks about;
   // `travelTarget` is the node a route is walking next to, or the site it heads for, if any;
   // `towards` (W07) is that site while the walk goes on in legs until it is in reach.
-  const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, towards: null };
+  // `briefPutAway`: the number of the expedition whose brief (ui/briefText.js) was put away.
+  const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, towards: null, briefPutAway: null };
   let readoutText = text.MOVE_HINT;
   let cam = null; // created once the canvas has a size
 
@@ -778,6 +781,7 @@ async function boot() {
     hud.showClock(clockText.describeClock(game.expedition, game.clock.turn));
     hud.setWaitEnabled(!travel.active && game.expedition.status === 'active');
     hud.showInventory(itemText.inventoryEntries(player.inventory));
+    hud.showBrief(briefText.briefShown(game, ui.briefPutAway) ? briefText.BRIEF : null);
     hud.showActions(contextOptions().map(buttonFor));
     showWakeBar();
     showMusicMood();
@@ -1009,6 +1013,10 @@ async function boot() {
       wait: document.getElementById('wait-button'),
       inventory: document.getElementById('inventory-status'),
       packArt: document.getElementById('pack-art'),
+      brief: document.getElementById('brief'),
+      briefTitle: document.getElementById('brief-title'),
+      briefLines: document.getElementById('brief-lines'),
+      briefClose: document.getElementById('brief-close'),
       health: document.getElementById('health-status'),
       actions: document.getElementById('context-actions'),
       // What can be done here is shown in three places (ui/hud.js showActions).
@@ -1031,6 +1039,10 @@ async function boot() {
       },
       onRecenter() {
         updateCamera(camera.centerOnHex(cam, player.position));
+      },
+      onBriefClose() {
+        ui.briefPutAway = game.expedition?.number ?? null;
+        refresh();
       },
       onWait() {
         if (travel.active) return; // the button is disabled while travelling
