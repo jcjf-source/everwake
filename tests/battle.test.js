@@ -67,7 +67,7 @@ const SLASH = damageOf(4 + 1, WOLF.defense);
 
 test('battle cards and the gear that gives them are valid', () => {
   for (const id of BATTLE_CARD_IDS) assert.deepEqual(validateBattleCard(BATTLE_CARDS[id]), [], id);
-  for (const id of ITEM_IDS.filter(slotOf)) assert.deepEqual(validateGearCards(ITEMS[id]), [], id);
+  for (const id of ITEM_IDS.filter((id) => slotOf(id) && ITEMS[id].kind !== 'charm')) assert.deepEqual(validateGearCards(ITEMS[id]), [], id); // a charm gives no cards
   assert.deepEqual(ITEMS.huntingKnife.battleCards, { slash: 4, lunge: 1 });
   assert.deepEqual(ITEMS.paddedJerkin.battleCards, { brace: 4, sidestep: 1 });
   const bad = (more) => validateBattleCard({ id: 'x', name: 'X', about: 'x.', cost: 1, rarity: 'common', ...more }).length > 0;

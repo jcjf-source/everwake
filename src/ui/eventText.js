@@ -327,8 +327,8 @@ export function choiceText(c, ctx) {
   return { text: `Relic: ${d?.name ?? idName(c.relic)}`, detail: `${d.upside} Catch: ${catchText(c.relic, ctx.known(c.relic))}` };
 }
 
-/** A card's face (ui/cardFace.js) for a pick: `kind` its frame, `charges` a charged card's uses. */
-function cardFaceOf(id, { honed = false, kind = null, charges = null } = {}) {
+/** A card's face (ui/cardFace.js) for a pick or the Pack: `kind` its frame, `charges` a charged card's uses. */
+export function cardFaceOf(id, { honed = false, kind = null, charges = null } = {}) {
   const def = cardAs(id, honed);
   if (!def) return null;
   const art = def.attack?.spell ? 'spell' : def.attack ? 'attack' : def.heal ? 'heal' : def.block || def.ward || def.doubleBlock ? 'block'

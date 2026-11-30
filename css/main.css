@@ -805,7 +805,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .journal-entry[data-kind="interacted"] .journal-entry__text { color: var(--fog); }
 
 /* Lists of things with a button each: the Pack, and the sanctuary's upgrades, research and crafting. */
-.pack-dialog { width: min(calc(100vw - 1.5rem), 40rem); }
+.pack-dialog { width: min(calc(100vw - 1.5rem), 44rem); }
 .pack-heading {
   display: flex;
   align-items: center;
@@ -858,6 +858,89 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .pack-button { flex: none; min-width: 6rem; }
 .pack-row[data-card] .pack-row__name { color: var(--gold-hi); }
 .pack-message { min-height: 1.3em; margin: 0 0 0.5rem; font-size: 0.95rem; color: var(--gold-hi); overflow-wrap: anywhere; }
+
+/*
+ * The Pack as a pack that holds things (ui/inventoryPanel.js): the gear slots as tiles, what is carried as a bag
+ * of cells, and the pouch and deck as the cards themselves. A slot or cell is a recess in the pack: dark, with an
+ * inset rim; an empty one is dashed. Rarity colours the rim and the name (--kind, set with the event picks below).
+ */
+.pack-glyph { width: 2rem; height: 2rem; fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; color: var(--fog); opacity: 0.8; }
+.gear-slots, .bag, .card-rack { margin: 0 0 1rem; padding: 0; list-style: none; }
+
+.gear-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.55rem; }
+.gear-slot, .bag-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.55rem 0.45rem 0.5rem;
+  text-align: center;
+  border-radius: 0.55rem;
+  background: radial-gradient(circle at 50% 30%, rgba(63, 82, 67, 0.35), rgba(8, 12, 10, 0.75));
+  box-shadow: inset 0 0 0 1px var(--rim, var(--gold-line)), inset 0 3px 10px rgba(0, 0, 0, 0.6);
+}
+.gear-slot { min-height: 9.5rem; }
+.gear-slot__label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+.gear-slot__name, .bag-cell__name { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.gear-slot__detail, .bag-cell__detail { font-size: 0.78rem; line-height: 1.3; color: var(--fog); overflow-wrap: anywhere; }
+.gear-slot__cards { font-size: 0.72rem; line-height: 1.3; color: var(--gold-hi); opacity: 0.85; overflow-wrap: anywhere; }
+.gear-slot .pack-button, .bag-cell .pack-button { min-width: 0; width: 100%; margin-top: auto; }
+.gear-slot--empty, .bag-cell--empty { background: rgba(8, 12, 10, 0.35); box-shadow: none; border: 1px dashed var(--line); }
+.gear-slot--empty .gear-slot__name { font-family: var(--font-ui); font-size: 0.85rem; font-weight: 400; color: var(--fog); opacity: 0.7; }
+.gear-slot--empty .pack-glyph { opacity: 0.25; }
+
+.bag { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.45rem; }
+.bag-cell { min-height: 7.6rem; }
+.bag-cell--empty { min-height: 4rem; }
+.bag-cell .pack-glyph { width: 1.7rem; height: 1.7rem; color: var(--res, var(--fog)); opacity: 1; }
+.bag-cell__name { font-size: 0.98rem; }
+.bag-cell__count {
+  position: absolute; top: 0.3rem; right: 0.4rem;
+  font-size: 0.78rem; font-weight: 700; color: var(--parchment);
+  padding: 0 0.35rem; border-radius: 0.6rem; background: rgba(0, 0, 0, 0.55);
+}
+.bag-cell__note { font-size: 0.72rem; color: var(--fog); }
+.gear-slot[data-rarity], .bag-cell[data-rarity] { --rim: color-mix(in srgb, var(--kind) 55%, transparent); }
+.gear-slot[data-rarity] .pack-glyph, .bag-cell[data-rarity] .pack-glyph { color: var(--kind); }
+.gear-slot[data-rarity]:not([data-rarity="common"]) .gear-slot__name,
+.bag-cell[data-rarity]:not([data-rarity="common"]) .bag-cell__name { color: var(--kind); }
+.gear-slot[data-rarity="epic"], .gear-slot[data-rarity="legendary"],
+.bag-cell[data-rarity="epic"], .bag-cell[data-rarity="legendary"] { box-shadow: inset 0 0 0 1px var(--rim), inset 0 0 14px color-mix(in srgb, var(--kind) 30%, transparent), inset 0 3px 10px rgba(0, 0, 0, 0.6); }
+
+/* The pouch and the deck: the cards themselves, in card-shaped slots. */
+.card-rack { display: flex; flex-wrap: wrap; gap: 0.7rem 0.6rem; padding-top: 0.5rem; }
+.card-rack--pouch { --card-w: 7rem; }
+.card-rack--deck { --card-w: 5.6rem; gap: 0.6rem 0.45rem; }
+.card-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+.card-slot .battle-card { position: relative; pointer-events: none; }
+.card-slot .pack-button { min-width: 0; width: var(--card-w); }
+.card-slot--empty { width: var(--card-w); }
+.card-slot__hole {
+  display: grid; place-items: center;
+  width: var(--card-w); height: calc(var(--card-w) * 1.4);
+  border: 1px dashed var(--gold-line); border-radius: calc(var(--card-w) * 0.07);
+  background: rgba(8, 12, 10, 0.4);
+  font-size: 0.8rem; color: var(--fog); opacity: 0.8;
+}
+.card-slot__count, .card-slot__badge {
+  position: absolute; z-index: 2;
+  font-size: 0.72rem; font-weight: 700; border-radius: 0.6rem; padding: 0.05rem 0.4rem;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.card-slot__count { right: -0.3rem; bottom: -0.3rem; color: #1a1408; background: var(--gold-hi); }
+.card-slot__badge { left: 50%; top: -0.45rem; transform: translateX(-50%); white-space: nowrap; font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-hi); background: var(--ink); }
+
+@media (max-width: 560px) {
+  .gear-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gear-slot { min-height: 8rem; }
+  .bag { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bag-cell { min-height: 6.6rem; }
+  .bag-cell--empty { min-height: 2.6rem; }
+  .card-rack--pouch { --card-w: 6.4rem; }
+  .card-rack--deck { --card-w: 4.9rem; }
+}
 
 /* Short landscape phones: keep each dialog on screen with as little scrolling as can be. */
 @media (max-height: 500px) {
@@ -1140,11 +1223,11 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .event-pick[data-kind="room"] { --kind: #9cc0e0; }
 .event-pick[data-kind="cut"] { --kind: #e09a86; }
 /* Gear, in the rarity of its rarest piece (data/items.js rarityOf): the same colours as cards', lifted for the dark panel. */
-.event-pick[data-kind="gear"], .pack-row[data-rarity] { --kind: #c9c2a8; }
-.event-pick[data-rarity="uncommon"], .pack-row[data-rarity="uncommon"] { --kind: #72c97e; }
-.event-pick[data-rarity="rare"], .pack-row[data-rarity="rare"] { --kind: #6fa9f2; }
-.event-pick[data-rarity="epic"], .pack-row[data-rarity="epic"] { --kind: #c290f2; }
-.event-pick[data-rarity="legendary"], .pack-row[data-rarity="legendary"] { --kind: #f2b24c; }
+.event-pick[data-kind="gear"], .pack-row[data-rarity], .gear-slot[data-rarity], .bag-cell[data-rarity] { --kind: #c9c2a8; }
+.event-pick[data-rarity="uncommon"], .pack-row[data-rarity="uncommon"], .gear-slot[data-rarity="uncommon"], .bag-cell[data-rarity="uncommon"] { --kind: #72c97e; }
+.event-pick[data-rarity="rare"], .pack-row[data-rarity="rare"], .gear-slot[data-rarity="rare"], .bag-cell[data-rarity="rare"] { --kind: #6fa9f2; }
+.event-pick[data-rarity="epic"], .pack-row[data-rarity="epic"], .gear-slot[data-rarity="epic"], .bag-cell[data-rarity="epic"] { --kind: #c290f2; }
+.event-pick[data-rarity="legendary"], .pack-row[data-rarity="legendary"], .gear-slot[data-rarity="legendary"], .bag-cell[data-rarity="legendary"] { --kind: #f2b24c; }
 .event-pick[data-kind="gear"]:not([data-rarity="common"]) .event-option__label { color: var(--kind); }
 .pack-row[data-rarity]:not([data-rarity="common"]) .pack-row__name { color: var(--kind); }
 .event-pick[data-rarity="epic"], .event-pick[data-rarity="legendary"] { box-shadow: 0 0 0.9rem color-mix(in srgb, var(--kind) 35%, transparent); }

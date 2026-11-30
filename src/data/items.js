@@ -15,9 +15,9 @@
  *    and `battleCards` (G07): the battle cards it adds to the battle deck,
  *    `{ cardId: count }` (data/battleCards.js; checked by validateGearCards);
  *  - 'offhand' / 'charm': worn in the off-hand and charm slots the same
- *    way. No item of either kind exists yet (the slots are there for the
- *    loot to come). An off-hand piece may give `battleCards`; a charm gives
- *    none. Either may add `attack` or `defense`.
+ *    way. An off-hand piece gives a card or two (`battleCards`) and a
+ *    little else; a charm gives no cards, only `rules`. Either may add
+ *    `attack` or `defense`. None is in the starting kit: they are found.
  * Any of the four may have `rules`: passive effects while worn, `{ rule: n }`
  * (data/gearAffixes.js GEAR_RULES). A piece of gear can also be built from
  * one of these as its base and affixes: see "gear built from parts" below.
@@ -61,6 +61,16 @@ const defs = [
   { id: 'ashStaff', name: 'Ash staff', plural: 'Ash staves', kind: 'weapon', attack: 1, battleCards: { spark: 3, lunge: 2, attune: 1 }, about: 'Cut with the wardens’ marks. It is warm where you hold it.' },
   { id: 'paddedJerkin', name: 'Padded jerkin', plural: 'Padded jerkins', kind: 'armor', defense: 1, battleCards: { brace: 4, sidestep: 1 }, about: 'Quilted cloth that softens a blow.' },
   { id: 'wardedCloak', name: 'Warded cloak', kind: 'armor', defense: 1, battleCards: { brace: 3, veil: 2, sidestep: 1 }, about: 'Grey wool with a thread of the old marks in its hem.' },
+  // Off-hand pieces: a card or two, and a little besides.
+  { id: 'buckler', name: 'Buckler', kind: 'offhand', defense: 1, battleCards: { bash: 1, brace: 1 }, about: 'A small round shield, good for a shove.' },
+  { id: 'parryingDagger', name: 'Parrying dagger', plural: 'Parrying daggers', kind: 'offhand', attack: 1, battleCards: { stab: 2 }, about: 'Long in the guard, short in the blade.' },
+  { id: 'torch', name: 'Torch', plural: 'Torches', kind: 'offhand', attack: 1, battleCards: { brand: 2 }, about: 'Pitch and rag. Beasts mind it, and so does everything else that hears it.' },
+  { id: 'emberStone', name: 'Ember stone', plural: 'Ember stones', kind: 'offhand', battleCards: { spark: 1 }, rules: { startFocus: 1 }, about: 'A palm stone that holds a coal’s warmth. Spells come easier with it in hand.' },
+  // Charms: no cards, one small passive.
+  { id: 'haresFoot', name: 'Hare’s foot', plural: 'Hare’s feet', kind: 'charm', rules: { firstEnergy: 1 }, about: 'For a quick start.' },
+  { id: 'bronzeToken', name: 'Bronze token', plural: 'Bronze tokens', kind: 'charm', rules: { startWard: 3 }, about: 'A bronze disc on a cord, warm to the touch.' },
+  { id: 'ironRing', name: 'Iron ring', plural: 'Iron rings', kind: 'charm', rules: { blockPlus: 1 }, about: 'Heavy on the hand, steady in the guard.' },
+  { id: 'boneTalisman', name: 'Bone talisman', plural: 'Bone talismans', kind: 'charm', rules: { thorns: 2 }, about: 'Wolf teeth on a thong. What bites you is bitten.' },
   { id: 'ringMail', name: 'Ring mail', kind: 'armor', defense: 2, battleCards: { brace: 4, holdFast: 1, sidestep: 1 }, about: 'Heavy rings on leather; turns teeth and blades.' },
 ];
 for (const d of defs) {

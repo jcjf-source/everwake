@@ -120,6 +120,10 @@ export const DEBUG_GEAR = Object.freeze([
   ['ashStaff', [{ id: 'marks', level: 2 }]],
   ['ringMail', [{ id: 'stalwart', level: 2 }, 'warding']],
   ['paddedJerkin', ['barbed']],
+  ['buckler', ['sturdy']],
+  ['torch', ['keen']],
+  ['bronzeToken', ['barbed', 'warding']],
+  ['haresFoot', ['stalwart']],
 ]);
 
 /** Put one of each DEBUG_GEAR piece in the pack. Returns their ids. */

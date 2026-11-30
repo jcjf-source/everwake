@@ -283,9 +283,8 @@ test('the context row offers every carried consumable while hurt', () => {
 
 // ---------------------------------------------------------------- the off-hand and charm slots
 
-test('the off-hand and charm slots exist and are empty: nothing goes in them yet', () => {
+test('the off-hand and charm slots start empty', () => {
   assert.deepEqual(Object.keys(itemText.SLOT_NAMES), SLOTS, 'every slot has a name');
-  assert.deepEqual(ITEM_IDS.filter((id) => ['offhand', 'charm'].includes(ITEMS[id].kind)), [], 'no loot for them yet');
   const { game } = setup();
   for (const slot of ['offhand', 'charm']) {
     assert.equal(equippedIn(inv(game), slot), null);
@@ -297,6 +296,18 @@ test('the off-hand and charm slots exist and are empty: nothing goes in them yet
   assert.equal(itemText.describeSlot('weapon', 'huntingKnife'), 'Weapon: Hunting knife (+2 attack)');
   // Empty slots change neither the stats nor the deck.
   assert.deepEqual(equipmentBonus(inv(game)), { attack: 2, defense: 1 });
+});
+
+test('off-hand pieces and charms: worn in their slots, they add to the stats, the deck and the rules', () => {
+  const offhands = ITEM_IDS.filter((id) => ITEMS[id].kind === 'offhand');
+  const charms = ITEM_IDS.filter((id) => ITEMS[id].kind === 'charm');
+  assert.deepEqual(offhands, ['buckler', 'parryingDagger', 'torch', 'emberStone']);
+  assert.deepEqual(charms, ['haresFoot', 'bronzeToken', 'ironRing', 'boneTalisman']);
+  for (const id of offhands) assert.ok(Object.keys(ITEMS[id].battleCards ?? {}).length > 0, `${id} gives a card`);
+  for (const id of charms) assert.ok(!ITEMS[id].battleCards && Object.keys(ITEMS[id].rules).length === 1, `${id}: one passive, no cards`);
+  for (const id of [...offhands, ...charms]) assert.deepEqual(validateItem(ITEMS[id]), [], id);
+  assert.equal(itemText.describeSlot('offhand', 'buckler'), 'Off-hand: Buckler (+1 defense)');
+  assert.match(itemText.describeSlot('charm', 'haresFoot'), /^Charm: Hare’s foot/);
 });
 
 test('what an off-hand piece or a charm may be: any bonus is a whole number, and a charm gives no cards', () => {

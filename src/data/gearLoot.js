@@ -6,7 +6,8 @@
  *
  * A roll, for a tier's GEAR_LOOT:
  *  1. a base, from `bases` (`[weight, itemId]`), or only those of one slot;
- *  2. how many affixes, from `affixes` (`[weight, count]`), at least `atLeast`;
+ *  2. how many affixes, from `affixes` (`[weight, count]`), less SLOT_AFFIXES_LESS
+ *     for the base's slot, and at least `atLeast`;
  *  3. each affix in turn: one that goes on the base's slot, not already on
  *     it, and with room for its place (MAX_PREFIXES, MAX_SUFFIXES), by its
  *     `weight` (data/gearAffixes.js, 1 if not given); then its level, by
@@ -28,23 +29,33 @@ import { hashInts } from '../core/rng.js';
 export const GEAR_LOOT = Object.freeze({
   // Mostly one affix, at level 1; a plain piece about one time in three.
   inner: {
-    bases: [[2, 'shortSword'], [2, 'hatchet'], [2, 'spear'], [1, 'ashStaff'], [2, 'ringMail'], [1, 'wardedCloak'], [1, 'huntingKnife'], [1, 'paddedJerkin']],
+    bases: [[2, 'shortSword'], [2, 'hatchet'], [2, 'spear'], [1, 'ashStaff'], [2, 'ringMail'], [1, 'wardedCloak'], [1, 'huntingKnife'], [1, 'paddedJerkin'],
+      [1, 'buckler'], [1, 'parryingDagger'], [1, 'torch'], [1, 'haresFoot'], [1, 'boneTalisman']],
     affixes: [[3, 0], [6, 1], [1, 2]],
     levels: [1],
   },
   // Mostly two affixes, sometimes three; level 2 as often as level 1.
   mid: {
-    bases: [[2, 'shortSword'], [2, 'hatchet'], [2, 'spear'], [2, 'ashStaff'], [2, 'ringMail'], [2, 'wardedCloak'], [1, 'huntingKnife'], [1, 'paddedJerkin']],
+    bases: [[2, 'shortSword'], [2, 'hatchet'], [2, 'spear'], [2, 'ashStaff'], [2, 'ringMail'], [2, 'wardedCloak'], [1, 'huntingKnife'], [1, 'paddedJerkin'],
+      [1, 'buckler'], [1, 'parryingDagger'], [1, 'torch'], [1, 'emberStone'], [1, 'haresFoot'], [1, 'bronzeToken'], [1, 'ironRing'], [1, 'boneTalisman']],
     affixes: [[1, 0], [3, 1], [5, 2], [1, 3]],
     levels: [1, 1],
   },
   // Never plain; mostly two affixes, and the top levels.
   deep: {
-    bases: [[2, 'shortSword'], [2, 'hatchet'], [2, 'spear'], [2, 'ashStaff'], [2, 'ringMail'], [2, 'wardedCloak']],
+    bases: [[2, 'shortSword'], [2, 'hatchet'], [2, 'spear'], [2, 'ashStaff'], [2, 'ringMail'], [2, 'wardedCloak'],
+      [1, 'buckler'], [1, 'parryingDagger'], [1, 'torch'], [1, 'emberStone'], [1, 'haresFoot'], [1, 'bronzeToken'], [1, 'ironRing'], [1, 'boneTalisman']],
     affixes: [[3, 1], [5, 2], [2, 3]],
     levels: [2, 2, 1],
   },
 });
+
+/**
+ * Affixes fewer for a piece of these slots than the tier's `affixes` roll: the off-hand and the charm are the
+ * small slots, and a full set of four shouldn't be worth twice a weapon and an armor. Never to none, if the
+ * roll gave any (the Deep Frontier rolls no plain piece), and `atLeast` still holds.
+ */
+export const SLOT_AFFIXES_LESS = Object.freeze({ offhand: 1, charm: 1 });
 
 /** The tier ids gear can be rolled for. */
 export const GEAR_TIERS = Object.freeze(TIERS.map((t) => t.id));
@@ -114,7 +125,8 @@ export function rollGear(u32, tier, { slot = null, atLeast = 0 } = {}) {
   if (!bases.length) throw new RangeError(`no ${slot} gear in the ${tier} tier`);
   const base = weighted(bases, next());
   const kind = ITEMS[base].kind;
-  const count = Math.min(MAX_AFFIXES, Math.max(atLeast, weighted(g.affixes, next())));
+  const rolled = weighted(g.affixes, next());
+  const count = Math.min(MAX_AFFIXES, Math.max(atLeast, Math.min(rolled, 1), rolled - (SLOT_AFFIXES_LESS[kind] ?? 0)));
   const chosen = [];
   while (chosen.length < count) {
     const open = GEAR_AFFIX_IDS.filter((id) => GEAR_AFFIXES[id].slots.includes(kind) && fits(id, chosen));

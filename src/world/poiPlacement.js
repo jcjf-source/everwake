@@ -359,7 +359,7 @@ function placeGated(s, ctx, others) {
  * changes record how many uses a POI has had, not what they gave, so a save
  * keeps its spent places.
  */
-export const FIND_TABLE_VERSION = 4; // 4: gear rolled with affixes (data/gearLoot.js)
+export const FIND_TABLE_VERSION = 5; // 5: off-hand pieces and charms rolled too. 4: gear rolled with affixes (data/gearLoot.js)
 
 /**
  * The entry one use of a POI (0-based `useIndex`) rolls: a weighted roll of
