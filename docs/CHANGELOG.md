@@ -5,6 +5,10 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Waystones say they take you home
+- **A waystone's place card now warns, in gold,** before you activate it: *Activate to hold the stone: live through it and it carries you home with everything you carry, ending this expedition*. The button's full name says it too. Before, nothing said that winning a hold ends the expedition, and in the Quiet (a single enemy) it felt as though touching the stone sent you home.
+- Tests: `tests/waystones.test.js` checks the warning.
+
 ### Healing beside the Pack
 - **Herbs, food, rations and healing potions are a column above the Pack** on the left edge, each as wide as the Pack button: the drawing of what it uses and what it heals ("+5"). The name is in its tooltip and read out in full. With healing to show, the column starts just under the status panel; on a phone on its side the buttons sit two by two above the Pack, at the bottom left.
 

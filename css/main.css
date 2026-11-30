@@ -262,6 +262,7 @@ html, body {
 .place-card__action { flex: 0 0 auto; }
 /* What beating a guard is worth: in gold, under who holds it. */
 .place-card__lines li[data-kind="mastery"] { color: var(--gold-hi); font-style: italic; }
+.place-card__lines li[data-kind="hold"] { color: var(--gold-hi); }
 
 /* The brief (ui/briefText.js): what a new wanderer is told on setting out, above the rest of the bottom stack. */
 .hud-brief {
