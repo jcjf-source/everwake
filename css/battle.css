@@ -97,6 +97,9 @@
 .battle-enemy[data-elite="champion"] { border-color: #f4c66a; box-shadow: 0 0 0 1px rgba(13, 20, 18, 0.9), 0 0 0 3px rgba(240, 178, 62, 0.8), 0 0 20px rgba(240, 178, 62, 0.45); }
 .battle-enemy[data-elite="champion"] .battle-plate__name::before { content: "◆◆ "; }
 .battle-plate__name { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; line-height: 1; letter-spacing: 0.02em; }
+/* A plate is as wide as its hex: a long name ("Skeleton") shrinks to fit it rather than running under the next plate. */
+.battle-plate { container-type: inline-size; }
+.battle-plate__name { font-size: clamp(0.66rem, 20cqi, 1.2rem); letter-spacing: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .battle-bar { position: relative; display: block; width: 100%; height: 18px; border-radius: 8px; overflow: hidden; background: #0a0f0d; border: 1px solid #2c3a33; }
 .battle-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#d2705a, #9c4534); transition: width 0.35s ease-out; }
 .battle-plate--you .battle-bar i { background: linear-gradient(#8fb887, #5c8558); }
@@ -142,7 +145,7 @@
 /* A small figure has a narrow plate: the badge over the figure says what it will do. */
 .battle-plate.is-narrow { padding: 2px 3px 3px; }
 .battle-plate.is-narrow .battle-enemy__intent { display: none; }
-.battle-plate.is-narrow .battle-plate__name { font-size: 0.95rem; }
+.battle-plate.is-narrow .battle-plate__name { font-size: clamp(0.66rem, 20cqi, 0.95rem); }
 
 /* What is happening, the piles and the actions. */
 .battle-controls {
@@ -461,4 +464,9 @@
 /* A narrow screen: four actions share a row, so their words may take two short lines. */
 @media (max-width: 859px) and (min-height: 501px) {
   .battle-basic { font-size: 0.98rem; line-height: 1.12; }
+}
+/* A phone held upright: the four actions in two rows of two, so none has to break its words ("Use item"), beside the orb and the piles. */
+@media (max-width: 520px) and (min-height: 501px) {
+  .battle-basics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .battle-basic { min-height: 2.75rem; white-space: nowrap; padding: 0 0.4rem; }
 }
