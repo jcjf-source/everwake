@@ -255,13 +255,23 @@ export function describeIntent(battle, e) {
     case 'counter': {
       const d = battle.previewCounter(e.id);
       const what = { parry: 'stands ready to parry', coil: 'is coiled', hackles: 'has its hackles up' }[it.name] ?? 'is braced';
-      return `${what}: each card that strikes it is answered, ${d ? d.each : '?'} damage${it.bleed ? `, and Bleed ${it.bleed} if it gets through` : ''}`;
+      return `${what}: each card that strikes it is answered, ${d ? d.each : '?'} damage${it.bleed ? `, and Bleed ${it.bleed} if it gets through` : ''}${d ? ` · ${coverText(d)}` : ''}`;
     }
     case 'guard': return it.name === 'raiseWard' ? `will raise its ward (${it.block} block), and strike from behind it the turn after` : `will guard (${it.block} block)`;
     case 'ward': return `will ward every enemy (${it.block} block each)`;
     case 'roar': return `will roar (+${it.rage} attack for the rest of the fight)`;
     default: return '';
   }
+}
+
+/**
+ * What an answer (systems/battle.js previewCounter) would cost against the block you hold now, in words: the
+ * way to strike a stance is to block first, and this is where the screen says so.
+ */
+export function coverText(d) {
+  if (d.taken === 0) return 'your block covers it: strike';
+  if (d.taken < d.each) return `your block takes some: ${d.taken} would get through`;
+  return 'block first, and the answer lands on your block';
 }
 
 /** How many turns until `e` next carries out an attack (1: the turn after this one), by its pattern; null if it shows one now. */
@@ -312,7 +322,9 @@ export function briefIntent(battle, e) {
     case 'counter': {
       const d = battle.previewCounter(e.id);
       const what = { parry: 'Parrying', coil: 'Coiled', hackles: 'Hackles up' }[it.name] ?? 'Braced';
-      return `${what} · answers ${d ? d.each : '?'}${it.bleed ? ` + Bleed ${it.bleed}` : ''}`;
+      // With block held, what of the answer it would cost you: nothing ("blocked"), or what gets through.
+      const cover = !d || d.taken === d.each ? '' : d.taken === 0 ? ' · blocked' : ` · ${d.taken} gets through`;
+      return `${what} · answers ${d ? d.each : '?'}${it.bleed ? ` + Bleed ${it.bleed}` : ''}${cover}`;
     }
     case 'guard': return it.name === 'raiseWard' ? `Raising its ward · +${it.block} block` : `Guarding · +${it.block} block`;
     case 'ward': return `Warding all · +${it.block} block`;
@@ -347,7 +359,7 @@ export function enemyTags(e) {
  * `[{ id, type, name, affixes, rank, health, maxHealth, intent, intentText, brief, damage, counter, open, pose,
  * heavy, weight, progress, wait, tags, label }]` (`intent`: the step's kind; `brief`: it in a few
  * words; `damage`: an attack's, as text, with no block; `counter`: what a countering enemy sends
- * back at each card, as text; `open`: what blows on it gain while it is off balance; each null
+ * back at each card, as text, and `counterTaken`: what of it would get past the block you hold; `open`: what blows on it gain while it is off balance; each null
  * otherwise. `pose`: how it carries itself; `heavy`: its blow is a third of your maximum health
  * or more; `weight` (0…1): its blow against the health you have; `wait`: turns until it next
  * attacks; `progress` (0…1): how far through its wait before that it is).
@@ -374,7 +386,7 @@ export function battleEnemies(battle) {
       wait, progress: wait === null ? 0 : Math.max(0, Math.min(1, (length - wait) / Math.max(1, length - 1))),
       id: e.id, type: e.type, name: names.get(e.id), affixes: [...(e.affixes ?? [])], rank: rankOf(e.affixes)?.id ?? null, health: e.health, maxHealth: e.maxHealth,
       intent: e.intent?.kind ?? null, intentText: intent, damage: blow ? damageText(blow) : null,
-      counter: back ? String(back.each) : null, open, tags,
+      counter: back ? String(back.each) : null, counterTaken: back ? back.taken : null, open, tags,
       label: [`${names.get(e.id)} · ${e.health}/${e.maxHealth}`, ...affixNotes(e), ...own, intent].join(' · '),
     };
   });
@@ -500,7 +512,13 @@ export function describeHint(battle, pending) {
   if (!pending) {
     const p = battle.player();
     const left = p.energy > 0 ? `You have ${p.energy} energy: play cards, then end your turn.` : 'No energy left: end your turn.';
-    return `${left} The enemies then do what they show.${battle.rules?.().noFlee ? ' Your Weeping Stone won’t let you flee.' : ''}`;
+    // Something stands ready to answer your strikes: say how to strike it (block first), or that you now can.
+    const stance = p.energy > 0 ? battle.enemies().filter((e) => e.health > 0 && e.intent?.kind === 'counter').map((e) => battle.previewCounter(e.id)).filter(Boolean) : [];
+    const worst = stance.reduce((m, d) => (m === null || d.taken > m.taken ? d : m), null);
+    const parry = !worst ? '' : worst.taken === 0 ? ' Your block covers its answer: you can strike.'
+      : worst.taken < worst.each ? ` Your block takes some of its answer: ${worst.taken} would get through.`
+        : ' It answers each strike: play block first and the answer lands on your block.';
+    return `${left}${parry} The enemies then do what they show.${battle.rules?.().noFlee ? ' Your Weeping Stone won’t let you flee.' : ''}`;
   }
   switch (resolveChoice(battle, pending).stage) {
     case 'item': return 'Choose what to use';

@@ -170,7 +170,7 @@ export function createBattlePanel(el, handlers, report) {
       const card = src?.kind === 'card' ? sc.battle.cardAt(src.index) : null;
       const answered = src ? (card ? !!card.attack && !card.attack.spell && !card.reach : src.kind === 'strike') : true;
       const back = !answered ? 0 : aimedAt.reduce((n, p) => n + (p.kills ? 0 : Number(enemies.find((e) => e.id === p.id)?.counter ?? 0)), 0);
-      data.recoil = me.dodge > 0 ? 0 : Math.max(0, back - me.block);
+      data.recoil = me.dodge > 0 ? 0 : Math.max(0, back - me.block - (me.ward ?? 0));
     } else if (frozen && fx) data = { ...frozen, targets: [], previews: [] }; // the battle is over: its last blow plays out
     else return;
     const line = lineupTiles(slots.length);

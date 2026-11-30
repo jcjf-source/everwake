@@ -972,12 +972,17 @@ function buildBattle(state) {
     },
     /**
      * What enemy `id` sends back at each card that strikes it, if it shows
-     * a counter or is a vengeful elite: `{ each }` with no block or dodge, or null.
+     * a counter or is a vengeful elite: `{ each, taken }`, or null. `each`
+     * is the answer with no block or dodge; `taken` is what of one answer
+     * would get past the block, Ward and dodge you hold now (0: it is
+     * covered, so a strike costs you nothing but block).
      */
     previewCounter(id) {
       const e = enemyById(id);
       const it = e ? answerOf(e) : null;
-      return it ? { each: damageOf(attackOf(e, it), player.defense) } : null;
+      if (!it) return null;
+      const each = damageOf(attackOf(e, it), player.defense);
+      return { each, taken: player.dodge > 0 ? 0 : Math.max(0, each - player.block - player.ward) };
     },
     /**
      * What enemy `id`'s shown attack would deal if you had no block or

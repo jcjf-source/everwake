@@ -140,7 +140,7 @@ test('a vengeful elite answers every blow, whatever it shows; not a spell, a rea
   const answer = damageOf(Math.ceil(ENEMY_TYPES.wolf.attack * AFFIXES.vengeful.share), 1);
   const b = withHand(fight(wolf('vengeful'), { cards: { slash: 4, cinder: 1, thrust: 1, firstVerse: 1 } }), ['slash', 'cinder', 'thrust', 'firstVerse', 'slash'], (d) => { d.player.energy = 9; });
   assert.equal(foe(b).intent.kind, 'attack', 'it shows an attack, not a counter');
-  assert.deepEqual(b.previewCounter(1), { each: answer });
+  assert.deepEqual(b.previewCounter(1), { each: answer, taken: answer });
   let r = b.act({ type: 'card', index: 0, target: 1 });
   const back = r.events.find((e) => e.type === 'battleEnemyAttack' && e.counter);
   assert.ok(back && back.name === 'vengeance' && back.damage === answer);

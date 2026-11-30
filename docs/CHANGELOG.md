@@ -5,6 +5,15 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### A parry you can see your way through
+The rule has not changed: a parrying enemy answers each strike, and the answer lands on whatever block you hold, so **block first, then strike** costs you nothing but block. The screen now says so. Before, the plate read "answers 4" whether you held block or not, and nothing changed when you played one.
+- **The plate follows your block:** "Parrying · answers 4" with none; "Parrying · answers 4 · blocked" once your block covers the answer; "· 1 gets through" when it covers only part.
+- **The mark over its head** shows what the answer would cost you now, and turns green at 0.
+- **The line under the fight** says how while something stands ready ("It answers each strike: play block first and the answer lands on your block"), and says when you can ("Your block covers its answer: you can strike").
+- Ward and a dodge count as block does, here as in the rule.
+- The same words are in the enemy's label for screen readers.
+- **Checked in the page:** a parrying skeleton before and after a Brace.
+
 ### The sanctuary by the south-west wall
 The sanctuary no longer stands in the middle of the map. It stands by the **south-west wall, straight across from the pass**, so the whole land lies between where you start and where you are going, and there is no short way to the guardian.
 - **Where:** the middle of the south-west edge, 12 rings in from it (past the rim, with open ground on every side), on the nearest grassland of the main land. The pass is now about **157 hexes** away (it was about 85).

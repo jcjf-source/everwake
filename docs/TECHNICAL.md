@@ -814,6 +814,9 @@ The pass out of the land and the Stair-warden that holds it: the first piece of 
 - **Tools:** `tools/sim/battles.mjs` plays the warden against four decks (`stairWarden:bandN` for a later Wake band); `tools/sim/policy.mjs` keeps the expedition bots off the pass.
 - Tests: `tests/guardian.test.js` (15).
 
+### Showing a stance against your block (2026-11-30)
+No rule changed. `battle.previewCounter(id)` now returns `{ each, taken }`: `taken` is what one answer would get past the block, Ward and dodge held now. `ui/battleText.js` uses it in `briefIntent` ("· blocked", "· n gets through"), `describeIntent` (`coverText`), `describeHint` (while an enemy shows a counter and you have energy) and `battleEnemies` (`counterTaken`); `render/battleArt.js` draws the counter emblem with `counterTaken` when it is less than the answer, green at 0. Tests: `tests/parry.test.js` (4).
+
 ### The sanctuary by the wall (2026-11-30)
 - `world/world.js`: `sanctuaryAnchor(radius)` is the middle of the south-west edge, `SANCTUARY_INSET` (rimMax + 6 = 12) rings in: the point across the map from `passHexOf(radius)`. `placeSanctuary(…, anchor)` picks the nearest safe grassland of the largest walkable region to it, within `SANCTUARY_REACH` (14) and outside the rim's band, else the nearest hex of that region. A map below `PASS_MIN_RADIUS` is anchored on (0, 0) as before. `GENERATOR_VERSION` 4.
 - The sanctuary's position now depends on the map's radius, so placement is fixed by (seed, radius), not by the seed alone: the old property that a smaller map's middle matched a larger one's is gone, and its test was replaced.
