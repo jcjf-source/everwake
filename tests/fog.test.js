@@ -5,6 +5,7 @@ import { createMapMemory, restoreMapMemory, canSee, FOG, SIGHT_RADIUS, MAP_MEMOR
 import { createWorld } from '../src/world/world.js';
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { planRoute } from '../src/systems/movement.js';
+import { sightRadiusOf } from '../src/systems/expedition.js';
 import { decideTap } from '../src/ui/moveIntent.js';
 import * as text from '../src/ui/travelText.js';
 import { fitView, hexToScreen, visibleHexes } from '../src/render/gridView.js';
@@ -175,29 +176,30 @@ test('exploring a generated world: start reveals only nearby hexes; walking reve
   const game = createGame(world);
   const { player, memory: m } = game;
   const turns = createTurnSystem();
-  assert.deepEqual(keys(m.knownHexes()), keys(hexesInRange(world.sanctuary, SIGHT_RADIUS)), 'only nearby tiles at start');
+  assert.deepEqual(keys(m.knownHexes()), keys(hexesInRange(world.sanctuary, sightRadiusOf(game))), 'only nearby tiles at start');
 
   // Step to the edge of sight repeatedly, as the game does: one move action
-  // per hex, and the turn pipeline updates visibility.
-  const visited = [player.position];
+  // per hex, and the turn pipeline updates visibility. Sight is what the
+  // weather leaves it (systems/weather.js) on each turn.
+  const visited = [[player.position, sightRadiusOf(game)]];
   for (let leg = 0; leg < 4; leg++) {
     const target = m.knownHexes()
-      .filter((h) => hexDistance(h, player.position) === SIGHT_RADIUS && world.isWalkable(h))
+      .filter((h) => hexDistance(h, player.position) === sightRadiusOf(game) && world.isWalkable(h))
       .map((h) => ({ h, r: planRoute(world, player.position, h, { knows: m.isKnown }) }))
       .find((x) => x.r.status === 'ok');
     assert.ok(target, `leg ${leg}: a mapped target at the edge of sight`);
     for (const step of target.r.path) {
       assert.ok(m.isKnown(step), 'every route hex was already mapped');
       assert.ok(turns.perform(game, { type: 'move', to: step }).ok);
-      visited.push(player.position);
+      visited.push([player.position, sightRadiusOf(game)]);
     }
   }
   const expected = new Set();
-  for (const p of visited) for (const h of hexesInRange(p, SIGHT_RADIUS)) if (world.has(h)) expected.add(hexKey(h));
+  for (const [p, sight] of visited) for (const h of hexesInRange(p, sight)) if (world.has(h)) expected.add(hexKey(h));
   assert.deepEqual(keys(m.knownHexes()), expected, 'known = union of sight around every hex stood on');
   assert.ok(expected.size > 61);
   const vis = m.knownHexes().filter(m.isVisible);
-  assert.deepEqual(keys(vis), keys(hexesInRange(player.position, SIGHT_RADIUS)), 'only the current neighbourhood is visible');
+  assert.deepEqual(keys(vis), keys(hexesInRange(player.position, sightRadiusOf(game))), 'only the current neighbourhood is visible');
 });
 
 test('fitView frames every hex inside the box and caps hex size', () => {

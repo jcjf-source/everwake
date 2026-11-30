@@ -66,10 +66,11 @@ import { clearRelics } from './relics.js';
 import { leaveRemains } from './leads.js';
 import { turnLand } from './landShift.js';
 import { freshWake } from './wake.js';
+import { weatheredSight } from './weather.js';
 import { freshTravel } from './travelEvents.js';
 
 /** The player's sight radius: the base plus Cartographer. */
-export const sightRadiusOf = (game) => SIGHT_RADIUS + effectsOf(game).sight;
+export const sightRadiusOf = (game) => weatheredSight(game, SIGHT_RADIUS + effectsOf(game).sight); // the weather (systems/weather.js) may take some
 
 /** The player's maximum health at the start of an expedition: the base plus Survivor. */
 export const maxHealthOf = (game) => PLAYER_BASE.maxHealth + effectsOf(game).maxHealth;

@@ -416,6 +416,12 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .wake-bar__marks i:nth-child(3) { left: 75%; }
 .wake-bar__text { position: relative; }
 .wake-bar__home { color: var(--gold-hi); }
+/* The weather, under the bar (ui/weatherText.js): quiet unless it is a storm. */
+.wake-bar__weather { margin: 0; font-size: 0.82rem; color: rgba(214, 222, 230, 0.82); letter-spacing: 0.02em; }
+.wake-bar__weather::before { content: '☁\FE0E'; margin-right: 0.4em; opacity: 0.8; }
+.wake-bar__weather[data-kind="drizzle"]::before, .wake-bar__weather[data-kind="rain"]::before { content: '☂\FE0E'; }
+.wake-bar__weather[data-kind="storm"] { color: #cfd8ff; }
+.wake-bar__weather[data-kind="storm"]::before { content: '⚡\FE0E'; }
 .wake-bar__home[data-danger] { color: #f0a47c; font-weight: 600; }
 .wake-bar[data-crossed] { animation: wake-crossed 1.2s ease-out; }
 @keyframes wake-crossed {

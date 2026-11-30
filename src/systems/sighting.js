@@ -23,6 +23,7 @@
 import { SIGHTING, MAX_SIGHTING, HILL_TERRAIN } from '../data/sighting.js';
 import { TERRAIN } from '../data/terrain.js';
 import { hexDistance, hexesInRange, hexLine } from '../world/hex.js';
+import { weatheredSighting } from './weather.js';
 
 /** Is the line from `from` to `to` clear (no `blocksSight` terrain strictly between them, all on the map)? */
 export function lineOfSight(world, from, to) {
@@ -61,7 +62,8 @@ export function siteInSight(game) {
     const poi = world.poiAt(h);
     if (!poi || game.memory.isKnown(h) || game.memory.isSighted(h)) continue;
     const range = sightingRange(poi.type, standing);
-    if (range === null || hexDistance(from, h) > range) continue;
+    // Rain, fog and storm hide far sites (systems/weather.js).
+    if (range === null || hexDistance(from, h) > weatheredSighting(game, range)) continue;
     if (lineOfSight(world, from, h)) out.push(poi);
   }
   return out.sort((a, b) => hexDistance(a, from) - hexDistance(b, from) || a.r - b.r || a.q - b.q);

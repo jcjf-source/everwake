@@ -1,6 +1,7 @@
 /**
  * The Wake bar (W06): the Wake as a meter with marks at each band, and the
- * Home estimate. Crossing into a band flashes it (`flash`).
+ * Home estimate, and under them the weather when it does something
+ * (systems/weather.js). Crossing into a band flashes it (`flash`).
  *
  * DOM only: text comes from ui/wakeText.js.
  */
@@ -10,7 +11,7 @@ import { BREAKING } from '../systems/wake.js';
 export const FLASH_MS = 1200;
 
 /**
- * @param {{ root: HTMLElement, meter: HTMLElement, text: HTMLElement, home: HTMLElement }} el
+ * @param {{ root: HTMLElement, meter: HTMLElement, text: HTMLElement, home: HTMLElement, weather?: HTMLElement | null }} el
  */
 export function createWakeBar(el) {
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
@@ -18,8 +19,9 @@ export function createWakeBar(el) {
 
   return {
     /**
-     * @param {{ wake: number, band: string, text: string, label: string, home: string, danger?: boolean }} v
-     *   `danger`: the way home costs health (past Breaking).
+     * @param {{ wake: number, band: string, text: string, label: string, home: string, danger?: boolean,
+     *   weather?: { kind: string, text: string } | null }} v
+     *   `danger`: the way home costs health (past Breaking). `weather`: the line to show (ui/weatherText.js), or null for none.
      */
     show(v) {
       setText(el.text, v.text);
@@ -29,6 +31,13 @@ export function createWakeBar(el) {
       if (el.meter.getAttribute('aria-valuetext') !== v.label) el.meter.setAttribute('aria-valuetext', v.label);
       setText(el.home, v.home);
       el.home.toggleAttribute('data-danger', Boolean(v.danger));
+      if (el.weather) {
+        el.weather.hidden = !v.weather;
+        if (v.weather) {
+          setText(el.weather, v.weather.text);
+          if (el.weather.dataset.kind !== v.weather.kind) el.weather.dataset.kind = v.weather.kind;
+        }
+      }
     },
     /** Mark a band crossing: a short flash of the bar. */
     flash() {

@@ -33,23 +33,25 @@ import { hashInts } from '../core/rng.js';
 import { tierDefOf, tierIndexOf } from '../world/tiers.js';
 import { inSanctuaryWard } from './enemies.js';
 import { atBand, wakeOf } from './wake.js';
+import { weatheredSight, weatherHush } from './weather.js';
 import { addTransient, beastFor, canSpawnAt, freeNeighbour } from './spawns.js';
 
 const POST_SALT = 0x5a1e7051;
 const SPAWN_SALT = 0x0d0a5e11;
 
-/** The player's sight radius (the base plus Cartographer). */
-const sightOf = (game) => SIGHT_RADIUS + effectsOf(game).sight;
+/** The player's sight radius (the base plus Cartographer, less what the weather takes: expedition.js sightRadiusOf). */
+const sightOf = (game) => weatheredSight(game, SIGHT_RADIUS + effectsOf(game).sight);
 
 /**
  * How close the player must be for `enemy` to notice them: its type's
  * range, +BAND_EFFECTS.detectBonus from Stirring, never beyond the player's
  * sight (so anything that notices you is in sight), less the Pathfinder
- * upgrade (Task 12), never below 1.
+ * upgrade (Task 12) and the weather's hush (rain and wind cover your steps:
+ * systems/weather.js), never below 1.
  */
 export function detectRangeOf(game, enemy) {
   const base = ENEMY_TYPES[enemy.type].detectRange + (atBand(game, 'stirring') ? BAND_EFFECTS.detectBonus : 0);
-  return Math.max(1, Math.min(sightOf(game), base) - effectsOf(game).stealth);
+  return Math.max(1, Math.min(sightOf(game), base) - effectsOf(game).stealth - weatherHush(game));
 }
 
 /** How far `enemy` charges from (hexes in a straight line), or 0 for a type that does not charge. */

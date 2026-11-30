@@ -69,6 +69,7 @@
  */
 import { createAnomalyReaction } from './anomalies.js';
 import { createLeadReaction } from './leads.js';
+import { createWeatherReaction } from './weather.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { ITEMS } from '../data/items.js';
 import { rollLoot, rollLootCard } from '../world/enemyPlacement.js';
@@ -178,11 +179,12 @@ export function startBattle(game, engaged) {
 
 /**
  * The reactions the game registers, in order: the enemies (starting battles), the player's
- * condition, then (W07) the leg: travel events and band crossings (systems/travelEvents.js).
+ * condition, then (W07) the leg: travel events and band crossings (systems/travelEvents.js); last, a change of weather.
  */
 export const createCombatReactions = () => [
   createEnemyReaction({ startBattle }), createAnomalyReaction(), createConditionReaction(), createLegReaction(), createHoundReaction(),
   createLeadReaction(), // W12: lead sites near the player are revealed
+  createWeatherReaction(), // a change of weather is told
 ];
 
 // ---------------------------------------------------------------- battle actions

@@ -5,6 +5,17 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Weather
+The wilds now have weather: **clear, drizzle, rain, fog and storm**. It changes about every 14 turns and builds through drizzle and rain to a storm rather than all at once. It is the same over the whole map, and it is set by the world and the turn, so a reload never rerolls it.
+- **Rain:** sight 1 hex shorter; enemies must come 1 hex closer to notice you; sites are sighted from 1 hex closer.
+- **Fog:** sight 2 hexes shorter, sites sighted from 3 hexes closer, enemies notice you from 1 closer.
+- **Storm:** sight 1 shorter, enemies notice you from 2 closer, sites sighted from 2 closer.
+- **Drizzle** only looks like weather. Sight never drops below 2 hexes.
+- **Seeing it:** each kind is drawn over the map (a fine drizzle, rain under cloud shadows, fog banks rolling over the land, the storm's dark sky and lightning). The weather and what it does show under the Wake bar ("Fog · much shorter sight; far sites are hidden"), and a change is told in the readout ("Fog rolls in", "The rain eases to a drizzle"). It doesn't stop travel.
+- Over many turns it is clear about 41% of the time, rain 20%, drizzle and fog 15% each, storm 9%.
+- Reduced motion: the weather is drawn still and without lightning. `?weather=storm` (or clear, drizzle, rain, fog) still holds the look for screenshots.
+- No save change.
+
 ### Card combat: combos and builds
 Card fights had too few reasons to play one card before another or to build a deck round an idea. Three changes:
 - **Payoffs scale with stacks.** Twist the Blade is +2 attack for each Bleed on the enemy (was +5 if it bled at all), Press the Gap +3 for each turn of Exposed it has left (was +4), Searing Brand 2 more for each Burn (was 6). Burn now loses a third each turn (rounded up) instead of half, so it is worth stacking too.
