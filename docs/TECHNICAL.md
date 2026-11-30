@@ -837,6 +837,11 @@ The pass out of the land and the Stair-warden that holds it: the first piece of 
 - The generator and rarity in the UI came next: see the section above.
 - Tests: `tests/gear.test.js` (12).
 
+### The wisp towards the stair (2026-11-30)
+- `render/wispArt.js`: `wayOnScreen(view, from, to)` (the world direction turned by the view's `ca`/`sa` and flattened by `TILT_SQUASH`, as `project` does, without perspective; a flat view as it is); `wispGap(seed, n)` (`WISP_FIRST` 18–40 s, then `WISP_GAP` 45–95 s); `drawWisp(ctx, w, h, way, age, seed, { motion })`: three wavy strands trailing a head that crosses from beyond one edge to beyond the other, a little off the middle, over `WISP_SECONDS` (13), red (214, 88, 72), at most alpha 0.17.
+- main.js: drawn on the weather canvas after the weather. `wispNow(now)` starts one when due if `wispCanCome()` (a pass, not open, an active expedition, more than `WISP_NEAR` hexes from `world.pass.at`), else skips it; an open dialog only puts it off 3 s. The sky is repainted while one shows and once after (`wispShown`); with reduced motion a 150 ms timer does it.
+- Tests: `tests/wispArt.test.js`.
+
 ### Water that never reads as a pattern (2026-11-30)
 - Water shader (render/glTerrain.js): `fbmR` (3 octaves of `vn`, each turned by `ROT` = a 37° rotation, so the value-noise lattice never lines up); `gust(p, t)`, broad wind patches drifting downwind (0 glassy … 1 rough), computed once per pixel as `wRough` and scaling the fine ripples (0.08 … 0.48) and the sparkles (25% … 100%); `waves()` now six trains at angles about the wind's way (from the west), each with a group amplitude (`vn` at 0.16 a unit, moving with the train) and a phase warped at two scales (`fbmR` at 0.3, `vn` at 1.1).
 

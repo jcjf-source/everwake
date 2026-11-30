@@ -5,6 +5,13 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### A wisp on the wind towards the stair
+The Stair-warden is far off, with nothing to say which way. Now and then (the first a little while after the map is shown, then every minute or so, never on a steady beat) a faint wisp of mist blows across the map towards the cliff stair: a few long, faint red strands drifting slowly across, over about thirteen seconds. It is meant to be noticed in time, not at once.
+- It points the true way wherever you stand and however the map is turned.
+- Only out on an expedition, only while the pass is held, and not within 8 hexes of it (it is in sight by then). A dialog in the way puts it off a few seconds; it is never lost to one.
+- With reduced motion it does not travel: a still wisp fades in and out, lying the way to the stair.
+- `?wisp=now` brings the first one at once (a testing aid).
+
 ### Water that never reads as a pattern
 The sun's glitter lay evenly over all the water, like a texture. Now:
 - **Wind patches (cat's paws):** broad patches where the wind is roughening the water drift downwind across it, with glassy stretches between. The fine ripples and the sparkles gather in the rough patches and fade on the glassy ones.

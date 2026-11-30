@@ -93,6 +93,8 @@ async function boot() {
     weatherArt,
     { wakestormOf },
     wakestormText,
+    wispArt,
+    { isPassOpen },
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -168,6 +170,8 @@ async function boot() {
     import('./render/weatherArt.js'),
     import('./systems/wakestorm.js'),
     import('./ui/wakestormText.js'),
+    import('./render/wispArt.js'),
+    import('./systems/relics.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
@@ -510,6 +514,33 @@ async function boot() {
   let skyFrom = null;
   let skyChanged = 0;
   const skyChanging = () => skyFrom !== null && (performance.now() - skyChanged) / 1000 < weatherArt.WEATHER_FADE;
+  // Now and then a wisp of mist blows across the map towards the cliff stair (render/wispArt.js): out on an
+  // expedition, while the pass is held, and not when it is already near. A wisp that can't come when it is
+  // due is skipped; the next is still at its time. `wispShown`: one was drawn last frame (so it is cleared).
+  let wisp = null;
+  let wispN = 0;
+  // `?wisp=now` (a testing aid): the first wisp comes at once.
+  let wispNext = performance.now() + (params.get('wisp') === 'now' ? 0.5 : wispArt.wispGap(world.seedNumber, 0)) * 1000;
+  let wispShown = false;
+  const wispCanCome = () => !!world.pass && !isPassOpen(game) && game.expedition?.status === 'active'
+    && hexDistance(game.player.position, world.pass.at) > wispArt.WISP_NEAR;
+  /** The wisp on screen at `now` (ms): `{ seed, age }`, age 0…1; null if none. */
+  function wispNow(now) {
+    if (!wisp && now >= wispNext) {
+      // Something open in front of the map only puts it off a little; otherwise it comes, or is skipped.
+      if (document.querySelector('dialog[open]')) {
+        wispNext = now + 3000;
+        return null;
+      }
+      if (wispCanCome()) wisp = { seed: (world.seedNumber + wispN * 7919) | 0, start: now };
+      wispN += 1;
+      wispNext = now + (wispArt.WISP_SECONDS + wispArt.wispGap(world.seedNumber, wispN)) * 1000;
+    }
+    if (!wisp) return null;
+    const age = (now - wisp.start) / (wispArt.WISP_SECONDS * 1000);
+    if (age >= 1) { wisp = null; return null; }
+    return { seed: wisp.seed, age };
+  }
   const sky = attachCanvasSurface(
     weatherCanvas,
     (ctx, width, height) => {
@@ -525,6 +556,9 @@ async function boot() {
         skyFrom = null;
         weatherArt.drawWeather(ctx, width, height, now / 1000, skyKind, { motion });
       }
+      const w = wispNow(now);
+      wispShown = !!w;
+      if (w) wispArt.drawWisp(ctx, width, height, wispArt.wayOnScreen(mainView(width, height), game.player.position, world.pass.at), w.age, w.seed, { motion });
     },
     report,
   );
@@ -541,11 +575,17 @@ async function boot() {
         } catch (err) {
           report(err, 'Render failed');
         }
-        if (kind !== 'clear' || skyKind !== 'clear' || skyChanging()) sky.requestRepaint();
+        if (kind !== 'clear' || skyKind !== 'clear' || skyChanging() || wispShown || wispNow(performance.now())) sky.requestRepaint();
       }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
+  } else {
+    // Reduced motion: nothing else redraws the sky on its own, so a wisp's fade in and out is stepped here, slowly.
+    setInterval(() => {
+      if (document.querySelector('dialog[open]')) return;
+      if (wispShown || wispNow(performance.now())) sky.requestRepaint();
+    }, 150);
   }
 
   /** The world hex under a canvas point, or null if outside the map. */
