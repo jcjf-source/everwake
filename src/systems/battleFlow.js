@@ -31,6 +31,8 @@
  *    a charged card in its loot (G12, enemyPlacement.rollLootCard) goes into
  *    the pouch after the charges below, or is left behind if the pouch is
  *    full (a `cardFound` event either way);
+ *  - a guardian (data/enemies.js) that was not beaten leaves the map: it
+ *    is back on its stair, whole, the next time its scene is opened;
  *  - survivors keep the wounds they took; after a flee they turn for home
  *    (`returning`: standing decision 3, so the battle does not start again on
  *    your next step);
@@ -78,7 +80,8 @@ import { createBattle, battlePlayerFrom, battlePackFor } from './battle.js';
 import { createEnemyReaction } from './enemies.js';
 import { chargeOf, enemyAttackOf } from './bands.js';
 import { raiseWake } from './wake.js';
-import { WAKE } from '../data/expeditionTuning.js';
+import { GUARDIAN, WAKE } from '../data/expeditionTuning.js';
+import { ENEMY_TYPES } from '../data/enemies.js';
 import { createConditionReaction, defeat, playerStats } from './combat.js';
 import { addItems, removeItem } from './inventory.js';
 import { applyBattleCharges, findCard } from './pouch.js';
@@ -261,7 +264,8 @@ export function endBattle(game, turnEvents = []) {
   const waiting = b.reserve();
   const noise = b.noise();
   // An elite or a champion that fell (data/elites.js): the technique offered for the fight is a better one, the best any of them earns.
-  const reward = b.enemies().filter((e) => e.health <= 0).map((e) => rewardOf(e.affixes))
+  // A guardian that fell earns GUARDIAN.reward.
+  const reward = b.enemies().filter((e) => e.health <= 0).map((e) => (ENEMY_TYPES[e.type].guardian ? GUARDIAN.reward : rewardOf(e.affixes)))
     .reduce((best, r) => (r && RARITIES.indexOf(r) > RARITIES.indexOf(best) ? r : best), null);
   game.battle = null;
   // G14: charges spent in this battle, per card (the pouch still holds what it had when the battle began).
@@ -288,6 +292,8 @@ export function endBattle(game, turnEvents = []) {
       events.push({ type: 'enemyDefeated', id: foe.id, enemy: foe.type, at: copy(foe.position), loot: l, battle: true });
       // G12: a card it carried goes into the pouch (after the battle's charges are back), or is left behind.
       if (card) events.push(findCard(game, card, { at: copy(foe.position), enemy: foe.type }));
+    } else if (ENEMY_TYPES[foe.type].guardian) {
+      game.enemies.remove(foe);
     } else {
       foe.health = e.health;
       if (outcome === 'fled') foe.mode = 'returning';

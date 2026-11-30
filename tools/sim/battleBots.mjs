@@ -40,7 +40,7 @@ import { battleCardDef } from '../../src/data/battleCards.js';
 import { itemDef } from '../../src/data/items.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
 import { rankedHealth } from '../../src/data/elites.js';
-import { TIERS } from '../../src/data/expeditionTuning.js';
+import { TIERS, GUARDIAN } from '../../src/data/expeditionTuning.js';
 
 const MAX_ACTIONS = 400;
 /** What a point of your own health is worth to the reader, in points of enemy health. */
@@ -78,7 +78,8 @@ export const STYLES = Object.freeze({
  * A battle of `player` ({ health, attack, defense, cards }) against `foes` in distance tier `tier`.
  * A foe is an enemy type id, an elite as `type!affix` ("wolf!enraged") or a champion as `type!affix!affix`
  * (data/elites.js). A rallying one's company is not added here: list it among the foes, each as
- * `type:half` (it comes at half health).
+ * `type:half` (it comes at half health). A guardian (data/enemies.js) keeps its own numbers whatever the
+ * tier; `type:bandN` meets it with the Wake in band N (1 Stirring … 4 Breaking), which is what makes it stronger.
  */
 export function start(player, tier, foes, seed) {
   const t = TIERS.find((x) => x.id === tier);
@@ -91,8 +92,13 @@ export function start(player, tier, foes, seed) {
     enemies: foes.map((foe, i) => {
       const [name, ...affixes] = foe.split('!');
       const [type, hurt] = name.split(':');
-      const maxHealth = rankedHealth(ENEMY_TYPES[type].health + t.health, affixes);
-      return { id: i + 1, type, affixes, home: { q: i, r: seed % 13 }, maxHealth, health: hurt === 'half' ? Math.ceil(maxHealth / 2) : maxHealth, attack: ENEMY_TYPES[type].attack + t.damage };
+      const def = ENEMY_TYPES[type];
+      if (def.guardian) {
+        const band = /^band[1-4]$/.test(hurt ?? '') ? Number(hurt.slice(4)) : 0;
+        return { id: i + 1, type, affixes: [], home: { q: i, r: seed % 13 }, maxHealth: def.health, health: def.health, attack: def.attack + band * GUARDIAN.attackPerBand };
+      }
+      const maxHealth = rankedHealth(def.health + t.health, affixes);
+      return { id: i + 1, type, affixes, home: { q: i, r: seed % 13 }, maxHealth, health: hurt === 'half' ? Math.ceil(maxHealth / 2) : maxHealth, attack: def.attack + t.damage };
     }),
   });
 }

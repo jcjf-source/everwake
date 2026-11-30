@@ -24,7 +24,7 @@ import { createNoise2D, fbm } from './noise.js';
 import { DIRECTIONS } from './hex.js';
 
 /** Bump when generation output changes, so saves can detect old worlds. */
-export const GENERATOR_VERSION = 2;
+export const GENERATOR_VERSION = 3; // 3: the pass and its stair, cut through the north-east rim (world.js)
 
 /**
  * How broad the land's features are (larger-world pass, generator 2): every

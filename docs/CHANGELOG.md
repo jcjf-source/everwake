@@ -5,6 +5,22 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### The first guardian: the Stair-warden
+The land now has an end to reach. At the middle of the world's north-east edge a **stair is cut through the rim**, and a guardian holds it: the **Stair-warden**. Beating it is the goal of this slice of the game. The design is `docs/THE_CENTRE.md` §4; this builds its first guardian and its pass, and nothing else of the six lands.
+- **Where:** a stair of rocky ground runs through the rim's sea or mountains to the pass, which stands in the rim wall. It can be walked to with no tool. Where the rim was sea, the stair has cliff on either side.
+- **Known from the first day.** The pass is pinned on the map from turn 0, as a site sighted from afar is ("The old road ends at The cliff stair (pass) · 85 hexes north-east"), so there is always somewhere to be going. Tap it to walk towards it.
+- **Quiet ground.** No enemy lives within 6 hexes of the pass and no other site stands beside it. A **waystone** stands within 8 hexes of it, so once attuned, later expeditions can start there and come to the fight fresh.
+- **Its scene.** Stand at the top of the stair and **Climb**: fight it, watch it from below (which tells you how it fights), or go back down. Looking and leaving cost nothing but the turn and the Wake of any site, and the scene can be opened as often as you like.
+- **The fight.** 170 health, and a rhythm of three turns: it **raises a ward** (18 block), **brings its hammer down from behind the ward** (attack 23, against your armor), then swings plainly (attack 13). **Break the ward before the hammer falls and the blow never comes**; a piercing blow goes past the ward and leaves it standing. If you can't break it, block it. Under half health it wards harder (24 block), the hammer is heavier (attack 27) and its swing becomes a sweep of two blows.
+- **The Wake decides how hard.** A guardian has its own numbers wherever it stands (no distance tier, never an elite), and gains 2 attack for each Wake band above Quiet. It can't be put to sleep.
+- **You can leave.** Flee and it is back on its stair, whole, the next time. Fall, and the expedition ends as any other.
+- **Beaten once, beaten for good.** The pass opens and stays open. It gives a technique of epic rarity or better to pick, teaches a technique for good, and drops its own relic, the **Warden's Seal** (you start each fight with Ward 8; each expedition starts at Wake 10). No pick offers the Seal until the pass is open; after that, one lost with the pack can be found again.
+- **Then the game says so:** "This is as far as Everwake goes for now: the land beyond the stair is not yet made." You can go on playing in this land.
+- **Seeing it:** the stair and its posts are a model on the map, with the warden standing on it, twice the height of anything else, until it falls. The scene has its own picture, and another once the stair is empty.
+- Saves from before this change are refused (save format 27): the world's layout has changed.
+- For development: the battle lab plays the warden (`stairWarden`, and `stairWarden:band2` for it at a later Wake band) against four decks. The expedition sim's bots leave the pass alone.
+- **Measured, not played** (battle lab, 30 seeds, the reader and neutral bots): a new wanderer never beats it. With every upgrade but no deck built this run, 27% to 40%. With a Mid Wilds deck, 23% to 37%. With a built Deep Frontier deck, every time at a Quiet Wake (losing 8 to 13 of 36 health), 80% to 93% at Restless and about half the time at Breaking. A bot that plays every attack and never reads the ward wins 3% of the time with the built deck. None of this has been played by hand, and nobody has yet walked the 85 hexes to it.
+
 ### Slower going on hard ground
 A walk now slows on ground that costs more to cross, so a forest feels like a forest. Open ground is as before, a step every 220 ms; ground of move cost 2 (sand, forest, hills, rocky ground) takes 280 ms a step, cost 3 (shallow water, dense forest, deep water by raft) 340 ms and cost 4 (mountains with the Picks) 400 ms. The wanderer's glide slows to match, on a walk and on a step by hand.
 - Pacing only: a step is still one turn, and the Wake, routes and saves are unchanged. Ground you have walked before is no quicker to cross (it is cheaper in Wake, not in time).

@@ -132,6 +132,14 @@ export function createEnemies(spawns = [], world = null) {
     get nextId() { return nextId; },
     /** Take every transient enemy (G09) out of the roster. */
     removeTransient,
+    /** Take `enemy` out of the roster altogether (a guardian that was not beaten goes back to its stair). */
+    remove(enemy) {
+      const i = list.indexOf(enemy);
+      if (i < 0) return;
+      if (byHex.get(hexKey(enemy.position)) === enemy) byHex.delete(hexKey(enemy.position));
+      list.splice(i, 1);
+      nextId = list.reduce((n, e) => Math.max(n, e.id + 1), 0);
+    },
     /** Mark `enemy` dead (health 0) and free its hex. */
     kill(enemy) {
       enemy.health = 0;

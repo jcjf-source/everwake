@@ -11,7 +11,7 @@
  * The pending choice is UI state only: nothing is saved and nothing happens
  * until an action is taken.
  */
-import { ENEMY_TYPES } from '../data/enemies.js';
+import { ENEMY_TYPES, patternOf } from '../data/enemies.js';
 import { AFFIXES, affixDef, rankOf } from '../data/elites.js';
 import { ITEMS } from '../data/items.js';
 import { BASIC_STRIKE, battleCardDef, isTechnique } from '../data/battleCards.js';
@@ -42,6 +42,7 @@ const BUFF_TEXT = Object.freeze({ might: 'Might', focus: 'Focus', ward: 'Ward' }
 /** What an enemy's named step is called when it acts ("charges into you"), by step name. */
 const ATTACK_VERB = Object.freeze({
   charge: 'charges into you', bite: 'bites', mob: 'mobs you', blast: 'looses its light at you', maul: 'mauls you',
+  hammer: 'brings its hammer down', sweep: 'sweeps its hammer round',
   counter: 'strikes back', parry: 'parries and strikes back', coil: 'bites from its coil', hackles: 'snaps back at you',
 });
 /** What a waiting step looks like when it happens. */
@@ -50,7 +51,7 @@ const WAIT_TEXT = Object.freeze({
   parry: 'lowers its guard', coil: 'uncoils', hackles: 'settles', asleep: 'sleeps',
 });
 /** What a guarding step is called. */
-const GUARD_VERB = Object.freeze({ coil: 'coils', wheel: 'wheels away' });
+const GUARD_VERB = Object.freeze({ coil: 'coils', wheel: 'wheels away', raiseWard: 'raises its ward' });
 
 // ---------------------------------------------------------------- events
 
@@ -97,6 +98,9 @@ export function describeBattleEvent(e) {
     }
     case 'battleEnemyMissed': return e.charge ? `${The(e.enemy)} charges past you` : `${The(e.enemy)} misses`;
     case 'battleEnemyWait': return `${The(e.enemy)} ${WAIT_TEXT[e.name] ?? 'waits'}`;
+    // A blow from behind a ward that was broken: it never comes.
+    case 'battleEnemyBroken': return `${The(e.enemy)}’s ward is broken: the blow never comes`;
+    case 'battleEnemyPhase': return `${The(e.enemy)} is hurt, and stands the harder for it`;
     case 'battleEnemyDefend': return e.affix ? `${The(e.enemy)}’s ward closes again (${e.block} block)` : `${The(e.enemy)} ${GUARD_VERB[e.name] ?? 'guards'} (${e.block} block)`;
     case 'battleEnemyWard': return `${The(e.enemy)} raises a ward: ${e.block} block for every enemy`;
     case 'battleEnemyRoar': return e.affix ? `${The(e.enemy)}’s rage grows: +${e.rage} attack` : `${The(e.enemy)} roars: +${e.rage} attack`;
@@ -234,7 +238,13 @@ export function describeIntent(battle, e) {
   switch (it?.kind) {
     case 'attack': {
       const d = battle.previewIntent(e.id);
-      const verb = { charge: 'will charge', bite: 'will bite', mob: 'will mob you', blast: 'will loose its light', maul: 'will maul you' }[it.name] ?? 'will attack';
+      const verb = { charge: 'will charge', bite: 'will bite', mob: 'will mob you', blast: 'will loose its light', maul: 'will maul you', hammer: 'will bring its hammer down', sweep: 'will sweep its hammer round' }[it.name] ?? 'will attack';
+      // A blow from behind its ward: break the ward and it never comes.
+      if (it.behind) {
+        return d?.behind
+          ? `${verb} from behind its ward: ${damageText(d)} damage · break the ward (${d.behind} block) and the blow never comes`
+          : 'its ward is broken: the blow will not come';
+      }
       return `${verb}: ${d ? damageText(d) : '?'} damage${it.bleed ? `, and Bleed ${it.bleed} if it gets through` : ''}`;
     }
     case 'wait': {
@@ -246,7 +256,7 @@ export function describeIntent(battle, e) {
       const what = { parry: 'stands ready to parry', coil: 'is coiled', hackles: 'has its hackles up' }[it.name] ?? 'is braced';
       return `${what}: each card that strikes it is answered, ${d ? d.each : '?'} damage${it.bleed ? `, and Bleed ${it.bleed} if it gets through` : ''}`;
     }
-    case 'guard': return `will guard (${it.block} block)`;
+    case 'guard': return it.name === 'raiseWard' ? `will raise its ward (${it.block} block), and strike from behind it the turn after` : `will guard (${it.block} block)`;
     case 'ward': return `will ward every enemy (${it.block} block each)`;
     case 'roar': return `will roar (+${it.rage} attack for the rest of the fight)`;
     default: return '';
@@ -255,7 +265,8 @@ export function describeIntent(battle, e) {
 
 /** How many turns until `e` next carries out an attack (1: the turn after this one), by its pattern; null if it shows one now. */
 export function turnsToAttack(e) {
-  const pattern = ENEMY_TYPES[e.type]?.pattern ?? [];
+  const def = ENEMY_TYPES[e.type];
+  const pattern = def ? patternOf(def, e.health, e.maxHealth) : [];
   if (e.intent?.kind === 'attack' || pattern.length === 0) return null;
   for (let d = 1; d <= pattern.length; d++) if (pattern[(e.turns + d) % pattern.length].kind === 'attack') return d;
   return null;
@@ -286,7 +297,8 @@ export function briefIntent(battle, e) {
   switch (it?.kind) {
     case 'attack': {
       const d = battle.previewIntent(e.id);
-      const verb = { charge: 'Charges', bite: 'Bites', mob: 'Mobs you', blast: 'Looses its light', maul: 'Mauls' }[it.name] ?? 'Attacks';
+      const verb = { charge: 'Charges', bite: 'Bites', mob: 'Mobs you', blast: 'Looses its light', maul: 'Mauls', hammer: 'Hammer', sweep: 'Sweeps' }[it.name] ?? 'Attacks';
+      if (it.behind) return d?.behind ? `${verb} · ${damageText(d)} · break its ward` : 'Ward broken · no blow';
       return `${verb} · ${d ? damageText(d) : '?'}${it.bleed ? ` + Bleed ${it.bleed}` : ''}`;
     }
     case 'wait': {
@@ -301,7 +313,7 @@ export function briefIntent(battle, e) {
       const what = { parry: 'Parrying', coil: 'Coiled', hackles: 'Hackles up' }[it.name] ?? 'Braced';
       return `${what} · answers ${d ? d.each : '?'}${it.bleed ? ` + Bleed ${it.bleed}` : ''}`;
     }
-    case 'guard': return `Guarding · +${it.block} block`;
+    case 'guard': return it.name === 'raiseWard' ? `Raising its ward · +${it.block} block` : `Guarding · +${it.block} block`;
     case 'ward': return `Warding all · +${it.block} block`;
     case 'roar': return `Roaring · +${it.rage} attack`;
     default: return '';
@@ -351,14 +363,16 @@ export function battleEnemies(battle) {
     const own = enemyTags(e);
     const tags = [...affixTags(battle, e), ...own];
     const heavy = !!d && d.total * 3 >= you.maxHealth;
+    // (A blow from behind a broken ward is no blow: nothing to show on the plate or on your health.)
+    const blow = d && d.total > 0 ? d : null;
     const wait = turnsToAttack(e);
     const length = ENEMY_TYPES[e.type].pattern.length;
     return {
       brief: briefIntent(battle, e), pose: poseOf(e.intent, heavy), heavy,
-      weight: d ? Math.min(1, d.total / Math.max(1, you.health)) : 0,
+      weight: blow ? Math.min(1, blow.total / Math.max(1, you.health)) : 0,
       wait, progress: wait === null ? 0 : Math.max(0, Math.min(1, (length - wait) / Math.max(1, length - 1))),
       id: e.id, type: e.type, name: names.get(e.id), affixes: [...(e.affixes ?? [])], rank: rankOf(e.affixes)?.id ?? null, health: e.health, maxHealth: e.maxHealth,
-      intent: e.intent?.kind ?? null, intentText: intent, damage: d ? damageText(d) : null,
+      intent: e.intent?.kind ?? null, intentText: intent, damage: blow ? damageText(blow) : null,
       counter: back ? String(back.each) : null, open, tags,
       label: [`${names.get(e.id)} · ${e.health}/${e.maxHealth}`, ...affixNotes(e), ...own, intent].join(' · '),
     };

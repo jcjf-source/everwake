@@ -204,8 +204,8 @@ test('generation is independent of order and map size (chunk-ready)', () => {
 test('golden fingerprint (bump GENERATOR_VERSION if this changes on purpose)', () => {
   const w = createWorld('everwake', R);
   const sig = hashString(w.cells.map((h) => w.tileAt(h).terrain[0] + w.tileAt(h).terrain.length).join(''));
-  assert.equal(GENERATOR_VERSION, 2);
-  assert.equal(sig, 2003750449);
+  assert.equal(GENERATOR_VERSION, 3);
+  assert.equal(sig, 1772928226);
   assert.deepEqual(w.sanctuary, hex(-1, 0));
 });
 
@@ -215,7 +215,9 @@ test('the world ends in a natural rim of sea or mountains, never open ground', (
     for (const h of w.cells) {
       const inward = R - hexDistance(h, hex(0, 0));
       const t = w.tileAt(h).terrain;
-      if (inward < WORLD.rimMin) assert.ok(t === 'deepWater' || t === 'mountains', `${seed} ${h.q},${h.r}: ${t} in the rim`);
+      // (The stair to the pass is the one way through the rim.)
+      const stair = w.pass.stair.some((s) => s.q === h.q && s.r === h.r);
+      if (inward < WORLD.rimMin) assert.ok(stair ? t === 'rocky' : t === 'deepWater' || t === 'mountains', `${seed} ${h.q},${h.r}: ${t} in the rim`);
       if (t === 'deepWater') {
         for (const n of hexNeighbors(h)) {
           const u = w.tileAt(n);
@@ -223,9 +225,11 @@ test('the world ends in a natural rim of sea or mountains, never open ground', (
         }
       }
     }
-    // Nothing walkable reaches the last rimMin rings, so the void is never in reach.
-    const far = Math.max(...floodWalkable(w.sanctuary, w.isWalkable).map((h) => hexDistance(h, hex(0, 0))));
+    // Nothing walkable reaches the last rimMin rings but the stair, which ends two rings short of the edge: the void is never in reach.
+    const home = floodWalkable(w.sanctuary, w.isWalkable);
+    const far = Math.max(...home.filter((h) => !w.pass.stair.some((s) => s.q === h.q && s.r === h.r)).map((h) => hexDistance(h, hex(0, 0))));
     assert.ok(far <= R - WORLD.rimMin, `${seed}: walkable ground at ${far}`);
+    assert.ok(Math.max(...home.map((h) => hexDistance(h, hex(0, 0)))) <= R - 2, `${seed}: the stair stops short of the edge`);
   }
 });
 

@@ -9,7 +9,10 @@
  *   is `{ kind, name?, … }`:
  *    - `attack`: a blow. `hits` strikes that many times; `charge: true`
  *      adds the charge bonus; `bleed: n` leaves you bleeding if any of it
- *      gets through your block;
+ *      gets through your block; `more: n` is that much more attack;
+ *      `behind: true` is a blow struck from behind its own block: it only
+ *      comes if the enemy still holds some block when its turn comes, so
+ *      breaking the block stops the blow;
  *    - `wait`: nothing this turn (a boar gathering itself, a wisp
  *      drawing in light): the warning before a heavy blow. `open: n`:
  *      it is off balance while it shows this, and blows on it deal n more;
@@ -21,6 +24,15 @@
  *    - `roar`: `rage` more attack for the rest of the fight.
  *   `name` is what the step is called on screen (ui/battleText.js) when
  *   its kind doesn't say enough.
+ * - phases (optional): `[{ below, pattern }]`, in order of falling health:
+ *   once its health is under `below` (a share of its maximum, 0–1) it
+ *   follows that pattern instead (`patternOf`). Every phase's pattern is as
+ *   long as the first, so the rhythm of its turns carries over.
+ * - guardian (optional): it holds a pass (data/pois.js `pass`). It is never
+ *   placed on the map: its site's scene brings it (data/events/pass.js). Its
+ *   numbers are its own (no distance tier, never an elite), it can't be put
+ *   to sleep, and each Wake band above Quiet gives it GUARDIAN.attackPerBand
+ *   more attack (systems/bands.js).
  * - hurtGuard (optional): below half health it guards for this much block
  *   instead of its step, on a seeded 1-in-3 roll.
  * - detectRange: hex distance at which an idle enemy notices the player on
@@ -136,12 +148,29 @@ const defs = [
     loot: [[1, { food: 2 }]],
     habitat: {},
   },
+  {
+    // The first guardian (docs/THE_CENTRE.md §4.1): it holds the cliff stair out of the first land.
+    // Every third turn it raises a ward and strikes from behind it: break the ward and the blow never comes.
+    id: 'stairWarden', name: 'Stair-warden', guardian: true,
+    health: 170, attack: 13, defense: 2,
+    pattern: [{ kind: 'guard', name: 'raiseWard', block: 18 }, attack({ name: 'hammer', behind: true, more: 10 }), attack()],
+    phases: [{
+      below: 0.5,
+      pattern: [{ kind: 'guard', name: 'raiseWard', block: 24 }, attack({ name: 'hammer', behind: true, more: 14 }), attack({ name: 'sweep', hits: 2 })],
+    }],
+    detectRange: 1, leashRange: 2, moveEvery: 1, attackRange: 1,
+    behaviour: 'A great husk on the stair. It raises a ward, then brings its hammer down from behind it: break the ward first and the blow never comes. Hurt, it wards harder and strikes twice.',
+    loot: [[1, { healingPotion: 2 }]],
+    habitat: {},
+  },
 ];
 
 for (const d of defs) {
   Object.freeze(d.habitat);
   for (const step of d.pattern) Object.freeze(step);
   Object.freeze(d.pattern);
+  for (const ph of d.phases ?? []) { for (const step of ph.pattern) Object.freeze(step); Object.freeze(ph.pattern); Object.freeze(ph); }
+  if (d.phases) Object.freeze(d.phases);
   if (d.guards) Object.freeze(d.guards);
   freezeLootTable(d.loot);
   Object.freeze(d);
@@ -153,23 +182,40 @@ export const ENEMY_TYPES = Object.freeze(Object.fromEntries(defs.map((d) => [d.i
 /** Archetype ids in a stable order. */
 export const ENEMY_TYPE_IDS = Object.freeze(defs.map((d) => d.id));
 
+/**
+ * The pattern `def` follows with `health` of `maxHealth` left: its own, or
+ * that of the last phase its health has fallen under (data note `phases`).
+ */
+export function patternOf(def, health, maxHealth) {
+  let pattern = def.pattern;
+  for (const ph of def.phases ?? []) if (health < ph.below * maxHealth) pattern = ph.pattern;
+  return pattern;
+}
+
+/** Which phase `def` is in with `health` of `maxHealth` left: 0 for its own pattern, then 1, 2… */
+export function phaseOf(def, health, maxHealth) {
+  let phase = 0;
+  (def.phases ?? []).forEach((ph, i) => { if (health < ph.below * maxHealth) phase = i + 1; });
+  return phase;
+}
+
 /** The kinds of step a pattern may hold. */
 export const STEP_KINDS = Object.freeze(['attack', 'wait', 'counter', 'guard', 'ward', 'roar']);
 
 /** The largest values a step may carry (saves are checked against them). */
-export const STEP_LIMITS = Object.freeze({ hits: 6, bleed: 9, block: 30, rage: 9, open: 9, less: 30 });
+export const STEP_LIMITS = Object.freeze({ hits: 6, bleed: 9, block: 30, rage: 9, open: 9, less: 30, more: 30 });
 
 const posInt = (v) => Number.isInteger(v) && v >= 1;
 
 /** Problem with one pattern step (a string), or null. */
 export function stepProblem(step) {
   if (!step || typeof step !== 'object' || Array.isArray(step) || !STEP_KINDS.includes(step.kind)) return 'unknown step';
-  const allowed = { attack: ['hits', 'bleed', 'charge'], wait: ['open'], counter: ['less', 'bleed'], guard: ['block'], ward: ['block'], roar: ['rage'] }[step.kind];
+  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind'], wait: ['open'], counter: ['less', 'bleed'], guard: ['block'], ward: ['block'], roar: ['rage'] }[step.kind];
   for (const [k, v] of Object.entries(step)) {
     if (k === 'kind') continue;
     if (k === 'name') { if (typeof v !== 'string' || !v) return 'a step name must be text'; continue; }
     if (!allowed.includes(k)) return `a ${step.kind} step can't have ${k}`;
-    if (k === 'charge') { if (v !== true) return 'charge must be true'; continue; }
+    if (k === 'charge' || k === 'behind') { if (v !== true) return `${k} must be true`; continue; }
     if (!posInt(v) || v > STEP_LIMITS[k]) return `${k} is out of range`;
   }
   if ((step.kind === 'guard' || step.kind === 'ward') && !step.block) return `a ${step.kind} step needs block`;
@@ -197,6 +243,23 @@ export function validateEnemyType(d, sightRadius = 4) {
     d.pattern.forEach((s, i) => { const sp = stepProblem(s); if (sp) p.push(`${d.id}: pattern step ${i + 1}: ${sp}`); });
     if (!d.pattern.some((s) => s.kind === 'attack')) p.push(`${d.id}: a pattern must attack sometime`);
   }
+  if (d.phases !== undefined) {
+    if (!Array.isArray(d.phases) || d.phases.length === 0) p.push(`${d.id}: phases must be a non-empty list`);
+    else {
+      let last = 1;
+      d.phases.forEach((ph, i) => {
+        const what = `${d.id}: phase ${i + 1}`;
+        if (!ph || typeof ph !== 'object' || !(ph.below > 0 && ph.below < last)) p.push(`${what}: below must be a share under the phase before`);
+        else last = ph.below;
+        if (!Array.isArray(ph?.pattern) || ph.pattern.length !== d.pattern?.length) p.push(`${what}: its pattern must be as long as the first`);
+        else {
+          ph.pattern.forEach((s, j) => { const sp = stepProblem(s); if (sp) p.push(`${what} step ${j + 1}: ${sp}`); });
+          if (!ph.pattern.some((s) => s.kind === 'attack')) p.push(`${what}: a pattern must attack sometime`);
+        }
+      });
+    }
+  }
+  if (d.guardian !== undefined && d.guardian !== true) p.push(`${d.id}: guardian must be true when given`);
   if (d.hurtGuard !== undefined && !posInt(d.hurtGuard)) p.push(`${d.id}: hurtGuard must be an integer >= 1`);
   if (d.from !== undefined && !posInt(d.from)) p.push(`${d.id}: from must be an integer >= 1`);
   if (d.guards !== undefined) {

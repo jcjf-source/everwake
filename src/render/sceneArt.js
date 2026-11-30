@@ -14,12 +14,13 @@
 import { hashCoords } from '../core/hash.js';
 
 /** The kinds of place there is a picture for; anything else is drawn as the open road. */
-export const SCENE_KINDS = Object.freeze(['ruins', 'camp', 'chest', 'shrine', 'cave', 'waystone', 'anomaly', 'travel', 'spoils', 'lead']);
+export const SCENE_KINDS = Object.freeze(['ruins', 'camp', 'chest', 'shrine', 'cave', 'waystone', 'anomaly', 'travel', 'spoils', 'lead', 'pass', 'passOpen']);
 
 /** Each kind's own light (the rune, the fire, the crystals), as the map colours it. */
 export const SCENE_ACCENT = Object.freeze({
   ruins: [214, 200, 164], camp: [244, 162, 84], chest: [236, 196, 104], shrine: [150, 226, 214], cave: [150, 170, 190],
   waystone: [150, 178, 236], anomaly: [206, 180, 250], travel: [214, 200, 164], spoils: [226, 120, 96], lead: [236, 208, 140],
+  pass: [150, 226, 214], passOpen: [214, 200, 164],
 });
 
 /** The sky by the Wake's band (0 Quiet … 4 Breaking): top, horizon, and the sun or moon. */
@@ -93,6 +94,13 @@ function ridge(ctx, w, h, base, height, seed, rough, trees, fill) {
 
 function rect(ctx, x, y, w, h) { ctx.rect(x, y - h, w, h); }
 
+/** The pass's cliff and the stair climbing it from the left. */
+function cliffStair(ctx) {
+  ctx.moveTo(-1.7, 0);
+  for (let i = 0; i < 7; i++) { ctx.lineTo(-1.5 + i * 0.26, -i * 0.16); ctx.lineTo(-1.24 + i * 0.26, -i * 0.16); }
+  ctx.lineTo(0.34, -1.2); ctx.quadraticCurveTo(0.9, -1.5, 1.3, -1.3); ctx.quadraticCurveTo(1.62, -1.0, 1.7, 0); ctx.closePath();
+}
+
 const PLACES = {
   ruins(ctx) {
     rect(ctx, -1.05, 0, 2.1, 0.07);
@@ -140,6 +148,20 @@ const PLACES = {
       ctx.moveTo(x - wid, -0.06); ctx.lineTo(x + lean - wid * 0.4, -hgt * 0.8); ctx.lineTo(x + lean, -hgt); ctx.lineTo(x + lean + wid * 0.5, -hgt * 0.78); ctx.lineTo(x + wid, -0.06); ctx.closePath();
     }
   },
+  pass(ctx) {
+    // The cliff, a stair climbing it from the left, and the warden standing on a step with its hammer head-down.
+    cliffStair(ctx);
+    // The warden: a hooded coat, a tall shield, a long hammer.
+    ctx.moveTo(-0.66, -0.48); ctx.lineTo(-0.6, -1.02); ctx.quadraticCurveTo(-0.5, -1.22, -0.4, -1.02); ctx.lineTo(-0.3, -0.48); ctx.closePath();
+    ctx.moveTo(-0.38, -0.48); ctx.lineTo(-0.38, -0.96); ctx.lineTo(-0.24, -0.96); ctx.lineTo(-0.24, -0.48); ctx.closePath();
+    ctx.moveTo(-0.8, -0.32); ctx.lineTo(-0.78, -1.12); ctx.lineTo(-0.75, -1.12); ctx.lineTo(-0.73, -0.32); ctx.closePath();
+    ctx.moveTo(-0.9, -0.32); ctx.lineTo(-0.9, -0.46); ctx.lineTo(-0.64, -0.46); ctx.lineTo(-0.64, -0.32); ctx.closePath();
+  },
+  passOpen(ctx) {
+    // The same stair with nobody on it: only what is left of the warden, low on a step.
+    cliffStair(ctx);
+    ctx.moveTo(-0.7, -0.48); ctx.quadraticCurveTo(-0.58, -0.66, -0.46, -0.48); ctx.closePath();
+  },
   travel(ctx) {
     // A cairn by the way, and a leaning signpost.
     for (const [x, y, rx, ry] of [[-0.7, -0.07, 0.26, 0.09], [-0.72, -0.2, 0.19, 0.08], [-0.68, -0.32, 0.13, 0.07], [-0.7, -0.42, 0.08, 0.05]]) { ctx.moveTo(x + rx, y); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); }
@@ -170,6 +192,7 @@ const LIGHTS = {
   anomaly: [[0, -0.55, 0.85, 0.85]],
   chest: [[0.02, -0.4, 0.34, 0.5]],
   cave: [[-0.12, -0.3, 0.42, 0.28]],
+  pass: [[-0.5, -0.86, 0.7, 0.55]],
 };
 
 /**
@@ -330,6 +353,8 @@ export function drawSceneLive(ctx, w, h, place, t) {
   const U = (x, y, ww, hh) => ctx.fillRect(L.cx + x * L.u, groundY + y * L.u, ww * L.u, hh * L.u);
   if (kind === 'shrine') { U(-0.035, -1.0, 0.07, 0.42); U(-0.1, -0.86, 0.2, 0.05); U(-0.07, -0.5, 0.14, 0.05); }
   if (kind === 'waystone') for (const y of [-1.2, -0.95, -0.7]) U(-0.14, y, 0.28, 0.045);
+  // The warden's eye-slit, and the mark on its shield.
+  if (kind === 'pass') { U(-0.55, -1.08, 0.1, 0.025); U(-0.33, -0.86, 0.04, 0.22); U(-0.37, -0.78, 0.12, 0.04); }
   if (kind === 'camp') {
     const fx = L.cx + 0.62 * L.u;
     const lick = 0.2 + 0.05 * Math.sin(t * 11) + 0.03 * Math.sin(t * 17.3);

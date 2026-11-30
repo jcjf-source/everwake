@@ -19,12 +19,13 @@
  * beast within GUARD_SPACING of a ruin guard is dropped.
  */
 import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
+import { GUARDIAN } from '../data/expeditionTuning.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { pickWeighted, lootItems, lootCard } from '../data/items.js';
 import { hexDistance, hexNeighbor } from './hex.js';
 
 /** Bump when placement output changes (a golden test guards it). */
-export const ENEMY_LAYOUT_VERSION = 2; // 2: adders, crows, bears, wisps and warden husks
+export const ENEMY_LAYOUT_VERSION = 3; // 2: adders, crows, bears, wisps and warden husks. 3: none near the pass
 
 /** Cell size in hexes (axial). */
 export const CELL = 8;
@@ -71,7 +72,9 @@ function guardFor(s, p, far) {
 export function placeEnemies(seedNumber, ctx) {
   const s = (seedNumber ^ SALT) >>> 0;
   const allowed = (h) => ctx.has(h) && ctx.isWalkable(h) && !isWater(ctx.tileAt(h).terrain)
-    && !ctx.poiAt(h) && hexDistance(h, ctx.sanctuary) >= CLEARANCE;
+    && !ctx.poiAt(h) && hexDistance(h, ctx.sanctuary) >= CLEARANCE
+    // The way up to the pass is quiet: nothing lives near it (the guardian is its site's, data/events/pass.js).
+    && (!ctx.pass || hexDistance(h, ctx.pass) >= GUARDIAN.clearing);
 
   // Ruin guards.
   const guards = [];

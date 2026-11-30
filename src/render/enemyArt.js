@@ -31,6 +31,7 @@ export const ENEMY_COLOURS = Object.freeze({
   bear: 'rgb(84,62,48)',
   wisp: 'rgb(214,226,196)',
   husk: 'rgb(118,128,124)',
+  stairWarden: 'rgb(108,124,116)',
 });
 
 const INTENT_RING = Object.freeze({
@@ -78,6 +79,7 @@ export function drawEnemies(ctx, view, enemies, { bodies = true, bars = true, ba
     else if (e.type === 'bear') drawBear(ctx, c, s);
     else if (e.type === 'wisp') drawWisp(ctx, c, s);
     else if (e.type === 'husk') drawHusk(ctx, c, s);
+    else if (e.type === 'stairWarden') drawHusk(ctx, { x: c.x, y: c.y - s * 0.16 }, s * 1.5, ENEMY_COLOURS.stairWarden);
     else drawSkeleton(ctx, c, s);
     const lift = !bodies && barLift && s >= ENEMY_FIGURE_SIZE ? barLift(e.type) : 0.66;
     if (bars && s >= 10) drawHealthBar(ctx, c, s, e.health / e.maxHealth, lift);
@@ -455,7 +457,7 @@ function drawWisp(ctx, c, s) {
 }
 
 /** A warden husk: a hunched figure in a hooded mail coat, behind a tall shield. */
-function drawHusk(ctx, c, s) {
+function drawHusk(ctx, c, s, coat = ENEMY_COLOURS.husk) {
   const u = s * 0.5;
   const base = c.y + u * 0.62;
   shadow(ctx, c.x, base, u * 0.6);
@@ -468,7 +470,7 @@ function drawHusk(ctx, c, s) {
   ctx.lineTo(c.x - u * 0.34, c.y - u * 0.3);
   ctx.quadraticCurveTo(c.x - u * 0.36, c.y - u * 0.62, c.x - u * 0.1, c.y - u * 0.7);
   ctx.closePath();
-  finish(ctx, s, ENEMY_COLOURS.husk);
+  finish(ctx, s, coat);
   // The dark of the hood.
   ctx.beginPath();
   ctx.ellipse(c.x - u * 0.06, c.y - u * 0.4, u * 0.16, u * 0.18, 0, 0, Math.PI * 2);

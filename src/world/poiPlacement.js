@@ -25,19 +25,24 @@
  * highest ground (hills and rocky ground first, then hilltops), spaced
  * apart and clear of the other POIs.
  *
+ * The pass (world.js: a mountain hex in the rim wall, at the middle of the
+ * north-east edge) is a site too. Nothing else stands within
+ * GUARDIAN.siteClearing of it or on its stair, and a waystone stands near
+ * the foot of the stair (`passWaystone`).
+ *
  * This is the baseline only: what has been searched or opened lives in the
  * persistent world changes (worldChanges.js), never here.
  */
 import { POI_TYPES } from '../data/pois.js';
 import { pickWeighted, lootItems } from '../data/items.js';
-import { BLUEPRINTS, HOLD, TIERS } from '../data/expeditionTuning.js';
+import { BLUEPRINTS, GUARDIAN, HOLD, TIERS } from '../data/expeditionTuning.js';
 import { TERRAIN } from '../data/terrain.js';
 import { GATED } from '../data/research.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { hexDistance, hexNeighbors } from './hex.js';
 
-/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. 3: W13, gated sites. 4: larger world, waystones 1/3/4 by tier. */
-export const POI_LAYOUT_VERSION = 4;
+/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. 3: W13, gated sites. 4: larger world, waystones 1/3/4 by tier. 5: the pass and its waystone. */
+export const POI_LAYOUT_VERSION = 5;
 
 /** Cell size in hexes (axial). Must exceed MIN_SPACING. */
 export const CELL = 7;
@@ -132,7 +137,7 @@ const outranks = (o, c) => o.priority > c.priority
 export function placePois(seedNumber, ctx) {
   const s = (seedNumber ^ SALT) >>> 0;
   const allowed = (h) => ctx.has(h) && ctx.isWalkable(h) && !isWater(ctx.tileAt(h).terrain)
-    && !ctx.resourceAt(h) && hexDistance(h, ctx.sanctuary) >= SANCTUARY_CLEARANCE;
+    && !ctx.resourceAt(h) && hexDistance(h, ctx.sanctuary) >= SANCTUARY_CLEARANCE && !ctx.onStair?.(h);
   const pctx = { tileAt: ctx.tileAt, allowed };
 
   const lo = Math.floor(-ctx.radius / CELL) - 2;
@@ -159,7 +164,14 @@ export function placePois(seedNumber, ctx) {
     }
     if (ok) kept.push(c);
   }
+  // The pass: a site in the rim wall, with nothing else near it.
+  const pass = ctx.pass ? { q: ctx.pass.q, r: ctx.pass.r, type: 'pass' } : null;
+  if (pass) {
+    for (let i = kept.length - 1; i >= 0; i--) if (hexDistance(kept[i], pass) < GUARDIAN.siteClearing) kept.splice(i, 1);
+    kept.push(pass);
+  }
   kept.push(...placeWaystones(s, ctx, allowed, kept));
+  if (pass) kept.push(...passWaystone(s, ctx, allowed, kept, pass));
   kept.push(...placeGated(s, ctx, kept));
   kept.sort((a, b) => a.r - b.r || a.q - b.q);
 
@@ -223,6 +235,36 @@ function placeWaystones(s, ctx, allowed, others) {
     }
   });
   return placed;
+}
+
+/**
+ * The waystone by the pass (docs/THE_CENTRE.md §4.2): none if the tiers' own
+ * already put one within GUARDIAN.waystoneWithin of it; else one on ground
+ * that can be walked to from the foot of the stair, GUARDIAN.waystoneFrom to
+ * waystoneWithin hexes from the pass, clear of the other POIs: the nearest
+ * such hex, ties broken by a seeded hash.
+ * @returns {Array<{ q: number, r: number, type: 'waystone' }>}
+ */
+function passWaystone(s, ctx, allowed, others, pass) {
+  const near = (h) => hexDistance(h, pass) <= GUARDIAN.waystoneWithin;
+  if (others.some((o) => o.type === 'waystone' && near(o))) return [];
+  const stair = ctx.stair ?? [];
+  if (!stair.length) return [];
+  const key = (h) => `${h.q},${h.r}`;
+  const seen = new Set(stair.map(key));
+  const list = [...stair];
+  for (let i = 0; i < list.length; i++) {
+    for (const n of hexNeighbors(list[i])) {
+      if (seen.has(key(n)) || !ctx.has(n) || !ctx.isWalkable(n) || !near(n)) continue;
+      seen.add(key(n));
+      list.push(n);
+    }
+  }
+  const spots = list.filter((h) => allowed(h) && hexDistance(h, pass) >= GUARDIAN.waystoneFrom && hexNeighbors(h).every(ctx.has)
+    && !others.some((o) => hexDistance(o, h) < MIN_SPACING));
+  if (!spots.length) return [];
+  spots.sort((a, b) => hexDistance(a, pass) - hexDistance(b, pass) || hashInts(s, a.q, a.r, 78) - hashInts(s, b.q, b.r, 78) || a.r - b.r || a.q - b.q);
+  return [{ q: spots[0].q, r: spots[0].r, type: 'waystone' }];
 }
 
 /**

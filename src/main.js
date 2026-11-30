@@ -1047,7 +1047,9 @@ async function boot() {
     const sc = game.scene;
     const at = sc?.at ?? player.position;
     const poi = sc && !sc.spoils && !sc.travel && !sc.lead ? world.poiAt(at) : null;
-    const kind = !sc ? 'travel' : sc.spoils ? 'spoils' : sc.travel ? 'travel' : sc.lead ? 'lead' : poi?.type ?? 'travel';
+    // (A pass whose guardian has fallen is drawn with nobody on its stair.)
+    const open = poi?.type === 'pass' && game.changes.poiUsesTaken(at) > 0;
+    const kind = !sc ? 'travel' : sc.spoils ? 'spoils' : sc.travel ? 'travel' : sc.lead ? 'lead' : open ? 'passOpen' : poi?.type ?? 'travel';
     return {
       kind,
       typeName: poi ? POI_TYPES[poi.type]?.name ?? null : null,

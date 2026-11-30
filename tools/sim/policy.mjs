@@ -228,7 +228,8 @@ export function createExplorer(strategy) {
     }
     if (mode === 'explore') {
       // Use what is in reach first.
-      const poi = interactOptions(game)[0];
+      // (Not the pass: the sim doesn't take on its guardian, and looking at it spends nothing, so it would never move on.)
+      const poi = interactOptions(game).find((o) => o.def.effect !== 'pass');
       if (poi) return { type: 'interact', at: poi.at };
       const node = gatherOptions(game).find((n) => wanted(game, n.node.resource));
       if (node) return { type: 'gather', at: node.at };

@@ -170,6 +170,7 @@ export function describeEffect(effect) {
     case 'lore': return 'Lore, noted in your journal';
     case 'study': return `You learn how the ${(anomalyDef(v)?.name ?? idName(v)).toLowerCase()} works`;
     case 'reveal': return 'The land around is mapped';
+    case 'pass': return 'The way is opened';
     case 'spawn': return `Something stirs nearby: ${ENEMY_TYPES[v]?.name.toLowerCase() ?? idName(v).toLowerCase()}`;
     default: return null; // chain
   }
@@ -237,6 +238,7 @@ export function describeApplied(a) {
     case 'spawn': return a.at ? describeEffect({ spawn: a.enemy }) : null;
     case 'battle': return a.enemies.length ? describeEffect({ battle: { enemies: a.enemies } }) : null;
     case 'lead': case 'lore': return describeLeadApplied(a); // W12
+    case 'pass': return 'The stair is open, for good';
     default: return null;
   }
 }

@@ -72,7 +72,7 @@ function manualTimer() {
 // ---------------------------------------------------------------- data
 
 test('POI type definitions are valid, and broken ones are caught', () => {
-  assert.deepEqual([...POI_TYPE_IDS].sort(), ['anomaly', 'camp', 'cave', 'chest', 'ruins', 'shrine', 'waystone']);
+  assert.deepEqual([...POI_TYPE_IDS].sort(), ['anomaly', 'camp', 'cave', 'chest', 'pass', 'ruins', 'shrine', 'waystone']);
   for (const d of Object.values(POI_TYPES)) assert.deepEqual(validatePoiType(d), [], d.id);
   const ok = POI_TYPES.chest;
   for (const bad of [
@@ -122,6 +122,12 @@ test('placement: deterministic, terrain-appropriate, spaced, off nodes and clear
     for (const p of w.pois) {
       const t = w.tileAt(p);
       // W13: gated sites stand in deep water or among mountains, reached only with a tool.
+      // (The pass stands in the rim wall and is reached by its stair, with no tool.)
+      if (p.type === 'pass') {
+        assert.deepEqual({ q: p.q, r: p.r }, w.pass.at);
+        assert.ok(t.terrain === 'mountains' && w.isRim(p) && !isGated(w, p), `${seed}: the pass is in the rim wall, and can be walked to`);
+        continue;
+      }
       const gated = ['deepWater', 'mountains'].includes(t.terrain);
       if (gated) assert.ok(isGated(w, p) && hexDistance(p, w.sanctuary) >= TIERS[1].from, `${seed} ${hexKey(p)} gated, beyond the Inner Wilds`);
       else assert.ok(TERRAIN[t.terrain].walkable && t.terrain !== 'shallowWater', `${seed} ${hexKey(p)} on dry land`);
@@ -154,7 +160,10 @@ test('placement: every type appears, in plausible numbers, across seeds', () => 
     assert.ok(types.size >= 4, `poi-${i}: ${[...types].join(', ')}`);
     for (const p of w.pois) totals[p.type]++;
   }
-  for (const id of POI_TYPE_IDS) assert.ok(totals[id] >= 40, `${id}: ${totals[id]} over 20 seeds`);
+  for (const id of POI_TYPE_IDS) {
+    if (id === 'pass') assert.equal(totals[id], 20, 'one pass in every world');
+    else assert.ok(totals[id] >= 40, `${id}: ${totals[id]} over 20 seeds`);
+  }
 });
 
 test('placement does not depend on how far the cell scan reaches', () => {
@@ -162,6 +171,7 @@ test('placement does not depend on how far the cell scan reaches', () => {
   const indexOf = (h) => (w.has(h) ? (h.r + 40) * 81 + (h.q + 40) : -1);
   const wider = placePois(w.seedNumber, {
     radius: 60, has: w.has, isRim: w.isRim, tileAt: w.tileAt, isWalkable: w.isWalkable, resourceAt: w.resourceAt, indexOf, sanctuary: w.sanctuary,
+    pass: w.pass.at, stair: w.pass.stair, onStair: (h) => w.pass.stair.some((s) => s.q === h.q && s.r === h.r),
   });
   assert.deepEqual(wider.pois, w.pois.filter((p) => p.type !== 'anomaly')); // W11: hearts are placed with their fields
 });
@@ -172,7 +182,7 @@ test('placement golden fingerprint (bump POI_LAYOUT_VERSION if this changes on p
   const fp = hashString(w.pois.map((p) => `${p.q},${p.r},${p.type},${p.name},${p.uses}`).join(';'));
   assert.equal(`${w.pois.length}:${fp}`, GOLDEN);
 });
-const GOLDEN = '49:10570946'; // W09: waystones (POI_LAYOUT_VERSION 2); W11: anomaly hearts; W13: gated sites (3); larger world (4)
+const GOLDEN = '51:3981251969'; // W09: waystones (POI_LAYOUT_VERSION 2); W11: anomaly hearts; W13: gated sites (3); larger world (4); the pass and its waystone (5)
 
 test('finds are fixed by the seed and come from the type table', () => {
   const poi = { q: 3, r: -2, type: 'ruins' };
@@ -428,7 +438,7 @@ test('every type has a button verb and readable states for each use count', () =
       const text = P.describePoi({ poi: { type: id, name: def.names[0], uses: def.uses[1] }, def, left });
       assert.ok(!/undefined|NaN/.test(text), text);
     }
-    assert.match(P.interactButton({ poi: { type: id, name: def.names[0], uses: 1 }, def, left: 1, direction: 0 }).text, /^(Search|Open|Read|Activate|Approach) \w+$/);
+    assert.match(P.interactButton({ poi: { type: id, name: def.names[0], uses: 1 }, def, left: 1, direction: 0 }).text, /^(Search|Open|Read|Activate|Approach|Climb) \w+$/);
   }
 });
 

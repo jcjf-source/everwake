@@ -36,6 +36,19 @@ export const WAKE = Object.freeze({
 export const HOUND = Object.freeze({ at: 100, setBack: 85 });
 
 /**
+ * Guardians (docs/THE_CENTRE.md §4.1; data/enemies.js `guardian`): the one
+ * fight that opens a pass. Each Wake band above Quiet gives a guardian
+ * `attackPerBand` more attack, so how much to gather before going up is a
+ * choice. `reward`: the plainest rarity the technique offered for beating
+ * one can be. `clearing`: no enemy lives within this many hexes of a pass,
+ * and no other site within `siteClearing`. `waystoneWithin`: a waystone
+ * stands within this many hexes of a pass, at least `waystoneFrom` from it
+ * (one is added if the tiers' own put none there), so the fight can be
+ * come to fresh on a later expedition.
+ */
+export const GUARDIAN = Object.freeze({ attackPerBand: 2, reward: 'epic', clearing: 6, siteClearing: 4, waystoneWithin: 8, waystoneFrom: 3 });
+
+/**
  * The Wakestorm (systems/wakestorm.js): once an expedition the land lets out
  * its breath. It comes when the Wake reaches `at` (Surging), or, `early` in
  * 100 expeditions, at a Wake between `earlyFrom` and `earlyTo` (Restless).
