@@ -66,6 +66,8 @@ export function createHud(el, handlers) {
   el.zoomOut.addEventListener('click', () => handlers.onZoomStep(1 / 1.25));
   el.recenter.addEventListener('click', () => handlers.onRecenter());
   el.wait.addEventListener('click', () => handlers.onWait());
+  // The brief (ui/briefText.js): put away with its button.
+  el.briefClose?.addEventListener('click', () => handlers.onBriefClose?.());
   // The Pack button on the left edge is a drawn rucksack.
   if (el.packArt) {
     ensureCardArtDefs(document);
@@ -141,8 +143,8 @@ export function createHud(el, handlers) {
      * 'return' | …, poi?, resource?, text, where, label, card? }]`, in the
      * order ui/contextActions.js gives them), each as one button, in the
      * place it belongs:
-     *  - healing (`use`) beside the health bar, top left, as small buttons
-     *    with the short form of their text ("Herbs +5");
+     *  - healing (`use`) in a column above the Pack on the left edge, each
+     *    its drawing with the short form of its text under it ("Herbs +5");
      *  - making camp beside Wait: like waiting, it is always there to do;
      *  - the place in reach (the first button with a `card`: ui/poiText.js
      *    placeCard) on the **place card** at the bottom: what it is, who
@@ -180,7 +182,10 @@ export function createHud(el, handlers) {
           btn.classList.add('has-icon');
           btn.append(icon);
         }
-        btn.append(`${small ? b.short ?? b.text : b.text} `, where);
+        const label = document.createElement('span');
+        label.className = 'hud-button__label';
+        label.textContent = `${small ? b.short ?? b.text : b.text} `;
+        btn.append(label, where);
         return btn;
       };
       const all = buttons.map((b, i) => ({ b, i }));
@@ -212,6 +217,23 @@ export function createHud(el, handlers) {
       }
       el.actions.replaceChildren(...rest.map((x) => make(x.b, x.i)));
       el.actions.hidden = rest.length === 0;
+    },
+    /**
+     * The brief (ui/briefText.js), or null to hide it: `{ title, lines }`. Filled only when it
+     * first shows; focus goes back to the map when it is put away.
+     */
+    showBrief(brief) {
+      if (!el.brief) return;
+      const on = !!brief;
+      if (on && el.brief.hidden) {
+        el.briefTitle.textContent = brief.title;
+        el.briefLines.replaceChildren(...brief.lines.map((t) => {
+          const li = document.createElement('li');
+          li.textContent = t;
+          return li;
+        }));
+      }
+      if (el.brief.hidden === on) el.brief.hidden = !on;
     },
     /** Wait is unavailable while a route is being walked. */
     setWaitEnabled(on) {

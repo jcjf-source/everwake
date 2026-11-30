@@ -43,7 +43,7 @@ import { drawPois, drawSightedPois, drawInteractTargets, POI_MIN_SIZE } from './
 import { drawEnemies } from './enemyArt.js';
 import { hashCoords } from '../core/hash.js';
 import { project, hexPolygon, worldCorner, isWaterTerrain } from './tiltView.js';
-import { modelsAt, siteAnchor, ENEMY_MODEL_TOP } from './figurePlace.js';
+import { modelsAt, siteAnchor, nodeModel, nodeAnchor, ENEMY_MODEL_TOP } from './figurePlace.js';
 
 /** Neighbour offsets in the order of the edge normals 0°, 60°, … 300° (edge i joins corners i and i+1). */
 export const EDGE_NEIGHBOURS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
@@ -215,7 +215,7 @@ export function drawTiltOverlays(ctx, frame) {
 }
 
 /** Nothing is a 3D model (the 2D tilted view). */
-const NO_MODELS = Object.freeze({ player: false, enemies: false, sites: false, sanctuary: false });
+const NO_MODELS = Object.freeze({ player: false, enemies: false, sites: false, sanctuary: false, nodes: false });
 
 /**
  * Everything that stands up off the map, then the vignette. `known`: the cells that are not
@@ -229,7 +229,7 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
   const showSanctuary = sanctuary && (!fog || canSee(fog, { at: sanctuary, kind: 'landmark' }));
   if (showSanctuary && isOnScreen(view, sanctuary, width, height)) drawSanctuary(ctx, view, sanctuary, { glowOnly: models.sanctuary });
   if (frame.nodeAt && size >= NODE_MIN_SIZE) {
-    drawResourceNodes(ctx, view, known.map(frame.nodeAt).filter(Boolean));
+    drawResourceNodes(ctx, view, known.map(frame.nodeAt).filter(Boolean), { modelled: models.nodes ? (n) => !!nodeModel(n) : null });
   }
   // W11: anomaly ground the player knows, and the shimmer of fields not yet understood.
   if (frame.anomalies) drawAnomalies(ctx, view, frame.anomalies);
@@ -250,7 +250,10 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     ctx.strokeStyle = 'rgba(228,220,198,0.34)';
     ctx.stroke(rim);
   }
-  if (frame.gatherable) drawGatherTargets(ctx, view, frame.gatherable);
+  if (frame.gatherable) {
+    const modelled = (h) => { const n = frame.nodeAt?.(h); return n && nodeModel(n); };
+    drawGatherTargets(ctx, view, frame.gatherable, { foot: models.nodes ? (h) => (modelled(h) ? nodeAnchor(view, h) : null) : null });
+  }
   if (frame.usable) drawInteractTargets(ctx, view, frame.usable, { foot: models.sites ? (h) => siteAnchor(view, h) : null });
 
   if (ui.hovered && !(ui.selected && hexEquals(ui.hovered, ui.selected))) {

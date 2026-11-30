@@ -63,6 +63,7 @@ import { bandItems } from './bands.js';
 import { SHIFT } from '../data/expeditionTuning.js';
 import { SIGHTING } from '../data/sighting.js';
 import { siteGuards } from './enemies.js';
+import { masteryLeft } from './deck.js';
 import { threatOf } from './threat.js';
 import { startBattle } from './battleFlow.js';
 
@@ -105,11 +106,15 @@ export function poiState(game, h) {
   };
 }
 
-/** `{ guard: { id, type, elite, health, maxHealth, threat } }` for a site whose guard stands on mapped ground, else `{}`. */
+/**
+ * `{ guard: { id, type, elite, health, maxHealth, threat, masters } }` for a site whose guard stands on
+ * mapped ground, else `{}`. `masters`: beating it would let a technique be mastered (systems/deck.js:
+ * there is room for one more).
+ */
 function guardOf(game, poi) {
   const e = siteGuards(game, poi)[0];
   if (!e || !game.memory?.isKnown?.(e.position)) return {};
-  return { guard: { id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e) } };
+  return { guard: { id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e), masters: masteryLeft(game) > 0 } };
 }
 
 /** The `discovered` event for `poi`, drawing its site event first (W05). */

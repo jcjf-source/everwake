@@ -7,11 +7,16 @@
  * herb sprigs, berries, or a fish. A spent node is a faint empty ring.
  * Marks are batched by colour, one fill or stroke per colour per frame.
  * Below DOT_SIZE hexes nodes are coloured dots; below MIN_SIZE nothing.
+ * On the WebGL map, stone, herbs and berries are 3D models from that size
+ * up (figurePlace.js nodeModel): their glyphs are left out (`modelled`) and
+ * the ring of one that can be gathered goes round the model's foot.
  */
 import { hexToScreen } from './gridView.js';
 
 export const NODE_MIN_SIZE = 6;
 const DOT_SIZE = 12;
+/** From this hex size a node is drawn in detail: a glyph, or a 3D model where there is one. */
+export const NODE_GLYPH_SIZE = DOT_SIZE;
 
 /** Glyph centre offset within the hex, in units of hex size. */
 const OFFSET = { x: 0.34, y: 0.4 };
@@ -34,9 +39,11 @@ export function nodeMarkCentre(view, h) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {import('./gridView.js').GridView} view
  * @param {Array<{ at: {q:number,r:number}, node: { kind: string, resource: string }, left: number }>} nodes
+ * @param {{ modelled?: ((n: object) => boolean) | null }} [opts] nodes drawn as 3D models instead (left out here)
  */
-export function drawResourceNodes(ctx, view, nodes) {
+export function drawResourceNodes(ctx, view, nodes, { modelled = null } = {}) {
   const s = view.size;
+  if (modelled && s >= DOT_SIZE) nodes = nodes.filter((n) => !modelled(n));
   if (s < NODE_MIN_SIZE || nodes.length === 0) return;
   const live = nodes.filter((n) => n.left > 0);
   const spent = nodes.filter((n) => n.left <= 0);
@@ -204,12 +211,19 @@ export function drawResourceNodes(ctx, view, nodes) {
  * Gold ring round each node the player can gather from where they stand.
  * @param {Array<{q:number,r:number}>} hexes
  */
-export function drawGatherTargets(ctx, view, hexes) {
+export function drawGatherTargets(ctx, view, hexes, { foot = null } = {}) {
   const s = view.size;
   if (s < NODE_MIN_SIZE || hexes.length === 0) return;
   const r = s < DOT_SIZE ? Math.max(3.5, s * 0.3) : s * 0.2 * 1.4;
   ctx.beginPath();
   for (const h of hexes) {
+    // A spot drawn as a model: a ring on the ground round its foot.
+    const f = foot && s >= DOT_SIZE ? foot(h) : null;
+    if (f) {
+      ctx.moveTo(f.x + r * 1.3, f.y);
+      ctx.ellipse(f.x, f.y, r * 1.3, r * 0.75, 0, 0, Math.PI * 2);
+      continue;
+    }
     const c = nodeMarkCentre(view, h);
     ctx.moveTo(c.x + r, c.y);
     ctx.arc(c.x, c.y, r, 0, Math.PI * 2);

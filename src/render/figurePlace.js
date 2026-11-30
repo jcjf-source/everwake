@@ -21,6 +21,7 @@ import { PLAYER_FIGURE_SIZE } from './entityArt.js';
 import { ENEMY_FIGURE_SIZE } from './enemyArt.js';
 import { POI_GLYPH_SIZE } from './poiArt.js';
 import { DETAIL_MIN_SIZE } from './terrainArt.js';
+import { NODE_GLYPH_SIZE } from './resourceArt.js';
 
 /** How far the map's remembered ground is veiled (tiltRenderer.js REMEMBERED_MIX). */
 const REMEMBERED_VEIL = 0.58;
@@ -55,7 +56,44 @@ export const modelsAt = (size) => ({
   enemies: size >= ENEMY_FIGURE_SIZE,
   sites: size >= POI_GLYPH_SIZE,
   sanctuary: size >= DETAIL_MIN_SIZE,
+  nodes: size >= NODE_GLYPH_SIZE,
 });
+
+/**
+ * Where a gathering spot's model stands in its hex: towards the front right, where its 2D
+ * glyph was (resourceArt.js), clear of a player in the middle and of a site at the back left.
+ */
+export const NODE_OFFSET = Object.freeze({ x: 0.36, z: 0.3 });
+/** Trees keep this far from a gathering spot's model (hex sizes). */
+export const NODE_CLEARING = 0.3;
+
+/**
+ * A gathering spot's model, by its state (systems/gathering.js nodeState), or null for a
+ * kind still drawn in 2D (deadfall, fish). A spent spot shows what was taken: the stones gone
+ * from scraped earth, the herbs cut to stalks, the bush bare of berries.
+ */
+export function nodeModel(n) {
+  const live = n.left > 0;
+  switch (n.node.kind) {
+    case 'looseStone': return { key: live ? 'looseStone' : 'looseStoneTaken', dim: !live };
+    case 'herbPatch': return { key: live ? 'herbPatch' : 'herbPatchCut', dim: !live };
+    case 'berryBushes': return { key: live ? 'berryBushes' : 'berryBushesBare', dim: !live };
+    default: return null;
+  }
+}
+
+/** The scene point of a gathering spot's model in hex `h` (its foot). */
+export function nodeWorld(view, h) {
+  const c = hexWorld(h);
+  return { x: c.x + NODE_OFFSET.x, y: view.heightAt(h) / BASE_HEX_SIZE, z: c.z + NODE_OFFSET.z };
+}
+
+/** Where a gathering spot's model in hex `h` shows on screen (its foot, for the ring round it). */
+export function nodeAnchor(view, h) {
+  const w = nodeWorld(view, h);
+  const p = project(view, w.x * BASE_HEX_SIZE, w.z * BASE_HEX_SIZE, w.y * BASE_HEX_SIZE);
+  return { x: p.x, y: p.y };
+}
 
 /**
  * A site's model, by its state (systems/pois.js poiState): `key` picks the
@@ -128,6 +166,14 @@ export function mapFigures(frame) {
       figures.push({ key: 'sanctuary', x: c.x, y: groundY(h), z: c.z, turn: 0, veil, lit: 1, bright: 1, ghost: false });
       clearings.push({ at: h, x: c.x, z: c.z, radius: 1 });
       continue;
+    }
+    // A gathering spot (stone, herbs, berries) stands in the front right of its hex, turned its own way.
+    const n = at.nodes && frame.nodeAt ? frame.nodeAt(h) : null;
+    const nm = n ? nodeModel(n) : null;
+    if (nm) {
+      const w = nodeWorld(view, h);
+      figures.push({ key: nm.key, x: w.x, y: w.y, z: w.z, turn: hashCoords(h.q, h.r, 307) * Math.PI * 2, veil, lit: 1, bright: nm.dim ? 0.6 : 1, ghost: false });
+      clearings.push({ at: h, x: w.x, z: w.z, radius: NODE_CLEARING });
     }
     const p = at.sites && frame.poiAt ? frame.poiAt(h) : null;
     if (!p) continue;

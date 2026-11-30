@@ -71,7 +71,6 @@
       <p id="player-status" class="hud-status"></p>
       <p id="health-status" class="hud-status hud-status--health" role="meter" aria-label="Health"
          aria-valuemin="0"></p>
-      <div id="heal-actions" class="hud-heal" role="group" aria-label="Heal" hidden></div>
       <div class="hud-clock">
         <p id="clock-status" class="hud-status hud-status--clock" aria-live="polite"></p>
         <span class="hud-clock__buttons">
@@ -83,7 +82,8 @@
       <p id="inventory-status" class="hud-status hud-status--inventory"></p>
     </section>
 
-    <nav class="hud-pack" aria-label="Pack">
+    <nav class="hud-pack" aria-label="Pack and healing">
+      <div id="heal-actions" class="hud-heal" role="group" aria-label="Heal" hidden></div>
       <button type="button" id="pack-button" class="hud-button hud-button--pack" aria-haspopup="dialog"
               title="Pack: what you carry and wear; use and equip items">
         <span id="pack-art" class="hud-button__icon" aria-hidden="true"></span>
@@ -92,6 +92,11 @@
     </nav>
 
     <div class="hud-bottom">
+      <section id="brief" class="hud-brief" aria-labelledby="brief-title" hidden>
+        <h2 id="brief-title" class="hud-brief__title"></h2>
+        <ul id="brief-lines" class="hud-brief__lines"></ul>
+        <button type="button" id="brief-close" class="hud-button hud-button--small">Got it</button>
+      </section>
       <section id="place-card" class="place-card" aria-labelledby="place-title" hidden>
         <div class="place-card__text">
           <p id="place-kicker" class="place-card__kicker"></p>

@@ -7,7 +7,7 @@ import { BASE_HEX_SIZE } from '../src/render/camera.js';
 import { createTiltView, project } from '../src/render/tiltView.js';
 import { MODEL_KEYS, buildModel, MODEL_SCALE } from '../src/render/figureModels.js';
 import {
-  mapFigures, battleFigures, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
+  mapFigures, battleFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
 } from '../src/render/figurePlace.js';
 
 const W = 900;
@@ -72,10 +72,10 @@ test('a facing turn points a model built along +x the given way', () => {
 });
 
 test('models stand in for the 2D art only where hexes are large enough', () => {
-  assert.deepEqual(modelsAt(10), { player: false, enemies: false, sites: false, sanctuary: false });
-  assert.deepEqual(modelsAt(12), { player: false, enemies: false, sites: false, sanctuary: true });
-  assert.deepEqual(modelsAt(15), { player: true, enemies: true, sites: false, sanctuary: true });
-  assert.deepEqual(modelsAt(40), { player: true, enemies: true, sites: true, sanctuary: true });
+  assert.deepEqual(modelsAt(10), { player: false, enemies: false, sites: false, sanctuary: false, nodes: false });
+  assert.deepEqual(modelsAt(12), { player: false, enemies: false, sites: false, sanctuary: true, nodes: true });
+  assert.deepEqual(modelsAt(15), { player: true, enemies: true, sites: false, sanctuary: true, nodes: true });
+  assert.deepEqual(modelsAt(40), { player: true, enemies: true, sites: true, sanctuary: true, nodes: true });
 });
 
 /** A map frame round the origin: a ruin at (2, 0) and a chest at (−1, 3), a wolf at (0, 2), the player at (0, 0). */
@@ -180,4 +180,24 @@ test('in a battle an enemy carries itself for what it means to do', () => {
   assert.ok(poseAt('channel', 0, false, { progress: 1 }).lit > poseAt('channel', 0, false, { progress: 0.5 }).lit);
   assert.deepEqual(poseAt('nonsense'), poseAt('idle'));
   assert.ok(Object.isFrozen(BATTLE_POSES));
+});
+
+test('stone, herbs and berries stand in their hexes as models; deadfall and fish keep their glyphs', () => {
+  const node = (kind, left = 2) => ({ at: { q: 1, r: 1 }, node: { kind }, left });
+  assert.deepEqual(nodeModel(node('looseStone')), { key: 'looseStone', dim: false });
+  assert.deepEqual(nodeModel(node('berryBushes', 0)), { key: 'berryBushesBare', dim: true }, 'a picked bush is bare');
+  assert.equal(nodeModel(node('looseStone', 0)).key, 'looseStoneTaken', 'the stones are gone');
+  assert.equal(nodeModel(node('herbPatch', 0)).key, 'herbPatchCut', 'the herbs are cut');
+  assert.equal(nodeModel(node('deadfall')), null);
+  assert.equal(nodeModel(node('fishShoal')), null);
+  for (const kind of ['looseStone', 'herbPatch', 'berryBushes']) for (const left of [0, 2]) assert.ok(MODEL_KEYS.includes(nodeModel(node(kind, left)).key), kind);
+  const nodes = new Map([['1,1', node('herbPatch')], ['-2,1', node('deadfall')]]);
+  const frame = { ...frameAt(40), nodeAt: (h) => nodes.get(`${h.q},${h.r}`) ?? null };
+  const { figures, clearings } = mapFigures(frame);
+  const [herb] = figures.filter((f) => f.key === 'herbPatch');
+  const c = hexWorld({ q: 1, r: 1 });
+  assert.ok(Math.abs(herb.x - (c.x + NODE_OFFSET.x)) < 1e-9 && Math.abs(herb.z - (c.z + NODE_OFFSET.z)) < 1e-9);
+  assert.ok(clearings.some((x) => x.at.q === 1 && x.at.r === 1), 'trees keep off it');
+  assert.equal(figures.filter((f) => f.key === 'deadfall').length, 0);
+  assert.equal(mapFigures({ ...frameAt(10), nodeAt: frame.nodeAt }).figures.length, 0, 'small hexes keep the glyphs');
 });

@@ -385,6 +385,95 @@ function sanctuary() {
   return out;
 }
 
+// ---------------------------------------------------------------- gathering spots (figurePlace.js nodeModel)
+
+/** A rough stone: a low-detail icosahedron turned about y, then squashed. */
+const rock = (rx, ry, rz, x, y, z, spin = 0) => new THREE.IcosahedronGeometry(1, 0).rotateY(spin).rotateX(spin * 0.7).scale(rx, ry, rz).translate(x, y, z);
+
+/** Loose stone: one large stone tipped on its side, a few smaller round it, grey as resourceArt.js draws them. */
+function looseStone() {
+  const hi = C(184, 186, 178);
+  const mid = C(152, 154, 146);
+  const lo = C(120, 122, 116);
+  return [
+    part(rock(0.12, 0.085, 0.1, -0.03, 0.06, -0.01, 0.4), hi),
+    part(rock(0.08, 0.06, 0.075, 0.1, 0.042, 0.06, 1.3), mid),
+    part(rock(0.065, 0.05, 0.06, -0.02, 0.036, 0.12, 2.1), lo),
+    part(rock(0.04, 0.03, 0.04, -0.13, 0.024, 0.08, 0.9), mid),
+    part(rock(0.035, 0.026, 0.035, 0.13, 0.02, -0.07, 2.6), lo),
+    part(rock(0.025, 0.02, 0.025, 0.05, 0.015, -0.12, 1.7), hi),
+  ];
+}
+
+/** Bare earth where something was taken: a low, dark patch of soil, a little proud of the grass. */
+const scrape = (rx, rz, x = 0, z = 0) => part(cyl(rx, rx * 1.15, 0.005, x, 0.0025, z, { seg: 9 }).scale(1, 1, rz / rx), C(92, 70, 48));
+
+/** Stone taken: the heap gone, a scraped patch of earth, a couple of chips left on it. */
+function looseStoneTaken() {
+  const lo = C(120, 122, 116);
+  return [
+    scrape(0.15, 0.12),
+    part(rock(0.03, 0.02, 0.028, -0.05, 0.022, 0.03, 0.8), lo),
+    part(rock(0.024, 0.017, 0.022, 0.06, 0.02, -0.02, 2.2), C(150, 152, 146)),
+    part(rock(0.018, 0.013, 0.018, 0.01, 0.018, 0.07, 1.4), lo),
+  ];
+}
+
+/** Herbs cut: short pale stalks, cut square, on a patch of turned earth; no leaves, no flowers. */
+function herbPatchCut() {
+  const stalk = [C(150, 160, 96), C(126, 138, 80)];
+  const out = [scrape(0.13, 0.1)];
+  const stubs = [[0, 0], [0.04, 0.03], [-0.04, 0.02], [0.02, -0.04], [-0.03, -0.03], [0.12, 0.07], [0.1, 0.1]];
+  stubs.forEach(([x, z], i) => out.push(part(cyl(0.008, 0.01, 0.045, x, 0.03, z, { seg: 4 }), stalk[i % 2])));
+  return out;
+}
+
+/** Herbs: a clump of leaves splayed from the middle, light and dark green, with a few pale flowers held above them. */
+function herbPatch() {
+  const leaves = [C(150, 196, 110), C(112, 160, 82), C(176, 214, 128)];
+  const out = [];
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * PI * 2 + (i % 2) * 0.3;
+    const tilt = 0.55 + (i % 3) * 0.12;
+    const h = 0.15 + (i % 3) * 0.03;
+    const r = 0.04 + (h / 2) * Math.sin(tilt);
+    out.push(part(cone(0.045, h, Math.cos(a) * r, (h / 2) * Math.cos(tilt), Math.sin(a) * r, { seg: 4, rx: tilt * Math.sin(a), rz: -tilt * Math.cos(a), spin: a }), leaves[i % 3]));
+  }
+  // A second clump, smaller, beside the first.
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * PI * 2;
+    const tilt = 0.6;
+    const h = 0.1;
+    const r = 0.025 + (h / 2) * Math.sin(tilt);
+    out.push(part(cone(0.036, h, 0.12 + Math.cos(a) * r, (h / 2) * Math.cos(tilt), 0.07 + Math.sin(a) * r, { seg: 4, rx: tilt * Math.sin(a), rz: -tilt * Math.cos(a) }), leaves[(i + 1) % 3]));
+  }
+  for (const [x, z, c] of [[0.0, 0.0, C(236, 232, 214)], [0.05, -0.04, C(214, 196, 240)], [-0.04, 0.04, C(236, 232, 214)], [0.12, 0.07, C(214, 196, 240)]]) {
+    out.push(part(cyl(0.004, 0.004, 0.2, x, 0.1, z, { seg: 3 }), C(96, 140, 70)));
+    out.push(part(ico(0.022, 0.016, 0.022, x, 0.205, z), c, 0.12));
+  }
+  return out;
+}
+
+/** Berry bushes: two round mounds of dark leaves and, while there are berries left, red berries all over their fronts and tops. */
+function berryBushes(berries) {
+  const leaf = [C(66, 110, 60), C(52, 92, 50)];
+  const lobes = [[-0.04, 0.1, 0, 0.13], [0.1, 0.075, 0.05, 0.095], [-0.1, 0.06, 0.08, 0.08]];
+  const out = lobes.map(([x, y, z, r], i) => part(ico(r, r * 0.9, r, x, y, z, 1), leaf[i % 2]));
+  if (!berries) return out;
+  const red = C(206, 56, 66);
+  const dark = C(150, 30, 46);
+  // Points over the fronts (+z) and tops of the mounds, fixed so every bush is the same.
+  const dirs = [[0.2, 0.5, 0.84], [-0.5, 0.3, 0.8], [0.7, 0.2, 0.7], [-0.1, 0.9, 0.4], [0.5, 0.75, 0.4], [-0.75, 0.55, 0.35], [0.1, 0.15, 0.98]];
+  lobes.forEach(([x, y, z, r], li) => {
+    dirs.slice(0, li === 0 ? 7 : 4).forEach(([dx, dy, dz], i) => {
+      const k = Math.hypot(dx, dy, dz);
+      out.push(part(ico(0.022, 0.022, 0.022, x + (dx / k) * r * 0.95, y + (dy / k) * r * 0.86, z + (dz / k) * r * 0.95), (i + li) % 3 ? red : dark, 0.08));
+    });
+  });
+  return out;
+}
+
 /** Every model's parts, by key: 'player', each enemy type, each site model (figurePlace.js siteModel) and 'sanctuary'. */
 const BUILDERS = Object.freeze({
   player,
@@ -409,12 +498,20 @@ const BUILDERS = Object.freeze({
   waystone,
   anomaly,
   sanctuary,
+  looseStone,
+  looseStoneTaken,
+  herbPatch,
+  herbPatchCut,
+  berryBushes: () => berryBushes(true),
+  berryBushesBare: () => berryBushes(false),
 });
 export const MODEL_KEYS = Object.freeze(Object.keys(BUILDERS));
 
 /** Creatures and sites are built small and drawn this much larger, so they read at the map's usual zoom. */
 const CREATURE = 1.6;
 const SITE = 1.25;
+/** Gathering spots are small things: drawn larger still, so they read beside the player and among the grass. */
+const NODE = 1.75;
 /** How large each model is drawn (the Hound is a wolf at a larger size; the chest is small for its glints). */
 export const MODEL_SCALE = Object.freeze({
   player: CREATURE, wolf: CREATURE, hound: CREATURE * 1.35, boar: CREATURE, skeleton: CREATURE, adder: CREATURE,
@@ -422,6 +519,7 @@ export const MODEL_SCALE = Object.freeze({
   pass: SITE * 1.2, passOpen: SITE * 1.2,
   ruins: SITE, camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: SITE, anomaly: SITE,
   sanctuary: 1,
+  looseStone: NODE, looseStoneTaken: NODE, herbPatch: NODE, herbPatchCut: NODE, berryBushes: NODE, berryBushesBare: NODE,
 });
 
 /**
