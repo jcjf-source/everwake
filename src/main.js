@@ -32,7 +32,7 @@ async function boot() {
     { createWorldPanel },
     { createGame, createTurnSystem, setOut },
     { planRoute, planTowards },
-    { createTravel },
+    { createTravel, stepDelay },
     { decideTap, nextLegTowards },
     text,
     clockText,
@@ -387,6 +387,8 @@ async function boot() {
   const travel = createTravel({
     step: (to) => act({ type: 'move', to }),
     onEvent: onTravelEvent,
+    // Costly ground is slower to cross (the glide keeps the same pace: playerMotion).
+    delay: (at) => stepDelay(terrainOf(at)?.moveCost),
     // W07: the walk never takes the step that would spend the last of your health past Breaking (§5.4).
     guard: (to) => (routeEstimate(game, [to]).deadly ? 'deadly' : null),
     // W07: a walk towards a sighted site goes on in legs, as the fog lifts, until the site is in reach.
@@ -426,7 +428,7 @@ async function boot() {
           from: shownAt, to: { ...player.position }, start: now,
           kind: glide.glideKind(!!before, more),
           lead: before ? 1 - before.k : 0,
-          duration: before || more ? glide.WALK_GLIDE_MS : glide.STEP_GLIDE_MS,
+          duration: glide.glideMs(stepDelay(terrainOf(player.position)?.moveCost), !!before || more),
         };
       } else walkGlide = null;
       shownAt = { ...player.position };

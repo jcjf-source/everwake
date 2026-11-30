@@ -19,6 +19,10 @@
  * event, then its steps at the usual pace), so a walk towards a site
  * sighted from afar goes on as the fog lifts; null or empty arrives.
  *
+ * `delay` is the pause after a step, in ms: a number, or a function of the
+ * hex just entered (main.js passes the ground's pace, `stepDelay`, so costly
+ * ground is slower to cross).
+ *
  * The timer is injectable so tests can drive travel deterministically.
  */
 
@@ -29,6 +33,21 @@
  * reads as distance covered rather than a jump.
  */
 export const STEP_DELAY_MS = 220;
+/** How much longer a step takes for each point of the ground's move cost above 1. */
+export const STEP_DELAY_PER_COST_MS = 60;
+/** The move cost at which ground stops getting slower (mountains with the Picks cost 4). */
+export const STEP_DELAY_MAX_COST = 4;
+
+/**
+ * How long a step onto ground of `moveCost` takes: 220 ms on open ground
+ * (cost 1), 280 at cost 2 (sand, forest, hills, rocky ground), 340 at cost 3 (shallows, dense
+ * forest, deep water by raft), 400 at cost 4. Presentation pacing only: a
+ * step is one turn whatever the ground.
+ */
+export function stepDelay(moveCost = 1) {
+  const cost = Number.isFinite(moveCost) ? Math.min(STEP_DELAY_MAX_COST, Math.max(1, moveCost)) : 1;
+  return STEP_DELAY_MS + (cost - 1) * STEP_DELAY_PER_COST_MS;
+}
 
 /**
  * @typedef {{ q: number, r: number }} Hex
@@ -43,6 +62,7 @@ export function createTravel({ step, onEvent, guard = null, next = null, delay =
   /** @type {{ path: Hex[], index: number } | null} */
   let route = null;
   let timer = null;
+  const delayAfter = (at) => (typeof delay === 'function' ? delay(at) : delay);
 
   function finish() {
     route = null;
@@ -77,7 +97,7 @@ export function createTravel({ step, onEvent, guard = null, next = null, delay =
       if (more && more.length) {
         route = { path: more.slice(), index: 0 };
         onEvent({ type: 'leg', at: to, done: 0, total: more.length, destination: more[more.length - 1] });
-        if (route) timer = schedule(runStep, delay);
+        if (route) timer = schedule(runStep, delayAfter(to));
         return;
       }
       finish();
@@ -90,7 +110,7 @@ export function createTravel({ step, onEvent, guard = null, next = null, delay =
       return;
     }
     onEvent({ type: 'step', at: to, done, total: path.length, destination });
-    if (route) timer = schedule(runStep, delay);
+    if (route) timer = schedule(runStep, delayAfter(to));
   }
 
   return {

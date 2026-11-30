@@ -11,14 +11,19 @@
  * camera follows it (main.js).
  */
 
-/** How long the token takes to cross one hex on a step by hand (just under STEP_DELAY_MS). */
-export const STEP_GLIDE_MS = 190;
 /**
- * How long a glide lasts on a walk. A little over STEP_DELAY_MS (220), so
+ * How much a glide's length differs from the step's pace (travel.js
+ * `stepDelay`: 220 ms on open ground, more on costly ground). A step by
+ * hand ends this much sooner. A glide on a walk lasts this much longer, so
  * the next step always arrives while the token is still moving and takes
  * over from where it is (`chain`): the token never stands waiting on a hex.
  */
-export const WALK_GLIDE_MS = 250;
+export const GLIDE_MARGIN_MS = 30;
+
+/** How long a glide lasts for a step whose pace is `stepMs`, on a walk or by hand. */
+export function glideMs(stepMs, walking) {
+  return walking ? stepMs + GLIDE_MARGIN_MS : stepMs - GLIDE_MARGIN_MS;
+}
 /** How long a camera recentre takes. */
 export const CAMERA_GLIDE_MS = 420;
 /** How quickly the camera closes on the token while it follows a walk (time constant, ms). */
