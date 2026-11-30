@@ -11,6 +11,7 @@ This file records notable project changes. It begins as a documentation scaffold
 - **Everything you press is larger:** cards (`cardWidth`: up to 31% of the width or 28% of the height, 96 to 236 px), the energy orb, the draw and discard piles, and the Strike, Use item, End turn and Flee buttons.
 - **The energy orb is a glass sphere of liquid gold,** filled to the share of this turn's energy left. Its surface laps (two turning waves, still with reduced motion) and drains as you play. On a wide screen it is about as wide as a card.
 - **On a wide screen the actions stand in one column** at the bottom right, End turn largest and lowest, so the hand has room to fan out. The piles are half a card wide.
+- **The whole card shows:** a resting card stands fully above the bottom edge, with a gap under the middle one (`HAND_SHOWS` 1, `HAND_FOOT` 0.16 of a card's width) so the outer, lower cards' foot line shows too. The hand takes all the width between the two corners, centred in it.
 - The browser check drags a card at the enemy's height, not the canvas's middle.
 
 ### The Pack holds things
