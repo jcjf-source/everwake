@@ -10,6 +10,8 @@
  */
 import { hexDistance } from '../world/hex.js';
 import { toolDef } from '../data/research.js';
+import { ensureCardArtDefs } from './cardArt.js';
+import { ICONS, iconSvg } from './iconArt.js';
 
 const fmt = (n) => (n < 0 ? `−${-n}` : String(n)); // proper minus sign
 
@@ -157,6 +159,16 @@ export function createHud(el, handlers) {
         const where = document.createElement('span');
         where.className = 'hud-button__where';
         where.textContent = b.where;
+        // A drawn icon (ui/iconArt.js) where the button names one: what a gathering spot gives, an item used.
+        const draw = b.icon ? ICONS[b.icon] : null;
+        if (draw) {
+          ensureCardArtDefs(document);
+          const icon = document.createElement('span');
+          icon.className = 'hud-button__icon';
+          icon.innerHTML = iconSvg(draw());
+          btn.classList.add('has-icon');
+          btn.append(icon);
+        }
         btn.append(`${small ? b.short ?? b.text : b.text} `, where);
         return btn;
       };

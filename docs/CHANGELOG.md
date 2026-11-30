@@ -5,6 +5,14 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Pictures for gathering and for what you are offered
+- **Gather buttons are larger, with a picture** of what the spot gives, on a round plate ringed in the resource's colour: logs from deadfall, stones, herbs, berries, fish. Items used from the HUD (eating, drinking) show theirs too.
+- **Pick tiles that are not cards now show what they are** in place of the plain diamond: the supplies (one thing, or two overlapping), the rarest piece of gear (by its base: a sword, a hatchet, a buckler, a cloak, an iron ring…), each relic its own (the Hollow Coin, the Weeping Stone, the Glass Moth, the Crow Feather…), and, going further in, a picture of the room each way leads to, drawn to match its line: a stair going down into the dark, a still figure in a gateway, a well with something glinting at the bottom, candles on a cold altar, skulls set into the walls, a chapel roof above black water, a watchtower's fire-basket, tracks in the mud at a cave mouth, crystals in the rock, eyes in the dark, and more (all 19 rooms of ruins and caves; any other way on is a plain arch). On a phone the picture sits beside the text, as a card does.
+- 46 icons and 19 rooms in all, drawn in the card art's flat, faceted style from its parts (`src/ui/iconArt.js`); the dev gallery shows them (`/tools/browser/card-art.html?icons=only`).
+
+### The Wake bar keeps its height
+In the last third of a band the bar says more ("Stirring · growing restless"), and on a narrow screen that pushed the way home onto a second line, so the bar grew. Now the meter has its own line and the way home the line under it, neither ever wrapping (cut short with "…" if it must be; the whole line is in its tooltip and read out), so the bar is one height whatever it says. The lean ("growing restless") is a quieter part of the meter's line. On a phone on its side the bar stays one row and the bottom stack keeps clear of the view buttons; the Gather button is compact there.
+
 ### A wisp on the wind towards the stair
 The Stair-warden is far off, with nothing to say which way. Now and then (the first a little while after the map is shown, then every minute or so, never on a steady beat) a faint wisp of mist blows across the map towards the cliff stair: a few long, faint red strands drifting slowly across, over about thirteen seconds. It is meant to be noticed in time, not at once.
 - It points the true way wherever you stand and however the map is turned.

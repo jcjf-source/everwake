@@ -22,6 +22,7 @@ import { relicDef } from '../data/relics.js';
 import { toolDef } from '../data/research.js';
 import { describeUses } from './pouchText.js';
 import { itemDef, rarityOf } from '../data/items.js';
+import { itemIcon, bundleIcon, relicIcon, roomIcon } from './iconArt.js';
 import { catchText } from './relicText.js';
 import { glyphDef } from '../data/glyphs.js';
 import { EVENTS } from '../data/events.js';
@@ -336,33 +337,39 @@ export function cardFaceOf(id, { honed = false, kind = null, charges = null } = 
   return { id, title: def.name, cost: def.cost, about: def.about, art, kind: kind ?? (def.kind === 'technique' ? 'technique' : 'gear'), honed, charges, school: def.school ?? null, rarity: def.rarity };
 }
 
-/**
- * How a choice of a pick is shown, beside its text: `{ kind, tag, card }`.
- * `kind`: 'supplies', 'card', 'relic', 'room', 'technique', 'hone' or 'cut';
- * `tag`: the word over it; `card`: the card's face when the choice is a
- * card (for a hone, the card as it would become), else null.
- */
-/** The rarest piece of gear in a bundle of items, or null if it holds none. */
 const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+/** The rarest piece of gear in a bundle of items, or null if it holds none. */
 export function bundleRarity(items) {
   const found = Object.keys(items ?? {}).map(rarityOf).filter(Boolean);
   return found.length ? found.sort((a, b) => RARITY_ORDER.indexOf(b) - RARITY_ORDER.indexOf(a))[0] : null;
 }
 
+/**
+ * How a choice of a pick is shown, beside its text: `{ kind, tag, card, icon }`.
+ * `kind`: 'supplies', 'gear', 'card', 'relic', 'room', 'technique', 'hone',
+ * 'cut' or 'master'; `tag`: the word over it; `card`: the card's face when
+ * the choice is a card (for a hone, the card as it would become), else null;
+ * `icon` (not a card): its drawn picture (ui/iconArt.js; SVG markup in a
+ * 100 × 100 box): the supplies, the rarest piece of gear, the relic, the room the way on leads to.
+ * Gear also has `rarity`.
+ */
 export function choiceFace(c, ctx) {
   if (c.items) {
-    // A choice with gear in it is shown as gear, in the rarity of its rarest piece.
+    // A choice with gear in it is shown as gear, in the rarity of its rarest piece, and with that piece's picture.
     const rarity = bundleRarity(c.items);
-    if (rarity) return { kind: 'gear', tag: rarity === 'common' ? 'Gear' : `${cap(rarity)} gear`, card: null, rarity };
-    return { kind: 'supplies', tag: 'Supplies', card: null };
+    if (rarity) {
+      const piece = Object.keys(c.items).filter((id) => rarityOf(id)).sort((a, b) => RARITY_ORDER.indexOf(rarityOf(b)) - RARITY_ORDER.indexOf(rarityOf(a)))[0];
+      return { kind: 'gear', tag: rarity === 'common' ? 'Gear' : `${cap(rarity)} gear`, card: null, rarity, icon: itemIcon(piece) };
+    }
+    return { kind: 'supplies', tag: 'Supplies', card: null, icon: bundleIcon(c.items) };
   }
   if (c.card) return { kind: 'card', tag: 'Charged card', card: cardFaceOf(c.card, { kind: 'charged', charges: ctx.charges?.(c.card) ?? null }) };
-  if (c.room) return { kind: 'room', tag: 'A way on', card: null };
+  if (c.room) return { kind: 'room', tag: 'A way on', card: null, icon: roomIcon(c.room) };
   if (c.technique) return { kind: 'technique', tag: 'Technique', card: cardFaceOf(c.technique, { honed: !!ctx.honed?.(c.technique) }) };
   if (c.hone) return { kind: 'hone', tag: ctx.mastered?.(c.hone) ? 'Hone for good' : 'Hone', card: cardFaceOf(c.hone, { honed: true }) };
   if (c.cut) return { kind: 'cut', tag: 'Cut', card: cardFaceOf(c.cut, { honed: !!ctx.honed?.(c.cut) }) };
   if (c.master) return { kind: 'master', tag: 'Master', card: cardFaceOf(c.master, { honed: !!ctx.honed?.(c.master) }) };
-  return { kind: 'relic', tag: 'Relic', card: null };
+  return { kind: 'relic', tag: 'Relic', card: null, icon: relicIcon(c.relic) };
 }
 
 /**

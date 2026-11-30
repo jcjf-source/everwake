@@ -32,6 +32,8 @@
  */
 import { sceneView, lineTone, placeKicker } from './eventText.js';
 import { createCardFace } from './cardFace.js';
+import { ensureCardArtDefs } from './cardArt.js';
+import { iconSvg } from './iconArt.js';
 
 /**
  * @param {{ dialog: HTMLDialogElement, title: HTMLElement, text: HTMLElement, options: HTMLElement,
@@ -128,6 +130,14 @@ export function createEventPanel(el, handlers) {
         face.setAttribute('aria-hidden', 'true');
         b.classList.add('event-pick--card');
         b.append(face);
+      } else if (c.face.icon) {
+        // Anything else is shown by its picture (ui/iconArt.js): the supplies, the gear, the relic, the way on.
+        ensureCardArtDefs(document);
+        const art = document.createElement('span');
+        art.className = 'event-pick__art';
+        art.innerHTML = iconSvg(c.face.icon);
+        b.classList.add('event-pick--art');
+        b.append(art);
       }
       b.append(body);
       li.append(b);

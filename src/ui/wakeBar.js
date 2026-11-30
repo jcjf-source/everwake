@@ -50,7 +50,18 @@ export function createWakeBar(el) {
      *   `danger`: the way home costs health (past Breaking). `weather`: the line to show (ui/weatherText.js), or null for none.
      */
     show(v) {
-      setText(el.text, v.text);
+      // The band in full, and the lean after it ("Stirring · growing restless") a quieter part of the same line.
+      if (el.text.dataset.said !== v.text) {
+        el.text.dataset.said = v.text;
+        const at = v.text.indexOf(' · ');
+        if (at < 0) el.text.textContent = v.text;
+        else {
+          const lean = document.createElement('span');
+          lean.className = 'wake-bar__lean';
+          lean.textContent = v.text.slice(at);
+          el.text.replaceChildren(v.text.slice(0, at), lean);
+        }
+      }
       const share = Math.max(0, Math.min(1, v.wake / BREAKING));
       const gain = motion ? gainOf(shown, share) : null;
       shown = share;
@@ -68,6 +79,7 @@ export function createWakeBar(el) {
       el.meter.setAttribute('aria-valuenow', String(v.wake));
       if (el.meter.getAttribute('aria-valuetext') !== v.label) el.meter.setAttribute('aria-valuetext', v.label);
       setText(el.home, v.home);
+      if (el.home.title !== v.home) el.home.title = v.home; // in full, where the line is cut short
       el.home.toggleAttribute('data-danger', Boolean(v.danger));
       if (el.weather) {
         el.weather.hidden = !v.weather;
