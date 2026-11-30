@@ -5,6 +5,27 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Measured: what mastery is worth
+No rule changes. Two tools were taught to measure mastery, and the answer is that **as built it does not make a wanderer stronger**, for the bots.
+- **Battle lab:** `npm run sim:battles -- --mastery` plays a new wanderer's deck with 0, 2, 4 and 8 techniques mastered against guards and the Stair-warden. **Expedition sim:** `--no-mastery` makes the bots decline every mastery pick, and the report gains the techniques each expedition set out with, the guards beaten, and the fights for held sites.
+- **In the lab** (neutral bot, 60 seeds; cost is health lost plus healing used, as a share of starting health, a loss counting 150%), the mean cost over ten fights:
+
+  | Deck | Mean cost | Inner bear guard, won | Mid Wilds bear guard, won | Stair-warden, won |
+  |---|---|---|---|---|
+  | nothing mastered | 70% | 53% | 22% | 0% |
+  | 2 common techniques | 71% | 92% | 60% | 7% |
+  | 4 | 76% | 88% | 47% | 3% |
+  | 8 | 71% | 78% | 32% | 13% |
+  | 8 chosen to work together | 70% | 82% | 38% | 3% |
+  | *what if:* the same 8 commons, honed | 42% | 100% | 95% | 80% |
+
+- **Why:** a mastered technique is one more card in a ten-card deck. Fights get shorter (about 12 turns down to 7), but the four block cards come to hand less often, so easy fights cost more than before (a wolf guard: 7% of health with nothing mastered, 18% with eight). The first two masteries help most against the bears, which punish slow fights; after that each one thins the deck further.
+- **Mastering only block** makes easy fights nearly free and loses to the bear guards almost every time: too slow.
+- **In the expedition sim** (12 seeds, 8 expeditions, with mastery against without): defeats 6% against 5% for the cautious bot, 29% against 27% for the greedy one, 70% against 77% for the rusher; battles won 98%, 95% and 89% either way. Nothing here is outside what a dozen seeds would give by chance.
+- **Pacing is as hoped:** the bots beat a guard on 0.6 to 0.8 expeditions in every one and set out with 4 to 5 techniques mastered by the eighth expedition, so the eight places take a dozen expeditions or more to fill.
+- **The what-if row** is not a rule: it shows that the same eight techniques in their honed forms nearly halve what fights cost, and overshoot: a 24-health wanderer then beats the Stair-warden four times in five. So "mastered means honed" is the lever, and all eight at once is too much of it.
+- The bots play each turn well and choose masteries blindly (the first offered). A person choosing with a plan may get more from it. None of this has been played by hand.
+
 ### Forgetting a mastered technique
 A mastery chosen early is no longer for ever.
 - **At the sanctuary, on the Prepare tab,** a new list shows what you have mastered ("Mastered · 2 of 8"), each with a **Forget** button. With nothing mastered it says how to earn one.

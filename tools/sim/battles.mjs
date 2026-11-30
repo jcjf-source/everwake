@@ -5,6 +5,7 @@
  *   npm run sim:battles                 every matchup × 200 seeds
  *   npm run sim:battles -- --seeds 50
  *   npm run sim:battles -- --styles     the attacker, neutral and defender bots instead
+ *   npm run sim:battles -- --mastery    what mastered techniques are worth (see MASTERY_FOES)
  *
  * The bots:
  *  - **spam** plays the way a bored player does: every attack it can pay
@@ -23,6 +24,15 @@
  * (attacker, neutral, defender): how a fight goes for someone who races,
  * someone who turtles and someone between. If one style wins everything
  * at no cost, the fights favour it.
+ *
+ * `--mastery` asks what mastery (systems/deck.js) is worth: a new wanderer's
+ * deck with 0, 2, 4 and 8 mastered techniques in it, against guards and
+ * the Stair-warden, played by the neutral bot. `plain` masters the common
+ * techniques a first few expeditions offer; `chosen` is eight picked to
+ * work together, rarer ones among them; `honed` is a what-if, the plain
+ * eight each in its honed form. The cost of a fight is the health
+ * lost plus what its healing items gave back, as a share of starting
+ * health (a fight lost counts as 150%).
  *
  * Fighters carry healing items (KIT and more for the later decks) and the
  * bots use them (tools/sim/battleBots.mjs); `items` is how many a fight
@@ -124,9 +134,56 @@ const MATCHUPS = [
   [BUILT, 'deep', ['stairWarden:band4']],
 ];
 
+/** The techniques mastered, in the order they would be: the first n of a line are a deck's. */
+const MASTERY_LINES = Object.freeze({
+  // What the first few expeditions have to offer: common techniques of the Inner Wilds.
+  plain: Object.freeze(['rend', 'findGap', 'pressOn', 'steadyBreath', 'riposte', 'guardBreak', 'cinder', 'stoneSign']),
+  // Eight picked to work together, some of them rare: bleed and its payoff, Might, Ward, reach, and healing.
+  chosen: Object.freeze(['rend', 'twistBlade', 'pressOn', 'setTheEdge', 'stoneSign', 'siphon', 'longReach', 'deepBreath']),
+});
+/**
+ * The decks of the mastery table: `[label, line, how many of it, honed?]`. The last is a what-if, not the game's
+ * rule: the same eight techniques, each in its honed form.
+ */
+const MASTERY_DECKS = Object.freeze([
+  ['none', 'plain', 0], ['plain 2', 'plain', 2], ['plain 4', 'plain', 4], ['plain 8', 'plain', 8], ['chosen 8', 'chosen', 8], ['plain 8, honed', 'plain', 8, true],
+]);
+/** What they fight: `[tier, foes]`. */
+const MASTERY_FOES = Object.freeze([
+  ['inner', ['wolf:guard']], ['inner', ['skeleton:guard']], ['inner', ['crows:guard']], ['inner', ['bear:guard']],
+  ['mid', ['wolf', 'wolf']], ['mid', ['bear']], ['mid', ['skeleton:guard']], ['mid', ['bear:guard']],
+  ['deep', ['skeleton:guard']], ['deep', ['stairWarden']],
+]);
+
+/** `--mastery`: a new wanderer with more and more mastered, against the same fights. */
+function masteryTable(seeds, items) {
+  const pad = (s, n) => String(s).padEnd(n);
+  console.log(`Everwake battle lab · mastery · ${seeds} seeds a fight · the neutral bot · a new wanderer (24 health, knife and jerkin) with techniques mastered`);
+  console.log('each cell: fights won, then what a fight cost (health lost plus healing used, as a share of starting health; a loss counts 150%)');
+  console.log(`${pad('enemies', 24)}${MASTERY_DECKS.map(([label]) => pad(label, 16)).join('')}`);
+  const totals = MASTERY_DECKS.map(() => 0);
+  for (const [tier, foes] of MASTERY_FOES) {
+    const cells = MASTERY_DECKS.map(([, line, n, honed = false], i) => {
+      const cards = { ...STARTER.cards };
+      const mastered = MASTERY_LINES[line].slice(0, n);
+      for (const id of mastered) cards[id] = (cards[id] ?? 0) + 1;
+      const player = { ...STARTER, cards, honed: honed ? mastered : [], pack: items ? STARTER.pack : {} };
+      const runs = [];
+      for (let s = 1; s <= seeds; s++) runs.push(fight('neutral', player, tier, foes, s * 7919));
+      const won = runs.filter((r) => r.outcome === 'won').length;
+      const cost = runs.reduce((sum, r) => sum + (r.outcome === 'won' ? (r.lost + r.healed) / player.health : 1.5), 0) / runs.length;
+      totals[i] += cost;
+      return pad(`${String(Math.round((100 * won) / runs.length)).padStart(3)}%  ${String(Math.round(100 * cost)).padStart(3)}%`, 16);
+    });
+    console.log(`${pad(`${foes.join('+')} (${tier})`, 24)}${cells.join('')}`);
+  }
+  console.log(`${pad('mean cost', 24)}${totals.map((t) => pad(`      ${String(Math.round((100 * t) / MASTERY_FOES.length)).padStart(3)}%`, 16)).join('')}`);
+}
+
 function main() {
   const at = process.argv.indexOf('--seeds');
   const seeds = at > 0 ? Number(process.argv[at + 1]) : 200;
+  if (process.argv.includes('--mastery')) { masteryTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items')); return; }
   const styles = process.argv.includes('--styles');
   const items = !process.argv.includes('--no-items');
   const bots = styles ? Object.keys(STYLES) : ['spam', 'reader'];
