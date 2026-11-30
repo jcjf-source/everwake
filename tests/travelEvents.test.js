@@ -77,7 +77,7 @@ test('checks come every 6 move-cost of new ground and every 12 of walked ground,
   game.memory.markWalked(hex(10, 1));
   assert.equal(stepUnits(ctx, hex(10, 1)), LEG_UNITS / 12, 'grassland, walked');
   assert.equal(stepUnits(ctx, hex(1, 1)), 0, 'sanctuary ground');
-  assert.deepEqual([0, 3, 4, 25, 100, 1000].map(travelChance), [15, 15, 16, 21, 40, 100]);
+  assert.deepEqual([0, 4, 5, 25, 100, 1000].map(travelChance), [12, 12, 13, 17, 32, 100]);
 });
 
 test('walking makes checks; a hit opens a travel event where you stand, adds no Wake and stops travel', () => {

@@ -5,6 +5,10 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Fewer travel events
+- **Travel events come about a fifth less often:** each check is now 12% plus 1% per 5 Wake (was 15% plus 1% per 4), so 12% in the Quiet, 22% at Wake 50 and 32% at Wake 100 (was 15%, 27% and 40%). Checks still come every 6 move-cost of new ground and every 12 on walked ground.
+- **Measured** (`npm run sim`, cautious bots, 12 seeds × 4 expeditions): walks are stopped about 9 times per 100 steps, down from 11. Travel events fell from 3.5 to 2.8 per 100 steps; sighting a new site (3 per 100) is now the commonest stop.
+
 ### Waystones say they take you home
 - **A waystone's place card now warns, in gold,** before you activate it: *Activate to hold the stone: live through it and it carries you home with everything you carry, ending this expedition*. The button's full name says it too. Before, nothing said that winning a hold ends the expedition, and in the Quiet (a single enemy) it felt as though touching the stone sent you home.
 - Tests: `tests/waystones.test.js` checks the warning.
