@@ -49,7 +49,7 @@ function playExpedition(game, turns, strategy, spend) {
   const x = game.expedition;
   const rec = {
     number: x.number, chargesStart: chargesOf(game), pouchStart: game.player.pouch.length,
-    atRestless: null, battles: [], stuck: false, refused: {},
+    atRestless: null, battles: [], stuck: false, refused: {}, wakestorm: null,
   };
   let battle = null;
   let actions = 0;
@@ -73,6 +73,7 @@ function playExpedition(game, turns, strategy, spend) {
         if (e.type === 'wakeBand' && e.band === 'restless' && !rec.atRestless) {
           rec.atRestless = { sites: game.expedition.tally.explored, farthest: game.expedition.tally.farthest, charges: chargesOf(game) };
         }
+        if (e.type === 'wakestormStruck') rec.wakestorm = e.shelter ? 'sheltered' : 'caught';
         if (e.type === 'battleEnded' && battle) {
           rec.battles.push({ ...battle, outcome: e.outcome, used: Object.values(e.chargesUsed ?? {}).reduce((a, b) => a + b, 0) });
           battle = null;
@@ -160,6 +161,7 @@ function report(records, opts) {
     const defeats = done.filter((r) => r.outcome === 'defeated');
     lines.push(`defeat causes: ${tally(defeats.map((r) => r.cause ?? 'unknown'))}`);
     lines.push(`why it turned home: ${tally(done.map((r) => r.turnedAt?.reason ?? 'never'))}`);
+    lines.push(`Wakestorm: ${tally(done.map((r) => r.wakestorm ?? 'none'))}`);
     const battles = done.flatMap((r) => r.battles);
     const bare = battles.filter((b) => b.pouch === 0);
     lines.push(`battles: ${battles.length} (${tally(battles.map((b) => b.outcome))}); `

@@ -70,6 +70,7 @@
 import { createAnomalyReaction } from './anomalies.js';
 import { createLeadReaction } from './leads.js';
 import { createWeatherReaction } from './weather.js';
+import { createWakestormReaction } from './wakestorm.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { ITEMS } from '../data/items.js';
 import { rollLoot, rollLootCard } from '../world/enemyPlacement.js';
@@ -182,7 +183,8 @@ export function startBattle(game, engaged) {
  * condition, then (W07) the leg: travel events and band crossings (systems/travelEvents.js); last, a change of weather.
  */
 export const createCombatReactions = () => [
-  createEnemyReaction({ startBattle }), createAnomalyReaction(), createConditionReaction(), createLegReaction(), createHoundReaction(),
+  createEnemyReaction({ startBattle }), createAnomalyReaction(), createWakestormReaction(), // before the condition: a strike can kill
+  createConditionReaction(), createLegReaction(), createHoundReaction(),
   createLeadReaction(), // W12: lead sites near the player are revealed
   createWeatherReaction(), // a change of weather is told
 ];

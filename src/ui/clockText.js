@@ -20,6 +20,7 @@ import { describeRelicEvent } from './relicText.js';
 import { describeAnomalyEvent } from './anomalyText.js';
 import { describeLeadEvent } from './leadText.js';
 import { describeWeatherEvent } from './weatherText.js';
+import { describeWakestormEvent } from './wakestormText.js';
 
 /**
  * The expedition line: "Expedition 2 · turn 14" (W06: no days or day parts;
@@ -46,6 +47,8 @@ export function describeEvent(e) {
   if (anomaly !== null) return anomaly;
   const lead = describeLeadEvent(e); // W12
   if (lead !== null) return lead;
+  const wakestorm = describeWakestormEvent(e);
+  if (wakestorm !== null) return wakestorm;
   const weather = describeWeatherEvent(e);
   if (weather !== null) return weather;
   const battle = describeBattleEvent(e);
