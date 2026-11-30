@@ -63,7 +63,7 @@ test('the charged draft set is valid; gear cards have no charges; validation cat
   assert.ok(CHARGED_CARD_IDS.length >= 12);
   for (const id of [...CHARGED_CARD_IDS, ...GEAR_CARD_IDS]) assert.deepEqual(validateBattleCard(BATTLE_CARDS[id]), [], id);
   for (const id of GEAR_CARD_IDS) assert.ok(!('charges' in BATTLE_CARDS[id]) && !('tier' in BATTLE_CARDS[id]), id);
-  for (const id of ITEM_IDS.filter(slotOf)) assert.deepEqual(validateGearCards(ITEMS[id]), [], id);
+  for (const id of ITEM_IDS.filter((id) => slotOf(id) && ITEMS[id].kind !== 'charm')) assert.deepEqual(validateGearCards(ITEMS[id]), [], id); // a charm gives no cards
   const want = {
     herbalSurge: [1, 2, { herbs: 4 }], smokeBomb: [1, 1, { wood: 1, herbs: 2 }], piercingThrust: [2, 3, { wood: 3, stone: 3 }],
     whirlwind: [2, 2, { wood: 1, stone: 3 }], fireFlask: [3, 1, { wood: 2, stone: 1, herbs: 2 }],

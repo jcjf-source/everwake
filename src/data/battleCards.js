@@ -91,6 +91,10 @@ const defs = [
   { id: 'spark', name: 'Spark', rarity: 'common', cost: 1, about: 'A spell: 4 damage. Loud.', attack: { bonus: 4, spell: true }, loud: 1, plus: { about: 'A spell: 6 damage. Loud.', attack: { bonus: 6, spell: true } } },
   { id: 'attune', name: 'Attune', rarity: 'uncommon', cost: 1, about: 'Gain 1 Focus: your spells deal 1 more for the rest of the fight. Exhaust.', focus: 1, exhaust: true, plus: { about: 'Gain 2 Focus: your spells deal 2 more for the rest of the fight. Exhaust.', focus: 2 } },
   { id: 'veil', name: 'Veil', rarity: 'uncommon', cost: 1, about: 'Ward 3: it soaks damage like block, and isn’t lost between turns.', ward: 3, plus: { about: 'Ward 5: it soaks damage like block, and isn’t lost between turns.', ward: 5 } },
+  // The off-hand pieces' cards: the buckler, the parrying dagger and the torch (data/items.js).
+  { id: 'bash', name: 'Bash', rarity: 'common', cost: 1, about: 'Strike, −1 attack, and Stagger for 1 turn.', attack: { bonus: -1 }, stagger: 1, plus: { about: 'Strike, +1 attack, and Stagger for 1 turn.', attack: { bonus: 1 } } },
+  { id: 'stab', name: 'Stab', rarity: 'common', cost: 0, about: 'Strike, −2 attack. Costs nothing.', attack: { bonus: -2 }, plus: { about: 'Strike. Costs nothing.', attack: { bonus: 0 } } },
+  { id: 'brand', name: 'Brand', rarity: 'common', cost: 1, about: 'Strike, and Burn 2. Loud.', attack: { bonus: 0 }, burn: 2, loud: 1, plus: { about: 'Strike, +1 attack, and Burn 3. Loud.', attack: { bonus: 1 }, burn: 3 } },
   // Techniques, tier 1 (a new game knows the ones of the body, and three spells: TECHNIQUES_START).
   { id: 'rend', name: 'Rend', kind: 'technique', tier: 1, rarity: 'common', cost: 1, about: 'Strike, and Bleed 3.', attack: { bonus: 0 }, bleed: 3, plus: { about: 'Strike, and Bleed 5.', bleed: 5 } },
   { id: 'feint', name: 'Feint', kind: 'technique', tier: 1, rarity: 'uncommon', cost: 0, about: 'Stagger an enemy for 1 turn. Draw a card.', aim: true, stagger: 1, draw: 1, plus: { about: 'Stagger an enemy for 2 turns. Draw a card.', stagger: 2 } },

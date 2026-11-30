@@ -102,7 +102,8 @@ Started from play (2026-11-30): with a full loop in place, the start should feel
 - [x] Off-hand and charm gear slots, empty (2026-11-30)
 - [x] Gear built from a base and affixes, and passive effects from gear (2026-11-30). Nothing gives a built piece yet
 - [x] Gear loot: rolled for the tier where it is found, in caches, finds and enemy loot; elites and champions always leave a piece; rarity shown (2026-11-30). Measured in the lab: each tier is worth more than the last
-- [ ] Off-hand pieces and charms to wear
+- [x] Off-hand pieces and charms to wear (2026-11-30): four of each, rolled with one affix fewer than a weapon or armor
+- [ ] The Stair-warden and a full set of gear: four Mid Wilds or Deep Frontier pieces with nothing learned beat it about one time in three
 - [ ] Play it: the guard premium, the tiers and the threat word's bounds all come from the battle lab's bots
 
 ## The lands and the centre

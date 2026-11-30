@@ -5,6 +5,42 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### The Pack holds things
+The Pack dialog now looks like a pack with slots in it, not a list.
+- **Worn:** four slot tiles (weapon, off-hand, armor, charm), each with its picture, name in its rarity colour, what it gives, the cards it adds, and Take off. An empty slot is a dashed outline.
+- **Carried:** a bag of cells, four to a row (two on a phone), padded with empty cells. Each shows a picture, how many, what it does, and its button; the full text is in its label and tooltip.
+- **Pouch:** the charged cards themselves, in card-shaped slots up to the pouch's size, each with Drop; an empty slot is a card-shaped hole.
+- **Deck:** the cards themselves, small, with how many and a Mastered badge.
+- Relics are a list as before.
+
+### Off-hand pieces and charms
+The off-hand and charm slots now have things to wear. None is in the starting kit; they are found like other gear, rolled with affixes.
+- **Off-hand pieces** give a card or two and a little besides:
+  - **Buckler:** +1 defense; Bash (strike, −1 attack, and Stagger for 1 turn) and Brace.
+  - **Parrying dagger:** +1 attack; two Stabs (strike, −2 attack, costs nothing).
+  - **Torch:** +1 attack; two Brands (strike, and Burn 2; loud).
+  - **Ember stone:** start each fight with Focus 1; one Spark.
+- **Charms** give no cards, only one small passive:
+  - **Hare's foot:** +1 energy on the first turn.
+  - **Bronze token:** start each fight with Ward 3.
+  - **Iron ring:** +1 block from block cards.
+  - **Bone talisman:** an enemy that strikes you takes 2.
+- **Three new gear cards:** Bash, Stab and Brand. They are honed like the others.
+- **Charms take prefixes too:** Cruel, Stalwart and Barbed now go on a charm, so a charm can carry up to three affixes like any piece ("Barbed bronze token of warding").
+- **The small slots roll one affix fewer** than a weapon or armor from the same place, never down to none. Without this, a full set of four Mid Wilds pieces was worth twice a weapon and an armor.
+- **Where they turn up:** everywhere gear does. Off-hands and charms are in every tier's gear table, the Ember stone and the two stronger charms from the Mid Wilds on.
+- **Measured** (battle lab, `--gear`, 40 seeds, the neutral bot; a new wanderer with nothing learned). Mean cost of the ten lab fights:
+
+  | Wearing | Weapon and armor | All four slots |
+  |---|---|---|
+  | Inner Wilds gear | 58% | 53% |
+  | Mid Wilds gear | 52% | 36% |
+  | Deep Frontier gear | 45% | 35% |
+
+- **One to watch:** a full four-slot set from the Mid Wilds or farther, with nothing learned, beats the Stair-warden about one time in three (35%), against 8–10% for a weapon and armor alone. That takes four lucky finds, but it is more than the warden's retune meant to allow.
+- Each piece alone, with a sword and mail: the Iron ring and Bronze token help most; the Torch first made things worse (two cards and nothing else) and was given +1 attack. Martial off-hands still cost a staff-and-cloak spell deck a little. The lab bot plays worse with the Bone talisman against skeletons: it trades into their parries, since each answer now hurts them too.
+- What chests and enemies hold changed again, so older saves don't load (save format 31).
+
 ### The Stair-warden retuned
 It had become easy to beat without a built deck: two honed masteries won about half the time, and Deep Frontier gear with nothing learned two times in five. Bleed went straight past its ward and armor, and gear or Survivor levels could simply outlast it.
 - **Raising its ward stops its bleeding.** Bleed still hurts it, but it can't be stacked to wear the warden down on its own.

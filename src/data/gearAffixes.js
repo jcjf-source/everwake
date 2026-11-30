@@ -50,10 +50,10 @@ const defs = [
   // Prefixes.
   { id: 'keen', name: 'Keen', place: 'prefix', slots: ['weapon', 'offhand'], levels: [{ attack: 1 }, { attack: 2 }, { attack: 3 }] },
   { id: 'serrated', name: 'Serrated', place: 'prefix', slots: ['weapon'], levels: [{ rules: { bleedPlus: 1 } }, { rules: { bleedPlus: 2 } }] },
-  { id: 'cruel', name: 'Cruel', place: 'prefix', slots: ['weapon', 'offhand'], levels: [{ rules: { exposePlus: 1 } }, { rules: { exposePlus: 2 } }] },
+  { id: 'cruel', name: 'Cruel', place: 'prefix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { exposePlus: 1 } }, { rules: { exposePlus: 2 } }] },
   { id: 'sturdy', name: 'Sturdy', place: 'prefix', slots: ['armor', 'offhand'], levels: [{ defense: 1 }, { defense: 2 }] },
-  { id: 'stalwart', name: 'Stalwart', place: 'prefix', slots: ['armor', 'offhand'], levels: [{ rules: { blockPlus: 1 } }, { rules: { blockPlus: 2 } }, { rules: { blockPlus: 3 } }] },
-  { id: 'barbed', name: 'Barbed', place: 'prefix', slots: ['armor', 'offhand'], levels: [{ rules: { thorns: 1 } }, { rules: { thorns: 2 } }] },
+  { id: 'stalwart', name: 'Stalwart', place: 'prefix', slots: ['armor', 'offhand', 'charm'], levels: [{ rules: { blockPlus: 1 } }, { rules: { blockPlus: 2 } }, { rules: { blockPlus: 3 } }] },
+  { id: 'barbed', name: 'Barbed', place: 'prefix', slots: ['armor', 'offhand', 'charm'], levels: [{ rules: { thorns: 1 } }, { rules: { thorns: 2 } }] },
   // Suffixes.
   { id: 'quickening', name: 'quickening', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { firstEnergy: 1 } }, { rules: { firstEnergy: 2 } }] },
   { id: 'marks', name: 'the marks', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { startFocus: 1 } }, { rules: { startFocus: 2 } }, { rules: { startFocus: 3 } }] },

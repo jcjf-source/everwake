@@ -83,7 +83,9 @@ test('farther out, gear is richer: more affixes, higher levels, rarer', () => {
 test('a roll can be held to a slot, and to a fewest number of affixes', () => {
   for (const d of rolls('mid', { slot: 'armor' })) assert.equal(d.kind, 'armor');
   for (const d of rolls('inner', { atLeast: 2 })) assert.ok(d.affixes?.length >= 2, d.id);
-  assert.throws(() => rollGear(1, 'deep', { slot: 'charm' }), /no charm gear/);
+  // A charm takes prefixes too (Cruel, Stalwart, Barbed), so a champion's charm can carry two affixes.
+  for (const d of rolls('deep', { slot: 'charm', atLeast: 2 })) assert.ok(d.kind === 'charm' && d.affixes.length >= 2, d.id);
+  assert.throws(() => rollGear(1, 'deep', { slot: 'boots' }), /no boots gear/);
 });
 
 test('a loot entry `{ gear: tier }` is rolled into one piece; anything else is left as it is', () => {

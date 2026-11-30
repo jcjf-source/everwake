@@ -837,9 +837,20 @@ The pass out of the land and the Stair-warden that holds it: the first piece of 
 - The generator and rarity in the UI came next: see the section above.
 - Tests: `tests/gear.test.js` (12).
 
+### The Pack as slots (2026-11-30)
+- `ui/inventoryPanel.js`: gear slots are `.gear-slot` tiles in `#pack-slots.gear-slots`; carried items are `.bag-cell`s in `#pack-list.bag`, padded to whole rows of `BAG_ROW` (4; at least two rows) with `.bag-cell--empty`; the pouch and deck are `.card-slot`s in `.card-rack`s holding `createCardFace` faces (`cardFaceOf` is now exported from ui/eventText.js), the pouch padded to its capacity with `.card-slot--empty`. Each kind has a line glyph (`KIND_GLYPHS`). Full text is in each tile's aria-label and title. Styles: css/main.css "The Pack as a pack that holds things".
+
+### Off-hand pieces and charms (2026-11-30)
+- **Items** (`data/items.js`): off-hands `buckler`, `parryingDagger`, `torch`, `emberStone`; charms `haresFoot`, `bronzeToken`, `ironRing`, `boneTalisman` (`rules` only). Gear cards `bash`, `stab`, `brand` (`data/battleCards.js`).
+- **Affixes:** `cruel`, `stalwart` and `barbed` also go on a charm, which had only suffixes.
+- **Loot:** every tier's `GEAR_LOOT` bases include them. `SLOT_AFFIXES_LESS` (`data/gearLoot.js`, `{ offhand: 1, charm: 1 }`): `rollGear` rolls that many affixes fewer for those slots, never to none if the roll gave any, and never under `atLeast`.
+- **Versions:** `SAVE_VERSION` 31, `FIND_TABLE_VERSION` 5.
+- **Sims:** `battles.mjs --gear` adds `inner +2`, `mid +2` and `deep +2` (an off-hand piece and a charm rolled too). The expedition sim's `better()` already wears any slot by worth.
+- Tests: items.test.js (what they give), gearLoot.test.js (a charm with two affixes); the gear-card checks skip charms.
+
 ### Gear slots (2026-11-30)
 - `SLOTS` (`data/items.js`) is `['weapon', 'offhand', 'armor', 'charm']`. A slot is named for the item `kind` that goes in it. Everything that reads what is worn loops over `SLOTS`: `createInventory`, `equipmentBonus`, `battleDeckFor` (systems/battle.js), `inventoryView`, `resupply`, the save check (`persistence.js`), the report's pack line and the Pack panel. A further slot is an entry in `SLOTS`, a name in `SLOT_NAMES` (`ui/itemText.js`) and a case in `validateItem`.
-- **No item of kind `offhand` or `charm` exists.** `validateItem` says what one may be: `attack` and `defense` are optional whole numbers of 1 or more; an off-hand piece may have `battleCards`; a charm may not.
+- `validateItem` says what one may be: `attack` and `defense` are optional whole numbers of 1 or more; an off-hand piece may have `battleCards`; a charm may not.
 - `bonusText` reads whichever of `attack` and `defense` a worn item has, so a piece with both, or neither, reads correctly.
 - Saves: `equipped` has a key per slot (null when empty). A save without the new keys loads with them null (`createInventory`); an unknown slot is refused. No `SAVE_VERSION` bump.
 - Passive effects and gear made from parts came next: see the section above.

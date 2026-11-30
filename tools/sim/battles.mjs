@@ -194,12 +194,17 @@ function masteryTable(seeds, items) {
  * kit is `[label, (seed) => [weapon, armor]]`: the starting kit, the plain sword and mail the tables used to give,
  * then a weapon and an armor rolled for each tier (data/gearLoot.js), a new pair each seed, and a champion's
  * pair (deep, at least two affixes each). The deck is the two bases' cards, and the gear's rules apply.
+ * `… +2`: the same tier's weapon and armor, and an off-hand piece and a charm rolled for it too.
  */
 const GEAR_KITS = Object.freeze([
   ['kit', () => ['huntingKnife', 'paddedJerkin']],
   ['sword+mail', () => ['shortSword', 'ringMail']],
   ...['inner', 'mid', 'deep'].map((tier) => [tier, (s) => [rollGear(hashInts(s, 1, 41), tier, { slot: 'weapon' }), rollGear(hashInts(s, 2, 41), tier, { slot: 'armor' })]]),
   ['champion', (s) => [rollGear(hashInts(s, 1, 43), 'deep', { slot: 'weapon', atLeast: 2 }), rollGear(hashInts(s, 2, 43), 'deep', { slot: 'armor', atLeast: 2 })]],
+  ...['inner', 'mid', 'deep'].map((tier) => [`${tier} +2`, (s) => [
+    rollGear(hashInts(s, 1, 41), tier, { slot: 'weapon' }), rollGear(hashInts(s, 2, 41), tier, { slot: 'armor' }),
+    rollGear(hashInts(s, 3, 41), tier, { slot: 'offhand' }), rollGear(hashInts(s, 4, 41), tier, { slot: 'charm' }),
+  ]]),
 ]);
 
 /** The lab's wanderer wearing `pieces` (item ids): stats, the bases' cards, and the rules the gear sets. */
@@ -220,7 +225,7 @@ function wearing(pieces, items) {
 
 function gearTable(seeds, items) {
   const pad = (s, n) => String(s).padEnd(n);
-  console.log(`Everwake battle lab · gear · ${seeds} seeds a fight · the neutral bot · a new wanderer (24 health, nothing learned) in a weapon and an armor`);
+  console.log(`Everwake battle lab · gear · ${seeds} seeds a fight · the neutral bot · a new wanderer (24 health, nothing learned) in a weapon and an armor (+2: an off-hand piece and a charm too)`);
   console.log('each cell: fights won, then what a fight cost (health lost plus healing used, as a share of starting health; a loss counts 150%)');
   console.log(`${pad('enemies', 24)}${GEAR_KITS.map(([label]) => pad(label, 14)).join('')}`);
   const totals = GEAR_KITS.map(() => 0);

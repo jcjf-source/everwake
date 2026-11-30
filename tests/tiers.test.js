@@ -108,7 +108,7 @@ test('enemies have their home tier\'s health and damage, in battle', () => {
 });
 
 test('find tables are chosen by the POI\'s tier, seeded and repeatable; cards no higher than the tier', () => {
-  assert.equal(FIND_TABLE_VERSION, 4);
+  assert.equal(FIND_TABLE_VERSION, 5);
   for (const d of Object.values(POI_TYPES)) assert.deepEqual(validatePoiType(d), [], d.id);
   const poi = { q: 3, r: -2, type: 'chest' };
   for (let use = 0; use < 2; use++) {
