@@ -18,7 +18,7 @@
  * cards rest.
  */
 import { createCardFace } from './cardFace.js';
-import { CARD_RATIO, HAND_SHOWS, cardWidth, handSlots, keptCount, peekScale, slotAt, spring } from './handLayout.js';
+import { CARD_RATIO, HAND_FOOT, HAND_SHOWS, cardWidth, handSlots, keptCount, peekScale, slotAt, spring } from './handLayout.js';
 
 /** How far the pointer must move before a press is a drag and not a tap (CSS px). */
 const DRAG_START = 8;
@@ -46,7 +46,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
   /** The cards in the hand, in order; and every card on the table (those, and any flying away). */
   let hand = [];
   const live = new Set();
-  let W = 0; let H = 0; let cw = 120; let ch = 168; let handH = 150; let room = 300;
+  let W = 0; let H = 0; let cw = 120; let ch = 168; let handH = 150; let room = 300; let mid = 0;
   let hover = null;
   /** A press on a card: `{ view, id, sx, sy, offX, offY, active, lifted }`. */
   let drag = null;
@@ -65,12 +65,16 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     W = r.width; H = r.height;
     cw = cardWidth(W, H);
     ch = cw * CARD_RATIO;
-    handH = Math.round(ch * HAND_SHOWS);
+    handH = Math.round(ch * HAND_SHOWS + cw * HAND_FOOT);
     el.stage.style.setProperty('--card-w', `${cw}px`);
     el.stage.style.setProperty('--hand-h', `${handH}px`);
     // Wide screens keep the piles and actions in the bottom corners, beside the hand.
     const beside = getComputedStyle(el.cornerL).position === 'absolute';
-    room = beside ? W - 2 * (Math.max(el.cornerL.offsetWidth, el.cornerR.offsetWidth) + 40) : W - 28;
+    // The hand takes the width between the two corners (not the same off each side), centred in it.
+    const left = beside ? el.cornerL.offsetLeft + el.cornerL.offsetWidth + 24 : 14;
+    const right = beside ? el.cornerR.offsetLeft - 24 : W - 14;
+    room = Math.max(cw, right - left);
+    mid = (left + right) / 2;
   }
   /** The centre of `node` in the scene. */
   function centreOf(node) {
@@ -186,7 +190,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
   function layout(t) {
     const held = drag?.active ? drag.view : null;
     resting = hand.filter((v) => v !== held);
-    slots = handSlots(resting.length, { centreX: W / 2, baseY: H - handH + ch / 2, cardWidth: cw, room });
+    slots = handSlots(resting.length, { centreX: mid || W / 2, baseY: H - handH + ch / 2, cardWidth: cw, room });
     const hi = hover ? resting.indexOf(hover) : -1;
     const ps = peekScale(cw);
     resting.forEach((v, i) => {

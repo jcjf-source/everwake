@@ -10,8 +10,13 @@
 
 /** A card's height over its width. */
 export const CARD_RATIO = 1.4;
-/** How much of a resting card's height shows above the bottom edge. */
-export const HAND_SHOWS = 0.9;
+/** How much of a resting card's height shows above the bottom edge: all of it, so its foot line can be read. */
+export const HAND_SHOWS = 1;
+/**
+ * The gap under the middle card, as a share of a card's width: the outer cards sit lower and are turned,
+ * and this keeps their foot line above the bottom edge too.
+ */
+export const HAND_FOOT = 0.16;
 /** The widest the whole fan turns (degrees), and how much each card adds. */
 const FAN_MAX = 30;
 const FAN_STEP = 6;
