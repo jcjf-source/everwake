@@ -349,22 +349,42 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     }
     return d2 - d1;
   }
-  // Four wave trains: xy the height's slope (d/dx, d/dz), z the height, w how near a crest (0…1).
+  /*
+   * Water that never reads as a pattern. Value noise sits on a square grid, and the grid shows when its
+   * layers all face one way: each layer here is turned (ROT) before the next. Waves come in groups and
+   * wind lays rougher patches on the water (cat's paws) between glassy ones, so the glitter gathers and
+   * thins, as on real water, rather than lying evenly everywhere.
+   */
+  const mat2 ROT = mat2(0.8, 0.6, -0.6, 0.8);
+  float fbmR(vec2 p){
+    float s = 0.0, a = 0.5;
+    for (int i = 0; i < 3; i++) { s += a * vn(p); p = ROT * p * 2.03 + 7.1; a *= 0.5; }
+    return s / 0.875;
+  }
+  // Where the wind is touching the water now (0 glassy … 1 rough): broad patches drifting downwind.
+  float gust(vec2 p, float t){ return smoothstep(0.3, 0.72, fbmR(ROT * p * 0.21 + vec2(t * 0.07, t * 0.025))); }
+  // Six wave trains spread about the wind's way (from the west), each rising and falling in groups;
+  // xy the height's slope (d/dx, d/dz), z the height, w how near a crest (0…1).
   vec4 waves(vec2 p, float t, float storm){
-    vec2 q = p + 0.35 * vec2(vn(p * 0.7 + t * 0.05), vn(p * 0.7 - t * 0.05 + 4.0));
+    // Warped twice over, at two scales, so no crest runs straight for long.
+    vec2 q = p + 1.1 * (vec2(fbmR(p * 0.3 + t * 0.03), fbmR(p * 0.3 + vec2(11.0, -t * 0.03))) - 0.5);
+    q += 0.3 * (vec2(vn(ROT * q * 1.1), vn(ROT * q * 1.1 + 5.0)) - 0.5);
     float f = 1.0 + 0.45 * storm, a = 1.0 + 1.2 * storm;
-    vec2 D[4]; D[0] = vec2(0.94, 0.34); D[1] = vec2(-0.42, 0.91); D[2] = vec2(0.71, -0.70); D[3] = vec2(-0.97, -0.24);
-    float K[4]; K[0] = 2.3; K[1] = 3.7; K[2] = 5.9; K[3] = 8.3;
-    float A[4]; A[0] = 0.5; A[1] = 0.3; A[2] = 0.18; A[3] = 0.1;
+    float ANG[6]; ANG[0] = -0.55; ANG[1] = -0.2; ANG[2] = 0.05; ANG[3] = 0.4; ANG[4] = 0.85; ANG[5] = -1.0;
+    float K[6]; K[0] = 1.7; K[1] = 2.6; K[2] = 3.9; K[3] = 5.3; K[4] = 7.4; K[5] = 9.8;
+    float A[6]; A[0] = 0.4; A[1] = 0.3; A[2] = 0.22; A[3] = 0.15; A[4] = 0.1; A[5] = 0.07;
     vec2 g = vec2(0.0); float h = 0.0;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 6; i++) {
+      vec2 D = vec2(cos(ANG[i]), sin(ANG[i]));
       float k = K[i] * f;
-      float ph = dot(q, D[i]) * k - t * sqrt(k) * 1.1;
-      h += A[i] * sin(ph);
-      g += A[i] * k * D[i] * cos(ph);
+      // Its group: this train is up here and down there, and the groups move on with it.
+      float grp = mix(0.15, 1.5, vn(ROT * p * 0.16 - D * t * 0.05 + float(i) * 7.3));
+      float ph = dot(q, D) * k - t * sqrt(k) * 1.1;
+      h += A[i] * grp * sin(ph);
+      g += A[i] * grp * k * D * cos(ph);
     }
-    return vec4(g * a, h * a, smoothstep(0.55, 0.95, h / 1.08));
-  }`,
+    return vec4(g * a, h * a, smoothstep(0.55, 0.95, h / 1.1));
+    }`,
     fColor: `vec2 wP = vWp.xz;
     vec4 wv = waves(wP, uWaterTime, uStorm);
     float wCrest = wv.w;
@@ -396,9 +416,12 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     fRoughness: 'roughnessFactor = mix(0.07, 0.55, wFoam) + 0.06 * uStorm;',
     // The waves' slope as a world normal, turned into view space; calmer right at the shore.
     fNormal: `vec3 wN;
+    float wRough = gust(wP, uWaterTime);
     {
-      vec2 micro = vec2(fbm(wP * 7.0 + vec2(uWaterTime * 0.45, 0.0)), fbm(wP * 7.0 + vec2(31.0, -uWaterTime * 0.4))) - 0.5;
-      vec2 grad = wv.xy * 0.11 + micro * (0.3 + 0.3 * uStorm);
+      // Fine ripples, only where the wind touches (and everywhere in a storm).
+      float wind = max(wRough, uStorm);
+      vec2 micro = vec2(fbmR(wP * 7.0 + vec2(uWaterTime * 0.45, 0.0)), fbmR(ROT * wP * 7.0 + vec2(31.0, -uWaterTime * 0.4))) - 0.5;
+      vec2 grad = wv.xy * 0.11 * mix(0.55, 1.15, wind) + micro * (0.08 + 0.4 * wind + 0.2 * uStorm);
       grad *= mix(0.35, 1.0, smoothstep(0.0, 0.3, vShoreD));
       // Near a shore, a train of waves runs in towards it (aShoreDir gives its way; its phase is the distance to shore).
       grad += vShoreDir * cos(vShoreD * 9.0 + uWaterTime * 1.6 + vn(wP * 0.8) * 6.2831) * 0.18 * smoothstep(0.9, 0.1, vShoreD) * (1.0 + uStorm);
@@ -409,8 +432,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     fEmissive: `{
       vec3 V = normalize(vWp - cameraPosition);
       float path = pow(max(dot(reflect(V, wN), uSunDir), 0.0), 48.0);
-      float g = vn(wP * 26.0 + uWaterTime * vec2(0.9, -0.6)) * vn(wP * 19.0 - uWaterTime * vec2(0.5, 0.8));
-      totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.82, 0.95, g) * path * (1.0 - 0.8 * uStorm) * (1.0 - wFoam) * 0.55;
+      float g = vn(ROT * wP * 26.0 + uWaterTime * vec2(0.9, -0.6)) * vn(wP * 19.0 - uWaterTime * vec2(0.5, 0.8));
+      // Most where the wind roughens the water, few on the glassy patches.
+      totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.82, 0.95, g) * path * (0.25 + 0.75 * wRough) * (1.0 - 0.8 * uStorm) * (1.0 - wFoam) * 0.6;
     }`,
     // Light through the crests: a warm glow when looking towards the low western sun, most where it is thin.
     fLight: `{
