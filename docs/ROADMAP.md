@@ -95,7 +95,7 @@ Started from play: fights were won by playing every attack and then whatever blo
 Started from play (2026-11-30): with a full loop in place, the start should feel weak and each expedition a little stronger. No task files; the changelog entries are the record.
 - [x] Guards that hold their sites and never chase, a threat word in place of enemy levels, steeper distance tiers (2026-11-30)
 - [x] Mastery: beating a guard lets you master a technique, which then starts in your deck on every expedition; eight at most (2026-11-30)
-- [ ] A way to give up a mastered technique for another (at the sanctuary), so an early choice is not for ever
+- [x] Forgetting a mastered technique at the sanctuary, which frees its place to be earned again (2026-11-30)
 - [ ] Measure decks that start with mastered techniques in the battle lab and the expedition sim
 - [ ] Play it: the guard premium, the tiers and the threat word's bounds all come from the battle lab's bots
 

@@ -41,6 +41,11 @@
  * MASTERY.most at most, each once. Every expedition's run deck starts with
  * one copy of each (`startingDeck`). This is what a guard beaten leaves you
  * with for good: the deck you set out with grows, expedition by expedition.
+ * **Forgetting** (`forgetMastery`, at the sanctuary between expeditions): a
+ * mastered technique can be given up. It no longer starts in the deck, and
+ * its place is free again, to be filled the way any is: by beating a guard.
+ * So a choice made early can be changed, at the price of earning the place
+ * back.
  *
  * Simulation only (no DOM).
  */
@@ -74,6 +79,37 @@ export const isMastered = (game, id) => (game.progress?.mastered ?? []).includes
 
 /** How many more techniques can be mastered. */
 export const masteryLeft = (game) => Math.max(0, MASTERY.most - (game.progress?.mastered ?? []).length);
+
+/**
+ * May mastered technique `id` be given up now? Changes nothing. Refusals:
+ * `onExpedition` (only at the sanctuary, between expeditions), `notMastered`.
+ */
+export function checkForget(game, id) {
+  if (game.expedition?.status === 'active') return { ok: false, reason: 'onExpedition' };
+  if (!isMastered(game, id)) return { ok: false, reason: 'notMastered' };
+  return { ok: true };
+}
+
+/**
+ * Give up mastered technique `id` (see the header). Returns `{ ok: true,
+ * event }` with a `masteryForgotten { technique, mastered, most }` event
+ * (`mastered`: how many are left), or `{ ok: false, reason }` having changed
+ * nothing. Not a turn: the caller saves.
+ */
+export function forgetMastery(game, id) {
+  const v = checkForget(game, id);
+  if (!v.ok) return v;
+  game.progress.mastered = game.progress.mastered.filter((x) => x !== id);
+  return { ok: true, event: { type: 'masteryForgotten', technique: id, mastered: game.progress.mastered.length, most: MASTERY.most } };
+}
+
+/**
+ * The sanctuary's mastery list: `{ most, mastered: [{ id, check }] }` in the
+ * order mastered (`check`: checkForget's answer).
+ */
+export function masteryView(game) {
+  return { most: MASTERY.most, mastered: masteredTechniques(game).map((id) => ({ id, check: checkForget(game, id) })) };
+}
 
 /** The techniques in the run deck that could be mastered now: each once, none already mastered, none once MASTERY.most are. */
 export const masterable = (game) => (masteryLeft(game) > 0

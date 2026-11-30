@@ -285,7 +285,7 @@ export const POOL_TEXT = Object.freeze({
   technique: 'The fight taught you something. Take one technique into your deck for this expedition, or none.',
   hone: 'Time and quiet to work on what you know. Hone one card: every copy of it plays better for this expedition.',
   cut: 'A lighter deck draws what matters more often. Put one card out of your deck for this expedition, or none.',
-  master: 'You took this place from what held it, and something of the fight stays with you. Master one technique in your deck: it will start in your deck on every expedition from now on. This is for good, so choose one you would always want, or none.',
+  master: 'You took this place from what held it, and something of the fight stays with you. Master one technique in your deck: it will start in your deck on every expedition from now on. It stays until you forget it at the sanctuary, and a place given up must be earned again, so choose one you would always want, or none.',
 });
 
 /**

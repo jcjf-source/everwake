@@ -61,6 +61,48 @@ export function deckRows(deck) {
   });
 }
 
+/** "Mastered · 2 of 8". */
+export const describeMasteryHeading = (count, most) => `Mastered · ${count} of ${most}`;
+
+/** What the sanctuary says when nothing is mastered. */
+export const NO_MASTERY = 'Nothing mastered yet. Beat the guard of a site and you can master a technique from your deck: it then starts in your deck on every expedition.';
+
+/**
+ * The mastered techniques as rows (systems/deck.js masteryView): `[{ id, name, detail, forget: { text, label, disabled } }]`.
+ * `armed`: the id whose Forget has been pressed once; its button then asks to be pressed again.
+ */
+export function masteryRows(view, armed = null) {
+  return view.mastered.map((m) => {
+    const def = battleCardDef(m.id);
+    const name = def?.name ?? m.id;
+    const sure = armed === m.id;
+    return {
+      id: m.id, name, detail: `${def.cost} energy · ${def.about}`,
+      forget: {
+        text: sure ? 'Forget for good?' : 'Forget',
+        label: sure ? `Press again to forget ${name}: it will no longer start in your deck`
+          : `Forget ${name}: it will no longer start in your deck, and its place is free for another`,
+        disabled: !m.check.ok,
+      },
+    };
+  });
+}
+
+/** What pressing Forget once says: it must be pressed again. */
+export const describeForgetArmed = (id) => `Forget ${battleCardDef(id)?.name ?? id}? It will no longer start in your deck, and the place must be earned back from a guard. Press again to forget it.`;
+
+/** A `masteryForgotten` event as a sentence. */
+export const describeForgotten = (e) => `You let ${battleCardDef(e.technique)?.name ?? e.technique} go · ${e.mastered} of ${e.most} mastered: beat a guard to master another`;
+
+/** Why forgetting was refused. */
+export function describeForgetRefused(reason) {
+  switch (reason) {
+    case 'onExpedition': return 'Only at the sanctuary, between expeditions';
+    case 'notMastered': return 'That technique is not mastered';
+    default: return `You cannot do that (${reason})`;
+  }
+}
+
 /** One pouch event as a sentence, or null if it is not one. */
 export function describePouchEvent(e) {
   switch (e.type) {
