@@ -34,10 +34,10 @@ test('the card at a point is the topmost one resting there', () => {
 });
 
 test('card size and springs', () => {
-  assert.equal(cardWidth(390, 844), 117);   // a phone: five overlap across it
-  assert.equal(cardWidth(1280, 800), 192);  // a desktop: large
-  assert.equal(cardWidth(3000, 2000), 205); // never huge
-  assert.equal(cardWidth(844, 390), 94);
+  assert.equal(cardWidth(390, 844), 121);   // a phone: five overlap across it
+  assert.equal(cardWidth(1280, 800), 224);  // a desktop: large
+  assert.equal(cardWidth(3000, 2000), 236); // never huge
+  assert.equal(cardWidth(844, 390), 109);
   assert.ok(peekScale(100) === 1.5 && peekScale(200) === 1.15 && peekScale(60) === 1.6);
   // A spring comes to rest on its target.
   let p = 0; let v = 0;

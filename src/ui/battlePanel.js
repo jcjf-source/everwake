@@ -146,6 +146,24 @@ export function createBattlePanel(el, handlers, report) {
     }
   }
 
+  /**
+   * How much of the arena's foot the hand and the actions are drawn over (CSS px): from the top of the
+   * hand (--hand-h), or of the actions where they stand in a row above it, to the canvas's foot.
+   */
+  function coverOf() {
+    const canvas = el.canvas.getBoundingClientRect();
+    const handH = parseFloat(getComputedStyle(el.stage).getPropertyValue('--hand-h')) || 0;
+    let top = el.stage.getBoundingClientRect().bottom - handH;
+    for (const corner of [el.cornerL, el.cornerR]) {
+      for (const child of corner?.children ?? []) {
+        const r = child.getBoundingClientRect();
+        // Only what stands across the middle: the corners beside the hand leave the figures be.
+        if (r.height > 0 && r.right > canvas.left + canvas.width * 0.25 && r.left < canvas.right - canvas.width * 0.25) top = Math.min(top, r.top);
+      }
+    }
+    return Math.max(0, Math.min(canvas.height * 0.6, canvas.bottom - top + 6));
+  }
+
   const surface = attachCanvasSurface(el.canvas, (ctx, width, height) => {
     const sc = el.dialog.open ? handlers.scene() : null;
     let data;
@@ -175,7 +193,8 @@ export function createBattlePanel(el, handlers, report) {
     else return;
     const line = lineupTiles(slots.length);
     const g = terrain3d();
-    lastView = g ? lineupTiltView(line, width, height, PLATE_ROOM, data.ground.terrain) : lineupView(line, width, height, PLATE_ROOM);
+    const cover = coverOf();
+    lastView = g ? lineupTiltView(line, width, height, PLATE_ROOM, data.ground.terrain, cover) : lineupView(line, width, height, PLATE_ROOM, cover);
     placePlates(lastView);
     drawBattle(ctx, {
       width, height, view: lastView, ...data, slots, hovered, aim,
@@ -272,6 +291,8 @@ export function createBattlePanel(el, handlers, report) {
     setText(el.energy.firstElementChild, String(table.energy));
     el.energy.setAttribute('aria-label', `Energy ${table.energy} of ${table.maxEnergy}`);
     el.energy.classList.toggle('is-empty', table.energy === 0);
+    // The orb's gold: the share of this turn's energy left (more than a turn's, held over, fills it).
+    el.energy.style.setProperty('--fill', String(table.maxEnergy > 0 ? Math.min(1, table.energy / table.maxEnergy) : 0));
     for (const [pile, n, what] of [[el.drawPile, table.draw, 'Draw pile'], [el.discardPile, table.discard, 'Discard pile']]) {
       setText(pile, String(n));
       pile.setAttribute('aria-label', `${what}: ${n}`);

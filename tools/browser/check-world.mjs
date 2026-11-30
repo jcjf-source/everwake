@@ -300,6 +300,8 @@ async function verifyBattle(name, mobile = false) {
     if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width * 0.25, y: r.top + r.height * 0.4 }; })()`);
   if (card) {
     const box = await ev(`(() => { const r = document.getElementById('battle-canvas').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; })()`);
+    // The figures stand over their plates (the arena runs under the hand, so its middle is lower than they are).
+    const aimY = await ev(`(() => { const p = document.querySelector('.battle-enemy'); return p ? p.getBoundingClientRect().top - 24 : null; })()`) ?? box.top + box.height / 2;
     const energy = () => ev(`Number((document.getElementById('battle-status').textContent.match(/Energy ([0-9]+)/) ?? [])[1])`);
     // A finger on phones, the mouse elsewhere.
     const press = (x, y) => (mobile ? s.touch('touchStart', [{ x, y }]) : mouse('mousePressed', x, y, { clickCount: 1 }));
@@ -311,13 +313,13 @@ async function verifyBattle(name, mobile = false) {
     let over = null;
     for (let i = 1; i < 30 && over === null; i++) {
       const x = box.left + (box.width * i) / 30;
-      await move(x, box.top + box.height / 2);
+      await move(x, aimY);
       await frame();
       if (await ev(`!!document.querySelector('.battle-card.is-ready')`)) over = x;
     }
     check(over !== null, 'a card dragged over the enemy is ready to play');
     await shot(`${name}-battle-drag`);
-    await release(over ?? card.x, box.top + box.height / 2);
+    await release(over ?? card.x, aimY);
     await frame();
     check(over === null || (await energy()) === had - 1, `letting go plays it (energy ${had} to ${await energy()})`);
     check(!(await ev(`!!document.querySelector('.battle-card[data-key].is-held')`)), 'the dragged card is put away');
