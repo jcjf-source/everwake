@@ -66,10 +66,11 @@ import { clearRelics } from './relics.js';
 import { leaveRemains } from './leads.js';
 import { turnLand } from './landShift.js';
 import { freshWake } from './wake.js';
+import { weatheredSight } from './weather.js';
 import { freshTravel } from './travelEvents.js';
 
 /** The player's sight radius: the base plus Cartographer. */
-export const sightRadiusOf = (game) => SIGHT_RADIUS + effectsOf(game).sight;
+export const sightRadiusOf = (game) => weatheredSight(game, SIGHT_RADIUS + effectsOf(game).sight); // the weather (systems/weather.js) may take some
 
 /** The player's maximum health at the start of an expedition: the base plus Survivor. */
 export const maxHealthOf = (game) => PLAYER_BASE.maxHealth + effectsOf(game).maxHealth;
@@ -85,6 +86,7 @@ export function createExpedition(game, number) {
   return {
     number, status: 'active', startTurn: game.clock.turn, knownAtStart: game.memory.knownCount, tally: emptyTally(),
     hound: null, // W10: systems/hound.js
+    wakestorm: null, // systems/wakestorm.js
     camped: false, // the one camp of the expedition (systems/camp.js)
     ...freshWake(),
     ...freshTravel(),
@@ -200,7 +202,7 @@ export function recordTurn(game, { action, events }) {
 export function finishExpedition(game, e) {
   const outcome = e.type === 'defeated' ? 'defeated' : 'returned';
   const report = {
-    ...summarize(game), outcome, cause: outcome === 'defeated' ? e.enemy ?? (e.wake ? 'wake' : null) : null,
+    ...summarize(game), outcome, cause: outcome === 'defeated' ? e.enemy ?? (e.wake ? 'wake' : e.wakestorm ? 'wakestorm' : null) : null,
     pack: copyPack(game.player.inventory),
   };
   if (outcome === 'defeated') {

@@ -83,6 +83,7 @@ const span = (r) => plural(r.turns, 'turn', 'turns');
 const causeName = (cause) => {
   if (!cause) return null;
   if (cause === 'wake') return 'the Wake';
+  if (cause === 'wakestorm') return 'the Wakestorm';
   return `the ${lower(ENEMY_TYPES[cause].name)}`;
 };
 

@@ -14,6 +14,34 @@ This file records notable project changes. It begins as a documentation scaffold
 - **Expedition sim:** the bot never ate its rations (8 of 160 in 80 greedy expeditions), and in a fight it only reached for potions and herbs. On the map it now eats food and rations before herbs, keeping potions for under 40% health; in a fight it uses its biggest heal. Its report gains a `healing items used` line.
 - **What changes:** in the battle lab (reader, 40 seeds), the built deck now beats the enraged, vengeful champion bear 98% of the time (23% without items), using about 4 items. The geared deck still can't beat it. The wolf+wolf+boar pack goes from 90% to 100%. Expedition defeats barely move (cautious 5% → 3%), as that bot already drank potions and ate herbs.
 
+### The Wakestorm
+Once an expedition the land lets out its breath: a **Wakestorm**, after STALKER's emissions.
+- **When:** when the Wake reaches Surging, or in about one expedition in three somewhere in Restless. Fixed by the world and the expedition, so a reload never moves it.
+- **Warning:** the sky turns red and travel stops. It strikes in **12 turns**. Under the Wake bar: "Wakestorm in 8 turns · nearest shelter: a cave, 3 steps", saying "(too far)" and pulsing when you can't make it. Battle turns don't count down.
+- **Shelter:** sanctuary ground, or a cave, ruins or waystone you have found.
+- **The strike:** sheltered, it passes. Caught in the open you lose **60% of your maximum health**, rounded up, and it can kill (the report says "The Wakestorm brought you down"). Either way the beasts the Wake brought die in it and **the Wake falls by a band**.
+- **Measured, not played** (expedition sim, 20 seeds × 4 expeditions, bots taught to run for shelter in reach): the cautious bot is never hurt by it and loses 6% of expeditions (8% before). The greedy bot loses 33% (29% before), 2 of them to the Wakestorm. The rusher loses 69% (75% before): the Wake it settles keeps the Hound away longer. Tried first at 70% harm with a 10-turn warning, the greedy bot lost 51%.
+- Saves keep working (no save-version change).
+
+### Weather
+The wilds now have weather: **clear, drizzle, rain, fog and storm**. It changes about every 14 turns and builds through drizzle and rain to a storm rather than all at once. It is the same over the whole map, and it is set by the world and the turn, so a reload never rerolls it.
+- **Rain:** sight 1 hex shorter; enemies must come 1 hex closer to notice you; sites are sighted from 1 hex closer.
+- **Fog:** sight 2 hexes shorter, sites sighted from 3 hexes closer, enemies notice you from 1 closer.
+- **Storm:** sight 1 shorter, enemies notice you from 2 closer, sites sighted from 2 closer.
+- **Drizzle** only looks like weather. Sight never drops below 2 hexes.
+- **Seeing it:** each kind is drawn over the map (a fine drizzle, rain under cloud shadows, fog banks rolling over the land, the storm's dark sky and lightning). The weather and what it does show under the Wake bar ("Fog · much shorter sight; far sites are hidden"), and a change is told in the readout ("Fog rolls in", "The rain eases to a drizzle"). It doesn't stop travel.
+- Over many turns it is clear about 41% of the time, rain 20%, drizzle and fog 15% each, storm 9%.
+- Reduced motion: the weather is drawn still and without lightning. `?weather=storm` (or clear, drizzle, rain, fog) still holds the look for screenshots.
+- No save change.
+
+### Card combat: combos and builds
+Card fights had too few reasons to play one card before another or to build a deck round an idea. Three changes:
+- **Payoffs scale with stacks.** Twist the Blade is +2 attack for each Bleed on the enemy (was +5 if it bled at all), Press the Gap +3 for each turn of Exposed it has left (was +4), Searing Brand 2 more for each Burn (was 6). Burn now loses a third each turn (rounded up) instead of half, so it is worth stacking too.
+- **Follow-up**, a new keyword: a card with Follow-up is better if you have already struck this turn (a card that strikes, a spell, or the basic Strike). A card in hand glows gold while its Follow-up is in force, and the damage preview counts it. Six new techniques: **Press On** (common: Strike; Follow-up +3), **Momentum** (0 energy: Strike −2; Follow-up gain 1 energy), **Flowing Cut** (Strike twice −1; Follow-up draw), **Step Back** (Strike −1; Follow-up 4 block), **Killing Rhythm** (epic: Strike twice +1; Follow-up +5 on each and draw) and the spell **Echo** (3 damage; Follow-up 4 more). Press On is known from the start.
+- **Picks lean towards your build.** Each card belongs to the builds its effects say (bleed, burn, expose, guard, flurry, spell, control, follow-up). A technique pick offers a card more often the more it shares with the techniques already in this expedition's deck, up to three times as often, so a run finds its shape. Gear cards don't count.
+- Saves keep working: a battle saved mid-turn before this change has nothing struck yet.
+- **Measured, not played:** in the battle lab (neutral bot, the starter deck), two Rend with two Twist the Blade now cost 0.8 health a fight against the bare deck (2.5 before), two Cinder with two Searing Brand 0.6 (1.5), two Find the Gap with two Press the Gap 1.8 (3.4), and four Slash 3.7. Two Press On with two Momentum gain 0.3. A payoff card without the cards that set it up is no better than before.
+
 ### Champions, and three more affixes
 Above the elites there are now **champions**: a handful in each world (five to ten in the three worlds counted), none in the Inner Wilds. A champion has 1.8 times its usual health and **two** affixes, and the technique offered for beating one is **epic or better**.
 - **Seeing one:** two gold rings and a crown on the map; tapping it gives "Champion Bear (Enraged, Warded)" and what each affix does. In a fight it is "Champion Bear", on a brighter plate with both affixes as tags.

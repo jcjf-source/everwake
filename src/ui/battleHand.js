@@ -101,6 +101,8 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     b.setAttribute('aria-label', c.label);
     b.disabled = !c.enabled;
     if (c.armed) b.setAttribute('aria-pressed', 'true'); else b.removeAttribute('aria-pressed');
+    // Follow-up: lit while you have struck this turn (ui/battleText.js `ready`).
+    b.classList.toggle('is-chained', !!c.ready);
   }
   /** `view` is no longer a card in the hand: nothing reaches it. */
   function retire(view) {

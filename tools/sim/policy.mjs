@@ -23,6 +23,7 @@ import { buyUpgrade, upgradeView } from '../../src/systems/progression.js';
 import { tierIndexOf } from '../../src/world/tiers.js';
 import { sceneEvent, scenePick } from '../../src/systems/sites.js';
 import { optionsOf, eventContextOf } from '../../src/systems/events.js';
+import { wakestormOf } from '../../src/systems/wakestorm.js';
 
 /**
  * The strategies (W06: the Wake in place of G15's stamina and nights; W14
@@ -211,6 +212,14 @@ export function createExplorer(strategy) {
     if (gear) return gear;
     const h = heal(game);
     if (h) return h;
+    // The Wakestorm coming: wait it out in a shelter in reach, else go on as before.
+    const storm = wakestormOf(game);
+    if (storm?.shelter && storm.shelter.steps <= storm.left) {
+      path = [];
+      if (storm.shelter.steps === 0) return { type: 'wait' };
+      const r = routeTo(game, storm.shelter.at);
+      if (r.status === 'ok' && r.path.length) return { type: 'move', to: r.path[0] };
+    }
     if (mode === 'home' && inSanctuaryWard(game.world, here) && game.clock.turn > x.startTurn) return { type: 'return' };
 
     if (mode === 'explore') {

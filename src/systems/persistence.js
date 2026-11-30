@@ -78,6 +78,7 @@ import { leadsProblem } from './leads.js';
 import { scriptProblem } from './script.js';
 import { POI_TYPE_IDS } from '../data/pois.js';
 import { houndProblem } from './hound.js';
+import { wakestormProblem } from './wakestorm.js';
 import { sceneProblem, serializeScene } from './sites.js';
 import { LEG_UNITS } from './travelEvents.js';
 import { EVENTS } from '../data/events.js';
@@ -221,6 +222,9 @@ function expeditionProblem(x, history) {
   // W10: the Hound.
   const hound = houndProblem(x.hound);
   if (hound) return hound;
+  // The Wakestorm (absent in a save from before it: not yet come).
+  const storm = wakestormProblem(x.wakestorm);
+  if (storm) return storm;
   if (typeof x.camped !== 'boolean') return 'expedition camp must be true or false';
   // W11: steps in Mirefog towards the next lost health.
   if (x.mireCarry !== undefined && !isInt(x.mireCarry, 0, 99)) return 'expedition Mirefog steps are out of range';
