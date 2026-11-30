@@ -1,22 +1,57 @@
 /**
- * Weather drawn over the map (prototype, `?weather=storm`): a storm sky,
- * cloud shadows drifting over the land, rain, and lightning now and then.
+ * The weather drawn over the map (systems/weather.js says which): a fine
+ * drizzle, rain under drifting cloud shadows, fog banks rolling over the
+ * land, or a storm (a dark sky, heavy rain and lightning now and then).
+ * Clear draws nothing.
  *
  * It is drawn on its own canvas above the map, so the map is only redrawn
  * when something changes (as before) while the weather animates on its own.
- * Purely visual: weather has no effect on play yet. Everything is a
- * function of the time `t` (seconds), so a frame can be drawn at any
- * moment; with `motion: false` (the player prefers reduced motion) a still
- * storm is drawn once, without lightning.
+ * Everything is a function of the time `t` (seconds), so a frame can be
+ * drawn at any moment; with `motion: false` (the player prefers reduced
+ * motion) the weather is drawn still, without lightning.
  */
 import { hashCoords } from '../core/hash.js';
 
 /** Frames per second for the weather canvas; plenty for rain and kinder to phone batteries. */
 export const WEATHER_FPS = 30;
 
+/** The kinds drawn (data/weather.js WEATHER_KINDS). */
+export const WEATHER_LOOKS = Object.freeze(['clear', 'drizzle', 'rain', 'fog', 'storm']);
+
 const RAIN_DROPS = 260;
 const FALL_SPEED = 900; // px per second for the nearest drops
 const WIND = 0.32; // horizontal drift per unit of fall
+
+/**
+ * How each kind looks: `sky` the darkening at the far edge (0: none), `clouds`
+ * the strength of the cloud shadows, `mist` of the far-edge mist, `drops` the
+ * share of RAIN_DROPS, `speed` of FALL_SPEED, `wind` of WIND, `rain` the drops'
+ * brightness, `fog` the strength of fog banks, `lightning`.
+ */
+const LOOKS = Object.freeze({
+  drizzle: { sky: 0.25, clouds: 0.35, mist: 0.6, drops: 0.35, speed: 0.55, wind: 0.4, rain: 0.6, fog: 0, lightning: false },
+  rain: { sky: 0.6, clouds: 0.75, mist: 0.8, drops: 0.8, speed: 0.85, wind: 0.7, rain: 0.9, fog: 0, lightning: false },
+  fog: { sky: 0.2, clouds: 0, mist: 1.6, drops: 0, speed: 0, wind: 0, rain: 0, fog: 1, lightning: false },
+  storm: { sky: 1, clouds: 1, mist: 1, drops: 1, speed: 1, wind: 1, rain: 1, fog: 0, lightning: true },
+});
+
+/**
+ * Draw weather `kind` ('clear' clears the canvas).
+ * @param {CanvasRenderingContext2D} ctx context scaled to CSS pixels
+ * @param {number} width
+ * @param {number} height
+ * @param {number} t seconds
+ * @param {string} kind
+ * @param {{ motion?: boolean }} [opts]
+ */
+export function drawWeather(ctx, width, height, t, kind, { motion = true } = {}) {
+  const look = LOOKS[kind];
+  if (!look) {
+    ctx.clearRect(0, 0, width, height);
+    return;
+  }
+  drawLook(ctx, width, height, t, look, { motion });
+}
 const STRIKE_EVERY = 7; // seconds: one chance of lightning per period
 const FLASH_TIME = 0.45; // seconds a flash takes to fade
 
@@ -33,33 +68,34 @@ export function lightningAt(t) {
   return { period, age, strength: 1 - age / FLASH_TIME, x: 0.15 + 0.7 * hashCoords(period, 7, 903) };
 }
 
-/**
- * @param {CanvasRenderingContext2D} ctx context scaled to CSS pixels
- * @param {number} width
- * @param {number} height
- * @param {number} t seconds
- * @param {{ motion?: boolean }} [opts]
- */
+/** A storm (drawWeather with 'storm'). */
 export function drawStorm(ctx, width, height, t, { motion = true } = {}) {
+  drawLook(ctx, width, height, t, LOOKS.storm, { motion });
+}
+
+/** Draw one LOOKS entry. */
+function drawLook(ctx, width, height, t, look, { motion }) {
   ctx.clearRect(0, 0, width, height);
   const time = motion ? t : 0;
 
   // A low, dark sky over the far side of the map.
-  const sky = ctx.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, 'rgba(6,10,15,0.72)');
-  sky.addColorStop(0.4, 'rgba(10,16,24,0.22)');
-  sky.addColorStop(1, 'rgba(10,16,24,0.12)');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, width, height);
+  if (look.sky > 0) {
+    const sky = ctx.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, `rgba(6,10,15,${0.72 * look.sky})`);
+    sky.addColorStop(0.4, `rgba(10,16,24,${0.22 * look.sky})`);
+    sky.addColorStop(1, `rgba(10,16,24,${0.12 * look.sky})`);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height);
+  }
 
   // Cloud shadows: big soft dark patches drifting with the wind.
   const reach = width + 600;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 4 && look.clouds > 0; i++) {
     const r = Math.max(width, height) * (0.28 + 0.12 * hashCoords(i, 1, 910));
     const x = ((hashCoords(i, 2, 911) * reach + time * (14 + 8 * i)) % reach) - 300;
     const y = height * (0.15 + 0.7 * hashCoords(i, 3, 912));
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(4,7,10,0.32)');
+    g.addColorStop(0, `rgba(4,7,10,${0.32 * look.clouds})`);
     g.addColorStop(1, 'rgba(4,7,10,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -67,13 +103,39 @@ export function drawStorm(ctx, width, height, t, { motion = true } = {}) {
 
   // Mist along the far edge.
   const mist = ctx.createLinearGradient(0, 0, 0, height * 0.3);
-  mist.addColorStop(0, 'rgba(150,168,184,0.16)');
+  mist.addColorStop(0, `rgba(150,168,184,${Math.min(0.5, 0.16 * look.mist)})`);
   mist.addColorStop(1, 'rgba(150,168,184,0)');
   ctx.fillStyle = mist;
   ctx.fillRect(0, 0, width, height * 0.3);
 
+  // Fog: a pale veil, thicker towards the far side, and soft banks rolling slowly across.
+  if (look.fog > 0) {
+    const veil = ctx.createLinearGradient(0, 0, 0, height);
+    veil.addColorStop(0, `rgba(196,206,212,${0.42 * look.fog})`);
+    veil.addColorStop(0.55, `rgba(196,206,212,${0.16 * look.fog})`);
+    veil.addColorStop(1, `rgba(196,206,212,${0.1 * look.fog})`);
+    ctx.fillStyle = veil;
+    ctx.fillRect(0, 0, width, height);
+    const span = width + 800;
+    for (let i = 0; i < 7; i++) {
+      const w = width * (0.5 + 0.4 * hashCoords(i, 1, 940));
+      const h = height * (0.1 + 0.08 * hashCoords(i, 2, 941));
+      const x = ((hashCoords(i, 3, 942) * span + time * (6 + 5 * hashCoords(i, 4, 943))) % span) - 400;
+      const y = height * (0.08 + 0.85 * hashCoords(i, 5, 944)) + Math.sin(time * 0.2 + i) * 6;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1, h / w);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, w / 2);
+      g.addColorStop(0, `rgba(214,222,226,${0.3 * look.fog})`);
+      g.addColorStop(1, 'rgba(214,222,226,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(-w / 2, -w / 2, w, w);
+      ctx.restore();
+    }
+  }
+
   // Lightning: a flash over everything and a bolt in the far sky.
-  const strike = motion ? lightningAt(t) : null;
+  const strike = motion && look.lightning ? lightningAt(t) : null;
   if (strike) {
     ctx.fillStyle = `rgba(200,214,255,${0.22 * strike.strength})`;
     ctx.fillRect(0, 0, width, height);
@@ -81,26 +143,28 @@ export function drawStorm(ctx, width, height, t, { motion = true } = {}) {
   }
 
   // Rain: two layers, far drops short and faint, near drops long and brighter.
-  const count = Math.round(RAIN_DROPS * Math.min(2, (width * height) / (900 * 600)));
+  if (look.drops <= 0) return;
+  const wind = WIND * look.wind;
+  const count = Math.round(RAIN_DROPS * look.drops * Math.min(2, (width * height) / (900 * 600)));
   const far = new Path2D();
   const near = new Path2D();
   const span = height + 80;
   for (let i = 0; i < count; i++) {
     const depth = hashCoords(i, 4, 920); // 0 far … 1 near
-    const len = 10 + 22 * depth;
-    const speed = FALL_SPEED * (0.55 + 0.45 * depth);
+    const len = (10 + 22 * depth) * (0.4 + 0.6 * look.speed);
+    const speed = FALL_SPEED * look.speed * (0.55 + 0.45 * depth);
     const y = ((hashCoords(i, 5, 921) * span + time * speed) % span) - 40;
-    const x = ((hashCoords(i, 6, 922) * (width + 200) + (y + 40) * WIND) % (width + 200)) - 100;
+    const x = ((hashCoords(i, 6, 922) * (width + 200) + (y + 40) * wind) % (width + 200)) - 100;
     const p = depth > 0.6 ? near : far;
     p.moveTo(x, y);
-    p.lineTo(x + len * WIND, y + len);
+    p.lineTo(x + len * wind, y + len);
   }
   ctx.lineCap = 'round';
   ctx.lineWidth = 1;
-  ctx.strokeStyle = 'rgba(196,212,226,0.28)';
+  ctx.strokeStyle = `rgba(196,212,226,${0.28 * look.rain})`;
   ctx.stroke(far);
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = 'rgba(206,220,232,0.42)';
+  ctx.strokeStyle = `rgba(206,220,232,${0.42 * look.rain})`;
   ctx.stroke(near);
 }
 
