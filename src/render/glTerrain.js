@@ -1,6 +1,8 @@
 /**
  * The main map's terrain drawn with WebGL (three.js, vendored): lit slabs
- * with soil sides, water with moving ripples and shore foam, trees that
+ * with soil sides, water (one surface over all the water in view, its
+ * depth and shores running on across hexes, light playing on the shallows,
+ * foam lapping at known shores, the low sun glittering on its waves), trees that
  * sway, and broken rock peaks, all casting shadows.
  *
  * It replaces the tilted view's three lower canvases (water, ground,
@@ -35,6 +37,69 @@ import {
 import { glClipMatrix } from './glCamera.js';
 import { colour, extend, lin, merge, Pool } from './glKit.js';
 import { createFigures } from './glFigures.js';
+
+/**
+ * The water's surface as one mesh: each water hex's top cut into 24 triangles (its six sectors, each
+ * in four), every point given its values from where it is in the world, so the same point on two hexes
+ * gets the same values and nothing shows where they meet. `waters`: `[{ h, x, z, level, r, g, b, veil }]`;
+ * `isLand(hex)`: known land (foam and shallows run along it).
+ * Returns the arrays for the geometry: position, normal, color, aVeil, aShoreD, aLevel.
+ */
+export function waterSurfaceArrays(waters, isLand) {
+  const byKey = new Map(waters.map((w) => [`${w.h.q},${w.h.r}`, w]));
+  const AROUND = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+  // Distance from a point to a hex centred at (cx, cz), in the hex's own measure (0 on its edge).
+  const hexNorm = (dx, dz) => Math.max(Math.abs(dx), Math.abs(dx * 0.5 + dz * 0.8660254), Math.abs(-dx * 0.5 + dz * 0.8660254));
+  const centre = (q, r) => [SQ3 * (q + r / 2), 1.5 * r];
+  const cache = new Map();
+  const corners = Array.from({ length: 6 }, (_, k) => [Math.cos((Math.PI / 180) * (30 + 60 * k)), Math.sin((Math.PI / 180) * (30 + 60 * k))]);
+  const out = { position: [], normal: [], color: [], aVeil: [], aShoreD: [], aLevel: [] };
+  for (const w of waters) {
+    // Known land within two rings: the shore this hex's points may be near.
+    const land = [];
+    const touch = [w];
+    for (let dq = -2; dq <= 2; dq++) {
+      for (let dr = Math.max(-2, -dq - 2); dr <= Math.min(2, -dq + 2); dr++) {
+        if (!dq && !dr) continue;
+        const n = { q: w.h.q + dq, r: w.h.r + dr };
+        if (isLand(n)) land.push(centre(n.q, n.r));
+      }
+    }
+    for (const [dq, dr] of AROUND) { const n = byKey.get(`${w.h.q + dq},${w.h.r + dr}`); if (n) touch.push(n); }
+    const valuesAt = (px, pz) => {
+      // A number, not a string: this runs for every point of every repaint. (Points fall on a 1/4 grid.)
+      const key = Math.round(px * 1024) * 4194304 + Math.round(pz * 1024);
+      let v = cache.get(key);
+      if (v) return v;
+      let d = 2;
+      for (const [cx, cz] of land) d = Math.min(d, Math.max(0, hexNorm(px - cx, pz - cz) - 0.8660254));
+      // The water hexes this point is on (one inside a hex, two on an edge, up to three at a corner).
+      let n = 0; let r = 0; let g = 0; let b = 0; let veil = 0; let level = 0;
+      for (const t of touch) {
+        if (hexNorm(px - t.x, pz - t.z) > 0.8661) continue;
+        n += 1; r += t.r; g += t.g; b += t.b; veil += t.veil; level += t.level;
+      }
+      v = [d, r / n, g / n, b / n, veil / n, level / n];
+      cache.set(key, v);
+      return v;
+    };
+    const put = ([px, pz]) => {
+      const [d, r, g, b, veil, level] = valuesAt(px, pz);
+      out.position.push(px, 0, pz); out.normal.push(0, 1, 0); out.color.push(r, g, b);
+      out.aVeil.push(veil); out.aShoreD.push(d); out.aLevel.push(level);
+    };
+    const C = [w.x, w.z];
+    const mid = (a, b2) => [(a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2];
+    for (let k = 0; k < 6; k++) {
+      const A = [w.x + corners[k][0], w.z + corners[k][1]];
+      const B = [w.x + corners[(k + 1) % 6][0], w.z + corners[(k + 1) % 6][1]];
+      const ca = mid(C, A); const ab = mid(A, B); const cb = mid(C, B);
+      // Wound to face up (counter-clockwise seen from above).
+      for (const tri of [[C, cb, ca], [ca, ab, A], [cb, B, ab], [ca, cb, ab]]) tri.forEach(put);
+    }
+  }
+  return out;
+}
 
 /** Frames per second for the water and the wind between repaints. */
 export const GL_AMBIENT_FPS = 30;
@@ -220,47 +285,93 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     }`,
   });
 
-  // Water: coloured by depth, with moving ripples, pale shallows and foam lines along known shores.
-  // aShore: a bit for each edge (0°, 60°, …) with land beyond it.
-  const waterMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.05 }), U, {
-    glint: [0.2, 0.1],
-    vDecl: `attribute float aShore; varying float vShore;\n${PLACE_DECL}`,
-    vBegin: `vShore = aShore;\n${PLACE}`,
-    fDecl: `uniform float uWaterTime; uniform float uStorm; varying float vShore;\n${PLACE_DECL}\n${NOISE}`,
+  /*
+   * Water: one surface over all the water in view (buildWater, below), so it reads as one body, not a
+   * floor of hexes. Each point of it carries its depth colour and depth level (vertex colour, aLevel:
+   * the average of the water hexes it touches) and how far it is from known land (aShoreD), so all of
+   * them run on smoothly across hex edges. From those: a paler shallow band along shores; light playing
+   * on the shallows (caustics: the edges of a drifting cell pattern, warped); foam that laps in and out,
+   * broken up, and a wet sheen at the very edge; and waves (two trains crossing plus fine ripples) for
+   * the low sun to glitter on, with a few sparkles coming and going. A storm darkens it, whips up caps
+   * and dulls the glitter.
+   */
+  const waterMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.2, metalness: 0.05, vertexColors: true }), U, {
+    glint: [0.32, 0.16],
+    vDecl: `attribute float aShoreD; attribute float aLevel; varying float vShoreD; varying float vLevel;\n${PLACE_DECL}`,
+    vBegin: `vShoreD = aShoreD; vLevel = aLevel;\n${PLACE}`,
+    fDecl: `uniform float uWaterTime; uniform float uStorm; varying float vShoreD; varying float vLevel;\n${PLACE_DECL}\n${NOISE}
+  // The gap between the nearest two of a field of drifting points: small along the cells' edges.
+  float cellEdge(vec2 p, float t){
+    vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 o = vec2(h21(i + g), h21(i + g + 19.7));
+      o = 0.5 + 0.42 * sin(t + 6.2831 * o);
+      float d = length(g + o - f);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+    }
+    return d2 - d1;
+  }
+  // Two wave trains crossing, and their slope: the surface the sun glitters on.
+  vec2 waveSlope(vec2 p, float t){
+    vec2 a = normalize(vec2(1.0, 0.35)), b = normalize(vec2(-0.45, 1.0));
+    float pa = dot(p, a) * 3.1 - t * 1.25, pb = dot(p, b) * 4.3 - t * 1.6;
+    return a * cos(pa) * 0.55 + b * cos(pb) * 0.4;
+  }`,
     fColor: `vec2 wP = vWp.xz;
+    float wShallow = 0.0;
     {
       float t = uWaterTime;
       vec3 c = diffuseColor.rgb;
-      if (vUp > 0.5) {
-        float shallow = 0.0, foam = 0.0;
-        float wob = 0.05 * vn(wP * 4.0 + t * 0.25);
-        for (int k = 0; k < 6; k++) {
-          float bit = mod(floor(vShore / pow(2.0, float(k)) + 0.01), 2.0);
-          float ang = float(k) * 1.0471976;
-          float d = 0.866 - dot(vLp.xz, vec2(cos(ang), sin(ang)));
-          shallow = max(shallow, bit * smoothstep(0.75, 0.0, d));
-          float line = smoothstep(0.045, 0.0, abs(d - 0.04 - wob))
-            + 0.45 * smoothstep(0.03, 0.0, abs(d - 0.2 - 0.05 * sin(t * 0.7 + wP.x * 2.0 + wP.y) - wob));
-          foam = max(foam, bit * line);
-        }
-        c = mix(c, vec3(0.085, 0.26, 0.24), shallow * 0.45);
-        c *= 0.8 + 0.4 * fbm(wP * 2.2 + vec2(t * 0.12, t * 0.07));
-        float cap = smoothstep(0.66, 0.8, fbm(vec2(wP.x * 1.2, wP.y * 3.4) + vec2(-t * 0.3, t * 0.05))) * uStorm;
-        c = mix(c, vec3(0.6, 0.67, 0.68), cap * 0.24);
-        c = mix(c, vec3(0.82, 0.88, 0.84), clamp(foam, 0.0, 1.0) * (0.6 + 0.3 * uStorm));
-      } else {
-        c *= 0.5;
-      }
+      float d = vShoreD;
+      float wob = 0.05 * vn(wP * 4.0 + t * 0.25);
+      float shore = smoothstep(0.75, 0.0, d);
+      // Foam: a line that laps in and out, a fainter one further out; a wet sheen at the very edge.
+      float lap = 0.035 * sin(t * 1.3 + wP.x * 1.7 + wP.y * 1.1);
+      float foam = smoothstep(0.05, 0.0, abs(d - 0.05 - lap - wob))
+        + 0.5 * smoothstep(0.035, 0.0, abs(d - 0.2 - 0.06 * sin(t * 0.7 + wP.x * 2.0 + wP.y) - wob));
+      float wet = smoothstep(0.12, 0.0, d);
+      wShallow = clamp(max(shore, 1.0 - vLevel / 2.0), 0.0, 1.0);
+      c = mix(c, vec3(0.085, 0.26, 0.24), shore * 0.4);
+      c *= 0.84 + 0.32 * fbm(wP * 2.2 + vec2(t * 0.12, t * 0.07));
+      // Caustics in the shallows (warped, so the cells are never seen as a grid; faint).
+      vec2 cp = wP * 2.4 + 0.45 * vec2(vn(wP * 1.3 + t * 0.15), vn(wP * 1.3 - t * 0.15 + 9.0));
+      float caustic = pow(smoothstep(0.32, 0.0, cellEdge(cp, t * 0.6)), 2.2) * (0.45 + 0.55 * vn(wP * 3.0 + t * 0.3));
+      c += vec3(0.3, 0.42, 0.36) * caustic * wShallow * wShallow * (0.12 - 0.08 * uStorm);
+      float cap = smoothstep(0.66, 0.8, fbm(vec2(wP.x * 1.2, wP.y * 3.4) + vec2(-t * 0.3, t * 0.05))) * uStorm;
+      c = mix(c, vec3(0.6, 0.67, 0.68), cap * 0.28);
+      foam *= 0.55 + 0.6 * smoothstep(0.3, 0.7, vn(wP * 7.0 + vec2(t * 0.4, -t * 0.2)));
+      c = mix(c, c * 1.35 + 0.05, wet * 0.5);
+      c = mix(c, vec3(0.84, 0.9, 0.86), clamp(foam, 0.0, 1.0) * (0.65 + 0.3 * uStorm));
       diffuseColor.rgb = c;
     }`,
-    fNormal: `if (vUp > 0.5) {
-      float rx = fbm(wP * 5.0 + vec2(uWaterTime * 0.35, 0.0)) - 0.5;
-      float ry = fbm(wP * 5.0 + vec2(31.0, -uWaterTime * 0.3)) - 0.5;
-      normal = normalize(normal + vec3(rx, ry, 0.0) * (0.5 + 0.8 * uStorm));
+    fNormal: `{
+      float t = uWaterTime;
+      vec2 sl = waveSlope(wP, t) * (0.28 + 0.4 * uStorm);
+      float rx = fbm(wP * 6.0 + vec2(t * 0.45, 0.0)) - 0.5;
+      float ry = fbm(wP * 6.0 + vec2(31.0, -t * 0.4)) - 0.5;
+      normal = normalize(normal + vec3(sl.x + rx * 0.55, sl.y + ry * 0.55, 0.0) * (1.0 + 0.6 * uStorm));
+    }`,
+    // Sparkles: where two fine noises both peak, a point of the sun's light, coming and going; fewer in a storm.
+    fEmissive: `{
+      float t = uWaterTime;
+      float g = vn(wP * 26.0 + vec2(t * 0.9, -t * 0.6)) * vn(wP * 19.0 - vec2(t * 0.5, t * 0.8));
+      float sparkle = smoothstep(0.8, 0.93, g) * (1.0 - 0.8 * uStorm) * (1.0 - 0.6 * wShallow);
+      totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * sparkle * 0.75;
     }`,
   });
+  // The water's hexes under the surface: only their sides show, where the water meets fog or the map's edge.
+  const waterSideMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.05 }), U, {
+    vDecl: PLACE_DECL,
+    vBegin: PLACE,
+    fDecl: PLACE_DECL,
+    fColor: 'diffuseColor.rgb *= 0.5;',
+  });
+  const waterSurface = new THREE.Mesh(new THREE.BufferGeometry(), waterMat);
+  waterSurface.receiveShadow = true;
+  waterSurface.frustumCulled = false; // built from the cells in view
+  scene.add(waterSurface);
 
-  // Trees and grass bend with the wind; only their leaves take the instance's tint.
   const leafy = (side) => extend(new THREE.MeshStandardMaterial({ roughness: 0.92, flatShading: true, vertexColors: true, side }), U, {
     vDecl: 'uniform float uTime; uniform float uStorm; uniform float uWind; attribute float aLeaf;',
     vColor: 'vColor.xyz = mix(color.xyz, vColor.xyz, aLeaf);',
@@ -299,9 +410,22 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     vColor: 'vColor.xyz = mix(vColor.xyz, uSnow * (0.92 + 0.08 * color.x), aSnow * aSnowAt);',
   });
 
+  /** Rebuild the water's surface from this repaint's water hexes (waterSurfaceArrays). */
+  function buildWater(waters, isLand) {
+    const a = waterSurfaceArrays(waters, isLand);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(a.position, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(a.normal, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(a.color, 3));
+    for (const name of ['aVeil', 'aShoreD', 'aLevel']) geo.setAttribute(name, new THREE.Float32BufferAttribute(a[name], 1));
+    waterSurface.geometry.dispose();
+    waterSurface.geometry = geo;
+    waterSurface.visible = waters.length > 0;
+  }
+
   const pools = {
     land: new Pool(scene, hexGeo, landMat, { extras: { aGround: 3 } }),
-    water: new Pool(scene, hexGeo, waterMat, { cast: false, extras: { aShore: 1 } }),
+    water: new Pool(scene, hexGeo, waterSideMat, { cast: false }),
     pine: new Pool(scene, pineGeo, leafy(THREE.FrontSide)),
     broad: new Pool(scene, broadGeo, leafy(THREE.FrontSide)),
     tuft: new Pool(scene, tuftGeo, leafy(THREE.DoubleSide), { cast: false }),
@@ -335,6 +459,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     const terrainAt = (n) => tileAt(n).terrain;
     const sameGround = (n, terrain) => known(n) && tileAt(n)?.terrain === terrain;
     const palette = storm ? WATER_STORM : WATER_CALM;
+    const waters = [];
     const box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
     for (const pool of all) pool.begin();
     // `frame.clearings` (figurePlace.js): nothing stands this close to a site's model, so it shows.
@@ -367,14 +492,11 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
       const veil = remembered ? REMEMBERED_MIX : 0;
 
       if (isWaterTerrain(terrain)) {
-        const c = palette[depthLevel(h, terrain, isKnownWater, has, terrainAt)];
-        let mask = 0;
-        for (let k = 0; k < 6; k++) {
-          const n = { q: h.q + EDGE_NEIGHBOURS[k][0], r: h.r + EDGE_NEIGHBOURS[k][1] };
-          if (known(n) && !isWaterTerrain(terrainAt(n))) mask += 1 << k;
-        }
-        const i = pools.water.add(x, -0.4, z, 1, 0.4, 1, 0, lin(c[0] * 0.85), lin(c[1] * 0.85), lin(c[2] * 0.85), remembered ? 0.45 : 0);
-        pools.water.x.aShore[i] = mask;
+        const level = depthLevel(h, terrain, isKnownWater, has, terrainAt);
+        const c = palette[level];
+        // The surface over it is built after the loop (buildWater); the hex itself, a hair lower, gives its sides.
+        waters.push({ h, x, z, level, r: lin(c[0] * 0.85), g: lin(c[1] * 0.85), b: lin(c[2] * 0.85), veil: remembered ? 0.45 : 0 });
+        pools.water.add(x, -0.42, z, 1, 0.4, 1, 0, lin(c[0] * 0.85), lin(c[1] * 0.85), lin(c[2] * 0.85), remembered ? 0.45 : 0);
         continue;
       }
 
@@ -448,6 +570,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
       }
     }
     for (const pool of all) pool.end();
+    buildWater(waters, (n) => known(n) && !isWaterTerrain(terrainAt(n)));
     figures.fill(frame.figures ?? []);
     return box;
   }

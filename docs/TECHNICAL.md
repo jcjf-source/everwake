@@ -837,6 +837,11 @@ The pass out of the land and the Stair-warden that holds it: the first piece of 
 - The generator and rarity in the UI came next: see the section above.
 - Tests: `tests/gear.test.js` (12).
 
+### Water as one surface (2026-11-30)
+- `render/glTerrain.js`: `waterSurfaceArrays(waters, isLand)` builds one mesh over every water hex drawn this repaint: each hex top as 24 triangles (six sectors, each in four), wound to face up. Each point gets, from its world position (cached by point, so a point shared by hexes gets one set of values): the depth colour, depth level and veil averaged over the water hexes it lies on (vertex `color`, `aLevel`, `aVeil`), and its distance to known land within two rings (`aShoreD`, in the hex measure, 0 at land's edge, capped at 2). `buildWater` swaps the geometry in after the pools end. The water material reads `vShoreD` and `vLevel` for the shallow band, foam, wet sheen and caustics; the old per-hex `aShore`/`aDepth`/`aNear` are gone.
+- The instanced water hexes remain, 0.02 lower (`waterSideMat`), for their sides at fog and the map's edge.
+- Cost: about 40 ms for 2,000 water hexes in view (the worst case), on a repaint only. `tests/waterSurface.test.js`: triangles face up, shared points agree.
+
 ### Drawn card art (2026-11-30)
 - `ui/cardArt.js`: `SCENES[cardId]` is a function returning SVG markup in a 134 × 100 box (a card's art panel), composed from a kit of parts (`sword`, `dagger`, `hatchet`, `spear`, `staff`, `torch`, `shield`, `towerShield`, `stone`, `wanderer`, `beast`, `trail`, `spark`, `burst`, `drops`, `flame`, `stars`, `eye`, `target`, `crack`, `cards`, `orbs`, `leaf`, `ward`, `runes`, `moon`, `smoke`, `swirl`, `thread`, `rings`, `flask`, `bandage`, `hourglass`, `breath`, `bolt`, `beam`, `boots`, `stake`, `chain`, `chevrons`, `turnArrow`, `heart`). `cardScene(id)` or null. Shared gradients (`#ca-glow`, `#ca-trail`) are put in the page once by `ensureCardArtDefs`, in a zero-size SVG (not display: none, where gradients are not drawn).
 - `createCardFace` (ui/cardFace.js) draws the scene of `c.id ?? c.card` (`cardFaceOf` now returns `id`; the hand's buttons carry `card`), else the glyph. CSS: `.battle-card__scene` fills the panel; `.battle-card` is one `minmax(0, 1fr)` column.
