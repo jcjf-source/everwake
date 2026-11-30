@@ -16,6 +16,12 @@
  * pouch with its capacity and a Drop button per card. Crafting and
  * dropping re-render in place and keep focus, as learning an upgrade does.
  *
+ * Prepare also lists the techniques mastered (systems/deck.js), each with a
+ * Forget button. Forgetting is hard to undo (the place must be earned back
+ * from a guard), so the button is pressed twice: once to arm it, which
+ * says what it will do, and again to do it. Anything else pressed disarms
+ * it. `onForget(id)` returns the text to show.
+ *
  * The Workshop (W13), after the upgrades: the tools owned, every research
  * project with what its next level gives and needs against what you have,
  * and a Research button (disabled, with what is missing); then a Study
@@ -27,7 +33,7 @@ import {
   reportTitle, reportSummary, reportRows, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
 } from './expeditionText.js';
 import { craftRow } from './craftText.js';
-import { describePouchHeading, pouchRows } from './pouchText.js';
+import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, NO_MASTERY } from './pouchText.js';
 import { projectRow, studyRow, describeTools } from './researchText.js';
 
 /** A Pack-style row: a name, detail lines, an optional note, and one button. */
@@ -157,6 +163,51 @@ export function createSanctuaryPanel(el, handlers) {
     refocus(buttons[Math.min(Number(index), buttons.length - 1)] ?? null);
   });
 
+  // Mastery: Forget is pressed twice (see the header).
+  let armed = null;
+  if (el.mastery) {
+    el.mastery.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-key]');
+      if (!btn || btn.disabled) return;
+      const id = btn.dataset.key.slice('forget:'.length);
+      if (armed !== id) {
+        armed = id;
+        el.message.textContent = describeForgetArmed(id);
+        render();
+        el.mastery.querySelector(`button[data-key="forget:${id}"]`)?.focus();
+        return;
+      }
+      armed = null;
+      el.message.textContent = handlers.onForget(id);
+      render();
+      (el.mastery.querySelector('button:not(:disabled)') ?? el.setOut).focus();
+    });
+    // Pressing anything else lets the armed Forget go. (By the click's path, not its target: the list has
+    // been drawn again by the time the click reaches the dialog, so the button pressed is no longer in it.)
+    el.dialog.addEventListener('click', (e) => {
+      if (armed === null || e.composedPath().includes(el.mastery)) return;
+      // (Its prompt goes with it, unless what was pressed has already said something of its own.)
+      if (el.message.textContent === describeForgetArmed(armed)) el.message.textContent = '';
+      armed = null;
+      renderMastery(handlers.view());
+    });
+  }
+
+  function renderMastery(v) {
+    if (!el.mastery || !v.mastery) return;
+    el.masteryHeading.textContent = describeMasteryHeading(v.mastery.mastered.length, v.mastery.most);
+    if (v.mastery.mastered.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'pack-row pack-row--empty';
+      li.textContent = NO_MASTERY;
+      el.mastery.replaceChildren(li);
+      return;
+    }
+    el.mastery.replaceChildren(...masteryRows(v.mastery, armed).map((r) => makeRow({
+      key: `forget:${r.id}`, name: r.name, details: [r.detail], note: '', button: r.forget,
+    })));
+  }
+
   // W13: the Workshop (research projects, then studies). Focus as in Prepare.
   if (el.research) {
     el.research.addEventListener('click', (e) => {
@@ -266,6 +317,7 @@ export function createSanctuaryPanel(el, handlers) {
     }));
     renderResearch(v);
     renderPrepare(v);
+    renderMastery(v);
     renderStarts(v);
     renderLeads(v);
     el.setOut.textContent = setOutText(v.next, from && v.starts.find((s) => s.at.q === from.q && s.at.r === from.r)?.name);
@@ -315,6 +367,7 @@ export function createSanctuaryPanel(el, handlers) {
   return {
     /** Open on the latest report (main.js, after a return or a defeat). */
     show() {
+      armed = null;
       el.message.textContent = '';
       render();
       if (!el.dialog.open) {

@@ -14,7 +14,10 @@ import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { scenePick } from '../src/systems/sites.js';
 import {
   masteredTechniques, masterable, masteryLeft, isMastered, startingDeck, deckList, deckCards, drawDeckPick, masteredProblem, knownTechniques,
+  checkForget, forgetMastery, masteryView,
 } from '../src/systems/deck.js';
+import { battleCardDef } from '../src/data/battleCards.js';
+import * as pouchText from '../src/ui/pouchText.js';
 import { threatScore } from '../src/systems/threat.js';
 import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import * as eventText from '../src/ui/eventText.js';
@@ -226,4 +229,77 @@ test('a save with impossible mastery is refused', () => {
   const old = restoreGame(data, { radius: R, makeWorld: () => world });
   assert.ok(old.ok, old.error);
   assert.deepEqual(masteredTechniques(old.game), []);
+});
+
+// ---------------------------------------------------------------- forgetting
+
+test('a mastered technique can be forgotten at the sanctuary, between expeditions only: its place is free again', () => {
+  const game = createGame(world);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const known = knownTechniques(game);
+  game.progress.mastered = [known[0], known[1]];
+  // Out on an expedition: no.
+  assert.deepEqual(checkForget(game, known[0]), { ok: false, reason: 'onExpedition' });
+  assert.deepEqual(forgetMastery(game, known[0]), { ok: false, reason: 'onExpedition' });
+  assert.deepEqual(masteredTechniques(game), [known[0], known[1]]);
+  assert.ok(masteryView(game).mastered.every((m) => !m.check.ok));
+  // Home again.
+  assert.ok(turns.perform(game, { type: 'wait' }).ok);
+  assert.ok(turns.perform(game, { type: 'return' }).ok);
+  assert.deepEqual(masteryView(game), { most: MASTERY.most, mastered: [{ id: known[0], check: { ok: true } }, { id: known[1], check: { ok: true } }] });
+  assert.deepEqual(checkForget(game, 'slash'), { ok: false, reason: 'notMastered' });
+  assert.deepEqual(checkForget(game, known[2]), { ok: false, reason: 'notMastered' });
+  const r = forgetMastery(game, known[0]);
+  assert.deepEqual(r, { ok: true, event: { type: 'masteryForgotten', technique: known[0], mastered: 1, most: MASTERY.most } });
+  assert.deepEqual(masteredTechniques(game), [known[1]]);
+  assert.equal(masteryLeft(game), MASTERY.most - 1);
+  assert.deepEqual(forgetMastery(game, known[0]), { ok: false, reason: 'notMastered' }, 'only once');
+  // It is still known (it can turn up after fights), and the next expedition sets out without it.
+  assert.ok(knownTechniques(game).includes(known[0]));
+  const saved = roundTrip(game);
+  assert.ok(saved.ok, saved.error);
+  assert.deepEqual(masteredTechniques(saved.game), [known[1]]);
+  assert.ok(setOut(game).ok);
+  assert.deepEqual(game.player.deck.techniques, [known[1]]);
+  // And it can be mastered again, like any technique in the deck.
+  game.player.deck.techniques.push(known[0]);
+  assert.deepEqual(masterable(game), [known[0]]);
+});
+
+test('with every place used, forgetting one lets the next guard teach again', () => {
+  const game = createGame(world);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const known = knownTechniques(game);
+  game.progress.techniques = [...new Set([...known, ...T.slice(0, MASTERY.most + 2)])];
+  game.progress.mastered = T.slice(0, MASTERY.most);
+  game.player.deck.techniques = [T[MASTERY.most]];
+  assert.deepEqual(masterable(game), [], 'full: nothing can be mastered');
+  turns.perform(game, { type: 'wait' });
+  assert.ok(turns.perform(game, { type: 'return' }).ok);
+  assert.ok(forgetMastery(game, T[0]).ok);
+  assert.ok(setOut(game).ok);
+  game.player.deck.techniques.push(T[MASTERY.most]);
+  assert.deepEqual(masterable(game), [T[MASTERY.most]], 'a place is free');
+});
+
+test('the sanctuary lists what is mastered, and Forget asks twice', () => {
+  assert.equal(pouchText.describeMasteryHeading(2, 8), 'Mastered · 2 of 8');
+  assert.match(pouchText.NO_MASTERY, /Beat the guard of a site/);
+  const id = T[0];
+  const name = battleCardDef(id).name;
+  const view = { most: 8, mastered: [{ id, check: { ok: true } }, { id: T[1], check: { ok: false, reason: 'onExpedition' } }] };
+  const [row, other] = pouchText.masteryRows(view);
+  assert.equal(row.name, name);
+  assert.match(row.detail, /^[0-9]+ energy · /);
+  assert.deepEqual({ text: row.forget.text, disabled: row.forget.disabled }, { text: 'Forget', disabled: false });
+  assert.match(row.forget.label, new RegExp(`^Forget ${name}: it will no longer start in your deck`));
+  assert.equal(other.forget.disabled, true);
+  // Pressed once: it asks again, and only that row changes.
+  const [armed, calm] = pouchText.masteryRows(view, id);
+  assert.equal(armed.forget.text, 'Forget for good?');
+  assert.match(armed.forget.label, /^Press again to forget /);
+  assert.equal(calm.forget.text, 'Forget');
+  assert.equal(pouchText.describeForgetArmed(id), `Forget ${name}? It will no longer start in your deck, and the place must be earned back from a guard. Press again to forget it.`);
+  assert.equal(pouchText.describeForgotten({ type: 'masteryForgotten', technique: id, mastered: 1, most: 8 }), `You let ${name} go · 1 of 8 mastered: beat a guard to master another`);
+  for (const reason of ['onExpedition', 'notMastered', 'other']) assert.ok(!/undefined/.test(pouchText.describeForgetRefused(reason)));
 });

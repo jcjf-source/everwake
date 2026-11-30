@@ -1396,6 +1396,7 @@ async function boot() {
 
   // Sanctuary screen: the report of the expedition that just ended, insight
   // and upgrades, crafting from blueprints (G13), and Set out (the only way back to the map).
+  const mastery = await import('./systems/deck.js');
   const sanctuaryPanel = createSanctuaryPanel(
     {
       dialog: document.getElementById('sanctuary-dialog'),
@@ -1416,6 +1417,8 @@ async function boot() {
       leadsHeading: document.getElementById('lead-heading'),
       research: document.getElementById('research-list'),
       tools: document.getElementById('workshop-tools'),
+      mastery: document.getElementById('mastery-list'),
+      masteryHeading: document.getElementById('mastery-heading'),
     },
     {
       view: () => ({
@@ -1429,7 +1432,15 @@ async function boot() {
         leads: leadText.openLeadLines(leads.leadsOf(game), leads.remainsOf(game), world.sanctuary),
         // W13: the Workshop.
         research: research.researchView(game), tools: toolsOf(game),
+        // The techniques mastered (systems/deck.js), each of which can be given up here.
+        mastery: mastery.masteryView(game),
       }),
+      // Forgetting a mastered technique is not a turn; saved straight after.
+      onForget(id) {
+        const r = mastery.forgetMastery(game, id);
+        if (r.ok) autosave();
+        return r.ok ? pouchText.describeForgotten(r.event) : pouchText.describeForgetRefused(r.reason);
+      },
       // W13: research and studies are not turns either; saved straight after.
       onResearch(id) {
         const r = research.doResearch(game, id);

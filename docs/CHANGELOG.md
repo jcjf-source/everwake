@@ -5,6 +5,18 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Forgetting a mastered technique
+A mastery chosen early is no longer for ever.
+- **At the sanctuary, on the Prepare tab,** a new list shows what you have mastered ("Mastered · 2 of 8"), each with a **Forget** button. With nothing mastered it says how to earn one.
+- **Forgetting frees the place.** The technique no longer starts in your deck, and the place can be filled again the way any is: by beating a guard and mastering something from your deck then. Nothing is refunded, so a swap costs you a guard's fight.
+- **It asks twice.** The first press arms the button ("Forget for good?") and says what it will do; the second does it. Pressing anything else lets it go.
+- **Only between expeditions.** Out in the wilds your deck is what you set out with.
+- **You still know it.** A forgotten technique can turn up after fights as before, and can be mastered again.
+- **Once all eight are used,** forgetting one is how the next guard can teach you again.
+- The mastery pick's words now say so, in place of "this is for good".
+- Saves keep working (no save-format change).
+- **Checked in the page:** the list, arming, letting go, forgetting two in a row and the save after each. Found and fixed there: the first press was being undone at once, because the list is drawn again before the click reaches the rest of the screen.
+
 ### Mastery: what beating a guard leaves you with
 Beating a site's guard now gives something you keep for good, so coming back stronger is real.
 - **Master a technique.** After you beat a guard and take (or leave) the fight's technique, a second pick comes up: **master one technique in your deck**, or none. Up to three are offered, the one you have just taken among them.
