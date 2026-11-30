@@ -16,6 +16,14 @@ The wilds now have weather: **clear, drizzle, rain, fog and storm**. It changes 
 - Reduced motion: the weather is drawn still and without lightning. `?weather=storm` (or clear, drizzle, rain, fog) still holds the look for screenshots.
 - No save change.
 
+### Card combat: combos and builds
+Card fights had too few reasons to play one card before another or to build a deck round an idea. Three changes:
+- **Payoffs scale with stacks.** Twist the Blade is +2 attack for each Bleed on the enemy (was +5 if it bled at all), Press the Gap +3 for each turn of Exposed it has left (was +4), Searing Brand 2 more for each Burn (was 6). Burn now loses a third each turn (rounded up) instead of half, so it is worth stacking too.
+- **Follow-up**, a new keyword: a card with Follow-up is better if you have already struck this turn (a card that strikes, a spell, or the basic Strike). A card in hand glows gold while its Follow-up is in force, and the damage preview counts it. Six new techniques: **Press On** (common: Strike; Follow-up +3), **Momentum** (0 energy: Strike −2; Follow-up gain 1 energy), **Flowing Cut** (Strike twice −1; Follow-up draw), **Step Back** (Strike −1; Follow-up 4 block), **Killing Rhythm** (epic: Strike twice +1; Follow-up +5 on each and draw) and the spell **Echo** (3 damage; Follow-up 4 more). Press On is known from the start.
+- **Picks lean towards your build.** Each card belongs to the builds its effects say (bleed, burn, expose, guard, flurry, spell, control, follow-up). A technique pick offers a card more often the more it shares with the techniques already in this expedition's deck, up to three times as often, so a run finds its shape. Gear cards don't count.
+- Saves keep working: a battle saved mid-turn before this change has nothing struck yet.
+- **Measured, not played:** in the battle lab (neutral bot, the starter deck), two Rend with two Twist the Blade now cost 0.8 health a fight against the bare deck (2.5 before), two Cinder with two Searing Brand 0.6 (1.5), two Find the Gap with two Press the Gap 1.8 (3.4), and four Slash 3.7. Two Press On with two Momentum gain 0.3. A payoff card without the cards that set it up is no better than before.
+
 ### Champions, and three more affixes
 Above the elites there are now **champions**: a handful in each world (five to ten in the three worlds counted), none in the Inner Wilds. A champion has 1.8 times its usual health and **two** affixes, and the technique offered for beating one is **epic or better**.
 - **Seeing one:** two gold rings and a crown on the map; tapping it gives "Champion Bear (Enraged, Warded)" and what each affix does. In a fight it is "Champion Bear", on a brighter plate with both affixes as tags.

@@ -21,7 +21,10 @@
  *    (systems/battleFlow.js) and wherever an event says. Drawn from the
  *    techniques known, by rarity (data/battleCards.js RARITY_WEIGHT): the
  *    common ones turn up most, and the rarer ones more the further out
- *    the fight was;
+ *    the fight was. The pick **leans towards the deck's build**
+ *    (buildLean): a technique that shares a build with the techniques
+ *    already taken (data/battleCards.js cardTags) turns up more, up to
+ *    three times as often, so a run finds its shape;
  *  - `hone`: one of up to three cards in the deck to hone;
  *  - `cut`: one of up to three cards in the deck to cut (never below
  *    MIN_DECK cards).
@@ -33,7 +36,7 @@
  *
  * Simulation only (no DOM).
  */
-import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES, battleCardDef, canHone, isTechnique, GEAR_CARD_IDS, rarityWeight } from '../data/battleCards.js';
+import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES, battleCardDef, canHone, isTechnique, GEAR_CARD_IDS, rarityWeight, cardTags } from '../data/battleCards.js';
 import { runCardsFor } from './battle.js';
 
 /** A deck is never cut below this many cards. */
@@ -44,6 +47,9 @@ export const MAX_TECHNIQUES = 60;
 export const DECK_POOLS = Object.freeze(['technique', 'hone', 'cut']);
 /** Choices a deck pick offers before relics add to it. */
 const PICK = 3;
+/** How far a pick leans towards the deck's build: a technique's weight is × (LEAN_BASE + shared) / LEAN_BASE, `shared` at most LEAN_MOST. */
+export const LEAN_BASE = 2;
+export const LEAN_MOST = 4;
 
 /** A new expedition's run deck. */
 export const emptyDeck = () => ({ techniques: [], honed: [], cut: {} });
@@ -126,6 +132,27 @@ export const honeable = (game) => Object.keys(deckCards(game)).filter((id) => ca
 /** The card ids in the deck that could be cut now (none once the deck is down to MIN_DECK). */
 export const cuttable = (game) => (deckSize(game) > MIN_DECK ? Object.keys(deckCards(game)) : []);
 
+/**
+ * How many builds the deck holds, `{ tag: n }`: for each build, how many of
+ * this expedition's techniques belong to it (gear cards don't count: every
+ * deck has them).
+ */
+export function deckBuilds(game) {
+  const builds = {};
+  for (const id of game.player.deck?.techniques ?? []) for (const t of cardTags(id)) builds[t] = (builds[t] ?? 0) + 1;
+  return builds;
+}
+
+/**
+ * How much a pick leans towards technique `id`, given the deck's `builds`:
+ * for each build it shares, the techniques of that build held (two at most
+ * count), LEAN_MOST in all. 0: nothing shared.
+ */
+export function buildLean(id, builds) {
+  const shared = cardTags(id).reduce((n, t) => n + Math.min(2, builds[t] ?? 0), 0);
+  return Math.min(LEAN_MOST, shared);
+}
+
 /** Up to `n` of `ids`, in an order seeded by `hash(i)` (a uint32 for draw i). */
 function sample(ids, n, hash) {
   const left = [...ids];
@@ -137,17 +164,19 @@ function sample(ids, n, hash) {
 /**
  * Up to `n` of the cards `ids`, each drawn with the weight of its rarity
  * at distance tier `tierIndex` (data/battleCards.js rarityWeight), by
- * `hash(i)`. Function declaration: teachTechnique, above, draws with it.
+ * `hash(i)`; with `builds` (deckBuilds), leaning towards the deck's build
+ * (buildLean). Function declaration: teachTechnique, above, draws with it.
  */
-function sampleByRarity(ids, n, hash, tierIndex) {
+function sampleByRarity(ids, n, hash, tierIndex, builds = null) {
+  const weight = (id) => rarityWeight(id, tierIndex) * (builds ? LEAN_BASE + buildLean(id, builds) : 1);
   const left = [...ids];
   const out = [];
   for (let i = 0; i < n && left.length; i++) {
-    const total = left.reduce((sum, id) => sum + rarityWeight(id, tierIndex), 0);
+    const total = left.reduce((sum, id) => sum + weight(id), 0);
     let at = 0;
     if (total > 0) {
       let roll = (hash(i) >>> 0) % total;
-      while (roll >= rarityWeight(left[at], tierIndex)) { roll -= rarityWeight(left[at], tierIndex); at += 1; }
+      while (roll >= weight(left[at])) { roll -= weight(left[at]); at += 1; }
     }
     out.push(left.splice(at, 1)[0]);
   }
@@ -171,14 +200,15 @@ export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRa
       // The last of them is one not yet known, if the ground here has one to show (systems/deck.js discoverable).
       const last = (i) => hash(i + 101);
       const known = knownTechniques(game);
+      const builds = deckBuilds(game);
       let fresh = [];
       if (minRarity) {
         const atLeast = (id) => RARITIES.indexOf(BATTLE_CARDS[id].rarity) >= RARITIES.indexOf(minRarity);
         const prize = learnableTechniques(game, tierIndex).filter(atLeast);
-        fresh = sampleByRarity(prize.length ? prize : known.filter(atLeast), 1, last, tierIndex);
+        fresh = sampleByRarity(prize.length ? prize : known.filter(atLeast), 1, last, tierIndex, builds);
       }
-      if (!fresh.length) fresh = sampleByRarity(discoverable(game, tierIndex), 1, last, tierIndex);
-      return [...sampleByRarity(known.filter((id) => !fresh.includes(id)), n - fresh.length, hash, tierIndex), ...fresh].map((id) => ({ technique: id }));
+      if (!fresh.length) fresh = sampleByRarity(discoverable(game, tierIndex), 1, last, tierIndex, builds);
+      return [...sampleByRarity(known.filter((id) => !fresh.includes(id)), n - fresh.length, hash, tierIndex, builds), ...fresh].map((id) => ({ technique: id }));
     }
     case 'hone': return sample(data(honeable(game)), n, hash).map((id) => ({ hone: id }));
     case 'cut': return sample(data(cuttable(game)), n, hash).map((id) => ({ cut: id }));

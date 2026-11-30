@@ -302,6 +302,8 @@
 .battle-card--charged { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 0 3px var(--gold), 0 5px 12px rgba(0, 0, 0, 0.6); }
 .battle-card--charged .battle-card__foot { color: #6f5417; }
 .battle-card--honed::before { border: 2px solid rgba(63, 82, 67, 0.75); }
+/* Follow-up in force (you have struck this turn): a warm glow round the card, so the chain shows before you play it. */
+.battle-card.is-chained { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 0 2px var(--gold), 0 0 14px 2px rgba(214, 176, 92, 0.55), 0 5px 12px rgba(0, 0, 0, 0.6); }
 /*
  * Rarity: a gem at the top right, and for an uncommon card and up the same colour along the foot and in its
  * name on the foot line. Rare and up, the gem is cut (a diamond) and glows; a legendary card's rim is gold.
