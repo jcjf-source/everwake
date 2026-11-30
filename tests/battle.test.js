@@ -260,9 +260,13 @@ test('statuses: Bleed ticks down, Exposed makes blows land harder, Staggered wea
   r = b.act({ type: 'endTurn' });
   assert.deepEqual(types(r), ['battleBleed', 'battleEnemyDown', 'battleWon']);
 
-  // Twist the Blade hits a bleeding enemy much harder.
-  b = patched(withHand(['twistBlade']), (d) => { d.enemies[0].bleed = 1; });
-  assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, damageOf(4 + BATTLE_CARDS.twistBlade.ifBleeding, WOLF.defense));
+  // Twist the Blade hits harder for each point of Bleed: stacking it pays.
+  for (const bleed of [1, 3, 6]) {
+    b = patched(withHand(['twistBlade']), (d) => { Object.assign(d.enemies[0], big('wolf'), { bleed }); });
+    assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, damageOf(4 + BATTLE_CARDS.twistBlade.ifBleeding * bleed, WOLF.defense));
+  }
+  b = withHand(['twistBlade']);
+  assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, damageOf(4, WOLF.defense), 'and nothing more on an enemy that isn’t bleeding');
 
   // Exposed: +2 a blow, this turn and the next of yours.
   b = withHand(['findGap', 'slash', 'slash'], { player: { health: 99, maxHealth: 99 } });
@@ -454,7 +458,7 @@ test('spells: their own power and your Focus, past armor, and no counter answers
   assert.deepEqual([again.battle.noise(), again.battle.player().focus], [b.noise(), 1]);
 });
 
-test('Burn starts hard and halves; a sleeping enemy does nothing and its pattern waits', () => {
+test('Burn starts hard and loses a third each turn; a sleeping enemy does nothing and its pattern waits', () => {
   let b = withHand(['kindle', 'firstVerse'], { player: { health: 24 } });
   b = patched(b, (d) => { d.player.energy = 9; });
   const burn = BATTLE_CARDS.kindle.burn;
@@ -468,7 +472,7 @@ test('Burn starts hard and halves; a sleeping enemy does nothing and its pattern
   r = b.act({ type: 'endTurn' });
   assert.equal(b.player().health, 24, 'it slept through its bite');
   assert.equal(r.events.find((e) => e.type === 'battleBurn').damage, burn);
-  assert.deepEqual([foe(b).burn, foe(b).lulled, foe(b).turns], [Math.floor(burn / 2), 0, 0]);
+  assert.deepEqual([foe(b).burn, foe(b).lulled, foe(b).turns], [burn - Math.ceil(burn / 3), 0, 0]);
   assert.equal(foe(b).intent.kind, 'attack', 'awake, and at the step it was on');
   // The Hound can't be lulled.
   b = withHand(['firstVerse'], { enemies: [enemy('hound')] });
@@ -752,4 +756,77 @@ test('fuzz: random battles stay consistent and round-trip at every action; scram
       assert.equal(typeof s.ok, 'boolean');
     }
   }
+});
+
+test('payoffs scale with stacks: Exposed turns left and Burn', () => {
+  const tough = big('wolf');
+  for (const exposed of [1, 3]) {
+    const b = patched(withHand(['pressTheGap']), (d) => { Object.assign(d.enemies[0], tough, { exposed }); });
+    assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, damageOf(4 + BATTLE_CARDS.pressTheGap.ifExposed * exposed, WOLF.defense) + EXPOSED_BONUS);
+  }
+  for (const burn of [2, 5]) {
+    const b = patched(withHand(['searingBrand']), (d) => { Object.assign(d.enemies[0], tough, { burn }); });
+    assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, BATTLE_CARDS.searingBrand.attack.bonus + BATTLE_CARDS.searingBrand.ifBurning * burn);
+  }
+});
+
+test('Follow-up: a card is better once you have struck this turn, and the chain starts again each turn', () => {
+  const tough = (d) => { Object.assign(d.enemies[0], big('wolf')); d.player.health = 99; d.player.maxHealth = 99; d.player.energy = 9; };
+  let b = patched(withHand(['pressOn', 'slash', 'pressOn']), tough);
+  const plain = damageOf(4, WOLF.defense);
+  const chained = damageOf(4 + BATTLE_CARDS.pressOn.followUp.bonus, WOLF.defense);
+  assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, plain, 'nothing struck yet: no follow-up');
+  let r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.ok(!types(r).includes('battleFollowUp'));
+  assert.equal(r.events.find((e) => e.type === 'battleStrike').damage, plain);
+  assert.equal(b.player().struck, 1);
+  assert.equal(b.previewOn({ type: 'card', index: 1 }, 1).damage, chained, 'the preview shows the follow-up');
+  b.act({ type: 'card', index: 0, target: 1 });
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(types(r)[0], 'battleFollowUp');
+  assert.equal(r.events.find((e) => e.type === 'battleStrike').damage, chained);
+  b.act({ type: 'endTurn' });
+  assert.equal(b.player().struck, 0, 'a new turn, a new chain');
+
+  // The basic Strike starts a chain too; Momentum's follow-up gives the energy back.
+  b = withHand(['momentum']);
+  b.act({ type: 'strike', target: 1 });
+  const before = b.player().energy;
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(b.player().energy, before + 1);
+  assert.ok(types(r).includes('battleEnergy'));
+
+  // Block and cards on a follow-up; a spell's follow-up adds to its power, and a spell starts a chain.
+  b = patched(withHand(['slash', 'stepBack', 'flowingCut', 'echo', 'slash']), tough);
+  b.act({ type: 'card', index: 0, target: 1 });
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(b.player().block, BATTLE_CARDS.stepBack.followUp.block);
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.ok(r.events.some((e) => e.type === 'battleDraw' && e.drawn >= 1), 'Flowing Cut draws on a follow-up');
+  const echo = b.handCards().findIndex((c) => c.id === 'echo');
+  r = b.act({ type: 'card', index: echo, target: 1 });
+  assert.equal(r.events.find((e) => e.type === 'battleStrike').damage, BATTLE_CARDS.echo.attack.bonus + BATTLE_CARDS.echo.followUp.bonus);
+
+  b = withHand(['cinder', 'echo']);
+  b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(b.player().struck, 1, 'a spell strikes');
+
+  // A save from before Follow-up (no `struck`) restores with nothing struck.
+  const data = withHand(['pressOn']).serialize();
+  delete data.player.struck;
+  const back = restoreBattle(data, SEED);
+  assert.ok(back.ok, back.error);
+  assert.equal(back.battle.player().struck, 0);
+  data.player.struck = -1;
+  assert.equal(restoreBattle(data, SEED).ok, false);
+});
+
+test('every Follow-up card is valid, and Follow-up is checked', () => {
+  const follow = BATTLE_CARD_IDS.filter((id) => BATTLE_CARDS[id].followUp);
+  assert.ok(follow.length >= 5);
+  for (const id of follow) assert.deepEqual(validateBattleCard(BATTLE_CARDS[id]), [], id);
+  const base = { id: 'x', name: 'X', about: 'x', cost: 1, rarity: 'common', block: 2 };
+  assert.ok(validateBattleCard({ ...base, followUp: { bonus: 2 } }).some((p) => p.includes('goes with an attack')));
+  assert.ok(validateBattleCard({ ...base, followUp: { heal: 2 } }).some((p) => p.includes('followUp must be')));
+  assert.deepEqual(validateBattleCard({ ...base, followUp: { draw: 1 } }), []);
 });
