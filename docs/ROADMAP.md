@@ -63,6 +63,41 @@ The design is `docs/EXPLORATION_REWORK.md` (approved 2026-11-28), and its §13 i
 - [ ] W14: Simulation and tuning
 **Exit criteria:** arriving at a site means choosing between options with different costs and risks. Rewards are picked, and relics change how a run plays. The Wake gives every expedition a rising arc and forces a return. Research opens new parts of the world.
 
+## Presentation
+Done outside the numbered tasks; each has its own entry in `docs/CHANGELOG.md`.
+- [x] WebGL terrain, figures in 3D, motion and recorded music (2026-11-29)
+- [x] A larger, themed interface (2026-11-29)
+- [x] Scenes with a face, and a scene's arrival: the picture, the title, then the words (2026-11-29)
+
+## Combat depth
+Started from play: fights were won by playing every attack and then whatever block was left. No task files; the changelog entries are the record.
+- [x] Fights that ask for a different turn: counters, openings and block worth playing (2026-11-29)
+- [x] Intents you can see: stances, marks by shape, and what is coming on your own health bar (2026-11-29)
+- [x] The wider card set: 97 cards, spells and loudness, Burn, sleep, Might, Focus and Ward, new gear and charged cards, techniques found after fights (2026-11-29)
+- [x] Rarity (common to legendary) on the card and in what is offered, and a first balance pass (2026-11-29)
+- [x] The card lab and the styled bots (`npm run sim:cards`, `npm run sim:battles -- --styles`) (2026-11-29)
+- [x] Elite enemies: one affix, more health, a rare technique or better (2026-11-29)
+- [x] Champions (two affixes, an epic technique or better) and the affixes Wakeful, Hushed and Rallying (2026-11-29)
+- [ ] **Playtest gate.** None of the above has been played by hand; everything known about it comes from the bots. Play a run to the Mid Wilds before tuning further.
+- [ ] Tuning the labs point at, to settle after the playtest:
+  - an enraged, vengeful champion bear may be unbeatable (the bots beat it 13% to 40% of the time);
+  - elite boars: deaths to boars doubled for two of the three expedition bots;
+  - Stone Sign and Siphon are the strongest cards of their rarity; Warded and Hushed do little that can be measured;
+  - cards that need a partner (Flare, Rupture, Entrench, the Focus cards) have not been tested with one;
+  - elites are scarce in the Inner Wilds (0 to 4 in the worlds counted).
+- [ ] The expedition simulation's bots never spend a charged card in a fight ("charges used per battle 0"): find out why, so the simulation says something about them.
+- [ ] Look at the technique pick on screen with rarity on the card faces (only the hand has been checked).
+- [ ] The aim preview still shows a counter's answer for a spell or a blow with Reach when a card is dragged at a lone enemy.
+
+**Exit criteria:** a fight asks for a decision each turn, a deck can be built towards something, and a marked enemy on the map is a choice worth weighing.
+
+## The lands and the centre
+The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a central one, crossed in a fixed order, each with its own sanctuary and a guardian at its pass. Only the first guardian is built. Hold the rest until the combat above has been played and settled.
+- [x] The first guardian (2026-11-30): the pass at the middle of the north-east edge, its stair, the Stair-warden and its scene, the Warden's Seal. Beating it is the goal of the game as it stands; what lies beyond is not built.
+- [ ] Play the walk to the pass and the fight by hand; its numbers come from the battle lab only
+- [ ] Approve or revise the rest of the draft
+- [ ] Break it into tasks
+
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md`, `ROADMAP.md`, and the selected task file.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.
