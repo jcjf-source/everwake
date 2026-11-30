@@ -33,6 +33,9 @@
  *    full (a `cardFound` event either way);
  *  - a guardian (data/enemies.js) that was not beaten leaves the map: it
  *    is back on its stair, whole, the next time its scene is opened;
+ *  - a site's guard that fell (data/guards.js) earns a mastery: after the
+ *    fight's technique pick, one technique in the deck can be mastered for
+ *    good (systems/deck.js);
  *  - survivors keep the wounds they took; after a flee they turn for home
  *    (`returning`: standing decision 3, so the battle does not start again on
  *    your next step);
@@ -279,11 +282,14 @@ export function endBattle(game, turnEvents = []) {
   const events = [];
   const loot = {};
   let hound = false;
+  // A site's guard that fell (data/guards.js): a technique can be mastered (systems/sites.js offerSpoils).
+  let master = false;
   for (const e of b.enemies()) {
     const foe = game.enemies.list.find((x) => x.id === e.id);
     if (!foe || foe.health <= 0) continue;
     if (e.health <= 0) {
       if (isHound(game, foe)) hound = true;
+      if (foe.site) master = true;
       const l = rollLoot(seedOf(game), foe);
       const card = rollLootCard(seedOf(game), foe);
       game.enemies.kill(foe);
@@ -329,7 +335,7 @@ export function endBattle(game, turnEvents = []) {
   // A fight won offers a technique (systems/deck.js): in the scene that started it, or in a scene of its own.
   // (Not after a hold: the stone carries you home, and the run deck ends with the expedition.)
   if (game.scene) events.push(...continueScene(game, outcome, { reward }));
-  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game, { reward }));
+  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game, { reward, master }));
   // W09: a hold lived through opens the waystone; otherwise those still waiting never come.
   if (hold) {
     dismissReserve(game, waiting);

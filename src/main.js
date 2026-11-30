@@ -1029,7 +1029,7 @@ async function boot() {
     const told = lastEvents.find((e) => e.type === 'rewardPicked');
     const lines = eventText.pickedLines(told);
     if (lastEvents.some((e) => e.type === 'defeated')) lines.push('You fall, and wake at the sanctuary.');
-    const deckPick = ['technique', 'hone', 'cut'].includes(told.pool);
+    const deckPick = ['technique', 'hone', 'cut', 'master'].includes(told.pool);
     const text = told.pool === 'rooms' ? (told.picked ? 'You go on, further in.' : 'You turn back for the open air.')
       : deckPick ? (told.picked ? 'You go over it once more, and walk on.' : 'You leave your deck as it is.')
       : told.picked ? 'You pack it away.' : 'You leave it all where it lies.';

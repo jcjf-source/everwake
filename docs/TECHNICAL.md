@@ -826,6 +826,14 @@ The pass out of the land and the Stair-warden that holds it: the first piece of 
 - **Tools:** the battle lab's foe spec takes `type:guard`; the expedition sim's policy skips a held site whose guard reads beyond it, or dangerous below 70% health.
 - Tests: `tests/guards.test.js` (8).
 
+### Mastery (2026-11-30)
+- **State:** `game.progress.mastered`: technique ids in the order mastered, each once, `MASTERY.most` (8) at most. Permanent, like known techniques; a save without it reads as none (`masteredProblem`), so the save format is unchanged.
+- **The deck** (`systems/deck.js`): `startingDeck(game)` is one copy of each mastered technique, and `beginExpedition` gives it to the new player. `masterable(game)` is the distinct techniques in the run deck not yet mastered (none once all are used). `master` is a fourth deck pool (`drawDeckPick`, `takeDeckChoice`, `deckChoiceProblem`), with choices `{ master: id }`; it is not one an event's `reward` effect can name (`data/rewards.js DECK_POOL_IDS` is unchanged). `deckList` rows carry `mastered`.
+- **Earning it:** `endBattle` (`systems/battleFlow.js`) notes whether a fallen enemy had a `site` and passes `master` to `offerSpoils` (`systems/sites.js`). The spoils scene then carries `master: true`; `pickReward`, once the technique pick is answered, replaces the pick with the mastery pick (`masteryOffered`) if the deck has anything to master, else the scene ends. With no technique to offer first, the mastery pick is the scene's only one. `sceneProblem` accepts a spoils scene whose pick is `master`, and the `master` flag while a technique pick is up.
+- **Taking it** (`systems/rewards.js takeChoice`): applied `{ kind: 'master', card }` and a `techniqueMastered { technique }` event.
+- **On screen:** `ui/eventText.js` (the pool's text, title, choice text and face, the applied line), `ui/craftText.js` (the event), `ui/pouchText.js` (the deck row), `ui/enemyText.js` (`GUARD_NOTE`).
+- Tests: `tests/mastery.test.js` (8).
+
 ### Music
 - `src/audio/score.js` (pure): `moodOf({ status, band, battle, ward })` → `{ id: 'sanctuary' | 'wild' | 'battle', intensity }`; `scaleOf`, `tempoOf`; `barPlan(mood, bar, seed)` gives a bar's chord, bass, melody (4-bar phrases from a seeded motif: state, repeat, vary, answer on a chord tone), pulse and hats. Key of D.
 - `src/audio/music.js` (Web Audio): `createMusic({ storage, prefersReducedMotion, seed, onChange, context })`. Pads are detuned saws through a lowpass that opens with intensity; melody bells (at or below `score.MELODY_TOP`, A5, quieter as they go higher, through a 2.2 kHz lowpass) and the pad go to a generated-impulse convolver; a lookahead scheduler (60 ms tick, 0.4 s ahead) queues whole bars. `unlock()` on the first click, released touch or key (main.js), `toggle()` (localStorage `everwake-music`), `setMood()` (from main.js `refresh`), and `renderUntil(t)` to render into an OfflineAudioContext (previews; no real time).

@@ -56,7 +56,7 @@ export function deckRows(deck) {
     const def = cardAs(c.id, c.honed);
     return {
       card: c.id, name: `${def.name}${c.count > 1 ? ` ×${c.count}` : ''}`,
-      detail: `${def.cost} energy · ${def.about}${c.kind === 'technique' ? ' (a technique: lost when the expedition ends)' : ''}`,
+      detail: `${def.cost} energy · ${def.about}${c.kind !== 'technique' ? '' : c.mastered ? ' (mastered: it starts in your deck on every expedition)' : ' (a technique: lost when the expedition ends)'}`,
     };
   });
 }

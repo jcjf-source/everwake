@@ -36,6 +36,15 @@ export const WAKE = Object.freeze({
 export const HOUND = Object.freeze({ at: 100, setBack: 85 });
 
 /**
+ * Mastery (systems/deck.js): beating a site's guard (data/guards.js) lets the
+ * player master one technique from the run deck. A mastered technique
+ * starts in the deck on every expedition from then on, for good. `most`:
+ * how many can be mastered in all, so the deck you set out with stays one
+ * you chose.
+ */
+export const MASTERY = Object.freeze({ most: 8 });
+
+/**
  * Guardians (docs/THE_CENTRE.md §4.1; data/enemies.js `guardian`): the one
  * fight that opens a pass. Each Wake band above Quiet gives a guardian
  * `attackPerBand` more attack, so how much to gather before going up is a
