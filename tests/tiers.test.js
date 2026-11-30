@@ -53,7 +53,7 @@ test('tierOf at the thresholds; derived from the distance to the sanctuary', () 
   assert.equal(tierOf(world, hex(S.q, S.r - (DEEP - 1))), 'mid');
   assert.equal(tierOf(world, hex(S.q - DEEP, S.r + DEEP)), 'deep');
   assert.equal(tierDefOf(world, at(MID)).name, 'Mid Wilds');
-  assert.deepEqual(TIERS.map((t) => t.from), [0, 25, 55]);
+  assert.deepEqual(TIERS.map((t) => t.from), [0, 35, 80]);
 });
 
 test('enemies have their home tier\'s health and damage, on the map', () => {

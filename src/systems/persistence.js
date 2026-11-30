@@ -87,7 +87,7 @@ import { researchProblem } from './research.js';
 import { groundOf } from './tools.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 28; // 28: site guards and steeper distance tiers (the world's enemies and their strength)
+export const SAVE_VERSION = 29; // 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
 
 /** The widest sight a player can have (base plus every Cartographer level). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer'));

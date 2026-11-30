@@ -81,7 +81,8 @@ export const WAKESTORM = Object.freeze({
  * through, the waystone opens and returns you to the sanctuary with
  * everything you carry. An expedition set out from an attuned waystone
  * starts at Wake `setOutWake`. Activating adds no Wake of its own.
- * Waystones are placed `perTier` to each distance tier (the larger world: 1, 3, 4), at least
+ * Waystones are placed `perTier` to each distance tier (1, 4 and 6: the road from the sanctuary to the pass
+ * runs the whole breadth of the land, and waystones are how its far end is come to fresh), at least
  * `innerFrom` hexes from the sanctuary and `spacing` apart.
  */
 export const HOLD = Object.freeze({
@@ -90,7 +91,7 @@ export const HOLD = Object.freeze({
   wavesPerBand: 1,
   waveSize: 1,
   setOutWake: 10,
-  perTier: Object.freeze({ inner: 1, mid: 3, deep: 4 }),
+  perTier: Object.freeze({ inner: 1, mid: 4, deep: 6 }),
   innerFrom: 8,
   spacing: 10,
   /** The enemies a wave is drawn from, by the waystone's distance tier. */
@@ -170,20 +171,26 @@ export const BAND_EFFECTS = Object.freeze({
  * Distance tiers (G10): by hex distance from the
  * sanctuary, innermost first. `from`: the first distance in the tier.
  * `health` / `damage`: what an enemy whose home is in the tier adds to its
- * type's health and attack. G15: kept as drafted (raising the health
- * bonuses made no measurable difference in the simulation).
+ * type's health and attack. The sanctuary stands by the south-west wall
+ * (world/world.js sanctuaryAnchor), so a tier is a band across the land,
+ * not a ring round its middle: the Mid Wilds begin 35 hexes out and the
+ * Deep Frontier 80, which keeps each tier about the share of the map it had
+ * when the sanctuary stood in the middle (an eighth, a third, and the rest;
+ * the far wall is some 157 hexes off).
  */
 export const TIERS = Object.freeze([
   Object.freeze({ id: 'inner', name: 'Inner Wilds', from: 0, health: 0, damage: 0 }),
-  Object.freeze({ id: 'mid', name: 'Mid Wilds', from: 25, health: 10, damage: 2 }),
-  Object.freeze({ id: 'deep', name: 'Deep Frontier', from: 55, health: 22, damage: 4 }),
+  Object.freeze({ id: 'mid', name: 'Mid Wilds', from: 35, health: 10, damage: 2 }),
+  Object.freeze({ id: 'deep', name: 'Deep Frontier', from: 80, health: 22, damage: 4 }),
 ]);
 
 /**
  * The world's size (larger-world pass): the map is a hexagon of `radius`
- * hexes round (0,0). At the draft Wake rates (about 0.46 Wake per new hex),
- * walking from the sanctuary to the rim costs about 40 Wake one way, so the
- * Deep Frontier is a commitment and its far side is for waystones. The
+ * hexes round (0,0). The sanctuary stands by its south-west wall and the
+ * pass in its north-east one, some 157 hexes apart. At the draft Wake rates
+ * (about 0.46 Wake per new hex, half that on walked ground), the first
+ * walk across costs about 70 Wake one way, so the far side is for
+ * waystones and for ground already walked. The
  * outermost `rimMin`–`rimMax` rings are the world's natural edge (sea, or
  * cliffs where the land is high; world/world.js), so the void is never in reach.
  */

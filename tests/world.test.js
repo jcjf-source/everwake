@@ -4,7 +4,7 @@ import { createRng, hashInts, hashString, toUnit } from '../src/core/rng.js';
 import { createNoise2D, fbm } from '../src/world/noise.js';
 import { normalizeSeed, randomSeed, seedToNumber, MAX_SEED_LENGTH } from '../src/world/seed.js';
 import { createTerrainGenerator, GENERATOR_VERSION } from '../src/world/worldGen.js';
-import { createWorld, floodWalkable } from '../src/world/world.js';
+import { createWorld, floodWalkable, sanctuaryAnchor, SANCTUARY_INSET, PASS_MIN_RADIUS, passHexOf } from '../src/world/world.js';
 import { TERRAIN, TERRAIN_IDS, RESOURCE_KINDS, validateTerrainDef } from '../src/data/terrain.js';
 import { hex, hexDistance, hexNeighbors, hexesInRange } from '../src/world/hex.js';
 import { WORLD } from '../src/data/expeditionTuning.js';
@@ -204,9 +204,9 @@ test('generation is independent of order and map size (chunk-ready)', () => {
 test('golden fingerprint (bump GENERATOR_VERSION if this changes on purpose)', () => {
   const w = createWorld('everwake', R);
   const sig = hashString(w.cells.map((h) => w.tileAt(h).terrain[0] + w.tileAt(h).terrain.length).join(''));
-  assert.equal(GENERATOR_VERSION, 3);
+  assert.equal(GENERATOR_VERSION, 4);
   assert.equal(sig, 1772928226);
-  assert.deepEqual(w.sanctuary, hex(-1, 0));
+  assert.deepEqual(w.sanctuary, hex(-31, 16));
 });
 
 test('the world ends in a natural rim of sea or mountains, never open ground', () => {
@@ -329,14 +329,18 @@ test('water forms connected bodies and rivers are continuous', () => {
 
 // ----------------------------------------------------------- sanctuary ----
 
-test('sanctuary is safe, accessible, central, and deterministic', () => {
+test('sanctuary is safe, accessible, by the south-west wall across the map from the pass, and deterministic', () => {
   for (const seed of SEEDS) {
     const w = worldFor(seed);
     const s = w.sanctuary;
     assert.ok(w.has(s), `${seed}: sanctuary on the map`);
     assert.equal(w.tileAt(s).terrain, 'grassland', `${seed}: sanctuary on open ground`);
     assert.ok(hexNeighbors(s).every(w.isWalkable), `${seed}: every neighbour walkable`);
-    assert.ok(hexDistance(s, hex(0, 0)) <= Math.floor(R * 0.75), `${seed}: away from the map edge`);
+    // By the south-west wall: near where it is looked for, inside the rim, and as far from the pass as the map allows.
+    assert.ok(hexDistance(s, sanctuaryAnchor(R)) <= 14, `${seed}: ${hexDistance(s, sanctuaryAnchor(R))} from the middle of the south-west wall`);
+    assert.ok(R - hexDistance(s, hex(0, 0)) > WORLD.rimMax, `${seed}: inside the rim`);
+    assert.ok(s.q < 0 && s.r > 0, `${seed}: in the south-west`);
+    assert.ok(hexDistance(s, w.pass.at) >= 2 * R - 2 * SANCTUARY_INSET - 6, `${seed}: ${hexDistance(s, w.pass.at)} from the pass`);
     const reachable = floodWalkable(s, w.isWalkable).length;
     assert.equal(reachable, w.reachableFromSanctuary);
     const walkable = w.cells.filter(w.isWalkable).length;
@@ -350,4 +354,18 @@ test('floodWalkable stays within walkable hexes', () => {
   const region = floodWalkable(hex(0, 0), walk);
   assert.equal(region.length, 18);
   assert.ok(region.every(walk));
+});
+
+test('a map too small for a pass keeps its sanctuary in the middle; the anchor is straight across from the pass', () => {
+  const small = createWorld('everwake', PASS_MIN_RADIUS - 8);
+  assert.equal(small.pass, null);
+  assert.ok(hexDistance(small.sanctuary, hex(0, 0)) <= Math.floor((PASS_MIN_RADIUS - 8) * 0.75));
+  for (const radius of [40, 60, 85]) {
+    const a = sanctuaryAnchor(radius);
+    const p = passHexOf(radius);
+    // Opposite sides of the middle, on one line through it (to within a hex of rounding).
+    assert.ok(a.q < 0 && a.r > 0 && p.q > 0 && p.r < 0);
+    assert.ok(Math.abs(hexDistance(a, p) - (hexDistance(a, hex(0, 0)) + hexDistance(p, hex(0, 0)))) <= 1, `radius ${radius}`);
+    assert.equal(radius - hexDistance(a, hex(0, 0)), SANCTUARY_INSET);
+  }
 });

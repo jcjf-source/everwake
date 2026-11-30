@@ -62,7 +62,9 @@ export function createWorld(seed, radius) {
     return !!t && TERRAIN[t.terrain].walkable;
   };
 
-  const sanctuary = placeSanctuary(grid, tileAt, isWalkable, radius);
+  // The sanctuary stands by the south-west wall, as far from the pass as the land allows: the whole map lies
+  // between them. (A map too small for a pass keeps its sanctuary in the middle.)
+  const sanctuary = placeSanctuary(grid, tileAt, isWalkable, radius, radius >= PASS_MIN_RADIUS ? sanctuaryAnchor(radius) : ORIGIN);
   // The pass out of the land: a stair cut through the rim to the middle of its north-east edge.
   const pass = radius >= PASS_MIN_RADIUS
     ? carvePass(radius, sanctuary.hex, isWalkable, tileAt, (h, terrain) => { tiles[indexOf(h)] = Object.freeze({ ...tiles[indexOf(h)], terrain, river: false }); })
@@ -149,6 +151,20 @@ export function createWorld(seed, radius) {
 
 /** A map smaller than this has no pass: its rim is most of it. */
 export const PASS_MIN_RADIUS = 24;
+
+/** How far in from the map's edge the sanctuary is looked for: past the rim, with room for its ward and a first walk. */
+export const SANCTUARY_INSET = WORLD.rimMax + 6;
+
+/**
+ * Where the sanctuary is looked for on a map of `radius`: the middle of the
+ * south-west edge, SANCTUARY_INSET rings in. It is the point straight
+ * across the map from the pass (`passHexOf`), so the road from one to the
+ * other runs the whole breadth of the land.
+ */
+export function sanctuaryAnchor(radius) {
+  const d = radius - SANCTUARY_INSET;
+  return hex(-d, Math.round(d / 2));
+}
 
 /** Where the pass stands on a map of `radius`: the middle of the north-east edge, one ring in from the last. */
 export function passHexOf(radius) {
@@ -242,14 +258,18 @@ export function floodWalkable(start, isWalkable) {
   return out;
 }
 
+/** How far from where it is looked for the sanctuary may be placed before any ground of the main land will do. */
+const SANCTUARY_REACH = 14;
+
 /**
  * Pick a safe, accessible start: a grassland hex (falling back to any
  * easy walkable terrain) in the largest walkable region, with all six
- * neighbours walkable, as close to the map centre as possible.
- * Deterministic: candidates are scanned in hexesInRange order, sorted by
- * distance from the centre with a stable sort.
+ * neighbours walkable, as close to `anchor` as possible (within
+ * SANCTUARY_REACH of it and on the map; else the nearest hex of that
+ * region). Deterministic: candidates are scanned in hexesInRange order,
+ * sorted by distance from the anchor with a stable sort.
  */
-function placeSanctuary(grid, tileAt, isWalkable, radius) {
+function placeSanctuary(grid, tileAt, isWalkable, radius, anchor = ORIGIN) {
   // Largest connected walkable region.
   const regionOf = new Map();
   let best = [];
@@ -267,8 +287,12 @@ function placeSanctuary(grid, tileAt, isWalkable, radius) {
 
   const inBest = (h) => regionOf.get(`${h.q},${h.r}`) === best;
   const safe = (h) => hexNeighbors(h).every(isWalkable);
-  const byCentre = hexesInRange(ORIGIN, Math.min(radius, Math.floor(radius * 0.75)))
-    .sort((a, b) => hexDistance(a, ORIGIN) - hexDistance(b, ORIGIN));
+  // (From the middle of the map the search is as wide as it always was: three quarters of the radius.)
+  const reach = hexDistance(anchor, ORIGIN) === 0 ? Math.min(radius, Math.floor(radius * 0.75)) : SANCTUARY_REACH;
+  // (By the wall, never in the rim's own band: the sanctuary has open ground on every side.)
+  const inland = (h) => hexDistance(anchor, ORIGIN) === 0 || radius - hexDistance(h, ORIGIN) > WORLD.rimMax + 1;
+  const byCentre = hexesInRange(anchor, reach).filter((h) => grid.has(h) && inland(h))
+    .sort((a, b) => hexDistance(a, anchor) - hexDistance(b, anchor));
 
   const preferences = [
     (t) => t.terrain === 'grassland',
@@ -278,7 +302,7 @@ function placeSanctuary(grid, tileAt, isWalkable, radius) {
     const found = byCentre.find((h) => inBest(h) && prefer(tileAt(h)) && safe(h));
     if (found) return { hex: found, reachable: best.length };
   }
-  // Last resort: nearest hex of the largest region to the centre.
-  const nearest = [...best].sort((a, b) => hexDistance(a, ORIGIN) - hexDistance(b, ORIGIN))[0];
+  // Last resort: nearest hex of the largest region to where it was looked for.
+  const nearest = [...best].sort((a, b) => (inland(b) - inland(a)) || hexDistance(a, anchor) - hexDistance(b, anchor))[0];
   return { hex: nearest, reachable: best.length };
 }
