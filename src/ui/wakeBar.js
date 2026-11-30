@@ -3,12 +3,30 @@
  * Home estimate, and under them the weather when it does something
  * (systems/weather.js). Crossing into a band flashes it (`flash`).
  *
+ * When the Wake rises the bar shows it happen: the fill grows to its new
+ * length (a CSS transition on `--wake`, css/motion.css), and the stretch
+ * just gained is lit and fades (`gainOf`, the `.wake-bar__gain` strip), so
+ * the eye is drawn to how much was added. A fall (a new expedition, a
+ * Wakestorm passing) just settles. With reduced motion nothing moves.
+ *
  * DOM only: text comes from ui/wakeText.js.
  */
 import { BREAKING } from '../systems/wake.js';
 
 /** How long the band-crossing flash stays on (it matches the CSS animation). */
 export const FLASH_MS = 1200;
+/** How long the stretch just gained stays lit (it matches the CSS animation). */
+export const GAIN_MS = 1500;
+
+/**
+ * The stretch of the bar a rise from `from` to `to` adds (both 0…1 of the
+ * bar's length): `{ left, width }`, or null when it did not rise (or this
+ * is the first time the bar is shown).
+ */
+export function gainOf(from, to) {
+  if (from === null || from === undefined || !(to > from + 1e-9)) return null;
+  return { left: from, width: to - from };
+}
 
 /**
  * @param {{ root: HTMLElement, meter: HTMLElement, text: HTMLElement, home: HTMLElement, weather?: HTMLElement | null }} el
@@ -16,6 +34,14 @@ export const FLASH_MS = 1200;
 export function createWakeBar(el) {
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   let timer = null;
+  // The lit stretch: a strip inside the meter, under its text.
+  const motion = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const strip = document.createElement('span');
+  strip.className = 'wake-bar__gain';
+  strip.setAttribute('aria-hidden', 'true');
+  el.meter.prepend(strip);
+  let shown = null;
+  let gainTimer = null;
 
   return {
     /**
@@ -25,7 +51,19 @@ export function createWakeBar(el) {
      */
     show(v) {
       setText(el.text, v.text);
-      el.meter.style.setProperty('--wake', String(Math.max(0, Math.min(1, v.wake / BREAKING))));
+      const share = Math.max(0, Math.min(1, v.wake / BREAKING));
+      const gain = motion ? gainOf(shown, share) : null;
+      shown = share;
+      if (gain) {
+        strip.style.left = `${gain.left * 100}%`;
+        strip.style.width = `${gain.width * 100}%`;
+        el.meter.removeAttribute('data-rising');
+        void el.meter.offsetWidth; // restart the animation
+        el.meter.setAttribute('data-rising', '');
+        if (gainTimer) clearTimeout(gainTimer);
+        gainTimer = setTimeout(() => { el.meter.removeAttribute('data-rising'); gainTimer = null; }, GAIN_MS);
+      }
+      el.meter.style.setProperty('--wake', String(share));
       if (el.meter.dataset.band !== v.band) el.meter.dataset.band = v.band;
       el.meter.setAttribute('aria-valuenow', String(v.wake));
       if (el.meter.getAttribute('aria-valuetext') !== v.label) el.meter.setAttribute('aria-valuetext', v.label);

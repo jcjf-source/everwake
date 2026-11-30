@@ -487,12 +487,38 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
   let pxRatio = 0;
   let stormNow = false;
   let ready = false;
+  // How far the storm's light has come in (0 calm … 1 storm): it follows `stormNow` over a couple of seconds,
+  // so a storm darkens the land by degrees and lifts the same way. With reduced motion it is a cut.
+  let stormK = 0;
+  let stormAt = null;
+  const STORM_SECONDS = 2.5;
+  // (The water runs faster in a storm; its clock is kept as a sum, so a change of pace never makes it jump.)
+  let waterClock = 0;
+  let waterAt = null;
+
+  /** Set the light and the shaders' storm to `k` of the way from calm to storm. */
+  function mood(k) {
+    sun.color.copy(CALM.sun).lerp(STORM.sun, k);
+    sun.intensity = CALM.power + (STORM.power - CALM.power) * k;
+    hemi.color.copy(CALM.sky).lerp(STORM.sky, k);
+    U.uStorm.value = k;
+  }
 
   function render(t) {
     if (!ready) return;
     const time = motion ? t : 0;
+    const target = stormNow ? 1 : 0;
+    if (!motion || stormAt === null) stormK = target;
+    else if (stormK !== target) {
+      const step = Math.min(0.25, Math.max(0, t - stormAt)) / STORM_SECONDS;
+      stormK = target > stormK ? Math.min(target, stormK + step) : Math.max(target, stormK - step);
+    }
+    stormAt = t;
+    mood(stormK);
+    waterClock += motion && waterAt !== null ? Math.min(0.25, Math.max(0, t - waterAt)) * (1 + 1.4 * stormK) : 0;
+    waterAt = t;
     U.uTime.value = time;
-    U.uWaterTime.value = time * (stormNow ? 2.4 : 1);
+    U.uWaterTime.value = waterClock;
     renderer.render(scene, camera);
   }
 
@@ -509,11 +535,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
       pxW = width; pxH = height; pxRatio = ratio;
     }
     stormNow = frame.weather === 'storm';
-    const mood = stormNow ? STORM : CALM;
-    sun.color.copy(mood.sun);
-    sun.intensity = mood.power;
-    hemi.color.copy(mood.sky);
-    U.uStorm.value = stormNow ? 1 : 0;
+    // (The light itself is set in render, by degrees: `mood`.)
     U.uDetail.value = Math.max(0, Math.min(1, (view.size - 14) / 14));
     canvas.classList.toggle('gl-storm', stormNow);
     aim(view);

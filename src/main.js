@@ -501,11 +501,26 @@ async function boot() {
   weatherCanvas.setAttribute('aria-hidden', 'true');
   canvas.after(weatherCanvas);
   let skyKind = null; // the kind last drawn
+  // A change of weather comes in over a few seconds (render/weatherArt.js drawWeatherBlend): the kind it is
+  // changing from, and when the change began. With reduced motion it is a cut, as before.
+  let skyFrom = null;
+  let skyChanged = 0;
+  const skyChanging = () => skyFrom !== null && (performance.now() - skyChanged) / 1000 < weatherArt.WEATHER_FADE;
   const sky = attachCanvasSurface(
     weatherCanvas,
     (ctx, width, height) => {
-      skyKind = weatherNow();
-      weatherArt.drawWeather(ctx, width, height, performance.now() / 1000, skyKind, { motion });
+      const kind = weatherNow();
+      const now = performance.now();
+      if (motion && skyKind !== null && kind !== skyKind) {
+        skyFrom = skyKind;
+        skyChanged = now;
+      }
+      skyKind = kind;
+      if (skyChanging()) weatherArt.drawWeatherBlend(ctx, width, height, now / 1000, skyFrom, skyKind, weatherArt.weatherFade((now - skyChanged) / 1000), { motion });
+      else {
+        skyFrom = null;
+        weatherArt.drawWeather(ctx, width, height, now / 1000, skyKind, { motion });
+      }
     },
     report,
   );
@@ -513,7 +528,7 @@ async function boot() {
     let last = 0;
     const tick = (now) => {
       const kind = weatherNow();
-      const fps = kind === 'clear' ? calmFps : weatherArt.WEATHER_FPS;
+      const fps = kind === 'clear' && !skyChanging() ? calmFps : weatherArt.WEATHER_FPS;
       if (now - last >= 1000 / fps && !document.querySelector('dialog[open]')) {
         last = now;
         try {
@@ -522,7 +537,7 @@ async function boot() {
         } catch (err) {
           report(err, 'Render failed');
         }
-        if (kind !== 'clear' || skyKind !== 'clear') sky.requestRepaint();
+        if (kind !== 'clear' || skyKind !== 'clear' || skyChanging()) sky.requestRepaint();
       }
       requestAnimationFrame(tick);
     };
@@ -1427,6 +1442,10 @@ async function boot() {
       tools: document.getElementById('workshop-tools'),
       mastery: document.getElementById('mastery-list'),
       masteryHeading: document.getElementById('mastery-heading'),
+      // The report's picture, the line over it and its tiles.
+      art: document.getElementById('report-art'),
+      kicker: document.getElementById('report-kicker'),
+      tiles: document.getElementById('report-tiles'),
     },
     {
       view: () => ({
@@ -1442,6 +1461,12 @@ async function boot() {
         research: research.researchView(game), tools: toolsOf(game),
         // The techniques mastered (systems/deck.js), each of which can be given up here.
         mastery: mastery.masteryView(game),
+        // The report's picture: the sanctuary, under the sky of the highest the Wake went (render/sceneArt.js).
+        banner: {
+          kind: 'sanctuary', terrain: world.tileAt(world.sanctuary)?.terrain ?? 'grassland',
+          band: Math.max(0, ['quiet', 'stirring', 'restless', 'surging', 'breaking'].indexOf(bandAt(lastReport(game)?.peakWake ?? 0).id)),
+          seed: hashInts(seedToNumber(world.seed), game.expedition.number, 7) >>> 0,
+        },
       }),
       // Forgetting a mastered technique is not a turn; saved straight after.
       onForget(id) {

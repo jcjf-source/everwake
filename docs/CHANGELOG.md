@@ -5,6 +5,20 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### The end of an expedition, the Wake rising, and the weather turning
+Three things that used to be a cut or a list now happen in front of you. No rules changed.
+- **The expedition's end is a screen, not a report.**
+  - At its head, a picture of **the sanctuary's standing stones and hearth** under the sky of the highest the Wake went (green dusk when Quiet, red when Breaking), with "Back at the sanctuary" or "You wake at the sanctuary". After a defeat it is drained of colour.
+  - **Eight tiles with icons** in place of the first seven rows: how far from home, turns, the Wake at its peak (in its band's colour), places explored, hexes mapped, fights won, the deepest tier, and **the insight earned**, brightest and last.
+  - The tiles **arrive one after another and their numbers count up** when the screen opens; the insight tile glows as it lands.
+  - Under them, only the rows with something to say (a row that read "none" or "nothing" is left out; how it ended and what you kept always stay), with the things in them as **chips**. After a defeat, what was left where you fell is struck through in red.
+  - Nothing of the report was dropped: every fact is a tile, a row, or was empty.
+- **The Wake bar shows a rise.** The fill grows to its new length, and the stretch just gained is lit and fades over a second and a half, with a brief glow on the bar. A fall (a new expedition, a Wakestorm passing) just settles.
+- **The weather turns by degrees.** A change comes in over about three and a half seconds: the look going fades as the look coming builds, so rain thickens into a storm, fog rolls in, and clear skies return gradually. With the 3D terrain, a storm's dark light and faster water come and go over about two and a half seconds, and the sky behind the land darkens with them.
+- **Reduced motion:** all three are still. The tiles are simply there with their numbers, the bar changes at once, and the weather cuts as before.
+- **Not changed, and still a cut:** the colour of the water itself when a storm begins or ends (it is rebuilt with the map), and the flat 2D map's storm tint.
+- **Checked in the page:** the report after a return and after a defeat; the real Wake bar driven through a rise and a fall; and a game loaded one turn before the weather changes, with the weather canvas sampled as it builds (clear to drizzle, and rain to storm). The land's storm light changing by degrees ran without error in that check but was not measured or looked at on its own.
+
 ### A parry you can see your way through
 The rule has not changed: a parrying enemy answers each strike, and the answer lands on whatever block you hold, so **block first, then strike** costs you nothing but block. The screen now says so. Before, the plate read "answers 4" whether you held block or not, and nothing changed when you played one.
 - **The plate follows your block:** "Parrying · answers 4" with none; "Parrying · answers 4 · blocked" once your block covers the answer; "· 1 gets through" when it covers only part.

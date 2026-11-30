@@ -9,6 +9,11 @@
  * Everything is a function of the time `t` (seconds), so a frame can be
  * drawn at any moment; with `motion: false` (the player prefers reduced
  * motion) the weather is drawn still, without lightning.
+ *
+ * A change of weather is not a cut: `drawWeatherBlend` draws the look
+ * going and the look coming over one another, the first fading as the
+ * second comes in (main.js gives it how far along the change is, by
+ * `weatherFade`), so rain thins out or thickens and fog rolls in.
  */
 import { hashCoords } from '../core/hash.js';
 
@@ -49,12 +54,30 @@ const LOOKS = Object.freeze({
  * @param {{ motion?: boolean }} [opts]
  */
 export function drawWeather(ctx, width, height, t, kind, { motion = true } = {}) {
+  ctx.clearRect(0, 0, width, height);
   const look = LOOKS[kind];
-  if (!look) {
-    ctx.clearRect(0, 0, width, height);
-    return;
-  }
-  drawLook(ctx, width, height, t, look, { motion });
+  if (look) drawLook(ctx, width, height, t, look, { motion });
+}
+
+/** How long a change of weather takes to come in, in seconds. */
+export const WEATHER_FADE = 3.5;
+
+/** How far a change of weather that began `since` seconds ago has come: 0…1, eased at both ends. */
+export function weatherFade(since, duration = WEATHER_FADE) {
+  const x = Math.min(1, Math.max(0, since / duration));
+  return x * x * (3 - 2 * x);
+}
+
+/**
+ * Draw the change from weather `from` to weather `to`, `k` of the way along
+ * (0: all `from`, 1: all `to`; either may be 'clear'): each look at its
+ * share of strength, the one over the other.
+ */
+export function drawWeatherBlend(ctx, width, height, t, from, to, k, { motion = true } = {}) {
+  ctx.clearRect(0, 0, width, height);
+  const share = Math.min(1, Math.max(0, k));
+  if (LOOKS[from] && share < 1) drawLook(ctx, width, height, t, LOOKS[from], { motion, alpha: 1 - share });
+  if (LOOKS[to] && share > 0) drawLook(ctx, width, height, t, LOOKS[to], { motion, alpha: share });
 }
 const STRIKE_EVERY = 7; // seconds: one chance of lightning per period
 const FLASH_TIME = 0.45; // seconds a flash takes to fade
@@ -74,12 +97,19 @@ export function lightningAt(t) {
 
 /** A storm (drawWeather with 'storm'). */
 export function drawStorm(ctx, width, height, t, { motion = true } = {}) {
+  ctx.clearRect(0, 0, width, height);
   drawLook(ctx, width, height, t, LOOKS.storm, { motion });
 }
 
-/** Draw one LOOKS entry. */
-function drawLook(ctx, width, height, t, look, { motion }) {
-  ctx.clearRect(0, 0, width, height);
+/** Draw one LOOKS entry over what is there, at `alpha` of its strength (the caller clears the canvas). */
+function drawLook(ctx, width, height, t, look, { motion, alpha = 1 }) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  drawLookAt(ctx, width, height, t, look, { motion });
+  ctx.restore();
+}
+
+function drawLookAt(ctx, width, height, t, look, { motion }) {
   const time = motion ? t : 0;
 
   // A low, dark sky over the far side of the map.
@@ -210,7 +240,7 @@ function drawBolt(ctx, strike, width, height) {
     }
   }
   ctx.save();
-  ctx.globalAlpha = strike.strength;
+  ctx.globalAlpha *= strike.strength; // (times the look's own share, while the weather is changing)
   ctx.lineJoin = 'round';
   ctx.lineWidth = 6;
   ctx.strokeStyle = 'rgba(170,196,255,0.45)';
