@@ -107,8 +107,17 @@ export function gainRelic(game, id, where = {}) {
   return { type: 'relicFound', relic: id, slotted, ...where };
 }
 
-/** Relic ids not carried, in RELIC_IDS order (what a reward pick can still offer). */
-export const relicsNotCarried = (game) => RELIC_IDS.filter((id) => !carriesRelic(game, id));
+/** Has the pass out of this land been opened (its guardian beaten)? It is spent like any site (world/worldChanges.js). */
+export function isPassOpen(game) {
+  const at = game.world?.pass?.at;
+  return !!at && game.changes.poiUsesTaken(at) > 0;
+}
+
+/**
+ * Relic ids not carried, in RELIC_IDS order (what a reward pick can still offer). A guardian's own relic
+ * is among them only once its pass is open: until then it is found nowhere else.
+ */
+export const relicsNotCarried = (game) => RELIC_IDS.filter((id) => !carriesRelic(game, id) && (!RELICS[id].guardian || isPassOpen(game)));
 
 /**
  * May the relic at `index` be slotted (`slotted: true`) or unslotted

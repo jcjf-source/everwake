@@ -34,7 +34,7 @@ import { createClock, advanceClock } from './clock.js';
 import { validateAction } from './actions.js';
 import { createWorldChanges } from '../world/worldChanges.js';
 import { createJournal } from '../systems/journal.js';
-import { discoverIn, sightIn } from '../systems/pois.js';
+import { discoverIn, sightIn, knowPass } from '../systems/pois.js';
 import { createEnemies } from '../systems/enemies.js';
 import { createProgress } from '../systems/progression.js';
 import {
@@ -63,7 +63,8 @@ export function createGame(world) {
   markStanding(game);
   game.expedition = createExpedition(game, 1);
   // W05: discovered once expedition 1 exists, so a site's event is drawn for it.
-  const found = [...discoverIn(game, newly), ...sightIn(game)];
+  // The pass out of the land is known from the first day.
+  const found = [...discoverIn(game, newly), ...sightIn(game), ...knowPass(game)];
   appendLog(game, found);
   return game;
 }

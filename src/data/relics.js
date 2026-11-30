@@ -7,6 +7,9 @@
  * A relic has an `id`, a `name`, an `upside` and a `catch` (one line each,
  * as the player reads them), and `rules`: what it changes while slotted
  * (RELIC_RULES). A relic in the pack but not slotted does nothing.
+ * `guardian: true`: it is a guardian's own (data/events/pass.js): no pick
+ * offers it until its pass has been opened in this world
+ * (systems/relics.js relicsNotCarried).
  *
  * W04 adds the four relics whose upside and catch both work before the
  * Wake (W06) and anomalies (W11) exist: Hollow Coin, Weeping Stone,
@@ -33,12 +36,13 @@ export const RELIC_SLOTS = 2;
  *  - `bleedPlus: n`: Bleed you apply is n higher; `startBleed: n`: you
  *    start each fight with Bleed n;
  *  - `exposePlus: n`: blows on an Exposed enemy deal n more still;
- *    `blockLess: n`: your block cards give n less (at least 1).
+ *    `blockLess: n`: your block cards give n less (at least 1);
+ *  - `startWard: n`: you start each fight with Ward n.
  */
 export const BATTLE_RULE_DEFAULTS = Object.freeze({
   noFlee: false, thorns: 0, halfHeal: Object.freeze([]),
   energy: 0, slowStart: 0, draw: 0, drawLess: 0, twinStrike: false, keepBlock: false,
-  enemyDamage: 0, bleedPlus: 0, startBleed: 0, exposePlus: 0, blockLess: 0,
+  enemyDamage: 0, bleedPlus: 0, startBleed: 0, exposePlus: 0, blockLess: 0, startWard: 0,
 });
 
 /**
@@ -198,6 +202,17 @@ const defs = [
     catch: 'Your block cards give 1 less block.',
     rules: { exposePlus: 2, blockLess: 1 },
     catchRules: ['blockLess'],
+  },
+  {
+    // The Stair-warden's own (data/events/pass.js). Its catch shows when an expedition starts with it slotted.
+    id: 'wardensSeal',
+    name: 'Warden’s Seal',
+    about: 'A disc of green bronze from the Stair-warden’s mail. The air in front of it has an edge.',
+    upside: 'You start each fight with Ward 8.',
+    catch: 'Each expedition starts at Wake 10.',
+    rules: { startWard: 8, startWake: 10 },
+    catchRules: ['startWake'],
+    guardian: true,
   },
 ];
 

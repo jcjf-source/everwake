@@ -66,7 +66,13 @@
  *    the order you play in matters. Bleed and splash don't set it off. A
  *    counter can be the blow that defeats you, on your own turn;
  *  - **wait** with `open` (off balance): blows on it deal that much more.
- * A type with `hurtGuard`
+ * An attack shown as struck from **behind its ward** (`behind`) only comes
+ * if the enemy still holds some block when its turn comes: break the
+ * block it raised (strike through it, or Sunder it) and the blow is lost
+ * (`battleEnemyBroken`); a piercing blow goes past the block and leaves it
+ * standing. A type with `phases` changes its pattern as its health falls
+ * (`battleEnemyPhase` when it does; data/enemies.js patternOf); what it
+ * already shows is still carried out. A type with `hurtGuard`
  * guards instead, below half health, on a seeded 1-in-3 roll. An intent
  * is carried out as shown. Each enemy brings its own `attack`,
  * `maxHealth` and `charge` (the Wake's bands and distance tiers raise
@@ -110,7 +116,7 @@
  * `restoreBattle` are versioned; restore never throws or half-applies.
  */
 import { createRng, hashInts } from '../core/rng.js';
-import { ENEMY_TYPES, stepProblem } from '../data/enemies.js';
+import { ENEMY_TYPES, patternOf, phaseOf, stepProblem } from '../data/enemies.js';
 import { AFFIXES, affixesProblem, rankedHealth } from '../data/elites.js';
 import { ITEMS, itemDef, SLOTS } from '../data/items.js';
 import { BATTLE_CARDS, BASIC_STRIKE, battleCardDef, cardAs, canHone, isChargedCard, needsTarget } from '../data/battleCards.js';
@@ -401,7 +407,8 @@ function buildBattle(state) {
   function intentOf(e) {
     const def = ENEMY_TYPES[e.type];
     if (e.lulled > 0) return { ...ASLEEP };
-    const step = def.pattern[e.turns % def.pattern.length];
+    const pattern = patternOf(def, e.health, e.maxHealth);
+    const step = pattern[e.turns % pattern.length];
     if (def.hurtGuard && e.health * 2 < e.maxHealth && hashInts(seed, turn, e.id, 9) % 3 === 0) return { kind: 'guard', block: def.hurtGuard };
     return { ...step };
   }
@@ -412,7 +419,7 @@ function buildBattle(state) {
 
   /** The attack one of `e`'s blows comes with under intent `it`. */
   const attackOf = (e, it) => {
-    const full = Math.max(0, e.attack + e.rage + (it.charge ? chargeBonusOf(e) : 0) + rules.enemyDamage - (e.staggered > 0 ? STAGGER_PENALTY : 0) - (it.less ?? 0));
+    const full = Math.max(0, e.attack + e.rage + (it.more ?? 0) + (it.charge ? chargeBonusOf(e) : 0) + rules.enemyDamage - (e.staggered > 0 ? STAGGER_PENALTY : 0) - (it.less ?? 0));
     // A vengeful elite's answer (`share`, data/elites.js) comes with a share of that.
     return it.share ? Math.ceil(full * it.share) : full;
   };
@@ -461,8 +468,13 @@ function buildBattle(state) {
 
   /** `e` takes `damage`: the `first` event, then `battleEnemyDown` (with its loot) if it falls. */
   function wound(e, damage, first) {
+    const def = ENEMY_TYPES[e.type];
+    const phase = phaseOf(def, e.health, e.maxHealth);
     e.health = Math.max(0, e.health - damage);
     const events = [{ ...first, health: e.health, maxHealth: e.maxHealth }];
+    // Its health has fallen into a new phase: from its next intent on it follows that pattern.
+    const now = phaseOf(def, e.health, e.maxHealth);
+    if (e.health > 0 && now > phase) events.push({ type: 'battleEnemyPhase', id: e.id, enemy: e.type, phase: now });
     if (e.health === 0) {
       const l = rollLoot(seedNumber, e);
       for (const [id, n] of Object.entries(l)) loot[id] = (loot[id] ?? 0) + n;
@@ -549,7 +561,7 @@ function buildBattle(state) {
     }
     if (c.burn) add('burn', c.burn);
     if (c.lull) {
-      if (wakeful || ENEMY_TYPES[e.type].hunter) events.push({ type: 'battleResisted', card, id: e.id, enemy: e.type, status: 'lulled' });
+      if (wakeful || ENEMY_TYPES[e.type].hunter || ENEMY_TYPES[e.type].guardian) events.push({ type: 'battleResisted', card, id: e.id, enemy: e.type, status: 'lulled' });
       else {
         // Asleep from now: whatever it showed is off, a counter with it.
         e.lulled = Math.max(e.lulled, c.lull);
@@ -592,8 +604,8 @@ function buildBattle(state) {
     return events;
   }
 
-  /** Carry out `e`'s shown intent. */
-  function carryOut(e) {
+  /** Carry out `e`'s shown intent. `stood`: it still held some block as the enemies' turn began. */
+  function carryOut(e, stood = true) {
     // Asleep: nothing happens, and its pattern waits for it.
     if (e.lulled > 0) {
       e.lulled -= 1;
@@ -603,7 +615,8 @@ function buildBattle(state) {
     e.turns = Math.min(MAX_TURNS, e.turns + 1);
     const head = { id: e.id, enemy: e.type, ...(it.name ? { name: it.name } : {}) };
     switch (it.kind) {
-      case 'attack': return enemyAttack(e, it);
+      // A blow from behind its ward: with the ward broken, it never comes.
+      case 'attack': return it.behind && !stood ? [{ type: 'battleEnemyBroken', ...head }] : enemyAttack(e, it);
       case 'wait': return [{ type: 'battleEnemyWait', ...head }];
       // A counter was in force during your turn; at the enemies' turn the stance simply ends.
       case 'counter': return [{ type: 'battleEnemyWait', ...head }];
@@ -624,6 +637,7 @@ function buildBattle(state) {
   /** The enemies' turn: block down, then each bleeds, acts, and shakes off a turn of stagger. */
   function enemyPhase() {
     const events = [];
+    const stood = new Map(living().map((e) => [e.id, e.block > 0]));
     for (const e of living()) e.block = 0;
     for (const e of living()) {
       if (e.bleed > 0) {
@@ -637,7 +651,7 @@ function buildBattle(state) {
         if (e.health <= 0) continue;
       }
       const asleep = e.lulled > 0;
-      events.push(...carryOut(e));
+      events.push(...carryOut(e, stood.get(e.id)));
       if (e.affixes.length && !asleep && e.health > 0 && player.health > 0) events.push(...affixTurn(e));
       if (e.staggered > 0) e.staggered -= 1;
       if (player.health <= 0) break;
@@ -942,7 +956,7 @@ function buildBattle(state) {
     previewTurn() {
       let block = player.block + player.ward; let dodge = player.dodge; let raw = 0; let taken = 0;
       for (const e of living()) {
-        if (e.intent?.kind !== 'attack') continue;
+        if (e.intent?.kind !== 'attack' || (e.intent.behind && e.block <= 0)) continue;
         const each = damageOf(attackOf(e, e.intent), player.defense);
         const hits = e.intent.hits ?? 1;
         raw += each * hits;
@@ -966,14 +980,17 @@ function buildBattle(state) {
     },
     /**
      * What enemy `id`'s shown attack would deal if you had no block or
-     * dodge: `{ total, each, hits }`, or null (it shows no attack).
+     * dodge: `{ total, each, hits }`, or null (it shows no attack). A blow
+     * from behind its ward also says `behind`, the block it still holds:
+     * at 0 the ward is broken and nothing comes (`total` 0).
      */
     previewIntent(id) {
       const e = enemyById(id);
       if (e?.intent?.kind !== 'attack') return null;
-      const each = damageOf(attackOf(e, e.intent), player.defense);
       const hits = e.intent.hits ?? 1;
-      return { total: each * hits, each, hits };
+      if (e.intent.behind && e.block <= 0) return { total: 0, each: 0, hits, behind: 0 };
+      const each = damageOf(attackOf(e, e.intent), player.defense);
+      return { total: each * hits, each, hits, ...(e.intent.behind ? { behind: e.block } : {}) };
     },
 
     check,
@@ -1073,6 +1090,7 @@ function buildBattle(state) {
     /** The first turn (createBattle only). */
     _start() {
       player.bleed = cap(rules.startBleed);
+      player.ward = cap(rules.startWard);
       player.energy = energyFor(1);
       showIntents();
       shuffle(draw);

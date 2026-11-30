@@ -30,6 +30,7 @@ export const POI_COLOURS = Object.freeze({
   cave: 'rgb(132,124,116)',
   waystone: 'rgb(150,170,214)', // W09
   anomaly: 'rgb(206,196,240)', // W11
+  pass: 'rgb(236,208,140)',
 });
 
 /** Glyph centre for a POI hex. */
@@ -214,7 +215,7 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
     const r = s * 0.21 * 0.42;
     ctx.beginPath();
     for (const p of pois) {
-      if (!(p.left > 0) || p.poi.type === 'waystone') continue;
+      if (!(p.left > 0) || p.poi.type === 'waystone' || p.poi.type === 'pass') continue;
       const c = top(p.at);
       glint(ctx, c.x, c.y, r);
     }
@@ -269,14 +270,40 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
       case 'cave': cave(ctx, c, u); break;
       case 'waystone': waystone(ctx, c, u, !!p.attuned); break;
       case 'anomaly': anomaly(ctx, c, u, live); break;
+      case 'pass': pass(ctx, c, u, live); break;
     }
     ctx.globalAlpha = base;
-    if (live && withGlint && p.poi.type !== 'waystone') {
+    if (live && withGlint && p.poi.type !== 'waystone' && p.poi.type !== 'pass') {
       ctx.beginPath();
       glint(ctx, c.x + u * 1.0, c.y - u * 0.95, u * 0.42);
       ctx.fillStyle = 'rgb(240,212,140)';
       ctx.fill();
     }
+  }
+}
+
+/** The pass: a stair climbing between two posts; `held`, a bar of its warden's light across the top. */
+function pass(ctx, c, u, held) {
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const w = u * (1.0 - i * 0.16);
+    ctx.rect(c.x - w, c.y + u * (0.72 - i * 0.42), w * 2, u * 0.42);
+  }
+  ctx.fillStyle = POI_COLOURS.cave;
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.rect(c.x - u * 0.62, c.y - u * 1.5, u * 0.22, u * 0.96);
+  ctx.rect(c.x + u * 0.4, c.y - u * 1.5, u * 0.22, u * 0.96);
+  ctx.fillStyle = POI_COLOURS.ruins;
+  ctx.fill();
+  ctx.stroke();
+  if (held) {
+    ctx.beginPath();
+    ctx.rect(c.x - u * 0.62, c.y - u * 1.2, u * 1.24, u * 0.2);
+    ctx.fillStyle = POI_COLOURS.shrine;
+    ctx.fill();
+    ctx.stroke();
   }
 }
 

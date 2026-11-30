@@ -200,6 +200,66 @@ function husk() {
   ];
 }
 
+/**
+ * The Stair-warden: a warden husk grown great. Built like the husk (the same
+ * hooded mail and tall shield) with a crest, a ring of old bronze at the
+ * neck and a long hammer held head-down, and drawn half as large again.
+ */
+function stairWarden() {
+  const stone = C(108, 124, 116);
+  const dark = C(60, 70, 68);
+  const bronze = C(92, 138, 112);
+  const shine = C(160, 214, 206);
+  const iron = C(74, 78, 82);
+  return [
+    part(cone(0.19, 0.6, 0, 0.3, 0, { seg: 8 }), stone),
+    part(cyl(0.192, 0.2, 0.04, 0, 0.02, 0, { seg: 8 }), bronze),
+    part(ico(0.16, 0.08, 0.15, 0, 0.56, 0), stone),
+    part(cyl(0.085, 0.1, 0.035, 0, 0.62, 0, { seg: 8 }), bronze),
+    part(box(0.11, 0.13, 0.11, 0, 0.7, 0), dark),
+    part(box(0.012, 0.018, 0.08, 0.057, 0.71, 0), shine, 1),
+    part(box(0.03, 0.09, 0.02, -0.01, 0.8, 0), bronze),
+    part(box(0.045, 0.5, 0.32, 0.19, 0.34, -0.03), C(84, 96, 92)),
+    part(box(0.05, 0.52, 0.035, 0.19, 0.34, 0.13), dark),
+    part(box(0.05, 0.52, 0.035, 0.19, 0.34, -0.19), dark),
+    part(box(0.012, 0.2, 0.06, 0.215, 0.38, -0.03), shine, 0.8),
+    part(box(0.012, 0.05, 0.16, 0.215, 0.4, -0.03), shine, 0.8),
+    part(cyl(0.035, 0.035, 0.22, 0.08, 0.44, 0.13, { seg: 5, rz: -0.9 }), stone),
+    // The hammer, head-down beside it.
+    part(cyl(0.016, 0.016, 0.62, 0.06, 0.33, 0.24, { seg: 5 }), C(86, 66, 46)),
+    part(box(0.2, 0.1, 0.1, 0.06, 0.06, 0.24), iron),
+    part(box(0.205, 0.03, 0.105, 0.06, 0.06, 0.24), bronze),
+  ];
+}
+
+/**
+ * The pass: a stair cut into the cliff between two cut posts. `held`: its
+ * warden's ward hangs between the posts, lit. The warden itself is its own
+ * figure (figurePlace.js), standing on the stair while it holds it.
+ */
+function pass(held) {
+  const rock = C(120, 114, 106);
+  const worn = C(150, 144, 130);
+  const dark = C(72, 70, 68);
+  const out = [];
+  // Five steps climbing away from the near edge.
+  for (let i = 0; i < 5; i++) {
+    out.push(part(box(0.46 - i * 0.03, 0.07 * (i + 1), 0.13, 0, 0.035 * (i + 1), 0.24 - i * 0.13), i % 2 ? rock : worn));
+  }
+  // The cliff the stair is cut from, on either side and behind.
+  out.push(part(ico(0.17, 0.34, 0.28, -0.32, 0.2, -0.08, 1), dark));
+  out.push(part(ico(0.17, 0.4, 0.28, 0.32, 0.22, -0.1, 1), dark));
+  out.push(part(ico(0.4, 0.3, 0.12, 0, 0.3, -0.4, 1), dark));
+  // The posts at the head of the stair.
+  for (const x of [-0.2, 0.2]) {
+    out.push(part(box(0.07, 0.42, 0.07, x, 0.56, -0.3), worn));
+    out.push(part(cone(0.06, 0.07, x, 0.8, -0.3, { seg: 4, spin: PI / 4 }), worn));
+    out.push(part(box(0.074, 0.03, 0.074, x, 0.62, -0.3), C(160, 214, 206), held ? 1 : 0));
+  }
+  if (held) out.push(part(box(0.33, 0.012, 0.012, 0, 0.62, -0.3), C(160, 214, 206), 1));
+  return out;
+}
+
 function ruins() {
   const stone = C(200, 190, 164);
   const worn = C(150, 142, 122);
@@ -337,6 +397,9 @@ const BUILDERS = Object.freeze({
   bear,
   wisp,
   husk,
+  stairWarden,
+  pass: () => pass(true),
+  passOpen: () => pass(false),
   ruins,
   camp,
   chest: () => chest(false),
@@ -355,7 +418,8 @@ const SITE = 1.25;
 /** How large each model is drawn (the Hound is a wolf at a larger size; the chest is small for its glints). */
 export const MODEL_SCALE = Object.freeze({
   player: CREATURE, wolf: CREATURE, hound: CREATURE * 1.35, boar: CREATURE, skeleton: CREATURE, adder: CREATURE,
-  crows: CREATURE, bear: CREATURE, wisp: CREATURE, husk: CREATURE,
+  crows: CREATURE, bear: CREATURE, wisp: CREATURE, husk: CREATURE, stairWarden: CREATURE * 1.3,
+  pass: SITE * 1.2, passOpen: SITE * 1.2,
   ruins: SITE, camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: SITE, anomaly: SITE,
   sanctuary: 1,
 });
@@ -375,6 +439,7 @@ export const MODEL_IDLE = Object.freeze({
   bear: { breath: 0.03, hover: 0 },
   wisp: { breath: 0.03, hover: 0.05 },
   husk: { breath: 0.01, hover: 0 },
+  stairWarden: { breath: 0.008, hover: 0 },
 });
 
 /** Builds the geometry of model `key` (one of MODEL_KEYS). */

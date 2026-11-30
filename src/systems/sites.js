@@ -57,6 +57,8 @@
  *    battle is won, the outcome's remaining effects apply (`continueScene`).
  *    Fled or lost, the scene ends with them unclaimed;
  *  - `chain`: the scene goes on to a follow-up event at the same site.
+ *  - `pass`: the pass is opened for good: its site is spent, and a
+ *    `passOpened { at, poi, name, guardian }` event says so.
  *  - `study` (W11): an anomaly kind is studied (systems/anomalies.js);
  *  - `lore` (W12): a lore fragment is recorded; `lead` (W12): a lead's
  *    site is placed and its circle marked (systems/leads.js).
@@ -86,6 +88,12 @@
  * the battle effect) and then goes on. After any other battle a scene of
  * its own holds it: `{ at, spoils: true, key, id: null, step: 0, stage:
  * 'pick', after: null, pick }`, which ends when the pick is taken.
+ *
+ * **The pass** (data/pois.js `pass`; systems/pois.js) is the one site a
+ * scene does not spend: `openPassScene` opens its scene as often as the
+ * player likes, and only the `pass` effect, after its guardian's battle is
+ * won, spends it. A guardian's battle with no room for it ends the scene
+ * with nothing given.
  *
  * W12: a lead's site (systems/leads.js searchLead) opens a scene with
  * `lead: id` instead: `at` is the lead's site, which is not a place on the
@@ -122,9 +130,10 @@ import { bandItems } from './bands.js';
 import { raiseWake } from './wake.js';
 import { startBattle } from './battleFlow.js';
 import { defeat } from './combat.js';
+import { ENEMY_TYPES } from '../data/enemies.js';
 
 /** The effects this task applies in the game. */
-export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'card', 'blueprint', 'teach', 'glyph', 'inscription', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lead', 'lore']);
+export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'card', 'blueprint', 'teach', 'glyph', 'inscription', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lead', 'lore', 'pass']);
 
 const SALT = 0x5c3e7e01;
 const TRAVEL_SALT = 0x7a3e11c5;
@@ -197,6 +206,17 @@ export function openScene(game, poi, id) {
   if (rooms > 1) game.scene.delve = { depth: 1, max: rooms, seen: [id] };
   // Every site opened makes its kind a little more familiar (ui/poiText.js: hints from afar).
   if (game.progress) game.progress.familiar = { ...(game.progress.familiar ?? {}), [poi.type]: (game.progress.familiar?.[poi.type] ?? 0) + 1 };
+}
+
+/**
+ * Open the scene of the pass `poi` while it is held (systems/pois.js
+ * interactWith): its type's `event`. Nothing is spent. Returns the event id.
+ */
+export function openPassScene(game, poi) {
+  const id = POI_TYPES[poi.type].event;
+  if (!game.changes.siteEvent(poi)) game.changes.recordSiteEvent(poi, id, game.expedition?.number ?? 1);
+  game.scene = { at: copy(poi), id, step: 0, stage: 'choose', after: null, pick: null };
+  return id;
 }
 
 /** How many rooms the site `poi` has (1: no going deeper). */
@@ -632,11 +652,27 @@ function applyEffects(game, effects, from, ref, head) {
           if (h) foes.push(addTransient(game, type, h, 'hunting'));
         });
         head.applied.push({ kind, enemies: foes.map((e) => e.type) });
+        // No room for a guardian: nothing of what beating it gives is given.
+        if (foes.length < v.enemies.length && v.enemies.some((type) => ENEMY_TYPES[type].guardian)) {
+          for (const e of foes) game.enemies.remove(e);
+          head.applied[head.applied.length - 1].enemies = [];
+          game.scene = null;
+          return events;
+        }
         if (!foes.length) break;
         s.stage = 'battle';
         s.after = { option: ref.option, outcome: ref.outcome, from: i + 1 };
         events.push(...startBattle(game, foes));
         return events;
+      }
+      case 'pass': {
+        // The pass is opened for good: its site is spent now, not when its scene was opened.
+        const poi = game.world.poiAt(s.at);
+        const left = poi.uses - game.changes.poiUsesTaken(poi);
+        if (left > 0) game.changes.recordPoiUse(poi, left);
+        head.applied.push({ kind });
+        events.push({ type: 'passOpened', at: copy(s.at), poi: poi.type, name: poi.name, guardian: POI_TYPES[poi.type].guardian });
+        break;
       }
       case 'chain':
         chain = v;
@@ -735,7 +771,8 @@ export function sceneProblem(scene, game) {
     const poi = game.world.poiAt(at);
     if (!poi || !game.changes.siteEvent(at)) return 'the scene is not at a site with an event';
     if (!event || !event.sites.includes(poi.type)) return 'the scene names an event that cannot be there';
-    if (game.changes.poiUsesTaken(at) !== poi.uses) return 'the scene is at a site not yet used';
+    // (A pass is spent only when its guardian falls, part-way through its scene.)
+    if (POI_TYPES[poi.type].effect !== 'pass' && game.changes.poiUsesTaken(at) !== poi.uses) return 'the scene is at a site not yet used';
     if (hexDistance(at, game.player.position) > 1) return 'the scene is out of reach';
   }
   if (!isNat(step)) return 'the scene step must be a whole number';

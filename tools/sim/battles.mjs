@@ -61,6 +61,12 @@ const BUILT = Object.freeze({
   },
 });
 
+/** Everything permanent and nothing built this run: every level of Survivor, good gear, and only the gear's cards. */
+const UPGRADED = Object.freeze({
+  name: 'upgraded', health: 40, attack: 5, defense: 2, pack: { rations: 2, healingPotion: 3, herbs: 2 },
+  cards: { slash: 4, lunge: 1, cleave: 1, brace: 4, holdFast: 1, sidestep: 1 },
+});
+
 const MATCHUPS = [
   [STARTER, 'inner', ['wolf']],
   [STARTER, 'inner', ['boar']],
@@ -95,6 +101,14 @@ const MATCHUPS = [
   [BUILT, 'deep', ['bear!enraged!vengeful']],
   [BUILT, 'deep', ['bear!warded!wakeful']],
   [BUILT, 'deep', ['wolf!enraged!rallying', 'wolf:half', 'wolf:half']],
+  // The Stair-warden (data/enemies.js): a guardian keeps its own numbers, and gains attack with the Wake's band.
+  // Neither a new wanderer nor upgrades alone should beat it; a built deck should, and less surely the later it comes.
+  [STARTER, 'deep', ['stairWarden']],
+  [UPGRADED, 'deep', ['stairWarden']],
+  [GEARED, 'deep', ['stairWarden']],
+  [BUILT, 'deep', ['stairWarden']],
+  [BUILT, 'deep', ['stairWarden:band2']],
+  [BUILT, 'deep', ['stairWarden:band4']],
 ];
 
 function main() {

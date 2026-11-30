@@ -27,6 +27,9 @@ const REMEMBERED_VEIL = 0.58;
 
 /** Where a site's model stands in its hex: towards the back left, clear of a player in the middle. */
 export const SITE_OFFSET = Object.freeze({ x: -0.34, z: -0.26 });
+/** Where a pass's guardian stands on its stair's model: this high up it, and this far back from its middle (hex sizes). */
+export const PASS_STAND = Object.freeze({ y: 0.3, back: 0.1 });
+const NEIGHBOURS = Object.freeze([[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]);
 /** Trees and rocks keep this far from a site's model (hex sizes). */
 export const SITE_CLEARING = 0.45;
 
@@ -35,7 +38,7 @@ export const SITE_CLEARING = 0.45;
  * tests/figures.test.js), so its health bar can sit just above it.
  */
 export const ENEMY_MODEL_TOP = Object.freeze({
-  wolf: 0.69, hound: 0.93, boar: 0.63, skeleton: 1.1, adder: 0.51, crows: 0.98, bear: 0.81, wisp: 1.02, husk: 1.12,
+  wolf: 0.69, hound: 0.93, boar: 0.63, skeleton: 1.1, adder: 0.51, crows: 0.98, bear: 0.81, wisp: 1.02, husk: 1.12, stairWarden: 1.76,
 });
 
 /** The scene position of a hex's centre (hex sizes). */
@@ -65,6 +68,8 @@ export function siteModel(p) {
   switch (p.poi.type) {
     case 'chest': return { key: live ? 'chest' : 'chestOpen', lit: 0, dim: !live };
     case 'waystone': return { key: 'waystone', lit: p.attuned ? 1 : 0, dim: false };
+    // The pass: its ward is lit while its guardian holds it; open, the stair is as bright as ever.
+    case 'pass': return { key: live ? 'pass' : 'passOpen', lit: live ? 1 : 0, dim: false, centred: true, guardian: live ? p.def?.guardian ?? null : null, face: p.foot ?? null };
     case 'camp':
     case 'shrine':
     case 'anomaly':
@@ -73,10 +78,13 @@ export function siteModel(p) {
   }
 }
 
-/** The scene point of a site's model in hex `h` (its foot), `lift` hex sizes above the ground. */
-export function siteWorld(view, h, lift = 0) {
+/**
+ * The scene point of a site's model in hex `h` (its foot), `lift` hex sizes above the ground. `centred`:
+ * the model fills its hex (the pass, which nobody stands in) instead of keeping to the back left.
+ */
+export function siteWorld(view, h, lift = 0, centred = false) {
   const c = hexWorld(h);
-  return { x: c.x + SITE_OFFSET.x, y: view.heightAt(h) / BASE_HEX_SIZE + lift, z: c.z + SITE_OFFSET.z };
+  return { x: c.x + (centred ? 0 : SITE_OFFSET.x), y: view.heightAt(h) / BASE_HEX_SIZE + lift, z: c.z + (centred ? 0 : SITE_OFFSET.z) };
 }
 
 /** Where a site's model in hex `h` shows on screen, `lift` hex sizes above its foot (for its marks). */
@@ -124,9 +132,25 @@ export function mapFigures(frame) {
     const p = at.sites && frame.poiAt ? frame.poiAt(h) : null;
     if (!p) continue;
     const m = siteModel(p);
-    const w = siteWorld(view, h);
-    figures.push({ key: m.key, x: w.x, y: w.y, z: w.z, turn: 0, veil, lit: m.lit, bright: m.dim ? 0.62 : 1, ghost: false });
-    clearings.push({ at: h, x: w.x, z: w.z, radius: SITE_CLEARING });
+    const w = siteWorld(view, h, 0, !!m.centred);
+    // A model that faces somewhere (the pass, down its stair) is turned so its front (+z) points there.
+    const to = m.face ? hexWorld(m.face) : null;
+    const dx = to ? to.x - w.x : 0;
+    const dz = to ? to.z - w.z : 1;
+    figures.push({ key: m.key, x: w.x, y: w.y, z: w.z, turn: to ? Math.atan2(dx, dz) : 0, veil, lit: m.lit, bright: m.dim ? 0.62 : 1, ghost: false });
+    clearings.push({ at: h, x: w.x, z: w.z, radius: m.centred ? 1 : SITE_CLEARING });
+    if (m.centred) {
+      // Nothing of the hexes round it leans in over it either (a range's peaks stand on the edges between its hexes).
+      for (const [dq, dr] of NEIGHBOURS) clearings.push({ at: { q: h.q + dq, r: h.r + dr }, x: w.x, z: w.z, radius: 1 });
+    }
+    // A pass that is held: its guardian stands part-way up the stair, facing down it.
+    if (m.guardian && at.enemies) {
+      const far = Math.hypot(dx, dz) || 1;
+      figures.push({
+        key: m.guardian, x: w.x - (dx / far) * PASS_STAND.back, y: w.y + PASS_STAND.y, z: w.z - (dz / far) * PASS_STAND.back,
+        turn: facingTurn(dx, dz), veil, lit: 1, bright: 1, ghost: true,
+      });
+    }
   }
 
   const player = frame.player;

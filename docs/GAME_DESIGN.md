@@ -39,6 +39,7 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 - Travel stops when something happens: an enemy notices you, a site is sighted, a travel event, the Wake crossing into a new band. The rest of the route stays planned.
 - Hex-aware A* pathfinding over mapped ground only, so routes never leak what is hidden.
 - Camera follows the player and supports pan and zoom; tile selection stays accurate at every zoom.
+- **The goal:** at the middle of the world's north-east edge a stair is cut through the rim, and a guardian, the Stair-warden, holds it. It is on the map from the first day. Beating it opens the pass for good, and is as far as the game goes for now (`docs/THE_CENTRE.md` §4 is the design it starts).
 - Fog has three states: unknown, remembered, currently visible. Ground you have walked is remembered as walked, and it is cheaper to cross again.
 
 ## Turn-based rules and the Wake

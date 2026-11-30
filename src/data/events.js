@@ -43,6 +43,8 @@
  *  - `study: kind`: the anomaly kind is studied (W11, systems/anomalies.js);
  *  - `reveal: radius`: maps the land around the site;
  *  - `spawn: enemyId`: an enemy appears on the map near the site;
+ *  - `pass: true`: the pass here is opened for good (`pass` sites only,
+ *    after its guardian's battle: data/events/pass.js);
  *  - `chain: eventId`: the scene goes on to a follow-up event at the same
  *    site. At most one per outcome, and the last effect (W04). Chains never loop.
  *
@@ -71,6 +73,7 @@ import { LORE_EVENTS } from './events/lore.js';
 import { LEAD_EVENTS } from './events/lead.js';
 import { SCRIPT_EVENTS } from './events/script.js';
 import { DOOR_CHOICES } from './glyphs.js';
+import { PASS_EVENTS } from './events/pass.js';
 
 /**
  * Where an event can happen: every POI type, `travel` (travel events, §5.6)
@@ -87,7 +90,7 @@ export const REQUIREMENT_KINDS = Object.freeze(['tool', 'items', 'relic', 'knowl
 /** What an outcome can do. */
 export const EFFECT_KINDS = Object.freeze([
   'reward', 'items', 'heal', 'damage', 'wake', 'battle', 'card', 'blueprint', 'teach', 'glyph', 'inscription',
-  'relic', 'lead', 'lore', 'study', 'reveal', 'spawn', 'chain',
+  'relic', 'lead', 'lore', 'study', 'reveal', 'spawn', 'pass', 'chain',
 ]);
 
 /**
@@ -164,7 +167,7 @@ function effectProblems(effect, label, chains) {
       return v === true ? [] : [`${label}: blueprint must be true`];
     case 'teach':
       return v === true ? [] : [`${label}: teach must be true`];
-    case 'glyph': case 'inscription':
+    case 'glyph': case 'inscription': case 'pass':
       return v === true ? [] : [`${label}: ${kind} must be true`];
     case 'spawn':
       return Object.hasOwn(ENEMY_TYPES, v) ? [] : [`${label}: spawn has unknown enemy ${v}`];
@@ -253,6 +256,16 @@ function eventProblems(d, chains) {
   if (d.anomaly === undefined && Array.isArray(d.sites) && d.sites.includes('anomaly')) problems.push(`${id}: an anomaly event must name its kind`);
   // W07: which travel events a world has met is not recorded, so none can be unique yet.
   if (d.unique === true && Array.isArray(d.sites) && d.sites.includes('travel')) problems.push(`${id}: a travel event cannot be unique yet`);
+  // A pass is opened at a pass, and only after a fight for it.
+  if (Array.isArray(d.options)) {
+    for (const o of d.options) for (const out of (isPlainObject(o) && Array.isArray(o.outcomes) ? o.outcomes : [])) {
+      const fx = isPlainObject(out) && Array.isArray(out.effects) ? out.effects : [];
+      const at = fx.findIndex((e) => isPlainObject(e) && Object.hasOwn(e, 'pass'));
+      if (at < 0) continue;
+      if (!Array.isArray(d.sites) || d.sites.length !== 1 || d.sites[0] !== 'pass') problems.push(`${id}: only a pass event opens a pass`);
+      if (!fx.slice(0, at).some((e) => isPlainObject(e) && Object.hasOwn(e, 'battle'))) problems.push(`${id}: a pass opens after a battle`);
+    }
+  }
   // W12: a lead's site is only ever its own place.
   if (Array.isArray(d.sites) && d.sites.includes('lead') && d.sites.length !== 1) problems.push(`${id}: a lead event is at a lead site only`);
   if (d.weight !== undefined && !intAtLeast(d.weight, 1)) problems.push(`${id}: weight must be an integer >= 1`);
@@ -352,5 +365,5 @@ export function createEventSet(defs) {
  * lore events and lead sites (W12). Every task adds to this one set.
  */
 export const EVENTS = createEventSet([
-  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...ANOMALY_EVENTS, ...LORE_EVENTS, ...LEAD_EVENTS, ...TRAVEL_EVENTS, ...SCRIPT_EVENTS,
+  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...ANOMALY_EVENTS, ...LORE_EVENTS, ...LEAD_EVENTS, ...TRAVEL_EVENTS, ...SCRIPT_EVENTS, ...PASS_EVENTS,
 ]);

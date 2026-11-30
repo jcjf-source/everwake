@@ -18,7 +18,7 @@ const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 /** Short word for a type, used on buttons: "ruins", "camp", "chest", "shrine", "cave". */
-export const TYPE_WORDS = Object.freeze({ ruins: 'ruins', camp: 'camp', chest: 'chest', shrine: 'shrine', cave: 'cave', waystone: 'waystone', anomaly: 'anomaly' });
+export const TYPE_WORDS = Object.freeze({ ruins: 'ruins', camp: 'camp', chest: 'chest', shrine: 'shrine', cave: 'cave', waystone: 'waystone', anomaly: 'anomaly', pass: 'stair' });
 
 /** Nouns for counting uses left, by verb. */
 const USE_NOUNS = { Search: ['search', 'searches'], Open: ['opening', 'openings'], Read: ['reading', 'readings'] };
@@ -35,6 +35,8 @@ export function poiName(type, name) {
 function stateText(s) {
   // W09: a waystone is never spent; what matters is whether it is attuned.
   if (s.def.effect === 'waystone') return s.attuned ? 'attuned' : 'not yet attuned';
+  // The pass: held by its guardian, or open.
+  if (s.def.effect === 'pass') return s.left > 0 ? 'held' : 'open';
   if (s.left <= 0) return s.def.done;
   if (s.poi.uses === 1) return `not yet ${s.def.done}`;
   const [one, many] = USE_NOUNS[s.def.verb] ?? ['use', 'uses'];
@@ -52,7 +54,11 @@ export const TYPE_HINTS = Object.freeze({
   cave: 'A dark mouth in the rock.',
   waystone: 'A tall stone against the sky.', // W09
   anomaly: 'A shimmer in the air.', // W11
+  pass: 'A stair cut into the cliff.',
 });
+
+/** The pass, once its guardian has fallen. */
+export const OPEN_STAIR = 'An empty stair, climbing into cloud.';
 
 /** A visited camp's hearth has gone cold. */
 export const COLD_HEARTH = 'A cold hearth.';
@@ -67,7 +73,7 @@ export const COLD_HEARTH = 'A cold hearth.';
  * event's own hint is withheld.
  */
 export function siteHint(type, { event = null, used = false, familiar = true } = {}) {
-  if (used) return type === 'camp' ? COLD_HEARTH : null;
+  if (used) return type === 'camp' ? COLD_HEARTH : type === 'pass' ? OPEN_STAIR : null;
   // A kind of site not yet familiar shows only what any of its kind looks like from afar.
   const hint = familiar && event && Object.hasOwn(EVENTS.byId, event) ? EVENTS.byId[event].hint : null;
   return hint ?? TYPE_HINTS[type] ?? null;
@@ -111,7 +117,9 @@ export const describeFound = (found) => describeBundle(found);
  */
 export function describeDiscovered(e) {
   const hint = siteHint(e.poi, { event: e.event ?? null, familiar: e.familiar !== false });
-  return [`${e.sighted ? 'Sighted' : 'Discovered'} ${poiName(e.poi, e.name)}`, bearing(e.from, e.at), hint].filter(Boolean).join(' · ');
+  // The pass is known from the first day (systems/pois.js knowPass).
+  const how = e.known ? 'The old road ends at' : e.sighted ? 'Sighted' : 'Discovered';
+  return [`${how} ${poiName(e.poi, e.name)}`, bearing(e.from, e.at), hint].filter(Boolean).join(' · ');
 }
 
 /**
@@ -130,6 +138,8 @@ export function describeInteracted(e) {
   const name = poiName(e.poi, e.name);
   // W09: activating a waystone; the hold is told by the events that follow.
   if (e.hold) return '';
+  // The pass: its scene is opened, and nothing is spent.
+  if (e.held) return `${name}: ${EVENTS.byId[e.event]?.title ?? 'the way is held'}`;
   // W03: a site with an event opens its scene; what it gives is told by the scene (W08: shrines too).
   if (e.event) return `${verbed} ${name}: ${EVENTS.byId[e.event]?.title ?? 'something happened here'}`;
   if (def.effect === 'reveal') {
@@ -145,6 +155,9 @@ export function describeInteracted(e) {
   if (e.card || e.blueprint) return `${verbed} ${name}${rest}`;
   return `${verbed} ${name}: found nothing${rest}`;
 }
+
+/** Readout for a `passOpened` event: the guardian has fallen, and the way out of the land is open for good. */
+export const describePassOpened = (e) => `${poiName(e.poi, e.name)} is open: its warden has fallen, and the way out of this land is clear`;
 
 /** Why an interaction was refused (no turn passes). */
 export function describeInteractRefused(reason, label) {
@@ -176,7 +189,8 @@ export function journalText(e) {
   if (e.type === 'anomalyStudied') return anomalyJournalText(e); // W11
   const lead = leadJournalText(e); // W12
   if (lead !== null) return lead;
-  if (e.type === 'discovered') return `${e.sighted ? 'Sighted' : 'Discovered'} ${poiName(e.poi, e.name)} at ${coordText(e.at)}`;
+  if (e.type === 'passOpened') return `Opened ${poiName(e.poi, e.name)} at ${coordText(e.at)}: its warden has fallen`;
+  if (e.type === 'discovered') return `${e.known ? 'Known from the first day:' : e.sighted ? 'Sighted' : 'Discovered'} ${poiName(e.poi, e.name)} at ${coordText(e.at)}`;
   if (e.type === 'blueprintLearned') return `Learned to make ${cardPlural(e.blueprint)} at ${poiName(e.poi, e.name)}, ${coordText(e.at)}`;
   return describeInteracted(e);
 }

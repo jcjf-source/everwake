@@ -11,7 +11,10 @@
  *  - `effect`: 'finds' (each use yields one roll of `finds`, weighted),
  *    'reveal' (the shrine: maps the land within `revealRadius` of it) or
  *    'waystone' (W09: activating starts a hold; never spent) or 'anomaly'
- *    (W11: always an event, drawn for the field's kind).
+ *    (W11: always an event, drawn for the field's kind) or 'pass' (the way
+ *    out of the land, held by a guardian: its scene is `event`, opened as
+ *    often as the player likes, and it is spent only when the guardian
+ *    falls: systems/pois.js).
  * Since W08 every type holds site events (data/events/), and a site opens
  * its event instead; `effect` and its tables are what a site used before it
  * had events (a save from before W03) still does.
@@ -90,6 +93,13 @@ const defs = [
     id: 'anomaly', name: 'Anomaly', verb: 'Approach', done: 'emptied', uses: [1, 1], effect: 'anomaly',
     names: ['Shimmering ground', 'Strange ground', 'Bright hollow', 'Quiet ground'],
   },
+  {
+    // The pass out of the land (docs/THE_CENTRE.md §4), placed by world/world.js at the middle of the
+    // north-east edge. `guardian` holds it (data/enemies.js); `event` is its scene while it is held.
+    id: 'pass', name: 'Pass', verb: 'Climb', done: 'open', uses: [1, 1], effect: 'pass',
+    guardian: 'stairWarden', event: 'stairWarden',
+    names: ['The cliff stair'],
+  },
 ];
 
 for (const d of defs) {
@@ -124,6 +134,8 @@ export function validatePoiType(d) {
     }
   } else if (d.effect === 'reveal') {
     if (!Number.isInteger(d.revealRadius) || d.revealRadius < 1) problems.push(`${d.id}: revealRadius must be an integer >= 1`);
+  } else if (d.effect === 'pass') {
+    for (const k of ['guardian', 'event']) if (typeof d[k] !== 'string' || !d[k]) problems.push(`${d.id}: a pass names its ${k}`);
   } else if (d.effect !== 'waystone' && d.effect !== 'anomaly') {
     problems.push(`${d.id}: unknown effect ${d.effect}`);
   }

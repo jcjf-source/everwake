@@ -25,14 +25,14 @@
  */
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { AFFIXES, AFFIX_IDS, CHAMPION, ELITE, ELITE_FROM, rankedHealth } from '../data/elites.js';
-import { BAND_EFFECTS } from '../data/expeditionTuning.js';
+import { BAND_EFFECTS, GUARDIAN } from '../data/expeditionTuning.js';
 import { effectsOf } from '../data/upgrades.js';
 import { SIGHT_RADIUS } from '../world/mapMemory.js';
 import { DIRECTIONS, hexDistance, hexesInRange, hexKey, hexNeighbor } from '../world/hex.js';
 import { hashInts } from '../core/rng.js';
 import { tierDefOf, tierIndexOf } from '../world/tiers.js';
 import { inSanctuaryWard } from './enemies.js';
-import { atBand, wakeOf } from './wake.js';
+import { atBand, bandIndexOf, wakeOf } from './wake.js';
 import { weatheredSight, weatherHush } from './weather.js';
 import { addTransient, beastFor, canSpawnAt, freeNeighbour } from './spawns.js';
 
@@ -71,7 +71,7 @@ const ELITE_SALT = 0x51ed270b;
  * ELITE_FROM hexes of the sanctuary. A new list each call.
  */
 export function eliteOf(world, enemy) {
-  if (!world?.sanctuary || enemy.transient || ENEMY_TYPES[enemy.type].hunter) return null;
+  if (!world?.sanctuary || enemy.transient || ENEMY_TYPES[enemy.type].hunter || ENEMY_TYPES[enemy.type].guardian) return null;
   const { q, r } = enemy.home;
   if (hexDistance(enemy.home, world.sanctuary) < ELITE_FROM) return null;
   const s = ((world.seedNumber ?? 0) ^ ELITE_SALT) >>> 0;
@@ -90,14 +90,18 @@ export function eliteOf(world, enemy) {
 }
 
 /** `enemy`'s maximum health: its type's, plus its home tier's bonus (G10), times its rank's share for an elite or a champion. Needs only the world. */
-export const enemyMaxHealth = (world, enemy) => rankedHealth(ENEMY_TYPES[enemy.type].health + tierDefOf(world, enemy.home).health, eliteOf(world, enemy));
+export const enemyMaxHealth = (world, enemy) => (ENEMY_TYPES[enemy.type].guardian
+  ? ENEMY_TYPES[enemy.type].health // a guardian's numbers are its own
+  : rankedHealth(ENEMY_TYPES[enemy.type].health + tierDefOf(world, enemy.home).health, eliteOf(world, enemy)));
 
 /** Extra damage every enemy deals now (Surging and above). */
 export const bandDamage = (game) => (atBand(game, 'surging') ? BAND_EFFECTS.damage : 0);
 
 /** `enemy`'s attack now: its type's, plus its home tier's bonus (G10) and the band's (Surging+). */
-export const enemyAttackOf = (game, enemy) => ENEMY_TYPES[enemy.type].attack
-  + tierDefOf(game.world, enemy.home).damage + bandDamage(game);
+export const enemyAttackOf = (game, enemy) => (ENEMY_TYPES[enemy.type].guardian
+  // A guardian: no tier bonus; the Wake gives it a little for each band above Quiet instead.
+  ? ENEMY_TYPES[enemy.type].attack + bandIndexOf(game) * GUARDIAN.attackPerBand
+  : ENEMY_TYPES[enemy.type].attack + tierDefOf(game.world, enemy.home).damage + bandDamage(game));
 
 /** Items from sites at Breaking: `items` multiplied by BAND_EFFECTS.breakingRewards (a copy; as given below it). */
 export function bandItems(game, items) {

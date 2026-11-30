@@ -36,7 +36,7 @@ export const HEAVY = 8;
 const STATUS = Object.freeze({ bleed: 'Bleed', exposed: 'Exposed', staggered: 'Staggered', burn: 'Burn', lulled: 'Asleep' });
 const BUFF = Object.freeze({ might: 'Might', focus: 'Focus', ward: 'Ward' });
 
-const ENEMY_ACTS = new Set(['battleEnemyAttack', 'battleEnemyMissed', 'battleEnemyWait', 'battleEnemyDefend', 'battleEnemyWard', 'battleEnemyRoar']);
+const ENEMY_ACTS = new Set(['battleEnemyAttack', 'battleEnemyMissed', 'battleEnemyWait', 'battleEnemyDefend', 'battleEnemyWard', 'battleEnemyRoar', 'battleEnemyBroken']);
 
 /**
  * The timeline for one action's `events`: `{ items, pause, duration }`.
@@ -115,6 +115,8 @@ export function battleFx(events) {
         break;
       case 'battleEnemyMissed': beat(); float('player', 'Miss', 'miss', t); sound('dodge'); break;
       case 'battleEnemyWait': beat(); break;
+      case 'battleEnemyBroken': beat(); float(e.id, 'Ward broken', 'miss', t); sound('guarded'); break;
+      case 'battleEnemyPhase': float(e.id, 'Hurt: it stands harder', 'status', t + 160); sound('roar', t + 160); break;
       case 'battleEnemyDefend': beat(); float(e.id, `+${e.block} block`, 'block', t); sound('block'); break;
       case 'battleEnemyWard': beat(); float(e.id, `Ward +${e.block}`, 'block', t); sound('block'); break;
       case 'battleEnemyRoar': beat(); float(e.id, `+${e.rage} attack`, 'status', t); sound('roar'); break;

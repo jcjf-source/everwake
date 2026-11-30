@@ -33,6 +33,11 @@
  * the site, and the `interacted` event names the event (`event: id`) and
  * finds nothing itself. What the scene gives comes with its choices.
  *
+ * The pass (data/pois.js `pass`): known from the first day (`knowPass`:
+ * pinned on the map like a sighted site), it is used from beside it like
+ * any site, but opening its scene spends nothing (systems/sites.js
+ * openPassScene): it is `held` until its guardian falls, and open after.
+ *
  * Simulation only (no DOM).
  */
 import { POI_TYPES } from '../data/pois.js';
@@ -43,7 +48,7 @@ import { addItem } from './inventory.js';
 import { tierOf, tierIndexOf } from '../world/tiers.js';
 import { findCard } from './pouch.js';
 import { pickBlueprint, learnBlueprint } from './blueprints.js';
-import { siteEventOf, openScene, noteSiteEvent } from './sites.js';
+import { siteEventOf, openScene, openPassScene, noteSiteEvent } from './sites.js';
 import { startHold, isAttuned } from './waystones.js';
 import { siteInSight } from './sighting.js';
 import { bandItems } from './bands.js';
@@ -81,6 +86,9 @@ export function poiState(game, h) {
   return {
     at: { q: poi.q, r: poi.r }, poi, def: POI_TYPES[poi.type], used, left: Math.max(0, poi.uses - used), event,
     familiar: isFamiliar(game, poi.type), ...(attuned !== undefined ? { attuned } : {}),
+    // A pass is held by its guardian until it is opened.
+    // (`foot`: where its stair comes up to it, so its model can face that way.)
+    ...(POI_TYPES[poi.type].effect === 'pass' ? { held: poi.uses - used > 0, foot: game.world.pass?.foot ?? null } : {}),
   };
 }
 
@@ -94,6 +102,21 @@ function discovered(game, p, sighted) {
     // Until its kind is familiar, only what any such place looks like is told (ui/poiText.js).
     ...(isFamiliar(game, p.type) ? {} : { familiar: false }),
   };
+}
+
+/**
+ * The pass is known from the first day (core/game.js createGame): pinned
+ * on the map as a sighted site is, with its scene's hint. Returns its
+ * `discovered` event (`sighted` and `known`), or nothing: no pass in this
+ * world, or it is on the map already.
+ */
+export function knowPass(game) {
+  const at = game.world.pass?.at;
+  const poi = at ? game.world.poiAt(at) : null;
+  if (!poi || !game.memory.markSighted || game.memory.isKnown(at) || game.memory.isSighted(at)) return [];
+  if (!game.changes.siteEvent(poi)) game.changes.recordSiteEvent(poi, POI_TYPES[poi.type].event, game.expedition?.number ?? 1);
+  game.memory.markSighted(at);
+  return [{ ...discovered(game, poi, true), known: true }];
 }
 
 /**
@@ -160,6 +183,11 @@ export function interactWith(game, at) {
   // W09: a waystone is never spent; activating it starts a hold (systems/waystones.js).
   if (def.effect === 'waystone') {
     return [{ type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left: 1, found: {}, hold: true }, ...startHold(game, poi)];
+  }
+  // The pass: its scene, as often as the player likes; only its guardian's fall spends it.
+  if (def.effect === 'pass') {
+    const id = openPassScene(game, poi);
+    return [{ type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left: poi.uses - used, found: {}, event: id, held: true }];
   }
   // W03: a site with an event opens its scene (systems/sites.js), which spends it. Since W08
   // every site type has events, shrines included; the finds and the shrine's reveal below are

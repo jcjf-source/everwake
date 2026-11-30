@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMY_TYPE_IDS } from '../src/data/enemies.js';
+import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../src/data/enemies.js';
 import { POI_TYPE_IDS } from '../src/data/pois.js';
 import { FOG } from '../src/world/mapMemory.js';
 import { BASE_HEX_SIZE } from '../src/render/camera.js';
@@ -34,10 +34,12 @@ test('every model stands on the ground and fits within its hex', () => {
     const k = MODEL_SCALE[key] ?? 1;
     // A site may be sunk into its slab (a cave's mound); a creature stands on the ground.
     assert.ok(min.y > (creatures.has(key) ? -0.02 : -0.2), `${key} goes below the ground (${min.y})`);
-    assert.ok(max.y * k < 1.3, `${key} is too tall (${max.y * k})`);
+    // (A guardian stands far taller than anything else, and so do the posts of its stair.)
+    assert.ok(max.y * k < (ENEMY_TYPES[key]?.guardian || key.startsWith('pass') ? 1.9 : 1.3), `${key} is too tall (${max.y * k})`);
     // A creature stands in the middle of its hex (inner radius 0.87); a site's model, set back in it, must leave the middle clear.
     const reach = Math.max(-min.x, max.x, -min.z, max.z) * k;
-    const limit = key === 'sanctuary' ? 0.9 : creatures.has(key) ? 0.87 : 0.5;
+    // (The pass fills its hex: nobody stands in it.)
+    const limit = key === 'sanctuary' || key.startsWith('pass') ? 0.9 : creatures.has(key) ? 0.87 : 0.5;
     assert.ok(reach < limit, `${key} reaches ${reach.toFixed(2)} from its foot`);
   }
 });

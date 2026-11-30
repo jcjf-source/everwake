@@ -14,7 +14,7 @@
  * the same search over a fixed spawn region around (0,0) instead.
  */
 import { TERRAIN } from '../data/terrain.js';
-import { hex, hexDistance, hexNeighbors, hexesInRange } from './hex.js';
+import { hex, hexDistance, hexLine, hexNeighbors, hexesInRange } from './hex.js';
 import { createHexGrid } from './hexGrid.js';
 import { createTerrainGenerator, GENERATOR_VERSION } from './worldGen.js';
 import { createNoise2D, fbm } from './noise.js';
@@ -51,14 +51,6 @@ export function createWorld(seed, radius) {
     if (hexNeighbors(h).some((n) => grid.has(n) && !isWaterId(tiles[indexOf(n)].terrain) && tiles[indexOf(n)].terrain !== 'mountains')) margin.push(h);
   }
   for (const h of margin) tiles[indexOf(h)] = Object.freeze({ ...tiles[indexOf(h)], terrain: 'shallowWater', river: false });
-  // The rim's wall: its deep water and mountains, which no tool opens (systems/tools.js groundOf).
-  const rimWall = new Uint8Array(span * span);
-  for (const h of grid.cells) {
-    const t = tiles[indexOf(h)].terrain;
-    if (radius - hexDistance(h, ORIGIN) <= WORLD.rimMax && (t === 'deepWater' || t === 'mountains')) rimWall[indexOf(h)] = 1;
-  }
-  const isRim = (h) => { const i = indexOf(h); return i >= 0 && rimWall[i] === 1; };
-
   /** @returns {import('./worldGen.js').Tile | null} */
   function tileAt(h) {
     const i = indexOf(h);
@@ -71,13 +63,31 @@ export function createWorld(seed, radius) {
   };
 
   const sanctuary = placeSanctuary(grid, tileAt, isWalkable, radius);
-  // No resource nodes on the rim wall: nothing could ever reach them.
-  const resources = placeResourceNodes(seedNumber, grid.cells.filter((h) => !isRim(h)), tileAt, indexOf, sanctuary.hex);
+  // The pass out of the land: a stair cut through the rim to the middle of its north-east edge.
+  const pass = radius >= PASS_MIN_RADIUS
+    ? carvePass(radius, sanctuary.hex, isWalkable, tileAt, (h, terrain) => { tiles[indexOf(h)] = Object.freeze({ ...tiles[indexOf(h)], terrain, river: false }); })
+    : null;
+  const stairMarks = new Uint8Array(span * span);
+  for (const h of pass?.stair ?? []) stairMarks[indexOf(h)] = 1;
+  const onStair = (h) => { const i = indexOf(h); return i >= 0 && stairMarks[i] === 1; };
+  if (pass) sanctuary.reachable = floodWalkable(sanctuary.hex, isWalkable).length;
+
+  // The rim's wall: its deep water and mountains, which no tool opens (systems/tools.js groundOf).
+  const rimWall = new Uint8Array(span * span);
+  for (const h of grid.cells) {
+    const t = tiles[indexOf(h)].terrain;
+    if (radius - hexDistance(h, ORIGIN) <= WORLD.rimMax && (t === 'deepWater' || t === 'mountains')) rimWall[indexOf(h)] = 1;
+  }
+  const isRim = (h) => { const i = indexOf(h); return i >= 0 && rimWall[i] === 1; };
+
+  // No resource nodes on the rim wall (nothing could ever reach them), nor on the stair to the pass.
+  const resources = placeResourceNodes(seedNumber, grid.cells.filter((h) => !isRim(h) && !onStair(h)), tileAt, indexOf, sanctuary.hex);
   const pois = placePois(seedNumber, {
     radius, has: grid.has, isRim, tileAt, isWalkable, resourceAt: resources.nodeAt, indexOf, sanctuary: sanctuary.hex,
+    pass: pass?.at ?? null, stair: pass?.stair ?? [], onStair,
   });
   const enemySpawns = placeEnemies(seedNumber, {
-    radius, has: grid.has, tileAt, isWalkable, poiAt: pois.poiAt, pois: pois.pois, sanctuary: sanctuary.hex,
+    radius, has: grid.has, tileAt, isWalkable, poiAt: pois.poiAt, pois: pois.pois, sanctuary: sanctuary.hex, pass: pass?.at ?? null,
   });
   // W11: anomaly fields, placed last and clear of everything else; their hearts are places too.
   const anomalies = placeAnomalies(seedNumber, {
@@ -109,6 +119,13 @@ export function createWorld(seed, radius) {
     sanctuary: sanctuary.hex,
     /** Size of the walkable region reachable from the sanctuary. */
     reachableFromSanctuary: sanctuary.reachable,
+    /**
+     * The pass out of the land (docs/THE_CENTRE.md §4), or null on a map too small for one:
+     * `{ at, foot, stair }`. `at` is the pass itself, a site in the rim wall at the middle of the
+     * north-east edge; `stair` the hexes cut through the rim up to it, from the top down; `foot`
+     * the highest of them, where the pass is reached from.
+     */
+    pass: pass && Object.freeze({ at: Object.freeze(pass.at), foot: Object.freeze(pass.stair[0]), stair: Object.freeze(pass.stair.map((h) => Object.freeze(h))) }),
     resourceLayoutVersion: RESOURCE_LAYOUT_VERSION,
     /** The generated resource node at a hex (baseline: never depleted), or null. */
     resourceAt: resources.nodeAt,
@@ -128,6 +145,51 @@ export function createWorld(seed, radius) {
     /** Where each enemy lives (baseline: live positions are game state, systems/enemies.js), row order. */
     enemySpawns,
   });
+}
+
+/** A map smaller than this has no pass: its rim is most of it. */
+export const PASS_MIN_RADIUS = 24;
+
+/** Where the pass stands on a map of `radius`: the middle of the north-east edge, one ring in from the last. */
+export function passHexOf(radius) {
+  const q = radius - 1;
+  return hex(q, -Math.round(q / 2));
+}
+
+/**
+ * Cut the pass (docs/THE_CENTRE.md §4: the first land's is a cliff stair).
+ * The pass itself is a mountain hex in the rim wall; a stair of rocky
+ * ground runs from beside it straight in towards the middle of the map,
+ * through the rim and on over whatever lies in the way, until it meets
+ * ground that can be walked to from the sanctuary. Where the stair crosses
+ * the rim, open sea beside it becomes cliff, so the pass reads as a notch
+ * in a wall whether the rim there was a range or a coast; where it crosses
+ * a lake further in, it is a causeway with shallows on either side. Changes tiles
+ * through `set(h, terrain)`.
+ * @returns {{ at: {q:number,r:number}, stair: {q:number,r:number}[] }} `stair` from the top down
+ */
+function carvePass(radius, sanctuary, isWalkable, tileAt, set) {
+  const at = passHexOf(radius);
+  const key = (h) => `${h.q},${h.r}`;
+  const home = new Set(floodWalkable(sanctuary, isWalkable).map(key));
+  const inRim = (h) => radius - hexDistance(h, ORIGIN) <= WORLD.rimMax;
+  const stair = [];
+  for (const h of hexLine(at, ORIGIN).slice(1)) {
+    if (!inRim(h) && home.has(key(h))) break;
+    stair.push(h);
+  }
+  const cut = new Set([key(at), ...stair.map(key)]);
+  // Beside the stair, open water becomes cliff where it crosses the rim (and a hex beyond, so the rim's sea
+  // never laps the stair), and shallows further in, as every shore has.
+  const byRim = (h) => radius - hexDistance(h, ORIGIN) <= WORLD.rimMax + 1;
+  for (const h of [at, ...stair]) {
+    for (const n of hexNeighbors(h)) {
+      if (!cut.has(key(n)) && tileAt(n)?.terrain === 'deepWater') set(n, byRim(h) ? 'mountains' : 'shallowWater');
+    }
+  }
+  set(at, 'mountains');
+  for (const h of stair) set(h, 'rocky');
+  return { at, stair };
 }
 
 const RIM_SALT = 0x51a7e0d9;

@@ -183,7 +183,8 @@ test('the Filter Mask: Mirefog still hides you but no longer hurts', () => {
 test('gated sites: in deep water or mountains, reached only with a tool, beyond the Inner Wilds, with richer picks', () => {
   for (const seed of ['everwake', 'sim-1', 'shore-42']) {
     const w = createWorld(seed, WORLD.radius);
-    const gated = w.pois.filter((p) => ['deepWater', 'mountains'].includes(w.tileAt(p).terrain));
+    // (The pass stands in the rim wall too, but its stair reaches it.)
+    const gated = w.pois.filter((p) => p.type !== 'pass' && ['deepWater', 'mountains'].includes(w.tileAt(p).terrain));
     assert.ok(gated.length >= 1 && gated.length <= GATED.perTier.mid + GATED.perTier.deep, `${seed}: ${gated.length}`);
     for (const p of gated) {
       assert.ok(isGated(w, p), `${seed} ${p.q},${p.r}`);

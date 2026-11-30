@@ -1,6 +1,6 @@
 # The Six Lands and the Centre
 
-**Status:** Draft (2026-11-29), not approved. Nothing here is built.
+**Status:** Draft (2026-11-29), not approved. Built so far (2026-11-30): the first land's pass and its guardian, the Stair-warden (§4.1), in the world as it is: at the middle of the north-east edge of the present radius-85 map, with no second land behind it. See "The first guardian" in `TECHNICAL.md` for what was built and where it departs from this draft.
 **Extends:** [`EXPLORATION_REWORK.md`](EXPLORATION_REWORK.md) §9.3 ("Lore and the centre") and the "chunk-based and expandable" long-term world of [`GAME_DESIGN.md`](GAME_DESIGN.md), which it replaces with a bounded one: seven large hexes.
 **Keeps:** every rule of the Wake, sites, rooms, the script, research and battles as they are in the first land.
 **Changes:** the present world becomes the first of six lands; its tools, anomalies and lore are dealt out across all six; the world gets an end.

@@ -4,7 +4,7 @@ import { asciiGame } from './helpers/asciiMap.js';
 import { hex, hexDistance, hexEquals } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
 import { tierOf } from '../src/world/tiers.js';
-import { HOLD, WORLD } from '../src/data/expeditionTuning.js';
+import { GUARDIAN, HOLD, WORLD } from '../src/data/expeditionTuning.js';
 import { SIGHTING } from '../src/data/sighting.js';
 import { createTurnSystem, setOut } from '../src/core/game.js';
 import { createCombatReactions, fromBattleAction, battleFitProblem } from '../src/systems/battleFlow.js';
@@ -58,14 +58,17 @@ test('waystones are placed in every tier, on high ground, spaced apart, and sigh
     const stones = w.pois.filter((p) => p.type === 'waystone');
     for (const tier of ['inner', 'mid', 'deep']) {
       const n = stones.filter((p) => tierOf(w, p) === tier).length;
-      assert.ok(n >= 1 && n <= HOLD.perTier[tier], `${seed} ${tier}: ${n}`);
+      // (One more may stand by the pass, in the Deep Frontier: world/poiPlacement.js passWaystone.)
+      assert.ok(n >= 1 && n <= HOLD.perTier[tier] + (tier === 'deep' ? 1 : 0), `${seed} ${tier}: ${n}`);
     }
     for (const s of stones) {
       assert.ok(['hills', 'rocky', 'grassland', 'forest', 'sand'].includes(w.tileAt(s).terrain), `${seed}: ${w.tileAt(s).terrain}`);
       assert.ok(w.isWalkable(s));
       assert.ok(hexDistance(s, w.sanctuary) >= HOLD.innerFrom);
-      for (const o of stones) if (o !== s) assert.ok(hexDistance(o, s) >= HOLD.spacing);
+      const byPass = (x) => hexDistance(x, w.pass.at) <= GUARDIAN.waystoneWithin;
+      for (const o of stones) if (o !== s && !byPass(o) && !byPass(s)) assert.ok(hexDistance(o, s) >= HOLD.spacing);
     }
+    assert.ok(stones.some((s) => hexDistance(s, w.pass.at) <= GUARDIAN.waystoneWithin), `${seed}: a waystone stands by the pass`);
   }
   assert.deepEqual(SIGHTING.waystone, { range: 8, hills: 2 });
 });

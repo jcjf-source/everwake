@@ -57,7 +57,7 @@ function fight(game, turns) {
 test('the relic and reward data are valid, and every pool offers different kinds of thing', () => {
   assert.equal(RELIC_SLOTS, 2);
   assert.deepEqual([...RELIC_IDS], ['hollowCoin', 'weepingStone', 'thornknot', 'emberTooth', 'ironSeed', 'stillHourglass', 'glassMoth',
-    'twinFang', 'coalHeart', 'redThread', 'standingStone', 'crowFeather', 'whettedShard']);
+    'twinFang', 'coalHeart', 'redThread', 'standingStone', 'crowFeather', 'whettedShard', 'wardensSeal']);
   for (const id of RELIC_IDS) assert.deepEqual(validateRelic(RELICS[id]), [], id);
   assert.deepEqual(validateRewardPools(REWARD_POOLS), []);
   assert.deepEqual([...REWARD_POOL_IDS], ['satchel', 'cache', 'reliquary', 'materials']);

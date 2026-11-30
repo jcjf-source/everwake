@@ -5,7 +5,7 @@
  */
 import { NODE_KINDS } from '../data/resources.js';
 import { describeGathered } from './gatherText.js';
-import { describeDiscovered, describeInteracted } from './poiText.js';
+import { describeDiscovered, describeInteracted, describePassOpened } from './poiText.js';
 import { describeEnemyEvent } from './enemyText.js';
 import { describeCombatEvent } from './combatText.js';
 import { describeItemEvent } from './itemText.js';
@@ -37,6 +37,7 @@ export function describeEvent(e) {
   if (e.type === 'gathered') return describeGathered(e, NODE_KINDS[e.kind]);
   if (e.type === 'discovered') return describeDiscovered(e);
   if (e.type === 'interacted') return describeInteracted(e);
+  if (e.type === 'passOpened') return describePassOpened(e);
   const scene = describeSceneEvent(e);
   if (scene !== null) return scene;
   const script = describeScriptEvent(e); // the wardens' marks, the camp, the land turning over
