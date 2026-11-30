@@ -5,6 +5,11 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Every card has its own picture
+Each of the 106 battle cards now shows a small drawn scene in place of the glyph its kind shared (slash marks for every attack, a shield for every block…): a sword at the end of its swing for Slash, a shield set square with a blow breaking on it for Brace, the wanderer stepping aside as a blow passes through where they stood for Sidestep, a moon and sleep for The First Verse, a flask of fire for Fire Flask. They are drawn flat and faceted like the figures, lit from the upper left, on the colour of the card's kind, and show wherever a card is: the hand, picks, the Pack.
+- A long one-word name ("Thunderstone") no longer widens a card: it hyphenates.
+- A dev page shows every card: `npm start`, then `/tools/browser/card-art.html`.
+
 ### A bigger battle screen
 - **The running text is gone from the screen:** the line under the fight ("You have 3 energy: play cards…", what just happened, why a card can't be played) is now read out to screen readers only. The figures, their plates and badges, and the floating numbers say what happens.
 - **The fight fills the screen:** the arena runs under the hand and the actions, which are drawn over it; the figures are framed in the part above them (`lineupTiltView` and `lineupView` take a `cover`, measured by `coverOf` in ui/battlePanel.js).

@@ -331,6 +331,12 @@
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.55);
 }
 .battle-card__art svg { height: 62%; aspect-ratio: 1; fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+/* A drawn scene (ui/cardArt.js) fills its panel; the glyph's stroke rules are not for it. */
+.battle-card__art { overflow: hidden; }
+/* One column, as wide as the card: a long one-word name ("Thunderstone") wraps or clips, never widens it. */
+.battle-card { grid-template-columns: minmax(0, 1fr); }
+.battle-card__name { overflow-wrap: anywhere; hyphens: auto; }
+.battle-card__art svg.battle-card__scene { width: 100%; height: 100%; aspect-ratio: auto; fill: initial; stroke: none; }
 .battle-card--attack { --art: #5f2a20; --art-hi: #8a4033; }
 .battle-card--block { --art: #263c4d; --art-hi: #3f5d75; }
 .battle-card--dodge { --art: #3d3a55; --art-hi: #5b577c; }

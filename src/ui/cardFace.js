@@ -4,7 +4,11 @@
  * panel (ui/eventPanel.js) shows the cards a pick offers the same way, so a
  * card looks the same wherever it is met. Styles: css/battle.css
  * (`.battle-card`, sized by `--card-w`).
+ *
+ * A card with a drawn scene (ui/cardArt.js, by its id: `id` or `card`) shows
+ * it; any other shows the glyph of what it mainly does.
  */
+import { cardScene, ensureCardArtDefs } from './cardArt.js';
 
 /** Each card's picture, by what it mainly does (battleText.js `cardArt`). */
 const GLYPHS = Object.freeze({
@@ -34,7 +38,7 @@ export function cardFoot(c) {
 }
 
 /**
- * @param {{ title: string, cost: number, about: string, art: string,
+ * @param {{ id?: string, card?: string, title: string, cost: number, about: string, art: string,
  *   kind: 'gear' | 'technique' | 'charged', honed?: boolean, charges?: number | null,
  *   rarity?: string, school?: string | null }} c `rarity`: its gem, edge and foot (data/battleCards.js RARITIES)
  * @param {'button' | 'span'} [tag] a button in the hand; a span where the card is only shown
@@ -47,12 +51,21 @@ export function createCardFace(c, tag = 'span') {
   const cost = span('battle-card__cost', String(c.cost));
   cost.setAttribute('aria-hidden', 'true');
   const art = span('battle-card__art');
+  const scene = cardScene(c.id ?? c.card);
   const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 100 100');
   svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS(SVG, 'path');
-  path.setAttribute('d', GLYPHS[c.art] ?? GLYPHS.trick);
-  svg.append(path);
+  if (scene) {
+    ensureCardArtDefs(document);
+    svg.setAttribute('viewBox', '0 0 134 100');
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+    svg.setAttribute('class', 'battle-card__scene');
+    svg.innerHTML = scene;
+  } else {
+    svg.setAttribute('viewBox', '0 0 100 100');
+    const path = document.createElementNS(SVG, 'path');
+    path.setAttribute('d', GLYPHS[c.art] ?? GLYPHS.trick);
+    svg.append(path);
+  }
   art.append(svg);
   const gem = span('battle-card__gem');
   gem.setAttribute('aria-hidden', 'true');

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everwake card gallery</title>
+<!--
+  Dev tool: every battle card as the game draws it (createCardFace,
+  css/battle.css), with its scene from src/ui/cardArt.js. A card with no
+  scene shows its glyph and is outlined in red. Serve the repository root
+  (npm start) and open /tools/browser/card-art.html. ?w=<px> sets the
+  card width (default 150); ?ids=a,b shows only those cards.
+-->
+<link rel="stylesheet" href="../../css/main.css">
+<link rel="stylesheet" href="../../css/battle.css">
+<style>
+  /* The game locks the page in place; a gallery scrolls. */
+  html, body { margin: 0; height: auto; min-height: 100%; overflow: auto; position: static; background: radial-gradient(120% 80% at 50% 20%, #1f2a25, #0d1412); color: var(--parchment); font-family: var(--font-ui); }
+  main { padding: 24px 20px 48px; }
+  h1 { font-family: var(--font-display); font-size: 2rem; margin: 0 0 4px; color: var(--gold-hi); }
+  h2 { font-family: var(--font-display); color: var(--gold); margin: 28px 0 12px; font-size: 1.3rem; }
+  p.lede { margin: 0 0 8px; color: var(--fog); }
+  .grid { display: flex; flex-wrap: wrap; gap: 22px 16px; padding-top: 8px; }
+  .battle-card { position: relative; pointer-events: none; }
+  .battle-card.is-bare { outline: 3px solid #e0604e; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Card gallery</h1>
+  <p class="lede" id="count"></p>
+  <div id="groups"></div>
+</main>
+<script type="module">
+  import { createCardFace } from '../../src/ui/cardFace.js';
+  import { cardFaceOf } from '../../src/ui/eventText.js';
+  import { BATTLE_CARD_IDS, BATTLE_CARDS, isChargedCard, isTechnique } from '../../src/data/battleCards.js';
+  import { DRAWN_CARD_IDS } from '../../src/ui/cardArt.js';
+
+  const q = new URLSearchParams(location.search);
+  const only = q.get('ids')?.split(',');
+  document.documentElement.style.setProperty('--card-w', `${Number(q.get('w') ?? 150)}px`);
+  const ids = BATTLE_CARD_IDS.filter((id) => !only || only.includes(id));
+  const groups = [
+    ['Gear cards', ids.filter((id) => !isTechnique(id) && !isChargedCard(id))],
+    ['Techniques', ids.filter((id) => isTechnique(id) && BATTLE_CARDS[id].school !== 'magic')],
+    ['Spells', ids.filter((id) => isTechnique(id) && BATTLE_CARDS[id].school === 'magic')],
+    ['Charged cards', ids.filter((id) => isChargedCard(id))],
+  ];
+  const bare = ids.filter((id) => !DRAWN_CARD_IDS.includes(id));
+  document.getElementById('count').textContent = `${ids.length - bare.length} of ${ids.length} cards drawn${bare.length ? ` · not yet: ${bare.join(', ')}` : ''}.`;
+  for (const [title, list] of groups) {
+    if (!list.length) continue;
+    const h = document.createElement('h2');
+    h.textContent = title;
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    for (const id of list) {
+      const face = createCardFace(cardFaceOf(id, { kind: isChargedCard(id) ? 'charged' : null, charges: isChargedCard(id) ? BATTLE_CARDS[id].charges : null }));
+      if (!DRAWN_CARD_IDS.includes(id)) face.classList.add('is-bare');
+      grid.append(face);
+    }
+    document.getElementById('groups').append(h, grid);
+  }
+  document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

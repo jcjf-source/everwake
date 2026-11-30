@@ -333,7 +333,7 @@ export function cardFaceOf(id, { honed = false, kind = null, charges = null } = 
   if (!def) return null;
   const art = def.attack?.spell ? 'spell' : def.attack ? 'attack' : def.heal ? 'heal' : def.block || def.ward || def.doubleBlock ? 'block'
     : def.dodge ? 'dodge' : def.might || def.focus ? 'power' : def.school === 'magic' ? 'spell' : 'trick'; // as battleText.js cardArt
-  return { title: def.name, cost: def.cost, about: def.about, art, kind: kind ?? (def.kind === 'technique' ? 'technique' : 'gear'), honed, charges, school: def.school ?? null, rarity: def.rarity };
+  return { id, title: def.name, cost: def.cost, about: def.about, art, kind: kind ?? (def.kind === 'technique' ? 'technique' : 'gear'), honed, charges, school: def.school ?? null, rarity: def.rarity };
 }
 
 /**

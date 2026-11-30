@@ -837,6 +837,11 @@ The pass out of the land and the Stair-warden that holds it: the first piece of 
 - The generator and rarity in the UI came next: see the section above.
 - Tests: `tests/gear.test.js` (12).
 
+### Drawn card art (2026-11-30)
+- `ui/cardArt.js`: `SCENES[cardId]` is a function returning SVG markup in a 134 × 100 box (a card's art panel), composed from a kit of parts (`sword`, `dagger`, `hatchet`, `spear`, `staff`, `torch`, `shield`, `towerShield`, `stone`, `wanderer`, `beast`, `trail`, `spark`, `burst`, `drops`, `flame`, `stars`, `eye`, `target`, `crack`, `cards`, `orbs`, `leaf`, `ward`, `runes`, `moon`, `smoke`, `swirl`, `thread`, `rings`, `flask`, `bandage`, `hourglass`, `breath`, `bolt`, `beam`, `boots`, `stake`, `chain`, `chevrons`, `turnArrow`, `heart`). `cardScene(id)` or null. Shared gradients (`#ca-glow`, `#ca-trail`) are put in the page once by `ensureCardArtDefs`, in a zero-size SVG (not display: none, where gradients are not drawn).
+- `createCardFace` (ui/cardFace.js) draws the scene of `c.id ?? c.card` (`cardFaceOf` now returns `id`; the hand's buttons carry `card`), else the glyph. CSS: `.battle-card__scene` fills the panel; `.battle-card` is one `minmax(0, 1fr)` column.
+- A new card needs a line in `SCENES`: `tests/cardArt.test.js` fails for a card without one, or for a scene with a NaN in it. `tools/browser/card-art.html` shows every card (`?w=` width, `?ids=`).
+
 ### The Pack as slots (2026-11-30)
 - `ui/inventoryPanel.js`: gear slots are `.gear-slot` tiles in `#pack-slots.gear-slots`; carried items are `.bag-cell`s in `#pack-list.bag`, padded to whole rows of `BAG_ROW` (4; at least two rows) with `.bag-cell--empty`; the pouch and deck are `.card-slot`s in `.card-rack`s holding `createCardFace` faces (`cardFaceOf` is now exported from ui/eventText.js), the pouch padded to its capacity with `.card-slot--empty`. Each kind has a line glyph (`KIND_GLYPHS`). Full text is in each tile's aria-label and title. Styles: css/main.css "The Pack as a pack that holds things".
 
