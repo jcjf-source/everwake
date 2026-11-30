@@ -10,6 +10,14 @@
  * same button. The view comes from main.js (the last report and
  * progression.upgradeView), so the panel holds no game state.
  *
+ * The Report tab is more than a list. At the head of the screen is a
+ * picture of the sanctuary under the sky of the Wake's peak
+ * (render/sceneArt.js, kept moving by ui/sceneBanner.js). The expedition's
+ * headline numbers are tiles, each with an icon (`reportTiles`), which
+ * arrive one after another and count up when the screen opens; the insight
+ * earned is the last and the brightest. Under them, only the rows with
+ * something to say (`reportDetails`), the things in them as chips.
+ *
  * The Prepare section (G13), above Set out, lists every known blueprint
  * with its charges, its cost against what the pack holds and a Craft
  * button (disabled, with the reason, when crafting is refused), then the
@@ -30,11 +38,41 @@
  * return the text to show.
  */
 import {
-  reportTitle, reportSummary, reportRows, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
+  reportTitle, reportSummary, reportTiles, reportDetails, reportKicker, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
 } from './expeditionText.js';
+import { createSceneBanner } from './sceneBanner.js';
 import { craftRow } from './craftText.js';
 import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, NO_MASTERY } from './pouchText.js';
 import { projectRow, studyRow, describeTools } from './researchText.js';
+
+/** The tiles' icons: line drawings on a 24-unit square, by the name `reportTiles` gives. */
+const ICONS = Object.freeze({
+  road: 'M6 21c2-6 2-12 0-18M18 21c-2-6-2-12 0-18M12 4v2.5M12 10v3M12 16.5v3.5',
+  hourglass: 'M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9',
+  wake: 'M2.5 9.5c3.2-4 6.3-4 9.5 0s6.3 4 9.5 0M2.5 15.5c3.2-4 6.3-4 9.5 0s6.3 4 9.5 0',
+  place: 'M12 3l7 9-7 9-7-9zM12 10.2a1.8 1.8 0 100 3.6 1.8 1.8 0 000-3.6z',
+  map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
+  swords: 'M5 4l11 11M19 4L8 15M4.5 17.5l2 2M19.5 17.5l-2 2M6.5 14.5l3 3M17.5 14.5l-3 3',
+  depth: 'M2.5 19.5l6.5-11 4 6 3-4 5.5 9zM9 8.5l1.8-3 1.7 3',
+  insight: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z',
+});
+
+function iconOf(name) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.classList.add('report-tile__icon');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', ICONS[name] ?? ICONS.place);
+  svg.append(path);
+  return svg;
+}
+
+/** How long a tile's number takes to count up, and how long after the tile before it the next one starts. */
+const COUNT_MS = 750;
+const TILE_GAP_MS = 80;
 
 /** A Pack-style row: a name, detail lines, an optional note, and one button. */
 function makeRow({ key, name, details, note, button }) {
@@ -91,6 +129,66 @@ function makeRow({ key, name, details, note, button }) {
  */
 export function createSanctuaryPanel(el, handlers) {
   el.dialog.addEventListener('cancel', (e) => e.preventDefault());
+  const motion = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const banner = el.art ? createSceneBanner(el.art, { motion, isShown: () => el.dialog.open }) : null;
+  let counting = 0;
+
+  /** The report's tiles (see the header). */
+  function renderTiles(r) {
+    if (!el.tiles) return;
+    el.tiles.replaceChildren(...reportTiles(r).map((t, i) => {
+      const li = document.createElement('li');
+      li.className = 'report-tile';
+      li.dataset.key = t.key;
+      li.style.setProperty('--i', String(i));
+      if (t.band) li.dataset.band = t.band;
+      if (t.count === undefined) li.dataset.text = '';
+      const value = document.createElement('span');
+      value.className = 'report-tile__value';
+      value.textContent = t.key === 'insight' ? `+${t.value}` : t.value;
+      if (t.count !== undefined) value.dataset.count = String(t.count);
+      const label = document.createElement('span');
+      label.className = 'report-tile__label';
+      label.textContent = t.label;
+      li.append(iconOf(t.icon), value, label);
+      if (t.note) {
+        const note = document.createElement('span');
+        note.className = 'report-tile__note';
+        note.textContent = t.note;
+        li.append(note);
+      }
+      // The whole tile, said once: "12 hexes from home, 31 steps".
+      li.setAttribute('aria-label', [`${value.textContent} ${t.label}`, t.note].filter(Boolean).join(', '));
+      return li;
+    }));
+  }
+
+  /** The screen has just opened: the tiles arrive in turn and their numbers count up (not with reduced motion). */
+  function arrive() {
+    if (!el.tiles || !motion) return;
+    cancelAnimationFrame(counting);
+    el.tiles.classList.remove('is-fresh');
+    void el.tiles.offsetWidth; // restart the tiles' entrance
+    el.tiles.classList.add('is-fresh');
+    const values = [...el.tiles.querySelectorAll('.report-tile__value[data-count]')];
+    const tiles = [...el.tiles.children];
+    const t0 = performance.now();
+    const sign = (v) => (v.closest('[data-key="insight"]') ? '+' : '');
+    for (const v of values) v.textContent = `${sign(v)}0`;
+    const tick = (now) => {
+      let going = false;
+      for (const v of values) {
+        const start = t0 + 200 + tiles.indexOf(v.parentElement) * TILE_GAP_MS;
+        const x = Math.min(1, Math.max(0, (now - start) / COUNT_MS));
+        const eased = 1 - (1 - x) ** 3;
+        v.textContent = `${sign(v)}${Math.round(Number(v.dataset.count) * eased)}`;
+        if (x < 1) going = true;
+      }
+      counting = going && el.dialog.open ? requestAnimationFrame(tick) : 0;
+      if (!counting) for (const v of values) v.textContent = `${sign(v)}${v.dataset.count}`;
+    };
+    counting = requestAnimationFrame(tick);
+  }
 
   // The screen's four parts are tabs (Report, Insight, Workshop, Prepare): one shows at a time, and
   // Set out stays in reach below them. Arrow keys move between tabs, as a tablist's do.
@@ -270,12 +368,20 @@ export function createSanctuaryPanel(el, handlers) {
     el.dialog.dataset.outcome = r.outcome;
     el.title.textContent = reportTitle(r);
     el.summary.textContent = reportSummary(r);
-    el.rows.replaceChildren(...reportRows(r).flatMap((row) => {
+    if (el.kicker) el.kicker.textContent = reportKicker(r);
+    renderTiles(r);
+    el.rows.replaceChildren(...reportDetails(r).flatMap((row) => {
       const dt = document.createElement('dt');
       dt.textContent = row.label;
       const dd = document.createElement('dd');
-      dd.textContent = row.value;
       dd.dataset.key = row.key;
+      if (row.items) {
+        // A row that lists things: each thing a chip.
+        const ul = document.createElement('ul');
+        ul.className = 'report-chips';
+        ul.append(...row.items.map((text) => { const li = document.createElement('li'); li.textContent = text; return li; }));
+        dd.append(ul);
+      } else dd.textContent = row.value;
       return [dt, dd];
     }));
     el.insight.textContent = describeInsight(r.insight);
@@ -370,15 +476,21 @@ export function createSanctuaryPanel(el, handlers) {
       armed = null;
       el.message.textContent = '';
       render();
-      if (!el.dialog.open) {
+      const opening = !el.dialog.open;
+      if (opening) {
         if (tabs.length) showTab('report');
         el.dialog.showModal();
+        banner?.show(handlers.view().banner ?? null);
+        arrive();
       }
       // Focus Set out without scrolling to it: the report opens at its top.
       el.setOut.focus({ preventScroll: true });
       el.dialog.scrollTop = 0;
     },
     close() {
+      cancelAnimationFrame(counting);
+      counting = 0;
+      banner?.stop();
       if (el.dialog.open) el.dialog.close();
     },
     get open() {

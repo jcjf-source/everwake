@@ -255,6 +255,10 @@
   <dialog id="sanctuary-dialog" class="world-dialog sanctuary-dialog" aria-labelledby="report-title"
           aria-describedby="report-summary">
     <div class="world-dialog__form">
+      <div class="event-banner report-banner">
+        <canvas id="report-art" class="event-banner__art" aria-hidden="true"></canvas>
+        <p id="report-kicker" class="event-banner__kicker"></p>
+      </div>
       <h2 id="report-title"></h2>
       <p id="report-summary" class="world-dialog__current"></p>
       <div id="sanctuary-tabs" class="tabs" role="tablist" aria-label="The sanctuary">
@@ -264,6 +268,7 @@
         <button type="button" class="tabs__tab" role="tab" id="tab-prepare" data-tab="prepare" aria-controls="panel-prepare" aria-selected="false" tabindex="-1">Prepare</button>
       </div>
       <section id="panel-report" class="tabs__panel" role="tabpanel" aria-labelledby="tab-report" data-tab="report">
+        <ul id="report-tiles" class="report-tiles" aria-label="The expedition in numbers"></ul>
         <dl id="report-rows" class="report-rows"></dl>
         <p id="report-insight" class="report-insight"></p>
         <h3 id="lead-heading" class="pack-heading" hidden>Open leads</h3>

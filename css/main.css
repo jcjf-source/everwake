@@ -72,11 +72,13 @@ html, body {
 }
 
 /* The WebGL terrain (render/glTerrain.js): the sky behind the land is the canvas's own background. */
+/* (Two flat colours rather than gradients, so the sky behind the land can change by degrees.) */
 .gl-layer {
-  background: linear-gradient(#18221f, #0b1011);
+  background-color: #121a19;
+  background-image: linear-gradient(rgba(24, 34, 31, 0.9), rgba(11, 16, 17, 0.9));
 }
 .gl-layer.gl-storm {
-  background: linear-gradient(#10161c, #0b1011);
+  background-color: #0c1116;
 }
 
 /* `?weather=storm` (prototype): drawn over the map; taps go through to it. */
@@ -478,6 +480,17 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .wake-bar__meter[data-band="restless"] { --fill: rgba(180, 124, 52, 0.8); }
 .wake-bar__meter[data-band="surging"] { --fill: rgba(190, 80, 52, 0.85); border-color: rgba(214, 120, 76, 0.7); }
 .wake-bar__meter[data-band="breaking"] { --fill: rgba(150, 40, 60, 0.92); border-color: rgba(230, 90, 90, 0.9); }
+/* The stretch just gained (ui/wakeBar.js): lit as the fill grows into it, then fading. Hidden at rest. */
+.wake-bar__gain {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: 2px;
+  background: linear-gradient(to right, rgba(255, 244, 214, 0.15), rgba(255, 244, 214, 0.85));
+  box-shadow: 0 0 12px 2px rgba(255, 232, 170, 0.55);
+}
 .wake-bar__marks { position: absolute; inset: 0; pointer-events: none; }
 .wake-bar__marks i {
   position: absolute;
@@ -906,6 +919,86 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 }
 .tabs__panel[hidden] { display: none; }
 .sanctuary-dialog .world-dialog__form > .tabs__panel { flex: 1 1 auto; min-height: 6rem; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.5rem; }
+/* The report: the sanctuary's picture at the head of the screen, the expedition's numbers as tiles, then what is left to say. */
+/* (Named with its dialog, so it outranks the event banner's own height, which comes later in this file.) */
+.sanctuary-dialog .report-banner { height: clamp(4.5rem, 13vh, 7.5rem); }
+.sanctuary-dialog #report-summary { margin-bottom: 0.7rem; }
+.sanctuary-dialog[data-outcome="defeated"] .report-banner .event-banner__art { filter: saturate(0.55) brightness(0.8); }
+.sanctuary-dialog[data-outcome="defeated"] .report-banner .event-banner__kicker { color: #f0b9a8; }
+.report-tiles {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.report-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0.65rem 0.75rem 0.6rem;
+  background: linear-gradient(180deg, rgba(201, 169, 92, 0.1), rgba(201, 169, 92, 0.02));
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.report-tile__icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-bottom: 0.3rem;
+  fill: none;
+  stroke: var(--gold-hi);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+.report-tile__value {
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1.05;
+  color: #f3ead2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+/* A value that is a name (the Wake's band, the tier) is set smaller than a number. */
+.report-tile[data-text] .report-tile__value { font-size: 1.2rem; line-height: 1.25; padding: 0.2rem 0 0.15rem; }
+.report-tile__label { margin-top: 0.15rem; font-size: 0.82rem; line-height: 1.25; color: var(--fog); }
+.report-tile__note { margin-top: 0.1rem; font-size: 0.76rem; color: var(--gold-hi); opacity: 0.85; }
+.report-tile[data-band="stirring"] .report-tile__value { color: rgb(214, 204, 120); }
+.report-tile[data-band="restless"] .report-tile__value { color: rgb(232, 170, 96); }
+.report-tile[data-band="surging"] .report-tile__value { color: rgb(236, 128, 96); }
+.report-tile[data-band="breaking"] .report-tile__value { color: rgb(240, 104, 112); }
+/* What the expedition earned: the brightest tile. */
+.report-tile[data-key="insight"] {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(201, 169, 92, 0.3), rgba(201, 169, 92, 0.08));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 18px rgba(201, 169, 92, 0.18);
+}
+.report-tile[data-key="insight"] .report-tile__value { color: var(--gold-hi); }
+.report-tile[data-key="insight"] .report-tile__icon { fill: rgba(232, 200, 128, 0.25); }
+.sanctuary-dialog[data-outcome="defeated"] .report-tile { background: linear-gradient(180deg, rgba(200, 120, 100, 0.09), rgba(200, 120, 100, 0.02)); }
+.report-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.report-chips li {
+  padding: 0.1rem 0.6rem;
+  font-size: 0.94rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.sanctuary-dialog[data-outcome="defeated"] dd[data-key="pack"] .report-chips li { border-color: rgba(232, 112, 90, 0.5); color: #f4b8a8; text-decoration: line-through; text-decoration-color: rgba(232, 112, 90, 0.7); }
+@media (max-width: 640px) {
+  .report-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; }
+  .report-tile__value { font-size: 1.5rem; }
+}
+@media (max-height: 560px) {
+  .sanctuary-dialog .report-banner { display: none; }
+  .report-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .report-tile { padding: 0.4rem 0.5rem; }
+  .report-tile__icon { display: none; }
+  .report-tile__value { font-size: 1.25rem; }
+}
 .report-rows {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -916,7 +1009,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .report-rows dt, .report-rows dd { padding: 0.32rem 0; border-bottom: 1px solid rgba(163, 175, 168, 0.1); }
 .report-rows dt { padding-right: 1.4rem; color: var(--fog); }
 .report-rows dd { margin: 0; overflow-wrap: anywhere; }
-.report-insight { margin: 0 0 1rem; font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; color: var(--gold-hi); }
+.report-insight { margin: 0 0 1rem; font-size: 0.92rem; color: var(--gold-hi); opacity: 0.9; }
 .upgrade-row .pack-button { min-width: 7rem; }
 .sanctuary-foot { padding-top: 0.9rem; border-top: 1px solid var(--gold-line); }
 .sanctuary-foot .pack-list { max-height: 9rem; overflow-y: auto; }

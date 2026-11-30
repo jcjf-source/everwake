@@ -14,13 +14,13 @@
 import { hashCoords } from '../core/hash.js';
 
 /** The kinds of place there is a picture for; anything else is drawn as the open road. */
-export const SCENE_KINDS = Object.freeze(['ruins', 'camp', 'chest', 'shrine', 'cave', 'waystone', 'anomaly', 'travel', 'spoils', 'lead', 'pass', 'passOpen']);
+export const SCENE_KINDS = Object.freeze(['ruins', 'camp', 'chest', 'shrine', 'cave', 'waystone', 'anomaly', 'travel', 'spoils', 'lead', 'pass', 'passOpen', 'sanctuary']);
 
 /** Each kind's own light (the rune, the fire, the crystals), as the map colours it. */
 export const SCENE_ACCENT = Object.freeze({
   ruins: [214, 200, 164], camp: [244, 162, 84], chest: [236, 196, 104], shrine: [150, 226, 214], cave: [150, 170, 190],
   waystone: [150, 178, 236], anomaly: [206, 180, 250], travel: [214, 200, 164], spoils: [226, 120, 96], lead: [236, 208, 140],
-  pass: [150, 226, 214], passOpen: [214, 200, 164],
+  pass: [150, 226, 214], passOpen: [214, 200, 164], sanctuary: [246, 176, 96],
 });
 
 /** The sky by the Wake's band (0 Quiet … 4 Breaking): top, horizon, and the sun or moon. */
@@ -162,6 +162,14 @@ const PLACES = {
     cliffStair(ctx);
     ctx.moveTo(-0.7, -0.48); ctx.quadraticCurveTo(-0.58, -0.66, -0.46, -0.48); ctx.closePath();
   },
+  sanctuary(ctx) {
+    // The ring of standing stones, seen from outside it, and the hearth's stones in the middle (the report's picture).
+    for (const [x, hgt, wid, lean] of [[-1.25, 0.62, 0.11, 0.03], [-0.86, 0.94, 0.13, -0.02], [-0.44, 0.74, 0.12, 0.02], [0.46, 0.8, 0.12, -0.03], [0.88, 1.02, 0.13, 0.02], [1.28, 0.58, 0.11, -0.02]]) {
+      ctx.moveTo(x - wid, 0); ctx.lineTo(x - wid * 0.8 + lean, -hgt * 0.92); ctx.lineTo(x + lean, -hgt); ctx.lineTo(x + wid * 0.85 + lean, -hgt * 0.9); ctx.lineTo(x + wid, 0); ctx.closePath();
+    }
+    for (const x of [-0.16, -0.06, 0.06, 0.16]) { ctx.moveTo(x + 0.06, 0); ctx.arc(x, -0.025, 0.06, 0, TAU); }
+    rect(ctx, -1.5, 0, 3.0, 0.05);
+  },
   travel(ctx) {
     // A cairn by the way, and a leaning signpost.
     for (const [x, y, rx, ry] of [[-0.7, -0.07, 0.26, 0.09], [-0.72, -0.2, 0.19, 0.08], [-0.68, -0.32, 0.13, 0.07], [-0.7, -0.42, 0.08, 0.05]]) { ctx.moveTo(x + rx, y); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); }
@@ -193,6 +201,7 @@ const LIGHTS = {
   chest: [[0.02, -0.4, 0.34, 0.5]],
   cave: [[-0.12, -0.3, 0.42, 0.28]],
   pass: [[-0.5, -0.86, 0.7, 0.55]],
+  sanctuary: [[0, -0.16, 0.95, 1]],
 };
 
 /**
@@ -335,7 +344,7 @@ export function drawSceneLive(ctx, w, h, place, t) {
   ctx.globalCompositeOperation = 'lighter';
   // The place's light: a fire flickers, a rune breathes.
   for (const [x, y, r, power] of LIGHTS[kind] ?? []) {
-    const beat = kind === 'camp'
+    const beat = kind === 'camp' || kind === 'sanctuary'
       ? 0.78 + 0.14 * Math.sin(t * 9.1) + 0.08 * Math.sin(t * 15.7 + 1)
       : 0.8 + 0.2 * Math.sin(t * 1.4 + seed);
     const px = L.cx + x * L.u;
@@ -355,8 +364,8 @@ export function drawSceneLive(ctx, w, h, place, t) {
   if (kind === 'waystone') for (const y of [-1.2, -0.95, -0.7]) U(-0.14, y, 0.28, 0.045);
   // The warden's eye-slit, and the mark on its shield.
   if (kind === 'pass') { U(-0.55, -1.08, 0.1, 0.025); U(-0.33, -0.86, 0.04, 0.22); U(-0.37, -0.78, 0.12, 0.04); }
-  if (kind === 'camp') {
-    const fx = L.cx + 0.62 * L.u;
+  if (kind === 'camp' || kind === 'sanctuary') {
+    const fx = L.cx + (kind === 'camp' ? 0.62 : 0) * L.u;
     const lick = 0.2 + 0.05 * Math.sin(t * 11) + 0.03 * Math.sin(t * 17.3);
     ctx.beginPath();
     ctx.moveTo(fx - 0.09 * L.u, groundY - 0.02 * L.u);

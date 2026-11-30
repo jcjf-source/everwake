@@ -146,6 +146,53 @@ export function reportRows(r) {
   ];
 }
 
+/** The line over the report's picture: where you are, and how you came to be there. */
+export const reportKicker = (r) => (r.outcome === 'defeated' ? 'You wake at the sanctuary' : 'Back at the sanctuary');
+
+/**
+ * The report's headline numbers, as tiles (ui/sanctuaryPanel.js draws each
+ * with its icon): `[{ key, icon, value, label, note, count?, band? }]`.
+ * `value` is what is shown large; `count`, when the value is a plain
+ * number, lets the panel count up to it; `note` a line of small print, or
+ * ''. `band`: the Wake band's id, for the Wake tile's colour. The insight
+ * earned comes last and is the one the screen dwells on.
+ */
+export function reportTiles(r) {
+  const peak = r.peakWake ?? 0;
+  const won = r.battlesWon ?? 0;
+  const fled = r.battlesFled ?? 0;
+  const n = (key, icon, count, label, note = '') => ({ key, icon, value: String(count), count, label, note });
+  return [
+    n('farthest', 'road', r.farthest, r.farthest === 1 ? 'hex from home' : 'hexes from home', plural(r.steps, 'step', 'steps')),
+    n('turns', 'hourglass', r.turns, r.turns === 1 ? 'turn' : 'turns'),
+    { key: 'wake', icon: 'wake', value: bandAt(peak).name, label: 'the Wake at its peak', note: '', band: bandAt(peak).id },
+    n('places', 'place', r.explored, r.explored === 1 ? 'place explored' : 'places explored', `${r.places} discovered`),
+    n('mapped', 'map', r.mapped, r.mapped === 1 ? 'hex mapped' : 'hexes mapped'),
+    n('battles', 'swords', won, won === 1 ? 'fight won' : 'fights won', fled ? `${fled} fled` : ''),
+    { key: 'deepest', icon: 'depth', value: TIERS[r.deepest ?? 0].name, label: 'the deepest you went', note: '' },
+    n('insight', 'insight', r.insight?.total ?? 0, 'insight earned'),
+  ];
+}
+
+/** The rows of the report that the tiles already tell. */
+const TILE_ROWS = Object.freeze(['distance', 'time', 'wake', 'mapped', 'places', 'battles', 'deepest']);
+/** The rows whose value is a list of things, shown as chips. */
+const LIST_ROWS = Object.freeze(['gathered', 'found', 'enemies', 'crafted', 'cards', 'blueprints', 'used', 'pack']);
+
+/**
+ * The rest of the report, under the tiles: the rows the tiles do not tell,
+ * and only those with something to say (how it ended and what was kept or
+ * lost are always there). `[{ key, label, value, items }]`: `items` is the
+ * value split into its things for a row that lists them ("3 stone", "1
+ * herbs"), else null.
+ */
+export function reportDetails(r) {
+  return reportRows(r)
+    .filter((row) => !TILE_ROWS.includes(row.key))
+    .filter((row) => row.key === 'ended' || row.key === 'pack' || !['none', 'nothing'].includes(row.value))
+    .map((row) => ({ ...row, items: LIST_ROWS.includes(row.key) && !['none', 'nothing'].includes(row.value) ? row.value.split(/, | · /) : null }));
+}
+
 /**
  * "+37 insight · places 10, explored 9, lore 8, studied 6, depth 5": W13,
  * lore, studied and depth only when they earned something.
