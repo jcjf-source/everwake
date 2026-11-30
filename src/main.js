@@ -405,19 +405,36 @@ async function boot() {
   let walkGlide = null;
   /** The hex the player last stepped from (one away), so the 3D figure faces the way it walked; null after a jump. */
   let cameFrom = null;
+  /** The glide under way at `now`: raw progress `t` and how far along its hex the token is, `k`; null when at rest. */
+  function glideAt(now) {
+    if (!walkGlide) return null;
+    const t = glide.progress(walkGlide.start, walkGlide.duration, now);
+    if (t >= 1) return null;
+    return { from: walkGlide.from, to: walkGlide.to, t, k: glide.chain(glide.glideEase(walkGlide.kind, t), walkGlide.lead) };
+  }
   function playerMotion() {
     const now = performance.now();
     if (!hexEquals(shownAt, player.position)) {
       const step = hexDistance(shownAt, player.position) === 1;
       cameFrom = step ? shownAt : null;
-      walkGlide = motion && step ? { from: shownAt, to: { ...player.position }, start: now } : null;
+      if (motion && step) {
+        // A walk keeps moving: a step taken while the token still glides takes over from where it
+        // is, at a steady pace until the walk's last hex (render/motion.js).
+        const before = glideAt(now);
+        const more = travel.active;
+        walkGlide = {
+          from: shownAt, to: { ...player.position }, start: now,
+          kind: glide.glideKind(!!before, more),
+          lead: before ? 1 - before.k : 0,
+          duration: before || more ? glide.WALK_GLIDE_MS : glide.STEP_GLIDE_MS,
+        };
+      } else walkGlide = null;
       shownAt = { ...player.position };
     }
-    if (!walkGlide) return null;
-    const t = glide.progress(walkGlide.start, glide.STEP_GLIDE_MS, now);
-    if (t >= 1) { walkGlide = null; return null; }
+    const m = glideAt(now);
+    if (!m) { walkGlide = null; return null; }
     requestAnimationFrame(() => surface.requestRepaint());
-    return { from: walkGlide.from, to: walkGlide.to, t };
+    return m;
   }
 
   const surface = attachCanvasSurface(
@@ -528,6 +545,8 @@ async function boot() {
   // Larger-world pass: a recentre that follows the player glides there (render/motion.js);
   // any other camera change (a pan, a zoom, a jump) cancels the glide.
   let camGlide = null;
+  let camFollow = null;
+  let followHeld = false;
   function glideCamera(target) {
     if (!motion) { updateCamera(target); return; }
     camGlide = { fromX: cam.x, fromY: cam.y, toX: target.x, toY: target.y, start: performance.now() };
@@ -544,7 +563,39 @@ async function boot() {
 
   function updateCamera(next) {
     camGlide = null;
+    camFollow = null;
     setCamera(next);
+  }
+
+  // On a walk along a route the camera follows the token instead (render/motion.js): it closes on
+  // the point the token is drawn at, a little behind it, and settles when the walk ends. Panning
+  // by hand lets go of the walk (`followHeld`) until the next one starts.
+  function followWalk() {
+    if (camFollow) return;
+    camGlide = null;
+    const mine = { last: performance.now() };
+    camFollow = mine;
+    const tick = () => {
+      if (camFollow !== mine) return;
+      const now = performance.now();
+      const share = glide.followShare(Math.min(64, now - mine.last));
+      mine.last = now;
+      const m = glideAt(now);
+      const to = camera.centerOnHex(cam, player.position);
+      const from = m ? camera.centerOnHex(cam, m.from) : to;
+      const k = m ? m.k : 1;
+      const target = camera.clampCamera({ ...cam, x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k });
+      const dx = target.x - cam.x;
+      const dy = target.y - cam.y;
+      if (!travel.active && !m && Math.hypot(dx, dy) < 0.25) {
+        camFollow = null;
+        setCamera(target);
+        return;
+      }
+      setCamera({ ...cam, x: cam.x + dx * share, y: cam.y + dy * share });
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }
 
   function setCamera(next) {
@@ -561,6 +612,8 @@ async function boot() {
    * goes under the bottom stack (the hand bar, G04, is tall on phones).
    */
   function followPlayer() {
+    if (camFollow) return;
+    if (motion && travel.active && !followHeld) { followWalk(); return; }
     const { width, height } = surface.getSize();
     const view = mainView(width, height);
     const c = hexToScreen(view, player.position);
@@ -817,6 +870,7 @@ async function boot() {
           readoutText = gatherText.describeInReach(labelOf(action.preview.target), nodeInfo(action.preview.target));
           break;
         }
+        followHeld = false;
         travel.start(action.preview.path); // first step now; onTravelEvent updates the readout
         break;
       case 'unexplored':
@@ -1545,6 +1599,7 @@ async function boot() {
       handleTap(hexAt(point));
     },
     onPan(dx, dy) {
+      followHeld = true;
       updateCamera((tilted ? tilt.panByTilt : camera.panBy)(cam, dx, dy));
     },
     onZoom(factor, x, y) {

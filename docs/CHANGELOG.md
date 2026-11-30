@@ -5,6 +5,14 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### A walk that flows
+Walking a route stopped and started on every hex, and the camera stood still and then swept across. Both are smoother now; the pace (a step every 220 ms) and the rules are unchanged.
+- **The wanderer keeps moving.** On a walk you ease in on the first hex, cross the ones between at a steady pace and ease out on the last. Before, every hex was its own start and stop, with a short wait between.
+- **The camera follows a walk**, a little behind you, and settles when you arrive. Pan the map by hand and it lets go until your next walk. A single step still only recentres near the edge of the view.
+- Reduced motion is as before: steps and the camera snap.
+- No save change.
+- **Measured, not played:** stepping the new glide at 60 frames a second over a six-hex walk, the wanderer never stands still between hexes (13 frames before) and its fastest is 1.3 times the steady pace (2.2 before). Whether it feels right has not been judged by hand.
+
 ### Simulation bots use healing items
 - **Battle labs** (`sim:battles`, `sim:cards`): fighters now carry healing items (the expedition's starting kit of 2 rations and a potion; more for the later decks in the battle lab), and every bot can use them.
   - Spam drinks its biggest heal at a third of its health.

@@ -4,7 +4,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { easeInOut, progress, lerpPoint, tokenPoint, HOP, STEP_GLIDE_MS } from '../src/render/motion.js';
+import {
+  easeInOut, easeIn, easeOut, glideEase, glideKind, chain, followShare, progress, lerpPoint, tokenPoint,
+  HOP, STEP_GLIDE_MS, WALK_GLIDE_MS,
+} from '../src/render/motion.js';
 import { STEP_DELAY_MS } from '../src/systems/travel.js';
 
 test('easing starts and ends still, is symmetric, and clamps', () => {
@@ -37,6 +40,44 @@ test('the token glides from hex to hex and hops at mid-step', () => {
   assert.ok(Math.abs(mid.y + HOP * 40) < 1e-9, 'up by the hop');
 });
 
-test('a glide ends before the next step of a walk', () => {
+test('a step by hand ends its glide before the next could come', () => {
   assert.ok(STEP_GLIDE_MS < STEP_DELAY_MS);
+});
+
+test('a walk eases in on its first hex, keeps a steady pace, and eases out on its last', () => {
+  assert.equal(glideKind(false, false), 'both', 'a step by hand');
+  assert.equal(glideKind(false, true), 'in');
+  assert.equal(glideKind(true, true), 'steady');
+  assert.equal(glideKind(true, false), 'out');
+  for (const kind of ['both', 'in', 'steady', 'out']) {
+    assert.equal(glideEase(kind, 0), 0);
+    assert.equal(glideEase(kind, 1), 1);
+    for (let t = 0; t < 1; t += 0.05) assert.ok(glideEase(kind, t + 0.05) >= glideEase(kind, t), `${kind} never goes back`);
+  }
+  assert.equal(glideEase('steady', 0.3), 0.3);
+  // Where one kind hands over to the next, the pace is the steady one: no lurch between hexes.
+  const d = 1e-4;
+  assert.ok(easeIn(d) / d < 0.01, 'starts from rest');
+  assert.ok(Math.abs((1 - easeIn(1 - d)) / d - 1) < 0.01, 'ends at walking pace');
+  assert.ok(Math.abs(easeOut(d) / d - 1) < 0.01, 'starts at walking pace');
+  assert.ok((1 - easeOut(1 - d)) / d < 0.01, 'comes to rest');
+});
+
+test('a step taken mid-glide carries on from where the token was', () => {
+  assert.equal(chain(0, 0.1), -0.1, 'a tenth of a hex short of the hex it leaves');
+  assert.equal(chain(1, 0.1), 1);
+  assert.equal(chain(0.5), 0.5, 'from rest: unchanged');
+  // The glide outlasts the pause between steps, so the next step finds the token moving.
+  assert.ok(WALK_GLIDE_MS > STEP_DELAY_MS);
+  const a = { x: 0, y: 0 };
+  const b = { x: 100, y: 0 };
+  assert.equal(tokenPoint(a, b, 0, 40, chain(0, 0.1)).x, -10);
+});
+
+test('the following camera closes on its target without overshooting', () => {
+  assert.equal(followShare(0), 0);
+  assert.ok(followShare(16) > 0 && followShare(16) < followShare(32));
+  assert.ok(followShare(1e6) <= 1);
+  // Two short frames close as much as one long one.
+  assert.ok(Math.abs(1 - (1 - followShare(10)) ** 2 - followShare(20)) < 1e-12);
 });

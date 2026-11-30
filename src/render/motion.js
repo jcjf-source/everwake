@@ -4,37 +4,100 @@
  * the camera glides when it recentres. Pure helpers only; main.js owns the
  * timers. Nothing here touches game state: a step is still one whole turn,
  * resolved before its glide starts.
+ *
+ * A step taken by hand eases in and out. On a walk along a route the token
+ * keeps moving instead: it eases in on the first hex, crosses the middle
+ * ones at a steady pace and eases out on the last (`glideEase`), and the
+ * camera follows it (main.js).
  */
 
-/** How long the token takes to cross one hex (just under STEP_DELAY_MS, so a walk flows). */
+/** How long the token takes to cross one hex on a step by hand (just under STEP_DELAY_MS). */
 export const STEP_GLIDE_MS = 190;
+/**
+ * How long a glide lasts on a walk. A little over STEP_DELAY_MS (220), so
+ * the next step always arrives while the token is still moving and takes
+ * over from where it is (`chain`): the token never stands waiting on a hex.
+ */
+export const WALK_GLIDE_MS = 250;
 /** How long a camera recentre takes. */
 export const CAMERA_GLIDE_MS = 420;
+/** How quickly the camera closes on the token while it follows a walk (time constant, ms). */
+export const CAMERA_FOLLOW_MS = 260;
 /** Height of the footstep hop, as a fraction of the hex size. */
 export const HOP = 0.1;
 
+const clamp01 = (t) => Math.min(1, Math.max(0, t));
+
 /** Smooth start and stop, 0..1 → 0..1. */
 export function easeInOut(t) {
-  const x = Math.min(1, Math.max(0, t));
+  const x = clamp01(t);
   return x < 0.5 ? 2 * x * x : 1 - ((-2 * x + 2) ** 2) / 2;
+}
+
+/** From rest up to walking pace: starts still and ends at the steady pace of `t` itself. */
+export function easeIn(t) {
+  const x = clamp01(t);
+  return 2 * x * x - x * x * x;
+}
+
+/** From walking pace down to rest: `easeIn` mirrored. */
+export function easeOut(t) {
+  return 1 - easeIn(1 - clamp01(t));
+}
+
+/**
+ * How far along its hex a glide of `kind` is at raw progress `t`:
+ * 'both' (a step by hand), 'in' (a walk's first hex), 'steady' (its middle
+ * hexes) or 'out' (its last).
+ */
+export function glideEase(kind, t) {
+  if (kind === 'in') return easeIn(t);
+  if (kind === 'out') return easeOut(t);
+  if (kind === 'steady') return clamp01(t);
+  return easeInOut(t);
+}
+
+/**
+ * The kind of glide for a step: `moving` if the token was still gliding
+ * when the step was taken, `more` if the walk goes on after it.
+ */
+export function glideKind(moving, more) {
+  if (moving) return more ? 'steady' : 'out';
+  return more ? 'in' : 'both';
+}
+
+/**
+ * A glide that takes over from one still `lead` (0..1) of a hex short of
+ * its end: eased progress `k` becomes a position from `-lead` to 1 along
+ * the new hex, so the token carries on from where it was.
+ */
+export function chain(k, lead = 0) {
+  return (1 + lead) * k - lead;
 }
 
 /** Progress 0..1 of a glide that started at `start` and lasts `duration`, at `now`. */
 export function progress(start, duration, now) {
   if (!(duration > 0)) return 1;
-  return Math.min(1, Math.max(0, (now - start) / duration));
+  return clamp01((now - start) / duration);
 }
 
-/** The point `t` (0..1) of the way from `a` to `b`. */
+/** The point `t` of the way from `a` to `b`. */
 export function lerpPoint(a, b, t) {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+/** How much of the way a camera following its target closes in `dt` ms. */
+export function followShare(dt, tau = CAMERA_FOLLOW_MS) {
+  return dt > 0 ? 1 - Math.exp(-dt / tau) : 0;
 }
 
 /**
  * Where to draw the token on screen, gliding from `from` to `to` (screen
  * points) at raw progress `t`, with a hop of `HOP × size` at mid-step.
+ * `k` is how far along it is (`glideEase`, `chain`); eased in and out if
+ * not given.
  */
-export function tokenPoint(from, to, t, size) {
-  const p = lerpPoint(from, to, easeInOut(t));
-  return { x: p.x, y: p.y - Math.sin(Math.PI * Math.min(1, Math.max(0, t))) * HOP * size };
+export function tokenPoint(from, to, t, size, k = easeInOut(t)) {
+  const p = lerpPoint(from, to, k);
+  return { x: p.x, y: p.y - Math.sin(Math.PI * clamp01(t)) * HOP * size };
 }

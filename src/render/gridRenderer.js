@@ -315,11 +315,11 @@ function isOnScreen(view, h, width, height) {
 
 /**
  * Where the player's token is drawn: gliding between hexes while
- * `frame.playerMotion` `{ from, to, t }` is set (render/motion.js), else null
+ * `frame.playerMotion` `{ from, to, t, k }` is set (render/motion.js), else null
  * (the player's hex centre).
  */
 function playerPoint(view, frame) {
   const m = frame.playerMotion;
   if (!m) return null;
-  return tokenPoint(hexToScreen(view, m.from), hexToScreen(view, m.to), m.t, view.size);
+  return tokenPoint(hexToScreen(view, m.from), hexToScreen(view, m.to), m.t, view.size, m.k);
 }
