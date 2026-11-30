@@ -118,6 +118,7 @@
 import { createRng, hashInts } from '../core/rng.js';
 import { ENEMY_TYPES, patternOf, phaseOf, stepProblem } from '../data/enemies.js';
 import { AFFIXES, affixesProblem, rankedHealth } from '../data/elites.js';
+import { GUARD } from '../data/guards.js';
 import { ITEMS, itemDef, SLOTS } from '../data/items.js';
 import { BATTLE_CARDS, BASIC_STRIKE, battleCardDef, cardAs, canHone, isChargedCard, needsTarget } from '../data/battleCards.js';
 import { CHARGE_BONUS, damageOf, playerStats } from './combat.js';
@@ -1122,7 +1123,8 @@ function strengthProblem(e, what) {
   const def = ENEMY_TYPES[e.type];
   const ap = affixesProblem(e.affixes);
   if (ap) return `${what}: ${ap}`;
-  const most = rankedHealth(def.health + MAX_TIER_HEALTH, e.affixes);
+  // (The most any enemy of its type can have: the furthest tier's, as a site's guard.)
+  const most = rankedHealth(Math.round((def.health + MAX_TIER_HEALTH) * GUARD.health), e.affixes);
   if (!Number.isSafeInteger(e.maxHealth) || e.maxHealth < def.health || e.maxHealth > most) return `${what} maximum health is impossible`;
   if (!Number.isSafeInteger(e.attack) || e.attack < def.attack) return `${what} attack is impossible`;
   if (!Number.isSafeInteger(e.charge) || (def.charge ? e.charge < def.charge : e.charge !== 0)) return `${what} charge is impossible`;

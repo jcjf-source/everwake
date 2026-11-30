@@ -233,7 +233,7 @@ test('saves: the run deck, the techniques known and a spoils pick under way all 
   takeDeckChoice(game, { cut: 'lunge' });
   teachTechnique(game, 0, 3);
   // A fight, won, leaves its spoils pick up.
-  const wolf = game.enemies.list.find((e) => e.type === 'wolf');
+  const wolf = game.enemies.list.find((e) => e.type === 'wolf' && !e.site);
   const beside = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]].map(([q, r]) => ({ q: wolf.position.q + q, r: wolf.position.r + r }))
     .find((h) => world.isWalkable(h) && !world.poiAt(h) && !game.enemies.at(h));
   game.player.position = beside;

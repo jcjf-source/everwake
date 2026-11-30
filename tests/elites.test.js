@@ -4,6 +4,8 @@
  * technique for beating one, and how they are named.
  */
 import { test } from 'node:test';
+import { GUARD } from '../src/data/guards.js';
+import { MAX_TIER_HEALTH } from '../src/world/tiers.js';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexNeighbors } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
@@ -82,7 +84,8 @@ test('the world decides which enemies are elites and champions: seeded, never ne
   for (const id of AFFIX_IDS) assert.ok(ranked.some((e) => e.elite.includes(id)), `something ${id}`);
   for (const e of placed) {
     assert.deepEqual(e.elite ?? null, eliteOf(world, e), 'the roster says what the world says');
-    const base = ENEMY_TYPES[e.type].health + tierDefOf(world, e.home).health;
+    // (A site's guard has GUARD.health times its kind's health, before its rank's share.)
+    const base = Math.round((ENEMY_TYPES[e.type].health + tierDefOf(world, e.home).health) * (e.site ? GUARD.health : 1));
     assert.equal(e.maxHealth, rankedHealth(base, e.elite));
     assert.equal(e.maxHealth, enemyMaxHealth(world, e));
     if (e.elite) {
@@ -197,7 +200,7 @@ test('affixes are idle in sleep, are saved with the battle, and impossible ones 
   assert.throws(() => fight(wolf('enraged', 'enraged')), /one twice/);
   assert.deepEqual(fight(wolf()).serialize().enemies[0].affixes, []);
   // A champion may have a champion's health; an elite may not.
-  const most = rankedHealth(ENEMY_TYPES.wolf.health + 12, ['enraged', 'warded']);
+  const most = rankedHealth(Math.round((ENEMY_TYPES.wolf.health + MAX_TIER_HEALTH) * GUARD.health), ['enraged', 'warded']);
   assert.ok(restoreBattle({ ...data, enemies: [{ ...data.enemies[0], maxHealth: most, health: 1 }] }, 4242).ok);
   assert.match(restoreBattle({ ...data, enemies: [{ ...data.enemies[0], affixes: ['enraged'], maxHealth: most, health: 1 }] }, 4242).error, /maximum health/);
 });
@@ -264,7 +267,7 @@ test('a champion in the world: far more health, two affixes on its plate, and an
   standBeside(game, champion);
   const name = ENEMY_TYPES[champion.type].name;
   const [a, b2] = champion.elite.map((id) => affixDef(id).name);
-  assert.equal(champion.maxHealth, Math.round(CHAMPION.health * (ENEMY_TYPES[champion.type].health + tierDefOf(world, champion.home).health)));
+  assert.equal(champion.maxHealth, Math.round(CHAMPION.health * Math.round((ENEMY_TYPES[champion.type].health + tierDefOf(world, champion.home).health) * (champion.site ? GUARD.health : 1))));
   assert.equal(enemyText.rankId(champion.elite), 'champion');
   assert.ok(enemyText.describeEnemy(champion, 'idle').startsWith(`Champion ${name} (${a}, ${b2}) · health`));
   const hexText = enemyText.describeEnemyHex('Here', champion, 'idle');

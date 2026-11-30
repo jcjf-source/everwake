@@ -1,0 +1,138 @@
+/**
+ * Threat: how a fight with one enemy looks from where the player stands
+ * now, as one of four words. It is the game's answer to enemy levels: no
+ * number on the enemy, but a reading of it against you, so the same
+ * skeleton is "beyond you" on a first expedition and "a fair fight" later.
+ *
+ * The reading is an estimate, not the battle rules: `threatScore` walks the
+ * enemy's pattern turn by turn with a plain picture of a turn of yours.
+ * You have ENERGY actions. Against a blow you spend up to BLOCKERS of them
+ * on block (BLOCK each) and take what is left over, plus a small share of
+ * every blow for the turns the hand has no block in it; the rest of your
+ * actions strike, for your attack through its armor (more for each
+ * technique in the deck). A guard's block soaks your strikes first, a
+ * stance is struck once from behind your block, an opening is struck for more, a roar adds to its attack,
+ * and a blow from behind a ward is stopped if your strikes break the ward.
+ * The score is what you would take before it falls, as a share of the
+ * health you have **now**: being hurt makes everything read harder, which
+ * is true. A fight not over in MOST_TURNS reads as beyond you.
+ *
+ * THREAT_BOUNDS were set against the battle lab (tools/sim/battles.mjs):
+ * what its bots win almost untouched reads "beneath you", what they win at
+ * some cost "a fair fight", what costs them most of their health or their
+ * healing "dangerous", and what they mostly lose "beyond you". The bots
+ * play each turn well, so a real player should read these as the best case.
+ *
+ * Simulation only (no DOM).
+ */
+import { ENEMY_TYPES, patternOf } from '../data/enemies.js';
+import { AFFIXES } from '../data/elites.js';
+import { CHARGE_BONUS, playerStats } from './combat.js';
+import { enemyAttackOf } from './bands.js';
+
+/** The four readings, easiest first. */
+export const THREATS = Object.freeze(['beneath', 'fair', 'dangerous', 'beyond']);
+
+/** A score under each bound reads as that threat; at or over the last, `beyond`. */
+export const THREAT_BOUNDS = Object.freeze({ beneath: 0.12, fair: 0.4, dangerous: 0.85 });
+
+/** Actions in a turn of yours, for the estimate (systems/battle.js BATTLE_ENERGY). */
+const ENERGY = 3;
+/** The block cards a turn can be counted on for, and what each gives. */
+const BLOCKERS = 3;
+const BLOCK = 5;
+/** How many of those a hand nearly always holds. */
+const SURE_BLOCKERS = 2;
+/** The share of every blow that lands anyway: the hands with no block in them. */
+const LEAK = 0.05;
+/** What a strike adds to your attack, for the estimate (a Slash). */
+const STRIKE_BONUS = 1;
+/** Each technique in the run deck is worth this much more damage, up to MOST_DECK in all. */
+const PER_TECHNIQUE = 0.06;
+const MOST_DECK = 0.6;
+/** A fight this long is not one you win. */
+const MOST_TURNS = 40;
+
+/**
+ * The threat score of `foe` against `you`: about the share of your health
+ * the fight would cost (Infinity: you would not bring it down). Pure.
+ * @param {{ health: number, attack: number, defense: number, techniques?: number }} you
+ * @param {{ type: string, health: number, maxHealth?: number, attack: number, affixes?: string[] }} foe
+ */
+export function threatScore(you, foe) {
+  const def = ENEMY_TYPES[foe.type];
+  const affixes = foe.affixes ?? [];
+  const has = (id) => affixes.includes(id);
+  const maxHealth = foe.maxHealth ?? foe.health;
+  const deck = 1 + Math.min(MOST_DECK, PER_TECHNIQUE * (you.techniques ?? 0));
+  const strike = Math.max(1, you.attack + STRIKE_BONUS - def.defense) * deck;
+  const through = (attack) => Math.max(1, attack - you.defense);
+  // A rallying one's company: two more at half health, fighting too.
+  let health = foe.health * (has('rallying') ? 2 : 1);
+  const crowd = has('rallying') ? 1.8 : 1;
+  let attack = foe.attack;
+  let block = has('warded') ? AFFIXES.warded.block : 0;
+  let fury = 0;
+  let taken = 0;
+  // You block a blow whole if you can, unless its every turn is such a blow: then one action always strikes.
+  const lull = def.pattern.some((s) => s.kind !== 'attack' || through(attack + (s.more ?? 0)) * (s.hits ?? 1) <= (ENERGY - 1) * BLOCK);
+  const most = lull ? BLOCKERS : ENERGY - 1;
+  for (let turn = 0; turn < MOST_TURNS; turn++) {
+    const pattern = patternOf(def, Math.min(maxHealth, health), maxHealth);
+    const step = pattern[turn % pattern.length];
+    // What it means to do this turn, and so how many of your actions go on block.
+    let coming = 0;
+    // (A flurry of small blows is the easiest kind to dodge whole or turn on armor: counted at three quarters.)
+    if (step.kind === 'attack') coming = through(attack + (step.more ?? 0) + (step.charge ? CHARGE_BONUS : 0)) * (step.hits ?? 1) * ((step.hits ?? 1) > 1 ? 0.75 : 1) * crowd;
+    let strikes = ENERGY;
+    // A blow from behind its ward: break the ward with this turn's strikes and it never comes.
+    if (step.kind === 'attack' && step.behind && strike * ENERGY > block) coming = 0;
+    const blockers = Math.min(most, Math.ceil(coming / BLOCK));
+    strikes -= blockers;
+    // (A hand rarely holds a third block card: it counts for half.)
+    const blocked = Math.min(blockers, SURE_BLOCKERS) * BLOCK + Math.max(0, blockers - SURE_BLOCKERS) * BLOCK * 0.5;
+    const past = Math.max(0, coming - blocked);
+    let hurt = coming > 0 ? Math.max(coming * LEAK, past) : 0;
+    // A bleeding bite takes hold when some of it gets past your block, which now and then it does.
+    if (coming > 0 && step.bleed) hurt += step.bleed * 1.5 * (past > 0 ? 1 : 0.35);
+    // What your strikes do: a stance is struck once and answered, an opening pays more, block soaks first.
+    const each = strike + (step.kind === 'wait' ? step.open ?? 0 : 0);
+    // A stance: you block first and strike once, so its answer lands on your block.
+    if (step.kind === 'counter') {
+      const answer = through(attack - (step.less ?? 0));
+      strikes = 1;
+      hurt += Math.max(answer * LEAK, answer - (ENERGY - 1) * BLOCK);
+    }
+    // A vengeful one answers every strike; some of yours go round it (spells, reach) or land behind block.
+    if (has('vengeful')) hurt += through(Math.ceil(attack * AFFIXES.vengeful.share)) * strikes * 0.25;
+    const dealt = Math.max(0, each * strikes - block);
+    health -= dealt;
+    taken += hurt;
+    if (health <= 0) return (taken * (has('wakeful') ? 1.05 : 1)) / Math.max(1, you.health);
+    // Its turn: block down, then what it does.
+    block = 0;
+    if (step.kind === 'guard' || step.kind === 'ward') block += step.block;
+    if (step.kind === 'roar') attack += step.rage;
+    if (has('enraged') && fury < AFFIXES.enraged.most) { fury += AFFIXES.enraged.rage; attack += AFFIXES.enraged.rage; }
+    if (has('warded')) block += AFFIXES.warded.block;
+  }
+  return Infinity;
+}
+
+/** The reading for a score: one of THREATS. */
+export function threatWord(score) {
+  if (score < THREAT_BOUNDS.beneath) return 'beneath';
+  if (score < THREAT_BOUNDS.fair) return 'fair';
+  if (score < THREAT_BOUNDS.dangerous) return 'dangerous';
+  return 'beyond';
+}
+
+/** How `enemy` (a roster enemy: systems/enemies.js) reads against the player now: one of THREATS. */
+export function threatOf(game, enemy) {
+  const p = game.player;
+  const { attack, defense } = playerStats(p);
+  return threatWord(threatScore(
+    { health: p.health, attack, defense, techniques: p.deck?.techniques?.length ?? 0 },
+    { type: enemy.type, health: enemy.health, maxHealth: enemy.maxHealth, attack: enemyAttackOf(game, enemy), affixes: enemy.elite ?? [] },
+  ));
+}

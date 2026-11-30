@@ -31,7 +31,7 @@ import * as BT from '../src/ui/battleText.js';
 import * as PT from '../src/ui/pouchText.js';
 import { describeEvent, describeEvents } from '../src/ui/clockText.js';
 import { asciiWorld } from './helpers/asciiMap.js';
-import { battleAct, fleeBattle, loseBattle, winBattle } from './helpers/battle.js';
+import { battleAct, fleeBattle, loseBattle, winBattle, patchHealth } from './helpers/battle.js';
 
 // ---------------------------------------------------------------- pure battles
 
@@ -237,7 +237,7 @@ function battleGame(pouch) {
   const game = createGame(realWorld);
   game.player.pouch = pouch.map((c) => ({ ...c }));
   const turns = newTurns();
-  const wolf = game.enemies.list.find((e) => e.type === 'wolf');
+  const wolf = game.enemies.list.find((e) => e.type === 'wolf' && !e.site);
   const spot = [...hexesInRange(wolf.position, 1)].find((h) => !hexEquals(h, wolf.position) && realWorld.isWalkable(h) && hexDistance(h, realWorld.sanctuary) >= 3);
   game.player.position = spot;
   game.memory.observe(spot, SIGHT_RADIUS);
@@ -299,7 +299,8 @@ test('after a win the pouch keeps the charges left; spent cards are gone', () =>
   assert.match(describeEvents(r1.events), /Fire Flask is spent/);
   assert.deepEqual(game.player.pouch, [{ id: 'whirlwind', charges: 2 }, { id: 'fireFlask', charges: 1 }], 'the pouch is written back only when the battle ends');
   let last = game.battle;
-  if (game.battle) { last = game.battle; winBattle(turns, game); }
+  // (Made sturdy first, which rebuilds the battle: `last` must be the one that is then won.)
+  if (game.battle) { game.player.maxHealth = 999; game.player.health = 999; patchHealth(game); last = game.battle; winBattle(turns, game, { sturdy: false }); }
   assert.equal(game.battle, null);
   const left = last.charged().filter((c) => c.charges > 0);
   assert.deepEqual(game.player.pouch, left);

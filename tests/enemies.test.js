@@ -1,4 +1,6 @@
 import { test } from 'node:test';
+import { GUARD, SITE_GUARDS, GUARD_FROM, validateSiteGuards } from '../src/data/guards.js';
+import { tierOf as tierOfHex } from '../src/world/tiers.js';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexEquals, hexKey, hexNeighbors } from '../src/world/hex.js';
 import { tierDefOf } from '../src/world/tiers.js';
@@ -88,7 +90,7 @@ test('spawns are deterministic, on dry walkable land, apart, and clear of the sa
   const seen = new Set();
   for (const seed of SEEDS) {
     const w = worldOf(seed);
-    assert.ok(w.enemySpawns.length >= 20 && w.enemySpawns.length <= 70, `${seed}: ${w.enemySpawns.length} enemies`);
+    assert.ok(w.enemySpawns.length >= 20 && w.enemySpawns.length <= 90, `${seed}: ${w.enemySpawns.length} enemies`);
     const keys = new Set();
     w.enemySpawns.forEach((e, i) => {
       assert.equal(e.id, i);
@@ -96,8 +98,12 @@ test('spawns are deterministic, on dry walkable land, apart, and clear of the sa
       const t = w.tileAt(e);
       assert.ok(TERRAIN[t.terrain].walkable && t.terrain !== 'shallowWater', `${seed} ${hexKey(e)} on ${t.terrain}`);
       assert.equal(w.poiAt(e), null, 'never on a POI');
-      assert.ok(hexDistance(e, w.sanctuary) >= CLEARANCE, 'clear of the sanctuary');
-      assert.ok(hexDistance(e, w.sanctuary) > Math.max(...ENEMY_TYPE_IDS.map((id) => ENEMY_TYPES[id].detectRange)) + 1);
+      // A site's guard notices nothing, so it may stand nearer the sanctuary than anything that roams.
+      if (e.site) assert.ok(hexDistance(e, w.sanctuary) >= GUARD_FROM, 'a guard, clear of the sanctuary');
+      else {
+        assert.ok(hexDistance(e, w.sanctuary) >= CLEARANCE, 'clear of the sanctuary');
+        assert.ok(hexDistance(e, w.sanctuary) > Math.max(...ENEMY_TYPE_IDS.map((id) => ENEMY_TYPES[id].detectRange)) + 1);
+      }
       keys.add(hexKey(e));
     });
     assert.equal(keys.size, w.enemySpawns.length, 'one enemy per hex');
@@ -106,25 +112,40 @@ test('spawns are deterministic, on dry walkable land, apart, and clear of the sa
   assert.deepEqual([...seen].filter((t) => !['bear', 'wisp', 'husk'].includes(t)).sort(), ['adder', 'boar', 'crows', 'skeleton', 'wolf']);
 });
 
-test('beasts live in their habitat and skeletons guard ruins', () => {
+test('beasts live in their habitat, and guards stand beside the sites they hold', () => {
+  assert.deepEqual(validateSiteGuards(), []);
   let guards = 0;
   let ruins = 0;
+  const kinds = new Set();
   for (const seed of SEEDS) {
     const w = worldOf(seed);
+    const held = new Set();
     for (const e of w.enemySpawns) {
-      if (e.type === 'skeleton' || e.type === 'husk') {
-        assert.ok(hexNeighbors(e).some((n) => w.poiAt(n)?.type === 'ruins'), `${seed}: ${e.type} ${hexKey(e)} beside ruins`);
-        // A husk stands guard only far enough out.
-        if (e.type === 'husk') assert.ok(hexNeighbors(e).some((n) => w.poiAt(n)?.type === 'ruins' && hexDistance(n, w.sanctuary) >= ENEMY_TYPES.husk.guards.from));
+      if (e.site) {
+        // A guard: beside its site, of a type its kind and tier can be held by, one to a site.
+        const site = w.poiAt(e.site);
+        assert.ok(site && hexDistance(e, e.site) === 1, `${seed}: ${e.type} ${hexKey(e)} beside its site`);
+        const table = SITE_GUARDS[site.type];
+        assert.ok(table, `${seed}: a ${site.type} is never held`);
+        assert.ok(table.who[tierOfHex(w, site)].some(([, x]) => x.type === e.type), `${seed}: ${e.type} holds a ${site.type}`);
+        assert.ok(!held.has(hexKey(e.site)), 'one guard to a site');
+        held.add(hexKey(e.site));
+        kinds.add(site.type);
       } else {
         assert.ok((ENEMY_TYPES[e.type].habitat[w.tileAt(e).terrain] ?? 0) > 0, `${seed}: ${e.type} on ${w.tileAt(e).terrain}`);
         assert.ok(hexDistance(e, w.sanctuary) >= (ENEMY_TYPES[e.type].from ?? 0), `${seed}: ${e.type} too near the sanctuary`);
       }
     }
-    guards += w.enemySpawns.filter((e) => e.type === 'skeleton' || e.type === 'husk').length;
+    guards += w.enemySpawns.filter((e) => e.site && w.poiAt(e.site).type === 'ruins').length;
     ruins += w.pois.filter((p) => p.type === 'ruins' && hexDistance(p, w.sanctuary) > CLEARANCE).length;
+    // Every kind of site that can be held has free ones too.
+    for (const type of Object.keys(SITE_GUARDS)) {
+      const sites = w.pois.filter((p) => p.type === type);
+      if (sites.length >= 4) assert.ok(sites.some((p) => !held.has(hexKey(p))), `${seed}: every ${type} is held`);
+    }
   }
   assert.ok(guards >= ruins * 0.5, `most ruins are guarded (${guards} of ${ruins})`);
+  assert.deepEqual([...kinds].sort(), ['camp', 'cave', 'chest', 'ruins', 'shrine'], 'every kind of site is held somewhere');
 });
 
 test('placement does not depend on map size away from the edge (chunk-ready)', () => {
@@ -142,9 +163,9 @@ test('golden fingerprint (bump ENEMY_LAYOUT_VERSION if this changes on purpose)'
   assert.equal(w.enemyLayoutVersion, ENEMY_LAYOUT_VERSION);
   let h = 0;
   for (const e of w.enemySpawns) h = (Math.imul(h, 31) + e.q * 131 + e.r * 7 + e.type.length) | 0;
-  assert.deepEqual({ n: w.enemySpawns.length, h }, { n: 28, h: GOLDEN_HASH });
+  assert.deepEqual({ n: w.enemySpawns.length, h }, { n: 35, h: GOLDEN_HASH });
 });
-const GOLDEN_HASH = -1592366271; // layout 2: adders, crows, bears, wisps and warden husks
+const GOLDEN_HASH = -1820121181; // layout 4: guards at every kind of site (2: adders, crows, bears, wisps and warden husks; 3: none near the pass)
 
 test('a new game puts every enemy at home, unaware, at full health', () => {
   const w = worldOf('everwake');
@@ -154,7 +175,8 @@ test('a new game puts every enemy at home, unaware, at full health', () => {
     const s = w.enemySpawns[e.id];
     assert.ok(hexEquals(e.position, s) && hexEquals(e.home, s));
     assert.equal(e.mode, 'idle');
-    const base = ENEMY_TYPES[e.type].health + tierDefOf(w, s).health;
+    // (A site's guard has GUARD.health times its kind's health, before its rank's share.)
+    const base = Math.round((ENEMY_TYPES[e.type].health + tierDefOf(w, s).health) * (e.site ? GUARD.health : 1));
     assert.equal(e.health, rankedHealth(base, e.elite), 'full health for its home tier (G10), an elite\'s share more');
     assert.equal(e.maxHealth, e.health);
     assert.equal(game.enemies.at(s), e);

@@ -87,7 +87,7 @@ import { researchProblem } from './research.js';
 import { groundOf } from './tools.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 27; // 27: the pass and its guardian (the world's layout, a relic rule)
+export const SAVE_VERSION = 28; // 28: site guards and steeper distance tiers (the world's enemies and their strength)
 
 /** The widest sight a player can have (base plus every Cartographer level). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer'));

@@ -324,7 +324,8 @@ async function boot() {
   const sightedSites = () => memory.sightedHexes().map(sightedInfo).filter(Boolean);
   // Enemies are mobile: known only while their hex is in sight.
   const enemyInfo = (h) => (h && memory.isVisible(h) ? game.enemies.at(h) : null);
-  const enemyNoteFor = (h) => { const e = enemyInfo(h); return e ? enemyText.enemyNote(e, enemyIntent(game, e)) : ''; };
+  const { threatOf } = await import('./systems/threat.js');
+  const enemyNoteFor = (h) => { const e = enemyInfo(h); return e ? enemyText.enemyNote(e, enemyIntent(game, e), threatOf(game, e)) : ''; };
   const noteFor = (h) => gatherText.nodeNote(nodeInfo(h)) + poiText.poiNote(poiInfo(h)) + enemyNoteFor(h);
   /** Enemies in sight, as the renderer draws them. */
   const visibleEnemies = () => game.enemies.list
@@ -900,7 +901,7 @@ async function boot() {
         const foe = enemyInfo(action.at);
         ui.preview = null;
         ui.selected = action.at;
-        readoutText = enemyText.describeEnemyHex(labelOf(action.at), foe, enemyIntent(game, foe));
+        readoutText = enemyText.describeEnemyHex(labelOf(action.at), foe, enemyIntent(game, foe), threatOf(game, foe));
         break;
       }
       case 'impassable':

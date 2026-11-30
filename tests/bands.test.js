@@ -205,6 +205,10 @@ function lineClear(h, d, n) {
 test('Restless: skeletons leave their ruins for posts beside other ruins, moving on after each site', () => {
   const { game, turns } = setup();
   const skeletons = game.enemies.list.filter((e) => e.type === 'skeleton');
+  // A site's guard never leaves it (data/guards.js): the rule is for a skeleton that holds nothing.
+  setWake(game, RESTLESS);
+  for (const s of skeletons.filter((x) => x.site)) assert.ok(hexEquals(postOf(game, s), s.home), 'a guard keeps its post');
+  for (const s of skeletons) delete s.site;
   setWake(game, STIRRING);
   for (const s of skeletons) assert.ok(hexEquals(postOf(game, s), s.home));
   setWake(game, RESTLESS);

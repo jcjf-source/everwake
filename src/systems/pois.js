@@ -38,6 +38,14 @@
  * any site, but opening its scene spends nothing (systems/sites.js
  * openPassScene): it is `held` until its guardian falls, and open after.
  *
+ * Guards (data/guards.js): a site may be held by an enemy standing beside
+ * it. While its guard lives, using the site starts the fight with it
+ * instead (a `guardChallenged` event, then the battle's): nothing of the
+ * site is used, and no site Wake is paid (systems/wake.js). With the guard
+ * down, the site is used like any other. `poiState` names the guard and
+ * how it reads against the player now (systems/threat.js), once the hex it
+ * stands on is on the map.
+ *
  * Simulation only (no DOM).
  */
 import { POI_TYPES } from '../data/pois.js';
@@ -54,6 +62,9 @@ import { siteInSight } from './sighting.js';
 import { bandItems } from './bands.js';
 import { SHIFT } from '../data/expeditionTuning.js';
 import { SIGHTING } from '../data/sighting.js';
+import { siteGuards } from './enemies.js';
+import { threatOf } from './threat.js';
+import { startBattle } from './battleFlow.js';
 
 /**
  * Has the player opened enough sites of `type` to read one from afar (its event's own hint)?
@@ -86,10 +97,19 @@ export function poiState(game, h) {
   return {
     at: { q: poi.q, r: poi.r }, poi, def: POI_TYPES[poi.type], used, left: Math.max(0, poi.uses - used), event,
     familiar: isFamiliar(game, poi.type), ...(attuned !== undefined ? { attuned } : {}),
+    // A held site: who holds it, and how the fight reads now (once the guard's own hex is on the map).
+    ...guardOf(game, poi),
     // A pass is held by its guardian until it is opened.
     // (`foot`: where its stair comes up to it, so its model can face that way.)
     ...(POI_TYPES[poi.type].effect === 'pass' ? { held: poi.uses - used > 0, foot: game.world.pass?.foot ?? null } : {}),
   };
+}
+
+/** `{ guard: { id, type, elite, health, maxHealth, threat } }` for a site whose guard stands on mapped ground, else `{}`. */
+function guardOf(game, poi) {
+  const e = siteGuards(game, poi)[0];
+  if (!e || !game.memory?.isKnown?.(e.position)) return {};
+  return { guard: { id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e) } };
 }
 
 /** The `discovered` event for `poi`, drawing its site event first (W05). */
@@ -180,6 +200,15 @@ export function checkInteract(game, at) {
  */
 export function interactWith(game, at) {
   const { poi, def, used } = poiState(game, at);
+  // A held site: the fight with its guard comes first, and nothing of the site is used.
+  const guards = siteGuards(game, poi);
+  if (guards.length) {
+    const g = guards[0];
+    return [
+      { type: 'guardChallenged', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, id: g.id, enemy: g.type, ...(g.elite ? { elite: [...g.elite] } : {}) },
+      ...startBattle(game, guards),
+    ];
+  }
   // W09: a waystone is never spent; activating it starts a hold (systems/waystones.js).
   if (def.effect === 'waystone') {
     return [{ type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left: 1, found: {}, hold: true }, ...startHold(game, poi)];

@@ -229,7 +229,9 @@ export function createExplorer(strategy) {
     if (mode === 'explore') {
       // Use what is in reach first.
       // (Not the pass: the sim doesn't take on its guardian, and looking at it spends nothing, so it would never move on.)
-      const poi = interactOptions(game).find((o) => o.def.effect !== 'pass');
+      // Nor a held site whose guard reads beyond it, or dangerous while it is hurt (systems/threat.js).
+      const hurt = game.player.health < 0.7 * game.player.maxHealth;
+      const poi = interactOptions(game).find((o) => o.def.effect !== 'pass' && !(o.guard && (o.guard.threat === 'beyond' || (hurt && o.guard.threat === 'dangerous'))));
       if (poi) return { type: 'interact', at: poi.at };
       const node = gatherOptions(game).find((n) => wanted(game, n.node.resource));
       if (node) return { type: 'gather', at: node.at };

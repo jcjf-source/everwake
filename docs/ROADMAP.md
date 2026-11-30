@@ -91,6 +91,12 @@ Started from play: fights were won by playing every attack and then whatever blo
 
 **Exit criteria:** a fight asks for a decision each turn, a deck can be built towards something, and a marked enemy on the map is a choice worth weighing.
 
+## Feeling weak, then strong
+Started from play (2026-11-30): with a full loop in place, the start should feel weak and each expedition a little stronger. No task files; the changelog entries are the record.
+- [x] Guards that hold their sites and never chase, a threat word in place of enemy levels, steeper distance tiers (2026-11-30)
+- [ ] Something permanent for beating a guard, so that coming back stronger is real (the suggestion on the table: mastered techniques that start in the deck)
+- [ ] Play it: the guard premium, the tiers and the threat word's bounds all come from the battle lab's bots
+
 ## The lands and the centre
 The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a central one, crossed in a fixed order, each with its own sanctuary and a guardian at its pass. Only the first guardian is built. Hold the rest until the combat above has been played and settled.
 - [x] The first guardian (2026-11-30): the pass at the middle of the north-east edge, its stair, the Stair-warden and its scene, the Warden's Seal. Beating it is the goal of the game as it stands; what lies beyond is not built.

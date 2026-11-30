@@ -278,11 +278,11 @@ async function answerScene() {
   check(!(await isOpen('event-dialog')) || (await isOpen('battle-dialog')), 'answering the scene closes it (or starts its fight)');
 }
 
-/** A battle: a hunting wolf beside the player opens the scene on load; a basic action takes a turn. */
+/** A battle: a hunting wolf (a roaming one: a site's guard never attacks) beside the player opens the scene on load; a basic action takes a turn. */
 async function verifyBattle(name, mobile = false) {
   const g = createGame(world);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
-  const wolf = g.enemies.list.find((e) => e.type === 'wolf' && hexNeighbors(e.position).some((x) => world.isWalkable(x) && !g.enemies.at(x) && !inSanctuaryWard(world, x)));
+  const wolf = g.enemies.list.find((e) => e.type === 'wolf' && !e.site && hexNeighbors(e.position).some((x) => world.isWalkable(x) && !g.enemies.at(x) && !inSanctuaryWard(world, x)));
   const at = hexNeighbors(wolf.position).find((x) => world.isWalkable(x) && !g.enemies.at(x) && !inSanctuaryWard(world, x));
   standOn(g, at);
   wolf.mode = 'hunting';

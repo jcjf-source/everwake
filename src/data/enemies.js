@@ -51,12 +51,11 @@
  *   rollLoot). Enemy tables are the same everywhere, so they may hold tier
  *   1 cards only.
  * - habitat: suitability 0..1 of each terrain for a roaming spawn
- *   (src/world/enemyPlacement.js). Guards and the Hound have none.
+ *   (src/world/enemyPlacement.js). A type with none never roams: it is met
+ *   only as a site's guard (data/guards.js), in a scene, or as the Hound.
  * - from (optional): it roams only this many hexes or more from the
  *   sanctuary (bears and wisps keep to the Mid Wilds and beyond).
- * - guards (optional): `{ site, from, share }`: it stands guard beside
- *   sites of that kind `from` hexes out or more, in place of the usual
- *   guard, for that share of them.
+ * (Which types hold which sites is data/guards.js.)
  * - hunter (optional, W10): it never gives up the hunt and is never placed
  *   on the map: the Hound (systems/hound.js).
  */
@@ -133,7 +132,6 @@ const defs = [
     health: 36, attack: 7, defense: 2,
     pattern: [{ kind: 'ward', block: 5 }, attack(), attack()],
     detectRange: 3, leashRange: 8, moveEvery: 2, attackRange: 1,
-    guards: { site: 'ruins', from: 25, share: 0.4 },
     behaviour: 'What is left of a warden, still in its mail. It raises a ward over everything beside it, then strikes.',
     loot: [[3, { healingPotion: 1 }], [2, { ringMail: 1 }], [2, { card: 'herbalSurge' }]],
     habitat: {},

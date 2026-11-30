@@ -38,6 +38,7 @@ export function describeEvent(e) {
   if (e.type === 'discovered') return describeDiscovered(e);
   if (e.type === 'interacted') return describeInteracted(e);
   if (e.type === 'passOpened') return describePassOpened(e);
+  if (e.type === 'guardChallenged') return describeEnemyEvent(e);
   const scene = describeSceneEvent(e);
   if (scene !== null) return scene;
   const script = describeScriptEvent(e); // the wardens' marks, the camp, the land turning over
