@@ -56,7 +56,7 @@ export function deckRows(deck) {
     const def = cardAs(c.id, c.honed);
     return {
       card: c.id, name: `${def.name}${c.count > 1 ? ` ×${c.count}` : ''}`,
-      detail: `${def.cost} energy · ${def.about}${c.kind !== 'technique' ? '' : c.mastered ? ' (mastered: it starts in your deck on every expedition)' : ' (a technique: lost when the expedition ends)'}`,
+      detail: `${def.cost} energy · ${def.about}${c.kind !== 'technique' ? '' : c.mastered ? (c.kept ? ' (mastered and honed for good: it starts in your deck honed on every expedition)' : ' (mastered: it starts in your deck on every expedition)') : ' (a technique: lost when the expedition ends)'}${c.honed && !c.kept ? ' Its hone is this expedition’s only.' : ''}`,
     };
   });
 }
@@ -65,7 +65,7 @@ export function deckRows(deck) {
 export const describeMasteryHeading = (count, most) => `Mastered · ${count} of ${most}`;
 
 /** What the sanctuary says when nothing is mastered. */
-export const NO_MASTERY = 'Nothing mastered yet. Beat the guard of a site and you can master a technique from your deck: it then starts in your deck on every expedition.';
+export const NO_MASTERY = 'Nothing mastered yet. Beat the guard of a site and you can master a technique from your deck: it then starts in your deck on every expedition, and keeps any hone you give it.';
 
 /**
  * The mastered techniques as rows (systems/deck.js masteryView): `[{ id, name, detail, forget: { text, label, disabled } }]`.
@@ -73,11 +73,11 @@ export const NO_MASTERY = 'Nothing mastered yet. Beat the guard of a site and yo
  */
 export function masteryRows(view, armed = null) {
   return view.mastered.map((m) => {
-    const def = battleCardDef(m.id);
-    const name = def?.name ?? m.id;
+    const def = cardAs(m.id, !!m.honed) ?? battleCardDef(m.id);
+    const name = `${battleCardDef(m.id)?.name ?? m.id}${m.honed ? '+' : ''}`;
     const sure = armed === m.id;
     return {
-      id: m.id, name, detail: `${def.cost} energy · ${def.about}`,
+      id: m.id, name, detail: `${def.cost} energy · ${def.about}${m.honed ? ' (honed for good)' : ' (hone it on an expedition and it stays honed)'}`,
       forget: {
         text: sure ? 'Forget for good?' : 'Forget',
         label: sure ? `Press again to forget ${name}: it will no longer start in your deck`

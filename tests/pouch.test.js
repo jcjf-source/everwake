@@ -418,7 +418,7 @@ test('the battle panel shows uses on the card and in its name; the Pack dialog l
   // The Pack dialog lists the run deck: gear cards, then techniques, honed ones by their better name.
   assert.equal(PT.describeDeckHeading(11), 'Deck · 11 cards');
   assert.deepEqual(PT.deckRows([{ id: 'slash', count: 4, honed: true, kind: 'gear' }, { id: 'rend', count: 1, honed: false, kind: 'technique' }]), [
-    { card: 'slash', name: 'Slash+ ×4', detail: '1 energy · Strike, +3 attack.' },
+    { card: 'slash', name: 'Slash+ ×4', detail: '1 energy · Strike, +3 attack. Its hone is this expedition’s only.' },
     { card: 'rend', name: 'Rend', detail: '1 energy · Strike, and Bleed 3. (a technique: lost when the expedition ends)' },
   ]);
   assert.equal(describeEvent({ type: 'battleHeal', card: 'herbalSurge', healed: 4, health: 14, maxHealth: 24 }), 'Herbal Surge: +4 health · 14/24');

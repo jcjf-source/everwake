@@ -5,6 +5,29 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### A mastered technique keeps its hone
+Honing was lost with every expedition, mastered or not, and nothing said so until it was gone. Now a hone can be made to last, and the end of an expedition says what went with it.
+- **Hone a technique you have mastered and it is honed for good.** It starts honed in your deck on every expedition from then on, through a return and through a defeat.
+- **It works the other way round too:** master a technique while it is honed this expedition, and it is mastered with its hone.
+- **Every other hone is still this expedition's only:** on your gear's cards, and on techniques you have not mastered. A run's deck is still a run's.
+- **Said before you choose:** the hone pick marks a mastered card "Hone for good" and says "Mastered: it stays honed for good"; the mastery pick shows a honed technique with its + and its honed text. The Pack's deck list says which hones will last and which will not.
+- **At the sanctuary,** the Mastered list shows a honed one as "Rend+" with what it does honed, and tells you of the others that a hone would stay.
+- **Forgetting** a mastered technique gives up its hone with it.
+- **The end of an expedition says what went with it:** a new row, "Gone with the expedition: 3 techniques, 2 hones" (left out when nothing was).
+- Saves keep working (no save-format change): an older save has no hones kept.
+- **Measured, not played** (battle lab, the neutral bot, 40 seeds, a new wanderer with nothing but masteries; cost is health lost plus healing used as a share of starting health, a loss counting 150%):
+
+  | Mastered | Mean cost of ten fights | Mid Wilds bear guard, won | Stair-warden, won |
+  |---|---|---|---|
+  | nothing | 70% | 23% | 0% |
+  | 2, plain | 72% | 65% | 5% |
+  | 2, honed | 60% | 90% | 48% |
+  | 4, honed | 60% | 88% | 48% |
+  | 8, plain | 73% | 28% | 13% |
+  | 8, honed | 43% | 95% | 80% |
+
+- **What that says:** mastery now makes a wanderer stronger, which plain mastery did not. It also says **the Stair-warden is now too easy to reach**: a wanderer in starting gear with two honed masteries (Rend and Find the Gap, both common) beats it about half the time, and with eight, four times in five. Bleed is most of it: it goes past the warden's ward and armor. The warden has not been retuned here.
+
 ### The end of an expedition, the Wake rising, and the weather turning
 Three things that used to be a cut or a list now happen in front of you. No rules changed.
 - **The expedition's end is a screen, not a report.**

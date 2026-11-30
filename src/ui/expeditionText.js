@@ -123,6 +123,16 @@ export function describeCardsRow(found, left) {
   return [f || 'none kept', ...(l ? [`left behind: ${l}`] : [])].join(' · ');
 }
 
+/**
+ * What of the run deck went with the expedition: "3 techniques, 2 hones" (what was not mastered, and what
+ * was not honed for good), or "nothing" (also for a report from before this was kept).
+ */
+export function describeDeckLeft(left) {
+  const t = left?.techniques ?? 0;
+  const h = left?.honed ?? 0;
+  return [t ? plural(t, 'technique', 'techniques') : '', h ? plural(h, 'hone', 'hones') : ''].filter(Boolean).join(', ') || 'nothing';
+}
+
 /** The report's rows: `[{ key, label, value }]`. */
 export function reportRows(r) {
   const pack = describePack(r.pack) || 'nothing';
@@ -143,6 +153,8 @@ export function reportRows(r) {
     { key: 'used', label: 'Charged cards used', value: describeChargesUsed(r.cardsUsed) || 'none' },
     { key: 'ended', label: 'Ended', value: r.outcome === 'defeated' ? `fell to ${causeName(r.cause) ?? 'the wilds'}` : 'returned safely' },
     { key: 'pack', label: r.outcome === 'defeated' ? 'Left where you fell' : 'Kept', value: pack },
+    // The run deck never outlasts the expedition; what is mastered does (systems/deck.js).
+    { key: 'deck', label: 'Gone with the expedition', value: describeDeckLeft(r.deckLeft) },
   ];
 }
 
@@ -177,7 +189,7 @@ export function reportTiles(r) {
 /** The rows of the report that the tiles already tell. */
 const TILE_ROWS = Object.freeze(['distance', 'time', 'wake', 'mapped', 'places', 'battles', 'deepest']);
 /** The rows whose value is a list of things, shown as chips. */
-const LIST_ROWS = Object.freeze(['gathered', 'found', 'enemies', 'crafted', 'cards', 'blueprints', 'used', 'pack']);
+const LIST_ROWS = Object.freeze(['gathered', 'found', 'enemies', 'crafted', 'cards', 'blueprints', 'used', 'pack', 'deck']);
 
 /**
  * The rest of the report, under the tiles: the rows the tiles do not tell,

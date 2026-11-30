@@ -41,6 +41,14 @@
  * MASTERY.most at most, each once. Every expedition's run deck starts with
  * one copy of each (`startingDeck`). This is what a guard beaten leaves you
  * with for good: the deck you set out with grows, expedition by expedition.
+ * **A mastered technique keeps its edge.** `game.progress.honedMastery`:
+ * the mastered techniques that are honed for good. A technique gets there
+ * either way round: honed while it is already mastered, or mastered while
+ * it is honed this expedition. From then on every expedition's deck starts
+ * with it honed (`startingDeck`). Every other hone, on a gear card or on a
+ * technique not mastered, is this expedition's only, as before. So honing
+ * is how mastery grows stronger, and it is earned twice: a guard for the
+ * mastery, and a hone spent on it.
  * **Forgetting** (`forgetMastery`, at the sanctuary between expeditions): a
  * mastered technique can be given up. It no longer starts in the deck, and
  * its place is free again, to be filled the way any is: by beating a guard.
@@ -71,8 +79,39 @@ export const emptyDeck = () => ({ techniques: [], honed: [], cut: {} });
 /** The techniques mastered, in the order mastered (a copy). */
 export const masteredTechniques = (game) => [...(game.progress?.mastered ?? [])];
 
-/** A new expedition's run deck: one copy of each technique mastered. */
-export const startingDeck = (game) => ({ techniques: masteredTechniques(game), honed: [], cut: {} });
+/** The mastered techniques that are honed for good (a copy), in the order they became so. */
+export const honedMastery = (game) => (game.progress?.honedMastery ?? []).filter((id) => isMastered(game, id));
+
+/** Is mastered technique `id` honed for good? */
+export const isHonedForGood = (game, id) => honedMastery(game).includes(id);
+
+/** A new expedition's run deck: one copy of each technique mastered, those honed for good already honed. */
+export const startingDeck = (game) => ({ techniques: masteredTechniques(game), honed: honedMastery(game), cut: {} });
+
+/** Keep mastered technique `id`'s hone for good, if it is not kept already. */
+function keepHone(game, id) {
+  if (!game.progress || !canHone(id) || isHonedForGood(game, id)) return false;
+  game.progress.honedMastery = [...honedMastery(game), id];
+  return true;
+}
+
+/**
+ * What of the run deck does not outlast this expedition: `{ techniques, honed }`,
+ * the techniques in it that are not mastered (counted by copy; a second
+ * copy of a mastered one counts) and the cards honed in it that are not
+ * honed for good. For the report (systems/expedition.js).
+ */
+export function deckLeftBehind(game) {
+  const d = game.player.deck ?? emptyDeck();
+  const kept = new Set(masteredTechniques(game));
+  let techniques = 0;
+  for (const id of d.techniques ?? []) {
+    if (kept.has(id)) kept.delete(id); // the one copy that is mastered
+    else techniques += 1;
+  }
+  const honed = (d.honed ?? []).filter((id) => !isHonedForGood(game, id)).length;
+  return { techniques, honed };
+}
 
 /** Is technique `id` mastered? */
 export const isMastered = (game, id) => (game.progress?.mastered ?? []).includes(id);
@@ -100,15 +139,17 @@ export function forgetMastery(game, id) {
   const v = checkForget(game, id);
   if (!v.ok) return v;
   game.progress.mastered = game.progress.mastered.filter((x) => x !== id);
+  // Its hone goes with it.
+  if (Array.isArray(game.progress.honedMastery)) game.progress.honedMastery = game.progress.honedMastery.filter((x) => x !== id);
   return { ok: true, event: { type: 'masteryForgotten', technique: id, mastered: game.progress.mastered.length, most: MASTERY.most } };
 }
 
 /**
- * The sanctuary's mastery list: `{ most, mastered: [{ id, check }] }` in the
- * order mastered (`check`: checkForget's answer).
+ * The sanctuary's mastery list: `{ most, mastered: [{ id, honed, check }] }` in the
+ * order mastered (`honed`: it is honed for good; `check`: checkForget's answer).
  */
 export function masteryView(game) {
-  return { most: MASTERY.most, mastered: masteredTechniques(game).map((id) => ({ id, check: checkForget(game, id) })) };
+  return { most: MASTERY.most, mastered: masteredTechniques(game).map((id) => ({ id, honed: isHonedForGood(game, id), check: checkForget(game, id) })) };
 }
 
 /** The techniques in the run deck that could be mastered now: each once, none already mastered, none once MASTERY.most are. */
@@ -135,13 +176,13 @@ export const isHoned = (game, id) => (game.player.deck?.honed ?? []).includes(id
 
 /**
  * The deck for display, gear cards first, then techniques, each in data
- * order: `[{ id, count, honed, kind: 'gear' | 'technique', mastered }]`
- * (`mastered`: it starts in the deck on every expedition).
+ * order: `[{ id, count, honed, kind: 'gear' | 'technique', mastered, kept }]`
+ * (`mastered`: it starts in the deck on every expedition; `kept`: and honed).
  */
 export function deckList(game) {
   const cards = deckCards(game);
   const order = [...GEAR_CARD_IDS, ...TECHNIQUE_IDS].filter((id) => cards[id] > 0);
-  return order.map((id) => ({ id, count: cards[id], honed: isHoned(game, id), kind: isTechnique(id) ? 'technique' : 'gear', mastered: isMastered(game, id) }));
+  return order.map((id) => ({ id, count: cards[id], honed: isHoned(game, id), kind: isTechnique(id) ? 'technique' : 'gear', mastered: isMastered(game, id), kept: isHonedForGood(game, id) }));
 }
 
 // ---------------------------------------------------------------- what is known
@@ -288,13 +329,16 @@ export function deckChoiceKind(c) {
 
 /**
  * Take deck choice `c` (checked by the caller as a current choice): what
- * it did, `{ kind: 'technique' | 'hone' | 'cut' | 'master', card }`.
+ * it did, `{ kind: 'technique' | 'hone' | 'cut' | 'master', card }`, with
+ * `kept: true` when a hone is kept for good (the card is mastered) and
+ * `honed: true` when a technique is mastered with its hone.
  */
 export function takeDeckChoice(game, c) {
   const d = deckOf(game);
   const kind = deckChoiceKind(c);
   const id = c[kind];
   let learned = false;
+  let kept = false;
   if (kind === 'technique') {
     d.techniques.push(id);
     // One met for the first time is learned for good.
@@ -303,15 +347,22 @@ export function takeDeckChoice(game, c) {
       learned = true;
     }
   }
-  else if (kind === 'hone') { if (!d.honed.includes(id)) d.honed.push(id); }
-  // Mastered: it is in this deck already, and in every deck from now on.
-  else if (kind === 'master') { if (game.progress && !isMastered(game, id)) game.progress.mastered = [...(game.progress.mastered ?? []), id]; }
+  else if (kind === 'hone') {
+    if (!d.honed.includes(id)) d.honed.push(id);
+    // A mastered technique keeps its hone for good.
+    if (isMastered(game, id)) kept = keepHone(game, id);
+  }
+  // Mastered: it is in this deck already, and in every deck from now on (honed, if it is honed now).
+  else if (kind === 'master') {
+    if (game.progress && !isMastered(game, id)) game.progress.mastered = [...(game.progress.mastered ?? []), id];
+    if (d.honed.includes(id)) kept = keepHone(game, id);
+  }
   else if (kind === 'cut') {
     const at = d.techniques.indexOf(id);
     if (at >= 0) d.techniques.splice(at, 1);
     else d.cut[id] = (d.cut[id] ?? 0) + 1;
   } else if (kind !== 'technique') throw new Error('takeDeckChoice: not a deck choice');
-  return { kind, card: id, ...(learned ? { learned: true } : {}) };
+  return { kind, card: id, ...(learned ? { learned: true } : {}), ...(kept ? (kind === 'master' ? { honed: true } : { kept: true }) : {}) };
 }
 
 /** Problem with one saved deck choice against the game, or null. */
@@ -361,6 +412,16 @@ export function masteredProblem(list, known) {
   if (list === undefined) return null;
   if (!Array.isArray(list) || list.length > MASTERY.most) return `mastered techniques must be a list of at most ${MASTERY.most}`;
   if (list.some((id) => !isTechnique(id) || !known.includes(id)) || new Set(list).size !== list.length) return 'mastered techniques must be known techniques, each once';
+  return null;
+}
+
+/**
+ * Problem with a saved list of mastered techniques honed for good, or null: mastered ones (`mastered`) that
+ * can be honed, each once. A save from before has none.
+ */
+export function honedMasteryProblem(list, mastered = []) {
+  if (list === undefined) return null;
+  if (!Array.isArray(list) || list.some((id) => !(mastered ?? []).includes(id) || !canHone(id)) || new Set(list).size !== list.length) return 'techniques honed for good must be mastered ones, each once';
   return null;
 }
 

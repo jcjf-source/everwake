@@ -20,7 +20,7 @@
  * Pure apart from what taking a choice gives. Simulation only (no DOM).
  */
 import { REWARD_POOLS, DECK_POOL_IDS, isRelicEntry } from '../data/rewards.js';
-import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned } from './deck.js';
+import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned, isMastered } from './deck.js';
 import { pickWeighted, lootKind } from '../data/items.js';
 import { addItems } from './inventory.js';
 import { findCard, chargeCapOf, maxChargesOf, pouchCapacityOf } from './pouch.js';
@@ -91,6 +91,8 @@ export function pickContextOf(game) {
     charges: (id) => Math.min(chargeCapOf(id), maxChargesOf(id) + extra),
     pouchFull: (game.player.pouch ?? []).length >= pouchCapacityOf(game),
     honed: (id) => isHoned(game, id),
+    // Mastery (systems/deck.js): a hone on a mastered technique is kept for good.
+    mastered: (id) => isMastered(game, id),
   };
 }
 

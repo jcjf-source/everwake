@@ -62,7 +62,7 @@ import { discoverIn, sightIn } from './pois.js';
 import { insightFor } from './progression.js';
 import { tierIndexOf, tierDef } from '../world/tiers.js';
 import { clearPouch } from './pouch.js';
-import { startingDeck } from './deck.js';
+import { startingDeck, deckLeftBehind } from './deck.js';
 import { clearRelics } from './relics.js';
 import { leaveRemains } from './leads.js';
 import { turnLand } from './landShift.js';
@@ -205,6 +205,8 @@ export function finishExpedition(game, e) {
   const report = {
     ...summarize(game), outcome, cause: outcome === 'defeated' ? e.enemy ?? (e.wake ? 'wake' : e.wakestorm ? 'wakestorm' : null) : null,
     pack: copyPack(game.player.inventory),
+    // What of the run deck goes with the expedition (systems/deck.js): techniques not mastered, hones not kept.
+    deckLeft: deckLeftBehind(game),
   };
   if (outcome === 'defeated') {
     leaveRemains(game, e.at); // W12: the pack and relics stay where you fell
