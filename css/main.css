@@ -422,6 +422,12 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .wake-bar__weather[data-kind="drizzle"]::before, .wake-bar__weather[data-kind="rain"]::before { content: '☂\FE0E'; }
 .wake-bar__weather[data-kind="storm"] { color: #cfd8ff; }
 .wake-bar__weather[data-kind="storm"]::before { content: '⚡\FE0E'; }
+/* The Wakestorm coming (ui/wakestormText.js): red, and pulsing when time is short or no shelter is in reach. */
+.wake-bar__weather[data-kind="wakestorm"] { color: #ff9c8a; font-weight: 600; font-size: 0.9rem; }
+.wake-bar__weather[data-kind="wakestorm"]::before { content: '◉'; color: #ff5a4a; }
+.wake-bar__weather[data-urgent] { animation: wakestorm-pulse 1.1s ease-in-out infinite; }
+@keyframes wakestorm-pulse { 50% { color: #ffd2c8; text-shadow: 0 0 8px rgba(255, 70, 50, 0.8); } }
+@media (prefers-reduced-motion: reduce) { .wake-bar__weather[data-urgent] { animation: none; text-decoration: underline; } }
 .wake-bar__home[data-danger] { color: #f0a47c; font-weight: 600; }
 .wake-bar[data-crossed] { animation: wake-crossed 1.2s ease-out; }
 @keyframes wake-crossed {

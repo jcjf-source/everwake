@@ -18,6 +18,9 @@ export const WEATHER_FPS = 30;
 /** The kinds drawn (data/weather.js WEATHER_KINDS). */
 export const WEATHER_LOOKS = Object.freeze(['clear', 'drizzle', 'rain', 'fog', 'storm']);
 
+/** Every look drawn: the weather's, and the red sky of a Wakestorm coming (systems/wakestorm.js). */
+export const SKY_LOOKS = Object.freeze([...WEATHER_LOOKS, 'wakestorm']);
+
 const RAIN_DROPS = 260;
 const FALL_SPEED = 900; // px per second for the nearest drops
 const WIND = 0.32; // horizontal drift per unit of fall
@@ -33,6 +36,7 @@ const LOOKS = Object.freeze({
   rain: { sky: 0.6, clouds: 0.75, mist: 0.8, drops: 0.8, speed: 0.85, wind: 0.7, rain: 0.9, fog: 0, lightning: false },
   fog: { sky: 0.2, clouds: 0, mist: 1.6, drops: 0, speed: 0, wind: 0, rain: 0, fog: 1, lightning: false },
   storm: { sky: 1, clouds: 1, mist: 1, drops: 1, speed: 1, wind: 1, rain: 1, fog: 0, lightning: true },
+  wakestorm: { sky: 0.7, clouds: 0.8, mist: 0.6, drops: 0, speed: 0, wind: 0, rain: 0, fog: 0, lightning: false, red: 1 },
 });
 
 /**
@@ -86,6 +90,26 @@ function drawLook(ctx, width, height, t, look, { motion }) {
     sky.addColorStop(1, `rgba(10,16,24,${0.12 * look.sky})`);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
+  }
+
+  // The Wakestorm coming: a red sky that breathes, slow pulses of light rolling down from the far edge.
+  if (look.red) {
+    const breath = motion ? 0.5 + 0.5 * Math.sin(time * 1.3) : 0.5;
+    const red = ctx.createLinearGradient(0, 0, 0, height);
+    red.addColorStop(0, `rgba(150,18,12,${0.5 + 0.15 * breath})`);
+    red.addColorStop(0.45, `rgba(120,20,16,${0.2 + 0.08 * breath})`);
+    red.addColorStop(1, `rgba(90,14,12,${0.14 + 0.05 * breath})`);
+    ctx.fillStyle = red;
+    ctx.fillRect(0, 0, width, height);
+    for (let i = 0; i < 2 && motion; i++) {
+      const y = ((time * 70 + i * height * 0.6) % (height * 1.2)) - height * 0.1;
+      const band = ctx.createLinearGradient(0, y - 60, 0, y + 60);
+      band.addColorStop(0, 'rgba(255,90,60,0)');
+      band.addColorStop(0.5, 'rgba(255,90,60,0.08)');
+      band.addColorStop(1, 'rgba(255,90,60,0)');
+      ctx.fillStyle = band;
+      ctx.fillRect(0, y - 60, width, 120);
+    }
   }
 
   // Cloud shadows: big soft dark patches drifting with the wind.

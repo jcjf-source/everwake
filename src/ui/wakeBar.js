@@ -20,7 +20,7 @@ export function createWakeBar(el) {
   return {
     /**
      * @param {{ wake: number, band: string, text: string, label: string, home: string, danger?: boolean,
-     *   weather?: { kind: string, text: string } | null }} v
+     *   weather?: { kind: string, text: string, urgent?: boolean } | null }} v
      *   `danger`: the way home costs health (past Breaking). `weather`: the line to show (ui/weatherText.js), or null for none.
      */
     show(v) {
@@ -36,6 +36,7 @@ export function createWakeBar(el) {
         if (v.weather) {
           setText(el.weather, v.weather.text);
           if (el.weather.dataset.kind !== v.weather.kind) el.weather.dataset.kind = v.weather.kind;
+          el.weather.toggleAttribute('data-urgent', Boolean(v.weather.urgent));
         }
       }
     },

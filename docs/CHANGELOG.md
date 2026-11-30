@@ -5,6 +5,15 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### The Wakestorm
+Once an expedition the land lets out its breath: a **Wakestorm**, after STALKER's emissions.
+- **When:** when the Wake reaches Surging, or in about one expedition in three somewhere in Restless. Fixed by the world and the expedition, so a reload never moves it.
+- **Warning:** the sky turns red and travel stops. It strikes in **12 turns**. Under the Wake bar: "Wakestorm in 8 turns · nearest shelter: a cave, 3 steps", saying "(too far)" and pulsing when you can't make it. Battle turns don't count down.
+- **Shelter:** sanctuary ground, or a cave, ruins or waystone you have found.
+- **The strike:** sheltered, it passes. Caught in the open you lose **60% of your maximum health**, rounded up, and it can kill (the report says "The Wakestorm brought you down"). Either way the beasts the Wake brought die in it and **the Wake falls by a band**.
+- **Measured, not played** (expedition sim, 20 seeds × 4 expeditions, bots taught to run for shelter in reach): the cautious bot is never hurt by it and loses 6% of expeditions (8% before). The greedy bot loses 33% (29% before), 2 of them to the Wakestorm. The rusher loses 69% (75% before): the Wake it settles keeps the Hound away longer. Tried first at 70% harm with a 10-turn warning, the greedy bot lost 51%.
+- Saves keep working (no save-version change).
+
 ### Weather
 The wilds now have weather: **clear, drizzle, rain, fog and storm**. It changes about every 14 turns and builds through drizzle and rain to a storm rather than all at once. It is the same over the whole map, and it is set by the world and the turn, so a reload never rerolls it.
 - **Rain:** sight 1 hex shorter; enemies must come 1 hex closer to notice you; sites are sighted from 1 hex closer.

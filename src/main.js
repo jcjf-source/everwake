@@ -91,6 +91,8 @@ async function boot() {
     { weatherOf },
     weatherText,
     weatherArt,
+    { wakestormOf },
+    wakestormText,
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -164,6 +166,8 @@ async function boot() {
     import('./systems/weather.js'),
     import('./ui/weatherText.js'),
     import('./render/weatherArt.js'),
+    import('./systems/wakestorm.js'),
+    import('./ui/wakestormText.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
@@ -175,9 +179,13 @@ async function boot() {
   const params = new URLSearchParams(window.location.search);
   const viewParam = params.get('view');
   const tilted = viewParam !== 'flat';
-  const weatherParam = weatherArt.WEATHER_LOOKS.includes(params.get('weather')) ? params.get('weather') : null;
-  /** The weather drawn now: out in the wilds, the real weather; at the sanctuary, clear. */
-  const weatherNow = () => weatherParam ?? (game?.expedition?.status === 'active' ? weatherOf(game).kind : 'clear');
+  const weatherParam = weatherArt.SKY_LOOKS.includes(params.get('weather')) ? params.get('weather') : null;
+  /** The weather drawn now: out in the wilds, the real weather, or the red sky of a Wakestorm coming (systems/wakestorm.js); at the sanctuary, clear. */
+  const weatherNow = () => {
+    if (weatherParam) return weatherParam;
+    if (game?.expedition?.status !== 'active') return 'clear';
+    return game.expedition.wakestorm && !game.expedition.wakestorm.struck ? 'wakestorm' : weatherOf(game).kind;
+  };
   const tilt = tilted ? await import('./render/tiltView.js') : null;
   const tiltArt = tilted ? await import('./render/tiltRenderer.js') : null;
   // Water, swaying trees and weather move unless the player prefers reduced motion.
@@ -422,7 +430,7 @@ async function boot() {
       else if (ui.preview) route = { path: ui.preview.path, mode: 'preview' };
       const options = contextOptions();
       const frame = {
-        width, height, view, cells, weather: weatherNow(),
+        width, height, view, cells, weather: weatherNow() === 'wakestorm' ? 'storm' : weatherNow(), // a Wakestorm darkens the land as a storm does
         has: world.has,
         tileAt: world.tileAt,
         sanctuary: world.sanctuary,
@@ -689,8 +697,9 @@ async function boot() {
       label: wakeText.describeWakeLabel(wake),
       home: wakeText.describeHome(home),
       danger: home.status === 'ok' && home.health > 0,
-      // The weather, out in the wilds, when it is anything but clear (systems/weather.js).
-      weather: game.expedition.status === 'active' && weatherOf(game).kind !== 'clear' ? weatherText.weatherLine(weatherOf(game).kind) : null,
+      // A Wakestorm coming (systems/wakestorm.js), else the weather out in the wilds when it is anything but clear (systems/weather.js).
+      weather: wakestormText.wakestormLine(wakestormOf(game))
+        ?? (game.expedition.status === 'active' && weatherOf(game).kind !== 'clear' ? weatherText.weatherLine(weatherOf(game).kind) : null),
     });
     if (bandCrossed) {
       bandCrossed = false;

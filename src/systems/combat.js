@@ -54,7 +54,7 @@ const copy = (h) => ({ q: h.q, r: h.r });
  * defeat by the Wake (W06: travel past Breaking took the last of their
  * health; the event gets `wake: true`, the report's cause is 'wake').
  */
-export function defeat(game, by = null, { wake = false } = {}) {
+export function defeat(game, by = null, { wake = false, wakestorm = false } = {}) {
   const p = game.player;
   const at = copy(p.position);
   p.position = copy(game.world.sanctuary);
@@ -62,6 +62,7 @@ export function defeat(game, by = null, { wake = false } = {}) {
   for (const e of game.enemies?.list ?? []) if (e.health > 0 && e.mode === 'hunting') e.mode = 'returning';
   const event = { type: 'defeated', at, id: by ? by.id : null, enemy: by ? by.enemy : null };
   if (!by && wake) event.wake = true;
+  if (!by && wakestorm) event.wakestorm = true;
   return event;
 }
 
@@ -77,7 +78,9 @@ export function createConditionReaction() {
     if (p.health <= 0) {
       // A step past Breaking that took the last of your health (W06) is a defeat by the Wake.
       const wake = events.some((e) => e.type === 'wakeHurt');
-      return { events: [defeat(game, null, { wake })], interrupt: { reason: 'defeat' } };
+      // …and one the Wakestorm caught in the open (systems/wakestorm.js), the Wakestorm's.
+      const wakestorm = events.some((e) => e.type === 'wakestormStruck' && e.damage > 0);
+      return { events: [defeat(game, null, { wake: wake && !wakestorm, wakestorm })], interrupt: { reason: 'defeat' } };
     }
     if (p.health < p.maxHealth && inSanctuaryWard(game.world, p.position)) {
       const amount = Math.min(SANCTUARY_RECOVERY, p.maxHealth - p.health);

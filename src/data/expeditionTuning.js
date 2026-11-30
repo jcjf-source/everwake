@@ -36,6 +36,21 @@ export const WAKE = Object.freeze({
 export const HOUND = Object.freeze({ at: 100, setBack: 85 });
 
 /**
+ * The Wakestorm (systems/wakestorm.js): once an expedition the land lets out
+ * its breath. It comes when the Wake reaches `at` (Surging), or, `early` in
+ * 100 expeditions, at a Wake between `earlyFrom` and `earlyTo` (Restless).
+ * Then `warn` world turns of warning (battle turns don't count), and it
+ * strikes: out in the open you lose `harm` of your maximum health (rounded
+ * up), and it can kill; on sanctuary ground or at a found site of a kind in
+ * `shelters` you are safe. The beasts the Wake brought die in it, and the
+ * Wake falls by `settle`.
+ */
+export const WAKESTORM = Object.freeze({
+  at: 75, early: 30, earlyFrom: 55, earlyTo: 74, warn: 12, harm: 0.6, settle: 25,
+  shelters: Object.freeze(['cave', 'ruins', 'waystone']),
+});
+
+/**
  * Waystones and the hold (W09; docs/EXPLORATION_REWORK.md §8). Draft values,
  * for W14 to tune. Activating a waystone starts a hold: a battle on its hex
  * that lasts `turns` battle turns, with `wavesBase + wavesPerBand × band`
