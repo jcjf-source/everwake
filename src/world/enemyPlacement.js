@@ -27,6 +27,8 @@ import { SITE_GUARDS, GUARD_FROM } from '../data/guards.js';
 import { TIER_IDS, tierIndexAt } from './tiers.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { pickWeighted, lootItems, lootCard } from '../data/items.js';
+import { resolveGear, rollGear } from '../data/gearLoot.js';
+import { rankOf } from '../data/elites.js';
 import { hexDistance, hexNeighbor } from './hex.js';
 
 /** Bump when placement output changes (a golden test guards it). */
@@ -130,11 +132,29 @@ export function placeEnemies(seedNumber, ctx) {
  */
 export function rollLootEntry(seedNumber, enemy) {
   const s = (seedNumber ^ SALT) >>> 0;
-  return pickWeighted(ENEMY_TYPES[enemy.type].loot, hashInts(s, enemy.home.q, enemy.home.r, 77));
+  return resolveGear(pickWeighted(ENEMY_TYPES[enemy.type].loot, hashInts(s, enemy.home.q, enemy.home.r, 77)), hashInts(s, enemy.home.q, enemy.home.r, 79));
 }
 
-/** The items `enemy` leaves (`{}` when its loot is a card). */
-export const rollLoot = (seedNumber, enemy) => lootItems(rollLootEntry(seedNumber, enemy));
+/**
+ * The piece of gear an elite or a champion leaves as well as its loot
+ * (data/elites.js `gear`: the tier it is rolled for and the fewest
+ * affixes), or null for any other enemy. Its affixes are `elite` on the
+ * map and `affixes` in a battle. Pure.
+ */
+export function rollEliteGear(seedNumber, enemy) {
+  const rank = rankOf(enemy.elite ?? enemy.affixes);
+  if (!rank?.gear) return null;
+  const s = (seedNumber ^ SALT) >>> 0;
+  return rollGear(hashInts(s, enemy.home.q, enemy.home.r, 78), rank.gear.tier, { atLeast: rank.gear.atLeast });
+}
+
+/** The items `enemy` leaves (`{}` when its loot is a card), and an elite's gear. */
+export const rollLoot = (seedNumber, enemy) => {
+  const items = lootItems(rollLootEntry(seedNumber, enemy));
+  const gear = rollEliteGear(seedNumber, enemy);
+  if (gear) items[gear] = (items[gear] ?? 0) + 1;
+  return items;
+};
 
 /** The charged card `enemy` leaves (G12; systems/battleFlow.js puts it in the pouch), or null. */
 export const rollLootCard = (seedNumber, enemy) => lootCard(rollLootEntry(seedNumber, enemy));

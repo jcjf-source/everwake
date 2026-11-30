@@ -154,22 +154,25 @@ export const MAX_HOLD_TURNS = 20;
 /** The rules a battle is fought under when no relic changes them. */
 export const NO_RULES = BATTLE_RULE_DEFAULTS;
 const RULE_KEYS = Object.keys(BATTLE_RULE_DEFAULTS).sort();
-const MAX_RULE = 9;
+/** The most a number rule may be. */
+export const MAX_RULE = 9;
 
 /** Problem with battle rules, or null. */
 export function rulesProblem(r) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return 'battle rules must be an object';
-  if (Object.keys(r).sort().join() !== RULE_KEYS.join()) return `battle rules must be { ${RULE_KEYS.join(', ')} }`;
-  for (const k of RULE_KEYS) {
+  if (Object.keys(r).some((k) => !RULE_KEYS.includes(k))) return `battle rules must be among { ${RULE_KEYS.join(', ')} }`;
+  // A rule left out is as it is by default (a battle saved before the rule existed).
+  for (const k of Object.keys(r)) {
     const d = BATTLE_RULE_DEFAULTS[k];
     if (typeof d === 'boolean') { if (typeof r[k] !== 'boolean') return `battle rule ${k} must be true or false`; }
     else if (typeof d === 'number') { if (!Number.isSafeInteger(r[k]) || r[k] < 0 || r[k] > MAX_RULE) return `battle rule ${k} is impossible`; }
   }
+  if (r.halfHeal === undefined) return null;
   if (!Array.isArray(r.halfHeal) || r.halfHeal.some((id) => itemDef(id)?.kind !== 'consumable') || new Set(r.halfHeal).size !== r.halfHeal.length) return 'battle rule halfHeal must list consumables';
   return null;
 }
 
-const copyRules = (r) => ({ ...r, halfHeal: [...r.halfHeal] });
+const copyRules = (r) => ({ ...BATTLE_RULE_DEFAULTS, ...r, halfHeal: [...(r.halfHeal ?? [])] });
 
 /** What `item` heals under `rules` (half, rounded up, if halved). */
 export const healUnder = (rules, item) => {
@@ -200,7 +203,7 @@ export function battleDeckFor(inventory) {
   const cards = {};
   for (const slot of SLOTS) {
     const id = inventory.equipped?.[slot];
-    for (const [card, n] of Object.entries(ITEMS[id]?.battleCards ?? {})) cards[card] = (cards[card] ?? 0) + n;
+    for (const [card, n] of Object.entries(itemDef(id)?.battleCards ?? {})) cards[card] = (cards[card] ?? 0) + n;
   }
   return cards;
 }
@@ -374,7 +377,7 @@ function buildBattle(state) {
 
   const living = () => enemies.filter((e) => e.health > 0);
   const enemyById = (id) => living().find((e) => e.id === id) ?? null;
-  const energyFor = (t) => Math.max(0, BATTLE_ENERGY + rules.energy - (t === 1 ? rules.slowStart : 0));
+  const energyFor = (t) => Math.max(0, BATTLE_ENERGY + rules.energy + (t === 1 ? rules.firstEnergy - rules.slowStart : 0));
   const handSize = () => Math.max(1, BATTLE_HAND + rules.draw - rules.drawLess);
 
   function shuffle(pile) {
@@ -755,7 +758,7 @@ function buildBattle(state) {
     }
     for (const more of [c.block, chained?.block]) {
       if (!more) continue;
-      const block = Math.max(1, more - rules.blockLess);
+      const block = Math.max(1, more + rules.blockPlus - rules.blockLess);
       player.block = cap(player.block + block);
       events.push({ type: 'battleBlock', card: id, block, total: player.block });
     }
@@ -1097,6 +1100,7 @@ function buildBattle(state) {
     _start() {
       player.bleed = cap(rules.startBleed);
       player.ward = cap(rules.startWard);
+      player.focus = cap(rules.startFocus);
       player.energy = energyFor(1);
       showIntents();
       shuffle(draw);

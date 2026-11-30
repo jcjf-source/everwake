@@ -1139,6 +1139,15 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .event-pick[data-kind="supplies"] { --kind: #a9c98a; }
 .event-pick[data-kind="room"] { --kind: #9cc0e0; }
 .event-pick[data-kind="cut"] { --kind: #e09a86; }
+/* Gear, in the rarity of its rarest piece (data/items.js rarityOf): the same colours as cards', lifted for the dark panel. */
+.event-pick[data-kind="gear"], .pack-row[data-rarity] { --kind: #c9c2a8; }
+.event-pick[data-rarity="uncommon"], .pack-row[data-rarity="uncommon"] { --kind: #72c97e; }
+.event-pick[data-rarity="rare"], .pack-row[data-rarity="rare"] { --kind: #6fa9f2; }
+.event-pick[data-rarity="epic"], .pack-row[data-rarity="epic"] { --kind: #c290f2; }
+.event-pick[data-rarity="legendary"], .pack-row[data-rarity="legendary"] { --kind: #f2b24c; }
+.event-pick[data-kind="gear"]:not([data-rarity="common"]) .event-option__label { color: var(--kind); }
+.pack-row[data-rarity]:not([data-rarity="common"]) .pack-row__name { color: var(--kind); }
+.event-pick[data-rarity="epic"], .event-pick[data-rarity="legendary"] { box-shadow: 0 0 0.9rem color-mix(in srgb, var(--kind) 35%, transparent); }
 .event-pick__head { display: flex; align-items: center; gap: 0.6rem; }
 .event-pick__tag { font-size: 0.82rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--kind); }
 .event-pick .event-option__body { flex: 1; justify-content: center; gap: 0.45rem; }

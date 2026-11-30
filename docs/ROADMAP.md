@@ -98,9 +98,11 @@ Started from play (2026-11-30): with a full loop in place, the start should feel
 - [x] Forgetting a mastered technique at the sanctuary, which frees its place to be earned again (2026-11-30)
 - [x] Measured mastery in the battle lab and the expedition sim (2026-11-30): as built it does not make a wanderer stronger, because each mastered technique thins the deck
 - [x] A mastered technique keeps its hone, so mastery makes a wanderer stronger (2026-11-30). Each hone has to be spent on it, which is the smaller dose
-- [ ] Retune the Stair-warden against honed mastery: in the lab a wanderer in starting gear with two honed masteries beats it about half the time. Bleed goes past its ward and armor, which is most of why
+- [ ] Retune the Stair-warden against honed mastery and rolled gear: in the lab a wanderer in starting gear with two honed masteries beats it about half the time, and one with nothing learned in Deep Frontier gear two times in five. Bleed goes past its ward and armor, which is most of why
 - [x] Off-hand and charm gear slots, empty (2026-11-30)
-- [ ] Gear loot built from parts: a base piece plus affixes that are easy to add and remove (energy on the first turn, card power, spell power, block power). Needs item instances (today an item is a count by id) and passive effects from gear
+- [x] Gear built from a base and affixes, and passive effects from gear (2026-11-30). Nothing gives a built piece yet
+- [x] Gear loot: rolled for the tier where it is found, in caches, finds and enemy loot; elites and champions always leave a piece; rarity shown (2026-11-30). Measured in the lab: each tier is worth more than the last
+- [ ] Off-hand pieces and charms to wear
 - [ ] Play it: the guard premium, the tiers and the threat word's bounds all come from the battle lab's bots
 
 ## The lands and the centre

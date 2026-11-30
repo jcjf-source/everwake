@@ -18,6 +18,9 @@
  *    way. No item of either kind exists yet (the slots are there for the
  *    loot to come). An off-hand piece may give `battleCards`; a charm gives
  *    none. Either may add `attack` or `defense`.
+ * Any of the four may have `rules`: passive effects while worn, `{ rule: n }`
+ * (data/gearAffixes.js GEAR_RULES). A piece of gear can also be built from
+ * one of these as its base and affixes: see "gear built from parts" below.
  *
  * Gathered resources (data/resources.js) keep their ids here: wood, stone,
  * herbs and food (what you forage or fish). Rations are the food you set
@@ -27,6 +30,8 @@
  */
 
 import { battleCardDef, isChargedCard } from './battleCards.js';
+import { GEAR_AFFIXES, GEAR_AFFIX_IDS, MAX_AFFIXES, MAX_PREFIXES, MAX_SUFFIXES, gearAffixDef, gearRulesProblems } from './gearAffixes.js';
+import { TIERS } from './expeditionTuning.js';
 
 /**
  * Equipment slots, in display order. A slot is named for the item `kind`
@@ -72,8 +77,122 @@ export const ITEM_IDS = Object.freeze(defs.map((d) => d.id));
 /** Consumable ids in button order. */
 export const CONSUMABLE_IDS = Object.freeze(defs.filter((d) => d.kind === 'consumable').map((d) => d.id));
 
-/** The item with `id`, or null (own properties only). */
-export const itemDef = (id) => (typeof id === 'string' && Object.hasOwn(ITEMS, id) ? ITEMS[id] : null);
+// ---------------------------------------------------------------- gear built from parts
+
+/**
+ * A piece of gear is its base item and its affixes (data/gearAffixes.js),
+ * and its id says both: "shortSword" is a plain short sword,
+ * "shortSword+keen:2+warding" one with Keen at level 2 and warding at level
+ * 1 (a level of 1 is not written; affixes are in GEAR_AFFIX_IDS order, so
+ * a piece has one id). Everything that holds an item id holds these the
+ * same way (the pack, a slot, a loot entry, a report, the remains), and
+ * `itemDef` gives the piece's own definition: the base's, with
+ *  - `id` the piece's id, `base` the base's, `affixes: [{ id, level }]`;
+ *  - `name` and `plural` with the affixes' names;
+ *  - `attack`, `defense` and `rules` with what the affixes add;
+ *  - `rarity`, from how much it carries (gearRarity).
+ * Two pieces with the same parts are the same item and stack.
+ */
+const GEAR_SEP = '+';
+const AFFIX_PART = /^([A-Za-z]+)(?::([2-9]))?$/;
+const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
+
+/** Problem with a piece made of the base item `base` and `affixes` (`[{ id, level }]`), or null. */
+export function gearProblem(base, affixes) {
+  const b = typeof base === 'string' && Object.hasOwn(ITEMS, base) ? ITEMS[base] : null;
+  if (!b || !SLOTS.includes(b.kind)) return `${base} is not gear`;
+  if (!Array.isArray(affixes)) return 'affixes must be a list';
+  if (affixes.length > MAX_AFFIXES) return `a piece carries at most ${MAX_AFFIXES} affixes`;
+  const seen = new Set();
+  for (const a of affixes) {
+    const d = gearAffixDef(a?.id);
+    if (!d) return `unknown affix ${a?.id}`;
+    if (seen.has(d.id)) return `the affix ${d.id} is there twice`;
+    seen.add(d.id);
+    if (!d.slots.includes(b.kind)) return `${d.id} does not go on ${b.kind} gear`;
+    if (!Number.isInteger(a.level) || a.level < 1 || a.level > d.levels.length) return `${d.id} has no level ${a.level}`;
+  }
+  const placed = (place) => affixes.filter((a) => GEAR_AFFIXES[a.id].place === place).length;
+  if (placed('prefix') > MAX_PREFIXES) return `a piece has at most ${MAX_PREFIXES} prefixes`;
+  if (placed('suffix') > MAX_SUFFIXES) return `a piece has at most ${MAX_SUFFIXES} suffix`;
+  return null;
+}
+
+/**
+ * The id of the piece made of `base` and `affixes`: each an affix id (level
+ * 1) or `{ id, level }`, in any order. Throws if they do not make a piece
+ * (gearProblem).
+ */
+export function gearKey(base, affixes = []) {
+  const list = affixes.map((a) => (typeof a === 'string' ? { id: a, level: 1 } : { id: a?.id, level: a?.level ?? 1 }));
+  const err = gearProblem(base, list);
+  if (err) throw new RangeError(err);
+  list.sort((x, y) => GEAR_AFFIX_IDS.indexOf(x.id) - GEAR_AFFIX_IDS.indexOf(y.id));
+  return [base, ...list.map((a) => (a.level > 1 ? `${a.id}:${a.level}` : a.id))].join(GEAR_SEP);
+}
+
+/** How rare a piece is, from the levels of its affixes added up. */
+export const gearRarity = (levels) => (levels <= 0 ? 'common' : levels === 1 ? 'uncommon' : levels <= 3 ? 'rare' : levels <= 5 ? 'epic' : 'legendary');
+
+/** The definition of the piece with the id `key`, or null if it is not one (or is not written the one way gearKey writes it). */
+function buildGear(key) {
+  const [base, ...rest] = key.split(GEAR_SEP);
+  const affixes = [];
+  for (const part of rest) {
+    const m = AFFIX_PART.exec(part);
+    if (!m) return null;
+    affixes.push({ id: m[1], level: m[2] ? Number(m[2]) : 1 });
+  }
+  if (affixes.length === 0 || gearProblem(base, affixes) || gearKey(base, affixes) !== key) return null;
+  const b = ITEMS[base];
+  let attack = b.attack ?? 0;
+  let defense = b.defense ?? 0;
+  const rules = { ...(b.rules ?? {}) };
+  for (const a of affixes) {
+    const level = GEAR_AFFIXES[a.id].levels[a.level - 1];
+    attack += level.attack ?? 0;
+    defense += level.defense ?? 0;
+    for (const [k, n] of Object.entries(level.rules ?? {})) rules[k] = (rules[k] ?? 0) + n;
+  }
+  const names = (place) => affixes.filter((a) => GEAR_AFFIXES[a.id].place === place).map((a) => GEAR_AFFIXES[a.id].name);
+  // Only the first word of a name is capitalised: 'Keen serrated short sword'.
+  const pre = names('prefix').map((n, i) => (i ? lowerFirst(n) : n)).join(' ');
+  const suf = names('suffix').join(' and ');
+  const named = (n) => `${pre ? `${pre} ${lowerFirst(n)}` : n}${suf ? ` of ${suf}` : ''}`;
+  for (const a of affixes) Object.freeze(a);
+  return Object.freeze({
+    ...b, id: key, base, affixes: Object.freeze(affixes),
+    name: named(b.name), plural: named(b.plural ?? b.name),
+    ...(attack ? { attack } : {}), ...(defense ? { defense } : {}),
+    ...(Object.keys(rules).length ? { rules: Object.freeze(rules) } : {}),
+    rarity: gearRarity(affixes.reduce((n, a) => n + a.level, 0)),
+  });
+}
+
+const builtGear = new Map();
+
+/** The item with `id`, or null: one of ITEMS, or a piece of gear built from a base and affixes. */
+export const itemDef = (id) => {
+  if (typeof id !== 'string') return null;
+  if (Object.hasOwn(ITEMS, id)) return ITEMS[id];
+  if (!id.includes(GEAR_SEP)) return null;
+  if (builtGear.has(id)) return builtGear.get(id);
+  const def = buildGear(id);
+  if (def) builtGear.set(id, def);
+  return def;
+};
+
+/** How rare a piece of gear is (`common` for a plain one), or null for what is not gear. */
+export const rarityOf = (id) => { const d = itemDef(id); return !d || !SLOTS.includes(d.kind) ? null : d.rarity ?? 'common'; };
+
+/** The base item's id of any item id (its own, unless it is a piece with affixes). */
+export const baseOf = (id) => itemDef(id)?.base ?? id;
+
+/** Item ids in display order: ITEM order by base, a plain piece before its affixed ones. */
+export function sortItems(ids) {
+  const at = (id) => ITEM_IDS.indexOf(baseOf(id));
+  return [...ids].sort((a, b) => at(a) - at(b) || (a < b ? -1 : a > b ? 1 : 0));
+}
 
 /** The equipment slot an item goes in, or null if it cannot be worn. */
 export const slotOf = (id) => {
@@ -89,7 +208,11 @@ export const slotOf = (id) => {
  *    a table may only hold cards up to its own tier (`maxCardTier`);
  *  - a blueprint, `{ blueprint: true }`: teaches a recipe not yet known, from
  *    the table's tier and below (systems/blueprints.js), or nothing if every
- *    one is known. Only find tables may hold them.
+ *    one is known. Only find tables may hold them;
+ *  - a piece of gear rolled for a tier, `{ gear: tier }`, alone or with items
+ *    (`{ gear: 'deep', healingPotion: 1 }`): data/gearLoot.js resolveGear
+ *    rolls it when the entry is picked, and a table may only roll gear up
+ *    to its own tier (`maxGearTier`, `maxCardTier` if not given).
  * The entry a hash `u32` picks (weights summed, `u32 % total`). Returns a copy.
  */
 export function pickWeighted(table, u32) {
@@ -117,7 +240,7 @@ export const lootCard = (entry) => (lootKind(entry) === 'card' ? entry.card : nu
  * Mid Wilds, 3 Deep Frontier); `blueprints`: whether blueprint entries are
  * allowed (find tables only).
  */
-export function validateLootTable(table, label, { maxCardTier = 1, blueprints = false } = {}) {
+export function validateLootTable(table, label, { maxCardTier = 1, maxGearTier = maxCardTier, blueprints = false } = {}) {
   const problems = [];
   if (!Array.isArray(table) || table.length === 0) return [`${label}: must be a non-empty list`];
   for (const [w, items] of table) {
@@ -138,6 +261,12 @@ export function validateLootTable(table, label, { maxCardTier = 1, blueprints = 
       continue;
     }
     for (const [id, n] of entries) {
+      if (id === 'gear') {
+        const at = TIERS.findIndex((t) => t.id === n);
+        if (at < 0) problems.push(`${label}: gear must name a tier`);
+        else if (at + 1 > maxGearTier) problems.push(`${label}: gear of the ${n} tier is above this table's tier ${maxGearTier}`);
+        continue;
+      }
       if (!itemDef(id)) problems.push(`${label}: unknown item ${id}`);
       if (!Number.isInteger(n) || n < 1) problems.push(`${label}: count for ${id} must be an integer >= 1`);
     }
@@ -177,5 +306,10 @@ export function validateItem(d) {
     default:
       problems.push(`${d.id}: unknown kind ${d.kind}`);
   }
+  if (d.rules !== undefined) {
+    if (!SLOTS.includes(d.kind)) problems.push(`${d.id}: only gear has rules`);
+    else problems.push(...gearRulesProblems(d.rules, d.id));
+  }
+  if (!d.base && typeof d.id === 'string' && !/^[A-Za-z]+$/.test(d.id)) problems.push(`${d.id}: an item id must be letters only`);
   return problems;
 }

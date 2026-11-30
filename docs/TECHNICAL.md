@@ -814,12 +814,34 @@ The pass out of the land and the Stair-warden that holds it: the first piece of 
 - **Tools:** `tools/sim/battles.mjs` plays the warden against four decks (`stairWarden:bandN` for a later Wake band); `tools/sim/policy.mjs` keeps the expedition bots off the pass.
 - Tests: `tests/guardian.test.js` (15).
 
+### The gear loot generator (2026-11-30)
+- **`data/gearLoot.js`.** `GEAR_LOOT[tier] = { bases, affixes, levels }`: weighted bases (`[weight, itemId]`), weighted affix counts (`[weight, count]`) and level weights (`[w1, w2, w3]`). `rollGear(u32, tier, { slot?, atLeast? })` returns a piece's id: base, count (at least `atLeast`), then each affix from those that go on the slot and fit (`MAX_PREFIXES` 2, `MAX_SUFFIXES` 1; `weight` on an affix, default 1), each with a level no higher than the tier's or the affix's. Pure: the same hash rolls the same piece. `validateGearLoot` runs at load.
+- **A loot entry `{ gear: tier, …items }`** is rolled by `resolveGear(entry, u32)` into `{ [piece]: 1, …items }`. Each loot path calls it on the entry it picked, with a hash of its own: `drawPick` (systems/rewards.js), `rollFindEntry` (world/poiPlacement.js), `rollLootEntry` (world/enemyPlacement.js). Everything downstream sees plain items. `validateLootTable` takes `maxGearTier` (default `maxCardTier`); enemy tables allow up to `mid`.
+- **Elites:** `ELITE.gear` and `CHAMPION.gear` (`data/elites.js`) are `{ tier, atLeast }`. `rollEliteGear(seed, enemy)` rolls the extra piece from the enemy's home and its affixes (`elite` on the map, `affixes` in a battle); `rollLoot` adds it, so the battle's own loot and the map's agree.
+- **Rarity:** `rarityOf(id)` (`data/items.js`; `common` for plain gear, null for other items). `choiceFace` gives `kind: 'gear'` and `rarity` for a choice holding gear (`bundleRarity`: the rarest piece); `eventPanel` sets `data-rarity`; the Pack's rows carry it; css/main.css colours both.
+- **Versions:** `SAVE_VERSION` 30, `FIND_TABLE_VERSION` 4 (what unopened chests and living enemies hold changed).
+- **Sims:** `tools/sim/battles.mjs --gear` (`GEAR_KITS`; `battleBots.start` now applies `player.rules`). The expedition sim wears a carried piece when it is worth more (attack and defense twice, rule points once).
+- Tests: `tests/gearLoot.test.js` (8); find-table tests match a rolled row (`rowOf`).
+
+### Gear built from parts, and passive effects (2026-11-30)
+- **A piece is an item id.** `data/items.js`: `gearKey(base, affixes)` writes it, e.g. `shortSword+keen:2+quickening` (base, then affixes in `GEAR_AFFIX_IDS` order; a level of 1 is not written). `itemDef(id)` reads it back as a definition built from the base and the affixes (`base`, `affixes`, `name`, `plural`, `attack`, `defense`, `rules`, `rarity`), cached; an id not written that one way is not an item. Item and affix ids are letters only, so `+` and `:` never appear in one.
+- **Why an id and not an object:** every place that holds items already holds ids and counts (the pack, slots, loot entries, reports, remains, saves). A piece has no state of its own beyond its parts, so its parts are its identity, and nothing needed a new shape. If a piece ever needs state of its own (wear, a rolled number that is not a level), that is when to make it an object.
+- **Look items up with `itemDef(id)`, not `ITEMS[id]`,** anywhere gear can be. `ITEMS` holds only the base items. `sortItems(ids)` gives display order; `baseOf(id)` the base.
+- **Affixes** (`data/gearAffixes.js`): `{ id, name, place: 'prefix' | 'suffix', slots, levels: [{ attack?, defense?, rules? }] }`. Adding or removing one is an edit to that list; `validateAffix` and `tests/gear.test.js` check every affix on every base at every level. Removing one makes a save that holds it fail to load (as with any item). `MAX_AFFIXES` is 3.
+- **Passive effects:** `rules` on a base item or an affix level, `{ rule: n }` with rules from `GEAR_RULES`. `gearRule(inventory, rule)` and `gearRules(inventory)` (`systems/inventory.js`) total what is worn. `battleRulesOf` (`systems/battleFlow.js`) adds that to the relics' number rules, capped at `MAX_RULE` (9).
+- **Three new battle rules** (`BATTLE_RULE_DEFAULTS`, `systems/battle.js`): `firstEnergy` (first turn only; cancels against `slowStart`), `startFocus`, `blockPlus` (cancels against `blockLess`). No relic sets them.
+- **A battle's rules may now leave rules out** (`rulesProblem`, `copyRules`): a missing rule is its default, an unknown one is refused. This is what lets a save made mid-fight before a rule existed still load, so `BATTLE_SAVE_VERSION` and `SAVE_VERSION` did not change.
+- **Text** (`ui/itemText.js`): `describeRules`, `describePassives`; `bonusText` lists attack, defense and rules. `inventoryView` has `passives`.
+- **Testing aid:** `?debug=gear` (`fillDebugGear`, `DEBUG_GEAR` in `systems/items.js`).
+- The generator and rarity in the UI came next: see the section above.
+- Tests: `tests/gear.test.js` (12).
+
 ### Gear slots (2026-11-30)
 - `SLOTS` (`data/items.js`) is `['weapon', 'offhand', 'armor', 'charm']`. A slot is named for the item `kind` that goes in it. Everything that reads what is worn loops over `SLOTS`: `createInventory`, `equipmentBonus`, `battleDeckFor` (systems/battle.js), `inventoryView`, `resupply`, the save check (`persistence.js`), the report's pack line and the Pack panel. A further slot is an entry in `SLOTS`, a name in `SLOT_NAMES` (`ui/itemText.js`) and a case in `validateItem`.
 - **No item of kind `offhand` or `charm` exists.** `validateItem` says what one may be: `attack` and `defense` are optional whole numbers of 1 or more; an off-hand piece may have `battleCards`; a charm may not.
 - `bonusText` reads whichever of `attack` and `defense` a worn item has, so a piece with both, or neither, reads correctly.
 - Saves: `equipped` has a key per slot (null when empty). A save without the new keys loads with them null (`createInventory`); an unknown slot is refused. No `SAVE_VERSION` bump.
-- **Not built:** passive effects from gear (energy, draw, Focus, block and the like), and items made from parts. Items are still fixed entries in `ITEMS`, counted by id, so two pieces with the same id cannot differ. Loot rolled with affixes needs item instances first.
+- Passive effects and gear made from parts came next: see the section above.
 - Tests: `tests/items.test.js` (3 more).
 
 ### The report screen, the Wake's rise and the weather's change (2026-11-30)

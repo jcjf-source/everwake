@@ -79,14 +79,14 @@ import { createWakestormReaction } from './wakestorm.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { ITEMS } from '../data/items.js';
 import { rollLoot, rollLootCard } from '../world/enemyPlacement.js';
-import { createBattle, battlePlayerFrom, battlePackFor } from './battle.js';
+import { createBattle, battlePlayerFrom, battlePackFor, MAX_RULE } from './battle.js';
 import { createEnemyReaction } from './enemies.js';
 import { chargeOf, enemyAttackOf } from './bands.js';
 import { raiseWake } from './wake.js';
 import { GUARDIAN, WAKE } from '../data/expeditionTuning.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { createConditionReaction, defeat, playerStats } from './combat.js';
-import { addItems, removeItem } from './inventory.js';
+import { addItems, removeItem, gearRule } from './inventory.js';
 import { applyBattleCharges, findCard } from './pouch.js';
 import { continueScene, offerSpoils } from './sites.js';
 import { BATTLE_RULE_DEFAULTS } from '../data/relics.js';
@@ -119,9 +119,17 @@ export function battleEnemiesFor(game, engaged) {
     && (ids.has(e.id) || (e.mode === 'hunting' && hexDistance(e.position, p) <= BATTLE_JOIN_RANGE)));
 }
 
-/** The rules of a battle starting now, from the relics slotted (W04; systems/battle.js NO_RULES for their shape). */
+/**
+ * The rules of a battle starting now: what the relics slotted say (W04;
+ * systems/battle.js NO_RULES for their shape), and for a number rule, what
+ * the gear worn adds (systems/inventory.js gearRule), up to MAX_RULE.
+ */
 export function battleRulesOf(game) {
-  return Object.fromEntries(Object.keys(BATTLE_RULE_DEFAULTS).map((k) => [k, relicRule(game, k)]));
+  const inv = game.player.inventory;
+  return Object.fromEntries(Object.keys(BATTLE_RULE_DEFAULTS).map((k) => {
+    const v = relicRule(game, k);
+    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + gearRule(inv, k)) : v];
+  }));
 }
 
 /** The `relicRevealed` events for the catches a battle starting under `rules` shows at once. */

@@ -14,8 +14,9 @@
  * and saved like any action).
  */
 import {
-  describeSlot, describeStats, effectText, itemButton, refusalNote, unequipButton,
+  describeSlot, describeStats, describePassives, effectText, itemButton, refusalNote, unequipButton,
 } from './itemText.js';
+import { rarityOf } from '../data/items.js';
 import { describeHealth } from './combatText.js';
 import { describePouchHeading, pouchRows, describeDeckHeading, deckRows } from './pouchText.js';
 import { describeRelicHeading, relicRows } from './relicText.js';
@@ -59,12 +60,14 @@ export function createInventoryPanel(el, handlers) {
   function render() {
     const v = handlers.view();
     actions = [];
-    el.stats.textContent = `${describeHealth(v.stats.health, v.stats.maxHealth)} · ${describeStats(v.stats)}`;
+    const passives = describePassives(v.passives);
+    el.stats.textContent = `${describeHealth(v.stats.health, v.stats.maxHealth)} · ${describeStats(v.stats)}${passives ? ` · ${passives}` : ''}`;
 
     el.slots.replaceChildren(...v.slots.map((s) => {
       const li = document.createElement('li');
       li.className = 'pack-row';
       li.dataset.slot = s.slot;
+      if (s.item) li.dataset.rarity = rarityOf(s.item);
       const what = document.createElement('span');
       what.className = 'pack-row__name';
       what.textContent = describeSlot(s.slot, s.item);
@@ -81,6 +84,8 @@ export function createInventoryPanel(el, handlers) {
       li.className = 'pack-row';
       li.dataset.item = e.item;
       li.dataset.resource = e.item; // colour dot, as on the HUD line
+      const rarity = rarityOf(e.item);
+      if (rarity) li.dataset.rarity = rarity;
       const what = document.createElement('span');
       what.className = 'pack-row__name';
       what.textContent = `${e.def.name} × ${e.count}`;

@@ -11,8 +11,8 @@
  *
  * Simulation only (no DOM).
  */
-import { CONSUMABLE_IDS, ITEMS, SLOTS, itemDef, slotOf } from '../data/items.js';
-import { countOf, equip, equippedIn, removeItem, unequip } from './inventory.js';
+import { CONSUMABLE_IDS, ITEMS, SLOTS, itemDef, slotOf, sortItems, gearKey } from '../data/items.js';
+import { addItem, countOf, equip, equippedIn, removeItem, unequip, gearRules } from './inventory.js';
 import { playerStats } from './combat.js';
 import { pouchCapacityOf, pouchList } from './pouch.js';
 import { deckList, deckSize } from './deck.js';
@@ -107,11 +107,36 @@ export function unequipSlot(game, slot) {
   return [{ type: 'unequipped', item, slot, ...statsNow(game) }];
 }
 
+// ---------------------------------------------------------------- a testing aid
+
+/**
+ * The pieces `?debug=gear` puts in the pack of a new game (main.js): there
+ * is no loot for built gear yet, so this is the one way to hold some.
+ * `[base, affixes]` as gearKey takes them.
+ */
+export const DEBUG_GEAR = Object.freeze([
+  ['shortSword', [{ id: 'keen', level: 2 }, 'quickening']],
+  ['hatchet', ['serrated', 'cruel']],
+  ['ashStaff', [{ id: 'marks', level: 2 }]],
+  ['ringMail', [{ id: 'stalwart', level: 2 }, 'warding']],
+  ['paddedJerkin', ['barbed']],
+]);
+
+/** Put one of each DEBUG_GEAR piece in the pack. Returns their ids. */
+export function fillDebugGear(game, pieces = DEBUG_GEAR) {
+  return pieces.map(([base, affixes]) => {
+    const id = gearKey(base, affixes);
+    addItem(game.player.inventory, id, 1);
+    return id;
+  });
+}
+
 // ---------------------------------------------------------------- the inventory view
 
 /**
  * Everything the inventory panel shows, derived from the one inventory:
  *  - `stats`: attack, defense, health;
+ *  - `passives`: what the gear worn changes in a fight, `{ rule: n }` (systems/inventory.js gearRules);
  *  - `slots`: `[{ slot, item, def, unequip }]` (`unequip` is its check);
  *  - `items`: carried items in ITEM order, each `{ item, def, count, action }`
  *    where `action` is the item's button: `{ type: 'use' | 'equip', check }`
@@ -125,10 +150,10 @@ export function inventoryView(game) {
   const { attack, defense } = playerStats(p);
   const slots = SLOTS.map((slot) => {
     const item = equippedIn(inv, slot);
-    return { slot, item, def: item ? ITEMS[item] : null, unequip: checkUnequip(game, slot) };
+    return { slot, item, def: item ? itemDef(item) : null, unequip: checkUnequip(game, slot) };
   });
-  const items = Object.keys(ITEMS).filter((id) => countOf(inv, id) > 0).map((id) => {
-    const def = ITEMS[id];
+  const items = sortItems(Object.keys(inv.items).filter((id) => countOf(inv, id) > 0)).map((id) => {
+    const def = itemDef(id);
     let action = null;
     if (def.kind === 'consumable') action = { type: 'use', check: checkUse(game, id) };
     else if (slotOf(id)) action = { type: 'equip', check: checkEquip(game, id) };
@@ -138,7 +163,7 @@ export function inventoryView(game) {
   const drop = game.expedition && game.expedition.status !== 'active' ? { ok: false, reason: 'noExpedition' }
     : game.battle ? { ok: false, reason: 'inBattle' } : { ok: true };
   return {
-    stats: { attack, defense, health: p.health, maxHealth: p.maxHealth }, slots, items,
+    stats: { attack, defense, health: p.health, maxHealth: p.maxHealth }, passives: gearRules(inv), slots, items,
     // W04: relics carried, whether each can be slotted or unslotted now, and whether its catch is known.
     relics: relicList(game).map((r, index) => ({
       index, id: r.id, slotted: r.slotted, known: isRelicKnown(game, r.id),

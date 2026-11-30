@@ -5,6 +5,51 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Gear is found, rolled for where you find it
+Every place that used to give a plain sword or mail now gives a piece of gear rolled for its tier, with affixes.
+- **Where it turns up:** the gear choice of a cache pick; chests, ruins, caves and deep camps; skeletons and warden husks.
+- **Elites and champions always leave a piece of their own,** as well as their usual loot: an elite's has at least one affix and is rolled as Mid Wilds gear; a champion's has at least two and is rolled as Deep Frontier gear.
+- **Farther out, it is richer:**
+  - Inner Wilds: mostly one affix at level 1, and a plain piece about one time in three.
+  - Mid Wilds: mostly two affixes, level 1 or 2.
+  - Deep Frontier: never plain, two affixes most often, up to three, and the top levels.
+- **Rarity shows.** A piece is common (plain), uncommon, rare, epic or legendary by how much it carries, in the same colours as cards. A pick says "Rare gear" and colours the name; epic and legendary picks glow. The Pack colours each piece's name.
+- **A piece has at most two prefixes and one suffix,** so names stay readable ("Keen serrated ash staff of quickening"). Only the first word is capitalised.
+- **What chests and enemies hold has changed,** so older saves don't load (save format 30).
+- **Measured** (battle lab, `--gear`, 40 seeds, the neutral bot): a new wanderer with nothing learned, in a weapon and an armor. Cost is health lost plus healing used as a share of starting health, a loss counting 150%.
+
+  | Wearing | Mean cost of ten fights | Mid Wilds bear guard, won | Stair-warden, won |
+  |---|---|---|---|
+  | knife and jerkin (the kit) | 70% | 23% | 0% |
+  | plain sword and mail (what used to be found) | 63% | 25% | 0% |
+  | Inner Wilds gear | 57% | 43% | 20% |
+  | Mid Wilds gear | 52% | 53% | 35% |
+  | Deep Frontier gear | 43% | 70% | 40% |
+  | a champion's gear | 44% | 60% | 50% |
+
+- **What that says:** gear now makes a wanderer stronger the farther out it comes from, and every tier beats what the tables used to give. It also makes **the Stair-warden easier still**: rolled gear alone, with nothing learned, beats it one time in five from the Inner Wilds and two in five from the Deep Frontier. With honed mastery on top it will be easier again. The warden has not been retuned here. Mid Wilds gear first measured no better than Inner Wilds gear (56% against 57%), so its table was made richer (more two-affix pieces, level 2 as often as level 1) before these numbers.
+- **Checked in the page:** a deep camp's cache pick offering a legendary piece, and the Pack with rolled pieces carried and worn, on a desktop and a phone screen.
+
+### Gear built from parts, and gear that changes a fight
+The ground for varied loot (how it is found is the entry above).
+- **A piece of gear is a base and up to three affixes.** A "Keen short sword of quickening" is a short sword with Keen and quickening. Its name, its numbers and its rarity all come from its parts.
+- **Two pieces can now differ.** A keen short sword and a plain one are different items in the pack; two with the same parts stack.
+- **Gear can change a fight, not just attack and defense.** What worn gear may give:
+  - more energy each turn, or on the first turn only;
+  - more cards each turn;
+  - more block from block cards;
+  - Focus from the start of each fight (spell power);
+  - Ward from the start of each fight;
+  - thorns, more Bleed applied, more damage to Exposed enemies.
+- **Nine affixes to begin with**, each with two or three levels: Keen, Serrated, Cruel, Sturdy, Stalwart, Barbed, and "of quickening", "of the marks", "of warding". Each goes only on some slots (Sturdy on armor and off-hand pieces, not on a sword).
+- **The Pack says what it does:** a worn piece lists everything it adds, and the line at the top adds "In a fight: …" with the total from everything worn.
+- **Relics and gear add up** where they change the same thing.
+- **To try it:** start a new world with `?debug=gear` in the address. Five built pieces are put in the pack.
+- Saves keep working (no save-format change), including one made in the middle of a fight.
+- **Not built:** any off-hand piece or charm.
+- **Not measured:** none of the affixes' numbers have been through the battle lab. They are placeholders until the loot is built.
+- Checked in the page: the Pack with two built pieces worn, on a desktop and a phone screen.
+
 ### Two more places to wear gear: off-hand and charm
 - The wanderer now has **four gear slots**: Weapon, Off-hand, Armor, Charm. The Pack lists all four.
 - **The two new ones are empty and nothing goes in them yet.** No off-hand piece or charm exists, and none is found, crafted or given. They are the ground for the loot to come.

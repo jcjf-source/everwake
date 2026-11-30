@@ -44,9 +44,9 @@ const defs = [
     rooms: Object.freeze({ inner: 2, mid: 3, deep: 3 }),
     names: ['Fallen watchtower', 'Broken chapel', 'Sunken hall', 'Toppled colonnade', 'Old waystation'],
     finds: {
-      inner: [[3, { stone: 3 }], [2, { stone: 2, herbs: 1 }], [2, { herbs: 2 }], [2, { wood: 2, stone: 1 }], [1, { healingPotion: 1, stone: 1 }], [1, { ringMail: 1 }], [1, { shortSword: 1 }], [1, { card: 'herbalSurge' }]],
-      mid: [[2, { stone: 4 }], [2, { stone: 3, herbs: 2 }], [2, { wood: 3, stone: 2 }], [2, { healingPotion: 1, stone: 2 }], [2, { ringMail: 1 }], [2, { shortSword: 1 }], [1, { card: 'herbalSurge' }], [1, { card: 'piercingThrust' }]],
-      deep: [[2, { stone: 5, herbs: 2 }], [2, { wood: 3, stone: 3 }], [3, { healingPotion: 2 }], [2, { ringMail: 1, healingPotion: 1 }], [2, { shortSword: 1, healingPotion: 1 }], [1, { card: 'whirlwind' }], [1, { card: 'fireFlask' }], [1, { blueprint: true }]],
+      inner: [[3, { stone: 3 }], [2, { stone: 2, herbs: 1 }], [2, { herbs: 2 }], [2, { wood: 2, stone: 1 }], [1, { healingPotion: 1, stone: 1 }], [2, { gear: 'inner' }], [1, { card: 'herbalSurge' }]],
+      mid: [[2, { stone: 4 }], [2, { stone: 3, herbs: 2 }], [2, { wood: 3, stone: 2 }], [2, { healingPotion: 1, stone: 2 }], [4, { gear: 'mid' }], [1, { card: 'herbalSurge' }], [1, { card: 'piercingThrust' }]],
+      deep: [[2, { stone: 5, herbs: 2 }], [2, { wood: 3, stone: 3 }], [3, { healingPotion: 2 }], [4, { gear: 'deep', healingPotion: 1 }], [1, { card: 'whirlwind' }], [1, { card: 'fireFlask' }], [1, { blueprint: true }]],
     },
   },
   {
@@ -55,16 +55,16 @@ const defs = [
     finds: {
       inner: [[3, { food: 2 }], [2, { wood: 3 }], [2, { food: 1, herbs: 1 }], [2, { wood: 2, rations: 2 }], [1, { healingPotion: 1 }], [1, { card: 'smokeBomb' }]],
       mid: [[3, { food: 3 }], [2, { wood: 4 }], [2, { food: 2, herbs: 2 }], [2, { wood: 3, rations: 3 }], [2, { healingPotion: 1, food: 1 }], [1, { card: 'smokeBomb' }]],
-      deep: [[2, { food: 3, rations: 2 }], [2, { wood: 5 }], [2, { herbs: 3, food: 2 }], [3, { healingPotion: 1, rations: 2 }], [1, { shortSword: 1 }], [1, { card: 'smokeBomb' }], [1, { card: 'herbalSurge' }]],
+      deep: [[2, { food: 3, rations: 2 }], [2, { wood: 5 }], [2, { herbs: 3, food: 2 }], [3, { healingPotion: 1, rations: 2 }], [1, { gear: 'deep' }], [1, { card: 'smokeBomb' }], [1, { card: 'herbalSurge' }]],
     },
   },
   {
     id: 'chest', name: 'Chest', verb: 'Open', done: 'opened', uses: [1, 1], effect: 'finds',
     names: ['Half-buried chest', 'Mossy strongbox', "Traveller's cache"],
     finds: {
-      inner: [[2, { healingPotion: 2 }], [2, { healingPotion: 1, herbs: 2 }], [2, { rations: 3, herbs: 2 }], [1, { shortSword: 1 }], [1, { ringMail: 1 }], [1, { card: 'herbalSurge' }], [1, { card: 'smokeBomb' }]],
-      mid: [[2, { healingPotion: 2, herbs: 1 }], [2, { healingPotion: 1, herbs: 3 }], [2, { rations: 4, herbs: 2 }], [2, { shortSword: 1 }], [2, { ringMail: 1 }], [1, { card: 'smokeBomb' }], [1, { card: 'piercingThrust' }], [1, { card: 'whirlwind' }]],
-      deep: [[3, { healingPotion: 3 }], [2, { healingPotion: 2, rations: 3 }], [2, { shortSword: 1, healingPotion: 1 }], [2, { ringMail: 1, healingPotion: 1 }], [2, { card: 'fireFlask' }], [1, { card: 'piercingThrust' }]],
+      inner: [[2, { healingPotion: 2 }], [2, { healingPotion: 1, herbs: 2 }], [2, { rations: 3, herbs: 2 }], [2, { gear: 'inner' }], [1, { card: 'herbalSurge' }], [1, { card: 'smokeBomb' }]],
+      mid: [[2, { healingPotion: 2, herbs: 1 }], [2, { healingPotion: 1, herbs: 3 }], [2, { rations: 4, herbs: 2 }], [4, { gear: 'mid' }], [1, { card: 'smokeBomb' }], [1, { card: 'piercingThrust' }], [1, { card: 'whirlwind' }]],
+      deep: [[3, { healingPotion: 3 }], [2, { healingPotion: 2, rations: 3 }], [4, { gear: 'deep', healingPotion: 1 }], [2, { card: 'fireFlask' }], [1, { card: 'piercingThrust' }]],
     },
   },
   {
@@ -76,9 +76,9 @@ const defs = [
     rooms: Object.freeze({ inner: 2, mid: 2, deep: 3 }),
     names: ['Cave mouth', 'Dark hollow', 'Mountain cleft'],
     finds: {
-      inner: [[3, { stone: 3, herbs: 1 }], [2, { stone: 2 }], [2, { herbs: 2 }], [1, { shortSword: 1, stone: 1 }], [1, { card: 'smokeBomb' }]],
-      mid: [[3, { stone: 4, herbs: 1 }], [2, { stone: 3, herbs: 2 }], [2, { herbs: 3 }], [1, { healingPotion: 1, stone: 2 }], [1, { shortSword: 1, stone: 1 }], [1, { card: 'whirlwind' }]],
-      deep: [[3, { stone: 5, herbs: 2 }], [2, { herbs: 4 }], [2, { healingPotion: 1, stone: 3 }], [2, { shortSword: 1, stone: 2 }], [1, { card: 'fireFlask' }], [1, { card: 'whirlwind' }]],
+      inner: [[3, { stone: 3, herbs: 1 }], [2, { stone: 2 }], [2, { herbs: 2 }], [1, { gear: 'inner', stone: 1 }], [1, { card: 'smokeBomb' }]],
+      mid: [[3, { stone: 4, herbs: 1 }], [2, { stone: 3, herbs: 2 }], [2, { herbs: 3 }], [1, { healingPotion: 1, stone: 2 }], [1, { gear: 'mid', stone: 1 }], [1, { card: 'whirlwind' }]],
+      deep: [[3, { stone: 5, herbs: 2 }], [2, { herbs: 4 }], [2, { healingPotion: 1, stone: 3 }], [2, { gear: 'deep', stone: 2 }], [1, { card: 'fireFlask' }], [1, { card: 'whirlwind' }]],
     },
   },
   {

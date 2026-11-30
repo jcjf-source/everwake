@@ -9,7 +9,7 @@
 import { DIRECTIONS, hexDistance, hexKey, hexNeighbor } from '../../src/world/hex.js';
 import { TERRAIN } from '../../src/data/terrain.js';
 import { battleCardDef, BASIC_STRIKE, isChargedCard } from '../../src/data/battleCards.js';
-import { ITEMS } from '../../src/data/items.js';
+import { ITEMS, itemDef, slotOf } from '../../src/data/items.js';
 import { planRoute } from '../../src/systems/movement.js';
 import { homeEstimate, planningCost, stepWake, stepContext } from '../../src/systems/wake.js';
 import { groundOf } from '../../src/systems/tools.js';
@@ -177,11 +177,17 @@ export function createExplorer(strategy) {
     return home.wakeAfter >= strategy.turnAt ? 'wake' : null;
   }
 
-  /** Gear found on the way is worn at once when it is better. */
+  /**
+   * Gear found on the way is worn at once when it is better: by a rough worth, attack and defense
+   * counted twice and every rule point once (gear built from parts, data/gearAffixes.js).
+   */
+  const worth = (id) => { const d = itemDef(id); return d ? 2 * (d.attack ?? 0) + 2 * (d.defense ?? 0) + Object.values(d.rules ?? {}).reduce((a, b) => a + b, 0) : -1; };
   function better(game) {
     const inv = game.player.inventory;
-    for (const [item, slot] of [['shortSword', 'weapon'], ['ringMail', 'armor']]) {
-      if (countOf(inv, item) > 0 && inv.equipped[slot] !== item) return { type: 'equip', item };
+    for (const item of Object.keys(inv.items)) {
+      const slot = slotOf(item);
+      if (!slot || countOf(inv, item) < 1) continue;
+      if (worth(item) > worth(inv.equipped[slot])) return { type: 'equip', item };
     }
     return null;
   }

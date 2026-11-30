@@ -64,7 +64,7 @@ test('item definitions are valid; every loot table names real items', () => {
   assert.equal(slotOf('herbs'), null);
   assert.equal(slotOf('toString'), null);
   assert.equal(itemDef('constructor'), null);
-  for (const t of ENEMY_TYPE_IDS) assert.deepEqual(validateLootTable(ENEMY_TYPES[t].loot, t), [], t);
+  for (const t of ENEMY_TYPE_IDS) assert.deepEqual(validateLootTable(ENEMY_TYPES[t].loot, t, { maxGearTier: 2 }), [], t);
   const tables = POI_TYPE_IDS.flatMap((t) => (POI_TYPES[t].finds ? Object.values(POI_TYPES[t].finds) : []));
   for (const t of POI_TYPE_IDS) {
     Object.values(POI_TYPES[t].finds ?? {}).forEach((table, i) => assert.deepEqual(validateLootTable(table, 'finds', { maxCardTier: i + 1, blueprints: true }), []));
@@ -72,7 +72,8 @@ test('item definitions are valid; every loot table names real items', () => {
   assert.ok(validateLootTable([[1, { gold: 1 }]], 't').some((p) => p.includes('unknown item gold')));
   assert.ok(validateLootTable([], 't').length > 0);
   const found = new Set(tables.flatMap((table) => table.flatMap(([, b]) => Object.keys(b))));
-  for (const id of ['healingPotion', 'shortSword', 'ringMail', 'rations']) assert.ok(found.has(id), `${id} can be found`);
+  // Gear is rolled when found (`gear`: data/gearLoot.js).
+  for (const id of ['healingPotion', 'gear', 'rations']) assert.ok(found.has(id), `${id} can be found`);
 });
 
 test('pickWeighted follows the weights and always returns a copy', () => {

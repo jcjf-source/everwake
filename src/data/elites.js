@@ -18,6 +18,9 @@
  *  - `chance`: the share of placed enemies of this rank, by distance tier
  *    (inner, mid, deep). Champions are rolled first; there are none in the
  *    Inner Wilds;
+ *  - `gear`: the piece of gear one leaves as well as its loot, rolled for
+ *    `tier` with at least `atLeast` affixes (data/gearLoot.js,
+ *    world/enemyPlacement.js rollEliteGear);
  *  - `reward`: the plainest rarity the technique offered after beating one
  *    can be (data/battleCards.js RARITIES).
  * `ELITE_FROM`: neither lives nearer the sanctuary than this many hexes.
@@ -45,8 +48,8 @@
 export const ELITE_FROM = 12;
 
 export const RANKS = Object.freeze({
-  elite: Object.freeze({ id: 'elite', name: 'Elite', affixes: 1, health: 1.5, chance: Object.freeze([0.15, 0.18, 0.24]), reward: 'rare' }),
-  champion: Object.freeze({ id: 'champion', name: 'Champion', affixes: 2, health: 1.8, chance: Object.freeze([0, 0.03, 0.06]), reward: 'epic' }),
+  elite: Object.freeze({ id: 'elite', name: 'Elite', affixes: 1, health: 1.5, chance: Object.freeze([0.15, 0.18, 0.24]), reward: 'rare', gear: Object.freeze({ tier: 'mid', atLeast: 1 }) }),
+  champion: Object.freeze({ id: 'champion', name: 'Champion', affixes: 2, health: 1.8, chance: Object.freeze([0, 0.03, 0.06]), reward: 'epic', gear: Object.freeze({ tier: 'deep', atLeast: 2 }) }),
 });
 
 /** An elite's numbers (RANKS.elite). */

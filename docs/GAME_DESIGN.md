@@ -90,6 +90,7 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 ## Inventory and equipment
 - A basic item list with quantities and use/equip actions. No drag-and-drop.
 - Consumables (herbs, food, rations, healing potions) heal. Starter weapon and armor are simple.
+- A piece of gear is a base and up to three affixes ("Keen short sword of quickening"). Affixes add attack or defense, or change a fight: energy, cards, block, Focus, Ward, thorns, Bleed. Gear is rolled for where it is found (caches, chests, ruins, caves, skeletons, husks), richer farther out, and every elite or champion leaves a piece. Rarity (common to legendary) is how much a piece carries.
 - Four gear slots: weapon, off-hand, armor and charm. The off-hand and charm are empty for now: no piece for either exists yet.
 - The pouch holds charged battle cards (2 to start, more with Bandolier).
 

@@ -6,6 +6,9 @@
  *
  *   inventory = { items: { id: count }, equipped: { [slot]: id | null } }   (a key for each of SLOTS)
  *
+ * An item id is one of ITEMS, or a piece of gear built from a base and
+ * affixes (data/items.js itemDef); both are held and counted the same way.
+ *
  * An equipped item is held in its slot, not counted in `items`: `items`
  * holds what is carried spare. Equipping moves one unit from `items` into
  * the slot (and the item it replaces back); unequipping moves it back.
@@ -14,7 +17,8 @@
  * when these may be done (and what they cost) are in systems/items.js.
  * Simulation only (no DOM).
  */
-import { ITEMS, SLOTS, slotOf } from '../data/items.js';
+import { SLOTS, slotOf, itemDef } from '../data/items.js';
+import { GEAR_RULES } from '../data/gearAffixes.js';
 
 /** @param {{ items?: Record<string, number>, equipped?: Partial<Record<string, string>> }} [start] */
 export function createInventory(start = {}) {
@@ -35,7 +39,7 @@ export function countOf(inventory, id) {
 /** Add `qty` (an integer ≥ 1) of `id`. Returns the new count. */
 export function addItem(inventory, id, qty) {
   if (typeof id !== 'string' || !id) throw new TypeError('item id must be a non-empty string');
-  if (!Object.hasOwn(ITEMS, id)) throw new RangeError(`unknown item ${id}`);
+  if (!itemDef(id)) throw new RangeError(`unknown item ${id}`);
   if (!Number.isInteger(qty) || qty < 1) throw new RangeError(`quantity must be a positive integer, got ${qty}`);
   inventory.items[id] = countOf(inventory, id) + qty;
   return inventory.items[id];
@@ -90,8 +94,20 @@ export function equipmentBonus(inventory) {
   for (const slot of SLOTS) {
     const id = equippedIn(inventory, slot);
     if (!id) continue;
-    attack += ITEMS[id].attack ?? 0;
-    defense += ITEMS[id].defense ?? 0;
+    attack += itemDef(id).attack ?? 0;
+    defense += itemDef(id).defense ?? 0;
   }
   return { attack, defense };
+}
+
+/** What the gear worn adds to the battle rule `rule` (a whole number; 0 for none, or for a rule gear cannot change). */
+export function gearRule(inventory, rule) {
+  let n = 0;
+  for (const slot of SLOTS) n += itemDef(equippedIn(inventory, slot))?.rules?.[rule] ?? 0;
+  return n;
+}
+
+/** Every passive effect of the gear worn: `{ rule: n }` in GEAR_RULES order, only those above 0. */
+export function gearRules(inventory) {
+  return Object.fromEntries(GEAR_RULES.map((k) => [k, gearRule(inventory, k)]).filter(([, n]) => n > 0));
 }
