@@ -342,7 +342,7 @@ const roundTrip = (game) => {
 function battleGame() {
   const game = createGame(realWorld);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
-  const wolf = game.enemies.list.find((e) => e.type === 'wolf');
+  const wolf = game.enemies.list.find((e) => e.type === 'wolf' && !e.site);
   const spot = [...hexesInRange(wolf.position, 1)].find((h) => !hexEquals(h, wolf.position) && realWorld.isWalkable(h) && hexDistance(h, realWorld.sanctuary) >= 3);
   game.player.position = spot;
   game.memory.observe(spot, SIGHT_RADIUS);

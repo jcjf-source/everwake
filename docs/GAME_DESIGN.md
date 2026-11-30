@@ -28,7 +28,9 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 - Generate terrain in coherent layers: elevation and water flow; temperature/moisture; biome; terrain and vegetation; landmarks; structures; creatures and events.
 - Terrain: grassland, forest, dense forest, water, shallow water, hills, mountains, sand, rocky ground, ruins. There are no roads. Deep water and mountains are walls until research gives the tools to cross them.
 - Points of interest should fit their surroundings. Ruins may be on defensible terrain; caves in rocky/mountainous regions; settlements near water and fertile land.
-- **Distance tiers:** the Inner Wilds, the Mid Wilds and the Deep Frontier are rings by distance from the sanctuary (from 0, 25 and 55 hexes). Further out, sites hold richer rewards and enemies are stronger. Entering a tier for the first time is announced, and the Map shows the rings.
+- **Distance tiers:** the Inner Wilds, the Mid Wilds and the Deep Frontier are rings by distance from the sanctuary (from 0, 25 and 55 hexes). Further out, sites hold richer rewards and enemies are stronger, by a good deal (+10 health and +2 damage in the Mid Wilds, +22 and +4 in the Deep Frontier). Entering a tier for the first time is announced, and the Map shows the rings.
+- **Guards:** about half the sites are held by an enemy standing beside them, few near home and most far out. A guard never notices or chases you: the fight starts only when you use its site, and winning it leaves the site yours. A guard is stronger than a roaming one of its kind, and some near home are out of reach at first, to come back for.
+- **How a fight reads:** there are no enemy levels. Every enemy, and every held site, shows a word for the fight against you as you are now: beneath you, a fair fight, dangerous or beyond you.
 - The world seed is displayed and retained. Creating a new world asks for confirmation before replacing the old one.
 
 ## Hex movement and map

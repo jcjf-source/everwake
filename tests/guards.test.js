@@ -1,0 +1,229 @@
+/**
+ * Site guards and the threat word: enemies that hold a site and never
+ * chase, the fight that starts when the site is used, and how an enemy
+ * reads against the player now.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { hexDistance, hexEquals, hexNeighbors } from '../src/world/hex.js';
+import { createWorld } from '../src/world/world.js';
+import { ENEMY_TYPES } from '../src/data/enemies.js';
+import { GUARD, GUARD_FROM, SITE_GUARDS, validateSiteGuards } from '../src/data/guards.js';
+import { WAKE } from '../src/data/expeditionTuning.js';
+import { createGame, createTurnSystem } from '../src/core/game.js';
+import { createCombatReactions } from '../src/systems/battleFlow.js';
+import { enemyIntent, siteGuards } from '../src/systems/enemies.js';
+import { enemyAttackOf, postOf } from '../src/systems/bands.js';
+import { poiState, checkInteract, interactOptions } from '../src/systems/pois.js';
+import { threatScore, threatWord, threatOf, THREATS, THREAT_BOUNDS } from '../src/systems/threat.js';
+import { tierDefOf } from '../src/world/tiers.js';
+import { restoreGame, serializeGame } from '../src/systems/persistence.js';
+import * as enemyText from '../src/ui/enemyText.js';
+import * as poiText from '../src/ui/poiText.js';
+import { describeEvent } from '../src/ui/clockText.js';
+import { winBattle, fleeBattle } from './helpers/battle.js';
+
+const R = 40;
+const world = createWorld('everwake', R);
+const roundTrip = (game) => restoreGame(JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' }))), { radius: R, makeWorld: () => world });
+
+/**
+ * A game with the player standing beside a held site (not on the guard's
+ * hex), the guard in sight. `pick` chooses among the world's guards.
+ */
+function atHeldSite(pick = () => true) {
+  const game = createGame(world);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  for (const guard of game.enemies.list.filter((e) => e.site && pick(e))) {
+    const stand = hexNeighbors(guard.site).find((h) => world.isWalkable(h) && !game.enemies.at(h) && !world.poiAt(h)
+      && !['shallowWater', 'deepWater'].includes(world.tileAt(h).terrain) && hexDistance(h, world.sanctuary) >= 3);
+    if (!stand) continue;
+    game.player.position = { ...stand };
+    game.memory.observe(stand, 4);
+    return { game, turns, guard, site: world.poiAt(guard.site) };
+  }
+  throw new Error('no held site with room beside it');
+}
+
+// ---------------------------------------------------------------- data and placement
+
+test('the guard tables are valid: five kinds of site, more of them held further out, each with someone to hold it', () => {
+  assert.deepEqual(validateSiteGuards(), []);
+  assert.deepEqual(Object.keys(SITE_GUARDS).sort(), ['camp', 'cave', 'chest', 'ruins', 'shrine']);
+  for (const [site, t] of Object.entries(SITE_GUARDS)) {
+    assert.ok(t.share[0] < t.share[1] && t.share[1] < t.share[2], `${site}: more are held further out`);
+    assert.ok(t.share[0] > 0 && t.share[0] <= 0.5, `${site}: some near home are held, and most are free`);
+  }
+  assert.ok(GUARD.health > 1 && GUARD.attack > 0, 'a guard is more than a roaming one of its kind');
+  assert.ok(validateSiteGuards({ ruins: { share: [0.5, 0.5], who: {} } }).length);
+  assert.ok(validateSiteGuards({ ruins: { share: [0.1, 0.2, 0.3], who: { inner: [[1, { type: 'hound' }]], mid: [[1, { type: 'wolf' }]], deep: [[1, { type: 'dragon' }]] } } }).length >= 2);
+});
+
+test('guards are part of the world: beside their site, stronger than their kind, and present in every tier', () => {
+  const big = createWorld('everwake', 85);
+  const game = createGame(big);
+  const guards = game.enemies.list.filter((e) => e.site);
+  const tiers = new Set();
+  for (const e of guards) {
+    assert.equal(hexDistance(e.home, e.site), 1);
+    assert.ok(hexDistance(e.home, big.sanctuary) >= GUARD_FROM);
+    assert.deepEqual(siteGuards(game, e.site), [e], 'the site knows its guard');
+    const t = tierDefOf(big, e.home);
+    tiers.add(t.id);
+    if (!e.elite) assert.equal(e.maxHealth, Math.round((ENEMY_TYPES[e.type].health + t.health) * GUARD.health));
+    assert.equal(enemyAttackOf(game, e), ENEMY_TYPES[e.type].attack + t.damage + GUARD.attack);
+  }
+  assert.deepEqual([...tiers].sort(), ['deep', 'inner', 'mid']);
+  const roaming = game.enemies.list.filter((e) => !e.site);
+  assert.ok(guards.length >= 60 && roaming.length >= 60, `${guards.length} guards, ${roaming.length} roaming`);
+  assert.deepEqual(siteGuards(game, big.sanctuary), []);
+});
+
+// ---------------------------------------------------------------- holding
+
+test('a guard holds its site: it never notices you, never moves, and says so', () => {
+  const { game, turns, guard } = atHeldSite();
+  assert.equal(enemyIntent(game, guard), 'hold');
+  const before = { ...guard.position };
+  // Walk right up to it and wait: nothing happens.
+  for (let i = 0; i < 6; i++) {
+    const r = turns.perform(game, { type: 'wait' });
+    assert.ok(r.ok);
+    assert.ok(!r.events.some((e) => e.type === 'enemyDetected' || e.type === 'enemyEngaged'), 'it does not come for you');
+    assert.equal(r.interrupt, null);
+  }
+  assert.equal(game.battle, null);
+  assert.ok(hexEquals(guard.position, before));
+  assert.equal(guard.mode, 'idle');
+  // The Wake does not move it either (a skeleton that holds nothing would walk to another ruin).
+  game.expedition.wake = 60;
+  assert.ok(hexEquals(postOf(game, guard), guard.home));
+  turns.perform(game, { type: 'wait' });
+  assert.ok(hexEquals(guard.position, before));
+  const threat = threatOf(game, guard);
+  const text = enemyText.describeEnemyHex('Here', guard, 'hold', threat);
+  assert.match(text, /holds its post/);
+  assert.ok(text.includes(enemyText.THREAT_TEXT[threat]));
+  assert.ok(text.includes(enemyText.GUARD_NOTE));
+});
+
+test('a held site says who holds it and how the fight reads, and its button starts the fight', () => {
+  const { game, guard, site } = atHeldSite((e) => !e.elite);
+  const s = poiState(game, site);
+  assert.deepEqual(s.guard, { id: guard.id, type: guard.type, elite: null, health: guard.health, maxHealth: guard.maxHealth, threat: threatOf(game, guard) });
+  const name = ENEMY_TYPES[guard.type].name;
+  assert.ok(poiText.describePoi(s).includes(`held by ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} (${enemyText.THREAT_TEXT[s.guard.threat]})`), poiText.describePoi(s));
+  const o = interactOptions(game).find((x) => hexEquals(x.at, site));
+  const button = poiText.interactButton(o);
+  assert.equal(button.text, `Fight ${name.toLowerCase()}`);
+  assert.match(button.label, new RegExp(`^Fight the ${name.toLowerCase()} that holds ${site.name} .*\\(${enemyText.THREAT_TEXT[s.guard.threat]}\\)$`));
+  // A guard standing on ground not yet on the map is not told.
+  const fresh = createGame(world);
+  assert.equal(poiState(fresh, site).guard, undefined);
+  // Nobody holds a free site.
+  const free = world.pois.find((p) => SITE_GUARDS[p.type] && siteGuards(game, p).length === 0);
+  assert.equal(poiState(game, free).guard, undefined);
+  assert.equal(poiText.guardText(poiState(game, free)), null);
+});
+
+// ---------------------------------------------------------------- the fight
+
+test('using a held site starts the fight with its guard: nothing of the site is used, and no site Wake is paid', () => {
+  const { game, turns, guard, site } = atHeldSite();
+  assert.ok(checkInteract(game, site).ok);
+  const r = turns.perform(game, { type: 'interact', at: { q: site.q, r: site.r } });
+  assert.ok(r.ok, r.reason);
+  const told = r.events.find((e) => e.type === 'guardChallenged');
+  assert.deepEqual({ at: told.at, poi: told.poi, name: told.name, id: told.id, enemy: told.enemy }, { at: { q: site.q, r: site.r }, poi: site.type, name: site.name, id: guard.id, enemy: guard.type });
+  assert.match(describeEvent(told), /^You go for the .* that holds this place$/);
+  assert.ok(r.events.some((e) => e.type === 'battleStarted' && e.ids.includes(guard.id)));
+  assert.ok(!r.events.some((e) => e.type === 'interacted'), 'the site itself is not used');
+  assert.ok(game.battle);
+  assert.equal(game.scene, null);
+  assert.equal(game.changes.poiUsesTaken(site), 0);
+  assert.equal(game.expedition.wake, 0, 'no site Wake for the challenge');
+  const foe = game.battle.enemies()[0];
+  assert.deepEqual({ id: foe.id, maxHealth: foe.maxHealth, attack: foe.attack }, { id: guard.id, maxHealth: guard.maxHealth, attack: enemyAttackOf(game, guard) });
+  const saved = roundTrip(game);
+  assert.ok(saved.ok, saved.error);
+  assert.ok(saved.game.enemies.list.find((e) => e.id === guard.id).site, 'a loaded guard still holds its site');
+});
+
+test('flee, and the guard holds again, hurt; beat it, and the site is yours to use', () => {
+  const { game, turns, guard, site } = atHeldSite();
+  const at = { q: site.q, r: site.r };
+  turns.perform(game, { type: 'interact', at });
+  assert.ok(turns.perform(game, { type: 'battleBasic', kind: 'strike', target: guard.id }).ok);
+  const fled = fleeBattle(turns, game);
+  assert.ok(fled.events.some((e) => e.type === 'battleEnded' && e.outcome === 'fled'));
+  assert.equal(guard.mode, 'idle', 'straight back to holding');
+  assert.equal(enemyIntent(game, guard), 'hold');
+  assert.ok(guard.health < guard.maxHealth, 'it keeps its wounds for this expedition');
+  assert.deepEqual(siteGuards(game, site), [guard]);
+  for (let i = 0; i < 3; i++) assert.equal(turns.perform(game, { type: 'wait' }).interrupt, null, 'it does not come after you');
+  assert.equal(game.changes.poiUsesTaken(site), 0);
+  // Again, and win.
+  const wakeBefore = game.expedition.wake;
+  turns.perform(game, { type: 'interact', at });
+  const won = winBattle(turns, game);
+  assert.ok(won.events.some((e) => e.type === 'battleWon'));
+  assert.equal(guard.health, 0);
+  assert.deepEqual(siteGuards(game, site), []);
+  assert.equal(game.expedition.wake, wakeBefore + WAKE.battleWon, 'only the fight’s own Wake');
+  assert.equal(poiState(game, site).guard, undefined);
+  assert.equal(game.changes.poiUsesTaken(site), 0, 'still unused: the fight was for the right to use it');
+  // Now the site opens like any other, and pays its Wake.
+  const used = turns.perform(game, { type: 'interact', at });
+  assert.ok(used.ok, used.reason);
+  assert.ok(used.events.some((e) => e.type === 'interacted'));
+  assert.equal(game.expedition.wake, wakeBefore + WAKE.battleWon + WAKE.site);
+  const saved = roundTrip(game);
+  assert.ok(saved.ok, saved.error);
+});
+
+// ---------------------------------------------------------------- threat
+
+test('the threat word: four readings, by what the fight would cost of the health you have now', () => {
+  assert.deepEqual([...THREATS], ['beneath', 'fair', 'dangerous', 'beyond']);
+  assert.deepEqual([0, THREAT_BOUNDS.beneath, THREAT_BOUNDS.fair, THREAT_BOUNDS.dangerous, Infinity].map(threatWord), ['beneath', 'fair', 'dangerous', 'beyond', 'beyond']);
+  for (const id of THREATS) assert.ok(enemyText.THREAT_TEXT[id]);
+  const you = { health: 24, attack: 4, defense: 1, techniques: 0 };
+  const foe = (type, more = {}) => ({ type, health: ENEMY_TYPES[type].health, attack: ENEMY_TYPES[type].attack, ...more });
+  const score = (y, f) => threatScore(y, f);
+  // A new wanderer: a wolf is nothing much, a bear that holds a cave is out of reach.
+  assert.ok(['beneath', 'fair'].includes(threatWord(score(you, foe('wolf')))));
+  const bearGuard = foe('bear', { health: Math.round(ENEMY_TYPES.bear.health * GUARD.health), attack: ENEMY_TYPES.bear.attack + GUARD.attack });
+  assert.equal(threatWord(score(you, bearGuard)), 'beyond');
+  for (const type of ['wolf', 'boar', 'skeleton', 'adder', 'crows', 'bear', 'wisp', 'husk']) {
+    const plain = score(you, foe(type));
+    assert.ok(Number.isFinite(plain) && plain >= 0, `${type}: ${plain}`);
+    // The same enemy reads harder as a guard, when you are hurt, and when it is stronger; easier with more health, armor or a deck.
+    const guard = score(you, foe(type, { health: Math.round(ENEMY_TYPES[type].health * GUARD.health), attack: ENEMY_TYPES[type].attack + GUARD.attack }));
+    assert.ok(guard >= plain, `${type}: a guard is no easier (${guard} against ${plain})`);
+    assert.ok(score({ ...you, health: 8 }, foe(type)) > plain, `${type}: harder when you are hurt`);
+    assert.ok(score({ ...you, health: 36 }, foe(type)) < plain, `${type}: easier with more health`);
+    assert.ok(score({ ...you, attack: 7, defense: 3, techniques: 6 }, foe(type)) <= plain, `${type}: no harder with better gear and a deck`);
+    assert.ok(score(you, foe(type, { affixes: ['enraged'] })) >= plain, `${type}: an enraged one is no easier`);
+    assert.ok(score(you, foe(type, { affixes: ['warded'] })) >= plain, `${type}: a warded one is no easier`);
+  }
+  // What can't be brought down at all is beyond you.
+  assert.equal(threatWord(score({ ...you, attack: 1 }, foe('husk', { health: 400, affixes: ['warded'] }))), 'beyond');
+});
+
+test('threat in a game: read from the player as they are, and it changes as they do', () => {
+  const { game, guard } = atHeldSite((e) => !e.elite);
+  const now = threatOf(game, guard);
+  assert.ok(THREATS.includes(now));
+  const rank = (w) => THREATS.indexOf(w);
+  game.player.health = 3;
+  assert.ok(rank(threatOf(game, guard)) >= rank(now), 'no easier when you are nearly dead');
+  assert.equal(threatOf(game, guard), 'beyond');
+  game.player.maxHealth = 400;
+  game.player.health = 400;
+  assert.ok(rank(threatOf(game, guard)) <= rank(now), 'no harder with health to spare');
+  assert.equal(threatOf(game, guard), 'beneath');
+  // The word is in the readout for any enemy, roaming ones too.
+  const roamer = game.enemies.list.find((e) => !e.site);
+  assert.ok(enemyText.describeEnemy(roamer, 'idle', threatOf(game, roamer)).endsWith(enemyText.THREAT_TEXT[threatOf(game, roamer)]));
+  assert.ok(!/undefined/.test(enemyText.describeEnemy(roamer, 'idle')), 'and left out when not given');
+});

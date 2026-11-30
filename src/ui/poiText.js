@@ -12,6 +12,8 @@ import { coordText } from './hud.js';
 import { DIRECTION_ARROWS, DIRECTION_NAMES } from './gatherText.js';
 import { cardPlural } from './craftText.js';
 import { EVENTS } from '../data/events.js';
+import { ENEMY_TYPES } from '../data/enemies.js';
+import { rankedName, THREAT_TEXT } from './enemyText.js';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
@@ -87,7 +89,14 @@ const hintOf = (s) => siteHint(s.poi.type, { event: s.event ?? null, used: s.lef
  * dark." (W05: with its hint, when it has one).
  * @param {{ poi: { type: string, name: string, uses: number }, def: object, left: number, event?: string | null }} s POI state (systems/pois.js)
  */
-export const describePoi = (s) => [`${poiName(s.poi.type, s.poi.name)}`, stateText(s), hintOf(s)].filter(Boolean).join(' · ');
+export const describePoi = (s) => [`${poiName(s.poi.type, s.poi.name)}`, guardText(s), stateText(s), hintOf(s)].filter(Boolean).join(' · ');
+
+/** Who holds a site, and how the fight reads: "held by a Skeleton (a fair fight)"; null for a site nobody holds. */
+export function guardText(s) {
+  if (!s.guard) return null;
+  const name = rankedName(s.guard.type, s.guard.elite);
+  return `held by ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} (${THREAT_TEXT[s.guard.threat]})`;
+}
 
 /** Suffix for a readout about a hex: "" or " · <poi>". */
 export const poiNote = (s) => (s ? ` · ${describePoi(s)}` : '');
@@ -174,6 +183,15 @@ export function describeInteractRefused(reason, label) {
 export function interactButton(o) {
   const where = o.direction === null ? 'here' : DIRECTION_ARROWS[o.direction];
   const whereLong = o.direction === null ? 'here' : `to the ${DIRECTION_NAMES[o.direction]}`;
+  // A held site: the button starts the fight with its guard.
+  if (o.guard) {
+    const foe = lower(ENEMY_TYPES[o.guard.type].name);
+    return {
+      text: `Fight ${foe}`,
+      where,
+      label: `Fight the ${foe} that holds ${o.poi.name} ${whereLong} (${THREAT_TEXT[o.guard.threat]})`,
+    };
+  }
   return {
     text: `${o.def.verb} ${TYPE_WORDS[o.poi.type]}`,
     where,

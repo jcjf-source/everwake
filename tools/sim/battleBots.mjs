@@ -36,6 +36,7 @@
  * randomness of their own.
  */
 import { createBattle, restoreBattle, BATTLE_ENERGY, BATTLE_HAND } from '../../src/systems/battle.js';
+import { GUARD } from '../../src/data/guards.js';
 import { battleCardDef } from '../../src/data/battleCards.js';
 import { itemDef } from '../../src/data/items.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
@@ -78,7 +79,7 @@ export const STYLES = Object.freeze({
  * A battle of `player` ({ health, attack, defense, cards }) against `foes` in distance tier `tier`.
  * A foe is an enemy type id, an elite as `type!affix` ("wolf!enraged") or a champion as `type!affix!affix`
  * (data/elites.js). A rallying one's company is not added here: list it among the foes, each as
- * `type:half` (it comes at half health). A guardian (data/enemies.js) keeps its own numbers whatever the
+ * `type:half` (it comes at half health), and a site's guard (data/guards.js) as `type:guard`. A guardian (data/enemies.js) keeps its own numbers whatever the
  * tier; `type:bandN` meets it with the Wake in band N (1 Stirring … 4 Breaking), which is what makes it stronger.
  */
 export function start(player, tier, foes, seed) {
@@ -97,8 +98,9 @@ export function start(player, tier, foes, seed) {
         const band = /^band[1-4]$/.test(hurt ?? '') ? Number(hurt.slice(4)) : 0;
         return { id: i + 1, type, affixes: [], home: { q: i, r: seed % 13 }, maxHealth: def.health, health: def.health, attack: def.attack + band * GUARDIAN.attackPerBand };
       }
-      const maxHealth = rankedHealth(def.health + t.health, affixes);
-      return { id: i + 1, type, affixes, home: { q: i, r: seed % 13 }, maxHealth, health: hurt === 'half' ? Math.ceil(maxHealth / 2) : maxHealth, attack: def.attack + t.damage };
+      const holds = hurt === 'guard';
+      const maxHealth = rankedHealth(Math.round((def.health + t.health) * (holds ? GUARD.health : 1)), affixes);
+      return { id: i + 1, type, affixes, home: { q: i, r: seed % 13 }, maxHealth, health: hurt === 'half' ? Math.ceil(maxHealth / 2) : maxHealth, attack: def.attack + t.damage + (holds ? GUARD.attack : 0) };
     }),
   });
 }

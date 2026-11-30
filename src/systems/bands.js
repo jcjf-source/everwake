@@ -26,6 +26,7 @@
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { AFFIXES, AFFIX_IDS, CHAMPION, ELITE, ELITE_FROM, rankedHealth } from '../data/elites.js';
 import { BAND_EFFECTS, GUARDIAN } from '../data/expeditionTuning.js';
+import { GUARD } from '../data/guards.js';
 import { effectsOf } from '../data/upgrades.js';
 import { SIGHT_RADIUS } from '../world/mapMemory.js';
 import { DIRECTIONS, hexDistance, hexesInRange, hexKey, hexNeighbor } from '../world/hex.js';
@@ -89,19 +90,22 @@ export function eliteOf(world, enemy) {
   return [ids[pick(2, count)]];
 }
 
-/** `enemy`'s maximum health: its type's, plus its home tier's bonus (G10), times its rank's share for an elite or a champion. Needs only the world. */
+/**
+ * `enemy`'s maximum health: its type's, plus its home tier's bonus (G10), times GUARD.health if it holds a
+ * site (`enemy.site`, data/guards.js), times its rank's share for an elite or a champion. Needs only the world.
+ */
 export const enemyMaxHealth = (world, enemy) => (ENEMY_TYPES[enemy.type].guardian
   ? ENEMY_TYPES[enemy.type].health // a guardian's numbers are its own
-  : rankedHealth(ENEMY_TYPES[enemy.type].health + tierDefOf(world, enemy.home).health, eliteOf(world, enemy)));
+  : rankedHealth(Math.round((ENEMY_TYPES[enemy.type].health + tierDefOf(world, enemy.home).health) * (enemy.site ? GUARD.health : 1)), eliteOf(world, enemy)));
 
 /** Extra damage every enemy deals now (Surging and above). */
 export const bandDamage = (game) => (atBand(game, 'surging') ? BAND_EFFECTS.damage : 0);
 
-/** `enemy`'s attack now: its type's, plus its home tier's bonus (G10) and the band's (Surging+). */
+/** `enemy`'s attack now: its type's, plus its home tier's bonus (G10) and the band's (Surging+), and GUARD.attack if it holds a site. */
 export const enemyAttackOf = (game, enemy) => (ENEMY_TYPES[enemy.type].guardian
   // A guardian: no tier bonus; the Wake gives it a little for each band above Quiet instead.
   ? ENEMY_TYPES[enemy.type].attack + bandIndexOf(game) * GUARDIAN.attackPerBand
-  : ENEMY_TYPES[enemy.type].attack + tierDefOf(game.world, enemy.home).damage + bandDamage(game));
+  : ENEMY_TYPES[enemy.type].attack + tierDefOf(game.world, enemy.home).damage + bandDamage(game) + (enemy.site ? GUARD.attack : 0));
 
 /** Items from sites at Breaking: `items` multiplied by BAND_EFFECTS.breakingRewards (a copy; as given below it). */
 export function bandItems(game, items) {
@@ -143,7 +147,8 @@ function postsBesideRuins(world) {
  * and goes back there (not home) when it gives up a chase (systems/enemies.js).
  */
 export function postOf(game, enemy) {
-  if (enemy.type !== 'skeleton' || !atBand(game, 'restless')) return enemy.home;
+  // (A site's guard never leaves it: data/guards.js.)
+  if (enemy.site || enemy.type !== 'skeleton' || !atBand(game, 'restless')) return enemy.home;
   const near = postsBesideRuins(game.world).filter((h) => hexDistance(h, enemy.home) <= BAND_EFFECTS.skeletonRoamRange);
   if (near.length === 0) return enemy.home;
   const x = game.expedition;

@@ -5,6 +5,7 @@
  */
 import { findsOnly } from './helpers/findsOnly.js';
 import { test } from 'node:test';
+import { GUARD } from '../src/data/guards.js';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexKey, hexNeighbors, hexRing } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
@@ -61,9 +62,10 @@ test('enemies have their home tier\'s health and damage, on the map', () => {
   for (const e of game.enemies.list) {
     const t = tierDefOf(world, e.home);
     seen.add(t.id);
-    assert.equal(e.maxHealth, rankedHealth(ENEMY_TYPES[e.type].health + t.health, e.elite));
+    // (A site's guard is stronger than a roaming one of its kind: data/guards.js GUARD.)
+    assert.equal(e.maxHealth, rankedHealth(Math.round((ENEMY_TYPES[e.type].health + t.health) * (e.site ? GUARD.health : 1)), e.elite));
     assert.equal(e.health, e.maxHealth);
-    assert.equal(enemyAttackOf(game, e), ENEMY_TYPES[e.type].attack + t.damage);
+    assert.equal(enemyAttackOf(game, e), ENEMY_TYPES[e.type].attack + t.damage + (e.site ? GUARD.attack : 0));
   }
   assert.ok(seen.has('inner') && seen.has('mid') && seen.has('deep'), `this world has enemies in every tier: ${[...seen]}`);
   const mid = game.enemies.list.find((e) => tierOf(world, e.home) === 'mid' && !e.elite);

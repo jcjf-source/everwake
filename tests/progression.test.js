@@ -28,7 +28,7 @@ import { addCard, checkAddCard, MAX_POUCH_CAPACITY, pouchCapacityOf } from '../s
 import { detectRangeOf, inSanctuaryWard } from '../src/systems/enemies.js';
 import { restoreGame, SAVE_VERSION, serializeGame } from '../src/systems/persistence.js';
 import * as X from '../src/ui/expeditionText.js';
-import { battleAct, loseBattle, winBattle } from './helpers/battle.js';
+import { battleAct, loseBattle, winBattle, patchHealth } from './helpers/battle.js';
 
 const RADIUS = WORLD.radius;
 const SEED = 'everwake';
@@ -76,7 +76,7 @@ function quietSpot(game) {
 }
 /** Start a battle with the nearest wolf (it notices you beside it). */
 function startBattle(game, turns) {
-  const wolf = game.enemies.list.find((e) => e.type === 'wolf' && e.health > 0);
+  const wolf = game.enemies.list.find((e) => e.type === 'wolf' && e.health > 0 && !e.site);
   const spot = hexesInRange(wolf.position, 1).find((h) => !hexEquals(h, wolf.position) && world.isWalkable(h) && hexDistance(h, world.sanctuary) >= 3);
   moveTo(game, spot);
   wolf.mode = 'hunting';
@@ -194,6 +194,8 @@ test('the report keeps the peak Wake and the charged cards used; depth earns ins
   const play = game.battle.options().find((a) => a.type === 'card' && a.index === 0);
   assert.ok(play, 'Whirlwind can be played');
   assert.ok(battleAct(turns, game, play).ok);
+  // (The wolf is left on its last legs, so the fight ends before the Whirlwind comes round again.)
+  patchHealth(game, (data) => { for (const e of data.enemies) e.health = Math.min(e.health, 1); });
   const won = winBattle(turns, game);
   const ended = won.events.find((e) => e.type === 'battleEnded');
   assert.equal(ended.chargesUsed.whirlwind, 1);

@@ -5,6 +5,22 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Guards that hold their ground, and how a fight reads
+The first step towards feeling weak at the start and stronger with each expedition: things you can see and can't yet beat, that wait for you.
+- **Guards.** About half the sites in the world are now **held** by an enemy standing beside them: 99 of 201 in the default world (6 in the Inner Wilds, 24 in the Mid Wilds, 69 in the Deep Frontier). Ruins, caves, camps, shrines and chests can all be held; before, only ruins had guards. Waystones, anomalies and the pass are as they were.
+- **A guard never comes for you.** It doesn't notice you, chase you or leave its site, whatever the Wake. Tap it and it "holds its post". The beasts that roam (133 of them) still hunt as before.
+- **The fight is yours to start.** At a held site the button reads **Fight skeleton** instead of Search. That starts the battle and uses nothing of the site, with no Wake for opening a site. Flee and the guard holds again, keeping its wounds until the expedition ends. Beat it and the site is yours to use as usual.
+- **A guard is the strong one of its kind:** 1.75 times the health and 4 more attack than a roaming one, and it can be an elite or a champion on top of that.
+- **Some are out of reach on day one,** on purpose. A bear can hold a cave in the Inner Wilds though bears roam only further out.
+- **How a fight reads.** Every enemy now shows one of four words in its readout, worked out from its strength against yours **as you are now**: *beneath you*, *a fair fight*, *dangerous* or *beyond you*. A held site says it too: "Trapper's camp · held by a Crow flock (dangerous)". There are no enemy levels: the same skeleton reads "beyond you" on a first expedition and "a fair fight" once you are stronger, and everything reads harder while you are hurt.
+- **The wilds get harder faster.** Mid Wilds enemies have +10 health and +2 damage (was +6 and +1); Deep Frontier ones +22 and +4 (was +12 and +2).
+- **Gone:** skeletons no longer leave their ruins for other ruins from Restless. Every skeleton the world places holds a site now, and a guard stays put.
+- Saves from before this change are refused (save format 28).
+- For development: the battle lab plays guards (`skeleton:guard`), and the expedition sim's bots leave a guard alone when it reads beyond them, or dangerous while they are hurt.
+- **Measured, not played** (battle lab, the neutral bot, 8 seeds; cost is health lost plus healing used, as a share of starting health): a new wanderer beats an Inner Wilds wolf guard for 5% and a skeleton guard for 15%, a crow-flock guard for 50%, and loses to a bear guard about one time in ten at a cost of nearly all its health when it wins. In the Mid Wilds the same wanderer pays 67% for a skeleton guard and loses to a bear guard six times in ten. A Mid Wilds deck pays 25% for that skeleton, and beats the bear guard nine times in ten at the cost of all its health and most of its healing. The bots play each turn close to perfectly, so a person should expect worse.
+- **What the word gets wrong:** it is an estimate, not a simulation. Against the lab it puts fights in the right order most of the time, but it reads warden husks about a step too easy and flocks unevenly. It has not been checked against a person's play.
+- **Not in this slice:** nothing you keep for beating a guard beyond the usual technique pick, loot and the site. Permanent rewards for guards are the next step.
+
 ### The first guardian: the Stair-warden
 The land now has an end to reach. At the middle of the world's north-east edge a **stair is cut through the rim**, and a guardian holds it: the **Stair-warden**. Beating it is the goal of this slice of the game. The design is `docs/THE_CENTRE.md` §4; this builds its first guardian and its pass, and nothing else of the six lands.
 - **Where:** a stair of rocky ground runs through the rim's sea or mountains to the pass, which stands in the rim wall. It can be walked to with no tool. Where the rim was sea, the stair has cliff on either side.

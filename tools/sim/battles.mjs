@@ -101,6 +101,19 @@ const MATCHUPS = [
   [BUILT, 'deep', ['bear!enraged!vengeful']],
   [BUILT, 'deep', ['bear!warded!wakeful']],
   [BUILT, 'deep', ['wolf!enraged!rallying', 'wolf:half', 'wolf:half']],
+  // Site guards (data/guards.js): stronger than the roaming ones of their kind, and fought by choice. Near home they
+  // should cost a new wanderer something real, and a bear that holds a cave should be out of reach.
+  [STARTER, 'inner', ['wolf:guard']],
+  [STARTER, 'inner', ['skeleton:guard']],
+  [STARTER, 'inner', ['crows:guard']],
+  [STARTER, 'inner', ['bear:guard']],
+  [STARTER, 'mid', ['skeleton:guard']],
+  [GEARED, 'mid', ['skeleton:guard']],
+  [GEARED, 'mid', ['bear:guard']],
+  [GEARED, 'deep', ['skeleton:guard']],
+  [BUILT, 'deep', ['skeleton:guard']],
+  [BUILT, 'deep', ['husk:guard!warded']],
+  [BUILT, 'deep', ['bear:guard']],
   // The Stair-warden (data/enemies.js): a guardian keeps its own numbers, and gains attack with the Wake's band.
   // Neither a new wanderer nor upgrades alone should beat it; a built deck should, and less surely the later it comes.
   [STARTER, 'deep', ['stairWarden']],

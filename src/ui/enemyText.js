@@ -13,10 +13,22 @@ const lower = (s) => s[0].toLowerCase() + s.slice(1);
 /** What an intent (systems/enemies.js enemyIntent) looks like to the player. */
 export const INTENT_TEXT = Object.freeze({
   idle: 'has not noticed you',
+  hold: 'holds its post',
   approach: 'hunting you',
   charge: 'about to charge',
   attack: 'in striking range',
   return: 'heading back',
+});
+
+/**
+ * How a fight with an enemy reads against you now (systems/threat.js THREATS): the game's word for
+ * what a level would say.
+ */
+export const THREAT_TEXT = Object.freeze({
+  beneath: 'beneath you',
+  fair: 'a fair fight',
+  dangerous: 'dangerous',
+  beyond: 'beyond you',
 });
 
 /** The rank of an enemy carrying `affixes`, for how it is drawn: 'elite', 'champion' or null (data/elites.js). */
@@ -39,18 +51,24 @@ export function describeRank(affixes) {
   return `${what} Beating it earns ${/^[aeiou]/.test(rank.reward) ? 'an' : 'a'} ${rank.reward} technique or better.`;
 }
 
-/** "Wolf · health 8/8 · hunting you"; an elite or a champion goes by its name: "Enraged Wolf (elite) · …". */
-export function describeEnemy(enemy, intent) {
+/**
+ * "Wolf · health 8/8 · hunting you · a fair fight"; an elite or a champion goes by its name:
+ * "Enraged Wolf (elite) · …". `threat` (systems/threat.js threatOf) is left out when not given.
+ */
+export function describeEnemy(enemy, intent, threat = null) {
   const def = ENEMY_TYPES[enemy.type];
-  return `${rankedName(enemy.type, enemy.elite)} · health ${enemy.health}/${enemy.maxHealth ?? def.health} · ${INTENT_TEXT[intent]}`;
+  return [`${rankedName(enemy.type, enemy.elite)}`, `health ${enemy.health}/${enemy.maxHealth ?? def.health}`, INTENT_TEXT[intent], threat ? THREAT_TEXT[threat] : null].filter(Boolean).join(' · ');
 }
 
 /** Suffix for a readout about a hex with a visible enemy: "" or " · <enemy>". */
-export const enemyNote = (enemy, intent) => (enemy ? ` · ${describeEnemy(enemy, intent)}` : '');
+export const enemyNote = (enemy, intent, threat = null) => (enemy ? ` · ${describeEnemy(enemy, intent, threat)}` : '');
 
 /** Readout for tapping a hex with a visible enemy (no turn passes). */
-export const describeEnemyHex = (label, enemy, intent) =>
-  `${label} · ${describeEnemy(enemy, intent)} · ${ENEMY_TYPES[enemy.type].behaviour}${rankOf(enemy.elite) ? ` · ${describeRank(enemy.elite)}` : ''}`;
+export const describeEnemyHex = (label, enemy, intent, threat = null) =>
+  `${label} · ${describeEnemy(enemy, intent, threat)} · ${ENEMY_TYPES[enemy.type].behaviour}${enemy.site ? ` · ${GUARD_NOTE}` : ''}${rankOf(enemy.elite) ? ` · ${describeRank(enemy.elite)}` : ''}`;
+
+/** What a site's guard is, told when it is looked at. */
+export const GUARD_NOTE = 'It holds the place beside it and will not leave it: the fight is yours to start.';
 
 /** "the wolf" */
 const the = (type) => `the ${lower(ENEMY_TYPES[type].name)}`;
@@ -65,6 +83,8 @@ export function describeEnemyEvent(e) {
       return `${/^[aeiou]/i.test(ENEMY_TYPES[e.enemy].name) ? 'An' : 'A'} ${lower(ENEMY_TYPES[e.enemy].name)} has noticed you · ${bearing(e.from, e.at)}`;
     case 'enemySpawned':
       return e.rally !== undefined ? `Another ${lower(ENEMY_TYPES[e.enemy].name)} comes at its call` : String(e.type);
+    // A held site was used: the fight with its guard (systems/pois.js).
+    case 'guardChallenged': return `You go for ${the(e.enemy)} that holds this place`;
     case 'enemyEngaged':
       return e.charge ? `${The(e.enemy)} charges you` : `${The(e.enemy)} attacks`;
     case 'enemyDisengaged':

@@ -45,7 +45,7 @@ import { groundOf, researchEffect, terrainOn } from './tools.js';
 import { RESEARCH } from '../data/research.js';
 import { WAKE, WAKE_BANDS } from '../data/expeditionTuning.js';
 import { levelOf } from '../data/upgrades.js';
-import { inSanctuaryWard } from './enemies.js';
+import { inSanctuaryWard, siteGuards } from './enemies.js';
 import { planRoute } from './movement.js';
 
 /** @typedef {{ q: number, r: number }} Hex */
@@ -153,7 +153,8 @@ export function chargeOf(game, action) {
     // W10: the Still Hourglass (`siteNoWake`): opening a site adds no Wake.
     case 'interact': return {
       units: 0, hurtCost: 0,
-      whole: inWard(game) || game.world.poiAt?.(action.at)?.type === 'waystone' || relicRule(game, 'siteNoWake') ? 0 : WAKE.site,
+      // (Using a held site only starts the fight with its guard: the fight's own Wake is all it adds.)
+      whole: inWard(game) || game.world.poiAt?.(action.at)?.type === 'waystone' || relicRule(game, 'siteNoWake') || siteGuards(game, action.at).length ? 0 : WAKE.site,
     };
     // W12: searching a lead's site is opening a site.
     case 'searchLead': return { units: 0, hurtCost: 0, whole: inWard(game) || relicRule(game, 'siteNoWake') ? 0 : WAKE.site };

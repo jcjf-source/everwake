@@ -41,6 +41,12 @@
  * nothing: the battle's own enemy step acts instead.
  * Once the player is defeated, no further enemy acts that turn.
  *
+ * **Guards** (data/guards.js): an enemy the world placed to hold a site
+ * (`enemy.site`, the site's hex) never acts here. It stands where it was
+ * placed, notices nothing and hunts nothing; its intent is `hold`. The
+ * fight with it starts when the player uses its site (systems/pois.js), and
+ * a guard that was fled from goes straight back to holding.
+ *
  * Enemies never enter the sanctuary or its neighbours (SANCTUARY_WARD), and
  * occupy hexes: no two enemies share one, and none shares the player's.
  *
@@ -63,9 +69,9 @@ export const PATH_LIMIT = 400;
 /**
  * @typedef {{ q: number, r: number }} Hex
  * @typedef {'idle' | 'hunting' | 'returning'} EnemyMode
- * @typedef {{ id: number, type: string, home: Hex, position: Hex, health: number, mode: EnemyMode, elite?: string[] }} Enemy
- *   (`elite`: its affixes, if the world made it an elite (one) or a champion (two): systems/bands.js eliteOf; never saved, always derived)
- * @typedef {'idle' | 'approach' | 'charge' | 'attack' | 'return'} EnemyIntent
+ * @typedef {{ id: number, type: string, home: Hex, position: Hex, health: number, mode: EnemyMode, elite?: string[], site?: Hex }} Enemy
+ *   (`site`: the site it holds, for a guard: from its spawn, never saved. `elite`: its affixes, if the world made it an elite (one) or a champion (two): systems/bands.js eliteOf; never saved, always derived)
+ * @typedef {'idle' | 'hold' | 'approach' | 'charge' | 'attack' | 'return'} EnemyIntent
  */
 
 /**
@@ -83,30 +89,39 @@ export function createEnemies(spawns = [], world = null) {
   /** @type {Enemy[]} */
   const list = [];
   const byHex = new Map();
+  /** The guards of each site, by the site's hex. */
+  const bySite = new Map();
   let nextId = 0;
-  const maxOf = (type, home, transient) => (world ? enemyMaxHealth(world, { type, home, transient }) : ENEMY_TYPES[type].health);
+  const maxOf = (type, home, transient, site) => (world ? enemyMaxHealth(world, { type, home, transient, site }) : ENEMY_TYPES[type].health);
 
   /**
    * Add an enemy living at `at` (its home). Options: `transient`, `mode`,
-   * and (restoring a save) `position` and `health`.
+   * `site` (the site it holds, for a guard), and (restoring a save)
+   * `position` and `health`.
    */
-  function add(type, at, id = nextId, { transient = false, mode = 'idle', position = at, health = null } = {}) {
+  function add(type, at, id = nextId, { transient = false, mode = 'idle', position = at, health = null, site = null } = {}) {
     const def = ENEMY_TYPES[type];
     if (!def) throw new Error(`unknown enemy type ${type}`);
     if (list.some((x) => x.id === id)) throw new Error(`enemy id ${id} is taken`);
     const home = { q: at.q, r: at.r };
-    const maxHealth = maxOf(type, home, transient);
+    const maxHealth = maxOf(type, home, transient, site);
     const e = { id, type, home, position: { q: position.q, r: position.r }, health: health ?? maxHealth, maxHealth, mode };
     const elite = world ? eliteOf(world, { type, home, transient }) : null;
     if (elite) e.elite = elite;
     if (e.health > 0 && byHex.has(hexKey(position))) throw new Error(`hex ${hexKey(position)} is already occupied`);
     if (transient) e.transient = true;
+    if (site) {
+      e.site = { q: site.q, r: site.r };
+      const key = hexKey(site);
+      if (!bySite.has(key)) bySite.set(key, []);
+      bySite.get(key).push(e);
+    }
     list.push(e);
     if (e.health > 0) byHex.set(hexKey(position), e);
     nextId = Math.max(nextId, id + 1);
     return e;
   }
-  for (const s of spawns) add(s.type, s, s.id);
+  for (const s of spawns) add(s.type, s, s.id, { site: s.site ?? null });
 
   function removeTransient() {
     for (let i = list.length - 1; i >= 0; i--) {
@@ -125,6 +140,11 @@ export function createEnemies(spawns = [], world = null) {
     at(h) {
       const e = h ? byHex.get(hexKey(h)) : null;
       return e && e.health > 0 ? e : null;
+    },
+    /** The living guards of the site at `h` (data/guards.js), in id order: none for a site nobody holds. */
+    holding(h) {
+      const guards = h ? bySite.get(hexKey(h)) : null;
+      return guards ? guards.filter((e) => e.health > 0) : [];
     },
     /** Place a new enemy (tests, and G09's transient spawns). */
     add,
@@ -234,7 +254,7 @@ export function restoreEnemies(data, spawns, world) {
     if (!spawn) return { ok: false, error: `enemy ${id} is not in this world` };
     if (states.has(id)) return { ok: false, error: `enemy ${id} is listed twice` };
     if (!ENEMY_MODES.includes(mode)) return { ok: false, error: `enemy ${id} has unknown mode ${mode}` };
-    if (health < 0 || health > enemyMaxHealth(world, { type: spawn.type, home: spawn })) return { ok: false, error: `enemy ${id} has impossible health ${health}` };
+    if (health < 0 || health > enemyMaxHealth(world, { type: spawn.type, home: spawn, site: spawn.site })) return { ok: false, error: `enemy ${id} has impossible health ${health}` };
     if (health > 0) {
       const problem = standOk(id, q, r);
       if (problem) return { ok: false, error: problem };
@@ -267,6 +287,9 @@ export function restoreEnemies(data, spawns, world) {
   }
   return { ok: true, enemies };
 }
+
+/** The living guards of the site at `at` (none if nobody holds it, or the game has no roster). */
+export const siteGuards = (game, at) => game.enemies?.holding?.(at) ?? [];
 
 /** Is `h` on the sanctuary's warded ground (the sanctuary and its six neighbours)? */
 export const inSanctuaryWard = (world, h) => hexDistance(h, world.sanctuary) < SANCTUARY_WARD;
@@ -331,6 +354,7 @@ function stepToward(game, enemy, goal) {
  * @returns {EnemyIntent}
  */
 export function enemyIntent(game, enemy) {
+  if (enemy.site) return 'hold';
   if (enemy.mode === 'idle') return 'idle';
   if (enemy.mode === 'returning') return 'return';
   const def = ENEMY_TYPES[enemy.type];
@@ -365,6 +389,8 @@ const notices = (game, enemy) => !inWard(game, game.player.position)
 
 /** One enemy's turn. @returns {{ events: object[], interrupt: boolean, engaged: boolean }} */
 function actEnemy(game, enemy, { turn }) {
+  // A guard holds its site: it notices nothing and goes nowhere.
+  if (enemy.site) return { events: [], interrupt: false, engaged: false };
   const def = ENEMY_TYPES[enemy.type];
   const events = [];
   let detected = false;

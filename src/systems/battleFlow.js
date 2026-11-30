@@ -296,7 +296,8 @@ export function endBattle(game, turnEvents = []) {
       game.enemies.remove(foe);
     } else {
       foe.health = e.health;
-      if (outcome === 'fled') foe.mode = 'returning';
+      // (A site's guard never left its post: it simply holds again.)
+      if (outcome === 'fled') foe.mode = foe.site ? 'idle' : 'returning';
     }
   }
   events.push({ type: 'battleEnded', outcome, at, loot, chargesUsed });
