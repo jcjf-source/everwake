@@ -269,9 +269,12 @@ export function createExplorer(strategy) {
  * isn't a gamble while health is under half, else the first it can take;
  * in a reward pick (W04), a heal when under half health, else the first.
  * (A stand-in until W14 tunes the sim for events: it plays them, it
- * doesn't weigh them.)
+ * doesn't weigh them.) `mastery: false` declines every mastery pick, to
+ * measure a run without it.
  */
-export function sceneChoice(game) {
+export function sceneChoice(game, { mastery = true } = {}) {
+  // A mastery pick (systems/deck.js): the first technique offered, or none when the run is played without mastery.
+  if (scenePick(game)?.pool === 'master') return { type: 'eventPick', choice: mastery ? 0 : null };
   // W04: a reward pick. A heal when under half health, else the first choice; never nothing.
   const offer = scenePick(game);
   if (offer && offer.pool === 'cut') return { type: 'eventPick', choice: null };

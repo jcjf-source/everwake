@@ -9,6 +9,7 @@
  *   npm run sim -- --seeds 10 --expeditions 4 --strategy cautious
  *   npm run sim -- --json out.json    also write every expedition's record
  *   npm run sim -- --spend free       charged cards played whenever they land
+ *   npm run sim -- --no-mastery       the bots decline every mastery pick (systems/deck.js), to compare
  *
  * Node only (no browser). The output is repeatable: the worlds are seeded
  * (`sim-1` … `sim-N`), the game's own rolls are seeded, and the policy has
@@ -27,7 +28,7 @@ const WORLD_RADIUS = WORLD.radius; // as src/main.js
 const MAX_ACTIONS = 6000;
 
 function args(argv) {
-  const out = { seeds: 50, expeditions: 6, strategies: Object.keys(STRATEGIES), json: null, spend: 'frugal' };
+  const out = { seeds: 50, expeditions: 6, strategies: Object.keys(STRATEGIES), json: null, spend: 'frugal', mastery: true };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const v = argv[i + 1];
@@ -36,6 +37,7 @@ function args(argv) {
     else if (a === '--strategy') { out.strategies = v.split(','); i++; }
     else if (a === '--json') { out.json = v; i++; }
     else if (a === '--spend') { out.spend = v; i++; }
+    else if (a === '--no-mastery') out.mastery = false;
     else throw new Error(`unknown argument ${a}`);
   }
   for (const s of out.strategies) if (!STRATEGIES[s]) throw new Error(`unknown strategy ${s}`);
@@ -44,12 +46,14 @@ function args(argv) {
 }
 
 /** Play one expedition (the game is between expeditions, or at the start of the first). Returns its record. */
-function playExpedition(game, turns, strategy, spend) {
+function playExpedition(game, turns, strategy, spend, mastery = true) {
   const explorer = createExplorer(STRATEGIES[strategy]);
   const x = game.expedition;
   const rec = {
     number: x.number, chargesStart: chargesOf(game), pouchStart: game.player.pouch.length,
     atRestless: null, battles: [], stuck: false, refused: {}, used: {}, wakestorm: null,
+    // Mastery (systems/deck.js): how many techniques this expedition's deck started with.
+    mastered: (game.progress.mastered ?? []).length,
   };
   let battle = null;
   let actions = 0;
@@ -59,10 +63,12 @@ function playExpedition(game, turns, strategy, spend) {
       battle = {
         wake: game.expedition.wake, health: game.player.health, maxHealth: game.player.maxHealth,
         pouch: chargesOf(game), enemies: game.battle.enemies().map((e) => e.type), tier: null,
+        // Was it a fight for a held site (data/guards.js)?
+        guard: game.battle.enemies().some((e) => !!game.enemies.list.find((x) => x.id === e.id)?.site),
       };
     }
     const scene = !game.battle && game.scene;
-    const action = game.battle ? battleChoice(game, { spend }) : scene ? sceneChoice(game) : explorer.next(game);
+    const action = game.battle ? battleChoice(game, { spend }) : scene ? sceneChoice(game, { mastery }) : explorer.next(game);
     const r = turns.perform(game, action);
     if (!r.ok) {
       rec.refused[r.reason] = (rec.refused[r.reason] ?? 0) + 1;
@@ -94,7 +100,7 @@ function playExpedition(game, turns, strategy, spend) {
 }
 
 /** A run: `expeditions` expeditions on world `seed`, buying and crafting between them. */
-function playRun(seed, strategy, expeditions, spend) {
+function playRun(seed, strategy, expeditions, spend, mastery = true) {
   const game = createGame(createWorld(seed, WORLD_RADIUS));
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const out = [];
@@ -103,10 +109,10 @@ function playRun(seed, strategy, expeditions, spend) {
       const prep = prepare(game);
       const v = setOut(game);
       if (!v.ok) throw new Error(`could not set out: ${v.reason}`);
-      const rec = playExpedition(game, turns, strategy, spend);
+      const rec = playExpedition(game, turns, strategy, spend, mastery);
       out.push({ seed, strategy, ...rec, bought: prep.bought, crafted: prep.crafted, upgrades: { ...game.progress.upgrades } });
     } else {
-      out.push({ seed, strategy, ...playExpedition(game, turns, strategy, spend), bought: [], crafted: [], upgrades: {} });
+      out.push({ seed, strategy, ...playExpedition(game, turns, strategy, spend, mastery), bought: [], crafted: [], upgrades: {} });
     }
     if (out.at(-1).outcome === 'stuck') break;
   }
@@ -137,12 +143,12 @@ function table(rows) {
 
 function report(records, opts) {
   const lines = [];
-  lines.push(`Everwake expedition sim · ${opts.seeds} seeds × ${opts.expeditions} expeditions · strategies: ${opts.strategies.join(', ')} · charged cards: ${opts.spend}`);
+  lines.push(`Everwake expedition sim · ${opts.seeds} seeds × ${opts.expeditions} expeditions · strategies: ${opts.strategies.join(', ')} · charged cards: ${opts.spend}${opts.mastery ? '' : ' · no mastery'}`);
   for (const s of opts.strategies) {
     const all = records.filter((r) => r.strategy === s);
     const done = all.filter((r) => r.outcome !== 'stuck');
     lines.push('', `== ${s} (${done.length} expeditions${all.length !== done.length ? `, ${all.length - done.length} stuck` : ''})`);
-    const rows = [['expedition', 'n', 'peak Wake', 'turned at', 'breaking', 'sites', 'mapped', 'turns', 'far', 'mid+', 'deep', 'defeats', 'charges set out', 'at Restless', 'left', 'used', 'insight']];
+    const rows = [['expedition', 'n', 'peak Wake', 'turned at', 'breaking', 'sites', 'mapped', 'turns', 'far', 'mid+', 'deep', 'defeats', 'charges set out', 'at Restless', 'left', 'used', 'insight', 'mastered', 'guards']];
     const groups = [...new Set(done.map((r) => r.number))].sort((a, b) => a - b).map((n) => [String(n), done.filter((r) => r.number === n)]);
     groups.push(['all', done]);
     for (const [name, g] of groups) {
@@ -156,6 +162,9 @@ function report(records, opts) {
         median(g.map((r) => r.chargesStart)), median(g.map((r) => r.atRestless?.charges ?? null)), median(returned.map((r) => r.chargesLeft)),
         (g.reduce((n, r) => n + r.battles.reduce((m, b) => m + b.used, 0), 0) / (g.length || 1)).toFixed(1),
         median(g.map((r) => r.insight)),
+        // The techniques the deck set out with (the mean), and the guards beaten on the expedition (the mean).
+        (g.reduce((n, r) => n + r.mastered, 0) / (g.length || 1)).toFixed(1),
+        (g.reduce((n, r) => n + count(r.battles, (b) => b.guard && b.outcome === 'won'), 0) / (g.length || 1)).toFixed(1),
       ]);
     }
     lines.push(table(rows));
@@ -168,6 +177,8 @@ function report(records, opts) {
     const bare = battles.filter((b) => b.pouch === 0);
     lines.push(`battles: ${battles.length} (${tally(battles.map((b) => b.outcome))}); `
       + `with an empty pouch ${bare.length} (${tally(bare.map((b) => b.outcome))}); charges used per battle ${median(battles.map((b) => b.used))}`);
+    const held = battles.filter((b) => b.guard);
+    lines.push(`fights for a held site: ${held.length} (${tally(held.map((b) => b.outcome))}); health at their start ${median(held.map((b) => b.health))} (median)`);
     const lost = battles.filter((b) => b.outcome === 'defeated');
     if (lost.length) lines.push(`battles lost: started at health ${median(lost.map((b) => b.health))} (median), Wake ${median(lost.map((b) => b.wake))}; foes ${tally(lost.map((b) => b.enemies.join('+')))}`);
     lines.push(`upgrades after the run: ${tally(all.filter((r, i, a) => i === a.length - 1 || a[i + 1].seed !== r.seed).flatMap((r) => Object.entries(r.upgrades).map(([k, v]) => `${k}${v}`)))}`);
@@ -183,7 +194,7 @@ function main() {
   for (const s of opts.strategies) {
     for (let i = 1; i <= opts.seeds; i++) {
       try {
-        records.push(...playRun(`sim-${i}`, s, opts.expeditions, opts.spend));
+        records.push(...playRun(`sim-${i}`, s, opts.expeditions, opts.spend, opts.mastery));
       } catch (err) {
         err.message = `seed sim-${i}, strategy ${s}: ${err.message}`;
         throw err;

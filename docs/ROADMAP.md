@@ -96,7 +96,8 @@ Started from play (2026-11-30): with a full loop in place, the start should feel
 - [x] Guards that hold their sites and never chase, a threat word in place of enemy levels, steeper distance tiers (2026-11-30)
 - [x] Mastery: beating a guard lets you master a technique, which then starts in your deck on every expedition; eight at most (2026-11-30)
 - [x] Forgetting a mastered technique at the sanctuary, which frees its place to be earned again (2026-11-30)
-- [ ] Measure decks that start with mastered techniques in the battle lab and the expedition sim
+- [x] Measured mastery in the battle lab and the expedition sim (2026-11-30): as built it does not make a wanderer stronger, because each mastered technique thins the deck
+- [ ] Decide what mastery should give so that it does. The lab points at mastered techniques starting **honed**, but all eight honed overshoots (a new wanderer then beats the Stair-warden four times in five), so it wants a smaller dose: fewer places, or only some honed
 - [ ] Play it: the guard premium, the tiers and the threat word's bounds all come from the battle lab's bots
 
 ## The lands and the centre
