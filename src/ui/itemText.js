@@ -22,12 +22,11 @@ export function describeBundle(bundle) {
   return ITEM_IDS.filter((id) => bundle[id] > 0).map((id) => `${bundle[id]} ${itemNoun(id, bundle[id])}`).join(', ');
 }
 
-/** What a worn item adds: "+2 attack" / "+1 defense". */
+/** What a worn item adds: "+2 attack", "+1 defense", "+1 attack, +1 defense" (or "" for nothing, or for what cannot be worn). */
 export function bonusText(id) {
   const d = ITEMS[id];
-  if (d.kind === 'weapon') return `+${d.attack} attack`;
-  if (d.kind === 'armor') return `+${d.defense} defense`;
-  return '';
+  if (!SLOTS.includes(d.kind)) return '';
+  return [d.attack ? `+${d.attack} attack` : '', d.defense ? `+${d.defense} defense` : ''].filter(Boolean).join(', ');
 }
 
 /** What an item does, for the panel: "+12 health", "+2 attack", or "material". */
@@ -39,7 +38,7 @@ export function effectText(id) {
   return bonusText(id);
 }
 
-export const SLOT_NAMES = Object.freeze({ weapon: 'Weapon', armor: 'Armor' });
+export const SLOT_NAMES = Object.freeze({ weapon: 'Weapon', offhand: 'Off-hand', armor: 'Armor', charm: 'Charm' });
 
 /** "Attack 4 · Defense 1" */
 export const describeStats = (s) => `Attack ${s.attack} · Defense ${s.defense}`;
@@ -110,7 +109,8 @@ export function itemButton(entry) {
     const verb = ITEMS[entry.item].verb;
     return { text: verb, label: `${verb} ${name}: ${effectText(entry.item)} (${entry.count} carried, one turn)` };
   }
-  return { text: 'Equip', label: `Equip ${name}: ${bonusText(entry.item)} (one turn)` };
+  const bonus = bonusText(entry.item);
+  return { text: 'Equip', label: `Equip ${name}${bonus ? `: ${bonus}` : ''} (one turn)` };
 }
 
 /** The panel's Unequip button for a slot. */
@@ -118,7 +118,9 @@ export const unequipButton = (slot, id) => ({ text: 'Take off', label: `Take off
 
 /** A worn slot as text: "Weapon: Hunting knife (+2 attack)" or "Armor: none". */
 export function describeSlot(slot, id) {
-  return id ? `${SLOT_NAMES[slot]}: ${ITEMS[id].name} (${bonusText(id)})` : `${SLOT_NAMES[slot]}: none`;
+  if (!id) return `${SLOT_NAMES[slot]}: none`;
+  const bonus = bonusText(id);
+  return `${SLOT_NAMES[slot]}: ${ITEMS[id].name}${bonus ? ` (${bonus})` : ''}`;
 }
 
 export { SLOTS };

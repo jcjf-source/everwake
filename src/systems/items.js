@@ -4,7 +4,7 @@
  * Each is one action through the turn pipeline (core/actions.js), costing
  * one turn, so enemies react to it like any other action:
  *  - use { item }: a consumable heals `heal` health, up to the maximum;
- *  - equip { item }: wear a carried weapon or armor (the one it replaces is
+ *  - equip { item }: wear a carried piece of gear in its slot (the one it replaces is
  *    carried again);
  *  - unequip { slot }: take off what is worn there.
  * The checks change nothing, so a refused action costs no turn.

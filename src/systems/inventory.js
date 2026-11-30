@@ -4,7 +4,7 @@
  * rewards, consumables, equipment and the inventory UI all read and write
  * it through these functions.
  *
- *   inventory = { items: { id: count }, equipped: { weapon: id | null, armor: id | null } }
+ *   inventory = { items: { id: count }, equipped: { [slot]: id | null } }   (a key for each of SLOTS)
  *
  * An equipped item is held in its slot, not counted in `items`: `items`
  * holds what is carried spare. Equipping moves one unit from `items` into

@@ -99,6 +99,8 @@ Started from play (2026-11-30): with a full loop in place, the start should feel
 - [x] Measured mastery in the battle lab and the expedition sim (2026-11-30): as built it does not make a wanderer stronger, because each mastered technique thins the deck
 - [x] A mastered technique keeps its hone, so mastery makes a wanderer stronger (2026-11-30). Each hone has to be spent on it, which is the smaller dose
 - [ ] Retune the Stair-warden against honed mastery: in the lab a wanderer in starting gear with two honed masteries beats it about half the time. Bleed goes past its ward and armor, which is most of why
+- [x] Off-hand and charm gear slots, empty (2026-11-30)
+- [ ] Gear loot built from parts: a base piece plus affixes that are easy to add and remove (energy on the first turn, card power, spell power, block power). Needs item instances (today an item is a count by id) and passive effects from gear
 - [ ] Play it: the guard premium, the tiers and the threat word's bounds all come from the battle lab's bots
 
 ## The lands and the centre

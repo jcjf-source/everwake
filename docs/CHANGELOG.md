@@ -5,6 +5,13 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Two more places to wear gear: off-hand and charm
+- The wanderer now has **four gear slots**: Weapon, Off-hand, Armor, Charm. The Pack lists all four.
+- **The two new ones are empty and nothing goes in them yet.** No off-hand piece or charm exists, and none is found, crafted or given. They are the ground for the loot to come.
+- What each is for: an **off-hand** piece may bring battle cards of its own and add attack or defense; a **charm** brings no cards.
+- Nothing about a fight or the starting kit changed.
+- Saves keep working (no save-format change): an older save loads with the new slots empty.
+
 ### The Bandolier says what it does
 - Its description read "the battle pouch holds another card", which could be taken for a sixth card in hand. It now reads: "Carry one more charged card (the found and crafted ones) on an expedition. Your hand in a fight stays at 5." What it does is unchanged.
 

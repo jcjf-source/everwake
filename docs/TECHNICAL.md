@@ -814,6 +814,14 @@ The pass out of the land and the Stair-warden that holds it: the first piece of 
 - **Tools:** `tools/sim/battles.mjs` plays the warden against four decks (`stairWarden:bandN` for a later Wake band); `tools/sim/policy.mjs` keeps the expedition bots off the pass.
 - Tests: `tests/guardian.test.js` (15).
 
+### Gear slots (2026-11-30)
+- `SLOTS` (`data/items.js`) is `['weapon', 'offhand', 'armor', 'charm']`. A slot is named for the item `kind` that goes in it. Everything that reads what is worn loops over `SLOTS`: `createInventory`, `equipmentBonus`, `battleDeckFor` (systems/battle.js), `inventoryView`, `resupply`, the save check (`persistence.js`), the report's pack line and the Pack panel. A further slot is an entry in `SLOTS`, a name in `SLOT_NAMES` (`ui/itemText.js`) and a case in `validateItem`.
+- **No item of kind `offhand` or `charm` exists.** `validateItem` says what one may be: `attack` and `defense` are optional whole numbers of 1 or more; an off-hand piece may have `battleCards`; a charm may not.
+- `bonusText` reads whichever of `attack` and `defense` a worn item has, so a piece with both, or neither, reads correctly.
+- Saves: `equipped` has a key per slot (null when empty). A save without the new keys loads with them null (`createInventory`); an unknown slot is refused. No `SAVE_VERSION` bump.
+- **Not built:** passive effects from gear (energy, draw, Focus, block and the like), and items made from parts. Items are still fixed entries in `ITEMS`, counted by id, so two pieces with the same id cannot differ. Loot rolled with affixes needs item instances first.
+- Tests: `tests/items.test.js` (3 more).
+
 ### The report screen, the Wake's rise and the weather's change (2026-11-30)
 - **Report** (`ui/sanctuaryPanel.js`, `ui/expeditionText.js`): `reportTiles(r)` gives the eight headline tiles (`{ key, icon, value, label, note, count?, band? }`), `reportDetails(r)` the remaining rows with something to say (`items`: a listing row split into chips), `reportKicker(r)` the line over the picture. `reportRows(r)` is unchanged and is still the full account (tests use it). The panel draws icons from path data (`ICONS`), runs the tiles' entrance (`.is-fresh`, css/motion.css) and counts numbers up in `arrive()` when the dialog opens, never on a re-render. The picture is the scene banner (`ui/sceneBanner.js`) with the new scene kind `sanctuary` (`render/sceneArt.js`) and the band of the report's peak Wake; main.js passes it as `view().banner`.
 - **Wake bar** (`ui/wakeBar.js`): `gainOf(from, to)` is the stretch a rise adds, or null. `show` positions a `.wake-bar__gain` strip over it and sets `data-rising` on the meter for `GAIN_MS`; the fill itself was already a transition on the registered `--wake` property.
