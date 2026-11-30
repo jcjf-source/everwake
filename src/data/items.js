@@ -13,7 +13,11 @@
  *  - 'weapon' / 'armor': worn in the slot of the same name by an `equip`
  *    action (one turn), adding `attack` / `defense` to the player's stats,
  *    and `battleCards` (G07): the battle cards it adds to the battle deck,
- *    `{ cardId: count }` (data/battleCards.js; checked by validateGearCards).
+ *    `{ cardId: count }` (data/battleCards.js; checked by validateGearCards);
+ *  - 'offhand' / 'charm': worn in the off-hand and charm slots the same
+ *    way. No item of either kind exists yet (the slots are there for the
+ *    loot to come). An off-hand piece may give `battleCards`; a charm gives
+ *    none. Either may add `attack` or `defense`.
  *
  * Gathered resources (data/resources.js) keep their ids here: wood, stone,
  * herbs and food (what you forage or fish). Rations are the food you set
@@ -24,8 +28,14 @@
 
 import { battleCardDef, isChargedCard } from './battleCards.js';
 
-/** Equipment slots, in display order. */
-export const SLOTS = Object.freeze(['weapon', 'armor']);
+/**
+ * Equipment slots, in display order. A slot is named for the item `kind`
+ * that goes in it, and everything that reads what is worn goes through
+ * this list (the inventory, the battle deck, the stats, saves, the pack
+ * panel), so a new slot is a new entry here, a name in ui/itemText.js and a
+ * case in validateItem.
+ */
+export const SLOTS = Object.freeze(['weapon', 'offhand', 'armor', 'charm']);
 
 const defs = [
   { id: 'wood', name: 'Wood', kind: 'material', about: 'Deadfall and branches.' },
@@ -159,6 +169,10 @@ export function validateItem(d) {
       break;
     case 'armor':
       if (!posInt(d.defense)) problems.push(`${d.id}: defense must be an integer >= 1`);
+      break;
+    case 'offhand': case 'charm':
+      for (const k of ['attack', 'defense']) if (d[k] !== undefined && !posInt(d[k])) problems.push(`${d.id}: ${k} must be an integer >= 1`);
+      if (d.kind === 'charm' && d.battleCards !== undefined) problems.push(`${d.id}: a charm gives no battle cards`);
       break;
     default:
       problems.push(`${d.id}: unknown kind ${d.kind}`);

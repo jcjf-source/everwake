@@ -165,7 +165,7 @@ export const ACTIONS = Object.freeze({
     },
     apply: (game, action) => ({ events: equipItem(game, action.item) }),
   }),
-  /** Take off what is worn in a slot: `{ type: 'unequip', slot: 'weapon' | 'armor' }`. */
+  /** Take off what is worn in a slot: `{ type: 'unequip', slot }` (one of data/items.js SLOTS). */
   unequip: Object.freeze({
     cost: 1,
     validate: (game, action) => checkUnequip(game, action.slot),

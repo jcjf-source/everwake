@@ -198,7 +198,7 @@ test('resupply fills empty slots and tops up supplies, never taking anything awa
   assert.equal(countOf(inv, 'huntingKnife'), 0, 'not a second knife');
   assert.equal(countOf(inv, 'healingPotion'), 3, 'more than the kit is kept');
   const bare = resupply(createInventory());
-  assert.deepEqual(bare.equipped, STARTING_KIT.equipped);
+  assert.deepEqual(bare.equipped, { offhand: null, charm: null, ...STARTING_KIT.equipped });
   assert.deepEqual(bare.items, { ...STARTING_KIT.items });
 });
 

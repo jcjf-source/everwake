@@ -13,7 +13,10 @@ import {
 } from '../src/systems/inventory.js';
 import { playerStats } from '../src/systems/combat.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
-import { inventoryView, useOptions } from '../src/systems/items.js';
+import { inventoryView, useOptions, checkUnequip } from '../src/systems/items.js';
+import { createWorld } from '../src/world/world.js';
+import { createGame } from '../src/core/game.js';
+import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import * as itemText from '../src/ui/itemText.js';
 import { describeEvent } from '../src/ui/clockText.js';
 import { contextOptions } from '../src/ui/contextActions.js';
@@ -55,7 +58,7 @@ test('item definitions are valid; every loot table names real items', () => {
   assert.ok(validateItem({ id: 'x', name: 'X', about: 'x', kind: 'gem' }).some((p) => p.includes('unknown kind')));
   for (const id of ['wood', 'stone', 'herbs', 'food']) assert.ok(itemDef(id), `gathered ${id} is an item`);
   assert.deepEqual(CONSUMABLE_IDS, ['herbs', 'food', 'rations', 'healingPotion']);
-  assert.deepEqual(SLOTS, ['weapon', 'armor']);
+  assert.deepEqual(SLOTS, ['weapon', 'offhand', 'armor', 'charm']);
   assert.equal(slotOf('shortSword'), 'weapon');
   assert.equal(slotOf('ringMail'), 'armor');
   assert.equal(slotOf('herbs'), null);
@@ -87,7 +90,7 @@ test('pickWeighted follows the weights and always returns a copy', () => {
 
 test('the inventory holds carried counts and worn equipment', () => {
   const i = createInventory();
-  assert.deepEqual(i, { items: {}, equipped: { weapon: null, armor: null } });
+  assert.deepEqual(i, { items: {}, equipped: { weapon: null, offhand: null, armor: null, charm: null } });
   assert.throws(() => addItem(i, 'gold', 1), RangeError, 'unknown items are refused');
   assert.throws(() => addItem(i, 'wood', 0), RangeError);
   addItems(i, { wood: 2, shortSword: 1 });
@@ -99,7 +102,7 @@ test('the inventory holds carried counts and worn equipment', () => {
   assert.equal(equip(i, 'huntingKnife'), 'shortSword', 'the sword goes back into the pack');
   assert.equal(countOf(i, 'shortSword'), 1);
   assert.equal(unequip(i, 'weapon'), 'huntingKnife');
-  assert.deepEqual(i.equipped, { weapon: null, armor: null });
+  assert.deepEqual(i.equipped, { weapon: null, offhand: null, armor: null, charm: null });
   assert.equal(countOf(i, 'huntingKnife'), 1);
   assert.throws(() => unequip(i, 'weapon'), RangeError);
   assert.throws(() => equip(i, 'wood'), RangeError);
@@ -111,7 +114,7 @@ test('the inventory holds carried counts and worn equipment', () => {
 
 test('an expedition starts with basic gear worn and modest supplies: attack 4, defense 1', () => {
   const { game } = setup();
-  assert.deepEqual(inv(game).equipped, STARTING_KIT.equipped);
+  assert.deepEqual(inv(game).equipped, { offhand: null, charm: null, ...STARTING_KIT.equipped });
   assert.deepEqual(inv(game).items, STARTING_KIT.items);
   assert.deepEqual(playerStats(game.player), { attack: 4, defense: 1, maxHealth: 24 });
   assert.deepEqual([PLAYER_BASE.attack, PLAYER_BASE.defense], [2, 0], 'bare-handed');
@@ -253,7 +256,7 @@ test('inventoryView shows stats, slots and each carried item with its button sta
   let v = inventoryView(game);
   assert.equal(snapshot(game), before, 'looking changes nothing');
   assert.deepEqual(v.stats, { attack: 4, defense: 1, health: 24, maxHealth: 24 });
-  assert.deepEqual(v.slots.map((s) => [s.slot, s.item, s.unequip.ok]), [['weapon', 'huntingKnife', true], ['armor', 'paddedJerkin', true]]);
+  assert.deepEqual(v.slots.map((s) => [s.slot, s.item, s.unequip.ok]), [['weapon', 'huntingKnife', true], ['offhand', null, false], ['armor', 'paddedJerkin', true], ['charm', null, false]]);
   assert.deepEqual(v.items.map((e) => [e.item, e.count, e.action && e.action.type, e.action && (e.action.check.ok || e.action.check.reason)]), [
     ['wood', 2, null, null],
     ['rations', 2, 'use', 'fullHealth'],
@@ -276,3 +279,46 @@ test('the context row offers every carried consumable while hurt', () => {
 
 // ---------------------------------------------------------------- text
 
+
+// ---------------------------------------------------------------- the off-hand and charm slots
+
+test('the off-hand and charm slots exist and are empty: nothing goes in them yet', () => {
+  assert.deepEqual(Object.keys(itemText.SLOT_NAMES), SLOTS, 'every slot has a name');
+  assert.deepEqual(ITEM_IDS.filter((id) => ['offhand', 'charm'].includes(ITEMS[id].kind)), [], 'no loot for them yet');
+  const { game } = setup();
+  for (const slot of ['offhand', 'charm']) {
+    assert.equal(equippedIn(inv(game), slot), null);
+    assert.deepEqual(checkUnequip(game, slot), { ok: false, reason: 'emptySlot' });
+  }
+  assert.deepEqual(checkUnequip(game, 'boots'), { ok: false, reason: 'badSlot' });
+  assert.equal(itemText.describeSlot('offhand', null), 'Off-hand: none');
+  assert.equal(itemText.describeSlot('charm', null), 'Charm: none');
+  assert.equal(itemText.describeSlot('weapon', 'huntingKnife'), 'Weapon: Hunting knife (+2 attack)');
+  // Empty slots change neither the stats nor the deck.
+  assert.deepEqual(equipmentBonus(inv(game)), { attack: 2, defense: 1 });
+});
+
+test('what an off-hand piece or a charm may be: any bonus is a whole number, and a charm gives no cards', () => {
+  const base = { id: 'x', name: 'X', about: 'x' };
+  assert.deepEqual(validateItem({ ...base, kind: 'offhand' }), []);
+  assert.deepEqual(validateItem({ ...base, kind: 'offhand', defense: 1, battleCards: { brace: 2 } }), []);
+  assert.deepEqual(validateItem({ ...base, kind: 'charm' }), []);
+  assert.deepEqual(validateItem({ ...base, kind: 'charm', attack: 1 }), []);
+  assert.ok(validateItem({ ...base, kind: 'offhand', defense: 0 }).some((p) => p.includes('defense')));
+  assert.ok(validateItem({ ...base, kind: 'charm', attack: 1.5 }).some((p) => p.includes('attack')));
+  assert.ok(validateItem({ ...base, kind: 'charm', battleCards: { brace: 1 } }).some((p) => p.includes('no battle cards')));
+});
+
+test('a save from before the new slots loads with them empty', () => {
+  const world = createWorld('everwake', 40);
+  const game = createGame(world);
+  const data = JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' })));
+  assert.deepEqual(data.player.inventory.equipped, { weapon: 'huntingKnife', offhand: null, armor: 'paddedJerkin', charm: null });
+  delete data.player.inventory.equipped.offhand;
+  delete data.player.inventory.equipped.charm;
+  const back = restoreGame(data, { radius: 40, makeWorld: () => world });
+  assert.ok(back.ok, back.error);
+  assert.deepEqual(back.game.player.inventory.equipped, { weapon: 'huntingKnife', offhand: null, armor: 'paddedJerkin', charm: null });
+  data.player.inventory.equipped.boots = null;
+  assert.match(restoreGame(data, { radius: 40, makeWorld: () => world }).error, /unknown slot boots/);
+});

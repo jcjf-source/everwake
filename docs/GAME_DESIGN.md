@@ -90,6 +90,7 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 ## Inventory and equipment
 - A basic item list with quantities and use/equip actions. No drag-and-drop.
 - Consumables (herbs, food, rations, healing potions) heal. Starter weapon and armor are simple.
+- Four gear slots: weapon, off-hand, armor and charm. The off-hand and charm are empty for now: no piece for either exists yet.
 - The pouch holds charged battle cards (2 to start, more with Bandolier).
 
 ## Death and permanent progression
