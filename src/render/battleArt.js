@@ -61,14 +61,17 @@ export function lineupTiles(count) {
 }
 
 /**
- * The view that fits the picture's `tiles` into a width × height canvas.
+ * The view that fits the picture's `tiles` into a width × height canvas
+ * (`cover`: CSS px at its foot that the hand and actions are drawn over;
+ * the picture is fitted above them, and the ground still fills the canvas).
  * `below` (CSS px) is the room each figure needs under its hex's middle row
  * for its name and health (ui/battlePanel.js): when the hexes are too small
  * for the row of ground below to give it, the picture is fitted a little
  * higher up.
  */
-export function lineupView(tiles, width, height, below = 0) {
+export function lineupView(tiles, width, height, below = 0, cover = 0) {
   const fit = (h) => fitView(tiles, width, h, { margin: 10, maxSize: LINEUP_MAX_HEX });
+  height = Math.max(120, height - cover);
   const view = fit(height);
   const short = below - view.size * 1.5;
   return short > 0 ? fit(Math.max(60, height - short)) : view;
@@ -100,18 +103,20 @@ export function lineupGround(view, width, height, tiles) {
  * The tilted view of the picture, for the WebGL ground: the line across the
  * middle, as large as fits (up to LINEUP_MAX_HEX), with `below` (CSS px) of
  * room under the figures for their plates. `terrain`: the ground fought on,
- * for its height.
+ * for its height. `cover`: CSS px at the foot that the hand and actions are
+ * drawn over: the line is placed in the height above them.
  */
-export function lineupTiltView(tiles, width, height, below = 0, terrain = 'grassland') {
+export function lineupTiltView(tiles, width, height, below = 0, terrain = 'grassland', cover = 0) {
+  const seen = Math.max(120, height - cover);
   const xs = tiles.map((h) => hexToPixel(h, BASE_HEX_SIZE).x);
   const minX = Math.min(...xs);
   const maxX = Math.max(...xs);
   const hexW = Math.sqrt(3) * BASE_HEX_SIZE;
-  const zoom = Math.max(0.2, Math.min(LINEUP_MAX_HEX / BASE_HEX_SIZE, (width - 20) / (maxX - minX + hexW), height / (BASE_HEX_SIZE * 4.4)));
+  const zoom = Math.max(0.2, Math.min(LINEUP_MAX_HEX / BASE_HEX_SIZE, (width - 20) / (maxX - minX + hexW), seen / (BASE_HEX_SIZE * 4.4)));
   const z = terrainHeight(terrain);
   // Where the line's row is shown: the middle, or higher if the plates need the room.
   const size = BASE_HEX_SIZE * zoom;
-  const rowY = Math.max(height * 0.3, Math.min(height * 0.52, height - below - size * 0.8));
+  const rowY = Math.max(seen * 0.3, Math.min(seen * 0.52, seen - below - size * 0.8));
   const cam = { x: (minX + maxX) / 2, y: -(rowY - height / 2 + z * zoom) / (TILT_SQUASH * zoom), zoom };
   return createTiltView(cam, width, height, () => z);
 }

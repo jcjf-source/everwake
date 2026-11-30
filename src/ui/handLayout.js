@@ -19,7 +19,7 @@ const FAN_STEP = 6;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /** How wide a card is in a scene `width` × `height` (CSS px): large, but five still fit a phone. */
-export const cardWidth = (width, height) => Math.round(clamp(Math.min(width * 0.3, height * 0.24), 84, 205));
+export const cardWidth = (width, height) => Math.round(clamp(Math.min(width * 0.31, height * 0.28), 96, 236));
 
 /** How large a card is shown when it is looked at (hovered or pressed): at least readable. */
 export const peekScale = (cw) => clamp(150 / cw, 1.15, 1.6);

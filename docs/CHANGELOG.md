@@ -5,6 +5,14 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### A bigger battle screen
+- **The running text is gone from the screen:** the line under the fight ("You have 3 energy: play cards…", what just happened, why a card can't be played) is now read out to screen readers only. The figures, their plates and badges, and the floating numbers say what happens.
+- **The fight fills the screen:** the arena runs under the hand and the actions, which are drawn over it; the figures are framed in the part above them (`lineupTiltView` and `lineupView` take a `cover`, measured by `coverOf` in ui/battlePanel.js).
+- **Everything you press is larger:** cards (`cardWidth`: up to 31% of the width or 28% of the height, 96 to 236 px), the energy orb, the draw and discard piles, and the Strike, Use item, End turn and Flee buttons.
+- **The energy orb is a glass sphere of liquid gold,** filled to the share of this turn's energy left. Its surface laps (two turning waves, still with reduced motion) and drains as you play. On a wide screen it is about as wide as a card.
+- **On a wide screen the actions stand in one column** at the bottom right, End turn largest and lowest, so the hand has room to fan out. The piles are half a card wide.
+- The browser check drags a card at the enemy's height, not the canvas's middle.
+
 ### The Pack holds things
 The Pack dialog now looks like a pack with slots in it, not a list.
 - **Worn:** four slot tiles (weapon, off-hand, armor, charm), each with its picture, name in its rarity colour, what it gives, the cards it adds, and Take off. An empty slot is a dashed outline.
