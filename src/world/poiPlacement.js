@@ -35,6 +35,7 @@
  */
 import { POI_TYPES } from '../data/pois.js';
 import { pickWeighted, lootItems } from '../data/items.js';
+import { resolveGear } from '../data/gearLoot.js';
 import { BLUEPRINTS, GUARDIAN, HOLD, TIERS } from '../data/expeditionTuning.js';
 import { TERRAIN } from '../data/terrain.js';
 import { GATED } from '../data/research.js';
@@ -358,7 +359,7 @@ function placeGated(s, ctx, others) {
  * changes record how many uses a POI has had, not what they gave, so a save
  * keeps its spent places.
  */
-export const FIND_TABLE_VERSION = 3;
+export const FIND_TABLE_VERSION = 4; // 4: gear rolled with affixes (data/gearLoot.js)
 
 /**
  * The entry one use of a POI (0-based `useIndex`) rolls: a weighted roll of
@@ -373,7 +374,7 @@ export function rollFindEntry(seedNumber, poi, useIndex, tier = 'inner') {
   const def = POI_TYPES[poi.type];
   if (def.effect !== 'finds') return null;
   const s = (seedNumber ^ SALT) >>> 0;
-  return pickWeighted(def.finds[tier], hashInts(s, poi.q, poi.r, 64 + useIndex));
+  return resolveGear(pickWeighted(def.finds[tier], hashInts(s, poi.q, poi.r, 64 + useIndex)), hashInts(s, poi.q, poi.r, 192 + useIndex));
 }
 
 /**

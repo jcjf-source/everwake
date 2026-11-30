@@ -22,6 +22,15 @@ import { createMapMemory, FOG } from '../src/world/mapMemory.js';
 import { hashString } from '../src/core/rng.js';
 import * as P from '../src/ui/poiText.js';
 import * as clockText from '../src/ui/clockText.js';
+import { rarityOf } from '../src/data/items.js';
+
+/** The row of `rows` the find `f` came from, a `{ gear: tier }` in it rolled into one piece; -1 if none. */
+const rowOf = (rows, f) => rows.findIndex(([, e]) => {
+  if (!('gear' in e)) return JSON.stringify(e) === JSON.stringify(f);
+  const { gear, ...rest } = e;
+  const piece = Object.keys(f).filter((k) => !(k in rest));
+  return piece.length === 1 && rarityOf(piece[0]) !== null && Object.entries(rest).every(([k, n]) => f[k] === n);
+});
 import { asciiGame } from './helpers/asciiMap.js';
 
 // A long open strip. S at (0,0); sight radius 4 maps everything within 4.
@@ -189,12 +198,13 @@ test('finds are fixed by the seed and come from the type table', () => {
   for (let use = 0; use < 3; use++) {
     const f = rollFindEntry(77, poi, use);
     assert.deepEqual(f, rollFindEntry(77, poi, use), 'same seed, hex and use: same find');
-    assert.ok(POI_TYPES.ruins.finds.inner.some(([, items]) => JSON.stringify(items) === JSON.stringify(f)));
+    assert.ok(rowOf(POI_TYPES.ruins.finds.inner, f) >= 0);
     assert.deepEqual(rollFind(77, poi, use), lootItems(f), 'rollFind gives the items of the entry');
   }
   assert.equal(rollFind(77, { q: 0, r: 0, type: 'shrine' }, 0), null, 'shrines have no finds');
   const seen = new Set();
-  for (let q = 0; q < 80; q++) seen.add(JSON.stringify(rollFindEntry(5, { q, r: 0, type: 'chest' }, 0)));
+  for (let q = 0; q < 80; q++) seen.add(rowOf(POI_TYPES.chest.finds.inner, rollFindEntry(5, { q, r: 0, type: 'chest' }, 0)));
+  assert.ok(!seen.has(-1), 'every find comes from a row');
   assert.equal(seen.size, POI_TYPES.chest.finds.inner.length, 'every chest find occurs');
 });
 

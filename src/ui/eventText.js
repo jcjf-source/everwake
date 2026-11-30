@@ -21,9 +21,7 @@ import { ENEMY_TYPES } from '../data/enemies.js';
 import { relicDef } from '../data/relics.js';
 import { toolDef } from '../data/research.js';
 import { describeUses } from './pouchText.js';
-import { ITEMS } from '../data/items.js';
-
-const ITEM_KIND = Object.fromEntries(Object.values(ITEMS).map((d) => [d.id, d.kind]));
+import { itemDef, rarityOf } from '../data/items.js';
 import { catchText } from './relicText.js';
 import { glyphDef } from '../data/glyphs.js';
 import { EVENTS } from '../data/events.js';
@@ -133,7 +131,7 @@ export function describeRefused(result) {
 }
 
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
-const itemKind = (id) => ITEM_KIND[id] ?? null;
+const itemKind = (id) => itemDef(id)?.kind ?? null;
 
 /** describeBundle, with rations read as one ration each ("1 ration"), as ui/campText.js does. */
 const bundleText = (bundle) => describeBundle(bundle).replace(/(^|\D)1 rations\b/, '$11 ration');
@@ -344,8 +342,20 @@ function cardFaceOf(id, { honed = false, kind = null, charges = null } = {}) {
  * `tag`: the word over it; `card`: the card's face when the choice is a
  * card (for a hone, the card as it would become), else null.
  */
+/** The rarest piece of gear in a bundle of items, or null if it holds none. */
+const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+export function bundleRarity(items) {
+  const found = Object.keys(items ?? {}).map(rarityOf).filter(Boolean);
+  return found.length ? found.sort((a, b) => RARITY_ORDER.indexOf(b) - RARITY_ORDER.indexOf(a))[0] : null;
+}
+
 export function choiceFace(c, ctx) {
-  if (c.items) return { kind: 'supplies', tag: 'Supplies', card: null };
+  if (c.items) {
+    // A choice with gear in it is shown as gear, in the rarity of its rarest piece.
+    const rarity = bundleRarity(c.items);
+    if (rarity) return { kind: 'gear', tag: rarity === 'common' ? 'Gear' : `${cap(rarity)} gear`, card: null, rarity };
+    return { kind: 'supplies', tag: 'Supplies', card: null };
+  }
   if (c.card) return { kind: 'card', tag: 'Charged card', card: cardFaceOf(c.card, { kind: 'charged', charges: ctx.charges?.(c.card) ?? null }) };
   if (c.room) return { kind: 'room', tag: 'A way on', card: null };
   if (c.technique) return { kind: 'technique', tag: 'Technique', card: cardFaceOf(c.technique, { honed: !!ctx.honed?.(c.technique) }) };

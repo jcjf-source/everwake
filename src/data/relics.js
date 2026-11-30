@@ -37,12 +37,18 @@ export const RELIC_SLOTS = 2;
  *    start each fight with Bleed n;
  *  - `exposePlus: n`: blows on an Exposed enemy deal n more still;
  *    `blockLess: n`: your block cards give n less (at least 1);
- *  - `startWard: n`: you start each fight with Ward n.
+ *  - `startWard: n`: you start each fight with Ward n;
+ *  - `firstEnergy: n`: n more energy on the first turn of a fight;
+ *    `startFocus: n`: you start each fight with Focus n; `blockPlus: n`:
+ *    your block cards give n more. No relic sets these three yet: gear does.
+ * The gear worn adds to the number rules it may change (data/gearAffixes.js
+ * GEAR_RULES).
  */
 export const BATTLE_RULE_DEFAULTS = Object.freeze({
   noFlee: false, thorns: 0, halfHeal: Object.freeze([]),
   energy: 0, slowStart: 0, draw: 0, drawLess: 0, twinStrike: false, keepBlock: false,
   enemyDamage: 0, bleedPlus: 0, startBleed: 0, exposePlus: 0, blockLess: 0, startWard: 0,
+  firstEnergy: 0, startFocus: 0, blockPlus: 0,
 });
 
 /**

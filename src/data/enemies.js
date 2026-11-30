@@ -88,7 +88,7 @@ const defs = [
     pattern: [{ kind: 'counter', name: 'parry', less: 3 }, attack()],
     detectRange: 3, leashRange: 10, moveEvery: 2, attackRange: 1,
     behaviour: 'Guards ruins. It stands ready to parry, striking back at whatever strikes it, then attacks. Slow, but follows a long way.',
-    loot: [[4, { healingPotion: 1 }], [3, { shortSword: 1 }], [3, { ringMail: 1 }], [2, { card: 'smokeBomb' }]],
+    loot: [[4, { healingPotion: 1 }], [6, { gear: 'inner' }], [2, { card: 'smokeBomb' }]],
     habitat: {},
   },
   {
@@ -133,7 +133,7 @@ const defs = [
     pattern: [{ kind: 'ward', block: 5 }, attack(), attack()],
     detectRange: 3, leashRange: 8, moveEvery: 2, attackRange: 1,
     behaviour: 'What is left of a warden, still in its mail. It raises a ward over everything beside it, then strikes.',
-    loot: [[3, { healingPotion: 1 }], [2, { ringMail: 1 }], [2, { card: 'herbalSurge' }]],
+    loot: [[3, { healingPotion: 1 }], [2, { gear: 'mid' }], [2, { card: 'herbalSurge' }]],
     habitat: {},
   },
   {
@@ -266,7 +266,7 @@ export function validateEnemyType(d, sightRadius = 4) {
   }
   if (typeof d.behaviour !== 'string' || !d.behaviour) p.push(`${d.id}: missing behaviour text`);
   if (d.hunter !== undefined && d.hunter !== true) p.push(`${d.id}: hunter must be true when given`);
-  p.push(...validateLootTable(d.loot, `${d.id} loot`));
+  p.push(...validateLootTable(d.loot, `${d.id} loot`, { maxGearTier: 2 }));
   for (const [t, v] of Object.entries(d.habitat ?? {})) {
     if (typeof v !== 'number' || !(v > 0 && v <= 1)) p.push(`${d.id}: habitat.${t} must be in (0, 1]`);
   }

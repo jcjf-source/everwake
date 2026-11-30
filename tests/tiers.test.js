@@ -24,6 +24,15 @@ import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { lastReport } from '../src/systems/expedition.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
 import { reportRows } from '../src/ui/expeditionText.js';
+import { rarityOf } from '../src/data/items.js';
+
+/** The row of `rows` the find `f` came from, a `{ gear: tier }` in it rolled into one piece; -1 if none. */
+const rowOf = (rows, f) => rows.findIndex(([, e]) => {
+  if (!('gear' in e)) return JSON.stringify(e) === JSON.stringify(f);
+  const { gear, ...rest } = e;
+  const piece = Object.keys(f).filter((k) => !(k in rest));
+  return piece.length === 1 && rarityOf(piece[0]) !== null && Object.entries(rest).every(([k, n]) => f[k] === n);
+});
 import * as K from '../src/ui/clockText.js';
 
 const RADIUS = WORLD.radius;
@@ -99,7 +108,7 @@ test('enemies have their home tier\'s health and damage, in battle', () => {
 });
 
 test('find tables are chosen by the POI\'s tier, seeded and repeatable; cards no higher than the tier', () => {
-  assert.equal(FIND_TABLE_VERSION, 3);
+  assert.equal(FIND_TABLE_VERSION, 4);
   for (const d of Object.values(POI_TYPES)) assert.deepEqual(validatePoiType(d), [], d.id);
   const poi = { q: 3, r: -2, type: 'chest' };
   for (let use = 0; use < 2; use++) {
@@ -107,11 +116,11 @@ test('find tables are chosen by the POI\'s tier, seeded and repeatable; cards no
     for (const tier of TIER_IDS) {
       const f = rollFindEntry(77, poi, use, tier);
       assert.deepEqual(f, rollFindEntry(77, poi, use, tier));
-      assert.ok(POI_TYPES.chest.finds[tier].some(([, items]) => JSON.stringify(items) === JSON.stringify(f)), tier);
+      assert.ok(rowOf(POI_TYPES.chest.finds[tier], f) >= 0, tier);
     }
   }
-  // Richer farther out: more items per find on average, and potions or gear more often.
-  const total = (tier) => POI_TYPES.ruins.finds[tier].reduce((n, [w, b]) => n + w * Object.values(lootItems(b)).reduce((a, x) => a + x, 0), 0)
+  // Richer farther out: more items per find on average, and potions or gear more often (a piece of gear counts as one).
+  const total = (tier) => POI_TYPES.ruins.finds[tier].reduce((n, [w, b]) => n + w * Object.entries(lootItems(b)).reduce((a, [k, x]) => a + (k === 'gear' ? 1 : x), 0), 0)
     / POI_TYPES.ruins.finds[tier].reduce((n, [w]) => n + w, 0);
   assert.ok(total('inner') < total('mid') && total('mid') < total('deep'));
 });

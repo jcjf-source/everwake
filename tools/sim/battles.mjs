@@ -6,6 +6,7 @@
  *   npm run sim:battles -- --seeds 50
  *   npm run sim:battles -- --styles     the attacker, neutral and defender bots instead
  *   npm run sim:battles -- --mastery    what mastered techniques are worth (see MASTERY_FOES)
+ *   npm run sim:battles -- --gear       what rolled gear is worth (see GEAR_KITS)
  *
  * The bots:
  *  - **spam** plays the way a bored player does: every attack it can pay
@@ -43,6 +44,11 @@
  */
 import { fight, STYLES } from './battleBots.mjs';
 import { canHone } from '../../src/data/battleCards.js';
+import { itemDef } from '../../src/data/items.js';
+import { rollGear } from '../../src/data/gearLoot.js';
+import { PLAYER_BASE } from '../../src/entities/player.js';
+import { MAX_RULE } from '../../src/systems/battle.js';
+import { hashInts } from '../../src/core/rng.js';
 
 /** What each fighter carries to heal with (`--no-items`: nothing). The starter's is the expedition's starting kit. */
 const KIT = Object.freeze({ rations: 2, healingPotion: 1 });
@@ -183,10 +189,68 @@ function masteryTable(seeds, items) {
   console.log(`${pad('mean cost', 24)}${totals.map((t) => pad(`      ${String(Math.round((100 * t) / MASTERY_FOES.length)).padStart(3)}%`, 16)).join('')}`);
 }
 
+/**
+ * `--gear`: a new wanderer (24 health, nothing learned) in different gear, against the mastery fights. Each
+ * kit is `[label, (seed) => [weapon, armor]]`: the starting kit, the plain sword and mail the tables used to give,
+ * then a weapon and an armor rolled for each tier (data/gearLoot.js), a new pair each seed, and a champion's
+ * pair (deep, at least two affixes each). The deck is the two bases' cards, and the gear's rules apply.
+ */
+const GEAR_KITS = Object.freeze([
+  ['kit', () => ['huntingKnife', 'paddedJerkin']],
+  ['sword+mail', () => ['shortSword', 'ringMail']],
+  ...['inner', 'mid', 'deep'].map((tier) => [tier, (s) => [rollGear(hashInts(s, 1, 41), tier, { slot: 'weapon' }), rollGear(hashInts(s, 2, 41), tier, { slot: 'armor' })]]),
+  ['champion', (s) => [rollGear(hashInts(s, 1, 43), 'deep', { slot: 'weapon', atLeast: 2 }), rollGear(hashInts(s, 2, 43), 'deep', { slot: 'armor', atLeast: 2 })]],
+]);
+
+/** The lab's wanderer wearing `pieces` (item ids): stats, the bases' cards, and the rules the gear sets. */
+function wearing(pieces, items) {
+  const defs = pieces.map(itemDef);
+  const cards = {};
+  const rules = {};
+  for (const d of defs) {
+    for (const [id, n] of Object.entries(d.battleCards ?? {})) cards[id] = (cards[id] ?? 0) + n;
+    for (const [k, n] of Object.entries(d.rules ?? {})) rules[k] = Math.min(MAX_RULE, (rules[k] ?? 0) + n);
+  }
+  return {
+    ...STARTER, cards, rules, pack: items ? STARTER.pack : {},
+    attack: PLAYER_BASE.attack + defs.reduce((n, d) => n + (d.attack ?? 0), 0),
+    defense: PLAYER_BASE.defense + defs.reduce((n, d) => n + (d.defense ?? 0), 0),
+  };
+}
+
+function gearTable(seeds, items) {
+  const pad = (s, n) => String(s).padEnd(n);
+  console.log(`Everwake battle lab · gear · ${seeds} seeds a fight · the neutral bot · a new wanderer (24 health, nothing learned) in a weapon and an armor`);
+  console.log('each cell: fights won, then what a fight cost (health lost plus healing used, as a share of starting health; a loss counts 150%)');
+  console.log(`${pad('enemies', 24)}${GEAR_KITS.map(([label]) => pad(label, 14)).join('')}`);
+  const totals = GEAR_KITS.map(() => 0);
+  for (const [tier, foes] of MASTERY_FOES) {
+    const cells = GEAR_KITS.map(([, kit], i) => {
+      const runs = [];
+      for (let s = 1; s <= seeds; s++) {
+        const player = wearing(kit(s), items);
+        const r = fight('neutral', player, tier, foes, s * 7919);
+        runs.push({ ...r, cost: r.outcome === 'won' ? (r.lost + r.healed) / player.health : 1.5 });
+      }
+      const won = runs.filter((r) => r.outcome === 'won').length;
+      const cost = runs.reduce((sum, r) => sum + r.cost, 0) / runs.length;
+      totals[i] += cost;
+      return pad(`${String(Math.round((100 * won) / runs.length)).padStart(3)}% ${String(Math.round(100 * cost)).padStart(4)}%`, 14);
+    });
+    console.log(`${pad(`${foes.join('+')} (${tier})`, 24)}${cells.join('')}`);
+  }
+  console.log(`${pad('mean cost', 24)}${totals.map((t) => pad(`     ${String(Math.round((100 * t) / MASTERY_FOES.length)).padStart(4)}%`, 14)).join('')}`);
+  // What the rolled kits are, on average: attack, defense, and how many rule points.
+  const sample = (kit) => Array.from({ length: seeds }, (_, i) => wearing(kit(i + 1), items));
+  const avg = (list, f) => (list.reduce((n, p) => n + f(p), 0) / list.length).toFixed(1);
+  console.log(`${pad('attack · defense · rules', 24)}${GEAR_KITS.map(([, kit]) => { const l = sample(kit); return pad(`${avg(l, (p) => p.attack)} ${avg(l, (p) => p.defense)} ${avg(l, (p) => Object.values(p.rules).reduce((a, b) => a + b, 0))}`, 14); }).join('')}`);
+}
+
 function main() {
   const at = process.argv.indexOf('--seeds');
   const seeds = at > 0 ? Number(process.argv[at + 1]) : 200;
   if (process.argv.includes('--mastery')) { masteryTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items')); return; }
+  if (process.argv.includes('--gear')) { gearTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items')); return; }
   const styles = process.argv.includes('--styles');
   const items = !process.argv.includes('--no-items');
   const bots = styles ? Object.keys(STYLES) : ['spam', 'reader'];

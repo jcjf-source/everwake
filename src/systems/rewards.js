@@ -22,6 +22,7 @@
 import { REWARD_POOLS, DECK_POOL_IDS, isRelicEntry } from '../data/rewards.js';
 import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned, isMastered } from './deck.js';
 import { pickWeighted, lootKind } from '../data/items.js';
+import { resolveGear } from '../data/gearLoot.js';
 import { addItems } from './inventory.js';
 import { findCard, chargeCapOf, maxChargesOf, pouchCapacityOf } from './pouch.js';
 import { relicRule, relicsNotCarried, gainRelic } from './relics.js';
@@ -52,7 +53,8 @@ export function drawPick(game, poolId, tier, hash, opts = {}) {
   const free = relicsNotCarried(game);
   const offered = [];
   const seen = new Set();
-  const concrete = (entry, u32) => {
+  const concrete = (picked, u32) => {
+    const entry = resolveGear(picked, u32);
     let choice;
     if (isRelicEntry(entry)) {
       const left = free.filter((id) => !offered.some((c) => c.relic === id));
@@ -68,7 +70,7 @@ export function drawPick(game, poolId, tier, hash, opts = {}) {
       const u = hash(i * 16 + t) >>> 0;
       choice = concrete(pickWeighted(table, u), hash(i * 16 + 8 + t) >>> 0);
     }
-    for (let t = 0; t < TRIES && !choice; t++) choice = concrete(pickWeighted(pool.fallback, hash(i * 16 + 4 + t) >>> 0), 0);
+    for (let t = 0; t < TRIES && !choice; t++) choice = concrete(pickWeighted(pool.fallback, hash(i * 16 + 4 + t) >>> 0), hash(i * 16 + 12 + t) >>> 0);
     if (!choice) return; // nothing new left to offer here
     offered.push(choice);
     seen.add(keyOf(choice));

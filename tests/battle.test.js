@@ -640,7 +640,7 @@ test('relic rules change the turn: energy, cards, a twin strike, block that stay
   assert.equal(b.player().block, BR - 1);
   b = patched(withHand(['slash'], { rules: rulesWith({ exposePlus: 2 }) }), (d) => { d.enemies[0].exposed = 1; });
   assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, SLASH + EXPOSED_BONUS + 2);
-  assert.throws(() => battleWith({ rules: { noFlee: false } }), /battle rules must be/);
+  assert.throws(() => battleWith({ rules: { noFlee: false, nope: 1 } }), /battle rules must be/);
 });
 
 // ---------------------------------------------------------------- outcomes
@@ -684,7 +684,7 @@ test('restore refuses bad saves', () => {
     [{ ...good, version: 99 }, /version/],
     [{ ...good, version: 6 }, /version/],
     [{ ...good, rules: { ...good.rules, noFlee: 'yes' } }, /noFlee/],
-    [{ ...good, rules: { noFlee: false, thorns: 0, halfHeal: [] } }, /battle rules must be/],
+    [{ ...good, rules: { ...good.rules, nope: 1 } }, /battle rules must be/],
     [{ ...good, rules: { ...good.rules, energy: 99 } }, /energy/],
     [{ ...good, enemies: [{ ...e0, maxHealth: 1 }] }, /maximum health/],
     [{ ...good, enemies: [{ ...e0, maxHealth: 99 }] }, /maximum health/],

@@ -35,7 +35,7 @@
  * Node only. Repeatable: battles are seeded and the bots have no
  * randomness of their own.
  */
-import { createBattle, restoreBattle, BATTLE_ENERGY, BATTLE_HAND } from '../../src/systems/battle.js';
+import { createBattle, restoreBattle, BATTLE_ENERGY, BATTLE_HAND, NO_RULES } from '../../src/systems/battle.js';
 import { GUARD } from '../../src/data/guards.js';
 import { battleCardDef } from '../../src/data/battleCards.js';
 import { itemDef } from '../../src/data/items.js';
@@ -90,6 +90,8 @@ export function start(player, tier, foes, seed) {
       health: player.health, maxHealth: player.health, attack: player.attack, defense: player.defense,
       cards: { ...player.cards }, honed: [...(player.honed ?? [])], pack: { ...(player.pack ?? {}) },
     },
+    // What the gear worn changes in the fight (`player.rules`, e.g. from tools/sim/battles.mjs --gear).
+    rules: { ...NO_RULES, ...(player.rules ?? {}) },
     enemies: foes.map((foe, i) => {
       const [name, ...affixes] = foe.split('!');
       const [type, hurt] = name.split(':');

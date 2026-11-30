@@ -63,7 +63,7 @@ import { restoreJournal } from './journal.js';
 import { restoreEnemies } from './enemies.js';
 import { createPlayer } from '../entities/player.js';
 import { createInventory } from './inventory.js';
-import { ITEM_IDS, SLOTS, slotOf } from '../data/items.js';
+import { SLOTS, slotOf, itemDef } from '../data/items.js';
 import { UPGRADE_IDS, maxLevel, effectAt, upgradeEffects } from '../data/upgrades.js';
 import { sightRadiusOf } from './expedition.js';
 import { LOG_LIMIT } from '../core/game.js';
@@ -87,7 +87,7 @@ import { researchProblem } from './research.js';
 import { groundOf } from './tools.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 29; // 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
+export const SAVE_VERSION = 30; // 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
 
 /** The widest sight a player can have (base plus every Cartographer level). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer'));
@@ -175,7 +175,7 @@ function bundleProblem(b, ids, name) {
 /** Problem with a pack `{ items, equipped }`, or null. */
 function packProblem(inv, name) {
   if (!isPlain(inv)) return `${name} must be an object`;
-  const items = bundleProblem(inv.items, ITEM_IDS, `${name} items`);
+  const items = bundleProblem(inv.items, { includes: (id) => !!itemDef(id) }, `${name} items`);
   if (items) return items;
   if (!isPlain(inv.equipped)) return `${name} equipment must be an object`;
   for (const [slot, id] of Object.entries(inv.equipped)) {

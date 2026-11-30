@@ -48,7 +48,7 @@ async function boot() {
     combatText,
     { createSanctuaryPanel },
     contextActions,
-    { inventoryView },
+    { inventoryView, fillDebugGear },
     itemText,
     { createInventoryPanel },
     { buyUpgrade, upgradeView },
@@ -217,6 +217,9 @@ async function boot() {
   // Debug only (G11): `?debug=pouch` fills the battle pouch on a new game (POUCH.debugCards, up to
   // capacity), a testing aid beside the real sources (G12 loot, G13 crafting). Saved games are left alone.
   const debugPouch = new URLSearchParams(window.location.search).getAll('debug').includes('pouch');
+  // Debug only: `?debug=gear` puts a few pieces of gear built with affixes in the pack of a new game
+  // (systems/items.js DEBUG_GEAR): there is no loot for them yet.
+  const debugGear = new URLSearchParams(window.location.search).getAll('debug').includes('gear');
   // Debug only (W06, in place of G14's `?debug=stamina`): `?debug=calm` puts the Wake back to 0 after
   // every turn and on loading, so flows about other things never meet its bands. Saves stay ones a
   // real game could make (the Wake is never above its peak), which the save checks require.
@@ -233,6 +236,7 @@ async function boot() {
   function newGame(seed) {
     const g = createGame(createWorld(seed, WORLD_RADIUS));
     if (debugPouch) fillDebugPouch(g);
+    if (debugGear) fillDebugGear(g);
     return g;
   }
 

@@ -4,7 +4,8 @@
  * unit tested, and mirrored by the browser check
  * (tools/browser/check-world.mjs).
  */
-import { ITEMS, ITEM_IDS, SLOTS } from '../data/items.js';
+import { ITEMS, SLOTS, itemDef, sortItems } from '../data/items.js';
+import { GEAR_RULES } from '../data/gearAffixes.js';
 import { RESOURCE_KINDS } from '../data/resources.js';
 import { countOf } from '../systems/inventory.js';
 
@@ -12,26 +13,42 @@ const lower = (s) => s[0].toLowerCase() + s.slice(1);
 
 /** The item's name in running text, for `n` of it: "herbs", "healing potion", "2 healing potions" (without the number). */
 export function itemNoun(id, n = 1) {
-  const d = ITEMS[id];
+  const d = itemDef(id);
   if (!d) return id;
   return lower(n === 1 ? d.name : d.plural ?? d.name);
 }
 
 /** "3 stone, 1 healing potion" in item order (POI finds, enemy loot). */
 export function describeBundle(bundle) {
-  return ITEM_IDS.filter((id) => bundle[id] > 0).map((id) => `${bundle[id]} ${itemNoun(id, bundle[id])}`).join(', ');
+  return sortItems(Object.keys(bundle).filter((id) => bundle[id] > 0 && itemDef(id))).map((id) => `${bundle[id]} ${itemNoun(id, bundle[id])}`).join(', ');
 }
 
-/** What a worn item adds: "+2 attack", "+1 defense", "+1 attack, +1 defense" (or "" for nothing, or for what cannot be worn). */
+/** A passive effect of gear in words, by rule (data/gearAffixes.js GEAR_RULES). */
+const RULE_TEXT = Object.freeze({
+  energy: (n) => `+${n} energy each turn`,
+  firstEnergy: (n) => `+${n} energy on the first turn`,
+  draw: (n) => `+${n} ${n === 1 ? 'card' : 'cards'} each turn`,
+  blockPlus: (n) => `+${n} block from block cards`,
+  startFocus: (n) => `start each fight with Focus ${n}`,
+  startWard: (n) => `start each fight with Ward ${n}`,
+  thorns: (n) => `an enemy that strikes you takes ${n}`,
+  bleedPlus: (n) => `+${n} to Bleed you apply`,
+  exposePlus: (n) => `+${n} damage to Exposed enemies`,
+});
+
+/** Passive effects `{ rule: n }` as a list of phrases, in GEAR_RULES order. */
+export const describeRules = (rules) => GEAR_RULES.filter((k) => rules?.[k] > 0).map((k) => RULE_TEXT[k](rules[k]));
+
+/** What a worn item adds: "+2 attack", "+1 defense", "+3 attack, start each fight with Ward 2" (or "" for nothing, or for what cannot be worn). */
 export function bonusText(id) {
-  const d = ITEMS[id];
-  if (!SLOTS.includes(d.kind)) return '';
-  return [d.attack ? `+${d.attack} attack` : '', d.defense ? `+${d.defense} defense` : ''].filter(Boolean).join(', ');
+  const d = itemDef(id);
+  if (!d || !SLOTS.includes(d.kind)) return '';
+  return [d.attack ? `+${d.attack} attack` : '', d.defense ? `+${d.defense} defense` : '', ...describeRules(d.rules)].filter(Boolean).join(', ');
 }
 
 /** What an item does, for the panel: "+12 health", "+2 attack", or "material". */
 export function effectText(id) {
-  const d = ITEMS[id];
+  const d = itemDef(id);
   if (d.kind === 'consumable') return `+${d.heal} health`;
   if (d.kind === 'material') return 'material';
   if (d.kind === 'sample') return 'research sample';
@@ -39,6 +56,9 @@ export function effectText(id) {
 }
 
 export const SLOT_NAMES = Object.freeze({ weapon: 'Weapon', offhand: 'Off-hand', armor: 'Armor', charm: 'Charm' });
+
+/** What the gear worn changes in a fight, as one line: "In a fight: +1 energy on the first turn, +2 block from block cards" (or "" for nothing). */
+export const describePassives = (rules) => { const said = describeRules(rules); return said.length ? `In a fight: ${said.join(', ')}` : ''; };
 
 /** "Attack 4 · Defense 1" */
 export const describeStats = (s) => `Attack ${s.attack} · Defense ${s.defense}`;
@@ -120,7 +140,7 @@ export const unequipButton = (slot, id) => ({ text: 'Take off', label: `Take off
 export function describeSlot(slot, id) {
   if (!id) return `${SLOT_NAMES[slot]}: none`;
   const bonus = bonusText(id);
-  return `${SLOT_NAMES[slot]}: ${ITEMS[id].name}${bonus ? ` (${bonus})` : ''}`;
+  return `${SLOT_NAMES[slot]}: ${itemDef(id).name}${bonus ? ` (${bonus})` : ''}`;
 }
 
 export { SLOTS };
