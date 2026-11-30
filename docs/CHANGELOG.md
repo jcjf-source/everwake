@@ -5,6 +5,15 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Simulation bots use healing items
+- **Battle labs** (`sim:battles`, `sim:cards`): fighters now carry healing items (the expedition's starting kit of 2 rations and a potion; more for the later decks in the battle lab), and every bot can use them.
+  - Spam drinks its biggest heal at a third of its health.
+  - The reader and the styles weigh an item like any other play, priced at 90% of what it heals (it would heal as much after the fight, for no energy). So they drink when a blow can't be met otherwise, or when they would use nearly all of it, and never at a scratch.
+  - `fight` reports the items used and what they healed. The battle lab gains an `items` column, and both labs take `--no-items`.
+  - In the card lab, healing still counts as damage taken, so a card's worth is unchanged except where items turn a defeat into a win.
+- **Expedition sim:** the bot never ate its rations (8 of 160 in 80 greedy expeditions), and in a fight it only reached for potions and herbs. On the map it now eats food and rations before herbs, keeping potions for under 40% health; in a fight it uses its biggest heal. Its report gains a `healing items used` line.
+- **What changes:** in the battle lab (reader, 40 seeds), the built deck now beats the enraged, vengeful champion bear 98% of the time (23% without items), using about 4 items. The geared deck still can't beat it. The wolf+wolf+boar pack goes from 90% to 100%. Expedition defeats barely move (cautious 5% → 3%), as that bot already drank potions and ate herbs.
+
 ### Champions, and three more affixes
 Above the elites there are now **champions**: a handful in each world (five to ten in the three worlds counted), none in the Inner Wilds. A champion has 1.8 times its usual health and **two** affixes, and the technique offered for beating one is **epic or better**.
 - **Seeing one:** two gold rings and a crown on the map; tapping it gives "Champion Bear (Enraged, Warded)" and what each affix does. In a fight it is "Champion Bear", on a brighter plate with both affixes as tags.

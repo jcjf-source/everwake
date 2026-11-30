@@ -23,11 +23,21 @@
  *    A card all three rate is strong; one only the defender rates is a
  *    defensive card, not a strong one.
  *
+ * **Healing items** (a fighter's `pack`, `{ item: n }`): every bot can use
+ * them (1 energy each). Spam drinks the biggest heal it has at a third of
+ * its health or less. The reader and the styles weigh an item like any other
+ * play, but an item spent is priced at ITEM_PRICE of what it heals (it
+ * would heal as much after the fight, for no energy), so they use one when
+ * the health matters now: to live through what is coming, or when they are
+ * hurt enough to use nearly all of it. `fight` reports what was used and
+ * what it healed, so a lab can count it.
+ *
  * Node only. Repeatable: battles are seeded and the bots have no
  * randomness of their own.
  */
 import { createBattle, restoreBattle, BATTLE_ENERGY, BATTLE_HAND } from '../../src/systems/battle.js';
 import { battleCardDef } from '../../src/data/battleCards.js';
+import { itemDef } from '../../src/data/items.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
 import { rankedHealth } from '../../src/data/elites.js';
 import { TIERS } from '../../src/data/expeditionTuning.js';
@@ -35,6 +45,22 @@ import { TIERS } from '../../src/data/expeditionTuning.js';
 const MAX_ACTIONS = 400;
 /** What a point of your own health is worth to the reader, in points of enemy health. */
 const HEALTH_WEIGHT = 2;
+/** What an item spent costs the reader, as a share of the health it heals (in its own health's worth). */
+export const ITEM_PRICE = 0.9;
+/** The bots heal at all only when this share of the item's heal is missing (so none is drunk at a scratch). */
+const WORTH_USING = 0.5;
+/** Spam drinks at this share of its health or less. */
+const SPAM_DRINKS = 1 / 3;
+
+/** What item `id` heals. */
+const healOf = (id) => itemDef(id)?.heal ?? 0;
+/** Is using item `id` worth looking at now? */
+const worthUsing = (b, id) => {
+  const p = b.player();
+  return p.maxHealth - p.health >= WORTH_USING * healOf(id);
+};
+/** What the items used between two positions heal, in all (what they cost). */
+const spent = (before, after) => Object.entries(after).reduce((n, [id, k]) => n + (k - (before[id] ?? 0)) * healOf(id), 0);
 
 /**
  * How each style weighs a position: `health`, a point of its own health in
@@ -58,7 +84,10 @@ export function start(player, tier, foes, seed) {
   const t = TIERS.find((x) => x.id === tier);
   return createBattle({
     seedNumber: seed, origin: { q: seed % 97, r: (seed * 7) % 89 },
-    player: { health: player.health, maxHealth: player.health, attack: player.attack, defense: player.defense, cards: { ...player.cards }, honed: [...(player.honed ?? [])] },
+    player: {
+      health: player.health, maxHealth: player.health, attack: player.attack, defense: player.defense,
+      cards: { ...player.cards }, honed: [...(player.honed ?? [])], pack: { ...(player.pack ?? {}) },
+    },
     enemies: foes.map((foe, i) => {
       const [name, ...affixes] = foe.split('!');
       const [type, hurt] = name.split(':');
@@ -70,9 +99,14 @@ export function start(player, tier, foes, seed) {
 
 const living = (b) => b.enemies().filter((e) => e.health > 0);
 
-/** Every attack first, then leftover block, then End turn. */
+/** Every attack first, then leftover block, then End turn; but the biggest heal it has when low. */
 function spam(b) {
   const opts = b.options();
+  const p = b.player();
+  if (p.health <= SPAM_DRINKS * p.maxHealth) {
+    const drink = opts.filter((a) => a.type === 'use').sort((x, y) => healOf(y.item) - healOf(x.item))[0];
+    if (drink) return drink;
+  }
   const foes = living(b);
   const healthOf = (id) => foes.find((e) => e.id === id)?.health ?? 0;
   const attacks = opts.filter((a) => a.type === 'card' && b.cardAt(a.index).attack)
@@ -112,18 +146,19 @@ function held(x, ctx, style) {
 
 /** The best line for this turn: every order of play, the enemies' answer, and the trade it makes (`extra`: more to count, a style's; `health`: what a point of its own health is worth). */
 function reader(b, extra = null, health = HEALTH_WEIGHT) {
-  const before = { foes: foeHealth(b), health: b.player().health };
+  const before = { foes: foeHealth(b), health: b.player().health, used: b.used() };
   let best = { score: -Infinity, first: { type: 'endTurn' } };
   const seen = new Set();
   const value = (x) => {
     const o = x.outcome();
     return (before.foes - foeHealth(x)) + foeBleed(x) + (o === 'won' ? 40 : 0) - (o === 'defeated' ? 1000 : 0)
       - health * (before.health - x.player().health) + 6 * (b.enemies().filter((e) => e.health > 0).length - living(x).length)
+      - health * ITEM_PRICE * spent(before.used, x.used())
       + (extra ? extra(x) : 0);
   };
   const walk = (x, first, depth) => {
     for (const a of x.options()) {
-      if (a.type === 'flee' || a.type === 'use') continue;
+      if (a.type === 'flee' || (a.type === 'use' && !worthUsing(x, a.item))) continue;
       const y = clone(x);
       const r = y.act(a);
       if (!r.ok) continue;
@@ -135,7 +170,7 @@ function reader(b, extra = null, health = HEALTH_WEIGHT) {
       }
       // The same hand, energy and enemies reached another way is the same position.
       const p = y.player();
-      const key = JSON.stringify([y.hand().slice().sort(), p.energy, p.block, p.dodge, p.health, p.ward, p.might, p.focus, p.next,
+      const key = JSON.stringify([y.hand().slice().sort(), p.energy, p.block, p.dodge, p.health, p.ward, p.might, p.focus, p.next, y.used(),
         y.enemies().map((e) => [e.health, e.block, e.bleed, e.exposed, e.staggered, e.burn, e.lulled])]);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -161,13 +196,18 @@ const styled = (style) => (b, ctx) => reader(b, (x) => held(x, ctx, style), styl
 
 export const BOTS = { spam, reader: (b) => reader(b), ...Object.fromEntries(Object.entries(STYLES).map(([name, style]) => [name, styled(style)])) };
 
-/** One fight, played by bot `bot`: `{ outcome, lost, turns, noise }` (`lost`: health lost; `noise`: what its loud cards added). */
+/**
+ * One fight, played by bot `bot`: `{ outcome, lost, turns, noise, used, healed }` (`lost`: health lost, net of
+ * healing; `noise`: what its loud cards added; `used`: items used, `{ item: n }`; `healed`: what they healed).
+ */
 export function fight(bot, player, tier, foes, seed) {
   const b = start(player, tier, foes, seed);
   const ctx = deckShape(player.cards);
+  let healed = 0;
   for (let i = 0; i < MAX_ACTIONS && !b.outcome(); i++) {
     const r = b.act(BOTS[bot](b, ctx));
     if (!r.ok) throw new Error(`${bot} chose a refused action: ${r.reason}`);
+    for (const e of r.events) if (e.type === 'battleUsed') healed += e.healed;
   }
-  return { outcome: b.outcome() ?? 'stuck', lost: player.health - b.player().health, turns: b.turn(), noise: b.noise() };
+  return { outcome: b.outcome() ?? 'stuck', lost: player.health - b.player().health, turns: b.turn(), noise: b.noise(), used: b.used(), healed };
 }
