@@ -5,6 +5,17 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### The sanctuary by the south-west wall
+The sanctuary no longer stands in the middle of the map. It stands by the **south-west wall, straight across from the pass**, so the whole land lies between where you start and where you are going, and there is no short way to the guardian.
+- **Where:** the middle of the south-west edge, 12 rings in from it (past the rim, with open ground on every side), on the nearest grassland of the main land. The pass is now about **157 hexes** away (it was about 85).
+- **The tiers moved with it,** because they are measured from the sanctuary. The Mid Wilds begin **35** hexes out (was 25) and the Deep Frontier **80** (was 55). That keeps each about the share of the map it had: in the default world 26 sites are in the Inner Wilds, 61 in the Mid Wilds and 116 in the Deep Frontier. A tier is now a band across the land, not a ring round its middle.
+- **More waystones:** 1 in the Inner Wilds, **4** in the Mid Wilds (was 3) and **6** in the Deep Frontier (was 4), plus the one by the pass. The road is twice as long, and waystones are how its far end is come to fresh.
+- **Bears and wisps** roam from 35 and 28 hexes out (were 25 and 20), as the Mid Wilds do.
+- A map too small for a pass keeps its sanctuary in the middle.
+- Saves from before this change are refused (save format 29): the world's layout has changed.
+- **Measured, not played** (expedition sim, 6 seeds × 5 expeditions): the cautious bot reaches the Mid Wilds on 23% of its expeditions and the greedy one on 47%; neither reaches the Deep Frontier in five. The rusher reaches the Deep Frontier on 30% and dies on 80%. The furthest any expedition typically gets is 27 to 69 hexes, so **the pass, at 157, is many expeditions away**: nobody in the sim came near it. Whether that is the right length for the journey has not been judged by hand.
+- Not changed: the Wake's rates. The first walk the whole way across would cost about 70 Wake on new ground and half that on ground already walked.
+
 ### Actions where they belong: a place card, and healing by the health bar
 Everything you could do used to sit in one row of equal buttons at the bottom of the screen. It is now in three places, by what it is.
 - **The place card.** Beside a site, a card at the bottom centre says what it is and where ("Ruins · to the west"), its name, who holds it and how that fight reads in its colour ("Held by a Skeleton (beyond you)" in red), or what is left of it, then its hint, with **one main button**: Fight skeleton, Search ruins, Climb stair.

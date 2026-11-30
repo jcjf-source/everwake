@@ -148,14 +148,17 @@ test('beasts live in their habitat, and guards stand beside the sites they hold'
   assert.deepEqual([...kinds].sort(), ['camp', 'cave', 'chest', 'ruins', 'shrine'], 'every kind of site is held somewhere');
 });
 
-test('placement does not depend on map size away from the edge (chunk-ready)', () => {
-  // Tier-placed sites (waystones, gated sites) are chosen per ring, so the
-  // smaller map must hold the whole Inner Wilds and its rim must stay clear of it.
+test('placement follows the sanctuary, which follows the map\'s size: the same seed and size give the same enemies', () => {
+  // The sanctuary stands by the south-west wall (world/world.js), so it moves with the map's radius, and with
+  // it everything measured from it: the clearing round it, the tiers, where bears may roam. Placement is
+  // therefore fixed by (seed, radius), no longer by the seed alone.
   const big = createWorld('everwake', WORLD.radius);
   const small = worldOf('everwake');
-  assert.ok(hexEquals(big.sanctuary, small.sanctuary));
-  const inner = (list) => list.filter((e) => hexDistance(e, hex(0, 0)) <= 20).map((e) => `${e.type}@${hexKey(e)}`);
-  assert.deepEqual(inner(small.enemySpawns), inner(big.enemySpawns));
+  assert.ok(!hexEquals(big.sanctuary, small.sanctuary));
+  assert.deepEqual(createWorld('everwake', WORLD.radius).enemySpawns, big.enemySpawns);
+  for (const w of [big, small]) {
+    for (const e of w.enemySpawns) if (!e.site) assert.ok(hexDistance(e, w.sanctuary) >= CLEARANCE);
+  }
 });
 
 test('golden fingerprint (bump ENEMY_LAYOUT_VERSION if this changes on purpose)', () => {
@@ -165,7 +168,7 @@ test('golden fingerprint (bump ENEMY_LAYOUT_VERSION if this changes on purpose)'
   for (const e of w.enemySpawns) h = (Math.imul(h, 31) + e.q * 131 + e.r * 7 + e.type.length) | 0;
   assert.deepEqual({ n: w.enemySpawns.length, h }, { n: 35, h: GOLDEN_HASH });
 });
-const GOLDEN_HASH = -1820121181; // layout 4: guards at every kind of site (2: adders, crows, bears, wisps and warden husks; 3: none near the pass)
+const GOLDEN_HASH = 1006855963; // layout 5: the sanctuary by the south-west wall (4: guards at every kind of site; 2: adders, crows, bears, wisps and warden husks; 3: none near the pass)
 
 test('a new game puts every enemy at home, unaware, at full health', () => {
   const w = worldOf('everwake');

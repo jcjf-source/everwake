@@ -814,6 +814,12 @@ The pass out of the land and the Stair-warden that holds it: the first piece of 
 - **Tools:** `tools/sim/battles.mjs` plays the warden against four decks (`stairWarden:bandN` for a later Wake band); `tools/sim/policy.mjs` keeps the expedition bots off the pass.
 - Tests: `tests/guardian.test.js` (15).
 
+### The sanctuary by the wall (2026-11-30)
+- `world/world.js`: `sanctuaryAnchor(radius)` is the middle of the south-west edge, `SANCTUARY_INSET` (rimMax + 6 = 12) rings in: the point across the map from `passHexOf(radius)`. `placeSanctuary(…, anchor)` picks the nearest safe grassland of the largest walkable region to it, within `SANCTUARY_REACH` (14) and outside the rim's band, else the nearest hex of that region. A map below `PASS_MIN_RADIUS` is anchored on (0, 0) as before. `GENERATOR_VERSION` 4.
+- The sanctuary's position now depends on the map's radius, so placement is fixed by (seed, radius), not by the seed alone: the old property that a smaller map's middle matched a larger one's is gone, and its test was replaced.
+- `data/expeditionTuning.js`: `TIERS` from 0 / 35 / 80; `HOLD.perTier` 1 / 4 / 6. `data/enemies.js`: bear `from` 35, wisp 28. `POI_LAYOUT_VERSION` 6, `ENEMY_LAYOUT_VERSION` 5, save format 29.
+- Nothing else was changed: everything that is measured from the sanctuary (clearings, tiers, waystone rings, gated sites, elites, leads) follows it.
+
 ### Where actions are shown (2026-11-30)
 `ui/contextActions.js` still gives one flat list of what can be done here, and `hud.showActions(buttons)` (`ui/hud.js`) still takes it whole; what changed is where each button is drawn. `data-index` is a button's place in that list wherever it is drawn, and all four containers send presses to the same `onAction(index)`.
 - **Place card** (`#place-card`): the first button with a `card` (`ui/poiText.js placeCard(o)`, added by `buttonFor` for `interact`): `{ kicker, title, lines: [{ kind: 'guard' | 'state' | 'hint', text }], threat }`. The card's `data-threat` colours the guard line and its edge; `data-poi` gives the edge the site's colour otherwise.

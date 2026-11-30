@@ -111,7 +111,7 @@ const defs = [
   },
   {
     id: 'bear', name: 'Bear',
-    health: 52, attack: 11, defense: 1, from: 25,
+    health: 52, attack: 11, defense: 1, from: 35,
     pattern: [{ kind: 'roar', rage: 3 }, attack(), attack()],
     detectRange: 3, leashRange: 6, territory: 6, moveEvery: 1, attackRange: 1,
     behaviour: 'Roars, and hits harder for the rest of the fight each time. End it quickly.',
@@ -120,7 +120,7 @@ const defs = [
   },
   {
     id: 'wisp', name: 'Wisp',
-    health: 40, attack: 16, defense: 0, from: 20,
+    health: 40, attack: 16, defense: 0, from: 28,
     pattern: [{ kind: 'wait', name: 'channel' }, { kind: 'wait', name: 'channel' }, attack({ name: 'blast' })],
     detectRange: 4, leashRange: 6, moveEvery: 2, attackRange: 1,
     behaviour: 'Draws in light for two turns, then looses all of it. Put it out before it does.',
