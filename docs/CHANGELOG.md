@@ -5,6 +5,12 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Slower going on hard ground
+A walk now slows on ground that costs more to cross, so a forest feels like a forest. Open ground is as before, a step every 220 ms; ground of move cost 2 (sand, forest, hills, rocky ground) takes 280 ms a step, cost 3 (shallow water, dense forest, deep water by raft) 340 ms and cost 4 (mountains with the Picks) 400 ms. The wanderer's glide slows to match, on a walk and on a step by hand.
+- Pacing only: a step is still one turn, and the Wake, routes and saves are unchanged. Ground you have walked before is no quicker to cross (it is cheaper in Wake, not in time).
+- Reduced motion: steps still snap, at the same slower pace.
+- **Not played:** the numbers are a first guess. A long walk through forest takes about a quarter longer than before.
+
 ### A walk that flows
 Walking a route stopped and started on every hex, and the camera stood still and then swept across. Both are smoother now; the pace (a step every 220 ms) and the rules are unchanged.
 - **The wanderer keeps moving.** On a walk you ease in on the first hex, cross the ones between at a steady pace and ease out on the last. Before, every hex was its own start and stop, with a short wait between.

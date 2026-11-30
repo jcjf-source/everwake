@@ -6,9 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   easeInOut, easeIn, easeOut, glideEase, glideKind, chain, followShare, progress, lerpPoint, tokenPoint,
-  HOP, STEP_GLIDE_MS, WALK_GLIDE_MS,
+  HOP, glideMs,
 } from '../src/render/motion.js';
-import { STEP_DELAY_MS } from '../src/systems/travel.js';
+import { STEP_DELAY_MS, stepDelay } from '../src/systems/travel.js';
 
 test('easing starts and ends still, is symmetric, and clamps', () => {
   assert.equal(easeInOut(0), 0);
@@ -41,7 +41,7 @@ test('the token glides from hex to hex and hops at mid-step', () => {
 });
 
 test('a step by hand ends its glide before the next could come', () => {
-  assert.ok(STEP_GLIDE_MS < STEP_DELAY_MS);
+  for (const cost of [1, 2, 3, 4]) assert.ok(glideMs(stepDelay(cost), false) < stepDelay(cost));
 });
 
 test('a walk eases in on its first hex, keeps a steady pace, and eases out on its last', () => {
@@ -68,7 +68,7 @@ test('a step taken mid-glide carries on from where the token was', () => {
   assert.equal(chain(1, 0.1), 1);
   assert.equal(chain(0.5), 0.5, 'from rest: unchanged');
   // The glide outlasts the pause between steps, so the next step finds the token moving.
-  assert.ok(WALK_GLIDE_MS > STEP_DELAY_MS);
+  for (const cost of [1, 2, 3, 4]) assert.ok(glideMs(stepDelay(cost), true) > stepDelay(cost));
   const a = { x: 0, y: 0 };
   const b = { x: 100, y: 0 };
   assert.equal(tokenPoint(a, b, 0, 40, chain(0, 0.1)).x, -10);
@@ -80,4 +80,13 @@ test('the following camera closes on its target without overshooting', () => {
   assert.ok(followShare(1e6) <= 1);
   // Two short frames close as much as one long one.
   assert.ok(Math.abs(1 - (1 - followShare(10)) ** 2 - followShare(20)) < 1e-12);
+});
+
+test('costly ground is slower to cross', () => {
+  assert.equal(stepDelay(1), STEP_DELAY_MS);
+  assert.equal(stepDelay(), STEP_DELAY_MS);
+  assert.ok(stepDelay(2) > stepDelay(1) && stepDelay(3) > stepDelay(2) && stepDelay(4) > stepDelay(3));
+  assert.equal(stepDelay(9), stepDelay(4), 'no slower than the slowest ground');
+  assert.equal(stepDelay(Infinity), STEP_DELAY_MS);
+  assert.equal(stepDelay(undefined), STEP_DELAY_MS);
 });

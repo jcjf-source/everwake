@@ -112,6 +112,23 @@ test('travel: one hex per step, a pause between steps, arrives and leaves no tim
   assert.equal(clock.pending(), 0, 'idle: nothing scheduled');
 });
 
+test('travel: the pause after a step can depend on the hex just entered', () => {
+  const waits = [];
+  const queue = [];
+  const path = [hex(1, 0), hex(2, 0), hex(3, 0)];
+  const travel = createTravel({
+    step: () => ({ ok: true }),
+    onEvent: () => {},
+    delay: (at) => 100 * at.q,
+    schedule: (fn, ms) => { waits.push(ms); queue.push(fn); return fn; },
+    cancel: () => {},
+  });
+  travel.start(path);
+  while (queue.length) queue.shift()();
+  assert.deepEqual(waits, [100, 200], 'after the first and second hexes; nothing after arriving');
+  assert.equal(travel.active, false);
+});
+
 test('travel: stop interrupts between steps; restart retargets', () => {
   const { game, world, marks, player, clock, events, travel } = setup();
   travel.start(planRoute(world, marks.S, marks.G).path);
