@@ -169,6 +169,35 @@ test('hurt below half, the warden changes: a bigger ward, a heavier hammer and a
   assert.ok(!again.events.some((e) => e.type === 'battleEnemyPhase'));
 });
 
+test('raising its ward stops its bleeding; hurt, every ward also adds to its attack', () => {
+  assert.ok(W.pattern[0].staunch && W.phases[0].pattern[0].staunch, 'both wards stop bleeding');
+  assert.ok(!W.pattern[0].rage && W.phases[0].pattern[0].rage > 0, 'only the hurt ward grows its attack');
+  // Bleeding as it raises the ward: the bleed ticks once, then the ward stops the rest.
+  let b = patched(fight(), (e) => { e.bleed = 6; });
+  assert.match(battleText.describeIntent(b, foe(b)), /bleeding stops/);
+  let r = end(b);
+  assert.ok(r.events.some((e) => e.type === 'battleBleed' && e.damage === 6));
+  const shut = r.events.find((e) => e.type === 'battleEnemyDefend');
+  assert.equal(shut.staunched, 5);
+  assert.equal(foe(b).bleed, 0);
+  assert.match(describeEvent(shut), /wounds close \(5 Bleed gone\)/);
+  // Hurt: each ward raised, 2 more attack for the rest of the fight.
+  b = patched(fight(), (e) => { e.health = HALF - 1; });
+  assert.equal(foe(b).intent.block, WARD, 'what it showed before turning is carried out');
+  end(b); end(b); end(b);
+  assert.equal(foe(b).intent.block, WARD2);
+  const rage = W.phases[0].pattern[0].rage;
+  assert.match(battleText.briefIntent(b, foe(b)), new RegExp(`\\+${rage} attack`));
+  const before = foe(b).rage;
+  r = end(b);
+  assert.ok(r.events.some((e) => e.type === 'battleEnemyDefend' && e.rage === rage && e.total === before + rage));
+  assert.equal(foe(b).rage, before + rage);
+  assert.equal(b.previewIntent(1).total, W.attack + rage + W.phases[0].pattern[1].more - 1, 'the hammer carries it');
+  // Broken steps are caught.
+  assert.ok(validateEnemyType({ ...W, pattern: [{ kind: 'guard', block: 5, staunch: 0 }, ...W.pattern.slice(1)] }, SIGHT_RADIUS).length);
+  assert.ok(validateEnemyType({ ...W, pattern: [{ kind: 'ward', block: 5, staunch: 2 }, ...W.pattern.slice(1)] }, SIGHT_RADIUS).length);
+});
+
 test('a guardian can’t be put to sleep', () => {
   const b = fight({ player: { cards: { firstVerse: 5 } } });
   const play = b.options().find((a) => a.type === 'card');

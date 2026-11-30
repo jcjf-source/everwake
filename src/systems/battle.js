@@ -624,9 +624,14 @@ function buildBattle(state) {
       case 'wait': return [{ type: 'battleEnemyWait', ...head }];
       // A counter was in force during your turn; at the enemies' turn the stance simply ends.
       case 'counter': return [{ type: 'battleEnemyWait', ...head }];
-      case 'guard':
+      case 'guard': {
         e.block = cap(e.block + it.block);
-        return [{ type: 'battleEnemyDefend', ...head, block: it.block }];
+        // `staunch`: guarding, it closes that much of its bleeding; `rage`: and its attack grows, for the rest of the fight.
+        const staunched = Math.min(e.bleed, it.staunch ?? 0);
+        e.bleed -= staunched;
+        if (it.rage) e.rage = cap(e.rage + it.rage);
+        return [{ type: 'battleEnemyDefend', ...head, block: it.block, ...(staunched ? { staunched } : {}), ...(it.rage ? { rage: it.rage, total: e.rage } : {}) }];
+      }
       case 'ward':
         for (const x of living()) x.block = cap(x.block + it.block);
         return [{ type: 'battleEnemyWard', ...head, block: it.block }];
