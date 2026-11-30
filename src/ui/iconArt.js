@@ -136,6 +136,16 @@ export const ICONS = Object.freeze({
   crowFeather: () => at(50, 52, -35, 1, `<path d="M0 -40C14 -20 14 20 0 40C-14 20 -14 -20 0 -40Z" fill="#2a2e36"/><path d="M0 -40C14 -20 14 20 0 40Z" fill="#1a1d24"/>` + line([[0, -38], [0, 46]], '#6a7080', 1.6) + [-24, -12, 0, 12, 24].map((yy) => line([[0, yy], [-9, yy - 6]], '#3c424e', 1)).join('')),
   whettedShard: () => at(50, 50, -30, 1, poly([[-6, 36], [-10, -10], [0, -40], [4, -6]], STEEL[0]) + poly([[-6, 36], [4, -6], [0, -40], [10, -4], [6, 36]], STEEL[1]) + line([[0, -40], [-6, 36]], '#fff', 0.8)) + spark(66, 22, 5),
   wardensSeal: () => disc(50, 56, ['#8fb0a0', '#5f8272', '#3f5a4e'], runes(0, 0, 11, '#e8fff4', 0.9), 1.1),
+  // The Pack button (left edge): a leather rucksack, its flap buckled down, a pocket on the front.
+  pack: () => `<ellipse cx="50" cy="92" rx="30" ry="4" fill="#000" opacity="0.3"/>`
+    + `<path d="M39 22C39 9 61 9 61 22" fill="none" stroke="#5a3a22" stroke-width="5" stroke-linecap="round"/>`
+    + `<path d="M22 40C22 26 34 20 50 20S78 26 78 40V82C78 88 74 90 68 90H32C26 90 22 88 22 82Z" fill="#8a6038"/>`
+    + `<path d="M50 20C66 20 78 26 78 40V82C78 88 74 90 68 90H50Z" fill="#6e4a2a"/>`
+    + `<rect x="31" y="63" width="38" height="21" rx="4" fill="#7a5432"/><path d="M31 70H69" stroke="#4e321c" stroke-width="1.8"/>`
+    + `<path d="M22 42C22 30 34 24 50 24S78 30 78 42V52C70 56 60 58 50 58S30 56 22 52Z" fill="#b07e4e"/>`
+    + `<path d="M50 24C66 24 78 30 78 42V52C70 56 60 58 50 58Z" fill="#93683f"/>`
+    + `<path d="M26 49C34 53 42 54.5 50 54.5S66 53 74 49" fill="none" stroke="#ecd6a2" stroke-width="1.1" stroke-dasharray="2.5 2.5" opacity="0.7"/>`
+    + `<rect x="46" y="50" width="8" height="20" rx="1.5" fill="#4e321c"/><rect x="44" y="57" width="12" height="9" rx="1.6" fill="none" stroke="#e0c27a" stroke-width="2.2"/>`,
   // The way on: an arch of old stone, light beyond it, a step up.
   room: () => poly([[20, 90], [20, 40], [30, 40], [30, 90]], '#8d897f') + poly([[70, 90], [70, 40], [80, 40], [80, 90]], '#77736b')
     + `<path d="M20 42A30 30 0 0 1 80 42L70 42A20 20 0 0 0 30 42Z" fill="#a8a49a"/>` + `<path d="M30 90L30 42A20 20 0 0 1 70 42L70 90Z" fill="#fff4cc" opacity="0.5"/>`

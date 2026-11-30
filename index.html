@@ -80,12 +80,16 @@
                   title="Wait: let one turn pass where you stand">Wait</button>
         </span>
       </div>
-      <div class="hud-inventory">
-        <p id="inventory-status" class="hud-status hud-status--inventory" aria-label="Carried items"></p>
-        <button type="button" id="pack-button" class="hud-button hud-button--small" aria-haspopup="dialog"
-                title="Pack: what you carry and wear; use and equip items">Pack</button>
-      </div>
+      <p id="inventory-status" class="hud-status hud-status--inventory"></p>
     </section>
+
+    <nav class="hud-pack" aria-label="Pack">
+      <button type="button" id="pack-button" class="hud-button hud-button--pack" aria-haspopup="dialog"
+              title="Pack: what you carry and wear; use and equip items">
+        <span id="pack-art" class="hud-button__icon" aria-hidden="true"></span>
+        <span class="hud-button--pack__label">Pack</span>
+      </button>
+    </nav>
 
     <div class="hud-bottom">
       <section id="place-card" class="place-card" aria-labelledby="place-title" hidden>

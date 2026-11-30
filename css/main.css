@@ -394,16 +394,13 @@ html, body {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
-.hud-clock,
-.hud-inventory {
+.hud-clock {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
 }
-.hud-inventory .hud-status { min-width: 0; }
-.hud-clock .hud-button,
-.hud-inventory .hud-button { flex: none; min-width: 4.6rem; }
+.hud-clock .hud-button { flex: none; min-width: 4.6rem; }
 .hud-status {
   margin: 0;
   padding: 0 0.15rem;
@@ -587,19 +584,47 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   .hud-button--menu { width: var(--tap); padding: 0; justify-content: center; }
 }
 
-/* Carried resources: a coloured dot per resource. */
-.hud-status--inventory { color: var(--parchment); line-height: 1.55; }
-.inv-item { white-space: nowrap; }
-.inv-item::before {
-  content: "";
-  display: inline-block;
-  width: 0.55rem;
-  height: 0.55rem;
-  margin-right: 0.3rem;
-  border-radius: 50%;
-  background: var(--res, var(--fog));
-}
+/* Carried resources: each a small drawing and its count (ui/hud.js showInventory). */
+.hud-status--inventory { display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; color: var(--parchment); font-size: 1rem; font-weight: 600; }
+.inv-item { display: inline-flex; align-items: center; gap: 0.2rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.inv-item__icon { width: 2.1rem; height: 2.1rem; flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
 .inv-item--empty { color: var(--fog); }
+.inv-item--empty .inv-item__icon { opacity: 0.55; filter: grayscale(0.6); }
+
+/* The Pack: a drawn rucksack on the left edge, vertically centred (the view buttons' mirror on the right). */
+.hud-pack {
+  position: absolute;
+  left: max(0.75rem, env(safe-area-inset-left));
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.hud-button--pack {
+  width: 4.6rem;
+  height: 5.2rem;
+  padding: 0.25rem 0 0.3rem;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  align-items: center;
+  border-radius: 12px;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.hud-button--pack .hud-button__icon { width: 3.4rem; height: 3.4rem; }
+.hud-button--pack .hud-button__icon svg { width: 100%; height: 100%; display: block; }
+.hud-button--pack:hover .hud-button__icon { transform: translateY(-1px) scale(1.04); }
+.hud-button--pack .hud-button__icon { transition: transform 160ms ease-out; }
+/* A phone on its side: under the status panel there is no room, so the Pack goes to the bottom left,
+   beside the bottom stack (which keeps clear of both edges). */
+@media (max-height: 500px) {
+  .hud-pack { top: auto; bottom: max(0.6rem, env(safe-area-inset-bottom)); transform: none; }
+  .hud-button--pack { width: 4rem; height: 4.4rem; font-size: 0.85rem; }
+  .hud-button--pack .hud-button__icon { width: 2.8rem; height: 2.8rem; }
+  .inv-item__icon { width: 1.7rem; height: 1.7rem; }
+}
 [data-resource="wood"] { --res: rgb(168, 120, 76); }
 [data-resource="stone"] { --res: rgb(178, 180, 172); }
 [data-resource="herbs"] { --res: rgb(150, 196, 110); }
