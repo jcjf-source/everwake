@@ -5,6 +5,14 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### The water, deeper
+- **Colour from depth:** each point of the water knows how deep it is (shoaling smoothly to known land) and takes its colour from light absorbed with depth, red first: green-blue in the shallows, dark blue in the deep. Kept dim, so the glints have room under the tone mapping.
+- **Waves that stay on the ground:** four wave trains cross at no simple ratio, their phases warped by noise so no pattern repeats, with fine ripples on top. They are built in the world and turned to the view, so they no longer swing round with the screen when the map is turned. Near a shore a train runs in towards it, and the water calms right at the edge.
+- **Crisper glints:** open water is polished (rough only where there is foam), and the sun's glare is held under a soft ceiling instead of being cut off flat, so a glint keeps its shape. The sparkles twinkle only along the sun's path on the water.
+- **Warm light through the crests** when the map is turned to look towards the low western sun.
+- **Foam** washes in and out along known shores only (a shore hidden in fog is never given away), broken up, and is matte; in a storm the waves run faster and higher and their crests break into thin whitecaps.
+- With reduced motion the water is still, with nothing half-drawn.
+
 ### Nicer water
 - **One body of water:** all the water in view is one surface, not a floor of hex tiles. Every point of it takes its depth colour and its distance from the shore from where it is in the world, so the depth, the pale shallows, the foam and the shimmer all run on across hex edges with nothing to show where one hex meets the next. (The hexes stay underneath, a hair lower, for the water's sides where it meets fog or the map's edge.)
 - **The low sun glitters on it:** two wave trains cross under fine ripples, with a clearer reflection and a few sparkles that come and go. Fewer in a storm.

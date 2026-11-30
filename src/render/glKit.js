@@ -18,8 +18,18 @@ let materialId = 0;
  * Adds to a standard material's shaders. Every material here takes the
  * per-instance `aVeil`: how far the finished colour is mixed towards the
  * background (remembered ground, and unknown ground fading out).
+ *
+ * Where each addition goes (three.js r150's chunks): `vBegin` after
+ * begin_vertex, `vColor` after color_vertex; `fColor` after color_fragment
+ * (set `diffuseColor`), `fRoughness` after roughnessmap_fragment (set
+ * `roughnessFactor`), `fNormal` after normal_fragment_maps (set `normal`, in
+ * view space), `fEmissive` after emissivemap_fragment (add to
+ * `totalEmissiveRadiance`), `fLight` after lights_fragment_end (add to
+ * `reflectedLight`, so it is lit and tone-mapped like the rest). Anything a
+ * later addition needs from an earlier one is declared at `main`'s scope in
+ * the earlier one. tests/glKit.test.js checks every hook lands.
  */
-export function extend(mat, uniforms, { vDecl = '', vBegin = '', vColor = '', vProject = null, fDecl = '', fColor = '', fNormal = '', fEmissive = '', glint = null }) {
+export function extend(mat, uniforms, { vDecl = '', vBegin = '', vColor = '', vProject = null, fDecl = '', fColor = '', fRoughness = '', fNormal = '', fEmissive = '', fLight = '', glint = null }) {
   const key = `everwake-${materialId++}`;
   mat.customProgramCacheKey = () => key;
   mat.onBeforeCompile = (s) => {
@@ -33,13 +43,16 @@ export function extend(mat, uniforms, { vDecl = '', vBegin = '', vColor = '', vP
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nuniform vec3 uBg; varying float vVeil;\n${fDecl}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${fColor}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${fRoughness}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fNormal}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${fEmissive}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${fLight}`)
       .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uBg, vVeil);\n#include <tonemapping_fragment>');
-    // `glint`: how much of the sun's mirror glare is kept, and its ceiling (the map can be turned to face the sun).
+    // `glint`: how much of the sun's mirror glare is kept, and the ceiling it nears (the map can be turned to face the sun).
+    // A soft ceiling (x / (1 + x / cap)), not a hard one: a glint keeps its shape and still stays under ACES's clip.
     if (glint) {
       const sum = 'vec3 totalSpecular = reflectedLight.directSpecular + reflectedLight.indirectSpecular;';
-      s.fragmentShader = s.fragmentShader.replace(sum, `${sum}\ntotalSpecular = min(totalSpecular * ${glint[0].toFixed(3)}, vec3(${glint[1].toFixed(3)}));`);
+      s.fragmentShader = s.fragmentShader.replace(sum, `${sum}\ntotalSpecular *= ${glint[0].toFixed(3)};\ntotalSpecular /= 1.0 + totalSpecular / ${glint[1].toFixed(3)};`);
     }
   };
   return mat;
