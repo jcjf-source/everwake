@@ -149,7 +149,7 @@ export function mapFigures(frame) {
     if (m) {
       const a = hexWorld(m.from);
       const b = hexWorld(m.to);
-      const k = easeInOut(m.t);
+      const k = m.k ?? easeInOut(m.t);
       x = a.x + (b.x - a.x) * k;
       z = a.z + (b.z - a.z) * k;
       y = groundY(m.from) + (groundY(m.to) - groundY(m.from)) * k + Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * HOP;
