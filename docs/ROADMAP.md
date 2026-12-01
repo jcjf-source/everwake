@@ -106,6 +106,17 @@ Started from play (2026-11-30): with a full loop in place, the start should feel
 - [ ] The Stair-warden and a full set of gear: four Mid Wilds or Deep Frontier pieces with nothing learned beat it about one time in three
 - [ ] Play it: the guard premium, the tiers and the threat word's bounds all come from the battle lab's bots
 
+## Feel and variety
+Started from play (2026-12-01). No task files; the changelog entries are the record.
+- [x] Healing items with roles, and a pack that holds only so many (2026-12-01)
+- [x] Faster fights: the turn ends itself, a quicker rhythm, bigger hits (2026-12-01)
+- [x] A fall before the expedition ends (2026-12-01)
+- [x] Spells keep pace (base Focus 3), and the noise words marked on the cards (2026-12-01)
+- [x] The wanderer: cloak, lantern and a background with a small gift, chosen before setting out (2026-12-01)
+- [x] Later scenes: events that wait for a later expedition (2026-12-01)
+- [x] Highlights on return: the heaviest blow, the toughest foe, and new bests (2026-12-01)
+- [ ] Play it: the backgrounds' gifts and the later scenes' prizes come from reading, not from the labs
+
 ## The lands and the centre
 The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a central one, crossed in a fixed order, each with its own sanctuary and a guardian at its pass. Only the first guardian is built. Hold the rest until the combat above has been played and settled.
 - [x] The first guardian (2026-11-30): the pass at the middle of the north-east edge, its stair, the Stair-warden and its scene, the Warden's Seal. Beating it is the goal of the game as it stands; what lies beyond is not built.

@@ -2,22 +2,14 @@
 
 This document records implementation decisions. Decisions may evolve, but changes should be explained and recorded rather than silently rewritten.
 
+The sections follow the order things were built (Tasks 00–13, then G01–G15, the exploration rework W01–W13, and the work after it, by date). A later section can change what an earlier one says; where it does, the earlier one points to it. "Standing decisions" at the end is the short list of what still holds.
+
 
 ## Target and constraints
 - Static browser game suitable for GitHub Pages.
 - Prefer plain HTML/CSS/JavaScript and Canvas 2D; avoid mandatory frameworks and build tooling until justified. The one dependency is three.js, for the main map's terrain (see "WebGL terrain"): it is vendored as a single file (`src/vendor/three.module.min.js`, version 0.150.1, MIT, as minified by jsDelivr), so there is still no build step and nothing to install.
 - No backend required for prototype.
 - Desktop and mobile browsers are target environments.
-
-## Proposed architecture (adapt to repository reality)
-- `src/core/`: game state, actions, turn/time systems, seeded RNG.
-- `src/world/`: hex math, chunk/region generation, terrain, world state, pathfinding, visibility.
-- `src/entities/`: player, enemies, objects, resource nodes.
-- `src/systems/`: combat, inventory, interactions, progression, persistence.
-- `src/render/`: Canvas drawing, camera, input-to-world transforms.
-- `src/ui/`: panels, buttons, log, contextual actions.
-- `src/data/`: terrain, items, enemy definitions, upgrade definitions.
-Names are suggestions; keep structure simple and consistent with the actual project.
 
 ## Current project layout
 - `index.html` at the repository root is the entry point; `css/main.css` holds styles; `src/main.js` boots the app.
@@ -68,7 +60,7 @@ Names are suggestions; keep structure simple and consistent with the actual proj
   - It uses a binary heap ordered by (f, h, insertion order), so results are deterministic.
   - It returns `{ found, path (start…goal), cost }`, or a `reason`: `blocked` (goal impassable), `unreachable`, or `limit` (the `maxExpanded` cap; kept for an unbounded world later).
   - A failed search on the radius-40 map explores at most the start's region, which takes a few ms.
-- **Player** (`src/entities/player.js`): `{ position }` is expedition state. Elapsed time lives only in the world clock (Task 06). It is not saved yet.
+- **Player** (`src/entities/player.js`): `{ position }` is expedition state. Elapsed time lives only in the world clock (Task 06). Saved with the game (Task 13).
 - **Rules** (`src/systems/movement.js`):
   - `planRoute(world, from, to)` returns `here | outside | impassable | unreachable | ok`; the `ok` path excludes the start.
   - `checkStep(player, world, to)` is the one-hex step rule: on the map, adjacent, walkable. It changes nothing; the `move` action (Task 06) uses it and applies the step.
@@ -104,7 +96,7 @@ Names are suggestions; keep structure simple and consistent with the actual proj
   - Sight is a plain radius: no line of sight. Terrain `sightModifier`/`blocksSight`, time of day and the Cartographer upgrade are later modifiers to the radius or to the observed set; storage does not change.
 - **State model:** map memory is *player persistent state* (it survives death; see "State model"). `main.js` holds it beside `world` and `player` and replaces it when a new world is created.
   - `serialize()` returns `{ version: 2, radius, known, walked }`, where `known` and `walked` are base64 bitsets in row order (`walked` since G01; see "Expedition deck"). Visibility is not saved; it is recomputed with `observe(player.position)` after loading.
-  - `restoreMapMemory(data, radius)` returns `{ ok, memory }` or `{ ok: false, error }` for a wrong version, a radius mismatch, bad base64 or a wrong length, and never half-applies. Nothing calls it yet (Task 13).
+  - `restoreMapMemory(data, radius)` returns `{ ok, memory }` or `{ ok: false, error }` for a wrong version, a radius mismatch, bad base64 or a wrong length, and never half-applies. The save loader calls it (Task 13).
 - **Update point:** the turn pipeline's visibility stage (`src/core/game.js`) calls `observe` after every successful action. A rejected action reveals nothing.
 - **Entities:** `canSee(memory, { at, kind })`: a `landmark` (sanctuary, POIs) is shown once its hex is known; a `mobile` entity (enemies) only while its hex is visible. The renderer uses it for the sanctuary. Since Task 09, enemy drawing, readouts, tap intent and route avoidance use only enemies on visible hexes.
 - **No leaks through movement:** `planRoute(world, from, to, { knows })` treats unknown hexes as impassable and returns `unexplored` for an unknown destination before it checks walkability. `decideTap` takes `knows` in its state and returns `{ kind: 'unexplored', at }`. Neighbours are always within sight, so single steps are unaffected. A known hex reachable only through unknown land reads as "cut off" until more is mapped.
@@ -185,11 +177,11 @@ Actions should be explicit and validated. Suggested pipeline: validate action �
   4. reactions, in registration order: `(game, { action, turn, time, from, events })` (`from` and `events` since Task 10) may return `{ events, interrupt }`. They see the applied action and the new turn but the previous visibility. The first `interrupt` wins. `main.js` registers `createCombatReactions()`: the enemy reaction (Task 09) with real blows, then the player's condition (Task 10, `src/systems/combat.js`);
   5. visibility: `memory.observe(player.position)`;
   6. log: events appended to `game.log` (plain data, newest last, capped at `LOG_LIMIT` = 100);
-  7. save: `onSave(game, result)` (`null` until Task 13).
+  7. save: `onSave(game, result)` (the autosave, since Task 13).
   It returns `{ ok: true, action, cost, turn, time, events, revealed, interrupt }`.
 - **Clock** (`src/core/clock.js`): `{ turn }` is the only time state. Since W06 the player sees only the turn; `timeOf(turn)` still derives `{ day (from 1), part, partIndex, turnInPart }`. Four day parts (morning, afternoon, evening, night) of `TURNS_PER_DAY_PART` = 12 turns, so 48 turns a day (about half an hour per turn); turn 0 is day 1, morning. `advanceClock` reports `partChanged`/`dayChanged`. `serializeClock`/`restoreClock` give a versioned, validated save form (`{ version: 1, turn }`), not called yet (Task 13). Day parts have no gameplay effect yet; sight, enemies and events can read `timeOf` later.
-- **Idle:** nothing advances time except `perform`. Travel's 150 ms step delay is pacing only: each step is a separate `perform`, and stopping leaves no timer.
-- **UI:** `src/ui/clockText.js` formats the expedition line ("Expedition 2 · turn 14"; the day and day part until W06) and events; an action's events are appended to its readout line. The clock chip has a day-part mark (`data-part`). **Wait** is disabled while travelling (taps already stop travel; disabling avoids a button that does two things). There is no log panel yet; `game.log` is kept for the journal/log UI (Task 14).
+- **Idle:** nothing advances time except `perform`. Travel's step delay (`STEP_DELAY_MS`) is pacing only: each step is a separate `perform`, and stopping leaves no timer.
+- **UI:** `src/ui/clockText.js` formats the expedition line ("Expedition 2 · turn 14"; the day and day part until W06) and events; an action's events are appended to its readout line. The clock chip has a day-part mark (`data-part`). **Wait** is disabled while travelling (taps already stop travel; disabling avoids a button that does two things). `game.log` keeps the recent events (the Journal shows places, not the log); there is no log panel.
 
 ## Resources and gathering (Task 07)
 - **Data** (`src/data/resources.js`): `RESOURCES` (wood, stone, herbs, food) and `NODE_KINDS`: `deadfall` (wood), `looseStone` (stone), `herbPatch` (herbs), `berryBushes` (food, land only), `fishShoal` (food, water only). Each kind has `yield` (units per gather: 2 for wood and stone, 1 otherwise) and `uses` [min, max] (gathers before it is spent). `nodeKindFor(resource, terrain)` picks the kind; `validateNodeKind` is tested.
@@ -201,7 +193,7 @@ Actions should be explicit and validated. Suggested pipeline: validate action �
   - Nodes can sit on impassable hexes (mountain stone, deep-water fish).
 - **World changes** (`src/world/worldChanges.js`, *persistent world changes*): `game.changes` records gathers taken per hex (`gathersTaken`, `recordGather`). Remaining = `node.uses − gathersTaken`; the generated node is never modified.
   - `serialize()` → `{ version: 1, gathered: [[q, r, taken], …] }` (sorted).
-  - `restoreWorldChanges` validates it (version, shape, positive counts, no duplicates) and never half-applies. Nothing calls it yet (Task 13).
+  - `restoreWorldChanges` validates it (version, shape, positive counts, no duplicates) and never half-applies. The save loader calls it (Task 13).
   - There is no regrowth: spent stays spent.
 - **Inventory** (`src/systems/inventory.js`, *expedition state*): gathering adds to the one inventory with `addItem`. Since Task 11 it also holds equipment; see "Inventory, items and equipment (Task 11)".
 - **Rules** (`src/systems/gathering.js`):
@@ -256,7 +248,7 @@ Actions should be explicit and validated. Suggested pipeline: validate action �
 - **Journal** (`src/systems/journal.js`, *player persistent state*): `game.journal`.
   - The pipeline's log stage records every `discovered`/`interacted` event with its turn (`record(events, turn)`).
   - It is not capped (it is bounded by the POIs on the map), unlike `game.log`.
-  - `serialize`/`restoreJournal` give a versioned, validated form (turns in order, known types, hex and names). Nothing calls them yet (Task 13).
+  - `serialize`/`restoreJournal` give a versioned, validated form (turns in order, known types, hex and names). The save uses them (Task 13).
 - **UI:**
   - `main.js` `contextOptions()` lists POI options, then gather options. `hud.showActions` builds one row (`#context-actions`, `hud-button--interact` / `hud-button--gather`), and `onAction(index)` sends `interact` or `gather` through the pipeline.
   - Readouts append `poiText.poiNote` after the node note.
@@ -340,7 +332,7 @@ Fights are battle scenes since G08 (see "Battle rules" and "Battle scene" below)
   - `armor` (`defense`): paddedJerkin 1, ringMail 2.
   The gathered resources keep their ids, so gathering is unchanged. `SLOTS` = weapon, armor; `slotOf(id)` is the item's kind when that is a slot. `validateItem` is tested. Loot tables (POI `finds`, enemy `loot`) are `[weight, { item: count }]`: `pickWeighted(table, u32)` rolls one, `validateLootTable` checks that the items exist, and `freezeLootTable` freezes one.
 - **Inventory** (`src/systems/inventory.js`, *expedition state*): `{ items: { id: count }, equipped: { weapon, armor } }`. It is the single source of truth for everything carried. A worn item sits in its slot and is **not** counted in `items`. `equip(inv, id)` moves one unit in and returns the replaced id (which goes back into `items`); `unequip(inv, slot)` moves it out. `equipmentBonus` sums worn stats. `addItem` now refuses unknown ids. `createInventory(start)` takes a starting kit.
-- **Starting kit** (`entities/player.js` `STARTING_KIT`): knife and jerkin worn, 2 rations and 1 healing potion carried. `PLAYER_BASE` is bare-handed (attack 2, defense 0), so the kit restores the Task 10 tuning (4/1).
+- **Starting kit** (`entities/player.js` `STARTING_KIT`): knife and jerkin worn, 2 rations and 1 healing potion carried. `PLAYER_BASE` is bare-handed (attack 4, defense 0, Focus 3 since 2026-12-01; it was attack 2), so the kit makes 6/1.
 - **Rules** (`src/systems/items.js`): three actions, each costing **1 turn** through the pipeline, so enemies react (changing gear mid-fight has a price):
   - `use { item }`: refusals `notUsable` (unknown, material or gear), `noItem`, `fullHealth`. The `used` event now also carries `left`.
   - `equip { item }`: refusals `notEquipment`, `noItem` (none spare), `alreadyEquipped` (the same item is already worn). Emits `equipped { item, slot, replaced, attack, defense }`.
@@ -352,7 +344,7 @@ Fights are battle scenes since G08 (see "Battle rules" and "Battle scene" below)
   - `src/ui/inventoryPanel.js`: the **Pack** dialog (`#pack-dialog`), opened by `#pack-button` beside the inventory line. Every button is one pipeline action via `main.js` `onAction`. Buttons that fail their check are disabled, with a short reason beside them. The dialog stays open, re-renders and shows the outcome in `#pack-message`; focus returns to the same button (`data-key`). Opening it stops travel, and a defeat closes it before the defeat notice.
   - The Pack button sits in the status block rather than the right-hand icon stack: a sixth icon crowded the stack into the top bar at 844×390. On short screens the dialog hides its title and note and scrolls as one panel (no nested scrolling list).
 - **Healing items have roles and limits** (2026-12-01): `data/items.js` `carry` is the most of an item the pack holds (food 6, rations 4, healing potions 3) and `fieldOnly` keeps food and rations out of a fight (`systems/battle.js` `battlePackFor`; `createBattle` refuses them), so a potion is the one heal in battle. Herbs are a `material`: crafting (Herbal Surge, Bandage, …) and research, never eaten. `systems/inventory.js`: `capOf`, `roomFor`, and `takeItems(inv, bundle)` → `{ taken, left }`, used by finds (pois.js), loot (battleFlow.js), scene and reward items (sites.js, rewards.js) and recovered remains (leads.js); what doesn't fit is a `packFull { left, at? }` event ("No room in your pack: 2 healing potions left behind"), and the events' `found`/`loot` are what was taken. `addItem` stays exact (the kit, saves, gear). Gathering refuses with `packFull` when there is no room, and a gather takes only what fits. A battle saved with herbs in its pack loads with them left out. The HUD shows a full stack in gold ("Food 6 of 6 (pack full)").
-- **Deferred:** weight, and carry limits for anything but the healing items; dropping items; durability; crafting with materials; what a defeat costs in carried items (Task 12); saving the inventory (Task 13).
+- **Deferred:** weight, and carry limits for anything but the healing items; dropping items; durability.
 
 ## Expeditions, progression and the sanctuary (Task 12)
 - **State:**
@@ -404,7 +396,6 @@ Fights are battle scenes since G08 (see "Battle rules" and "Battle scene" below)
   - Escape is ignored: Set out is the only way back, since nothing can happen in the world meanwhile. Learning keeps focus on the button, or moves it to Set out once that button is disabled.
   - Text is in `src/ui/expeditionText.js`; `clockText.describeEvent` routes `returned`/`setOut`.
 - **Deferred:**
-  - saving progress and the expedition (Task 13);
   - sanctuary facilities (storage, healer, smith);
   - choosing what to take out of the kept pack;
   - an insight display outside the sanctuary screen;
@@ -661,8 +652,17 @@ This replaces the arena parts of "Battle rules (G07)" and "Battle scene (G08)" b
 ### The wanderer (2026-12-01)
 - `data/wanderer.js`: cloaks, lanterns and backgrounds (each a `gift`: maxHealth, attack, defense, focus, sight). `systems/wanderer.js`: `progress.wanderer = { cloak, lantern, background }`, `chooseWanderer` (the background is refused mid-expedition, except at an expedition's first moment: a new world opens at turn 0).
 - The background is copied to `player.background` at setting out; `combat.js playerStats` adds its attack, defense and Focus, `expedition.js maxHealthOf` / `sightRadiusOf` its health and sight.
-- Focus is a stat like attack: `playerStats().focus` (PLAYER_BASE.focus 2 + the gift) goes to `createBattle` as `player.focus`, the Focus every fight starts with before `rules.startFocus`.
+- Focus is a stat like attack: `playerStats().focus` (PLAYER_BASE.focus 3 + the gift) goes to `createBattle` as `player.focus`, the Focus every fight starts with before `rules.startFocus`.
 - The look is render state, not passed per frame: `render/wandererLook.js` (`setWandererLook` from main.js `useGame` and on each choice). `glFigures.js` builds one model per look (`player:<cloak>:<lantern>`, `figureModels.js buildModel`) and tints the lantern light; `entityArt.js` draws the 2D figure in it. `ui/wandererPicker.js` is shared by the new-world dialog and the sanctuary's Wanderer tab.
+
+### Later scenes (2026-12-01)
+- An event may have `minExpedition` (an integer ≥ 2, `data/events.js`): `systems/events.js eventCandidates` leaves it out until `where.expedition` reaches it. `sites.js siteEventOf` and `travelEvents.js rollTravelEvent` pass the expedition's number; a call without one counts as expedition 1, so nothing gated is drawn by accident.
+- A site's event is drawn when the site is sighted and kept (`changes.siteEvent`), so a later scene turns up only at sites first sighted on or after its expedition.
+- The scenes are in `data/events/later.js`. A ruins one needs a room picture (`ui/iconArt.js` ROOMS), as every non-unique ruins or cave event does.
+
+### Highlights on return (2026-12-01)
+- The tally keeps `bestHit { damage, card }` (the heaviest single `battleStrike`, `battleBurst` or `battleSplash`; `card` is null for the plain Strike) and `felled { enemy, affixes, guard, guardian, maxHealth }` (the toughest foe beaten: the guardian, then a champion, an elite, a site's guard, then by health; `expedition.js foeWeight`). `battleFlow.js endBattle`'s `enemyDefeated` carries what that needs. Both go into the report.
+- `ui/expeditionText.js`: `reportHighlights(r, earlier)` (the two cards over the tiles) and `reportBests(r, earlier)` (the tile keys that beat every report in `earlier`; none on the first expedition). The sanctuary view passes `earlier: progress.history.slice(0, -1)`.
 
 ### Upgrades and the report (G14)
 - **Upgrades** (`data/upgrades.js`, effects through `effectsOf` / `upgradeEffects`): Survivor (max health), Cartographer (sight), Pathfinder (stealth), Scavenger (+1 gather yield; since W06 a Gather raises no Wake) and **Bandolier** (`effect: 'pouch'`, +1 × 2 levels, costs 35 / 70). `pouchCapacityOf(game)` = `POUCH.capacity` + the effect, and counts at the sanctuary at once, so crafting can fill the new room. Upgrades are bought only between expeditions and never unlearned. Endurance was cut in W06.
@@ -954,10 +954,10 @@ No rule changed. `battle.previewCounter(id)` now returns `{ each, taken }`: `tak
 - Integration/manual checks for movement, action turn costs, fog updates, encounter interruption, death return, and persistence across reload.
 - Avoid brittle tests tied to exact visual pixels unless rendering tests are available.
 - **What to test while the game is early** (decided 2026-11-28): rules get unit tests (the Wake, battles, events, rewards, pathfinding, generation); text gets a few checks per module (`tests/text.test.js`), not every sentence; saves get round trips and the refusals that stop a crash, not compatibility or corruption fuzzing.
-- Browser checks live in `tools/browser/` (Node 22+, Chrome). `check-world.mjs` (`npm run check:browser`, `VIEWPORT=<fragment>` for one viewport, `EVERWAKE_VIEW=flat` for the flat view or `EVERWAKE_VIEW=tilt` for the tilted view on 2D canvases; the WebGL tilted view by default) is a smoke check on four viewports: the page loads clean and the HUD fits; a step, Wait and a route walked take turns; a reload resumes; a ruins scene opens, holds against Escape and is answered; a battle under way opens and a basic action takes a turn; the Pack, Map and Journal open and close; Return opens the sanctuary screen and Set out starts the next expedition. It checks that things happen, not exact text, and prepares situations (beside ruins, in a battle) as Node games saved into the page. `check-events.mjs` (`npm run check:events`) drives the event panel. `perf.mjs` (`npm run perf`) measures drag frame times. Pitfalls are listed at the top of `tools/browser/cdp.mjs`: no `--disable-gpu`, keep taps away from buttons, and DPR-halved wheel deltas.
+- Browser checks live in `tools/browser/` (Node 22+, Chrome). `check-world.mjs` (`npm run check:browser`, `VIEWPORT=<fragment>` for one viewport, `EVERWAKE_VIEW=flat` for the flat view or `EVERWAKE_VIEW=tilt` for the tilted view on 2D canvases; the WebGL tilted view by default) is a smoke check on four viewports: the page loads clean and the HUD fits; a step, Wait and a route walked take turns; a reload resumes; a ruins scene opens, holds against Escape and is answered; a battle under way opens and a basic action takes a turn; the Pack, Map and Journal open and close; Return opens the sanctuary screen and Set out starts the next expedition. It checks that things happen, not exact text, and prepares situations (beside ruins, in a battle) as Node games saved into the page. `check-events.mjs` (`npm run check:events`) drives the event panel (a new world opens on the wanderer picker first, so it sets out from there). `battle-shot.mjs` and `gallery.mjs` take screenshots of a fight and of the 3D models. `perf.mjs` (`npm run perf`) measures drag frame times. Pitfalls are listed at the top of `tools/browser/cdp.mjs`: no `--disable-gpu`, keep taps away from buttons, and DPR-halved wheel deltas.
 
 ### The larger world
-- **Size:** `WORLD` in `expeditionTuning.js`: radius 85 (was 40), read by `main.js`, `tools/sim` and the browser checks. Tiers start at 25 and 55. Waystones 1/3/4 per tier, anomaly fields 2/5/8, gated sites 0/2/3. At the draft Wake rates (about 0.46 Wake a new hex), the rim is about 40 Wake from the sanctuary one way.
+- **Size:** `WORLD` in `expeditionTuning.js`: radius 85 (was 40), read by `main.js`, `tools/sim` and the browser checks. Tiers start at 35 and 80 (`TIERS`; they were 25 and 55). Waystones 1/3/4 per tier, anomaly fields 2/5/8, gated sites 0/2/3. At the draft Wake rates (about 0.46 Wake a new hex), the rim is about 40 Wake from the sanctuary one way.
 - **Region scale:** `worldGen.js` `REGION_SCALE` (1.5) multiplies every large noise period (elevation, ridges, ridge mask, rivers, moisture), so regions are wider; the edge-softening detail noise is unchanged. `GENERATOR_VERSION` 2.
 - **The rim:** `world.js` `createRim(seed, radius)` turns the outermost `WORLD.rimMin`–`rimMax` rings (3–6, varying smoothly) into deep water, or mountains where elevation ≥ 0.6, with a shallow margin where the sea meets land. `world.isRim(h)` is the rim's deep water and mountains: no tool opens it (`tools.js` `groundOf`), no resource node or gated site is placed on it. Rim terrain depends on the map's radius, so size-independence tests compare tiles inside the smaller map's rim.
 - **Travel motion** (`render/motion.js`, presentation only): main.js starts a glide (eased, with a small hop; 190 ms on open ground) whenever the drawn position and the player's position are one hex apart, and snaps for longer moves or under reduced motion. Both renderers take `frame.playerMotion { from, to, t, k }` (`t` raw progress, for the hop; `k` how far along the hex) and pass `drawPlayer` a screen point. A follow recentre glides the camera over 420 ms; any other camera change cancels the glide.
@@ -1013,6 +1013,6 @@ Settled during the gameplay tasks (G01–G15) and still in force. Code comments 
 - 2026-11-28 (G11): Each pouch card is its own instance in the battle, kept by index beside the gear card ids in the same piles, so the draw, shuffle and discard rules are untouched and `hand()` keeps its shape. The pouch is written back once, when the battle ends (whatever the outcome), not after every turn. A saved battle is checked against the unchanged pouch instead (same cards in order, no more charges). Smoke Bomb flees at once when played, since playing it is the turn's one action. Pierce ignores defense and block but not cover, and splash is flat damage. Dropping a card is a cost-0 pipeline action, so it is logged and saved without being a turn. The debug pouch takes the first `capacity` debug cards rather than overfilling the pouch, so its saves stay valid.
 - 2026-11-27 (Task 12): An expedition ends by an explicit one-turn Return on sanctuary ground, or by defeat. Both go through the pipeline, which keeps the tally from turn events, so the report cannot disagree with what happened. Returning keeps the whole pack for the next expedition (topped up with the kit's basics). Defeat loses everything carried and worn, and the next expedition starts with the basic kit. That is the risk/return trade-off: insight is earned the same either way, from discovery more than kills. All four upgrades are implemented. Their effects are derived from the levels owned, and they apply from the next expedition. Pathfinder is interpreted as stealth (enemies notice you from closer), because movement already costs one turn per hex and terrain cost only shapes routes. Between expeditions living enemies go home healed; the fallen stay fallen, so the world changes, but loot cannot be farmed. The sanctuary is a modal screen between expeditions rather than a separate scene, and world time carries on.
 - 2026-11-27 (Task 11): Items are data, and one inventory object holds everything carried and worn, so gathering, finds, loot and the UI cannot drift apart. A worn item is held in its slot, not counted among the carried items, so the counts mean "spare". Using, equipping and unequipping are ordinary one-turn actions in the pipeline (enemies react), and every check is side-effect free, so a refusal costs nothing. Stats are derived (base plus gear), and the starting kit reproduces the Task 10 tuning. Enemy loot is seeded per enemy home, like chest contents. Carry capacity is deferred rather than shown as a number that does nothing.
-- 2026-11-27 (Task 10): Combat happens on the hex map inside the normal turn pipeline, with no separate combat mode or screen. Blows are deterministic (attack − defense, at least 1, adjusted by cover, Defend and charges) so a fight can be read and planned, and the Attack button shows the damage in advance. Walking away from an adjacent enemy gives it a parting strike; that is what makes Flee (a clean break that also costs the enemy its turn) worth having, since stepping away was otherwise always free. Defeat is handled minimally but for real: the player wakes at the sanctuary healed and hunters lose the trail; what a defeat costs (loot, report) is left to Task 12. Herbs and food heal, so the existing resources serve as consumables until Task 11. Boar defense went 2→1 and skeleton 3→2 so fights with base stats take 3–5 blows.
+- 2026-11-27 (Task 10, replaced by G07–G08's battle scenes): Combat happens on the hex map inside the normal turn pipeline, with no separate combat mode or screen. Blows are deterministic (attack − defense, at least 1, adjusted by cover, Defend and charges) so a fight can be read and planned, and the Attack button shows the damage in advance. Walking away from an adjacent enemy gives it a parting strike; that is what makes Flee (a clean break that also costs the enemy its turn) worth having, since stepping away was otherwise always free. Defeat is handled minimally but for real: the player wakes at the sanctuary healed and hunters lose the trail; what a defeat costs (loot, report) is left to Task 12. Herbs and food heal, so the existing resources serve as consumables until Task 11. Boar defense went 2→1 and skeleton 3→2 so fights with base stats take 3–5 blows.
 - 2026-11-27 (Task 05): Fog uses three per-hex states with a plain hex-distance sight radius of 4. Only known/unknown is persisted; visibility is derived from position. Route planning and tap feedback use only mapped hexes, so fog cannot be seen through via previews or error messages. Unknown hexes are not drawn at all. The map view is a dialog that reuses the main renderer, not an always-on minimap, to keep the phone screen clear.
 - 2026-11-27 (Task 01): Pointy-top hex orientation. All geometry lives in `src/world/hex.js`, and the screen transform lives in `src/render/gridView.js`. Hit-testing works in CSS pixels, so device pixel ratio never affects which hex is picked.
