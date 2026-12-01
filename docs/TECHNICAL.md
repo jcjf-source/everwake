@@ -406,6 +406,7 @@ Fights are battle scenes since G08 (see "Battle rules" and "Battle scene" below)
 - Camera transform must be shared by rendering and hit-testing.
 - Render visible tiles/entities only (or a practical viewport subset).
 - Use requestAnimationFrame for rendering only; game simulation remains action-based and pauses when idle.
+- Animations slower than the display (the ambient ticker in main.js, `ui/sceneBanner.js`, the battle scene's water) are paced by `core/frameGate.js createFrameGate()`, not `now - last >= 1000 / fps`, which drops frames unevenly when frame times are rounded (Firefox). The weather canvas is drawn at `maxDpr` 1.5 (`attachCanvasSurface`'s option, 3 by default); the WebGL terrain at up to 2 device pixels, 1.5 on a coarse pointer (`glTerrain.js MAX_RATIO`).
 - Handle resize, device pixel ratio, touch, mouse, wheel, and prevent accidental page scrolling in the play area.
 
 ### Recorded music

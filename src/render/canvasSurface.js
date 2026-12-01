@@ -8,8 +8,9 @@
  * @param {HTMLCanvasElement} canvas
  * @param {(ctx: CanvasRenderingContext2D, width: number, height: number) => void} draw
  * @param {(err: unknown, context?: string) => void} report
+ * @param {{ maxDpr?: number }} [options] `maxDpr`: the most device pixels per CSS pixel (3 by default).
  */
-export function attachCanvasSurface(canvas, draw, report) {
+export function attachCanvasSurface(canvas, draw, report, { maxDpr = 3 } = {}) {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context is not available in this browser.');
 
@@ -24,7 +25,7 @@ export function attachCanvasSurface(canvas, draw, report) {
     pending = false;
     try {
       const { width, height } = getSize();
-      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       const pxW = Math.round(width * dpr);
       const pxH = Math.round(height * dpr);
       if (canvas.width !== pxW || canvas.height !== pxH) {

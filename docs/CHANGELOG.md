@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Smoother on phones (Firefox especially)
+- **Steady animation pacing:** the map's water, wind and weather (30 a second), the scene banner (20) and the battle scene's water were paced with `now - last >= 1000 / fps`. Display frames don't land exactly on that interval (Firefox rounds frame times to the millisecond: 33 ms against 33.3), so frames were dropped unevenly, 30 a second becoming a jerky 20–30. `core/frameGate.js` lets a frame come a little early and times the next from when this one was due, so the beat is even on 60 and 120 Hz screens.
+- **Fewer pixels where they don't show:** the weather canvas (rain, mist, cloud, redrawn 30 times a second over the whole screen) is drawn at up to 1.5 device pixels per CSS pixel (was 3), and on touch screens the WebGL terrain at up to 1.5 (was 2).
+- `check-world.mjs` waits for the sanctuary screen's entrance before tapping its Workshop tab (a faster frame made the tap land mid-animation).
+- Tests: `tests/frameGate.test.js`.
+
 ### The wanderer's portrait is its model
 - **The picker's portrait** (new-world dialog and the sanctuary's Wanderer tab) is now rendered from the same 3D model as on the map: hood, pack, staff and lit lantern, in the chosen cloak and lantern, turned three-quarters to the viewer (`render/wandererPortrait.js`, one small shared WebGL renderer). Where WebGL can't be had it falls back to the 2D figure as before.
 

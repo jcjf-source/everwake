@@ -446,6 +446,8 @@ async function verifyReturn(name) {
   // W13: the Workshop lists its projects; researching the rope makes it a tool at once.
   const projects = await ev(`document.querySelectorAll('#research-list button[data-key^="research:"]').length`);
   check(projects === 7, `the Workshop lists 7 projects (${projects})`);
+  // Let the screen's entrance finish first: a tap mid-animation lands where the tab is not yet.
+  await ev(`Promise.all(document.getElementById('sanctuary-dialog').getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished)).then(() => true, () => true)`);
   await clickEl('#tab-workshop');
   check(await ev(`!document.getElementById('panel-workshop').hidden && document.getElementById('panel-report').hidden`), 'the Workshop tab shows the workshop');
   await clickEl('#research-list button[data-key="research:rope"]');

@@ -41,6 +41,7 @@ import {
 } from './battleText.js';
 import { battleFx, soundsOf, visualsAt, FX } from './battleFx.js';
 import { createBattleHand } from './battleHand.js';
+import { createFrameGate } from '../core/frameGate.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 
 /** The longest the scene stays after the battle's last blow (ms). */
@@ -121,11 +122,10 @@ export function createBattlePanel(el, handlers, report) {
   }
   /** While the scene is open the water and the wind move on, about 30 times a second. */
   let ambient = false;
-  let ambientAt = 0;
+  const ambientDue = createFrameGate();
   function breathe(at) {
     if (!el.dialog.open || !gl) { ambient = false; return; }
-    if (at - ambientAt >= 33) {
-      ambientAt = at;
+    if (ambientDue(at, 30)) {
       try { gl.render(now() / 1000); } catch (err) { report(err, 'Render failed'); }
     }
     requestAnimationFrame(breathe);

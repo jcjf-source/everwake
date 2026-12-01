@@ -18,6 +18,7 @@ const MAP_MAX_HEX = 16;
 
 async function boot() {
   const tuning = await import('./data/expeditionTuning.js');
+  const { createFrameGate } = await import('./core/frameGate.js');
   WORLD_RADIUS = tuning.WORLD.radius;
   const WAKESTORM_WARN = tuning.WAKESTORM.warn;
   const [
@@ -600,14 +601,16 @@ async function boot() {
       if (w) wispArt.drawWisp(ctx, width, height, wispArt.wayOnScreen(mainView(width, height), game.player.position, world.pass.at), w.age, w.seed, { motion });
     },
     report,
+    // Rain, mist and cloud are soft and redrawn 30 times a second over the whole screen: 1.5 device
+    // pixels each is plenty, and a third of the fill of a phone's 2.6–3 (Firefox on Android notices).
+    { maxDpr: 1.5 },
   );
   if (motion) {
-    let last = 0;
+    const due = createFrameGate();
     const tick = (now) => {
       const kind = weatherNow();
       const fps = kind === 'clear' && !skyChanging() ? calmFps : weatherArt.WEATHER_FPS;
-      if (now - last >= 1000 / fps && !document.querySelector('dialog[open]')) {
-        last = now;
+      if (!document.querySelector('dialog[open]') && due(now, fps)) {
         try {
           if (gl) gl.render(now / 1000);
           else if (tiltArt?.tiltSceneMoves(tiltScene)) tiltArt.drawTiltAmbient(tiltLayers, tiltScene, now / 1000);
