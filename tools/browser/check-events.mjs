@@ -88,6 +88,26 @@ const state = () => s.ev(`(() => {
   };
 })()`);
 
+/** Wait for `cond` (an expression) to hold, for up to `ms`; true if it did. */
+async function until(cond, ms = 10000) {
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    if (await s.ev(cond)) return true;
+    await s.wait(100);
+  }
+  return false;
+}
+
+/**
+ * Continue a saved game from the start screen: wait for the screen to open (startup time varies, so never
+ * a fixed wait), Continue, and wait for it to close, so nothing behind it is clicked while it is up.
+ */
+async function continueSaved() {
+  await until(`document.getElementById('start-dialog')?.open`);
+  await s.ev(`document.getElementById('start-continue').click()`);
+  await until(`!document.getElementById('start-dialog').open`);
+  await s.frame();
+}
+
 async function tapSelector(sel, isTouch) {
   const p = await s.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.scrollIntoView({ block: 'nearest' });
     const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
@@ -106,10 +126,14 @@ try {
     await s.frame();
     // After the first viewport the world is saved, so the start screen comes first and the
     // preview waits for it to close.
-    if (await s.ev(`document.getElementById('event-dialog').open === false && !!document.querySelector('dialog[open]')`)) {
-      await s.ev(`document.getElementById('start-continue').click()`);
-      await s.frame();
+    if (await s.ev(`document.getElementById('start-dialog').open`)) await continueSaved();
+    // The first time, the world is new: it opens on its wanderer (ui/wandererPicker.js), and the preview waits for that.
+    if (await s.ev(`document.getElementById('wanderer-dialog').open`)) {
+      await s.ev(`document.getElementById('wanderer-go').click()`);
+      await until(`!document.getElementById('wanderer-dialog').open`);
     }
+    await until(`document.getElementById('event-dialog').open`);
+    await s.frame();
 
     let st = await state();
     check(st.open && st.stage === 'choose', tag('panel opens on the scene'));
@@ -166,9 +190,7 @@ try {
     await s.wait(1200);
     await s.ev(`localStorage.setItem(${JSON.stringify(SAVE_KEY)}, ${JSON.stringify(saved.text)})`);
     await s.send('Page.navigate', { url: s.appUrl });
-    await s.wait(1200);
-    await s.ev(`document.getElementById('start-continue').click()`);
-    await s.frame();
+    await continueSaved();
   }
   const search = () => s.ev(`(() => { const b = [...document.querySelectorAll('button[data-index]')].find((x) => /^Search ruins/.test(x.textContent)); if (b) b.click(); return !!b; })()`);
   const readout = () => s.ev(`document.getElementById('selection-readout').textContent`);
@@ -186,9 +208,8 @@ try {
     check(st.options.length === event.options.length && st.fits && !st.sideways, tag('every option shown; the panel fits'));
     // Reload mid-scene: it resumes.
     await s.send('Page.navigate', { url: s.appUrl });
-    await s.wait(1200);
-    await s.ev(`document.getElementById('start-continue').click()`);
-    await s.frame();
+    await continueSaved();
+    await until(`document.getElementById('event-dialog').open`);
     st = await state();
     check(st.open && st.title === event.title, tag('a reload resumes the scene'));
     const index = event.options.findIndex((o) => !o.requires && !fights(o));
