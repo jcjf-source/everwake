@@ -37,6 +37,30 @@ export function cardFoot(c) {
   return `${rarity}${c.school === 'magic' ? 'spell' : c.kind === 'technique' ? 'technique' : 'gear'}`;
 }
 
+/** How loud each noise word says a card is (data/battleCards.js `loud`). */
+const NOISE_WORDS = Object.freeze({ 'Loud.': 1, 'Very loud.': 2, 'Deafening.': 3 });
+
+/**
+ * A card's text in parts, its noise words picked out so the card can show
+ * them: `[{ text, loud? }]`, `loud` 1–3 on "Loud.", "Very loud." and "Deafening.".
+ */
+export function aboutParts(about) {
+  return about.split(/(Very loud\.|Deafening\.|Loud\.)/).filter(Boolean)
+    .map((text) => (NOISE_WORDS[text] ? { text, loud: NOISE_WORDS[text] } : { text }));
+}
+
+/** The card's text, its noise words marked (`battle-card__loud`, `data-loud` 1–3). */
+function aboutOf(about) {
+  const el = span('battle-card__about');
+  for (const p of aboutParts(about ?? '')) {
+    if (!p.loud) { el.append(p.text); continue; }
+    const b = span('battle-card__loud', p.text);
+    b.dataset.loud = String(p.loud);
+    el.append(b);
+  }
+  return el;
+}
+
 /**
  * @param {{ id?: string, card?: string, title: string, cost: number, about: string, art: string,
  *   kind: 'gear' | 'technique' | 'charged', honed?: boolean, charges?: number | null,
@@ -69,6 +93,6 @@ export function createCardFace(c, tag = 'span') {
   art.append(svg);
   const gem = span('battle-card__gem');
   gem.setAttribute('aria-hidden', 'true');
-  el.append(cost, gem, span('battle-card__name', c.title), art, span('battle-card__about', c.about), span('battle-card__foot', cardFoot(c)));
+  el.append(cost, gem, span('battle-card__name', c.title), art, aboutOf(c.about), span('battle-card__foot', cardFoot(c)));
   return el;
 }

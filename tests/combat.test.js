@@ -87,14 +87,14 @@ test('food heals (capped), uses one item and one turn; herbs are not eaten; refu
   assert.deepEqual(useOptions(game), [], 'no Use button at full health');
 
   game.player.health = 17;
-  assert.deepEqual(useOptions(game).map((o) => [o.item, o.heal, o.count]), [['food', ITEMS.food.heal, 2], ['rations', 4, 2], ['healingPotion', 7, 1]],
+  assert.deepEqual(useOptions(game).map((o) => [o.item, o.heal, o.count]), [['food', ITEMS.food.heal, 2], ['rations', 4, 2], ['healingPotion', 11, 1]],
     'every carried consumable, in item order (not herbs); the heal shown is capped');
   r = act(turns, game, { type: 'use', item: 'food' });
   assert.ok(r.ok);
   assert.equal(game.clock.turn, 1);
-  assert.deepEqual(r.events, [{ type: 'used', item: 'food', healed: 3, health: 20, maxHealth: 24, left: 1 }]);
+  assert.deepEqual(r.events, [{ type: 'used', item: 'food', healed: 3, health: 20, maxHealth: 28, left: 1 }]);
   assert.equal(countOf(game.player.inventory, 'food'), 1);
-  game.player.health = 22;
+  game.player.health = 26;
   r = act(turns, game, { type: 'use', item: 'food' });
   assert.equal(r.events[0].healed, 2, 'capped at full health');
   assert.equal(countOf(game.player.inventory, 'food'), 0);
@@ -124,15 +124,15 @@ test('removeItem refuses to go below zero', () => {
 test('ending turns on sanctuary ground restores health; nowhere else does', () => {
   const { game, turns, marks } = setup();
   place(game, hex(6, 2));
-  game.player.health = 19;
+  game.player.health = 23;
   let r = act(turns, game, { type: 'wait' });
   assert.deepEqual(types(r), []);
-  assert.equal(game.player.health, 19);
+  assert.equal(game.player.health, 23);
   place(game, marks.S);
   r = act(turns, game, { type: 'wait' });
-  assert.deepEqual(r.events, [{ type: 'recovered', amount: SANCTUARY_RECOVERY, health: 21, maxHealth: 24 }]);
+  assert.deepEqual(r.events, [{ type: 'recovered', amount: SANCTUARY_RECOVERY, health: 25, maxHealth: 28 }]);
   act(turns, game, { type: 'move', to: hex(1, 2) }); // still warded
-  assert.equal(game.player.health, 23);
+  assert.equal(game.player.health, 27);
   r = act(turns, game, { type: 'wait' });
   assert.equal(r.events[0].amount, 1, 'capped');
   r = act(turns, game, { type: 'wait' });

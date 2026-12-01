@@ -42,6 +42,7 @@ import { itemDef } from '../../src/data/items.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
 import { rankedHealth } from '../../src/data/elites.js';
 import { TIERS, GUARDIAN } from '../../src/data/expeditionTuning.js';
+import { PLAYER_BASE } from '../../src/entities/player.js';
 
 const MAX_ACTIONS = 400;
 /** What a point of your own health is worth to the reader, in points of enemy health. */
@@ -87,7 +88,7 @@ export function start(player, tier, foes, seed) {
   return createBattle({
     seedNumber: seed, origin: { q: seed % 97, r: (seed * 7) % 89 },
     player: {
-      health: player.health, maxHealth: player.health, attack: player.attack, defense: player.defense,
+      health: player.health, maxHealth: player.health, attack: player.attack, defense: player.defense, focus: player.focus ?? PLAYER_BASE.focus,
       cards: { ...player.cards }, honed: [...(player.honed ?? [])], pack: { ...(player.pack ?? {}) },
     },
     // What the gear worn changes in the fight (`player.rules`, e.g. from tools/sim/battles.mjs --gear).

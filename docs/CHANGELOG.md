@@ -5,6 +5,16 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Spells keep pace, and the wanderer is yours
+- **Spells were left behind** when base attack went 2 → 4: a strike gained 2, a spell nothing. Now the wanderer has a **Focus of 2** of their own (`PLAYER_BASE.focus`), so every fight starts with Focus 2 (shown in the battle status line) and every spell deals 2 more. Gear and relics' `startFocus` adds to it. The pack's stats line shows Focus.
+- **Measured** (`npm run sim:cards`, 30 seeds, mean worth): Spark −1.2 → −0.2, Cinder +0.2 → +1.5, Echo +0.1 → +1.2, Resound +0.2 → +0.8, Unravel −1.1 → −0.1, Hollow Light −0.6 → 0.0; Slash −0.9 and Cross Cut +0.3 unchanged. Spells now edge the strikes they compete with, and still pay in noise.
+- **Then a little stronger:** base Focus 3 (every spell +3). Spark +0.1, Cinder +2.0, Echo +1.7, Resound +1.2, Pull the Thread +0.7 (Slash −0.9, Cross Cut +0.3, Flurry +1.3). Thread of Sparks, whose every hit gains the Focus, was +4.4: it is now 2 damage twice (honed 3 times), +2.3 (honed +4.4, beside a honed Flurry's +4.0).
+- **Noise on the card:** "Loud.", "Very loud." and "Deafening." are picked out on the card's face (`ui/cardFace.js aboutParts`), in ember, deeper red, and a red badge.
+- **The wanderer** (`data/wanderer.js`, `systems/wanderer.js`): a **cloak** (6 colours) and a **lantern** (4 colours, which also light the ground) for the 2D and 3D figure, and a **background**, a small innate gift: Hardy (+4 maximum health, the default), Hunter (+1 attack), Soldier (+1 defense), Warden-taught (+2 Focus) or Wayfinder (+1 sight). Kept for good in `progress.wanderer`.
+- **Chosen before setting out:** a new world opens on the wanderer dialog, and the sanctuary has a **Wanderer** tab. The look changes at once; the background is taken on at setting out (`player.background`) and can't be changed mid-expedition.
+- Save format 32. `tools/sim/cards.mjs` works again (rations are no longer packed for battle) and its fighters strike at the current attack; the sim bots start fights with the base Focus.
+- Tests: `tests/wanderer.test.js`; older tests expect a Hardy wanderer's 28 health. Browser check: the new-world dialog, a choice, and the pack's stats.
+
 ### Faster fights
 - **The turn ends by itself** when nothing is left to play (no energy, nothing free in hand), a beat (0.55 s) after your last card: long enough to see it land, or to flee instead.
 - **A quicker rhythm:** enemies act 0.18 s apart (was 0.26 s), and the new hand is dealt at most 0.5 s after End turn (was 0.9 s).

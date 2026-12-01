@@ -108,6 +108,12 @@ async function load({ game = null, keepSave = false } = {}) {
   await until(() => ev(`!!document.getElementById('seed-text') && document.getElementById('seed-text').textContent.length > 0`));
   await frame();
   if (await isOpen('start-dialog')) await clickEl('#start-continue');
+  // A new world opens on its wanderer (ui/wandererPicker.js): set out as they are.
+  if (await isOpen('wanderer-dialog')) {
+    await clickEl('#wanderer-go');
+    // Closed at once, but drawn until its exit animation ends (css/motion.css): wait until it is gone.
+    await until(() => ev(`document.getElementById('wanderer-dialog').getBoundingClientRect().width === 0`));
+  }
   // A new wanderer's brief (ui/briefText.js) is put away, as a player would, so the map is clear to tap.
   if (await ev(`!document.getElementById('brief').hidden && !document.querySelector('dialog[open]')`)) await clickEl('#brief-close');
   await frame();
@@ -355,6 +361,27 @@ async function verifyBattle(name, mobile = false) {
   }
 }
 
+/** A new world opens on the wanderer: a cloak and a background are chosen, and the pack shows the gift. */
+async function verifyWanderer(name) {
+  await s.send('Storage.clearDataForOrigin', { origin: new URL(s.appUrl).origin, storageTypes: 'local_storage' });
+  await s.send('Page.navigate', { url: `${s.appUrl}?seed=${SEED}&view=${VIEW}` });
+  check(await until(() => ev(`!!document.getElementById('wanderer-dialog')?.open`)), 'a new world opens on the wanderer');
+  const swatch = '#wanderer-new .wanderer__swatch[data-value="russet"]';
+  const hunter = '#wanderer-new button[data-value="hunter"]';
+  await clickEl(swatch);
+  await clickEl(hunter);
+  check(await ev(`document.querySelector('${swatch}').getAttribute('aria-checked') === 'true' && document.querySelector('${hunter}').getAttribute('aria-pressed') === 'true'`),
+    'a cloak and a background are chosen');
+  await shot(`${name}-wanderer`);
+  await clickEl('#wanderer-go');
+  check(!(await isOpen('wanderer-dialog')), 'Set out puts it away');
+  if (await ev(`!document.getElementById('brief').hidden`)) await clickEl('#brief-close');
+  await clickEl('#pack-button');
+  const stats = await text('pack-stats');
+  check(/Attack 7 · Defense 1 · Focus 3/.test(stats), `the pack shows a Hunter's attack: "${stats}"`);
+  await pressEscape();
+}
+
 /** The Pack, Map and Journal dialogs open and close. */
 async function verifyDialogs() {
   await load();
@@ -452,6 +479,8 @@ try {
     await verifyFall(cfg.name);
     console.log('  -- dialogs');
     await verifyDialogs();
+    console.log('  -- the wanderer');
+    await verifyWanderer(cfg.name);
     console.log('  -- return and set out');
     await verifyReturn(cfg.name);
     const errs = logs.filter((l) => /EXC|error|warn/i.test(l));

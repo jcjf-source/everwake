@@ -24,16 +24,26 @@ import { TERRAIN } from '../data/terrain.js';
 import { PLAYER_BASE } from '../entities/player.js';
 import { inSanctuaryWard } from './enemies.js';
 import { equipmentBonus } from './inventory.js';
+import { giftOf } from '../data/wanderer.js';
 
 /** Extra attack for a charge. */
 export const CHARGE_BONUS = 4;
 /** Health restored for each turn ended on sanctuary ground. */
 export const SANCTUARY_RECOVERY = 2;
 
-/** The player's attack and defense: base stats plus what is worn (Task 11). */
+/**
+ * The player's attack, defense and Focus (spell power, systems/battle.js):
+ * base stats plus what is worn (Task 11) and their background's gift (data/wanderer.js).
+ */
 export function playerStats(player) {
   const bonus = equipmentBonus(player.inventory);
-  return { attack: PLAYER_BASE.attack + bonus.attack, defense: PLAYER_BASE.defense + bonus.defense, maxHealth: player.maxHealth };
+  const gift = giftOf(player.background);
+  return {
+    attack: PLAYER_BASE.attack + bonus.attack + (gift.attack ?? 0),
+    defense: PLAYER_BASE.defense + bonus.defense + (gift.defense ?? 0),
+    focus: PLAYER_BASE.focus + (gift.focus ?? 0),
+    maxHealth: player.maxHealth,
+  };
 }
 
 /** Defense the terrain at `h` gives whoever stands there. */

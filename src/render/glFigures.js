@@ -16,6 +16,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { colour, extend, Pool } from './glKit.js';
 import { buildModel, LANTERN_AT, MODEL_IDLE, MODEL_SCALE } from './figureModels.js';
+import { wandererColours } from './wandererLook.js';
 
 /** Draw order: the figures after the land; the outlines of hidden ones just before them (Pool draws a ghost at order − 1). */
 const FIGURE_ORDER = 2;
@@ -64,8 +65,10 @@ export function createFigures(scene, uniforms) {
   function fill(figures) {
     for (const pool of pools.values()) pool.begin();
     let lampOn = false;
+    // The player is drawn in the look chosen (render/wandererLook.js): a model of its own for each look.
+    const look = wandererColours();
     for (const f of figures) {
-      const pool = poolFor(f.key, f.ghost);
+      const pool = poolFor(f.key === 'player' ? look.model : f.key, f.ghost);
       const k = (MODEL_SCALE[f.key] ?? 1) * (f.scale ?? 1);
       const b = f.bright;
       // A pose (figurePlace.js battleFigures): a stretch along and up, a tint and a lean.
@@ -82,6 +85,7 @@ export function createFigures(scene, uniforms) {
         const lx = LANTERN_AT.x * k;
         const lz = LANTERN_AT.z * k;
         lamp.position.set(f.x + cs * lx + sn * lz, f.y + LANTERN_AT.y * k + 0.05, f.z - sn * lx + cs * lz);
+        lamp.color.setHex(look.light);
         lampOn = true;
       }
     }

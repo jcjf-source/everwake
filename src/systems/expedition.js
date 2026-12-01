@@ -69,12 +69,14 @@ import { turnLand } from './landShift.js';
 import { freshWake } from './wake.js';
 import { weatheredSight } from './weather.js';
 import { freshTravel } from './travelEvents.js';
+import { giftOf } from '../data/wanderer.js';
+import { wandererOf } from './wanderer.js';
 
-/** The player's sight radius: the base plus Cartographer. */
-export const sightRadiusOf = (game) => weatheredSight(game, SIGHT_RADIUS + effectsOf(game).sight); // the weather (systems/weather.js) may take some
+/** The player's sight radius: the base plus Cartographer and a Wayfinder's background (data/wanderer.js). */
+export const sightRadiusOf = (game) => weatheredSight(game, SIGHT_RADIUS + effectsOf(game).sight + (giftOf(game.player?.background).sight ?? 0)); // the weather (systems/weather.js) may take some
 
-/** The player's maximum health at the start of an expedition: the base plus Survivor. */
-export const maxHealthOf = (game) => PLAYER_BASE.maxHealth + effectsOf(game).maxHealth;
+/** The player's maximum health at the start of an expedition: the base plus Survivor and the background chosen (a Hardy one's). */
+export const maxHealthOf = (game) => PLAYER_BASE.maxHealth + effectsOf(game).maxHealth + (giftOf(wandererOf(game).background).maxHealth ?? 0);
 
 const emptyTally = () => ({
   steps: 0, farthest: 0, gathered: {}, found: {}, defeated: {}, places: 0, explored: 0, peakWake: 0,
@@ -272,7 +274,10 @@ export function beginExpedition(game, { from = null } = {}) {
   // W10: a slotted Iron Seed (`maxHealth`) adds to maximum health (relics carry over on a return).
   const relicHealth = (relics ?? []).filter((r) => r.slotted).reduce((n, r) => n + (relicDef(r.id)?.rules.maxHealth ?? 0), 0);
   // The run deck starts with the techniques mastered (systems/deck.js): what beating guards has left for good.
-  game.player = createPlayer(from ?? game.world.sanctuary, { maxHealth: maxHealthOf(game) + relicHealth, inventory, pouch, relics, deck: startingDeck(game) });
+  // The background chosen at the sanctuary (systems/wanderer.js) is taken on now, for the whole expedition.
+  game.player = createPlayer(from ?? game.world.sanctuary, {
+    maxHealth: maxHealthOf(game) + relicHealth, inventory, pouch, relics, deck: startingDeck(game), background: wandererOf(game).background,
+  });
   game.enemies.reset();
   game.battle = null;
   const newly = game.memory.observe(game.player.position, sightRadiusOf(game)).newly;

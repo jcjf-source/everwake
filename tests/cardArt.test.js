@@ -24,3 +24,18 @@ test('every scene is whole SVG: no NaN or undefined, and its tags balance', () =
     assert.ok(!/url\(#(?!ca-)/.test(svg), `${id}: only the shared gradients are used`);
   }
 });
+
+test('a card’s noise words are picked out, by how loud they are', async () => {
+  const { aboutParts } = await import('../src/ui/cardFace.js');
+  const { BATTLE_CARDS } = await import('../src/data/battleCards.js');
+  assert.deepEqual(aboutParts('A spell: 4 damage. Loud.'), [{ text: 'A spell: 4 damage. ' }, { text: 'Loud.', loud: 1 }]);
+  assert.deepEqual(aboutParts('A spell: 10 damage. Very loud.').at(-1), { text: 'Very loud.', loud: 2 });
+  assert.deepEqual(aboutParts('Lose 3 health. Deafening. Exhaust.').map((p) => p.loud ?? 0), [0, 3, 0]);
+  assert.deepEqual(aboutParts('5 block.'), [{ text: '5 block.' }]);
+  // Every loud card says so, in the words its noise calls for.
+  for (const [id, c] of Object.entries(BATTLE_CARDS)) {
+    if (!c.loud) continue;
+    const said = aboutParts(c.about).filter((p) => p.loud).map((p) => p.loud);
+    assert.deepEqual(said, [c.loud], id);
+  }
+});

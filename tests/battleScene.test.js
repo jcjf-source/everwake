@@ -452,7 +452,7 @@ test('the scene\'s enemies, intents, statuses and status line', () => {
   assert.deepEqual([wolf.intent, wolf.damage, wolf.tags], ['attack', String(bite), []]);
   assert.equal(wolf.label, `Wolf · ${ENEMY_TYPES.wolf.health}/${ENEMY_TYPES.wolf.health} · will attack: ${bite} damage`);
   assert.deepEqual([list[1].intent, list[1].damage], ['attack', String(ENEMY_TYPES.skeleton.attack - b.player().defense)], 'the second in line starts a step along: a skeleton attacks');
-  assert.match(BT.describeBattleStatus(b), /^Turn 1 · Energy 3\/3 · Health 24\/24 · Deck \d+ · Discard 0$/);
+  assert.match(BT.describeBattleStatus(b), /^Turn 1 · Energy 3\/3 · Health 28\/28 · Focus 3 · Deck \d+ · Discard 0$/); // 24, and 4 for a Hardy wanderer (data/wanderer.js); every fight starts with Focus 3
   // Statuses show as tags on the enemy and in your status line.
   const data = b.serialize();
   Object.assign(data.enemies[0], { bleed: 3, exposed: 1, block: 4 });
@@ -461,7 +461,7 @@ test('the scene\'s enemies, intents, statuses and status line', () => {
   list = BT.battleEnemies(b);
   assert.deepEqual(list[0].tags, ['Block 4', 'Bleed 3', 'Exposed 1']);
   assert.match(list[0].label, /^Wolf · \d+\/\d+ · Block 4 · Bleed 3 · Exposed 1 · will attack/);
-  assert.match(BT.describeBattleStatus(b), /Health 24\/24 · Block 5 · Bleed 2 · Deck/);
+  assert.match(BT.describeBattleStatus(b), /Health 28\/28 · Block 5 · Bleed 2 · Focus 3 · Deck/);
   // Every kind of intent says what it will do.
   const said = (intent) => BT.describeIntent(b, { id: 1, type: 'wolf', intent });
   assert.equal(said({ kind: 'guard', block: 6 }), 'will guard (6 block)');

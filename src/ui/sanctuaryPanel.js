@@ -36,6 +36,9 @@
  * row for each relic carried with an unknown catch and each anomaly
  * sample of a kind not yet studied. `onResearch(id)` and `onStudy(target)`
  * return the text to show.
+ *
+ * The Wanderer tab: the wanderer picker (ui/wandererPicker.js), its look and
+ * background, with `handlers.wanderer: { choice(), onChoose(choice) }`.
  */
 import {
   reportTitle, reportSummary, reportTiles, reportDetails, reportKicker, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
@@ -44,6 +47,7 @@ import { createSceneBanner } from './sceneBanner.js';
 import { craftRow } from './craftText.js';
 import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, NO_MASTERY } from './pouchText.js';
 import { projectRow, studyRow, describeTools } from './researchText.js';
+import { createWandererPicker } from './wandererPicker.js';
 
 /** The tiles' icons: line drawings on a 24-unit square, by the name `reportTiles` gives. */
 const ICONS = Object.freeze({
@@ -131,6 +135,9 @@ export function createSanctuaryPanel(el, handlers) {
   el.dialog.addEventListener('cancel', (e) => e.preventDefault());
   const motion = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const banner = el.art ? createSceneBanner(el.art, { motion, isShown: () => el.dialog.open }) : null;
+  const picker = el.wanderer && handlers.wanderer
+    ? createWandererPicker(el.wanderer, { idPrefix: 'sanctuary-wanderer', choice: handlers.wanderer.choice, onChoose: handlers.wanderer.onChoose })
+    : null;
   let counting = 0;
 
   /** The report's tiles (see the header). */
@@ -426,6 +433,7 @@ export function createSanctuaryPanel(el, handlers) {
     renderMastery(v);
     renderStarts(v);
     renderLeads(v);
+    picker?.render();
     el.setOut.textContent = setOutText(v.next, from && v.starts.find((s) => s.at.q === from.q && s.at.r === from.r)?.name);
   }
 
@@ -475,6 +483,7 @@ export function createSanctuaryPanel(el, handlers) {
     show() {
       armed = null;
       el.message.textContent = '';
+      picker?.reset();
       render();
       const opening = !el.dialog.open;
       if (opening) {

@@ -48,7 +48,10 @@
  *    between turns.
  *
  * **Spells** (`attack.spell`) deal their own power plus your Focus, not
- * your weapon's attack; armor doesn't turn them (block does) and a
+ * your weapon's attack. Every fight starts with the player's own Focus
+ * (PLAYER_BASE.focus and their background, systems/combat.js playerStats)
+ * plus what gear and relics add (`startFocus`), as strikes start from
+ * their attack; armor doesn't turn them (block does) and a
  * countering enemy doesn't answer them. Most are **loud**: each adds to
  * the fight's `noise`, which the land hears when the fight is over
  * (systems/battleFlow.js adds it to the Wake).
@@ -237,9 +240,9 @@ export function runCardsFor(player) {
  * cards and which are honed, the pack's consumables and the pouch.
  */
 export function battlePlayerFrom(player) {
-  const { attack, defense } = playerStats(player);
+  const { attack, defense, focus } = playerStats(player);
   return {
-    health: player.health, maxHealth: player.maxHealth, attack, defense,
+    health: player.health, maxHealth: player.maxHealth, attack, defense, focus,
     cards: runCardsFor(player), honed: [...(player.deck?.honed ?? [])], pack: battlePackFor(player.inventory),
     pouch: (player.pouch ?? []).map((c) => ({ id: c.id, charges: c.charges })),
   };
@@ -295,12 +298,13 @@ const MAX_NOISE = 999;
 /**
  * Start a battle.
  * @param {{ seedNumber: number, origin: Hex,
- *   player: { health: number, maxHealth: number, attack: number, defense: number,
+ *   player: { health: number, maxHealth: number, attack: number, defense: number, focus?: number,
  *     cards?: Record<string, number>, honed?: string[], pack?: Record<string, number>, pouch?: { id: string, charges: number }[] },
  *   enemies: { id: number, type: string, home: Hex, health?: number,
  *     maxHealth?: number, attack?: number, charge?: number }[] }} options
  *   `origin` is the world hex the battle is fought on (it seeds the shuffles). `home` is where
- *   an enemy lives on the map (its loot is rolled by it).
+ *   an enemy lives on the map (its loot is rolled by it). The player's `focus` is their own spell
+ *   power (systems/combat.js playerStats): the Focus they start the fight with, before what the rules add.
  */
 export function createBattle({ seedNumber, origin, player, enemies, rules = NO_RULES, hold = null }) {
   const ruleErr = rulesProblem(rules);
@@ -313,13 +317,15 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
   for (const k of ['health', 'maxHealth', 'attack', 'defense']) {
     if (!Number.isSafeInteger(player[k]) || player[k] < (k === 'health' || k === 'maxHealth' ? 1 : 0)) throw new RangeError(`player ${k} is invalid`);
   }
+  const baseFocus = player.focus ?? 0;
+  if (!Number.isSafeInteger(baseFocus) || baseFocus < 0) throw new RangeError('player focus is invalid');
   for (const [id, n] of Object.entries(player.pack ?? {})) {
     if (itemDef(id)?.kind !== 'consumable' || itemDef(id).fieldOnly || !Number.isSafeInteger(n) || n < 1) throw new RangeError(`the battle pack holds what heals in a fight only, not ${n} ${id}`);
   }
   const p = {
     health: player.health, maxHealth: player.maxHealth, attack: player.attack, defense: player.defense,
     block: 0, dodge: 0, bleed: 0, energy: 0, twinUsed: false, struck: 0, pack: { ...(player.pack ?? {}) },
-    might: 0, focus: 0, ward: 0, next: noNext(),
+    might: 0, focus: baseFocus, ward: 0, next: noNext(), // _start adds what the rules give
   };
   // Each enemy after the first starts a step further along its pattern, so a pack doesn't all strike on the same turns.
   const foes = enemies.map((e, i) => ({ ...foeFrom(e), ...fresh(), turns: i % ENEMY_TYPES[e.type].pattern.length, block: startBlock(e.affixes) }));
@@ -1105,7 +1111,7 @@ function buildBattle(state) {
     _start() {
       player.bleed = cap(rules.startBleed);
       player.ward = cap(rules.startWard);
-      player.focus = cap(rules.startFocus);
+      player.focus = cap(player.focus + rules.startFocus);
       player.energy = energyFor(1);
       showIntents();
       shuffle(draw);

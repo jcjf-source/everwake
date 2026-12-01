@@ -58,7 +58,7 @@ export function createGame(world) {
     enemies: createEnemies(world.enemySpawns ?? [], world), progress: createProgress(), expedition: null,
     battle: null, scene: null,
   };
-  game.player = createPlayer(world.sanctuary, { maxHealth: maxHealthOf(game) });
+  game.player = createPlayer(world.sanctuary, { maxHealth: maxHealthOf(game), background: game.progress.wanderer.background });
   const newly = memory.observe(game.player.position, sightRadiusOf(game)).newly;
   markStanding(game);
   game.expedition = createExpedition(game, 1);

@@ -14,6 +14,7 @@
  */
 import * as THREE from '../vendor/three.module.min.js';
 import { colour, merge } from './glKit.js';
+import { wandererColours } from './wandererLook.js';
 
 const PI = Math.PI;
 
@@ -33,9 +34,12 @@ const C = (r, g, b) => colour(r, g, b);
 /** A part: [geometry, colour, leaf (unused here), glow]. */
 const part = (geo, c, glow = 0) => [geo, c, false, glow];
 
-/** The player: a hooded wanderer in a green-grey cloak, a pack on the back, a staff, and a lantern that glows. */
-function player() {
-  const cloak = C(52, 66, 60);
+/**
+ * The player: a hooded wanderer in a cloak (green-grey unless another is
+ * chosen: data/wanderer.js), a pack on the back, a staff, and a lantern that glows.
+ */
+function player(look = { cloak: [52, 66, 60], lantern: [252, 214, 130] }) {
+  const cloak = C(...look.cloak);
   const trim = C(206, 196, 170);
   const dark = C(18, 22, 20);
   const pack = C(96, 74, 52);
@@ -52,7 +56,7 @@ function player() {
     part(cyl(0.012, 0.012, 0.7, 0.1, 0.34, 0.13, { seg: 5, rz: -0.08 }), wood),
     part(cyl(0.024, 0.03, 0.17, 0.05, 0.34, -0.1, { seg: 5, rx: -0.55, rz: -0.5 }), cloak),
     part(ico(0.022, 0.022, 0.022, 0.1, 0.27, -0.14), C(170, 140, 110)),
-    part(box(0.055, 0.07, 0.055, 0.12, 0.25, -0.14), C(252, 214, 130), 1),
+    part(box(0.055, 0.07, 0.055, 0.12, 0.25, -0.14), C(...look.lantern), 1),
     part(cone(0.042, 0.035, 0.12, 0.3, -0.14, { seg: 4, spin: PI / 4 }), dark),
     part(cyl(0.007, 0.007, 0.1, 0.12, 0.33, -0.14, { seg: 4 }), dark),
   ];
@@ -540,8 +544,16 @@ export const MODEL_IDLE = Object.freeze({
   stairWarden: { breath: 0.008, hover: 0 },
 });
 
-/** Builds the geometry of model `key` (one of MODEL_KEYS). */
+/**
+ * Builds the geometry of model `key`: one of MODEL_KEYS, or the player in a
+ * look of its own, `player:<cloak>:<lantern>` (render/wandererLook.js wandererColours).
+ */
 export function buildModel(key) {
+  if (key.startsWith('player:')) {
+    const [, cloak, lantern] = key.split(':');
+    const look = wandererColours({ cloak, lantern });
+    return merge(player({ cloak: look.cloak, lantern: look.lantern }));
+  }
   const build = BUILDERS[key];
   if (!build) throw new Error(`no model for ${key}`);
   return merge(build());
