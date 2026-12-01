@@ -303,7 +303,11 @@ export function endBattle(game, turnEvents = []) {
       game.enemies.kill(foe);
       const { taken, left } = takeItems(game.player.inventory, l); // what doesn't fit is left on the body
       for (const [id, n] of Object.entries(taken)) loot[id] = (loot[id] ?? 0) + n;
-      events.push({ type: 'enemyDefeated', id: foe.id, enemy: foe.type, at: copy(foe.position), loot: taken, battle: true });
+      // What it was, for the report's toughest foe (systems/expedition.js): its rank, and whether it held a site or a pass.
+      events.push({
+        type: 'enemyDefeated', id: foe.id, enemy: foe.type, at: copy(foe.position), loot: taken, battle: true,
+        affixes: [...(e.affixes ?? [])], guard: !!foe.site, guardian: !!ENEMY_TYPES[foe.type].guardian, maxHealth: e.maxHealth,
+      });
       const full = packFullEvent(left, foe.position);
       if (full) events.push(full);
       // G12: a card it carried goes into the pouch (after the battle's charges are back), or is left behind.

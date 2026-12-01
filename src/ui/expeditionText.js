@@ -13,6 +13,8 @@ import { TIERS } from '../data/expeditionTuning.js';
 import { describeBundle, itemNoun } from './itemText.js';
 import { BATTLE_CARDS, CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { cardPlural, describeBlueprintList } from './craftText.js';
+import { rankOf } from '../data/elites.js';
+import { eliteName } from './battleText.js';
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -184,6 +186,58 @@ export function reportTiles(r) {
     { key: 'deepest', icon: 'depth', value: TIERS[r.deepest ?? 0].name, label: 'the deepest you went', note: '' },
     n('insight', 'insight', r.insight?.total ?? 0, 'insight earned'),
   ];
+}
+
+/** Each tile with a number that can be bettered, and that number in a report. */
+const BEST_OF = Object.freeze({
+  farthest: (r) => r.farthest ?? 0,
+  places: (r) => r.explored ?? 0,
+  mapped: (r) => r.mapped ?? 0,
+  battles: (r) => r.battlesWon ?? 0,
+  insight: (r) => r.insight?.total ?? 0,
+});
+
+/**
+ * The tiles of report `r` that beat every expedition before it (`earlier`, oldest first): a set of tile keys.
+ * None on the first expedition, nor for a number that is 0.
+ */
+export function reportBests(r, earlier = []) {
+  const out = new Set();
+  if (!earlier.length) return out;
+  for (const [key, of] of Object.entries(BEST_OF)) {
+    const v = of(r);
+    if (v > 0 && earlier.every((e) => v > of(e))) out.add(key);
+  }
+  return out;
+}
+
+/** What a felled foe was, in a word: the rank it fought at. */
+function foeRank(f) {
+  if (f.guardian) return 'the guardian of the pass';
+  const rank = rankOf(f.affixes);
+  if (rank) return rank.id === 'champion' ? 'a champion' : 'an elite';
+  return f.guard ? 'a site’s guard' : '';
+}
+
+/**
+ * The run's highlights, shown over the report's tiles: its heaviest blow (and the card that struck it) and the
+ * toughest foe it felled. `[{ key, label, value, note, best }]`; `best`: no expedition before struck harder.
+ * Empty when the run fought no one.
+ */
+export function reportHighlights(r, earlier = []) {
+  const out = [];
+  if (r.bestHit?.damage > 0) {
+    const d = r.bestHit.damage;
+    const card = r.bestHit.card ? BATTLE_CARDS[r.bestHit.card]?.name : null;
+    out.push({
+      key: 'hit', label: 'Heaviest blow', value: String(d), note: card ? `with ${card}` : 'with a plain strike',
+      best: earlier.length > 0 && earlier.every((e) => d > (e.bestHit?.damage ?? 0)),
+    });
+  }
+  if (r.felled) {
+    out.push({ key: 'felled', label: 'Toughest foe felled', value: eliteName(r.felled.enemy, r.felled.affixes), note: foeRank(r.felled), best: false });
+  }
+  return out;
 }
 
 /** The rows of the report that the tiles already tell. */

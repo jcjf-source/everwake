@@ -41,7 +41,7 @@
  * background, with `handlers.wanderer: { choice(), onChoose(choice) }`.
  */
 import {
-  reportTitle, reportSummary, reportTiles, reportDetails, reportKicker, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
+  reportTitle, reportSummary, reportTiles, reportDetails, reportKicker, reportHighlights, reportBests, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
 } from './expeditionText.js';
 import { createSceneBanner } from './sceneBanner.js';
 import { craftRow } from './craftText.js';
@@ -140,13 +140,51 @@ export function createSanctuaryPanel(el, handlers) {
     : null;
   let counting = 0;
 
-  /** The report's tiles (see the header). */
-  function renderTiles(r) {
+  /** The run's highlights over the tiles: its heaviest blow and toughest foe (`reportHighlights`), a new best marked. */
+  function renderHighlights(r, earlier) {
+    if (!el.highlights) return;
+    const list = reportHighlights(r, earlier);
+    el.highlights.hidden = list.length === 0;
+    el.highlights.replaceChildren(...list.map((h) => {
+      const li = document.createElement('li');
+      li.className = 'report-highlight';
+      li.dataset.key = h.key;
+      if (h.best) li.dataset.best = '';
+      const label = document.createElement('span');
+      label.className = 'report-highlight__label';
+      label.textContent = h.label;
+      const value = document.createElement('span');
+      value.className = 'report-highlight__value';
+      value.textContent = h.value;
+      li.append(label, value);
+      if (h.note) {
+        const note = document.createElement('span');
+        note.className = 'report-highlight__note';
+        note.textContent = h.note;
+        li.append(note);
+      }
+      if (h.best) li.append(bestBadge());
+      li.setAttribute('aria-label', [`${h.label}: ${h.value}`, h.note, h.best ? 'a new best' : ''].filter(Boolean).join(', '));
+      return li;
+    }));
+  }
+  function bestBadge() {
+    const b = document.createElement('span');
+    b.className = 'report-best';
+    b.textContent = 'New best';
+    b.setAttribute('aria-hidden', 'true');
+    return b;
+  }
+
+  /** The report's tiles (see the header). `earlier`: the reports before it, to mark a new best. */
+  function renderTiles(r, earlier = []) {
     if (!el.tiles) return;
+    const bests = reportBests(r, earlier);
     el.tiles.replaceChildren(...reportTiles(r).map((t, i) => {
       const li = document.createElement('li');
       li.className = 'report-tile';
       li.dataset.key = t.key;
+      if (bests.has(t.key)) li.dataset.best = '';
       li.style.setProperty('--i', String(i));
       if (t.band) li.dataset.band = t.band;
       if (t.count === undefined) li.dataset.text = '';
@@ -158,6 +196,7 @@ export function createSanctuaryPanel(el, handlers) {
       label.className = 'report-tile__label';
       label.textContent = t.label;
       li.append(iconOf(t.icon), value, label);
+      if (bests.has(t.key)) li.append(bestBadge());
       if (t.note) {
         const note = document.createElement('span');
         note.className = 'report-tile__note';
@@ -165,7 +204,7 @@ export function createSanctuaryPanel(el, handlers) {
         li.append(note);
       }
       // The whole tile, said once: "12 hexes from home, 31 steps".
-      li.setAttribute('aria-label', [`${value.textContent} ${t.label}`, t.note].filter(Boolean).join(', '));
+      li.setAttribute('aria-label', [`${value.textContent} ${t.label}`, t.note, bests.has(t.key) ? 'a new best' : ''].filter(Boolean).join(', '));
       return li;
     }));
   }
@@ -376,7 +415,8 @@ export function createSanctuaryPanel(el, handlers) {
     el.title.textContent = reportTitle(r);
     el.summary.textContent = reportSummary(r);
     if (el.kicker) el.kicker.textContent = reportKicker(r);
-    renderTiles(r);
+    renderHighlights(r, v.earlier ?? []);
+    renderTiles(r, v.earlier ?? []);
     el.rows.replaceChildren(...reportDetails(r).flatMap((row) => {
       const dt = document.createElement('dt');
       dt.textContent = row.label;

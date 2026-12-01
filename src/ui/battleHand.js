@@ -22,6 +22,8 @@ import { CARD_RATIO, HAND_FOOT, HAND_SHOWS, cardWidth, handSlots, keptCount, pee
 
 /** How far the pointer must move before a press is a drag and not a tap (CSS px). */
 const DRAG_START = 8;
+/** Widths a full hand of five takes beside the corners: one card, and two-thirds of each other one showing (its name). */
+const handFits = 1 + 4 * 0.66;
 /** Between one card dealt, or put away, and the next (ms). */
 const DEAL_STEP = 90;
 const DISCARD_STEP = 55;
@@ -63,16 +65,25 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     const r = el.layer.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return;
     W = r.width; H = r.height;
-    cw = cardWidth(W, H);
+    const want = cardWidth(W, H);
+    fit(want);
+    // Wide screens keep the corners beside the hand: there the cards are made smaller, if need be, so a
+    // full hand shows each card's name (the corners shrink with them, so measure again).
+    if (beside()) {
+      for (let k = 0; k < 2; k++) fit(Math.max(Math.min(want, 150), Math.min(want, Math.round(room / handFits))));
+    }
+  }
+  const beside = () => getComputedStyle(el.cornerL).position === 'absolute';
+  function fit(width) {
+    cw = width;
     ch = cw * CARD_RATIO;
     handH = Math.round(ch * HAND_SHOWS + cw * HAND_FOOT);
     el.stage.style.setProperty('--card-w', `${cw}px`);
     el.stage.style.setProperty('--hand-h', `${handH}px`);
-    // Wide screens keep the piles and actions in the bottom corners, beside the hand.
-    const beside = getComputedStyle(el.cornerL).position === 'absolute';
+    const by = beside();
     // The hand takes the width between the two corners (not the same off each side), centred in it.
-    const left = beside ? el.cornerL.offsetLeft + el.cornerL.offsetWidth + 24 : 14;
-    const right = beside ? el.cornerR.offsetLeft - 24 : W - 14;
+    const left = by ? el.cornerL.offsetLeft + el.cornerL.offsetWidth + 24 : 14;
+    const right = by ? el.cornerR.offsetLeft - 24 : W - 14;
     room = Math.max(cw, right - left);
     mid = (left + right) / 2;
   }

@@ -80,6 +80,7 @@ export function rollTravelEvent(game) {
     site: 'travel',
     tier: tierOf(game.world, game.player.position),
     wake: x.wake,
+    expedition: x.number,
     used: x.travelMet,
   }, hashInts(seedOf(game), x.number, n, 1));
   return id ? { id, key: hashInts(seedOf(game), x.number, n, 2) } : null;

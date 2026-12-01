@@ -243,6 +243,13 @@ const ROOMS = Object.freeze({
   // "A watchtower with a fire-basket on top."
   ruinsBeacon: () => `<ellipse cx="50" cy="92" rx="22" ry="4" fill="#000" opacity="0.3"/>` + poly([[38, 92], [40, 40], [50, 36], [50, 92]], '#8a867c') + poly([[50, 92], [50, 36], [60, 40], [62, 92]], '#6f6b63')
     + poly([[34, 38], [66, 38], [62, 30], [38, 30]], '#4a4440') + flame(50, 18, 0.9) + `<path d="M46 60L46 52Q50 48 54 52L54 60Z" fill="#141a18"/>`,
+  // "A lantern burning where no one should be." (data/events/later.js)
+  laterRival: () => gateway(circle(56, 70, 16, '#f2c94c', ' opacity="0.22"') + poly([[52, 66], [60, 66], [61, 78], [51, 78]], '#3a2e22')
+    + poly([[53.5, 68], [58.5, 68], [59, 76], [53, 76]], '#f6d27a') + line([[56, 66], [56, 60]], '#3a2e22', 1.6)),
+  // "Figures standing very still on the walls."
+  laterRisenGuard: () => masonry(6, 50, 88, 42, 3)
+    + [[22, 50], [50, 50], [78, 50]].map(([x, y]) => at(x, y, 0, 0.62, poly([[-7, -46], [0, -46], [0, 0], [-8, 0], [-10, -22]], '#7d827e')
+      + poly([[0, -46], [7, -46], [10, -22], [8, 0], [0, 0]], '#5c615d') + circle(0, -52, 7, '#7d827e') + eyes(0, -53, 0.32, '#e8f4ff'))).join(''),
   // "A dark mouth in the rock."
   caveDarkMouth: () => caveRock(),
   // "Fresh tracks lead inside."

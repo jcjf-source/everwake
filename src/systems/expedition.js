@@ -101,6 +101,15 @@ const add = (bundle, id, n) => { bundle[id] = (bundle[id] ?? 0) + n; };
 const addBundle = (bundle, from) => { for (const [id, n] of Object.entries(from ?? {})) add(bundle, id, n); };
 const copyPack = (inv) => ({ items: { ...inv.items }, equipped: { ...inv.equipped } });
 
+/**
+ * How hard a foe was to fell, to pick the run's toughest: the Stair-warden above a champion above an
+ * elite above a site's guard above the rest, then by its health.
+ */
+function foeWeight(f) {
+  const rank = f.guardian ? 4 : f.affixes.length >= 2 ? 3 : f.affixes.length === 1 ? 2 : f.guard ? 1 : 0;
+  return rank * 1000 + f.maxHealth;
+}
+
 /** The expedition so far, as a report would show it (also used for the finished report). */
 export function summarize(game) {
   const x = game.expedition;
@@ -115,6 +124,8 @@ export function summarize(game) {
     cardsFound: { ...(t.cardsFound ?? {}) }, cardsLeft: { ...(t.cardsLeft ?? {}) }, blueprints: [...(t.blueprints ?? [])],
     crafted: { ...(t.crafted ?? {}) }, cardsUsed: { ...(t.cardsUsed ?? {}) },
     lore: t.lore ?? 0, studied: t.studied ?? 0,
+    // The run's highlights (ui/expeditionText.js reportHighlights): its heaviest blow and the toughest foe it felled.
+    bestHit: t.bestHit ? { ...t.bestHit } : null, felled: t.felled ? { ...t.felled, affixes: [...t.felled.affixes] } : null,
   };
   summary.insight = insightFor(summary);
   return summary;
@@ -174,7 +185,17 @@ export function recordTurn(game, { action, events }) {
         t.explored += 1;
         addBundle(t.found, e.found);
         break;
-      case 'enemyDefeated': add(t.defeated, e.enemy, 1); addBundle(t.found, e.loot); break;
+      case 'enemyDefeated': {
+        add(t.defeated, e.enemy, 1);
+        addBundle(t.found, e.loot);
+        const foe = { enemy: e.enemy, affixes: [...(e.affixes ?? [])], guard: !!e.guard, guardian: !!e.guardian, maxHealth: e.maxHealth ?? 0 };
+        if (!t.felled || foeWeight(foe) > foeWeight(t.felled)) t.felled = foe;
+        break;
+      }
+      // A blow of yours in a battle: the heaviest is kept.
+      case 'battleStrike': case 'battleBurst': case 'battleSplash':
+        if (e.damage > (t.bestHit?.damage ?? 0)) t.bestHit = { damage: e.damage, card: e.card ?? null };
+        break;
       // W03: what a site's scene gave.
       case 'eventResolved': case 'eventContinued': case 'rewardPicked': addBundle(t.found, e.found); break;
       case 'defeated': t.farthest = Math.max(t.farthest, hexDistance(e.at, home)); ending = e; break;

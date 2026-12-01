@@ -177,6 +177,7 @@ export function siteEventOf(game, poi) {
     site: poi.type,
     tier: tierOf(game.world, poi),
     wake: game.expedition?.wake ?? 0,
+    expedition: Math.max(1, number),
     used: met.filter((e) => e.expedition === number).map((e) => e.id),
     seenUnique: met.map((e) => e.id).filter((id) => EVENTS.byId[id]?.unique),
     // W11: an anomaly's heart draws its own kind's event.
