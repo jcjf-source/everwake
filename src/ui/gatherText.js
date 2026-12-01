@@ -46,6 +46,7 @@ export function describeGatherRefused(reason, label) {
   switch (reason) {
     case 'tooFar': return `${label} · too far to gather: stand on it or next to it`;
     case 'depleted': return `${label} · picked clean, nothing left to gather`;
+    case 'packFull': return `${label} · your pack holds no more of it: eat some first`;
     case 'noNode': return `${label} · nothing to gather here`;
     case 'unexplored': return `${label} · not on your map yet`;
     default: return `${label} · cannot gather (${reason})`;

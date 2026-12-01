@@ -43,7 +43,7 @@ export function combatButton(kind, o) {
     const noun = itemNoun(o.item);
     return {
       text: `${o.def.verb} ${noun}`,
-      // Beside the health bar there is no need for the verb: "Herbs +5".
+      // Beside the health bar there is no need for the verb: "Food +3".
       short: noun[0].toUpperCase() + noun.slice(1),
       where: `+${o.heal}`,
       label: `${o.def.verb} ${itemNoun(o.item)}: +${o.heal} health (${o.count} carried)`,

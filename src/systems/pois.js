@@ -52,7 +52,7 @@ import { POI_TYPES } from '../data/pois.js';
 import { rollFindEntry, shrineLesson, findBlueprintPick } from '../world/poiPlacement.js';
 import { lootItems, lootKind } from '../data/items.js';
 import { hexDistance, hexNeighbor, DIRECTIONS } from '../world/hex.js';
-import { addItem } from './inventory.js';
+import { takeItems, packFullEvent } from './inventory.js';
 import { tierOf, tierIndexOf } from '../world/tiers.js';
 import { findCard } from './pouch.js';
 import { pickBlueprint, learnBlueprint } from './blueprints.js';
@@ -240,20 +240,22 @@ export function interactWith(game, at) {
   if (def.effect === 'finds') {
     const entry = rollFindEntry(seed, poi, used, tierOf(game.world, poi));
     const found = bandItems(game, lootItems(entry)); // W06: doubled at Breaking
-    for (const [id, n] of Object.entries(found)) addItem(game.player.inventory, id, n);
-    event.found = found;
+    const { taken, left } = takeItems(game.player.inventory, found); // what doesn't fit stays where it lay
+    event.found = taken;
+    const full = packFullEvent(left, at);
+    const head = full ? [event, full] : [event];
     const kind = lootKind(entry);
     // G12: a charged card goes into the pouch (or is left behind); a blueprint is learned if any is left to learn.
     if (kind === 'card') {
       event.card = entry.card;
-      return [event, findCard(game, entry.card, where)];
+      return [...head, findCard(game, entry.card, where)];
     }
     if (kind === 'blueprint') {
       const id = pickBlueprint(game, tier, findBlueprintPick(seed, poi, used));
       event.blueprint = id;
-      return id ? [event, learnBlueprint(game, id, poi)] : [event];
+      return id ? [...head, learnBlueprint(game, id, poi)] : head;
     }
-    return [event];
+    return head;
   }
   // 'reveal': knowledge of the land around the shrine, and perhaps a blueprint (G12).
   const { newly } = game.memory.reveal(at, def.revealRadius);

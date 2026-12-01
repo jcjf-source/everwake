@@ -6,7 +6,8 @@ import { TERRAIN } from '../src/data/terrain.js';
 import { RESOURCES, RESOURCE_KINDS, NODE_KINDS, nodeKindFor, validateNodeKind } from '../src/data/resources.js';
 import { nodeForTile, RESOURCE_LAYOUT_VERSION } from '../src/world/resourceNodes.js';
 import { createWorldChanges, restoreWorldChanges } from '../src/world/worldChanges.js';
-import { createInventory, addItem, countOf } from '../src/systems/inventory.js';
+import { createInventory, addItem, countOf, roomFor, takeItems, packFullEvent } from '../src/systems/inventory.js';
+import { ITEMS } from '../src/data/items.js';
 import { nodeState, checkGather, gatherOptions, planApproach } from '../src/systems/gathering.js';
 import { createTurnSystem } from '../src/core/game.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
@@ -292,3 +293,36 @@ test('walkable node hexes keep normal movement taps', () => {
 
 // ---------------------------------------------------------------- text
 
+
+test('a full pack: no more food is gathered (no turn, nothing spent); a gather takes only what fits', () => {
+  const { game, world, turns } = setup();
+  world.setNode(hex(0, 1), 'berryBushes', 3);
+  const cap = ITEMS.food.carry;
+  addItem(game.player.inventory, 'food', cap);
+  const before = snapshot(game);
+  const r = turns.perform(game, { type: 'gather', at: hex(0, 1) });
+  assert.deepEqual([r.ok, r.reason], [false, 'packFull']);
+  assert.equal(snapshot(game), before, 'refused: nothing changes');
+  assert.match(G.describeGatherRefused('packFull', 'Berry bushes'), /holds no more/);
+  // Room for one: the gather takes one, and the node's gather is spent.
+  game.player.inventory.items.food = cap - 1;
+  const ok = turns.perform(game, { type: 'gather', at: hex(0, 1) });
+  assert.ok(ok.ok, ok.reason);
+  assert.equal(ok.events[0].amount, 1);
+  assert.equal(countOf(game.player.inventory, 'food'), cap);
+  // Wood has no limit.
+  assert.equal(roomFor(game.player.inventory, 'wood'), Infinity);
+});
+
+test('takeItems takes what fits and says what was left behind', () => {
+  const inv = createInventory({ items: { healingPotion: 2, food: 5 } });
+  const { taken, left } = takeItems(inv, { healingPotion: 3, food: 1, wood: 9 });
+  assert.deepEqual(taken, { healingPotion: 1, food: 1, wood: 9 });
+  assert.deepEqual(left, { healingPotion: 2 });
+  assert.deepEqual([countOf(inv, 'healingPotion'), countOf(inv, 'food'), countOf(inv, 'wood')], [ITEMS.healingPotion.carry, 6, 9]);
+  assert.equal(packFullEvent({}), null, 'nothing left: no event');
+  const e = packFullEvent(left, hex(2, 3));
+  assert.deepEqual(e, { type: 'packFull', left: { healingPotion: 2 }, at: hex(2, 3) });
+  assert.equal(clockText.describeEvents([e]), 'No room in your pack: 2 healing potions left behind');
+  assert.equal(clockText.describeEvents([packFullEvent({ food: 1, rations: 2 })]), 'No room in your pack: 1 food, 2 rations left behind');
+});

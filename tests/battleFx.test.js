@@ -121,3 +121,13 @@ test('the sound synth: silent when sound is off or the name is unknown, and it s
   sfx.playAll([{ at: 0, name: 'block' }, { at: 100, name: 'hurt' }]);
   assert.ok(started.length > before);
 });
+
+test('a spent turn: nothing but End turn or Flee is left, so the panel ends it by itself', async () => {
+  const { turnIsSpent } = await import('../src/ui/battleText.js');
+  const fake = (options, outcome = null) => ({ options: () => options, outcome: () => outcome });
+  assert.equal(turnIsSpent(fake([{ type: 'endTurn' }, { type: 'flee' }])), true);
+  assert.equal(turnIsSpent(fake([{ type: 'endTurn' }])), true, 'no flight (a Weeping Stone) changes nothing');
+  assert.equal(turnIsSpent(fake([{ type: 'card', index: 0 }, { type: 'endTurn' }])), false, 'a free card left to play');
+  assert.equal(turnIsSpent(fake([{ type: 'use', item: 'healingPotion' }, { type: 'endTurn' }])), false);
+  assert.equal(turnIsSpent(fake([], 'won')), false, 'over');
+});

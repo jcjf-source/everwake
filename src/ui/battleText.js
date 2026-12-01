@@ -515,11 +515,18 @@ export function startChoice(battle, source) {
   return r.stage === 'go' ? { action: r.action } : { pending };
 }
 
+/**
+ * Is the turn spent: nothing left to do but end it (or flee)? No card, strike
+ * or item can be played (out of energy, and nothing free in hand). The panel
+ * then ends the turn itself after a beat (ui/battlePanel.js AUTO_END_MS).
+ */
+export const turnIsSpent = (battle) => !battle.outcome() && battle.options().every((a) => a.type === 'endTurn' || a.type === 'flee');
+
 /** What the scene asks for now. */
 export function describeHint(battle, pending) {
   if (!pending) {
     const p = battle.player();
-    const left = p.energy > 0 ? `You have ${p.energy} energy: play cards, then end your turn.` : 'No energy left: end your turn.';
+    const left = p.energy > 0 ? `You have ${p.energy} energy: play cards, then end your turn.` : 'No energy left: the turn ends.';
     // Something stands ready to answer your strikes: say how to strike it (block first), or that you now can.
     const stance = p.energy > 0 ? battle.enemies().filter((e) => e.health > 0 && e.intent?.kind === 'counter').map((e) => battle.previewCounter(e.id)).filter(Boolean) : [];
     const worst = stance.reduce((m, d) => (m === null || d.taken > m.taken ? d : m), null);

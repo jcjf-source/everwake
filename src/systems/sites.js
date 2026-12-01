@@ -115,7 +115,7 @@ import { hashInts } from '../core/rng.js';
 import { hexDistance } from '../world/hex.js';
 import { tierOf, tierIndexOf, TIER_IDS } from '../world/tiers.js';
 import { isGated } from './tools.js';
-import { addItems, removeItem } from './inventory.js';
+import { takeItems, packFullEvent, removeItem } from './inventory.js';
 import { drawPick, takeChoice, choiceKind } from './rewards.js';
 import { teachTechnique, deckChoiceProblem, drawDeckPick } from './deck.js';
 import { doorChoices, knowsGlyph, learnGlyph, copyInscription, shutDoor } from './script.js';
@@ -540,8 +540,10 @@ function applyEffects(game, effects, from, ref, head) {
   const place = { q: s.at.q, r: s.at.r, type: where.poi, name: where.name };
   const events = [];
   const gain = (items) => {
-    addItems(p.inventory, items);
-    for (const [id, n] of Object.entries(items)) head.found[id] = (head.found[id] ?? 0) + n;
+    const { taken, left } = takeItems(p.inventory, items); // what doesn't fit is left behind, and said so
+    for (const [id, n] of Object.entries(taken)) head.found[id] = (head.found[id] ?? 0) + n;
+    const full = packFullEvent(left, s.at);
+    if (full) events.push(full);
   };
   const learn = (u32) => {
     const id = pickBlueprint(game, tierIndexOf(game.world, s.at), u32);

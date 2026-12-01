@@ -23,7 +23,7 @@ import { REWARD_POOLS, DECK_POOL_IDS, isRelicEntry } from '../data/rewards.js';
 import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned, isMastered } from './deck.js';
 import { pickWeighted, lootKind } from '../data/items.js';
 import { resolveGear } from '../data/gearLoot.js';
-import { addItems } from './inventory.js';
+import { takeItems, packFullEvent } from './inventory.js';
 import { findCard, chargeCapOf, maxChargesOf, pouchCapacityOf } from './pouch.js';
 import { relicRule, relicsNotCarried, gainRelic } from './relics.js';
 
@@ -117,9 +117,12 @@ export function choiceKind(c) {
  */
 export function takeChoice(game, c, where = {}) {
   switch (choiceKind(c)) {
-    case 'items':
-      addItems(game.player.inventory, c.items);
-      return { applied: { kind: 'items', items: { ...c.items } }, events: [], found: { ...c.items } };
+    case 'items': {
+      // What doesn't fit (a healing item's `carry`) is left behind, and said so.
+      const { taken, left } = takeItems(game.player.inventory, c.items);
+      const full = packFullEvent(left, where.at);
+      return { applied: { kind: 'items', items: { ...c.items } }, events: full ? [full] : [], found: taken };
+    }
     case 'card': {
       const e = findCard(game, c.card, where);
       return { applied: { kind: 'card', card: c.card, ...(e.left ? { left: true } : {}) }, events: [e], found: {} };

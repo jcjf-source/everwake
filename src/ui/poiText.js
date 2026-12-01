@@ -59,6 +59,12 @@ export const TYPE_HINTS = Object.freeze({
   pass: 'A stair cut into the cliff.',
 });
 
+/**
+ * What activating a waystone does (W09): shown on its place card and in its button's
+ * accessible name, so a player knows before they start a hold that winning it ends the expedition.
+ */
+export const WAYSTONE_HOLD = 'Activate to hold the stone: live through it and it carries you home with everything you carry, ending this expedition';
+
 /** The pass, once its guardian has fallen. */
 export const OPEN_STAIR = 'An empty stair, climbing into cloud.';
 
@@ -195,18 +201,19 @@ export function interactButton(o) {
       label: `Fight the ${foe} that holds ${o.poi.name} ${whereLong} (${THREAT_TEXT[o.guard.threat]})${o.guard.masters ? ': win to master a technique' : ''}`,
     };
   }
+  const holdNote = o.def.effect === 'waystone' ? `: hold it to go home, ending this expedition` : '';
   return {
     text: `${o.def.verb} ${TYPE_WORDS[o.poi.type]}`,
     where,
-    label: `${o.def.verb} ${o.poi.name} ${whereLong} (${stateText(o)})`,
+    label: `${o.def.verb} ${o.poi.name} ${whereLong} (${stateText(o)})${holdNote}`,
   };
 }
 
 /**
  * The place card (ui/hud.js): what the HUD shows of the site in reach, above its one main button.
- * `{ kicker, title, lines: [{ kind: 'guard' | 'mastery' | 'state' | 'hint', text }], threat }`: the kind of
+ * `{ kicker, title, lines: [{ kind: 'guard' | 'mastery' | 'state' | 'hold' | 'hint', text }], threat }`: the kind of
  * place and where it is ("Ruins · to the east"), its name, then who holds it and how the fight reads and
- * what beating it is worth (a technique mastered for good), what is left of it, and its hint. `threat` (systems/threat.js) is the guard's reading, or null for a site nobody holds.
+ * what beating it is worth (a technique mastered for good), what is left of it, for a waystone what its hold does, and its hint. `threat` (systems/threat.js) is the guard's reading, or null for a site nobody holds.
  */
 export function placeCard(o) {
   const where = o.direction === null || o.direction === undefined ? 'here' : `to the ${DIRECTION_NAMES[o.direction]}`;
@@ -218,6 +225,8 @@ export function placeCard(o) {
     if (o.guard.masters) lines.push({ kind: 'mastery', text: 'Beat it to master a technique: it starts in your deck on every expedition after' });
   // (A held site's own state waits until it is yours to use.)
   } else lines.push({ kind: 'state', text: cap(stateText(o)) });
+  // W09: a waystone's hold ends the expedition when it is won; say so before it starts.
+  if (!guard && o.def.effect === 'waystone') lines.push({ kind: 'hold', text: WAYSTONE_HOLD });
   if (hint) lines.push({ kind: 'hint', text: hint });
   return { kicker: `${o.def.name} · ${where}`, title: o.poi.name, lines, threat: o.guard?.threat ?? null };
 }

@@ -5,6 +5,34 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Faster fights
+- **The turn ends by itself** when nothing is left to play (no energy, nothing free in hand), a beat (0.55 s) after your last card: long enough to see it land, or to flee instead.
+- **A quicker rhythm:** enemies act 0.18 s apart (was 0.26 s), and the new hand is dealt at most 0.5 s after End turn (was 0.9 s).
+- **Bigger hits:** your base attack is 4 (was 2), so the starting kit strikes at 6. Every enemy has +1 attack to keep fights dangerous.
+- **Measured** (`npm run sim:battles`, a new wanderer, 40 fights each): actions per fight fell from 11 to 7 (wolf), 15 to 11 (boar), 20 to 11 (skeleton), 20 to 14 (two wolves), and most End turns are now automatic. Adders and crows usually fall in one turn. Expeditions (`npm run sim`, 30 seeds × 6): defeats 3% → 4% (cautious), 27% → 23% (greedy), 61% → 51% (rusher); without the enemies' extra attack it was 3%, 14%, 47%, and with +2 it was 7%, 29%, 65%.
+- Browser check: with no energy left the turn ends by itself.
+### Healing items have roles, and the pack has room for only so many
+- **Food and rations are eaten on the road, not in a fight.** In a battle a **healing potion** is the one thing that heals (still 12).
+- **Herbs no longer heal.** They are a material, carried home to craft Herbal Surge, Bandage and the rest, and for research. (The herb-wife on the road still trades two for a potion.)
+- **The pack holds at most 6 food, 4 rations and 3 healing potions.** Gathering stops when full (no turn passes); finds, loot and rewards beyond it are left behind, and the log says so. A full stack shows in gold on the HUD. Wood, stone, herbs and samples have no limit.
+- Thornknot's catch is now that potions heal half (herbs no longer heal).
+- **Measured** (`npm run sim`, 30 seeds × 6 expeditions, normal bots): defeats rose from 3% to 4% (cautious), 27% to 31% (greedy) and 61% to 67% (rusher). The normal bots never gathered past 6 food and 6 herbs, so for a **hoarder** (bots that gather up to 40, 20 seeds × 4): 24% to 29% (greedy) and 71% to 79% (rusher). The bots now stop gathering what the pack can't hold.
+- Tests: carrying in `tests/gathering.test.js`; the battle, item, relic and bot tests follow the new rules.
+### The weather and the Wakestorm can be heard, and felt
+- **Rain you can hear:** a drizzle is a light patter of single drops; rain fills in to a steady wash; a storm is heavy rain under gusting wind. Fog has only a low stir of air. The sound fades from one to the next as the weather changes, and is quiet at the sanctuary.
+- **Thunder** follows each lightning flash in a storm: a crack and a long roll when it falls close, a low rumble a few seconds later when it is far off.
+- **The Wakestorm:** when the sky reddens the land draws a long breath and the ground trembles; a low drone and a heaving breath grow through the warning; at 3 and 1 turns left a heartbeat and a jolt; when it strikes, a huge exhale and the whole screen shakes (less under shelter). Phones that can vibrate buzz on a strike in the open.
+- All of it is synthesised (no audio files), on the same switch and volume as the music, and quieter during a battle. With reduced motion set nothing shakes or vibrates; the sound is unchanged.
+- Tests: `tests/ambience.test.js`.
+
+### Fewer travel events
+- **Travel events come about a fifth less often:** each check is now 12% plus 1% per 5 Wake (was 15% plus 1% per 4), so 12% in the Quiet, 22% at Wake 50 and 32% at Wake 100 (was 15%, 27% and 40%). Checks still come every 6 move-cost of new ground and every 12 on walked ground.
+- **Measured** (`npm run sim`, cautious bots, 12 seeds × 4 expeditions): walks are stopped about 9 times per 100 steps, down from 11. Travel events fell from 3.5 to 2.8 per 100 steps; sighting a new site (3 per 100) is now the commonest stop.
+
+### Waystones say they take you home
+- **A waystone's place card now warns, in gold,** before you activate it: *Activate to hold the stone: live through it and it carries you home with everything you carry, ending this expedition*. The button's full name says it too. Before, nothing said that winning a hold ends the expedition, and in the Quiet (a single enemy) it felt as though touching the stone sent you home.
+- Tests: `tests/waystones.test.js` checks the warning.
+
 ### Healing beside the Pack
 - **Herbs, food, rations and healing potions are a column above the Pack** on the left edge, each as wide as the Pack button: the drawing of what it uses and what it heals ("+5"). The name is in its tooltip and read out in full. With healing to show, the column starts just under the status panel; on a phone on its side the buttons sit two by two above the Pack, at the bottom left.
 

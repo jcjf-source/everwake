@@ -3,6 +3,7 @@
  * the passive effects gear has in a fight.
  */
 import { test } from 'node:test';
+import { PLAYER_BASE } from '../src/entities/player.js';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/world/world.js';
 import { createGame, createTurnSystem } from '../src/core/game.js';
@@ -151,9 +152,9 @@ test('a built piece is carried, stacked, worn and taken off like any item', () =
   assert.equal(countOf(inv(game), keen), 1);
   assert.equal(countOf(inv(game), 'huntingKnife'), 1, 'the knife went back in the pack');
   assert.deepEqual(equipmentBonus(inv(game)), { attack: 5, defense: 1 });
-  assert.equal(playerStats(game.player).attack, 2 + 5);
+  assert.equal(playerStats(game.player).attack, PLAYER_BASE.attack + 5);
   const said = r.events.map(describeEvent).find((s) => s && s.includes('equip'));
-  assert.equal(said, 'You equip the keen short sword (hunting knife put away) · Attack 7 · Defense 1');
+  assert.equal(said, 'You equip the keen short sword (hunting knife put away) · Attack 9 · Defense 1');
   assert.ok(turns.perform(game, { type: 'equip', item: mail }).ok);
   assert.deepEqual(equipmentBonus(inv(game)), { attack: 5, defense: 3 });
   assert.deepEqual(turns.perform(game, { type: 'equip', item: keen }).reason, 'alreadyEquipped');

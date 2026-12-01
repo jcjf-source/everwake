@@ -225,4 +225,51 @@
   @keyframes rule-draw { from { transform: scaleX(0); opacity: 0; } }
   @keyframes emblem-glow { 50% { filter: brightness(1.35); } }
   @keyframes beckon { 50% { box-shadow: 0 0 0 4px rgba(236, 208, 140, 0.22), 0 0 26px rgba(236, 208, 140, 0.4); } }
+
+  /* ------------------------------------------------------------ the ground shaking (ui/quake.js)
+     The Wakestorm: a tremor when it is first felt, a jolt as it nears, a hard shake as it
+     strikes (less of one under shelter). The play area grows a little while it shakes so its
+     edges never show. Durations agree with QUAKES in ui/quake.js. */
+  .app[data-quake="near"] { animation: quake-near 0.45s linear; }
+  .app[data-quake="warn"] { animation: quake-warn 1.1s ease-out; }
+  .app[data-quake="sheltered"] { animation: quake-sheltered 0.9s ease-out; }
+  .app[data-quake="strike"] { animation: quake-strike 1.6s cubic-bezier(0.2, 0.6, 0.3, 1); }
+  @keyframes quake-near {
+    0%, 100% { translate: 0 0; scale: 1; }
+    15% { translate: 0 3px; scale: 1.006; }
+    35% { translate: 0 -2px; scale: 1.006; }
+    55% { translate: 0 2px; scale: 1.006; }
+    80% { translate: 0 -1px; scale: 1.003; }
+  }
+  @keyframes quake-warn {
+    0%, 100% { translate: 0 0; scale: 1; }
+    10% { translate: -2px 1px; scale: 1.008; }
+    20% { translate: 2px -1px; scale: 1.008; }
+    30% { translate: -2px -1px; scale: 1.008; }
+    40% { translate: 2px 1px; scale: 1.008; }
+    55% { translate: -1px 1px; scale: 1.005; }
+    70% { translate: 1px -1px; scale: 1.003; }
+    85% { translate: -1px 0; scale: 1.001; }
+  }
+  @keyframes quake-sheltered {
+    0%, 100% { translate: 0 0; scale: 1; }
+    8% { translate: -4px 3px; scale: 1.012; }
+    18% { translate: 4px -3px; scale: 1.012; }
+    30% { translate: -3px -2px; scale: 1.01; }
+    44% { translate: 3px 2px; scale: 1.008; }
+    60% { translate: -2px 1px; scale: 1.005; }
+    78% { translate: 1px -1px; scale: 1.002; }
+  }
+  @keyframes quake-strike {
+    0%, 100% { translate: 0 0; scale: 1; filter: none; }
+    4% { translate: -9px 7px; scale: 1.03; filter: brightness(1.5) saturate(1.3); }
+    10% { translate: 10px -8px; scale: 1.03; filter: brightness(1.15); }
+    17% { translate: -8px -6px; scale: 1.028; }
+    25% { translate: 7px 6px; scale: 1.025; filter: none; }
+    34% { translate: -6px 4px; scale: 1.02; }
+    44% { translate: 5px -4px; scale: 1.016; }
+    55% { translate: -3px -3px; scale: 1.012; }
+    67% { translate: 2px 2px; scale: 1.008; }
+    80% { translate: -1px 1px; scale: 1.004; }
+  }
 }

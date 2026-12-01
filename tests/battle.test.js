@@ -106,7 +106,8 @@ test('battle cards and the gear that gives them are valid', () => {
   assert.deepEqual(battleDeckFor(p.inventory), { slash: 4, lunge: 1, brace: 4, sidestep: 1 }, 'the starting kit: 10 cards');
   assert.deepEqual(battleDeckFor(createInventory()), {}, 'bare hands: basic actions only');
   const bp = battlePlayerFrom(p);
-  assert.deepEqual([bp.attack, bp.defense, bp.health, bp.pack], [playerStats(p).attack, playerStats(p).defense, 24, { rations: 2, healingPotion: 1 }]);
+  assert.deepEqual([bp.attack, bp.defense, bp.health, bp.pack], [playerStats(p).attack, playerStats(p).defense, 24, { healingPotion: 1 }]);
+  assert.equal(bp.pack.rations, undefined, 'rations are eaten on the road, not in a fight');
   assert.deepEqual(bp.honed, []);
   // The run deck: techniques added, gear cards cut, honed cards named.
   p.deck = { techniques: ['rend', 'rend', 'flick'], honed: ['slash'], cut: { brace: 1, cleave: 2 } };
@@ -311,16 +312,19 @@ test('keywords: Exhaust is gone for the battle, Retain stays in hand, Surge give
 });
 
 test('the basic actions: Strike and Use item cost 1 energy; End turn and Flee end the turn', () => {
-  const b = battleWith({ player: { health: 10, pack: { herbs: 1 } }, enemies: [wolf(1), wolf(2)] });
+  const b = battleWith({ player: { health: 10, pack: { healingPotion: 1 } }, enemies: [wolf(1), wolf(2)] });
   assert.deepEqual(b.hand(), [], 'no cards at all');
   assert.deepEqual([...new Set(b.options().map((a) => a.type))].sort(), ['endTurn', 'flee', 'strike', 'use']);
   const r = b.act({ type: 'strike', target: 2 });
   assert.equal(r.events[0].damage, damageOf(4 - 1, WOLF.defense), 'a weak blow');
-  const u = b.act({ type: 'use', item: 'herbs' });
-  assert.equal(u.events[0].healed, ITEMS.herbs.heal);
+  const u = b.act({ type: 'use', item: 'healingPotion' });
+  assert.equal(u.events[0].healed, ITEMS.healingPotion.heal);
   assert.equal(b.player().energy, BATTLE_ENERGY - 2);
-  assert.equal(b.check({ type: 'use', item: 'herbs' }).reason, 'noItem');
-  assert.deepEqual(b.used(), { herbs: 1 });
+  assert.equal(b.check({ type: 'use', item: 'healingPotion' }).reason, 'noItem');
+  assert.deepEqual(b.used(), { healingPotion: 1 });
+  // Food and herbs never come into a fight.
+  assert.throws(() => battleWith({ player: { pack: { food: 1 } } }), /heals in a fight/);
+  assert.throws(() => battleWith({ player: { pack: { herbs: 1 } } }), /heals in a fight/);
 });
 
 test('fleeing: the enemies act first, then you are away; a Weeping Stone forbids it', () => {
@@ -663,7 +667,7 @@ test('win, with loot rolled for each enemy by its home; and defeat', () => {
 // ---------------------------------------------------------------- saves
 
 test('save round trip: a restored battle plays on identically', () => {
-  const b = battleWith({ player: { cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1, rend: 1, riposte: 1, surge: 1 }, honed: ['brace'], pack: { herbs: 2 } }, enemies: [wolf(1), enemy('boar', 2)] });
+  const b = battleWith({ player: { cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1, rend: 1, riposte: 1, surge: 1 }, honed: ['brace'], pack: { healingPotion: 2 } }, enemies: [wolf(1), enemy('boar', 2)] });
   b.act(b.options()[0]);
   const r = restoreBattle(JSON.parse(JSON.stringify(b.serialize())), SEED);
   assert.ok(r.ok, r.error);
@@ -732,7 +736,7 @@ test('fuzz: random battles stay consistent and round-trip at every action; scram
     const enemies = Array.from({ length: rng.int(1, 3) }, (_, i) => enemy(kinds[rng.int(0, kinds.length - 1)], i + 1));
     const b = createBattle({
       seedNumber: n, origin: O, enemies,
-      player: you({ health: 60, maxHealth: 60, cards: all, honed: n % 2 ? ['slash', 'rend', 'flurry'] : [], pack: { herbs: 1 }, pouch: [{ id: 'whirlwind', charges: 2 }] }),
+      player: you({ health: 60, maxHealth: 60, cards: all, honed: n % 2 ? ['slash', 'rend', 'flurry'] : [], pack: { healingPotion: 1 }, pouch: [{ id: 'whirlwind', charges: 2 }] }),
       rules: n % 3 ? rulesWith({}) : rulesWith({ twinStrike: true, keepBlock: true, energy: 1, startBleed: 2, thorns: 1 }),
     });
     for (let t = 0; t < 60 && !b.outcome(); t++) {

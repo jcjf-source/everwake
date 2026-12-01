@@ -12,6 +12,8 @@ import { createBattle, restoreBattle } from '../src/systems/battle.js';
 import { arrivalTurn, holdWaves, isAttuned, attunedOf, checkStartAt } from '../src/systems/waystones.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { describeEvents } from '../src/ui/clockText.js';
+import { interactOptions } from '../src/systems/pois.js';
+import { placeCard, interactButton, WAYSTONE_HOLD } from '../src/ui/poiText.js';
 
 const MAP = [
   'S . . . . . . . . . . . . . . .',
@@ -235,4 +237,14 @@ test('saves keep attuned waystones, and refuse one that names no waystone', asyn
   const bad = JSON.parse(JSON.stringify(data));
   bad.progress.attuned = [{ q: w.sanctuary.q, r: w.sanctuary.r }];
   assert.match(restoreGame(bad, { radius: WORLD.radius }).error, /no waystone/);
+});
+
+test('a waystone says before its hold that winning it ends the expedition', () => {
+  const { game } = setup();
+  const o = interactOptions(game).find((x) => hexEquals(x.at, STONE));
+  assert.ok(o, 'the stone is in reach');
+  const card = placeCard(o);
+  assert.ok(card.lines.some((l) => l.kind === 'hold' && l.text === WAYSTONE_HOLD), 'the place card warns');
+  assert.match(interactButton(o).label, /ending this expedition/, 'and so does the button');
+  assert.match(interactButton(o).text, /^Activate waystone$/, 'its short text is unchanged');
 });

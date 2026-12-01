@@ -227,14 +227,18 @@ test('a consumable used in battle comes out of the pack; your health is the batt
   place(game, hex(6, 3));
   foe(game, 'wolf', hex(7, 3));
   game.player.health = 10;
-  addItem(game.player.inventory, 'herbs', 2);
+  addItem(game.player.inventory, 'healingPotion', 1);
+  addItem(game.player.inventory, 'food', 2);
   wait(turns, game);
-  const before = countOf(game.player.inventory, 'herbs');
-  const r = turns.perform(game, { type: 'battleBasic', kind: 'use', item: 'herbs' });
+  const before = countOf(game.player.inventory, 'healingPotion');
+  assert.equal(game.battle.player().pack.food, undefined, 'food stays in the pack, out of the fight');
+  assert.equal(turns.perform(game, { type: 'battleBasic', kind: 'use', item: 'food' }).ok, false);
+  const r = turns.perform(game, { type: 'battleBasic', kind: 'use', item: 'healingPotion' });
   assert.ok(r.ok, r.reason);
-  assert.equal(countOf(game.player.inventory, 'herbs'), before - 1);
+  assert.equal(countOf(game.player.inventory, 'healingPotion'), before - 1);
+  assert.equal(countOf(game.player.inventory, 'food'), 2);
   assert.equal(game.player.health, game.battle.player().health);
-  assert.equal(game.battle.player().pack.herbs, before - 1);
+  assert.equal(game.battle.player().pack.healingPotion ?? 0, before - 1);
 });
 
 // ---------------------------------------------------------------- ending
@@ -396,11 +400,9 @@ test('choosing in the scene: one choice is taken at once; several are picked', (
   const w2 = foe(game, 'wolf', hex(6, 4));
   wait(turns, game);
   game.player.health = 20;
-  addItem(game.player.inventory, 'herbs', 1);
-  // Bring the pack and health into the battle as the game would have them.
+  // Bring health into the battle as the game would have it (the pack: the kit's potion; rations stay out).
   const data = game.battle.serialize();
   data.player.health = 20;
-  data.player.pack = { ...data.player.pack, herbs: (data.player.pack.herbs ?? 0) + 1 };
   data.hand = ['lunge', 'brace', 'slash', 'holdFast'];
   data.player.energy = 1;
   game.battle = restoreBattle(data, game.world.seedNumber >>> 0).battle;
@@ -418,10 +420,9 @@ test('choosing in the scene: one choice is taken at once; several are picked', (
   assert.deepEqual(BT.tapChoice(b, c.pending, w2.id), { action: { type: 'card', index: 2, target: w2.id } });
   assert.equal(BT.tapChoice(b, c.pending, 999), null, 'not a choice');
   assert.equal(BT.tapChoice(b, c.pending, null), null, 'a tap on no enemy');
-  // Use item: choose what (rations and herbs); one choice goes at once.
-  c = BT.startChoice(b, { kind: 'use' });
-  assert.equal(BT.resolveChoice(b, c.pending).stage, 'item');
-  assert.deepEqual(BT.pickChoice(b, c.pending, { item: 'herbs' }), { action: { type: 'use', item: 'herbs' } });
+  // Use item: the potion is the one thing to use, so it goes at once.
+  assert.deepEqual(Object.keys(b.player().pack), ['healingPotion']);
+  assert.deepEqual(BT.startChoice(b, { kind: 'use' }), { action: { type: 'use', item: 'healingPotion' } });
   // End turn and Flee: nothing to choose.
   assert.deepEqual(BT.startChoice(b, { kind: 'endTurn' }), { action: { type: 'endTurn' } });
   assert.deepEqual(BT.startChoice(b, { kind: 'flee' }), { action: { type: 'flee' } });

@@ -4,12 +4,17 @@
  *
  * Every item has an `id`, a `name` (and `plural` where it differs), a
  * `kind` and a short `about` line:
- *  - 'material': wood and stone. Carried, not used (crafting and building
- *    come later);
+ *  - 'material': wood, stone and herbs. Carried, not used in the field: they
+ *    pay for crafting and research at the sanctuary (herbs make the healing
+ *    cards, Herbal Surge and Bandage);
  *  - 'sample' (W13): an anomaly sample, carried home for research
  *    (data/research.js); not used in the field;
  *  - 'consumable': used up by a `use` action (one turn) to restore `heal`
- *    health, up to the maximum; `verb` is the button word (Eat, Drink…);
+ *    health, up to the maximum; `verb` is the button word (Eat, Drink…).
+ *    `carry` is the most of it the pack holds (more is left behind: gathering
+ *    stops, finds over it stay where they lay; systems/inventory.js takeItems).
+ *    `fieldOnly` (food and rations): eaten on the map, never in a battle, so a
+ *    potion is the one heal in a fight;
  *  - 'weapon' / 'armor': worn in the slot of the same name by an `equip`
  *    action (one turn), adding `attack` / `defense` to the player's stats,
  *    and `battleCards` (G07): the battle cards it adds to the battle deck,
@@ -45,10 +50,10 @@ export const SLOTS = Object.freeze(['weapon', 'offhand', 'armor', 'charm']);
 const defs = [
   { id: 'wood', name: 'Wood', kind: 'material', about: 'Deadfall and branches.' },
   { id: 'stone', name: 'Stone', kind: 'material', about: 'Loose, workable stone.' },
-  { id: 'herbs', name: 'Herbs', kind: 'consumable', verb: 'Use', heal: 5, about: 'Bitter leaves that close small wounds.' },
-  { id: 'food', name: 'Food', kind: 'consumable', verb: 'Eat', heal: 3, about: 'Berries, fish or game, found on the way.' },
-  { id: 'rations', name: 'Rations', kind: 'consumable', verb: 'Eat', heal: 4, about: 'Dried food packed at the sanctuary.' },
-  { id: 'healingPotion', name: 'Healing potion', plural: 'Healing potions', kind: 'consumable', verb: 'Drink', heal: 12, about: 'A small flask of restorative tincture.' },
+  { id: 'herbs', name: 'Herbs', kind: 'material', about: 'Bitter leaves. Worked at the sanctuary into salves and bandages.' },
+  { id: 'food', name: 'Food', kind: 'consumable', verb: 'Eat', heal: 3, carry: 6, fieldOnly: true, about: 'Berries, fish or game, found on the way. Eaten on the road, not in a fight.' },
+  { id: 'rations', name: 'Rations', kind: 'consumable', verb: 'Eat', heal: 4, carry: 4, fieldOnly: true, about: 'Dried food packed at the sanctuary. Eaten on the road, not in a fight.' },
+  { id: 'healingPotion', name: 'Healing potion', plural: 'Healing potions', kind: 'consumable', verb: 'Drink', heal: 12, carry: 3, about: 'A small flask of restorative tincture. The one thing that heals in a fight.' },
   // W13: anomaly samples, research inputs (data/research.js SAMPLES).
   { id: 'stillwaterSample', name: 'Stillwater sample', plural: 'Stillwater samples', kind: 'sample', about: 'A sealed flask of water that never ripples.' },
   { id: 'driftSample', name: 'Drift sample', plural: 'Drift samples', kind: 'sample', about: 'A twist of air that keeps turning in its jar.' },
@@ -302,6 +307,8 @@ export function validateItem(d) {
     case 'consumable':
       if (typeof d.verb !== 'string' || !d.verb) problems.push(`${d.id}: missing verb`);
       if (!posInt(d.heal)) problems.push(`${d.id}: heal must be an integer >= 1`);
+      if (d.carry !== undefined && !posInt(d.carry)) problems.push(`${d.id}: carry must be an integer >= 1`);
+      if (d.fieldOnly !== undefined && typeof d.fieldOnly !== 'boolean') problems.push(`${d.id}: fieldOnly must be true or false`);
       break;
     case 'weapon':
       if (!posInt(d.attack)) problems.push(`${d.id}: attack must be an integer >= 1`);

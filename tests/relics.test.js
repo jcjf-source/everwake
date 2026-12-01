@@ -137,7 +137,7 @@ test('relics: two slots; a third is carried; slotting is free, logged, and refus
   assert.deepEqual(slottedRelics(game), ['thornknot', 'emberTooth']);
   assert.equal(relicRule(game, 'pickExtra'), 0, 'an unslotted relic does nothing');
   assert.equal(relicRule(game, 'thorns'), 1);
-  assert.deepEqual(relicRule(game, 'halfHeal'), ['herbs', 'healingPotion']);
+  assert.deepEqual(relicRule(game, 'halfHeal'), ['healingPotion']);
   assert.equal(describeEvents(off.events), 'You unslot the Hollow Coin');
 });
 
@@ -184,17 +184,17 @@ test('Weeping Stone: no fleeing (by Flee or a card), and +2 health after a fight
   assert.ok(health.amount >= 0 && health.amount <= 2);
 });
 
-test('Thornknot: an enemy that strikes you takes 1; herbs and potions heal half, and that shows the catch', () => {
+test('Thornknot: an enemy that strikes you takes 1; potions heal half, and that shows the catch', () => {
   const { game, turns } = setup();
   gainRelic(game, 'thornknot');
-  // In the world: herbs (5) heal 3.
+  // In the world: a potion (12) heals 6.
   game.player.health = 10;
-  game.player.inventory.items.herbs = 2;
-  const used = turns.perform(game, { type: 'use', item: 'herbs' });
-  assert.equal(used.events[0].healed, 3);
+  game.player.inventory.items.healingPotion = 2;
+  const used = turns.perform(game, { type: 'use', item: 'healingPotion' });
+  assert.equal(used.events[0].healed, 6);
   assert.equal(used.events[0].halved, true);
   assert.ok(used.events.some((e) => e.type === 'relicRevealed' && e.relic === 'thornknot'));
-  assert.match(describeEvents(used.events), /\+3 health \(halved\)/);
+  assert.match(describeEvents(used.events), /\+6 health \(halved\)/);
   // Food is not halved.
   game.player.inventory.items.food = 1;
   assert.equal(turns.perform(game, { type: 'use', item: 'food' }).events[0].healed, 3);

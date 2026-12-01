@@ -262,6 +262,7 @@ html, body {
 .place-card__action { flex: 0 0 auto; }
 /* What beating a guard is worth: in gold, under who holds it. */
 .place-card__lines li[data-kind="mastery"] { color: var(--gold-hi); font-style: italic; }
+.place-card__lines li[data-kind="hold"] { color: var(--gold-hi); }
 
 /* The brief (ui/briefText.js): what a new wanderer is told on setting out, above the rest of the bottom stack. */
 .hud-brief {
@@ -633,6 +634,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .inv-item__icon { width: 2.1rem; height: 2.1rem; flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
 .inv-item--empty { color: var(--fog); }
 .inv-item--empty .inv-item__icon { opacity: 0.55; filter: grayscale(0.6); }
+.inv-item--full { color: var(--gold-hi); } /* as much as the pack holds (data/items.js carry) */
 
 /* The Pack: a drawn rucksack on the left edge, vertically centred (the view buttons' mirror on the right). */
 .hud-pack {
