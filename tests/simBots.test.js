@@ -10,7 +10,7 @@ import { createWorld } from '../src/world/world.js';
 import { createGame } from '../src/core/game.js';
 import { addItem } from '../src/systems/inventory.js';
 
-const FIGHTER = { health: 24, attack: 4, defense: 1, cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1 }, pack: { rations: 2, healingPotion: 1 } };
+const FIGHTER = { health: 24, attack: 4, defense: 1, cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1 }, pack: { healingPotion: 1 } };
 
 /** A battle against a wolf (it bites on its first turn) with a fighter at `health` who has nothing to block with. */
 function hurt(health, seed = 7919) {
@@ -55,17 +55,18 @@ test('a fight reports the items used and what they healed', () => {
   assert.equal(none.healed, 0);
 });
 
-test('the expedition bot eats rations and food before herbs, and keeps the potion for when it is low', () => {
+test('the expedition bot eats rations and food on the road, never herbs, and keeps the potion for when it is low', () => {
   const game = createGame(createWorld('everwake', 40));
   const p = game.player;
   addItem(p.inventory, 'herbs', 2);
+  addItem(p.inventory, 'food', 2);
   p.health = Math.floor(0.55 * p.maxHealth);
   const explorer = createExplorer(STRATEGIES.greedy);
   assert.deepEqual(explorer.next(game), { type: 'use', item: 'rations' });
-  p.inventory.items.rations = 0;
   delete p.inventory.items.rations;
-  assert.deepEqual(explorer.next(game), { type: 'use', item: 'herbs' });
-  delete p.inventory.items.herbs;
+  assert.deepEqual(explorer.next(game), { type: 'use', item: 'food' });
+  delete p.inventory.items.food;
+  assert.notDeepEqual(explorer.next(game), { type: 'use', item: 'herbs' }, 'herbs are for crafting');
   assert.notDeepEqual(explorer.next(game), { type: 'use', item: 'healingPotion' }, 'not at 55%');
   p.health = Math.floor(0.3 * p.maxHealth);
   assert.deepEqual(explorer.next(game), { type: 'use', item: 'healingPotion' });

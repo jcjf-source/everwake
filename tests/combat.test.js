@@ -75,30 +75,32 @@ test('Task 10 on-map combat is gone: no Attack, Defend or world Flee action', ()
 
 // ---------------------------------------------------------------- consumables
 
-test('herbs and food heal (capped), use one item and one turn; refusals cost nothing', () => {
+test('food heals (capped), uses one item and one turn; herbs are not eaten; refusals cost nothing', () => {
   const { game, turns } = setup();
   place(game, hex(6, 2));
+  addItem(game.player.inventory, 'food', 2);
   addItem(game.player.inventory, 'herbs', 2);
   let before = snapshot(game);
-  let r = act(turns, game, { type: 'use', item: 'herbs' });
+  let r = act(turns, game, { type: 'use', item: 'food' });
   assert.deepEqual([r.ok, r.reason], [false, 'fullHealth']);
   assert.equal(snapshot(game), before);
   assert.deepEqual(useOptions(game), [], 'no Use button at full health');
 
   game.player.health = 17;
-  assert.deepEqual(useOptions(game).map((o) => [o.item, o.heal, o.count]), [['herbs', ITEMS.herbs.heal, 2], ['rations', 4, 2], ['healingPotion', 7, 1]],
-    'every carried consumable, in item order; the heal shown is capped');
-  r = act(turns, game, { type: 'use', item: 'herbs' });
+  assert.deepEqual(useOptions(game).map((o) => [o.item, o.heal, o.count]), [['food', ITEMS.food.heal, 2], ['rations', 4, 2], ['healingPotion', 7, 1]],
+    'every carried consumable, in item order (not herbs); the heal shown is capped');
+  r = act(turns, game, { type: 'use', item: 'food' });
   assert.ok(r.ok);
   assert.equal(game.clock.turn, 1);
-  assert.deepEqual(r.events, [{ type: 'used', item: 'herbs', healed: 5, health: 22, maxHealth: 24, left: 1 }]);
-  assert.equal(countOf(game.player.inventory, 'herbs'), 1);
-  r = act(turns, game, { type: 'use', item: 'herbs' });
+  assert.deepEqual(r.events, [{ type: 'used', item: 'food', healed: 3, health: 20, maxHealth: 24, left: 1 }]);
+  assert.equal(countOf(game.player.inventory, 'food'), 1);
+  game.player.health = 22;
+  r = act(turns, game, { type: 'use', item: 'food' });
   assert.equal(r.events[0].healed, 2, 'capped at full health');
-  assert.equal(countOf(game.player.inventory, 'herbs'), 0);
+  assert.equal(countOf(game.player.inventory, 'food'), 0);
 
   game.player.health = 10;
-  for (const [item, reason] of [['herbs', 'noItem'], ['food', 'noItem'], ['wood', 'notUsable'], ['toString', 'notUsable'], [undefined, 'notUsable']]) {
+  for (const [item, reason] of [['herbs', 'notUsable'], ['food', 'noItem'], ['wood', 'notUsable'], ['toString', 'notUsable'], [undefined, 'notUsable']]) {
     before = snapshot(game);
     r = act(turns, game, { type: 'use', item });
     assert.deepEqual([r.ok, r.reason], [false, reason], String(item));

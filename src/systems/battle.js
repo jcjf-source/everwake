@@ -15,7 +15,7 @@
  * an empty draw pile reshuffles the discard (seeded). The basic actions
  * are always there, so a bad hand is never a dead end:
  *  - Strike (1 energy): a weak attack (−1) on any enemy;
- *  - Use item (1 energy): a consumable from the battle's pack (heals);
+ *  - Use item (1 energy): a consumable from the battle's pack (heals; potions, not food: battlePackFor);
  *  - End turn;
  *  - Flee: ends the turn; the enemies carry out what they show, and then
  *    you are away (a blow that takes your last health is a defeat). A
@@ -208,10 +208,10 @@ export function battleDeckFor(inventory) {
   return cards;
 }
 
-/** The consumables in `inventory` a battle can use: `{ item: count }`. */
+/** The consumables in `inventory` a battle can use: `{ item: count }`. Not food or rations (`fieldOnly`): a potion is the heal in a fight. */
 export function battlePackFor(inventory) {
   const pack = {};
-  for (const [id, n] of Object.entries(inventory.items ?? {})) if (itemDef(id)?.kind === 'consumable' && n > 0) pack[id] = n;
+  for (const [id, n] of Object.entries(inventory.items ?? {})) if (itemDef(id)?.kind === 'consumable' && !itemDef(id).fieldOnly && n > 0) pack[id] = n;
   return pack;
 }
 
@@ -314,7 +314,7 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
     if (!Number.isSafeInteger(player[k]) || player[k] < (k === 'health' || k === 'maxHealth' ? 1 : 0)) throw new RangeError(`player ${k} is invalid`);
   }
   for (const [id, n] of Object.entries(player.pack ?? {})) {
-    if (itemDef(id)?.kind !== 'consumable' || !Number.isSafeInteger(n) || n < 1) throw new RangeError(`the battle pack holds consumables only, not ${n} ${id}`);
+    if (itemDef(id)?.kind !== 'consumable' || itemDef(id).fieldOnly || !Number.isSafeInteger(n) || n < 1) throw new RangeError(`the battle pack holds what heals in a fight only, not ${n} ${id}`);
   }
   const p = {
     health: player.health, maxHealth: player.maxHealth, attack: player.attack, defense: player.defense,
@@ -1182,6 +1182,8 @@ function restoreChecked(data, seedNumber) {
   if (typeof p.twinUsed !== 'boolean') return fail('player twinUsed must be true or false');
   // A save from before Follow-up has no `struck`: nothing struck yet this turn.
   if (p.struck !== undefined && !smallCount(p.struck)) return fail('player struck must be a small whole number');
+  // A save from before herbs were a material may have them in the pack: they stay in the inventory, out of the fight.
+  if (p.pack && typeof p.pack === 'object' && !Array.isArray(p.pack) && Object.hasOwn(p.pack, 'herbs')) delete p.pack.herbs;
   const packErr = bundleProblem(p.pack, (id) => itemDef(id)?.kind === 'consumable', 'battle pack');
   if (packErr) return fail(packErr);
 

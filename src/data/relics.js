@@ -110,8 +110,8 @@ const defs = [
     name: 'Thornknot',
     about: 'A fist of briar, tied tight. It pricks whoever holds it.',
     upside: 'Enemies that strike you take 1 damage.',
-    catch: 'Herbs and healing potions heal you half as much.',
-    rules: { thorns: 1, halfHeal: ['herbs', 'healingPotion'] },
+    catch: 'Healing potions heal you half as much.',
+    rules: { thorns: 1, halfHeal: ['healingPotion'] },
     catchRules: ['halfHeal'],
   },
   {

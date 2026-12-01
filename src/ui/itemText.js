@@ -49,7 +49,7 @@ export function bonusText(id) {
 /** What an item does, for the panel: "+12 health", "+2 attack", or "material". */
 export function effectText(id) {
   const d = itemDef(id);
-  if (d.kind === 'consumable') return `+${d.heal} health`;
+  if (d.kind === 'consumable') return `+${d.heal} health${d.fieldOnly ? ', not in a fight' : ''}${d.carry ? `, carry up to ${d.carry}` : ''}`;
   if (d.kind === 'material') return 'material';
   if (d.kind === 'sample') return 'research sample';
   return bonusText(id);
@@ -64,14 +64,14 @@ export const describePassives = (rules) => { const said = describeRules(rules); 
 export const describeStats = (s) => `Attack ${s.attack} · Defense ${s.defense}`;
 
 /**
- * The HUD inventory line, `[{ id, name, count }]`: the four gathered
+ * The HUD inventory line, `[{ id, name, count, cap }]` (`cap`: the most the pack holds, or null): the four gathered
  * resources, always (so an empty one reads "0"). It stays this short so it
  * never covers the map on small screens; supplies, loot and gear are listed
  * in the Pack dialog beside it, and consumables also appear as Use buttons
  * when hurt.
  */
 export const inventoryEntries = (inventory) =>
-  RESOURCE_KINDS.map((id) => ({ id, name: ITEMS[id].name, count: countOf(inventory, id) }));
+  RESOURCE_KINDS.map((id) => ({ id, name: ITEMS[id].name, count: countOf(inventory, id), cap: ITEMS[id].carry ?? null }));
 
 /** "Wood 2 · Stone 0 · Herbs 1 · Food 0" (the inventory line's text). */
 export const describeInventory = (inventory) =>
@@ -88,6 +88,10 @@ export function describeItemEvent(e) {
     }
     case 'unequipped':
       return `You take off the ${itemNoun(e.item)} · ${describeStats(e)}`;
+    case 'packFull': {
+      const what = Object.entries(e.left).map(([id, n]) => `${n} ${lower(n === 1 ? ITEMS[id].name : ITEMS[id].plural ?? ITEMS[id].name)}`).join(', ');
+      return `No room in your pack: ${what} left behind`;
+    }
     default:
       return null;
   }

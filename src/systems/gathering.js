@@ -14,7 +14,7 @@
 import { NODE_KINDS } from '../data/resources.js';
 import { hexDistance, hexNeighbor, DIRECTIONS } from '../world/hex.js';
 import { planRoute } from './movement.js';
-import { addItem } from './inventory.js';
+import { addItem, roomFor } from './inventory.js';
 import { effectsOf } from '../data/upgrades.js';
 
 /** Hexes away from a node that the player may gather it from. */
@@ -41,7 +41,8 @@ export function nodeState(game, h) {
  * May the player gather the node at `at` now? Changes nothing.
  * Reasons are checked in this order, so nothing about an unmapped hex leaks.
  * @returns {{ ok: true, state: NodeState }
- *   | { ok: false, reason: 'outside' | 'unexplored' | 'noNode' | 'tooFar' | 'depleted' }}
+ *   | { ok: false, reason: 'outside' | 'unexplored' | 'noNode' | 'tooFar' | 'depleted' | 'packFull' }}
+ * `packFull`: the pack holds as much of the node's resource as it can (data/items.js `carry`).
  */
 export function checkGather(game, at) {
   if (!game.world.has(at)) return { ok: false, reason: 'outside' };
@@ -50,17 +51,19 @@ export function checkGather(game, at) {
   if (!state) return { ok: false, reason: 'noNode' };
   if (hexDistance(game.player.position, at) > GATHER_REACH) return { ok: false, reason: 'tooFar' };
   if (state.left <= 0) return { ok: false, reason: 'depleted' };
+  if (roomFor(game.player.inventory, state.node.resource) <= 0) return { ok: false, reason: 'packFull' };
   return { ok: true, state };
 }
 
 /**
  * Take one gather from the node at `at` (already validated): record it in
- * the world changes and add the yield to the player's inventory.
+ * the world changes and add the yield to the player's inventory, as much of it as fits
+ * (the gather is spent all the same: what doesn't fit drops back into the bushes).
  * @returns {{ type: 'gathered', at: Hex, kind: string, resource: string, amount: number, left: number, total: number }}
  */
 export function gatherFrom(game, at) {
   const { node, def } = nodeState(game, at);
-  const amount = def.yield + effectsOf(game).gather; // Scavenger (Task 12)
+  const amount = Math.min(def.yield + effectsOf(game).gather, roomFor(game.player.inventory, node.resource)); // Scavenger (Task 12)
   game.changes.recordGather(at, 1);
   const total = addItem(game.player.inventory, node.resource, amount);
   const left = nodeState(game, at).left;

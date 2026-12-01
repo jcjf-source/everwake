@@ -129,12 +129,14 @@ export function createHud(el, handlers) {
       ensureCardArtDefs(document);
       el.inventory.replaceChildren(...entries.map((e) => {
         const span = document.createElement('span');
-        span.className = e.count > 0 ? 'inv-item' : 'inv-item inv-item--empty';
+        const full = e.cap != null && e.count >= e.cap;
+        span.className = `inv-item${e.count > 0 ? '' : ' inv-item--empty'}${full ? ' inv-item--full' : ''}`;
         span.dataset.resource = e.id;
-        span.title = `${e.name} ${e.count}`;
+        span.title = e.cap != null ? `${e.name} ${e.count} of ${e.cap}${full ? ' (pack full)' : ''}` : `${e.name} ${e.count}`;
         const art = itemIcon(e.id);
         span.innerHTML = `${art ? iconSvg(art, 'icon-art inv-item__icon') : ''}<span class="sr-only">${e.name} </span>`;
         span.append(String(e.count));
+        if (full) span.insertAdjacentHTML('beforeend', '<span class="sr-only"> (pack full)</span>');
         return span;
       }));
     },
@@ -144,7 +146,7 @@ export function createHud(el, handlers) {
      * order ui/contextActions.js gives them), each as one button, in the
      * place it belongs:
      *  - healing (`use`) in a column above the Pack on the left edge, each
-     *    its drawing with the short form of its text under it ("Herbs +5");
+     *    its drawing with the short form of its text under it ("Food +3");
      *  - making camp beside Wait: like waiting, it is always there to do;
      *  - the place in reach (the first button with a `card`: ui/poiText.js
      *    placeCard) on the **place card** at the bottom: what it is, who

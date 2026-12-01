@@ -41,7 +41,7 @@ import { tierOf } from '../world/tiers.js';
 import { floodWalkable } from '../world/world.js';
 import { hashInts } from '../core/rng.js';
 import { SANCTUARY_WARD } from './enemies.js';
-import { addItem, equip, equippedIn } from './inventory.js';
+import { addItem, takeItems, packFullEvent, equip, equippedIn } from './inventory.js';
 import { itemDef, slotOf } from '../data/items.js';
 import { carriesRelic, gainRelic } from './relics.js';
 import { relicDef } from '../data/relics.js';
@@ -268,8 +268,9 @@ export function recoverRemains(game) {
   const r = remainsOf(game);
   const inv = game.player.inventory;
   const where = { at: copy(r.at), poi: 'remains', name: REMAINS_NAME };
-  const items = { ...r.items };
-  for (const [id, n] of Object.entries(r.items)) addItem(inv, id, n);
+  // The healing items up to what the pack holds (data/items.js `carry`); the rest is left with the bones.
+  const { taken, left } = takeItems(inv, r.items);
+  const items = { ...taken };
   const worn = [];
   for (const [slot, id] of Object.entries(r.equipped)) {
     addItem(inv, id, 1);
@@ -279,7 +280,8 @@ export function recoverRemains(game) {
   const found = [];
   for (const id of r.relics) if (!carriesRelic(game, id)) found.push(gainRelic(game, id, where));
   game.progress.remains = null;
-  return [{ type: 'remainsRecovered', ...where, items, equipped: worn, relics: found.map((e) => e.relic) }, ...found];
+  const full = packFullEvent(left, r.at);
+  return [{ type: 'remainsRecovered', ...where, items, equipped: worn, relics: found.map((e) => e.relic) }, ...(full ? [full] : []), ...found];
 }
 
 /** The remains the player can recover now: `[{ at }]` (none or one). */

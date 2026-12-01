@@ -13,7 +13,11 @@
  * holds what is carried spare. Equipping moves one unit from `items` into
  * the slot (and the item it replaces back); unequipping moves it back.
  *
- * Carry capacity is not modelled yet (see docs/TECHNICAL.md). The rules for
+ * Carrying: the healing items have a most the pack holds (data/items.js
+ * `carry`; `capOf`, `roomFor`). `addItem` adds exactly what it is told (the
+ * starting kit, saves, gear); everything found or gathered goes through
+ * `takeItems`, which takes what fits and reports the rest as left behind.
+ * Other items have no limit yet (see docs/TECHNICAL.md). The rules for
  * when these may be done (and what they cost) are in systems/items.js.
  * Simulation only (no DOM).
  */
@@ -44,6 +48,31 @@ export function addItem(inventory, id, qty) {
   inventory.items[id] = countOf(inventory, id) + qty;
   return inventory.items[id];
 }
+
+/** The most of `id` the pack holds (Infinity for anything without a `carry`). */
+export const capOf = (id) => itemDef(id)?.carry ?? Infinity;
+
+/** How many more of `id` fit in the pack (0 when full; Infinity without a limit). */
+export const roomFor = (inventory, id) => Math.max(0, capOf(id) - countOf(inventory, id));
+
+/**
+ * Take what fits of `bundle` (`{ id: count }`) into the pack: `{ taken, left }`,
+ * each `{ id: count }` (empty when none). What doesn't fit is left behind.
+ */
+export function takeItems(inventory, bundle) {
+  const taken = {};
+  const left = {};
+  for (const [id, n] of Object.entries(bundle ?? {})) {
+    const fit = Math.min(n, roomFor(inventory, id));
+    if (fit > 0) { addItem(inventory, id, fit); taken[id] = fit; }
+    if (n > fit) left[id] = n - fit;
+  }
+  return { taken, left };
+}
+
+/** A `packFull` event for what was left behind, or null when everything fitted. */
+export const packFullEvent = (left, at = null) =>
+  Object.keys(left).length ? { type: 'packFull', left: { ...left }, ...(at ? { at: { q: at.q, r: at.r } } : {}) } : null;
 
 /** Add every `{ id: count }` in `bundle`. */
 export function addItems(inventory, bundle) {

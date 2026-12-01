@@ -57,7 +57,11 @@ test('item definitions are valid; every loot table names real items', () => {
   assert.ok(validateItem({ id: 'x', name: 'X', about: 'x', kind: 'weapon' }).some((p) => p.includes('attack')));
   assert.ok(validateItem({ id: 'x', name: 'X', about: 'x', kind: 'gem' }).some((p) => p.includes('unknown kind')));
   for (const id of ['wood', 'stone', 'herbs', 'food']) assert.ok(itemDef(id), `gathered ${id} is an item`);
-  assert.deepEqual(CONSUMABLE_IDS, ['herbs', 'food', 'rations', 'healingPotion']);
+  assert.deepEqual(CONSUMABLE_IDS, ['food', 'rations', 'healingPotion']);
+  assert.equal(ITEMS.herbs.kind, 'material', 'herbs are worked at the sanctuary, not eaten');
+  assert.deepEqual(CONSUMABLE_IDS.map((id) => [ITEMS[id].carry, !!ITEMS[id].fieldOnly]), [[6, true], [4, true], [3, false]], 'what the pack holds; only a potion heals in a fight');
+  assert.ok(validateItem({ id: 'x', name: 'X', about: 'x', kind: 'consumable', verb: 'Eat', heal: 1, carry: 0 }).some((p) => p.includes('carry')));
+  assert.ok(validateItem({ id: 'x', name: 'X', about: 'x', kind: 'consumable', verb: 'Eat', heal: 1, fieldOnly: 'yes' }).some((p) => p.includes('fieldOnly')));
   assert.deepEqual(SLOTS, ['weapon', 'offhand', 'armor', 'charm']);
   assert.equal(slotOf('shortSword'), 'weapon');
   assert.equal(slotOf('ringMail'), 'armor');

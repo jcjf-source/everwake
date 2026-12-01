@@ -72,7 +72,7 @@ export const CAVE_EVENTS = Object.freeze([
           { weight: 1, text: 'You get stuck, badly, before you get through.', effects: [{ damage: 4 }, { reveal: 6 }] },
         ],
       },
-      { label: 'Gather the cress by the basin', outcomes: [{ weight: 1, text: 'Peppery, and good for wounds.', effects: [{ items: { herbs: 3 } }] }] },
+      { label: 'Gather the cress by the basin', outcomes: [{ weight: 1, text: 'Peppery, and good in a salve.', effects: [{ items: { herbs: 3 } }] }] },
     ],
   },
   {

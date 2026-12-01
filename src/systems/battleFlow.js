@@ -86,7 +86,7 @@ import { raiseWake } from './wake.js';
 import { GUARDIAN, WAKE } from '../data/expeditionTuning.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { createConditionReaction, defeat, playerStats } from './combat.js';
-import { addItems, removeItem, gearRule } from './inventory.js';
+import { takeItems, packFullEvent, removeItem, gearRule } from './inventory.js';
 import { applyBattleCharges, findCard } from './pouch.js';
 import { continueScene, offerSpoils } from './sites.js';
 import { BATTLE_RULE_DEFAULTS } from '../data/relics.js';
@@ -301,9 +301,11 @@ export function endBattle(game, turnEvents = []) {
       const l = rollLoot(seedOf(game), foe);
       const card = rollLootCard(seedOf(game), foe);
       game.enemies.kill(foe);
-      addItems(game.player.inventory, l);
-      for (const [id, n] of Object.entries(l)) loot[id] = (loot[id] ?? 0) + n;
-      events.push({ type: 'enemyDefeated', id: foe.id, enemy: foe.type, at: copy(foe.position), loot: l, battle: true });
+      const { taken, left } = takeItems(game.player.inventory, l); // what doesn't fit is left on the body
+      for (const [id, n] of Object.entries(taken)) loot[id] = (loot[id] ?? 0) + n;
+      events.push({ type: 'enemyDefeated', id: foe.id, enemy: foe.type, at: copy(foe.position), loot: taken, battle: true });
+      const full = packFullEvent(left, foe.position);
+      if (full) events.push(full);
       // G12: a card it carried goes into the pouch (after the battle's charges are back), or is left behind.
       if (card) events.push(findCard(game, card, { at: copy(foe.position), enemy: foe.type }));
     } else if (ENEMY_TYPES[foe.type].guardian) {

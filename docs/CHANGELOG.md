@@ -5,6 +5,13 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Healing items have roles, and the pack has room for only so many
+- **Food and rations are eaten on the road, not in a fight.** In a battle a **healing potion** is the one thing that heals (still 12).
+- **Herbs no longer heal.** They are a material, carried home to craft Herbal Surge, Bandage and the rest, and for research. (The herb-wife on the road still trades two for a potion.)
+- **The pack holds at most 6 food, 4 rations and 3 healing potions.** Gathering stops when full (no turn passes); finds, loot and rewards beyond it are left behind, and the log says so. A full stack shows in gold on the HUD. Wood, stone, herbs and samples have no limit.
+- Thornknot's catch is now that potions heal half (herbs no longer heal).
+- **Measured** (`npm run sim`, 30 seeds × 6 expeditions, normal bots): defeats rose from 3% to 4% (cautious), 27% to 31% (greedy) and 61% to 67% (rusher). The normal bots never gathered past 6 food and 6 herbs, so for a **hoarder** (bots that gather up to 40, 20 seeds × 4): 24% to 29% (greedy) and 71% to 79% (rusher). The bots now stop gathering what the pack can't hold.
+- Tests: carrying in `tests/gathering.test.js`; the battle, item, relic and bot tests follow the new rules.
 ### The weather and the Wakestorm can be heard, and felt
 - **Rain you can hear:** a drizzle is a light patter of single drops; rain fills in to a steady wash; a storm is heavy rain under gusting wind. Fog has only a low stir of air. The sound fades from one to the next as the weather changes, and is quiet at the sanctuary.
 - **Thunder** follows each lightning flash in a storm: a crack and a long roll when it falls close, a low rumble a few seconds later when it is far off.

@@ -16,7 +16,7 @@ import { groundOf } from '../../src/systems/tools.js';
 import { gatherOptions } from '../../src/systems/gathering.js';
 import { interactOptions } from '../../src/systems/pois.js';
 import { inSanctuaryWard } from '../../src/systems/enemies.js';
-import { countOf } from '../../src/systems/inventory.js';
+import { roomFor, countOf } from '../../src/systems/inventory.js';
 import { fromBattleAction } from '../../src/systems/battleFlow.js';
 import { craft, craftView } from '../../src/systems/crafting.js';
 import { buyUpgrade, upgradeView } from '../../src/systems/progression.js';
@@ -47,7 +47,7 @@ const healingItems = (inventory) => Object.keys(ITEMS)
   .filter((id) => ITEMS[id].kind === 'consumable' && ITEMS[id].heal > 0 && countOf(inventory, id) > 0)
   .sort((a, b) => ITEMS[b].heal - ITEMS[a].heal || a.localeCompare(b));
 
-/** Materials worth gathering up to this many (for crafting and healing). */
+/** Materials worth gathering up to this many (for crafting, and food for the road; food's cap is 6). */
 const WANT = Object.freeze({ food: 6, herbs: 6, wood: 5, stone: 5 });
 /** Upgrades the sim buys, cheapest next level first among these. */
 const BUY = Object.freeze(['survivor', 'bandolier', 'scavenger']);
@@ -113,7 +113,8 @@ const isFrontier = (game, h) => DIRECTIONS.some((_, i) => {
 });
 
 /** Is a node worth gathering (its resource still wanted)? */
-const wanted = (game, resource) => countOf(game.player.inventory, resource) < (WANT[resource] ?? 0);
+/** Worth gathering: under what the bot wants, and (data/items.js `carry`) room for it in the pack. */
+const wanted = (game, resource) => countOf(game.player.inventory, resource) < (WANT[resource] ?? 0) && roomFor(game.player.inventory, resource) > 0;
 
 /**
  * The next exploration target: the cheapest frontier hex (or, for the
@@ -193,9 +194,9 @@ export function createExplorer(strategy) {
   }
 
   /**
-   * Heal on the map from the pack, under 60% health: the small heals that nothing is wasted of, food
-   * and rations before herbs (herbs also heal in a fight); a potion only under 40%; else the smallest
-   * heal there is.
+   * Heal on the map from the pack, under 60% health: the small heals that nothing is wasted of
+   * (rations and food: they don't work in a fight anyway); a potion only under 40%; else the
+   * smallest heal there is.
    */
   function heal(game) {
     const p = game.player;
@@ -203,8 +204,7 @@ export function createExplorer(strategy) {
     const missing = p.maxHealth - p.health;
     const have = healingItems(p.inventory);
     const small = have.filter((id) => id !== 'healingPotion');
-    const first = (id) => (id === 'herbs' ? 1 : 0);
-    const fits = small.filter((id) => ITEMS[id].heal <= missing).sort((a, b) => first(a) - first(b));
+    const fits = small.filter((id) => ITEMS[id].heal <= missing);
     if (fits.length) return { type: 'use', item: fits[0] };
     if (p.health < 0.4 * p.maxHealth && have.includes('healingPotion')) return { type: 'use', item: 'healingPotion' };
     if (small.length) return { type: 'use', item: small.at(-1) };
@@ -289,7 +289,7 @@ export function sceneChoice(game, { mastery = true } = {}) {
   if (offer && (offer.pool === 'technique' || offer.pool === 'hone')) return { type: 'eventPick', choice: 0 };
   if (offer) {
     const low = game.player.health < 0.5 * game.player.maxHealth;
-    const heals = (c) => !!c.items && ['healingPotion', 'herbs'].some((id) => c.items[id] > 0);
+    const heals = (c) => !!c.items && ['healingPotion', 'food', 'rations'].some((id) => c.items[id] > 0);
     const at = low ? offer.choices.findIndex(heals) : -1;
     return { type: 'eventPick', choice: at >= 0 ? at : 0 };
   }

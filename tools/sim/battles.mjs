@@ -51,27 +51,28 @@ import { MAX_RULE } from '../../src/systems/battle.js';
 import { hashInts } from '../../src/core/rng.js';
 
 /** What each fighter carries to heal with (`--no-items`: nothing). The starter's is the expedition's starting kit. */
-const KIT = Object.freeze({ rations: 2, healingPotion: 1 });
+/** What of the starting kit comes into a fight: the potion (rations are eaten on the road; systems/battle.js battlePackFor). */
+const KIT = Object.freeze({ healingPotion: 1 });
 
 /** A new wanderer: knife and jerkin, nothing learned. */
 const STARTER = Object.freeze({
   name: 'starter', health: 24, attack: 4, defense: 1, pack: KIT,
   cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1 },
 });
-/** A few sites into a run: the same gear and four techniques, and some herbs found. */
+/** A few sites into a run: the same gear and four techniques. */
 const SEASONED = Object.freeze({
-  name: 'seasoned', health: 24, attack: 4, defense: 1, pack: { ...KIT, herbs: 1 },
+  name: 'seasoned', health: 24, attack: 4, defense: 1, pack: KIT,
   cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1 },
 });
 /** Mid Wilds: sword and mail, two levels of Survivor, six techniques. */
 const GEARED = Object.freeze({
-  name: 'geared', health: 32, attack: 5, defense: 2, pack: { rations: 2, healingPotion: 2, herbs: 2 },
+  name: 'geared', health: 32, attack: 5, defense: 2, pack: { healingPotion: 2 },
   cards: { slash: 4, lunge: 1, cleave: 1, brace: 4, holdFast: 1, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1, hamstring: 1, twistBlade: 1 },
 });
 
 /** Deep Frontier: a deck someone has built, with spells, reach and a few rares, some of it honed. */
 const BUILT = Object.freeze({
-  name: 'built', health: 36, attack: 5, defense: 2, honed: ['slash', 'brace', 'cinder'], pack: { rations: 2, healingPotion: 3, herbs: 2 },
+  name: 'built', health: 36, attack: 5, defense: 2, honed: ['slash', 'brace', 'cinder'], pack: { healingPotion: 3 },
   cards: {
     slash: 4, lunge: 1, cleave: 1, brace: 4, holdFast: 1, sidestep: 1,
     rend: 1, findGap: 1, cinder: 2, stoneSign: 1, longReach: 1, guardBreak: 1, hollowLight: 1, siphon: 1, setTheEdge: 1, plantFeet: 1,
@@ -80,7 +81,7 @@ const BUILT = Object.freeze({
 
 /** Everything permanent and nothing built this run: every level of Survivor, good gear, and only the gear's cards. */
 const UPGRADED = Object.freeze({
-  name: 'upgraded', health: 40, attack: 5, defense: 2, pack: { rations: 2, healingPotion: 3, herbs: 2 },
+  name: 'upgraded', health: 40, attack: 5, defense: 2, pack: { healingPotion: 3 },
   cards: { slash: 4, lunge: 1, cleave: 1, brace: 4, holdFast: 1, sidestep: 1 },
 });
 

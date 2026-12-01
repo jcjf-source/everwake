@@ -147,9 +147,13 @@ test('at Breaking a find table gives twice as much', () => {
     game.player.position = hex(3, 1);
     game.memory.observe(game.player.position, 8);
     setWake(game, wake);
+    game.player.inventory.items = {}; // an empty pack, so nothing is left behind (data/items.js carry)
     const r = turns.perform(game, { type: 'interact', at: hex(4, 1) });
     assert.ok(r.ok, r.reason);
-    return r.events.find((e) => e.type === 'interacted').found;
+    const left = r.events.find((e) => e.type === 'packFull')?.left ?? {};
+    const got = { ...r.events.find((e) => e.type === 'interacted').found };
+    for (const [id, n] of Object.entries(left)) got[id] = (got[id] ?? 0) + n;
+    return got;
   };
   const plain = found(99);
   const doubled = found(100);
