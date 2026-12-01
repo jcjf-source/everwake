@@ -5,6 +5,9 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The wanderer's portrait is its model
+- **The picker's portrait** (new-world dialog and the sanctuary's Wanderer tab) is now rendered from the same 3D model as on the map: hood, pack, staff and lit lantern, in the chosen cloak and lantern, turned three-quarters to the viewer (`render/wandererPortrait.js`, one small shared WebGL renderer). Where WebGL can't be had it falls back to the 2D figure as before.
+
 ### Later scenes, and a run worth showing off
 - **Scenes that wait for later expeditions:** an event may name a `minExpedition` (2 at the earliest), and is drawn only from that expedition on (`systems/events.js eventCandidates`, given the expedition by sites and travel). Seven to start (`data/events/later.js`), built on a wanderer who keeps coming back: from the 2nd, *Your own cold fire* (travel) and *Another lantern* (a rival wanderer, ruins or camp); from the 3rd, *The risen watch* (ruins: three of the dead on the walls), *Something follows you* (travel, a bear that has learned your way out) and *The shrine that rose* (unique); from the 4th, *The waking stone* (unique, a cave: a relic for a great deal of Wake, or calm the land) and *The lost caravan* (camp). A site keeps the event drawn when it was sighted, so they turn up at sites found from then on. Two have room pictures (`ui/iconArt.js`).
 - **Highlights on return:** the report opens on the run's **heaviest blow** (and the card that struck it) and the **toughest foe felled** (the guardian above a champion, an elite, a site's guard, then by health). The tally keeps them (`bestHit`, `felled`; `enemyDefeated` now says the foe's affixes, and whether it was a guard or the guardian).

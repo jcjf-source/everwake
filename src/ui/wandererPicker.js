@@ -16,6 +16,7 @@
 import { CLOAKS, LANTERNS, BACKGROUNDS } from '../data/wanderer.js';
 import { drawPlayer } from '../render/entityArt.js';
 import { css, setWandererLook } from '../render/wandererLook.js';
+import { drawWandererPortrait } from '../render/wandererPortrait.js';
 
 /** Why a choice was refused, in words. */
 const REFUSED = Object.freeze({
@@ -125,8 +126,10 @@ export function createWandererPicker(root, handlers) {
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, PORTRAIT.width, PORTRAIT.height);
-    // The 2D figure (entityArt.js) draws the look in force: make it the one chosen (the map follows too).
+    // The look in force is the one chosen (the map follows too).
     setWandererLook(choice);
+    // The 3D model, as on the map (render/wandererPortrait.js); the 2D figure (entityArt.js) where WebGL can't be had.
+    if (drawWandererPortrait(ctx, choice, PORTRAIT.width, PORTRAIT.height, dpr)) return;
     drawPlayer(ctx, { size: PORTRAIT.size }, null, { x: PORTRAIT.width / 2 - 8, y: PORTRAIT.height * 0.48 });
   }
 
