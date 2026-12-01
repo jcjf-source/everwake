@@ -66,7 +66,7 @@ const attack = (more = {}) => ({ kind: 'attack', ...more });
 const defs = [
   {
     id: 'wolf', name: 'Wolf',
-    health: 22, attack: 7, defense: 1,
+    health: 22, attack: 8, defense: 1,
     pattern: [attack(), attack(), { kind: 'wait', name: 'circle', open: 2 }], hurtGuard: 4,
     detectRange: 4, leashRange: 8, moveEvery: 1, attackRange: 1,
     behaviour: 'Bites twice, then circles, off balance. Hurt, it sometimes guards. Notices you from 4 hexes and chases far.',
@@ -75,7 +75,7 @@ const defs = [
   },
   {
     id: 'boar', name: 'Boar',
-    health: 40, attack: 10, defense: 1,
+    health: 40, attack: 11, defense: 1,
     pattern: [{ kind: 'wait', name: 'windUp', open: 2 }, attack({ name: 'charge', charge: true }), attack()],
     detectRange: 3, leashRange: 5, territory: 5, moveEvery: 1, attackRange: 1, charge: 3,
     behaviour: 'Gathers itself, charges for a heavy blow, then attacks. Stays near its ground.',
@@ -84,7 +84,7 @@ const defs = [
   },
   {
     id: 'skeleton', name: 'Skeleton',
-    health: 24, attack: 8, defense: 2,
+    health: 24, attack: 9, defense: 2,
     pattern: [{ kind: 'counter', name: 'parry', less: 3 }, attack()],
     detectRange: 3, leashRange: 10, moveEvery: 2, attackRange: 1,
     behaviour: 'Guards ruins. It stands ready to parry, striking back at whatever strikes it, then attacks. Slow, but follows a long way.',
@@ -93,7 +93,7 @@ const defs = [
   },
   {
     id: 'adder', name: 'Adder',
-    health: 16, attack: 5, defense: 0,
+    health: 16, attack: 6, defense: 0,
     pattern: [attack({ name: 'bite', bleed: 2 }), attack({ name: 'bite', bleed: 2 }), { kind: 'counter', name: 'coil', bleed: 2 }],
     detectRange: 2, leashRange: 4, territory: 4, moveEvery: 1, attackRange: 1,
     behaviour: 'A weak bite that leaves you bleeding if it gets through your block. Coiled, it bites whatever strikes it. Notices you only from close by.',
@@ -102,7 +102,7 @@ const defs = [
   },
   {
     id: 'crows', name: 'Crow flock',
-    health: 18, attack: 4, defense: 0,
+    health: 18, attack: 5, defense: 0,
     pattern: [attack({ name: 'mob', hits: 3 }), attack({ name: 'mob', hits: 3 }), { kind: 'guard', name: 'wheel', block: 6 }],
     detectRange: 4, leashRange: 7, moveEvery: 1, attackRange: 1,
     behaviour: 'A flock that strikes three times a turn: armor turns most of it, block soaks the rest.',
@@ -111,7 +111,7 @@ const defs = [
   },
   {
     id: 'bear', name: 'Bear',
-    health: 52, attack: 11, defense: 1, from: 35,
+    health: 52, attack: 12, defense: 1, from: 35,
     pattern: [{ kind: 'roar', rage: 3 }, attack(), attack()],
     detectRange: 3, leashRange: 6, territory: 6, moveEvery: 1, attackRange: 1,
     behaviour: 'Roars, and hits harder for the rest of the fight each time. End it quickly.',
@@ -120,7 +120,7 @@ const defs = [
   },
   {
     id: 'wisp', name: 'Wisp',
-    health: 40, attack: 16, defense: 0, from: 28,
+    health: 40, attack: 17, defense: 0, from: 28,
     pattern: [{ kind: 'wait', name: 'channel' }, { kind: 'wait', name: 'channel' }, attack({ name: 'blast' })],
     detectRange: 4, leashRange: 6, moveEvery: 2, attackRange: 1,
     behaviour: 'Draws in light for two turns, then looses all of it. Put it out before it does.',
@@ -129,7 +129,7 @@ const defs = [
   },
   {
     id: 'husk', name: 'Warden husk',
-    health: 36, attack: 7, defense: 2,
+    health: 36, attack: 8, defense: 2,
     pattern: [{ kind: 'ward', block: 5 }, attack(), attack()],
     detectRange: 3, leashRange: 8, moveEvery: 2, attackRange: 1,
     behaviour: 'What is left of a warden, still in its mail. It raises a ward over everything beside it, then strikes.',
@@ -139,7 +139,7 @@ const defs = [
   {
     // W10 (§5.3): placed at the edge of sight once the Wake reaches Breaking; never leashes.
     id: 'hound', name: 'Hound',
-    health: 70, attack: 12, defense: 2,
+    health: 70, attack: 13, defense: 2,
     pattern: [attack(), { kind: 'counter', name: 'hackles', less: 4 }, attack(), attack({ name: 'maul', bleed: 3 })],
     detectRange: 4, leashRange: 99, moveEvery: 1, attackRange: 1, hunter: true,
     behaviour: 'Comes for those who stay out too long. Never gives up the hunt.',

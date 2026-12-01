@@ -335,6 +335,24 @@ async function verifyBattle(name, mobile = false) {
   await clickEl(`#battle-basics button[data-kind="${kind}"]`);
   if (!(await ev(`document.getElementById('battle-choices').hidden`))) await clickEl('#battle-choices button');
   check(await until(async () => (await playerState())?.turn > before || !(await isOpen('battle-dialog'))), `a battle action (${kind}) takes a turn`);
+
+  // Out of energy, the turn ends by itself (ui/battlePanel.js AUTO_END_MS): strike until nothing is left, tap nothing more.
+  const bturn = () => ev(`Number((document.getElementById('battle-status').textContent.match(/Turn ([0-9]+)/) ?? [])[1])`);
+  const energyNow = () => ev(`Number((document.getElementById('battle-status').textContent.match(/Energy ([0-9]+)/) ?? [])[1])`);
+  if (await isOpen('battle-dialog')) {
+    const t0 = await bturn();
+    for (let i = 0; i < 6 && (await isOpen('battle-dialog')) && (await bturn()) === t0 && (await energyNow()) > 0; i++) {
+      if (!(await ev(`!!document.querySelector('#battle-basics button[data-kind="strike"]:not([disabled])')`))) break;
+      await clickEl('#battle-basics button[data-kind="strike"]');
+      if (!(await ev(`document.getElementById('battle-choices').hidden`))) await clickEl('#battle-choices button');
+      await s.wait(250);
+    }
+    if (await isOpen('battle-dialog')) {
+      // Only strikes were tapped, never End turn: a later turn means it ended by itself.
+      const ended = await until(async () => (await bturn()) > t0 || !(await isOpen('battle-dialog')));
+      check(ended, `with no energy left the turn ends by itself${ended ? '' : ` (${await ev(`document.getElementById('battle-status').textContent`)})`}`);
+    }
+  }
 }
 
 /** The Pack, Map and Journal dialogs open and close. */

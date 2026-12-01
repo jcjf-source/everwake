@@ -5,6 +5,12 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Faster fights
+- **The turn ends by itself** when nothing is left to play (no energy, nothing free in hand), a beat (0.55 s) after your last card: long enough to see it land, or to flee instead.
+- **A quicker rhythm:** enemies act 0.18 s apart (was 0.26 s), and the new hand is dealt at most 0.5 s after End turn (was 0.9 s).
+- **Bigger hits:** your base attack is 4 (was 2), so the starting kit strikes at 6. Every enemy has +1 attack to keep fights dangerous.
+- **Measured** (`npm run sim:battles`, a new wanderer, 40 fights each): actions per fight fell from 11 to 7 (wolf), 15 to 11 (boar), 20 to 11 (skeleton), 20 to 14 (two wolves), and most End turns are now automatic. Adders and crows usually fall in one turn. Expeditions (`npm run sim`, 30 seeds × 6): defeats 3% → 4% (cautious), 27% → 23% (greedy), 61% → 51% (rusher); without the enemies' extra attack it was 3%, 14%, 47%, and with +2 it was 7%, 29%, 65%.
+- Browser check: with no energy left the turn ends by itself.
 ### Healing items have roles, and the pack has room for only so many
 - **Food and rations are eaten on the road, not in a fight.** In a battle a **healing potion** is the one thing that heals (still 12).
 - **Herbs no longer heal.** They are a material, carried home to craft Herbal Surge, Bandage and the rest, and for research. (The herb-wife on the road still trades two for a potion.)

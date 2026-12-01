@@ -37,7 +37,7 @@ import { hexEquals } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
 import {
   battleEnemies, battleThreat, battleHandButtons, battleBasicButtons, battleTable, choiceButtons, choiceTargets, describeBattleStatus,
-  describeHint, pickChoice, startChoice, tapChoice, targetPreviews,
+  describeHint, pickChoice, startChoice, tapChoice, targetPreviews, turnIsSpent,
 } from './battleText.js';
 import { battleFx, soundsOf, visualsAt, FX } from './battleFx.js';
 import { createBattleHand } from './battleHand.js';
@@ -45,6 +45,14 @@ import { ENEMY_TYPES } from '../data/enemies.js';
 
 /** The longest the scene stays after the battle's last blow (ms). */
 const END_HOLD = 700;
+/**
+ * When nothing is left to play (ui/battleText.js turnIsSpent), the turn ends by
+ * itself this long after the last card (ms): long enough to see it land and to
+ * flee instead, short enough not to wait on a tap that has only one answer.
+ */
+const AUTO_END_MS = 550;
+/** The longest the new hand waits after End turn for the enemies' acts to play (ms). */
+const DEAL_MAX_MS = 500;
 /** The room a figure's plate (name, health, statuses, intent) takes under its hex (CSS px), and the widest a plate is. */
 const PLATE_ROOM = 92;
 const PLATE_MAX = 210;
@@ -83,6 +91,9 @@ export function createBattlePanel(el, handlers, report) {
   let fx = null;
   /** Input is ignored until this time (the hit pause), and while the battle's end is being shown. */
   let lockedUntil = 0;
+  /** The pending automatic End turn (AUTO_END_MS), or null. */
+  let autoEnd = null;
+  const cancelAutoEnd = () => { if (autoEnd) { clearTimeout(autoEnd); autoEnd = null; } };
   let ending = false;
   let endTimer = null;
   /** An action is being taken: the scene is redrawn once, after it (not from inside `onAct`). */
@@ -350,6 +361,7 @@ export function createBattlePanel(el, handlers, report) {
 
   function take(action) {
     if (busy()) return;
+    cancelAutoEnd();
     const sc = handlers.scene();
     // A card played leaves the hand for what it was played on; a card that is used up does not come back.
     let flight = null;
@@ -392,7 +404,17 @@ export function createBattlePanel(el, handlers, report) {
     } else if (el.dialog.open) {
       // A new turn's hand is dealt as the enemies finish what they showed.
       const fresh = action.type === 'endTurn';
-      render({ flight, fresh, delay: fresh ? Math.max(200, Math.min(900, timeline.duration - FX.float)) : 120 });
+      render({ flight, fresh, delay: fresh ? Math.max(200, Math.min(DEAL_MAX_MS, timeline.duration - FX.float)) : 120 });
+      // Out of moves: the turn ends by itself after a beat (a tap on Flee or anything else in time cancels it).
+      if (!fresh && sc && turnIsSpent(sc.battle)) {
+        autoEnd = setTimeout(() => {
+          autoEnd = null;
+          const now2 = handlers.scene();
+          if (!el.dialog.open || !now2 || pending || !turnIsSpent(now2.battle)) return;
+          if (busy()) { autoEnd = setTimeout(() => { autoEnd = null; if (el.dialog.open && handlers.scene() && turnIsSpent(handlers.scene().battle)) take({ type: 'endTurn' }); }, Math.max(50, lockedUntil - now())); return; }
+          take({ type: 'endTurn' });
+        }, AUTO_END_MS);
+      }
     }
   }
 
@@ -590,6 +612,7 @@ export function createBattlePanel(el, handlers, report) {
       drag = null;
       hand.stop();
       if (endTimer) { clearTimeout(endTimer); endTimer = null; }
+      cancelAutoEnd();
       ending = false;
       fx = null;
       if (el.dialog.open) el.dialog.close();

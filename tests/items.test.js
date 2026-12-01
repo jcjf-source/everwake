@@ -117,12 +117,12 @@ test('the inventory holds carried counts and worn equipment', () => {
   assert.equal(countOf(i, 'wood'), 0);
 });
 
-test('an expedition starts with basic gear worn and modest supplies: attack 4, defense 1', () => {
+test('an expedition starts with basic gear worn and modest supplies: attack 6, defense 1', () => {
   const { game } = setup();
   assert.deepEqual(inv(game).equipped, { offhand: null, charm: null, ...STARTING_KIT.equipped });
   assert.deepEqual(inv(game).items, STARTING_KIT.items);
-  assert.deepEqual(playerStats(game.player), { attack: 4, defense: 1, maxHealth: 24 });
-  assert.deepEqual([PLAYER_BASE.attack, PLAYER_BASE.defense], [2, 0], 'bare-handed');
+  assert.deepEqual(playerStats(game.player), { attack: 6, defense: 1, maxHealth: 24 });
+  assert.deepEqual([PLAYER_BASE.attack, PLAYER_BASE.defense], [4, 0], 'bare-handed');
 });
 
 // ---------------------------------------------------------------- equip / unequip
@@ -139,19 +139,19 @@ test('equipping costs a turn, swaps gear and updates the stats', () => {
   assert.ok(r.ok);
   assert.equal(r.cost, 1);
   assert.equal(game.clock.turn, 1);
-  assert.deepEqual(r.events[0], { type: 'equipped', item: 'shortSword', slot: 'weapon', replaced: 'huntingKnife', attack: 5, defense: 1 });
+  assert.deepEqual(r.events[0], { type: 'equipped', item: 'shortSword', slot: 'weapon', replaced: 'huntingKnife', attack: 7, defense: 1 });
   assert.equal(countOf(inv(game), 'huntingKnife'), 1, 'the knife is carried again');
   assert.equal(countOf(inv(game), 'shortSword'), 0);
   assert.equal(playerStats(game.player).attack, before + 1);
 
   r = turns.perform(game, { type: 'equip', item: 'ringMail' });
   assert.ok(r.ok);
-  assert.deepEqual(r.events[0], { type: 'equipped', item: 'ringMail', slot: 'armor', replaced: 'paddedJerkin', attack: 5, defense: 2 });
+  assert.deepEqual(r.events[0], { type: 'equipped', item: 'ringMail', slot: 'armor', replaced: 'paddedJerkin', attack: 7, defense: 2 });
   assert.equal(playerStats(game.player).defense, 2);
 
   r = turns.perform(game, { type: 'unequip', slot: 'armor' });
   assert.ok(r.ok);
-  assert.deepEqual(r.events[0], { type: 'unequipped', item: 'ringMail', slot: 'armor', attack: 5, defense: 0 });
+  assert.deepEqual(r.events[0], { type: 'unequipped', item: 'ringMail', slot: 'armor', attack: 7, defense: 0 });
   assert.equal(countOf(inv(game), 'ringMail'), 1);
   assert.equal(game.clock.turn, 3);
   assert.deepEqual(game.log.filter((e) => e.type === 'equipped' || e.type === 'unequipped').length, 3, 'logged');
@@ -260,7 +260,7 @@ test('inventoryView shows stats, slots and each carried item with its button sta
   const before = snapshot(game);
   let v = inventoryView(game);
   assert.equal(snapshot(game), before, 'looking changes nothing');
-  assert.deepEqual(v.stats, { attack: 4, defense: 1, health: 24, maxHealth: 24 });
+  assert.deepEqual(v.stats, { attack: 6, defense: 1, health: 24, maxHealth: 24 });
   assert.deepEqual(v.slots.map((s) => [s.slot, s.item, s.unequip.ok]), [['weapon', 'huntingKnife', true], ['offhand', null, false], ['armor', 'paddedJerkin', true], ['charm', null, false]]);
   assert.deepEqual(v.items.map((e) => [e.item, e.count, e.action && e.action.type, e.action && (e.action.check.ok || e.action.check.reason)]), [
     ['wood', 2, null, null],

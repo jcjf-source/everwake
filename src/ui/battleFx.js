@@ -19,7 +19,7 @@
 /** Timing, in ms. */
 export const FX = Object.freeze({
   /** Between one enemy's act and the next. */
-  step: 260,
+  step: 180, // was 260: early fights read as slow (2026-12-01)
   /** How long a number floats. */
   float: 800,
   /** How long a struck figure stays lit. */
