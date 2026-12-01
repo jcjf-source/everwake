@@ -98,9 +98,10 @@ test('a new game starts expedition 1 at the sanctuary with no insight or upgrade
   assert.equal(game.expedition.status, 'active');
   assert.equal(game.expedition.startTurn, 0);
   assert.equal(game.expedition.knownAtStart, game.memory.knownCount);
-  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], blueprints: ['herbalSurge', 'piercingThrust'], techniques: [...TECHNIQUES_START], mastered: [], honedMastery: [], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {} });
+  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], wanderer: { cloak: 'moss', lantern: 'amber', background: 'hardy' }, blueprints: ['herbalSurge', 'piercingThrust'], techniques: [...TECHNIQUES_START], mastered: [], honedMastery: [], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {} });
   assert.ok(hexEquals(game.player.position, marks.S));
-  assert.equal(game.player.maxHealth, PLAYER_BASE.maxHealth);
+  assert.equal(game.player.maxHealth, PLAYER_BASE.maxHealth + 4, 'and a Hardy wanderer’s 4');
+  assert.equal(game.player.background, 'hardy');
   assert.equal(lastReport(game), null);
 });
 
@@ -166,7 +167,7 @@ test('setting out after a return keeps the pack, resupplies the basics, and rese
   const clock = game.clock.turn;
   const s = setOut(game);
   assert.ok(s.ok);
-  assert.deepEqual(s.events[0], { type: 'setOut', number: 2, maxHealth: 24, sight: SIGHT_RADIUS });
+  assert.deepEqual(s.events[0], { type: 'setOut', number: 2, maxHealth: 28, sight: SIGHT_RADIUS });
   assert.equal(game.log.at(-1).type, 'setOut', 'setting out is logged');
   assert.equal(game.expedition.number, 2);
   assert.equal(game.expedition.status, 'active');
@@ -314,7 +315,7 @@ function withUpgrades(levels, rows = FIELD) {
 
 test('Survivor: more maximum health from the next expedition', () => {
   const { game } = withUpgrades({ survivor: 2 });
-  assert.equal(game.player.maxHealth, PLAYER_BASE.maxHealth + 8);
+  assert.equal(game.player.maxHealth, PLAYER_BASE.maxHealth + 8 + 4, 'and a Hardy wanderer’s 4');
   assert.equal(game.player.health, game.player.maxHealth);
 });
 

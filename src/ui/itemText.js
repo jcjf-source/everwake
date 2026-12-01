@@ -61,7 +61,8 @@ export const SLOT_NAMES = Object.freeze({ weapon: 'Weapon', offhand: 'Off-hand',
 export const describePassives = (rules) => { const said = describeRules(rules); return said.length ? `In a fight: ${said.join(', ')}` : ''; };
 
 /** "Attack 4 · Defense 1" */
-export const describeStats = (s) => `Attack ${s.attack} · Defense ${s.defense}`;
+/** "Attack 6 · Defense 1", and "· Focus 2" (what spells add) when `s.focus` is known. */
+export const describeStats = (s) => `Attack ${s.attack} · Defense ${s.defense}${s.focus === undefined ? '' : ` · Focus ${s.focus}`}`;
 
 /**
  * The HUD inventory line, `[{ id, name, count, cap }]` (`cap`: the most the pack holds, or null): the four gathered

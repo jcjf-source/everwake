@@ -1145,7 +1145,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   box-shadow: inset 0 -3px 0 var(--gold);
 }
 .tabs__panel[hidden] { display: none; }
-/* A narrow screen: four tabs must share it, so smaller words and no tab running into the next. */
+/* A narrow screen: five tabs must share it, so smaller words and no tab running into the next. */
 @media (max-width: 480px) {
   .tabs { gap: 0.15rem; }
   .tabs__tab { flex: 1 1 auto; padding: 0 0.3rem; font-size: 1rem; letter-spacing: 0; white-space: nowrap; }
@@ -1610,3 +1610,52 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .event-option--skip .event-option__body { flex: none; }
 /* Tiles turn a little as they are dealt (css/motion.css): that must never start a sideways scroll. */
 .event-dialog { overflow-x: hidden; }
+
+/* The wanderer picker (ui/wandererPicker.js): a portrait beside the cloak and lantern swatches, then
+   the backgrounds as rows. On the sanctuary's Wanderer tab, and in the new-world dialog. */
+.wanderer__top { display: flex; align-items: center; gap: 1.1rem; margin-bottom: 0.4rem; }
+.wanderer__portrait {
+  flex: none;
+  width: 7rem;
+  height: 8.25rem;
+  border: 1px solid var(--gold-line);
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 50% 62%, rgba(63, 82, 67, 0.55), rgba(13, 20, 18, 0.9) 72%);
+}
+.wanderer__looks { flex: 1; min-width: 0; }
+.wanderer__looks .pack-heading:first-child { margin-top: 0; }
+.wanderer__swatches { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.wanderer__swatch {
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 2px solid rgba(232, 223, 200, 0.25);
+  border-radius: 50%;
+  background: var(--swatch);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.wanderer__swatch--lantern { box-shadow: 0 0 0.7rem -0.1rem var(--swatch); }
+.wanderer__swatch:hover { border-color: var(--gold); }
+.wanderer__swatch:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.wanderer__swatch[aria-checked="true"] { border-color: var(--gold-hi); box-shadow: 0 0 0 3px rgba(236, 208, 140, 0.35); }
+.wanderer__swatch--lantern[aria-checked="true"] { box-shadow: 0 0 0 3px rgba(236, 208, 140, 0.35), 0 0 0.9rem var(--swatch); }
+.wanderer__backgrounds .pack-row.is-chosen { border-color: var(--gold-line); background: rgba(201, 169, 92, 0.08); }
+.wanderer__backgrounds .pack-row.is-chosen .pack-row__name { color: var(--gold-hi); }
+/* Set out stays in reach: only the picker scrolls, as the sanctuary's tabs do. */
+.wanderer-dialog { width: min(calc(100vw - 1.5rem), 38rem); overflow: hidden; }
+.wanderer-dialog[open] { display: flex; }
+.wanderer-dialog .world-dialog__form { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; max-height: calc(100dvh - 1.5rem); }
+.wanderer-dialog .world-dialog__form > * { flex: none; }
+.wanderer-dialog #wanderer-new { flex: 1 1 auto; min-height: 6rem; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.5rem; }
+@media (max-width: 480px) {
+  .wanderer__top { gap: 0.8rem; align-items: flex-start; }
+  .wanderer__portrait { width: 5.5rem; height: 6.5rem; }
+  .wanderer__swatches { gap: 0.3rem; }
+  .wanderer__backgrounds .pack-row { flex-wrap: wrap; row-gap: 0.45rem; }
+  .wanderer__backgrounds .pack-row__text { flex-basis: 100%; }
+  .wanderer__backgrounds .pack-row .pack-button { margin-left: auto; }
+  /* Five tabs at the sanctuary: a little smaller still. */
+  .sanctuary-dialog .tabs__tab { font-size: 0.92rem; padding: 0 0.1rem; }
+}

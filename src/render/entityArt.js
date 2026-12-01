@@ -5,6 +5,7 @@
  */
 import { hexCorners } from '../world/hex.js';
 import { hexToScreen } from './gridView.js';
+import { wandererColours, css } from './wandererLook.js';
 
 /**
  * Faint rim inside each hex the player can step to with one tap.
@@ -118,6 +119,7 @@ export function drawPlayer(ctx, view, h, at = null, fall = null) {
 function drawStanding(ctx, view, h, at) {
   const c = at ?? hexToScreen(view, h);
   const s = view.size;
+  const look = wandererColours(); // the cloak and lantern chosen (render/wandererLook.js)
 
   const glow = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, s * 1.1);
   glow.addColorStop(0, 'rgba(236,214,160,0.35)');
@@ -155,7 +157,7 @@ function drawStanding(ctx, view, h, at) {
   ctx.lineTo(c.x + u * 0.06, c.y - u * 0.78);
   ctx.quadraticCurveTo(c.x + u * 0.46, c.y - u * 0.3, c.x + u * 0.5, baseY);
   ctx.closePath();
-  ctx.fillStyle = 'rgb(52,66,60)';
+  ctx.fillStyle = css(look.cloak);
   ctx.fill();
   ctx.lineWidth = Math.max(1.2, s * 0.05);
   ctx.strokeStyle = 'rgb(226,218,196)';
@@ -171,14 +173,14 @@ function drawStanding(ctx, view, h, at) {
   const lx = c.x + u * 0.62;
   const ly = c.y + u * 0.05;
   const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, u * 0.5);
-  lg.addColorStop(0, 'rgba(250,210,120,0.8)');
-  lg.addColorStop(1, 'rgba(250,210,120,0)');
+  lg.addColorStop(0, css(look.lantern, 0.8));
+  lg.addColorStop(1, css(look.lantern, 0));
   ctx.fillStyle = lg;
   ctx.beginPath();
   ctx.arc(lx, ly, u * 0.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.beginPath();
   ctx.arc(lx, ly, u * 0.12, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgb(252,220,140)';
+  ctx.fillStyle = css(look.lantern);
   ctx.fill();
 }

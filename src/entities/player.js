@@ -15,8 +15,11 @@ import { createInventory } from '../systems/inventory.js';
  * Bare-handed stats. The starting kit's knife (+2 attack) and jerkin
  * (+1 defense) bring them to attack 6, defense 1 (Task 10 tuned attack 4; base attack 2 → 4 on
  * 2026-12-01 so early fights take fewer cards: tools/sim/battles.mjs).
+ * `focus` is the spell power every fight starts with (systems/battle.js):
+ * 2 to match the 2 attack strikes gained on 2026-12-01, then 3 so spells
+ * hit a little harder than the strikes they compete with (they pay in noise).
  */
-export const PLAYER_BASE = Object.freeze({ maxHealth: 24, attack: 4, defense: 0 }); // attack 4 (was 2, 2026-12-01): bigger hits, shorter fights
+export const PLAYER_BASE = Object.freeze({ maxHealth: 24, attack: 4, defense: 0, focus: 3 });
 
 /** What every expedition sets out with: basic gear worn, modest supplies carried. */
 export const STARTING_KIT = Object.freeze({
@@ -30,14 +33,18 @@ export const STARTING_KIT = Object.freeze({
  * passes it); `inventory` is what they carry, the starting kit by default;
  * `pouch` the charged battle cards (G11, systems/pouch.js), empty by default;
  * `relics` the relics carried (W04, systems/relics.js), none by default;
- * `deck` the run deck (systems/deck.js), empty unless a save restores one.
+ * `deck` the run deck (systems/deck.js), empty unless a save restores one;
+ * `background` the gift taken on at setting out (data/wanderer.js; null: none).
  * @param {{ q: number, r: number }} position
  * @param {{ maxHealth?: number, inventory?: object, pouch?: { id: string, charges: number }[],
- *   relics?: { id: string, slotted: boolean }[] }} [opts]
+ *   relics?: { id: string, slotted: boolean }[], background?: string | null }} [opts]
  */
-export function createPlayer(position, { maxHealth = PLAYER_BASE.maxHealth, inventory = createInventory(STARTING_KIT), pouch = [], relics = [], deck = null } = {}) {
+export function createPlayer(position, {
+  maxHealth = PLAYER_BASE.maxHealth, inventory = createInventory(STARTING_KIT), pouch = [], relics = [], deck = null, background = null,
+} = {}) {
   return {
     position: { q: position.q, r: position.r },
+    background,
     health: maxHealth,
     maxHealth,
     inventory,

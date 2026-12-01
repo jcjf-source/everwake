@@ -278,9 +278,12 @@ async function boot() {
   // expedition under way and permanent progress (insight, upgrades, reports). `world`, `player` and `memory` are
   // shorthands for the current game's parts, not separate state.
   let game, world, player, memory;
+  // The wanderer's look (render/wandererLook.js) is drawn from the game in hand.
+  const { setWandererLook } = await import('./render/wandererLook.js');
   function useGame(next) {
     game = next;
     ({ world, player, memory } = next);
+    setWandererLook(next.progress.wanderer);
     calmWake();
   }
   // Saving (Task 13, systems/saveSlot.js): the saved world is loaded if it
@@ -1446,6 +1449,7 @@ async function boot() {
     );
     if (!ok || !(await clearDamaged())) { refresh(); return; }
     adopt(newGame(seed), text.MOVE_HINT);
+    meetWanderer();
   }
 
   // Import: one hidden file input, shared by every panel that offers it.
@@ -1596,6 +1600,31 @@ async function boot() {
   // Sanctuary screen: the report of the expedition that just ended, insight
   // and upgrades, crafting from blueprints (G13), and Set out (the only way back to the map).
   const mastery = await import('./systems/deck.js');
+  // The wanderer (systems/wanderer.js): chosen in the new-world dialog and on the sanctuary's Wanderer tab.
+  // Not a turn; saved straight after. A background taken on at once (a new world's first moment) can change health.
+  const wanderer = await import('./systems/wanderer.js');
+  const { createWandererPicker } = await import('./ui/wandererPicker.js');
+  const wandererHandlers = {
+    choice: () => wanderer.wandererOf(game),
+    onChoose(choice) {
+      const r = wanderer.chooseWanderer(game, choice);
+      if (r.ok) {
+        setWandererLook(game.progress.wanderer);
+        autosave();
+        refresh();
+      }
+      return r;
+    },
+  };
+  const wandererDialog = document.getElementById('wanderer-dialog');
+  const newWanderer = createWandererPicker(document.getElementById('wanderer-new'), { idPrefix: 'new-wanderer', ...wandererHandlers });
+  document.getElementById('wanderer-go').addEventListener('click', () => wandererDialog.close());
+  /** A new world: choose who sets out, before the first step. */
+  function meetWanderer() {
+    newWanderer.reset();
+    if (!wandererDialog.open) wandererDialog.showModal();
+    newWanderer.first?.focus();
+  }
   const sanctuaryPanel = createSanctuaryPanel(
     {
       dialog: document.getElementById('sanctuary-dialog'),
@@ -1622,8 +1651,10 @@ async function boot() {
       art: document.getElementById('report-art'),
       kicker: document.getElementById('report-kicker'),
       tiles: document.getElementById('report-tiles'),
+      wanderer: document.getElementById('sanctuary-wanderer'),
     },
     {
+      wanderer: wandererHandlers,
       view: () => ({
         report: lastReport(game), insight: game.progress.insight, upgrades: upgradeView(game), next: game.expedition.number + 1,
         crafts: craftView(game), pouch: pouchList(game), capacity: pouchCapacityOf(game),
@@ -1771,6 +1802,7 @@ async function boot() {
     });
   } else {
     autosave();
+    meetWanderer();
   }
   refresh();
   hud.showZoom(cam);

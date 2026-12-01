@@ -8,6 +8,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { giftOf } from '../src/data/wanderer.js';
 import { hexDistance, hexEquals, hexNeighbors, hexesInRange } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
@@ -104,7 +105,7 @@ test('the upgrades: Endurance is gone (W06), Bandolier +1 pouch card × 2 (35/70
 
 /** What each upgrade's effect looks like on a game that has just set out. */
 const MEASURE = {
-  survivor: (g) => g.player.maxHealth - PLAYER_BASE.maxHealth,
+  survivor: (g) => g.player.maxHealth - PLAYER_BASE.maxHealth - (giftOf(g.player.background).maxHealth ?? 0),
   cartographer: (g) => sightRadiusOf(g) - SIGHT_RADIUS,
   pathfinder: (g) => {
     const wolf = g.enemies.list.find((e) => e.type === 'wolf');

@@ -121,8 +121,8 @@ test('an expedition starts with basic gear worn and modest supplies: attack 6, d
   const { game } = setup();
   assert.deepEqual(inv(game).equipped, { offhand: null, charm: null, ...STARTING_KIT.equipped });
   assert.deepEqual(inv(game).items, STARTING_KIT.items);
-  assert.deepEqual(playerStats(game.player), { attack: 6, defense: 1, maxHealth: 24 });
-  assert.deepEqual([PLAYER_BASE.attack, PLAYER_BASE.defense], [4, 0], 'bare-handed');
+  assert.deepEqual(playerStats(game.player), { attack: 6, defense: 1, focus: 3, maxHealth: 28 }); // 28: a Hardy wanderer
+  assert.deepEqual([PLAYER_BASE.attack, PLAYER_BASE.defense, PLAYER_BASE.focus], [4, 0, 3], 'bare-handed');
 });
 
 // ---------------------------------------------------------------- equip / unequip
@@ -213,12 +213,12 @@ test('a healing potion heals (capped) and is used up; the starting rations are f
   game.player.health = 6;
   let r = turns.perform(game, { type: 'use', item: 'healingPotion' });
   assert.ok(r.ok);
-  assert.deepEqual(r.events[0], { type: 'used', item: 'healingPotion', healed: 12, health: 18, maxHealth: 24, left: 0 });
+  assert.deepEqual(r.events[0], { type: 'used', item: 'healingPotion', healed: 12, health: 18, maxHealth: 28, left: 0 });
   assert.equal(countOf(inv(game), 'healingPotion'), 0);
   assert.equal(turns.perform(game, { type: 'use', item: 'healingPotion' }).reason, 'noItem');
   r = turns.perform(game, { type: 'use', item: 'rations' });
   assert.deepEqual([r.events[0].healed, r.events[0].left], [4, 1]);
-  game.player.health = 23;
+  game.player.health = 27;
   r = turns.perform(game, { type: 'use', item: 'rations' });
   assert.equal(r.events[0].healed, 1, 'capped at full health');
   assert.equal(countOf(inv(game), 'rations'), 0);
@@ -260,7 +260,7 @@ test('inventoryView shows stats, slots and each carried item with its button sta
   const before = snapshot(game);
   let v = inventoryView(game);
   assert.equal(snapshot(game), before, 'looking changes nothing');
-  assert.deepEqual(v.stats, { attack: 6, defense: 1, health: 24, maxHealth: 24 });
+  assert.deepEqual(v.stats, { attack: 6, defense: 1, focus: 3, health: 28, maxHealth: 28 });
   assert.deepEqual(v.slots.map((s) => [s.slot, s.item, s.unequip.ok]), [['weapon', 'huntingKnife', true], ['offhand', null, false], ['armor', 'paddedJerkin', true], ['charm', null, false]]);
   assert.deepEqual(v.items.map((e) => [e.item, e.count, e.action && e.action.type, e.action && (e.action.check.ok || e.action.check.reason)]), [
     ['wood', 2, null, null],

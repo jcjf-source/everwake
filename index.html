@@ -278,6 +278,7 @@
         <button type="button" class="tabs__tab" role="tab" id="tab-insight" data-tab="insight" aria-controls="panel-insight" aria-selected="false" tabindex="-1">Insight</button>
         <button type="button" class="tabs__tab" role="tab" id="tab-workshop" data-tab="workshop" aria-controls="panel-workshop" aria-selected="false" tabindex="-1">Workshop</button>
         <button type="button" class="tabs__tab" role="tab" id="tab-prepare" data-tab="prepare" aria-controls="panel-prepare" aria-selected="false" tabindex="-1">Prepare</button>
+        <button type="button" class="tabs__tab" role="tab" id="tab-wanderer" data-tab="wanderer" aria-controls="panel-wanderer" aria-selected="false" tabindex="-1">Wanderer</button>
       </div>
       <section id="panel-report" class="tabs__panel" role="tabpanel" aria-labelledby="tab-report" data-tab="report">
         <ul id="report-tiles" class="report-tiles" aria-label="The expedition in numbers"></ul>
@@ -307,6 +308,10 @@
         <ul id="mastery-list" class="pack-list" aria-labelledby="mastery-heading"></ul>
         <p class="world-dialog__note">A mastered technique starts in your deck on every expedition, and keeps its hone once it is honed. Forget one and its place is free again, to be earned back by beating a guard.</p>
       </section>
+      <section id="panel-wanderer" class="tabs__panel" role="tabpanel" aria-labelledby="tab-wanderer" data-tab="wanderer" hidden>
+        <div id="sanctuary-wanderer"></div>
+        <p class="world-dialog__note">Your look changes at once. Your background is taken on as you set out, and kept for the whole expedition.</p>
+      </section>
       <div class="sanctuary-foot">
         <h3 id="start-heading" class="pack-heading" hidden>Set out from</h3>
         <ul id="start-list" class="pack-list" aria-labelledby="start-heading" hidden></ul>
@@ -316,6 +321,17 @@
                   title="Menu: world, save and settings">Menu</button>
           <button type="button" id="set-out" class="hud-button hud-button--primary hud-button--large">Set out</button>
         </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="wanderer-dialog" class="world-dialog wanderer-dialog" aria-labelledby="wanderer-title" aria-describedby="wanderer-summary">
+    <div class="world-dialog__form">
+      <h2 id="wanderer-title">The wanderer</h2>
+      <p id="wanderer-summary" class="world-dialog__current">Who sets out from the sanctuary? Choose a look and a background. You can change them at the sanctuary between expeditions.</p>
+      <div id="wanderer-new"></div>
+      <div class="world-dialog__actions">
+        <button type="button" id="wanderer-go" class="hud-button hud-button--primary hud-button--large">Set out</button>
       </div>
     </div>
   </dialog>

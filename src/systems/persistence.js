@@ -10,7 +10,7 @@
  *     changes:    worldChanges.js serialize (spent nodes, used places, site events)
  *     journal:    journal.js serialize
  *     enemies:    enemies.js serialize (position, health, mode per spawn; transient enemies)
- *     player:     { position, health, maxHealth, inventory: { items, equipped }, pouch: [{ id, charges }], relics: [{ id, slotted }],
+ *     player:     { position, health, maxHealth, background (format 32: data/wanderer.js), inventory: { items, equipped }, pouch: [{ id, charges }], relics: [{ id, slotted }],
  *                   deck: { techniques: [id], honed: [id], cut: { id: n } } (the run deck, format 21: systems/deck.js) }
  *     expedition: { number, status, startTurn, knownAtStart, tally, wake, wakeCarry, hurtCarry,
  *                   travelCarry, travelChecks, travelMet } (the travel state since W07, format 14)
@@ -85,9 +85,11 @@ import { EVENTS } from '../data/events.js';
 import { relicsProblem, knownRelicsProblem, relicSlotsOf } from './relics.js';
 import { researchProblem } from './research.js';
 import { groundOf } from './tools.js';
+import { wandererProblem } from './wanderer.js';
+import { BACKGROUND_BY_ID } from '../data/wanderer.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 31; // 31: off-hand pieces and charms in the gear rolls. 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
+export const SAVE_VERSION = 32; // 32: the wanderer (progress.wanderer, player.background). 31: off-hand pieces and charms in the gear rolls. 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
 
 /** The widest sight a player can have (base plus every Cartographer level). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer'));
@@ -116,7 +118,7 @@ export function serializeGame(game, { savedAt = new Date().toISOString() } = {})
     journal: game.journal.serialize(),
     enemies: game.enemies.serialize(),
     player: {
-      position: copyHex(p.position), health: p.health, maxHealth: p.maxHealth,
+      position: copyHex(p.position), health: p.health, maxHealth: p.maxHealth, background: p.background ?? null,
       inventory: { items: { ...p.inventory.items }, equipped: { ...p.inventory.equipped } },
       pouch: (p.pouch ?? []).map((c) => ({ id: c.id, charges: c.charges })),
       relics: (p.relics ?? []).map((r) => ({ id: r.id, slotted: r.slotted })),
@@ -193,7 +195,8 @@ function progressProblem(p) {
     if (!UPGRADE_IDS.includes(id)) return `unknown upgrade ${id}`;
     if (!isInt(level, 1, maxLevel(id))) return `upgrade ${id} has impossible level ${level}`;
   }
-  return researchProblem(p.research)
+  return wandererProblem(p.wanderer)
+    ?? researchProblem(p.research)
     ?? blueprintsProblem(p.blueprints)
     ?? techniquesProblem(p.techniques)
     ?? masteredProblem(p.mastered, p.techniques)
@@ -241,6 +244,7 @@ function playerProblem(p, ground, pouchCapacity, relicSlots) {
   if (!isHex(p.position) || !ground.has(p.position) || !ground.isWalkable(p.position)) return 'player stands where they cannot';
   if (!isInt(p.maxHealth, 1)) return 'player maximum health must be at least 1';
   if (!isInt(p.health, 1, p.maxHealth)) return 'player health is impossible';
+  if (p.background !== null && !Object.hasOwn(BACKGROUND_BY_ID, p.background)) return `unknown background ${p.background}`;
   return pouchProblem(p.pouch, pouchCapacity) ?? relicsProblem(p.relics, relicSlots) ?? deckProblem(p.deck) ?? packProblem(p.inventory, 'pack');
 }
 
@@ -326,6 +330,7 @@ function restore(data, radius, makeWorld) {
     pouch: data.player.pouch,
     relics: data.player.relics,
     deck: data.player.deck,
+    background: data.player.background,
     inventory: createInventory({
       items: { ...inv.items },
       equipped: Object.fromEntries(Object.entries(inv.equipped).filter(([, id]) => id !== null)),

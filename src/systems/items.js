@@ -151,7 +151,7 @@ export function fillDebugGear(game, pieces = DEBUG_GEAR) {
 export function inventoryView(game) {
   const p = game.player;
   const inv = p.inventory;
-  const { attack, defense } = playerStats(p);
+  const { attack, defense, focus } = playerStats(p);
   const slots = SLOTS.map((slot) => {
     const item = equippedIn(inv, slot);
     return { slot, item, def: item ? itemDef(item) : null, unequip: checkUnequip(game, slot) };
@@ -167,7 +167,7 @@ export function inventoryView(game) {
   const drop = game.expedition && game.expedition.status !== 'active' ? { ok: false, reason: 'noExpedition' }
     : game.battle ? { ok: false, reason: 'inBattle' } : { ok: true };
   return {
-    stats: { attack, defense, health: p.health, maxHealth: p.maxHealth }, passives: gearRules(inv), slots, items,
+    stats: { attack, defense, focus, health: p.health, maxHealth: p.maxHealth }, passives: gearRules(inv), slots, items,
     // W04: relics carried, whether each can be slotted or unslotted now, and whether its catch is known.
     relics: relicList(game).map((r, index) => ({
       index, id: r.id, slotted: r.slotted, known: isRelicKnown(game, r.id),

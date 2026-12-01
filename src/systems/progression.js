@@ -34,6 +34,7 @@
 import { UPGRADES, UPGRADE_IDS, levelOf, maxLevel, nextCost, effectAt } from '../data/upgrades.js';
 import { startingBlueprints } from './blueprints.js';
 import { TECHNIQUES_START } from '../data/battleCards.js';
+import { DEFAULT_WANDERER } from '../data/wanderer.js';
 
 /** Insight per thing achieved on an expedition. */
 export const INSIGHT = Object.freeze({
@@ -56,7 +57,7 @@ export const INSIGHT = Object.freeze({
 });
 
 export function createProgress() {
-  return { insight: 0, upgrades: {}, history: [], blueprints: startingBlueprints(), techniques: [...TECHNIQUES_START], mastered: [], honedMastery: [], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {} };
+  return { insight: 0, upgrades: {}, history: [], wanderer: { ...DEFAULT_WANDERER }, blueprints: startingBlueprints(), techniques: [...TECHNIQUES_START], mastered: [], honedMastery: [], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {} };
 }
 
 /**
