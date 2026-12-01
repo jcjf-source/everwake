@@ -600,7 +600,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 }
 /* A phone on its side has little height: a tighter status panel, the bottom stack in a row,
    and the view buttons in two columns. */
-@media (max-height: 500px) {
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   .hud-bottom { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.3rem; }
   .hud-bottom .hud-readout { flex-basis: 100%; width: auto; padding-block: 0.35rem; }
   .hud-bottom { max-width: calc(100vw - 2 * (2 * var(--tap) + 1.6rem)); }
@@ -670,7 +670,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .hud-button--pack .hud-button__icon { transition: transform 160ms ease-out; }
 /* A phone on its side: under the status panel there is no room, so the Pack goes to the bottom left,
    beside the bottom stack (which keeps clear of both edges). */
-@media (max-height: 500px) {
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   .hud-pack, .hud-pack:has(.hud-heal:not([hidden])) { top: auto; bottom: max(0.6rem, env(safe-area-inset-bottom)); transform: none; }
   .hud-button--pack { width: 4rem; height: 4.4rem; font-size: 0.85rem; }
   .hud-button--pack .hud-button__icon { width: 2.8rem; height: 2.8rem; }
@@ -1087,7 +1087,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 }
 
 /* Short landscape phones: keep each dialog on screen with as little scrolling as can be. */
-@media (max-height: 500px) {
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   .world-dialog__form { padding: 0.8rem 1.1rem 0.9rem; }
   .world-dialog h2 { margin-bottom: 0.5rem; font-size: 1.4rem; }
   .world-dialog h2::after { margin-top: 0.35rem; }
@@ -1320,7 +1320,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   .report-rows dd { padding-top: 0.05rem; }
   .pack-button { min-width: 5rem; }
 }
-@media (max-height: 500px) {
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   .sanctuary-dialog .world-dialog__note, .sanctuary-dialog #report-summary { display: none; }
   .tabs { margin-bottom: 0.5rem; }
   .tabs__tab { min-height: 2.4rem; font-size: 1.05rem; }
@@ -1499,7 +1499,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   .event-pick .event-option__label { font-size: 1.25rem; }
   .event-pick[data-kind="technique"] .event-option__risk { display: block; }
 }
-@media (max-height: 500px) {
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   .event-dialog h2 { margin-bottom: 0.35rem; font-size: 1.4rem; }
   .event-dialog__text { margin-bottom: 0.6rem; font-size: 1.08rem; line-height: 1.35; }
   .event-options { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
@@ -1648,7 +1648,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   .event-option__mark { width: 2.2rem; height: 2.2rem; }
 }
 /* A phone on its side has no room for the picture: the line over the title stays. */
-@media (max-height: 500px) {
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   .event-banner { height: auto; margin: 0 0 0.2rem; border: 0; background: none; overflow: visible; }
   .event-banner::after, .event-banner__art { display: none; }
   .event-banner__kicker { position: static; font-size: 0.74rem; }
@@ -1723,7 +1723,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   .sanctuary-dialog .tabs__tab { font-size: 0.92rem; padding: 0 0.1rem; }
 }
 /* A phone on its side: little height, so the picker keeps to the point (no summary, a smaller portrait). */
-@media (max-height: 500px) {
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   .wanderer-dialog #wanderer-summary { display: none; }
   .wanderer-dialog h2 { margin-bottom: 0.5rem; font-size: 1.4rem; }
   .wanderer-dialog .world-dialog__form { padding-block: 0.9rem; }
