@@ -1,6 +1,6 @@
 # Everwake — Changelog
 
-This file records notable project changes. It begins as a documentation scaffold.
+This file records notable project changes, newest first. There are no releases yet, so everything is under Unreleased; each entry's date is in `docs/ROADMAP.md` and the git history.
 
 
 ## Unreleased
@@ -25,6 +25,10 @@ This file records notable project changes. It begins as a documentation scaffold
 - **Chosen before setting out:** a new world opens on the wanderer dialog, and the sanctuary has a **Wanderer** tab. The look changes at once; the background is taken on at setting out (`player.background`) and can't be changed mid-expedition.
 - Save format 32. `tools/sim/cards.mjs` works again (rations are no longer packed for battle) and its fighters strike at the current attack; the sim bots start fights with the base Focus.
 - Tests: `tests/wanderer.test.js`; older tests expect a Hardy wanderer's 28 health. Browser check: the new-world dialog, a choice, and the pack's stats.
+
+### A fall before the expedition ends
+- **On a defeat the map shows the wanderer going down** where they fell (`render/fall.js`): a sway, a topple forward, the lantern out. The camera glides in and closes on them as the edges darken, the HUD is put away, and the screen goes dark before the sanctuary screen opens with the report. With reduced motion the figure is shown down, held, and faded.
+- Tests: `tests/fall.test.js`; the browser check loses a battle at 1 health to see it.
 
 ### Faster fights
 - **The turn ends by itself** when nothing is left to play (no energy, nothing free in hand), a beat (0.55 s) after your last card: long enough to see it land, or to flee instead.

@@ -2,7 +2,17 @@
 
 A turn-based, hex-grid exploration roguelite for the browser. You set out from a sanctuary into a persistent, seeded world, map it, take risks, and return (or die) wiser.
 
-**Status:** early prototype, partway through the exploration rework (`docs/EXPLORATION_REWORK.md`). You start at a seeded world's sanctuary. Tap a neighbouring hex to step; tap a farther hex to preview a route, then tap it again to walk it a hex per turn (tap to stop, or another hex to retarget). Places are sighted on the horizon with a hint of what they hold; tap one and you walk towards it until it is in reach. Searching a place opens a short scene with a few options, each with its own cost or risk, and often a pick of one reward from three: a heal, a charged battle card, supplies or a relic with a hidden catch. **The Wake** bar is the expedition's clock: it rises with every step, place, fight and gather, makes the wilds more dangerous as it climbs, and past Breaking every step costs health, so you have to head home. Things also happen on the road. Enemies that reach you start a battle: you against a line of enemies that show what they will do next. Each turn you have 3 energy and a hand of 5 cards; every fight won offers a new technique for your deck, which lasts until the expedition ends. Return on sanctuary ground to keep your pack, or fall and lose it; either way you keep the map and what you've learned, spend insight on upgrades, craft cards and set out again. The game saves after every turn, and the Seed dialog shows the world seed, makes a new world, and exports or imports a save. See [docs/ROADMAP.md](docs/ROADMAP.md) for progress.
+**Status:** a playable prototype. The core loop, the exploration rework and the combat depth work are built; tuning waits on playtests (see [docs/ROADMAP.md](docs/ROADMAP.md)).
+
+**How it plays**
+- **Before setting out**, choose your wanderer: a cloak, a lantern and a background with a small gift.
+- **Explore** by tapping hexes: a neighbour to step, a farther hex to preview a route, then again to walk it. Sites on the skyline show a hint of what they hold.
+- **At a site**, a short scene offers a few options with different costs and risks, and often a pick of one reward from three. Later expeditions meet scenes the first ones never did.
+- **The Wake** is the expedition's clock. It rises with every step, site and fight, makes the wilds more dangerous, and past Breaking every step costs health, so you have to head home.
+- **Fights** are card battles: 3 energy, a hand of 5, enemies that show what they will do next. Beating a site's guard lets you master a technique for good.
+- **Return or fall.** Return and you keep your pack; fall and you lose it. Either way the report shows your heaviest blow, your toughest foe and any new bests. You keep the map and what you have learned, spend insight, craft, research, and set out again.
+
+The game saves after every turn. The Menu shows the world seed, makes a new world, and exports or imports a save.
 
 ## Tech
 
@@ -41,12 +51,23 @@ This runs the unit tests in `tests/` with Node's built-in test runner (`node --t
 **Browser checks** (need Node 22+ and Google Chrome; set `CHROME_PATH` if Chrome is elsewhere):
 
 ```sh
-npm run check:browser        # end-to-end check in headless Chrome; pass a folder to save screenshots:
+npm run check:browser        # smoke check on four viewports; pass a folder to save screenshots:
 node tools/browser/check-world.mjs shots
+npm run check:events         # the event panel and a ruins scene
 npm run perf                 # frame times while dragging; add -- --profile for hot functions
+node tools/browser/battle-shot.mjs out.png skeleton,wolf   # a screenshot of a fight
+node tools/browser/gallery.mjs out.png                     # the 3D models
 ```
 
-Set `VIEWPORT=phone-390` (any viewport-name fragment) to run the check on one viewport. Each script starts its own dev server (port 8137) and a throwaway headless Chrome, then closes only those.
+Set `VIEWPORT=phone-390` (any viewport-name fragment) to run a check on one viewport. Each script starts its own dev server (port 8137) and a throwaway headless Chrome, then closes only those.
+
+**Simulations** (Node only; bots play the game to measure balance):
+
+```sh
+npm run sim                  # whole expeditions
+npm run sim:battles          # the battle lab
+npm run sim:cards            # what each card is worth in a fight
+```
 
 ## Deploy to GitHub Pages
 
@@ -64,20 +85,22 @@ A `.nojekyll` file at the root tells Pages to serve files as they are, without J
 
 ```
 index.html            App entry point
-favicon.svg
-css/main.css          Layout, palette, and responsive styles
-src/main.js           Bootstrap: installs error reporting, then loads modules
-src/core/             Core services (error panel, seeded PRNG, cosmetic hashes)
-src/entities/         Player state (position, health, inventory and starting kit)
-src/systems/          Movement rules, stepwise travel, gathering, inventory and item actions, points of interest, journal, enemies and their AI, combat, expeditions and progression, the save format and save slot
-src/data/             Terrain, resource, point-of-interest and enemy definitions (gameplay properties)
-src/world/            Hex geometry, A* pathfinding, seeds, noise, terrain generation, world + sanctuary, resource nodes, POI placement, enemy spawns, world changes, fog of war / map memory
-src/render/           Canvas sizing, camera, view transform, terrain, resource node, POI, enemy, player and route drawing
-src/ui/               Pointer input, tap intent, HUD (readout, status, inventory, context actions, zoom, Coords), seed and save dialog, start / confirm / recovery dialogs, Map dialog, Journal dialog, Pack dialog
+css/                  main.css (layout, palette, dialogs), battle.css (the battle scene), motion.css
+src/main.js           Bootstrap: installs error reporting, loads modules, wires the game to the page
+src/core/             The game state and its one turn pipeline, actions, the clock, seeded randomness
+src/entities/         The player
+src/data/             Gameplay data: terrain, items, enemies, cards, events, relics, gear, upgrades, research, the wanderer
+src/systems/          The rules: movement, the Wake, battles, events and sites, rewards, expeditions, saving, …
+src/world/            Hex geometry, pathfinding, terrain generation, placement of sites, nodes and enemies, map memory
+src/render/           Drawing: the WebGL map and 3D figures, 2D views, the battle scene, fog, weather
+src/ui/               Panels and HUD, and the text for everything shown (one *Text.js module per area)
+src/audio/            Music, ambience and sound effects
+src/vendor/           three.js (vendored)
 tests/                Unit tests (node --test)
 tools/serve.mjs       Zero-dependency local dev server
-tools/browser/        Headless-Chrome checks, frame-time benchmark (CDP) and the 3D model gallery
-docs/                 Design, roadmap, technical notes, open task files
+tools/browser/        Headless-Chrome checks, screenshots and the frame-time benchmark (CDP)
+tools/sim/            Simulation bots for balance
+docs/                 Design, roadmap, technical notes, changelog, open task files
 ```
 
 ## Error reporting
@@ -86,7 +109,7 @@ Uncaught errors, unhandled promise rejections, and startup and render failures a
 
 ## Documentation
 
-- [Game design](docs/GAME_DESIGN.md)
+- [Game design](docs/GAME_DESIGN.md), and the detailed designs it points to: [the exploration rework](docs/EXPLORATION_REWORK.md) and [the lands and the centre](docs/THE_CENTRE.md) (a draft)
 - [Roadmap](docs/ROADMAP.md)
 - [Technical notes](docs/TECHNICAL.md)
 - [AI development rules](docs/AI_RULES.md)
