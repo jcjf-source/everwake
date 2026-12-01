@@ -339,13 +339,20 @@ function shrine() {
 function cave() {
   const rock = C(116, 110, 102);
   const moss = C(96, 108, 76);
+  const dark = C(84, 80, 74);
+  // A hill of rock with two shoulders and a lintel over a mouth that faces the near edge (+z), so it reads
+  // as a way in and not a boulder.
   return [
-    part(ico(0.36, 0.3, 0.3, 0, 0.12, -0.04, 1), rock),
-    part(ico(0.18, 0.14, 0.16, 0.18, 0.28, -0.1), rock),
-    part(ico(0.12, 0.05, 0.12, -0.12, 0.38, -0.08), moss),
-    part(ico(0.1, 0.08, 0.09, 0.27, 0.05, 0.15), rock),
-    part(ico(0.08, 0.07, 0.08, -0.28, 0.05, 0.12), rock),
-    part(ico(0.11, 0.13, 0.05, 0, 0.06, 0.245), C(14, 12, 12)),
+    part(ico(0.38, 0.3, 0.3, 0, 0.12, -0.08, 1), rock),
+    part(ico(0.18, 0.14, 0.16, 0.16, 0.3, -0.14), rock),
+    part(ico(0.13, 0.05, 0.13, -0.1, 0.4, -0.12), moss),
+    part(ico(0.17, 0.2, 0.16, -0.21, 0.13, 0.1), rock),
+    part(ico(0.16, 0.18, 0.15, 0.22, 0.12, 0.1), dark),
+    part(box(0.34, 0.07, 0.12, 0, 0.31, 0.16, 0.08), dark),
+    part(ico(0.15, 0.04, 0.1, 0.02, 0.36, 0.14), moss),
+    part(ico(0.13, 0.17, 0.05, 0, 0.12, 0.25), C(12, 10, 10)),
+    part(ico(0.06, 0.04, 0.06, 0.15, 0.03, 0.31), rock),
+    part(ico(0.04, 0.03, 0.04, -0.12, 0.02, 0.33), dark),
   ];
 }
 

@@ -10,6 +10,8 @@
  *  - `tiers`: the distance tiers it can appear in (world/tiers.js TIER_IDS);
  *  - `minWake` / `maxWake` (optional): the Wake it needs (§5; inclusive);
  *  - `unique` (optional): appears at most once per world (lore, set pieces);
+ *  - `minExpedition` (optional): appears only from that expedition on, so
+ *    later expeditions meet scenes the first ones never did (data/events/later.js);
  *  - `followUp` (optional): never drawn for a site, only reached by a
  *    `chain` effect from another event;
  *  - `weight` (optional, default 1): how often it is drawn among the events
@@ -74,6 +76,7 @@ import { LEAD_EVENTS } from './events/lead.js';
 import { SCRIPT_EVENTS } from './events/script.js';
 import { DOOR_CHOICES } from './glyphs.js';
 import { PASS_EVENTS } from './events/pass.js';
+import { LATER_EVENTS } from './events/later.js';
 
 /**
  * Where an event can happen: every POI type, `travel` (travel events, §5.6)
@@ -238,6 +241,7 @@ function eventProblems(d, chains) {
   if (d.minWake !== undefined && !intAtLeast(d.minWake, 0)) problems.push(`${id}: minWake must be an integer >= 0`);
   if (d.maxWake !== undefined && !intAtLeast(d.maxWake, 0)) problems.push(`${id}: maxWake must be an integer >= 0`);
   if (intAtLeast(d.minWake, 0) && intAtLeast(d.maxWake, 0) && d.maxWake < d.minWake) problems.push(`${id}: maxWake is below minWake`);
+  if (d.minExpedition !== undefined && !intAtLeast(d.minExpedition, 2)) problems.push(`${id}: minExpedition must be an integer >= 2`);
   for (const k of ['unique', 'followUp', 'manual']) if (d[k] !== undefined && typeof d[k] !== 'boolean') problems.push(`${id}: ${k} must be true or false`);
   // A warden door (systems/script.js): four options that each speak a watchword, the right one first of two outcomes.
   if (d.puzzle !== undefined && d.puzzle !== 'door') problems.push(`${id}: unknown puzzle ${d.puzzle}`);
@@ -365,5 +369,5 @@ export function createEventSet(defs) {
  * lore events and lead sites (W12). Every task adds to this one set.
  */
 export const EVENTS = createEventSet([
-  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...ANOMALY_EVENTS, ...LORE_EVENTS, ...LEAD_EVENTS, ...TRAVEL_EVENTS, ...SCRIPT_EVENTS, ...PASS_EVENTS,
+  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...ANOMALY_EVENTS, ...LORE_EVENTS, ...LEAD_EVENTS, ...TRAVEL_EVENTS, ...SCRIPT_EVENTS, ...PASS_EVENTS, ...LATER_EVENTS,
 ]);

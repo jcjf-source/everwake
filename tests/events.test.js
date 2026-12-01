@@ -239,3 +239,16 @@ test('eventContextOf reads a real game, with none of the later-task fields yet',
   assert.equal(ctx.wake, 0);
   assert.deepEqual([ctx.tools, ctx.relics, ctx.knowledge], [[], [], []]);
 });
+
+test('later scenes wait for their expedition (data/events/later.js)', () => {
+  const later = EVENTS.list.filter((d) => d.minExpedition !== undefined);
+  assert.ok(later.length >= 6, 'a handful of them');
+  for (const d of later) {
+    const where = { site: d.sites[0], tier: d.tiers[0], wake: d.minWake ?? 0 };
+    const has = (expedition) => eventCandidates(EVENTS, { ...where, expedition }).some((c) => c.id === d.id);
+    assert.equal(has(d.minExpedition - 1), false, `${d.id}: not before expedition ${d.minExpedition}`);
+    assert.equal(has(d.minExpedition), true, `${d.id}: from expedition ${d.minExpedition}`);
+    assert.equal(eventCandidates(EVENTS, where).some((c) => c.id === d.id), false, `${d.id}: an unnumbered draw is the first expedition's`);
+  }
+  assert.ok(validateEvent({ ...later[0], minExpedition: 1 }).some((p) => /minExpedition/.test(p)), 'from expedition 2 at the earliest');
+});

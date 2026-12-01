@@ -1651,12 +1651,13 @@ async function boot() {
       art: document.getElementById('report-art'),
       kicker: document.getElementById('report-kicker'),
       tiles: document.getElementById('report-tiles'),
+      highlights: document.getElementById('report-highlights'),
       wanderer: document.getElementById('sanctuary-wanderer'),
     },
     {
       wanderer: wandererHandlers,
       view: () => ({
-        report: lastReport(game), insight: game.progress.insight, upgrades: upgradeView(game), next: game.expedition.number + 1,
+        report: lastReport(game), earlier: game.progress.history.slice(0, -1), insight: game.progress.insight, upgrades: upgradeView(game), next: game.expedition.number + 1,
         crafts: craftView(game), pouch: pouchList(game), capacity: pouchCapacityOf(game),
         // W09: the attuned waystones an expedition can set out from.
         starts: attunedOf(game).map((at) => ({

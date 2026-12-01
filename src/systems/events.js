@@ -61,9 +61,10 @@ function pickIndex(weights, u32) {
  * (never again). Follow-ups are never drawn, nor `manual` events (opened
  * by a rule of their own: the camp).
  * @param {{ list: readonly object[] }} set
- * @param {{ site: string, tier: string, wake?: number, used?: Iterable<string>, seenUnique?: Iterable<string> }} where
+ * `expedition`: the expedition's number (an event with `minExpedition` waits for it; 1 when not given).
+ * @param {{ site: string, tier: string, wake?: number, used?: Iterable<string>, seenUnique?: Iterable<string>, expedition?: number }} where
  */
-export function eventCandidates(set, { site, tier, wake = 0, used = [], seenUnique = [], anomaly = null }) {
+export function eventCandidates(set, { site, tier, wake = 0, used = [], seenUnique = [], anomaly = null, expedition = 1 }) {
   const usedIds = new Set(used);
   const uniqueIds = new Set(seenUnique);
   const fits = set.list.filter((d) => !d.followUp && !d.manual
@@ -72,6 +73,7 @@ export function eventCandidates(set, { site, tier, wake = 0, used = [], seenUniq
     && (anomaly === null || d.anomaly === undefined || d.anomaly === anomaly)
     && (d.minWake === undefined || wake >= d.minWake)
     && (d.maxWake === undefined || wake <= d.maxWake)
+    && (d.minExpedition === undefined || expedition >= d.minExpedition)
     && !(d.unique && uniqueIds.has(d.id)));
   const fresh = fits.filter((d) => !usedIds.has(d.id));
   // When every fitting event has been met this expedition, repeats are

@@ -5,6 +5,17 @@ This file records notable project changes. It begins as a documentation scaffold
 
 ## Unreleased
 
+### Later scenes, and a run worth showing off
+- **Scenes that wait for later expeditions:** an event may name a `minExpedition` (2 at the earliest), and is drawn only from that expedition on (`systems/events.js eventCandidates`, given the expedition by sites and travel). Seven to start (`data/events/later.js`), built on a wanderer who keeps coming back: from the 2nd, *Your own cold fire* (travel) and *Another lantern* (a rival wanderer, ruins or camp); from the 3rd, *The risen watch* (ruins: three of the dead on the walls), *Something follows you* (travel, a bear that has learned your way out) and *The shrine that rose* (unique); from the 4th, *The waking stone* (unique, a cave: a relic for a great deal of Wake, or calm the land) and *The lost caravan* (camp). A site keeps the event drawn when it was sighted, so they turn up at sites found from then on. Two have room pictures (`ui/iconArt.js`).
+- **Highlights on return:** the report opens on the run's **heaviest blow** (and the card that struck it) and the **toughest foe felled** (the guardian above a champion, an elite, a site's guard, then by health). The tally keeps them (`bestHit`, `felled`; `enemyDefeated` now says the foe's affixes, and whether it was a guard or the guardian).
+- **New bests:** a tile that beats every expedition before it (hexes from home, places explored, hexes mapped, fights won, insight), and a heavier blow than ever, wears a gold edge and a *New best* badge (`ui/expeditionText.js reportBests`, `reportHighlights`). None on the first expedition.
+- Tests: `tests/highlights.test.js`; `tests/events.test.js` checks every later scene waits for its expedition.
+
+### Polish: the hand, the picker, the cave
+- **Every card's name shows in a full hand** on a wide screen: the cards are sized so five fit with two-thirds of each showing (`ui/battleHand.js`, not below 150 px), and the energy orb is 112–160 px (was 0.95 of a card, over 200 px), which gives the hand the room.
+- **The wanderer picker** rules Set out off from the list, and the list fades at its foot, so a row cut off reads as more below. On a phone held upright each background keeps its button beside its words; on its side the summary is dropped so the list has room.
+- **The cave** is a hill of rock with two shoulders and a lintel over a dark mouth facing the near edge, not a boulder.
+
 ### Spells keep pace, and the wanderer is yours
 - **Spells were left behind** when base attack went 2 → 4: a strike gained 2, a spell nothing. Now the wanderer has a **Focus of 2** of their own (`PLAYER_BASE.focus`), so every fight starts with Focus 2 (shown in the battle status line) and every spell deals 2 more. Gear and relics' `startFocus` adds to it. The pack's stats line shows Focus.
 - **Measured** (`npm run sim:cards`, 30 seeds, mean worth): Spark −1.2 → −0.2, Cinder +0.2 → +1.5, Echo +0.1 → +1.2, Resound +0.2 → +0.8, Unravel −1.1 → −0.1, Hollow Light −0.6 → 0.0; Slash −0.9 and Cross Cut +0.3 unchanged. Spells now edge the strikes they compete with, and still pay in noise.

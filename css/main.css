@@ -1215,6 +1215,60 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .report-tile[data-key="insight"] .report-tile__value { color: var(--gold-hi); }
 .report-tile[data-key="insight"] .report-tile__icon { fill: rgba(232, 200, 128, 0.25); }
 .sanctuary-dialog[data-outcome="defeated"] .report-tile { background: linear-gradient(180deg, rgba(200, 120, 100, 0.09), rgba(200, 120, 100, 0.02)); }
+/* A number no expedition before it reached: a gold edge and a small badge (ui/expeditionText.js reportBests). */
+.report-tile { position: relative; }
+.report-tile[data-best] { border-color: var(--gold-hi); box-shadow: 0 0 0 1px rgba(236, 208, 140, 0.35), 0 0 16px rgba(236, 208, 140, 0.2); }
+.report-best {
+  position: absolute;
+  top: -0.55rem;
+  right: 0.5rem;
+  padding: 0.05rem 0.45rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #1d1708;
+  background: linear-gradient(180deg, #f3dc9a, #c9a95c);
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+/* The run's highlights, over the tiles: its heaviest blow and the toughest foe it felled. */
+.report-highlights {
+  list-style: none;
+  margin: 0.4rem 0 0.8rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.6rem;
+}
+.report-highlights[hidden] { display: none; }
+.report-highlight {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: "value label" "value note";
+  align-items: center;
+  column-gap: 0.8rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid rgba(232, 112, 90, 0.45);
+  border-radius: 8px;
+  background: linear-gradient(100deg, rgba(200, 80, 60, 0.18), rgba(200, 80, 60, 0.03));
+}
+.report-highlight[data-key="felled"] { border-color: rgba(156, 192, 224, 0.4); background: linear-gradient(100deg, rgba(110, 150, 200, 0.16), rgba(110, 150, 200, 0.03)); }
+.report-highlight[data-best] { border-color: var(--gold-hi); }
+.report-highlight__value {
+  grid-area: value;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #f6c3b4;
+}
+.report-highlight[data-key="felled"] .report-highlight__value { font-size: 1.2rem; line-height: 1.2; color: #d6e6f6; max-width: 11rem; }
+.report-highlight__label { grid-area: label; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fog); align-self: end; }
+.report-highlight__note { grid-area: note; font-size: 0.92rem; color: var(--parchment); align-self: start; }
+.report-highlight .report-best { top: -0.55rem; }
 .report-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
 .report-chips li {
   padding: 0.1rem 0.6rem;
@@ -1648,14 +1702,31 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .wanderer-dialog[open] { display: flex; }
 .wanderer-dialog .world-dialog__form { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; max-height: calc(100dvh - 1.5rem); }
 .wanderer-dialog .world-dialog__form > * { flex: none; }
-.wanderer-dialog #wanderer-new { flex: 1 1 auto; min-height: 6rem; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.5rem; }
+.wanderer-dialog #wanderer-new {
+  flex: 1 1 auto; min-height: 6rem; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.5rem;
+  /* The list fades out at its foot, so a row cut off there reads as more below, not as broken. */
+  mask-image: linear-gradient(#000 calc(100% - 1.6rem), transparent);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 1.6rem), transparent);
+  padding-bottom: 1.2rem;
+}
+/* Set out sits on its own footing, ruled off from the list above. */
+.wanderer-dialog .world-dialog__actions { margin-top: 0.4rem; padding-top: 0.8rem; border-top: 1px solid rgba(201, 169, 92, 0.25); }
 @media (max-width: 480px) {
   .wanderer__top { gap: 0.8rem; align-items: flex-start; }
   .wanderer__portrait { width: 5.5rem; height: 6.5rem; }
   .wanderer__swatches { gap: 0.3rem; }
-  .wanderer__backgrounds .pack-row { flex-wrap: wrap; row-gap: 0.45rem; }
-  .wanderer__backgrounds .pack-row__text { flex-basis: 100%; }
-  .wanderer__backgrounds .pack-row .pack-button { margin-left: auto; }
+  /* The button stays beside its words, made narrow, so five backgrounds don't need a page each. */
+  .wanderer__backgrounds .pack-row { gap: 0.6rem; flex-wrap: nowrap; }
+  .wanderer__backgrounds .pack-row__text { flex-basis: auto; }
+  .wanderer__backgrounds .pack-row .pack-button { min-width: 5.4rem; padding: 0 0.6rem; flex: none; margin-left: 0; }
   /* Five tabs at the sanctuary: a little smaller still. */
   .sanctuary-dialog .tabs__tab { font-size: 0.92rem; padding: 0 0.1rem; }
+}
+/* A phone on its side: little height, so the picker keeps to the point (no summary, a smaller portrait). */
+@media (max-height: 500px) {
+  .wanderer-dialog #wanderer-summary { display: none; }
+  .wanderer-dialog h2 { margin-bottom: 0.5rem; font-size: 1.4rem; }
+  .wanderer-dialog .world-dialog__form { padding-block: 0.9rem; }
+  .wanderer__portrait { width: 5rem; height: 6rem; }
+  .wanderer-dialog .world-dialog__actions { padding-top: 0.5rem; }
 }
