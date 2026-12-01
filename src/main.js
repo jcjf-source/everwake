@@ -100,6 +100,7 @@ async function boot() {
     briefText,
     { createAmbience, thunderDelayMs },
     { quake, quakeFor },
+    fallArt,
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -180,6 +181,7 @@ async function boot() {
     import('./ui/briefText.js'),
     import('./audio/ambience.js'),
     import('./ui/quake.js'),
+    import('./render/fall.js'),
   ]);
 
   const canvas = document.getElementById('world-canvas');
@@ -379,7 +381,7 @@ async function boot() {
     const r = leads.remainsOf(game);
     return {
       circles: leads.openLeads(game).map((l) => ({ centre: l.centre, radius: l.radius, site: l.revealed ? l.at : null })),
-      remains: r ? r.at : null,
+      remains: r && !falling ? r.at : null, // (what you dropped is seen there once you have fallen)
     };
   }
   const { buttonFor, actionFor } = contextActions;
@@ -392,6 +394,11 @@ async function boot() {
   // An expedition ended (return or defeat) by the most recent action,
   // handled on the next refresh.
   let pendingEnd = null;
+  // Where the player fell, if the most recent action was a defeat: the fall is shown there
+  // (render/fall.js) before the expedition's end is.
+  let fellAt = null;
+  // The fall under way: { at, start, timing, from (the camera then), zoom (to go back to) }, else null.
+  let falling = null;
 
   /** The Wakestorm felt (systems/wakestorm.js): its sounds (audio/ambience.js) and the ground shaking (ui/quake.js). */
   function feelWakestorm(events) {
@@ -411,7 +418,10 @@ async function boot() {
     lastEvents = result.ok ? result.events : [];
     if (lastEvents.some((e) => e.type === 'wakeBand')) bandCrossed = true;
     feelWakestorm(lastEvents);
-    if (result.ok && result.ended) pendingEnd = result.ended;
+    if (result.ok && result.ended) {
+      pendingEnd = result.ended;
+      fellAt = lastEvents.find((e) => e.type === 'defeated')?.at ?? null;
+    }
     return result;
   }
 
@@ -487,10 +497,12 @@ async function boot() {
         tileAt: world.tileAt,
         sanctuary: world.sanctuary,
         ui,
-        player: player.position,
-        playerMotion: playerMotion(),
+        // While the fall is shown (render/fall.js) the player is drawn where they fell, going down.
+        player: falling ? falling.at : player.position,
+        playerMotion: falling ? null : playerMotion(),
         playerCameFrom: cameFrom,
-        stepRim: travel.active ? [] : hexNeighbors(player.position).filter((h) => groundOf(game).isWalkable(h) && !enemyInfo(h)),
+        playerFall: falling ? fallArt.fallPose(performance.now() - falling.start, falling.timing) : null,
+        stepRim: travel.active || falling ? [] : hexNeighbors(player.position).filter((h) => groundOf(game).isWalkable(h) && !enemyInfo(h)),
         route,
         noWay: ui.noWay,
         fog: memory,
@@ -499,8 +511,8 @@ async function boot() {
         sighted: sightedSites(),
         anomalies: anomalyView(cells),
         leads: leadView(),
-        gatherable: options.filter((x) => x.kind === 'gather').map((x) => x.o.at),
-        usable: options.filter((x) => x.kind === 'interact').map((x) => x.o.at),
+        gatherable: falling ? [] : options.filter((x) => x.kind === 'gather').map((x) => x.o.at),
+        usable: falling ? [] : options.filter((x) => x.kind === 'interact').map((x) => x.o.at),
         enemies: visibleEnemies(),
         walked: debugWalked ? memory.isWalked : null,
       };
@@ -698,7 +710,7 @@ async function boot() {
    * goes under the bottom stack (the hand bar, G04, is tall on phones).
    */
   function followPlayer() {
-    if (camFollow) return;
+    if (camFollow || falling) return; // (a fall moves the camera itself)
     if (motion && travel.active && !followHeld) { followWalk(); return; }
     const { width, height } = surface.getSize();
     const view = mainView(width, height);
@@ -724,6 +736,58 @@ async function boot() {
     readoutText = clockText.describeEvents(lastEvents);
     updateCamera(camera.centerOnHex(cam, player.position));
     sanctuaryPanel.show();
+  }
+
+  /**
+   * The player has fallen at `at` (render/fall.js): drawn there going down while the camera
+   * closes in and the screen darkens, then the expedition's end is shown as usual (showEnded),
+   * at the zoom the camera had, as the dark lifts. Nothing can be pressed meanwhile.
+   */
+  const fallVeil = document.getElementById('fall-veil');
+  function showFall(at) {
+    travel.stop({ silent: true });
+    Object.assign(ui, { preview: null, travelTarget: null, towards: null, selected: null, noWay: null, hovered: null });
+    if (inventoryPanel.isOpen) inventoryPanel.close();
+    camGlide = null;
+    camFollow = null;
+    const timing = motion ? fallArt.FALL : fallArt.FALL_STILL;
+    const centre = camera.centerOnHex(cam, at);
+    falling = { at: { ...at }, start: performance.now(), timing, from: cam, zoom: cam.zoom };
+    fallVeil.hidden = false;
+    document.getElementById('app').dataset.falling = '';
+    fallVeil.style.setProperty('--gloom', '0');
+    fallVeil.style.setProperty('--dark', '0');
+    const end = fallArt.fallLength(timing);
+    const tick = () => {
+      if (!falling) return;
+      const ms = performance.now() - falling.start;
+      setCamera(camera.clampCamera(fallArt.fallCamera(falling.from, centre, ms, timing)));
+      fallVeil.style.setProperty('--gloom', String(fallArt.fallGloom(ms, timing)));
+      fallVeil.style.setProperty('--dark', String(Math.min(1, Math.max(0, (ms - timing.dark) / timing.fade))));
+      if (ms < end) { requestAnimationFrame(tick); return; }
+      // Dark: back to the zoom from before, and on to the sanctuary and the report.
+      const zoom = falling.zoom;
+      falling = null;
+      delete document.getElementById('app').dataset.falling;
+      cam = camera.clampCamera({ ...cam, zoom });
+      showEnded();
+      refresh();
+      liftFallVeil(timing.fade);
+    };
+    requestAnimationFrame(tick);
+  }
+  /** The dark after a fall lifts over `ms`, on the sanctuary screen. */
+  function liftFallVeil(ms) {
+    const start = performance.now();
+    fallVeil.style.setProperty('--gloom', '0');
+    const tick = () => {
+      if (falling) return; // (a new fall has the veil)
+      const t = Math.min(1, (performance.now() - start) / ms);
+      fallVeil.style.setProperty('--dark', String(1 - t));
+      if (t < 1) requestAnimationFrame(tick);
+      else fallVeil.hidden = true;
+    };
+    requestAnimationFrame(tick);
   }
 
   // Music (src/audio): Everwake's own score, synthesised in the browser. It follows the game's mood
@@ -813,12 +877,20 @@ async function boot() {
 
   function refresh() {
     if (pendingEnd) {
-      pendingEnd = null;
-      showEnded();
+      if (!fellAt) {
+        pendingEnd = null;
+        showEnded();
+      } else if (!document.querySelector('dialog[open]')) {
+        // A defeat: the fall is shown on the map first (once the scene or battle it came from is closed).
+        const at = fellAt;
+        pendingEnd = null;
+        fellAt = null;
+        showFall(at);
+      }
     }
     // Between expeditions the sanctuary screen is always up (after a reload,
-    // or once a dialog over it closes).
-    if (game.expedition.status === 'ended' && !document.querySelector('dialog[open]')) sanctuaryPanel.show();
+    // or once a dialog over it closes), except while a fall is shown.
+    if (game.expedition.status === 'ended' && !pendingEnd && !falling && !document.querySelector('dialog[open]')) sanctuaryPanel.show();
     hud.showReadout(readoutText);
     hud.showSaveWarning(saveText.hudSaveWarning(saveStatus));
     worldPanel.showSaveStatus(saveText.describeSaveStatus(saveStatus));
@@ -1356,6 +1428,7 @@ async function boot() {
     worldPanel.showSeed(world.seed);
     Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null, towards: null });
     pendingEnd = null;
+    fellAt = null;
     lastEvents = [];
     sanctuaryPanel.close();
     startPanel.close();
@@ -1736,7 +1809,7 @@ async function boot() {
 
   // Escape stops travel, or clears a planned route.
   window.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (e.key !== 'Escape' || falling || document.querySelector('dialog[open]')) return;
     handleTap(null);
   });
 

@@ -99,9 +99,23 @@ export const PLAYER_FIGURE_SIZE = 14;
  * The player: a hooded wanderer carrying a lantern. Simplified to a ringed
  * token when hexes are small, so the player is findable at every zoom.
  * `at` (optional): the screen point to draw at instead of `h`'s centre,
- * for the glide between hexes (render/motion.js).
+ * for the glide between hexes (render/motion.js). `fall` (optional, render/fall.js
+ * fallPose): the figure tips over about its feet and fades as it goes down.
  */
-export function drawPlayer(ctx, view, h, at = null) {
+export function drawPlayer(ctx, view, h, at = null, fall = null) {
+  if (!fall) { drawStanding(ctx, view, h, at); return; }
+  const c = at ?? hexToScreen(view, h);
+  const footY = c.y + view.size * 0.5 * 0.62; // (the figure's baseY)
+  ctx.save();
+  ctx.globalAlpha *= 0.45 + 0.55 * fall.bright;
+  ctx.translate(c.x, footY);
+  ctx.rotate(fall.angle);
+  ctx.translate(-c.x, -footY);
+  drawStanding(ctx, view, h, at);
+  ctx.restore();
+}
+
+function drawStanding(ctx, view, h, at) {
   const c = at ?? hexToScreen(view, h);
   const s = view.size;
 

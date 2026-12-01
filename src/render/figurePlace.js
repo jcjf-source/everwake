@@ -235,7 +235,11 @@ export function mapFigures(frame) {
       const b = hexWorld(to);
       turn = facingTurn(b.x - a.x, b.z - a.z);
     }
-    figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true });
+    // A fall (render/fall.js): toppling forward the way it faced, dimming, the lantern going out.
+    const f = frame.playerFall;
+    // (No outline through the trees: lying down, it would show as a pale lump over the figure.)
+    if (f) figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: f.lamp ? 1 : 0, bright: f.bright, ghost: false, lamp: f.lamp, lean: f.lean, sy: f.sy });
+    else figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true });
   }
   return { figures, clearings };
 }

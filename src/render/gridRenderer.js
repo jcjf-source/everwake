@@ -224,7 +224,7 @@ export function drawGrid(ctx, frame) {
   if (frame.route && frame.player) drawRoute(ctx, view, frame.player, frame.route.path, frame.route.mode);
   if (frame.noWay) drawNoWayMarker(ctx, view, frame.noWay);
   if (frame.enemies) drawEnemies(ctx, view, frame.enemies.filter((e) => isOnScreen(view, e.position, width, height)));
-  if (frame.player && isOnScreen(view, frame.player, width, height)) drawPlayer(ctx, view, frame.player, playerPoint(view, frame));
+  if (frame.player && isOnScreen(view, frame.player, width, height)) drawPlayer(ctx, view, frame.player, playerPoint(view, frame), frame.playerFall);
 
   // Coordinate debug labels (only when hexes are big enough to read).
   if (ui.showCoords && size >= MIN_LABEL_SIZE) {

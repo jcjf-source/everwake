@@ -698,6 +698,30 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   text-align: center;
 }
 
+/* A fall (render/fall.js, main.js showFall): over the map and the HUD, taking every tap, while the
+   player goes down. `--gloom` (0..1) darkens the edges as the camera closes in, with a red at the
+   rim; `--dark` (0..1) takes the whole screen to black, and back as the sanctuary screen opens. */
+.fall-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 900;
+  pointer-events: auto;
+  touch-action: none;
+  --gloom: 0;
+  --dark: 0;
+  background:
+    linear-gradient(rgba(5, 6, 6, var(--dark)), rgba(5, 6, 6, var(--dark))),
+    radial-gradient(ellipse at 50% 50%, transparent 32%, rgba(28, 4, 2, calc(var(--gloom) * 0.55)) 70%, rgba(6, 2, 2, calc(var(--gloom) * 0.92)) 100%);
+}
+.fall-veil[hidden] { display: none; }
+/* While the player falls the HUD (already showing them home) is put away; only the readout,
+   which tells how they fell, stays. It all comes back with the sanctuary screen. */
+.app[data-falling] :is(.hud-top, .hud-zoom, .hud-info, .hud-pack, .hud-bottom > :not(.hud-readout)) {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease-out, visibility 0s 0.3s;
+}
+
 /* Error panel: always visible above everything when populated. */
 .error-panel {
   position: fixed;

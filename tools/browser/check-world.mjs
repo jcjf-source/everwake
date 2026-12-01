@@ -366,6 +366,41 @@ async function verifyDialogs() {
   }
 }
 
+/**
+ * A defeat (render/fall.js): a battle at 1 health is lost; the map shows the fall (the veil up,
+ * nothing else open) before the sanctuary screen opens with the report, and the veil goes.
+ */
+async function verifyFall(name) {
+  const g = createGame(world);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const wolf = g.enemies.list.find((e) => e.type === 'wolf' && !e.site && hexNeighbors(e.position).some((x) => world.isWalkable(x) && !g.enemies.at(x) && !inSanctuaryWard(world, x)));
+  const at = hexNeighbors(wolf.position).find((x) => world.isWalkable(x) && !g.enemies.at(x) && !inSanctuaryWard(world, x));
+  standOn(g, at);
+  wolf.mode = 'hunting';
+  g.player.health = 1; // (the battle takes it as it starts)
+  turns.perform(g, { type: 'wait' });
+  if (!g.battle) { fail('the wolf did not start a battle'); return; }
+  await load({ game: g });
+  // Spend the turn on whatever basic action there is until the wolf's blow lands.
+  for (let i = 0; i < 24 && (await isOpen('battle-dialog')); i++) {
+    const kind = await ev(`[...document.querySelectorAll('#battle-basics button[data-kind]')].find(b => !b.disabled && b.dataset.kind !== 'guard')?.dataset.kind ?? null`);
+    if (kind) {
+      await clickEl(`#battle-basics button[data-kind="${kind}"]`);
+      if (!(await ev(`document.getElementById('battle-choices').hidden`))) await clickEl('#battle-choices button');
+    }
+    await s.wait(250);
+  }
+  const veiled = await until(() => ev(`!document.getElementById('fall-veil').hidden`), 6000);
+  check(veiled, `a lost battle shows the fall on the map${veiled ? '' : ` (battle open: ${await isOpen('battle-dialog')}, ${await text('battle-status')}, ${await text('clock-status')})`}`);
+  check(!(await isOpen('sanctuary-dialog')), 'the sanctuary screen waits for the fall');
+  await s.wait(250);
+  await shot(`${name}-fall-a`);
+  await s.wait(1000);
+  await shot(`${name}-fall-b`);
+  check(await until(() => isOpen('sanctuary-dialog'), 6000), 'after the fall the sanctuary screen opens with the report');
+  check(await until(() => ev(`document.getElementById('fall-veil').hidden`), 3000), 'the dark lifts');
+}
+
 /** Return on sanctuary ground ends the expedition (the sanctuary screen opens), and Set out starts the next. */
 async function verifyReturn(name) {
   const g = createGame(world);
@@ -413,6 +448,8 @@ try {
     await verifyTravelScene();
     console.log('  -- a battle');
     await verifyBattle(cfg.name, mobile);
+    console.log('  -- a fall');
+    await verifyFall(cfg.name);
     console.log('  -- dialogs');
     await verifyDialogs();
     console.log('  -- return and set out');
