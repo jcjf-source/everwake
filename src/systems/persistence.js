@@ -91,7 +91,7 @@ import { wandererProblem } from './wanderer.js';
 import { BACKGROUND_BY_ID } from '../data/wanderer.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 33; // 33: a defeat banks half its insight and leaves the rest with the remains (progress.remains.insight; a report's insight.banked, which the Company's Ledger counts; tally.recovered). 32: the wanderer (progress.wanderer, player.background). 31: off-hand pieces and charms in the gear rolls. 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
+export const SAVE_VERSION = 34; // 34: waystones attune on first touch, Wayfarer, the nearest to the pass in the tally and reports. 33: a defeat banks half its insight and leaves the rest with the remains (progress.remains.insight; a report's insight.banked, which the Company's Ledger counts; tally.recovered). 32: the wanderer (progress.wanderer, player.background). 31: off-hand pieces and charms in the gear rolls. 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
 
 /** The widest sight a player can have (base plus every Cartographer level). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer'));
@@ -207,7 +207,8 @@ function progressProblem(p) {
     ?? bundleProblem(p.prepared, CHARGED_CARD_IDS, 'cards crafted at the sanctuary')
     ?? knownRelicsProblem(p.knownRelics)
     ?? (Array.isArray(p.history) && p.history.every(isPlain) ? null : 'expedition history must be a list of reports')
-    ?? (p.history.every((r) => isPlain(r.insight) && isInt(r.insight.banked)) ? null : 'a report’s banked insight must be a whole number');
+    ?? (p.history.every((r) => isPlain(r.insight) && isInt(r.insight.banked)) ? null : 'a report’s banked insight must be a whole number')
+    ?? (p.history.every((r) => r.passNearest === null || isInt(r.passNearest)) ? null : 'a report’s nearest to the pass must be a whole number or null');
 }
 
 /** Problem with the saved count of sites opened by kind, or null. */
@@ -224,6 +225,8 @@ function expeditionProblem(x, history) {
   if (!isInt(x.startTurn) || !isInt(x.knownAtStart)) return 'expedition start is malformed';
   if (!isPlain(x.tally)) return 'expedition tally must be an object';
   if (x.tally.recovered !== undefined && !isInt(x.tally.recovered, 1)) return 'expedition tally’s recovered insight must be a whole number';
+  // Reach the pass: the nearest the expedition came to the pass (null on a map without one).
+  if (x.tally.passNearest !== null && !isInt(x.tally.passNearest)) return 'expedition nearest to the pass must be a whole number or null';
   if (!isInt(x.wake)) return 'expedition Wake must be a whole number';
   if (!isInt(x.wakeCarry, 0, WAKE_UNITS - 1) || !isInt(x.hurtCarry, 0, WAKE.hurtCost - 1)) return 'expedition Wake carries are out of range';
   // W07: travel events.

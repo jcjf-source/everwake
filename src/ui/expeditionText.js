@@ -67,7 +67,7 @@ export function describeExpeditionEvent(e) {
       ? `The waystone carries you home · expedition ${e.number} ends`
       : `You return to the sanctuary · expedition ${e.number} ends`;
     // W09: waystones.
-    case 'attuned': return `${e.name} is attuned: you can set out from it`;
+    case 'attuned': return `${e.name} hums under your hand and is attuned · later expeditions can set out from it`;
     case 'holdStarted': return e.waves
       ? `The stone wakes under your hand · hold it for ${e.turns} turns against ${e.waves} ${e.waves === 1 ? 'wave' : 'waves'}`
       : 'The stone wakes under your hand, and nothing comes';
@@ -165,6 +165,7 @@ export function reportRows(r) {
     { key: 'enemies', label: 'Enemies defeated', value: describeDefeated(r.defeated) || 'none' },
     { key: 'battles', label: 'Battles', value: describeBattles(r.battlesWon ?? 0, r.battlesFled ?? 0) },
     { key: 'deepest', label: 'Deepest', value: `the ${TIERS[r.deepest ?? 0].name}` },
+    ...(r.passNearest == null ? [] : [{ key: 'pass', label: 'Towards the pass', value: `came within ${plural(r.passNearest, 'hex', 'hexes')} of it` }]),
     { key: 'crafted', label: 'Crafted before setting out', value: describeCardCounts(r.crafted) || 'none' },
     { key: 'cards', label: 'Cards found', value: describeCardsRow(r.cardsFound, r.cardsLeft) },
     { key: 'blueprints', label: 'Blueprints learned', value: describeBlueprintList(r.blueprints ?? []) || 'none' },
@@ -197,15 +198,18 @@ function insightNote(i) {
  * `value` is what is shown large; `count`, when the value is a plain
  * number, lets the panel count up to it; `note` a line of small print, or
  * ''. `band`: the Wake band's id, for the Wake tile's colour. The insight
- * earned comes last and is the one the screen dwells on.
+ * earned comes last and is the one the screen dwells on. Reach the pass:
+ * on a map with a pass, how near this expedition came to it, with the
+ * nearest any expedition before it (`earlier`) came when that was nearer.
  */
-export function reportTiles(r) {
+export function reportTiles(r, earlier = []) {
   const peak = r.peakWake ?? 0;
   const won = r.battlesWon ?? 0;
   const fled = r.battlesFled ?? 0;
   const n = (key, icon, count, label, note = '') => ({ key, icon, value: String(count), count, label, note });
   return [
     n('farthest', 'road', r.farthest, r.farthest === 1 ? 'hex from home' : 'hexes from home', plural(r.steps, 'step', 'steps')),
+    ...(r.passNearest == null ? [] : [passTile(r, earlier)]),
     n('turns', 'hourglass', r.turns, r.turns === 1 ? 'turn' : 'turns'),
     { key: 'wake', icon: 'wake', value: bandAt(peak).name, label: 'the Wake at its peak', note: '', band: bandAt(peak).id },
     n('places', 'place', r.explored, r.explored === 1 ? 'place explored' : 'places explored', `${r.places} discovered`),
@@ -214,6 +218,22 @@ export function reportTiles(r) {
     { key: 'deepest', icon: 'depth', value: TIERS[r.deepest ?? 0].name, label: 'the deepest you went', note: '' },
     n('insight', 'insight', banked(r), 'insight banked', insightNote(r.insight)),
   ];
+}
+
+/** The nearest any of `reports` came to the pass, or null (no pass, or no reports). */
+export function passBest(reports) {
+  const all = reports.map((r) => r.passNearest).filter((d) => d != null);
+  return all.length ? Math.min(...all) : null;
+}
+
+/** The pass tile: how near this expedition came to the pass, and the best before it when that was nearer. */
+function passTile(r, earlier) {
+  const d = r.passNearest;
+  const best = passBest(earlier);
+  return {
+    key: 'pass', icon: 'pass', value: String(d), count: d, label: d === 1 ? 'hex from the pass' : 'hexes from the pass',
+    note: best !== null && best < d ? `nearest yet: ${best}` : '',
+  };
 }
 
 /** Each tile with a number that can be bettered, and that number in a report. */
@@ -236,6 +256,9 @@ export function reportBests(r, earlier = []) {
     const v = of(r);
     if (v > 0 && earlier.every((e) => v > of(e))) out.add(key);
   }
+  // The pass tile is bettered by coming nearer.
+  const best = passBest(earlier);
+  if (r.passNearest != null && best !== null && r.passNearest < best) out.add('pass');
   return out;
 }
 
@@ -269,7 +292,7 @@ export function reportHighlights(r, earlier = []) {
 }
 
 /** The rows of the report that the tiles already tell. */
-const TILE_ROWS = Object.freeze(['distance', 'time', 'wake', 'mapped', 'places', 'battles', 'deepest']);
+const TILE_ROWS = Object.freeze(['distance', 'time', 'wake', 'mapped', 'places', 'battles', 'deepest', 'pass']);
 /** The rows whose value is a list of things, shown as chips. */
 const LIST_ROWS = Object.freeze(['gathered', 'found', 'enemies', 'crafted', 'cards', 'blueprints', 'used', 'pack', 'deck']);
 
@@ -315,6 +338,7 @@ export function effectText(id, amount) {
     case 'stealth': return `enemies notice you ${plural(amount, 'hex', 'hexes')} closer`;
     case 'gather': return `+${amount} per gather, Gather raises no Wake`;
     case 'pouch': return `+${plural(amount, 'card', 'cards')} in the pouch`;
+    case 'stride': return `${amount}% less Wake onto new ground`;
     default: return `+${amount}`;
   }
 }

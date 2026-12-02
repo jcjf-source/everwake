@@ -23,7 +23,7 @@ import { nodeState } from '../src/systems/gathering.js';
 import { POUCH, WAKE, WORLD } from '../src/data/expeditionTuning.js';
 import { INSIGHT, buyUpgrade, checkBuy, insightFor } from '../src/systems/progression.js';
 import { lastReport, sightRadiusOf, summarize } from '../src/systems/expedition.js';
-import { chargeOf, gatherWakeOf, WAKE_UNITS } from '../src/systems/wake.js';
+import { chargeOf, gatherWakeOf, stepContext, WAKE_UNITS } from '../src/systems/wake.js';
 import { bandSpawns } from '../src/systems/bands.js';
 import { addCard, checkAddCard, MAX_POUCH_CAPACITY, pouchCapacityOf } from '../src/systems/pouch.js';
 import { detectRangeOf, inSanctuaryWard } from '../src/systems/enemies.js';
@@ -99,7 +99,8 @@ function setHand(game, hand) {
 
 test('the upgrades: Endurance is gone (W06), Bandolier +1 pouch card × 2 (35/70)', () => {
   assert.deepEqual([UPGRADES.bandolier.effect, UPGRADES.bandolier.perLevel, [...UPGRADES.bandolier.costs]], ['pouch', 1, [35, 70]]);
-  assert.deepEqual(UPGRADE_IDS, ['survivor', 'cartographer', 'pathfinder', 'scavenger', 'bandolier']);
+  assert.deepEqual(UPGRADE_IDS, ['survivor', 'cartographer', 'pathfinder', 'scavenger', 'bandolier', 'wayfarer']);
+  assert.deepEqual([UPGRADES.wayfarer.effect, UPGRADES.wayfarer.perLevel, [...UPGRADES.wayfarer.costs]], ['stride', 10, [40, 80]]);
   assert.equal(MAX_POUCH_CAPACITY, POUCH.capacity + 2);
 });
 
@@ -117,6 +118,7 @@ const MEASURE = {
     return { yieldBonus: effectsOf(g).gather, wake: chargeOf(g, { type: 'gather', at: g.player.position }).whole };
   },
   bandolier: (g) => pouchCapacityOf(g),
+  wayfarer: (g) => stepContext(g).stride,
 };
 const EXPECT = {
   survivor: (l) => 4 * l,
@@ -124,6 +126,7 @@ const EXPECT = {
   pathfinder: (l) => l,
   scavenger: (l) => ({ yieldBonus: l, wake: l > 0 ? 0 : WAKE.gather }),
   bandolier: (l) => POUCH.capacity + l,
+  wayfarer: (l) => 10 * l,
 };
 
 test('every upgrade, at every level, is in force from the next set-out (and buying is refused on an expedition)', () => {
@@ -175,6 +178,7 @@ test('the sanctuary shows every upgrade\'s effect text', () => {
   assert.equal(X.effectText('bandolier', 1), '+1 card in the pouch');
   assert.equal(X.effectText('bandolier', 2), '+2 cards in the pouch');
   assert.equal(X.effectText('scavenger', 1), '+1 per gather, Gather raises no Wake');
+  assert.equal(X.effectText('wayfarer', 20), '20% less Wake onto new ground');
   const { game } = between(30);
   const row = X.upgradeRow({ id: 'scavenger', def: UPGRADES.scavenger, level: 0, max: 2, cost: 30, now: 0, next: 1, check: checkBuy(game, 'scavenger') });
   assert.deepEqual([row.name, row.detail, row.button], ['Scavenger', 'Not learned · next: +1 per gather, Gather raises no Wake', 'Learn · 30']);

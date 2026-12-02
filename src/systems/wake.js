@@ -13,7 +13,8 @@
  * **What raises it** (data/expeditionTuning.js WAKE):
  *  - travel: +1 per WAKE.newGroundCost move-cost onto ground never walked,
  *    +1 per WAKE.walkedCost onto walked ground, counted in units (WAKE_UNITS to a Wake;
- *    `stepWake`), so short hops add up; W13: the Ward Charm takes a share off;
+ *    `stepWake`), so short hops add up; W13: the Ward Charm takes a share off,
+ *    and Wayfarer (data/upgrades.js) a share off steps onto new ground;
  *  - searching, opening or reading a site (the interact that opens its
  *    scene or gives its finds): WAKE.site; an event option may add more or
  *    take some away (its `wake` effect, systems/sites.js);
@@ -51,7 +52,7 @@ import { relicRule } from './relics.js';
 import { groundOf, researchEffect, terrainOn } from './tools.js';
 import { RESEARCH } from '../data/research.js';
 import { WAKE, WAKE_BANDS } from '../data/expeditionTuning.js';
-import { levelOf } from '../data/upgrades.js';
+import { levelOf, effectsOf } from '../data/upgrades.js';
 import { inSanctuaryWard, siteGuards } from './enemies.js';
 import { planRoute } from './movement.js';
 
@@ -99,15 +100,17 @@ export const hurtRate = (wake) => (wake < BREAKING ? 0 : 1 + Math.floor((wake - 
  * is off the map or impassable, 0 onto sanctuary ground. `world` is the
  * player's ground (systems/tools.js groundOf: the Raft and the Picks open
  * terrain); `ward` the Ward Charm's level (each takes RESEARCH.wardPerLevel %
- * off, rounded per step).
- * @param {{ world: object, isWalked: (h: Hex) => boolean, ward?: number }} ctx
+ * off, rounded per step); `stride` Wayfarer's percent off a step onto
+ * ground never walked (data/upgrades.js).
+ * @param {{ world: object, isWalked: (h: Hex) => boolean, ward?: number, stride?: number }} ctx
  */
-export function stepWake({ world, isWalked, ward = 0 }, to) {
+export function stepWake({ world, isWalked, ward = 0, stride = 0 }, to) {
   const terrain = terrainOn(world, to);
   if (!terrain || !terrain.walkable) return Infinity;
   if (inSanctuaryWard(world, to)) return 0;
-  const per = isWalked(to) ? WAKE.walkedCost : WAKE.newGroundCost;
-  const share = Math.max(0, 100 - RESEARCH.wardPerLevel * ward);
+  const walked = isWalked(to);
+  const per = walked ? WAKE.walkedCost : WAKE.newGroundCost;
+  const share = Math.max(0, 100 - RESEARCH.wardPerLevel * ward - (walked ? 0 : stride));
   return Math.round((terrain.moveCost * WAKE_UNITS * share) / (per * 100));
 }
 
@@ -126,8 +129,8 @@ export function planningCostOf(ctx) {
   };
 }
 
-/** W13: a step's context: the player's ground (tools) and the Ward Charm's level. */
-export const stepContext = (game) => ({ world: groundOf(game), isWalked: game.memory.isWalked, ward: researchEffect(game, 'ward') });
+/** W13: a step's context: the player's ground (tools), the Ward Charm's level and Wayfarer's share off new ground. */
+export const stepContext = (game) => ({ world: groundOf(game), isWalked: game.memory.isWalked, ward: researchEffect(game, 'ward'), stride: effectsOf(game).stride });
 
 /**
  * How `game` plans routes: the least Wake (walked ground costs half). W11:
@@ -156,7 +159,7 @@ export function chargeOf(game, action) {
       return { units: Number.isFinite(e) ? e : 0, hurtCost: stepHurtCost(groundOf(game), action.to), whole: 0 };
     }
     case 'gather': return { units: 0, hurtCost: 0, whole: inWard(game) ? 0 : gatherWakeOf(game) };
-    // W09: activating a waystone adds no Wake of its own (the hold's battle does).
+    // W09: touching a waystone (attuning it) or activating it adds no Wake of its own (a hold's battle does).
     // W10: the Still Hourglass (`siteNoWake`): opening a site adds no Wake.
     case 'interact': return {
       units: 0, hurtCost: 0,

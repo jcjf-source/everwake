@@ -58,6 +58,7 @@ const ICONS = Object.freeze({
   map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
   swords: 'M5 4l11 11M19 4L8 15M4.5 17.5l2 2M19.5 17.5l-2 2M6.5 14.5l3 3M17.5 14.5l-3 3',
   depth: 'M2.5 19.5l6.5-11 4 6 3-4 5.5 9zM9 8.5l1.8-3 1.7 3',
+  pass: 'M3 21h4v-4h4v-4h4V9h4V5M19 5V2.5M19 2.5l2.5 2',
   insight: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z',
 });
 
@@ -208,7 +209,7 @@ export function createSanctuaryPanel(el, handlers) {
   function renderTiles(r, earlier = []) {
     if (!el.tiles) return;
     const bests = reportBests(r, earlier);
-    el.tiles.replaceChildren(...reportTiles(r).map((t, i) => {
+    el.tiles.replaceChildren(...reportTiles(r, earlier).map((t, i) => {
       const li = document.createElement('li');
       li.className = 'report-tile';
       li.dataset.key = t.key;

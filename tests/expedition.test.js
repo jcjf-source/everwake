@@ -71,9 +71,9 @@ test('upgrade data is valid; at least three upgrades exist, each with rising cos
   for (const id of UPGRADE_IDS) assert.deepEqual(validateUpgrade(UPGRADES[id]), [], id);
   assert.notDeepEqual(validateUpgrade({ ...UPGRADES.survivor, costs: [50, 20] }), []);
   assert.notDeepEqual(validateUpgrade({ ...UPGRADES.survivor, effect: 'flight' }), []);
-  assert.deepEqual(upgradeEffects({}), { maxHealth: 0, sight: 0, stealth: 0, gather: 0, pouch: 0 });
-  assert.deepEqual(upgradeEffects({ survivor: 2, cartographer: 1, pathfinder: 1, scavenger: 2, bandolier: 1 }),
-    { maxHealth: 8, sight: 1, stealth: 1, gather: 2, pouch: 1 });
+  assert.deepEqual(upgradeEffects({}), { maxHealth: 0, sight: 0, stealth: 0, gather: 0, pouch: 0, stride: 0 });
+  assert.deepEqual(upgradeEffects({ survivor: 2, cartographer: 1, pathfinder: 1, scavenger: 2, bandolier: 1, wayfarer: 2 }),
+    { maxHealth: 8, sight: 1, stealth: 1, gather: 2, pouch: 1, stride: 20 });
   assert.equal(UPGRADES.endurance, undefined, 'W06 cut Endurance with stamina');
   assert.equal(nextCost({}, 'survivor'), UPGRADES.survivor.costs[0]);
   assert.equal(nextCost({ survivor: maxLevel('survivor') }, 'survivor'), null);

@@ -413,6 +413,13 @@ test('bad Wake values are refused', () => {
   rejects(game, (d) => { d.expedition.hurtCarry = 4; }, /carries are out of range/);
 });
 
+test('a bad nearest to the pass is refused, in the tally and in a report', () => {
+  const game = newGame();
+  rejects(game, (d) => { d.expedition.tally.passNearest = -3; }, /nearest to the pass/);
+  rejects(game, (d) => { delete d.expedition.tally.passNearest; }, /nearest to the pass/);
+  rejects(game, (d) => { d.progress.history.push({ insight: { total: 0, banked: 0 }, passNearest: 'far' }); }, /nearest to the pass/);
+});
+
 test('restoreEnemies rebuilds positions, health, modes and the hex index from the spawns', () => {
   const world = worldFor(SEED);
   const game = newGame();

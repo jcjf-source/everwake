@@ -135,6 +135,16 @@ test('the Ward Charm takes 15% a level off the Wake of travel, rounded per step'
   assert.equal(stepWake(stepContext(game), hex(2, 1)), 7);
 });
 
+test('Wayfarer takes 10% a level off the Wake of a step onto new ground only, with the Ward Charm on top', () => {
+  const { game } = setup();
+  game.progress.upgrades = { wayfarer: 2 };
+  assert.equal(stepWake(stepContext(game), hex(2, 1)), 8, 'new grass: 10 units less 20%');
+  game.memory.markWalked(hex(2, 1));
+  assert.equal(stepWake(stepContext(game), hex(2, 1)), WAKE_UNITS / 8, 'walked grass: as ever');
+  game.progress.research.wardCharm = 1;
+  assert.equal(stepWake(stepContext(game), hex(2, 0)), 7, 'new grass: 10 units less 15% and 20% (6.5), rounded');
+});
+
 test('the Relic case adds a relic slot a level, from relics known', () => {
   const { game } = setup();
   assert.equal(relicSlotsOf(game), 2);

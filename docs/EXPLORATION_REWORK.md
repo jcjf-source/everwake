@@ -223,8 +223,9 @@ W04 built the four relics that work before the Wake and anomalies exist: Hollow 
 ## 8. Extraction: waystones
 Walking home still works. Waystones are the alternative, and they're how a deep run ends with a bang instead of a long walk back.
 
-- **Activating** a waystone starts a **hold**: a battle scene on the waystone's hex in which enemies arrive in waves for a set number of battle turns (draft: 6). W09 settled the number of waves at 1 in the Quiet and 1 more per Wake band (Breaking: 5), one enemy each, as a draft for W14. Survive, and the waystone opens and returns you to the sanctuary, keeping everything. Smoke Bomb and fleeing end the hold without extracting.
-- **The first activation attunes** the waystone permanently. From then on, the sanctuary's set-out screen can start an expedition from any attuned waystone, with the Wake starting at 10. That is what makes the deep tiers reachable without a long walk back over the Inner Wilds every time.
+- **Touching** a waystone not yet attuned **attunes** it for good: an event and a line of text, no fight, and the expedition goes on. (Until the reach-the-pass change the first hold attuned it, and a hold won ends the expedition, so a run could buy at most one forward base, with itself.)
+- **Activating** an attuned waystone starts a **hold**, the way home from it: a battle scene on the waystone's hex in which enemies arrive in waves for a set number of battle turns (draft: 6). W09 settled the number of waves at 1 in the Quiet and 1 more per Wake band (Breaking: 5), one enemy each, as a draft for W14. Survive, and the waystone opens and returns you to the sanctuary, keeping everything. Smoke Bomb and fleeing end the hold without extracting.
+- **Once attuned**, the sanctuary's set-out screen can start an expedition from any attuned waystone, with the Wake starting at 10. That is what makes the deep tiers reachable without a long walk back over the Inner Wilds every time.
 - Activating at Wake 0–24 is cheap (1 wave) and at Breaking it is a real fight. Pushing deeper makes the way out harder too.
 
 The hold reuses the battle scene (G08) with a turn counter and arrival waves. It is the one new battle mode in this rework.

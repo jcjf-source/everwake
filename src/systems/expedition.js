@@ -12,7 +12,8 @@
  * transient enemies the Wake brought are removed (systems/bands.js).
  *
  * *Expedition state*: the tally (steps, the farthest point reached and the
- * deepest distance tier entered (G10), the peak Wake (W06), what was gathered
+ * deepest distance tier entered (G10), the nearest it came to the pass
+ * (`passNearest`, reach the pass), the peak Wake (W06), what was gathered
  * and found, enemies defeated, battles won and fled, places discovered and
  * explored (sites visited), charged cards found and left behind, and blueprints learned (G12), and
  * the charges of charged cards played in battle (G14)) is kept by the turn pipeline
@@ -82,8 +83,15 @@ export const maxHealthOf = (game) => PLAYER_BASE.maxHealth + effectsOf(game).max
 const emptyTally = () => ({
   steps: 0, farthest: 0, gathered: {}, found: {}, defeated: {}, places: 0, explored: 0, peakWake: 0,
   battlesWon: 0, battlesFled: 0, deepest: 0, cardsFound: {}, cardsLeft: {}, blueprints: [], crafted: {},
-  cardsUsed: {}, lore: 0, studied: 0, kept: [],
+  cardsUsed: {}, lore: 0, studied: 0, kept: [], passNearest: null,
 });
+
+/**
+ * How far `h` is from the pass (docs/THE_CENTRE.md §4), or null on a map with none. The tally keeps the
+ * least of it (`passNearest`): how near the expedition came to the end of the road.
+ */
+export const passDistanceOf = (game, h) => (game.world.pass ? hexDistance(h, game.world.pass.at) : null);
+const nearer = (a, b) => (a === null ? b : b === null ? a : Math.min(a, b));
 
 /**
  * What an event keeps for good, as the report lists it (`tally.kept`), or
@@ -113,7 +121,8 @@ export function keptOf(e) {
 /** A new active expedition starting now (after the start's sight has been observed). */
 export function createExpedition(game, number) {
   return {
-    number, status: 'active', startTurn: game.clock.turn, knownAtStart: game.memory.knownCount, tally: emptyTally(),
+    number, status: 'active', startTurn: game.clock.turn, knownAtStart: game.memory.knownCount,
+    tally: { ...emptyTally(), passNearest: passDistanceOf(game, game.player.position) },
     hound: null, // W10: systems/hound.js
     wakestorm: null, // systems/wakestorm.js
     camped: false, // the one camp of the expedition (systems/camp.js)
@@ -143,7 +152,7 @@ export function summarize(game) {
   const mapped = game.memory.knownCount - x.knownAtStart;
   const summary = {
     number: x.number, startTurn: x.startTurn, endTurn: game.clock.turn, turns: game.clock.turn - x.startTurn,
-    steps: t.steps, farthest: t.farthest, mapped,
+    steps: t.steps, farthest: t.farthest, mapped, passNearest: t.passNearest ?? null,
     gathered: { ...t.gathered }, found: { ...t.found }, defeated: { ...t.defeated },
     places: t.places, explored: t.explored, peakWake: t.peakWake ?? 0,
     battlesWon: t.battlesWon ?? 0, battlesFled: t.battlesFled ?? 0, deepest: t.deepest ?? 0,
@@ -204,6 +213,7 @@ export function recordTurn(game, { action, events }) {
   const home = game.world.sanctuary;
   if (action.type === 'move') t.steps += 1;
   t.farthest = Math.max(t.farthest, hexDistance(game.player.position, home));
+  t.passNearest = nearer(t.passNearest ?? null, passDistanceOf(game, game.player.position));
   let ending = null;
   for (const e of events) {
     const kept = keptOf(e);
@@ -232,7 +242,11 @@ export function recordTurn(game, { action, events }) {
         break;
       // W03: what a site's scene gave.
       case 'eventResolved': case 'eventContinued': case 'rewardPicked': addBundle(t.found, e.found); break;
-      case 'defeated': t.farthest = Math.max(t.farthest, hexDistance(e.at, home)); ending = e; break;
+      case 'defeated':
+        t.farthest = Math.max(t.farthest, hexDistance(e.at, home));
+        t.passNearest = nearer(t.passNearest ?? null, passDistanceOf(game, e.at));
+        ending = e;
+        break;
       case 'returned': ending = e; break;
       case 'tierEntered': t.deepest = Math.max(t.deepest ?? 0, e.index); break;
       // W13: lore read and anomaly kinds studied earn insight (systems/progression.js).
@@ -288,6 +302,9 @@ export function finishExpedition(game, e) {
     clearRelics(game); // W04: and so are the relics, slotted or not
   }
   game.expedition.status = 'ended';
+  // A scene still open goes with the expedition: a fall on the turn a site's scene opened (the Wakestorm
+  // striking as it is opened) left it open into the next one, at a site the land may since have turned over.
+  if (game.scene) game.scene = null;
   // W06: the land settles. The Wake is back to 0 and the extra enemies it brought are gone
   // (the next set-out resets it anyway; the save checks rely on it).
   Object.assign(game.expedition, freshWake(), freshTravel());

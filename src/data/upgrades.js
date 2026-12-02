@@ -14,7 +14,10 @@
  *                 level also means a Gather raises no Wake (W06,
  *                 systems/wake.js gatherWakeOf);
  *  - bandolier    `pouch`: added to the pouch's capacity in cards (G14;
- *                 systems/pouch.js pouchCapacityOf).
+ *                 systems/pouch.js pouchCapacityOf);
+ *  - wayfarer     `stride`: the percent taken off the Wake of every step
+ *                 onto ground never walked (reach the pass; systems/wake.js
+ *                 stepWake), so the next leg out costs less.
  *
  * W06 cut Endurance with stamina (docs/EXPLORATION_REWORK.md §5.7); a save
  * that owned it is refunded its insight (systems/persistence.js).
@@ -52,12 +55,17 @@ export const UPGRADES = Object.freeze({
     about: 'Carry one more charged card (the found and crafted ones) on an expedition. Your hand in a fight stays at 5.',
     costs: Object.freeze([35, 70]),
   }),
+  wayfarer: Object.freeze({
+    id: 'wayfarer', name: 'Wayfarer', effect: 'stride', perLevel: 10,
+    about: 'You read new country at a glance: every step onto ground you have never walked stirs the land a tenth less.',
+    costs: Object.freeze([40, 80]),
+  }),
 });
 
 export const UPGRADE_IDS = Object.freeze(Object.keys(UPGRADES));
 
 /** The effect names, each 0 with no upgrades. */
-export const NO_EFFECTS = Object.freeze({ maxHealth: 0, sight: 0, stealth: 0, gather: 0, pouch: 0 });
+export const NO_EFFECTS = Object.freeze({ maxHealth: 0, sight: 0, stealth: 0, gather: 0, pouch: 0, stride: 0 });
 
 /** Problems with an upgrade definition (an empty list when valid). */
 export function validateUpgrade(d) {
@@ -89,7 +97,7 @@ export function nextCost(levels, id) {
 /** The effect of `level` levels of `id` (e.g. survivor 2 → 8). */
 export const effectAt = (id, level) => UPGRADES[id].perLevel * level;
 
-/** Every effect from the levels owned: `{ maxHealth, sight, stealth, gather, pouch }`. */
+/** Every effect from the levels owned: `{ maxHealth, sight, stealth, gather, pouch, stride }`. */
 export function upgradeEffects(levels) {
   const out = { ...NO_EFFECTS };
   for (const id of UPGRADE_IDS) out[UPGRADES[id].effect] += effectAt(id, levelOf(levels, id));

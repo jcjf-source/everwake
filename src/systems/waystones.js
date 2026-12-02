@@ -1,8 +1,15 @@
 /**
  * Waystones and the hold (W09; design: docs/EXPLORATION_REWORK.md §8).
  *
- * **Activating** a waystone (the `interact` action on one, systems/pois.js)
- * starts a **hold**: the player steps onto the stone and a battle begins
+ * **Attuning** (reach the pass): the first touch of a waystone (the
+ * `interact` action on one not yet attuned, systems/pois.js, `touchWaystone`)
+ * attunes it for good (`game.progress.attuned`, kept through defeat, §11).
+ * That is all it does: no fight, no Wake, and the expedition goes on. From
+ * then on an expedition can set out from it (core/game.js `setOut`), with
+ * the Wake starting at HOLD.setOutWake.
+ *
+ * **Activating** an attuned waystone (the `interact` action on it again)
+ * starts a **hold**, the way home from it: the player steps onto the stone and a battle begins
  * there (systems/battle.js `hold`). It lasts HOLD.turns battle turns, and
  * enemies come in waves: HOLD.wavesBase + HOLD.wavesPerBand per Wake band
  * (Quiet 1 … Breaking 5) of HOLD.waveSize each, drawn from HOLD.foes for the
@@ -15,12 +22,7 @@
  * 'waystone'`). Fled, the hold is over and the enemies still waiting never
  * come; lost, it is a defeat like any other.
  *
- * **Attuning:** the first activation attunes the waystone for good
- * (`game.progress.attuned`, kept through defeat, §11). From then on an
- * expedition can set out from it (core/game.js `setOut`), with the Wake
- * starting at HOLD.setOutWake.
- *
- * Activating adds no Wake of its own (systems/wake.js chargeOf), and a
+ * Touching or activating adds no Wake of its own (systems/wake.js chargeOf), and a
  * waystone is never spent.
  *
  * Simulation only (no DOM).
@@ -85,14 +87,26 @@ function waitingSpots(game, at, count) {
 }
 
 /**
- * Start the hold at the waystone `poi` (the interact action, checked):
- * attune it, step onto it, place the waves and begin the battle. Returns
- * `attuned` (the first time), then `holdStarted { at, name, turns, waves,
- * enemies }` and `battleStarted`.
+ * The `interact` action on the waystone `poi` (checked): attune it if it
+ * isn't yet (the expedition goes on), else start its hold. Returns the
+ * `interacted` event (`attune: true` or `hold: true`), then `attuned` or
+ * the hold's events (`startHold`).
+ */
+export function touchWaystone(game, poi) {
+  const at = copy(poi);
+  const used = { type: 'interacted', at, poi: poi.type, name: poi.name, use: 1, left: 1, found: {} };
+  if (!isAttuned(game, at)) return [{ ...used, attune: true }, ...attune(game, at)];
+  return [{ ...used, hold: true }, ...startHold(game, poi)];
+}
+
+/**
+ * Start the hold at the attuned waystone `poi` (`touchWaystone`): step onto
+ * it, place the waves and begin the battle. Returns `holdStarted { at,
+ * name, turns, waves, enemies }` and `battleStarted`.
  */
 export function startHold(game, poi) {
   const at = copy(poi);
-  const events = attune(game, at);
+  const events = [];
   // The hold is fought on the stone (unless something stands on it).
   if (!game.enemies.at(at)) game.player.position = copy(at);
   const origin = copy(game.player.position);

@@ -13,7 +13,7 @@ import { arrivalTurn, holdWaves, isAttuned, attunedOf, checkStartAt } from '../s
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { describeEvents } from '../src/ui/clockText.js';
 import { interactOptions } from '../src/systems/pois.js';
-import { placeCard, interactButton, WAYSTONE_HOLD } from '../src/ui/poiText.js';
+import { placeCard, interactButton, journalText, WAYSTONE_ATTUNE, WAYSTONE_HOLD } from '../src/ui/poiText.js';
 
 const MAP = [
   'S . . . . . . . . . . . . . . .',
@@ -28,9 +28,11 @@ const MAP = [
 ];
 const STONE = hex(8, 4);
 
-function setup({ wake = 0, health = 80 } = {}) {
+function setup({ wake = 0, health = 80, attuned = true } = {}) {
   const { game, world } = asciiGame(MAP);
   world.setPoi(STONE, 'waystone', 1, 'Old waystone');
+  // Most tests start at a stone already attuned (a first touch only attunes it).
+  if (attuned) game.progress.attuned = [hex(STONE.q, STONE.r)];
   game.player.position = hex(7, 4);
   game.memory.observe(game.player.position, 8);
   game.player.maxHealth = health;
@@ -128,19 +130,44 @@ test('a hold with nobody standing brings the next group at once', () => {
   assert.equal(r2.ok, true);
 });
 
-test('activating a waystone attunes it and starts a hold on the stone; living through it carries you home with everything', () => {
+test('the first touch of a waystone attunes it: no fight, no Wake, and the expedition goes on', () => {
+  const { game, turns } = setup({ attuned: false });
+  const wake = game.expedition.wake;
+  const at = { ...game.player.position };
+  const r = turns.perform(game, { type: 'interact', at: STONE });
+  assert.equal(r.ok, true, r.reason);
+  assert.deepEqual(r.events.map((e) => e.type).slice(0, 2), ['interacted', 'attuned']);
+  assert.ok(!r.events.some((e) => e.type === 'holdStarted' || e.type === 'battleStarted'));
+  assert.equal(r.events[0].attune, true);
+  assert.ok(isAttuned(game, STONE));
+  assert.deepEqual(attunedOf(game), [STONE]);
+  assert.equal(game.battle, null, 'no fight');
+  assert.equal(game.expedition.status, 'active', 'the expedition goes on');
+  assert.ok(hexEquals(game.player.position, at), 'and you stay where you stood');
+  assert.equal(game.expedition.wake, wake, 'touching adds no Wake');
+  assert.match(describeEvents(r.events), /^Old waystone hums under your hand and is attuned · later expeditions can set out from it/);
+  assert.match(journalText(r.events[0]), /^Attuned Old waystone \(waystone\) at q 8, r 4$/, 'the journal says so');
+  assert.ok(game.expedition.tally.kept.some((k) => k.kind === 'waystone'), 'the report keeps it');
+  // Touched again, it is held.
+  const again = turns.perform(game, { type: 'interact', at: STONE });
+  assert.equal(again.ok, true, again.reason);
+  assert.ok(!again.events.some((e) => e.type === 'attuned'));
+  assert.ok(again.events.some((e) => e.type === 'holdStarted') && game.battle?.hold());
+});
+
+test('activating an attuned waystone starts a hold on the stone; living through it carries you home with everything', () => {
   const { game, turns } = setup();
   game.player.inventory.items.stone = 7;
   const wake = game.expedition.wake;
   const r = turns.perform(game, { type: 'interact', at: STONE });
   assert.equal(r.ok, true, r.reason);
-  assert.deepEqual(r.events.map((e) => e.type).slice(0, 4), ['interacted', 'attuned', 'holdStarted', 'battleStarted']);
-  assert.ok(isAttuned(game, STONE));
+  assert.deepEqual(r.events.map((e) => e.type).slice(0, 3), ['interacted', 'holdStarted', 'battleStarted']);
+  assert.equal(r.events[0].hold, true);
   assert.deepEqual(attunedOf(game), [STONE]);
   assert.ok(hexEquals(game.player.position, STONE), 'the hold is fought on the stone');
   assert.ok(game.battle?.hold(), 'a hold');
   assert.equal(game.expedition.wake, wake, 'activating adds no Wake of its own');
-  assert.match(describeEvents(r.events), /attuned: you can set out from it · The stone wakes under your hand · hold it for 6 turns against 1 wave/);
+  assert.match(describeEvents(r.events), /^The stone wakes under your hand · hold it for 6 turns against 1 wave/);
 
   const results = playOut(turns, game);
   const last = results.at(-1).events;
@@ -239,12 +266,16 @@ test('saves keep attuned waystones, and refuse one that names no waystone', asyn
   assert.match(restoreGame(bad, { radius: WORLD.radius }).error, /no waystone/);
 });
 
-test('a waystone says before its hold that winning it ends the expedition', () => {
-  const { game } = setup();
-  const o = interactOptions(game).find((x) => hexEquals(x.at, STONE));
+test('a waystone says what its button does: attune it (the expedition goes on), or hold it (won, it ends)', () => {
+  const fresh = setup({ attuned: false }).game;
+  const o = interactOptions(fresh).find((x) => hexEquals(x.at, STONE));
   assert.ok(o, 'the stone is in reach');
-  const card = placeCard(o);
-  assert.ok(card.lines.some((l) => l.kind === 'hold' && l.text === WAYSTONE_HOLD), 'the place card warns');
-  assert.match(interactButton(o).label, /ending this expedition/, 'and so does the button');
-  assert.match(interactButton(o).text, /^Activate waystone$/, 'its short text is unchanged');
+  assert.ok(placeCard(o).lines.some((l) => l.kind === 'hold' && l.text === WAYSTONE_ATTUNE), 'the place card says a touch attunes it');
+  assert.equal(interactButton(o).text, 'Attune waystone');
+  assert.match(interactButton(o).label, /no fight, the expedition goes on/);
+  const { game } = setup();
+  const held = interactOptions(game).find((x) => hexEquals(x.at, STONE));
+  assert.ok(placeCard(held).lines.some((l) => l.kind === 'hold' && l.text === WAYSTONE_HOLD), 'the place card warns');
+  assert.match(interactButton(held).label, /ending this expedition/, 'and so does the button');
+  assert.equal(interactButton(held).text, 'Hold waystone');
 });
