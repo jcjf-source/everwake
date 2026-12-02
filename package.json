@@ -12,7 +12,8 @@
     "perf": "node tools/browser/perf.mjs",
     "sim": "node tools/sim/expeditions.mjs",
     "sim:battles": "node tools/sim/battles.mjs",
-    "sim:cards": "node tools/sim/cards.mjs"
+    "sim:cards": "node tools/sim/cards.mjs",
+    "fuzz": "node tools/sim/fuzz.mjs"
   },
   "engines": {
     "node": ">=18"

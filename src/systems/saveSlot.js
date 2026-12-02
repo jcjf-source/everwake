@@ -10,7 +10,9 @@
  *  - storage that is missing or refuses access (private browsing, blocked
  *    site data) is reported as `unavailable`: the game still runs, unsaved;
  *  - every write is read back and compared, so a failed or partial write
- *    (a full quota) is reported rather than assumed to have worked.
+ *    (a full quota) is reported rather than assumed to have worked;
+ *  - a save that would not load is never written over a good one: each is
+ *    restored before it is stored (writeSave).
  *
  * The storage object is passed in (anything with getItem/setItem), so tests
  * use a plain in-memory stand-in. No DOM.
@@ -62,8 +64,12 @@ export function readSave(storage, opts) {
 }
 
 /**
- * Save `game` into the slot, replacing what is there.
- * @returns {{ ok: true, savedAt: string, bytes: number } | { ok: false, error: string }}
+ * Save `game` into the slot, replacing what is there, but only if the save
+ * would load: it is restored first (on the game's own world, so nothing is
+ * regenerated), and one that would be refused is not written. The last good
+ * save stays, and the failure is `unloadable` so the caller can report it as
+ * a bug rather than a storage problem.
+ * @returns {{ ok: true, savedAt: string, bytes: number } | { ok: false, error: string, unloadable?: true }}
  */
 export function writeSave(storage, game, { now = () => new Date().toISOString() } = {}) {
   let text;
@@ -73,6 +79,8 @@ export function writeSave(storage, game, { now = () => new Date().toISOString() 
   } catch (err) {
     return { ok: false, error: `the game could not be saved (${message(err)})` };
   }
+  const check = parseSave(text, { radius: game.world.radius, makeWorld: () => game.world });
+  if (!check.ok) return { ok: false, unloadable: true, error: `this turn's save would not load, so the last one was kept (${check.error})` };
   try {
     storage.setItem(SAVE_KEY, text);
     if (storage.getItem(SAVE_KEY) !== text) return { ok: false, error: 'the save did not stick (storage returned something else)' };

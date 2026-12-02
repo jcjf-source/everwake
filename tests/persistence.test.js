@@ -469,6 +469,20 @@ test('save slot: empty, then saved and read back', () => {
   assert.equal(text(r.game), text(game));
 });
 
+test('save slot: a save that would not load is not written, and the last good one is kept', () => {
+  const st = memoryStorage();
+  const { game } = busyGame();
+  assert.ok(writeSave(st, game).ok);
+  const good = st.getItem(SAVE_KEY);
+  game.player.position = { q: R + 50, r: 0 }; // off the map: restoreGame refuses it
+  const w = writeSave(st, game);
+  assert.equal(w.ok, false);
+  assert.equal(w.unloadable, true);
+  assert.match(w.error, /would not load/);
+  assert.equal(st.getItem(SAVE_KEY), good, 'the last good save is untouched');
+  assert.equal(readSave(st, opts).status, 'ok');
+});
+
 test('save slot: a damaged save is reported with its reason and left exactly as it was', () => {
   const broken = '{"format":"everwake-save","version":1,"world":';
   const st = memoryStorage({ [SAVE_KEY]: broken });

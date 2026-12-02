@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Saves are checked as they are made
+- **A save that would not load is never written:** `writeSave` restores each save (on the game's own world, so nothing is regenerated) before storing it. One that would be refused is not written, the last good save stays, and the error panel shows "Save refused" with the reason, since it is a bug in the game rather than a storage problem (`src/systems/saveSlot.js`, `src/main.js autosave`).
+- **The save fuzzer is a standing check:** `tools/sim/fuzz.mjs` plays the sim bots through the real turn pipeline and restores every turn's save. It fails on a refused save, a round trip that differs, a restored game that plays on differently, or a stuck battle or scene. `tests/saveFuzz.test.js` runs a short pass in `npm test` (about 5 s; its runs catch both bugs fixed below), and `npm run fuzz` runs a longer one (6 seeds × every strategy × 4 expeditions: 28,975 saves, no failures).
+- **CI:** `.github/workflows/test.yml` runs `npm test` on Node 20 for every pull request and push to main.
+
 ### Two saves that would not load
 Found by a save/restore fuzzer that ran the sim bots through the real turn pipeline (seeds sim-1 and sim-5). In both cases autosave wrote a state that `restoreGame` refuses, so the next reload landed on the recovery screen.
 - **A fight on the turn a scene opens:** an enemy beside the player could engage on the same turn as an `interact` that opened a scene, leaving a battle under a scene waiting for a choice (refused by `sceneProblem`). Winning that fight also skipped the spoils, so the technique pick was lost without a word. Enemies now hold off on the turn a scene opens and act on the next one (`src/systems/enemies.js createEnemyReaction`).
