@@ -25,7 +25,9 @@ import { WORLD } from '../../src/data/expeditionTuning.js';
 import { createGame, createTurnSystem, setOut } from '../../src/core/game.js';
 import { createCombatReactions } from '../../src/systems/battleFlow.js';
 import { lastReport } from '../../src/systems/expedition.js';
-import { STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf, masteryRank, disciplinesOf } from './policy.mjs';
+import { STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf, masteryRank, disciplinesOf, setOutFrom } from './policy.mjs';
+import { tierOf } from '../../src/world/tiers.js';
+import { sceneEvent, LEAVE_HINT } from '../../src/systems/sites.js';
 
 const WORLD_RADIUS = WORLD.radius; // as src/main.js
 /** Safety cap: actions per expedition (a stuck policy is reported, not looped forever). */
@@ -50,17 +52,20 @@ function args(argv) {
 }
 
 /** Play one expedition (the game is between expeditions, or at the start of the first). Returns its record. */
-function playExpedition(game, turns, strategy, spend, mastery = true) {
+function playExpedition(game, turns, strategy, spend, mastery = true, from = null) {
   const explorer = createExplorer(STRATEGIES[strategy]);
   const x = game.expedition;
   const rec = {
     number: x.number, chargesStart: chargesOf(game), pouchStart: game.player.pouch.length,
     atRestless: null, battles: [], stuck: false, refused: {}, used: {}, wakestorm: null,
+    // Where it set out from (the sanctuary or a waystone's tier), how it came home, what it left be and took back.
+    from: from ? `waystone (${tierOf(game.world, from)})` : 'sanctuary', via: null, leftBe: 0, recovered: false,
     // Mastery (systems/deck.js): how many techniques this expedition's deck started with.
     mastered: (game.progress.mastered ?? []).length,
   };
   let battle = null;
   let actions = 0;
+  let holding = false; // a waystone's hold has just begun
   while (game.expedition.status === 'active') {
     if (++actions > MAX_ACTIONS) { rec.stuck = true; break; }
     if (game.battle && !battle) {
@@ -69,10 +74,13 @@ function playExpedition(game, turns, strategy, spend, mastery = true) {
         pouch: chargesOf(game), enemies: game.battle.enemies().map((e) => e.type), tier: null,
         // Was it a fight for a held site (data/guards.js)?
         guard: game.battle.enemies().some((e) => !!game.enemies.list.find((x) => x.id === e.id)?.site),
+        hold: holding,
       };
+      holding = false;
     }
     const scene = !game.battle && game.scene;
-    const action = game.battle ? battleChoice(game, { spend }) : scene ? sceneChoice(game, { mastery }) : explorer.next(game);
+    const action = game.battle ? battleChoice(game, { spend }) : scene ? sceneChoice(game, { mastery, strategy: STRATEGIES[strategy] }) : explorer.next(game);
+    if (scene && action.type === 'eventChoose' && sceneEvent(game)?.options[action.option]?.risk === LEAVE_HINT) rec.leftBe += 1;
     const r = turns.perform(game, action);
     if (!r.ok) {
       rec.refused[r.reason] = (rec.refused[r.reason] ?? 0) + 1;
@@ -85,6 +93,9 @@ function playExpedition(game, turns, strategy, spend, mastery = true) {
         }
         if (e.type === 'used' || e.type === 'battleUsed') rec.used[e.item] = (rec.used[e.item] ?? 0) + 1;
         if (e.type === 'wakestormStruck') rec.wakestorm = e.shelter ? 'sheltered' : 'caught';
+        if (e.type === 'returned') rec.via = e.via ?? 'sanctuary';
+        if (e.type === 'holdStarted') holding = true;
+        if (e.type === 'remainsRecovered') rec.recovered = true;
         if (e.type === 'battleEnded' && battle) {
           rec.battles.push({ ...battle, outcome: e.outcome, used: Object.values(e.chargesUsed ?? {}).reduce((a, b) => a + b, 0) });
           battle = null;
@@ -114,9 +125,10 @@ function playRun(seed, strategy, expeditions, spend, mastery = true) {
   for (let i = 0; i < expeditions; i++) {
     if (i > 0) {
       const prep = prepare(game);
-      const v = setOut(game);
+      const from = setOutFrom(game);
+      const v = setOut(game, { from });
       if (!v.ok) throw new Error(`could not set out: ${v.reason}`);
-      const rec = playExpedition(game, turns, strategy, spend, mastery);
+      const rec = playExpedition(game, turns, strategy, spend, mastery, from);
       out.push({
         seed, strategy, ...rec, bought: prep.bought, crafted: prep.crafted, researched: prep.researched, studied: prep.studied,
         upgrades: { ...game.progress.upgrades }, research: { ...(game.progress.research ?? {}) },
@@ -188,6 +200,8 @@ function report(records, opts) {
     lines.push(`why it turned home: ${tally(done.map((r) => r.turnedAt?.reason ?? 'never'))}`);
     lines.push(`healing items used: ${tally(done.flatMap((r) => Object.entries(r.used).flatMap(([id, n]) => Array(n).fill(id))))}`);
     lines.push(`Wakestorm: ${tally(done.map((r) => r.wakestorm ?? 'none'))}`);
+    lines.push(`set out from: ${tally(done.map((r) => r.from))}; came home by: ${tally(done.filter((r) => r.outcome === 'returned').map((r) => r.via ?? 'sanctuary'))}`);
+    lines.push(`sites left be: ${done.reduce((n, r) => n + r.leftBe, 0)} (in ${count(done, (r) => r.leftBe > 0)} expeditions); remains recovered after ${count(done, (r) => r.recovered)} of ${count(all, (r, i) => r.outcome === 'defeated' && all[i + 1]?.seed === r.seed)} defeats followed by an expedition`);
     const battles = done.flatMap((r) => r.battles);
     const bare = battles.filter((b) => b.pouch === 0);
     lines.push(`battles: ${battles.length} (${tally(battles.map((b) => b.outcome))}); with an empty pouch ${bare.length} (${tally(bare.map((b) => b.outcome))})`);
@@ -198,6 +212,8 @@ function report(records, opts) {
     lines.push(`charges: spent in ${pct(spent.length, packed.length)} of the ${packed.length} fights with a pouch (${mean(spent.map((b) => b.used))} in those); `
       + `an expedition sets out with ${mean(done.map((r) => r.chargesStart))}, spends ${mean(done.map((r) => r.battles.reduce((m, b) => m + b.used, 0)))}, `
       + `brings home ${mean(done.filter((r) => r.outcome === 'returned').map((r) => r.chargesLeft))} (returns) and loses its pouch in ${pct(count(done, (r) => r.outcome === 'defeated' && r.chargesStart > 0), count(done, (r) => r.chargesStart > 0))} of those that set out with one`);
+    const holds = battles.filter((b) => b.hold);
+    lines.push(`waystone holds: ${holds.length} (${tally(holds.map((b) => b.outcome))}); health at their start ${median(holds.map((b) => b.health))}, Wake ${median(holds.map((b) => b.wake))} (medians)`);
     const held = battles.filter((b) => b.guard);
     lines.push(`fights for a held site: ${held.length} (${tally(held.map((b) => b.outcome))}); health at their start ${median(held.map((b) => b.health))} (median)`);
     const lost = battles.filter((b) => b.outcome === 'defeated');
