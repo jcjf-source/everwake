@@ -1660,6 +1660,7 @@ async function boot() {
       tools: document.getElementById('workshop-tools'),
       mastery: document.getElementById('mastery-list'),
       masteryHeading: document.getElementById('mastery-heading'),
+      disciplines: document.getElementById('mastery-disciplines'),
       // The report's picture, the line over it and its tiles.
       art: document.getElementById('report-art'),
       kicker: document.getElementById('report-kicker'),

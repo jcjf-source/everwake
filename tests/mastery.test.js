@@ -71,7 +71,8 @@ test('only techniques in the run deck can be mastered: each once, never one alre
   assert.deepEqual(masterable(game), [T[0], T[2]]);
   assert.ok(isMastered(game, T[1]) && !isMastered(game, T[0]));
   const offered = drawDeckPick(game, 'master', (n) => n * 7);
-  assert.deepEqual(offered.map((c) => c.master).sort(), [T[0], T[2]].sort());
+  // The two to master, and the one mastered to rank up (mastery ranks: masteryRank.test.js).
+  assert.deepEqual(offered.map((c) => c.master).sort(), [T[0], T[1], T[2]].sort());
   game.progress.mastered = T.slice(3, 3 + MASTERY.most);
   assert.equal(masteryLeft(game), 0);
   assert.deepEqual(masterable(game), [], 'all slots used');
@@ -249,7 +250,9 @@ test('a mastered technique can be forgotten at the sanctuary, between expedition
   // Home again.
   assert.ok(turns.perform(game, { type: 'wait' }).ok);
   assert.ok(turns.perform(game, { type: 'return' }).ok);
-  assert.deepEqual(masteryView(game), { most: MASTERY.most, mastered: [{ id: known[0], honed: false, check: { ok: true } }, { id: known[1], honed: false, check: { ok: true } }] });
+  const view = masteryView(game);
+  assert.equal(view.most, MASTERY.most);
+  assert.deepEqual(view.mastered.map(({ id, honed, rank, check }) => ({ id, honed, rank, check })), [{ id: known[0], honed: false, rank: 1, check: { ok: true } }, { id: known[1], honed: false, rank: 1, check: { ok: true } }]);
   assert.deepEqual(checkForget(game, 'slash'), { ok: false, reason: 'notMastered' });
   assert.deepEqual(checkForget(game, known[2]), { ok: false, reason: 'notMastered' });
   const r = forgetMastery(game, known[0]);
@@ -293,7 +296,7 @@ test('the sanctuary lists what is mastered, and Forget asks twice', () => {
   const view = { most: 8, mastered: [{ id, check: { ok: true } }, { id: T[1], check: { ok: false, reason: 'onExpedition' } }] };
   const [row, other] = pouchText.masteryRows(view);
   assert.equal(row.name, name);
-  assert.match(row.detail, /^[0-9]+ energy · /);
+  assert.match(row.detail, /^Rank I · [0-9]+ energy · /);
   assert.deepEqual({ text: row.forget.text, disabled: row.forget.disabled }, { text: 'Forget', disabled: false });
   assert.match(row.forget.label, new RegExp(`^Forget ${name}: it will no longer start in your deck`));
   assert.equal(other.forget.disabled, true);
@@ -386,8 +389,8 @@ test('forgetting a mastered technique gives up its hone with it; the sanctuary s
   assert.deepEqual(view.mastered.map((m) => [m.id, m.honed]), [[a, true], [b, false]]);
   const [rowA, rowB] = pouchText.masteryRows(view);
   assert.match(rowA.name, /\+$/);
-  assert.ok(rowA.detail.includes(cardAs(a, true).about) && /\(honed for good\)$/.test(rowA.detail));
-  assert.match(rowB.detail, /\(hone it on an expedition and it stays honed\)$/);
+  assert.ok(rowA.detail.includes(cardAs(a, true).about) && /\(honed for good;/.test(rowA.detail));
+  assert.match(rowB.detail, /\(hone it on an expedition and it stays honed;/);
   assert.ok(forgetMastery(game, a).ok);
   assert.deepEqual(honedMastery(game), []);
   assert.deepEqual(game.progress.honedMastery, []);

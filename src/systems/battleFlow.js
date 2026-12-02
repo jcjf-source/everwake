@@ -72,6 +72,7 @@
  *
  * Simulation only (no DOM).
  */
+import { disciplineRule } from './deck.js';
 import { createAnomalyReaction } from './anomalies.js';
 import { createLeadReaction } from './leads.js';
 import { createWeatherReaction } from './weather.js';
@@ -122,13 +123,14 @@ export function battleEnemiesFor(game, engaged) {
 /**
  * The rules of a battle starting now: what the relics slotted say (W04;
  * systems/battle.js NO_RULES for their shape), and for a number rule, what
- * the gear worn adds (systems/inventory.js gearRule), up to MAX_RULE.
+ * the gear worn and the disciplines held add (systems/inventory.js gearRule,
+ * systems/deck.js disciplineRule), up to MAX_RULE.
  */
 export function battleRulesOf(game) {
   const inv = game.player.inventory;
   return Object.fromEntries(Object.keys(BATTLE_RULE_DEFAULTS).map((k) => {
     const v = relicRule(game, k);
-    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + gearRule(inv, k)) : v];
+    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + gearRule(inv, k) + disciplineRule(game, k)) : v];
   }));
 }
 

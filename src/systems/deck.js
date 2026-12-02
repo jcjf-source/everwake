@@ -57,7 +57,7 @@
  *
  * Simulation only (no DOM).
  */
-import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES, battleCardDef, canHone, isTechnique, GEAR_CARD_IDS, rarityWeight, cardTags } from '../data/battleCards.js';
+import { BATTLE_CARDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES, battleCardDef, canHone, isTechnique, GEAR_CARD_IDS, rarityWeight, cardTags, BUILD_TAGS } from '../data/battleCards.js';
 import { runCardsFor } from './battle.js';
 import { MASTERY } from '../data/expeditionTuning.js';
 
@@ -75,6 +75,56 @@ export const LEAN_MOST = 4;
 
 /** A run deck with nothing in it. */
 export const emptyDeck = () => ({ techniques: [], honed: [], cut: {} });
+
+/**
+ * **Mastery ranks** (2026-12). A mastered technique has a rank:
+ *  - **I**, mastered: it starts in every deck;
+ *  - **II**, honed for good (`honedMastery`): it starts honed;
+ *  - **III**, second nature (`game.progress.secondNature`): it no longer
+ *    takes one of the MASTERY.most places, and counts twice towards its
+ *    disciplines (below).
+ * A technique that can't be honed goes from I to III. Beating a guard
+ * again offers, beside techniques to master, mastered ones to rank up
+ * (a `{ master: id }` choice naming one already mastered: `drawDeckPick`).
+ * Honing a mastered technique on the road also takes it to II, as before.
+ *
+ * **Disciplines** (`disciplinesOf`): each mastered technique counts once
+ * (rank III twice) towards each of its build tags (data/battleCards.js
+ * cardTags). At MASTERY.discipline points a tag's discipline is held, and
+ * every battle starts with its rule (MASTERY.disciplines; systems/battleFlow.js
+ * battleRulesOf).
+ */
+
+/** The mastered techniques that are second nature (rank III), in the order they became so. */
+export const secondNature = (game) => (game.progress?.secondNature ?? []).filter((id) => isMastered(game, id));
+
+/** The rank of technique `id`: 0 (not mastered), 1, 2 (honed for good) or 3 (second nature). */
+export function masteryRank(game, id) {
+  if (!isMastered(game, id)) return 0;
+  return 1 + (isHonedForGood(game, id) ? 1 : 0) + (secondNature(game).includes(id) ? 1 : 0);
+}
+
+/** The highest rank technique `id` can reach: 3, or 2 for one that can't be honed. */
+export const maxRank = (id) => (canHone(id) ? 3 : 2);
+
+/** Can mastered technique `id` be ranked up? */
+export const canRankUp = (game, id) => isMastered(game, id) && masteryRank(game, id) < maxRank(id);
+
+/** The disciplines: `[{ tag, points, held, rule }]` for every build tag a mastered technique counts towards, most points first. */
+export function disciplinesOf(game) {
+  const points = {};
+  for (const id of masteredTechniques(game)) {
+    const n = secondNature(game).includes(id) ? 2 : 1;
+    for (const tag of cardTags(id)) points[tag] = (points[tag] ?? 0) + n;
+  }
+  return BUILD_TAGS.filter((t) => points[t]).map((tag) => ({ tag, points: points[tag], held: points[tag] >= MASTERY.discipline, rule: MASTERY.disciplines[tag] }))
+    .sort((a, b) => b.points - a.points || BUILD_TAGS.indexOf(a.tag) - BUILD_TAGS.indexOf(b.tag));
+}
+
+/** What the disciplines held add to battle rule `k` (a number; 0 for none). */
+export function disciplineRule(game, k) {
+  return disciplinesOf(game).filter((d) => d.held && d.rule && k in d.rule).reduce((n, d) => n + d.rule[k], 0);
+}
 
 /** The techniques mastered, in the order mastered (a copy). */
 export const masteredTechniques = (game) => [...(game.progress?.mastered ?? [])];
@@ -117,7 +167,10 @@ export function deckLeftBehind(game) {
 export const isMastered = (game, id) => (game.progress?.mastered ?? []).includes(id);
 
 /** How many more techniques can be mastered. */
-export const masteryLeft = (game) => Math.max(0, MASTERY.most - (game.progress?.mastered ?? []).length);
+export const masteryLeft = (game) => Math.max(0, MASTERY.most - masteredTechniques(game).filter((id) => !secondNature(game).includes(id)).length);
+
+/** Would beating a guard grow mastery now: a place free to master one (the fight's own technique pick may give one), or a mastered one in the deck to rank up? */
+export const canGrowMastery = (game) => masteryLeft(game) > 0 || rankable(game).length > 0;
 
 /**
  * May mastered technique `id` be given up now? Changes nothing. Refusals:
@@ -139,8 +192,9 @@ export function forgetMastery(game, id) {
   const v = checkForget(game, id);
   if (!v.ok) return v;
   game.progress.mastered = game.progress.mastered.filter((x) => x !== id);
-  // Its hone goes with it.
+  // Its hone and its rank go with it.
   if (Array.isArray(game.progress.honedMastery)) game.progress.honedMastery = game.progress.honedMastery.filter((x) => x !== id);
+  if (Array.isArray(game.progress.secondNature)) game.progress.secondNature = game.progress.secondNature.filter((x) => x !== id);
   return { ok: true, event: { type: 'masteryForgotten', technique: id, mastered: game.progress.mastered.length, most: MASTERY.most } };
 }
 
@@ -149,13 +203,19 @@ export function forgetMastery(game, id) {
  * order mastered (`honed`: it is honed for good; `check`: checkForget's answer).
  */
 export function masteryView(game) {
-  return { most: MASTERY.most, mastered: masteredTechniques(game).map((id) => ({ id, honed: isHonedForGood(game, id), check: checkForget(game, id) })) };
+  return {
+    most: MASTERY.most, left: masteryLeft(game), disciplines: disciplinesOf(game),
+    mastered: masteredTechniques(game).map((id) => ({ id, honed: isHonedForGood(game, id), rank: masteryRank(game, id), max: maxRank(id), check: checkForget(game, id) })),
+  };
 }
 
 /** The techniques in the run deck that could be mastered now: each once, none already mastered, none once MASTERY.most are. */
 export const masterable = (game) => (masteryLeft(game) > 0
   ? [...new Set(game.player.deck?.techniques ?? [])].filter((id) => !isMastered(game, id))
   : []);
+
+/** The mastered techniques in the run deck that could be ranked up now, each once. */
+export const rankable = (game) => [...new Set(game.player.deck?.techniques ?? [])].filter((id) => canRankUp(game, id));
 
 const deckOf = (game) => {
   const d = game.player.deck;
@@ -316,7 +376,14 @@ export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRa
     }
     case 'hone': return sample(data(honeable(game)), n, hash).map((id) => ({ hone: id }));
     case 'cut': return sample(data(cuttable(game)), n, hash).map((id) => ({ cut: id }));
-    case 'master': return sample(data(masterable(game)), n, hash).map((id) => ({ master: id }));
+    case 'master': {
+      // Techniques to master, and one mastered to rank up when there is one (more of those when there are few to master).
+      const ranks = sample(data(rankable(game)), n, (i) => hash(i + 211));
+      const fresh = sample(data(masterable(game)), n, hash);
+      const take = Math.max(n - Math.min(1, ranks.length), n - ranks.length);
+      const picked = fresh.slice(0, take);
+      return [...picked, ...ranks.slice(0, n - picked.length)].map((id) => ({ master: id }));
+    }
     default: throw new RangeError(`no deck pick ${pool}`);
   }
 }
@@ -353,8 +420,16 @@ export function takeDeckChoice(game, c) {
     if (isMastered(game, id)) kept = keepHone(game, id);
   }
   // Mastered: it is in this deck already, and in every deck from now on (honed, if it is honed now).
+  // One already mastered is ranked up: to II (honed for good, and honed in this deck too), or to III (second nature).
   else if (kind === 'master') {
-    if (game.progress && !isMastered(game, id)) game.progress.mastered = [...(game.progress.mastered ?? []), id];
+    if (game.progress && isMastered(game, id)) {
+      if (canHone(id) && !isHonedForGood(game, id)) {
+        keepHone(game, id);
+        if (!d.honed.includes(id)) d.honed.push(id);
+      } else if (!secondNature(game).includes(id)) game.progress.secondNature = [...secondNature(game), id];
+      return { kind, card: id, rank: masteryRank(game, id) };
+    }
+    if (game.progress) game.progress.mastered = [...(game.progress.mastered ?? []), id];
     if (d.honed.includes(id)) kept = keepHone(game, id);
   }
   else if (kind === 'cut') {
@@ -373,7 +448,7 @@ export function deckChoiceProblem(c, game) {
   if (kind === 'technique') return isTechnique(id) ? null : 'a pick offers an unknown technique';
   const cards = deckCards(game);
   if (!(cards[id] > 0)) return 'a pick names a card that is not in the deck';
-  if (kind === 'master') return isTechnique(id) && !isMastered(game, id) && masteryLeft(game) > 0 ? null : 'a pick offers a technique that can’t be mastered';
+  if (kind === 'master') return isTechnique(id) && ((!isMastered(game, id) && masteryLeft(game) > 0) || canRankUp(game, id)) ? null : 'a pick offers a technique that can’t be mastered';
   if (kind === 'hone' && (!canHone(id) || isHoned(game, id))) return 'a pick offers a card that can’t be honed';
   return null;
 }
@@ -408,9 +483,10 @@ export function techniquesProblem(list) {
  * Problem with a saved list of mastered techniques, or null: techniques that are known (`known`), each once,
  * MASTERY.most at most. A save from before mastery has none.
  */
-export function masteredProblem(list, known) {
+export function masteredProblem(list, known, second = []) {
   if (list === undefined) return null;
-  if (!Array.isArray(list) || list.length > MASTERY.most) return `mastered techniques must be a list of at most ${MASTERY.most}`;
+  // Second-nature techniques (rank III) take no place.
+  if (!Array.isArray(list) || list.filter((id) => !(second ?? []).includes(id)).length > MASTERY.most) return `mastered techniques must be a list of at most ${MASTERY.most}`;
   if (list.some((id) => !isTechnique(id) || !known.includes(id)) || new Set(list).size !== list.length) return 'mastered techniques must be known techniques, each once';
   return null;
 }
@@ -422,6 +498,13 @@ export function masteredProblem(list, known) {
 export function honedMasteryProblem(list, mastered = []) {
   if (list === undefined) return null;
   if (!Array.isArray(list) || list.some((id) => !(mastered ?? []).includes(id) || !canHone(id)) || new Set(list).size !== list.length) return 'techniques honed for good must be mastered ones, each once';
+  return null;
+}
+
+/** Problem with a saved list of second-nature techniques (rank III), or null: mastered ones, each once. A save from before has none. */
+export function secondNatureProblem(list, mastered = []) {
+  if (list === undefined) return null;
+  if (!Array.isArray(list) || list.some((id) => !(mastered ?? []).includes(id)) || new Set(list).size !== list.length) return 'second-nature techniques must be mastered ones, each once';
   return null;
 }
 

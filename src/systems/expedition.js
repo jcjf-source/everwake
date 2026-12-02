@@ -96,6 +96,7 @@ export function keptOf(e) {
   switch (e.type) {
     case 'techniqueLearned': return { kind: 'technique', id: e.technique };
     case 'techniqueMastered': return { kind: 'mastered', id: e.technique };
+    case 'masteryRanked': return { kind: 'ranked', id: e.technique, rank: e.rank };
     case 'attuned': return { kind: 'waystone', name: e.name };
     case 'glyphLearned': return { kind: 'mark', id: e.glyph };
     case 'inscriptionCopied': return { kind: 'inscription', id: e.ring };

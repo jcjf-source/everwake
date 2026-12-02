@@ -25,7 +25,7 @@ import { WORLD } from '../../src/data/expeditionTuning.js';
 import { createGame, createTurnSystem, setOut } from '../../src/core/game.js';
 import { createCombatReactions } from '../../src/systems/battleFlow.js';
 import { lastReport } from '../../src/systems/expedition.js';
-import { STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf } from './policy.mjs';
+import { STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf, masteryRank, disciplinesOf } from './policy.mjs';
 
 const WORLD_RADIUS = WORLD.radius; // as src/main.js
 /** Safety cap: actions per expedition (a stuck policy is reported, not looped forever). */
@@ -120,6 +120,7 @@ function playRun(seed, strategy, expeditions, spend, mastery = true) {
       out.push({
         seed, strategy, ...rec, bought: prep.bought, crafted: prep.crafted, researched: prep.researched, studied: prep.studied,
         upgrades: { ...game.progress.upgrades }, research: { ...(game.progress.research ?? {}) },
+        ranks: (game.progress.mastered ?? []).map((id) => masteryRank(game, id)), disciplines: disciplinesOf(game).filter((d) => d.held).map((d) => d.tag),
       });
     } else {
       out.push({ seed, strategy, ...playExpedition(game, turns, strategy, spend, mastery), bought: [], crafted: [], researched: [], studied: [], upgrades: {}, research: {} });
@@ -212,6 +213,8 @@ function report(records, opts) {
     lines.push(`studied: ${tally(all.flatMap((r) => r.studied ?? []))}`);
     // What lasts: the kinds kept for good, and how many ledger steps a run passes by each expedition.
     lines.push(`kept for good: ${tally(done.flatMap((r) => r.keptKinds ?? []))}`);
+    // Mastery ranks and disciplines at the end of each run (systems/deck.js).
+    lines.push(`mastery at the end (of ${lasts.length} runs): ranks ${tally(lasts.flatMap((r) => (r.ranks ?? []).map((k) => `${['', 'I', 'II', 'III'][k]}`)))}; disciplines held ${tally(lasts.flatMap((r) => r.disciplines ?? []))}`);
     const byNumber = [...new Set(all.map((r) => r.number))].sort((a, b) => a - b);
     const stepsBy = byNumber.map((n) => {
       const runs = [...new Set(all.map((r) => r.seed))].map((seed) => all.filter((r) => r.seed === seed && r.number <= n).reduce((m, r) => m + (r.ledgerSteps?.length ?? 0), 0));

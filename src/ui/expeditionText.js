@@ -350,6 +350,7 @@ export function describeKept(k) {
   switch (k.kind) {
     case 'technique': return `Learned ${cardName(k.id)}`;
     case 'mastered': return `Mastered ${cardName(k.id)}`;
+    case 'ranked': return `${cardName(k.id)} to rank ${k.rank === 3 ? 'III' : 'II'}`;
     case 'waystone': return `${k.name} attuned`;
     case 'mark': { const g = glyphDef(k.id); return g ? `The mark ${g.mark}, “${g.word}”` : 'A warden’s mark'; }
     case 'inscription': return `Copied the marks of ${ringName[k.id] ?? 'a ring'}`;

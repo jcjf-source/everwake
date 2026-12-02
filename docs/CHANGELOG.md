@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Mastery ranks and disciplines
+- **Ranks:** beating a guard can now rank up a technique you have mastered, beside the techniques to master: **II** starts it honed on every expedition, **III** (second nature) frees its place among the eight and counts twice towards its disciplines. A technique that can't be honed goes from I to III. Honing a mastered technique on the road still takes it to II. A guard is worth fighting after all eight places are full.
+- **Disciplines:** three points in a style (each mastered technique counts once towards each of its build tags, rank III twice) hold its discipline, and every battle starts with its edge: Bleed +1 (bleed), thorns 2 (burn), Exposed +1 (expose), block +1 (guard), +1 energy on the first turn (flurry, follow-up), +2 Focus (spells), 3 Ward (control).
+- The sanctuary's Mastered list shows each technique's rank, the places taken and the disciplines; the mastery pick tags a rank-up "Rank up".
+- Sim (8 seeds × 6 expeditions, the bots ranking up once four are mastered): by the end of a run most mastered techniques are rank II or III (greedy: 30 of 38 at III), the deck stays thinner (2.2–2.9 mastered at setting out, was 2.6–4.1), defeats are about as before; a discipline is held in few runs (guard most often), since the bots don't choose by style.
+- Tests: `tests/masteryRank.test.js`.
+
 ### What lasts: kept for good, and the Company's Ledger
 - **Kept for good:** the report opens on what the expedition kept for good, as gold chips (techniques learned and mastered, waystones attuned, marks, inscriptions, leads, lore, relics' catches, anomalies studied, blueprints, a tier entered for the first time ever, the pass opened). In the field the line that tells of one shows in gold.
 - **The Company's Ledger:** lifetime insight, never spent (counted from the history, so old saves keep theirs). A bar to the next of 12 steps (40 to 1270), each opening something for good: Soldier, Wayfinder and Warden-taught (now held back; Hardy and Hunter stay open), the Bandage, Whirlwind, Fire Flask and Thunderstone blueprints, six relics two at a time (Twin Fang, Coal Heart; Red Thread, Crow Feather; Glass Moth, Standing Stone), and stores every expedition sets out with (an extra day's rations, an extra healing potion). The wanderer picker shows a held background as Locked, with the step that opens it.
