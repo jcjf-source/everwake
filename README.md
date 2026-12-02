@@ -67,6 +67,7 @@ Set `VIEWPORT=phone-390` (any viewport-name fragment) to run a check on one view
 npm run sim                  # whole expeditions
 npm run sim:battles          # the battle lab
 npm run sim:cards            # what each card is worth in a fight
+npm run fuzz                 # every save made in play loads (about 5 minutes)
 ```
 
 ## Deploy to GitHub Pages

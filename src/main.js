@@ -312,7 +312,9 @@ async function boot() {
     if (damaged) { saveStatus = { state: 'held' }; return; }
     const r = saveSlot.writeSave(storage, game);
     saveStatus = r.ok ? { state: 'saved', turn: game.clock.turn } : { state: 'failed', error: r.error };
-    if (!r.ok) console.warn(`Everwake: ${r.error}`);
+    // A save that would not load is a bug in the game, not in storage: show it.
+    if (!r.ok && r.unloadable) report(new Error(r.error), 'Save refused');
+    else if (!r.ok) console.warn(`Everwake: ${r.error}`);
   }
 
   // Every player action goes through this pipeline: validate, apply, advance
