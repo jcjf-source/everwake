@@ -100,6 +100,9 @@ function playExpedition(game, turns, strategy, spend, mastery = true) {
     turns: rep.turns, deepest: rep.deepest, farthest: rep.farthest, insight: rep.insight.total,
     chargesLeft: chargesOf(game), turnedAt: explorer.turnedAt,
     cardsFound: Object.values(rep.cardsFound).reduce((a, b) => a + b, 0),
+    // What lasts: things kept for good, and the Company's Ledger after this expedition (systems/ledger.js).
+    kept: (rep.kept ?? []).length, keptKinds: (rep.kept ?? []).map((k) => k.kind),
+    ledger: rep.ledger?.after ?? 0, ledgerSteps: (rep.ledger?.steps ?? []).map((e) => e.step),
   };
 }
 
@@ -155,7 +158,7 @@ function report(records, opts) {
     const all = records.filter((r) => r.strategy === s);
     const done = all.filter((r) => r.outcome !== 'stuck');
     lines.push('', `== ${s} (${done.length} expeditions${all.length !== done.length ? `, ${all.length - done.length} stuck` : ''})`);
-    const rows = [['expedition', 'n', 'peak Wake', 'turned at', 'breaking', 'sites', 'mapped', 'turns', 'far', 'mid+', 'deep', 'defeats', 'charges set out', 'at Restless', 'left', 'used', 'insight', 'mastered', 'guards', 'research']];
+    const rows = [['expedition', 'n', 'peak Wake', 'turned at', 'breaking', 'sites', 'mapped', 'turns', 'far', 'mid+', 'deep', 'defeats', 'charges set out', 'at Restless', 'left', 'used', 'insight', 'mastered', 'guards', 'research', 'kept', 'ledger']];
     const groups = [...new Set(done.map((r) => r.number))].sort((a, b) => a - b).map((n) => [String(n), done.filter((r) => r.number === n)]);
     groups.push(['all', done]);
     for (const [name, g] of groups) {
@@ -174,6 +177,8 @@ function report(records, opts) {
         (g.reduce((n, r) => n + count(r.battles, (b) => b.guard && b.outcome === 'won'), 0) / (g.length || 1)).toFixed(1),
         // Workshop levels done before this expedition set out (the mean; every project's levels counted).
         (g.reduce((n, r) => n + Object.values(r.research ?? {}).reduce((a, v) => a + v, 0), 0) / (g.length || 1)).toFixed(1),
+        // Things kept for good on the expedition, and the ledger's lifetime insight after it (medians).
+        median(g.map((r) => r.kept)), median(g.map((r) => r.ledger)),
       ]);
     }
     lines.push(table(rows));
@@ -205,6 +210,14 @@ function report(records, opts) {
     for (const r of all) for (const p of r.researched ?? []) { const id = p.split(':')[0]; if (p.endsWith(':1')) (first[id] ??= []).push(r.number); }
     lines.push(`first researched before expedition (median): ${Object.entries(first).map(([id, ns]) => `${id} ${median(ns)} (${ns.length} runs)`).join(', ') || 'none'}`);
     lines.push(`studied: ${tally(all.flatMap((r) => r.studied ?? []))}`);
+    // What lasts: the kinds kept for good, and how many ledger steps a run passes by each expedition.
+    lines.push(`kept for good: ${tally(done.flatMap((r) => r.keptKinds ?? []))}`);
+    const byNumber = [...new Set(all.map((r) => r.number))].sort((a, b) => a - b);
+    const stepsBy = byNumber.map((n) => {
+      const runs = [...new Set(all.map((r) => r.seed))].map((seed) => all.filter((r) => r.seed === seed && r.number <= n).reduce((m, r) => m + (r.ledgerSteps?.length ?? 0), 0));
+      return `${n}: ${median(runs)}`;
+    });
+    lines.push(`ledger steps passed by expedition (median of runs): ${stepsBy.join(', ')}; expeditions passing none: ${pct(count(done, (r) => !(r.ledgerSteps?.length)), done.length)}`);
   }
   return lines.join('\n');
 }

@@ -11,6 +11,7 @@
  *
  * Simulation only (no DOM).
  */
+import { isBackgroundOpen } from './ledger.js';
 import { CLOAK_BY_ID, LANTERN_BY_ID, BACKGROUND_BY_ID, DEFAULT_WANDERER, giftOf } from '../data/wanderer.js';
 
 /** The wanderer chosen: `{ cloak, lantern, background }`. */
@@ -28,10 +29,16 @@ export function wandererProblem(w) {
 /** Has the expedition under way only just begun (no time passed since setting out)? */
 export const isFreshExpedition = (game) => game.expedition?.status === 'active' && game.clock.turn === game.expedition.startTurn;
 
-/** Can the wanderer be changed to `choice` now? (changes nothing) */
+/**
+ * Can the wanderer be changed to `choice` now? (changes nothing) Refusals:
+ * `unknownChoice`, `locked` (a background the Company's Ledger hasn't
+ * opened yet, systems/ledger.js; the one already chosen is always kept),
+ * `onExpedition`.
+ */
 export function checkChooseWanderer(game, choice) {
   const problem = wandererProblem(choice);
   if (problem) return { ok: false, reason: 'unknownChoice', problem };
+  if (choice.background !== wandererOf(game).background && !isBackgroundOpen(game, choice.background)) return { ok: false, reason: 'locked' };
   const under = game.expedition?.status === 'active' && !isFreshExpedition(game);
   if (under && choice.background !== wandererOf(game).background) return { ok: false, reason: 'onExpedition' };
   return { ok: true };

@@ -56,7 +56,7 @@ import { SIGHT_RADIUS } from '../world/mapMemory.js';
 import { hexDistance } from '../world/hex.js';
 import { effectsOf } from '../data/upgrades.js';
 import { SLOTS } from '../data/items.js';
-import { createInventory, addItem, countOf, equip, equippedIn } from './inventory.js';
+import { createInventory, addItem, countOf, equip, equippedIn, roomFor } from './inventory.js';
 import { inSanctuaryWard } from './enemies.js';
 import { discoverIn, sightIn } from './pois.js';
 import { insightFor } from './progression.js';
@@ -71,6 +71,7 @@ import { weatheredSight } from './weather.js';
 import { freshTravel } from './travelEvents.js';
 import { giftOf } from '../data/wanderer.js';
 import { wandererOf } from './wanderer.js';
+import { ledgerTotal, ledgerStores, passLedgerSteps } from './ledger.js';
 
 /** The player's sight radius: the base plus Cartographer and a Wayfinder's background (data/wanderer.js). */
 export const sightRadiusOf = (game) => weatheredSight(game, SIGHT_RADIUS + effectsOf(game).sight + (giftOf(game.player?.background).sight ?? 0)); // the weather (systems/weather.js) may take some
@@ -81,8 +82,32 @@ export const maxHealthOf = (game) => PLAYER_BASE.maxHealth + effectsOf(game).max
 const emptyTally = () => ({
   steps: 0, farthest: 0, gathered: {}, found: {}, defeated: {}, places: 0, explored: 0, peakWake: 0,
   battlesWon: 0, battlesFled: 0, deepest: 0, cardsFound: {}, cardsLeft: {}, blueprints: [], crafted: {},
-  cardsUsed: {}, lore: 0, studied: 0,
+  cardsUsed: {}, lore: 0, studied: 0, kept: [],
 });
+
+/**
+ * What an event keeps for good, as the report lists it (`tally.kept`), or
+ * null: a technique learned or mastered, a waystone attuned, a mark learned,
+ * an inscription copied, a lead or lore found, a relic's catch learned, an
+ * anomaly studied, a blueprint learned, the pass opened. (A tier entered for
+ * the first time ever is added by `recordTurn`, which knows the history.)
+ */
+export function keptOf(e) {
+  switch (e.type) {
+    case 'techniqueLearned': return { kind: 'technique', id: e.technique };
+    case 'techniqueMastered': return { kind: 'mastered', id: e.technique };
+    case 'attuned': return { kind: 'waystone', name: e.name };
+    case 'glyphLearned': return { kind: 'mark', id: e.glyph };
+    case 'inscriptionCopied': return { kind: 'inscription', id: e.ring };
+    case 'leadFound': return { kind: 'lead', id: e.lead };
+    case 'loreFound': return { kind: 'lore', id: e.lore, name: e.title };
+    case 'relicRevealed': return { kind: 'relic', id: e.relic };
+    case 'anomalyStudied': return { kind: 'anomaly', id: e.kind, name: e.name };
+    case 'blueprintLearned': return { kind: 'blueprint', id: e.blueprint };
+    case 'passOpened': return { kind: 'pass', name: e.name };
+    default: return null;
+  }
+}
 
 /** A new active expedition starting now (after the start's sight has been observed). */
 export function createExpedition(game, number) {
@@ -124,6 +149,8 @@ export function summarize(game) {
     cardsFound: { ...(t.cardsFound ?? {}) }, cardsLeft: { ...(t.cardsLeft ?? {}) }, blueprints: [...(t.blueprints ?? [])],
     crafted: { ...(t.crafted ?? {}) }, cardsUsed: { ...(t.cardsUsed ?? {}) },
     lore: t.lore ?? 0, studied: t.studied ?? 0,
+    // What the expedition kept for good (`keptOf`), in the order it happened.
+    kept: (t.kept ?? []).map((k) => ({ ...k })),
     // The run's highlights (ui/expeditionText.js reportHighlights): its heaviest blow and the toughest foe it felled.
     bestHit: t.bestHit ? { ...t.bestHit } : null, felled: t.felled ? { ...t.felled, affixes: [...t.felled.affixes] } : null,
   };
@@ -178,6 +205,12 @@ export function recordTurn(game, { action, events }) {
   t.farthest = Math.max(t.farthest, hexDistance(game.player.position, home));
   let ending = null;
   for (const e of events) {
+    const kept = keptOf(e);
+    if (kept) (t.kept ??= []).push(kept);
+    // A tier entered for the first time ever (no expedition before reached it) is kept for good too.
+    if (e.type === 'tierEntered' && e.index > (t.deepest ?? 0) && game.progress.history.every((r) => (r.deepest ?? 0) < e.index)) {
+      (t.kept ??= []).push({ kind: 'tier', id: e.tier, name: e.name });
+    }
     switch (e.type) {
       case 'gathered': add(t.gathered, e.resource, e.amount); break;
       case 'discovered': t.places += 1; break;
@@ -243,6 +276,9 @@ export function finishExpedition(game, e) {
   Object.assign(game.expedition, freshWake(), freshTravel());
   game.enemies.removeTransient();
   game.progress.insight += report.insight.total;
+  // The Company's Ledger (systems/ledger.js): lifetime insight, and the steps this expedition's passed.
+  const before = ledgerTotal(game);
+  report.ledger = { before, after: before + report.insight.total, steps: passLedgerSteps(game, before, before + report.insight.total) };
   game.progress.history.push(report);
   return report;
 }
@@ -288,6 +324,11 @@ export function beginExpedition(game, { from = null } = {}) {
   const number = (game.expedition?.number ?? 0) + 1;
   const kept = last?.outcome === 'returned';
   const inventory = kept ? resupply(game.player.inventory) : createInventory(STARTING_KIT);
+  // The Company's Ledger's stores (systems/ledger.js), on top of the kit, as far as the pack holds them.
+  for (const [id, n] of Object.entries(ledgerStores(game))) {
+    const fits = Math.min(n, roomFor(inventory, id));
+    if (fits > 0) addItem(inventory, id, fits);
+  }
   // The pouch as it is now: a defeat emptied it (finishExpedition), and crafting at the sanctuary (G13) may have added to it.
   const pouch = game.player.pouch ?? [];
   // W04: the relics as they are now (a defeat lost them), slotted as they were.

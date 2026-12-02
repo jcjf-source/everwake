@@ -281,6 +281,16 @@
         <button type="button" class="tabs__tab" role="tab" id="tab-wanderer" data-tab="wanderer" aria-controls="panel-wanderer" aria-selected="false" tabindex="-1">Wanderer</button>
       </div>
       <section id="panel-report" class="tabs__panel" role="tabpanel" aria-labelledby="tab-report" data-tab="report">
+        <div id="report-kept" class="report-kept" hidden>
+          <h3 id="report-kept-heading" class="report-kept__heading">Kept for good</h3>
+          <ul id="report-kept-list" class="report-chips report-chips--kept" aria-labelledby="report-kept-heading"></ul>
+        </div>
+        <div id="report-ledger" class="report-ledger" hidden>
+          <h3 id="ledger-heading" class="report-ledger__heading">The Company’s Ledger <span id="ledger-total" class="report-ledger__total"></span></h3>
+          <div class="ledger-bar" role="img" aria-labelledby="ledger-next"><span id="ledger-fill" class="ledger-bar__fill"></span></div>
+          <p id="ledger-next" class="report-ledger__next"></p>
+          <ul id="ledger-passed" class="report-ledger__passed" aria-label="Opened by this expedition"></ul>
+        </div>
         <ul id="report-highlights" class="report-highlights" aria-label="Highlights" hidden></ul>
         <ul id="report-tiles" class="report-tiles" aria-label="The expedition in numbers"></ul>
         <dl id="report-rows" class="report-rows"></dl>
