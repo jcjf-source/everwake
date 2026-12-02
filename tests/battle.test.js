@@ -834,3 +834,37 @@ test('every Follow-up card is valid, and Follow-up is checked', () => {
   assert.ok(validateBattleCard({ ...base, followUp: { heal: 2 } }).some((p) => p.includes('followUp must be')));
   assert.deepEqual(validateBattleCard({ ...base, followUp: { draw: 1 } }), []);
 });
+
+test('Exposed and off balance count once a card, on its first hit; Might counts on every hit', () => {
+  const cut = BATTLE_CARDS.crossCut.attack;
+  const each = damageOf(4 + cut.bonus, WOLF.defense);
+  // A card that strikes twice on an Exposed wolf: the bonus once, not twice.
+  let b = patched(withHand(['crossCut'], { player: { health: 99, maxHealth: 99 } }), (d) => { Object.assign(d.enemies[0], big('wolf'), { exposed: 1 }); });
+  assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, cut.hits * each + EXPOSED_BONUS);
+  let r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual([r.events[0].damage, r.events[0].hits, r.events[0].exposed], [cut.hits * each + EXPOSED_BONUS, cut.hits, true]);
+  // The same on a boar off balance.
+  const open = ENEMY_TYPES.boar.pattern[0].open;
+  b = withHand(['crossCut'], { enemies: [enemy('boar', 1, big('boar'))] });
+  assert.equal(foe(b).intent.open, open);
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(r.events[0].damage, cut.hits * damageOf(4 + cut.bonus, ENEMY_TYPES.boar.defense) + open);
+  // Might is your own strength: every hit.
+  b = patched(withHand(['crossCut']), (d) => { Object.assign(d.enemies[0], big('wolf')); d.player.might = 2; });
+  assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, cut.hits * damageOf(4 + 2 + cut.bonus, WOLF.defense));
+});
+
+test('a wisp draws in light behind a veil of block: it takes up its block as it channels', () => {
+  const channel = ENEMY_TYPES.wisp.pattern[0];
+  assert.deepEqual([channel.name, channel.block > 0], ['channel', true]);
+  const b = battleWith({ player: { health: 99, maxHealth: 99 }, enemies: [enemy('wisp')] });
+  assert.equal(foe(b).block, 0, 'nothing before it has channelled');
+  let r = b.act({ type: 'endTurn' });
+  assert.ok(r.events.some((e) => e.type === 'battleEnemyWait' && e.name === 'channel' && e.block === channel.block));
+  assert.equal(foe(b).block, channel.block, 'through your next turn');
+  r = b.act({ type: 'endTurn' });
+  assert.equal(foe(b).block, ENEMY_TYPES.wisp.pattern[1].block, 'it does not stack: the old veil falls as it acts');
+  assert.equal(foe(b).intent.name, 'blast');
+  b.act({ type: 'endTurn' });
+  assert.equal(foe(b).block, 0, 'and none as it blasts');
+});

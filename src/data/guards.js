@@ -34,7 +34,7 @@ export const GUARD_FROM = 5;
  * took the place and kept it, and it is the fight you choose, so it can
  * be more than the ones that come for you.
  */
-export const GUARD = Object.freeze({ health: 1.75, attack: 4 });
+export const GUARD = Object.freeze({ health: 1.3, attack: 3 });
 
 const who = (...list) => Object.freeze(list.map(([type, weight]) => Object.freeze([weight, Object.freeze({ type })])));
 const kind = (share, inner, mid, deep) => Object.freeze({ share: Object.freeze(share), who: Object.freeze({ inner, mid, deep }) });

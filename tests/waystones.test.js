@@ -117,7 +117,7 @@ test('the battle rules of a hold: the reserve arrives on its turns, and living t
 test('a hold with nobody standing brings the next group at once', () => {
   const b = createBattle({
     seedNumber: 3, origin: hex(0, 0),
-    player: { health: 50, maxHealth: 50, attack: 60, defense: 0, cards: {}, pack: {} },
+    player: { health: 50, maxHealth: 50, attack: 99, defense: 0, cards: {}, pack: {} },
     enemies: [{ id: 1, type: 'boar', home: hex(1, 0) }],
     hold: { turns: 6, reserve: [{ id: 2, type: 'wolf', home: hex(-3, 0), arrive: 5 }] },
   });

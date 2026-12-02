@@ -15,7 +15,9 @@
  *      breaking the block stops the blow;
  *    - `wait`: nothing this turn (a boar gathering itself, a wisp
  *      drawing in light): the warning before a heavy blow. `open: n`:
- *      it is off balance while it shows this, and blows on it deal n more;
+ *      it is off balance while it shows this, and each card that strikes it
+ *      deals n more (on its first hit); `block: n`: it takes up that much
+ *      block as it waits, until it acts again (a wisp shielding its light);
  *    - `counter`: a stance, in force while it is shown: each card that
  *      strikes it and leaves it standing brings a blow straight back, its
  *      attack less `less` (`bleed: n` as for an attack);
@@ -66,7 +68,7 @@ const attack = (more = {}) => ({ kind: 'attack', ...more });
 const defs = [
   {
     id: 'wolf', name: 'Wolf',
-    health: 22, attack: 8, defense: 1,
+    health: 46, attack: 7, defense: 1,
     pattern: [attack(), attack(), { kind: 'wait', name: 'circle', open: 2 }], hurtGuard: 4,
     detectRange: 4, leashRange: 8, moveEvery: 1, attackRange: 1,
     behaviour: 'Bites twice, then circles, off balance. Hurt, it sometimes guards. Notices you from 4 hexes and chases far.',
@@ -75,7 +77,7 @@ const defs = [
   },
   {
     id: 'boar', name: 'Boar',
-    health: 40, attack: 11, defense: 1,
+    health: 66, attack: 10, defense: 1,
     pattern: [{ kind: 'wait', name: 'windUp', open: 2 }, attack({ name: 'charge', charge: true }), attack()],
     detectRange: 3, leashRange: 5, territory: 5, moveEvery: 1, attackRange: 1, charge: 3,
     behaviour: 'Gathers itself, charges for a heavy blow, then attacks. Stays near its ground.',
@@ -84,7 +86,7 @@ const defs = [
   },
   {
     id: 'skeleton', name: 'Skeleton',
-    health: 24, attack: 9, defense: 2,
+    health: 46, attack: 8, defense: 2,
     pattern: [{ kind: 'counter', name: 'parry', less: 3 }, attack()],
     detectRange: 3, leashRange: 10, moveEvery: 2, attackRange: 1,
     behaviour: 'Guards ruins. It stands ready to parry, striking back at whatever strikes it, then attacks. Slow, but follows a long way.',
@@ -93,7 +95,7 @@ const defs = [
   },
   {
     id: 'adder', name: 'Adder',
-    health: 16, attack: 6, defense: 0,
+    health: 52, attack: 5, defense: 0,
     pattern: [attack({ name: 'bite', bleed: 2 }), attack({ name: 'bite', bleed: 2 }), { kind: 'counter', name: 'coil', bleed: 2 }],
     detectRange: 2, leashRange: 4, territory: 4, moveEvery: 1, attackRange: 1,
     behaviour: 'A weak bite that leaves you bleeding if it gets through your block. Coiled, it bites whatever strikes it. Notices you only from close by.',
@@ -102,7 +104,7 @@ const defs = [
   },
   {
     id: 'crows', name: 'Crow flock',
-    health: 18, attack: 5, defense: 0,
+    health: 46, attack: 5, defense: 0,
     pattern: [attack({ name: 'mob', hits: 3 }), attack({ name: 'mob', hits: 3 }), { kind: 'guard', name: 'wheel', block: 6 }],
     detectRange: 4, leashRange: 7, moveEvery: 1, attackRange: 1,
     behaviour: 'A flock that strikes three times a turn: armor turns most of it, block soaks the rest.',
@@ -111,7 +113,7 @@ const defs = [
   },
   {
     id: 'bear', name: 'Bear',
-    health: 52, attack: 12, defense: 1, from: 35,
+    health: 68, attack: 12, defense: 1, from: 35,
     pattern: [{ kind: 'roar', rage: 3 }, attack(), attack()],
     detectRange: 3, leashRange: 6, territory: 6, moveEvery: 1, attackRange: 1,
     behaviour: 'Roars, and hits harder for the rest of the fight each time. End it quickly.',
@@ -120,16 +122,16 @@ const defs = [
   },
   {
     id: 'wisp', name: 'Wisp',
-    health: 40, attack: 17, defense: 0, from: 28,
-    pattern: [{ kind: 'wait', name: 'channel' }, { kind: 'wait', name: 'channel' }, attack({ name: 'blast' })],
+    health: 56, attack: 16, defense: 0, from: 28,
+    pattern: [{ kind: 'wait', name: 'channel', block: 8 }, { kind: 'wait', name: 'channel', block: 8 }, attack({ name: 'blast' })],
     detectRange: 4, leashRange: 6, moveEvery: 2, attackRange: 1,
-    behaviour: 'Draws in light for two turns, then looses all of it. Put it out before it does.',
+    behaviour: 'Draws in light for two turns behind a veil of block, then looses all of it. Break through and put it out, or be ready for the blast.',
     loot: [[2, { herbs: 2 }], [1, { healingPotion: 1 }]],
     habitat: { ruins: 0.9, rocky: 0.55, hills: 0.4, denseForest: 0.4 },
   },
   {
     id: 'husk', name: 'Warden husk',
-    health: 36, attack: 8, defense: 2,
+    health: 56, attack: 8, defense: 2,
     pattern: [{ kind: 'ward', block: 5 }, attack(), attack()],
     detectRange: 3, leashRange: 8, moveEvery: 2, attackRange: 1,
     behaviour: 'What is left of a warden, still in its mail. It raises a ward over everything beside it, then strikes.',
@@ -210,7 +212,7 @@ const posInt = (v) => Number.isInteger(v) && v >= 1;
 /** Problem with one pattern step (a string), or null. */
 export function stepProblem(step) {
   if (!step || typeof step !== 'object' || Array.isArray(step) || !STEP_KINDS.includes(step.kind)) return 'unknown step';
-  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind'], wait: ['open'], counter: ['less', 'bleed'], guard: ['block', 'staunch', 'rage'], ward: ['block'], roar: ['rage'] }[step.kind];
+  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind'], wait: ['open', 'block'], counter: ['less', 'bleed'], guard: ['block', 'staunch', 'rage'], ward: ['block'], roar: ['rage'] }[step.kind];
   for (const [k, v] of Object.entries(step)) {
     if (k === 'kind') continue;
     if (k === 'name') { if (typeof v !== 'string' || !v) return 'a step name must be text'; continue; }

@@ -32,8 +32,10 @@
  * **Statuses.**
  *  - **Bleed n**: its bearer takes n damage at the start of its turn
  *    (past block and defense), then it drops by 1. Enemies can make you bleed.
- *  - **Exposed n** (enemies): blows on it deal EXPOSED_BONUS more, for n
- *    of your turns, counting this one.
+ *  - **Exposed n** (enemies): each card (or Strike) that strikes it deals
+ *    EXPOSED_BONUS more, on its first hit only, for n of your turns,
+ *    counting this one. (Once a card, not once a hit: a card that strikes
+ *    five times is not five times as good on an Exposed enemy.)
  *  - **Staggered n** (enemies): its blows deal STAGGER_PENALTY less, for
  *    its next n turns.
  *  - **Burn n** (enemies): it takes n at the start of its turn, then the
@@ -43,7 +45,9 @@
  *    enemy shows that it is asleep, and a counter it held is dropped. The
  *    Hound can't be lulled.
  *  - **Might n** / **Focus n** (you): your strikes / your spells deal n
- *    more, for the rest of the fight.
+ *    more, for the rest of the fight. Might is your own strength, like your
+ *    weapon's attack: it counts on every hit, before armor (which counts on
+ *    every hit too).
  *  - **Ward n** (you): soaks damage like block, after it, and is not lost
  *    between turns.
  *
@@ -137,7 +141,7 @@ export const BATTLE_ENERGY = 3;
 export const MAX_HAND = 10;
 /** Energy to use an item. */
 export const USE_COST = 1;
-/** What a blow on an Exposed enemy adds. */
+/** What a card that strikes an Exposed enemy adds (to its first hit). */
 export const EXPOSED_BONUS = 2;
 /** What a Staggered enemy's blow loses. */
 export const STAGGER_PENALTY = 2;
@@ -457,18 +461,20 @@ function buildBattle(state) {
     const found = (spec.ifBleeding ?? 0) * e.bleed + (spec.ifExposed ?? 0) * e.exposed + (spec.ifBurning ?? 0) * e.burn;
     const open = openOf(e);
     const more = (e.exposed > 0 ? EXPOSED_BONUS + rules.exposePlus : 0) + open;
-    // A spell: its own power and your Focus, and armor doesn't turn it. A strike: your attack and your Might.
-    const each = (spec.spell
+    // A spell: its own power and your Focus, and armor doesn't turn it. A strike: your attack and your Might,
+    // on every hit. Exposed and off balance are a weakness, not a strength of yours: they add to a card's first hit only.
+    const each = spec.spell
       ? Math.max(1, spec.bonus + player.focus + found)
-      : damageOf(player.attack + player.might + spec.bonus + found, spec.pierce ? 0 : def.defense)) + more;
+      : damageOf(player.attack + player.might + spec.bonus + found, spec.pierce ? 0 : def.defense);
     let block = spec.pierce || spec.sunder ? 0 : e.block;
     let health = e.health;
     let damage = 0; let blocked = 0; let hits = 0;
     for (let i = 0; i < (spec.hits ?? 1) && health > 0; i++) {
-      const soaked = Math.min(block, each);
+      const blow = each + (i === 0 ? more : 0);
+      const soaked = Math.min(block, blow);
       block -= soaked;
       blocked += soaked;
-      const through = Math.min(health, each - soaked);
+      const through = Math.min(health, blow - soaked);
       health -= through;
       damage += through;
       hits++;
@@ -627,7 +633,10 @@ function buildBattle(state) {
     switch (it.kind) {
       // A blow from behind its ward: with the ward broken, it never comes.
       case 'attack': return it.behind && !stood ? [{ type: 'battleEnemyBroken', ...head }] : enemyAttack(e, it);
-      case 'wait': return [{ type: 'battleEnemyWait', ...head }];
+      case 'wait':
+        // `block`: it waits behind that much block, until it acts again (a wisp's veil as it draws in light).
+        if (it.block) e.block = cap(e.block + it.block);
+        return [{ type: 'battleEnemyWait', ...head, ...(it.block ? { block: it.block } : {}) }];
       // A counter was in force during your turn; at the enemies' turn the stance simply ends.
       case 'counter': return [{ type: 'battleEnemyWait', ...head }];
       case 'guard': {

@@ -32,7 +32,7 @@
  *  - `startWard: n`: you start each fight with Ward n;
  *  - `thorns: n`: an enemy that strikes you takes n damage;
  *  - `bleedPlus: n`: Bleed you apply is n higher;
- *  - `exposePlus: n`: blows on an Exposed enemy deal n more still.
+ *  - `exposePlus: n`: a card that strikes an Exposed enemy deals n more still.
  */
 
 /** The battle rules gear may change (base items and affixes). */

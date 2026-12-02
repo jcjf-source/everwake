@@ -24,7 +24,7 @@
  * Simulation only (no DOM).
  */
 import { ENEMY_TYPES } from '../data/enemies.js';
-import { AFFIXES, AFFIX_IDS, CHAMPION, ELITE, ELITE_FROM, rankedHealth } from '../data/elites.js';
+import { AFFIXES, AFFIX_IDS, CHAMPION, ELITE, ELITE_FROM, rankedHealth, together } from '../data/elites.js';
 import { BAND_EFFECTS, GUARDIAN } from '../data/expeditionTuning.js';
 import { GUARD } from '../data/guards.js';
 import { effectsOf } from '../data/upgrades.js';
@@ -84,7 +84,13 @@ export function eliteOf(world, enemy) {
   const count = ids.length;
   if (unit(3) < CHAMPION.chance[tier]) {
     const first = pick(4, count);
-    return [ids[first], ids[(first + 1 + pick(5, count - 1)) % count]];
+    let second = (first + 1 + pick(5, count - 1)) % count;
+    // A pair kept apart this near home (data/elites.js KEPT_APART): the next affix along instead.
+    while (!together(ids[first], ids[second], tier)) {
+      second = (second + 1) % count;
+      if (second === first) second = (second + 1) % count;
+    }
+    return [ids[first], ids[second]];
   }
   if (unit(1) >= ELITE.chance[tier]) return null;
   return [ids[pick(2, count)]];

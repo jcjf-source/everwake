@@ -24,6 +24,10 @@
  *  - `reward`: the plainest rarity the technique offered after beating one
  *    can be (data/battleCards.js RARITIES).
  * `ELITE_FROM`: neither lives nearer the sanctuary than this many hexes.
+ * `KEPT_APART`: pairs of affixes a champion never carries together
+ * nearer than tier `from` (0 inner, 1 mid, 2 deep): an enraged and
+ * vengeful bear in the Mid Wilds was out of reach of any deck found there
+ * (tools/sim/battles.mjs).
  *
  * An affix changes what the fight asks for:
  *  - **enraged** (`rage`, `most`): its attack grows by this much after each
@@ -47,9 +51,14 @@
 
 export const ELITE_FROM = 12;
 
+export const KEPT_APART = Object.freeze([Object.freeze({ affixes: Object.freeze(['enraged', 'vengeful']), from: 2 })]);
+
+/** May a champion in tier `tier` (0 inner, 1 mid, 2 deep) carry affixes `a` and `b` together? */
+export const together = (a, b, tier) => !KEPT_APART.some((k) => tier < k.from && k.affixes.includes(a) && k.affixes.includes(b) && a !== b);
+
 export const RANKS = Object.freeze({
-  elite: Object.freeze({ id: 'elite', name: 'Elite', affixes: 1, health: 1.5, chance: Object.freeze([0.15, 0.18, 0.24]), reward: 'rare', gear: Object.freeze({ tier: 'mid', atLeast: 1 }) }),
-  champion: Object.freeze({ id: 'champion', name: 'Champion', affixes: 2, health: 1.8, chance: Object.freeze([0, 0.03, 0.06]), reward: 'epic', gear: Object.freeze({ tier: 'deep', atLeast: 2 }) }),
+  elite: Object.freeze({ id: 'elite', name: 'Elite', affixes: 1, health: 1.4, chance: Object.freeze([0.15, 0.18, 0.24]), reward: 'rare', gear: Object.freeze({ tier: 'mid', atLeast: 1 }) }),
+  champion: Object.freeze({ id: 'champion', name: 'Champion', affixes: 2, health: 1.6, chance: Object.freeze([0, 0.03, 0.06]), reward: 'epic', gear: Object.freeze({ tier: 'deep', atLeast: 2 }) }),
 });
 
 /** An elite's numbers (RANKS.elite). */
@@ -63,7 +72,7 @@ const defs = [
   { id: 'vengeful', name: 'Vengeful', about: 'It answers every card that strikes it, at half strength, whatever it shows.', share: 0.5 },
   { id: 'wakeful', name: 'Wakeful', about: 'It can’t be put to sleep or Staggered.' },
   { id: 'hushed', name: 'Hushed', about: 'While it stands, your loud cards are twice as loud.', noise: 2 },
-  { id: 'rallying', name: 'Rallying', about: 'More of its kind, already hurt, join the fight as it begins.', pack: 2, lone: 30, health: 0.5 },
+  { id: 'rallying', name: 'Rallying', about: 'More of its kind, already hurt, join the fight as it begins.', pack: 2, lone: 56, health: 0.5 },
 ];
 
 /** Affixes keyed by id. */
