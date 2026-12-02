@@ -11,6 +11,10 @@
  *   npm run sim -- --spend free       charged cards played whenever they land
  *   npm run sim -- --no-mastery       the bots decline every mastery pick (systems/deck.js), to compare
  *
+ * Between expeditions the bots buy upgrades, study and research in the
+ * Workshop and craft (policy.mjs `prepare`). In a fight they keep charged
+ * cards for hard fights (policy.mjs `hardFight`) unless `--spend free`.
+ *
  * Node only (no browser). The output is repeatable: the worlds are seeded
  * (`sim-1` … `sim-N`), the game's own rolls are seeded, and the policy has
  * no randomness of its own; the run time goes to stderr only.
@@ -110,9 +114,12 @@ function playRun(seed, strategy, expeditions, spend, mastery = true) {
       const v = setOut(game);
       if (!v.ok) throw new Error(`could not set out: ${v.reason}`);
       const rec = playExpedition(game, turns, strategy, spend, mastery);
-      out.push({ seed, strategy, ...rec, bought: prep.bought, crafted: prep.crafted, upgrades: { ...game.progress.upgrades } });
+      out.push({
+        seed, strategy, ...rec, bought: prep.bought, crafted: prep.crafted, researched: prep.researched, studied: prep.studied,
+        upgrades: { ...game.progress.upgrades }, research: { ...(game.progress.research ?? {}) },
+      });
     } else {
-      out.push({ seed, strategy, ...playExpedition(game, turns, strategy, spend, mastery), bought: [], crafted: [], upgrades: {} });
+      out.push({ seed, strategy, ...playExpedition(game, turns, strategy, spend, mastery), bought: [], crafted: [], researched: [], studied: [], upgrades: {}, research: {} });
     }
     if (out.at(-1).outcome === 'stuck') break;
   }
@@ -148,7 +155,7 @@ function report(records, opts) {
     const all = records.filter((r) => r.strategy === s);
     const done = all.filter((r) => r.outcome !== 'stuck');
     lines.push('', `== ${s} (${done.length} expeditions${all.length !== done.length ? `, ${all.length - done.length} stuck` : ''})`);
-    const rows = [['expedition', 'n', 'peak Wake', 'turned at', 'breaking', 'sites', 'mapped', 'turns', 'far', 'mid+', 'deep', 'defeats', 'charges set out', 'at Restless', 'left', 'used', 'insight', 'mastered', 'guards']];
+    const rows = [['expedition', 'n', 'peak Wake', 'turned at', 'breaking', 'sites', 'mapped', 'turns', 'far', 'mid+', 'deep', 'defeats', 'charges set out', 'at Restless', 'left', 'used', 'insight', 'mastered', 'guards', 'research']];
     const groups = [...new Set(done.map((r) => r.number))].sort((a, b) => a - b).map((n) => [String(n), done.filter((r) => r.number === n)]);
     groups.push(['all', done]);
     for (const [name, g] of groups) {
@@ -165,6 +172,8 @@ function report(records, opts) {
         // The techniques the deck set out with (the mean), and the guards beaten on the expedition (the mean).
         (g.reduce((n, r) => n + r.mastered, 0) / (g.length || 1)).toFixed(1),
         (g.reduce((n, r) => n + count(r.battles, (b) => b.guard && b.outcome === 'won'), 0) / (g.length || 1)).toFixed(1),
+        // Workshop levels done before this expedition set out (the mean; every project's levels counted).
+        (g.reduce((n, r) => n + Object.values(r.research ?? {}).reduce((a, v) => a + v, 0), 0) / (g.length || 1)).toFixed(1),
       ]);
     }
     lines.push(table(rows));
@@ -175,14 +184,27 @@ function report(records, opts) {
     lines.push(`Wakestorm: ${tally(done.map((r) => r.wakestorm ?? 'none'))}`);
     const battles = done.flatMap((r) => r.battles);
     const bare = battles.filter((b) => b.pouch === 0);
-    lines.push(`battles: ${battles.length} (${tally(battles.map((b) => b.outcome))}); `
-      + `with an empty pouch ${bare.length} (${tally(bare.map((b) => b.outcome))}); charges used per battle ${median(battles.map((b) => b.used))}`);
+    lines.push(`battles: ${battles.length} (${tally(battles.map((b) => b.outcome))}); with an empty pouch ${bare.length} (${tally(bare.map((b) => b.outcome))})`);
+    // Charges: how often a fight with something in the pouch spends one, and what becomes of an expedition's charges.
+    const packed = battles.filter((b) => b.pouch > 0);
+    const spent = packed.filter((b) => b.used > 0);
+    const mean = (xs) => (xs.length ? (xs.reduce((a, v) => a + v, 0) / xs.length).toFixed(1) : '–');
+    lines.push(`charges: spent in ${pct(spent.length, packed.length)} of the ${packed.length} fights with a pouch (${mean(spent.map((b) => b.used))} in those); `
+      + `an expedition sets out with ${mean(done.map((r) => r.chargesStart))}, spends ${mean(done.map((r) => r.battles.reduce((m, b) => m + b.used, 0)))}, `
+      + `brings home ${mean(done.filter((r) => r.outcome === 'returned').map((r) => r.chargesLeft))} (returns) and loses its pouch in ${pct(count(done, (r) => r.outcome === 'defeated' && r.chargesStart > 0), count(done, (r) => r.chargesStart > 0))} of those that set out with one`);
     const held = battles.filter((b) => b.guard);
     lines.push(`fights for a held site: ${held.length} (${tally(held.map((b) => b.outcome))}); health at their start ${median(held.map((b) => b.health))} (median)`);
     const lost = battles.filter((b) => b.outcome === 'defeated');
     if (lost.length) lines.push(`battles lost: started at health ${median(lost.map((b) => b.health))} (median), Wake ${median(lost.map((b) => b.wake))}; foes ${tally(lost.map((b) => b.enemies.join('+')))}`);
     lines.push(`upgrades after the run: ${tally(all.filter((r, i, a) => i === a.length - 1 || a[i + 1].seed !== r.seed).flatMap((r) => Object.entries(r.upgrades).map(([k, v]) => `${k}${v}`)))}`);
     lines.push(`crafted: ${tally(done.flatMap((r) => r.crafted))}; cards found ${done.reduce((n, r) => n + (r.cardsFound ?? 0), 0)}`);
+    // The Workshop: what was researched and studied, and by which expedition each project was first done.
+    const lasts = all.filter((r, i, a) => i === a.length - 1 || a[i + 1].seed !== r.seed);
+    lines.push(`researched by the end (of ${lasts.length} runs): ${tally(lasts.flatMap((r) => Object.entries(r.research ?? {}).map(([k, v]) => `${k}${v}`)))}`);
+    const first = {};
+    for (const r of all) for (const p of r.researched ?? []) { const id = p.split(':')[0]; if (p.endsWith(':1')) (first[id] ??= []).push(r.number); }
+    lines.push(`first researched before expedition (median): ${Object.entries(first).map(([id, ns]) => `${id} ${median(ns)} (${ns.length} runs)`).join(', ') || 'none'}`);
+    lines.push(`studied: ${tally(all.flatMap((r) => r.studied ?? []))}`);
   }
   return lines.join('\n');
 }

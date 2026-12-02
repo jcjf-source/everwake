@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { restoreBattle } from '../src/systems/battle.js';
 import { BOTS, start, fight } from '../tools/sim/battleBots.mjs';
-import { createExplorer, STRATEGIES } from '../tools/sim/policy.mjs';
+import { createExplorer, STRATEGIES, prepare } from '../tools/sim/policy.mjs';
 import { createWorld } from '../src/world/world.js';
 import { createGame } from '../src/core/game.js';
 import { addItem } from '../src/systems/inventory.js';
@@ -70,4 +70,16 @@ test('the expedition bot eats rations and food on the road, never herbs, and kee
   assert.notDeepEqual(explorer.next(game), { type: 'use', item: 'healingPotion' }, 'not at 55%');
   p.health = Math.floor(0.3 * p.maxHealth);
   assert.deepEqual(explorer.next(game), { type: 'use', item: 'healingPotion' });
+});
+
+test('between expeditions the sim researches what it can, before crafting spends the same materials', () => {
+  const game = createGame(createWorld('everwake', 40));
+  game.expedition.status = 'returned';
+  game.progress.lore = ['l1']; // the rope needs a fragment read
+  addItem(game.player.inventory, 'wood', 12); // the rope's 6, and the Ward charm's 6 with 4 stone
+  addItem(game.player.inventory, 'stone', 4);
+  const prep = prepare(game);
+  assert.ok(prep.researched.includes('rope:1'), prep.researched.join(','));
+  assert.ok(prep.researched.includes('wardCharm:1'), prep.researched.join(','));
+  assert.equal(game.progress.research.rope, 1);
 });
