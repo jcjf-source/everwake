@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Wake can be settled
+- **Slaying the beasts the Wake brought** (transient enemies: its spawns after a site, those a scene brings; never the Hound) settles it by `WAKE.slainSettle` (4) each, the fight's own Wake counted first: a fight that slays one lowers the Wake on the whole (`systems/battleFlow.js endBattle`, source `slain`).
+- **Leaving a site be:** at a site's first choice, the event's own way of walking away (or, where it has none, a new last option, "Leave it be") forgoes the site and settles the Wake by `WAKE.leaveSettle` (6), more than opening it cost. It ends the site: no way on into deeper rooms. The option says "The land settles" (`systems/sites.js eventFor`, `LEAVE_OPTION`, effect `settle`, source `leave`). Not on a travel event, a lead, a pass or a later room.
+- **The floor:** neither takes the Wake below `WAKE.settleFloor` (two thirds) of the expedition's peak (`systems/wake.js settleWake`, `wakeFloor`). Events, the Wakestorm and the Hound lower it as before, with no floor.
+- Sim (8 seeds × 3 expeditions): expeditions run longer and further (greedy 231 → 316 turns; rusher reaching the Deep 17% → 42%), with fewer defeats for the rusher (79% → 58%).
+- Tests: `tests/wake.test.js`.
+
 ### Smoother on phones (Firefox especially)
 - **Steady animation pacing:** the map's water, wind and weather (30 a second), the scene banner (20) and the battle scene's water were paced with `now - last >= 1000 / fps`. Display frames don't land exactly on that interval (Firefox rounds frame times to the millisecond: 33 ms against 33.3), so frames were dropped unevenly, 30 a second becoming a jerky 20–30. `core/frameGate.js` lets a frame come a little early and times the next from when this one was due, so the beat is even on 60 and 120 Hz screens.
 - **Fewer pixels where they don't show:** the weather canvas (rain, mist, cloud, redrawn 30 times a second over the whole screen) is drawn at up to 1.5 device pixels per CSS pixel (was 3), and on touch screens the WebGL terrain at up to 1.5 (was 2).

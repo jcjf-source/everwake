@@ -82,7 +82,7 @@ import { rollLoot, rollLootCard } from '../world/enemyPlacement.js';
 import { createBattle, battlePlayerFrom, battlePackFor, MAX_RULE } from './battle.js';
 import { createEnemyReaction } from './enemies.js';
 import { chargeOf, enemyAttackOf } from './bands.js';
-import { raiseWake } from './wake.js';
+import { raiseWake, settleWake } from './wake.js';
 import { GUARDIAN, WAKE } from '../data/expeditionTuning.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { createConditionReaction, defeat, playerStats } from './combat.js';
@@ -292,12 +292,15 @@ export function endBattle(game, turnEvents = []) {
   let hound = false;
   // A site's guard that fell (data/guards.js): a technique can be mastered (systems/sites.js offerSpoils).
   let master = false;
+  // The beasts the Wake brought (transient, never the Hound) slain: each settles the Wake (below).
+  let slain = 0;
   for (const e of b.enemies()) {
     const foe = game.enemies.list.find((x) => x.id === e.id);
     if (!foe || foe.health <= 0) continue;
     if (e.health <= 0) {
       if (isHound(game, foe)) hound = true;
       if (foe.site) master = true;
+      if (foe.transient && !ENEMY_TYPES[foe.type].hunter) slain += 1;
       const l = rollLoot(seedOf(game), foe);
       const card = rollLootCard(seedOf(game), foe);
       game.enemies.kill(foe);
@@ -340,7 +343,11 @@ export function endBattle(game, turnEvents = []) {
   // A Crow Feather (`battleWake`) makes every fight wake it more: its catch.
   // Loud cards (spells, mostly) add the fight's noise.
   const more = relicRule(game, 'battleWake') + noise;
-  if (outcome === 'won') events.push(...raiseWake(game, WAKE.battleWon + more, 'battle'));
+  // Each beast the Wake brought (transient, never the Hound) slain settles it: the fight counted first, so
+  // a fight that slays them lowers the Wake on the whole (never below its floor, systems/wake.js settleWake).
+  const net = WAKE.battleWon + more - WAKE.slainSettle * slain;
+  if (outcome === 'won' && net < 0) events.push(...settleWake(game, -net, 'slain'));
+  else if (outcome === 'won') events.push(...raiseWake(game, net, 'battle'));
   else if (outcome === 'fled') events.push(...raiseWake(game, WAKE.battleFled + more, 'battle'));
   if (more > noise && outcome !== 'defeated') events.push(...noteRule(game, 'battleWake'));
   // W10: the Hound slain: a relic, and the Wake set back.

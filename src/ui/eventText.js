@@ -75,7 +75,7 @@ export function optionButtons(options) {
  *  - 'locked': it can't be taken yet;
  *  - 'tool': it asks for something you have (a tool, items, health, knowledge);
  *  - 'fight': every way it can go starts a fight;
- *  - 'leave': it does nothing, however it goes;
+ *  - 'leave': it does nothing, however it goes (or only settles the Wake: leaving a site be);
  *  - 'risk': it names a risk;
  *  - 'act': anything else.
  * @param {object} option the event's option (data/events.js)
@@ -86,7 +86,7 @@ export function optionNature(option, available = true) {
   if (option.requires) return 'tool';
   const outcomes = option.outcomes ?? [];
   if (outcomes.length && outcomes.every((o) => (o.effects ?? []).some((e) => 'battle' in e))) return 'fight';
-  if (outcomes.length && outcomes.every((o) => (o.effects ?? []).length === 0)) return 'leave';
+  if (outcomes.length && outcomes.every((o) => (o.effects ?? []).every((e) => 'settle' in e))) return 'leave';
   return option.risk ? 'risk' : 'act';
 }
 

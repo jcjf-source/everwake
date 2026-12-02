@@ -12,8 +12,10 @@ import { createTurnSystem, setOut } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { WAKE, WAKE_BANDS } from '../src/data/expeditionTuning.js';
 import {
-  bandAt, bandIndexAt, hurtRate, raiseWake, wakeOf, BREAKING, WAKE_UNITS,
+  bandAt, bandIndexAt, hurtRate, raiseWake, settleWake, wakeFloor, wakeOf, BREAKING, WAKE_UNITS,
 } from '../src/systems/wake.js';
+import { sceneEvent, canLeaveBe, LEAVE_OPTION, LEAVE_HINT } from '../src/systems/sites.js';
+import { EVENTS } from '../src/data/events.js';
 import { lastReport } from '../src/systems/expedition.js';
 import { describeEvents } from '../src/ui/clockText.js';
 import * as WT from '../src/ui/wakeText.js';
@@ -78,26 +80,74 @@ test('travel: ward steps are free, new ground costs twice walked ground, the res
   assert.equal(WAKE_UNITS, 40);
 });
 
-test('opening a site raises the Wake by 3; leaving it then costs nothing more', () => {
-  const { game, world, turns } = setup();
-  world.setPoi(hex(4, 1), 'ruins', 2, 'Broken chapel');
-  game.changes.recordSiteEvent(hex(4, 1), 'ruinsCellarStair', 1);
+test('opening a site raises the Wake by 3; leaving it be then settles it, never below two thirds of the peak', () => {
+  const open = (wake) => {
+    const { game, world, turns } = setup();
+    world.setPoi(hex(4, 1), 'ruins', 2, 'Broken chapel');
+    game.changes.recordSiteEvent(hex(4, 1), 'ruinsCellarStair', 1);
+    game.player.position = hex(3, 1);
+    setWake(game, wake);
+    const r = turns.perform(game, { type: 'interact', at: hex(4, 1) });
+    assert.ok(r.ok, r.reason);
+    assert.equal(game.expedition.wake - wake, WAKE.site);
+    assert.ok(r.events.some((e) => e.type === 'wake' && e.source === 'site' && e.amount === WAKE.site));
+    return { game, turns };
+  };
+  {
+    const { game, turns } = open(30);
+    // The event's own way of walking away (its third option) is leaving it be, and says the land settles.
+    const option = sceneEvent(game).options[2];
+    assert.equal(option.risk, LEAVE_HINT);
+    assert.equal(sceneEvent(game).options.length, EVENTS.byId.ruinsCellarStair.options.length, 'no second way out');
+    const leave = turns.perform(game, { type: 'eventChoose', option: 2 });
+    assert.ok(leave.ok, leave.reason);
+    assert.equal(game.expedition.wake, 30 + WAKE.site - WAKE.leaveSettle);
+    assert.ok(leave.events.some((e) => e.type === 'wake' && e.source === 'leave' && e.amount === -WAKE.leaveSettle));
+    assert.match(describeEvents(leave.events), /The land settles \(leaving it be\)/);
+    assert.equal(game.scene, null);
+  }
+  {
+    // Fresh out: 0 → 3, the floor is 2 (two thirds of the peak, rounded up).
+    const { game, turns } = open(0);
+    assert.equal(wakeFloor(game), 2);
+    turns.perform(game, { type: 'eventChoose', option: 2 });
+    assert.equal(game.expedition.wake, 2);
+  }
+});
+
+test('leaving it be: only a site’s first choice, and an event with no way of walking away gets one', () => {
+  const { game, world } = setup();
+  world.setPoi(hex(4, 1), 'ruins', 2, 'Walled garden');
   game.player.position = hex(3, 1);
-  const before = game.expedition.wake;
-  const r = turns.perform(game, { type: 'interact', at: hex(4, 1) });
-  assert.ok(r.ok, r.reason);
-  assert.equal(game.expedition.wake - before, WAKE.site);
-  assert.ok(r.events.some((e) => e.type === 'wake' && e.source === 'site' && e.amount === WAKE.site));
-  const leave = game.scene && turns.perform(game, { type: 'eventChoose', option: 2 });
-  assert.ok(leave.ok, leave.reason);
-  assert.equal(game.expedition.wake - before, WAKE.site);
+  game.scene = { at: hex(4, 1), id: 'ruinsWalledGarden', step: 0, stage: 'choose', after: null, pick: null };
+  const own = EVENTS.byId.ruinsWalledGarden.options.length;
+  assert.equal(sceneEvent(game).options.length, own + 1);
+  assert.equal(sceneEvent(game).options[own], LEAVE_OPTION);
+  game.scene.step = 1;
+  assert.equal(sceneEvent(game).options.length, own, 'not after a first choice');
+  game.scene = { at: hex(3, 1), travel: true, key: 1, id: 'ruinsWalledGarden', step: 0, stage: 'choose', after: null, pick: null };
+  assert.equal(canLeaveBe(game, game.scene), false, 'not on the way');
+});
+
+test('settleWake: down by the amount, never below the floor, never up', () => {
+  const { game } = setup();
+  setWake(game, 90);
+  raiseWake(game, -30, 'event'); // 60, peak 90: floor 60
+  assert.equal(wakeFloor(game), 60);
+  assert.deepEqual(settleWake(game, 5, 'slain'), []);
+  assert.equal(game.expedition.wake, 60);
+  raiseWake(game, -10, 'event'); // below the floor already: it stays
+  assert.deepEqual(settleWake(game, 5, 'slain'), []);
+  assert.equal(game.expedition.wake, 50);
+  raiseWake(game, 20, 'event'); // 70
+  assert.deepEqual(settleWake(game, 100, 'leave'), [{ type: 'wake', amount: -10, wake: 60, source: 'leave' }]);
 });
 
 test('a battle won raises the Wake by 2, a battle fled by 4', () => {
   for (const [outcome, gain] of [['won', WAKE.battleWon], ['fled', WAKE.battleFled]]) {
     const { game, turns } = setup();
     game.player.position = hex(6, 1);
-    wolfBeside(game, hex(7, 1));
+    game.enemies.add('wolf', hex(7, 1), game.enemies.nextId, { mode: 'hunting' }); // the world's own, not the Wake's
     turns.perform(game, { type: 'wait' });
     assert.ok(game.battle, 'a battle starts');
     const before = game.expedition.wake;
@@ -106,6 +156,27 @@ test('a battle won raises the Wake by 2, a battle fled by 4', () => {
     assert.equal(game.expedition.wake - before, gain, outcome);
     assert.ok(r.events.some((e) => e.type === 'wake' && e.source === 'battle'));
   }
+});
+
+test('slaying the beasts the Wake brought settles it: the fight counted first, never below the floor', () => {
+  const { game, turns } = setup();
+  game.player.position = hex(6, 1);
+  setWake(game, 60);
+  wolfBeside(game, hex(7, 1));
+  turns.perform(game, { type: 'wait' });
+  assert.ok(game.battle);
+  const r = winBattle(turns, game);
+  assert.equal(game.expedition.wake, 60 + WAKE.battleWon - WAKE.slainSettle);
+  assert.ok(r.events.some((e) => e.type === 'wake' && e.source === 'slain'));
+  assert.ok(!r.events.some((e) => e.type === 'wake' && e.source === 'battle'));
+  // At the floor (two thirds of the peak) the fight costs nothing, and settles nothing.
+  setWake(game, 90);
+  raiseWake(game, -30, 'event');
+  game.scene = null;
+  wolfBeside(game, hex(7, 1));
+  turns.perform(game, { type: 'wait' });
+  winBattle(turns, game);
+  assert.equal(game.expedition.wake, 60);
 });
 
 test('past Breaking the land hurts: travel costs health, and at 0 the Wake brings you down', () => {

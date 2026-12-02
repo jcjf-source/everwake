@@ -21,6 +21,15 @@ export const WAKE = Object.freeze({
   battleFled: 4,
   /** A Gather (none with Scavenger, data/upgrades.js). */
   gather: 1,
+  /**
+   * What the player can do about it (systems/wake.js settleWake): each beast the Wake brought (a transient
+   * enemy, never the Hound) slain in a fight won takes this much off, the fight's own Wake counted first…
+   */
+  slainSettle: 4,
+  /** …and leaving a site be (its first choice, forgoing what it holds) this much, its opening counted first. */
+  leaveSettle: 6,
+  /** Neither takes it below this share of the expedition's peak: the land settles, but it remembers. */
+  settleFloor: 2 / 3,
   /** Past Breaking, travel costs 1 health per this much move-cost… */
   hurtCost: 4,
   /** …and 1 more per this much Wake above Breaking (systems/wake.js hurtRate). */

@@ -121,7 +121,7 @@ import { teachTechnique, deckChoiceProblem, drawDeckPick } from './deck.js';
 import { doorChoices, knowsGlyph, learnGlyph, copyInscription, shutDoor } from './script.js';
 import { glyphDef } from '../data/glyphs.js';
 import { POI_TYPES } from '../data/pois.js';
-import { DELVE } from '../data/expeditionTuning.js';
+import { DELVE, WAKE } from '../data/expeditionTuning.js';
 import { carriesRelic, gainRelic } from './relics.js';
 import { PICK_POOL_IDS, PICK_SIZE } from '../data/rewards.js';
 import { relicDef, RELIC_IDS } from '../data/relics.js';
@@ -132,13 +132,13 @@ import { pickBlueprint, learnBlueprint } from './blueprints.js';
 import { discoverIn } from './pois.js';
 import { freeNeighbour, addTransient } from './spawns.js';
 import { bandItems } from './bands.js';
-import { raiseWake } from './wake.js';
+import { raiseWake, settleWake } from './wake.js';
 import { startBattle } from './battleFlow.js';
 import { defeat } from './combat.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 
 /** The effects this task applies in the game. */
-export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'card', 'blueprint', 'teach', 'glyph', 'inscription', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lead', 'lore', 'pass']);
+export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'settle', 'card', 'blueprint', 'teach', 'glyph', 'inscription', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lead', 'lore', 'pass']);
 
 const SALT = 0x5c3e7e01;
 const TRAVEL_SALT = 0x7a3e11c5;
@@ -231,23 +231,63 @@ export const roomsOf = (game, poi) => POI_TYPES[poi.type]?.rooms?.[tierOf(game.w
 /** The word a glyph means, as a door's option says it: "Sleep". */
 const spoken = (id) => { const w = glyphDef(id).word; return w[0].toUpperCase() + w.slice(1); };
 
+/** What leaving a site be does, and how its option says so. */
+const SETTLE = Object.freeze({ settle: WAKE.leaveSettle });
+export const LEAVE_HINT = 'The land settles';
+
+/**
+ * Leaving a site be, at a site's first choice (not a travel event's, a
+ * lead's, a pass's, a later room's or a follow-up's): it forgoes all the
+ * site holds (opening it spent it) and the Wake settles by WAKE.leaveSettle
+ * (systems/wake.js settleWake: never below its floor). The event's own way
+ * of walking away (its first option that asks nothing and does nothing)
+ * becomes it; an event with none gets LEAVE_OPTION as its last. Its effects
+ * are plain, so no pick or battle ever waits on it (`after` only names the
+ * event's options, which keep their places).
+ */
+export const LEAVE_OPTION = Object.freeze({
+  label: 'Leave it be',
+  risk: LEAVE_HINT,
+  outcomes: Object.freeze([Object.freeze({
+    weight: 1,
+    text: 'You take nothing and leave it as you found it. Walking away, you feel the land settle behind you.',
+    effects: Object.freeze([SETTLE]),
+  })]),
+});
+
+/** May the player leave scene `s`'s site be (`LEAVE_OPTION`)? */
+export function canLeaveBe(game, s) {
+  if (!s || s.step !== 0 || s.travel || s.lead || s.spoils || (s.delve && s.delve.depth > 1)) return false;
+  const poi = game.world.poiAt(s.at);
+  return !!poi && POI_TYPES[poi.type].effect !== 'pass' && game.expedition?.status === 'active';
+}
+
 /**
  * The event of scene `s` as the player meets it. Most are their data; a
  * warden door (`puzzle: 'door'`) has its ring's mark written into its text
  * (with the word, once that glyph is known) and its four watchwords into
- * its speaking options.
+ * its speaking options. A site's first choice also offers leaving it be.
  */
 export function eventFor(game, s) {
-  const event = EVENTS.byId[s.id];
-  if (event?.puzzle !== 'door') return event;
-  const door = doorChoices(game, s.at);
-  const ring = glyphDef(door.ring);
-  const mark = knowsGlyph(game, door.ring) ? `${ring.mark} (“${ring.word}”)` : ring.mark;
-  return {
-    ...event,
-    text: event.text.replace('{ring}', mark),
-    options: event.options.map((o) => (o.speak === undefined ? o : { ...o, label: `Say: ${door.choices[o.speak].map(spoken).join(', ')}` })),
-  };
+  let event = EVENTS.byId[s.id];
+  if (event?.puzzle === 'door') {
+    const door = doorChoices(game, s.at);
+    const ring = glyphDef(door.ring);
+    const mark = knowsGlyph(game, door.ring) ? `${ring.mark} (“${ring.word}”)` : ring.mark;
+    event = {
+      ...event,
+      text: event.text.replace('{ring}', mark),
+      options: event.options.map((o) => (o.speak === undefined ? o : { ...o, label: `Say: ${door.choices[o.speak].map(spoken).join(', ')}` })),
+    };
+  }
+  if (event && canLeaveBe(game, s)) {
+    const away = event.options.findIndex((o) => !o.requires && !o.speak && o.outcomes.every((x) => x.effects.length === 0));
+    const options = [...event.options];
+    if (away < 0) options.push(LEAVE_OPTION);
+    else options[away] = { ...options[away], risk: LEAVE_HINT, outcomes: options[away].outcomes.map((x) => ({ ...x, effects: [SETTLE] })) };
+    event = { ...event, options };
+  }
+  return event;
 }
 
 /**
@@ -593,6 +633,13 @@ function applyEffects(game, effects, from, ref, head) {
         head.applied.push({ kind, amount: game.expedition.wake - before });
         break;
       }
+      // Leaving a site be (LEAVE_OPTION): told as a change of Wake.
+      case 'settle': {
+        const before = game.expedition.wake;
+        events.push(...settleWake(game, v, 'leave'));
+        head.applied.push({ kind: 'wake', amount: game.expedition.wake - before });
+        break;
+      }
       case 'heal': {
         const amount = Math.max(0, Math.min(v, p.maxHealth - p.health));
         p.health += amount;
@@ -716,7 +763,8 @@ function applyEffects(game, effects, from, ref, head) {
     s.stage = 'choose';
     s.after = null;
     s.pick = null;
-  } else endRoom(game, events);
+  } else if (effects.some((e) => 'settle' in e)) game.scene = null; // left be: no way on, the site is done with
+  else endRoom(game, events);
   return events;
 }
 

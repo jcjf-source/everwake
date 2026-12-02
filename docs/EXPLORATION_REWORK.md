@@ -71,7 +71,7 @@ One number replaces stamina, fatigue, day parts, hunger, nights and threat. **Th
 | Gather | +1 |
 | Events | as written: "The bell rings out across the valley. (+10 Wake)" |
 
-Walked ground stays cheaper, so known paths home stay cheap, as they are today. A few things lower the Wake (killing the Hound, a rare event, a relic), but nothing lowers it by much, and the player can never wait it out.
+Walked ground stays cheaper, so known paths home stay cheap, as they are today. A few things lower the Wake (killing the Hound, a rare event, a relic), but nothing lowers it by much, and the player can never wait it out. Two are the player's to choose (2026-12): slaying the beasts the Wake brought (WAKE.slainSettle each, the fight's own Wake counted first) and leaving a site be (WAKE.leaveSettle, forgoing it); neither takes it below WAKE.settleFloor (two thirds) of the expedition's peak, so the clock still runs one way over an expedition.
 
 ### 5.2 Bands
 | Band | Wake | Effect (built on the G09 threat table) |
