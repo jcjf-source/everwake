@@ -96,15 +96,24 @@ const causeName = (cause) => {
   return `the ${lower(ENEMY_TYPES[cause].name)}`;
 };
 
+/** What became of a report's insight, as sentences to follow its opening line ('' when there is nothing to say). */
+function insightFate(i) {
+  const out = [];
+  if (i?.left > 0) out.push(`Half your insight lies with your remains (${i.left}); reach them and it comes home.`);
+  if (i?.lost > 0) out.push(`Half your insight (${i.lost}) is lost with your pack.`);
+  if (i?.recovered > 0) out.push(`Your old remains gave back ${i.recovered} insight.`);
+  return out.map((t) => ` ${t}`).join('');
+}
+
 /** The report's opening line: how it ended, and what that cost. */
 export function reportSummary(r) {
   const turns = span(r);
   if (r.outcome === 'defeated') {
     const c = causeName(r.cause);
     const by = c ? `${c[0].toUpperCase()}${c.slice(1)} brought you down` : 'You were brought down';
-    return `${by} after ${turns}. You wake at the sanctuary, wounds tended, but everything you carried and wore is left where you fell. Your map, journal, leads and insight remain.`;
+    return `${by} after ${turns}. You wake at the sanctuary, wounds tended, but everything you carried and wore is left where you fell.${insightFate(r.insight)} Your map, journal and leads remain.`;
   }
-  return `You came back to the sanctuary after ${turns}. You keep your pack for the next expedition, along with your map, journal and insight.`;
+  return `You came back to the sanctuary after ${turns}. You keep your pack for the next expedition, along with your map, journal and insight.${insightFate(r.insight)}`;
 }
 
 /** "2 won, 1 fled" (battles, G08), or "none". */
@@ -170,6 +179,18 @@ export function reportRows(r) {
 /** The line over the report's picture: where you are, and how you came to be there. */
 export const reportKicker = (r) => (r.outcome === 'defeated' ? 'You wake at the sanctuary' : 'Back at the sanctuary');
 
+/** The insight report `r` banked: all it earned on a return, half on a defeat, plus any taken back from remains. */
+const banked = (r) => r.insight?.banked ?? 0;
+
+/** The insight tile's small print: what a defeat left or lost, and what came back from remains. */
+function insightNote(i) {
+  return [
+    i?.left > 0 ? `${i.left} with your remains` : '',
+    i?.lost > 0 ? `${i.lost} lost` : '',
+    i?.recovered > 0 ? `${i.recovered} from your remains` : '',
+  ].filter(Boolean).join(' · ');
+}
+
 /**
  * The report's headline numbers, as tiles (ui/sanctuaryPanel.js draws each
  * with its icon): `[{ key, icon, value, label, note, count?, band? }]`.
@@ -191,7 +212,7 @@ export function reportTiles(r) {
     n('mapped', 'map', r.mapped, r.mapped === 1 ? 'hex mapped' : 'hexes mapped'),
     n('battles', 'swords', won, won === 1 ? 'fight won' : 'fights won', fled ? `${fled} fled` : ''),
     { key: 'deepest', icon: 'depth', value: TIERS[r.deepest ?? 0].name, label: 'the deepest you went', note: '' },
-    n('insight', 'insight', r.insight?.total ?? 0, 'insight earned'),
+    n('insight', 'insight', banked(r), 'insight banked', insightNote(r.insight)),
   ];
 }
 
@@ -201,7 +222,7 @@ const BEST_OF = Object.freeze({
   places: (r) => r.explored ?? 0,
   mapped: (r) => r.mapped ?? 0,
   battles: (r) => r.battlesWon ?? 0,
-  insight: (r) => r.insight?.total ?? 0,
+  insight: (r) => banked(r),
 });
 
 /**
@@ -268,11 +289,19 @@ export function reportDetails(r) {
 
 /**
  * "+37 insight · places 10, explored 9, lore 8, studied 6, depth 5": W13,
- * lore, studied and depth only when they earned something.
+ * lore, studied and depth only when they earned something. The figure is
+ * what was banked; after a defeat, "+18 insight (half of 37 earned, 19
+ * with your remains) · places …", and insight taken back from remains is
+ * named too.
  */
 export function describeInsight(i) {
   const extra = [['lore', i.lore], ['studied', i.studied], ['depth', i.depth]].filter(([, n]) => n > 0).map(([k, n]) => `, ${k} ${n}`).join('');
-  return `+${i.total} insight · places ${i.places}, explored ${i.explored}${extra}`;
+  const fell = i.left > 0 || i.lost > 0;
+  const notes = [
+    fell ? `half of ${i.total} earned, ${i.left > 0 ? `${i.left} with your remains` : `${i.lost} lost`}` : '',
+    i.recovered > 0 ? `${i.recovered} taken back from your remains` : '',
+  ].filter(Boolean).join('; ');
+  return `+${i.banked ?? i.total} insight${notes ? ` (${notes})` : ''} · places ${i.places}, explored ${i.explored}${extra}`;
 }
 
 /** "Insight 52" (the sanctuary's balance line). */
@@ -389,7 +418,7 @@ export function ledgerView(game, r) {
   const share = l.next ? Math.max(0, Math.min(1, (l.total - l.from) / span)) : 1;
   const passed = (r?.ledger?.steps ?? []).map((e) => ({ name: e.name, text: describeUnlock(e.unlock) }));
   const nextText = l.next ? `Next: ${l.next.name}, ${l.next.at - l.total} more insight` : 'Every page of the ledger is filled';
-  return { total: l.total, gained: r?.insight?.total ?? 0, share, next: l.next, nextText, passed };
+  return { total: l.total, gained: r?.insight?.banked ?? 0, share, next: l.next, nextText, passed };
 }
 
 /** Why a background can't be chosen yet: the Company's Ledger step that opens it. */

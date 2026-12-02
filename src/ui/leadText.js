@@ -29,7 +29,8 @@ export function describeLeadEvent(e) {
     case 'leadSearched': return `You search ${leadName(e.lead).toLowerCase()}`;
     case 'remainsRecovered': {
       const what = [bundle(e.items), ...e.relics.map((id) => relicDef(id)?.name ?? id)].filter(Boolean).join(', ');
-      return `You take back what you lost${what ? `: ${what}` : ''}`;
+      const insight = e.insight > 0 ? `. ${e.insight} insight comes back to you, banked when this expedition ends` : '';
+      return `You take back what you lost${what ? `: ${what}` : ''}${insight}`;
     }
     default: return null;
   }
@@ -53,7 +54,7 @@ export function leadJournalText(e) {
   switch (e.type) {
     case 'loreFound': return `Lore ${e.number}, ${e.title}: ${loreDef(e.lore)?.text ?? ''}`;
     case 'leadFound': return `A lead, from ${e.name}: ${leadDef(e.lead)?.clue ?? ''}`;
-    case 'remainsRecovered': return 'Took back the pack and relics left where you fell';
+    case 'remainsRecovered': return `Took back the pack and relics left where you fell${e.insight > 0 ? `, and ${e.insight} insight` : ''}`;
     default: return null;
   }
 }
@@ -65,7 +66,7 @@ export function searchButton(o) {
 
 /** The context button for recovering the remains. */
 export function recoverButton() {
-  return { text: 'Take back', where: 'your remains', label: 'Take back the pack and relics you lost here' };
+  return { text: 'Take back', where: 'your remains', label: 'Take back the pack, relics and insight you lost here' };
 }
 
 /** Why a search or a recovery was refused. */
@@ -88,7 +89,12 @@ export function openLeadLines(leads, remains, sanctuary) {
     title: leadDef(l.id).name,
     text: `${leadDef(l.id).clue} The search circle is ${bearing(sanctuary, l.centre)}${l.revealed ? '; you have found the spot' : ''}.`,
   }));
-  if (remains) lines.push({ title: 'Your remains', text: `Where you last fell, ${bearing(sanctuary, remains.at)}: your pack and relics are still there.` });
+  if (remains) {
+    const gear = Object.keys(remains.items ?? {}).length || Object.keys(remains.equipped ?? {}).length || remains.relics?.length;
+    const insight = remains.insight > 0 ? `${remains.insight} insight` : '';
+    const held = gear ? `your pack and relics are still there${insight ? `, with ${insight}` : ''}` : insight ? `${insight} is still there` : 'nothing is left there';
+    lines.push({ title: 'Your remains', text: `Where you last fell, ${bearing(sanctuary, remains.at)}: ${held}.` });
+  }
   return lines;
 }
 

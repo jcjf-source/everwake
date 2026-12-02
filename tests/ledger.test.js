@@ -27,6 +27,7 @@ function finish(game, events = [], insight = 0) {
   // Insight is worked out from the tally; for these tests, a round sum on top.
   if (insight) {
     r.insight.total += insight;
+    r.insight.banked += insight;
     r.ledger.after += insight;
   }
   return r;
@@ -43,9 +44,9 @@ test('the ledger data: steps in rising order, every unlock real', () => {
 test('the ledger counts every expedition’s insight, never spent', () => {
   const game = fresh();
   assert.deepEqual(ledgerOf(game), { total: 0, passed: [], next: LEDGER_STEPS[0], from: 0 });
-  game.progress.history = [{ insight: { total: 30 } }, { insight: { total: 80 } }];
+  game.progress.history = [{ insight: { total: 30, banked: 30 } }, { insight: { total: 160, banked: 80 } }];
   game.progress.insight = 0; // spent
-  assert.equal(ledgerTotal(game), 110);
+  assert.equal(ledgerTotal(game), 110, 'what was banked, not what was earned');
   const l = ledgerOf(game);
   assert.deepEqual(l.passed.map((s) => s.at), [40, 100]);
   assert.equal(l.next.at, 170);
@@ -58,7 +59,7 @@ test('held backgrounds and relics open with their steps; a background already ch
   assert.equal(checkChooseWanderer(game, { ...wandererOf(game), background: 'soldier' }).reason, 'locked');
   assert.ok(chooseWanderer(game, { ...wandererOf(game), background: 'hunter' }).ok);
   for (const id of HELD_RELICS) assert.ok(!relicsNotCarried(game).includes(id), id);
-  game.progress.history = [{ insight: { total: 170 } }];
+  game.progress.history = [{ insight: { total: 170, banked: 170 } }];
   assert.ok(isBackgroundOpen(game, 'soldier'));
   assert.ok(!isBackgroundOpen(game, 'wayfinder'));
   assert.ok(isRelicOpen(game, 'twinFang') && isRelicOpen(game, 'coalHeart'));
@@ -72,7 +73,7 @@ test('held backgrounds and relics open with their steps; a background already ch
 
 test('an expedition that passes a step learns its blueprint, and the report says so', () => {
   const game = fresh();
-  game.progress.history = [{ insight: { total: 95 } }];
+  game.progress.history = [{ insight: { total: 95, banked: 95 } }];
   assert.ok(!knowsBlueprint(game, 'bandage'));
   // The finish works the ledger out from the report's own insight: give the report enough by tally.
   game.expedition.tally.places = 2; // 2 places: 10 insight (systems/progression.js INSIGHT.place)
@@ -81,14 +82,14 @@ test('an expedition that passes a step learns its blueprint, and the report says
   assert.equal(r.ledger.before, 95);
   assert.deepEqual(r.ledger.steps.map((e) => e.name), ['The surgeon’s notes']);
   assert.ok(knowsBlueprint(game, 'bandage'));
-  assert.equal(lastReport(game).ledger.after, 95 + r.insight.total - 0);
+  assert.equal(lastReport(game).ledger.after, 95 + r.insight.banked);
 });
 
 test('stores go into the pack at every setting out', () => {
   const game = fresh();
   finish(game);
   const rations = countOf(game.player.inventory, 'rations');
-  game.progress.history[0].insight.total = 340; // past the quartermaster's step
+  game.progress.history[0].insight.banked = 340; // past the quartermaster's step
   assert.deepEqual(ledgerStores(game), { rations: 1 });
   assert.ok(setOut(game).ok);
   assert.ok(countOf(game.player.inventory, 'rations') >= Math.min(rations + 1, 1), 'a ration more, as far as the pack holds');
@@ -115,7 +116,7 @@ test('kept for good: what lasts is listed in order, and a tier only the first ti
 
 test('the ledger view: a bar between the last step and the next, and the steps this run passed', () => {
   const game = fresh();
-  game.progress.history = [{ insight: { total: 120, gained: 0 }, ledger: { before: 90, after: 120, steps: [{ type: 'ledgerStep', step: 1, name: 'The surgeon’s notes', unlock: { blueprint: 'bandage' }, at: 100 }] } }];
+  game.progress.history = [{ insight: { total: 120, banked: 120 }, ledger: { before: 90, after: 120, steps: [{ type: 'ledgerStep', step: 1, name: 'The surgeon’s notes', unlock: { blueprint: 'bandage' }, at: 100 }] } }];
   const v = ledgerView(game, game.progress.history[0]);
   assert.equal(v.total, 120);
   assert.equal(v.next.at, 170);

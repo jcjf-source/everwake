@@ -1,8 +1,9 @@
 /**
  * The Company's Ledger (data/ledger.js): lifetime insight, which only ever
  * grows, and the steps it has passed. It is counted from the expedition
- * history (each report's insight), so it needs nothing saved of its own
- * and an old save's ledger is already full of what its expeditions earned.
+ * history (each report's `insight.banked`: all of a return's, half of a
+ * defeat's, plus any taken back from remains on that expedition), so it
+ * needs nothing saved of its own.
  *
  * What a step opens:
  *  - backgrounds and relics are open from the moment it is passed
@@ -16,9 +17,9 @@
 import { LEDGER_STEPS, HELD_RELICS, HELD_BACKGROUNDS } from '../data/ledger.js';
 import { knownBlueprints } from './blueprints.js';
 
-/** Lifetime insight: every finished expedition's, never spent. */
+/** Lifetime insight: what every finished expedition banked, never spent. */
 export function ledgerTotal(game) {
-  return (game.progress?.history ?? []).reduce((n, r) => n + (r?.insight?.total ?? 0), 0);
+  return (game.progress?.history ?? []).reduce((n, r) => n + (r?.insight?.banked ?? 0), 0);
 }
 
 /** The steps passed at a lifetime total of `total`, in order. */
