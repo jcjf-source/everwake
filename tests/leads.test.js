@@ -13,7 +13,8 @@ import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { openScene, sceneEvent } from '../src/systems/sites.js';
 import { leadAt, openLeads, placeLead, remainsOf, leadsProblem, REMAINS_NAME } from '../src/systems/leads.js';
 import { defeat } from '../src/systems/combat.js';
-import { finishExpedition } from '../src/systems/expedition.js';
+import { finishExpedition, fallenShare } from '../src/systems/expedition.js';
+import { ledgerTotal } from '../src/systems/ledger.js';
 import { gainRelic } from '../src/systems/relics.js';
 import { addItem, equippedIn } from '../src/systems/inventory.js';
 import { SANCTUARY_WARD } from '../src/systems/enemies.js';
@@ -22,6 +23,7 @@ import { describeEvents } from '../src/ui/clockText.js';
 import { journalText } from '../src/ui/poiText.js';
 import { contextOptions, buttonFor, actionFor } from '../src/ui/contextActions.js';
 import { openLeadLines } from '../src/ui/leadText.js';
+import { reportSummary } from '../src/ui/expeditionText.js';
 import { leaveRooms } from './helpers/battle.js';
 
 const RADIUS = WORLD.radius;
@@ -271,6 +273,74 @@ test('newer remains replace older ones; nothing to leave, or a fall in the ward,
   assert.equal(remainsOf(game), null, 'nothing to leave');
 });
 
+test('a defeat banks half its insight and leaves the rest with the remains, banked again when they are taken back', () => {
+  assert.deepEqual(fallenShare(37), { banked: 18, left: 19 });
+  assert.deepEqual(fallenShare(0), { banked: 0, left: 0 });
+  const { game, world, turns } = setup();
+  const at = world.pois.find((p) => tierOf(world, p) === 'mid');
+  game.player.position = at;
+  game.expedition.tally.places = 7;
+  const rep = finishExpedition(game, defeat(game, null));
+  const earned = rep.insight.total;
+  assert.ok(earned >= 7, String(earned));
+  const { banked, left } = fallenShare(earned);
+  assert.deepEqual([rep.insight.banked, rep.insight.left, rep.insight.lost, rep.insight.recovered], [banked, left, 0, 0]);
+  assert.equal(game.progress.insight, banked);
+  assert.equal(ledgerTotal(game), banked, 'the ledger counts only what was banked');
+  assert.equal(rep.ledger.after, banked);
+  assert.equal(remainsOf(game).insight, left);
+  assert.match(openLeadLines([], remainsOf(game), world.sanctuary)[0].text, new RegExp(`with ${left} insight\\.$`));
+  assert.ok(reportSummary(rep).includes(`Half your insight lies with your remains (${left})`), reportSummary(rep));
+
+  // Taken back on the next expedition: banked when it ends, and whole even if it ends in another fall.
+  assert.equal(setOut(game).ok, true);
+  game.clock.turn += 1;
+  game.player.position = [0, 1, 2, 3, 4, 5].map((d) => hexNeighbor(at, d)).find((h) => world.isWalkable(h) && !world.poiAt(h));
+  const res = turns.perform(game, { type: 'recoverRemains', at });
+  assert.equal(res.ok, true, res.reason);
+  const back = res.events.find((e) => e.type === 'remainsRecovered');
+  assert.equal(back.insight, left);
+  assert.match(describeEvents(res.events), new RegExp(`${left} insight comes back to you`));
+  assert.match(journalText({ ...back, turn: 1 }), new RegExp(`and ${left} insight$`));
+  assert.equal(game.expedition.tally.recovered, left);
+  const saved = restoreGame(serializeGame(game), { radius: RADIUS });
+  assert.equal(saved.ok, true, saved.error);
+  assert.equal(saved.game.expedition.tally.recovered, left);
+  game.player.position = world.pois.find((p) => tierOf(world, p) === 'deep');
+  const again = finishExpedition(game, defeat(game, null));
+  const own = fallenShare(again.insight.total).banked; // this expedition's own half (the recovering turn may have found places)
+  assert.deepEqual([again.insight.banked, again.insight.recovered], [own + left, left]);
+  assert.equal(game.progress.insight, earned + own);
+  assert.equal(ledgerTotal(game), earned + own, 'all of the first expedition’s insight is in the ledger now');
+  assert.match(reportSummary(again), new RegExp(`Your old remains gave back ${left} insight`));
+
+  // Newer remains replace older ones, and the insight they held is lost with them.
+  assert.equal(setOut(game).ok, true);
+  game.expedition.tally.places = 2;
+  game.player.position = at;
+  const third = finishExpedition(game, defeat(game, null));
+  assert.equal(remainsOf(game).insight, third.insight.left);
+  assert.equal(setOut(game).ok, true);
+  game.player.inventory.items = {};
+  game.player.inventory.equipped = {};
+  game.expedition.tally.places = 1;
+  game.player.position = world.pois.find((p) => tierOf(world, p) === 'deep');
+  const fourth = finishExpedition(game, defeat(game, null));
+  assert.ok(fourth.insight.left > 0);
+  assert.deepEqual(remainsOf(game).items, {}, 'remains with nothing in the pack still hold the insight');
+  assert.equal(remainsOf(game).insight, fourth.insight.left);
+  assert.match(openLeadLines([], remainsOf(game), world.sanctuary)[0].text, /: \d+ insight is still there\.$/);
+
+  // A fall in the ward leaves no remains: the unbanked half is lost.
+  assert.equal(setOut(game).ok, true);
+  game.expedition.tally.places = 2;
+  game.player.position = hexNeighbor(world.sanctuary, 0);
+  const ward = finishExpedition(game, defeat(game, null));
+  assert.equal(remainsOf(game), null);
+  assert.deepEqual([ward.insight.banked, ward.insight.left, ward.insight.lost], [fallenShare(ward.insight.total).banked, 0, fallenShare(ward.insight.total).left]);
+  assert.match(reportSummary(ward), /Half your insight \(\d+\) is lost with your pack/);
+});
+
 test('leads and lore are kept through death', () => {
   const { game, world, turns } = setup();
   openAt(game, innerCamp(world), 'campWrenHale');
@@ -308,6 +378,7 @@ test('damaged lore, leads and remains are refused by the save checks', () => {
   bad((p) => { p.remains = { at: { q: 0, r: 0 }, items: { nonsense: 1 }, equipped: {}, relics: [], expedition: 1 }; }, 'bad items');
   bad((p) => { p.remains = { at: { q: 0, r: 0 }, items: {}, equipped: { weapon: 'ringMail' }, relics: [], expedition: 1 }; }, 'gear in the wrong slot');
   bad((p) => { p.remains = { at: { q: 0, r: 0 }, items: {}, equipped: {}, relics: ['nope'], expedition: 1 }; }, 'bad relic');
+  for (const insight of [undefined, -1, 1.5, '3']) bad((p) => { p.remains = { at: { ...p.leads[0].at }, items: {}, equipped: {}, relics: [], insight, expedition: 1 }; }, `insight ${insight}`);
   assert.equal(leadsProblem({ lore: [], leads: [], remains: null }, world), null);
   // A scene saved at a lead that is not done is refused.
   const lead = game.progress.leads[0];

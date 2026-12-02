@@ -225,7 +225,7 @@ test('a defeat ends the expedition: the pack is lost, the world and knowledge re
   assert.equal(rep.pack.items.wood, 2);
   assert.deepEqual(game.player.inventory, createInventory(), 'everything carried and worn is gone');
   assert.ok(hexEquals(game.player.position, marks.S), 'you wake at the sanctuary');
-  assert.equal(game.progress.insight, rep.insight.total, 'insight is earned even in defeat');
+  assert.equal(game.progress.insight, Math.floor(rep.insight.total / 2), 'half the insight is banked even in defeat');
   // What survives a defeat:
   assert.equal(game.memory.knownCount, known, 'map memory');
   assert.equal(game.journal.entries.length, journal, 'the journal');

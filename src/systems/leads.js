@@ -5,7 +5,7 @@
  *
  *   lore:    [id]   lore fragments read (data/lore.js), in the order found
  *   leads:   [{ id, at, centre, radius, found, revealed, done }]
- *   remains: { at, items, equipped, relics, expedition } | null
+ *   remains: { at, items, equipped, relics, insight, expedition } | null
  *
  * **Lore** (`learnLore`, an event's `lore` effect): a fragment is recorded
  * once; the journal keeps a `loreFound` entry. Lore ids count as knowledge
@@ -25,12 +25,16 @@
  *
  * **Remains** (`leaveRemains`, from systems/expedition.js finishExpedition
  * on a defeat): where the player fell becomes a site holding the pack (what
- * was carried and worn) and the relics they had; not the pouch. On a later
+ * was carried and worn), the relics they had and the half of the
+ * expedition's insight that was not banked; not the pouch. On a later
  * expedition, from beside it, `recoverRemains` (one turn) gives them all
  * back: items into the pack, worn things put on if their slot is free,
- * relics carried (slotted while a slot is free). A newer defeat replaces
- * older remains, recovered or not; a defeat with nothing to leave clears
- * them. Remains in the sanctuary's ward are not left (they would be home).
+ * relics carried (slotted while a slot is free), and the insight, which is
+ * banked when that expedition ends (systems/expedition.js). A newer defeat
+ * replaces older remains, recovered or not (what they held is lost); a
+ * defeat with nothing to leave clears them. Remains in the sanctuary's
+ * ward are not left (they would be home), so a fall there loses the pack
+ * and the insight's other half outright.
  *
  * Simulation only (no DOM).
  */
@@ -225,22 +229,23 @@ export const remainsOf = (game) => game.progress?.remains ?? null;
 
 /**
  * On a defeat at `at` (systems/expedition.js finishExpedition, before the
- * pack and relics are cleared): leave the pack and the relics there,
- * replacing older remains. Nothing to leave, or a fall inside the ward,
- * clears them. Returns the remains left, or null.
+ * pack and relics are cleared): leave the pack, the relics and `insight`
+ * (the unbanked half of the expedition's) there, replacing older remains.
+ * Nothing to leave, or a fall inside the ward, clears them. Returns the
+ * remains left, or null.
  */
-export function leaveRemains(game, at) {
+export function leaveRemains(game, at, insight = 0) {
   const inv = game.player.inventory;
   const items = Object.fromEntries(Object.entries(inv.items).filter(([, n]) => n > 0));
   const equipped = Object.fromEntries(Object.entries(inv.equipped).filter(([, id]) => id));
   const relics = (game.player.relics ?? []).map((r) => r.id);
   const w = game.world;
-  const empty = !Object.keys(items).length && !Object.keys(equipped).length && !relics.length;
+  const empty = !Object.keys(items).length && !Object.keys(equipped).length && !relics.length && !(insight > 0);
   if (empty || !isHex(at) || !w.has(at) || (w.sanctuary && hexDistance(at, w.sanctuary) <= SANCTUARY_WARD)) {
     game.progress.remains = null;
     return null;
   }
-  game.progress.remains = { at: copy(at), items, equipped, relics, expedition: game.expedition?.number ?? 1 };
+  game.progress.remains = { at: copy(at), items, equipped, relics, insight, expedition: game.expedition?.number ?? 1 };
   return game.progress.remains;
 }
 
@@ -261,8 +266,10 @@ export function checkRecover(game, at) {
 /**
  * Recover the remains (checked): everything back, and the remains are
  * gone. Returns a `remainsRecovered { at, poi: 'remains', name, items,
- * equipped, relics }` event (`equipped`: the worn things put back on;
- * `relics`: those taken, not already carried) and the `relicFound` events.
+ * equipped, relics, insight }` event (`equipped`: the worn things put back
+ * on; `relics`: those taken, not already carried; `insight`: what they
+ * held, counted in the expedition's tally and banked when it ends) and the
+ * `relicFound` events.
  */
 export function recoverRemains(game) {
   const r = remainsOf(game);
@@ -281,7 +288,7 @@ export function recoverRemains(game) {
   for (const id of r.relics) if (!carriesRelic(game, id)) found.push(gainRelic(game, id, where));
   game.progress.remains = null;
   const full = packFullEvent(left, r.at);
-  return [{ type: 'remainsRecovered', ...where, items, equipped: worn, relics: found.map((e) => e.relic) }, ...(full ? [full] : []), ...found];
+  return [{ type: 'remainsRecovered', ...where, items, equipped: worn, relics: found.map((e) => e.relic), insight: r.insight }, ...(full ? [full] : []), ...found];
 }
 
 /** The remains the player can recover now: `[{ at }]` (none or one). */
@@ -322,6 +329,7 @@ export function leadsProblem(progress, world) {
   if (!isPlain(r.items) || Object.entries(r.items).some(([id, n]) => !itemDef(id) || !Number.isSafeInteger(n) || n < 1)) return 'the remains hold impossible items';
   if (!isPlain(r.equipped) || Object.entries(r.equipped).some(([slot, id]) => !itemDef(id) || slotOf(id) !== slot)) return 'the remains hold impossible gear';
   if (!Array.isArray(r.relics) || new Set(r.relics).size !== r.relics.length || r.relics.some((id) => !relicDef(id))) return 'the remains hold impossible relics';
+  if (!Number.isSafeInteger(r.insight) || r.insight < 0) return 'the remains’ insight is malformed';
   return null;
 }
 

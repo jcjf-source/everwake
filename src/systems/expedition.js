@@ -238,6 +238,8 @@ export function recordTurn(game, { action, events }) {
       // W13: lore read and anomaly kinds studied earn insight (systems/progression.js).
       case 'loreFound': t.lore = (t.lore ?? 0) + 1; break;
       case 'anomalyStudied': t.studied = (t.studied ?? 0) + 1; break;
+      // Insight taken back from your remains (systems/leads.js): banked when this expedition ends, whatever its end.
+      case 'remainsRecovered': if (e.insight > 0) t.recovered = (t.recovered ?? 0) + e.insight; break;
       // G12: charged cards found (into the pouch, or left behind when it was full) and blueprints learned.
       case 'cardFound': add(e.left ? (t.cardsLeft ??= {}) : (t.cardsFound ??= {}), e.card, 1); break;
       case 'blueprintLearned': (t.blueprints ??= []).push(e.blueprint); break;
@@ -255,7 +257,15 @@ export function recordTurn(game, { action, events }) {
 /**
  * End the active expedition with the `returned` or `defeated` event `e`.
  * The report records what the pack held when it ended: kept on a return,
- * lost (and emptied) on a defeat. Insight is added to the balance.
+ * lost (and emptied) on a defeat.
+ *
+ * Insight (`report.insight`, besides what earned it): a return banks all
+ * the expedition earned (`total`); a defeat banks half, rounded down
+ * (`fallenShare`), and leaves the rest with the remains (`left`), or loses
+ * it (`lost`) when no remains are left (a fall inside the ward). Insight
+ * taken back from older remains on this expedition (`recovered`) is banked
+ * whole either way. `banked` is what goes on the balance and in the
+ * Company's Ledger (systems/ledger.js).
  */
 export function finishExpedition(game, e) {
   const outcome = e.type === 'defeated' ? 'defeated' : 'returned';
@@ -265,8 +275,14 @@ export function finishExpedition(game, e) {
     // What of the run deck goes with the expedition (systems/deck.js): techniques not mastered, hones not kept.
     deckLeft: deckLeftBehind(game),
   };
+  const earned = report.insight.total;
+  const recovered = game.expedition.tally.recovered ?? 0;
+  const share = outcome === 'defeated' ? fallenShare(earned) : { banked: earned, left: 0 };
+  report.insight = { ...report.insight, recovered, banked: share.banked + recovered, left: 0, lost: 0 };
   if (outcome === 'defeated') {
-    leaveRemains(game, e.at); // W12: the pack and relics stay where you fell
+    // W12: the pack, the relics and the unbanked insight stay where you fell.
+    const remains = leaveRemains(game, e.at, share.left);
+    report.insight[remains ? 'left' : 'lost'] = share.left;
     game.player.inventory = createInventory();
     clearPouch(game); // G11: the pouch is lost with the pack
     clearRelics(game); // W04: and so are the relics, slotted or not
@@ -276,12 +292,19 @@ export function finishExpedition(game, e) {
   // (the next set-out resets it anyway; the save checks rely on it).
   Object.assign(game.expedition, freshWake(), freshTravel());
   game.enemies.removeTransient();
-  game.progress.insight += report.insight.total;
-  // The Company's Ledger (systems/ledger.js): lifetime insight, and the steps this expedition's passed.
+  const banked = report.insight.banked;
+  game.progress.insight += banked;
+  // The Company's Ledger (systems/ledger.js): lifetime insight banked, and the steps this expedition's passed.
   const before = ledgerTotal(game);
-  report.ledger = { before, after: before + report.insight.total, steps: passLedgerSteps(game, before, before + report.insight.total) };
+  report.ledger = { before, after: before + banked, steps: passLedgerSteps(game, before, before + banked) };
   game.progress.history.push(report);
   return report;
+}
+
+/** A defeat's insight: `{ banked, left }`, half banked (rounded down) and the rest left where you fell. */
+export function fallenShare(earned) {
+  const banked = Math.floor(earned / 2);
+  return { banked, left: earned - banked };
 }
 
 /** The last finished expedition's report, or null. */

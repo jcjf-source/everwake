@@ -38,7 +38,9 @@
  * the save was made in, the player must stand somewhere they can, the
  * pouch and the relics must be valid, and a battle or scene under way must
  * fit the game (battleFitProblem, sceneProblem). Reports in the history
- * and the tally are only checked to be objects.
+ * and the tally are only checked to be objects, apart from the insight a
+ * report banked (the Company's Ledger counts it) and the insight the tally
+ * has taken back from remains.
  *
  * The world itself is not saved: it is regenerated from the seed, and the
  * save records which generator versions made it (and where its sanctuary
@@ -89,7 +91,7 @@ import { wandererProblem } from './wanderer.js';
 import { BACKGROUND_BY_ID } from '../data/wanderer.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 32; // 32: the wanderer (progress.wanderer, player.background). 31: off-hand pieces and charms in the gear rolls. 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
+export const SAVE_VERSION = 33; // 33: a defeat banks half its insight and leaves the rest with the remains (progress.remains.insight; a report's insight.banked, which the Company's Ledger counts; tally.recovered). 32: the wanderer (progress.wanderer, player.background). 31: off-hand pieces and charms in the gear rolls. 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
 
 /** The widest sight a player can have (base plus every Cartographer level). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer'));
@@ -204,7 +206,8 @@ function progressProblem(p) {
     ?? secondNatureProblem(p.secondNature, p.mastered)
     ?? bundleProblem(p.prepared, CHARGED_CARD_IDS, 'cards crafted at the sanctuary')
     ?? knownRelicsProblem(p.knownRelics)
-    ?? (Array.isArray(p.history) && p.history.every(isPlain) ? null : 'expedition history must be a list of reports');
+    ?? (Array.isArray(p.history) && p.history.every(isPlain) ? null : 'expedition history must be a list of reports')
+    ?? (p.history.every((r) => isPlain(r.insight) && isInt(r.insight.banked)) ? null : 'a report’s banked insight must be a whole number');
 }
 
 /** Problem with the saved count of sites opened by kind, or null. */
@@ -220,6 +223,7 @@ function expeditionProblem(x, history) {
   if (x.status !== 'active' && x.status !== 'ended') return `unknown expedition status ${x.status}`;
   if (!isInt(x.startTurn) || !isInt(x.knownAtStart)) return 'expedition start is malformed';
   if (!isPlain(x.tally)) return 'expedition tally must be an object';
+  if (x.tally.recovered !== undefined && !isInt(x.tally.recovered, 1)) return 'expedition tally’s recovered insight must be a whole number';
   if (!isInt(x.wake)) return 'expedition Wake must be a whole number';
   if (!isInt(x.wakeCarry, 0, WAKE_UNITS - 1) || !isInt(x.hurtCarry, 0, WAKE.hurtCost - 1)) return 'expedition Wake carries are out of range';
   // W07: travel events.

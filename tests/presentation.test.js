@@ -93,7 +93,7 @@ const REPORT = Object.freeze({
   number: 3, outcome: 'returned', cause: null, turns: 240, steps: 212, farthest: 34, mapped: 612, places: 9, explored: 5,
   peakWake: 71, battlesWon: 4, battlesFled: 1, deepest: 1, gathered: { wood: 3, stone: 5 }, found: {}, defeated: { wolf: 2 },
   cardsFound: {}, cardsLeft: {}, cardsUsed: {}, crafted: {}, blueprints: [], pack: { items: { rations: 2 }, equipped: {} },
-  insight: { places: 18, explored: 15, total: 38 },
+  insight: { places: 18, explored: 15, total: 38, recovered: 0, banked: 38, left: 0, lost: 0 },
 });
 
 test('the report’s tiles: the expedition in eight numbers and names, the insight last', () => {
@@ -105,7 +105,10 @@ test('the report’s tiles: the expedition in eight numbers and names, the insig
   assert.equal(by.places.note, '9 discovered');
   assert.deepEqual([by.battles.value, by.battles.label, by.battles.note], ['4', 'fights won', '1 fled']);
   assert.equal(by.deepest.value, 'Mid Wilds');
-  assert.deepEqual([by.insight.value, by.insight.count, by.insight.label], ['38', 38, 'insight earned']);
+  assert.deepEqual([by.insight.value, by.insight.count, by.insight.label, by.insight.note], ['38', 38, 'insight banked', '']);
+  // A defeat banks half; the tile says where the rest is.
+  const fell = Object.fromEntries(reportTiles({ ...REPORT, outcome: 'defeated', insight: { ...REPORT.insight, banked: 19, left: 19 } }).map((t) => [t.key, t]));
+  assert.deepEqual([fell.insight.value, fell.insight.note], ['19', '19 with your remains']);
   // A name is not counted up; a number is.
   assert.equal(by.wake.count, undefined);
   assert.equal(by.deepest.count, undefined);
