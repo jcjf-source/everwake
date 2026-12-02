@@ -1234,6 +1234,50 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   white-space: nowrap;
 }
 /* The run's highlights, over the tiles: its heaviest blow and the toughest foe it felled. */
+/* What lasts (ui/sanctuaryPanel.js renderKept, renderLedger): first on the report. */
+.report-kept { margin: 0.4rem 0 0.8rem; }
+.report-kept[hidden], .report-ledger[hidden] { display: none; }
+.report-kept__heading, .report-ledger__heading {
+  margin: 0 0 0.4rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-hi);
+}
+.report-kept .report-chips--kept li {
+  border-color: rgba(226, 190, 110, 0.6);
+  background: linear-gradient(100deg, rgba(212, 170, 80, 0.22), rgba(212, 170, 80, 0.06));
+  color: #f3e2b8;
+}
+.report-ledger {
+  margin: 0 0 0.9rem;
+  padding: 0.6rem 0.9rem 0.7rem;
+  border: 1px solid rgba(226, 190, 110, 0.35);
+  border-radius: 8px;
+  background: rgba(212, 170, 80, 0.06);
+}
+.report-ledger__total { color: var(--parchment); letter-spacing: 0; text-transform: none; font-size: 0.9rem; }
+.ledger-bar {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.ledger-bar__fill {
+  display: block;
+  height: 100%;
+  width: calc(var(--share, 0) * 100%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(212, 170, 80, 0.7), var(--gold-hi));
+  transition: width 900ms ease-out;
+}
+.report-ledger__next { margin: 0.4rem 0 0; font-size: 0.92rem; color: var(--fog); }
+.report-ledger__passed { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
+.report-ledger__step { display: grid; gap: 0.05rem; padding: 0.4rem 0.6rem; border-left: 3px solid var(--gold-hi); background: rgba(212, 170, 80, 0.1); border-radius: 0 6px 6px 0; }
+.report-ledger__name { font-family: var(--font-display); color: #f3e2b8; }
+.report-ledger__text { font-size: 0.92rem; color: var(--parchment); }
+@media (prefers-reduced-motion: reduce) { .ledger-bar__fill { transition: none; } }
+
 .report-highlights {
   list-style: none;
   margin: 0.4rem 0 0.8rem;
@@ -1729,4 +1773,13 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   .wanderer-dialog .world-dialog__form { padding-block: 0.9rem; }
   .wanderer__portrait { width: 5rem; height: 6rem; }
   .wanderer-dialog .world-dialog__actions { padding-top: 0.5rem; }
+}
+.wanderer__backgrounds .is-locked .pack-row__name { color: var(--fog); }
+.wanderer__locked { color: var(--gold-hi); font-style: italic; }
+.wanderer__locked[hidden] { display: none; }
+/* A readout line that tells of something kept for good (main.js, ui/hud.js showReadout). */
+.hud-readout.is-kept {
+  border-color: rgba(226, 190, 110, 0.75);
+  color: #f3e2b8;
+  box-shadow: 0 0 0 1px rgba(226, 190, 110, 0.25), 0 0 18px rgba(212, 170, 80, 0.25);
 }

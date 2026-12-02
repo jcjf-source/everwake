@@ -15,6 +15,13 @@ import { BATTLE_CARDS, CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { cardPlural, describeBlueprintList } from './craftText.js';
 import { rankOf } from '../data/elites.js';
 import { eliteName } from './battleText.js';
+import { battleCardDef } from '../data/battleCards.js';
+import { glyphDef } from '../data/glyphs.js';
+import { leadDef } from '../data/leads.js';
+import { relicDef } from '../data/relics.js';
+import { BACKGROUND_BY_ID } from '../data/wanderer.js';
+import { ledgerOf } from '../systems/ledger.js';
+import { LEDGER_STEPS } from '../data/ledger.js';
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -331,4 +338,61 @@ export const setOutText = (number, from = null) => `Set out · expedition ${numb
 export function startRow(s) {
   if (!s) return { name: 'The sanctuary', detail: 'Wake starts at 0', label: 'Set out from the sanctuary' };
   return { name: s.name, detail: `${s.tier} · ${s.distance} hexes out · Wake starts at ${HOLD.setOutWake}`, label: `Set out from ${s.name}` };
+}
+
+// ---------------------------------------------------------------- what lasts
+
+const cardName = (id) => battleCardDef(id)?.name ?? id;
+const ringName = { outer: 'the outer ring', middle: 'the middle ring', inner: 'the inner ring' };
+
+/** One thing an expedition kept for good (systems/expedition.js keptOf), as a chip on the report. */
+export function describeKept(k) {
+  switch (k.kind) {
+    case 'technique': return `Learned ${cardName(k.id)}`;
+    case 'mastered': return `Mastered ${cardName(k.id)}`;
+    case 'waystone': return `${k.name} attuned`;
+    case 'mark': { const g = glyphDef(k.id); return g ? `The mark ${g.mark}, “${g.word}”` : 'A warden’s mark'; }
+    case 'inscription': return `Copied the marks of ${ringName[k.id] ?? 'a ring'}`;
+    case 'lead': return `A lead: ${(leadDef(k.id)?.name ?? 'a place').toLowerCase()}`;
+    case 'lore': return `Lore: ${k.name}`;
+    case 'relic': return `The ${relicDef(k.id)?.name ?? k.id}’s catch, known`;
+    case 'anomaly': return `${k.name}, studied`;
+    case 'blueprint': return `How to make ${battleCardDef(k.id)?.plural ?? cardName(k.id)}`;
+    case 'tier': return `First into the ${k.name}`;
+    case 'pass': return `${k.name} opened`;
+    default: return String(k.kind);
+  }
+}
+
+/** The report's "kept for good" chips, in the order they were kept (none for an old report). */
+export const keptChips = (r) => (r?.kept ?? []).map(describeKept);
+
+/** What a Company's Ledger step opens, in words. */
+export function describeUnlock(unlock) {
+  if (unlock.background) return `${BACKGROUND_BY_ID[unlock.background]?.name ?? unlock.background} can be chosen as a background`;
+  if (unlock.blueprint) return `${battleCardDef(unlock.blueprint)?.name ?? unlock.blueprint} can be crafted`;
+  if (unlock.relics) return `${unlock.relics.map((id) => relicDef(id)?.name ?? id).join(' and ')} can be found`;
+  if (unlock.stores) return `Every expedition sets out with ${unlock.say ?? describeBundle(unlock.stores)}`;
+  return '';
+}
+
+/**
+ * The Company's Ledger as the report shows it, after report `r`:
+ * `{ total, gained, share, next, nextText, passed: [{ name, text }] }`.
+ * `share` is how far the bar is from the last step passed to the next
+ * (1 once every step is passed); `passed` the steps this expedition passed.
+ */
+export function ledgerView(game, r) {
+  const l = ledgerOf(game);
+  const span = l.next ? l.next.at - l.from : 1;
+  const share = l.next ? Math.max(0, Math.min(1, (l.total - l.from) / span)) : 1;
+  const passed = (r?.ledger?.steps ?? []).map((e) => ({ name: e.name, text: describeUnlock(e.unlock) }));
+  const nextText = l.next ? `Next: ${l.next.name}, ${l.next.at - l.total} more insight` : 'Every page of the ledger is filled';
+  return { total: l.total, gained: r?.insight?.total ?? 0, share, next: l.next, nextText, passed };
+}
+
+/** Why a background can't be chosen yet: the Company's Ledger step that opens it. */
+export function backgroundLockText(id) {
+  const step = LEDGER_STEPS.find((s) => s.unlock.background === id);
+  return step ? `Opens in the Company’s Ledger at ${step.at} insight: “${step.name}”` : 'Not yet open';
 }

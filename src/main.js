@@ -332,6 +332,9 @@ async function boot() {
   // `briefPutAway`: the number of the expedition whose brief (ui/briefText.js) was put away.
   const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, towards: null, briefPutAway: null };
   let readoutText = text.MOVE_HINT;
+  /** How many things the expedition has kept for good, as last shown, and the readout line that told of the latest. */
+  let keptSeen = 0;
+  let keptText = null;
   let cam = null; // created once the canvas has a size
 
   // W13: the terrain as the player meets it (the Raft and the Picks open deep water and mountains).
@@ -897,7 +900,11 @@ async function boot() {
     // Between expeditions the sanctuary screen is always up (after a reload,
     // or once a dialog over it closes), except while a fall is shown.
     if (game.expedition.status === 'ended' && !pendingEnd && !falling && !document.querySelector('dialog[open]')) sanctuaryPanel.show();
-    hud.showReadout(readoutText);
+    // A line that tells of something kept for good (systems/expedition.js keptOf) is shown in gold, while it is the line shown.
+    const keptNow = game.expedition?.tally?.kept?.length ?? 0;
+    if (keptNow > keptSeen) keptText = readoutText;
+    keptSeen = keptNow;
+    hud.showReadout(readoutText, { kept: readoutText === keptText });
     hud.showSaveWarning(saveText.hudSaveWarning(saveStatus));
     worldPanel.showSaveStatus(saveText.describeSaveStatus(saveStatus));
     hud.showStatus(text.describePlayer(player));
@@ -1606,9 +1613,12 @@ async function boot() {
   // The wanderer (systems/wanderer.js): chosen in the new-world dialog and on the sanctuary's Wanderer tab.
   // Not a turn; saved straight after. A background taken on at once (a new world's first moment) can change health.
   const wanderer = await import('./systems/wanderer.js');
+  const ledger = await import('./systems/ledger.js');
   const { createWandererPicker } = await import('./ui/wandererPicker.js');
   const wandererHandlers = {
     choice: () => wanderer.wandererOf(game),
+    // A background the Company's Ledger hasn't opened yet: the step that opens it (systems/ledger.js).
+    locked: (id) => (ledger.isBackgroundOpen(game, id) ? null : expeditionText.backgroundLockText(id)),
     onChoose(choice) {
       const r = wanderer.chooseWanderer(game, choice);
       if (r.ok) {
@@ -1655,12 +1665,21 @@ async function boot() {
       kicker: document.getElementById('report-kicker'),
       tiles: document.getElementById('report-tiles'),
       highlights: document.getElementById('report-highlights'),
+      // What the expedition kept for good, and the Company's Ledger.
+      kept: document.getElementById('report-kept'),
+      keptList: document.getElementById('report-kept-list'),
+      ledger: document.getElementById('report-ledger'),
+      ledgerFill: document.getElementById('ledger-fill'),
+      ledgerTotal: document.getElementById('ledger-total'),
+      ledgerNext: document.getElementById('ledger-next'),
+      ledgerPassed: document.getElementById('ledger-passed'),
       wanderer: document.getElementById('sanctuary-wanderer'),
     },
     {
       wanderer: wandererHandlers,
       view: () => ({
         report: lastReport(game), earlier: game.progress.history.slice(0, -1), insight: game.progress.insight, upgrades: upgradeView(game), next: game.expedition.number + 1,
+        kept: expeditionText.keptChips(lastReport(game)), ledger: expeditionText.ledgerView(game, lastReport(game)),
         crafts: craftView(game), pouch: pouchList(game), capacity: pouchCapacityOf(game),
         // W09: the attuned waystones an expedition can set out from.
         starts: attunedOf(game).map((at) => ({

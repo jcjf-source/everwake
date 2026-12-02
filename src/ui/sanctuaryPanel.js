@@ -136,9 +136,37 @@ export function createSanctuaryPanel(el, handlers) {
   const motion = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const banner = el.art ? createSceneBanner(el.art, { motion, isShown: () => el.dialog.open }) : null;
   const picker = el.wanderer && handlers.wanderer
-    ? createWandererPicker(el.wanderer, { idPrefix: 'sanctuary-wanderer', choice: handlers.wanderer.choice, onChoose: handlers.wanderer.onChoose })
+    ? createWandererPicker(el.wanderer, { idPrefix: 'sanctuary-wanderer', choice: handlers.wanderer.choice, onChoose: handlers.wanderer.onChoose, locked: handlers.wanderer.locked })
     : null;
   let counting = 0;
+
+  /** What the expedition kept for good (ui/expeditionText.js keptChips), first on the report, as gold chips. */
+  function renderKept(chips) {
+    if (!el.kept) return;
+    el.kept.hidden = chips.length === 0;
+    el.keptList.replaceChildren(...chips.map((text) => { const li = document.createElement('li'); li.textContent = text; return li; }));
+  }
+
+  /** The Company's Ledger (expeditionText.ledgerView): the bar to the next step, and the steps this expedition passed. */
+  function renderLedger(l) {
+    if (!el.ledger || !l) return;
+    el.ledger.hidden = false;
+    el.ledgerTotal.textContent = l.gained ? `· ${l.total} (+${l.gained})` : `· ${l.total}`;
+    el.ledgerFill.style.setProperty('--share', String(l.share));
+    el.ledgerNext.textContent = l.nextText;
+    el.ledgerPassed.replaceChildren(...l.passed.map((p) => {
+      const li = document.createElement('li');
+      li.className = 'report-ledger__step';
+      const name = document.createElement('span');
+      name.className = 'report-ledger__name';
+      name.textContent = p.name;
+      const text = document.createElement('span');
+      text.className = 'report-ledger__text';
+      text.textContent = p.text;
+      li.append(name, text);
+      return li;
+    }));
+  }
 
   /** The run's highlights over the tiles: its heaviest blow and toughest foe (`reportHighlights`), a new best marked. */
   function renderHighlights(r, earlier) {
@@ -415,6 +443,8 @@ export function createSanctuaryPanel(el, handlers) {
     el.title.textContent = reportTitle(r);
     el.summary.textContent = reportSummary(r);
     if (el.kicker) el.kicker.textContent = reportKicker(r);
+    renderKept(v.kept ?? []);
+    renderLedger(v.ledger);
     renderHighlights(r, v.earlier ?? []);
     renderTiles(r, v.earlier ?? []);
     el.rows.replaceChildren(...reportDetails(r).flatMap((row) => {

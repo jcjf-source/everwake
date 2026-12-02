@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### What lasts: kept for good, and the Company's Ledger
+- **Kept for good:** the report opens on what the expedition kept for good, as gold chips (techniques learned and mastered, waystones attuned, marks, inscriptions, leads, lore, relics' catches, anomalies studied, blueprints, a tier entered for the first time ever, the pass opened). In the field the line that tells of one shows in gold.
+- **The Company's Ledger:** lifetime insight, never spent (counted from the history, so old saves keep theirs). A bar to the next of 12 steps (40 to 1270), each opening something for good: Soldier, Wayfinder and Warden-taught (now held back; Hardy and Hunter stay open), the Bandage, Whirlwind, Fire Flask and Thunderstone blueprints, six relics two at a time (Twin Fang, Coal Heart; Red Thread, Crow Feather; Glass Moth, Standing Stone), and stores every expedition sets out with (an extra day's rations, an extra healing potion). The wanderer picker shows a held background as Locked, with the step that opens it.
+- Sim (8 seeds × 6 expeditions): the median run passes its first step on the 1st expedition and 3.5–6 by the 6th (cautious 3.5, greedy 5, rusher 6); an expedition passes none 21–46% of the time; it keeps 1–4 things for good (mastery most often, then anomalies, relics, tiers and waystones).
+- Tests: `tests/ledger.test.js`.
+
 ### The simulation, brought up to date
 - **Charged cards:** "charges used per battle 0" was a median over every fight, most with no charged card in hand. The bots did spend charges, but only about one fight in five with a pouch, keeping them for a last kill or a crowd. They now spend them in hard fights (`tools/sim/policy.mjs hardFight`: guards, elites, champions, the Hound, guardians, three foes or more, a strong pack, or at half health), Might, Ward and sleep included: a charge is spent in about a third of fights with a pouch.
 - **The Workshop:** the bots research every project level they can between expeditions (before crafting), study relics and the samples no project wants, gather materials for the next project, and take anomaly samples at the fields' hearts when a project needs one.

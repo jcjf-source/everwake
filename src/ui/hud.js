@@ -87,7 +87,9 @@ export function createHud(el, handlers) {
 
   return {
     /** Main feedback line (selection, route, travel progress). */
-    showReadout(text) {
+    showReadout(text, { kept = false } = {}) {
+      // Something kept for good: the line in gold (css/main.css .is-kept).
+      el.readout.classList.toggle('is-kept', kept);
       if (el.readout.textContent === text) return;
       el.readout.textContent = text;
       // A new line settles in (css/motion.css has the rest of the motion). Not while lines follow

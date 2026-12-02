@@ -25,6 +25,7 @@
  *
  * Simulation only (no DOM).
  */
+import { isRelicOpen } from './ledger.js';
 import { RELICS, RELIC_IDS, RELIC_SLOTS, relicDef, RELIC_FLAGS } from '../data/relics.js';
 import { researchEffect } from './tools.js';
 
@@ -114,10 +115,11 @@ export function isPassOpen(game) {
 }
 
 /**
- * Relic ids not carried, in RELIC_IDS order (what a reward pick can still offer). A guardian's own relic
+ * Relic ids not carried, in RELIC_IDS order (what a reward pick can still offer). Relics the Company's
+ * Ledger holds back (data/ledger.js HELD_RELICS) only once it has opened them. A guardian's own relic
  * is among them only once its pass is open: until then it is found nowhere else.
  */
-export const relicsNotCarried = (game) => RELIC_IDS.filter((id) => !carriesRelic(game, id) && (!RELICS[id].guardian || isPassOpen(game)));
+export const relicsNotCarried = (game) => RELIC_IDS.filter((id) => !carriesRelic(game, id) && (!RELICS[id].guardian || isPassOpen(game)) && isRelicOpen(game, id));
 
 /**
  * May the relic at `index` be slotted (`slotted: true`) or unslotted

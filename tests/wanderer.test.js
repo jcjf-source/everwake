@@ -56,7 +56,8 @@ test('each background gives its gift, and only its own', () => {
   const base = (() => { const { game } = setup(); game.player.background = null; return { stats: playerStats(game.player), sight: sightRadiusOf(game) }; })();
   for (const b of BACKGROUNDS) {
     const { game, turns } = setup();
-    assert.ok(chooseWanderer(game, { ...wandererOf(game), background: b.id }).ok, b.id);
+    // Chosen as if the Company's Ledger had opened every background (ledger.test.js has the locking).
+    game.progress.wanderer = { ...wandererOf(game), background: b.id };
     endIt(turns, game);
     assert.ok(setOut(game).ok);
     assert.equal(game.player.background, b.id, 'taken on at setting out');
@@ -107,7 +108,9 @@ test('the wanderer is saved, and a save with an unknown one is refused', () => {
   const world = createWorld('everwake', 40);
   const opts = { radius: 40, makeWorld: () => world };
   const game = createGame(world);
-  chooseWanderer(game, { cloak: 'dusk', lantern: 'wisp', background: 'wayfinder' });
+  chooseWanderer(game, { cloak: 'dusk', lantern: 'wisp', background: 'hunter' });
+  game.progress.wanderer.background = 'wayfinder'; // as if the Company's Ledger had opened it
+  game.player.background = 'wayfinder';
   const data = serializeGame(game);
   const back = restoreGame(data, opts);
   assert.ok(back.ok, back.error);

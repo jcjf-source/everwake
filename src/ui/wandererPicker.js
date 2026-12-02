@@ -22,6 +22,7 @@ import { drawWandererPortrait } from '../render/wandererPortrait.js';
 const REFUSED = Object.freeze({
   onExpedition: 'Your background is taken on as you set out: change it at the sanctuary.',
   unknownChoice: 'That is not something the wanderer can be.',
+  locked: 'The Company’s Ledger has not opened that background yet.',
 });
 
 const PORTRAIT = Object.freeze({ width: 112, height: 132, size: 112 });
@@ -37,7 +38,9 @@ function make(tag, className, text) {
  * @param {HTMLElement} root where the picker is built
  * @param {{ choice: () => { cloak: string, lantern: string, background: string },
  *   onChoose: (choice: object) => { ok: boolean, reason?: string },
- *   idPrefix: string }} handlers
+ *   locked?: (background: string) => string | null,
+ *   idPrefix: string }} handlers `locked`: why a background can't be chosen yet
+ *   (the Company's Ledger step that opens it), or null when it can.
  */
 export function createWandererPicker(root, handlers) {
   const id = (name) => `${handlers.idPrefix}-${name}`;
@@ -144,9 +147,20 @@ export function createWandererPicker(root, handlers) {
     }
     for (const btn of backgrounds.querySelectorAll('button[data-value]')) {
       const on = btn.dataset.value === c.background;
-      btn.textContent = on ? 'Chosen' : 'Choose';
+      const locked = on ? null : handlers.locked?.(btn.dataset.value) ?? null;
+      btn.textContent = on ? 'Chosen' : locked ? 'Locked' : 'Choose';
+      btn.disabled = !!locked;
       btn.setAttribute('aria-pressed', String(on));
-      btn.closest('li').classList.toggle('is-chosen', on);
+      const li = btn.closest('li');
+      li.classList.toggle('is-chosen', on);
+      li.classList.toggle('is-locked', !!locked);
+      // Where it opens: a line under its gift.
+      let note = li.querySelector('.wanderer__locked');
+      if (locked && !note) {
+        note = make('span', 'pack-row__detail wanderer__locked');
+        li.querySelector('.pack-row__text').append(note);
+      }
+      if (note) { note.hidden = !locked; note.textContent = locked ?? ''; }
     }
     drawPortrait(c);
   }
