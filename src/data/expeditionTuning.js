@@ -135,14 +135,16 @@ export const SHIFT = Object.freeze({ chance: 25, familiar: 2 });
  * `newGroundEvery` move-cost walked onto new ground (every `walkedEvery` on
  * walked ground; tracked as a fraction, so short hops count), none on
  * sanctuary ground. Each check has a `chance` in 100, +1 per `wakePerPoint`
- * Wake (systems/travelEvents.js): 12 in 100 in the Quiet, 22 at Wake 50,
- * 32 at Wake 100 (about a fifth fewer than the first draft's 15 + 1 per 4).
+ * Wake (systems/travelEvents.js): 8 in 100 in the Quiet, 16 at Wake 50,
+ * 24 at Wake 100. A third fewer than before (12 + 1 per 5), with sites
+ * standing closer (POI layout 7): a walk is the way between choices, not
+ * a string of interruptions.
  */
 export const TRAVEL_EVENTS = Object.freeze({
   newGroundEvery: 6,
   walkedEvery: 12,
-  chance: 12,
-  wakePerPoint: 5,
+  chance: 8,
+  wakePerPoint: 6,
 });
 
 /**

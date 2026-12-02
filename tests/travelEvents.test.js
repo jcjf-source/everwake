@@ -77,7 +77,7 @@ test('checks come every 6 move-cost of new ground and every 12 of walked ground,
   game.memory.markWalked(hex(10, 1));
   assert.equal(stepUnits(ctx, hex(10, 1)), LEG_UNITS / 12, 'grassland, walked');
   assert.equal(stepUnits(ctx, hex(1, 1)), 0, 'sanctuary ground');
-  assert.deepEqual([0, 4, 5, 25, 100, 1000].map(travelChance), [12, 12, 13, 17, 32, 100]);
+  assert.deepEqual([0, 5, 6, 25, 100, 1000].map(travelChance), [8, 8, 9, 12, 24, 100]);
 });
 
 test('walking makes checks; a hit opens a travel event where you stand, adds no Wake and stops travel', () => {
@@ -135,9 +135,9 @@ test('a travel scene plays like a site’s: its options apply, a pick waits, and
 test('events met this expedition are not met again while others fit', () => {
   const { game } = setup();
   game.player.position = hex(12, 2);
-  game.expedition.wake = 400; // every check hits
+  game.expedition.wake = 1000; // every check hits
   const seen = [];
-  const fits = eventCandidates(EVENTS, { site: 'travel', tier: 'inner', wake: 400 }).length;
+  const fits = eventCandidates(EVENTS, { site: 'travel', tier: 'inner', wake: 1000 }).length;
   for (let i = 0; i < fits; i++) {
     const met = rollTravelEvent(game);
     assert.ok(met);

@@ -459,7 +459,7 @@ async function boot() {
     if (!walkGlide) return null;
     const t = glide.progress(walkGlide.start, walkGlide.duration, now);
     if (t >= 1) return null;
-    return { from: walkGlide.from, to: walkGlide.to, t, k: glide.chain(glide.glideEase(walkGlide.kind, t), walkGlide.lead) };
+    return { from: walkGlide.from, to: walkGlide.to, t, k: glide.chain(glide.glideEase(walkGlide.kind, t), walkGlide.lead), hop: glide.hopOf(walkGlide.kind) };
   }
   function playerMotion() {
     const now = performance.now();

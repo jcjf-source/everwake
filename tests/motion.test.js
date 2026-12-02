@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   easeInOut, easeIn, easeOut, glideEase, glideKind, chain, followShare, progress, lerpPoint, tokenPoint,
-  HOP, glideMs,
+  HOP, hopOf, glideMs,
 } from '../src/render/motion.js';
 import { STEP_DELAY_MS, stepDelay } from '../src/systems/travel.js';
 
@@ -89,4 +89,11 @@ test('costly ground is slower to cross', () => {
   assert.equal(stepDelay(9), stepDelay(4), 'no slower than the slowest ground');
   assert.equal(stepDelay(Infinity), STEP_DELAY_MS);
   assert.equal(stepDelay(undefined), STEP_DELAY_MS);
+});
+
+test('a step by hand hops; a walk glides level', () => {
+  assert.equal(hopOf('both'), HOP);
+  for (const kind of ['in', 'steady', 'out']) assert.equal(hopOf(kind), 0, kind);
+  const level = tokenPoint({ x: 0, y: 0 }, { x: 40, y: 0 }, 0.5, 40, 0.5, hopOf('steady'));
+  assert.deepEqual(level, { x: 20, y: 0 });
 });

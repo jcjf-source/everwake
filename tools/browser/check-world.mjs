@@ -237,10 +237,10 @@ async function verifyAutoWalk(w, h, isTouch) {
 /** A ruins scene: the site's button opens it, Escape doesn't leave it, an option is taken, and it closes. */
 async function verifyScene(name) {
   const ruins = world.pois
-    .filter((p) => p.type === 'ruins' && hexDistance(p, world.sanctuary) < 15)
+    .filter((p) => p.type === 'ruins') // the nearest ruins, however far (on this seed, past the Inner Wilds since POI layout 7)
     .sort((a, b) => hexDistance(a, world.sanctuary) - hexDistance(b, world.sanctuary))[0];
   const beside = ruins && hexNeighbors(ruins).find((x) => world.isWalkable(x) && !inSanctuaryWard(world, x));
-  if (!beside) { fail('no inner ruins with a walkable neighbour'); return; }
+  if (!beside) { fail('no ruins with a walkable neighbour'); return; }
   const g = standOn(createGame(world), beside);
   if (!g.changes.siteEvent(ruins)) g.changes.recordSiteEvent(ruins, 'ruinsCellarStair', 1);
   for (const e of g.enemies.list) if (hexDistance(e.position, beside) <= 8) g.enemies.kill(e);

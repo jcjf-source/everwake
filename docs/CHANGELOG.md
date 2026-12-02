@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Less road, more choices
+- **A fifth more sites** (`world/poiPlacement.js`: `CELL_CHANCE` 0.7 → 0.85, `SAME_TYPE_SPACING` 9 → 8; POI layout 7, enemy layout 6 as the guards follow). Over six sim worlds, 171 → 205 sites and 22 → 27 in the Inner Wilds; the mean gap to the nearest site is 7.3 → 6.7 hexes. **Saves from before won't load** (a different world generator): start a new world.
+- **A third fewer travel events:** 8 in 100 per check in the Quiet, 16 at Wake 50, 24 at Wake 100 (was 12, 22, 32). Sightings of the new sites make up some of the stops.
+- **Walks glide:** on a walk the figure glides level from hex to hex with no footstep hop, at a slower and steadier pace (280 ms a hex on open ground, 40 more per point of move cost up to 400; was 220 + 60), and the camera trails it a little more softly (follow 260 → 380 ms). A single step by hand keeps a smaller hop (0.1 → 0.06 of a hex).
+- Sim (8 seeds × 3 expeditions): more sites an expedition (cautious 4 → 5, greedy 5 → 7.5, rusher 4 → 5) without more turns (greedy 316 → 283).
+- `check-world.mjs` uses the nearest ruins however far (the `everwake` seed's first ruins are now 32 hexes out).
+
 ### The Wake can be settled
 - **Slaying the beasts the Wake brought** (transient enemies: its spawns after a site, those a scene brings; never the Hound) settles it by `WAKE.slainSettle` (4) each, the fight's own Wake counted first: a fight that slays one lowers the Wake on the whole (`systems/battleFlow.js endBattle`, source `slain`).
 - **Leaving a site be:** at a site's first choice, the event's own way of walking away (or, where it has none, a new last option, "Leave it be") forgoes the site and settles the Wake by `WAKE.leaveSettle` (6), more than opening it cost. It ends the site: no way on into deeper rooms. The option says "The land settles" (`systems/sites.js eventFor`, `LEAVE_OPTION`, effect `settle`, source `leave`). Not on a travel event, a lead, a pass or a later room.

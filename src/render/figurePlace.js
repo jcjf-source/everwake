@@ -222,7 +222,7 @@ export function mapFigures(frame) {
       const k = m.k ?? easeInOut(m.t);
       x = a.x + (b.x - a.x) * k;
       z = a.z + (b.z - a.z) * k;
-      y = groundY(m.from) + (groundY(m.to) - groundY(m.from)) * k + Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * HOP;
+      y = groundY(m.from) + (groundY(m.to) - groundY(m.from)) * k + Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * (m.hop ?? HOP);
     } else {
       ({ x, z } = hexWorld(player));
       y = groundY(player);

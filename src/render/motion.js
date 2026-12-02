@@ -5,10 +5,10 @@
  * timers. Nothing here touches game state: a step is still one whole turn,
  * resolved before its glide starts.
  *
- * A step taken by hand eases in and out. On a walk along a route the token
- * keeps moving instead: it eases in on the first hex, crosses the middle
- * ones at a steady pace and eases out on the last (`glideEase`), and the
- * camera follows it (main.js).
+ * A step taken by hand eases in and out, with a small hop. On a walk along
+ * a route the token glides instead, with no hop: it eases in on the first
+ * hex, crosses the middle ones at a steady pace and eases out on the last
+ * (`glideEase`), and the camera follows it, a little behind (main.js).
  */
 
 /**
@@ -27,9 +27,14 @@ export function glideMs(stepMs, walking) {
 /** How long a camera recentre takes. */
 export const CAMERA_GLIDE_MS = 420;
 /** How quickly the camera closes on the token while it follows a walk (time constant, ms). */
-export const CAMERA_FOLLOW_MS = 260;
-/** Height of the footstep hop, as a fraction of the hex size. */
-export const HOP = 0.1;
+export const CAMERA_FOLLOW_MS = 380;
+/** Height of the footstep hop of a step by hand, as a fraction of the hex size. A walk glides, with none (`hopOf`). */
+export const HOP = 0.06;
+
+/** The hop of a glide of `kind` (`glideKind`): a step by hand hops; a walk glides level. */
+export function hopOf(kind) {
+  return kind === 'both' ? HOP : 0;
+}
 
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
 
@@ -98,11 +103,11 @@ export function followShare(dt, tau = CAMERA_FOLLOW_MS) {
 
 /**
  * Where to draw the token on screen, gliding from `from` to `to` (screen
- * points) at raw progress `t`, with a hop of `HOP × size` at mid-step.
- * `k` is how far along it is (`glideEase`, `chain`); eased in and out if
- * not given.
+ * points) at raw progress `t`, with a hop of `hop × size` at mid-step
+ * (`hopOf`: none on a walk). `k` is how far along it is (`glideEase`,
+ * `chain`); eased in and out if not given.
  */
-export function tokenPoint(from, to, t, size, k = easeInOut(t)) {
+export function tokenPoint(from, to, t, size, k = easeInOut(t), hop = HOP) {
   const p = lerpPoint(from, to, k);
-  return { x: p.x, y: p.y - Math.sin(Math.PI * clamp01(t)) * HOP * size };
+  return { x: p.x, y: p.y - Math.sin(Math.PI * clamp01(t)) * hop * size };
 }
