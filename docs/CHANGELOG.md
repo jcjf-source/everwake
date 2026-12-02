@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Two saves that would not load
+Found by a save/restore fuzzer that ran the sim bots through the real turn pipeline (seeds sim-1 and sim-5). In both cases autosave wrote a state that `restoreGame` refuses, so the next reload landed on the recovery screen.
+- **A fight on the turn a scene opens:** an enemy beside the player could engage on the same turn as an `interact` that opened a scene, leaving a battle under a scene waiting for a choice (refused by `sceneProblem`). Winning that fight also skipped the spoils, so the technique pick was lost without a word. Enemies now hold off on the turn a scene opens and act on the next one (`src/systems/enemies.js createEnemyReaction`).
+- **A follow-up inside a delve:** a room that chains to a follow-up (the sealed door into the vault) left the delve's last room naming the door, so the save check refused the vault as "not a room of its site". The check now accepts a follow-up the last room chains to (`src/systems/sites.js chainsFrom`).
+- Tests: two regression tests in `tests/sites.test.js`.
+
 ### The sim plays a little more like a player
 - **Waystones are left alone:** the explorer opened every waystone it passed, and a hold won ends the expedition, so 40 of 144 expeditions (8 seeds × 6, every strategy) ended without the bot ever choosing to turn home. It now skips waystones and the pass, both in reach and when picking where to go (neither is ever spent, so they pulled it forever) (`tools/sim/policy.mjs skippedSite`).
 - **Only enemies in sight are avoided:** the bots routed around every enemy on a known hex. The game routes around those in sight only (`src/main.js enemyInfo`), so the bots now do the same (`seenEnemyAt`).
