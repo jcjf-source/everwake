@@ -20,7 +20,7 @@
  * Pure apart from what taking a choice gives. Simulation only (no DOM).
  */
 import { REWARD_POOLS, DECK_POOL_IDS, isRelicEntry } from '../data/rewards.js';
-import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned, isMastered } from './deck.js';
+import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned, isMastered, masteryRank } from './deck.js';
 import { pickWeighted, lootKind } from '../data/items.js';
 import { resolveGear } from '../data/gearLoot.js';
 import { takeItems, packFullEvent } from './inventory.js';
@@ -95,6 +95,8 @@ export function pickContextOf(game) {
     honed: (id) => isHoned(game, id),
     // Mastery (systems/deck.js): a hone on a mastered technique is kept for good.
     mastered: (id) => isMastered(game, id),
+    // Mastery ranks: the rank a mastered technique is at (0 when not mastered).
+    rank: (id) => masteryRank(game, id),
   };
 }
 
@@ -137,7 +139,9 @@ export function takeChoice(game, c, where = {}) {
     }
     case 'master': {
       const applied = takeDeckChoice(game, c);
-      return { applied, events: [{ type: 'techniqueMastered', technique: applied.card, ...where }], found: {} };
+      // A rank-up (systems/deck.js mastery ranks) is told as one.
+      const e = applied.rank ? { type: 'masteryRanked', technique: applied.card, rank: applied.rank, ...where } : { type: 'techniqueMastered', technique: applied.card, ...where };
+      return { applied, events: [e], found: {} };
     }
     default:
       throw new Error('takeChoice: not a reward choice');

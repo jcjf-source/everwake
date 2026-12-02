@@ -51,7 +51,27 @@ export const HOUND = Object.freeze({ at: 100, setBack: 85 });
  * how many can be mastered in all, so the deck you set out with stays one
  * you chose.
  */
-export const MASTERY = Object.freeze({ most: 8 });
+/**
+ * Mastery (systems/deck.js): `most` techniques mastered at once (second-nature
+ * ones, rank III, take no place). `discipline`: the points in a build tag
+ * that hold its discipline (each mastered technique counts 1 towards each
+ * of its tags, rank III 2); `disciplines`: the battle rule each one adds
+ * (systems/battleFlow.js battleRulesOf; data/relics.js BATTLE_RULE_DEFAULTS).
+ */
+export const MASTERY = Object.freeze({
+  most: 8,
+  discipline: 3,
+  disciplines: Object.freeze({
+    bleed: Object.freeze({ bleedPlus: 1 }), // the Bleed you deal is 1 deeper
+    burn: Object.freeze({ thorns: 2 }), // an enemy that strikes you takes 2
+    expose: Object.freeze({ exposePlus: 1 }), // Exposed adds 1 more
+    guard: Object.freeze({ blockPlus: 1 }), // every block card blocks 1 more
+    flurry: Object.freeze({ firstEnergy: 1 }), // 1 more energy on the first turn
+    spell: Object.freeze({ startFocus: 2 }), // 2 more Focus from the start
+    control: Object.freeze({ startWard: 3 }), // 3 Ward from the start
+    followUp: Object.freeze({ firstEnergy: 1 }), // 1 more energy on the first turn
+  }),
+});
 
 /**
  * Guardians (docs/THE_CENTRE.md §4.1; data/enemies.js `guardian`): the one

@@ -45,7 +45,7 @@ import {
 } from './expeditionText.js';
 import { createSceneBanner } from './sceneBanner.js';
 import { craftRow } from './craftText.js';
-import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, NO_MASTERY } from './pouchText.js';
+import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, describeDisciplines, NO_MASTERY } from './pouchText.js';
 import { projectRow, studyRow, describeTools } from './researchText.js';
 import { createWandererPicker } from './wandererPicker.js';
 
@@ -367,7 +367,8 @@ export function createSanctuaryPanel(el, handlers) {
 
   function renderMastery(v) {
     if (!el.mastery || !v.mastery) return;
-    el.masteryHeading.textContent = describeMasteryHeading(v.mastery.mastered.length, v.mastery.most);
+    el.masteryHeading.textContent = describeMasteryHeading(v.mastery.mastered.length, v.mastery.most, v.mastery);
+    if (el.disciplines) el.disciplines.textContent = describeDisciplines(v.mastery.disciplines);
     if (v.mastery.mastered.length === 0) {
       const li = document.createElement('li');
       li.className = 'pack-row pack-row--empty';

@@ -61,8 +61,29 @@ export function deckRows(deck) {
   });
 }
 
-/** "Mastered · 2 of 8". */
-export const describeMasteryHeading = (count, most) => `Mastered · ${count} of ${most}`;
+/** The heading over the mastered techniques: the places taken (second-nature ones take none, systems/deck.js). */
+export const describeMasteryHeading = (count, most, view = null) => {
+  if (!view) return `Mastered · ${count} of ${most}`;
+  const taken = most - view.left;
+  const second = view.mastered.length - taken;
+  return `Mastered · ${taken} of ${most} places${second > 0 ? ` · ${second} second nature` : ''}`;
+};
+
+const RANK = ['', 'I', 'II', 'III'];
+
+/** The disciplines (systems/deck.js disciplinesOf) as one line: held ones first, with what they give, then the rest with their points. */
+export function describeDisciplines(list, need = 3) {
+  if (!list?.length) return '';
+  const held = list.filter((d) => d.held).map((d) => `${DISCIPLINE_NAMES[d.tag] ?? d.tag} (${DISCIPLINE_TEXT[d.tag] ?? ''})`);
+  const near = list.filter((d) => !d.held).map((d) => `${DISCIPLINE_NAMES[d.tag] ?? d.tag} ${d.points}/${need}`);
+  return [held.length ? `Disciplines held: ${held.join('; ')}` : 'No discipline held yet', near.length ? `growing: ${near.join(', ')}` : ''].filter(Boolean).join(' · ');
+}
+export const DISCIPLINE_NAMES = Object.freeze({ bleed: 'Bleed', burn: 'Burn', expose: 'Expose', guard: 'Guard', flurry: 'Flurry', spell: 'Spellcraft', control: 'Control', followUp: 'Follow-up' });
+export const DISCIPLINE_TEXT = Object.freeze({
+  bleed: 'the Bleed you deal is 1 deeper', burn: 'an enemy that strikes you takes 2', expose: 'Exposed adds 1 more',
+  guard: 'every block blocks 1 more', flurry: '1 more energy on the first turn', spell: '2 more Focus from the start',
+  control: '3 Ward from the start', followUp: '1 more energy on the first turn',
+});
 
 /** What the sanctuary says when nothing is mastered. */
 export const NO_MASTERY = 'Nothing mastered yet. Beat the guard of a site and you can master a technique from your deck: it then starts in your deck on every expedition, and keeps any hone you give it.';
@@ -77,7 +98,9 @@ export function masteryRows(view, armed = null) {
     const name = `${battleCardDef(m.id)?.name ?? m.id}${m.honed ? '+' : ''}`;
     const sure = armed === m.id;
     return {
-      id: m.id, name, detail: `${def.cost} energy · ${def.about}${m.honed ? ' (honed for good)' : ' (hone it on an expedition and it stays honed)'}`,
+      id: m.id, name,
+      // Its rank (systems/deck.js): what it is, and how to take it higher.
+      detail: `Rank ${RANK[m.rank] ?? 'I'} · ${def.cost} energy · ${def.about}${m.rank === 3 || (m.max === 2 && m.rank === 2) ? ' (second nature: it takes no place, and counts twice towards its disciplines)' : m.honed ? ' (honed for good; beat a guard to make it second nature)' : ' (hone it on an expedition and it stays honed; or beat a guard to rank it up)'}`,
       forget: {
         text: sure ? 'Forget for good?' : 'Forget',
         label: sure ? `Press again to forget ${name}: it will no longer start in your deck`

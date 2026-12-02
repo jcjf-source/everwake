@@ -23,6 +23,8 @@ import { buyUpgrade, upgradeView } from '../../src/systems/progression.js';
 import { doResearch, needsOf, researchView, study } from '../../src/systems/research.js';
 import { PROJECT_IDS } from '../../src/data/research.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
+import { isMastered, masteryLeft, masteryRank, disciplinesOf } from '../../src/systems/deck.js';
+export { masteryRank, disciplinesOf };
 import { tierIndexOf } from '../../src/world/tiers.js';
 import { sceneEvent, scenePick } from '../../src/systems/sites.js';
 import { optionsOf, eventContextOf } from '../../src/systems/events.js';
@@ -298,7 +300,14 @@ export function createExplorer(strategy) {
  */
 export function sceneChoice(game, { mastery = true } = {}) {
   // A mastery pick (systems/deck.js): the first technique offered, or none when the run is played without mastery.
-  if (scenePick(game)?.pool === 'master') return { type: 'eventPick', choice: mastery ? 0 : null };
+  if (scenePick(game)?.pool === 'master') {
+    if (!mastery) return { type: 'eventPick', choice: null };
+    // Mastery ranks: with four or more mastered (or no place left), a rank-up first, else the first offered.
+    const choices = scenePick(game).choices;
+    const ranks = choices.map((c, i) => (isMastered(game, c.master) ? i : -1)).filter((i) => i >= 0);
+    const many = (game.progress.mastered ?? []).length >= 4 || masteryLeft(game) === 0;
+    return { type: 'eventPick', choice: many && ranks.length ? ranks[0] : choices.findIndex((c) => !isMastered(game, c.master)) >= 0 ? choices.findIndex((c) => !isMastered(game, c.master)) : 0 };
+  }
   // W04: a reward pick. A heal when under half health, else the first choice; never nothing.
   const offer = scenePick(game);
   if (offer && offer.pool === 'cut') return { type: 'eventPick', choice: null };

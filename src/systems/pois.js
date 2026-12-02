@@ -63,7 +63,7 @@ import { bandItems } from './bands.js';
 import { SHIFT } from '../data/expeditionTuning.js';
 import { SIGHTING } from '../data/sighting.js';
 import { siteGuards } from './enemies.js';
-import { masteryLeft } from './deck.js';
+import { canGrowMastery } from './deck.js';
 import { threatOf } from './threat.js';
 import { startBattle } from './battleFlow.js';
 
@@ -114,7 +114,7 @@ export function poiState(game, h) {
 function guardOf(game, poi) {
   const e = siteGuards(game, poi)[0];
   if (!e || !game.memory?.isKnown?.(e.position)) return {};
-  return { guard: { id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e), masters: masteryLeft(game) > 0 } };
+  return { guard: { id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e), masters: canGrowMastery(game) } };
 }
 
 /** The `discovered` event for `poi`, drawing its site event first (W05). */
