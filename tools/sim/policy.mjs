@@ -20,6 +20,9 @@ import { roomFor, countOf } from '../../src/systems/inventory.js';
 import { fromBattleAction } from '../../src/systems/battleFlow.js';
 import { craft, craftView } from '../../src/systems/crafting.js';
 import { buyUpgrade, upgradeView } from '../../src/systems/progression.js';
+import { doResearch, needsOf, researchView, study } from '../../src/systems/research.js';
+import { PROJECT_IDS } from '../../src/data/research.js';
+import { ENEMY_TYPES } from '../../src/data/enemies.js';
 import { tierIndexOf } from '../../src/world/tiers.js';
 import { sceneEvent, scenePick } from '../../src/systems/sites.js';
 import { optionsOf, eventContextOf } from '../../src/systems/events.js';
@@ -112,9 +115,24 @@ const isFrontier = (game, h) => DIRECTIONS.some((_, i) => {
   return game.world.has(n) && !game.memory.isKnown(n);
 });
 
-/** Is a node worth gathering (its resource still wanted)? */
-/** Worth gathering: under what the bot wants, and (data/items.js `carry`) room for it in the pack. */
-const wanted = (game, resource) => countOf(game.player.inventory, resource) < (WANT[resource] ?? 0) && roomFor(game.player.inventory, resource) > 0;
+/**
+ * How many of `resource` the next Workshop project could use: the most any
+ * unfinished project's next level asks for, among those whose other needs
+ * (lore read, research done, relics known) are already met.
+ */
+function researchWant(game, resource) {
+  let most = 0;
+  for (const id of PROJECT_IDS) {
+    const needs = needsOf(game, id);
+    if (!needs || needs.some((n) => n.kind !== 'item' && n.have < n.need)) continue;
+    for (const n of needs) if (n.kind === 'item' && n.id === resource) most = Math.max(most, n.need);
+  }
+  return most;
+}
+
+/** Worth gathering: under what the bot wants (for crafting, the road, or the next project), and (data/items.js `carry`) room for it in the pack. */
+const wanted = (game, resource) => countOf(game.player.inventory, resource) < Math.max(WANT[resource] ?? 0, researchWant(game, resource))
+  && roomFor(game.player.inventory, resource) > 0;
 
 /**
  * The next exploration target: the cheapest frontier hex (or, for the
@@ -298,7 +316,12 @@ export function sceneChoice(game, { mastery = true } = {}) {
   if (event.puzzle === 'door') return { type: 'eventChoose', option: event.options.findIndex((o) => o.speak === undefined) };
   const options = optionsOf(event, eventContextOf(game)).filter((o) => o.available);
   const low = game.player.health < 0.5 * game.player.maxHealth;
-  const pick = (low && options.find((o) => !o.risk)) || options[0];
+  // The Workshop's wants first: an option that gives what a project still needs (an anomaly sample,
+  // mostly), else one that studies a kind not yet studied.
+  const effectsOf = (o) => event.options[o.index].outcomes.flatMap((x) => x.effects);
+  const forResearch = options.find((o) => effectsOf(o).some((e) => e.items && Object.keys(e.items).some((id) => countOf(game.player.inventory, id) < researchWant(game, id))));
+  const studies = options.find((o) => effectsOf(o).some((e) => e.study && !(game.progress.studied ?? []).includes(e.study)));
+  const pick = (low && options.find((o) => !o.risk)) || forResearch || studies || options[0];
   return { type: 'eventChoose', option: pick.index };
 }
 
@@ -337,10 +360,30 @@ function blowOf(b, a) {
  *  - when what is coming would hurt (more than the block you have): a dodge
  *    against one heavy blow, else the block card that covers it best;
  *  - a heal at half health or less;
+ *  - a charged card that helps (Might, Ward, sleep), in a hard fight;
  *  - a charged strike that kills or hits a crowd (`spend: 'free'`: any that lands);
  *  - the attack that does most for its energy (statuses first);
  *  - any block left to play, then End turn.
+ *
+ * Charged cards (the pouch: few uses for the whole expedition) are kept for
+ * **hard fights** (`hardFight`): a guard, an elite, a champion, the Hound,
+ * a guardian, three foes or more, foes with half again your health between
+ * them, or you at half health. There (and always with `spend: 'free'`)
+ * they are played like any other card; elsewhere only to finish a fight or
+ * hit a crowd. Before this, the bots kept them for so long that a charge
+ * was spent about once in five fights with a pouch.
  */
+
+/** Is the battle under way a hard one, worth spending charges on? */
+export function hardFight(game) {
+  const b = game.battle;
+  const p = b.player();
+  const foes = living(b);
+  if (p.health <= p.maxHealth / 2 || foes.length >= 3) return true;
+  if (foes.reduce((n, e) => n + e.health, 0) >= p.health * 1.5) return true;
+  return foes.some((e) => e.affixes.length > 0 || ENEMY_TYPES[e.type].hunter || ENEMY_TYPES[e.type].guardian
+    || !!game.enemies.list.find((x) => x.id === e.id)?.site);
+}
 export function battleChoice(game, { spend = 'frugal' } = {}) {
   const b = game.battle;
   const opts = b.options();
@@ -350,6 +393,9 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
   const pick = (a) => fromBattleAction(a);
   const find = (f) => opts.find(f);
   const cards = opts.filter((a) => a.type === 'card');
+  // Charged cards play as any other in a hard fight (or with spend: 'free').
+  const useCharged = spend === 'free' || hardFight(game);
+  const allowed = (a) => useCharged || !isCharged(b, a);
   /** What the enemies' shown attacks would take past your block and dodge. */
   const blows = foes.map((e) => b.previewIntent(e.id)?.total ?? 0).sort((x, y) => y - x);
   const heaviest = blows[0] ?? 0;
@@ -378,7 +424,7 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
     return e ? (b.previewIntent(e.id) ? 0 : 1000) + e.health : 0;
   };
   // Cards that cost nothing (not the Smoke Bomb): always worth it.
-  const free = cards.filter((a) => cardOf(b, a).cost === 0 && !cardOf(b, a).fleeAnywhere && !isCharged(b, a)).sort((x, y) => aim(x) - aim(y))[0];
+  const free = cards.filter((a) => cardOf(b, a).cost === 0 && !cardOf(b, a).fleeAnywhere && allowed(a)).sort((x, y) => aim(x) - aim(y))[0];
   if (free) return pick(free);
 
   const strikes = opts.filter((a) => a.type === 'strike' || (a.type === 'card' && cardOf(b, a).attack))
@@ -387,12 +433,14 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
     .map((x) => ({ ...x, costly: (b.player().dodge > 0 ? 0 : Math.max(0, x.back - p.block)) >= 2 }));
   const safe = strikes.filter((x) => !x.costly || x.kills > 0);
   // A blow that fells an enemy (a gear blow before a charged one, the cheapest first).
-  const kill = strikes.filter((x) => x.kills > 0 && (!x.charged || spend === 'free' || foes.length === x.kills || share <= 0.5))
+  const kill = strikes.filter((x) => x.kills > 0 && (!x.charged || useCharged || foes.length === x.kills))
     .sort((x, y) => y.kills - x.kills || Number(x.charged) - Number(y.charged) || x.cost - y.cost)[0];
   if (kill) return pick(kill.a);
 
   // What is coming would hurt: dodge one heavy blow, else block.
-  const guards = cards.filter((a) => !isCharged(b, a) && !cardOf(b, a).attack && (cardOf(b, a).block || cardOf(b, a).dodge));
+  const guards = cards.filter((a) => allowed(a) && !cardOf(b, a).attack && (cardOf(b, a).block || cardOf(b, a).dodge))
+    // Gear first: a charged block only when no gear one is in hand.
+    .sort((x, y) => Number(isCharged(b, x)) - Number(isCharged(b, y)));
   if (need >= 3 || (need > 0 && need >= p.health)) {
     const dodge = guards.find((a) => cardOf(b, a).dodge);
     if (dodge && p.dodge === 0 && heaviest >= 6 && heaviest * 2 >= coming) return pick(dodge);
@@ -406,6 +454,15 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
     if (surge) return pick(surge);
   }
 
+  // A charged card that helps for the rest of the fight (Might, Ward) or stops the heaviest blow (sleep), in a hard fight.
+  if (useCharged) {
+    const helps = cards.filter((a) => isCharged(b, a) && !cardOf(b, a).attack && !cardOf(b, a).heal && !cardOf(b, a).block && !cardOf(b, a).fleeAnywhere);
+    // Aimed at the enemy with the heaviest blow coming.
+    const heavy = (a) => (a.target === undefined ? 0 : -(b.previewIntent(a.target)?.total ?? 0));
+    const help = helps.sort((x, y) => heavy(x) - heavy(y))[0];
+    if (help) return pick(help);
+  }
+
   // A charged strike that hits two or more.
   const crowd = safe.filter((x) => x.charged && ((cardOf(b, x.a).attack.all && foes.length >= 2) || (spend === 'free' && x.damage > 0)))
     .sort((x, y) => y.damage - x.damage)[0];
@@ -413,7 +470,7 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
 
   // The best gear attack for its energy; a card that leaves a status goes first.
   const status = (a) => { const c = cardOf(b, a); return c && (c.expose || c.bleed || c.stagger) ? 1 : 0; };
-  const best = safe.filter((x) => !x.charged && x.damage > 0)
+  const best = safe.filter((x) => (!x.charged || useCharged) && x.damage > 0)
     .sort((x, y) => status(y.a) - status(x.a) || y.damage / y.cost - x.damage / x.cost || aim(x.a) - aim(y.a))[0];
   if (best) return pick(best.a);
   // Only countering enemies to hit: put block up first, so the next blow is safe.
@@ -435,8 +492,11 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
 
 /**
  * Between expeditions: buy upgrades (cheapest next level among BUY, while
- * affordable), then craft cards, highest tier first, while the pouch has
- * room. Returns `{ bought: [id], crafted: [id] }`.
+ * affordable); in the Workshop, study every relic and sample that can be
+ * studied and do every project level that can be done (it lasts, so it
+ * comes before crafting, which spends the same materials); then craft
+ * cards, highest tier first, while the pouch has room.
+ * Returns `{ bought: [id], researched: [id:level], studied: [relic|sample], crafted: [id] }`.
  */
 export function prepare(game) {
   const bought = [];
@@ -446,6 +506,20 @@ export function prepare(game) {
     buyUpgrade(game, can.id);
     bought.push(can.id);
   }
+  const researched = [];
+  for (;;) {
+    const can = researchView(game).projects.find((p) => p.check.ok);
+    if (!can) break;
+    const r = doResearch(game, can.id);
+    researched.push(`${can.id}:${r.event.level}`);
+  }
+  // Studies after research: a sample a project still wants is kept for it.
+  const studied = [];
+  for (const s of researchView(game).studies) {
+    const sample = s.target.sample;
+    if (sample && countOf(game.player.inventory, sample) <= researchWant(game, sample)) continue;
+    if (s.check.ok && study(game, s.target).ok) studied.push(s.target.relic ?? sample);
+  }
   const crafted = [];
   for (;;) {
     const can = craftView(game).filter((c) => c.check.ok).sort((a, b) => b.def.tier - a.def.tier)[0];
@@ -453,7 +527,7 @@ export function prepare(game) {
     craft(game, can.id);
     crafted.push(can.id);
   }
-  return { bought, crafted };
+  return { bought, researched, studied, crafted };
 }
 
 /** Distance tier of the player's hex (0 inner, 1 mid, 2 deep). */

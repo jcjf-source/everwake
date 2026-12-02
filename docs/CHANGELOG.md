@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The simulation, brought up to date
+- **Charged cards:** "charges used per battle 0" was a median over every fight, most with no charged card in hand. The bots did spend charges, but only about one fight in five with a pouch, keeping them for a last kill or a crowd. They now spend them in hard fights (`tools/sim/policy.mjs hardFight`: guards, elites, champions, the Hound, guardians, three foes or more, a strong pack, or at half health), Might, Ward and sleep included: a charge is spent in about a third of fights with a pouch.
+- **The Workshop:** the bots research every project level they can between expeditions (before crafting), study relics and the samples no project wants, gather materials for the next project, and take anomaly samples at the fields' hearts when a project needs one.
+- **The report:** a `research` column, a `charges:` line (spent, brought home, lost to a defeat) in place of the median, and lines for what was researched (and by which expedition) and studied.
+- Tests: `tests/simBots.test.js`.
+
 ### Less road, more choices
 - **A fifth more sites** (`world/poiPlacement.js`: `CELL_CHANCE` 0.7 → 0.85, `SAME_TYPE_SPACING` 9 → 8; POI layout 7, enemy layout 6 as the guards follow). Over six sim worlds, 171 → 205 sites and 22 → 27 in the Inner Wilds; the mean gap to the nearest site is 7.3 → 6.7 hexes. **Saves from before won't load** (a different world generator): start a new world.
 - **A third fewer travel events:** 8 in 100 per check in the Quiet, 16 at Wake 50, 24 at Wake 100 (was 12, 22, 32). Sightings of the new sites make up some of the stops.

@@ -85,7 +85,7 @@ Started from play: fights were won by playing every attack and then whatever blo
   - Stone Sign and Siphon are the strongest cards of their rarity; Warded and Hushed do little that can be measured;
   - cards that need a partner (Flare, Rupture, Entrench, the Focus cards) have not been tested with one;
   - elites are scarce in the Inner Wilds (0 to 4 in the worlds counted).
-- [ ] The expedition simulation's bots never spend a charged card in a fight ("charges used per battle 0"): find out why, so the simulation says something about them.
+- [x] The expedition simulation's bots "never spent a charged card" (2026-12-02): the line was a median, and most fights have no charged card in hand; they did spend, but only about one fight in five with a pouch, because the policy kept charges for a last kill or a crowd. They now spend them in hard fights (`policy.mjs hardFight`), research and study in the Workshop between expeditions, and take anomaly samples a project wants. The report gives charges spent, brought home and lost, and the Workshop's progress.
 - [ ] Look at the technique pick on screen with rarity on the card faces (only the hand has been checked).
 - [ ] The aim preview still shows a counter's answer for a spell or a blow with Reach when a card is dragged at a lone enemy.
 
