@@ -35,7 +35,7 @@ export const RELIC_SLOTS = 2;
  *  - `enemyDamage: n`: every enemy blow deals n more;
  *  - `bleedPlus: n`: Bleed you apply is n higher; `startBleed: n`: you
  *    start each fight with Bleed n;
- *  - `exposePlus: n`: blows on an Exposed enemy deal n more still;
+ *  - `exposePlus: n`: a card that strikes an Exposed enemy deals n more still;
  *    `blockLess: n`: your block cards give n less (at least 1);
  *  - `startWard: n`: you start each fight with Ward n;
  *  - `firstEnergy: n`: n more energy on the first turn of a fight;

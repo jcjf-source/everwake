@@ -31,7 +31,7 @@ const times = (n) => (n > 1 ? ` (${n} hits)` : '');
 /** What each status is called, and what it does (for labels). */
 export const STATUS_TEXT = Object.freeze({
   bleed: { name: 'Bleed', about: 'takes that much damage at the start of its turn, then 1 less each turn' },
-  exposed: { name: 'Exposed', about: 'blows on it deal 2 more, for that many of your turns' },
+  exposed: { name: 'Exposed', about: 'each card that strikes it deals 2 more, for that many of your turns' },
   staggered: { name: 'Staggered', about: 'its blows deal 2 less, for that many turns' },
   burn: { name: 'Burn', about: 'takes that much damage at the start of its turn, then half as much each turn' },
   lulled: { name: 'Asleep', about: 'does nothing for that many turns' },
@@ -97,7 +97,7 @@ export function describeBattleEvent(e) {
       return `${what}: ${e.damage} damage${notes.length ? ` (${notes.join(', ')})` : ''}${e.bleed ? ` · you are bleeding (${e.bleed})` : ''} · health ${e.health}/${e.maxHealth}`;
     }
     case 'battleEnemyMissed': return e.charge ? `${The(e.enemy)} charges past you` : `${The(e.enemy)} misses`;
-    case 'battleEnemyWait': return `${The(e.enemy)} ${WAIT_TEXT[e.name] ?? 'waits'}`;
+    case 'battleEnemyWait': return `${The(e.enemy)} ${WAIT_TEXT[e.name] ?? 'waits'}${e.block ? ` (${e.block} block)` : ''}`;
     // A blow from behind a ward that was broken: it never comes.
     case 'battleEnemyBroken': return `${The(e.enemy)}’s ward is broken: the blow never comes`;
     case 'battleEnemyPhase': return `${The(e.enemy)} is hurt, and stands the harder for it`;
@@ -254,7 +254,8 @@ export function describeIntent(battle, e) {
     }
     case 'wait': {
       const what = { windUp: 'is gathering itself: it charges next turn', channel: 'is drawing in light', circle: 'is circling', asleep: 'is asleep: it will do nothing this turn' }[it.name] ?? 'is waiting';
-      return it.open ? `${what} · off balance: blows on it deal ${it.open} more` : what;
+      const also = [it.block ? `will take up ${it.block} block` : '', it.open ? `off balance: each card that strikes it deals ${it.open} more` : ''].filter(Boolean);
+      return [what, ...also].join(' · ');
     }
     case 'counter': {
       const d = battle.previewCounter(e.id);
@@ -325,7 +326,8 @@ export function briefIntent(battle, e) {
       const n = turnsToAttack(e);
       const what = { windUp: 'Winding up', channel: 'Drawing in light', circle: 'Circling' }[it.name] ?? 'Waiting';
       if (it.open) return `${what} · takes +${it.open}`;
-      return n ? `${what} · strikes in ${n}` : what;
+      const shield = it.block ? ` · +${it.block} block` : '';
+      return n ? `${what}${shield} · strikes in ${n}` : `${what}${shield}`;
     }
     case 'counter': {
       const d = battle.previewCounter(e.id);

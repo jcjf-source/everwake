@@ -80,12 +80,13 @@ Started from play: fights were won by playing every attack and then whatever blo
 - [x] Champions (two affixes, an epic technique or better) and the affixes Wakeful, Hushed and Rallying (2026-11-29)
 - [ ] **Playtest gate.** None of the above has been played by hand; everything known about it comes from the bots. Play a run to the Mid Wilds before tuning further.
 - [ ] Tuning the labs point at, to settle after the playtest:
-  - an enraged, vengeful champion bear may be unbeatable (the bots beat it 13% to 40% of the time);
+  - (2026-12-02: no longer rolls in the Mid Wilds, see below) an enraged, vengeful champion bear may be unbeatable (the bots beat it 13% to 40% of the time);
   - elite boars: deaths to boars doubled for two of the three expedition bots;
   - Stone Sign and Siphon are the strongest cards of their rarity; Warded and Hushed do little that can be measured;
   - cards that need a partner (Flare, Rupture, Entrench, the Focus cards) have not been tested with one;
   - elites are scarce in the Inner Wilds (0 to 4 in the worlds counted).
 - [x] The expedition simulation's bots "never spent a charged card" (2026-12-02): the line was a median, and most fights have no charged card in hand; they did spend, but only about one fight in five with a pouch, because the policy kept charges for a last kill or a crowd. They now spend them in hard fights (`policy.mjs hardFight`), research and study in the Workshop between expeditions, and take anomaly samples a project wants. The report gives charges spent, brought home and lost, and the Workshop's progress.
+- [x] Ordinary fights last longer and cost something (2026-12-02): roaming enemies have about twice the health, Exposed and off balance count once a card, the wisp shields itself while it channels, guards and champions are a smaller step up, and an enraged, vengeful champion no longer rolls before the Deep Frontier. Player cards are to be rebalanced next, against the longer fights.
 - [ ] Look at the technique pick on screen with rarity on the card faces (only the hand has been checked).
 - [ ] The aim preview still shows a counter's answer for a spell or a blow with Reach when a card is dragged at a lone enemy.
 

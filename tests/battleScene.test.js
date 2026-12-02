@@ -469,7 +469,8 @@ test('the scene\'s enemies, intents, statuses and status line', () => {
   assert.equal(said({ kind: 'wait', name: 'channel' }), 'is drawing in light');
   assert.equal(said({ kind: 'ward', block: 5 }), 'will ward every enemy (5 block each)');
   assert.equal(said({ kind: 'roar', rage: 2 }), 'will roar (+2 attack for the rest of the fight)');
-  assert.equal(said({ kind: 'wait', name: 'circle', open: 2 }), 'is circling · off balance: blows on it deal 2 more');
+  assert.equal(said({ kind: 'wait', name: 'circle', open: 2 }), 'is circling · off balance: each card that strikes it deals 2 more');
+  assert.equal(said({ kind: 'wait', name: 'channel', block: 8 }), 'is drawing in light · will take up 8 block');
   assert.match(said({ kind: 'counter', name: 'parry', less: 3 }), /^stands ready to parry: each card that strikes it is answered, /);
   // The plate says it in a few words, and each intent has a pose.
   const brief = (type, intent, turns = 0) => BT.briefIntent(b, { id: 1, type, intent, turns });

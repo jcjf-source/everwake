@@ -11,7 +11,7 @@ import { hex, hexDistance, hexNeighbors } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
 import { WORLD } from '../src/data/expeditionTuning.js';
 import { ENEMY_TYPES } from '../src/data/enemies.js';
-import { AFFIXES, AFFIX_IDS, ELITE, CHAMPION, ELITE_FROM, RANKS, affixDef, affixesProblem, rankOf, rankedHealth, rewardOf } from '../src/data/elites.js';
+import { AFFIXES, AFFIX_IDS, ELITE, CHAMPION, ELITE_FROM, KEPT_APART, RANKS, affixDef, affixesProblem, rankOf, rankedHealth, rewardOf, together } from '../src/data/elites.js';
 import { BATTLE_CARDS, RARITIES, TECHNIQUE_IDS } from '../src/data/battleCards.js';
 import { tierDefOf, tierIndexOf } from '../src/world/tiers.js';
 import { eliteOf, enemyMaxHealth } from '../src/systems/bands.js';
@@ -92,6 +92,7 @@ test('the world decides which enemies are elites and champions: seeded, never ne
       assert.equal(affixesProblem(e.elite), null);
       assert.ok(e.elite.length >= 1 && hexDistance(e.home, world.sanctuary) >= ELITE_FROM);
       if (e.elite.length === 2) assert.ok(tierIndexOf(world, e.home) > 0, 'no champion in the Inner Wilds');
+      if (e.elite.length === 2) assert.ok(together(...e.elite, tierIndexOf(world, e.home)), 'never a pair kept apart this near home');
     }
   }
   // The same in a second game of the same world, and it survives a save.
@@ -318,4 +319,25 @@ test('names: an elite goes by its affix, a champion by its rank, and neither is 
   assert.equal(battleText.eliteName('bear', null), 'Bear');
   assert.equal(enemyText.rankedName('bear', ['warded', 'hushed']), 'Champion Bear (Warded, Hushed)');
   assert.equal(enemyText.describeRank(null), '');
+});
+
+test('a champion never carries a pair kept apart nearer home than it may: enraged and vengeful only in the Deep Frontier', () => {
+  assert.deepEqual(KEPT_APART.map((k) => [...k.affixes, k.from]), [['enraged', 'vengeful', 2]]);
+  assert.equal(together('enraged', 'vengeful', 1), false);
+  assert.equal(together('vengeful', 'enraged', 0), false);
+  assert.equal(together('enraged', 'vengeful', 2), true);
+  assert.equal(together('enraged', 'warded', 1), true);
+  // Over many homes in the Mid Wilds, no champion comes out with both, and every other pair still can.
+  const mid = [];
+  for (let q = -WORLD.radius; q <= WORLD.radius; q++) {
+    for (let r = -WORLD.radius; r <= WORLD.radius; r++) {
+      const home = { q, r };
+      if (!world.has(home) || tierIndexOf(world, home) !== 1) continue;
+      const elite = eliteOf(world, { type: 'bear', home });
+      if (elite?.length === 2) mid.push(elite.slice().sort().join('+'));
+    }
+  }
+  assert.ok(mid.length > 50, `${mid.length} mid champions`);
+  assert.ok(!mid.includes('enraged+vengeful'));
+  assert.ok(mid.includes('enraged+warded') && mid.includes('vengeful+wakeful'));
 });

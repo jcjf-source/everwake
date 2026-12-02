@@ -212,7 +212,7 @@ export const BAND_EFFECTS = Object.freeze({
  */
 export const TIERS = Object.freeze([
   Object.freeze({ id: 'inner', name: 'Inner Wilds', from: 0, health: 0, damage: 0 }),
-  Object.freeze({ id: 'mid', name: 'Mid Wilds', from: 35, health: 10, damage: 2 }),
+  Object.freeze({ id: 'mid', name: 'Mid Wilds', from: 35, health: 8, damage: 1 }),
   Object.freeze({ id: 'deep', name: 'Deep Frontier', from: 80, health: 22, damage: 4 }),
 ]);
 

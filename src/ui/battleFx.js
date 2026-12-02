@@ -114,7 +114,7 @@ export function battleFx(events) {
         if (e.bleed) float('player', `Bleed ${e.bleed}`, 'status', t + 120);
         break;
       case 'battleEnemyMissed': beat(); float('player', 'Miss', 'miss', t); sound('dodge'); break;
-      case 'battleEnemyWait': beat(); break;
+      case 'battleEnemyWait': beat(); if (e.block) { float(e.id, `+${e.block} block`, 'block', t); sound('block'); } break;
       case 'battleEnemyBroken': beat(); float(e.id, 'Ward broken', 'miss', t); sound('guarded'); break;
       case 'battleEnemyPhase': float(e.id, 'Hurt: it stands harder', 'status', t + 160); sound('roar', t + 160); break;
       case 'battleEnemyDefend':
