@@ -99,6 +99,7 @@ export function createEventPanel(el, handlers) {
       b.className = 'event-option event-option--pick event-pick';
       b.dataset.option = String(c.index);
       b.dataset.kind = c.face.kind;
+      if (c.face.rankUp) b.dataset.rankUp = '';
       if (c.face.rarity) b.dataset.rarity = c.face.rarity;
       b.setAttribute('aria-label', c.label);
       const key = document.createElement('span');

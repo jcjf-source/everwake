@@ -1457,7 +1457,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .event-options[data-pick="1"] { grid-template-columns: minmax(0, 22rem); justify-content: center; }
 .event-options[data-pick="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .event-options[data-pick="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.event-options[data-pick="4"] .battle-card { --card-w: 10rem; }
+.event-options[data-pick="4"] .battle-card { --card-w: min(10rem, calc((100vw - 14rem) / 4)); }
 .event-dialog .pack-message:empty { display: none; }
 .event-options[data-pick] > li { display: flex; }
 .event-options__skip { grid-column: 1 / -1; }
@@ -1535,7 +1535,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   .event-pick { min-height: 0; padding: 0.8rem 0.9rem 0.9rem; gap: 0.6rem; }
   .event-pick--card { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "head head" "card body"; align-items: center; text-align: left; column-gap: 0.9rem; }
   .event-pick--card .event-pick__head { grid-area: head; }
-  .event-pick--card .battle-card { --card-w: 6.6rem; grid-area: card; }
+  .event-pick--card .battle-card { --card-w: 5.6rem; grid-area: card; }
   .event-pick--card .event-option__body { grid-area: body; }
   .event-pick--art { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "head head" "art body"; align-items: center; text-align: left; column-gap: 0.9rem; }
   .event-pick--art .event-pick__head { grid-area: head; }
@@ -1589,9 +1589,14 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 
 /* A technique's card says everything about it: on a screen with room for the card, the tile is the card alone. */
 @media (min-width: 621px) and (min-height: 501px) {
-  .event-pick[data-kind="technique"] { min-height: 0; padding-bottom: 1.3rem; }
-  .event-pick[data-kind="technique"] .event-option__body { display: none; }
-  .event-pick .battle-card { --card-w: 11.5rem; }
+  .event-pick[data-kind="technique"], .event-pick[data-kind="master"] { min-height: 0; padding-bottom: 1.3rem; }
+  /* Never wider than its tile: an unfolded phone's three columns are narrow. */
+  .event-pick .battle-card { --card-w: min(11.5rem, calc((100vw - 12.5rem) / 3)); }
+}
+/* Its words go too, and those of one to master (a rank-up keeps them: the card does not say what the rank gives). Not on a touch
+   screen on its side, an unfolded phone's too: that one shows no cards, so without the words the tile would be empty. */
+@media (min-width: 621px) and (min-height: 501px) and (not ((orientation: landscape) and (pointer: coarse) and (max-height: 760px))) {
+  .event-pick[data-kind="technique"] .event-option__body, .event-pick[data-kind="master"]:not([data-rank-up]) .event-option__body { display: none; }
 }
 
 /* ------------------------------------------------------------------ scenes: the place and its colours
@@ -1707,6 +1712,13 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .event-dialog[data-stage="taken"] .event-option { pointer-events: none; }
 /* A pick needs the room for its tiles: a shorter picture. */
 .event-dialog[data-stage="pick"] .event-banner, .event-dialog[data-stage="taken"] .event-banner { height: clamp(5.5rem, 13vh, 8rem); }
+@media (max-width: 620px) and (min-height: 501px) {
+  .event-dialog[data-stage="pick"] .event-banner, .event-dialog[data-stage="taken"] .event-banner { height: 3.6rem; }
+}
+/* (The phone on its side again: its line over the title is all there is of the picture.) */
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  .event-dialog[data-stage="pick"] .event-banner, .event-dialog[data-stage="taken"] .event-banner { height: auto; }
+}
 .event-option--skip .event-option__body { flex: none; }
 /* Tiles turn a little as they are dealt (css/motion.css): that must never start a sideways scroll. */
 .event-dialog { overflow-x: hidden; }
