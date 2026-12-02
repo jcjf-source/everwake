@@ -91,7 +91,7 @@ test('a guard holds its site: it never notices you, never moves, and says so', (
     const r = turns.perform(game, { type: 'wait' });
     assert.ok(r.ok);
     assert.ok(!r.events.some((e) => e.type === 'enemyDetected' || e.type === 'enemyEngaged'), 'it does not come for you');
-    assert.equal(r.interrupt, null);
+    assert.ok(!r.interrupt || r.interrupt.reason === 'discovery', 'nothing but a site sighted stops you'); // sites stand closer since POI layout 7
   }
   assert.equal(game.battle, null);
   assert.ok(hexEquals(guard.position, before));

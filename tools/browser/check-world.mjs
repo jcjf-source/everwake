@@ -237,10 +237,10 @@ async function verifyAutoWalk(w, h, isTouch) {
 /** A ruins scene: the site's button opens it, Escape doesn't leave it, an option is taken, and it closes. */
 async function verifyScene(name) {
   const ruins = world.pois
-    .filter((p) => p.type === 'ruins' && hexDistance(p, world.sanctuary) < 15)
+    .filter((p) => p.type === 'ruins') // the nearest ruins, however far (on this seed, past the Inner Wilds since POI layout 7)
     .sort((a, b) => hexDistance(a, world.sanctuary) - hexDistance(b, world.sanctuary))[0];
   const beside = ruins && hexNeighbors(ruins).find((x) => world.isWalkable(x) && !inSanctuaryWard(world, x));
-  if (!beside) { fail('no inner ruins with a walkable neighbour'); return; }
+  if (!beside) { fail('no ruins with a walkable neighbour'); return; }
   const g = standOn(createGame(world), beside);
   if (!g.changes.siteEvent(ruins)) g.changes.recordSiteEvent(ruins, 'ruinsCellarStair', 1);
   for (const e of g.enemies.list) if (hexDistance(e.position, beside) <= 8) g.enemies.kill(e);
@@ -446,6 +446,8 @@ async function verifyReturn(name) {
   // W13: the Workshop lists its projects; researching the rope makes it a tool at once.
   const projects = await ev(`document.querySelectorAll('#research-list button[data-key^="research:"]').length`);
   check(projects === 7, `the Workshop lists 7 projects (${projects})`);
+  // Let the screen's entrance finish first: a tap mid-animation lands where the tab is not yet.
+  await ev(`Promise.all(document.getElementById('sanctuary-dialog').getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished)).then(() => true, () => true)`);
   await clickEl('#tab-workshop');
   check(await ev(`!document.getElementById('panel-workshop').hidden && document.getElementById('panel-report').hidden`), 'the Workshop tab shows the workshop');
   await clickEl('#research-list button[data-key="research:rope"]');

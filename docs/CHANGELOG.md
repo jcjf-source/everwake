@@ -5,6 +5,29 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Less road, more choices
+- **A fifth more sites** (`world/poiPlacement.js`: `CELL_CHANCE` 0.7 → 0.85, `SAME_TYPE_SPACING` 9 → 8; POI layout 7, enemy layout 6 as the guards follow). Over six sim worlds, 171 → 205 sites and 22 → 27 in the Inner Wilds; the mean gap to the nearest site is 7.3 → 6.7 hexes. **Saves from before won't load** (a different world generator): start a new world.
+- **A third fewer travel events:** 8 in 100 per check in the Quiet, 16 at Wake 50, 24 at Wake 100 (was 12, 22, 32). Sightings of the new sites make up some of the stops.
+- **Walks glide:** on a walk the figure glides level from hex to hex with no footstep hop, at a slower and steadier pace (280 ms a hex on open ground, 40 more per point of move cost up to 400; was 220 + 60), and the camera trails it a little more softly (follow 260 → 380 ms). A single step by hand keeps a smaller hop (0.1 → 0.06 of a hex).
+- Sim (8 seeds × 3 expeditions): more sites an expedition (cautious 4 → 5, greedy 5 → 7.5, rusher 4 → 5) without more turns (greedy 316 → 283).
+- `check-world.mjs` uses the nearest ruins however far (the `everwake` seed's first ruins are now 32 hexes out).
+
+### The Wake can be settled
+- **Slaying the beasts the Wake brought** (transient enemies: its spawns after a site, those a scene brings; never the Hound) settles it by `WAKE.slainSettle` (4) each, the fight's own Wake counted first: a fight that slays one lowers the Wake on the whole (`systems/battleFlow.js endBattle`, source `slain`).
+- **Leaving a site be:** at a site's first choice, the event's own way of walking away (or, where it has none, a new last option, "Leave it be") forgoes the site and settles the Wake by `WAKE.leaveSettle` (6), more than opening it cost. It ends the site: no way on into deeper rooms. The option says "The land settles" (`systems/sites.js eventFor`, `LEAVE_OPTION`, effect `settle`, source `leave`). Not on a travel event, a lead, a pass or a later room.
+- **The floor:** neither takes the Wake below `WAKE.settleFloor` (two thirds) of the expedition's peak (`systems/wake.js settleWake`, `wakeFloor`). Events, the Wakestorm and the Hound lower it as before, with no floor.
+- Sim (8 seeds × 3 expeditions): expeditions run longer and further (greedy 231 → 316 turns; rusher reaching the Deep 17% → 42%), with fewer defeats for the rusher (79% → 58%).
+- Tests: `tests/wake.test.js`.
+
+### Smoother on phones (Firefox especially)
+- **Steady animation pacing:** the map's water, wind and weather (30 a second), the scene banner (20) and the battle scene's water were paced with `now - last >= 1000 / fps`. Display frames don't land exactly on that interval (Firefox rounds frame times to the millisecond: 33 ms against 33.3), so frames were dropped unevenly, 30 a second becoming a jerky 20–30. `core/frameGate.js` lets a frame come a little early and times the next from when this one was due, so the beat is even on 60 and 120 Hz screens.
+- **Fewer pixels where they don't show:** the weather canvas (rain, mist, cloud, redrawn 30 times a second over the whole screen) is drawn at up to 1.5 device pixels per CSS pixel (was 3), and on touch screens the WebGL terrain at up to 1.5 (was 2).
+- `check-world.mjs` waits for the sanctuary screen's entrance before tapping its Workshop tab (a faster frame made the tap land mid-animation).
+- Tests: `tests/frameGate.test.js`.
+
+### The wanderer's portrait is its model
+- **The picker's portrait** (new-world dialog and the sanctuary's Wanderer tab) is now rendered from the same 3D model as on the map: hood, pack, staff and lit lantern, in the chosen cloak and lantern, turned three-quarters to the viewer (`render/wandererPortrait.js`, one small shared WebGL renderer). Where WebGL can't be had it falls back to the 2D figure as before.
+
 ### Later scenes, and a run worth showing off
 - **Scenes that wait for later expeditions:** an event may name a `minExpedition` (2 at the earliest), and is drawn only from that expedition on (`systems/events.js eventCandidates`, given the expedition by sites and travel). Seven to start (`data/events/later.js`), built on a wanderer who keeps coming back: from the 2nd, *Your own cold fire* (travel) and *Another lantern* (a rival wanderer, ruins or camp); from the 3rd, *The risen watch* (ruins: three of the dead on the walls), *Something follows you* (travel, a bear that has learned your way out) and *The shrine that rose* (unique); from the 4th, *The waking stone* (unique, a cave: a relic for a great deal of Wake, or calm the land) and *The lost caravan* (camp). A site keeps the event drawn when it was sighted, so they turn up at sites found from then on. Two have room pictures (`ui/iconArt.js`).
 - **Highlights on return:** the report opens on the run's **heaviest blow** (and the card that struck it) and the **toughest foe felled** (the guardian above a champion, an elite, a site's guard, then by health). The tally keeps them (`bestHit`, `felled`; `enemyDefeated` now says the foe's affixes, and whether it was a guard or the guardian).

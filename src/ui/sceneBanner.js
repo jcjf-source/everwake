@@ -7,6 +7,7 @@
  * With reduced motion it is painted once and left.
  */
 import { drawSceneStill, drawSceneLive } from '../render/sceneArt.js';
+import { createFrameGate } from '../core/frameGate.js';
 
 const FPS = 20;
 
@@ -20,7 +21,7 @@ export function createSceneBanner(canvas, { motion = true, isShown = () => true 
   let place = null;
   let key = '';
   let raf = 0;
-  let last = 0;
+  const due = createFrameGate();
   let w = 0;
   let h = 0;
 
@@ -54,8 +55,7 @@ export function createSceneBanner(canvas, { motion = true, isShown = () => true 
   function tick(now) {
     raf = 0;
     if (!place || !isShown()) return;
-    if (now - last >= 1000 / FPS) {
-      last = now;
+    if (due(now, FPS)) {
       paint(now / 1000);
     }
     raf = requestAnimationFrame(tick);

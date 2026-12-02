@@ -124,6 +124,12 @@ export function waterSurfaceArrays(waters, isLand) {
 
 /** Frames per second for the water and the wind between repaints. */
 export const GL_AMBIENT_FPS = 30;
+/**
+ * The most device pixels per CSS pixel the terrain is drawn at. The scene (shadows included) is redrawn
+ * 30 times a second for the water and wind, so on a touch screen, which is a phone's or a tablet's GPU
+ * on a dense display, 1.5 (antialiased) is kept: about half the pixels of 2, and hard to tell apart.
+ */
+const MAX_RATIO = globalThis.matchMedia?.('(pointer: coarse)').matches ? 1.5 : 2;
 
 const SQ3 = Math.sqrt(3);
 const TAU = Math.PI * 2;
@@ -735,7 +741,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
    */
   function draw(frame, t) {
     const { width, height, view } = frame;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const ratio = Math.min(window.devicePixelRatio || 1, MAX_RATIO);
     if (width !== pxW || height !== pxH || ratio !== pxRatio) {
       renderer.setPixelRatio(ratio);
       renderer.setSize(width, height, false);

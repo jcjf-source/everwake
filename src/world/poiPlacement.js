@@ -42,20 +42,20 @@ import { GATED } from '../data/research.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { hexDistance, hexNeighbors } from './hex.js';
 
-/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. 3: W13, gated sites. 4: larger world, waystones 1/3/4 by tier. 5: the pass and its waystone. 6: the sanctuary by the south-west wall, waystones 1/4/6. */
-export const POI_LAYOUT_VERSION = 6;
+/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. 3: W13, gated sites. 4: larger world, waystones 1/3/4 by tier. 5: the pass and its waystone. 6: the sanctuary by the south-west wall, waystones 1/4/6. 7: a fifth more sites (CELL_CHANCE 0.7 → 0.85, SAME_TYPE_SPACING 9 → 8), so less empty road between them. */
+export const POI_LAYOUT_VERSION = 7;
 
 /** Cell size in hexes (axial). Must exceed MIN_SPACING. */
 export const CELL = 7;
 /** No two POIs closer than this (hex distance). */
 export const MIN_SPACING = 4;
 /** No two POIs of the same type closer than this. At most 2·CELL. */
-export const SAME_TYPE_SPACING = 9;
+export const SAME_TYPE_SPACING = 8;
 /** Hexes around the sanctuary kept clear. */
 export const SANCTUARY_CLEARANCE = 3;
 
 const CANDIDATES = 6;
-const CELL_CHANCE = 0.7;
+const CELL_CHANCE = 0.85;
 const MIN_SCORE = 0.45;
 const SALT = 0x9013a1e5;
 

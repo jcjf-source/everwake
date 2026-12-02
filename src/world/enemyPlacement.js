@@ -32,7 +32,7 @@ import { rankOf } from '../data/elites.js';
 import { hexDistance, hexNeighbor } from './hex.js';
 
 /** Bump when placement output changes (a golden test guards it). */
-export const ENEMY_LAYOUT_VERSION = 5; // 2: adders, crows, bears, wisps and warden husks. 3: none near the pass. 4: guards at every kind of site. 5: the sanctuary by the south-west wall
+export const ENEMY_LAYOUT_VERSION = 6; // 6: guards follow the denser sites (POI layout 7). 2: adders, crows, bears, wisps and warden husks. 3: none near the pass. 4: guards at every kind of site. 5: the sanctuary by the south-west wall
 
 /** Cell size in hexes (axial). */
 export const CELL = 8;

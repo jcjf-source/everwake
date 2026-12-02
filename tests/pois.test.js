@@ -191,7 +191,7 @@ test('placement golden fingerprint (bump POI_LAYOUT_VERSION if this changes on p
   const fp = hashString(w.pois.map((p) => `${p.q},${p.r},${p.type},${p.name},${p.uses}`).join(';'));
   assert.equal(`${w.pois.length}:${fp}`, GOLDEN);
 });
-const GOLDEN = '52:2658832208'; // W09: waystones (POI_LAYOUT_VERSION 2); W11: anomaly hearts; W13: gated sites (3); larger world (4); the pass and its waystone (5); the sanctuary by the south-west wall, waystones 1/4/6 (6)
+const GOLDEN = '57:4221502623'; // a fifth more sites (7); W09: waystones (POI_LAYOUT_VERSION 2); W11: anomaly hearts; W13: gated sites (3); larger world (4); the pass and its waystone (5); the sanctuary by the south-west wall, waystones 1/4/6 (6)
 
 test('finds are fixed by the seed and come from the type table', () => {
   const poi = { q: 3, r: -2, type: 'ruins' };

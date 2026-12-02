@@ -430,7 +430,7 @@
 .battle-card:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 3px; }
 
 /* A wide screen, or a phone on its side: the piles and actions sit in the bottom corners, beside the hand. */
-@media (min-width: 860px), (max-height: 500px) and (min-width: 600px) {
+@media (min-width: 860px), (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
   .battle-controls { position: static; display: block; padding-block: 2px 6px; }
   .battle-say { max-width: 44rem; margin: 0 auto; }
   .battle-corner { position: absolute; z-index: 3; bottom: max(18px, env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-end; gap: 14px; }
@@ -446,7 +446,7 @@
   .battle-basic--end { order: 9; min-height: 4.6rem; font-size: 1.45rem; }
 }
 /* A phone on its side has little height: smaller corners, and no standing hint. */
-@media (max-height: 500px) and (min-width: 600px) {
+@media (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
   .battle-top { padding-block: 0.2rem 0; }
   .battle-pile { --pile-w: calc(var(--card-w) * 0.45); }
   .battle-pilebox span { display: none; }

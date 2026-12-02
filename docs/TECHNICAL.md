@@ -406,6 +406,7 @@ Fights are battle scenes since G08 (see "Battle rules" and "Battle scene" below)
 - Camera transform must be shared by rendering and hit-testing.
 - Render visible tiles/entities only (or a practical viewport subset).
 - Use requestAnimationFrame for rendering only; game simulation remains action-based and pauses when idle.
+- Animations slower than the display (the ambient ticker in main.js, `ui/sceneBanner.js`, the battle scene's water) are paced by `core/frameGate.js createFrameGate()`, not `now - last >= 1000 / fps`, which drops frames unevenly when frame times are rounded (Firefox). The weather canvas is drawn at `maxDpr` 1.5 (`attachCanvasSurface`'s option, 3 by default); the WebGL terrain at up to 2 device pixels, 1.5 on a coarse pointer (`glTerrain.js MAX_RATIO`).
 - Handle resize, device pixel ratio, touch, mouse, wheel, and prevent accidental page scrolling in the play area.
 
 ### Recorded music
@@ -653,7 +654,7 @@ This replaces the arena parts of "Battle rules (G07)" and "Battle scene (G08)" b
 - `data/wanderer.js`: cloaks, lanterns and backgrounds (each a `gift`: maxHealth, attack, defense, focus, sight). `systems/wanderer.js`: `progress.wanderer = { cloak, lantern, background }`, `chooseWanderer` (the background is refused mid-expedition, except at an expedition's first moment: a new world opens at turn 0).
 - The background is copied to `player.background` at setting out; `combat.js playerStats` adds its attack, defense and Focus, `expedition.js maxHealthOf` / `sightRadiusOf` its health and sight.
 - Focus is a stat like attack: `playerStats().focus` (PLAYER_BASE.focus 3 + the gift) goes to `createBattle` as `player.focus`, the Focus every fight starts with before `rules.startFocus`.
-- The look is render state, not passed per frame: `render/wandererLook.js` (`setWandererLook` from main.js `useGame` and on each choice). `glFigures.js` builds one model per look (`player:<cloak>:<lantern>`, `figureModels.js buildModel`) and tints the lantern light; `entityArt.js` draws the 2D figure in it. `ui/wandererPicker.js` is shared by the new-world dialog and the sanctuary's Wanderer tab.
+- The look is render state, not passed per frame: `render/wandererLook.js` (`setWandererLook` from main.js `useGame` and on each choice). `glFigures.js` builds one model per look (`player:<cloak>:<lantern>`, `figureModels.js buildModel`) and tints the lantern light; `entityArt.js` draws the 2D figure in it. `ui/wandererPicker.js` is shared by the new-world dialog and the sanctuary's Wanderer tab; its portrait is the 3D model rendered by `render/wandererPortrait.js` (one lazily made WebGL renderer shared by both pickers, copied onto the picker's 2D canvas), falling back to `entityArt.js drawPlayer` without WebGL.
 
 ### Later scenes (2026-12-01)
 - An event may have `minExpedition` (an integer ≥ 2, `data/events.js`): `systems/events.js eventCandidates` leaves it out until `where.expedition` reaches it. `sites.js siteEventOf` and `travelEvents.js rollTravelEvent` pass the expedition's number; a call without one counts as expedition 1, so nothing gated is drawn by accident.

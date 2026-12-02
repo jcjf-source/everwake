@@ -23,6 +23,13 @@
  * Nothing costs Wake on sanctuary ground (the ward): not a step onto it, nor
  * a Gather or an Interact made standing in it.
  *
+ * **What settles it** (`settleWake`, never below `wakeFloor`: WAKE.settleFloor
+ * of the expedition's peak): slaying the beasts the Wake brought
+ * (WAKE.slainSettle each, systems/battleFlow.js endBattle) and leaving a site
+ * be (WAKE.leaveSettle, systems/sites.js eventFor). Besides these, an event
+ * may lower it, the Wakestorm drops it a band and the Hound slain sets it
+ * back (`raiseWake`, no floor).
+ *
  * **Bands** (WAKE_BANDS: Quiet, Stirring, Restless, Surging, Breaking): what
  * each one does to the wild is in systems/bands.js. Crossing into a higher
  * band is a `wakeBand` event, so the readout and the HUD can mark it.
@@ -229,6 +236,24 @@ export function payCharge(game, charge, source) {
     events.push(...setWake(game, x.wake + Math.floor(carried / WAKE_UNITS)));
   }
   return events;
+}
+
+/** The lowest `settleWake` takes the Wake: WAKE.settleFloor of the expedition's peak, rounded up. */
+export function wakeFloor(game) {
+  const x = game.expedition;
+  return Math.ceil(Math.max(x?.tally?.peakWake ?? 0, x?.wake ?? 0) * WAKE.settleFloor);
+}
+
+/**
+ * Lower the Wake by `amount` from `source` (the player's doing: 'slain',
+ * 'leave'), but not below `wakeFloor` (nor raise it if it is already
+ * there). Returns the `wake` event, or nothing if it didn't move.
+ */
+export function settleWake(game, amount, source) {
+  const x = game.expedition;
+  if (!(amount > 0) || x?.status !== 'active') return [];
+  const to = Math.max(Math.min(x.wake, wakeFloor(game)), x.wake - amount);
+  return raiseWake(game, to - x.wake, source);
 }
 
 /** The Wake state of a new expedition (systems/expedition.js createExpedition). */

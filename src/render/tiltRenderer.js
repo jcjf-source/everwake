@@ -785,5 +785,5 @@ function isOnScreen(view, h, width, height) {
 function playerPoint(view, frame) {
   const m = frame.playerMotion;
   if (!m) return null;
-  return tokenPoint(hexToScreen(view, m.from), hexToScreen(view, m.to), m.t, view.size, m.k);
+  return tokenPoint(hexToScreen(view, m.from), hexToScreen(view, m.to), m.t, view.size, m.k, m.hop);
 }
