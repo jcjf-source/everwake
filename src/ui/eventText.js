@@ -288,7 +288,7 @@ export const POOL_TEXT = Object.freeze({
   technique: 'The fight taught you something. Take one technique into your deck for this expedition, or none.',
   hone: 'Time and quiet to work on what you know. Hone one card: every copy of it plays better for this expedition. A technique you have mastered keeps its hone for good.',
   cut: 'A lighter deck draws what matters more often. Put one card out of your deck for this expedition, or none.',
-  master: 'You took this place from what held it, and something of the fight stays with you. Master one technique in your deck: it will start in your deck on every expedition from now on, and one you have honed keeps its hone. Or take one you have mastered a rank higher: honed for good, then second nature. It stays until you forget it at the sanctuary, and a place given up must be earned again, so choose one you would always want, or none.',
+  master: 'Master one technique in your deck: it starts in your deck on every expedition from now on. Or raise one you have mastered a rank.',
 });
 
 /**
@@ -332,7 +332,7 @@ export function choiceText(c, ctx) {
       const next = rank + 1 === 2 && canHone(c.master) ? 2 : 3;
       return next === 2
         ? { text: `${def?.name ?? idName(c.master)} to rank II`, detail: `It starts honed on every expedition. ${cardAs(c.master, true).about}` }
-        : { text: `${def?.name ?? idName(c.master)} to rank III`, detail: 'Second nature: it no longer takes a place among your mastered techniques, and counts twice towards its disciplines.' };
+        : { text: `${def?.name ?? idName(c.master)} to rank III`, detail: `Second nature: it no longer takes a place among your mastered techniques, and counts twice towards its disciplines. ${cardAs(c.master, honed || rank >= 2).about}` };
     }
     return { text: `Master ${def?.name ?? idName(c.master)}${honed ? '+' : ''}`, detail: `It starts in your deck${honed ? ', honed,' : ''} on every expedition. ${cardAs(c.master, honed).about}` };
   }
@@ -363,7 +363,7 @@ export function bundleRarity(items) {
  * the choice is a card (for a hone, the card as it would become), else null;
  * `icon` (not a card): its drawn picture (ui/iconArt.js; SVG markup in a
  * 100 × 100 box): the supplies, the rarest piece of gear, the relic, the room the way on leads to.
- * Gear also has `rarity`.
+ * Gear also has `rarity`; a mastery choice `rankUp` (its words say more than its card).
  */
 export function choiceFace(c, ctx) {
   if (c.items) {
@@ -380,7 +380,7 @@ export function choiceFace(c, ctx) {
   if (c.technique) return { kind: 'technique', tag: 'Technique', card: cardFaceOf(c.technique, { honed: !!ctx.honed?.(c.technique) }) };
   if (c.hone) return { kind: 'hone', tag: ctx.mastered?.(c.hone) ? 'Hone for good' : 'Hone', card: cardFaceOf(c.hone, { honed: true }) };
   if (c.cut) return { kind: 'cut', tag: 'Cut', card: cardFaceOf(c.cut, { honed: !!ctx.honed?.(c.cut) }) };
-  if (c.master) return { kind: 'master', tag: (ctx.rank?.(c.master) ?? 0) >= 1 ? 'Rank up' : 'Master', card: cardFaceOf(c.master, { honed: !!ctx.honed?.(c.master) || (ctx.rank?.(c.master) ?? 0) >= 1 }) };
+  if (c.master) return { kind: 'master', rankUp: (ctx.rank?.(c.master) ?? 0) >= 1, tag: (ctx.rank?.(c.master) ?? 0) >= 1 ? 'Rank up' : 'Master', card: cardFaceOf(c.master, { honed: !!ctx.honed?.(c.master) || (ctx.rank?.(c.master) ?? 0) >= 1 }) };
   return { kind: 'relic', tag: 'Relic', card: null, icon: relicIcon(c.relic) };
 }
 

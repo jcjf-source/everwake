@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Technique and mastery choices readable on an unfolded phone
+- **Blank technique tiles:** on a touch screen on its side, 501–760 px tall and at least 621 px wide (an unfolded phone), one rule hid the cards and a later one hid the words, so a technique tile showed only its number. It shows its name, cost and text again (`css/main.css`).
+- **Mastery:** the introduction was long enough to push the techniques off a phone's screen. It is two sentences now, and a technique to master is shown as its card alone where there is room (a rank-up keeps its words; rank III also says what the card does).
+- **Fit:** cards never grow wider than their tile, the picture over a pick is shorter on a narrow screen, and the gap it left on a screen on its side is gone.
+- Checked in headless Chrome at 14 sizes from 360 × 780 to 960 × 340; not on a real foldable.
+
 ### Ordinary fights last longer and cost something
 Ordinary fights lasted 1–3 turns and cost next to nothing; guards and champions were walls.
 - **Roaming enemies** have about twice the health and a point less attack on most (health/attack: wolf 22/8 → 46/7, boar 40/11 → 66/10, skeleton 24/9 → 46/8, adder 16/6 → 52/5, crows 18/5 → 46/5, bear 52/12 → 68/12, wisp 40/17 → 56/16, husk 36/8 → 56/8). The Mid Wilds add +8 health and +1 damage (was +10 and +2), since three-foe packs there were otherwise out of reach; the Deep Frontier is unchanged, and so are the Hound and the Stair-warden.
