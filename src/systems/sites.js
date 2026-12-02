@@ -773,6 +773,23 @@ function applyEffects(game, effects, from, ref, head) {
 const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNat = (v) => Number.isSafeInteger(v) && v >= 0;
 
+/** The follow-ups event `id` can chain to, directly or through another follow-up. */
+function chainsFrom(id) {
+  const found = new Set();
+  const queue = [id];
+  while (queue.length) {
+    const event = EVENTS.byId[queue.pop()];
+    for (const o of event?.options ?? []) {
+      for (const out of o.outcomes) {
+        for (const e of out.effects) {
+          if (e.chain && !found.has(e.chain)) { found.add(e.chain); queue.push(e.chain); }
+        }
+      }
+    }
+  }
+  return found;
+}
+
 /**
  * Problem with a saved pick's choices (W04), or null: 1 to the most a pick
  * can offer, each a well-formed choice (systems/rewards.js), none twice,
@@ -834,7 +851,8 @@ export function sceneProblem(scene, game) {
     const d = scene.delve;
     const poi = scene.travel === undefined && scene.lead === undefined ? game.world.poiAt(at) : null;
     if (!poi || !isPlain(d) || !Number.isSafeInteger(d.depth) || d.depth < 1 || d.max !== roomsOf(game, poi) || d.depth > d.max) return 'the scene’s rooms do not fit its site';
-    if (!Array.isArray(d.seen) || d.seen.length !== d.depth || d.seen.some((x) => !EVENTS.byId[x]?.sites.includes(poi.type)) || d.seen.at(-1) !== id) return 'the scene’s rooms are not rooms of its site';
+    // The scene is in the last room met, or in a follow-up that room chains to.
+    if (!Array.isArray(d.seen) || d.seen.length !== d.depth || d.seen.some((x) => !EVENTS.byId[x]?.sites.includes(poi.type)) || !(d.seen.at(-1) === id || chainsFrom(d.seen.at(-1)).has(id))) return 'the scene’s rooms are not rooms of its site';
   }
   if (scene.travel !== undefined) {
     // W07: a travel event happens where the player stood; there is no site.

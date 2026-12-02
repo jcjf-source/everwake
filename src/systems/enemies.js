@@ -38,7 +38,8 @@
  * other hunting enemy within BATTLE_JOIN_RANGE; the interrupt's reason is
  * then `battle`. Without `startBattle` (AI tests) only the events are
  * reported. While a battle is running (`game.battle`) the reaction does
- * nothing: the battle's own enemy step acts instead.
+ * nothing: the battle's own enemy step acts instead. Nor while a scene is
+ * open (the action that opened it): the enemies act on the next turn.
  * Once the player is defeated, no further enemy acts that turn.
  *
  * **Guards** (data/guards.js): an enemy the world placed to hold a site
@@ -461,7 +462,9 @@ function actEnemy(game, enemy, { turn }) {
  */
 export function createEnemyReaction({ startBattle = null } = {}) {
   return function enemiesReact(game, ctx) {
-    if (!game.enemies || game.battle) return undefined;
+    // A scene the action just opened holds the turn: enemies act again on the next one, so no
+    // battle starts under a scene that waits for a choice (systems/sites.js sceneProblem).
+    if (!game.enemies || game.battle || game.scene) return undefined;
     const events = [];
     const engaged = [];
     let interrupt = false;

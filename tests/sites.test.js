@@ -9,7 +9,7 @@ import { hex, hexDistance, hexNeighbors } from '../src/world/hex.js';
 import { EVENTS } from '../src/data/events.js';
 import { RUINS_EVENTS } from '../src/data/events/ruins.js';
 import { eventCandidates } from '../src/systems/events.js';
-import { APPLIED_EFFECTS, unappliedEffects, siteEventOf, sceneEvent, scenePick } from '../src/systems/sites.js';
+import { APPLIED_EFFECTS, unappliedEffects, siteEventOf, sceneEvent, scenePick, sceneProblem } from '../src/systems/sites.js';
 import { poiState } from '../src/systems/pois.js';
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
@@ -235,6 +235,9 @@ test('a chain goes on to the follow-up at the same site, after its battle if it 
   }
   assert.equal(game.scene.id, 'ruinsSealedVault');
   assert.equal(game.scene.stage, 'choose');
+  // The follow-up is still a room of the ruins' delve, so the save of it loads.
+  assert.deepEqual(game.scene.delve.seen, ['ruinsSealedDoor']);
+  assert.equal(sceneProblem(JSON.parse(JSON.stringify(game.scene)), game), null);
   choose(turns, game, 2); // both, and something comes, after the pick
   assert.equal(game.scene.stage, 'pick');
   const r = turns.perform(game, { type: 'eventPick', choice: 0 });
@@ -245,6 +248,23 @@ test('a chain goes on to the follow-up at the same site, after its battle if it 
   assert.equal(game.enemies.at(spawn.at).mode, 'hunting');
   leaveRooms(turns, game);
   assert.equal(game.scene, null);
+});
+
+test('an enemy upon the player holds off the turn a scene opens, so no battle starts under a choice', () => {
+  const { game, turns } = setup('ruinsWalledGarden');
+  game.enemies.add('wolf', hex(1, 1), game.enemies.nextId, { mode: 'hunting' });
+  const r = enter(turns, game);
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(game.battle, null);
+  assert.equal(game.scene.stage, 'choose');
+  assert.equal(r.events.some((e) => e.type === 'enemyEngaged'), false);
+  assert.equal(sceneProblem(JSON.parse(JSON.stringify(game.scene)), game), null, 'the save of it loads');
+  // Once the scene is over, the wolf comes on as usual.
+  choose(turns, game, 2); // Sit a while in the sun: the room is done
+  leaveRooms(turns, game);
+  assert.equal(game.scene, null);
+  for (let i = 0; i < 3 && !game.battle; i++) turns.perform(game, { type: 'wait' });
+  assert.ok(game.battle, 'the fight comes on a later turn');
 });
 
 test('a scene’s damage that leaves no health defeats the player (forced outcome)', () => {
