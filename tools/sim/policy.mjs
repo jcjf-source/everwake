@@ -6,12 +6,15 @@
  * every action goes through the real turn pipeline, so the sim plays the
  * game as it is. Deterministic: no randomness of its own.
  */
-import { DIRECTIONS, hexDistance, hexKey, hexNeighbor } from '../../src/world/hex.js';
+import { DIRECTIONS, hexDistance, hexEquals, hexKey, hexNeighbor } from '../../src/world/hex.js';
 import { TERRAIN } from '../../src/data/terrain.js';
+import { WAKE_BANDS } from '../../src/data/expeditionTuning.js';
 import { battleCardDef, BASIC_STRIKE, isChargedCard } from '../../src/data/battleCards.js';
 import { ITEMS, itemDef, slotOf } from '../../src/data/items.js';
 import { planRoute } from '../../src/systems/movement.js';
-import { homeEstimate, planningCost, stepWake, stepContext } from '../../src/systems/wake.js';
+import { homeEstimate, routeEstimate, planningCost, stepWake, stepContext } from '../../src/systems/wake.js';
+import { recoverOptions, remainsOf } from '../../src/systems/leads.js';
+import { attunedOf } from '../../src/systems/waystones.js';
 import { groundOf } from '../../src/systems/tools.js';
 import { gatherOptions } from '../../src/systems/gathering.js';
 import { interactOptions } from '../../src/systems/pois.js';
@@ -39,12 +42,19 @@ import { wakestormOf } from '../../src/systems/wakestorm.js';
  *  - `harmShare`: past Breaking, head home once the way home would cost
  *    this share of the health left;
  *  - `rush`: frontier targets are scored by distance from home, and the
- *    Wake rule only applies once the Deep Frontier has been reached.
+ *    Wake rule only applies once the Deep Frontier has been reached;
+ *  - `holdHealth`: a known waystone nearer than the sanctuary is taken as
+ *    the way home (its hold fought) only at this share of health or more,
+ *    and when it is reached below Surging (`exitPlan`);
+ *  - `leaveAt`: a site met with the Wake this far below `turnAt` (or less)
+ *    is left be when it holds nothing the Workshop wants (sceneChoice).
+ * Every strategy sets out from the attuned waystone farthest from the
+ * sanctuary, as a player would once they have one (`setOutFrom`).
  */
 export const STRATEGIES = Object.freeze({
-  cautious: Object.freeze({ id: 'cautious', turnAt: 60, homeHealth: 0.5, harmShare: 0.2, rush: false }),
-  greedy: Object.freeze({ id: 'greedy', turnAt: 100, homeHealth: 0.3, harmShare: 0.5, rush: false }),
-  rusher: Object.freeze({ id: 'rusher', turnAt: 110, homeHealth: 0.3, harmShare: 0.5, rush: true }),
+  cautious: Object.freeze({ id: 'cautious', turnAt: 60, homeHealth: 0.5, harmShare: 0.2, rush: false, holdHealth: 0.8, leaveAt: 10 }),
+  greedy: Object.freeze({ id: 'greedy', turnAt: 100, homeHealth: 0.3, harmShare: 0.5, rush: false, holdHealth: 0.6, leaveAt: 15 }),
+  rusher: Object.freeze({ id: 'rusher', turnAt: 110, homeHealth: 0.3, harmShare: 0.5, rush: true, holdHealth: 0.5, leaveAt: 15 }),
 });
 
 /** The healing items in `inventory`, biggest heal first. */
@@ -88,7 +98,21 @@ function heap() {
   };
 }
 
-/** Wake-cheapest costs (in Wake units) from the player to every reachable known hex (enemy hexes avoided). */
+/**
+ * An enemy the player can see at `h`: the game routes around enemies in sight only
+ * (src/main.js `enemyInfo`), so the bots must not dodge ones the fog hides.
+ */
+const seenEnemyAt = (game, h) => (game.memory.isVisible(h) ? game.enemies.at(h) : null);
+
+/**
+ * Sites the explorer never opens on its way: a waystone (its hold, won, ends the
+ * expedition; a player keeps it for when they mean to leave) and the pass (the sim
+ * doesn't take on its guardian). Neither is ever spent, so they would pull it forever.
+ */
+const SKIPPED_SITES = new Set(['waystone', 'pass']);
+const skippedSite = (game, h) => SKIPPED_SITES.has(game.world.poiAt?.(h)?.type);
+
+/** Wake-cheapest costs (in Wake units) from the player to every reachable known hex (seen enemies' hexes avoided). */
 function costsFrom(game) {
   const { memory } = game;
   const ctx = stepContext(game); // W13: tools and the Ward Charm
@@ -101,7 +125,7 @@ function costsFrom(game) {
     if (dist.get(hexKey(h)).cost < cost) continue;
     for (let i = 0; i < DIRECTIONS.length; i++) {
       const n = hexNeighbor(h, i);
-      if (!memory.isKnown(n) || game.enemies.at(n)) continue;
+      if (!memory.isKnown(n) || seenEnemyAt(game, n)) continue;
       const step = stepWake(ctx, n);
       if (!Number.isFinite(step)) continue;
       const c = cost + Math.max(step, 0.5);
@@ -137,13 +161,22 @@ const wanted = (game, resource) => countOf(game.player.inventory, resource) < Ma
   && roomFor(game.player.inventory, resource) > 0;
 
 /**
- * The next exploration target: the cheapest frontier hex (or, for the
+ * The next exploration target: the remains it left when it last fell, if
+ * they can be reached; else the cheapest frontier hex (or, for the
  * rusher, the one farthest out for its cost), with a pull towards unused
  * places and wanted resource nodes. Null when nothing is left to explore.
  */
 function pickTarget(game, strategy) {
   const home = game.world.sanctuary;
   const dist = costsFrom(game);
+  const remains = remainsOf(game);
+  const fallen = remains && remains.expedition < game.expedition.number ? remains.at : null;
+  // What was left where it last fell comes first, as it would for a player: the nearest hex beside it (or on it).
+  if (fallen) {
+    const by = [fallen, ...DIRECTIONS.map((_, i) => hexNeighbor(fallen, i))].map((h) => dist.get(hexKey(h))).filter((d) => d && d.cost > 0)
+      .sort((a, b) => a.cost - b.cost)[0];
+    if (by) return by.h;
+  }
   let best = null;
   for (const { h, cost } of dist.values()) {
     if (cost === 0) continue;
@@ -151,7 +184,7 @@ function pickTarget(game, strategy) {
     if (isFrontier(game, h)) score = strategy.rush ? cost - 3 * hexDistance(h, home) : cost;
     for (const at of [h, ...DIRECTIONS.map((_, i) => hexNeighbor(h, i))]) {
       const poi = game.world.poiAt?.(at);
-      if (poi && game.memory.isKnown(at) && poi.uses > game.changes.poiUsesTaken(at)) score = Math.min(score, cost - 8);
+      if (poi && game.memory.isKnown(at) && !skippedSite(game, at) && poi.uses > game.changes.poiUsesTaken(at)) score = Math.min(score, cost - 8);
       const node = game.world.resourceAt?.(at);
       if (node && game.memory.isKnown(at) && wanted(game, node.resource) && node.uses > game.changes.gathersTaken(at)) {
         score = Math.min(score, cost - 4);
@@ -162,10 +195,48 @@ function pickTarget(game, strategy) {
   return best?.h ?? null;
 }
 
-/** The route to `to` the game itself would plan (by the Wake, around enemies). */
+/** The route to `to` the game itself would plan (by the Wake, around the enemies in sight). */
 function routeTo(game, to) {
-  const avoid = (h) => !!game.enemies.at(h);
+  const avoid = (h) => !!seenEnemyAt(game, h);
   return planRoute(groundOf(game), game.player.position, to, { knows: game.memory.isKnown, avoid, stepCost: planningCost(game) });
+}
+
+// ---------------------------------------------------------------- the way home
+
+/** A waystone is the way home only when it is reached below Surging (a hold of three waves at most). */
+const HOLD_BELOW = WAKE_BANDS[3].from;
+
+/**
+ * The cheapest way to leave from here, by the Wake on arrival: the sanctuary
+ * (the Home estimate) or, at `holdHealth` or more, a known waystone nearer
+ * than the sanctuary reached below Surging (HOLD_BELOW), whose hold won ends the
+ * expedition (and attunes it). `{ status: 'home' | 'noRoute' }`, or
+ * `{ status: 'ok', at, waystone, steps, wakeAfter, health, … }`.
+ */
+export function exitPlan(game, strategy, tried = new Set()) {
+  const { world, player, memory } = game;
+  const home = homeEstimate(game);
+  if (home.status === 'home') return home;
+  let best = home.status === 'ok' ? { ...home, at: world.sanctuary, waystone: false } : null;
+  // A hold is a fight, and a bigger one the higher the Wake (systems/waystones.js holdWaves): taken in good health only.
+  if (player.health < strategy.holdHealth * player.maxHealth) return best ?? home;
+  const far = hexDistance(player.position, world.sanctuary);
+  for (const w of world.pois) {
+    if (w.type !== 'waystone' || tried.has(hexKey(w)) || !memory.isKnown(w) || hexDistance(player.position, w) >= far) continue;
+    const r = planRoute(groundOf(game), player.position, w, { knows: memory.isKnown, stepCost: planningCost(game) });
+    if (r.status !== 'ok') continue;
+    const path = r.path.slice(0, -1); // the stone is opened from beside it
+    const est = { status: 'ok', steps: path.length, ...routeEstimate(game, path), at: { q: w.q, r: w.r }, waystone: true };
+    if (est.wakeAfter >= HOLD_BELOW) continue;
+    if (!best || est.wakeAfter < best.wakeAfter || (est.wakeAfter === best.wakeAfter && est.steps < best.steps)) best = est;
+  }
+  return best ?? home;
+}
+
+/** Where to set out from: the attuned waystone farthest from the sanctuary, else the sanctuary (null). */
+export function setOutFrom(game) {
+  const s = game.world.sanctuary;
+  return attunedOf(game).sort((a, b) => hexDistance(b, s) - hexDistance(a, s) || a.r - b.r || a.q - b.q)[0] ?? null;
 }
 
 // ---------------------------------------------------------------- one expedition's choices
@@ -180,6 +251,8 @@ export function createExplorer(strategy) {
   let path = [];
   let turnedAt = null; // { wake, reason } when it headed home
   let failures = 0;
+  let exit = null; // the waystone it means to leave by, while heading home
+  const tried = new Set(); // waystones whose hold it has started (one fled is not tried again)
 
   function headHome(game, reason) {
     if (mode === 'home') return;
@@ -191,7 +264,8 @@ export function createExplorer(strategy) {
   function shouldTurn(game) {
     const p = game.player;
     if (p.health < strategy.homeHealth * p.maxHealth) return 'health';
-    const home = homeEstimate(game);
+    // The way out it would take: the sanctuary or a nearer waystone.
+    const home = exitPlan(game, strategy, tried);
     if (home.status !== 'ok') return null;
     if (home.health > 0 && home.health >= strategy.harmShare * p.health) return 'harm';
     if (strategy.rush && (game.expedition.tally.deepest ?? 0) < 2) return null;
@@ -247,6 +321,9 @@ export function createExplorer(strategy) {
       if (r.status === 'ok' && r.path.length) return { type: 'move', to: r.path[0] };
     }
     if (mode === 'home' && inSanctuaryWard(game.world, here) && game.clock.turn > x.startTurn) return { type: 'return' };
+    // What was left where it last fell, when in reach.
+    const remains = recoverOptions(game)[0];
+    if (remains) return { type: 'recoverRemains', at: remains.at };
 
     if (mode === 'explore') {
       const why = shouldTurn(game);
@@ -254,10 +331,10 @@ export function createExplorer(strategy) {
     }
     if (mode === 'explore') {
       // Use what is in reach first.
-      // (Not the pass: the sim doesn't take on its guardian, and looking at it spends nothing, so it would never move on.)
+      // (Not a waystone or the pass: `skippedSite`.)
       // Nor a held site whose guard reads beyond it, or dangerous while it is hurt (systems/threat.js).
       const hurt = game.player.health < 0.7 * game.player.maxHealth;
-      const poi = interactOptions(game).find((o) => o.def.effect !== 'pass' && !(o.guard && (o.guard.threat === 'beyond' || (hurt && o.guard.threat === 'dangerous'))));
+      const poi = interactOptions(game).find((o) => !skippedSite(game, o.at) && !(o.guard && (o.guard.threat === 'beyond' || (hurt && o.guard.threat === 'dangerous'))));
       if (poi) return { type: 'interact', at: poi.at };
       const node = gatherOptions(game).find((n) => wanted(game, n.node.resource));
       if (node) return { type: 'gather', at: node.at };
@@ -268,10 +345,29 @@ export function createExplorer(strategy) {
         path = r.status === 'ok' ? r.path : [];
         if (!path.length) { failures += 1; if (failures > 20) headHome(game, 'stuck'); return { type: 'wait' }; }
       }
-    } else if (!path.length) {
-      const r = routeTo(game, game.world.sanctuary);
-      path = r.status === 'ok' ? r.path : [];
-      if (!path.length) { failures += 1; return { type: 'wait' }; }
+    } else {
+      // The waystone it means to leave by, once beside it: open it (the hold).
+      const stone = exit && interactOptions(game).find((o) => hexEquals(o.at, exit));
+      if (stone) { tried.add(hexKey(exit)); exit = null; path = []; return { type: 'interact', at: stone.at }; }
+      if (!path.length) {
+        const plan = exitPlan(game, strategy, tried);
+        exit = plan.status === 'ok' && plan.waystone ? plan.at : null;
+        if (exit) {
+          const r = routeTo(game, exit);
+          path = r.status === 'ok' && r.path.length ? r.path : [];
+          if (path.length && hexEquals(path.at(-1), exit)) path = path.slice(0, -1);
+          // Beside it already: open it.
+          const beside = !path.length && interactOptions(game).find((o) => hexEquals(o.at, exit));
+          if (beside) { tried.add(hexKey(exit)); exit = null; return { type: 'interact', at: beside.at }; }
+          // No way to it, or it can't be opened (something stands on it): home on foot.
+          if (!path.length) { tried.add(hexKey(exit)); exit = null; }
+        }
+        if (!exit) {
+          const r = routeTo(game, game.world.sanctuary);
+          path = r.status === 'ok' ? r.path : [];
+        }
+        if (!path.length) { failures += 1; return { type: 'wait' }; }
+      }
     }
     return { type: 'move', to: path[0] };
   }
@@ -296,9 +392,12 @@ export function createExplorer(strategy) {
  * in a reward pick (W04), a heal when under half health, else the first.
  * (A stand-in until W14 tunes the sim for events: it plays them, it
  * doesn't weigh them.) `mastery: false` declines every mastery pick, to
- * measure a run without it.
+ * measure a run without it. With a `strategy`, a site's first choice is
+ * left be (the Wake settles) when the Wake is within its `leaveAt` of
+ * turning home, or while under half health with nothing safe to take,
+ * unless the site holds something the Workshop wants.
  */
-export function sceneChoice(game, { mastery = true } = {}) {
+export function sceneChoice(game, { mastery = true, strategy = null } = {}) {
   // A mastery pick (systems/deck.js): the first technique offered, or none when the run is played without mastery.
   if (scenePick(game)?.pool === 'master') {
     if (!mastery) return { type: 'eventPick', choice: null };
@@ -330,7 +429,14 @@ export function sceneChoice(game, { mastery = true } = {}) {
   const effectsOf = (o) => event.options[o.index].outcomes.flatMap((x) => x.effects);
   const forResearch = options.find((o) => effectsOf(o).some((e) => e.items && Object.keys(e.items).some((id) => countOf(game.player.inventory, id) < researchWant(game, id))));
   const studies = options.find((o) => effectsOf(o).some((e) => e.study && !(game.progress.studied ?? []).includes(e.study)));
-  const pick = (low && options.find((o) => !o.risk)) || forResearch || studies || options[0];
+  // Leaving it be (systems/sites.js LEAVE_OPTION): the Wake settles, the site is forgone.
+  const leave = options.find((o) => effectsOf(o).some((e) => 'settle' in e));
+  if (strategy && leave && !forResearch && !studies) {
+    const late = game.expedition.wake >= strategy.turnAt - strategy.leaveAt;
+    const cornered = low && !options.some((o) => o !== leave && !o.risk);
+    if (late || cornered) return { type: 'eventChoose', option: leave.index };
+  }
+  const pick = (low && options.find((o) => !o.risk && o !== leave)) || forResearch || studies || options.find((o) => o !== leave) || options[0];
   return { type: 'eventChoose', option: pick.index };
 }
 

@@ -5,6 +5,17 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The sim plays a little more like a player
+- **Waystones are left alone:** the explorer opened every waystone it passed, and a hold won ends the expedition, so 40 of 144 expeditions (8 seeds × 6, every strategy) ended without the bot ever choosing to turn home. It now skips waystones and the pass, both in reach and when picking where to go (neither is ever spent, so they pulled it forever) (`tools/sim/policy.mjs skippedSite`).
+- **Only enemies in sight are avoided:** the bots routed around every enemy on a known hex. The game routes around those in sight only (`src/main.js enemyInfo`), so the bots now do the same (`seenEnemyAt`).
+- Sim (8 seeds × 6 expeditions, before → after): cautious turns 178.5 → 205, defeats 4% → 2%; greedy peak Wake 79 → 100, Breaking 38% → 65%, turns 329 → 530.5, mapped 520.5 → 743, defeats 17% → 21%; rusher turns 385.5 → 451, Deep reached 48% → 52%, defeats 46% → 48%. Every return is now one the bot chose (Wake, harm or health).
+- **A waystone as the way home:** heading home, a bot leaves by a known waystone nearer than the sanctuary (its hold fought, which attunes it) when it is in good health (`holdHealth`) and would reach it below Surging (three waves at most) (`exitPlan`). Holds reached at Wake ~100 were lost a third to half of the time, so they are not taken then.
+- **Setting out from a waystone:** each expedition sets out from the attuned waystone farthest from the sanctuary (`setOutFrom`).
+- **Remains:** the bots go back for the pack and relics left where they last fell, first thing, when they can reach them, and take them back (`recoverRemains`).
+- **Leave it be:** at a site's first choice a bot leaves it be (the Wake settles) when its Wake is within `leaveAt` of turning home, or under half health with nothing safe to take, unless the site holds something the Workshop wants (`sceneChoice` with a `strategy`).
+- **The report:** where expeditions set out from and how they came home, waystone holds (outcome, health and Wake at their start), sites left be, and remains recovered.
+- Sim (8 seeds × 6 expeditions, after the above): cautious turns 205 → 245.5, sites 5 → 6, defeats 2% → 8%; 12 of its expeditions set out from an inner waystone and 9 came home by one (holds won 9 of 9, at Wake 60); 43 sites left be. Greedy and rusher turn home too late to reach a waystone below Surging, so they never use one: a waystone is only an exit for a careful player as tuned. Remains recovered after 3 of 3 (cautious), 11 of 11 (greedy) and 19 of 22 (rusher) defeats. Greedy defeats 21% → 25%, rusher 48% → 52% (8 seeds: a few points either way is noise).
+
 ### Mastery ranks and disciplines
 - **Ranks:** beating a guard can now rank up a technique you have mastered, beside the techniques to master: **II** starts it honed on every expedition, **III** (second nature) frees its place among the eight and counts twice towards its disciplines. A technique that can't be honed goes from I to III. Honing a mastered technique on the road still takes it to II. A guard is worth fighting after all eight places are full.
 - **Disciplines:** three points in a style (each mastered technique counts once towards each of its build tags, rank III twice) hold its discipline, and every battle starts with its edge: Bleed +1 (bleed), thorns 2 (burn), Exposed +1 (expose), block +1 (guard), +1 energy on the first turn (flurry, follow-up), +2 Focus (spells), 3 Ward (control).
