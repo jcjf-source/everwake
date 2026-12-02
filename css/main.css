@@ -1214,6 +1214,8 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 }
 .report-tile[data-key="insight"] .report-tile__value { color: var(--gold-hi); }
 .report-tile[data-key="insight"] .report-tile__icon { fill: rgba(232, 200, 128, 0.25); }
+/* With the pass tile there are nine: the insight earned takes the last row to itself. */
+.report-tile[data-key="insight"]:nth-child(9) { grid-column: 1 / -1; }
 .sanctuary-dialog[data-outcome="defeated"] .report-tile { background: linear-gradient(180deg, rgba(200, 120, 100, 0.09), rgba(200, 120, 100, 0.02)); }
 /* A number no expedition before it reached: a gold edge and a small badge (ui/expeditionText.js reportBests). */
 .report-tile { position: relative; }

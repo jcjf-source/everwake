@@ -108,7 +108,7 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
   const rep = lastReport(game);
   return {
     ...rec, outcome: rep.outcome, cause: rep.cause, peakWake: rep.peakWake, sites: rep.explored, mapped: rep.mapped,
-    turns: rep.turns, deepest: rep.deepest, farthest: rep.farthest, insight: rep.insight.banked,
+    turns: rep.turns, deepest: rep.deepest, farthest: rep.farthest, passNearest: rep.passNearest, insight: rep.insight.banked,
     // Insight (systems/expedition.js finishExpedition): earned, left with the remains or lost on a defeat, taken back from remains.
     earned: rep.insight.total, insightLeft: rep.insight.left ?? 0, insightLost: rep.insight.lost ?? 0, insightRecovered: rep.insight.recovered ?? 0,
     chargesLeft: chargesOf(game), turnedAt: explorer.turnedAt,
@@ -173,7 +173,7 @@ function report(records, opts) {
     const all = records.filter((r) => r.strategy === s);
     const done = all.filter((r) => r.outcome !== 'stuck');
     lines.push('', `== ${s} (${done.length} expeditions${all.length !== done.length ? `, ${all.length - done.length} stuck` : ''})`);
-    const rows = [['expedition', 'n', 'peak Wake', 'turned at', 'breaking', 'sites', 'mapped', 'turns', 'far', 'mid+', 'deep', 'defeats', 'charges set out', 'at Restless', 'left', 'used', 'insight', 'mastered', 'guards', 'research', 'kept', 'ledger']];
+    const rows = [['expedition', 'n', 'peak Wake', 'turned at', 'breaking', 'sites', 'mapped', 'turns', 'far', 'to pass', 'mid+', 'deep', 'defeats', 'charges set out', 'at Restless', 'left', 'used', 'insight', 'mastered', 'guards', 'research', 'kept', 'ledger']];
     const groups = [...new Set(done.map((r) => r.number))].sort((a, b) => a - b).map((n) => [String(n), done.filter((r) => r.number === n)]);
     groups.push(['all', done]);
     for (const [name, g] of groups) {
@@ -181,7 +181,7 @@ function report(records, opts) {
       rows.push([
         name, g.length, median(g.map((r) => r.peakWake)), median(g.map((r) => r.turnedAt?.wake ?? null)),
         pct(count(g, (r) => r.peakWake >= 100), g.length), median(g.map((r) => r.sites)),
-        median(g.map((r) => r.mapped)), median(g.map((r) => r.turns)), median(g.map((r) => r.farthest)),
+        median(g.map((r) => r.mapped)), median(g.map((r) => r.turns)), median(g.map((r) => r.farthest)), median(g.map((r) => r.passNearest)),
         pct(count(g, (r) => r.deepest >= 1), g.length), pct(count(g, (r) => r.deepest >= 2), g.length),
         pct(count(g, (r) => r.outcome === 'defeated'), g.length),
         median(g.map((r) => r.chargesStart)), median(g.map((r) => r.atRestless?.charges ?? null)), median(returned.map((r) => r.chargesLeft)),

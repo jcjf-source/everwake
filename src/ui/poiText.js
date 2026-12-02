@@ -60,10 +60,11 @@ export const TYPE_HINTS = Object.freeze({
 });
 
 /**
- * What activating a waystone does (W09): shown on its place card and in its button's
- * accessible name, so a player knows before they start a hold that winning it ends the expedition.
+ * What a waystone's button does (W09; reach the pass): shown on its place card. Not yet attuned, a touch
+ * attunes it and the expedition goes on; attuned, it is held, and a hold lived through ends the expedition.
  */
-export const WAYSTONE_HOLD = 'Activate to hold the stone: live through it and it carries you home with everything you carry, ending this expedition';
+export const WAYSTONE_ATTUNE = 'Touch the stone to attune it: no fight, and the expedition goes on. Later expeditions can set out from it';
+export const WAYSTONE_HOLD = 'Hold the stone to go home: live through its hold and it carries you to the sanctuary with everything you carry, ending this expedition';
 
 /** The pass, once its guardian has fallen. */
 export const OPEN_STAIR = 'An empty stair, climbing into cloud.';
@@ -154,8 +155,8 @@ export function describeInteracted(e) {
   const def = POI_TYPES[e.poi];
   const verbed = cap(def.done);
   const name = poiName(e.poi, e.name);
-  // W09: activating a waystone; the hold is told by the events that follow.
-  if (e.hold) return '';
+  // W09: touching a waystone; the attuning or the hold is told by the events that follow.
+  if (e.hold || e.attune) return '';
   // The pass: its scene is opened, and nothing is spent.
   if (e.held) return `${name}: ${EVENTS.byId[e.event]?.title ?? 'the way is held'}`;
   // W03: a site with an event opens its scene; what it gives is told by the scene (W08: shrines too).
@@ -201,11 +202,16 @@ export function interactButton(o) {
       label: `Fight the ${foe} that holds ${o.poi.name} ${whereLong} (${THREAT_TEXT[o.guard.threat]})${o.guard.masters ? ': win to master a technique' : ''}`,
     };
   }
-  const holdNote = o.def.effect === 'waystone' ? `: hold it to go home, ending this expedition` : '';
+  // W09: a waystone is attuned by a touch, and after that held to go home.
+  if (o.def.effect === 'waystone') {
+    return o.attuned
+      ? { text: 'Hold waystone', where, label: `Hold ${o.poi.name} ${whereLong} (attuned): hold it to go home, ending this expedition` }
+      : { text: 'Attune waystone', where, label: `Attune ${o.poi.name} ${whereLong}: no fight, the expedition goes on, and later ones can set out from it` };
+  }
   return {
     text: `${o.def.verb} ${TYPE_WORDS[o.poi.type]}`,
     where,
-    label: `${o.def.verb} ${o.poi.name} ${whereLong} (${stateText(o)})${holdNote}`,
+    label: `${o.def.verb} ${o.poi.name} ${whereLong} (${stateText(o)})`,
   };
 }
 
@@ -213,7 +219,7 @@ export function interactButton(o) {
  * The place card (ui/hud.js): what the HUD shows of the site in reach, above its one main button.
  * `{ kicker, title, lines: [{ kind: 'guard' | 'mastery' | 'state' | 'hold' | 'hint', text }], threat }`: the kind of
  * place and where it is ("Ruins · to the east"), its name, then who holds it and how the fight reads and
- * what beating it is worth (a technique mastered for good), what is left of it, for a waystone what its hold does, and its hint. `threat` (systems/threat.js) is the guard's reading, or null for a site nobody holds.
+ * what beating it is worth (a technique mastered for good), what is left of it, for a waystone what its button does (attune or hold), and its hint. `threat` (systems/threat.js) is the guard's reading, or null for a site nobody holds.
  */
 export function placeCard(o) {
   const where = o.direction === null || o.direction === undefined ? 'here' : `to the ${DIRECTION_NAMES[o.direction]}`;
@@ -225,8 +231,8 @@ export function placeCard(o) {
     if (o.guard.masters) lines.push({ kind: 'mastery', text: 'Beat it to master a technique: it starts in your deck on every expedition after' });
   // (A held site's own state waits until it is yours to use.)
   } else lines.push({ kind: 'state', text: cap(stateText(o)) });
-  // W09: a waystone's hold ends the expedition when it is won; say so before it starts.
-  if (!guard && o.def.effect === 'waystone') lines.push({ kind: 'hold', text: WAYSTONE_HOLD });
+  // W09: what the stone's button does: attune it (the expedition goes on), or hold it (won, the expedition ends).
+  if (!guard && o.def.effect === 'waystone') lines.push({ kind: 'hold', text: o.attuned ? WAYSTONE_HOLD : WAYSTONE_ATTUNE });
   if (hint) lines.push({ kind: 'hint', text: hint });
   return { kicker: `${o.def.name} · ${where}`, title: o.poi.name, lines, threat: o.guard?.threat ?? null };
 }
@@ -239,6 +245,7 @@ export function journalText(e) {
   if (e.type === 'anomalyStudied') return anomalyJournalText(e); // W11
   const lead = leadJournalText(e); // W12
   if (lead !== null) return lead;
+  if (e.type === 'interacted' && e.attune) return `Attuned ${poiName(e.poi, e.name)} at ${coordText(e.at)}`;
   if (e.type === 'passOpened') return `Opened ${poiName(e.poi, e.name)} at ${coordText(e.at)}: its warden has fallen`;
   if (e.type === 'discovered') return `${e.known ? 'Known from the first day:' : e.sighted ? 'Sighted' : 'Discovered'} ${poiName(e.poi, e.name)} at ${coordText(e.at)}`;
   if (e.type === 'blueprintLearned') return `Learned to make ${cardPlural(e.blueprint)} at ${poiName(e.poi, e.name)}, ${coordText(e.at)}`;

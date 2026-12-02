@@ -10,7 +10,7 @@
  *  - `uses` [min, max]: how many interactions it holds (each one turn);
  *  - `effect`: 'finds' (each use yields one roll of `finds`, weighted),
  *    'reveal' (the shrine: maps the land within `revealRadius` of it) or
- *    'waystone' (W09: activating starts a hold; never spent) or 'anomaly'
+ *    'waystone' (W09: the first touch attunes it, then activating starts a hold; never spent) or 'anomaly'
  *    (W11: always an event, drawn for the field's kind) or 'pass' (the way
  *    out of the land, held by a guardian: its scene is `event`, opened as
  *    often as the player likes, and it is spent only when the guardian
@@ -82,8 +82,8 @@ const defs = [
     },
   },
   {
-    // W09: extraction and fast travel (systems/waystones.js). Never spent: it can be activated
-    // on every expedition. Placed by world/poiPlacement.js placeWaystones, not by the cells.
+    // W09: extraction and fast travel (systems/waystones.js). The first touch attunes it; after that
+    // it can be activated (held) on every expedition. Never spent. Placed by world/poiPlacement.js placeWaystones, not by the cells.
     id: 'waystone', name: 'Waystone', verb: 'Activate', done: 'activated', uses: [1, 1], effect: 'waystone',
     names: ['Waystone', 'Old waystone', 'Ringed stone', 'Tall stone'],
   },

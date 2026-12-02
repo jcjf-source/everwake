@@ -57,7 +57,7 @@ import { tierOf, tierIndexOf } from '../world/tiers.js';
 import { findCard } from './pouch.js';
 import { pickBlueprint, learnBlueprint } from './blueprints.js';
 import { siteEventOf, openScene, openPassScene, noteSiteEvent } from './sites.js';
-import { startHold, isAttuned } from './waystones.js';
+import { touchWaystone, isAttuned } from './waystones.js';
 import { siteInSight } from './sighting.js';
 import { bandItems } from './bands.js';
 import { SHIFT } from '../data/expeditionTuning.js';
@@ -214,10 +214,8 @@ export function interactWith(game, at) {
       ...startBattle(game, guards),
     ];
   }
-  // W09: a waystone is never spent; activating it starts a hold (systems/waystones.js).
-  if (def.effect === 'waystone') {
-    return [{ type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left: 1, found: {}, hold: true }, ...startHold(game, poi)];
-  }
+  // W09: a waystone is never spent; the first touch attunes it, and after that activating it starts a hold (systems/waystones.js).
+  if (def.effect === 'waystone') return touchWaystone(game, poi);
   // The pass: its scene, as often as the player likes; only its guardian's fall spends it.
   if (def.effect === 'pass') {
     const id = openPassScene(game, poi);

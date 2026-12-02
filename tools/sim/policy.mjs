@@ -14,7 +14,7 @@ import { ITEMS, itemDef, slotOf } from '../../src/data/items.js';
 import { planRoute } from '../../src/systems/movement.js';
 import { homeEstimate, routeEstimate, planningCost, stepWake, stepContext } from '../../src/systems/wake.js';
 import { recoverOptions, remainsOf } from '../../src/systems/leads.js';
-import { attunedOf } from '../../src/systems/waystones.js';
+import { attunedOf, isAttuned } from '../../src/systems/waystones.js';
 import { groundOf } from '../../src/systems/tools.js';
 import { gatherOptions } from '../../src/systems/gathering.js';
 import { interactOptions } from '../../src/systems/pois.js';
@@ -65,7 +65,7 @@ const healingItems = (inventory) => Object.keys(ITEMS)
 /** Materials worth gathering up to this many (for crafting, and food for the road; food's cap is 6). */
 const WANT = Object.freeze({ food: 6, herbs: 6, wood: 5, stone: 5 });
 /** Upgrades the sim buys, cheapest next level first among these. */
-const BUY = Object.freeze(['survivor', 'bandolier', 'scavenger']);
+const BUY = Object.freeze(['survivor', 'bandolier', 'scavenger', 'wayfarer']);
 
 // ---------------------------------------------------------------- the map
 
@@ -105,12 +105,16 @@ function heap() {
 const seenEnemyAt = (game, h) => (game.memory.isVisible(h) ? game.enemies.at(h) : null);
 
 /**
- * Sites the explorer never opens on its way: a waystone (its hold, won, ends the
+ * Sites the explorer never opens on its way: an attuned waystone (its hold, won, ends the
  * expedition; a player keeps it for when they mean to leave) and the pass (the sim
  * doesn't take on its guardian). Neither is ever spent, so they would pull it forever.
+ * A waystone not yet attuned is touched on the way, as any site is: that attunes it,
+ * and the expedition goes on.
  */
-const SKIPPED_SITES = new Set(['waystone', 'pass']);
-const skippedSite = (game, h) => SKIPPED_SITES.has(game.world.poiAt?.(h)?.type);
+const skippedSite = (game, h) => {
+  const type = game.world.poiAt?.(h)?.type;
+  return type === 'pass' || (type === 'waystone' && isAttuned(game, h));
+};
 
 /** Wake-cheapest costs (in Wake units) from the player to every reachable known hex (seen enemies' hexes avoided). */
 function costsFrom(game) {
@@ -210,7 +214,7 @@ const HOLD_BELOW = WAKE_BANDS[3].from;
  * The cheapest way to leave from here, by the Wake on arrival: the sanctuary
  * (the Home estimate) or, at `holdHealth` or more, a known waystone nearer
  * than the sanctuary reached below Surging (HOLD_BELOW), whose hold won ends the
- * expedition (and attunes it). `{ status: 'home' | 'noRoute' }`, or
+ * expedition (one not yet attuned is touched first, to attune it). `{ status: 'home' | 'noRoute' }`, or
  * `{ status: 'ok', at, waystone, steps, wakeAfter, health, … }`.
  */
 export function exitPlan(game, strategy, tried = new Set()) {
@@ -346,8 +350,9 @@ export function createExplorer(strategy) {
         if (!path.length) { failures += 1; if (failures > 20) headHome(game, 'stuck'); return { type: 'wait' }; }
       }
     } else {
-      // The waystone it means to leave by, once beside it: open it (the hold).
+      // The waystone it means to leave by, once beside it: open it (the hold), after attuning it with a first touch if need be.
       const stone = exit && interactOptions(game).find((o) => hexEquals(o.at, exit));
+      if (stone && !isAttuned(game, stone.at)) { path = []; return { type: 'interact', at: stone.at }; }
       if (stone) { tried.add(hexKey(exit)); exit = null; path = []; return { type: 'interact', at: stone.at }; }
       if (!path.length) {
         const plan = exitPlan(game, strategy, tried);
@@ -358,6 +363,7 @@ export function createExplorer(strategy) {
           if (path.length && hexEquals(path.at(-1), exit)) path = path.slice(0, -1);
           // Beside it already: open it.
           const beside = !path.length && interactOptions(game).find((o) => hexEquals(o.at, exit));
+          if (beside && !isAttuned(game, beside.at)) return { type: 'interact', at: beside.at };
           if (beside) { tried.add(hexKey(exit)); exit = null; return { type: 'interact', at: beside.at }; }
           // No way to it, or it can't be opened (something stands on it): home on foot.
           if (!path.length) { tried.add(hexKey(exit)); exit = null; }
