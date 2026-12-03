@@ -41,6 +41,13 @@ export const LINEUP_MAX_HEX = 80;
 /** Enemy intents (systems/battle.js) as the enemy art's rings. */
 const RING = Object.freeze({ attack: 'attack', wait: 'approach', counter: 'defend', guard: 'defend', ward: 'defend', roar: 'approach' });
 
+/**
+ * How much of a hex is kept clear beyond each end of the line when it is fitted across a narrow screen:
+ * room for the outermost figures and their plates. (The tiles carry a whole spare hex of ground at each
+ * end; on a phone held upright that width is better spent on larger figures.)
+ */
+export const LINEUP_END_ROOM = 0.75;
+
 /** Where the player stands in the picture. */
 export const LINEUP_PLAYER = Object.freeze({ q: 0, r: 0 });
 
@@ -112,7 +119,9 @@ export function lineupTiltView(tiles, width, height, below = 0, terrain = 'grass
   const minX = Math.min(...xs);
   const maxX = Math.max(...xs);
   const hexW = Math.sqrt(3) * BASE_HEX_SIZE;
-  const zoom = Math.max(0.2, Math.min(LINEUP_MAX_HEX / BASE_HEX_SIZE, (width - 20) / (maxX - minX + hexW), seen / (BASE_HEX_SIZE * 4.4)));
+  // Across: everyone standing in the line (the tiles' middle row without its spare hex at each end) and the room at its ends.
+  const across = Math.max(hexW, maxX - minX - 2 * hexW) + 2 * LINEUP_END_ROOM * hexW;
+  const zoom = Math.max(0.2, Math.min(LINEUP_MAX_HEX / BASE_HEX_SIZE, (width - 20) / across, seen / (BASE_HEX_SIZE * 4.4)));
   const z = terrainHeight(terrain);
   // Where the line's row is shown: the middle, or higher if the plates need the room.
   const size = BASE_HEX_SIZE * zoom;

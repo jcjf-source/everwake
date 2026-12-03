@@ -23,10 +23,12 @@ export const coordText = (h) => `q ${fmt(h.q)}, r ${fmt(h.r)}`;
  * @param {{q:number,r:number} | null} selected
  * @param {{ name: string, walkable: boolean, moveCost: number } | null} terrain
  * @param {{q:number,r:number} | null} sanctuary
+ * @param {{ coords?: boolean }} [opts] `coords`: name the hex by its coordinates too (the Menu’s "Hex coordinates" setting;
+ *   a player reads where things are from the sanctuary, not in q and r).
  */
-export function describeSelection(selected, terrain = null, sanctuary = null) {
+export function describeSelection(selected, terrain = null, sanctuary = null, { coords = false } = {}) {
   if (!selected) return 'Click or tap a hex to inspect it.';
-  const parts = [terrain ? terrain.name : 'Hex', coordText(selected)];
+  const parts = [terrain ? terrain.name : 'Hex', ...(coords ? [coordText(selected)] : [])];
   if (sanctuary && hexDistance(selected, sanctuary) === 0) {
     parts[0] = `Sanctuary (${terrain ? terrain.name.toLowerCase() : 'hex'})`;
     parts.push('safe start');
@@ -115,9 +117,17 @@ export function createHud(el, handlers) {
       el.health.setAttribute('aria-valuemax', String(max));
       el.health.setAttribute('aria-valuetext', text);
     },
-    /** The expedition and turn ("Expedition 2 · turn 14"). */
+    /**
+     * The expedition and turn ("Expedition 2 · turn 14"). Its two halves are their own spans, so where the
+     * line is too narrow for both beside the buttons (a phone held upright) the turn goes under the
+     * expedition, with no stray dot (css/main.css). The text read out is the same.
+     */
     showClock(text) {
-      if (el.clock.textContent !== text) el.clock.textContent = text;
+      if (el.clock.textContent === text) return;
+      const [what, ...rest] = text.split(' · ');
+      if (!rest.length || typeof document === 'undefined') { el.clock.textContent = text; return; }
+      const span = (cls, t) => { const s = document.createElement('span'); s.className = cls; s.textContent = t; return s; };
+      el.clock.replaceChildren(span('hud-clock__what', what), span('hud-clock__sep', ' · '), span('hud-clock__turn', rest.join(' · ')));
     },
     /**
      * Carried resources: `[{ id, name, count }]`, each its small drawing

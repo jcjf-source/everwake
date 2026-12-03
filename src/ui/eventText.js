@@ -269,7 +269,8 @@ export function describeSceneEvent(e) {
   switch (e.type) {
     case 'eventResolved': return [e.label, ...lines(e.applied)].join(' · ');
     case 'eventContinued': return lines(e.applied).join(' · ');
-    case 'rewardPicked': return [e.picked ? null : 'You take nothing', ...lines(e.applied)].filter(Boolean).join(' · ');
+    // (Leaving the way further into a ruin is turning back, not leaving a find behind.)
+    case 'rewardPicked': return [e.picked ? null : e.pool === 'rooms' ? 'You turn back for the open air' : 'You take nothing', ...lines(e.applied)].filter(Boolean).join(' · ');
     case 'eventAbandoned': return e.outcome === 'fled' ? 'You got away, and left the rest behind' : '';
     case 'travelEvent': return `On the way: ${e.title.charAt(0).toLowerCase()}${e.title.slice(1)}`;
     default: return null;

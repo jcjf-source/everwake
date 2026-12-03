@@ -118,6 +118,22 @@ Started from play (2026-12-01). No task files; the changelog entries are the rec
 - [x] Highlights on return: the heaviest blow, the toughest foe, and new bests (2026-12-01)
 - [ ] Play it: the backgrounds' gifts and the later scenes' prizes come from reading, not from the labs
 
+## Ten passes (2026-12-03)
+A review of the whole game in passes: look (screenshots from `npm run tour`, numbers from `npm run perf`), pick the change worth most, make it, check it. No task files; the changelog entries are the record.
+- [x] Measuring: the benchmark fixed (it had been dragging a dialog), and a picture tour of a bot's expeditions
+- [x] Performance: the terrain kept between repaints, the water filled in place (drag at minimum zoom 15.6 → 3.7 ms, a walked step 285 → 85 ms)
+- [x] Sound out on the map: footsteps by ground, things done, and the expedition's news
+- [x] A title over the map for the moments that matter
+- [x] The Map with bearings: where you are in words, and the sanctuary, the pass and attuned waystones named or pointed to
+- [x] The Journal: what is still to search, nearest first; no raw coordinates in what a player reads
+- [x] Phones: larger figures in a fight, the HUD's clock, the report's summary
+- [x] Today's world: a seed shared by everyone each day
+- [x] The way home in one press, from the Wake bar
+- [x] Code: the browser tools share one way to open a saved game (`cdp.mjs openSave`)
+- [ ] `src/main.js` is still one 1,970-line `boot()`; its imports are a positional list matched by hand. Worth a task of its own
+- [ ] Listen to it: the new sounds' levels were measured in headless Chrome, never heard
+- [ ] Play it: the title cards' timing, the larger phone fight and the Home button were checked in headless Chrome only
+
 ## The lands and the centre
 The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a central one, crossed in a fixed order, each with its own sanctuary and a guardian at its pass. Only the first guardian is built. Hold the rest until the combat above has been played and settled.
 - [x] The first guardian (2026-11-30): the pass at the middle of the north-east edge, its stair, the Stair-warden and its scene, the Warden's Seal. Beating it is the goal of the game as it stands; what lies beyond is not built.

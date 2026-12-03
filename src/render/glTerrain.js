@@ -15,9 +15,11 @@
  * (glFigures.js), and nothing grows where a site's model stands.
  *
  * Scene space is in hex sizes, y up (see glCamera.js). Every kind of thing
- * is one instanced mesh, refilled from the frame's visible cells on a full
- * repaint (`draw`); between repaints `render` only moves time on, for the
- * water and the wind.
+ * is one instanced mesh, filled from the frame's cells on a full repaint
+ * (`draw`) when the meshes would not come out the same as they are (`terrain`:
+ * the fog, the weather or the zoom's detail changed, or the view has moved
+ * past what was filled); the figures are placed on every repaint. Between
+ * repaints `render` only moves time on, for the water and the wind.
  *
  * The fog is kept as in the 2D view: unknown hexes are all the same low,
  * dark slab, a few rings deep and fading out; remembered ground is veiled
@@ -41,86 +43,147 @@ import { createFigures } from './glFigures.js';
 /** The depth, in scene units, that each depth level (tiltRenderer.js depthLevel: 0 shallow … 3 open deep) stands for. */
 const LEVEL_DEPTH = [0.25, 0.6, 1.1, 1.8];
 
+const SQ3 = Math.sqrt(3);
+const AROUND = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+// A hex's three edge directions (each with its opposite): a point's distance to a hex is in the hex's own measure.
+const AXES = [[1, 0], [0.5, 0.8660254], [-0.5, 0.8660254]];
+const hexNorm = (dx, dz) => Math.max(Math.abs(dx), Math.abs(dx * 0.5 + dz * 0.8660254), Math.abs(-dx * 0.5 + dz * 0.8660254));
+
+/** Points a water hex's top is cut at, and the triangles between them. */
+export const WATER_POINTS = 19;
+export const WATER_INDICES = 72;
+/**
+ * A water hex's top: its centre (0), six corners (1–6), the six points half way out to them (7–12)
+ * and the six middles of its edges (13–18), as offsets from the centre; and its 24 triangles (each
+ * of its six sectors cut in four) as indices into them, wound to face up.
+ */
+const WATER_TOP = (() => {
+  const corners = Array.from({ length: 6 }, (_, k) => [Math.cos((Math.PI / 180) * (30 + 60 * k)), Math.sin((Math.PI / 180) * (30 + 60 * k))]);
+  const points = [
+    [0, 0],
+    ...corners,
+    ...corners.map(([x, z]) => [x / 2, z / 2]),
+    ...corners.map(([x, z], k) => [(x + corners[(k + 1) % 6][0]) / 2, (z + corners[(k + 1) % 6][1]) / 2]),
+  ];
+  const order = [];
+  for (let k = 0; k < 6; k++) {
+    const k1 = (k + 1) % 6;
+    // C, cb, ca · ca, ab, A · cb, B, ab · ca, cb, ab (counter-clockwise seen from above).
+    order.push(0, 7 + k1, 7 + k, 7 + k, 13 + k, 1 + k, 7 + k1, 1 + k1, 13 + k, 7 + k, 7 + k1, 13 + k);
+  }
+  return { points, order };
+})();
+
+/** Buffers for the surface of up to `hexes` water hexes (waterSurfaceArrays fills them). The index never changes. */
+export function waterSurfaceBuffers(hexes) {
+  const points = hexes * WATER_POINTS;
+  const normal = new Float32Array(points * 3);
+  for (let i = 1; i < normal.length; i += 3) normal[i] = 1;
+  const index = new Uint32Array(hexes * WATER_INDICES);
+  for (let n = 0; n < hexes; n++) {
+    for (let i = 0; i < WATER_INDICES; i++) index[n * WATER_INDICES + i] = n * WATER_POINTS + WATER_TOP.order[i];
+  }
+  return {
+    hexes, index, normal,
+    position: new Float32Array(points * 3),
+    aVeil: new Float32Array(points), aShoreD: new Float32Array(points), aDepth: new Float32Array(points),
+    aShoreDir: new Float32Array(points * 2),
+  };
+}
+
 /**
  * The water's surface as one mesh: each water hex's top cut into 24 triangles (its six sectors, each
- * in four), every point given its values from where it is in the world, so the same point on two hexes
- * gets the same values and nothing shows where they meet. `waters`: `[{ h, x, z, level, veil }]`;
- * `isLand(hex)`: known land (the foam and shallows run along it only; a shore in fog is not given away).
- * Returns the arrays for the geometry:
- *  - position, normal (up);
+ * in four) over 19 points, every point given its values from where it is in the world, so the same
+ * point on two hexes gets the same values and nothing shows where they meet. `waters`:
+ * `[{ h, x, z, level, veil }]`; `isLand(hex)`: known land (the foam and shallows run along it only; a
+ * shore in fog is not given away; the hex it is handed is reused, so it must not keep it).
+ * Fills `into` (waterSurfaceBuffers, with room for every hex of `waters`) or new buffers of the
+ * exact size, and returns them:
+ *  - position, normal (up), index (three a triangle);
  *  - aVeil: the veil of the water hexes the point is on, averaged;
  *  - aShoreD: its distance to known land within two rings (in the hex measure, 0 at land's edge, capped at 2);
  *  - aDepth: how deep it is, for the colour (light is absorbed with depth): the depth of its hexes' level,
  *    averaged, and never more than the shore allows (0.12 + 1.1 × aShoreD), so it shoals smoothly to land;
  *  - aShoreDir (2 a point): the way to the nearest known land, a unit vector, or 0 with none near
  *    (foam and waves run towards the shore).
+ * This runs on every repaint of the terrain that has water in it, so it allocates little: typed
+ * arrays throughout, and each point's values worked out once however many hexes share it.
  */
-export function waterSurfaceArrays(waters, isLand) {
-  const byKey = new Map(waters.map((w) => [`${w.h.q},${w.h.r}`, w]));
-  const AROUND = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
-  // A hex's three edge directions (each with its opposite): a point's distance to a hex is in the hex's own measure.
-  const AXES = [[1, 0], [0.5, 0.8660254], [-0.5, 0.8660254]];
-  const hexNorm = (dx, dz) => Math.max(Math.abs(dx), Math.abs(dx * 0.5 + dz * 0.8660254), Math.abs(-dx * 0.5 + dz * 0.8660254));
-  const centre = (q, r) => [SQ3 * (q + r / 2), 1.5 * r];
-  const cache = new Map();
-  const corners = Array.from({ length: 6 }, (_, k) => [Math.cos((Math.PI / 180) * (30 + 60 * k)), Math.sin((Math.PI / 180) * (30 + 60 * k))]);
-  const out = { position: [], normal: [], aVeil: [], aShoreD: [], aDepth: [], aShoreDir: [] };
-  for (const w of waters) {
+export function waterSurfaceArrays(waters, isLand, into = null) {
+  const out = into ?? waterSurfaceBuffers(waters.length);
+  if (out.hexes < waters.length) throw new RangeError(`room for ${out.hexes} water hexes, ${waters.length} given`);
+  const byKey = new Map();
+  for (const w of waters) byKey.set(w.h.q * 65536 + w.h.r, w);
+  // A point's values, worked out by the first hex to reach it: key → its place in `vals` (5 a point).
+  const seen = new Map();
+  const vals = new Float64Array(waters.length * WATER_POINTS * 5);
+  let used = 0;
+  const landX = new Float64Array(18);
+  const landZ = new Float64Array(18);
+  const touch = [];
+  const probe = { q: 0, r: 0 };
+  const { position, aVeil, aShoreD, aDepth, aShoreDir } = out;
+  for (let wi = 0; wi < waters.length; wi++) {
+    const w = waters[wi];
     // Known land within two rings: the shore this hex's points may be near.
-    const land = [];
-    const touch = [w];
+    let lands = 0;
     for (let dq = -2; dq <= 2; dq++) {
       for (let dr = Math.max(-2, -dq - 2); dr <= Math.min(2, -dq + 2); dr++) {
         if (!dq && !dr) continue;
-        const n = { q: w.h.q + dq, r: w.h.r + dr };
-        if (isLand(n)) land.push(centre(n.q, n.r));
+        probe.q = w.h.q + dq; probe.r = w.h.r + dr;
+        if (!isLand(probe)) continue;
+        landX[lands] = SQ3 * (probe.q + probe.r / 2); landZ[lands] = 1.5 * probe.r;
+        lands += 1;
       }
     }
-    for (const [dq, dr] of AROUND) { const n = byKey.get(`${w.h.q + dq},${w.h.r + dr}`); if (n) touch.push(n); }
-    const valuesAt = (px, pz) => {
+    touch.length = 0;
+    touch.push(w);
+    for (const [dq, dr] of AROUND) { const n = byKey.get((w.h.q + dq) * 65536 + w.h.r + dr); if (n) touch.push(n); }
+    for (let p = 0; p < WATER_POINTS; p++) {
+      const px = w.x + WATER_TOP.points[p][0];
+      const pz = w.z + WATER_TOP.points[p][1];
       // A number, not a string: this runs for every point of every repaint. (Points fall on a 1/4 grid.)
       const key = Math.round(px * 1024) * 4194304 + Math.round(pz * 1024);
-      let v = cache.get(key);
-      if (v) return v;
-      // The nearest known land, and the way to it: across the edge of that hex that faces the point.
-      let d = 2; let sx = 0; let sz = 0;
-      for (const [cx, cz] of land) {
-        const dx = px - cx; const dz = pz - cz;
-        const e = Math.max(0, hexNorm(dx, dz) - 0.8660254);
-        if (e >= d) continue;
-        d = e;
-        let best = 0; let side = 0;
-        for (const [ax, az] of AXES) { const p = dx * ax + dz * az; if (Math.abs(p) > Math.abs(best)) { best = p; side = [ax, az]; } }
-        const s = best > 0 ? -1 : 1;
-        sx = side[0] * s; sz = side[1] * s;
+      let at = seen.get(key);
+      if (at === undefined) {
+        // The nearest known land, and the way to it: across the edge of that hex that faces the point.
+        let d = 2; let sx = 0; let sz = 0;
+        for (let i = 0; i < lands; i++) {
+          const dx = px - landX[i]; const dz = pz - landZ[i];
+          const e = Math.max(0, hexNorm(dx, dz) - 0.8660254);
+          if (e >= d) continue;
+          d = e;
+          let best = 0; let bx = 0; let bz = 0;
+          for (const [ax, az] of AXES) { const along = dx * ax + dz * az; if (Math.abs(along) > Math.abs(best)) { best = along; bx = ax; bz = az; } }
+          const s = best > 0 ? -1 : 1;
+          sx = bx * s; sz = bz * s;
+        }
+        // The water hexes this point is on (one inside a hex, two on an edge, up to three at a corner).
+        let n = 0; let veil = 0; let depth = 0;
+        for (const t of touch) {
+          if (hexNorm(px - t.x, pz - t.z) > 0.8661) continue;
+          n += 1; veil += t.veil; depth += LEVEL_DEPTH[t.level];
+        }
+        at = used;
+        used += 5;
+        vals[at] = d; vals[at + 1] = veil / n; vals[at + 2] = Math.min(depth / n, 0.12 + 1.1 * d); vals[at + 3] = sx; vals[at + 4] = sz;
+        seen.set(key, at);
       }
-      // The water hexes this point is on (one inside a hex, two on an edge, up to three at a corner).
-      let n = 0; let veil = 0; let depth = 0;
-      for (const t of touch) {
-        if (hexNorm(px - t.x, pz - t.z) > 0.8661) continue;
-        n += 1; veil += t.veil; depth += LEVEL_DEPTH[t.level];
-      }
-      v = [d, veil / n, Math.min(depth / n, 0.12 + 1.1 * d), sx, sz];
-      cache.set(key, v);
-      return v;
-    };
-    const put = ([px, pz]) => {
-      const [d, veil, depth, sx, sz] = valuesAt(px, pz);
-      out.position.push(px, 0, pz); out.normal.push(0, 1, 0);
-      out.aVeil.push(veil); out.aShoreD.push(d); out.aDepth.push(depth); out.aShoreDir.push(sx, sz);
-    };
-    const C = [w.x, w.z];
-    const mid = (a, b2) => [(a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2];
-    for (let k = 0; k < 6; k++) {
-      const A = [w.x + corners[k][0], w.z + corners[k][1]];
-      const B = [w.x + corners[(k + 1) % 6][0], w.z + corners[(k + 1) % 6][1]];
-      const ca = mid(C, A); const ab = mid(A, B); const cb = mid(C, B);
-      // Wound to face up (counter-clockwise seen from above).
-      for (const tri of [[C, cb, ca], [ca, ab, A], [cb, B, ab], [ca, cb, ab]]) tri.forEach(put);
+      const v = wi * WATER_POINTS + p;
+      position[v * 3] = px; position[v * 3 + 1] = 0; position[v * 3 + 2] = pz;
+      aShoreD[v] = vals[at]; aVeil[v] = vals[at + 1]; aDepth[v] = vals[at + 2];
+      aShoreDir[v * 2] = vals[at + 3]; aShoreDir[v * 2 + 1] = vals[at + 4];
     }
   }
   return out;
 }
+
+/**
+ * How many hexes past the screen's edge the terrain is filled, at an on-screen hex size: enough that
+ * a pan or a walk goes a little way before the meshes must be rebuilt (createGlTerrain keeps them
+ * meanwhile), more at small sizes, where a pan crosses hexes fastest.
+ */
+export const terrainPadding = (size) => Math.max(2, Math.min(6, Math.round(110 / size)));
 
 /** Frames per second for the water and the wind between repaints. */
 export const GL_AMBIENT_FPS = 30;
@@ -131,7 +194,6 @@ export const GL_AMBIENT_FPS = 30;
  */
 const MAX_RATIO = globalThis.matchMedia?.('(pointer: coarse)').matches ? 1.5 : 2;
 
-const SQ3 = Math.sqrt(3);
 const TAU = Math.PI * 2;
 /** Below this on-screen hex size nothing stands on the ground; below FULL_PROP_SIZE there are fewer, larger trees. */
 const PROP_MIN_SIZE = 10;
@@ -237,7 +299,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
   }
   top.before(canvas);
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', () => onRestore());
+  canvas.addEventListener('webglcontextrestored', () => { kept = null; onRestore(); });
 
   renderer.setClearColor(0x000000, 0);
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -500,17 +562,35 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     vColor: 'vColor.xyz = mix(vColor.xyz, uSnow * (0.92 + 0.08 * color.x), aSnow * aSnowAt);',
   });
 
-  /** Rebuild the water's surface from this repaint's water hexes (waterSurfaceArrays). */
+  /** The water surface's buffers (waterSurfaceBuffers): kept, and grown when a repaint has more water than they hold. */
+  let waterBuf = null;
+  const WATER_ATTRS = { position: 3, aVeil: 1, aShoreD: 1, aDepth: 1, aShoreDir: 2 };
+  /** Refill the water's surface from this repaint's water hexes (waterSurfaceArrays). */
   function buildWater(waters, isLand) {
-    const a = waterSurfaceArrays(waters, isLand);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(a.position, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(a.normal, 3));
-    for (const name of ['aVeil', 'aShoreD', 'aDepth']) geo.setAttribute(name, new THREE.Float32BufferAttribute(a[name], 1));
-    geo.setAttribute('aShoreDir', new THREE.Float32BufferAttribute(a.aShoreDir, 2));
-    waterSurface.geometry.dispose();
-    waterSurface.geometry = geo;
-    waterSurface.visible = waters.length > 0;
+    const n = waters.length;
+    waterSurface.visible = n > 0;
+    if (!n) return;
+    if (!waterBuf || waterBuf.hexes < n) {
+      waterBuf = waterSurfaceBuffers(Math.max(256, Math.ceil(n * 1.5)));
+      const geo = new THREE.BufferGeometry();
+      geo.setIndex(new THREE.BufferAttribute(waterBuf.index, 1));
+      geo.setAttribute('normal', new THREE.BufferAttribute(waterBuf.normal, 3));
+      for (const [name, per] of Object.entries(WATER_ATTRS)) {
+        geo.setAttribute(name, new THREE.BufferAttribute(waterBuf[name], per).setUsage(THREE.DynamicDrawUsage));
+      }
+      waterSurface.geometry.dispose();
+      waterSurface.geometry = geo;
+    }
+    waterSurfaceArrays(waters, isLand, waterBuf);
+    const geo = waterSurface.geometry;
+    for (const [name, per] of Object.entries(WATER_ATTRS)) {
+      const a = geo.attributes[name];
+      // Only the part filled is sent to the GPU.
+      a.updateRange.offset = 0;
+      a.updateRange.count = n * WATER_POINTS * per;
+      a.needsUpdate = true;
+    }
+    geo.setDrawRange(0, n * WATER_INDICES);
   }
 
   const pools = {
@@ -533,9 +613,12 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
   const TUFTS = [[112, 150, 66], [66, 104, 46]];
   const UNKNOWN = UNKNOWN_TOP.map((v) => lin(v * 1.15));
 
-  /** Refills every mesh from the frame's cells. Returns the cells' extent in the scene. */
-  function fill(frame) {
-    const { cells, tileAt, view } = frame;
+  /**
+   * Refills the terrain's meshes from `cells` (the frame's, or more: `terrain`), with nothing
+   * standing in `clearings`. Returns the cells' extent in the scene.
+   */
+  function fill(frame, cells, clearings) {
+    const { tileAt, view } = frame;
     const fog = frame.fog ?? null;
     const stateAt = fog ? fog.stateAt : () => FOG.VISIBLE;
     const has = frame.has ?? (() => true);
@@ -552,9 +635,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     const waters = [];
     const box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
     for (const pool of all) pool.begin();
-    // `frame.clearings` (figurePlace.js): nothing stands this close to a site's model, so it shows.
+    // Clearings (figurePlace.js): nothing stands this close to a site's model, so it shows.
     const clearAt = new Map();
-    for (const c of frame.clearings ?? []) {
+    for (const c of clearings) {
       const key = fogKey(c.at.q, c.at.r);
       if (!clearAt.has(key)) clearAt.set(key, []);
       clearAt.get(key).push(c);
@@ -661,8 +744,46 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     }
     for (const pool of all) pool.end();
     buildWater(waters, (n) => known(n) && !isWaterTerrain(terrainAt(n)));
-    figures.fill(frame.figures ?? []);
     return box;
+  }
+
+  /**
+   * The terrain as last filled: what it was filled from and for which cells. A repaint that would
+   * fill the same things again (a frame of a walk's glide, of a pan, of the camera easing) keeps
+   * the meshes instead, which is most repaints: filling is by far the dearest part of one.
+   * @type {{ key: string, fog: unknown, tileAt: unknown, has: unknown, cells: Set<number>, clearings: Set<string> } | null}
+   */
+  let kept = null;
+  /** Everything but the cells and the clearings that decides what `fill` makes of a frame, as text. */
+  function contentKey(frame) {
+    const { size } = frame.view;
+    return [
+      frame.fog?.revision ?? 0, frame.weather === 'storm' ? 1 : 0,
+      size >= PROP_MIN_SIZE ? 1 : 0, size >= FULL_PROP_SIZE ? 1 : 0, size >= TUFT_MIN_SIZE ? 1 : 0,
+    ].join('|');
+  }
+  const clearingKey = (c) => `${c.at.q},${c.at.r},${c.x.toFixed(2)},${c.z.toFixed(2)},${c.radius}`;
+  /**
+   * Make the terrain's meshes right for `frame`: kept if they already are, else filled again. A
+   * frame may offer more than it shows (`frame.wider()`: `{ cells, clearings }` a little past the
+   * screen's edge), and is then filled from that, so the frames that follow can keep the meshes.
+   * A frame with `bare` ground (the battle scene) is always filled.
+   */
+  function terrain(frame) {
+    const key = frame.bare ? null : contentKey(frame);
+    const fog = frame.fog ?? null;
+    const has = frame.has ?? null;
+    if (kept && key !== null && kept.key === key && kept.fog === fog && kept.tileAt === frame.tileAt && kept.has === has
+      && frame.cells.every((h) => kept.cells.has(fogKey(h.q, h.r)))
+      && (frame.clearings ?? []).every((c) => kept.clearings.has(clearingKey(c)))) return;
+    const wider = key !== null ? frame.wider?.() ?? null : null;
+    const cells = wider?.cells ?? frame.cells;
+    const clearings = wider?.clearings ?? frame.clearings ?? [];
+    shade(fill(frame, cells, clearings));
+    kept = key === null ? null : {
+      key, fog, tileAt: frame.tileAt, has,
+      cells: new Set(cells.map((h) => fogKey(h.q, h.r))), clearings: new Set(clearings.map(clearingKey)),
+    };
   }
 
   /** The camera as tiltView projects, placed where such an eye would be so the light and glints read right. */
@@ -752,7 +873,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     U.uDetail.value = Math.max(0, Math.min(1, (view.size - 14) / 14));
     canvas.classList.toggle('gl-storm', stormNow);
     aim(view);
-    shade(fill(frame));
+    terrain(frame);
+    figures.fill(frame.figures ?? []);
     ready = true;
     render(t);
   }

@@ -31,7 +31,7 @@ async function boot() {
     { TERRAIN },
     { hexEquals, hexNeighbors, hexDistance },
     { attachPointerInput },
-    { createHud, describeSelection, coordText },
+    { createHud, describeSelection },
     { createWorldPanel },
     { createGame, createTurnSystem, setOut },
     { planRoute, planTowards },
@@ -207,6 +207,11 @@ async function boot() {
   const motion = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   // The weather's sound and the Wakestorm's (src/audio/ambience.js), made with the music below.
   let ambience = null;
+  let sfx = null;
+  const worldFx = await import('./ui/worldFx.js');
+  // A moment's title over the map (a new tier, the Wake crossing a band, a Wakestorm): it waits while a panel is up.
+  const { createMomentCard } = await import('./ui/momentCard.js');
+  const momentCard = createMomentCard(document.getElementById('moment'), { isBlocked: () => !!document.querySelector('dialog[open]') });
   // The tilted view's terrain is drawn with WebGL (render/glTerrain.js) where there is WebGL;
   // without it, or with `?view=tilt`, on 2D canvases as before. The overlays are the same either way.
   let gl = null;
@@ -341,7 +346,9 @@ async function boot() {
 
   // W13: the terrain as the player meets it (the Raft and the Picks open deep water and mountains).
   const terrainOf = (h) => terrainOn(groundOf(game), h);
-  const labelOf = (h) => text.placeLabel(h, terrainOf(h), world.sanctuary);
+  // (Coordinates only with the Menu’s "Hex coordinates" setting on: otherwise a player reads where things lie from the sanctuary.)
+  const labelOf = (h) => text.placeLabel(h, terrainOf(h), world.sanctuary, { coords: ui.showCoords });
+  const describeHex = (h) => describeSelection(h, terrainOf(h), world.sanctuary, { coords: ui.showCoords });
 
   // Resource nodes as the player knows them: only on mapped hexes.
   const nodeInfo = (h) => (h && memory.isKnown(h) ? nodeState(game, h) : null);
@@ -421,12 +428,34 @@ async function boot() {
     }
   }
 
+  /** How many things the expedition has kept for good (systems/expedition.js keptOf). */
+  const keptCount = () => game.expedition?.tally?.kept?.length ?? 0;
+
+  /**
+   * What a turn sounds like out on the map, and the moment it holds, if any (ui/worldFx.js):
+   * `was` is how things stood before it.
+   */
+  function tellTurn(action, events, was) {
+    sfx?.playAll(worldFx.worldSounds(action, events, {
+      terrain: world.tileAt(game.player.position)?.terrain ?? null,
+      turn: game.clock.turn,
+      kept: keptCount() - was.kept,
+      inBattle: was.inBattle,
+    }));
+    // A tier is a first when no expedition before this one reached it (this one is in the history only once it has ended).
+    const tier = events.find((e) => e.type === 'tierEntered');
+    const before = game.expedition.status === 'active' ? game.progress.history : game.progress.history.slice(0, -1);
+    momentCard.show(worldFx.momentOf(events, { firstTier: !!tier && before.every((r) => (r.deepest ?? 0) < tier.index) }));
+  }
+
   /** Perform one action through the turn pipeline. */
   function act(action) {
+    const was = { kept: keptCount(), inBattle: !!game.battle };
     const result = turns.perform(game, action);
     lastEvents = result.ok ? result.events : [];
     if (lastEvents.some((e) => e.type === 'wakeBand')) bandCrossed = true;
     feelWakestorm(lastEvents);
+    if (result.ok) tellTurn(action, lastEvents, was);
     if (result.ok && result.ended) {
       pendingEnd = result.ended;
       fellAt = lastEvents.find((e) => e.type === 'defeated')?.at ?? null;
@@ -527,6 +556,11 @@ async function boot() {
       };
       if (gl) {
         Object.assign(frame, figureArt.mapFigures(frame));
+        // The terrain is filled a little past the screen's edge, so most repaints can keep its meshes (render/glTerrain.js).
+        frame.wider = () => {
+          const wide = visibleHexes(view, width, height, world.has, glArt.terrainPadding(view.size));
+          return { cells: wide, clearings: figureArt.mapFigures({ ...frame, cells: wide, enemies: [] }).clearings };
+        };
         gl.draw(frame, performance.now() / 1000);
         tiltArt.drawTiltOverlays(ctx, frame);
       } else if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, performance.now() / 1000, motion);
@@ -826,8 +860,9 @@ async function boot() {
     musicButton.title = label;
   }
   showMusicButton(music.on);
-  // Battle sounds (src/audio/sfx.js): one for each kind of thing a card or an enemy does, on the same switch.
-  const sfx = createSfx({ isOn: () => music.on, level: () => music.volume ** 2 });
+  // Sounds (src/audio/sfx.js): one for each kind of thing a card or an enemy does in a fight (ui/battleFx.js),
+  // and for what a turn brings out on the map (ui/worldFx.js), on the same switch as the music.
+  sfx = createSfx({ isOn: () => music.on, level: () => music.volume ** 2 });
   // Rain, wind and thunder, and the Wakestorm's drone and breath: on the same switch and volume.
   ambience = createAmbience({ isOn: () => music.on, level: () => music.volume ** 2 });
   /** Tell the ambience what is out now (called with the music's mood, on every refresh). */
@@ -899,6 +934,9 @@ async function boot() {
         showFall(at);
       }
     }
+    // A moment that came while a panel was up is shown once the map is in view; none outlives its expedition.
+    if (game.expedition.status === 'ended') momentCard.clear();
+    else momentCard.flush();
     // Between expeditions the sanctuary screen is always up (after a reload,
     // or once a dialog over it closes), except while a fall is shown.
     if (game.expedition.status === 'ended' && !pendingEnd && !falling && !document.querySelector('dialog[open]')) sanctuaryPanel.show();
@@ -949,6 +987,7 @@ async function boot() {
       label: wakeText.describeWakeLabel(wake),
       home: wakeText.describeHome(home),
       danger: home.status === 'ok' && home.health > 0,
+      walk: home.status === 'ok' && game.expedition.status === 'active',
       // A Wakestorm coming (systems/wakestorm.js), else the weather out in the wilds when it is anything but clear (systems/weather.js).
       weather: wakestormText.wakestormLine(wakestormOf(game))
         ?? (game.expedition.status === 'active' && weatherOf(game).kind !== 'clear' ? weatherText.weatherLine(weatherOf(game).kind) : null),
@@ -1020,7 +1059,7 @@ async function boot() {
       case 'here':
         ui.preview = null;
         ui.selected = player.position;
-        readoutText = `${describeSelection(player.position, terrainOf(player.position), world.sanctuary)} · you are here${noteFor(player.position)}`;
+        readoutText = `${describeHex(player.position)} · you are here${noteFor(player.position)}`;
         break;
       case 'step': {
         ui.preview = null;
@@ -1075,7 +1114,7 @@ async function boot() {
       case 'unexplored':
         ui.preview = null;
         ui.selected = action.at;
-        readoutText = text.describeUnexplored(action.at);
+        readoutText = text.describeUnexplored(action.at, { coords: ui.showCoords });
         break;
       case 'towards': {
         // W05: a site sighted from afar; the route runs to the mapped hex nearest it.
@@ -1215,6 +1254,11 @@ async function boot() {
     text: document.getElementById('wake-text'),
     home: document.getElementById('home-estimate'),
     weather: document.getElementById('weather-line'),
+  });
+  // The Home line plans the walk home: the same as a tap on the sanctuary, which is seldom on screen
+  // (a route shown, its cost told, and a second press or a tap on it walks it).
+  document.getElementById('home-estimate').addEventListener('click', () => {
+    if (game.expedition.status === 'active') handleTap(world.sanctuary);
   });
 
   // The event panel (W02): the scene of a site (W03, systems/sites.js) while one is up. Each option
@@ -1381,6 +1425,7 @@ async function boot() {
       input: document.getElementById('seed-input'),
       error: document.getElementById('seed-error'),
       random: document.getElementById('seed-random'),
+      daily: document.getElementById('seed-daily'),
       cancel: document.getElementById('seed-cancel'),
       saveStatus: document.getElementById('save-status'),
       saveMessage: document.getElementById('save-message'),
@@ -1559,6 +1604,14 @@ async function boot() {
 
   // Map overview: the same renderer, fitted to everything mapped so far.
   const tierEdges = tierBoundaries(world);
+  // The Map's bearings: where you are in words, and marks for the landmarks (ui/bearings.js, render/mapMarks.js).
+  const [bearings, mapMarks] = await Promise.all([import('./ui/bearings.js'), import('./render/mapMarks.js')]);
+  /** The places a map is read by: the sanctuary, the pass (known from the first day) and every attuned waystone. */
+  const mapLandmarks = () => [
+    { at: world.sanctuary, label: 'Sanctuary', kind: 'sanctuary' },
+    ...(world.pass ? [{ at: world.pass.at, label: isPassOpen(game) ? 'The pass (open)' : 'The pass', kind: 'pass' }] : []),
+    ...attunedOf(game).map((at) => ({ at, label: world.poiAt(at)?.name ?? 'Waystone', kind: 'waystone' })),
+  ];
   const mapPanel = createMapPanel(
     {
       button: document.getElementById('map-button'),
@@ -1590,9 +1643,14 @@ async function boot() {
           // G10: where the Mid Wilds and the Deep Frontier begin, along mapped ground.
           tierRings: tierEdges.map((r) => r.edges.filter(([a, b]) => memory.isKnown(a) || memory.isKnown(b))),
         });
+        // Landmarks in the picture are named; those beyond it are pointed to from its edge, with how far they are.
+        mapMarks.drawMapMarks(ctx, bearings.landmarkMarks(mapLandmarks(), (h) => hexToScreen(view, h), width, height, { from: player.position }), width, height);
         return view;
       },
-      summary: () => `${text.describeExplored(memory.knownCount, memory.totalCount)} · you are at ${coordText(player.position)}`,
+      summary: () => bearings.mapSummary({
+        known: memory.knownCount, total: memory.totalCount, position: player.position, sanctuary: world.sanctuary,
+        tier: tierDefOf(world, player.position).name, pass: world.pass?.at ?? null, passOpen: isPassOpen(game),
+      }),
       isPickable: (h) => memory.isKnown(h),
       // Travel would carry on behind the modal map: stop it (one tap resumes).
       onOpen: () => travel.stop(),
@@ -1601,7 +1659,7 @@ async function boot() {
         ui.noWay = null;
         ui.selected = h;
         // W05: a site only sighted from afar: its ground is not on the map, so say nothing of it.
-        readoutText = memory.isKnown(h) ? describeSelection(h, terrainOf(h), world.sanctuary) + noteFor(h) : poiText.describeSightedSite(sightedInfo(h), null);
+        readoutText = memory.isKnown(h) ? describeHex(h) + noteFor(h) : poiText.describeSightedSite(sightedInfo(h), null);
         refresh();
         updateCamera(camera.centerOnHex(cam, h));
       },
@@ -1742,6 +1800,7 @@ async function boot() {
         autosave();
         sanctuaryPanel.close();
         readoutText = clockText.describeEvents(r.events);
+        tellTurn(null, r.events, { kept: keptCount(), inBattle: false });
         refresh();
         updateCamera(camera.centerOnHex(cam, player.position));
       },
@@ -1749,6 +1808,7 @@ async function boot() {
   );
 
   // Journal: places discovered and what came of them; tap one to look there.
+  const { agendaOf } = await import('./ui/journalAgenda.js');
 
   const journalPanel = createJournalPanel(
     {
@@ -1757,10 +1817,22 @@ async function boot() {
       list: document.getElementById('journal-list'),
       summary: document.getElementById('journal-summary'),
       script: document.getElementById('journal-script'),
+      agenda: {
+        section: document.getElementById('journal-agenda'),
+        heading: document.getElementById('journal-agenda-heading'),
+        list: document.getElementById('journal-agenda-list'),
+        more: document.getElementById('journal-agenda-more'),
+      },
     },
     {
       entries: () => game.journal.entries,
       game: () => game,
+      // The places known and not yet done with, as they are now, nearest first (ui/journalAgenda.js).
+      agenda() {
+        const places = new Map();
+        for (const e of game.journal.entries) if (e.type === 'discovered') places.set(`${e.at.q},${e.at.r}`, e.at);
+        return agendaOf([...places.values()].map(poiInfo), player.position);
+      },
       // As with the map, travel would carry on behind the modal: stop it.
       onOpen: () => travel.stop(),
       onPick(h) {
@@ -1768,7 +1840,7 @@ async function boot() {
         ui.noWay = null;
         ui.selected = h;
         // W05: a site only sighted from afar: its ground is not on the map, so say nothing of it.
-        readoutText = memory.isKnown(h) ? describeSelection(h, terrainOf(h), world.sanctuary) + noteFor(h) : poiText.describeSightedSite(sightedInfo(h), null);
+        readoutText = memory.isKnown(h) ? describeHex(h) + noteFor(h) : poiText.describeSightedSite(sightedInfo(h), null);
         refresh();
         updateCamera(camera.centerOnHex(cam, h));
       },

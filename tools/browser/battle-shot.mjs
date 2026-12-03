@@ -86,18 +86,7 @@ try {
   await s.setViewport(VIEWPORTS.find((v) => v.name.includes(only)));
   if (!args.includes('--motion')) await s.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   const until = async (f, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await f()) return true; await s.wait(100); } return false; };
-  await s.send('Page.navigate', { url: s.appUrl });
-  await until(() => s.ev(`!!document.getElementById('seed-text')?.textContent`));
-  await s.ev(`localStorage.setItem(${JSON.stringify(SLOT.SAVE_KEY)}, ${JSON.stringify(JSON.stringify(serializeGame(game)))})`);
-  await s.send('Page.navigate', { url: `${s.appUrl}?seed=${SEED}` });
-  await until(() => s.ev(`!!document.getElementById('seed-text')?.textContent`));
-  await until(() => s.ev(`!!document.querySelector('dialog[open]')`));
-  if (await s.ev(`document.getElementById('start-dialog').open`)) {
-    const r = await s.ev(`(() => { const b = document.getElementById('start-continue').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
-    await s.mouse('mouseMoved', r.x, r.y, { button: 'none' });
-    await s.mouse('mousePressed', r.x, r.y, { clickCount: 1 });
-    await s.mouse('mouseReleased', r.x, r.y, { clickCount: 1 });
-  }
+  await s.openSave(SLOT.SAVE_KEY, serializeGame(game), { url: `${s.appUrl}?seed=${SEED}` });
   if (mapOnly) await until(() => s.ev(`!document.querySelector('dialog[open]')`));
   else {
     const open = await until(() => s.ev(`document.getElementById('battle-dialog').open`));

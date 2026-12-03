@@ -393,7 +393,7 @@ test('beating the warden opens the pass for good: its relic, a technique, the op
   assert.equal(poiText.describePoi(s), 'The cliff stair (pass) · open · An empty stair, climbing into cloud.');
   assert.deepEqual(siteModel(s), { key: 'passOpen', lit: 0, dim: false, centred: true, guardian: null, face: game.world.pass.foot });
   assert.equal(checkInteract(game, at).reason, 'spent');
-  assert.match(poiText.journalText(game.journal.entries.find((e) => e.type === 'passOpened')), /^Opened The cliff stair \(pass\) at .*its warden has fallen$/);
+  assert.match(poiText.journalText(game.journal.entries.find((e) => e.type === 'passOpened')), /^Opened The cliff stair \(pass\): its warden has fallen$/);
   const after = roundTrip(game);
   assert.ok(after.ok, after.error);
   assert.ok(isPassOpen(after.game));

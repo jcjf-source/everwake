@@ -43,6 +43,20 @@ export function randomSeed(randomInt = defaultRandomInt) {
   return `${adj}-${noun}-${100 + randomInt(900)}`;
 }
 
+/**
+ * The day's seed, such as "day-2026-12-03": the same world for everyone who
+ * starts one that day. The day is counted in UTC, so it turns over at the
+ * same moment everywhere.
+ * @param {Date} [date]
+ */
+export function dailySeed(date = new Date()) {
+  const two = (n) => String(n).padStart(2, '0');
+  return `day-${date.getUTCFullYear()}-${two(date.getUTCMonth() + 1)}-${two(date.getUTCDate())}`;
+}
+
+/** Is `seed` a day's seed (dailySeed), of any day? */
+export const isDailySeed = (seed) => /^day-\d{4}-\d{2}-\d{2}$/.test(seed);
+
 function defaultRandomInt(n) {
   const c = globalThis.crypto;
   if (c?.getRandomValues) {

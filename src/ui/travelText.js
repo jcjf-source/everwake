@@ -15,9 +15,9 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
  * @param {{ name: string } | null} terrain
  * @param {{q:number,r:number} | null} sanctuary
  */
-export function placeLabel(h, terrain, sanctuary) {
+export function placeLabel(h, terrain, sanctuary, { coords = false } = {}) {
   const name = sanctuary && hexDistance(h, sanctuary) === 0 ? 'Sanctuary' : terrain ? terrain.name : 'Hex';
-  return `${name} · ${coordText(h)}`;
+  return coords ? `${name} · ${coordText(h)}` : name;
 }
 
 /** A planned route; `cost` is its Wake readout (wakeText.describeRouteWake, W06). */
@@ -43,11 +43,7 @@ export const describeImpassable = (label) => `${label} · impassable, no way thr
 export const describeUnreachable = (label) => `${label} · no route: cut off by water, mountains or unmapped land`;
 
 /** A hex the player has never seen: no terrain is named. */
-export const describeUnexplored = (h) => `Unexplored · ${coordText(h)} · not on your map yet`;
-
-/** Map dialog summary line. */
-export const describeExplored = (known, total) =>
-  `${plural(known, 'hex', 'hexes')} mapped of ${total} · ${Math.floor((known / total) * 100)}% explored`;
+export const describeUnexplored = (h, { coords = false } = {}) => `Unexplored${coords ? ` · ${coordText(h)}` : ''} · not on your map yet`;
 
 export const describeStepped = (label) => `Stepped to ${label}`;
 

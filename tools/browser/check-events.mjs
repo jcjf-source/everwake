@@ -186,11 +186,7 @@ try {
   const fight = ruinsSave((d) => d.options.some((o) => !o.requires && fights(o) && o.outcomes.length === 1));
   check(calm && fight, 'this world has ruins with a calm scene and one with a fight');
   async function openSaved(saved) {
-    await s.send('Page.navigate', { url: s.appUrl });
-    await s.wait(1200);
-    await s.ev(`localStorage.setItem(${JSON.stringify(SAVE_KEY)}, ${JSON.stringify(saved.text)})`);
-    await s.send('Page.navigate', { url: s.appUrl });
-    await continueSaved();
+    await s.openSave(SAVE_KEY, saved.text);
   }
   const search = () => s.ev(`(() => { const b = [...document.querySelectorAll('button[data-index]')].find((x) => /^Search ruins/.test(x.textContent)); if (b) b.click(); return !!b; })()`);
   const readout = () => s.ev(`document.getElementById('selection-readout').textContent`);
@@ -233,7 +229,9 @@ try {
       check(st.stage !== 'outcome' && st.stage !== 'taken', tag(`taking a find goes straight on, with no screen between (${st.stage})`));
     }
     // Ruins go on: the way further in is offered. Leave, and the scene ends.
+    let turnedBack = false;
     if (!followUp && st.open && st.title === 'Further in') {
+      turnedBack = true;
       check(st.stage === 'pick' && st.options.at(-1).label === 'Leave this place', tag(`the way on is offered (${st.options.length - 1} rooms, and Leave)`));
       check(st.fits && !st.sideways, tag('the way on fits'));
       if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-rooms.png`);
@@ -243,7 +241,8 @@ try {
     if (!followUp) {
       check(!st.open, tag('the panel closes when the scene ends'));
       const said = await readout();
-      check(picks ? said.length > 0 && !/^Welcome back/.test(said) : said.startsWith(event.options[index].label), tag(`the readout tells it (${said})`));
+      // The readout tells the last thing done: the option taken, or what came after it (a find chosen, the way on left).
+      check(turnedBack ? /^You turn back/.test(said) : picks ? said.length > 0 && !/^Welcome back/.test(said) : said.startsWith(event.options[index].label), tag(`the readout tells it (${said})`));
       check(!(await search()), tag('the ruins are spent: no Search button'));
     }
 

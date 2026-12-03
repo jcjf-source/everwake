@@ -7,14 +7,17 @@
  * main.js, which asks for confirmation (ui/savePanels.js) before anything
  * is replaced. The panel itself holds no game state.
  */
-import { normalizeSeed, randomSeed, MAX_SEED_LENGTH } from '../world/seed.js';
+import { normalizeSeed, randomSeed, dailySeed, isDailySeed, MAX_SEED_LENGTH } from '../world/seed.js';
+
+/** The current world's seed as the Menu shows it: a day's world says whether it is today's. */
+export const worldLabel = (seed, today = dailySeed()) => (seed === today ? `${seed} · today’s world` : isDailySeed(seed) ? `${seed} · an earlier day’s world` : seed);
 
 /**
  * @param {{
  *   button: HTMLButtonElement, buttonText: HTMLElement,
  *   dialog: HTMLDialogElement, form: HTMLFormElement, current: HTMLElement,
  *   input: HTMLInputElement, error: HTMLElement,
- *   random: HTMLButtonElement, cancel: HTMLButtonElement,
+ *   random: HTMLButtonElement, daily?: HTMLButtonElement, cancel: HTMLButtonElement,
  *   saveStatus: HTMLElement, saveMessage: HTMLElement,
  *   exportSave: HTMLButtonElement, importSave: HTMLButtonElement,
  * }} el
@@ -32,7 +35,7 @@ export function createWorldPanel(el, handlers) {
 
   /** Open the dialog, with `seed` (or a random one) ready to create. */
   function open(seed = null) {
-    el.current.textContent = currentSeed;
+    el.current.textContent = worldLabel(currentSeed);
     el.input.value = seed ?? randomSeed();
     el.error.textContent = '';
     el.saveMessage.textContent = '';
@@ -51,6 +54,13 @@ export function createWorldPanel(el, handlers) {
   el.cancel.addEventListener('click', close);
   el.random.addEventListener('click', () => {
     el.input.value = randomSeed();
+    el.error.textContent = '';
+    el.input.removeAttribute('aria-invalid');
+    el.input.focus();
+  });
+  // Today's world: the day's seed (world/seed.js dailySeed), the same map for everyone who starts it today.
+  el.daily?.addEventListener('click', () => {
+    el.input.value = dailySeed();
     el.error.textContent = '';
     el.input.removeAttribute('aria-invalid');
     el.input.focus();

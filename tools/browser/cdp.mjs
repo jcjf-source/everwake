@@ -129,7 +129,58 @@ export async function startSession({ serverPort = 8137 } = {}) {
     try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome may still hold files */ }
   }
 
-  return { appUrl, send, ev, frame, mouse, touch, tap, measureDrag, setViewport, screenshot, logs, close, wait };
+  /** Wait until `fn()` is truthy, asked every `every` ms for up to `ms`; whether it became so. */
+  async function until(fn, ms = 8000, every = 50) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { if (await fn()) return true; await wait(every); }
+    return false;
+  }
+
+  /** Click the middle of the element matching `sel` with the mouse; false if there is none on screen. */
+  async function click(sel) {
+    const r = await ev(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const b = el.getBoundingClientRect(); return b.width ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null; })()`);
+    if (!r) return false;
+    await mouse('mouseMoved', r.x, r.y, { button: 'none' });
+    await mouse('mousePressed', r.x, r.y, { clickCount: 1 });
+    await mouse('mouseReleased', r.x, r.y, { clickCount: 1 });
+    await frame();
+    return true;
+  }
+
+  /** The page is up: the game has booted far enough to show its seed. */
+  const pageUp = () => ev(`!!document.getElementById('seed-text')?.textContent`);
+
+  /**
+   * Open the app on a saved game, as every check and picture tool does: storage is cleared, `save` (a
+   * save object from systems/persistence.js serializeGame, or its JSON text) is put in the slot `key`
+   * (systems/saveSlot.js SAVE_KEY), the page is opened at `url`, and Continue is pressed on the start
+   * screen once it is up (start-up time varies, so it is waited for, never assumed).
+   * @returns {Promise<number>} ms from the navigation until the page was up (before the start screen)
+   */
+  async function openSave(key, save, { url = appUrl } = {}) {
+    const origin = new URL(appUrl).origin;
+    await send('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' });
+    // localStorage is the origin's: be on it before writing (the first page of a session is about:blank).
+    if ((await ev('location.origin')) !== origin) {
+      await send('Page.navigate', { url: appUrl });
+      await until(pageUp, 15000);
+    }
+    await ev(`localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(typeof save === 'string' ? save : JSON.stringify(save))})`);
+    const t0 = Date.now();
+    await send('Page.navigate', { url });
+    await until(pageUp, 15000);
+    await frame();
+    const boot = Date.now() - t0;
+    const startOpen = () => ev(`!!document.getElementById('start-dialog')?.open`);
+    if (await until(startOpen, 5000)) {
+      await click('#start-continue');
+      await until(async () => !(await startOpen()), 5000);
+    }
+    await frame();
+    return boot;
+  }
+
+  return { appUrl, send, ev, frame, mouse, touch, tap, measureDrag, setViewport, screenshot, logs, close, wait, until, click, openSave };
 }
 
 /** Standard viewports used by the checks. */

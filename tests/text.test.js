@@ -30,10 +30,15 @@ test('the turn log and the expedition line', () => {
 
 test('the selection readout and route previews', () => {
   assert.match(describeSelection(null), /inspect/i);
-  assert.equal(describeSelection(hex(2, -3)), 'Hex · q 2, r −3');
+  // A player reads no coordinates unless the Menu’s "Hex coordinates" setting asks for them.
+  assert.equal(describeSelection(hex(2, -3)), 'Hex');
+  assert.equal(describeSelection(hex(2, -3), null, null, { coords: true }), 'Hex · q 2, r −3');
+  assert.equal(describeSelection(hex(3, -2), TERRAIN.forest, hex(0, 0)), `Forest · move cost ${TERRAIN.forest.moveCost} · 3 hexes from sanctuary`);
   const forest = travel.placeLabel(hex(3, -2), TERRAIN.forest, hex(0, 0));
-  assert.equal(forest, 'Forest · q 3, r −2');
-  assert.match(travel.describePreview(forest, 5, '+3 Wake (to 3)'), /^Route to Forest · q 3, r −2 · 5 steps · \+3 Wake \(to 3\)/);
+  assert.equal(forest, 'Forest');
+  assert.equal(travel.placeLabel(hex(3, -2), TERRAIN.forest, hex(0, 0), { coords: true }), 'Forest · q 3, r −2');
+  assert.equal(travel.placeLabel(hex(0, 0), TERRAIN.forest, hex(0, 0)), 'Sanctuary');
+  assert.match(travel.describePreview(forest, 5, '+3 Wake (to 3)'), /^Route to Forest · 5 steps · \+3 Wake \(to 3\)/);
 });
 
 test('health, items and places', () => {

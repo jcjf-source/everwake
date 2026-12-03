@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng, hashInts, hashString, toUnit } from '../src/core/rng.js';
 import { createNoise2D, fbm } from '../src/world/noise.js';
-import { normalizeSeed, randomSeed, seedToNumber, MAX_SEED_LENGTH } from '../src/world/seed.js';
+import { normalizeSeed, randomSeed, dailySeed, isDailySeed, seedToNumber, MAX_SEED_LENGTH } from '../src/world/seed.js';
+import { worldLabel } from '../src/ui/worldPanel.js';
 import { createTerrainGenerator, GENERATOR_VERSION } from '../src/world/worldGen.js';
 import { createWorld, floodWalkable, sanctuaryAnchor, SANCTUARY_INSET, PASS_MIN_RADIUS, passHexOf } from '../src/world/world.js';
 import { TERRAIN, TERRAIN_IDS, RESOURCE_KINDS, validateTerrainDef } from '../src/data/terrain.js';
@@ -108,6 +109,18 @@ test('random seeds are valid, memorable, and vary', () => {
   assert.ok(seen.size > 150);
   // Injectable entropy makes it deterministic for tests.
   assert.equal(randomSeed(() => 0), randomSeed(() => 0));
+});
+
+test('the day\'s seed is the same for everyone that day (UTC), valid, and changes with the day', () => {
+  // 23:30 in New York on 2 December is already 3 December in UTC.
+  assert.equal(dailySeed(new Date('2026-12-02T23:30:00-05:00')), 'day-2026-12-03');
+  assert.equal(dailySeed(new Date('2026-12-03T00:00:00Z')), 'day-2026-12-03');
+  assert.equal(dailySeed(new Date('2026-12-03T23:59:59Z')), 'day-2026-12-03');
+  assert.equal(dailySeed(new Date('2027-01-04T12:00:00Z')), 'day-2027-01-04');
+  assert.equal(normalizeSeed(dailySeed()).ok, true);
+  assert.ok(isDailySeed(dailySeed()));
+  assert.ok(!isDailySeed('misty-tarn-417') && !isDailySeed('day-2026-12-3'));
+  assert.notEqual(seedToNumber(dailySeed(new Date('2026-12-03T12:00:00Z'))), seedToNumber(dailySeed(new Date('2026-12-04T12:00:00Z'))));
 });
 
 // ---------------------------------------------------- terrain definitions -
@@ -368,4 +381,10 @@ test('a map too small for a pass keeps its sanctuary in the middle; the anchor i
     assert.ok(Math.abs(hexDistance(a, p) - (hexDistance(a, hex(0, 0)) + hexDistance(p, hex(0, 0)))) <= 1, `radius ${radius}`);
     assert.equal(radius - hexDistance(a, hex(0, 0)), SANCTUARY_INSET);
   }
+});
+
+test('the Menu says when the current world is a day\'s world', () => {
+  assert.equal(worldLabel('misty-tarn-417', 'day-2026-12-03'), 'misty-tarn-417');
+  assert.equal(worldLabel('day-2026-12-03', 'day-2026-12-03'), 'day-2026-12-03 · today’s world');
+  assert.equal(worldLabel('day-2026-12-01', 'day-2026-12-03'), 'day-2026-12-01 · an earlier day’s world');
 });

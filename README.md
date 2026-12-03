@@ -54,7 +54,9 @@ This runs the unit tests in `tests/` with Node's built-in test runner (`node --t
 npm run check:browser        # smoke check on four viewports; pass a folder to save screenshots:
 node tools/browser/check-world.mjs shots
 npm run check:events         # the event panel and a ruins scene
-npm run perf                 # frame times while dragging; add -- --profile for hot functions
+npm run perf                 # frame times: start-up, dragging at three zooms, a walked route; add -- --profile for hot functions
+npm run tour -- shots        # a bot plays a few expeditions; every kind of screen it met is saved as a picture
+npm run sounds               # how loud each sound effect is (rendered off line, nothing is played)
 node tools/browser/battle-shot.mjs out.png skeleton,wolf   # a screenshot of a fight
 node tools/browser/gallery.mjs out.png                     # the 3D models
 ```

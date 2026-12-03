@@ -84,7 +84,7 @@ test('a ruins is sighted from 8 hexes with a clear line, pinned, discovered once
   assert.equal(e.familiar, false);
   assert.equal(clockText.describeEvents(r.events), 'Sighted Broken chapel (ruins) · 8 hexes east · Broken walls on the skyline.');
   assert.equal(clockText.describeEvents([{ ...e, familiar: undefined }]), `Sighted Broken chapel (ruins) · 8 hexes east · ${EVENTS.byId[e.event].hint}`);
-  assert.equal(P.journalText(game.journal.entries.at(-1)), 'Sighted Broken chapel (ruins) at q 12, r 0');
+  assert.equal(P.journalText(game.journal.entries.at(-1)), 'Sighted Broken chapel (ruins)');
   // Seeing its hex later finds nothing new; the chest is found only when its hex is seen.
   for (let q = 5; q <= 9; q++) {
     const s = turns.perform(game, { type: 'move', to: hex(q, 0) });
