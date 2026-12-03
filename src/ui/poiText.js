@@ -8,7 +8,6 @@ import { leadJournalText } from './leadText.js';
 import { POI_TYPES } from '../data/pois.js';
 import { describeBundle } from './itemText.js';
 import { hexDistance, hexToPixel } from '../world/hex.js';
-import { coordText } from './hud.js';
 import { DIRECTION_ARROWS, DIRECTION_NAMES } from './gatherText.js';
 import { cardPlural } from './craftText.js';
 import { EVENTS } from '../data/events.js';
@@ -240,15 +239,15 @@ export function placeCard(o) {
 /** "Turn 13" for a journal entry's turn (W06: days and day parts are gone). */
 export const journalWhen = (turn) => `Turn ${turn}`;
 
-/** A journal entry's line (no bearing: the journal is read from anywhere). */
+/** A journal entry's line (no bearing: the journal is read from anywhere; where its place lies is the panel's to say). */
 export function journalText(e) {
   if (e.type === 'anomalyStudied') return anomalyJournalText(e); // W11
   const lead = leadJournalText(e); // W12
   if (lead !== null) return lead;
-  if (e.type === 'interacted' && e.attune) return `Attuned ${poiName(e.poi, e.name)} at ${coordText(e.at)}`;
-  if (e.type === 'passOpened') return `Opened ${poiName(e.poi, e.name)} at ${coordText(e.at)}: its warden has fallen`;
-  if (e.type === 'discovered') return `${e.known ? 'Known from the first day:' : e.sighted ? 'Sighted' : 'Discovered'} ${poiName(e.poi, e.name)} at ${coordText(e.at)}`;
-  if (e.type === 'blueprintLearned') return `Learned to make ${cardPlural(e.blueprint)} at ${poiName(e.poi, e.name)}, ${coordText(e.at)}`;
+  if (e.type === 'interacted' && e.attune) return `Attuned ${poiName(e.poi, e.name)}`;
+  if (e.type === 'passOpened') return `Opened ${poiName(e.poi, e.name)}: its warden has fallen`;
+  if (e.type === 'discovered') return `${e.known ? 'Known from the first day:' : e.sighted ? 'Sighted' : 'Discovered'} ${poiName(e.poi, e.name)}`;
+  if (e.type === 'blueprintLearned') return `Learned to make ${cardPlural(e.blueprint)} at ${poiName(e.poi, e.name)}`;
   return describeInteracted(e);
 }
 

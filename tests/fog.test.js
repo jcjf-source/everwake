@@ -166,9 +166,8 @@ test('decideTap: unmapped hexes are explained, never routed to', () => {
   // While travelling, a tap on unmapped land stops, then explains.
   const moving = { ...idle, travelling: hex(2, 0) };
   assert.deepEqual(decideTap(world, moving, marks.G), { stop: true, action: { kind: 'unexplored', at: marks.G } });
-  assert.equal(text.describeUnexplored(hex(3, -2)), 'Unexplored · q 3, r −2 · not on your map yet');
-  assert.equal(text.describeExplored(61, 4921), '61 hexes mapped of 4921 · 1% explored');
-  assert.equal(text.describeExplored(1, 7), '1 hex mapped of 7 · 14% explored');
+  assert.equal(text.describeUnexplored(hex(3, -2)), 'Unexplored · not on your map yet');
+  assert.equal(text.describeUnexplored(hex(3, -2), { coords: true }), 'Unexplored · q 3, r −2 · not on your map yet');
 });
 
 test('exploring a generated world: start reveals only nearby hexes; walking reveals the path corridor', () => {

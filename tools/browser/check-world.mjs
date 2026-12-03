@@ -38,7 +38,7 @@ const { createGame, createTurnSystem } = await imp('src/core/game.js');
 const { createCombatReactions } = await imp('src/systems/battleFlow.js');
 const { inSanctuaryWard } = await imp('src/systems/enemies.js');
 const { planRoute, planTowards } = await imp('src/systems/movement.js');
-const { planningCost } = await imp('src/systems/wake.js');
+const { planningCost, WAKE_UNITS } = await imp('src/systems/wake.js');
 const { SIGHT_RADIUS } = await imp('src/world/mapMemory.js');
 const { serializeGame } = await imp('src/systems/persistence.js');
 const { openTravelScene } = await imp('src/systems/sites.js');
@@ -61,23 +61,14 @@ const shot = async (name) => { if (shotDir) await s.screenshot(join(shotDir, `${
 const num = (x) => Number(x.replace('−', '-'));
 
 async function clickEl(sel) {
-  const r = await ev(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
-  if (!r) throw new Error(`no element ${sel}`);
-  await mouse('mouseMoved', r.x, r.y, { button: 'none' });
-  await mouse('mousePressed', r.x, r.y, { clickCount: 1 });
-  await mouse('mouseReleased', r.x, r.y, { clickCount: 1 });
-  await frame();
+  if (!(await s.click(sel))) throw new Error(`no element ${sel}`);
 }
 async function pressEscape() {
   await s.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await s.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await frame();
 }
-async function until(fn, ms = 8000) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) { if (await fn()) return true; await s.wait(50); }
-  return false;
-}
+const until = (fn, ms = 8000) => s.until(fn, ms);
 
 /** Player position (status line) and turn (clock line). */
 async function playerState() {
@@ -94,20 +85,14 @@ const travelling = async () => (await text('selection-readout')).startsWith('Tra
  */
 async function load({ game = null, keepSave = false } = {}) {
   const url = `${s.appUrl}?seed=${SEED}&view=${VIEW}`;
-  if (!keepSave) {
-    await s.send('Storage.clearDataForOrigin', { origin: new URL(s.appUrl).origin, storageTypes: 'local_storage' });
-    if (game) {
-      if ((await ev('location.origin')) !== new URL(s.appUrl).origin) {
-        await s.send('Page.navigate', { url: s.appUrl });
-        await until(() => ev(`!!document.getElementById('seed-text')?.textContent`));
-      }
-      await ev(`localStorage.setItem(${JSON.stringify(SLOT.SAVE_KEY)}, ${JSON.stringify(JSON.stringify(serializeGame(game)))})`);
-    }
+  if (game && !keepSave) await s.openSave(SLOT.SAVE_KEY, serializeGame(game), { url });
+  else {
+    if (!keepSave) await s.send('Storage.clearDataForOrigin', { origin: new URL(s.appUrl).origin, storageTypes: 'local_storage' });
+    await s.send('Page.navigate', { url });
+    await until(() => ev(`!!document.getElementById('seed-text') && document.getElementById('seed-text').textContent.length > 0`));
+    await frame();
+    if (await isOpen('start-dialog')) await clickEl('#start-continue');
   }
-  await s.send('Page.navigate', { url });
-  await until(() => ev(`!!document.getElementById('seed-text') && document.getElementById('seed-text').textContent.length > 0`));
-  await frame();
-  if (await isOpen('start-dialog')) await clickEl('#start-continue');
   // A new world opens on its wanderer (ui/wandererPicker.js): set out as they are.
   if (await isOpen('wanderer-dialog')) {
     await clickEl('#wanderer-go');
@@ -232,6 +217,59 @@ async function verifyAutoWalk(w, h, isTouch) {
   const st = await playerState();
   const d = hexDistance(st.pos, site);
   check(d <= 1 && hexDistance(first.destination, site) >= 2, `the walk goes on past the edge of the map until the site is in reach (${d} from it)`);
+}
+
+/**
+ * A moment's title (ui/momentCard.js): the step that takes the Wake into Restless is told over the map,
+ * on screen and clear of every control, and passes by itself.
+ */
+async function verifyMoment(name, w, h, isTouch) {
+  await load();
+  const hud = await hudBoxes();
+  // A spot out past the sanctuary's ward (a step there adds Wake), with a clear neighbour to step to.
+  let g = null, to = null, view = null;
+  const spots = [...world.cells].filter((x) => hexDistance(x, world.sanctuary) >= 5 && hexDistance(x, world.sanctuary) <= 9
+    && world.isWalkable(x) && !world.poiAt(x) && !inSanctuaryWard(world, x));
+  for (const spot of spots) {
+    const t = standOn(createGame(world), spot);
+    const v = mainView(cameraOn(spot, w, h), w, h, t.memory);
+    const clear = (x) => { const p = hexToScreen(v, x); return p.x > 30 && p.x < w - 30 && p.y > 30 && p.y < h - 30 && !hud.some(([l, tp, r, b]) => p.x >= l && p.x <= r && p.y >= tp && p.y <= b); };
+    const next = hexNeighbors(spot).find((x) => world.isWalkable(x) && !world.poiAt(x) && !world.resourceAt(x) && !inSanctuaryWard(world, x) && clear(x));
+    if (next) { g = t; to = next; view = v; break; }
+  }
+  if (!g) { console.log('  skip no clear step past the ward'); return; }
+  for (const e of g.enemies.list) if (hexDistance(e.position, g.player.position) <= 14) g.enemies.kill(e);
+  // One unit short of Restless: any step past the ward crosses into it.
+  Object.assign(g.expedition, { wake: 49, wakeCarry: WAKE_UNITS - 1 });
+  g.expedition.tally.peakWake = 49;
+  await load({ game: g });
+  const p = hexToScreen(view, to);
+  await tap(p.x, p.y, isTouch);
+  const title = () => ev(`document.getElementById('moment').hidden ? null : document.querySelector('#moment .moment__title').textContent`);
+  check(await until(async () => (await title()) === 'The land grows restless', 4000), `crossing into Restless is told over the map: "${await title()}" (${await text('wake-text')})`);
+  await s.wait(700); // its entrance is over
+  await shot(`${name}-moment`);
+  const box = await ev(`(() => {
+    const words = [...document.querySelectorAll('#moment .moment__kicker, #moment .moment__title')].map((el) => el.getBoundingClientRect());
+    const m = { left: Math.min(...words.map((r) => r.left)), top: Math.min(...words.map((r) => r.top)), right: Math.max(...words.map((r) => r.right)), bottom: Math.max(...words.map((r) => r.bottom)) };
+    const hit = (r) => r.width > 0 && r.left < m.right && r.right > m.left && r.top < m.bottom && r.bottom > m.top;
+    const under = [...document.querySelectorAll('#app button, .hud-info, .hud-bottom, .hud-title')].filter((el) => hit(el.getBoundingClientRect())).map((el) => el.id || el.className);
+    return { m, under, taps: getComputedStyle(document.getElementById('moment')).pointerEvents };
+  })()`);
+  check(box.m.left >= 0 && box.m.right <= w && box.m.top >= 0 && box.m.bottom <= h, `its words are on screen (${Math.round(box.m.left)}–${Math.round(box.m.right)} of ${w})`);
+  check(box.under.length === 0, `its words cover no control ${box.under.join(', ')}`);
+  check(box.taps === 'none', 'it takes no taps');
+  check(await until(() => ev(`document.getElementById('moment').hidden`), 6000), 'it passes by itself');
+
+  // The Home line (the Wake bar) plans the walk home from out here: a press shows the route, a second walks it.
+  const before = (await playerState()).turn;
+  check(await ev(`!document.getElementById('home-estimate').disabled`), `away from the sanctuary the Home line can be pressed: "${await text('home-estimate')}"`);
+  await clickEl('#home-estimate');
+  const planned = await text('selection-readout');
+  check(/^Route to Sanctuary · \d+ steps?/.test(planned) && (await playerState()).turn === before, `the first press plans the way home: "${planned}"`);
+  await clickEl('#home-estimate');
+  check(await until(async () => (await playerState())?.turn > before, 4000), 'the second press walks it');
+  await until(async () => !(await travelling()), 20000);
 }
 
 /** A ruins scene: the site's button opens it, Escape doesn't leave it, an option is taken, and it closes. */
@@ -457,6 +495,8 @@ async function verifyReturn(name) {
   await clickEl('#set-out');
   check(await until(async () => !(await isOpen('sanctuary-dialog'))), 'Set out starts the next expedition');
   check((await text('clock-status')).startsWith('Expedition 2'), `expedition 2 is under way: "${await text('clock-status')}"`);
+  const told = await ev(`document.getElementById('moment').hidden ? null : document.querySelector('#moment .moment__title').textContent`);
+  check(told === 'Expedition 2', `setting out is given its title over the map: "${told}"`);
 }
 
 try {
@@ -472,6 +512,8 @@ try {
     await verifyMovement(w, h, mobile);
     console.log('  -- auto-walk');
     await verifyAutoWalk(w, h, mobile);
+    console.log('  -- a moment');
+    await verifyMoment(cfg.name, w, h, mobile);
     console.log('  -- a site scene');
     await verifyScene(cfg.name);
     await verifyTravelScene();

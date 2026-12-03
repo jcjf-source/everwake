@@ -63,6 +63,8 @@ export function createMapMemory(radius) {
   let sight = null;
   /** Sighted sites (W05): dense index → { q, r }. */
   const sighted = new Map();
+  /** Counts every change to what is known or in sight, so a renderer can tell when its picture of the fog is stale. Not saved. */
+  let revision = 0;
 
   const inMap = (h) => !!h && Number.isInteger(h.q) && Number.isInteger(h.r) && hexDistance(h, ORIGIN) <= radius;
   const indexOf = (h) => (h.r + radius) * span + (h.q + radius);
@@ -80,6 +82,8 @@ export function createMapMemory(radius) {
     get knownCount() { return knownCount; },
     /** Number of hexes on the map (for "explored n of m"). */
     get totalCount() { return 1 + 3 * radius * (radius + 1); },
+    /** A number that changes whenever any hex's fog state may have (observe, showSight, reveal, a restore). */
+    get revision() { return revision; },
 
     /**
      * Look around from `center`: hexes within `sightRadius` (hex distance)
@@ -90,6 +94,7 @@ export function createMapMemory(radius) {
      *   those hexes (discovery of POIs reads them).
      */
     observe(center, sightRadius = SIGHT_RADIUS) {
+      revision++;
       for (const i of visible) state[i] = FOG.REMEMBERED;
       visible = [];
       sight = Math.max(0, sightRadius);
@@ -153,6 +158,7 @@ export function createMapMemory(radius) {
      * reload never reveals land or discovers places.
      */
     showSight(center, sightRadius) {
+      revision++;
       for (const i of visible) state[i] = FOG.REMEMBERED;
       visible = [];
       sight = Math.max(0, sightRadius);
@@ -181,6 +187,7 @@ export function createMapMemory(radius) {
         knownCount++;
         newly.push(h);
       }
+      if (newly.length) revision++;
       return { revealed: newly.length, newly };
     },
 
@@ -213,7 +220,7 @@ export function createMapMemory(radius) {
 
     /** @internal used by restoreMapMemory */
     _markKnown(i) {
-      if (state[i] === FOG.UNKNOWN) { state[i] = FOG.REMEMBERED; knownCount++; }
+      if (state[i] === FOG.UNKNOWN) { state[i] = FOG.REMEMBERED; knownCount++; revision++; }
     },
     /** @internal used by restoreMapMemory */
     _markWalked(i) {

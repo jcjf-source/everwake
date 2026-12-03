@@ -1,7 +1,9 @@
 /**
- * Battle sounds: short effects synthesised with the Web Audio API (no audio
- * files), one for each kind of thing a card or an enemy does. Which sound
- * an event makes is decided in ui/battleFx.js; this only plays them.
+ * Sound effects: short effects synthesised with the Web Audio API (no audio
+ * files). In a battle, one for each kind of thing a card or an enemy does
+ * (which sound an event makes is decided in ui/battleFx.js); out on the map,
+ * one for each thing a turn can be (a step, a site sighted, a gather, the
+ * Wake crossing into a band: ui/worldFx.js). This only plays them.
  *
  * - It makes its own audio context the first time a sound is asked for,
  *   which is always after a tap or a key press (a card was played), so the
@@ -15,6 +17,9 @@
 export const SOUND_NAMES = Object.freeze([
   'strike', 'heavy', 'guarded', 'status', 'bleed', 'block', 'dodge', 'heal', 'energy', 'draw', 'spent',
   'hurt', 'heavyHurt', 'roar', 'down', 'arrive', 'turn', 'win', 'lose', 'flee',
+  // The map (ui/worldFx.js).
+  'stepSoft', 'stepHard', 'stepWet', 'gather', 'sight', 'open', 'reward', 'relic', 'kept', 'band', 'tier',
+  'noticed', 'camp', 'setOut', 'home', 'probe', 'hound', 'pass', 'choose',
 ]);
 
 const MASTER = 0.5;
@@ -111,6 +116,57 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
     win(t) { tone('sine', 392, 392, t, 0.3, 0.14); tone('sine', 494, 494, t + 0.12, 0.3, 0.14); tone('sine', 587, 587, t + 0.24, 0.5, 0.16); },
     lose(t) { tone('sine', 147, 98, t, 0.9, 0.3); tone('sine', 110, 73, t + 0.15, 0.9, 0.25); },
     flee(t) { hiss('bandpass', 2200, 400, t, 0.3, 0.25, 1.2); },
+
+    // ---- The map (ui/worldFx.js). Quieter than a fight's: they are heard on every step. `v` is a
+    // small whole number that varies a sound (which foot, which band); notes are in D, as the score is.
+    // A footfall on grass or under trees: a soft thud, the two feet a little apart in pitch.
+    stepSoft(t, v) { const k = v % 2 ? 1.12 : 1; hiss('lowpass', 520 * k, 180, t, 0.07, 0.11); tone('sine', 92 * k, 58, t, 0.06, 0.07); },
+    // On rock, hills and old stone: shorter and brighter.
+    stepHard(t, v) { const k = v % 2 ? 1.1 : 1; hiss('bandpass', 1500 * k, 700, t, 0.045, 0.1, 2); tone('triangle', 190 * k, 110, t, 0.04, 0.05); },
+    // Through shallows: a small splash.
+    stepWet(t, v) { const k = v % 2 ? 1.15 : 1; hiss('bandpass', 800 * k, 2000, t, 0.13, 0.1, 1.2); tone('sine', 320 * k, 520, t + 0.02, 0.07, 0.035); },
+    // Gathering: two rustles and a small pluck.
+    gather(t) { hiss('highpass', 2600, 4400, t, 0.08, 0.1); hiss('highpass', 3000, 5200, t + 0.09, 0.07, 0.08); tone('triangle', 392, 440, t + 0.05, 0.12, 0.05); },
+    // A site on the skyline: two bell notes, a fifth apart, left to ring.
+    sight(t) { tone('sine', 587, 587, t, 0.55, 0.1); tone('sine', 880, 880, t + 0.11, 0.7, 0.08); tone('triangle', 1760, 1760, t + 0.11, 0.3, 0.015); },
+    // A site opened: something heavy gives.
+    open(t) { tone('sine', 147, 104, t, 0.24, 0.2); hiss('lowpass', 620, 190, t, 0.16, 0.14); tone('triangle', 294, 277, t + 0.05, 0.16, 0.04); },
+    // A reward taken: three quick notes up.
+    reward(t) { tone('sine', 587, 587, t, 0.22, 0.09); tone('sine', 880, 880, t + 0.06, 0.24, 0.085); tone('sine', 1175, 1175, t + 0.12, 0.38, 0.08); },
+    // A relic: the same, with a shimmer over it.
+    relic(t) { SOUNDS.reward(t); tone('sine', 1760, 1865, t + 0.2, 0.5, 0.035); tone('sine', 2349, 2349, t + 0.28, 0.5, 0.02); },
+    // Something kept for good: a warm major chord, opening upward.
+    kept(t) { tone('sine', 294, 294, t, 0.8, 0.09); tone('sine', 370, 370, t + 0.07, 0.8, 0.075); tone('sine', 440, 440, t + 0.14, 0.9, 0.07); tone('sine', 587, 587, t + 0.21, 1.0, 0.055); },
+    // The Wake crosses into a band: a toll, lower and longer the further it has gone (v: 1 Stirring … 4 Breaking).
+    band(t, v) {
+      const f = [98, 87.3, 73.4, 61.7][Math.max(0, Math.min(3, v - 1))];
+      // (Small speakers carry little of the fundamental: the two partials above it are what a phone plays.)
+      tone('sine', f, f * 0.985, t, 1.3 + 0.15 * v, 0.22);
+      tone('triangle', f * 2.01, f * 2, t, 0.8, 0.07);
+      tone('sine', f * 3, f * 2.97, t + 0.01, 0.5, 0.04);
+      hiss('lowpass', 260, 90, t, 0.6, 0.1 + 0.03 * v);
+    },
+    // A new tier of the wilds: a slow rising call, root, fifth, octave.
+    tier(t) { tone('triangle', 147, 147, t, 1.0, 0.1); tone('sine', 220, 220, t + 0.28, 1.0, 0.1); tone('sine', 294, 294, t + 0.56, 1.3, 0.1); hiss('bandpass', 400, 900, t, 0.9, 0.04, 0.7); },
+    // Something has noticed you: a short sour sting.
+    noticed(t) { tone('sawtooth', 220, 185, t, 0.2, 0.085); tone('square', 311, 294, t, 0.16, 0.035); hiss('bandpass', 900, 500, t, 0.08, 0.08, 2); },
+    // A fire lit: a few crackles over a low warmth.
+    camp(t) {
+      for (const [at, f] of [[0, 3200], [0.07, 4600], [0.16, 3800], [0.22, 5400], [0.33, 4200]]) hiss('highpass', f, f * 1.3, t + at, 0.03, 0.09);
+      tone('sine', 110, 104, t, 0.6, 0.07);
+    },
+    // Setting out: two notes up, the road ahead.
+    setOut(t) { tone('sine', 294, 294, t, 0.4, 0.1); tone('sine', 440, 440, t + 0.16, 0.6, 0.1); hiss('bandpass', 700, 1500, t, 0.35, 0.03, 0.8); },
+    // Home: the same two notes coming back down to rest.
+    home(t) { tone('sine', 440, 440, t, 0.45, 0.1); tone('sine', 370, 370, t + 0.18, 0.5, 0.085); tone('sine', 294, 294, t + 0.36, 1.1, 0.1); tone('sine', 147, 147, t + 0.36, 1.2, 0.08); },
+    // A stone thrown: the throw, then where it lands.
+    probe(t) { hiss('bandpass', 600, 2200, t, 0.12, 0.08, 1.4); tone('triangle', 820, 480, t + 0.3, 0.05, 0.09); hiss('bandpass', 1500, 800, t + 0.3, 0.04, 0.1, 3); },
+    // The Hound, far off: a long falling howl.
+    hound(t) { tone('sawtooth', 311, 226, t, 1.0, 0.07); tone('sine', 311, 226, t, 1.1, 0.14); tone('sine', 466, 340, t + 0.05, 0.8, 0.04); },
+    // The pass opens: a wide chord, laid from the bottom up.
+    pass(t) { [147, 220, 294, 370, 440, 587].forEach((f, i) => tone('sine', f, f, t + i * 0.13, 1.8, 0.085)); hiss('lowpass', 300, 120, t, 1.2, 0.12); },
+    // A choice made in a scene: a soft tap.
+    choose(t) { tone('triangle', 392, 370, t, 0.06, 0.05); hiss('highpass', 3200, 4200, t, 0.025, 0.05); },
   };
 
   return {
@@ -119,18 +175,19 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
     /**
      * Play sound `name`, `delayMs` from now. Does nothing (and returns
      * false) while sound is off, for an unknown name, or without Web Audio.
+     * `variant`: a small whole number for the sounds that vary (which foot, which band).
      */
-    play(name, delayMs = 0) {
+    play(name, delayMs = 0, variant = 0) {
       if (!isOn() || !Object.hasOwn(SOUNDS, name)) return false;
       if (!out && !build()) return false;
       if (ctx.state === 'suspended') ctx.resume?.();
       out.gain.value = MASTER * Math.max(0, Math.min(1, level()));
-      SOUNDS[name](ctx.currentTime + Math.max(0, delayMs) / 1000 + 0.005);
+      SOUNDS[name](ctx.currentTime + Math.max(0, delayMs) / 1000 + 0.005, variant);
       return true;
     },
-    /** Play a list of `{ at, name }` (ui/battleFx.js soundsOf), `at` in ms from now. */
+    /** Play a list of `{ at, name, variant? }` (ui/battleFx.js soundsOf, ui/worldFx.js worldSounds), `at` in ms from now. */
     playAll(list) {
-      for (const s of list) this.play(s.name, s.at);
+      for (const s of list) this.play(s.name, s.at, s.variant ?? 0);
     },
   };
 }

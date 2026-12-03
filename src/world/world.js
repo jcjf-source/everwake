@@ -95,16 +95,18 @@ export function createWorld(seed, radius) {
   const anomalies = placeAnomalies(seedNumber, {
     radius, has: grid.has, tileAt, isWalkable, sanctuary: sanctuary.hex, pois: pois.pois, resourceAt: resources.nodeAt, enemySpawns,
   });
-  const heartAt = new Map(anomalies.hearts.map((h) => [`${h.q},${h.r}`, Object.freeze(h)]));
+  // (Numeric keys: these are read for every hex on screen on every repaint.)
+  const numKey = (h) => h.q * 65536 + h.r;
+  const heartAt = new Map(anomalies.hearts.map((h) => [numKey(h), Object.freeze(h)]));
   const fieldAt = new Map();
   for (const f of anomalies.fields) {
     Object.freeze(f.heart);
-    for (const h of f.hexes) { Object.freeze(h); fieldAt.set(`${h.q},${h.r}`, f); }
+    for (const h of f.hexes) { Object.freeze(h); fieldAt.set(numKey(h), f); }
     Object.freeze(f.hexes);
     Object.freeze(f);
   }
   const allPois = Object.freeze([...pois.pois, ...heartAt.values()].sort((a, b) => a.r - b.r || a.q - b.q));
-  const poiAt = (h) => pois.poiAt(h) ?? heartAt.get(`${h.q},${h.r}`) ?? null;
+  const poiAt = (h) => pois.poiAt(h) ?? heartAt.get(numKey(h)) ?? null;
 
   return Object.freeze({
     seed,
@@ -142,7 +144,7 @@ export function createWorld(seed, radius) {
     /** W11: the anomaly fields `{ id, kind, heart, hexes, dir }`, by tier then placement order. */
     anomalies: Object.freeze(anomalies.fields),
     /** W11: the anomaly field a hex belongs to (as placed; systems/anomalies.js adds Surging's growth), or null. */
-    anomalyFieldAt: (h) => fieldAt.get(`${h.q},${h.r}`) ?? null,
+    anomalyFieldAt: (h) => fieldAt.get(numKey(h)) ?? null,
     enemyLayoutVersion: ENEMY_LAYOUT_VERSION,
     /** Where each enemy lives (baseline: live positions are game state, systems/enemies.js), row order. */
     enemySpawns,

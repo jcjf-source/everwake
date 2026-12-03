@@ -146,7 +146,7 @@ test('the first touch of a waystone attunes it: no fight, no Wake, and the exped
   assert.ok(hexEquals(game.player.position, at), 'and you stay where you stood');
   assert.equal(game.expedition.wake, wake, 'touching adds no Wake');
   assert.match(describeEvents(r.events), /^Old waystone hums under your hand and is attuned · later expeditions can set out from it/);
-  assert.match(journalText(r.events[0]), /^Attuned Old waystone \(waystone\) at q 8, r 4$/, 'the journal says so');
+  assert.match(journalText(r.events[0]), /^Attuned Old waystone \(waystone\)$/, 'the journal says so');
   assert.ok(game.expedition.tally.kept.some((k) => k.kind === 'waystone'), 'the report keeps it');
   // Touched again, it is held.
   const again = turns.perform(game, { type: 'interact', at: STONE });

@@ -48,6 +48,7 @@ export function createWakeBar(el) {
      * @param {{ wake: number, band: string, text: string, label: string, home: string, danger?: boolean,
      *   weather?: { kind: string, text: string, urgent?: boolean } | null }} v
      *   `danger`: the way home costs health (past Breaking). `weather`: the line to show (ui/weatherText.js), or null for none.
+     *   `walk`: there is a way home to plan from here, so the Home line can be pressed (main.js plans the route).
      */
     show(v) {
       // The band in full, and the lean after it ("Stirring · growing restless") a quieter part of the same line.
@@ -79,7 +80,10 @@ export function createWakeBar(el) {
       el.meter.setAttribute('aria-valuenow', String(v.wake));
       if (el.meter.getAttribute('aria-valuetext') !== v.label) el.meter.setAttribute('aria-valuetext', v.label);
       setText(el.home, v.home);
-      if (el.home.title !== v.home) el.home.title = v.home; // in full, where the line is cut short
+      // In full, where the line is cut short; and what pressing it does.
+      const title = v.walk ? `${v.home} · press to plan the walk home` : v.home;
+      if (el.home.title !== title) el.home.title = title;
+      if ('disabled' in el.home) el.home.disabled = !v.walk;
       el.home.toggleAttribute('data-danger', Boolean(v.danger));
       if (el.weather) {
         el.weather.hidden = !v.weather;

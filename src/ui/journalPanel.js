@@ -1,14 +1,18 @@
 /**
- * The Journal dialog: every place discovered and what came of it, newest
- * first. Tapping an entry closes the dialog and hands its hex to `onPick`
- * (main.js centres the view on it). Text comes from poiText.js.
+ * The Journal dialog: the places known and not yet searched, nearest first
+ * with the way to each (ui/journalAgenda.js), then every place discovered and
+ * what came of it, newest first. Tapping either closes the dialog and hands
+ * its hex to `onPick` (main.js centres the view on it). Text comes from poiText.js.
  */
 import { journalText, journalWhen, describeJournalSummary } from './poiText.js';
+import { agendaHeading, agendaMore } from './journalAgenda.js';
 import { scriptPage } from './scriptText.js';
 
 /**
- * @param {{ button: HTMLButtonElement, dialog: HTMLDialogElement, list: HTMLOListElement, summary: HTMLElement, script?: HTMLElement }} el
+ * @param {{ button: HTMLButtonElement, dialog: HTMLDialogElement, list: HTMLOListElement, summary: HTMLElement, script?: HTMLElement,
+ *   agenda?: { section: HTMLElement, heading: HTMLElement, list: HTMLElement, more: HTMLElement } }} el
  *   `script`: where the page on the wardens' marks goes (ui/scriptText.js); `handlers.game` gives the game it reads.
+ *   `agenda`: where the places still to search go; `handlers.agenda` gives them (ui/journalAgenda.js agendaOf).
  *   The dialog's Close button is a `method="dialog"` submit, so it needs no handler.
  * @param {{
  *   entries: () => ReadonlyArray<{ turn: number, type: string, at: {q:number,r:number} }>,
@@ -19,10 +23,39 @@ import { scriptPage } from './scriptText.js';
 export function createJournalPanel(el, handlers) {
   /** Entries as last rendered (newest first), so a click maps to its hex. */
   let shown = [];
+  /** The agenda's rows as last rendered. */
+  let agendaShown = [];
+
+  function renderAgenda() {
+    if (!el.agenda) return;
+    const agenda = handlers.agenda?.() ?? { rows: [], more: 0 };
+    agendaShown = agenda.rows;
+    el.agenda.section.hidden = agenda.rows.length === 0;
+    el.agenda.heading.textContent = agendaHeading(agenda);
+    el.agenda.more.textContent = agendaMore(agenda);
+    el.agenda.more.hidden = agenda.more === 0;
+    el.agenda.list.replaceChildren(...agenda.rows.map((row, i) => {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'journal-agenda__row';
+      btn.dataset.agenda = String(i);
+      const name = document.createElement('span');
+      name.className = 'journal-agenda__name';
+      name.textContent = row.name;
+      const where = document.createElement('span');
+      where.className = 'journal-agenda__where';
+      where.textContent = row.note ? `${row.where} · ${row.note}` : row.where;
+      btn.append(name, where);
+      li.append(btn);
+      return li;
+    }));
+  }
 
   function render() {
     const entries = handlers.entries();
     el.summary.textContent = describeJournalSummary(entries);
+    renderAgenda();
     // The wardens' marks: what is known of them and what has been copied, read as it can be read now.
     const page = el.script && handlers.game ? scriptPage(handlers.game()) : null;
     if (el.script) {
@@ -81,6 +114,13 @@ export function createJournalPanel(el, handlers) {
     if (!entry) return;
     close();
     handlers.onPick({ q: entry.at.q, r: entry.at.r });
+  });
+  el.agenda?.list.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-agenda]');
+    const row = btn && agendaShown[Number(btn.dataset.agenda)];
+    if (!row) return;
+    close();
+    handlers.onPick({ q: row.at.q, r: row.at.r });
   });
 
   return {

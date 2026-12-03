@@ -15,6 +15,12 @@
   <main id="app" class="app">
     <canvas id="world-canvas" class="world-canvas" aria-hidden="true"></canvas>
 
+    <!-- A moment's title over the map (ui/momentCard.js). For the eye only: the readout tells the same news in words. -->
+    <div id="moment" class="moment" aria-hidden="true" hidden>
+      <p class="moment__kicker"></p>
+      <p class="moment__title"></p>
+    </div>
+
     <header class="hud-top">
       <h1 class="hud-title">Everwake</h1>
       <div class="hud-actions">
@@ -112,7 +118,7 @@
             <span class="wake-bar__marks" aria-hidden="true"><i></i><i></i><i></i></span>
             <span id="wake-text" class="wake-bar__text"></span>
           </div>
-          <p id="home-estimate" class="wake-bar__home"></p>
+          <button type="button" id="home-estimate" class="wake-bar__home"></button>
         </div>
         <p id="weather-line" class="wake-bar__weather" hidden></p>
       </section>
@@ -147,9 +153,10 @@
         <input id="seed-input" name="seed" type="text" autocomplete="off" autocapitalize="off"
                spellcheck="false" maxlength="32" aria-describedby="seed-error seed-note">
         <button type="button" id="seed-random" class="hud-button">Random</button>
+        <button type="button" id="seed-daily" class="hud-button" title="Today's world: the same map for everyone who starts it today">Today’s</button>
       </div>
       <p id="seed-error" class="world-dialog__error" aria-live="polite"></p>
-      <p id="seed-note" class="world-dialog__note">The same seed always creates the same map. A new world replaces this one: you will be asked to confirm.</p>
+      <p id="seed-note" class="world-dialog__note">The same seed always creates the same map; Today’s is the one everyone gets today. A new world replaces this one: you will be asked to confirm.</p>
       <div class="world-dialog__actions">
         <button type="button" id="seed-cancel" class="hud-button">Cancel</button>
         <button type="submit" id="seed-create" class="hud-button hud-button--primary">Replace world</button>
@@ -233,9 +240,14 @@
     <form class="world-dialog__form" method="dialog">
       <h2 id="journal-dialog-title">Journal</h2>
       <p id="journal-summary" class="world-dialog__current"></p>
+      <section id="journal-agenda" class="journal-agenda" aria-labelledby="journal-agenda-heading" hidden>
+        <h3 id="journal-agenda-heading" class="journal-agenda__heading"></h3>
+        <ul id="journal-agenda-list" class="journal-agenda__list"></ul>
+        <p id="journal-agenda-more" class="journal-agenda__more"></p>
+      </section>
       <section id="journal-script" class="journal-script" aria-label="The wardens' marks" hidden></section>
       <ol id="journal-list" class="journal-list" reversed></ol>
-      <p class="world-dialog__note">Newest first. Tap an entry to look at that place.</p>
+      <p class="world-dialog__note">What happened, newest first. Tap a place to look at it.</p>
       <div class="world-dialog__actions">
         <button type="submit" id="journal-close" class="hud-button">Close</button>
       </div>
@@ -272,7 +284,6 @@
         <p id="report-kicker" class="event-banner__kicker"></p>
       </div>
       <h2 id="report-title"></h2>
-      <p id="report-summary" class="world-dialog__current"></p>
       <div id="sanctuary-tabs" class="tabs" role="tablist" aria-label="The sanctuary">
         <button type="button" class="tabs__tab" role="tab" id="tab-report" data-tab="report" aria-controls="panel-report" aria-selected="true">Report</button>
         <button type="button" class="tabs__tab" role="tab" id="tab-insight" data-tab="insight" aria-controls="panel-insight" aria-selected="false" tabindex="-1">Insight</button>
@@ -281,6 +292,8 @@
         <button type="button" class="tabs__tab" role="tab" id="tab-wanderer" data-tab="wanderer" aria-controls="panel-wanderer" aria-selected="false" tabindex="-1">Wanderer</button>
       </div>
       <section id="panel-report" class="tabs__panel" role="tabpanel" aria-labelledby="tab-report" data-tab="report">
+        <!-- How the expedition ended, in words: the head of the report, scrolling with it (it is several lines on a phone). -->
+        <p id="report-summary" class="world-dialog__current"></p>
         <div id="report-kept" class="report-kept" hidden>
           <h3 id="report-kept-heading" class="report-kept__heading">Kept for good</h3>
           <ul id="report-kept-list" class="report-chips report-chips--kept" aria-labelledby="report-kept-heading"></ul>

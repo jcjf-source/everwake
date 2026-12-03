@@ -1,0 +1,121 @@
+/**
+ * What a turn out on the map sounds like, and whether it holds a moment
+ * worth stopping for. Pure, like ui/battleFx.js for a fight: the rules have
+ * already been applied when this runs, and nothing here changes the game.
+ * main.js plays the sounds (audio/sfx.js) and shows the moment
+ * (ui/momentCard.js).
+ *
+ * Sounds are `{ name, at, variant }` (`at` in ms from now, `variant` a small
+ * whole number for the sounds that vary). A moment is `{ kind, kicker,
+ * title, tone }`: the one thing about the turn that changes what the
+ * expedition is from here on (a new tier, the Wake crossing into a band that
+ * bites, a Wakestorm coming, the Hound, the pass), shown as a title over the
+ * map for a few seconds. The readout still tells all of it in words; the
+ * moment is the same news, given its weight.
+ */
+
+const HARD_GROUND = new Set(['hills', 'rocky', 'mountains']);
+const WET_GROUND = new Set(['shallowWater', 'deepWater']);
+
+/** The footfall for a step onto `terrain` (a terrain id, data/terrain.js). */
+export function stepSound(terrain) {
+  if (WET_GROUND.has(terrain)) return 'stepWet';
+  return HARD_GROUND.has(terrain) ? 'stepHard' : 'stepSoft';
+}
+
+/** What a fight leaves to the map's sounds: the ones about the expedition, not the blow. */
+const AFTER_A_FIGHT = new Set(['band', 'kept', 'relic', 'hound', 'pass']);
+
+/**
+ * The sounds of one turn.
+ * @param {{ type: string } | null} action the action taken
+ * @param {Array<{ type: string }>} events what it led to (the turn pipeline's events)
+ * @param {{ terrain?: string | null, turn?: number, kept?: number, inBattle?: boolean }} [ctx]
+ *   `terrain`: the ground stood on after it; `turn`: the clock's turn (which foot);
+ *   `kept`: how many things it kept for good (systems/expedition.js keptOf);
+ *   `inBattle`: it was an action in a fight, whose blows the battle scene sounds itself.
+ * @returns {Array<{ name: string, at: number, variant: number }>}
+ */
+export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0, inBattle = false } = {}) {
+  const out = [];
+  const add = (name, at = 0, variant = 0) => { if (!out.some((s) => s.name === name)) out.push({ name, at, variant }); };
+  const fought = inBattle || events.some((e) => e.type === 'battleDefeated');
+  if (action?.type === 'move') add(stepSound(terrain), 0, turn);
+  for (const e of events) {
+    switch (e.type) {
+      case 'gathered': add('gather'); break;
+      case 'discovered': case 'leadRevealed': add('sight', 140); break;
+      case 'interacted': add('open'); break;
+      case 'eventResolved': add('choose'); break;
+      case 'rewardPicked': if (e.choice !== null && e.choice !== undefined) add('reward'); break;
+      case 'cardFound': add('reward'); break;
+      case 'relicFound': add('relic'); break;
+      case 'wakeBand': add('band', 200, e.index ?? 1); break;
+      case 'tierEntered': add('tier', 350); break;
+      case 'enemyDetected': add('noticed', 100); break;
+      case 'wakeHurt': add('hurt', 60); break;
+      case 'anomalyMire': if (e.damage > 0) add('hurt', 60); break;
+      case 'used': add('heal'); break;
+      case 'campMade': add('camp'); break;
+      case 'returned': add('home', 150); break;
+      case 'probed': add('probe'); break;
+      case 'houndCame': add('hound', 500); break;
+      case 'passOpened': add('pass', 300); break;
+      case 'setOut': add('setOut'); break;
+      // A fall on the road (the Wake's bite, a Wakestorm): a lost fight has sounded its own.
+      case 'defeated': if (!fought) add('lose', 200); break;
+      default:
+    }
+  }
+  if (kept > 0) add('kept', 260);
+  // A relic's own sound already has the reward's three notes in it.
+  const trimmed = out.some((s) => s.name === 'relic') ? out.filter((s) => s.name !== 'reward') : out;
+  return inBattle ? trimmed.filter((s) => AFTER_A_FIGHT.has(s.name)).map((s) => ({ ...s, at: s.at + 500 })) : trimmed;
+}
+
+/** What crossing into each band is called on its title (the readout's line says what it does: ui/wakeText.js BAND_LINES). */
+const BAND_MOMENTS = Object.freeze({
+  restless: { kicker: 'The Wake', title: 'The land grows restless', tone: 'wake' },
+  surging: { kicker: 'The Wake', title: 'The land surges', tone: 'wake' },
+  breaking: { kicker: 'Every step now costs health', title: 'The Wake breaks', tone: 'danger' },
+});
+
+const turnsText = (n) => `${n} ${n === 1 ? 'turn' : 'turns'}`;
+
+/** Each event's moment, or null. The first in MOMENT_ORDER that a turn holds is the one shown. */
+function momentFor(e, { firstTier = false } = {}) {
+  switch (e.type) {
+    case 'passOpened': return { kind: 'pass', kicker: 'The way through the wall', title: 'The pass is open', tone: 'gold' };
+    case 'wakestormWarned': return { kind: 'wakestorm', kicker: `It strikes in ${turnsText(e.left)}`, title: 'A Wakestorm is coming', tone: 'danger' };
+    case 'wakestormStruck': return e.shelter
+      ? { kind: 'wakestorm', kicker: 'It passes over you', title: 'The Wakestorm breaks', tone: 'wake' }
+      : { kind: 'wakestorm', kicker: `Caught in the open · −${e.damage} health`, title: 'The Wakestorm breaks', tone: 'danger' };
+    case 'houndCame': return { kind: 'hound', kicker: 'The Wake has called something', title: 'A Hound is coming', tone: 'danger' };
+    case 'houndSlain': return { kind: 'hound', kicker: 'The land falls back a step', title: 'The Hound is dead', tone: 'gold' };
+    case 'tierEntered': return {
+      kind: 'tier', kicker: firstTier ? 'Farther than you have ever been' : 'You cross into', title: `The ${e.name}`, tone: firstTier ? 'gold' : 'plain',
+    };
+    case 'attuned': return { kind: 'waystone', kicker: 'Later expeditions can set out from here', title: `${e.name} attuned`, tone: 'gold' };
+    case 'wakeBand': return BAND_MOMENTS[e.band] ? { kind: 'band', ...BAND_MOMENTS[e.band] } : null;
+    case 'setOut': return { kind: 'setOut', kicker: e.from ? 'From the waystone' : 'From the sanctuary', title: `Expedition ${e.number}`, tone: 'plain' };
+    default: return null;
+  }
+}
+
+/** Which kind of moment wins when a turn holds several (first wins). */
+export const MOMENT_ORDER = Object.freeze(['pass', 'wakestorm', 'hound', 'tier', 'waystone', 'band', 'setOut']);
+
+/**
+ * The moment of a turn, or null (most turns have none).
+ * @param {Array<{ type: string }>} events
+ * @param {{ firstTier?: boolean }} [ctx] `firstTier`: no expedition before this one reached the tier entered
+ * @returns {{ kind: string, kicker: string, title: string, tone: 'plain' | 'gold' | 'wake' | 'danger' } | null}
+ */
+export function momentOf(events, ctx = {}) {
+  let best = null;
+  for (const e of events) {
+    const m = momentFor(e, ctx);
+    if (m && (!best || MOMENT_ORDER.indexOf(m.kind) < MOMENT_ORDER.indexOf(best.kind))) best = m;
+  }
+  return best;
+}

@@ -5,6 +5,63 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Browser tools: one way to open a saved game
+- Five tools (`check-world`, `check-events`, `perf`, `tour`, `battle-shot`) each had their own copy of "clear storage, write the save, open the page, press Continue", with different waits. They now call `session.openSave(key, save, { url })` in `tools/browser/cdp.mjs`, which waits for the start screen instead of assuming it, and the session also offers `until` and `click`. No fixed 1.2 s wait is left in `check-events`.
+- **`npm run check:events` was failing on the last commit** (2 of its checks, on both viewports it plays a ruin on): after turning back from the way further into a ruin, the readout said "You take nothing" and the check still expected the option's label. Turning back now reads "You turn back for the open air" (`ui/eventText.js`), and the check expects that.
+- The walk was profiled again after the terrain work: nothing stands out (the largest single function is about 6 ms of a 93 ms step), so no further change was made there.
+
+### The way home in one press
+- The Wake bar's **Home line is a button** away from the sanctuary: pressing it plans the walk home exactly as a tap on the sanctuary would (the route drawn, its Wake told), and a second press, or a tap on the route, walks it. On a map this size the sanctuary is seldom on screen. It is plain text again on sanctuary ground and where there is no known route (`ui/wakeBar.js` `walk`, main.js).
+- The browser check presses it twice from out past the ward: the first plans ("Route to Sanctuary · 8 steps · some Wake"), the second walks.
+
+### Today's world
+- **Menu → World → Today's** fills in the day's seed (`day-2026-12-03`): the same map for everyone who starts it that day, counted in UTC so it turns over at one moment everywhere (`world/seed.js dailySeed`, `isDailySeed`). The Menu says when the current world is today's, or an earlier day's. A seed is still just text: nothing about saves changes.
+- The seed and its buttons wrap on a narrow screen.
+- Tests: `tests/world.test.js`.
+
+### Phones: larger figures in a fight, a tidy clock, a report that scrolls whole
+- **Fights:** on a narrow screen the line-up is fitted across the people standing in it, not the spare ground at each end (`render/battleArt.js lineupTiltView`, `LINEUP_END_ROOM`): figures, rings and plates are about a quarter larger against three foes on a 390 px phone and more against one. Wide screens were limited by height and are unchanged.
+- **The HUD's clock** no longer wraps with a stray dot beside Camp and Wait: on a phone, either way up, "Expedition 1" has "Turn 114" under it (`ui/hud.js showClock`; the text read out is the same).
+- **The sanctuary report's summary** (several lines on a phone) is the head of the Report tab and scrolls with it, so the other tabs get the room. On a phone on its side it had been hidden; it is shown there now.
+
+### A journal that says what is left, and no more q and r
+- **Still to search:** the Journal opens on the places known and not yet done with (something left to take, or a waystone not attuned), nearest first, each with the way to it from where you stand ("Mountain cleft (cave) · 19 hexes to the south · guarded"). The nearest five are listed and the rest counted. Tapping one looks at it, as tapping an entry does (`ui/journalAgenda.js`, `ui/journalPanel.js`).
+- **No coordinates in what a player reads:** journal lines ("Sighted Mountain cleft (cave)"), the readout's place names ("Stepped to Shallow water"), a hex looked at and unexplored ground no longer carry "q −80, r 79". The Menu’s "Hex coordinates" setting puts them back (`placeLabel`, `describeSelection` and `describeUnexplored` take `{ coords }`).
+- The Journal's list of what happened takes the height the rest leaves it, so the dialog itself never scrolls.
+- Tests: `tests/journalAgenda.test.js`; the pinned lines in `tests/text.test.js`, `fog`, `sighting`, `waystones` and `guardian` updated.
+
+### A map with bearings
+The Map dialog showed the explored patch with no sense of where it lay, and said "you are at q −75, r 60".
+- **In words:** "2% of the land mapped · You are 23 hexes south-east of the sanctuary, in the Inner Wilds · The pass is 159 hexes to the north-east" (`ui/bearings.js mapSummary`, `bearingOf`, `whereFrom`, `wayTo`: eight compass points, north up the screen).
+- **Landmarks:** the sanctuary, the pass and every attuned waystone are named on the map when they are in the picture, and pointed to from its edge with their distance when they are not ("The pass · 159" with an arrow) (`bearings.landmarkMarks`, `render/mapMarks.js`).
+- The map takes the height its words leave it, so the dialog no longer scrolls on a phone.
+- Tests: `tests/bearings.test.js` (bearings, the summary, marks at the edge, labels kept in the picture and off each other).
+
+### A title for the moments that matter
+The big beats of an expedition were one more line in the readout. Each now has a title over the map for about three seconds.
+- **Which:** a tier of the wilds entered ("You cross into · The Mid Wilds"; in gold with "Farther than you have ever been" the first time any expedition reaches it), the Wake crossing into Restless, Surging or Breaking, a Wakestorm warned and breaking, the Hound coming and the Hound dead, the pass opened, a waystone attuned, and setting out ("Expedition 3"). When a turn holds several, the weightiest is shown (`ui/worldFx.js momentOf`, `MOMENT_ORDER`).
+- **How:** words on the land with a soft dark behind them and no box, clear of the HUD and of the wanderer: under the HUD's box on a tall window or a phone held upright, beside it on a short window or a phone on its side (`ui/momentCard.js`, `#moment`). It takes no taps and stops nothing. A moment that comes during a fight or a scene waits until the map is back in view. It is hidden from screen readers: the readout already says the same thing and is the live region. With reduced motion it is there, then gone.
+- Tests: `tests/worldFx.test.js`, `tests/momentCard.test.js`; the browser check crosses into Restless and checks the title is on screen, covers no control, takes no taps and passes, and that setting out shows "Expedition 2".
+
+### The map has sounds
+Only fights had sound effects. Out on the map every turn is now heard, quietly, on the music's switch and volume.
+- **Footsteps** by the ground stepped onto (soft, hard on hills, rock and mountains, wet in water), on alternate feet. **Things done:** a gather, a site sighted, a site opened, a choice made in a scene, a reward taken, a relic, something kept for good, a camp made, a stone thrown at an anomaly, healing. **News:** an enemy noticing you, the Wake crossing a band (a toll, lower the further it has gone), a new tier, the Hound's howl, the pass, setting out and coming home, a fall on the road.
+- `ui/worldFx.js worldSounds(action, events, ctx)` (pure) turns a turn's events into at most one of each sound; `audio/sfx.js` has the 19 new voices (notes in D, like the score). In a fight only the news about the expedition is left to it, half a second after the blow.
+- **Levels:** `npm run sounds` renders every effect off line in headless Chrome and prints its peak, loudness and length. Footsteps peak near −32 dB, about 20 dB under a strike (−10.5); the band toll is the loudest new sound at −17 dB, just under a lost fight. **They have been measured, not listened to.**
+- Tests: `tests/worldFx.test.js`; `tests/battleFx.test.js` already plays every name through a stand-in audio context.
+
+### Faster map: terrain kept between repaints
+A repaint refilled every terrain mesh and rebuilt the water's geometry, so a drag or a walked step paid for the whole land each frame.
+- **Terrain is filled a little past the screen and kept** (`render/glTerrain.js terrain(frame)`): a repaint whose hexes are all inside what is already filled, with the same fog (`mapMemory.revision`), weather and level of detail, only moves the camera and the figures. main.js offers the wider area as `frame.wider()`; `terrainPadding(size)` is 2–6 hexes by zoom.
+- **The water is one indexed mesh filled in place** (`waterSurfaceArrays(waters, isLand, into)`): 19 points and 24 triangles a hex, each shared point worked out once, into buffers that are kept and grown, not rebuilt.
+- `world.js` keys its site and anomaly lookups by number, not by a string built per hex.
+- Headless Chrome on this machine, script ms a frame, before → after: dragging at the default zoom 6.3 → 2.8, at minimum zoom 15.6 → 3.7, at maximum 3.0 → 1.1. A walked step 285 → 85 ms (steps are 220 ms apart, so a walk had been using all of the main thread). Start-up is unchanged at about 0.7 s. The picture is the same.
+- Tests: `tests/waterSurface.test.js` (the indexed layout, seams, filling in place, the padding).
+
+### Measuring: the benchmark fixed, a picture tour
+- **`npm run perf` measured nothing** since a new world began on the wanderer picker: its drags landed on that dialog and it reported 0.05 ms a frame. It now loads a prepared, widely explored game and prints start-up, drags at three zooms and a walked route; `--profile` lists the hot functions for the drag and the walk.
+- **`npm run tour -- <folder>`** (`tools/browser/tour.mjs`): the greedy sim bot plays a few expeditions on a seed through the real pipeline and saves at each kind of moment it meets (a scene, each kind of pick, a fight, a pack fight, the map at Restless and Breaking, the sanctuary early and late); each save is then opened in headless Chrome and photographed, with the Map, Journal, Pack and Menu and every sanctuary tab. About 4 minutes for two viewports; `VIEWPORT` and `ONLY` narrow it.
+
 ### Technique and mastery choices readable on an unfolded phone
 - **Blank technique tiles:** on a touch screen on its side, 501–760 px tall and at least 621 px wide (an unfolded phone), one rule hid the cards and a later one hid the words, so a technique tile showed only its number. It shows its name, cost and text again (`css/main.css`).
 - **Mastery:** the introduction was long enough to push the techniques off a phone's screen. It is two sentences now, and a technique to master is shown as its card alone where there is room (a rank-up keeps its words; rank III also says what the card does).

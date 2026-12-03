@@ -10,6 +10,8 @@
     "check:browser": "node tools/browser/check-world.mjs",
     "check:events": "node tools/browser/check-events.mjs",
     "perf": "node tools/browser/perf.mjs",
+    "tour": "node tools/browser/tour.mjs",
+    "sounds": "node tools/browser/sounds.mjs",
     "sim": "node tools/sim/expeditions.mjs",
     "sim:battles": "node tools/sim/battles.mjs",
     "sim:cards": "node tools/sim/cards.mjs",
