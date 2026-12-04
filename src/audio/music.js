@@ -40,8 +40,8 @@ const TRACK_LEVEL = 0.8;
 const TRACK_FADE = 4;
 const TRACK_HANDOVER = 6;
 
-/** A stereo impulse response: decaying noise, for a cavern-like reverb. */
-function impulse(ctx, seconds = 4.2, decay = 2.6) {
+/** A stereo impulse response: decaying noise, for a cavern-like reverb. Shorter on coarse-pointer mobile GPUs/CPUs. */
+function impulse(ctx, seconds = globalThis.matchMedia?.('(pointer: coarse)').matches ? 1.8 : 2.6, decay = 2.6) {
   const n = Math.floor(ctx.sampleRate * seconds);
   const buf = ctx.createBuffer(2, n, ctx.sampleRate);
   for (let c = 0; c < 2; c++) {
@@ -85,6 +85,8 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   let mood = { id: 'sanctuary', intensity: 0 };
   let ctx = null;
   let out = null;
+  let reverb = null;
+  let reverbConnected = false;
   let wet = null;
   let padFilter = null;
   let bellFilter = null;
@@ -113,11 +115,12 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     out = ctx.createGain();
     out.gain.value = 0;
     out.connect(comp).connect(ctx.destination);
-    const reverb = ctx.createConvolver();
+    reverb = ctx.createConvolver();
     reverb.buffer = impulse(ctx);
     wet = ctx.createGain();
     wet.gain.value = 0.55;
     wet.connect(reverb).connect(out);
+    reverbConnected = true;
     padFilter = ctx.createBiquadFilter();
     padFilter.type = 'lowpass';
     padFilter.Q.value = 0.7;
@@ -167,6 +170,12 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       // The first track sounds: the synthesised score bows out under it.
       live = true;
       settle(0.9);
+      // Disconnect the convolver reverb once faded so the audio thread stops convolving silence.
+      setTimeout(() => {
+        if (live && reverb && reverbConnected) {
+          try { reverb.disconnect(); reverbConnected = false; } catch { /* ignore */ }
+        }
+      }, 3500);
     });
     el.addEventListener('error', () => fail());
     // A calm track near its end hands over to the next one.
@@ -182,6 +191,9 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (broken) return;
     broken = true;
     live = false;
+    if (reverb && out && !reverbConnected) {
+      try { reverb.connect(out); reverbConnected = true; } catch { /* ignore */ }
+    }
     for (const p of [...players.calm, players.high]) p.el.pause();
     current = null;
     settle(0.8);

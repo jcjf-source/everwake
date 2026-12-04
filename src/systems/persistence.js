@@ -96,7 +96,9 @@ export const SAVE_VERSION = 35; // 35: enemies retuned (longer fights) and champ
 /** The widest sight a player can have (base plus every Cartographer level). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer'));
 
-const clone = (x) => JSON.parse(JSON.stringify(x));
+const clone = typeof globalThis.structuredClone === 'function'
+  ? (x) => globalThis.structuredClone(x)
+  : (x) => JSON.parse(JSON.stringify(x));
 const copyHex = (h) => ({ q: h.q, r: h.r });
 /** Generator versions that together make a world's baseline. */
 const worldVersions = (w) => ({

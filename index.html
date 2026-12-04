@@ -146,6 +146,19 @@
         <button type="button" id="coords-toggle" class="hud-button hud-button--toggle" aria-pressed="false" aria-labelledby="coords-label"
                 title="Show axial (q, r) coordinates on each hex, and your own position">Show</button>
       </div>
+      <div class="setting-row">
+        <span class="setting-row__label" id="quality-label">Graphics</span>
+        <div id="quality-control" class="setting-row__choices" role="group" aria-labelledby="quality-label">
+          <button type="button" class="hud-button hud-button--small" data-quality="auto" aria-pressed="true"
+                  title="Pick graphics quality for this device and step down automatically if frames slow">Auto</button>
+          <button type="button" class="hud-button hud-button--small" data-quality="high" aria-pressed="false"
+                  title="Full shadows, water detail and 30 fps effects">High</button>
+          <button type="button" class="hud-button hud-button--small" data-quality="balanced" aria-pressed="false"
+                  title="Lighter shaders, 20 fps effects and reduced resolution">Balanced</button>
+          <button type="button" class="hud-button hud-button--small" data-quality="low" aria-pressed="false"
+                  title="No shadows, minimal shaders and 12–15 fps effects for older phones">Low</button>
+        </div>
+      </div>
       <h3 class="pack-heading">World</h3>
       <p class="world-dialog__current">Current world: <strong id="world-current-seed"></strong></p>
       <label for="seed-input" class="world-dialog__label">Seed for a new world</label>

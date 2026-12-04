@@ -143,7 +143,7 @@ function layerContext(layer, pxW, pxH, dpr) {
  * @param {number} t seconds, for the moving parts
  * @param {boolean} motion false to hold everything still (reduced motion)
  */
-export function drawTiltGrid(ctx, frame, layers, t = 0, motion = true) {
+export function drawTiltGrid(ctx, frame, layers, t = 0, motion = true, { sway = true } = {}) {
   const { width, height, view, cells, tileAt, sanctuary, ui } = frame;
   const { size } = view;
   const fog = frame.fog ?? null;
@@ -194,7 +194,7 @@ export function drawTiltGrid(ctx, frame, layers, t = 0, motion = true) {
     g.globalCompositeOperation = 'source-over';
   }
   drawSlabs(g, frame, scene, { slabs, stateAt, tone, storm, rings });
-  scene.sway = motion && size >= SWAY_MIN_SIZE && scene.trees <= SWAY_MAX_TREES;
+  scene.sway = motion && sway && size >= SWAY_MIN_SIZE && scene.trees <= SWAY_MAX_TREES;
   scene.motion = motion;
 
   drawTiltAmbient(layers, scene, t);

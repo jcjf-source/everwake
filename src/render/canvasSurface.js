@@ -3,12 +3,14 @@
  * `draw(ctx, width, height)` (CSS-pixel units) whenever it needs repainting.
  * Repaints happen on size changes and on explicit `requestRepaint()` calls
  * (coalesced to one per animation frame); there is no continuous loop.
- * Returns `{ requestRepaint, getSize }`; `getSize()` gives the canvas box in
- * CSS pixels, the same units `draw` receives.
+ * Returns `{ requestRepaint, paintNow, getSize }`; `getSize()` gives the canvas
+ * box in CSS pixels, the same units `draw` receives. `paintNow()` draws
+ * immediately on the current animation frame (used by the ambient loop so
+ * stacked canvases paint in the same frame instead of alternating).
  * @param {HTMLCanvasElement} canvas
  * @param {(ctx: CanvasRenderingContext2D, width: number, height: number) => void} draw
  * @param {(err: unknown, context?: string) => void} report
- * @param {{ maxDpr?: number }} [options] `maxDpr`: the most device pixels per CSS pixel (3 by default).
+ * @param {{ maxDpr?: number | (() => number) }} [options] `maxDpr`: the most device pixels per CSS pixel (3 by default), or a getter.
  */
 export function attachCanvasSurface(canvas, draw, report, { maxDpr = 3 } = {}) {
   const ctx = canvas.getContext('2d');
@@ -25,7 +27,8 @@ export function attachCanvasSurface(canvas, draw, report, { maxDpr = 3 } = {}) {
     pending = false;
     try {
       const { width, height } = getSize();
-      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+      const cap = typeof maxDpr === 'function' ? maxDpr() : maxDpr;
+      const dpr = Math.min(window.devicePixelRatio || 1, cap);
       const pxW = Math.round(width * dpr);
       const pxH = Math.round(height * dpr);
       if (canvas.width !== pxW || canvas.height !== pxH) {
@@ -53,5 +56,5 @@ export function attachCanvasSurface(canvas, draw, report, { maxDpr = 3 } = {}) {
   window.addEventListener('resize', schedule);
 
   schedule();
-  return { requestRepaint: schedule, getSize };
+  return { requestRepaint: schedule, paintNow: repaint, getSize };
 }

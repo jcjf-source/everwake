@@ -19,6 +19,7 @@ const MAP_MAX_HEX = 16;
 async function boot() {
   const tuning = await import('./data/expeditionTuning.js');
   const { createFrameGate } = await import('./core/frameGate.js');
+  const { createQualityController, createFrameGovernor, QUALITY_MODES } = await import('./core/quality.js');
   WORLD_RADIUS = tuning.WORLD.radius;
   const WAKESTORM_WARN = tuning.WAKESTORM.warn;
   const [
@@ -201,6 +202,15 @@ async function boot() {
     if (game?.expedition?.status !== 'active') return 'clear';
     return game.expedition.wakestorm && !game.expedition.wakestorm.struck ? 'wakestorm' : weatherOf(game).kind;
   };
+  let qualityStorage = null;
+  try { qualityStorage = window.localStorage; } catch { qualityStorage = null; }
+  const qualityParam = params.get('quality');
+  let applyQuality = () => {};
+  const quality = createQualityController({
+    storage: QUALITY_MODES.includes(qualityParam) ? null : qualityStorage,
+    onChange: (prof) => applyQuality(prof),
+  });
+  if (QUALITY_MODES.includes(qualityParam)) quality.setMode(qualityParam);
   const tilt = tilted ? await import('./render/tiltView.js') : null;
   const tiltArt = tilted ? await import('./render/tiltRenderer.js') : null;
   // Water, swaying trees and weather move unless the player prefers reduced motion.
@@ -216,15 +226,13 @@ async function boot() {
   // without it, or with `?view=tilt`, on 2D canvases as before. The overlays are the same either way.
   let gl = null;
   let glArt = null;
-  let glFps = 0;
   /** Where the 3D figures stand (render/figurePlace.js), with the WebGL terrain. */
   let figureArt = null;
   if (tilted && viewParam !== 'tilt') {
     try {
       figureArt = await import('./render/figurePlace.js');
       glArt = await import('./render/glTerrain.js');
-      gl = glArt.createGlTerrain(canvas, { motion, onRestore: () => surface.requestRepaint() });
-      glFps = glArt.GL_AMBIENT_FPS;
+      gl = glArt.createGlTerrain(canvas, { motion, onRestore: () => surface.requestRepaint(), quality: quality.profile, weather: true });
     } catch (err) {
       console.warn('Everwake: drawing the map without WebGL.', err);
       gl = null;
@@ -311,16 +319,24 @@ async function boot() {
   useGame(slot.status === 'ok' ? slot.game : newGame(urlSeed ?? randomSeed()));
   writeSeedToUrl(world.seed);
 
+  /** Deferred save flag: while auto-walking a route, save once the walk pauses or ends (and on page hide). */
+  let savePending = false;
   /** Save the game now (after every turn, setting out, an upgrade, a new world or an import). */
-  function autosave() {
+  function autosave({ verify = true } = {}) {
+    savePending = false;
     if (!storage) return;
     if (damaged) { saveStatus = { state: 'held' }; return; }
-    const r = saveSlot.writeSave(storage, game);
+    const r = saveSlot.writeSave(storage, game, { verify });
     saveStatus = r.ok ? { state: 'saved', turn: game.clock.turn } : { state: 'failed', error: r.error };
     // A save that would not load is a bug in the game, not in storage: show it.
     if (!r.ok && r.unloadable) report(new Error(r.error), 'Save refused');
     else if (!r.ok) console.warn(`Everwake: ${r.error}`);
   }
+  function flushSave() {
+    if (savePending) autosave({ verify: true });
+  }
+  window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
 
   // Every player action goes through this pipeline: validate, apply, advance
   // the clock, reactions (enemies, systems/enemies.js), visibility, log,
@@ -329,7 +345,17 @@ async function boot() {
   // Reactions: the enemies (an enemy that reaches you starts a battle,
   // systems/battleFlow.js), then the player's condition (defeat at 0 health,
   // recovery on sanctuary ground): systems/combat.js.
-  const turns = createTurnSystem({ reactions: battleFlow.createCombatReactions(), onSave: () => { calmWake(); autosave(); } });
+  const turns = createTurnSystem({
+    reactions: battleFlow.createCombatReactions(),
+    onSave: (_g, res) => {
+      calmWake();
+      if (travel.active && !res.ended && !res.interrupt && !game.battle && !sceneEvent(game) && !scenePick(game)) {
+        savePending = true;
+      } else {
+        autosave({ verify: true });
+      }
+    },
+  });
 
   // UI/view state only: nothing here is game/world state and none is saved.
   // `preview` is a planned route awaiting confirmation; `noWay` marks a hex
@@ -520,6 +546,25 @@ async function boot() {
     return m;
   }
 
+  // Weather blend state: shared by both the WebGL weather pass (glWeather.js) and the 2D weather canvas.
+  let skyKind = null; // the kind last drawn
+  let skyFrom = null;
+  let skyChanged = 0;
+  const skyChanging = (now = performance.now()) => skyFrom !== null && (now - skyChanged) / 1000 < weatherArt.WEATHER_FADE;
+  function weatherRenderState(now = performance.now()) {
+    const kind = weatherNow();
+    if (motion && skyKind !== null && kind !== skyKind) {
+      skyFrom = skyKind;
+      skyChanged = now;
+    }
+    skyKind = kind;
+    if (skyChanging(now)) {
+      return { kind: skyKind, from: skyFrom, fade: weatherArt.weatherFade((now - skyChanged) / 1000) };
+    }
+    skyFrom = null;
+    return { kind: skyKind, from: null, fade: 1 };
+  }
+
   const surface = attachCanvasSurface(
     canvas,
     (ctx, width, height) => {
@@ -529,6 +574,7 @@ async function boot() {
       if (travel.active) route = { path: travel.remaining, mode: 'travel' };
       else if (ui.preview) route = { path: ui.preview.path, mode: 'preview' };
       const options = contextOptions();
+      const now = performance.now();
       const frame = {
         width, height, view, cells, weather: weatherNow() === 'wakestorm' ? 'storm' : weatherNow(), // a Wakestorm darkens the land as a storm does
         has: world.has,
@@ -539,7 +585,7 @@ async function boot() {
         player: falling ? falling.at : player.position,
         playerMotion: falling ? null : playerMotion(),
         playerCameFrom: cameFrom,
-        playerFall: falling ? fallArt.fallPose(performance.now() - falling.start, falling.timing) : null,
+        playerFall: falling ? fallArt.fallPose(now - falling.start, falling.timing) : null,
         stepRim: travel.active || falling ? [] : hexNeighbors(player.position).filter((h) => groundOf(game).isWalkable(h) && !enemyInfo(h)),
         route,
         noWay: ui.noWay,
@@ -561,12 +607,13 @@ async function boot() {
           const wide = visibleHexes(view, width, height, world.has, glArt.terrainPadding(view.size));
           return { cells: wide, clearings: figureArt.mapFigures({ ...frame, cells: wide, enemies: [] }).clearings };
         };
-        gl.draw(frame, performance.now() / 1000);
+        gl.draw(frame, now / 1000, gl.hasWeather ? weatherRenderState(now) : null);
         tiltArt.drawTiltOverlays(ctx, frame);
-      } else if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, performance.now() / 1000, motion);
+      } else if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, now / 1000, motion, { sway: quality.profile.sway2d });
       else drawGrid(ctx, frame);
     },
     report,
+    { maxDpr: () => quality.profile.overlayMaxDpr },
   );
 
   const size0 = surface.getSize();
@@ -578,21 +625,13 @@ async function boot() {
     player.position,
   );
 
-  // The weather has its own canvas over the map. It, and the tilted view's water and trees, are
-  // redrawn on their own (20 frames a second when clear, 30 under weather) while nothing is in front
-  // of them; the map itself still only redraws when something changes. Reduced motion: everything
-  // holds still, and the weather is drawn again only when it changes.
-  const calmFps = glFps || (tiltArt?.AMBIENT_FPS ?? 30);
+  // The 2D sky canvas over the map: used for wisps always, and for 2D weather whenever WebGL
+  // weather (glWeather.js) is not active (?view=tilt, ?view=flat, or no WebGL). Painted
+  // synchronously inside the ambient tick so stacked canvases never alternate across rAFs.
   const weatherCanvas = document.createElement('canvas');
   weatherCanvas.className = 'weather-canvas';
   weatherCanvas.setAttribute('aria-hidden', 'true');
   canvas.after(weatherCanvas);
-  let skyKind = null; // the kind last drawn
-  // A change of weather comes in over a few seconds (render/weatherArt.js drawWeatherBlend): the kind it is
-  // changing from, and when the change began. With reduced motion it is a cut, as before.
-  let skyFrom = null;
-  let skyChanged = 0;
-  const skyChanging = () => skyFrom !== null && (performance.now() - skyChanged) / 1000 < weatherArt.WEATHER_FADE;
   // Now and then a wisp of mist blows across the map towards the cliff stair (render/wispArt.js): out on an
   // expedition, while the pass is held, and not when it is already near. A wisp that can't come when it is
   // due is skipped; the next is still at its time. `wispShown`: one was drawn last frame (so it is cleared).
@@ -623,40 +662,67 @@ async function boot() {
   const sky = attachCanvasSurface(
     weatherCanvas,
     (ctx, width, height) => {
-      const kind = weatherNow();
       const now = performance.now();
-      if (motion && skyKind !== null && kind !== skyKind) {
-        skyFrom = skyKind;
-        skyChanged = now;
-      }
-      skyKind = kind;
-      if (skyChanging()) weatherArt.drawWeatherBlend(ctx, width, height, now / 1000, skyFrom, skyKind, weatherArt.weatherFade((now - skyChanged) / 1000), { motion });
-      else {
-        skyFrom = null;
-        weatherArt.drawWeather(ctx, width, height, now / 1000, skyKind, { motion });
+      if (gl?.hasWeather) {
+        // WebGL draws the weather itself; this canvas only draws the rare wisp.
+        ctx.clearRect(0, 0, width, height);
+      } else {
+        const ws = weatherRenderState(now);
+        const rainScale = quality.profile.rainScale;
+        if (ws.from !== null && ws.fade < 1) {
+          weatherArt.drawWeatherBlend(ctx, width, height, now / 1000, ws.from, ws.kind, ws.fade, { motion, rainScale });
+        } else {
+          weatherArt.drawWeather(ctx, width, height, now / 1000, ws.kind, { motion, rainScale });
+        }
       }
       const w = wispNow(now);
       wispShown = !!w;
       if (w) wispArt.drawWisp(ctx, width, height, wispArt.wayOnScreen(mainView(width, height), game.player.position, world.pass.at), w.age, w.seed, { motion });
     },
     report,
-    // Rain, mist and cloud are soft and redrawn 30 times a second over the whole screen: 1.5 device
-    // pixels each is plenty, and a third of the fill of a phone's 2.6–3 (Firefox on Android notices).
-    { maxDpr: 1.5 },
+    { maxDpr: () => quality.profile.weatherMaxDpr },
   );
+
+  // Adaptive frame governor: in Auto mode, steps graphics quality down if frames are consistently slow.
+  const governor = createFrameGovernor({
+    onSlow: () => quality.stepDown(),
+  });
   if (motion) {
-    const due = createFrameGate();
+    const ambientDue = createFrameGate();
+    const skyDue = createFrameGate();
     const tick = (now) => {
+      const prof = quality.profile;
       const kind = weatherNow();
-      const fps = kind === 'clear' && !skyChanging() ? calmFps : weatherArt.WEATHER_FPS;
-      if (!document.querySelector('dialog[open]') && due(now, fps)) {
+      const changing = skyChanging(now);
+      const slowSky = kind === 'fog' || kind === 'wakestorm';
+      // WebGL ambient runs at ambientFps (or weatherFps when fast rain/storm is active);
+      // 2D tilt fallback stays decoupled at tilt2dFps so weather never forces trees/water to 30 fps.
+      const ambientFps = gl
+        ? (gl.hasWeather && kind !== 'clear' && !slowSky ? Math.max(prof.ambientFps, prof.weatherFps) : prof.ambientFps)
+        : prof.tilt2dFps;
+      const need2dWeather = !gl?.hasWeather && (kind !== 'clear' || skyKind !== 'clear' || changing);
+      const wantSky = need2dWeather || wispShown || now >= wispNext;
+      const skyFps = need2dWeather && !slowSky ? prof.weatherFps : Math.min(prof.weatherFps, 15);
+
+      const doAmbient = ambientDue(now, ambientFps);
+      const doSky = wantSky && skyDue(now, skyFps);
+      if ((doAmbient || doSky) && !document.querySelector('dialog[open]')) {
+        const t0 = performance.now();
         try {
-          if (gl) gl.render(now / 1000);
-          else if (tiltArt?.tiltSceneMoves(tiltScene)) tiltArt.drawTiltAmbient(tiltLayers, tiltScene, now / 1000);
+          if (doAmbient) {
+            if (gl) gl.render(now / 1000, gl.hasWeather ? weatherRenderState(now) : null);
+            else if (tiltArt?.tiltSceneMoves(tiltScene)) tiltArt.drawTiltAmbient(tiltLayers, tiltScene, now / 1000);
+          }
+          if (doSky) {
+            // Paint synchronously in this same rAF so the compositor never wakes twice per cycle.
+            if (need2dWeather || wispShown || wispNow(now)) sky.paintNow();
+          }
         } catch (err) {
           report(err, 'Render failed');
         }
-        if (kind !== 'clear' || skyKind !== 'clear' || skyChanging() || wispShown || wispNow(performance.now())) sky.requestRepaint();
+        const workMs = performance.now() - t0;
+        const targetFps = Math.max(doAmbient ? ambientFps : 0, doSky ? skyFps : 0) || ambientFps;
+        governor.record(now, workMs, 1000 / targetFps);
       }
       requestAnimationFrame(tick);
     };
@@ -957,7 +1023,8 @@ async function boot() {
     showWakeBar();
     showMusicMood();
     surface.requestRepaint();
-    if (weatherNow() !== skyKind) sky.requestRepaint();
+    if (!gl?.hasWeather && weatherNow() !== skyKind) sky.requestRepaint();
+    if (savePending && (!travel.active || game.battle || pendingEnd || sceneEvent(game) || scenePick(game))) flushSave();
     mapPanel.refresh();
     journalPanel.refresh();
     inventoryPanel.refresh();
@@ -966,20 +1033,39 @@ async function boot() {
       if (battlePanel.open) battlePanel.show();
       else if (!document.querySelector('dialog[open]')) {
         travel.stop({ silent: true });
+        flushSave();
         battlePanel.show(readoutText);
       }
     } else if (battlePanel.open && !battlePanel.ending) battlePanel.close(); // (while its last blow is shown, the panel hands back itself)
     // A site's scene (W03) is its own panel over the map until it is answered; a reload resumes it.
     if ((sceneEvent(game) || scenePick(game)) && !eventPanel.open && !document.querySelector('dialog[open]')) {
       travel.stop({ silent: true });
+      flushSave();
       eventPanel.show();
     }
+  }
+
+  /** Memoized Home estimate so non-movement UI refreshes never re-run A*. */
+  let cachedHome = { key: null, value: null };
+  function homeEstimateCached() {
+    const x = game.expedition;
+    const p = game.player;
+    const key = [
+      world.seed, p.position.q, p.position.r, p.health, memory.revision, memory.walkedCount(),
+      x.status, x.wake, x.wakeCarry, x.hurtCarry,
+      JSON.stringify(game.progress.research), JSON.stringify(game.progress.upgrades),
+      JSON.stringify(game.progress.studied), JSON.stringify(game.progress.probed),
+    ].join('|');
+    if (cachedHome.key === key) return cachedHome.value;
+    const value = homeEstimate(game);
+    cachedHome = { key, value };
+    return value;
   }
 
   /** The Wake bar (W06): the Wake with its band, and the Home estimate; a band crossed flashes it. */
   function showWakeBar() {
     const wake = game.expedition.status === 'active' ? game.expedition.wake : 0;
-    const home = homeEstimate(game);
+    const home = homeEstimateCached();
     wakeBar.show({
       wake: wakeText.wakeShown(wake), // in steps, never the exact count (ui/wakeText.js)
       band: bandAt(wake).id,
@@ -1044,6 +1130,7 @@ async function boot() {
       const blocker = e.reason === 'occupied' ? game.enemies.at(e.at) : null;
       readoutText = blocker ? enemyText.describeRouteBlockedBy(e.at, blocker, e.done) : text.describeBlocked(e.at, e.done);
     }
+    if (e.type !== 'step' && e.type !== 'leg') flushSave();
     if (e.type !== 'stopped') followPlayer();
     refresh();
   }
@@ -1407,13 +1494,37 @@ async function boot() {
       },
       onSound: (sounds) => sfx.playAll(sounds),
       motion,
+      quality: () => quality.profile,
       // The battle's ground is drawn like the main map's: in 3D where that is.
-      createGl: gl ? (under, onRestore) => glArt.createGlTerrain(under, { motion, onRestore }) : null,
+      createGl: gl ? (under, onRestore) => glArt.createGlTerrain(under, { motion, onRestore, quality: quality.profile }) : null,
     },
     report,
   );
   // The battle cannot be skipped: if the dialog is closed while a battle runs (Escape on some browsers), it reopens.
   document.getElementById('battle-dialog').addEventListener('close', () => { if (game.battle) refresh(); });
+
+  // Graphics setting in the Menu (core/quality.js): Auto, High, Balanced, Low.
+  const qualityControl = document.getElementById('quality-control');
+  function syncQualityButtons() {
+    if (!qualityControl) return;
+    for (const btn of qualityControl.querySelectorAll('button[data-quality]')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.quality === quality.mode));
+    }
+  }
+  applyQuality = (prof) => {
+    gl?.setQuality?.(prof);
+    battlePanel?.setQuality?.(prof);
+    surface.requestRepaint();
+    if (!gl?.hasWeather || wispShown) sky.requestRepaint();
+    syncQualityButtons();
+  };
+  syncQualityButtons();
+  qualityControl?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-quality]');
+    if (!btn) return;
+    governor.reset();
+    quality.setMode(btn.dataset.quality);
+  });
 
   const worldPanel = createWorldPanel(
     {
