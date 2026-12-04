@@ -36,7 +36,7 @@
  */
 
 /** The battle rules gear may change (base items and affixes). */
-export const GEAR_RULES = Object.freeze(['energy', 'firstEnergy', 'draw', 'blockPlus', 'startFocus', 'startWard', 'thorns', 'bleedPlus', 'exposePlus']);
+export const GEAR_RULES = Object.freeze(['energy', 'firstEnergy', 'draw', 'blockPlus', 'startFocus', 'startWard', 'thorns', 'bleedPlus', 'exposePlus', 'burnPlus', 'spellHush']);
 
 /** The most affixes one piece may carry: two prefixes and one suffix. */
 export const MAX_AFFIXES = 3;
@@ -54,10 +54,13 @@ const defs = [
   { id: 'sturdy', name: 'Sturdy', place: 'prefix', slots: ['armor', 'offhand'], levels: [{ defense: 1 }, { defense: 2 }] },
   { id: 'stalwart', name: 'Stalwart', place: 'prefix', slots: ['armor', 'offhand', 'charm'], levels: [{ rules: { blockPlus: 1 } }, { rules: { blockPlus: 2 } }, { rules: { blockPlus: 3 } }] },
   { id: 'barbed', name: 'Barbed', place: 'prefix', slots: ['armor', 'offhand', 'charm'], levels: [{ rules: { thorns: 1 } }, { rules: { thorns: 2 } }] },
+  { id: 'ashen', name: 'Ashen', place: 'prefix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { burnPlus: 1 } }, { rules: { burnPlus: 2 } }] },
   // Suffixes.
   { id: 'quickening', name: 'quickening', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { firstEnergy: 1 } }, { rules: { firstEnergy: 2 } }] },
   { id: 'marks', name: 'the marks', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { startFocus: 1 } }, { rules: { startFocus: 2 } }, { rules: { startFocus: 3 } }] },
   { id: 'warding', name: 'warding', place: 'suffix', slots: ['armor', 'offhand', 'charm'], levels: [{ rules: { startWard: 2 } }, { rules: { startWard: 4 } }, { rules: { startWard: 6 } }] },
+  { id: 'hush', name: 'hush', place: 'suffix', slots: ['weapon', 'armor', 'charm'], levels: [{ rules: { spellHush: 1 } }, { rules: { spellHush: 2 } }] },
+  { id: 'clarity', name: 'clarity', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], weight: 1, levels: [{ rules: { draw: 1 } }] },
 ];
 for (const d of defs) {
   Object.freeze(d.slots);

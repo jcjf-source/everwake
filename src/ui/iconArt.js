@@ -135,6 +135,9 @@ export const ICONS = Object.freeze({
   standingStone: () => `<ellipse cx="50" cy="88" rx="26" ry="5" fill="#000" opacity="0.3"/>` + poly([[34, 88], [38, 22], [52, 12], [50, 88]], '#a8a49a') + poly([[50, 88], [52, 12], [64, 24], [66, 88]], '#77736b') + line([[44, 40], [48, 50], [44, 60]], WARD, 2.4, ' opacity="0.8"'),
   crowFeather: () => at(50, 52, -35, 1, `<path d="M0 -40C14 -20 14 20 0 40C-14 20 -14 -20 0 -40Z" fill="#2a2e36"/><path d="M0 -40C14 -20 14 20 0 40Z" fill="#1a1d24"/>` + line([[0, -38], [0, 46]], '#6a7080', 1.6) + [-24, -12, 0, 12, 24].map((yy) => line([[0, yy], [-9, yy - 6]], '#3c424e', 1)).join('')),
   whettedShard: () => at(50, 50, -30, 1, poly([[-6, 36], [-10, -10], [0, -40], [4, -6]], STEEL[0]) + poly([[-6, 36], [4, -6], [0, -40], [10, -4], [6, 36]], STEEL[1]) + line([[0, -40], [-6, 36]], '#fff', 0.8)) + spark(66, 22, 5),
+  cinderGlass: () => circle(50, 52, 26, FIRE[1], ' opacity="0.22"') + circle(50, 52, 20, '#2a2220', ' stroke="#e47228" stroke-width="4"') + circle(50, 52, 11, FIRE[0], ' opacity="0.7"') + spark(64, 34, 4),
+  hushBell: () => `<path d="M50 20C36 20 30 34 26 62H74C70 34 64 20 50 20Z" fill="#b88452"/><path d="M50 20C64 20 70 34 74 62H50Z" fill="#8f6338"/><rect x="22" y="62" width="56" height="7" rx="3.5" fill="#d4a46e"/>` + circle(50, 74, 6, '#e6e2d8') + circle(50, 16, 4, '#d4a46e'),
+  windVane: () => line([[50, 22], [50, 82]], STEEL[1], 3.2) + poly([[20, 44], [68, 44], [62, 34], [84, 46], [62, 58], [68, 48], [20, 48]], '#d8c082') + poly([[20, 40], [32, 46], [20, 52]], '#a0874a'),
   wardensSeal: () => disc(50, 56, ['#8fb0a0', '#5f8272', '#3f5a4e'], runes(0, 0, 11, '#e8fff4', 0.9), 1.1),
   // The Pack button (left edge): a leather rucksack, its flap buckled down, a pocket on the front.
   pack: () => `<ellipse cx="50" cy="92" rx="30" ry="4" fill="#000" opacity="0.3"/>`

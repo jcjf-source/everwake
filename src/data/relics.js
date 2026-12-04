@@ -49,6 +49,7 @@ export const BATTLE_RULE_DEFAULTS = Object.freeze({
   energy: 0, slowStart: 0, draw: 0, drawLess: 0, twinStrike: false, keepBlock: false,
   enemyDamage: 0, bleedPlus: 0, startBleed: 0, exposePlus: 0, blockLess: 0, startWard: 0,
   firstEnergy: 0, startFocus: 0, blockPlus: 0,
+  burnPlus: 0, spellHush: 0, followUpDraw: 0,
 });
 
 /**
@@ -208,6 +209,33 @@ const defs = [
     catch: 'Your block cards give 1 less block.',
     rules: { exposePlus: 2, blockLess: 1 },
     catchRules: ['blockLess'],
+  },
+  {
+    id: 'cinderGlass',
+    name: 'Cinder Glass',
+    about: 'A lens of blackened glass, still hot at the rim.',
+    upside: 'Burn you apply is 2 higher.',
+    catch: 'You start each fight with Bleed 2.',
+    rules: { burnPlus: 2, startBleed: 2 },
+    catchRules: ['startBleed'],
+  },
+  {
+    id: 'hushBell',
+    name: 'Hush Bell',
+    about: 'A small copper bell whose clapper is wrapped in wool.',
+    upside: 'Start each fight with Focus 2, and spells wake the land 1 less.',
+    catch: 'Your block cards give 1 less block.',
+    rules: { startFocus: 2, spellHush: 1, blockLess: 1 },
+    catchRules: ['blockLess'],
+  },
+  {
+    id: 'windVane',
+    name: 'Wind Vane',
+    about: 'A thin tin arrow that turns before the breeze arrives.',
+    upside: '+1 energy on the first turn, and your first follow-up each turn draws a card.',
+    catch: 'Each fight adds 2 more Wake.',
+    rules: { firstEnergy: 1, followUpDraw: 1, battleWake: 2 },
+    catchRules: ['battleWake'],
   },
   {
     // The Stair-warden's own (data/events/pass.js). Its catch shows when an expedition starts with it slotted.

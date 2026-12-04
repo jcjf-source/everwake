@@ -222,6 +222,7 @@ async function boot() {
   const mapFxArt = await import('./render/mapFxArt.js');
   const { isStirred, stirredOf } = await import('./systems/landShift.js');
   const { weatherForecast } = await import('./systems/weather.js');
+  const sanctuaryPrep = await import('./systems/sanctuaryPrep.js');
   /** Active world-space map pings and floating gain/hurt chips (render/mapFxArt.js). */
   let mapFx = [];
   let mapFxShown = false;
@@ -1858,6 +1859,8 @@ async function boot() {
       insight: document.getElementById('report-insight'),
       balance: document.getElementById('sanctuary-balance'),
       upgrades: document.getElementById('upgrade-list'),
+      requisitions: document.getElementById('requisition-list'),
+      armory: document.getElementById('armory-list'),
       message: document.getElementById('sanctuary-message'),
       setOut: document.getElementById('set-out'),
       crafts: document.getElementById('craft-list'),
@@ -1890,7 +1893,7 @@ async function boot() {
     {
       wanderer: wandererHandlers,
       view: () => ({
-        report: lastReport(game), earlier: game.progress.history.slice(0, -1), insight: game.progress.insight, upgrades: upgradeView(game), next: game.expedition.number + 1,
+        report: lastReport(game), earlier: game.progress.history.slice(0, -1), insight: game.progress.insight, upgrades: upgradeView(game), requisitions: sanctuaryPrep.requisitionView(game), armory: sanctuaryPrep.armoryView(game), next: game.expedition.number + 1,
         kept: expeditionText.keptChips(lastReport(game)), ledger: expeditionText.ledgerView(game, lastReport(game)),
         crafts: craftView(game), pouch: pouchList(game), capacity: pouchCapacityOf(game),
         // W09: the attuned waystones an expedition can set out from.
@@ -1941,6 +1944,34 @@ async function boot() {
         }
         const shown = r.ok ? expeditionText.describeUpgraded(r.event) : expeditionText.describeBuyRefused(r.reason, r.cost ?? null);
         return shown;
+      },
+      onRequisition(id) {
+        const r = sanctuaryPrep.buyRequisition(game, id);
+        if (r.ok) {
+          autosave();
+          sfx?.play(r.event.technique ? 'kept' : 'craft');
+          if (r.event.items) return `Requisitioned 3 wood, 3 stone and 2 herbs (${r.event.cost} insight)`;
+          if (r.event.card) return `Packed ${pouchText.chargedName(r.event.card, r.event.charges)} onto your combat belt (${r.event.cost} insight)`;
+          if (r.event.technique) return `Honed ${pouchText.chargedName(r.event.technique, null)} for good (${r.event.cost} insight)`;
+        }
+        return r.reason === 'tooCostly' ? `Needs ${r.cost} insight` : r.reason === 'pouchFull' ? 'Your pouch belt is full' : 'Not available right now';
+      },
+      onArmory(kind, args) {
+        let r;
+        if (kind === 'equip') r = sanctuaryPrep.equipAtSanctuary(game, args.join(':'));
+        else if (kind === 'temper') r = sanctuaryPrep.temperAtSanctuary(game, args[0]);
+        else if (kind === 'salvage') r = sanctuaryPrep.salvageAtSanctuary(game, args.join(':'));
+        else if (kind === 'relic') r = sanctuaryPrep.slotRelicAtSanctuary(game, Number(args[0]), args[1], args[2] === '1');
+        else return '';
+        if (r.ok) {
+          autosave();
+          sfx?.play(kind === 'temper' ? 'kept' : 'craft');
+          if (kind === 'equip') return itemText.describeItemEvent(r.event);
+          if (kind === 'temper') return `Tempered into ${itemText.itemNoun(r.event.to)}`;
+          if (kind === 'salvage') return `Salvaged ${itemText.itemNoun(r.event.item)} for +${r.event.wood} wood, +${r.event.stone} stone, +${r.event.insight} insight`;
+          if (kind === 'relic') return relicText.describeRelicEvent(r.event);
+        }
+        return 'Cannot do that right now';
       },
       // G13: crafting and dropping at the sanctuary are not turns; the game is saved straight after.
       onCraft(id) {

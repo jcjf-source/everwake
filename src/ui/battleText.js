@@ -437,6 +437,7 @@ export function battleEnemies(battle) {
 export function candidatesFor(battle, source) {
   const opts = battle.options();
   if (source.kind === 'card') return opts.filter((o) => o.type === 'card' && o.index === source.index);
+  if (source.kind === 'pouch') return opts.filter((o) => o.type === 'pouch' && o.index === source.index);
   return opts.filter((o) => o.type === source.kind);
 }
 
@@ -546,7 +547,8 @@ export function startChoice(battle, source) {
  * or item can be played (out of energy, and nothing free in hand). The panel
  * then ends the turn itself after a beat (ui/battlePanel.js AUTO_END_MS).
  */
-export const turnIsSpent = (battle) => !battle.outcome() && battle.options().every((a) => a.type === 'endTurn' || a.type === 'flee');
+export const turnIsSpent = (battle) => !battle.outcome() && battle.options().every((a) => a.type === 'endTurn' || a.type === 'flee'
+  || (a.type === 'pouch' && !!battle.pouchCardAt?.(a.index)?.fleeAnywhere));
 
 /** What the scene asks for now. */
 export function describeHint(battle, pending) {
@@ -594,6 +596,26 @@ export function battleHandButtons(battle, pending) {
       kind: c.charges !== null ? 'charged' : isTechnique(c.id) ? 'technique' : 'gear',
       armed: pending?.source.kind === 'card' && pending.source.index === index,
       label: `${name}, ${def.rarity === 'common' ? '' : `${def.rarity}, `}${c.cost} energy: ${c.about}${def.followUp && (p.struck ?? 0) > 0 ? ' (follow-up ready)' : ''}${enabled ? '' : ` (${why})`}`,
+    };
+  });
+}
+
+/**
+ * Side-belt pouch cards ready in this battle: `[{ index, card, name, title, about, cost, charges, maxCharges, enabled, why, armed, label }]`.
+ */
+export function battlePouchButtons(battle, pending) {
+  const p = battle.player();
+  return (battle.pouchCards?.() ?? []).map((c) => {
+    const name = chargedName(c.id, c.charges);
+    const enabled = candidatesFor(battle, { kind: 'pouch', index: c.index }).length > 0;
+    const def = battleCardDef(c.id);
+    const held = !!def?.fleeAnywhere && !!battle.rules?.().noFlee;
+    const why = held ? 'your Weeping Stone won’t let you' : c.cost > p.energy ? 'not enough energy' : 'not now';
+    return {
+      index: c.index, card: c.id, name, title: c.name, about: c.about, cost: c.cost,
+      charges: c.charges, maxCharges: c.maxCharges, enabled, why: enabled ? '' : why,
+      armed: pending?.source.kind === 'pouch' && pending.source.index === c.index,
+      label: `Pouch: ${name}, ${c.cost} energy: ${c.about}${enabled ? '' : ` (${why})`}`,
     };
   });
 }

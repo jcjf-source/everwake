@@ -176,11 +176,12 @@ test('charges: each play spends one; a card with charges left comes back in the 
   const saved = b.serialize();
   assert.deepEqual([saved.draw, saved.hand, saved.discard, saved.exhausted], [[], [], [], []]);
   assert.deepEqual(restoreBattle(saved, SEED).battle.serialize(), saved, 'and saved so');
-  // Among deck cards, each instance is drawn and shuffled like any card.
+  // Among deck cards, pouch instances sit on the side-belt rather than diluting draw/hand.
   const mixed = battleWith({ player: { cards: { slash: 3, brace: 2 }, pouch: [{ id: 'whirlwind', charges: 2 }, { id: 'fireFlask', charges: 1 }] } });
   const all = [...mixed.serialize().draw, ...mixed.serialize().hand];
-  assert.deepEqual(all.filter((x) => typeof x === 'number').sort(), [0, 1]);
-  assert.equal(all.length, 7);
+  assert.deepEqual(all.filter((x) => typeof x === 'number'), []);
+  assert.equal(all.length, 5);
+  assert.deepEqual(mixed.pouchCards().map((c) => [c.index, c.id, c.charges]), [[0, 'whirlwind', 2], [1, 'fireFlask', 1]]);
 });
 
 test('a fight with an empty pouch plays exactly as before', () => {
@@ -200,15 +201,12 @@ test('a fight with an empty pouch plays exactly as before', () => {
 test('restoring a battle refuses charged instances that do not fit', () => {
   const b = battleWith({ player: { cards: { slash: 2 }, pouch: [{ id: 'whirlwind', charges: 2 }] } });
   const good = b.serialize();
-  const without = (pile) => good[pile].filter((x) => x !== 0);
-  const where = good.hand.includes(0) ? 'hand' : 'draw';
   const cases = [
     [{ ...good, charged: [{ id: 'slash', charges: 1 }] }, /unknown charged card/],
     [{ ...good, charged: [{ id: 'whirlwind', charges: 4 }] }, /impossible charges/],
     [{ ...good, charged: undefined }, /must be a list/],
-    [{ ...good, [where]: without(where) }, /not where they should be/],
-    [{ ...good, discard: [0] }, /not where they should be/],
-    [{ ...good, charged: [{ id: 'whirlwind', charges: 0 }] }, /not where they should be/],
+    [{ ...good, hand: [...good.hand, 0], discard: [0] }, /not where they should be/],
+    [{ ...good, charged: [{ id: 'whirlwind', charges: 0 }], discard: [0] }, /not where they should be/],
     [{ ...good, draw: [...good.draw, 1] }, /unknown charged card/],
     [{ ...good, draw: [...good.draw, 'fireFlask'] }, /battle cards/],
   ];

@@ -80,9 +80,9 @@ export function describeDisciplines(list, need = 3) {
 }
 export const DISCIPLINE_NAMES = Object.freeze({ bleed: 'Bleed', burn: 'Burn', expose: 'Expose', guard: 'Guard', flurry: 'Flurry', spell: 'Spellcraft', control: 'Control', followUp: 'Follow-up' });
 export const DISCIPLINE_TEXT = Object.freeze({
-  bleed: 'the Bleed you deal is 1 deeper', burn: 'an enemy that strikes you takes 2', expose: 'Exposed adds 1 more',
+  bleed: 'the Bleed you deal is 1 deeper', burn: 'the Burn you deal is 2 deeper', expose: 'Exposed adds 1 more',
   guard: 'every block blocks 1 more', flurry: '1 more energy on the first turn', spell: '2 more Focus from the start',
-  control: '3 Ward from the start', followUp: '1 more energy on the first turn',
+  control: '3 Ward from the start', followUp: 'your first follow-up each turn draws a card',
 });
 
 /** What the sanctuary says when nothing is mastered. */

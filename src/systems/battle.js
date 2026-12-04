@@ -361,7 +361,8 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
   }
   const pouchErr = chargedProblem(player.pouch ?? [], 1);
   if (pouchErr) throw new RangeError(`the pouch is invalid: ${pouchErr}`);
-  const charged = (player.pouch ?? []).map((c, i) => { draw.push(i); return { id: c.id, charges: c.charges }; });
+  // Charged pouch cards sit on the side-belt rather than diluting the draw pile.
+  const charged = (player.pouch ?? []).map((c) => ({ id: c.id, charges: c.charges }));
   const battle = buildBattle({
     seedNumber, origin: copy(origin), turn: 1, shuffles: 0, player: p, enemies: foes,
     draw, hand: [], discard: [], exhausted: [], outcome: null, loot: {}, used: {}, charged, honed, rules: copyRules(rules), hold: holdState, noise: 0,
@@ -383,6 +384,8 @@ function buildBattle(state) {
   const cardOf = (ref) => (typeof ref === 'number' ? charged[ref].id : ref);
   /** The card a pile entry plays as (its honed form, if honed this expedition). */
   const defOf = (ref) => (typeof ref === 'number' ? BATTLE_CARDS[charged[ref].id] : cardAs(ref, honed.includes(ref)));
+  /** Is charged instance `idx` currently inside one of the deck piles (legacy/hand) rather than on the side-belt? */
+  const inPiles = (idx) => draw.includes(idx) || hand.includes(idx) || discard.includes(idx) || exhausted.includes(idx);
   const seed = (seedNumber ^ SALT) >>> 0;
 
   const living = () => enemies.filter((e) => e.health > 0);
@@ -575,7 +578,7 @@ function buildBattle(state) {
       if (wakeful) events.push({ type: 'battleResisted', card, id: e.id, enemy: e.type, status: 'staggered' });
       else add('staggered', c.stagger);
     }
-    if (c.burn) add('burn', c.burn);
+    if (c.burn) add('burn', c.burn + rules.burnPlus);
     if (c.lull) {
       if (wakeful || ENEMY_TYPES[e.type].hunter || ENEMY_TYPES[e.type].guardian) events.push({ type: 'battleResisted', card, id: e.id, enemy: e.type, status: 'lulled' });
       else {
@@ -727,6 +730,18 @@ function buildBattle(state) {
         else if (c.attack && living().length === 0) return { ok: false, reason: 'noTarget' };
         return { ok: true };
       }
+      case 'pouch': {
+        if (!Number.isInteger(action.index) || action.index < 0 || action.index >= charged.length) return { ok: false, reason: 'noCard' };
+        const inst = charged[action.index];
+        if (inst.charges <= 0 || inPiles(action.index)) return { ok: false, reason: 'noCard' };
+        const c = BATTLE_CARDS[inst.id];
+        if (c.fleeAnywhere && rules.noFlee) return { ok: false, reason: 'noFlee' };
+        if (c.cost > player.energy) return { ok: false, reason: 'noEnergy' };
+        if (needsTarget(c)) { if (!enemyById(action.target)) return { ok: false, reason: 'noTarget' }; }
+        else if (action.target !== undefined) return { ok: false, reason: 'badAction' };
+        else if (c.attack && living().length === 0) return { ok: false, reason: 'noTarget' };
+        return { ok: true };
+      }
       case 'strike':
         if (!enemyById(action.target)) return { ok: false, reason: 'noTarget' };
         return player.energy >= BASIC_STRIKE.cost ? { ok: true } : { ok: false, reason: 'noEnergy' };
@@ -746,25 +761,14 @@ function buildBattle(state) {
     }
   }
 
-  /** Play the card at `index` (checked). */
-  function playCard(action) {
-    const ref = hand.splice(action.index, 1)[0];
-    const id = cardOf(ref);
-    const c = defOf(ref);
+  /** Resolve the effects of playing card `id` (`c`), once removed from hand or charged from the belt. */
+  function resolveCardPlay(id, c, action, spent) {
     const events = [];
     // Follow-up: judged before this card's own strike counts.
     const chained = followsUp(c) ? c.followUp : null;
+    const firstFollowUp = !!chained && player.struck === 1;
     if (chained) events.push({ type: 'battleFollowUp', card: id });
     player.energy -= c.cost;
-    // A charged instance spends a charge: on to a pile while it has some, else gone.
-    let spent = null;
-    const pile = c.exhaust ? exhausted : discard;
-    if (typeof ref === 'number') {
-      const inst = charged[ref];
-      inst.charges -= 1;
-      if (inst.charges > 0) pile.push(ref);
-      else spent = { type: 'battleCardSpent', card: id, instance: ref };
-    } else pile.push(ref);
     if (c.pain) {
       // Paid in health; it never takes the last of it.
       const damage = Math.min(c.pain, player.health - 1);
@@ -842,12 +846,16 @@ function buildBattle(state) {
       events.push({ type: 'battleLater', card: id, ...c.later });
     }
     if (c.loud) {
+      // Spell hush reduces the Wake noise of magic cards (never below 0).
+      const baseLoud = Math.max(0, c.loud - (c.attack?.spell || c.school === 'magic' ? rules.spellHush : 0));
       // A hushed elite (data/elites.js): while it stands, the land hears twice as much.
-      const loud = c.loud * (living().some((e) => e.affixes.includes('hushed')) ? AFFIXES.hushed.noise : 1);
-      noise = Math.min(MAX_NOISE, noise + loud);
-      events.push({ type: 'battleNoise', card: id, noise: loud, total: noise });
+      const loud = baseLoud * (living().some((e) => e.affixes.includes('hushed')) ? AFFIXES.hushed.noise : 1);
+      if (loud > 0) {
+        noise = Math.min(MAX_NOISE, noise + loud);
+        events.push({ type: 'battleNoise', card: id, noise: loud, total: noise });
+      }
     }
-    const toDraw = (c.draw ?? 0) + (chained?.draw ?? 0);
+    const toDraw = (c.draw ?? 0) + (chained?.draw ?? 0) + (firstFollowUp && rules.followUpDraw > 0 ? rules.followUpDraw : 0);
     if (toDraw) {
       const came = drawCards(toDraw);
       events.push({ type: 'battleDraw', card: id, drawn: came });
@@ -858,10 +866,38 @@ function buildBattle(state) {
     return events;
   }
 
+  /** Play the card at `index` in hand (checked). */
+  function playCard(action) {
+    const ref = hand.splice(action.index, 1)[0];
+    const id = cardOf(ref);
+    const c = defOf(ref);
+    // A charged instance in hand spends a charge: on to a pile while it has some, else gone.
+    let spent = null;
+    const pile = c.exhaust ? exhausted : discard;
+    if (typeof ref === 'number') {
+      const inst = charged[ref];
+      inst.charges -= 1;
+      if (inst.charges > 0) pile.push(ref);
+      else spent = { type: 'battleCardSpent', card: id, instance: ref };
+    } else pile.push(ref);
+    return resolveCardPlay(id, c, action, spent);
+  }
+
+  /** Play the charged pouch card at `index` from the side-belt (checked). */
+  function playPouch(action) {
+    const inst = charged[action.index];
+    const id = inst.id;
+    const c = BATTLE_CARDS[id];
+    inst.charges -= 1;
+    const spent = inst.charges === 0 ? { type: 'battleCardSpent', card: id, instance: action.index } : null;
+    return resolveCardPlay(id, c, action, spent);
+  }
+
   /** The player's effect (checked), for the actions that don't end the turn. */
   function applyPlayer(action) {
     switch (action.type) {
       case 'card': return playCard(action);
+      case 'pouch': return playPouch(action);
       case 'strike': {
         player.energy -= BASIC_STRIKE.cost;
         const e = enemyById(action.target);
@@ -935,6 +971,14 @@ function buildBattle(state) {
     reserve: () => (hold ? hold.reserve.map((e) => ({ ...e, home: copy(e.home) })) : []),
     /** The charged instances, by pouch index: `[{ id, charges }]` (0: spent). */
     charged: () => charged.map((c) => ({ id: c.id, charges: c.charges })),
+    /** Side-belt pouch cards currently ready to play: `[{ index, id, name, about, cost, charges, maxCharges, target }]`. */
+    pouchCards: () => charged.map((inst, index) => {
+      const c = BATTLE_CARDS[inst.id];
+      return { index, id: inst.id, name: c.name, about: c.about, cost: c.cost, charges: inst.charges, maxCharges: c.charges, target: needsTarget(c) };
+    }).filter((c) => c.charges > 0 && !inPiles(c.index)),
+    /** The charged card at side-belt `index` if ready to play, or null. */
+    pouchCardAt: (index) => (Number.isInteger(index) && index >= 0 && index < charged.length && charged[index].charges > 0 && !inPiles(index)
+      ? BATTLE_CARDS[charged[index].id] : null),
     /**
      * The hand as it plays: `[{ id, name, about, cost, charges, maxCharges, honed, target }]`
      * (`charges` null for a card with none; `target`: it needs one).
@@ -988,7 +1032,7 @@ function buildBattle(state) {
       const e = enemyById(id);
       if (!e || !action) return null;
       if (action.type === 'strike') return blowsOn(e, { bonus: BASIC_STRIKE.bonus });
-      const c = action.type === 'card' ? api.cardAt(action.index) : null;
+      const c = action.type === 'card' ? api.cardAt(action.index) : action.type === 'pouch' ? api.pouchCardAt(action.index) : null;
       if (!c?.attack) return null;
       return blowsOn(e, specOf(c));
     },
@@ -1065,7 +1109,8 @@ function buildBattle(state) {
 
       if (action.type !== 'endTurn' && action.type !== 'flee') {
         // A fleeing card (Smoke Bomb) gets you away at once.
-        const slipping = action.type === 'card' && !!defOf(hand[action.index]).fleeAnywhere;
+        const slipping = (action.type === 'card' && !!defOf(hand[action.index]).fleeAnywhere)
+          || (action.type === 'pouch' && !!BATTLE_CARDS[charged[action.index].id].fleeAnywhere);
         events.push(...applyPlayer(action));
         if (slipping) return done('fled');
         // A counter may be the blow that ends it, on your own turn.
@@ -1103,6 +1148,14 @@ function buildBattle(state) {
         const ts = needsTarget(defOf(ref)) ? targets : [undefined];
         for (const target of ts) {
           const a = { type: 'card', index, ...(target !== undefined ? { target } : {}) };
+          if (check(a).ok) out.push(a);
+        }
+      });
+      charged.forEach((inst, index) => {
+        if (inst.charges <= 0 || inPiles(index)) return;
+        const ts = needsTarget(BATTLE_CARDS[inst.id]) ? targets : [undefined];
+        for (const target of ts) {
+          const a = { type: 'pouch', index, ...(target !== undefined ? { target } : {}) };
           if (check(a).ok) out.push(a);
         }
       });
@@ -1277,7 +1330,8 @@ function restoreChecked(data, seedNumber) {
       } else if (!battleCardDef(ref) || isChargedCard(ref)) return fail(`battle ${name} must list battle cards`);
     }
   }
-  if (charged.some((c, i) => placed[i] !== (c.charges > 0 ? 1 : 0))) return fail('battle charged cards are not where they should be');
+  // Charged instances: each with charges left sits on the side-belt (0 in piles) or (legacy) in one pile; a spent one in none.
+  if (charged.some((c, i) => (c.charges > 0 ? placed[i] > 1 : placed[i] !== 0))) return fail('battle charged cards are not where they should be');
   if (data.hand.length > MAX_HAND) return fail('battle hand is too big');
   const lootErr = bundleProblem(data.loot, (id) => !!itemDef(id), 'battle loot') ?? bundleProblem(data.used, (id) => itemDef(id)?.kind === 'consumable', 'battle used');
   if (lootErr) return fail(lootErr);

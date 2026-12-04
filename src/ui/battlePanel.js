@@ -36,7 +36,7 @@ import { drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTil
 import { hexEquals } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
 import {
-  battleEnemies, battleThreat, battleHandButtons, battleBasicButtons, battleTable, choiceButtons, choiceTargets, describeBattleStatus,
+  battleEnemies, battleThreat, battleHandButtons, battlePouchButtons, battleBasicButtons, battleTable, choiceButtons, choiceTargets, describeBattleStatus,
   describeHint, pickChoice, startChoice, tagNote, tapChoice, targetPreviews, turnIsSpent,
 } from './battleText.js';
 import { battleFx, effectsAt, soundsOf, visualsAt, FX } from './battleFx.js';
@@ -100,6 +100,7 @@ export function createBattlePanel(el, handlers, report) {
   let pileOpen = null;
   let toastTimer = null;
   const arenaEl = el.stage?.querySelector('.battle-arena') ?? null;
+  const pouchBelt = el.stage?.querySelector('#battle-pouch') ?? null;
   const pileView = el.stage?.querySelector('#battle-pile-view') ?? null;
   const pileTitle = pileView?.querySelector('#battle-pile-title') ?? null;
   const pileNote = pileView?.querySelector('#battle-pile-note') ?? null;
@@ -226,7 +227,7 @@ export function createBattlePanel(el, handlers, report) {
       const aimedAt = aim !== null && aim !== undefined ? data.previews.filter((p) => p.id === aim) : data.previews.length === 1 ? data.previews : [];
       // Only a blow is answered, and not a spell or one with reach (systems/battle.js).
       const src = pending?.source ?? null;
-      const card = src?.kind === 'card' ? sc.battle.cardAt(src.index) : null;
+      const card = src?.kind === 'card' ? sc.battle.cardAt(src.index) : src?.kind === 'pouch' ? sc.battle.pouchCardAt?.(src.index) : null;
       const answered = src ? (card ? !!card.attack && !card.attack.spell && !card.reach : src.kind === 'strike') : true;
       const back = !answered ? 0 : aimedAt.reduce((n, p) => n + (p.kills ? 0 : Number(enemies.find((e) => e.id === p.id)?.counter ?? 0)), 0);
       data.recoil = me.dodge > 0 ? 0 : Math.max(0, back - me.block - (me.ward ?? 0));
@@ -392,15 +393,41 @@ export function createBattlePanel(el, handlers, report) {
     }
     const enemies = battleEnemies(b);
     const cards = battleHandButtons(b, pending);
+    const belt = battlePouchButtons(b, pending);
     const basics = battleBasicButtons(b, pending);
     const choices = pending ? choiceButtons(b, pending) : [];
-    const next = JSON.stringify([enemies, table, cards, basics, choices.map((c) => c.key), !!pending]);
+    const next = JSON.stringify([enemies, table, cards, belt, basics, choices.map((c) => c.key), !!pending]);
     if (next !== sig) {
       sig = next;
       const focusKey = el.dialog.contains(document.activeElement) ? document.activeElement.dataset.key ?? null : null;
       renderPlates(enemies, table);
       if (how.flight) hand.play(how.flight.index, how.flight.to, how.flight.gone);
       hand.sync(cards, { fresh: !!how.fresh, delay: how.delay ?? 0 });
+      if (pouchBelt) {
+        pouchBelt.hidden = belt.length === 0;
+        pouchBelt.replaceChildren(...belt.map((c) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'battle-belt-card hud-button hud-button--small';
+          btn.dataset.key = `pouch${c.index}`;
+          btn.dataset.pouch = String(c.index);
+          btn.setAttribute('aria-label', c.label);
+          btn.title = c.label;
+          if (!c.enabled) btn.dataset.disabled = 'true';
+          if (c.armed) btn.setAttribute('aria-pressed', 'true');
+          const cost = document.createElement('span');
+          cost.className = 'battle-belt-card__cost';
+          cost.textContent = String(c.cost);
+          const name = document.createElement('span');
+          name.className = 'battle-belt-card__name';
+          name.textContent = c.title;
+          const uses = document.createElement('span');
+          uses.className = 'battle-belt-card__uses';
+          uses.textContent = `×${c.charges}`;
+          btn.append(cost, name, uses);
+          return btn;
+        }));
+      }
       el.basics.replaceChildren(...basics.map((x) => button(`battle-basic hud-button${x.kind === 'endTurn' ? ' battle-basic--end' : ''}`, x.text, x.label, { key: `basic${x.kind}`, kind: x.kind },
         { enabled: x.enabled, armed: x.armed })));
       el.choices.replaceChildren(...choices.map((c, i) => button('battle-choice hud-button', c.text, c.label, { key: `choice${c.key}`, choice: String(i) })));
@@ -532,6 +559,16 @@ export function createBattlePanel(el, handlers, report) {
   el.basics.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-kind]');
     if (b && !b.disabled) begin({ kind: b.dataset.kind });
+  });
+  pouchBelt?.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-pouch]');
+    if (!b) return;
+    const index = Number(b.dataset.pouch);
+    const sc = handlers.scene();
+    const item = sc && battlePouchButtons(sc.battle, null).find((c) => c.index === index);
+    if (!item) return;
+    if (!item.enabled) { showToast(`${item.title}: ${item.why}`); return; }
+    begin({ kind: 'pouch', index });
   });
   el.choices.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-choice]');

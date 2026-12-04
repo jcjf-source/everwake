@@ -91,6 +91,7 @@ import { takeItems, packFullEvent, removeItem, gearRule } from './inventory.js';
 import { applyBattleCharges, findCard } from './pouch.js';
 import { continueScene, offerSpoils } from './sites.js';
 import { BATTLE_RULE_DEFAULTS } from '../data/relics.js';
+import { backgroundRulesOf } from '../data/wanderer.js';
 import { AFFIXES, rewardOf } from '../data/elites.js';
 import { RARITIES } from '../data/battleCards.js';
 import { relicRule, noteRule } from './relics.js';
@@ -143,9 +144,10 @@ export function terrainBattleRules(world, at) {
 export function battleRulesOf(game) {
   const inv = game.player.inventory;
   const terrain = terrainBattleRules(game.world, game.player?.position);
+  const bg = backgroundRulesOf(game.player?.background);
   return Object.fromEntries(Object.keys(BATTLE_RULE_DEFAULTS).map((k) => {
     const v = relicRule(game, k);
-    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + gearRule(inv, k) + disciplineRule(game, k) + (terrain[k] ?? 0)) : v];
+    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + gearRule(inv, k) + disciplineRule(game, k) + (terrain[k] ?? 0) + (bg[k] ?? 0)) : v];
   }));
 }
 
@@ -231,7 +233,7 @@ export function toBattleAction(action) {
   if (!action || typeof action !== 'object') return null;
   const extra = {};
   if (action.target !== undefined) extra.target = action.target;
-  if (action.type === 'battlePlay') return { type: 'card', index: action.card, ...extra };
+  if (action.type === 'battlePlay') return { type: action.pouch ? 'pouch' : 'card', index: action.card, ...extra };
   if (action.type === 'battleBasic' && BATTLE_BASICS.includes(action.kind)) {
     if (action.kind === 'use') return { type: 'use', item: action.item };
     return { type: action.kind, ...extra };
@@ -244,6 +246,7 @@ export function fromBattleAction(a) {
   const extra = {};
   if (a.target !== undefined) extra.target = a.target;
   if (a.type === 'card') return { type: 'battlePlay', card: a.index, ...extra };
+  if (a.type === 'pouch') return { type: 'battlePlay', card: a.index, pouch: true, ...extra };
   if (a.type === 'use') return { type: 'battleBasic', kind: 'use', item: a.item };
   return { type: 'battleBasic', kind: a.type, ...extra };
 }
@@ -344,11 +347,14 @@ export function endBattle(game, turnEvents = []) {
   // W04: relics that act after a fight (won or fled): a Weeping Stone heals, an Ember Tooth hurts (never below 1).
   if (outcome === 'won' || outcome === 'fled') {
     const p = game.player;
-    const heal = Math.min(relicRule(game, 'healAfterBattle'), p.maxHealth - p.health);
-    if (relicRule(game, 'healAfterBattle') > 0) {
+    const relicHeal = relicRule(game, 'healAfterBattle');
+    if (relicHeal > 0) {
+      const heal = Math.min(relicHeal, p.maxHealth - p.health);
       p.health += heal;
       events.push({ type: 'relicHealth', rule: 'healAfterBattle', amount: heal, health: p.health, maxHealth: p.maxHealth });
     }
+    const bgHeal = backgroundRulesOf(p.background).healAfterBattle ?? 0;
+    if (bgHeal > 0 && p.health < p.maxHealth) p.health = Math.min(p.maxHealth, p.health + bgHeal);
     const hurt = Math.min(relicRule(game, 'hurtAfterBattle'), p.health - 1);
     if (relicRule(game, 'hurtAfterBattle') > 0) {
       p.health -= hurt;
