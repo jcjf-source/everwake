@@ -34,12 +34,12 @@ export const LANTERNS = Object.freeze([
 ].map(Object.freeze));
 
 export const BACKGROUNDS = Object.freeze([
-  { id: 'hardy', name: 'Hardy', gift: { maxHealth: 4 }, about: 'Raised on the high fells. 4 more maximum health.' },
-  { id: 'hunter', name: 'Hunter', gift: { attack: 1 }, about: 'Knows where to put the knife. Your strikes deal 1 more.' },
-  { id: 'soldier', name: 'Soldier', gift: { defense: 1 }, about: 'Has stood in a line before. 1 more defense against every blow.' },
-  { id: 'wardenTaught', name: 'Warden-taught', gift: { focus: 2 }, about: 'Learned the marks as a child. Your spells deal 2 more.' },
-  { id: 'wayfinder', name: 'Wayfinder', gift: { sight: 1 }, about: 'Reads the land from far off. You see 1 hex further.' },
-].map((b) => Object.freeze({ ...b, gift: Object.freeze(b.gift) })));
+  { id: 'hardy', name: 'Hardy', gift: { maxHealth: 4 }, rules: { healAfterBattle: 1 }, about: 'Raised on the high fells. 4 more maximum health, and recover 1 health after every fight.' },
+  { id: 'hunter', name: 'Hunter', gift: { attack: 1 }, rules: { bleedPlus: 1 }, about: 'Knows where to put the knife. Your strikes deal 1 more, and Bleed you apply is 1 deeper.' },
+  { id: 'soldier', name: 'Soldier', gift: { defense: 1 }, rules: { blockPlus: 1 }, about: 'Has stood in a line before. 1 more defense, and block cards give 1 more block.' },
+  { id: 'wardenTaught', name: 'Warden-taught', gift: { focus: 2 }, rules: { spellHush: 1 }, about: 'Learned the marks as a child. Your spells deal 2 more and wake the land 1 less.' },
+  { id: 'wayfinder', name: 'Wayfinder', gift: { sight: 1 }, rules: { firstEnergy: 1 }, about: 'Reads the land from far off. You see 1 hex further, and +1 energy on the first turn of a fight.' },
+].map((b) => Object.freeze({ ...b, gift: Object.freeze(b.gift), rules: Object.freeze(b.rules) })));
 
 /** A new game's wanderer. */
 export const DEFAULT_WANDERER = Object.freeze({ cloak: 'moss', lantern: 'amber', background: 'hardy' });
@@ -51,3 +51,6 @@ export const BACKGROUND_BY_ID = byId(BACKGROUNDS);
 
 /** The gift of background `id` (nothing for none or an unknown id). */
 export const giftOf = (id) => BACKGROUND_BY_ID[id]?.gift ?? {};
+
+/** The signature battle rules of background `id` (nothing for none or an unknown id). */
+export const backgroundRulesOf = (id) => BACKGROUND_BY_ID[id]?.rules ?? {};

@@ -457,6 +457,12 @@ export function pickReward(game, choice) {
     head.applied.push(t.applied);
     for (const [id, n] of Object.entries(t.found)) head.found[id] = (head.found[id] ?? 0) + n;
     events.push(...t.events);
+  } else if (s.spoils && s.pick.pool === 'technique') {
+    // Skipping a post-fight technique rewards keeping a tight deck with a small recovery and Insight.
+    const healed = Math.min(2, Math.max(0, game.player.maxHealth - game.player.health));
+    game.player.health += healed;
+    if (game.progress) game.progress.insight = (game.progress.insight ?? 0) + 2;
+    head.applied.push({ kind: 'skipSpoils', heal: healed, insight: 2 });
   }
   // The spoils of a fight outside any scene: a mastery pick next if a guard fell (and the deck holds something
   // to master, the technique just taken included), else nothing more to do.

@@ -246,6 +246,7 @@ export function describeApplied(a) {
     case 'battle': return a.enemies.length ? describeEffect({ battle: { enemies: a.enemies } }) : null;
     case 'lead': case 'lore': return describeLeadApplied(a); // W12
     case 'pass': return 'The stair is open, for good';
+    case 'skipSpoils': return [a.heal > 0 ? `+${a.heal} health` : null, a.insight > 0 ? `+${a.insight} insight` : null].filter(Boolean).join(', ');
     default: return null;
   }
 }
@@ -272,7 +273,11 @@ export function describeSceneEvent(e) {
     case 'eventResolved': return [e.label, ...lines(e.applied)].join(' · ');
     case 'eventContinued': return lines(e.applied).join(' · ');
     // (Leaving the way further into a ruin is turning back, not leaving a find behind.)
-    case 'rewardPicked': return [e.picked ? null : e.pool === 'rooms' ? 'You turn back for the open air' : 'You take nothing', ...lines(e.applied)].filter(Boolean).join(' · ');
+    case 'rewardPicked': return [
+      e.picked ? null : e.pool === 'rooms' ? 'You turn back for the open air'
+        : e.applied?.some((a) => a.kind === 'skipSpoils') ? 'You catch your breath' : 'You take nothing',
+      ...lines(e.applied),
+    ].filter(Boolean).join(' · ');
     case 'eventAbandoned': return e.outcome === 'fled' ? 'You got away, and left the rest behind' : '';
     case 'travelEvent': return `On the way: ${e.title.charAt(0).toLowerCase()}${e.title.slice(1)}`;
     default: return null;
@@ -404,12 +409,17 @@ export function pickView(pick, ctx) {
     title: pick.pool === 'rooms' ? 'Further in' : pick.pool === 'master' ? 'Master a technique' : 'Choose one',
     text: POOL_TEXT[pick.pool] ?? 'You can take one.',
     choices,
-    skip: pick.pool === 'rooms' ? { text: 'Leave', label: 'Leave this place' } : { text: 'Take nothing', label: 'Take nothing and go on' },
+    skip: pick.pool === 'rooms' ? { text: 'Leave', label: 'Leave this place' }
+      : pick.pool === 'technique' ? { text: 'Skip (+2 HP, +2 insight)', label: 'Skip technique to recover 2 health and gain 2 insight' }
+      : { text: 'Take nothing', label: 'Take nothing and go on' },
   };
 }
 
 /** What a pick taken did, as the outcome panel's lines (`rewardPicked.applied`). */
 export function pickedLines(e) {
-  if (!e.picked) return ['You take nothing.', ...appliedLines(e.applied)];
+  if (!e.picked) {
+    if (e.applied?.some((a) => a.kind === 'skipSpoils')) return ['You pause to catch your breath and note what worked.', ...appliedLines(e.applied)];
+    return ['You take nothing.', ...appliedLines(e.applied)];
+  }
   return appliedLines(e.applied).map((line, i) => (i === 0 && e.applied[0].kind === 'items' ? line.replace(/^Found: /, 'Taken: ') : line));
 }

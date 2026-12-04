@@ -108,6 +108,9 @@ function fits(id, chosen) {
   return used < (place === 'prefix' ? MAX_PREFIXES : MAX_SUFFIXES);
 }
 
+/** Affixes skipped during random loot rolls on a given base so spell staves don't roll dead blade affixes. */
+const SKIP_AFFIXES = Object.freeze({ ashStaff: Object.freeze(['keen', 'serrated']) });
+
 /**
  * Roll a piece of gear for `tier` from the hash `u32`: its item id
  * (data/items.js gearKey). `slot`: only a base of that slot; `atLeast`:
@@ -125,11 +128,12 @@ export function rollGear(u32, tier, { slot = null, atLeast = 0 } = {}) {
   if (!bases.length) throw new RangeError(`no ${slot} gear in the ${tier} tier`);
   const base = weighted(bases, next());
   const kind = ITEMS[base].kind;
+  const skip = SKIP_AFFIXES[base] ?? [];
   const rolled = weighted(g.affixes, next());
   const count = Math.min(MAX_AFFIXES, Math.max(atLeast, Math.min(rolled, 1), rolled - (SLOT_AFFIXES_LESS[kind] ?? 0)));
   const chosen = [];
   while (chosen.length < count) {
-    const open = GEAR_AFFIX_IDS.filter((id) => GEAR_AFFIXES[id].slots.includes(kind) && fits(id, chosen));
+    const open = GEAR_AFFIX_IDS.filter((id) => GEAR_AFFIXES[id].slots.includes(kind) && !skip.includes(id) && fits(id, chosen));
     if (!open.length) break;
     const id = weighted(open.map((a) => [GEAR_AFFIXES[a].weight ?? 1, a]), next());
     const top = Math.min(g.levels.length, GEAR_AFFIXES[id].levels.length);

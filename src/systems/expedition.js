@@ -376,7 +376,8 @@ export function beginExpedition(game, { from = null } = {}) {
   const last = lastReport(game);
   const number = (game.expedition?.number ?? 0) + 1;
   const kept = last?.outcome === 'returned';
-  const inventory = kept ? resupply(game.player.inventory) : createInventory(STARTING_KIT);
+  // On defeat, finishExpedition emptied the pack; resupply tops up STARTING_KIT while preserving any Sanctuary requisitions.
+  const inventory = resupply(kept ? game.player.inventory : game.player.inventory ?? createInventory());
   // The Company's Ledger's stores (systems/ledger.js), on top of the kit, as far as the pack holds them.
   for (const [id, n] of Object.entries(ledgerStores(game))) {
     const fits = Math.min(n, roomFor(inventory, id));

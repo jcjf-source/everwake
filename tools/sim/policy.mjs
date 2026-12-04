@@ -449,9 +449,9 @@ export function sceneChoice(game, { mastery = true, strategy = null } = {}) {
 // ---------------------------------------------------------------- battles
 
 const living = (b) => b.enemies().filter((e) => e.health > 0);
-const isCharged = (b, a) => a.type === 'card' && isChargedCard(b.hand()[a.index]);
-const cardOf = (b, a) => (a.type === 'card' ? b.cardAt(a.index) : null);
-const costOf = (b, a) => (a.type === 'card' ? cardOf(b, a).cost : a.type === 'strike' ? BASIC_STRIKE.cost : 1);
+const isCharged = (b, a) => a.type === 'pouch' || (a.type === 'card' && isChargedCard(b.hand()[a.index]));
+const cardOf = (b, a) => (a.type === 'card' ? b.cardAt(a.index) : a.type === 'pouch' ? b.pouchCardAt?.(a.index) : null);
+const costOf = (b, a) => (a.type === 'card' || a.type === 'pouch' ? cardOf(b, a).cost : a.type === 'strike' ? BASIC_STRIKE.cost : 1);
 
 /** The damage option `a` would deal in all, and how many enemies it would fell (0 for a non-attack). */
 function blowOf(b, a) {
@@ -513,7 +513,7 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
   const foes = living(b);
   const pick = (a) => fromBattleAction(a);
   const find = (f) => opts.find(f);
-  const cards = opts.filter((a) => a.type === 'card');
+  const cards = opts.filter((a) => a.type === 'card' || a.type === 'pouch');
   // Charged cards play as any other in a hard fight (or with spend: 'free').
   const useCharged = spend === 'free' || hardFight(game);
   const allowed = (a) => useCharged || !isCharged(b, a);
@@ -548,7 +548,7 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
   const free = cards.filter((a) => cardOf(b, a).cost === 0 && !cardOf(b, a).fleeAnywhere && allowed(a)).sort((x, y) => aim(x) - aim(y))[0];
   if (free) return pick(free);
 
-  const strikes = opts.filter((a) => a.type === 'strike' || (a.type === 'card' && cardOf(b, a).attack))
+  const strikes = opts.filter((a) => a.type === 'strike' || ((a.type === 'card' || a.type === 'pouch') && cardOf(b, a).attack))
     .map((a) => ({ a, ...blowOf(b, a), cost: Math.max(1, costOf(b, a)), charged: isCharged(b, a) }))
     // A blow that a counter would answer for more than the block held is not worth it unless it kills.
     .map((x) => ({ ...x, costly: (b.player().dodge > 0 ? 0 : Math.max(0, x.back - p.block)) >= 2 }));

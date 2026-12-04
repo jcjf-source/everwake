@@ -1,0 +1,258 @@
+/**
+ * Sanctuary Armory, Forge & repeatable Insight Requisitions (Pass 3).
+ *
+ * All actions here run between expeditions (`expedition.status !== 'active'`),
+ * cost no turn, mutate existing saveable state (`inventory`, `pouch`,
+ * `relics`, `progress.insight`, `progress.honedMastery`), and require zero
+ * save-format version changes.
+ *
+ * Simulation only (no DOM).
+ */
+import { ITEMS, SLOTS, itemDef, slotOf, gearKey, sortItems } from '../data/items.js';
+import { GEAR_AFFIXES, GEAR_AFFIX_IDS, MAX_AFFIXES, MAX_PREFIXES, MAX_SUFFIXES } from '../data/gearAffixes.js';
+import { battleCardDef, canHone } from '../data/battleCards.js';
+import { hashInts } from '../core/rng.js';
+import { addItem, countOf, equip, equippedIn, removeItem, unequip } from './inventory.js';
+import { checkEquip, checkUnequip, equipItem, unequipSlot } from './items.js';
+import { addCard, checkAddCard, maxChargesOf } from './pouch.js';
+import { checkSlotRelic, isRelicKnown, relicList, relicSlotsOf, slotRelic } from './relics.js';
+import { masteredTechniques, isHonedForGood } from './deck.js';
+
+const onExpedition = (game) => game.expedition?.status === 'active';
+
+/** Affixes skipped when tempering a spell staff so it never gains dead blade affixes. */
+const SKIP_TEMPER = Object.freeze({ ashStaff: Object.freeze(['keen', 'serrated']) });
+
+export const TEMPER_COST = Object.freeze({ insight: 20, stone: 2, wood: 1 });
+
+/**
+ * Repeatable Sanctuary Insight Requisitions: perpetual Insight sinks that work
+ * after both a return and a defeat.
+ */
+export const REQUISITIONS = Object.freeze([
+  Object.freeze({
+    id: 'materials',
+    name: 'Requisition supplies',
+    about: 'Take 3 wood, 3 stone and 2 herbs from the sanctuary stores.',
+    cost: 15,
+  }),
+  Object.freeze({
+    id: 'smokeBomb',
+    name: 'Pack a Smoke Bomb',
+    about: 'Put a fresh Smoke Bomb (1 use) onto your combat belt.',
+    cost: 15,
+    card: 'smokeBomb',
+  }),
+  Object.freeze({
+    id: 'herbalSurge',
+    name: 'Pack a Herbal Surge',
+    about: 'Put a fresh Herbal Surge (2 uses) onto your combat belt.',
+    cost: 15,
+    card: 'herbalSurge',
+  }),
+  Object.freeze({
+    id: 'honeMastery',
+    name: 'Sharpen a mastered technique',
+    about: 'Permanently hone your next un-honed mastered technique to rank II.',
+    cost: 35,
+  }),
+]);
+
+// ---------------------------------------------------------------- armory (equip / unequip / relics)
+
+/** Equip carried gear `item` at the sanctuary (between expeditions). */
+export function equipAtSanctuary(game, item) {
+  if (onExpedition(game)) return { ok: false, reason: 'onExpedition' };
+  const v = checkEquip(game, item);
+  if (!v.ok) return v;
+  const [event] = equipItem(game, item);
+  return { ok: true, event };
+}
+
+/** Unequip worn `slot` at the sanctuary (between expeditions). */
+export function unequipAtSanctuary(game, slot) {
+  if (onExpedition(game)) return { ok: false, reason: 'onExpedition' };
+  const v = checkUnequip(game, slot);
+  if (!v.ok) return v;
+  const [event] = unequipSlot(game, slot);
+  return { ok: true, event };
+}
+
+/** Slot or unslot carried relic `index` (`id`) at the sanctuary (between expeditions). */
+export function slotRelicAtSanctuary(game, index, id, slotted) {
+  if (onExpedition(game)) return { ok: false, reason: 'onExpedition' };
+  const v = checkSlotRelic(game, index, id, slotted);
+  if (!v.ok) return v;
+  const [event] = slotRelic(game, index, slotted);
+  return { ok: true, event };
+}
+
+// ---------------------------------------------------------------- forge (salvage & temper)
+
+/** What salvaging carried gear `id` yields: `{ wood, stone, insight }`, or null if not gear. */
+export function salvageYieldOf(id) {
+  const def = itemDef(id);
+  if (!def || !SLOTS.includes(def.kind)) return null;
+  const levels = (def.affixes ?? []).reduce((n, a) => n + a.level, 0);
+  return { wood: 1, stone: 1 + Math.min(2, levels), insight: 3 + levels * 3 };
+}
+
+/** Can carried gear `id` be salvaged now? */
+export function checkSalvage(game, id) {
+  if (onExpedition(game)) return { ok: false, reason: 'onExpedition' };
+  const yieldOf = salvageYieldOf(id);
+  if (!yieldOf) return { ok: false, reason: 'notEquipment' };
+  if (countOf(game.player.inventory, id) < 1) return { ok: false, reason: 'noItem' };
+  return { ok: true, yield: yieldOf };
+}
+
+/** Break down one carried spare gear piece into materials and Insight. */
+export function salvageAtSanctuary(game, id) {
+  const v = checkSalvage(game, id);
+  if (!v.ok) return v;
+  removeItem(game.player.inventory, id, 1);
+  addItem(game.player.inventory, 'wood', v.yield.wood);
+  addItem(game.player.inventory, 'stone', v.yield.stone);
+  game.progress.insight += v.yield.insight;
+  return { ok: true, event: { type: 'salvaged', item: id, ...v.yield, insightTotal: game.progress.insight } };
+}
+
+/** Compute the tempered next item id for worn piece `id`, or null if already maxed. */
+export function nextTemperedId(id, seed = 1) {
+  const def = itemDef(id);
+  if (!def || !SLOTS.includes(def.kind)) return null;
+  const base = def.base ?? def.id;
+  const kind = ITEMS[base].kind;
+  const affixes = (def.affixes ?? []).map((a) => ({ id: a.id, level: a.level }));
+
+  // First, try upgrading the lowest-level existing affix that isn't maxed.
+  const upgradable = affixes
+    .filter((a) => a.level < GEAR_AFFIXES[a.id].levels.length)
+    .sort((a, b) => a.level - b.level || GEAR_AFFIX_IDS.indexOf(a.id) - GEAR_AFFIX_IDS.indexOf(b.id));
+  if (upgradable.length > 0) {
+    upgradable[0].level += 1;
+    return gearKey(base, affixes);
+  }
+
+  // Otherwise, try adding a new fitting affix if the piece has room.
+  if (affixes.length >= MAX_AFFIXES) return null;
+  const skip = SKIP_TEMPER[base] ?? [];
+  const prefixCount = affixes.filter((a) => GEAR_AFFIXES[a.id].place === 'prefix').length;
+  const suffixCount = affixes.filter((a) => GEAR_AFFIXES[a.id].place === 'suffix').length;
+  const open = GEAR_AFFIX_IDS.filter((aid) => {
+    const a = GEAR_AFFIXES[aid];
+    if (!a.slots.includes(kind) || skip.includes(aid)) return false;
+    if (affixes.some((x) => x.id === aid)) return false;
+    return a.place === 'prefix' ? prefixCount < MAX_PREFIXES : suffixCount < MAX_SUFFIXES;
+  });
+  if (!open.length) return null;
+  const pick = open[hashInts(seed >>> 0, affixes.length + 1, base.length) % open.length];
+  affixes.push({ id: pick, level: 1 });
+  return gearKey(base, affixes);
+}
+
+/** Can worn gear in `slot` be tempered right now? */
+export function checkTemper(game, slot) {
+  if (onExpedition(game)) return { ok: false, reason: 'onExpedition' };
+  if (!SLOTS.includes(slot)) return { ok: false, reason: 'badSlot' };
+  const current = equippedIn(game.player.inventory, slot);
+  if (!current) return { ok: false, reason: 'emptySlot' };
+  const next = nextTemperedId(current, (game.world?.seedNumber ?? 1) ^ ((game.expedition?.number ?? 1) * 31));
+  if (!next) return { ok: false, reason: 'maxed' };
+  if ((game.progress?.insight ?? 0) < TEMPER_COST.insight) return { ok: false, reason: 'tooCostly', need: TEMPER_COST.insight };
+  if (countOf(game.player.inventory, 'stone') < TEMPER_COST.stone || countOf(game.player.inventory, 'wood') < TEMPER_COST.wood) {
+    return { ok: false, reason: 'noMaterials' };
+  }
+  return { ok: true, current, next, cost: TEMPER_COST };
+}
+
+/** Temper the worn piece in `slot` into its upgraded `gearKey`. */
+export function temperAtSanctuary(game, slot) {
+  const v = checkTemper(game, slot);
+  if (!v.ok) return v;
+  game.progress.insight -= v.cost.insight;
+  removeItem(game.player.inventory, 'stone', v.cost.stone);
+  removeItem(game.player.inventory, 'wood', v.cost.wood);
+  game.player.inventory.equipped[slot] = v.next;
+  return { ok: true, event: { type: 'tempered', slot, from: v.current, to: v.next, cost: v.cost } };
+}
+
+// ---------------------------------------------------------------- repeatable Insight requisitions
+
+/** The next mastered technique eligible to be honed for good, or null. */
+export function nextHonableMastery(game) {
+  return masteredTechniques(game).find((id) => canHone(id) && !isHonedForGood(game, id)) ?? null;
+}
+
+/** Can Insight requisition `id` be taken now? */
+export function checkRequisition(game, id) {
+  if (onExpedition(game)) return { ok: false, reason: 'onExpedition' };
+  const def = REQUISITIONS.find((r) => r.id === id);
+  if (!def) return { ok: false, reason: 'unknown' };
+  if ((game.progress?.insight ?? 0) < def.cost) return { ok: false, reason: 'tooCostly', cost: def.cost };
+  if (def.card && !checkAddCard(game, def.card).ok) return { ok: false, reason: 'pouchFull' };
+  if (def.id === 'honeMastery' && !nextHonableMastery(game)) return { ok: false, reason: 'noneToHone' };
+  return { ok: true, def };
+}
+
+/** Spend Insight on repeatable requisition `id`. */
+export function buyRequisition(game, id) {
+  const v = checkRequisition(game, id);
+  if (!v.ok) return v;
+  const { def } = v;
+  game.progress.insight -= def.cost;
+  if (def.id === 'materials') {
+    addItem(game.player.inventory, 'wood', 3);
+    addItem(game.player.inventory, 'stone', 3);
+    addItem(game.player.inventory, 'herbs', 2);
+    return { ok: true, event: { type: 'requisitioned', id, cost: def.cost, items: { wood: 3, stone: 3, herbs: 2 } } };
+  }
+  if (def.card) {
+    addCard(game, def.card);
+    game.progress.prepared = { ...(game.progress.prepared ?? {}), [def.card]: (game.progress.prepared?.[def.card] ?? 0) + 1 };
+    return { ok: true, event: { type: 'requisitioned', id, cost: def.cost, card: def.card, charges: maxChargesOf(def.card) } };
+  }
+  if (def.id === 'honeMastery') {
+    const technique = nextHonableMastery(game);
+    game.progress.honedMastery = [...(game.progress.honedMastery ?? []), technique];
+    return { ok: true, event: { type: 'requisitioned', id, cost: def.cost, technique } };
+  }
+  return { ok: false, reason: 'unknown' };
+}
+
+// ---------------------------------------------------------------- views
+
+/** View of repeatable Insight requisitions for the Sanctuary Insight tab. */
+export function requisitionView(game) {
+  return REQUISITIONS.map((def) => {
+    const check = checkRequisition(game, def.id);
+    const target = def.id === 'honeMastery' ? nextHonableMastery(game) : null;
+    const detail = def.id === 'honeMastery' && target
+      ? `Hone ${battleCardDef(target)?.name ?? target} for good · ${def.cost} insight`
+      : `${def.about} · ${def.cost} insight`;
+    return { id: def.id, name: def.name, detail, cost: def.cost, target, check };
+  });
+}
+
+/** View of Armory & Forge (worn slots, spare gear, carried relics) for the Sanctuary Prepare tab. */
+export function armoryView(game) {
+  const inv = game.player.inventory;
+  const worn = SLOTS.map((slot) => {
+    const item = equippedIn(inv, slot);
+    return {
+      slot, item, def: item ? itemDef(item) : null,
+      temper: checkTemper(game, slot),
+      unequip: onExpedition(game) ? { ok: false, reason: 'onExpedition' } : checkUnequip(game, slot),
+    };
+  });
+  const carried = sortItems(Object.keys(inv.items).filter((id) => countOf(inv, id) > 0 && !!slotOf(id))).map((id) => ({
+    item: id, def: itemDef(id), count: countOf(inv, id),
+    equip: onExpedition(game) ? { ok: false, reason: 'onExpedition' } : checkEquip(game, id),
+    salvage: checkSalvage(game, id),
+  }));
+  const relics = relicList(game).map((r, index) => ({
+    index, id: r.id, slotted: r.slotted, known: isRelicKnown(game, r.id),
+    check: onExpedition(game) ? { ok: false, reason: 'onExpedition' } : checkSlotRelic(game, index, r.id, !r.slotted),
+  }));
+  return { worn, carried, relics, relicSlots: relicSlotsOf(game) };
+}

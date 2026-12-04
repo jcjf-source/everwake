@@ -138,7 +138,7 @@ test('a ward only chipped still stands, and a piercing blow goes past it without
   end(b);
   // The thrust goes past the ward and leaves all of it standing.
   const health = foe(b).health;
-  const thrust = b.options().find((a) => a.type === 'card');
+  const thrust = b.options().find((a) => a.type === 'pouch');
   assert.ok(b.act(thrust).ok);
   assert.ok(foe(b).health < health);
   assert.equal(foe(b).block, WARD, 'untouched');

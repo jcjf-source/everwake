@@ -48,6 +48,9 @@ import { craftRow } from './craftText.js';
 import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, describeDisciplines, NO_MASTERY } from './pouchText.js';
 import { projectRow, studyRow, describeTools } from './researchText.js';
 import { createWandererPicker } from './wandererPicker.js';
+import { SLOT_NAMES, bonusText } from './itemText.js';
+import { relicDef } from '../data/relics.js';
+import { catchText } from './relicText.js';
 
 /** The tiles' icons: line drawings on a 24-unit square, by the name `reportTiles` gives. */
 const ICONS = Object.freeze({
@@ -322,6 +325,35 @@ export function createSanctuaryPanel(el, handlers) {
     (same && !same.disabled ? same : el.setOut).focus();
   });
 
+  if (el.requisitions) {
+    el.requisitions.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-key]');
+      if (!btn || btn.disabled) return;
+      const key = btn.dataset.key;
+      const id = key.slice('req:'.length);
+      el.message.textContent = handlers.onRequisition?.(id) ?? '';
+      render();
+      flashRow(el.requisitions, `button[data-key="${key}"]`);
+      const same = el.requisitions.querySelector(`button[data-key="${key}"]`);
+      (same && !same.disabled ? same : el.setOut).focus();
+    });
+  }
+
+  if (el.armory) {
+    el.armory.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-key]');
+      if (!btn || btn.disabled) return;
+      const key = btn.dataset.key;
+      const parts = key.split(':');
+      const kind = parts[0];
+      el.message.textContent = handlers.onArmory?.(kind, parts.slice(1)) ?? '';
+      render();
+      flashRow(el.armory, `button[data-key="${key}"]`);
+      const same = el.armory.querySelector(`button[data-key="${key}"]`);
+      (same && !same.disabled ? same : el.armory.querySelector('button:not(:disabled)') ?? el.setOut).focus();
+    });
+  }
+
   // Prepare (G13). Focus stays on the button pressed (for Drop: the one now at the same place),
   // else the first enabled one in the section, else Set out.
   const refocus = (same) => {
@@ -430,6 +462,96 @@ export function createSanctuaryPanel(el, handlers) {
     );
   }
 
+  function renderRequisitions(v) {
+    if (!el.requisitions || !v.requisitions) return;
+    el.requisitions.replaceChildren(...v.requisitions.map((r) => {
+      const why = r.check.ok ? '' : r.check.reason === 'tooCostly' ? `needs ${r.cost} insight`
+        : r.check.reason === 'pouchFull' ? 'belt full'
+        : r.check.reason === 'noneToHone' ? 'no rank I mastery' : r.check.reason;
+      return makeRow({
+        key: `req:${r.id}`,
+        name: r.name,
+        details: [r.detail],
+        note: why,
+        button: { text: `${r.cost} insight`, label: `${r.name} (${r.cost} insight)${why ? ` — ${why}` : ''}`, disabled: !r.check.ok },
+      });
+    }));
+  }
+
+  function renderArmory(v) {
+    if (!el.armory || !v.armory) return;
+    const rows = [];
+    for (const w of v.armory.worn) {
+      if (!w.item) continue;
+      const bonus = bonusText(w.item);
+      const tWhy = w.temper.ok ? '' : w.temper.reason === 'maxed' ? 'maxed'
+        : w.temper.reason === 'tooCostly' ? '20 insight'
+        : w.temper.reason === 'noMaterials' ? '2 stone, 1 wood' : '';
+      rows.push(makeRow({
+        key: `temper:${w.slot}`,
+        name: `${SLOT_NAMES[w.slot]}: ${w.def.name}`,
+        details: [bonus || 'Plain gear', w.temper.ok ? 'Temper: 20 insight, 2 stone, 1 wood' : `Temper: ${tWhy || 'unavailable'}`],
+        note: tWhy,
+        button: { text: 'Temper', label: `Temper ${w.def.name}${tWhy ? ` (${tWhy})` : ' (20 insight, 2 stone, 1 wood)'}`, disabled: !w.temper.ok },
+      }));
+    }
+    for (const c of v.armory.carried) {
+      const li = document.createElement('li');
+      li.className = 'pack-row upgrade-row';
+      const text = document.createElement('span');
+      text.className = 'pack-row__text';
+      const n = document.createElement('span');
+      n.className = 'pack-row__name';
+      n.textContent = `${c.def.name}${c.count > 1 ? ` ×${c.count}` : ''}`;
+      const d = document.createElement('span');
+      d.className = 'pack-row__detail';
+      const bonus = bonusText(c.item);
+      const y = c.salvage.ok ? `Salvage: +${c.salvage.yield.wood} wood, +${c.salvage.yield.stone} stone, +${c.salvage.yield.insight} insight` : '';
+      d.textContent = [bonus, y].filter(Boolean).join(' · ');
+      text.append(n, d);
+      li.append(text);
+      const eq = document.createElement('button');
+      eq.type = 'button';
+      eq.className = 'hud-button hud-button--small pack-button';
+      eq.dataset.key = `equip:${c.item}`;
+      eq.textContent = 'Equip';
+      eq.disabled = !c.equip.ok;
+      eq.title = `Equip ${c.def.name}`;
+      const sal = document.createElement('button');
+      sal.type = 'button';
+      sal.className = 'hud-button hud-button--small pack-button';
+      sal.dataset.key = `salvage:${c.item}`;
+      sal.textContent = 'Salvage';
+      sal.disabled = !c.salvage.ok;
+      sal.title = y || `Salvage ${c.def.name}`;
+      li.append(eq, sal);
+      rows.push(li);
+    }
+    for (const r of v.armory.relics) {
+      const def = relicDef(r.id);
+      if (!def) continue;
+      rows.push(makeRow({
+        key: `relic:${r.index}:${r.id}:${r.slotted ? '0' : '1'}`,
+        name: `Relic: ${def.name}`,
+        details: [`${def.upside} Catch: ${catchText(r.id, r.known)}`],
+        note: r.slotted ? 'slotted' : '',
+        button: {
+          text: r.slotted ? 'Unslot' : 'Slot',
+          label: `${r.slotted ? 'Unslot' : 'Slot'} ${def.name}`,
+          disabled: !r.check.ok,
+        },
+      }));
+    }
+    if (rows.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'pack-row pack-row--empty';
+      li.textContent = 'Nothing worn or carried yet. Setting out equips the starting kit.';
+      el.armory.replaceChildren(li);
+      return;
+    }
+    el.armory.replaceChildren(...rows);
+  }
+
   function renderPrepare(v) {
     el.crafts.replaceChildren(...v.crafts.map((c) => {
       const t = craftRow(c);
@@ -513,18 +635,24 @@ export function createSanctuaryPanel(el, handlers) {
       li.append(btn);
       return li;
     }));
+    renderRequisitions(v);
     renderResearch(v);
     renderPrepare(v);
+    renderArmory(v);
     renderMastery(v);
     renderStarts(v);
     renderLeads(v);
     picker?.render();
     // Mark tabs that have affordable upgrades, ready Workshop projects/studies, or craftable cards.
+    const upgradesLeft = (v.upgrades ?? []).some((u) => u.cost !== null);
+    const upgradeReady = (v.upgrades ?? []).filter((u) => u.check?.ok).length;
+    const reqReady = (v.requisitions ?? []).filter((r) => r.check?.ok).length;
+    const temperReady = (v.armory?.worn ?? []).filter((w) => w.temper?.ok).length;
     const counts = {
-      insight: (v.upgrades ?? []).filter((u) => u.check?.ok).length,
+      insight: upgradesLeft ? upgradeReady : reqReady,
       workshop: (v.research?.projects ?? []).filter((p) => p.check?.ok).length
         + (v.research?.studies ?? []).filter((s) => s.check?.ok).length,
-      prepare: (v.crafts ?? []).filter((c) => c.check?.ok).length,
+      prepare: (v.crafts ?? []).filter((c) => c.check?.ok).length + temperReady,
     };
     for (const t of tabs) {
       const n = counts[t.dataset.tab] ?? 0;

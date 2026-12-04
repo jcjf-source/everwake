@@ -34,6 +34,8 @@ const RULE_TEXT = Object.freeze({
   thorns: (n) => `an enemy that strikes you takes ${n}`,
   bleedPlus: (n) => `+${n} to Bleed you apply`,
   exposePlus: (n) => `+${n} damage to Exposed enemies`,
+  burnPlus: (n) => `+${n} to Burn you apply`,
+  spellHush: (n) => `spells wake the land ${n} less`,
 });
 
 /** Passive effects `{ rule: n }` as a list of phrases, in GEAR_RULES order. */

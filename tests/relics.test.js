@@ -57,7 +57,7 @@ function fight(game, turns) {
 test('the relic and reward data are valid, and every pool offers different kinds of thing', () => {
   assert.equal(RELIC_SLOTS, 2);
   assert.deepEqual([...RELIC_IDS], ['hollowCoin', 'weepingStone', 'thornknot', 'emberTooth', 'ironSeed', 'stillHourglass', 'glassMoth',
-    'twinFang', 'coalHeart', 'redThread', 'standingStone', 'crowFeather', 'whettedShard', 'wardensSeal']);
+    'twinFang', 'coalHeart', 'redThread', 'standingStone', 'crowFeather', 'whettedShard', 'cinderGlass', 'hushBell', 'windVane', 'wardensSeal']);
   for (const id of RELIC_IDS) assert.deepEqual(validateRelic(RELICS[id]), [], id);
   assert.deepEqual(validateRewardPools(REWARD_POOLS), []);
   assert.deepEqual([...REWARD_POOL_IDS], ['satchel', 'cache', 'reliquary', 'materials']);
@@ -171,13 +171,13 @@ test('Weeping Stone: no fleeing (by Flee or a card), and +2 health after a fight
   assert.deepEqual(game.battle.rules(), { ...NO_RULES, halfHeal: [], noFlee: true });
   assert.equal(battleAct(turns, game, { type: 'flee' }).reason, 'noFlee');
   assert.ok(!game.battle.options().some((a) => a.type === 'flee'));
-  // A Smoke Bomb can't be played either (the battle module checks the card).
+  // A Smoke Bomb can't be played either (the battle module checks the side-belt card).
   const b = createBattle({
     seedNumber: 1, origin: hex(6, 2),
     player: { health: 10, maxHealth: 10, attack: 3, defense: 0, cards: {}, pouch: [{ id: 'smokeBomb', charges: 1 }] },
     enemies: [{ id: 1, type: 'wolf', home: hex(7, 2) }], rules: { ...NO_RULES, halfHeal: [], noFlee: true },
   });
-  assert.equal(b.check({ type: 'card', index: 0 }).reason, 'noFlee');
+  assert.equal(b.check({ type: 'pouch', index: 0 }).reason, 'noFlee');
   const end = winBattle(turns, game, { sturdy: false });
   const health = end.events.find((e) => e.type === 'relicHealth');
   assert.equal(health?.rule, 'healAfterBattle');
