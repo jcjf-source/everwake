@@ -94,6 +94,11 @@ export const SHRINE_EVENTS = Object.freeze([
         label: 'Chip out the eye',
         outcomes: [{ weight: 1, text: 'It comes out in one piece, still humming in your hand. Everything around you goes very still, then very loud.', effects: [{ wake: 8 }, { reward: 'reliquary' }] }],
       },
+      {
+        label: 'Answer the hum with the wardens’ vow',
+        requires: { knowledge: 'orderVow' },
+        outcomes: [{ weight: 1, text: 'You speak the stitch-words low. The stone settles like a breath let out, and the hills beyond lie plain in your mind.', effects: [{ heal: 6 }, { wake: -6 }, { reveal: 8 }] }],
+      },
     ],
   },
   {
@@ -109,6 +114,11 @@ export const SHRINE_EVENTS = Object.freeze([
         outcomes: [{ weight: 1, text: 'Under the names, in smaller letters, the order wrote down how it worked. One of the methods you can follow.', effects: [{ reveal: 6 }, { blueprint: true }] }],
       },
       { label: 'Say a few of them aloud', outcomes: [{ weight: 1, text: 'It feels like the right thing to do. The land seems to settle, a little.', effects: [{ wake: -4 }] }] },
+      {
+        label: 'Hold the Weeping Stone against the wall',
+        requires: { relic: 'weepingStone' },
+        outcomes: [{ weight: 1, text: 'Water beads along the carved names. A loose stone shifts at the foot of the wall, giving up what was kept behind it.', effects: [{ wake: -6 }, { reward: 'reliquary' }] }],
+      },
       leave('You leave the names to the wind.'),
     ],
   },

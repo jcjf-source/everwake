@@ -177,16 +177,39 @@ export function revealNearLeads(game) {
 }
 
 /**
+ * Hot/cold wilderness tracking cues when stepping inside an unrevealed open
+ * lead's search circle (beyond LEAD.reveal): returns `leadTrail` events.
+ */
+export function trackNearLeads(game) {
+  const here = game.player.position;
+  const events = [];
+  for (const l of leadsOf(game)) {
+    if (l.revealed || l.done) continue;
+    if (hexDistance(here, l.centre) > l.radius) continue;
+    const distance = hexDistance(here, l.at);
+    if (distance <= LEAD.reveal) continue;
+    events.push({ type: 'leadTrail', lead: l.id, distance, from: copy(here), to: copy(l.at) });
+  }
+  return events;
+}
+
+/**
  * The lead reaction for the turn pipeline (systems/battleFlow.js
  * createCombatReactions): after any turn of an active expedition, lead
  * sites near the player are revealed, and a walk stops there so the
- * player sees it.
+ * player sees it. Stepping inside a search circle emits a non-interrupting
+ * hot/cold directional tracking cue (`leadTrail`).
  */
 export function createLeadReaction() {
-  return function leads(game) {
+  return function leads(game, { action } = {}) {
     if (game.expedition?.status !== 'active' || game.battle) return undefined;
-    const events = revealNearLeads(game);
-    return events.length ? { events, interrupt: { reason: 'lead' } } : undefined;
+    const revealed = revealNearLeads(game);
+    if (revealed.length) return { events: revealed, interrupt: { reason: 'lead' } };
+    if (action?.type === 'move') {
+      const trails = trackNearLeads(game);
+      if (trails.length) return { events: trails };
+    }
+    return undefined;
   };
 }
 

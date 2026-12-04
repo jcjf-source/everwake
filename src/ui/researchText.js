@@ -39,6 +39,7 @@ export function projectGives(def, level = 1) {
   if (def.tool) return `Tool: ${TOOLS[def.tool].name} · ${TOOLS[def.tool].about}`;
   if (def.effect === 'ward') return `Travel stirs the land ${RESEARCH.wardPerLevel * level}% less`;
   if (def.effect === 'relicSlots') return `${RELIC_SLOTS + level} relic slots`;
+  if (def.effect === 'stillSite') return `Opening a site stirs the land ${level} less`;
   return '';
 }
 

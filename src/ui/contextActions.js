@@ -25,7 +25,8 @@ import { probeButton } from './anomalyText.js';
 import { hexDistance } from '../world/hex.js';
 import { searchOptions, recoverOptions } from '../systems/leads.js';
 import { searchButton, recoverButton } from './leadText.js';
-import { checkCamp } from '../systems/camp.js';
+import { checkCamp, campWakeOf } from '../systems/camp.js';
+import { CAMP } from '../data/expeditionTuning.js';
 import { campButton } from './scriptText.js';
 
 /**
@@ -46,7 +47,7 @@ export function contextOptions(game, { travelling = false, selected = null } = {
     ...gatherOptions(game).map((o) => ({ kind: 'gather', o })),
     ...probe,
     // The one camp of the expedition (systems/camp.js).
-    ...(!game.scene && checkCamp(game).ok ? [{ kind: 'camp', o: {} }] : []),
+    ...(!game.scene && checkCamp(game).ok ? [{ kind: 'camp', o: { quiet: campWakeOf(game) < CAMP.wake } }] : []),
     ...(checkReturn(game).ok ? [{ kind: 'return', o: {} }] : []),
   ];
 }
@@ -60,7 +61,7 @@ export function buttonFor({ kind, o }) {
     case 'interact': return { key: `p${o.at.q},${o.at.r}`, kind, poi: o.poi.type, ...interactButton(o), card: placeCard(o) };
     case 'use': return { key: `u${o.item}`, kind, resource: o.item, icon: o.item, ...combatButton(kind, o) };
     case 'return': return { key: kind, kind, ...returnButton() };
-    case 'camp': return { key: kind, kind, ...campButton() };
+    case 'camp': return { key: kind, kind, ...campButton(o) };
     case 'probe': return { key: `t${o.at.q},${o.at.r}`, kind, resource: 'stone', ...probeButton(o.distance) };
     case 'searchLead': return { key: `l${o.at.q},${o.at.r}`, kind, poi: 'lead', ...searchButton(o) };
     case 'recoverRemains': return { key: `x${o.at.q},${o.at.r}`, kind, poi: 'remains', ...recoverButton() };

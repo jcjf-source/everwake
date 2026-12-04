@@ -22,6 +22,14 @@ import { SHIFT } from '../data/expeditionTuning.js';
 import { shutDoors } from './script.js';
 
 const SALT = 0x7e11a0f3;
+/** Per game: sites that turned over on the latest set-out (transient UI hint; not saved). */
+const stirredByGame = new WeakMap();
+
+/** Sites that turned over when this expedition set out: `[{ q, r, type, name }]`. */
+export const stirredOf = (game) => stirredByGame.get(game) ?? [];
+
+/** Did the site at `h` turn over when this expedition set out? */
+export const isStirred = (game, h) => !!h && stirredOf(game).some((x) => x.q === h.q && x.r === h.r);
 
 /** Will the spent site at `h`, holding event `id`, have changed when expedition `number` sets out? */
 export function turnsOver(game, h, id, number) {
@@ -38,14 +46,16 @@ export function turnsOver(game, h, id, number) {
 export function turnLand(game, number) {
   for (const h of shutDoors(game)) if (game.world.poiAt?.(h)) game.changes.reopenPoi(h);
   if (game.progress) game.progress.shut = [];
+  stirredByGame.set(game, []);
   if (number < 2 || !game.world.poiAt) return [];
-  let count = 0;
+  const turned = [];
   for (const e of game.changes.siteEvents()) {
     const poi = game.world.poiAt(e);
     if (!poi || game.changes.poiUsesTaken(e) < poi.uses) continue; // gone, or not spent
     if (!turnsOver(game, e, e.id, number)) continue;
     game.changes.resetPoi(e);
-    count++;
+    turned.push({ q: e.q, r: e.r, type: poi.type, name: poi.name });
   }
-  return count ? [{ type: 'landTurned', count }] : [];
+  stirredByGame.set(game, turned);
+  return turned.length ? [{ type: 'landTurned', count: turned.length }] : [];
 }

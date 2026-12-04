@@ -16,15 +16,35 @@
  * Simulation only (no DOM).
  */
 import { hashInts } from '../core/rng.js';
-import { CAMP } from '../data/expeditionTuning.js';
+import { CAMP, WAKESTORM } from '../data/expeditionTuning.js';
 import { inSanctuaryWard } from './enemies.js';
 import { openTravelScene } from './sites.js';
 import { raiseWake } from './wake.js';
+import { weatherOf } from './weather.js';
 
 /** The event the camp's scene shows. */
 export const CAMP_EVENT = 'campfire';
 
 const SALT = 0x0ca3bf1e;
+
+/** Is the player standing inside a shelter site (ruins, cave, waystone), matching Wakestorm shelter? */
+export function isShelteredForCamp(game) {
+  const pos = game.player?.position;
+  const p = pos && game.world?.poiAt ? game.world.poiAt(pos) : null;
+  return !!p && WAKESTORM.shelters.includes(p.type);
+}
+
+/**
+ * The Wake cost of lighting a camp fire here: CAMP.wake (5) in the open,
+ * reduced to 2 in shelter or in rain, and 1 when both sheltered and raining.
+ */
+export function campWakeOf(game) {
+  const sheltered = isShelteredForCamp(game);
+  const rain = weatherOf(game).kind === 'rain';
+  if (sheltered && rain) return 1;
+  if (sheltered || rain) return 2;
+  return CAMP.wake;
+}
 
 /**
  * May the player make camp now? Changes nothing. Refusals: `noExpedition`,
@@ -41,14 +61,16 @@ export function checkCamp(game) {
 }
 
 /**
- * Make camp (checked): the Wake rises, and the campfire's scene opens.
- * Returns `campMade { at }`, then the Wake's events.
+ * Make camp (checked): the Wake rises (less in shelter or rain), and the campfire's scene opens.
+ * Returns `campMade { at, sheltered }`, then the Wake's events.
  */
 export function makeCamp(game) {
   const x = game.expedition;
   const at = { q: game.player.position.q, r: game.player.position.r };
+  const sheltered = isShelteredForCamp(game);
+  const wake = campWakeOf(game);
   x.camped = true;
-  const events = [{ type: 'campMade', at }, ...raiseWake(game, CAMP.wake, 'camp')];
+  const events = [{ type: 'campMade', at, ...(sheltered ? { sheltered: true } : {}) }, ...raiseWake(game, wake, 'camp')];
   openTravelScene(game, CAMP_EVENT, hashInts(((game.world.seedNumber ?? 0) ^ SALT) >>> 0, x.number, at.q, at.r));
   return events;
 }

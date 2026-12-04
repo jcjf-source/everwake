@@ -225,7 +225,7 @@ test('the camp: once an expedition, for Wake; one thing to do with the evening',
   assert.deepEqual([game.expedition.wake, game.expedition.camped, game.clock.turn], [CAMP.wake, true, turn], 'not a turn: the Wake is its price');
   assert.equal(describeEvent(r.events[0]), 'You make camp');
   assert.equal(describeEvent(r.events[1]), 'The land wakes a little (your fire)');
-  assert.deepEqual(sceneEvent(game).options.map((o) => o.label), ['Rest', 'Go over how you fight', 'Sit with the marks you have copied']);
+  assert.deepEqual(sceneEvent(game).options.map((o) => o.label), ['Rest', 'Cook a warm meal', 'Go over how you fight', 'Sit with the marks you have copied']);
   assert.equal(sceneProblem(game.scene, game), null);
   assert.ok(choose(turns, game, 0).ok);
   assert.deepEqual([game.player.health, game.scene], [10 + CAMP.heal, null]);

@@ -3,6 +3,7 @@
  * rules, studying and probing, the probe button, and the journal entry.
  */
 import { ANOMALIES, ANOMALY } from '../data/anomalies.js';
+import { ENEMY_TYPES } from '../data/enemies.js';
 
 const nameOf = (kind) => ANOMALIES[kind]?.name ?? 'anomaly';
 
@@ -18,6 +19,12 @@ export function describeAnomalyEvent(e) {
       if (!e.field) return 'The stone lands with a thud. Nothing strange there';
       return e.kind ? `The stone hangs in the air a moment: ${nameOf(e.kind)} ground` : 'The stone hangs in the air a moment, then falls wrong: anomaly ground';
     }
+    case 'enemyLured': {
+      const name = ENEMY_TYPES[e.enemy]?.name?.toLowerCase() ?? e.enemy;
+      return `The clatter draws the ${name} towards the sound`;
+    }
+    case 'leadPinged':
+      return e.distance === 0 ? 'The stone strikes something buried right there' : 'The stone rings hollow — something lies very close';
     default: return null;
   }
 }
@@ -27,7 +34,7 @@ export const anomalyJournalText = (e) => `Studied the ${nameOf(e.kind)}: ${ANOMA
 
 /** The context button for throwing a stone at `at` (a hex `distance` away). */
 export function probeButton(distance) {
-  return { text: 'Throw a stone', where: `${distance} ${distance === 1 ? 'hex' : 'hexes'}`, label: `Throw a stone at the selected hex, ${distance} away, to test the ground (uses 1 stone)` };
+  return { text: 'Throw a stone', where: `${distance} ${distance === 1 ? 'hex' : 'hexes'}`, label: `Throw a stone at the selected hex, ${distance} away, to test ground or distract foes (uses 1 stone)` };
 }
 
 /** Why a probe was refused. */

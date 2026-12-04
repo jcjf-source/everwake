@@ -245,6 +245,21 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
       ctx.strokeStyle = 'rgb(244,218,146)';
       ctx.stroke();
     }
+    // Stirred sites (refreshed by landShift on set-out) wear a faint teal halo around the glint.
+    let anyStirred = false;
+    ctx.beginPath();
+    for (const p of pois) {
+      if (!(p.left > 0) || !p.stirred) continue;
+      anyStirred = true;
+      const c = top(p.at);
+      ctx.moveTo(c.x + r * 1.9, c.y);
+      ctx.arc(c.x, c.y, r * 1.9, 0, Math.PI * 2);
+    }
+    if (anyStirred) {
+      ctx.lineWidth = Math.max(1.2, r * 0.32);
+      ctx.strokeStyle = 'rgba(154,224,208,0.85)';
+      ctx.stroke();
+    }
     return;
   }
 
@@ -295,6 +310,13 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
     }
     ctx.globalAlpha = base;
     if (live && withGlint && p.poi.type !== 'waystone' && p.poi.type !== 'pass') {
+      if (p.stirred) {
+        ctx.beginPath();
+        ctx.arc(c.x + u * 1.0, c.y - u * 0.95, u * 0.72, 0, Math.PI * 2);
+        ctx.lineWidth = Math.max(1, u * 0.14);
+        ctx.strokeStyle = 'rgba(154,224,208,0.85)';
+        ctx.stroke();
+      }
       ctx.beginPath();
       if (p.guard) {
         const gx = c.x + u * 1.0;

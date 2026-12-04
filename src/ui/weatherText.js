@@ -8,16 +8,28 @@ import { WEATHER } from '../data/weather.js';
 const EFFECT = Object.freeze({
   clear: '',
   drizzle: '',
-  rain: 'shorter sight; your steps are harder to hear',
-  fog: 'much shorter sight; far sites are hidden',
-  storm: 'shorter sight; the wind covers your steps',
+  rain: 'shorter sight; quieter steps and campfires',
+  fog: 'much shorter sight; far sites hidden; Hound slowed',
+  storm: 'shorter sight; quiet steps; anomalies charged',
 });
 
-/** The weather line: `{ kind, name, effect, text }`, `text` "Rain · shorter sight; …" (just the name if it changes nothing). */
-export function weatherLine(kind) {
+/** Format an upcoming weather shift: "rain in ~5 turns". */
+export function forecastText(forecast) {
+  if (!forecast) return '';
+  const name = (WEATHER[forecast.kind]?.name ?? forecast.kind).toLowerCase();
+  const n = forecast.inTurns;
+  return `${name} in ~${n} ${n === 1 ? 'turn' : 'turns'}`;
+}
+
+/** The weather line: `{ kind, name, effect, text }`, optionally appending an incoming forecast. */
+export function weatherLine(kind, forecast = null) {
   const def = WEATHER[kind] ?? WEATHER.clear;
   const effect = EFFECT[kind] ?? '';
-  return { kind, name: def.name, effect, text: effect ? `${def.name} · ${effect}` : def.name };
+  const next = forecast ? forecastText(forecast) : '';
+  const parts = [def.name];
+  if (effect) parts.push(effect);
+  if (next) parts.push(next);
+  return { kind, name: def.name, effect, text: parts.join(' · ') };
 }
 
 /** How a change from one kind to another is told. */

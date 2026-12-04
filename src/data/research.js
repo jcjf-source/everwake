@@ -116,6 +116,11 @@ const defs = [
     about: 'A case lined to keep relics from each other: one more relic slot.',
     levels: [level({ knownRelics: 2 }), level({ knownRelics: 4 })],
   },
+  {
+    id: 'stillFlask', name: 'Still flask', effect: 'stillSite',
+    about: 'A sealed flask of water that never ripples: searching a site stirs the land less.',
+    levels: [level({ items: { stone: 4, stillwaterSample: 1 } })],
+  },
 ];
 for (const d of defs) {
   Object.freeze(d.levels);

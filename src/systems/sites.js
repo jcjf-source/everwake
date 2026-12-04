@@ -132,6 +132,7 @@ import { pickBlueprint, learnBlueprint } from './blueprints.js';
 import { discoverIn } from './pois.js';
 import { freeNeighbour, addTransient } from './spawns.js';
 import { bandItems, bandRewardBonus } from './bands.js';
+import { weatherOf } from './weather.js';
 import { raiseWake, settleWake } from './wake.js';
 import { startBattle } from './battleFlow.js';
 import { defeat } from './combat.js';
@@ -569,10 +570,13 @@ function roomBeside(game, h, salt) {
  */
 export function rewardTierOf(game, s) {
   const tier = tierOf(game.world, s.at);
-  // A gated site, a deeper room, or a site searched while the Wake is Surging+ is a tier richer.
-  const richer = (!s.travel && !s.lead && !s.spoils && isGated(game.world, s.at) ? 1 : 0)
+  // A gated site, a deeper room, a site searched at Surging+, or an anomaly heart in a storm is a tier richer.
+  const poi = !s.travel && !s.lead && !s.spoils ? game.world.poiAt?.(s.at) : null;
+  const stormAnomaly = poi?.type === 'anomaly' && weatherOf(game).kind === 'storm' ? 1 : 0;
+  const richer = (poi && isGated(game.world, s.at) ? 1 : 0)
     + (s.delve && s.delve.depth >= DELVE.richFrom ? 1 : 0)
-    + (!s.travel && !s.spoils ? bandRewardBonus(game) : 0);
+    + (!s.travel && !s.spoils ? bandRewardBonus(game) : 0)
+    + stormAnomaly;
   return TIER_IDS[Math.min(TIER_IDS.indexOf(tier) + richer, TIER_IDS.length - 1)];
 }
 

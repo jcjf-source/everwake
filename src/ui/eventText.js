@@ -19,6 +19,7 @@ import { itemNoun, describeBundle, effectText } from './itemText.js';
 import { battleCardDef, cardAs, canHone } from '../data/battleCards.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { relicDef } from '../data/relics.js';
+import { loreDef } from '../data/lore.js';
 import { toolDef } from '../data/research.js';
 import { describeUses } from './pouchText.js';
 import { itemDef, rarityOf } from '../data/items.js';
@@ -43,6 +44,7 @@ export function describeNeed(m) {
     case 'minHealth': return `${m.need} health (you have ${m.have})`;
     case 'relic': return relicDef(m.id)?.name ?? idName(m.id);
     case 'tool': return toolDef(m.id)?.short ?? idName(m.id);
+    case 'knowledge': return loreDef(m.id)?.title ?? idName(m.id);
     default: return idName(m.id);
   }
 }

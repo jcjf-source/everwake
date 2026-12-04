@@ -69,13 +69,25 @@ import { leaveRemains } from './leads.js';
 import { turnLand } from './landShift.js';
 import { freshWake } from './wake.js';
 import { weatheredSight } from './weather.js';
+import { TERRAIN } from '../data/terrain.js';
+import { MIN_SIGHT } from '../data/weather.js';
 import { freshTravel } from './travelEvents.js';
 import { giftOf } from '../data/wanderer.js';
 import { wandererOf } from './wanderer.js';
 import { ledgerTotal, ledgerStores, passLedgerSteps } from './ledger.js';
 
-/** The player's sight radius: the base plus Cartographer and a Wayfinder's background (data/wanderer.js). */
-export const sightRadiusOf = (game) => weatheredSight(game, SIGHT_RADIUS + effectsOf(game).sight + (giftOf(game.player?.background).sight ?? 0)); // the weather (systems/weather.js) may take some
+/** Sight bonus or light penalty from the terrain the player stands on (hills +1, mountains +2, denseForest −1). */
+export function terrainSightOf(game) {
+  const t = game?.world?.tileAt && game?.player?.position ? game.world.tileAt(game.player.position)?.terrain : null;
+  const mod = (t && TERRAIN[t]?.sightModifier) || 0;
+  return mod < 0 ? (t === 'denseForest' ? -1 : 0) : mod;
+}
+
+/** The player's sight radius: base plus Cartographer, Wayfinder, and terrain vantage/cover, then weather. */
+export const sightRadiusOf = (game) => weatheredSight(
+  game,
+  Math.max(MIN_SIGHT, SIGHT_RADIUS + effectsOf(game).sight + (giftOf(game.player?.background).sight ?? 0) + terrainSightOf(game)),
+);
 
 /** The player's maximum health at the start of an expedition: the base plus Survivor and the background chosen (a Hardy one's). */
 export const maxHealthOf = (game) => PLAYER_BASE.maxHealth + effectsOf(game).maxHealth + (giftOf(wandererOf(game).background).maxHealth ?? 0);

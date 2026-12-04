@@ -86,7 +86,7 @@ import { chargeOf, enemyAttackOf } from './bands.js';
 import { raiseWake, settleWake } from './wake.js';
 import { GUARDIAN, WAKE } from '../data/expeditionTuning.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
-import { createConditionReaction, defeat, playerStats } from './combat.js';
+import { createConditionReaction, defeat, playerStats, coverAt } from './combat.js';
 import { takeItems, packFullEvent, removeItem, gearRule } from './inventory.js';
 import { applyBattleCharges, findCard } from './pouch.js';
 import { continueScene, offerSpoils } from './sites.js';
@@ -121,16 +121,31 @@ export function battleEnemiesFor(game, engaged) {
 }
 
 /**
+ * Terrain battle modifiers where the player fights: woods grant opening Ward
+ * (2 per point of cover: Forest +2, Dense Forest +4) and high ground (Hills,
+ * Mountains) grants +1 opening energy (`firstEnergy`).
+ */
+export function terrainBattleRules(world, at) {
+  if (!world?.tileAt || !at) return {};
+  const out = {};
+  const cover = coverAt(world, at);
+  if (cover > 0) out.startWard = cover * 2;
+  const terrain = world.tileAt(at)?.terrain;
+  if (terrain === 'hills' || terrain === 'mountains') out.firstEnergy = 1;
+  return out;
+}
+
+/**
  * The rules of a battle starting now: what the relics slotted say (W04;
  * systems/battle.js NO_RULES for their shape), and for a number rule, what
- * the gear worn and the disciplines held add (systems/inventory.js gearRule,
- * systems/deck.js disciplineRule), up to MAX_RULE.
+ * the gear worn, the disciplines held, and the terrain fought on add, up to MAX_RULE.
  */
 export function battleRulesOf(game) {
   const inv = game.player.inventory;
+  const terrain = terrainBattleRules(game.world, game.player?.position);
   return Object.fromEntries(Object.keys(BATTLE_RULE_DEFAULTS).map((k) => {
     const v = relicRule(game, k);
-    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + gearRule(inv, k) + disciplineRule(game, k)) : v];
+    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + gearRule(inv, k) + disciplineRule(game, k) + (terrain[k] ?? 0)) : v];
   }));
 }
 

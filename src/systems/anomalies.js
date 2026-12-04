@@ -36,6 +36,7 @@
  * Simulation only (no DOM).
  */
 import { ANOMALY, ANOMALIES, anomalyDef } from '../data/anomalies.js';
+import { ENEMY_TYPES } from '../data/enemies.js';
 import { hasTool } from './tools.js';
 import { hexDistance, hexEquals, hexNeighbors, hexNeighbor } from '../world/hex.js';
 import { hashInts } from '../core/rng.js';
@@ -179,13 +180,57 @@ export function checkProbe(game, at) {
 /**
  * Throw the stone (checked): 1 stone spent, and a `probed { at, field,
  * kind }` event (`kind` only once that kind is studied). Field ground is
- * remembered as probed.
+ * remembered as probed. Additionally:
+ *  - On non-occupied ground, the clatter lures the nearest roaming enemy
+ *    within 4 hexes one step toward the stone (letting players pull foes
+ *    off chokepoints or into anomalies).
+ *  - If an unrevealed lead site lies within 2 hexes, the stone pings it.
  */
 export function probe(game, at) {
   removeItem(game.player.inventory, 'stone', 1);
   const f = anomalyAt(game, at);
   if (f && !isProbed(game, at)) (game.progress.probed ??= []).push(copy(at));
-  return [{ type: 'probed', at: copy(at), field: !!f, kind: f && isStudied(game, f.kind) ? f.kind : null }];
+  const events = [{ type: 'probed', at: copy(at), field: !!f, kind: f && isStudied(game, f.kind) ? f.kind : null }];
+
+  // Lure the nearest roaming, non-guard, non-Hound enemy within 4 hexes 1 step toward the landing stone.
+  const list = game.enemies?.list ?? [];
+  let lure = null;
+  let bestD = Infinity;
+  for (const e of list) {
+    if (e.health <= 0 || e.site || ENEMY_TYPES[e.type]?.hunter) continue;
+    const d = hexDistance(e.position, at);
+    if (d >= 1 && d <= 4 && d < bestD) {
+      bestD = d;
+      lure = e;
+    }
+  }
+  if (lure) {
+    const curD = hexDistance(lure.position, at);
+    const step = hexNeighbors(lure.position)
+      .filter((h) => game.world.has(h) && game.world.isWalkable(h)
+        && hexDistance(h, at) < curD
+        && !hexEquals(h, game.player.position)
+        && !game.enemies.at(h)
+        && !(game.world.sanctuary && hexDistance(h, game.world.sanctuary) <= 1)
+        && anomalyAt(game, h)?.kind !== 'stillwater')
+      .sort((a, b) => hexDistance(a, at) - hexDistance(b, at))[0];
+    if (step) {
+      const from = copy(lure.position);
+      lure.position = copy(step);
+      events.push({ type: 'enemyLured', id: lure.id, enemy: lure.type, from, to: copy(step) });
+    }
+  }
+
+  // Dowse for unrevealed active leads within 2 hexes of where the stone landed.
+  for (const l of game.progress?.leads ?? []) {
+    if (l.done || l.revealed || !l.at) continue;
+    const d = hexDistance(at, l.at);
+    if (d <= 2) {
+      events.push({ type: 'leadPinged', lead: l.id, at: copy(at), distance: d });
+      break;
+    }
+  }
+  return events;
 }
 
 /** Problem with saved anomaly knowledge (`studied`, `probed`) for `world`, or null. */

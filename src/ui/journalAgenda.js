@@ -27,7 +27,7 @@ export function agendaOf(states, position, limit = AGENDA_LIMIT) {
       name: poiName(s.poi.type, s.poi.name),
       where: wayTo(position, s.at),
       distance: hexDistance(position, s.at),
-      note: s.guard || s.held ? 'guarded' : '',
+      note: [s.guard || s.held ? 'guarded' : '', s.stirred ? 'stirred' : ''].filter(Boolean).join(' · '),
     }))
     .sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name));
   return { rows: rows.slice(0, limit), more: Math.max(0, rows.length - limit) };
