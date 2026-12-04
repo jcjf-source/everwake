@@ -140,14 +140,9 @@ html, body {
   pointer-events: none;
 }
 
-/* The WebGL terrain (render/glTerrain.js): the sky behind the land is the canvas's own background. */
-/* (Two flat colours rather than gradients, so the sky behind the land can change by degrees.) */
+/* The WebGL terrain (render/glTerrain.js) draws its own opaque sky backdrop. */
 .gl-layer {
   background-color: #121a19;
-  background-image: linear-gradient(rgba(24, 34, 31, 0.9), rgba(11, 16, 17, 0.9));
-}
-.gl-layer.gl-storm {
-  background-color: #0c1116;
 }
 
 /* `?weather=storm` (prototype): drawn over the map; taps go through to it. */
@@ -956,6 +951,8 @@ button.wake-bar__home:disabled::after { content: none; }
 .setting-row__label { font-size: 1rem; }
 .setting-row__range { flex: 1; max-width: 16rem; height: var(--tap); margin: 0; accent-color: var(--gold); cursor: pointer; }
 .setting-row__range:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.setting-row__choices { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.35rem; }
+.setting-row__choices .hud-button--small { padding: 0 0.7rem; font-size: 0.88rem; }
 .hud-button--toggle { min-width: 6rem; }
 /* The toggle reads "Show", and "Shown" while they are on. */
 #coords-toggle[aria-pressed="true"]::after { content: "n"; }

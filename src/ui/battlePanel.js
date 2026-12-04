@@ -120,12 +120,13 @@ export function createBattlePanel(el, handlers, report) {
     }
     return gl;
   }
-  /** While the scene is open the water and the wind move on, about 30 times a second. */
+  /** While the scene is open the water and the wind move on, paced by the quality tier. */
   let ambient = false;
   const ambientDue = createFrameGate();
   function breathe(at) {
     if (!el.dialog.open || !gl) { ambient = false; return; }
-    if (ambientDue(at, 30)) {
+    const fps = handlers.quality?.()?.ambientFps ?? 30;
+    if (ambientDue(at, fps)) {
       try { gl.render(now() / 1000); } catch (err) { report(err, 'Render failed'); }
     }
     requestAnimationFrame(breathe);
@@ -214,7 +215,7 @@ export function createBattlePanel(el, handlers, report) {
       fx: fx ? visualsAt(fx.timeline, now() - fx.t0) : null,
     });
     if (g && motion && !ambient) { ambient = true; requestAnimationFrame(breathe); }
-  }, report);
+  }, report, { maxDpr: () => handlers.quality?.()?.overlayMaxDpr ?? 2 });
 
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
@@ -616,6 +617,10 @@ export function createBattlePanel(el, handlers, report) {
       ending = false;
       fx = null;
       if (el.dialog.open) el.dialog.close();
+    },
+    setQuality(profile) {
+      gl?.setQuality?.(profile);
+      if (el.dialog.open) surface.requestRepaint();
     },
     get open() { return el.dialog.open; },
     /** Is the battle's end still being shown (the scene is open though the battle is over)? */

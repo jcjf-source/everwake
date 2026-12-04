@@ -60,30 +60,33 @@ export const thunderDelayMs = (distance) => Math.round(150 + 2600 * Math.max(0, 
  */
 export function createAmbience({ isOn = () => true, level = () => 1, context = null } = {}) {
   let ctx = context;
+  const ownContext = !context;
   let built = false;
   let unlocked = !!context;
   let master = null;
   let nodes = null;
-  let burstBuf = null; // noise for the one-shots, made with the first of them
+  let burstBuf = null; // shared with washBuf so one-shots never stall the main thread
   let target = { weather: 'clear', storm: null, duck: false };
+  let activeUntil = 0;
+  let sleepTimer = null;
   let rand = 0x2c1b3a97;
   const rnd = () => { rand ^= rand << 13; rand ^= rand >>> 17; rand ^= rand << 5; return (rand >>> 0) / 0x100000000; };
 
-  /** A stereo buffer of `seconds` of white noise, with `drops` single drops a second added (or of drops alone). */
+  /** A mono buffer of `seconds` of white noise, with `drops` single drops a second added (or of drops alone). */
   function noise(seconds, { drops = 0, wash = 1 } = {}) {
     const n = Math.floor(ctx.sampleRate * seconds);
-    const buf = ctx.createBuffer(2, n, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = buf.getChannelData(ch);
+    const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    if (wash) {
       for (let i = 0; i < n; i++) d[i] = (rnd() * 2 - 1) * wash;
-      // A drop: a few milliseconds of noise falling away fast.
-      const count = Math.floor(drops * seconds);
-      for (let k = 0; k < count; k++) {
-        const at = Math.floor(rnd() * n);
-        const len = Math.floor(ctx.sampleRate * (0.002 + 0.006 * rnd()));
-        const peak = 0.25 + 0.75 * rnd() ** 2;
-        for (let i = 0; i < len && at + i < n; i++) d[at + i] += (rnd() * 2 - 1) * peak * Math.exp((-6 * i) / len);
-      }
+    }
+    // A drop: a few milliseconds of noise falling away fast.
+    const count = Math.floor(drops * seconds);
+    for (let k = 0; k < count; k++) {
+      const at = Math.floor(rnd() * n);
+      const len = Math.floor(ctx.sampleRate * (0.002 + 0.006 * rnd()));
+      const peak = 0.25 + 0.75 * rnd() ** 2;
+      for (let i = 0; i < len && at + i < n; i++) d[at + i] += (rnd() * 2 - 1) * peak * Math.exp((-6 * i) / len);
     }
     return buf;
   }
@@ -93,7 +96,7 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     s.buffer = buffer;
     s.loop = true;
     s.playbackRate.value = rate;
-    s.start(ctx.currentTime + 0.01, rnd() * 2);
+    s.start(ctx.currentTime + 0.01, rnd() * Math.min(1, buffer.duration * 0.5));
     return s;
   }
 
@@ -120,8 +123,9 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     }
     master = gain(0);
     master.connect(ctx.destination);
-    const washBuf = noise(4);
-    const patterBuf = noise(3, { drops: 90, wash: 0 });
+    const washBuf = noise(2);
+    const patterBuf = noise(1.5, { drops: 90, wash: 0 });
+    burstBuf = washBuf;
 
     // The wash: noise, its lows taken off, its highs as bright as the rain is heavy.
     const washHi = filter('highpass', 320);
@@ -177,11 +181,32 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
   /** The master level now: off, or the volume (and the duck under a battle). */
   const masterLevel = () => (isOn() ? MASTER * Math.max(0, Math.min(1, level())) : 0);
 
+  /** Whether any continuous bed should be audible right now. */
+  function bedsSilent(l = ambienceLevels(target.weather, target.storm)) {
+    return masterLevel() <= 0 || (l.wash + l.patter + l.wind + l.drone + l.breath) <= 0;
+  }
+
+  /** Suspend our own AudioContext once silent beds and one-shots have finished fading out. */
+  function scheduleSleep() {
+    if (!ownContext || !ctx) return;
+    if (sleepTimer) clearTimeout(sleepTimer);
+    if (!bedsSilent()) { sleepTimer = null; return; }
+    const waitMs = Math.max(FADE * 4000, (activeUntil - ctx.currentTime) * 1000 + 250);
+    sleepTimer = setTimeout(() => {
+      sleepTimer = null;
+      if (ctx && bedsSilent() && ctx.currentTime >= activeUntil) ctx.suspend?.()?.catch?.(() => {});
+    }, waitMs);
+  }
+
   function apply() {
     if (!unlocked || !build()) return;
-    if (ctx.state === 'suspended' && isOn()) ctx.resume?.()?.catch?.(() => {});
     const now = ctx.currentTime;
     const l = ambienceLevels(target.weather, target.storm);
+    const silent = bedsSilent(l);
+    if (!silent) {
+      if (sleepTimer) { clearTimeout(sleepTimer); sleepTimer = null; }
+      if (ctx.state === 'suspended') ctx.resume?.()?.catch?.(() => {});
+    }
     const bed = target.duck ? DUCKED : 1;
     master.gain.setTargetAtTime(masterLevel(), now, 0.3);
     nodes.wash.gain.setTargetAtTime(l.wash * bed, now, FADE);
@@ -192,12 +217,14 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     nodes.windBand.frequency.setTargetAtTime(l.windCut, now, FADE);
     nodes.drone.gain.setTargetAtTime(l.drone * bed, now, FADE);
     nodes.breath.gain.setTargetAtTime(l.breath * bed, now, FADE);
+    if (silent) scheduleSleep();
   }
 
   /** A burst of noise through a filter sliding from `f0` to `f1`, rising over `rise` s and dying over `fall` s. */
   function burst(type, f0, f1, t, rise, fall, peak, q = 0.8) {
     const s = ctx.createBufferSource();
     s.buffer = burstBuf;
+    s.loop = true;
     const f = filter(type, f0, q);
     f.frequency.setValueAtTime(f0, t);
     f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + rise + fall);
@@ -206,8 +233,10 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     g.gain.exponentialRampToValueAtTime(peak, t + rise);
     g.gain.exponentialRampToValueAtTime(0.0001, t + rise + fall);
     s.connect(f).connect(g).connect(master);
-    s.start(t, rnd() * 2);
-    s.stop(t + rise + fall + 0.05);
+    s.start(t, rnd() * Math.min(1, (burstBuf?.duration ?? 2) * 0.5));
+    const end = t + rise + fall + 0.05;
+    s.stop(end);
+    if (end > activeUntil) activeUntil = end;
   }
 
   /** A sine sliding from `f0` to `f1` with a soft attack: the weight under a boom. */
@@ -221,16 +250,27 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     g.gain.exponentialRampToValueAtTime(0.0001, t + rise + fall);
     o.connect(g).connect(master);
     o.start(t);
-    o.stop(t + rise + fall + 0.05);
+    const end = t + rise + fall + 0.05;
+    o.stop(end);
+    if (end > activeUntil) activeUntil = end;
   }
 
   /** Ready for a one-shot: unlocked, built and on. */
   function ready() {
     if (!unlocked || !isOn() || !build()) return false;
-    burstBuf ??= noise(5);
+    burstBuf ??= noise(2);
+    if (sleepTimer) { clearTimeout(sleepTimer); sleepTimer = null; }
     if (ctx.state === 'suspended') ctx.resume?.()?.catch?.(() => {});
     master.gain.setTargetAtTime(masterLevel(), ctx.currentTime, 0.05);
     return true;
+  }
+
+  if (ownContext) {
+    globalThis.document?.addEventListener?.('visibilitychange', () => {
+      if (!ctx) return;
+      if (globalThis.document.hidden) ctx.suspend?.()?.catch?.(() => {});
+      else if (!bedsSilent()) ctx.resume?.()?.catch?.(() => {});
+    });
   }
 
   /** A rolling rumble: several low bursts overlapping, each fading slowly. */

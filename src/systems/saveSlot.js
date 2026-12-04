@@ -71,7 +71,7 @@ export function readSave(storage, opts) {
  * a bug rather than a storage problem.
  * @returns {{ ok: true, savedAt: string, bytes: number } | { ok: false, error: string, unloadable?: true }}
  */
-export function writeSave(storage, game, { now = () => new Date().toISOString() } = {}) {
+export function writeSave(storage, game, { now = () => new Date().toISOString(), verify = true } = {}) {
   let text;
   const savedAt = now();
   try {
@@ -79,8 +79,10 @@ export function writeSave(storage, game, { now = () => new Date().toISOString() 
   } catch (err) {
     return { ok: false, error: `the game could not be saved (${message(err)})` };
   }
-  const check = parseSave(text, { radius: game.world.radius, makeWorld: () => game.world });
-  if (!check.ok) return { ok: false, unloadable: true, error: `this turn's save would not load, so the last one was kept (${check.error})` };
+  if (verify) {
+    const check = parseSave(text, { radius: game.world.radius, makeWorld: () => game.world });
+    if (!check.ok) return { ok: false, unloadable: true, error: `this turn's save would not load, so the last one was kept (${check.error})` };
+  }
   try {
     storage.setItem(SAVE_KEY, text);
     if (storage.getItem(SAVE_KEY) !== text) return { ok: false, error: 'the save did not stick (storage returned something else)' };

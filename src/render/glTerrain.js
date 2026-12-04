@@ -39,6 +39,8 @@ import {
 import { glClipMatrix } from './glCamera.js';
 import { colour, extend, lin, merge, Pool } from './glKit.js';
 import { createFigures } from './glFigures.js';
+import { createGlWeather } from './glWeather.js';
+import { qualityProfile } from '../core/quality.js';
 
 /** The depth, in scene units, that each depth level (tiltRenderer.js depthLevel: 0 shallow … 3 open deep) stands for. */
 const LEVEL_DEPTH = [0.25, 0.6, 1.1, 1.8];
@@ -284,16 +286,17 @@ function peakGeometry(seed) {
  * overlays and takes input). Throws if WebGL is not available: the caller
  * falls back to the 2D tilted view.
  * @param {HTMLCanvasElement} top
- * @param {{ motion?: boolean, onRestore?: () => void }} [opts]
+ * @param {{ motion?: boolean, onRestore?: () => void, quality?: ReturnType<typeof qualityProfile> | null, weather?: boolean }} [opts]
  */
-export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {}) {
+export function createGlTerrain(top, { motion = true, onRestore = () => {}, quality = null, weather = false } = {}) {
+  let prof = quality ?? qualityProfile('high');
   const canvas = document.createElement('canvas');
   canvas.className = `${top.className} tilt-layer gl-layer`;
   canvas.removeAttribute('id');
   canvas.setAttribute('aria-hidden', 'true');
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: prof.antialias, alpha: false, powerPreference: 'high-performance' });
   } catch (err) {
     throw new Error(`WebGL is not available: ${err?.message ?? err}`);
   }
@@ -301,21 +304,25 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
   canvas.addEventListener('webglcontextrestored', () => { kept = null; onRestore(); });
 
-  renderer.setClearColor(0x000000, 0);
+  renderer.setClearColor(0x0b1011, 1);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.92;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.enabled = prof.shadowSize > 0;
+  renderer.shadowMap.type = prof.shadowSoft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
+  // Opaque vertical sky backdrop drawn inside WebGL (smoothly darkens with uStorm, zero CSS repaints).
+  const skyScene = new THREE.Scene();
+  const skyCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   // A low sun from the west, as in the 2D art: lit west faces, shaded east faces.
   const hemi = new THREE.HemisphereLight(0x9fb4c4, 0x1c1e16, 0.6);
   const sun = new THREE.DirectionalLight(0xffdfb0, 1.75);
   const SUN_FROM = new THREE.Vector3(-17, 15, 7).normalize();
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.castShadow = prof.shadowSize > 0;
+  if (prof.shadowSize > 0) sun.shadow.mapSize.set(prof.shadowSize, prof.shadowSize);
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.02;
   // A weak cool light from the other side, so faces turned from the sun (seen when the map is turned) keep their shape.
@@ -331,6 +338,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     uStorm: { value: 0 },
     uWind: { value: motion ? 1 : 0 },
     uDetail: { value: 1 },
+    uLandQ: { value: prof.landQuality },
+    uWaterQ: { value: prof.waterQuality },
     uBg: { value: colour(...BG) },
     uSnow: { value: colour(206, 205, 196) },
     // The water (waterMat): towards the sun, and its colours from shallow to deep, calm and in a storm (linear).
@@ -342,6 +351,30 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     uDeepStorm: { value: colour(...WATER_STORM[3], 0.85) },
   };
 
+  const skyQuad = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      uniforms: { uStorm: U.uStorm },
+      vertexShader: 'varying float vY; void main(){ vY = uv.y; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+        precision mediump float;
+        varying float vY;
+        uniform float uStorm;
+        void main(){
+          vec3 top = mix(vec3(24.0, 34.0, 31.0), vec3(14.0, 20.0, 25.0), uStorm) / 255.0;
+          vec3 bot = mix(vec3(11.0, 16.0, 17.0), vec3(8.0, 11.0, 15.0), uStorm) / 255.0;
+          gl_FragColor = vec4(mix(bot, top, vY), 1.0);
+        }
+      `,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  skyQuad.frustumCulled = false;
+  skyScene.add(skyQuad);
+
+  const glWeather = weather ? createGlWeather({ motion, rainScale: prof.rainScale }) : null;
+
   // Land. The top takes washes of light and dark (and, on green ground, dry and lush) read at
   // map positions, so they run on across hex edges; the sides are soil under a lip of turf.
   // aGround: how much soil shows in the sides, whether the ground is green, and 1 for unknown
@@ -350,28 +383,41 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
   const landMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.96, flatShading: true }), U, {
     vDecl: `attribute vec3 aGround; varying vec3 vGround;\n${PLACE_DECL}`,
     vBegin: `vGround = aGround;\n${PLACE}`,
-    fDecl: `uniform float uDetail; varying vec3 vGround;\n${PLACE_DECL}\n${NOISE}`,
+    fDecl: `uniform float uDetail; uniform float uLandQ; varying vec3 vGround;\n${PLACE_DECL}\n${NOISE}`,
     fColor: `{
       vec2 p = vWp.xz;
       vec3 base = diffuseColor.rgb;
       vec3 c = base;
       if (vGround.z < 0.5) {
-        float wash = fbm(p * 0.33);
-        float hue = fbm(p * 0.21 + 17.0);
-        float grain = fbm(p * 9.0) * 0.6 + vn(p * 31.0) * 0.4;
+        float wash, hue, grain;
+        if (uLandQ > 1.5) {
+          wash = fbm(p * 0.33);
+          hue = fbm(p * 0.21 + 17.0);
+          grain = fbm(p * 9.0) * 0.6 + vn(p * 31.0) * 0.4;
+        } else if (uLandQ > 0.5) {
+          wash = vn(p * 0.33);
+          hue = vn(p * 0.21 + 17.0);
+          grain = vn(p * 9.0);
+        } else {
+          wash = vn(p * 0.33);
+          hue = 0.5;
+          grain = 0.5;
+        }
         vec3 top = base * (0.76 + 0.48 * wash);
-        top = mix(top, top * vec3(1.24, 1.06, 0.68), smoothstep(0.52, 0.68, hue) * vGround.y);
-        top = mix(top, top * vec3(0.76, 1.0, 0.92), smoothstep(0.46, 0.32, hue) * vGround.y);
-        top *= 1.0 + (0.36 * grain - 0.18) * uDetail;
+        if (uLandQ > 0.5) {
+          top = mix(top, top * vec3(1.24, 1.06, 0.68), smoothstep(0.52, 0.68, hue) * vGround.y);
+          top = mix(top, top * vec3(0.76, 1.0, 0.92), smoothstep(0.46, 0.32, hue) * vGround.y);
+          top *= 1.0 + (0.36 * grain - 0.18) * uDetail;
+        }
         if (vUp > 0.5) {
           vec2 a = abs(vLp.xz);
           float d = max(a.x, a.x * 0.5 + a.y * 0.866);
           c = top * (1.0 - 0.2 * smoothstep(0.815, 0.866, d));
         } else {
           float below = vWp.y / max(vLp.y, 0.001) - vWp.y;
-          float strata = 0.7 + 0.6 * vn(vec2(dot(p, vec2(1.3, 0.7)) * 1.6, vWp.y * 16.0));
+          float strata = uLandQ > 0.5 ? 0.7 + 0.6 * vn(vec2(dot(p, vec2(1.3, 0.7)) * 1.6, vWp.y * 16.0)) : 0.95;
           vec3 soil = mix(base, vec3(0.069, 0.037, 0.018) * 1.5, min(1.0, vGround.x * 1.24)) * strata;
-          float lip = smoothstep(0.075, 0.035, below + 0.03 * vn(p * 8.0)) * step(0.3, vGround.x);
+          float lip = smoothstep(0.075, 0.035, below + (uLandQ > 0.5 ? 0.03 * vn(p * 8.0) : 0.0)) * step(0.3, vGround.x);
           c = mix(soil, top * 0.9, lip);
         }
       } else if (vUp < 0.5) {
@@ -402,7 +448,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     glint: [0.38, 0.32],
     vDecl: `attribute float aShoreD; attribute float aDepth; attribute vec2 aShoreDir; varying float vShoreD; varying float vDepth; varying vec2 vShoreDir;\n${PLACE_DECL}`,
     vBegin: `vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir;\n${PLACE}`,
-    fDecl: `uniform float uWaterTime; uniform float uStorm; uniform vec3 uSunDir; uniform vec3 uAbsorb;
+    fDecl: `uniform float uWaterTime; uniform float uStorm; uniform float uWaterQ; uniform vec3 uSunDir; uniform vec3 uAbsorb;
   uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uShallowStorm; uniform vec3 uDeepStorm;
   varying float vShoreD; varying float vDepth; varying vec2 vShoreDir;\n${PLACE_DECL}\n${NOISE}
   // The gap between the nearest two of a field of drifting points: small along the cells' edges.
@@ -417,12 +463,6 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     }
     return d2 - d1;
   }
-  /*
-   * Water that never reads as a pattern. Value noise sits on a square grid, and the grid shows when its
-   * layers all face one way: each layer here is turned (ROT) before the next. Waves come in groups and
-   * wind lays rougher patches on the water (cat's paws) between glassy ones, so the glitter gathers and
-   * thins, as on real water, rather than lying evenly everywhere.
-   */
   const mat2 ROT = mat2(0.8, 0.6, -0.6, 0.8);
   float fbmR(vec2 p){
     float s = 0.0, a = 0.5;
@@ -430,14 +470,34 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     return s / 0.875;
   }
   // Where the wind is touching the water now (0 glassy … 1 rough): broad patches drifting downwind.
-  float gust(vec2 p, float t){ return smoothstep(0.3, 0.72, fbmR(ROT * p * 0.21 + vec2(t * 0.07, t * 0.025))); }
-  // Six wave trains spread about the wind's way (from the west), each rising and falling in groups;
-  // xy the height's slope (d/dx, d/dz), z the height, w how near a crest (0…1).
+  float gust(vec2 p, float t){
+    float n = uWaterQ > 1.5 ? fbmR(ROT * p * 0.21 + vec2(t * 0.07, t * 0.025)) : vn(ROT * p * 0.21 + vec2(t * 0.07, t * 0.025));
+    return smoothstep(0.3, 0.72, n);
+  }
+  // Six wave trains on High; 3 lightweight trains on Balanced; 2 simple waves on Low.
   vec4 waves(vec2 p, float t, float storm){
-    // Warped twice over, at two scales, so no crest runs straight for long.
+    float f = 1.0 + 0.45 * storm, a = 1.0 + 1.2 * storm;
+    if (uWaterQ < 0.5) {
+      vec2 D0 = vec2(0.8525, -0.5227), D1 = vec2(0.9211, 0.3894);
+      float k0 = 2.0 * f, k1 = 4.2 * f;
+      float ph0 = dot(p, D0) * k0 - t * 1.6, ph1 = dot(p, D1) * k1 - t * 2.2;
+      float h = 0.48 * sin(ph0) + 0.28 * sin(ph1);
+      vec2 g = 0.48 * k0 * D0 * cos(ph0) + 0.28 * k1 * D1 * cos(ph1);
+      return vec4(g * a, h * a, smoothstep(0.5, 0.9, h));
+    }
+    if (uWaterQ < 1.5) {
+      vec2 q = p + 0.8 * (vec2(vn(p * 0.35 + t * 0.03), vn(p * 0.35 + vec2(11.0, -t * 0.03))) - 0.5);
+      vec2 D0 = vec2(0.8525, -0.5227), D1 = vec2(0.9987, 0.05), D2 = vec2(0.6600, 0.7513);
+      float k0 = 1.9 * f, k1 = 3.6 * f, k2 = 6.2 * f;
+      float ph0 = dot(q, D0) * k0 - t * sqrt(k0) * 1.1;
+      float ph1 = dot(q, D1) * k1 - t * sqrt(k1) * 1.1;
+      float ph2 = dot(q, D2) * k2 - t * sqrt(k2) * 1.1;
+      float h = 0.45 * sin(ph0) + 0.30 * sin(ph1) + 0.16 * sin(ph2);
+      vec2 g = 0.45 * k0 * D0 * cos(ph0) + 0.30 * k1 * D1 * cos(ph1) + 0.16 * k2 * D2 * cos(ph2);
+      return vec4(g * a, h * a, smoothstep(0.55, 0.95, h / 0.95));
+    }
     vec2 q = p + 1.1 * (vec2(fbmR(p * 0.3 + t * 0.03), fbmR(p * 0.3 + vec2(11.0, -t * 0.03))) - 0.5);
     q += 0.3 * (vec2(vn(ROT * q * 1.1), vn(ROT * q * 1.1 + 5.0)) - 0.5);
-    float f = 1.0 + 0.45 * storm, a = 1.0 + 1.2 * storm;
     float ANG[6]; ANG[0] = -0.55; ANG[1] = -0.2; ANG[2] = 0.05; ANG[3] = 0.4; ANG[4] = 0.85; ANG[5] = -1.0;
     float K[6]; K[0] = 1.7; K[1] = 2.6; K[2] = 3.9; K[3] = 5.3; K[4] = 7.4; K[5] = 9.8;
     float A[6]; A[0] = 0.4; A[1] = 0.3; A[2] = 0.22; A[3] = 0.15; A[4] = 0.1; A[5] = 0.07;
@@ -445,7 +505,6 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     for (int i = 0; i < 6; i++) {
       vec2 D = vec2(cos(ANG[i]), sin(ANG[i]));
       float k = K[i] * f;
-      // Its group: this train is up here and down there, and the groups move on with it.
       float grp = mix(0.15, 1.5, vn(ROT * p * 0.16 - D * t * 0.05 + float(i) * 7.3));
       float ph = dot(q, D) * k - t * sqrt(k) * 1.1;
       h += A[i] * grp * sin(ph);
@@ -460,23 +519,22 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     {
       float t = uWaterTime, d = vShoreD;
       vec3 shallow = mix(uShallow, uShallowStorm, uStorm), deep = mix(uDeep, uDeepStorm, uStorm);
-      // Light absorbed with depth, red first: green-blue in the shallows, dark blue in the deep.
       vec3 c = mix(deep, shallow, exp(-uAbsorb * vDepth * 2.6));
-      c *= 0.9 + 0.2 * fbm(wP * 2.2 + t * vec2(0.12, 0.07));
-      // Caustics where it is shallow (warped, so the cells are never seen as a grid; faint).
-      vec2 cp = wP * 2.4 + 0.45 * vec2(vn(wP * 1.3 + t * 0.15), vn(wP * 1.3 - t * 0.15 + 9.0));
-      float caustic = pow(smoothstep(0.32, 0.0, cellEdge(cp, t * 0.6)), 2.2) * (0.45 + 0.55 * vn(wP * 3.0 + t * 0.3));
-      c += vec3(0.3, 0.42, 0.36) * caustic * exp(-vDepth * 3.5) * (0.07 - 0.05 * uStorm);
-      // Foam: lines that wash in and out along the shore (in phase with the shoreward waves, varied along it), broken
-      // up; a wet sheen at the edge; caps on crests in a storm. (Phases come from the distance to shore and noise, never
-      // from the world position times a direction: that is large, and its small changes from point to point would stripe it.)
-      float along = vn(wP * 0.8) * 6.2831;
-      float lap = 0.04 * sin(t * 1.3 + along) + 0.05 * vn(wP * 4.0 + t * 0.25);
+      if (uWaterQ > 1.5) {
+        c *= 0.9 + 0.2 * fbm(wP * 2.2 + t * vec2(0.12, 0.07));
+        vec2 cp = wP * 2.4 + 0.45 * vec2(vn(wP * 1.3 + t * 0.15), vn(wP * 1.3 - t * 0.15 + 9.0));
+        float caustic = pow(smoothstep(0.32, 0.0, cellEdge(cp, t * 0.6)), 2.2) * (0.45 + 0.55 * vn(wP * 3.0 + t * 0.3));
+        c += vec3(0.3, 0.42, 0.36) * caustic * exp(-vDepth * 3.5) * (0.07 - 0.05 * uStorm);
+      } else if (uWaterQ > 0.5) {
+        c *= 0.92 + 0.16 * vn(wP * 2.2 + t * vec2(0.12, 0.07));
+      }
+      float along = uWaterQ > 0.5 ? vn(wP * 0.8) * 6.2831 : (wP.x + wP.y) * 2.0;
+      float lap = 0.04 * sin(t * 1.3 + along) + (uWaterQ > 0.5 ? 0.05 * vn(wP * 4.0 + t * 0.25) : 0.0);
       float line = smoothstep(0.05, 0.0, abs(d - 0.05 - lap)) + 0.5 * smoothstep(0.035, 0.0, abs(d - 0.22 - lap * 1.5));
       float wet = smoothstep(0.12, 0.0, d);
-      // (Streaks drawn out along the wind, small: caps, not blots.)
-      float caps = wCrest * uStorm * smoothstep(0.55, 0.82, vn(vec2(wP.x * 2.4, wP.y * 6.5) + t * vec2(-0.5, 0.15)));
-      wFoam = clamp(line * (0.5 + 0.6 * smoothstep(0.3, 0.7, vn(wP * 7.0 + t * vec2(0.4, -0.2)))) + caps * 0.6, 0.0, 1.0);
+      float caps = uWaterQ > 0.5 ? wCrest * uStorm * smoothstep(0.55, 0.82, vn(vec2(wP.x * 2.4, wP.y * 6.5) + t * vec2(-0.5, 0.15))) : wCrest * uStorm * 0.5;
+      float foamBreak = uWaterQ > 0.5 ? (0.5 + 0.6 * smoothstep(0.3, 0.7, vn(wP * 7.0 + t * vec2(0.4, -0.2)))) : 0.8;
+      wFoam = clamp(line * foamBreak + caps * 0.6, 0.0, 1.0);
       c = mix(c, c * 1.3 + 0.04, wet * 0.5);
       diffuseColor.rgb = mix(c, vec3(0.72, 0.78, 0.75), wFoam);
     }`,
@@ -484,32 +542,39 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     fRoughness: 'roughnessFactor = mix(0.07, 0.55, wFoam) + 0.06 * uStorm;',
     // The waves' slope as a world normal, turned into view space; calmer right at the shore.
     fNormal: `vec3 wN;
-    float wRough = gust(wP, uWaterTime);
+    float wRough = uWaterQ > 0.5 ? gust(wP, uWaterTime) : 0.5;
     {
-      // Fine ripples, only where the wind touches (and everywhere in a storm).
       float wind = max(wRough, uStorm);
-      vec2 micro = vec2(fbmR(wP * 7.0 + vec2(uWaterTime * 0.45, 0.0)), fbmR(ROT * wP * 7.0 + vec2(31.0, -uWaterTime * 0.4))) - 0.5;
+      vec2 micro = uWaterQ > 1.5
+        ? vec2(fbmR(wP * 7.0 + vec2(uWaterTime * 0.45, 0.0)), fbmR(ROT * wP * 7.0 + vec2(31.0, -uWaterTime * 0.4))) - 0.5
+        : uWaterQ > 0.5
+          ? vec2(vn(wP * 7.0 + vec2(uWaterTime * 0.45, 0.0)), vn(ROT * wP * 7.0 + vec2(31.0, -uWaterTime * 0.4))) - 0.5
+          : vec2(0.0);
       vec2 grad = wv.xy * 0.11 * mix(0.55, 1.15, wind) + micro * (0.08 + 0.4 * wind + 0.2 * uStorm);
       grad *= mix(0.35, 1.0, smoothstep(0.0, 0.3, vShoreD));
-      // Near a shore, a train of waves runs in towards it (aShoreDir gives its way; its phase is the distance to shore).
-      grad += vShoreDir * cos(vShoreD * 9.0 + uWaterTime * 1.6 + vn(wP * 0.8) * 6.2831) * 0.18 * smoothstep(0.9, 0.1, vShoreD) * (1.0 + uStorm);
+      if (uWaterQ > 0.5) {
+        grad += vShoreDir * cos(vShoreD * 9.0 + uWaterTime * 1.6 + vn(wP * 0.8) * 6.2831) * 0.18 * smoothstep(0.9, 0.1, vShoreD) * (1.0 + uStorm);
+      }
       wN = normalize(vec3(-grad.x, 1.0, -grad.y));
       normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
     }`,
     // Sparkles: points of the sun's light that come and go, only along its path on the water; fewer in a storm.
     fEmissive: `{
-      vec3 V = normalize(vWp - cameraPosition);
-      float path = pow(max(dot(reflect(V, wN), uSunDir), 0.0), 48.0);
-      float g = vn(ROT * wP * 26.0 + uWaterTime * vec2(0.9, -0.6)) * vn(wP * 19.0 - uWaterTime * vec2(0.5, 0.8));
-      // Most where the wind roughens the water, few on the glassy patches.
-      totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.82, 0.95, g) * path * (0.25 + 0.75 * wRough) * (1.0 - 0.8 * uStorm) * (1.0 - wFoam) * 0.6;
+      if (uWaterQ > 0.5) {
+        vec3 V = normalize(vWp - cameraPosition);
+        float path = pow(max(dot(reflect(V, wN), uSunDir), 0.0), 48.0);
+        float g = vn(ROT * wP * 26.0 + uWaterTime * vec2(0.9, -0.6)) * vn(wP * 19.0 - uWaterTime * vec2(0.5, 0.8));
+        totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.82, 0.95, g) * path * (0.25 + 0.75 * wRough) * (1.0 - 0.8 * uStorm) * (1.0 - wFoam) * 0.6;
+      }
     }`,
     // Light through the crests: a warm glow when looking towards the low western sun, most where it is thin.
     fLight: `{
-      vec3 V = normalize(vWp - cameraPosition);
-      float toward = max(dot(normalize(V.xz), normalize(uSunDir.xz)), 0.0);
-      float sss = pow(toward, 4.0) * (0.4 + 0.6 * wCrest) * (0.35 + 0.65 * exp(-vDepth * 1.5)) * (1.0 - 0.6 * uStorm);
-      reflectedLight.indirectDiffuse += vec3(0.55, 0.42, 0.22) * sss * 0.06;
+      if (uWaterQ > 0.5) {
+        vec3 V = normalize(vWp - cameraPosition);
+        float toward = max(dot(normalize(V.xz), normalize(uSunDir.xz)), 0.0);
+        float sss = pow(toward, 4.0) * (0.4 + 0.6 * wCrest) * (0.35 + 0.65 * exp(-vDepth * 1.5)) * (1.0 - 0.6 * uStorm);
+        reflectedLight.indirectDiffuse += vec3(0.55, 0.42, 0.22) * sss * 0.06;
+      }
     }`,
   });
   // The water's hexes under the surface: only their sides show, where the water meets fog or the map's edge.
@@ -615,7 +680,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
 
   /**
    * Refills the terrain's meshes from `cells` (the frame's, or more: `terrain`), with nothing
-   * standing in `clearings`. Returns the cells' extent in the scene.
+   * standing in `clearings`. Returns the cells' extent and incremental fog-veil index.
    */
   function fill(frame, cells, clearings) {
     const { tileAt, view } = frame;
@@ -633,6 +698,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     const sameGround = (n, terrain) => known(n) && tileAt(n)?.terrain === terrain;
     const palette = storm ? WATER_STORM : WATER_CALM;
     const waters = [];
+    const veilMap = [];
     const box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
     for (const pool of all) pool.begin();
     // Clearings (figurePlace.js): nothing stands this close to a site's model, so it shows.
@@ -668,8 +734,10 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
         const level = depthLevel(h, terrain, isKnownWater, has, terrainAt);
         const c = palette[level];
         // The surface over it is built after the loop (buildWater); the hex itself, a hair lower, gives its sides.
+        const wi = waters.length;
         waters.push({ h, x, z, level, veil: remembered ? 0.45 : 0 });
-        pools.water.add(x, -0.42, z, 1, 0.4, 1, 0, lin(c[0] * 0.85), lin(c[1] * 0.85), lin(c[2] * 0.85), remembered ? 0.45 : 0);
+        const pi = pools.water.add(x, -0.42, z, 1, 0.4, 1, 0, lin(c[0] * 0.85), lin(c[1] * 0.85), lin(c[2] * 0.85), remembered ? 0.45 : 0);
+        veilMap.push({ h, st, isWater: true, waterIdx: wi, refs: [[pools.water, pi]] });
         continue;
       }
 
@@ -677,6 +745,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
       const tc = tileColour(tile);
       const i = pools.land.add(x, 0, z, 1, top, 1, 0, lin(tc[0] * LIFT), lin(tc[1] * LIFT), lin(tc[2] * LIFT), veil);
       pools.land.x.aGround.set([SOIL_MIX[terrain] ?? 0, GREEN.has(terrain) ? 1 : 0, 0], i * 3);
+      const refs = [[pools.land, i]];
+      veilMap.push({ h, st, isWater: false, waterIdx: -1, refs });
       // `frame.bare`: ground kept clear of anything standing (the battle scene's line).
       if (!props || frame.bare?.(h)) continue;
       const j = (salt) => hashCoords(h.q, h.r, salt);
@@ -700,10 +770,12 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
           const tx = x + Math.cos(a) * d;
           const tz = z + Math.sin(a) * d;
           if (blocked(tx, tz, wid * 0.3)) continue;
-          (broad ? pools.broad : pools.pine).add(
+          const treePool = broad ? pools.broad : pools.pine;
+          const ti = treePool.add(
             tx, top - 0.01, tz, wid, broad ? hgt * 0.85 : hgt, wid, j(55 + k) * TAU,
             lin(base[0] * tint), lin(base[1] * tint), lin(base[2] * tint * 0.96), veil,
           );
+          refs.push([treePool, ti]);
         }
       } else if (terrain === 'mountains' || terrain === 'rocky' || (terrain === 'hills' && j(5) > 0.5)) {
         // As the 2D view: a peak deep in the mountains stands taller, and a lower one stands on the
@@ -728,41 +800,70 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
             lin(stone[0] * tint), lin(stone[1] * tint), lin(stone[2] * tint), veil,
           );
           pool.x.aSnow[at] = big && k > 1.2 ? 1 : 0;
+          refs.push([pool, at]);
         });
-      } else if (terrain === 'grassland' && size >= TUFT_MIN_SIZE && st === FOG.VISIBLE) {
+      } else if (terrain === 'grassland' && size >= TUFT_MIN_SIZE) {
         for (let k = 0; k < 5; k++) {
           const c = TUFTS[k % 2];
           const tx = x + (j(80 + k) - 0.5) * 1.1;
           const tz = z + (j(90 + k) - 0.5) * 0.9;
           if (blocked(tx, tz, 0)) continue;
-          pools.tuft.add(
+          const ti = pools.tuft.add(
             tx, top, tz, 0.1, 0.11 + 0.07 * j(95 + k), 0.1, (j(97 + k) - 0.5) * 1.2,
-            lin(c[0]), lin(c[1]), lin(c[2]), 0,
+            lin(c[0]), lin(c[1]), lin(c[2]), veil,
           );
+          refs.push([pools.tuft, ti]);
         }
       }
     }
     for (const pool of all) pool.end();
-    buildWater(waters, (n) => known(n) && !isWaterTerrain(terrainAt(n)));
-    return box;
+    const isLand = (n) => known(n) && !isWaterTerrain(terrainAt(n));
+    buildWater(waters, isLand);
+    return { box, veilMap, waters, isLand };
   }
 
   /**
    * The terrain as last filled: what it was filled from and for which cells. A repaint that would
    * fill the same things again (a frame of a walk's glide, of a pan, of the camera easing) keeps
    * the meshes instead, which is most repaints: filling is by far the dearest part of one.
-   * @type {{ key: string, fog: unknown, tileAt: unknown, has: unknown, cells: Set<number>, clearings: Set<string> } | null}
+   * When only VISIBLE <-> REMEMBERED changed (no newly revealed hexes), `updateFogVeil` updates
+   * only the per-instance `aVeil` attribute in place instead of rebuilding all meshes.
    */
   let kept = null;
-  /** Everything but the cells and the clearings that decides what `fill` makes of a frame, as text. */
+  /** Everything but fog visibility transitions, cells and clearings that decides geometry. */
   function contentKey(frame) {
     const { size } = frame.view;
     return [
-      frame.fog?.revision ?? 0, frame.weather === 'storm' ? 1 : 0,
+      frame.fog?.knownCount ?? 0, frame.weather === 'storm' ? 1 : 0,
       size >= PROP_MIN_SIZE ? 1 : 0, size >= FULL_PROP_SIZE ? 1 : 0, size >= TUFT_MIN_SIZE ? 1 : 0,
     ].join('|');
   }
   const clearingKey = (c) => `${c.at.q},${c.at.r},${c.x.toFixed(2)},${c.z.toFixed(2)},${c.radius}`;
+
+  /** Fast path: only update `aVeil` on hexes whose VISIBLE/REMEMBERED state flipped. */
+  function updateFogVeil(fog) {
+    const touched = new Set();
+    let waterChanged = false;
+    for (const entry of kept.veilMap) {
+      const next = fog.stateAt(entry.h);
+      if (next === entry.st) continue;
+      entry.st = next;
+      const veil = next === FOG.REMEMBERED ? (entry.isWater ? 0.45 : REMEMBERED_MIX) : 0;
+      for (const [pool, idx] of entry.refs) {
+        pool.x.aVeil[idx] = veil;
+        touched.add(pool);
+      }
+      if (entry.isWater) {
+        kept.waters[entry.waterIdx].veil = veil;
+        waterChanged = true;
+      }
+    }
+    for (const pool of touched) {
+      if (pool.mesh) pool.mesh.geometry.attributes.aVeil.needsUpdate = true;
+    }
+    if (waterChanged) buildWater(kept.waters, kept.isLand);
+  }
+
   /**
    * Make the terrain's meshes right for `frame`: kept if they already are, else filled again. A
    * frame may offer more than it shows (`frame.wider()`: `{ cells, clearings }` a little past the
@@ -773,16 +874,25 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     const key = frame.bare ? null : contentKey(frame);
     const fog = frame.fog ?? null;
     const has = frame.has ?? null;
+    const fogRev = fog?.revision ?? 0;
     if (kept && key !== null && kept.key === key && kept.fog === fog && kept.tileAt === frame.tileAt && kept.has === has
       && frame.cells.every((h) => kept.cells.has(fogKey(h.q, h.r)))
-      && (frame.clearings ?? []).every((c) => kept.clearings.has(clearingKey(c)))) return;
+      && (frame.clearings ?? []).every((c) => kept.clearings.has(clearingKey(c)))) {
+      if (kept.fogRev !== fogRev && fog) {
+        updateFogVeil(fog);
+        kept.fogRev = fogRev;
+      }
+      return;
+    }
     const wider = key !== null ? frame.wider?.() ?? null : null;
     const cells = wider?.cells ?? frame.cells;
     const clearings = wider?.clearings ?? frame.clearings ?? [];
-    shade(fill(frame, cells, clearings));
+    const built = fill(frame, cells, clearings);
+    shade(built.box);
     kept = key === null ? null : {
-      key, fog, tileAt: frame.tileAt, has,
+      key, fog, fogRev, tileAt: frame.tileAt, has,
       cells: new Set(cells.map((h) => fogKey(h.q, h.r))), clearings: new Set(clearings.map(clearingKey)),
+      veilMap: built.veilMap, waters: built.waters, isLand: built.isLand,
     };
   }
 
@@ -821,6 +931,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
   let pxRatio = 0;
   let stormNow = false;
   let ready = false;
+  let ambientTick = 0;
+  let weatherState = null;
   // How far the storm's light has come in (0 calm … 1 storm): it follows `stormNow` over a couple of seconds,
   // so a storm darkens the land by degrees and lifts the same way. With reduced motion it is a cut.
   let stormK = 0;
@@ -830,6 +942,45 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
   let waterClock = 0;
   let waterAt = null;
 
+  /** Update shadow map, shader quality and pixel-ratio cap at runtime. */
+  function setQuality(next) {
+    if (!next) return;
+    const prevShadowOn = renderer.shadowMap.enabled;
+    const prevShadowSoft = prof.shadowSoft;
+    const prevShadowSize = prof.shadowSize;
+    prof = next;
+    U.uLandQ.value = prof.landQuality;
+    U.uWaterQ.value = prof.waterQuality;
+    glWeather?.setRainScale(prof.rainScale);
+
+    const shadowOn = prof.shadowSize > 0;
+    renderer.shadowMap.enabled = shadowOn;
+    sun.castShadow = shadowOn;
+    renderer.shadowMap.type = prof.shadowSoft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    if (shadowOn && prof.shadowSize !== prevShadowSize) {
+      sun.shadow.mapSize.set(prof.shadowSize, prof.shadowSize);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    } else if (!shadowOn && sun.shadow.map) {
+      sun.shadow.map.dispose();
+      sun.shadow.map = null;
+    }
+    if (shadowOn !== prevShadowOn || prof.shadowSoft !== prevShadowSoft) {
+      scene.traverse((obj) => {
+        if (obj.material) obj.material.needsUpdate = true;
+      });
+    }
+    if (shadowOn) renderer.shadowMap.needsUpdate = true;
+
+    if (pxW > 0 && pxH > 0) {
+      const ratio = Math.min(window.devicePixelRatio || 1, prof.glMaxDpr ?? MAX_RATIO);
+      if (ratio !== pxRatio) {
+        renderer.setPixelRatio(ratio);
+        renderer.setSize(pxW, pxH, false);
+        pxRatio = ratio;
+      }
+    }
+  }
+
   /** Set the light and the shaders' storm to `k` of the way from calm to storm. */
   function mood(k) {
     sun.color.copy(CALM.sun).lerp(STORM.sun, k);
@@ -838,8 +989,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     U.uStorm.value = k;
   }
 
-  function render(t) {
+  function render(t, weatherNowState = weatherState, { full = false } = {}) {
     if (!ready) return;
+    if (weatherNowState !== undefined) weatherState = weatherNowState;
     const time = motion ? t : 0;
     const target = stormNow ? 1 : 0;
     if (!motion || stormAt === null) stormK = target;
@@ -853,16 +1005,35 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     waterAt = t;
     U.uTime.value = time;
     U.uWaterTime.value = waterClock;
+    if (!full && renderer.shadowMap.enabled && prof.shadowAmbientEvery > 0) {
+      ambientTick += 1;
+      if (ambientTick >= prof.shadowAmbientEvery) {
+        ambientTick = 0;
+        renderer.shadowMap.needsUpdate = true;
+      }
+    }
+    // 1. Opaque sky gradient backdrop (no tone mapping, clears colour + depth).
+    const prevAutoClear = renderer.autoClear;
+    const prevTone = renderer.toneMapping;
+    renderer.autoClear = false;
+    renderer.clear(true, true, false);
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.render(skyScene, skyCamera);
+    renderer.toneMapping = prevTone;
+    // 2. 3D terrain, water, props and figures.
     renderer.render(scene, camera);
+    renderer.autoClear = prevAutoClear;
+    // 3. Optional GPU weather overlay pass (zero extra 2D canvas or compositor layer).
+    if (glWeather && weatherState) glWeather.render(renderer, pxW, pxH, t, weatherState);
   }
 
   /**
    * A full repaint: the frame is the one drawGrid and drawTiltGrid take (its view must be a TiltView).
    * @param {number} t seconds
    */
-  function draw(frame, t) {
+  function draw(frame, t, weatherNowState = weatherState) {
     const { width, height, view } = frame;
-    const ratio = Math.min(window.devicePixelRatio || 1, MAX_RATIO);
+    const ratio = Math.min(window.devicePixelRatio || 1, prof.glMaxDpr ?? MAX_RATIO);
     if (width !== pxW || height !== pxH || ratio !== pxRatio) {
       renderer.setPixelRatio(ratio);
       renderer.setSize(width, height, false);
@@ -871,13 +1042,16 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {} } = {
     stormNow = frame.weather === 'storm';
     // (The light itself is set in render, by degrees: `mood`.)
     U.uDetail.value = Math.max(0, Math.min(1, (view.size - 14) / 14));
-    canvas.classList.toggle('gl-storm', stormNow);
     aim(view);
     terrain(frame);
     figures.fill(frame.figures ?? []);
+    if (renderer.shadowMap.enabled) {
+      renderer.shadowMap.needsUpdate = true;
+      ambientTick = 0;
+    }
     ready = true;
-    render(t);
+    render(t, weatherNowState, { full: true });
   }
 
-  return { canvas, draw, render };
+  return { canvas, draw, render, setQuality, hasWeather: !!glWeather };
 }
