@@ -108,8 +108,8 @@ export function describeHome(h) {
 export const BAND_LINES = Object.freeze({
   stirring: 'The Wake stirs: the land has noticed you, and its creatures notice you sooner',
   restless: 'The Wake grows restless: more is moving out there, wolves run in pairs and skeletons leave their ruins',
-  surging: 'The Wake surges: everything out here strikes harder',
-  breaking: 'The Wake breaks: the land turns on you, every step now costs health, and what you find is doubled',
+  surging: 'The Wake surges: everything out here strikes harder, and what lies in the sites grows richer',
+  breaking: 'The Wake breaks: the land turns on you, every step now costs health, and finds are doubled with an extra choice',
 });
 
 const SOURCES = Object.freeze({ site: 'the site', gather: 'gathering', battle: 'the fight', slain: 'the beasts slain', leave: 'leaving it be', camp: 'your fire', deeper: 'going deeper', wakestorm: 'the Wakestorm', event: '' });

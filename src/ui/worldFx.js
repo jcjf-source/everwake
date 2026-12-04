@@ -14,6 +14,8 @@
  * moment is the same news, given its weight.
  */
 
+import { battleCardDef } from '../data/battleCards.js';
+
 const HARD_GROUND = new Set(['hills', 'rocky', 'mountains']);
 const WET_GROUND = new Set(['shallowWater', 'deepWater']);
 
@@ -96,6 +98,15 @@ function momentFor(e, { firstTier = false } = {}) {
       kind: 'tier', kicker: firstTier ? 'Farther than you have ever been' : 'You cross into', title: `The ${e.name}`, tone: firstTier ? 'gold' : 'plain',
     };
     case 'attuned': return { kind: 'waystone', kicker: 'Later expeditions can set out from here', title: `${e.name} attuned`, tone: 'gold' };
+    case 'techniqueMastered': {
+      const name = battleCardDef(e.technique)?.name ?? e.technique;
+      return { kind: 'mastery', kicker: 'Mastered for good', title: name, tone: 'gold' };
+    }
+    case 'masteryRanked': {
+      const name = battleCardDef(e.technique)?.name ?? e.technique;
+      const kicker = e.rank >= 3 ? 'Second nature · Rank III' : 'Starts honed · Rank II';
+      return { kind: 'mastery', kicker, title: name, tone: 'gold' };
+    }
     case 'wakeBand': return BAND_MOMENTS[e.band] ? { kind: 'band', ...BAND_MOMENTS[e.band] } : null;
     case 'setOut': return { kind: 'setOut', kicker: e.from ? 'From the waystone' : 'From the sanctuary', title: `Expedition ${e.number}`, tone: 'plain' };
     default: return null;
@@ -103,7 +114,7 @@ function momentFor(e, { firstTier = false } = {}) {
 }
 
 /** Which kind of moment wins when a turn holds several (first wins). */
-export const MOMENT_ORDER = Object.freeze(['pass', 'wakestorm', 'hound', 'tier', 'waystone', 'band', 'setOut']);
+export const MOMENT_ORDER = Object.freeze(['pass', 'wakestorm', 'hound', 'mastery', 'tier', 'waystone', 'band', 'setOut']);
 
 /**
  * The moment of a turn, or null (most turns have none).

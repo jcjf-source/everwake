@@ -37,9 +37,11 @@ import { hexEquals } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
 import {
   battleEnemies, battleThreat, battleHandButtons, battleBasicButtons, battleTable, choiceButtons, choiceTargets, describeBattleStatus,
-  describeHint, pickChoice, startChoice, tapChoice, targetPreviews, turnIsSpent,
+  describeHint, pickChoice, startChoice, tagNote, tapChoice, targetPreviews, turnIsSpent,
 } from './battleText.js';
-import { battleFx, soundsOf, visualsAt, FX } from './battleFx.js';
+import { battleFx, effectsAt, soundsOf, visualsAt, FX } from './battleFx.js';
+import { createCardFace } from './cardFace.js';
+import { cardFaceOf } from './eventText.js';
 import { createBattleHand } from './battleHand.js';
 import { createFrameGate } from '../core/frameGate.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
@@ -51,7 +53,9 @@ const END_HOLD = 700;
  * itself this long after the last card (ms): long enough to see it land and to
  * flee instead, short enough not to wait on a tap that has only one answer.
  */
-const AUTO_END_MS = 550;
+const AUTO_END_MS = 850;
+/** How long an inspection / refusal toast stays visible over the hand (ms). */
+const TOAST_MS = 4200;
 /** The longest the new hand waits after End turn for the enemies' acts to play (ms). */
 const DEAL_MAX_MS = 500;
 /** The room a figure's plate (name, health, statuses, intent) takes under its hex (CSS px), and the widest a plate is. */
@@ -88,8 +92,19 @@ export function createBattlePanel(el, handlers, report) {
   let slots = [];
   /** The last picture drawn from a live battle, shown on while its last blow plays out. */
   let frozen = null;
+  /** The last living enemies seen before an action (so a freshly slain foe stays visible while its fall plays). */
+  let lastLiving = [];
   /** The effects playing: `{ t0, timeline }`, or null. */
   let fx = null;
+  /** Which pile overlay is currently open ('draw' | 'discard' | null). */
+  let pileOpen = null;
+  let toastTimer = null;
+  const arenaEl = el.stage?.querySelector('.battle-arena') ?? null;
+  const pileView = el.stage?.querySelector('#battle-pile-view') ?? null;
+  const pileTitle = pileView?.querySelector('#battle-pile-title') ?? null;
+  const pileNote = pileView?.querySelector('#battle-pile-note') ?? null;
+  const pileCards = pileView?.querySelector('#battle-pile-cards') ?? null;
+  const pileClose = pileView?.querySelector('#battle-pile-close') ?? null;
   /** Input is ignored until this time (the hit pause), and while the battle's end is being shown. */
   let lockedUntil = 0;
   /** The pending automatic End turn (AUTO_END_MS), or null. */
@@ -179,8 +194,22 @@ export function createBattlePanel(el, handlers, report) {
   const surface = attachCanvasSurface(el.canvas, (ctx, width, height) => {
     const sc = el.dialog.open ? handlers.scene() : null;
     let data;
+    const fxNow = fx ? now() - fx.t0 : 0;
+    const fxVis = fx ? visualsAt(fx.timeline, fxNow) : null;
+    const fxExtra = fx ? effectsAt(fx.timeline, fxNow) : null;
     if (sc) {
-      const enemies = battleEnemies(sc.battle);
+      let enemies = battleEnemies(sc.battle);
+      // Keep freshly fallen enemies in the lineup while their fall animation plays.
+      if (fxExtra?.falls?.length) {
+        const liveIds = new Set(enemies.map((e) => e.id));
+        const falling = fxExtra.falls
+          .filter((f) => !liveIds.has(f.who))
+          .map((f) => lastLiving.find((e) => e.id === f.who))
+          .filter(Boolean);
+        if (falling.length) enemies = [...enemies, ...falling];
+      } else {
+        lastLiving = enemies;
+      }
       syncSlots(enemies);
       frozen = { enemies, ground: sc.tileAt(sc.battle.origin()) };
       const me = sc.battle.player();
@@ -203,6 +232,14 @@ export function createBattlePanel(el, handlers, report) {
       data.recoil = me.dodge > 0 ? 0 : Math.max(0, back - me.block - (me.ward ?? 0));
     } else if (frozen && fx) data = { ...frozen, targets: [], previews: [] }; // the battle is over: its last blow plays out
     else return;
+    if (arenaEl) {
+      if (motion && fxExtra && fxExtra.shake > 0.05) {
+        const mag = fxExtra.shake * 3.5;
+        const sx = Math.sin(fxNow * 0.09) * mag;
+        const sy = Math.cos(fxNow * 0.13) * mag * 0.6;
+        arenaEl.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+      } else if (arenaEl.style.transform) arenaEl.style.transform = '';
+    }
     const line = lineupTiles(slots.length);
     const g = terrain3d();
     const cover = coverOf();
@@ -212,12 +249,53 @@ export function createBattlePanel(el, handlers, report) {
       width, height, view: lastView, ...data, slots, hovered, aim,
       tiles: g ? lineupTiltGround(lastView, line) : lineupGround(lastView, width, height, line),
       gl: g, t: now() / 1000, motion,
-      fx: fx ? visualsAt(fx.timeline, now() - fx.t0) : null,
+      fx: fxVis,
+      fxExtra,
     });
     if (g && motion && !ambient) { ambient = true; requestAnimationFrame(breathe); }
   }, report, { maxDpr: () => handlers.quality?.()?.overlayMaxDpr ?? 2 });
 
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+  /** Show a brief readable toast over the hand (refusals, tap-to-inspect enemies/tags). */
+  function showToast(text, { show = true } = {}) {
+    setText(el.message, text ?? '');
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    if (show && text) {
+      el.message.setAttribute('data-shown', '');
+      toastTimer = setTimeout(() => { el.message.removeAttribute('data-shown'); toastTimer = null; }, TOAST_MS);
+    } else el.message.removeAttribute('data-shown');
+  }
+  function closePile() {
+    pileOpen = null;
+    if (pileView) pileView.hidden = true;
+  }
+  function openPile(which) {
+    const sc = handlers.scene();
+    if (!sc || !pileView || !pileCards) return;
+    if (pileOpen === which) { closePile(); return; }
+    cancelAutoEnd();
+    pileOpen = which;
+    const cards = which === 'draw' ? (sc.battle.drawCards?.() ?? []) : (sc.battle.discardCards?.() ?? []);
+    setText(pileTitle, which === 'draw' ? `Draw pile (${cards.length})` : `Discard pile (${cards.length})`);
+    setText(pileNote, which === 'draw'
+      ? 'Shown alphabetically so draw order stays hidden.'
+      : 'Most recently played or discarded first.');
+    if (cards.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'battle-pile-view__empty';
+      li.textContent = which === 'draw' ? 'Draw pile is empty.' : 'Discard pile is empty.';
+      pileCards.replaceChildren(li);
+    } else {
+      pileCards.replaceChildren(...cards.map((c) => {
+        const li = document.createElement('li');
+        const face = createCardFace(cardFaceOf(c.id, { honed: c.honed, kind: c.kind, charges: c.charges }));
+        li.append(face);
+        return li;
+      }));
+    }
+    pileView.hidden = false;
+    pileClose?.focus({ preventScroll: true });
+  }
 
   function button(cls, text, label, data, { enabled = true, armed = false } = {}) {
     const b = document.createElement('button');
@@ -259,6 +337,7 @@ export function createBattlePanel(el, handlers, report) {
         const chip = part('span', 'battle-tag');
         chip.dataset.tag = t.split(' ')[0];
         chip.textContent = t;
+        chip.title = tagNote(t);
         return chip;
       }));
     }
@@ -307,7 +386,8 @@ export function createBattlePanel(el, handlers, report) {
     el.energy.style.setProperty('--fill', String(table.maxEnergy > 0 ? Math.min(1, table.energy / table.maxEnergy) : 0));
     for (const [pile, n, what] of [[el.drawPile, table.draw, 'Draw pile'], [el.discardPile, table.discard, 'Discard pile']]) {
       setText(pile, String(n));
-      pile.setAttribute('aria-label', `${what}: ${n}`);
+      pile.setAttribute('aria-label', `${what}: ${n} (press to inspect)`);
+      pile.title = `${what} (${n}) · press to inspect`;
       pile.classList.toggle('is-empty', n === 0);
     }
     const enemies = battleEnemies(b);
@@ -376,11 +456,11 @@ export function createBattlePanel(el, handlers, report) {
     let r;
     try { r = handlers.onAct(action); } finally { acting = false; }
     if (typeof r === 'string' || !r) {
-      setText(el.message, r ?? '');
+      showToast(r ?? '', { show: !!r });
       if (el.dialog.open) render();
       return;
     }
-    setText(el.message, r.text ?? '');
+    showToast(r.text ?? '', { show: false });
     const timeline = battleFx(r.events ?? []);
     handlers.onSound?.(soundsOf(timeline));
     const shown = motion && timeline.duration > 0;
@@ -411,8 +491,8 @@ export function createBattlePanel(el, handlers, report) {
         autoEnd = setTimeout(() => {
           autoEnd = null;
           const now2 = handlers.scene();
-          if (!el.dialog.open || !now2 || pending || !turnIsSpent(now2.battle)) return;
-          if (busy()) { autoEnd = setTimeout(() => { autoEnd = null; if (el.dialog.open && handlers.scene() && turnIsSpent(handlers.scene().battle)) take({ type: 'endTurn' }); }, Math.max(50, lockedUntil - now())); return; }
+          if (!el.dialog.open || !now2 || pending || pileOpen || !turnIsSpent(now2.battle)) return;
+          if (busy()) { autoEnd = setTimeout(() => { autoEnd = null; if (el.dialog.open && !pileOpen && handlers.scene() && turnIsSpent(handlers.scene().battle)) take({ type: 'endTurn' }); }, Math.max(50, lockedUntil - now())); return; }
           take({ type: 'endTurn' });
         }, AUTO_END_MS);
       }
@@ -433,10 +513,22 @@ export function createBattlePanel(el, handlers, report) {
   function sayWhy(index) {
     const sc = handlers.scene();
     const c = sc && battleHandButtons(sc.battle, null)[index];
-    if (c && !c.enabled) setText(el.message, `${c.title}: ${c.why}`);
+    if (c && !c.enabled) showToast(`${c.title}: ${c.why}`);
     return !!c && !c.enabled;
   }
 
+  el.drawPile?.addEventListener('click', () => openPile('draw'));
+  el.discardPile?.addEventListener('click', () => openPile('discard'));
+  pileClose?.addEventListener('click', closePile);
+  pileView?.addEventListener('click', (e) => { if (e.target === pileView) closePile(); });
+  for (const box of [el.enemies, el.you]) {
+    box?.addEventListener('click', (e) => {
+      const chip = e.target.closest('.battle-tag');
+      if (!chip) return;
+      e.stopPropagation();
+      showToast(tagNote(chip.textContent));
+    });
+  }
   el.basics.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-kind]');
     if (b && !b.disabled) begin({ kind: b.dataset.kind });
@@ -452,9 +544,10 @@ export function createBattlePanel(el, handlers, report) {
     else { pending = r.pending; render(); }
   });
   el.cancel.addEventListener('click', () => { pending = null; aim = null; render(); });
-  // The battle cannot be skipped: Escape drops a choice, and never closes the scene.
+  // The battle cannot be skipped: Escape closes a pile overlay or drops a choice, never the scene.
   el.dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
+    if (pileOpen) { closePile(); return; }
     if (pending) { pending = null; aim = null; render(); }
   });
 
@@ -512,8 +605,8 @@ export function createBattlePanel(el, handlers, report) {
       return;
     }
     // Nothing chosen: tapping looks (no turn).
-    if (foe) setText(el.message, `${foe.label} · ${ENEMY_TYPES[foe.type].behaviour}`);
-    else if (hexEquals(h, LINEUP_PLAYER)) setText(el.message, describeBattleStatus(sc.battle));
+    if (foe) showToast(`${foe.label} · ${ENEMY_TYPES[foe.type].behaviour}`);
+    else if (hexEquals(h, LINEUP_PLAYER)) showToast(describeBattleStatus(sc.battle));
   });
   el.canvas.addEventListener('pointermove', (e) => {
     const h = hexOf(e);
@@ -575,7 +668,7 @@ export function createBattlePanel(el, handlers, report) {
         drag = null;
         pending = null;
         aim = null;
-        if (why) { if (lifted) setText(el.message, why); render(); } else if (chosen?.action) take(chosen.action);
+        if (why) { if (lifted) showToast(why); render(); } else if (chosen?.action) take(chosen.action);
         else if (up && play) take(play);
         else render();
       },
@@ -592,15 +685,17 @@ export function createBattlePanel(el, handlers, report) {
   return {
     /** Open the scene (or refresh it) for the battle under way; `message` is what to show for the last turn. */
     show(message) {
-      if (message !== undefined) setText(el.message, message);
+      if (message !== undefined) showToast(message, { show: false });
       if (!el.dialog.open) {
         pending = null;
         aim = null;
         sig = null;
         fx = null;
         frozen = null;
+        lastLiving = [];
         slots = [];
         drag = null;
+        closePile();
         el.dialog.showModal();
         hand.start();
       }
@@ -611,6 +706,10 @@ export function createBattlePanel(el, handlers, report) {
       hovered = null;
       aim = null;
       drag = null;
+      closePile();
+      if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+      el.message?.removeAttribute('data-shown');
+      if (arenaEl) arenaEl.style.transform = '';
       hand.stop();
       if (endTimer) { clearTimeout(endTimer); endTimer = null; }
       cancelAutoEnd();

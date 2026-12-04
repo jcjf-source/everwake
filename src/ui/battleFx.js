@@ -27,7 +27,15 @@ export const FX = Object.freeze({
   /** The hold after your own blow lands; a heavy one (HEAVY damage or more) holds longer. */
   pause: 80,
   heavyPause: 140,
+  /** Duration of attacker lunges, impact bursts, stage shake, and a fallen foe sinking. */
+  lunge: 220,
+  burst: 260,
+  shake: 200,
+  fall: 420,
 });
+
+/** Counter-attack step names (systems/battle.js) that sound and flash as a parry. */
+const COUNTER_NAMES = new Set(['counter', 'parry', 'coil', 'hackles']);
 
 /** Damage from one card that counts as a heavy blow. */
 export const HEAVY = 8;
@@ -54,9 +62,13 @@ export function battleFx(events) {
   const pause = own >= HEAVY ? FX.heavyPause : own > 0 ? FX.pause : 0;
   let t = 0;
   let enemyPhase = false;
-  const float = (who, text, tone, at = t + pause) => items.push({ at, kind: 'float', who, text, tone });
+  const float = (who, text, tone, at = t + pause, heavy = false) => items.push({ at, kind: 'float', who, text, tone, ...(heavy ? { heavy: true } : {}) });
   const sound = (name, at = t) => items.push({ at, kind: 'sound', name });
   const flash = (who, at = t) => items.push({ at, kind: 'flash', who });
+  const lunge = (who, at = t) => items.push({ at, kind: 'lunge', who });
+  const burst = (who, style, at = t) => items.push({ at, kind: 'burst', who, style });
+  const shake = (strength, at = t) => items.push({ at, kind: 'shake', strength });
+  const fall = (who, at = t) => items.push({ at, kind: 'fall', who });
   /** An enemy begins its act: a beat after whatever came before. */
   const beat = () => {
     t = enemyPhase ? t + FX.step : t + pause + FX.step / 2;
@@ -65,14 +77,26 @@ export function battleFx(events) {
 
   for (const e of events) {
     switch (e.type) {
-      case 'battleStrike':
+      case 'battleStrike': {
+        const big = e.damage >= HEAVY;
+        lunge('player');
         flash(e.id);
-        if (e.damage > 0) float(e.id, `−${e.damage}`, 'damage');
-        else float(e.id, e.blocked ? 'Blocked' : '0', 'block');
-        sound(e.damage >= HEAVY ? 'heavy' : e.damage > 0 ? 'strike' : 'guarded');
+        if (e.damage > 0) {
+          float(e.id, `−${e.damage}`, 'damage', t + pause, big);
+          burst(e.id, e.blocked > 0 ? 'shatter' : big ? 'heavy' : 'slash');
+          if (big) shake(2);
+          sound(big ? 'heavy' : 'strike');
+          if (e.blocked > 0) sound('shatter', t + 30);
+        } else {
+          float(e.id, e.blocked ? 'Blocked' : '0', 'block');
+          if (e.blocked) burst(e.id, 'parry');
+          sound('guarded');
+        }
         break;
+      }
       case 'battleSplash': case 'battleThorns':
         flash(e.id);
+        burst(e.id, 'slash');
         float(e.id, `−${e.damage}`, 'damage');
         break;
       case 'battleStatus':
@@ -91,7 +115,15 @@ export function battleFx(events) {
       case 'battlePain': if (e.damage > 0) { flash('player'); float('player', `−${e.damage}`, 'damage', t); sound('bleed'); } break;
       case 'battleMend': float('player', 'Bleeding stopped', 'heal', t); sound('heal'); break;
       case 'battleLater': float('player', 'Next turn', 'status', t); sound('status'); break;
-      case 'battleBurst': flash(e.id); float(e.id, `−${e.damage}`, 'damage'); sound(e.damage >= HEAVY ? 'heavy' : 'strike'); break;
+      case 'battleBurst': {
+        const big = e.damage >= HEAVY;
+        flash(e.id);
+        burst(e.id, big ? 'heavy' : 'slash');
+        if (big) shake(2);
+        float(e.id, `−${e.damage}`, 'damage', t + pause, big);
+        sound(big ? 'heavy' : 'strike');
+        break;
+      }
       case 'battleResisted': float(e.id, e.status === 'staggered' ? 'Unshaken' : 'Won’t sleep', 'miss'); break;
       case 'battleBurn':
         if (!enemyPhase) beat();
@@ -107,15 +139,35 @@ export function battleFx(events) {
       case 'battleEnergy': float('player', `+${e.energy} energy`, 'status', t); sound('energy'); break;
       case 'battleDraw': if (e.drawn) sound('draw', t + 60); break;
       case 'battleCardSpent': sound('spent', t + 90); break;
-      case 'battleEnemyAttack':
+      case 'battleEnemyAttack': {
         beat();
+        const isCounter = COUNTER_NAMES.has(e.name);
+        if (e.id !== undefined) lunge(e.id, t);
         flash('player');
-        if (e.damage > 0) { float('player', `−${e.damage}`, 'damage', t); sound(e.damage >= HEAVY ? 'heavyHurt' : 'hurt'); } else { float('player', 'Blocked', 'block', t); sound('guarded'); }
+        if (e.damage > 0) {
+          const big = e.damage >= HEAVY;
+          float('player', `−${e.damage}`, 'damage', t, big);
+          burst('player', isCounter ? 'parry' : big ? 'heavy' : 'slash', t);
+          shake(big ? 2 : 1, t);
+          sound(isCounter ? 'parry' : big ? 'heavyHurt' : 'hurt');
+        } else {
+          float('player', 'Blocked', 'block', t);
+          burst('player', 'parry', t);
+          sound(isCounter ? 'parry' : 'guarded');
+        }
         if (e.bleed) float('player', `Bleed ${e.bleed}`, 'status', t + 120);
         break;
-      case 'battleEnemyMissed': beat(); float('player', 'Miss', 'miss', t); sound('dodge'); break;
+      }
+      case 'battleEnemyMissed': beat(); if (e.id !== undefined) lunge(e.id, t); float('player', 'Miss', 'miss', t); sound('dodge'); break;
       case 'battleEnemyWait': beat(); if (e.block) { float(e.id, `+${e.block} block`, 'block', t); sound('block'); } break;
-      case 'battleEnemyBroken': beat(); float(e.id, 'Ward broken', 'miss', t); sound('guarded'); break;
+      case 'battleEnemyBroken':
+        beat();
+        flash(e.id, t);
+        burst(e.id, 'shatter', t);
+        shake(1, t);
+        float(e.id, 'Ward broken!', 'break', t, true);
+        sound('shatter');
+        break;
       case 'battleEnemyPhase': float(e.id, 'Hurt: it stands harder', 'status', t + 160); sound('roar', t + 160); break;
       case 'battleEnemyDefend':
         beat(); float(e.id, `+${e.block} block`, 'block', t); sound('block');
@@ -124,7 +176,12 @@ export function battleFx(events) {
         break;
       case 'battleEnemyWard': beat(); float(e.id, `Ward +${e.block}`, 'block', t); sound('block'); break;
       case 'battleEnemyRoar': beat(); float(e.id, `+${e.rage} attack`, 'status', t); sound('roar'); break;
-      case 'battleEnemyDown': sound('down', (enemyPhase ? t : t + pause) + 60); break;
+      case 'battleEnemyDown': {
+        const at = (enemyPhase ? t : t + pause) + 60;
+        fall(e.id, at);
+        sound('down', at);
+        break;
+      }
       case 'battleArrived': sound('arrive', t + FX.step / 2); break;
       case 'battleTurn': sound('turn', t + FX.step / 2); break;
       case 'battleWon': sound('win', (enemyPhase ? t : t + pause) + 220); break;
@@ -133,8 +190,9 @@ export function battleFx(events) {
       default: break;
     }
   }
+  const span = (x) => (x.kind === 'float' ? FX.float : x.kind === 'fall' ? FX.fall : x.kind === 'burst' ? FX.burst : x.kind === 'lunge' ? FX.lunge : x.kind === 'shake' ? FX.shake : FX.flash);
   const visual = items.filter((x) => x.kind !== 'sound');
-  const duration = visual.length ? Math.max(...visual.map((x) => x.at + (x.kind === 'float' ? FX.float : FX.flash))) : 0;
+  const duration = visual.length ? Math.max(...visual.map((x) => x.at + span(x))) : 0;
   return { items, pause, duration };
 }
 
@@ -154,8 +212,29 @@ export function visualsAt(fx, now) {
     if (x.kind === 'float') {
       const n = seen.get(x.who) ?? 0;
       seen.set(x.who, n + 1);
-      if (now >= x.at && now < x.at + FX.float) floats.push({ who: x.who, text: x.text, tone: x.tone, p: (now - x.at) / FX.float, n });
+      if (now >= x.at && now < x.at + FX.float) floats.push({ who: x.who, text: x.text, tone: x.tone, p: (now - x.at) / FX.float, n, ...(x.heavy ? { heavy: true } : {}) });
     } else if (x.kind === 'flash' && now >= x.at && now < x.at + FX.flash) flashes.push({ who: x.who, p: (now - x.at) / FX.flash });
   }
   return { floats, flashes };
+}
+
+/** Motion & impact visuals active at `now` ms: lunges, canvas impact bursts, stage shake, and fallen enemy sinks. */
+export function effectsAt(fx, now) {
+  const lunges = [];
+  const bursts = [];
+  const falls = [];
+  let shake = 0;
+  for (const x of fx.items) {
+    if (x.kind === 'lunge' && now >= x.at && now < x.at + FX.lunge) {
+      lunges.push({ who: x.who, p: (now - x.at) / FX.lunge });
+    } else if (x.kind === 'burst' && now >= x.at && now < x.at + FX.burst) {
+      bursts.push({ who: x.who, style: x.style, p: (now - x.at) / FX.burst });
+    } else if (x.kind === 'fall' && now >= x.at) {
+      falls.push({ who: x.who, p: Math.min(1, (now - x.at) / FX.fall) });
+    } else if (x.kind === 'shake' && now >= x.at && now < x.at + FX.shake) {
+      const p = (now - x.at) / FX.shake;
+      shake = Math.max(shake, x.strength * (1 - p));
+    }
+  }
+  return { lunges, bursts, falls, shake };
 }

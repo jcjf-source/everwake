@@ -299,12 +299,23 @@ export function createSanctuaryPanel(el, handlers) {
     render();
     el.starts.querySelector(`button[data-key="${btn.dataset.key}"]`)?.focus();
   });
+  /** Briefly highlight the matching row after an upgrade, research, study or craft. */
+  function flashRow(container, selector) {
+    if (!motion) return;
+    const row = container?.querySelector(selector)?.closest('.pack-row');
+    if (!row) return;
+    row.classList.remove('is-flashed');
+    void row.offsetWidth;
+    row.classList.add('is-flashed');
+  }
+
   el.upgrades.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-upgrade]');
     if (!btn || btn.disabled) return;
     const id = btn.dataset.upgrade;
     el.message.textContent = handlers.onBuy(id);
     render();
+    flashRow(el.upgrades, `button[data-upgrade="${id}"]`);
     // Keep focus on the same button; if it is now disabled (maxed or not
     // affordable), move it to Set out rather than losing it to the page.
     const same = el.upgrades.querySelector(`button[data-upgrade="${id}"]`);
@@ -324,6 +335,7 @@ export function createSanctuaryPanel(el, handlers) {
     const key = btn.dataset.key;
     el.message.textContent = handlers.onCraft(key.slice('craft:'.length));
     render();
+    flashRow(el.crafts, `button[data-key="${key}"]`);
     refocus(el.crafts.querySelector(`button[data-key="${key}"]`));
   });
   el.pouch.addEventListener('click', (e) => {
@@ -392,6 +404,7 @@ export function createSanctuaryPanel(el, handlers) {
       el.message.textContent = kind === 'research' ? handlers.onResearch(id)
         : handlers.onStudy(kind === 'relic' ? { relic: id } : { sample: id });
       render();
+      flashRow(el.research, `button[data-key="${key}"]`);
       const same = el.research.querySelector(`button[data-key="${key}"]`);
       (same && !same.disabled ? same : el.research.querySelector('button:not(:disabled)') ?? el.setOut).focus();
     });
@@ -506,6 +519,18 @@ export function createSanctuaryPanel(el, handlers) {
     renderStarts(v);
     renderLeads(v);
     picker?.render();
+    // Mark tabs that have affordable upgrades, ready Workshop projects/studies, or craftable cards.
+    const counts = {
+      insight: (v.upgrades ?? []).filter((u) => u.check?.ok).length,
+      workshop: (v.research?.projects ?? []).filter((p) => p.check?.ok).length
+        + (v.research?.studies ?? []).filter((s) => s.check?.ok).length,
+      prepare: (v.crafts ?? []).filter((c) => c.check?.ok).length,
+    };
+    for (const t of tabs) {
+      const n = counts[t.dataset.tab] ?? 0;
+      if (n > 0) t.dataset.badge = String(n);
+      else delete t.dataset.badge;
+    }
     el.setOut.textContent = setOutText(v.next, from && v.starts.find((s) => s.at.q === from.q && s.at.r === from.r)?.name);
   }
 

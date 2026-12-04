@@ -745,6 +745,7 @@ button.wake-bar__home:disabled::after { content: none; }
 /* With healing above it, the column starts a little above the middle, and never higher than just under the status panel. */
 .hud-pack:has(.hud-heal:not([hidden])) { top: max(16rem, calc(50% - 8rem)); transform: none; }
 .hud-button--pack {
+  position: relative;
   width: 4.6rem;
   height: 5.2rem;
   padding: 0.25rem 0 0.3rem;
@@ -1255,7 +1256,20 @@ button.wake-bar__home:disabled::after { content: none; }
   margin: 0 0 1.1rem;
   border-bottom: 1px solid var(--gold-line);
 }
+.hud-button--pack[data-badge]::after {
+  content: "";
+  position: absolute;
+  top: 0.42rem;
+  right: 0.45rem;
+  width: 0.56rem;
+  height: 0.56rem;
+  border-radius: 50%;
+  background: var(--gold-hi);
+  box-shadow: 0 0 0 2px rgba(14, 19, 17, 0.92), 0 0 8px rgba(232, 200, 128, 0.7);
+  pointer-events: none;
+}
 .tabs__tab {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   min-height: 3rem;
@@ -1280,6 +1294,23 @@ button.wake-bar__home:disabled::after { content: none; }
   background: linear-gradient(180deg, rgba(201, 169, 92, 0.2), rgba(201, 169, 92, 0.04));
   border-color: var(--gold-line);
   box-shadow: inset 0 -3px 0 var(--gold);
+}
+.tabs__tab[data-badge]::after {
+  content: attr(data-badge);
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  margin-left: 0.32rem;
+  padding: 0 0.28rem;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #16140c;
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
 }
 .tabs__panel[hidden] { display: none; }
 /* A narrow screen: five tabs must share it, so smaller words and no tab running into the next. */
@@ -1664,6 +1695,17 @@ button.wake-bar__home:disabled::after { content: none; }
 .event-outcome__lines { margin: 0 0 1.2rem; padding-left: 1.2rem; font-size: 1.05rem; line-height: 1.5; color: var(--gold-hi); }
 .event-outcome__lines li + li { margin-top: 0.3rem; }
 .event-outcome .hud-button { min-width: 10rem; min-height: 3.2rem; font-size: 1.08rem; }
+.event-intro-skip {
+  display: none;
+  margin: 0.4rem 0 0;
+  text-align: center;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: var(--fog);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.event-dialog[data-intro] .event-intro-skip { display: block; }
 /* A narrow screen: the tiles stack, each with its card beside its text. */
 @media (max-width: 620px) {
   .event-dialog h2 { font-size: 1.7rem; }

@@ -83,6 +83,9 @@ export function createHud(el, handlers) {
     });
   }
   let actionsSig = null;
+  /** Previous carried resource counts, so newly increased counts pop briefly. */
+  const prevInv = new Map();
+  let invSeeded = false;
   /** When the readout last changed, and whether the player lets things move. */
   let readoutAt = 0;
   const motion = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -142,7 +145,8 @@ export function createHud(el, handlers) {
       el.inventory.replaceChildren(...entries.map((e) => {
         const span = document.createElement('span');
         const full = e.cap != null && e.count >= e.cap;
-        span.className = `inv-item${e.count > 0 ? '' : ' inv-item--empty'}${full ? ' inv-item--full' : ''}`;
+        const grew = invSeeded && e.count > (prevInv.get(e.id) ?? 0);
+        span.className = `inv-item${e.count > 0 ? '' : ' inv-item--empty'}${full ? ' inv-item--full' : ''}${grew && motion ? ' is-bumped' : ''}`;
         span.dataset.resource = e.id;
         span.title = e.cap != null ? `${e.name} ${e.count} of ${e.cap}${full ? ' (pack full)' : ''}` : `${e.name} ${e.count}`;
         const art = itemIcon(e.id);
@@ -151,6 +155,8 @@ export function createHud(el, handlers) {
         if (full) span.insertAdjacentHTML('beforeend', '<span class="sr-only"> (pack full)</span>');
         return span;
       }));
+      for (const e of entries) prevInv.set(e.id, e.count);
+      invSeeded = true;
     },
     /**
      * What can be done here (`[{ key, kind: 'use' | 'interact' | 'gather' |

@@ -215,7 +215,7 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
     const r = s * 0.21 * 0.42;
     ctx.beginPath();
     for (const p of pois) {
-      if (!(p.left > 0) || p.poi.type === 'waystone' || p.poi.type === 'pass') continue;
+      if (!(p.left > 0) || p.poi.type === 'waystone' || p.poi.type === 'pass' || p.guard) continue;
       const c = top(p.at);
       glint(ctx, c.x, c.y, r);
     }
@@ -224,6 +224,27 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
     ctx.lineWidth = Math.max(1, r * 0.25);
     ctx.strokeStyle = 'rgba(24,26,24,0.7)';
     ctx.stroke();
+    // Guarded (Mastery-granting) sites wear a warm crimson-gold crest above the glint spot.
+    let anyGuard = false;
+    ctx.beginPath();
+    for (const p of pois) {
+      if (!(p.left > 0) || !p.guard) continue;
+      anyGuard = true;
+      const c = top(p.at);
+      const gr = r * 1.35;
+      ctx.moveTo(c.x, c.y - gr);
+      ctx.lineTo(c.x + gr * 0.85, c.y);
+      ctx.lineTo(c.x, c.y + gr);
+      ctx.lineTo(c.x - gr * 0.85, c.y);
+      ctx.closePath();
+    }
+    if (anyGuard) {
+      ctx.fillStyle = 'rgb(228,118,92)';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.2, r * 0.35);
+      ctx.strokeStyle = 'rgb(244,218,146)';
+      ctx.stroke();
+    }
     return;
   }
 
@@ -275,9 +296,25 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
     ctx.globalAlpha = base;
     if (live && withGlint && p.poi.type !== 'waystone' && p.poi.type !== 'pass') {
       ctx.beginPath();
-      glint(ctx, c.x + u * 1.0, c.y - u * 0.95, u * 0.42);
-      ctx.fillStyle = 'rgb(240,212,140)';
-      ctx.fill();
+      if (p.guard) {
+        const gx = c.x + u * 1.0;
+        const gy = c.y - u * 0.95;
+        const gr = u * 0.52;
+        ctx.moveTo(gx, gy - gr);
+        ctx.lineTo(gx + gr * 0.85, gy);
+        ctx.lineTo(gx, gy + gr);
+        ctx.lineTo(gx - gr * 0.85, gy);
+        ctx.closePath();
+        ctx.fillStyle = 'rgb(228,118,92)';
+        ctx.fill();
+        ctx.lineWidth = Math.max(1, u * 0.14);
+        ctx.strokeStyle = 'rgb(244,218,146)';
+        ctx.stroke();
+      } else {
+        glint(ctx, c.x + u * 1.0, c.y - u * 0.95, u * 0.42);
+        ctx.fillStyle = 'rgb(240,212,140)';
+        ctx.fill();
+      }
     }
   }
 }

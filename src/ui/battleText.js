@@ -39,6 +39,30 @@ export const STATUS_TEXT = Object.freeze({
 /** What each lasting gift of your own is called. */
 const BUFF_TEXT = Object.freeze({ might: 'Might', focus: 'Focus', ward: 'Ward' });
 
+/** Plain-language explanation for any status, buff, or elite affix chip on a battle plate. */
+const TAG_NOTES = Object.freeze({
+  Block: 'Block: absorbs that much incoming damage until your next turn.',
+  Ward: 'Ward: lasting block that stays between turns until broken.',
+  Dodging: 'Dodging: the next enemy attack misses you completely.',
+  Might: 'Might: your strikes deal that much more damage for the rest of this fight.',
+  Focus: 'Focus: your spells deal that much more damage for the rest of this fight.',
+  Bleed: `Bleed: ${STATUS_TEXT.bleed.about}.`,
+  Burn: `Burn: ${STATUS_TEXT.burn.about}.`,
+  Exposed: `Exposed: ${STATUS_TEXT.exposed.about}.`,
+  Staggered: `Staggered: ${STATUS_TEXT.staggered.about}.`,
+  Asleep: `Asleep: ${STATUS_TEXT.lulled.about}.`,
+});
+
+/** Tooltip / toast explanation for a plate tag chip (e.g. "Exposed 2", "Warded +4", "Block 5"). */
+export function tagNote(tag) {
+  const key = String(tag ?? '').split(' ')[0];
+  if (Object.hasOwn(TAG_NOTES, key)) return TAG_NOTES[key];
+  const lowerKey = key.toLowerCase();
+  const affix = Object.values(AFFIXES).find((a) => a.name.toLowerCase() === lowerKey);
+  if (affix) return `${affix.name}: ${affix.about}`;
+  return tag;
+}
+
 /** What an enemy's named step is called when it acts ("charges into you"), by step name. */
 const ATTACK_VERB = Object.freeze({
   charge: 'charges into you', bite: 'bites', mob: 'mobs you', blast: 'looses its light at you', maul: 'mauls you',
