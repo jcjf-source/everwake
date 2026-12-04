@@ -207,13 +207,13 @@ function routeTo(game, to) {
 
 // ---------------------------------------------------------------- the way home
 
-/** A waystone is the way home only when it is reached below Surging (a hold of three waves at most). */
-const HOLD_BELOW = WAKE_BANDS[3].from;
+/** A waystone is the way home only when it is reached below Breaking (a hold of two waves at most). */
+const HOLD_BELOW = WAKE_BANDS[4].from;
 
 /**
  * The cheapest way to leave from here, by the Wake on arrival: the sanctuary
  * (the Home estimate) or, at `holdHealth` or more, a known waystone nearer
- * than the sanctuary reached below Surging (HOLD_BELOW), whose hold won ends the
+ * than the sanctuary reached below Breaking (HOLD_BELOW), whose hold won ends the
  * expedition (one not yet attuned is touched first, to attune it). `{ status: 'home' | 'noRoute' }`, or
  * `{ status: 'ok', at, waystone, steps, wakeAfter, health, … }`.
  */

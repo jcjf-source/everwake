@@ -104,9 +104,11 @@ export const WAKESTORM = Object.freeze({
 /**
  * Waystones and the hold (W09; docs/EXPLORATION_REWORK.md §8). Draft values,
  * for W14 to tune. Activating a waystone starts a hold: a battle on its hex
- * that lasts `turns` battle turns, with `wavesBase + wavesPerBand × band`
- * waves of `waveSize` enemies (Quiet 1 wave … Breaking 5); the first wave is
- * there at the start and the rest arrive spread over the hold. Lived
+ * that lasts `turns` battle turns, with `wavesByBand[band]` waves of
+ * `waveSize` enemies (Quiet and Stirring 1, Restless and Surging 2,
+ * Breaking 3; it was one more a band, Breaking 5, and the enemies pile up,
+ * so a hold past Restless was all but lost: `node tools/sim/holds.mjs`);
+ * the first wave is there at the start and the rest arrive spread over the hold. Lived
  * through, the waystone opens and returns you to the sanctuary with
  * everything you carry. An expedition set out from an attuned waystone
  * starts at Wake `setOutWake`. Activating adds no Wake of its own.
@@ -116,8 +118,7 @@ export const WAKESTORM = Object.freeze({
  */
 export const HOLD = Object.freeze({
   turns: 6,
-  wavesBase: 1,
-  wavesPerBand: 1,
+  wavesByBand: Object.freeze([1, 1, 2, 2, 3]),
   waveSize: 1,
   setOutWake: 10,
   perTier: Object.freeze({ inner: 1, mid: 4, deep: 6 }),

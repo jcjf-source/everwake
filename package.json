@@ -15,6 +15,7 @@
     "sim": "node tools/sim/expeditions.mjs",
     "sim:battles": "node tools/sim/battles.mjs",
     "sim:cards": "node tools/sim/cards.mjs",
+    "sim:holds": "node tools/sim/holds.mjs",
     "fuzz": "node tools/sim/fuzz.mjs"
   },
   "engines": {
