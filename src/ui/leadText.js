@@ -8,6 +8,7 @@ import { loreDef, LORE } from '../data/lore.js';
 import { itemDef } from '../data/items.js';
 import { relicDef } from '../data/relics.js';
 import { bearing } from './poiText.js';
+import { bearingOf } from './bearings.js';
 
 const leadName = (id) => leadDef(id)?.name ?? 'a place';
 
@@ -26,6 +27,12 @@ export function describeLeadEvent(e) {
     case 'loreFound': return `Lore ${e.number}: ${e.title}, noted in your journal`;
     case 'leadFound': return `A lead: ${leadName(e.lead).toLowerCase()}. Its search circle is on your map`;
     case 'leadRevealed': return `You have found it: ${leadName(e.lead).toLowerCase()}`;
+    case 'leadTrail': {
+      const dir = bearingOf(e.from, e.to);
+      if (e.distance <= 2) return `Very close — fresh signs lie just to the ${dir}`;
+      if (e.distance <= 4) return `Signs of the trail lead ${dir}`;
+      return `Faint traces point ${dir}`;
+    }
     case 'leadSearched': return `You search ${leadName(e.lead).toLowerCase()}`;
     case 'remainsRecovered': {
       const what = [bundle(e.items), ...e.relics.map((id) => relicDef(id)?.name ?? id)].filter(Boolean).join(', ');

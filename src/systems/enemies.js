@@ -54,6 +54,7 @@
  * Simulation only (no DOM).
  */
 import { anomalyAt } from './anomalies.js';
+import { weatherOf } from './weather.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { TERRAIN } from '../data/terrain.js';
 import { DIRECTIONS, hexAdd, hexDistance, hexEquals, hexKey } from '../world/hex.js';
@@ -397,7 +398,9 @@ function actEnemy(game, enemy, { turn }) {
   let detected = false;
   let interrupt = false;
   let engaged = false;
-  const moves = turn % def.moveEvery === 0;
+  // Fog dulls the Hound's scent, slowing it to every second turn.
+  const pace = def.hunter && weatherOf(game).kind === 'fog' ? Math.max(2, def.moveEvery) : def.moveEvery;
+  const moves = turn % pace === 0;
   const where = () => ({ q: enemy.position.q, r: enemy.position.r });
 
   if (enemy.mode === 'idle' && notices(game, enemy)) {

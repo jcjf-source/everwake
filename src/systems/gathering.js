@@ -16,6 +16,8 @@ import { hexDistance, hexNeighbor, DIRECTIONS } from '../world/hex.js';
 import { planRoute } from './movement.js';
 import { addItem, roomFor } from './inventory.js';
 import { effectsOf } from '../data/upgrades.js';
+import { weatherOf } from './weather.js';
+import { inSanctuaryWard } from './enemies.js';
 
 /** Hexes away from a node that the player may gather it from. */
 export const GATHER_REACH = 1;
@@ -63,7 +65,11 @@ export function checkGather(game, at) {
  */
 export function gatherFrom(game, at) {
   const { node, def } = nodeState(game, at);
-  const amount = Math.min(def.yield + effectsOf(game).gather, roomFor(game.player.inventory, node.resource)); // Scavenger (Task 12)
+  // A light drizzle in the wilds softens soil and yields an extra herb when foraging.
+  const weatherBonus = node.resource === 'herbs'
+    && !inSanctuaryWard(game.world, game.player.position)
+    && weatherOf(game).kind === 'drizzle' ? 1 : 0;
+  const amount = Math.min(def.yield + effectsOf(game).gather + weatherBonus, roomFor(game.player.inventory, node.resource)); // Scavenger (Task 12)
   game.changes.recordGather(at, 1);
   const total = addItem(game.player.inventory, node.resource, amount);
   const left = nodeState(game, at).left;

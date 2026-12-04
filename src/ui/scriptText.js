@@ -49,14 +49,21 @@ export function describeScriptEvent(e) {
     case 'inscriptionCopied': return 'You copy the marks into your journal';
     case 'landTurned':
       return `The land has turned over in its sleep: ${e.count === 1 ? 'one place you had emptied is' : `${e.count} places you had emptied are`} not as you left ${e.count === 1 ? 'it' : 'them'}`;
-    case 'campMade': return 'You make camp';
+    case 'campMade': return e.sheltered ? 'You make camp out of sight of the open land' : 'You make camp';
     case 'deeperOffered': return '';
     default: return null;
   }
 }
 
 /** The Make camp button. */
-export const campButton = () => ({ text: 'Make camp', short: 'Camp', where: '', label: 'Make camp: one evening by a fire, once an expedition. The fire wakes the land a little.' });
+export const campButton = (o = {}) => ({
+  text: 'Make camp',
+  short: 'Camp',
+  where: '',
+  label: o.quiet
+    ? 'Make camp: one evening by a quiet fire (sheltered or masked by rain, less Wake), once an expedition.'
+    : 'Make camp: one evening by a fire, once an expedition. The fire wakes the land a little.',
+});
 
 /** Why making camp was refused. */
 export function describeCampRefused(reason) {

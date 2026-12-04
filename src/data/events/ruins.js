@@ -219,6 +219,11 @@ export const RUINS_EVENTS = Object.freeze([
         label: 'Follow the tracks',
         outcomes: [{ weight: 1, text: 'They lead to a cold camp on a rise. Whoever made it left in a hurry, and you can see a long way from here.', effects: [{ reveal: 4 }, { reward: 'satchel' }] }],
       },
+      {
+        label: 'Slip the catch the ledger described',
+        requires: { knowledge: 'companyLedger' },
+        outcomes: [{ weight: 1, text: 'A thin slot under the lintel, just as the company noted. The door swings in without a sound.', effects: [{ chain: 'ruinsSealedVault' }] }],
+      },
       leave('Whatever is in there can stay there.'),
     ],
   },
@@ -284,6 +289,11 @@ export const RUINS_EVENTS = Object.freeze([
       {
         label: 'Read the inscriptions over the door',
         outcomes: [{ weight: 1, text: 'Instructions for the dead, and for the living who tend them. Some of it you can use.', effects: [{ wake: 4 }, { blueprint: true }] }],
+      },
+      {
+        label: 'Let the Glass Moth drift along the niches',
+        requires: { relic: 'glassMoth' },
+        outcomes: [{ weight: 1, text: 'It settles on a single cold niche untouched by the watch, and the walls stay quiet as you reach in.', effects: [{ reward: 'cache' }, { reveal: 6 }] }],
       },
       leave('You back out the way you came, quietly.'),
     ],

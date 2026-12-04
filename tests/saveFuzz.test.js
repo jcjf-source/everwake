@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { fuzz } from '../tools/sim/fuzz.mjs';
 
 for (const run of [
-  { seeds: ['sim-5'], strategies: ['rusher'], expeditions: 1 },
+  { seeds: ['sim-5'], strategies: ['rusher'], expeditions: 2 },
   { seeds: ['sim-1'], strategies: ['cautious'], expeditions: 2 },
 ]) {
   test(`saves made in play load and play on the same (${run.seeds} ${run.strategies}, ${run.expeditions} expedition(s))`, () => {

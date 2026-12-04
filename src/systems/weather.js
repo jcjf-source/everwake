@@ -46,6 +46,21 @@ export function weatherOf(game) {
   return { kind, ...WEATHER[kind] };
 }
 
+/**
+ * Next weather change within `ahead` turns (deterministic lookahead over `weatherAt`),
+ * or null if steady. Returns `{ kind, inTurns }`.
+ */
+export function weatherForecast(game, ahead = 10) {
+  const seed = game?.world?.seedNumber;
+  const turn = game?.clock?.turn ?? 0;
+  const now = weatherAt(seed, turn);
+  for (let dt = 1; dt <= ahead; dt++) {
+    const next = weatherAt(seed, turn + dt);
+    if (next !== now) return { kind: next, inTurns: dt };
+  }
+  return null;
+}
+
 /** Sight `base` as the weather leaves it (never below MIN_SIGHT, or `base` if that is less). */
 export const weatheredSight = (game, base) => Math.max(Math.min(base, MIN_SIGHT), base - weatherOf(game).sight);
 

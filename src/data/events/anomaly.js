@@ -23,7 +23,7 @@ export const ANOMALY_EVENTS = Object.freeze([
     text: 'At the heart of the still ground lies a pool. The water doesn’t ripple when you drop a stone in. It doesn’t even make a sound.',
     options: [
       { label: 'Wade in', outcomes: [{ weight: 1, text: 'The cold closes over every wound you have, and closes them. The land feels you there the whole time.', effects: [{ heal: 99 }, { wake: 20 }] }] },
-      { label: 'Study the water', outcomes: [{ weight: 1, text: 'You watch it a long time, testing it with stones and a stick, until you understand the ground around it.', effects: [{ study: 'stillwater' }] }] },
+      { label: 'Study the water', outcomes: [{ weight: 1, text: 'You watch it a long time, testing it with stones and a stick. Its stillness stays with you.', effects: [{ study: 'stillwater' }, { wake: -4 }] }] },
       { label: 'Fill a flask', outcomes: [{ weight: 1, text: 'The water goes into the flask without a sound, and lies still in it.', effects: [{ items: { stillwaterSample: 1 } }] }] },
       {
         label: 'Throw in something you don’t need',
@@ -49,7 +49,7 @@ export const ANOMALY_EVENTS = Object.freeze([
           { weight: 1, text: 'The current catches you and throws you down hard, but you keep hold of what you grabbed.', effects: [{ damage: 4 }, { reward: 'reliquary' }] },
         ],
       },
-      { label: 'Study the currents', outcomes: [{ weight: 1, text: 'You drop leaves and watch where they go, until you can see the river in the air.', effects: [{ study: 'drift' }] }] },
+      { label: 'Study the currents', outcomes: [{ weight: 1, text: 'You drop leaves and watch where they go, reading the air for yards around.', effects: [{ study: 'drift' }, { reveal: 5 }] }] },
       { label: 'Pick over the edges', outcomes: [{ weight: 1, text: 'Driftwood and stones the current has polished smooth, and a jar you hold open to the wind until something turns inside it.', effects: [{ items: { driftSample: 1 } }, { reward: 'materials' }] }] },
     ],
   },
@@ -85,7 +85,7 @@ export const ANOMALY_EVENTS = Object.freeze([
           { weight: 1, text: 'It takes longer than you hoped. Your lungs burn by the end.', effects: [{ damage: 6 }, { reward: 'reliquary' }] },
         ],
       },
-      { label: 'Study the fog', outcomes: [{ weight: 1, text: 'You learn its edges and how it hides you, and how it hurts.', effects: [{ study: 'mirefog' }] }] },
+      { label: 'Study the fog', outcomes: [{ weight: 1, text: 'You learn its edges and how it hides you, and trace the ground beyond its rim.', effects: [{ study: 'mirefog' }, { reveal: 4 }, { wake: -3 }] }] },
       {
         label: 'Stopper a vial of it',
         risk: 'The fog eats at you the longer you stay.',

@@ -55,6 +55,12 @@ export function mapFxFromEvents(events, now, { playerAt = null } = {}) {
       case 'probed':
         if (e.at) out.push({ kind: 'ping', at: { q: e.at.q, r: e.at.r }, start: now, duration: 750, colour: 'plain' });
         break;
+      case 'leadPinged':
+        if (e.at) out.push({ kind: 'ping', at: { q: e.at.q, r: e.at.r }, start: now, duration: 1150, colour: 'gold' });
+        break;
+      case 'enemyLured':
+        if (e.to) out.push({ kind: 'ping', at: { q: e.to.q, r: e.to.r }, start: now, duration: 700, colour: 'teal' });
+        break;
       case 'gathered':
         if (e.at && e.amount > 0) {
           const name = RES_LABEL[e.resource] ?? e.resource ?? '';

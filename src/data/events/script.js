@@ -102,6 +102,11 @@ export const SCRIPT_EVENTS = Object.freeze([
     text: 'You find a hollow out of the wind and get a fire going. There is one evening in it, and no more: enough to do one thing properly.',
     options: [
       { label: 'Rest', outcomes: [{ weight: 1, text: 'You sleep, a little, with your back to a stone and your face to the fire.', effects: [{ heal: 8 }] }] },
+      {
+        label: 'Cook a warm meal',
+        requires: { items: { food: 1 } },
+        outcomes: [{ weight: 1, text: 'A hot pot over low coals. Strength comes back to your limbs, and the night stays still.', effects: [{ items: { food: -1 } }, { heal: 14 }, { wake: -3 }] }],
+      },
       { label: 'Go over how you fight', outcomes: [{ weight: 1, text: 'You go through it by firelight, slowly, until it is right.', effects: [{ reward: 'hone' }] }] },
       { label: 'Sit with the marks you have copied', outcomes: [{ weight: 1, text: 'You turn the pages of your journal to the fire and look at the marks until they stop being shapes.', effects: [{ glyph: true }] }] },
     ],

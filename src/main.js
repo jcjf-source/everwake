@@ -220,6 +220,8 @@ async function boot() {
   let sfx = null;
   const worldFx = await import('./ui/worldFx.js');
   const mapFxArt = await import('./render/mapFxArt.js');
+  const { isStirred, stirredOf } = await import('./systems/landShift.js');
+  const { weatherForecast } = await import('./systems/weather.js');
   /** Active world-space map pings and floating gain/hurt chips (render/mapFxArt.js). */
   let mapFx = [];
   let mapFxShown = false;
@@ -384,7 +386,11 @@ async function boot() {
   const nodeInfo = (h) => (h && memory.isKnown(h) ? nodeState(game, h) : null);
   const liveNodeAt = (h) => { const s = nodeInfo(h); return s && s.left > 0 ? s : null; };
   // Points of interest likewise: a mapped POI is a discovered one, and so (W05) is a site sighted from afar.
-  const poiInfo = (h) => (h && (memory.isKnown(h) || memory.isSighted(h)) ? poiState(game, h) : null);
+  const poiInfo = (h) => {
+    if (!h || (!memory.isKnown(h) && !memory.isSighted(h))) return null;
+    const s = poiState(game, h);
+    return s && isStirred(game, h) ? { ...s, stirred: true } : s;
+  };
   /** A site sighted from afar whose ground is not mapped yet (W05): its POI state, or null. */
   const sightedInfo = (h) => (h && memory.isSighted(h) && !memory.isKnown(h) ? poiState(game, h) : null);
   /** Every such site, for the renderers (a few dozen at most). */
@@ -393,7 +399,14 @@ async function boot() {
   const enemyInfo = (h) => (h && memory.isVisible(h) ? game.enemies.at(h) : null);
   const { threatOf } = await import('./systems/threat.js');
   const enemyNoteFor = (h) => { const e = enemyInfo(h); return e ? enemyText.enemyNote(e, enemyIntent(game, e), threatOf(game, e)) : ''; };
-  const noteFor = (h) => gatherText.nodeNote(nodeInfo(h)) + poiText.poiNote(poiInfo(h)) + enemyNoteFor(h);
+  const TERRAIN_TACTICS = Object.freeze({
+    forest: ' · cover (+2 Ward in battle)',
+    denseForest: ' · deep cover (+4 Ward in battle, −1 sight)',
+    hills: ' · high ground (+1 sight, +1 opening energy)',
+    mountains: ' · peak (+2 sight, +1 opening energy)',
+  });
+  const terrainNoteFor = (h) => (h && memory.isKnown(h) ? TERRAIN_TACTICS[world.tileAt(h)?.terrain] ?? '' : '');
+  const noteFor = (h) => terrainNoteFor(h) + gatherText.nodeNote(nodeInfo(h)) + poiText.poiNote(poiInfo(h)) + enemyNoteFor(h);
   /** Enemies in sight, as the renderer draws them. */
   const visibleEnemies = () => game.enemies.list
     .filter((e) => e.health > 0 && memory.isVisible(e.position))
@@ -1090,6 +1103,8 @@ async function boot() {
   function showWakeBar() {
     const wake = game.expedition.status === 'active' ? game.expedition.wake : 0;
     const home = homeEstimateCached();
+    const wNow = weatherOf(game);
+    const wForecast = game.expedition.status === 'active' ? weatherForecast(game, 8) : null;
     wakeBar.show({
       wake: wakeText.wakeShown(wake), // in steps, never the exact count (ui/wakeText.js)
       band: bandAt(wake).id,
@@ -1098,9 +1113,10 @@ async function boot() {
       home: wakeText.describeHome(home),
       danger: home.status === 'ok' && home.health > 0,
       walk: home.status === 'ok' && game.expedition.status === 'active',
-      // A Wakestorm coming (systems/wakestorm.js), else the weather out in the wilds when it is anything but clear (systems/weather.js).
+      // A Wakestorm coming (systems/wakestorm.js), else the weather (or incoming forecast) out in the wilds.
       weather: wakestormText.wakestormLine(wakestormOf(game))
-        ?? (game.expedition.status === 'active' && weatherOf(game).kind !== 'clear' ? weatherText.weatherLine(weatherOf(game).kind) : null),
+        ?? (game.expedition.status === 'active' && (wNow.kind !== 'clear' || wForecast)
+          ? weatherText.weatherLine(wNow.kind, wForecast) : null),
     });
     if (bandCrossed) {
       bandCrossed = false;
@@ -1947,6 +1963,11 @@ async function boot() {
         autosave();
         sanctuaryPanel.close();
         readoutText = clockText.describeEvents(r.events);
+        const stirred = stirredOf(game);
+        if (stirred.length) {
+          const names = stirred.slice(0, 2).map((x) => x.name).join(', ');
+          readoutText += ` (${names}${stirred.length > 2 ? `, +${stirred.length - 2} more` : ''})`;
+        }
         tellTurn(null, r.events, { kept: keptCount(), inBattle: false });
         refresh();
         updateCamera(camera.centerOnHex(cam, player.position));

@@ -160,14 +160,18 @@ export function chargeOf(game, action) {
     }
     case 'gather': return { units: 0, hurtCost: 0, whole: inWard(game) ? 0 : gatherWakeOf(game) };
     // W09: touching a waystone (attuning it) or activating it adds no Wake of its own (a hold's battle does).
-    // W10: the Still Hourglass (`siteNoWake`): opening a site adds no Wake.
+    // W10: the Still Hourglass (`siteNoWake`): opening a site adds no Wake; Still Flask (`stillSite`) reduces it by 1.
     case 'interact': return {
       units: 0, hurtCost: 0,
       // (Using a held site only starts the fight with its guard: the fight's own Wake is all it adds.)
-      whole: inWard(game) || game.world.poiAt?.(action.at)?.type === 'waystone' || relicRule(game, 'siteNoWake') || siteGuards(game, action.at).length ? 0 : WAKE.site,
+      whole: inWard(game) || game.world.poiAt?.(action.at)?.type === 'waystone' || relicRule(game, 'siteNoWake') || siteGuards(game, action.at).length
+        ? 0 : Math.max(1, WAKE.site - researchEffect(game, 'stillSite')),
     };
     // W12: searching a lead's site is opening a site.
-    case 'searchLead': return { units: 0, hurtCost: 0, whole: inWard(game) || relicRule(game, 'siteNoWake') ? 0 : WAKE.site };
+    case 'searchLead': return {
+      units: 0, hurtCost: 0,
+      whole: inWard(game) || relicRule(game, 'siteNoWake') ? 0 : Math.max(1, WAKE.site - researchEffect(game, 'stillSite')),
+    };
     default: return { units: 0, hurtCost: 0, whole: 0 };
   }
 }
