@@ -144,8 +144,84 @@ export const lineupIndexAt = (h, count) => (h && h.r === 0 && h.q >= 2 && h.q < 
 
 /** What a floating number is coloured, by tone. */
 const TONES = Object.freeze({
-  damage: 'rgb(244,120,104)', block: 'rgb(156,196,228)', heal: 'rgb(156,214,150)', status: 'rgb(232,200,128)', miss: 'rgb(214,214,206)',
+  damage: 'rgb(244,120,104)', heavy: 'rgb(255,222,138)', block: 'rgb(156,196,228)', break: 'rgb(168,240,220)', heal: 'rgb(156,214,150)', status: 'rgb(232,200,128)', miss: 'rgb(214,214,206)',
 });
+
+/** Draw a crisp transient impact burst (slash, heavy, parry, or ward shatter) centred at (x, y). */
+function drawBurst(ctx, x, y, s, style, p) {
+  const a = Math.max(0, 1 - p);
+  ctx.save();
+  ctx.translate(x, y - s * 0.35);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (style === 'slash' || style === 'heavy') {
+    const big = style === 'heavy';
+    const len = s * (big ? 0.95 : 0.72) * (0.55 + 0.55 * p);
+    const w = Math.max(2, s * (big ? 0.1 : 0.07) * a);
+    ctx.strokeStyle = big ? `rgba(255,226,154,${a.toFixed(3)})` : `rgba(255,244,228,${a.toFixed(3)})`;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.65, -len * 0.45);
+    ctx.quadraticCurveTo(0, -len * 0.08, len * 0.65, len * 0.45);
+    ctx.stroke();
+    if (big) {
+      ctx.strokeStyle = `rgba(244,132,102,${(a * 0.85).toFixed(3)})`;
+      ctx.lineWidth = w * 0.7;
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.45, len * 0.4);
+      ctx.quadraticCurveTo(0, 0, len * 0.5, -len * 0.35);
+      ctx.stroke();
+    }
+    const rays = big ? 6 : 4;
+    ctx.lineWidth = Math.max(1.5, s * 0.035 * a);
+    for (let i = 0; i < rays; i++) {
+      const ang = (i / rays) * Math.PI * 2 + 0.35;
+      const r0 = s * (0.18 + 0.45 * p);
+      const r1 = r0 + s * (big ? 0.32 : 0.2) * a;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
+      ctx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+      ctx.stroke();
+    }
+  } else if (style === 'parry') {
+    const r = s * (0.3 + 0.5 * p);
+    ctx.strokeStyle = `rgba(220,236,255,${a.toFixed(3)})`;
+    ctx.lineWidth = Math.max(2, s * 0.06 * a);
+    for (let i = 0; i < 4; i++) {
+      const ang = (i * Math.PI) / 2 + Math.PI / 4;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * r * 0.25, Math.sin(ang) * r * 0.25);
+      ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 0.16 * (1 - p * 0.4), 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,250,236,${(a * 0.85).toFixed(3)})`;
+    ctx.fill();
+  } else if (style === 'shatter') {
+    // Outward-flying faceted shards in pale teal and gold.
+    for (let i = 0; i < 7; i++) {
+      const ang = (i / 7) * Math.PI * 2 - 0.4;
+      const dist = s * (0.16 + 0.72 * p);
+      const sz = s * (0.14 - 0.06 * p);
+      const sx = Math.cos(ang) * dist;
+      const sy = Math.sin(ang) * dist + p * p * s * 0.25;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(ang + p * 2.2);
+      ctx.beginPath();
+      ctx.moveTo(-sz, 0);
+      ctx.lineTo(0, -sz * 0.6);
+      ctx.lineTo(sz, 0);
+      ctx.lineTo(0, sz * 0.55);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 ? `rgba(244,218,146,${a.toFixed(3)})` : `rgba(156,232,216,${a.toFixed(3)})`;
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
 
 /** A hex's outline at a fraction of its size: on its slab's top in a tilted view. */
 function tracePoly(ctx, view, h, scale) {
@@ -291,9 +367,11 @@ export function drawBattle(ctx, frame) {
   if (frame.gl) {
     // The ground and the figures in 3D (every hex is the ground fought on, all in plain view);
     // over them only the marks: rims, rings and health bars. A figure just struck is lit and
-    // knocked back a little.
+    // knocked back a little; an attacker lunges forward and a fallen foe sinks.
     const struck = new Map((frame.fx?.flashes ?? []).map((f) => [f.who, f.p]));
-    const figures3d = battleFigures((h) => view.heightAt(h) / BASE_HEX_SIZE, LINEUP_PLAYER, spots, struck, { t, motion });
+    const lunges = new Map((frame.fxExtra?.lunges ?? []).map((l) => [l.who, l.p]));
+    const falls = new Map((frame.fxExtra?.falls ?? []).map((f) => [f.who, f.p]));
+    const figures3d = battleFigures((h) => view.heightAt(h) / BASE_HEX_SIZE, LINEUP_PLAYER, spots, struck, { t, motion, lunges, falls });
     frame.gl.draw({ width, height, view, cells: tiles, tileAt, has: () => true, bare: lineupBare, figures: figures3d }, frame.t ?? 0);
     ctx.clearRect(0, 0, width, height);
     if (hovered) {
@@ -391,7 +469,7 @@ export function drawBattle(ctx, frame) {
     drawLabel(ctx, p.kills ? `${p.text} ✕` : p.text, c.x, c.y + s * 0.78, Math.max(11, s * (on ? 0.42 : 0.34)), p.kills ? 'rgb(250,226,160)' : 'rgb(240,232,214)', on || !aimed ? 1 : 0.7);
   }
 
-  // What just happened: figures lit as they are struck, and numbers that rise and fade.
+  // What just happened: figures lit as they are struck, impact bursts, and numbers that rise and fade.
   const fx = frame.fx;
   if (!fx) return;
   for (const f of fx.flashes) {
@@ -402,6 +480,10 @@ export function drawBattle(ctx, frame) {
     ctx.fillStyle = `rgba(255,244,226,${(0.55 * (1 - f.p)).toFixed(3)})`;
     ctx.fill();
   }
+  for (const b of frame.fxExtra?.bursts ?? []) {
+    const c = placeOf(b.who);
+    if (c) drawBurst(ctx, c.x, c.y, s, b.style, b.p);
+  }
   for (const f of fx.floats) {
     const c = placeOf(f.who);
     if (!c) continue;
@@ -410,7 +492,9 @@ export function drawBattle(ctx, frame) {
     const y = c.y - s * 0.35 - rise * s * 0.95 + f.n * s * 0.34;
     const x = c.x - s * 0.18 + (f.n % 2 ? 1 : -1) * Math.ceil(f.n / 2) * s * 0.3; // a little left, clear of the intent badge
     const alpha = f.p < 0.66 ? 1 : Math.max(0, 1 - (f.p - 0.66) / 0.34);
-    const pop = f.p < 0.12 ? 1 + (0.12 - f.p) * 3 : 1;
-    drawLabel(ctx, f.text, x, y, Math.max(14, s * 0.56) * pop, TONES[f.tone] ?? TONES.miss, alpha);
+    const pop = f.p < 0.14 ? 1 + (0.14 - f.p) * (f.heavy ? 4.2 : 3) : 1;
+    const scale = f.heavy ? 0.72 : 0.56;
+    const tone = f.heavy && f.tone === 'damage' ? TONES.heavy : (TONES[f.tone] ?? TONES.miss);
+    drawLabel(ctx, f.text, x, y, Math.max(f.heavy ? 18 : 14, s * scale) * pop, tone, alpha);
   }
 }

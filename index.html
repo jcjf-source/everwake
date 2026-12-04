@@ -418,14 +418,24 @@
         </div>
         <div id="battle-corner-left" class="battle-corner battle-corner--l">
           <div id="battle-energy" class="battle-orb" role="img"><b></b><span>Energy</span><i class="battle-orb__wave" aria-hidden="true"></i></div>
-          <div class="battle-pilebox battle-pilebox--draw"><div id="battle-draw" class="battle-pile" role="img"></div><span>Draw</span></div>
+          <div class="battle-pilebox battle-pilebox--draw"><button type="button" id="battle-draw" class="battle-pile"></button><span>Draw</span></div>
         </div>
         <div id="battle-corner-right" class="battle-corner battle-corner--r">
           <div id="battle-basics" class="battle-basics" role="group" aria-label="Basic actions"></div>
-          <div class="battle-pilebox battle-pilebox--discard"><div id="battle-discard" class="battle-pile battle-pile--discard" role="img"></div><span>Discard</span></div>
+          <div class="battle-pilebox battle-pilebox--discard"><button type="button" id="battle-discard" class="battle-pile battle-pile--discard"></button><span>Discard</span></div>
         </div>
       </div>
       <div id="battle-hand" class="battle-hand" role="group" aria-label="Battle cards in hand"></div>
+      <div id="battle-pile-view" class="battle-pile-view" role="region" aria-label="Card pile" hidden>
+        <div class="battle-pile-view__card">
+          <div class="battle-pile-view__head">
+            <h3 id="battle-pile-title"></h3>
+            <button type="button" id="battle-pile-close" class="hud-button hud-button--small">Close</button>
+          </div>
+          <p id="battle-pile-note" class="battle-pile-view__note"></p>
+          <ul id="battle-pile-cards" class="battle-pile-view__cards"></ul>
+        </div>
+      </div>
     </div>
   </dialog>
 

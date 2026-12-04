@@ -219,6 +219,10 @@ async function boot() {
   let ambience = null;
   let sfx = null;
   const worldFx = await import('./ui/worldFx.js');
+  const mapFxArt = await import('./render/mapFxArt.js');
+  /** Active world-space map pings and floating gain/hurt chips (render/mapFxArt.js). */
+  let mapFx = [];
+  let mapFxShown = false;
   // A moment's title over the map (a new tier, the Wake crossing a band, a Wakestorm): it waits while a panel is up.
   const { createMomentCard } = await import('./ui/momentCard.js');
   const momentCard = createMomentCard(document.getElementById('moment'), { isBlocked: () => !!document.querySelector('dialog[open]') });
@@ -472,6 +476,10 @@ async function boot() {
     const tier = events.find((e) => e.type === 'tierEntered');
     const before = game.expedition.status === 'active' ? game.progress.history : game.progress.history.slice(0, -1);
     momentCard.show(worldFx.momentOf(events, { firstTier: !!tier && before.every((r) => (r.deepest ?? 0) < tier.index) }));
+    if (motion && !was.inBattle) {
+      const added = mapFxArt.mapFxFromEvents(events, performance.now(), { playerAt: game.player.position });
+      if (added.length) mapFx = [...mapFxArt.pruneMapFx(mapFx, performance.now()), ...added];
+    }
   }
 
   /** Perform one action through the turn pipeline. */
@@ -577,6 +585,7 @@ async function boot() {
       const now = performance.now();
       const frame = {
         width, height, view, cells, weather: weatherNow() === 'wakestorm' ? 'storm' : weatherNow(), // a Wakestorm darkens the land as a storm does
+        wakeBand: game.expedition?.status === 'active' ? bandIndexOf(game) : 0,
         has: world.has,
         tileAt: world.tileAt,
         sanctuary: world.sanctuary,
@@ -677,7 +686,11 @@ async function boot() {
       }
       const w = wispNow(now);
       wispShown = !!w;
-      if (w) wispArt.drawWisp(ctx, width, height, wispArt.wayOnScreen(mainView(width, height), game.player.position, world.pass.at), w.age, w.seed, { motion });
+      const viewNow = (w || mapFx.length) ? mainView(width, height) : null;
+      if (w) wispArt.drawWisp(ctx, width, height, wispArt.wayOnScreen(viewNow, game.player.position, world.pass.at), w.age, w.seed, { motion });
+      mapFx = mapFxArt.pruneMapFx(mapFx, now);
+      mapFxShown = mapFx.length > 0;
+      if (mapFxShown) mapFxArt.drawMapFx(ctx, viewNow, mapFx, now);
     },
     report,
     { maxDpr: () => quality.profile.weatherMaxDpr },
@@ -701,8 +714,9 @@ async function boot() {
         ? (gl.hasWeather && kind !== 'clear' && !slowSky ? Math.max(prof.ambientFps, prof.weatherFps) : prof.ambientFps)
         : prof.tilt2dFps;
       const need2dWeather = !gl?.hasWeather && (kind !== 'clear' || skyKind !== 'clear' || changing);
-      const wantSky = need2dWeather || wispShown || now >= wispNext;
-      const skyFps = need2dWeather && !slowSky ? prof.weatherFps : Math.min(prof.weatherFps, 15);
+      const hasMapFx = mapFx.length > 0 || mapFxShown;
+      const wantSky = need2dWeather || wispShown || now >= wispNext || hasMapFx;
+      const skyFps = (need2dWeather && !slowSky) || hasMapFx ? prof.weatherFps : Math.min(prof.weatherFps, 15);
 
       const doAmbient = ambientDue(now, ambientFps);
       const doSky = wantSky && skyDue(now, skyFps);
@@ -715,7 +729,7 @@ async function boot() {
           }
           if (doSky) {
             // Paint synchronously in this same rAF so the compositor never wakes twice per cycle.
-            if (need2dWeather || wispShown || wispNow(now)) sky.paintNow();
+            if (need2dWeather || wispShown || hasMapFx || wispNow(now)) sky.paintNow();
           }
         } catch (err) {
           report(err, 'Render failed');
@@ -1018,6 +1032,16 @@ async function boot() {
     hud.showClock(clockText.describeClock(game.expedition, game.clock.turn));
     hud.setWaitEnabled(!travel.active && game.expedition.status === 'active');
     hud.showInventory(itemText.inventoryEntries(player.inventory));
+    // Quiet badge on Pack when carrying an unslotted relic with a free slot, or gear for an empty slot.
+    const packBtn = document.getElementById('pack-button');
+    if (packBtn) {
+      const iv = inventoryView(game);
+      const freeRelicSlot = iv.relics.filter((r) => r.slotted).length < iv.relicSlots;
+      const hasUnslottedRelic = freeRelicSlot && iv.relics.some((r) => !r.slotted);
+      const emptyGearSlots = new Set(iv.slots.filter((s) => !s.item).map((s) => s.slot));
+      const hasEmptySlotGear = emptyGearSlots.size > 0 && iv.items.some((e) => emptyGearSlots.has(e.def.kind));
+      packBtn.toggleAttribute('data-badge', hasUnslottedRelic || hasEmptySlotGear);
+    }
     hud.showBrief(briefText.briefShown(game, ui.briefPutAway) ? briefText.BRIEF : null);
     hud.showActions(contextOptions().map(buttonFor));
     showWakeBar();
@@ -1879,24 +1903,36 @@ async function boot() {
       // W13: research and studies are not turns either; saved straight after.
       onResearch(id) {
         const r = research.doResearch(game, id);
-        if (r.ok) autosave();
+        if (r.ok) {
+          autosave();
+          sfx?.play(r.event?.tool ? 'kept' : 'upgrade');
+        }
         return r.ok ? researchText.describeResearchEvent(r.event) : researchText.describeResearchRefused(r);
       },
       onStudy(target) {
         const r = research.study(game, target);
-        if (r.ok) autosave();
+        if (r.ok) {
+          autosave();
+          sfx?.play('upgrade');
+        }
         return r.ok ? researchText.describeResearchEvent(r.events[0]) : researchText.describeResearchRefused(r);
       },
       onBuy(id) {
         const r = buyUpgrade(game, id);
-        if (r.ok) autosave();
+        if (r.ok) {
+          autosave();
+          sfx?.play('upgrade');
+        }
         const shown = r.ok ? expeditionText.describeUpgraded(r.event) : expeditionText.describeBuyRefused(r.reason, r.cost ?? null);
         return shown;
       },
       // G13: crafting and dropping at the sanctuary are not turns; the game is saved straight after.
       onCraft(id) {
         const r = craft(game, id);
-        if (r.ok) autosave();
+        if (r.ok) {
+          autosave();
+          sfx?.play('craft');
+        }
         return r.ok ? craftText.describeCraftEvent(r.event) : craftText.describeCraftRefused(r);
       },
       onDrop(index, card) {

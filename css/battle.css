@@ -161,10 +161,32 @@
   gap: 5px 8px;
   padding: 2px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
 }
-.battle-say { grid-area: say; min-width: 0; text-align: center; }
+.battle-say { grid-area: say; min-width: 0; text-align: center; pointer-events: none; }
+.battle-say > .battle-dialog__choices { pointer-events: auto; }
 .battle-controls > * { pointer-events: auto; }
-/* What happened and what to do now: read out (aria-live), not shown; the figures, plates and floats show it. */
-.battle-dialog__message, .battle-dialog__hint { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Brief readable toast for inspections, status explanations and unplayable-card refusals; hint stays screen-reader only. */
+.battle-dialog__hint { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.battle-dialog__message {
+  display: inline-block;
+  max-width: min(92vw, 38rem);
+  margin: 0 auto 2px;
+  padding: 0.28rem 0.72rem;
+  border: 1px solid rgba(206, 179, 114, 0.38);
+  border-radius: 999px;
+  background: rgba(12, 17, 15, 0.86);
+  color: var(--parchment);
+  font-size: 0.86rem;
+  line-height: 1.3;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.battle-dialog__message[data-shown] { opacity: 1; transform: none; }
+.battle-dialog__message:empty { display: none; }
+.battle-tag { pointer-events: auto; cursor: help; }
+.battle-tag:hover { filter: brightness(1.18); }
 .battle-dialog__choices { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem; margin-top: 4px; }
 .battle-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
 .battle-dialog__choices[hidden], .battle-choices[hidden], .battle-cancel[hidden] { display: none; }
@@ -248,18 +270,69 @@
   --pile-w: 42px;
   width: var(--pile-w);
   height: calc(var(--pile-w) * 1.4);
+  padding: 0;
+  border: 0;
   border-radius: 4px;
   display: grid;
   place-items: center;
   background: repeating-linear-gradient(45deg, #2f4034 0 6px, #293a2f 6px 12px);
   box-shadow: inset 0 0 0 1px #1b2420, inset 0 0 0 2px var(--gold), 2px 2px 0 #18201c, 3px 3px 0 #33453a;
   color: var(--gold-hi);
+  font-family: inherit;
   font-weight: 700;
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
-.battle-pile.is-empty { background: none; box-shadow: inset 0 0 0 1px #33453a; color: var(--fog); }
+.battle-pile:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px #1b2420, inset 0 0 0 2px var(--gold-hi), 2px 4px 0 #18201c, 0 0 12px rgba(232, 200, 128, 0.3); }
+.battle-pile:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.battle-pile.is-empty { background: rgba(16, 22, 19, 0.55); box-shadow: inset 0 0 0 1px #33453a; color: var(--fog); }
 .battle-pile--discard { transform: rotate(4deg); }
+.battle-pile--discard:hover { transform: rotate(4deg) translateY(-2px); }
+
+/* Draw / Discard pile inspector sheet over the battle stage. */
+.battle-pile-view {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(8, 12, 10, 0.78);
+}
+.battle-pile-view[hidden] { display: none; }
+.battle-pile-view__card {
+  width: min(92vw, 44rem);
+  max-height: 82vh;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid rgba(206, 179, 114, 0.45);
+  border-radius: 12px;
+  background: rgba(17, 24, 21, 0.96);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72);
+}
+.battle-pile-view__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.battle-pile-view__head h3 { margin: 0; font-size: 1.05rem; color: var(--parchment); }
+.battle-pile-view__note { margin: 0; font-size: 0.82rem; color: var(--fog); }
+.battle-pile-view__cards {
+  margin: 0;
+  padding: 4px 2px;
+  list-style: none;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+}
+.battle-pile-view__cards .battle-card {
+  position: relative;
+  --card-w: 112px;
+  pointer-events: none;
+  justify-self: center;
+}
+.battle-pile-view__empty { grid-column: 1 / -1; margin: 16px 0; text-align: center; color: var(--fog); font-size: 0.9rem; }
 .battle-basics { grid-area: basics; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .battle-basic { justify-content: center; min-height: 3.7rem; padding: 0 0.2rem; font-size: 1rem; letter-spacing: 0; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55); }
 .battle-basic--end { color: #1a1408; font-weight: 700; background: linear-gradient(180deg, #e3c780, #b8964c); border-color: var(--gold-hi); }

@@ -15,11 +15,11 @@
 
 /** Every sound this module can play. */
 export const SOUND_NAMES = Object.freeze([
-  'strike', 'heavy', 'guarded', 'status', 'bleed', 'block', 'dodge', 'heal', 'energy', 'draw', 'spent',
+  'strike', 'heavy', 'guarded', 'parry', 'shatter', 'status', 'bleed', 'block', 'dodge', 'heal', 'energy', 'draw', 'spent',
   'hurt', 'heavyHurt', 'roar', 'down', 'arrive', 'turn', 'win', 'lose', 'flee',
-  // The map (ui/worldFx.js).
+  // The map (ui/worldFx.js) and sanctuary.
   'stepSoft', 'stepHard', 'stepWet', 'gather', 'sight', 'open', 'reward', 'relic', 'kept', 'band', 'tier',
-  'noticed', 'camp', 'setOut', 'home', 'probe', 'hound', 'pass', 'choose',
+  'noticed', 'camp', 'setOut', 'home', 'probe', 'hound', 'pass', 'choose', 'upgrade', 'craft',
 ]);
 
 const MASTER = 0.5;
@@ -93,6 +93,15 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
     heavy(t) { hiss('highpass', 1800, 500, t, 0.14, 0.6); tone('sawtooth', 260, 70, t, 0.16, 0.26); tone('sine', 90, 45, t, 0.2, 0.4); },
     // A blow turned: a dull knock with a little ring.
     guarded(t) { tone('triangle', 880, 660, t, 0.07, 0.14); hiss('bandpass', 1200, 900, t, 0.05, 0.25, 4); },
+    // A counter or parry: a sharp metallic clash.
+    parry(t) { tone('triangle', 1480, 1120, t, 0.14, 0.16); tone('sine', 2220, 1760, t + 0.01, 0.16, 0.1); hiss('bandpass', 3200, 1400, t, 0.09, 0.3, 3); },
+    // A ward or guard shattered: bright crystalline break.
+    shatter(t) {
+      hiss('highpass', 2600, 1100, t, 0.16, 0.34);
+      tone('triangle', 1175, 587, t, 0.14, 0.14);
+      tone('sine', 1760, 1320, t + 0.03, 0.18, 0.1);
+      tone('sine', 2349, 1760, t + 0.06, 0.16, 0.07);
+    },
     // A status taking hold: a sour pair of notes.
     status(t) { tone('square', 233, 220, t, 0.12, 0.07); tone('square', 311, 294, t + 0.02, 0.12, 0.05); },
     bleed(t) { tone('sine', 180, 120, t, 0.12, 0.18); hiss('lowpass', 900, 300, t, 0.1, 0.2); },
@@ -167,6 +176,10 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
     pass(t) { [147, 220, 294, 370, 440, 587].forEach((f, i) => tone('sine', f, f, t + i * 0.13, 1.8, 0.085)); hiss('lowpass', 300, 120, t, 1.2, 0.12); },
     // A choice made in a scene: a soft tap.
     choose(t) { tone('triangle', 392, 370, t, 0.06, 0.05); hiss('highpass', 3200, 4200, t, 0.025, 0.05); },
+    // Sanctuary upgrade, research or study: warm resonant rising fifth and octave in D.
+    upgrade(t) { tone('sine', 294, 294, t, 0.32, 0.1); tone('sine', 440, 440, t + 0.08, 0.38, 0.1); tone('triangle', 587, 587, t + 0.17, 0.52, 0.09); },
+    // Sanctuary craft: tactile double tap and soft chime.
+    craft(t) { hiss('bandpass', 1600, 900, t, 0.04, 0.14, 2.5); tone('triangle', 260, 170, t, 0.05, 0.12); tone('sine', 587, 587, t + 0.08, 0.26, 0.09); tone('sine', 880, 880, t + 0.14, 0.32, 0.075); },
   };
 
   return {

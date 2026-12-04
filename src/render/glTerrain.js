@@ -331,11 +331,14 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   scene.add(hemi, sun, sun.target, fillLight);
   const CALM = { sun: new THREE.Color(0xffdfb0), sky: new THREE.Color(0x9fb4c4), power: 1.75 };
   const STORM = { sun: new THREE.Color(0x93a4bc), sky: new THREE.Color(0x8497ae), power: 1.3 };
+  // Subtle dusk-to-ember shift as the Wake climbs from Quiet (0) through Surging/Breaking (1).
+  const WAKE_HIGH = { sun: new THREE.Color(0xeb9e78), sky: new THREE.Color(0x8a7478), power: 1.55 };
 
   const U = {
     uTime: { value: 0 },
     uWaterTime: { value: 0 },
     uStorm: { value: 0 },
+    uWake: { value: 0 },
     uWind: { value: motion ? 1 : 0 },
     uDetail: { value: 1 },
     uLandQ: { value: prof.landQuality },
@@ -354,15 +357,18 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   const skyQuad = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
-      uniforms: { uStorm: U.uStorm },
+      uniforms: { uStorm: U.uStorm, uWake: U.uWake },
       vertexShader: 'varying float vY; void main(){ vY = uv.y; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         precision mediump float;
         varying float vY;
         uniform float uStorm;
+        uniform float uWake;
         void main(){
-          vec3 top = mix(vec3(24.0, 34.0, 31.0), vec3(14.0, 20.0, 25.0), uStorm) / 255.0;
-          vec3 bot = mix(vec3(11.0, 16.0, 17.0), vec3(8.0, 11.0, 15.0), uStorm) / 255.0;
+          vec3 calmTop = mix(vec3(24.0, 34.0, 31.0), vec3(42.0, 22.0, 22.0), uWake * 0.85);
+          vec3 calmBot = mix(vec3(11.0, 16.0, 17.0), vec3(24.0, 13.0, 14.0), uWake * 0.85);
+          vec3 top = mix(calmTop, vec3(14.0, 20.0, 25.0), uStorm) / 255.0;
+          vec3 bot = mix(calmBot, vec3(8.0, 11.0, 15.0), uStorm) / 255.0;
           gl_FragColor = vec4(mix(bot, top, vY), 1.0);
         }
       `,
@@ -937,6 +943,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   // so a storm darkens the land by degrees and lifts the same way. With reduced motion it is a cut.
   let stormK = 0;
   let stormAt = null;
+  let wakeTarget = 0;
+  let wakeK = 0;
   const STORM_SECONDS = 2.5;
   // (The water runs faster in a storm; its clock is kept as a sum, so a change of pace never makes it jump.)
   let waterClock = 0;
@@ -981,12 +989,14 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }
   }
 
-  /** Set the light and the shaders' storm to `k` of the way from calm to storm. */
-  function mood(k) {
-    sun.color.copy(CALM.sun).lerp(STORM.sun, k);
-    sun.intensity = CALM.power + (STORM.power - CALM.power) * k;
-    hemi.color.copy(CALM.sky).lerp(STORM.sky, k);
+  /** Set the light and the shaders' storm (`k`) and Wake mood (`wake`, 0..1). */
+  function mood(k, wake) {
+    sun.color.copy(CALM.sun).lerp(WAKE_HIGH.sun, wake * 0.72).lerp(STORM.sun, k);
+    const wakePow = CALM.power + (WAKE_HIGH.power - CALM.power) * wake * 0.7;
+    sun.intensity = wakePow + (STORM.power - wakePow) * k;
+    hemi.color.copy(CALM.sky).lerp(WAKE_HIGH.sky, wake * 0.75).lerp(STORM.sky, k);
     U.uStorm.value = k;
+    U.uWake.value = wake;
   }
 
   function render(t, weatherNowState = weatherState, { full = false } = {}) {
@@ -994,13 +1004,16 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     if (weatherNowState !== undefined) weatherState = weatherNowState;
     const time = motion ? t : 0;
     const target = stormNow ? 1 : 0;
-    if (!motion || stormAt === null) stormK = target;
-    else if (stormK !== target) {
+    if (!motion || stormAt === null) {
+      stormK = target;
+      wakeK = wakeTarget;
+    } else {
       const step = Math.min(0.25, Math.max(0, t - stormAt)) / STORM_SECONDS;
-      stormK = target > stormK ? Math.min(target, stormK + step) : Math.max(target, stormK - step);
+      if (stormK !== target) stormK = target > stormK ? Math.min(target, stormK + step) : Math.max(target, stormK - step);
+      if (wakeK !== wakeTarget) wakeK = wakeTarget > wakeK ? Math.min(wakeTarget, wakeK + step) : Math.max(wakeTarget, wakeK - step);
     }
     stormAt = t;
-    mood(stormK);
+    mood(stormK, wakeK);
     waterClock += motion && waterAt !== null ? Math.min(0.25, Math.max(0, t - waterAt)) * (1 + 1.4 * stormK) : 0;
     waterAt = t;
     U.uTime.value = time;
@@ -1040,6 +1053,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       pxW = width; pxH = height; pxRatio = ratio;
     }
     stormNow = frame.weather === 'storm';
+    wakeTarget = Math.max(0, Math.min(1, (frame.wakeBand ?? 0) / 4));
     // (The light itself is set in render, by degrees: `mood`.)
     U.uDetail.value = Math.max(0, Math.min(1, (view.size - 14) / 14));
     aim(view);

@@ -127,7 +127,7 @@ import { ENEMY_TYPES, patternOf, phaseOf, stepProblem } from '../data/enemies.js
 import { AFFIXES, affixesProblem, rankedHealth } from '../data/elites.js';
 import { GUARD } from '../data/guards.js';
 import { ITEMS, itemDef, SLOTS } from '../data/items.js';
-import { BATTLE_CARDS, BASIC_STRIKE, battleCardDef, cardAs, canHone, isChargedCard, needsTarget } from '../data/battleCards.js';
+import { BATTLE_CARDS, BASIC_STRIKE, battleCardDef, cardAs, canHone, isChargedCard, isTechnique, needsTarget } from '../data/battleCards.js';
 import { CHARGE_BONUS, damageOf, playerStats } from './combat.js';
 import { rollLoot } from '../world/enemyPlacement.js';
 import { MAX_TIER_HEALTH } from '../world/tiers.js';
@@ -952,6 +952,26 @@ function buildBattle(state) {
     /** Every enemy (fallen ones with health 0), with its shown intent. */
     enemies: () => enemies.map((e) => ({ ...e, home: copy(e.home), affixes: [...e.affixes], intent: e.intent && { ...e.intent } })),
     hand: () => hand.map(cardOf),
+    /** Cards in the draw pile, sorted by name so draw order is never revealed. */
+    drawCards: () => draw.map((ref) => {
+      const c = defOf(ref);
+      const inst = typeof ref === 'number' ? charged[ref] : null;
+      return {
+        id: cardOf(ref), name: c.name, honed: !!c.honed,
+        kind: inst ? 'charged' : (isTechnique(cardOf(ref)) ? 'technique' : 'gear'),
+        charges: inst ? inst.charges : null,
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name)),
+    /** Cards in the discard pile (most recently discarded first). */
+    discardCards: () => [...discard].reverse().map((ref) => {
+      const c = defOf(ref);
+      const inst = typeof ref === 'number' ? charged[ref] : null;
+      return {
+        id: cardOf(ref), name: c.name, honed: !!c.honed,
+        kind: inst ? 'charged' : (isTechnique(cardOf(ref)) ? 'technique' : 'gear'),
+        charges: inst ? inst.charges : null,
+      };
+    }),
     drawCount: () => draw.length,
     discardCount: () => discard.length,
     exhaustedCount: () => exhausted.length,

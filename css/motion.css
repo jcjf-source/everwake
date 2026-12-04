@@ -105,18 +105,18 @@
      the drawing up is a movement. */
   .event-dialog[data-intro="banner"] .event-banner__art { height: var(--intro-h, 100%); transition: none; }
   .event-dialog[data-intro="title"] .event-banner__art,
-  .event-dialog[data-intro="text"] .event-banner__art { transition: height 0.95s cubic-bezier(0.6, 0, 0.2, 1); }
+  .event-dialog[data-intro="text"] .event-banner__art { transition: height 0.52s cubic-bezier(0.6, 0, 0.2, 1); }
   .event-dialog[data-intro="banner"] .event-banner::after { opacity: 0; }
-  .event-banner::after { transition: opacity 0.6s; }
+  .event-banner::after { transition: opacity 0.4s; }
   .event-dialog[data-intro="banner"] .event-banner__kicker,
   .event-dialog[data-intro="banner"] h2 { opacity: 0; }
   .event-dialog[data-intro="title"] .event-banner__kicker,
-  .event-dialog[data-intro="text"] .event-banner__kicker { animation: slide-in 0.7s 0.45s var(--ease-out) backwards; }
+  .event-dialog[data-intro="text"] .event-banner__kicker { animation: slide-in 0.4s 0.2s var(--ease-out) backwards; }
   .event-dialog[data-intro="title"] h2,
-  .event-dialog[data-intro="text"] h2 { animation: rise-in 0.8s 0.5s var(--ease-out) backwards; }
+  .event-dialog[data-intro="text"] h2 { animation: rise-in 0.42s 0.22s var(--ease-out) backwards; }
   .event-dialog[data-intro="banner"] .event-word,
   .event-dialog[data-intro="title"] .event-word { opacity: 0; }
-  .event-dialog[data-intro="text"] .event-word { animation: word-in 0.45s ease-out backwards; animation-delay: var(--d, 0ms); }
+  .event-dialog[data-intro="text"] .event-word { animation: word-in 0.28s ease-out backwards; animation-delay: var(--d, 0ms); }
   .event-dialog[data-intro] .event-dialog__text { animation: none; }
   .event-dialog[data-intro] .event-options,
   .event-dialog[data-intro] .pack-message { opacity: 0; pointer-events: none; }
@@ -287,5 +287,18 @@
     55% { translate: -3px -3px; scale: 1.012; }
     67% { translate: 2px 2px; scale: 1.008; }
     80% { translate: -1px 1px; scale: 1.004; }
+  }
+
+  /* Carried resource count bump on gather/find, and Sanctuary action flash. */
+  .inv-item.is-bumped { animation: inv-bump 0.38s var(--ease-spring); }
+  @keyframes inv-bump {
+    0% { scale: 1; color: var(--gold-hi); }
+    35% { scale: 1.24; color: var(--gold-hi); }
+    100% { scale: 1; }
+  }
+  .sanctuary-dialog .pack-row.is-flashed { animation: row-flash 0.55s ease-out; }
+  @keyframes row-flash {
+    0% { background-color: rgba(232, 200, 128, 0.28); border-color: var(--gold-hi); }
+    100% { background-color: transparent; }
   }
 }

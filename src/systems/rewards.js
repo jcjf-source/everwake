@@ -26,14 +26,15 @@ import { resolveGear } from '../data/gearLoot.js';
 import { takeItems, packFullEvent } from './inventory.js';
 import { findCard, chargeCapOf, maxChargesOf, pouchCapacityOf } from './pouch.js';
 import { relicRule, relicsNotCarried, gainRelic } from './relics.js';
+import { bandPickItems, bandPickExtra } from './bands.js';
 
 /** Rolls of a choice's own table before it falls back. */
 const TRIES = 4;
 
 const keyOf = (c) => JSON.stringify(c);
 
-/** How many choices a pick of `poolId` offers now: the pool's slots plus the Hollow Coin's extra. */
-export const pickSizeOf = (game, poolId, tier) => REWARD_POOLS[poolId][tier].slots.length + relicRule(game, 'pickExtra');
+/** How many choices a pick of `poolId` offers now: the pool's slots plus Hollow Coin and Breaking extras. */
+export const pickSizeOf = (game, poolId, tier) => REWARD_POOLS[poolId][tier].slots.length + relicRule(game, 'pickExtra') + bandPickExtra(game);
 
 /**
  * The choices a pick of `poolId` for `tier` offers now, drawn by
@@ -45,11 +46,12 @@ export const pickSizeOf = (game, poolId, tier) => REWARD_POOLS[poolId][tier].slo
  */
 export function drawPick(game, poolId, tier, hash, opts = {}) {
   // A deck pick (a technique, a card to hone, a card to cut) is drawn from the deck, not a table.
-  if (DECK_POOL_IDS.includes(poolId)) return drawDeckPick(game, poolId, hash, relicRule(game, 'pickExtra'), Math.max(0, ['inner', 'mid', 'deep'].indexOf(tier)), opts);
+  const extra = relicRule(game, 'pickExtra') + bandPickExtra(game);
+  if (DECK_POOL_IDS.includes(poolId)) return drawDeckPick(game, poolId, hash, extra, Math.max(0, ['inner', 'mid', 'deep'].indexOf(tier)), opts);
   const pool = REWARD_POOLS[poolId]?.[tier];
   if (!pool) throw new RangeError(`no reward pool ${poolId} for tier ${tier}`);
   const tables = [...pool.slots];
-  for (let i = 0; i < relicRule(game, 'pickExtra'); i++) tables.push(pool.extra);
+  for (let i = 0; i < extra; i++) tables.push(pool.extra);
   const free = relicsNotCarried(game);
   const offered = [];
   const seen = new Set();
@@ -61,7 +63,7 @@ export function drawPick(game, poolId, tier, hash, opts = {}) {
       if (left.length === 0) return null;
       choice = { relic: left[u32 % left.length] };
     } else if (lootKind(entry) === 'card') choice = { card: entry.card };
-    else choice = { items: { ...entry } };
+    else choice = { items: bandPickItems(game, entry) };
     return seen.has(keyOf(choice)) ? null : choice;
   };
   tables.forEach((table, i) => {

@@ -24,6 +24,7 @@
  * Simulation only (no DOM).
  */
 import { ENEMY_TYPES } from '../data/enemies.js';
+import { itemDef, SLOTS } from '../data/items.js';
 import { AFFIXES, AFFIX_IDS, CHAMPION, ELITE, ELITE_FROM, rankedHealth, together } from '../data/elites.js';
 import { BAND_EFFECTS, GUARDIAN } from '../data/expeditionTuning.js';
 import { GUARD } from '../data/guards.js';
@@ -118,6 +119,20 @@ export function bandItems(game, items) {
   if (!atBand(game, 'breaking')) return items;
   return Object.fromEntries(Object.entries(items).map(([id, n]) => [id, n * BAND_EFFECTS.breakingRewards]));
 }
+
+/** Items in a reward pick at Breaking: stackable supplies/materials/samples are doubled, gear stays singular. */
+export function bandPickItems(game, items) {
+  if (!atBand(game, 'breaking')) return { ...items };
+  return Object.fromEntries(Object.entries(items).map(([id, n]) => [
+    id, SLOTS.includes(itemDef(id)?.kind) ? n : n * BAND_EFFECTS.breakingRewards,
+  ]));
+}
+
+/** Extra reward pick choice offered at Breaking (on top of Hollow Coin). */
+export const bandPickExtra = (game) => (atBand(game, 'breaking') ? 1 : 0);
+
+/** Extra reward tier richness at Surging and above (+1 tier for site finds). */
+export const bandRewardBonus = (game) => (atBand(game, 'surging') ? 1 : 0);
 
 // ---------------------------------------------------------------- skeleton posts
 

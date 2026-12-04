@@ -131,7 +131,7 @@ import { findCard } from './pouch.js';
 import { pickBlueprint, learnBlueprint } from './blueprints.js';
 import { discoverIn } from './pois.js';
 import { freeNeighbour, addTransient } from './spawns.js';
-import { bandItems } from './bands.js';
+import { bandItems, bandRewardBonus } from './bands.js';
 import { raiseWake, settleWake } from './wake.js';
 import { startBattle } from './battleFlow.js';
 import { defeat } from './combat.js';
@@ -569,8 +569,10 @@ function roomBeside(game, h, salt) {
  */
 export function rewardTierOf(game, s) {
   const tier = tierOf(game.world, s.at);
-  // A gated site is a tier richer, and so is a room deep in a site.
-  const richer = (!s.travel && !s.lead && !s.spoils && isGated(game.world, s.at) ? 1 : 0) + (s.delve && s.delve.depth >= DELVE.richFrom ? 1 : 0);
+  // A gated site, a deeper room, or a site searched while the Wake is Surging+ is a tier richer.
+  const richer = (!s.travel && !s.lead && !s.spoils && isGated(game.world, s.at) ? 1 : 0)
+    + (s.delve && s.delve.depth >= DELVE.richFrom ? 1 : 0)
+    + (!s.travel && !s.spoils ? bandRewardBonus(game) : 0);
   return TIER_IDS[Math.min(TIER_IDS.indexOf(tier) + richer, TIER_IDS.length - 1)];
 }
 

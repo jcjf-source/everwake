@@ -330,17 +330,33 @@ export function poseAt(name, t = 0, motion = false, { progress = 0, phase = 0 } 
  * @param {Map<number | 'player', number>} [struck]
  * @param {{ t?: number, motion?: boolean }} [live] the time (seconds) and whether anything may move
  */
-export function battleFigures(groundY, player, enemies, struck = new Map(), { t = 0, motion = false } = {}) {
+export function battleFigures(groundY, player, enemies, struck = new Map(), { t = 0, motion = false, lunges = new Map(), falls = new Map() } = {}) {
   const one = (key, who, h, turn, lamp, pose = null) => {
     const c = hexWorld(h);
     const p = struck.get(who);
-    const kick = p === undefined ? 0 : Math.sin(Math.PI * Math.min(1, p)) * 0.12;
+    const kick = p === undefined ? 0 : Math.sin(Math.PI * Math.min(1, p)) * 0.14;
+    const lp = lunges.get(who);
+    const surge = lp === undefined ? 0 : Math.sin(Math.PI * Math.min(1, lp)) * 0.34;
+    const fp = falls.get(who);
+    const sink = fp === undefined ? 0 : fp * fp;
     const back = turn === 0 ? -1 : 1; // away from the other side
     const o = pose ?? poseAt('idle');
     return {
-      key, x: c.x + back * (kick - o.fwd), y: groundY(h) + o.up, z: c.z + o.side, turn: turn + o.turn, veil: 0, lit: o.lit,
-      bright: p === undefined ? 1 : 1 + 0.9 * (1 - p), ghost: false, lamp, scale: BATTLE_SCALE,
-      sx: o.sx, sy: o.sy, lean: o.lean, tint: o.tint,
+      key,
+      x: c.x + back * (kick - o.fwd - surge),
+      y: groundY(h) + o.up - sink * 0.42,
+      z: c.z + o.side,
+      turn: turn + o.turn,
+      veil: sink * 0.7,
+      lit: o.lit * (1 - sink * 0.5),
+      bright: (p === undefined ? 1 : 1 + 0.9 * (1 - p)) * (1 - sink * 0.55),
+      ghost: false,
+      lamp,
+      scale: BATTLE_SCALE,
+      sx: o.sx,
+      sy: o.sy * (1 - sink * 0.55),
+      lean: o.lean + surge * 0.65 - sink * 0.65,
+      tint: o.tint,
     };
   };
   return [

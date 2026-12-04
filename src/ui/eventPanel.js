@@ -246,9 +246,14 @@ export function createEventPanel(el, handlers) {
   // The dialog's `data-intro` is the step it is at ('banner', 'title', 'text'; css/motion.css does
   // the rest), and is gone once the options are up.
   /** The picture's hold, its drawing up, and the title's moment before the text starts (ms). */
-  const INTRO = Object.freeze({ hold: 1000, rise: 950, title: 500, after: 450 });
+  const INTRO = Object.freeze({ hold: 420, rise: 520, title: 260, after: 220 });
   /** A word's turn in the text (ms), and the longer breath after the end of a sentence or a clause. */
-  const WORD = Object.freeze({ step: 75, sentence: 300, clause: 120 });
+  const WORD = Object.freeze({ step: 32, sentence: 130, clause: 60 });
+  const skipCue = document.createElement('p');
+  skipCue.className = 'event-intro-skip';
+  skipCue.textContent = 'Tap or press any key to skip';
+  skipCue.setAttribute('aria-hidden', 'true');
+  el.message?.before(skipCue);
   let introTimers = [];
   let introOn = false;
   let skippedAt = -Infinity;
