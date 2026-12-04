@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Holding a waystone is fair again
+- **Fewer waves late on:** a hold had one wave in the Quiet and one more for each band (Breaking: 5), and the enemies pile up over its six turns, so past Restless a hold was all but lost: about 1 in 4 won at Surging and almost none at Breaking with the inner build. Now it is 1 wave in the Quiet and Stirring, 2 at Restless and Surging and 3 at Breaking (`HOLD.wavesByBand`, `data/expeditionTuning.js`).
+- **Measured** with a new hold lab (`npm run sim:holds`: the reader bot, each tier's build from the battle lab, at full health and at 70%): at Restless and Surging holds are won 99–100% of the time for about a fifth to a quarter of your health (Surging was won 20–75% of the time, Restless cost about half), and at Breaking 80–100% for about half to two-thirds of it (was 0–30%).
+- **The sim's bots** now take a waystone home up to Surging (two waves at most), not only below it (`tools/sim/policy.mjs HOLD_BELOW`).
+
 ### Browser tools: one way to open a saved game
 - Five tools (`check-world`, `check-events`, `perf`, `tour`, `battle-shot`) each had their own copy of "clear storage, write the save, open the page, press Continue", with different waits. They now call `session.openSave(key, save, { url })` in `tools/browser/cdp.mjs`, which waits for the start screen instead of assuming it, and the session also offers `until` and `click`. No fixed 1.2 s wait is left in `check-events`.
 - **`npm run check:events` was failing on the last commit** (2 of its checks, on both viewports it plays a ruin on): after turning back from the way further into a ruin, the readout said "You take nothing" and the check still expected the option's label. Turning back now reads "You turn back for the open air" (`ui/eventText.js`), and the check expects that.

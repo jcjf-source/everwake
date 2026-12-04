@@ -11,8 +11,8 @@
  * **Activating** an attuned waystone (the `interact` action on it again)
  * starts a **hold**, the way home from it: the player steps onto the stone and a battle begins
  * there (systems/battle.js `hold`). It lasts HOLD.turns battle turns, and
- * enemies come in waves: HOLD.wavesBase + HOLD.wavesPerBand per Wake band
- * (Quiet 1 … Breaking 5) of HOLD.waveSize each, drawn from HOLD.foes for the
+ * enemies come in waves: HOLD.wavesByBand[band] by the Wake band
+ * (Quiet 1 … Breaking 3) of HOLD.waveSize each, drawn from HOLD.foes for the
  * stone's distance tier. The first wave is there at the start; the
  * others wait on the map near the stone as transient enemies
  * (systems/spawns.js) and arrive spread over the hold. Lived
@@ -51,7 +51,7 @@ export const isAttuned = (game, h) => (game.progress?.attuned ?? []).some((a) =>
 export const isWaystone = (world, h) => world.poiAt?.(h)?.type === 'waystone';
 
 /** How many waves a hold started now would have (by the Wake band). */
-export const holdWaves = (game) => HOLD.wavesBase + HOLD.wavesPerBand * bandIndexOf(game);
+export const holdWaves = (game) => HOLD.wavesByBand[bandIndexOf(game)];
 
 /** The battle turn wave `k` (0-based) of `waves` arrives on: the first at once, the rest spread over the hold. */
 export function arrivalTurn(k, waves, turns = HOLD.turns) {

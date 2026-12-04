@@ -77,13 +77,17 @@ test('waystones are placed in every tier, on high ground, spaced apart, and sigh
   assert.deepEqual(SIGHTING.waystone, { range: 8, hills: 2 });
 });
 
-test('a hold has one wave in the Quiet and one more per band; waves are spread over its turns', () => {
+test('a hold has one wave in the Quiet, two from Restless and three at Breaking; waves are spread over its turns', () => {
   const { game } = setup();
   assert.equal(holdWaves(game), 1);
+  game.expedition.wake = 30;
+  assert.equal(holdWaves(game), 1);
   game.expedition.wake = 50;
-  assert.equal(holdWaves(game), 3);
+  assert.equal(holdWaves(game), 2);
+  game.expedition.wake = 80;
+  assert.equal(holdWaves(game), 2);
   game.expedition.wake = 120;
-  assert.equal(holdWaves(game), 5);
+  assert.equal(holdWaves(game), 3);
   assert.deepEqual([0, 1, 2].map((k) => arrivalTurn(k, 3, 6)), [1, 3, 5]);
   assert.deepEqual([0, 1, 2, 3, 4].map((k) => arrivalTurn(k, 5, 6)), [1, 2, 3, 4, 5]);
 });
@@ -201,10 +205,10 @@ test('later bands bring more waves, waiting on the map until they arrive; fleein
   const r = turns.perform(game, { type: 'interact', at: STONE });
   assert.equal(r.ok, true, r.reason);
   const started = r.events.find((e) => e.type === 'holdStarted');
-  assert.equal(started.waves, 3);
-  assert.equal(started.enemies.length, 3);
+  assert.equal(started.waves, 2);
+  assert.equal(started.enemies.length, 2);
   const waiting = game.battle.reserve();
-  assert.equal(waiting.length, 2);
+  assert.equal(waiting.length, 1);
   for (const e of waiting) assert.ok(game.enemies.list.find((x) => x.id === e.id && x.health > 0), 'waiting on the map');
   // A save mid-hold restores and fits the game (the reserve is on the map).
   const back = restoreBattle(JSON.parse(JSON.stringify(game.battle.serialize())), game.world.seedNumber >>> 0);

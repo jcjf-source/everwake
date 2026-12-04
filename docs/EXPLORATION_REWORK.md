@@ -78,9 +78,9 @@ Walked ground stays cheaper, so known paths home stay cheap, as they are today. 
 |---|---|---|
 | Quiet | 0–24 | the world as generated |
 | Stirring | 25–49 | enemies notice you from 1 hex further; darker travel events join the pool |
-| Restless | 50–74 | an extra spawn appears beyond sight after each site; wolves run in pairs; skeletons leave their ruins |
-| Surging | 75–99 | enemies +1 damage; anomaly fields grow by one ring; waystone holds get an extra wave |
-| **Breaking** | 100+ | **the Hound** (§5.3) hunts you; travel events are hostile; site rewards are doubled; **the land starts to hurt you** (§5.4) |
+| Restless | 50–74 | an extra spawn appears beyond sight after each site; wolves run in pairs; skeletons leave their ruins; waystone holds have a second wave |
+| Surging | 75–99 | enemies +1 damage; anomaly fields grow by one ring |
+| **Breaking** | 100+ | **the Hound** (§5.3) hunts you; travel events are hostile; site rewards are doubled; **the land starts to hurt you** (§5.4); waystone holds have a third wave |
 
 The HUD shows the Wake as a bar with the band marks. Crossing a band gets a readout line and a short screen effect, because it's meant to be noticed.
 
@@ -224,7 +224,7 @@ W04 built the four relics that work before the Wake and anomalies exist: Hollow 
 Walking home still works. Waystones are the alternative, and they're how a deep run ends with a bang instead of a long walk back.
 
 - **Touching** a waystone not yet attuned **attunes** it for good: an event and a line of text, no fight, and the expedition goes on. (Until the reach-the-pass change the first hold attuned it, and a hold won ends the expedition, so a run could buy at most one forward base, with itself.)
-- **Activating** an attuned waystone starts a **hold**, the way home from it: a battle scene on the waystone's hex in which enemies arrive in waves for a set number of battle turns (draft: 6). W09 settled the number of waves at 1 in the Quiet and 1 more per Wake band (Breaking: 5), one enemy each, as a draft for W14. Survive, and the waystone opens and returns you to the sanctuary, keeping everything. Smoke Bomb and fleeing end the hold without extracting.
+- **Activating** an attuned waystone starts a **hold**, the way home from it: a battle scene on the waystone's hex in which enemies arrive in waves for a set number of battle turns (draft: 6). W09 settled the number of waves at 1 in the Quiet and 1 more per Wake band (Breaking: 5), one enemy each, as a draft for W14; that made a hold past Restless all but hopeless, so it is now 1 in the Quiet and Stirring, 2 at Restless and Surging and 3 at Breaking. Survive, and the waystone opens and returns you to the sanctuary, keeping everything. Smoke Bomb and fleeing end the hold without extracting.
 - **Once attuned**, the sanctuary's set-out screen can start an expedition from any attuned waystone, with the Wake starting at 10. That is what makes the deep tiers reachable without a long walk back over the Inner Wilds every time.
 - Activating at Wake 0–24 is cheap (1 wave) and at Breaking it is a real fight. Pushing deeper makes the way out harder too.
 
