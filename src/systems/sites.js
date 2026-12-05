@@ -74,6 +74,11 @@
  * (`stage: 'pick'`, pool `rooms`, choices `{ room: eventId }`, `after:
  * null`): each choice shows only that room's hint. Taking one costs
  * DELVE.wake and makes that event the scene; taking none leaves the site.
+ * Rooms are not repeated within an expedition while others fit
+ * (`tally.rooms` records those entered, and a site's own event is never
+ * one of them), and the **last** room of a site is drawn from its hearts
+ * (data/events.js `heart`) when one fits: going all the way in leads
+ * somewhere.
  * From room DELVE.richFrom on, finds are a tier richer (`rewardTierOf`).
  *
  * **Doors.** An event with `puzzle: 'door'` (systems/script.js) is shown
@@ -88,6 +93,20 @@
  * the battle effect) and then goes on. After any other battle a scene of
  * its own holds it: `{ at, spoils: true, key, id: null, step: 0, stage:
  * 'pick', after: null, pick }`, which ends when the pick is taken.
+ * **What a fight pays depends on the fight** (data/expeditionTuning.js
+ * SPOILS; `spoilsKindOf` says it before the fight): a lone plain beast pays
+ * supplies, a pick from the `satchel` pool, and every SPOILS.techniqueEvery-th
+ * such win a technique instead (`tally.beastWins` counts them); a guard, an
+ * elite, a fight a scene started or one with more than one enemy always
+ * pays a technique.
+ * **Rarity.** A technique pick reads as further out the higher the Wake
+ * (SPOILS.rarityStep), and after SPOILS.pity picks running with nothing
+ * rare in them the next holds a rare (`tally.dryPicks`).
+ * **The trade.** A technique taken after a plain fight (no elite, no
+ * guard) is followed by one more pick, pool `cut`: a gear card of the
+ * player's choice to put out of the deck for it, or none (systems/deck.js
+ * tradeable), so the deck changes shape instead of only growing. The scene
+ * carries `trade: true` while the technique pick that would lead to it is up.
  * **Mastery:** when a site's guard fell in that fight (data/guards.js), the
  * spoils scene carries `master: true`, and once the technique pick is
  * answered it goes on to a second pick, pool `master` (systems/deck.js): a
@@ -117,23 +136,23 @@ import { tierOf, tierIndexOf, TIER_IDS } from '../world/tiers.js';
 import { isGated } from './tools.js';
 import { takeItems, packFullEvent, removeItem } from './inventory.js';
 import { drawPick, takeChoice, choiceKind } from './rewards.js';
-import { teachTechnique, deckChoiceProblem, drawDeckPick } from './deck.js';
+import { teachTechnique, deckChoiceProblem, drawDeckPick, tradeable } from './deck.js';
 import { doorChoices, knowsGlyph, learnGlyph, copyInscription, shutDoor } from './script.js';
 import { glyphDef } from '../data/glyphs.js';
 import { POI_TYPES } from '../data/pois.js';
-import { DELVE, WAKE } from '../data/expeditionTuning.js';
+import { DELVE, WAKE, SPOILS } from '../data/expeditionTuning.js';
 import { carriesRelic, gainRelic } from './relics.js';
 import { PICK_POOL_IDS, PICK_SIZE } from '../data/rewards.js';
 import { relicDef, RELIC_IDS } from '../data/relics.js';
 import { itemDef } from '../data/items.js';
-import { isChargedCard } from '../data/battleCards.js';
+import { isChargedCard, BATTLE_CARDS, RARITIES } from '../data/battleCards.js';
 import { findCard } from './pouch.js';
 import { pickBlueprint, learnBlueprint } from './blueprints.js';
 import { discoverIn } from './pois.js';
 import { freeNeighbour, addTransient } from './spawns.js';
 import { bandItems, bandRewardBonus } from './bands.js';
 import { weatherOf } from './weather.js';
-import { raiseWake, settleWake } from './wake.js';
+import { raiseWake, settleWake, atBand } from './wake.js';
 import { startBattle } from './battleFlow.js';
 import { defeat } from './combat.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
@@ -179,7 +198,8 @@ export function siteEventOf(game, poi) {
     tier: tierOf(game.world, poi),
     wake: game.expedition?.wake ?? 0,
     expedition: Math.max(1, number),
-    used: met.filter((e) => e.expedition === number).map((e) => e.id),
+    // (The rooms entered this expedition count as met too: a room is not then some other site's first scene.)
+    used: [...met.filter((e) => e.expedition === number).map((e) => e.id), ...(game.expedition?.tally?.rooms ?? [])],
     seenUnique: met.map((e) => e.id).filter((id) => EVENTS.byId[id]?.unique),
     // W11: an anomaly's heart draws its own kind's event.
     anomaly: poi.type === 'anomaly' ? game.world.anomalyFieldAt?.(poi)?.kind ?? null : null,
@@ -300,9 +320,18 @@ function roomChoices(game, s) {
   const poi = game.world.poiAt(s.at);
   const tier = tierOf(game.world, s.at);
   const wake = game.expedition?.wake ?? 0;
-  const fits = EVENTS.list.filter((d) => !d.followUp && !d.manual && !d.unique && !d.puzzle
+  const all = EVENTS.list.filter((d) => !d.followUp && !d.manual && !d.unique && !d.puzzle
     && d.sites.includes(poi.type) && d.tiers.includes(tier) && !s.delve.seen.includes(d.id)
     && (d.minWake === undefined || wake >= d.minWake) && (d.maxWake === undefined || wake <= d.maxWake));
+  // The last room is the place's heart when one fits; the rooms before it never are.
+  const last = s.delve.depth + 1 >= s.delve.max;
+  const hearts = all.filter((d) => d.heart);
+  const rooms = last && hearts.length ? hearts : all.filter((d) => !d.heart);
+  // Not a scene already met this expedition (as a room, or as a site's own), while others fit.
+  const number = game.expedition?.number ?? 0;
+  const met = new Set([...(game.expedition?.tally?.rooms ?? []), ...game.changes.siteEvents().filter((e) => e.expedition === number).map((e) => e.id)]);
+  const unmet = rooms.filter((d) => !met.has(d.id));
+  const fits = unmet.length ? unmet : rooms;
   const out = [];
   for (let i = 0; i < DELVE.choices && fits.length; i++) {
     out.push({ room: fits.splice(sceneHash(game, s, 0x20000 + s.delve.depth * 64 + i) % fits.length, 1)[0].id });
@@ -355,8 +384,38 @@ export function openLeadScene(game, lead, id, at) {
  */
 function spoilsPick(game, at, reward = null) {
   const key = hashInts(seedOf(game), at.q, at.r, 0x5901 + game.clock.turn) >>> 0;
-  const choices = drawPick(game, 'technique', tierOf(game.world, at), (n) => hashInts(key, n, 0, 7), reward ? { minRarity: reward } : {});
-  return choices.length ? { key, pick: { pool: 'technique', choices } } : null;
+  const t = game.expedition?.tally ?? null;
+  // The Wake's step (rarer the further you have pushed), and the pity after a run of picks with nothing rare in them.
+  const rarityStep = atBand(game, 'surging') ? SPOILS.rarityStep.surging : atBand(game, 'restless') ? SPOILS.rarityStep.restless : 0;
+  const pity = !reward && (t?.dryPicks ?? 0) >= SPOILS.pity ? 'rare' : null;
+  const choices = drawPick(game, 'technique', tierOf(game.world, at), (n) => hashInts(key, n, 0, 7), { ...(reward || pity ? { minRarity: reward ?? pity } : {}), rarityStep });
+  if (!choices.length) return null;
+  if (t) t.dryPicks = choices.some((c) => RARITIES.indexOf(BATTLE_CARDS[c.technique].rarity) >= RARITIES.indexOf('rare')) ? 0 : (t.dryPicks ?? 0) + 1;
+  return { key, pick: { pool: 'technique', choices }, ...(pity ? { pity: true } : {}) };
+}
+
+/** The supplies a lone beast pays (SPOILS): a pick from the `satchel` pool for the place's tier, or null. */
+function suppliesPick(game, at) {
+  const key = hashInts(seedOf(game), at.q, at.r, 0x5a7c + game.clock.turn) >>> 0;
+  const choices = drawPick(game, 'satchel', tierOf(game.world, at), (n) => hashInts(key, n, 0, 13));
+  return choices.length ? { key, pick: { pool: 'satchel', choices, spoils: true } } : null;
+}
+
+/** The trade a technique just taken offers (see the header): `{ pool: 'cut', choices, trade: true }` over the deck's gear cards, or null when the deck is too small. */
+function tradePick(game) {
+  const choices = tradeable(game).map((id) => ({ cut: id }));
+  return choices.length ? { pool: 'cut', choices, trade: true } : null;
+}
+
+/**
+ * What a fight with roster enemy `enemy` alone would pay, before it is
+ * fought (for its readout): `technique` (a guard, an elite, or the lone
+ * beast whose turn it is: SPOILS.techniqueEvery) or `supplies`. A fight
+ * that others join pays a technique whatever this says.
+ */
+export function spoilsKindOf(game, enemy) {
+  if (enemy.site || enemy.elite || ENEMY_TYPES[enemy.type].guardian) return 'technique';
+  return ((game.expedition?.tally?.beastWins ?? 0) + 1) % SPOILS.techniqueEvery === 0 ? 'technique' : 'supplies';
 }
 
 /** The mastery pick of spoils scene `s` (seeded by its key): `{ pool: 'master', choices }`, or null when nothing in the deck can be mastered. */
@@ -371,14 +430,26 @@ function masteryPick(game, s) {
  * nothing when there is nothing to offer. `master`: a site's guard fell in
  * it, so a mastery pick follows the technique pick (see the header); with
  * no technique to offer, `masteryOffered { at }` and the mastery pick alone.
+ * `lone`: it was one plain beast (not the Hound) and nothing else, which pays
+ * supplies most times (see the header: Spoils).
  */
-export function offerSpoils(game, { reward = null, master = false } = {}) {
+export function offerSpoils(game, { reward = null, master = false, lone = false } = {}) {
   if (game.scene) return [];
   const at = copy(game.player.position);
-  const drawn = spoilsPick(game, at, reward);
+  // A lone plain beast pays supplies, and every SPOILS.techniqueEvery-th of them a technique (see the header).
+  let supplies = false;
+  const t = game.expedition?.tally ?? null;
+  if (!reward && !master && lone && t) {
+    t.beastWins = (t.beastWins ?? 0) + 1;
+    supplies = t.beastWins % SPOILS.techniqueEvery !== 0;
+  }
+  const drawn = (supplies ? suppliesPick(game, at) : null) ?? spoilsPick(game, at, reward);
   if (drawn) {
-    game.scene = { at, spoils: true, key: drawn.key, id: null, step: 0, stage: 'pick', after: null, pick: drawn.pick, ...(master ? { master: true } : {}) };
-    return [{ type: 'spoilsOffered', at: copy(at), ...(reward ? { elite: true, reward } : {}), ...(master ? { master: true } : {}) }];
+    const pool = drawn.pick.pool;
+    // A technique from a plain fight can be traded for a gear card (not an elite's or a guard's: those add on top).
+    const trade = pool === 'technique' && !reward && !master;
+    game.scene = { at, spoils: true, key: drawn.key, id: null, step: 0, stage: 'pick', after: null, pick: drawn.pick, ...(master ? { master: true } : {}), ...(trade ? { trade: true } : {}) };
+    return [{ type: 'spoilsOffered', at: copy(at), pool, ...(reward ? { elite: true, reward } : {}), ...(master ? { master: true } : {}), ...(drawn.pity ? { pity: true } : {}) }];
   }
   if (!master) return [];
   const scene = { at, spoils: true, key: hashInts(seedOf(game), at.q, at.r, 0x5901 + game.clock.turn) >>> 0, id: null, step: 0, stage: 'pick', after: null, pick: null };
@@ -443,6 +514,8 @@ export function pickReward(game, choice) {
     }
     s.delve.depth += 1;
     s.delve.seen.push(picked.room);
+    // Entered: not offered again this expedition while other rooms fit (roomChoices).
+    if (game.expedition?.tally) game.expedition.tally.rooms = [...(game.expedition.tally.rooms ?? []), picked.room];
     s.id = picked.room;
     s.stage = 'choose';
     s.pick = null;
@@ -463,6 +536,16 @@ export function pickReward(game, choice) {
     game.player.health += healed;
     if (game.progress) game.progress.insight = (game.progress.insight ?? 0) + 2;
     head.applied.push({ kind: 'skipSpoils', heal: healed, insight: 2 });
+  }
+  // The trade: a technique just taken from a plain fight can push a gear card out of the deck (see the header).
+  if (s.trade) {
+    const taken = !!picked && s.pick.pool === 'technique';
+    delete s.trade;
+    const trade = taken ? tradePick(game) : null;
+    if (trade) {
+      s.pick = trade;
+      return [head, ...events, { type: 'tradeOffered', at: copy(s.at), technique: picked.technique }];
+    }
   }
   // The spoils of a fight outside any scene: a mastery pick next if a guard fell (and the deck holds something
   // to master, the technique just taken included), else nothing more to do.
@@ -540,7 +623,8 @@ export function continueScene(game, outcome, { reward = null } = {}) {
   if (drawn) {
     s.stage = 'pick';
     s.pick = drawn.pick;
-    return [{ type: 'spoilsOffered', at: copy(s.at), ...(reward ? { elite: true, reward } : {}) }];
+    if (!reward) s.trade = true;
+    return [{ type: 'spoilsOffered', at: copy(s.at), pool: 'technique', ...(reward ? { elite: true, reward } : {}), ...(drawn.pity ? { pity: true } : {}) }];
   }
   s.stage = 'choose';
   s.after = null;
@@ -846,6 +930,8 @@ export function sceneProblem(scene, game) {
   if (game.expedition?.status !== 'active') return 'a scene is saved between expeditions';
   const { at, id, step, stage, after } = scene;
   const pick = scene.pick ?? null;
+  // The trade waits only behind a technique pick (see the header).
+  if (scene.trade !== undefined && (scene.trade !== true || stage !== 'pick' || !isPlain(pick) || pick.pool !== 'technique' || scene.master !== undefined)) return 'the scene’s trade is malformed';
   if (!isPlain(at) || !Number.isSafeInteger(at.q) || !Number.isSafeInteger(at.r)) return 'the scene has no site';
   if (scene.spoils !== undefined) {
     // The spoils of a fight outside any scene: a technique pick where the player stands, and nothing else.
@@ -854,7 +940,9 @@ export function sceneProblem(scene, game) {
     if (!game.world.has(at) || game.battle) return 'the spoils scene is out of place';
     if (scene.master !== undefined && scene.master !== true) return 'the spoils scene is malformed';
     // (A mastery pick comes after the technique pick, so none is still owed while it is up.)
-    if (!isPlain(pick) || !(pick.pool === 'technique' || (pick.pool === 'master' && scene.master === undefined))) return 'the spoils scene’s pick is malformed';
+    // (A lone beast's supplies, a technique, the trade for it, or the mastery pick; a mastery still owed waits behind a technique pick only.)
+    if (!isPlain(pick) || !(['technique', 'satchel', 'cut'].includes(pick.pool) || (pick.pool === 'master' && scene.master === undefined))) return 'the spoils scene’s pick is malformed';
+    if (scene.master !== undefined && pick.pool !== 'technique') return 'the spoils scene’s pick is malformed';
     return choicesProblem(pick.choices, game);
   }
   const event = Object.hasOwn(EVENTS.byId, id) ? EVENTS.byId[id] : null;
@@ -906,7 +994,8 @@ export function sceneProblem(scene, game) {
     if (!isPlain(pick) || !PICK_POOL_IDS.includes(pick.pool)) return 'the scene’s pick is malformed';
     const effects = isPlain(after) ? event.options[after.option]?.outcomes[after.outcome]?.effects : null;
     // A pick follows its reward effect, or (the spoils) a battle effect, with a technique pick.
-    const fits = (e) => e.reward === pick.pool || ('battle' in e && pick.pool === 'technique');
+    // (…or the trade for the technique just taken: a cut.)
+    const fits = (e) => e.reward === pick.pool || ('battle' in e && (pick.pool === 'technique' || pick.pool === 'cut'));
     if (!effects || !isNat(after.from) || after.from < 1 || after.from > effects.length || !fits(effects[after.from - 1])) {
       return 'the scene’s pending effects do not fit its event';
     }

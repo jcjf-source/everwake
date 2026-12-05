@@ -54,14 +54,14 @@ export const RUINS_EVENTS = Object.freeze([
     options: [
       {
         label: 'Fight your way past',
-        outcomes: [{ weight: 1, text: 'Its skull turns to you with a dry click.', effects: [{ battle: { enemies: ['skeleton'] , modifiers: ['readied'] } }, { reward: 'reliquary' }] }],
+        outcomes: [{ weight: 1, text: 'Its skull turns to you with a dry click.', effects: [{ battle: { enemies: ['skeleton'], modifiers: ['readied'] } }, { reward: 'reliquary' }] }],
       },
       {
         label: 'Creep round behind it',
         risk: 'If it hears you, you’ll have to fight it anyway.',
         outcomes: [
           { weight: 2, text: 'You lift the box from the sill and are gone before it stirs.', effects: [{ reward: 'reliquary' }] },
-          { weight: 1, text: 'A loose stone clatters under your boot. It turns.', effects: [{ wake: 3 }, { battle: { enemies: ['skeleton'] , modifiers: ['ambush'] } }, { reward: 'reliquary' }] },
+          { weight: 1, text: 'A loose stone clatters under your boot. It turns.', effects: [{ wake: 3 }, { battle: { enemies: ['skeleton'], modifiers: ['ambush'] } }, { reward: 'reliquary' }] },
         ],
       },
       leave('You leave it to its watch.'),
@@ -212,7 +212,7 @@ export const RUINS_EVENTS = Object.freeze([
         risk: 'Whatever was sealed in may still be in there.',
         outcomes: [
           { weight: 2, text: 'The lead tears. Inside, dust and silence.', effects: [{ chain: 'ruinsSealedVault' }] },
-          { weight: 1, text: 'The lead tears. In the dark, something gets up.', effects: [{ battle: { enemies: ['skeleton'] , modifiers: ['dark'] } }, { chain: 'ruinsSealedVault' }] },
+          { weight: 1, text: 'The lead tears. In the dark, something gets up.', effects: [{ battle: { enemies: ['skeleton'], modifiers: ['dark'] } }, { chain: 'ruinsSealedVault' }] },
         ],
       },
       {
@@ -331,6 +331,68 @@ export const RUINS_EVENTS = Object.freeze([
       { label: 'Light the beacon', outcomes: [{ weight: 1, text: 'The fire roars up and lights the land for miles. Everything for miles sees it too.', effects: [{ wake: 12 }, { reveal: 10 }] }] },
       { label: 'Take the oil', outcomes: [{ weight: 1, text: 'Good oil, and it will burn hot.', effects: [{ card: 'fireFlask' }] }] },
       { label: 'Search the guardroom', outcomes: [{ weight: 1, text: 'The last watch left their kit behind.', effects: [{ reward: 'satchel' }] }] },
+    ],
+  },
+  // ------------------------------------------------------------ hearts
+  // The heart of a ruin (data/events.js `heart`): never its first scene, only its last room, so going all
+  // the way in leads somewhere. Each pays better than a room on the way, and asks something for it.
+  {
+    id: 'ruinsHeartStrongroom',
+    title: 'The strongroom',
+    heart: true,
+    sites: ['ruins'],
+    tiers: ['inner', 'mid', 'deep'],
+    hint: 'The last door: iron, and still shut.',
+    text: 'The innermost room was built to be the last one standing, and it is. An iron door hangs a hand’s width open on a room of shelves. Something in mail sits against the far wall with its head down, and has not moved yet.',
+    options: [
+      {
+        label: 'Go in and take what you came for',
+        outcomes: [{ weight: 1, text: 'The door grinds. The head comes up. There is one way out of this room and you are standing in it.', effects: [{ battle: { enemies: ['skeleton'], modifiers: ['cornered'] } }, { reward: 'reliquary' }] }],
+      },
+      {
+        label: 'Reach in for the nearest shelf',
+        risk: 'It may hear the door.',
+        outcomes: [
+          { weight: 2, text: 'Your fingers close on a wrapped bundle. The thing by the wall does not stir.', effects: [{ reward: 'cache' }] },
+          { weight: 1, text: 'The hinge shrieks. It is on its feet before you have your arm back.', effects: [{ wake: 3 }, { battle: { enemies: ['skeleton'], modifiers: ['ambush'] } }, { reward: 'cache' }] },
+        ],
+      },
+      leave('You let the door be. Some things were locked in for a reason.'),
+    ],
+  },
+  {
+    id: 'ruinsHeartDrillYard',
+    title: 'The drill yard',
+    heart: true,
+    sites: ['ruins'],
+    tiers: ['inner', 'mid', 'deep'],
+    hint: 'An inner court, open to the sky.',
+    text: 'At the centre of the place is a yard the walls kept the wind out of. Wooden posts stand in a row, hacked to the grain by people who trained here every morning. A rack by the wall still holds their practice blades.',
+    options: [
+      { label: 'Work the posts as they did', risk: 'It is not quiet work.', outcomes: [{ weight: 1, text: 'The marks on the posts show you where they struck, and after an hour, why.', effects: [{ wake: 4 }, { reward: 'technique' }] }] },
+      { label: 'Go through what you already know, slowly', outcomes: [{ weight: 1, text: 'Out of the wind, with nothing watching, you find the fault you have been carrying.', effects: [{ reward: 'hone' }] }] },
+      { label: 'Search the rack and the benches', outcomes: [{ weight: 1, text: 'Most of it is rot. Not all.', effects: [{ reward: 'cache' }] }] },
+    ],
+  },
+  {
+    id: 'ruinsHeartCistern',
+    title: 'The cistern',
+    heart: true,
+    sites: ['ruins'],
+    tiers: ['inner', 'mid', 'deep'],
+    hint: 'Steps going down to still water.',
+    text: 'Under the last room a stair goes down to a cistern, roofed in stone and still full. The water is black and clear. Things were lowered into it on chains, long ago, to keep them from whoever came next.',
+    options: [
+      {
+        label: 'Haul up a chain',
+        risk: 'The chains are old, and the water is cold.',
+        outcomes: [
+          { weight: 2, text: 'It comes up hand over hand, streaming, with a sealed box on the end of it.', effects: [{ reward: 'reliquary' }] },
+          { weight: 1, text: 'The chain parts and takes you in after it. You come out with the box and without your breath.', effects: [{ damage: 5 }, { reward: 'reliquary' }] },
+        ],
+      },
+      { label: 'Drink, wash, and sit a while', outcomes: [{ weight: 1, text: 'It is the cleanest water you have had since the sanctuary. Nothing down here has been disturbed in a long time, and for an hour neither are you.', effects: [{ heal: 8 }, { wake: -3 }] }] },
+      leave('You leave the water as still as you found it.'),
     ],
   },
 ]);

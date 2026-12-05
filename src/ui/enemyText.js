@@ -63,9 +63,15 @@ export function describeEnemy(enemy, intent, threat = null) {
 /** Suffix for a readout about a hex with a visible enemy: "" or " · <enemy>". */
 export const enemyNote = (enemy, intent, threat = null) => (enemy ? ` · ${describeEnemy(enemy, intent, threat)}` : '');
 
-/** Readout for tapping a hex with a visible enemy (no turn passes). */
-export const describeEnemyHex = (label, enemy, intent, threat = null) =>
-  `${label} · ${describeEnemy(enemy, intent, threat)} · ${ENEMY_TYPES[enemy.type].behaviour}${enemy.site ? ` · ${GUARD_NOTE}` : ''}${rankOf(enemy.elite) ? ` · ${describeRank(enemy.elite)}` : ''}`;
+/** What a fight won pays, by its kind (systems/sites.js spoilsKindOf), as the readout says it before the fight. */
+export const SPOILS_TEXT = Object.freeze({
+  supplies: 'Beaten alone, it pays in supplies',
+  technique: 'Beaten, it pays a technique',
+});
+
+/** Readout for tapping a hex with a visible enemy (no turn passes). `spoils`: what beating it would pay (SPOILS_TEXT), when known. */
+export const describeEnemyHex = (label, enemy, intent, threat = null, spoils = null) =>
+  `${label} · ${describeEnemy(enemy, intent, threat)} · ${ENEMY_TYPES[enemy.type].behaviour}${enemy.site ? ` · ${GUARD_NOTE}` : ''}${rankOf(enemy.elite) ? ` · ${describeRank(enemy.elite)}` : ''}${spoils && !enemy.site ? ` · ${SPOILS_TEXT[spoils]}` : ''}`;
 
 /** What a site's guard is, told when it is looked at. */
 export const GUARD_NOTE = 'It holds the place beside it and will not leave it: the fight is yours to start. Beat it and you can master a technique for good.';

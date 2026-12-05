@@ -29,7 +29,8 @@ import { winBattle, fleeBattle, leaveRooms } from './helpers/battle.js';
 // ---------------------------------------------------------------- the ruins events
 
 test('the ruins have eight events for the Inner and Mid Wilds and four for the Deep Frontier, all of them playable now', () => {
-  const drawn = RUINS_EVENTS.filter((d) => !d.followUp);
+  // (The hearts, a ruin's last rooms, are counted in their own test.)
+  const drawn = RUINS_EVENTS.filter((d) => !d.followUp && !d.heart);
   assert.equal(drawn.filter((d) => !d.tiers.includes('deep')).length, 8);
   assert.equal(drawn.filter((d) => d.tiers.includes('deep')).length, 4, 'W08: deep ruins have events');
   for (const d of RUINS_EVENTS) {
@@ -222,8 +223,14 @@ test('a battle in a scene: won, the outcome goes on; fled, it is lost', () => {
   r = turns.perform(game, { type: 'eventPick', choice: 1 });
   assert.ok(r.ok, r.reason);
   assert.deepEqual(game.player.deck.techniques, [technique]);
+  // The trade first (a gear card can make way for it), the scene still remembering where it was; here, none is cut.
+  assert.deepEqual([r.events.at(-1).type, game.scene.pick.pool, game.scene.trade], ['tradeOffered', 'cut', undefined]);
+  assert.deepEqual(game.scene.after, { option: 0, outcome: 0, from: 1 });
+  assert.equal(sceneProblem(JSON.parse(JSON.stringify(game.scene)), game), null, 'and it can be saved there');
+  r = turns.perform(game, { type: 'eventPick', choice: null });
+  assert.ok(r.ok, r.reason);
   // Then the scene goes on: the outcome's own reward.
-  assert.deepEqual(r.events[0].applied.map((a) => a.kind), ['technique', 'reward']);
+  assert.deepEqual(r.events[0].applied.map((a) => a.kind), ['reward']);
   assert.equal(game.scene.stage, 'pick', 'then the pick');
   assert.notEqual(game.scene.pick.pool, 'technique');
   assert.equal(turns.perform(game, { type: 'eventPick', choice: 0 }).ok, true);

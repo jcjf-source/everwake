@@ -14,6 +14,10 @@
  *    later expeditions meet scenes the first ones never did (data/events/later.js);
  *  - `followUp` (optional): never drawn for a site, only reached by a
  *    `chain` effect from another event;
+ *  - `heart` (optional, ruins and caves): the heart of a place. Never a
+ *    site's first scene: it is what the last room of a site with rooms
+ *    offers (systems/sites.js roomChoices), so going all the way in leads
+ *    somewhere;
  *  - `weight` (optional, default 1): how often it is drawn among the events
  *    that fit;
  *  - `anomaly` (optional, W11, `anomaly` sites only): the anomaly kind
@@ -244,7 +248,9 @@ function eventProblems(d, chains) {
   if (d.maxWake !== undefined && !intAtLeast(d.maxWake, 0)) problems.push(`${id}: maxWake must be an integer >= 0`);
   if (intAtLeast(d.minWake, 0) && intAtLeast(d.maxWake, 0) && d.maxWake < d.minWake) problems.push(`${id}: maxWake is below minWake`);
   if (d.minExpedition !== undefined && !intAtLeast(d.minExpedition, 2)) problems.push(`${id}: minExpedition must be an integer >= 2`);
-  for (const k of ['unique', 'followUp', 'manual']) if (d[k] !== undefined && typeof d[k] !== 'boolean') problems.push(`${id}: ${k} must be true or false`);
+  for (const k of ['unique', 'followUp', 'manual', 'heart']) if (d[k] !== undefined && typeof d[k] !== 'boolean') problems.push(`${id}: ${k} must be true or false`);
+  // A heart is a last room: at a site with rooms, and drawn like any room (never unique, a follow-up, manual or a door).
+  if (d.heart === true && (d.unique || d.followUp || d.manual || d.puzzle !== undefined || !Array.isArray(d.sites) || d.sites.some((s) => s !== 'ruins' && s !== 'cave'))) problems.push(`${id}: a heart is a plain room of ruins or a cave`);
   // A warden door (systems/script.js): four options that each speak a watchword, the right one first of two outcomes.
   if (d.puzzle !== undefined && d.puzzle !== 'door') problems.push(`${id}: unknown puzzle ${d.puzzle}`);
   if (Array.isArray(d.options)) {

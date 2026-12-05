@@ -59,7 +59,8 @@ function pickIndex(weights, u32) {
  * `used`: ids of events already met this expedition (not repeated while
  * others fit); `seenUnique`: unique events already met in this world
  * (never again). Follow-ups are never drawn, nor `manual` events (opened
- * by a rule of their own: the camp).
+ * by a rule of their own: the camp), nor `heart` ones (the last room of a
+ * site with rooms: systems/sites.js).
  * @param {{ list: readonly object[] }} set
  * `expedition`: the expedition's number (an event with `minExpedition` waits for it; 1 when not given).
  * @param {{ site: string, tier: string, wake?: number, used?: Iterable<string>, seenUnique?: Iterable<string>, expedition?: number }} where
@@ -67,7 +68,7 @@ function pickIndex(weights, u32) {
 export function eventCandidates(set, { site, tier, wake = 0, used = [], seenUnique = [], anomaly = null, expedition = 1 }) {
   const usedIds = new Set(used);
   const uniqueIds = new Set(seenUnique);
-  const fits = set.list.filter((d) => !d.followUp && !d.manual
+  const fits = set.list.filter((d) => !d.followUp && !d.manual && !d.heart
     && d.sites.includes(site) && d.tiers.includes(tier)
     // W11: at an anomaly's heart, only its own kind's events.
     && (anomaly === null || d.anomaly === undefined || d.anomaly === anomaly)
@@ -129,6 +130,52 @@ export function optionsOf(event, ctx) {
     const missing = missingFor(o, ctx);
     return { index, label: o.label, risk: o.risk ?? null, requires: o.requires ?? null, available: missing.length === 0, missing, terms: sureTerms(o) };
   });
+}
+
+/** The prizes an event can be marked with, best first (`prizeOf`). */
+export const PRIZES = Object.freeze(['relic', 'gear', 'deck', 'card', 'supplies', 'materials', 'knowledge']);
+
+const POOL_PRIZE = Object.freeze({ reliquary: 'relic', cache: 'gear', technique: 'deck', hone: 'deck', cut: 'deck', satchel: 'supplies', materials: 'materials' });
+
+/** The prize one effect stands for (one of PRIZES), or null. */
+function prizeOfEffect(e) {
+  const [kind, v] = Object.entries(e)[0];
+  switch (kind) {
+    case 'reward': return POOL_PRIZE[v] ?? null;
+    case 'relic': return 'relic';
+    case 'teach': return 'deck';
+    case 'card': case 'blueprint': return 'card';
+    case 'heal': return 'supplies';
+    case 'items': return Object.values(v).some((n) => n > 0) ? 'supplies' : null;
+    case 'lore': case 'glyph': case 'inscription': case 'lead': case 'study': case 'reveal': return 'knowledge';
+    default: return null;
+  }
+}
+
+/**
+ * What an event holds, for the mark shown on a way further in and on a
+ * site whose kind is familiar: `{ prize, fight }`. `prize`: the best thing
+ * any of its options can come to (one of PRIZES; null for none), following
+ * its chains through `byId` (the set's events by id) when given; `fight`:
+ * some way through it comes to a battle. True but incomplete, like a hint:
+ * it says the best the place can pay, not what a given choice will.
+ */
+export function prizeOf(event, byId = null) {
+  let best = null;
+  let fight = false;
+  const seen = new Set();
+  const walk = (d) => {
+    if (!d || seen.has(d.id)) return;
+    seen.add(d.id);
+    for (const o of d.options ?? []) for (const out of o.outcomes ?? []) for (const e of out.effects ?? []) {
+      if ('battle' in e) fight = true;
+      if ('chain' in e && byId) walk(byId[e.chain]);
+      const p = prizeOfEffect(e);
+      if (p && (best === null || PRIZES.indexOf(p) < PRIZES.indexOf(best))) best = p;
+    }
+  };
+  walk(event);
+  return { prize: best, fight };
 }
 
 /**

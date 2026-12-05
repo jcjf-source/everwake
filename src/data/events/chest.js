@@ -81,7 +81,7 @@ export const CHEST_EVENTS = Object.freeze([
         risk: 'The rest of him is still down there.',
         outcomes: [
           { weight: 1, text: 'The fingers come apart like twigs.', effects: [{ reward: 'cache' }] },
-          { weight: 1, text: 'The fingers close. The ground heaves, and he climbs out after his hand.', effects: [{ battle: { enemies: ['skeleton'] , modifiers: ['ambush'] } }, { reward: 'reliquary' }] },
+          { weight: 1, text: 'The fingers close. The ground heaves, and he climbs out after his hand.', effects: [{ battle: { enemies: ['skeleton'], modifiers: ['ambush'] } }, { reward: 'reliquary' }] },
         ],
       },
       leave('Let him keep it.'),

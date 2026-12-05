@@ -76,7 +76,7 @@ async function boot() {
     { createEventPanel },
     eventText,
     { optionsOf, resolveOption, eventContextOf },
-    { sceneEvent, scenePick },
+    { sceneEvent, scenePick, spoilsKindOf },
     { DEBUG_EVENTS },
     { hashInts },
     { pickContextOf },
@@ -1264,7 +1264,8 @@ async function boot() {
         const foe = enemyInfo(action.at);
         ui.preview = null;
         ui.selected = action.at;
-        readoutText = enemyText.describeEnemyHex(labelOf(action.at), foe, enemyIntent(game, foe), threatOf(game, foe));
+        // (With what the fight would pay: systems/sites.js spoilsKindOf.)
+        readoutText = enemyText.describeEnemyHex(labelOf(action.at), foe, enemyIntent(game, foe), threatOf(game, foe), game.expedition?.status === 'active' ? spoilsKindOf(game, foe) : null);
         break;
       }
       case 'impassable':

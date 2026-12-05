@@ -41,7 +41,7 @@ export const CAMP_EVENTS = Object.freeze([
         risk: 'Whatever is caught at the end is big, and angry.',
         outcomes: [
           { weight: 2, text: 'Hares and a fox, long dead but still good.', effects: [{ items: { food: 3 } }] },
-          { weight: 1, text: 'A boar, half out of the snare. The rest of it comes free as you get close.', effects: [{ battle: { enemies: ['boar'] , modifiers: ['readied'] } }, { items: { food: 4 } }] },
+          { weight: 1, text: 'A boar, half out of the snare. The rest of it comes free as you get close.', effects: [{ battle: { enemies: ['boar'], modifiers: ['readied'] } }, { items: { food: 4 } }] },
         ],
       },
       { label: 'Strip the lean-to', outcomes: [{ weight: 1, text: 'Cord, stakes and a tin of spare hooks.', effects: [{ reward: 'materials' }] }] },
@@ -89,7 +89,7 @@ export const CAMP_EVENTS = Object.freeze([
         risk: 'The wolves may come back while you are inside.',
         outcomes: [
           { weight: 2, text: 'Under a cot, a locked case they never got into.', effects: [{ wake: 2 }, { reward: 'cache' }] },
-          { weight: 1, text: 'You are in the last tent when the growling starts.', effects: [{ wake: 2 }, { battle: { enemies: ['wolf', 'wolf'] , modifiers: ['cornered'] } }, { reward: 'cache' }] },
+          { weight: 1, text: 'You are in the last tent when the growling starts.', effects: [{ wake: 2 }, { battle: { enemies: ['wolf', 'wolf'], modifiers: ['cornered'] } }, { reward: 'cache' }] },
         ],
       },
       leave('You don’t want to meet whatever did this.'),
@@ -123,7 +123,7 @@ export const CAMP_EVENTS = Object.freeze([
         risk: 'It will take time, and the land is awake here.',
         outcomes: [
           { weight: 2, text: 'You pack what you can and copy the bearings by the last of the light.', effects: [{ wake: 8 }, { reward: 'cache' }, { reveal: 9 }] },
-          { weight: 1, text: 'You are still packing when something comes up out of the tents’ shadows.', effects: [{ wake: 8 }, { battle: { enemies: ['skeleton', 'skeleton'] , modifiers: ['ambush'] } }, { reward: 'cache' }, { reveal: 9 }] },
+          { weight: 1, text: 'You are still packing when something comes up out of the tents’ shadows.', effects: [{ wake: 8 }, { battle: { enemies: ['skeleton', 'skeleton'], modifiers: ['ambush'] } }, { reward: 'cache' }, { reveal: 9 }] },
         ],
       },
     ],

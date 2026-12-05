@@ -96,6 +96,8 @@ const emptyTally = () => ({
   steps: 0, farthest: 0, gathered: {}, found: {}, defeated: {}, places: 0, explored: 0, peakWake: 0,
   battlesWon: 0, battlesFled: 0, deepest: 0, cardsFound: {}, cardsLeft: {}, blueprints: [], crafted: {},
   cardsUsed: {}, lore: 0, studied: 0, kept: [], passNearest: null,
+  // Spoils (systems/sites.js): the lone beasts beaten, the technique picks running with nothing rare in them, the rooms entered.
+  beastWins: 0, dryPicks: 0, rooms: [],
 });
 
 /**

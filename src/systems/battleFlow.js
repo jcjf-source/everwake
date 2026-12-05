@@ -418,7 +418,8 @@ export function endBattle(game, turnEvents = []) {
   // A fight won offers a technique (systems/deck.js): in the scene that started it, or in a scene of its own.
   // (Not after a hold: the stone carries you home, and the run deck ends with the expedition.)
   if (game.scene) events.push(...continueScene(game, outcome, { reward }));
-  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game, { reward, master }));
+  // (What it pays depends on the fight: a lone plain beast, supplies; anything more, a technique. systems/sites.js)
+  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game, { reward, master, lone: !hound && b.enemies().length === 1 }));
   // W09: a hold lived through opens the waystone; otherwise those still waiting never come.
   if (hold) {
     dismissReserve(game, waiting);
