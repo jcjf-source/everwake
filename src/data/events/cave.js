@@ -43,13 +43,13 @@ export const CAVE_EVENTS = Object.freeze([
     hint: 'Fresh tracks lead inside.',
     text: 'Just inside, a boar sleeps on a nest of leaves, snoring. Behind it, a pack someone dropped and never came back for.',
     options: [
-      { label: 'Fight it for the pack', outcomes: [{ weight: 1, text: 'It is awake and on its feet before you are halfway there.', effects: [{ battle: { enemies: ['boar'] } }, { reward: 'satchel' }] }] },
+      { label: 'Fight it for the pack', outcomes: [{ weight: 1, text: 'It is awake and on its feet before you are halfway there.', effects: [{ battle: { enemies: ['boar'], modifiers: ['dark'] } }, { reward: 'satchel' }] }] },
       {
         label: 'Creep past it',
         risk: 'If it wakes, it will be between you and the way out.',
         outcomes: [
           { weight: 2, text: 'It snores on while you lift the pack and back away.', effects: [{ reward: 'satchel' }] },
-          { weight: 1, text: 'A pebble skitters. One small eye opens.', effects: [{ wake: 2 }, { battle: { enemies: ['boar'] } }, { reward: 'satchel' }] },
+          { weight: 1, text: 'A pebble skitters. One small eye opens.', effects: [{ wake: 2 }, { battle: { enemies: ['boar'], modifiers: ['dark'] } }, { reward: 'satchel' }] },
         ],
       },
       leave('You let it sleep.'),
@@ -88,7 +88,7 @@ export const CAVE_EVENTS = Object.freeze([
         risk: 'Not all of them may be done.',
         outcomes: [
           { weight: 2, text: 'Under the heap, a small iron box.', effects: [{ reward: 'reliquary' }] },
-          { weight: 1, text: 'The heap shifts and stands up.', effects: [{ battle: { enemies: ['skeleton'] } }, { reward: 'reliquary' }] },
+          { weight: 1, text: 'The heap shifts and stands up.', effects: [{ battle: { enemies: ['skeleton'], modifiers: ['dark'] } }, { reward: 'reliquary' }] },
         ],
       },
       { label: 'Take the armour that’s loose', outcomes: [{ weight: 1, text: 'Most of it has rusted through. Some of it hasn’t.', effects: [{ reward: 'satchel' }] }] },
@@ -133,7 +133,7 @@ export const CAVE_EVENTS = Object.freeze([
     hint: 'A low growl from the dark.',
     text: 'The cave is a den. Two wolves watch you from the back, over the remains of a traveller and the traveller’s pack.',
     options: [
-      { label: 'Fight them for it', outcomes: [{ weight: 1, text: 'They come at you together.', effects: [{ battle: { enemies: ['wolf', 'wolf'] } }, { reward: 'cache' }] }] },
+      { label: 'Fight them for it', outcomes: [{ weight: 1, text: 'They come at you together.', effects: [{ battle: { enemies: ['wolf', 'wolf'], modifiers: ['cornered'] } }, { reward: 'cache' }] }] },
       {
         label: 'Throw them food',
         requires: { items: { food: 2 } },
@@ -154,6 +154,65 @@ export const CAVE_EVENTS = Object.freeze([
       { label: 'Practise where nothing can see', outcomes: [{ weight: 1, text: 'You go through it again and again in the half dark.', effects: [{ reward: 'hone' }] }] },
       { label: 'Rest, and think about what to leave behind', outcomes: [{ weight: 1, text: 'You sleep a little, and wake knowing what you can do without.', effects: [{ heal: 4 }, { reward: 'cut' }] }] },
       leave(),
+    ],
+  },
+  // ------------------------------------------------------------ hearts
+  // The heart of a cave (data/events.js `heart`): only ever its last room.
+  {
+    id: 'caveHeartPool',
+    title: 'The still pool',
+    heart: true,
+    sites: ['cave'],
+    tiers: ['inner', 'mid', 'deep'],
+    hint: 'The sound of water, a long way in.',
+    text: 'The passage ends in a chamber with a pool in its floor, lit from somewhere below by a light that is not daylight. Things have been dropped into it: you can see them on the bottom, a long way down.',
+    options: [
+      {
+        label: 'Dive for what is down there',
+        requires: { minHealth: 8 },
+        risk: 'It is deeper than it looks, and very cold.',
+        outcomes: [
+          { weight: 2, text: 'Your hand closes on something before your breath gives out.', effects: [{ damage: 2 }, { reward: 'reliquary' }] },
+          { weight: 1, text: 'You go down twice. The second time you almost do not come up.', effects: [{ damage: 6 }, { reward: 'reliquary' }] },
+        ],
+      },
+      { label: 'Rest by the water', outcomes: [{ weight: 1, text: 'The light moves on the roof. You sleep, properly, for the first time since you set out.', effects: [{ heal: 8 }, { wake: -3 }] }] },
+      leave('You watch the light a while, and go.'),
+    ],
+  },
+  {
+    id: 'caveHeartHoard',
+    title: 'The hoard',
+    heart: true,
+    sites: ['cave'],
+    tiers: ['inner', 'mid', 'deep'],
+    hint: 'A reek of old kills, and something that glints.',
+    text: 'The back of the cave is a lair. Whatever lives here drags things home: bones, mostly, but also packs, a split shield, and a traveller’s strongbox with tooth marks in the lid. It is home now, and it has seen you.',
+    options: [
+      {
+        label: 'Fight it for the hoard',
+        outcomes: [{ weight: 1, text: 'It comes off the heap at you, in the dark, in its own house.', effects: [{ battle: { enemies: ['bear'], modifiers: ['dark'] } }, { reward: 'reliquary' }, { reward: 'cache' }] }],
+      },
+      {
+        label: 'Throw it meat and take what is nearest',
+        requires: { items: { food: 3 } },
+        outcomes: [{ weight: 1, text: 'It eats with one eye on you. You take the nearest pack and do not turn your back.', effects: [{ items: { food: -3 } }, { reward: 'cache' }] }],
+      },
+      leave('You back out the way you came, slowly, facing it.'),
+    ],
+  },
+  {
+    id: 'caveHeartGallery',
+    title: 'The painted gallery',
+    heart: true,
+    sites: ['cave'],
+    tiers: ['inner', 'mid', 'deep'],
+    hint: 'Marks on the rock, far from the light.',
+    text: 'Where the cave ends, the walls are painted from floor to roof: figures with spears and without, turning the same few movements over and over, each a little further on than the last. Someone was teaching, to whoever came this far.',
+    options: [
+      { label: 'Follow the figures round the wall', outcomes: [{ weight: 1, text: 'By the last figure your arms know what the first one meant.', effects: [{ reward: 'technique' }] }] },
+      { label: 'Study the one you already half know', outcomes: [{ weight: 1, text: 'One figure is doing what you do, and doing it better. You see where.', effects: [{ reward: 'hone' }] }] },
+      { label: 'Look for what the painters left', outcomes: [{ weight: 1, text: 'Lamps, pigment, and under a flat stone, the things they did not want to carry back.', effects: [{ reward: 'satchel' }, { reward: 'materials' }] }] },
     ],
   },
 ]);

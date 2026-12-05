@@ -4,6 +4,8 @@
  * reads against the player now.
  */
 import { test } from 'node:test';
+import { SITE_TERMS, BATTLE_MODIFIERS, termText, termRules, termsInForce, validateBattleModifiers } from '../src/data/battleModifiers.js';
+import { battleRulesOf, fightTermsOf } from '../src/systems/battleFlow.js';
 import assert from 'node:assert/strict';
 import { hexDistance, hexEquals, hexNeighbors } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
@@ -15,6 +17,7 @@ import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { enemyIntent, siteGuards } from '../src/systems/enemies.js';
 import { enemyAttackOf, postOf } from '../src/systems/bands.js';
 import { poiState, checkInteract, interactOptions } from '../src/systems/pois.js';
+import { toolsOf } from '../src/systems/tools.js';
 import { threatScore, threatWord, threatOf, THREATS, THREAT_BOUNDS } from '../src/systems/threat.js';
 import { tierDefOf } from '../src/world/tiers.js';
 import { restoreGame, serializeGame } from '../src/systems/persistence.js';
@@ -111,7 +114,9 @@ test('a guard holds its site: it never notices you, never moves, and says so', (
 test('a held site says who holds it and how the fight reads, and its button starts the fight', () => {
   const { game, guard, site } = atHeldSite((e) => !e.elite);
   const s = poiState(game, site);
-  assert.deepEqual(s.guard, { id: guard.id, type: guard.type, elite: null, health: guard.health, maxHealth: guard.maxHealth, threat: threatOf(game, guard), masters: true });
+  assert.deepEqual(s.guard, { id: guard.id, type: guard.type, elite: null, health: guard.health, maxHealth: guard.maxHealth, threat: threatOf(game, guard), masters: true, terms: [...SITE_TERMS[site.type]] });
+  // The terms of the place are on its card, each with what it does.
+  assert.deepEqual(poiText.placeCard(interactOptions(game).find((x) => hexEquals(x.at, site))).lines.filter((l) => l.kind === 'terms').map((l) => l.text), SITE_TERMS[site.type].map(termText));
   const name = ENEMY_TYPES[guard.type].name;
   // What beating it is worth, said wherever it is held: the readout, the button, the place card.
   assert.ok(poiText.describePoi(s).includes('beat it to master a technique'));
@@ -277,4 +282,43 @@ test('the place card: a free site says what is left of it and its hint, and read
   assert.match(card.lines[0].text, /^(Not yet |\d+ )/);
   assert.ok(card.lines.length <= 2 && card.lines.slice(1).every((l) => l.kind === 'hint'));
   assert.equal(poiText.placeCard({ ...o, direction: null }).kicker, `${o.def.name} · here`);
+});
+
+// ---------------------------------------------------------------- the terms of the place
+
+test('the place sets the terms of the fight with its guard, and a restored battle reads the same', () => {
+  assert.deepEqual(validateBattleModifiers(), []);
+  for (const kind of Object.keys(SITE_TERMS)) {
+    if (!createGame(world).enemies.list.some((e) => e.site && world.poiAt(e.site).type === kind && !e.elite)) continue;
+    const { game, turns, guard, site } = atHeldSite((e) => world.poiAt(e.site).type === kind && !e.elite);
+    const plain = battleRulesOf(game, []);
+    assert.deepEqual(fightTermsOf(game, [guard]), [...SITE_TERMS[kind]], kind);
+    const r = turns.perform(game, { type: 'interact', at: { q: site.q, r: site.r } });
+    assert.ok(r.ok, r.reason);
+    const started = r.events.find((e) => e.type === 'battleStarted');
+    assert.deepEqual(started.terms, [...SITE_TERMS[kind]]);
+    assert.ok(describeEvent(started).includes(BATTLE_MODIFIERS[SITE_TERMS[kind][0]].name));
+    // Its rules are the usual ones plus the terms'.
+    const rules = game.battle.rules();
+    for (const [k, v] of Object.entries(termRules(SITE_TERMS[kind]))) assert.equal(rules[k], typeof v === 'number' ? Math.min(9, plain[k] + v) : true, `${kind} ${k}`);
+    // Caught sleeping: it does nothing on the first turn.
+    if (SITE_TERMS[kind].includes('asleep')) assert.equal(game.battle.enemies()[0].intent.name, 'asleep');
+    // Saved mid-fight and restored, the battle still fits the game.
+    const back = roundTrip(game);
+    assert.equal(back.ok, true, back.error);
+    assert.deepEqual(back.game.battle.rules(), rules);
+  }
+});
+
+test('a researched Lantern undoes the dark', () => {
+  assert.deepEqual(termsInForce(['dark', 'cornered', 'dark'], []), ['dark', 'cornered'], 'each once');
+  assert.deepEqual(termsInForce(['dark', 'cornered'], ['lantern']), ['cornered']);
+  assert.deepEqual(termsInForce(['nonsense'], []), []);
+  // In a game: the place card of a held site and the fight itself both go by the tools researched.
+  const { game, guard, site } = atHeldSite((e) => !e.elite);
+  const before = poiState(game, site).guard.terms;
+  game.progress.research = { ...(game.progress.research ?? {}), lantern: 1 };
+  assert.ok(toolsOf(game).includes('lantern'));
+  assert.deepEqual(poiState(game, site).guard.terms, before.filter((id) => id !== 'dark'));
+  assert.deepEqual(fightTermsOf(game, [guard]), before.filter((id) => id !== 'dark'));
 });

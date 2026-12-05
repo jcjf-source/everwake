@@ -11,6 +11,7 @@
  * The pending choice is UI state only: nothing is saved and nothing happens
  * until an action is taken.
  */
+import { termText } from '../data/battleModifiers.js';
 import { ENEMY_TYPES, patternOf } from '../data/enemies.js';
 import { AFFIXES, affixDef, rankOf } from '../data/elites.js';
 import { ITEMS } from '../data/items.js';
@@ -55,6 +56,9 @@ const TAG_NOTES = Object.freeze({
 
 /** Tooltip / toast explanation for a plate tag chip (e.g. "Exposed 2", "Warded +4", "Block 5"). */
 export function tagNote(tag) {
+  // An enemy's trait (data/enemies.js): the habit it punishes.
+  const trait = Object.values(ENEMY_TYPES).map((d) => d.trait).find((t) => t && t.name === tag);
+  if (trait) return `${trait.name}: ${trait.about}`;
   const key = String(tag ?? '').split(' ')[0];
   if (Object.hasOwn(TAG_NOTES, key)) return TAG_NOTES[key];
   const lowerKey = key.toLowerCase();
@@ -65,7 +69,7 @@ export function tagNote(tag) {
 
 /** What an enemy's named step is called when it acts ("charges into you"), by step name. */
 const ATTACK_VERB = Object.freeze({
-  charge: 'charges into you', bite: 'bites', mob: 'mobs you', blast: 'looses its light at you', maul: 'mauls you',
+  charge: 'charges into you', bite: 'bites', lunge: 'lunges at you', mob: 'mobs you', blast: 'looses its light at you', maul: 'mauls you',
   hammer: 'brings its hammer down', sweep: 'sweeps its hammer round',
   counter: 'strikes back', parry: 'parries and strikes back', coil: 'bites from its coil', hackles: 'snaps back at you',
 });
@@ -85,10 +89,11 @@ export function describeBattleEvent(e) {
     case 'battleStarted': {
       const names = e.enemies.map((t) => `the ${nameOf(t)}`);
       const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-      return `Battle with ${list}`;
+      // The terms of the place (data/battleModifiers.js), said as the fight starts.
+      return [`Battle with ${list}`, ...(e.terms ?? []).map(termText)].join(' · ');
     }
     case 'battleStrike': {
-      const notes = [e.pierce ? 'pierces' : '', e.exposed ? 'exposed' : '', e.blocked ? `${e.blocked} blocked` : ''].filter(Boolean);
+      const notes = [e.pierce ? 'pierces' : '', e.exposed ? 'exposed' : '', e.shattered ? 'brittle: half as much again' : '', e.scattered ? `scattered: ${e.scattered} less a hit` : '', e.blocked ? `${e.blocked} blocked${e.hide ? ', its hide' : ''}` : ''].filter(Boolean);
       return `${cardName(e.card)}: the ${nameOf(e.enemy)} takes ${e.damage}${times(e.hits)}${notes.length ? ` (${notes.join(', ')})` : ''} · ${e.health}/${e.maxHealth}`;
     }
     case 'battleEnemyDown': return `${The(e.enemy)} falls`;
@@ -131,7 +136,7 @@ export function describeBattleEvent(e) {
       return `${The(e.enemy)} ${GUARD_VERB[e.name] ?? 'guards'} (${e.block} block)${also.length ? ` · ${also.join(' · ')}` : ''}`;
     }
     case 'battleEnemyWard': return `${The(e.enemy)} raises a ward: ${e.block} block for every enemy`;
-    case 'battleEnemyRoar': return e.affix ? `${The(e.enemy)}’s rage grows: +${e.rage} attack` : `${The(e.enemy)} roars: +${e.rage} attack`;
+    case 'battleEnemyRoar': return e.trait === 'provoked' ? `${The(e.enemy)} is provoked: +${e.rage} attack` : e.affix ? `${The(e.enemy)}’s rage grows: +${e.rage} attack` : `${The(e.enemy)} roars: +${e.rage} attack`;
     case 'battleFled': return e.card ? `${cardName(e.card)}: you slip away` : '';
     // W09: a waystone's hold.
     case 'battleArrived': {
@@ -149,6 +154,7 @@ export function describeBattleEvent(e) {
       return '';
     }
     case 'spoilsOffered': return '';
+    case 'tradeOffered': return '';
     case 'masteryOffered': return '';
     case 'enemyDefeated': return e.battle ? '' : null;
     default: return null;
@@ -267,7 +273,7 @@ export function describeIntent(battle, e) {
   switch (it?.kind) {
     case 'attack': {
       const d = battle.previewIntent(e.id);
-      const verb = { charge: 'will charge', bite: 'will bite', mob: 'will mob you', blast: 'will loose its light', maul: 'will maul you', hammer: 'will bring its hammer down', sweep: 'will sweep its hammer round' }[it.name] ?? 'will attack';
+      const verb = { charge: 'will charge', lunge: 'will lunge', bite: 'will bite', mob: 'will mob you', blast: 'will loose its light', maul: 'will maul you', hammer: 'will bring its hammer down', sweep: 'will sweep its hammer round' }[it.name] ?? 'will attack';
       // A blow from behind its ward: break the ward and it never comes.
       if (it.behind) {
         return d?.behind
@@ -341,7 +347,7 @@ export function briefIntent(battle, e) {
   switch (it?.kind) {
     case 'attack': {
       const d = battle.previewIntent(e.id);
-      const verb = { charge: 'Charges', bite: 'Bites', mob: 'Mobs you', blast: 'Looses its light', maul: 'Mauls', hammer: 'Hammer', sweep: 'Sweeps' }[it.name] ?? 'Attacks';
+      const verb = { charge: 'Charges', lunge: 'Lunges', bite: 'Bites', mob: 'Mobs you', blast: 'Looses its light', maul: 'Mauls', hammer: 'Hammer', sweep: 'Sweeps' }[it.name] ?? 'Attacks';
       if (it.behind) return d?.behind ? `${verb} · ${damageText(d)} · break its ward` : 'Ward broken · no blow';
       return `${verb} · ${d ? damageText(d) : '?'}${it.bleed ? ` + Bleed ${it.bleed}` : ''}`;
     }
@@ -383,6 +389,8 @@ export function battleThreat(battle) {
 /** An enemy's statuses as short tags: `["Block 6", "Bleed 3"]`. */
 export function enemyTags(e) {
   return [
+    // Its trait first (data/enemies.js): what it asks of you, whatever else it carries.
+    ENEMY_TYPES[e.type]?.trait?.name ?? '',
     e.block ? `Block ${e.block}` : '', e.bleed ? `Bleed ${e.bleed}` : '', e.burn ? `Burn ${e.burn}` : '', e.exposed ? `Exposed ${e.exposed}` : '',
     e.staggered ? `Staggered ${e.staggered}` : '', e.rage ? `Rage +${e.rage}` : '',
   ].filter(Boolean);

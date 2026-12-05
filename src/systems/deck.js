@@ -293,6 +293,13 @@ export function teachTechnique(game, tierIndex, u32, where = {}) {
 /** The card ids in the deck that could be honed now. */
 export const honeable = (game) => Object.keys(deckCards(game)).filter((id) => canHone(id) && !isHoned(game, id));
 
+/**
+ * The gear cards that could make way for a technique just taken (a **trade**,
+ * systems/sites.js): each kind of gear card in the deck, in data order; none
+ * once the deck is down to MIN_DECK.
+ */
+export const tradeable = (game) => (deckSize(game) > MIN_DECK ? GEAR_CARD_IDS.filter((id) => deckCards(game)[id] > 0) : []);
+
 /** The card ids in the deck that could be cut now (none once the deck is down to MIN_DECK). */
 export const cuttable = (game) => (deckSize(game) > MIN_DECK ? Object.keys(deckCards(game)) : []);
 
@@ -354,9 +361,13 @@ function sampleByRarity(ids, n, hash, tierIndex, builds = null) {
  * data/elites.js): the last technique offered is of that rarity or rarer,
  * one not yet known if the ground can teach one (learnableTechniques: a
  * tier further than a plain fight shows), else one already known.
+ * `rarityStep` (a technique pick; data/expeditionTuning.js SPOILS): the pick
+ * reads as that many distance tiers further out for how rare its techniques
+ * are, and with any step the one not yet known may be of the next tier
+ * (never a legendary short of the Deep Frontier).
  * @returns {Array<{ technique: string } | { hone: string } | { cut: string } | { master: string }>}
  */
-export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRarity = null } = {}) {
+export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRarity = null, rarityStep = 0 } = {}) {
   const n = PICK + extra;
   const data = (ids) => ids.sort((a, b) => TECHNIQUE_IDS.concat(GEAR_CARD_IDS).indexOf(a) - TECHNIQUE_IDS.concat(GEAR_CARD_IDS).indexOf(b));
   switch (pool) {
@@ -365,14 +376,18 @@ export function drawDeckPick(game, pool, hash, extra = 0, tierIndex = 0, { minRa
       const last = (i) => hash(i + 101);
       const known = knownTechniques(game);
       const builds = deckBuilds(game);
+      // The Wake's step: rarer weights, and a look one tier further for the one not yet known.
+      const lean = Math.min(2, tierIndex + Math.max(0, rarityStep));
+      const further = rarityStep > 0 ? Math.min(2, tierIndex + 1) : tierIndex;
+      const near = (id) => tierIndex >= 2 || BATTLE_CARDS[id].rarity !== 'legendary';
       let fresh = [];
       if (minRarity) {
         const atLeast = (id) => RARITIES.indexOf(BATTLE_CARDS[id].rarity) >= RARITIES.indexOf(minRarity);
         const prize = learnableTechniques(game, tierIndex).filter(atLeast);
-        fresh = sampleByRarity(prize.length ? prize : known.filter(atLeast), 1, last, tierIndex, builds);
+        fresh = sampleByRarity(prize.length ? prize : known.filter(atLeast), 1, last, lean, builds);
       }
-      if (!fresh.length) fresh = sampleByRarity(discoverable(game, tierIndex), 1, last, tierIndex, builds);
-      return [...sampleByRarity(known.filter((id) => !fresh.includes(id)), n - fresh.length, hash, tierIndex, builds), ...fresh].map((id) => ({ technique: id }));
+      if (!fresh.length) fresh = sampleByRarity(discoverable(game, further).filter((id) => further === tierIndex || near(id)), 1, last, lean, builds);
+      return [...sampleByRarity(known.filter((id) => !fresh.includes(id)), n - fresh.length, hash, lean, builds), ...fresh].map((id) => ({ technique: id }));
     }
     case 'hone': return sample(data(honeable(game)), n, hash).map((id) => ({ hone: id }));
     case 'cut': return sample(data(cuttable(game)), n, hash).map((id) => ({ cut: id }));

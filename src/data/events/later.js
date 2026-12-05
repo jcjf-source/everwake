@@ -32,7 +32,7 @@ export const LATER_EVENTS = Object.freeze([
         risk: 'Whatever came here may have found them first.',
         outcomes: [
           { weight: 2, text: 'Still there, wrapped as you left them.', effects: [{ items: { rations: 2 } }] },
-          { weight: 1, text: 'Torn open and licked clean. Its owner is still near.', effects: [{ battle: { enemies: ['wolf'] } }, { items: { food: 2 } }] },
+          { weight: 1, text: 'Torn open and licked clean. Its owner is still near.', effects: [{ battle: { enemies: ['wolf'], modifiers: ['ambush'] } }, { items: { food: 2 } }] },
         ],
       },
       {
@@ -95,7 +95,7 @@ export const LATER_EVENTS = Object.freeze([
         risk: 'If one turns, they all will.',
         outcomes: [
           { weight: 2, text: 'Shuttered lantern, slow steps. None of them turns.', effects: [{ wake: 5 }, { reward: 'reliquary' }] },
-          { weight: 1, text: 'A loose stone. Every head turns at once.', effects: [{ battle: { enemies: ['skeleton', 'skeleton'] } }, { reward: 'reliquary' }] },
+          { weight: 1, text: 'A loose stone. Every head turns at once.', effects: [{ battle: { enemies: ['skeleton', 'skeleton'], modifiers: ['ambush'] } }, { reward: 'reliquary' }] },
         ],
       },
       leave('You don’t wake what is keeping watch.'),
@@ -113,7 +113,7 @@ export const LATER_EVENTS = Object.freeze([
     options: [
       {
         label: 'Turn and face it',
-        outcomes: [{ weight: 1, text: 'It comes out of the brush when you turn, as if it had been waiting for you to ask.', effects: [{ battle: { enemies: ['bear'] } }, { reward: 'cache' }] }],
+        outcomes: [{ weight: 1, text: 'It comes out of the brush when you turn, as if it had been waiting for you to ask.', effects: [{ battle: { enemies: ['bear'], modifiers: ['readied'] } }, { reward: 'cache' }] }],
       },
       {
         label: 'Lose it in the water',

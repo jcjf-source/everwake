@@ -13,6 +13,7 @@
  * Tools have names since W13 (data/research.js); any other id without a
  * name is shown by a readable form of it ("filterMask" → "Filter mask").
  */
+import { BATTLE_MODIFIERS } from '../data/battleModifiers.js';
 import { describeLeadApplied } from './leadText.js';
 import { anomalyDef } from '../data/anomalies.js';
 import { itemNoun, describeBundle, effectText } from './itemText.js';
@@ -27,6 +28,7 @@ import { itemIcon, bundleIcon, relicIcon, roomIcon } from './iconArt.js';
 import { catchText } from './relicText.js';
 import { glyphDef } from '../data/glyphs.js';
 import { EVENTS } from '../data/events.js';
+import { prizeText } from './poiText.js';
 
 /** "filterMask" → "Filter mask". */
 export function idName(id) {
@@ -66,8 +68,10 @@ export function describeNeeds(missing) {
 export function optionButtons(options) {
   return options.map((o) => {
     const need = o.available ? null : describeNeeds(o.missing);
-    const label = [`${o.index + 1}. ${o.label}`, o.risk, need].filter(Boolean).join('. ');
-    return { index: o.index, key: o.index + 1, text: o.label, risk: o.risk, need, enabled: o.available, label };
+    // An option that is sure to fight says the terms of the fight after its risk (systems/events.js sureTerms).
+    const risk = [o.risk, ...(o.terms ?? []).map((id) => BATTLE_MODIFIERS[id].name)].filter(Boolean).join(' · ') || null;
+    const label = [`${o.index + 1}. ${o.label}`, risk, need].filter(Boolean).join('. ');
+    return { index: o.index, key: o.index + 1, text: o.label, risk, need, enabled: o.available, label };
   });
 }
 
@@ -299,6 +303,11 @@ export const POOL_TEXT = Object.freeze({
   master: 'Master one technique in your deck: it starts in your deck on every expedition from now on. Or raise one you have mastered a rank.',
 });
 
+/** What the trade says above its choices (a `cut` pick with `trade`). */
+export const TRADE_TEXT = 'The technique is yours. One of the cards you set out with can make way for it, so your deck changes instead of only growing. Put one out of your deck for this expedition, or keep them all.';
+/** What a lone beast's spoils say above their choices (a `satchel` pick with `spoils`). */
+export const SUPPLIES_TEXT = 'A small fight pays in small things. You can take one. Packs, guards and the dangerous ones teach you something.';
+
 /**
  * One choice of a pick (systems/rewards.js) as a button:
  * `{ text, detail }`. `ctx` says what the player knows and carries:
@@ -316,8 +325,8 @@ export function choiceText(c, ctx) {
     const uses = describeUses(ctx.charges(c.card));
     return { text: `${def?.name ?? idName(c.card)} · ${uses}`, detail: `${def?.about ?? ''}${ctx.pouchFull ? ' Your pouch is full: you would leave it.' : ''}`.trim() };
   }
-  // A way further in (going deeper): only what can be seen of the room from here.
-  if (c.room) return { text: EVENTS.byId[c.room]?.hint ?? 'A way on.', detail: null };
+  // A way further in (going deeper): what can be seen of the room from here, and the mark of what it holds.
+  if (c.room) return { text: EVENTS.byId[c.room]?.hint ?? 'A way on.', detail: prizeText(c.room) };
   if (c.technique) {
     const def = cardAs(c.technique, ctx.honed?.(c.technique));
     return { text: `${def?.name ?? idName(c.technique)} · ${def.rarity === 'common' ? '' : `${def.rarity} · `}${def.cost} energy`, detail: def?.about ?? '' };
@@ -405,9 +414,16 @@ export function pickView(pick, ctx) {
       face: choiceFace(c, ctx),
     };
   });
+  // The trade for a technique just taken (systems/sites.js): one of the cards you set out with can make way for it.
+  if (pick.trade) {
+    return {
+      title: 'Make room', text: TRADE_TEXT, choices,
+      skip: { text: 'Keep them all', label: 'Keep every card and go on' },
+    };
+  }
   return {
     title: pick.pool === 'rooms' ? 'Further in' : pick.pool === 'master' ? 'Master a technique' : 'Choose one',
-    text: POOL_TEXT[pick.pool] ?? 'You can take one.',
+    text: pick.spoils ? SUPPLIES_TEXT : POOL_TEXT[pick.pool] ?? 'You can take one.',
     choices,
     skip: pick.pool === 'rooms' ? { text: 'Leave', label: 'Leave this place' }
       : pick.pool === 'technique' ? { text: 'Skip (+2 HP, +2 insight)', label: 'Skip technique to recover 2 health and gain 2 insight' }

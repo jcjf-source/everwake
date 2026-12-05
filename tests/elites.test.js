@@ -116,7 +116,8 @@ test('an enraged elite hits harder every turn', () => {
   const r = b.act({ type: 'endTurn' });
   assert.ok(r.events.some((e) => e.type === 'battleEnemyRoar' && e.affix === 'enraged' && e.rage === AFFIXES.enraged.rage));
   assert.equal(foe(b).rage, AFFIXES.enraged.rage);
-  assert.equal(b.previewIntent(1).total, first + AFFIXES.enraged.rage, 'and what it shows next says so');
+  // (A wolf's second blow is its lunge, harder by its own `more`.)
+  assert.equal(b.previewIntent(1).total, first + AFFIXES.enraged.rage + ENEMY_TYPES.wolf.pattern[1].more, 'and what it shows next says so');
   b.act({ type: 'endTurn' });
   assert.equal(foe(b).rage, 2 * AFFIXES.enraged.rage);
   // A plain wolf never does.

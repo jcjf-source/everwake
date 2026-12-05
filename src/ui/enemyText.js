@@ -63,9 +63,15 @@ export function describeEnemy(enemy, intent, threat = null) {
 /** Suffix for a readout about a hex with a visible enemy: "" or " · <enemy>". */
 export const enemyNote = (enemy, intent, threat = null) => (enemy ? ` · ${describeEnemy(enemy, intent, threat)}` : '');
 
-/** Readout for tapping a hex with a visible enemy (no turn passes). */
-export const describeEnemyHex = (label, enemy, intent, threat = null) =>
-  `${label} · ${describeEnemy(enemy, intent, threat)} · ${ENEMY_TYPES[enemy.type].behaviour}${enemy.site ? ` · ${GUARD_NOTE}` : ''}${rankOf(enemy.elite) ? ` · ${describeRank(enemy.elite)}` : ''}`;
+/** What a fight won pays, by its kind (systems/sites.js spoilsKindOf), as the readout says it before the fight. */
+export const SPOILS_TEXT = Object.freeze({
+  supplies: 'Beaten alone, it pays in supplies',
+  technique: 'Beaten, it pays a technique',
+});
+
+/** Readout for tapping a hex with a visible enemy (no turn passes). `spoils`: what beating it would pay (SPOILS_TEXT), when known. */
+export const describeEnemyHex = (label, enemy, intent, threat = null, spoils = null) =>
+  `${label} · ${describeEnemy(enemy, intent, threat)} · ${ENEMY_TYPES[enemy.type].behaviour}${enemy.site ? ` · ${GUARD_NOTE}` : ''}${rankOf(enemy.elite) ? ` · ${describeRank(enemy.elite)}` : ''}${spoils && !enemy.site ? ` · ${SPOILS_TEXT[spoils]}` : ''}`;
 
 /** What a site's guard is, told when it is looked at. */
 export const GUARD_NOTE = 'It holds the place beside it and will not leave it: the fight is yours to start. Beat it and you can master a technique for good.';
@@ -85,6 +91,9 @@ export function describeEnemyEvent(e) {
       return e.rally !== undefined ? `Another ${lower(ENEMY_TYPES[e.enemy].name)} comes at its call` : String(e.type);
     // A held site was used: the fight with its guard (systems/pois.js).
     case 'guardChallenged': return `You go for ${the(e.enemy)} that holds this place`;
+    // A wary beast (systems/enemies.js shiesFrom): it has seen you and will not start the fight.
+    case 'enemyShied': return `${The(e.enemy)} sees you and keeps its distance`;
+    case 'enemyChallenged': return `You go for ${the(e.enemy)}`;
     case 'enemyEngaged':
       return e.charge ? `${The(e.enemy)} charges you` : `${The(e.enemy)} attacks`;
     case 'enemyDisengaged':
@@ -96,6 +105,13 @@ export function describeEnemyEvent(e) {
     default:
       return String(e.type);
   }
+}
+
+/** The button that starts a fight with an enemy beside you (systems/enemies.js attackOptions). `spoils`: what the fight pays (spoilsText), if known. */
+export function attackButton(o, directionNames, spoils = '') {
+  const foe = lower(rankedName(o.enemy.type, o.enemy.elite));
+  const where = directionNames[o.direction];
+  return { text: `Attack ${foe}`, where, label: `Attack the ${foe} to the ${where}${spoils ? ` (${spoils})` : ''}` };
 }
 
 /** A step refused because an enemy stands there. */

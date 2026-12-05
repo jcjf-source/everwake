@@ -66,6 +66,13 @@
  * Ember Tooth's hurt at the end, and the Thornknot's halved heal when a
  * herb or a potion is used.
  *
+ * **Terms** (data/battleModifiers.js): the place sets terms on a fight
+ * started there. A scene's battle effect names them (`modifiers`), and the
+ * fight with a site's guard takes its kind of site's (SITE_TERMS):
+ * `fightTermsOf`. Their rules are part of `battleRulesOf`; `asleep` puts
+ * the enemies to sleep for the first turn. `battleStarted` lists them
+ * (`terms`).
+ *
  * Saving: the battle's own save form is kept in the game save (standing
  * decision 12); `battleFitProblem` checks a restored battle against the
  * rest of the game.
@@ -97,6 +104,9 @@ import { RARITIES } from '../data/battleCards.js';
 import { relicRule, noteRule } from './relics.js';
 import { freeNeighbour, addTransient } from './spawns.js';
 import { hashInts } from '../core/rng.js';
+import { EVENTS } from '../data/events.js';
+import { BATTLE_MODIFIERS, SITE_TERMS, termRules, termsInForce } from '../data/battleModifiers.js';
+import { toolsOf } from './tools.js';
 import { createLegReaction } from './travelEvents.js';
 import { openWaystone, dismissReserve } from './waystones.js';
 import { createHoundReaction, isHound, houndSlain } from './hound.js';
@@ -137,17 +147,44 @@ export function terrainBattleRules(world, at) {
 }
 
 /**
+ * The terms the place sets on a fight with `foes` (roster enemies, or a
+ * battle's: anything with an `id`) starting or under way now, as ids
+ * (data/battleModifiers.js), those a researched tool undoes left out:
+ *  - a fight a scene started: its battle effect's `modifiers`;
+ *  - a fight with a site's guard: its kind of site's (SITE_TERMS).
+ * Derived from the scene and the roster, so a restored battle reads the same.
+ */
+export function fightTermsOf(game, foes = game.battle?.enemies() ?? []) {
+  const ids = [];
+  const s = game.scene;
+  if (s && s.stage === 'battle' && s.after) {
+    const effect = EVENTS.byId[s.id]?.options[s.after.option]?.outcomes[s.after.outcome]?.effects[s.after.from - 1];
+    ids.push(...(effect?.battle?.modifiers ?? []));
+  }
+  for (const f of foes) {
+    const site = game.enemies?.list.find((x) => x.id === f.id)?.site;
+    const kind = site ? game.world.poiAt?.(site)?.type : null;
+    if (kind && SITE_TERMS[kind]) ids.push(...SITE_TERMS[kind]);
+  }
+  return termsInForce(ids, toolsOf(game));
+}
+
+/**
  * The rules of a battle starting now: what the relics slotted say (W04;
  * systems/battle.js NO_RULES for their shape), and for a number rule, what
- * the gear worn, the disciplines held, and the terrain fought on add, up to MAX_RULE.
+ * the gear worn, the disciplines held, the terrain fought on and the terms
+ * of the place (`fightTermsOf`, for `foes`) add, up to MAX_RULE. A term's
+ * flag switches a flag rule on.
  */
-export function battleRulesOf(game) {
+export function battleRulesOf(game, foes = undefined) {
   const inv = game.player.inventory;
   const terrain = terrainBattleRules(game.world, game.player?.position);
   const bg = backgroundRulesOf(game.player?.background);
+  const terms = termRules(fightTermsOf(game, foes));
   return Object.fromEntries(Object.keys(BATTLE_RULE_DEFAULTS).map((k) => {
     const v = relicRule(game, k);
-    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + gearRule(inv, k) + disciplineRule(game, k) + (terrain[k] ?? 0) + (bg[k] ?? 0)) : v];
+    if (typeof v === 'boolean') return [k, v || terms[k] === true];
+    return [k, typeof v === 'number' ? Math.min(MAX_RULE, v + gearRule(inv, k) + disciplineRule(game, k) + (terrain[k] ?? 0) + (bg[k] ?? 0) + (terms[k] ?? 0)) : v];
   }));
 }
 
@@ -196,8 +233,10 @@ export function startBattle(game, engaged) {
   const foes = battleEnemiesFor(game, joined);
   for (const e of foes) e.mode = 'hunting';
   const at = copy(game.player.position);
-  const rules = battleRulesOf(game);
+  const terms = fightTermsOf(game, foes);
+  const rules = battleRulesOf(game, foes);
   game.battle = createBattle({
+    asleep: terms.some((id) => BATTLE_MODIFIERS[id].asleep),
     seedNumber: seedOf(game),
     origin: at,
     player: battlePlayerFrom(game.player),
@@ -208,7 +247,7 @@ export function startBattle(game, engaged) {
     rules,
   });
   after.push(...startCatches(game, rules));
-  return [...before, { type: 'battleStarted', at, ids: foes.map((e) => e.id), enemies: foes.map((e) => e.type), hand: game.battle.hand() }, ...after];
+  return [...before, { type: 'battleStarted', at, ids: foes.map((e) => e.id), enemies: foes.map((e) => e.type), hand: game.battle.hand(), ...(terms.length ? { terms } : {}) }, ...after];
 }
 
 /**
@@ -379,7 +418,8 @@ export function endBattle(game, turnEvents = []) {
   // A fight won offers a technique (systems/deck.js): in the scene that started it, or in a scene of its own.
   // (Not after a hold: the stone carries you home, and the run deck ends with the expedition.)
   if (game.scene) events.push(...continueScene(game, outcome, { reward }));
-  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game, { reward, master }));
+  // (What it pays depends on the fight: a lone plain beast, supplies; anything more, a technique. systems/sites.js)
+  else if (outcome === 'won' && !hold && game.expedition?.status === 'active') events.push(...offerSpoils(game, { reward, master, lone: !hound && b.enemies().length === 1 }));
   // W09: a hold lived through opens the waystone; otherwise those still waiting never come.
   if (hold) {
     dismissReserve(game, waiting);

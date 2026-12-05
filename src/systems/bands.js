@@ -11,7 +11,7 @@
  * | Band      | Effect                                                          |
  * |-----------|-----------------------------------------------------------------|
  * | Stirring  | enemies notice you from BAND_EFFECTS.detectBonus hex further, capped at your sight radius |
- * | Restless  | an extra spawn beyond sight after each site (`bandSpawns`); its wolves come in pairs; boars charge from BAND_EFFECTS.boarChargeBonus further; skeletons leave their ruins: each keeps watch at a *post* beside any ruin within BAND_EFFECTS.skeletonRoamRange of its home (`postOf`) |
+ * | Restless  | a line-up of two beyond sight after each site (`bandSpawns`, data/encounters.js; three from Surging), never the same twice running; boars charge from BAND_EFFECTS.boarChargeBonus further; skeletons leave their ruins: each keeps watch at a *post* beside any ruin within BAND_EFFECTS.skeletonRoamRange of its home (`postOf`) |
  * | Surging   | enemies deal BAND_EFFECTS.damage more                           |
  * | Breaking  | `items` from sites are doubled (systems/sites.js, systems/pois.js); travel costs health (systems/wake.js) |
  *
@@ -32,11 +32,12 @@ import { effectsOf } from '../data/upgrades.js';
 import { SIGHT_RADIUS } from '../world/mapMemory.js';
 import { DIRECTIONS, hexDistance, hexesInRange, hexKey, hexNeighbor } from '../world/hex.js';
 import { hashInts } from '../core/rng.js';
-import { tierDefOf, tierIndexOf } from '../world/tiers.js';
+import { tierDefOf, tierIndexOf, tierOf } from '../world/tiers.js';
+import { LINEUP_COUNT, lineupFor } from '../data/encounters.js';
 import { inSanctuaryWard } from './enemies.js';
 import { atBand, bandIndexOf, wakeOf } from './wake.js';
 import { weatheredSight, weatherHush } from './weather.js';
-import { addTransient, beastFor, canSpawnAt, freeNeighbour } from './spawns.js';
+import { addTransient, canSpawnAt, freeNeighbour } from './spawns.js';
 
 const POST_SALT = 0x5a1e7051;
 const SPAWN_SALT = 0x0d0a5e11;
@@ -183,9 +184,14 @@ const spawnedEvent = (e, pair) => ({ type: 'enemySpawned', id: e.id, enemy: e.ty
 
 /**
  * The extra spawns after a site (Restless and above): `enemySpawned`
- * events. Each is sought on BAND_EFFECTS.spawnTries seeded hexes
- * 1..BAND_EFFECTS.spawnBeyondSight beyond your sight, from (seed,
- * expedition, sites visited, spawn, try); a wolf comes with a second.
+ * events. What comes is a **line-up** (data/encounters.js): a pair at
+ * Restless, three at Surging and above, from the table for the distance
+ * tier of the hex it comes to, walked through site by site so that no
+ * line-up comes twice in a row (`lineupFor`; the walk is seeded by the
+ * world and the expedition). The first of them is sought on
+ * BAND_EFFECTS.spawnTries seeded hexes 1..BAND_EFFECTS.spawnBeyondSight
+ * beyond your sight, from (seed, expedition, sites visited, spawn, try);
+ * the others stand beside it (`pair: true`), as many as find room.
  * None below Restless.
  */
 export function bandSpawns(game) {
@@ -194,6 +200,9 @@ export function bandSpawns(game) {
   const sight = sightOf(game);
   const here = game.player.position;
   const seed = ((game.world.seedNumber ?? 0) ^ SPAWN_SALT) >>> 0;
+  const band = atBand(game, 'surging') ? 'surging' : 'restless';
+  const start = hashInts(seed, x.number, 0, 0x11e) % LINEUP_COUNT;
+  const stride = hashInts(seed, x.number, 0, 0x57d);
   const events = [];
   for (let i = 0; i < BAND_EFFECTS.spawnsPerSite; i++) {
     const salt = hashInts(seed, x.number, x.tally.explored, i);
@@ -203,17 +212,14 @@ export function bandSpawns(game) {
       const ring = hexesInRange(here, d).filter((h) => hexDistance(h, here) === d);
       const h = ring[(roll >>> 8) % ring.length];
       if (!canSpawnAt(game, h)) continue;
-      const type = beastFor(game, h, salt);
-      if (!type) continue;
-      const e = addTransient(game, type, h);
-      events.push(spawnedEvent(e, false));
-      if (type === 'wolf') {
-        const n = freeNeighbour(game, h, salt);
-        if (n) events.push(spawnedEvent(addTransient(game, 'wolf', n), true));
+      const lineup = lineupFor(band, tierOf(game.world, h), x.tally.explored + i, start, stride);
+      events.push(spawnedEvent(addTransient(game, lineup[0], h), false));
+      for (let j = 1; j < lineup.length; j++) {
+        const n = freeNeighbour(game, h, salt + j);
+        if (n) events.push(spawnedEvent(addTransient(game, lineup[j], n), true));
       }
       break;
     }
   }
   return events;
 }
-

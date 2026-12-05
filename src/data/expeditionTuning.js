@@ -129,6 +129,21 @@ export const HOLD = Object.freeze({
 });
 
 /**
+ * Spoils (systems/sites.js): what a fight won pays.
+ *  - `techniqueEvery`: a lone plain beast pays supplies (a pick from the
+ *    `satchel` pool); every this-many-th such win pays a technique pick
+ *    instead. Guards, elites, fights a site's scene started and fights
+ *    with more than one enemy always pay a technique;
+ *  - `rarityStep`: how many distance tiers further out a technique pick
+ *    reads as, by Wake band (0 below Restless): rarer techniques for
+ *    pushing on, and from Restless the one not yet known may be of the
+ *    next tier (never a legendary short of the Deep Frontier);
+ *  - `pity`: after this many technique picks running with nothing rare or
+ *    better in them, the next holds one.
+ */
+export const SPOILS = Object.freeze({ techniqueEvery: 3, rarityStep: Object.freeze({ restless: 1, surging: 2 }), pity: 3 });
+
+/**
  * Going deeper (systems/sites.js): ruins and caves have more than one room.
  * After a room is done the way on is offered: up to `choices` rooms to pick
  * between, each `wake` more Wake, until the site's rooms (data/pois.js

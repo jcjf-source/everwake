@@ -332,6 +332,7 @@ test('Cartographer: a wider sight radius maps more on every step', () => {
 
 test('Pathfinder: enemies notice you from closer, never from less than 1', () => {
   const { game, turns } = withUpgrades({ pathfinder: 2 });
+  game.player.health = 3; // hurt, so the wolf hunts and is not wary (systems/enemies.js shiesFrom)
   const wolf = game.enemies.add('wolf', hex(14, 2));
   assert.equal(detectRangeOf(game, wolf), ENEMY_TYPES.wolf.detectRange - 2);
   assert.equal(detectRangeOf(createGame({ ...game.world }), wolf), ENEMY_TYPES.wolf.detectRange);

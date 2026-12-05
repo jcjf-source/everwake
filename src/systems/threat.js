@@ -13,6 +13,11 @@
  * technique in the deck). A guard's block soaks your strikes first, a
  * stance is struck once from behind your block, an opening is struck for more, a roar adds to its attack,
  * and a blow from behind a ward is stopped if your strikes break the ward.
+ * Its trait (data/enemies.js) is counted plainly: a thick hide soaks its block
+ * from each turn's strikes, a scattering flock takes less from every strike
+ * after the first, and a provoked one grows by each action you spend on block
+ * against its blows. (A brittle one is read as it was: the estimate's strikes
+ * are plain ones.)
  * The score is what you would take before it falls, as a share of the
  * health you have **now**: being hurt makes everything read harder, which
  * is true. A fight not over in MOST_TURNS reads as beyond you.
@@ -74,6 +79,7 @@ export function threatScore(you, foe) {
   let block = has('warded') ? AFFIXES.warded.block : 0;
   let fury = 0;
   let taken = 0;
+  const trait = def.trait ?? null;
   // You block a blow whole if you can, unless its every turn is such a blow: then one action always strikes.
   const lull = def.pattern.some((s) => s.kind !== 'attack' || through(attack + (s.more ?? 0)) * (s.hits ?? 1) <= (ENERGY - 1) * BLOCK);
   const most = lull ? BLOCKERS : ENERGY - 1;
@@ -105,7 +111,9 @@ export function threatScore(you, foe) {
     }
     // A vengeful one answers every strike; some of yours go round it (spells, reach) or land behind block.
     if (has('vengeful')) hurt += through(Math.ceil(attack * AFFIXES.vengeful.share)) * strikes * 0.25;
-    const dealt = Math.max(0, each * strikes - block);
+    const turned = (trait?.id === 'thickHide' && strikes > 0 ? trait.block : 0) + (trait?.id === 'scatter' ? trait.less * Math.max(0, strikes - 1) : 0);
+    const dealt = Math.max(0, each * strikes - block - turned);
+    if (trait?.id === 'provoked' && step.kind === 'attack') attack += trait.rage * blockers;
     health -= dealt;
     taken += hurt;
     if (health <= 0) return (taken * (has('wakeful') ? 1.05 : 1)) / Math.max(1, you.health);

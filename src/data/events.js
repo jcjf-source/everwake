@@ -14,6 +14,10 @@
  *    later expeditions meet scenes the first ones never did (data/events/later.js);
  *  - `followUp` (optional): never drawn for a site, only reached by a
  *    `chain` effect from another event;
+ *  - `heart` (optional, ruins and caves): the heart of a place. Never a
+ *    site's first scene: it is what the last room of a site with rooms
+ *    offers (systems/sites.js roomChoices), so going all the way in leads
+ *    somewhere;
  *  - `weight` (optional, default 1): how often it is drawn among the events
  *    that fit;
  *  - `anomaly` (optional, W11, `anomaly` sites only): the anomaly kind
@@ -33,8 +37,9 @@
  *    what its `requires.items` guarantees is carried;
  *  - `heal: n`, `damage: n`: health (n ≥ 1);
  *  - `wake: n`: the Wake, up or down (n ≠ 0);
- *  - `battle: { enemies: [id], modifiers?: [string] }`: a battle scene, then
- *    the event goes on;
+ *  - `battle: { enemies: [id], modifiers?: [id] }`: a battle scene, then
+ *    the event goes on. `modifiers`: the terms the place sets on the fight
+ *    (data/battleModifiers.js: in the dark, cornered, caught sleeping…);
  *  - `card: id`: a charged battle card at full charges;
  *  - `blueprint: true`: a blueprint not yet known (systems/blueprints.js);
  *  - `relic: id`: that relic (data/relics.js, W04), carried, and slotted if
@@ -59,6 +64,7 @@ import { TIERS } from './expeditionTuning.js';
 import { itemDef } from './items.js';
 import { isChargedCard } from './battleCards.js';
 import { ENEMY_TYPES } from './enemies.js';
+import { BATTLE_MODIFIER_IDS } from './battleModifiers.js';
 import { RUINS_EVENTS } from './events/ruins.js';
 import { TRAVEL_EVENTS } from './events/travel.js';
 import { CAMP_EVENTS } from './events/camp.js';
@@ -160,7 +166,7 @@ function effectProblems(effect, label, chains) {
       if (!isPlainObject(v) || !Array.isArray(v.enemies) || v.enemies.length === 0) return [`${label}: battle needs a non-empty enemies list`];
       const problems = [];
       for (const id of v.enemies) if (!Object.hasOwn(ENEMY_TYPES, id)) problems.push(`${label}: battle has unknown enemy ${id}`);
-      if (v.modifiers !== undefined && (!Array.isArray(v.modifiers) || !v.modifiers.every(isId))) problems.push(`${label}: battle modifiers must be a list of ids`);
+      if (v.modifiers !== undefined && (!Array.isArray(v.modifiers) || v.modifiers.length === 0 || !v.modifiers.every((m) => BATTLE_MODIFIER_IDS.includes(m)) || new Set(v.modifiers).size !== v.modifiers.length)) problems.push(`${label}: battle modifiers must be terms of a fight (data/battleModifiers.js), each once`);
       for (const k of Object.keys(v)) if (k !== 'enemies' && k !== 'modifiers') problems.push(`${label}: battle has unknown field ${k}`);
       return problems;
     }
@@ -242,7 +248,9 @@ function eventProblems(d, chains) {
   if (d.maxWake !== undefined && !intAtLeast(d.maxWake, 0)) problems.push(`${id}: maxWake must be an integer >= 0`);
   if (intAtLeast(d.minWake, 0) && intAtLeast(d.maxWake, 0) && d.maxWake < d.minWake) problems.push(`${id}: maxWake is below minWake`);
   if (d.minExpedition !== undefined && !intAtLeast(d.minExpedition, 2)) problems.push(`${id}: minExpedition must be an integer >= 2`);
-  for (const k of ['unique', 'followUp', 'manual']) if (d[k] !== undefined && typeof d[k] !== 'boolean') problems.push(`${id}: ${k} must be true or false`);
+  for (const k of ['unique', 'followUp', 'manual', 'heart']) if (d[k] !== undefined && typeof d[k] !== 'boolean') problems.push(`${id}: ${k} must be true or false`);
+  // A heart is a last room: at a site with rooms, and drawn like any room (never unique, a follow-up, manual or a door).
+  if (d.heart === true && (d.unique || d.followUp || d.manual || d.puzzle !== undefined || !Array.isArray(d.sites) || d.sites.some((s) => s !== 'ruins' && s !== 'cave'))) problems.push(`${id}: a heart is a plain room of ruins or a cave`);
   // A warden door (systems/script.js): four options that each speak a watchword, the right one first of two outcomes.
   if (d.puzzle !== undefined && d.puzzle !== 'door') problems.push(`${id}: unknown puzzle ${d.puzzle}`);
   if (Array.isArray(d.options)) {

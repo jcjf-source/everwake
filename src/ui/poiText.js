@@ -11,6 +11,8 @@ import { hexDistance, hexToPixel } from '../world/hex.js';
 import { DIRECTION_ARROWS, DIRECTION_NAMES } from './gatherText.js';
 import { cardPlural } from './craftText.js';
 import { EVENTS } from '../data/events.js';
+import { prizeOf } from '../systems/events.js';
+import { termText } from '../data/battleModifiers.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { rankedName, THREAT_TEXT } from './enemyText.js';
 
@@ -67,6 +69,24 @@ export const WAYSTONE_HOLD = 'Hold the stone to go home: live through its hold a
 
 /** The pass, once its guardian has fallen. */
 export const OPEN_STAIR = 'An empty stair, climbing into cloud.';
+
+/** What each prize mark says (systems/events.js PRIZES). */
+export const PRIZE_TEXT = Object.freeze({
+  relic: 'a relic', gear: 'gear', deck: 'something for your deck', card: 'a charged card', supplies: 'supplies', materials: 'materials', knowledge: 'something to learn',
+});
+
+/**
+ * The mark of what event `id` holds (systems/events.js prizeOf), in words:
+ * "Holds a relic · a fight", "Holds supplies", "A fight", or null for a
+ * place with neither. The best it can pay, not what a given choice will.
+ */
+export function prizeText(id) {
+  const event = EVENTS.byId[id];
+  if (!event) return null;
+  const { prize, fight } = prizeOf(event, EVENTS.byId);
+  if (!prize) return fight ? 'A fight' : null;
+  return `Holds ${PRIZE_TEXT[prize]}${fight ? ' · a fight' : ''}`;
+}
 
 /** A visited camp's hearth has gone cold. */
 export const COLD_HEARTH = 'A cold hearth.';
@@ -216,7 +236,7 @@ export function interactButton(o) {
 
 /**
  * The place card (ui/hud.js): what the HUD shows of the site in reach, above its one main button.
- * `{ kicker, title, lines: [{ kind: 'guard' | 'mastery' | 'state' | 'hold' | 'hint', text }], threat }`: the kind of
+ * `{ kicker, title, lines: [{ kind: 'guard' | 'terms' | 'mastery' | 'state' | 'hold' | 'hint' | 'prize', text }], threat }`: the kind of
  * place and where it is ("Ruins · to the east"), its name, then who holds it and how the fight reads and
  * what beating it is worth (a technique mastered for good), what is left of it, for a waystone what its button does (attune or hold), and its hint. `threat` (systems/threat.js) is the guard's reading, or null for a site nobody holds.
  */
@@ -227,12 +247,17 @@ export function placeCard(o) {
   const lines = [];
   if (guard) {
     lines.push({ kind: 'guard', text: cap(guard) });
+    // What the place does to the fight (data/battleModifiers.js).
+    for (const id of o.guard.terms ?? []) lines.push({ kind: 'terms', text: termText(id) });
     if (o.guard.masters) lines.push({ kind: 'mastery', text: 'Beat it to master a technique: it starts in your deck on every expedition after' });
   // (A held site's own state waits until it is yours to use.)
   } else lines.push({ kind: 'state', text: cap(stateText(o)) });
   // W09: what the stone's button does: attune it (the expedition goes on), or hold it (won, the expedition ends).
   if (!guard && o.def.effect === 'waystone') lines.push({ kind: 'hold', text: o.attuned ? WAYSTONE_HOLD : WAYSTONE_ATTUNE });
   if (hint) lines.push({ kind: 'hint', text: hint });
+  // The mark of what it holds (ui/eventText.js prizeText), once its kind is familiar enough to read, and while it is unspent.
+  const prize = o.familiar !== false && o.event && o.left > 0 ? prizeText(o.event) : null;
+  if (prize) lines.push({ kind: 'prize', text: prize });
   return { kicker: `${o.def.name} · ${where}`, title: o.poi.name, lines, threat: o.guard?.threat ?? null };
 }
 

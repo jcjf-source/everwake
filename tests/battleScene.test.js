@@ -4,6 +4,7 @@
  * win, a flee or a defeat each returns to the world in the right state. Also
  * the save, and the scene's pure controls and text (ui/battleText.js).
  */
+import { deckSize } from '../src/systems/deck.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexEquals, hexesInRange, hexKey } from '../src/world/hex.js';
@@ -106,6 +107,7 @@ test('an enemy that reaches you starts a battle where you stand, and travel stop
 test('hunting enemies within 2 hexes join; farther or unaware ones do not', () => {
   const { game, turns } = setup();
   place(game, hex(6, 3));
+  game.player.health = 3; // hurt, so the unaware wolf is not wary of you (systems/enemies.js shiesFrom)
   const near = foe(game, 'wolf', hex(7, 3)); // beside you: starts it
   const join = foe(game, 'skeleton', hex(6, 5)); // 2 away, hunting: joins
   const far = foe(game, 'boar', hex(16, 3)); // hunting but far
@@ -275,6 +277,15 @@ test('a win: the fallen are removed with their loot, you are back where it start
   const took = turns.perform(game, { type: 'eventPick', choice: 0 });
   assert.ok(took.ok, took.reason);
   assert.deepEqual(game.player.deck.techniques, [pick.choices[0].technique], 'it joins the run deck');
+  // The trade: a gear card of your choice can make way for it, or none.
+  assert.equal(took.events.at(-1).type, 'tradeOffered');
+  const trade = scenePick(game);
+  assert.deepEqual(trade, { pool: 'cut', choices: [{ cut: 'slash' }, { cut: 'lunge' }, { cut: 'brace' }, { cut: 'sidestep' }], trade: true });
+  const size = deckSize(game);
+  const cut = turns.perform(game, { type: 'eventPick', choice: 0 });
+  assert.ok(cut.ok, cut.reason);
+  assert.deepEqual(game.player.deck.cut, { slash: 1 });
+  assert.equal(deckSize(game), size - 1, 'the deck is the size it was before the fight');
   assert.equal(game.scene, null);
   assert.equal(skipSpoils(turns, game), null, 'nothing more to answer');
   assert.equal(game.player.health, r.events.filter((e) => e.type === 'battleEnemyAttack').at(-1)?.health ?? game.player.health, 'your health is what the battle left');

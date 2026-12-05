@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
 import { createRng } from '../src/core/rng.js';
 import { ITEMS, ITEM_IDS, slotOf } from '../src/data/items.js';
-import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../src/data/enemies.js';
+import { ENEMY_TYPES, ENEMY_TYPE_IDS, validateEnemyType } from '../src/data/enemies.js';
+import * as battleText from '../src/ui/battleText.js';
 import {
   BATTLE_CARDS, BATTLE_CARD_IDS, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES, RARITY_WEIGHT, RARITY_TIERS, rarityWeight, cardAs, canHone, validateBattleCard, validateGearCards,
 } from '../src/data/battleCards.js';
@@ -121,7 +122,7 @@ test('every enemy has a valid pattern, and the new ones each ask something diffe
     assert.ok(foe(b).intent, id);
   }
   const kinds = (id) => ENEMY_TYPES[id].pattern.map((s) => s.name ?? s.kind);
-  assert.deepEqual(kinds('wolf'), ['attack', 'attack', 'circle']);
+  assert.deepEqual(kinds('wolf'), ['attack', 'lunge', 'circle']);
   assert.deepEqual(kinds('boar'), ['windUp', 'charge', 'attack']);
   assert.deepEqual(kinds('adder'), ['bite', 'bite', 'coil']);
   assert.deepEqual(kinds('crows'), ['mob', 'mob', 'wheel']);
@@ -217,15 +218,15 @@ test('strikes: armor counts against each blow, and block soaks the rest', () => 
 });
 
 test('block is a pool that lasts until your next turn; a dodge makes a whole attack miss', () => {
-  // Two Braces stack, and two wolves bite into the same pool.
+  // Two Braces stack, and two wolves bite into the same pool (the second is a step on: its lunge, 1 harder).
   let b = withHand(['brace', 'brace', 'slash'], { enemies: [wolf(1), wolf(2)] });
   b.act({ type: 'card', index: 0 });
   b.act({ type: 'card', index: 0 });
   assert.equal(b.player().block, 2 * BR);
   const r = b.act({ type: 'endTurn' });
   const blows = r.events.filter((e) => e.type === 'battleEnemyAttack');
-  assert.deepEqual(blows.map((e) => [e.blocked, e.damage]), [[BITE, 0], [2 * BR - BITE, 2 * BITE - 2 * BR]]);
-  assert.equal(b.player().health, 24 - (2 * BITE - 2 * BR));
+  assert.deepEqual(blows.map((e) => [e.blocked, e.damage]), [[BITE, 0], [2 * BR - BITE, 2 * BITE + 1 - 2 * BR]]);
+  assert.equal(b.player().health, 24 - (2 * BITE + 1 - 2 * BR));
   assert.equal(b.player().block, 0, 'gone at the start of your turn');
 
   // Sidestep: the first attack misses altogether; the second lands.
@@ -233,7 +234,7 @@ test('block is a pool that lasts until your next turn; a dodge makes a whole att
   b.act({ type: 'card', index: 0 });
   const s = b.act({ type: 'endTurn' });
   assert.deepEqual(types(s).slice(0, 2), ['battleEnemyMissed', 'battleEnemyAttack']);
-  assert.equal(b.player().health, 24 - BITE);
+  assert.equal(b.player().health, 24 - BITE - 1);
 
   // Crows strike three times: a dodge avoids the lot, and block is spent hit by hit.
   b = withHand(['brace'], { enemies: [enemy('crows')] });
@@ -399,15 +400,15 @@ test('a counter answers each card that strikes it, against your block as it stan
 });
 
 test('previewTurn adds up what is coming, past the block and dodge you hold', () => {
-  // Two wolves: the first bites now, the second is a step on (it bites too).
+  // Two wolves: the first bites now, the second is a step on (its lunge, 1 harder).
   let b = withHand(['brace', 'sidestep', 'brace'], { enemies: [wolf(1), wolf(2)] });
-  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE, taken: 2 * BITE, lethal: false });
+  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE + 1, taken: 2 * BITE + 1, lethal: false });
   b.act({ type: 'card', index: 0 });
   const block = BATTLE_CARDS.brace.block;
-  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE, taken: 2 * BITE - block, lethal: false });
+  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE + 1, taken: 2 * BITE + 1 - block, lethal: false });
   // A dodge takes the first attack whole; the block is left for the second.
   b.act({ type: 'card', index: 0 });
-  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE, taken: Math.max(0, BITE - block), lethal: false });
+  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE + 1, taken: Math.max(0, BITE + 1 - block), lethal: false });
   // It is what ending the turn does.
   const before = b.player().health;
   const coming = b.previewTurn().taken;
@@ -423,15 +424,20 @@ test('an enemy off balance takes more from every blow while it shows it', () => 
   assert.ok(open > 0);
   let b = withHand(['slash', 'slash'], { enemies: [enemy('boar')] });
   assert.equal(foe(b).intent.open, open);
-  assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, SLASH + open);
+  // (A boar's thick hide takes its block out of the first card to strike it each turn: data/enemies.js `trait`.)
+  const hide = ENEMY_TYPES.boar.trait.block;
+  assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, SLASH + open - hide);
   let r = b.act({ type: 'card', index: 0, target: 1 });
-  assert.deepEqual([r.events[0].damage, r.events[0].open], [SLASH + open, true]);
+  assert.deepEqual([r.events[0].damage, r.events[0].open, r.events[0].hide], [SLASH + open - hide, true, hide]);
+  // The second card that turn meets no hide.
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual([r.events[0].damage, r.events[0].hide], [SLASH + open, undefined]);
   // The turn after, it charges, and blows are their usual size again.
   b.act({ type: 'endTurn' });
   b = patched(b, (d) => { d.hand = ['slash']; d.player.energy = 3; });
   assert.equal(foe(b).intent.name, 'charge');
   r = b.act({ type: 'card', index: 0, target: 1 });
-  assert.deepEqual([r.events[0].damage, r.events[0].open], [SLASH, undefined]);
+  assert.deepEqual([r.events[0].damage, r.events[0].open], [SLASH - hide, undefined]);
 });
 
 test('spells: their own power and your Focus, past armor, and no counter answers them', () => {
@@ -848,7 +854,7 @@ test('Exposed and off balance count once a card, on its first hit; Might counts 
   b = withHand(['crossCut'], { enemies: [enemy('boar', 1, big('boar'))] });
   assert.equal(foe(b).intent.open, open);
   r = b.act({ type: 'card', index: 0, target: 1 });
-  assert.equal(r.events[0].damage, cut.hits * damageOf(4 + cut.bonus, ENEMY_TYPES.boar.defense) + open);
+  assert.equal(r.events[0].damage, cut.hits * damageOf(4 + cut.bonus, ENEMY_TYPES.boar.defense) + open - ENEMY_TYPES.boar.trait.block, 'less what its hide takes');
   // Might is your own strength: every hit.
   b = patched(withHand(['crossCut']), (d) => { Object.assign(d.enemies[0], big('wolf')); d.player.might = 2; });
   assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, cut.hits * damageOf(4 + 2 + cut.bonus, WOLF.defense));
@@ -867,4 +873,85 @@ test('a wisp draws in light behind a veil of block: it takes up its block as it 
   assert.equal(foe(b).intent.name, 'blast');
   b.act({ type: 'endTurn' });
   assert.equal(foe(b).block, 0, 'and none as it blasts');
+});
+
+// ---------------------------------------------------------------- traits
+
+test('every trait is well formed, and each beast that has one asks for a different plan', () => {
+  const having = ENEMY_TYPE_IDS.filter((id) => ENEMY_TYPES[id].trait);
+  assert.deepEqual(having.map((id) => ENEMY_TYPES[id].trait.id).sort(), ['brittle', 'provoked', 'scatter', 'thickHide']);
+  for (const id of ENEMY_TYPE_IDS) assert.deepEqual(validateEnemyType(ENEMY_TYPES[id]), [], id);
+  assert.ok(validateEnemyType({ ...ENEMY_TYPES.boar, trait: { id: 'nope', name: 'x', about: 'y' } }).some((p) => p.includes('trait')));
+  // Its name is a chip on its plate, with what it does behind it.
+  for (const id of having) {
+    const t = ENEMY_TYPES[id].trait;
+    assert.equal(battleText.enemyTags({ type: id })[0], t.name);
+    assert.equal(battleText.tagNote(t.name), `${t.name}: ${t.about}`);
+  }
+});
+
+test('Scatter: each card after the first that strikes a flock in a turn deals less', () => {
+  const less = ENEMY_TYPES.crows.trait.less;
+  let b = withHand(['slash', 'slash', 'slash'], { enemies: [enemy('crows', 1, big('crows'))] });
+  const first = b.previewOn({ type: 'card', index: 0 }, 1).damage;
+  let r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual([r.events[0].damage, r.events[0].scattered], [first, undefined]);
+  assert.equal(b.previewOn({ type: 'card', index: 0 }, 1).damage, first - less, 'the preview says so');
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.deepEqual([r.events[0].damage, r.events[0].scattered], [first - less, less]);
+  assert.match(battleText.describeBattleEvent(r.events[0]), /scattered: 2 less a hit/);
+  // A new turn: the flock has gathered again.
+  b.act({ type: 'endTurn' });
+  b = patched(b, (d) => { d.hand = ['slash']; d.player.energy = 3; d.enemies[0].block = 0; });
+  assert.equal(b.act({ type: 'card', index: 0, target: 1 }).events[0].damage, first);
+});
+
+test('Thick hide: a spell, Bleed and a piercing blow go round it; it is saved with the fight', () => {
+  const hide = ENEMY_TYPES.boar.trait.block;
+  let b = patched(withHand(['spark', 'slash'], { enemies: [enemy('boar', 1, big('boar'))], player: { cards: {} } }), (d) => { d.player.energy = 9; });
+  let r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(r.events[0].hide, undefined, 'a spell goes round');
+  // The spell was the first card to strike it this turn, so the blade after it meets no hide either.
+  const saved = restoreBattle(JSON.parse(JSON.stringify(b.serialize())), b.seedNumber);
+  assert.equal(saved.ok, true, saved.error);
+  assert.equal(saved.battle.enemies()[0].struck, 1);
+  r = saved.battle.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(r.events[0].hide, undefined);
+  // What the blow doesn't use of the hide stays as block until its turn.
+  b = patched(withHand(['slash'], { enemies: [enemy('boar', 1, big('boar'))] }), (d) => { d.player.attack = 0; });
+  r = b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(r.events[0].blocked + foe(b).block, hide);
+  // A battle saved before traits (no `struck`) still loads.
+  const old = JSON.parse(JSON.stringify(b.serialize()));
+  for (const e of old.enemies) delete e.struck;
+  assert.equal(restoreBattle(old, b.seedNumber).ok, true);
+});
+
+test('Provoked: block taken up while a bear shows an attack makes it hit harder; Brittle: a heavy hit breaks a skeleton', () => {
+  let b = withHand(['brace', 'brace'], { enemies: [enemy('bear')] });
+  // It roars first: blocking then provokes nothing.
+  assert.equal(foe(b).intent.kind, 'roar');
+  let r = b.act({ type: 'card', index: 0 });
+  assert.ok(!r.events.some((e) => e.type === 'battleEnemyRoar'));
+  b.act({ type: 'endTurn' });
+  b = patched(b, (d) => { d.hand = ['brace', 'brace']; d.player.energy = 3; });
+  assert.equal(foe(b).intent.kind, 'attack');
+  const before = b.previewIntent(1).total;
+  r = b.act({ type: 'card', index: 0 });
+  const roar = r.events.find((e) => e.type === 'battleEnemyRoar');
+  assert.deepEqual([roar.trait, roar.rage], ['provoked', ENEMY_TYPES.bear.trait.rage]);
+  assert.equal(battleText.describeBattleEvent(roar), 'The bear is provoked: +1 attack');
+  assert.equal(b.previewIntent(1).total, before + ENEMY_TYPES.bear.trait.rage, 'what it shows says so at once');
+
+  // Brittle: under 10 a hit is as it is; at 10 or more, half as much again.
+  const from = ENEMY_TYPES.skeleton.trait.from;
+  const hit = (attack) => {
+    const s = patched(withHand(['slash'], { enemies: [enemy('skeleton', 1, big('skeleton'))], player: { health: 99, maxHealth: 99 } }), (d) => { d.player.attack = attack; d.enemies[0].intent = { kind: 'wait' }; });
+    return s.act({ type: 'card', index: 0, target: 1 }).events[0];
+  };
+  const light = hit(4);
+  assert.ok(light.damage < from && !light.shattered);
+  const heavy = hit(from + ENEMY_TYPES.skeleton.defense); // a Slash lands for `from` + its bonus
+  const plain = damageOf(from + ENEMY_TYPES.skeleton.defense + BATTLE_CARDS.slash.attack.bonus, ENEMY_TYPES.skeleton.defense);
+  assert.deepEqual([heavy.damage, heavy.shattered], [plain + Math.floor(plain / 2), true]);
 });

@@ -20,7 +20,7 @@ export const battleAct = (turns, game, a) => turns.perform(game, fromBattleActio
 /**
  * Win the battle under way (the player is made sturdy enough first unless
  * `sturdy` is false): strike while there is energy, then end the turn.
- * The technique pick a win offers is skipped unless `spoils` is 'leave'.
+ * What a win offers (a technique pick, or a lone beast's supplies) is skipped unless `spoils` is 'leave'.
  * Returns the last battle result, with the skipped pick's events added.
  */
 export function winBattle(turns, game, { sturdy = true, spoils = 'skip' } = {}) {
@@ -36,9 +36,13 @@ export function winBattle(turns, game, { sturdy = true, spoils = 'skip' } = {}) 
   return r;
 }
 
-/** Take nothing from the technique pick a fight won offers, if one is up; its events are added to `into.events`. */
+/**
+ * Take nothing from what a fight won offers, if a pick is up: the technique pick, or (after a fight outside
+ * any scene) a lone beast's supplies. A mastery pick is left up. Its events are added to `into.events`.
+ */
 export function skipSpoils(turns, game, into = null) {
-  if (scenePick(game)?.pool !== 'technique') return null;
+  const pool = scenePick(game)?.pool;
+  if (!(pool === 'technique' || (game.scene?.spoils && pool === 'satchel'))) return null;
   const r = turns.perform(game, { type: 'eventPick', choice: null });
   if (!r.ok) throw new Error(`skipping the spoils was refused: ${r.reason}`);
   if (into) into.events.push(...r.events);

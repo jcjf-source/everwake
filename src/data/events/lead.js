@@ -57,7 +57,7 @@ export const LEAD_EVENTS = Object.freeze([
         risk: 'Something has made the hold its den.',
         outcomes: [
           { weight: 1, text: 'Stores, spoiled, and under them a sealed box.', effects: [{ reward: 'reliquary' }] },
-          { weight: 1, text: 'It comes up out of the dark at you. Under where it lay, a sealed box.', effects: [{ battle: { enemies: ['skeleton', 'skeleton'] } }, { reward: 'reliquary' }] },
+          { weight: 1, text: 'It comes up out of the dark at you. Under where it lay, a sealed box.', effects: [{ battle: { enemies: ['skeleton', 'skeleton'], modifiers: ['dark'] } }, { reward: 'reliquary' }] },
         ],
       },
       leave('You leave the barge to the reeds.'),

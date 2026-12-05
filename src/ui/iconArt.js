@@ -272,6 +272,28 @@ const ROOMS = Object.freeze({
   caveQuietLedge: () => `<ellipse cx="50" cy="92" rx="44" ry="5" fill="#000" opacity="0.3"/>` + poly([[4, 50], [20, 22], [60, 14], [96, 30], [96, 46], [70, 40], [30, 42]], '#8a8378')
     + poly([[60, 14], [96, 30], [96, 46], [70, 40]], '#665f56') + poly([[10, 48], [90, 44], [92, 92], [8, 92]], '#2a2622')
     + poly([[24, 84], [70, 80], [72, 88], [26, 92]], '#7a5436') + poly([[24, 84], [70, 80], [70, 82], [24, 86]], '#9a7a50') + line([[80, 58], [92, 54]], '#cfe6ff', 1.4, ' opacity="0.4"'),
+  // The hearts (data/events.js `heart`): the last room of a ruin or a cave.
+  // "The last door: iron, and still shut."
+  ruinsHeartStrongroom: () => masonry(8, 12, 84, 80, 5) + poly([[30, 92], [30, 30], [70, 30], [70, 92]], '#4a4f55') + poly([[50, 92], [50, 30], [70, 30], [70, 92]], '#3a3e44')
+    + line([[30, 46], [70, 46]], '#23262a', 3) + line([[30, 76], [70, 76]], '#23262a', 3) + circle(62, 61, 3.2, '#15171a')
+    + [[36, 38], [44, 38], [56, 38], [64, 38], [36, 84], [44, 84], [56, 84], [64, 84]].map(([x, y]) => circle(x, y, 1.6, '#7d848c')).join(''),
+  // "An inner court, open to the sky."
+  ruinsHeartDrillYard: () => `<ellipse cx="50" cy="88" rx="44" ry="7" fill="#6a5a44"/>`
+    + [[26, 34], [50, 28], [74, 36]].map(([x, top]) => poly([[x - 5, 88], [x - 5, top], [x + 5, top], [x + 5, 88]], '#8a6a44') + poly([[x, 88], [x, top], [x + 5, top], [x + 5, 88]], '#6e5234')
+      + line([[x - 5, top + 14], [x + 2, top + 20]], '#3a2a1a', 1.6) + line([[x - 3, top + 30], [x + 5, top + 26]], '#3a2a1a', 1.6) + line([[x - 5, top + 40], [x + 1, top + 46]], '#3a2a1a', 1.6)).join(''),
+  // "Steps going down to still water."
+  ruinsHeartCistern: () => masonry(6, 8, 88, 40, 3) + poly([[6, 48], [94, 48], [94, 92], [6, 92]], '#0e1a1e')
+    + [[10, 48, 34], [18, 56, 26], [26, 64, 18]].map(([x, y, w]) => poly([[x, y], [x + w, y], [x + w, y + 8], [x, y + 8]], '#8a867c') + poly([[x, y + 8], [x + w, y + 8], [x + w, y + 10], [x, y + 10]], '#55524c')).join('')
+    + line([[70, 14], [70, 74]], '#9aa0a6', 1.6) + `<path d="M40 80Q56 76 72 80T96 80M50 88Q64 85 78 88" fill="none" stroke="#5a7a86" stroke-width="1.6" opacity="0.7"/>`,
+  // "The sound of water, a long way in."
+  caveHeartPool: () => caveRock(false) + `<ellipse cx="50" cy="80" rx="30" ry="9" fill="#2f6f8a"/><ellipse cx="50" cy="80" rx="20" ry="5.4" fill="#8fd6ee" opacity="0.55"/><ellipse cx="50" cy="80" rx="9" ry="2.4" fill="#e8f6ff" opacity="0.8"/>`
+    + line([[50, 30], [50, 62]], '#bfe0f4', 1.2, ' opacity="0.5"'),
+  // "A reek of old kills, and something that glints."
+  caveHeartHoard: () => caveRock() + bone(30, 88, 10) + bone(60, 90, -24, 20) + skull(40, 82, 0.7) + poly([[52, 86], [56, 72], [72, 72], [76, 86]], '#7a5436') + poly([[52, 78], [76, 78], [76, 80], [52, 80]], '#3a2a1a')
+    + spark(64, 66, 5) + eyes(50, 58, 1.2),
+  // "Marks on the rock, far from the light."
+  caveHeartGallery: () => caveRock(false) + [[30, 62, 0], [46, 56, 14], [62, 60, -10]].map(([x, y, r]) => at(x, y, r, 1, circle(0, -12, 3, '#c8683a')
+    + line([[0, -9], [0, 4]], '#c8683a', 2) + line([[0, 4], [-5, 13]], '#c8683a', 2) + line([[0, 4], [5, 13]], '#c8683a', 2) + line([[-6, -3], [7, -8]], '#c8683a', 2) + line([[7, -8], [12, -16]], '#e0a24a', 1.4))).join(''),
 });
 
 /** The picture of the room a choice leads to (an event id); the plain way on for any other. */

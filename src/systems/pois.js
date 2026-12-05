@@ -66,6 +66,8 @@ import { siteGuards } from './enemies.js';
 import { canGrowMastery } from './deck.js';
 import { threatOf } from './threat.js';
 import { startBattle } from './battleFlow.js';
+import { SITE_TERMS, termsInForce } from '../data/battleModifiers.js';
+import { toolsOf } from './tools.js';
 
 /**
  * Has the player opened enough sites of `type` to read one from afar (its event's own hint)?
@@ -114,7 +116,8 @@ export function poiState(game, h) {
 function guardOf(game, poi) {
   const e = siteGuards(game, poi)[0];
   if (!e || !game.memory?.isKnown?.(e.position)) return {};
-  return { guard: { id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e), masters: canGrowMastery(game) } };
+  // `terms`: what the place does to the fight (data/battleModifiers.js), told before it is chosen.
+  return { guard: { id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e), masters: canGrowMastery(game), terms: termsInForce(SITE_TERMS[poi.type] ?? [], toolsOf(game)) } };
 }
 
 /** The `discovered` event for `poi`, drawing its site event first (W05). */
