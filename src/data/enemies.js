@@ -35,6 +35,19 @@
  *   numbers are its own (no distance tier, never an elite), it can't be put
  *   to sleep, and each Wake band above Quiet gives it GUARDIAN.attackPerBand
  *   more attack (systems/bands.js).
+ * - trait (optional): the one habit of yours it punishes, so that it asks
+ *   for a different plan from the next beast (systems/battle.js; a chip on
+ *   its plate, ui/battleText.js). `{ id, name, about, … }`, one of TRAITS:
+ *    - `scatter` (`less`): each card after the first that strikes it in a
+ *      turn deals `less` less on every hit: one heavy blow, not a flurry;
+ *    - `thickHide` (`block`): the first card that strikes it each turn
+ *      meets `block` more block (a spell, or a blow that pierces or sunders,
+ *      goes round it, and so do Bleed and Burn): make the first blow count;
+ *    - `provoked` (`rage`): each card that gives you block, played while it
+ *      shows an attack, gives it `rage` more attack for the rest of the
+ *      fight: end it quickly rather than hide from it;
+ *    - `brittle` (`from`): a single hit of `from` or more does half as much
+ *      again: break it with weight, not with many small blows.
  * - hurtGuard (optional): below half health it guards for this much block
  *   instead of its step, on a seeded 1-in-3 roll.
  * - detectRange: hex distance at which an idle enemy notices the player on
@@ -80,7 +93,8 @@ const defs = [
     health: 48, attack: 10, defense: 1,
     pattern: [{ kind: 'wait', name: 'windUp', open: 2 }, attack({ name: 'charge', charge: true, more: 2 }), attack()],
     detectRange: 3, leashRange: 5, territory: 5, moveEvery: 1, attackRange: 1, charge: 3,
-    behaviour: 'Gathers itself, charges for a heavy blow, then attacks. Stays near its ground.',
+    trait: { id: 'thickHide', name: 'Thick hide', about: 'the first card that strikes it each turn meets 4 more block. Spells, Bleed and Burn go round it.', block: 4 },
+    behaviour: 'Gathers itself, charges for a heavy blow, then attacks. Stays near its ground. Thick hide: the first card that strikes it each turn meets 4 more block.',
     loot: [[2, { food: 2 }], [1, { food: 3 }]],
     habitat: { grassland: 0.7, forest: 0.5, sand: 0.3, hills: 0.2 },
   },
@@ -89,7 +103,8 @@ const defs = [
     health: 46, attack: 8, defense: 2,
     pattern: [{ kind: 'counter', name: 'parry', less: 3 }, attack()],
     detectRange: 3, leashRange: 10, moveEvery: 2, attackRange: 1,
-    behaviour: 'Guards ruins. It stands ready to parry, striking back at whatever strikes it, then attacks. Slow, but follows a long way.',
+    trait: { id: 'brittle', name: 'Brittle', about: 'a single hit of 10 or more does half as much again.', from: 10 },
+    behaviour: 'Guards ruins. It stands ready to parry, striking back at whatever strikes it, then attacks. Slow, but follows a long way. Brittle: a single hit of 10 or more does half as much again.',
     loot: [[4, { healingPotion: 1 }], [6, { gear: 'inner' }], [2, { card: 'smokeBomb' }]],
     habitat: {},
   },
@@ -107,7 +122,8 @@ const defs = [
     health: 30, attack: 5, defense: 0,
     pattern: [attack({ name: 'mob', hits: 3 }), attack({ name: 'mob', hits: 3 }), { kind: 'guard', name: 'wheel', block: 6 }],
     detectRange: 4, leashRange: 7, moveEvery: 1, attackRange: 1,
-    behaviour: 'A flock that strikes three times a turn: armor turns most of it, block soaks the rest.',
+    trait: { id: 'scatter', name: 'Scatter', about: 'each card after the first that strikes it in a turn deals 2 less on every hit.', less: 2 },
+    behaviour: 'A flock that strikes three times a turn: armor turns most of it, block soaks the rest. Scatter: each card after the first that strikes it in a turn deals 2 less.',
     loot: [[3, { food: 1 }], [1, { herbs: 1 }]],
     habitat: { hills: 0.75, rocky: 0.6, grassland: 0.3 },
   },
@@ -116,7 +132,8 @@ const defs = [
     health: 68, attack: 12, defense: 1, from: 35,
     pattern: [{ kind: 'roar', rage: 3 }, attack(), attack()],
     detectRange: 3, leashRange: 6, territory: 6, moveEvery: 1, attackRange: 1,
-    behaviour: 'Roars, and hits harder for the rest of the fight each time. End it quickly.',
+    trait: { id: 'provoked', name: 'Provoked', about: 'each block card you play while it shows an attack gives it 1 more attack for the rest of the fight.', rage: 1 },
+    behaviour: 'Roars, and hits harder for the rest of the fight each time. End it quickly. Provoked: each block card you play while it shows an attack gives it 1 more attack.',
     loot: [[2, { food: 3 }], [1, { food: 4 }]],
     habitat: { denseForest: 0.95, forest: 0.6, hills: 0.5 },
   },
@@ -174,6 +191,7 @@ for (const d of defs) {
   for (const ph of d.phases ?? []) { for (const step of ph.pattern) Object.freeze(step); Object.freeze(ph.pattern); Object.freeze(ph); }
   if (d.phases) Object.freeze(d.phases);
   if (d.guards) Object.freeze(d.guards);
+  if (d.trait) Object.freeze(d.trait);
   freezeLootTable(d.loot);
   Object.freeze(d);
 }
@@ -200,6 +218,9 @@ export function phaseOf(def, health, maxHealth) {
   (def.phases ?? []).forEach((ph, i) => { if (health < ph.below * maxHealth) phase = i + 1; });
   return phase;
 }
+
+/** The traits an enemy may have (data note `trait`), and the number each carries. */
+export const TRAITS = Object.freeze({ scatter: 'less', thickHide: 'block', provoked: 'rage', brittle: 'from' });
 
 /** The kinds of step a pattern may hold. */
 export const STEP_KINDS = Object.freeze(['attack', 'wait', 'counter', 'guard', 'ward', 'roar']);
@@ -259,6 +280,12 @@ export function validateEnemyType(d, sightRadius = 4) {
           if (!ph.pattern.some((s) => s.kind === 'attack')) p.push(`${what}: a pattern must attack sometime`);
         }
       });
+    }
+  }
+  if (d.trait !== undefined) {
+    const t = d.trait;
+    if (!t || typeof t !== 'object' || !Object.hasOwn(TRAITS, t.id) || typeof t.name !== 'string' || !t.name || typeof t.about !== 'string' || !t.about || !posInt(t[TRAITS[t.id]]) || t[TRAITS[t.id]] > 30) {
+      p.push(`${d.id}: trait must be { id, name, about } of a known kind, with its number`);
     }
   }
   if (d.guardian !== undefined && d.guardian !== true) p.push(`${d.id}: guardian must be true when given`);

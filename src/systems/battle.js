@@ -292,7 +292,7 @@ function foeFrom(e) {
 const startBlock = (affixes) => (affixes?.includes('warded') ? AFFIXES.warded.block : 0);
 
 /** A fresh enemy's battle state. */
-const fresh = () => ({ block: 0, turns: 0, rage: 0, bleed: 0, exposed: 0, staggered: 0, burn: 0, lulled: 0, fury: 0, intent: null });
+const fresh = () => ({ block: 0, turns: 0, rage: 0, bleed: 0, exposed: 0, staggered: 0, burn: 0, lulled: 0, fury: 0, struck: 0, intent: null });
 /** What an enemy shows while it sleeps. */
 const ASLEEP = Object.freeze({ kind: 'wait', name: 'asleep' });
 /** Nothing held over for next turn. */
@@ -456,27 +456,45 @@ function buildBattle(state) {
     ifBleeding: c.ifBleeding, ifExposed: c.ifExposed, ifBurning: c.ifBurning,
   });
 
+  /** How many cards had struck `e` this turn before the one being judged (`again`: that card has struck it already, as a Twin Fang's second strike does). */
+  const priorCards = (e, again) => Math.max(0, (e.struck ?? 0) - (again ? 1 : 0));
+
+  /** The block a thick hide (data/enemies.js `trait`) puts in the way of this card: the first to strike it this turn, unless it goes round (a spell, a piercing or sundering blow). */
+  const hideOf = (e, spec, again = false) => {
+    const t = ENEMY_TYPES[e.type].trait;
+    return t?.id === 'thickHide' && !again && priorCards(e, again) === 0 && !spec.spell && !spec.pierce && !spec.sunder ? t.block : 0;
+  };
+
   /**
    * What a strike from the player would do to `e`: `{ damage, blocked,
    * hits }` (`damage` gets through, `blocked` is soaked by its block).
    * `spec`: `{ bonus, hits?, pierce?, ifBleeding? }` (`ifBleeding`, `ifExposed`,
    * `ifBurning`: that much more for each stack of the status). Changes nothing.
+   * Its trait (data/enemies.js) is counted: `hide` (a thick hide's block, in
+   * `blocked`), `scattered` (what each hit lost to a flock that has scattered),
+   * `shattered` (a brittle one took a heavy hit, half as much again).
+   * `again`: this card has struck it already this play.
    */
-  function blowsOn(e, spec) {
+  function blowsOn(e, spec, again = false) {
     const def = ENEMY_TYPES[e.type];
+    const trait = def.trait ?? null;
+    const scattered = trait?.id === 'scatter' && priorCards(e, again) > 0 ? trait.less : 0;
+    const hide = hideOf(e, spec, again);
+    let shattered = false;
     const found = (spec.ifBleeding ?? 0) * e.bleed + (spec.ifExposed ?? 0) * e.exposed + (spec.ifBurning ?? 0) * e.burn;
     const open = openOf(e);
     const more = (e.exposed > 0 ? EXPOSED_BONUS + rules.exposePlus : 0) + open;
     // A spell: its own power and your Focus, and armor doesn't turn it. A strike: your attack and your Might,
     // on every hit. Exposed and off balance are a weakness, not a strength of yours: they add to a card's first hit only.
-    const each = spec.spell
+    const each = Math.max(1, (spec.spell
       ? Math.max(1, spec.bonus + player.focus + found)
-      : damageOf(player.attack + player.might + spec.bonus + found, spec.pierce ? 0 : def.defense);
-    let block = spec.pierce || spec.sunder ? 0 : e.block;
+      : damageOf(player.attack + player.might + spec.bonus + found, spec.pierce ? 0 : def.defense)) - scattered);
+    let block = spec.pierce || spec.sunder ? 0 : e.block + hide;
     let health = e.health;
     let damage = 0; let blocked = 0; let hits = 0;
     for (let i = 0; i < (spec.hits ?? 1) && health > 0; i++) {
-      const blow = each + (i === 0 ? more : 0);
+      let blow = each + (i === 0 ? more : 0);
+      if (trait?.id === 'brittle' && blow >= trait.from) { blow += Math.floor(blow / 2); shattered = true; }
       const soaked = Math.min(block, blow);
       block -= soaked;
       blocked += soaked;
@@ -485,7 +503,10 @@ function buildBattle(state) {
       damage += through;
       hits++;
     }
-    return { damage, blocked, hits, ...(spec.pierce ? { pierce: true } : {}), ...(more > open ? { exposed: true } : {}), ...(open ? { open: true } : {}) };
+    return {
+      damage, blocked, hits, ...(spec.pierce ? { pierce: true } : {}), ...(more > open ? { exposed: true } : {}), ...(open ? { open: true } : {}),
+      ...(hide ? { hide } : {}), ...(scattered ? { scattered } : {}), ...(shattered ? { shattered: true } : {}),
+    };
   }
 
   /** `e` takes `damage`: the `first` event, then `battleEnemyDown` (with its loot) if it falls. */
@@ -505,11 +526,26 @@ function buildBattle(state) {
     return events;
   }
 
-  function strike(e, spec, card) {
+  /** A card (or a basic Strike) strikes `e`. `again`: the same play has struck it already (a Twin Fang's second strike), so it counts as one card to its trait. */
+  function strike(e, spec, card, again = false) {
     if (spec.sunder) e.block = 0;
-    const blow = blowsOn(e, spec);
-    if (!spec.pierce) e.block -= blow.blocked;
+    const blow = blowsOn(e, spec, again);
+    // (A thick hide's block is taken up as the blow lands: what the blow doesn't use stays until its turn.)
+    if (!spec.pierce) e.block = Math.max(0, e.block + (blow.hide ?? 0) - blow.blocked);
+    if (!again) e.struck = cap((e.struck ?? 0) + 1);
     return wound(e, blow.damage, { type: 'battleStrike', card, id: e.id, enemy: e.type, ...blow });
+  }
+
+  /** You have taken up block while a provoked enemy (data/enemies.js `trait`) shows an attack: its attack grows for the rest of the fight. */
+  function provoke(card) {
+    const events = [];
+    for (const e of living()) {
+      const t = ENEMY_TYPES[e.type].trait;
+      if (t?.id !== 'provoked' || e.intent?.kind !== 'attack' || e.lulled > 0) continue;
+      e.rage = cap(e.rage + t.rage);
+      events.push({ type: 'battleEnemyRoar', id: e.id, enemy: e.type, trait: 'provoked', card, rage: t.rage, total: e.rage });
+    }
+    return events;
   }
 
   /**
@@ -789,6 +825,7 @@ function buildBattle(state) {
       player.block = cap(player.block + block);
       events.push({ type: 'battleBlock', card: id, block, total: player.block });
     }
+    if (c.block || chained?.block) events.push(...provoke(id));
     if (c.doubleBlock && player.block > 0) {
       const block = cap(player.block * 2) - player.block;
       player.block += block;
@@ -822,7 +859,7 @@ function buildBattle(state) {
       for (let round = 0; round < (twice ? 2 : 1); round++) {
         const targets = c.attack.all ? living() : [enemyById(action.target)].filter(Boolean);
         for (const e of targets) {
-          events.push(...strike(e, spec, id));
+          events.push(...strike(e, spec, id, struck.includes(e)));
           if (!struck.includes(e)) struck.push(e);
           if (c.splash) events.push(...splash(c.splash, id, e.id));
         }
@@ -929,6 +966,7 @@ function buildBattle(state) {
     player.dodge = 0;
     player.twinUsed = false;
     player.struck = 0;
+    for (const e of enemies) e.struck = 0;
     if (player.bleed > 0) {
       const damage = Math.min(player.health, player.bleed);
       player.health -= damage;
@@ -1180,7 +1218,7 @@ function buildBattle(state) {
         player: { ...player, pack: { ...player.pack }, next: { ...player.next } },
         enemies: enemies.map((e) => ({
           ...foe(e), block: e.block, turns: e.turns, rage: e.rage, bleed: e.bleed, exposed: e.exposed, staggered: e.staggered,
-          burn: e.burn, lulled: e.lulled, fury: e.fury,
+          burn: e.burn, lulled: e.lulled, fury: e.fury, struck: e.struck ?? 0,
           intent: e.intent && { ...e.intent },
         })),
         draw: draw.slice(), hand: hand.slice(), discard: discard.slice(), exhausted: exhausted.slice(),
@@ -1290,6 +1328,8 @@ function restoreChecked(data, seedNumber) {
     if (!Number.isSafeInteger(e.health) || e.health < 0 || e.health > e.maxHealth) return fail('battle enemy health is impossible');
     if (!isCount(e.turns) || e.turns > MAX_TURNS) return fail('battle enemy turns must be a whole number');
     for (const k of ['block', 'rage', 'bleed', 'exposed', 'staggered', 'burn', 'lulled', 'fury']) if (!smallCount(e[k])) return fail(`battle enemy ${k} must be a small whole number`);
+    // (A battle saved before traits has no count of the cards that struck it this turn: none.)
+    if (e.struck !== undefined && !smallCount(e.struck)) return fail('battle enemy struck must be a small whole number');
     if (e.health > 0 && data.outcome === null) {
       const ip = intentProblem(e.intent);
       if (ip) return fail(ip);
@@ -1358,7 +1398,7 @@ function restoreChecked(data, seedNumber) {
     },
     enemies: data.enemies.map((e) => ({
       ...foe(e), block: e.block, turns: e.turns, rage: e.rage, bleed: e.bleed, exposed: e.exposed, staggered: e.staggered,
-      burn: e.burn, lulled: e.lulled, fury: e.fury,
+      burn: e.burn, lulled: e.lulled, fury: e.fury, struck: e.struck ?? 0,
       intent: e.intent ? { ...e.intent } : null,
     })),
     draw: data.draw.slice(), hand: data.hand.slice(), discard: data.discard.slice(), exhausted: data.exhausted.slice(),

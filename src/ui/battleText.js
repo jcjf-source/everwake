@@ -56,6 +56,9 @@ const TAG_NOTES = Object.freeze({
 
 /** Tooltip / toast explanation for a plate tag chip (e.g. "Exposed 2", "Warded +4", "Block 5"). */
 export function tagNote(tag) {
+  // An enemy's trait (data/enemies.js): the habit it punishes.
+  const trait = Object.values(ENEMY_TYPES).map((d) => d.trait).find((t) => t && t.name === tag);
+  if (trait) return `${trait.name}: ${trait.about}`;
   const key = String(tag ?? '').split(' ')[0];
   if (Object.hasOwn(TAG_NOTES, key)) return TAG_NOTES[key];
   const lowerKey = key.toLowerCase();
@@ -90,7 +93,7 @@ export function describeBattleEvent(e) {
       return [`Battle with ${list}`, ...(e.terms ?? []).map(termText)].join(' · ');
     }
     case 'battleStrike': {
-      const notes = [e.pierce ? 'pierces' : '', e.exposed ? 'exposed' : '', e.blocked ? `${e.blocked} blocked` : ''].filter(Boolean);
+      const notes = [e.pierce ? 'pierces' : '', e.exposed ? 'exposed' : '', e.shattered ? 'brittle: half as much again' : '', e.scattered ? `scattered: ${e.scattered} less a hit` : '', e.blocked ? `${e.blocked} blocked${e.hide ? ', its hide' : ''}` : ''].filter(Boolean);
       return `${cardName(e.card)}: the ${nameOf(e.enemy)} takes ${e.damage}${times(e.hits)}${notes.length ? ` (${notes.join(', ')})` : ''} · ${e.health}/${e.maxHealth}`;
     }
     case 'battleEnemyDown': return `${The(e.enemy)} falls`;
@@ -133,7 +136,7 @@ export function describeBattleEvent(e) {
       return `${The(e.enemy)} ${GUARD_VERB[e.name] ?? 'guards'} (${e.block} block)${also.length ? ` · ${also.join(' · ')}` : ''}`;
     }
     case 'battleEnemyWard': return `${The(e.enemy)} raises a ward: ${e.block} block for every enemy`;
-    case 'battleEnemyRoar': return e.affix ? `${The(e.enemy)}’s rage grows: +${e.rage} attack` : `${The(e.enemy)} roars: +${e.rage} attack`;
+    case 'battleEnemyRoar': return e.trait === 'provoked' ? `${The(e.enemy)} is provoked: +${e.rage} attack` : e.affix ? `${The(e.enemy)}’s rage grows: +${e.rage} attack` : `${The(e.enemy)} roars: +${e.rage} attack`;
     case 'battleFled': return e.card ? `${cardName(e.card)}: you slip away` : '';
     // W09: a waystone's hold.
     case 'battleArrived': {
@@ -385,6 +388,8 @@ export function battleThreat(battle) {
 /** An enemy's statuses as short tags: `["Block 6", "Bleed 3"]`. */
 export function enemyTags(e) {
   return [
+    // Its trait first (data/enemies.js): what it asks of you, whatever else it carries.
+    ENEMY_TYPES[e.type]?.trait?.name ?? '',
     e.block ? `Block ${e.block}` : '', e.bleed ? `Bleed ${e.bleed}` : '', e.burn ? `Burn ${e.burn}` : '', e.exposed ? `Exposed ${e.exposed}` : '',
     e.staggered ? `Staggered ${e.staggered}` : '', e.rage ? `Rage +${e.rage}` : '',
   ].filter(Boolean);
