@@ -17,7 +17,8 @@ import {
 } from '../src/systems/bands.js';
 import { wakeOf } from '../src/systems/wake.js';
 import { startBattle } from '../src/systems/battleFlow.js';
-import { tierDefOf } from '../src/world/tiers.js';
+import { tierDefOf, tierOf as tierOfHex } from '../src/world/tiers.js';
+import { LINEUPS, LINEUP_COUNT, lineupFor, validateLineups } from '../src/data/encounters.js';
 import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 
 const RADIUS = 40;
@@ -143,8 +144,6 @@ test('Restless: an extra beast after each site, beyond your sight, on seeded sui
     assert.equal(e.transient, true);
     const d = hexDistance(e.at, at);
     assert.ok(d > SIGHT_RADIUS && d <= SIGHT_RADIUS + BAND_EFFECTS.spawnBeyondSight + 1, `beyond sight: ${d}`);
-    const tile = world.tileAt(e.at).terrain;
-    assert.ok(ENEMY_TYPES[e.enemy].habitat[tile] > 0, `${e.enemy} suits ${tile}`);
     assert.ok(!world.poiAt(e.at) && world.isWalkable(e.at) && !inSanctuaryWard(world, e.at));
     const enemy = game.enemies.at(e.at);
     assert.equal(enemy.transient, true);
@@ -163,20 +162,43 @@ test('Restless: wolves come in pairs and boars charge from 1 hex further', () =>
   setWake(game, RESTLESS);
   assert.equal(chargeOf(game, boar), ENEMY_TYPES.boar.charge + BAND_EFFECTS.boarChargeBonus);
   assert.equal(chargeOf(game, enemyOf(game, 'wolf')), 0, 'wolves do not charge');
-  // Find a site whose spawn is a wolf: it brings a second.
+});
+
+test('the Wake brings line-ups: pairs at Restless, three at Surging, never the same twice running', () => {
+  assert.deepEqual(validateLineups(), []);
+  const { game } = setup();
   const at = quietSpot(game);
   moveTo(game, at);
-  let pair = null;
-  for (let n = 1; n < 60 && !pair; n++) {
+  const at_ = (wake, n) => {
     const g = setup(at).game;
-    setWake(g, RESTLESS);
+    setWake(g, wake);
     g.expedition.tally.explored = n;
-    const ev = bandSpawns(g);
-    if (ev[0]?.enemy === 'wolf') pair = { ev, g, n };
+    return bandSpawns(g);
+  };
+  const names = (ev) => ev.map((e) => e.enemy);
+  const seen = [];
+  for (let n = 1; n <= LINEUP_COUNT; n++) {
+    const ev = at_(RESTLESS, n);
+    if (!ev.length) continue; // no room on any sampled hex
+    assert.ok(ev.length <= 2);
+    assert.equal(ev[0].pair, false);
+    if (ev[1]) assert.deepEqual([ev[1].pair, hexDistance(ev[0].at, ev[1].at)], [true, 1]);
+    const tier = tierOfHex(world, ev[0].at);
+    const row = LINEUPS.restless[tier].find((r) => r[0] === ev[0].enemy && (!ev[1] || r[1] === ev[1].enemy));
+    assert.ok(row, `${names(ev)} is a ${tier} line-up`);
+    seen.push(names(ev).join('+'));
   }
-  assert.ok(pair, 'some site spawns a wolf');
-  assert.equal(pair.ev.length, 2);
-  assert.deepEqual([pair.ev[1].enemy, pair.ev[1].pair, hexDistance(pair.ev[0].at, pair.ev[1].at)], ['wolf', true, 1]);
+  assert.ok(seen.length >= 3);
+  for (let i = 1; i < seen.length; i++) assert.notEqual(seen[i], seen[i - 1], 'never the same twice running');
+  // The walk itself: any LINEUP_COUNT visits in a row meet every line-up of the table once.
+  for (const stride of [0, 1, 2, 3, 7]) {
+    const run = Array.from({ length: LINEUP_COUNT }, (_, n) => lineupFor('restless', 'inner', n + 4, 2, stride));
+    assert.equal(new Set(run).size, LINEUP_COUNT);
+  }
+  // Surging: three come.
+  const three = [1, 2, 3, 4, 5].map((n) => at_(SURGING, n)).find((ev) => ev.length === 3);
+  assert.ok(three, 'some site brings all three');
+  assert.ok(LINEUPS.surging[tierOfHex(world, three[0].at)].some((r) => r.join() === names(three).join()));
 });
 
 test('Restless in play: a boar charges from 4 hexes in a clear line', () => {
