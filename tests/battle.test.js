@@ -568,7 +568,7 @@ test('patterns are carried out as shown, round and round', () => {
   const boar = ENEMY_TYPES.boar;
   let { seen } = run('boar', 4);
   assert.deepEqual(seen.map((s) => s.name), ['windUp', 'charge', 'attack', 'windUp']);
-  assert.deepEqual(seen.map((s) => s.dealt), [0, damageOf(boar.attack + CHARGE_BONUS + boar.pattern[1].more, 1), damageOf(boar.attack, 1), 0]);
+  assert.deepEqual(seen.map((s) => s.dealt), [0, damageOf(boar.attack + CHARGE_BONUS, 1), damageOf(boar.attack, 1), 0]);
   assert.ok(seen.every((s) => s.preview === null ? s.dealt === 0 : s.preview === s.dealt), 'what is shown is what is done');
   assert.equal(chargeBonusOf({ type: 'boar', charge: boar.charge + 1 }), CHARGE_BONUS + 1, 'a longer charge (the Wake) hits harder');
 

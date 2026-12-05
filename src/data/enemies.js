@@ -91,7 +91,7 @@ const defs = [
   {
     id: 'boar', name: 'Boar',
     health: 48, attack: 10, defense: 1,
-    pattern: [{ kind: 'wait', name: 'windUp', open: 2 }, attack({ name: 'charge', charge: true, more: 2 }), attack()],
+    pattern: [{ kind: 'wait', name: 'windUp', open: 2 }, attack({ name: 'charge', charge: true }), attack()],
     detectRange: 3, leashRange: 5, territory: 5, moveEvery: 1, attackRange: 1, charge: 3,
     trait: { id: 'thickHide', name: 'Thick hide', about: 'the first card that strikes it each turn meets 4 more block. Spells, Bleed and Burn go round it.', block: 4 },
     behaviour: 'Gathers itself, charges for a heavy blow, then attacks. Stays near its ground. Thick hide: the first card that strikes it each turn meets 4 more block.',

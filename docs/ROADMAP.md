@@ -134,6 +134,23 @@ A review of the whole game in passes: look (screenshots from `npm run tour`, num
 - [ ] Listen to it: the new sounds' levels were measured in headless Chrome, never heard
 - [ ] Play it: the title cards' timing, the larger phone fight and the Home button were checked in headless Chrome only
 
+## The December review (2026-12-05)
+Seven reviewers, one per part of the game, read the code, ran the simulators and looked at comparable games; they made 49 suggestions and voted. The ten most-voted are built; the changelog entry is the record.
+- [x] Beasts beneath you keep their distance, and the Attack action
+- [x] The Wake's line-ups, never the same twice running
+- [x] The place sets the terms of its fight (scene modifiers, and a guard's by its kind of site)
+- [x] One trait per beast: Scatter, Thick hide, Provoked, Brittle
+- [x] Lone roaming beasts are shorter fights
+- [x] The mark of what a place holds, on a way further in and on a familiar site
+- [x] Fights pay different things: supplies from a lone beast, a technique from the rest
+- [x] The trade: a technique can push a gear card out of the deck
+- [x] No room twice in an expedition, and a heart as the last room (six new scenes)
+- [x] Technique rarity climbs with the Wake, with a pity after a dry run
+- [ ] Play it and tune it: defeats rose in the simulation (cautious 13% → 18%, greedy 40% → 53%); the bots do not know the traits and never start a fight
+- [ ] Teach the sim's bots the traits and the Attack action (`tools/sim/policy.mjs`, `battleBots.mjs`)
+- [ ] Wisps and bears roaming in the generated world (changes every world's layout)
+- [ ] The other 39 suggestions (the review's report lists them)
+
 ## The lands and the centre
 The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a central one, crossed in a fixed order, each with its own sanctuary and a guardian at its pass. Only the first guardian is built. Hold the rest until the combat above has been played and settled.
 - [x] The first guardian (2026-11-30): the pass at the middle of the north-east edge, its stair, the Stair-warden and its scene, the Warden's Seal. Beating it is the goal of the game as it stands; what lies beyond is not built.

@@ -36,8 +36,9 @@ export const LINEUPS = Object.freeze({
   }),
   surging: Object.freeze({
     inner: table([['wolf', 'wolf', 'wolf'], ['boar', 'crows', 'adder'], ['adder', 'adder', 'crows'], ['boar', 'wolf', 'wolf'], ['crows', 'crows', 'wolf']]),
-    mid: table([['wolf', 'wolf', 'bear'], ['husk', 'wisp', 'skeleton'], ['boar', 'boar', 'crows'], ['skeleton', 'skeleton', 'adder'], ['bear', 'crows', 'crows']]),
-    deep: table([['husk', 'wisp', 'wisp'], ['bear', 'bear', 'wolf'], ['skeleton', 'skeleton', 'husk'], ['bear', 'husk', 'crows'], ['wisp', 'wolf', 'wolf']]),
+    // (Further out every enemy is stronger already, so the third is a light one: the pair that matters, and something to deal with first.)
+    mid: table([['wolf', 'wolf', 'crows'], ['husk', 'wisp', 'adder'], ['boar', 'crows', 'crows'], ['skeleton', 'adder', 'adder'], ['bear', 'crows', 'wolf']]),
+    deep: table([['husk', 'wisp', 'crows'], ['bear', 'wolf', 'wolf'], ['skeleton', 'skeleton', 'adder'], ['bear', 'husk', 'crows'], ['wisp', 'wolf', 'adder']]),
   }),
 });
 
