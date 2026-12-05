@@ -13,6 +13,13 @@
  *  - idle: stands at home. Notices the player within `detectRangeOf` (hex
  *    distance; never more than the player's sight radius, so the enemy is in
  *    sight when it does): it starts hunting, which interrupts travel.
+ *    **Wary beasts** (`shiesFrom`): a plain roaming beast that reads
+ *    "beneath you" (systems/threat.js) wants no part of the fight. When it
+ *    notices the player it does not hunt: it keeps to its ground
+ *    (`returning`, an `enemyShied` event, no interrupt), and the fight is the
+ *    player's to start (`attackOptions`, the `attack` action). Elites and
+ *    champions, the beasts the Wake brought (transient) and the Hound are
+ *    never wary.
  *    (W06: from Restless a skeleton's "home" is its post beside a ruin,
  *    systems/bands.js postOf: idle, it walks there; returning, it goes
  *    there. The Wake also widens notice and a boar's charge: bands.js.)
@@ -60,6 +67,7 @@ import { TERRAIN } from '../data/terrain.js';
 import { DIRECTIONS, hexAdd, hexDistance, hexEquals, hexKey } from '../world/hex.js';
 import { findPath } from '../world/pathfinding.js';
 import { chargeOf, detectRangeOf, eliteOf, enemyMaxHealth, postOf } from './bands.js';
+import { threatOf } from './threat.js';
 
 export { detectRangeOf };
 
@@ -389,6 +397,42 @@ const notices = (game, enemy) => !inWard(game, game.player.position)
   && (ENEMY_TYPES[enemy.type].hunter || hexDistance(enemy.position, game.player.position) <= detectRangeOf(game, enemy))
   && !giveUpReason(game, enemy);
 
+/**
+ * Does `enemy` want no part of a fight with the player now (see the header)?
+ * A plain beast the world placed, not a guard, reading "beneath you".
+ */
+export function shiesFrom(game, enemy) {
+  const def = ENEMY_TYPES[enemy.type];
+  if (enemy.site || enemy.transient || enemy.elite || def.hunter || def.guardian) return false;
+  return threatOf(game, enemy) === 'beneath';
+}
+
+/**
+ * The enemies the player could set on now: living ones on a neighbouring
+ * hex that are not a site's guard (that fight starts at its site), in
+ * DIRECTIONS order: `[{ at, enemy, direction }]`. None in a battle or a scene.
+ */
+export function attackOptions(game) {
+  if (!game.enemies || game.battle || game.scene || game.expedition?.status !== 'active') return [];
+  const out = [];
+  DIRECTIONS.forEach((d, direction) => {
+    const at = hexAdd(game.player.position, d);
+    const enemy = game.enemies.at(at);
+    if (enemy && !enemy.site) out.push({ at, enemy, direction });
+  });
+  return out;
+}
+
+/** May the player set on the enemy at `at`? Changes nothing. Refusals: `noEnemy`, `tooFar`, `guard` (use its site). */
+export function checkAttack(game, at) {
+  const enemy = game.enemies?.at(at);
+  if (!enemy) return { ok: false, reason: 'noEnemy' };
+  if (hexDistance(at, game.player.position) !== 1) return { ok: false, reason: 'tooFar' };
+  if (enemy.site) return { ok: false, reason: 'guard' };
+  if (game.expedition?.status !== 'active') return { ok: false, reason: 'noExpedition' };
+  return { ok: true };
+}
+
 /** One enemy's turn. @returns {{ events: object[], interrupt: boolean, engaged: boolean }} */
 function actEnemy(game, enemy, { turn }) {
   // A guard holds its site: it notices nothing and goes nowhere.
@@ -404,9 +448,15 @@ function actEnemy(game, enemy, { turn }) {
   const where = () => ({ q: enemy.position.q, r: enemy.position.r });
 
   if (enemy.mode === 'idle' && notices(game, enemy)) {
-    enemy.mode = 'hunting';
-    detected = true;
-    interrupt = true;
+    if (shiesFrom(game, enemy)) {
+      // Wary: it has seen you and wants no part of it. It keeps to its ground until you have gone.
+      enemy.mode = 'returning';
+      events.push({ type: 'enemyShied', id: enemy.id, enemy: enemy.type, at: where() });
+    } else {
+      enemy.mode = 'hunting';
+      detected = true;
+      interrupt = true;
+    }
   }
 
   if (enemy.mode === 'hunting') {

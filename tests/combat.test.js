@@ -61,11 +61,11 @@ test('blows: attack − defense, at least 1; cover comes from the ground', () =>
   assert.deepEqual([hex(6, 2), hex(13, 2), hex(15, 2)].map((h) => coverAt(game.world, h)), [0, 1, 2]);
 });
 
-test('Task 10 on-map combat is gone: no Attack, Defend or world Flee action', () => {
+test('Task 10 on-map combat is gone: no Defend or world Flee action (Attack is back as the way to start a fight: enemies.test.js)', () => {
   const { game, turns } = setup();
   place(game, hex(6, 2));
   game.enemies.add('wolf', hex(7, 2)).mode = 'hunting';
-  for (const action of [{ type: 'attack', at: hex(7, 2) }, { type: 'defend' }, { type: 'flee' }]) {
+  for (const action of [{ type: 'defend' }, { type: 'flee' }]) {
     const before = snapshot(game);
     const r = act(turns, game, action);
     assert.deepEqual([r.ok, r.reason], [false, 'unknownAction'], action.type);

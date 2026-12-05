@@ -65,7 +65,7 @@ export function tagNote(tag) {
 
 /** What an enemy's named step is called when it acts ("charges into you"), by step name. */
 const ATTACK_VERB = Object.freeze({
-  charge: 'charges into you', bite: 'bites', mob: 'mobs you', blast: 'looses its light at you', maul: 'mauls you',
+  charge: 'charges into you', bite: 'bites', lunge: 'lunges at you', mob: 'mobs you', blast: 'looses its light at you', maul: 'mauls you',
   hammer: 'brings its hammer down', sweep: 'sweeps its hammer round',
   counter: 'strikes back', parry: 'parries and strikes back', coil: 'bites from its coil', hackles: 'snaps back at you',
 });
@@ -267,7 +267,7 @@ export function describeIntent(battle, e) {
   switch (it?.kind) {
     case 'attack': {
       const d = battle.previewIntent(e.id);
-      const verb = { charge: 'will charge', bite: 'will bite', mob: 'will mob you', blast: 'will loose its light', maul: 'will maul you', hammer: 'will bring its hammer down', sweep: 'will sweep its hammer round' }[it.name] ?? 'will attack';
+      const verb = { charge: 'will charge', lunge: 'will lunge', bite: 'will bite', mob: 'will mob you', blast: 'will loose its light', maul: 'will maul you', hammer: 'will bring its hammer down', sweep: 'will sweep its hammer round' }[it.name] ?? 'will attack';
       // A blow from behind its ward: break the ward and it never comes.
       if (it.behind) {
         return d?.behind
@@ -341,7 +341,7 @@ export function briefIntent(battle, e) {
   switch (it?.kind) {
     case 'attack': {
       const d = battle.previewIntent(e.id);
-      const verb = { charge: 'Charges', bite: 'Bites', mob: 'Mobs you', blast: 'Looses its light', maul: 'Mauls', hammer: 'Hammer', sweep: 'Sweeps' }[it.name] ?? 'Attacks';
+      const verb = { charge: 'Charges', lunge: 'Lunges', bite: 'Bites', mob: 'Mobs you', blast: 'Looses its light', maul: 'Mauls', hammer: 'Hammer', sweep: 'Sweeps' }[it.name] ?? 'Attacks';
       if (it.behind) return d?.behind ? `${verb} · ${damageText(d)} · break its ward` : 'Ward broken · no blow';
       return `${verb} · ${d ? damageText(d) : '?'}${it.bleed ? ` + Bleed ${it.bleed}` : ''}`;
     }

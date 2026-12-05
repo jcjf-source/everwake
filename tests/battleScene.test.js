@@ -106,6 +106,7 @@ test('an enemy that reaches you starts a battle where you stand, and travel stop
 test('hunting enemies within 2 hexes join; farther or unaware ones do not', () => {
   const { game, turns } = setup();
   place(game, hex(6, 3));
+  game.player.health = 3; // hurt, so the unaware wolf is not wary of you (systems/enemies.js shiesFrom)
   const near = foe(game, 'wolf', hex(7, 3)); // beside you: starts it
   const join = foe(game, 'skeleton', hex(6, 5)); // 2 away, hunting: joins
   const far = foe(game, 'boar', hex(16, 3)); // hunting but far

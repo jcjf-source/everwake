@@ -85,6 +85,9 @@ export function describeEnemyEvent(e) {
       return e.rally !== undefined ? `Another ${lower(ENEMY_TYPES[e.enemy].name)} comes at its call` : String(e.type);
     // A held site was used: the fight with its guard (systems/pois.js).
     case 'guardChallenged': return `You go for ${the(e.enemy)} that holds this place`;
+    // A wary beast (systems/enemies.js shiesFrom): it has seen you and will not start the fight.
+    case 'enemyShied': return `${The(e.enemy)} sees you and keeps its distance`;
+    case 'enemyChallenged': return `You go for ${the(e.enemy)}`;
     case 'enemyEngaged':
       return e.charge ? `${The(e.enemy)} charges you` : `${The(e.enemy)} attacks`;
     case 'enemyDisengaged':
@@ -96,6 +99,13 @@ export function describeEnemyEvent(e) {
     default:
       return String(e.type);
   }
+}
+
+/** The button that starts a fight with an enemy beside you (systems/enemies.js attackOptions). `spoils`: what the fight pays (spoilsText), if known. */
+export function attackButton(o, directionNames, spoils = '') {
+  const foe = lower(rankedName(o.enemy.type, o.enemy.elite));
+  const where = directionNames[o.direction];
+  return { text: `Attack ${foe}`, where, label: `Attack the ${foe} to the ${where}${spoils ? ` (${spoils})` : ''}` };
 }
 
 /** A step refused because an enemy stands there. */

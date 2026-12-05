@@ -121,7 +121,7 @@ test('every enemy has a valid pattern, and the new ones each ask something diffe
     assert.ok(foe(b).intent, id);
   }
   const kinds = (id) => ENEMY_TYPES[id].pattern.map((s) => s.name ?? s.kind);
-  assert.deepEqual(kinds('wolf'), ['attack', 'attack', 'circle']);
+  assert.deepEqual(kinds('wolf'), ['attack', 'lunge', 'circle']);
   assert.deepEqual(kinds('boar'), ['windUp', 'charge', 'attack']);
   assert.deepEqual(kinds('adder'), ['bite', 'bite', 'coil']);
   assert.deepEqual(kinds('crows'), ['mob', 'mob', 'wheel']);
@@ -217,15 +217,15 @@ test('strikes: armor counts against each blow, and block soaks the rest', () => 
 });
 
 test('block is a pool that lasts until your next turn; a dodge makes a whole attack miss', () => {
-  // Two Braces stack, and two wolves bite into the same pool.
+  // Two Braces stack, and two wolves bite into the same pool (the second is a step on: its lunge, 1 harder).
   let b = withHand(['brace', 'brace', 'slash'], { enemies: [wolf(1), wolf(2)] });
   b.act({ type: 'card', index: 0 });
   b.act({ type: 'card', index: 0 });
   assert.equal(b.player().block, 2 * BR);
   const r = b.act({ type: 'endTurn' });
   const blows = r.events.filter((e) => e.type === 'battleEnemyAttack');
-  assert.deepEqual(blows.map((e) => [e.blocked, e.damage]), [[BITE, 0], [2 * BR - BITE, 2 * BITE - 2 * BR]]);
-  assert.equal(b.player().health, 24 - (2 * BITE - 2 * BR));
+  assert.deepEqual(blows.map((e) => [e.blocked, e.damage]), [[BITE, 0], [2 * BR - BITE, 2 * BITE + 1 - 2 * BR]]);
+  assert.equal(b.player().health, 24 - (2 * BITE + 1 - 2 * BR));
   assert.equal(b.player().block, 0, 'gone at the start of your turn');
 
   // Sidestep: the first attack misses altogether; the second lands.
@@ -233,7 +233,7 @@ test('block is a pool that lasts until your next turn; a dodge makes a whole att
   b.act({ type: 'card', index: 0 });
   const s = b.act({ type: 'endTurn' });
   assert.deepEqual(types(s).slice(0, 2), ['battleEnemyMissed', 'battleEnemyAttack']);
-  assert.equal(b.player().health, 24 - BITE);
+  assert.equal(b.player().health, 24 - BITE - 1);
 
   // Crows strike three times: a dodge avoids the lot, and block is spent hit by hit.
   b = withHand(['brace'], { enemies: [enemy('crows')] });
@@ -399,15 +399,15 @@ test('a counter answers each card that strikes it, against your block as it stan
 });
 
 test('previewTurn adds up what is coming, past the block and dodge you hold', () => {
-  // Two wolves: the first bites now, the second is a step on (it bites too).
+  // Two wolves: the first bites now, the second is a step on (its lunge, 1 harder).
   let b = withHand(['brace', 'sidestep', 'brace'], { enemies: [wolf(1), wolf(2)] });
-  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE, taken: 2 * BITE, lethal: false });
+  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE + 1, taken: 2 * BITE + 1, lethal: false });
   b.act({ type: 'card', index: 0 });
   const block = BATTLE_CARDS.brace.block;
-  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE, taken: 2 * BITE - block, lethal: false });
+  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE + 1, taken: 2 * BITE + 1 - block, lethal: false });
   // A dodge takes the first attack whole; the block is left for the second.
   b.act({ type: 'card', index: 0 });
-  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE, taken: Math.max(0, BITE - block), lethal: false });
+  assert.deepEqual(b.previewTurn(), { raw: 2 * BITE + 1, taken: Math.max(0, BITE + 1 - block), lethal: false });
   // It is what ending the turn does.
   const before = b.player().health;
   const coming = b.previewTurn().taken;
@@ -562,7 +562,7 @@ test('patterns are carried out as shown, round and round', () => {
   const boar = ENEMY_TYPES.boar;
   let { seen } = run('boar', 4);
   assert.deepEqual(seen.map((s) => s.name), ['windUp', 'charge', 'attack', 'windUp']);
-  assert.deepEqual(seen.map((s) => s.dealt), [0, damageOf(boar.attack + CHARGE_BONUS, 1), damageOf(boar.attack, 1), 0]);
+  assert.deepEqual(seen.map((s) => s.dealt), [0, damageOf(boar.attack + CHARGE_BONUS + boar.pattern[1].more, 1), damageOf(boar.attack, 1), 0]);
   assert.ok(seen.every((s) => s.preview === null ? s.dealt === 0 : s.preview === s.dealt), 'what is shown is what is done');
   assert.equal(chargeBonusOf({ type: 'boar', charge: boar.charge + 1 }), CHARGE_BONUS + 1, 'a longer charge (the Wake) hits harder');
 

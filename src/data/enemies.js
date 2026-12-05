@@ -68,17 +68,17 @@ const attack = (more = {}) => ({ kind: 'attack', ...more });
 const defs = [
   {
     id: 'wolf', name: 'Wolf',
-    health: 46, attack: 7, defense: 1,
-    pattern: [attack(), attack(), { kind: 'wait', name: 'circle', open: 2 }], hurtGuard: 4,
+    health: 32, attack: 7, defense: 1,
+    pattern: [attack(), attack({ name: 'lunge', more: 1 }), { kind: 'wait', name: 'circle', open: 2 }], hurtGuard: 4,
     detectRange: 4, leashRange: 8, moveEvery: 1, attackRange: 1,
-    behaviour: 'Bites twice, then circles, off balance. Hurt, it sometimes guards. Notices you from 4 hexes and chases far.',
+    behaviour: 'Bites, lunges for a harder bite, then circles, off balance. Hurt, it sometimes guards. Notices you from 4 hexes and chases far.',
     loot: [[3, { food: 1 }], [2, { food: 2 }]],
     habitat: { forest: 1, denseForest: 1, hills: 0.8, grassland: 0.45, rocky: 0.4 },
   },
   {
     id: 'boar', name: 'Boar',
-    health: 66, attack: 10, defense: 1,
-    pattern: [{ kind: 'wait', name: 'windUp', open: 2 }, attack({ name: 'charge', charge: true }), attack()],
+    health: 48, attack: 10, defense: 1,
+    pattern: [{ kind: 'wait', name: 'windUp', open: 2 }, attack({ name: 'charge', charge: true, more: 2 }), attack()],
     detectRange: 3, leashRange: 5, territory: 5, moveEvery: 1, attackRange: 1, charge: 3,
     behaviour: 'Gathers itself, charges for a heavy blow, then attacks. Stays near its ground.',
     loot: [[2, { food: 2 }], [1, { food: 3 }]],
@@ -95,7 +95,7 @@ const defs = [
   },
   {
     id: 'adder', name: 'Adder',
-    health: 52, attack: 5, defense: 0,
+    health: 30, attack: 5, defense: 0,
     pattern: [attack({ name: 'bite', bleed: 2 }), attack({ name: 'bite', bleed: 2 }), { kind: 'counter', name: 'coil', bleed: 2 }],
     detectRange: 2, leashRange: 4, territory: 4, moveEvery: 1, attackRange: 1,
     behaviour: 'A weak bite that leaves you bleeding if it gets through your block. Coiled, it bites whatever strikes it. Notices you only from close by.',
@@ -104,7 +104,7 @@ const defs = [
   },
   {
     id: 'crows', name: 'Crow flock',
-    health: 46, attack: 5, defense: 0,
+    health: 30, attack: 5, defense: 0,
     pattern: [attack({ name: 'mob', hits: 3 }), attack({ name: 'mob', hits: 3 }), { kind: 'guard', name: 'wheel', block: 6 }],
     detectRange: 4, leashRange: 7, moveEvery: 1, attackRange: 1,
     behaviour: 'A flock that strikes three times a turn: armor turns most of it, block soaks the rest.',

@@ -14,8 +14,10 @@ import { placeEnemies, CLEARANCE, ENEMY_LAYOUT_VERSION } from '../src/world/enem
 import { createGame, createTurnSystem } from '../src/core/game.js';
 import { createTravel } from '../src/systems/travel.js';
 import {
-  createEnemies, createEnemyReaction, enemyIntent, SANCTUARY_WARD,
+  createEnemies, createEnemyReaction, enemyIntent, SANCTUARY_WARD, shiesFrom, attackOptions, checkAttack,
 } from '../src/systems/enemies.js';
+import { threatOf } from '../src/systems/threat.js';
+import { contextOptions, buttonFor, actionFor } from '../src/ui/contextActions.js';
 import { decideTap } from '../src/ui/moveIntent.js';
 import { planRoute } from '../src/systems/movement.js';
 import * as enemyText from '../src/ui/enemyText.js';
@@ -35,6 +37,8 @@ const FIELD = [
 function setup(rows = FIELD) {
   const { game, world, marks } = asciiGame(rows);
   const turns = createTurnSystem({ reactions: [createEnemyReaction()] });
+  // Badly hurt, so no beast reads "beneath you" and each hunts as its kind does (the wary ones have their own tests below).
+  game.player.health = 3;
   return { game, world, marks, turns };
 }
 
@@ -246,6 +250,7 @@ test('a hunting enemy approaches one hex per turn and attacks only when adjacent
 
 test('the battle handoff receives every enemy that engages, after all have acted', () => {
   const { game } = asciiGame(FIELD);
+  game.player.health = 3; // hurt: the wolves are not wary
   const calls = [];
   const startBattle = (g, engaged) => { calls.push(engaged.map((e) => e.type)); return [{ type: 'battleStarted' }]; };
   const turns = createTurnSystem({ reactions: [createEnemyReaction({ startBattle })] });
@@ -518,4 +523,79 @@ test('enemy events go to the log, not the journal', () => {
   wait(turns, game);
   assert.ok(game.log.some((e) => e.type === 'enemyDetected'));
   assert.ok(!game.journal.entries.some((e) => e.type.startsWith('enemy')));
+});
+
+// ---------------------------------------------------------------- wary beasts
+
+test('a beast that reads "beneath you" keeps its distance: it notices you and does not hunt', () => {
+  const { game, turns } = setup();
+  game.player.health = game.player.maxHealth; // whole again: a lone wolf is beneath you
+  const wolf = game.enemies.add('wolf', hex(9, 2));
+  place(game, hex(6, 2));
+  assert.equal(threatOf(game, wolf), 'beneath');
+  assert.equal(shiesFrom(game, wolf), true);
+  const r = wait(turns, game);
+  assert.deepEqual(types(r), ['enemyShied']);
+  assert.equal(r.interrupt, null, 'travel is not stopped for it');
+  assert.equal(wolf.mode, 'returning');
+  assert.equal(describeEvent(r.events[0]), 'The wolf sees you and keeps its distance');
+  // It stays where it lives while you are near, and says nothing more; walk right up to it and no fight starts.
+  for (const h of [hex(7, 2), hex(8, 2)]) {
+    const step = move(turns, game, h);
+    assert.deepEqual(types(step).filter((t) => t.startsWith('enemy')), []);
+  }
+  assert.ok(hexEquals(wolf.position, hex(9, 2)));
+  assert.equal(game.battle ?? null, null);
+  // Hurt, the same wolf is a fair fight, and the next one that notices you hunts.
+  game.player.health = 3;
+  assert.equal(shiesFrom(game, wolf), false);
+  const other = game.enemies.add('wolf', hex(4, 2));
+  wait(turns, game);
+  assert.equal(other.mode, 'hunting');
+});
+
+test('elites, the beasts the Wake brought and site guards are never wary', () => {
+  const { game } = setup();
+  game.player.health = game.player.maxHealth;
+  const plain = game.enemies.add('wolf', hex(9, 2));
+  assert.equal(shiesFrom(game, plain), true);
+  const brought = game.enemies.add('wolf', hex(11, 2), game.enemies.nextId, { transient: true });
+  assert.equal(shiesFrom(game, brought), false);
+  const guard = game.enemies.add('wolf', hex(13, 2), game.enemies.nextId, { site: hex(14, 2) });
+  assert.equal(shiesFrom(game, guard), false);
+  const elite = game.enemies.add('wolf', hex(15, 2));
+  elite.elite = ['enraged'];
+  assert.equal(shiesFrom(game, elite), false);
+  assert.equal(shiesFrom(game, game.enemies.add('hound', hex(17, 2))), false);
+});
+
+test('the fight with a wary beast is yours to start: the attack action', () => {
+  const { game } = asciiGame(FIELD);
+  const started = [];
+  const turns = createTurnSystem({ reactions: [createEnemyReaction()] });
+  const wolf = game.enemies.add('wolf', hex(8, 2));
+  place(game, hex(6, 2));
+  assert.deepEqual(attackOptions(game), [], 'none beside you');
+  assert.deepEqual(checkAttack(game, hex(8, 2)), { ok: false, reason: 'tooFar' });
+  assert.deepEqual(checkAttack(game, hex(5, 2)), { ok: false, reason: 'noEnemy' });
+  place(game, hex(7, 2));
+  const options = attackOptions(game);
+  assert.equal(options.length, 1);
+  assert.equal(options[0].enemy, wolf);
+  // The context row offers it, and its button performs the action.
+  const offered = contextOptions(game).filter((o) => o.kind === 'attack');
+  assert.equal(offered.length, 1);
+  assert.equal(buttonFor(offered[0]).text, 'Attack wolf');
+  assert.deepEqual(actionFor(offered[0]), { type: 'attack', at: hex(8, 2) });
+  // A site's guard is not attacked this way: its fight starts at its site.
+  const guard = game.enemies.add('skeleton', hex(7, 1), game.enemies.nextId, { site: hex(7, 0) });
+  assert.deepEqual(checkAttack(game, guard.position), { ok: false, reason: 'guard' });
+  assert.ok(!attackOptions(game).some((o) => o.enemy === guard));
+  // Taken, the battle starts with it.
+  const r = turns.perform(game, { type: 'attack', at: hex(8, 2) });
+  assert.equal(r.ok, true);
+  assert.deepEqual(types(r).slice(0, 2), ['enemyChallenged', 'battleStarted']);
+  assert.deepEqual(game.battle.enemies().map((e) => e.id), [wolf.id]);
+  assert.equal(describeEvent(r.events[0]), 'You go for the wolf');
+  void started;
 });

@@ -28,9 +28,12 @@ import { searchButton, recoverButton } from './leadText.js';
 import { checkCamp, campWakeOf } from '../systems/camp.js';
 import { CAMP } from '../data/expeditionTuning.js';
 import { campButton } from './scriptText.js';
+import { attackOptions } from '../systems/enemies.js';
+import { attackButton } from './enemyText.js';
+import { DIRECTION_NAMES } from './gatherText.js';
 
 /**
- * @typedef {{ kind: 'use' | 'interact' | 'searchLead' | 'recoverRemains' | 'gather' | 'probe' | 'camp' | 'return', o: object }} ContextOption
+ * @typedef {{ kind: 'use' | 'attack' | 'interact' | 'searchLead' | 'recoverRemains' | 'gather' | 'probe' | 'camp' | 'return', o: object }} ContextOption
  * @returns {ContextOption[]}
  */
 export function contextOptions(game, { travelling = false, selected = null } = {}) {
@@ -45,6 +48,8 @@ export function contextOptions(game, { travelling = false, selected = null } = {
     ...searchOptions(game).map((o) => ({ kind: 'searchLead', o })),
     ...recoverOptions(game).map((o) => ({ kind: 'recoverRemains', o })),
     ...gatherOptions(game).map((o) => ({ kind: 'gather', o })),
+    // An enemy beside you that has not started the fight: it is yours to start.
+    ...attackOptions(game).map((o) => ({ kind: 'attack', o })),
     ...probe,
     // The one camp of the expedition (systems/camp.js).
     ...(!game.scene && checkCamp(game).ok ? [{ kind: 'camp', o: { quiet: campWakeOf(game) < CAMP.wake } }] : []),
@@ -62,6 +67,7 @@ export function buttonFor({ kind, o }) {
     case 'use': return { key: `u${o.item}`, kind, resource: o.item, icon: o.item, ...combatButton(kind, o) };
     case 'return': return { key: kind, kind, ...returnButton() };
     case 'camp': return { key: kind, kind, ...campButton(o) };
+    case 'attack': return { key: `a${o.at.q},${o.at.r}`, kind, ...attackButton(o, DIRECTION_NAMES) };
     case 'probe': return { key: `t${o.at.q},${o.at.r}`, kind, resource: 'stone', ...probeButton(o.distance) };
     case 'searchLead': return { key: `l${o.at.q},${o.at.r}`, kind, poi: 'lead', ...searchButton(o) };
     case 'recoverRemains': return { key: `x${o.at.q},${o.at.r}`, kind, poi: 'remains', ...recoverButton() };

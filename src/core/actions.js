@@ -46,6 +46,8 @@ import { checkSlotRelic, slotRelic } from '../systems/relics.js';
 import { checkProbe, probe } from '../systems/anomalies.js';
 import { checkSearch, searchLead, checkRecover, recoverRemains } from '../systems/leads.js';
 import { checkCamp, makeCamp } from '../systems/camp.js';
+import { checkAttack } from '../systems/enemies.js';
+import { startBattle } from '../systems/battleFlow.js';
 
 /** @typedef {{ q: number, r: number }} Hex */
 
@@ -88,6 +90,24 @@ export const ACTIONS = Object.freeze({
     cost: 1,
     validate: (game, action) => checkRecover(game, action.at),
     apply: (game) => ({ events: recoverRemains(game) }),
+  }),
+  /**
+   * Set on the enemy on a neighbouring hex: `{ type: 'attack', at }`. The
+   * fight starts at once (systems/battleFlow.js startBattle), with every
+   * hunting enemy near enough joining as usual. For the beasts that are wary
+   * of you and will not start it themselves (systems/enemies.js shiesFrom).
+   * A site's guard is fought by using its site instead.
+   */
+  attack: Object.freeze({
+    cost: 1,
+    validate(game, action) {
+      if (!isHex(action.at)) return { ok: false, reason: 'badTarget' };
+      return checkAttack(game, action.at);
+    },
+    apply(game, action) {
+      const enemy = game.enemies.at(action.at);
+      return { events: [{ type: 'enemyChallenged', id: enemy.id, enemy: enemy.type, at: { q: action.at.q, r: action.at.r } }, ...startBattle(game, [enemy])] };
+    },
   }),
   /**
    * Step to an adjacent walkable hex that no enemy stands on: `{ type: 'move', to }`.
