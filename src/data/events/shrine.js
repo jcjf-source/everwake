@@ -44,7 +44,7 @@ export const SHRINE_EVENTS = Object.freeze([
         risk: 'Whoever tends it may not like that.',
         outcomes: [
           { weight: 2, text: 'A tin box, wrapped in oilcloth: the keeper’s stores.', effects: [{ reward: 'satchel' }] },
-          { weight: 1, text: 'A tin box, and a growl from the bushes. The keeper has a dog, or something like one.', effects: [{ battle: { enemies: ['wolf'] } }, { reward: 'satchel' }] },
+          { weight: 1, text: 'A tin box, and a growl from the bushes. The keeper has a dog, or something like one.', effects: [{ battle: { enemies: ['wolf'] , modifiers: ['ambush'] } }, { reward: 'satchel' }] },
         ],
       },
     ],
@@ -141,7 +141,7 @@ export const SHRINE_EVENTS = Object.freeze([
         risk: 'Something was sealed in there.',
         outcomes: [
           { weight: 1, text: 'Inside, a hollow, and in it, something the order wanted kept.', effects: [{ wake: 6 }, { reward: 'reliquary' }] },
-          { weight: 1, text: 'The light goes out. In the dark, the guardians of the stone step out of it.', effects: [{ wake: 6 }, { battle: { enemies: ['skeleton', 'skeleton'] } }, { reward: 'reliquary' }] },
+          { weight: 1, text: 'The light goes out. In the dark, the guardians of the stone step out of it.', effects: [{ wake: 6 }, { battle: { enemies: ['skeleton', 'skeleton'] , modifiers: ['dark'] } }, { reward: 'reliquary' }] },
         ],
       },
     ],

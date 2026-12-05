@@ -309,8 +309,10 @@ const MAX_NOISE = 999;
  *   `origin` is the world hex the battle is fought on (it seeds the shuffles). `home` is where
  *   an enemy lives on the map (its loot is rolled by it). The player's `focus` is their own spell
  *   power (systems/combat.js playerStats): the Focus they start the fight with, before what the rules add.
+ *   `asleep`: every enemy that can be put to sleep is asleep for the first turn (a term of the place:
+ *   data/battleModifiers.js); a wakeful elite, the Hound and a guardian are not.
  */
-export function createBattle({ seedNumber, origin, player, enemies, rules = NO_RULES, hold = null }) {
+export function createBattle({ seedNumber, origin, player, enemies, rules = NO_RULES, hold = null, asleep = false }) {
   const ruleErr = rulesProblem(rules);
   if (ruleErr) throw new RangeError(ruleErr);
   if (!Number.isInteger(seedNumber) || seedNumber < 0 || seedNumber > 0xffffffff) throw new RangeError(`seedNumber must be a uint32, got ${seedNumber}`);
@@ -333,6 +335,7 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
   };
   // Each enemy after the first starts a step further along its pattern, so a pack doesn't all strike on the same turns.
   const foes = enemies.map((e, i) => ({ ...foeFrom(e), ...fresh(), turns: i % ENEMY_TYPES[e.type].pattern.length, block: startBlock(e.affixes) }));
+  if (asleep) for (const e of foes) if (!e.affixes.includes('wakeful') && !ENEMY_TYPES[e.type].hunter && !ENEMY_TYPES[e.type].guardian) e.lulled = 1;
   const ids = new Set(foes.map((e) => e.id));
   if (ids.size !== foes.length) throw new RangeError('enemy ids must be distinct');
 

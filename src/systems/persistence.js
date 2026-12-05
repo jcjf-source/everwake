@@ -352,13 +352,14 @@ function restore(data, radius, makeWorld) {
     log: clone(data.log), enemies: enemies.enemies, progress: clone(progress), expedition: clone(expedition),
     battle, scene: null,
   };
+  const sceneIssue = sceneProblem(data.scene, game);
+  if (sceneIssue) return fail(sceneIssue);
+  game.scene = data.scene === null ? null : clone(data.scene);
+  // (After the scene: a battle a scene started is fought on the scene's terms, systems/battleFlow.js fightTermsOf.)
   if (battle) {
     const misfit = battleFitProblem(battle, game);
     if (misfit) return fail(misfit);
   }
-  const sceneIssue = sceneProblem(data.scene, game);
-  if (sceneIssue) return fail(sceneIssue);
-  game.scene = data.scene === null ? null : clone(data.scene);
   game.memory.showSight(player.position, data.sight);
   return { ok: true, game, savedAt: typeof data.savedAt === 'string' ? data.savedAt : null };
 }

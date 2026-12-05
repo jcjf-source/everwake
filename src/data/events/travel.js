@@ -97,7 +97,7 @@ export const TRAVEL_EVENTS = Object.freeze([
         risk: 'Whoever made them may not have been hunting it. It may have been hunting them.',
         outcomes: [
           { weight: 2, text: 'They end at a hunter’s hide, long empty, with a stash under the boards.', effects: [{ reveal: 3 }, { reward: 'materials' }] },
-          { weight: 1, text: 'They end at the thicket, and the thicket bursts open.', effects: [{ battle: { enemies: ['boar'] } }, { reward: 'materials' }] },
+          { weight: 1, text: 'They end at the thicket, and the thicket bursts open.', effects: [{ battle: { enemies: ['boar'] , modifiers: ['ambush'] } }, { reward: 'materials' }] },
         ],
       },
       walkOn(),
@@ -116,7 +116,7 @@ export const TRAVEL_EVENTS = Object.freeze([
         risk: 'Out here the dead don’t always stay down.',
         outcomes: [
           { weight: 3, text: 'He won’t be needing it.', effects: [{ reward: 'satchel' }] },
-          { weight: 1, text: 'As you lift the pack, his hand closes on your wrist.', effects: [{ battle: { enemies: ['skeleton'] } }, { reward: 'satchel' }] },
+          { weight: 1, text: 'As you lift the pack, his hand closes on your wrist.', effects: [{ battle: { enemies: ['skeleton'] , modifiers: ['ambush'] } }, { reward: 'satchel' }] },
         ],
       },
       {
@@ -137,7 +137,7 @@ export const TRAVEL_EVENTS = Object.freeze([
     options: [
       {
         label: 'Turn and face it',
-        outcomes: [{ weight: 1, text: 'You plant your feet and wait. It comes.', effects: [{ battle: { enemies: ['wolf'] } }, { items: { food: 2 } }] }],
+        outcomes: [{ weight: 1, text: 'You plant your feet and wait. It comes.', effects: [{ battle: { enemies: ['wolf'] , modifiers: ['readied'] } }, { items: { food: 2 } }] }],
       },
       {
         label: 'Throw it some food',
@@ -149,7 +149,7 @@ export const TRAVEL_EVENTS = Object.freeze([
         risk: 'It may be faster than you.',
         outcomes: [
           { weight: 2, text: 'You run until your lungs burn. Whatever it was, it has let you go.', effects: [{ wake: 4 }] },
-          { weight: 1, text: 'It is on you before you have gone ten strides.', effects: [{ damage: 3 }, { battle: { enemies: ['wolf'] } }] },
+          { weight: 1, text: 'It is on you before you have gone ten strides.', effects: [{ damage: 3 }, { battle: { enemies: ['wolf'] , modifiers: ['ambush'] } }] },
         ],
       },
     ],
@@ -297,7 +297,7 @@ export const TRAVEL_EVENTS = Object.freeze([
     hint: 'Something keeping pace.',
     text: 'For a mile now, something has kept pace with you in the trees. When you stop, it stops. It is getting closer.',
     options: [
-      { label: 'Turn and fight', outcomes: [{ weight: 1, text: 'They come out of the trees together.', effects: [{ battle: { enemies: ['wolf', 'wolf'] } }] }] },
+      { label: 'Turn and fight', outcomes: [{ weight: 1, text: 'They come out of the trees together.', effects: [{ battle: { enemies: ['wolf', 'wolf'] , modifiers: ['readied'] } }] }] },
       {
         label: 'Run',
         risk: 'You will have to be faster than them.',

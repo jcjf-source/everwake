@@ -11,6 +11,7 @@ import { hexDistance, hexToPixel } from '../world/hex.js';
 import { DIRECTION_ARROWS, DIRECTION_NAMES } from './gatherText.js';
 import { cardPlural } from './craftText.js';
 import { EVENTS } from '../data/events.js';
+import { termText } from '../data/battleModifiers.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { rankedName, THREAT_TEXT } from './enemyText.js';
 
@@ -216,7 +217,7 @@ export function interactButton(o) {
 
 /**
  * The place card (ui/hud.js): what the HUD shows of the site in reach, above its one main button.
- * `{ kicker, title, lines: [{ kind: 'guard' | 'mastery' | 'state' | 'hold' | 'hint', text }], threat }`: the kind of
+ * `{ kicker, title, lines: [{ kind: 'guard' | 'terms' | 'mastery' | 'state' | 'hold' | 'hint', text }], threat }`: the kind of
  * place and where it is ("Ruins · to the east"), its name, then who holds it and how the fight reads and
  * what beating it is worth (a technique mastered for good), what is left of it, for a waystone what its button does (attune or hold), and its hint. `threat` (systems/threat.js) is the guard's reading, or null for a site nobody holds.
  */
@@ -227,6 +228,8 @@ export function placeCard(o) {
   const lines = [];
   if (guard) {
     lines.push({ kind: 'guard', text: cap(guard) });
+    // What the place does to the fight (data/battleModifiers.js).
+    for (const id of o.guard.terms ?? []) lines.push({ kind: 'terms', text: termText(id) });
     if (o.guard.masters) lines.push({ kind: 'mastery', text: 'Beat it to master a technique: it starts in your deck on every expedition after' });
   // (A held site's own state waits until it is yours to use.)
   } else lines.push({ kind: 'state', text: cap(stateText(o)) });

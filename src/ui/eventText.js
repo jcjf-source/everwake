@@ -13,6 +13,7 @@
  * Tools have names since W13 (data/research.js); any other id without a
  * name is shown by a readable form of it ("filterMask" → "Filter mask").
  */
+import { BATTLE_MODIFIERS } from '../data/battleModifiers.js';
 import { describeLeadApplied } from './leadText.js';
 import { anomalyDef } from '../data/anomalies.js';
 import { itemNoun, describeBundle, effectText } from './itemText.js';
@@ -66,8 +67,10 @@ export function describeNeeds(missing) {
 export function optionButtons(options) {
   return options.map((o) => {
     const need = o.available ? null : describeNeeds(o.missing);
-    const label = [`${o.index + 1}. ${o.label}`, o.risk, need].filter(Boolean).join('. ');
-    return { index: o.index, key: o.index + 1, text: o.label, risk: o.risk, need, enabled: o.available, label };
+    // An option that is sure to fight says the terms of the fight after its risk (systems/events.js sureTerms).
+    const risk = [o.risk, ...(o.terms ?? []).map((id) => BATTLE_MODIFIERS[id].name)].filter(Boolean).join(' · ') || null;
+    const label = [`${o.index + 1}. ${o.label}`, risk, need].filter(Boolean).join('. ');
+    return { index: o.index, key: o.index + 1, text: o.label, risk, need, enabled: o.available, label };
   });
 }
 

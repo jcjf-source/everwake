@@ -54,14 +54,14 @@ export const RUINS_EVENTS = Object.freeze([
     options: [
       {
         label: 'Fight your way past',
-        outcomes: [{ weight: 1, text: 'Its skull turns to you with a dry click.', effects: [{ battle: { enemies: ['skeleton'] } }, { reward: 'reliquary' }] }],
+        outcomes: [{ weight: 1, text: 'Its skull turns to you with a dry click.', effects: [{ battle: { enemies: ['skeleton'] , modifiers: ['readied'] } }, { reward: 'reliquary' }] }],
       },
       {
         label: 'Creep round behind it',
         risk: 'If it hears you, you’ll have to fight it anyway.',
         outcomes: [
           { weight: 2, text: 'You lift the box from the sill and are gone before it stirs.', effects: [{ reward: 'reliquary' }] },
-          { weight: 1, text: 'A loose stone clatters under your boot. It turns.', effects: [{ wake: 3 }, { battle: { enemies: ['skeleton'] } }, { reward: 'reliquary' }] },
+          { weight: 1, text: 'A loose stone clatters under your boot. It turns.', effects: [{ wake: 3 }, { battle: { enemies: ['skeleton'] , modifiers: ['ambush'] } }, { reward: 'reliquary' }] },
         ],
       },
       leave('You leave it to its watch.'),
@@ -212,7 +212,7 @@ export const RUINS_EVENTS = Object.freeze([
         risk: 'Whatever was sealed in may still be in there.',
         outcomes: [
           { weight: 2, text: 'The lead tears. Inside, dust and silence.', effects: [{ chain: 'ruinsSealedVault' }] },
-          { weight: 1, text: 'The lead tears. In the dark, something gets up.', effects: [{ battle: { enemies: ['skeleton'] } }, { chain: 'ruinsSealedVault' }] },
+          { weight: 1, text: 'The lead tears. In the dark, something gets up.', effects: [{ battle: { enemies: ['skeleton'] , modifiers: ['dark'] } }, { chain: 'ruinsSealedVault' }] },
         ],
       },
       {

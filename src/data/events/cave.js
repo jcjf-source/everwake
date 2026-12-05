@@ -43,13 +43,13 @@ export const CAVE_EVENTS = Object.freeze([
     hint: 'Fresh tracks lead inside.',
     text: 'Just inside, a boar sleeps on a nest of leaves, snoring. Behind it, a pack someone dropped and never came back for.',
     options: [
-      { label: 'Fight it for the pack', outcomes: [{ weight: 1, text: 'It is awake and on its feet before you are halfway there.', effects: [{ battle: { enemies: ['boar'] } }, { reward: 'satchel' }] }] },
+      { label: 'Fight it for the pack', outcomes: [{ weight: 1, text: 'It is awake and on its feet before you are halfway there.', effects: [{ battle: { enemies: ['boar'] , modifiers: ['dark'] } }, { reward: 'satchel' }] }] },
       {
         label: 'Creep past it',
         risk: 'If it wakes, it will be between you and the way out.',
         outcomes: [
           { weight: 2, text: 'It snores on while you lift the pack and back away.', effects: [{ reward: 'satchel' }] },
-          { weight: 1, text: 'A pebble skitters. One small eye opens.', effects: [{ wake: 2 }, { battle: { enemies: ['boar'] } }, { reward: 'satchel' }] },
+          { weight: 1, text: 'A pebble skitters. One small eye opens.', effects: [{ wake: 2 }, { battle: { enemies: ['boar'] , modifiers: ['dark'] } }, { reward: 'satchel' }] },
         ],
       },
       leave('You let it sleep.'),
@@ -88,7 +88,7 @@ export const CAVE_EVENTS = Object.freeze([
         risk: 'Not all of them may be done.',
         outcomes: [
           { weight: 2, text: 'Under the heap, a small iron box.', effects: [{ reward: 'reliquary' }] },
-          { weight: 1, text: 'The heap shifts and stands up.', effects: [{ battle: { enemies: ['skeleton'] } }, { reward: 'reliquary' }] },
+          { weight: 1, text: 'The heap shifts and stands up.', effects: [{ battle: { enemies: ['skeleton'] , modifiers: ['dark'] } }, { reward: 'reliquary' }] },
         ],
       },
       { label: 'Take the armour that’s loose', outcomes: [{ weight: 1, text: 'Most of it has rusted through. Some of it hasn’t.', effects: [{ reward: 'satchel' }] }] },
@@ -133,7 +133,7 @@ export const CAVE_EVENTS = Object.freeze([
     hint: 'A low growl from the dark.',
     text: 'The cave is a den. Two wolves watch you from the back, over the remains of a traveller and the traveller’s pack.',
     options: [
-      { label: 'Fight them for it', outcomes: [{ weight: 1, text: 'They come at you together.', effects: [{ battle: { enemies: ['wolf', 'wolf'] } }, { reward: 'cache' }] }] },
+      { label: 'Fight them for it', outcomes: [{ weight: 1, text: 'They come at you together.', effects: [{ battle: { enemies: ['wolf', 'wolf'] , modifiers: ['cornered'] } }, { reward: 'cache' }] }] },
       {
         label: 'Throw them food',
         requires: { items: { food: 2 } },

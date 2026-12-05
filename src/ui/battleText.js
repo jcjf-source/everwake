@@ -11,6 +11,7 @@
  * The pending choice is UI state only: nothing is saved and nothing happens
  * until an action is taken.
  */
+import { termText } from '../data/battleModifiers.js';
 import { ENEMY_TYPES, patternOf } from '../data/enemies.js';
 import { AFFIXES, affixDef, rankOf } from '../data/elites.js';
 import { ITEMS } from '../data/items.js';
@@ -85,7 +86,8 @@ export function describeBattleEvent(e) {
     case 'battleStarted': {
       const names = e.enemies.map((t) => `the ${nameOf(t)}`);
       const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-      return `Battle with ${list}`;
+      // The terms of the place (data/battleModifiers.js), said as the fight starts.
+      return [`Battle with ${list}`, ...(e.terms ?? []).map(termText)].join(' · ');
     }
     case 'battleStrike': {
       const notes = [e.pierce ? 'pierces' : '', e.exposed ? 'exposed' : '', e.blocked ? `${e.blocked} blocked` : ''].filter(Boolean);

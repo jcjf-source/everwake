@@ -12,7 +12,8 @@ import { eventCandidates } from '../src/systems/events.js';
 import { APPLIED_EFFECTS, unappliedEffects, siteEventOf, sceneEvent, scenePick, sceneProblem } from '../src/systems/sites.js';
 import { poiState } from '../src/systems/pois.js';
 import { createGame, createTurnSystem } from '../src/core/game.js';
-import { createCombatReactions } from '../src/systems/battleFlow.js';
+import { createCombatReactions, battleRulesOf, fightTermsOf } from '../src/systems/battleFlow.js';
+import { sureTerms, optionsOf } from '../src/systems/events.js';
 import { createWorld } from '../src/world/world.js';
 import { tierOf } from '../src/world/tiers.js';
 import { sightRadiusOf } from '../src/systems/expedition.js';
@@ -197,6 +198,18 @@ test('a battle in a scene: won, the outcome goes on; fled, it is lost', () => {
   assert.ok(game.battle, 'a battle starts');
   assert.deepEqual(r.events[0].applied, [{ kind: 'battle', enemies: ['skeleton'] }]);
   assert.equal(game.scene.stage, 'battle');
+  // The scene sets the terms of its fight (data/battleModifiers.js): you chose the moment, so 1 more energy on the first turn.
+  const started = r.events.find((e) => e.type === 'battleStarted');
+  assert.deepEqual(started.terms, ['readied']);
+  assert.deepEqual(fightTermsOf(game), ['readied']);
+  assert.equal(game.battle.rules().firstEnergy, battleRulesOf(game, []).firstEnergy);
+  assert.equal(game.battle.player().energy, 3 + game.battle.rules().firstEnergy);
+  assert.ok(game.battle.rules().firstEnergy >= 1);
+  // An option that is sure to fight says so on its button; one that only may does not give it away.
+  const sentry = EVENTS.byId.ruinsSentry;
+  assert.deepEqual(sureTerms(sentry.options[0]), ['readied']);
+  assert.deepEqual(sureTerms(sentry.options[1]), []);
+  assert.match(eventText.optionButtons(optionsOf(sentry, { items: {}, health: 20, wake: 0, tools: [], relics: [], knowledge: [] }))[0].risk ?? '', /Ready for it$/);
   assert.deepEqual(game.scene.after, { option: 0, outcome: 0, from: 1 });
   assert.equal(sceneEvent(game), null, 'no options while it is fought');
   assert.equal(choose(turns, game, 0).reason, 'inBattle');

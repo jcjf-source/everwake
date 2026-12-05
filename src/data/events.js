@@ -33,8 +33,9 @@
  *    what its `requires.items` guarantees is carried;
  *  - `heal: n`, `damage: n`: health (n ≥ 1);
  *  - `wake: n`: the Wake, up or down (n ≠ 0);
- *  - `battle: { enemies: [id], modifiers?: [string] }`: a battle scene, then
- *    the event goes on;
+ *  - `battle: { enemies: [id], modifiers?: [id] }`: a battle scene, then
+ *    the event goes on. `modifiers`: the terms the place sets on the fight
+ *    (data/battleModifiers.js: in the dark, cornered, caught sleeping…);
  *  - `card: id`: a charged battle card at full charges;
  *  - `blueprint: true`: a blueprint not yet known (systems/blueprints.js);
  *  - `relic: id`: that relic (data/relics.js, W04), carried, and slotted if
@@ -59,6 +60,7 @@ import { TIERS } from './expeditionTuning.js';
 import { itemDef } from './items.js';
 import { isChargedCard } from './battleCards.js';
 import { ENEMY_TYPES } from './enemies.js';
+import { BATTLE_MODIFIER_IDS } from './battleModifiers.js';
 import { RUINS_EVENTS } from './events/ruins.js';
 import { TRAVEL_EVENTS } from './events/travel.js';
 import { CAMP_EVENTS } from './events/camp.js';
@@ -160,7 +162,7 @@ function effectProblems(effect, label, chains) {
       if (!isPlainObject(v) || !Array.isArray(v.enemies) || v.enemies.length === 0) return [`${label}: battle needs a non-empty enemies list`];
       const problems = [];
       for (const id of v.enemies) if (!Object.hasOwn(ENEMY_TYPES, id)) problems.push(`${label}: battle has unknown enemy ${id}`);
-      if (v.modifiers !== undefined && (!Array.isArray(v.modifiers) || !v.modifiers.every(isId))) problems.push(`${label}: battle modifiers must be a list of ids`);
+      if (v.modifiers !== undefined && (!Array.isArray(v.modifiers) || v.modifiers.length === 0 || !v.modifiers.every((m) => BATTLE_MODIFIER_IDS.includes(m)) || new Set(v.modifiers).size !== v.modifiers.length)) problems.push(`${label}: battle modifiers must be terms of a fight (data/battleModifiers.js), each once`);
       for (const k of Object.keys(v)) if (k !== 'enemies' && k !== 'modifiers') problems.push(`${label}: battle has unknown field ${k}`);
       return problems;
     }

@@ -121,14 +121,25 @@ export function missingFor(option, ctx) {
 
 /**
  * Every option of an event as the player sees it: `{ index, label, risk,
- * requires, available, missing }`. Unavailable options are still listed, so
+ * requires, available, missing, terms }` (`terms`: sureTerms). Unavailable options are still listed, so
  * the panel can show them greyed with what they need.
  */
 export function optionsOf(event, ctx) {
   return event.options.map((o, index) => {
     const missing = missingFor(o, ctx);
-    return { index, label: o.label, risk: o.risk ?? null, requires: o.requires ?? null, available: missing.length === 0, missing };
+    return { index, label: o.label, risk: o.risk ?? null, requires: o.requires ?? null, available: missing.length === 0, missing, terms: sureTerms(o) };
   });
+}
+
+/**
+ * The terms of the fight an option is sure to start (data/battleModifiers.js
+ * ids): those every one of its outcomes sets on a battle. Nothing for an
+ * option that only may come to a fight, so no hidden outcome is given away.
+ */
+export function sureTerms(option) {
+  const each = (option.outcomes ?? []).map((o) => (o.effects ?? []).find((e) => 'battle' in e)?.battle.modifiers ?? null);
+  if (!each.length || each.some((m) => m === null)) return [];
+  return each[0].filter((id) => each.every((m) => m.includes(id)));
 }
 
 /** A deep copy of a plain data value (effects are small JSON-shaped objects). */
