@@ -122,10 +122,11 @@ class ModelBuilder:
         self._assign_mat(new_faces, mat)
         return new_faces
 
-    def loft(self, rings, mat, cap_start=True, cap_end=True, twist=0.0):
+    def loft(self, rings, mat, cap_start=True, cap_end=True, twist=0.0, seg_mats=None, cap_end_mat=None):
         """
         Loft a closed tube through rings.
         Each ring is a list of (x, y, z) points in Everwake space (all rings same length).
+        Optional `seg_mats` assigns one material per ring-to-ring band (`len == len(rings) - 1`).
         """
         n_rings = len(rings)
         segs = len(rings[0])
@@ -134,24 +135,32 @@ class ModelBuilder:
         for r in range(n_rings - 1):
             r0 = bm_rings[r]
             r1 = bm_rings[r + 1]
+            band_mat = seg_mats[r] if seg_mats else mat
+            band_faces = []
             for s in range(segs):
                 s1 = (s + 1) % segs
                 try:
-                    new_faces.append(self.bm.faces.new((r0[s], r0[s1], r1[s1], r1[s])))
+                    f = self.bm.faces.new((r0[s], r0[s1], r1[s1], r1[s]))
+                    band_faces.append(f)
+                    new_faces.append(f)
                 except ValueError:
                     pass
+            self._assign_mat(band_faces, band_mat)
         if cap_start and segs >= 3:
             try:
-                new_faces.append(self.bm.faces.new(list(reversed(bm_rings[0]))))
+                f = self.bm.faces.new(list(reversed(bm_rings[0])))
+                new_faces.append(f)
+                self._assign_mat([f], seg_mats[0] if seg_mats else mat)
             except ValueError:
                 pass
         if cap_end and segs >= 3:
             try:
-                new_faces.append(self.bm.faces.new(bm_rings[-1]))
+                f = self.bm.faces.new(bm_rings[-1])
+                new_faces.append(f)
+                self._assign_mat([f], cap_end_mat or (seg_mats[-1] if seg_mats else mat))
             except ValueError:
                 pass
         bmesh.ops.recalc_face_normals(self.bm, faces=new_faces)
-        self._assign_mat(new_faces, mat)
         return new_faces
 
     def ellipse_ring(self, center, rx, rz, segs=10, tilt_x=0.0, tilt_z=0.0, spin=0.0, profile_fn=None):
@@ -362,7 +371,7 @@ def build_player(m):
     cloak = make_mat("player_cloak", (52, 66, 60), tag="cloak")
     cloak_dark = make_mat("player_cloak_shadow", (34, 44, 40), tag="cloak_dark")
     trim = make_mat("player_trim", (208, 196, 168))
-    hood_in = make_mat("player_hood_in", (5, 7, 7), roughness=1.0)
+    hood_in = make_mat("player_hood_in", (2, 3, 3), roughness=1.0)
     boots = make_mat("player_boots", (48, 36, 28))
     pack = make_mat("player_pack", (102, 74, 48))
     pack_strap = make_mat("player_strap", (68, 48, 32))
@@ -429,21 +438,23 @@ def build_player(m):
             pts.append((x, y, z))
         return pts
 
-    r_tail = cowl_ring(-0.120, -0.115, 0.565, 0.014, 0.016, 0.014, peak=0.004)
-    r_back = cowl_ring(-0.072, -0.068, 0.560, 0.062, 0.064, 0.056, peak=0.012)
-    r_mid  = cowl_ring(-0.005, -0.020, 0.535, 0.098, 0.098, 0.092, peak=0.022)
-    r_rim  = cowl_ring( 0.112,  0.048, 0.525, 0.102, 0.108, 0.092, peak=0.032)
-    r_lip  = cowl_ring( 0.104,  0.044, 0.522, 0.078, 0.084, 0.074, peak=0.020)
-    r_cav1 = cowl_ring( 0.032,  0.010, 0.522, 0.068, 0.074, 0.068, peak=0.010)
-    r_cav2 = cowl_ring(-0.035, -0.040, 0.525, 0.042, 0.046, 0.044, peak=0.004)
+    r_tail = cowl_ring(-0.132, -0.122, 0.562, 0.016, 0.018, 0.014, peak=0.004)
+    r_back = cowl_ring(-0.078, -0.072, 0.558, 0.072, 0.074, 0.062, peak=0.014)
+    r_mid  = cowl_ring(-0.005, -0.015, 0.538, 0.110, 0.112, 0.098, peak=0.026)
+    r_rim  = cowl_ring( 0.116,  0.074, 0.526, 0.114, 0.120, 0.100, peak=0.036)
+    r_lip  = cowl_ring( 0.104,  0.066, 0.524, 0.090, 0.098, 0.084, peak=0.024)
+    r_cav1 = cowl_ring( 0.026,  0.012, 0.524, 0.080, 0.088, 0.076, peak=0.012)
+    r_cav2 = cowl_ring(-0.048, -0.050, 0.526, 0.048, 0.052, 0.048, peak=0.004)
 
-    # Outer draped cowl (back tail -> flared overhanging arch rim)
-    m.loft([r_tail, r_back, r_mid, r_rim], cloak, cap_start=True, cap_end=False)
-    # Thick rolled cloth rim turning inward (catches subtle edge shading)
-    m.loft([r_rim, r_lip], cloak_dark, cap_start=False, cap_end=False)
-    # Deep pitch-black hollow void inside the hood (walls + recessed back face facing +X)
-    # Reversed ring order so normals point inward into the visible cavity!
-    m.loft([list(reversed(r_lip)), list(reversed(r_cav1)), list(reversed(r_cav2))], hood_in, cap_start=False, cap_end=True)
+    # Single watertight manifold cowl: outer draped hood -> thick rolled cloth rim -> deep pitch-black hollow void.
+    m.loft(
+        [r_tail, r_back, r_mid, r_rim, r_lip, r_cav1, r_cav2],
+        cloak,
+        cap_start=True,
+        cap_end=True,
+        seg_mats=[cloak, cloak, cloak, cloak_dark, hood_in, hood_in],
+        cap_end_mat=hood_in,
+    )
 
     # Collar clasp tucked under the overhanging hood chin
     m.box((0.022, 0.024, 0.036), (0.088, 0.425, 0.0), trim, bevel=0.004)
