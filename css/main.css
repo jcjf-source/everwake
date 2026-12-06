@@ -98,6 +98,8 @@ html, body {
   text-transform: uppercase;
   color: var(--tone);
 }
+/* (A new world's goal has no kicker: ui/worldFx.js GOAL_MOMENT.) */
+.moment__kicker:empty { display: none; }
 .moment__title {
   margin: 0;
   font-family: var(--font-display);
@@ -125,6 +127,10 @@ html, body {
   /* A phone held upright: under the HUD's box, between the healing column and the view buttons. */
   .moment { top: max(34%, 17.5rem); padding: 0.9rem 1.1rem 1rem; }
   .moment__kicker { font-size: 0.68rem; letter-spacing: 0.18em; }
+  /* A new world's goal is a long title: a little smaller, so it takes two lines here, not three. It comes
+     with the brief (ui/briefText.js), and there is no room for both: the brief waits until it has passed. */
+  .moment[data-kind="goal"] .moment__title { font-size: 1.3rem; }
+  .moment[data-kind="goal"]:not([hidden]) ~ .hud-bottom .hud-brief { display: none; }
 }
 @media (max-height: 480px) {
   /* A phone on its side: little height, so it sits higher and smaller, in the gap between the HUD's box

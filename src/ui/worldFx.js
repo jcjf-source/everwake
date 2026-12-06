@@ -11,7 +11,8 @@
  * expedition is from here on (a new tier, the Wake crossing into a band that
  * bites, a Wakestorm coming, the Hound, the pass), shown as a title over the
  * map for a few seconds. The readout still tells all of it in words; the
- * moment is the same news, given its weight.
+ * moment is the same news, given its weight. One moment is not a turn's: a
+ * new world's goal (`GOAL_MOMENT`).
  */
 
 import { battleCardDef } from '../data/battleCards.js';
@@ -114,7 +115,16 @@ function momentFor(e, { firstTier = false } = {}) {
 }
 
 /** Which kind of moment wins when a turn holds several (first wins). */
-export const MOMENT_ORDER = Object.freeze(['pass', 'wakestorm', 'hound', 'mastery', 'tier', 'waystone', 'band', 'setOut']);
+export const MOMENT_ORDER = Object.freeze(['pass', 'wakestorm', 'hound', 'mastery', 'tier', 'waystone', 'band', 'setOut', 'goal']);
+
+/**
+ * What a new world's wanderer is there to do. It is told once, when the world is made and before
+ * the first step (main.js `beginNewWorld`): as a title over the map and as the readout's
+ * line. Later expeditions in the same world are not told it again, nor is a saved game
+ * that is continued. It has no kicker (css/main.css hides an empty one).
+ */
+export const GOAL = 'You must defeat the Stair-warden';
+export const GOAL_MOMENT = Object.freeze({ kind: 'goal', kicker: '', title: GOAL, tone: 'gold' });
 
 /**
  * The moment of a turn, or null (most turns have none).

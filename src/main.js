@@ -940,10 +940,11 @@ async function boot() {
     prefersReducedMotion: !motion,
     seed: () => (world?.seedNumber ?? 0) >>> 0, // each world has its own melodies
     onChange: (on) => { showMusicButton(on); ambience?.refresh(); },
-    // Recorded music (src/audio/assets/): two calm tracks that take turns, and one for a Wake past half.
+    // Recorded music (src/audio/assets/): two calm tracks that take turns, and one for each step of a
+    // rising Wake (Stirring, Restless, then Surging and Breaking): showMusicMood.
     tracks: {
       calm: ['Abandoned Camps', 'The Unresolved Fifth'].map(trackUrl),
-      high: trackUrl('The Wrong Victory'),
+      high: ['The World Stirs', 'The World Stirs More', 'The Wrong Victory'].map(trackUrl),
     },
   });
   function showMusicButton(on) {
@@ -1010,8 +1011,9 @@ async function boot() {
       battle: !!game.battle,
       ward: inSanctuaryWard(world, game.player.position),
     }));
-    // Past half the Wake bar (Restless and on), "The Wrong Victory" takes over from the calm tracks.
-    music.setTense(x.status === 'active' && bandIndexOf(game) >= 2);
+    // The Wake's band picks the track: the calm ones in the Quiet, "The World Stirs" at Stirring,
+    // "The World Stirs More" at Restless, "The Wrong Victory" from Surging on (the level is capped in music.js).
+    music.setTense(x.status === 'active' ? bandIndexOf(game) : 0);
     showAmbience();
   }
 
@@ -1643,6 +1645,7 @@ async function boot() {
     pendingEnd = null;
     fellAt = null;
     lastEvents = [];
+    momentCard.clear(); // (a moment of the world before is not this one's)
     sanctuaryPanel.close();
     startPanel.close();
     autosave();
@@ -1658,8 +1661,8 @@ async function boot() {
       { offerExport: !damaged },
     );
     if (!ok || !(await clearDamaged())) { refresh(); return; }
-    adopt(newGame(seed), text.MOVE_HINT);
-    meetWanderer();
+    adopt(newGame(seed), worldFx.GOAL);
+    beginNewWorld();
   }
 
   // Import: one hidden file input, shared by every panel that offers it.
@@ -1851,6 +1854,18 @@ async function boot() {
     if (!wandererDialog.open) wandererDialog.showModal();
     newWanderer.first?.focus();
   }
+  /**
+   * A new world's first moment: who sets out is chosen, and then the goal is told over the map
+   * (ui/worldFx.js GOAL_MOMENT; it waits for the wanderer's dialog to close). Only here: not on
+   * setting out again, and not when a saved game is continued. The readout says it too, in place
+   * of the hint on how to move, until the first tap.
+   */
+  function beginNewWorld() {
+    readoutText = worldFx.GOAL;
+    meetWanderer();
+    momentCard.show(worldFx.GOAL_MOMENT);
+  }
+  wandererDialog.addEventListener('close', () => momentCard.flush());
   const sanctuaryPanel = createSanctuaryPanel(
     {
       dialog: document.getElementById('sanctuary-dialog'),
@@ -2100,7 +2115,7 @@ async function boot() {
     });
   } else {
     autosave();
-    meetWanderer();
+    beginNewWorld();
   }
   refresh();
   hud.showZoom(cam);

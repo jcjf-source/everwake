@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMomentCard, MOMENT_MS } from '../src/ui/momentCard.js';
+import { GOAL_MOMENT } from '../src/ui/worldFx.js';
 
 /** A stand-in for the card's element, and timers run by hand. */
 function setup({ blocked = false } = {}) {
@@ -79,6 +80,19 @@ test('the weightier moment wins, waiting or showing', () => {
   b.runTimers();
   b.card.show(band);
   assert.equal(b.parts['.moment__title'].textContent, 'The land grows restless');
+});
+
+test('a new world\'s goal waits for the wanderer to be chosen, and gives way to what a turn brings', () => {
+  const { el, parts, card, state } = setup({ blocked: true });
+  card.show(GOAL_MOMENT);
+  assert.equal(el.hidden, true, 'not over the dialog');
+  state.blocked = false;
+  card.flush();
+  assert.equal(parts['.moment__title'].textContent, 'You must defeat the Stair-warden');
+  assert.equal(parts['.moment__kicker'].textContent, '');
+  assert.equal(el.dataset.kind, 'goal');
+  card.show(band);
+  assert.equal(parts['.moment__title'].textContent, 'The land grows restless');
 });
 
 test('a new moment starts the clock again, and clear takes everything down', () => {

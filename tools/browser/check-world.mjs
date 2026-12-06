@@ -100,7 +100,8 @@ async function load({ game = null, keepSave = false } = {}) {
     await until(() => ev(`document.getElementById('wanderer-dialog').getBoundingClientRect().width === 0`));
   }
   // A new wanderer's brief (ui/briefText.js) is put away, as a player would, so the map is clear to tap.
-  if (await ev(`!document.getElementById('brief').hidden && !document.querySelector('dialog[open]')`)) await clickEl('#brief-close');
+  // (Pressed from the page: on a phone held upright it is not drawn while a new world's goal is over the map.)
+  if (await ev(`!document.getElementById('brief').hidden && !document.querySelector('dialog[open]')`)) await ev(`document.getElementById('brief-close').click()`);
   await frame();
 }
 
@@ -411,9 +412,24 @@ async function verifyWanderer(name) {
   check(await ev(`document.querySelector('${swatch}').getAttribute('aria-checked') === 'true' && document.querySelector('${hunter}').getAttribute('aria-pressed') === 'true'`),
     'a cloak and a background are chosen');
   await shot(`${name}-wanderer`);
+  check(await ev(`document.getElementById('moment').hidden`), 'the goal waits behind the wanderer');
   await clickEl('#wanderer-go');
   check(!(await isOpen('wanderer-dialog')), 'Set out puts it away');
-  if (await ev(`!document.getElementById('brief').hidden`)) await clickEl('#brief-close');
+  // A new world's goal (ui/worldFx.js GOAL_MOMENT): over the map once the wanderer is chosen, and in the readout.
+  const goal = () => ev(`document.getElementById('moment').hidden ? null : document.querySelector('#moment .moment__title').textContent`);
+  check(await until(async () => (await goal()) === 'You must defeat the Stair-warden', 3000), `a new world is told its goal over the map: "${await goal()}"`);
+  check((await text('selection-readout')) === 'You must defeat the Stair-warden', `and in the readout: "${await text('selection-readout')}"`);
+  await s.wait(700); // its entrance is over
+  await shot(`${name}-goal`);
+  const words = await ev(`(() => {
+    const m = document.querySelector('#moment .moment__title').getBoundingClientRect();
+    const hit = (r) => r.width > 0 && r.left < m.right && r.right > m.left && r.top < m.bottom && r.bottom > m.top;
+    const under = [...document.querySelectorAll('#app button, .hud-info, .hud-bottom, .hud-title')].filter((el) => hit(el.getBoundingClientRect())).map((el) => el.id || el.className);
+    return { left: m.left, right: m.right, top: m.top, bottom: m.bottom, under, vw: innerWidth, vh: innerHeight };
+  })()`);
+  check(words.left >= 0 && words.right <= words.vw && words.top >= 0 && words.bottom <= words.vh && words.under.length === 0,
+    `its words are on screen and cover no control (${Math.round(words.left)}–${Math.round(words.right)} of ${words.vw}) ${words.under.join(', ')}`);
+  if (await ev(`!document.getElementById('brief').hidden`)) await ev(`document.getElementById('brief-close').click()`);
   await clickEl('#pack-button');
   const stats = await text('pack-stats');
   check(/Attack 7 · Defense 1 · Focus 3/.test(stats), `the pack shows a Hunter's attack: "${stats}"`);
@@ -476,6 +492,7 @@ async function verifyReturn(name) {
   g.player.inventory.items.wood = 6;
   g.progress.lore = ['wrenJournal'];
   await load({ game: g });
+  check(await ev(`document.getElementById('moment').hidden`), 'a game that is continued is not told the goal again');
   const btn = await ev(`[...document.querySelectorAll('#context-actions button.hud-button--return')][0]?.dataset.index ?? null`);
   if (btn === null) { fail('no Return button on sanctuary ground'); return; }
   await clickEl(`#context-actions button[data-index="${btn}"]`);
