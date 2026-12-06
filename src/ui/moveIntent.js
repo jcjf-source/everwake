@@ -7,7 +7,10 @@
  *  - a farther walkable hex: plan a route and preview it;
  *  - the previewed destination again: travel the route;
  *  - impassable or unreachable hexes: explain why, nothing moves;
- *  - an unmapped hex (fog of war): say so; routes cross mapped hexes only;
+ *  - an unmapped hex (fog of war): select the nearest reachable mapped hex
+ *    and preview a route to it (tap again to travel), or explain it is
+ *    unexplored if no mapped hex nearer it can be reached; routes cross
+ *    mapped hexes only;
  *  - an unmapped hex with a site sighted from afar on it (W05): preview a
  *    route to the mapped hex nearest it (tap the site again to travel), or,
  *    already as near as the map goes, say what it is. The walk goes on in
@@ -73,7 +76,11 @@ export function decideTap(world, state, tapped) {
     const onlyStop = !tapped || hexEquals(tapped, state.position) || hexEquals(tapped, state.travelling)
       || (state.travelTarget && hexEquals(tapped, state.travelTarget));
     if (onlyStop) return { stop: true, action: null };
-    return { stop: true, action: idleTap(world, { ...state, preview: null }, tapped) };
+    const action = idleTap(world, { ...state, preview: null }, tapped);
+    if (action.kind === 'preview' && hexEquals(action.preview.destination, state.travelling)) {
+      return { stop: true, action: null };
+    }
+    return { stop: true, action };
   }
   return { stop: false, action: idleTap(world, state, tapped) };
 }
@@ -113,7 +120,17 @@ function idleTap(world, { position, preview, knows = null, nodeAt = null, enemyA
     const confirm = preview && preview.target && hexEquals(preview.target, tapped);
     return { kind: confirm ? 'travel' : 'towards', preview: next };
   }
-  if (knows && !knows(tapped)) return { kind: 'unexplored', at: tapped };
+  if (knows && !knows(tapped)) {
+    const way = planTowards(world, position, tapped, {
+      knows, avoid: enemyAt, stepCost, maxReach: Infinity, preferNearest: true,
+    });
+    if (way.status === 'ok') {
+      const next = { destination: way.destination, path: way.path, cost: way.cost };
+      const confirm = preview && !preview.target && hexEquals(preview.destination, way.destination);
+      return { kind: confirm ? 'travel' : 'preview', preview: next };
+    }
+    return { kind: 'unexplored', at: tapped };
+  }
   if (enemyAt && enemyAt(tapped)) return { kind: 'enemy', at: tapped };
   // A node on a hex nobody can stand on is gathered from next to it.
   if (nodeAt && !world.isWalkable(tapped) && nodeAt(tapped)) {

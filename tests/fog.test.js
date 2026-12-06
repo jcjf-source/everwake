@@ -153,21 +153,70 @@ test('planRoute with knowledge: unmapped destinations and hexes are never used',
   assert.equal(planRoute(world, marks.S, hex(5, 2)).status, 'ok', 'without fog the route exists');
 });
 
-test('decideTap: unmapped hexes are explained, never routed to', () => {
+test('decideTap: unmapped hexes preview the nearest mapped hex and travel on a second tap, never revealing hidden terrain', () => {
   const { world, marks } = asciiWorld(MAP);
   const m = createMapMemory(10);
   m.observe(marks.S, 2);
   const idle = { position: marks.S, preview: null, travelling: null, knows: m.isKnown };
-  assert.deepEqual(decideTap(world, idle, marks.G).action, { kind: 'unexplored', at: marks.G });
-  assert.deepEqual(decideTap(world, idle, hex(4, 1)).action, { kind: 'unexplored', at: hex(4, 1) }, 'unmapped mountain is not named');
+  const toG = decideTap(world, idle, marks.G).action;
+  assert.equal(toG.kind, 'preview');
+  assert.deepEqual(toG.preview.destination, hex(2, 0));
+  assert.ok(toG.preview.path.every(m.isKnown), 'route stays on mapped hexes');
+  assert.equal(toG.preview.target, undefined, 'unmapped hex is not targeted');
+
+  // Second tap on the unmapped hex (or directly on its nearest mapped hex) confirms travel.
+  const confirmFog = decideTap(world, { ...idle, preview: toG.preview }, marks.G).action;
+  assert.equal(confirmFog.kind, 'travel');
+  assert.deepEqual(confirmFog.preview.destination, hex(2, 0));
+  const confirmDest = decideTap(world, { ...idle, preview: toG.preview }, hex(2, 0)).action;
+  assert.equal(confirmDest.kind, 'travel');
+  assert.deepEqual(confirmDest.preview.destination, hex(2, 0));
+
+  const toMountain = decideTap(world, idle, hex(4, 1)).action;
+  assert.equal(toMountain.kind, 'preview', 'unmapped mountain is not named as impassable');
+  assert.ok(toMountain.preview.path.every(m.isKnown));
+
   assert.equal(decideTap(world, idle, hex(2, 0)).action.kind, 'preview');
   assert.equal(decideTap(world, idle, hex(1, 1)).action.kind, 'impassable', 'a mapped mountain is');
   assert.deepEqual(decideTap(world, idle, hex(1, 0)).action, { kind: 'step', to: hex(1, 0) });
-  // While travelling, a tap on unmapped land stops, then explains.
+
+  // Already on the nearest mapped hex: falls back to unexplored.
+  assert.deepEqual(
+    decideTap(world, { ...idle, position: hex(2, 0) }, marks.G).action,
+    { kind: 'unexplored', at: marks.G },
+  );
+
+  // While travelling to (2, 0), tapping unmapped land whose nearest mapped hex is (2, 0) only stops.
   const moving = { ...idle, travelling: hex(2, 0) };
-  assert.deepEqual(decideTap(world, moving, marks.G), { stop: true, action: { kind: 'unexplored', at: marks.G } });
+  assert.deepEqual(decideTap(world, moving, marks.G), { stop: true, action: null });
+  // Tapping unmapped land in another direction stops and previews the nearest mapped hex that way.
+  const retarget = decideTap(world, moving, hex(1, 2));
+  assert.equal(retarget.stop, true);
+  assert.equal(retarget.action.kind, 'preview');
+  assert.deepEqual(retarget.action.preview.destination, hex(0, 2));
+
   assert.equal(text.describeUnexplored(hex(3, -2)), 'Unexplored · not on your map yet');
   assert.equal(text.describeUnexplored(hex(3, -2), { coords: true }), 'Unexplored · q 3, r −2 · not on your map yet');
+});
+
+test('decideTap: far unmapped hexes beyond TOWARDS_REACH pick the geometrically nearest mapped hex', () => {
+  const world = {
+    has: (h) => hexDistance(h, ORIGIN) <= 30,
+    isWalkable: (h) => hexDistance(h, ORIGIN) <= 30,
+    tileAt: () => ({ terrain: 'grassland' }),
+  };
+  const m = createMapMemory(30);
+  m.observe(ORIGIN, 3);
+  const idle = { position: ORIGIN, preview: null, travelling: null, knows: m.isKnown };
+  // 25 hexes away (beyond TOWARDS_REACH = 12): (3, -3) and (3, 0) both have hexDistance 17 from (20, -15),
+  // but (3, -3) is much closer geometrically.
+  const far = decideTap(world, idle, hex(20, -15)).action;
+  assert.equal(far.kind, 'preview');
+  assert.deepEqual(far.preview.destination, hex(3, -3));
+  assert.ok(far.preview.path.every(m.isKnown));
+  const go = decideTap(world, { ...idle, preview: far.preview }, hex(20, -15)).action;
+  assert.equal(go.kind, 'travel');
+  assert.deepEqual(go.preview.destination, hex(3, -3));
 });
 
 test('exploring a generated world: start reveals only nearby hexes; walking reveals the path corridor', () => {

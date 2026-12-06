@@ -67,31 +67,49 @@ export function planRoute(world, from, to, { knows = null, avoid = null, stepCos
 export const TOWARDS_REACH = 12;
 
 /**
- * Plan a route towards a site sighted from afar (W05) whose ground is not
- * mapped yet: to the mapped, walkable hex nearest to it that can be
- * reached (the cheapest such route when several are as near), crossing
- * mapped hexes only, as `planRoute` does, so nothing hidden leaks. As the
- * player walks it, the fog lifts and the site's own hex comes onto the map.
+ * Exact squared Euclidean distance between two hex centres, in units of
+ * `3 * size²` (exact integer, so ties never suffer floating-point drift).
+ */
+function hexEuclidSq(a, b) {
+  const dq = a.q - b.q;
+  const dr = a.r - b.r;
+  return dq * dq + dq * dr + dr * dr;
+}
+
+/**
+ * Plan a route towards a hex whose ground is not mapped yet (a sighted site,
+ * W05, or a tap in the fog): to the mapped, walkable hex nearest to it that
+ * can be reached, crossing mapped hexes only, as `planRoute` does, so nothing
+ * hidden leaks. When several hexes on the closest ring are reachable, ties
+ * break by cheapest route (default) or by exact Euclidean distance to `site`
+ * first (`preferNearest: true`), then cheapest route.
  * @param {{ knows: (h: {q:number,r:number}) => boolean,
  *   avoid?: ((h: {q:number,r:number}) => boolean) | null,
- *   stepCost?: ((h: {q:number,r:number}) => number) | null }} opts
+ *   stepCost?: ((h: {q:number,r:number}) => number) | null,
+ *   maxReach?: number,
+ *   preferNearest?: boolean }} opts
  * @returns {{ status: 'here' } | { status: 'unreachable' }
  *   | { status: 'ok', destination: {q:number,r:number}, path: Array<{q:number,r:number}>, cost: number }}
- *   `here`: no mapped ground nearer the site than where the player stands;
+ *   `here`: no mapped ground nearer the target than where the player stands;
  *   `unreachable`: there is some, but no mapped way to it.
  */
-export function planTowards(world, from, site, { knows, avoid = null, stepCost = null }) {
+export function planTowards(world, from, site, { knows, avoid = null, stepCost = null, maxReach = TOWARDS_REACH, preferNearest = false }) {
   const own = hexDistance(from, site);
   let nearer = false;
-  for (let d = 1; d <= TOWARDS_REACH && d < own; d++) {
+  for (let d = 1; d <= maxReach && d < own; d++) {
     let best = null;
     for (const h of hexRing(site, d)) {
       if (!world.has(h) || !knows(h) || !world.isWalkable(h) || (avoid && avoid(h)) || hexEquals(h, from)) continue;
       nearer = true;
       const r = planRoute(world, from, h, { knows, avoid, stepCost });
-      if (r.status === 'ok' && (!best || r.cost < best.cost)) best = { destination: { q: h.q, r: h.r }, path: r.path, cost: r.cost };
+      if (r.status !== 'ok') continue;
+      const euclid = preferNearest ? hexEuclidSq(h, site) : 0;
+      const better = !best
+        || (preferNearest && euclid < best.euclid)
+        || ((!preferNearest || euclid === best.euclid) && r.cost < best.cost);
+      if (better) best = { destination: { q: h.q, r: h.r }, path: r.path, cost: r.cost, euclid };
     }
-    if (best) return { status: 'ok', ...best };
+    if (best) return { status: 'ok', destination: best.destination, path: best.path, cost: best.cost };
   }
   return { status: nearer ? 'unreachable' : 'here' };
 }

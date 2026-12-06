@@ -133,8 +133,11 @@ test('travelling towards a sighted site: the route runs to the mapped hex neares
   assert.deepEqual(first.preview.target, hex(12, 0));
   const again = decideTap(world, { ...state, preview: first.preview }, hex(12, 0)).action;
   assert.equal(again.kind, 'travel');
-  // An unmapped hex with nothing sighted on it is still just unexplored.
-  assert.equal(decideTap(world, state, hex(12, 1)).action.kind, 'unexplored');
+  // An unmapped hex with nothing sighted on it previews a plain route to the nearest mapped hex (not a sighted `towards` preview).
+  const plainFog = decideTap(world, state, hex(12, 1)).action;
+  assert.equal(plainFog.kind, 'preview');
+  assert.equal(plainFog.preview.towards, undefined);
+  assert.equal(plainFog.preview.target, undefined);
   // As near as the map goes: nothing to route.
   game.player.position = hex(8, 0);
   assert.equal(planTowards(world, hex(8, 0), hex(12, 0), { knows }).status, 'here');

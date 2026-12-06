@@ -278,9 +278,11 @@ test('taps on impassable nodes: in reach, approach route, blocked', () => {
     travelTarget: hex(5, 0), knows: knowsAll, nodeAt: liveNode }, hex(5, 0));
   assert.deepEqual(t, { stop: true, action: null });
 
-  // Unmapped nodes are never revealed by a tap.
+  // Unmapped nodes are never revealed by a tap: it previews a route to the nearest mapped hex instead.
   const fog = decideTap(world, { position: hex(0, 0), preview: null, travelling: null, knows: game.memory.isKnown, nodeAt: liveNode }, hex(6, 1));
-  assert.deepEqual(fog.action, { kind: 'unexplored', at: hex(6, 1) });
+  assert.equal(fog.action.kind, 'preview');
+  assert.equal(fog.action.preview.target, undefined, 'unmapped node is not targeted or revealed');
+  assert.ok(fog.action.preview.path.every(game.memory.isKnown), 'only mapped ground');
 });
 
 test('walkable node hexes keep normal movement taps', () => {
