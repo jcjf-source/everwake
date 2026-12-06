@@ -18,6 +18,13 @@
   --tap: 2.75rem;                 /* the least height of anything pressed: 44px on a phone, more on a desktop */
   --font-display: "Cormorant Garamond", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* The type scale: six steps. Nothing a decision rests on is set below --fs-s. */
+  --fs-xs: 0.8rem;    /* small capitals labels, notes */
+  --fs-s: 0.9rem;     /* details, chips, numbers on plates */
+  --fs-m: 1rem;       /* body */
+  --fs-l: 1.2rem;     /* labels of choices, subheads */
+  --fs-xl: 1.4rem;    /* headings */
+  --fs-xxl: 1.75rem;  /* titles */
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -92,7 +99,7 @@ html, body {
 .moment[data-tone="danger"] { --tone: rgb(240, 124, 104); }
 .moment__kicker {
   margin: 0 0 0.4rem;
-  font-size: 0.76rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.24em;
   text-transform: uppercase;
@@ -126,17 +133,17 @@ html, body {
 @media (max-width: 520px) {
   /* A phone held upright: under the HUD's box, between the healing column and the view buttons. */
   .moment { top: max(34%, 17.5rem); padding: 0.9rem 1.1rem 1rem; }
-  .moment__kicker { font-size: 0.68rem; letter-spacing: 0.18em; }
+  .moment__kicker { font-size: var(--fs-xs); letter-spacing: 0.18em; }
   /* A new world's goal is a long title: a little smaller, so it takes two lines here, not three. It comes
      with the brief (ui/briefText.js), and there is no room for both: the brief waits until it has passed. */
-  .moment[data-kind="goal"] .moment__title { font-size: 1.3rem; }
+  .moment[data-kind="goal"] .moment__title { font-size: var(--fs-xl); }
   .moment[data-kind="goal"]:not([hidden]) ~ .hud-bottom .hud-brief { display: none; }
 }
 @media (max-height: 480px) {
   /* A phone on its side: little height, so it sits higher and smaller, in the gap between the HUD's box
      (20rem from the left) and the view buttons (6.6rem from the right). */
   .moment { top: 26%; left: calc(50% + 6.7rem); max-width: calc(100vw - 27.6rem); padding: 0.6rem 1rem 0.7rem; }
-  .moment__title { font-size: 1.6rem; }
+  .moment__title { font-size: var(--fs-xxl); }
   .moment::after { margin-top: 0.45rem; }
 }
 
@@ -195,7 +202,7 @@ html, body {
   min-height: var(--tap);
   padding: 0 1.15rem;
   font: inherit;
-  font-size: 0.95rem;
+  font-size: var(--fs-m);
   letter-spacing: 0.03em;
   color: var(--parchment);
   background: linear-gradient(180deg, rgba(40, 52, 46, 0.94), rgba(20, 28, 24, 0.94));
@@ -216,7 +223,7 @@ html, body {
   border-color: var(--gold-hi);
 }
 .hud-button:disabled {
-  opacity: 0.55;
+  opacity: 0.72; /* still readable (about 4.5:1): a greyed button says what it is */
   cursor: default;
   color: var(--fog);
   border-color: var(--line);
@@ -233,7 +240,7 @@ html, body {
   min-height: 3.2rem;
   padding: 0 1.8rem;
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: var(--fs-l);
   font-weight: 700;
   letter-spacing: 0.06em;
 }
@@ -247,7 +254,7 @@ html, body {
   padding: 0;
   display: grid;
   place-items: center;
-  font-size: 1.45rem;
+  font-size: var(--fs-xl);
   line-height: 1;
 }
 .hud-button--icon svg { width: 1.3rem; height: 1.3rem; }
@@ -299,7 +306,7 @@ html, body {
 .place-card__text { flex: 1 1 auto; min-width: 0; }
 .place-card__kicker {
   margin: 0;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--gold-hi);
@@ -307,7 +314,7 @@ html, body {
 .place-card__title {
   margin: 0.1rem 0 0.25rem;
   font-family: var(--serif, Georgia, 'Times New Roman', serif);
-  font-size: 1.25rem;
+  font-size: var(--fs-l);
   font-weight: 600;
   line-height: 1.15;
   color: var(--parchment);
@@ -316,7 +323,7 @@ html, body {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.92rem;
+  font-size: var(--fs-s);
   line-height: 1.35;
   color: var(--parchment);
 }
@@ -353,21 +360,21 @@ html, body {
 .hud-brief__title {
   grid-column: 1 / -1;
   margin: 0;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--gold-hi);
 }
-.hud-brief__lines { margin: 0; padding: 0 0 0 1.1rem; font-size: 0.92rem; line-height: 1.4; color: var(--parchment); }
+.hud-brief__lines { margin: 0; padding: 0 0 0 1.1rem; font-size: var(--fs-s); line-height: 1.4; color: var(--parchment); }
 .hud-brief__lines li + li { margin-top: 0.2rem; }
 .hud-brief__lines li::marker { color: var(--gold); }
 .hud-brief .hud-button { min-height: 2.2rem; }
 @media (max-width: 520px) {
   .hud-brief { grid-template-columns: 1fr; width: calc(100vw - var(--tap) - 3.4rem); align-self: flex-start; }
-  .hud-brief__lines { font-size: 0.86rem; }
+  .hud-brief__lines { font-size: var(--fs-s); }
   .hud-brief .hud-button { justify-self: end; }
 }
-.hud-button--main { min-height: 3.2rem; padding: 0 1.4rem; font-size: 1.05rem; }
+.hud-button--main { min-height: 3.2rem; padding: 0 1.4rem; font-size: var(--fs-m); }
 @media (max-width: 520px) {
   /* Narrow screens: the card keeps to the left, clear of the view buttons down the right edge. */
   .place-card { flex-direction: column; align-items: stretch; gap: 0.6rem; padding: 0.65rem 0.8rem; width: calc(100vw - var(--tap) - 3.4rem); align-self: flex-start; }
@@ -389,12 +396,12 @@ html, body {
   justify-content: space-between;
   gap: 0.2rem;
   border-radius: 12px;
-  font-size: 0.95rem;
+  font-size: var(--fs-m);
   line-height: 1;
 }
 .hud-button--heal.has-icon .hud-button__label { display: none; }
 .hud-button--heal .hud-button__where { color: var(--gold-hi); font-weight: 700; }
-.hud-button--heal:not(.has-icon) { flex-direction: column; justify-content: center; font-size: 0.75rem; }
+.hud-button--heal:not(.has-icon) { flex-direction: column; justify-content: center; font-size: var(--fs-xs); }
 /* Beside Wait: making camp, when it can be made. */
 .hud-clock__buttons, .hud-utility { display: inline-flex; align-items: center; gap: 0.35rem; }
 .hud-utility:empty { display: none; }
@@ -414,7 +421,7 @@ html, body {
   gap: 0.5em;
   min-height: 3rem;
   padding: 0 1.3rem;
-  font-size: 1rem;
+  font-size: var(--fs-m);
   border-color: rgba(201, 169, 92, 0.75);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 14px rgba(0, 0, 0, 0.5);
 }
@@ -468,7 +475,7 @@ html, body {
   min-height: 4.2rem;
   padding: 0.35rem 1.4rem 0.35rem 0.5rem;
   gap: 0.7rem;
-  font-size: 1.1rem;
+  font-size: var(--fs-l);
 }
 .hud-button--gather .hud-button__icon { width: 3.2rem; height: 3.2rem; }
 .hud-button--use.has-icon .hud-button__icon { width: 2.4rem; height: 2.4rem; }
@@ -478,7 +485,7 @@ html, body {
   max-width: 100%;
   margin: 0;
   padding: 0.55rem 1.1rem;
-  font-size: 0.95rem;
+  font-size: var(--fs-m);
   line-height: 1.35;
   text-align: center;
   color: var(--parchment);
@@ -517,14 +524,14 @@ html, body {
   /* A phone, either way up: no room for "Expedition 2 · turn 14" beside Camp and Wait, so the turn goes under it. */
   .hud-clock__what, .hud-clock__turn { display: block; white-space: nowrap; }
   .hud-clock__sep { display: none; }
-  .hud-clock__turn { font-family: var(--font-ui); font-size: 0.82rem; font-weight: 400; letter-spacing: 0.02em; line-height: 1.2; color: var(--fog); }
+  .hud-clock__turn { font-family: var(--font-ui); font-size: var(--fs-s); font-weight: 400; letter-spacing: 0.02em; line-height: 1.2; color: var(--fog); }
   .hud-clock__turn::first-letter { text-transform: uppercase; }
   .hud-status--clock { line-height: 1.15; }
 }
 .hud-status {
   margin: 0;
   padding: 0 0.15rem;
-  font-size: 0.92rem;
+  font-size: var(--fs-s);
   line-height: 1.4;
   letter-spacing: 0.02em;
   color: var(--fog);
@@ -532,7 +539,7 @@ html, body {
 }
 .hud-status:empty { display: none; }
 /* Your position in hex coordinates: shown only with coordinates on (the Menu). */
-#player-status { font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+#player-status { font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
 body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   position: absolute;
   width: 1px;
@@ -548,7 +555,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .hud-status--health {
   min-width: 13rem;
   padding: 0.3rem 0.7rem;
-  font-size: 0.98rem;
+  font-size: var(--fs-m);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: #fff3ea;
@@ -572,7 +579,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 }
 
 /* Expedition and turn. */
-.hud-status--clock { color: var(--parchment); font-family: var(--font-display); font-size: 1.12rem; font-weight: 600; letter-spacing: 0.03em; }
+.hud-status--clock { color: var(--parchment); font-family: var(--font-display); font-size: var(--fs-l); font-weight: 600; letter-spacing: 0.03em; }
 
 /* The Wake bar (W06): the Wake as a meter filled to --wake (0..1 of the
    way to Breaking) with marks at each band, and the Home estimate, at the
@@ -599,7 +606,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   flex-direction: column;
   align-items: stretch;
   gap: 0.3rem;
-  font-size: 0.95rem;
+  font-size: var(--fs-m);
   letter-spacing: 0.02em;
 }
 .wake-bar__row p { margin: 0; }
@@ -613,7 +620,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   padding: 0.3rem 0.7rem;
   color: #fff8e6;
   font-family: var(--font-display);
-  font-size: 1.12rem;
+  font-size: var(--fs-l);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
@@ -652,7 +659,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
 .wake-bar__text { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; }
 /* The lean ("growing restless"): a quieter part of the same line. */
 .wake-bar__lean { font-size: 0.86em; font-weight: 600; opacity: 0.88; }
-.wake-bar__home { color: var(--gold-hi); font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wake-bar__home { color: var(--gold-hi); font-size: var(--fs-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The Home line is a button: pressing it plans the walk home (main.js), as tapping the sanctuary would. */
 button.wake-bar__home {
   min-height: 1.9rem;
@@ -676,13 +683,13 @@ button.wake-bar__home:disabled { padding-inline: 0; background: none; border-col
 button.wake-bar__home:disabled::after { content: none; }
 @media (pointer: coarse) { button.wake-bar__home:not(:disabled) { min-height: 2.3rem; } }
 /* The weather, under the bar (ui/weatherText.js): quiet unless it is a storm. */
-.wake-bar__weather { margin: 0; font-size: 0.82rem; color: rgba(214, 222, 230, 0.82); letter-spacing: 0.02em; }
+.wake-bar__weather { margin: 0; font-size: var(--fs-s); color: rgba(214, 222, 230, 0.82); letter-spacing: 0.02em; }
 .wake-bar__weather::before { content: '☁\FE0E'; margin-right: 0.4em; opacity: 0.8; }
 .wake-bar__weather[data-kind="drizzle"]::before, .wake-bar__weather[data-kind="rain"]::before { content: '☂\FE0E'; }
 .wake-bar__weather[data-kind="storm"] { color: #cfd8ff; }
 .wake-bar__weather[data-kind="storm"]::before { content: '⚡\FE0E'; }
 /* The Wakestorm coming (ui/wakestormText.js): red, and pulsing when time is short or no shelter is in reach. */
-.wake-bar__weather[data-kind="wakestorm"] { color: #ff9c8a; font-weight: 600; font-size: 0.9rem; }
+.wake-bar__weather[data-kind="wakestorm"] { color: #ff9c8a; font-weight: 600; font-size: var(--fs-s); }
 .wake-bar__weather[data-kind="wakestorm"]::before { content: '◉'; color: #ff5a4a; }
 .wake-bar__weather[data-urgent] { animation: wakestorm-pulse 1.1s ease-in-out infinite; }
 @keyframes wakestorm-pulse { 50% { color: #ffd2c8; text-shadow: 0 0 8px rgba(255, 70, 50, 0.8); } }
@@ -708,7 +715,7 @@ button.wake-bar__home:disabled::after { content: none; }
   .wake-bar__row { flex-direction: row; align-items: center; gap: 0.6rem; }
   .wake-bar__meter { flex: 1 1 auto; }
   .wake-bar .wake-bar__home { flex: 0 1 auto; max-width: 34%; align-self: center; }
-  .hud-button--gather.has-icon { min-height: var(--tap); padding: 0.15rem 1rem 0.15rem 0.3rem; font-size: 1rem; gap: 0.5rem; }
+  .hud-button--gather.has-icon { min-height: var(--tap); padding: 0.15rem 1rem 0.15rem 0.3rem; font-size: var(--fs-m); gap: 0.5rem; }
   .hud-button--gather .hud-button__icon { width: 2.3rem; height: 2.3rem; }
   .hud-info { gap: 0.3rem; padding: 0.4rem; max-width: 19rem; }
   .hud-status--health { padding-block: 0.15rem; }
@@ -719,8 +726,8 @@ button.wake-bar__home:disabled::after { content: none; }
   .place-card__kicker, .place-card__lines li:not([data-kind="guard"]) { display: none; }
   .hud-brief { flex-basis: 100%; width: auto; padding: 0.35rem 0.6rem; }
   .hud-brief__title { display: none; }
-  .hud-brief__lines { font-size: 0.78rem; line-height: 1.3; }
-  .place-card__title { margin: 0; font-size: 1rem; }
+  .hud-brief__lines { font-size: var(--fs-xs); line-height: 1.3; }
+  .place-card__title { margin: 0; font-size: var(--fs-m); }
 }
 @media (max-width: 420px) {
   .hud-status--health { min-width: 0; }
@@ -729,7 +736,7 @@ button.wake-bar__home:disabled::after { content: none; }
 }
 
 /* Carried resources: each a small drawing and its count (ui/hud.js showInventory). */
-.hud-status--inventory { display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; color: var(--parchment); font-size: 1rem; font-weight: 600; }
+.hud-status--inventory { display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; color: var(--parchment); font-size: var(--fs-m); font-weight: 600; }
 .inv-item { display: inline-flex; align-items: center; gap: 0.2rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .inv-item__icon { width: 2.1rem; height: 2.1rem; flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
 .inv-item--empty { color: var(--fog); }
@@ -761,7 +768,7 @@ button.wake-bar__home:disabled::after { content: none; }
   align-items: center;
   border-radius: 12px;
   font-family: var(--font-display);
-  font-size: 0.95rem;
+  font-size: var(--fs-m);
   font-weight: 700;
   letter-spacing: 0.06em;
 }
@@ -773,13 +780,13 @@ button.wake-bar__home:disabled::after { content: none; }
    beside the bottom stack (which keeps clear of both edges). */
 @media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   .hud-pack, .hud-pack:has(.hud-heal:not([hidden])) { top: auto; bottom: max(0.6rem, env(safe-area-inset-bottom)); transform: none; }
-  .hud-button--pack { width: 4rem; height: 4.4rem; font-size: 0.85rem; }
+  .hud-button--pack { width: 4rem; height: 4.4rem; font-size: var(--fs-s); }
   .hud-button--pack .hud-button__icon { width: 2.8rem; height: 2.8rem; }
   /* The healing above it in two columns, each its drawing and "+5", to stay under the status panel. */
   .hud-pack { align-items: flex-start; }
   .hud-heal { display: grid; grid-template-columns: repeat(2, 2.9rem); gap: 0.3rem; }
   .hud-heal[hidden] { display: none; }
-  .hud-button--heal { width: 2.9rem; min-height: 0; padding: 0.2rem 0 0.15rem; flex-direction: column; justify-content: center; font-size: 0.72rem; border-radius: 10px; }
+  .hud-button--heal { width: 2.9rem; min-height: 0; padding: 0.2rem 0 0.15rem; flex-direction: column; justify-content: center; font-size: var(--fs-xs); border-radius: 10px; }
   .hud-button--use.has-icon .hud-button__icon { width: 1.8rem; height: 1.8rem; }
   .inv-item__icon { width: 1.7rem; height: 1.7rem; }
 }
@@ -838,7 +845,7 @@ button.wake-bar__home:disabled::after { content: none; }
   border-radius: 8px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
   z-index: 1000;
-  font-size: 0.95rem;
+  font-size: var(--fs-m);
   user-select: text;
   -webkit-user-select: text;
   touch-action: auto;
@@ -851,7 +858,7 @@ button.wake-bar__home:disabled::after { content: none; }
   justify-content: space-between;
   gap: 1rem;
 }
-.error-panel h2 { margin: 0; font-size: 1.1rem; color: #f0b9a8; }
+.error-panel h2 { margin: 0; font-size: var(--fs-l); color: #f0b9a8; }
 
 .error-panel__dismiss {
   min-height: var(--tap);
@@ -867,14 +874,14 @@ button.wake-bar__home:disabled::after { content: none; }
 .error-panel__dismiss:hover,
 .error-panel__dismiss:focus-visible { background: rgba(138, 74, 60, 0.35); outline: none; }
 
-.error-panel__hint { margin: 0.4rem 0 0.6rem; color: var(--fog); font-size: 0.85rem; }
+.error-panel__hint { margin: 0.4rem 0 0.6rem; color: var(--fog); font-size: var(--fs-s); }
 
 .error-panel__list { margin: 0; padding-left: 1.2rem; }
 .error-panel__list li { margin-bottom: 0.6rem; word-break: break-word; }
 .error-panel__list pre {
   margin: 0.3rem 0 0;
   white-space: pre-wrap;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--fog);
 }
 
@@ -909,7 +916,7 @@ button.wake-bar__home:disabled::after { content: none; }
   margin: 0 0 0.9rem;
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 1.85rem;
+  font-size: var(--fs-xxl);
   line-height: 1.15;
   letter-spacing: 0.05em;
   color: #f3ead2;
@@ -921,9 +928,9 @@ button.wake-bar__home:disabled::after { content: none; }
   margin-top: 0.6rem;
   background: linear-gradient(to right, var(--gold), rgba(201, 169, 92, 0.15) 70%, transparent);
 }
-.world-dialog__current { margin: 0 0 1rem; font-size: 1rem; line-height: 1.45; color: var(--fog); overflow-wrap: anywhere; }
+.world-dialog__current { margin: 0 0 1rem; font-size: var(--fs-m); line-height: 1.45; color: var(--fog); overflow-wrap: anywhere; }
 .world-dialog__current strong { color: var(--parchment); font-weight: 600; }
-.world-dialog__label { display: block; margin-bottom: 0.4rem; font-size: 0.92rem; color: var(--fog); }
+.world-dialog__label { display: block; margin-bottom: 0.4rem; font-size: var(--fs-s); color: var(--fog); }
 /* The seed and its two buttons: on a narrow screen the seed keeps a line to itself (a seed is up to 32 characters). */
 .world-dialog__row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .world-dialog__row .hud-button { flex: 1 0 auto; }
@@ -933,7 +940,7 @@ button.wake-bar__home:disabled::after { content: none; }
   min-height: var(--tap);
   padding: 0 0.8rem;
   font: inherit;
-  font-size: 1rem;                /* >= 16px avoids iOS focus zoom */
+  font-size: var(--fs-m);                /* >= 16px avoids iOS focus zoom */
   color: var(--parchment);
   background: var(--ink);
   border: 1px solid rgba(163, 175, 168, 0.45);
@@ -941,8 +948,8 @@ button.wake-bar__home:disabled::after { content: none; }
 }
 .world-dialog__row input:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 1px; }
 .world-dialog__row input[aria-invalid="true"] { border-color: var(--danger-edge); }
-.world-dialog__error { min-height: 1.2em; margin: 0.35rem 0 0; font-size: 0.9rem; color: #f0b9a8; }
-.world-dialog__note { margin: 0.4rem 0 1.1rem; font-size: 0.9rem; line-height: 1.5; color: var(--fog); }
+.world-dialog__error { min-height: 1.2em; margin: 0.35rem 0 0; font-size: var(--fs-s); color: #f0b9a8; }
+.world-dialog__note { margin: 0.4rem 0 1.1rem; font-size: var(--fs-s); line-height: 1.5; color: var(--fog); }
 .world-dialog__actions { display: flex; justify-content: flex-end; gap: 0.6rem; flex-wrap: wrap; }
 .world-dialog__actions .hud-button { min-width: 6.5rem; }
 
@@ -955,11 +962,11 @@ button.wake-bar__home:disabled::after { content: none; }
   min-height: 3.2rem;
   border-bottom: 1px solid var(--line);
 }
-.setting-row__label { font-size: 1rem; }
+.setting-row__label { font-size: var(--fs-m); }
 .setting-row__range { flex: 1; max-width: 16rem; height: var(--tap); margin: 0; accent-color: var(--gold); cursor: pointer; }
 .setting-row__range:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .setting-row__choices { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.35rem; }
-.setting-row__choices .hud-button--small { padding: 0 0.7rem; font-size: 0.88rem; }
+.setting-row__choices .hud-button--small { padding: 0 0.7rem; font-size: var(--fs-s); }
 .hud-button--toggle { min-width: 6rem; }
 /* The toggle reads "Show", and "Shown" while they are on. */
 #coords-toggle[aria-pressed="true"]::after { content: "n"; }
@@ -971,16 +978,16 @@ button.wake-bar__home:disabled::after { content: none; }
   display: block;
   margin-bottom: 0.6rem;
   font-family: var(--font-display);
-  font-size: 1.05rem;
+  font-size: var(--fs-m);
   letter-spacing: 0.4em;
   text-transform: uppercase;
   color: var(--gold);
 }
 .start-dialog { width: min(calc(100vw - 1.5rem), 36rem); }
 .start-dialog h2 { font-size: 2.2rem; }
-.start-dialog .world-dialog__current { font-size: 1.1rem; color: var(--parchment); }
+.start-dialog .world-dialog__current { font-size: var(--fs-l); color: var(--parchment); }
 .start-dialog .hud-button { min-height: 3.1rem; }
-.start-dialog .hud-button--primary { min-width: 9rem; font-size: 1.05rem; }
+.start-dialog .hud-button--primary { min-width: 9rem; font-size: var(--fs-m); }
 
 /* Map dialog (Task 05): overview of explored hexes. */
 /* The map takes the height its words leave it (they wrap to more lines on a phone), so the dialog never scrolls. */
@@ -1006,7 +1013,7 @@ button.wake-bar__home:disabled::after { content: none; }
   margin: 0.7rem 0 0;
   padding: 0;
   list-style: none;
-  font-size: 0.9rem;
+  font-size: var(--fs-s);
   color: var(--fog);
 }
 .map-dialog__legend li { display: inline-flex; align-items: center; gap: 0.45em; }
@@ -1032,7 +1039,7 @@ button.wake-bar__home:disabled::after { content: none; }
 /* Still to search (ui/journalAgenda.js): the places known and not done with, nearest first, and the way to each. */
 .journal-agenda { margin: 0 0 0.8rem; padding: 0.55rem 0.7rem 0.5rem; border: 1px solid var(--gold-line); border-left: 3px solid var(--gold-hi); border-radius: 6px; background: rgba(12, 16, 14, 0.4); }
 .journal-agenda[hidden] { display: none; }
-.journal-agenda__heading { margin: 0 0 0.2rem; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-hi); }
+.journal-agenda__heading { margin: 0 0 0.2rem; font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-hi); }
 .journal-agenda__list { margin: 0; padding: 0; list-style: none; }
 .journal-agenda__row {
   display: flex;
@@ -1054,9 +1061,9 @@ button.wake-bar__home:disabled::after { content: none; }
 .journal-agenda__list li + li .journal-agenda__row { border-top: 1px solid var(--line); border-radius: 0; }
 .journal-agenda__row:hover { background: rgba(201, 169, 92, 0.1); }
 .journal-agenda__row:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: -2px; }
-.journal-agenda__name { font-size: 1rem; }
-.journal-agenda__where { font-size: 0.88rem; color: var(--fog); }
-.journal-agenda__more { margin: 0.25rem 0.3rem 0; font-size: 0.85rem; color: var(--fog); }
+.journal-agenda__name { font-size: var(--fs-m); }
+.journal-agenda__where { font-size: var(--fs-s); color: var(--fog); }
+.journal-agenda__more { margin: 0.25rem 0.3rem 0; font-size: var(--fs-s); color: var(--fog); }
 .journal-agenda__more[hidden] { display: none; }
 .journal-list {
   max-height: min(55vh, 28rem);
@@ -1086,8 +1093,8 @@ button.wake-bar__home:disabled::after { content: none; }
 }
 .journal-entry:hover { background: rgba(201, 169, 92, 0.1); }
 .journal-entry:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: -2px; }
-.journal-entry__when { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
-.journal-entry__text { font-size: 1rem; line-height: 1.4; }
+.journal-entry__when { font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
+.journal-entry__text { font-size: var(--fs-m); line-height: 1.4; }
 .journal-entry[data-kind="interacted"] .journal-entry__text { color: var(--fog); }
 
 /* Lists of things with a button each: the Pack, and the sanctuary's upgrades, research and crafting. */
@@ -1097,7 +1104,7 @@ button.wake-bar__home:disabled::after { content: none; }
   align-items: center;
   gap: 0.7rem;
   margin: 0.4rem 0 0.4rem;
-  font-size: 0.82rem;
+  font-size: var(--fs-s);
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1125,12 +1132,12 @@ button.wake-bar__home:disabled::after { content: none; }
   border-bottom: 1px solid var(--line);
 }
 .pack-row__text { display: flex; flex-direction: column; gap: 0.2rem; flex: 1; min-width: 0; }
-.pack-row__name { flex: 1; min-width: 0; font-size: 1.05rem; }
+.pack-row__name { flex: 1; min-width: 0; font-size: var(--fs-m); }
 .pack-row__text .pack-row__name { flex: none; }
-.pack-row__detail { font-size: 0.88rem; line-height: 1.4; color: var(--fog); overflow-wrap: anywhere; }
+.pack-row__detail { font-size: var(--fs-s); line-height: 1.4; color: var(--fog); overflow-wrap: anywhere; }
 /* A note may wrap, but never takes more than a third of the row (W13: the Workshop's "need …" notes are long). */
-.pack-row__note { flex: 0 1 auto; max-width: 33%; font-size: 0.85rem; color: var(--fog); overflow-wrap: anywhere; text-align: right; }
-.pack-row--empty { color: var(--fog); font-size: 0.95rem; }
+.pack-row__note { flex: 0 1 auto; max-width: 33%; font-size: var(--fs-s); color: var(--fog); overflow-wrap: anywhere; text-align: right; }
+.pack-row--empty { color: var(--fog); font-size: var(--fs-m); }
 .pack-row--slotted .pack-row__name { color: var(--gold-hi); }
 .pack-row[data-resource] .pack-row__name::before {
   content: "";
@@ -1143,7 +1150,7 @@ button.wake-bar__home:disabled::after { content: none; }
 }
 .pack-button { flex: none; min-width: 6rem; }
 .pack-row[data-card] .pack-row__name { color: var(--gold-hi); }
-.pack-message { min-height: 1.3em; margin: 0 0 0.5rem; font-size: 0.95rem; color: var(--gold-hi); overflow-wrap: anywhere; }
+.pack-message { min-height: 1.3em; margin: 0 0 0.5rem; font-size: var(--fs-m); color: var(--gold-hi); overflow-wrap: anywhere; }
 
 /*
  * The Pack as a pack that holds things (ui/inventoryPanel.js): the gear slots as tiles, what is carried as a bag
@@ -1168,26 +1175,26 @@ button.wake-bar__home:disabled::after { content: none; }
   box-shadow: inset 0 0 0 1px var(--rim, var(--gold-line)), inset 0 3px 10px rgba(0, 0, 0, 0.6);
 }
 .gear-slot { min-height: 9.5rem; }
-.gear-slot__label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
-.gear-slot__name, .bag-cell__name { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
-.gear-slot__detail, .bag-cell__detail { font-size: 0.78rem; line-height: 1.3; color: var(--fog); overflow-wrap: anywhere; }
-.gear-slot__cards { font-size: 0.72rem; line-height: 1.3; color: var(--gold-hi); opacity: 0.85; overflow-wrap: anywhere; }
+.gear-slot__label { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+.gear-slot__name, .bag-cell__name { font-family: var(--font-display); font-size: var(--fs-m); font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.gear-slot__detail, .bag-cell__detail { font-size: var(--fs-xs); line-height: 1.3; color: var(--fog); overflow-wrap: anywhere; }
+.gear-slot__cards { font-size: var(--fs-xs); line-height: 1.3; color: var(--gold-hi); opacity: 0.85; overflow-wrap: anywhere; }
 .gear-slot .pack-button, .bag-cell .pack-button { min-width: 0; width: 100%; margin-top: auto; }
 .gear-slot--empty, .bag-cell--empty { background: rgba(8, 12, 10, 0.35); box-shadow: none; border: 1px dashed var(--line); }
-.gear-slot--empty .gear-slot__name { font-family: var(--font-ui); font-size: 0.85rem; font-weight: 400; color: var(--fog); opacity: 0.7; }
+.gear-slot--empty .gear-slot__name { font-family: var(--font-ui); font-size: var(--fs-s); font-weight: 400; color: var(--fog); opacity: 0.7; }
 .gear-slot--empty .pack-glyph { opacity: 0.25; }
 
 .bag { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.45rem; }
 .bag-cell { min-height: 7.6rem; }
 .bag-cell--empty { min-height: 4rem; }
 .bag-cell .pack-glyph { width: 1.7rem; height: 1.7rem; color: var(--res, var(--fog)); opacity: 1; }
-.bag-cell__name { font-size: 0.98rem; }
+.bag-cell__name { font-size: var(--fs-m); }
 .bag-cell__count {
   position: absolute; top: 0.3rem; right: 0.4rem;
-  font-size: 0.78rem; font-weight: 700; color: var(--parchment);
+  font-size: var(--fs-xs); font-weight: 700; color: var(--parchment);
   padding: 0 0.35rem; border-radius: 0.6rem; background: rgba(0, 0, 0, 0.55);
 }
-.bag-cell__note { font-size: 0.72rem; color: var(--fog); }
+.bag-cell__note { font-size: var(--fs-xs); color: var(--fog); }
 .gear-slot[data-rarity], .bag-cell[data-rarity] { --rim: color-mix(in srgb, var(--kind) 55%, transparent); }
 .gear-slot[data-rarity] .pack-glyph, .bag-cell[data-rarity] .pack-glyph { color: var(--kind); }
 .gear-slot[data-rarity]:not([data-rarity="common"]) .gear-slot__name,
@@ -1208,15 +1215,15 @@ button.wake-bar__home:disabled::after { content: none; }
   width: var(--card-w); height: calc(var(--card-w) * 1.4);
   border: 1px dashed var(--gold-line); border-radius: calc(var(--card-w) * 0.07);
   background: rgba(8, 12, 10, 0.4);
-  font-size: 0.8rem; color: var(--fog); opacity: 0.8;
+  font-size: var(--fs-xs); color: var(--fog); opacity: 0.8;
 }
 .card-slot__count, .card-slot__badge {
   position: absolute; z-index: 2;
-  font-size: 0.72rem; font-weight: 700; border-radius: 0.6rem; padding: 0.05rem 0.4rem;
+  font-size: var(--fs-xs); font-weight: 700; border-radius: 0.6rem; padding: 0.05rem 0.4rem;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
 }
 .card-slot__count { right: -0.3rem; bottom: -0.3rem; color: #1a1408; background: var(--gold-hi); }
-.card-slot__badge { left: 50%; top: -0.45rem; transform: translateX(-50%); white-space: nowrap; font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-hi); background: var(--ink); }
+.card-slot__badge { left: 50%; top: -0.45rem; transform: translateX(-50%); white-space: nowrap; font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-hi); background: var(--ink); }
 
 @media (max-width: 560px) {
   .gear-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1231,7 +1238,7 @@ button.wake-bar__home:disabled::after { content: none; }
 /* Short landscape phones: keep each dialog on screen with as little scrolling as can be. */
 @media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   .world-dialog__form { padding: 0.8rem 1.1rem 0.9rem; }
-  .world-dialog h2 { margin-bottom: 0.5rem; font-size: 1.4rem; }
+  .world-dialog h2 { margin-bottom: 0.5rem; font-size: var(--fs-xl); }
   .world-dialog h2::after { margin-top: 0.35rem; }
   .pack-dialog h2, .pack-dialog .world-dialog__note { display: none; }
   .pack-dialog .world-dialog__current { margin-bottom: 0.5rem; }
@@ -1281,7 +1288,7 @@ button.wake-bar__home:disabled::after { content: none; }
   min-height: 3rem;
   padding: 0 0.4rem;
   font-family: var(--font-display);
-  font-size: 1.2rem;
+  font-size: var(--fs-l);
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--fog);
@@ -1313,7 +1320,7 @@ button.wake-bar__home:disabled::after { content: none; }
   background: var(--gold);
   color: #16140c;
   font-family: var(--font-ui);
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   line-height: 1;
   vertical-align: middle;
@@ -1322,7 +1329,7 @@ button.wake-bar__home:disabled::after { content: none; }
 /* A narrow screen: five tabs must share it, so smaller words and no tab running into the next. */
 @media (max-width: 480px) {
   .tabs { gap: 0.15rem; }
-  .tabs__tab { flex: 1 1 auto; padding: 0 0.3rem; font-size: 1rem; letter-spacing: 0; white-space: nowrap; }
+  .tabs__tab { flex: 1 1 auto; padding: 0 0.3rem; font-size: var(--fs-m); letter-spacing: 0; white-space: nowrap; }
   /* The sanctuary's rows (research, upgrades, crafting): the text takes the whole width, its button under it. */
   .sanctuary-dialog .pack-row { flex-wrap: wrap; row-gap: 0.45rem; }
   .sanctuary-dialog .pack-row__text { flex-basis: 100%; }
@@ -1365,7 +1372,7 @@ button.wake-bar__home:disabled::after { content: none; }
 }
 .report-tile__value {
   font-family: var(--font-display);
-  font-size: 1.8rem;
+  font-size: var(--fs-xxl);
   font-weight: 700;
   line-height: 1.05;
   color: #f3ead2;
@@ -1373,9 +1380,9 @@ button.wake-bar__home:disabled::after { content: none; }
   overflow-wrap: anywhere;
 }
 /* A value that is a name (the Wake's band, the tier) is set smaller than a number. */
-.report-tile[data-text] .report-tile__value { font-size: 1.2rem; line-height: 1.25; padding: 0.2rem 0 0.15rem; }
-.report-tile__label { margin-top: 0.15rem; font-size: 0.82rem; line-height: 1.25; color: var(--fog); }
-.report-tile__note { margin-top: 0.1rem; font-size: 0.76rem; color: var(--gold-hi); opacity: 0.85; }
+.report-tile[data-text] .report-tile__value { font-size: var(--fs-l); line-height: 1.25; padding: 0.2rem 0 0.15rem; }
+.report-tile__label { margin-top: 0.15rem; font-size: var(--fs-s); line-height: 1.25; color: var(--fog); }
+.report-tile__note { margin-top: 0.1rem; font-size: var(--fs-xs); color: var(--gold-hi); opacity: 0.85; }
 .report-tile[data-band="stirring"] .report-tile__value { color: rgb(214, 204, 120); }
 .report-tile[data-band="restless"] .report-tile__value { color: rgb(232, 170, 96); }
 .report-tile[data-band="surging"] .report-tile__value { color: rgb(236, 128, 96); }
@@ -1399,7 +1406,7 @@ button.wake-bar__home:disabled::after { content: none; }
   top: -0.55rem;
   right: 0.5rem;
   padding: 0.05rem 0.45rem;
-  font-size: 0.68rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1415,7 +1422,7 @@ button.wake-bar__home:disabled::after { content: none; }
 .report-kept[hidden], .report-ledger[hidden] { display: none; }
 .report-kept__heading, .report-ledger__heading {
   margin: 0 0 0.4rem;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--gold-hi);
@@ -1432,7 +1439,7 @@ button.wake-bar__home:disabled::after { content: none; }
   border-radius: 8px;
   background: rgba(212, 170, 80, 0.06);
 }
-.report-ledger__total { color: var(--parchment); letter-spacing: 0; text-transform: none; font-size: 0.9rem; }
+.report-ledger__total { color: var(--parchment); letter-spacing: 0; text-transform: none; font-size: var(--fs-s); }
 .ledger-bar {
   height: 0.5rem;
   border-radius: 999px;
@@ -1447,11 +1454,11 @@ button.wake-bar__home:disabled::after { content: none; }
   background: linear-gradient(90deg, rgba(212, 170, 80, 0.7), var(--gold-hi));
   transition: width 900ms ease-out;
 }
-.report-ledger__next { margin: 0.4rem 0 0; font-size: 0.92rem; color: var(--fog); }
+.report-ledger__next { margin: 0.4rem 0 0; font-size: var(--fs-s); color: var(--fog); }
 .report-ledger__passed { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
 .report-ledger__step { display: grid; gap: 0.05rem; padding: 0.4rem 0.6rem; border-left: 3px solid var(--gold-hi); background: rgba(212, 170, 80, 0.1); border-radius: 0 6px 6px 0; }
 .report-ledger__name { font-family: var(--font-display); color: #f3e2b8; }
-.report-ledger__text { font-size: 0.92rem; color: var(--parchment); }
+.report-ledger__text { font-size: var(--fs-s); color: var(--parchment); }
 @media (prefers-reduced-motion: reduce) { .ledger-bar__fill { transition: none; } }
 
 .report-highlights {
@@ -1485,14 +1492,14 @@ button.wake-bar__home:disabled::after { content: none; }
   line-height: 1;
   color: #f6c3b4;
 }
-.report-highlight[data-key="felled"] .report-highlight__value { font-size: 1.2rem; line-height: 1.2; color: #d6e6f6; max-width: 11rem; }
-.report-highlight__label { grid-area: label; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fog); align-self: end; }
-.report-highlight__note { grid-area: note; font-size: 0.92rem; color: var(--parchment); align-self: start; }
+.report-highlight[data-key="felled"] .report-highlight__value { font-size: var(--fs-l); line-height: 1.2; color: #d6e6f6; max-width: 11rem; }
+.report-highlight__label { grid-area: label; font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fog); align-self: end; }
+.report-highlight__note { grid-area: note; font-size: var(--fs-s); color: var(--parchment); align-self: start; }
 .report-highlight .report-best { top: -0.55rem; }
 .report-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
 .report-chips li {
   padding: 0.1rem 0.6rem;
-  font-size: 0.94rem;
+  font-size: var(--fs-m);
   border: 1px solid var(--line);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.04);
@@ -1500,26 +1507,26 @@ button.wake-bar__home:disabled::after { content: none; }
 .sanctuary-dialog[data-outcome="defeated"] dd[data-key="pack"] .report-chips li { border-color: rgba(232, 112, 90, 0.5); color: #f4b8a8; text-decoration: line-through; text-decoration-color: rgba(232, 112, 90, 0.7); }
 @media (max-width: 640px) {
   .report-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; }
-  .report-tile__value { font-size: 1.5rem; }
+  .report-tile__value { font-size: var(--fs-xl); }
 }
 @media (max-height: 560px) {
   .sanctuary-dialog .report-banner { display: none; }
   .report-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .report-tile { padding: 0.4rem 0.5rem; }
   .report-tile__icon { display: none; }
-  .report-tile__value { font-size: 1.25rem; }
+  .report-tile__value { font-size: var(--fs-l); }
 }
 .report-rows {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 0;
   margin: 0 0 0.9rem;
-  font-size: 1rem;
+  font-size: var(--fs-m);
 }
 .report-rows dt, .report-rows dd { padding: 0.32rem 0; border-bottom: 1px solid rgba(163, 175, 168, 0.1); }
 .report-rows dt { padding-right: 1.4rem; color: var(--fog); }
 .report-rows dd { margin: 0; overflow-wrap: anywhere; }
-.report-insight { margin: 0 0 1rem; font-size: 0.92rem; color: var(--gold-hi); opacity: 0.9; }
+.report-insight { margin: 0 0 1rem; font-size: var(--fs-s); color: var(--gold-hi); opacity: 0.9; }
 .upgrade-row .pack-button { min-width: 7rem; }
 .sanctuary-foot { padding-top: 0.9rem; border-top: 1px solid var(--gold-line); }
 .sanctuary-foot .pack-list { max-height: 9rem; overflow-y: auto; }
@@ -1533,17 +1540,17 @@ button.wake-bar__home:disabled::after { content: none; }
 @media (max-width: 480px) {
   .world-dialog__form { padding: 1.2rem 1.1rem 1.2rem; }
   .tabs { gap: 0.1rem; }
-  .tabs__tab { padding: 0 0.15rem; font-size: 1rem; letter-spacing: 0; }
-  .sanctuary-foot .world-dialog__actions .hud-button--large { flex: 1; padding: 0 0.8rem; font-size: 1.12rem; }
+  .tabs__tab { padding: 0 0.15rem; font-size: var(--fs-m); letter-spacing: 0; }
+  .sanctuary-foot .world-dialog__actions .hud-button--large { flex: 1; padding: 0 0.8rem; font-size: var(--fs-l); }
   .report-rows { grid-template-columns: 1fr; }
-  .report-rows dt { padding-bottom: 0; border-bottom: 0; font-size: 0.88rem; }
+  .report-rows dt { padding-bottom: 0; border-bottom: 0; font-size: var(--fs-s); }
   .report-rows dd { padding-top: 0.05rem; }
   .pack-button { min-width: 5rem; }
 }
 @media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   .sanctuary-dialog .world-dialog__note { display: none; }
   .tabs { margin-bottom: 0.5rem; }
-  .tabs__tab { min-height: 2.4rem; font-size: 1.05rem; }
+  .tabs__tab { min-height: 2.4rem; font-size: var(--fs-m); }
   .sanctuary-dialog .world-dialog__form > .tabs__panel { min-height: 4rem; }
   .sanctuary-foot { padding-top: 0.5rem; }
   .sanctuary-foot .hud-button--large { min-height: var(--tap); }
@@ -1560,7 +1567,7 @@ button.wake-bar__home:disabled::after { content: none; }
 .event-dialog__text {
   margin: 0 0 1.3rem;
   font-family: var(--font-display);
-  font-size: 1.32rem;
+  font-size: var(--fs-xl);
   line-height: 1.5;
   color: var(--parchment);
 }
@@ -1601,7 +1608,7 @@ button.wake-bar__home:disabled::after { content: none; }
   align-items: center;
   justify-content: center;
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: var(--fs-l);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: #1a1408;
@@ -1609,9 +1616,9 @@ button.wake-bar__home:disabled::after { content: none; }
   border-radius: 5px;
 }
 .event-option__body { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; overflow-wrap: anywhere; }
-.event-option__label { font-size: 1.12rem; line-height: 1.3; }
-.event-option__risk { font-size: 0.95rem; line-height: 1.35; font-style: italic; color: #ecc98e; }
-.event-option__need { font-size: 0.92rem; color: var(--fog); }
+.event-option__label { font-size: var(--fs-l); line-height: 1.3; }
+.event-option__risk { font-size: var(--fs-m); line-height: 1.35; font-style: italic; color: #ecc98e; }
+.event-option__need { font-size: var(--fs-s); color: var(--fog); }
 /* Can't be taken yet: greyed, but still focusable and readable. */
 .event-option[aria-disabled="true"] {
   color: var(--fog);
@@ -1659,10 +1666,10 @@ button.wake-bar__home:disabled::after { content: none; }
 .pack-row[data-rarity]:not([data-rarity="common"]) .pack-row__name { color: var(--kind); }
 .event-pick[data-rarity="epic"], .event-pick[data-rarity="legendary"] { box-shadow: 0 0 0.9rem color-mix(in srgb, var(--kind) 35%, transparent); }
 .event-pick__head { display: flex; align-items: center; gap: 0.6rem; }
-.event-pick__tag { font-size: 0.82rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--kind); }
+.event-pick__tag { font-size: var(--fs-s); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--kind); }
 .event-pick .event-option__body { flex: 1; justify-content: center; gap: 0.45rem; }
-.event-pick .event-option__label { font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
-.event-pick .event-option__risk { font-size: 0.98rem; font-style: normal; line-height: 1.45; color: #cfd6cf; }
+.event-pick .event-option__label { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 700; line-height: 1.2; }
+.event-pick .event-option__risk { font-size: var(--fs-m); font-style: normal; line-height: 1.45; color: #cfd6cf; }
 /* A tile that is not a card carries an emblem in its kind's colour. */
 .event-pick:not(.event-pick--card) .event-option__body::before {
   content: "";
@@ -1695,17 +1702,17 @@ button.wake-bar__home:disabled::after { content: none; }
 /* The card's own face says what a technique does. */
 .event-pick[data-kind="technique"] .event-option__risk { display: none; }
 .event-option--skip { justify-content: center; min-height: 3.2rem; color: var(--fog); border-style: dashed; border-color: rgba(163, 175, 168, 0.4); box-shadow: none; }
-.event-option--skip .event-option__label { font-size: 1.02rem; }
+.event-option--skip .event-option__label { font-size: var(--fs-m); }
 
 .event-outcome { padding-left: 1rem; border-left: 3px solid var(--gold); }
-.event-outcome__lines { margin: 0 0 1.2rem; padding-left: 1.2rem; font-size: 1.05rem; line-height: 1.5; color: var(--gold-hi); }
+.event-outcome__lines { margin: 0 0 1.2rem; padding-left: 1.2rem; font-size: var(--fs-m); line-height: 1.5; color: var(--gold-hi); }
 .event-outcome__lines li + li { margin-top: 0.3rem; }
-.event-outcome .hud-button { min-width: 10rem; min-height: 3.2rem; font-size: 1.08rem; }
+.event-outcome .hud-button { min-width: 10rem; min-height: 3.2rem; font-size: var(--fs-l); }
 .event-intro-skip {
   display: none;
   margin: 0.4rem 0 0;
   text-align: center;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.04em;
   color: var(--fog);
   opacity: 0.85;
@@ -1714,8 +1721,8 @@ button.wake-bar__home:disabled::after { content: none; }
 .event-dialog[data-intro] .event-intro-skip { display: block; }
 /* A narrow screen: the tiles stack, each with its card beside its text. */
 @media (max-width: 620px) {
-  .event-dialog h2 { font-size: 1.7rem; }
-  .event-dialog__text { font-size: 1.2rem; }
+  .event-dialog h2 { font-size: var(--fs-xxl); }
+  .event-dialog__text { font-size: var(--fs-l); }
   .event-options[data-pick][data-pick] { grid-template-columns: 1fr; gap: 0.7rem; }
   .event-pick { min-height: 0; padding: 0.8rem 0.9rem 0.9rem; gap: 0.6rem; }
   .event-pick--card { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "head head" "card body"; align-items: center; text-align: left; column-gap: 0.9rem; }
@@ -1727,19 +1734,19 @@ button.wake-bar__home:disabled::after { content: none; }
   .event-pick--art .event-pick__art { grid-area: art; width: 4.6rem; height: 4.6rem; }
   .event-pick--art .event-option__body { grid-area: body; }
   .event-pick:not(.event-pick--card) .event-option__body::before { display: none; }
-  .event-pick .event-option__label { font-size: 1.25rem; }
+  .event-pick .event-option__label { font-size: var(--fs-l); }
   .event-pick[data-kind="technique"] .event-option__risk { display: block; }
 }
 @media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
-  .event-dialog h2 { margin-bottom: 0.35rem; font-size: 1.4rem; }
-  .event-dialog__text { margin-bottom: 0.6rem; font-size: 1.08rem; line-height: 1.35; }
+  .event-dialog h2 { margin-bottom: 0.35rem; font-size: var(--fs-xl); }
+  .event-dialog__text { margin-bottom: 0.6rem; font-size: var(--fs-l); line-height: 1.35; }
   .event-options { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
   .event-option { min-height: var(--tap); padding: 0.45rem 0.7rem; }
-  .event-option__label { font-size: 1rem; }
+  .event-option__label { font-size: var(--fs-m); }
   /* No room for the cards themselves: the tiles say what each is. */
   .event-pick { display: flex; min-height: 0; gap: 0.35rem; text-align: left; }
   .event-pick .battle-card, .event-pick .event-option__body::before { display: none; }
-  .event-pick .event-option__label { font-size: 1.1rem; }
+  .event-pick .event-option__label { font-size: var(--fs-l); }
   .event-pick[data-kind="technique"] .event-option__risk { display: block; }
   .event-option--skip { min-height: var(--tap); }
 }
@@ -1754,7 +1761,7 @@ button.wake-bar__home:disabled::after { content: none; }
 #world-form .pack-heading { margin-top: 1.4rem; }
 #world-form .pack-heading:first-of-type { margin-top: 0; }
 .save-status { margin-bottom: 0.7rem; }
-.confirm-lines p { margin: 0 0 0.7rem; font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; }
+.confirm-lines p { margin: 0 0 0.7rem; font-size: var(--fs-m); line-height: 1.5; overflow-wrap: anywhere; }
 .confirm-dialog h2 { color: #f0b9a8; }
 .recovery-dialog h2 { color: #f0b9a8; }
 .start-link { color: var(--parchment); }
@@ -1764,9 +1771,9 @@ button.wake-bar__home:disabled::after { content: none; }
 .journal-script { margin: 0 0 0.8rem; padding: 0.7rem 0.9rem; border: 1px solid rgba(214, 196, 150, 0.3); border-radius: 6px; background: rgba(12, 16, 14, 0.4); }
 .journal-script[hidden] { display: none; }
 .journal-script p { margin: 0; }
-.journal-script__heading { font-size: 0.9rem; color: var(--gold); }
-.journal-script__key { margin-top: 0.35rem; font-size: 0.98rem; line-height: 1.7; color: var(--fog); }
-.journal-script__inscription { margin-top: 0.4rem; font-size: 1.15rem; letter-spacing: 0.04em; color: var(--parchment); }
+.journal-script__heading { font-size: var(--fs-s); color: var(--gold); }
+.journal-script__key { margin-top: 0.35rem; font-size: var(--fs-m); line-height: 1.7; color: var(--fog); }
+.journal-script__inscription { margin-top: 0.4rem; font-size: var(--fs-l); letter-spacing: 0.04em; color: var(--parchment); }
 
 /* Music toggle: a slash through the note while it is off. */
 #music-toggle .music-off-slash { display: inline; }
@@ -1824,7 +1831,7 @@ button.wake-bar__home:disabled::after { content: none; }
   bottom: 0.7rem;
   z-index: 3;
   margin: 0;
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -1880,14 +1887,14 @@ button.wake-bar__home:disabled::after { content: none; }
 
 @media (max-width: 620px) {
   .event-banner { height: 7.5rem; margin: calc(-1.2rem + 6px) calc(-1.1rem + 6px) 0.9rem; }
-  .event-banner__kicker { left: 1rem; right: 1rem; font-size: 0.76rem; letter-spacing: 0.12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .event-banner__kicker { left: 1rem; right: 1rem; font-size: var(--fs-xs); letter-spacing: 0.12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .event-option__mark { width: 2.2rem; height: 2.2rem; }
 }
 /* A phone on its side has no room for the picture: the line over the title stays. */
 @media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   .event-banner { height: auto; margin: 0 0 0.2rem; border: 0; background: none; overflow: visible; }
   .event-banner::after, .event-banner__art { display: none; }
-  .event-banner__kicker { position: static; font-size: 0.74rem; }
+  .event-banner__kicker { position: static; font-size: var(--fs-xs); }
   .event-option__mark { width: 2rem; height: 2rem; }
   .event-option__mark svg { width: 1.15rem; height: 1.15rem; }
 }
@@ -1963,12 +1970,12 @@ button.wake-bar__home:disabled::after { content: none; }
   .wanderer__backgrounds .pack-row__text { flex-basis: auto; }
   .wanderer__backgrounds .pack-row .pack-button { min-width: 5.4rem; padding: 0 0.6rem; flex: none; margin-left: 0; }
   /* Five tabs at the sanctuary: a little smaller still. */
-  .sanctuary-dialog .tabs__tab { font-size: 0.92rem; padding: 0 0.1rem; }
+  .sanctuary-dialog .tabs__tab { font-size: var(--fs-s); padding: 0 0.1rem; }
 }
 /* A phone on its side: little height, so the picker keeps to the point (no summary, a smaller portrait). */
 @media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   .wanderer-dialog #wanderer-summary { display: none; }
-  .wanderer-dialog h2 { margin-bottom: 0.5rem; font-size: 1.4rem; }
+  .wanderer-dialog h2 { margin-bottom: 0.5rem; font-size: var(--fs-xl); }
   .wanderer-dialog .world-dialog__form { padding-block: 0.9rem; }
   .wanderer__portrait { width: 5rem; height: 6rem; }
   .wanderer-dialog .world-dialog__actions { padding-top: 0.5rem; }

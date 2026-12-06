@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/battle.css">
   <link rel="stylesheet" href="css/motion.css">
+  <link rel="stylesheet" href="css/clarity.css">
 </head>
 <body>
   <main id="app" class="app">
@@ -157,6 +158,15 @@
                   title="Lighter shaders, 20 fps effects and reduced resolution">Balanced</button>
           <button type="button" class="hud-button hud-button--small" data-quality="low" aria-pressed="false"
                   title="No shadows, minimal shaders and 12–15 fps effects for older phones">Low</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-row__label" id="teach-label">Teaching</span>
+        <div class="setting-row__choices" role="group" aria-labelledby="teach-label">
+          <button type="button" id="show-all" class="hud-button hud-button--small" aria-pressed="false"
+                  title="Show every part of the screen from the start, and no first-time hints">Show everything</button>
+          <button type="button" id="teach-again" class="hud-button hud-button--small"
+                  title="Show the first-time hints again, and fold nothing">Teach me again</button>
         </div>
       </div>
       <h3 class="pack-heading">World</h3>
@@ -404,6 +414,7 @@
       <div class="battle-top">
         <h2 id="battle-title">Battle</h2>
         <p id="battle-turn" class="battle-top__turn"></p>
+        <p id="battle-terms" class="battle-terms" aria-label="What this place does to the fight"></p>
         <p id="battle-status" class="battle-sr" role="status"></p>
       </div>
       <div class="battle-arena">

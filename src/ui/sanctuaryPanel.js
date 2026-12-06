@@ -51,6 +51,8 @@ import { createWandererPicker } from './wandererPicker.js';
 import { SLOT_NAMES, bonusText } from './itemText.js';
 import { relicDef } from '../data/relics.js';
 import { catchText } from './relicText.js';
+import { chipRow, glyphNode } from './glyphs.js';
+import { itemIcon } from './iconArt.js';
 
 /** The tiles' icons: line drawings on a 24-unit square, by the name `reportTiles` gives. */
 const ICONS = Object.freeze({
@@ -83,15 +85,19 @@ const COUNT_MS = 750;
 const TILE_GAP_MS = 80;
 
 /** A Pack-style row: a name, detail lines, an optional note, and one button. */
-function makeRow({ key, name, details, note, button }) {
+function makeRow({ key, name, details, note, button, headline = null, glyph = null, chips = null, flavour = null }) {
   const li = document.createElement('li');
   li.className = 'pack-row upgrade-row';
   const text = document.createElement('span');
   text.className = 'pack-row__text';
+  // What it does comes first, big (`headline`); then its name; its costs as chips; its flavour on hover.
+  if (headline) text.append(headlineOf(headline, glyph));
   const n = document.createElement('span');
-  n.className = 'pack-row__name';
+  n.className = headline ? 'pack-row__name pack-row__name--small' : 'pack-row__name';
   n.textContent = name;
   text.append(n);
+  if (chips?.length) text.append(chipRow(chips.map((c) => ({ ...c, icon: c.item ? itemIcon(c.item) : undefined })), 'chips pack-row__chips'));
+  if (flavour) li.title = flavour;
   for (const d of details) {
     const el = document.createElement('span');
     el.className = 'pack-row__detail';
@@ -115,6 +121,15 @@ function makeRow({ key, name, details, note, button }) {
   btn.disabled = !!button.disabled;
   li.append(btn);
   return li;
+}
+
+/** A row's headline: its glyph and what it does, in large type. */
+function headlineOf(text, glyph) {
+  const h = document.createElement('span');
+  h.className = 'pack-row__headline';
+  if (glyph) h.append(glyphNode(glyph, 'glyph pack-row__glyph'));
+  h.append(text);
+  return h;
 }
 
 /**
@@ -283,12 +298,13 @@ export function createSanctuaryPanel(el, handlers) {
     el.dialog.dataset.tab = name;
   }
   for (const t of tabs) {
-    t.addEventListener('click', () => { showTab(t.dataset.tab); el.dialog.scrollTop = 0; });
+    t.addEventListener('click', () => { delete t.dataset.new; showTab(t.dataset.tab); el.dialog.scrollTop = 0; });
     t.addEventListener('keydown', (e) => {
       const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
       if (!step) return;
       e.preventDefault();
-      showTab(tabs[(tabs.indexOf(t) + step + tabs.length) % tabs.length].dataset.tab, { focus: true });
+      const shown = tabs.filter((x) => !x.hidden);
+      showTab(shown[(shown.indexOf(t) + step + shown.length) % shown.length].dataset.tab, { focus: true });
     });
   }
   /** W09: where the next expedition sets out from: null (the sanctuary) or an attuned waystone's hex. */
@@ -449,8 +465,10 @@ export function createSanctuaryPanel(el, handlers) {
       ...v.research.projects.map((p) => {
         const t = projectRow(p);
         return makeRow({
-          // The detail line already shows each need against what you have, so no note; the button's label says what is missing.
-          key: `research:${p.id}`, name: t.name, details: [t.about, t.detail], note: '',
+          // What it opens up, then its costs as chips against what you have (green enough, red short);
+          // how it is made is its flavour, on hover. The button's label says what is missing.
+          key: `research:${p.id}`, name: t.name, details: [], note: '',
+          headline: t.headline, glyph: 'tool', chips: t.chips, flavour: t.about,
           button: { text: t.button, label: t.label, disabled: !p.check.ok },
         });
       }),
@@ -556,7 +574,7 @@ export function createSanctuaryPanel(el, handlers) {
     el.crafts.replaceChildren(...v.crafts.map((c) => {
       const t = craftRow(c);
       return makeRow({
-        key: `craft:${c.id}`, name: t.name, details: [t.about, t.cost], note: t.note,
+        key: `craft:${c.id}`, name: t.name, details: [t.about], chips: t.chips, note: t.note,
         button: { text: t.button, label: t.label, disabled: !c.check.ok },
       });
     }));
@@ -607,16 +625,12 @@ export function createSanctuaryPanel(el, handlers) {
       li.dataset.upgrade = u.id;
       const text = document.createElement('span');
       text.className = 'pack-row__text';
+      // What it does, big: "+4 → +8 max health". Its name and level under it; its flavour on hover.
       const name = document.createElement('span');
-      name.className = 'pack-row__name';
-      name.textContent = `${t.name} · ${t.level}`;
-      const about = document.createElement('span');
-      about.className = 'pack-row__detail';
-      about.textContent = t.about;
-      const detail = document.createElement('span');
-      detail.className = 'pack-row__detail upgrade-row__effect';
-      detail.textContent = t.detail;
-      text.append(name, about, detail);
+      name.className = 'pack-row__name pack-row__name--small';
+      name.textContent = t.short;
+      text.append(headlineOf(t.headline, t.glyph), name);
+      li.title = t.about;
       li.append(text);
       if (t.note) {
         const note = document.createElement('span');
@@ -654,11 +668,28 @@ export function createSanctuaryPanel(el, handlers) {
         + (v.research?.studies ?? []).filter((s) => s.check?.ok).length,
       prepare: (v.crafts ?? []).filter((c) => c.check?.ok).length + temperReady,
     };
+    // The tabs open as they are needed (ui/firstTime.js): Report, Insight and the Wanderer always; the
+    // Workshop once a project or study can be done, Prepare once something can be crafted or tempered
+    // (or either from the third expedition on). A tab met for the first time says "New".
+    const needed = {
+      workshop: counts.workshop > 0 || v.next >= 3,
+      prepare: counts.prepare > 0 || v.next >= 3,
+    };
+    const seen = handlers.seen ?? null;
     for (const t of tabs) {
-      const n = counts[t.dataset.tab] ?? 0;
+      const name = t.dataset.tab;
+      const gated = Object.hasOwn(needed, name);
+      const open = !gated || !seen || seen.has(`tab:${name}`) || needed[name];
+      if (gated && open && seen?.mark(`tab:${name}`) && !seen.showAll) {
+        t.dataset.new = '';
+        handlers.onNewTab?.(name);
+      }
+      t.hidden = !open;
+      const n = counts[name] ?? 0;
       if (n > 0) t.dataset.badge = String(n);
       else delete t.dataset.badge;
     }
+    if (tabs.find((t) => t.dataset.tab === el.dialog.dataset.tab)?.hidden) showTab('report');
     el.setOut.textContent = setOutText(v.next, from && v.starts.find((s) => s.at.q === from.q && s.at.r === from.r)?.name);
   }
 

@@ -1,0 +1,247 @@
+/*
+ * Clarity: what a choice does is shown before it is read.
+ * Chips (icon + a few words, coloured by what they are), the kind of an
+ * event option in a word, a scene folded to its hint once met, an outcome's
+ * changes before its words, first-time hints, and the glyphs (ui/glyphs.js).
+ * Tones: gain green, loss red, the Wake amber, settling blue-grey, a fight ember.
+ */
+:root {
+  --tone-gain: #9fd89a;
+  --tone-loss: #f08a7a;
+  --tone-wake: #f0c070;
+  --tone-settle: #a8c4d8;
+  --tone-fight: #f4a080;
+  --tone-plain: #d8d2c0;
+}
+
+/* ---------------------------------------------------------------- glyphs and chips */
+.glyph { width: 1.1em; height: 1.1em; flex: none; vertical-align: -0.18em; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.35rem 0.4rem; }
+.chip {
+  --tone: var(--tone-plain);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.16rem 0.55rem 0.16rem 0.4rem;
+  font-size: var(--fs-s);
+  font-weight: 600;
+  line-height: 1.25;
+  font-style: normal;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 13%, rgba(10, 14, 12, 0.6));
+  border: 1px solid color-mix(in srgb, var(--tone) 50%, transparent);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.chip[data-tone="gain"] { --tone: var(--tone-gain); }
+.chip[data-tone="loss"] { --tone: var(--tone-loss); }
+.chip[data-tone="wake"] { --tone: var(--tone-wake); }
+.chip[data-tone="settle"] { --tone: var(--tone-settle); }
+.chip[data-tone="fight"] { --tone: var(--tone-fight); }
+/* Something that may happen, not something that will: dashed, and a shade quieter. */
+.chip[data-maybe] { border-style: dashed; background: transparent; font-weight: 500; }
+.chip__glyph { width: 1.05em; height: 1.05em; }
+.chip__art { display: inline-grid; width: 1.35em; height: 1.35em; margin: -0.1em 0; }
+.chip__art svg { width: 100%; height: 100%; }
+
+/* ---------------------------------------------------------------- event options */
+.event-option__chips { margin-top: 0.15rem; }
+.event-option__side { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
+.event-option__tag {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nature);
+}
+/* The risk line is the second thing read now: plain, not gold italic. */
+.event-option__risk { font-size: var(--fs-s); font-style: italic; color: #d9cdb2; }
+
+/* The scene's own words: quieter than the choice. */
+.event-dialog__text { color: #d9d2bf; }
+.event-dialog[data-folded] #event-text { font-style: italic; }
+.event-more {
+  font: inherit;
+  font-size: var(--fs-s);
+  font-style: normal;
+  color: var(--gold-hi);
+  background: none;
+  border: 0;
+  padding: 0.1rem 0.2rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- what came of it */
+/* What changed, big and first; the words after it, smaller. */
+.event-outcome[data-told] { display: flex; flex-direction: column; }
+.event-outcome[data-told] .event-outcome__lines { order: -1; margin-bottom: 0.8rem; }
+.event-outcome[data-told] #event-outcome-text { font-size: var(--fs-m); font-style: italic; color: #cfc8b6; }
+.event-outcome__lines li[data-tone] { font-size: var(--fs-l); font-weight: 600; }
+.event-outcome__lines li[data-tone="gain"] { color: var(--tone-gain); }
+.event-outcome__lines li[data-tone="loss"] { color: var(--tone-loss); }
+.event-outcome__lines li[data-tone="wake"] { color: var(--tone-wake); }
+.event-outcome__lines li[data-tone="fight"] { color: var(--tone-fight); }
+
+/* An option that led straight to a pick: what it did, then the pick. */
+.event-carried { display: flex; flex-direction: column; gap: 0.45rem; }
+.event-carried .event-outcome__lines { margin: 0; padding: 0; list-style: none; }
+.event-carried .event-outcome__lines li { padding-left: 0; }
+.event-carried .event-outcome__lines li::before { display: none; }
+.event-carried__text { font-style: italic; color: #cfc8b6; }
+.event-carried__pick { color: var(--parchment); }
+
+/* ---------------------------------------------------------------- first-time hints */
+.hint {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: max(1.2rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  width: min(34rem, calc(100vw - 2rem));
+  padding: 0.85rem 1rem 0.85rem 1.1rem;
+  font-size: var(--fs-m);
+  line-height: 1.4;
+  color: var(--parchment);
+  background: linear-gradient(180deg, rgba(44, 58, 50, 0.98), rgba(22, 30, 26, 0.98));
+  border: 1px solid var(--gold);
+  border-left: 4px solid var(--gold-hi);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+.hint[hidden] { display: none; }
+/* As a popover (over an open dialog): the browser's own placing is undone, so it sits where .hint says. */
+.hint[popover] { inset: auto; margin: 0; overflow: visible; color: var(--parchment); }
+.hint[popover] { left: 50%; bottom: max(1.2rem, env(safe-area-inset-bottom)); }
+.hint[popover][data-at="top"] { top: max(3.4rem, env(safe-area-inset-top)); bottom: auto; }
+.hint__glyph { color: var(--gold-hi); width: 1.6rem; height: 1.6rem; margin-top: 0.1rem; }
+.hint__body { flex: 1; display: grid; gap: 0.2rem; }
+.hint__title { font-family: var(--font-display); font-size: var(--fs-l); font-weight: 700; color: var(--gold-hi); }
+.hint__close {
+  flex: none;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  font: inherit;
+  font-size: var(--fs-s);
+  color: var(--parchment);
+  background: rgba(201, 169, 92, 0.16);
+  border: 1px solid var(--gold-line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+/* Over a dialog (a battle, the sanctuary): the hint sits at the top, clear of the hand and the buttons. */
+.hint[data-at="top"] { top: max(3.4rem, env(safe-area-inset-top)); bottom: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .hint:not([hidden]) { animation: hint-in 0.28s ease-out; }
+  @keyframes hint-in { from { opacity: 0; transform: translate(-50%, 0.6rem); } to { opacity: 1; transform: translate(-50%, 0); } }
+}
+
+/* "New" on a tab or a row met for the first time. */
+.is-new-badge {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--gold-hi);
+  border-radius: 6px;
+  vertical-align: 0.15em;
+}
+
+/* ---------------------------------------------------------------- the battle's terms */
+.battle-terms { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0; pointer-events: auto; }
+.battle-terms[hidden] { display: none; }
+.battle-term {
+  font: inherit;
+  font-size: var(--fs-s);
+  font-weight: 600;
+  padding: 0.12rem 0.6rem;
+  color: var(--tone-loss);
+  background: rgba(60, 26, 20, 0.85);
+  border: 1px solid color-mix(in srgb, var(--tone-loss) 55%, transparent);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.battle-term[data-good] { color: var(--tone-gain); background: rgba(22, 46, 26, 0.85); border-color: color-mix(in srgb, var(--tone-gain) 55%, transparent); }
+
+/* ---------------------------------------------------------------- cards: what they come to */
+/* The number a card deals or blocks now, big on its picture's left (the part a fanned hand still shows). */
+.battle-card__art { position: relative; }
+.battle-card__numbers {
+  position: absolute;
+  left: calc(var(--card-w) * 0.03);
+  bottom: calc(var(--card-w) * 0.03);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--card-w) * 0.015);
+  pointer-events: none;
+}
+.battle-card__number {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--card-w) * 0.02);
+  padding: calc(var(--card-w) * 0.01) calc(var(--card-w) * 0.05) calc(var(--card-w) * 0.01) calc(var(--card-w) * 0.03);
+  font-family: var(--font-ui);
+  font-size: max(calc(var(--card-w) * 0.15), 13px);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #fff4dc;
+  background: rgba(12, 16, 14, 0.78);
+  border-radius: calc(var(--card-w) * 0.05);
+  text-shadow: 0 1px 2px #000;
+}
+.battle-card__number .glyph { width: 0.85em; height: 0.85em; }
+.battle-card__number[data-tone="damage"] .glyph { color: #ff9c86; }
+.battle-card__number[data-tone="spell"] .glyph { color: #d8a8ff; }
+.battle-card__number[data-tone="block"] .glyph { color: #a8d0f0; }
+.battle-card__number[data-tone="ward"] .glyph { color: #c8bcff; }
+/* The keywords on a card: a dotted line says "tap or hover for what it means". */
+.battle-card__kw { font-weight: 700; text-decoration: underline dotted; text-underline-offset: 0.15em; }
+
+/* ---------------------------------------------------------------- the sanctuary's rows */
+.pack-row__headline {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--fs-l);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--parchment);
+}
+.pack-row__glyph { width: 1.2em; height: 1.2em; color: var(--gold-hi); }
+.pack-row__name--small { font-size: var(--fs-s); font-weight: 600; color: var(--fog); letter-spacing: 0.02em; }
+.pack-row__chips { margin-top: 0.2rem; }
+
+/* A sanctuary tab met for the first time. */
+.tabs__tab[hidden] { display: none; }
+.tabs__tab[data-new] { position: relative; }
+/* A gold dot: this tab is new (its hint says what it is). */
+.tabs__tab[data-new]::before {
+  content: "";
+  position: absolute;
+  top: 0.35rem;
+  right: 0.5rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--gold-hi);
+  box-shadow: 0 0 8px var(--gold-hi);
+}
+
+/* A narrow phone with every sanctuary tab open: two rows of tabs rather than names running together. */
+@media (max-width: 480px) {
+  .tabs { flex-wrap: wrap; row-gap: 0.3rem; }
+  .tabs__tab { flex: 1 1 30%; padding: 0 0.45rem; }
+}

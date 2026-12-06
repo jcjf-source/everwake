@@ -37,7 +37,7 @@ import { hexEquals } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
 import {
   battleEnemies, battleThreat, battleHandButtons, battlePouchButtons, battleBasicButtons, battleTable, choiceButtons, choiceTargets, describeBattleStatus,
-  describeHint, pickChoice, startChoice, tagNote, tapChoice, targetPreviews, turnIsSpent,
+  battleTermPills, describeHint, pickChoice, startChoice, tagNote, tagAffix, tagGlyph, tapChoice, targetPreviews, turnIsSpent,
 } from './battleText.js';
 import { battleFx, effectsAt, soundsOf, visualsAt, FX } from './battleFx.js';
 import { createCardFace } from './cardFace.js';
@@ -45,6 +45,7 @@ import { cardFaceOf } from './eventText.js';
 import { createBattleHand } from './battleHand.js';
 import { createFrameGate } from '../core/frameGate.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
+import { glyphNode } from './glyphs.js';
 
 /** The longest the scene stays after the battle's last blow (ms). */
 const END_HOLD = 700;
@@ -337,12 +338,36 @@ export function createBattlePanel(el, handlers, report) {
       tagsEl.replaceChildren(...tags.map((t) => {
         const chip = part('span', 'battle-tag');
         chip.dataset.tag = t.split(' ')[0];
-        chip.textContent = t;
+        // An elite's affix is a badge of its own (gold, its glyph); a status wears its glyph too.
+        const affix = tagAffix(t);
+        if (affix) chip.dataset.affix = affix;
+        const g = tagGlyph(t);
+        if (g) chip.append(glyphNode(g, 'glyph battle-tag__glyph'));
+        chip.append(t);
         chip.title = tagNote(t);
         return chip;
       }));
     }
     setText(intentEl, intent ?? '');
+  }
+  /** The place's terms, as pills under the turn: each tap says what it does. */
+  function renderTerms(pills) {
+    if (!el.terms) return;
+    const key = pills.map((p) => p.text).join('|');
+    if (el.terms.dataset.key === key) return;
+    el.terms.dataset.key = key;
+    el.terms.hidden = pills.length === 0;
+    el.terms.replaceChildren(...pills.map((p) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'battle-term';
+      if (p.good) b.dataset.good = '';
+      b.textContent = p.text;
+      b.title = p.note;
+      b.setAttribute('aria-label', p.note);
+      b.addEventListener('click', () => showToast(p.note));
+      return b;
+    }));
   }
   function renderPlates(enemies, table) {
     el.you.hidden = false;
@@ -378,6 +403,7 @@ export function createBattlePanel(el, handlers, report) {
     const b = sc.battle;
     const table = { ...battleTable(b), threat: battleThreat(b) };
     setText(el.turn, table.turn);
+    renderTerms(battleTermPills(sc.terms, sc.ground));
     setText(el.status, describeBattleStatus(b));
     setText(el.hint, describeHint(b, pending));
     setText(el.energy.firstElementChild, String(table.energy));

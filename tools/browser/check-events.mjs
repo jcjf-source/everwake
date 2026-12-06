@@ -81,6 +81,7 @@ const state = () => s.ev(`(() => {
     focused: document.activeElement?.dataset?.option ?? document.activeElement?.id ?? null,
     message: document.getElementById('event-message').textContent,
     outcome: document.getElementById('event-outcome-text').textContent,
+    carried: document.querySelector('#event-text.event-carried .event-carried__text')?.textContent ?? '',
     lines: [...document.querySelectorAll('#event-outcome-lines li')].map((li) => li.textContent),
     next: document.getElementById('event-next').textContent,
     fits: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5,
@@ -211,12 +212,18 @@ try {
     const index = event.options.findIndex((o) => !o.requires && !fights(o));
     await tapSelector(`#event-options button[data-option="${index}"]`, vp.mobile);
     st = await state();
-    check(st.stage === 'outcome' && st.outcome.length > 0, tag(`the option's outcome (${st.outcome})`));
+    // An option that leads to a find goes straight to the pick, what it did at its head (ui/eventPanel.js);
+    // any other shows its outcome.
+    const straight = st.stage === 'pick';
+    check(straight ? st.carried.length > 0 : st.stage === 'outcome' && st.outcome.length > 0,
+      tag(`the option's outcome (${straight ? `on the pick: ${st.carried}` : st.outcome})`));
     if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-ruins.png`);
-    const followUp = /Go on/.test(st.next);
-    const picks = /Choose a find/.test(st.next);
-    await tapSelector('#event-next', vp.mobile);
-    st = await state();
+    const followUp = !straight && /Go on/.test(st.next);
+    const picks = straight ? st.title === 'Choose one' : /Choose a find/.test(st.next);
+    if (!straight) {
+      await tapSelector('#event-next', vp.mobile);
+      st = await state();
+    }
     if (picks) {
       // W04: the pick, then what it gave.
       check(st.open && st.stage === 'pick' && st.title === 'Choose one', tag(`Choose a find opens the pick (${st.stage} ${st.title})`));

@@ -21,7 +21,8 @@ import { battleCardDef, cardAs, canHone } from '../data/battleCards.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { relicDef } from '../data/relics.js';
 import { loreDef } from '../data/lore.js';
-import { toolDef } from '../data/research.js';
+import { toolDef, PROJECTS } from '../data/research.js';
+import { cardTags } from '../data/battleCards.js';
 import { describeUses } from './pouchText.js';
 import { itemDef, rarityOf } from '../data/items.js';
 import { itemIcon, bundleIcon, relicIcon, roomIcon } from './iconArt.js';
@@ -29,6 +30,8 @@ import { catchText } from './relicText.js';
 import { glyphDef } from '../data/glyphs.js';
 import { EVENTS } from '../data/events.js';
 import { prizeText } from './poiText.js';
+import { MASTERY } from '../data/expeditionTuning.js';
+import { wakeAmount } from './wakeText.js';
 
 /** "filterMask" → "Filter mask". */
 export function idName(id) {
@@ -96,12 +99,128 @@ export function optionNature(option, available = true) {
   return option.risk ? 'risk' : 'act';
 }
 
-/** The scene: `{ title, text, options }` (options from optionButtons, each with its `nature`: optionNature). */
+/** What a `reward` effect's pick is called on an option's chip. */
+const POOL_CHIP = Object.freeze({
+  satchel: 'Supplies', cache: 'A cache', reliquary: 'A relic', materials: 'Materials',
+  technique: 'A technique', hone: 'Hone a card', cut: 'Cut a card', master: 'Master a technique',
+});
+const POOL_GLYPH = Object.freeze({ reliquary: 'relic', technique: 'card', hone: 'card', cut: 'card', master: 'learn' });
+
+/**
+ * The chips one effect stands for, before they are merged across an
+ * option's outcomes: `[{ key, glyph?, icon?, text, tone, n? }]`. `key` says
+ * which chips are the same thing in two outcomes (so one can be sure and
+ * the other a maybe); `n` is a number to merge by (health, Wake).
+ */
+function effectChips(effect) {
+  const [kind, v] = Object.entries(effect)[0];
+  switch (kind) {
+    case 'reward': return [{ key: `reward:${v}`, glyph: POOL_GLYPH[v] ?? 'find', text: POOL_CHIP[v] ?? 'A find', tone: 'gain' }];
+    case 'items': return Object.entries(v).map(([id, n]) => (n > 0
+      ? { key: `item+:${id}`, icon: itemIcon(id), text: bundleText({ [id]: n }).replace(/^/, '+'), tone: 'gain' }
+      : { key: `item-:${id}`, icon: itemIcon(id), text: bundleText({ [id]: -n }).replace(/^/, '−'), tone: 'loss' }));
+    case 'heal': return [{ key: 'heal', glyph: 'health', n: v, tone: 'gain' }];
+    case 'damage': return [{ key: 'damage', glyph: 'health', n: v, tone: 'loss' }];
+    case 'wake': return [{ key: v > 0 ? 'wake' : 'settle', n: Math.abs(v), tone: v > 0 ? 'wake' : 'settle' }];
+    case 'settle': return [{ key: 'settle', n: 4, tone: 'settle', text: 'The land settles' }];
+    case 'battle': return [{ key: 'battle', glyph: 'fight', text: `Fight: ${v.enemies.map((id) => ENEMY_TYPES[id]?.name ?? idName(id)).join(', ')}`, tone: 'fight' }];
+    case 'card': return [{ key: `card:${v}`, glyph: 'card', text: battleCardDef(v)?.name ?? idName(v), tone: 'gain' }];
+    case 'blueprint': return [{ key: 'blueprint', glyph: 'learn', text: 'A blueprint', tone: 'gain' }];
+    case 'teach': return [{ key: 'teach', glyph: 'learn', text: 'A technique, for good', tone: 'gain' }];
+    case 'glyph': return [{ key: 'glyph', glyph: 'learn', text: 'A warden’s mark', tone: 'gain' }];
+    case 'inscription': return [{ key: 'inscription', glyph: 'learn', text: 'Copy the marks', tone: 'gain' }];
+    case 'relic': return [{ key: `relic:${v}`, glyph: 'relic', text: relicDef(v)?.name ?? idName(v), tone: 'gain' }];
+    case 'lead': return [{ key: 'lead', glyph: 'map', text: 'A lead', tone: 'gain' }];
+    case 'lore': return [{ key: 'lore', glyph: 'learn', text: 'Lore', tone: 'gain' }];
+    case 'study': return [{ key: 'study', glyph: 'learn', text: `Learn the ${(anomalyDef(v)?.name ?? idName(v)).toLowerCase()}`, tone: 'gain' }];
+    case 'reveal': return [{ key: 'reveal', glyph: 'map', text: 'Maps the land', tone: 'gain' }];
+    case 'pass': return [{ key: 'pass', glyph: 'find', text: 'Opens the way', tone: 'gain' }];
+    case 'spawn': return [{ key: 'spawn', glyph: 'stir', text: 'Something stirs', tone: 'loss' }];
+    case 'chain': return [{ key: 'chain', glyph: 'more', text: 'More to it', tone: 'plain' }];
+    default: return [];
+  }
+}
+
+/** A merged chip's words, from the numbers its outcomes carry (`ns`, at least one). */
+function chipWords(c, ns) {
+  const lo = Math.min(...ns);
+  const hi = Math.max(...ns);
+  const span = lo === hi ? `${lo}` : `${lo}–${hi}`;
+  switch (c.key) {
+    case 'heal': return `+${span} health`;
+    case 'damage': return `−${span} health`;
+    // The Wake is told in words, never as a number (docs/GAME_DESIGN.md).
+    case 'wake': return cap(wakeAmount(hi));
+    case 'settle': return c.text ?? (hi >= 4 ? 'The land settles' : 'The land settles a little');
+    default: return c.text;
+  }
+}
+
+/** The order chips are shown in: what you get first, then what it costs. */
+const TONE_ORDER = Object.freeze({ gain: 0, fight: 1, loss: 2, wake: 3, settle: 4, plain: 5 });
+
+/**
+ * What an option will do, as chips (`{ glyph?, icon?, text, tone, maybe }`),
+ * read from its outcomes as written. A chip every outcome shares is sure; one
+ * that only some outcomes have is a `maybe`: a gamble shows what may happen,
+ * never how likely it is. What a follow-up scene holds is not given away
+ * (a `chain` is only "More to it"). At most `max` chips, the sure ones first.
+ * @param {object} option the event's option (data/events.js)
+ */
+export function optionChips(option, max = 4) {
+  const outcomes = option.outcomes ?? [];
+  if (!outcomes.length) return [];
+  const merged = new Map();
+  outcomes.forEach((o, i) => {
+    const seenHere = new Set();
+    for (const e of o.effects ?? []) {
+      for (const c of effectChips(e)) {
+        const m = merged.get(c.key) ?? { ...c, ns: [], in: new Set() };
+        if (c.n !== undefined) {
+          // Two of the same in one outcome add up (two Wake effects are one cost).
+          if (seenHere.has(c.key)) m.ns[m.ns.length - 1] += c.n; else m.ns.push(c.n);
+        }
+        m.in.add(i);
+        seenHere.add(c.key);
+        merged.set(c.key, m);
+      }
+    }
+  });
+  return [...merged.values()]
+    .map((m) => ({
+      glyph: m.glyph ?? (m.key === 'wake' ? 'wake' : m.key === 'settle' ? 'settle' : undefined),
+      icon: m.icon, tone: m.tone,
+      text: m.ns.length ? chipWords(m, m.ns) : m.text,
+      maybe: m.in.size < outcomes.length,
+    }))
+    .sort((a, b) => (a.maybe - b.maybe) || (TONE_ORDER[a.tone] - TONE_ORDER[b.tone]))
+    .slice(0, max)
+    .map(({ glyph, icon, ...rest }) => ({ ...rest, ...(glyph ? { glyph } : {}), ...(icon ? { icon } : {}) }));
+}
+
+/** The word on an option's left, by its nature (optionNature): what kind of choice it is, before it is read. */
+export const NATURE_TAG = Object.freeze({ fight: 'Fight', risk: 'Risky', tool: 'Uses', locked: 'Locked', leave: 'Leave', act: null });
+
+/**
+ * The scene: `{ title, text, hint, options }` (options from optionButtons,
+ * each with its `nature`: optionNature, its `tag`: NATURE_TAG, and its
+ * `chips`: optionChips). `hint` is the event's one-line hint, shown in place
+ * of the text when the scene is folded (a kind of site met before).
+ */
 export function sceneView(event, options) {
   return {
     title: event.title,
     text: event.text,
-    options: optionButtons(options).map((b) => ({ ...b, nature: optionNature(event.options[b.index] ?? {}, b.enabled) })),
+    hint: event.hint ?? null,
+    options: optionButtons(options).map((b) => {
+      const option = event.options[b.index] ?? {};
+      const nature = optionNature(option, b.enabled);
+      const chips = optionChips(option);
+      // A leave option's risk line ("The land settles") is said by its chip.
+      const risk = nature === 'leave' && chips.length ? null : b.risk;
+      const said = chips.map((c) => (c.maybe ? `maybe ${c.text}` : c.text)).join(', ');
+      return { ...b, risk, nature, tag: NATURE_TAG[nature], chips, label: said ? `${b.label}. ${said}` : b.label };
+    }),
   };
 }
 
@@ -292,21 +411,65 @@ export function describeSceneEvent(e) {
 
 /** What each pool's pick says above its choices. */
 export const POOL_TEXT = Object.freeze({
-  satchel: 'Inside, a few things worth carrying. You can take one.',
-  cache: 'A cache, packed by someone who meant to come back. You can take one thing.',
-  reliquary: 'Old things, set aside with care. You can take one.',
-  materials: 'Good materials, more than you can carry. You can take one bundle.',
-  rooms: 'The place goes on. Going further in wakes the land a little more, and what lies deeper is better kept. Choose a way, or leave.',
-  technique: 'The fight taught you something. Take one technique into your deck for this expedition, or none.',
-  hone: 'Time and quiet to work on what you know. Hone one card: every copy of it plays better for this expedition. A technique you have mastered keeps its hone for good.',
-  cut: 'A lighter deck draws what matters more often. Put one card out of your deck for this expedition, or none.',
-  master: 'Master one technique in your deck: it starts in your deck on every expedition from now on. Or raise one you have mastered a rank.',
+  satchel: 'Take one.',
+  cache: 'A cache someone meant to come back for. Take one thing.',
+  reliquary: 'Old things, set aside with care. Take one.',
+  materials: 'More than you can carry. Take one bundle.',
+  rooms: 'Going further in wakes the land a little more; what lies deeper is better. Choose a way, or leave.',
+  technique: 'Take one technique into your deck for this expedition, or none.',
+  hone: 'Hone one card for this expedition: every copy plays better.',
+  cut: 'Cut one card for this expedition: what matters comes round sooner.',
+  master: 'Master one technique: it starts in your deck on every expedition from now on. Or raise one a rank.',
 });
 
 /** What the trade says above its choices (a `cut` pick with `trade`). */
-export const TRADE_TEXT = 'The technique is yours. One of the cards you set out with can make way for it, so your deck changes instead of only growing. Put one out of your deck for this expedition, or keep them all.';
+export const TRADE_TEXT = 'The technique is yours. Swap out one of the cards you set out with, or keep them all.';
 /** What a lone beast's spoils say above their choices (a `satchel` pick with `spoils`). */
-export const SUPPLIES_TEXT = 'A small fight pays in small things. You can take one. Packs, guards and the dangerous ones teach you something.';
+export const SUPPLIES_TEXT = 'A small fight pays in small things: take one. Packs, guards and elites teach techniques.';
+
+/** The numbers a card's hone changes, read from the card as it is and as it would be. */
+const DIFF_FIELDS = Object.freeze([
+  ['attack', (d) => d.attack?.bonus, (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v)}`],
+  ['hits', (d) => d.attack?.hits, (v) => `${v}`],
+  ['block', (d) => d.block, (v) => `${v}`],
+  ['Ward', (d) => d.ward, (v) => `${v}`],
+  ['Bleed', (d) => d.bleed, (v) => `${v}`],
+  ['Burn', (d) => d.burn, (v) => `${v}`],
+  ['Expose', (d) => d.expose, (v) => `${v}`],
+  ['Stagger', (d) => d.stagger, (v) => `${v}`],
+  ['Focus', (d) => d.focus, (v) => `${v}`],
+  ['Might', (d) => d.might, (v) => `${v}`],
+  ['draw', (d) => d.draw, (v) => `${v}`],
+  ['heal', (d) => d.heal, (v) => `${v}`],
+  ['next turn block', (d) => d.later?.block, (v) => `${v}`],
+  ['energy', (d) => d.cost, (v) => `${v}`],
+]);
+
+/**
+ * What honing card `id` changes, as "Block 3 → 5 · attack +0 → +1", or null when
+ * none of its numbers change (its words do: the caller says the honed text).
+ */
+export function honeDiff(id) {
+  const now = battleCardDef(id);
+  const honed = cardAs(id, true);
+  if (!now || !honed) return null;
+  const parts = [];
+  for (const [label, get, fmt] of DIFF_FIELDS) {
+    const a = get(now);
+    const b = get(honed);
+    if (a === b || (a === undefined && b === undefined)) continue;
+    // A spell's bonus is its own power, not an attack bonus.
+    if (label === 'attack' && now.attack?.spell) { parts.push(`Spell damage ${a ?? 0} → ${b ?? 0}`); continue; }
+    const word = label[0].toUpperCase() + label.slice(1);
+    parts.push(`${word} ${fmt(a ?? 0)} → ${fmt(b ?? 0)}`);
+  }
+  return parts.length ? parts.join(' · ') : null;
+}
+
+/** The Workshop projects (data/research.js) a material or sample goes into, by name. */
+function usedFor(itemId) {
+  return Object.values(PROJECTS).filter((p) => p.levels.some((l) => (l.items?.[itemId] ?? 0) > 0)).map((p) => p.name);
+}
 
 /**
  * One choice of a pick (systems/rewards.js) as a button:
@@ -316,8 +479,16 @@ export const SUPPLIES_TEXT = 'A small fight pays in small things. You can take o
 export function choiceText(c, ctx) {
   if (c.items) {
     const ids = Object.keys(c.items);
-    // What each thing in it does: +12 health, +3 attack; materials say nothing.
-    const said = ids.filter((id) => itemKind(id) !== 'material').map((id) => `${itemNoun(id)} ${effectText(id)}`);
+    // What each thing in it does: +12 health, +3 attack. Materials and samples say what they are for,
+    // and how many you would have.
+    const plain = (id) => itemKind(id) === 'material' || itemKind(id) === 'sample';
+    const said = ids.filter((id) => !plain(id)).map((id) => `${itemNoun(id)} ${effectText(id)}`);
+    for (const id of ids.filter(plain)) {
+      const have = ctx.carried?.(id);
+      const uses = usedFor(id);
+      const bits = [have !== undefined ? `${cap(itemNoun(id, 2))} ${have} → ${have + c.items[id]}` : null, uses.length ? `for ${uses.slice(0, 2).join(', ')}` : null];
+      if (bits.some(Boolean)) said.push(bits.filter(Boolean).join(' · '));
+    }
     return { text: cap(bundleText(c.items)), detail: said.length ? cap(said.join(' · ')) : null };
   }
   if (c.card) {
@@ -333,12 +504,20 @@ export function choiceText(c, ctx) {
   }
   if (c.hone) {
     const now = battleCardDef(c.hone);
-    // A mastered technique keeps the hone: said first, since it is the one that lasts.
-    return { text: `Hone ${now?.name ?? idName(c.hone)}`, detail: `${ctx.mastered?.(c.hone) ? 'Mastered: it stays honed for good. ' : ''}Now: ${now.about} Honed: ${cardAs(c.hone, true).about}` };
+    // Only what changes, in numbers ("Block 5 → 8"); the card shows the rest. A mastered technique
+    // keeps the hone: said first, since it is the one that lasts.
+    const diff = honeDiff(c.hone) ?? `Honed: ${cardAs(c.hone, true).about}`;
+    return { text: `Hone ${now?.name ?? idName(c.hone)}`, detail: `${ctx.mastered?.(c.hone) ? 'Mastered: it stays honed for good. ' : ''}${diff}` };
   }
   if (c.cut) {
     const def = cardAs(c.cut, ctx.honed?.(c.cut));
-    return { text: `Cut ${def?.name ?? idName(c.cut)}`, detail: `One copy leaves your deck. ${def.about}` };
+    // What it does to the deck, in numbers: its size, and the copies of this card.
+    const size = ctx.deckSize?.();
+    const copies = ctx.copies?.(c.cut);
+    const detail = size !== undefined && copies !== undefined
+      ? `Deck ${size} → ${size - 1} · ${def.name} ${copies} → ${copies - 1} ${copies - 1 === 1 ? 'copy' : 'copies'}`
+      : `One copy leaves your deck. ${def.about}`;
+    return { text: `Cut ${def?.name ?? idName(c.cut)}`, detail };
   }
   if (c.master) {
     const def = battleCardDef(c.master);
@@ -351,7 +530,10 @@ export function choiceText(c, ctx) {
         ? { text: `${def?.name ?? idName(c.master)} to rank II`, detail: `It starts honed on every expedition. ${cardAs(c.master, true).about}` }
         : { text: `${def?.name ?? idName(c.master)} to rank III`, detail: `Second nature: it no longer takes a place among your mastered techniques, and counts twice towards its disciplines. ${cardAs(c.master, honed || rank >= 2).about}` };
     }
-    return { text: `Master ${def?.name ?? idName(c.master)}${honed ? '+' : ''}`, detail: `It starts in your deck${honed ? ', honed,' : ''} on every expedition. ${cardAs(c.master, honed).about}` };
+    // Why it matters: it starts every expedition, and it takes one of the places (the card shows what it does).
+    const count = ctx.masteredCount?.();
+    const places = count !== undefined ? ` Mastered ${count} → ${count + 1} of ${MASTERY.most}.` : '';
+    return { text: `Master ${def?.name ?? idName(c.master)}${honed ? '+' : ''}`, detail: `It starts in your deck${honed ? ', honed,' : ''} on every expedition.${places}` };
   }
   const d = relicDef(c.relic);
   return { text: `Relic: ${d?.name ?? idName(c.relic)}`, detail: `${d.upside} Catch: ${catchText(c.relic, ctx.known(c.relic))}` };
@@ -367,6 +549,8 @@ export function cardFaceOf(id, { honed = false, kind = null, charges = null } = 
 }
 
 const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+/** A build's name on a technique's tag (data/battleCards.js BUILD_TAGS). */
+const BUILD_WORD = Object.freeze({ bleed: 'Bleed', burn: 'Burn', expose: 'Expose', guard: 'Guard', flurry: 'Flurry', spell: 'Spells', control: 'Control', followUp: 'Follow-up' });
 /** The rarest piece of gear in a bundle of items, or null if it holds none. */
 export function bundleRarity(items) {
   const found = Object.keys(items ?? {}).map(rarityOf).filter(Boolean);
@@ -394,7 +578,13 @@ export function choiceFace(c, ctx) {
   }
   if (c.card) return { kind: 'card', tag: 'Charged card', card: cardFaceOf(c.card, { kind: 'charged', charges: ctx.charges?.(c.card) ?? null }) };
   if (c.room) return { kind: 'room', tag: 'A way on', card: null, icon: roomIcon(c.room) };
-  if (c.technique) return { kind: 'technique', tag: 'Technique', card: cardFaceOf(c.technique, { honed: !!ctx.honed?.(c.technique) }) };
+  if (c.technique) {
+    // It fits what the deck is becoming: the build it shares most with the techniques you hold.
+    const builds = ctx.builds?.() ?? {};
+    const fit = cardTags(c.technique).filter((t) => builds[t] > 0).sort((a, b) => builds[b] - builds[a])[0];
+    const tag = fit ? `Technique · ${BUILD_WORD[fit] ?? fit} ×${builds[fit]}` : 'Technique';
+    return { kind: 'technique', tag, fit: fit ?? null, card: cardFaceOf(c.technique, { honed: !!ctx.honed?.(c.technique) }) };
+  }
   if (c.hone) return { kind: 'hone', tag: ctx.mastered?.(c.hone) ? 'Hone for good' : 'Hone', card: cardFaceOf(c.hone, { honed: true }) };
   if (c.cut) return { kind: 'cut', tag: 'Cut', card: cardFaceOf(c.cut, { honed: !!ctx.honed?.(c.cut) }) };
   if (c.master) return { kind: 'master', rankUp: (ctx.rank?.(c.master) ?? 0) >= 1, tag: (ctx.rank?.(c.master) ?? 0) >= 1 ? 'Rank up' : 'Master', card: cardFaceOf(c.master, { honed: !!ctx.honed?.(c.master) || (ctx.rank?.(c.master) ?? 0) >= 1 }) };

@@ -47,9 +47,9 @@
   flex-wrap: wrap;
   padding: 0.5rem max(1rem, env(safe-area-inset-right, 0px)) 0.15rem max(1rem, env(safe-area-inset-left, 0px));
 }
-.battle-dialog h2 { margin: 0; font-size: 1.6rem; color: #f0b9a8; }
+.battle-dialog h2 { margin: 0; font-size: var(--fs-xxl); color: #f0b9a8; }
 .battle-dialog h2::after { display: none; }
-.battle-top__turn { margin: 0; font-size: 0.95rem; letter-spacing: 0.05em; color: var(--fog); font-variant-numeric: tabular-nums; }
+.battle-top__turn { margin: 0; font-size: var(--fs-m); letter-spacing: 0.05em; color: var(--fog); font-variant-numeric: tabular-nums; }
 .battle-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* The fight: the picture, and under each figure its name, health and what it will do. */
@@ -83,7 +83,7 @@
   border-radius: 7px;
   background: rgba(13, 20, 18, 0.84);
   border: 1px solid rgba(201, 169, 92, 0.3);
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
   line-height: 1.2;
   text-align: center;
   pointer-events: none;
@@ -92,21 +92,28 @@
 /* An elite (data/elites.js): a gold plate, its name in gold, its affix the first of its tags. */
 .battle-enemy[data-elite] { border-color: rgba(240, 178, 62, 0.85); box-shadow: 0 0 0 1px rgba(240, 178, 62, 0.3), 0 0 14px rgba(240, 178, 62, 0.25); }
 .battle-enemy[data-elite] .battle-plate__name { color: #f4c66a; }
-.battle-enemy[data-elite] .battle-plate__name::before { content: "◆ "; font-size: 0.7em; vertical-align: 0.15em; }
+.battle-enemy[data-elite] .battle-plate__name::before { content: "★ "; font-size: 0.75em; vertical-align: 0.1em; }
 /* A champion: a brighter plate with a double edge, and two gems. */
 .battle-enemy[data-elite="champion"] { border-color: #f4c66a; box-shadow: 0 0 0 1px rgba(13, 20, 18, 0.9), 0 0 0 3px rgba(240, 178, 62, 0.8), 0 0 20px rgba(240, 178, 62, 0.45); }
-.battle-enemy[data-elite="champion"] .battle-plate__name::before { content: "◆◆ "; }
-.battle-plate__name { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; line-height: 1; letter-spacing: 0.02em; }
+.battle-enemy[data-elite="champion"] .battle-plate__name::before { content: "★★ "; }
+.battle-plate__name { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-l); line-height: 1; letter-spacing: 0.02em; }
 /* A plate is as wide as its hex: a long name ("Skeleton") shrinks to fit it rather than running under the next plate. */
 .battle-plate { container-type: inline-size; }
-.battle-plate__name { font-size: clamp(0.66rem, 20cqi, 1.2rem); letter-spacing: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A long elite name ("Vengeful Skeleton") goes onto two lines rather than being cut off. */
+.battle-plate__name { font-size: clamp(0.8rem, 18cqi, 1.2rem); letter-spacing: 0; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .battle-bar { position: relative; display: block; width: 100%; height: 18px; border-radius: 8px; overflow: hidden; background: #0a0f0d; border: 1px solid #2c3a33; }
 .battle-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#d2705a, #9c4534); transition: width 0.35s ease-out; }
 .battle-plate--you .battle-bar i { background: linear-gradient(#8fb887, #5c8558); }
-.battle-bar b { position: relative; display: block; font-size: 0.76rem; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
+.battle-bar b { position: relative; display: block; font-size: var(--fs-s); line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
 .battle-plate__tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 3px; }
 .battle-plate__tags:empty { display: none; }
-.battle-tag { padding: 1px 6px; border-radius: 8px; font-size: 0.76rem; font-weight: 600; background: #26332d; white-space: nowrap; }
+.battle-tag { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 8px; font-size: var(--fs-s); font-weight: 600; background: #26332d; white-space: nowrap; }
+.battle-tag__glyph { width: 1em; height: 1em; }
+/* An elite's affix: a gold badge, read before its statuses. */
+.battle-tag[data-affix] { background: #3a2c10; color: #ffd27a; border: 1px solid rgba(240, 178, 62, 0.85); box-shadow: 0 0 8px rgba(240, 178, 62, 0.25); }
+.battle-tag[data-tag="Exposed"] { background: #3a2a14; color: #f2c47a; }
+.battle-tag[data-tag="Staggered"] { background: #2a2a3a; color: #c8c4e8; }
+.battle-tag[data-tag="Asleep"] { background: #1f2a3a; color: #a8c4e4; }
 .battle-tag[data-tag="Block"], .battle-tag[data-tag="Dodging"] { background: #24384a; color: var(--steel); }
 .battle-tag[data-tag="Bleed"] { background: #3a1b16; color: #eea08f; }
 .battle-tag[data-tag="Burn"] { background: #40260e; color: #f2b46a; }
@@ -121,7 +128,7 @@
   animation: battle-losing 0.7s ease-in-out infinite alternate;
 }
 @keyframes battle-losing { from { opacity: 0.5; } to { opacity: 1; } }
-.battle-enemy__intent { color: var(--fog); font-weight: 700; font-size: 0.92rem; }
+.battle-enemy__intent { color: var(--fog); font-weight: 700; font-size: var(--fs-s); }
 /* A plate's edge takes the colour of what its enemy means to do; a heavy blow's glows. */
 .battle-enemy[data-intent="attack"] { border-color: rgba(214, 96, 78, 0.6); }
 .battle-enemy[data-heavy] { border-color: #e0604e; animation: battle-heavy 0.55s ease-in-out infinite alternate; }
@@ -144,8 +151,9 @@
 .battle-enemy[data-intent="roar"] .battle-enemy__intent { color: #e2b072; }
 /* A small figure has a narrow plate: the badge over the figure says what it will do. */
 .battle-plate.is-narrow { padding: 2px 3px 3px; }
-.battle-plate.is-narrow .battle-enemy__intent { display: none; }
-.battle-plate.is-narrow .battle-plate__name { font-size: clamp(0.66rem, 20cqi, 0.95rem); }
+/* A narrow plate keeps what its enemy will do, smaller: a Bleed rider is not lost on a phone. */
+.battle-plate.is-narrow .battle-enemy__intent { font-size: var(--fs-xs); line-height: 1.15; }
+.battle-plate.is-narrow .battle-plate__name { font-size: clamp(0.8rem, 18cqi, 0.95rem); }
 
 /* What is happening, the piles and the actions. */
 .battle-controls {
@@ -180,7 +188,7 @@
   padding: 0.18rem 0.52rem 0.18rem 0.3rem;
   border-color: rgba(206, 179, 114, 0.55);
   background: linear-gradient(180deg, rgba(35, 44, 38, 0.94), rgba(18, 24, 21, 0.96));
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
 }
 .battle-belt-card[data-disabled="true"] { opacity: 0.5; }
@@ -195,9 +203,9 @@
   border: 1px solid rgba(206, 179, 114, 0.65);
   color: var(--gold-hi);
   font-weight: 700;
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
 }
-.battle-belt-card__uses { color: var(--gold); font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+.battle-belt-card__uses { color: var(--gold); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .battle-controls > * { pointer-events: auto; }
 /* Brief readable toast for inspections, status explanations and unplayable-card refusals; hint stays screen-reader only. */
 .battle-dialog__hint { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -210,7 +218,7 @@
   border-radius: 999px;
   background: rgba(12, 17, 15, 0.86);
   color: var(--parchment);
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
   line-height: 1.3;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
   pointer-events: none;
@@ -226,7 +234,7 @@
 .battle-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
 .battle-dialog__choices[hidden], .battle-choices[hidden], .battle-cancel[hidden] { display: none; }
 .battle-choice, .battle-cancel, .battle-basic { min-height: var(--tap); }
-.battle-choice, .battle-cancel { font-size: 1rem; }
+.battle-choice, .battle-cancel { font-size: var(--fs-m); }
 .battle-choice { border-color: var(--gold); color: var(--parchment); }
 .battle-corner { display: contents; }
 /*
@@ -297,7 +305,7 @@
 .battle-orb b { font-size: calc(var(--orb) * 0.36); line-height: 1; }
 .battle-orb span { display: none; font-size: calc(var(--orb) * 0.085); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; }
 .battle-orb.is-empty { filter: saturate(0.5) brightness(0.8); }
-.battle-pilebox { display: grid; justify-items: center; gap: 5px; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fog); }
+.battle-pilebox { display: grid; justify-items: center; gap: 5px; font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fog); }
 .battle-pilebox--draw { grid-area: draw; }
 .battle-pilebox--discard { grid-area: discard; }
 .battle-pilebox span { display: none; }
@@ -315,7 +323,7 @@
   color: var(--gold-hi);
   font-family: inherit;
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: var(--fs-s);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: transform 0.14s ease, box-shadow 0.14s ease;
@@ -350,8 +358,8 @@
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72);
 }
 .battle-pile-view__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.battle-pile-view__head h3 { margin: 0; font-size: 1.05rem; color: var(--parchment); }
-.battle-pile-view__note { margin: 0; font-size: 0.82rem; color: var(--fog); }
+.battle-pile-view__head h3 { margin: 0; font-size: var(--fs-m); color: var(--parchment); }
+.battle-pile-view__note { margin: 0; font-size: var(--fs-s); color: var(--fog); }
 .battle-pile-view__cards {
   margin: 0;
   padding: 4px 2px;
@@ -367,9 +375,9 @@
   pointer-events: none;
   justify-self: center;
 }
-.battle-pile-view__empty { grid-column: 1 / -1; margin: 16px 0; text-align: center; color: var(--fog); font-size: 0.9rem; }
+.battle-pile-view__empty { grid-column: 1 / -1; margin: 16px 0; text-align: center; color: var(--fog); font-size: var(--fs-s); }
 .battle-basics { grid-area: basics; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.battle-basic { justify-content: center; min-height: 3.7rem; padding: 0 0.2rem; font-size: 1rem; letter-spacing: 0; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55); }
+.battle-basic { justify-content: center; min-height: 3.7rem; padding: 0 0.2rem; font-size: var(--fs-m); letter-spacing: 0; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55); }
 .battle-basic--end { color: #1a1408; font-weight: 700; background: linear-gradient(180deg, #e3c780, #b8964c); border-color: var(--gold-hi); }
 .battle-basic--end:hover { color: #1a1408; background: linear-gradient(180deg, #f0d695, #c5a258); }
 .battle-basic:disabled { opacity: 0.45; cursor: default; }
@@ -458,12 +466,13 @@
 .battle-card__about {
   min-height: calc(var(--card-w) * 0.37);
   padding: calc(var(--card-w) * 0.05) calc(var(--card-w) * 0.085) 0;
-  font-size: calc(var(--card-w) * 0.085);
+  /* Never below a size that can be read on a small card (a pick, the Pack). */
+  font-size: max(calc(var(--card-w) * 0.09), 11px);
   line-height: 1.22;
 }
 .battle-card__foot {
   padding: calc(var(--card-w) * 0.02) 0 calc(var(--card-w) * 0.07);
-  font-size: calc(var(--card-w) * 0.062);
+  font-size: max(calc(var(--card-w) * 0.062), 9px);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -547,11 +556,11 @@
   .battle-orb { --orb: clamp(112px, calc(var(--card-w) * 0.7), 160px); }
   .battle-orb span { display: block; }
   .battle-pilebox span { display: block; }
-  .battle-pile { --pile-w: calc(var(--card-w) * 0.45); border-radius: 6px; font-size: 1.35rem; box-shadow: inset 0 0 0 2px #1b2420, inset 0 0 0 3px var(--gold), 2px 2px 0 #18201c, 3px 3px 0 #33453a, 5px 5px 0 #18201c, 6px 6px 0 #33453a, 0 10px 16px rgba(0, 0, 0, 0.5); }
+  .battle-pile { --pile-w: calc(var(--card-w) * 0.45); border-radius: 6px; font-size: var(--fs-xl); box-shadow: inset 0 0 0 2px #1b2420, inset 0 0 0 3px var(--gold), 2px 2px 0 #18201c, 3px 3px 0 #33453a, 5px 5px 0 #18201c, 6px 6px 0 #33453a, 0 10px 16px rgba(0, 0, 0, 0.5); }
   .battle-pile.is-empty { box-shadow: inset 0 0 0 1px #33453a; }
   .battle-basics { grid-template-columns: minmax(10rem, 1fr); gap: 0.55rem; }
-  .battle-basic { min-height: 3.9rem; font-size: 1.3rem; padding: 0 1.1rem; }
-  .battle-basic--end { order: 9; min-height: 4.6rem; font-size: 1.45rem; }
+  .battle-basic { min-height: 3.9rem; font-size: var(--fs-xl); padding: 0 1.1rem; }
+  .battle-basic--end { order: 9; min-height: 4.6rem; font-size: var(--fs-xl); }
 }
 /* A phone on its side has little height: smaller corners, and no standing hint. */
 @media (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
@@ -559,9 +568,9 @@
   .battle-pile { --pile-w: calc(var(--card-w) * 0.45); }
   .battle-pilebox span { display: none; }
   .battle-basics { grid-template-columns: minmax(7.4rem, 1fr); gap: 5px; }
-  .battle-basic { min-height: 44px; font-size: 1rem; }
-  .battle-basic--end { min-height: 52px; font-size: 1.1rem; }
-  .battle-dialog h2 { font-size: 1.25rem; }
+  .battle-basic { min-height: 44px; font-size: var(--fs-m); }
+  .battle-basic--end { min-height: 52px; font-size: var(--fs-l); }
+  .battle-dialog h2 { font-size: var(--fs-l); }
 }
 @media (prefers-reduced-motion: reduce) {
   .battle-card, .battle-bar i, .battle-bar u { transition: none; }
@@ -571,7 +580,7 @@
 }
 /* A narrow screen: four actions share a row, so their words may take two short lines. */
 @media (max-width: 859px) and (min-height: 501px) {
-  .battle-basic { font-size: 0.98rem; line-height: 1.12; }
+  .battle-basic { font-size: var(--fs-m); line-height: 1.12; }
 }
 /* A phone held upright: the four actions in two rows of two, so none has to break its words ("Use item"), beside the orb and the piles. */
 @media (max-width: 520px) and (min-height: 501px) {

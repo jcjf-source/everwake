@@ -43,9 +43,43 @@ export function projectGives(def, level = 1) {
   return '';
 }
 
+/** What each tool opens up in play, said first on its row (its `about` is how it is made). */
+const TOOL_PLAY = Object.freeze({
+  rope: 'Climb cliffs, shafts and towers: new options at sites.',
+  lantern: 'Fight in the dark with your full hand, and light dark places.',
+  mask: 'Walk through Mirefog unharmed.',
+  raft: 'Cross deep water.',
+  picks: 'Cross mountains.',
+});
+
+/** A project's headline: what it does for you in play, in one line. */
+export function projectHeadline(def, level = 1) {
+  if (def.tool) return TOOL_PLAY[def.tool] ?? TOOLS[def.tool].about;
+  return `${projectGives(def, level)}.`;
+}
+
+/**
+ * A project's costs as chips (ui/glyphs.js chipNode): `[{ item?, text, tone }]`, green when you
+ * have enough, red when you are short. `item`: the item whose picture it shows.
+ */
+export function needChips(needs) {
+  return needs.map((n) => {
+    const ok = n.have >= n.need;
+    const tone = ok ? 'gain' : 'loss';
+    switch (n.kind) {
+      case 'item': return { item: n.id, text: `${n.need} ${itemNoun(n.id, n.need)} (${n.have})`, tone };
+      case 'lore': return { glyph: 'learn', text: `${n.need} lore (${n.have})`, tone };
+      case 'research': return { glyph: 'tool', text: PROJECTS[n.id]?.name ?? n.id, tone };
+      case 'knownRelics': return { glyph: 'relic', text: `${n.need} relics known (${n.have})`, tone };
+      default: return { text: describeResearchNeed(n), tone };
+    }
+  });
+}
+
 /**
  * One row of the Workshop (systems/research.js researchView projects):
- * `{ name, about, detail, note, button, label, done }`.
+ * `{ name, about, headline, chips, detail, note, button, label, done }`
+ * (`headline`: what it does in play; `chips`: its costs against what you have).
  */
 export function projectRow(p) {
   const multi = p.max > 1;
@@ -60,6 +94,8 @@ export function projectRow(p) {
   }
   return {
     name, about: p.def.about, detail, note, done,
+    headline: projectHeadline(p.def, done ? p.level : p.level + 1),
+    chips: done ? [] : needChips(p.needs),
     button: done ? 'Done' : 'Research',
     label: done ? `${p.def.name}: researched` : `Research ${p.def.name}${multi ? ` level ${p.level + 1}` : ''}${note ? `: ${note}` : ''}`,
   };

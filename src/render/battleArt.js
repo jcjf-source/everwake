@@ -145,6 +145,7 @@ export const lineupIndexAt = (h, count) => (h && h.r === 0 && h.q >= 2 && h.q < 
 /** What a floating number is coloured, by tone. */
 const TONES = Object.freeze({
   damage: 'rgb(244,120,104)', heavy: 'rgb(255,222,138)', block: 'rgb(156,196,228)', break: 'rgb(168,240,220)', heal: 'rgb(156,214,150)', status: 'rgb(232,200,128)', miss: 'rgb(214,214,206)',
+  affix: 'rgb(255,206,96)', // an elite's affix at work (ui/battleFx.js)
 });
 
 /** Draw a crisp transient impact burst (slash, heavy, parry, or ward shatter) centred at (x, y). */

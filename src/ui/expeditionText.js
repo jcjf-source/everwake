@@ -343,6 +343,29 @@ export function effectText(id, amount) {
   }
 }
 
+/** Each upgrade's effect as a short noun, for its headline. */
+const HEADLINE = Object.freeze({
+  maxHealth: (n) => `+${n} max health`,
+  sight: (n) => `+${n} sight`,
+  stealth: (n) => `−${n} enemy notice range`,
+  gather: (n) => `+${n} per gather, no Wake`,
+  pouch: (n) => `+${plural(n, 'card', 'cards')} in the pouch`,
+  stride: (n) => `${n}% less Wake on new ground`,
+});
+/** The glyph an upgrade's headline wears (ui/glyphs.js). */
+const UPGRADE_GLYPH = Object.freeze({ maxHealth: 'health', sight: 'wakeful', stealth: 'leave', gather: 'find', pouch: 'card', stride: 'settle' });
+
+/**
+ * An upgrade's headline: what it gives now and what the next level makes it,
+ * "+4 → +8 max health" ("+4 max health" before the first level; the total once full).
+ */
+export function upgradeHeadline(u) {
+  const say = HEADLINE[UPGRADES[u.id].effect] ?? ((n) => `+${n}`);
+  if (u.next === null) return say(u.now);
+  if (u.level === 0) return say(u.next);
+  return say(u.now).replace(/^([+−]?\d+%?)/, (m) => `${m} → ${say(u.next).match(/^[+−]?\d+%?/)?.[0] ?? ''}`);
+}
+
 /** One row of the upgrade list (progression.upgradeView): text for the row and its button. */
 export function upgradeRow(u) {
   const level = `Level ${u.level}/${u.max}`;
@@ -357,6 +380,10 @@ export function upgradeRow(u) {
   return {
     name: u.def.name,
     level,
+    // What it does, first and big ("+4 → +8 max health"); its name and level under it, its flavour on hover.
+    headline: upgradeHeadline(u),
+    glyph: UPGRADE_GLYPH[UPGRADES[u.id].effect] ?? 'insight',
+    short: `${u.def.name} · ${u.level} of ${u.max}`,
     about: u.def.about,
     detail: `${now} · ${next}`,
     button: u.cost === null ? 'Learned' : `Learn · ${u.cost}`,

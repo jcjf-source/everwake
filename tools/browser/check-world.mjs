@@ -84,7 +84,9 @@ const travelling = async () => (await text('selection-readout')).startsWith('Tra
  * with `keepSave`, storage is left as it is (a reload).
  */
 async function load({ game = null, keepSave = false } = {}) {
-  const url = `${s.appUrl}?seed=${SEED}&view=${VIEW}`;
+  // `all=1`: everything on screen from the start and no first-time hints (ui/firstTime.js), so the checks
+  // see every control; the newcomer's view is the tour's (tools/browser/tour.mjs).
+  const url = `${s.appUrl}?seed=${SEED}&view=${VIEW}&all=1`;
   if (game && !keepSave) await s.openSave(SLOT.SAVE_KEY, serializeGame(game), { url });
   else {
     if (!keepSave) await s.send('Storage.clearDataForOrigin', { origin: new URL(s.appUrl).origin, storageTypes: 'local_storage' });

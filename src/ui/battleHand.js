@@ -17,7 +17,7 @@
  * reaches it; the pointer is read on the whole scene, going by where the
  * cards rest.
  */
-import { createCardFace } from './cardFace.js';
+import { createCardFace, setCardNumbers } from './cardFace.js';
 import { CARD_RATIO, HAND_FOOT, HAND_SHOWS, cardWidth, handSlots, keptCount, peekScale, slotAt, spring } from './handLayout.js';
 
 /** How far the pointer must move before a press is a drag and not a tap (CSS px). */
@@ -118,6 +118,8 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     if (c.armed) b.setAttribute('aria-pressed', 'true'); else b.removeAttribute('aria-pressed');
     // Follow-up: lit while you have struck this turn (ui/battleText.js `ready`).
     b.classList.toggle('is-chained', !!c.ready);
+    // What it comes to now: Might, Focus or a Follow-up change it mid-turn.
+    setCardNumbers(b, c.numbers ?? null);
   }
   /** `view` is no longer a card in the hand: nothing reaches it. */
   function retire(view) {

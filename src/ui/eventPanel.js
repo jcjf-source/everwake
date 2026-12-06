@@ -34,6 +34,7 @@ import { sceneView, lineTone, placeKicker } from './eventText.js';
 import { createCardFace } from './cardFace.js';
 import { ensureCardArtDefs } from './cardArt.js';
 import { iconSvg } from './iconArt.js';
+import { chipRow } from './glyphs.js';
 
 /**
  * @param {{ dialog: HTMLDialogElement, title: HTMLElement, text: HTMLElement, options: HTMLElement,
@@ -87,11 +88,61 @@ export function createEventPanel(el, handlers) {
     el.banner?.show(place ?? null);
   }
 
+  /** Is the scene's text folded to its hint (a scene met before)? */
+  let folded = false;
+  /** The outcome carried onto the pick that follows it (no screen of its own): `{ text, lines }`, or null. */
+  let carried = null;
+
+  /** The scene's text, or its hint with a "Read it all" link that unfolds `full`. */
+  function showText(text, full) {
+    el.text.replaceChildren(document.createTextNode(text));
+    el.dialog.toggleAttribute('data-folded', !!full);
+    if (!full) return;
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'event-more';
+    more.textContent = 'Read it all';
+    more.addEventListener('click', (e) => {
+      e.stopPropagation();
+      folded = false;
+      showText(full, null);
+    });
+    el.text.append(' ', more);
+  }
+
+  /** What an outcome did, as big tokens (gains green, losses red, the Wake amber), before its words. */
+  function outcomeTokens(lines) {
+    const ul = document.createElement('ul');
+    ul.className = 'event-outcome__lines';
+    ul.replaceChildren(...lines.map((line) => {
+      const li = document.createElement('li');
+      li.textContent = line;
+      li.dataset.tone = lineTone(line);
+      return li;
+    }));
+    return ul;
+  }
+
   function renderPick(v) {
     stage = 'pick';
     el.dialog.dataset.stage = stage;
+    el.dialog.removeAttribute('data-folded');
     setText(el.title, v.title);
-    setText(el.text, v.text);
+    if (carried) {
+      // The option just taken led straight here: what it did heads the pick, then the pick's own line.
+      const said = document.createElement('span');
+      said.className = 'event-carried__text';
+      said.textContent = carried.text;
+      const intro = document.createElement('span');
+      intro.className = 'event-carried__pick';
+      intro.textContent = v.text;
+      el.text.replaceChildren(...(carried.lines.length ? [outcomeTokens(carried.lines)] : []), said, intro);
+      el.text.classList.add('event-carried');
+      carried = null;
+    } else {
+      el.text.classList.remove('event-carried');
+      setText(el.text, v.text);
+    }
     const items = v.choices.map((c) => {
       const li = document.createElement('li');
       const b = document.createElement('button');
@@ -173,11 +224,16 @@ export function createEventPanel(el, handlers) {
     showPlace(sc.place);
     if (sc.pick) return renderPick(sc.pick);
     const v = sceneView(sc.event, sc.options);
+    el.text.classList.remove('event-carried');
     stage = 'choose';
     el.dialog.dataset.stage = stage;
     delete el.options.dataset.pick;
     setText(el.title, v.title);
-    setText(el.text, v.text);
+    // A scene met before is folded to its one-line hint, with its full text a tap away (ui/firstTime.js).
+    const met = !!(sc.event.id && el.seen?.has(`event:${sc.event.id}`));
+    el.seen?.mark(`event:${sc.event.id}`);
+    folded = met && !!v.hint && v.hint !== v.text;
+    showText(folded ? v.hint : v.text, folded ? v.text : null);
     el.options.replaceChildren(...v.options.map((o) => {
       const li = document.createElement('li');
       const b = document.createElement('button');
@@ -197,6 +253,8 @@ export function createEventPanel(el, handlers) {
       label.className = 'event-option__label';
       label.textContent = o.text;
       body.append(label);
+      // What it will do, as chips (ui/eventText.js optionChips): what you get and what it costs, before any words.
+      if (o.chips?.length && o.enabled) body.append(chipRow(o.chips, 'chips event-option__chips'));
       for (const [cls, line] of [['event-option__risk', o.risk], ['event-option__need', o.need]]) {
         if (!line) continue;
         const s = document.createElement('span');
@@ -204,7 +262,18 @@ export function createEventPanel(el, handlers) {
         s.textContent = line;
         body.append(s);
       }
-      b.append(key, body, markOf(o.nature));
+      // The kind of choice in a word under its mark (Fight, Risky, Uses, Leave), read before the label.
+      const side = document.createElement('span');
+      side.className = 'event-option__side';
+      side.append(markOf(o.nature));
+      if (o.tag) {
+        const tag = document.createElement('span');
+        tag.className = 'event-option__tag';
+        tag.setAttribute('aria-hidden', 'true');
+        tag.textContent = o.tag;
+        side.append(tag);
+      }
+      b.append(key, body, side);
       li.append(b);
       return li;
     }));
@@ -227,6 +296,8 @@ export function createEventPanel(el, handlers) {
       return li;
     }));
     el.outcomeLines.hidden = view.lines.length === 0;
+    // What changed comes first and big; the words after it (css: .event-outcome[data-told]).
+    el.outcome.toggleAttribute('data-told', view.lines.length > 0);
     setText(el.next, view.next.text);
     el.next.setAttribute('aria-label', view.next.label);
     setText(el.message, '');
@@ -300,7 +371,7 @@ export function createEventPanel(el, handlers) {
   function playIntro(withPicture) {
     endIntro();
     if (!MOTION) return;
-    const words = spreadWords(el.text, el.text.textContent);
+    const words = folded ? 0 : spreadWords(el.text, el.text.textContent);
     const later = (ms, fn) => introTimers.push(setTimeout(fn, ms));
     const step = (name) => { el.dialog.dataset.intro = name; };
     const toText = () => { step('text'); later(words + INTRO.after, endIntro); };
@@ -324,6 +395,12 @@ export function createEventPanel(el, handlers) {
     const picking = stage === 'pick';
     const r = picking ? handlers.onPick(index) : handlers.onChoose(index);
     if ('refused' in r) { setText(el.message, r.refused); return; }
+    // An option that leads straight to a pick shows no outcome screen: what it did heads the pick.
+    if (!picking && r.straightOn) {
+      carried = { text: r.view.text, lines: r.view.lines };
+      advance();
+      return;
+    }
     if (!(picking && r.straightOn)) { renderOutcome(r.view); return; }
     // A pick taken: light the tile, let the others fall back, and go on.
     stage = 'taken';

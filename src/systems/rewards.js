@@ -20,10 +20,10 @@
  * Pure apart from what taking a choice gives. Simulation only (no DOM).
  */
 import { REWARD_POOLS, DECK_POOL_IDS, isRelicEntry } from '../data/rewards.js';
-import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned, isMastered, masteryRank } from './deck.js';
+import { drawDeckPick, deckChoiceKind, takeDeckChoice, isHoned, isMastered, masteryRank, deckCards, deckSize, deckBuilds, masteryLeft, masteredTechniques } from './deck.js';
 import { pickWeighted, lootKind } from '../data/items.js';
 import { resolveGear } from '../data/gearLoot.js';
-import { takeItems, packFullEvent } from './inventory.js';
+import { takeItems, packFullEvent, countOf } from './inventory.js';
 import { findCard, chargeCapOf, maxChargesOf, pouchCapacityOf } from './pouch.js';
 import { relicRule, relicsNotCarried, gainRelic } from './relics.js';
 import { bandPickItems, bandPickExtra } from './bands.js';
@@ -99,6 +99,14 @@ export function pickContextOf(game) {
     mastered: (id) => isMastered(game, id),
     // Mastery ranks: the rank a mastered technique is at (0 when not mastered).
     rank: (id) => masteryRank(game, id),
+    // For the pick's words (ui/eventText.js): the deck's size and copies, the builds it holds, the
+    // mastery places taken and left, and what the pack holds of a thing.
+    deckSize: () => deckSize(game),
+    copies: (id) => deckCards(game)[id] ?? 0,
+    builds: () => deckBuilds(game),
+    masteredCount: () => masteredTechniques(game).length,
+    masteryLeft: () => masteryLeft(game),
+    carried: (id) => (game.player.inventory ? countOf(game.player.inventory, id) : 0),
   };
 }
 

@@ -11,7 +11,7 @@
  * The pending choice is UI state only: nothing is saved and nothing happens
  * until an action is taken.
  */
-import { termText } from '../data/battleModifiers.js';
+import { BATTLE_MODIFIERS, termText } from '../data/battleModifiers.js';
 import { ENEMY_TYPES, patternOf } from '../data/enemies.js';
 import { AFFIXES, affixDef, rankOf } from '../data/elites.js';
 import { ITEMS } from '../data/items.js';
@@ -19,6 +19,7 @@ import { BASIC_STRIKE, battleCardDef, isTechnique } from '../data/battleCards.js
 import { BATTLE_ENERGY, USE_COST } from '../systems/battle.js';
 import { describeBundle, itemNoun } from './itemText.js';
 import { chargedName } from './pouchText.js';
+import { KEYWORDS as CARD_KEYWORDS } from './cardFace.js';
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const nameOf = (type) => lower(ENEMY_TYPES[type].name);
@@ -62,16 +63,41 @@ export function tagNote(tag) {
   const key = String(tag ?? '').split(' ')[0];
   if (Object.hasOwn(TAG_NOTES, key)) return TAG_NOTES[key];
   const lowerKey = key.toLowerCase();
-  const affix = Object.values(AFFIXES).find((a) => a.name.toLowerCase() === lowerKey);
-  if (affix) return `${affix.name}: ${affix.about}`;
+  const affix = Object.values(AFFIXES).find((a) => a.name.toLowerCase() === lowerKey) ?? AFFIXES[tagAffix(tag)];
+  if (affix) return `${affix.name}: ${affix.about}${AFFIX_ANSWER[affix.id] ? ` ${AFFIX_ANSWER[affix.id]}` : ''}`;
   return tag;
 }
+
+/**
+ * What the place does to a fight, as pills for the whole of it:
+ * `[{ text, note, good }]`. `terms`: data/battleModifiers.js ids
+ * (systems/battleFlow.js fightTermsOf); `ground`: the ground's own rules
+ * (terrainBattleRules: Ward in the woods, energy on high ground).
+ */
+export function battleTermPills(terms = [], ground = {}) {
+  const GOOD = new Set(['asleep', 'readied', 'rubble', 'hallowed']);
+  const pills = terms.map((id) => BATTLE_MODIFIERS[id]).filter(Boolean)
+    .map((m) => ({ text: m.name, note: `${m.name}: ${m.about}`, good: GOOD.has(m.id) }));
+  if (ground.startWard) pills.push({ text: `Cover · Ward ${ground.startWard}`, note: `Cover: the trees give you Ward ${ground.startWard} as the fight starts.`, good: true });
+  if (ground.firstEnergy) pills.push({ text: 'High ground · +1 energy', note: 'High ground: 1 more energy on your first turn.', good: true });
+  return pills;
+}
+
+/** How to fight each affix, in a few words (docs/GAME_DESIGN.md "Elites"). */
+export const AFFIX_ANSWER = Object.freeze({
+  enraged: 'End it fast.',
+  warded: 'Break or go round its block: spells, Bleed, big hits.',
+  vengeful: 'Block first, or use Reach and spells.',
+  wakeful: 'No sleeping or staggering it.',
+  hushed: 'The land hears it after the fight: mind the Wake.',
+  rallying: 'Its kin come in already hurt: strike them all.',
+});
 
 /** What an enemy's named step is called when it acts ("charges into you"), by step name. */
 const ATTACK_VERB = Object.freeze({
   charge: 'charges into you', bite: 'bites', lunge: 'lunges at you', mob: 'mobs you', blast: 'looses its light at you', maul: 'mauls you',
   hammer: 'brings its hammer down', sweep: 'sweeps its hammer round',
-  counter: 'strikes back', parry: 'parries and strikes back', coil: 'bites from its coil', hackles: 'snaps back at you',
+  counter: 'strikes back', vengeance: 'answers your blow (Vengeful)', parry: 'parries and strikes back', coil: 'bites from its coil', hackles: 'snaps back at you',
 });
 /** What a waiting step looks like when it happens. */
 const WAIT_TEXT = Object.freeze({
@@ -109,7 +135,7 @@ export function describeBattleEvent(e) {
     case 'battleMend': return `${cardName(e.card)}: your bleeding stops`;
     case 'battleLater': return `${cardName(e.card)}: set by for your next turn`;
     case 'battleKept': return '';
-    case 'battleNoise': return '';
+    case 'battleNoise': return e.hushed !== undefined ? `${cardName(e.card)} is loud, and the hushed one makes it twice as loud` : '';
     case 'battleResisted': return e.status === 'staggered' ? `${The(e.enemy)} can’t be staggered` : `${The(e.enemy)} will not sleep`;
     case 'battleCardSpent': return `${cardName(e.card)} is spent`;
     case 'battleExhausted': return '';
@@ -205,18 +231,49 @@ export function enemyNames(enemies) {
   return out;
 }
 
-/** One affix of enemy `e` as a plate tag, a word and a number at most (a plate is narrow): "Enraged +1", "Vengeful ↩3". */
+/**
+ * One affix of enemy `e` as a plate badge: what it does in two or three words
+ * and a number, not its name (the name is on the plate already, and the badge
+ * has to be read in a glance): "Grows +1", "Hits back 3", "Loud ×2".
+ */
 function affixTag(battle, e, affix) {
   switch (affix) {
-    case 'enraged': return e.fury >= AFFIXES.enraged.most ? 'Enraged' : `Enraged +${AFFIXES.enraged.rage}`;
-    case 'warded': return `Warded +${AFFIXES.warded.block}`;
+    case 'enraged': return e.fury >= AFFIXES.enraged.most ? 'Grown full' : `Grows +${AFFIXES.enraged.rage}`;
+    case 'warded': return `Re-blocks ${AFFIXES.warded.block}`;
     case 'vengeful': {
       const d = e.intent?.kind === 'counter' ? null : battle.previewCounter(e.id);
-      return d ? `Vengeful ↩${d.each}` : 'Vengeful';
+      return d ? `Hits back ${d.each}` : 'Hits back';
     }
-    case 'hushed': return `Hushed ×${AFFIXES.hushed.noise}`;
+    case 'wakeful': return 'Can’t sleep';
+    case 'hushed': return `Loud ×${AFFIXES.hushed.noise}`;
+    case 'rallying': return 'Brought kin';
     default: return affixDef(affix)?.name ?? String(affix);
   }
+}
+
+/** Which affix a badge's first word stands for (affixTag), and the older wordings ("Vengeful ↩3"). */
+const AFFIX_BY_WORD = Object.freeze({
+  grows: 'enraged', grown: 'enraged', 're-blocks': 'warded', hits: 'vengeful', 'can’t': 'wakeful', loud: 'hushed', brought: 'rallying',
+  enraged: 'enraged', warded: 'warded', vengeful: 'vengeful', wakeful: 'wakeful', hushed: 'hushed', rallying: 'rallying',
+});
+
+/** The affix a plate tag stands for, or null. */
+export function tagAffix(tag) {
+  const id = AFFIX_BY_WORD[String(tag ?? '').split(' ')[0].toLowerCase()];
+  return id ?? null;
+}
+
+/** The glyph a status word is drawn with (ui/glyphs.js). */
+const STATUS_GLYPH = Object.freeze({
+  Block: 'block', Ward: 'ward', Bleed: 'bleed', Burn: 'burn', Exposed: 'exposed', Staggered: 'staggered', Asleep: 'asleep',
+  Might: 'might', Focus: 'focus', Rage: 'enraged', Dodging: 'block',
+});
+
+/** The glyph a plate tag is drawn with: an affix's own, a status's, or null (a trait, in words). */
+export function tagGlyph(tag) {
+  const affix = tagAffix(tag);
+  if (affix) return affix;
+  return STATUS_GLYPH[String(tag ?? '').split(' ')[0]] ?? null;
 }
 
 /** An elite's or a champion's affixes as plate tags, in order; none for a plain enemy. */
@@ -571,11 +628,20 @@ export function describeHint(battle, pending) {
         : ' It answers each strike: play block first and the answer lands on your block.';
     return `${left}${parry} The enemies then do what they show.${battle.rules?.().noFlee ? ' Your Weeping Stone won’t let you flee.' : ''}`;
   }
+  // A card picked up says what its keywords mean (the glossary a hover shows on its face).
+  const card = pending.source.kind === 'card' ? battle.cardAt?.(pending.source.index) : null;
+  const gloss = card ? glossaryOf(card.about) : '';
   switch (resolveChoice(battle, pending).stage) {
     case 'item': return 'Choose what to use';
-    case 'target': return 'Tap an enemy (or a button below)';
+    case 'target': return `Tap an enemy (or a button below)${gloss ? `. ${gloss}` : ''}`;
     default: return 'That cannot be done now';
   }
+}
+
+/** What the keywords in a card's text mean (ui/cardFace.js KEYWORDS), as one line, or ''. */
+export function glossaryOf(about) {
+  const found = Object.keys(CARD_KEYWORDS).filter((k) => new RegExp(`\\b${k}\\b`).test(String(about ?? '')));
+  return found.map((k) => CARD_KEYWORDS[k]).join(' ');
 }
 
 /** A card's picture, by what it mainly does: 'spell', 'attack', 'heal', 'block', 'dodge', 'power' (a lasting gift) or 'trick'. */
@@ -598,6 +664,8 @@ export function battleHandButtons(battle, pending) {
     const def = battleCardDef(c.id);
     return {
       index, card: c.id, name, title: c.name, about: c.about, cost: c.cost, enabled, why: enabled ? '' : why, charges: c.charges, honed: c.honed,
+      // What it comes to now, big on its face (systems/battle.js cardNumbers).
+      numbers: battle.cardNumbers?.(index) ?? null,
       art: cardArt(def), retain: !!def.retain, school: def.school ?? null, rarity: def.rarity,
       // Follow-up: it gets its follow-up if played now (you have struck this turn).
       ready: !!def.followUp && (p.struck ?? 0) > 0,
