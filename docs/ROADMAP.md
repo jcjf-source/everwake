@@ -154,6 +154,7 @@ Seven reviewers, one per part of the game, read the code, ran the simulators and
 ## The lands and the centre
 The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a central one, crossed in a fixed order, each with its own sanctuary and a guardian at its pass. Only the first guardian is built. Hold the rest until the combat above has been played and settled.
 - [x] The first guardian (2026-11-30): the pass at the middle of the north-east edge, its stair, the Stair-warden and its scene, the Warden's Seal. Beating it is the goal of the game as it stands; what lies beyond is not built.
+- [x] The goal told on a new world (2026-12-06): "You must defeat the Stair-warden", as a title over the map and in the readout, once per world
 - [ ] Play the walk to the pass and the fight by hand; its numbers come from the battle lab only
 - [ ] Approve or revise the rest of the draft
 - [ ] Break it into tasks

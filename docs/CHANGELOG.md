@@ -5,6 +5,18 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Music that rises with the Wake
+- Two new recorded tracks. The calm pair still take turns in the Quiet; **"The World Stirs"** plays at Stirring, **"The World Stirs More"** at Restless, and "The Wrong Victory" now waits for Surging and Breaking (it came in at Restless). Each change is the same four-second crossfade (`audio/music.js setTense(level)`, `tracks.high` a list).
+- Not listened to: the change is in which file plays when, checked by reading only.
+
+### The goal, told once
+- A new world tells its wanderer what they are there to do: **"You must defeat the Stair-warden"**. It is a title over the map once who sets out has been chosen, and the readout's line until the first tap (in place of the hint on how to move, which is back after it).
+- **Once per world:** when a world is made (the first visit, or Menu → World), not on setting out on a later expedition and not when a saved game is continued (`ui/worldFx.js GOAL`, `GOAL_MOMENT`; main.js `beginNewWorld`).
+- On a phone held upright there is no room for the title and the brief ("Before you go far") at once: the brief waits until the title has passed, and the title is a little smaller there so it takes two lines.
+- A new world or an imported save takes down a title left over from the world before (`adopt`).
+- It is named as the game names it everywhere else.
+- Tests: `tests/worldFx.test.js`, `tests/momentCard.test.js`; the browser check starts a new world and checks the title waits behind the wanderer, is then on screen over no control on all four viewports, and that a continued game is not told it.
+
 ### The December review: fights worth having, places that differ
 A seven-part review of the game (cards, enemies, pacing, sites, world, rewards, feel) against one complaint: battles are a chore after the first couple, and the sites feel identical. Its ten most-voted changes, in the order it ranked them. **Saves from before this do not load** (save format 36): enemies, fights and scenes changed shape.
 

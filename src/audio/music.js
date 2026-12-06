@@ -14,11 +14,12 @@
  * - **Recorded tracks** (`tracks`, MP3 files in src/audio/assets/): where they
  *   are given they are the music, and the synthesised score only plays until
  *   the first of them sounds, or if one cannot be loaded. The calm tracks
- *   take turns, each fading into the next as it ends; while the Wake is high
- *   (`setTense`) the high track plays in their place, looping, and the calm
- *   one waits where it was. Every change is a crossfade. They are streamed
- *   (an audio element each, fetched when first played), not decoded whole,
- *   so three long tracks cost little memory and nothing at start-up.
+ *   take turns, each fading into the next as it ends; as the Wake rises
+ *   (`setTense`, a level) the high track of that level plays in their
+ *   place, looping, and the calm one waits where it was. Every change is a
+ *   crossfade. They are streamed (an audio element each, fetched when first
+ *   played), not decoded whole, so long tracks cost little memory and
+ *   nothing at start-up.
  * - **Volume** (`setVolume`, 0 to 1) is remembered too (`everwake-volume`;
  *   full with nothing saved). The level follows its square, so the slider
  *   sounds even along its length. It scales the score and the tracks alike.
@@ -57,8 +58,9 @@ function impulse(ctx, seconds = globalThis.matchMedia?.('(pointer: coarse)').mat
 
 /**
  * @param {{ storage?: Storage | null, prefersReducedMotion?: boolean, seed?: number | (() => number), onChange?: (on: boolean) => void,
- *   tracks?: { calm: string[], high: string } | null }} [opts]
- *   `tracks`: URLs of the recorded music: the calm tracks, which take turns, and the one for a high Wake.
+ *   tracks?: { calm: string[], high: string[] } | null }} [opts]
+ *   `tracks`: URLs of the recorded music: the calm tracks, which take turns, and the ones for a
+ *   rising Wake, one for each level of `setTense` from 1 up.
  */
 export function createMusic({ storage = null, prefersReducedMotion = false, seed = 0, onChange = () => {}, context = null, tracks = null } = {}) {
   let saved = null;
@@ -100,7 +102,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   let players = null;
   let current = null;
   let calmIndex = 0;
-  let tense = false;
+  let tense = 0;
   let live = false;
   let broken = false;
   let retry = false;
@@ -149,7 +151,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       trackOut.gain.value = 0;
       trackOut.connect(ctx.destination);
       const calm = tracks.calm.map((url) => player(url, tracks.calm.length === 1));
-      players = { calm, high: player(tracks.high, true) };
+      players = { calm, high: tracks.high.map((url) => player(url, true)) };
       calmIndex = ((typeof seed === 'function' ? seed() : seed) >>> 0) % calm.length;
     } catch {
       players = null;
@@ -194,7 +196,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (reverb && out && !reverbConnected) {
       try { reverb.connect(out); reverbConnected = true; } catch { /* ignore */ }
     }
-    for (const p of [...players.calm, players.high]) p.el.pause();
+    for (const p of [...players.calm, ...players.high]) p.el.pause();
     current = null;
     settle(0.8);
   }
@@ -248,10 +250,10 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (to === from) play(to); else switchTo(to, true);
   }
 
-  /** Make the right track the one that sounds: the high one while the Wake is high, else the calm one whose turn it is. */
+  /** Make the right track the one that sounds: the high one of the Wake's level, else the calm one whose turn it is. */
   function syncTracks() {
     if (!players || broken || !on || !ctx) return;
-    const want = tense ? players.high : players.calm[calmIndex];
+    const want = tense ? players.high[tense - 1] : players.calm[calmIndex];
     if (want !== current) switchTo(want);
     else if (want.el.paused) play(want);
   }
@@ -406,12 +408,13 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       mood = { id: next.id, intensity: next.intensity };
     },
     /**
-     * Is the Wake high (past half)? While it is, the high track plays in place of the calm ones.
-     * Only matters where there are recorded tracks.
+     * How high the Wake is, as a level: 0 (the calm tracks take turns), or 1 and up (the high track of
+     * that level plays in their place; past the last, the last). Only matters where there are recorded tracks.
      */
     setTense(next) {
-      if (tense === !!next) return;
-      tense = !!next;
+      const level = Math.max(0, Math.min(tracks?.high.length ?? 0, Math.floor(Number(next)) || 0));
+      if (tense === level) return;
+      tense = level;
       if (unlocked) syncTracks();
     },
     /** The recorded track sounding now (its URL), or null (none has started, or they cannot be played): for checks. */

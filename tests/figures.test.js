@@ -5,7 +5,9 @@ import { POI_TYPE_IDS } from '../src/data/pois.js';
 import { FOG } from '../src/world/mapMemory.js';
 import { BASE_HEX_SIZE } from '../src/render/camera.js';
 import { createTiltView, project } from '../src/render/tiltView.js';
+import { readFileSync } from 'node:fs';
 import { MODEL_KEYS, buildModel, MODEL_SCALE } from '../src/render/figureModels.js';
+import { parseGlb } from '../src/render/glbLoader.js';
 import {
   mapFigures, battleFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
 } from '../src/render/figurePlace.js';
@@ -200,4 +202,19 @@ test('stone, herbs and berries stand in their hexes as models; deadfall and fish
   assert.ok(clearings.some((x) => x.at.q === 1 && x.at.r === 1), 'trees keep off it');
   assert.equal(figures.filter((f) => f.key === 'deadfall').length, 0);
   assert.equal(mapFigures({ ...frameAt(10), nodeAt: frame.nodeAt }).figures.length, 0, 'small hexes keep the glyphs');
+});
+
+test('Blender GLB pack contains every model and supports dynamic wanderer cloak/lantern tinting', () => {
+  const glb = parseGlb(readFileSync(new URL('../assets/models/everwake-figures.glb', import.meta.url)));
+  for (const key of MODEL_KEYS) assert.ok(glb.has(key), `GLB contains ${key}`);
+  const moss = buildModel('player:moss:amber');
+  const oxblood = buildModel('player:oxblood:wisp');
+  assert.equal(moss.attributes.position.count, oxblood.attributes.position.count);
+  assert.ok(moss.attributes.position.count === glb.get('player').pos.length / 3, 'uses Blender player geometry');
+  let diff = 0;
+  for (let i = 0; i < moss.attributes.color.array.length; i++) {
+    if (Math.abs(moss.attributes.color.array[i] - oxblood.attributes.color.array[i]) > 1e-3) diff++;
+  }
+  assert.ok(diff > 30, 'cloak and lantern vertices re-tint dynamically');
+  assert.ok(oxblood.attributes.aGlow.array.some((v) => v > 0.9), 'lantern keeps full emissive glow');
 });

@@ -26,6 +26,7 @@ export const MIME_TYPES = {
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.mp3': 'audio/mpeg',
+  '.glb': 'model/gltf-binary',
 };
 
 /** Resolve a URL path to a file inside ROOT, or null if it escapes ROOT. */

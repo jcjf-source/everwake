@@ -3,7 +3,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stepSound, worldSounds, momentOf, MOMENT_ORDER } from '../src/ui/worldFx.js';
+import { stepSound, worldSounds, momentOf, MOMENT_ORDER, GOAL, GOAL_MOMENT } from '../src/ui/worldFx.js';
 import { SOUND_NAMES } from '../src/audio/sfx.js';
 import { TERRAIN } from '../src/data/terrain.js';
 
@@ -107,6 +107,15 @@ test('the moments: a tier, a band that bites, a Wakestorm, the Hound, the pass, 
   assert.match(momentOf([{ type: 'attuned', name: 'Hollow Waystone' }]).title, /Hollow Waystone/);
   assert.equal(momentOf([{ type: 'setOut', number: 3 }]).title, 'Expedition 3');
   assert.match(momentOf([{ type: 'setOut', number: 4, from: { q: 1, r: 2 } }]).kicker, /waystone/);
+});
+
+test('a new world\'s goal is a moment of its own, the lightest, and no turn brings it', () => {
+  assert.equal(GOAL, 'You must defeat the Stair-warden');
+  assert.deepEqual(GOAL_MOMENT, { kind: 'goal', kicker: '', title: GOAL, tone: 'gold' });
+  assert.equal(MOMENT_ORDER.at(-1), 'goal', 'anything a turn brings takes its place');
+  // Setting out again is told as its expedition, never as the goal.
+  assert.equal(momentOf([{ type: 'setOut', number: 2 }]).title, 'Expedition 2');
+  assert.notEqual(momentOf([{ type: 'setOut', number: 1 }]).kind, 'goal');
 });
 
 test('when a turn holds several, the weightiest is the one shown', () => {
