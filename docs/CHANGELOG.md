@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### A tap in the fog walks you towards it
+- Tapping an unmapped hex no longer only says "Unexplored": it previews a route to the reachable mapped hex nearest it, and a second tap (on the same fog, or on that hex) travels. Routes still cross mapped hexes only, and the hex tapped is never named or targeted, so nothing hidden leaks.
+- Nearest means the nearest ring, and on that ring the hex whose centre lies closest to the tap, then the cheapest route, so a far tap heads the way it points rather than along a grid line. There is no limit on how far away the tap can be (a sighted site still looks 12 rings out).
+- Already as near as the map goes, it still says "Unexplored". While travelling, a fog tap whose nearest hex is where the walk is going only stops; one in another direction stops and previews the new way.
+- `movement.js planTowards` takes `maxReach` and `preferNearest`; `moveIntent.decideTap` uses them for unmapped hexes.
+- Tests: `tests/fog.test.js` (second tap travels, a tap 25 hexes off picks the nearest hex by distance, travelling taps), `tests/gathering.test.js`, `tests/sighting.test.js`.
+
 ### Music that rises with the Wake
 - Two new recorded tracks. The calm pair still take turns in the Quiet; **"The World Stirs"** plays at Stirring, **"The World Stirs More"** at Restless, and "The Wrong Victory" now waits for Surging and Breaking (it came in at Restless). Each change is the same four-second crossfade (`audio/music.js setTense(level)`, `tracks.high` a list).
 - Not listened to: the change is in which file plays when, checked by reading only.
