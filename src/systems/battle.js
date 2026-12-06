@@ -889,10 +889,12 @@ function buildBattle(state) {
       // Spell hush reduces the Wake noise of magic cards (never below 0).
       const baseLoud = Math.max(0, c.loud - (c.attack?.spell || c.school === 'magic' ? rules.spellHush : 0));
       // A hushed elite (data/elites.js): while it stands, the land hears twice as much.
-      const loud = baseLoud * (living().some((e) => e.affixes.includes('hushed')) ? AFFIXES.hushed.noise : 1);
+      const hush = living().find((e) => e.affixes.includes('hushed'));
+      const loud = baseLoud * (hush ? AFFIXES.hushed.noise : 1);
       if (loud > 0) {
         noise = Math.min(MAX_NOISE, noise + loud);
-        events.push({ type: 'battleNoise', card: id, noise: loud, total: noise });
+        // (`hushed`: the enemy that made it louder, so the scene can say so.)
+        events.push({ type: 'battleNoise', card: id, noise: loud, total: noise, ...(hush ? { hushed: hush.id } : {}) });
       }
     }
     const toDraw = (c.draw ?? 0) + (chained?.draw ?? 0) + (firstFollowUp && rules.followUpDraw > 0 ? rules.followUpDraw : 0);
@@ -1076,6 +1078,25 @@ function buildBattle(state) {
       const c = action.type === 'card' ? api.cardAt(action.index) : action.type === 'pouch' ? api.pouchCardAt(action.index) : null;
       if (!c?.attack) return null;
       return blowsOn(e, specOf(c));
+    },
+    /**
+     * The numbers card `index` in hand comes to now, before any enemy's armor, block or weakness:
+     * `{ damage?, hits?, spell?, block?, ward? }` (`damage` each hit, with your attack and Might,
+     * or a spell's power and your Focus; `block` with the fight's rules), or null. For its face.
+     */
+    cardNumbers(index) {
+      const c = api.cardAt(index);
+      if (!c) return null;
+      const out = {};
+      if (c.attack) {
+        const spec = specOf(c);
+        out.damage = spec.spell ? Math.max(1, spec.bonus + player.focus) : damageOf(player.attack + player.might + spec.bonus, 0);
+        out.hits = spec.hits ?? 1;
+        if (spec.spell) out.spell = true;
+      }
+      if (c.block) out.block = Math.max(1, c.block + rules.blockPlus - rules.blockLess);
+      if (c.ward) out.ward = c.ward;
+      return Object.keys(out).length ? out : null;
     },
     /**
      * What the enemies' shown attacks would do to you if you ended the turn

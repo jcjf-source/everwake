@@ -1,0 +1,179 @@
+// The clarity pass: what a choice does is shown before it is read, and the game teaches one thing at a time.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EVENTS } from '../src/data/events.js';
+import { optionChips, sceneView, honeDiff, choiceText, choiceFace } from '../src/ui/eventText.js';
+import { createSeen } from '../src/ui/firstTime.js';
+import { hintsFor, affixHint, HINTS } from '../src/ui/hintText.js';
+import { tagAffix, tagGlyph, tagNote, battleTermPills, glossaryOf } from '../src/ui/battleText.js';
+import { faceText, KEYWORDS } from '../src/ui/cardFace.js';
+import { upgradeHeadline } from '../src/ui/expeditionText.js';
+import { projectHeadline, needChips, projectRow } from '../src/ui/researchText.js';
+import { GLYPHS, glyphSvg } from '../src/ui/glyphs.js';
+import { AFFIX_IDS } from '../src/data/elites.js';
+import { BATTLE_CARDS } from '../src/data/battleCards.js';
+import { PROJECTS } from '../src/data/research.js';
+import { LEAVE_OPTION } from '../src/systems/sites.js';
+
+const words = (chips) => chips.map((c) => `${c.maybe ? '?' : ''}${c.text}`);
+
+test('an option shows what it gives and costs as chips: sure ones solid, a gamble’s as maybe', () => {
+  const lid = EVENTS.byId.chestWiredLid;
+  // Lift the lid: a find for sure, a wound maybe.
+  assert.deepEqual(words(optionChips(lid.options[0])), ['Supplies', '?−4 health']);
+  // Follow the wire: a Fire Flask and a find, for some Wake. The Wake in words, never a number.
+  const wire = optionChips(lid.options[1]);
+  assert.deepEqual(words(wire), ['Fire Flask', 'Supplies', 'Some Wake']);
+  assert.deepEqual(wire.map((c) => c.tone), ['gain', 'gain', 'wake']);
+  assert.ok(wire.every((c) => !/\d/.test(c.tone === 'wake' ? c.text : '')));
+  // Leaving a site be settles the land.
+  assert.deepEqual(optionChips(LEAVE_OPTION).map((c) => [c.text, c.tone]), [['The land settles', 'settle']]);
+});
+
+test('every option that does something has a chip, and no chip gives away a follow-up scene', () => {
+  for (const e of EVENTS.list) {
+    for (const o of e.options) {
+      const does = o.outcomes.some((out) => out.effects.length > 0);
+      const chips = optionChips(o);
+      if (does) assert.ok(chips.length > 0, `${e.id}: ${o.label}`);
+      assert.ok(chips.length <= 4, `${e.id}: at most four chips`);
+      const chains = o.outcomes.some((out) => out.effects.some((x) => 'chain' in x));
+      if (chains) assert.ok(!chips.some((c) => /chain|follow/i.test(c.text)));
+    }
+  }
+});
+
+test('the scene view tags each option and puts its chips in its spoken label', () => {
+  const lid = EVENTS.byId.chestWiredLid;
+  const options = lid.options.map((o, index) => ({ index, label: o.label, risk: o.risk ?? null, available: true, missing: [] }));
+  const v = sceneView(lid, options);
+  assert.equal(v.hint, lid.hint);
+  assert.equal(v.options[0].tag, 'Risky');
+  assert.match(v.options[0].label, /maybe −4 health/);
+  assert.equal(v.options[1].tag, null);
+});
+
+test('what this player has seen is kept in the browser, and “show everything” turns teaching off', () => {
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  const seen = createSeen(storage);
+  assert.equal(seen.first('hint:fight'), true);
+  assert.equal(seen.first('hint:fight'), false);
+  assert.equal(createSeen(storage).has('hint:fight'), true, 'it lasts beyond the page');
+  seen.setShowAll(true);
+  assert.equal(seen.has('anything'), true);
+  assert.equal(seen.first('hint:new'), false, 'no hint while everything is shown');
+  seen.reset();
+  seen.setShowAll(false);
+  assert.equal(seen.has('hint:fight'), false);
+  // A forced session (the browser checks) shows everything and writes nothing.
+  const forced = createSeen(storage, { all: true });
+  forced.mark('x');
+  assert.equal(createSeen(storage).has('x'), false);
+  // No storage (private mode): it works for the session.
+  const none = createSeen(null);
+  assert.equal(none.first('a'), true);
+  assert.equal(none.first('a'), false);
+});
+
+test('a turn calls for the hints its events need: the first fight, each affix met, the Wake’s first rise', () => {
+  const battle = { enemies: () => [{ affixes: ['vengeful'] }, { affixes: [] }] };
+  const keys = hintsFor([{ type: 'battleStarted', enemies: ['wolf'] }, { type: 'wakeBand' }], battle).map((h) => h.key);
+  assert.deepEqual(keys, ['fight', 'affix:vengeful', 'wake']);
+  assert.deepEqual(hintsFor([{ type: 'battleEnemyAttack', bleed: 2 }]).map((h) => h.key), ['bleedYou']);
+  for (const id of AFFIX_IDS) {
+    const h = affixHint(id);
+    assert.ok(h.title && h.text && GLYPHS[h.glyph], id);
+  }
+  for (const [key, h] of Object.entries(HINTS)) {
+    assert.ok(GLYPHS[h.glyph], `${key} has a glyph`);
+    assert.ok(h.text.split(/[.!?]\s/).length <= 3, `${key} is short`);
+  }
+});
+
+test('an affix badge says what it does, stands for its affix, and its note says how to fight it', () => {
+  assert.equal(tagAffix('Hits back 3'), 'vengeful');
+  assert.equal(tagAffix('Loud ×2'), 'hushed');
+  assert.equal(tagAffix('Grows +1'), 'enraged');
+  assert.equal(tagAffix('Vengeful ↩3'), 'vengeful', 'the older wording still reads');
+  assert.equal(tagAffix('Bleed 2'), null);
+  assert.equal(tagGlyph('Bleed 2'), 'bleed');
+  assert.equal(tagGlyph('Re-blocks 5'), 'warded');
+  assert.equal(tagGlyph('Scatter'), null);
+  assert.match(tagNote('Hits back 3'), /^Vengeful: .*Block first/);
+});
+
+test('the place’s terms are shown for the whole fight, good ones apart from bad', () => {
+  const pills = battleTermPills(['dark', 'readied'], { startWard: 2, firstEnergy: 1 });
+  assert.deepEqual(pills.map((p) => [p.text, p.good]), [['In the dark', false], ['Ready for it', true], ['Cover · Ward 2', true], ['High ground · +1 energy', true]]);
+  assert.ok(pills.every((p) => p.note.startsWith(p.text.split(' ·')[0])));
+  assert.deepEqual(battleTermPills(), []);
+});
+
+test('a card’s keywords keep their word on its face and their meaning in the glossary', () => {
+  assert.equal(faceText(BATTLE_CARDS.thrust.about), 'Strike. Reach.');
+  assert.equal(faceText(BATTLE_CARDS.veil.about), 'Ward 3.');
+  assert.equal(faceText(BATTLE_CARDS.riposte.about), '5 block. Retain.');
+  assert.equal(glossaryOf(BATTLE_CARDS.thrust.about), KEYWORDS.Reach);
+  assert.equal(glossaryOf('5 block.'), '');
+});
+
+test('a hone says only what changes, in numbers', () => {
+  assert.equal(honeDiff('brace'), 'Block 5 → 8');
+  assert.equal(honeDiff('lunge'), 'Attack +0 → +1 · Block 3 → 5');
+  assert.equal(honeDiff('holdFast'), 'Energy 2 → 1');
+  assert.equal(honeDiff('spark'), 'Spell damage 4 → 6');
+});
+
+test('a cut and a mastery say what they do to the deck; a technique says the build it fits', () => {
+  const ctx = {
+    known: () => false, charges: () => 1, pouchFull: false, honed: () => false, mastered: () => false, rank: () => 0,
+    deckSize: () => 12, copies: () => 2, builds: () => ({ bleed: 2 }), masteredCount: () => 3, carried: () => 4,
+  };
+  assert.equal(choiceText({ cut: 'brace' }, ctx).detail, 'Deck 12 → 11 · Brace 2 → 1 copy');
+  assert.match(choiceText({ master: 'rend' }, ctx).detail, /Mastered 3 → 4 of 8\.$/);
+  assert.equal(choiceFace({ technique: 'rend' }, ctx).tag, 'Technique · Bleed ×2');
+  assert.match(choiceText({ items: { herbs: 3 } }, ctx).detail, /^Herbs 4 → 7 · for /);
+});
+
+test('an upgrade leads with what it does now and next; a Workshop row with what it opens and its costs', () => {
+  const u = (level, now, next) => ({ id: 'survivor', level, now, next, max: 3 });
+  assert.equal(upgradeHeadline(u(0, 0, 4)), '+4 max health');
+  assert.equal(upgradeHeadline(u(1, 4, 8)), '+4 → +8 max health');
+  assert.equal(upgradeHeadline(u(3, 12, null)), '+12 max health');
+  assert.equal(projectHeadline(PROJECTS.lantern), 'Fight in the dark with your full hand, and light dark places.');
+  const chips = needChips([{ kind: 'item', id: 'stone', need: 4, have: 9 }, { kind: 'item', id: 'hollowLightSample', need: 1, have: 0 }]);
+  assert.deepEqual(chips.map((c) => [c.text, c.tone]), [['4 stone (9)', 'gain'], ['1 hollow light sample (0)', 'loss']]);
+  const row = projectRow({ def: PROJECTS.rope, level: 0, max: 1, needs: [{ kind: 'item', id: 'wood', need: 6, have: 13 }], check: { ok: true } });
+  assert.equal(row.chips.length, 1);
+  assert.match(row.headline, /^Climb/);
+});
+
+test('every glyph is a drawable path', () => {
+  for (const [name, d] of Object.entries(GLYPHS)) {
+    assert.match(d, /^M[\d.\s\-,MLHVCSQTAZmlhvcsqtaz]+$/, name);
+    assert.match(glyphSvg(name), /^<svg /);
+  }
+  assert.equal(glyphSvg('nothing'), '');
+});
+
+test('a card in hand says what it comes to now: your attack and Might, a spell’s power and Focus, block', async () => {
+  const { createBattle, restoreBattle } = await import('../src/systems/battle.js');
+  const hex = (q, r) => ({ q, r });
+  const b = createBattle({
+    seedNumber: 4242, origin: hex(3, 3),
+    player: { health: 40, maxHealth: 40, attack: 4, defense: 1, cards: { slash: 4, brace: 2, spark: 2, flurry: 2 }, pack: {} },
+    enemies: [{ id: 1, type: 'wolf', home: hex(5, 3), affixes: [] }],
+  });
+  const data = b.serialize();
+  data.hand = ['slash', 'brace', 'spark', 'flurry'];
+  const r = restoreBattle(data, 4242);
+  assert.ok(r.ok, r.error);
+  const battle = r.battle;
+  const focus = battle.player().focus;
+  assert.deepEqual(battle.cardNumbers(0), { damage: 4 + BATTLE_CARDS.slash.attack.bonus, hits: 1 });
+  assert.deepEqual(battle.cardNumbers(1), { block: BATTLE_CARDS.brace.block });
+  assert.deepEqual(battle.cardNumbers(2), { damage: BATTLE_CARDS.spark.attack.bonus + focus, hits: 1, spell: true });
+  assert.equal(battle.cardNumbers(3).hits, BATTLE_CARDS.flurry.attack.hits);
+  assert.equal(battle.cardNumbers(9), null);
+});

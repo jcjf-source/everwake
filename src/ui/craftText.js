@@ -65,8 +65,10 @@ export function craftRow(c) {
     else if (c.check.reason === 'pouchFull') note = 'pouch full';
     else if (c.check.reason === 'onExpedition') note = 'at the sanctuary';
   }
+  // The cost as chips (ui/glyphs.js): what it takes, with what you have; green enough, red short.
+  const chips = c.cost.map((p) => ({ item: p.item, text: `${p.need} ${itemNoun(p.item, p.need)} (${p.have})`, tone: p.have >= p.need ? 'gain' : 'loss' }));
   return {
-    name, about: c.def.about, cost, note, button: 'Craft',
+    name, about: c.def.about, cost, chips, note, button: 'Craft',
     label: `Craft ${c.def.name} (${uses(c.charges)}) from ${describeMaterials(need)}${note ? `: ${note}` : ''}`,
   };
 }

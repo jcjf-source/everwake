@@ -367,8 +367,9 @@ test('master a technique that is honed now, and it is mastered with its hone', (
   const ctx = { known: () => false, charges: () => 0, pouchFull: false, honed: (id) => id === a, mastered: (id) => id === b };
   const master = eventText.choiceText({ master: a }, ctx);
   assert.match(master.text, /\+$/);
-  assert.match(master.detail, /^It starts in your deck, honed, on every expedition\. /);
-  assert.ok(master.detail.endsWith(cardAs(a, true).about));
+  // (Its card shows what it does: the words say why it matters, and not the card's text again.)
+  assert.match(master.detail, /^It starts in your deck, honed, on every expedition\./);
+  assert.ok(!master.detail.includes(cardAs(a, true).about));
   assert.ok(!/honed/.test(eventText.choiceText({ master: b }, ctx).detail));
   const hone = eventText.choiceText({ hone: b }, ctx);
   assert.match(hone.detail, /^Mastered: it stays honed for good\. /);

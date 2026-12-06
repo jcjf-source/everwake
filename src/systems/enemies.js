@@ -18,8 +18,9 @@
  *    notices the player it does not hunt: it keeps to its ground
  *    (`returning`, an `enemyShied` event, no interrupt), and the fight is the
  *    player's to start (`attackOptions`, the `attack` action). Elites and
- *    champions, the beasts the Wake brought (transient) and the Hound are
- *    never wary.
+ *    champions are wary only on the first expedition (an affix is met by
+ *    choice, while the player is learning); the beasts the Wake brought
+ *    (transient) and the Hound never are.
  *    (W06: from Restless a skeleton's "home" is its post beside a ruin,
  *    systems/bands.js postOf: idle, it walks there; returning, it goes
  *    there. The Wake also widens notice and a boar's charge: bands.js.)
@@ -403,7 +404,10 @@ const notices = (game, enemy) => !inWard(game, game.player.position)
  */
 export function shiesFrom(game, enemy) {
   const def = ENEMY_TYPES[enemy.type];
-  if (enemy.site || enemy.transient || enemy.elite || def.hunter || def.guardian) return false;
+  if (enemy.site || enemy.transient || def.hunter || def.guardian) return false;
+  // On the first expedition an elite holds back as well: its affix is a thing to learn, so meeting
+  // one is the player's choice (the `attack` action), never an ambush on the way.
+  if (enemy.elite) return game.expedition?.number === 1;
   return threatOf(game, enemy) === 'beneath';
 }
 

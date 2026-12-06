@@ -259,6 +259,10 @@ export function createHud(el, handlers) {
     setWaitEnabled(on) {
       el.wait.disabled = !on;
     },
+    /** Is Wait shown at all (held back while a new player has no use for it)? */
+    showWait(on) {
+      if (el.wait.hidden === on) el.wait.hidden = !on;
+    },
     /** Disable zoom buttons at the zoom limits so they never do nothing silently. */
     showZoom(cam) {
       const eps = 1e-6;

@@ -151,6 +151,17 @@ Seven reviewers, one per part of the game, read the code, ran the simulators and
 - [ ] Wisps and bears roaming in the generated world (changes every world's layout)
 - [ ] The other 39 suggestions (the review's report lists them)
 
+## Clarity (2026-12-06)
+Playtesters clicked through events, couldn't read combat or affixes, and found upgrades wordy. A five-part review (events, combat, upgrades, the first hour, visual hierarchy) and its suggestions, all built:
+- [x] Event options show their outcomes as chips (sure and maybe); scenes met before fold to their hint; outcomes show their changes first, and an option that leads to a find goes straight to it
+- [x] Affix badges that say what they do, named when they act (Hushed included); no surprise elites on expedition 1; a hint per affix the first time
+- [x] The fight's terms on screen; cards show their numbers; a keyword glossary; plates that keep their intent and names
+- [x] Upgrades as "now → next"; Workshop and crafting rows lead with what they do, costs as chips; picks say only what changes
+- [x] First-time hints, a seen store per browser, Show everything / Teach me again; sanctuary tabs, resources, the weather and Wait shown once needed
+- [x] A six-step type scale and a floor for decision text; one glyph set
+- [ ] Watch new players again: do they read the chips, and are the hints the right ones at the right time?
+- [ ] Hints for what is still taught nowhere: the Hound, anomaly fields, leads, warden doors
+
 ## The lands and the centre
 The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a central one, crossed in a fixed order, each with its own sanctuary and a guardian at its pass. Only the first guardian is built. Hold the rest until the combat above has been played and settled.
 - [x] The first guardian (2026-11-30): the pass at the middle of the north-east edge, its stair, the Stair-warden and its scene, the Warden's Seal. Beating it is the goal of the game as it stands; what lies beyond is not built.

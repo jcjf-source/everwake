@@ -9,6 +9,7 @@
  * it; any other shows the glyph of what it mainly does.
  */
 import { cardScene, ensureCardArtDefs } from './cardArt.js';
+import { glyphNode } from './glyphs.js';
 
 /** Each card's picture, by what it mainly does (battleText.js `cardArt`). */
 const GLYPHS = Object.freeze({
@@ -49,22 +50,79 @@ export function aboutParts(about) {
     .map((text) => (NOISE_WORDS[text] ? { text, loud: NOISE_WORDS[text] } : { text }));
 }
 
-/** The card's text, its noise words marked (`battle-card__loud`, `data-loud` 1–3). */
+/**
+ * The keywords a card may carry, and what each means (the glossary a tap or a
+ * hover shows). On the face the keyword stays and its explanation goes: "Reach:
+ * a countering enemy can't answer it." reads "Reach.".
+ */
+export const KEYWORDS = Object.freeze({
+  Reach: 'Reach: a countering enemy can’t answer it.',
+  Retain: 'Retain: it stays in hand until played.',
+  Exhaust: 'Exhaust: once played, it is gone for the rest of the fight.',
+  Ward: 'Ward: block that isn’t lost between turns.',
+  Bleed: 'Bleed: damage at the start of its turn, 1 less each turn.',
+  Burn: 'Burn: damage each turn, losing a third each time.',
+  Expose: 'Exposed: each card that strikes it lands harder.',
+  Stagger: 'Staggered: it hits softer.',
+  Focus: 'Focus: your spells deal that much more.',
+  Might: 'Might: your strikes deal that much more.',
+  'Follow-up': 'Follow-up: better if you have already struck this turn.',
+  Loud: 'Loud: the land hears it. The fight’s noise is added to the Wake when it ends.',
+});
+const KEYWORD_RE = new RegExp(`\\b(${Object.keys(KEYWORDS).map((k) => k.replace('-', '\\-')).join('|')})\\b`, 'g');
+
+/** A card's text as shown on its face: the explanations its keywords carry are left to the glossary. */
+export function faceText(about) {
+  return String(about ?? '')
+    .replace(/\b(Reach|Retain|Exhaust): [^.]*\./g, '$1.')
+    .replace(/\b(Ward \d+): it soaks damage like block, and isn’t lost between turns\./g, '$1.');
+}
+
+/** The card's text, its noise words marked (`battle-card__loud`, `data-loud` 1–3) and its keywords explained on hover. */
 function aboutOf(about) {
   const el = span('battle-card__about');
-  for (const p of aboutParts(about ?? '')) {
-    if (!p.loud) { el.append(p.text); continue; }
-    const b = span('battle-card__loud', p.text);
-    b.dataset.loud = String(p.loud);
-    el.append(b);
+  const notes = [];
+  for (const p of aboutParts(faceText(about))) {
+    if (p.loud) {
+      const b = span('battle-card__loud', p.text);
+      b.dataset.loud = String(p.loud);
+      el.append(b);
+      notes.push(KEYWORDS.Loud);
+      continue;
+    }
+    for (const bit of p.text.split(KEYWORD_RE).filter(Boolean)) {
+      if (!KEYWORDS[bit]) { el.append(bit); continue; }
+      const k = span('battle-card__kw', bit);
+      k.title = KEYWORDS[bit];
+      el.append(k);
+      notes.push(KEYWORDS[bit]);
+    }
   }
+  if (notes.length) el.dataset.glossary = [...new Set(notes)].join('\n');
   return el;
+}
+
+/** What a card comes to now (systems/battle.js cardNumbers), big on its picture: "⚔ 6 ×3", "⛨ 5". */
+function numbersOf(n) {
+  const box = span('battle-card__numbers');
+  box.setAttribute('aria-hidden', 'true');
+  const one = (glyph, value, tone) => {
+    const s = span('battle-card__number');
+    s.dataset.tone = tone;
+    s.append(glyphNode(glyph, 'glyph'), String(value));
+    box.append(s);
+  };
+  if (n.damage !== undefined) one(n.spell ? 'burn' : 'damage', n.hits > 1 ? `${n.damage}×${n.hits}` : n.damage, n.spell ? 'spell' : 'damage');
+  if (n.block !== undefined) one('block', n.block, 'block');
+  if (n.ward !== undefined) one('ward', n.ward, 'ward');
+  return box;
 }
 
 /**
  * @param {{ id?: string, card?: string, title: string, cost: number, about: string, art: string,
  *   kind: 'gear' | 'technique' | 'charged', honed?: boolean, charges?: number | null,
- *   rarity?: string, school?: string | null }} c `rarity`: its gem, edge and foot (data/battleCards.js RARITIES)
+ *   rarity?: string, school?: string | null, numbers?: object | null }} c `rarity`: its gem, edge and foot (data/battleCards.js RARITIES);
+ *   `numbers`: what it comes to in the fight now (systems/battle.js cardNumbers), shown big on its picture
  * @param {'button' | 'span'} [tag] a button in the hand; a span where the card is only shown
  * @returns {HTMLElement}
  */
@@ -91,8 +149,19 @@ export function createCardFace(c, tag = 'span') {
     svg.append(path);
   }
   art.append(svg);
+  setCardNumbers(el, c.numbers ?? null, art);
   const gem = span('battle-card__gem');
   gem.setAttribute('aria-hidden', 'true');
   el.append(cost, gem, span('battle-card__name', c.title), art, aboutOf(c.about), span('battle-card__foot', cardFoot(c)));
   return el;
+}
+
+/** Show what card face `el` comes to now (`numbers`: systems/battle.js cardNumbers, or null for nothing). */
+export function setCardNumbers(el, numbers, art = el.querySelector('.battle-card__art')) {
+  if (!art) return;
+  const key = numbers ? JSON.stringify(numbers) : '';
+  if (art.dataset.numbers === key) return;
+  art.dataset.numbers = key;
+  art.querySelector('.battle-card__numbers')?.remove();
+  if (numbers) art.append(numbersOf(numbers));
 }

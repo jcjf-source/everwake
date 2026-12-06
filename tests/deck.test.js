@@ -146,7 +146,8 @@ test('picks: three techniques from those known, up to three cards to hone or to 
   // The pick panel says what each choice is.
   const ctx = pickContextOf(game);
   assert.deepEqual(eventText.choiceText({ technique: 'rend' }, ctx), { text: 'Rend · 1 energy', detail: 'Strike, and Bleed 3.' });
-  assert.deepEqual(eventText.choiceText({ hone: 'brace' }, ctx), { text: 'Hone Brace', detail: `Now: ${BATTLE_CARDS.brace.about} Honed: ${BATTLE_CARDS.brace.plus.about}` });
+  // A hone says only what changes, in numbers (the card shows the rest).
+  assert.deepEqual(eventText.choiceText({ hone: 'brace' }, ctx), { text: 'Hone Brace', detail: `Block ${BATTLE_CARDS.brace.block} → ${BATTLE_CARDS.brace.plus.block}` });
   assert.equal(eventText.choiceText({ cut: 'lunge' }, ctx).text, 'Cut Lunge');
   assert.match(eventText.pickView({ pool: 'technique', choices: techniques }, ctx).text, /technique/);
   // A choice in a saved pick must fit the deck.

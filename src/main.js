@@ -204,6 +204,29 @@ async function boot() {
   };
   let qualityStorage = null;
   try { qualityStorage = window.localStorage; } catch { qualityStorage = null; }
+  // What this player has been shown already (ui/firstTime.js): hints once, scenes folded once met.
+  // `?teach=1` starts as a newcomer (the browser checks), whatever this browser has seen.
+  const { createSeen } = await import('./ui/firstTime.js');
+  const seen = createSeen(params.get('teach') === '1' ? null : qualityStorage, { all: params.get('all') === '1' });
+  // First-time hints (ui/hints.js, ui/hintText.js): one note the first time each thing happens.
+  const [{ createHints }, hintText] = await Promise.all([import('./ui/hints.js'), import('./ui/hintText.js')]);
+  const hints = createHints({ seen });
+  // The menu's teaching switches: show everything from the start, or teach again from the beginning.
+  const showAllButton = document.getElementById('show-all');
+  const syncShowAll = () => showAllButton?.setAttribute('aria-pressed', String(seen.showAll));
+  syncShowAll();
+  showAllButton?.addEventListener('click', () => {
+    seen.setShowAll(!seen.showAll);
+    if (seen.showAll) hints.clear();
+    syncShowAll();
+    refresh();
+  });
+  document.getElementById('teach-again')?.addEventListener('click', () => {
+    seen.reset();
+    seen.setShowAll(false);
+    syncShowAll();
+    refresh();
+  });
   const qualityParam = params.get('quality');
   let applyQuality = () => {};
   const quality = createQualityController({
@@ -504,6 +527,7 @@ async function boot() {
     if (lastEvents.some((e) => e.type === 'wakeBand')) bandCrossed = true;
     feelWakestorm(lastEvents);
     if (result.ok) tellTurn(action, lastEvents, was);
+    if (result.ok) for (const { key, hint } of hintText.hintsFor(lastEvents, game.battle)) hints.once(key, hint);
     if (result.ok && result.ended) {
       pendingEnd = result.ended;
       fellAt = lastEvents.find((e) => e.type === 'defeated')?.at ?? null;
@@ -1047,7 +1071,11 @@ async function boot() {
     hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
     hud.showClock(clockText.describeClock(game.expedition, game.clock.turn));
     hud.setWaitEnabled(!travel.active && game.expedition.status === 'active');
-    hud.showInventory(itemText.inventoryEntries(player.inventory));
+    // Wait is held back on the first expedition, until an enemy has hunted you (when standing still is a choice).
+    if (lastEvents.some((e) => e.type === 'enemyDetected')) seen.mark('shown:wait');
+    hud.showWait(game.expedition.number > 1 || seen.has('shown:wait'));
+    // A resource shows once you carry some: no row of noughts before the first gather.
+    hud.showInventory(itemText.inventoryEntries(player.inventory).filter((e) => e.count > 0));
     // Quiet badge on Pack when carrying an unslotted relic with a free slot, or gear for an empty slot.
     const packBtn = document.getElementById('pack-button');
     if (packBtn) {
@@ -1059,7 +1087,9 @@ async function boot() {
       packBtn.toggleAttribute('data-badge', hasUnslottedRelic || hasEmptySlotGear);
     }
     hud.showBrief(briefText.briefShown(game, ui.briefPutAway) ? briefText.BRIEF : null);
-    hud.showActions(contextOptions().map(buttonFor));
+    const actions = contextOptions();
+    hud.showActions(actions.map(buttonFor));
+    if (actions.some((o) => o.kind === 'camp') && game.clock.turn - game.expedition.startTurn >= 15) hints.once('camp', hintText.HINTS.camp);
     showWakeBar();
     showMusicMood();
     surface.requestRepaint();
@@ -1083,6 +1113,17 @@ async function boot() {
       flushSave();
       eventPanel.show();
     }
+    if (eventPanel.open && sceneEvent(game)) hints.once('scene', hintText.HINTS.scene);
+    if (eventPanel.open && scenePick(game)?.pool === 'technique') hints.once('technique', hintText.HINTS.technique);
+    if (game.expedition.status === 'ended' && sanctuaryPanel.open) hints.once('sanctuary', hintText.HINTS.sanctuary);
+    // A hint follows whatever dialog is now on top.
+    hints.replace();
+  }
+
+  /** Has the weather mattered yet (it does once rain, fog or a storm has come)? Noted for good once it has. */
+  function weatherMatters(kind) {
+    if (kind !== 'clear' && kind !== 'drizzle') seen.mark('shown:weather');
+    return seen.has('shown:weather');
   }
 
   /** Memoized Home estimate so non-movement UI refreshes never re-run A*. */
@@ -1117,8 +1158,10 @@ async function boot() {
       danger: home.status === 'ok' && home.health > 0,
       walk: home.status === 'ok' && game.expedition.status === 'active',
       // A Wakestorm coming (systems/wakestorm.js), else the weather (or incoming forecast) out in the wilds.
+      // The weather is said only once it has first taken something away (rain, fog, a storm): until
+      // then a forecast of drizzle is one more thing to read that changes nothing (ui/firstTime.js).
       weather: wakestormText.wakestormLine(wakestormOf(game))
-        ?? (game.expedition.status === 'active' && (wNow.kind !== 'clear' || wForecast)
+        ?? (game.expedition.status === 'active' && (wNow.kind !== 'clear' || wForecast) && weatherMatters(wNow.kind)
           ? weatherText.weatherLine(wNow.kind, wForecast) : null),
     });
     if (bandCrossed) {
@@ -1406,8 +1449,11 @@ async function boot() {
     const told = lastEvents.find((e) => e.type === 'eventResolved');
     const lines = eventText.appliedLines(told.applied);
     if (lastEvents.some((e) => e.type === 'defeated')) lines.push('You fall, and wake at the sanctuary.');
-    const view = eventText.outcomeView({ text: told.text, effects: [], chain: told.chain }, lines, { fight: !!game.battle, pick: scenePick(game)?.pool ?? false });
-    return { view };
+    const pickNext = scenePick(game)?.pool ?? false;
+    const view = eventText.outcomeView({ text: told.text, effects: [], chain: told.chain }, lines, { fight: !!game.battle, pick: pickNext });
+    // An option that leads straight to a find has no screen of its own: what it did heads the pick (ui/eventPanel.js).
+    const fell = lastEvents.some((e) => e.type === 'defeated');
+    return { view, straightOn: !!pickNext && !game.battle && !fell };
   }
   // W04: a reward pick, through the pipeline like an option (eventPick: not a turn either).
   function scenePickChoose(index) {
@@ -1462,6 +1508,7 @@ async function boot() {
       outcomeLines: document.getElementById('event-outcome-lines'),
       message: document.getElementById('event-message'),
       next: document.getElementById('event-next'),
+      seen,
     },
     {
       scene() {
@@ -1499,6 +1546,7 @@ async function boot() {
       dialog: document.getElementById('battle-dialog'),
       stage: document.getElementById('battle-stage'),
       turn: document.getElementById('battle-turn'),
+      terms: document.getElementById('battle-terms'),
       status: document.getElementById('battle-status'),
       canvas: document.getElementById('battle-canvas'),
       enemies: document.getElementById('battle-enemies'),
@@ -1517,7 +1565,11 @@ async function boot() {
       message: document.getElementById('battle-message'),
     },
     {
-      scene: () => (game.battle ? { battle: game.battle, tileAt: world.tileAt, sanctuary: world.sanctuary } : null),
+      scene: () => (game.battle ? {
+        battle: game.battle, tileAt: world.tileAt, sanctuary: world.sanctuary,
+        // What the place does to the fight, shown for the whole of it (ui/battleText.js battleTermPills).
+        terms: battleFlow.fightTermsOf(game), ground: battleFlow.terrainBattleRules(world, player.position),
+      } : null),
       onAct(a) {
         const result = act(battleFlow.fromBattleAction(a));
         if (!result.ok) return battleText.describeBattleRefused(result.reason);
@@ -1908,6 +1960,9 @@ async function boot() {
     },
     {
       wanderer: wandererHandlers,
+      // Tabs open as they are needed, and a newly opened one is told once (ui/hintText.js).
+      seen,
+      onNewTab: (name) => hints.once(name, hintText.HINTS[name]),
       view: () => ({
         report: lastReport(game), earlier: game.progress.history.slice(0, -1), insight: game.progress.insight, upgrades: upgradeView(game), requisitions: sanctuaryPrep.requisitionView(game), armory: sanctuaryPrep.armoryView(game), next: game.expedition.number + 1,
         kept: expeditionText.keptChips(lastReport(game)), ledger: expeditionText.ledgerView(game, lastReport(game)),

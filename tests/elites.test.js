@@ -178,7 +178,7 @@ test('a hushed elite makes loud cards twice as loud while it stands', () => {
   const loud = BATTLE_CARDS.cinder.loud;
   const hushed = withHand(fight(wolf('hushed'), { cards: { slash: 4, cinder: 2 } }), ['cinder', 'cinder'], (d) => { d.player.energy = 9; });
   const r = hushed.act({ type: 'card', index: 0, target: 1 });
-  assert.deepEqual(r.events.find((e) => e.type === 'battleNoise'), { type: 'battleNoise', card: 'cinder', noise: loud * AFFIXES.hushed.noise, total: loud * AFFIXES.hushed.noise });
+  assert.deepEqual(r.events.find((e) => e.type === 'battleNoise'), { type: 'battleNoise', card: 'cinder', noise: loud * AFFIXES.hushed.noise, total: loud * AFFIXES.hushed.noise, hushed: 1 });
   assert.equal(hushed.noise(), loud * AFFIXES.hushed.noise);
   const plain = withHand(fight(wolf(), { cards: { slash: 4, cinder: 2 } }), ['cinder']);
   plain.act({ type: 'card', index: 0, target: 1 });
@@ -247,7 +247,8 @@ test('an elite in the world: it fights with its affix, is named for it, and its 
   const view = battleText.battleEnemies(game.battle).find((e) => e.id === elite.id);
   assert.equal(view.name, `${affix.name} ${ENEMY_TYPES[elite.type].name}`);
   assert.deepEqual([view.affixes, view.rank], [elite.elite, 'elite']);
-  assert.ok(view.tags[0].startsWith(affix.name) && view.label.includes(affix.name));
+  // Its badge says what the affix does ("Hits back 3"), and stands for it (tagAffix); its label names it.
+  assert.ok(battleText.tagAffix(view.tags[0]) === elite.elite[0] && view.label.includes(affix.name));
   // The save fits only with the affixes the world gives it.
   const saved = JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' })));
   assert.equal(restoreGame(saved, opts).ok, true);
@@ -280,7 +281,7 @@ test('a champion in the world: far more health, two affixes on its plate, and an
   const view = battleText.battleEnemies(game.battle).find((e) => e.id === champion.id);
   assert.equal(view.name, `Champion ${name}`);
   assert.equal(view.rank, 'champion');
-  assert.ok(view.tags[0].startsWith(a) && view.tags[1].startsWith(b2));
+  assert.deepEqual(view.tags.slice(0, 2).map(battleText.tagAffix), champion.elite);
   const r = winBattle(turns, game, { spoils: 'leave' });
   assert.ok(r.events.some((e) => e.type === 'spoilsOffered' && e.reward === CHAMPION.reward));
   assert.ok(rank(scenePick(game).choices.at(-1).technique) >= RARITIES.indexOf(CHAMPION.reward));

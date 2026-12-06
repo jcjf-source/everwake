@@ -554,7 +554,7 @@ test('a beast that reads "beneath you" keeps its distance: it notices you and do
   assert.equal(other.mode, 'hunting');
 });
 
-test('elites, the beasts the Wake brought and site guards are never wary', () => {
+test('the beasts the Wake brought and site guards are never wary; elites only on the first expedition', () => {
   const { game } = setup();
   game.player.health = game.player.maxHealth;
   const plain = game.enemies.add('wolf', hex(9, 2));
@@ -565,6 +565,10 @@ test('elites, the beasts the Wake brought and site guards are never wary', () =>
   assert.equal(shiesFrom(game, guard), false);
   const elite = game.enemies.add('wolf', hex(15, 2));
   elite.elite = ['enraged'];
+  // An elite holds back on the first expedition (its affix is met by choice), and hunts from the second.
+  game.expedition.number = 1;
+  assert.equal(shiesFrom(game, elite), true);
+  game.expedition.number = 2;
   assert.equal(shiesFrom(game, elite), false);
   assert.equal(shiesFrom(game, game.enemies.add('hound', hex(17, 2))), false);
 });

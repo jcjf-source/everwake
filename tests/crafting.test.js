@@ -99,7 +99,7 @@ test('the Prepare list: known blueprints in card order with costs held, and the 
   assert.deepEqual(view.map((c) => c.id), ['herbalSurge', 'smokeBomb', 'piercingThrust']);
   const rows = view.map(CT.craftRow);
   assert.deepEqual(rows[0], {
-    name: 'Herbal Surge · 2 uses', about: BATTLE_CARDS.herbalSurge.about, cost: '2 / 4 herbs', note: 'need 2 herbs', button: 'Craft',
+    name: 'Herbal Surge · 2 uses', about: BATTLE_CARDS.herbalSurge.about, cost: '2 / 4 herbs', chips: [{ item: 'herbs', text: '4 herbs (2)', tone: 'loss' }], note: 'need 2 herbs', button: 'Craft',
     label: 'Craft Herbal Surge (2 uses) from 4 herbs: need 2 herbs',
   });
   assert.deepEqual([rows[1].name, rows[1].cost, rows[1].note, view[1].check.ok], ['Smoke Bomb · 1 use', '1 / 1 wood · 2 / 2 herbs', '', true]);

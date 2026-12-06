@@ -35,7 +35,10 @@ export const FX = Object.freeze({
 });
 
 /** Counter-attack step names (systems/battle.js) that sound and flash as a parry. */
-const COUNTER_NAMES = new Set(['counter', 'parry', 'coil', 'hackles']);
+const COUNTER_NAMES = new Set(['counter', 'parry', 'coil', 'hackles', 'vengeance']);
+
+/** What an affix says when it acts (data/elites.js), so the player sees which rule just bit. */
+const AFFIX_WORD = Object.freeze({ enraged: 'Enraged', warded: 'Warded', vengeful: 'Vengeful', hushed: 'Hushed' });
 
 /** Damage from one card that counts as a heavy blow. */
 export const HEAVY = 8;
@@ -144,6 +147,8 @@ export function battleFx(events) {
         const isCounter = COUNTER_NAMES.has(e.name);
         if (e.id !== undefined) lunge(e.id, t);
         flash('player');
+        // A vengeful elite's answer is named, so the blow back isn't a mystery.
+        if (e.name === 'vengeance' && e.id !== undefined) float(e.id, `${AFFIX_WORD.vengeful}: hits back`, 'affix', t);
         if (e.damage > 0) {
           const big = e.damage >= HEAVY;
           float('player', `−${e.damage}`, 'damage', t, big);
@@ -170,12 +175,17 @@ export function battleFx(events) {
         break;
       case 'battleEnemyPhase': float(e.id, 'Hurt: it stands harder', 'status', t + 160); sound('roar', t + 160); break;
       case 'battleEnemyDefend':
-        beat(); float(e.id, `+${e.block} block`, 'block', t); sound('block');
+        beat(); float(e.id, e.affix ? `${AFFIX_WORD[e.affix] ?? ''} +${e.block} block`.trim() : `+${e.block} block`, e.affix ? 'affix' : 'block', t); sound('block');
         if (e.staunched) float(e.id, 'Wounds close', 'status', t + 120);
         if (e.rage) { float(e.id, `+${e.rage} attack`, 'status', t + 240); sound('roar', t + 240); }
         break;
       case 'battleEnemyWard': beat(); float(e.id, `Ward +${e.block}`, 'block', t); sound('block'); break;
-      case 'battleEnemyRoar': beat(); float(e.id, `+${e.rage} attack`, 'status', t); sound('roar'); break;
+      case 'battleEnemyRoar': beat(); float(e.id, e.affix ? `${AFFIX_WORD[e.affix] ?? ''} +${e.rage} attack`.trim() : `+${e.rage} attack`, e.affix ? 'affix' : 'status', t); sound('roar'); break;
+      // A loud card: the land hears it (the Wake, after the fight); twice over beside a hushed elite.
+      case 'battleNoise':
+        float('player', e.hushed !== undefined ? 'Loud ×2' : 'Loud', e.hushed !== undefined ? 'affix' : 'status', t + 140);
+        if (e.hushed !== undefined) float(e.hushed, `${AFFIX_WORD.hushed}: twice as loud`, 'affix', t + 140);
+        break;
       case 'battleEnemyDown': {
         const at = (enemyPhase ? t : t + pause) + 60;
         fall(e.id, at);

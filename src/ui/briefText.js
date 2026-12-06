@@ -3,7 +3,8 @@
  * mastered their first technique. Three lines on the map, above the Wake
  * bar (ui/hud.js showBrief), for the first turns of an expedition or until
  * put away: what to look for, what a guard is worth, and what the Wake
- * costs. Pure; unit tested.
+ * costs. Short on purpose: the rest is taught as it is met (ui/hintText.js).
+ * Pure; unit tested.
  */
 import { masteredTechniques } from '../systems/deck.js';
 
@@ -14,9 +15,9 @@ export const BRIEF_TURNS = 12;
 export const BRIEF = Object.freeze({
   title: 'Before you go far',
   lines: Object.freeze([
-    'Sites on the skyline hold what you came for: tap one to walk there.',
-    'Beat a site’s guard to master a technique: it starts in your deck on every expedition after.',
-    'Every step, gather and fight wakes the land. When it breaks, the Hound hunts you: be home first.',
+    'Tap a site on the skyline to walk there.',
+    'Beat a site’s guard to master a technique for good.',
+    'Every step, gather and fight wakes the land: be home before it breaks.',
   ]),
 });
 

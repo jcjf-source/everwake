@@ -1,0 +1,106 @@
+/**
+ * Glyphs: one small line-drawn mark for each thing the game counts, so a
+ * number can be read by its picture before its word (damage, block, Bleed,
+ * health, insight, the Wake…). Every glyph is a 24-unit path drawn in
+ * `currentColor`, so a chip's colour (gain, loss, Wake) colours its mark.
+ *
+ * One meaning per glyph: the same mark stands for the same thing on a card,
+ * an enemy's plate, an event's option and a sanctuary row. Pure strings
+ * (`glyphSvg`), and `glyphNode` for the DOM; resources and items keep their
+ * drawn pictures (ui/iconArt.js).
+ */
+
+/** 24 × 24 stroked paths, by name. */
+export const GLYPHS = Object.freeze({
+  // Fighting
+  damage: 'M5 19 15 9M15 9l1.5-5.5L22 2l-1.5 5.5ZM4 15l5 5M3 21l2-2',
+  block: 'M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6Z',
+  ward: 'M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6ZM12 8.5v7M8.5 12h7',
+  bleed: 'M12 3c3.5 5 6 8.3 6 11.2A6 6 0 0 1 6 14.2C6 11.3 8.5 8 12 3Z',
+  burn: 'M12 21a6.5 6.5 0 0 0 6.5-6.5C18.5 9.5 14 7 13 3c-1 3-4 4.5-4 8a2.5 2.5 0 0 1-3-1c-1 1.3-1.5 3-1.5 4.5A6.5 6.5 0 0 0 12 21Z',
+  exposed: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM12 1v4M12 19v4M1 12h4M19 12h4',
+  staggered: 'M12 12a2 2 0 1 1 2-2M12 12a4 4 0 1 1 4-4M14 10a6 6 0 1 1-6-6',
+  asleep: 'M5 6h6l-6 7h6M14 13h5l-5 6h5',
+  might: 'M7 21V11l5-7 5 7v10M9.5 14h5',
+  focus: 'M12 2.5l2.6 6.1 6.4.5-4.9 4.2 1.5 6.3L12 16.3l-5.6 3.3 1.5-6.3L3 9.1l6.4-.5Z',
+  energy: 'M13 2 5 13.5h6L10 22l8-11.5h-6Z',
+  fight: 'M5 19 19 5M6.5 14.5l3 3M19 19 5 5M17.5 14.5l-3 3',
+  intent: 'M12 3 21 12 12 21 3 12Z',
+  // Affixes (data/elites.js)
+  enraged: 'M6 20 12 4l6 16M8.6 13h6.8',
+  warded: 'M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6ZM9 12.5l2 2 4-4.5',
+  vengeful: 'M9 7 4 12l5 5M4 12h11a5 5 0 0 0 5-5V5',
+  wakeful: 'M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6ZM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM12 2v2M5 4l1.4 1.4M19 4l-1.4 1.4',
+  hushed: 'M4 9.5h4L13 5v14l-5-4.5H4ZM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11',
+  rallying: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2.5 20c0-3.5 2.5-6 5.5-6s5.5 2.5 5.5 6M17 10a2.5 2.5 0 1 0 0-5M16 14c3 0 5.5 2.4 5.5 6',
+  // The wanderer and the land
+  health: 'M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z',
+  insight: 'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',
+  wake: 'M3 14c3-3 6-3 9 0s6 3 9 0M3 19c3-3 6-3 9 0s6 3 9 0M12 3v6M9 6l3-3 3 3',
+  settle: 'M3 14c3-3 6-3 9 0s6 3 9 0M3 19c3-3 6-3 9 0s6 3 9 0M12 3v6M9 6l3 3 3-3',
+  stir: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7.5v6M12 16.5v.5',
+  find: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8ZM18.5 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7Z',
+  card: 'M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3ZM9 8h6M9 12h6',
+  relic: 'M12 3 19 9l-7 12L5 9ZM5 9h14M9 9l3 12 3-12',
+  learn: 'M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5v13c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5ZM12 6v13.5',
+  map: 'M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20ZM9 4v13.5M15 6.5V20',
+  more: 'M5 12h.5M12 12h.5M19 12h.5',
+  tool: 'M8 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM10.8 11H20M17 11v3M20 11v2',
+  leave: 'M19 12H7M11 8l-4 4 4 4M19.5 5v14',
+  new: 'M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8',
+});
+
+/** The glyph `name` as SVG markup (nothing for an unknown name). */
+export function glyphSvg(name, cls = 'glyph') {
+  const d = GLYPHS[name];
+  if (!d) return '';
+  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** The glyph `name` as a DOM node (an empty span for an unknown name). */
+export function glyphNode(name, cls = 'glyph') {
+  if (!GLYPHS[name]) return document.createElement('span');
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', cls);
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const [k, v] of Object.entries({ fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) svg.setAttribute(k, v);
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', GLYPHS[name]);
+  svg.append(path);
+  return svg;
+}
+
+/**
+ * A chip: a glyph (or a drawn item picture) and a few words, in a tone:
+ * 'gain', 'loss', 'wake', 'settle', 'fight' or 'plain'. `maybe` chips (an
+ * outcome that may or may not happen) are drawn dashed. `chip` is
+ * `{ glyph?, icon?, text, tone, maybe? }` (`icon`: SVG markup in a 100 × 100 box).
+ */
+export function chipNode(chip) {
+  const span = document.createElement('span');
+  span.className = 'chip';
+  span.dataset.tone = chip.tone ?? 'plain';
+  if (chip.maybe) span.dataset.maybe = '';
+  if (chip.icon) {
+    const art = document.createElement('span');
+    art.className = 'chip__art';
+    art.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${chip.icon}</svg>`;
+    span.append(art);
+  } else if (chip.glyph) span.append(glyphNode(chip.glyph, 'glyph chip__glyph'));
+  const words = document.createElement('span');
+  words.className = 'chip__text';
+  words.textContent = chip.maybe ? `maybe ${chip.text}` : chip.text;
+  span.append(words);
+  return span;
+}
+
+/** A row of chips. */
+export function chipRow(chips, cls = 'chips') {
+  const row = document.createElement('span');
+  row.className = cls;
+  row.append(...chips.map(chipNode));
+  return row;
+}

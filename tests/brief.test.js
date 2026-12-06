@@ -27,5 +27,7 @@ test('the brief says what to look for, what a guard is worth and what the Wake c
   assert.match(all, /guard/);
   assert.match(all, /master a technique/);
   assert.match(all, /gather/);
-  assert.match(all, /Hound/);
+  assert.match(all, /home/);
+  // Short: the rest is taught when it is met (ui/hintText.js), not up front.
+  assert.ok(BRIEF.lines.every((l) => l.split(' ').length <= 14));
 });
