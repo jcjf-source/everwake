@@ -15,6 +15,51 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { colour, merge } from './glKit.js';
 import { wandererColours } from './wandererLook.js';
+import { parseGlb } from './glbLoader.js';
+
+/**
+ * Blender-authored glTF 2.0 figure models (tools/blender/build_models.py ->
+ * assets/models/everwake-figures.glb). Loaded once at module init in both
+ * browser (fetch) and Node (fs), with procedural builders below as fallback.
+ */
+let GLB_MODELS = new Map();
+const GLB_URL = new URL('../../assets/models/everwake-figures.glb', import.meta.url);
+try {
+  if (typeof process !== 'undefined' && process.versions?.node) {
+    const { readFileSync } = await import('node:fs');
+    GLB_MODELS = parseGlb(readFileSync(GLB_URL));
+  } else if (typeof fetch === 'function') {
+    const res = await fetch(GLB_URL);
+    if (res.ok) GLB_MODELS = parseGlb(await res.arrayBuffer());
+  }
+} catch {
+  // Fall back gracefully to procedural models if the GLB asset is unavailable.
+}
+
+/** Build a Three.js BufferGeometry from a parsed GLB mesh, optionally tinting player cloak/lantern roles. */
+function geometryFromGlb(data, look = null) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(data.pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(data.nor, 3));
+  let col = data.col;
+  if (look) {
+    col = new Float32Array(data.col);
+    const cloak = colour(...look.cloak);
+    const cloakDark = colour(...look.cloak, 0.68);
+    const lantern = colour(...look.lantern);
+    const role = data.role;
+    for (let i = 0; i < role.length; i++) {
+      const r = role[i];
+      if (r === 1) { col[i * 3] = cloak.r; col[i * 3 + 1] = cloak.g; col[i * 3 + 2] = cloak.b; }
+      else if (r === 2) { col[i * 3] = cloakDark.r; col[i * 3 + 1] = cloakDark.g; col[i * 3 + 2] = cloakDark.b; }
+      else if (r === 3) { col[i * 3] = lantern.r; col[i * 3 + 1] = lantern.g; col[i * 3 + 2] = lantern.b; }
+    }
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aLeaf', new THREE.BufferAttribute(data.leaf, 1));
+  geo.setAttribute('aGlow', new THREE.BufferAttribute(data.glow, 1));
+  return geo;
+}
 
 const PI = Math.PI;
 
@@ -559,8 +604,12 @@ export function buildModel(key) {
   if (key.startsWith('player:')) {
     const [, cloak, lantern] = key.split(':');
     const look = wandererColours({ cloak, lantern });
+    const glb = GLB_MODELS.get('player');
+    if (glb) return geometryFromGlb(glb, { cloak: look.cloak, lantern: look.lantern });
     return merge(player({ cloak: look.cloak, lantern: look.lantern }));
   }
+  const glb = GLB_MODELS.get(key);
+  if (glb) return geometryFromGlb(glb);
   const build = BUILDERS[key];
   if (!build) throw new Error(`no model for ${key}`);
   return merge(build());

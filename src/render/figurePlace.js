@@ -39,7 +39,7 @@ export const SITE_CLEARING = 0.45;
  * tests/figures.test.js), so its health bar can sit just above it.
  */
 export const ENEMY_MODEL_TOP = Object.freeze({
-  wolf: 0.69, hound: 0.93, boar: 0.63, skeleton: 1.1, adder: 0.51, crows: 0.98, bear: 0.81, wisp: 1.02, husk: 1.12, stairWarden: 1.76,
+  wolf: 0.74, hound: 1.0, boar: 0.71, skeleton: 1.11, adder: 0.52, crows: 0.97, bear: 0.84, wisp: 1.11, husk: 1.2, stairWarden: 1.84,
 });
 
 /** The scene position of a hex's centre (hex sizes). */
