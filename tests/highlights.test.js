@@ -18,6 +18,10 @@ test('the tally keeps the heaviest blow and the toughest foe felled', () => {
   turn(game, [{ type: 'battleStrike', card: 'slash', damage: 9 }, { type: 'battleSplash', card: 'whirlwind', damage: 4 }]);
   turn(game, [{ type: 'battleBurst', card: 'cinder', damage: 14 }, { type: 'battleStrike', card: null, damage: 12 }]);
   assert.deepEqual(summarize(game).bestHit, { damage: 14, card: 'cinder' });
+  // The bar's Attack is no card: its blow is kept by the weapon's word for it.
+  turn(game, [{ type: 'battleStrike', card: null, bar: 'attack', verb: 'Chop', damage: 15 }]);
+  assert.deepEqual(summarize(game).bestHit, { damage: 15, card: null, verb: 'Chop' });
+  assert.equal(JSON.parse(JSON.stringify(summarize(game))).bestHit.verb, 'Chop');
   const down = (enemy, extra = {}) => ({ type: 'enemyDefeated', enemy, loot: {}, battle: true, maxHealth: 20, ...extra });
   turn(game, [down('bear', { maxHealth: 60 })]);
   turn(game, [down('wolf', { guard: true })]);

@@ -324,7 +324,10 @@ async function answerScene() {
   check(!(await isOpen('event-dialog')) || (await isOpen('battle-dialog')), 'answering the scene closes it (or starts its fight)');
 }
 
-/** A battle: a hunting wolf (a roaming one: a site's guard never attacks) beside the player opens the scene on load; a basic action takes a turn. */
+/**
+ * A battle: a hunting wolf (a roaming one: a site's guard never attacks) beside the player opens the scene on load.
+ * A card dragged onto it is played; the Attack button shows, then does; the turn ends only by End turn.
+ */
 async function verifyBattle(name, mobile = false) {
   const g = createGame(world);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
@@ -338,11 +341,25 @@ async function verifyBattle(name, mobile = false) {
   check(await isOpen('battle-dialog'), 'a battle under way opens its scene');
   const fits = await ev(`(() => { const r = document.getElementById('battle-dialog').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5 && document.scrollingElement.scrollWidth <= innerWidth; })()`);
   check(fits, 'the battle scene fits the viewport');
+  // What each figure will do (and what is coming at you) is never under the hand or the bar.
+  const under = await ev(`(() => {
+    const tops = [...document.querySelectorAll('#battle-hand .battle-card[data-key], #battle-bar .battle-act:not([hidden]), #battle-plays, #battle-glow, #battle-pouch button')].map((b) => b.getBoundingClientRect());
+    const out = [];
+    for (const p of document.querySelectorAll('.battle-plate:not([hidden])')) {
+      for (const s of p.querySelectorAll('.battle-enemy__intent, .battle-enemy__intent > span')) {
+        const r = s.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0 || s.children.length) continue;
+        if (tops.some((t) => t.left < r.right && t.right > r.left && t.top < r.bottom - 1 && t.bottom > r.top)) out.push(p.querySelector('.battle-plate__name')?.textContent + ' ' + Math.round(r.bottom));
+      }
+    }
+    return out;
+  })()`);
+  check(under.length === 0, `each plate's intent is clear of the hand, the bar, the Glow and card pips and the belt${under.length ? ` (under: ${under.join(', ')})` : ''}`);
   await shot(`${name}-battle`);
   // Drag a card that strikes onto the wolf: over it the card is ready, and letting go plays it.
   // The hand is a fan of overlapping cards, dealt one by one: wait for it, then take a card by its left edge (the part that shows).
   await s.wait(900);
-  const card = await ev(`(() => { const b = [...document.querySelectorAll('#battle-hand .battle-card:not([disabled])')].find((x) => ['slash', 'lunge'].includes(x.dataset.card));
+  const card = await ev(`(() => { const b = [...document.querySelectorAll('#battle-hand .battle-card[data-key]:not([data-disabled])')].find((x) => ['slash', 'lunge'].includes(x.dataset.card));
     if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width * 0.25, y: r.top + r.height * 0.4 }; })()`);
   if (card) {
     const box = await ev(`(() => { const r = document.getElementById('battle-canvas').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; })()`);
@@ -373,30 +390,159 @@ async function verifyBattle(name, mobile = false) {
     await shot(`${name}-battle-hit`);
     await s.wait(900);
   }
-  const before = (await playerState()).turn;
-  const kind = await ev(`[...document.querySelectorAll('#battle-basics button[data-kind]')].find(b => !b.disabled)?.dataset.kind ?? null`);
-  if (!kind) { fail('no basic battle action enabled'); return; }
-  await clickEl(`#battle-basics button[data-kind="${kind}"]`);
-  if (!(await ev(`document.getElementById('battle-choices').hidden`))) await clickEl('#battle-choices button');
-  check(await until(async () => (await playerState())?.turn > before || !(await isOpen('battle-dialog'))), `a battle action (${kind}) takes a turn`);
-
-  // Out of energy, the turn ends by itself (ui/battlePanel.js AUTO_END_MS): strike until nothing is left, tap nothing more.
-  const bturn = () => ev(`Number((document.getElementById('battle-status').textContent.match(/Turn ([0-9]+)/) ?? [])[1])`);
+  // The Attack button (the bar): tall enough for a thumb, with what it would deal. Shown (the mouse over it, or a
+  // finger pressed on it), the enemy's plate says what it would be left with; a click (the finger let go) does it.
+  const attack = await ev(`(() => { const b = document.querySelector('#battle-bar .battle-act--attack'); if (!b) return null; const r = b.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height, name: b.querySelector('.battle-act__name').textContent, num: b.querySelector('.battle-act__num').textContent }; })()`);
+  check(!!attack && attack.h >= 44 && attack.name.length > 0 && /^[0-9]+$/.test(attack.num), `the Attack button is at least 44px tall, named, with its number${attack ? ` (${attack.name} ${attack.num}, ${Math.round(attack.h)}px)` : ''}`);
+  if (!attack) return;
   const energyNow = () => ev(`Number((document.getElementById('battle-status').textContent.match(/Energy ([0-9]+)/) ?? [])[1])`);
-  if (await isOpen('battle-dialog')) {
-    const t0 = await bturn();
-    for (let i = 0; i < 6 && (await isOpen('battle-dialog')) && (await bturn()) === t0 && (await energyNow()) > 0; i++) {
-      if (!(await ev(`!!document.querySelector('#battle-basics button[data-kind="strike"]:not([disabled])')`))) break;
-      await clickEl('#battle-basics button[data-kind="strike"]');
-      if (!(await ev(`document.getElementById('battle-choices').hidden`))) await clickEl('#battle-choices button');
-      await s.wait(250);
-    }
-    if (await isOpen('battle-dialog')) {
-      // Only strikes were tapped, never End turn: a later turn means it ended by itself.
-      const ended = await until(async () => (await bturn()) > t0 || !(await isOpen('battle-dialog')));
-      check(ended, `with no energy left the turn ends by itself${ended ? '' : ` (${await ev(`document.getElementById('battle-status').textContent`)})`}`);
-    }
+  const bturn = () => ev(`Number((document.getElementById('battle-status').textContent.match(/Turn ([0-9]+)/) ?? [])[1])`);
+  const plate = () => ev(`document.querySelector('.battle-enemy .battle-bar b')?.textContent ?? ''`);
+  // The lantern's Glow: five pips over the bar, labelled; a tap on them says the rule.
+  const glow = () => ev(`(() => { const p = document.getElementById('battle-glow'); if (!p) return null; const r = p.getBoundingClientRect(); const up = document.elementFromPoint(r.left + r.width / 2, r.bottom - 40);
+    const n = (c) => p.querySelectorAll('.battle-glow__pip' + c).length; const m = (p.getAttribute('aria-label') ?? '').match(/^Glow ([0-5]) of 5/);
+    return { label: p.getAttribute('aria-label'), now: m ? Number(m[1]) : null, pips: n(''), lit: n('.is-lit'), coming: n('.is-coming'), going: n('.is-going'), reach: !!up && p.contains(up) }; })()`);
+  const toastNow = () => ev(`document.getElementById('battle-message').hasAttribute('data-shown') ? document.getElementById('battle-message').textContent : ''`);
+  const g0 = await glow();
+  check(!!g0 && g0.pips === 5 && g0.now !== null && g0.lit === g0.now && g0.coming === 0 && g0.going === 0, `the Glow is five pips, lit for what you hold${g0 ? ` ("${g0.label}", ${g0.lit} lit)` : ''}`);
+  check(!!g0 && g0.reach, 'the Glow pips take a tap over the full 44px');
+  await clickEl('#battle-glow');
+  check(/^Glow [0-5] of 5, your lantern’s light\. Attack or Guard gives 1; so does ending a turn with energy left\./.test(await toastNow()), `a tap on them says the rule ("${await toastNow()}")`);
+  const before = (await playerState()).turn;
+  const e0 = await energyNow();
+  if (mobile) await s.touch('touchStart', [{ x: attack.x, y: attack.y }]);
+  else await mouse('mouseMoved', attack.x, attack.y);
+  await frame();
+  check(/^→ [0-9]+$/.test(await plate()), `shown, the Attack button previews on the enemy's plate ("${await plate()}")`);
+  const gShown = await glow();
+  check(gShown.coming === (g0.now < 5 ? 1 : 0) && gShown.going === 0 && /\+1 Glow/.test(await ev(`document.querySelector('#battle-bar .battle-act--attack .battle-act__glow').textContent`)) === g0.now < 5,
+    `and marks the Glow pip it would give (${gShown.coming} coming; "${gShown.label}")`);
+  await shot(`${name}-battle-shown`);
+  if (mobile) await s.touch('touchEnd', []);
+  else { await mouse('mousePressed', attack.x, attack.y, { clickCount: 1 }); await mouse('mouseReleased', attack.x, attack.y, { clickCount: 1 }); }
+  check(await until(async () => (await playerState())?.turn > before || !(await isOpen('battle-dialog'))), 'the Attack button takes a turn');
+  if (!(await isOpen('battle-dialog'))) { fail('the fight ended before the bar, the two cards and Keep could be checked'); return; }
+  check((await energyNow()) === e0, `and is free (energy ${e0} to ${await energyNow()})`);
+  const g1 = await glow();
+  check(g1.now === Math.min(5, g0.now + 1) && g1.lit === g1.now && g1.coming === 0, `and gives 1 Glow ("${g0.label}" to "${g1.label}")`);
+
+  // The bar is used once a turn: both its buttons then read "used", and a tap on either says why not.
+  const t0 = await bturn();
+  const toast = () => ev(`document.getElementById('battle-message').hasAttribute('data-shown') ? document.getElementById('battle-message').textContent : ''`);
+  const bar = () => ev(`[...document.querySelectorAll('#battle-bar .battle-act:not([hidden])')].map((b) => ({ kind: b.dataset.key, glow: b.querySelector('.battle-act__glow').textContent, name: b.querySelector('.battle-act__name').textContent, off: b.getAttribute('aria-disabled') === 'true', why: b.querySelector('.battle-act__why').textContent, num: b.querySelector('.battle-act__num').textContent, h: b.getBoundingClientRect().height, w: b.getBoundingClientRect().width, label: b.getAttribute('aria-label') }))`);
+  let acts = await bar();
+  check(acts.length === 3 && acts[0].kind === 'attack' && acts[1].kind === 'guard' && acts[2].kind === 'skill' && acts.every((a) => a.h >= 44 && a.w >= 44), `the bar holds Attack, Guard and the weapon's skill, each at least 44px (${acts.map((a) => `${Math.round(a.w)}×${Math.round(a.h)}`).join(', ')}px)`);
+  check(acts.every((a) => a.off && a.why === 'used' && a.glow === ''), `once the bar is used all three read "used" (${acts.map((a) => a.why).join(', ')})`);
+  await s.wait(700); // (input is ignored for the moment the blow holds: the hit pause)
+  await clickEl('#battle-bar .battle-act--guard');
+  check(/Guard: used this turn/.test(await toast()), `a tap on Guard says why not ("${await toast()}")`);
+  await clickEl('#battle-bar .battle-act--attack');
+  check(/: used this turn/.test(await toast()), `and a tap on the Attack button ("${await toast()}")`);
+  check((await bturn()) === t0 && (await energyNow()) === e0, 'and neither does anything');
+
+  // Two cards a turn: the pips count them, a tap on them says the rule, and a third card is refused, saying why.
+  const plays = () => ev(`(() => { const p = document.getElementById('battle-plays'); const r = p.getBoundingClientRect(); const up = document.elementFromPoint(r.left + r.width / 2, r.bottom - 40);
+    return { label: p.getAttribute('aria-label'), pips: p.querySelectorAll('.battle-plays__pip').length, spent: p.querySelectorAll('.battle-plays__pip.is-spent').length, reach: !!up && p.contains(up) }; })()`);
+  let pl = await plays();
+  check(pl.pips === 2 && new RegExp(`^Cards: ${pl.spent} of 2 played`).test(pl.label), `two pips for the cards played ("${pl.label}", ${pl.spent} spent)`);
+  check(pl.reach, 'the pips take a tap over the full 44px');
+  await clickEl('#battle-plays');
+  check(/^Up to 2 cards a turn: [0-2] played\. Quick cards, pouch cards and items don’t count\./.test(await toast()), `a tap on them says the rule ("${await toast()}")`);
+  for (let i = 0; i < 3 && (await isOpen('battle-dialog')) && (await plays()).spent < 2; i++) {
+    // (A block card first, where there is one: the wolf should live to see the next turn.)
+    const played = await ev(`(() => { const all = [...document.querySelectorAll('#battle-hand .battle-card[data-key]:not([data-disabled])')];
+      const b = all.find((x) => x.dataset.card === 'brace') ?? all[0]; if (!b) return false; b.click(); return true; })()`);
+    if (!played) break;
+    await s.wait(900);
   }
+  if (!(await isOpen('battle-dialog'))) { fail('the fight ended before the two cards and Keep could be checked'); return; }
+  pl = await plays();
+  check(pl.spent === 2 && pl.label === 'Cards: 2 of 2 played', `two cards played fill both pips ("${pl.label}")`);
+  const hand = () => ev(`[...document.querySelectorAll('#battle-hand .battle-card[data-key]')].map((b) => { const r = b.getBoundingClientRect(); return { card: b.dataset.card, off: b.getAttribute('aria-disabled') === 'true', label: b.getAttribute('aria-label'), kept: b.classList.contains('is-kept'), x: r.left + r.width * 0.2, y: r.top + r.height * 0.4 }; })`);
+  let cards = await hand();
+  check(cards.length > 0 && cards.every((c) => c.off && /\(two cards played\)$/.test(c.label)), `a third card is refused, and says "two cards played" (${cards.length} left in hand)`);
+  await s.wait(1200);
+  check((await bturn()) === t0, 'with the bar used and two cards played the turn waits for End turn');
+  check(await ev(`!!document.querySelector('#battle-basics .battle-basic--end.is-due')`), 'End turn is lit');
+
+  // Keep: on by itself now. A tap on a card left in hand marks it, End turn names it, and it opens the next hand.
+  const keep = () => ev(`(() => { const b = document.getElementById('battle-keep'); if (!b) return null; const r = b.getBoundingClientRect(); return { on: b.getAttribute('aria-pressed') === 'true', h: r.height, w: r.width, label: b.getAttribute('aria-label') }; })()`);
+  const k = await keep();
+  check(!!k && k.on && k.h >= 44 && k.w >= 44, `Keep stands beside End turn, at least 44px, and is on by itself after two cards${k ? ` (${Math.round(k.w)}×${Math.round(k.h)}px)` : ''}`);
+  if (cards.length > 0) {
+    await s.tap(cards[0].x, cards[0].y, mobile);
+    await s.wait(300);
+    cards = await hand();
+    const keptCard = cards.find((c) => c.kept)?.card ?? null;
+    check(keptCard !== null && /\(kept for next turn\)/.test(cards.find((c) => c.kept).label), `a tap on a card left in hand marks it kept (${keptCard})`);
+    const end = await ev(`(() => { const b = document.querySelector('#battle-basics button[data-kind="endTurn"]'); return { text: b.textContent, label: b.getAttribute('aria-label') }; })()`);
+    check(/^End turn · keep \S/.test(end.text) && /^End turn, keeping \S/.test(end.label), `End turn names it ("${end.text}")`);
+    // Energy left when the turn ends is 1 Glow (unless the lantern is full): End turn says so, and only then.
+    const spare = (await energyNow()) > 0 && (await glow()).now < 5;
+    check(/ · \+1 Glow$/.test(end.text) === spare, `and says "+1 Glow" while energy is left (${spare ? 'it is' : 'none is, or the lantern is full'}: "${end.text}")`);
+    await shot(`${name}-battle-keep`);
+    await clickEl('#battle-basics button[data-kind="endTurn"]');
+    const ended = await until(async () => (await bturn()) > t0 || !(await isOpen('battle-dialog')));
+    check(ended, `End turn ends the turn${ended ? '' : ` (${await ev(`document.getElementById('battle-status').textContent`)})`}`);
+    if (!(await isOpen('battle-dialog'))) { fail('the fight ended before the kept card and Guard could be checked'); return; }
+    await until(async () => (await hand()).length === 4, 4000);
+    cards = await hand();
+    check(cards.length === 4 && cards[0].card === keptCard && !cards[0].kept, `the new hand is four cards, the kept one first (${cards.map((c) => c.card).join(', ')})`);
+  }
+
+  // Guard, by the keyboard: G focuses it, so it is shown (under you: what would then still be coming); Enter does it, free.
+  await s.wait(1200);
+  const key = async (k, code, vk, text) => {
+    await s.send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key: k, code, windowsVirtualKeyCode: vk, ...(text ? { text } : {}) });
+    await s.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk });
+    await frame();
+  };
+  const you = () => ev(`(() => { const p = document.getElementById('battle-you'); return { coming: p.querySelector('.battle-enemy__full').textContent, block: Number(([...p.querySelectorAll('.battle-tag')].map((t) => t.dataset.full).find((t) => /^Block /.test(t)) ?? 'Block 0').slice(6)) }; })()`);
+  acts = await bar();
+  const guard = acts.find((a) => a.kind === 'guard');
+  const gives = Number((guard.label.match(/^Guard: \+([0-9]+) block/) ?? [])[1]);
+  check(acts.every((a) => !a.off) && gives >= 1 && guard.num === `+${gives}`, `a new turn has the bar again, and Guard says what it gives ("${guard.label}")`);
+  const was = await you();
+  const e1 = await energyNow();
+  await key('g', 'KeyG', 71);
+  check(await ev(`document.activeElement?.dataset.key === 'guard'`), 'G focuses Guard');
+  const shownYou = await you();
+  check(!/^[0-9]+ coming/.test(was.coming) || /^[0-9]+ coming → [0-9]+/.test(shownYou.coming), `shown, Guard says under you what would then be coming ("${was.coming}" to "${shownYou.coming}")`);
+  await shot(`${name}-battle-guard`);
+  await key('Enter', 'Enter', 13, '\r');
+  await s.wait(400);
+  const now = await you();
+  check(now.block === was.block + gives && (await energyNow()) === e1, `Enter does it: ${gives} block, free (block ${was.block} to ${now.block}, energy ${e1} to ${await energyNow()})`);
+  check((await bar()).every((a) => a.off && a.why === 'used'), 'and the bar is used for the turn');
+  await key('k', 'KeyK', 75);
+  check(await ev(`document.activeElement?.id === 'battle-keep'`), 'K focuses Keep');
+
+  // The weapon's skill, on the next turn: it says its name, its number and the Glow it costs; S focuses it, so it is shown
+  // (the pips it would spend, the enemy's plate); Enter does it, for Glow and no energy.
+  const t2 = await bturn();
+  await clickEl('#battle-basics button[data-kind="endTurn"]');
+  check(await until(async () => (await bturn()) > t2 || !(await isOpen('battle-dialog'))), 'End turn again');
+  if (!(await isOpen('battle-dialog'))) { fail('the fight ended before the skill could be checked'); return; }
+  await s.wait(1400);
+  const skill = (await bar()).find((a) => a.kind === 'skill');
+  const cost = Number((skill.label.match(/, your weapon’s skill, ([0-9]) Glow: /) ?? [])[1]);
+  const g2 = await glow();
+  check(skill.name.length > 0 && cost >= 2 && /^[0-9]+$/.test(skill.num), `the skill says its name and its number ("${skill.label}")`);
+  check(g2.now >= cost ? !skill.off && skill.glow === `${cost} Glow` : skill.off && skill.glow === `needs ${cost} Glow`, `and the Glow it costs, or needs ("${skill.glow}" with ${g2.label})`);
+  if (g2.now < cost) { fail(`the skill could not be paid for on this turn (${g2.label}), so pressing it was not checked`); return; }
+  const e2 = await energyNow();
+  await key('s', 'KeyS', 83);
+  check(await ev(`document.activeElement?.dataset.key === 'skill'`), 'S focuses the skill');
+  const gS = await glow();
+  check(gS.going === cost && gS.coming === 0 && /^→ [0-9]+$/.test(await plate()), `shown, it marks the ${cost} pips it would spend, and previews on the enemy's plate (${gS.going} going, "${await plate()}")`);
+  await shot(`${name}-battle-skill`);
+  await key('Enter', 'Enter', 13, '\r');
+  await until(async () => !(await isOpen('battle-dialog')) || (await glow()).now === g2.now - cost, 3000);
+  if (!(await isOpen('battle-dialog'))) { check(true, 'Enter does it (and the skill ended the fight)'); return; }
+  const g3 = await glow();
+  check(g3.now === g2.now - cost && g3.going === 0 && (await energyNow()) === e2, `Enter does it: ${cost} Glow, no energy ("${g2.label}" to "${g3.label}", energy ${e2} to ${await energyNow()})`);
+  check((await bar()).every((a) => a.off && a.why === 'used'), 'and the bar is used for the turn');
 }
 
 /** A new world opens on the wanderer: a cloak and a background are chosen, and the pack shows the gift. */
@@ -461,13 +607,9 @@ async function verifyFall(name) {
   turns.perform(g, { type: 'wait' });
   if (!g.battle) { fail('the wolf did not start a battle'); return; }
   await load({ game: g });
-  // Spend the turn on whatever basic action there is until the wolf's blow lands.
+  // End the turn until the wolf's blow lands.
   for (let i = 0; i < 24 && (await isOpen('battle-dialog')); i++) {
-    const kind = await ev(`[...document.querySelectorAll('#battle-basics button[data-kind]')].find(b => !b.disabled && b.dataset.kind !== 'guard')?.dataset.kind ?? null`);
-    if (kind) {
-      await clickEl(`#battle-basics button[data-kind="${kind}"]`);
-      if (!(await ev(`document.getElementById('battle-choices').hidden`))) await clickEl('#battle-choices button');
-    }
+    if (await ev(`!!document.querySelector('#battle-basics button[data-kind="endTurn"]')`)) await clickEl('#battle-basics button[data-kind="endTurn"]');
     await s.wait(250);
   }
   const veiled = await until(() => ev(`!document.getElementById('fall-veil').hidden`), 6000);

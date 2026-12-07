@@ -284,7 +284,7 @@ export function reportHighlights(r, earlier = []) {
     const d = r.bestHit.damage;
     const card = r.bestHit.card ? BATTLE_CARDS[r.bestHit.card]?.name : null;
     out.push({
-      key: 'hit', label: 'Heaviest blow', value: String(d), note: card ? `with ${card}` : 'with a plain strike',
+      key: 'hit', label: 'Heaviest blow', value: String(d), note: card ? `with ${card}` : r.bestHit.verb ? `with a ${r.bestHit.verb}` : 'with a plain strike',
       best: earlier.length > 0 && earlier.every((e) => d > (e.bestHit?.damage ?? 0)),
     });
   }

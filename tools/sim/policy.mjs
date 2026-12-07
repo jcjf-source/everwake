@@ -9,7 +9,7 @@
 import { DIRECTIONS, hexDistance, hexEquals, hexKey, hexNeighbor } from '../../src/world/hex.js';
 import { TERRAIN } from '../../src/data/terrain.js';
 import { WAKE_BANDS } from '../../src/data/expeditionTuning.js';
-import { battleCardDef, BASIC_STRIKE, isChargedCard } from '../../src/data/battleCards.js';
+import { battleCardDef } from '../../src/data/battleCards.js';
 import { ITEMS, itemDef, slotOf } from '../../src/data/items.js';
 import { planRoute } from '../../src/systems/movement.js';
 import { homeEstimate, routeEstimate, planningCost, stepWake, stepContext } from '../../src/systems/wake.js';
@@ -32,6 +32,7 @@ import { tierIndexOf } from '../../src/world/tiers.js';
 import { sceneEvent, scenePick } from '../../src/systems/sites.js';
 import { optionsOf, eventContextOf } from '../../src/systems/events.js';
 import { wakestormOf } from '../../src/systems/wakestorm.js';
+import { keepOf } from './battleBots.mjs';
 
 /**
  * The strategies (W06: the Wake in place of G15's stamina and nights; W14
@@ -449,14 +450,14 @@ export function sceneChoice(game, { mastery = true, strategy = null } = {}) {
 // ---------------------------------------------------------------- battles
 
 const living = (b) => b.enemies().filter((e) => e.health > 0);
-const isCharged = (b, a) => a.type === 'pouch' || (a.type === 'card' && isChargedCard(b.hand()[a.index]));
+const isCharged = (b, a) => a.type === 'pouch';
 const cardOf = (b, a) => (a.type === 'card' ? b.cardAt(a.index) : a.type === 'pouch' ? b.pouchCardAt?.(a.index) : null);
-const costOf = (b, a) => (a.type === 'card' || a.type === 'pouch' ? cardOf(b, a).cost : a.type === 'strike' ? BASIC_STRIKE.cost : 1);
+const costOf = (b, a) => (a.type === 'card' || a.type === 'pouch' ? cardOf(b, a).cost : a.type === 'attack' ? 0 : 1);
 
 /** The damage option `a` would deal in all, and how many enemies it would fell (0 for a non-attack). */
 function blowOf(b, a) {
   const card = cardOf(b, a);
-  if (a.type !== 'strike' && !card?.attack) return { damage: 0, kills: 0 };
+  if (a.type !== 'attack' && !card?.attack) return { damage: 0, kills: 0 };
   const foes = card?.attack?.all ? living(b) : living(b).filter((e) => e.id === a.target);
   let damage = 0; let kills = 0; let back = 0;
   for (const e of foes) {
@@ -471,20 +472,28 @@ function blowOf(b, a) {
 
 /**
  * The next battle action to take (pipeline form); called again and again
- * until the turn is ended. The policy, in order:
+ * until the turn is ended. A turn is the bar (Attack or Guard, free, once)
+ * and two hand cards; quick cards, pouch cards and items are not counted.
+ * The policy, in order:
  *  - in danger (30% health or less): a Smoke Bomb, a heal, a potion, or
  *    Flee when the blows on their way won't finish you;
- *  - a card that costs nothing;
- *  - a blow that fells an enemy;
- *  - never a blow on an enemy that would counter it for more than the
- *    block held (a block card first, when that is all there is to hit);
- *  - when what is coming would hurt (more than the block you have): a dodge
- *    against one heavy blow, else the block card that covers it best;
+ *  - a quick card that costs nothing and is not a strike, on sight (one
+ *    that gives energy only when the hand wants more than there is);
+ *  - a blow that fells an enemy: the Attack first, then a quick strike,
+ *    then a card;
+ *  - **the bar**: Guard when what is coming beats the block you hold, else
+ *    the Attack (never on an enemy that would counter it for more than
+ *    the block held);
+ *  - a quick strike, on sight, once the Attack has set up its Follow-up;
+ *  - when what is coming would still hurt: a dodge against one heavy
+ *    blow, else the block card that covers most of it;
  *  - a heal at half health or less;
  *  - a charged card that helps (Might, Ward, sleep), in a hard fight;
  *  - a charged strike that kills or hits a crowd (`spend: 'free'`: any that lands);
- *  - the attack that does most for its energy (statuses first);
- *  - any block left to play, then End turn.
+ *  - the attack that does most (statuses first): with two cards a turn a
+ *    card is ranked by what it does, not by what it does for its energy;
+ *  - any block left to play, a quick card that costs energy with what is
+ *    left, then End turn, keeping what `keepOf` says (tools/sim/battleBots.mjs).
  *
  * Charged cards (the pouch: few uses for the whole expedition) are kept for
  * **hard fights** (`hardFight`): a guard, an elite, a champion, the Hound,
@@ -509,6 +518,7 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
   const b = game.battle;
   const opts = b.options();
   const p = b.player();
+  const turn = b.turnState();
   const share = p.health / p.maxHealth;
   const foes = living(b);
   const pick = (a) => fromBattleAction(a);
@@ -544,19 +554,32 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
     const e = foes.find((x) => x.id === a.target);
     return e ? (b.previewIntent(e.id) ? 0 : 1000) + e.health : 0;
   };
-  // Cards that cost nothing (not the Smoke Bomb): always worth it.
-  const free = cards.filter((a) => cardOf(b, a).cost === 0 && !cardOf(b, a).fleeAnywhere && allowed(a)).sort((x, y) => aim(x) - aim(y))[0];
+  // Quick cards (they are not counted) that cost nothing and are not strikes: on sight. One that gives
+  // energy only when the cards that count want more than there is.
+  const isQuick = (a) => a.type === 'card' && !!cardOf(b, a).quick && !cardOf(b, a).fleeAnywhere;
+  const wants = b.handCards().filter((c) => !c.quick).map((c) => c.cost).sort((x, y) => y - x).slice(0, Math.max(0, turn.limit - turn.played)).reduce((n, x) => n + x, 0);
+  const idle = (c) => c.energy && !c.draw && !c.heal && wants <= p.energy;
+  const free = cards.filter((a) => isQuick(a) && cardOf(b, a).cost === 0 && !cardOf(b, a).attack && !idle(cardOf(b, a))).sort((x, y) => aim(x) - aim(y))[0];
   if (free) return pick(free);
 
-  const strikes = opts.filter((a) => a.type === 'strike' || ((a.type === 'card' || a.type === 'pouch') && cardOf(b, a).attack))
-    .map((a) => ({ a, ...blowOf(b, a), cost: Math.max(1, costOf(b, a)), charged: isCharged(b, a) }))
+  const strikes = opts.filter((a) => a.type === 'attack' || ((a.type === 'card' || a.type === 'pouch') && cardOf(b, a).attack))
+    .map((a) => ({ a, ...blowOf(b, a), cost: costOf(b, a), charged: isCharged(b, a), bar: a.type === 'attack', quick: isQuick(a) }))
     // A blow that a counter would answer for more than the block held is not worth it unless it kills.
     .map((x) => ({ ...x, costly: (b.player().dodge > 0 ? 0 : Math.max(0, x.back - p.block)) >= 2 }));
   const safe = strikes.filter((x) => !x.costly || x.kills > 0);
-  // A blow that fells an enemy (a gear blow before a charged one, the cheapest first).
+  // A blow that fells an enemy (the Attack first, then a quick strike, a gear blow before a charged one, the cheapest first).
   const kill = strikes.filter((x) => x.kills > 0 && (!x.charged || useCharged || foes.length === x.kills))
-    .sort((x, y) => y.kills - x.kills || Number(x.charged) - Number(y.charged) || x.cost - y.cost)[0];
+    .sort((x, y) => y.kills - x.kills || Number(y.bar) - Number(x.bar) || Number(y.quick) - Number(x.quick) || Number(x.charged) - Number(y.charged) || x.cost - y.cost)[0];
   if (kill) return pick(kill.a);
+
+  // The bar: Guard when what is coming beats the block held, else the Attack, at the enemy that will strike.
+  const guard = find((a) => a.type === 'guard');
+  if (guard && need > 0) return pick(guard);
+  const attack = safe.filter((x) => x.bar && x.damage > 0).sort((x, y) => aim(x.a) - aim(y.a))[0];
+  if (attack) return pick(attack.a);
+  // A quick strike, once the Attack has gone first (Follow-up).
+  const jab = safe.filter((x) => x.quick && x.cost === 0 && x.damage > 0).sort((x, y) => y.damage - x.damage || aim(x.a) - aim(y.a))[0];
+  if (jab) return pick(jab.a);
 
   // What is coming would hurt: dodge one heavy blow, else block.
   const guards = cards.filter((a) => allowed(a) && !cardOf(b, a).attack && (cardOf(b, a).block || cardOf(b, a).dodge))
@@ -565,8 +588,10 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
   if (need >= 3 || (need > 0 && need >= p.health)) {
     const dodge = guards.find((a) => cardOf(b, a).dodge);
     if (dodge && p.dodge === 0 && heaviest >= 6 && heaviest * 2 >= coming) return pick(dodge);
+    // The one that covers most of it, the cheapest of those.
+    const covers = (a) => Math.min(need, cardOf(b, a).block);
     const blockers = guards.filter((a) => cardOf(b, a).block)
-      .sort((x, y) => cardOf(b, y).block / Math.max(1, cardOf(b, y).cost) - cardOf(b, x).block / Math.max(1, cardOf(b, x).cost));
+      .sort((x, y) => covers(y) - covers(x) || cardOf(b, x).cost - cardOf(b, y).cost);
     if (blockers[0]) return pick(blockers[0]);
     if (dodge && p.dodge === 0) return pick(dodge);
   }
@@ -589,24 +614,28 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
     .sort((x, y) => y.damage - x.damage)[0];
   if (crowd) return pick(crowd.a);
 
-  // The best gear attack for its energy; a card that leaves a status goes first.
+  // The gear attack that does most (the cheapest of those); a card that leaves a status goes first.
   const status = (a) => { const c = cardOf(b, a); return c && (c.expose || c.bleed || c.stagger) ? 1 : 0; };
   const best = safe.filter((x) => (!x.charged || useCharged) && x.damage > 0)
-    .sort((x, y) => status(y.a) - status(x.a) || y.damage / y.cost - x.damage / x.cost || aim(x.a) - aim(y.a))[0];
+    .sort((x, y) => status(y.a) - status(x.a) || y.damage - x.damage || x.cost - y.cost || aim(x.a) - aim(y.a))[0];
   if (best) return pick(best.a);
   // Only countering enemies to hit: put block up first, so the next blow is safe.
-  if (strikes.some((x) => x.costly && x.damage > 0) && p.energy >= 2) {
-    const cover = guards.find((a) => cardOf(b, a).block) ?? guards[0];
+  if (strikes.some((x) => x.costly && x.damage > 0)) {
+    if (guard) return pick(guard);
+    const cover = p.energy >= 2 ? guards.find((a) => cardOf(b, a).block) ?? guards[0] : null;
     if (cover) return pick(cover);
   }
   // Energy left and nothing to hit with: block with it.
   if (need > 0 && guards[0]) return pick(guards[0]);
+  // A quick card that costs energy (it pays next turn), with what is left.
+  const later = cards.find((a) => isQuick(a) && !cardOf(b, a).attack && !idle(cardOf(b, a)));
+  if (later) return pick(later);
   // Last, flee a fight that is going badly.
   if (share <= 0.25 && need > 0 && need < p.health) {
     const flee = find((a) => a.type === 'flee');
     if (flee) return pick(flee);
   }
-  return pick({ type: 'endTurn' });
+  return pick({ type: 'endTurn', keep: keepOf(b) });
 }
 
 // ---------------------------------------------------------------- the sanctuary

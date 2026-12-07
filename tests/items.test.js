@@ -310,7 +310,7 @@ test('off-hand pieces and charms: worn in their slots, they add to the stats, th
   for (const id of offhands) assert.ok(Object.keys(ITEMS[id].battleCards ?? {}).length > 0, `${id} gives a card`);
   for (const id of charms) assert.ok(!ITEMS[id].battleCards && Object.keys(ITEMS[id].rules).length === 1, `${id}: one passive, no cards`);
   for (const id of [...offhands, ...charms]) assert.deepEqual(validateItem(ITEMS[id]), [], id);
-  assert.equal(itemText.describeSlot('offhand', 'buckler'), 'Off-hand: Buckler (+1 defense)');
+  assert.equal(itemText.describeSlot('offhand', 'buckler'), 'Off-hand: Buckler (+1 defense, +2 block from Guard)');
   assert.match(itemText.describeSlot('charm', 'haresFoot'), /^Charm: Hare’s foot/);
 });
 
@@ -337,4 +337,11 @@ test('a save from before the new slots loads with them empty', () => {
   assert.deepEqual(back.game.player.inventory.equipped, { weapon: 'huntingKnife', offhand: null, armor: 'paddedJerkin', charm: null });
   data.player.inventory.equipped.boots = null;
   assert.match(restoreGame(data, { radius: 40, makeWorld: () => world }).error, /unknown slot boots/);
+});
+
+test('a weapon says its Attack and its skill, with the Glow that costs, wherever it is listed', () => {
+  assert.deepEqual(itemText.weaponBar('huntingKnife'), { verb: 'Cut', skill: 'Double Cut', glow: 2, about: 'Strike twice.', text: 'Attack: Cut · Skill: Double Cut (2 Glow): Strike twice.' });
+  assert.equal(itemText.weaponBar('hatchet').text, 'Attack: Chop · Skill: Fell (3 Glow): Strike, +5 attack.');
+  for (const id of ['paddedJerkin', 'buckler', 'herbs', 'nothing', null]) assert.equal(itemText.weaponBar(id), null, String(id));
+  for (const d of Object.values(ITEMS).filter((x) => x.kind === 'weapon')) assert.match(itemText.weaponBar(d.id).text, /^Attack: \w+ · Skill: .+ \(\d Glow\): .+\.$/, d.id);
 });

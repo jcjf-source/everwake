@@ -120,7 +120,7 @@ test('a pack pays a technique, and it can be traded for a gear card of your choi
   assert.equal(deckSize(g.game), before + 1);
   // The trade never takes a deck below its smallest: at MIN_DECK the technique makes it one more, and the trade one less.
   const small = setup();
-  small.game.player.deck = { techniques: [], honed: [], cut: { slash: 3, brace: 1 } };
+  small.game.player.deck = { techniques: [], honed: [], cut: { slash: 2, brace: 1 } };
   assert.equal(deckSize(small.game), MIN_DECK);
   assert.deepEqual(tradeable(small.game), [], 'nothing to trade away before the technique comes');
   beat(small.turns, small.game, 'wolf', 'wolf');

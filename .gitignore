@@ -1,4 +1,5 @@
 node_modules/
+.env
 # Screenshots from tools/browser/check-world.mjs
 shots/
 # Local Claude Code settings

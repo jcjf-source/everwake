@@ -1,14 +1,20 @@
 /**
- * How a battle action looks and sounds (ui/battleFx.js), the previews under
- * the enemies while a card is aimed (ui/battleText.js targetPreviews), and
- * the sound synth's contract (audio/sfx.js).
+ * How a battle action looks and sounds (ui/battleFx.js), what a card and the
+ * Attack button say they would do to the selected enemy (ui/battleText.js),
+ * and the sound synth's contract (audio/sfx.js).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
 import { createBattle, restoreBattle, NO_RULES } from '../src/systems/battle.js';
 import { battleFx, soundsOf, visualsAt, FX, HEAVY } from '../src/ui/battleFx.js';
-import { battleHandButtons, startChoice, targetPreviews } from '../src/ui/battleText.js';
+import { ENEMY_TYPES } from '../src/data/enemies.js';
+import { BATTLE_CARDS, BAR } from '../src/data/battleCards.js';
+import {
+  actionOf, battleAttackButton, battleBasicButtons, battleGlow, battleGuardButton, battleSkillButton, battleHandButtons, battleKeepButton, battlePlays, battleThreat,
+  describeBattleEvent, describeBattleStatus, describeHint, keepDue, keepToggled, shownOf, sumLine, whyNot,
+} from '../src/ui/battleText.js';
+import { hintsFor, HINTS } from '../src/ui/hintText.js';
 import { createSfx, SOUND_NAMES } from '../src/audio/sfx.js';
 
 const O = hex(3, 3);
@@ -87,15 +93,122 @@ test('the enemies\' turn is spread out: each act a beat after the last, on whoev
   assert.equal(floats(battleFx(d.act({ type: 'endTurn' }).events))[0][1], 'Miss');
 });
 
-test('while a card is aimed, each enemy it could strike shows what it would take', () => {
+test('the bar: Guard says the block it gives and what would then get through; used, both buttons say so', () => {
+  const b = battle(['slash', 'brace']);
+  const coming = b.preview({ type: 'endTurn' }).coming.total;
+  const g = battleGuardButton(b);
+  assert.deepEqual([g.verb, g.enabled, g.why, g.used, g.block], ['Guard', true, '', false, BAR.guard.block]);
+  assert.ok(coming > 0, 'the wolf shows a blow');
+  assert.equal(g.label, `Guard: +${BAR.guard.block} block, ${Math.max(0, coming - BAR.guard.block)} would then get through, free, +1 Glow`);
+  assert.equal(g.glow, 1, 'and the Glow it gives');
+  // Shown, the plate under you says what would still be coming.
+  assert.equal(battleThreat(b, shownOf(b, { kind: 'guard' })).after, Math.max(0, coming - BAR.guard.block));
+  assert.deepEqual(actionOf(b, { kind: 'guard' }, 1), { type: 'guard' }, 'Guard is aimed at nobody');
+  assert.match(describeBattleStatus(b), /Cards 0\/2 · Punch or Guard ready/);
+  // Its line in the log is "Guard", never a card's name or "Strike".
+  const said = b.act({ type: 'guard' }).events.map(describeBattleEvent);
+  assert.equal(said[0], `Guard: ${BAR.guard.block} block (${BAR.guard.block} now)`);
+  const after = [battleGuardButton(b), battleAttackButton(b, 1, 'Chop')];
+  assert.deepEqual(after.map((x) => [x.enabled, x.used, x.why]), [[false, true, 'used this turn'], [false, true, 'used this turn']]);
+  assert.match(describeBattleStatus(b), /Guard used/);
+  assert.match(describeHint(b, null), /^Guard used\. Up to 2 cards with your 3 energy\./);
+  // And the Attack's is the weapon's verb.
+  const c = battle(['slash'], undefined, { weapon: 'hatchet' });
+  assert.match(describeBattleEvent(c.act({ type: 'attack', target: 1 }).events[0]), /^Chop: the wolf takes /);
+});
+
+test('two cards a turn: the pips count them, a third says why not, a quick card is flagged and never counts', () => {
+  const b = battle(['slash', 'slash', 'stab', 'brace'], undefined, { energy: 3 });
+  assert.deepEqual([battlePlays(b).played, battlePlays(b).limit, battlePlays(b).label], [0, 2, 'Cards: 0 of 2 played']);
+  assert.deepEqual(battleHandButtons(b, 1).map((c) => c.flag), ['', '', 'Quick', '']);
+  assert.match(battleHandButtons(b, 1)[2].label, /\(doesn’t count towards your cards this turn\)$/);
+  assert.equal(keepDue(b), false);
+  b.act({ type: 'card', index: 2, target: 1 }); // Stab: quick
+  assert.equal(battlePlays(b).played, 0);
+  b.act({ type: 'card', index: 0, target: 1 });
+  b.act({ type: 'card', index: 0, target: 1 });
+  const p = battlePlays(b);
+  assert.deepEqual([p.played, p.label], [2, 'Cards: 2 of 2 played']);
+  assert.match(p.note, /^Up to 2 cards a turn: 2 played\. Quick cards, pouch cards and items don’t count\.$/);
+  const [brace] = battleHandButtons(b, 1);
+  assert.deepEqual([brace.enabled, brace.why], [false, 'two cards played']);
+  assert.match(brace.label, /\(two cards played\)$/);
+  assert.match(describeHint(b, null), /2 of 2 cards played\. Then End turn, keeping one card if you like\./);
+  // The fight's first card under a `firstQuick` rule doesn't count either, and the pips say one more is free.
+  const high = createBattle({ seedNumber: 7, origin: hex(4, 3), enemies: [{ id: 1, type: 'wolf', home: hex(5, 3) }], rules: { ...NO_RULES, halfHeal: [], firstQuick: 1 }, player: { health: 24, maxHealth: 24, attack: 4, defense: 1, cards: { slash: 5 }, pack: {} } });
+  assert.deepEqual([battlePlays(high).free, battlePlays(high).label], [1, 'Cards: 0 of 2 played, 1 more free']);
+  assert.ok(battleHandButtons(high, 1).every((c) => c.flag === 'Uncounted'));
+});
+
+test('keep: once the turn’s cards are played a tap marks a card, End turn names it, and it is the action’s keep', () => {
+  const b = battle(['slash', 'slash', 'brace', 'riposte']);
+  assert.deepEqual([battleKeepButton(b).enabled, battleKeepButton(b).armed, keepDue(b)], [true, false, false]);
+  assert.equal(battleKeepButton(b, { on: true }).armed, true, 'Keep pressed');
+  b.act({ type: 'card', index: 0, target: 1 });
+  const played = b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(keepDue(b), true, 'two cards played: keeping is on by itself');
+  // The one-time hint comes with the second card.
+  assert.deepEqual(hintsFor(played.events, b).map((h) => h.key), ['keep']);
+  assert.match(HINTS.fight.text, /^Each turn: Attack, Guard or your weapon’s skill, once; up to two cards; then End turn\./);
+  // The hand is now Brace and Riposte (Retain): Riposte stays anyway, so it can't be kept.
+  assert.deepEqual(keepToggled(b, [], 1), { kept: [], why: 'it stays in hand anyway (Retain)' });
+  const { kept } = keepToggled(b, [], 0);
+  assert.deepEqual(kept, [0]);
+  assert.deepEqual(keepToggled(b, kept, 0), { kept: [], why: '' }, 'tapped again, it is let go');
+  const hand = battleHandButtons(b, 1, kept);
+  assert.deepEqual(hand.map((c) => [c.title, c.kept, c.flag]), [['Brace', true, 'Kept'], ['Riposte', false, '']]);
+  assert.match(hand[0].label, /\(kept for next turn\)/);
+  const end = battleBasicButtons(b, null, kept).find((x) => x.kind === 'endTurn');
+  assert.equal(end.text, 'End turn · keep Brace · +1 Glow');
+  assert.match(end.label, /^End turn, keeping Brace: /);
+  assert.match(battleKeepButton(b, { on: true, kept }).label, /^Keep \(keeping Brace\): /);
+  const action = actionOf(b, { kind: 'endTurn', keep: kept });
+  assert.deepEqual(action, { type: 'endTurn', keep: [0] });
+  assert.deepEqual(actionOf(b, { kind: 'endTurn', keep: [] }), { type: 'endTurn' });
+  const r = b.act(action);
+  assert.ok(r.events.map(describeBattleEvent).includes('You kept Brace'));
+  assert.deepEqual(b.handCards().slice(0, 2).map((c) => c.name), ['Brace', 'Riposte'], 'the kept card and the Retain card open the new hand');
+  // With nothing but Retain cards in hand there is nothing to keep.
+  const only = battle(['riposte']);
+  assert.deepEqual([battleKeepButton(only).enabled, battleKeepButton(only).why], [false, 'no card to keep']);
+});
+
+test('a card and the Attack button say what they would do to the selected enemy, and how it adds up', () => {
   const b = battle(['slash', 'brace', 'finisher'], [{ id: 1, type: 'wolf', home: hex(5, 3) }, { id: 2, type: 'wolf', home: hex(6, 3), health: 3 }]);
-  assert.deepEqual(targetPreviews(b, null), []);
-  const aimed = startChoice(b, { kind: 'card', index: 0 }).pending;
-  assert.deepEqual(targetPreviews(b, aimed), [{ id: 1, text: '−4', kills: false }, { id: 2, text: '−3', kills: true }], 'never more than it has left; a kill is marked');
-  assert.deepEqual(targetPreviews(b, startChoice(b, { kind: 'strike' }).pending).map((p) => p.text), ['−2', '−2']);
+  const armour = ENEMY_TYPES.wolf.defense;
+  const slash = 4 + BATTLE_CARDS.slash.attack.bonus - armour;
+  // The first enemy standing is the selected one until another is named.
+  assert.deepEqual(battleHandButtons(b).map((c) => c.numbers), battleHandButtons(b, 1).map((c) => c.numbers));
+  assert.deepEqual(battleHandButtons(b, 1)[0].numbers, { damage: slash });
+  assert.deepEqual(battleHandButtons(b, 2)[0].numbers, { damage: 3, lethal: true }, 'never more than it has left; a kill is marked');
+  assert.deepEqual(battleHandButtons(b, 1)[1].numbers, { block: BATTLE_CARDS.brace.block });
+  // The Attack button: the plain strike, named by the weapon, with its terms under the number.
+  const strike = 4 + BAR.attack.bonus - armour;
+  const a = battleAttackButton(b, 1, 'Chop');
+  assert.deepEqual([a.verb, a.cost, a.enabled, a.why, a.damage, a.lethal], ['Chop', 0, true, '', strike, false]);
+  assert.equal(a.sum, `${4 + BAR.attack.bonus} − ${armour} armour`);
+  assert.equal(a.label, `Chop: ${strike} damage to Wolf 1 (${a.sum}), free, +1 Glow`);
+  assert.deepEqual(actionOf(b, { kind: 'attack' }, 2), { type: 'attack', target: 2 });
+  assert.deepEqual(actionOf(b, { kind: 'card', index: 1 }, 2), { type: 'card', index: 1 }, 'a card that needs no enemy is given none');
+  // Used this turn it is still shown, and says so; it is free, so no energy is no bar to it.
+  const data = b.serialize();
+  data.player.energy = 0;
+  assert.equal(battleAttackButton(restoreBattle(data, 7).battle, 1, 'Chop').enabled, true);
+  data.player.attacked = true;
+  const broke = restoreBattle(data, 7).battle;
+  const no = battleAttackButton(broke, 1, 'Chop');
+  assert.deepEqual([no.enabled, no.why, no.damage], [false, 'used this turn', strike]);
+  assert.match(no.label, /\(used this turn\)$/);
+  const cards = battleHandButtons(broke, 1);
+  assert.deepEqual(cards.map((c) => [c.enabled, c.why]), [[false, 'needs 1 energy'], [false, 'needs 1 energy'], [false, `needs ${BATTLE_CARDS.finisher.cost} energy`]]);
+  assert.deepEqual(cards[0].numbers, { damage: slash }, 'a card you can’t pay for still shows its number');
+  assert.equal(whyNot('noFlee'), 'your Weeping Stone won’t let you');
+  // A status the card would give is on its face; with nobody standing, its own numbers before armour.
+  assert.deepEqual(battleHandButtons(battle(['rend']), 1)[0].numbers, { damage: 4 + (BATTLE_CARDS.rend.attack.bonus ?? 0) - armour, status: { bleed: BATTLE_CARDS.rend.bleed } });
   // Each card says what kind it is, for its frame.
-  const c = battle(['slash', 'rend', 0], undefined, { pouch: [{ id: 'whirlwind', charges: 2 }] });
-  assert.deepEqual(battleHandButtons(c, null).map((x) => x.kind), ['gear', 'technique', 'charged']);
+  // (A pouch card is never in the hand: it is played from the belt.)
+  const c = battle(['slash', 'rend'], undefined, { pouch: [{ id: 'whirlwind', charges: 2 }] });
+  assert.deepEqual(battleHandButtons(c, null).map((x) => x.kind), ['gear', 'technique']);
 });
 
 test('the sound synth: silent when sound is off or the name is unknown, and it schedules what it is given', () => {
@@ -122,7 +235,115 @@ test('the sound synth: silent when sound is off or the name is unknown, and it s
   assert.ok(started.length > before);
 });
 
-test('a spent turn: nothing but End turn or Flee is left, so the panel ends it by itself', async () => {
+/** A line of sumLine worked out: its words dropped, its signs read. */
+const worked = (line) => Function(`return ${line.replace(/at least /g, '').replace(/[a-z]+( [a-z]+)?/g, '').replace(/−/g, '-').replace(/×/g, '*')}`)();
+
+test('the line under a number adds up to it: armour, block, thick hide, scatter, brittle, exposed, off balance, the floor', () => {
+  const on = (b, source = { kind: 'card', index: 0 }) => shownOf(b, source, 1).foes[1];
+  const still = { intent: { kind: 'attack' } };
+  const withFoe = (hand, over, player) => {
+    const b = battle(hand, undefined, player);
+    const data = b.serialize();
+    Object.assign(data.enemies[0], over);
+    return restoreBattle(data, 7).battle;
+  };
+  const of = (type, hand, player) => battle(hand, [{ id: 1, type, home: hex(5, 3) }], player);
+  const cases = {
+    plain: on(withFoe(['slash'], still)),
+    block: on(withFoe(['slash'], { ...still, block: 3 })),
+    hide: on(of('boar', ['slash'])),
+    brittle: on(of('skeleton', ['slash'], { attack: 14 })),
+    exposed: on(withFoe(['flurry'], { ...still, exposed: 2 })),
+    open: on(withFoe(['slash'], { intent: { ...ENEMY_TYPES.wolf.pattern[2] }, exposed: 1 })),
+    floor: on(of('skeleton', ['slash'], { attack: 0 }), { kind: 'attack' }),
+    over: on(withFoe(['slash'], { ...still, health: 2 })),
+  };
+  const crows = of('crows', ['slash', 'slash']);
+  assert.ok(crows.act({ type: 'card', index: 0, target: 1 }).ok);
+  cases.scatter = on(crows);
+  for (const [name, foe] of Object.entries(cases)) {
+    const line = sumLine(foe);
+    assert.ok(line, `${name}: a line`);
+    assert.equal(worked(line), foe.damage, `${name}: "${line}" comes to ${foe.damage}`);
+  }
+  const armour = ENEMY_TYPES.wolf.defense;
+  const SLASH = 4 + BATTLE_CARDS.slash.attack.bonus;
+  assert.equal(sumLine(cases.plain), `${SLASH} − ${armour} armour`);
+  assert.equal(sumLine(cases.block), `${SLASH} − ${armour} armour − 3 block`);
+  assert.match(sumLine(cases.hide), / hide$/);
+  assert.match(sumLine(cases.scatter), / scattered/);
+  assert.match(sumLine(cases.brittle), / brittle$/);
+  assert.match(sumLine(cases.exposed), /^\(\d+ − \d+ armour\) × \d+ \+ \d+ exposed$/);
+  assert.match(sumLine(cases.open), / exposed \+ \d+ off balance$/);
+  assert.match(sumLine(cases.floor), /^at least 1/);
+  assert.match(sumLine(cases.over), / spare$/);
+  // Nothing taken off and nothing added: the number says it all. Nothing struck: no line.
+  assert.equal(sumLine({ damage: 5, sum: { power: 5, armour: 0, each: 5, hits: 1, blocked: 0 } }), '');
+  assert.equal(sumLine({ damage: 0, sum: null }), '');
+  // What a Twin Fang's second strike or a burst adds is said after the first strike's terms.
+  assert.equal(sumLine({ damage: 9, sum: { power: 6, armour: 1, each: 5, hits: 1, blocked: 0 } }), '6 − 1 armour + 4 more');
+});
+
+test('under your figure: what is coming, and what would still be once what is shown is done', () => {
+  // Two wolves, both about to bite, the first nearly down.
+  const two = [{ id: 1, type: 'wolf', home: hex(5, 3) }, { id: 2, type: 'wolf', home: hex(6, 3) }];
+  const data = battle(['brace', 'slash'], two).serialize();
+  for (const e of data.enemies) e.intent = { kind: 'attack' };
+  data.enemies[0].health = 3;
+  const b = restoreBattle(data, 7).battle;
+  const now = battleThreat(b);
+  const end = b.preview({ type: 'endTurn' }).coming;
+  const coming = end.total;
+  assert.ok(end.by[1] > 0);
+  assert.deepEqual([now.taken, now.after, now.recoil, now.state, now.text], [coming, null, 0, 'hurt', `${coming} coming`]);
+  // Brace shown: block is spent in the order they act.
+  const braced = battleThreat(b, shownOf(b, { kind: 'card', index: 0 }, 1));
+  assert.equal(braced.after, b.preview({ type: 'card', index: 0 }).coming.total);
+  assert.ok(braced.after < coming);
+  assert.equal(braced.text, `${coming} coming → ${braced.after}`);
+  // Felling the one about to bite takes its blow away too.
+  const felled = battleThreat(b, shownOf(b, { kind: 'card', index: 1 }, 1));
+  assert.equal(felled.after, coming - end.by[1]);
+  assert.equal(felled.text, `${coming} coming → ${felled.after}`);
+  assert.equal(battleThreat(b, shownOf(b, { kind: 'endTurn' })).after, null, 'End turn shown changes nothing');
+  // Against a parry, what the answer would cost is said.
+  const parry = battle(['slash'], [{ id: 1, type: 'skeleton', home: hex(5, 3) }]);
+  assert.equal(parry.enemies()[0].intent.kind, 'counter');
+  const back = battleThreat(parry, shownOf(parry, { kind: 'card', index: 0 }, 1));
+  assert.ok(back.recoil > 0);
+  assert.ok(back.text.endsWith(`↩ −${back.recoil}`), back.text);
+});
+
+test('under your figure: a turn that would kill is told in full, and lethal wins whatever kills', () => {
+  // Two wolves about to bite, and less health than their blows: the blows are not stopped at your health.
+  const two = [{ id: 1, type: 'wolf', home: hex(5, 3) }, { id: 2, type: 'wolf', home: hex(6, 3) }];
+  const data = battle(['brace', 'slash'], two).serialize();
+  for (const e of data.enemies) e.intent = { kind: 'attack' };
+  data.player.health = 2;
+  const b = restoreBattle(data, 7).battle;
+  const full = b.previewTurn().taken;
+  assert.ok(full > 2 && b.preview({ type: 'endTurn' }).coming.total <= 2);
+  const now = battleThreat(b);
+  assert.deepEqual([now.taken, now.state, now.text], [full, 'lethal', `${full} coming · it would kill you`]);
+  // Brace shown: its block comes off the whole of it.
+  const brace = shownOf(b, { kind: 'card', index: 0 }, 1);
+  const braced = battleThreat(b, brace);
+  assert.equal(braced.after, full - brace.you.gained.block);
+  assert.ok(braced.text.startsWith(`${full} coming → ${braced.after}`), braced.text);
+  // The answer to a strike would be your last: lethal, with nothing else coming.
+  const parry = battle(['slash'], [{ id: 1, type: 'skeleton', home: hex(5, 3) }]).serialize();
+  parry.player.health = 1;
+  const p = restoreBattle(parry, 7).battle;
+  assert.equal(battleThreat(p).state, '');
+  const back = battleThreat(p, shownOf(p, { kind: 'card', index: 0 }, 1));
+  assert.deepEqual([back.state, back.lethal, back.text], ['lethal', true, `↩ −${back.recoil} · it would kill you`]);
+  // A bleed that would end you as the turn does.
+  parry.player.bleed = 1;
+  const bled = battleThreat(restoreBattle(parry, 7).battle);
+  assert.deepEqual([bled.state, bled.text], ['lethal', 'ending the turn would kill you']);
+});
+
+test('a spent turn: nothing but End turn or Flee is left (End turn is then lit; the turn is ended by hand)', async () => {
   const { turnIsSpent } = await import('../src/ui/battleText.js');
   const fake = (options, outcome = null) => ({ options: () => options, outcome: () => outcome });
   assert.equal(turnIsSpent(fake([{ type: 'endTurn' }, { type: 'flee' }])), true);
@@ -130,4 +351,76 @@ test('a spent turn: nothing but End turn or Flee is left, so the panel ends it b
   assert.equal(turnIsSpent(fake([{ type: 'card', index: 0 }, { type: 'endTurn' }])), false, 'a free card left to play');
   assert.equal(turnIsSpent(fake([{ type: 'use', item: 'healingPotion' }, { type: 'endTurn' }])), false);
   assert.equal(turnIsSpent(fake([], 'won')), false, 'over');
+});
+
+test('the skill button: the weapon’s card from the bar, its number on the selected enemy, and the Glow it costs', () => {
+  const two = [{ id: 1, type: 'wolf', home: hex(5, 3) }, { id: 2, type: 'wolf', home: hex(5, 4) }];
+  const b = battle(['slash', 'brace'], two, { weapon: 'huntingKnife' });
+  const s = battleSkillButton(b, 2);
+  const hit = shownOf(b, { kind: 'attack' }, 2).foes[2].damage;
+  assert.deepEqual([s.name, s.cost, s.enabled, s.why, s.used, s.short, s.damage], ['Double Cut', 2, true, '', false, false, hit * 2]);
+  assert.equal(s.label, `Double Cut, your weapon’s skill, 2 Glow: Strike twice. ${hit * 2} damage to Wolf 2.`);
+  assert.deepEqual(actionOf(b, { kind: 'skill' }, 2), { type: 'skill', target: 2 }, 'aimed at the selected enemy');
+  assert.match(describeHint(b, null), /^Cut or Guard, once, free, or Double Cut for 2 Glow\./);
+  // Shown, the pips it would spend are marked; done, the bar is used and all three say so.
+  assert.deepEqual(battleGlow(b, shownOf(b, { kind: 'skill' }, 2)).pips, ['going', 'going', '', '', '']);
+  assert.ok(b.act({ type: 'skill', target: 2 }).ok);
+  assert.deepEqual([battleSkillButton(b, 2), battleGuardButton(b), battleAttackButton(b, 2, 'Cut')].map((x) => [x.enabled, x.used, x.why]), Array(3).fill([false, true, 'used this turn']));
+  assert.match(describeBattleStatus(b), /Double Cut used · Glow 0\/5/);
+  // Bare-handed there is no skill: no button, and no action for its source.
+  const bare = battle(['slash']);
+  assert.equal(battleSkillButton(bare), null);
+  assert.equal(actionOf(bare, { kind: 'skill' }, 1), null);
+  assert.equal(shownOf(bare, { kind: 'skill' }, 1), null);
+  // A skill aimed at nobody (Set the Spear) says its block.
+  const spear = battleSkillButton(battle(['thrust'], undefined, { weapon: 'spear' }));
+  assert.deepEqual([spear.name, spear.damage, spear.block], ['Set the Spear', null, BATTLE_CARDS.setSpear.block]);
+  assert.deepEqual(actionOf(battle(['thrust'], undefined, { weapon: 'spear' }), { kind: 'skill' }, 1), { type: 'skill' });
+});
+
+test('not enough Glow: the skill says what it needs, its number still shown, and a tap is told why', () => {
+  const b = battle(['hack'], undefined, { weapon: 'hatchet' });
+  const s = battleSkillButton(b, 1);
+  assert.deepEqual([s.name, s.cost, s.enabled, s.short, s.why], ['Fell', 3, false, true, 'needs 3 Glow']);
+  assert.ok(s.damage > 0, 'what it would deal is still shown');
+  assert.equal(whyNot('noGlow'), 'not enough Glow');
+  assert.equal(whyNot('noSkill'), 'no weapon in hand');
+  assert.match(describeHint(b, null), /\(Fell needs 3 Glow\)/);
+  // Shown, a skill that can't be paid for marks no pip.
+  assert.deepEqual(battleGlow(b, shownOf(b, { kind: 'skill' }, 1)).pips, ['lit', 'lit', '', '', '']);
+  // One Attack later there is enough.
+  b.act({ type: 'attack', target: 1 });
+  b.act({ type: 'endTurn' });
+  assert.equal(battleSkillButton(b, 1).enabled, b.turnState().glow >= 3);
+});
+
+test('the Glow pips: what you hold, what a shown action would give, and the rule; End turn says the Glow spare energy gives', () => {
+  const b = battle(['slash', 'brace'], undefined, { weapon: 'huntingKnife' });
+  const g = battleGlow(b);
+  assert.deepEqual([g.glow, g.max, g.after, g.label], [2, 5, 2, 'Glow 2 of 5']);
+  assert.deepEqual(g.pips, ['lit', 'lit', '', '', '']);
+  assert.match(g.note, /^Glow 2 of 5, your lantern’s light\. Attack or Guard gives 1; so does ending a turn with energy left\. The first blow each round that hurts you takes 1\. Your skill, Double Cut, costs 2\.$/);
+  assert.match(battleGlow(battle(['slash'])).note, /bare-handed you have none\.$/);
+  const shown = battleGlow(b, shownOf(b, { kind: 'attack' }, 1));
+  assert.deepEqual([shown.pips, shown.label], [['lit', 'lit', 'coming', '', ''], 'Glow 2 of 5, 3 after this']);
+  assert.equal(battleAttackButton(b, 1, 'Cut').glow, 1);
+  // End turn: energy is left, so "+1 Glow", with the card kept before it.
+  const end = (kept) => battleBasicButtons(b, null, kept).find((x) => x.kind === 'endTurn');
+  assert.deepEqual([end([]).text, end([]).glow], ['End turn · +1 Glow', 1]);
+  assert.equal(end([1]).text, 'End turn · keep Brace · +1 Glow');
+  assert.match(end([]).label, /Your energy left gives 1 Glow\./);
+  // A full lantern gains nothing, and nothing says it would.
+  const data = b.serialize();
+  data.player.glow = 5;
+  const full = restoreBattle(data, 7).battle;
+  assert.equal(battleBasicButtons(full, null).find((x) => x.kind === 'endTurn').text, 'End turn');
+  assert.equal(battleAttackButton(full, 1, 'Cut').glow, 0);
+  assert.doesNotMatch(battleGuardButton(full).label, /Glow/);
+  // The log, and the one-time hint on the first Glow gained.
+  const events = b.act({ type: 'guard' }).events;
+  assert.ok(events.map(describeBattleEvent).includes('Glow +1 (3 of 5)'));
+  assert.deepEqual(hintsFor(events, b).map((h) => h.key), ['glow']);
+  assert.equal(describeBattleEvent({ type: 'battleGlow', change: -1, total: 2, why: 'hit' }), 'The blow dims your lantern: Glow −1 (2 of 5)');
+  assert.equal(describeBattleEvent({ type: 'battleGlow', change: -2, total: 0, why: 'skill', card: 'doubleCut' }), 'Double Cut: 2 Glow spent (0 left)');
+  assert.deepEqual(hintsFor([{ type: 'battleGlow', change: -1, total: 1, why: 'hit' }], null), [], 'a loss is no occasion for it');
 });

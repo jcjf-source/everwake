@@ -104,8 +104,8 @@ test('an affix badge says what it does, stands for its affix, and its note says 
 });
 
 test('the place’s terms are shown for the whole fight, good ones apart from bad', () => {
-  const pills = battleTermPills(['dark', 'readied'], { startWard: 2, firstEnergy: 1 });
-  assert.deepEqual(pills.map((p) => [p.text, p.good]), [['In the dark', false], ['Ready for it', true], ['Cover · Ward 2', true], ['High ground · +1 energy', true]]);
+  const pills = battleTermPills(['dark', 'readied'], { startWard: 2, firstQuick: 1 });
+  assert.deepEqual(pills.map((p) => [p.text, p.good]), [['In the dark', false], ['Ready for it', true], ['Cover · Ward 2', true], ['High ground · a free card', true]]);
   assert.ok(pills.every((p) => p.note.startsWith(p.text.split(' ·')[0])));
   assert.deepEqual(battleTermPills(), []);
 });
@@ -134,6 +134,8 @@ test('a cut and a mastery say what they do to the deck; a technique says the bui
   assert.match(choiceText({ master: 'rend' }, ctx).detail, /Mastered 3 → 4 of 8\.$/);
   assert.equal(choiceFace({ technique: 'rend' }, ctx).tag, 'Technique · Bleed ×2');
   assert.match(choiceText({ items: { herbs: 3 } }, ctx).detail, /^Herbs 4 → 7 · for /);
+  // A weapon in a find says its Attack and its skill, with the Glow that costs.
+  assert.equal(choiceText({ items: { hatchet: 1 } }, ctx).detail, 'Hatchet +2 attack · Attack: Chop · Skill: Fell (3 Glow): Strike, +5 attack.');
 });
 
 test('an upgrade leads with what it does now and next; a Workshop row with what it opens and its costs', () => {
@@ -157,25 +159,33 @@ test('every glyph is a drawable path', () => {
   assert.equal(glyphSvg('nothing'), '');
 });
 
-test('a card in hand says what it comes to now: your attack and Might, a spell’s power and Focus, block', async () => {
+test('a card in hand says what it comes to on the selected enemy: armour off a strike, none off a spell, block as you would take it up', async () => {
   const { createBattle, restoreBattle } = await import('../src/systems/battle.js');
+  const { battleHandButtons } = await import('../src/ui/battleText.js');
+  const { ENEMY_TYPES } = await import('../src/data/enemies.js');
   const hex = (q, r) => ({ q, r });
   const b = createBattle({
     seedNumber: 4242, origin: hex(3, 3),
     player: { health: 40, maxHealth: 40, attack: 4, defense: 1, cards: { slash: 4, brace: 2, spark: 2, flurry: 2 }, pack: {} },
-    enemies: [{ id: 1, type: 'wolf', home: hex(5, 3), affixes: [] }],
+    enemies: [{ id: 1, type: 'wolf', home: hex(5, 3), affixes: [] }, { id: 2, type: 'boar', home: hex(6, 3), affixes: [] }],
   });
   const data = b.serialize();
   data.hand = ['slash', 'brace', 'spark', 'flurry'];
+  for (const e of data.enemies) e.intent = { kind: 'attack' };
   const r = restoreBattle(data, 4242);
   assert.ok(r.ok, r.error);
   const battle = r.battle;
   const focus = battle.player().focus;
-  assert.deepEqual(battle.cardNumbers(0), { damage: 4 + BATTLE_CARDS.slash.attack.bonus, hits: 1 });
-  assert.deepEqual(battle.cardNumbers(1), { block: BATTLE_CARDS.brace.block });
-  assert.deepEqual(battle.cardNumbers(2), { damage: BATTLE_CARDS.spark.attack.bonus + focus, hits: 1, spell: true });
-  assert.equal(battle.cardNumbers(3).hits, BATTLE_CARDS.flurry.attack.hits);
-  assert.equal(battle.cardNumbers(9), null);
+  const armour = ENEMY_TYPES.wolf.defense;
+  const [slash, brace, spark, flurry] = battleHandButtons(battle, 1).map((c) => c.numbers);
+  assert.deepEqual(slash, { damage: 4 + BATTLE_CARDS.slash.attack.bonus - armour });
+  assert.deepEqual(brace, { block: BATTLE_CARDS.brace.block });
+  assert.deepEqual(spark, { damage: BATTLE_CARDS.spark.attack.bonus + focus, spell: true });
+  assert.deepEqual(flurry, { damage: (4 + BATTLE_CARDS.flurry.attack.bonus - armour) * BATTLE_CARDS.flurry.attack.hits }, 'every hit of it, in one number');
+  // The same card on the boar: its thick hide is in the number too.
+  const onBoar = battleHandButtons(battle, 2)[0].numbers.damage;
+  assert.equal(onBoar, battle.preview({ type: 'card', index: 0, target: 2 }).foes[2].damage);
+  assert.ok(onBoar < slash.damage);
 });
 
 test('polish: the turn in the middle of the screen, and how far this walk has come once past a step', async () => {

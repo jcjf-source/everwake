@@ -78,7 +78,7 @@ test('the screen says it: the plate, the sentence and the hint change once the b
   assert.equal(row(b).counter, String(each));
   assert.equal(row(b).counterTaken, each);
   assert.match(row(b).intentText, /block first, and the answer lands on your block$/);
-  assert.match(battleText.describeHint(b, null), /It answers each strike: play block first and the answer lands on your block\./);
+  assert.match(battleText.describeHint(b, null), /It answers each strike: Guard or block first and the answer lands on your block\./);
   // After a Brace: that it is done.
   b.act({ type: 'card', index: 0 });
   assert.equal(row(b).brief, `Parrying · answers ${each} · blocked`);
@@ -97,7 +97,7 @@ test('the screen says it: the plate, the sentence and the hint change once the b
     ['your block covers it: strike', 'block first, and the answer lands on your block']);
 });
 
-test('nothing is said of a parry when nothing parries, or when there is no energy to strike with', () => {
+test('nothing is said of a parry when nothing parries, or when there is nothing left to strike with', () => {
   const b = parry(['brace']);
   b.act({ type: 'endTurn' });
   assert.notEqual(foe(b).intent.kind, 'counter');
@@ -105,5 +105,7 @@ test('nothing is said of a parry when nothing parries, or when there is no energ
   const spent = parry(['slash']);
   const data = spent.serialize();
   data.player.energy = 0;
-  assert.ok(!/answer/.test(battleText.describeHint(restoreBattle(data, SEED).battle, null)));
+  assert.match(battleText.describeHint(restoreBattle(data, SEED).battle, null), /answer/, 'the Attack is free: it can still be struck');
+  data.player.attacked = true;
+  assert.ok(!/answer/.test(battleText.describeHint(restoreBattle(data, SEED).battle, null)), 'the bar used and no energy');
 });

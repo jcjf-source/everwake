@@ -1,0 +1,96 @@
+
+> everwake@0.0.1 sim
+> node tools/sim/expeditions.mjs --seeds 10
+
+Everwake expedition sim · 10 seeds × 6 expeditions · strategies: cautious, greedy, rusher · charged cards: frugal
+
+== cautious (60 expeditions)
+expedition   n  peak Wake  turned at  breaking  sites  mapped  turns   far  to pass  mid+  deep  defeats  charges set out  at Restless  left  used  insight  mastered  guards  research  kept  ledger
+1           10         60         54        0%    5.5     477    199  28.5      142   30%    0%       0%                0            0     0   0.0     54.5       0.0     1.5       0.0   5.5    54.5
+2           10         60         52        0%      6   448.5    257    41    140.5   70%    0%      10%                4            4     3   2.7     43.5       1.4     1.6       1.1     3   101.5
+3           10       61.5         55        0%      5     434    240  44.5    127.5   90%    0%      10%                6            5     3   3.1     50.5       2.7     1.6       2.1     3   153.5
+4           10       60.5         53        0%    5.5   492.5    253  48.5      120   90%    0%      10%                6            3     3   4.0       52       3.5     1.6       3.1   2.5     208
+5           10         60         54        0%      5   301.5  209.5    42    131.5   80%    0%      10%                5            4     3   3.3       49       3.8     1.6       3.8   2.5   261.5
+6           10         60         55        0%    5.5   336.5    209    46    130.5   90%   10%      10%              6.5            5     4   2.8     47.5       3.9     1.5       4.4   3.5     303
+all         60         60         54        0%      5     425  231.5  42.5      135   75%    2%       8%                5            4     3   2.6     49.5       2.5     1.6       2.4     3     163
+defeat causes: bear 3, boar 2
+why it turned home: wake 55, never 5
+healing items used: rations 50, food 21, healingPotion 18
+Wakestorm: none 54, sheltered 6
+set out from: sanctuary 36, waystone (inner) 24; came home by: sanctuary 41, waystone 14
+sites left be: 58 (in 33 expeditions); remains recovered after 3 of 4 defeats followed by an expedition
+insight an expedition (means): earned 49.9, banked 49.6; left with remains 1.2, lost in the ward 0.0, taken back from remains 0.9
+battles: 258 (won 252, defeated 5, fled 1); with an empty pouch 69 (won 65, defeated 4)
+charges: spent in 35% of the 189 fights with a pouch (2.4 in those); an expedition sets out with 4.6, spends 2.6, brings home 2.5 (returns) and loses its pouch in 2% of those that set out with one
+waystone holds: 14 (won 14); health at their start 34, Wake 60 (medians)
+fights for a held site: 94 (won 94); health at their start 32 (median)
+battles lost: started at health 31 (median), Wake 38; foes bear 3, boar 2
+upgrades after the run: wayfarer1 10, bandolier1 9, scavenger2 9, survivor2 9, bandolier2 1, scavenger1 1, survivor1 1
+crafted: herbalSurge 38, piercingThrust 32, sleepDust 1; cards found 13
+researched by the end (of 10 runs): wardCharm1 10, relicCase2 7, rope1 5, stillFlask1 5, lantern1 4, raft1 4, relicCase1 2
+first researched before expedition (median): rope 2 (5 runs), lantern 4 (4 runs), raft 4 (4 runs), wardCharm 2 (10 runs), relicCase 4 (9 runs), stillFlask 4 (5 runs)
+studied: stillHourglass 7, ironSeed 6, hollowCoin 4, thornknot 4, weepingStone 3, cinderGlass 2, coalHeart 2, emberTooth 2, hushBell 2, whettedShard 2, windVane 2, twinFang 1
+kept for good: ranked 53, mastered 41, relic 23, quest 20, anomaly 14, tier 11, mark 10, waystone 9, lead 7, lore 7, blueprint 4, inscription 4, technique 2
+mastery at the end (of 10 runs): ranks III 25, I 9, II 7; disciplines held guard 3, spell 3, expose 1
+ledger steps passed by expedition (median of runs): 1: 1, 2: 1.5, 3: 2, 4: 3, 5: 3.5, 6: 4; expeditions passing none: 33%
+
+== greedy (60 expeditions)
+expedition   n  peak Wake  turned at  breaking  sites  mapped  turns   far  to pass  mid+  deep  defeats  charges set out  at Restless  left  used  insight  mastered  guards  research  kept  ledger
+1           10       89.5         94       30%      9   834.5    406    34      132   50%    0%      70%                0            0     0   0.3       53       0.0     2.7       0.0     8      53
+2           10         96       90.5       50%      7     519  511.5    49      123   90%    0%      40%                0            0     0   1.2     74.5       2.6     2.4       1.2   5.5     135
+3           10         99         94       50%      8     801  508.5    56      114  100%   10%      60%                6            2   1.5   3.4       57       3.8     2.6       2.8   5.5     198
+4           10         83       89.5       30%      7     642    415    64    106.5  100%   20%      60%                0            1   1.5   3.6     63.5       4.1     2.4       4.6   3.5     285
+5           10       99.5         92       50%    7.5     534  716.5  78.5      101  100%   40%      30%                0            3     1   4.3     67.5       4.3     2.6       4.9     5     330
+6           10      101.5       96.5       80%    8.5     394    548  81.5     97.5   90%   60%      20%                7            4   2.5   5.2     67.5       4.7     2.5       5.2   4.5     390
+all         60         98         93       48%      8     638    490  58.5    116.5   88%   22%      47%                0            1     1   3.0     67.5       3.3     2.5       3.1   5.5     210
+defeat causes: crows 7, boar 6, skeleton 5, hound 3, wakestorm 3, bear 2, husk 1, wisp 1
+why it turned home: never 24, wake 24, harm 12
+healing items used: food 222, rations 202, healingPotion 73
+Wakestorm: sheltered 37, none 14, caught 9
+set out from: sanctuary 36, waystone (inner) 12, waystone (mid) 8, waystone (deep) 4; came home by: sanctuary 21, waystone 11
+sites left be: 37 (in 25 expeditions); remains recovered after 23 of 26 defeats followed by an expedition
+insight an expedition (means): earned 71.7, banked 68.6; left with remains 17.2, lost in the ward 0.0, taken back from remains 14.0
+battles: 510 (won 470, defeated 25, fled 15); with an empty pouch 219 (won 199, defeated 18, fled 2)
+charges: spent in 30% of the 291 fights with a pouch (2.1 in those); an expedition sets out with 3.0, spends 3.0, brings home 1.7 (returns) and loses its pouch in 38% of those that set out with one
+waystone holds: 11 (won 11); health at their start 26, Wake 87 (medians)
+fights for a held site: 159 (won 152, defeated 4, fled 3); health at their start 28 (median)
+battles lost: started at health 22 (median), Wake 73; foes boar+boar+boar 5, hound 3, skeleton 3, bear+crows 2, bear+wolf+wolf 1, boar 1, boar+crows 1, boar+crows+skeleton+adder 1, boar+skeleton 1, crows 1, crows+crows 1, crows+wolf+crows 1, husk+wisp 1, husk+wisp+crows 1, skeleton+skeleton+husk 1, wolf+wolf+crows 1
+upgrades after the run: scavenger2 10, survivor2 8, bandolier2 7, wayfarer1 7, bandolier1 3, wayfarer2 3, survivor3 2
+crafted: piercingThrust 31, herbalSurge 27; cards found 46
+researched by the end (of 10 runs): wardCharm1 10, relicCase2 9, rope1 9, stillFlask1 6, lantern1 4, raft1 3, mask1 1, relicCase1 1
+first researched before expedition (median): rope 4 (9 runs), lantern 3.5 (4 runs), wardCharm 3 (10 runs), relicCase 3 (10 runs), stillFlask 3 (6 runs), raft 4 (3 runs), mask 6 (1 runs)
+studied: ironSeed 8, hollowCoin 6, stillHourglass 6, coalHeart 5, emberTooth 5, weepingStone 5, hushBell 4, twinFang 4, cinderGlass 3, thornknot 3, whettedShard 3, windVane 3
+kept for good: ranked 95, mastered 54, relic 30, lore 21, anomaly 20, quest 20, blueprint 17, tier 16, lead 14, mark 13, waystone 13, technique 8, inscription 6
+mastery at the end (of 10 runs): ranks III 47, II 6, I 1; disciplines held guard 7, spell 3
+ledger steps passed by expedition (median of runs): 1: 1, 2: 2, 3: 3, 4: 4, 5: 4, 6: 5; expeditions passing none: 25%
+
+== rusher (60 expeditions)
+expedition   n  peak Wake  turned at  breaking  sites  mapped  turns    far  to pass  mid+  deep  defeats  charges set out  at Restless  left  used  insight  mastered  guards  research  kept  ledger
+1           10       76.5       84.5        0%      6     859  306.5   56.5    124.5  100%   20%     100%                0            0     –   0.6       46       0.0     2.2       0.0     7      46
+2           10       85.5         86       30%    4.5    1016  433.5  103.5     87.5  100%   90%      60%                0            0     0   0.1    114.5       2.1     1.6       0.0   5.5     163
+3           10       63.5         88       10%    4.5   669.5    366  104.5       77  100%   90%      70%                0            1     0   3.8       64       3.2     1.5       1.7     3   229.5
+4           10       59.5       92.5       40%      3     303    357     98       73  100%   90%      70%                0            0     1   3.4     52.5       3.4     1.9       2.6     2   289.5
+5           10       25.5         99       20%      1    69.5  169.5     94     68.5  100%   80%      80%                0            1   3.5   3.0     13.5       3.5     1.2       3.1   0.5   294.5
+6           10         67         97       30%    2.5     227  376.5   98.5     64.5  100%   80%      60%                0            0   0.5   2.3     44.5       3.9     1.6       3.3   1.5     324
+all         60         75         88       22%    4.5   728.5    312     97       78  100%   75%      73%                0            0     0   2.2     51.5       2.7     1.7       1.8     4     227
+defeat causes: boar 10, wisp 10, bear 8, husk 7, crows 5, skeleton 2, wolf 2
+why it turned home: never 39, harm 21
+healing items used: food 238, rations 185, healingPotion 83
+Wakestorm: none 29, sheltered 24, caught 7
+set out from: sanctuary 40, waystone (mid) 13, waystone (deep) 7; came home by: waystone 10, sanctuary 6
+sites left be: 10 (in 10 expeditions); remains recovered after 35 of 38 defeats followed by an expedition
+insight an expedition (means): earned 72.2, banked 69.6; left with remains 21.4, lost in the ward 0.0, taken back from remains 18.8
+battles: 413 (won 358, defeated 44, fled 11); with an empty pouch 226 (won 189, defeated 36, fled 1)
+charges: spent in 27% of the 187 fights with a pouch (2.6 in those); an expedition sets out with 1.8, spends 2.2, brings home 1.1 (returns) and loses its pouch in 50% of those that set out with one
+waystone holds: 11 (won 10, defeated 1); health at their start 23, Wake 92 (medians)
+fights for a held site: 110 (won 100, defeated 9, fled 1); health at their start 28 (median)
+battles lost: started at health 25 (median), Wake 55; foes skeleton+skeleton+husk 8, wisp 8, boar+boar+boar 6, bear 5, boar+boar 3, husk+wisp 2, skeleton 2, adder+bear 1, bear+crows 1, bear+crows+wolf 1, boar 1, boar+crows 1, crows+bear 1, crows+crows 1, husk+wisp+crows 1, wolf 1, wolf+wolf 1
+upgrades after the run: scavenger2 8, survivor2 7, wayfarer1 7, bandolier1 5, bandolier2 5, survivor3 3, wayfarer2 3, scavenger1 2
+crafted: piercingThrust 23, herbalSurge 10, whirlwind 2, sleepDust 1; cards found 31
+researched by the end (of 10 runs): wardCharm1 5, lantern1 4, relicCase1 4, relicCase2 4, rope1 4, raft1 3, mask1 2, stillFlask1 1, wardCharm2 1
+first researched before expedition (median): rope 3 (4 runs), lantern 4 (4 runs), wardCharm 3 (6 runs), relicCase 3 (8 runs), mask 4 (2 runs), raft 4 (3 runs), stillFlask 4 (1 runs)
+studied: ironSeed 4, twinFang 4, hollowCoin 3, hushBell 3, whettedShard 3, cinderGlass 2, emberTooth 2, thornknot 2, weepingStone 2, coalHeart 1, stillHourglass 1, windVane 1
+kept for good: ranked 52, mastered 45, relic 25, tier 20, waystone 20, quest 17, anomaly 15, blueprint 14, lore 14, lead 11, mark 7, inscription 4, technique 1
+mastery at the end (of 10 runs): ranks III 23, I 13, II 9; disciplines held guard 3, expose 2
+ledger steps passed by expedition (median of runs): 1: 1, 2: 2, 3: 3, 4: 4, 5: 4, 6: 4; expeditions passing none: 37%
+(614.5 s)

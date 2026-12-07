@@ -6,13 +6,20 @@
  *   VIEWPORT=phone-390 node tools/browser/battle-shot.mjs out.png wisp,bear
  *   node tools/browser/battle-shot.mjs out.png skeleton,boar --turns 1 --wait 1500
  *   node tools/browser/battle-shot.mjs out.png wolf --deck cinder,stoneSign,warCry
+ *   node tools/browser/battle-shot.mjs out.png wolf,boar,crows --pouch       with the debug pouch on the belt (or --pouch a,b)
+ *   node tools/browser/battle-shot.mjs out.png wolf --show attack     with the Attack button shown (the mouse on it; or: guard, skill, card, end)
+ *   node tools/browser/battle-shot.mjs out.png wolf --bar guard --cards 2     the bar used (attack, guard or skill) and two cards played
+ *   node tools/browser/battle-shot.mjs out.png wolf --weapon hatchet  with that weapon in hand (or: none, bare-handed)
+ *   node tools/browser/battle-shot.mjs out.png --map --pack shortSword,spear   the Pack dialog on the map, with those carried spare
+ *   node tools/browser/battle-shot.mjs out.png wolf --keep            Keep pressed and a card marked to keep (with --cards 2: keeping on by itself)
  *   node tools/browser/battle-shot.mjs out.png --elite warded     a fight with an elite of the world's (or: champion)
  *   node tools/browser/battle-shot.mjs out.png --elite any --map   that elite on the map, two hexes off
  *
  * The enemies are placed beside the player as transient ones and the
  * battle is started in Node, saved, and continued in the page. In a pack
  * each enemy starts a step further along its pattern, so the order given
- * decides which intents show. `--elite affix|any|champion` fights an elite the world
+ * decides which intents show. `--bar` and `--cards n` are done first, in Node (cards that count, block cards before
+ * strikes, so the enemies stand); `--keep` is done in the page, by its buttons. `--elite affix|any|champion` fights an elite the world
  * placed instead (data/elites.js; they can't be added, only found), and
  * with `--map` shows it on the map with no fight begun. `--turns n` ends that many turns first (in
  * Node); `--wait ms` waits before the shot (default 1600: the hand is dealt
@@ -40,6 +47,7 @@ const { SIGHT_RADIUS } = await imp('src/world/mapMemory.js');
 const { serializeGame } = await imp('src/systems/persistence.js');
 const SLOT = await imp('src/systems/saveSlot.js');
 const { WORLD } = await imp('src/data/expeditionTuning.js');
+const { fillDebugPouch } = await imp('src/systems/pouch.js');
 
 const SEED = 'everwake';
 const world = createWorld(SEED, WORLD.radius);
@@ -74,11 +82,34 @@ if (!wantElite) {
   const spots = hexNeighbors(at).filter(free);
   foes = types.map((type, i) => game.enemies.add(type, spots[i], undefined, { transient: true, mode: 'hunting' }));
 }
+// --weapon id|none: what is in hand (its Attack verb and its skill are the bar's).
+const weapon = flag('weapon', null);
+if (weapon) game.player.inventory.equipped.weapon = weapon === 'none' ? null : weapon;
+// --pack a,b: those carried spare, and (after the page opens) the Pack dialog opened.
+const packed = flag('pack', null);
+if (packed && mapOnly) for (const id of packed.split(',')) game.player.inventory.items[id] = (game.player.inventory.items[id] ?? 0) + 1;
 // --deck a,b,c: techniques in the run deck (and nothing else drawn first, as far as the shuffle allows).
 const deck = flag('deck', '');
-if (deck) game.player.deck = { techniques: deck.split(','), honed: [], cut: { slash: 4, brace: 4 } };
+if (deck) game.player.deck = { techniques: deck.split(','), honed: [], cut: { slash: 3, brace: 3 } };
+// --pouch [a,b]: charged cards on the belt (the debug pouch when none are named).
+if (args.includes('--pouch') && !mapOnly) {
+  const ids = flag('pouch', '');
+  if (ids && !ids.startsWith('--')) fillDebugPouch(game, ids.split(',')); else fillDebugPouch(game);
+}
 if (!mapOnly) startBattle(game, foes);
 for (let i = 0; i < turnsFirst && game.battle; i++) turns.perform(game, fromBattleAction({ type: 'endTurn' }));
+// --bar attack|guard: the turn's bar action, taken. --cards n: that many cards that count, played.
+const barFirst = flag('bar', null);
+if (barFirst && game.battle) {
+  const action = game.battle.options().find((o) => o.type === barFirst);
+  if (!action || !turns.perform(game, fromBattleAction(action)).ok) throw new Error(`--bar ${barFirst}: refused`);
+}
+for (let i = 0; i < Number(flag('cards', 0)) && game.battle; i++) {
+  const hand = game.battle.handCards();
+  const plays = game.battle.options().filter((o) => o.type === 'card' && hand[o.index].counts);
+  const action = plays.find((o) => o.target === undefined) ?? plays[0];
+  if (!action || !turns.perform(game, fromBattleAction(action)).ok) throw new Error(`--cards: no card ${i + 1} to play`);
+}
 
 const s = await startSession();
 try {
@@ -93,6 +124,33 @@ try {
     if (!open) throw new Error('the battle scene did not open');
   }
   await s.wait(waitMs);
+  // --keep: Keep is pressed (unless keeping is on already, two cards played), and the first card that can be kept is tapped.
+  if (args.includes('--keep')) {
+    if (!(await s.ev(`document.getElementById('battle-keep')?.getAttribute('aria-pressed') === 'true'`))) await s.click('#battle-keep');
+    await s.wait(200);
+    const card = await s.ev(`(() => { const b = document.querySelector('#battle-hand .battle-card[data-key]:not(.is-retain)'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width * 0.2, y: r.top + r.height * 0.4 }; })()`);
+    if (!card) throw new Error('--keep: no card to keep');
+    if (!args.includes('--keep-open')) await s.tap(card.x, card.y, false);
+    await s.mouse('mouseMoved', 4, 4, { button: 'none' });
+    await s.wait(500);
+  }
+  if (mapOnly && packed) { await s.click('#pack-button'); await s.wait(600); }
+  // --show attack|guard|skill|card|end: the mouse rests on that bar button, on the first card, or on End turn, so its preview is on the plates.
+  const show = flag('show', null);
+  if (show) {
+    const at = await s.ev(`(() => { const b = document.querySelector(${JSON.stringify(show === 'card' ? '#battle-hand .battle-card[data-key]' : show === 'guard' ? '#battle-bar .battle-act--guard' : show === 'skill' ? '#battle-bar .battle-act--skill' : show === 'end' ? '#battle-basics [data-kind="endTurn"]' : '#battle-bar .battle-act')});
+      if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width * 0.25, y: r.top + r.height * 0.4 }; })()`);
+    if (!at) throw new Error(`nothing to show for --show ${show}`);
+    await s.mouse('mouseMoved', at.x, at.y, { button: 'none' });
+    await s.wait(500);
+  }
+  // What the layout rules ask of the bar and the plates, measured.
+  if (!mapOnly) console.log(await s.ev(`JSON.stringify((() => { const r = (q) => { const e = document.querySelector(q); if (!e) return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right), h: Math.round(b.height) }; };
+    const plates = [...document.querySelectorAll('.battle-plate:not([hidden])')].map((p) => p.getBoundingClientRect());
+    // (Every control a finger may press: none should be under 44px either way. The pips reach up past their box: css/battle.css.)
+    const small = [...document.querySelectorAll('#battle-bar button:not([hidden]), #battle-basics button, #battle-pouch button, .battle-pile')].map((b) => [b.id || b.dataset.key || b.className.split(' ')[0], b.getBoundingClientRect()])
+      .filter(([, b]) => b.width > 0 && (b.width < 44 || b.height < 44)).map(([n, b]) => n + ' ' + Math.round(b.width) + 'x' + Math.round(b.height));
+    return { attack: r('.battle-act--attack'), guard: r('.battle-act--guard'), skill: document.querySelector('.battle-act--skill').hidden ? null : { ...r('.battle-act--skill'), text: [...document.querySelector('.battle-act--skill').querySelectorAll('span')].map((n) => n.textContent).filter(Boolean).join(' / ') }, glow: { ...r('#battle-glow'), label: document.getElementById('battle-glow').getAttribute('aria-label'), pips: [...document.querySelectorAll('.battle-glow__pip')].map((p) => (p.classList.contains('is-going') ? 'x' : p.classList.contains('is-coming') ? '+' : p.classList.contains('is-lit') ? 'o' : '.')).join('') }, plays: r('#battle-plays'), keep: r('#battle-keep'), small, end: document.querySelector('#battle-basics [data-kind="endTurn"]')?.textContent, platesBottom: Math.round(Math.max(...plates.map((p) => p.bottom))), plateWidth: Math.round(plates[0]?.width ?? 0), barTop: r('#battle-bar')?.top, pouchTop: r('#battle-pouch')?.top ?? null, basics: r('#battle-basics') }; })())`));
   await s.screenshot(out);
   const errs = s.logs.filter((l) => /EXC|error/i.test(l));
   console.log(errs.length ? `console: ${errs.join(' | ')}` : `wrote ${out}`);

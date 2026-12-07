@@ -4,7 +4,8 @@
  * unit tested, and mirrored by the browser check
  * (tools/browser/check-world.mjs).
  */
-import { ITEMS, SLOTS, itemDef, sortItems } from '../data/items.js';
+import { ITEMS, SLOTS, itemDef, sortItems, attackVerbOf, skillOf } from '../data/items.js';
+import { battleCardDef } from '../data/battleCards.js';
 import { GEAR_RULES } from '../data/gearAffixes.js';
 import { RESOURCE_KINDS } from '../data/resources.js';
 import { countOf } from '../systems/inventory.js';
@@ -26,9 +27,10 @@ export function describeBundle(bundle) {
 /** A passive effect of gear in words, by rule (data/gearAffixes.js GEAR_RULES). */
 const RULE_TEXT = Object.freeze({
   energy: (n) => `+${n} energy each turn`,
-  firstEnergy: (n) => `+${n} energy on the first turn`,
+  firstQuick: (n) => (n === 1 ? 'your first card each fight doesn’t count' : `your first ${n} cards each fight don’t count`),
   draw: (n) => `+${n} ${n === 1 ? 'card' : 'cards'} each turn`,
-  blockPlus: (n) => `+${n} block from block cards`,
+  blockPlus: (n) => `+${n} block from block cards and Guard`,
+  guardPlus: (n) => `+${n} block from Guard`,
   startFocus: (n) => `start each fight with Focus ${n}`,
   startWard: (n) => `start each fight with Ward ${n}`,
   thorns: (n) => `an enemy that strikes you takes ${n}`,
@@ -46,6 +48,22 @@ export function bonusText(id) {
   const d = itemDef(id);
   if (!d || !SLOTS.includes(d.kind)) return '';
   return [d.attack ? `+${d.attack} attack` : '', d.defense ? `+${d.defense} defense` : '', ...describeRules(d.rules)].filter(Boolean).join(', ');
+}
+
+/**
+ * What a weapon gives the bar in a fight (systems/battle.js): `{ verb, skill, glow, about, text }`, its plain
+ * Attack by name, and its skill with the Glow that costs and what it does; `text` is both in a line,
+ * "Attack: Cut · Skill: Double Cut (2 Glow): Strike twice." Null for what is no weapon.
+ */
+export function weaponBar(id) {
+  const s = skillOf(id);
+  if (itemDef(id)?.kind !== 'weapon') return null;
+  const card = s ? battleCardDef(s.card) : null;
+  const verb = attackVerbOf(id);
+  return {
+    verb, skill: card?.name ?? null, glow: s?.glow ?? null, about: card?.about ?? '',
+    text: `Attack: ${verb}${card ? ` · Skill: ${card.name} (${s.glow} Glow): ${card.about}` : ''}`,
+  };
 }
 
 /** What an item does, for the panel: "+12 health", "+2 attack", or "material". */

@@ -6,20 +6,39 @@
  * statuses, and for an enemy what it will do. Along the bottom edge is the
  * hand (ui/battleHand.js: large cards held in a fan), with your energy and
  * the draw pile to its left and the discard pile and the basic actions
- * (Strike, Use item, End turn, Flee) to its right; above it, what last
- * happened.
+ * (Use item, Keep, End turn, Flee) to its right; above it the bar (the
+ * Attack button, named by your weapon, Guard, and the weapon's skill), the
+ * lantern's Glow, the count of cards played, and what last happened.
  *
  * DOM only. What it shows comes from ui/battleText.js; every action it
  * takes is a battle action through the turn pipeline (main.js `onAct`).
  *
- * **Playing a card.** Tap it, then an enemy in the picture or one of the
- * choice buttons (keyboard users have the buttons). Or **drag** it: onto an
- * enemy when there are several to choose between, or simply up out of the
- * hand when there is nothing to choose. While a card is aimed, each enemy it
- * could strike shows what it would take, brightest on the one pointed at. A
- * card that can't be played can still be picked up; it goes back, and the
- * scene says why. Escape or Cancel drops the choice; nothing closes the
- * scene but the battle's end.
+ * **The selected enemy.** One enemy is selected: the first one standing,
+ * until a figure or its plate is tapped (or the arrow keys move on). Every
+ * aimed action lands on it, and every number on a card or on the Attack
+ * button is what it would do to that enemy (`battle.preview`: the real
+ * action on a copy, so armour, block and weaknesses are in it).
+ *
+ * **Show, then do.** A control pressed, hovered or focused is *shown*: the
+ * plates say what it would do (an enemy's health "→ 43" with the part it
+ * would lose, a skull if it falls; under you what would still be coming,
+ * and what a counter would send back). Letting go on it, a click or Enter
+ * does it; sliding off does nothing. A card can also be **dragged**: onto
+ * an enemy when there are several, or simply up out of the hand. A control
+ * that can't be used is never disabled: a tap says why. Keys: A the Attack
+ * button, G Guard, S the skill, 1–9 a card, ← → the enemy, K Keep, E End turn (each
+ * focuses; Enter does it). The turn ends only by End turn, which is lit
+ * when nothing else is left. Escape drops an item choice; nothing closes
+ * the scene but the battle's end.
+ *
+ * **The turn.** The bar is used once (Attack or Guard, free and worth 1
+ * Glow, or the weapon's skill, which costs Glow: all then read "used"). The
+ * Glow is five pips (`el.glow`): what is shown marks the pips it would
+ * give (`.is-coming`) or take (`.is-going`). Two cards may be played (the pips of `el.plays`; Quick cards
+ * are flagged and don't count); End turn may keep one unplayed card. Keep
+ * turns keeping on: the next tap on a card marks it (`.is-kept`) and not
+ * plays it. Once the turn's cards are played it is on by itself: a tap on a
+ * card that can no longer be played marks it. End turn then names it.
  *
  * **What happens is shown, briefly** (ui/battleFx.js): the card flies to
  * what it was played on and then to the discard pile, numbers rise from
@@ -36,8 +55,8 @@ import { drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTil
 import { hexEquals } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
 import {
-  battleEnemies, battleThreat, battleHandButtons, battlePouchButtons, battleBasicButtons, battleTable, choiceButtons, choiceTargets, describeBattleStatus,
-  battleTermPills, describeHint, pickChoice, startChoice, tagNote, tagAffix, tagGlyph, tapChoice, targetPreviews, turnIsSpent,
+  actionOf, battleAttackButton, battleGuardButton, battleSkillButton, battleGlow, battleKeepButton, battlePlays, battleEnemies, battleThreat, battleHandButtons, battlePouchButtons, battleBasicButtons,
+  battleTable, choiceButtons, describeBattleStatus, battleTermPills, describeHint, keepDue, keepToggled, pickChoice, shownOf, startChoice, tagNote, tagAffix, tagGlyph, turnIsSpent,
 } from './battleText.js';
 import { battleFx, effectsAt, ribbonsOf, soundsOf, visualsAt, FX } from './battleFx.js';
 import { createCardFace } from './cardFace.js';
@@ -49,31 +68,28 @@ import { glyphNode } from './glyphs.js';
 
 /** The longest the scene stays after the battle's last blow (ms). */
 const END_HOLD = 700;
-/**
- * When nothing is left to play (ui/battleText.js turnIsSpent), the turn ends by
- * itself this long after the last card (ms): long enough to see it land and to
- * flee instead, short enough not to wait on a tap that has only one answer.
- */
-const AUTO_END_MS = 850;
 /** How long an inspection / refusal toast stays visible over the hand (ms). */
 const TOAST_MS = 4200;
 /** The longest the new hand waits after End turn for the enemies' acts to play (ms). */
 const DEAL_MAX_MS = 500;
 /** The room a figure's plate (name, health, statuses, intent) takes under its hex (CSS px), and the widest a plate is. */
-const PLATE_ROOM = 92;
+const PLATE_ROOM = 140;
+/** The gap kept between the lowest plate and what is drawn over the arena's foot, when a plate needs more room than that (CSS px). */
+const PLATE_GAP = 8;
 const PLATE_MAX = 210;
-/** A plate narrower than this drops the intent's sentence (the badge over the figure says it). */
+/** A plate narrower than this says its intent in two words ("Bites 4"). */
 const PLATE_NARROW = 112;
 
 /**
  * @param {{ dialog: HTMLDialogElement, stage: HTMLElement, turn: HTMLElement, status: HTMLElement, canvas: HTMLCanvasElement,
- *   enemies: HTMLElement, you: HTMLElement, hint: HTMLElement, choiceRow: HTMLElement, choices: HTMLElement,
+ *   enemies: HTMLElement, you: HTMLElement, hint: HTMLElement, bar: HTMLElement, plays: HTMLButtonElement, glow: HTMLButtonElement, choiceRow: HTMLElement, choices: HTMLElement,
  *   cancel: HTMLButtonElement, hand: HTMLElement, basics: HTMLElement, message: HTMLElement, energy: HTMLElement,
  *   drawPile: HTMLElement, discardPile: HTMLElement, cornerL: HTMLElement, cornerR: HTMLElement }} el
- * @param {{ scene: () => { battle: object, tileAt: Function, sanctuary: object } | null,
+ * @param {{ scene: () => { battle: object, tileAt: Function, sanctuary: object, verb?: string } | null,
  *   onAct: (action: object) => string | { text: string, events: object[], ended: boolean },
  *   onEnded?: () => void, onSound?: (sounds: { at: number, name: string }[]) => void, motion?: boolean,
  *   createGl?: ((canvas: HTMLCanvasElement, onRestore: () => void) => { draw: Function, render: Function }) | null }} handlers
+ *   `scene().verb`: what a plain attack with the weapon in hand is called (the Attack button's name).
  *   `createGl`: makes the WebGL terrain under the scene's canvas (render/glTerrain.js), where the main
  *   map has it; the ground is then drawn in 3D under the tilted camera. Without it the picture is flat.
  *   `onAct` takes a battle-module action (main.js turns it into a pipeline action). Refused, it
@@ -82,13 +98,26 @@ const PLATE_NARROW = 112;
  * @param {(err: unknown, context?: string) => void} report
  */
 export function createBattlePanel(el, handlers, report) {
-  /** @type {import('./battleText.js').BattlePending | null} */
+  /** An item being chosen for Use item, or null. @type {import('./battleText.js').BattlePending | null} */
   let pending = null;
   let hovered = null;
-  /** The enemy id pointed at while a card is aimed (by hover or by a drag), or null. */
+  /** The enemy id every aimed action lands on (the first one standing until another is tapped). */
+  let selected = null;
+  /** The control being shown (pressed, hovered or focused), previewed on the plates. @type {import('./battleText.js').BattleSource | null} */
+  let shown = null;
+  /** The enemy id a dragged card is pointed at, or null. */
   let aim = null;
+  /** Keep has been pressed: the next tap on a card marks it to keep. And the hand indexes marked, for End turn. */
+  let keepAsked = false;
+  let kept = [];
   let lastView = null;
   let sig = null;
+  let plateSig = null;
+  /** The room kept under the figures for their plates: PLATE_ROOM, and what a taller plate of this fight has needed over it. */
+  let plateRoom = PLATE_ROOM;
+  /** The plates have changed since they were last measured; and by how much the lowest then ran over (Infinity: not yet measured). */
+  let plateDirty = false;
+  let plateOver = Infinity;
   /** Which enemy id stands in each place of the picture. Held still while effects play. */
   let slots = [];
   /** The last picture drawn from a live battle, shown on while its last blow plays out. */
@@ -109,14 +138,11 @@ export function createBattlePanel(el, handlers, report) {
   const pileClose = pileView?.querySelector('#battle-pile-close') ?? null;
   /** Input is ignored until this time (the hit pause), and while the battle's end is being shown. */
   let lockedUntil = 0;
-  /** The pending automatic End turn (AUTO_END_MS), or null. */
-  let autoEnd = null;
-  const cancelAutoEnd = () => { if (autoEnd) { clearTimeout(autoEnd); autoEnd = null; } };
   let ending = false;
   let endTimer = null;
   /** An action is being taken: the scene is redrawn once, after it (not from inside `onAct`). */
   let acting = false;
-  /** A card being dragged: `{ index, play, solo, why }` (`why`: it can't be played), or null. */
+  /** A card being dragged: `{ index, aimed, why }` (`aimed`: it must be let go over an enemy; `why`: it can't be played), or null. */
   let drag = null;
   /** Each enemy's plate, by id. */
   const plates = new Map();
@@ -177,18 +203,17 @@ export function createBattlePanel(el, handlers, report) {
 
   /**
    * How much of the arena's foot the hand and the actions are drawn over (CSS px): from the top of the
-   * hand (--hand-h), or of the actions where they stand in a row above it, to the canvas's foot.
+   * hand (--hand-h), or of the bar, the pouch belt and the actions where they stand above it, to the canvas's foot.
    */
   function coverOf() {
     const canvas = el.canvas.getBoundingClientRect();
     const handH = parseFloat(getComputedStyle(el.stage).getPropertyValue('--hand-h')) || 0;
     let top = el.stage.getBoundingClientRect().bottom - handH;
-    for (const corner of [el.cornerL, el.cornerR]) {
-      for (const child of corner?.children ?? []) {
-        const r = child.getBoundingClientRect();
-        // Only what stands across the middle: the corners beside the hand leave the figures be.
-        if (r.height > 0 && r.right > canvas.left + canvas.width * 0.25 && r.left < canvas.right - canvas.width * 0.25) top = Math.min(top, r.top);
-      }
+    const over = [...[el.cornerL, el.cornerR, el.bar].flatMap((box) => [...(box?.children ?? [])]), el.plays, el.glow, pouchBelt].filter(Boolean);
+    for (const child of over) {
+      const r = child.getBoundingClientRect();
+      // Only what stands across the middle: the corners beside the hand leave the figures be.
+      if (r.height > 0 && r.right > canvas.left + canvas.width * 0.25 && r.left < canvas.right - canvas.width * 0.25) top = Math.min(top, r.top);
     }
     return Math.max(0, Math.min(canvas.height * 0.6, canvas.bottom - top + 6));
   }
@@ -196,6 +221,7 @@ export function createBattlePanel(el, handlers, report) {
   const surface = attachCanvasSurface(el.canvas, (ctx, width, height) => {
     const sc = el.dialog.open ? handlers.scene() : null;
     let data;
+    let rim = null;
     const fxNow = fx ? now() - fx.t0 : 0;
     const fxVis = fx ? visualsAt(fx.timeline, fxNow) : null;
     const fxExtra = fx ? effectsAt(fx.timeline, fxNow) : null;
@@ -214,24 +240,19 @@ export function createBattlePanel(el, handlers, report) {
       }
       syncSlots(enemies);
       frozen = { enemies, ground: sc.tileAt(sc.battle.origin()) };
-      const me = sc.battle.player();
-      const threat = { ...battleThreat(sc.battle), health: me.health };
-      // A dragged card with only one enemy to strike needs no aiming, but still shows what it would do.
-      const solo = !pending && drag?.solo ? drag.solo : null;
+      // What is shown (or dragged), done on a copy: the marks under the enemies, what would still come at you, what a counter sends back.
+      const look = lookOf(sc.battle);
+      const threat = battleThreat(sc.battle, look.p);
       data = {
         ...frozen,
-        targets: solo ? [solo.id] : choiceTargets(sc.battle, pending),
-        previews: solo ? [solo] : targetPreviews(sc.battle, pending),
-        threat,
+        // A dragged card that must be let go over an enemy: each of them is offered.
+        targets: drag?.aimed ? enemies.map((e) => e.id) : [],
+        previews: marksOf(look.p),
+        threat: { raw: threat.raw, taken: threat.after ?? threat.taken, lethal: threat.lethal, health: sc.battle.player().health },
+        recoil: threat.recoil,
       };
-      // What a countering enemy would send back at the card being aimed, past the block held.
-      const aimedAt = aim !== null && aim !== undefined ? data.previews.filter((p) => p.id === aim) : data.previews.length === 1 ? data.previews : [];
-      // Only a blow is answered, and not a spell or one with reach (systems/battle.js).
-      const src = pending?.source ?? null;
-      const card = src?.kind === 'card' ? sc.battle.cardAt(src.index) : src?.kind === 'pouch' ? sc.battle.pouchCardAt?.(src.index) : null;
-      const answered = src ? (card ? !!card.attack && !card.attack.spell && !card.reach : src.kind === 'strike') : true;
-      const back = !answered ? 0 : aimedAt.reduce((n, p) => n + (p.kills ? 0 : Number(enemies.find((e) => e.id === p.id)?.counter ?? 0)), 0);
-      data.recoil = me.dodge > 0 ? 0 : Math.max(0, back - me.block - (me.ward ?? 0));
+      // The rim: on the enemy a drag points at, or on the selected one where there is a choice.
+      rim = drag ? aim : enemies.length > 1 ? look.sel : null;
     } else if (frozen && fx) data = { ...frozen, targets: [], previews: [] }; // the battle is over: its last blow plays out
     else return;
     if (arenaEl) {
@@ -245,10 +266,18 @@ export function createBattlePanel(el, handlers, report) {
     const line = lineupTiles(slots.length);
     const g = terrain3d();
     const cover = coverOf();
-    lastView = g ? lineupTiltView(line, width, height, PLATE_ROOM, data.ground.terrain, cover) : lineupView(line, width, height, PLATE_ROOM, cover);
+    lastView = g ? lineupTiltView(line, width, height, plateRoom, data.ground.terrain, cover) : lineupView(line, width, height, plateRoom, cover);
     placePlates(lastView);
+    // A plate grown past its room (an intent on three lines, a row more of statuses) would run under the belt or the bar:
+    // the line is lifted to clear it, for the rest of the fight. (Where the line can go no higher, lifting changes nothing, and is left.)
+    if (plateDirty) {
+      const top = el.canvas.getBoundingClientRect().top;
+      const low = Math.max(0, ...[el.you, ...plates.values()].filter((n) => !n.hidden).map((n) => n.getBoundingClientRect().bottom - top));
+      const over = Math.ceil(low - (height - cover - PLATE_GAP));
+      if (over > 0 && over < plateOver) { plateOver = over; plateRoom += over; surface.requestRepaint(); } else { plateDirty = false; plateOver = Infinity; }
+    }
     drawBattle(ctx, {
-      width, height, view: lastView, ...data, slots, hovered, aim,
+      width, height, view: lastView, ...data, slots, hovered, aim: rim,
       tiles: g ? lineupTiltGround(lastView, line) : lineupGround(lastView, width, height, line),
       gl: g, t: now() / 1000, motion,
       fx: fxVis,
@@ -275,7 +304,6 @@ export function createBattlePanel(el, handlers, report) {
     const sc = handlers.scene();
     if (!sc || !pileView || !pileCards) return;
     if (pileOpen === which) { closePile(); return; }
-    cancelAutoEnd();
     pileOpen = which;
     const cards = which === 'draw' ? (sc.battle.drawCards?.() ?? []) : (sc.battle.discardCards?.() ?? []);
     setText(pileTitle, which === 'draw' ? `Draw pile (${cards.length})` : `Discard pile (${cards.length})`);
@@ -306,7 +334,8 @@ export function createBattlePanel(el, handlers, report) {
     for (const [k, v] of Object.entries(data)) b.dataset[k] = v;
     b.setAttribute('aria-label', label);
     b.title = label;
-    if (!enabled) b.disabled = true;
+    // Never `disabled`: a tap on it says why not.
+    if (!enabled) { b.setAttribute('aria-disabled', 'true'); b.dataset.disabled = ''; }
     if (armed) b.setAttribute('aria-pressed', 'true');
     const name = document.createElement('span');
     name.className = `${cls.split(' ')[0]}__name`;
@@ -315,16 +344,56 @@ export function createBattlePanel(el, handlers, report) {
     return b;
   }
 
+  // ---------------------------------------------------------------- what is selected, and what is shown
+
+  /** The selected enemy's id: the one tapped while it stands, else the first one standing (null: nobody). */
+  function selectedId(battle) {
+    const living = battle.enemies().filter((e) => e.health > 0);
+    if (!living.some((e) => e.id === selected)) selected = living[0]?.id ?? null;
+    return selected;
+  }
+  /**
+   * What is being looked at: `{ sel, p }`, the selected enemy and the preview (battle.preview: the real
+   * action on a copy) of the card being dragged, on the enemy it points at, or else of the control shown.
+   * `p` is null with nothing to show.
+   */
+  function lookOf(battle) {
+    const sel = selectedId(battle);
+    if (drag) return { sel, p: drag.why ? null : shownOf(battle, { kind: 'card', index: drag.index }, aim ?? sel) };
+    return { sel, p: shown ? shownOf(battle, shown, sel) : null };
+  }
+  /** A preview as marks under the enemies it touches: `[{ id, text, kills }]` ("−4", "Blocked"). */
+  function marksOf(p) {
+    if (!p?.ok || p.bare) return [];
+    return Object.entries(p.foes).filter(([, f]) => f.sum || f.damage > 0)
+      .map(([id, f]) => ({ id: Number(id), text: f.damage > 0 ? `−${f.damage}` : f.sum?.blocked ? 'Blocked' : '0', kills: f.lethal }));
+  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /** Show `source` on the plates (null: nothing). */
+  function show(source) {
+    if (same(source, shown)) return;
+    shown = source;
+    if (el.dialog.open) render();
+  }
+
   // ---------------------------------------------------------------- plates
 
   const part = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
-  /** Fill a plate: a name, a health bar, statuses, and (an enemy) what it will do. */
-  function fillPlate(node, { name, health, maxHealth, tags, intent, losing = 0 }) {
+  /** Tags shown as a glyph and a number only (the word is in the note a tap gives). */
+  const COMPACT_TAGS = new Set(['Armour']);
+  /**
+   * Fill a plate: a name, a health bar, statuses, and (an enemy) what it will do, in a few words and in
+   * two for a narrow plate. `losing`: the part of its health about to go; `after`: the health it would
+   * be left with by what is shown ("→ 43"; null with nothing shown on it); `lethal`: that would fell it.
+   */
+  function fillPlate(node, { name, health, maxHealth, tags, intent, short = intent, losing = 0, after = null, lethal = false }) {
     if (!node.firstChild) {
       const bar = part('span', 'battle-bar');
-      // The trail (what was just lost, catching up a beat late), the fill, the part of it about to be lost (yours only), and the numbers.
+      // The trail (what was just lost, catching up a beat late), the fill, the part of it about to be lost, and the numbers.
       bar.append(document.createElement('s'), document.createElement('i'), document.createElement('u'), document.createElement('b'));
-      node.append(part('span', 'battle-plate__name'), bar, part('span', 'battle-plate__tags'), part('span', 'battle-enemy__intent'));
+      const intentEl = part('span', 'battle-enemy__intent');
+      intentEl.append(part('span', 'battle-enemy__full'), part('span', 'battle-enemy__short'));
+      node.append(part('span', 'battle-plate__name'), bar, part('span', 'battle-plate__tags'), intentEl);
     }
     const [nameEl, bar, tagsEl, intentEl] = node.children;
     setText(nameEl, name);
@@ -335,26 +404,33 @@ export function createBattlePanel(el, handlers, report) {
     const u = bar.querySelector('u');
     u.style.left = `${(100 * (health - lost)) / maxHealth}%`;
     u.style.width = `${(100 * lost) / maxHealth}%`;
-    setText(bar.querySelector('b'), `${health}/${maxHealth}`);
-    // What it will do is on its mark over its head; the words are kept only for what the mark can't say
-    // (a rider: "+ Bleed 2") and for screen readers.
-    intentEl.dataset.rider = /\+/.test(intent ?? '') ? '' : 'none';
+    const b = bar.querySelector('b');
+    const reads = after === null ? `${health}/${maxHealth}` : `→ ${after}`;
+    if (b.dataset.reads !== `${reads}|${lethal}`) {
+      b.dataset.reads = `${reads}|${lethal}`;
+      b.replaceChildren(reads, ...(lethal ? [glyphNode('skull', 'glyph battle-bar__skull')] : []));
+    }
+    node.classList.toggle('is-shown', after !== null);
+    node.classList.toggle('is-lethal', lethal);
     if (tagsEl.dataset.tags !== tags.join('|')) {
       tagsEl.dataset.tags = tags.join('|');
       tagsEl.replaceChildren(...tags.map((t) => {
         const chip = part('span', 'battle-tag');
-        chip.dataset.tag = t.split(' ')[0];
+        const word = t.split(' ')[0];
+        chip.dataset.tag = word;
+        chip.dataset.full = t;
         // An elite's affix is a badge of its own (gold, its glyph); a status wears its glyph too.
         const affix = tagAffix(t);
         if (affix) chip.dataset.affix = affix;
         const g = tagGlyph(t);
         if (g) chip.append(glyphNode(g, 'glyph battle-tag__glyph'));
-        chip.append(t);
+        if (g && COMPACT_TAGS.has(word)) { chip.append(t.slice(word.length + 1)); chip.setAttribute('aria-label', t); } else chip.append(t);
         chip.title = tagNote(t);
         return chip;
       }));
     }
-    setText(intentEl, intent ?? '');
+    setText(intentEl.children[0], intent ?? '');
+    setText(intentEl.children[1], short ?? '');
   }
   /**
    * "Your turn" or "Their turn" across the scene as the turn passes: in, a moment, out (css/polish.css).
@@ -397,14 +473,15 @@ export function createBattlePanel(el, handlers, report) {
       return b;
     }));
   }
-  function renderPlates(enemies, table) {
+  /** The plates: yours (what is coming, and what would be once what is shown is done) and each enemy's (what the shown action would leave it). */
+  function renderPlates(enemies, table, threat, look) {
     el.you.hidden = false;
-    const threat = table.threat;
     el.you.dataset.threat = threat.state;
-    fillPlate(el.you, { name: 'You', health: table.health, maxHealth: table.maxHealth, tags: table.tags, intent: threat.text, losing: threat.taken });
+    fillPlate(el.you, { name: 'You', health: table.health, maxHealth: table.maxHealth, tags: table.tags, intent: threat.text, losing: threat.after ?? threat.taken });
     for (const [id, node] of plates) {
       if (!enemies.some((e) => e.id === id)) { node.remove(); plates.delete(id); }
     }
+    const foes = look.p?.ok && !look.p.bare ? look.p.foes : {};
     for (const e of enemies) {
       let node = plates.get(e.id);
       if (!node) {
@@ -417,9 +494,117 @@ export function createBattlePanel(el, handlers, report) {
       if (e.rank) node.dataset.elite = e.rank; else delete node.dataset.elite;
       node.toggleAttribute('data-open', !!e.open);
       node.toggleAttribute('data-heavy', !!e.heavy);
-      node.setAttribute('aria-label', e.label);
-      fillPlate(node, { name: e.name, health: e.health, maxHealth: e.maxHealth, tags: e.tags, intent: e.brief });
+      node.classList.toggle('is-selected', enemies.length > 1 && e.id === look.sel);
+      node.setAttribute('aria-label', `${e.label}${enemies.length > 1 && e.id === look.sel ? ' · selected' : ''}`);
+      const f = foes[e.id];
+      const hit = f && (f.sum || f.damage > 0) ? f : null;
+      fillPlate(node, {
+        name: e.name, health: e.health, maxHealth: e.maxHealth, tags: e.tags, intent: e.brief, short: e.briefShort,
+        losing: hit ? hit.damage : 0, after: hit ? hit.after : null, lethal: !!hit?.lethal,
+      });
     }
+    plateDirty = true;
+  }
+
+  // ---------------------------------------------------------------- the bar
+
+  /** The bar's buttons, Attack, Guard and the skill: made once, so a press on one is never lost to a redraw. */
+  function actButton(kind, parts) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `battle-act battle-act--${kind}`;
+    b.dataset.key = kind;
+    b.append(...parts.map((p) => part('span', `battle-act__${p}`)));
+    for (const n of b.children) n.setAttribute('aria-hidden', 'true');
+    el.bar?.append(b);
+    return b;
+  }
+  const attackEl = actButton('attack', ['name', 'sum', 'why', 'num', 'glow']);
+  const guardEl = actButton('guard', ['name', 'why', 'num', 'glow']);
+  const skillEl = actButton('skill', ['name', 'why', 'num', 'glow']);
+  /** What a bar button says of itself: its label, whether it can be pressed, and "used" once the bar is. */
+  function markAct(b, x) {
+    b.setAttribute('aria-label', x.label);
+    b.title = x.label;
+    b.toggleAttribute('data-used', x.used);
+    if (x.enabled) { b.removeAttribute('aria-disabled'); delete b.dataset.disabled; } else { b.setAttribute('aria-disabled', 'true'); b.dataset.disabled = ''; }
+  }
+  /** Fill the Attack button (ui/battleText.js battleAttackButton): its verb, what it would deal, how that adds up, or why not. */
+  function renderAttack(a) {
+    const [name, sum, why, num, glow] = attackEl.children;
+    setText(glow, a.glow ? `+${a.glow} Glow` : '');
+    setText(name, a.verb);
+    setText(sum, a.why ? '' : a.sum);
+    setText(why, a.used ? 'used' : a.why);
+    const reads = `${a.damage ?? ''}|${a.lethal}`;
+    if (num.dataset.reads !== reads) {
+      num.dataset.reads = reads;
+      num.replaceChildren(...(a.damage === null ? [] : [glyphNode('damage', 'glyph'), String(a.damage), ...(a.lethal ? [glyphNode('skull', 'glyph battle-act__skull')] : [])]));
+    }
+    markAct(attackEl, a);
+  }
+  /** Fill the Guard button (battleGuardButton): the block it would give, or "used". */
+  function renderGuard(g) {
+    const [name, why, num, glow] = guardEl.children;
+    setText(glow, g.glow ? `+${g.glow} Glow` : '');
+    setText(name, g.verb);
+    setText(why, g.used ? 'used' : g.why);
+    if (num.dataset.reads !== String(g.block)) {
+      num.dataset.reads = String(g.block);
+      num.replaceChildren(glyphNode('block', 'glyph'), `+${g.block}`);
+    }
+    markAct(guardEl, g);
+  }
+  /**
+   * Fill the Skill button (battleSkillButton): the skill's name, what it comes to on the selected enemy, and the Glow
+   * it costs ("2 Glow"; "needs 2 Glow" when there is not enough). Bare-handed there is none, and the bar is two buttons.
+   */
+  function renderSkill(s) {
+    skillEl.hidden = !s;
+    el.bar?.toggleAttribute('data-skill', !!s);
+    if (!s) return;
+    const [name, why, num, glow] = skillEl.children;
+    setText(name, s.name);
+    setText(why, s.used ? 'used' : s.short ? '' : s.why);
+    setText(glow, s.used ? '' : s.short ? `needs ${s.cost} Glow` : `${s.cost} Glow`);
+    skillEl.toggleAttribute('data-short', s.short);
+    const reads = `${s.damage ?? ''}|${s.block ?? ''}|${s.lethal}`;
+    if (num.dataset.reads !== reads) {
+      num.dataset.reads = reads;
+      num.replaceChildren(...(s.damage !== null ? [glyphNode('damage', 'glyph'), String(s.damage), ...(s.lethal ? [glyphNode('skull', 'glyph battle-act__skull')] : [])]
+        : s.block !== null ? [glyphNode('block', 'glyph'), `+${s.block}`] : []));
+    }
+    markAct(skillEl, s);
+  }
+  /** The lantern's Glow as five pips (battleGlow): lit, and those what is shown would give (coming) or take (going). */
+  function renderGlow(g) {
+    if (!el.glow) return;
+    const pips = el.glow.children[1];
+    while (pips.children.length < g.max) pips.append(part('i', 'battle-glow__pip'));
+    while (pips.children.length > g.max) pips.lastChild.remove();
+    g.pips.forEach((state, i) => {
+      const pip = pips.children[i];
+      pip.classList.toggle('is-lit', state === 'lit' || state === 'going');
+      pip.classList.toggle('is-coming', state === 'coming');
+      pip.classList.toggle('is-going', state === 'going');
+    });
+    if (el.glow.getAttribute('aria-label') !== g.label) el.glow.setAttribute('aria-label', g.label);
+    if (el.glow.title !== g.note) el.glow.title = g.note;
+    el.glow.classList.toggle('is-empty', g.glow === 0);
+  }
+  /** The cards played of the turn's two, as pips (battlePlays): a spent pip for each, and "+1" while a card more is free. */
+  function renderPlays(p) {
+    if (!el.plays) return;
+    const [, pips, free] = el.plays.children;
+    const reads = `${p.played}/${p.limit}`;
+    if (pips.dataset.reads !== reads) {
+      pips.dataset.reads = reads;
+      pips.replaceChildren(...Array.from({ length: p.limit }, (_, i) => part('i', `battle-plays__pip${i < p.played ? ' is-spent' : ''}`)));
+    }
+    setText(free, p.free > 0 ? `+${p.free}` : '');
+    el.plays.setAttribute('aria-label', p.label);
+    el.plays.title = p.note;
+    el.plays.classList.toggle('is-spent', p.played >= p.limit);
   }
 
   // ---------------------------------------------------------------- the scene
@@ -429,7 +614,7 @@ export function createBattlePanel(el, handlers, report) {
     const sc = handlers.scene();
     if (!sc || acting) return;
     const b = sc.battle;
-    const table = { ...battleTable(b), threat: battleThreat(b) };
+    const table = battleTable(b);
     setText(el.turn, table.turn);
     renderTerms(battleTermPills(sc.terms, sc.ground));
     setText(el.status, describeBattleStatus(b));
@@ -446,15 +631,40 @@ export function createBattlePanel(el, handlers, report) {
       pile.classList.toggle('is-empty', n === 0);
     }
     const enemies = battleEnemies(b);
-    const cards = battleHandButtons(b, pending);
-    const belt = battlePouchButtons(b, pending);
-    const basics = battleBasicButtons(b, pending);
+    // The plates follow what is shown; the controls do not, so a press on one is never lost to a redraw.
+    const look = lookOf(b);
+    const threat = battleThreat(b, look.p);
+    const plateNext = JSON.stringify([enemies, table, threat, look]);
+    if (plateNext !== plateSig) {
+      plateSig = plateNext;
+      renderPlates(enemies, table, threat, look);
+    }
+    // The Glow follows what is shown too (its pips are never replaced, only marked).
+    renderGlow(battleGlow(b, look.p));
+    // (A kept card that has left the hand, by whatever way, is kept no longer.)
+    const held = b.handCards();
+    kept = kept.filter((i) => held[i] && !held[i].retain);
+    const cards = battleHandButtons(b, look.sel, kept);
+    const belt = battlePouchButtons(b, look.sel);
+    const basics = battleBasicButtons(b, pending, kept);
+    const keep = battleKeepButton(b, { on: keepAsked || keepDue(b), kept });
+    const attack = battleAttackButton(b, look.sel, sc.verb ?? 'Attack');
+    const guard = battleGuardButton(b);
+    const skill = battleSkillButton(b, look.sel);
+    const plays = battlePlays(b);
     const choices = pending ? choiceButtons(b, pending) : [];
-    const next = JSON.stringify([enemies, table, cards, belt, basics, choices.map((c) => c.key), !!pending]);
+    // Nothing left but to end the turn: End turn is lit (the turn is never ended for you).
+    const spent = turnIsSpent(b);
+    const next = JSON.stringify([table, cards, belt, basics, keep, attack, guard, skill, plays, choices.map((c) => c.key), !!pending, spent]);
     if (next !== sig) {
       sig = next;
       const focusKey = el.dialog.contains(document.activeElement) ? document.activeElement.dataset.key ?? null : null;
-      renderPlates(enemies, table);
+      renderAttack(attack);
+      renderGuard(guard);
+      renderSkill(skill);
+      renderPlays(plays);
+      // While a tap on a card would mark it to keep, the cards that could be are edged (css/battle.css).
+      el.stage.classList.toggle('is-keeping', keep.armed);
       if (how.flight) hand.play(how.flight.index, how.flight.to, how.flight.gone);
       hand.sync(cards, { fresh: !!how.fresh, delay: how.delay ?? 0 });
       if (pouchBelt) {
@@ -467,8 +677,7 @@ export function createBattlePanel(el, handlers, report) {
           btn.dataset.pouch = String(c.index);
           btn.setAttribute('aria-label', c.label);
           btn.title = c.label;
-          if (!c.enabled) btn.dataset.disabled = 'true';
-          if (c.armed) btn.setAttribute('aria-pressed', 'true');
+          if (!c.enabled) { btn.dataset.disabled = 'true'; btn.setAttribute('aria-disabled', 'true'); }
           const cost = document.createElement('span');
           cost.className = 'battle-belt-card__cost';
           cost.textContent = String(c.cost);
@@ -483,18 +692,31 @@ export function createBattlePanel(el, handlers, report) {
         }));
       }
       // Use item is shown only when there is something to use (a greyed button that can never be pressed is clutter).
-      const shown = basics.filter((x) => x.kind !== 'use' || x.enabled);
-      el.basics.dataset.count = String(shown.length);
-      el.basics.replaceChildren(...shown.map((x) => button(`battle-basic hud-button${x.kind === 'endTurn' ? ' battle-basic--end' : ''}`, x.text, x.label, { key: `basic${x.kind}`, kind: x.kind },
-        { enabled: x.enabled, armed: x.armed })));
+      // Keep stands with them, before End turn (it is no battle action: it says which card End turn keeps).
+      const basicsShown = basics.filter((x) => x.kind !== 'use' || x.enabled).flatMap((x) => (x.kind === 'endTurn' ? [keep, x] : [x]));
+      el.basics.dataset.count = String(basicsShown.length);
+      el.basics.replaceChildren(...basicsShown.map((x) => {
+        // "End turn · keep Brace · +1 Glow": what is kept, and the Glow for energy left, are a part of their own, under the words (the first dot is not shown).
+        const [text, ...rest] = x.kind === 'endTurn' ? x.text.split(' · ') : [x.text];
+        const more = rest.join(' · ');
+        const btn = button(`battle-basic battle-basic--${x.kind === 'endTurn' ? 'end' : x.kind} hud-button`, text, x.label, { key: `basic${x.kind}`, kind: x.kind }, { enabled: x.enabled, armed: x.armed });
+        if (more) { const sep = part('span', 'battle-basic__sep'); sep.textContent = ' · '; const m = part('span', 'battle-basic__more'); m.textContent = more; btn.append(sep, m); }
+        if (x.kind === 'keep') btn.id = 'battle-keep';
+        if (x.kind === 'endTurn' && spent) btn.classList.add('is-due');
+        return btn;
+      }));
       el.choices.replaceChildren(...choices.map((c, i) => button('battle-choice hud-button', c.text, c.label, { key: `choice${c.key}`, choice: String(i) })));
       el.choices.hidden = choices.length === 0;
       el.cancel.hidden = !pending;
       el.choiceRow.hidden = !pending;
-      // Keep focus near where it was: the same control, else the first choice, else the first usable card or action.
-      const again = focusKey && el.dialog.querySelector(`button[data-key="${focusKey}"]:not([disabled])`);
-      const first = el.choices.querySelector('button') ?? el.dialog.querySelector('.battle-card[data-key]:not([disabled])') ?? el.dialog.querySelector('.battle-basic--end');
-      if (el.dialog.open && (again || first) && (!el.dialog.contains(document.activeElement) || !again)) (again || first).focus({ preventScroll: true });
+      // Keep focus where it was. If what held it is gone (a card played, a button redrawn): the control now in
+      // its place, else the first choice, else End turn. A scene just opened leaves focus be: nothing is shown unasked.
+      const active = document.activeElement;
+      const lost = !el.dialog.contains(active) || !active.isConnected || active === el.dialog || (focusKey !== null && active.dataset.key !== focusKey);
+      if (el.dialog.open && focusKey !== null && lost) {
+        const again = el.dialog.querySelector(`button[data-key="${focusKey}"]`);
+        (again ?? el.choices.querySelector('button') ?? el.dialog.querySelector('.battle-basic--end'))?.focus({ preventScroll: true });
+      } else if (el.dialog.open && pending && !el.choices.contains(active)) el.choices.querySelector('button')?.focus({ preventScroll: true });
     }
     surface.requestRepaint();
   }
@@ -526,7 +748,6 @@ export function createBattlePanel(el, handlers, report) {
 
   function take(action) {
     if (busy()) return;
-    cancelAutoEnd();
     const sc = handlers.scene();
     // A card played leaves the hand for what it was played on; a card that is used up does not come back.
     let flight = null;
@@ -536,6 +757,9 @@ export function createBattlePanel(el, handlers, report) {
     }
     pending = null;
     aim = null;
+    // What was shown is done.
+    shown = null;
+    hand.retell();
     acting = true;
     let r;
     try { r = handlers.onAct(action); } finally { acting = false; }
@@ -545,11 +769,14 @@ export function createBattlePanel(el, handlers, report) {
       return;
     }
     showToast(r.text ?? '', { show: false });
+    // A card played has left the hand: those after it have moved up one. A turn ended has kept what it was to keep.
+    if (action.type === 'card') kept = kept.filter((i) => i !== action.index).map((i) => (i > action.index ? i - 1 : i));
+    if (action.type === 'endTurn' || r.ended) { kept = []; keepAsked = false; }
     const timeline = battleFx(r.events ?? []);
     handlers.onSound?.(soundsOf(timeline));
     if (!r.ended) for (const rb of ribbonsOf(timeline)) setTimeout(() => showRibbon(rb.side), motion ? rb.at : 0);
-    const shown = motion && timeline.duration > 0;
-    if (shown) {
+    const playing = motion && timeline.duration > 0;
+    if (playing) {
       fx = { t0: now(), timeline };
       lockedUntil = fx.t0 + timeline.pause;
       requestAnimationFrame(tick);
@@ -565,42 +792,67 @@ export function createBattlePanel(el, handlers, report) {
         frozen = null;
         handlers.onEnded?.();
       };
-      if (shown) endTimer = setTimeout(finish, Math.min(END_HOLD, timeline.duration));
+      if (playing) endTimer = setTimeout(finish, Math.min(END_HOLD, timeline.duration));
       else finish();
     } else if (el.dialog.open) {
       // A new turn's hand is dealt as the enemies finish what they showed.
       const fresh = action.type === 'endTurn';
       render({ flight, fresh, delay: fresh ? Math.max(200, Math.min(DEAL_MAX_MS, timeline.duration - FX.float)) : 120 });
-      // Out of moves: the turn ends by itself after a beat (a tap on Flee or anything else in time cancels it).
-      if (!fresh && sc && turnIsSpent(sc.battle)) {
-        autoEnd = setTimeout(() => {
-          autoEnd = null;
-          const now2 = handlers.scene();
-          if (!el.dialog.open || !now2 || pending || pileOpen || !turnIsSpent(now2.battle)) return;
-          if (busy()) { autoEnd = setTimeout(() => { autoEnd = null; if (el.dialog.open && !pileOpen && handlers.scene() && turnIsSpent(handlers.scene().battle)) take({ type: 'endTurn' }); }, Math.max(50, lockedUntil - now())); return; }
-          take({ type: 'endTurn' });
-        }, AUTO_END_MS);
-      }
     }
   }
 
-  function begin(source) {
-    const sc = handlers.scene();
-    if (!sc || busy()) return;
-    if (pending && JSON.stringify(pending.source) === JSON.stringify(source)) { pending = null; aim = null; render(); return; }
-    const r = startChoice(sc.battle, source);
-    if (!r) return;
-    if (r.action) take(r.action);
-    else { pending = r.pending; aim = null; render(); }
+  /** The control `source` stands for, as its button says it: `{ title, enabled, why }`, or null. */
+  function controlOf(battle, source, sel) {
+    if (source.kind === 'attack') { const a = battleAttackButton(battle, sel, handlers.scene()?.verb ?? 'Attack'); return { title: a.verb, enabled: a.enabled, why: a.why }; }
+    if (source.kind === 'guard') { const g = battleGuardButton(battle); return { title: g.verb, enabled: g.enabled, why: g.why }; }
+    if (source.kind === 'skill') { const s = battleSkillButton(battle, sel); return s && { title: s.name, enabled: s.enabled, why: s.why }; }
+    if (source.kind === 'keep') { const k = battleKeepButton(battle); return { title: k.text, enabled: k.enabled, why: k.why }; }
+    if (source.kind === 'card') return battleHandButtons(battle, sel)[source.index] ?? null;
+    if (source.kind === 'pouch') return battlePouchButtons(battle, sel).find((c) => c.index === source.index) ?? null;
+    const basic = battleBasicButtons(battle, null).find((x) => x.kind === source.kind);
+    return basic ? { title: basic.text, enabled: basic.enabled, why: basic.why } : null;
   }
 
-  /** Say why the card at `index` can't be played. */
-  function sayWhy(index) {
+  /** Do what `source` stands for, on the selected enemy (a click, a finger let go on it, Enter); refused, say why. */
+  function press(source) {
     const sc = handlers.scene();
-    const c = sc && battleHandButtons(sc.battle, null)[index];
-    if (c && !c.enabled) showToast(`${c.title}: ${c.why}`);
-    return !!c && !c.enabled;
+    if (!sc || busy()) return;
+    const sel = selectedId(sc.battle);
+    const c = controlOf(sc.battle, source, sel);
+    if (!c) return;
+    // Keeping: a tap on a card marks it (or lets it go), where Keep was pressed, or by itself once it can no longer be played this turn.
+    if (source.kind === 'card' && (keepAsked || (!c.enabled && keepDue(sc.battle)))) {
+      const r = keepToggled(sc.battle, kept, source.index);
+      if (r.why) { showToast(`${c.title}: ${r.why}`); return; }
+      const marked = r.kept.includes(source.index);
+      kept = r.kept;
+      if (kept.length >= sc.battle.turnState().keep) keepAsked = false;
+      showToast(marked ? `${c.title}: kept for next turn.` : `${c.title}: not kept.`);
+      render();
+      return;
+    }
+    if (!c.enabled) { showToast(`${c.title}: ${c.why}`); return; }
+    if (source.kind === 'keep') {
+      keepAsked = !keepAsked;
+      if (keepAsked || keepDue(sc.battle)) showToast('Tap a card to keep it for next turn.');
+      render();
+      return;
+    }
+    if (source.kind === 'use') {
+      // Several things to use: choose one (a second press drops the choice).
+      if (pending) { pending = null; render(); return; }
+      const r = startChoice(sc.battle, source, sel);
+      if (!r) return;
+      if (r.action) take(r.action);
+      else { pending = r.pending; render(); }
+      return;
+    }
+    const action = actionOf(sc.battle, source.kind === 'endTurn' ? { kind: 'endTurn', keep: kept } : source, sel);
+    if (action) take(action);
   }
+  // The pips: a tap says the rule.
+  el.plays?.addEventListener('click', () => { const sc = handlers.scene(); if (sc) showToast(battlePlays(sc.battle).note); });
+  el.glow?.addEventListener('click', () => { const sc = handlers.scene(); if (sc) showToast(battleGlow(sc.battle).note); });
 
   el.drawPile?.addEventListener('click', () => openPile('draw'));
   el.discardPile?.addEventListener('click', () => openPile('discard'));
@@ -611,39 +863,98 @@ export function createBattlePanel(el, handlers, report) {
       const chip = e.target.closest('.battle-tag');
       if (!chip) return;
       e.stopPropagation();
-      showToast(tagNote(chip.textContent));
+      showToast(tagNote(chip.dataset.full ?? chip.textContent));
     });
   }
-  el.basics.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-kind]');
-    if (b && !b.disabled) begin({ kind: b.dataset.kind });
-  });
-  pouchBelt?.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-pouch]');
-    if (!b) return;
-    const index = Number(b.dataset.pouch);
-    const sc = handlers.scene();
-    const item = sc && battlePouchButtons(sc.battle, null).find((c) => c.index === index);
-    if (!item) return;
-    if (!item.enabled) { showToast(`${item.title}: ${item.why}`); return; }
-    begin({ kind: 'pouch', index });
-  });
+  /**
+   * The buttons in `box` are shown while pressed, hovered or focused by the keyboard, and done by a click
+   * (`sourceOf`: the source a button stands for, or null). Sliding off one shows nothing, and no click follows.
+   * A finger is followed here, not left to the click: held long enough to read, a press gives no click at all
+   * (it is a long press, and would open a menu), so letting go on the button does it and the click after is dropped.
+   */
+  function wire(box, sourceOf) {
+    if (!box) return;
+    const at = (node) => { const b = node?.closest?.('button'); return b && box.contains(b) ? b : null; };
+    box.addEventListener('pointerover', (e) => { const b = at(e.target); const s = b && sourceOf(b); if (s) show(s); });
+    box.addEventListener('pointerout', (e) => { const b = at(e.target); if (b && sourceOf(b) && at(e.relatedTarget) !== b) show(null); });
+    box.addEventListener('focusin', (e) => { const b = at(e.target); const s = b && sourceOf(b); if (s && b.matches(':focus-visible')) show(s); });
+    box.addEventListener('focusout', (e) => { const b = at(e.target); if (b && sourceOf(b) && same(sourceOf(b), shown)) show(null); });
+    let held = null; // a finger down on a button: { b, id }
+    let done = 0; // when a finger last let go on one (ms)
+    const on = (b, e) => at(document.elementFromPoint(e.clientX, e.clientY)) === b;
+    box.addEventListener('pointerdown', (e) => {
+      const b = e.pointerType === 'mouse' ? null : at(e.target);
+      held = b && sourceOf(b) ? { b, id: e.pointerId } : null;
+    });
+    box.addEventListener('pointermove', (e) => { if (held && e.pointerId === held.id) show(on(held.b, e) ? sourceOf(held.b) : null); });
+    box.addEventListener('pointerup', (e) => {
+      if (!held || e.pointerId !== held.id) return;
+      const { b } = held;
+      held = null;
+      if (!on(b, e)) { show(null); return; }
+      done = performance.now();
+      press(sourceOf(b));
+    });
+    box.addEventListener('pointercancel', (e) => { if (held && e.pointerId === held.id) { held = null; show(null); } });
+    box.addEventListener('contextmenu', (e) => { if (held) e.preventDefault(); });
+    box.addEventListener('click', (e) => {
+      if (performance.now() - done < 700) return;
+      const b = at(e.target);
+      const s = b && sourceOf(b);
+      if (s) press(s);
+    });
+  }
+  wire(el.bar, (b) => (b === attackEl ? { kind: 'attack' } : b === guardEl ? { kind: 'guard' } : b === skillEl ? { kind: 'skill' } : null));
+  wire(el.basics, (b) => (b.dataset.kind ? { kind: b.dataset.kind } : null));
+  wire(pouchBelt, (b) => (b.dataset.pouch !== undefined ? { kind: 'pouch', index: Number(b.dataset.pouch) } : null));
   el.choices.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-choice]');
     const sc = handlers.scene();
     if (!b || !sc || !pending) return;
     const c = choiceButtons(sc.battle, pending)[Number(b.dataset.choice)];
     if (!c) return;
-    const r = pickChoice(sc.battle, pending, c.pick);
+    const r = pickChoice(sc.battle, pending, c.pick, selectedId(sc.battle));
     if (r.action) take(r.action);
     else { pending = r.pending; render(); }
   });
-  el.cancel.addEventListener('click', () => { pending = null; aim = null; render(); });
+  el.cancel.addEventListener('click', () => { pending = null; render(); });
   // The battle cannot be skipped: Escape closes a pile overlay or drops a choice, never the scene.
   el.dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
     if (pileOpen) { closePile(); return; }
-    if (pending) { pending = null; aim = null; render(); }
+    if (pending) { pending = null; render(); }
+  });
+
+  /** Select enemy `id` (it stands): every aimed action, and every number, is now on it. */
+  function select(id) {
+    if (id === selected) return;
+    selected = id;
+    render();
+  }
+  // Keys: A the Attack button, G Guard, S the skill, 1–9 a card, K Keep, E End turn (each focuses it, so it is shown; Enter does it); ← → the enemy.
+  document.addEventListener('keydown', (e) => {
+    const sc = handlers.scene();
+    if (!el.dialog.open || !sc || pileOpen || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    let to = null;
+    if (key === 'a') to = attackEl;
+    else if (key === 'g') to = guardEl;
+    else if (key === 's') to = skillEl.hidden ? null : skillEl;
+    else if (key === 'k') to = el.basics.querySelector('button[data-kind="keep"]');
+    else if (key === 'e') to = el.basics.querySelector('button[data-kind="endTurn"]');
+    else if (key >= '1' && key <= '9') to = el.hand.querySelector(`button[data-key="card${Number(key) - 1}"]`);
+    else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      // In the order they stand in the picture.
+      const line = slots.filter((id) => sc.battle.enemies().some((x) => x.id === id && x.health > 0));
+      if (line.length > 1) select(line[(line.indexOf(selectedId(sc.battle)) + (key === 'ArrowRight' ? 1 : line.length - 1)) % line.length]);
+      e.preventDefault();
+      return;
+    } else return;
+    if (!to) return;
+    e.preventDefault();
+    // (Already focused, by a click: focusing it again says nothing, and nothing would be shown.)
+    if (document.activeElement === to) to.blur();
+    to.focus({ preventScroll: true, focusVisible: true });
   });
 
   // ---------------------------------------------------------------- pointing at the picture
@@ -673,46 +984,32 @@ export function createBattlePanel(el, handlers, report) {
       const c = hexToScreen(lastView, lineupHex(i));
       const dx = Math.abs(x - c.x);
       const dy = y - c.y;
-      const onIt = dx <= s * 0.95 && dy >= -s * 1.2 && dy <= s * 1.1 + PLATE_ROOM;
+      const onIt = dx <= s * 0.95 && dy >= -s * 1.2 && dy <= s * 1.1 + plateRoom;
       const d = Math.hypot(dx, dy);
       if ((onIt || d <= s * 1.4) && d < near) { near = d; best = foe; }
     }
     return best;
   }
-  /** The enemy id under a pointer event, if the pending choice offers it; else null. */
-  function aimAt(e) {
-    const sc = handlers.scene();
-    if (!sc || !pending) return null;
-    const foe = foeNear(e);
-    return foe && choiceTargets(sc.battle, pending).includes(foe.id) ? foe.id : null;
-  }
 
+  // A tap on an enemy (its figure or its plate) selects it, and says what it is; on yourself, how you stand. No turn.
   el.canvas.addEventListener('click', (e) => {
     const sc = handlers.scene();
     const h = hexOf(e);
     if (!sc || !h) return;
     const foe = foeNear(e);
-    if (pending) {
-      const r = tapChoice(sc.battle, pending, foe?.id ?? null);
-      if (!r) return;
-      if (r.action) take(r.action);
-      else { pending = r.pending; render(); }
-      return;
-    }
-    // Nothing chosen: tapping looks (no turn).
-    if (foe) showToast(`${foe.label} · ${ENEMY_TYPES[foe.type].behaviour}`);
-    else if (hexEquals(h, LINEUP_PLAYER)) showToast(describeBattleStatus(sc.battle));
+    if (foe) {
+      select(foe.id);
+      showToast(`${foe.label} · ${ENEMY_TYPES[foe.type].behaviour}`);
+    } else if (hexEquals(h, LINEUP_PLAYER)) showToast(describeBattleStatus(sc.battle));
   });
   el.canvas.addEventListener('pointermove', (e) => {
     const h = hexOf(e);
-    const pointed = aimAt(e);
-    if ((h === null) !== (hovered === null) || (h && hovered && !hexEquals(h, hovered)) || pointed !== aim) {
+    if ((h === null) !== (hovered === null) || (h && hovered && !hexEquals(h, hovered))) {
       hovered = h;
-      if (!drag) aim = pointed;
       surface.requestRepaint();
     }
   });
-  el.canvas.addEventListener('pointerleave', () => { hovered = null; if (!drag) aim = null; surface.requestRepaint(); });
+  el.canvas.addEventListener('pointerleave', () => { hovered = null; surface.requestRepaint(); });
 
   // ---------------------------------------------------------------- the hand
 
@@ -720,56 +1017,48 @@ export function createBattlePanel(el, handlers, report) {
     { stage: el.stage, layer: el.hand, drawPile: el.drawPile, discardPile: el.discardPile, cornerL: el.cornerL, cornerR: el.cornerR },
     {
       canUse: () => !busy() && !!handlers.scene(),
-      onTap(index) {
-        if (!sayWhy(index)) begin({ kind: 'card', index });
+      onTap(index) { press({ kind: 'card', index }); },
+      // The card looked at (hovered, pressed, focused) is shown on the plates.
+      onShow(index) {
+        if (index !== null) show({ kind: 'card', index });
+        else if (shown?.kind === 'card') show(null);
       },
-      // The drag begins: the card is aimed, as if tapped.
+      // The drag begins. A card that needs an enemy, with several standing, must be let go over one; any other, simply up out of the hand.
       onDragStart(index) {
         const sc = handlers.scene();
         if (!sc || busy()) return false;
-        const card = battleHandButtons(sc.battle, null)[index];
+        const card = battleHandButtons(sc.battle, selectedId(sc.battle))[index];
         if (!card) return false;
-        if (!card.enabled) { drag = { index, play: null, solo: null, why: `${card.title}: ${card.why}` }; pending = null; aim = null; return true; }
-        const r = startChoice(sc.battle, { kind: 'card', index });
-        if (!r) return false;
-        drag = { index, play: r.action ?? null, solo: null, why: '' };
-        pending = r.pending ?? null;
-        // One enemy to strike: no aiming, but show what the card would do to it.
-        const only = r.action?.target;
-        const blow = only === undefined ? null : sc.battle.previewOn(r.action, only);
-        const foe = blow && sc.battle.enemies().find((x) => x.id === only);
-        drag.solo = foe ? { id: only, text: blow.damage > 0 ? `−${blow.damage}` : blow.blocked ? 'Blocked' : '0', kills: blow.damage >= foe.health } : null;
+        const several = sc.battle.enemies().filter((x) => x.health > 0).length > 1;
+        drag = { index, aimed: card.enabled && several && !!sc.battle.handCards()[index]?.target, why: card.enabled ? '' : `${card.title}: ${card.why}` };
+        pending = null;
         aim = null;
-        surface.requestRepaint();
+        render();
         return true;
       },
       /** Would letting go here play it ('ready'), or is it a card that can't be played ('bad')? */
       onDragMove(index, e, lifted) {
         if (!drag) return '';
         if (drag.why) return lifted ? 'bad' : '';
-        const pointed = pending ? aimAt(e) : null;
-        const ready = pending ? pointed !== null : lifted;
-        const pointing = pending ? pointed : ready && drag.solo ? drag.solo.id : null;
-        if (pointing !== aim) { aim = pointing; surface.requestRepaint(); }
-        return ready ? 'ready' : '';
+        const pointed = drag.aimed ? foeNear(e)?.id ?? null : null;
+        if (pointed !== aim) { aim = pointed; render(); }
+        return (drag.aimed ? pointed !== null : lifted) ? 'ready' : '';
       },
       onDrop(index, e, lifted) {
         if (!drag) return;
         const sc = handlers.scene();
-        const { play, why } = drag;
-        const pointed = pending ? aimAt(e) : null;
-        const chosen = sc && pending && pointed !== null ? tapChoice(sc.battle, pending, pointed) : null;
-        const up = !pending && lifted;
+        const { aimed, why } = drag;
+        const pointed = aimed ? foeNear(e)?.id ?? null : null;
         drag = null;
-        pending = null;
         aim = null;
-        if (why) { if (lifted) showToast(why); render(); } else if (chosen?.action) take(chosen.action);
-        else if (up && play) take(play);
-        else render();
+        if (why) { if (lifted) showToast(why); render(); return; }
+        // Dropped on an enemy, that enemy is the selected one from here on.
+        if (pointed !== null) selected = pointed;
+        const action = sc && (aimed ? pointed !== null : lifted) ? actionOf(sc.battle, { kind: 'card', index }, selectedId(sc.battle)) : null;
+        if (action) take(action); else render();
       },
       onDragEnd() {
         drag = null;
-        pending = null;
         aim = null;
         render();
       },
@@ -784,7 +1073,13 @@ export function createBattlePanel(el, handlers, report) {
       if (!el.dialog.open) {
         pending = null;
         aim = null;
+        selected = null;
+        shown = null;
+        keepAsked = false;
+        kept = [];
         sig = null;
+        plateSig = null;
+        plateRoom = PLATE_ROOM;
         fx = null;
         frozen = null;
         lastLiving = [];
@@ -800,6 +1095,9 @@ export function createBattlePanel(el, handlers, report) {
       pending = null;
       hovered = null;
       aim = null;
+      shown = null;
+      keepAsked = false;
+      kept = [];
       drag = null;
       closePile();
       if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
@@ -807,7 +1105,6 @@ export function createBattlePanel(el, handlers, report) {
       if (arenaEl) arenaEl.style.transform = '';
       hand.stop();
       if (endTimer) { clearTimeout(endTimer); endTimer = null; }
-      cancelAutoEnd();
       ending = false;
       fx = null;
       if (el.dialog.open) el.dialog.close();

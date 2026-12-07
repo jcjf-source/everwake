@@ -18,7 +18,11 @@
  *  - 'weapon' / 'armor': worn in the slot of the same name by an `equip`
  *    action (one turn), adding `attack` / `defense` to the player's stats,
  *    and `battleCards` (G07): the battle cards it adds to the battle deck,
- *    `{ cardId: count }` (data/battleCards.js; checked by validateGearCards);
+ *    `{ cardId: count }` (data/battleCards.js; checked by validateGearCards).
+ *    A weapon also has a `verb`: what its plain attack is called in a fight
+ *    (Cut, Swing…; attackVerbOf), and a `skill: { card, glow }`: the gear
+ *    card it plays from the bar and the Glow that costs (skillOf; checked
+ *    by data/battleCards.js validateSkill). That card is in no deck;
  *  - 'offhand' / 'charm': worn in the off-hand and charm slots the same
  *    way. An off-hand piece gives a card or two (`battleCards`) and a
  *    little else; a charm gives no cards, only `rules`. Either may add
@@ -34,7 +38,7 @@
  * read one inventory.
  */
 
-import { battleCardDef, isChargedCard } from './battleCards.js';
+import { battleCardDef, isChargedCard, validateSkill } from './battleCards.js';
 import { GEAR_AFFIXES, GEAR_AFFIX_IDS, MAX_AFFIXES, MAX_PREFIXES, MAX_SUFFIXES, gearAffixDef, gearRulesProblems } from './gearAffixes.js';
 import { TIERS } from './expeditionTuning.js';
 
@@ -59,27 +63,28 @@ const defs = [
   { id: 'driftSample', name: 'Drift sample', plural: 'Drift samples', kind: 'sample', about: 'A twist of air that keeps turning in its jar.' },
   { id: 'hollowLightSample', name: 'Hollow light sample', plural: 'Hollow light samples', kind: 'sample', about: 'A stone that glows with a light of its own.' },
   { id: 'mirefogSample', name: 'Mirefog sample', plural: 'Mirefog samples', kind: 'sample', about: 'A stoppered vial of fog. Don’t breathe it.' },
-  { id: 'huntingKnife', name: 'Hunting knife', plural: 'Hunting knives', kind: 'weapon', attack: 2, battleCards: { slash: 4, lunge: 1 }, about: 'Plain, sharp, and better than bare hands.' },
-  { id: 'shortSword', name: 'Short sword', plural: 'Short swords', kind: 'weapon', attack: 3, battleCards: { slash: 4, lunge: 1, cleave: 1 }, about: 'Old but sound steel.' },
-  { id: 'hatchet', name: 'Hatchet', kind: 'weapon', attack: 2, battleCards: { hack: 4, chop: 1 }, about: 'A woodsman’s tool. What it opens stays open.' },
-  { id: 'spear', name: 'Spear', kind: 'weapon', attack: 2, battleCards: { thrust: 4, setSpear: 1 }, about: 'Ash and a leaf of iron: it keeps a thing at its length.' },
-  { id: 'ashStaff', name: 'Ash staff', plural: 'Ash staves', kind: 'weapon', attack: 1, battleCards: { spark: 3, lunge: 2, attune: 1 }, about: 'Cut with the wardens’ marks. It is warm where you hold it.' },
-  { id: 'paddedJerkin', name: 'Padded jerkin', plural: 'Padded jerkins', kind: 'armor', defense: 1, battleCards: { brace: 4, sidestep: 1 }, about: 'Quilted cloth that softens a blow.' },
+  { id: 'huntingKnife', name: 'Hunting knife', plural: 'Hunting knives', kind: 'weapon', verb: 'Cut', attack: 2, battleCards: { slash: 3, lunge: 1 }, skill: { card: 'doubleCut', glow: 2 }, about: 'Plain, sharp, and better than bare hands.' },
+  { id: 'shortSword', name: 'Short sword', plural: 'Short swords', kind: 'weapon', verb: 'Swing', attack: 3, battleCards: { slash: 3, lunge: 1 }, skill: { card: 'cleave', glow: 2 }, about: 'Old but sound steel.' },
+  { id: 'hatchet', name: 'Hatchet', kind: 'weapon', verb: 'Chop', attack: 2, battleCards: { hack: 3 }, skill: { card: 'fell', glow: 3 }, about: 'A woodsman’s tool. What it opens stays open.' },
+  { id: 'spear', name: 'Spear', kind: 'weapon', verb: 'Jab', attack: 2, battleCards: { thrust: 3 }, skill: { card: 'setSpear', glow: 2 }, about: 'Ash and a leaf of iron: it keeps a thing at its length.' },
+  { id: 'ashStaff', name: 'Ash staff', plural: 'Ash staves', kind: 'weapon', verb: 'Rap', attack: 1, battleCards: { spark: 3, lunge: 2, attune: 1 }, skill: { card: 'ashbolt', glow: 2 }, about: 'Cut with the wardens’ marks. It is warm where you hold it.' },
+  { id: 'paddedJerkin', name: 'Padded jerkin', plural: 'Padded jerkins', kind: 'armor', defense: 1, battleCards: { brace: 3, sidestep: 1 }, about: 'Quilted cloth that softens a blow.' },
   { id: 'wardedCloak', name: 'Warded cloak', kind: 'armor', defense: 1, battleCards: { brace: 3, veil: 2, sidestep: 1 }, about: 'Grey wool with a thread of the old marks in its hem.' },
   // Off-hand pieces: a card or two, and a little besides.
-  { id: 'buckler', name: 'Buckler', kind: 'offhand', defense: 1, battleCards: { bash: 1, brace: 1 }, about: 'A small round shield, good for a shove.' },
+  { id: 'buckler', name: 'Buckler', kind: 'offhand', defense: 1, battleCards: { bash: 1, brace: 1 }, rules: { guardPlus: 2 }, about: 'A small round shield, good for a shove.' },
   { id: 'parryingDagger', name: 'Parrying dagger', plural: 'Parrying daggers', kind: 'offhand', attack: 1, battleCards: { stab: 2 }, about: 'Long in the guard, short in the blade.' },
   { id: 'torch', name: 'Torch', plural: 'Torches', kind: 'offhand', attack: 1, battleCards: { brand: 2 }, about: 'Pitch and rag. Beasts mind it, and so does everything else that hears it.' },
   { id: 'emberStone', name: 'Ember stone', plural: 'Ember stones', kind: 'offhand', battleCards: { spark: 1 }, rules: { startFocus: 1 }, about: 'A palm stone that holds a coal’s warmth. Spells come easier with it in hand.' },
   // Charms: no cards, one small passive.
-  { id: 'haresFoot', name: 'Hare’s foot', plural: 'Hare’s feet', kind: 'charm', rules: { firstEnergy: 1 }, about: 'For a quick start.' },
+  { id: 'haresFoot', name: 'Hare’s foot', plural: 'Hare’s feet', kind: 'charm', rules: { firstQuick: 1 }, about: 'For a quick start.' },
   { id: 'bronzeToken', name: 'Bronze token', plural: 'Bronze tokens', kind: 'charm', rules: { startWard: 3 }, about: 'A bronze disc on a cord, warm to the touch.' },
   { id: 'ironRing', name: 'Iron ring', plural: 'Iron rings', kind: 'charm', rules: { blockPlus: 1 }, about: 'Heavy on the hand, steady in the guard.' },
   { id: 'boneTalisman', name: 'Bone talisman', plural: 'Bone talismans', kind: 'charm', rules: { thorns: 2 }, about: 'Wolf teeth on a thong. What bites you is bitten.' },
-  { id: 'ringMail', name: 'Ring mail', kind: 'armor', defense: 2, battleCards: { brace: 4, holdFast: 1, sidestep: 1 }, about: 'Heavy rings on leather; turns teeth and blades.' },
+  { id: 'ringMail', name: 'Ring mail', kind: 'armor', defense: 2, battleCards: { brace: 3, holdFast: 1, sidestep: 1 }, rules: { guardPlus: 1 }, about: 'Heavy rings on leather; turns teeth and blades.' },
 ];
 for (const d of defs) {
   if (d.battleCards) Object.freeze(d.battleCards);
+  if (d.skill) Object.freeze(d.skill);
   Object.freeze(d);
 }
 
@@ -215,6 +220,21 @@ export const slotOf = (id) => {
   return d && SLOTS.includes(d.kind) ? d.kind : null;
 };
 
+/** What a plain attack is called with no weapon in hand. */
+export const UNARMED_VERB = 'Punch';
+
+/** What a plain attack with weapon `id` is called (a piece with affixes as its base): UNARMED_VERB for none, or for what is no weapon. */
+export const attackVerbOf = (id) => {
+  const d = itemDef(id);
+  return d?.kind === 'weapon' ? d.verb : UNARMED_VERB;
+};
+
+/** The skill of weapon `id` (a piece with affixes as its base): `{ card, glow }`, or null for bare hands, or for what is no weapon. */
+export const skillOf = (id) => {
+  const d = itemDef(id);
+  return d?.kind === 'weapon' ? d.skill ?? null : null;
+};
+
 /**
  * Loot tables (POI finds, enemy rewards) are lists of `[weight, entry]`.
  * An entry is one of (G12):
@@ -311,7 +331,9 @@ export function validateItem(d) {
       if (d.fieldOnly !== undefined && typeof d.fieldOnly !== 'boolean') problems.push(`${d.id}: fieldOnly must be true or false`);
       break;
     case 'weapon':
+      if (typeof d.verb !== 'string' || !d.verb) problems.push(`${d.id}: missing verb`);
       if (!posInt(d.attack)) problems.push(`${d.id}: attack must be an integer >= 1`);
+      problems.push(...validateSkill(d));
       break;
     case 'armor':
       if (!posInt(d.defense)) problems.push(`${d.id}: defense must be an integer >= 1`);

@@ -168,7 +168,7 @@ test('flee, and the guard holds again, hurt; beat it, and the site is yours to u
   const { game, turns, guard, site } = atHeldSite();
   const at = { q: site.q, r: site.r };
   turns.perform(game, { type: 'interact', at });
-  assert.ok(turns.perform(game, { type: 'battleBasic', kind: 'strike', target: guard.id }).ok);
+  assert.ok(turns.perform(game, { type: 'battleBasic', kind: 'attack', target: guard.id }).ok);
   const fled = fleeBattle(turns, game);
   assert.ok(fled.events.some((e) => e.type === 'battleEnded' && e.outcome === 'fled'));
   assert.equal(guard.mode, 'idle', 'straight back to holding');

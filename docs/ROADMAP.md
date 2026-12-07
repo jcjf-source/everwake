@@ -110,7 +110,7 @@ Started from play (2026-11-30): with a full loop in place, the start should feel
 ## Feel and variety
 Started from play (2026-12-01). No task files; the changelog entries are the record.
 - [x] Healing items with roles, and a pack that holds only so many (2026-12-01)
-- [x] Faster fights: the turn ends itself, a quicker rhythm, bigger hits (2026-12-01)
+- [x] Faster fights: the turn ends itself, a quicker rhythm, bigger hits (2026-12-01). The turn that ends itself went again on 2026-12-07 (below)
 - [x] A fall before the expedition ends (2026-12-01)
 - [x] Spells keep pace (base Focus 3), and the noise words marked on the cards (2026-12-01)
 - [x] The wanderer: cloak, lantern and a background with a small gift, chosen before setting out (2026-12-01)
@@ -171,6 +171,14 @@ A five-part polish review after the clarity pass, built:
 - [x] Scenes, picks, sanctuary, HUD and menus finished
 - [ ] Play it on a phone and a desktop by hand: the ribbons' and the cue's timing, the hint docking
 - [ ] Shadows still have many one-off values beyond the three elevations
+
+## The lantern bar (2026-12-07)
+The combat overhaul, `docs/COMBAT_OVERHAUL.md`: four steps, each shipped alone.
+- [x] Step 1, honest numbers (2026-12-07): a selected enemy, show then do, the Attack button named by the weapon with its sum, plates that always say the intent, the turn ended by hand. No rule changed
+- [ ] Step 2, one button, two cards: Attack or Guard once a turn, two cards, a hand of four, keep. Built with the plan's starting numbers (2026-12-07): the rules, saves, and the screen (Guard, the card pips, Keep). Still to do: the bots (Guard, `keepOf`), the sims against the baseline, and the tuning
+- [ ] Step 3, Glow and weapon skills. Built with the plan's starting numbers (2026-12-07): the rules and saves (Glow, the five skills, the decks without them). and the screen (the skill button, the Glow pips and what a shown action does to them, "+1 Glow" on Attack, Guard and End turn, the hint, weapons naming their Attack and skill in the Pack, finds and the Armory). Still to do: the bots, the sims and the tuning
+- [ ] Step 4, loot that changes what you do: riders, links, legendaries, kindled cards
+- [ ] Play steps 1 and 2 by touch, mouse and keyboard (Keep above all: is it found without the hint?)
 
 ## The lands and the centre
 The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a central one, crossed in a fixed order, each with its own sanctuary and a guardian at its pass. Only the first guardian is built. Hold the rest until the combat above has been played and settled.

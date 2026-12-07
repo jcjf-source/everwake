@@ -97,7 +97,7 @@ test('killing the Hound gives a relic and sets the Wake back to 85', () => {
   patchHealth(game);
   for (let i = 0; i < 600 && game.battle; i++) {
     const opts = game.battle.options();
-    r = turns.perform(game, fromBattleAction(opts.find((a) => a.type === 'strike') ?? { type: 'endTurn' }));
+    r = turns.perform(game, fromBattleAction(opts.find((a) => a.type === 'attack' || (a.type === 'card' && game.battle.cardAt(a.index).attack)) ?? { type: 'endTurn' }));
   }
   assert.equal(game.battle, null);
   const slain = r.events.find((e) => e.type === 'houndSlain');

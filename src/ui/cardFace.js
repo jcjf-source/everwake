@@ -8,7 +8,7 @@
  * A card with a drawn scene (ui/cardArt.js, by its id: `id` or `card`) shows
  * it; any other shows the glyph of what it mainly does.
  */
-import { cardScene, ensureCardArtDefs } from './cardArt.js';
+import { cardImage, cardScene, ensureCardArtDefs } from './cardArt.js';
 import { glyphNode } from './glyphs.js';
 
 /** Each card's picture, by what it mainly does (battleText.js `cardArt`). */
@@ -59,14 +59,16 @@ export const KEYWORDS = Object.freeze({
   Reach: 'Reach: a countering enemy can’t answer it.',
   Retain: 'Retain: it stays in hand until played.',
   Exhaust: 'Exhaust: once played, it is gone for the rest of the fight.',
+  Quick: 'Quick: it doesn’t count towards the two cards you may play in a turn.',
   Ward: 'Ward: block that isn’t lost between turns.',
   Bleed: 'Bleed: damage at the start of its turn, 1 less each turn.',
   Burn: 'Burn: damage each turn, losing a third each time.',
-  Expose: 'Exposed: each card that strikes it lands harder.',
+  Expose: 'Exposed: each strike on it lands harder.',
   Stagger: 'Staggered: it hits softer.',
   Focus: 'Focus: your spells deal that much more.',
   Might: 'Might: your strikes deal that much more.',
   'Follow-up': 'Follow-up: better if you have already struck this turn.',
+  Glow: 'Glow: your lantern’s light, up to 5. Attack and Guard give 1; your weapon’s skill spends it.',
   Loud: 'Loud: the land hears it. The fight’s noise is added to the Wake when it ends.',
 });
 const KEYWORD_RE = new RegExp(`\\b(${Object.keys(KEYWORDS).map((k) => k.replace('-', '\\-')).join('|')})\\b`, 'g');
@@ -102,7 +104,14 @@ function aboutOf(about) {
   return el;
 }
 
-/** What a card comes to now (systems/battle.js cardNumbers), big on its picture: "⚔ 6 ×3", "⛨ 5". */
+/** The glyph of each status a card would give (systems/battle.js statuses). */
+const STATUS_GLYPHS = Object.freeze({ bleed: 'bleed', burn: 'burn', exposed: 'exposed', staggered: 'staggered', lulled: 'asleep' });
+
+/**
+ * What a card comes to now on the enemy selected (ui/battleText.js battleHandButtons `numbers`), big on its
+ * picture: what that enemy would lose (a skull beside it if that fells it), the block or Ward you would
+ * take up, and a small chip for each status it would be given.
+ */
 function numbersOf(n) {
   const box = span('battle-card__numbers');
   box.setAttribute('aria-hidden', 'true');
@@ -111,10 +120,15 @@ function numbersOf(n) {
     s.dataset.tone = tone;
     s.append(glyphNode(glyph, 'glyph'), String(value));
     box.append(s);
+    return s;
   };
-  if (n.damage !== undefined) one(n.spell ? 'burn' : 'damage', n.hits > 1 ? `${n.damage}×${n.hits}` : n.damage, n.spell ? 'spell' : 'damage');
+  if (n.damage !== undefined) {
+    const s = one(n.spell ? 'burn' : 'damage', n.hits > 1 ? `${n.damage}×${n.hits}` : n.damage, n.spell ? 'spell' : 'damage');
+    if (n.lethal) { s.dataset.lethal = ''; s.append(glyphNode('skull', 'glyph')); }
+  }
   if (n.block !== undefined) one('block', n.block, 'block');
   if (n.ward !== undefined) one('ward', n.ward, 'ward');
+  for (const [status, amount] of Object.entries(n.status ?? {})) one(STATUS_GLYPHS[status] ?? 'intent', amount, 'status').dataset.status = status;
   return box;
 }
 
@@ -122,7 +136,7 @@ function numbersOf(n) {
  * @param {{ id?: string, card?: string, title: string, cost: number, about: string, art: string,
  *   kind: 'gear' | 'technique' | 'charged', honed?: boolean, charges?: number | null,
  *   rarity?: string, school?: string | null, numbers?: object | null }} c `rarity`: its gem, edge and foot (data/battleCards.js RARITIES);
- *   `numbers`: what it comes to in the fight now (systems/battle.js cardNumbers), shown big on its picture
+ *   `numbers`: what it comes to in the fight now (ui/battleText.js battleHandButtons), shown big on its picture
  * @param {'button' | 'span'} [tag] a button in the hand; a span where the card is only shown
  * @returns {HTMLElement}
  */
@@ -133,22 +147,35 @@ export function createCardFace(c, tag = 'span') {
   const cost = span('battle-card__cost', String(c.cost));
   cost.setAttribute('aria-hidden', 'true');
   const art = span('battle-card__art');
-  const scene = cardScene(c.id ?? c.card);
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('aria-hidden', 'true');
-  if (scene) {
-    ensureCardArtDefs(document);
-    svg.setAttribute('viewBox', '0 0 134 100');
-    svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-    svg.setAttribute('class', 'battle-card__scene');
-    svg.innerHTML = scene;
+  const cardId = c.id ?? c.card;
+  const imgUrl = cardImage(cardId);
+  if (imgUrl) {
+    const img = document.createElement('img');
+    img.className = 'battle-card__img';
+    img.src = imgUrl;
+    img.alt = '';
+    img.decoding = 'async';
+    img.draggable = false;
+    img.setAttribute('aria-hidden', 'true');
+    art.append(img);
   } else {
-    svg.setAttribute('viewBox', '0 0 100 100');
-    const path = document.createElementNS(SVG, 'path');
-    path.setAttribute('d', GLYPHS[c.art] ?? GLYPHS.trick);
-    svg.append(path);
+    const scene = cardScene(cardId);
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    if (scene) {
+      ensureCardArtDefs(document);
+      svg.setAttribute('viewBox', '0 0 134 100');
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+      svg.setAttribute('class', 'battle-card__scene');
+      svg.innerHTML = scene;
+    } else {
+      svg.setAttribute('viewBox', '0 0 100 100');
+      const path = document.createElementNS(SVG, 'path');
+      path.setAttribute('d', GLYPHS[c.art] ?? GLYPHS.trick);
+      svg.append(path);
+    }
+    art.append(svg);
   }
-  art.append(svg);
   setCardNumbers(el, c.numbers ?? null, art);
   const gem = span('battle-card__gem');
   gem.setAttribute('aria-hidden', 'true');
@@ -156,7 +183,7 @@ export function createCardFace(c, tag = 'span') {
   return el;
 }
 
-/** Show what card face `el` comes to now (`numbers`: systems/battle.js cardNumbers, or null for nothing). */
+/** Show what card face `el` comes to now (`numbers`: ui/battleText.js battleHandButtons, or null for nothing). */
 export function setCardNumbers(el, numbers, art = el.querySelector('.battle-card__art')) {
   if (!art) return;
   const key = numbers ? JSON.stringify(numbers) : '';

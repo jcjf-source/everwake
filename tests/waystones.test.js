@@ -43,12 +43,12 @@ function setup({ wake = 0, health = 80, attuned = true } = {}) {
   return { game, world, turns: createTurnSystem({ reactions: createCombatReactions() }) };
 }
 
-/** Play the battle out with the first option each turn (a strike or a step). */
+/** Play the battle out: the bar's Attack, then the first cards, then End turn. */
 function playOut(turns, game, limit = 40) {
   const results = [];
   for (let i = 0; i < limit && game.battle; i++) {
     const opts = game.battle.options().filter((a) => a.type !== 'flee');
-    const a = opts.find((o) => o.type === 'strike') ?? opts.find((o) => o.type === 'card') ?? opts[0];
+    const a = opts.find((o) => o.type === 'attack') ?? opts.find((o) => o.type === 'card') ?? { type: 'endTurn' };
     const r = turns.perform(game, fromBattleAction(a));
     assert.equal(r.ok, true, r.reason);
     results.push(r);
@@ -125,12 +125,12 @@ test('a hold with nobody standing brings the next group at once', () => {
     enemies: [{ id: 1, type: 'boar', home: hex(1, 0) }],
     hold: { turns: 6, reserve: [{ id: 2, type: 'wolf', home: hex(-3, 0), arrive: 5 }] },
   });
-  let r = b.act({ type: 'strike', target: 1 });
+  let r = b.act({ type: 'attack', target: 1 });
   assert.equal(r.outcome, null, 'not won while someone is still to come');
   assert.ok(r.events.some((e) => e.type === 'battleEnemyDown'));
   r = b.act({ type: 'endTurn' });
   assert.ok(r.events.some((e) => e.type === 'battleArrived'), 'the wolf comes at the end of the turn, not on turn 5');
-  const r2 = b.act({ type: 'strike', target: 2 });
+  const r2 = b.act({ type: 'attack', target: 2 });
   assert.equal(r2.ok, true);
 });
 

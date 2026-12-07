@@ -11,15 +11,15 @@ import { scenePick } from '../../src/systems/sites.js';
 
 const MAX_ACTIONS = 600;
 
-/** Is battle action `a` an attack (a strike, or a card that strikes)? */
-const isAttack = (battle, a) => a.type === 'strike' || (a.type === 'card' && !!battle.cardAt(a.index).attack);
+/** Is battle action `a` an attack (the bar's Attack, or a card that strikes)? */
+const isAttack = (battle, a) => a.type === 'attack' || (a.type === 'card' && !!battle.cardAt(a.index).attack);
 
 /** Take battle action `a` (battle module form). */
 export const battleAct = (turns, game, a) => turns.perform(game, fromBattleAction(a));
 
 /**
  * Win the battle under way (the player is made sturdy enough first unless
- * `sturdy` is false): strike while there is energy, then end the turn.
+ * `sturdy` is false): the bar's Attack and the cards that strike, then end the turn.
  * What a win offers (a technique pick, or a lone beast's supplies) is skipped unless `spoils` is 'leave'.
  * Returns the last battle result, with the skipped pick's events added.
  */

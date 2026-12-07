@@ -84,7 +84,7 @@ test('a piece is its base and its affixes, written one way as its id', () => {
   assert.equal(d.plural, 'Keen short swords of quickening');
   assert.equal(d.kind, 'weapon');
   assert.equal(d.attack, ITEMS.shortSword.attack + 2);
-  assert.deepEqual(d.rules, { firstEnergy: 1 });
+  assert.deepEqual(d.rules, { firstQuick: 1 });
   assert.equal(d.battleCards, ITEMS.shortSword.battleCards, 'the base’s cards');
   assert.equal(d.rarity, 'rare');
   assert.ok(Object.isFrozen(d) && Object.isFrozen(d.affixes) && Object.isFrozen(d.rules));
@@ -194,15 +194,16 @@ test('the gear worn adds to the rules a fight is fought under, with the relics',
   const sword = gearKey('shortSword', ['serrated', { id: 'quickening', level: 2 }]);
   const mail = gearKey('ringMail', [{ id: 'stalwart', level: 2 }, 'barbed', { id: 'warding', level: 2 }]);
   for (const id of [sword, mail]) { addItem(inv(game), id, 1); equip(inv(game), id); }
-  assert.deepEqual(gearRules(inv(game)), { firstEnergy: 2, blockPlus: 2, startWard: 4, thorns: 1, bleedPlus: 1 });
-  assert.equal(gearRule(inv(game), 'firstEnergy'), 2);
+  // (Ring mail's own rule is among them: Guard gives 1 more.)
+  assert.deepEqual(gearRules(inv(game)), { firstQuick: 2, blockPlus: 2, guardPlus: 1, startWard: 4, thorns: 1, bleedPlus: 1 });
+  assert.equal(gearRule(inv(game), 'firstQuick'), 2);
   assert.equal(gearRule(inv(game), 'noFlee'), 0);
   const rules = battleRulesOf(game);
-  assert.deepEqual(rules, { ...NO_RULES, halfHeal: [], firstEnergy: 2, blockPlus: 2, startWard: 4, thorns: 1, bleedPlus: 1 });
+  assert.deepEqual(rules, { ...NO_RULES, halfHeal: [], firstQuick: 2, blockPlus: 2, guardPlus: 1, startWard: 4, thorns: 1, bleedPlus: 1 });
   assert.equal(rulesProblem(rules), null);
   // Carried but not worn: nothing.
   unequip(inv(game), 'armor');
-  assert.deepEqual(gearRules(inv(game)), { firstEnergy: 2, bleedPlus: 1 });
+  assert.deepEqual(gearRules(inv(game)), { firstQuick: 2, bleedPlus: 1 });
   equip(inv(game), mail);
   // With a relic that sets the same rule, the two add up (Thornknot: thorns 1).
   game.player.relics = [{ id: 'thornknot', slotted: true }];
@@ -210,13 +211,14 @@ test('the gear worn adds to the rules a fight is fought under, with the relics',
   assert.deepEqual(battleRulesOf(game).halfHeal.length > 0, true, 'the relic’s own rules stay');
   // The pack says what the gear does in a fight.
   const v = inventoryView(game);
-  assert.deepEqual(v.passives, { firstEnergy: 2, blockPlus: 2, startWard: 4, thorns: 1, bleedPlus: 1 });
+  assert.deepEqual(v.passives, { firstQuick: 2, blockPlus: 2, guardPlus: 1, startWard: 4, thorns: 1, bleedPlus: 1 });
   assert.equal(itemText.describePassives(v.passives),
-    'In a fight: +2 energy on the first turn, +2 block from block cards, start each fight with Ward 4, an enemy that strikes you takes 1, +1 to Bleed you apply');
+    'In a fight: your first 2 cards each fight don’t count, +2 block from block cards and Guard, +1 block from Guard, start each fight with Ward 4, an enemy that strikes you takes 1, +1 to Bleed you apply');
   assert.equal(itemText.describePassives({}), '');
-  assert.equal(itemText.describeSlot('weapon', sword), 'Weapon: Serrated short sword of quickening (+3 attack, +2 energy on the first turn, +1 to Bleed you apply)');
+  assert.equal(itemText.describeSlot('weapon', sword), 'Weapon: Serrated short sword of quickening (+3 attack, your first 2 cards each fight don’t count, +1 to Bleed you apply)');
   assert.equal(itemText.itemButton({ item: sword, count: 1, action: { type: 'equip' } }).label,
-    'Equip serrated short sword of quickening: +3 attack, +2 energy on the first turn, +1 to Bleed you apply (one turn)');
+    'Equip serrated short sword of quickening: +3 attack, your first 2 cards each fight don’t count, +1 to Bleed you apply (one turn)');
+  assert.equal(itemText.describeRules({ firstQuick: 1 })[0], 'your first card each fight doesn’t count');
   for (const k of GEAR_RULES) assert.ok(!/undefined/.test(itemText.describeRules({ [k]: 2 }).join()), k);
   assert.equal(itemText.describeRules({ draw: 1 })[0], '+1 card each turn');
   assert.equal(itemText.describeRules({ draw: 2 })[0], '+2 cards each turn');
@@ -233,15 +235,18 @@ test('a number rule never goes past the most a battle allows', () => {
   assert.equal(rulesProblem(rules), null);
 });
 
-test('in the fight: more energy on the first turn only, Focus from the start, more from block cards', () => {
+test('in the fight: the first cards that don’t count, Focus from the start, more from block cards', () => {
   const brace = battleCardDef('brace').block;
-  // First-turn energy.
-  let b = fight({ firstEnergy: 2 });
-  assert.equal(b.player().energy, BATTLE_ENERGY + 2);
+  // The fight's first cards don't count towards the turn's two; they are paid for like any other.
+  let b = fight({ firstQuick: 1 });
+  assert.deepEqual([b.player().energy, b.turnState().free], [BATTLE_ENERGY, 1]);
+  for (let i = 0; i < 3; i++) assert.ok(b.act({ type: 'card', index: 0 }).ok);
+  assert.deepEqual([b.player().energy, b.player().played, b.turnState().free], [BATTLE_ENERGY - 3, 2, 0]);
   b.act({ type: 'endTurn' });
-  assert.equal(b.player().energy, BATTLE_ENERGY, 'the turns after are as ever');
-  b = fight({ firstEnergy: 1, slowStart: 1 });
-  assert.equal(b.player().energy, BATTLE_ENERGY, 'a slow start and a quick one cancel');
+  b.act({ type: 'card', index: 0 });
+  b.act({ type: 'card', index: 0 });
+  assert.equal(b.check({ type: 'card', index: 0 }).reason, 'cardLimit', 'the turns after are as ever');
+  assert.equal(fight({ slowStart: 1 }).player().energy, BATTLE_ENERGY - 1, 'a slow start is its own rule');
   assert.equal(fight({}).player().energy, BATTLE_ENERGY);
   // Focus from the start: a spell deals that much more.
   b = fight({ startFocus: 2 }, { spark: 5 });
@@ -257,7 +262,7 @@ test('in the fight: more energy on the first turn only, Focus from the start, mo
   b.act({ type: 'card', index: 0 });
   assert.equal(b.player().block, brace);
   // Through a battle's own save.
-  b = fight({ firstEnergy: 1, startFocus: 1, blockPlus: 1 });
+  b = fight({ firstQuick: 1, startFocus: 1, blockPlus: 1 });
   const back = restoreBattle(JSON.parse(JSON.stringify(b.serialize())), 7);
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.battle.rules(), b.rules());
@@ -267,7 +272,7 @@ test('in the fight: more energy on the first turn only, Focus from the start, mo
 test('a battle saved before a rule existed loads with that rule as it is by default', () => {
   const b = fight({ thorns: 1 });
   const data = JSON.parse(JSON.stringify(b.serialize()));
-  for (const k of ['firstEnergy', 'startFocus', 'blockPlus']) delete data.rules[k];
+  for (const k of ['firstQuick', 'startFocus', 'blockPlus']) delete data.rules[k];
   const back = restoreBattle(data, 7);
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.battle.rules(), { ...NO_RULES, halfHeal: [], thorns: 1 });

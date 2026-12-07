@@ -5,6 +5,48 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Glow and weapon skills (the rules and the screen; the bots and the tuning follow)
+- **Glow.** Your lantern holds 0 to 5 Glow and starts each fight with 2. Attack gives 1, Guard gives 1, and ending a turn with energy left gives 1. The first blow to reach your health each round takes 1 (a counter's answer too; later blows that round take no more). Bleeding doesn't.
+- **Each weapon has a skill**, played from the bar in place of Attack or Guard, for Glow and no energy: the knife's **Double Cut** (strike twice, 2 Glow), the short sword's **Cleave** (strike an enemy at +2 and every other at −1, 2 Glow), the hatchet's **Fell** (strike at +5, 3 Glow), the spear's **Set the Spear** (4 block now and 4 next turn, 2 Glow) and the ash staff's **Ashbolt** (a spell, 6 damage, loud, 2 Glow). A skill isn't one of your two cards, gives no Glow, and a Twin Fang doesn't double it.
+- **Decks.** Cleave, the hatchet's heavy blow and Set the Spear are no longer cards in the deck: the short sword gives Slash ×3 and Lunge, the hatchet Hack ×3, the spear Thrust ×3. The hatchet's card "Chop" is renamed "Fell" (Chop is its Attack).
+- Save format 39 (battle saves 13): older saves are refused. A fight saved in mid-turn keeps its Glow.
+- **The bar has a third button**, your weapon's skill: its name, what it would do to the selected enemy, and the Glow it costs ("2 Glow"), or "needs 3 Glow" when you are short. It is shown and done like Attack and Guard (press or hover to see it on the plates, let go to do it; key S). Bare-handed there is no skill and the bar is two buttons.
+- **Glow pips.** Five pips over the bar show your Glow; a tap says the rule. Whatever is shown marks the pips it would give or take. Attack and Guard say "+1 Glow", and End turn says "+1 Glow" while energy is left.
+- **A one-time hint** explains Glow the first time you gain some, and the log says each gain and loss.
+- **Weapons say what they do in a fight** wherever they are listed (the Pack, a find's choices, the Armory): the name of their Attack, and their skill with its Glow cost.
+- On a wide screen the pouch belt now stands at the right end of the bar, so a tall enemy plate no longer runs under it.
+- The save format is unchanged by the screen: 39 (battle saves 13).
+- Not yet: the bots that use the skill, and the tuning; these are the plan's starting numbers (step 3 of `docs/COMBAT_OVERHAUL.md`).
+
+### One button, two cards (the rules and the screen; the bots and the tuning follow)
+- **The bar.** Each turn you may Attack (a plain strike, named by your weapon) or Guard (4 block) once, for nothing. The basic Strike, which cost 1 energy and hit 1 softer, is gone.
+- **Two cards a turn** from a hand of four. Ten cards are **Quick** and don't count (Surge, Grit Your Teeth, Read the Beast, Second Wind, Stab, Flick, Momentum, Feint, Catch Your Breath, Foresee); nor do pouch cards or items.
+- **Keep a card.** Ending your turn you may keep one unplayed card; you draw one fewer for it. Retain cards still stay besides.
+- **Gear.** Each weapon and armour gives 3 of its staple card, not 4, and a deck can be cut to 5. A buckler adds 2 to Guard and ring mail 1.
+- **"+1 energy on the first turn" is now "your first card each fight doesn't count"** (hare's foot, the quickening suffix, the Wayfinder, the Wind Vane, high ground, "Ready for it", the flurry mastery).
+- **Follow-up** counts the Attack as a strike, so its bonuses are smaller: Press On +2, Echo +3, Killing Rhythm +3 (each 1 more honed).
+- Save format 38 (battle saves 12): older saves are refused. A fight saved in mid-turn keeps the bar used and the cards played.
+- **On the screen.** The bar holds two buttons: the Attack (wide, red, with what it deals and how that adds up; no energy pip, it is free) and **Guard** (blue, "+4"). Press or hover Guard and the plate under you says what would then still be coming ("12 coming → 8"). Once either is used both read "used", and a tap says so.
+- **Two pips** ("Cards") over the bar empty as you play; a tap on them says the rule. A third card is greyed and says "two cards played". Quick cards wear a "Quick" flag, and a card your gear or the ground makes free of the count wears "Uncounted".
+- **Keep** stands by End turn. Press it and tap a card to keep it; once your two cards are played it is on by itself, and a tap on any card left in your hand marks it. The card wears "Kept", and End turn reads "End turn · keep Brace". Tap the card again (with Keep on) to let it go.
+- **Keys:** G Guard and K Keep join A, 1–9, ← →, E.
+- The log names the plain attack by your weapon ("Chop: the wolf takes 5") and the bar's block "Guard"; it no longer says "Strike". Lines that said "each card that strikes it" say "each strike on it" (Exposed, off balance, counters, Thick hide, Scatter, Vengeful), and Provoked and Broken walls name Guard beside block cards, since the bar counts for all of them.
+- A first-time hint tells Keep the first time two cards are played; the first-fight hint tells the new turn.
+- Not yet: the bots that Guard and keep, and the numbers' tuning; everything here carries the plan's starting numbers (step 2 of `docs/COMBAT_OVERHAUL.md`).
+
+### Honest numbers in a fight
+- **An Attack button**, red, above your hand, named by your weapon (Cut, Swing, Chop, Jab, Rap). It says what it will deal to the enemy you have selected and how that adds up ("6 + 3 exposed − 2 armour"), and what it costs.
+- **One enemy is selected**: the first, until you tap another (or press ← →). Every number on a card is now what it comes to on that enemy, armour and weaknesses counted, with a skull when it would kill and a chip for a status it gives.
+- **Show, then do.** Press, hover or focus a card or a button and the plates show what it would do: an enemy's health "→ 43" with the part it would lose, and under you what would still be coming ("13 coming → 9") and what a counter would send back. Let go on it to do it; slide off and nothing happens. A card can still be dragged onto an enemy. The second tap to pick a target is gone.
+- **Keys:** A the Attack button, 1–9 a card, ← → the enemy, E End turn; Enter does what is focused.
+- **Nothing is greyed out without a reason.** A card or button you can't use still takes a tap, and says why ("needs 1 energy").
+- **Your turn ends when you end it.** It no longer ends by itself when your energy runs out: End turn lights up instead.
+- Each enemy's plate always says what it will do, and shows its armour as a chip.
+- **A turn that would kill you says so, in full.** "13 coming · it would kill you" at 7 health, not "7 coming", so a block card shows how far it gets you ("13 coming → 8"). The warning also shows when it is a counter's answer to what you are about to play, or your own bleeding, that would end you.
+- On a phone held sideways the hand rests lower (a card you press still rises whole), so the plates are clear of it. A plate that grows tall lifts the line of figures rather than sliding under the belt.
+- The Attack button's sum takes a second line instead of being cut short. Belt cards are a full tap tall under a finger. A card's spoken label says what it would deal to the selected enemy.
+- No rule of battle changed, and saves are as they were (step 1 of `docs/COMBAT_OVERHAUL.md`).
+
 ### Quests, in place of "Before you go far"
 - A new wanderer has two quests: **Beat a site guard** and **Be home before the Wake breaks**. Each is done once, for good, and banks **+10 insight** at once (a fall later doesn't take it back). They are tracked at the foot of the status panel (top left), out of the map's middle: a box each that ticks gold with a pop when it is done, the reward as a chip, and under each a line of advice ("Tap a site on the skyline to walk there…", "Every step, gather and fight wakes the land."). On a phone held upright it is just the two quests. The tracker stays while an expedition is under way and goes once both are done.
 - A quest done is told over the map in gold ("Quest done · +10 insight"), in the readout, and as a chip on the expedition's report.

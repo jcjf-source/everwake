@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everwake — Full Card Frame Mockups</title>
+<link rel="stylesheet" href="../../css/main.css">
+<style>
+  :root {
+    --card-w: 168px;
+  }
+  html, body {
+    margin: 0;
+    height: auto;
+    min-height: 100%;
+    overflow: auto;
+    position: static;
+    background:
+      radial-gradient(110% 70% at 50% 12%, rgba(63, 82, 67, 0.32), transparent 65%),
+      linear-gradient(180deg, #121a17, #0b110f 75%);
+    color: var(--parchment);
+    font-family: var(--font-ui);
+  }
+  main {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 26px 22px 72px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 26px;
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    margin: 0 0 4px;
+    color: var(--gold-hi);
+  }
+  .lede {
+    margin: 0;
+    color: var(--fog);
+    font-size: var(--fs-s);
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .ctrl-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    background: rgba(10, 16, 14, 0.75);
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    padding: 3px;
+    gap: 3px;
+  }
+  .ctrl-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--fog);
+    font-family: var(--font-ui);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.14s, color 0.14s;
+  }
+  .ctrl-btn:hover { color: var(--parchment); background: rgba(255, 255, 255, 0.06); }
+  .ctrl-btn.is-active { background: var(--moss); color: var(--cream-50); }
+
+  .frame-section {
+    margin-bottom: 34px;
+    padding: 20px 22px 26px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: rgba(15, 22, 19, 0.68);
+  }
+  .frame-head {
+    margin-bottom: 20px;
+  }
+  .frame-head h2 {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    margin: 0 0 4px;
+    color: var(--gold-hi);
+  }
+  .frame-head p {
+    margin: 0;
+    color: var(--fog);
+    font-size: var(--fs-s);
+    max-width: 78ch;
+  }
+  .card-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 28px 26px;
+    align-items: flex-start;
+    padding: 10px 6px 6px;
+  }
+  .card-row.is-fanned {
+    justify-content: center;
+    padding: 24px 0 18px;
+    gap: 0;
+  }
+  .card-row.is-fanned .ecard:nth-child(1) { transform: rotate(-6deg) translateY(10px); margin-right: -14px; }
+  .card-row.is-fanned .ecard:nth-child(2) { transform: translateY(-4px); z-index: 2; }
+  .card-row.is-fanned .ecard:nth-child(3) { transform: rotate(6deg) translateY(10px); margin-left: -14px; }
+
+  /* ========================================================================
+     SHARED CARD GEOMETRY & RARITY TOKENS
+     ======================================================================== */
+  .ecard {
+    --r-col: #8d938b;
+    --r-glow: rgba(141, 147, 139, 0.35);
+    --kind-accent: #527358;
+    position: relative;
+    width: var(--card-w);
+    height: calc(var(--card-w) * 1.44);
+    box-sizing: border-box;
+    user-select: none;
+    cursor: pointer;
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s;
+    font-family: var(--font-ui);
+  }
+  .ecard:hover {
+    transform: translateY(-8px) scale(1.035) !important;
+    z-index: 10 !important;
+  }
+  .ecard[data-rarity="uncommon"] { --r-col: #58b466; --r-glow: rgba(88, 180, 102, 0.45); }
+  .ecard[data-rarity="rare"]     { --r-col: #569ef0; --r-glow: rgba(86, 158, 240, 0.5); }
+  .ecard[data-rarity="epic"]     { --r-col: #b66ef0; --r-glow: rgba(182, 110, 240, 0.55); }
+  .ecard[data-rarity="legendary"]{ --r-col: #f2b444; --r-glow: rgba(242, 180, 68, 0.6); }
+
+  .ecard[data-school="magic"] { --kind-accent: #7a5ca8; }
+  .ecard[data-kind="charged"] { --kind-accent: #c9a95c; }
+
+  .ecard__art img,
+  .ecard__art svg.ecard__svg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .ecard__kw { font-weight: 700; }
+  .ecard__loud { font-style: italic; font-weight: 700; }
+
+  /* ========================================================================
+     FRAME 1 — ILLUMINATED FIELD-CODEX (Ornate Parchment & Brass)
+     ======================================================================== */
+  .ecard--f1 {
+    border-radius: calc(var(--card-w) * 0.065);
+    padding: calc(var(--card-w) * 0.055);
+    display: grid;
+    grid-template-rows: auto 44% auto 1fr auto;
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 0%, rgba(255, 250, 232, 0.55), transparent 65%),
+      linear-gradient(160deg, #efe6ce 0%, #dcd0b0 58%, #c7b892 100%);
+    color: #1c221e;
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 248, 224, 0.7),
+      inset 0 0 0 3px #2b2419,
+      inset 0 0 0 4.5px #a88946,
+      0 10px 22px rgba(0, 0, 0, 0.65);
+  }
+  .ecard--f1[data-school="magic"] {
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 0%, rgba(246, 242, 255, 0.6), transparent 65%),
+      linear-gradient(160deg, #e7e2f2 0%, #cdc5de 60%, #b3a7c9 100%);
+  }
+  .ecard--f1[data-kind="technique"] {
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 0%, rgba(244, 250, 236, 0.55), transparent 65%),
+      linear-gradient(160deg, #e7eedd 0%, #cdd8c0 60%, #b5c4a6 100%);
+  }
+  /* Subtle corner filigree brackets */
+  .ecard--f1::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--card-w) * 0.04);
+    border: 1px solid rgba(110, 86, 38, 0.45);
+    border-radius: calc(var(--card-w) * 0.04);
+    pointer-events: none;
+  }
+  .ecard--f1 .ecard__cost {
+    position: absolute;
+    top: calc(var(--card-w) * -0.045);
+    left: calc(var(--card-w) * -0.045);
+    z-index: 4;
+    width: calc(var(--card-w) * 0.25);
+    height: calc(var(--card-w) * 0.25);
+    display: grid;
+    place-items: center;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: calc(var(--card-w) * 0.16);
+    color: #fff6dc;
+    text-shadow: 0 1px 2px #000;
+    clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+    background: radial-gradient(circle at 35% 28%, #e9c97a, #9e7932 62%, #4a3510 100%);
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.7));
+  }
+  .ecard--f1 .ecard__cost::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+    background: radial-gradient(circle at 38% 30%, #415848, #19241e 72%, #0c1310 100%);
+    z-index: -1;
+  }
+  .ecard--f1 .ecard__banner {
+    margin: calc(var(--card-w) * 0.01) calc(var(--card-w) * 0.015) calc(var(--card-w) * 0.03);
+    padding: calc(var(--card-w) * 0.04) calc(var(--card-w) * 0.06) calc(var(--card-w) * 0.04) calc(var(--card-w) * 0.16);
+    background: linear-gradient(180deg, #27322b, #171f1b);
+    border: 1px solid #b8964c;
+    border-radius: calc(var(--card-w) * 0.025);
+    box-shadow: inset 0 1px 0 rgba(255, 232, 175, 0.25), 0 2px 4px rgba(0, 0, 0, 0.35);
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: calc(var(--card-w) * 0.115);
+    line-height: 1.05;
+    color: #f4e6c2;
+    text-align: center;
+    letter-spacing: 0.015em;
+  }
+  .ecard--f1 .ecard__art {
+    position: relative;
+    margin: 0 calc(var(--card-w) * 0.025);
+    border-radius: calc(var(--card-w) * 0.02);
+    overflow: hidden;
+    background: #141b18;
+    border: 1.5px solid #3c3222;
+    box-shadow: inset 0 0 0 1px rgba(255, 234, 180, 0.2), 0 2px 5px rgba(0, 0, 0, 0.35);
+  }
+  .ecard--f1 .ecard__divider {
+    position: relative;
+    height: calc(var(--card-w) * 0.09);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 calc(var(--card-w) * 0.03);
+  }
+  .ecard--f1 .ecard__divider::before {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; top: 50%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #8c6e32 25%, #8c6e32 75%, transparent);
+  }
+  .ecard--f1 .ecard__gem {
+    position: relative;
+    width: calc(var(--card-w) * 0.075);
+    height: calc(var(--card-w) * 0.075);
+    transform: rotate(45deg);
+    background: radial-gradient(circle at 30% 30%, #fff, var(--r-col) 48%, #101412 100%);
+    border: 1.5px solid #c9a95c;
+    box-shadow: 0 0 6px var(--r-glow), 0 1px 2px rgba(0, 0, 0, 0.6);
+  }
+  .ecard--f1 .ecard__body {
+    padding: 0 calc(var(--card-w) * 0.045);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: max(calc(var(--card-w) * 0.082), 10px);
+    line-height: 1.24;
+    color: #1f2723;
+  }
+  .ecard--f1 .ecard__loud { color: #8c2e22; }
+  .ecard--f1 .ecard__foot {
+    padding-top: calc(var(--card-w) * 0.02);
+    text-align: center;
+    font-size: max(calc(var(--card-w) * 0.056), 8px);
+    font-weight: 700;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: rgba(35, 42, 36, 0.72);
+  }
+
+  /* ========================================================================
+     FRAME 2 — DARK SLATE & BURNISHED GOLD (Tarot / Obsidian Plaque)
+     ======================================================================== */
+  .ecard--f2 {
+    border-radius: calc(var(--card-w) * 0.06);
+    padding: calc(var(--card-w) * 0.055);
+    display: grid;
+    grid-template-rows: auto 46% 1fr auto;
+    background:
+      radial-gradient(ellipse 90% 50% at 50% 0%, rgba(201, 169, 92, 0.14), transparent 65%),
+      linear-gradient(170deg, #1d2823 0%, #131b17 55%, #0c1210 100%);
+    color: var(--parchment);
+    box-shadow:
+      inset 0 0 0 1px rgba(201, 169, 92, 0.55),
+      inset 0 0 0 3px #0a0f0d,
+      inset 0 0 0 4px rgba(201, 169, 92, 0.22),
+      0 12px 26px rgba(0, 0, 0, 0.75);
+  }
+  .ecard--f2[data-school="magic"] {
+    background:
+      radial-gradient(ellipse 90% 50% at 50% 0%, rgba(164, 134, 224, 0.2), transparent 65%),
+      linear-gradient(170deg, #211c30 0%, #151220 55%, #0d0b14 100%);
+    box-shadow:
+      inset 0 0 0 1px rgba(190, 174, 240, 0.5),
+      inset 0 0 0 3px #0c0a12,
+      inset 0 0 0 4px rgba(190, 174, 240, 0.2),
+      0 12px 26px rgba(0, 0, 0, 0.75);
+  }
+  /* Miniature liquid-gold glass energy orb matching battle.css .battle-orb */
+  .ecard--f2 .ecard__cost {
+    position: absolute;
+    top: calc(var(--card-w) * -0.055);
+    left: calc(var(--card-w) * -0.055);
+    z-index: 4;
+    width: calc(var(--card-w) * 0.26);
+    height: calc(var(--card-w) * 0.26);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: calc(var(--card-w) * 0.165);
+    color: #fff8e2;
+    text-shadow: 0 1px 2px #261804, 0 0 6px rgba(0, 0, 0, 0.9);
+    background:
+      radial-gradient(ellipse 42% 24% at 36% 22%, rgba(255, 255, 255, 0.65), transparent 70%),
+      radial-gradient(circle at 50% 62%, #f0c45c 0%, #b58224 58%, #3c290a 100%);
+    box-shadow:
+      0 0 0 2px #0b110f,
+      0 0 0 3.5px var(--gold),
+      0 0 12px rgba(236, 208, 140, 0.35),
+      0 4px 8px rgba(0, 0, 0, 0.7);
+  }
+  .ecard--f2 .ecard__banner {
+    padding: calc(var(--card-w) * 0.03) calc(var(--card-w) * 0.04) calc(var(--card-w) * 0.045) calc(var(--card-w) * 0.17);
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: calc(var(--card-w) * 0.12);
+    line-height: 1.05;
+    color: var(--gold-hi);
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    letter-spacing: 0.025em;
+  }
+  .ecard--f2 .ecard__art {
+    position: relative;
+    margin: 0 calc(var(--card-w) * 0.02);
+    border-radius: calc(var(--card-w) * 0.025);
+    overflow: hidden;
+    border: 1px solid rgba(201, 169, 92, 0.45);
+    box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.6), 0 3px 10px rgba(0, 0, 0, 0.55);
+  }
+  .ecard--f2 .ecard__body {
+    margin: calc(var(--card-w) * 0.045) calc(var(--card-w) * 0.02) 0;
+    padding: calc(var(--card-w) * 0.045) calc(var(--card-w) * 0.05);
+    border-radius: calc(var(--card-w) * 0.025);
+    background: rgba(8, 13, 11, 0.55);
+    border: 1px solid rgba(163, 175, 168, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: max(calc(var(--card-w) * 0.082), 10px);
+    line-height: 1.24;
+    color: #e4dcc6;
+  }
+  .ecard--f2 .ecard__kw { color: var(--gold-hi); }
+  .ecard--f2 .ecard__loud { color: #f09e86; }
+  .ecard--f2 .ecard__foot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding-top: calc(var(--card-w) * 0.035);
+    font-size: max(calc(var(--card-w) * 0.056), 8px);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--r-col);
+  }
+  .ecard--f2 .ecard__gem {
+    width: calc(var(--card-w) * 0.055);
+    height: calc(var(--card-w) * 0.055);
+    transform: rotate(45deg);
+    background: var(--r-col);
+    box-shadow: 0 0 7px var(--r-glow);
+  }
+
+  /* ========================================================================
+     FRAME 3 — FULL-BLEED ART & CARVED BANNER (Modern Indie / Gwent-Inspired)
+     ======================================================================== */
+  .ecard--f3 {
+    border-radius: calc(var(--card-w) * 0.055);
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: 58% 1fr auto;
+    background: #101714;
+    color: var(--parchment);
+    box-shadow:
+      inset 0 0 0 1px rgba(232, 223, 200, 0.22),
+      0 0 0 2px #090e0c,
+      0 0 0 3px rgba(201, 169, 92, 0.45),
+      0 12px 26px rgba(0, 0, 0, 0.75);
+  }
+  .ecard--f3 .ecard__art {
+    position: relative;
+    overflow: hidden;
+  }
+  .ecard--f3 .ecard__art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(180deg, rgba(10, 15, 13, 0.25) 0%, transparent 28%, transparent 62%, rgba(16, 23, 20, 0.96) 100%);
+    pointer-events: none;
+  }
+  /* Forged iron & gold diamond crest in top-left */
+  .ecard--f3 .ecard__cost {
+    position: absolute;
+    top: calc(var(--card-w) * 0.055);
+    left: calc(var(--card-w) * 0.055);
+    z-index: 5;
+    width: calc(var(--card-w) * 0.21);
+    height: calc(var(--card-w) * 0.21);
+    display: grid;
+    place-items: center;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: calc(var(--card-w) * 0.145);
+    color: #fff6dc;
+    text-shadow: 0 1px 2px #000;
+  }
+  .ecard--f3 .ecard__cost::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: rotate(45deg);
+    border-radius: 3px;
+    background: linear-gradient(135deg, #2b3831, #111815);
+    border: 1.5px solid var(--gold-hi);
+    box-shadow: 0 0 0 2px rgba(10, 14, 12, 0.85), 0 3px 8px rgba(0, 0, 0, 0.75);
+    z-index: -1;
+  }
+  /* Banner anchored over the seam between art and text */
+  .ecard--f3 .ecard__banner {
+    position: absolute;
+    left: calc(var(--card-w) * 0.045);
+    right: calc(var(--card-w) * 0.045);
+    top: calc(58% - var(--card-w) * 0.115);
+    z-index: 4;
+    padding: calc(var(--card-w) * 0.038) calc(var(--card-w) * 0.06);
+    background: linear-gradient(90deg, rgba(20, 29, 25, 0.94), rgba(34, 46, 40, 0.98) 50%, rgba(20, 29, 25, 0.94));
+    border-top: 1px solid rgba(201, 169, 92, 0.75);
+    border-bottom: 1px solid rgba(201, 169, 92, 0.45);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.7);
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: calc(var(--card-w) * 0.12);
+    line-height: 1.05;
+    color: #f6ebd0;
+    text-align: center;
+    letter-spacing: 0.02em;
+  }
+  .ecard--f3[data-school="magic"] .ecard__banner {
+    background: linear-gradient(90deg, rgba(24, 19, 36, 0.95), rgba(46, 36, 68, 0.98) 50%, rgba(24, 19, 36, 0.95));
+    border-top-color: rgba(196, 182, 244, 0.8);
+  }
+  .ecard--f3 .ecard__body {
+    padding: calc(var(--card-w) * 0.12) calc(var(--card-w) * 0.07) calc(var(--card-w) * 0.03);
+    background: linear-gradient(180deg, #101714, #151f1b);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: max(calc(var(--card-w) * 0.083), 10px);
+    line-height: 1.24;
+    color: #ded6c0;
+  }
+  .ecard--f3 .ecard__kw { color: var(--gold-hi); }
+  .ecard--f3 .ecard__loud { color: #f09e86; }
+  .ecard--f3 .ecard__foot {
+    padding: calc(var(--card-w) * 0.03) 0 calc(var(--card-w) * 0.045);
+    background: #0c1210;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    text-align: center;
+    font-size: max(calc(var(--card-w) * 0.056), 8px);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--r-col);
+    box-shadow: inset 0 -3px 0 var(--r-col);
+  }
+
+  /* ========================================================================
+     FRAME 4 — WOODBLOCK & WAX-SEAL LEDGER (Tactile Tabletop / Botanical)
+     ======================================================================== */
+  .ecard--f4 {
+    border-radius: calc(var(--card-w) * 0.04);
+    padding: calc(var(--card-w) * 0.05);
+    display: grid;
+    grid-template-rows: auto 46% 1fr auto;
+    background:
+      linear-gradient(180deg, #e7dec5 0%, #d8ccb0 100%);
+    color: #161c19;
+    border-left: calc(var(--card-w) * 0.03) solid var(--kind-accent);
+    box-shadow:
+      inset 0 0 0 1px rgba(20, 26, 22, 0.55),
+      0 0 0 1px #0b100e,
+      0 10px 22px rgba(0, 0, 0, 0.65);
+  }
+  .ecard--f4[data-school="magic"] {
+    background: linear-gradient(180deg, #e3dff0 0%, #ccc4df 100%);
+  }
+  /* Wax-seal cost stamp */
+  .ecard--f4 .ecard__cost {
+    position: absolute;
+    top: calc(var(--card-w) * -0.04);
+    left: calc(var(--card-w) * -0.075);
+    z-index: 4;
+    width: calc(var(--card-w) * 0.25);
+    height: calc(var(--card-w) * 0.25);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: calc(var(--card-w) * 0.16);
+    color: #f6e7c4;
+    background: radial-gradient(circle at 35% 30%, #a64636, #6e2419 65%, #3d120c 100%);
+    box-shadow:
+      inset 0 0 0 2px rgba(242, 214, 142, 0.55),
+      inset 0 2px 4px rgba(0, 0, 0, 0.45),
+      0 0 0 2px #1a120e,
+      0 3px 7px rgba(0, 0, 0, 0.65);
+  }
+  .ecard--f4 .ecard__banner {
+    margin: 0 0 calc(var(--card-w) * 0.035);
+    padding: calc(var(--card-w) * 0.035) calc(var(--card-w) * 0.04) calc(var(--card-w) * 0.035) calc(var(--card-w) * 0.13);
+    background: #18201c;
+    color: #efe2be;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: calc(var(--card-w) * 0.118);
+    line-height: 1.05;
+    text-align: left;
+    letter-spacing: 0.02em;
+    border-bottom: 2px solid #b59247;
+  }
+  .ecard--f4 .ecard__art {
+    position: relative;
+    overflow: hidden;
+    border: 2px solid #18201c;
+    box-shadow: inset 0 0 0 1px rgba(232, 223, 200, 0.25);
+  }
+  .ecard--f4 .ecard__body {
+    padding: calc(var(--card-w) * 0.045) calc(var(--card-w) * 0.035);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: max(calc(var(--card-w) * 0.082), 10px);
+    line-height: 1.24;
+    color: #19201c;
+  }
+  .ecard--f4 .ecard__loud { color: #8c2e22; }
+  .ecard--f4 .ecard__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: calc(var(--card-w) * 0.025) calc(var(--card-w) * 0.04);
+    background: rgba(24, 32, 28, 0.1);
+    border-top: 1px solid rgba(24, 32, 28, 0.25);
+    font-size: max(calc(var(--card-w) * 0.054), 8px);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #2b352f;
+  }
+  .ecard--f4 .ecard__gem {
+    width: calc(var(--card-w) * 0.06);
+    height: calc(var(--card-w) * 0.06);
+    transform: rotate(45deg);
+    background: var(--r-col);
+    border: 1px solid #18201c;
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Full Card Frame Mockups</h1>
+      <p class="lede">4 complete card-frame redesigns (energy cost, nameplate, art bezel, rarity &amp; typography) — mix and match with any art style live.</p>
+    </div>
+    <div class="controls">
+      <div class="ctrl-group" role="group" aria-label="Artwork style">
+        <button class="ctrl-btn is-active" data-art="styleD">Art: D (Ink)</button>
+        <button class="ctrl-btn" data-art="styleA">Art: A (Low-Poly)</button>
+        <button class="ctrl-btn" data-art="styleC">Art: C (Gouache)</button>
+        <button class="ctrl-btn" data-art="styleB">Art: B (Woodcut)</button>
+        <button class="ctrl-btn" data-art="svg">Current SVG</button>
+      </div>
+      <div class="ctrl-group" role="group" aria-label="Card width">
+        <button class="ctrl-btn" data-size="112">112px</button>
+        <button class="ctrl-btn" data-size="150">150px</button>
+        <button class="ctrl-btn is-active" data-size="168">168px</button>
+        <button class="ctrl-btn" data-size="210">210px</button>
+      </div>
+      <div class="ctrl-group" role="group" aria-label="Layout">
+        <button class="ctrl-btn is-active" data-fan="0">Flat Row</button>
+        <button class="ctrl-btn" data-fan="1">Fanned Hand</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="sections"></div>
+</main>
+
+<script type="module">
+  import { cardFaceOf } from '../../src/ui/eventText.js';
+  import { ensureCardArtDefs, cardScene } from '../../src/ui/cardArt.js';
+  import { faceText, aboutParts, cardFoot } from '../../src/ui/cardFace.js';
+
+  ensureCardArtDefs(document);
+
+  const CARD_IDS = ['rend', 'hollowLight', 'standLikeStone'];
+  const ART_MAP = {
+    styleA: { rend: './mockups/styleA_rend.jpg', hollowLight: './mockups/styleA_hollowLight.jpg', standLikeStone: './mockups/styleA_standLikeStone.jpg' },
+    styleB: { rend: './mockups/styleB_rend.jpg', hollowLight: './mockups/styleB_hollowLight.jpg', standLikeStone: './mockups/styleD_standLikeStone.jpg' },
+    styleC: { rend: './mockups/styleC_rend.jpg', hollowLight: './mockups/styleC_hollowLight.jpg', standLikeStone: './mockups/styleC_standLikeStone.jpg' },
+    styleD: { rend: './mockups/styleD_rend.jpg', hollowLight: './mockups/styleD_hollowLight.jpg', standLikeStone: './mockups/styleD_standLikeStone.jpg' },
+    svg: null,
+  };
+
+  const FRAMES = [
+    {
+      cls: 'ecard--f1',
+      title: 'Frame 1 — Illuminated Field-Codex (Parchment & Brass)',
+      desc: 'Upgrades your parchment card look with a double-ruled brass border, dark-ink engraved title banner, hexagonal brass-and-slate energy medallion, and a centered rarity jewel.',
+      layout: 'divider',
+    },
+    {
+      cls: 'ecard--f2',
+      title: 'Frame 2 — Dark Slate & Burnished Gold (Tarot Plaque)',
+      desc: 'Moody dark-slate card face that harmonizes with Everwake’s battle stage, paired with a miniature liquid-gold glass energy orb matching your battle energy orb.',
+      layout: 'foot-gem',
+    },
+    {
+      cls: 'ecard--f3',
+      title: 'Frame 3 — Full-Bleed Art & Carved Banner (Modern Indie)',
+      desc: 'Artwork fills the top 58% edge-to-edge with a forged-iron diamond cost crest, a gilded title banner across the seam, and a clean rarity-edged text plaque below.',
+      layout: 'bleed',
+    },
+    {
+      cls: 'ecard--f4',
+      title: 'Frame 4 — Woodblock & Wax-Seal Ledger (Tactile Tabletop)',
+      desc: 'Heavy cardstock with a color-coded left edge (readable when fanned), stamped crimson wax-seal energy cost, bold ink header bar, and embossed rarity footer.',
+      layout: 'foot-gem',
+    },
+  ];
+
+  let currentArt = 'styleD';
+  let isFanned = false;
+
+  function formatAbout(about) {
+    const frag = document.createDocumentFragment();
+    const parts = aboutParts(faceText(about));
+    const kwRe = /\b(Bleed|Burn|Ward|Expose|Stagger|Exhaust|Retain|Reach|Focus|Might|Follow-up)\b/g;
+    for (const p of parts) {
+      if (p.loud) {
+        const s = document.createElement('span');
+        s.className = 'ecard__loud';
+        s.textContent = p.text;
+        frag.append(s);
+        continue;
+      }
+      for (const bit of p.text.split(kwRe).filter(Boolean)) {
+        if (kwRe.test(bit)) {
+          const s = document.createElement('span');
+          s.className = 'ecard__kw';
+          s.textContent = bit;
+          frag.append(s);
+        } else {
+          frag.append(bit);
+        }
+        kwRe.lastIndex = 0;
+      }
+    }
+    return frag;
+  }
+
+  function buildArt(id, artStyle) {
+    const art = document.createElement('div');
+    art.className = 'ecard__art';
+    if (artStyle === 'svg') {
+      const scene = cardScene(id);
+      art.innerHTML = `<svg class="ecard__svg" viewBox="0 0 134 100" preserveAspectRatio="xMidYMid slice">${scene ?? ''}</svg>`;
+    } else {
+      const img = document.createElement('img');
+      img.src = ART_MAP[artStyle][id];
+      img.alt = id;
+      art.append(img);
+    }
+    return art;
+  }
+
+  function buildCard(frame, id, artStyle) {
+    const data = cardFaceOf(id);
+    const el = document.createElement('article');
+    el.className = `ecard ${frame.cls}`;
+    el.dataset.rarity = data.rarity ?? 'common';
+    el.dataset.kind = data.kind ?? 'gear';
+    if (data.school) el.dataset.school = data.school;
+
+    const cost = document.createElement('div');
+    cost.className = 'ecard__cost';
+    cost.textContent = String(data.cost);
+
+    const banner = document.createElement('div');
+    banner.className = 'ecard__banner';
+    banner.textContent = data.title;
+
+    const art = buildArt(id, artStyle);
+
+    const body = document.createElement('div');
+    body.className = 'ecard__body';
+    const bodyInner = document.createElement('div');
+    bodyInner.append(formatAbout(data.about));
+    body.append(bodyInner);
+
+    const foot = document.createElement('div');
+    foot.className = 'ecard__foot';
+
+    if (frame.layout === 'divider') {
+      const div = document.createElement('div');
+      div.className = 'ecard__divider';
+      div.innerHTML = '<span class="ecard__gem"></span>';
+      foot.textContent = cardFoot(data);
+      el.append(cost, banner, art, div, body, foot);
+    } else if (frame.layout === 'bleed') {
+      foot.textContent = cardFoot(data);
+      el.append(cost, art, banner, body, foot);
+    } else {
+      const gem = document.createElement('span');
+      gem.className = 'ecard__gem';
+      const label = document.createElement('span');
+      label.textContent = cardFoot(data);
+      foot.append(label, gem);
+      el.append(cost, banner, art, body, foot);
+    }
+
+    return el;
+  }
+
+  function render() {
+    const root = document.getElementById('sections');
+    root.innerHTML = '';
+    for (const frame of FRAMES) {
+      const sec = document.createElement('section');
+      sec.className = 'frame-section';
+      sec.innerHTML = `<div class="frame-head"><h2>${frame.title}</h2><p>${frame.desc}</p></div>`;
+      const row = document.createElement('div');
+      row.className = `card-row${isFanned ? ' is-fanned' : ''}`;
+      for (const id of CARD_IDS) {
+        row.append(buildCard(frame, id, currentArt));
+      }
+      sec.append(row);
+      root.append(sec);
+    }
+  }
+
+  render();
+
+  document.querySelectorAll('[data-art]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentArt = btn.dataset.art;
+      document.querySelectorAll('[data-art]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-size]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.documentElement.style.setProperty('--card-w', `${btn.dataset.size}px`);
+      document.querySelectorAll('[data-size]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+  });
+
+  document.querySelectorAll('[data-fan]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      isFanned = btn.dataset.fan === '1';
+      document.querySelectorAll('[data-fan]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      document.querySelectorAll('.card-row').forEach((r) => r.classList.toggle('is-fanned', isFanned));
+    });
+  });
+</script>
+</body>
+</html>

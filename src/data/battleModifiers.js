@@ -26,8 +26,8 @@ export const BATTLE_MODIFIERS = Object.freeze({
   cornered: term({ id: 'cornered', name: 'Cornered', about: 'There is no way out: you can’t flee.', rules: { noFlee: true } }),
   ambush: term({ id: 'ambush', name: 'Ambushed', about: 'It is on you first: 1 less energy on your first turn.', rules: { slowStart: 1 } }),
   asleep: term({ id: 'asleep', name: 'Caught sleeping', about: 'It is asleep for the first turn.', asleep: true }),
-  readied: term({ id: 'readied', name: 'Ready for it', about: 'You chose the moment: 1 more energy on your first turn.', rules: { firstEnergy: 1 } }),
-  rubble: term({ id: 'rubble', name: 'Broken walls', about: 'There is cover everywhere: your block cards give 1 more.', rules: { blockPlus: 1 } }),
+  readied: term({ id: 'readied', name: 'Ready for it', about: 'You chose the moment: your first card doesn’t count towards the two a turn.', rules: { firstQuick: 1 } }),
+  rubble: term({ id: 'rubble', name: 'Broken walls', about: 'There is cover everywhere: your block cards and Guard give 1 more.', rules: { blockPlus: 1 } }),
   hallowed: term({ id: 'hallowed', name: 'Hallowed ground', about: 'Spells come easily and quietly here: you start with Focus 2, and spells wake the land less.', rules: { startFocus: 2, spellHush: 1 } }),
 });
 

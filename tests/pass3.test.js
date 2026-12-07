@@ -48,8 +48,8 @@ test('side-belt Pouch keeps charged cards out of draw pile and plays cleanly via
     },
     enemies: [wolf(1)],
   });
-  assert.equal(b.hand().length, 5);
-  assert.equal(b.drawCount(), 0);
+  assert.equal(b.hand().length, 4);
+  assert.equal(b.drawCount(), 1);
   assert.ok(b.hand().every((id) => id === 'slash'), 'pouch cards do not dilute hand');
   assert.deepEqual(b.pouchCards().map((c) => [c.index, c.id, c.charges]), [[0, 'herbalSurge', 2], [1, 'smokeBomb', 1]]);
 
@@ -78,15 +78,18 @@ test('side-belt Pouch keeps charged cards out of draw pile and plays cleanly via
   assert.deepEqual(back.battle.pouchCards().map((c) => c.id), ['herbalSurge']);
 });
 
-test('turnIsSpent does not stall waiting on a 0-cost Smoke Bomb when out of energy', () => {
+test('turnIsSpent: a 0-cost Smoke Bomb on the belt doesn’t keep End turn from being lit when the turn is used up', () => {
   const b = createBattle({
     seedNumber: SEED,
     origin: O,
     player: { health: 24, maxHealth: 24, attack: 4, defense: 1, cards: { slash: 3 }, pouch: [{ id: 'smokeBomb', charges: 1 }] },
     enemies: [wolf(1, { health: 40, maxHealth: 40 })],
   });
-  for (let i = 0; i < 3; i++) b.act({ type: 'card', index: 0, target: 1 });
-  assert.equal(b.player().energy, 0);
+  // Two cards played, and a third in hand that can't be: the bar is still to use, so the turn is not spent.
+  for (let i = 0; i < 2; i++) b.act({ type: 'card', index: 0, target: 1 });
+  assert.equal(b.check({ type: 'card', index: 0, target: 1 }).reason, 'cardLimit');
+  assert.equal(turnIsSpent(b), false, 'the bar is free');
+  b.act({ type: 'guard' });
   assert.equal(turnIsSpent(b), true);
 });
 
@@ -121,7 +124,7 @@ test('burnPlus, spellHush, followUpDraw rules, discipline capstones and backgrou
     seedNumber: SEED, origin: O,
     player: { health: 24, maxHealth: 24, attack: 4, defense: 1, cards: { slash: 3, pressOn: 3 } },
     enemies: [wolf(1, { health: 60, maxHealth: 60 })],
-    rules: { ...NO_RULES, followUpDraw: 1 },
+    rules: { ...NO_RULES, followUpDraw: 1, firstQuick: 1 }, // (three cards in the turn: the first doesn't count)
   });
   const d = fuBattle.serialize();
   d.hand = ['slash', 'pressOn', 'pressOn'];

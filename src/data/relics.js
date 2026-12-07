@@ -36,11 +36,13 @@ export const RELIC_SLOTS = 2;
  *  - `bleedPlus: n`: Bleed you apply is n higher; `startBleed: n`: you
  *    start each fight with Bleed n;
  *  - `exposePlus: n`: a card that strikes an Exposed enemy deals n more still;
- *    `blockLess: n`: your block cards give n less (at least 1);
+ *    `blockLess: n`: your block cards and Guard give n less (at least 1);
  *  - `startWard: n`: you start each fight with Ward n;
- *  - `firstEnergy: n`: n more energy on the first turn of a fight;
+ *  - `firstQuick: n`: your first n cards each fight don't count towards
+ *    the cards you may play in a turn (quick cards are not among them);
  *    `startFocus: n`: you start each fight with Focus n; `blockPlus: n`:
- *    your block cards give n more. No relic sets these three yet: gear does.
+ *    your block cards and Guard give n more; `guardPlus: n`: Guard alone
+ *    gives n more (gear sets it).
  * The gear worn adds to the number rules it may change (data/gearAffixes.js
  * GEAR_RULES).
  */
@@ -48,7 +50,7 @@ export const BATTLE_RULE_DEFAULTS = Object.freeze({
   noFlee: false, thorns: 0, halfHeal: Object.freeze([]),
   energy: 0, slowStart: 0, draw: 0, drawLess: 0, twinStrike: false, keepBlock: false,
   enemyDamage: 0, bleedPlus: 0, startBleed: 0, exposePlus: 0, blockLess: 0, startWard: 0,
-  firstEnergy: 0, startFocus: 0, blockPlus: 0,
+  firstQuick: 0, startFocus: 0, blockPlus: 0, guardPlus: 0,
   burnPlus: 0, spellHush: 0, followUpDraw: 0,
 });
 
@@ -232,9 +234,9 @@ const defs = [
     id: 'windVane',
     name: 'Wind Vane',
     about: 'A thin tin arrow that turns before the breeze arrives.',
-    upside: '+1 energy on the first turn, and your first follow-up each turn draws a card.',
+    upside: 'Your first card each fight doesn’t count towards the two a turn, and your first follow-up each turn draws a card.',
     catch: 'Each fight adds 2 more Wake.',
-    rules: { firstEnergy: 1, followUpDraw: 1, battleWake: 2 },
+    rules: { firstQuick: 1, followUpDraw: 1, battleWake: 2 },
     catchRules: ['battleWake'],
   },
   {

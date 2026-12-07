@@ -217,8 +217,11 @@ export const ACTIONS = Object.freeze({
   }),
   /**
    * A basic battle action, always there whatever the hand:
-   * `{ type: 'battleBasic', kind: 'strike', target }`,
-   * `{ kind: 'use', item }` or `{ kind: 'flee' }` (the enemies act first).
+   * `{ type: 'battleBasic', kind: 'attack', target }`, `{ kind: 'guard' }` or
+   * `{ kind: 'skill', target? }` (the bar: one of them a turn; the weapon's
+   * skill costs Glow), `{ kind: 'use', item }`,
+   * `{ kind: 'endTurn', keep?: [index] }` (`keep`: the hand card to hold on
+   * to) or `{ kind: 'flee' }` (the enemies act first).
    * As battlePlay.
    */
   battleBasic: Object.freeze({

@@ -16,14 +16,27 @@
  * numbers are in ui/handLayout.js. Each card is a button, so the keyboard
  * reaches it; the pointer is read on the whole scene, going by where the
  * cards rest.
+ *
+ * **Show, then do.** The card looked at (hovered, pressed, or focused by
+ * the keyboard) is *shown*: `onShow(index)` tells the panel, which previews
+ * it on the plates; `onShow(null)` when none is. Letting go on it, a click
+ * or Enter is `onTap`. A card that can't be played is never `disabled`
+ * (`aria-disabled` and `data-disabled` say so): it can still be looked at
+ * and tapped, and the panel says why not.
+ *
+ * **Kept.** A card marked to be kept at End turn (`kept`) has a gold edge
+ * and "Kept" on its corner (`.is-kept`); a Quick card, which
+ * doesn't count towards the turn's two, wears "Quick" there (`flag`). A new
+ * turn's hand keeps on the table the cards that stayed: Retain cards and
+ * the kept one.
  */
 import { createCardFace, setCardNumbers } from './cardFace.js';
-import { CARD_RATIO, HAND_FOOT, HAND_SHOWS, cardWidth, handSlots, keptCount, peekScale, slotAt, spring } from './handLayout.js';
+import { CARD_RATIO, HAND_FOOT, cardWidth, handShows, handSlots, keptCount, peekScale, slotAt, spring } from './handLayout.js';
 
 /** How far the pointer must move before a press is a drag and not a tap (CSS px). */
 const DRAG_START = 8;
-/** Widths a full hand of five takes beside the corners: one card, and two-thirds of each other one showing (its name). */
-const handFits = 1 + 4 * 0.66;
+/** Widths a full hand of four takes beside the corners: one card, and two-thirds of each other one showing (its name). */
+const handFits = 1 + 3 * 0.66;
 /** Between one card dealt, or put away, and the next (ms). */
 const DEAL_STEP = 90;
 const DISCARD_STEP = 55;
@@ -40,7 +53,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
  * @param {{ stage: HTMLElement, layer: HTMLElement, drawPile: HTMLElement, discardPile: HTMLElement,
  *   cornerL: HTMLElement, cornerR: HTMLElement }} el
  *   `layer` covers the scene and holds the cards; `stage` is where the pointer is read.
- * @param {{ canUse: () => boolean, onTap: (index: number) => void, onDragStart: (index: number) => boolean,
+ * @param {{ canUse: () => boolean, onTap: (index: number) => void, onShow?: (index: number | null) => void, onDragStart: (index: number) => boolean,
  *   onDragMove: (index: number, e: PointerEvent, lifted: boolean) => 'ready' | 'bad' | '',
  *   onDrop: (index: number, e: PointerEvent, lifted: boolean) => void, onDragEnd: () => void }} cb
  *   `lifted`: the card has been carried clear of the hand.
@@ -52,6 +65,16 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
   const live = new Set();
   let W = 0; let H = 0; let cw = 120; let ch = 168; let handH = 150; let room = 300; let mid = 0;
   let hover = null;
+  /** The card last told to the panel as shown (`onShow`: its index, or null; undefined: to be told again). */
+  let told = null;
+  /** Tell the panel which card is looked at now, when that changes (its place in the hand may change under it). */
+  function tell() {
+    const view = drag?.active ? null : hover && hand.includes(hover) ? hover : null;
+    const index = view ? view.c.index : null;
+    if (index === told) return;
+    told = index;
+    cb.onShow?.(index);
+  }
   /** A press on a card: `{ view, id, sx, sy, offX, offY, active, lifted }`. */
   let drag = null;
   let resting = []; let slots = [];
@@ -79,7 +102,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
   function fit(width) {
     cw = width;
     ch = cw * CARD_RATIO;
-    handH = Math.round(ch * HAND_SHOWS + cw * HAND_FOOT);
+    handH = Math.round(ch * handShows(H) + cw * HAND_FOOT);
     el.stage.style.setProperty('--card-w', `${cw}px`);
     el.stage.style.setProperty('--hand-h', `${handH}px`);
     const by = beside();
@@ -117,20 +140,36 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     b.dataset.card = c.card;
     if (c.charges !== null) b.dataset.charges = String(c.charges);
     b.setAttribute('aria-label', c.label);
-    b.disabled = !c.enabled;
-    if (c.armed) b.setAttribute('aria-pressed', 'true'); else b.removeAttribute('aria-pressed');
+    // Never `disabled`: a card that can't be played can still be looked at, and a tap says why.
+    if (c.enabled) { b.removeAttribute('aria-disabled'); delete b.dataset.disabled; } else { b.setAttribute('aria-disabled', 'true'); b.dataset.disabled = ''; }
     // Follow-up: lit while you have struck this turn (ui/battleText.js `ready`).
     b.classList.toggle('is-chained', !!c.ready);
+    // Marked to be kept at End turn; and the word on its corner ("Kept", "Quick": ui/battleText.js `flag`).
+    b.classList.toggle('is-kept', !!c.kept);
+    b.classList.toggle('is-retain', !!c.retain);
+    let flag = b.querySelector('.battle-card__flag');
+    if (c.flag && !flag) {
+      flag = document.createElement('span');
+      flag.className = 'battle-card__flag';
+      flag.setAttribute('aria-hidden', 'true');
+      b.append(flag);
+    }
+    if (flag) {
+      if (flag.textContent !== (c.flag ?? '')) flag.textContent = c.flag ?? '';
+      flag.dataset.flag = c.flag ?? '';
+      flag.hidden = !c.flag;
+    }
     // What it comes to now: Might, Focus or a Follow-up change it mid-turn.
     setCardNumbers(b, c.numbers ?? null);
   }
   /** `view` is no longer a card in the hand: nothing reaches it. */
   function retire(view) {
     const b = view.el;
-    b.disabled = true;
+    b.tabIndex = -1;
+    b.setAttribute('aria-hidden', 'true');
+    if (b === document.activeElement) b.blur();
     delete b.dataset.key;
     delete b.dataset.cardIndex;
-    b.removeAttribute('aria-pressed');
     b.classList.remove('is-held', 'is-ready', 'is-bad');
     if (hover === view) hover = null;
     if (drag?.view === view) drag = null;
@@ -163,14 +202,15 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
    * The battle's hand is now `cards` (battleText.js `battleHandButtons`).
    * Cards already on the table stay where they are in the order; the rest
    * go to the discard pile and new ones come from the draw pile. `fresh`:
-   * a new turn's hand (only cards that are retained stay); `delay`: how
-   * long before the new cards are dealt (ms).
+   * a new turn's hand (only cards that are retained, or were kept, stay);
+   * `delay`: how long before the new cards are dealt (ms).
    */
   function sync(cards, { fresh = false, delay = 0 } = {}) {
     measure();
     const key = (c) => `${c.card}|${c.honed}|${c.charges}`;
-    const n = keptCount(hand.map((v) => key(v.c)), hand.map((v) => !fresh || v.c.retain), cards.map(key));
-    const stays = n ? hand.filter((v) => !fresh || v.c.retain) : [];
+    const staying = (v) => !fresh || v.c.retain || !!v.c.kept;
+    const n = keptCount(hand.map((v) => key(v.c)), hand.map(staying), cards.map(key));
+    const stays = n ? hand.filter(staying) : [];
     hand.filter((v) => !stays.includes(v)).forEach((v, i) => {
       retire(v);
       if (motion) later(i * DISCARD_STEP, () => putAway(v, el.discardPile)); else remove(v);
@@ -235,7 +275,6 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
         const near = Math.abs(d) === 1;
         x += Math.sign(d) * ((near ? 0.5 : 0.2) * cw * (ps - 1) + (near ? cw * 0.12 : 0));
       }
-      if (v.c.armed) { y -= ch * 0.3; r = 0; s = 1.06; z = 150; }
       if (i === hi) { s = ps; y = H - (ch * s) / 2 - 10; r = 0; z = 200; x = clamp(x, (cw * s) / 2 + 8, W - (cw * s) / 2 - 8); }
       Object.assign(v.t, { x, y, r, s, rx: 0, ry: 0 });
       if (v.z !== z) { v.z = z; v.el.style.zIndex = String(z); }
@@ -280,6 +319,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
         });
       }
       pv.x *= 0.86; pv.y *= 0.86;
+      tell();
       for (const v of live) paint(v, dt, drag?.active && drag.view === v);
     }
     requestAnimationFrame(tick);
@@ -356,8 +396,12 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
   // The keyboard (and anything else that clicks a card's button).
   el.layer.addEventListener('click', (e) => {
     const b = e.target.closest?.('button[data-card-index]');
-    if (b && !b.disabled && cb.canUse()) cb.onTap(Number(b.dataset.cardIndex));
+    if (b && cb.canUse()) cb.onTap(Number(b.dataset.cardIndex));
   });
+  // A card the keyboard is on comes up like one looked at, and is shown.
+  const viewOf = (node) => hand.find((v) => v.el === node) ?? null;
+  el.layer.addEventListener('focusin', (e) => { const v = viewOf(e.target); if (v && e.target.matches(':focus-visible')) hover = v; });
+  el.layer.addEventListener('focusout', (e) => { const v = viewOf(e.target); if (v && hover === v && !drag) hover = null; });
   if ('ResizeObserver' in window) new ResizeObserver(measure).observe(el.layer);
   window.addEventListener('resize', measure);
 
@@ -369,6 +413,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     hand = [];
     hover = null;
     drag = null;
+    told = null;
   }
 
   return {
@@ -388,6 +433,8 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
       running = false;
       clear();
     },
+    /** The panel has put away what it showed (an action was taken): say again which card is looked at. */
+    retell() { told = undefined; },
     /** Let go of a card being dragged (it goes back to the hand). */
     drop() {
       if (!drag) return;

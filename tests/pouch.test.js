@@ -43,7 +43,7 @@ const you = (over = {}) => ({ health: 24, maxHealth: 24, attack: 4, defense: 1, 
 const wolfAt = (h, id = 1, over = {}) => ({ id, type: 'wolf', home: h, ...over });
 const battleWith = ({ player = {}, enemies = [wolfAt(hex(4, 3))] } = {}) =>
   createBattle({ seedNumber: SEED, origin: O, player: you(player), enemies });
-/** A battle with `pouch`, whose hand is `hand` (pile entries: gear ids or instance indices) and nothing else drawn. */
+/** A battle with `pouch` on the belt, whose hand is `hand` (gear card ids) and nothing else drawn. */
 function withHand(pouch, hand, opts = {}) {
   const b = battleWith({ ...opts, player: { ...opts.player, pouch } });
   const data = b.serialize();
@@ -55,8 +55,8 @@ function withHand(pouch, hand, opts = {}) {
   return r.battle;
 }
 const foe = (b, id = 1) => b.enemies().find((e) => e.id === id);
-const cardAction = (b, index, extra = {}) => b.options().find((a) => a.type === 'card' && a.index === index
-  && Object.entries(extra).every(([k, v]) => JSON.stringify(a[k]) === JSON.stringify(v)));
+/** The option that plays pouch card `index` from the belt (on `target`, if it needs one). */
+const pouchAction = (b, index, target) => b.options().find((a) => a.type === 'pouch' && a.index === index && a.target === target);
 
 test('the charged draft set is valid; gear cards have no charges; validation catches bad cards', () => {
   assert.deepEqual(CHARGED_CARD_IDS.slice(0, 5), ['herbalSurge', 'smokeBomb', 'piercingThrust', 'whirlwind', 'fireFlask']);
@@ -91,8 +91,8 @@ test('the charged draft set is valid; gear cards have no charges; validation cat
 });
 
 test('heal restores health up to the maximum (Herbal Surge also blocks)', () => {
-  let b = withHand([{ id: 'herbalSurge', charges: 2 }], [0], { player: { health: 10 } });
-  let r = b.act(cardAction(b, 0));
+  let b = withHand([{ id: 'herbalSurge', charges: 2 }], [], { player: { health: 10 } });
+  let r = b.act(pouchAction(b, 0));
   assert.equal(r.ok, true);
   const heal = r.events.find((e) => e.type === 'battleHeal');
   assert.deepEqual([heal.healed, heal.health], [4, 14]);
@@ -101,18 +101,18 @@ test('heal restores health up to the maximum (Herbal Surge also blocks)', () => 
   const blow = b.act({ type: 'endTurn' }).events.find((e) => e.type === 'battleEnemyAttack');
   assert.equal(blow.blocked, 4, 'the block holds against the wolf');
   // Near full health it heals only what is missing; at full health it can still be played for its block.
-  b = withHand([{ id: 'herbalSurge', charges: 2 }], [0], { player: { health: 23 } });
-  r = b.act(cardAction(b, 0));
+  b = withHand([{ id: 'herbalSurge', charges: 2 }], [], { player: { health: 23 } });
+  r = b.act(pouchAction(b, 0));
   assert.equal(r.events.find((e) => e.type === 'battleHeal').healed, 1);
-  b = withHand([{ id: 'herbalSurge', charges: 2 }], [0]);
-  assert.equal(b.check({ type: 'card', index: 0 }).ok, true);
-  assert.equal(b.act({ type: 'card', index: 0 }).events.find((e) => e.type === 'battleHeal').healed, 0);
+  b = withHand([{ id: 'herbalSurge', charges: 2 }], []);
+  assert.equal(b.check({ type: 'pouch', index: 0 }).ok, true);
+  assert.equal(b.act({ type: 'pouch', index: 0 }).events.find((e) => e.type === 'battleHeal').healed, 0);
 });
 
 test('flee anywhere: a Smoke Bomb flees at once, and the enemies do not act', () => {
-  const b = withHand([{ id: 'smokeBomb', charges: 1 }], [0]);
+  const b = withHand([{ id: 'smokeBomb', charges: 1 }], []);
   assert.equal(b.enemies()[0].intent.kind, 'attack', 'a plain Flee would take this blow');
-  const r = b.act({ type: 'card', index: 0 });
+  const r = b.act({ type: 'pouch', index: 0 });
   assert.equal(r.outcome, 'fled');
   assert.deepEqual(r.events.map((e) => e.type), ['battleFled', 'battleCardSpent']);
   assert.equal(r.events[0].card, 'smokeBomb');
@@ -122,14 +122,14 @@ test('flee anywhere: a Smoke Bomb flees at once, and the enemies do not act', ()
 
 test('pierce: the strike ignores the enemy\'s defense and block', () => {
   const HP = ENEMY_TYPES.wolf.health;
-  let b = withHand([{ id: 'piercingThrust', charges: 3 }], [0, 'slash'], { enemies: [wolfAt(hex(5, 3))] });
+  let b = withHand([{ id: 'piercingThrust', charges: 3 }], ['slash'], { enemies: [wolfAt(hex(5, 3))] });
   const data = b.serialize();
   data.enemies[0].block = 4;
   b = restoreBattle(data, SEED).battle;
   const pierced = 4 + BATTLE_CARDS.piercingThrust.attack.bonus;
-  assert.deepEqual(b.previewOn({ type: 'card', index: 0 }, 1), { damage: pierced, blocked: 0, hits: 1, pierce: true });
-  assert.deepEqual(b.previewOn({ type: 'card', index: 1 }, 1), { damage: 0, blocked: 4, hits: 1 }, 'without pierce: defense, then block');
-  const r = b.act(cardAction(b, 0, { target: 1 }));
+  assert.deepEqual(b.previewOn({ type: 'pouch', index: 0 }, 1), { damage: pierced, blocked: 0, hits: 1, pierce: true, sum: { power: pierced, armour: 0, each: pierced, hits: 1, blocked: 0 } });
+  assert.deepEqual(b.previewOn({ type: 'card', index: 0 }, 1), { damage: 0, blocked: 4, hits: 1, sum: { power: 4 + BATTLE_CARDS.slash.attack.bonus, armour: ENEMY_TYPES.wolf.defense, each: 4 + BATTLE_CARDS.slash.attack.bonus - ENEMY_TYPES.wolf.defense, hits: 1, blocked: 4 } }, 'without pierce: defense, then block');
+  const r = b.act(pouchAction(b, 0, 1));
   const hit = r.events.find((e) => e.type === 'battleStrike');
   assert.deepEqual([hit.damage, hit.blocked, hit.pierce], [pierced, 0, true]);
   assert.deepEqual([foe(b).health, foe(b).block], [HP - pierced, 4], 'its block is untouched');
@@ -141,8 +141,8 @@ test('splash: every other enemy takes the splash, and may fall', () => {
   const target = wolfAt(hex(5, 3), 1, { maxHealth: HP + 6, health: HP + 6 }); // a Mid Wilds wolf
   const weak = wolfAt(hex(5, 2), 2, { health: 1 });
   const other = wolfAt(hex(6, 3), 3);
-  const b = withHand([{ id: 'fireFlask', charges: 1 }], [0], { enemies: [target, weak, other] });
-  const r = b.act(cardAction(b, 0, { target: 1 }));
+  const b = withHand([{ id: 'fireFlask', charges: 1 }], [], { enemies: [target, weak, other] });
+  const r = b.act(pouchAction(b, 0, 1));
   const splashes = r.events.filter((e) => e.type === 'battleSplash');
   assert.deepEqual(splashes.map((e) => [e.id, e.damage]), [[2, 3], [3, 3]]);
   assert.equal(foe(b, 2).health, 0);
@@ -154,25 +154,26 @@ test('splash: every other enemy takes the splash, and may fall', () => {
   assert.ok(r.events.some((e) => e.type === 'battleCardSpent'));
 });
 
-test('charges: each play spends one; a card with charges left comes back in the same fight; at 0 it leaves the battle', () => {
+test('charges: each play spends one; a card with charges left stays on the belt; at 0 it is spent', () => {
   const HP = ENEMY_TYPES.wolf.health;
   const big = wolfAt(hex(4, 3), 1, { maxHealth: HP + 12, health: HP + 12 });
-  const b = withHand([{ id: 'whirlwind', charges: 2 }], [0], { enemies: [big], player: { health: 99, maxHealth: 99 } });
-  assert.deepEqual(b.handCards().map((c) => [c.id, c.charges, c.maxCharges, c.cost]), [['whirlwind', 2, 2, 1]]);
-  assert.deepEqual(b.hand(), ['whirlwind']);
-  let r = b.act({ type: 'card', index: 0 });
+  const b = withHand([{ id: 'whirlwind', charges: 2 }], [], { enemies: [big], player: { health: 99, maxHealth: 99 } });
+  assert.deepEqual(b.pouchCards().map((c) => [c.id, c.charges, c.maxCharges, c.cost]), [['whirlwind', 2, 2, 1]]);
+  assert.deepEqual(b.hand(), [], 'on the belt, never in the hand');
+  let r = b.act({ type: 'pouch', index: 0 });
   assert.equal(r.ok, true, r.reason);
   assert.equal(r.events.some((e) => e.type === 'battleCardSpent'), false);
   assert.deepEqual(b.charged(), [{ id: 'whirlwind', charges: 1 }]);
-  assert.deepEqual([b.hand(), b.discardCount()], [[], 1], 'in the discard until the next hand');
-  // The discard reshuffles into the next hand: the same card, one use left.
+  assert.deepEqual([b.hand(), b.discardCount(), b.player().played], [[], 0, 0], 'it goes to no pile, and is not one of the turn’s two cards');
+  // It is still on the belt, one use left: the next turn, or this one.
   b.act({ type: 'endTurn' });
-  assert.deepEqual(b.handCards().map((c) => [c.id, c.charges]), [['whirlwind', 1]]);
-  r = b.act({ type: 'card', index: 0 });
+  assert.deepEqual(b.pouchCards().map((c) => [c.id, c.charges]), [['whirlwind', 1]]);
+  r = b.act({ type: 'pouch', index: 0 });
   assert.equal(r.events.filter((e) => e.type === 'battleCardSpent').length, 1);
   assert.equal(describeEvent(r.events.find((e) => e.type === 'battleCardSpent')), 'Whirlwind is spent');
   assert.deepEqual(b.charged(), [{ id: 'whirlwind', charges: 0 }]);
-  assert.deepEqual([b.hand(), b.drawCount(), b.discardCount()], [[], 0, 0], 'gone from every pile');
+  assert.deepEqual([b.pouchCards(), b.check({ type: 'pouch', index: 0 }).reason], [[], 'noCard'], 'gone from the belt');
+  assert.deepEqual([b.hand(), b.drawCount(), b.discardCount()], [[], 0, 0]);
   const saved = b.serialize();
   assert.deepEqual([saved.draw, saved.hand, saved.discard, saved.exhausted], [[], [], [], []]);
   assert.deepEqual(restoreBattle(saved, SEED).battle.serialize(), saved, 'and saved so');
@@ -205,9 +206,11 @@ test('restoring a battle refuses charged instances that do not fit', () => {
     [{ ...good, charged: [{ id: 'slash', charges: 1 }] }, /unknown charged card/],
     [{ ...good, charged: [{ id: 'whirlwind', charges: 4 }] }, /impossible charges/],
     [{ ...good, charged: undefined }, /must be a list/],
-    [{ ...good, hand: [...good.hand, 0], discard: [0] }, /not where they should be/],
-    [{ ...good, charged: [{ id: 'whirlwind', charges: 0 }], discard: [0] }, /not where they should be/],
-    [{ ...good, draw: [...good.draw, 1] }, /unknown charged card/],
+    // A pouch card is played from the belt: an instance in any pile is refused.
+    [{ ...good, hand: [...good.hand, 0] }, /hand holds a pouch card/],
+    [{ ...good, charged: [{ id: 'whirlwind', charges: 0 }], discard: [0] }, /discard holds a pouch card/],
+    [{ ...good, draw: [...good.draw, 1] }, /draw holds a pouch card/],
+    [{ ...good, exhausted: [0] }, /exhausted holds a pouch card/],
     [{ ...good, draw: [...good.draw, 'fireFlask'] }, /battle cards/],
   ];
   for (const [data, re] of cases) {
@@ -243,15 +246,6 @@ function battleGame(pouch) {
   turns.perform(game, { type: 'wait' });
   assert.ok(game.battle);
   return { game, turns, wolf };
-}
-/** Make the battle hand exactly `hand` (through the battle's save form). */
-function setHand(game, hand) {
-  const data = game.battle.serialize();
-  const rest = [...data.draw, ...data.hand, ...data.discard].filter((x) => !hand.includes(x));
-  Object.assign(data, { hand: hand.slice(), draw: rest, discard: [] });
-  const r = restoreBattle(data, realWorld.seedNumber >>> 0);
-  assert.ok(r.ok, r.error);
-  game.battle = r.battle;
 }
 
 test('the pouch: capacity counts cards, charges stay in range, unknown cards are refused', () => {
@@ -290,9 +284,8 @@ test('the pouch: capacity counts cards, charges stay in range, unknown cards are
 
 test('after a win the pouch keeps the charges left; spent cards are gone', () => {
   const { game, turns } = battleGame([{ id: 'whirlwind', charges: 2 }, { id: 'fireFlask', charges: 1 }]);
-  setHand(game, [1]);
   const b = game.battle;
-  const r1 = battleAct(turns, game, b.options().find((a) => a.type === 'card' && a.index === 0));
+  const r1 = battleAct(turns, game, b.options().find((a) => a.type === 'pouch' && a.index === 1));
   assert.ok(r1.events.some((e) => e.type === 'battleCardSpent' && e.card === 'fireFlask'));
   assert.match(describeEvents(r1.events), /Fire Flask is spent/);
   assert.deepEqual(game.player.pouch, [{ id: 'whirlwind', charges: 2 }, { id: 'fireFlask', charges: 1 }], 'the pouch is written back only when the battle ends');
@@ -311,8 +304,7 @@ test('a flee keeps the charges left; a Smoke Bomb flees and is spent', () => {
   fleeBattle(turns, game);
   assert.deepEqual(game.player.pouch, b.charged().filter((c) => c.charges > 0));
   ({ game, turns } = battleGame([{ id: 'smokeBomb', charges: 1 }, { id: 'herbalSurge', charges: 1 }]));
-  setHand(game, [0]);
-  const r = battleAct(turns, game, { type: 'card', index: 0 });
+  const r = battleAct(turns, game, { type: 'pouch', index: 0 });
   assert.equal(r.ok, true, r.reason);
   assert.equal(game.battle, null);
   assert.equal(r.events.find((e) => e.type === 'battleEnded').outcome, 'fled');
@@ -367,8 +359,7 @@ test('dropping a card: a pipeline action that is not a turn, logged and saved; r
 
 test('saves: mid-battle with charged instances; a pouch that does not fit is refused', () => {
   const { game, turns } = battleGame([{ id: 'whirlwind', charges: 2 }, { id: 'piercingThrust', charges: 3 }]);
-  setHand(game, [0, 1]);
-  const play = game.battle.options().find((a) => a.type === 'card');
+  const play = game.battle.options().find((a) => a.type === 'pouch');
   battleAct(turns, game, play);
   assert.ok(game.battle, 'still fighting');
   const copy = roundTrip(game);
@@ -396,10 +387,12 @@ test('saves: mid-battle with charged instances; a pouch that does not fit is ref
 });
 
 test('the battle panel shows uses on the card and in its name; the Pack dialog lists the pouch', () => {
-  const b = withHand([{ id: 'whirlwind', charges: 2 }], [0, 'slash']);
-  const [ww, slash] = BT.battleHandButtons(b, null);
+  const b = withHand([{ id: 'whirlwind', charges: 2 }], ['slash']);
+  const [ww] = BT.battlePouchButtons(b, null);
+  const [slash] = BT.battleHandButtons(b, null);
   assert.deepEqual([ww.name, ww.charges], ['Whirlwind · 2 uses', 2]);
-  assert.equal(ww.label, 'Whirlwind · 2 uses, uncommon, 1 energy: Strike every enemy, +2 attack.');
+  // (What it would deal to the enemy it is on is read out too: the number on its face is not.)
+  assert.equal(ww.label, `Pouch: Whirlwind · 2 uses, 1 energy: Strike every enemy, +2 attack. ${ww.numbers.damage} damage to Wolf.`);
   assert.deepEqual([slash.name, slash.charges, slash.cost], ['Slash', null, 1]);
   assert.equal(PT.describeUses(1), '1 use');
   assert.equal(PT.chargedName('fireFlask', 1), 'Fire Flask · 1 use');
@@ -408,11 +401,10 @@ test('the battle panel shows uses on the card and in its name; the Pack dialog l
     index: 0, card: 'whirlwind', name: 'Whirlwind · 1 use', detail: 'Strike every enemy, +2 attack. (of 2 uses when new)',
     drop: { text: 'Drop', label: 'Drop Whirlwind · 1 use: it is gone for good' },
   }]);
-  // A piercing card's target buttons preview the pierced damage.
-  const p = withHand([{ id: 'piercingThrust', charges: 3 }], [0], { enemies: [wolfAt(hex(5, 3)), wolfAt(hex(1, 3), 2)] });
-  const st = BT.startChoice(p, { kind: 'card', index: 0 });
-  const buttons = BT.choiceButtons(p, st.pending);
-  assert.ok(buttons.every((x) => / −6$/.test(x.text)), JSON.stringify(buttons.map((x) => x.text)));
+  // A piercing card's face shows the pierced damage, whichever enemy is selected.
+  const p = withHand([{ id: 'piercingThrust', charges: 3 }], [], { enemies: [wolfAt(hex(5, 3)), wolfAt(hex(1, 3), 2)] });
+  const faces = p.enemies().map((e) => BT.battlePouchButtons(p, e.id)[0].numbers);
+  assert.ok(faces.every((n) => n.damage === 6), JSON.stringify(faces));
   // The Pack dialog lists the run deck: gear cards, then techniques, honed ones by their better name.
   assert.equal(PT.describeDeckHeading(11), 'Deck · 11 cards');
   assert.deepEqual(PT.deckRows([{ id: 'slash', count: 4, honed: true, kind: 'gear' }, { id: 'rend', count: 1, honed: false, kind: 'technique' }]), [
