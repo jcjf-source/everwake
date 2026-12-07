@@ -574,7 +574,8 @@ export function createSanctuaryPanel(el, handlers) {
     el.crafts.replaceChildren(...v.crafts.map((c) => {
       const t = craftRow(c);
       return makeRow({
-        key: `craft:${c.id}`, name: t.name, details: [t.about], chips: t.chips, note: t.note,
+        // The same grammar as every row: what it does first (the card's words), its name small, its costs as chips.
+        key: `craft:${c.id}`, name: t.name, details: [], headline: t.about, glyph: 'card', chips: t.chips, note: t.note,
         button: { text: t.button, label: t.label, disabled: !c.check.ok },
       });
     }));
@@ -642,7 +643,15 @@ export function createSanctuaryPanel(el, handlers) {
       btn.type = 'button';
       btn.className = 'hud-button hud-button--small pack-button';
       btn.dataset.upgrade = u.id;
-      btn.textContent = t.button;
+      // "Learn" and its price as a chip with insight's mark, like every other cost.
+      const [verb, price] = t.button.split(' · ');
+      btn.replaceChildren(verb);
+      if (price) {
+        const cost = document.createElement('span');
+        cost.className = 'pack-button__cost';
+        cost.append(glyphNode('insight', 'glyph'), price);
+        btn.append(cost);
+      }
       btn.setAttribute('aria-label', t.label);
       btn.title = t.label;
       btn.disabled = !u.check.ok;
@@ -690,7 +699,14 @@ export function createSanctuaryPanel(el, handlers) {
       else delete t.dataset.badge;
     }
     if (tabs.find((t) => t.dataset.tab === el.dialog.dataset.tab)?.hidden) showTab('report');
-    el.setOut.textContent = setOutText(v.next, from && v.starts.find((s) => s.at.q === from.q && s.at.r === from.r)?.name);
+    // "Set out", and under it, small, which expedition and from where: one line for the deed, on any screen.
+    const said = setOutText(v.next, from && v.starts.find((s) => s.at.q === from.q && s.at.r === from.r)?.name);
+    const [deed, ...rest] = said.split(' · ');
+    const small = document.createElement('span');
+    small.className = 'set-out__next';
+    small.textContent = rest.join(' · ');
+    el.setOut.replaceChildren(deed, ...(rest.length ? [small] : []));
+    el.setOut.setAttribute('aria-label', said);
   }
 
   // W12: open leads (and your remains), so a lead is a goal for the next expedition. Hidden when there are none.

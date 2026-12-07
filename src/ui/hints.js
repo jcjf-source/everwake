@@ -5,10 +5,10 @@
  * (ui/firstTime.js) and never blocks play: it sits at the foot of the screen,
  * or the top over a battle, until "Got it" (or the next hint) puts it away.
  *
- * Hints wait their turn: one at a time, in the order they came. A hint shown
- * while a dialog is open (a battle, a scene, the sanctuary) goes into that
- * dialog, as a popover where the browser has them, so it is on top and can
- * be tapped.
+ * Hints wait their turn: one at a time, in the order they came. A hint never
+ * covers what it is about: in a scene or the sanctuary it is docked in the
+ * page under the title or tabs; over a battle it sits under the top bar; on
+ * the map, above the Wake bar (`place`).
  *
  * DOM only; what each hint says is in ui/hintText.js.
  */
@@ -23,8 +23,6 @@ export function createHints({ seen }) {
   box.hidden = true;
   box.setAttribute('role', 'status');
   box.setAttribute('aria-live', 'polite');
-  const popover = typeof box.showPopover === 'function';
-  if (popover) box.setAttribute('popover', 'manual');
   const mark = document.createElement('span');
   const body = document.createElement('div');
   body.className = 'hint__body';
@@ -43,17 +41,42 @@ export function createHints({ seen }) {
   const queue = [];
   let current = null;
 
+  /**
+   * Where the hint goes, so it never covers what it talks about:
+   * - in a dialog with a dock (`.hint-dock`: under a scene's title, under the sanctuary's tabs),
+   *   in the page's flow: it pushes the content down rather than lying over it;
+   * - over a battle, fixed just under its top bar, clear of the hand and the enemies' marks;
+   * - on the map, fixed just above the bottom stack (the Wake bar, Home, the readout);
+   * - in any other dialog, after its title.
+   */
   function place() {
     const dialogs = [...document.querySelectorAll('dialog[open]')];
-    const host = dialogs.at(-1) ?? document.body;
-    if (box.parentNode !== host) host.append(box);
-    // Over a dialog the foot of the screen is where its choices and buttons are (the hand, the options,
-    // Set out): the hint goes to the top, over its picture. On the map it sits at the foot.
-    box.dataset.at = host === document.body ? 'bottom' : 'top';
+    const host = dialogs.at(-1) ?? null;
+    box.style.top = '';
+    box.style.bottom = '';
+    if (!host) {
+      if (box.parentNode !== document.body) document.body.append(box);
+      box.dataset.at = 'map';
+      const stack = document.querySelector('.hud-bottom');
+      const top = stack?.getBoundingClientRect().top;
+      box.style.bottom = `${Math.max(12, (top ? window.innerHeight - top : 0) + 10)}px`;
+      return;
+    }
+    if (host.id === 'battle-dialog') {
+      if (box.parentNode !== host) host.append(box);
+      box.dataset.at = 'battle';
+      const bar = host.querySelector('.battle-top');
+      box.style.top = `${Math.max(8, (bar?.getBoundingClientRect().bottom ?? 48) + 8)}px`;
+      return;
+    }
+    const dock = host.querySelector('.hint-dock') ?? host.querySelector('h2');
+    box.dataset.at = 'dock';
+    if (dock?.classList.contains('hint-dock')) { if (box.parentNode !== dock) dock.append(box); }
+    else if (dock && box.previousElementSibling !== dock) dock.after(box);
+    else if (!dock && box.parentNode !== host) host.prepend(box);
   }
 
   function hideBox() {
-    if (popover && box.matches(':popover-open')) box.hidePopover();
     box.hidden = true;
   }
 
@@ -68,11 +91,11 @@ export function createHints({ seen }) {
     markEl = g;
     title.textContent = current.title;
     text.textContent = current.text;
-    hideBox();
     place();
     box.hidden = false;
-    if (popover) { try { box.showPopover(); } catch { /* already shown */ } }
   }
+
+  window.addEventListener('resize', () => { if (current) place(); });
 
   close.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -96,13 +119,9 @@ export function createHints({ seen }) {
       current = null;
       hideBox();
     },
-    /** Re-place the hint in whatever dialog is now on top (after a dialog opens or closes). */
+    /** Re-place the hint for whatever is now on top (after a dialog opens or closes, or the screen changes). */
     replace() {
-      if (!current) return;
-      place();
-      if (popover) {
-        try { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); } catch { /* ignore */ }
-      }
+      if (current) place();
     },
     get showing() { return current; },
   };

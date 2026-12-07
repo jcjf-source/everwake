@@ -30,6 +30,8 @@ const DISCARD_STEP = 55;
 /** How long a played card takes to reach what it was played on, and a card to fade once it is put away (ms). */
 const FLY = 200;
 const FADE = 380;
+/** How long a played card holds where it landed, flashing as it takes effect (ms). */
+const RESOLVE = 160;
 
 const PROPS = ['x', 'y', 'r', 's', 'rx', 'ry'];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -82,8 +84,9 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     el.stage.style.setProperty('--hand-h', `${handH}px`);
     const by = beside();
     // The hand takes the width between the two corners (not the same off each side), centred in it.
-    const left = by ? el.cornerL.offsetLeft + el.cornerL.offsetWidth + 24 : 14;
-    const right = by ? el.cornerR.offsetLeft - 24 : W - 14;
+    // (Full width, on a phone: a sliver of a card in from each edge, so the fan's turned ends stay on screen.)
+    const left = by ? el.cornerL.offsetLeft + el.cornerL.offsetWidth + 24 : 14 + cw * 0.15;
+    const right = by ? el.cornerR.offsetLeft - 24 : W - 14 - cw * 0.15;
     room = Math.max(cw, right - left);
     mid = (left + right) / 2;
   }
@@ -145,7 +148,15 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
       Object.assign(view.t, { x: to.x, y: to.y, s: 0.25, r: 30, rx: 0, ry: 0 });
     } else Object.assign(view.t, { y: view.t.y - ch * 0.5, s: 0.9, rx: 0, ry: 0 });
     view.el.classList.add('is-fading');
-    later(FADE, () => remove(view));
+    later(FADE, () => {
+      remove(view);
+      // The pile takes it: a small pulse.
+      if (pile) {
+        pile.classList.remove('is-landing');
+        void pile.offsetWidth;
+        pile.classList.add('is-landing');
+      }
+    });
   }
 
   /**
@@ -195,7 +206,11 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     view.el.style.zIndex = '300';
     view.el.classList.remove('is-waiting');
     view.el.classList.add('is-held');
-    later(FLY, () => putAway(view, gone ? null : el.discardPile));
+    // It lands, flashes as it takes effect, holds a beat, then goes to the discard pile (or is gone).
+    later(FLY, () => {
+      view.el.classList.add('is-resolving');
+      later(RESOLVE, () => putAway(view, gone ? null : el.discardPile));
+    });
   }
 
   // ---------------------------------------------------------------- where each card wants to be

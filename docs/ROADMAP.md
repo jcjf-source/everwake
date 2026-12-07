@@ -162,6 +162,16 @@ Playtesters clicked through events, couldn't read combat or affixes, and found u
 - [ ] Watch new players again: do they read the chips, and are the hints the right ones at the right time?
 - [ ] Hints for what is still taught nowhere: the Hound, anomaly fields, leads, warden doors
 
+## Polish (2026-12-07)
+A five-part polish review after the clarity pass, built:
+- [x] The turn by the Wake and "+N turns" after a long walk
+- [x] The display face bundled; hints placed clear of what they explain
+- [x] Shared tokens (colour, radii, elevation, motion, focus, hover, buttons); drawn marks for font characters
+- [x] Battle: coins, framed kinds, a play's resolve, damage trail, turn ribbons, plates, buttons
+- [x] Scenes, picks, sanctuary, HUD and menus finished
+- [ ] Play it on a phone and a desktop by hand: the ribbons' and the cue's timing, the hint docking
+- [ ] Shadows still have many one-off values beyond the three elevations
+
 ## The lands and the centre
 The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a central one, crossed in a fixed order, each with its own sanctuary and a guardian at its pass. Only the first guardian is built. Hold the rest until the combat above has been played and settled.
 - [x] The first guardian (2026-11-30): the pass at the middle of the north-east edge, its stair, the Stair-warden and its scene, the Warden's Seal. Beating it is the goal of the game as it stands; what lies beyond is not built.

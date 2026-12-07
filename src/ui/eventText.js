@@ -500,7 +500,8 @@ export function choiceText(c, ctx) {
   if (c.room) return { text: EVENTS.byId[c.room]?.hint ?? 'A way on.', detail: prizeText(c.room) };
   if (c.technique) {
     const def = cardAs(c.technique, ctx.honed?.(c.technique));
-    return { text: `${def?.name ?? idName(c.technique)} · ${def.rarity === 'common' ? '' : `${def.rarity} · `}${def.cost} energy`, detail: def?.about ?? '' };
+    // (Its rarity is on its card and its tag's colour: the title says only its name and cost.)
+    return { text: `${def?.name ?? idName(c.technique)} · ${def.cost} energy`, detail: def?.about ?? '' };
   }
   if (c.hone) {
     const now = battleCardDef(c.hone);

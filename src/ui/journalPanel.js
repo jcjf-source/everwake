@@ -42,7 +42,14 @@ export function createJournalPanel(el, handlers) {
       btn.dataset.agenda = String(i);
       const name = document.createElement('span');
       name.className = 'journal-agenda__name';
-      name.textContent = row.name;
+      // "Traveller's cache (chest)": the name, and its kind small before it rather than in brackets after.
+      const kind = /^(.*) \(([^)]+)\)$/.exec(row.name);
+      if (kind) {
+        const k = document.createElement('span');
+        k.className = 'journal-agenda__kind';
+        k.textContent = kind[2];
+        name.replaceChildren(k, kind[1]);
+      } else name.textContent = row.name;
       const where = document.createElement('span');
       where.className = 'journal-agenda__where';
       where.textContent = row.note ? `${row.where} · ${row.note}` : row.where;

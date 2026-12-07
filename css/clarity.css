@@ -31,7 +31,7 @@
   color: var(--tone);
   background: color-mix(in srgb, var(--tone) 13%, rgba(10, 14, 12, 0.6));
   border: 1px solid color-mix(in srgb, var(--tone) 50%, transparent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   white-space: nowrap;
 }
 .chip[data-tone="gain"] { --tone: var(--tone-gain); }
@@ -51,7 +51,7 @@
 .event-option__tag {
   font-size: var(--fs-xs);
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--track-caps);
   text-transform: uppercase;
   color: var(--nature);
 }
@@ -95,51 +95,56 @@
 
 /* ---------------------------------------------------------------- first-time hints */
 .hint {
-  position: fixed;
-  z-index: 60;
-  left: 50%;
-  bottom: max(1.2rem, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
   display: flex;
   align-items: flex-start;
   gap: 0.8rem;
-  width: min(34rem, calc(100vw - 2rem));
-  padding: 0.85rem 1rem 0.85rem 1.1rem;
+  padding: 0.8rem 0.9rem 0.8rem 1rem;
   font-size: var(--fs-m);
   line-height: 1.4;
   color: var(--parchment);
   background: linear-gradient(180deg, rgba(44, 58, 50, 0.98), rgba(22, 30, 26, 0.98));
-  border: 1px solid var(--gold);
-  border-left: 4px solid var(--gold-hi);
-  border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--gold-line);
+  border-left: 3px solid var(--gold-hi);
+  border-radius: var(--r-md, 10px);
+  box-shadow: var(--elev-2, 0 6px 18px rgba(0, 0, 0, 0.45));
   pointer-events: auto;
 }
 .hint[hidden] { display: none; }
-/* As a popover (over an open dialog): the browser's own placing is undone, so it sits where .hint says. */
-.hint[popover] { inset: auto; margin: 0; overflow: visible; color: var(--parchment); }
-.hint[popover] { left: 50%; bottom: max(1.2rem, env(safe-area-inset-bottom)); }
-.hint[popover][data-at="top"] { top: max(3.4rem, env(safe-area-inset-top)); bottom: auto; }
-.hint__glyph { color: var(--gold-hi); width: 1.6rem; height: 1.6rem; margin-top: 0.1rem; }
-.hint__body { flex: 1; display: grid; gap: 0.2rem; }
+/* On the map and over a battle it floats, centred; in a dialog it sits in the page, under the title. */
+.hint[data-at="map"], .hint[data-at="battle"] {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(34rem, calc(100vw - 2rem));
+}
+.hint[data-at="dock"] { margin: 0 0 0.8rem; }
+.hint-dock:empty { display: none; }
+.hint__glyph { color: var(--gold-hi); width: 1.5rem; height: 1.5rem; margin-top: 0.1rem; flex: none; }
+.hint__body { flex: 1; display: grid; gap: 0.15rem; }
 .hint__title { font-family: var(--font-display); font-size: var(--fs-l); font-weight: 700; color: var(--gold-hi); }
 .hint__close {
   flex: none;
+  align-self: center;
   min-width: 2.75rem;
-  min-height: 2.75rem;
+  min-height: 2.5rem;
+  padding: 0 0.8rem;
   font: inherit;
   font-size: var(--fs-s);
+  font-weight: 600;
   color: var(--parchment);
-  background: rgba(201, 169, 92, 0.16);
+  background: rgba(201, 169, 92, 0.14);
   border: 1px solid var(--gold-line);
-  border-radius: 8px;
+  border-radius: var(--r-sm, 6px);
   cursor: pointer;
+  transition: background var(--dur-fast, 120ms), border-color var(--dur-fast, 120ms);
 }
-/* Over a dialog (a battle, the sanctuary): the hint sits at the top, clear of the hand and the buttons. */
-.hint[data-at="top"] { top: max(3.4rem, env(safe-area-inset-top)); bottom: auto; }
+.hint__close:hover { background: rgba(201, 169, 92, 0.26); border-color: var(--gold-hi); }
 @media (prefers-reduced-motion: no-preference) {
-  .hint:not([hidden]) { animation: hint-in 0.28s ease-out; }
-  @keyframes hint-in { from { opacity: 0; transform: translate(-50%, 0.6rem); } to { opacity: 1; transform: translate(-50%, 0); } }
+  .hint:not([hidden]) { animation: hint-in 0.24s var(--ease-out, ease-out); }
+  .hint[data-at="map"]:not([hidden]), .hint[data-at="battle"]:not([hidden]) { animation-name: hint-in-float; }
+  @keyframes hint-in { from { opacity: 0; transform: translateY(-0.4rem); } to { opacity: 1; transform: none; } }
+  @keyframes hint-in-float { from { opacity: 0; transform: translate(-50%, 0.5rem); } to { opacity: 1; transform: translate(-50%, 0); } }
 }
 
 /* "New" on a tab or a row met for the first time. */
@@ -154,7 +159,7 @@
   text-transform: uppercase;
   color: var(--ink);
   background: var(--gold-hi);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   vertical-align: 0.15em;
 }
 
@@ -169,7 +174,7 @@
   color: var(--tone-loss);
   background: rgba(60, 26, 20, 0.85);
   border: 1px solid color-mix(in srgb, var(--tone-loss) 55%, transparent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   cursor: pointer;
 }
 .battle-term[data-good] { color: var(--tone-gain); background: rgba(22, 46, 26, 0.85); border-color: color-mix(in srgb, var(--tone-gain) 55%, transparent); }
@@ -197,7 +202,7 @@
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: #fff4dc;
+  color: var(--cream-50);
   background: rgba(12, 16, 14, 0.78);
   border-radius: calc(var(--card-w) * 0.05);
   text-shadow: 0 1px 2px #000;
@@ -240,8 +245,4 @@
   box-shadow: 0 0 8px var(--gold-hi);
 }
 
-/* A narrow phone with every sanctuary tab open: two rows of tabs rather than names running together. */
-@media (max-width: 480px) {
-  .tabs { flex-wrap: wrap; row-gap: 0.3rem; }
-  .tabs__tab { flex: 1 1 30%; padding: 0 0.45rem; }
-}
+

@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <link rel="preload" href="assets/fonts/CrimsonText-SemiBold.woff" as="font" type="font/woff" crossorigin>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1b2420">
@@ -11,6 +12,7 @@
   <link rel="stylesheet" href="css/battle.css">
   <link rel="stylesheet" href="css/motion.css">
   <link rel="stylesheet" href="css/clarity.css">
+  <link rel="stylesheet" href="css/polish.css">
 </head>
 <body>
   <main id="app" class="app">
@@ -120,6 +122,8 @@
             <span id="wake-text" class="wake-bar__text"></span>
           </div>
           <button type="button" id="home-estimate" class="wake-bar__home"></button>
+          <!-- The turn, beside the Wake: the two clocks together. "+6 turns" rises over it after a long walk. -->
+          <span id="turn-chip" class="wake-bar__turn" aria-hidden="true"><span id="turn-delta" class="wake-bar__turn-delta"></span><span id="turn-count"></span></span>
         </div>
         <p id="weather-line" class="wake-bar__weather" hidden></p>
       </section>
@@ -314,6 +318,7 @@
         <button type="button" class="tabs__tab" role="tab" id="tab-prepare" data-tab="prepare" aria-controls="panel-prepare" aria-selected="false" tabindex="-1">Prepare</button>
         <button type="button" class="tabs__tab" role="tab" id="tab-wanderer" data-tab="wanderer" aria-controls="panel-wanderer" aria-selected="false" tabindex="-1">Wanderer</button>
       </div>
+      <div class="hint-dock"></div>
       <section id="panel-report" class="tabs__panel" role="tabpanel" aria-labelledby="tab-report" data-tab="report">
         <!-- How the expedition ended, in words: the head of the report, scrolling with it (it is several lines on a phone). -->
         <p id="report-summary" class="world-dialog__current"></p>
@@ -396,6 +401,7 @@
         <p id="event-kicker" class="event-banner__kicker"></p>
       </div>
       <h2 id="event-title"></h2>
+      <div class="hint-dock"></div>
       <p id="event-text" class="event-dialog__text"></p>
       <ol id="event-options" class="event-options" aria-label="What do you do?"></ol>
       <div id="event-outcome" class="event-outcome" role="status" hidden>

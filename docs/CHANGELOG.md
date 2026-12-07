@@ -5,6 +5,21 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The polish pass: one look, and the turns where you look
+A five-part review of the interface as a whole (map and HUD, scenes and picks, battle, sanctuary and menus, the visual system) after the clarity pass. No save format change.
+
+- **The turns sit by the Wake.** The turn is a chip beside the way home ("Turn 394"); the panel at the top says only the expedition. After a walk or a deed of 3 turns or more, **"+6 turns"** rises over it, stays a moment and fades (`clockText.turnsCue`, `hud.turnsPassed`); never for a step by hand, a load or a new world; a second replaces the first. Finished walks say turns, not steps.
+- **The display face loads.** "Cormorant Garamond" was named but never loaded, so headings fell back to Palatino, Georgia or Times by device. Crimson Text (SIL OFL, `assets/fonts/`, cut to Latin, 4 weights, ~134 KB) is bundled and preloaded.
+- **Hints never cover what they're about:** docked in the page under a scene's title or the sanctuary's tabs, under the battle's top bar, or above the Wake bar on the map (they covered titles and the Wake bar).
+- **Shared tokens** on `:root`: a gold scale, creams and reds (32 near-duplicate golds, 13 creams and 15 reds folded in), five corner radii (47 values mapped), three elevations and a focus glow, three durations and easings, caps tracking (17 rules), one primary gradient, one disabled opacity. One focus ring for the keyboard; one hover.
+- **Battle:** a card's number is a coin like its cost; the name sits on a band of the card's kind and the picture in a bevelled window, on a faint paper grain; playable cards have a gold rim; a played card flashes and holds where it lands, and the discard pile pulses as it takes it; health bars are glossy with a pale trail of what was just lost; **"Your turn" / "The wolf's turn"** ribbons as the turn passes; plates are framed tokens and keep their intent words only for riders; the damage coming at you is a heart, not a map pin; emblems have an inner highlight; Flee is quiet, Use item hides when there is nothing to use, End turn is a plaque; the phone hand keeps its ends on screen; the vignette is lighter.
+- **Scenes and picks:** pick tiles align from the top; phone pick cards show name, picture and cost; numbers in a pick's detail are one line per change; marks line up (and sit in the corner on a phone); Take nothing is a quiet button (dashes mean "maybe"); technique titles drop the rarity; the risk line is in the scene's serif.
+- **Sanctuary:** rows are cards with their glyph in a well, lit when affordable; buttons you can press are gold-tinted and Learn shows its insight as a chip; Prepare rows share the headline grammar; chosen waystones and backgrounds are a gold rule, not a "Chosen" button; the report leads with its numbers; one chip style; phone tabs are one scrolling row; Set out stays on one line with its expedition under it.
+- **HUD and menus:** an "on" toggle (music) is lit, not filled gold; the status panel keeps one width; the readout is plain text ("Welcome back to Everwake · expedition 2 under way", no repeated band); phone actions are a list; map buttons in two groups; the Wake bar keeps one height; the Pack label in the interface face; Graphics is one joined control; gold text selection; the journal names a place's kind before it, not in brackets.
+- **Icons:** the elite star, the charge pips, the Wakestorm mark, the weather's cloud and umbrella and the outcome bullet are drawn, not font characters.
+- **Not done:** End turn doesn't pulse when nothing is playable (the turn already ends by itself then); music stays on the map rail; the scene arrival keeps its own timings (the script is timed to them); a toned-down red at full health.
+- Tests: `tests/clarity.test.js` (the turns cue, the ribbons, the welcome line).
+
 ### The clarity pass: what a choice does is shown before it is read
 Playtesters clicked through events, couldn't read combat or affixes, and found upgrades wordy. Five reviews (events, combat, upgrades, the first hour, visual hierarchy) agreed: the information players need to decide was hidden in prose or small text, and everything was shown at once. No save format change.
 

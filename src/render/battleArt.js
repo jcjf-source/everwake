@@ -249,11 +249,10 @@ function emblemPath(ctx, shape, r, spin = 0) {
     ctx.arc(0, 0, r, Math.PI + a, Math.PI - a, false);
     ctx.closePath();
   } else if (shape === 'drop') {
-    // A disc drawn down to a point: what lands on the figure under it.
-    const a = Math.atan2(0.55, 0.84);
-    ctx.moveTo(0, r * 1.7);
-    ctx.lineTo(-r * 0.84, r * 0.55);
-    ctx.arc(0, 0, r, Math.PI - a, Math.PI * 2 + a, false);
+    // A heart: the health about to be lost (it read as a map pin when it was a point-down disc).
+    ctx.moveTo(0, r * 1.15);
+    ctx.bezierCurveTo(-r * 1.5, r * 0.15, -r * 1.25, -r * 1.15, 0, -r * 0.45);
+    ctx.bezierCurveTo(r * 1.25, -r * 1.15, r * 1.5, r * 0.15, 0, r * 1.15);
     ctx.closePath();
   } else if (shape === 'shield') {
     ctx.moveTo(-r, -r * 0.9);
@@ -293,6 +292,11 @@ function drawEmblem(ctx, x, y, r, shape, text, fill, { glow = 0, spin = 0, fillT
   ctx.lineWidth = Math.max(2, r * 0.14);
   ctx.strokeStyle = glow > 0 ? `rgba(255,236,214,${(0.55 + 0.45 * glow).toFixed(3)})` : 'rgba(12,16,14,0.85)';
   ctx.stroke();
+  // A thin light line just inside the edge: a struck token, not a flat shape.
+  emblemPath(ctx, shape, r * 0.82, spin);
+  ctx.lineWidth = Math.max(1, r * 0.06);
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.stroke();
   if (fillTo !== null) {
     ctx.beginPath();
     ctx.arc(0, 0, r * 1.22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, fillTo));
@@ -307,9 +311,10 @@ function drawEmblem(ctx, x, y, r, shape, text, fill, { glow = 0, spin = 0, fillT
   ctx.textBaseline = 'middle';
   ctx.lineWidth = Math.max(2, px * 0.16);
   ctx.strokeStyle = 'rgba(10,14,12,0.55)';
-  ctx.strokeText(text, 0, r * (shape === 'shield' ? 0.1 : 0.04));
+  const ty = r * (shape === 'shield' ? 0.1 : shape === 'drop' ? 0.2 : 0.04);
+  ctx.strokeText(text, 0, ty);
   ctx.fillStyle = 'rgb(252,246,236)';
-  ctx.fillText(text, 0, r * (shape === 'shield' ? 0.1 : 0.04));
+  ctx.fillText(text, 0, ty);
   ctx.restore();
 }
 
