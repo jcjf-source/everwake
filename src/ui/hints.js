@@ -46,20 +46,23 @@ export function createHints({ seen }) {
    * - in a dialog with a dock (`.hint-dock`: under a scene's title, under the sanctuary's tabs),
    *   in the page's flow: it pushes the content down rather than lying over it;
    * - over a battle, fixed just under its top bar, clear of the hand and the enemies' marks;
-   * - on the map, fixed just above the bottom stack (the Wake bar, Home, the readout);
+   * - on the map, first in the bottom stack, so just above the Wake bar (nothing measured);
    * - in any other dialog, after its title.
    */
+  /** The dialog the hint was last placed for (null: the map). */
+  let placedIn;
   function place() {
     const dialogs = [...document.querySelectorAll('dialog[open]')];
     const host = dialogs.at(-1) ?? null;
+    placedIn = host;
     box.style.top = '';
     box.style.bottom = '';
     if (!host) {
-      if (box.parentNode !== document.body) document.body.append(box);
+      // On the map: the first thing in the bottom stack, so it always sits just above the Wake bar,
+      // with nothing to measure.
+      const stack = document.querySelector('.hud-bottom') ?? document.body;
+      if (stack.firstChild !== box) stack.prepend(box);
       box.dataset.at = 'map';
-      const stack = document.querySelector('.hud-bottom');
-      const top = stack?.getBoundingClientRect().top;
-      box.style.bottom = `${Math.max(12, (top ? window.innerHeight - top : 0) + 10)}px`;
       return;
     }
     if (host.id === 'battle-dialog') {
@@ -95,7 +98,7 @@ export function createHints({ seen }) {
     box.hidden = false;
   }
 
-  window.addEventListener('resize', () => { if (current) place(); });
+  window.addEventListener('resize', () => { if (current && box.dataset.at === 'battle') place(); });
 
   close.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -119,9 +122,15 @@ export function createHints({ seen }) {
       current = null;
       hideBox();
     },
-    /** Re-place the hint for whatever is now on top (after a dialog opens or closes, or the screen changes). */
+    /**
+     * Re-place the hint if what is on top has changed (a dialog opened or closed). Called on every
+     * refresh, so it measures nothing unless it must: a layout read on each step of a walk made it choppy.
+     */
     replace() {
-      if (current) place();
+      if (!current) return;
+      const host = [...document.querySelectorAll('dialog[open]')].at(-1) ?? null;
+      if (host === placedIn) return;
+      place();
     },
     get showing() { return current; },
   };

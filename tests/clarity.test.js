@@ -178,15 +178,10 @@ test('a card in hand says what it comes to now: your attack and Might, a spellâ€
   assert.equal(battle.cardNumbers(9), null);
 });
 
-test('polish: "+N turns" follows a walk of 3 or more, never a step, a load or a new world', async () => {
-  const { turnsCue, TURNS_CUE } = await import('../src/ui/clockText.js');
-  assert.equal(TURNS_CUE, 3);
-  assert.equal(turnsCue(10, 16), 6);
-  assert.equal(turnsCue(10, 13), 3);
-  assert.equal(turnsCue(10, 12), 0, 'two steps by hand');
-  assert.equal(turnsCue(10, 11), 0);
-  assert.equal(turnsCue(-1, 400), 0, 'no mark yet: a load');
-  assert.equal(turnsCue(400, 0), 0, 'the clock went back: a new world');
+test('polish: the turn in the middle of the screen, and how far this walk has come once past a step', async () => {
+  const { turnBannerText } = await import('../src/ui/clockText.js');
+  assert.deepEqual(turnBannerText(395, 1), { turn: '395', passed: '' }, 'a step by hand: the turn alone');
+  assert.deepEqual(turnBannerText(400, 6), { turn: '400', passed: '+6 turns' });
 });
 
 test('polish: a battle\'s turns are told across the scene, the enemies\' then yours', async () => {

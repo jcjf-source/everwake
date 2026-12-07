@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The turn in the middle of the screen, a loading bar, and smoother frames
+- **The turn, central and gold.** Whenever the turn moves on over the map, it fades in above the wanderer in the heading face: "TURN" between thin gold rules, the number in gold, and under it "+6 turns" once a walk is more than a step. It counts up with each step and fades a second after the last (`hud.showTurnBanner`, `clockText.turnBannerText`). Not under a dialog, not on a load, and it waits while a moment (the goal, a band crossed) has the middle of the screen. Reduced motion: the fade alone. The small "+N turns" cue by the Wake bar is gone (the chip there still shows the turn).
+- **A loading screen** on first opening the page: the name, a gold bar with a sheen, and what it is doing ("Reading the old maps…", "Raising the hills…"). Inline in `index.html`, so it is up on the first paint; `src/main.js` moves it on at each stage of starting (`everwakeLoading.to`), it creeps between stages so it never looks stuck, fills and fades once the map's first frame is drawn, and steps aside at once if starting fails.
+- **Smoother:** the frame benchmark (`tools/browser/perf.mjs`) shows the game's own work per frame and per step no slower than before the clarity and polish passes, so the cost was in painting. Removed or cheapened: the paper grain blended over every moving card; the large blurred shadows on battle plates, which move every frame (now a small shadow, on their own layer); the drop-shadow in a played card's flash; the playable rim's blur; and a hint that measured the page on every refresh while it was up (a forced layout on each step of a walk; on the map it now sits in the bottom stack and measures nothing).
+- `tools/browser/tour.mjs`: `FRAMES=1` times the frames while sweeping the pointer over a battle's hand (headless numbers are noisy: compare runs, not devices).
+
 ### The polish pass: one look, and the turns where you look
 A five-part review of the interface as a whole (map and HUD, scenes and picks, battle, sanctuary and menus, the visual system) after the clarity pass. No save format change.
 

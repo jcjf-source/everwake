@@ -111,7 +111,8 @@
 }
 .hint[hidden] { display: none; }
 /* On the map and over a battle it floats, centred; in a dialog it sits in the page, under the title. */
-.hint[data-at="map"], .hint[data-at="battle"] {
+.hint[data-at="map"] { width: min(34rem, calc(100vw - 2rem)); margin: 0 auto 0.2rem; pointer-events: auto; }
+.hint[data-at="battle"] {
   position: fixed;
   z-index: 60;
   left: 50%;
@@ -142,7 +143,7 @@
 .hint__close:hover { background: rgba(201, 169, 92, 0.26); border-color: var(--gold-hi); }
 @media (prefers-reduced-motion: no-preference) {
   .hint:not([hidden]) { animation: hint-in 0.24s var(--ease-out, ease-out); }
-  .hint[data-at="map"]:not([hidden]), .hint[data-at="battle"]:not([hidden]) { animation-name: hint-in-float; }
+  .hint[data-at="battle"]:not([hidden]) { animation-name: hint-in-float; }
   @keyframes hint-in { from { opacity: 0; transform: translateY(-0.4rem); } to { opacity: 1; transform: none; } }
   @keyframes hint-in-float { from { opacity: 0; transform: translate(-50%, 0.5rem); } to { opacity: 1; transform: translate(-50%, 0); } }
 }
