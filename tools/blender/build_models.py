@@ -572,6 +572,155 @@ def build_canine(m, coat_rgb, dark_rgb, belly_rgb, eyes_rgb=None, spines_rgb=Non
             m.prism((x_s, y_s, 0.0), 0.022, 0.003, h_s, 4, sp_mat, rot=(0, 0, 0.42), spin=PI / 4, sz=0.6)
 
 
+def build_hound(m):
+    """
+    Bipedal dread werewolf Hound: tall, gaunt, sinewy crimson humanoid-lupine predator
+    with hunched shoulders, heavy dark shaggy mane cascading over head and back,
+    elongated downward-angled wolf snout, swept pointed ears, glowing ember eyes,
+    digitigrade legs with ankle fur tufts, and long spindly arms ending in wicked splayed claws.
+    """
+    skin = make_mat("hound_skin", (132, 34, 38), roughness=0.45)
+    dark = make_mat("hound_dark", (86, 22, 26), roughness=0.52)
+    mane = make_mat("hound_mane", (44, 14, 18), roughness=0.92)
+    mane_hi = make_mat("hound_mane_hi", (64, 18, 22), roughness=0.88)
+    snout_mat = make_mat("hound_snout", (148, 44, 42), roughness=0.5)
+    nose = make_mat("hound_nose", (18, 12, 14), roughness=0.35)
+    claw = make_mat("hound_claw", (178, 158, 148), roughness=0.5)
+    eye = make_mat("hound_eye", (255, 88, 32), glow=1.0)
+
+    # --- Gaunt, hunched bipedal torso (pelvis -> narrow waist -> lean ribbed chest -> hunched shoulders) ---
+    torso_rings = [
+        m.ellipse_ring((-0.012, 0.285, 0.0), 0.044, 0.056, 8),                       # lower pelvis / groin
+        m.ellipse_ring((-0.014, 0.318, 0.0), 0.052, 0.072, 8),                       # hips
+        m.ellipse_ring((-0.010, 0.362, 0.0), 0.043, 0.054, 8),                       # gaunt waist
+        m.ellipse_ring((0.006, 0.412, 0.0), 0.062, 0.078, 8, tilt_z=-0.08),          # lower ribs
+        m.ellipse_ring((0.028, 0.460, 0.0), 0.072, 0.096, 8, tilt_z=-0.16),          # broad lean chest
+        m.ellipse_ring((0.048, 0.496, 0.0), 0.062, 0.082, 8, tilt_z=-0.22),          # hunched upper back/neck base
+    ]
+    m.loft(torso_rings, skin)
+
+    # Subtle pectoral / rib ridges & hunched dorsal spine ridge
+    m.sphere((0.046, 0.446, 0.0), (0.052, 0.044, 0.078), dark, subdiv=1)
+    m.sphere((-0.005, 0.478, 0.0), (0.064, 0.056, 0.078), mane, subdiv=1, noise=0.18, seed=21)
+
+    # --- Shaggy cascading mane over head, neck, shoulders & upper back ---
+    mane_clumps = [
+        # Heavy crown & nape mass
+        ((0.042, 0.530, 0.0), (0.076, 0.055, 0.080), mane, 22),
+        ((0.004, 0.514, 0.0), (0.076, 0.060, 0.086), mane, 23),
+        # Draped side hair framing the face/jaw
+        ((0.068, 0.494, 0.058), (0.048, 0.058, 0.042), mane_hi, 24),
+        ((0.068, 0.494, -0.058), (0.048, 0.058, 0.042), mane_hi, 25),
+        # Cascading shoulder & upper-back mane
+        ((0.018, 0.472, 0.078), (0.052, 0.050, 0.046), mane, 26),
+        ((0.018, 0.472, -0.078), (0.052, 0.050, 0.046), mane, 27),
+        ((-0.032, 0.448, 0.0), (0.058, 0.064, 0.076), mane, 28),
+    ]
+    for pos, rad, mat_c, sd in mane_clumps:
+        m.sphere(pos, rad, mat_c, subdiv=1, noise=0.22, seed=sd)
+
+    # Pointed shaggy fur locks hanging down from nape, shoulders & back
+    fur_locks = [
+        ((-0.048, 0.46, 0.0), 0.032, 0.095, (0.0, 0.0, 2.75), mane),
+        ((-0.036, 0.47, 0.052), 0.026, 0.088, (0.25, 0.0, 2.85), mane_hi),
+        ((-0.036, 0.47, -0.052), 0.026, 0.088, (-0.25, 0.0, 2.85), mane_hi),
+        ((0.025, 0.48, 0.088), 0.024, 0.082, (0.35, 0.0, 2.95), mane),
+        ((0.025, 0.48, -0.088), 0.024, 0.082, (-0.35, 0.0, 2.95), mane),
+        ((0.068, 0.485, 0.066), 0.022, 0.075, (0.18, 0.0, 3.02), mane_hi),
+        ((0.068, 0.485, -0.066), 0.022, 0.075, (-0.18, 0.0, 3.02), mane_hi),
+    ]
+    for base, r_b, h_l, rot_l, mat_l in fur_locks:
+        m.prism(base, r_b, 0.003, h_l, 4, mat_l, rot=rot_l, spin=PI / 4, sz=0.7)
+
+    # --- Sculpted wolf head, elongated downward-angled snout, parted jaw, swept ears & glowing eyes ---
+    m.sphere((0.088, 0.514, 0.0), (0.056, 0.048, 0.052), dark, subdiv=1)
+    # Heavy furrowed brow ridge overhanging the glowing eyes
+    m.box((0.036, 0.016, 0.078), (0.126, 0.530, 0.0), mane, rot=(0.0, 0.0, -0.22), bevel=0.004)
+    # Elongated narrow wolf snout angling forward and slightly down
+    m.tube([
+        (0.112, 0.506, 0.0, 0.036, 0.032),
+        (0.168, 0.482, 0.0, 0.024, 0.022),
+        (0.218, 0.460, 0.0, 0.014, 0.013),
+    ], segs=6, mat=snout_mat, up_hint=(0, 1, 0))
+    # Parted snarling lower jaw
+    m.tube([
+        (0.112, 0.478, 0.0, 0.022, 0.020),
+        (0.162, 0.456, 0.0, 0.015, 0.014),
+        (0.198, 0.442, 0.0, 0.009, 0.008),
+    ], segs=5, mat=dark, up_hint=(0, 1, 0))
+    # Wet black nose tip & tiny upper fangs
+    m.sphere((0.226, 0.462, 0.0), (0.013, 0.012, 0.013), nose, subdiv=1)
+    for s in (-1, 1):
+        m.prism((0.184, 0.464, s * 0.012), 0.005, 0.001, 0.018, 4, claw, rot=(0.0, 0.0, PI - 0.15))
+        # Prominent swept pointed wolf ears emerging cleanly above the mane (max_y ~ 0.594)
+        m.prism((0.068, 0.534, s * 0.048), 0.024, 0.003, 0.070, 4, mane_hi, rot=(s * 0.44, 0.0, 0.42), spin=PI / 4, sx=0.70)
+        # Fierce narrowed glowing ember eyes recessed beneath the brow
+        m.sphere((0.132, 0.517, s * 0.028), (0.014, 0.009, 0.013), eye, subdiv=1, rot=(s * 0.25, 0.0, -0.15))
+
+    # --- Long, lean, muscular digitigrade legs with smooth hip transition, shaggy ankle tufts & clawed paws ---
+    for s in (-1, 1):
+        # Smooth hip joint bridging pelvis into thigh
+        m.sphere((-0.008, 0.305, s * 0.056), (0.046, 0.044, 0.042), skin, subdiv=1)
+        m.tube([
+            (-0.008, 0.312, s * 0.052, 0.040, 0.038),   # hip tucked into pelvis
+            (0.006, 0.268, s * 0.070, 0.044, 0.042),    # muscular mid-thigh
+            (0.018, 0.208, s * 0.078, 0.034, 0.034),    # lean knee forward
+            (-0.036, 0.110, s * 0.084, 0.025, 0.025),   # digitigrade hock bent back
+            (0.005, 0.022, s * 0.082, 0.021, 0.021),    # ankle/foot
+        ], segs=7, mat=skin, up_hint=(1, 0, 0))
+        # Darker knee cap highlight
+        m.sphere((0.024, 0.208, s * 0.078), (0.030, 0.030, 0.028), dark, subdiv=1)
+        # Shaggy ankle fur tufts (like the fuzzy lower shins in the reference)
+        m.sphere((-0.024, 0.072, s * 0.084), (0.034, 0.042, 0.032), mane, subdiv=1, noise=0.22, seed=30 + s)
+        # Digitigrade clawed wolf paw planted solidly at y = 0
+        m.sphere((0.022, 0.018, s * 0.082), (0.044, 0.020, 0.028), dark, subdiv=1, flat_bottom=0.0)
+        for c_off in (-0.015, 0.0, 0.015):
+            m.prism((0.058, 0.009, s * 0.082 + c_off), 0.006, 0.001, 0.024, 4, claw, rot=(0.0, 0.0, -PI / 2 - 0.12))
+
+    # --- Long, spindly predatory arms splayed wide with huge curved hooking claws ---
+    for s in (-1, 1):
+        # Sculpted deltoid bridging hunched shoulder into upper arm
+        m.sphere((0.030, 0.464, s * 0.096), (0.038, 0.036, 0.038), skin, subdiv=1)
+        # Shoulder -> wide elbow -> forward-angled forearm -> gnarled wrist
+        m.tube([
+            (0.030, 0.466, s * 0.096, 0.034, 0.034),    # shoulder
+            (0.012, 0.372, s * 0.168, 0.025, 0.025),    # wide gaunt elbow
+            (0.068, 0.280, s * 0.200, 0.020, 0.020),    # lean forearm
+            (0.090, 0.248, s * 0.194, 0.018, 0.017),    # wrist/hand
+        ], segs=6, mat=skin, up_hint=(1, 0, 0))
+        # Bony elbow & gnarled palm
+        m.sphere((0.010, 0.372, s * 0.170), (0.026, 0.025, 0.025), dark, subdiv=1)
+        m.sphere((0.095, 0.242, s * 0.192), (0.024, 0.022, 0.019), dark, subdiv=1)
+
+        # Wicked hooked claws: 1 long inner thumb + 3 long curved hooking finger claws
+        # Inner thumb claw hooking sharply inward toward the body
+        m.tube([
+            (0.098, 0.244, s * 0.178, 0.008),
+            (0.116, 0.232, s * 0.150, 0.005),
+            (0.118, 0.208, s * 0.132, 0.0015),
+        ], segs=4, mat=claw, up_hint=(0, 1, 0))
+        # Three long wicked finger claws arching out then hooking sharply inward/downward
+        for dx1, dy1, dz1, dx2, dy2, dz2 in [
+            (0.026, -0.024, s * 0.010, 0.036, -0.064, s * -0.006),
+            (0.018, -0.030, s * 0.022, 0.022, -0.074, s * 0.008),
+            (0.004, -0.026, s * 0.030, 0.004, -0.066, s * 0.016),
+        ]:
+            bx, by, bz = 0.096, 0.238, s * 0.194
+            m.tube([
+                (bx, by, bz, 0.0075),
+                (bx + dx1, by + dy1, bz + dz1, 0.005),
+                (bx + dx2, by + dy2, bz + dz2, 0.0015),
+            ], segs=4, mat=claw, up_hint=(0, 1, 0))
+
+    # --- Lean, dark-furred low-hanging lupine tail swept slightly to one side ---
+    m.tube([
+        (-0.044, 0.298, 0.0, 0.016),
+        (-0.096, 0.252, 0.018, 0.020),
+        (-0.140, 0.204, 0.042, 0.016),
+        (-0.168, 0.180, 0.058, 0.007),
+    ], segs=5, mat=mane, up_hint=(0, 1, 0))
+
+
 def build_boar(m):
     """Heavy barrel-chested wild boar with dorsal bristle ridge, curved ivory tusks, snout disc, and trotters."""
     hide = make_mat("boar_hide", (118, 82, 58))
@@ -1260,7 +1409,7 @@ def build_berry_bushes(m, berries=True):
 MODEL_SPECS = [
     ("player", "Creatures", lambda m: build_player(m)),
     ("wolf", "Creatures", lambda m: build_canine(m, (104, 112, 118), (68, 74, 82), (144, 146, 142))),
-    ("hound", "Creatures", lambda m: build_canine(m, (56, 42, 46), (38, 28, 32), (76, 58, 62), eyes_rgb=(245, 84, 38), spines_rgb=(36, 26, 30), gaunt=True)),
+    ("hound", "Creatures", build_hound),
     ("boar", "Creatures", build_boar),
     ("skeleton", "Creatures", build_skeleton),
     ("adder", "Creatures", build_adder),

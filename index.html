@@ -138,6 +138,10 @@
         </span>
       </div>
       <p id="inventory-status" class="hud-status hud-status--inventory"></p>
+      <section id="quests" class="hud-quests" aria-labelledby="quests-title" hidden>
+        <h2 id="quests-title" class="hud-quests__title"></h2>
+        <ul id="quests-list" class="hud-quests__list"></ul>
+      </section>
     </section>
 
     <nav class="hud-pack" aria-label="Pack and healing">
@@ -157,11 +161,6 @@
     </div>
 
     <div class="hud-bottom">
-      <section id="brief" class="hud-brief" aria-labelledby="brief-title" hidden>
-        <h2 id="brief-title" class="hud-brief__title"></h2>
-        <ul id="brief-lines" class="hud-brief__lines"></ul>
-        <button type="button" id="brief-close" class="hud-button hud-button--small">Got it</button>
-      </section>
       <section id="place-card" class="place-card" aria-labelledby="place-title" hidden>
         <div class="place-card__text">
           <p id="place-kicker" class="place-card__kicker"></p>

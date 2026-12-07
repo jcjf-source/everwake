@@ -22,6 +22,7 @@ import { relicDef } from '../data/relics.js';
 import { BACKGROUND_BY_ID } from '../data/wanderer.js';
 import { ledgerOf } from '../systems/ledger.js';
 import { LEDGER_STEPS } from '../data/ledger.js';
+import { QUESTS } from '../systems/quests.js';
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -66,6 +67,8 @@ export function describeExpeditionEvent(e) {
     case 'returned': return e.via === 'waystone'
       ? `The waystone carries you home · expedition ${e.number} ends`
       : `You return to the sanctuary · expedition ${e.number} ends`;
+    // A new wanderer's first quests (systems/quests.js).
+    case 'questDone': return `Quest done: ${QUESTS[e.quest]?.title ?? e.quest} · +${e.insight} insight, kept`;
     // W09: waystones.
     case 'attuned': return `${e.name} hums under your hand and is attuned · later expeditions can set out from it`;
     case 'holdStarted': return e.waves
@@ -441,6 +444,7 @@ export function describeKept(k) {
     case 'blueprint': return `How to make ${battleCardDef(k.id)?.plural ?? cardName(k.id)}`;
     case 'tier': return `First into the ${k.name}`;
     case 'pass': return `${k.name} opened`;
+    case 'quest': return `Quest done: ${QUESTS[k.id]?.title ?? k.id} · +${k.insight} insight`;
     default: return String(k.kind);
   }
 }

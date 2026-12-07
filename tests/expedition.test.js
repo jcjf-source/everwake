@@ -2,6 +2,7 @@ import { findsOnly } from './helpers/findsOnly.js';
 import { test } from 'node:test';
 import { TECHNIQUES_START } from '../src/data/battleCards.js';
 import assert from 'node:assert/strict';
+import { QUESTS } from '../src/systems/quests.js';
 import { hex, hexDistance, hexEquals } from '../src/world/hex.js';
 import { tierDefOf } from '../src/world/tiers.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
@@ -98,7 +99,7 @@ test('a new game starts expedition 1 at the sanctuary with no insight or upgrade
   assert.equal(game.expedition.status, 'active');
   assert.equal(game.expedition.startTurn, 0);
   assert.equal(game.expedition.knownAtStart, game.memory.knownCount);
-  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], wanderer: { cloak: 'moss', lantern: 'amber', background: 'hardy' }, blueprints: ['herbalSurge', 'piercingThrust'], techniques: [...TECHNIQUES_START], mastered: [], honedMastery: [], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {} });
+  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], wanderer: { cloak: 'moss', lantern: 'amber', background: 'hardy' }, blueprints: ['herbalSurge', 'piercingThrust'], techniques: [...TECHNIQUES_START], mastered: [], honedMastery: [], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {}, quests: [] });
   assert.ok(hexEquals(game.player.position, marks.S));
   assert.equal(game.player.maxHealth, PLAYER_BASE.maxHealth + 4, 'and a Hardy wanderer’s 4');
   assert.equal(game.player.background, 'hardy');
@@ -129,7 +130,7 @@ test('a voluntary return ends the expedition with a report, keeps the pack and a
   const r = act(turns, game, { type: 'return' });
   assert.ok(r.ok);
   assert.equal(r.cost, 1, 'returning takes a turn like any action');
-  assert.deepEqual(r.events.filter((e) => e.type !== 'dayPart').map((e) => e.type), ['returned']);
+  assert.deepEqual(r.events.filter((e) => e.type !== 'dayPart').map((e) => e.type), ['returned', 'questDone'], 'and the first return home is a quest done (systems/quests.js)');
   assert.ok(hexEquals(game.player.position, marks.S), 'you end on the sanctuary itself');
   const rep = r.ended;
   assert.equal(rep, lastReport(game));
@@ -142,7 +143,7 @@ test('a voluntary return ends the expedition with a report, keeps the pack and a
   assert.deepEqual([rep.startTurn, rep.endTurn], [0, 24]);
   assert.equal(rep.mapped, mapped);
   assert.ok(mapped > 0);
-  assert.equal(game.progress.insight, rep.insight.total);
+  assert.equal(game.progress.insight, rep.insight.total + QUESTS.home.insight, 'and the quest home banks its own');
   assert.equal(rep.pack.items.stone, 3, 'the report lists what you brought back');
   assert.equal(countOf(game.player.inventory, 'stone'), 3, 'and you still have it');
   assert.equal(game.expedition.status, 'ended');

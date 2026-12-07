@@ -10,8 +10,8 @@
  * and the portrait (and the map, render/wandererLook.js) follows it.
  *
  * Swatches are radio groups (arrow keys move the choice, as a radio
- * group's do); each background is a row with a Choose button that shows
- * `aria-pressed` when it is the one chosen.
+ * group's do); so are the backgrounds, each a raised tile pressed whole,
+ * the one chosen lifted and lit gold with a check.
  */
 import { glyphNode } from './glyphs.js';
 import { CLOAKS, LANTERNS, BACKGROUNDS } from '../data/wanderer.js';
@@ -92,23 +92,36 @@ export function createWandererPicker(root, handlers) {
 
   const bgHeading = make('h3', 'pack-heading', 'Background');
   bgHeading.id = id('background');
-  const backgrounds = make('ul', 'pack-list wanderer__backgrounds');
+  // Each background is a raised tile, the whole of it pressed to choose it (a radio, as the swatches are).
+  const backgrounds = make('div', 'wanderer__backgrounds');
+  backgrounds.setAttribute('role', 'radiogroup');
   backgrounds.setAttribute('aria-labelledby', bgHeading.id);
   backgrounds.append(...BACKGROUNDS.map((b) => {
-    const li = make('li', 'pack-row');
-    li.dataset.key = `background:${b.id}`;
+    const btn = make('button', 'wanderer__bg');
+    btn.type = 'button';
+    btn.setAttribute('role', 'radio');
+    btn.dataset.key = `background:${b.id}`;
+    btn.dataset.value = b.id;
+    const mark = make('span', 'wanderer__bg-mark');
+    mark.setAttribute('aria-hidden', 'true');
     const text = make('span', 'pack-row__text');
     text.append(make('span', 'pack-row__name', b.name), make('span', 'pack-row__detail', b.about));
-    const btn = make('button', 'hud-button hud-button--small pack-button');
-    btn.type = 'button';
-    btn.dataset.value = b.id;
-    btn.setAttribute('aria-label', `${b.name}: ${b.about}`);
-    li.append(text, btn);
-    return li;
+    btn.append(mark, text);
+    return btn;
   }));
   backgrounds.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-value]');
-    if (b) pick({ background: b.dataset.value }, b);
+    if (b && !b.disabled) pick({ background: b.dataset.value }, b);
+  });
+  backgrounds.addEventListener('keydown', (e) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const open = [...backgrounds.children].filter((b) => !b.disabled);
+    if (!open.length) return;
+    const at = open.findIndex((b) => b.getAttribute('aria-checked') === 'true');
+    const next = open[(at + step + open.length) % open.length];
+    pick({ background: next.dataset.value }, next);
   });
   const message = make('p', 'pack-message');
   message.setAttribute('aria-live', 'polite');
@@ -146,25 +159,24 @@ export function createWandererPicker(root, handlers) {
         b.tabIndex = on ? 0 : -1;
       }
     }
-    for (const btn of backgrounds.querySelectorAll('button[data-value]')) {
+    for (const btn of backgrounds.children) {
       const on = btn.dataset.value === c.background;
       const locked = on ? null : handlers.locked?.(btn.dataset.value) ?? null;
-      btn.textContent = on ? 'Chosen' : locked ? 'Locked' : 'Choose';
       btn.disabled = !!locked;
-      btn.setAttribute('aria-pressed', String(on));
-      const li = btn.closest('li');
-      li.classList.toggle('is-chosen', on);
-      li.classList.toggle('is-locked', !!locked);
+      btn.setAttribute('aria-checked', String(on));
+      btn.tabIndex = on ? 0 : -1;
+      btn.classList.toggle('is-chosen', on);
+      btn.classList.toggle('is-locked', !!locked);
       // A locked background wears a small lock before its name, so the ones that can be chosen stand out.
-      const name = li.querySelector('.pack-row__name');
+      const name = btn.querySelector('.pack-row__name');
       const lock = name.querySelector('.wanderer__lock');
       if (locked && !lock) name.prepend(glyphNode('lock', 'glyph wanderer__lock'));
       else if (!locked && lock) lock.remove();
       // Where it opens: a line under its gift.
-      let note = li.querySelector('.wanderer__locked');
+      let note = btn.querySelector('.wanderer__locked');
       if (locked && !note) {
         note = make('span', 'pack-row__detail wanderer__locked');
-        li.querySelector('.pack-row__text').append(note);
+        btn.querySelector('.pack-row__text').append(note);
       }
       if (note) { note.hidden = !locked; note.textContent = locked ?? ''; }
     }

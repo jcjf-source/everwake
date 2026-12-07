@@ -68,8 +68,6 @@ export function createHud(el, handlers) {
   el.zoomOut.addEventListener('click', () => handlers.onZoomStep(1 / 1.25));
   el.recenter.addEventListener('click', () => handlers.onRecenter());
   el.wait.addEventListener('click', () => handlers.onWait());
-  // The brief (ui/briefText.js): put away with its button.
-  el.briefClose?.addEventListener('click', () => handlers.onBriefClose?.());
   // The Pack button on the left edge is a drawn rucksack.
   if (el.packArt) {
     ensureCardArtDefs(document);
@@ -83,6 +81,8 @@ export function createHud(el, handlers) {
     });
   }
   let actionsSig = null;
+  /** The quest tracker as last drawn (showQuests): "id:done" for each quest, or ''. */
+  let questsSig = '';
   /** Previous carried resource counts, so newly increased counts pop briefly. */
   const prevInv = new Map();
   let invSeeded = false;
@@ -272,21 +272,43 @@ export function createHud(el, handlers) {
       el.actions.hidden = rest.length === 0;
     },
     /**
-     * The brief (ui/briefText.js), or null to hide it: `{ title, lines }`. Filled only when it
-     * first shows; focus goes back to the map when it is put away.
+     * The quest tracker (ui/questText.js), or null to hide it: `{ title, quests }`. Rebuilt only
+     * when a quest's state changes; one just done is marked `data-fresh` so its tick lands with a pop.
      */
-    showBrief(brief) {
-      if (!el.brief) return;
-      const on = !!brief;
-      if (on && el.brief.hidden) {
-        el.briefTitle.textContent = brief.title;
-        el.briefLines.replaceChildren(...brief.lines.map((t) => {
+    showQuests(tracker) {
+      if (!el.quests) return;
+      const on = !!tracker;
+      const sig = on ? tracker.quests.map((q) => `${q.id}:${q.done}`).join(',') : '';
+      if (on && sig !== questsSig) {
+        const was = new Set(questsSig.split(',').filter((s) => s.endsWith(':true')));
+        el.questsTitle.textContent = tracker.title;
+        el.questsList.replaceChildren(...tracker.quests.map((q) => {
           const li = document.createElement('li');
-          li.textContent = t;
+          li.className = 'hud-quest';
+          li.dataset.done = String(q.done);
+          if (q.done && questsSig && !was.has(`${q.id}:true`)) li.dataset.fresh = '';
+          const box = document.createElement('span');
+          box.className = 'hud-quest__box';
+          box.setAttribute('aria-hidden', 'true');
+          const name = document.createElement('span');
+          name.className = 'hud-quest__name';
+          name.textContent = q.title;
+          const reward = document.createElement('span');
+          reward.className = 'hud-quest__reward';
+          reward.textContent = `+${q.insight} insight`;
+          const how = document.createElement('span');
+          how.className = 'hud-quest__how';
+          how.textContent = q.how;
+          const state = document.createElement('span');
+          state.className = 'sr-only';
+          state.textContent = q.done ? 'Done: ' : 'To do: ';
+          name.prepend(state);
+          li.append(box, name, reward, how);
           return li;
         }));
       }
-      if (el.brief.hidden === on) el.brief.hidden = !on;
+      questsSig = sig;
+      if (el.quests.hidden === on) el.quests.hidden = !on;
     },
     /** Wait is unavailable while a route is being walked. */
     setWaitEnabled(on) {

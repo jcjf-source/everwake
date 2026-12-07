@@ -111,7 +111,7 @@ const nearer = (a, b) => (a === null ? b : b === null ? a : Math.min(a, b));
  * What an event keeps for good, as the report lists it (`tally.kept`), or
  * null: a technique learned or mastered, a waystone attuned, a mark learned,
  * an inscription copied, a lead or lore found, a relic's catch learned, an
- * anomaly studied, a blueprint learned, the pass opened. (A tier entered for
+ * anomaly studied, a blueprint learned, the pass opened, a quest done. (A tier entered for
  * the first time ever is added by `recordTurn`, which knows the history.)
  */
 export function keptOf(e) {
@@ -128,6 +128,7 @@ export function keptOf(e) {
     case 'anomalyStudied': return { kind: 'anomaly', id: e.kind, name: e.name };
     case 'blueprintLearned': return { kind: 'blueprint', id: e.blueprint };
     case 'passOpened': return { kind: 'pass', name: e.name };
+    case 'questDone': return { kind: 'quest', id: e.quest, insight: e.insight };
     default: return null;
   }
 }

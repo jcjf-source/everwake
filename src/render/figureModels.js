@@ -133,6 +133,33 @@ function canine({ coat, legs, belly, eyes = null, spines = null }) {
   return out;
 }
 
+/** A gaunt, bipedal crimson werewolf Hound with shaggy dark mane, glowing ember eyes, and splayed claws. */
+function hound() {
+  const skin = C(132, 34, 38);
+  const dark = C(86, 22, 26);
+  const mane = C(44, 14, 18);
+  const claw = C(178, 158, 148);
+  const eye = C(255, 88, 32);
+  const out = [
+    part(cyl(0.072, 0.044, 0.21, 0.015, 0.40, 0, { seg: 7, rz: -0.14 }), skin),
+    part(ico(0.082, 0.068, 0.092, 0.028, 0.505, 0), mane),
+    part(ico(0.056, 0.048, 0.052, 0.09, 0.514, 0), dark),
+    part(cone(0.032, 0.125, 0.165, 0.485, 0, { seg: 5, rz: -PI / 2 - 0.35 }), C(148, 44, 42)),
+    part(ico(0.013, 0.012, 0.013, 0.226, 0.462, 0), C(18, 12, 14)),
+    part(cone(0.022, 0.14, -0.105, 0.24, 0.025, { seg: 5, rz: 2.3 }), mane),
+  ];
+  for (const s of [-1, 1]) {
+    out.push(part(cone(0.022, 0.07, 0.07, 0.558, s * 0.048, { seg: 4, rx: s * 0.38, rz: 0.38 }), mane));
+    out.push(part(ico(0.014, 0.009, 0.013, 0.132, 0.517, s * 0.028), eye, 1));
+    out.push(part(cyl(0.038, 0.028, 0.14, 0.005, 0.25, s * 0.072, { seg: 6, rz: -0.18 }), skin));
+    out.push(part(cyl(0.025, 0.02, 0.18, -0.015, 0.11, s * 0.082, { seg: 6, rz: 0.22 }), skin));
+    out.push(part(ico(0.044, 0.02, 0.028, 0.022, 0.018, s * 0.082), dark));
+    out.push(part(cyl(0.028, 0.02, 0.24, 0.05, 0.36, s * 0.155, { seg: 5, rx: -s * 0.45, rz: -0.25 }), skin));
+    out.push(part(cone(0.014, 0.07, 0.105, 0.215, s * 0.195, { seg: 4, rz: PI - 0.2 }), claw));
+  }
+  return out;
+}
+
 function boar() {
   const hide = C(116, 82, 58);
   const dark = C(80, 56, 40);
@@ -534,7 +561,7 @@ function berryBushes(berries) {
 const BUILDERS = Object.freeze({
   player,
   wolf: () => canine({ coat: C(104, 110, 116), legs: C(70, 74, 80), belly: C(140, 142, 140) }),
-  hound: () => canine({ coat: C(58, 44, 48), legs: C(40, 30, 34), belly: C(74, 58, 62), eyes: C(240, 80, 40), spines: C(36, 28, 30) }),
+  hound,
   boar,
   skeleton,
   adder,

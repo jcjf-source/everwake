@@ -295,13 +295,13 @@
   border-radius: var(--r-pill);
 }
 .pack-button__cost .glyph { width: 0.95em; height: 0.95em; }
-/* The waystone you set out from, and the background chosen: a gold rule, not a button shouting "Chosen". */
-.sanctuary-dialog .pack-row:has(.pack-button[aria-pressed="true"]), .wanderer__backgrounds .pack-row.is-chosen {
+/* The waystone you set out from: a gold rule, not a button shouting "Chosen". */
+.sanctuary-dialog .pack-row:has(.pack-button[aria-pressed="true"]) {
   border-color: var(--gold-line);
   border-left: 3px solid var(--gold-hi);
   background: rgba(201, 169, 92, 0.08);
 }
-.sanctuary-dialog .pack-button[aria-pressed="true"], .wanderer__backgrounds .pack-row.is-chosen .pack-button {
+.sanctuary-dialog .pack-button[aria-pressed="true"] {
   background: none;
   border-color: transparent;
   color: var(--gold-hi);
@@ -448,15 +448,114 @@
 .moment:not([hidden]) ~ .turn-banner { opacity: 0; }
 
 /* ================================================================ the wanderer's backgrounds */
-/* One that can be chosen: a gold edge. One still locked: set back and greyed, its words and where it opens alike, with a lock. */
-.wanderer__backgrounds .pack-row:not(.is-locked):not(.is-chosen) { border: 1px solid var(--gold-line); }
-.wanderer__backgrounds .pack-row.is-locked {
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid rgba(163, 175, 168, 0.14);
-  box-shadow: none;
+/* Each a tile pressed whole (ui/wandererPicker.js), no button in it. One that can be chosen stands
+   proud: a bevel lit from above, a hard lip under it. The one chosen is lifted further, gold through,
+   glowing, with a check in its well. One still locked is sunk into the page and greyed, with a lock. */
+.wanderer__backgrounds { display: flex; flex-direction: column; gap: 0.7rem; margin-bottom: 1rem; padding: 0.3rem 0.5rem 0.5rem; }
+.wanderer__bg {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  min-height: 3.6rem;
+  padding: 0.7rem 0.95rem;
+  font: inherit;
+  text-align: left;
+  color: var(--parchment);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  border: 1px solid rgba(201, 169, 92, 0.45);
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, #2c3a33 0%, #1d2823 55%, #17201c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 214, 0.18),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.35),
+    0 4px 0 #0b100e,
+    0 6px 12px rgba(0, 0, 0, 0.45);
+  transform: translateY(-2px);
+  transition: transform 120ms ease, box-shadow 120ms ease, background 160ms ease, border-color 160ms ease;
 }
-.wanderer__backgrounds .pack-row.is-locked .pack-row__name,
-.wanderer__backgrounds .pack-row.is-locked .pack-row__detail:not(.wanderer__locked) { opacity: 0.5; }
-.wanderer__backgrounds .pack-row.is-locked .pack-button { opacity: 0.45; background: none; border-color: rgba(163, 175, 168, 0.25); }
-.wanderer__backgrounds .pack-row.is-locked .wanderer__locked { color: var(--gold-400); opacity: 0.5; }
+.wanderer__bg:hover:not(:disabled) { border-color: var(--gold); transform: translateY(-3px); }
+.wanderer__bg:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5), 0 0 0 #0b100e, 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.wanderer__bg:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+.wanderer__bg .pack-row__name { font-size: var(--fs-l); font-weight: 700; }
+.wanderer__bg .pack-row__detail { color: #c4ccc4; }
+
+/* The well at its head: an empty socket, and in the one chosen a gold boss with a check. */
+.wanderer__bg-mark {
+  position: relative;
+  flex: none;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 244, 214, 0.12);
+  transition: background 160ms ease, box-shadow 160ms ease;
+}
+
+.wanderer__bg.is-chosen {
+  z-index: 1;
+  color: #2a1f08;
+  border: 2px solid #fff0c4;
+  background: linear-gradient(180deg, #f6dd98 0%, #d9b45e 50%, #b38a35 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -3px 0 rgba(110, 76, 18, 0.55),
+    0 6px 0 #6e4c12,
+    0 10px 22px rgba(0, 0, 0, 0.55),
+    0 0 26px rgba(236, 208, 140, 0.55);
+  transform: translateY(-4px);
+}
+.wanderer__bg.is-chosen:hover { border-color: #fff0c4; transform: translateY(-5px); }
+.wanderer__bg.is-chosen .pack-row__name { color: #1e1504; text-shadow: 0 1px 0 rgba(255, 248, 225, 0.6); }
+.wanderer__bg.is-chosen .pack-row__detail { color: #3d2e0d; }
+.wanderer__bg.is-chosen .wanderer__bg-mark {
+  background: radial-gradient(circle at 35% 30%, #4a3a12, #1e1504 75%);
+  box-shadow: inset 0 1px 2px rgba(255, 240, 196, 0.35), 0 2px 0 rgba(255, 248, 225, 0.5);
+}
+.wanderer__bg.is-chosen .wanderer__bg-mark::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 0.42rem;
+  height: 0.8rem;
+  border: solid #f6dd98;
+  border-width: 0 0.2rem 0.2rem 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.wanderer__bg.is-locked {
+  cursor: not-allowed;
+  border: 1px solid rgba(163, 175, 168, 0.14);
+  background: rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
+  transform: none;
+}
+.wanderer__bg.is-locked .wanderer__bg-mark { opacity: 0.4; }
+.wanderer__bg.is-locked .pack-row__name { color: var(--fog); }
+.wanderer__bg.is-locked .pack-row__name,
+.wanderer__bg.is-locked .pack-row__detail:not(.wanderer__locked) { opacity: 0.5; }
+.wanderer__bg.is-locked .wanderer__locked { color: var(--gold-400); opacity: 0.5; }
 .wanderer__lock { width: 0.95em; height: 0.95em; margin-right: 0.35em; vertical-align: -0.1em; color: var(--fog); }
+@media (prefers-reduced-motion: reduce) { .wanderer__bg, .wanderer__bg-mark { transition: none; } }
+
+/* The swatches too: domes lit from above; the one chosen lifted on a gold ring. */
+.wanderer__swatch {
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.35), transparent 45%), var(--swatch);
+  box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.4), 0 3px 0 #0b100e, 0 4px 8px rgba(0, 0, 0, 0.45);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.wanderer__swatch--lantern { box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.4), 0 3px 0 #0b100e, 0 0 0.8rem -0.1rem var(--swatch); }
+.wanderer__swatch[aria-checked="true"],
+.wanderer__swatch--lantern[aria-checked="true"] {
+  border: 3px solid #fff0c4;
+  transform: translateY(-3px) scale(1.12);
+  box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.35), 0 0 0 3px #b38a35, 0 5px 0 #0b100e, 0 0 16px rgba(236, 208, 140, 0.7);
+}
+@media (prefers-reduced-motion: reduce) { .wanderer__swatch { transition: none; } }

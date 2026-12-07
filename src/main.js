@@ -105,7 +105,7 @@ async function boot() {
     wakestormText,
     wispArt,
     { isPassOpen },
-    briefText,
+    questText,
     { createAmbience, thunderDelayMs },
     { quake, quakeFor },
     fallArt,
@@ -186,7 +186,7 @@ async function boot() {
     import('./ui/wakestormText.js'),
     import('./render/wispArt.js'),
     import('./systems/relics.js'),
-    import('./ui/briefText.js'),
+    import('./ui/questText.js'),
     import('./audio/ambience.js'),
     import('./ui/quake.js'),
     import('./render/fall.js'),
@@ -402,8 +402,7 @@ async function boot() {
   // that cannot be reached; `selected` is the hex the readout talks about;
   // `travelTarget` is the node a route is walking next to, or the site it heads for, if any;
   // `towards` (W07) is that site while the walk goes on in legs until it is in reach.
-  // `briefPutAway`: the number of the expedition whose brief (ui/briefText.js) was put away.
-  const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, towards: null, briefPutAway: null };
+  const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, towards: null };
   let readoutText = text.MOVE_HINT;
   /** How many things the expedition has kept for good, as last shown, and the readout line that told of the latest. */
   let keptSeen = 0;
@@ -1107,7 +1106,7 @@ async function boot() {
       const hasEmptySlotGear = emptyGearSlots.size > 0 && iv.items.some((e) => emptyGearSlots.has(e.def.kind));
       packBtn.toggleAttribute('data-badge', hasUnslottedRelic || hasEmptySlotGear);
     }
-    hud.showBrief(briefText.briefShown(game, ui.briefPutAway) ? briefText.BRIEF : null);
+    hud.showQuests(questText.questTracker(game));
     const actions = contextOptions();
     hud.showActions(actions.map(buttonFor));
     if (actions.some((o) => o.kind === 'camp') && game.clock.turn - game.expedition.startTurn >= 15) hints.once('camp', hintText.HINTS.camp);
@@ -1386,10 +1385,9 @@ async function boot() {
       wait: document.getElementById('wait-button'),
       inventory: document.getElementById('inventory-status'),
       packArt: document.getElementById('pack-art'),
-      brief: document.getElementById('brief'),
-      briefTitle: document.getElementById('brief-title'),
-      briefLines: document.getElementById('brief-lines'),
-      briefClose: document.getElementById('brief-close'),
+      quests: document.getElementById('quests'),
+      questsTitle: document.getElementById('quests-title'),
+      questsList: document.getElementById('quests-list'),
       health: document.getElementById('health-status'),
       actions: document.getElementById('context-actions'),
       // What can be done here is shown in three places (ui/hud.js showActions).
@@ -1412,10 +1410,6 @@ async function boot() {
       },
       onRecenter() {
         updateCamera(camera.centerOnHex(cam, player.position));
-      },
-      onBriefClose() {
-        ui.briefPutAway = game.expedition?.number ?? null;
-        refresh();
       },
       onWait() {
         if (travel.active) return; // the button is disabled while travelling
