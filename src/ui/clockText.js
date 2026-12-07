@@ -30,6 +30,20 @@ export function describeClock(expedition, turn) {
   return expedition.status === 'active' ? `Expedition ${expedition.number} · turn ${turn}` : `At the sanctuary · turn ${turn}`;
 }
 
+/** How many turns at once earn the "+N turns" cue. */
+export const TURNS_CUE = 3;
+
+/**
+ * The "+N turns" cue after a walk or a deed (ui/hud.js turnsPassed): the turns since the player was
+ * last idle (`mark`), or 0 when there is nothing to show: fewer than TURNS_CUE (a step by hand), no
+ * mark yet (a load), or the clock went back (a new world).
+ */
+export function turnsCue(mark, turn) {
+  if (mark < 0) return 0;
+  const n = turn - mark;
+  return n >= TURNS_CUE ? n : 0;
+}
+
 /** One game event (see game.js) as a short sentence. */
 export function describeEvent(e) {
   const wake = describeWakeEvent(e);

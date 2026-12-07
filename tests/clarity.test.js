@@ -177,3 +177,32 @@ test('a card in hand says what it comes to now: your attack and Might, a spell�
   assert.equal(battle.cardNumbers(3).hits, BATTLE_CARDS.flurry.attack.hits);
   assert.equal(battle.cardNumbers(9), null);
 });
+
+test('polish: "+N turns" follows a walk of 3 or more, never a step, a load or a new world', async () => {
+  const { turnsCue, TURNS_CUE } = await import('../src/ui/clockText.js');
+  assert.equal(TURNS_CUE, 3);
+  assert.equal(turnsCue(10, 16), 6);
+  assert.equal(turnsCue(10, 13), 3);
+  assert.equal(turnsCue(10, 12), 0, 'two steps by hand');
+  assert.equal(turnsCue(10, 11), 0);
+  assert.equal(turnsCue(-1, 400), 0, 'no mark yet: a load');
+  assert.equal(turnsCue(400, 0), 0, 'the clock went back: a new world');
+});
+
+test('polish: a battle\'s turns are told across the scene, the enemies\' then yours', async () => {
+  const { battleFx, ribbonsOf } = await import('../src/ui/battleFx.js');
+  const fx = battleFx([
+    { type: 'battleEnemyAttack', id: 1, name: 'bite', damage: 3, blocked: 0 },
+    { type: 'battleTurn', turn: 2, hand: [], energy: 3 },
+  ]);
+  const r = ribbonsOf(fx);
+  assert.deepEqual(r.map((x) => x.side), ['enemy', 'player']);
+  assert.ok(r[0].at <= r[1].at);
+  assert.deepEqual(ribbonsOf(battleFx([{ type: 'battleStrike', id: 1, damage: 4, blocked: 0 }])), [], 'a card played is no turn passing');
+});
+
+test('polish: the welcome back names the world and doesn\'t repeat the Wake\'s band', async () => {
+  const { describeContinued } = await import('../src/ui/saveText.js');
+  assert.equal(describeContinued({ seed: 'misty-tarn-417', expedition: 3, status: 'active', wake: 32 }), 'Welcome back to Misty-tarn-417 · expedition 3 under way');
+  assert.equal(describeContinued({ seed: 'everwake', expedition: 2, status: 'ended', wake: 0 }), 'Welcome back to Everwake · expedition 2 over · at the sanctuary');
+});

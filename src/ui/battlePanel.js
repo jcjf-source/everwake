@@ -39,7 +39,7 @@ import {
   battleEnemies, battleThreat, battleHandButtons, battlePouchButtons, battleBasicButtons, battleTable, choiceButtons, choiceTargets, describeBattleStatus,
   battleTermPills, describeHint, pickChoice, startChoice, tagNote, tagAffix, tagGlyph, tapChoice, targetPreviews, turnIsSpent,
 } from './battleText.js';
-import { battleFx, effectsAt, soundsOf, visualsAt, FX } from './battleFx.js';
+import { battleFx, effectsAt, ribbonsOf, soundsOf, visualsAt, FX } from './battleFx.js';
 import { createCardFace } from './cardFace.js';
 import { cardFaceOf } from './eventText.js';
 import { createBattleHand } from './battleHand.js';
@@ -322,17 +322,23 @@ export function createBattlePanel(el, handlers, report) {
   function fillPlate(node, { name, health, maxHealth, tags, intent, losing = 0 }) {
     if (!node.firstChild) {
       const bar = part('span', 'battle-bar');
-      // The fill, the part of it about to be lost (yours only), and the numbers.
-      bar.append(document.createElement('i'), document.createElement('u'), document.createElement('b'));
+      // The trail (what was just lost, catching up a beat late), the fill, the part of it about to be lost (yours only), and the numbers.
+      bar.append(document.createElement('s'), document.createElement('i'), document.createElement('u'), document.createElement('b'));
       node.append(part('span', 'battle-plate__name'), bar, part('span', 'battle-plate__tags'), part('span', 'battle-enemy__intent'));
     }
     const [nameEl, bar, tagsEl, intentEl] = node.children;
     setText(nameEl, name);
-    bar.firstChild.style.width = `${Math.max(0, Math.min(100, (100 * health) / maxHealth))}%`;
+    const width = `${Math.max(0, Math.min(100, (100 * health) / maxHealth))}%`;
+    bar.querySelector('i').style.width = width;
+    bar.querySelector('s').style.width = width;
     const lost = Math.max(0, Math.min(health, losing));
-    bar.children[1].style.left = `${(100 * (health - lost)) / maxHealth}%`;
-    bar.children[1].style.width = `${(100 * lost) / maxHealth}%`;
-    setText(bar.lastChild, `${health}/${maxHealth}`);
+    const u = bar.querySelector('u');
+    u.style.left = `${(100 * (health - lost)) / maxHealth}%`;
+    u.style.width = `${(100 * lost) / maxHealth}%`;
+    setText(bar.querySelector('b'), `${health}/${maxHealth}`);
+    // What it will do is on its mark over its head; the words are kept only for what the mark can't say
+    // (a rider: "+ Bleed 2") and for screen readers.
+    intentEl.dataset.rider = /\+/.test(intent ?? '') ? '' : 'none';
     if (tagsEl.dataset.tags !== tags.join('|')) {
       tagsEl.dataset.tags = tags.join('|');
       tagsEl.replaceChildren(...tags.map((t) => {
@@ -350,6 +356,28 @@ export function createBattlePanel(el, handlers, report) {
     }
     setText(intentEl, intent ?? '');
   }
+  /**
+   * "Your turn" or "Their turn" across the scene as the turn passes: in, a moment, out (css/polish.css).
+   * One foe is named ("The wolf's turn"). It takes no taps and blocks nothing.
+   */
+  let ribbonEl = null;
+  function showRibbon(side) {
+    if (!el.dialog.open) return;
+    if (!ribbonEl) {
+      ribbonEl = document.createElement('div');
+      ribbonEl.className = 'battle-ribbon';
+      ribbonEl.setAttribute('aria-hidden', 'true');
+      el.dialog.append(ribbonEl);
+    }
+    const foes = handlers.scene()?.battle.enemies().filter((e) => e.health > 0) ?? [];
+    const foe = foes.length === 1 ? (ENEMY_TYPES[foes[0].type]?.name ?? '') : '';
+    ribbonEl.textContent = side === 'player' ? 'Your turn' : foe ? `The ${foe.toLowerCase()}’s turn` : 'Their turn';
+    ribbonEl.dataset.side = side;
+    ribbonEl.classList.remove('is-shown');
+    void ribbonEl.offsetWidth;
+    ribbonEl.classList.add('is-shown');
+  }
+
   /** The place's terms, as pills under the turn: each tap says what it does. */
   function renderTerms(pills) {
     if (!el.terms) return;
@@ -454,7 +482,10 @@ export function createBattlePanel(el, handlers, report) {
           return btn;
         }));
       }
-      el.basics.replaceChildren(...basics.map((x) => button(`battle-basic hud-button${x.kind === 'endTurn' ? ' battle-basic--end' : ''}`, x.text, x.label, { key: `basic${x.kind}`, kind: x.kind },
+      // Use item is shown only when there is something to use (a greyed button that can never be pressed is clutter).
+      const shown = basics.filter((x) => x.kind !== 'use' || x.enabled);
+      el.basics.dataset.count = String(shown.length);
+      el.basics.replaceChildren(...shown.map((x) => button(`battle-basic hud-button${x.kind === 'endTurn' ? ' battle-basic--end' : ''}`, x.text, x.label, { key: `basic${x.kind}`, kind: x.kind },
         { enabled: x.enabled, armed: x.armed })));
       el.choices.replaceChildren(...choices.map((c, i) => button('battle-choice hud-button', c.text, c.label, { key: `choice${c.key}`, choice: String(i) })));
       el.choices.hidden = choices.length === 0;
@@ -516,6 +547,7 @@ export function createBattlePanel(el, handlers, report) {
     showToast(r.text ?? '', { show: false });
     const timeline = battleFx(r.events ?? []);
     handlers.onSound?.(soundsOf(timeline));
+    if (!r.ended) for (const rb of ribbonsOf(timeline)) setTimeout(() => showRibbon(rb.side), motion ? rb.at : 0);
     const shown = motion && timeline.duration > 0;
     if (shown) {
       fx = { t0: now(), timeline };

@@ -1070,6 +1070,13 @@ async function boot() {
     hud.showStatus(text.describePlayer(player));
     hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
     hud.showClock(clockText.describeClock(game.expedition, game.clock.turn));
+    hud.showTurn(game.expedition.status === 'active' ? game.clock.turn : null);
+    // "+6 turns" after a walk or a deed of several turns, once it has ended (never for a step by hand).
+    if (!travel.active) {
+      const passed = clockText.turnsCue(turnMark, game.clock.turn);
+      if (passed) hud.turnsPassed(passed);
+      turnMark = game.clock.turn;
+    }
     hud.setWaitEnabled(!travel.active && game.expedition.status === 'active');
     // Wait is held back on the first expedition, until an enemy has hunted you (when standing still is a choice).
     if (lastEvents.some((e) => e.type === 'enemyDetected')) seen.mark('shown:wait');
@@ -1119,6 +1126,11 @@ async function boot() {
     // A hint follows whatever dialog is now on top.
     hints.replace();
   }
+
+  /** The turn when the player was last idle (for the "+N turns" cue: clockText.turnsCue). */
+  let turnMark = -1;
+  /** Forget the mark (a load or a new world is no walk): the next refresh takes the turn as it is. */
+  const resetTurnMark = () => { turnMark = -1; };
 
   /** Has the weather mattered yet (it does once rain, fog or a storm has come)? Noted for good once it has. */
   function weatherMatters(kind) {
@@ -1688,6 +1700,7 @@ async function boot() {
 
   /** Put `next` in play (a new world or an imported save), save it, and show it. */
   function adopt(next, readout) {
+    resetTurnMark();
     travel.stop({ silent: true });
     battlePanel.close();
     useGame(next);

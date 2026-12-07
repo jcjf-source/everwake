@@ -34,7 +34,7 @@ function span(cls, text) {
 /** The line at a card's foot: its rarity and kind, and a charged card's uses as pips. */
 export function cardFoot(c) {
   const rarity = c.rarity && c.rarity !== 'common' ? `${c.rarity} ` : '';
-  if (c.kind === 'charged') return `${rarity}charged ${'◆'.repeat(c.charges ?? 0)}`.trim();
+  if (c.kind === 'charged') return `${rarity}charged · ${c.charges ?? 0} ${(c.charges ?? 0) === 1 ? 'use' : 'uses'}`.trim();
   return `${rarity}${c.school === 'magic' ? 'spell' : c.kind === 'technique' ? 'technique' : 'gear'}`;
 }
 

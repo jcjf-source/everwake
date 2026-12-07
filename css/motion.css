@@ -181,8 +181,8 @@
   .report-tiles.is-fresh .report-tile[data-key="insight"] { animation: tile-in 0.5s var(--ease-spring) backwards, tile-glow 1.6s ease-out 1.2s; animation-delay: calc(var(--i, 0) * 80ms + 120ms), 1.3s; }
   @keyframes tile-in { from { opacity: 0; transform: translateY(0.6rem) scale(0.94); } }
   @keyframes tile-glow {
-    0% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 rgba(232, 200, 128, 0); }
-    35% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 30px rgba(232, 200, 128, 0.7); }
+    0% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 rgba(236, 208, 140, 0); }
+    35% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 30px rgba(236, 208, 140, 0.7); }
     100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 18px rgba(201, 169, 92, 0.18); }
   }
   /* The Wake rising: the stretch gained sweeps in from its near end and fades, and the meter's edge glows a moment. */
@@ -298,7 +298,7 @@
   }
   .sanctuary-dialog .pack-row.is-flashed { animation: row-flash 0.55s ease-out; }
   @keyframes row-flash {
-    0% { background-color: rgba(232, 200, 128, 0.28); border-color: var(--gold-hi); }
+    0% { background-color: rgba(236, 208, 140, 0.28); border-color: var(--gold-hi); }
     100% { background-color: transparent; }
   }
 }

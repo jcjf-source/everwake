@@ -114,8 +114,15 @@ export const recoveryReason = (error) => `The save in this browser could not be 
 /** After a new world or an import replaced the damaged save. */
 export const BACKUP_KEPT = 'The damaged save was kept as a backup in this browser.';
 
-/** The readout on continuing a saved world. */
-export const describeContinued = (s) => `Welcome back · ${describeSummary(s)}`;
+/**
+ * The readout on continuing a saved world: "Welcome back to Misty-tarn-417 · expedition 3 under way".
+ * The world's name capitalised; the Wake's band is not repeated (the Wake bar is just above it).
+ */
+export const describeContinued = (s) => {
+  const name = String(s.seed ?? '').replace(/^./, (c) => c.toUpperCase());
+  const where = s.status === 'active' ? `expedition ${s.expedition} under way` : `expedition ${s.expedition} over · at the sanctuary`;
+  return `Welcome back to ${name} · ${where}`;
+};
 
 /** The readout after a save was imported. */
 export const describeImported = (s) => `Save loaded · ${describeSummary(s)}`;

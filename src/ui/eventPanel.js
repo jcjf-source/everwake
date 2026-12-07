@@ -170,9 +170,16 @@ export function createEventPanel(el, handlers) {
       label.textContent = c.text;
       body.append(label);
       if (c.detail) {
+        // A detail of numbers ("Deck 12 → 11 · Brace 2 → 1 copy") is one line per change, never broken mid-change.
         const s = document.createElement('span');
         s.className = 'event-option__risk';
-        s.textContent = c.detail;
+        const parts = /→/.test(c.detail) ? c.detail.split(' · ') : [c.detail];
+        s.replaceChildren(...parts.map((p) => {
+          const line = document.createElement('span');
+          line.className = 'event-option__detail-line';
+          line.textContent = p;
+          return line;
+        }));
         body.append(s);
       }
       b.append(head);

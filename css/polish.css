@@ -1,0 +1,411 @@
+/*
+ * The polish pass (2026-12-07): finishing over the whole interface. Loaded last.
+ * The shared tokens it uses (radii, elevation, motion, the gold scale) are on :root in css/main.css.
+ */
+
+/* ================================================================ everywhere */
+::selection { background: rgba(201, 169, 92, 0.45); color: #fff6de; }
+/* One focus ring: shown for the keyboard, never on a tap or when a dialog opens on its own. */
+:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 2px; }
+:focus:not(:focus-visible) { outline: none; }
+/* Scroll areas: a thin gold bar in its own gutter, never over a frame. */
+.world-dialog, .tabs__panel, .journal-list {
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold-line) transparent;
+}
+.world-dialog { scrollbar-gutter: stable; }
+
+/* A toggle that is on (music, coordinates, show everything) is lit, not filled: the gold fill is for
+   the one thing to do next. */
+.hud-button[aria-pressed="true"] {
+  color: var(--gold-hi);
+  background: linear-gradient(180deg, rgba(48, 46, 30, 0.95), rgba(26, 26, 18, 0.95));
+  border-color: var(--gold-hi);
+  box-shadow: inset 0 0 0 1px var(--gold-line), var(--elev-1);
+}
+
+/* ================================================================ scenes and picks */
+/* The number key: a small raised tile on the label's first line. */
+.event-option__key {
+  align-self: flex-start;
+  margin-top: 0.05rem;
+  border-radius: var(--r-sm);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.event-option { border-radius: var(--r-md); }
+/* The mark and its word: one fixed column, so every row's mark is in line. */
+.event-option__side { width: 4.5rem; justify-content: flex-start; }
+.event-option__tag { min-height: 1em; }
+/* The risk line is the scene's voice: its serif, between the chips and the next row. */
+.event-option__risk { font-family: var(--font-display); font-size: var(--fs-m); font-style: italic; color: #cfc8b6; margin-top: 0.1rem; }
+
+/* Pick tiles: everything from the top, so every title sits on one line across the row. */
+.event-pick .event-option__body { justify-content: flex-start; }
+.event-pick .battle-card, .event-pick__art { margin-block: 0.25rem 0.5rem; }
+.event-pick { border-radius: var(--r-md); }
+.event-pick .event-option__risk { text-wrap: balance; font-family: var(--font-ui); font-style: normal; }
+.event-option__detail-line { display: block; }
+/* Take nothing / Leave: a quiet button, not a dashed drop-zone (dashes mean "maybe"). */
+.event-option--skip {
+  justify-self: center;
+  width: auto;
+  min-width: 14rem;
+  max-width: 20rem;
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  border-style: solid;
+  background: rgba(13, 20, 18, 0.5);
+  color: var(--fog);
+}
+.event-option--skip .event-option__label { font-family: var(--font-display); font-size: var(--fs-l); letter-spacing: 0.04em; }
+.event-option--skip:hover { color: var(--parchment); border-color: var(--gold-line); background: rgba(13, 20, 18, 0.75); }
+
+@media (max-width: 620px) {
+  /* A card beside a tile's text on a phone: its name, picture and cost; the tile says the rest. */
+  .event-pick--card .battle-card { --card-w: 6.4rem; }
+  .event-pick--card .battle-card__about, .event-pick--card .battle-card__foot { display: none; }
+  /* A small card's name: the band's whole width, never broken mid-word. */
+  .event-pick--card .battle-card__name { font-size: max(calc(var(--card-w) * 0.105), 10px); padding-inline: calc(var(--card-w) * 0.03); margin-inline: calc(var(--card-w) * 0.04); overflow-wrap: normal; hyphens: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 440px) {
+  /* A phone: the mark goes into the row's corner, so the label and its chips have the width. */
+  .event-option:not(.event-pick) { position: relative; gap: 0.65rem; padding: 0.7rem 0.8rem; }
+  .event-option:not(.event-pick) .event-option__key { width: 1.8rem; height: 1.8rem; }
+  .event-option:not(.event-pick) .event-option__side { position: absolute; top: 0.55rem; right: 0.6rem; width: auto; }
+  .event-option:not(.event-pick) .event-option__side .event-option__mark { width: 2.1rem; height: 2.1rem; }
+  .event-option:not(.event-pick) .event-option__side .event-option__tag { display: none; }
+  .event-option:not(.event-pick) .event-option__body { padding-right: 2.5rem; }
+  .event-option__chips .chip { font-size: var(--fs-xs); padding: 0.12rem 0.5rem 0.12rem 0.38rem; }
+}
+
+/* ================================================================ the sanctuary's tabs and foot */
+/* On a narrow screen the tabs are one row that scrolls, fading at its edge, never two ragged rows. */
+@media (max-width: 480px) {
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 0.25rem;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs__tab, .sanctuary-dialog .tabs__tab { flex: 0 0 auto; padding: 0 0.7rem; font-size: var(--fs-s); letter-spacing: 0.02em; white-space: nowrap; }
+  /* Set out on one line, its expedition small under it. */
+  .sanctuary-foot .world-dialog__actions .hud-button--large { white-space: nowrap; letter-spacing: 0.02em; }
+}
+.set-out__next { display: block; font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.06em; opacity: 0.75; line-height: 1.1; }
+/* The "new" dot sits on the tab's word, not loose beside it. */
+.tabs__tab[data-new]::before { top: 0.3rem; right: 0.3rem; box-shadow: 0 0 0 2px var(--ink), 0 0 8px var(--gold-hi); }
+
+/* ================================================================ the menu */
+/* Graphics: one joined control, not four loose buttons. */
+#quality-control { display: inline-flex; gap: 0; border: 1px solid var(--gold-line); border-radius: var(--r-sm); overflow: hidden; }
+#quality-control .hud-button { flex: 1; border: 0; border-radius: 0; box-shadow: none; min-width: 0; }
+#quality-control .hud-button + .hud-button { border-left: 1px solid var(--gold-line); }
+#quality-control .hud-button[aria-pressed="true"] { background: rgba(201, 169, 92, 0.2); box-shadow: none; }
+@media (max-width: 480px) {
+  .setting-row { flex-direction: column; align-items: stretch; gap: 0.35rem; }
+  .setting-row__choices { width: 100%; }
+  .setting-row__choices .hud-button { flex: 1; }
+}
+
+/* ================================================================ the turn, beside the Wake */
+/* The meter across the top; under it the way home on the left and the turn on the right. */
+.wake-bar__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.6rem; }
+.wake-bar__row > .wake-bar__meter { grid-column: 1 / -1; }
+.wake-bar__turn {
+  position: relative;
+  justify-self: end;
+  font-family: var(--font-ui);
+  font-size: var(--fs-s);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--fog);
+  white-space: nowrap;
+  transition: color var(--dur-med);
+}
+.wake-bar__turn[hidden] { display: none; }
+/* "+6 turns": rises over the count after a long walk, stays, fades. */
+.wake-bar__turn-delta {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.25rem);
+  font-weight: 700;
+  color: var(--gold-300);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.wake-bar__turn.is-passing { color: var(--parchment); }
+.wake-bar__turn.is-passing .wake-bar__turn-delta { animation: turns-passed-still 2.4s linear forwards; }
+@keyframes turns-passed-still { 0%, 5% { opacity: 0; } 12%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .wake-bar__turn.is-passing .wake-bar__turn-delta { animation: turns-passed 2.35s var(--ease-out) forwards; }
+  @keyframes turns-passed {
+    0% { opacity: 0; transform: translateY(6px); }
+    5% { opacity: 0; transform: translateY(6px); }     /* a beat after the walk ends */
+    14% { opacity: 1; transform: translateY(0); }       /* in, 220ms */
+    74% { opacity: 1; transform: translateY(0); }       /* stays, 1.4s */
+    100% { opacity: 0; transform: translateY(-4px); }   /* out, 600ms */
+  }
+}
+/* The panel at the top says which expedition; the turn is by the Wake. (The clock line keeps the whole for screen readers.) */
+.hud-clock__sep, .hud-clock__turn { display: none !important; }
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  .wake-bar__row { display: flex; }
+}
+
+/* ================================================================ one hover, one press */
+/* What can be pressed lightens a shade and lights its edge, at one speed. */
+.tabs__tab, .journal-agenda__row, .journal-entry, .battle-term, .chip, .event-more, .battle-pile {
+  transition: background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast);
+}
+.tabs__tab:hover:not([aria-selected="true"]) { background: var(--surface-hover); color: var(--cream-50); }
+.journal-agenda__row:hover, .journal-entry:hover { background: var(--surface-hover); }
+.battle-term:hover { filter: brightness(1.15); }
+
+/* ================================================================ battle buttons: one family with the rest */
+/* Flee is a way out, not a deed: quiet. */
+.battle-basic[data-kind="flee"] { background: rgba(13, 20, 18, 0.55); color: var(--fog); border-color: var(--line); font-size: var(--fs-s); }
+.battle-basic[data-kind="flee"]:hover { color: var(--parchment); border-color: var(--gold-line); }
+.battle-basics[data-count="3"] { --basics: 3; }
+/* End turn: a plaque, chamfered, apart from the rest. */
+.battle-basic--end {
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  font-family: var(--font-display);
+  font-size: var(--fs-l);
+  letter-spacing: var(--track-display);
+  box-shadow: none;
+}
+
+/* ================================================================ battle */
+/* What a card comes to now: a coin like its cost's, half over the picture's edge. */
+.battle-card__numbers { left: calc(var(--card-w) * -0.02); bottom: calc(var(--card-w) * -0.04); gap: calc(var(--card-w) * 0.02); }
+.battle-card__number {
+  --coin: #8a3526;
+  --coin-hi: #d2705a;
+  padding: calc(var(--card-w) * 0.012) calc(var(--card-w) * 0.075) calc(var(--card-w) * 0.012) calc(var(--card-w) * 0.05);
+  color: #fff;
+  background: radial-gradient(circle at 35% 30%, var(--coin-hi), var(--coin) 70%);
+  border: 2px solid var(--card-ink, #1d2521);
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.45), 0 2px 3px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+.battle-card__number .glyph { color: #fff !important; }
+.battle-card__number[data-tone="block"] { --coin: #2f5b80; --coin-hi: #6f9cc4; }
+.battle-card__number[data-tone="ward"] { --coin: #4a3f80; --coin-hi: #8a7ccc; }
+.battle-card__number[data-tone="spell"] { --coin: #5a2f78; --coin-hi: #a070c8; }
+
+/* The frame says the card's kind: its name on a band of its colour, its picture in a bevelled window. */
+.battle-card__name {
+  margin: calc(var(--card-w) * 0.05) calc(var(--card-w) * 0.06) calc(var(--card-w) * 0.03);
+  padding-inline: calc(var(--card-w) * 0.12);
+  border-radius: calc(var(--card-w) * 0.03);
+  color: #f7efd8;
+  background: linear-gradient(180deg, var(--art-hi, #5a6a60), var(--art, #33403a));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 0 rgba(0, 0, 0, 0.4);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+}
+.battle-card__art { box-shadow: inset 0 0 0 1px #000, 0 0 0 2px var(--art, #33403a), 0 1px 0 3px rgba(255, 255, 255, 0.25); }
+/* A faint paper grain on every face. */
+.battle-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='80' height='80' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+}
+/* A card you can play now: a gold rim, so the hand reads at a glance. */
+.battle-hand .battle-card:not([disabled]):not(.is-fading):not(.is-waiting) {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(236, 208, 140, 0.7), 0 0 10px rgba(236, 208, 140, 0.35), 0 5px 12px rgba(0, 0, 0, 0.6);
+}
+
+/* Plates: a framed token under each figure; its intent in words only for a rider the mark can't show. */
+.battle-plate {
+  padding: 5px 10px 6px;
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, rgba(30, 40, 35, 0.94), rgba(10, 15, 13, 0.94));
+  border-color: var(--gold-line);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.battle-enemy__intent[data-rider="none"] {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+/* Health: glossy, framed, and a pale trail that shows the chunk just lost before it catches up. */
+.battle-bar { height: 20px; border: 2px solid #0a0f0d; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px #2c3a33; }
+.battle-bar s { position: absolute; inset: 0 auto 0 0; background: #f4e2b0; opacity: 0.85; text-decoration: none; transition: width 0.5s ease-out 0.35s; }
+.battle-bar i { background: linear-gradient(#e88a72 0 45%, #b04a36 55%, #8a3526); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.battle-plate--you .battle-bar i { background: linear-gradient(#a8d0a0 0 45%, #6a9866 55%, #4c7448); }
+.battle-bar b { line-height: 16px; }
+@media (prefers-reduced-motion: reduce) { .battle-bar s { transition: none; } }
+
+/* The turn passing: a ribbon across the scene, in and out. */
+.battle-ribbon {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  padding: 0.5rem 3.5rem;
+  font-family: var(--font-display);
+  font-size: var(--fs-xxl);
+  font-weight: 700;
+  letter-spacing: var(--track-display);
+  color: var(--cream-50);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  background: linear-gradient(90deg, transparent, rgba(13, 20, 18, 0.88) 18%, rgba(13, 20, 18, 0.88) 82%, transparent);
+  border-block: 1px solid var(--gold-line);
+  pointer-events: none;
+  opacity: 0;
+  white-space: nowrap;
+}
+.battle-ribbon[data-side="enemy"] { color: var(--danger-300); }
+.battle-ribbon.is-shown { animation: ribbon-still 1.1s linear forwards; }
+@keyframes ribbon-still { 0% { opacity: 0; } 15%, 70% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .battle-ribbon.is-shown { animation: ribbon 1.15s var(--ease-out) forwards; }
+  @keyframes ribbon {
+    0% { opacity: 0; transform: translate(calc(-50% - 40px), -50%); }
+    25% { opacity: 1; transform: translate(-50%, -50%); }
+    65% { opacity: 1; transform: translate(-50%, -50%); }
+    100% { opacity: 0; transform: translate(calc(-50% + 30px), -50%); }
+  }
+}
+/* A played card taking effect: a gold flash where it landed. */
+@media (prefers-reduced-motion: no-preference) {
+  .battle-card.is-resolving { animation: card-resolve 0.2s ease-out; }
+  @keyframes card-resolve { 0% { filter: brightness(1); } 40% { filter: brightness(1.6) drop-shadow(0 0 12px rgba(236, 208, 140, 0.9)); } 100% { filter: brightness(1.1); } }
+  .battle-pile.is-landing { animation: pile-land 0.18s ease-out; }
+  @keyframes pile-land { 50% { transform: scale(1.12); } }
+}
+/* The piles on a phone: the empty discard is an outline, not a dark blob. */
+.battle-pile.is-empty { outline: 1px dashed rgba(201, 169, 92, 0.4); outline-offset: -3px; }
+
+/* ================================================================ the sanctuary */
+/* Rows are cards: a framed tile each, its glyph in a well, the affordable ones lit. */
+.sanctuary-dialog .pack-row {
+  align-items: flex-start;
+  margin-bottom: 0.5rem;
+  padding: 0.75rem 0.9rem;
+  background: linear-gradient(180deg, rgba(201, 169, 92, 0.06), rgba(201, 169, 92, 0.01));
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.sanctuary-dialog .pack-row:has(.pack-button:not(:disabled)) { border-color: var(--gold-line); }
+.sanctuary-dialog .pack-row:has(.pack-button:disabled):not(.is-chosen) { opacity: 0.8; }
+.sanctuary-dialog .pack-row > .pack-button, .sanctuary-dialog .pack-row > .hud-button { align-self: center; }
+.pack-row__headline { align-items: flex-start; }
+.pack-row__glyph {
+  box-sizing: content-box;
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  padding: 0.35em;
+  border-radius: 50%;
+  background: rgba(201, 169, 92, 0.12);
+  border: 1px solid var(--gold-line);
+}
+/* A button you can press now is gold-tinted; one you can't stays plain. */
+.sanctuary-dialog .pack-button:not(:disabled):not([aria-pressed="true"]) {
+  background: rgba(201, 169, 92, 0.18);
+  border-color: var(--gold);
+  color: var(--cream-50);
+}
+.pack-button__cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-left: 0.45rem;
+  padding: 0 0.45rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-300);
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: var(--r-pill);
+}
+.pack-button__cost .glyph { width: 0.95em; height: 0.95em; }
+/* The waystone you set out from, and the background chosen: a gold rule, not a button shouting "Chosen". */
+.sanctuary-dialog .pack-row:has(.pack-button[aria-pressed="true"]), .wanderer__backgrounds .pack-row.is-chosen {
+  border-color: var(--gold-line);
+  border-left: 3px solid var(--gold-hi);
+  background: rgba(201, 169, 92, 0.08);
+}
+.sanctuary-dialog .pack-button[aria-pressed="true"], .wanderer__backgrounds .pack-row.is-chosen .pack-button {
+  background: none;
+  border-color: transparent;
+  color: var(--gold-hi);
+  box-shadow: none;
+}
+.wanderer__looks + *, .wanderer__backgrounds { margin-top: 1rem; }
+.wanderer__portrait { box-shadow: inset 0 0 0 4px #121a17, inset 0 0 0 5px rgba(201, 169, 92, 0.2), var(--elev-2); background: radial-gradient(circle at 50% 45%, rgba(236, 208, 140, 0.16), transparent 65%), rgba(10, 15, 13, 0.6); }
+
+/* The report: its tiles' "New best" never clipped; every chip one style. */
+.report-tiles { padding-top: 0.6rem; }
+.report-chips li {
+  padding: 0.16rem 0.6rem;
+  font-size: var(--fs-s);
+  font-weight: 600;
+  color: var(--gold-300);
+  background: color-mix(in srgb, var(--gold-300) 12%, rgba(10, 14, 12, 0.6));
+  border: 1px solid color-mix(in srgb, var(--gold-300) 45%, transparent);
+}
+
+/* ================================================================ the pack and the journal */
+.bag-cell:empty, .bag-cell.is-empty { min-height: 3.5rem; border-style: dashed; }
+.journal-agenda__kind {
+  display: inline-block;
+  margin-right: 0.45rem;
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--fog);
+}
+.journal-list { mask-image: linear-gradient(transparent, #000 1rem, #000 calc(100% - 1rem), transparent); }
+
+/* ================================================================ the HUD */
+/* The status panel keeps one width, whatever buttons it holds. */
+@media (min-width: 700px) {
+  .hud-info { width: 22rem; }
+}
+/* Health matches the Wake's meter; full health a quieter red, low health the full brick. */
+.hud-status--health { padding: 0.3rem 0.7rem; border-radius: var(--r-sm); }
+/* Names and states in the display face; numbers, buttons and labels in the interface face. */
+.hud-button--pack__label { font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 700; letter-spacing: var(--track-caps); text-transform: uppercase; }
+/* The readout: words over the map, not another box. */
+.hud-readout {
+  background: none;
+  border: 0;
+  padding: 0.2rem 0.6rem;
+  font-size: var(--fs-s);
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.9);
+}
+@media (max-width: 480px) {
+  .hud-readout { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100vw - 2rem); }
+  /* What can be done here: a list, one full-width button a row, its arrow at the end. */
+  .hud-actions-row { flex-direction: column; align-items: stretch; width: 100%; gap: 0.4rem; }
+  .hud-actions-row .hud-button { justify-content: flex-start; width: 100%; }
+}
+/* The map's buttons in two groups: zoom and turn, then where you are, the map, the journal. */
+.hud-zoom > :nth-child(4) { margin-bottom: 0.75rem; }
+
+/* The report: what it came to first (the numbers), then the bests, the Ledger, what was kept. */
+#panel-report:not([hidden]) { display: flex; flex-direction: column; }
+#report-summary { order: 0; }
+#report-tiles { order: 1; }
+#report-highlights { order: 2; }
+#report-ledger { order: 3; }
+#report-kept { order: 4; }
+#report-rows { order: 5; }
+#panel-report > :not(#report-summary):not(#report-tiles):not(#report-highlights):not(#report-ledger):not(#report-kept):not(#report-rows) { order: 6; }
+/* The Wake bar keeps one height through an expedition: the weather's line is held even while it has nothing to say. */
+.wake-bar__weather[hidden] { display: block; visibility: hidden; }
+.wake-bar__weather[hidden]::before { content: none; }
+.wake-bar__weather[hidden]:empty::after { content: "\00a0"; }

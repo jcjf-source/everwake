@@ -72,8 +72,11 @@ export function battleFx(events) {
   const burst = (who, style, at = t) => items.push({ at, kind: 'burst', who, style });
   const shake = (strength, at = t) => items.push({ at, kind: 'shake', strength });
   const fall = (who, at = t) => items.push({ at, kind: 'fall', who });
+  /** "Their turn" / "Your turn" across the scene as the turn passes (battlePanel shows it). */
+  const ribbon = (side, at) => items.push({ at, kind: 'ribbon', side });
   /** An enemy begins its act: a beat after whatever came before. */
   const beat = () => {
+    if (!enemyPhase) ribbon('enemy', t + pause);
     t = enemyPhase ? t + FX.step : t + pause + FX.step / 2;
     enemyPhase = true;
   };
@@ -193,7 +196,7 @@ export function battleFx(events) {
         break;
       }
       case 'battleArrived': sound('arrive', t + FX.step / 2); break;
-      case 'battleTurn': sound('turn', t + FX.step / 2); break;
+      case 'battleTurn': sound('turn', t + FX.step / 2); ribbon('player', t + FX.step / 2); break;
       case 'battleWon': sound('win', (enemyPhase ? t : t + pause) + 220); break;
       case 'battleDefeated': sound('lose', t + 200); break;
       case 'battleFled': sound('flee', t + (enemyPhase ? FX.step / 2 : 0)); break;
@@ -205,6 +208,9 @@ export function battleFx(events) {
   const duration = visual.length ? Math.max(...visual.map((x) => x.at + span(x))) : 0;
   return { items, pause, duration };
 }
+
+/** The turn ribbons of a timeline, in order: `[{ at, side }]` (`side`: 'enemy' or 'player'). */
+export const ribbonsOf = (fx) => fx.items.filter((x) => x.kind === 'ribbon').map((x) => ({ at: x.at, side: x.side })).sort((a, b) => a.at - b.at);
 
 /** The sounds of a timeline, in order: `[{ at, name }]`. */
 export const soundsOf = (fx) => fx.items.filter((x) => x.kind === 'sound').map((x) => ({ at: x.at, name: x.name })).sort((a, b) => a.at - b.at);

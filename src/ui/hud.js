@@ -90,6 +90,8 @@ export function createHud(el, handlers) {
   let readoutAt = 0;
   const motion = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+  /** The timer that ends "+N turns" (turnsPassed). */
+  let turnsTimer = null;
   return {
     /** Main feedback line (selection, route, travel progress). */
     showReadout(text, { kept = false } = {}) {
@@ -121,9 +123,35 @@ export function createHud(el, handlers) {
       el.health.setAttribute('aria-valuetext', text);
     },
     /**
-     * The expedition and turn ("Expedition 2 · turn 14"). Its two halves are their own spans, so where the
-     * line is too narrow for both beside the buttons (a phone held upright) the turn goes under the
-     * expedition, with no stray dot (css/main.css). The text read out is the same.
+     * The turn, on its chip beside the Wake ("Turn 113"; nothing between expeditions, when `turn` is null).
+     * The clock line keeps the whole text for screen readers; the panel shows only the expedition.
+     */
+    showTurn(turn) {
+      const chip = document.getElementById('turn-chip');
+      const count = document.getElementById('turn-count');
+      if (!chip || !count) return;
+      chip.hidden = turn === null;
+      const t = turn === null ? '' : `Turn ${turn}`;
+      if (count.textContent !== t) count.textContent = t;
+    },
+    /**
+     * "+6 turns" over the turn chip, just after a walk or a deed that took several turns: it rises in,
+     * stays a moment and fades (css/polish.css). A second one replaces the first rather than stacking.
+     */
+    turnsPassed(n) {
+      const chip = document.getElementById('turn-chip');
+      const delta = document.getElementById('turn-delta');
+      if (!chip || !delta || n < 1) return;
+      delta.textContent = `+${n} turns`;
+      chip.classList.remove('is-passing');
+      void chip.offsetWidth; // restart the animation
+      chip.classList.add('is-passing');
+      clearTimeout(turnsTimer);
+      turnsTimer = setTimeout(() => chip.classList.remove('is-passing'), 2600);
+    },
+    /**
+     * The expedition and turn ("Expedition 2 · turn 14"). Its two halves are their own spans; the panel
+     * shows the expedition only (the turn is on its chip by the Wake: showTurn), and the whole is read out.
      */
     showClock(text) {
       if (el.clock.textContent === text) return;

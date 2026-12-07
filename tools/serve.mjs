@@ -25,6 +25,7 @@ export const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
   '.mp3': 'audio/mpeg',
   '.glb': 'model/gltf-binary',
 };

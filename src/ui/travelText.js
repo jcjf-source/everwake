@@ -50,7 +50,8 @@ export const describeStepped = (label) => `Stepped to ${label}`;
 export const describeTravelling = (label, done, total) =>
   `Travelling to ${label} · step ${done} of ${total} · tap to stop`;
 
-export const describeArrived = (label, total) => `Arrived at ${label} · ${plural(total, 'step', 'steps')}`;
+// Each step is a turn: a finished walk says it in turns, the word the clock and its "+6 turns" use.
+export const describeArrived = (label, total) => `Arrived at ${label} · ${plural(total, 'turn', 'turns')}`;
 
 export const describeStopped = (label, done, total) =>
   `Stopped after ${done} of ${plural(total, 'step', 'steps')} · tap ${label} again to continue`;
