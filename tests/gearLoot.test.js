@@ -141,7 +141,8 @@ test('a cache pick offers a rolled piece, shown as gear in its rarity, and takin
   }
   assert.ok(shown >= 25, 'deep gear is almost never plain');
   assert.equal(eventText.bundleRarity({ healingPotion: 1 }), null);
-  assert.equal(eventText.bundleRarity({ 'shortSword+keen:2+quickening': 1, shortSword: 1 }), 'rare');
+  assert.equal(eventText.bundleRarity({ 'shortSword+keen:2+quickening': 1, shortSword: 1 }), 'uncommon');
+  assert.equal(eventText.bundleRarity({ 'shortSword+rending': 1, shortSword: 1 }), 'rare');
 });
 
 // ---------------------------------------------------------------- enemies and elites
@@ -158,9 +159,11 @@ test('skeletons and husks can leave gear; elites and champions always leave a pi
     const elite = rollEliteGear(11, { type: 'wolf', home, elite: [a] });
     assert.equal(elite, rollEliteGear(11, { type: 'wolf', home, affixes: [a] }));
     assert.ok(itemDef(elite).affixes.length >= ELITE.gear.atLeast);
+    assert.ok(['rare', 'epic'].includes(rarityOf(elite)), 'an elite’s piece carries a rider at least');
     assert.ok(gearFrom({ type: 'wolf', home, elite: [a] }).includes(elite), 'it is in the loot');
     const champion = rollEliteGear(11, { type: 'wolf', home, elite: [a, b] });
-    assert.ok(itemDef(champion).affixes.length >= CHAMPION.gear.atLeast);
+    // A champion's: a legendary, or a rider and a link at least.
+    assert.ok(rarityOf(champion) === 'legendary' || (itemDef(champion).affixes.length >= CHAMPION.gear.atLeast && rarityOf(champion) === 'epic'), champion);
     assert.equal(rollEliteGear(11, { type: 'wolf', home, elite: [] }), null);
     // The entry roll is unchanged by being an elite: an elite's loot is its kind's, and the piece.
     assert.deepEqual(rollLootEntry(11, { type: 'wolf', home, elite: [a] }), rollLootEntry(11, { type: 'wolf', home }));

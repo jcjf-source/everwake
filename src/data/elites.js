@@ -19,7 +19,9 @@
  *    (inner, mid, deep). Champions are rolled first; there are none in the
  *    Inner Wilds;
  *  - `gear`: the piece of gear one leaves as well as its loot, rolled for
- *    `tier` with at least `atLeast` affixes (data/gearLoot.js,
+ *    `tier` with at least `atLeast` affixes and at least the `grade` (a
+ *    rider for an elite, a link for a champion), or with `legendary`, a
+ *    legendary piece one time in LEGENDARY_ODDS (data/gearLoot.js,
  *    world/enemyPlacement.js rollEliteGear);
  *  - `reward`: the plainest rarity the technique offered after beating one
  *    can be (data/battleCards.js RARITIES).
@@ -57,8 +59,8 @@ export const KEPT_APART = Object.freeze([Object.freeze({ affixes: Object.freeze(
 export const together = (a, b, tier) => !KEPT_APART.some((k) => tier < k.from && k.affixes.includes(a) && k.affixes.includes(b) && a !== b);
 
 export const RANKS = Object.freeze({
-  elite: Object.freeze({ id: 'elite', name: 'Elite', affixes: 1, health: 1.4, chance: Object.freeze([0.15, 0.18, 0.24]), reward: 'rare', gear: Object.freeze({ tier: 'mid', atLeast: 1 }) }),
-  champion: Object.freeze({ id: 'champion', name: 'Champion', affixes: 2, health: 1.6, chance: Object.freeze([0, 0.03, 0.06]), reward: 'epic', gear: Object.freeze({ tier: 'deep', atLeast: 2 }) }),
+  elite: Object.freeze({ id: 'elite', name: 'Elite', affixes: 1, health: 1.4, chance: Object.freeze([0.15, 0.18, 0.24]), reward: 'rare', gear: Object.freeze({ tier: 'mid', atLeast: 1, grade: 'rider' }) }),
+  champion: Object.freeze({ id: 'champion', name: 'Champion', affixes: 2, health: 1.6, chance: Object.freeze([0, 0.03, 0.06]), reward: 'epic', gear: Object.freeze({ tier: 'deep', atLeast: 2, grade: 'link', legendary: true }) }),
 });
 
 /** An elite's numbers (RANKS.elite). */

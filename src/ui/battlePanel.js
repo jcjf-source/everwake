@@ -55,7 +55,7 @@ import { drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTil
 import { hexEquals } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
 import {
-  actionOf, battleAttackButton, battleGuardButton, battleSkillButton, battleGlow, battleKeepButton, battlePlays, battleEnemies, battleThreat, battleHandButtons, battlePouchButtons, battleBasicButtons,
+  actionOf, battleAttackButton, battleGuardButton, battleSkillButton, battleGlow, battleKeepButton, battleKindleButton, battlePlays, battleEnemies, battleThreat, battleHandButtons, battlePouchButtons, battleBasicButtons,
   battleTable, choiceButtons, describeBattleStatus, battleTermPills, describeHint, keepDue, keepToggled, pickChoice, shownOf, startChoice, tagNote, tagAffix, tagGlyph, turnIsSpent,
 } from './battleText.js';
 import { battleFx, effectsAt, ribbonsOf, soundsOf, visualsAt, FX } from './battleFx.js';
@@ -110,6 +110,10 @@ export function createBattlePanel(el, handlers, report) {
   /** Keep has been pressed: the next tap on a card marks it to keep. And the hand indexes marked, for End turn. */
   let keepAsked = false;
   let kept = [];
+  /** Kindling is turned off (`#battle-kindle`): a Kindled card plays as written, keeping its Glow. For this fight. */
+  let kindleOff = false;
+  /** `source` as it would play now: a hand card told not to kindle while kindling is off. */
+  const asSource = (source) => (source?.kind === 'card' && kindleOff ? { ...source, kindle: false } : source);
   let lastView = null;
   let sig = null;
   let plateSig = null;
@@ -359,8 +363,8 @@ export function createBattlePanel(el, handlers, report) {
    */
   function lookOf(battle) {
     const sel = selectedId(battle);
-    if (drag) return { sel, p: drag.why ? null : shownOf(battle, { kind: 'card', index: drag.index }, aim ?? sel) };
-    return { sel, p: shown ? shownOf(battle, shown, sel) : null };
+    if (drag) return { sel, p: drag.why ? null : shownOf(battle, asSource({ kind: 'card', index: drag.index }), aim ?? sel) };
+    return { sel, p: shown ? shownOf(battle, asSource(shown), sel) : null };
   }
   /** A preview as marks under the enemies it touches: `[{ id, text, kills }]` ("−4", "Blocked"). */
   function marksOf(p) {
@@ -519,9 +523,10 @@ export function createBattlePanel(el, handlers, report) {
     el.bar?.append(b);
     return b;
   }
-  const attackEl = actButton('attack', ['name', 'sum', 'why', 'num', 'glow']);
-  const guardEl = actButton('guard', ['name', 'why', 'num', 'glow']);
-  const skillEl = actButton('skill', ['name', 'why', 'num', 'glow']);
+  // (`rider`: the shorts of the riders and links the gear puts on it, ui/battleText.js barRiders; `why` takes its place when refused.)
+  const attackEl = actButton('attack', ['name', 'sum', 'why', 'num', 'glow', 'rider']);
+  const guardEl = actButton('guard', ['name', 'why', 'num', 'glow', 'rider']);
+  const skillEl = actButton('skill', ['name', 'why', 'num', 'glow', 'rider']);
   /** What a bar button says of itself: its label, whether it can be pressed, and "used" once the bar is. */
   function markAct(b, x) {
     b.setAttribute('aria-label', x.label);
@@ -531,8 +536,9 @@ export function createBattlePanel(el, handlers, report) {
   }
   /** Fill the Attack button (ui/battleText.js battleAttackButton): its verb, what it would deal, how that adds up, or why not. */
   function renderAttack(a) {
-    const [name, sum, why, num, glow] = attackEl.children;
+    const [name, sum, why, num, glow, rider] = attackEl.children;
     setText(glow, a.glow ? `+${a.glow} Glow` : '');
+    setText(rider, a.why || a.used ? '' : a.rider);
     setText(name, a.verb);
     setText(sum, a.why ? '' : a.sum);
     setText(why, a.used ? 'used' : a.why);
@@ -545,8 +551,9 @@ export function createBattlePanel(el, handlers, report) {
   }
   /** Fill the Guard button (battleGuardButton): the block it would give, or "used". */
   function renderGuard(g) {
-    const [name, why, num, glow] = guardEl.children;
+    const [name, why, num, glow, rider] = guardEl.children;
     setText(glow, g.glow ? `+${g.glow} Glow` : '');
+    setText(rider, g.why || g.used ? '' : g.rider);
     setText(name, g.verb);
     setText(why, g.used ? 'used' : g.why);
     if (num.dataset.reads !== String(g.block)) {
@@ -563,8 +570,9 @@ export function createBattlePanel(el, handlers, report) {
     skillEl.hidden = !s;
     el.bar?.toggleAttribute('data-skill', !!s);
     if (!s) return;
-    const [name, why, num, glow] = skillEl.children;
+    const [name, why, num, glow, rider] = skillEl.children;
     setText(name, s.name);
+    setText(rider, s.why || s.used ? '' : s.rider);
     setText(why, s.used ? 'used' : s.short ? '' : s.why);
     setText(glow, s.used ? '' : s.short ? `needs ${s.cost} Glow` : `${s.cost} Glow`);
     skillEl.toggleAttribute('data-short', s.short);
@@ -644,10 +652,11 @@ export function createBattlePanel(el, handlers, report) {
     // (A kept card that has left the hand, by whatever way, is kept no longer.)
     const held = b.handCards();
     kept = kept.filter((i) => held[i] && !held[i].retain);
-    const cards = battleHandButtons(b, look.sel, kept);
+    const cards = battleHandButtons(b, look.sel, kept, { kindle: !kindleOff });
     const belt = battlePouchButtons(b, look.sel);
     const basics = battleBasicButtons(b, pending, kept);
     const keep = battleKeepButton(b, { on: keepAsked || keepDue(b), kept });
+    const kindle = battleKindleButton(b, { off: kindleOff });
     const attack = battleAttackButton(b, look.sel, sc.verb ?? 'Attack');
     const guard = battleGuardButton(b);
     const skill = battleSkillButton(b, look.sel);
@@ -655,7 +664,7 @@ export function createBattlePanel(el, handlers, report) {
     const choices = pending ? choiceButtons(b, pending) : [];
     // Nothing left but to end the turn: End turn is lit (the turn is never ended for you).
     const spent = turnIsSpent(b);
-    const next = JSON.stringify([table, cards, belt, basics, keep, attack, guard, skill, plays, choices.map((c) => c.key), !!pending, spent]);
+    const next = JSON.stringify([table, cards, belt, basics, keep, kindle, attack, guard, skill, plays, choices.map((c) => c.key), !!pending, spent]);
     if (next !== sig) {
       sig = next;
       const focusKey = el.dialog.contains(document.activeElement) ? document.activeElement.dataset.key ?? null : null;
@@ -693,7 +702,8 @@ export function createBattlePanel(el, handlers, report) {
       }
       // Use item is shown only when there is something to use (a greyed button that can never be pressed is clutter).
       // Keep stands with them, before End turn (it is no battle action: it says which card End turn keeps).
-      const basicsShown = basics.filter((x) => x.kind !== 'use' || x.enabled).flatMap((x) => (x.kind === 'endTurn' ? [keep, x] : [x]));
+      // Kindle stands first while a Kindled card is in hand: it is a switch, lit while kindling is on.
+      const basicsShown = basics.filter((x) => x.kind !== 'use' || x.enabled).flatMap((x) => (x.kind === 'endTurn' ? [...(kindle.shown ? [kindle] : []), keep, x] : [x]));
       el.basics.dataset.count = String(basicsShown.length);
       el.basics.replaceChildren(...basicsShown.map((x) => {
         // "End turn · keep Brace · +1 Glow": what is kept, and the Glow for energy left, are a part of their own, under the words (the first dot is not shown).
@@ -702,6 +712,7 @@ export function createBattlePanel(el, handlers, report) {
         const btn = button(`battle-basic battle-basic--${x.kind === 'endTurn' ? 'end' : x.kind} hud-button`, text, x.label, { key: `basic${x.kind}`, kind: x.kind }, { enabled: x.enabled, armed: x.armed });
         if (more) { const sep = part('span', 'battle-basic__sep'); sep.textContent = ' · '; const m = part('span', 'battle-basic__more'); m.textContent = more; btn.append(sep, m); }
         if (x.kind === 'keep') btn.id = 'battle-keep';
+        if (x.kind === 'kindle') { btn.id = 'battle-kindle'; btn.setAttribute('aria-pressed', String(!x.off)); btn.classList.toggle('is-off', x.off); }
         if (x.kind === 'endTurn' && spent) btn.classList.add('is-due');
         return btn;
       }));
@@ -803,11 +814,14 @@ export function createBattlePanel(el, handlers, report) {
 
   /** The control `source` stands for, as its button says it: `{ title, enabled, why }`, or null. */
   function controlOf(battle, source, sel) {
-    if (source.kind === 'attack') { const a = battleAttackButton(battle, sel, handlers.scene()?.verb ?? 'Attack'); return { title: a.verb, enabled: a.enabled, why: a.why }; }
-    if (source.kind === 'guard') { const g = battleGuardButton(battle); return { title: g.verb, enabled: g.enabled, why: g.why }; }
-    if (source.kind === 'skill') { const s = battleSkillButton(battle, sel); return s && { title: s.name, enabled: s.enabled, why: s.why }; }
+    // (A refused bar button's toast also gives the full line of each rider and link on it.)
+    const said = (x) => `${x.why}${x.riders ? `. ${x.riders}` : ''}`;
+    if (source.kind === 'attack') { const a = battleAttackButton(battle, sel, handlers.scene()?.verb ?? 'Attack'); return { title: a.verb, enabled: a.enabled, why: said(a) }; }
+    if (source.kind === 'guard') { const g = battleGuardButton(battle); return { title: g.verb, enabled: g.enabled, why: said(g) }; }
+    if (source.kind === 'skill') { const s = battleSkillButton(battle, sel); return s && { title: s.name, enabled: s.enabled, why: said(s) }; }
+    if (source.kind === 'kindle') { const k = battleKindleButton(battle, { off: kindleOff }); return { title: 'Kindle', enabled: k.enabled, why: 'no Kindled card in hand' }; }
+    if (source.kind === 'card') return battleHandButtons(battle, sel, [], { kindle: !kindleOff })[source.index] ?? null;
     if (source.kind === 'keep') { const k = battleKeepButton(battle); return { title: k.text, enabled: k.enabled, why: k.why }; }
-    if (source.kind === 'card') return battleHandButtons(battle, sel)[source.index] ?? null;
     if (source.kind === 'pouch') return battlePouchButtons(battle, sel).find((c) => c.index === source.index) ?? null;
     const basic = battleBasicButtons(battle, null).find((x) => x.kind === source.kind);
     return basic ? { title: basic.text, enabled: basic.enabled, why: basic.why } : null;
@@ -832,6 +846,12 @@ export function createBattlePanel(el, handlers, report) {
       return;
     }
     if (!c.enabled) { showToast(`${c.title}: ${c.why}`); return; }
+    if (source.kind === 'kindle') {
+      kindleOff = !kindleOff;
+      showToast(kindleOff ? 'Kindling off: Kindled cards play as written and keep your Glow.' : 'Kindling on: Kindled cards spend Glow for their better form.');
+      render();
+      return;
+    }
     if (source.kind === 'keep') {
       keepAsked = !keepAsked;
       if (keepAsked || keepDue(sc.battle)) showToast('Tap a card to keep it for next turn.');
@@ -847,7 +867,7 @@ export function createBattlePanel(el, handlers, report) {
       else { pending = r.pending; render(); }
       return;
     }
-    const action = actionOf(sc.battle, source.kind === 'endTurn' ? { kind: 'endTurn', keep: kept } : source, sel);
+    const action = actionOf(sc.battle, source.kind === 'endTurn' ? { kind: 'endTurn', keep: kept } : asSource(source), sel);
     if (action) take(action);
   }
   // The pips: a tap says the rule.
@@ -1027,7 +1047,7 @@ export function createBattlePanel(el, handlers, report) {
       onDragStart(index) {
         const sc = handlers.scene();
         if (!sc || busy()) return false;
-        const card = battleHandButtons(sc.battle, selectedId(sc.battle))[index];
+        const card = battleHandButtons(sc.battle, selectedId(sc.battle), [], { kindle: !kindleOff })[index];
         if (!card) return false;
         const several = sc.battle.enemies().filter((x) => x.health > 0).length > 1;
         drag = { index, aimed: card.enabled && several && !!sc.battle.handCards()[index]?.target, why: card.enabled ? '' : `${card.title}: ${card.why}` };
@@ -1054,7 +1074,7 @@ export function createBattlePanel(el, handlers, report) {
         if (why) { if (lifted) showToast(why); render(); return; }
         // Dropped on an enemy, that enemy is the selected one from here on.
         if (pointed !== null) selected = pointed;
-        const action = sc && (aimed ? pointed !== null : lifted) ? actionOf(sc.battle, { kind: 'card', index }, selectedId(sc.battle)) : null;
+        const action = sc && (aimed ? pointed !== null : lifted) ? actionOf(sc.battle, asSource({ kind: 'card', index }), selectedId(sc.battle)) : null;
         if (action) take(action); else render();
       },
       onDragEnd() {
@@ -1077,6 +1097,7 @@ export function createBattlePanel(el, handlers, report) {
         shown = null;
         keepAsked = false;
         kept = [];
+        kindleOff = false;
         sig = null;
         plateSig = null;
         plateRoom = PLATE_ROOM;

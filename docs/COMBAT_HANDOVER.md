@@ -1,6 +1,6 @@
 # Combat overhaul: where it stopped and what is left
 
-**Written:** 2026-12-07. **Branch:** `feature/combat-lantern-bar` (from main at `16eb698`). **Nothing is committed.**
+**Written:** 2026-12-07; updated 2026-12-07 after step 4 was built. Steps 1–3 are merged to main (PR #101). Step 4 is on branch `feature/combat-step4` (from main at `b7f189e`), one commit, not pushed: it was handed over as a patch.
 
 The plan is [COMBAT_OVERHAUL.md](COMBAT_OVERHAUL.md) ("the Lantern Bar"). Its section numbers are used below. All its decisions are approved by the owner, including press-shows/release-does on touch, the ten `quick` cards, Ashbolt as the staff's skill, Kindled Rend at +1 Bleed, and Rending as "Bleed 2 on an enemy that isn't bleeding".
 
@@ -11,13 +11,14 @@ The plan is [COMBAT_OVERHAUL.md](COMBAT_OVERHAUL.md) ("the Lantern Bar"). Its se
 | 1 Honest numbers | §4 | yes | n/a (no rule change) | yes, 10 of 12 findings fixed |
 | 2 One button, two cards | §5 | yes (engine, saves, tests, UI) | **no** | **no** |
 | 3 Glow and weapon skills | §6 | yes (engine, saves, tests, UI) | **no** | **no** |
-| 4 Loot that changes what you do | §7 | **no** | no | no |
+| 4 Loot that changes what you do | §7 | yes (engine, saves, tests, UI) | **no** | **no** |
 
-- Save versions now: `SAVE_VERSION = 39`, `BATTLE_SAVE_VERSION = 13`. Step 4 takes them to 40 and 14.
-- Last verification (2026-12-07, after step 3's UI):
-  - `npm test`: 873 pass, 0 fail.
-  - `npm run fuzz`: no failures (run after the last `src/` edit).
-  - `npm run check:browser`: **not green**. Every battle check passes; the one failing check is "console clean", on `The AudioContext encountered an error from the audio device or the WebAudio renderer`. See "Open questions".
+- Save versions now: `SAVE_VERSION = 40`, `BATTLE_SAVE_VERSION = 14`.
+- Last verification (2026-12-07, after step 4's UI, in a Linux cloud session):
+  - `npm test`: 896 pass, 0 fail (new: `tests/gearRules.test.js`; two step 4 fights in `tests/preview.test.js`).
+  - `npm run fuzz`: no failures, after the last `src/` edit.
+  - `npm run check:browser`: every battle check passes at 1280×800, 390×844 and 844×390. Two things fail, and both come from the environment: a WebGL "GPU stall due to ReadPixels" console warning (unchanged `main` gives the same warning on that machine), and 1440×900, which crashes at page load (a known cloud headless problem). The AudioContext error from James's machine did not appear there.
+- What step 4 built, with its API shapes: `docs/TECHNICAL.md`, "Loot that changes what you do: the rules".
 - Every number in steps 2 and 3 is the plan's starting value. Fights may be too easy or too hard until the sims phase is done.
 - What each stage built, with exact API shapes and its own list of loose ends: [combat-handover/reports/](combat-handover/reports/).
 
@@ -29,23 +30,34 @@ The owner asked for this order: **build everything first, then build and run the
 
 ### 1. Build step 4 (§7)
 
-Engine, then UI. Not started; no file has been touched for it.
+Built 2026-12-07. Deviations from §7:
 
-- [ ] Rarity by what a piece carries; `kind: 'rider' | 'link'` on affixes; `gearProblem` limits; `gearRarity` takes the piece.
-- [ ] The ten riders and four links as number rules (`BATTLE_RULE_DEFAULTS`, `GEAR_RULES`), highest value across pieces, not the sum.
-- [ ] Engine behaviour of each rule as §7 "Engine" says (`free`, `edge`, `brace` flags; `bothHands`).
-- [ ] The five legendaries, including the Emberblade and `drawLess`.
-- [ ] Kindled cards: the `kindled` field, `kindle: false` on the card action, the three Kindled techniques.
-- [ ] `gearLoot.js`: grade weights per tier, grade floors for elites and champions, legendary drops (stair warden always; 1 in 5 for a champion's piece).
-- [ ] `battle.preview` stays exact for every new rule (extend `tests/preview.test.js`).
-- [ ] Saves to 40 and 14; `restoreChecked` validates every new field.
-- [ ] Tests: `gear.test.js`, `gearLoot.test.js`, one table test of every rule, Kindled with Glow / without / `kindle: false`.
-- [ ] UI: `RULE_LINES` and a `short` (10 characters or fewer) per rider and link; `.battle-act__rider` on the bar; live links marked on cards; Twin-wick bar, three play pips, keep two; `.is-lit` and `#battle-kindle`; rarity, rider and link lines in loot popups, the Pack, the Armory and summary chips.
-- [ ] Docs: TECHNICAL, CHANGELOG (save format), ROADMAP, GAME_DESIGN.
+- The Storm lantern gives a Brace (every off-hand piece gives a card) and 1 defense.
+- A legendary can't be tempered, and salvages like a piece with six levels. Tempering adds number affixes only.
+- `player.handPlays` (hand cards this turn, for embers) is a field the plan doesn't name. Embers counts the energy actually paid (a vigil-free card pays 0).
+- Links wait for a card that can use them: `edge` for a striking non-spell card, `brace` for a block card. A card in between doesn't use them up.
+- `options()` doesn't list `kindle: false` variants; the bots will need to add them.
+- The Kindle switch reads "Kindle" and dims when off (state in `aria-pressed`). Card tags sit top right.
+- A refused third card now says "the turn's cards are played" (true under the Gambler's knuckle too).
+- Shorts chosen: `+Bleed 2`, `+Burn 2`, `Expose 1`, `reach`, `+2 stagger`, `+2 if bare`, `+Ward 1`, `+1 Glow`, `+1 start`, `kill +1`, `next free`, `next +2`, `2nd +Glow`, `next +3 bl`. Rename freely; ≤10 characters.
+
+
+
+- [x] Rarity by what a piece carries; `kind: 'rider' | 'link'` on affixes; `gearProblem` limits; `gearRarity` takes the piece.
+- [x] The ten riders and four links as number rules (`BATTLE_RULE_DEFAULTS`, `GEAR_RULES`), highest value across pieces, not the sum.
+- [x] Engine behaviour of each rule as §7 "Engine" says (`free`, `edge`, `brace` flags; `bothHands`).
+- [x] The five legendaries, including the Emberblade and `drawLess`.
+- [x] Kindled cards: the `kindled` field, `kindle: false` on the card action, the three Kindled techniques.
+- [x] `gearLoot.js`: grade weights per tier, grade floors for elites and champions, legendary drops (stair warden always; 1 in 5 for a champion's piece).
+- [x] `battle.preview` stays exact for every new rule (extend `tests/preview.test.js`).
+- [x] Saves to 40 and 14; `restoreChecked` validates every new field.
+- [x] Tests: `gear.test.js`, `gearLoot.test.js`, one table test of every rule, Kindled with Glow / without / `kindle: false`.
+- [x] UI: `RULE_LINES` and a `short` (10 characters or fewer) per rider and link; `.battle-act__rider` on the bar; live links marked on cards; Twin-wick bar, three play pips, keep two; `.is-lit` and `#battle-kindle`; rarity, rider and link lines in loot popups, the Pack, the Armory and summary chips.
+- [x] Docs: TECHNICAL, CHANGELOG (save format), ROADMAP, GAME_DESIGN.
 
 ### 2. Build the sims, run them, tune (§5, §6, §7 "Bots and balance")
 
-- [ ] Teach the bots. `tools/sim` is only partly updated: an earlier agent was stopped midway through teaching step 2's rules, so treat what is there as unverified. Still needed:
+- [ ] Teach the bots. Step 4 left `tools/sim` alone apart from the bots staying legal (the fuzz passes). `tools/sim` is only partly updated: an earlier agent was stopped midway through teaching step 2's rules, so treat what is there as unverified. Still needed:
   - fixed builds with 3 copies, a weapon, and no `cleave`;
   - `keepOf(b)` shared by `battleBots.mjs` and `policy.mjs`;
   - the reader's position key holding the new state (bar used, `played`, `glow`, `dimmed`, `skilled`, and step 4's `free`, `edge`, `brace`);
@@ -84,6 +96,9 @@ Then fix what is confirmed, and finish with `npm test`, `npm run check:browser` 
 - [ ] Commit, push and open the PR when the owner asks. Decide then whether `docs/combat-handover/` and this file are kept or deleted.
 
 ## Open questions and known loose ends
+
+- **Step 4 screen, not yet seen everywhere:** only phone 390×844 was screenshotted with riders (`battle-shot.mjs --gear a,b`). Not seen: the rider line on a bar button with both a rider and a link at 844×390 and on desktop (it now wraps to a second line and makes the bar taller), the Twin-wick bar, a Kindle switch with four other basics on a sideways phone, a loot popup or Armory row with a legendary. `check-world.mjs` has no step 4 checks yet.
+- **Card tags** ("−1 Glow", "free", "+2") sit top right of a card and can be hidden by the next card in the fan.
 
 - **The audio console error.** `check:browser` fails "console clean" on an AudioContext device error, once per viewport. The count varies between runs of the same code (four in one run, one in the next: 383 ok, 1 failure), which points at the machine but does not prove it. It first appeared during step 2's UI work; no agent touched audio code, and none proved whether it is the machine or the branch. First thing to do: run `npm run check:browser` on a clean checkout of main on the same machine.
 - **Battle log wording.** Confirm the log uses the weapon's verb everywhere; `expeditionText` said "with a plain strike" and did not read `bestHit.verb` when last checked.

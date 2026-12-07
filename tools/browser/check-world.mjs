@@ -461,7 +461,7 @@ async function verifyBattle(name, mobile = false) {
   check(pl.spent === 2 && pl.label === 'Cards: 2 of 2 played', `two cards played fill both pips ("${pl.label}")`);
   const hand = () => ev(`[...document.querySelectorAll('#battle-hand .battle-card[data-key]')].map((b) => { const r = b.getBoundingClientRect(); return { card: b.dataset.card, off: b.getAttribute('aria-disabled') === 'true', label: b.getAttribute('aria-label'), kept: b.classList.contains('is-kept'), x: r.left + r.width * 0.2, y: r.top + r.height * 0.4 }; })`);
   let cards = await hand();
-  check(cards.length > 0 && cards.every((c) => c.off && /\(two cards played\)$/.test(c.label)), `a third card is refused, and says "two cards played" (${cards.length} left in hand)`);
+  check(cards.length > 0 && cards.every((c) => c.off && /\(the turn’s cards are played\)$/.test(c.label)), `a third card is refused, and says "the turn’s cards are played" (${cards.length} left in hand)`);
   await s.wait(1200);
   check((await bturn()) === t0, 'with the bar used and two cards played the turn waits for End turn');
   check(await ev(`!!document.querySelector('#battle-basics .battle-basic--end.is-due')`), 'End turn is lit');

@@ -27,7 +27,7 @@ import { SITE_GUARDS, GUARD_FROM } from '../data/guards.js';
 import { TIER_IDS, tierIndexAt } from './tiers.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { pickWeighted, lootItems, lootCard } from '../data/items.js';
-import { resolveGear, rollGear } from '../data/gearLoot.js';
+import { resolveGear, rollGear, rollLegendary, LEGENDARY_ODDS } from '../data/gearLoot.js';
 import { rankOf } from '../data/elites.js';
 import { hexDistance, hexNeighbor } from './hex.js';
 
@@ -145,7 +145,9 @@ export function rollEliteGear(seedNumber, enemy) {
   const rank = rankOf(enemy.elite ?? enemy.affixes);
   if (!rank?.gear) return null;
   const s = (seedNumber ^ SALT) >>> 0;
-  return rollGear(hashInts(s, enemy.home.q, enemy.home.r, 78), rank.gear.tier, { atLeast: rank.gear.atLeast });
+  const u = hashInts(s, enemy.home.q, enemy.home.r, 78);
+  if (rank.gear.legendary && hashInts(u, 0x1e6) % LEGENDARY_ODDS === 0) return rollLegendary(u);
+  return rollGear(u, rank.gear.tier, { atLeast: rank.gear.atLeast, grade: rank.gear.grade ?? 'plain' });
 }
 
 /** The items `enemy` leaves (`{}` when its loot is a card), and an elite's gear. */

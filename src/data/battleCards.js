@@ -81,6 +81,11 @@
  *    needs an `attack`), and cards, energy or block when played;
  * `plus` (gear cards and techniques) is what honing changes
  * (systems/deck.js): the fields it replaces, with its own `about`.
+ * `kindled: { glow, …overrides }` (techniques): played from the hand with
+ * that much Glow (1 to GLOW_MAX), the card spends it and plays with the
+ * overrides (KINDLE_FIELDS), unless told not to (systems/battle.js). Its
+ * `about` says "Kindled", and no other card's does. A honed form may
+ * change it (`plus.kindled`).
  */
 
 const defs = [
@@ -121,6 +126,10 @@ const defs = [
   { id: 'bulwark', name: 'Bulwark', kind: 'technique', tier: 2, rarity: 'uncommon', cost: 2, about: '12 block.', block: 12, plus: { about: '16 block.', block: 16 } },
   { id: 'lowGuard', name: 'Low Guard', kind: 'technique', tier: 2, rarity: 'uncommon', cost: 1, about: '4 block. Stagger an enemy for 1 turn.', block: 4, aim: true, stagger: 1, plus: { about: '6 block. Stagger an enemy for 2 turns.', block: 6, stagger: 2 } },
   { id: 'surge', name: 'Surge', kind: 'technique', tier: 2, rarity: 'rare', cost: 0, about: 'Gain 2 energy. Exhaust. Quick.', energy: 2, exhaust: true, quick: true, plus: { about: 'Gain 3 energy. Exhaust. Quick.', energy: 3 } },
+  // Kindled techniques: better for 1 Glow (`kindled`), drawn with their base card's scene (ui/cardArt.js).
+  { id: 'kindledRend', name: 'Kindled Rend', kind: 'technique', tier: 2, rarity: 'rare', cost: 1, about: 'Strike, and Bleed 3. Kindled (1 Glow): Bleed 4.', attack: { bonus: 0 }, bleed: 3, kindled: { glow: 1, bleed: 4 }, plus: { about: 'Strike, and Bleed 5. Kindled (1 Glow): Bleed 6.', bleed: 5, kindled: { glow: 1, bleed: 6 } } },
+  { id: 'kindledBulwark', name: 'Kindled Bulwark', kind: 'technique', tier: 2, rarity: 'rare', cost: 2, about: '12 block. Kindled (1 Glow): and Ward 3.', block: 12, kindled: { glow: 1, ward: 3 }, plus: { about: '16 block. Kindled (1 Glow): and Ward 3.', block: 16 } },
+  { id: 'kindledCinder', name: 'Kindled Cinder', kind: 'technique', tier: 2, school: 'magic', rarity: 'rare', cost: 1, about: 'A spell: 3 damage, and Burn 3. Loud. Kindled (1 Glow): Burn 5.', attack: { bonus: 3, spell: true }, burn: 3, loud: 1, kindled: { glow: 1, burn: 5 }, plus: { about: 'A spell: 4 damage, and Burn 5. Loud. Kindled (1 Glow): Burn 7.', attack: { bonus: 4, spell: true }, burn: 5, kindled: { glow: 1, burn: 7 } } },
   { id: 'twistBlade', name: 'Twist the Blade', kind: 'technique', tier: 2, rarity: 'uncommon', cost: 1, about: 'Strike; +2 attack for each Bleed on the enemy.', attack: { bonus: 0 }, ifBleeding: 2, plus: { about: 'Strike; +3 attack for each Bleed on the enemy.', ifBleeding: 3 } },
   // Tier 3.
   { id: 'finisher', name: 'Finisher', kind: 'technique', tier: 3, rarity: 'rare', cost: 2, about: 'Strike, +8 attack. Exhaust.', attack: { bonus: 8 }, exhaust: true, plus: { about: 'Strike, +12 attack. Exhaust.', attack: { bonus: 12 } } },
@@ -251,13 +260,17 @@ export const RARITY_TIERS = Object.freeze([
 
 /** The fields a card's `plus` may replace. */
 export const PLUS_FIELDS = Object.freeze(['about', 'cost', 'attack', 'block', 'dodge', 'heal', 'draw', 'energy', 'bleed', 'expose', 'stagger', 'ifBleeding', 'splash',
-  'burn', 'lull', 'might', 'focus', 'ward', 'pain', 'later', 'ifExposed', 'ifBurning', 'loud', 'followUp']);
+  'burn', 'lull', 'might', 'focus', 'ward', 'pain', 'later', 'ifExposed', 'ifBurning', 'loud', 'followUp', 'kindled']);
+
+/** The fields a card's `kindled` may replace, besides its `glow`. */
+export const KINDLE_FIELDS = Object.freeze(PLUS_FIELDS.filter((k) => !['about', 'cost', 'kindled'].includes(k)));
 
 /** What a Follow-up may add (see the header). */
 export const FOLLOW_UP_FIELDS = Object.freeze(['bonus', 'draw', 'energy', 'block']);
 
 const freezeCard = (d) => {
   if (d.attack) Object.freeze(d.attack);
+  if (d.kindled) { if (d.kindled.attack) Object.freeze(d.kindled.attack); Object.freeze(d.kindled); }
   if (d.craft) Object.freeze(d.craft);
   if (d.later) Object.freeze(d.later);
   if (d.followUp) Object.freeze(d.followUp);
@@ -291,6 +304,20 @@ export const canHone = (id) => Object.hasOwn(honedDefs, id);
 
 /** The card `id` as it plays: its honed form when `honed` (and it has one), else the card itself; null if unknown. */
 export const cardAs = (id, honed = false) => (honed && canHone(id) ? honedDefs[id] : battleCardDef(id));
+
+const kindledDefs = new WeakMap();
+/**
+ * Card `c` (a definition, honed or not) as it plays kindled: its `kindled` overrides in place (without the `glow`),
+ * and `lit: true`; `c` itself if it has none.
+ */
+export function kindledAs(c) {
+  if (!c?.kindled) return c;
+  if (!kindledDefs.has(c)) {
+    const { glow: _, ...over } = c.kindled;
+    kindledDefs.set(c, freezeCard({ ...c, ...over, lit: true }));
+  }
+  return kindledDefs.get(c);
+}
 
 /** Is `id` a charged card (one with charges, carried in the pouch)? */
 export const isChargedCard = (id) => Number.isInteger(battleCardDef(id)?.charges);
@@ -405,6 +432,21 @@ export function validateBattleCard(d) {
     if (d[k] !== undefined && d[k] !== true) problems.push(`${d.id}: ${k} must be true`);
   }
   if (typeof d.about === 'string' && !!d.quick !== /\bQuick\./.test(d.about)) problems.push(`${d.id}: a quick card says "Quick.", and no other does`);
+  if (typeof d.about === 'string' && !!d.kindled !== /\bKindled\b/.test(d.about.replace(d.name ?? '', ''))) problems.push(`${d.id}: a kindled card says "Kindled", and no other does`);
+  if (d.kindled !== undefined) {
+    const k = d.kindled;
+    if (!k || typeof k !== 'object' || Array.isArray(k) || !Number.isInteger(k.glow) || k.glow < 1 || k.glow > GLOW_MAX) problems.push(`${d.id}: kindled needs a glow of 1 to ${GLOW_MAX}`);
+    else {
+      const keys = Object.keys(k).filter((x) => x !== 'glow');
+      if (keys.length === 0) problems.push(`${d.id}: kindled must change something`);
+      for (const x of keys) if (!KINDLE_FIELDS.includes(x)) problems.push(`${d.id}: kindled can't change ${x}`);
+      if (keys.every((x) => KINDLE_FIELDS.includes(x))) {
+        const { kindled: _, glow: __, plus: ___, ...base } = { ...d, ...k };
+        problems.push(...validateBattleCard({ ...base, about: base.about.replace(/\bKindled\b/g, '') }).map((x) => `${x} (kindled)`));
+      }
+    }
+    if (d.kind !== 'technique') problems.push(`${d.id}: only a technique can be kindled`);
+  }
   if (d.fleeAnywhere && does.some((k) => k !== 'fleeAnywhere' && d[k])) problems.push(`${d.id}: a flee card does nothing else`);
   if ((d.pierce || d.ifBleeding) && !d.attack) problems.push(`${d.id}: pierce and ifBleeding go with an attack`);
   if ((d.reach || d.sunder || d.leech || d.ifExposed || d.ifBurning) && !d.attack) problems.push(`${d.id}: reach, sunder, leech, ifExposed and ifBurning go with an attack`);

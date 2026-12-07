@@ -78,6 +78,20 @@ const FIGHTS = [
   { name: 'Twin Fang and thorns against a parry', weapon: 'huntingKnife', enemies: () => [enemy('skeleton', 1), enemy('adder', 2, { affixes: ['vengeful'] })], rules: rulesWith({ twinStrike: true, thorns: 2 }) },
   { name: 'a spear against a bear and a wolf', weapon: 'spear', enemies: () => [enemy('bear', 1), enemy('wolf', 2)], rules: NO_RULES },
   { name: 'a staff against a husk and a skeleton', weapon: 'ashStaff', enemies: () => [enemy('husk', 1), enemy('skeleton', 2)], rules: NO_RULES },
+  // Step 4: every rider and link at once, and the Kindled cards.
+  {
+    name: 'riders and links, with Kindled cards', weapon: 'hatchet', enemies: () => [enemy('skeleton', 1), enemy('boar', 2), enemy('wolf', 3)],
+    rules: rulesWith({
+      attackBleed: 2, attackBurn: 2, attackExpose: 1, attackStagger: 2, guardFirst: 2, guardWard: 1, guardGlow: 1, glowStart: 1, skillKillGlow: 1,
+      guardFree: 1, attackEdge: 2, secondGlow: 1, skillBrace: 3, bleedPlus: 1,
+    }),
+    deck: { kindledRend: 2, kindledBulwark: 2, kindledCinder: 2, hamstring: 2, brace: 2, holdFast: 1, slash: 2, overhead: 1, stab: 1 },
+  },
+  // Step 4: the legendaries' rules, on the Emberblade.
+  {
+    name: 'the legendaries, on the Emberblade', weapon: 'emberblade', enemies: () => [enemy('skeleton', 1), enemy('husk', 2)],
+    rules: rulesWith({ bothHands: 1, steadyGlow: 1, cardsMore: 1, drawLess: 1, keepMore: 1, spellAttack: 3, attackReach: 1 }),
+  },
 ];
 const DECK = { slash: 3, lunge: 1, cleave: 1, hack: 2, fell: 1, thrust: 1, brace: 2, spark: 1, veil: 1, flurry: 1, twistBlade: 1, holdFast: 1 };
 
@@ -85,7 +99,7 @@ for (const fight of FIGHTS) {
   test(`preview equals act for every option of a seeded fight, and leaves the fight alone: ${fight.name}`, () => {
     const start = () => createBattle({
       seedNumber: SEED, origin: O, enemies: fight.enemies(), rules: fight.rules,
-      player: you({ health: 60, maxHealth: 60, cards: DECK, pack: { healingPotion: 2 }, pouch: [{ id: 'fireFlask', charges: 2 }], weapon: fight.weapon }),
+      player: you({ health: 60, maxHealth: 60, cards: fight.deck ?? DECK, pack: { healingPotion: 2 }, pouch: [{ id: 'fireFlask', charges: 2 }], weapon: fight.weapon }),
     });
     const b = start();
     // The same fight, never previewed: it must go the same way, shuffles and all.
@@ -97,6 +111,9 @@ for (const fight of FIGHTS) {
       const saved = JSON.stringify(b.serialize());
       const options = b.options();
       for (const a of options) { assertShownIsDealt(b, a, `turn ${b.turn()} ${JSON.stringify(a)}`); seen++; }
+      // A card that would kindle, played as written.
+      const hand = b.handCards();
+      for (const a of options) if (a.type === 'card' && hand[a.index].kindle) assertShownIsDealt(b, { ...a, kindle: false }, `turn ${b.turn()} unkindled ${JSON.stringify(a)}`);
       assert.equal(JSON.stringify(b.serialize()), saved, 'previewing changes nothing');
       // Mostly play on, so that hands empty and energy runs out; sometimes end the turn early.
       const plays = options.filter((a) => a.type !== 'endTurn' && a.type !== 'flee');
@@ -314,7 +331,7 @@ test('a preview tells the statuses a card gives, and what a counter costs you', 
 test('every weapon names its plain attack; a bare hand punches', () => {
   assert.deepEqual(
     Object.fromEntries(ITEM_IDS.filter((id) => ITEMS[id].kind === 'weapon').map((id) => [id, ITEMS[id].verb])),
-    { huntingKnife: 'Cut', shortSword: 'Swing', hatchet: 'Chop', spear: 'Jab', ashStaff: 'Rap' },
+    { huntingKnife: 'Cut', shortSword: 'Swing', hatchet: 'Chop', spear: 'Jab', ashStaff: 'Rap', emberblade: 'Sear' },
   );
   assert.equal(UNARMED_VERB, 'Punch');
   assert.equal(attackVerbOf('hatchet'), 'Chop');

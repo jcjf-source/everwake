@@ -52,6 +52,10 @@ export const BATTLE_RULE_DEFAULTS = Object.freeze({
   enemyDamage: 0, bleedPlus: 0, startBleed: 0, exposePlus: 0, blockLess: 0, startWard: 0,
   firstQuick: 0, startFocus: 0, blockPlus: 0, guardPlus: 0,
   burnPlus: 0, spellHush: 0, followUpDraw: 0,
+  // Gear's riders, links and legendaries (data/gearAffixes.js ONCE_RULES; systems/battle.js). No relic gives them.
+  attackBleed: 0, attackBurn: 0, attackExpose: 0, attackReach: 0, attackStagger: 0, guardFirst: 0, guardWard: 0, guardGlow: 0, glowStart: 0, skillKillGlow: 0,
+  guardFree: 0, attackEdge: 0, secondGlow: 0, skillBrace: 0,
+  bothHands: 0, steadyGlow: 0, cardsMore: 0, keepMore: 0, spellAttack: 0,
 });
 
 /**

@@ -458,6 +458,10 @@ const SCENES = {
   lampOil: () => ground() + flask(36, 46, '#c9a95c', 1) + flame(94, 56, 1.4) + streaks([[56, 50, 74, 54]], 0.5, 2, FIRE[1]),
   sleepDust: () => [[30, 40], [48, 24], [60, 52], [76, 34], [40, 70], [88, 60]].map(([x, y], i) => spark(x, y, i % 2 ? 3 : 4.5)).join('') + moon(104, 40, 14) + zees(96, 76, 0.8),
   thunderstone: () => ground(94, 0.35) + stone(67, 72, 1.2, '#fff2b0') + bolt(30, 0, 48, 50) + bolt(104, 0, 88, 50) + burst(67, 60, 26, '#fff2b0'),
+  // ---- Kindled techniques: drawn with their base card's scene (the card's frame marks it lit).
+  kindledRend: () => SCENES.rend(),
+  kindledBulwark: () => SCENES.bulwark(),
+  kindledCinder: () => SCENES.cinder(),
 };
 
 /** The drawn scene of card `id` (SVG markup in a 134 × 100 box), or null if it has none. */

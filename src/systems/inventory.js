@@ -22,7 +22,7 @@
  * Simulation only (no DOM).
  */
 import { SLOTS, slotOf, itemDef, attackVerbOf } from '../data/items.js';
-import { GEAR_RULES } from '../data/gearAffixes.js';
+import { GEAR_RULES, ONCE_RULES } from '../data/gearAffixes.js';
 
 /** @param {{ items?: Record<string, number>, equipped?: Partial<Record<string, string>> }} [start] */
 export function createInventory(start = {}) {
@@ -132,10 +132,17 @@ export function equipmentBonus(inventory) {
   return { attack, defense };
 }
 
-/** What the gear worn adds to the battle rule `rule` (a whole number; 0 for none, or for a rule gear cannot change). */
+/**
+ * What the gear worn adds to the battle rule `rule` (a whole number; 0 for none, or for a rule gear cannot change):
+ * the pieces' values added up, or for a rule counted once (a rider's, a link's or a legendary's: ONCE_RULES) the highest.
+ */
 export function gearRule(inventory, rule) {
+  const once = ONCE_RULES.includes(rule);
   let n = 0;
-  for (const slot of SLOTS) n += itemDef(equippedIn(inventory, slot))?.rules?.[rule] ?? 0;
+  for (const slot of SLOTS) {
+    const v = itemDef(equippedIn(inventory, slot))?.rules?.[rule] ?? 0;
+    n = once ? Math.max(n, v) : n + v;
+  }
   return n;
 }
 

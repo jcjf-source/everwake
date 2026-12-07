@@ -131,8 +131,8 @@ test('two cards a turn: the pips count them, a third says why not, a quick card 
   assert.deepEqual([p.played, p.label], [2, 'Cards: 2 of 2 played']);
   assert.match(p.note, /^Up to 2 cards a turn: 2 played\. Quick cards, pouch cards and items don’t count\.$/);
   const [brace] = battleHandButtons(b, 1);
-  assert.deepEqual([brace.enabled, brace.why], [false, 'two cards played']);
-  assert.match(brace.label, /\(two cards played\)$/);
+  assert.deepEqual([brace.enabled, brace.why], [false, 'the turn’s cards are played']);
+  assert.match(brace.label, /\(the turn’s cards are played\)$/);
   assert.match(describeHint(b, null), /2 of 2 cards played\. Then End turn, keeping one card if you like\./);
   // The fight's first card under a `firstQuick` rule doesn't count either, and the pips say one more is free.
   const high = createBattle({ seedNumber: 7, origin: hex(4, 3), enemies: [{ id: 1, type: 'wolf', home: hex(5, 3) }], rules: { ...NO_RULES, halfHeal: [], firstQuick: 1 }, player: { health: 24, maxHealth: 24, attack: 4, defense: 1, cards: { slash: 5 }, pack: {} } });

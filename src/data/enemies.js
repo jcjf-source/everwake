@@ -179,7 +179,8 @@ const defs = [
     }],
     detectRange: 1, leashRange: 2, moveEvery: 1, attackRange: 1,
     behaviour: 'A great husk on the stair. It raises a ward, then brings its hammer down from behind it: break the ward first and the blow never comes. Raising the ward stops its bleeding. Hurt, it wards harder, strikes twice, and grows angrier with every ward.',
-    loot: [[1, { healingPotion: 2 }]],
+    // It always leaves a legendary piece (data/gearLoot.js).
+    loot: [[1, { healingPotion: 2, legendary: true }]],
     habitat: {},
   },
 ];

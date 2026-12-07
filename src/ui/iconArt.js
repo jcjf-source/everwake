@@ -119,6 +119,16 @@ export const ICONS = Object.freeze({
   bronzeToken: () => disc(50, 58, ['#e0b070', '#b07a3a', '#7a5020'], line([[-7, -8], [0, 4], [7, -8]], '#f6dcae', 2.4)),
   ironRing: () => `<ellipse cx="50" cy="56" rx="26" ry="22" fill="none" stroke="#6f7e86" stroke-width="11"/><ellipse cx="50" cy="56" rx="26" ry="22" fill="none" stroke="#b9c6cc" stroke-width="4" stroke-dasharray="30 120" transform="rotate(200 50 56)"/>`,
   boneTalisman: () => `<path d="M14 26Q50 50 86 26" fill="none" stroke="#5a3a22" stroke-width="2.4"/>` + [[28, 40, -20], [42, 46, -8], [58, 46, 8], [72, 40, 20]].map(([x, y, r]) => fang(x, y + 16, 0.75, r)).join(''),
+  // The legendaries (data/items.js `legendary`), each its own.
+  twinWick: () => line([[50, 12], [50, 28]], LEATHER, 2) + circle(50, 58, 22, '#e8dcc0', ' opacity="0.55"') + circle(50, 58, 16, '#fff6d8', ' opacity="0.7"')
+    + flame(42, 54, 0.45) + flame(58, 54, 0.45),
+  stormLantern: () => poly([[36, 30], [64, 30], [68, 80], [32, 80]], '#3a3a40') + poly([[39, 34], [61, 34], [64, 76], [36, 76]], '#f6d9a0', ' opacity="0.85"')
+    + flame(50, 58, 0.5) + line([[42, 30], [50, 16], [58, 30]], '#6f7e86', 3) + line([[30, 82], [70, 82]], '#6f7e86', 5) + line([[50, 34], [50, 76]], '#3a3a40', 2.4),
+  gamblersKnuckle: () => at(50, 54, -20, 1.2, `<path d="M-22 -8C-28 -16 -18 -24 -12 -16L12 -16C18 -24 28 -16 22 -8C28 0 22 10 14 6L-14 6C-22 10 -28 0 -22 -8Z" fill="#efe4cc"/>`
+    + `<path d="M-14 6L14 6C22 10 28 0 22 -8L-22 -8C-28 0 -22 10 -14 6Z" fill="#cbbd9e"/>`) + spark(78, 28, 4),
+  knottedCord: () => line([[14, 30], [30, 46], [44, 40], [58, 56], [72, 50], [86, 70]], '#a07a4a', 5)
+    + [[30, 46], [44, 40], [58, 56], [72, 50]].map(([x, y]) => circle(x, y, 6, '#7a5a34')).join(''),
+  emberblade: () => sword(24, 78, -45, 70) + flame(62, 36, 0.55) + spark(76, 22, 4),
   // The relics, each its own.
   hollowCoin: () => disc(50, 54, ['#f2d68e', '#c9a95c', '#8f7232'], null, 1.15, true),
   weepingStone: () => stone(50, 52, 1.35, '#9cc6e8') + drops([[40, 82, 3.6], [58, 88, 3]]).replace(/#b52d2a/g, '#5a9cc8').replace(/#e2584e/g, '#bfe0f4'),

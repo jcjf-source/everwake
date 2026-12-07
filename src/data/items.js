@@ -39,7 +39,7 @@
  */
 
 import { battleCardDef, isChargedCard, validateSkill } from './battleCards.js';
-import { GEAR_AFFIXES, GEAR_AFFIX_IDS, MAX_AFFIXES, MAX_PREFIXES, MAX_SUFFIXES, gearAffixDef, gearRulesProblems } from './gearAffixes.js';
+import { GEAR_AFFIXES, GEAR_AFFIX_IDS, MAX_AFFIXES, MAX_PREFIXES, MAX_SUFFIXES, affixKind, gearAffixDef, gearRulesProblems } from './gearAffixes.js';
 import { TIERS } from './expeditionTuning.js';
 
 /**
@@ -81,6 +81,12 @@ const defs = [
   { id: 'ironRing', name: 'Iron ring', plural: 'Iron rings', kind: 'charm', rules: { blockPlus: 1 }, about: 'Heavy on the hand, steady in the guard.' },
   { id: 'boneTalisman', name: 'Bone talisman', plural: 'Bone talismans', kind: 'charm', rules: { thorns: 2 }, about: 'Wolf teeth on a thong. What bites you is bitten.' },
   { id: 'ringMail', name: 'Ring mail', kind: 'armor', defense: 2, battleCards: { brace: 3, holdFast: 1, sidestep: 1 }, rules: { guardPlus: 1 }, about: 'Heavy rings on leather; turns teeth and blades.' },
+  // Legendaries (docs/COMBAT_OVERHAUL.md §7): hand-made, never rolled, carrying no affixes. Each changes how a turn goes.
+  { id: 'twinWick', name: 'Twin-wick charm', kind: 'charm', legendary: true, rules: { bothHands: 1 }, about: 'Two wicks in one bead of glass. Both burn, and neither for long.' },
+  { id: 'stormLantern', name: 'Storm lantern', kind: 'offhand', legendary: true, defense: 1, battleCards: { brace: 1 }, rules: { steadyGlow: 1 }, about: 'Horn panes in a cage of iron. No wind has put it out.' },
+  { id: 'gamblersKnuckle', name: 'Gambler’s knuckle', plural: 'Gambler’s knuckles', kind: 'charm', legendary: true, rules: { cardsMore: 1, drawLess: 1 }, about: 'A knucklebone worn smooth by a thumb. It always lands.' },
+  { id: 'knottedCord', name: 'Knotted cord', kind: 'charm', legendary: true, rules: { keepMore: 1 }, about: 'A cord of seven knots, for keeping count of what matters.' },
+  { id: 'emberblade', name: 'Emberblade', kind: 'weapon', legendary: true, verb: 'Sear', attack: 3, battleCards: { slash: 1, spark: 2, brand: 1 }, skill: { card: 'fell', glow: 3 }, rules: { spellAttack: 3 }, about: 'A warden’s blade that never cooled. It burns what it touches, and armour is no help.' },
 ];
 for (const d of defs) {
   if (d.battleCards) Object.freeze(d.battleCards);
@@ -117,11 +123,15 @@ const GEAR_SEP = '+';
 const AFFIX_PART = /^([A-Za-z]+)(?::([2-9]))?$/;
 const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
 
-/** Problem with a piece made of the base item `base` and `affixes` (`[{ id, level }]`), or null. */
+/**
+ * Problem with a piece made of the base item `base` and `affixes` (`[{ id, level }]`), or null. Besides
+ * the counts by place: one rider and one link at most, a link only with a rider, and none on a legendary.
+ */
 export function gearProblem(base, affixes) {
   const b = typeof base === 'string' && Object.hasOwn(ITEMS, base) ? ITEMS[base] : null;
   if (!b || !SLOTS.includes(b.kind)) return `${base} is not gear`;
   if (!Array.isArray(affixes)) return 'affixes must be a list';
+  if (b.legendary && affixes.length) return `${base} is legendary: it carries no affixes`;
   if (affixes.length > MAX_AFFIXES) return `a piece carries at most ${MAX_AFFIXES} affixes`;
   const seen = new Set();
   for (const a of affixes) {
@@ -135,6 +145,10 @@ export function gearProblem(base, affixes) {
   const placed = (place) => affixes.filter((a) => GEAR_AFFIXES[a.id].place === place).length;
   if (placed('prefix') > MAX_PREFIXES) return `a piece has at most ${MAX_PREFIXES} prefixes`;
   if (placed('suffix') > MAX_SUFFIXES) return `a piece has at most ${MAX_SUFFIXES} suffix`;
+  const kinds = (kind) => affixes.filter((a) => affixKind(a.id) === kind).length;
+  if (kinds('rider') > 1) return 'a piece carries one rider at most';
+  if (kinds('link') > 1) return 'a piece carries one link at most';
+  if (kinds('link') && !kinds('rider')) return 'a link needs a rider';
   return null;
 }
 
@@ -151,8 +165,16 @@ export function gearKey(base, affixes = []) {
   return [base, ...list.map((a) => (a.level > 1 ? `${a.id}:${a.level}` : a.id))].join(GEAR_SEP);
 }
 
-/** How rare a piece is, from the levels of its affixes added up. */
-export const gearRarity = (levels) => (levels <= 0 ? 'common' : levels === 1 ? 'uncommon' : levels <= 3 ? 'rare' : levels <= 5 ? 'epic' : 'legendary');
+/**
+ * How rare a piece is, from what it carries: `{ base, affixes }` (a base item id and `[{ id }]`).
+ * Legendary: a legendary base (it carries nothing). Epic: a rider and a link. Rare: a rider.
+ * Uncommon: number affixes only. Common: nothing.
+ */
+export const gearRarity = ({ base, affixes = [] }) => {
+  if (ITEMS[base]?.legendary) return 'legendary';
+  const has = (kind) => affixes.some((a) => affixKind(a.id) === kind);
+  return has('link') ? 'epic' : has('rider') ? 'rare' : affixes.length ? 'uncommon' : 'common';
+};
 
 /** The definition of the piece with the id `key`, or null if it is not one (or is not written the one way gearKey writes it). */
 function buildGear(key) {
@@ -185,7 +207,7 @@ function buildGear(key) {
     name: named(b.name), plural: named(b.plural ?? b.name),
     ...(attack ? { attack } : {}), ...(defense ? { defense } : {}),
     ...(Object.keys(rules).length ? { rules: Object.freeze(rules) } : {}),
-    rarity: gearRarity(affixes.reduce((n, a) => n + a.level, 0)),
+    rarity: gearRarity({ base, affixes }),
   });
 }
 
@@ -203,7 +225,10 @@ export const itemDef = (id) => {
 };
 
 /** How rare a piece of gear is (`common` for a plain one), or null for what is not gear. */
-export const rarityOf = (id) => { const d = itemDef(id); return !d || !SLOTS.includes(d.kind) ? null : d.rarity ?? 'common'; };
+export const rarityOf = (id) => { const d = itemDef(id); return !d || !SLOTS.includes(d.kind) ? null : d.rarity ?? gearRarity({ base: d.id }); };
+
+/** The legendary pieces, in ITEM order (never rolled: data/gearLoot.js `{ legendary: true }`). */
+export const LEGENDARY_IDS = Object.freeze(defs.filter((d) => d.legendary).map((d) => d.id));
 
 /** The base item's id of any item id (its own, unless it is a piece with affixes). */
 export const baseOf = (id) => itemDef(id)?.base ?? id;
@@ -247,7 +272,9 @@ export const skillOf = (id) => {
  *  - a piece of gear rolled for a tier, `{ gear: tier }`, alone or with items
  *    (`{ gear: 'deep', healingPotion: 1 }`): data/gearLoot.js resolveGear
  *    rolls it when the entry is picked, and a table may only roll gear up
- *    to its own tier (`maxGearTier`, `maxCardTier` if not given).
+ *    to its own tier (`maxGearTier`, `maxCardTier` if not given);
+ *  - a legendary piece, `{ legendary: true }`, alone or with items: resolveGear
+ *    picks which (data/gearLoot.js; the stair warden's).
  * The entry a hash `u32` picks (weights summed, `u32 % total`). Returns a copy.
  */
 export function pickWeighted(table, u32) {
@@ -296,6 +323,10 @@ export function validateLootTable(table, label, { maxCardTier = 1, maxGearTier =
       continue;
     }
     for (const [id, n] of entries) {
+      if (id === 'legendary') {
+        if (n !== true) problems.push(`${label}: legendary must be true`);
+        continue;
+      }
       if (id === 'gear') {
         const at = TIERS.findIndex((t) => t.id === n);
         if (at < 0) problems.push(`${label}: gear must name a tier`);
@@ -345,6 +376,7 @@ export function validateItem(d) {
     default:
       problems.push(`${d.id}: unknown kind ${d.kind}`);
   }
+  if (d.legendary !== undefined && (d.legendary !== true || !SLOTS.includes(d.kind) || !d.rules)) problems.push(`${d.id}: legendary is true, on gear with rules`);
   if (d.rules !== undefined) {
     if (!SLOTS.includes(d.kind)) problems.push(`${d.id}: only gear has rules`);
     else problems.push(...gearRulesProblems(d.rules, d.id));

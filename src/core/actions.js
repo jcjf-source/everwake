@@ -204,8 +204,8 @@ export const ACTIONS = Object.freeze({
   }),
   /**
    * Battle (G08, systems/battleFlow.js): play the battle card at `card` in
-   * the battle hand, `{ type: 'battlePlay', card, target? }` (`target`
-   * an enemy id). One turn, no
+   * the battle hand, `{ type: 'battlePlay', card, target?, kindle? }` (`target`
+   * an enemy id; `kindle: false`: a Kindled card plays as written, keeping its Glow). One turn, no
    * Wake; only while a battle is running. The world's reactions do not
    * run (`battle: true`): the battle's enemies act inside it.
    */
@@ -218,8 +218,8 @@ export const ACTIONS = Object.freeze({
   /**
    * A basic battle action, always there whatever the hand:
    * `{ type: 'battleBasic', kind: 'attack', target }`, `{ kind: 'guard' }` or
-   * `{ kind: 'skill', target? }` (the bar: one of them a turn; the weapon's
-   * skill costs Glow), `{ kind: 'use', item }`,
+   * `{ kind: 'skill', target? }` (the bar: one of them a turn, or Attack and
+   * Guard both with a Twin-wick charm; the weapon's skill costs Glow), `{ kind: 'use', item }`,
    * `{ kind: 'endTurn', keep?: [index] }` (`keep`: the hand card to hold on
    * to) or `{ kind: 'flee' }` (the enemies act first).
    * As battlePlay.

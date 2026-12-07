@@ -16,7 +16,7 @@
  * (the battle module's object) until it ends.
  *
  * **During a battle** the turn pipeline accepts only the battle actions
- * (core/actions.js: `battlePlay { card, target? }` and
+ * (core/actions.js: `battlePlay { card, target?, kindle? }` and
  * `battleBasic { kind, target?, item? }`; anything else is refused
  * `inBattle`). Each is one turn and costs no stride (standing decision 8);
  * the world's reactions do not run: the battle's own enemy step does. The
@@ -274,6 +274,7 @@ export function toBattleAction(action) {
   const extra = {};
   if (action.target !== undefined) extra.target = action.target;
   if (action.keep !== undefined) extra.keep = action.keep;
+  if (action.kindle !== undefined) extra.kindle = action.kindle;
   if (action.type === 'battlePlay') return { type: action.pouch ? 'pouch' : 'card', index: action.card, ...extra };
   if (action.type === 'battleBasic' && BATTLE_BASICS.includes(action.kind)) {
     if (action.kind === 'use') return { type: 'use', item: action.item };
@@ -287,6 +288,7 @@ export function fromBattleAction(a) {
   const extra = {};
   if (a.target !== undefined) extra.target = a.target;
   if (a.keep !== undefined) extra.keep = a.keep;
+  if (a.kindle !== undefined) extra.kindle = a.kindle;
   if (a.type === 'card') return { type: 'battlePlay', card: a.index, ...extra };
   if (a.type === 'pouch') return { type: 'battlePlay', card: a.index, pouch: true, ...extra };
   if (a.type === 'use') return { type: 'battleBasic', kind: 'use', item: a.item };

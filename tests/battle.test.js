@@ -951,7 +951,11 @@ test('a wisp draws in light behind a veil of block: it takes up its block as it 
 
 test('two cards a turn: a third is refused; quick cards, the first of firstQuick and pouch cards are not counted', () => {
   let b = withHand(['slash', 'brace', 'slash', 'flick', 'surge'], { player: { pouch: [{ id: 'throwingAxe', charges: 2 }] }, enemies: [wolf(1, big('wolf'))] });
-  assert.deepEqual(b.turnState(), { bar: null, verb: 'Punch', guard: BAR.guard.block, skill: null, glow: GLOW_START, glowMax: GLOW_MAX, dimmed: false, played: 0, limit: CARD_LIMIT, free: 0, keep: KEEP });
+  assert.deepEqual(b.turnState(), {
+    bar: null, verb: 'Punch', guard: BAR.guard.block, both: false, attacked: false, guarded: false, skilled: false,
+    attackOpen: true, guardOpen: true, skillOpen: true, links: { free: false, edge: false, brace: false },
+    skill: null, glow: GLOW_START, glowMax: GLOW_MAX, dimmed: false, played: 0, limit: CARD_LIMIT, free: 0, keep: KEEP,
+  });
   assert.deepEqual([CARD_LIMIT, KEEP], [2, 1]);
   assert.deepEqual(b.handCards().map((c) => [c.quick, c.counts]), [[false, true], [false, true], [false, true], [true, false], [true, false]]);
   b.act({ type: 'card', index: 0, target: 1 });
@@ -1046,7 +1050,7 @@ test('a save in the middle of a turn keeps the bar used, the cards counted and t
   b.act({ type: 'card', index: 0, target: 1 });
   b.act({ type: 'card', index: 0 });
   const saved = JSON.parse(JSON.stringify(b.serialize()));
-  assert.equal(saved.version, 13);
+  assert.equal(saved.version, BATTLE_SAVE_VERSION);
   const { attacked, guarded, played, firstUsed, weapon } = saved.player;
   assert.deepEqual({ attacked, guarded, played, firstUsed, weapon }, { attacked: true, guarded: false, played: 1, firstUsed: 1, weapon: 'hatchet' });
   const back = restoreBattle(saved, SEED);
@@ -1065,7 +1069,8 @@ test('a save in the middle of a turn keeps the bar used, the cards counted and t
 
 /** The Glow events of a result: `[change, total, why]` each. */
 const glowOf = (r) => r.events.filter((e) => e.type === 'battleGlow').map((e) => [e.change, e.total, e.why]);
-const WEAPONS = ITEM_IDS.filter((id) => ITEMS[id].kind === 'weapon');
+/** The rolled weapons (the Emberblade, a legendary, has its own test). */
+const WEAPONS = ITEM_IDS.filter((id) => ITEMS[id].kind === 'weapon' && !ITEMS[id].legendary);
 
 test('Glow: 1 for Attack, for Guard and for energy left at End turn, 5 at most', () => {
   assert.deepEqual([GLOW_START, GLOW_MAX, SKILL_GLOW_MIN], [2, 5, 2]);
@@ -1132,6 +1137,9 @@ test('every weapon has a skill: a gear card outside its deck that doesn’t exha
   assert.deepEqual(WEAPONS.map((id) => ITEMS[id].battleCards),
     [{ slash: 3, lunge: 1 }, { slash: 3, lunge: 1 }, { hack: 3 }, { thrust: 3 }, { spark: 3, lunge: 2, attune: 1 }], 'the cards left in each deck');
   assert.equal(BATTLE_CARDS.chop, undefined, 'Chop is the hatchet’s Attack now; its card is Fell');
+  assert.deepEqual([ITEMS.emberblade.verb, ITEMS.emberblade.attack, ITEMS.emberblade.skill, ITEMS.emberblade.battleCards],
+    ['Sear', 3, { card: 'fell', glow: 3 }, { slash: 1, spark: 2, brand: 1 }], 'the Emberblade');
+  assert.deepEqual(validateSkill(ITEMS.emberblade), []);
   assert.deepEqual([BATTLE_CARDS.cleave.attack, BATTLE_CARDS.doubleCut.attack, BATTLE_CARDS.ashbolt.attack], [{ bonus: 2, others: -1 }, { bonus: 0, hits: 2 }, { bonus: 6, spell: true }]);
   const bad = (skill, battleCards = { slash: 3 }) => validateSkill({ id: 'x', battleCards, skill }).length > 0;
   assert.ok(!bad({ card: 'fell', glow: 3 }));
@@ -1229,7 +1237,7 @@ test('each skill resolves as its card, for Glow and no energy; it isn’t counte
   b = armed('shortSword', { hand: ['slash'], enemies: [enemy('skeleton', 1), wolf(2)] });
   b.act({ type: 'skill', target: 1 });
   const saved = JSON.parse(JSON.stringify(b.serialize()));
-  assert.deepEqual([saved.version, saved.player.glow, saved.player.dimmed, saved.player.skilled], [13, 0, true, true]);
+  assert.deepEqual([saved.version, saved.player.glow, saved.player.dimmed, saved.player.skilled], [BATTLE_SAVE_VERSION, 0, true, true]);
   const back = restoreBattle(saved, SEED);
   assert.ok(back.ok, back.error);
   assert.deepEqual(back.battle.serialize(), saved);
