@@ -10,6 +10,7 @@
  * and a drag over that dialog measures nothing.
  *
  * Usage: node tools/browser/perf.mjs [--profile]
+ * WALK=1: walks only (1280x800, three routes), with layout and style recalculation per step.
  * --profile also prints the top self-time functions at minimum zoom on the
  * 1440x900@2 viewport (useful for finding hot canvas calls).
  *
@@ -84,10 +85,22 @@ async function measureWalk(game, w, h) {
   await until(async () => !(await ev(`document.getElementById('selection-readout').textContent`)).startsWith('Travelling'), 20000);
   const m1 = await metrics();
   const steps = (await turn()) - before;
-  return steps > 0 ? { steps, script: ((m1.ScriptDuration - m0.ScriptDuration) * 1000) / steps, task: ((m1.TaskDuration - m0.TaskDuration) * 1000) / steps } : null;
+  const per = (k, scale = 1000) => ((m1[k] - m0[k]) * scale) / steps;
+  return steps > 0 ? { steps, script: per('ScriptDuration'), task: per('TaskDuration'), layout: per('LayoutDuration'), style: per('RecalcStyleDuration'), layouts: per('LayoutCount', 1), styles: per('RecalcStyleCount', 1) } : null;
 }
 
 try {
+  if (process.env.WALK) {
+    const [w, h] = [1280, 800];
+    await s.setViewport({ w, h, dpr: 1, mobile: false });
+    const game = exploredGame();
+    for (let i = 0; i < 3; i++) {
+      await open(game);
+      const k = await measureWalk(game, w, h);
+      console.log(k ? `walk ${k.steps} steps: script ${k.script.toFixed(1)} | layout ${k.layout.toFixed(2)} ms (${k.layouts.toFixed(1)}x) | style ${k.style.toFixed(2)} ms (${k.styles.toFixed(1)}x) | task ${k.task.toFixed(0)}  per step` : 'no route');
+    }
+    process.exit(0);
+  }
   for (const [w, h, dpr] of [[1280, 800, 1], [1440, 900, 2], [390, 844, 3]]) {
     await s.setViewport({ w, h, dpr, mobile: false });
     const game = exploredGame();

@@ -424,8 +424,10 @@
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85));
+  /* (No filter: it is up for a whole walk over the moving map, and a filtered layer is costly to keep.) */
 }
+.turn-banner__n { text-shadow: none; }
+.turn-banner { will-change: opacity, transform; }
 .turn-banner__passed {
   min-height: 1.2em;
   font-family: var(--font-ui);
