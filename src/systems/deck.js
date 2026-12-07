@@ -62,7 +62,7 @@ import { runCardsFor } from './battle.js';
 import { MASTERY } from '../data/expeditionTuning.js';
 
 /** A deck is never cut below this many cards. */
-export const MIN_DECK = 6;
+export const MIN_DECK = 5;
 /** The most techniques one expedition can hold (a save check; far more than fights allow). */
 export const MAX_TECHNIQUES = 60;
 /** The picks this module draws (data/rewards.js DECK_POOL_IDS names the same three). */

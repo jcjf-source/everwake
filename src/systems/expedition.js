@@ -253,7 +253,8 @@ export function recordTurn(game, { action, events }) {
       }
       // A blow of yours in a battle: the heaviest is kept.
       case 'battleStrike': case 'battleBurst': case 'battleSplash':
-        if (e.damage > (t.bestHit?.damage ?? 0)) t.bestHit = { damage: e.damage, card: e.card ?? null };
+        // (`verb`: the bar's Attack, by the weapon's word for it.)
+        if (e.damage > (t.bestHit?.damage ?? 0)) t.bestHit = { damage: e.damage, card: e.card ?? null, ...(e.verb ? { verb: e.verb } : {}) };
         break;
       // W03: what a site's scene gave.
       case 'eventResolved': case 'eventContinued': case 'rewardPicked': addBundle(t.found, e.found); break;

@@ -1,7 +1,8 @@
 /* The battle scene: the whole screen. The fight takes the upper part; the hand
    is held in a fan along the bottom edge (src/ui/battleHand.js), with the
    piles and actions in the bottom corners (in a row above the hand on a
-   narrow screen). Colours beyond main.css's palette are set here. */
+   narrow screen), the bar (Attack and Guard) over them, and over that the
+   count of cards played. Colours beyond main.css's palette are set here. */
 :root {
   /* A card's colours: cards are also shown outside the battle (a pick's choices, ui/eventPanel.js). */
   --blood: #c8644f;
@@ -49,6 +50,8 @@
 }
 .battle-dialog h2 { margin: 0; font-size: var(--fs-xxl); color: var(--danger-300); }
 .battle-dialog h2::after { display: none; }
+/* The title takes focus as the scene opens (so nothing is shown unasked): no ring on it. */
+.battle-dialog h2:focus { outline: none; }
 .battle-top__turn { margin: 0; font-size: var(--fs-m); letter-spacing: 0.05em; color: var(--fog); font-variant-numeric: tabular-nums; }
 .battle-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -101,20 +104,31 @@
 .battle-enemy[data-elite="champion"] { border-color: #f4c66a; box-shadow: 0 0 0 1px rgba(13, 20, 18, 0.9), 0 0 0 3px rgba(240, 178, 62, 0.8), 0 0 20px rgba(240, 178, 62, 0.45); }
 .battle-enemy[data-elite="champion"] .battle-plate__name::before { width: 1.7em; -webkit-mask-repeat: space; mask-repeat: space; -webkit-mask-size: 0.8em 0.8em; mask-size: 0.8em 0.8em; }
 .battle-plate__name { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-l); line-height: 1; letter-spacing: 0.02em; }
-/* A plate is as wide as its hex: a long name ("Skeleton") shrinks to fit it rather than running under the next plate. */
-.battle-plate { container-type: inline-size; }
+/* A plate is as wide as its hex: a long name ("Skeleton") shrinks to fit it rather than running under the next plate, and nothing in it runs wider. */
+.battle-plate { container-type: inline-size; grid-template-columns: minmax(0, 1fr); }
+.battle-plate > * { max-width: 100%; min-width: 0; }
+.battle-enemy__intent { overflow-wrap: anywhere; }
 /* A long elite name ("Vengeful Skeleton") goes onto two lines rather than being cut off. */
 .battle-plate__name { font-size: clamp(0.8rem, 18cqi, 1.2rem); letter-spacing: 0; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .battle-bar { position: relative; display: block; width: 100%; height: 18px; border-radius: var(--r-md); overflow: hidden; background: #0a0f0d; border: 1px solid #2c3a33; }
 .battle-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#d2705a, #9c4534); transition: width 0.35s ease-out; }
 .battle-plate--you .battle-bar i { background: linear-gradient(#8fb887, #5c8558); }
-.battle-bar b { position: relative; display: block; font-size: var(--fs-s); line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
+.battle-bar b { position: relative; display: block; font-size: var(--fs-s); line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+/* While something is shown: what it would leave ("→ 43"), bright; a skull if that fells it. */
+.battle-plate.is-shown .battle-bar b { color: #fff2c4; font-weight: 800; }
+.battle-bar__skull { width: 1em; height: 1em; margin-left: 0.25em; vertical-align: -0.14em; }
+.battle-enemy.is-lethal { border-color: #f4e2b0; box-shadow: 0 0 0 1px #f4e2b0, 0 0 14px rgba(244, 226, 176, 0.5); }
+/* The selected enemy (where there is more than one): a gold edge. */
+.battle-enemy.is-selected { border-color: var(--gold-hi); box-shadow: 0 0 0 2px var(--gold-hi), 0 0 12px rgba(236, 208, 140, 0.4); }
+.battle-enemy.is-selected .battle-plate__name { color: var(--gold-hi); }
 .battle-plate__tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 3px; }
 .battle-plate__tags:empty { display: none; }
 .battle-tag { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: var(--r-md); font-size: var(--fs-s); font-weight: 600; background: #26332d; white-space: nowrap; }
 .battle-tag__glyph { width: 1em; height: 1em; }
 /* An elite's affix: a gold badge, read before its statuses. */
 .battle-tag[data-affix] { background: #3a2c10; color: #ffd27a; border: 1px solid rgba(240, 178, 62, 0.85); box-shadow: 0 0 8px rgba(240, 178, 62, 0.25); }
+/* Armour: its glyph and its number, no word (a tap says what it does). */
+.battle-tag[data-tag="Armour"] { background: #2e3436; color: #d5dcdc; gap: 2px; padding-inline: 5px; }
 .battle-tag[data-tag="Exposed"] { background: #3a2a14; color: #f2c47a; }
 .battle-tag[data-tag="Staggered"] { background: #2a2a3a; color: #c8c4e8; }
 .battle-tag[data-tag="Asleep"] { background: #1f2a3a; color: #a8c4e4; }
@@ -124,7 +138,7 @@
 .battle-tag[data-tag="Ward"] { background: #2c2846; color: #c0b6ee; }
 .battle-tag[data-tag="Might"] { background: #3a2f12; color: #e8cc7a; }
 .battle-tag[data-tag="Focus"] { background: #2c2846; color: #c0b6ee; }
-/* The part of your health the blows on their way would take, past the block you hold. */
+/* The part of your health the blows on their way would take, past the block you hold; on an enemy, the part what is shown would take. */
 .battle-bar u {
   position: absolute; top: 0; bottom: 0; width: 0;
   background: repeating-linear-gradient(135deg, #f0604a 0 4px, #7a1e14 4px 8px);
@@ -133,6 +147,9 @@
 }
 @keyframes battle-losing { from { opacity: 0.5; } to { opacity: 1; } }
 .battle-enemy__intent { color: var(--fog); font-weight: 700; font-size: var(--fs-s); }
+/* What it will do is always said: in a few words, or in two on a narrow plate. */
+.battle-enemy__short, .battle-plate.is-narrow .battle-enemy__full { display: none; }
+.battle-plate.is-narrow .battle-enemy__short { display: inline; }
 /* A plate's edge takes the colour of what its enemy means to do; a heavy blow's glows. */
 .battle-enemy[data-intent="attack"] { border-color: rgba(214, 96, 78, 0.6); }
 .battle-enemy[data-heavy] { border-color: #e0604e; animation: battle-heavy 0.55s ease-in-out infinite alternate; }
@@ -153,8 +170,9 @@
 .battle-enemy[data-intent="ward"] .battle-enemy__intent { color: var(--steel); }
 .battle-enemy[data-intent="wait"] .battle-enemy__intent,
 .battle-enemy[data-intent="roar"] .battle-enemy__intent { color: #e2b072; }
-/* A small figure has a narrow plate: the badge over the figure says what it will do. */
+/* A small figure has a narrow plate. */
 .battle-plate.is-narrow { padding: 2px 3px 3px; }
+.battle-plate.is-narrow .battle-tag { padding-inline: 4px; font-size: var(--fs-xs); white-space: normal; line-height: 1.1; max-width: 100%; }
 /* A narrow plate keeps what its enemy will do, smaller: a Bleed rider is not lost on a phone. */
 .battle-plate.is-narrow .battle-enemy__intent { font-size: var(--fs-xs); line-height: 1.15; }
 .battle-plate.is-narrow .battle-plate__name { font-size: clamp(0.8rem, 18cqi, 0.95rem); }
@@ -168,7 +186,8 @@
   grid-column: 1;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
-  grid-template-areas: "say say say say" "orb basics draw discard";
+  /* (glow: the lantern's Glow, with the cards played to its right.) */
+  grid-template-areas: "say say say say" "glow glow plays plays" "bar bar bar bar" "orb basics draw discard";
   align-items: center;
   gap: 5px 8px;
   padding: 2px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
@@ -196,7 +215,8 @@
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
 }
 .battle-belt-card[data-disabled="true"] { opacity: 0.5; }
-.battle-belt-card[aria-pressed="true"] { border-color: var(--gold-hi); box-shadow: 0 0 0 1px var(--gold-hi), 0 0 12px rgba(236, 208, 140, 0.38); }
+/* Under a finger a belt card is pressed to be shown, like any other: the full height of a tap. */
+@media (pointer: coarse) { .battle-belt-card { min-height: var(--tap); } }
 .battle-belt-card__cost {
   display: inline-grid;
   place-items: center;
@@ -241,6 +261,166 @@
 .battle-choice, .battle-cancel { font-size: var(--fs-m); }
 .battle-choice { border-color: var(--gold); color: var(--parchment); }
 .battle-corner { display: contents; }
+/*
+ * The bar: what you can always do, whatever the hand holds, once a turn and free. Attack, named by the
+ * weapon in hand: red, with what it would deal to the selected enemy and how that adds up (or why not).
+ * Guard: blue, with the block it would give. Each says the Glow it gives. With a weapon in hand, its
+ * skill: amber, with what it comes to and the Glow it costs. Once any is done all read "used".
+ */
+.battle-barrow { display: contents; }
+.battle-controls > .battle-barrow { pointer-events: none; }
+.battle-barrow > * { pointer-events: auto; }
+.battle-actbar { grid-area: bar; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 6px; min-width: 0; }
+.battle-actbar[data-skill] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+/* The lantern's Glow: five pips, lit for what you hold. What is shown marks those it would give or take. A tap says the rule. */
+.battle-glow {
+  grid-area: glow;
+  justify-self: start;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 2px 11px;
+  border: 1px solid rgba(255, 190, 110, 0.45);
+  border-radius: var(--r-pill);
+  background: rgba(13, 20, 18, 0.84);
+  color: #ffdca6;
+  font: inherit;
+  font-size: var(--fs-s);
+  font-weight: 700;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  cursor: help;
+  -webkit-tap-highlight-color: transparent;
+}
+.battle-glow::before { content: ""; position: absolute; inset: -14px -6px -2px; }
+.battle-glow:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.battle-glow__pips { display: inline-flex; gap: 5px; }
+.battle-glow__pip {
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #1a211e;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 190, 110, 0.4);
+  transition: background-color 0.2s, box-shadow 0.2s, opacity 0.2s;
+}
+.battle-glow__pip.is-lit { background: radial-gradient(circle at 40% 35%, #fff6d8, #ffc35a 55%, #d9792a); box-shadow: 0 0 0 1px var(--ink), 0 0 7px 1px rgba(255, 176, 84, 0.75); }
+/* It would be gained: a bright ring, not yet filled. It would be spent or lost: still lit, struck through in red. */
+.battle-glow__pip.is-coming { background: rgba(255, 195, 90, 0.3); box-shadow: 0 0 0 2px #ffe9b0, 0 0 8px 1px rgba(255, 214, 140, 0.8); animation: battle-glow-coming 0.8s ease-in-out infinite alternate; }
+.battle-glow__pip.is-going { background: radial-gradient(circle at 40% 35%, #ffd9c8, #e2584e 60%, #8f2a22); box-shadow: 0 0 0 2px #ff9d8c; opacity: 0.85; }
+@keyframes battle-glow-coming { from { opacity: 0.65; } to { opacity: 1; } }
+.battle-glow.is-empty { color: var(--fog); }
+/* The cards played this turn, of the two: a lit pip for each still to play. A tap says the rule. */
+.battle-plays {
+  grid-area: plays;
+  justify-self: end;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 2px 11px;
+  border: 1px solid rgba(201, 169, 92, 0.4);
+  border-radius: var(--r-pill);
+  background: rgba(13, 20, 18, 0.84);
+  color: var(--parchment);
+  font: inherit;
+  font-size: var(--fs-s);
+  font-weight: 700;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  cursor: help;
+  -webkit-tap-highlight-color: transparent;
+}
+/* (It is small to look at; a finger gets the full height of a tap, upwards.) */
+.battle-plays::before { content: ""; position: absolute; inset: -14px -6px -2px; }
+.battle-plays:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.battle-plays__pips { display: inline-flex; gap: 5px; }
+.battle-plays__pip {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  transform: rotate(45deg);
+  background: radial-gradient(circle at 35% 30%, #f4dc9d, var(--gold) 60%, #7d6230);
+  box-shadow: 0 0 0 1px var(--ink), 0 0 6px rgba(236, 208, 140, 0.5);
+  transition: background-color 0.2s, box-shadow 0.2s;
+}
+.battle-plays__pip.is-spent { background: #1a211e; box-shadow: inset 0 0 0 1.5px rgba(201, 169, 92, 0.45); }
+.battle-plays__free { color: #8fd3c8; letter-spacing: 0; }
+.battle-plays__free:empty { display: none; }
+.battle-plays.is-spent { color: var(--fog); }
+.battle-act {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name num" "sum num" "glow num";
+  align-content: center;
+  align-items: center;
+  column-gap: 0.6rem;
+  min-height: 3.5rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid #f0a08c;
+  border-radius: var(--r-md);
+  font-family: var(--font-ui);
+  text-align: left;
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: filter 0.15s, transform 0.1s;
+}
+.battle-act--attack {
+  background: linear-gradient(180deg, #c8523c, #8a2c1e);
+  box-shadow: inset 0 1px 0 rgba(255, 220, 200, 0.45), 0 0 0 2px var(--ink), var(--elev-1);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
+}
+/* Guard: narrower, so its name stands over its number. */
+.battle-act--guard {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "name" "sum" "glow";
+  justify-items: center;
+  padding-inline: 0.3rem;
+  border-color: #a9cbe8;
+  text-align: center;
+  background: linear-gradient(180deg, #4a7aa6, #264662);
+  box-shadow: inset 0 1px 0 rgba(214, 234, 255, 0.45), 0 0 0 2px var(--ink), var(--elev-1);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
+}
+.battle-act--guard .battle-act__num, .battle-act--skill .battle-act__num { grid-area: sum; font-size: 1.45rem; }
+.battle-act--guard .battle-act__name { font-size: var(--fs-l); }
+/* The weapon's skill: amber, as the lantern. Its name may take two lines ("Set the Spear"). */
+.battle-act--skill {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "name" "sum" "glow";
+  justify-items: center;
+  padding-inline: 0.25rem;
+  border-color: #f6dc9a;
+  text-align: center;
+  background: linear-gradient(180deg, #c08a2c, #74501a);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.5), 0 0 0 2px var(--ink), var(--elev-1);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+.battle-act--skill .battle-act__name { font-size: var(--fs-m); line-height: 1.05; text-wrap: balance; }
+.battle-act[hidden] { display: none; }
+/* The Glow a bar button gives ("+1 Glow") or costs ("2 Glow"; "needs 2 Glow", lit, when there is not enough). */
+.battle-act__glow { grid-area: glow; font-size: var(--fs-xs); font-weight: 700; line-height: 1.2; letter-spacing: 0.02em; white-space: nowrap; color: #ffe2a8; }
+.battle-act__glow:empty { display: none; }
+.battle-act--skill[data-short] .battle-act__glow { color: #fff; letter-spacing: 0; }
+/* The bar is used: both say so, in place of their numbers. */
+.battle-act[data-used] .battle-act__num { display: none; }
+.battle-act:hover { filter: brightness(1.1); }
+.battle-act:active { transform: translateY(1px); }
+.battle-act:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+.battle-act[data-disabled] { filter: saturate(0.3) brightness(0.72); }
+.battle-act__name { grid-area: name; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-xl); line-height: 1.05; }
+/* The sum is never cut short: its terms have to be seen to add up, so a long one takes a second line. */
+.battle-act__sum, .battle-act__why { grid-area: sum; min-width: 0; font-size: var(--fs-s); line-height: 1.15; font-variant-numeric: tabular-nums; text-wrap: balance; }
+.battle-act__sum { color: #ffe1d6; }
+.battle-act__why { color: #fff; font-weight: 700; }
+.battle-act__sum:empty, .battle-act__why:empty { display: none; }
+.battle-act__num { grid-area: num; display: inline-flex; align-items: center; gap: 0.25rem; font-size: 1.9rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.battle-act__num .glyph { width: 0.7em; height: 0.7em; }
+.battle-act__num .battle-act__skull { color: #fff2c4; }
 /*
  * The energy orb: a glass sphere with gold in it, filled to the share of this turn's energy that is left
  * (--fill, 0–1, set by ui/battlePanel.js). The gold's surface is the top of a big, slowly turning rounded
@@ -314,7 +494,7 @@
 .battle-pilebox--discard { grid-area: discard; }
 .battle-pilebox span { display: none; }
 .battle-pile {
-  --pile-w: 42px;
+  --pile-w: 44px;
   width: var(--pile-w);
   height: calc(var(--pile-w) * 1.4);
   padding: 0;
@@ -384,7 +564,17 @@
 .battle-basic { justify-content: center; min-height: 3.7rem; padding: 0 0.2rem; font-size: var(--fs-m); letter-spacing: 0; box-shadow: var(--elev-1); }
 .battle-basic--end { color: #1a1408; font-weight: 700; background: var(--grad-primary); border-color: var(--gold-hi); }
 .battle-basic--end:hover { color: #1a1408; background: linear-gradient(180deg, #f0d695, var(--gold-500)); }
-.battle-basic:disabled { opacity: var(--btn-disabled-opacity); cursor: default; }
+.battle-basic[data-disabled] { opacity: var(--btn-disabled-opacity); cursor: default; }
+/* End turn, keeping a card: the card's name under it ("End turn · keep Brace", the dot unseen). */
+.battle-basic--end { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.battle-basic__more { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-ui); font-size: var(--fs-s); font-weight: 700; letter-spacing: 0; line-height: 1.15; }
+.battle-basic__sep { display: none; }
+/* Keep: lit while a tap on a card marks it to keep. */
+.battle-basic--keep { border-color: rgba(236, 208, 140, 0.7); color: var(--gold-hi); }
+.battle-basics .battle-basic--keep[aria-pressed="true"] { color: #1a1408; background: linear-gradient(180deg, #f0d695, var(--gold-500)); border-color: #fff2c4; box-shadow: 0 0 0 2px var(--ink), 0 0 12px rgba(236, 208, 140, 0.7); }
+/* Nothing left to play: End turn is lit (the turn is ended by hand). */
+.battle-basic--end.is-due { animation: battle-due 0.9s ease-in-out infinite alternate; }
+@keyframes battle-due { from { filter: brightness(1); } to { filter: brightness(1.3) drop-shadow(0 0 8px rgba(236, 208, 140, 0.85)); } }
 
 
 /* The hand. Each card is placed by the script; the pointer is read on the whole scene. */
@@ -397,14 +587,15 @@
   height: calc(var(--card-w) * 1.4);
   padding: 0;
   border: 0;
-  border-radius: calc(var(--card-w) * 0.07);
+  border-radius: calc(var(--card-w) * 0.055);
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: 56% minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   text-align: center;
   font-family: var(--font-ui);
-  color: var(--card-ink);
-  background: linear-gradient(155deg, var(--card-face) 30%, var(--card-shade));
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 5px 12px rgba(0, 0, 0, 0.6);
+  color: var(--parchment);
+  background: #101714;
+  box-shadow: inset 0 0 0 1px rgba(232, 223, 200, 0.2), 0 0 0 1.5px #090e0c, 0 0 0 2.5px rgba(201, 169, 92, 0.42), 0 8px 18px rgba(0, 0, 0, 0.72);
   pointer-events: none;
   will-change: transform;
   transition: box-shadow 0.15s, filter 0.2s, opacity 0.18s;
@@ -413,53 +604,88 @@
 .battle-card::before {
   content: "";
   position: absolute;
-  inset: calc(var(--card-w) * 0.035);
-  border: 1px solid rgba(29, 37, 33, 0.35);
-  border-radius: calc(var(--card-w) * 0.045);
+  inset: 0;
+  z-index: 3;
+  border: 1px solid rgba(232, 223, 200, 0.14);
+  border-radius: calc(var(--card-w) * 0.055);
+  pointer-events: none;
 }
+/* Forged iron & gold diamond cost crest pinned to the top-left corner (readable when fanned). */
 .battle-card__cost {
   position: absolute;
-  left: calc(var(--card-w) * -0.045);
-  top: calc(var(--card-w) * -0.045);
-  z-index: 1;
-  width: calc(var(--card-w) * 0.25);
-  height: calc(var(--card-w) * 0.25);
-  border-radius: 50%;
+  left: calc(var(--card-w) * 0.055);
+  top: calc(var(--card-w) * 0.055);
+  z-index: 5;
+  width: calc(var(--card-w) * 0.215);
+  height: calc(var(--card-w) * 0.215);
   display: grid;
   place-items: center;
-  font-weight: 800;
-  font-size: calc(var(--card-w) * 0.15);
-  color: #1a1408;
-  background: radial-gradient(circle at 35% 30%, #f4dc9d, var(--gold) 60%, #7d6230);
-  box-shadow: 0 0 0 2px var(--ink);
-}
-.battle-card__name {
-  display: grid;
-  place-items: center;
-  min-height: calc(var(--card-w) * 0.27);
-  padding: calc(var(--card-w) * 0.085) calc(var(--card-w) * 0.2) calc(var(--card-w) * 0.05);
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: calc(var(--card-w) * 0.13);
-  line-height: 1.02;
+  font-size: calc(var(--card-w) * 0.145);
+  line-height: 1;
+  color: #fff6dc;
+  text-shadow: 0 1px 2px #000;
+}
+.battle-card__cost::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: rotate(45deg);
+  border-radius: calc(var(--card-w) * 0.02);
+  background: linear-gradient(135deg, #2b3831, #111815);
+  border: 1.5px solid var(--gold-hi);
+  box-shadow: 0 0 0 2px rgba(10, 14, 12, 0.88), 0 3px 8px rgba(0, 0, 0, 0.75);
+}
+/* Carved title banner anchored across the seam between full-bleed art and text plaque. */
+.battle-card__name {
+  position: absolute;
+  left: calc(var(--card-w) * 0.04);
+  right: calc(var(--card-w) * 0.04);
+  top: calc(56% - var(--card-w) * 0.115);
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--card-w) * 0.036) calc(var(--card-w) * 0.055);
+  border-radius: calc(var(--card-w) * 0.015);
+  background: linear-gradient(90deg, rgba(20, 29, 25, 0.94), rgba(34, 46, 40, 0.98) 50%, rgba(20, 29, 25, 0.94));
+  border-top: 1px solid rgba(201, 169, 92, 0.78);
+  border-bottom: 1px solid rgba(201, 169, 92, 0.45);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.72);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(var(--card-w) * 0.115);
+  line-height: 1.04;
+  letter-spacing: 0.015em;
+  color: #f6ebd0;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 .battle-card__art {
+  position: relative;
   min-height: 0;
-  margin: 0 calc(var(--card-w) * 0.09);
-  border-radius: calc(var(--card-w) * 0.03);
+  margin: 0;
+  border-radius: calc(var(--card-w) * 0.055) calc(var(--card-w) * 0.055) 0 0;
+  overflow: hidden;
   display: grid;
   place-items: center;
   color: var(--card-face);
   background: radial-gradient(circle at 50% 40%, var(--art-hi), var(--art));
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.battle-card__art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(10, 15, 13, 0.22) 0%, transparent 28%, transparent 60%, rgba(16, 23, 20, 0.96) 100%);
 }
 .battle-card__art svg { height: 62%; aspect-ratio: 1; fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
-/* A drawn scene (ui/cardArt.js) fills its panel; the glyph's stroke rules are not for it. */
-.battle-card__art { overflow: hidden; }
-/* One column, as wide as the card: a long one-word name ("Thunderstone") wraps or clips, never widens it. */
-.battle-card { grid-template-columns: minmax(0, 1fr); }
-.battle-card__name { overflow-wrap: anywhere; hyphens: auto; }
-.battle-card__art svg.battle-card__scene { width: 100%; height: 100%; aspect-ratio: auto; fill: initial; stroke: none; }
+/* A drawn scene (ui/cardArt.js) or raster illustration fills its panel edge-to-edge. */
+.battle-card__art svg.battle-card__scene,
+.battle-card__art img.battle-card__img { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; display: block; fill: initial; stroke: none; }
 .battle-card--attack { --art: #5f2a20; --art-hi: #8a4033; }
 .battle-card--block { --art: #263c4d; --art-hi: #3f5d75; }
 .battle-card--dodge { --art: #3d3a55; --art-hi: #5b577c; }
@@ -468,80 +694,114 @@
 .battle-card--spell { --art: #4a2a5e; --art-hi: #7a4a96; }
 .battle-card--power { --art: #5a4a1e; --art-hi: #8a7434; }
 .battle-card__about {
-  min-height: calc(var(--card-w) * 0.37);
-  padding: calc(var(--card-w) * 0.05) calc(var(--card-w) * 0.085) 0;
+  min-height: 0;
+  padding: calc(var(--card-w) * 0.115) calc(var(--card-w) * 0.07) calc(var(--card-w) * 0.025);
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #101714, #151f1b);
+  color: #ded6c0;
   /* Never below a size that can be read on a small card (a pick, the Pack). */
-  font-size: max(calc(var(--card-w) * 0.09), 11px);
+  font-size: max(calc(var(--card-w) * 0.084), 10.5px);
   line-height: 1.22;
 }
 .battle-card__foot {
-  padding: calc(var(--card-w) * 0.02) 0 calc(var(--card-w) * 0.07);
-  font-size: max(calc(var(--card-w) * 0.062), 9px);
+  padding: calc(var(--card-w) * 0.025) 0 calc(var(--card-w) * 0.05);
+  border-radius: 0 0 calc(var(--card-w) * 0.055) calc(var(--card-w) * 0.055);
+  background: #0c1210;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: max(calc(var(--card-w) * 0.058), 8.5px);
   font-weight: 700;
   letter-spacing: var(--track-caps);
   text-transform: uppercase;
-  color: rgba(29, 37, 33, 0.62);
+  color: var(--rarity-ink);
 }
-/* A technique picked up this expedition: a green face. A charged card from the pouch: a gold edge, its uses as pips. A honed card: a pale rim. */
-.battle-card--technique { background: linear-gradient(155deg, #e2ead6 30%, #b9c9ae); }
-/* The wardens' craft: a cold, pale frame. */
-.battle-card--magic { background: linear-gradient(155deg, #e4e0f0 30%, #b8b0d4); }
-.battle-card--charged { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 0 3px var(--gold), 0 5px 12px rgba(0, 0, 0, 0.6); }
-.battle-card--charged .battle-card__foot { color: #6f5417; }
-.battle-card--honed::before { border: 2px solid rgba(63, 82, 67, 0.75); }
+/* Card kinds: technique gets a subtle moss-slate banner, magic shifts to deep warden violet, charged wears a burnished gold rim. */
+.battle-card--technique .battle-card__name { background: linear-gradient(90deg, rgba(18, 30, 23, 0.95), rgba(35, 54, 41, 0.98) 50%, rgba(18, 30, 23, 0.95)); }
+.battle-card--magic .battle-card__name { background: linear-gradient(90deg, rgba(24, 19, 36, 0.95), rgba(48, 36, 72, 0.98) 50%, rgba(24, 19, 36, 0.95)); border-top-color: rgba(196, 182, 244, 0.82); border-bottom-color: rgba(196, 182, 244, 0.4); }
+.battle-card--magic .battle-card__about { background: linear-gradient(180deg, #12101a, #191524); }
+.battle-card--charged { box-shadow: inset 0 0 0 1px rgba(240, 212, 140, 0.35), 0 0 0 1.5px #090e0c, 0 0 0 3px var(--gold), 0 8px 18px rgba(0, 0, 0, 0.72); }
+.battle-card--charged .battle-card__foot { color: var(--gold-hi); }
+.battle-card--honed::before { border: 2px solid rgba(168, 206, 162, 0.65); }
 /* Follow-up in force (you have struck this turn): a warm glow round the card, so the chain shows before you play it. */
-.battle-card.is-chained { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 0 2px var(--gold), 0 0 14px 2px rgba(214, 176, 92, 0.55), 0 5px 12px rgba(0, 0, 0, 0.6); }
+.battle-card.is-chained { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2.5px var(--gold-hi), 0 0 16px 2px rgba(214, 176, 92, 0.6), 0 8px 18px rgba(0, 0, 0, 0.72); }
 /*
- * Rarity: a gem at the top right, and for an uncommon card and up the same colour along the foot and in its
- * name on the foot line. Rare and up, the gem is cut (a diamond) and glows; a legendary card's rim is gold.
- * Common cards carry a dull gem and nothing else.
+ * Rarity: a gem at the top right, the cost diamond's border (visible in a fanned hand), the foot label,
+ * and a rarity bar along the bottom edge. Rare and up, the gem is cut (a diamond) and glows.
  */
-.battle-card { --rarity: #8d938b; --rarity-ink: rgba(29, 37, 33, 0.62); }
-.battle-card--uncommon { --rarity: #4fa35c; --rarity-ink: #2c6a37; }
-.battle-card--rare { --rarity: #3f86dd; --rarity-ink: #1f5199; }
-.battle-card--epic { --rarity: #a455e0; --rarity-ink: #6a2aa0; }
-.battle-card--legendary { --rarity: #f0a22c; --rarity-ink: #8a5306; }
+.battle-card { --rarity: #8d938b; --rarity-ink: #9aa69e; }
+.battle-card--uncommon { --rarity: #56b465; --rarity-ink: #72cf80; }
+.battle-card--rare { --rarity: #4e98ee; --rarity-ink: #75b4f8; }
+.battle-card--epic { --rarity: #b466ee; --rarity-ink: #cb8cf8; }
+.battle-card--legendary { --rarity: #f2ae38; --rarity-ink: #f8c768; }
 .battle-card__gem {
   position: absolute;
   right: calc(var(--card-w) * 0.06);
   top: calc(var(--card-w) * 0.06);
-  z-index: 1;
+  z-index: 5;
   width: calc(var(--card-w) * 0.085);
   height: calc(var(--card-w) * 0.085);
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #fff 0, var(--rarity) 45%, color-mix(in srgb, var(--rarity) 55%, #000));
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 0 1.5px rgba(8, 12, 10, 0.9);
 }
 .battle-card--rare .battle-card__gem, .battle-card--epic .battle-card__gem, .battle-card--legendary .battle-card__gem {
   border-radius: 12%;
   transform: rotate(45deg);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 calc(var(--card-w) * 0.06) var(--rarity);
+  box-shadow: 0 0 0 1.5px rgba(8, 12, 10, 0.9), 0 0 calc(var(--card-w) * 0.07) var(--rarity);
 }
-/* In a fanned hand only a card's left edge shows, so the cost coin wears the rarity as a ring. */
-.battle-card--uncommon .battle-card__cost, .battle-card--rare .battle-card__cost, .battle-card--epic .battle-card__cost, .battle-card--legendary .battle-card__cost {
-  box-shadow: 0 0 0 2px var(--ink), 0 0 0 calc(2px + var(--card-w) * 0.022) var(--rarity);
+/* In a fanned hand only a card's left edge shows, so the cost diamond wears the rarity on its rim. */
+.battle-card--uncommon .battle-card__cost::before, .battle-card--rare .battle-card__cost::before, .battle-card--epic .battle-card__cost::before, .battle-card--legendary .battle-card__cost::before {
+  border-color: var(--rarity);
+  box-shadow: 0 0 0 2px rgba(10, 14, 12, 0.9), 0 0 calc(var(--card-w) * 0.05) var(--rarity);
 }
-.battle-card--epic .battle-card__cost, .battle-card--legendary .battle-card__cost {
-  box-shadow: 0 0 0 2px var(--ink), 0 0 0 calc(2px + var(--card-w) * 0.022) var(--rarity), 0 0 calc(var(--card-w) * 0.09) calc(var(--card-w) * 0.02) var(--rarity);
+.battle-card--epic .battle-card__cost::before, .battle-card--legendary .battle-card__cost::before {
+  box-shadow: 0 0 0 2px rgba(10, 14, 12, 0.9), 0 0 calc(var(--card-w) * 0.09) var(--rarity);
 }
-.battle-card--epic .battle-card__gem, .battle-card--legendary .battle-card__gem { width: calc(var(--card-w) * 0.1); height: calc(var(--card-w) * 0.1); }
-.battle-card--uncommon .battle-card__foot, .battle-card--rare .battle-card__foot, .battle-card--epic .battle-card__foot, .battle-card--legendary .battle-card__foot { color: var(--rarity-ink); }
+.battle-card--epic .battle-card__gem, .battle-card--legendary .battle-card__gem { width: calc(var(--card-w) * 0.095); height: calc(var(--card-w) * 0.095); }
 .battle-card--uncommon::after, .battle-card--rare::after, .battle-card--epic::after, .battle-card--legendary::after {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: calc(var(--card-w) * 0.035);
-  border-radius: 0 0 calc(var(--card-w) * 0.07) calc(var(--card-w) * 0.07);
-  background: linear-gradient(90deg, transparent, var(--rarity) 25%, var(--rarity) 75%, transparent);
+  z-index: 4;
+  height: calc(var(--card-w) * 0.028);
+  border-radius: 0 0 calc(var(--card-w) * 0.055) calc(var(--card-w) * 0.055);
+  background: linear-gradient(90deg, transparent 4%, var(--rarity) 24%, var(--rarity) 76%, transparent 96%);
+  pointer-events: none;
 }
-.battle-card--epic::before { border-color: rgba(106, 42, 160, 0.6); }
-.battle-card--legendary::before { border: 2px solid rgba(190, 128, 20, 0.85); }
-.battle-card--legendary { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 calc(var(--card-w) * 0.12) rgba(240, 162, 44, 0.55), 0 5px 12px rgba(0, 0, 0, 0.6); }
-.battle-card[data-key]:disabled { filter: saturate(0.35) brightness(0.68); }
+.battle-card--epic::before { border-color: rgba(180, 102, 238, 0.55); }
+.battle-card--legendary::before { border: 2px solid rgba(242, 174, 56, 0.85); }
+.battle-card--legendary { box-shadow: 0 0 0 1.5px #090e0c, 0 0 calc(var(--card-w) * 0.12) rgba(240, 162, 44, 0.55), 0 8px 18px rgba(0, 0, 0, 0.72); }
+.battle-card[data-key][data-disabled] { filter: saturate(0.35) brightness(0.68); }
+/* A card marked to be kept at End turn: a gold edge, never greyed; while keeping is on, the others that could be are edged with a dashed line. */
+.battle-card.is-kept { box-shadow: 0 0 0 3px var(--gold-hi), 0 0 18px 3px rgba(236, 208, 140, 0.55), 0 5px 12px rgba(0, 0, 0, 0.6); }
+.battle-card[data-key][data-disabled].is-kept { filter: none; }
+.battle-stage.is-keeping .battle-card[data-key]:not(.is-kept):not(.is-retain) { outline: 3px dashed var(--gold-hi); outline-offset: 1px; }
+.battle-stage.is-keeping .battle-card[data-key][data-disabled]:not(.is-kept):not(.is-retain) { filter: saturate(0.75) brightness(0.92); }
+/* The word on a card's top edge: "Quick" (it doesn't count towards the turn's two cards), "Kept". */
+.battle-card__flag {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--card-w) * 0.22);
+  top: calc(var(--card-w) * -0.065);
+  padding: 0 0.5em;
+  border-radius: var(--r-pill);
+  font-size: max(calc(var(--card-w) * 0.085), 10px);
+  font-weight: 800;
+  line-height: 1.55;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #0d1a17;
+  background: #8fd3c8;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.battle-card__flag[hidden] { display: none; }
+.battle-card__flag[data-flag="Kept"] { background: var(--gold-hi); }
 .battle-card.is-held { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 34px 46px rgba(0, 0, 0, 0.7); }
-.battle-card[aria-pressed="true"], .battle-card.is-ready {
+.battle-card.is-ready {
   box-shadow: 0 0 0 3px var(--gold-hi), 0 0 30px 6px rgba(236, 208, 140, 0.5), 0 30px 44px rgba(0, 0, 0, 0.7);
   filter: none;
 }
@@ -554,6 +814,20 @@
 @media (min-width: 860px), (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
   .battle-controls { position: static; display: block; padding-block: 2px 6px; }
   .battle-say { max-width: 44rem; margin: 0 auto; }
+  /* The bar: centred over the hand, the Glow to its left and the cards played to its right. */
+  .battle-barrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 32rem) minmax(0, 1fr); align-items: center; gap: 12px; margin: 4px auto 0; }
+  .battle-glow { grid-area: auto; grid-column: 1; grid-row: 1; justify-self: end; min-height: 34px; font-size: var(--fs-m); }
+  .battle-glow__pip { width: 15px; height: 15px; }
+  .battle-act--skill .battle-act__name { font-size: var(--fs-l); }
+  /* No height to spare under the plates: the Glow a button gives or costs stands beside its number, not under it. */
+  .battle-act__glow { font-size: var(--fs-s); }
+  .battle-act--attack { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name glow num" "sum glow num"; }
+  .battle-act--guard, .battle-act--skill { grid-template-columns: auto auto; grid-template-areas: "name name" "sum glow"; justify-content: center; column-gap: 0.45rem; }
+  .battle-act--skill[data-short] .battle-act__glow { white-space: normal; max-width: 4.2rem; line-height: 1.05; text-align: left; }
+  .battle-actbar { grid-area: auto; grid-column: 2; grid-row: 1; }
+  .battle-plays { grid-area: auto; grid-column: 3; grid-row: 1; justify-self: start; min-height: 34px; font-size: var(--fs-m); }
+  .battle-plays__pip { width: 15px; height: 15px; }
+  .battle-basic--keep { order: 8; }
   .battle-corner { position: absolute; z-index: 3; bottom: max(18px, env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-end; gap: 14px; }
   .battle-corner--l { left: max(20px, env(safe-area-inset-left, 0px)); }
   .battle-corner--r { right: max(20px, env(safe-area-inset-right, 0px)); }
@@ -566,30 +840,101 @@
   .battle-basic { min-height: 3.9rem; font-size: var(--fs-xl); padding: 0 1.1rem; }
   .battle-basic--end { order: 9; min-height: 4.6rem; font-size: var(--fs-xl); }
 }
+/* A wide screen has room beside the bar: the pouch belt stands at its right end, over the actions, so no plate can run under it. */
+@media (min-width: 1180px) {
+  .battle-pouch {
+    position: absolute;
+    z-index: 3;
+    right: max(20px, env(safe-area-inset-right, 0px));
+    bottom: calc(var(--hand-h) + 8px);
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    margin: 0;
+  }
+}
 /* A phone on its side has little height: smaller corners, and no standing hint. */
 @media (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
   .battle-top { padding-block: 0.2rem 0; }
   .battle-pile { --pile-w: calc(var(--card-w) * 0.45); }
   .battle-pilebox span { display: none; }
-  .battle-basics { grid-template-columns: minmax(7.4rem, 1fr); gap: 5px; }
-  .battle-basic { min-height: 44px; font-size: var(--fs-m); }
+  /* Flee and Keep share a row, so the actions stand no taller than the pouch belt over them allows. */
+  .battle-basics { grid-template-columns: repeat(2, minmax(3.7rem, 1fr)); gap: 5px; }
+  .battle-basic { min-height: 44px; font-size: var(--fs-m); padding: 0 0.4rem; }
+  .battle-basic[data-kind="use"], .battle-basic--end { grid-column: 1 / -1; }
   .battle-basic--end { min-height: 52px; font-size: var(--fs-l); }
+  .battle-act { min-height: 44px; padding-block: 0.15rem; }
+  .battle-act__num { font-size: 1.5rem; }
+  /* No height to spare over the hand: the bar stands over the orb, in the left corner, the cards played over it (narrow enough not to count as across the middle: ui/battlePanel.js coverOf). */
+  .battle-barrow {
+    position: absolute;
+    z-index: 3;
+    left: max(20px, env(safe-area-inset-left, 0px));
+    bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + clamp(112px, calc(var(--card-w) * 0.7), 160px) + 14px);
+    width: min(13rem, calc(25vw - 24px));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    margin: 0;
+  }
+  .battle-actbar { width: 100%; gap: 4px; }
+  /* Three buttons won't stand side by side in a corner: the Attack over Guard and the skill. */
+  .battle-actbar[data-skill] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .battle-actbar[data-skill] .battle-act--attack { grid-column: 1 / -1; }
+  .battle-plays, .battle-glow { min-height: 28px; font-size: var(--fs-s); }
+  .battle-glow__pip { width: 13px; height: 13px; }
+  /* (The Glow over the cards played: apart by the reach a finger gets over each: .battle-plays::before.) */
+  .battle-glow { margin-bottom: 11px; }
+  .battle-act--skill .battle-act__name { font-size: var(--fs-s); }
+  .battle-act--guard .battle-act__num, .battle-act--skill .battle-act__num { font-size: 1.2rem; }
+  .battle-act__glow { font-size: var(--fs-xs); }
+  .battle-act--attack { grid-template-columns: minmax(0, 1fr) auto; }
+  .battle-act--guard, .battle-act--skill { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "sum" "glow"; column-gap: 0; }
+  .battle-act--skill[data-short] .battle-act__glow { white-space: nowrap; max-width: none; text-align: center; }
+  .battle-act--guard { padding-inline: 2px; }
+  .battle-act--guard .battle-act__name { font-size: var(--fs-m); }
+  .battle-act--guard .battle-act__num { font-size: 1.2rem; }
+  /* The pouch belt likewise, over the actions in the right corner (clear of three of them). */
+  .battle-pouch {
+    position: absolute;
+    z-index: 3;
+    right: max(20px, env(safe-area-inset-right, 0px));
+    bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + 166px);
+    width: calc(25vw - 24px);
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    margin: 0;
+  }
+  /* A narrow button: the sum runs under all of it, smaller, so a long one is two lines at most. */
+  .battle-act--attack { column-gap: 0.4rem; padding-inline: 0.5rem; grid-template-areas: "name num" "sum sum" "glow glow"; }
+  .battle-act__sum, .battle-act__why { font-size: var(--fs-xs); padding-top: 1px; }
+  .battle-act__name { font-size: var(--fs-l); }
   .battle-dialog h2 { font-size: var(--fs-l); }
+  /* The hand rests lower here (ui/handLayout.js handShows) so the plates clear it; should one still grow into it, it is its statuses that go under, not what its enemy will do. */
+  .battle-plate__tags { order: 9; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .battle-card, .battle-bar i, .battle-bar u { transition: none; }
+  .battle-card, .battle-bar i, .battle-bar u, .battle-act, .battle-plays__pip, .battle-glow__pip { transition: none; }
+  .battle-glow__pip.is-coming { animation: none; }
+  .battle-basic--end.is-due { animation: none; filter: brightness(1.2) drop-shadow(0 0 6px rgba(236, 208, 140, 0.8)); }
   .battle-bar u, .battle-enemy[data-heavy], .battle-plate--you[data-threat="lethal"], .battle-orb::before, .battle-orb__wave { animation: none; }
   .battle-orb::before, .battle-orb__wave { transition: none; border-radius: 0; }
   .battle-enemy[data-heavy], .battle-plate--you[data-threat="lethal"] { box-shadow: 0 0 0 1px rgba(224, 96, 78, 0.7), 0 0 12px rgba(224, 72, 54, 0.5); }
 }
-/* A narrow screen: four actions share a row, so their words may take two short lines. */
+/* A narrow screen: the actions share a row, so their words may take two short lines. */
 @media (max-width: 859px) and (min-height: 501px) {
   .battle-basic { font-size: var(--fs-m); line-height: 1.12; }
 }
-/* A phone held upright: the four actions in two rows of two, so none has to break its words ("Use item"), beside the orb and the piles. */
+/* A phone held upright: Flee and Keep (and Use item, when there is something to use) over End turn, beside the orb and the piles. */
 @media (max-width: 520px) and (min-height: 501px) {
   .battle-basics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-  .battle-basic { min-height: 2.75rem; white-space: nowrap; padding: 0 0.4rem; }
+  .battle-basics[data-count="4"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .battle-basic { min-height: 2.75rem; white-space: nowrap; padding: 0 0.3rem; }
+  .battle-basics[data-count="4"] .battle-basic:not(.battle-basic--end) { white-space: normal; font-size: var(--fs-s); line-height: 1.05; }
+  .battle-basic--end { grid-column: 1 / -1; order: 9; }
+  .battle-basic--keep { order: 8; }
 }
 
 /* A card's noise words (ui/cardFace.js): what the land will hear, picked out in ember on the card's
@@ -600,11 +945,11 @@
   border-radius: 0.3em;
   font-weight: 800;
   letter-spacing: 0.02em;
-  color: #8a3a12;
-  background: rgba(214, 120, 52, 0.2);
-  box-shadow: inset 0 0 0 1px rgba(160, 70, 24, 0.35);
+  color: #f4b28a;
+  background: rgba(214, 120, 52, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(240, 150, 96, 0.38);
 }
-.battle-card__loud[data-loud="2"] { color: #8f2410; background: rgba(214, 86, 40, 0.28); box-shadow: inset 0 0 0 1px rgba(160, 48, 20, 0.5); }
+.battle-card__loud[data-loud="2"] { color: #ffbe9e; background: rgba(214, 86, 40, 0.32); box-shadow: inset 0 0 0 1px rgba(240, 120, 76, 0.52); }
 .battle-card__loud[data-loud="3"] {
   color: var(--cream-50);
   background: linear-gradient(180deg, #b8361c, #8c2210);

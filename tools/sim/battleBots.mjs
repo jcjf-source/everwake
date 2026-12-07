@@ -1,14 +1,19 @@
 /**
  * The bots the battle labs play with (tools/sim/battles.mjs, cards.mjs).
  *
- *  - **spam** plays the way a bored player does: every attack it can pay
- *    for (the hardest-hitting first, on the weakest enemy), then whatever
- *    else is in hand with the energy left over, then the basic Strike,
- *    then End turn. It never looks at an intent.
- *  - **reader** tries every order of play its energy allows this turn,
- *    lets the enemies answer, and keeps the line that trades best (damage
- *    dealt against health lost, health counting double). It sees one turn
- *    ahead and no further.
+ *  - **spam** plays the way a bored player does: the bar's Attack (on the
+ *    weakest enemy), then every attack card it may play (the
+ *    hardest-hitting first), then whatever else is in hand, until its two
+ *    cards are played or its energy is gone, then End turn. It never
+ *    Guards and never looks at an intent.
+ *  - **reader** tries every order of play its turn allows (the bar, its
+ *    two cards, the quick ones), lets the enemies answer, and keeps the
+ *    line that trades best (damage dealt against health lost, health
+ *    counting double). It sees one turn ahead and no further.
+ *
+ * Every bot ends its turn keeping what `keepOf` says: the costliest card
+ * left in hand, and none that costs nothing. That is a floor, not good
+ * play, so what the labs say Keep is worth is a lower bound.
  *  - The three **styles** (STYLES: `attacker`, `neutral`, `defender`) are
  *    the reader with a price on what a turn leaves behind (Ward, Might and
  *    Focus, what is set by for next turn, Burn still to run, an enemy
@@ -27,9 +32,9 @@
  * them (1 energy each). Spam drinks the biggest heal it has at a third of
  * its health or less. The reader and the styles weigh an item like any other
  * play, but an item spent is priced at ITEM_PRICE of what it heals (it
- * would heal as much after the fight, for no energy), so they use one when
- * the health matters now: to live through what is coming, or when they are
- * hurt enough to use nearly all of it. `fight` reports what was used and
+ * would heal as much after the fight, for no energy), and above DRINK_AT of
+ * their health at more than it heals: so they use one when the health
+ * matters now, to live through what is coming or when they are badly hurt. `fight` reports what was used and
  * what it healed, so a lab can count it.
  *
  * Node only. Repeatable: battles are seeded and the bots have no
@@ -49,8 +54,22 @@ const MAX_ACTIONS = 400;
 const HEALTH_WEIGHT = 2;
 /** What an item spent costs the reader, as a share of the health it heals (in its own health's worth). */
 export const ITEM_PRICE = 0.9;
+/**
+ * What a point of attack an enemy gains for the rest of the fight costs the reader, in blows it expects to
+ * take from it. Guard is free and provokes a bear like a block card: a bot that sees one turn ahead and
+ * counts the block but not the rage would Guard itself to death.
+ */
+const RAGE_BLOWS = 2;
 /** The bots heal at all only when this share of the item's heal is missing (so none is drunk at a scratch). */
 const WORTH_USING = 0.5;
+/**
+ * Above this share of their health the reader and the styles price an item at LIVE_PRICE, more than it
+ * heals: they drink only to live through the turn. An item costs 1 energy, and that used to hold it back;
+ * with two cards a turn there is energy to spare most turns, and without this they would drink at every
+ * chance (set so that they use about as many items a fight as they did before the bar).
+ */
+const DRINK_AT = 0.4;
+const LIVE_PRICE = 1.02;
 /** Spam drinks at this share of its health or less. */
 const SPAM_DRINKS = 1 / 3;
 
@@ -110,7 +129,20 @@ export function start(player, tier, foes, seed) {
 
 const living = (b) => b.enemies().filter((e) => e.health > 0);
 
-/** Every attack first, then leftover block, then End turn; but the biggest heal it has when low. */
+/**
+ * What the bots keep at End turn (`keep`, hand indexes): the costliest card left in hand, the first of them,
+ * and none when all that is left costs nothing. Not a Retain card: it stays anyway.
+ */
+export function keepOf(b) {
+  if (b.turnState().keep < 1) return [];
+  let best = -1; let cost = 0;
+  b.handCards().forEach((c, i) => { if (!c.retain && c.cost > cost) { best = i; cost = c.cost; } });
+  return best < 0 ? [] : [best];
+}
+/** End turn, keeping what `keepOf` says. */
+export const endTurnOf = (b) => ({ type: 'endTurn', keep: keepOf(b) });
+
+/** The Attack first, then attack cards, then any card, then End turn; but the biggest heal it has when low. */
 function spam(b) {
   const opts = b.options();
   const p = b.player();
@@ -120,19 +152,21 @@ function spam(b) {
   }
   const foes = living(b);
   const healthOf = (id) => foes.find((e) => e.id === id)?.health ?? 0;
+  // The bar is free: the Attack first, on the weakest.
+  const bar = opts.filter((a) => a.type === 'attack').sort((x, y) => healthOf(x.target) - healthOf(y.target))[0];
+  if (bar) return bar;
   const attacks = opts.filter((a) => a.type === 'card' && b.cardAt(a.index).attack)
     .map((a) => ({ a, damage: a.target === undefined ? foes.reduce((n, e) => n + (b.previewOn(a, e.id)?.damage ?? 0), 0) : b.previewOn(a, a.target)?.damage ?? 0 }))
     .sort((x, y) => y.damage - x.damage || healthOf(x.a.target) - healthOf(y.a.target));
   if (attacks[0]) return attacks[0].a;
   const other = opts.find((a) => a.type === 'card');
-  if (other) return other;
-  const strikes = opts.filter((a) => a.type === 'strike').sort((x, y) => healthOf(x.target) - healthOf(y.target));
-  return strikes[0] ?? { type: 'endTurn' };
+  return other ?? endTurnOf(b);
 }
 
 const clone = (b) => restoreBattle(b.serialize(), b.seedNumber).battle;
 const foeHealth = (b) => b.enemies().reduce((n, e) => n + e.health, 0);
 const foeBleed = (b) => living(b).reduce((n, e) => n + e.bleed, 0);
+const foeRage = (b) => living(b).reduce((n, e) => n + e.rage, 0);
 
 /**
  * What a position holds beyond health traded, in points of enemy health
@@ -157,19 +191,23 @@ function held(x, ctx, style) {
 
 /** The best line for this turn: every order of play, the enemies' answer, and the trade it makes (`extra`: more to count, a style's; `health`: what a point of its own health is worth). */
 function reader(b, extra = null, health = HEALTH_WEIGHT) {
-  const before = { foes: foeHealth(b), health: b.player().health, used: b.used() };
-  let best = { score: -Infinity, first: { type: 'endTurn' } };
+  const before = { foes: foeHealth(b), health: b.player().health, used: b.used(), rage: foeRage(b) };
+  // What an item spent this turn costs: hurt enough, a little less than it heals; else more, so only to live.
+  const price = before.health <= DRINK_AT * b.player().maxHealth ? ITEM_PRICE : LIVE_PRICE;
+  let best = { score: -Infinity, first: endTurnOf(b) };
   const seen = new Set();
   const value = (x) => {
     const o = x.outcome();
     return (before.foes - foeHealth(x)) + foeBleed(x) + (o === 'won' ? 40 : 0) - (o === 'defeated' ? 1000 : 0)
       - health * (before.health - x.player().health) + 6 * (b.enemies().filter((e) => e.health > 0).length - living(x).length)
-      - health * ITEM_PRICE * spent(before.used, x.used())
+      - health * price * spent(before.used, x.used())
+      - health * RAGE_BLOWS * Math.max(0, foeRage(x) - before.rage)
       + (extra ? extra(x) : 0);
   };
   const walk = (x, first, depth) => {
-    for (const a of x.options()) {
-      if (a.type === 'flee' || (a.type === 'use' && !worthUsing(x, a.item))) continue;
+    for (const o of x.options()) {
+      if (o.type === 'flee' || (o.type === 'use' && !worthUsing(x, o.item))) continue;
+      const a = o.type === 'endTurn' ? endTurnOf(x) : o;
       const y = clone(x);
       const r = y.act(a);
       if (!r.ok) continue;
@@ -179,9 +217,10 @@ function reader(b, extra = null, health = HEALTH_WEIGHT) {
         if (score > best.score) best = { score, first: f };
         continue;
       }
-      // The same hand, energy and enemies reached another way is the same position.
+      // The same hand, energy, bar, cards played and enemies reached another way is the same position.
       const p = y.player();
       const key = JSON.stringify([y.hand().slice().sort(), p.energy, p.block, p.dodge, p.health, p.ward, p.might, p.focus, p.next, y.used(),
+        p.attacked, p.guarded, p.played, p.firstUsed, p.struck,
         y.enemies().map((e) => [e.health, e.block, e.bleed, e.exposed, e.staggered, e.burn, e.lulled])]);
       if (seen.has(key)) continue;
       seen.add(key);

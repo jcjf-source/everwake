@@ -21,7 +21,7 @@
  * when these may be done (and what they cost) are in systems/items.js.
  * Simulation only (no DOM).
  */
-import { SLOTS, slotOf, itemDef } from '../data/items.js';
+import { SLOTS, slotOf, itemDef, attackVerbOf } from '../data/items.js';
 import { GEAR_RULES } from '../data/gearAffixes.js';
 
 /** @param {{ items?: Record<string, number>, equipped?: Partial<Record<string, string>> }} [start] */
@@ -115,6 +115,9 @@ export function unequip(inventory, slot) {
   addItem(inventory, id, 1);
   return id;
 }
+
+/** What a plain attack is called with the weapon worn (data/items.js `verb`; "Punch" bare-handed). */
+export const weaponVerb = (inventory) => attackVerbOf(equippedIn(inventory, 'weapon'));
 
 /** Attack and defense added by what is worn: `{ attack, defense }`. */
 export function equipmentBonus(inventory) {

@@ -66,7 +66,7 @@ export const MASTERY = Object.freeze({
     burn: Object.freeze({ burnPlus: 2 }), // the Burn you deal is 2 deeper
     expose: Object.freeze({ exposePlus: 1 }), // Exposed adds 1 more
     guard: Object.freeze({ blockPlus: 1 }), // every block card blocks 1 more
-    flurry: Object.freeze({ firstEnergy: 1 }), // 1 more energy on the first turn
+    flurry: Object.freeze({ firstQuick: 1 }), // the first card of each fight doesn't count towards the turn's two
     spell: Object.freeze({ startFocus: 2 }), // 2 more Focus from the start
     control: Object.freeze({ startWard: 3 }), // 3 Ward from the start
     followUp: Object.freeze({ followUpDraw: 1 }), // first follow-up each turn draws a card

@@ -1,0 +1,31 @@
+
+> everwake@0.0.1 sim:cards
+> node tools/sim/cards.mjs --bots neutral --part 2/4
+
+Everwake card lab · 2 copies · 24 seeds × 8 matchups · worth and turns saved, by style
+without: neutral 98% won, 14.6 health and 5.8 turns a fight
+rarity     card                cost neutral       mean   noise
+common     sidestep            1    +2.8 -0.3t    +2.8   0.0
+common     cinder              1    +1.5 +1.3t    +1.5   3.1
+common     lunge               1    +1.2 +0.1t    +1.2   0.0
+common     bideTime            1    +0.7 -0.4t    +0.7   0.0
+common     riposte             1    -0.3 -0.3t    -0.3   0.0
+common     bash                1    -0.7 -0.2t    -0.7   0.0
+common     guardBreak          1    -1.2 +0.2t    -1.2   0.0
+common     harry               1    -1.8 +0.1t    -1.8   0.0
+uncommon   feint               0    +3.0 +0.4t    +3.0   0.0
+uncommon   plantFeet           1    +2.8 -0.3t    +2.8   0.0
+uncommon   setSpear            1    +2.3 -0.4t    +2.3   0.0
+uncommon   cairn               2    +0.8 -0.7t    +0.8   0.0
+uncommon   bulwark             2    +0.6 -0.5t    +0.6   0.0
+uncommon   stillMind           1    -2.3 -0.2t    -2.3   0.0
+rare       foresee             1    -0.5 -0.0t    -0.5   0.0
+rare       hollowLight         2    -1.2 +0.9t    -1.2   4.1
+rare       finisher            2    -1.3 +0.6t    -1.3   0.0
+rare       pinDown             2    -1.3 -0.0t    -1.3   0.0
+rare       scatter             2    -1.7 +0.1t    -1.7   0.0
+rare       listen              2    -2.2 -0.2t    -2.2   0.0
+epic       killingRhythm       2    -0.3 +1.9t    -0.3   0.0
+epic       wildfire            2    -0.6 +1.5t    -0.6   6.8
+legendary  thousandCuts        2    +2.3 +1.5t    +2.3   0.0
+legendary  unmaking            3    -1.5 +1.1t    -1.5   3.9

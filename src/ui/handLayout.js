@@ -13,6 +13,14 @@ export const CARD_RATIO = 1.4;
 /** How much of a resting card's height shows above the bottom edge: all of it, so its foot line can be read. */
 export const HAND_SHOWS = 1;
 /**
+ * A scene this short or shorter (CSS px: a phone on its side) shows less of a resting card, HAND_SHORT of
+ * its height: the figures' plates need the room over the hand, and a card looked at still rises whole.
+ */
+export const SHORT_SCENE = 500;
+export const HAND_SHORT = 0.72;
+/** How much of a resting card's height shows in a scene `height` tall. */
+export const handShows = (height) => (height <= SHORT_SCENE ? HAND_SHORT : HAND_SHOWS);
+/**
  * The gap under the middle card, as a share of a card's width: the outer cards sit lower and are turned,
  * and this keeps their foot line above the bottom edge too.
  */

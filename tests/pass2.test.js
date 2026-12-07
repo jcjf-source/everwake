@@ -62,10 +62,10 @@ test('terrain sight modifiers and terrain battle cover/vantage rules apply clean
   assert.equal(sightRadiusOf(game), SIGHT_RADIUS - 1);
   assert.equal(battleRulesOf(game).startWard, 4);
 
-  game.player.position = hex(4, 0); // hills (sight +1, firstEnergy +1)
+  game.player.position = hex(4, 0); // hills (sight +1, firstQuick +1)
   assert.equal(terrainSightOf(game), 1);
   assert.equal(sightRadiusOf(game), SIGHT_RADIUS + 1);
-  assert.equal(battleRulesOf(game).firstEnergy, 1);
+  assert.equal(battleRulesOf(game).firstQuick, 1);
 });
 
 test('weatherForecast looks ahead, drizzle boosts herb gathers, and storm charges anomaly hearts', () => {

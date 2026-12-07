@@ -199,13 +199,13 @@ test('a battle in a scene: won, the outcome goes on; fled, it is lost', () => {
   assert.ok(game.battle, 'a battle starts');
   assert.deepEqual(r.events[0].applied, [{ kind: 'battle', enemies: ['skeleton'] }]);
   assert.equal(game.scene.stage, 'battle');
-  // The scene sets the terms of its fight (data/battleModifiers.js): you chose the moment, so 1 more energy on the first turn.
+  // The scene sets the terms of its fight (data/battleModifiers.js): you chose the moment, so your first card doesn't count towards the turn's two.
   const started = r.events.find((e) => e.type === 'battleStarted');
   assert.deepEqual(started.terms, ['readied']);
   assert.deepEqual(fightTermsOf(game), ['readied']);
-  assert.equal(game.battle.rules().firstEnergy, battleRulesOf(game, []).firstEnergy);
-  assert.equal(game.battle.player().energy, 3 + game.battle.rules().firstEnergy);
-  assert.ok(game.battle.rules().firstEnergy >= 1);
+  assert.equal(game.battle.rules().firstQuick, battleRulesOf(game, []).firstQuick);
+  assert.equal(game.battle.turnState().free, game.battle.rules().firstQuick);
+  assert.ok(game.battle.rules().firstQuick >= 1);
   // An option that is sure to fight says so on its button; one that only may does not give it away.
   const sentry = EVENTS.byId.ruinsSentry;
   assert.deepEqual(sureTerms(sentry.options[0]), ['readied']);

@@ -109,6 +109,7 @@ async function boot() {
     { createAmbience, thunderDelayMs },
     { quake, quakeFor },
     fallArt,
+    { weaponVerb },
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -190,6 +191,7 @@ async function boot() {
     import('./audio/ambience.js'),
     import('./ui/quake.js'),
     import('./render/fall.js'),
+    import('./systems/inventory.js'),
   ]);
   loading.to(0.45, 'Reading the old maps…');
 
@@ -1578,6 +1580,9 @@ async function boot() {
       cornerL: document.getElementById('battle-corner-left'),
       cornerR: document.getElementById('battle-corner-right'),
       hint: document.getElementById('battle-hint'),
+      bar: document.getElementById('battle-bar'),
+      plays: document.getElementById('battle-plays'),
+      glow: document.getElementById('battle-glow'),
       choiceRow: document.getElementById('battle-choice-row'),
       choices: document.getElementById('battle-choices'),
       cancel: document.getElementById('battle-cancel'),
@@ -1590,6 +1595,8 @@ async function boot() {
         battle: game.battle, tileAt: world.tileAt, sanctuary: world.sanctuary,
         // What the place does to the fight, shown for the whole of it (ui/battleText.js battleTermPills).
         terms: battleFlow.fightTermsOf(game), ground: battleFlow.terrainBattleRules(world, player.position),
+        // What the Attack button is called: the plain attack of the weapon in hand (data/items.js `verb`).
+        verb: weaponVerb(player.inventory),
       } : null),
       onAct(a) {
         const result = act(battleFlow.fromBattleAction(a));

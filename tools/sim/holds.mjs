@@ -32,16 +32,16 @@ const KIT = Object.freeze({ healingPotion: 1 });
 const BUILDS = Object.freeze({
   inner: Object.freeze({
     name: 'seasoned', health: 24, attack: 6, defense: 1, pack: KIT,
-    cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1 },
+    cards: { slash: 3, lunge: 1, brace: 3, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1 },
   }),
   mid: Object.freeze({
     name: 'geared', health: 32, attack: 7, defense: 2, pack: { healingPotion: 2 },
-    cards: { slash: 4, lunge: 1, cleave: 1, brace: 4, holdFast: 1, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1, hamstring: 1, twistBlade: 1 },
+    cards: { slash: 3, lunge: 1, cleave: 1, brace: 3, holdFast: 1, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1, hamstring: 1, twistBlade: 1 },
   }),
   deep: Object.freeze({
     name: 'built', health: 36, attack: 7, defense: 2, honed: ['slash', 'brace', 'cinder'], pack: { healingPotion: 3 },
     cards: {
-      slash: 4, lunge: 1, cleave: 1, brace: 4, holdFast: 1, sidestep: 1,
+      slash: 3, lunge: 1, cleave: 1, brace: 3, holdFast: 1, sidestep: 1,
       rend: 1, findGap: 1, cinder: 2, stoneSign: 1, longReach: 1, guardBreak: 1, hollowLight: 1, siphon: 1, setTheEdge: 1, plantFeet: 1,
     },
   }),

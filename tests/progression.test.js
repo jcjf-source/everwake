@@ -85,7 +85,7 @@ function startBattle(game, turns) {
   assert.ok(game.battle, 'a battle starts');
   return wolf;
 }
-/** Make the battle hand exactly `hand` (charged instances are numbers, gear cards ids). */
+/** Make the battle hand exactly `hand` (gear card ids; the pouch is on the belt, never in hand). */
 function setHand(game, hand) {
   const data = game.battle.serialize();
   const rest = [...data.draw, ...data.hand, ...data.discard].filter((x) => !hand.includes(x));
@@ -195,8 +195,8 @@ test('the report keeps the peak Wake and the charged cards used; depth earns ins
   game.player.pouch = [{ id: 'whirlwind', charges: 2 }, { id: 'piercingThrust', charges: 3 }];
   // A fight where one charge of Whirlwind is played, then won.
   startBattle(game, turns);
-  setHand(game, [0, 'slash']);
-  const play = game.battle.options().find((a) => a.type === 'card' && a.index === 0);
+  setHand(game, ['slash']);
+  const play = game.battle.options().find((a) => a.type === 'pouch' && a.index === 0);
   assert.ok(play, 'Whirlwind can be played');
   assert.ok(battleAct(turns, game, play).ok);
   // (The wolf is left on its last legs, so the fight ends before the Whirlwind comes round again.)
@@ -235,9 +235,8 @@ test('a defeat files the charges used and the peak Wake, and the ending settles 
   game.player.pouch = [{ id: 'herbalSurge', charges: 2 }];
   startBattle(game, turns);
   setWake(game, 12);
-  setHand(game, [0]);
   game.player.health = Math.max(1, game.player.health - 3);
-  const play = game.battle.options().find((a) => a.type === 'card' && a.index === 0);
+  const play = game.battle.options().find((a) => a.type === 'pouch' && a.index === 0);
   assert.ok(battleAct(turns, game, play).ok);
   loseBattle(turns, game);
   const r = lastReport(game);

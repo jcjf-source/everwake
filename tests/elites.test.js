@@ -140,7 +140,7 @@ test('a warded elite starts behind block and takes it up again after its turn', 
 
 test('a vengeful elite answers every blow, whatever it shows; not a spell, a reach, or in its sleep', () => {
   const answer = damageOf(Math.ceil(ENEMY_TYPES.wolf.attack * AFFIXES.vengeful.share), 1);
-  const b = withHand(fight(wolf('vengeful'), { cards: { slash: 4, cinder: 1, thrust: 1, firstVerse: 1 } }), ['slash', 'cinder', 'thrust', 'firstVerse', 'slash'], (d) => { d.player.energy = 9; });
+  const b = withHand(fight(wolf('vengeful'), { cards: { slash: 4, cinder: 1, thrust: 1, firstVerse: 1 } }), ['slash', 'cinder', 'thrust', 'firstVerse', 'slash'], (d) => { d.player.energy = 9; d.rules.firstQuick = 9; });
   assert.equal(foe(b).intent.kind, 'attack', 'it shows an attack, not a counter');
   assert.deepEqual(b.previewCounter(1), { each: answer, taken: answer });
   let r = b.act({ type: 'card', index: 0, target: 1 });
@@ -161,7 +161,7 @@ test('a vengeful elite answers every blow, whatever it shows; not a spell, a rea
 });
 
 test('a wakeful elite can’t be put to sleep or Staggered; the rest still takes hold', () => {
-  const b = withHand(fight(wolf('wakeful'), { cards: { slash: 4, firstVerse: 1, hamstring: 1, rend: 1 } }), ['firstVerse', 'hamstring', 'rend'], (d) => { d.player.energy = 9; });
+  const b = withHand(fight(wolf('wakeful'), { cards: { slash: 4, firstVerse: 1, hamstring: 1, rend: 1 } }), ['firstVerse', 'hamstring', 'rend'], (d) => { d.player.energy = 9; d.rules.firstQuick = 9; });
   let r = b.act({ type: 'card', index: 0, target: 1 });
   assert.ok(r.events.some((e) => e.type === 'battleResisted' && e.status === 'lulled'));
   assert.deepEqual([foe(b).lulled, foe(b).intent.kind], [0, 'attack']);
@@ -176,7 +176,7 @@ test('a wakeful elite can’t be put to sleep or Staggered; the rest still takes
 
 test('a hushed elite makes loud cards twice as loud while it stands', () => {
   const loud = BATTLE_CARDS.cinder.loud;
-  const hushed = withHand(fight(wolf('hushed'), { cards: { slash: 4, cinder: 2 } }), ['cinder', 'cinder'], (d) => { d.player.energy = 9; });
+  const hushed = withHand(fight(wolf('hushed'), { cards: { slash: 4, cinder: 2 } }), ['cinder', 'cinder'], (d) => { d.player.energy = 9; d.rules.firstQuick = 9; });
   const r = hushed.act({ type: 'card', index: 0, target: 1 });
   assert.deepEqual(r.events.find((e) => e.type === 'battleNoise'), { type: 'battleNoise', card: 'cinder', noise: loud * AFFIXES.hushed.noise, total: loud * AFFIXES.hushed.noise, hushed: 1 });
   assert.equal(hushed.noise(), loud * AFFIXES.hushed.noise);

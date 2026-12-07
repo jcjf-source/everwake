@@ -9,14 +9,15 @@
  *   npm run sim:battles -- --gear       what rolled gear is worth (see GEAR_KITS)
  *
  * The bots:
- *  - **spam** plays the way a bored player does: every attack it can pay
- *    for (the hardest-hitting first, on the weakest enemy), then whatever
- *    block is left in hand with the energy left over, then the basic
- *    Strike, then End turn. It never looks at an intent.
- *  - **reader** tries every order of play its energy allows this turn,
- *    lets the enemies answer, and keeps the line that trades best (damage
- *    dealt against health lost, health counting double). It sees one turn
- *    ahead and no further.
+ *  - **spam** plays the way a bored player does: the bar's Attack (on the
+ *    weakest enemy), then every attack card it may play (the
+ *    hardest-hitting first), then whatever else is in hand, until its two
+ *    cards are played, then End turn. It never Guards and never looks at
+ *    an intent.
+ *  - **reader** tries every order of play its turn allows (the bar, two
+ *    cards, the quick ones), lets the enemies answer, and keeps the line
+ *    that trades best (damage dealt against health lost, health counting
+ *    double). It sees one turn ahead and no further.
  *
  * The number to watch is the gap between them: if spam does as well as
  * reader, the fight has no decision in it.
@@ -57,24 +58,24 @@ const KIT = Object.freeze({ healingPotion: 1 });
 /** A new wanderer: knife and jerkin, nothing learned. */
 const STARTER = Object.freeze({
   name: 'starter', health: 24, attack: 6, defense: 1, pack: KIT,
-  cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1 },
+  cards: { slash: 3, lunge: 1, brace: 3, sidestep: 1 },
 });
 /** A few sites into a run: the same gear and four techniques. */
 const SEASONED = Object.freeze({
   name: 'seasoned', health: 24, attack: 6, defense: 1, pack: KIT,
-  cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1 },
+  cards: { slash: 3, lunge: 1, brace: 3, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1 },
 });
 /** Mid Wilds: sword and mail, two levels of Survivor, six techniques. */
 const GEARED = Object.freeze({
   name: 'geared', health: 32, attack: 7, defense: 2, pack: { healingPotion: 2 },
-  cards: { slash: 4, lunge: 1, cleave: 1, brace: 4, holdFast: 1, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1, hamstring: 1, twistBlade: 1 },
+  cards: { slash: 3, lunge: 1, cleave: 1, brace: 3, holdFast: 1, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1, hamstring: 1, twistBlade: 1 },
 });
 
 /** Deep Frontier: a deck someone has built, with spells, reach and a few rares, some of it honed. */
 const BUILT = Object.freeze({
   name: 'built', health: 36, attack: 7, defense: 2, honed: ['slash', 'brace', 'cinder'], pack: { healingPotion: 3 },
   cards: {
-    slash: 4, lunge: 1, cleave: 1, brace: 4, holdFast: 1, sidestep: 1,
+    slash: 3, lunge: 1, cleave: 1, brace: 3, holdFast: 1, sidestep: 1,
     rend: 1, findGap: 1, cinder: 2, stoneSign: 1, longReach: 1, guardBreak: 1, hollowLight: 1, siphon: 1, setTheEdge: 1, plantFeet: 1,
   },
 });
@@ -82,7 +83,13 @@ const BUILT = Object.freeze({
 /** Everything permanent and nothing built this run: every level of Survivor, good gear, and only the gear's cards. */
 const UPGRADED = Object.freeze({
   name: 'upgraded', health: 40, attack: 7, defense: 2, pack: { healingPotion: 3 },
-  cards: { slash: 4, lunge: 1, cleave: 1, brace: 4, holdFast: 1, sidestep: 1 },
+  cards: { slash: 3, lunge: 1, cleave: 1, brace: 3, holdFast: 1, sidestep: 1 },
+});
+
+/** The geared wanderer with Follow-up techniques in place of the others: the bar's Attack sets them up. */
+const CHAINED = Object.freeze({
+  name: 'chained', health: 32, attack: 7, defense: 2, pack: { healingPotion: 2 },
+  cards: { slash: 3, lunge: 1, cleave: 1, brace: 3, holdFast: 1, sidestep: 1, pressOn: 1, momentum: 1, flowingCut: 1, stepBack: 1, echo: 1, killingRhythm: 1 },
 });
 
 const MATCHUPS = [
@@ -99,6 +106,9 @@ const MATCHUPS = [
   [GEARED, 'mid', ['husk', 'skeleton']],
   [GEARED, 'mid', ['wolf', 'wolf', 'boar']],
   [GEARED, 'mid', ['hound']],
+  // Follow-up cards (their numbers are set against the free Attack): read against the geared rows above.
+  [CHAINED, 'mid', ['bear']],
+  [CHAINED, 'mid', ['wolf', 'wolf', 'boar']],
   // Elites (data/elites.js): each affix should cost one way of playing more than another.
   [SEASONED, 'inner', ['wolf!enraged']],
   [SEASONED, 'inner', ['skeleton!vengeful']],

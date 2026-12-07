@@ -1,0 +1,12 @@
+
+> everwake@0.0.1 sim:holds
+> node tools/sim/holds.mjs
+
+HOLD: 6 turns, waves [1,1,2,2,3] by band of 1; reader bot, 200 seeds a cell
+won % (health lost, median, as a share of max)
+
+tier/build             Quiet@100        Quiet@70       Stirr@100        Stirr@70       Restl@100        Restl@70       Surgi@100        Surgi@70       Break@100        Break@70
+inner/seasoned          100% (0)        100% (0)        100% (0)        100% (0)       100% (13)        100% (4)        100% (8)        100% (0)        95% (38)        90% (29)
+mid/geared              100% (9)      100% (-12)        100% (6)        100% (0)       100% (25)       100% (13)        99% (28)        97% (16)        93% (63)        88% (50)
+deep/built              100% (6)      100% (-11)        100% (6)      100% (-14)       100% (19)        100% (0)       100% (17)        100% (0)       100% (61)        97% (42)
+331.4s

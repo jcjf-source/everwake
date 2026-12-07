@@ -344,15 +344,19 @@ const SCENES = {
   // ---- gear cards
   slash: () => ground() + trail(8, 30, 62, -2, 124, 52, 0.55) + trail(18, 26, 68, 6, 120, 50) + sword(56, 72, -38, 80) + spark(121, 23, 6),
   lunge: () => ground() + streaks([[2, 30, 40, 30], [8, 62, 44, 62], [58, 36, 92, 34], [64, 58, 98, 56]]) + fade(0.9, shield(14, 84, 26)) + sword(52, 50, -4, 74) + spark(127, 44, 7),
+  // Two cuts crossing, the knife still in the second.
+  doubleCut: () => ground() + trail(14, 18, 78, 14, 118, 74, 0.6) + trail(120, 16, 56, 16, 20, 78) + dagger(52, 66, 142, 36) + cuts(92, 46, 0.8) + spark(118, 74, 5) + spark(20, 78, 6),
   cleave: () => ground() + trail(4, 74, 67, -4, 130, 74) + sword(98, 66, -48, 46) + spark(20, 62, 5) + spark(67, 22, 7) + spark(116, 62, 5),
   brace: () => ground(94, 0.35) + shield(62, 52, 36) + streaks([[132, 30, 110, 41], [134, 53, 112, 53], [132, 76, 110, 64]], 0.85, 3, '#ffeec8') + spark(99, 52, 9),
   holdFast: () => ground(94, 0.35) + towerShield(67, 50, 1.25) + streaks([[128, 32, 104, 42], [130, 60, 106, 58], [6, 36, 28, 44], [4, 64, 28, 60]], 0.8, 3, '#ffeec8') + spark(91, 48, 7) + spark(42, 52, 6),
   sidestep: () => ground(92, 0.22) + wanderer(30, 0.18, true) + wanderer(62, 0.36, true) + streaks([[44, 34, 84, 34], [40, 52, 86, 52], [46, 70, 88, 70]], 0.45, 1.6, '#c8c2ee') + wanderer(108) + line([[0, 56], [80, 56]], '#fff', 3, ' opacity="0.75"') + poly([[82, 56], [71, 50.5], [73.5, 56], [71, 61.5]], '#f2e6e0') + line([[4, 56], [18, 56]], '#d6604e', 4),
   hack: () => ground() + trail(40, 12, 92, 18, 104, 70, 0.8) + hatchet(30, 84, -58, 1.1) + drops([[100, 74, 4], [110, 66, 3], [92, 84, 3]]),
-  chop: () => ground(94, 0.4) + trail(20, 10, 80, -6, 108, 60) + hatchet(36, 90, -68, 1.3) + burst(96, 80, 20) + crack([[70, 92], [86, 86], [96, 90], [112, 84], [124, 90]]),
+  fell: () => ground(94, 0.4) + trail(20, 10, 80, -6, 108, 60) + hatchet(36, 90, -68, 1.3) + burst(96, 80, 20) + crack([[70, 92], [86, 86], [96, 90], [112, 84], [124, 90]]),
   thrust: () => ground() + streaks([[0, 38, 34, 38], [6, 62, 40, 62], [20, 52, 50, 52]], 0.5) + spear(-4, 50, -3, 92) + spark(122, 44, 7),
   setSpear: () => ground(94, 0.35) + spear(26, 92, -42, 84) + crack([[14, 92], [26, 88], [36, 93]]) + fade(0.8, ward(100, 30, 14, '#b9d6ef')) + spark(103, 24, 6),
   spark: () => staff(10, 84, -40, 60, '#d8c8ff') + bolt(62, 40, 112, 30, '#f3e6ff') + burst(112, 30, 22, '#f6eeff') + spark(112, 30, 9),
+  // The staff levelled: a bolt of ash and ember straight from its head, and the smoke of it.
+  ashbolt: () => ground(94, 0.25) + fade(0.55, smoke(52, 30, 0.6)) + staff(-2, 66, -12, 44, FIRE[1]) + streaks([[60, 44, 96, 40], [62, 62, 98, 60]], 0.5, 2, '#d8d2c8') + line([[58, 53], [112, 49]], FIRE[0], 5, ' opacity="0.9"') + line([[58, 53], [112, 49]], '#fff', 1.6) + burst(116, 49, 22, FIRE[1]) + circle(116, 49, 7, '#4a4640') + spark(116, 49, 6),
   attune: () => ground(94, 0.3) + staff(67, 96, -90, 62, '#f6e3a2') + runes(67, 22, 20, '#fff0c0') + spark(67, 22, 6),
   veil: () => ground() + wanderer(67, 1, false, 0.78) + ward(67, 54, 36, WARD),
   bash: () => ground() + streaks([[4, 34, 30, 34], [2, 58, 28, 58]], 0.5) + shield(54, 48, 26) + beast(112, 70, 0.75, 14) + stars(106, 40, 12) + spark(82, 48, 8),
@@ -464,6 +468,23 @@ export function cardScene(id) {
 
 /** The ids of every card with a drawn scene. */
 export const DRAWN_CARD_IDS = Object.freeze(Object.keys(SCENES));
+
+/**
+ * Illustrated raster card art (`assets/cards/<file>`), generated in Everwake's
+ * faceted low-poly style (docs/CARD_ART_STYLE.md). Cards listed here render as
+ * full-bleed images; all other cards fall back to their procedural SVG scene.
+ */
+export const CARD_ART_IMAGES = Object.freeze({
+  rend: 'rend.jpg',
+  hollowLight: 'hollowLight.jpg',
+  standLikeStone: 'standLikeStone.jpg',
+});
+
+/** Resolved URL for card `id`'s illustrated raster art, or null to fall back to SVG. */
+export function cardImage(id) {
+  const file = CARD_ART_IMAGES[id];
+  return file ? new URL(`../../assets/cards/${file}`, import.meta.url).href : null;
+}
 
 /** The gradients the scenes share (`#ca-glow`, `#ca-trail`, `#ca-dark`), put in the page once. */
 export function ensureCardArtDefs(doc = globalThis.document) {

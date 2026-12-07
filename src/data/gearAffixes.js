@@ -24,10 +24,11 @@
  * GEAR_RULES are the battle rules gear may change, each a whole number
  * added to what the slotted relics say (data/relics.js BATTLE_RULE_DEFAULTS,
  * systems/battleFlow.js battleRulesOf):
- *  - `energy: n`: n more energy each turn; `firstEnergy: n`: n more on the
- *    first turn of a fight;
+ *  - `energy: n`: n more energy each turn; `firstQuick: n`: your first n
+ *    cards each fight don't count towards the cards you may play in a turn;
  *  - `draw: n`: n more cards each turn;
- *  - `blockPlus: n`: your block cards give n more;
+ *  - `blockPlus: n`: your block cards and Guard give n more; `guardPlus: n`:
+ *    Guard alone gives n more;
  *  - `startFocus: n`: you start each fight with Focus n (spells deal n more);
  *  - `startWard: n`: you start each fight with Ward n;
  *  - `thorns: n`: an enemy that strikes you takes n damage;
@@ -36,7 +37,7 @@
  */
 
 /** The battle rules gear may change (base items and affixes). */
-export const GEAR_RULES = Object.freeze(['energy', 'firstEnergy', 'draw', 'blockPlus', 'startFocus', 'startWard', 'thorns', 'bleedPlus', 'exposePlus', 'burnPlus', 'spellHush']);
+export const GEAR_RULES = Object.freeze(['energy', 'firstQuick', 'draw', 'blockPlus', 'guardPlus', 'startFocus', 'startWard', 'thorns', 'bleedPlus', 'exposePlus', 'burnPlus', 'spellHush']);
 
 /** The most affixes one piece may carry: two prefixes and one suffix. */
 export const MAX_AFFIXES = 3;
@@ -56,7 +57,7 @@ const defs = [
   { id: 'barbed', name: 'Barbed', place: 'prefix', slots: ['armor', 'offhand', 'charm'], levels: [{ rules: { thorns: 1 } }, { rules: { thorns: 2 } }] },
   { id: 'ashen', name: 'Ashen', place: 'prefix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { burnPlus: 1 } }, { rules: { burnPlus: 2 } }] },
   // Suffixes.
-  { id: 'quickening', name: 'quickening', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { firstEnergy: 1 } }, { rules: { firstEnergy: 2 } }] },
+  { id: 'quickening', name: 'quickening', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { firstQuick: 1 } }, { rules: { firstQuick: 2 } }] },
   { id: 'marks', name: 'the marks', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { startFocus: 1 } }, { rules: { startFocus: 2 } }, { rules: { startFocus: 3 } }] },
   { id: 'warding', name: 'warding', place: 'suffix', slots: ['armor', 'offhand', 'charm'], levels: [{ rules: { startWard: 2 } }, { rules: { startWard: 4 } }, { rules: { startWard: 6 } }] },
   { id: 'hush', name: 'hush', place: 'suffix', slots: ['weapon', 'armor', 'charm'], levels: [{ rules: { spellHush: 1 } }, { rules: { spellHush: 2 } }] },

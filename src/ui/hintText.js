@@ -6,7 +6,7 @@
  * Pure; unit tested.
  */
 import { AFFIXES, affixDef } from '../data/elites.js';
-import { AFFIX_ANSWER } from './battleText.js';
+import { AFFIX_ANSWER, keepDue } from './battleText.js';
 
 /** The hints, by key. */
 export const HINTS = Object.freeze({
@@ -23,7 +23,17 @@ export const HINTS = Object.freeze({
   fight: {
     glyph: 'fight',
     title: 'Your first fight',
-    text: 'Spend your 3 energy on cards, then End turn. The mark over an enemy is what it will do next: block covers a blow.',
+    text: 'Each turn: Attack, Guard or your weapon’s skill, once; up to two cards; then End turn. The mark over an enemy is what it will do next: Guard or block covers a blow.',
+  },
+  keep: {
+    glyph: 'card',
+    title: 'Keep a card',
+    text: 'Two cards a turn. Tap one you didn’t play to keep it for next turn, in place of one drawn; then End turn.',
+  },
+  glow: {
+    glyph: 'glow',
+    title: 'Your lantern’s Glow',
+    text: 'Attack and Guard each give 1 Glow, and so does ending a turn with energy left. Your weapon’s skill spends it; the first blow each round that hurts you takes 1.',
   },
   bleedYou: {
     glyph: 'bleed',
@@ -77,7 +87,8 @@ const shortAbout = (id) => SHORT[id] ?? AFFIXES[id]?.about ?? '';
 
 /**
  * The hints a turn's `events` call for, in order: `[{ key, hint }]`.
- * `battle`: the battle under way after them (its enemies' affixes are met as it starts), or null.
+ * `battle`: the battle under way after them (its enemies' affixes are met as it starts; once the
+ * turn's cards are played and one is left to keep, Keep is told), or null.
  */
 export function hintsFor(events, battle = null) {
   const out = [];
@@ -91,8 +102,11 @@ export function hintsFor(events, battle = null) {
       }
       case 'wakeBand': add('wake', HINTS.wake); break;
       case 'battleEnemyAttack': if (e.bleed) add('bleedYou', HINTS.bleedYou); break;
+      // The first Glow gained (an Attack, a Guard, energy left over): what it is for.
+      case 'battleGlow': if (e.change > 0) add('glow', HINTS.glow); break;
       default: break;
     }
   }
+  if (events.length > 0 && battle?.turnState && keepDue(battle)) add('keep', HINTS.keep);
   return out;
 }

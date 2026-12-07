@@ -156,8 +156,8 @@
 }
 
 /* ================================================================ battle */
-/* What a card comes to now: a coin like its cost's, half over the picture's edge. */
-.battle-card__numbers { left: calc(var(--card-w) * -0.02); bottom: calc(var(--card-w) * -0.04); gap: calc(var(--card-w) * 0.02); }
+/* What a card comes to now: coins on the left of the art, above the seam banner so fanned cards still show them. */
+.battle-card__numbers { left: calc(var(--card-w) * 0.035); bottom: calc(var(--card-w) * 0.13); z-index: 4; gap: calc(var(--card-w) * 0.02); }
 .battle-card__number {
   --coin: #8a3526;
   --coin-hi: #d2705a;
@@ -173,24 +173,18 @@
 .battle-card__number[data-tone="block"] { --coin: #2f5b80; --coin-hi: #6f9cc4; }
 .battle-card__number[data-tone="ward"] { --coin: #4a3f80; --coin-hi: #8a7ccc; }
 .battle-card__number[data-tone="spell"] { --coin: #5a2f78; --coin-hi: #a070c8; }
+/* A status it would give: a smaller, darker coin. A blow that would fell the enemy: a skull beside its number, on a pale rim. */
+.battle-card__number[data-tone="status"] { --coin: #2c2620; --coin-hi: #5a4e40; font-size: max(calc(var(--card-w) * 0.105), 11px); }
+.battle-card__number[data-lethal] { border-color: #f4e2b0; }
 
-/* The frame says the card's kind: its name on a band of its colour, its picture in a bevelled window. */
-.battle-card__name {
-  margin: calc(var(--card-w) * 0.05) calc(var(--card-w) * 0.06) calc(var(--card-w) * 0.03);
-  padding-inline: calc(var(--card-w) * 0.12);
-  border-radius: calc(var(--card-w) * 0.03);
-  color: #f7efd8;
-  background: linear-gradient(180deg, var(--art-hi, #5a6a60), var(--art, #33403a));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 0 rgba(0, 0, 0, 0.4);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
-}
-.battle-card__art { box-shadow: inset 0 0 0 1px #000, 0 0 0 2px var(--art, #33403a), 0 1px 0 3px rgba(255, 255, 255, 0.25); }
+/* Keywords pop in muted gold on the dark Frame 3 text plaque. */
+.battle-card__kw { color: var(--gold-hi); }
 /* A card you can play now: a gold rim, so the hand reads at a glance. */
-.battle-hand .battle-card:not([disabled]):not(.is-fading):not(.is-waiting) {
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(236, 208, 140, 0.75), 0 5px 12px rgba(0, 0, 0, 0.6);
+.battle-hand .battle-card[data-key]:not([data-disabled]):not(.is-fading):not(.is-waiting) {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2px rgba(236, 208, 140, 0.8), 0 8px 18px rgba(0, 0, 0, 0.72);
 }
 
-/* Plates: a framed token under each figure; its intent in words only for a rider the mark can't show. */
+/* Plates: a framed token under each figure, with what it will do in words. */
 .battle-plate {
   padding: 5px 10px 6px;
   border-radius: var(--r-md);
@@ -198,9 +192,6 @@
   border-color: var(--gold-line);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   will-change: transform; /* moved every frame: its own layer, never repainted for it */
-}
-.battle-enemy__intent[data-rider="none"] {
-  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 /* Health: glossy, framed, and a pale trail that shows the chunk just lost before it catches up. */
 .battle-bar { height: 20px; border: 2px solid #0a0f0d; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px #2c3a33; }

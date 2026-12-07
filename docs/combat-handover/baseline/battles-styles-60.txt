@@ -1,0 +1,53 @@
+
+> everwake@0.0.1 sim:battles
+> node tools/sim/battles.mjs --styles --seeds 60
+
+Everwake battle lab · 60 seeds a matchup · health lost is of the fights won, net of healing · items: healing items used a fight
+player   enemies                   attacker: won  lost turns items   neutral: won  lost turns items    defender: won  lost turns items   
+starter  wolf (inner)                     100%   4.4   2.4  0.00           100%   2.6   2.7  0.00             100%   0.6   3.0  0.00     
+starter  boar (inner)                     100%   4.3   4.0  0.35           100%   1.8   4.3  0.00             100%   1.1   4.5  0.00     
+starter  skeleton (inner)                 100%   7.1   4.6  0.10           100%   4.6   5.1  0.00             100%   1.7   5.8  0.00     
+starter  adder (inner)                    100%   4.5   2.0  0.00           100%   1.5   2.0  0.00             100%   0.0   2.0  0.00     
+starter  crows (inner)                    100%   7.1   2.7  0.15           100%   2.0   3.0  0.00             100%   2.0   3.0  0.00     
+seasoned wolf+wolf (inner)                100%   5.7   3.9  0.78           100%   5.6   4.1  0.33             100%   2.5   4.6  0.00     
+seasoned skeleton+adder (inner)           100%  13.3   4.9  0.62           100%   8.9   5.3  0.17             100%   3.5   6.1  0.00     
+seasoned boar+crows (inner)               100%  16.4   5.7  0.88           100%  10.6   6.2  0.73             100%   7.5   7.7  0.25     
+geared   bear (mid)                       100%   5.5   4.0  1.07           100%   6.2   4.1  0.82             100%   5.1   5.1  0.23     
+geared   wisp (mid)                       100%   1.3   3.7  0.57           100%   1.9   3.8  0.32             100%   0.8   3.9  0.00     
+geared   husk+skeleton (mid)              100%  17.9   7.1  1.05           100%  12.8   7.8  0.60             100%   6.0  10.1  0.13     
+geared   wolf+wolf+boar (mid)              93%  26.6   7.8  1.90            98%  23.8   8.5  1.38             100%  16.1  10.7  1.20     
+geared   hound (mid)                      100%  17.2   5.0  0.97           100%  13.4   6.0  0.55             100%   5.7   8.3  0.17     
+seasoned wolf!enraged (inner)             100%   2.4   2.9  0.67           100%   2.9   2.9  0.15             100%   0.6   3.1  0.00     
+seasoned skeleton!vengeful (inner)        100%  16.1   5.1  0.50           100%   8.9   6.0  0.10             100%   5.8   7.1  0.00     
+seasoned boar!warded (inner)              100%   9.4   5.4  0.48           100%   5.0   6.4  0.18             100%   1.6   7.5  0.00     
+geared   bear!enraged (mid)               100%  13.5   5.2  0.70           100%  12.6   5.3  0.77              88%  14.5   7.3  1.12     
+geared   husk!warded (mid)                100%   9.4   7.0  0.70           100%   6.2   7.7  0.27             100%   1.9   8.8  0.00     
+geared   wolf!vengeful+wolf (mid)         100%  18.1   4.4  0.75           100%  13.4   4.8  0.58             100%   6.8   6.2  0.05     
+geared   skeleton!wakeful (mid)           100%   9.4   4.6  0.82           100%  10.4   5.0  0.13             100%   4.0   6.1  0.00     
+geared   wolf!rallying+wolf:half+wolf:half (mid)       100%   9.0   4.6  0.75           100%   7.2   4.7  0.58             100%   5.7   5.6  0.08     
+geared   skeleton!rallying+skeleton:half+skeleton:half (mid)       100%  23.4   8.4  1.57           100%  16.7   8.5  0.97             100%   7.9  11.6  0.30     
+geared   wolf!enraged!warded (mid)        100%   6.2   4.0  0.35           100%   5.2   4.0  0.13             100%   1.4   4.6  0.00     
+geared   skeleton!vengeful!wakeful (mid)       100%  17.6   5.6  1.02           100%  12.9   6.2  0.35             100%   6.2   8.5  0.00     
+geared   bear!enraged!vengeful (mid)         0%   NaN   NaN  1.88             0%   NaN   NaN  1.85               0%   NaN   NaN  1.88     
+geared   adder!hushed!rallying+adder:half+adder:half (mid)       100%  16.9   4.8  0.97           100%  11.3   5.0  0.90             100%   5.7   6.0  0.03     
+built    skeleton!vengeful!wakeful (deep)       100%  15.0   4.4  0.52           100%   7.7   5.0  0.33             100%   3.4   5.8  0.00     
+built    bear!enraged!vengeful (deep)        60%  25.4   8.1  2.58            72%  24.8   8.7  2.45              53%  25.2  10.0  2.52     
+built    bear!warded!wakeful (deep)       100%  23.5   6.7  1.32           100%  20.9   7.0  1.07              98%  17.1   8.2  0.90     
+built    wolf!enraged!rallying+wolf:half+wolf:half (deep)       100%  22.0   5.3  0.75           100%  15.6   5.7  0.65             100%   7.0   6.8  0.23     
+starter  wolf:guard (inner)               100%   6.9   3.0  0.18           100%   1.9   3.5  0.00             100%   0.7   3.7  0.00     
+starter  skeleton:guard (inner)           100%  13.9   6.9  0.40           100%   4.1   8.6  0.00             100%   3.9   9.0  0.00     
+starter  crows:guard (inner)              100%  11.1   3.1  0.57           100%   4.4   4.0  0.55             100%   5.2   4.2  0.53     
+starter  bear:guard (inner)                85%  16.1   6.5  0.68            82%  15.0   6.8  0.68              83%  11.2   7.7  0.58     
+starter  skeleton:guard (mid)             100%  12.1   8.7  0.47           100%   8.7  10.2  0.03             100%   5.5  10.8  0.03     
+geared   skeleton:guard (mid)             100%  14.9   4.6  0.78           100%  11.8   5.4  0.15             100%   6.1   6.7  0.00     
+geared   bear:guard (mid)                 100%   9.7   5.0  0.97           100%  10.5   5.1  0.85              93%  13.8   6.9  0.93     
+geared   skeleton:guard (deep)            100%  17.8   6.5  1.20           100%  11.8   7.5  0.68             100%   6.7  10.4  0.22     
+built    skeleton:guard (deep)            100%  10.8   3.8  0.58           100%   5.3   4.1  0.35             100%   2.9   4.6  0.05     
+built    husk:guard!warded (deep)         100%  19.3   7.0  0.75           100%   9.9   7.5  0.43             100%   4.3   8.6  0.13     
+built    bear:guard (deep)                100%  11.5   4.9  1.07           100%   9.0   5.0  0.95             100%  12.7   5.4  0.42     
+starter  stairWarden (deep)                 0%   NaN   NaN  0.97             0%   NaN   NaN  0.87               0%   NaN   NaN  0.97     
+upgraded stairWarden (deep)                40%  25.6  18.2  2.82            55%  23.6  20.9  2.60              53%  22.5  21.3  2.73     
+geared   stairWarden (deep)                43%  19.9  13.2  1.70            55%  21.6  13.8  1.68              53%  19.6  16.5  1.53     
+built    stairWarden (deep)               100%  10.7   7.9  0.97           100%   8.4   8.2  0.42             100%   4.5   8.9  0.33     
+built    stairWarden:band2 (deep)          98%  15.3   8.0  0.97           100%  13.5   8.3  0.63             100%   8.3   8.9  0.57     
+built    stairWarden:band4 (deep)          90%  14.3   8.4  1.35            90%  14.4   8.6  1.07              95%  12.3   9.0  0.98     

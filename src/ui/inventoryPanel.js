@@ -20,7 +20,7 @@
  * the cards it holds. Each tile keeps its full text in its label.
  */
 import {
-  SLOT_NAMES, describeSlot, describeStats, describePassives, effectText, itemButton, refusalNote, unequipButton,
+  SLOT_NAMES, describeSlot, describeStats, describePassives, effectText, itemButton, refusalNote, unequipButton, weaponBar,
 } from './itemText.js';
 import { rarityOf, itemDef } from '../data/items.js';
 import { battleCardDef } from '../data/battleCards.js';
@@ -127,6 +127,9 @@ export function createInventoryPanel(el, handlers) {
         if (effect) li.append(part('gear-slot__detail', effect));
         const cards = cardsOf(s.item);
         if (cards) li.append(part('gear-slot__cards', cards));
+        // A weapon: what its Attack is called, and its skill with the Glow that costs.
+        const bar = weaponBar(s.item);
+        if (bar) { li.append(part('gear-slot__bar', bar.text)); li.setAttribute('aria-label', `${describeSlot(s.slot, s.item)}. ${bar.text}`); }
         const b = unequipButton(s.slot, s.item);
         li.append(actionButton(b.text, b.label, { type: 'unequip', slot: s.slot }, s.unequip));
       } else li.append(part('gear-slot__name', 'Empty'));
@@ -144,10 +147,13 @@ export function createInventoryPanel(el, handlers) {
       if (rarity) li.dataset.rarity = rarity;
       const effect = effectText(e.item);
       const cards = cardsOf(e.item);
-      li.title = `${e.def.name}: ${effect}${cards ? ` · cards: ${cards}` : ''} · ${e.def.about}`;
-      li.setAttribute('aria-label', `${e.def.name} × ${e.count}: ${effect}${cards ? `; cards: ${cards}` : ''}. ${e.def.about}`);
+      const bar = weaponBar(e.item);
+      li.title = `${e.def.name}: ${effect}${bar ? ` · ${bar.text}` : ''}${cards ? ` · cards: ${cards}` : ''} · ${e.def.about}`;
+      li.setAttribute('aria-label', `${e.def.name} × ${e.count}: ${effect}${bar ? `; ${bar.text}` : ''}${cards ? `; cards: ${cards}` : ''}. ${e.def.about}`);
       if (e.count > 1) li.append(part('bag-cell__count', `×${e.count}`));
       li.append(glyph(e.def.kind), part('bag-cell__name', e.def.name), part('bag-cell__detail', effect));
+      // A weapon carried spare: its Attack and its skill, in short ("Swing · Cleave, 2 Glow"), so it can be weighed against the one in hand.
+      if (bar) li.append(part('bag-cell__bar', `${bar.verb}${bar.skill ? ` · ${bar.skill}, ${bar.glow} Glow` : ''}`));
       if (e.action) {
         const b = itemButton(e);
         const action = e.action.type === 'use' ? { type: 'use', item: e.item } : { type: 'equip', item: e.item };

@@ -1,21 +1,31 @@
 /**
  * Text and controls for the battle scene: battle events as sentences, the
  * scene's status line, the enemies with their intents and statuses, the
- * hand and the basic actions, and the choice of a target.
+ * hand, the bar (Attack, Guard and the weapon's skill), the lantern's Glow,
+ * the count of cards played, Keep and the basic actions.
  *
- * Choosing is staged and pure, so the browser check can mirror it. A card
- * or a basic action is the *source*; the candidates are the battle's own
- * legal actions for it (systems/battle.js `options`). One candidate: it is
- * taken at once. Several: the player picks what to use (`item`) or whom to
- * strike (`target`), by tapping an enemy in the scene or a choice button.
- * The pending choice is UI state only: nothing is saved and nothing happens
- * until an action is taken.
+ * **Honest numbers.** Every number on a card, on the Attack button and on a
+ * plate while something is shown comes from `battle.preview` (the real
+ * action, done on a copy): armour, block and every weakness are in it, and
+ * `sumLine` says how it adds up. A card, the Attack button or a basic
+ * action is the *source*; `actionOf` is the battle action it is on the
+ * selected enemy. Whom to strike is never asked: it is the enemy selected
+ * in the scene. Only Use item can still need a choice (which item), staged
+ * and pure (`startChoice`, `pickChoice`): UI state only, nothing is saved
+ * and nothing happens until an action is taken.
+ *
+ * **The turn.** One bar action (Attack or Guard, free and giving 1 Glow, or
+ * the weapon's skill, paid for in Glow: `battleSkillButton`, `battleGlow`), up to two cards
+ * that count (`battlePlays`), then End turn, which may keep one unplayed
+ * card for the next turn. Which card is kept is the scene's own state until
+ * End turn is pressed: `keepToggled` marks it, `keepDue` says when a tap on
+ * a card means that, and `actionOf` puts it in the action.
  */
 import { BATTLE_MODIFIERS, termText } from '../data/battleModifiers.js';
 import { ENEMY_TYPES, patternOf } from '../data/enemies.js';
 import { AFFIXES, affixDef, rankOf } from '../data/elites.js';
 import { ITEMS } from '../data/items.js';
-import { BASIC_STRIKE, battleCardDef, isTechnique } from '../data/battleCards.js';
+import { BAR, GLOW_MAX, battleCardDef, isTechnique } from '../data/battleCards.js';
 import { BATTLE_ENERGY, USE_COST } from '../systems/battle.js';
 import { describeBundle, itemNoun } from './itemText.js';
 import { chargedName } from './pouchText.js';
@@ -24,7 +34,8 @@ import { KEYWORDS as CARD_KEYWORDS } from './cardFace.js';
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const nameOf = (type) => lower(ENEMY_TYPES[type].name);
 const The = (type) => `The ${nameOf(type)}`;
-const cardName = (id) => battleCardDef(id)?.name ?? 'Strike';
+// (A bar action carries its own `verb`: the weapon's, or "Guard". No event of a card says "Strike" any more.)
+const cardName = (id) => battleCardDef(id)?.name ?? 'Attack';
 
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 const a = (type) => { const n = nameOf(type); return `${/^[aeiou]/i.test(n) ? 'an' : 'a'} ${n}`; };
@@ -33,7 +44,7 @@ const times = (n) => (n > 1 ? ` (${n} hits)` : '');
 /** What each status is called, and what it does (for labels). */
 export const STATUS_TEXT = Object.freeze({
   bleed: { name: 'Bleed', about: 'takes that much damage at the start of its turn, then 1 less each turn' },
-  exposed: { name: 'Exposed', about: 'each card that strikes it deals 2 more, for that many of your turns' },
+  exposed: { name: 'Exposed', about: 'each strike on it deals 2 more, for that many of your turns' },
   staggered: { name: 'Staggered', about: 'its blows deal 2 less, for that many turns' },
   burn: { name: 'Burn', about: 'takes that much damage at the start of its turn, then half as much each turn' },
   lulled: { name: 'Asleep', about: 'does nothing for that many turns' },
@@ -53,6 +64,7 @@ const TAG_NOTES = Object.freeze({
   Exposed: `Exposed: ${STATUS_TEXT.exposed.about}.`,
   Staggered: `Staggered: ${STATUS_TEXT.staggered.about}.`,
   Asleep: `Asleep: ${STATUS_TEXT.lulled.about}.`,
+  Armour: 'Armour: each hit of a strike deals that much less (never less than 1). Spells and piercing blows go past it.',
 });
 
 /** Tooltip / toast explanation for a plate tag chip (e.g. "Exposed 2", "Warded +4", "Block 5"). */
@@ -79,7 +91,7 @@ export function battleTermPills(terms = [], ground = {}) {
   const pills = terms.map((id) => BATTLE_MODIFIERS[id]).filter(Boolean)
     .map((m) => ({ text: m.name, note: `${m.name}: ${m.about}`, good: GOOD.has(m.id) }));
   if (ground.startWard) pills.push({ text: `Cover · Ward ${ground.startWard}`, note: `Cover: the trees give you Ward ${ground.startWard} as the fight starts.`, good: true });
-  if (ground.firstEnergy) pills.push({ text: 'High ground · +1 energy', note: 'High ground: 1 more energy on your first turn.', good: true });
+  if (ground.firstQuick) pills.push({ text: 'High ground · a free card', note: 'High ground: your first card doesn’t count towards the two a turn.', good: true });
   return pills;
 }
 
@@ -120,7 +132,7 @@ export function describeBattleEvent(e) {
     }
     case 'battleStrike': {
       const notes = [e.pierce ? 'pierces' : '', e.exposed ? 'exposed' : '', e.shattered ? 'brittle: half as much again' : '', e.scattered ? `scattered: ${e.scattered} less a hit` : '', e.blocked ? `${e.blocked} blocked${e.hide ? ', its hide' : ''}` : ''].filter(Boolean);
-      return `${cardName(e.card)}: the ${nameOf(e.enemy)} takes ${e.damage}${times(e.hits)}${notes.length ? ` (${notes.join(', ')})` : ''} · ${e.health}/${e.maxHealth}`;
+      return `${e.verb ?? cardName(e.card)}: the ${nameOf(e.enemy)} takes ${e.damage}${times(e.hits)}${notes.length ? ` (${notes.join(', ')})` : ''} · ${e.health}/${e.maxHealth}`;
     }
     case 'battleEnemyDown': return `${The(e.enemy)} falls`;
     case 'battleSplash': return `${cardName(e.card)} splashes the ${nameOf(e.enemy)}: ${e.damage} · ${e.health}/${e.maxHealth}`;
@@ -135,12 +147,18 @@ export function describeBattleEvent(e) {
     case 'battleMend': return `${cardName(e.card)}: your bleeding stops`;
     case 'battleLater': return `${cardName(e.card)}: set by for your next turn`;
     case 'battleKept': return '';
+    case 'battleKeptCard': return `You kept ${cardName(e.card)}`;
+    // The lantern's Glow: spent on the weapon's skill, taken by the round's first blow to land, or gained from the bar or spare energy.
+    case 'battleGlow':
+      if (e.why === 'skill') return `${cardName(e.card)}: ${-e.change} Glow spent (${e.total} left)`;
+      if (e.why === 'hit') return `The blow dims your lantern: Glow −${-e.change} (${e.total} of ${GLOW_MAX})`;
+      return `${e.why === 'energy' ? 'Energy left over: ' : ''}Glow +${e.change} (${e.total} of ${GLOW_MAX})`;
     case 'battleNoise': return e.hushed !== undefined ? `${cardName(e.card)} is loud, and the hushed one makes it twice as loud` : '';
     case 'battleResisted': return e.status === 'staggered' ? `${The(e.enemy)} can’t be staggered` : `${The(e.enemy)} will not sleep`;
     case 'battleCardSpent': return `${cardName(e.card)} is spent`;
     case 'battleExhausted': return '';
     case 'battleFollowUp': return `${cardName(e.card)}: follow-up`;
-    case 'battleBlock': return `${cardName(e.card)}: ${e.block} block (${e.total} now)`;
+    case 'battleBlock': return `${e.verb ?? cardName(e.card)}: ${e.block} block (${e.total} now)`;
     case 'battleDodge': return `${cardName(e.card)}: the next attack will miss`;
     case 'battleEnergy': return `${cardName(e.card)}: +${e.energy} energy`;
     case 'battleDraw': return e.drawn ? `${cardName(e.card)}: you draw ${e.drawn}` : '';
@@ -194,6 +212,11 @@ export function describeBattleRefused(reason) {
     case 'over': return 'The battle is over';
     case 'noCard': return 'That card is not in your hand';
     case 'noEnergy': return 'Not enough energy: end your turn';
+    case 'barUsed': return 'You have used Attack, Guard or your skill this turn';
+    case 'noSkill': return 'You have no weapon in hand, so no skill';
+    case 'noGlow': return 'Not enough Glow for your skill: Attack or Guard to gain some';
+    case 'cardLimit': return 'You have played your cards for this turn';
+    case 'keepLimit': return 'You can’t keep that many cards';
     case 'noTarget': return 'No enemy there to strike';
     case 'noItem': return 'You have none of that left';
     case 'fullHealth': return 'You are at full health';
@@ -265,7 +288,7 @@ export function tagAffix(tag) {
 
 /** The glyph a status word is drawn with (ui/glyphs.js). */
 const STATUS_GLYPH = Object.freeze({
-  Block: 'block', Ward: 'ward', Bleed: 'bleed', Burn: 'burn', Exposed: 'exposed', Staggered: 'staggered', Asleep: 'asleep',
+  Armour: 'armour', Block: 'block', Ward: 'ward', Bleed: 'bleed', Burn: 'burn', Exposed: 'exposed', Staggered: 'staggered', Asleep: 'asleep',
   Might: 'might', Focus: 'focus', Rage: 'enraged', Dodging: 'block',
 });
 
@@ -283,14 +306,17 @@ export const affixTags = (battle, e) => (e.affixes ?? []).map((a) => affixTag(ba
 export const affixNotes = (e) => (e.affixes ?? []).map((a) => `${affixDef(a)?.name ?? a}: ${affixDef(a)?.about ?? ''}`.trim());
 
 /**
- * "Turn 2 · Energy 2/3 · Health 18/24 · Block 3 · Deck 4 · Discard 2"; in
- * a waystone's hold (W09) it opens "Hold the stone: turn 2 of 6 · 2 more to come".
+ * "Turn 2 · Energy 2/3 · Cards 1/2 · Guard used · Glow 3/5 · Health 18/24 · Block 3 · Deck 4 · Discard 2"
+ * (the bar: "Swing or Guard ready" until it is used); in a waystone's hold
+ * (W09) it opens "Hold the stone: turn 2 of 6 · 2 more to come".
  */
 export function describeBattleStatus(battle) {
   const p = battle.player();
   const turn = describeBattleTurn(battle);
   const yours = playerTags(p);
-  return [turn, `Energy ${p.energy}/${BATTLE_ENERGY + battle.rules().energy}`, `Health ${p.health}/${p.maxHealth}`, ...yours,
+  const t = battle.turnState();
+  const bar = t.bar ? `${t.bar === 'attack' ? t.verb : t.bar === 'skill' ? t.skill.name : 'Guard'} used` : `${t.verb} or Guard ready`;
+  return [turn, `Energy ${p.energy}/${BATTLE_ENERGY + battle.rules().energy}`, `Cards ${t.played}/${t.limit}`, bar, `Glow ${t.glow}/${t.glowMax}`, `Health ${p.health}/${p.maxHealth}`, ...yours,
     `Deck ${battle.drawCount()}`, `Discard ${battle.discardCount()}`].join(' · ');
 }
 
@@ -341,13 +367,13 @@ export function describeIntent(battle, e) {
     }
     case 'wait': {
       const what = { windUp: 'is gathering itself: it charges next turn', channel: 'is drawing in light', circle: 'is circling', asleep: 'is asleep: it will do nothing this turn' }[it.name] ?? 'is waiting';
-      const also = [it.block ? `will take up ${it.block} block` : '', it.open ? `off balance: each card that strikes it deals ${it.open} more` : ''].filter(Boolean);
+      const also = [it.block ? `will take up ${it.block} block` : '', it.open ? `off balance: each strike on it deals ${it.open} more` : ''].filter(Boolean);
       return [what, ...also].join(' · ');
     }
     case 'counter': {
       const d = battle.previewCounter(e.id);
       const what = { parry: 'stands ready to parry', coil: 'is coiled', hackles: 'has its hackles up' }[it.name] ?? 'is braced';
-      return `${what}: each card that strikes it is answered, ${d ? d.each : '?'} damage${it.bleed ? `, and Bleed ${it.bleed} if it gets through` : ''}${d ? ` · ${coverText(d)}` : ''}`;
+      return `${what}: each strike on it is answered, ${d ? d.each : '?'} damage${it.bleed ? `, and Bleed ${it.bleed} if it gets through` : ''}${d ? ` · ${coverText(d)}` : ''}`;
     }
     case 'guard': {
       const what = it.name === 'raiseWard' ? `will raise its ward (${it.block} block), and strike from behind it the turn after` : `will guard (${it.block} block)`;
@@ -397,10 +423,34 @@ export function poseOf(it, heavy = false) {
 
 /**
  * An intent in a few words, for the plate under the enemy ("Charges · 15",
- * "Parrying · answers 6"). The whole sentence is `describeIntent`.
+ * "Parrying · answers 6"). The whole sentence is `describeIntent`. `narrow`:
+ * two words, for a plate as narrow as a phone's ("Bites 4", "Answers 6"); a
+ * Bleed rider is kept.
  */
-export function briefIntent(battle, e) {
+export function briefIntent(battle, e, narrow = false) {
   const it = e.intent;
+  if (narrow) {
+    switch (it?.kind) {
+      case 'attack': {
+        const d = battle.previewIntent(e.id);
+        const verb = { charge: 'Charges', lunge: 'Lunges', bite: 'Bites', mob: 'Mobs', blast: 'Blasts', maul: 'Mauls', hammer: 'Hammers', sweep: 'Sweeps' }[it.name] ?? 'Attacks';
+        if (it.behind && !d?.behind) return 'No blow';
+        return `${verb} ${d ? damageText(d) : '?'}${it.bleed ? ` +Bleed ${it.bleed}` : ''}`;
+      }
+      case 'wait':
+        if (it.name === 'asleep') return 'Asleep';
+        if (it.open) return `Open +${it.open}`;
+        return { windUp: 'Winding up', channel: 'Drawing light', circle: 'Circling' }[it.name] ?? 'Waiting';
+      case 'counter': {
+        const d = battle.previewCounter(e.id);
+        return `Answers ${d ? d.each : '?'}${it.bleed ? ` +Bleed ${it.bleed}` : ''}`;
+      }
+      case 'guard': return `${it.name === 'raiseWard' ? 'Wards' : 'Guards'} +${it.block}`;
+      case 'ward': return `Wards all +${it.block}`;
+      case 'roar': return `Roars +${it.rage}`;
+      default: return '';
+    }
+  }
   switch (it?.kind) {
     case 'attack': {
       const d = battle.previewIntent(e.id);
@@ -431,16 +481,43 @@ export function briefIntent(battle, e) {
 }
 
 /**
- * What is coming at you this turn (systems/battle.js previewTurn) and how
- * to say it under your figure: `{ raw, taken, lethal, state, text }`
- * (`state`: '' nothing coming, 'safe' all of it covered, 'hurt', 'lethal').
+ * What is coming at you this turn and how to say it under your figure:
+ * `{ raw, taken, lethal, state, text, after, recoil }`. `taken` and `lethal`
+ * are the end of the turn done on a copy (systems/battle.js `preview`), so
+ * block is spent in the order the enemies act; `raw` is their shown blows
+ * with no block at all (previewTurn). `state`: '' nothing coming, 'safe'
+ * all of it covered, 'hurt', 'lethal'. A lethal turn is told in full, not
+ * stopped at the health you have ("13 coming" at 7 health), so block shows
+ * how far it is from enough; and lethal wins over the rest, whatever kills
+ * (the blows, a bleed at the turn's end, the answer to what is shown).
+ *
+ * `shown`: the preview of what is being shown (a card, the Attack button),
+ * or null. Then `after` is what would still be coming once it is done
+ * ("13 coming → 9"; null when it changes nothing), `recoil` what a counter
+ * would send back at it, and `state` is judged on what would be left.
  */
-export function battleThreat(battle) {
+export function battleThreat(battle, shown = null) {
   const t = battle.previewTurn();
-  const covered = t.raw - t.taken;
-  const state = t.raw === 0 ? '' : t.taken === 0 ? 'safe' : t.lethal ? 'lethal' : 'hurt';
-  const text = { '': '', safe: `${t.raw} coming · all covered`, hurt: `${t.taken} coming${covered ? ` · ${covered} covered` : ''}`, lethal: `${t.taken} coming · it would kill you` }[state];
-  return { ...t, state, text };
+  const end = battle.preview({ type: 'endTurn' });
+  const amount = (c) => (c.lethal ? Math.max(c.total, c.full ?? 0) : c.total);
+  const taken = end.ok ? amount(end.coming) : t.taken;
+  const raw = Math.max(t.raw, taken);
+  // What is shown would itself be your last (a counter's answer): nothing comes after it.
+  const died = !!shown?.ok && shown.outcome === 'defeated';
+  const then = shown?.ok && !died ? shown.coming : null;
+  const after = then && amount(then) !== taken ? amount(then) : null;
+  const recoil = shown?.ok ? shown.you.recoil : 0;
+  const left = after ?? taken;
+  const lethal = died || (then ? then.lethal : end.ok ? end.coming.lethal : t.lethal);
+  const covered = raw - taken;
+  const state = lethal ? 'lethal' : raw === 0 ? '' : left === 0 ? 'safe' : 'hurt';
+  const kills = 'it would kill you';
+  const said = died ? ''
+    : after !== null ? `${taken} coming → ${after}${lethal ? ` · ${kills}` : ''}`
+      : { '': '', safe: `${raw} coming · all covered`, hurt: `${taken} coming${covered ? ` · ${covered} covered` : ''}`,
+        lethal: taken > 0 ? `${taken} coming · ${kills}` : 'ending the turn would kill you' }[state];
+  const text = [said, recoil ? `↩ −${recoil}` : '', died ? kills : ''].filter(Boolean).join(' · ');
+  return { ...t, raw, taken, lethal, state, text, after, recoil };
 }
 
 /** An enemy's statuses as short tags: `["Block 6", "Bleed 3"]`. */
@@ -448,6 +525,8 @@ export function enemyTags(e) {
   return [
     // Its trait first (data/enemies.js): what it asks of you, whatever else it carries.
     ENEMY_TYPES[e.type]?.trait?.name ?? '',
+    // Its armour, always: it is in every number a strike shows.
+    ENEMY_TYPES[e.type]?.defense ? `Armour ${ENEMY_TYPES[e.type].defense}` : '',
     e.block ? `Block ${e.block}` : '', e.bleed ? `Bleed ${e.bleed}` : '', e.burn ? `Burn ${e.burn}` : '', e.exposed ? `Exposed ${e.exposed}` : '',
     e.staggered ? `Staggered ${e.staggered}` : '', e.rage ? `Rage +${e.rage}` : '',
   ].filter(Boolean);
@@ -455,9 +534,9 @@ export function enemyTags(e) {
 
 /**
  * The living enemies as the scene lists and draws them, in line order:
- * `[{ id, type, name, affixes, rank, health, maxHealth, intent, intentText, brief, damage, counter, open, pose,
+ * `[{ id, type, name, affixes, rank, health, maxHealth, intent, intentText, brief, briefShort, damage, counter, open, pose,
  * heavy, weight, progress, wait, tags, label }]` (`intent`: the step's kind; `brief`: it in a few
- * words; `damage`: an attack's, as text, with no block; `counter`: what a countering enemy sends
+ * words, and `briefShort` in two, for a narrow plate; `damage`: an attack's, as text, with no block; `counter`: what a countering enemy sends
  * back at each card, as text, and `counterTaken`: what of it would get past the block you hold; `open`: what blows on it gain while it is off balance; each null
  * otherwise. `pose`: how it carries itself; `heavy`: its blow is a third of your maximum health
  * or more; `weight` (0…1): its blow against the health you have; `wait`: turns until it next
@@ -480,7 +559,7 @@ export function battleEnemies(battle) {
     const wait = turnsToAttack(e);
     const length = ENEMY_TYPES[e.type].pattern.length;
     return {
-      brief: briefIntent(battle, e), pose: poseOf(e.intent, heavy), heavy,
+      brief: briefIntent(battle, e), briefShort: briefIntent(battle, e, true), pose: poseOf(e.intent, heavy), heavy,
       weight: blow ? Math.min(1, blow.total / Math.max(1, you.health)) : 0,
       wait, progress: wait === null ? 0 : Math.max(0, Math.min(1, (length - wait) / Math.max(1, length - 1))),
       id: e.id, type: e.type, name: names.get(e.id), affixes: [...(e.affixes ?? [])], rank: rankOf(e.affixes)?.id ?? null, health: e.health, maxHealth: e.maxHealth,
@@ -491,12 +570,244 @@ export function battleEnemies(battle) {
   });
 }
 
-// ---------------------------------------------------------------- choosing
+// ---------------------------------------------------------------- showing and choosing
 
 /**
- * @typedef {{ kind: 'card', index: number } | { kind: 'strike' | 'use' | 'endTurn' | 'flee' }} BattleSource
+ * @typedef {{ kind: 'attack' | 'guard' | 'skill' } | { kind: 'card', index: number } | { kind: 'pouch', index: number }
+ *   | { kind: 'use', item?: string } | { kind: 'endTurn', keep?: number[] } | { kind: 'flee' } | { kind: 'keep' }} BattleSource
+ *   (`keep`: the hand indexes End turn keeps; 'keep' is the Keep button, which is no battle action.)
  * @typedef {{ source: BattleSource, item?: string }} BattlePending
  */
+
+/** The enemy an action lands on until another is picked: the first one standing (its id), or null. */
+export const firstFoe = (battle) => battle.enemies().find((e) => e.health > 0)?.id ?? null;
+
+/** What can be used from the pack in a fight (item ids). */
+const usable = (battle) => Object.keys(battle.player().pack ?? {}).filter((id) => battle.player().pack[id] > 0 && ITEMS[id]?.kind === 'consumable');
+
+/**
+ * The battle action `source` is on enemy `selected` (systems/battle.js
+ * `check`), whether or not it can be paid for now. Null when there is none:
+ * no such card, or Use item with several things to choose between.
+ */
+export function actionOf(battle, source, selected = firstFoe(battle)) {
+  const aimed = (needs) => (needs && selected !== null && selected !== undefined ? { target: selected } : {});
+  switch (source?.kind) {
+    case 'attack': return { type: 'attack', ...aimed(true) };
+    case 'guard': return { type: 'guard' };
+    // The weapon's skill (none bare-handed): aimed only if its card is.
+    case 'skill': {
+      const sk = battle.turnState().skill;
+      return sk ? { type: 'skill', ...aimed(sk.target) } : null;
+    }
+    case 'card': {
+      const c = battle.handCards()[source.index];
+      return c ? { type: 'card', index: source.index, ...aimed(c.target) } : null;
+    }
+    case 'pouch': {
+      const c = (battle.pouchCards?.() ?? []).find((x) => x.index === source.index);
+      return c ? { type: 'pouch', index: source.index, ...aimed(c.target) } : null;
+    }
+    case 'use': {
+      const items = source.item ? [source.item] : usable(battle);
+      return items.length === 1 ? { type: 'use', item: items[0] } : null;
+    }
+    case 'endTurn': return { type: 'endTurn', ...(source.keep?.length ? { keep: [...source.keep] } : {}) };
+    case 'flee': return { type: 'flee' };
+    default: return null;
+  }
+}
+
+/** What `source` would do on `selected` (systems/battle.js `preview`: the real action on a copy), or null with nothing to show. */
+export function shownOf(battle, source, selected = firstFoe(battle)) {
+  const action = source ? actionOf(battle, source, selected) : null;
+  return action ? battle.preview(action) : null;
+}
+
+/** Why what a preview shows can't be done now (its refusal, or a price not met), or null. */
+const refusalOf = (p) => (!p ? 'badAction' : !p.ok ? p.reason : p.bare ? 'noTarget' : p.blocked ?? null);
+
+/** Why not, in a few words, for a button or a card that is refused ("needs 1 energy"). `cost`: its energy; `glow`: the Glow a skill costs. */
+export function whyNot(reason, cost = 1, glow = null) {
+  switch (reason) {
+    case 'noEnergy': return `needs ${cost} energy`;
+    case 'barUsed': return 'used this turn';
+    case 'cardLimit': return 'two cards played';
+    case 'noSkill': return 'no weapon in hand';
+    case 'noGlow': return glow ? `needs ${glow} Glow` : 'not enough Glow';
+    case 'noTarget': return 'no enemy to strike';
+    case 'noItem': return 'you have none left';
+    case 'fullHealth': return 'you are at full health';
+    case 'noFlee': return 'your Weeping Stone won’t let you';
+    case 'over': return 'the battle is over';
+    default: return 'not now';
+  }
+}
+
+/**
+ * The terms behind a blow, for the line under its number (`foe`: one of a
+ * preview's `foes`): "6 − 2 armour − 3 block", "(5 − 1 armour) × 3",
+ * "at least 1". They add up to `foe.damage`. '' when the number is the
+ * whole of it (nothing taken off, nothing added) or nothing struck.
+ */
+export function sumLine(foe) {
+  const s = foe?.sum;
+  if (!s) return '';
+  const less = [s.armour ? `${s.armour} armour` : '', s.scattered ? `${s.scattered} scattered` : ''].filter(Boolean);
+  let line = s.floor ? 'at least 1' : [String(s.power), ...less].join(' − ');
+  if (s.hits > 1) line = `${s.floor || less.length === 0 ? line : `(${line})`} × ${s.hits}`;
+  for (const [n, what] of [[s.exposed, 'exposed'], [s.open, 'off balance'], [s.shattered, 'brittle']]) if (n) line += ` + ${n} ${what}`;
+  // A thick hide soaks with its block (systems/battle.js blowsOn): the hide's share is said apart.
+  const hide = Math.min(s.hide ?? 0, s.blocked);
+  if (s.blocked > hide) line += ` − ${s.blocked - hide} block`;
+  if (hide) line += ` − ${hide} hide`;
+  if (s.over) line += ` − ${s.over} spare`;
+  // What came after the first strike on it (a Twin Fang's second, a burst).
+  const first = s.each * s.hits + (s.exposed ?? 0) + (s.open ?? 0) + (s.shattered ?? 0) - s.blocked - (s.over ?? 0);
+  if (foe.damage > first) line += ` + ${foe.damage - first} more`;
+  return /[−+×]|least/.test(line) ? line : '';
+}
+
+/**
+ * The Attack button (the bar over the hand): a plain strike on `selected`, free, once a turn (the bar),
+ * named by the weapon in hand (`verb`: systems/inventory.js weaponVerb).
+ * `{ verb, cost, enabled, why, used, damage, lethal, sum, glow, label }`: `damage` what
+ * it would deal to that enemy (null with nothing to show), `sum` the line
+ * under it (`sumLine`), `why` why it is refused ('' when it isn't), `used`:
+ * the bar is used this turn (the button then reads "used"); `glow`: the Glow
+ * it would give ("+1 Glow"; 0 with the lantern full, or when it can't be done).
+ */
+export function battleAttackButton(battle, selected = firstFoe(battle), verb = 'Attack') {
+  const p = shownOf(battle, { kind: 'attack' }, selected);
+  const refused = refusalOf(p);
+  const foe = p.ok && !p.bare ? p.foes[selected] ?? null : null;
+  const damage = foe ? foe.damage : p.ok ? p.numbers?.damage ?? null : null;
+  const sum = foe ? sumLine(foe) : '';
+  const why = refused ? whyNot(refused, 0) : '';
+  const name = foe ? enemyNames(battle.enemies()).get(selected) : null;
+  const what = foe ? `${damage} damage to ${name}${foe.lethal ? ', which fells it' : ''}${sum ? ` (${sum})` : ''}` : 'a plain strike';
+  const glow = glowGain(battle, p, refused);
+  return {
+    verb, cost: 0, enabled: !refused, why, used: refused === 'barUsed', damage, lethal: !!foe?.lethal, sum, glow,
+    label: `${verb}: ${what}, free${glow ? `, +${glow} Glow` : ''}${why ? ` (${why})` : ''}`,
+  };
+}
+
+/**
+ * The Guard button (the bar's other half): block, free, in place of the Attack.
+ * `{ verb, enabled, why, used, block, glow, label }`: `block` what it would give now
+ * (gear and the place are in it), `glow` the Glow it would give, and the label
+ * says what would then still get through of what is coming.
+ */
+export function battleGuardButton(battle) {
+  const p = shownOf(battle, { kind: 'guard' });
+  const refused = refusalOf(p);
+  const block = p?.ok ? p.you.gained.block : battle.turnState().guard;
+  const why = refused ? whyNot(refused, 0) : '';
+  const coming = p?.ok && battle.previewTurn().raw > 0 ? `, ${p.coming.total} would then get through` : '';
+  const glow = glowGain(battle, p, refused);
+  return {
+    verb: BAR.guard.verb, enabled: !refused, why, used: refused === 'barUsed', block, glow,
+    label: `${BAR.guard.verb}: +${block} block${coming}, free${glow ? `, +${glow} Glow` : ''}${why ? ` (${why})` : ''}`,
+  };
+}
+
+/** The Glow a bar action would give now, by its preview `p` (0 when it is refused, or the lantern is full). */
+const glowGain = (battle, p, refused) => (p?.ok && !refused ? Math.max(0, p.you.glow - battle.turnState().glow) : 0);
+
+/**
+ * The Skill button (the bar's third, with a weapon in hand): the weapon's own card, played from the bar for
+ * Glow in place of the Attack or Guard, and giving none. Null bare-handed (the bar is then two buttons).
+ * `{ card, name, about, cost, enabled, why, used, short, numbers, damage, lethal, block, sum, label }`: `cost` the Glow it
+ * takes; `short`: there is not Glow enough (it then reads "needs 2 Glow"); `numbers` what it comes to on
+ * `selected` (as a card's face: `faceNumbers`), with `damage`, `lethal` and `block` from them for the button.
+ */
+export function battleSkillButton(battle, selected = firstFoe(battle)) {
+  const sk = battle.turnState().skill;
+  if (!sk) return null;
+  const p = shownOf(battle, { kind: 'skill' }, selected);
+  const refused = refusalOf(p);
+  const numbers = faceNumbers(p, selected);
+  const foe = p?.ok && !p.bare ? p.foes[selected] ?? null : null;
+  const sum = foe ? sumLine(foe) : '';
+  const why = refused ? whyNot(refused, 0, sk.glow) : '';
+  return {
+    card: sk.card, name: sk.name, about: sk.about, cost: sk.glow, enabled: !refused, why, used: refused === 'barUsed', short: refused === 'noGlow',
+    numbers, damage: numbers?.damage ?? null, lethal: !!numbers?.lethal, block: numbers?.block ?? null, sum,
+    label: `${sk.name}, your weapon’s skill, ${sk.glow} Glow: ${sk.about}${landsSaid(battle, p, selected)}${why ? ` (${why})` : ''}`,
+  };
+}
+
+/**
+ * The lantern's Glow, as pips: `{ glow, max, after, pips, label, note }`. `shown`: the preview of what is
+ * being shown, or null; `after` is the Glow it would leave (for End turn, once the enemies have acted), and
+ * each of `pips` is 'lit', 'coming' (it would be gained), 'going' (it would be spent or lost) or ''. A shown
+ * action that can't be done marks nothing. `note`: the rule, for a tap.
+ */
+export function battleGlow(battle, shown = null) {
+  const t = battle.turnState();
+  const after = shown?.ok && !shown.bare && !shown.blocked ? shown.you.glow : t.glow;
+  const pips = Array.from({ length: t.glowMax }, (_, i) => (i < Math.min(t.glow, after) ? 'lit' : i < t.glow ? 'going' : i < after ? 'coming' : ''));
+  const change = after === t.glow ? '' : `, ${after} after this`;
+  const skill = t.skill ? `Your skill, ${t.skill.name}, costs ${t.skill.glow}.` : 'A weapon’s skill spends it; bare-handed you have none.';
+  return {
+    glow: t.glow, max: t.glowMax, after, pips, label: `Glow ${t.glow} of ${t.glowMax}${change}`,
+    note: `Glow ${t.glow} of ${t.glowMax}, your lantern’s light. Attack or Guard gives 1; so does ending a turn with energy left. The first blow each round that hurts you takes 1${t.dimmed ? ' (it has, this round)' : ''}. ${skill}`,
+  };
+}
+
+/**
+ * The cards played this turn of the two that may be: `{ played, limit, free, label, note }`
+ * (`free`: how many more of the fight's first cards won't count; `note`: the rule, for a tap).
+ */
+export function battlePlays(battle) {
+  const t = battle.turnState();
+  const free = t.free > 0 ? ` Your next ${t.free > 1 ? `${t.free} cards don’t` : 'card doesn’t'} count.` : '';
+  return {
+    played: Math.min(t.played, t.limit), limit: t.limit, free: t.free,
+    label: `Cards: ${t.played} of ${t.limit} played${t.free > 0 ? `, ${t.free} more free` : ''}`,
+    note: `Up to ${t.limit} cards a turn: ${t.played} played. Quick cards, pouch cards and items don’t count.${free}`,
+  };
+}
+
+/** Can a card be kept now: End turn may keep one, and the hand holds one that would not stay anyway. */
+const canKeep = (battle) => battle.turnState().keep > 0 && battle.handCards().some((c) => !c.retain);
+
+/**
+ * Does a tap on a card that can't be played mark it to keep, without Keep being pressed first?
+ * Yes once the turn's cards are played: nothing else can be done with it.
+ */
+export function keepDue(battle) {
+  const t = battle.turnState();
+  return !battle.outcome() && t.played >= t.limit && canKeep(battle);
+}
+
+/**
+ * A tap on hand card `index` while keeping: `{ kept, why }`, the indexes now kept (the same card
+ * again lets it go; one more than End turn may keep takes the place of the first), or why not.
+ */
+export function keepToggled(battle, kept, index) {
+  const c = battle.handCards()[index];
+  if (!c) return { kept, why: 'not in your hand' };
+  if (c.retain) return { kept, why: 'it stays in hand anyway (Retain)' };
+  if (kept.includes(index)) return { kept: kept.filter((i) => i !== index), why: '' };
+  return { kept: [...kept, index].slice(-battle.turnState().keep), why: '' };
+}
+
+/**
+ * The Keep button, beside End turn: `{ kind, text, enabled, armed, why, label }`. `on`: keeping is
+ * on (pressed, or by itself once the turn's cards are played: `keepDue`); `kept`: the hand indexes marked.
+ */
+export function battleKeepButton(battle, { on = false, kept = [] } = {}) {
+  const enabled = !battle.outcome() && canKeep(battle);
+  const cards = battle.handCards();
+  const names = kept.map((i) => cards[i]?.name).filter(Boolean);
+  const why = enabled ? '' : 'no card to keep';
+  return {
+    kind: 'keep', text: 'Keep', enabled, armed: enabled && on, why,
+    label: `Keep${names.length ? ` (keeping ${names.join(', ')})` : ''}: hold one unplayed card for next turn, in place of one drawn.${enabled && on ? ' Tap the card to keep.' : ''}${why ? ` (not now: ${why})` : ''}`,
+  };
+}
 
 /** The battle's legal actions for `source` (battle module form). */
 export function candidatesFor(battle, source) {
@@ -507,110 +818,51 @@ export function candidatesFor(battle, source) {
 }
 
 /**
- * Where a pending choice stands:
- *  - `{ stage: 'go', action }`: one action left: take it;
+ * Where a pending choice stands (`selected`: the enemy an aimed action lands on):
+ *  - `{ stage: 'go', action }`: take it;
  *  - `{ stage: 'item', items }`: pick what to use;
- *  - `{ stage: 'target', actions }`: pick whom to strike (one action each);
  *  - `{ stage: 'none' }`: nothing can be done with it.
+ * Whom to strike is never asked: it is the selected enemy.
  */
-export function resolveChoice(battle, pending) {
+export function resolveChoice(battle, pending, selected = firstFoe(battle)) {
   let c = candidatesFor(battle, pending.source);
   if (pending.item !== undefined) c = c.filter((o) => o.item === pending.item);
   if (c.length === 0) return { stage: 'none' };
-  if (c.length === 1) return { stage: 'go', action: c[0] };
   const items = [...new Set(c.map((o) => o.item).filter(Boolean))];
   if (pending.item === undefined && items.length > 1) return { stage: 'item', items };
-  return { stage: 'target', actions: c };
+  return { stage: 'go', action: c.find((o) => o.target === selected) ?? c[0] };
 }
 
-/**
- * The buttons for the current stage: `[{ key, text, label, pick }]`, where
- * `pick` is what choosing it adds (`{ item }` or `{ action }`).
- */
+/** The buttons for an item choice: `[{ key, text, label, pick }]`, where `pick` is what choosing it adds (`{ item }`). */
 export function choiceButtons(battle, pending) {
   const r = resolveChoice(battle, pending);
   const p = battle.player();
-  const names = enemyNames(battle.enemies());
-  if (r.stage === 'item') {
-    return r.items.map((id) => {
-      const heal = Math.min(ITEMS[id].heal, p.maxHealth - p.health);
-      return { key: `item${id}`, text: `${ITEMS[id].verb} ${itemNoun(id)} +${heal}`, label: `${ITEMS[id].verb} ${itemNoun(id)}: +${heal} health (${p.pack[id]} carried)`, pick: { item: id } };
-    });
-  }
-  if (r.stage === 'target') {
-    return r.actions.map((act) => {
-      const e = battle.enemies().find((x) => x.id === act.target);
-      const blow = battle.previewOn(act, act.target);
-      const said = blow ? ` −${blow.damage}` : '';
-      const what = blow ? `${blow.damage} damage${blow.blocked ? ` (${blow.blocked} blocked)` : ''}` : 'no damage';
-      return {
-        key: `t${act.target}`,
-        text: `${names.get(e.id)}${said}`,
-        label: `${names.get(e.id)}: ${what}, ${e.health}/${e.maxHealth}`,
-        pick: { action: act },
-      };
-    });
-  }
-  return [];
-}
-
-/**
- * What the pending card or Strike would do to each enemy it could be aimed
- * at, for the scene to show under them: `[{ id, text, kills }]` ("−4";
- * `kills`: it would fell that enemy). Empty when nothing is being aimed.
- */
-export function targetPreviews(battle, pending) {
-  if (!pending) return [];
-  const r = resolveChoice(battle, pending);
-  if (r.stage !== 'target') return [];
-  const foes = battle.enemies();
-  return r.actions.map((act) => {
-    const blow = battle.previewOn(act, act.target);
-    if (!blow) return null;
-    const e = foes.find((x) => x.id === act.target);
-    return { id: act.target, text: blow.damage > 0 ? `−${blow.damage}` : blow.blocked ? 'Blocked' : '0', kills: blow.damage >= e.health };
-  }).filter(Boolean);
-}
-
-/** The enemy ids the current stage offers as targets (for the scene's highlights). */
-export function choiceTargets(battle, pending) {
-  if (!pending) return [];
-  const r = resolveChoice(battle, pending);
-  return r.stage === 'target' ? r.actions.map((act) => act.target) : [];
-}
-
-/**
- * A tap on enemy `id` in the scene while `pending` is chosen: `{ action }`
- * (take it), or null (not one of the choices).
- */
-export function tapChoice(battle, pending, id) {
-  if (!pending || id === null || id === undefined) return null;
-  const r = resolveChoice(battle, pending);
-  if (r.stage !== 'target') return null;
-  const act = r.actions.find((x) => x.target === id);
-  return act ? { action: act } : null;
+  if (r.stage !== 'item') return [];
+  return r.items.map((id) => {
+    const heal = Math.min(ITEMS[id].heal, p.maxHealth - p.health);
+    return { key: `item${id}`, text: `${ITEMS[id].verb} ${itemNoun(id)} +${heal}`, label: `${ITEMS[id].verb} ${itemNoun(id)}: +${heal} health (${p.pack[id]} carried)`, pick: { item: id } };
+  });
 }
 
 /** Choose `pick` (from choiceButtons): `{ action }` when that settles it, else `{ pending }`. */
-export function pickChoice(battle, pending, pick) {
-  if (pick.action) return { action: pick.action };
+export function pickChoice(battle, pending, pick, selected = firstFoe(battle)) {
   const next = { ...pending, ...pick };
-  const r = resolveChoice(battle, next);
+  const r = resolveChoice(battle, next, selected);
   return r.stage === 'go' ? { action: r.action } : { pending: next };
 }
 
 /** Start choosing with `source`: `{ action }` if there is only one thing to do, `{ pending }`, or null if it cannot be used. */
-export function startChoice(battle, source) {
+export function startChoice(battle, source, selected = firstFoe(battle)) {
   const pending = { source };
-  const r = resolveChoice(battle, pending);
+  const r = resolveChoice(battle, pending, selected);
   if (r.stage === 'none') return null;
   return r.stage === 'go' ? { action: r.action } : { pending };
 }
 
 /**
- * Is the turn spent: nothing left to do but end it (or flee)? No card, strike
- * or item can be played (out of energy, and nothing free in hand). The panel
- * then ends the turn itself after a beat (ui/battlePanel.js AUTO_END_MS).
+ * Is the turn spent: nothing left to do but end it (or flee)? The bar is used, and no card
+ * or item can be played (two played, or out of energy, and nothing quick and free in hand). The panel
+ * then lights End turn (ui/battlePanel.js); the turn is ended by hand.
  */
 export const turnIsSpent = (battle) => !battle.outcome() && battle.options().every((a) => a.type === 'endTurn' || a.type === 'flee'
   || (a.type === 'pouch' && !!battle.pouchCardAt?.(a.index)?.fleeAnywhere));
@@ -619,23 +871,20 @@ export const turnIsSpent = (battle) => !battle.outcome() && battle.options().eve
 export function describeHint(battle, pending) {
   if (!pending) {
     const p = battle.player();
-    const left = p.energy > 0 ? `You have ${p.energy} energy: play cards, then end your turn.` : 'No energy left: the turn ends.';
+    const t = battle.turnState();
+    const skill = !t.skill ? '' : t.glow >= t.skill.glow ? `, or ${t.skill.name} for ${t.skill.glow} Glow` : ` (${t.skill.name} needs ${t.skill.glow} Glow)`;
+    const bar = t.bar ? `${t.bar === 'attack' ? t.verb : t.bar === 'skill' ? t.skill.name : 'Guard'} used.` : `${t.verb} or Guard, once, free${skill}.`;
+    const cards = t.played >= t.limit ? `${t.played} of ${t.limit} cards played.` : `Up to ${t.limit - t.played} ${t.played > 0 ? 'more ' : ''}card${t.limit - t.played > 1 ? 's' : ''} with your ${p.energy} energy.`;
+    const left = `${bar} ${cards} Then End turn${canKeep(battle) ? ', keeping one card if you like' : ''}.`;
     // Something stands ready to answer your strikes: say how to strike it (block first), or that you now can.
-    const stance = p.energy > 0 ? battle.enemies().filter((e) => e.health > 0 && e.intent?.kind === 'counter').map((e) => battle.previewCounter(e.id)).filter(Boolean) : [];
+    const stance = p.energy > 0 || !t.bar ? battle.enemies().filter((e) => e.health > 0 && e.intent?.kind === 'counter').map((e) => battle.previewCounter(e.id)).filter(Boolean) : [];
     const worst = stance.reduce((m, d) => (m === null || d.taken > m.taken ? d : m), null);
     const parry = !worst ? '' : worst.taken === 0 ? ' Your block covers its answer: you can strike.'
       : worst.taken < worst.each ? ` Your block takes some of its answer: ${worst.taken} would get through.`
-        : ' It answers each strike: play block first and the answer lands on your block.';
+        : ' It answers each strike: Guard or block first and the answer lands on your block.';
     return `${left}${parry} The enemies then do what they show.${battle.rules?.().noFlee ? ' Your Weeping Stone won’t let you flee.' : ''}`;
   }
-  // A card picked up says what its keywords mean (the glossary a hover shows on its face).
-  const card = pending.source.kind === 'card' ? battle.cardAt?.(pending.source.index) : null;
-  const gloss = card ? glossaryOf(card.about) : '';
-  switch (resolveChoice(battle, pending).stage) {
-    case 'item': return 'Choose what to use';
-    case 'target': return `Tap an enemy (or a button below)${gloss ? `. ${gloss}` : ''}`;
-    default: return 'That cannot be done now';
-  }
+  return resolveChoice(battle, pending).stage === 'item' ? 'Choose what to use' : 'That cannot be done now';
 }
 
 /** What the keywords in a card's text mean (ui/cardFace.js KEYWORDS), as one line, or ''. */
@@ -649,69 +898,121 @@ export const cardArt = (def) => (def?.attack?.spell ? 'spell' : def?.attack ? 'a
   : def?.dodge ? 'dodge' : def?.might || def?.focus ? 'power' : def?.school === 'magic' ? 'spell' : 'trick');
 
 /**
- * The hand as cards: `[{ index, card, name, title, about, cost, label, enabled, why, armed, charges, honed, kind, art, retain, rarity, ready }]`
- * (`kind`: 'gear', 'technique' or 'charged', for the card's frame; `art`: its picture, `cardArt`;
- * `title`: the name on its face; `why`: why it can't be played, '' when it can; `retain`: it stays in hand at the end of the turn; `ready`: its Follow-up is in force).
- * A charged card's name carries its uses left: "Whirlwind · 2 uses" (`charges`; null for the rest).
+ * What a card comes to on `selected`, big on its face (ui/cardFace.js): from
+ * a preview, so armour, block and every weakness are in it.
+ * `{ damage?, spell?, lethal?, block?, ward?, status? }` (`damage`: all that
+ * enemy would lose; `status`: what it would be given, `{ bleed: 3 }`), or
+ * null with nothing to say. With nobody standing (a hold between waves),
+ * the card's own numbers before any armour (`{ damage?, hits?, … }`).
  */
-export function battleHandButtons(battle, pending) {
+function faceNumbers(p, selected) {
+  if (!p?.ok) return null;
+  if (p.bare) return p.numbers ?? null;
+  const out = {};
+  const foe = p.foes[selected] ?? null;
+  if (foe && (foe.sum || foe.damage > 0)) {
+    out.damage = foe.damage;
+    if (foe.sum?.spell) out.spell = true;
+    if (foe.lethal) out.lethal = true;
+  }
+  if (p.you.gained.block > 0) out.block = p.you.gained.block;
+  if (p.you.gained.ward > 0) out.ward = p.you.gained.ward;
+  if (foe && Object.keys(foe.status).length) out.status = { ...foe.status };
+  return Object.keys(out).length ? out : null;
+}
+
+/**
+ * What a card would do to enemy `selected` now, in words for its label (the
+ * numbers on its face are not read out): " 4 damage to Wolf 1, which fells
+ * it, Bleed 2.", or '' with nothing landing on it.
+ */
+function landsSaid(battle, p, selected) {
+  const foe = p?.ok && !p.bare ? p.foes[selected] ?? null : null;
+  if (!foe) return '';
+  const hit = foe.sum || foe.damage > 0 ? `${foe.damage} damage to ${enemyNames(battle.enemies()).get(selected)}${foe.lethal ? ', which fells it' : ''}` : '';
+  const given = Object.entries(foe.status).map(([s, n]) => `${STATUS_TEXT[s]?.name ?? s} ${n}`);
+  if (!hit && given.length === 0) return '';
+  return ` ${[hit || `${enemyNames(battle.enemies()).get(selected)}:`, ...given].join(hit ? ', ' : ' ')}.`;
+}
+
+/**
+ * The hand as cards: `[{ index, card, name, title, about, cost, label, enabled, why, charges, honed, kind, art, retain, quick, counts, kept, flag, rarity, ready, numbers }]`
+ * (`kind`: 'gear', 'technique' or 'charged', for the card's frame; `art`: its picture, `cardArt`;
+ * `title`: the name on its face; `why`: why it can't be played, '' when it can; `retain`: it stays in hand at the end of the turn; `ready`: its Follow-up is in force;
+ * `numbers`: what it comes to on enemy `selected`, `faceNumbers`; `quick`: it never counts towards the turn's two cards, and
+ * `counts`: it would count if played now; `kept`: it is marked to be kept at End turn (`kept`: those hand indexes);
+ * `flag`: the word on its corner for that, "Kept", "Quick" or "Uncounted", or '').
+ */
+export function battleHandButtons(battle, selected = firstFoe(battle), kept = []) {
   const p = battle.player();
+  const sel = selected ?? firstFoe(battle);
   return battle.handCards().map((c, index) => {
     const name = c.charges === null ? c.name : chargedName(c.id, c.charges);
-    const enabled = candidatesFor(battle, { kind: 'card', index }).length > 0;
-    const held = !!battleCardDef(c.id).fleeAnywhere && !!battle.rules?.().noFlee;
-    const why = held ? 'your Weeping Stone won’t let you' : c.cost > p.energy ? 'not enough energy' : 'not now';
+    const shown = shownOf(battle, { kind: 'card', index }, sel);
+    const refused = refusalOf(shown);
+    const why = refused ? whyNot(refused, c.cost) : '';
     const def = battleCardDef(c.id);
+    const isKept = kept.includes(index);
     return {
-      index, card: c.id, name, title: c.name, about: c.about, cost: c.cost, enabled, why: enabled ? '' : why, charges: c.charges, honed: c.honed,
-      // What it comes to now, big on its face (systems/battle.js cardNumbers).
-      numbers: battle.cardNumbers?.(index) ?? null,
+      index, card: c.id, name, title: c.name, about: c.about, cost: c.cost, enabled: !refused, why, charges: c.charges, honed: c.honed,
+      numbers: faceNumbers(shown, sel),
       art: cardArt(def), retain: !!def.retain, school: def.school ?? null, rarity: def.rarity,
+      quick: !!c.quick, counts: c.counts !== false, kept: isKept, flag: isKept ? 'Kept' : c.quick ? 'Quick' : c.counts === false ? 'Uncounted' : '',
       // Follow-up: it gets its follow-up if played now (you have struck this turn).
       ready: !!def.followUp && (p.struck ?? 0) > 0,
       kind: c.charges !== null ? 'charged' : isTechnique(c.id) ? 'technique' : 'gear',
-      armed: pending?.source.kind === 'card' && pending.source.index === index,
-      label: `${name}, ${def.rarity === 'common' ? '' : `${def.rarity}, `}${c.cost} energy: ${c.about}${def.followUp && (p.struck ?? 0) > 0 ? ' (follow-up ready)' : ''}${enabled ? '' : ` (${why})`}`,
+      label: `${name}, ${def.rarity === 'common' ? '' : `${def.rarity}, `}${c.cost} energy: ${c.about}${landsSaid(battle, shown, sel)}${def.followUp && (p.struck ?? 0) > 0 ? ' (follow-up ready)' : ''}${c.counts === false ? ' (doesn’t count towards your cards this turn)' : ''}${isKept ? ' (kept for next turn)' : ''}${why ? ` (${why})` : ''}`,
     };
   });
 }
 
 /**
- * Side-belt pouch cards ready in this battle: `[{ index, card, name, title, about, cost, charges, maxCharges, enabled, why, armed, label }]`.
+ * Side-belt pouch cards ready in this battle: `[{ index, card, name, title, about, cost, charges, maxCharges, enabled, why, numbers, label }]`.
  */
-export function battlePouchButtons(battle, pending) {
-  const p = battle.player();
+export function battlePouchButtons(battle, selected = firstFoe(battle)) {
+  const sel = selected ?? firstFoe(battle);
   return (battle.pouchCards?.() ?? []).map((c) => {
     const name = chargedName(c.id, c.charges);
-    const enabled = candidatesFor(battle, { kind: 'pouch', index: c.index }).length > 0;
-    const def = battleCardDef(c.id);
-    const held = !!def?.fleeAnywhere && !!battle.rules?.().noFlee;
-    const why = held ? 'your Weeping Stone won’t let you' : c.cost > p.energy ? 'not enough energy' : 'not now';
+    const shown = shownOf(battle, { kind: 'pouch', index: c.index }, sel);
+    const refused = refusalOf(shown);
+    const why = refused ? whyNot(refused, c.cost) : '';
     return {
       index: c.index, card: c.id, name, title: c.name, about: c.about, cost: c.cost,
-      charges: c.charges, maxCharges: c.maxCharges, enabled, why: enabled ? '' : why,
-      armed: pending?.source.kind === 'pouch' && pending.source.index === c.index,
-      label: `Pouch: ${name}, ${c.cost} energy: ${c.about}${enabled ? '' : ` (${why})`}`,
+      charges: c.charges, maxCharges: c.maxCharges, enabled: !refused, why, numbers: faceNumbers(shown, sel),
+      label: `Pouch: ${name}, ${c.cost} energy: ${c.about}${landsSaid(battle, shown, sel)}${why ? ` (${why})` : ''}`,
     };
   });
 }
 
+/** The actions beside the hand. (The plain strike is the Attack button: `battleAttackButton`.) */
 const BASICS = Object.freeze([
-  { kind: 'strike', text: 'Strike', cost: BASIC_STRIKE.cost, about: 'A weak attack (−1), for 1 energy.', not: 'not enough energy' },
   { kind: 'use', text: 'Use item', cost: USE_COST, about: 'Heal with a consumable from your pack, for 1 energy.', not: 'nothing to use, at full health, or no energy' },
-  { kind: 'endTurn', text: 'End turn', cost: 0, about: 'The enemies do what they show; then you draw a new hand.', not: '' },
+  { kind: 'endTurn', text: 'End turn', cost: 0, about: 'The enemies do what they show; then you draw a new hand (a kept card stays, in place of one drawn).', not: '' },
   { kind: 'flee', text: 'Flee', cost: 0, about: 'Get away, after the enemies do what they show.', not: 'you can’t' },
 ]);
 
-/** The basic actions as buttons: `[{ kind, text, cost, label, enabled, armed }]`. */
-export function battleBasicButtons(battle, pending) {
+/**
+ * The basic actions as buttons: `[{ kind, text, cost, label, enabled, armed, why }]` (`why`: why it is refused, '' when it isn't).
+ * `kept`: the hand indexes marked to keep; End turn then names them ("End turn · keep Brace"), and while
+ * energy is left it says what that gives ("End turn · +1 Glow"; `glow`: that Glow, 0 with none or the lantern full).
+ */
+export function battleBasicButtons(battle, pending, kept = []) {
   const held = !!battle.rules?.().noFlee; // W04: a Weeping Stone
+  const cards = battle.handCards?.() ?? [];
+  const names = kept.map((i) => cards[i]?.name).filter(Boolean);
+  // Energy left when the turn ends is 1 Glow (systems/battle.js), unless the lantern is full.
+  const t = battle.turnState?.();
+  const spare = t && (battle.player().energy ?? 0) > 0 && t.glow < t.glowMax ? 1 : 0;
   return BASICS.map((b) => {
     const enabled = candidatesFor(battle, { kind: b.kind }).length > 0;
     const not = b.kind === 'flee' && held ? 'your Weeping Stone won’t let you' : b.not;
+    const end = b.kind === 'endTurn';
+    const keeping = end && names.length > 0;
+    const glow = end ? spare : 0;
     return {
-      kind: b.kind, text: b.text, cost: b.cost, enabled, armed: pending?.source.kind === b.kind,
-      label: `${b.text}: ${b.about}${enabled ? '' : ` (not now: ${not})`}`,
+      kind: b.kind, text: [b.text, keeping ? `keep ${names.join(', ')}` : '', glow ? `+${glow} Glow` : ''].filter(Boolean).join(' · '), cost: b.cost, enabled, armed: pending?.source.kind === b.kind, why: enabled ? '' : not,
+      ...(end ? { glow } : {}),
+      label: `${b.text}${keeping ? `, keeping ${names.join(', ')}` : ''}: ${b.about}${glow ? ` Your energy left gives ${glow} Glow.` : ''}${enabled ? '' : ` (not now: ${not})`}`,
     };
   });
 }

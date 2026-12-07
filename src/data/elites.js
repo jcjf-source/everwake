@@ -69,7 +69,7 @@ export const CHAMPION = RANKS.champion;
 const defs = [
   { id: 'enraged', name: 'Enraged', about: 'Its attack grows by 1 after each of its turns, up to 5 more.', rage: 1, most: 5 },
   { id: 'warded', name: 'Warded', about: 'It takes up 5 block after each of its turns.', block: 5 },
-  { id: 'vengeful', name: 'Vengeful', about: 'It answers every card that strikes it, at half strength, whatever it shows.', share: 0.5 },
+  { id: 'vengeful', name: 'Vengeful', about: 'It answers every strike on it, at half strength, whatever it shows.', share: 0.5 },
   { id: 'wakeful', name: 'Wakeful', about: 'It can’t be put to sleep or Staggered.' },
   { id: 'hushed', name: 'Hushed', about: 'While it stands, your loud cards are twice as loud.', noise: 2 },
   { id: 'rallying', name: 'Rallying', about: 'More of its kind, already hurt, join the fight as it begins.', pack: 2, lone: 56, health: 0.5 },

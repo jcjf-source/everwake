@@ -24,8 +24,13 @@ export const GLYPHS = Object.freeze({
   might: 'M7 21V11l5-7 5 7v10M9.5 14h5',
   focus: 'M12 2.5l2.6 6.1 6.4.5-4.9 4.2 1.5 6.3L12 16.3l-5.6 3.3 1.5-6.3L3 9.1l6.4-.5Z',
   energy: 'M13 2 5 13.5h6L10 22l8-11.5h-6Z',
+  // A lantern with its flame: the Glow.
+  glow: 'M9 7h6l2 4v7a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-7ZM10 7V5a2 2 0 0 1 4 0v2M12 12.5c1.2 1.4 1.6 2.3 1.6 3a1.6 1.6 0 0 1-3.2 0c0-.7.4-1.6 1.6-3Z',
   fight: 'M5 19 19 5M6.5 14.5l3 3M19 19 5 5M17.5 14.5l-3 3',
   intent: 'M12 3 21 12 12 21 3 12Z',
+  // A helm: an enemy's armour. A skull: a blow that would fell it.
+  armour: 'M5 20v-8a7 7 0 0 1 14 0v8h-4.5v-5h-5v5ZM12 5v6',
+  skull: 'M12 3a7.5 7.5 0 0 0-4.5 13.5V20h9v-3.5A7.5 7.5 0 0 0 12 3ZM8.2 11.5a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 0 0-2.6 0ZM13.2 11.5a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 0 0-2.6 0ZM10.5 20v-2M13.5 20v-2',
   // Affixes (data/elites.js)
   enraged: 'M6 20 12 4l6 16M8.6 13h6.8',
   warded: 'M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6ZM9 12.5l2 2 4-4.5',

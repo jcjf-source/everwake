@@ -1,0 +1,18 @@
+
+> everwake@0.0.1 sim:battles
+> node tools/sim/battles.mjs --mastery
+
+Everwake battle lab · mastery · 60 seeds a fight · the neutral bot · a new wanderer (24 health, knife and jerkin) with techniques mastered
+each cell: fights won, then what a fight cost (health lost plus healing used, as a share of starting health; a loss counts 150%)
+enemies                 none            2               2 honed         4               4 honed         8               8 honed         chosen 8        chosen 8 honed  
+wolf:guard (inner)      100%    8%      100%   24%      100%   21%      100%   28%      100%   19%      100%   26%      100%   14%      100%   21%      100%   14%      
+skeleton:guard (inner)  100%   17%      100%   45%      100%   39%      100%   53%      100%   38%      100%   45%      100%   27%      100%   23%      100%   15%      
+crows:guard (inner)     100%   45%      100%   73%      100%   57%      100%   73%      100%   51%      100%   75%      100%   55%      100%   73%      100%   52%      
+bear:guard (inner)       82%  108%      100%   78%      100%   77%      100%   83%      100%   79%       98%   85%      100%   59%       98%   67%      100%   53%      
+wolf+wolf (mid)         100%   45%      100%   52%      100%   45%      100%   58%      100%   47%      100%   61%      100%   43%      100%   39%      100%   25%      
+bear (mid)               97%   60%      100%   62%      100%   61%      100%   70%      100%   60%      100%   69%      100%   41%      100%   56%      100%   37%      
+skeleton:guard (mid)    100%   38%      100%   58%      100%   51%      100%   55%      100%   51%      100%   44%      100%   24%      100%   33%      100%   24%      
+bear:guard (mid)         80%  119%       97%   93%      100%   81%       95%   96%      100%   85%       85%   97%      100%   65%       90%   81%      100%   62%      
+skeleton:guard (deep)   100%   51%      100%  101%      100%   80%      100%  101%      100%   75%      100%   77%      100%   53%      100%   59%      100%   33%      
+stairWarden (deep)        0%  150%       15%  145%       38%  127%        5%  148%       48%  124%       27%  137%       85%   74%       22%  137%       87%   62%      
+mean cost                      64%             73%             64%             77%             63%             72%             46%             59%             38%      

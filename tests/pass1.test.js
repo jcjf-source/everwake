@@ -74,7 +74,7 @@ test('battle exposes sorted drawCards and newest-first discardCards, and tagNote
   b.act({ type: 'endTurn' });
   const disc = b.discardCards();
   assert.equal(disc.length, b.discardCount());
-  assert.equal(disc.length, 5);
+  assert.equal(disc.length, 4);
 
   assert.match(tagNote('Exposed 2'), /Exposed:/);
   assert.match(tagNote('Block 5'), /Block:/);

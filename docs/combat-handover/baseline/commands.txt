@@ -1,0 +1,14 @@
+battles-mastery.txt | npm run sim:battles -- --mastery | exit 0 | 217s
+battles-gear.txt | npm run sim:battles -- --gear | exit 0 | 228s
+holds.txt | npm run sim:holds | exit 0 | 333s
+battles.txt | npm run sim:battles | exit 0 | 612s
+cards-neutral.txt | npm run sim:cards -- --bots neutral | exit 0 | 1487s
+cards-neutral-honed.txt | npm run sim:cards -- --bots neutral --honed | exit 0 | 1566s
+battles-styles.txt | npm run sim:battles -- --styles | exit 0 | 1717s
+cards-neutral-part1.txt | npm run sim:cards -- --bots neutral --part 1/4 | exit 0 | 285s
+cards-neutral-part2.txt | npm run sim:cards -- --bots neutral --part 2/4 | exit 0 | 291s
+cards-neutral-part4.txt | npm run sim:cards -- --bots neutral --part 4/4 | exit 0 | 320s
+battles-styles-60.txt | npm run sim:battles -- --styles --seeds 60 | exit 0 | 435s
+cards-neutral-part3.txt | npm run sim:cards -- --bots neutral --part 3/4 | exit 0 | 473s
+expeditions-10.txt | npm run sim -- --seeds 10 | exit 0 | 615s
+expeditions.txt | npm run sim | exit 0 | 3408s

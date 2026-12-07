@@ -14,8 +14,8 @@
  *    amber ring that fills as a wait runs out. In 3D the enemies carry
  *    themselves to match (figurePlace.js BATTLE_POSES);
  *  - over your own head, what all of that comes to this turn past the
- *    block you hold (`threat`), and, while a card is aimed at a countering
- *    enemy, what it would cost you (`recoil`);
+ *    block you hold (`threat`), and, while what is shown would be answered
+ *    by a countering enemy, what that would cost you (`recoil`);
  *  - a gold rim on the enemies the current choice offers, and under each
  *    what the card in hand would do to it (`previews`: "−4"), brighter on
  *    the one pointed at (`aim`);
@@ -438,14 +438,17 @@ export function drawBattle(ctx, frame) {
   // Over your own head: what is coming this turn past the block you hold.
   const you = hexToScreen(view, LINEUP_PLAYER);
   const threat = frame.threat ?? null;
-  if (threat && threat.raw > 0) {
-    const hurt = threat.taken > 0;
+  if (threat && (threat.raw > 0 || threat.lethal)) {
+    // (Lethal with nothing getting through: it is not the blows that would kill, a bleed or a counter's answer.)
+    const hurt = threat.taken > 0 || threat.lethal;
     const r = base * (hurt ? 1 + 0.4 * Math.min(1, threat.taken / Math.max(1, threat.health ?? threat.taken)) : 1) * (threat.lethal ? 1 + 0.08 * (beat(7) - 0.5) : 1);
-    drawEmblem(ctx, you.x, headOf(you, 1.02, r * (hurt ? 1.5 : 1)), r, hurt ? 'drop' : 'shield', hurt ? `−${threat.taken}` : '0', hurt ? (threat.lethal ? EMBLEM.heavy : EMBLEM.attack) : EMBLEM.safe,
+    drawEmblem(ctx, you.x, headOf(you, 1.02, r * (hurt ? 1.5 : 1)), r, hurt ? 'drop' : 'shield', !hurt ? '0' : threat.taken > 0 ? `−${threat.taken}` : '!', hurt ? (threat.lethal ? EMBLEM.heavy : EMBLEM.attack) : EMBLEM.safe,
       { glow: threat.lethal ? 0.4 + 0.6 * beat(7) : 0 });
   }
-  // A card aimed at a countering enemy: what its answer would cost you.
-  if (frame.recoil > 0) drawLabel(ctx, `↩ −${frame.recoil}`, you.x, you.y + s * 0.78, Math.max(12, s * 0.4), 'rgb(244,150,130)');
+  // Marks sit on the hex's near edge, clear of the plate under it (a tilted hex is shallower on screen).
+  const markY = s * (view.kind === 'tilt' ? 0.44 : 0.78);
+  // What is shown would be answered by a countering enemy: what its answer would cost you.
+  if (frame.recoil > 0) drawLabel(ctx, `↩ −${frame.recoil}`, you.x, you.y + markY, Math.max(12, s * 0.4), 'rgb(244,150,130)');
 
   // Whom the current choice offers.
   const offered = spots.filter((e) => frame.targets.includes(e.id));
@@ -467,12 +470,12 @@ export function drawBattle(ctx, frame) {
     ctx.strokeStyle = 'rgb(250,226,160)';
     ctx.stroke();
   }
-  // What the card in hand would do to each.
+  // What is shown (a card, the Attack button) would do to each, from its preview.
   for (const p of frame.previews ?? []) {
     const c = placeOf(p.id);
     if (!c) continue;
     const on = aimed && aimed.id === p.id;
-    drawLabel(ctx, p.kills ? `${p.text} ✕` : p.text, c.x, c.y + s * 0.78, Math.max(11, s * (on ? 0.42 : 0.34)), p.kills ? 'rgb(250,226,160)' : 'rgb(240,232,214)', on || !aimed ? 1 : 0.7);
+    drawLabel(ctx, p.kills ? `${p.text} ✕` : p.text, c.x, c.y + markY, Math.max(11, s * (on ? 0.42 : 0.34)), p.kills ? 'rgb(250,226,160)' : 'rgb(240,232,214)', on || !aimed ? 1 : 0.7);
   }
 
   // What just happened: figures lit as they are struck, impact bursts, and numbers that rise and fade.

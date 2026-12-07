@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everwake — Card Art Style Comparison</title>
+<link rel="stylesheet" href="../../css/main.css">
+<link rel="stylesheet" href="../../css/battle.css">
+<style>
+  html, body {
+    margin: 0;
+    height: auto;
+    min-height: 100%;
+    overflow: auto;
+    position: static;
+    background: radial-gradient(120% 80% at 50% 18%, #1f2a25, #0d1412 72%);
+    color: var(--parchment);
+    font-family: var(--font-ui);
+  }
+  main {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 22px 64px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 24px;
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    margin: 0 0 4px;
+    color: var(--gold-hi);
+  }
+  .lede {
+    margin: 0;
+    color: var(--fog);
+    font-size: var(--fs-s);
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .ctrl-group {
+    display: inline-flex;
+    background: rgba(13, 20, 18, 0.7);
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    padding: 3px;
+    gap: 3px;
+  }
+  .ctrl-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--fog);
+    font-family: var(--font-ui);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.14s, color 0.14s;
+  }
+  .ctrl-btn:hover { color: var(--parchment); background: rgba(255, 255, 255, 0.06); }
+  .ctrl-btn.is-active { background: var(--moss); color: var(--cream-50); }
+
+  .style-section {
+    margin-bottom: 34px;
+    padding: 18px 20px 22px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: rgba(16, 23, 20, 0.65);
+  }
+  .style-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 16px;
+  }
+  .style-head h2 {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    margin: 0;
+    color: var(--gold-hi);
+  }
+  .style-head p {
+    margin: 4px 0 0;
+    color: var(--fog);
+    font-size: var(--fs-s);
+    max-width: 72ch;
+  }
+  .card-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px 22px;
+    align-items: flex-start;
+    padding-top: 6px;
+  }
+  .card-row.is-fanned {
+    justify-content: center;
+    padding: 18px 0 10px;
+    gap: 0;
+  }
+  .card-row.is-fanned .battle-card:nth-child(1) { transform: rotate(-6deg) translateY(8px); margin-right: -12px; }
+  .card-row.is-fanned .battle-card:nth-child(2) { transform: translateY(-4px); z-index: 2; }
+  .card-row.is-fanned .battle-card:nth-child(3) { transform: rotate(6deg) translateY(8px); margin-left: -12px; }
+
+  .battle-card {
+    position: relative;
+    pointer-events: auto;
+    cursor: default;
+    transition: transform 0.18s var(--ease-out), box-shadow 0.18s;
+  }
+  .battle-card:hover {
+    transform: translateY(-6px) scale(1.03) !important;
+    z-index: 5 !important;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 12px 26px rgba(0, 0, 0, 0.7);
+  }
+  .battle-card__art img.mock-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .battle-card__art .mock-missing {
+    padding: 8px;
+    font-size: max(calc(var(--card-w) * 0.075), 10px);
+    color: rgba(236, 228, 207, 0.75);
+    line-height: 1.25;
+  }
+
+  .raw-grid {
+    display: none;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+  }
+  body.is-raw .card-row { display: none; }
+  body.is-raw .raw-grid { display: grid; }
+  .raw-figure {
+    margin: 0;
+    background: rgba(10, 15, 13, 0.7);
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    overflow: hidden;
+  }
+  .raw-figure img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+  .raw-figure .raw-svg {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background: radial-gradient(circle at 50% 40%, var(--art-hi), var(--art));
+  }
+  .raw-figure .raw-svg svg { width: 100%; height: 100%; }
+  .raw-figure .raw-missing {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+    padding: 16px;
+    text-align: center;
+    color: var(--fog);
+    font-size: var(--fs-s);
+  }
+  .raw-figure figcaption {
+    padding: 8px 12px;
+    font-family: var(--font-display);
+    font-size: var(--fs-m);
+    color: var(--parchment);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .raw-figure figcaption span {
+    font-family: var(--font-ui);
+    font-size: var(--fs-xs);
+    color: var(--fog);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Card Art Style Comparison</h1>
+      <p class="lede">Live Everwake card frames (<code>css/battle.css</code> + <code>createCardFace</code>) comparing the current SVGs against 4 new art directions.</p>
+    </div>
+    <div class="controls">
+      <div class="ctrl-group" role="group" aria-label="Card width">
+        <button class="ctrl-btn" data-size="112">112px (Compact)</button>
+        <button class="ctrl-btn is-active" data-size="150">150px (Hand)</button>
+        <button class="ctrl-btn" data-size="210">210px (Inspect)</button>
+      </div>
+      <div class="ctrl-group" role="group" aria-label="View mode">
+        <button class="ctrl-btn is-active" data-mode="cards">In Card Frame</button>
+        <button class="ctrl-btn" data-mode="fan">Fanned Hand</button>
+        <button class="ctrl-btn" data-mode="raw">Raw 4:3 Art</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="sections"></div>
+</main>
+
+<script type="module">
+  import { createCardFace } from '../../src/ui/cardFace.js';
+  import { cardFaceOf } from '../../src/ui/eventText.js';
+  import { ensureCardArtDefs, cardScene } from '../../src/ui/cardArt.js';
+
+  ensureCardArtDefs(document);
+
+  const CARD_IDS = ['rend', 'hollowLight', 'standLikeStone'];
+  const STYLES = [
+    {
+      key: 'current',
+      title: 'Current — Procedural Faceted SVG',
+      desc: 'Baseline from src/ui/cardArt.js for direct comparison.',
+      images: null,
+    },
+    {
+      key: 'styleA',
+      title: 'Style A — Faceted Low-Poly Atmospheric Diorama',
+      desc: 'Direct evolution of Everwake’s low-poly 3D figures and faceted SVGs, upgraded with dramatic upper-left lighting, fog, and muted gold/lavender accents.',
+      images: {
+        rend: './mockups/styleA_rend.jpg',
+        hollowLight: './mockups/styleA_hollowLight.jpg',
+        standLikeStone: './mockups/styleA_standLikeStone.jpg',
+      },
+    },
+    {
+      key: 'styleB',
+      title: 'Style B — Woodcut Ink Engraving & Watercolor Wash',
+      desc: 'Cartographer’s field-journal / Company’s Ledger aesthetic with ink hatching and restrained watercolor washes.',
+      images: {
+        rend: './mockups/styleB_rend.jpg',
+        hollowLight: './mockups/styleB_hollowLight.jpg',
+        standLikeStone: null,
+      },
+    },
+    {
+      key: 'styleC',
+      title: 'Style C — Painterly Gouache & Dark Folkloric Matte',
+      desc: 'Tactile matte brushwork, northern mist, and quiet melancholic storybook lighting.',
+      images: {
+        rend: './mockups/styleC_rend.jpg',
+        hollowLight: './mockups/styleC_hollowLight.jpg',
+        standLikeStone: './mockups/styleC_standLikeStone.jpg',
+      },
+    },
+    {
+      key: 'styleD',
+      title: 'Style D — Graphic Chiaroscuro Ink & Muted Flat Color',
+      desc: 'Mignola-inspired heavy black ink shadows and crisp silhouettes tuned for instant readability at small fanned-card sizes.',
+      images: {
+        rend: './mockups/styleD_rend.jpg',
+        hollowLight: './mockups/styleD_hollowLight.jpg',
+        standLikeStone: './mockups/styleD_standLikeStone.jpg',
+      },
+    },
+  ];
+
+  const container = document.getElementById('sections');
+  const rows = [];
+
+  for (const style of STYLES) {
+    const sec = document.createElement('section');
+    sec.className = 'style-section';
+
+    const head = document.createElement('div');
+    head.className = 'style-head';
+    head.innerHTML = `<div><h2>${style.title}</h2><p>${style.desc}</p></div>`;
+
+    const row = document.createElement('div');
+    row.className = 'card-row';
+    rows.push(row);
+
+    const rawGrid = document.createElement('div');
+    rawGrid.className = 'raw-grid';
+
+    for (const id of CARD_IDS) {
+      const data = cardFaceOf(id);
+      const face = createCardFace(data);
+      const artEl = face.querySelector('.battle-card__art');
+
+      if (style.images !== null) {
+        const src = style.images[id];
+        artEl.innerHTML = '';
+        if (src) {
+          const img = document.createElement('img');
+          img.className = 'mock-img';
+          img.src = src;
+          img.alt = `${data.title} — ${style.title}`;
+          artEl.append(img);
+        } else {
+          const msg = document.createElement('div');
+          msg.className = 'mock-missing';
+          msg.textContent = 'Pending (quota)';
+          artEl.append(msg);
+        }
+      }
+      row.append(face);
+
+      // Raw 4:3 view
+      const fig = document.createElement('figure');
+      fig.className = 'raw-figure';
+      if (style.images === null) {
+        const wrap = document.createElement('div');
+        wrap.className = `raw-svg battle-card--${data.art}`;
+        const scene = cardScene(id);
+        wrap.innerHTML = `<svg viewBox="0 0 134 100">${scene ?? ''}</svg>`;
+        fig.append(wrap);
+      } else if (style.images[id]) {
+        const img = document.createElement('img');
+        img.src = style.images[id];
+        img.alt = `${data.title} — ${style.title}`;
+        fig.append(img);
+      } else {
+        const miss = document.createElement('div');
+        miss.className = 'raw-missing';
+        miss.textContent = 'Not generated yet (built-in quota reached)';
+        fig.append(miss);
+      }
+      const cap = document.createElement('figcaption');
+      cap.innerHTML = `${data.title}<span>${data.school === 'magic' ? 'Spell' : 'Technique'}</span>`;
+      fig.append(cap);
+      rawGrid.append(fig);
+    }
+
+    sec.append(head, row, rawGrid);
+    container.append(sec);
+  }
+
+  document.querySelectorAll('[data-size]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.documentElement.style.setProperty('--card-w', `${btn.dataset.size}px`);
+      document.querySelectorAll('[data-size]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+  });
+
+  document.querySelectorAll('[data-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.mode;
+      document.body.classList.toggle('is-raw', mode === 'raw');
+      rows.forEach((r) => r.classList.toggle('is-fanned', mode === 'fan'));
+      document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+  });
+</script>
+</body>
+</html>

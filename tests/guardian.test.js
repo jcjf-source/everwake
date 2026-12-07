@@ -116,7 +116,7 @@ test('break the ward and the blow never comes; the preview says so as soon as it
   const before = b.previewIntent(1).total;
   assert.ok(before > 0);
   for (let i = 0; i < 12 && foe(b).block > 0; i++) {
-    const a = b.options().find((x) => x.type === 'card' || x.type === 'strike');
+    const a = b.options().find((x) => x.type === 'card' || x.type === 'attack');
     if (!a) break;
     assert.ok(b.act(a).ok);
   }
@@ -142,7 +142,7 @@ test('a ward only chipped still stands, and a piercing blow goes past it without
   assert.ok(b.act(thrust).ok);
   assert.ok(foe(b).health < health);
   assert.equal(foe(b).block, WARD, 'untouched');
-  assert.ok(b.act({ type: 'strike', target: 1 }).ok);
+  assert.ok(b.act({ type: 'attack', target: 1 }).ok);
   assert.ok(foe(b).block > 0 && foe(b).block < WARD, 'chipped');
   assert.match(battleText.describeIntent(b, foe(b)), /from behind its ward.*break the ward \(\d+ block\)/);
   const r = end(b);
@@ -152,7 +152,7 @@ test('a ward only chipped still stands, and a piercing blow goes past it without
 test('hurt below half, the warden changes: a bigger ward, a heavier hammer and a sweep of two blows', () => {
   let b = fight();
   b = patched(b, (e) => { e.health = HALF; });
-  const r = b.act({ type: 'strike', target: 1 });
+  const r = b.act({ type: 'attack', target: 1 });
   const phase = r.events.find((e) => e.type === 'battleEnemyPhase');
   assert.deepEqual({ id: phase.id, enemy: phase.enemy, phase: phase.phase }, { id: 1, enemy: 'stairWarden', phase: 1 });
   assert.match(describeEvent(phase), /stands the harder/);
@@ -165,7 +165,7 @@ test('hurt below half, the warden changes: a bigger ward, a heavier hammer and a
   end(b);
   assert.equal(foe(b).intent.block, WARD2, 'a bigger ward');
   // Falling within a phase says nothing more.
-  const again = b.act({ type: 'strike', target: 1 });
+  const again = b.act({ type: 'attack', target: 1 });
   assert.ok(!again.events.some((e) => e.type === 'battleEnemyPhase'));
 });
 
@@ -333,7 +333,7 @@ test('fleeing the warden leaves the pass held and the warden whole: it is not le
   assert.equal(inFight.maxHealth, ENEMY_TYPES.stairWarden.health);
   assert.ok(!inFight.elite);
   // Wound it, then flee.
-  assert.ok(turns.perform(game, { type: 'battleBasic', kind: 'strike', target: inFight.id }).ok);
+  assert.ok(turns.perform(game, { type: 'battleBasic', kind: 'attack', target: inFight.id }).ok);
   const fled = fleeBattle(turns, game);
   assert.ok(fled.events.some((e) => e.type === 'eventAbandoned'));
   assert.equal(game.scene, null);

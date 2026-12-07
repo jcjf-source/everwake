@@ -46,25 +46,26 @@ const hash = (n) => (n * 2654435761) >>> 0;
 test('the deck is the gear\'s cards, less the cut, plus the techniques; honing is by card', () => {
   const { game } = setup();
   assert.deepEqual(game.player.deck, { techniques: [], honed: [], cut: {} });
-  assert.deepEqual(deckCards(game), { slash: 4, lunge: 1, brace: 4, sidestep: 1 });
-  assert.equal(deckSize(game), 10);
+  assert.deepEqual(deckCards(game), { slash: 3, lunge: 1, brace: 3, sidestep: 1 });
+  assert.equal(deckSize(game), 8);
   takeDeckChoice(game, { technique: 'rend' });
   takeDeckChoice(game, { technique: 'rend' });
   takeDeckChoice(game, { hone: 'slash' });
   takeDeckChoice(game, { cut: 'brace' });
   takeDeckChoice(game, { cut: 'rend' });
   assert.deepEqual(game.player.deck, { techniques: ['rend'], honed: ['slash'], cut: { brace: 1 } });
-  assert.deepEqual(deckCards(game), { slash: 4, lunge: 1, brace: 3, sidestep: 1, rend: 1 });
+  assert.deepEqual(deckCards(game), { slash: 3, lunge: 1, brace: 2, sidestep: 1, rend: 1 });
   assert.deepEqual(deckList(game).map((c) => [c.id, c.count, c.honed, c.kind]), [
-    ['slash', 4, true, 'gear'], ['lunge', 1, false, 'gear'], ['brace', 3, false, 'gear'], ['sidestep', 1, false, 'gear'], ['rend', 1, false, 'technique'],
+    ['slash', 3, true, 'gear'], ['lunge', 1, false, 'gear'], ['brace', 2, false, 'gear'], ['sidestep', 1, false, 'gear'], ['rend', 1, false, 'technique'],
   ]);
   assert.ok(isHoned(game, 'slash') && !honeable(game).includes('slash') && honeable(game).includes('rend'));
   // The Pack dialog's view carries it.
   const v = inventoryView(game);
-  assert.deepEqual([v.deckSize, v.deck.length], [10, 5]);
+  assert.deepEqual([v.deckSize, v.deck.length], [8, 5]);
   // A deck is never cut below MIN_DECK cards.
-  for (const id of ['slash', 'slash', 'slash', 'brace']) takeDeckChoice(game, { cut: id });
+  for (const id of ['slash', 'slash', 'brace']) takeDeckChoice(game, { cut: id });
   assert.equal(deckSize(game), MIN_DECK);
+  assert.equal(MIN_DECK, 5);
   assert.deepEqual(cuttable(game), []);
   assert.deepEqual(drawDeckPick(game, 'cut', hash), []);
 });
@@ -213,7 +214,7 @@ test('the techniques picked up are fought with, and the honed ones play better',
   const b = game.battle;
   assert.ok(b);
   const all = [...b.serialize().draw, ...b.serialize().hand];
-  assert.equal(all.length, 11);
+  assert.equal(all.length, 9);
   assert.equal(all.filter((id) => id === 'rend').length, 1);
   assert.deepEqual(b.honed(), ['slash']);
   assert.ok(b.handCards().filter((c) => c.id === 'slash').every((c) => c.name === 'Slash+' && c.honed));

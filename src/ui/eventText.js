@@ -16,7 +16,7 @@
 import { BATTLE_MODIFIERS } from '../data/battleModifiers.js';
 import { describeLeadApplied } from './leadText.js';
 import { anomalyDef } from '../data/anomalies.js';
-import { itemNoun, describeBundle, effectText } from './itemText.js';
+import { itemNoun, describeBundle, effectText, weaponBar } from './itemText.js';
 import { battleCardDef, cardAs, canHone } from '../data/battleCards.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { relicDef } from '../data/relics.js';
@@ -482,7 +482,8 @@ export function choiceText(c, ctx) {
     // What each thing in it does: +12 health, +3 attack. Materials and samples say what they are for,
     // and how many you would have.
     const plain = (id) => itemKind(id) === 'material' || itemKind(id) === 'sample';
-    const said = ids.filter((id) => !plain(id)).map((id) => `${itemNoun(id)} ${effectText(id)}`);
+    // (A weapon also says its Attack and its skill: they are what it changes in a fight.)
+    const said = ids.filter((id) => !plain(id)).map((id) => `${itemNoun(id)} ${effectText(id)}${weaponBar(id) ? ` · ${weaponBar(id).text}` : ''}`);
     for (const id of ids.filter(plain)) {
       const have = ctx.carried?.(id);
       const uses = usedFor(id);

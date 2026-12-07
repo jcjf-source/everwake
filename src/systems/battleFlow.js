@@ -115,7 +115,7 @@ import { createHoundReaction, isHound, houndSlain } from './hound.js';
 export const BATTLE_JOIN_RANGE = 2;
 
 /** The basic battle actions (`battleBasic.kind`). */
-export const BATTLE_BASICS = Object.freeze(['strike', 'use', 'endTurn', 'flee']);
+export const BATTLE_BASICS = Object.freeze(['attack', 'guard', 'skill', 'use', 'endTurn', 'flee']);
 
 /** The battle rules that are a relic's catch, shown as soon as a fight starts under them. */
 const START_CATCHES = Object.freeze(['noFlee', 'drawLess', 'enemyDamage', 'startBleed', 'slowStart', 'blockLess']);
@@ -134,7 +134,7 @@ export function battleEnemiesFor(game, engaged) {
 /**
  * Terrain battle modifiers where the player fights: woods grant opening Ward
  * (2 per point of cover: Forest +2, Dense Forest +4) and high ground (Hills,
- * Mountains) grants +1 opening energy (`firstEnergy`).
+ * Mountains) lets your first card of the fight not count (`firstQuick`).
  */
 export function terrainBattleRules(world, at) {
   if (!world?.tileAt || !at) return {};
@@ -142,7 +142,7 @@ export function terrainBattleRules(world, at) {
   const cover = coverAt(world, at);
   if (cover > 0) out.startWard = cover * 2;
   const terrain = world.tileAt(at)?.terrain;
-  if (terrain === 'hills' || terrain === 'mountains') out.firstEnergy = 1;
+  if (terrain === 'hills' || terrain === 'mountains') out.firstQuick = 1;
   return out;
 }
 
@@ -266,12 +266,14 @@ export const createCombatReactions = () => [
 /**
  * The battle module's action for a pipeline battle action, or null if it is
  * malformed: `battlePlay { card, target? }` → `{ type: 'card', index }`,
- * `battleBasic { kind, target?, item? }` → `{ type: kind, … }`.
+ * `battleBasic { kind, target?, item?, keep? }` → `{ type: kind, … }`
+ * (`keep`: the hand indexes End turn keeps).
  */
 export function toBattleAction(action) {
   if (!action || typeof action !== 'object') return null;
   const extra = {};
   if (action.target !== undefined) extra.target = action.target;
+  if (action.keep !== undefined) extra.keep = action.keep;
   if (action.type === 'battlePlay') return { type: action.pouch ? 'pouch' : 'card', index: action.card, ...extra };
   if (action.type === 'battleBasic' && BATTLE_BASICS.includes(action.kind)) {
     if (action.kind === 'use') return { type: 'use', item: action.item };
@@ -284,6 +286,7 @@ export function toBattleAction(action) {
 export function fromBattleAction(a) {
   const extra = {};
   if (a.target !== undefined) extra.target = a.target;
+  if (a.keep !== undefined) extra.keep = a.keep;
   if (a.type === 'card') return { type: 'battlePlay', card: a.index, ...extra };
   if (a.type === 'pouch') return { type: 'battlePlay', card: a.index, pouch: true, ...extra };
   if (a.type === 'use') return { type: 'battleBasic', kind: 'use', item: a.item };

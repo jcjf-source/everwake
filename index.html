@@ -473,14 +473,14 @@
   <dialog id="battle-dialog" class="world-dialog battle-dialog" aria-labelledby="battle-title" aria-describedby="battle-hint">
     <div id="battle-stage" class="battle-stage">
       <div class="battle-top">
-        <h2 id="battle-title">Battle</h2>
+        <h2 id="battle-title" tabindex="-1" autofocus>Battle</h2>
         <p id="battle-turn" class="battle-top__turn"></p>
         <p id="battle-terms" class="battle-terms" aria-label="What this place does to the fight"></p>
         <p id="battle-status" class="battle-sr" role="status"></p>
       </div>
       <div class="battle-arena">
         <canvas id="battle-canvas" class="battle-dialog__canvas"
-                aria-label="You and the enemies you face. Choose a card or action, then tap a highlighted enemy, or drag a card onto one, or use the buttons."></canvas>
+                aria-label="You and the enemies you face. Tap an enemy to select it: cards and the attack button act on the selected enemy. Or drag a card onto one."></canvas>
         <ul id="battle-enemies" class="battle-enemies" aria-label="Enemies"></ul>
         <div id="battle-you" class="battle-plate battle-plate--you" hidden></div>
       </div>
@@ -493,6 +493,12 @@
             <div id="battle-choices" class="battle-choices" role="group" aria-label="Choose" hidden></div>
             <button type="button" id="battle-cancel" class="hud-button battle-cancel" hidden>Cancel</button>
           </div>
+        </div>
+        <!-- The turn's allowance: the cards played of the two (and, to its left, the Glow of step 3), and the bar. -->
+        <div class="battle-barrow">
+          <button type="button" id="battle-glow" class="battle-glow"><span class="battle-glow__name" aria-hidden="true">Glow</span><span class="battle-glow__pips" aria-hidden="true"></span></button>
+          <button type="button" id="battle-plays" class="battle-plays"><span class="battle-plays__name" aria-hidden="true">Cards</span><span class="battle-plays__pips" aria-hidden="true"></span><span class="battle-plays__free" aria-hidden="true"></span></button>
+          <div id="battle-bar" class="battle-actbar" role="group" aria-label="The bar: Attack, Guard or your weapon’s skill, once a turn"></div>
         </div>
         <div id="battle-corner-left" class="battle-corner battle-corner--l">
           <div id="battle-energy" class="battle-orb" role="img"><b></b><span>Energy</span><i class="battle-orb__wave" aria-hidden="true"></i></div>

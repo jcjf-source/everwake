@@ -1,0 +1,19 @@
+
+> everwake@0.0.1 sim:battles
+> node tools/sim/battles.mjs --gear
+
+Everwake battle lab · gear · 60 seeds a fight · the neutral bot · a new wanderer (24 health, nothing learned) in a weapon and an armor (+2: an off-hand piece and a charm too)
+each cell: fights won, then what a fight cost (health lost plus healing used, as a share of starting health; a loss counts 150%)
+enemies                 kit           sword+mail    inner         mid           deep          champion      inner +2      mid +2        deep +2       
+wolf:guard (inner)      100%    8%    100%   21%    100%   15%    100%   10%    100%   13%    100%   10%    100%   10%    100%    7%    100%    5%    
+skeleton:guard (inner)  100%   17%    100%   29%    100%   23%    100%   20%    100%   23%    100%   18%    100%   27%    100%   20%    100%   21%    
+crows:guard (inner)     100%   45%    100%   37%    100%   38%    100%   32%    100%   29%    100%   34%    100%   23%    100%   19%    100%   14%    
+bear:guard (inner)       82%  108%     90%   85%     85%   89%     92%   67%     95%   63%     97%   57%    100%   65%    100%   47%     98%   39%    
+wolf+wolf (mid)         100%   45%    100%   55%    100%   43%    100%   34%    100%   32%    100%   30%    100%   31%    100%   19%    100%   17%    
+bear (mid)               97%   60%    100%   45%    100%   47%    100%   42%    100%   38%    100%   33%    100%   45%    100%   27%    100%   28%    
+skeleton:guard (mid)    100%   38%    100%   29%    100%   31%    100%   27%    100%   22%    100%   19%    100%   41%    100%   26%    100%   24%    
+bear:guard (mid)         80%  119%     72%  113%     67%  110%     85%   87%     85%   83%     88%   79%     88%   90%     97%   58%     97%   55%    
+skeleton:guard (deep)   100%   51%    100%   50%    100%   42%    100%   35%    100%   30%    100%   28%    100%   52%    100%   33%    100%   36%    
+stairWarden (deep)        0%  150%      2%  150%      7%  147%     32%  138%     32%  127%     37%  126%     13%  144%     53%  108%     60%  100%    
+mean cost                      64%           61%           58%           49%           46%           43%           53%           36%           34%    
+attack · defense · rules6.0 1.0 0.0   7.0 2.0 0.0   6.3 1.7 1.7   6.4 1.9 5.0   6.5 2.1 5.8   6.5 2.3 6.0   7.0 2.3 4.4   7.0 2.5 9.3   7.3 2.6 11.1  
