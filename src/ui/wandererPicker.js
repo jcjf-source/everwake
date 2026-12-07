@@ -13,6 +13,7 @@
  * group's do); each background is a row with a Choose button that shows
  * `aria-pressed` when it is the one chosen.
  */
+import { glyphNode } from './glyphs.js';
 import { CLOAKS, LANTERNS, BACKGROUNDS } from '../data/wanderer.js';
 import { drawPlayer } from '../render/entityArt.js';
 import { css, setWandererLook } from '../render/wandererLook.js';
@@ -154,6 +155,11 @@ export function createWandererPicker(root, handlers) {
       const li = btn.closest('li');
       li.classList.toggle('is-chosen', on);
       li.classList.toggle('is-locked', !!locked);
+      // A locked background wears a small lock before its name, so the ones that can be chosen stand out.
+      const name = li.querySelector('.pack-row__name');
+      const lock = name.querySelector('.wanderer__lock');
+      if (locked && !lock) name.prepend(glyphNode('lock', 'glyph wanderer__lock'));
+      else if (!locked && lock) lock.remove();
       // Where it opens: a line under its gift.
       let note = li.querySelector('.wanderer__locked');
       if (locked && !note) {

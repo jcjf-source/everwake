@@ -48,6 +48,7 @@ export const GLYPHS = Object.freeze({
   tool: 'M8 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM10.8 11H20M17 11v3M20 11v2',
   leave: 'M19 12H7M11 8l-4 4 4 4M19.5 5v14',
   new: 'M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8',
+  lock: 'M6 11h12v9H6ZM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2',
 });
 
 /** The glyph `name` as SVG markup (nothing for an unknown name). */
