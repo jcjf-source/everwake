@@ -90,8 +90,9 @@ export function createHud(el, handlers) {
   let readoutAt = 0;
   const motion = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-  /** The timer that ends "+N turns" (turnsPassed). */
+  /** The timer that fades the turn display (showTurnBanner), and how long it stays after the last move (ms). */
   let turnsTimer = null;
+  const TURN_BANNER_HOLD = 1100;
   return {
     /** Main feedback line (selection, route, travel progress). */
     showReadout(text, { kept = false } = {}) {
@@ -135,19 +136,23 @@ export function createHud(el, handlers) {
       if (count.textContent !== t) count.textContent = t;
     },
     /**
-     * "+6 turns" over the turn chip, just after a walk or a deed that took several turns: it rises in,
-     * stays a moment and fades (css/polish.css). A second one replaces the first rather than stacking.
+     * The turn in the middle of the screen, gold, as the player moves: it fades in with the first step,
+     * counts up with each, says "+6 turns" under it once a walk is more than a step, and fades out a
+     * moment after the last (css/polish.css .turn-banner). `view`: clockText.turnBannerText.
      */
-    turnsPassed(n) {
-      const chip = document.getElementById('turn-chip');
-      const delta = document.getElementById('turn-delta');
-      if (!chip || !delta || n < 1) return;
-      delta.textContent = `+${n} turns`;
-      chip.classList.remove('is-passing');
-      void chip.offsetWidth; // restart the animation
-      chip.classList.add('is-passing');
+    showTurnBanner(view) {
+      const banner = document.getElementById('turn-banner');
+      if (!banner) return;
+      banner.querySelector('.turn-banner__n').textContent = view.turn;
+      banner.querySelector('.turn-banner__passed').textContent = view.passed;
+      banner.classList.add('is-shown');
       clearTimeout(turnsTimer);
-      turnsTimer = setTimeout(() => chip.classList.remove('is-passing'), 2600);
+      turnsTimer = setTimeout(() => banner.classList.remove('is-shown'), TURN_BANNER_HOLD);
+    },
+    /** Put the turn display away at once (a dialog opened over the map). */
+    hideTurnBanner() {
+      clearTimeout(turnsTimer);
+      document.getElementById('turn-banner')?.classList.remove('is-shown');
     },
     /**
      * The expedition and turn ("Expedition 2 · turn 14"). Its two halves are their own spans; the panel

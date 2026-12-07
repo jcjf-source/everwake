@@ -126,31 +126,6 @@
   transition: color var(--dur-med);
 }
 .wake-bar__turn[hidden] { display: none; }
-/* "+6 turns": rises over the count after a long walk, stays, fades. */
-.wake-bar__turn-delta {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 0.25rem);
-  font-weight: 700;
-  color: var(--gold-300);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-}
-.wake-bar__turn.is-passing { color: var(--parchment); }
-.wake-bar__turn.is-passing .wake-bar__turn-delta { animation: turns-passed-still 2.4s linear forwards; }
-@keyframes turns-passed-still { 0%, 5% { opacity: 0; } 12%, 80% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: no-preference) {
-  .wake-bar__turn.is-passing .wake-bar__turn-delta { animation: turns-passed 2.35s var(--ease-out) forwards; }
-  @keyframes turns-passed {
-    0% { opacity: 0; transform: translateY(6px); }
-    5% { opacity: 0; transform: translateY(6px); }     /* a beat after the walk ends */
-    14% { opacity: 1; transform: translateY(0); }       /* in, 220ms */
-    74% { opacity: 1; transform: translateY(0); }       /* stays, 1.4s */
-    100% { opacity: 0; transform: translateY(-4px); }   /* out, 600ms */
-  }
-}
 /* The panel at the top says which expedition; the turn is by the Wake. (The clock line keeps the whole for screen readers.) */
 .hud-clock__sep, .hud-clock__turn { display: none !important; }
 @media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
@@ -210,20 +185,9 @@
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
 }
 .battle-card__art { box-shadow: inset 0 0 0 1px #000, 0 0 0 2px var(--art, #33403a), 0 1px 0 3px rgba(255, 255, 255, 0.25); }
-/* A faint paper grain on every face. */
-.battle-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0.07;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='80' height='80' filter='url(%23n)'/%3E%3C/svg%3E");
-  mix-blend-mode: multiply;
-}
 /* A card you can play now: a gold rim, so the hand reads at a glance. */
 .battle-hand .battle-card:not([disabled]):not(.is-fading):not(.is-waiting) {
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(236, 208, 140, 0.7), 0 0 10px rgba(236, 208, 140, 0.35), 0 5px 12px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(236, 208, 140, 0.75), 0 5px 12px rgba(0, 0, 0, 0.6);
 }
 
 /* Plates: a framed token under each figure; its intent in words only for a rider the mark can't show. */
@@ -232,7 +196,8 @@
   border-radius: var(--r-md);
   background: linear-gradient(180deg, rgba(30, 40, 35, 0.94), rgba(10, 15, 13, 0.94));
   border-color: var(--gold-line);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  will-change: transform; /* moved every frame: its own layer, never repainted for it */
 }
 .battle-enemy__intent[data-rider="none"] {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
@@ -280,7 +245,7 @@
 /* A played card taking effect: a gold flash where it landed. */
 @media (prefers-reduced-motion: no-preference) {
   .battle-card.is-resolving { animation: card-resolve 0.2s ease-out; }
-  @keyframes card-resolve { 0% { filter: brightness(1); } 40% { filter: brightness(1.6) drop-shadow(0 0 12px rgba(236, 208, 140, 0.9)); } 100% { filter: brightness(1.1); } }
+  @keyframes card-resolve { 0% { filter: brightness(1); } 40% { filter: brightness(1.55); } 100% { filter: brightness(1); } }
   .battle-pile.is-landing { animation: pile-land 0.18s ease-out; }
   @keyframes pile-land { 50% { transform: scale(1.12); } }
 }
@@ -385,7 +350,7 @@
   border: 0;
   padding: 0.2rem 0.6rem;
   font-size: var(--fs-s);
-  text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 2px #000, 0 0 3px rgba(0, 0, 0, 0.9);
 }
 @media (max-width: 480px) {
   .hud-readout { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100vw - 2rem); }
@@ -409,3 +374,75 @@
 .wake-bar__weather[hidden] { display: block; visibility: hidden; }
 .wake-bar__weather[hidden]::before { content: none; }
 .wake-bar__weather[hidden]:empty::after { content: "\00a0"; }
+
+/* ================================================================ the turn, in the middle of the screen */
+/* Gold, in the heading face, over the wanderer: in with the first step, counting, out a moment after the last. */
+.turn-banner {
+  position: fixed;
+  z-index: 15;
+  left: 50%;
+  top: 24%;
+  display: grid;
+  justify-items: center;
+  gap: 0.05rem;
+  padding: 0.35rem 2.6rem 0.45rem;
+  transform: translate(-50%, 0);
+  background: radial-gradient(ellipse 60% 70% at 50% 50%, rgba(10, 14, 12, 0.55), transparent 75%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease-in;
+}
+.turn-banner.is-shown { opacity: 1; transition: opacity 0.16s ease-out; }
+/* Thin gold rules either side of the word, as the scenes' and the ribbons' are. */
+.turn-banner__label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--gold-300);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.turn-banner__label::before, .turn-banner__label::after {
+  content: "";
+  width: 2.2rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold-500));
+}
+.turn-banner__label::after { background: linear-gradient(90deg, var(--gold-500), transparent); }
+.turn-banner__n {
+  font-family: var(--font-display);
+  font-size: clamp(2.6rem, 6vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--gold-300);
+  background: linear-gradient(180deg, #fff1c8 10%, var(--gold-300) 45%, var(--gold-500) 75%, #9c7c3c);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  /* (No filter: it is up for a whole walk over the moving map, and a filtered layer is costly to keep.) */
+}
+.turn-banner__n { text-shadow: none; }
+.turn-banner { will-change: opacity, transform; }
+.turn-banner__passed {
+  min-height: 1.2em;
+  font-family: var(--font-ui);
+  font-size: var(--fs-s);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--cream-100);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* It settles in from a little below as it appears; the fade alone otherwise. */
+  .turn-banner { transform: translate(-50%, 6px); transition: opacity 0.45s ease-in, transform 0.45s ease-in; }
+  .turn-banner.is-shown { transform: translate(-50%, 0); transition: opacity 0.16s ease-out, transform 0.22s var(--ease-out); }
+}
+/* A short screen (a phone on its side): smaller, and higher. */
+@media (max-height: 500px) { .turn-banner { top: 12%; } .turn-banner__n { font-size: 2.2rem; } }
+/* A moment over the map (the goal, a band crossed) has the middle of the screen: the turn waits. */
+.moment:not([hidden]) ~ .turn-banner { opacity: 0; }

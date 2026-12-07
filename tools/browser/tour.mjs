@@ -162,6 +162,17 @@ try {
         await until(() => isOpen('battle-dialog'), 4000);
         await settle(1300);
         await shot(vp, name);
+        // FRAMES=1: sweep the pointer over the hand for 3 s and time the frames (lifts, peeks, the scene).
+        if (process.env.FRAMES) {
+          const start = ev(`new Promise((done) => { const d = []; let last = performance.now(); const t0 = last; const f = (t) => { d.push(t - last); last = t; if (t - t0 < 3000) requestAnimationFrame(f); else { d.sort((a, b) => a - b); done({ n: d.length, median: d[Math.floor(d.length / 2)].toFixed(1), p95: d[Math.floor(d.length * 0.95)].toFixed(1), slow: d.filter((x) => x > 34).length }); } }; requestAnimationFrame(f); })`);
+          const W = vp.w; const H = vp.h;
+          for (let i = 0; i < 60; i++) {
+            const x = Math.round(W * (0.2 + 0.6 * ((i % 20) / 19)));
+            await s.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: Math.round(H * 0.85) });
+            await s.wait(45);
+          }
+          console.log(`  frames ${vp.name} ${name}: ${JSON.stringify(await start)}`);
+        }
         continue;
       }
       if (name.startsWith('sanctuary')) {

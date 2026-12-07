@@ -1,6 +1,27 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <!-- The loading screen's own look, inline, so it is there on the first paint (before any stylesheet or script). -->
+  <style>
+    #loader { position: fixed; inset: 0; z-index: 1000; pointer-events: none; display: grid; place-content: center; justify-items: center; gap: 1.4rem;
+      background: radial-gradient(ellipse 70% 60% at 50% 45%, #1c2722, #0d1412 70%); color: #e8dfc8;
+      font-family: "Crimson Text", "Palatino Linotype", Palatino, Georgia, serif; transition: opacity 0.6s ease, visibility 0s linear 0.6s; }
+    #loader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
+    .loader__mark { margin: 0; font-size: clamp(2rem, 7vw, 3.4rem); font-weight: 400; letter-spacing: 0.4em; padding-left: 0.4em; color: #ecd08c;
+      text-shadow: 0 0 24px rgba(236, 208, 140, 0.25); }
+    .loader__bar { position: relative; width: min(22rem, 70vw); height: 6px; border-radius: 999px; overflow: hidden;
+      background: rgba(201, 169, 92, 0.14); box-shadow: inset 0 0 0 1px rgba(201, 169, 92, 0.42); }
+    .loader__fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit;
+      background: linear-gradient(90deg, #8a6f34, #c9a95c 50%, #ecd08c); box-shadow: 0 0 12px rgba(236, 208, 140, 0.55);
+      transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .loader__fill::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+      background: linear-gradient(90deg, transparent, rgba(255, 246, 222, 0.7), transparent); transform: translateX(-100%);
+      animation: loader-sheen 1.6s ease-in-out infinite; }
+    @keyframes loader-sheen { to { transform: translateX(100%); } }
+    .loader__line { margin: 0; min-height: 1.4em; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 0.85rem;
+      letter-spacing: 0.08em; color: #a3afa8; }
+    @media (prefers-reduced-motion: reduce) { .loader__fill { transition: none; } .loader__fill::after { animation: none; display: none; } #loader { transition: none; } }
+  </style>
   <link rel="preload" href="assets/fonts/CrimsonText-SemiBold.woff" as="font" type="font/woff" crossorigin>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -15,6 +36,34 @@
   <link rel="stylesheet" href="css/polish.css">
 </head>
 <body>
+  <!-- Loading: the name, a gold bar the game moves on at each stage of starting (src/main.js), and what it is doing. -->
+  <div id="loader" role="progressbar" aria-label="Loading Everwake" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <p class="loader__mark">EVERWAKE</p>
+    <div class="loader__bar"><span class="loader__fill"></span></div>
+    <p class="loader__line">Waking the land…</p>
+  </div>
+  <script>
+    // The bar: `everwakeLoading.to(0.5, 'Reading the land…')` moves it on (src/main.js); between stages it
+    // creeps a little towards the next, so it never looks stuck; `done()` fills it and fades the screen.
+    (function () {
+      var el = document.getElementById('loader');
+      var fill = el.querySelector('.loader__fill');
+      var line = el.querySelector('.loader__line');
+      var at = 0.04, ceiling = 0.12, done = false;
+      function show() { fill.style.width = (at * 100).toFixed(1) + '%'; el.setAttribute('aria-valuenow', String(Math.round(at * 100))); }
+      var creep = setInterval(function () { if (done) return; at = Math.min(ceiling, at + (ceiling - at) * 0.08 + 0.001); show(); }, 120);
+      show();
+      window.everwakeLoading = {
+        to: function (p, text) { if (done) return; at = Math.max(at, p); ceiling = Math.min(0.97, p + 0.12); if (text) line.textContent = text; show(); },
+        done: function () {
+          if (done) return; done = true; clearInterval(creep); at = 1; show(); line.textContent = '';
+          setTimeout(function () { el.classList.add('is-done'); setTimeout(function () { el.remove(); }, 700); }, 220);
+        },
+        // Startup failed: out of the way of the error panel at once.
+        fail: function () { done = true; clearInterval(creep); el.remove(); },
+      };
+    })();
+  </script>
   <main id="app" class="app">
     <canvas id="world-canvas" class="world-canvas" aria-hidden="true"></canvas>
 
@@ -100,6 +149,13 @@
       </button>
     </nav>
 
+    <!-- The turn, in the middle of the screen as you move: gold, in, counting, out (ui/hud.js showTurnBanner). -->
+    <div id="turn-banner" class="turn-banner" aria-hidden="true">
+      <span class="turn-banner__label">Turn</span>
+      <span class="turn-banner__n"></span>
+      <span class="turn-banner__passed"></span>
+    </div>
+
     <div class="hud-bottom">
       <section id="brief" class="hud-brief" aria-labelledby="brief-title" hidden>
         <h2 id="brief-title" class="hud-brief__title"></h2>
@@ -122,8 +178,8 @@
             <span id="wake-text" class="wake-bar__text"></span>
           </div>
           <button type="button" id="home-estimate" class="wake-bar__home"></button>
-          <!-- The turn, beside the Wake: the two clocks together. "+6 turns" rises over it after a long walk. -->
-          <span id="turn-chip" class="wake-bar__turn" aria-hidden="true"><span id="turn-delta" class="wake-bar__turn-delta"></span><span id="turn-count"></span></span>
+          <!-- The turn, beside the Wake: the two clocks together. -->
+          <span id="turn-chip" class="wake-bar__turn" aria-hidden="true"><span id="turn-count"></span></span>
         </div>
         <p id="weather-line" class="wake-bar__weather" hidden></p>
       </section>

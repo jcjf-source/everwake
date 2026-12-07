@@ -16,7 +16,13 @@ let WORLD_RADIUS = 0;
 // Largest hex size in the Map overview (a small explored area is not blown up).
 const MAP_MAX_HEX = 16;
 
+/** The loading screen (index.html): moved on at each stage of starting, put away once the map is drawn. */
+const loading = window.everwakeLoading ?? { to() {}, done() {}, fail() {} };
+/** Let the loading bar be drawn before a long piece of work that holds the page. */
+const breathe = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+
 async function boot() {
+  loading.to(0.1, 'Waking the land…');
   const tuning = await import('./data/expeditionTuning.js');
   const { createFrameGate } = await import('./core/frameGate.js');
   const { createQualityController, createFrameGovernor, QUALITY_MODES } = await import('./core/quality.js');
@@ -185,6 +191,7 @@ async function boot() {
     import('./ui/quake.js'),
     import('./render/fall.js'),
   ]);
+  loading.to(0.45, 'Reading the old maps…');
 
   const canvas = document.getElementById('world-canvas');
 
@@ -236,6 +243,7 @@ async function boot() {
   if (QUALITY_MODES.includes(qualityParam)) quality.setMode(qualityParam);
   const tilt = tilted ? await import('./render/tiltView.js') : null;
   const tiltArt = tilted ? await import('./render/tiltRenderer.js') : null;
+  loading.to(0.62, 'Raising the hills…');
   // Water, swaying trees and weather move unless the player prefers reduced motion.
   const motion = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   // The weather's sound and the Wakestorm's (src/audio/ambience.js), made with the music below.
@@ -335,6 +343,8 @@ async function boot() {
   // the player chooses on the recovery screen; meanwhile a throwaway world
   // sits behind it and nothing is saved. Without usable storage the game
   // runs unsaved and says so.
+  loading.to(0.72, 'Finding your way back…');
+  await breathe();
   const urlSeed = seedFromUrl();
   const opened = saveSlot.openStorage();
   const storage = opened.ok ? opened.storage : null;
@@ -1071,12 +1081,16 @@ async function boot() {
     hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
     hud.showClock(clockText.describeClock(game.expedition, game.clock.turn));
     hud.showTurn(game.expedition.status === 'active' ? game.clock.turn : null);
-    // "+6 turns" after a walk or a deed of several turns, once it has ended (never for a step by hand).
-    if (!travel.active) {
-      const passed = clockText.turnsCue(turnMark, game.clock.turn);
-      if (passed) hud.turnsPassed(passed);
-      turnMark = game.clock.turn;
+    // The turn in the middle of the screen whenever it moves on over the map: it counts a walk from its
+    // first step ("+6 turns"), and a step by hand on its own. Not under a dialog; not on a load.
+    const turnNow = game.clock.turn;
+    if (document.querySelector('dialog[open]')) hud.hideTurnBanner();
+    else if (turnMark >= 0 && turnNow > turnMark && game.expedition.status === 'active') {
+      if (walkFrom < 0) walkFrom = turnMark;
+      hud.showTurnBanner(clockText.turnBannerText(turnNow, turnNow - walkFrom));
     }
+    turnMark = turnNow;
+    if (!travel.active) walkFrom = -1;
     hud.setWaitEnabled(!travel.active && game.expedition.status === 'active');
     // Wait is held back on the first expedition, until an enemy has hunted you (when standing still is a choice).
     if (lastEvents.some((e) => e.type === 'enemyDetected')) seen.mark('shown:wait');
@@ -1127,10 +1141,11 @@ async function boot() {
     hints.replace();
   }
 
-  /** The turn when the player was last idle (for the "+N turns" cue: clockText.turnsCue). */
+  /** The turn at the last refresh, and the turn a walk under way started from (-1: none). */
   let turnMark = -1;
-  /** Forget the mark (a load or a new world is no walk): the next refresh takes the turn as it is. */
-  const resetTurnMark = () => { turnMark = -1; };
+  let walkFrom = -1;
+  /** Forget both (a load or a new world is no move): the next refresh takes the turn as it is. */
+  const resetTurnMark = () => { turnMark = -1; walkFrom = -1; };
 
   /** Has the weather mattered yet (it does once rain, fog or a storm has come)? Noted for good once it has. */
   function weatherMatters(kind) {
@@ -2251,6 +2266,12 @@ async function boot() {
       canvas.style.cursor = dragging ? 'grabbing' : 'grab';
     },
   });
+  // Started: once the map's first frame is up, the loading screen fills and fades.
+  loading.to(0.92, 'Lighting the lanterns…');
+  requestAnimationFrame(() => requestAnimationFrame(() => loading.done()));
 }
 
-boot().catch((err) => report(err, 'Startup failed'));
+boot().catch((err) => {
+  loading.fail();
+  report(err, 'Startup failed');
+});
