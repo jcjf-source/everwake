@@ -58,7 +58,6 @@ const metrics = async () => Object.fromEntries((await s.send('Performance.getMet
 async function open(game) {
   const boot = await s.openSave(SLOT.SAVE_KEY, serializeGame(game), { url: `${s.appUrl}?seed=${SEED}` });
   await until(async () => !(await ev(`!!document.querySelector('dialog[open]')`)));
-  if (await ev(`!document.getElementById('brief').hidden`)) await click('#brief-close');
   await s.wait(400);
   await frame();
   return boot;

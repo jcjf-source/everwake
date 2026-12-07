@@ -5,6 +5,14 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Quests, in place of "Before you go far"
+- A new wanderer has two quests: **Beat a site guard** and **Be home before the Wake breaks**. Each is done once, for good, and banks **+10 insight** at once (a fall later doesn't take it back). They are tracked at the foot of the status panel (top left), out of the map's middle: a box each that ticks gold with a pop when it is done, the reward as a chip, and under each a line of advice ("Tap a site on the skyline to walk there…", "Every step, gather and fight wakes the land."). On a phone held upright it is just the two quests. The tracker stays while an expedition is under way and goes once both are done.
+- A quest done is told over the map in gold ("Quest done · +10 insight"), in the readout, and as a chip on the expedition's report.
+- The brief card and its Got it button are gone. Save format 37 (`progress.quests`): older saves are refused.
+
+### Backgrounds you press, not buttons beside them
+- On the wanderer picker each background is a raised tile pressed whole: no more Choose / Chosen button. The one chosen is lifted, gold through and glowing, with a check in its well; the others stand proud in the dark; a locked one is sunk into the page. They are a radio group, as the swatches are (arrow keys move the choice). The cloak and lantern swatches are domes now, the chosen one lifted on a gold ring.
+
 ### Locked backgrounds step back
 - When choosing a wanderer (a new world, or the sanctuary's Wanderer tab), a background not yet opened is greyed and set back, with a small lock before its name and a faint Locked button; where it opens ("Opens in the Company's Ledger at 40 insight…") is faded with the rest. One that can be chosen has a gold edge, so the choosable ones stand out.
 

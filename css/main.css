@@ -180,10 +180,8 @@ html, body {
   /* A phone held upright: under the HUD's box, between the healing column and the view buttons. */
   .moment { top: max(34%, 17.5rem); padding: 0.9rem 1.1rem 1rem; }
   .moment__kicker { font-size: var(--fs-xs); letter-spacing: 0.18em; }
-  /* A new world's goal is a long title: a little smaller, so it takes two lines here, not three. It comes
-     with the brief (ui/briefText.js), and there is no room for both: the brief waits until it has passed. */
+  /* A new world's goal is a long title: a little smaller, so it takes two lines here, not three. */
   .moment[data-kind="goal"] .moment__title { font-size: var(--fs-xl); }
-  .moment[data-kind="goal"]:not([hidden]) ~ .hud-bottom .hud-brief { display: none; }
 }
 @media (max-height: 480px) {
   /* A phone on its side: little height, so it sits higher and smaller, in the gap between the HUD's box
@@ -387,38 +385,72 @@ html, body {
 .place-card__lines li[data-kind="mastery"] { color: var(--gold-hi); font-style: italic; }
 .place-card__lines li[data-kind="hold"] { color: var(--gold-hi); }
 
-/* The brief (ui/briefText.js): what a new wanderer is told on setting out, above the rest of the bottom stack. */
-.hud-brief {
-  width: min(34rem, calc(100vw - 1.5rem));
-  padding: 0.7rem 0.9rem 0.75rem 1.1rem;
-  background: var(--panel);
-  border: 1px solid var(--gold-line);
-  border-left: 3px solid var(--gold-hi);
-  border-radius: var(--r-md);
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
-  pointer-events: auto;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: end;
-  gap: 0.2rem 0.8rem;
-}
-.hud-brief[hidden] { display: none; }
-.hud-brief__title {
-  grid-column: 1 / -1;
-  margin: 0;
+/* The quest tracker (ui/questText.js): a new wanderer's first quests, the foot of the status panel
+   (top left), clear of the map's middle. Nothing in it is pressed. Each quest's box ticks gold when it is done. */
+.hud-quests { margin-top: 0.15rem; padding-top: 0.5rem; border-top: 1px solid rgba(201, 169, 92, 0.25); }
+.hud-quests[hidden] { display: none; }
+.hud-quests__title {
+  margin: 0 0 0.35rem;
   font-size: var(--fs-xs);
   letter-spacing: var(--track-caps);
   text-transform: uppercase;
   color: var(--gold-hi);
 }
-.hud-brief__lines { margin: 0; padding: 0 0 0 1.1rem; font-size: var(--fs-s); line-height: 1.4; color: var(--parchment); }
-.hud-brief__lines li + li { margin-top: 0.2rem; }
-.hud-brief__lines li::marker { color: var(--gold); }
-.hud-brief .hud-button { min-height: 2.2rem; }
+.hud-quests__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.45rem; }
+.hud-quest { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 0.6rem; }
+.hud-quest__box {
+  position: relative;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2px solid var(--gold);
+  border-radius: 0.25rem;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.hud-quest__name { font-size: var(--fs-m); font-weight: 700; line-height: 1.25; color: var(--parchment); }
+.hud-quest__reward {
+  padding: 0.05rem 0.5rem;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-hi);
+  background: rgba(201, 169, 92, 0.14);
+  border: 1px solid var(--gold-line);
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+}
+.hud-quest__how { grid-column: 2 / -1; font-size: var(--fs-s); line-height: 1.35; color: var(--fog); }
+/* Done: the box filled gold with a check, the quest struck through and set back, the reward taken. */
+.hud-quest[data-done="true"] .hud-quest__box {
+  border-color: #fff0c4;
+  background: linear-gradient(180deg, #f6dd98, #b38a35);
+  box-shadow: 0 0 10px rgba(236, 208, 140, 0.6);
+}
+.hud-quest[data-done="true"] .hud-quest__box::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 0.3rem;
+  height: 0.6rem;
+  border: solid #1e1504;
+  border-width: 0 0.15rem 0.15rem 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.hud-quest[data-done="true"] .hud-quest__name { color: var(--gold-hi); text-decoration: line-through; text-decoration-color: rgba(236, 208, 140, 0.6); }
+.hud-quest[data-done="true"] .hud-quest__reward { color: #1e1504; background: var(--gold-hi); border-color: transparent; }
+.hud-quest[data-done="true"] .hud-quest__how { display: none; }
+.hud-quest[data-fresh] .hud-quest__box { animation: quest-tick 600ms cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes quest-tick { 0% { transform: scale(0.4); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .hud-quest[data-fresh] .hud-quest__box { animation: none; } }
+/* A phone held upright: the quests in two short lines, no heading, no advice, and the reward told when it is won
+   (the moment over the map, the readout), so the panel stays clear of the moment's place. */
 @media (max-width: 520px) {
-  .hud-brief { grid-template-columns: 1fr; width: calc(100vw - var(--tap) - 3.4rem); align-self: flex-start; }
-  .hud-brief__lines { font-size: var(--fs-s); }
-  .hud-brief .hud-button { justify-self: end; }
+  .hud-quests { padding-top: 0.35rem; }
+  .hud-quests__title, .hud-quest__how, .hud-quest__reward { display: none; }
+  .hud-quest__box { width: 1rem; height: 1rem; }
+  .hud-quest__name { font-size: var(--fs-s); }
+  .hud-quests__list { gap: 0.25rem; }
 }
 .hud-button--main { min-height: 3.2rem; padding: 0 1.4rem; font-size: var(--fs-m); }
 @media (max-width: 520px) {
@@ -770,9 +802,11 @@ button.wake-bar__home:disabled::after { content: none; }
   /* The place card in one line: its name, who holds it, its button. */
   .place-card { width: auto; max-width: calc(100vw - 2 * var(--tap) - 4rem); padding: 0.3rem 0.5rem 0.3rem 0.7rem; gap: 0.6rem; }
   .place-card__kicker, .place-card__lines li:not([data-kind="guard"]) { display: none; }
-  .hud-brief { flex-basis: 100%; width: auto; padding: 0.35rem 0.6rem; }
-  .hud-brief__title { display: none; }
-  .hud-brief__lines { font-size: var(--fs-xs); line-height: 1.3; }
+  /* The quests in two short lines: no heading, no advice. */
+  .hud-quests { padding-top: 0.35rem; }
+  .hud-quests__title, .hud-quest__how { display: none; }
+  .hud-quest__name { font-size: var(--fs-s); }
+  .hud-quests__list { gap: 0.25rem; }
   .place-card__title { margin: 0; font-size: var(--fs-m); }
 }
 @media (max-width: 420px) {
@@ -1991,8 +2025,6 @@ button.wake-bar__home:disabled::after { content: none; }
 .wanderer__swatch:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .wanderer__swatch[aria-checked="true"] { border-color: var(--gold-hi); box-shadow: 0 0 0 3px rgba(236, 208, 140, 0.35); }
 .wanderer__swatch--lantern[aria-checked="true"] { box-shadow: 0 0 0 3px rgba(236, 208, 140, 0.35), 0 0 0.9rem var(--swatch); }
-.wanderer__backgrounds .pack-row.is-chosen { border-color: var(--gold-line); background: rgba(201, 169, 92, 0.08); }
-.wanderer__backgrounds .pack-row.is-chosen .pack-row__name { color: var(--gold-hi); }
 /* Set out stays in reach: only the picker scrolls, as the sanctuary's tabs do. */
 .wanderer-dialog { width: min(calc(100vw - 1.5rem), 38rem); overflow: hidden; }
 .wanderer-dialog[open] { display: flex; }
@@ -2011,10 +2043,6 @@ button.wake-bar__home:disabled::after { content: none; }
   .wanderer__top { gap: 0.8rem; align-items: flex-start; }
   .wanderer__portrait { width: 5.5rem; height: 6.5rem; }
   .wanderer__swatches { gap: 0.3rem; }
-  /* The button stays beside its words, made narrow, so five backgrounds don't need a page each. */
-  .wanderer__backgrounds .pack-row { gap: 0.6rem; flex-wrap: nowrap; }
-  .wanderer__backgrounds .pack-row__text { flex-basis: auto; }
-  .wanderer__backgrounds .pack-row .pack-button { min-width: 5.4rem; padding: 0 0.6rem; flex: none; margin-left: 0; }
   /* Five tabs at the sanctuary: a little smaller still. */
   .sanctuary-dialog .tabs__tab { font-size: var(--fs-s); padding: 0 0.1rem; }
 }
@@ -2026,7 +2054,6 @@ button.wake-bar__home:disabled::after { content: none; }
   .wanderer__portrait { width: 5rem; height: 6rem; }
   .wanderer-dialog .world-dialog__actions { padding-top: 0.5rem; }
 }
-.wanderer__backgrounds .is-locked .pack-row__name { color: var(--fog); }
 .wanderer__locked { color: var(--gold-hi); font-style: italic; }
 .wanderer__locked[hidden] { display: none; }
 /* A readout line that tells of something kept for good (main.js, ui/hud.js showReadout). */

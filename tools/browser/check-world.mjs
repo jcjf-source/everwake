@@ -101,9 +101,6 @@ async function load({ game = null, keepSave = false } = {}) {
     // Closed at once, but drawn until its exit animation ends (css/motion.css): wait until it is gone.
     await until(() => ev(`document.getElementById('wanderer-dialog').getBoundingClientRect().width === 0`));
   }
-  // A new wanderer's brief (ui/briefText.js) is put away, as a player would, so the map is clear to tap.
-  // (Pressed from the page: on a phone held upright it is not drawn while a new world's goal is over the map.)
-  if (await ev(`!document.getElementById('brief').hidden && !document.querySelector('dialog[open]')`)) await ev(`document.getElementById('brief-close').click()`);
   await frame();
 }
 
@@ -411,7 +408,7 @@ async function verifyWanderer(name) {
   const hunter = '#wanderer-new button[data-value="hunter"]';
   await clickEl(swatch);
   await clickEl(hunter);
-  check(await ev(`document.querySelector('${swatch}').getAttribute('aria-checked') === 'true' && document.querySelector('${hunter}').getAttribute('aria-pressed') === 'true'`),
+  check(await ev(`document.querySelector('${swatch}').getAttribute('aria-checked') === 'true' && document.querySelector('${hunter}').getAttribute('aria-checked') === 'true'`),
     'a cloak and a background are chosen');
   await shot(`${name}-wanderer`);
   check(await ev(`document.getElementById('moment').hidden`), 'the goal waits behind the wanderer');
@@ -431,7 +428,7 @@ async function verifyWanderer(name) {
   })()`);
   check(words.left >= 0 && words.right <= words.vw && words.top >= 0 && words.bottom <= words.vh && words.under.length === 0,
     `its words are on screen and cover no control (${Math.round(words.left)}–${Math.round(words.right)} of ${words.vw}) ${words.under.join(', ')}`);
-  if (await ev(`!document.getElementById('brief').hidden`)) await ev(`document.getElementById('brief-close').click()`);
+  check(await ev(`!document.getElementById('quests').hidden && document.querySelectorAll('#quests .hud-quest[data-done="false"]').length === 2`), 'the first quests are on the map, neither done');
   await clickEl('#pack-button');
   const stats = await text('pack-stats');
   check(/Attack 7 · Defense 1 · Focus 3/.test(stats), `the pack shows a Hunter's attack: "${stats}"`);

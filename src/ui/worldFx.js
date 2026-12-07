@@ -16,6 +16,7 @@
  */
 
 import { battleCardDef } from '../data/battleCards.js';
+import { QUESTS } from '../systems/quests.js';
 
 const HARD_GROUND = new Set(['hills', 'rocky', 'mountains']);
 const WET_GROUND = new Set(['shallowWater', 'deepWater']);
@@ -89,6 +90,7 @@ const turnsText = (n) => `${n} ${n === 1 ? 'turn' : 'turns'}`;
 function momentFor(e, { firstTier = false } = {}) {
   switch (e.type) {
     case 'passOpened': return { kind: 'pass', kicker: 'The way through the wall', title: 'The pass is open', tone: 'gold' };
+    case 'questDone': return { kind: 'quest', kicker: `Quest done · +${e.insight} insight`, title: QUESTS[e.quest]?.title ?? e.quest, tone: 'gold' };
     case 'wakestormWarned': return { kind: 'wakestorm', kicker: `It strikes in ${turnsText(e.left)}`, title: 'A Wakestorm is coming', tone: 'danger' };
     case 'wakestormStruck': return e.shelter
       ? { kind: 'wakestorm', kicker: 'It passes over you', title: 'The Wakestorm breaks', tone: 'wake' }
@@ -115,7 +117,7 @@ function momentFor(e, { firstTier = false } = {}) {
 }
 
 /** Which kind of moment wins when a turn holds several (first wins). */
-export const MOMENT_ORDER = Object.freeze(['pass', 'wakestorm', 'hound', 'mastery', 'tier', 'waystone', 'band', 'setOut', 'goal']);
+export const MOMENT_ORDER = Object.freeze(['pass', 'wakestorm', 'hound', 'mastery', 'quest', 'tier', 'waystone', 'band', 'setOut', 'goal']);
 
 /**
  * What a new world's wanderer is there to do. It is told once, when the world is made and before

@@ -37,6 +37,7 @@ import { createJournal } from '../systems/journal.js';
 import { discoverIn, sightIn, knowPass } from '../systems/pois.js';
 import { createEnemies } from '../systems/enemies.js';
 import { createProgress } from '../systems/progression.js';
+import { questsIn } from '../systems/quests.js';
 import {
   createExpedition, recordTurn, beginExpedition, checkSetOut, sightRadiusOf, maxHealthOf,
 } from '../systems/expedition.js';
@@ -139,6 +140,9 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
         events.push(...found);
         if (!interrupt) interrupt = { reason: 'discovery' };
       }
+
+      // A new wanderer's first quests (systems/quests.js): a guard beaten, home again.
+      events.push(...questsIn(game, events));
 
       // 6. log and journal
       appendLog(game, events);
