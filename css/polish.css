@@ -448,7 +448,7 @@
 .moment:not([hidden]) ~ .turn-banner { opacity: 0; }
 
 /* ================================================================ the wanderer's backgrounds */
-/* One that can be chosen: a gold edge. One still locked: set back, greyed, with a lock; where it opens stays readable. */
+/* One that can be chosen: a gold edge. One still locked: set back and greyed, its words and where it opens alike, with a lock. */
 .wanderer__backgrounds .pack-row:not(.is-locked):not(.is-chosen) { border: 1px solid var(--gold-line); }
 .wanderer__backgrounds .pack-row.is-locked {
   background: rgba(0, 0, 0, 0.28);
@@ -458,5 +458,5 @@
 .wanderer__backgrounds .pack-row.is-locked .pack-row__name,
 .wanderer__backgrounds .pack-row.is-locked .pack-row__detail:not(.wanderer__locked) { opacity: 0.5; }
 .wanderer__backgrounds .pack-row.is-locked .pack-button { opacity: 0.45; background: none; border-color: rgba(163, 175, 168, 0.25); }
-.wanderer__backgrounds .pack-row.is-locked .wanderer__locked { color: var(--gold-400); opacity: 0.9; }
+.wanderer__backgrounds .pack-row.is-locked .wanderer__locked { color: var(--gold-400); opacity: 0.5; }
 .wanderer__lock { width: 0.95em; height: 0.95em; margin-right: 0.35em; vertical-align: -0.1em; color: var(--fog); }

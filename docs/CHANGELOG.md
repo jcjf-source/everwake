@@ -6,7 +6,7 @@ This file records notable project changes, newest first. There are no releases y
 ## Unreleased
 
 ### Locked backgrounds step back
-- When choosing a wanderer (a new world, or the sanctuary's Wanderer tab), a background not yet opened is greyed and set back, with a small lock before its name and a faint Locked button; where it opens ("Opens in the Company's Ledger at 40 insight…") stays readable in gold. One that can be chosen has a gold edge, so the choosable ones stand out.
+- When choosing a wanderer (a new world, or the sanctuary's Wanderer tab), a background not yet opened is greyed and set back, with a small lock before its name and a faint Locked button; where it opens ("Opens in the Company's Ledger at 40 insight…") is faded with the rest. One that can be chosen has a gold edge, so the choosable ones stand out.
 
 ### The turn in the middle of the screen, a loading bar, and smoother frames
 - **The turn, central and gold.** Whenever the turn moves on over the map, it fades in above the wanderer in the heading face: "TURN" between thin gold rules, the number in gold, and under it "+6 turns" once a walk is more than a step. It counts up with each step and fades a second after the last (`hud.showTurnBanner`, `clockText.turnBannerText`). Not under a dialog, not on a load, and it waits while a moment (the goal, a band crossed) has the middle of the screen. Reduced motion: the fade alone. The small "+N turns" cue by the Wake bar is gone (the chip there still shows the turn).
