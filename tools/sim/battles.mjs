@@ -10,8 +10,12 @@
  *   npm run sim:battles -- --riders     only step 4's rows: each weapon, rider, link and legendary, a bleedPlus
  *                                       kit, a Rend deck, the Kindled cards against their bases, and combinations
  *                                       (RIDER_ROWS, COMBO_ROWS), with a standard error on each cut; 100 seeds
- *                                       unless --seeds; --bot neutral to play them with another bot
+ *                                       unless --seeds; --bot neutral to play them with another bot; --adaptive
+ *                                       to stop each row once its verdict is clear (a third less time;
+ *                                       --seeds is then the most a row plays)
  *   npm run sim:battles -- --ab A B     two kits (comma-separated item ids) in the same fights, and B's cut ± its error
+ *   npm run sim:battles -- --threads 4  on 4 threads (default: every core up to 8; tools/sim/pool.mjs). The tables are the
+ *                                       same on any number: each fight is seeded, and its result goes back in its place
  *
  * The bots:
  *  - **spam** plays the way a bored player does: the bar's Attack (on the
@@ -48,7 +52,8 @@
  * Node only. Repeatable: battles are seeded and the bots have no
  * randomness of their own.
  */
-import { fight, STYLES } from './battleBots.mjs';
+import { STYLES } from './battleBots.mjs';
+import { runFights } from './pool.mjs';
 import { canHone } from '../../src/data/battleCards.js';
 import { itemDef } from '../../src/data/items.js';
 import { rollGear } from '../../src/data/gearLoot.js';
@@ -184,21 +189,30 @@ const MASTERY_FOES = Object.freeze([
   ['deep', ['skeleton:guard']], ['deep', ['stairWarden']],
 ]);
 
+/** The seeds from + 1…n (from 0: 1…n). Each fight is played at seed × SEED_STEP. */
+const seedList = (n, from = 0) => Array.from({ length: n - from }, (_, i) => from + i + 1);
+const SEED_STEP = 7919;
+
 /** `--mastery`: a new wanderer with more and more mastered, against the same fights. */
-function masteryTable(seeds, items) {
+async function masteryTable(seeds, items) {
   const pad = (s, n) => String(s).padEnd(n);
   console.log(`Everwake battle lab · mastery · ${seeds} seeds a fight · the neutral bot · a new wanderer (24 health, knife and jerkin) with techniques mastered`);
   console.log('each cell: fights won, then what a fight cost (health lost plus healing used, as a share of starting health; a loss counts 150%)');
   console.log(`${pad('enemies', 24)}${MASTERY_DECKS.map(([label]) => pad(label, 16)).join('')}`);
+  const players = MASTERY_DECKS.map(([, line, n, honed = false]) => {
+    const cards = { ...STARTER.cards };
+    const mastered = MASTERY_LINES[line].slice(0, n);
+    for (const id of mastered) cards[id] = (cards[id] ?? 0) + 1;
+    return { ...STARTER, cards, honed: honed ? mastered.filter((id) => canHone(id)) : [], pack: items ? STARTER.pack : {} };
+  });
+  // Every fight first, on every core; then the table, in the order they were asked for.
+  const results = await runFights(MASTERY_FOES.flatMap(([tier, foes]) => players.flatMap((player) => seedList(seeds).map((s) => ['neutral', player, tier, foes, s * SEED_STEP]))));
+  let k = 0;
   const totals = MASTERY_DECKS.map(() => 0);
   for (const [tier, foes] of MASTERY_FOES) {
-    const cells = MASTERY_DECKS.map(([, line, n, honed = false], i) => {
-      const cards = { ...STARTER.cards };
-      const mastered = MASTERY_LINES[line].slice(0, n);
-      for (const id of mastered) cards[id] = (cards[id] ?? 0) + 1;
-      const player = { ...STARTER, cards, honed: honed ? mastered.filter((id) => canHone(id)) : [], pack: items ? STARTER.pack : {} };
-      const runs = [];
-      for (let s = 1; s <= seeds; s++) runs.push(fight('neutral', player, tier, foes, s * 7919));
+    const cells = MASTERY_DECKS.map((_, i) => {
+      const player = players[i];
+      const runs = results.slice(k, (k += seeds));
       const won = runs.filter((r) => r.outcome === 'won').length;
       const cost = runs.reduce((sum, r) => sum + (r.outcome === 'won' ? (r.lost + r.healed) / player.health : 1.5), 0) / runs.length;
       totals[i] += cost;
@@ -244,18 +258,21 @@ function wearing(pieces, items) {
   };
 }
 
-function gearTable(seeds, items) {
+async function gearTable(seeds, items) {
   const pad = (s, n) => String(s).padEnd(n);
   console.log(`Everwake battle lab · gear · ${seeds} seeds a fight · the neutral bot · a new wanderer (24 health, nothing learned) in a weapon and an armor (+2: an off-hand piece and a charm too)`);
   console.log('each cell: fights won, then what a fight cost (health lost plus healing used, as a share of starting health; a loss counts 150%)');
   console.log(`${pad('enemies', 24)}${GEAR_KITS.map(([label]) => pad(label, 14)).join('')}`);
+  const jobs = MASTERY_FOES.flatMap(([tier, foes]) => GEAR_KITS.flatMap(([, kit]) => seedList(seeds).map((s) => ['neutral', wearing(kit(s), items), tier, foes, s * SEED_STEP])));
+  const results = await runFights(jobs);
+  let k = 0;
   const totals = GEAR_KITS.map(() => 0);
   for (const [tier, foes] of MASTERY_FOES) {
-    const cells = GEAR_KITS.map(([, kit], i) => {
+    const cells = GEAR_KITS.map((_, i) => {
       const runs = [];
-      for (let s = 1; s <= seeds; s++) {
-        const player = wearing(kit(s), items);
-        const r = fight('neutral', player, tier, foes, s * 7919);
+      for (let s = 1; s <= seeds; s++, k++) {
+        const player = jobs[k][1];
+        const r = results[k];
         runs.push({ ...r, cost: r.outcome === 'won' ? (r.lost + r.healed) / player.health : 1.5 });
       }
       const won = runs.filter((r) => r.outcome === 'won').length;
@@ -342,25 +359,47 @@ const botArg = () => { const at = process.argv.indexOf('--bot'); return at > 0 ?
  */
 const RIDER_FOES = Object.freeze([...MASTERY_FOES, ['mid', ['bear!vengeful']], ['mid', ['skeleton!warded']]]);
 
+/** A kit's fights (pool.mjs jobs): every RIDER_FOES fight and seed (from + 1…seeds), in order, by `bot`. */
+function kitJobs(pieces, cards, seeds, items, bot, from = 0) {
+  const player = wearing(pieces, items);
+  if (cards) for (const [id, k] of Object.entries(cards)) player.cards[id] = (player.cards[id] ?? 0) + k;
+  return RIDER_FOES.flatMap(([tier, foes]) => seedList(seeds, from).map((s) => [bot, player, tier, foes, s * SEED_STEP]));
+}
 /**
- * A kit's cost in every RIDER_FOES fight and seed, in order: one number a fight (health lost plus healing used,
+ * A kit's cost, from its kitJobs and their `results`: one number a fight, in order (health lost plus healing used,
  * as a share of starting health; a loss counts 1.5), and the bar counts added up.
  */
-function kitCosts(pieces, cards, seeds, items, bot) {
+function kitCosts(jobs, results) {
   const out = [];
   const bar = { skill: 0, guard: 0, kept: 0, ends: 0, energyLeft: 0, kindled: 0, fights: 0, turns: 0, won: 0 };
-  for (const [tier, foes] of RIDER_FOES) {
-    for (let s = 1; s <= seeds; s++) {
-      const player = wearing(pieces, items);
-      if (cards) for (const [id, k] of Object.entries(cards)) player.cards[id] = (player.cards[id] ?? 0) + k;
-      const r = fight(bot, player, tier, foes, s * 7919);
-      out.push(r.outcome === 'won' ? (r.lost + r.healed) / player.health : 1.5);
-      bar.won += r.outcome === 'won' ? 1 : 0;
-      for (const k of ['skill', 'guard', 'kept', 'ends', 'energyLeft', 'kindled', 'turns']) bar[k] += r.bar[k];
-      bar.fights += 1;
-    }
+  for (let j = 0; j < jobs.length; j++) {
+    const player = jobs[j][1];
+    const r = results[j];
+    out.push(r.outcome === 'won' ? (r.lost + r.healed) / player.health : 1.5);
+    bar.won += r.outcome === 'won' ? 1 : 0;
+    for (const k of ['skill', 'guard', 'kept', 'ends', 'energyLeft', 'kindled', 'turns']) bar[k] += r.bar[k];
+    bar.fights += 1;
   }
   return { costs: out, bar };
+}
+/**
+ * Several kits' fights at once, on every core: `[{ costs, bar }]`, one for each of `kits` (`[pieces, cards]` each).
+ * Rows that make the same wanderer (a rider row and a combo's base, say) play their fights once.
+ */
+async function kitsCosts(kits, seeds, items, bot, from = 0) {
+  const jobs = kits.map(([pieces, cards]) => kitJobs(pieces, cards, seeds, items, bot, from));
+  const first = new Map();
+  const own = jobs.map((j, i) => {
+    const key = JSON.stringify(j[0][1]);
+    if (!first.has(key)) first.set(key, i);
+    return first.get(key);
+  });
+  const play = [...new Set(own)];
+  const results = await runFights(play.flatMap((i) => jobs[i]));
+  const resultsOf = new Map();
+  let at = 0;
+  for (const i of play) resultsOf.set(i, results.slice(at, (at += jobs[i].length)));
+  return jobs.map((j, i) => kitCosts(j, resultsOf.get(own[i])));
 }
 const meanOf = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 /**
@@ -380,21 +419,77 @@ function verdict(band, { cut, se }) {
   return off > 2 * se ? (cut < band[0] ? 'LOW' : 'HIGH') : '~';
 }
 
+/** Whether a row is cut against another (not the plain kit itself, nor a link's rider alone, its base). */
+const hasCut = (label) => label !== 'plain' && !label.startsWith('  (');
+/** `--adaptive`: the seeds every row plays first, and how many more a round after that. */
+const FIRST_SEEDS = 20;
+const MORE_SEEDS = 10;
+/** A row with no band is clear once its standard error is under this, in points. */
+const CLEAR_SE = 1;
+/**
+ * Whether a cut is clear enough to stop playing its row: well outside its band (more than 2.5 SE) or well inside
+ * it (1.5 SE from both edges); with no band, once its error is under CLEAR_SE. (2026-12-08: every verdict the
+ * same as 100 seeds a row gave, in two thirds of the time; the rows with no band are most of what is left.)
+ */
+function clear(band, { cut, se }) {
+  if (!band) return se < CLEAR_SE;
+  return cut < band[0] - 2.5 * se || cut > band[1] + 2.5 * se || (cut - band[0] > 1.5 * se && band[1] - cut > 1.5 * se);
+}
+/**
+ * `rows`' fights a round at a time, up to `most` seeds: FIRST_SEEDS, then MORE_SEEDS more for each row not yet
+ * clear and the rows it is cut against. `[{ costs, bar, seeds, at }]`, one for each row: `costs` in kitJobs order
+ * over its own `seeds`, and `at(n)` its costs over its first n seeds, to pair it with a row that stopped sooner.
+ */
+async function adaptiveCosts(rows, most, items, bot) {
+  // A label's first row. (A rider alone is the base of several links: it plays once, and its repeats share it.)
+  const index = new Map();
+  for (const [i, [label]] of rows.entries()) if (!index.has(label)) index.set(label, i);
+  const baseOf = (i) => (hasCut(rows[i][0]) ? index.get(rows[i][1].against ?? 'plain') : null);
+  const played = rows.map(() => ({ perFoe: RIDER_FOES.map(() => []), bar: null, seeds: 0 }));
+  const costsAt = (i, n) => played[i].perFoe.flatMap((c) => c.slice(0, n));
+  let open = rows.map((_, i) => i).filter((i) => baseOf(i) !== null);
+  for (let from = 0; open.length > 0 && from < most;) {
+    const to = Math.min(most, from === 0 ? FIRST_SEEDS : from + MORE_SEEDS);
+    // An open row and the rows under it. (A row closed never opens again, so each of these has played to `from`.)
+    const play = new Set();
+    for (const i of open) for (let j = i; j !== null && !play.has(j); j = baseOf(j)) play.add(j);
+    const list = [...play].sort((a, b) => a - b);
+    const got = await kitsCosts(list.map((i) => [rows[i][1].pieces, rows[i][1].cards]), to, items, bot, from);
+    for (const [k, i] of list.entries()) {
+      const { costs, bar } = got[k];
+      const own = played[i];
+      own.perFoe.forEach((c, f) => c.push(...costs.slice(f * (to - from), (f + 1) * (to - from))));
+      if (own.bar) for (const key of Object.keys(bar)) own.bar[key] += bar[key];
+      else own.bar = bar;
+      own.seeds = to;
+    }
+    open = open.filter((i) => !clear(BANDS[rows[i][1].kind], cutOf(costsAt(baseOf(i), to), costsAt(i, to))));
+    from = to;
+  }
+  return rows.map(([label], i) => {
+    const k = played[i].bar ? i : index.get(label);
+    return { costs: costsAt(k, played[k].seeds), bar: played[k].bar, seeds: played[k].seeds, at: (n) => costsAt(k, n) };
+  });
+}
+
 /** `--riders`: step 4's rows (RIDER_ROWS and COMBO_ROWS), played by `bot` in RIDER_FOES. */
-function riderTable(seeds, items, bot) {
+async function riderTable(seeds, items, bot, adaptive = false) {
   const pad = (s, n) => String(s).padEnd(n);
-  console.log(`Everwake battle lab · riders, links, legendaries · ${seeds} seeds a fight · the ${bot} bot · a new wanderer (24 health) in ${PLAIN_KIT.join(', ')}, one piece changed`);
-  console.log(`fights: the mastery fights and ${RIDER_FOES.length - MASTERY_FOES.length} elites. cost: health lost plus healing used, as a share of starting health (a loss counts 150%), the mean; cut: what the row saves against the plain kit (a link: against its rider alone; kindled: against two of its base), in points, ± one standard error (paired by fight and seed). band: ok inside; LOW/HIGH more than 2 SE outside; ~ outside but within the noise`);
-  console.log(`${pad('row', 34)}${pad('won', 6)}${pad('cost', 8)}${pad('cut ± se', 14)}${pad('band', 12)}skill/turn  guard/turn  kept/turn  energy left  kindled/fight`);
+  const fightSeeds = adaptive ? `${Math.min(FIRST_SEEDS, seeds)}–${seeds} seeds a fight, each row until its verdict is clear` : `${seeds} seeds a fight`;
+  console.log(`Everwake battle lab · riders, links, legendaries · ${fightSeeds} · the ${bot} bot · a new wanderer (24 health) in ${PLAIN_KIT.join(', ')}, one piece changed`);
+  console.log(`fights: the mastery fights and ${RIDER_FOES.length - MASTERY_FOES.length} elites. cost: health lost plus healing used, as a share of starting health (a loss counts 150%), the mean; cut: what the row saves against the plain kit (a link: against its rider alone; kindled: against two of its base), in points, ± one standard error (paired by fight and seed). band: ok inside; LOW/HIGH more than 2 SE outside; ~ outside but within the noise${adaptive ? '. seeds: what the row played' : ''}`);
+  console.log(`${pad('row', 34)}${pad('won', 6)}${pad('cost', 8)}${pad('cut ± se', 14)}${pad('band', 12)}${adaptive ? pad('seeds', 7) : ''}skill/turn  guard/turn  kept/turn  energy left  kindled/fight`);
   const runs = {};
-  for (const [label, row] of [...RIDER_ROWS, ...COMBO_ROWS]) {
-    const { costs, bar } = kitCosts(row.pieces, row.cards, seeds, items, bot);
-    runs[label] = costs;
-    const against = row.against ?? 'plain';
-    const c = label === 'plain' || label.startsWith('  (') ? null : cutOf(runs[against], costs);
+  const rows = [...RIDER_ROWS, ...COMBO_ROWS];
+  const played = adaptive ? await adaptiveCosts(rows, seeds, items, bot) : await kitsCosts(rows.map(([, row]) => [row.pieces, row.cards]), seeds, items, bot);
+  for (const [i, [label, row]] of rows.entries()) {
+    const { costs, bar } = played[i];
+    runs[label] = played[i];
+    const base = runs[row.against ?? 'plain'];
+    const c = hasCut(label) ? cutOf(adaptive ? base.at(played[i].seeds) : base.costs, costs) : null;
     const band = BANDS[row.kind];
     const per = (k) => (bar.turns ? bar[k] / bar.turns : 0).toFixed(2);
-    console.log(`${pad(label, 34)}${pad(`${Math.round((100 * bar.won) / bar.fights)}%`, 6)}${pad(`${(100 * meanOf(costs)).toFixed(1)}%`, 8)}${pad(c ? `${c.cut >= 0 ? '+' : ''}${c.cut.toFixed(1)} ± ${c.se.toFixed(1)}` : '', 14)}${pad(band && c ? `${band[0]}–${band[1]} ${verdict(band, c)}` : '', 12)}${pad(per('skill'), 12)}${pad(per('guard'), 12)}${pad((bar.ends ? bar.kept / bar.ends : 0).toFixed(2), 11)}${pad((bar.ends ? bar.energyLeft / bar.ends : 0).toFixed(2), 13)}${(bar.kindled / bar.fights).toFixed(2)}`);
+    console.log(`${pad(label, 34)}${pad(`${Math.round((100 * bar.won) / bar.fights)}%`, 6)}${pad(`${(100 * meanOf(costs)).toFixed(1)}%`, 8)}${pad(c ? `${c.cut >= 0 ? '+' : ''}${c.cut.toFixed(1)} ± ${c.se.toFixed(1)}` : '', 14)}${pad(band && c ? `${band[0]}–${band[1]} ${verdict(band, c)}` : '', 12)}${adaptive ? pad(played[i].seeds, 7) : ''}${pad(per('skill'), 12)}${pad(per('guard'), 12)}${pad((bar.ends ? bar.kept / bar.ends : 0).toFixed(2), 11)}${pad((bar.ends ? bar.energyLeft / bar.ends : 0).toFixed(2), 13)}${(bar.kindled / bar.fights).toFixed(2)}`);
   }
 }
 
@@ -403,9 +498,8 @@ function riderTable(seeds, items, bot) {
  * with its standard error. The quick A/B behind a tuning call, in the same fights and wanderer as `--riders`.
  *   npm run sim:battles -- --ab shortSword,ringMail,buckler,ironRing shortSword,ringMail,stormLantern,ironRing --seeds 60
  */
-function abTable(a, b, seeds, items, bot) {
-  const A = kitCosts(a.split(','), null, seeds, items, bot);
-  const B = kitCosts(b.split(','), null, seeds, items, bot);
+async function abTable(a, b, seeds, items, bot) {
+  const [A, B] = await kitsCosts([[a.split(','), null], [b.split(','), null]], seeds, items, bot);
   const c = cutOf(A.costs, B.costs);
   console.log(`A/B · ${seeds} seeds a fight · the ${bot} bot · ${RIDER_FOES.length} fights`);
   console.log(`A ${a}: cost ${(100 * meanOf(A.costs)).toFixed(1)}%, won ${Math.round((100 * A.bar.won) / A.bar.fights)}%`);
@@ -413,17 +507,17 @@ function abTable(a, b, seeds, items, bot) {
   console.log(`B cuts ${c.cut >= 0 ? '+' : ''}${c.cut.toFixed(1)} ± ${c.se.toFixed(1)} points against A`);
 }
 
-function main() {
+async function main() {
   const at = process.argv.indexOf('--seeds');
   const seeds = at > 0 ? Number(process.argv[at + 1]) : 200;
-  if (process.argv.includes('--mastery')) { masteryTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items')); return; }
-  if (process.argv.includes('--riders')) { riderTable(at > 0 ? seeds : 100, !process.argv.includes('--no-items'), botArg()); return; }
+  if (process.argv.includes('--mastery')) { await masteryTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items')); return; }
+  if (process.argv.includes('--riders')) { await riderTable(at > 0 ? seeds : 100, !process.argv.includes('--no-items'), botArg(), process.argv.includes('--adaptive')); return; }
   const ab = process.argv.indexOf('--ab');
-  if (ab > 0) { abTable(process.argv[ab + 1], process.argv[ab + 2], at > 0 ? seeds : 60, !process.argv.includes('--no-items'), botArg()); return; }
+  if (ab > 0) { await abTable(process.argv[ab + 1], process.argv[ab + 2], at > 0 ? seeds : 60, !process.argv.includes('--no-items'), botArg()); return; }
   if (process.argv.includes('--gear')) {
-    gearTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items'));
+    await gearTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items'));
     console.log('');
-    riderTable(at > 0 ? seeds : 100, !process.argv.includes('--no-items'), botArg());
+    await riderTable(at > 0 ? seeds : 100, !process.argv.includes('--no-items'), botArg(), process.argv.includes('--adaptive'));
     return;
   }
   const styles = process.argv.includes('--styles');
@@ -435,12 +529,14 @@ function main() {
   console.log(styles
     ? `${pad('player', 9)}${pad('enemies', 26)}${bots.map((b) => pad(`${b}: won  lost turns items`, 34)).join('')}`
     : `${pad('player', 9)}${pad('enemies', 26)}${pad('spam: won  lost turns items', 32)}${pad('reader: won  lost turns items', 34)}gap`);
+  const playerOf = (base) => (items ? base : { ...base, pack: {} });
+  const results = await runFights(MATCHUPS.flatMap(([base, tier, foes]) => bots.flatMap((bot) => seedList(seeds).map((s) => [bot, playerOf(base), tier, foes, s * SEED_STEP]))));
+  let k = 0;
   for (const [base, tier, foes] of MATCHUPS) {
-    const player = items ? base : { ...base, pack: {} };
+    const player = playerOf(base);
     const row = {};
     for (const bot of bots) {
-      const runs = [];
-      for (let s = 1; s <= seeds; s++) runs.push(fight(bot, player, tier, foes, s * 7919));
+      const runs = results.slice(k, (k += seeds));
       const won = runs.filter((r) => r.outcome === 'won');
       const mean = (f) => (won.length ? won.reduce((n, r) => n + f(r), 0) / won.length : NaN);
       const usedOf = (r) => Object.values(r.used).reduce((n, k) => n + k, 0);
@@ -464,4 +560,4 @@ function main() {
   }
 }
 
-main();
+main().catch((err) => { console.error(err); process.exit(1); });
