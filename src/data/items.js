@@ -41,6 +41,12 @@
 import { battleCardDef, isChargedCard, validateSkill } from './battleCards.js';
 import { GEAR_AFFIXES, GEAR_AFFIX_IDS, MAX_AFFIXES, MAX_PREFIXES, MAX_SUFFIXES, affixKind, gearAffixDef, gearRulesProblems } from './gearAffixes.js';
 import { TIERS } from './expeditionTuning.js';
+import { SUPPLIES } from './items/supplies.js';
+import { WEAPONS } from './items/weapons.js';
+import { ARMOUR } from './items/armour.js';
+import { OFFHANDS } from './items/offhands.js';
+import { CHARMS } from './items/charms.js';
+import { LEGENDARIES } from './items/legendaries.js';
 
 /**
  * Equipment slots, in display order. A slot is named for the item `kind`
@@ -51,68 +57,8 @@ import { TIERS } from './expeditionTuning.js';
  */
 export const SLOTS = Object.freeze(['weapon', 'offhand', 'armor', 'charm']);
 
-const defs = [
-  { id: 'wood', name: 'Wood', kind: 'material', about: 'Deadfall and branches.' },
-  { id: 'stone', name: 'Stone', kind: 'material', about: 'Loose, workable stone.' },
-  { id: 'herbs', name: 'Herbs', kind: 'material', about: 'Bitter leaves. Worked at the sanctuary into salves and bandages.' },
-  { id: 'food', name: 'Food', kind: 'consumable', verb: 'Eat', heal: 3, carry: 6, fieldOnly: true, about: 'Berries, fish or game, found on the way. Eaten on the road, not in a fight.' },
-  { id: 'rations', name: 'Rations', kind: 'consumable', verb: 'Eat', heal: 4, carry: 4, fieldOnly: true, about: 'Dried food packed at the sanctuary. Eaten on the road, not in a fight.' },
-  { id: 'healingPotion', name: 'Healing potion', plural: 'Healing potions', kind: 'consumable', verb: 'Drink', heal: 12, carry: 3, about: 'A small flask of restorative tincture. The one thing that heals in a fight.' },
-  // W13: anomaly samples, research inputs (data/research.js SAMPLES).
-  { id: 'stillwaterSample', name: 'Stillwater sample', plural: 'Stillwater samples', kind: 'sample', about: 'A sealed flask of water that never ripples.' },
-  { id: 'driftSample', name: 'Drift sample', plural: 'Drift samples', kind: 'sample', about: 'A twist of air that keeps turning in its jar.' },
-  { id: 'hollowLightSample', name: 'Hollow light sample', plural: 'Hollow light samples', kind: 'sample', about: 'A stone that glows with a light of its own.' },
-  { id: 'mirefogSample', name: 'Mirefog sample', plural: 'Mirefog samples', kind: 'sample', about: 'A stoppered vial of fog. Don’t breathe it.' },
-  { id: 'huntingKnife', name: 'Hunting knife', plural: 'Hunting knives', kind: 'weapon', verb: 'Cut', attack: 2, battleCards: { slash: 3, lunge: 1 }, skill: { card: 'doubleCut', glow: 2 }, about: 'Plain, sharp, and better than bare hands.' },
-  { id: 'shortSword', name: 'Short sword', plural: 'Short swords', kind: 'weapon', verb: 'Swing', attack: 3, battleCards: { slash: 3, lunge: 1 }, skill: { card: 'cleave', glow: 2 }, about: 'Old but sound steel.' },
-  { id: 'hatchet', name: 'Hatchet', kind: 'weapon', verb: 'Chop', attack: 2, battleCards: { hack: 3 }, skill: { card: 'fell', glow: 3 }, about: 'A woodsman’s tool. What it opens stays open.' },
-  { id: 'spear', name: 'Spear', kind: 'weapon', verb: 'Jab', attack: 2, battleCards: { thrust: 3 }, skill: { card: 'setSpear', glow: 2 }, about: 'Ash and a leaf of iron: it keeps a thing at its length.' },
-  { id: 'ashStaff', name: 'Ash staff', plural: 'Ash staves', kind: 'weapon', verb: 'Rap', attack: 1, battleCards: { spark: 3, lunge: 2, attune: 1 }, skill: { card: 'ashbolt', glow: 2 }, about: 'Cut with the wardens’ marks. It is warm where you hold it.' },
-  // The later weapons. Physical: the maul, the pitch hook, the quarterstaff and the javelins. Magic (school 'magic' cards):
-  // the duelling blade (a spell for its skill), the sickle (a hex on every enemy), the bloodletter (Focus paid for in
-  // health) and the warden's rod (the quiet craft: its spells are hushed).
-  { id: 'maul', name: 'Maul', kind: 'weapon', verb: 'Crush', attack: 4, battleCards: { bash: 2 }, skill: { card: 'ringBell', glow: 4 }, about: 'Heavy iron on a short haft. What it meets, it rings.' },
-  { id: 'pitchHook', name: 'Pitch hook', kind: 'weapon', verb: 'Hook', attack: 2, battleCards: { brand: 1, hack: 2 }, skill: { card: 'douse', glow: 4 }, rules: { attackBurn: 1 }, about: 'An iron hook wrapped in pitch-soaked rag. Lit, it smokes and stinks, and the smell carries.' },
-  { id: 'duellingBlade', name: 'Duelling blade', kind: 'weapon', verb: 'Touch', attack: 2, battleCards: { slash: 2, probe: 2 }, skill: { card: 'throughGap', glow: 2 }, rules: { attackEdge: 2 }, about: 'A slender blade with a warden’s mark on the ricasso. It finds the gap, and something follows it in.' },
-  { id: 'quarterstaff', name: 'Quarterstaff', plural: 'Quarterstaves', kind: 'weapon', verb: 'Thump', attack: 2, battleCards: { lunge: 3, bash: 1 }, skill: { card: 'turningStaff', glow: 2 }, rules: { glowStart: 1 }, about: 'Six feet of seasoned ash, shod with iron at both ends. It turns a blow as well as it gives one.' },
-  { id: 'sickle', name: 'Sickle', kind: 'weapon', verb: 'Reap', attack: 2, battleCards: { hack: 2, slash: 1 }, skill: { card: 'harvest', glow: 3 }, about: 'A crescent of black iron, cut with marks that are not the wardens’. What it reaps keeps bleeding.' },
-  { id: 'bloodletter', name: 'Bloodletter', kind: 'weapon', verb: 'Nick', attack: 2, battleCards: { stab: 2, letBlood: 1 }, skill: { card: 'drinkDeep', glow: 4 }, about: 'A narrow knife with a groove down the blade. Its wardens paid for their craft in their own blood.' },
-  { id: 'wardensRod', name: 'Warden’s rod', plural: 'Warden’s rods', kind: 'weapon', verb: 'Tap', attack: 1, battleCards: { veil: 2, stillingSign: 1, attune: 1 }, skill: { card: 'stillWord', glow: 3 }, rules: { spellHush: 1 }, about: 'A short rod of pale wood bound in silver wire. Its marks are for keeping quiet, not for making noise.' },
-  { id: 'javelins', name: 'Javelins', plural: 'Javelins', kind: 'weapon', verb: 'Throw', attack: 2, battleCards: { stab: 3 }, skill: { card: 'volley', glow: 2 }, rules: { attackReach: 1 }, about: 'A sheaf of short ash shafts with iron heads. Thrown, they reach what a blade can’t.' },
-  { id: 'paddedJerkin', name: 'Padded jerkin', plural: 'Padded jerkins', kind: 'armor', defense: 1, battleCards: { brace: 3, dodge: 1 }, about: 'Quilted cloth that softens a blow.' },
-  { id: 'wardedCloak', name: 'Warded cloak', kind: 'armor', defense: 1, battleCards: { brace: 3, veil: 2, dodge: 1 }, about: 'Grey wool with a thread of the old marks in its hem.' },
-  // Off-hand pieces: a card or two, and a little besides.
-  { id: 'buckler', name: 'Buckler', kind: 'offhand', defense: 1, battleCards: { bash: 1, brace: 1 }, rules: { guardPlus: 2 }, about: 'A small round shield, good for a shove.' },
-  { id: 'parryingDagger', name: 'Parrying dagger', plural: 'Parrying daggers', kind: 'offhand', attack: 1, battleCards: { stab: 2 }, about: 'Long in the guard, short in the blade.' },
-  { id: 'torch', name: 'Torch', plural: 'Torches', kind: 'offhand', attack: 1, battleCards: { brand: 2 }, about: 'Pitch and rag. Beasts mind it, and so does everything else that hears it.' },
-  { id: 'emberStone', name: 'Ember stone', plural: 'Ember stones', kind: 'offhand', battleCards: { spark: 1 }, rules: { startFocus: 1 }, about: 'A palm stone that holds a coal’s warmth. Spells come easier with it in hand.' },
-  { id: 'kiteShield', name: 'Kite shield', plural: 'Kite shields', kind: 'offhand', defense: 2, battleCards: { holdFast: 1, bash: 1 }, about: 'Long and heavy, painted once. It covers you from chin to knee.' },
-  { id: 'weightedNet', name: 'Weighted net', plural: 'Weighted nets', kind: 'offhand', battleCards: { probe: 1 }, rules: { exposePlus: 1 }, about: 'Knotted cord with lead in the hem. What it tangles can’t guard itself.' },
-  { id: 'smokePot', name: 'Smoke pot', plural: 'Smoke pots', kind: 'offhand', battleCards: { dodge: 2 }, about: 'A clay pot of damp straw and resin, smouldering. Hard to hit what you can’t see.' },
-  { id: 'bookOfMarks', name: 'Book of marks', plural: 'Books of marks', kind: 'offhand', battleCards: { veil: 1, attune: 1 }, about: 'A warden’s hand-copied primer, the pages soft with use.' },
-  // Charms: no cards, one small passive.
-  { id: 'haresFoot', name: 'Hare’s foot', plural: 'Hare’s feet', kind: 'charm', rules: { firstQuick: 1 }, about: 'For a quick start.' },
-  { id: 'bronzeToken', name: 'Bronze token', plural: 'Bronze tokens', kind: 'charm', rules: { startWard: 3 }, about: 'A bronze disc on a cord, warm to the touch.' },
-  { id: 'ironRing', name: 'Iron ring', plural: 'Iron rings', kind: 'charm', rules: { blockPlus: 1 }, about: 'Heavy on the hand, steady in the guard.' },
-  { id: 'boneTalisman', name: 'Bone talisman', plural: 'Bone talismans', kind: 'charm', rules: { thorns: 2 }, about: 'Wolf teeth on a thong. What bites you is bitten.' },
-  { id: 'redThread', name: 'Red thread', plural: 'Red threads', kind: 'charm', rules: { bleedPlus: 1 }, about: 'Tied round the wrist. A hunter’s luck: what is cut keeps bleeding.' },
-  { id: 'cinderLocket', name: 'Cinder locket', plural: 'Cinder lockets', kind: 'charm', rules: { burnPlus: 1 }, about: 'A tin locket with a live coal in it that never goes out.' },
-  { id: 'watchersBead', name: 'Watcher’s bead', plural: 'Watcher’s beads', kind: 'charm', rules: { exposePlus: 1 }, about: 'A glass bead with an eye painted in it. It sees where the guard is thin.' },
-  { id: 'mothWing', name: 'Moth wing', plural: 'Moth wings', kind: 'charm', rules: { spellHush: 1 }, about: 'A grey wing pressed in horn. Spells cast near it fall softer.' },
-  { id: 'ringMail', name: 'Ring mail', kind: 'armor', defense: 2, battleCards: { brace: 3, holdFast: 1, dodge: 1 }, rules: { guardPlus: 1 }, about: 'Heavy rings on leather; turns teeth and blades.' },
-  // The later armour: thorns, light and quick, the heaviest, the wardens' craft, and the lantern's.
-  { id: 'hideVest', name: 'Hide vest', plural: 'Hide vests', kind: 'armor', defense: 1, battleCards: { brace: 2, dodge: 1 }, rules: { thorns: 1 }, about: 'Boar hide with the bristles left on. What bites it gets a mouthful.' },
-  { id: 'huntersLeathers', name: 'Hunter’s leathers', plural: 'Hunter’s leathers', kind: 'armor', defense: 1, battleCards: { dodge: 2, brace: 1, stab: 1 }, about: 'Soft, close-fitting and quiet, with a knife sheathed at the hip.' },
-  { id: 'scaleCoat', name: 'Scale coat', plural: 'Scale coats', kind: 'armor', defense: 3, battleCards: { brace: 2, holdFast: 2 }, about: 'Iron scales sewn on in rows, heavy as a wet sack. Nothing gets through it, and nothing gets out of its way.' },
-  { id: 'ashenRobe', name: 'Ashen robe', plural: 'Ashen robes', kind: 'armor', defense: 2, battleCards: { brace: 2, veil: 1, attune: 1, dodge: 1 }, rules: { startFocus: 1 }, about: 'Grey wool, ash-dyed, the marks of the wardens worked into the cuffs.' },
-  { id: 'lanternCoat', name: 'Lantern-bearer’s coat', plural: 'Lantern-bearer’s coats', kind: 'armor', defense: 1, battleCards: { brace: 3, dodge: 1 }, rules: { guardGlow: 1 }, about: 'Oilcloth, with a hook at the shoulder for the lantern. It keeps the light dry.' },
-  // Legendaries (docs/COMBAT_OVERHAUL.md §7): hand-made, never rolled, carrying no affixes. Each changes how a turn goes.
-  { id: 'twinWick', name: 'Twin-wick charm', kind: 'charm', legendary: true, rules: { bothHands: 1, blockPlus: 1 }, about: 'Two wicks in one bead of glass. Both burn, and neither for long.' },
-  { id: 'stormLantern', name: 'Storm lantern', kind: 'offhand', legendary: true, defense: 2, battleCards: { bash: 1, brace: 1 }, rules: { steadyGlow: 1, guardPlus: 4 }, about: 'Horn panes in a cage of iron. No wind has put it out.' },
-  { id: 'gamblersKnuckle', name: 'Gambler’s knuckle', plural: 'Gambler’s knuckles', kind: 'charm', legendary: true, rules: { cardsMore: 1, energy: 1, draw: 1 }, about: 'A knucklebone worn smooth by a thumb. It always lands.' },
-  { id: 'knottedCord', name: 'Knotted cord', kind: 'charm', legendary: true, rules: { keepMore: 1, blockPlus: 1 }, about: 'A cord of seven knots, for keeping count of what matters.' },
-  { id: 'emberblade', name: 'Emberblade', kind: 'weapon', legendary: true, verb: 'Sear', attack: 3, battleCards: { slash: 1, spark: 2, brand: 1 }, skill: { card: 'fell', glow: 3 }, rules: { spellAttack: 3 }, about: 'A warden’s blade that never cooled. It burns what it touches, and armour is no help.' },
-];
+// The definitions, a file for each kind (data/items/). Their order here is the order of ITEM_IDS.
+const defs = [...SUPPLIES, ...WEAPONS, ...ARMOUR, ...OFFHANDS, ...CHARMS, ...LEGENDARIES];
 for (const d of defs) {
   if (d.battleCards) Object.freeze(d.battleCards);
   if (d.skill) Object.freeze(d.skill);

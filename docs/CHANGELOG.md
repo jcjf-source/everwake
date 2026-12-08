@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Items, cards and enemies in their own files
+- The definitions moved out of the three big data modules into data-only files: `src/data/items/` (supplies, weapons, armour, offhands, charms, legendaries), `src/data/cards/` (gear, techniques, spells, charged) and `src/data/enemies/types.js`. `items.js`, `battleCards.js` and `enemies.js` join the lists, freeze and check them, and export what they did, so nothing that imports them changed.
+- No rule or number changed: the battle, card and expedition sims print what they printed. Ring mail and the later armour now sit with the other armour in `ITEM_IDS`.
+
 ### Sidestep is Dodge, for 2 energy, and it exhausts
 - **Dodge** (was Sidestep): "The next attack against you this turn misses. Exhaust." for 2 energy (honed: 1; was 1 and 0). One Sidestep was worth about 15 points in the battle lab: it is played on the biggest blow an intent shows, so a higher cost alone changed nothing (the card limit binds, not energy). Exhaust made it a once-a-fight save: the smoke pot (two) went from +8.1 to −0.1 and the hunter's leathers from +4.5 to +1.4.
 - **Fights are harder**, as chosen: the starting deck and ring mail each carry a Dodge, so the plain `--riders` kit costs 41% of its health a fight (was 35%) and wins 88% (was 91%). The weapons with little to hide behind lost most: the bloodletter (−14), the warden's rod (−18) and the spear (−12), left for the playtest.
