@@ -25,6 +25,7 @@ One **bar action** (Attack or Guard, free, +1 Glow; or the weapon's Skill, 2–3
 |Touch: press shows, release does|No added taps; faces carry the numbers.|
 |Previews run the real action on a copy|Shown is dealt.|
 |Bands are in turns and health lost|Win rate is saturated.|
+|Not parity: floors for every piece, power from builds (§9)|The owner wants discoverable, much stronger builds. A single piece keeps its band; three or more aimed at one plan may go far past it.|
 
 ## 3. Not doing
 A fourth button, discarding for Glow, Attack or Guard costing energy, new enemies, a tutorial (one-time hints only), art beyond scenes for new cards, honed skills.
@@ -197,9 +198,73 @@ The Emberblade: attack 3, verb Sear, skill Fell, cards slash 1, spark 2, brand 1
 **Tests.** Update `gear.test.js` and `gearLoot.test.js`: rarity by kind, piece limits, grade floors, no rolled legendary. New: one table test of every rule (counted once across pieces; `bothHands` with `guardGlow`; `free` against quick, pouch and Skill); a Kindled card with Glow, without, and with `kindle: false`.
 
 ## 8. Every step
-- Order: baseline sims → engine, saves and tests → bots → sims and tuning → UI. A step is done when its band holds, with the tuned numbers in the changelog.
+- Order: baseline sims → engine, saves and tests → bots → sims and tuning → UI. A step is done when its band holds, read as §9 reads it (floors, single-piece ceilings, builds and gates), with the tuned numbers in the changelog.
 - Steps 2, 3 and 4 bump `BATTLE_SAVE_VERSION` to 12, 13, 14 and `SAVE_VERSION` to 38, 39, 40; `restoreChecked` checks every new field.
 - Update `docs/TECHNICAL.md`, `docs/CHANGELOG.md` (with the save format), `docs/ROADMAP.md` and the turn in `docs/GAME_DESIGN.md`.
 - Run `npm test` and `npm run check:browser`; from step 2, `npm run fuzz`.
 - Screenshot with `battle-shot.mjs` at 390×844 (also with three enemies and a pouch belt) and 1280×800: plates clear the bar, nothing clips, bar buttons are 44px tall or more.
 - Play it by touch, mouse and keyboard.
+
+## 9. Balance: floors, builds and gates (2026-12-08)
+The aim is not even power. Every piece should be worth taking, and a player who finds pieces that work together should get **much** stronger. The bands in §5–§7 are read this way:
+
+- **Floors.** No weapon, rider, link, legendary or card is a trap: each reaches the bottom of its band on its own. A piece at about 0 (the Glow riders today) is a bug, not a niche.
+- **Single-piece ceilings stay.** One piece doesn't go past the top of its band on its own. Power comes from combining pieces, so finding the combination is the reward.
+- **Builds may go far past them.** Three or more pieces aimed at one plan (a keyword, a weapon's Skill, a legendary's rule) should cut a fight's cost well beyond any one piece.
+- **Gates.** A deck with no plan still loses where it should, so a build is what gets you through.
+- **Discoverable.** A player can see a build coming from what they hold.
+
+**Targets** (measured in the `--riders` lab's fights, in points of fight cost against the same tier's plain kit):
+
+|What|Target|If not|
+|---|---|---|
+|A single piece|its band (riders 2–6, links 3–8, legendaries 6–15), with a standard error under a third of the band's width|below the floor: raise it or give it a keyword a build can use; above the ceiling: trim it|
+|A working build (3+ pieces aimed at it)|cuts 15–30 points|under 15: strengthen the pieces that tie it together, not the parts alone|
+|A strong build|over 30 is allowed; over 40 is looked at, not cut by reflex|keep it if it takes 3+ deliberate picks and can't be put together before the Mid Wilds; otherwise gate it|
+|The Stair-warden|no-plan decks (starter, upgraded) win 20% or less; a built deck 70% or more; a working build 90% or more|tune the warden, not the builds|
+|Elites and champions|a working build beats them; a no-plan deck often doesn't|—|
+|Early fights (inner tier)|the §5 band against baseline, both ways|—|
+
+**Discoverability**, work still to design and build:
+- **Keywords join pieces.** A rider, a card and a relic that share a word (Bleed, Burn, Expose, Stagger, Focus, Ward, Glow, Follow-up) are meant to be found together. Each build below needs its keyword on at least two kinds of piece.
+- **Picks lean toward what you hold.** Technique and loot picks weigh a little toward keywords already in the deck or worn, so a build can come together inside one run.
+- **The screen names the link.** A card or piece that shares a keyword with something you hold says so ("works with your Rending knife"). One-time hints only; no tutorial (§3).
+
+**Intended builds**, to tune toward. Each is in today's pieces:
+
+|Weapon|Build|Pieces|
+|---|---|---|
+|Knife|Many cuts|Double Cut (Skill); Flurry, Cross Cut, A Thousand Cuts; War Cry, Set the Edge (Might counts on every hit)|
+|Knife|Bleed out|Rending, Serrated; Rend, Kindled Rend, Open a Vein, Twist the Blade, Bleed It Out, Rupture|
+|Knife|Find the gap|Prying, Cruel; Find the Gap, Press the Gap, Trip, Pin It Down, Watch Sign|
+|Knife|Quick hands|Flick, Feint, Momentum, Surge, Read the Beast, Second Wind; the vigil, embers; the Gambler's knuckle|
+|Sword|Into the crowd|Cleave (Skill); Reaping Arc, Scatter Them, Break the Line, Shower of Sparks|
+|Sword|Follow-up chain|the opening; Press On, Flowing Cut, Step Back, Killing Rhythm, Echo|
+|Sword|Shield wall|Bracing, Hallowed, the vigil; Shield Bash, Entrench, Bulwark, Kindled Bulwark; the Twin-wick charm|
+|Sword|Might|War Cry, Set the Edge, Blood Frenzy, Song of Edges, The Vow; Keen|
+|Hatchet|Stagger and smash|Heavy; Hamstring, Low Guard, Trip, Pin It Down, Scatter Them; Fell (Skill)|
+|Hatchet|Finisher|Echoing (a kill gives Glow back for the next Fell); Overhead Blow, Finisher, Guard Break, Break the Line|
+|Hatchet|Opened up|Hack (Bleed 1 each), Serrated; Twist the Blade, Bleed It Out, Rupture|
+|Spear|Fortress|Set the Spear (Skill), the reckoning, Bracing; Plant Your Feet, Entrench, Stand Like Stone, Last Stand|
+|Spear|Long reach|Reaching; Thrust, Long Reach: answered by nothing (strong against counters and the vengeful)|
+|Spear|Warded|Hallowed; Stone Sign, Cairn, Hush, The Vow, Kindled Bulwark; the Storm lantern|
+|Staff|Burn|Searing, Ashen; Cinder, Kindled Cinder, Kindle, Searing Brand, Flare, Ember Storm, Wildfire|
+|Staff|Focus|the marks; Attune, Still Mind, Listen; Hollow Light, Storm of Threads, Resound|
+|Staff|Sleep and drain|The First Verse, The Long Sleep; Siphon, Hollow Out|
+|Any|The lantern|Trimmed, Bright, Echoing, embers; Kindled cards; the Storm lantern. Needs Glow to be short first (End-turn Glow only with 2 energy left: balance review)|
+|Legendary|Both hands|Twin-wick charm with the vigil and the opening: Guard and Attack each turn, each feeding the next card|
+|Legendary|The burning blade|Emberblade with the marks and Searing: Attack and spells that no armour or counter answers|
+|Legendary|Many cards|Gambler's knuckle with quick cards and Follow-up|
+|Legendary|Hold the big one|Knotted cord with Hollow Light, Last Stand, Finisher: keep two, play them when they land|
+
+**How it is measured** (to build in the lab):
+- A `--builds` table: each build above as a kit and deck against its tier's plain kit, in the `--riders` fights plus the elites it is for, with a standard error.
+- The step 4 combination rows (`COMBO_ROWS`) are the first of these.
+- The Stair-warden rows in the main table are the gate check. `compare.mjs` now flags a rising win rate.
+
+**Order for the next tuning pass:**
+1. Floors: the Glow economy, so the lantern pieces aren't dead.
+2. Gates: the Stair-warden, and the vengeful bear's rule.
+3. Single-piece ceilings.
+4. Builds, the floor of the working-build band first.
+5. Discoverability.
