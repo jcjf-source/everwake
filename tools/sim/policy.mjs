@@ -19,7 +19,8 @@ import { attunedOf, isAttuned } from '../../src/systems/waystones.js';
 import { groundOf } from '../../src/systems/tools.js';
 import { gatherOptions } from '../../src/systems/gathering.js';
 import { interactOptions } from '../../src/systems/pois.js';
-import { inSanctuaryWard } from '../../src/systems/enemies.js';
+import { attackOptions, inSanctuaryWard, shiesFrom } from '../../src/systems/enemies.js';
+import { threatOf } from '../../src/systems/threat.js';
 import { roomFor, countOf } from '../../src/systems/inventory.js';
 import { fromBattleAction } from '../../src/systems/battleFlow.js';
 import { craft, craftView } from '../../src/systems/crafting.js';
@@ -32,7 +33,7 @@ import { tierIndexOf } from '../../src/world/tiers.js';
 import { sceneEvent, scenePick } from '../../src/systems/sites.js';
 import { optionsOf, eventContextOf } from '../../src/systems/events.js';
 import { wakestormOf } from '../../src/systems/wakestorm.js';
-import { keepOf } from './battleBots.mjs';
+import { readerChoice } from './battleBots.mjs';
 
 /**
  * The strategies (W06: the Wake in place of G15's stamina and nights; W14
@@ -52,6 +53,11 @@ import { keepOf } from './battleBots.mjs';
  * Every strategy sets out from the attuned waystone farthest from the
  * sanctuary, as a player would once they have one (`setOutFrom`).
  */
+/** The share of health at which an explorer sets on a wary beast beside it (the `attack` action). */
+const WARY_HEALTH = 0.7;
+/** How far off (in hexes) a wary beast in sight is worth walking up to. */
+const WARY_REACH = 3;
+
 export const STRATEGIES = Object.freeze({
   cautious: Object.freeze({ id: 'cautious', turnAt: 60, homeHealth: 0.5, harmShare: 0.2, rush: false, holdHealth: 0.8, leaveAt: 10 }),
   greedy: Object.freeze({ id: 'greedy', turnAt: 100, homeHealth: 0.3, harmShare: 0.5, rush: false, holdHealth: 0.6, leaveAt: 15 }),
@@ -258,6 +264,8 @@ export function createExplorer(strategy) {
   let failures = 0;
   let exit = null; // the waystone it means to leave by, while heading home
   const tried = new Set(); // waystones whose hold it has started (one fled is not tried again)
+  let quarry = null; // the wary beast it is walking up to (its id)
+  const passed = new Set(); // wary beasts it has walked up to, or couldn't
 
   function headHome(game, reason) {
     if (mode === 'home') return;
@@ -343,6 +351,24 @@ export function createExplorer(strategy) {
       if (poi) return { type: 'interact', at: poi.at };
       const node = gatherOptions(game).find((n) => wanted(game, n.node.resource));
       if (node) return { type: 'gather', at: node.at };
+      // A wary beast beside it (systems/enemies.js shiesFrom: one that reads "beneath you" and won't start the
+      // fight itself): set on it for what it leaves, while in good health. Not an elite holding back on the
+      // first expedition: that reads above "beneath".
+      if (game.player.health >= WARY_HEALTH * game.player.maxHealth) {
+        const prey = attackOptions(game).find((o) => game.memory.isVisible(o.at) && shiesFrom(game, o.enemy) && threatOf(game, o.enemy) === 'beneath');
+        if (prey) { path = []; quarry = null; return { type: 'attack', at: prey.at }; }
+        // One in sight a few steps off: walk up to it (once each: one it can't reach is left be).
+        if (!quarry) {
+          const near = game.enemies.list.find((e) => e.health > 0 && !passed.has(e.id) && hexDistance(e.position, here) <= WARY_REACH
+            && game.memory.isVisible(e.position) && shiesFrom(game, e) && threatOf(game, e) === 'beneath');
+          if (near) {
+            passed.add(near.id);
+            const ways = DIRECTIONS.map((_, i) => routeTo(game, hexNeighbor(near.position, i))).filter((r) => r.status === 'ok' && r.path.length && r.path.length <= WARY_REACH + 1)
+              .sort((x, y) => x.path.length - y.path.length);
+            if (ways[0]) { quarry = near.id; path = ways[0].path; }
+          }
+        } else if (!path.length) quarry = null;
+      }
       if (!path.length) {
         target = pickTarget(game, strategy);
         if (!target) { headHome(game, 'explored'); return next(game); }
@@ -450,62 +476,33 @@ export function sceneChoice(game, { mastery = true, strategy = null } = {}) {
 // ---------------------------------------------------------------- battles
 
 const living = (b) => b.enemies().filter((e) => e.health > 0);
-const isCharged = (b, a) => a.type === 'pouch';
 const cardOf = (b, a) => (a.type === 'card' ? b.cardAt(a.index) : a.type === 'pouch' ? b.pouchCardAt?.(a.index)
   : a.type === 'skill' ? battleCardDef(b.turnState().skill?.card) : null);
-const costOf = (b, a) => (a.type === 'card' || a.type === 'pouch' ? cardOf(b, a).cost : a.type === 'attack' || a.type === 'skill' ? 0 : 1);
-
-/** The damage option `a` would deal in all, and how many enemies it would fell (0 for a non-attack). */
-function blowOf(b, a) {
-  const card = cardOf(b, a);
-  if (a.type !== 'attack' && !card?.attack) return { damage: 0, kills: 0 };
-  const foes = card?.attack?.all ? living(b) : living(b).filter((e) => e.id === a.target);
-  let damage = 0; let kills = 0; let back = 0;
-  for (const e of foes) {
-    const d = b.previewOn(a, e.id)?.damage ?? 0;
-    damage += d;
-    if (d >= e.health) kills += 1;
-    // A countering enemy left standing strikes back.
-    else back += b.previewCounter(e.id)?.each ?? 0;
-  }
-  return { damage, kills, back };
-}
-
 /**
  * The next battle action to take (pipeline form); called again and again
- * until the turn is ended. A turn is the bar (Attack or Guard, free, once)
- * and two hand cards; quick cards, pouch cards and items are not counted.
- * The policy, in order:
- *  - in danger (30% health or less): a Smoke Bomb, a heal, a potion, or
- *    Flee when the blows on their way won't finish you;
- *  - a quick card that costs nothing and is not a strike, on sight (one
- *    that gives energy only when the hand wants more than there is);
- *  - a blow that fells an enemy: the Attack first, then a quick strike,
- *    then a card;
- *  - **the bar**: Guard (or a blocking Skill) when what is coming beats
- *    the block you hold, but not into a Provoked enemy showing an attack
- *    unless the blow would kill; else the weapon's Skill whenever there is
- *    Glow for it, on the enemy that will strike; else the Attack (never on
- *    an enemy that would counter it for more than the block held). With a
- *    Twin-wick charm both may be used, so the Attack follows a Guard;
- *  - a quick strike, on sight, once the Attack has set up its Follow-up;
- *  - when what is coming would still hurt: a dodge against one heavy
- *    blow, else the block card that covers most of it;
- *  - a heal at half health or less;
- *  - a charged card that helps (Might, Ward, sleep), in a hard fight;
- *  - a charged strike that kills or hits a crowd (`spend: 'free'`: any that lands);
- *  - the attack that does most (statuses first): with two cards a turn a
- *    card is ranked by what it does, not by what it does for its energy;
- *  - any block left to play, a quick card that costs energy with what is
- *    left, then End turn, keeping what `keepOf` says (tools/sim/battleBots.mjs).
+ * until the turn is ended. In order:
+ *  - in danger (30% health or less, with a blow coming): a Smoke Bomb when
+ *    the blow would kill, else a heal card, else the biggest heal in the pack;
+ *  - a fight dragging on (turn 40): Flee;
+ *  - **the turn itself: the reader's search** (tools/sim/battleBots.mjs
+ *    `readerChoice`). It plays out every order of the bar, the Skill, the
+ *    cards and the enemies' answer on copies of the fight and takes the first
+ *    step of the best line, so what an enemy's trait does to a blow (Scatter,
+ *    Thick hide, Brittle), what blocking a Provoked one costs, a counter and
+ *    the Glow a Skill spends are all weighed as they fall;
+ *  - nothing left to do, at a quarter health with a blow coming that won't
+ *    kill: Flee.
+ *
+ * (Until 2026-12-08 the turn was a list of rules: Guard whenever a blow was
+ * coming, then blocks, then strikes. It never used the bar's Attack or the
+ * Skill while anything threatened, so it lost to a flock beside anything
+ * else: two crow flocks 23% won, a bear and crows 1%; the search wins both.)
  *
  * Charged cards (the pouch: few uses for the whole expedition) are kept for
  * **hard fights** (`hardFight`): a guard, an elite, a champion, the Hound,
  * a guardian, three foes or more, foes with half again your health between
  * them, or you at half health. There (and always with `spend: 'free'`)
- * they are played like any other card; elsewhere only to finish a fight or
- * hit a crowd. Before this, the bots kept them for so long that a charge
- * was spent about once in five fights with a pouch.
+ * the search may play them like any other card; elsewhere it leaves them be.
  */
 
 /** Is the battle under way a hard one, worth spending charges on? */
@@ -522,18 +519,14 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
   const b = game.battle;
   const opts = b.options();
   const p = b.player();
-  const turn = b.turnState();
   const share = p.health / p.maxHealth;
   const foes = living(b);
   const pick = (a) => fromBattleAction(a);
   const find = (f) => opts.find(f);
-  const cards = opts.filter((a) => a.type === 'card' || a.type === 'pouch');
   // Charged cards play as any other in a hard fight (or with spend: 'free').
   const useCharged = spend === 'free' || hardFight(game);
-  const allowed = (a) => useCharged || !isCharged(b, a);
   /** What the enemies' shown attacks would take past your block and dodge. */
   const blows = foes.map((e) => b.previewIntent(e.id)?.total ?? 0).sort((x, y) => y - x);
-  const heaviest = blows[0] ?? 0;
   const coming = blows.slice(p.dodge).reduce((n, x) => n + x, 0);
   const need = Math.max(0, coming - p.block);
 
@@ -553,105 +546,16 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
     if (flee) return pick(flee);
   }
 
-  // The enemy to aim at: one that will strike, weakest first.
-  const aim = (a) => {
-    const e = foes.find((x) => x.id === a.target);
-    return e ? (b.previewIntent(e.id) ? 0 : 1000) + e.health : 0;
-  };
-  // Quick cards (they are not counted) that cost nothing and are not strikes: on sight. One that gives
-  // energy only when the cards that count want more than there is.
-  const isQuick = (a) => a.type === 'card' && !!cardOf(b, a).quick && !cardOf(b, a).fleeAnywhere;
-  const wants = b.handCards().filter((c) => !c.quick).map((c) => c.cost).sort((x, y) => y - x).slice(0, Math.max(0, turn.limit - turn.played)).reduce((n, x) => n + x, 0);
-  const idle = (c) => c.energy && !c.draw && !c.heal && wants <= p.energy;
-  const free = cards.filter((a) => isQuick(a) && cardOf(b, a).cost === 0 && !cardOf(b, a).attack && !idle(cardOf(b, a))).sort((x, y) => aim(x) - aim(y))[0];
-  if (free) return pick(free);
-
-  const strikes = opts.filter((a) => a.type === 'attack' || ((a.type === 'card' || a.type === 'pouch' || a.type === 'skill') && cardOf(b, a)?.attack))
-    .map((a) => ({ a, ...blowOf(b, a), cost: costOf(b, a), charged: isCharged(b, a), bar: a.type === 'attack' || a.type === 'skill', quick: isQuick(a) }))
-    // A blow that a counter would answer for more than the block held is not worth it unless it kills.
-    .map((x) => ({ ...x, costly: (b.player().dodge > 0 ? 0 : Math.max(0, x.back - p.block)) >= 2 }));
-  const safe = strikes.filter((x) => !x.costly || x.kills > 0);
-  // A blow that fells an enemy (the Attack first, then a quick strike, a gear blow before a charged one, the cheapest first).
-  const kill = strikes.filter((x) => x.kills > 0 && (!x.charged || useCharged || foes.length === x.kills))
-    .sort((x, y) => y.kills - x.kills || Number(y.bar) - Number(x.bar) || Number(y.quick) - Number(x.quick) || Number(x.charged) - Number(y.charged) || x.cost - y.cost)[0];
-  if (kill) return pick(kill.a);
-
-  // Block now would anger a Provoked enemy that shows an attack (a bear): only when the blow would otherwise kill.
-  const provokes = foes.some((e) => ENEMY_TYPES[e.type]?.trait?.id === 'provoked' && e.intent?.kind === 'attack' && !(e.lulled > 0));
-  const shield = need > 0 && (!provokes || need >= p.health);
-  // The bar: Guard first when blows are coming (a blocking Skill in its place), then the weapon's Skill whenever
-  // there is Glow for it, on the enemy that will strike, then the Attack.
-  const guard = find((a) => a.type === 'guard');
-  const skills = opts.filter((a) => a.type === 'skill');
-  const sk = skills.length ? cardOf(b, skills[0]) : null;
-  if (sk?.block && shield) return pick(skills[0]);
-  if (guard && shield) return pick(guard);
-  if (skills.length) {
-    const struck = strikes.filter((x) => x.a.type === 'skill' && !x.costly).sort((x, y) => aim(x.a) - aim(y.a))[0];
-    if (struck) return pick(struck.a);
-    if (!sk?.attack && !sk?.block) return pick(skills[0]);
-  }
-  const attack = safe.filter((x) => x.bar && x.damage > 0).sort((x, y) => aim(x.a) - aim(y.a))[0];
-  if (attack) return pick(attack.a);
-  // A quick strike, once the Attack has gone first (Follow-up).
-  const jab = safe.filter((x) => x.quick && x.cost === 0 && x.damage > 0).sort((x, y) => y.damage - x.damage || aim(x.a) - aim(y.a))[0];
-  if (jab) return pick(jab.a);
-
-  // What is coming would hurt: dodge one heavy blow, else block.
-  const guards = cards.filter((a) => allowed(a) && !cardOf(b, a).attack && (cardOf(b, a).block || cardOf(b, a).dodge))
-    // Gear first: a charged block only when no gear one is in hand.
-    .sort((x, y) => Number(isCharged(b, x)) - Number(isCharged(b, y)));
-  if (need >= 3 || (need > 0 && need >= p.health)) {
-    const dodge = guards.find((a) => cardOf(b, a).dodge);
-    if (dodge && p.dodge === 0 && heaviest >= 6 && heaviest * 2 >= coming) return pick(dodge);
-    // The one that covers most of it, the cheapest of those.
-    const covers = (a) => Math.min(need, cardOf(b, a).block);
-    const blockers = guards.filter((a) => cardOf(b, a).block)
-      .sort((x, y) => covers(y) - covers(x) || cardOf(b, x).cost - cardOf(b, y).cost);
-    if (blockers[0]) return pick(blockers[0]);
-    if (dodge && p.dodge === 0) return pick(dodge);
-  }
-  if (share <= 0.5) {
-    const surge = find((a) => cardOf(b, a)?.heal);
-    if (surge) return pick(surge);
-  }
-
-  // A charged card that helps for the rest of the fight (Might, Ward) or stops the heaviest blow (sleep), in a hard fight.
-  if (useCharged) {
-    const helps = cards.filter((a) => isCharged(b, a) && !cardOf(b, a).attack && !cardOf(b, a).heal && !cardOf(b, a).block && !cardOf(b, a).fleeAnywhere);
-    // Aimed at the enemy with the heaviest blow coming.
-    const heavy = (a) => (a.target === undefined ? 0 : -(b.previewIntent(a.target)?.total ?? 0));
-    const help = helps.sort((x, y) => heavy(x) - heavy(y))[0];
-    if (help) return pick(help);
-  }
-
-  // A charged strike that hits two or more.
-  const crowd = safe.filter((x) => x.charged && ((cardOf(b, x.a).attack.all && foes.length >= 2) || (spend === 'free' && x.damage > 0)))
-    .sort((x, y) => y.damage - x.damage)[0];
-  if (crowd) return pick(crowd.a);
-
-  // The gear attack that does most (the cheapest of those); a card that leaves a status goes first.
-  const status = (a) => { const c = cardOf(b, a); return c && (c.expose || c.bleed || c.stagger) ? 1 : 0; };
-  const best = safe.filter((x) => (!x.charged || useCharged) && x.damage > 0)
-    .sort((x, y) => status(y.a) - status(x.a) || y.damage - x.damage || x.cost - y.cost || aim(x.a) - aim(y.a))[0];
-  if (best) return pick(best.a);
-  // Only countering enemies to hit: put block up first, so the next blow is safe.
-  if (strikes.some((x) => x.costly && x.damage > 0)) {
-    if (guard) return pick(guard);
-    const cover = p.energy >= 2 ? guards.find((a) => cardOf(b, a).block) ?? guards[0] : null;
-    if (cover) return pick(cover);
-  }
-  // Energy left and nothing to hit with: block with it.
-  if (need > 0 && guards[0]) return pick(guards[0]);
-  // A quick card that costs energy (it pays next turn), with what is left.
-  const later = cards.find((a) => isQuick(a) && !cardOf(b, a).attack && !idle(cardOf(b, a)));
-  if (later) return pick(later);
-  // Last, flee a fight that is going badly.
-  if (share <= 0.25 && need > 0 && need < p.health) {
-    const flee = find((a) => a.type === 'flee');
+  // The turn itself: the reader's search (tools/sim/battleBots.mjs), which plays out every order of the bar, the
+  // cards and the enemies' answer on copies of the fight, so a trait, a counter and a Skill are weighed as they
+  // fall. A pouch card is left out of it unless this is a hard fight.
+  const choice = readerChoice(b, (o) => o.type !== 'pouch' || useCharged);
+  // Nothing left to do and the fight going badly: flee it.
+  if (choice.type === 'endTurn' && share <= 0.25 && need > 0 && need < p.health) {
+    const flee = find((x) => x.type === 'flee');
     if (flee) return pick(flee);
   }
-  return pick({ type: 'endTurn', keep: keepOf(b) });
+  return pick(choice);
 }
 
 // ---------------------------------------------------------------- the sanctuary

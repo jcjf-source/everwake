@@ -223,7 +223,7 @@ function plainHeld(x, ctx) {
 }
 
 /** The best line for this turn: every order of play, the enemies' answer, and the trade it makes (`extra`: more to count, a style's; `health`: what a point of its own health is worth). */
-function reader(b, extra = null, health = HEALTH_WEIGHT) {
+function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null) {
   const before = { foes: foeHealth(b), health: b.player().health, used: b.used(), rage: foeRage(b) };
   // What an item spent this turn costs: hurt enough, a little less than it heals; else more, so only to live.
   const price = before.health <= DRINK_AT * b.player().maxHealth ? ITEM_PRICE : LIVE_PRICE;
@@ -244,7 +244,7 @@ function reader(b, extra = null, health = HEALTH_WEIGHT) {
     return [...opts, ...opts.filter((o) => o.type === 'card' && hand[o.index]?.kindle).map((o) => ({ ...o, kindle: false }))];
   };
   const walk = (x, first, depth) => {
-    const opts = choices(x).filter((o) => o.type !== 'flee' && !(o.type === 'use' && !worthUsing(x, o.item)));
+    const opts = choices(x).filter((o) => o.type !== 'flee' && !(o.type === 'use' && !worthUsing(x, o.item)) && (!allow || allow(o)));
     for (let i = 0; i < opts.length; i++) {
       const o = opts[i];
       const a = o.type === 'endTurn' ? endTurnOf(x) : o;
@@ -281,6 +281,19 @@ function deckShape(cards) {
     else if (a) strikes += n * (a.hits ?? 1);
   }
   return { strikes, spells };
+}
+
+/**
+ * The plain reader's choice for a battle met in play (the expedition sim, tools/sim/policy.mjs), its deck counted
+ * from the battle itself. `allow(option)`: an option it may not take is left out of the search (a pouch card
+ * being kept for a harder fight).
+ */
+export function readerChoice(b, allow = null) {
+  const s = b.serialize();
+  const cards = {};
+  for (const id of [...s.draw, ...s.hand, ...s.discard]) cards[id] = (cards[id] ?? 0) + 1;
+  const ctx = deckShape(cards);
+  return reader(b, (x) => plainHeld(x, ctx), HEALTH_WEIGHT, allow);
 }
 
 const styled = (style) => (b, ctx) => reader(b, (x) => held(x, ctx, style), style.health);
