@@ -213,6 +213,26 @@
 .battle-card__number[data-tone="spell"] .glyph { color: #d8a8ff; }
 .battle-card__number[data-tone="block"] .glyph { color: #a8d0f0; }
 .battle-card__number[data-tone="ward"] .glyph { color: #c8bcff; }
+/* In a fight a card's text opens with what it comes to now, a line for each number (ui/cardFace.js aboutLines), at the left where the fan never covers it; the chips on the picture are for cards too small to show text (the pouch belt). */
+.battle-hand .battle-card__numbers { display: none; }
+.battle-card__about.has-lines { flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; overflow: hidden; align-items: flex-start; align-content: normal; gap: calc(var(--card-w) * 0.012); padding-left: calc(var(--card-w) * 0.09); text-align: left; }
+.battle-card__line { font-size: max(calc(var(--card-w) * 0.098), 11.5px); line-height: 1.08; white-space: nowrap; }
+.battle-card__line b { font-size: 1.35em; font-weight: 800; font-variant-numeric: tabular-nums; }
+.battle-card__line .glyph { width: 0.95em; height: 0.95em; margin-left: 0.2em; vertical-align: -0.1em; color: #f4e2b0; }
+.battle-card__line[data-tone="damage"] b { color: #ff8a73; }
+.battle-card__line[data-tone="spell"] b { color: #d8a8ff; }
+.battle-card__line[data-tone="block"] b { color: #9ccdf4; }
+.battle-card__line[data-tone="ward"] b { color: #c8bcff; }
+.battle-card__line[data-tone="status"] b { color: #f0c46a; }
+.battle-card__rest { font-size: 0.92em; line-height: 1.15; color: #c9c1ac; }
+/* Three numbers, or two and a sentence (data-dense): the lines go two abreast, so the words under them keep their room. */
+.battle-card__about.has-lines[data-dense] { flex-direction: row; flex-wrap: wrap; align-content: flex-start; column-gap: calc(var(--card-w) * 0.06); }
+.battle-card__about.has-lines[data-dense] .battle-card__rest { flex-basis: 100%; }
+.battle-hand .battle-card__name[data-long] { font-size: calc(var(--card-w) * 0.09); white-space: nowrap; letter-spacing: 0; padding-inline: calc(var(--card-w) * 0.02); }
+/* A phone on its side rests the hand low, its text half off the screen: there the chips stay on the picture. */
+@media (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
+  .battle-hand .battle-card__numbers { display: flex; }
+}
 /* The keywords on a card: a dotted line says "tap or hover for what it means". */
 .battle-card__kw { font-weight: 700; text-decoration: underline dotted; text-underline-offset: 0.15em; }
 

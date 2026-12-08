@@ -63,7 +63,7 @@
 @media (max-width: 620px) {
   /* A card beside a tile's text on a phone: its name, picture and cost; the tile says the rest. */
   .event-pick--card .battle-card { --card-w: 6.4rem; }
-  .event-pick--card .battle-card__about, .event-pick--card .battle-card__foot { display: none; }
+  .event-pick--card .battle-card__about { display: none; }
   /* A small card's name: the band's whole width, never broken mid-word. */
   .event-pick--card .battle-card__name { font-size: max(calc(var(--card-w) * 0.105), 10px); padding-inline: calc(var(--card-w) * 0.03); margin-inline: calc(var(--card-w) * 0.04); overflow-wrap: normal; hyphens: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
@@ -184,17 +184,12 @@
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2px rgba(236, 208, 140, 0.8), 0 8px 18px rgba(0, 0, 0, 0.72);
 }
 
-/* Plates: a framed token under each figure, with what it will do in words. */
+/* Plates: no frame (css/battle.css). */
 .battle-plate {
-  padding: 5px 10px 6px;
-  border-radius: var(--r-md);
-  background: linear-gradient(180deg, rgba(30, 40, 35, 0.94), rgba(10, 15, 13, 0.94));
-  border-color: var(--gold-line);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   will-change: transform; /* moved every frame: its own layer, never repainted for it */
 }
 /* Health: glossy, framed, and a pale trail that shows the chunk just lost before it catches up. */
-.battle-bar { height: 20px; border: 2px solid #0a0f0d; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px #2c3a33; }
+.battle-bar { width: 92%; height: 20px; min-height: 20px; border: 2px solid #0a0f0d; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(232, 223, 200, 0.4), 0 2px 6px rgba(0, 0, 0, 0.6); }
 .battle-bar s { position: absolute; inset: 0 auto 0 0; background: #f4e2b0; opacity: 0.85; text-decoration: none; transition: width 0.5s ease-out 0.35s; }
 .battle-bar i { background: linear-gradient(#e88a72 0 45%, #b04a36 55%, #8a3526); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
 .battle-plate--you .battle-bar i { background: linear-gradient(#a8d0a0 0 45%, #6a9866 55%, #4c7448); }

@@ -12,6 +12,7 @@
  *   node tools/browser/battle-shot.mjs out.png wolf --weapon hatchet  with that weapon in hand (or: none, bare-handed)
  *   node tools/browser/battle-shot.mjs out.png --map --pack shortSword,spear   the Pack dialog on the map, with those carried spare
  *   node tools/browser/battle-shot.mjs out.png wolf --keep            Keep pressed and a card marked to keep (with --cards 2: keeping on by itself)
+ *   node tools/browser/battle-shot.mjs out.png wolf --css look.css      a stylesheet laid over the page first (a mockup)
  *   node tools/browser/battle-shot.mjs out.png --elite warded     a fight with an elite of the world's (or: champion)
  *   node tools/browser/battle-shot.mjs out.png --elite any --map   that elite on the map, two hexes off
  *
@@ -100,6 +101,8 @@ if (deck) game.player.deck = { techniques: deck.split(','), honed: [], cut: { sl
 // --pouch [a,b]: charged cards on the belt (the debug pouch when none are named).
 if (args.includes('--pouch') && !mapOnly) {
   const ids = flag('pouch', '');
+  // More than two named: the Bandolier bought as far as it goes, so a full belt can be seen.
+  if (ids && !ids.startsWith('--') && ids.split(',').length > 2) game.progress.upgrades = { ...game.progress.upgrades, bandolier: 2 };
   if (ids && !ids.startsWith('--')) fillDebugPouch(game, ids.split(',')); else fillDebugPouch(game);
 }
 if (!mapOnly) startBattle(game, foes);
@@ -157,6 +160,12 @@ try {
     const small = [...document.querySelectorAll('#battle-bar button:not([hidden]), #battle-basics button, #battle-pouch button, .battle-pile')].map((b) => [b.id || b.dataset.key || b.className.split(' ')[0], b.getBoundingClientRect()])
       .filter(([, b]) => b.width > 0 && (b.width < 44 || b.height < 44)).map(([n, b]) => n + ' ' + Math.round(b.width) + 'x' + Math.round(b.height));
     return { attack: r('.battle-act--attack'), guard: r('.battle-act--guard'), skill: document.querySelector('.battle-act--skill').hidden ? null : { ...r('.battle-act--skill'), text: [...document.querySelector('.battle-act--skill').querySelectorAll('span')].map((n) => n.textContent).filter(Boolean).join(' / ') }, glow: { ...r('#battle-glow'), label: document.getElementById('battle-glow').getAttribute('aria-label'), pips: [...document.querySelectorAll('.battle-glow__pip')].map((p) => (p.classList.contains('is-going') ? 'x' : p.classList.contains('is-coming') ? '+' : p.classList.contains('is-lit') ? 'o' : '.')).join('') }, plays: r('#battle-plays'), keep: r('#battle-keep'), small, end: document.querySelector('#battle-basics [data-kind="endTurn"]')?.textContent, platesBottom: Math.round(Math.max(...plates.map((p) => p.bottom))), plateWidth: Math.round(plates[0]?.width ?? 0), barTop: r('#battle-bar')?.top, pouchTop: r('#battle-pouch')?.top ?? null, basics: r('#battle-basics') }; })())`));
+  // --css file: a stylesheet laid over the page before the shot (a mockup of a look, tools/browser/mockups).
+  const cssFile = flag('css', null);
+  if (cssFile) { const { readFileSync } = await import('node:fs'); await s.ev(`(() => { const st = document.createElement('style'); st.textContent = ${JSON.stringify(readFileSync(cssFile, 'utf8'))}; document.head.append(st); })()`); await s.wait(500); }
+  // --js file: a script run in the page before the shot (a mockup that needs more than a stylesheet).
+  const jsFile = flag('js', null);
+  if (jsFile) { const { readFileSync } = await import('node:fs'); await s.ev(`(() => { ${readFileSync(jsFile, 'utf8')} })()`); await s.wait(400); }
   await s.screenshot(out);
   const errs = s.logs.filter((l) => /EXC|error/i.test(l));
   console.log(errs.length ? `console: ${errs.join(' | ')}` : `wrote ${out}`);

@@ -1,0 +1,11 @@
+/* A: no plate. The name floats over the head; a bare health bar and the icons sit under the figure. */
+:root { --lift: 186px; }
+@media (max-width: 600px) { :root { --lift: 150px; } }
+@media (max-height: 500px) { :root { --lift: 128px; } }
+.battle-plate { background: none !important; border-color: transparent !important; box-shadow: none !important; animation: none !important; padding: 0 !important; gap: 3px; }
+.battle-plate__name { position: absolute; left: 50%; bottom: calc(100% + var(--lift)); transform: translateX(-50%); display: block !important; max-width: none !important; white-space: nowrap; font-size: 1.05rem !important; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.9); }
+.battle-plate--you .battle-plate__name { display: none !important; }
+.battle-bar { width: 88%; height: 18px; min-height: 18px; border-color: rgba(232, 223, 200, 0.45); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+.battle-bar b { line-height: 16px; }
+.battle-tag { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
+.battle-enemy__intent { text-shadow: 0 1px 2px #000, 0 0 6px rgba(0, 0, 0, 0.9); }

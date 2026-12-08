@@ -5,6 +5,30 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### A card in the hand says its numbers in its text
+- **No chips on the picture** in the hand. A card's text opens with a line for each thing it comes to now on the selected enemy, worked out: "Deal **4**" (red; purple for a spell; a skull if it fells), "**5** block", "Ward **3**", "Bleed **3**", "Expose **2** turns" (`aboutLines`, `setCardNumbers`, src/ui/cardFace.js; css/clarity.css `.battle-card__line`). The lines stand at the left, where the fan never covers them.
+- **The words under them are what the lines don't say:** "Strike, and Bleed 3." leaves nothing; "Strike; +2 attack for each Bleed on the enemy." leaves its second half; a Follow-up, a Kindled extra and next turn's are never taken for said; a sentence it can't read stays whole. Outside a fight (a pick, the Pack) a card reads as written.
+- Three numbers, or two and a sentence, go two abreast (`data-dense`); a name over 12 letters is set smaller on one line in the hand, so it doesn't cover them.
+- The pouch belt's small cards have no text and keep their chips.
+- **No foot line on any card** (it said its rarity and kind: "rare technique", "charged · 2 uses"). Its rarity is in its gem, its cost's ring and its edge; its kind in its name strip's colour; a charged card's uses in the belt's pips. The text takes the room.
+- Mockups of the three looks tried: tools/browser/mockups/card-numbers/ (`battle-shot.mjs --js file` runs a script in the page first).
+
+### The plates lose their box, and names stand over heads
+- **No plate.** Under a figure there is a bare health bar, its icons and (when there is one) what it will do; the framed box is gone (css/battle.css `.battle-plate`, css/polish.css). What the box's edge said is on the bar's edge: gold for the selected enemy and an elite, a glow for a heavy blow and for a turn that would kill you.
+- **Names over heads** (`nameLiftOf`, src/render/battleArt.js; `placePlates`, src/ui/battlePanel.js `--lift`): each enemy's name stands over its model and the mark of what it will do, by its own height. You have no name. Where a scene has no room over the heads, every name goes over its health bar instead (`.is-names-low`), and the figures are made up to a fifth smaller before that happens (`lineupTiltView`).
+- **The picture runs under the title** (`.battle-arena` fills the stage; `lineupTiltView` `top`): the figures are fitted under it as before, and the names use its height. `PLATE_ROOM` 140 → 88.
+- Mockups of the three looks tried: tools/browser/mockups/plates/ (`battle-shot.mjs --css file` lays a stylesheet over the page).
+
+### Statuses and traits on a plate are icons
+- **The plates** (src/ui/battlePanel.js `fillPlate`, css/battle.css `.battle-tag--icon`): under the health bar a status is its glyph and its number with no word (Bleed 3 is a drop and a 3), as Armour already was; a tap or a hover still says what it does, and the spoken label keeps the word. An elite's affix badge keeps its words ("Grows +1").
+- **Traits** (`tagTrait`, `tagGlyph`, src/ui/battleText.js): Thick hide, Brittle, Scatter and Provoked each have a glyph (src/ui/glyphs.js), ringed and first in the row. Dodging has its own glyph (`dodge`); it shared Block's.
+- **A plate says only what the number over the head can't.** A plain attack's line ("Attacks · 11") is gone (`battleEnemies` `plain`); a blow with a Bleed, a ward to break, a parry, a guard and a wait keep theirs. Your own plate (`battleThreat` `plate`) says "It would kill you" and what a counter sends back, no longer "24 coming"; the full words stay in `text` and on the plate's `data-coming` (tools/browser/check-world.mjs reads it).
+
+### Charged cards on the belt are cards
+- **The belt** (src/ui/battlePanel.js, css/battle.css `.battle-belt-card`): each charged card is a small card face (art, cost, numbers, name) with a pip under it for each charge, a spent one hollow. They were short text bars.
+- **Sizes:** 84px beside the bar on a wide screen, two abreast, a Bandolier's third and fourth in a second row over them; 58px in a row over the Glow on a phone; 46px with no name on a phone on its side. A row too wide for its room overlaps as a fan (`--n`, `--belt-w`).
+- `tools/browser/battle-shot.mjs --pouch a,b,c,d`: more than two named buys the Bandolier, so a full belt can be seen.
+
 ### The expedition sim's bots fight properly, and start fights
 - **Battles** (tools/sim/policy.mjs `battleChoice`): the turn is now the reader's search (`readerChoice`, tools/sim/battleBots.mjs), which plays every order of the bar, the Skill and the cards on copies of the fight, so a trait, a counter and a Skill are weighed as they fall. The danger rules (heal, Smoke Bomb, Flee) and the pouch's hard-fight rule stay. The old list of rules pressed Guard whenever a blow was coming, so in a fight with several enemies it never used the Attack or the Skill: two crow flocks 23% won (now 100%), a bear and crows 1% (100%).
 - **The map** (`createExplorer`): it sets on a wary beast (`shiesFrom`, reading "beneath you") beside it, and walks up to one in sight within 3 hexes, at 70% health or more.

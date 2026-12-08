@@ -31,6 +31,7 @@ import { describeBundle, itemNoun, RULE_LINES } from './itemText.js';
 import { GEAR_AFFIXES, GEAR_AFFIX_IDS } from '../data/gearAffixes.js';
 import { chargedName } from './pouchText.js';
 import { KEYWORDS as CARD_KEYWORDS } from './cardFace.js';
+import { GLYPHS } from './glyphs.js';
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const nameOf = (type) => lower(ENEMY_TYPES[type].name);
@@ -293,13 +294,18 @@ export function tagAffix(tag) {
 /** The glyph a status word is drawn with (ui/glyphs.js). */
 const STATUS_GLYPH = Object.freeze({
   Armour: 'armour', Block: 'block', Ward: 'ward', Bleed: 'bleed', Burn: 'burn', Exposed: 'exposed', Staggered: 'staggered', Asleep: 'asleep',
-  Might: 'might', Focus: 'focus', Rage: 'enraged', Dodging: 'block',
+  Might: 'might', Focus: 'focus', Rage: 'enraged', Dodging: 'dodge',
 });
 
-/** The glyph a plate tag is drawn with: an affix's own, a status's, or null (a trait, in words). */
+/** The trait a plate tag names (data/enemies/types.js), or null. */
+export const tagTrait = (tag) => Object.values(ENEMY_TYPES).map((d) => d.trait).find((t) => t && t.name === tag) ?? null;
+
+/** The glyph a plate tag is drawn with: an affix's own, a trait's (by its id), a status's, or null. */
 export function tagGlyph(tag) {
   const affix = tagAffix(tag);
   if (affix) return affix;
+  const trait = tagTrait(tag);
+  if (trait) return Object.hasOwn(GLYPHS, trait.id) ? trait.id : null;
   return STATUS_GLYPH[String(tag ?? '').split(' ')[0]] ?? null;
 }
 
@@ -496,7 +502,7 @@ export function briefIntent(battle, e, narrow = false) {
 
 /**
  * What is coming at you this turn and how to say it under your figure:
- * `{ raw, taken, lethal, state, text, after, recoil }`. `taken` and `lethal`
+ * `{ raw, taken, lethal, state, text, plate, after, recoil }` (`text`: all of it in words; `plate`: the part the heart over your head doesn't show). `taken` and `lethal`
  * are the end of the turn done on a copy (systems/battle.js `preview`), so
  * block is spent in the order the enemies act; `raw` is their shown blows
  * with no block at all (previewTurn). `state`: '' nothing coming, 'safe'
@@ -531,7 +537,9 @@ export function battleThreat(battle, shown = null) {
       : { '': '', safe: `${raw} coming · all covered`, hurt: `${taken} coming${covered ? ` · ${covered} covered` : ''}`,
         lethal: taken > 0 ? `${taken} coming · ${kills}` : 'ending the turn would kill you' }[state];
   const text = [said, recoil ? `↩ −${recoil}` : '', died ? kills : ''].filter(Boolean).join(' · ');
-  return { ...t, raw, taken, lethal, state, text, after, recoil };
+  // Your plate says only what the heart over your head can't: that it would kill you, and what a counter sends back.
+  const plate = [lethal ? (taken > 0 || died ? 'It would kill you' : 'Ending the turn would kill you') : '', recoil ? `↩ −${recoil}` : ''].filter(Boolean).join(' · ');
+  return { ...t, raw, taken, lethal, state, text, plate, after, recoil };
 }
 
 /** An enemy's statuses as short tags: `["Block 6", "Bleed 3"]`. */
@@ -549,7 +557,7 @@ export function enemyTags(e) {
 /**
  * The living enemies as the scene lists and draws them, in line order:
  * `[{ id, type, name, affixes, rank, health, maxHealth, intent, intentText, brief, briefShort, damage, counter, open, pose,
- * heavy, weight, progress, wait, tags, label }]` (`intent`: the step's kind; `brief`: it in a few
+ * heavy, weight, progress, wait, tags, label, plain }]` (`plain`: a blow with nothing to it but the number over its head, so its plate leaves `brief` out; `intent`: the step’s kind; `brief`: it in a few
  * words, and `briefShort` in two, for a narrow plate; `damage`: an attack's, as text, with no block; `counter`: what a countering enemy sends
  * back at each card, as text, and `counterTaken`: what of it would get past the block you hold; `open`: what blows on it gain while it is off balance; each null
  * otherwise. `pose`: how it carries itself; `heavy`: its blow is a third of your maximum health
@@ -566,6 +574,8 @@ export function battleEnemies(battle) {
     const back = battle.previewCounter(e.id);
     const open = e.intent?.kind === 'wait' ? e.intent.open ?? null : null;
     const own = enemyTags(e);
+    // A plain blow is all in the number over its head: its plate need not say it again (a Bleed with it, or a ward to break, it does).
+    const plain = e.intent?.kind === 'attack' && !e.intent.bleed && !e.intent.behind;
     const tags = [...affixTags(battle, e), ...own];
     const heavy = !!d && d.total * 3 >= you.maxHealth;
     // (A blow from behind a broken ward is no blow: nothing to show on the plate or on your health.)
@@ -573,7 +583,7 @@ export function battleEnemies(battle) {
     const wait = turnsToAttack(e);
     const length = ENEMY_TYPES[e.type].pattern.length;
     return {
-      brief: briefIntent(battle, e), briefShort: briefIntent(battle, e, true), pose: poseOf(e.intent, heavy), heavy,
+      brief: briefIntent(battle, e), briefShort: briefIntent(battle, e, true), plain, pose: poseOf(e.intent, heavy), heavy,
       weight: blow ? Math.min(1, blow.total / Math.max(1, you.health)) : 0,
       wait, progress: wait === null ? 0 : Math.max(0, Math.min(1, (length - wait) / Math.max(1, length - 1))),
       id: e.id, type: e.type, name: names.get(e.id), affixes: [...(e.affixes ?? [])], rank: rankOf(e.affixes)?.id ?? null, health: e.health, maxHealth: e.maxHealth,

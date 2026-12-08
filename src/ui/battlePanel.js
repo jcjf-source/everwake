@@ -51,12 +51,12 @@
  */
 import { attachCanvasSurface } from '../render/canvasSurface.js';
 import { hexToScreen, screenToHex } from '../render/gridView.js';
-import { drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTiltView, lineupTiltGround, LINEUP_PLAYER } from '../render/battleArt.js';
+import { drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTiltView, lineupTiltGround, nameLiftOf, LINEUP_PLAYER } from '../render/battleArt.js';
 import { hexEquals } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
 import {
   actionOf, battleAttackButton, battleGuardButton, battleSkillButton, battleGlow, battleKeepButton, battleKindleButton, battlePlays, battleEnemies, battleThreat, battleHandButtons, battlePouchButtons, battleBasicButtons,
-  battleTable, choiceButtons, describeBattleStatus, battleTermPills, describeHint, keepDue, keepToggled, pickChoice, shownOf, startChoice, tagNote, tagAffix, tagGlyph, turnIsSpent,
+  battleTable, choiceButtons, describeBattleStatus, battleTermPills, describeHint, keepDue, keepToggled, pickChoice, shownOf, startChoice, tagNote, tagAffix, tagGlyph, tagTrait, turnIsSpent,
 } from './battleText.js';
 import { battleFx, effectsAt, ribbonsOf, soundsOf, visualsAt, FX } from './battleFx.js';
 import { createCardFace } from './cardFace.js';
@@ -72,8 +72,8 @@ const END_HOLD = 700;
 const TOAST_MS = 4200;
 /** The longest the new hand waits after End turn for the enemies' acts to play (ms). */
 const DEAL_MAX_MS = 500;
-/** The room a figure's plate (name, health, statuses, intent) takes under its hex (CSS px), and the widest a plate is. */
-const PLATE_ROOM = 140;
+/** The room a figure's plate (health, statuses, intent; its name is over its head) takes under its hex (CSS px), and the widest a plate is. */
+const PLATE_ROOM = 88;
 /** The gap kept between the lowest plate and what is drawn over the arena's foot, when a plate needs more room than that (CSS px). */
 const PLATE_GAP = 8;
 const PLATE_MAX = 210;
@@ -121,6 +121,8 @@ export function createBattlePanel(el, handlers, report) {
   let plateRoom = PLATE_ROOM;
   /** The plates have changed since they were last measured; and by how much the lowest then ran over (Infinity: not yet measured). */
   let plateDirty = false;
+  /** The title over the head of the picture: the figures are fitted under it (render/battleArt.js lineupTiltView). */
+  const titleEl = el.dialog.querySelector('.battle-top');
   let plateOver = Infinity;
   /** Which enemy id stands in each place of the picture. Held still while effects play. */
   let slots = [];
@@ -190,11 +192,19 @@ export function createBattlePanel(el, handlers, report) {
   function placePlates(view) {
     const s = view.size;
     const width = Math.min(PLATE_MAX, Math.round(s * Math.sqrt(3) * 0.96));
+    let low = false;
     const put = (node, at) => {
       const c = hexToScreen(view, at);
       node.style.width = `${width}px`;
       // Under the hex: a tilted hex is shallower on screen.
-      node.style.transform = `translate(${Math.round(c.x - width / 2)}px, ${Math.round(c.y + s * (view.kind === 'tilt' ? 0.74 : 1.02))}px)`;
+      const under = s * (view.kind === 'tilt' ? 0.74 : 1.02);
+      node.style.transform = `translate(${Math.round(c.x - width / 2)}px, ${Math.round(c.y + under)}px)`;
+      // Its name over its head (css/battle.css --lift).
+      if (node !== el.you) {
+        const lift = nameLiftOf(s, node.dataset.type, view.kind === 'tilt');
+        if (lift > c.y - 18) low = true;
+        node.style.setProperty('--lift', `${Math.round(under + lift)}px`);
+      }
       node.classList.toggle('is-narrow', width < PLATE_NARROW);
     };
     put(el.you, LINEUP_PLAYER);
@@ -203,6 +213,8 @@ export function createBattlePanel(el, handlers, report) {
       node.hidden = i < 0;
       if (i >= 0) put(node, lineupHex(i));
     }
+    // A scene with no room over a head (a phone on its side): every name goes over its health bar instead.
+    el.enemies.classList.toggle('is-names-low', low);
   }
 
   /**
@@ -270,7 +282,7 @@ export function createBattlePanel(el, handlers, report) {
     const line = lineupTiles(slots.length);
     const g = terrain3d();
     const cover = coverOf();
-    lastView = g ? lineupTiltView(line, width, height, plateRoom, data.ground.terrain, cover) : lineupView(line, width, height, plateRoom, cover);
+    lastView = g ? lineupTiltView(line, width, height, plateRoom, data.ground.terrain, cover, titleEl ? Math.max(0, titleEl.getBoundingClientRect().bottom - el.canvas.getBoundingClientRect().top) : 0) : lineupView(line, width, height, plateRoom, cover);
     placePlates(lastView);
     // A plate grown past its room (an intent on three lines, a row more of statuses) would run under the belt or the bar:
     // the line is lifted to clear it, for the rest of the fight. (Where the line can go no higher, lifting changes nothing, and is left.)
@@ -383,8 +395,6 @@ export function createBattlePanel(el, handlers, report) {
   // ---------------------------------------------------------------- plates
 
   const part = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
-  /** Tags shown as a glyph and a number only (the word is in the note a tap gives). */
-  const COMPACT_TAGS = new Set(['Armour']);
   /**
    * Fill a plate: a name, a health bar, statuses, and (an enemy) what it will do, in a few words and in
    * two for a narrow plate. `losing`: the part of its health about to go; `after`: the health it would
@@ -428,13 +438,19 @@ export function createBattlePanel(el, handlers, report) {
         if (affix) chip.dataset.affix = affix;
         const g = tagGlyph(t);
         if (g) chip.append(glyphNode(g, 'glyph battle-tag__glyph'));
-        if (g && COMPACT_TAGS.has(word)) { chip.append(t.slice(word.length + 1)); chip.setAttribute('aria-label', t); } else chip.append(t);
+        // A status or a trait is its glyph, and its number if it has one, no word (a tap or a hover says what it does); an affix's badge keeps its words.
+        if (g && !affix) {
+          chip.classList.add('battle-tag--icon');
+          if (tagTrait(t)) chip.classList.add('battle-tag--trait'); else chip.append(t.slice(word.length + 1));
+          chip.setAttribute('aria-label', t);
+        } else chip.append(t);
         chip.title = tagNote(t);
         return chip;
       }));
     }
     setText(intentEl.children[0], intent ?? '');
     setText(intentEl.children[1], short ?? '');
+    intentEl.hidden = !intent && !short;
   }
   /**
    * "Your turn" or "Their turn" across the scene as the turn passes: in, a moment, out (css/polish.css).
@@ -481,7 +497,8 @@ export function createBattlePanel(el, handlers, report) {
   function renderPlates(enemies, table, threat, look) {
     el.you.hidden = false;
     el.you.dataset.threat = threat.state;
-    fillPlate(el.you, { name: 'You', health: table.health, maxHealth: table.maxHealth, tags: table.tags, intent: threat.text, losing: threat.after ?? threat.taken });
+    fillPlate(el.you, { name: 'You', health: table.health, maxHealth: table.maxHealth, tags: table.tags, intent: threat.plate, losing: threat.after ?? threat.taken });
+    el.you.dataset.coming = threat.text;
     for (const [id, node] of plates) {
       if (!enemies.some((e) => e.id === id)) { node.remove(); plates.delete(id); }
     }
@@ -495,6 +512,7 @@ export function createBattlePanel(el, handlers, report) {
       }
       node.dataset.enemy = e.type;
       node.dataset.intent = e.intent ?? '';
+      node.dataset.type = e.type;
       if (e.rank) node.dataset.elite = e.rank; else delete node.dataset.elite;
       node.toggleAttribute('data-open', !!e.open);
       node.toggleAttribute('data-heavy', !!e.heavy);
@@ -503,7 +521,7 @@ export function createBattlePanel(el, handlers, report) {
       const f = foes[e.id];
       const hit = f && (f.sum || f.damage > 0) ? f : null;
       fillPlate(node, {
-        name: e.name, health: e.health, maxHealth: e.maxHealth, tags: e.tags, intent: e.brief, short: e.briefShort,
+        name: e.name, health: e.health, maxHealth: e.maxHealth, tags: e.tags, intent: e.plain ? '' : e.brief, short: e.plain ? '' : e.briefShort,
         losing: hit ? hit.damage : 0, after: hit ? hit.after : null, lethal: !!hit?.lethal,
       });
     }
@@ -678,25 +696,27 @@ export function createBattlePanel(el, handlers, report) {
       hand.sync(cards, { fresh: !!how.fresh, delay: how.delay ?? 0 });
       if (pouchBelt) {
         pouchBelt.hidden = belt.length === 0;
+        pouchBelt.style.setProperty('--n', String(belt.length));
         pouchBelt.replaceChildren(...belt.map((c) => {
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'battle-belt-card hud-button hud-button--small';
+          btn.className = 'battle-belt-card';
           btn.dataset.key = `pouch${c.index}`;
           btn.dataset.pouch = String(c.index);
           btn.setAttribute('aria-label', c.label);
           btn.title = c.label;
           if (!c.enabled) { btn.dataset.disabled = 'true'; btn.setAttribute('aria-disabled', 'true'); }
-          const cost = document.createElement('span');
-          cost.className = 'battle-belt-card__cost';
-          cost.textContent = String(c.cost);
-          const name = document.createElement('span');
-          name.className = 'battle-belt-card__name';
-          name.textContent = c.title;
+          // A small card, as the hand's are, and a pip for each charge it holds (a spent one hollow).
+          const face = createCardFace({ ...cardFaceOf(c.card, { kind: 'charged', charges: c.charges }), numbers: c.numbers });
           const uses = document.createElement('span');
           uses.className = 'battle-belt-card__uses';
-          uses.textContent = `×${c.charges}`;
-          btn.append(cost, name, uses);
+          uses.setAttribute('aria-hidden', 'true');
+          for (let i = 0; i < Math.max(c.charges, c.maxCharges ?? 0); i++) {
+            const pip = document.createElement('span');
+            pip.className = `battle-belt-card__pip${i < c.charges ? ' is-lit' : ''}`;
+            uses.append(pip);
+          }
+          btn.append(face, uses);
           return btn;
         }));
       }
