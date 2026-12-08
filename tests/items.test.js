@@ -306,8 +306,8 @@ test('off-hand pieces and charms: worn in their slots, they add to the stats, th
   // (The legendaries have their own test: tests/loot.test.js.)
   const offhands = ITEM_IDS.filter((id) => ITEMS[id].kind === 'offhand' && !ITEMS[id].legendary);
   const charms = ITEM_IDS.filter((id) => ITEMS[id].kind === 'charm' && !ITEMS[id].legendary);
-  assert.deepEqual(offhands, ['buckler', 'parryingDagger', 'torch', 'emberStone']);
-  assert.deepEqual(charms, ['haresFoot', 'bronzeToken', 'ironRing', 'boneTalisman']);
+  assert.deepEqual(offhands, ['buckler', 'parryingDagger', 'torch', 'emberStone', 'kiteShield', 'weightedNet', 'smokePot', 'bookOfMarks']);
+  assert.deepEqual(charms, ['haresFoot', 'bronzeToken', 'ironRing', 'boneTalisman', 'redThread', 'cinderLocket', 'watchersBead', 'mothWing']);
   for (const id of offhands) assert.ok(Object.keys(ITEMS[id].battleCards ?? {}).length > 0, `${id} gives a card`);
   for (const id of charms) assert.ok(!ITEMS[id].battleCards && Object.keys(ITEMS[id].rules).length === 1, `${id}: one passive, no cards`);
   for (const id of [...offhands, ...charms]) assert.deepEqual(validateItem(ITEMS[id]), [], id);

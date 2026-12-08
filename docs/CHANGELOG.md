@@ -5,6 +5,21 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Eight more weapons (data only; not yet tuned)
+- **Physical:** the **Maul** (Crush, attack 4; Bash ×2; skill Ring the Bell for 4 Glow: strike every enemy and Stagger each), the **Pitch hook** (Hook, 2; Brand ×2, Hack; Douse for 3: Burn 3 and it takes its Burn at once; its Attack adds Burn 2), the **Quarterstaff** (Thump, 2; Lunge ×2, Brace ×2; Turning Staff for 2: 6 block and Stagger; 1 more Glow to start a fight), the **Javelins** (Throw, 2; Stab ×3; Volley for 2: strike twice, 2 to every other enemy; its Attack can't be countered).
+- **Magic:** the **Duelling blade** (Touch, 2; Slash ×2, Probe ×2; Through the Gap for 2, a spell that grows with Exposed; after Attack the next strike deals 2 more), the **Sickle** (Reap, 2; Hack ×2, Slash; Harvest for 3, a spell on every enemy with Bleed 2 each), the **Bloodletter** (Nick, 2; Stab ×2, Let Blood: lose 2 health for 2 Focus; Drink Deep for 3, a spell that heals what it deals), the **Warden's rod** (Tap, 1; Veil ×2, Stilling Sign, Attune; Still Word for 3, a quiet spell with Ward 3; Spell hush 1). Six of the fourteen weapons now use magic.
+- **Where they drop:** the quarterstaff, javelins and pitch hook from the Inner Wilds; the maul, duelling blade and sickle from the Mid Wilds; the bloodletter and warden's rod only in the Deep Frontier.
+- **Loot:** an affix that would add nothing to its base (a rider the weapon already has, as high) is never rolled on it.
+
+### Four more off-hands and four more charms (data only; not yet tuned)
+- **Off-hands:** the **Kite shield** (defense 2; Hold Fast, Bash), the **Weighted net** (Probe; Exposed enemies take 1 more), the **Smoke pot** (Sidestep ×2), the **Book of marks** (Veil, Attune).
+- **Charms:** the **Red thread** (Bleed +1), the **Cinder locket** (Burn +1), the **Watcher's bead** (Exposed enemies take 1 more), the **Moth wing** (Spell hush 1).
+- **Where they drop:** the smoke pot, net, red thread and watcher's bead from the Inner Wilds; all eight from the Mid Wilds; the kite shield, book, locket and moth wing most often in the Deep Frontier.
+
+### Five more armour pieces (data only; not yet tuned)
+- The **Hide vest** (defense 1; Brace ×2, Sidestep; thorns 1), **Hunter's leathers** (defense 1; Sidestep ×2, Brace, Stab), the **Scale coat** (defense 3; Brace ×2, Hold Fast ×2, and no Sidestep), the **Ashen robe** (defense 1; Brace ×2, Veil, Attune; Focus 1 to start a fight), the **Lantern-bearer's coat** (defense 1; Brace ×3, Sidestep; Guard gives 1 more Glow).
+- **Where they drop:** the vest and leathers from the Inner Wilds; the scale coat, robe and coat from the Mid Wilds, most often in the Deep Frontier. Armour is about a quarter of the gear found again (24%, 24%, 22% by tier), as it was before the new weapons.
+
 ### Balance review fixes (the lab and bots; no sims run)
 - Five read-only reviewers checked the tuning pass (findings in the Everwake project, `claude/combat-balance-review.md`). The measurement mistakes they found are fixed; the game changes they suggest wait for sims.
 - **Kindled Bulwark** is back to Ward 3, **Kindled Cinder** to Burn 5 (honed: Burn 5, kindled Burn 8).

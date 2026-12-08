@@ -113,6 +113,34 @@ export function torch(x, y, rot, s = 1) {
   return at(x, y, rot, s, inner);
 }
 
+/** A maul from its grip end at (x, y), its haft along `rot`: a short haft and a heavy block of a head. */
+export function maul(x, y, rot, s = 1) {
+  const inner = line([[0, 0], [50, 0]], '#7a5436', 5.4) + line([[4, 0], [16, 0]], LEATHER, 6.4)
+    + poly([[44, -16], [64, -16], [64, 16], [44, 16]], STEEL[2])
+    + poly([[44, -16], [64, -16], [64, 0], [44, 0]], STEEL[1])
+    + poly([[46, -14], [52, -14], [52, 14], [46, 14]], STEEL[0], ' opacity="0.55"')
+    + line([[42, -17], [42, 17]], '#4a4640', 2.4) + line([[66, -17], [66, 17]], '#4a4640', 2.4);
+  return at(x, y, rot, s, inner);
+}
+
+/** A sickle from its grip end at (x, y), its handle along `rot`: a crescent of black iron. */
+export function sickle(x, y, rot, s = 1) {
+  const inner = line([[0, 0], [26, 0]], '#6f4f30', 5.4) + line([[24, 0], [30, 0]], '#4a4640', 6)
+    + `<path d="M28 -3C40 -44 86 -40 90 -8C76 -28 48 -28 34 4Z" fill="#6c7478"/>`
+    + `<path d="M90 -8C76 -28 48 -28 34 4L38 2C50 -20 74 -22 90 -8Z" fill="#9aa4a8"/>`
+    + `<path d="M28 -3C40 -44 86 -40 90 -8" fill="none" stroke="#c8d0d4" stroke-width="1" opacity="0.6"/>`;
+  return at(x, y, rot, s, inner);
+}
+
+/** A pitch hook from its grip end at (x, y), along `rot`: a haft, a rag of pitch, and a hook of iron. */
+export function hook(x, y, rot, s = 1) {
+  const inner = line([[0, 0], [48, 0]], '#7a5436', 5) + line([[46, 0], [62, 0]], STEEL[2], 3.6)
+    + poly([[38, -6], [52, -7], [52, 7], [38, 6]], '#3a2a1a') + line([[40, -6], [44, 6]], '#5a4430', 1.4) + line([[46, -7], [50, 7]], '#5a4430', 1.4)
+    + `<path d="M62 0C76 0 80 -16 70 -22C64 -25 58 -20 60 -14" fill="none" stroke="${STEEL[1]}" stroke-width="3.6" stroke-linecap="round"/>`
+    + poly([[58, -16], [62, -10], [56, -11]], STEEL[0]);
+  return at(x, y, rot, s, inner);
+}
+
 /** A faceted round shield at (cx, cy), radius r; `face`: four tones, light to dark. */
 export function shield(cx, cy, r, face = WOOD, rim = '#c9c2a8') {
   const v = (k, rr) => { const a = ((22.5 + 45 * k) * Math.PI) / 180; return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; };
@@ -362,6 +390,18 @@ const SCENES = {
   bash: () => ground() + streaks([[4, 34, 30, 34], [2, 58, 28, 58]], 0.5) + shield(54, 48, 26) + beast(112, 70, 0.75, 14) + stars(106, 40, 12) + spark(82, 48, 8),
   stab: () => ground() + streaks([[10, 46, 44, 46], [16, 58, 46, 58]], 0.45) + dagger(54, 54, -10, 48) + spark(106, 46, 6),
   brand: () => ground() + trail(24, 20, 72, 6, 112, 46, 0.7) + torch(34, 84, -42, 1.2) + flame(102, 62, 0.7) + spark(108, 40, 6),
+  // The later weapons' cards (data/items.js).
+  ringBell: () => ground(94, 0.4) + maul(24, 88, -52, 1.15) + burst(94, 70, 18) + rings(94, 56, 3, '#fff0d0') + stars(40, 24, 10) + stars(112, 24, 10),
+  douse: () => ground() + hook(18, 86, -46, 1.1) + burst(98, 56, 26, '#ffd890') + flame(98, 58, 1.2) + spark(112, 30, 4),
+  throughGap: () => ground() + runes(96, 46, 28, '#f0e4ff', 0.6) + target(96, 46, 18, '#ffd2b8') + sword(8, 62, -8, 72, { w: 2.6, guard: 9 }) + spark(96, 46, 7),
+  probe: () => ground() + target(100, 46, 16) + streaks([[4, 44, 26, 44], [6, 58, 26, 58]], 0.45) + sword(18, 54, -4, 64, { w: 2.6, guard: 9 }) + spark(100, 46, 5),
+  turningStaff: () => ground() + staff(4, 74, -22, 104, '#ffe8c0') + fade(0.7, ward(94, 48, 24, '#ffeec8')) + stars(106, 26, 10),
+  harvest: () => ground() + trail(4, 62, 67, -4, 130, 62, 0.6) + fade(0.6, runes(67, 44, 30, '#e0d0ff')) + sickle(26, 84, -34, 1) + drops([[24, 74, 4], [67, 80, 4], [110, 74, 4]]),
+  drinkDeep: () => beast(104, 80, 0.75) + thread(92, 56, 40, 64, '#ff9a8a', 10) + heart(28, 62, 0.9) + dagger(30, 26, 20, 36),
+  letBlood: () => dagger(16, 22, 38, 44) + drops([[66, 56, 6], [80, 70, 5], [58, 78, 4]]) + runes(98, 40, 18, '#f0e4ff', 0.8) + spark(98, 40, 5),
+  stillWord: () => ward(67, 50, 40, WARD, 0.55) + runes(67, 50, 28, '#e6dcff', 0.75) + circle(67, 50, 7, '#fffaf0') + circle(67, 50, 14, '#fffaf0', ' opacity="0.25"'),
+  stillingSign: () => runes(54, 52, 26, '#e6dcff', 0.7) + moon(54, 52, 12) + zees(84, 42, 0.9),
+  volley: () => streaks([[0, 22, 20, 26], [0, 48, 20, 50], [0, 72, 20, 70]], 0.45) + spear(6, 26, 6, 56, 0.75) + spear(10, 50, 1, 60, 0.75) + spear(4, 72, -4, 56, 0.75) + spark(120, 34, 5) + spark(124, 52, 5) + spark(118, 66, 5),
 
   // ---- techniques of the body
   rend: () => ground() + cuts(74, 46, 1.2) + sword(16, 86, -50, 50) + drops([[96, 78, 4], [86, 86, 3], [104, 66, 3]]),

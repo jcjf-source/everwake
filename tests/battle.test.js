@@ -1133,9 +1133,19 @@ test('Glow: the first blow of a round to reach your health takes 1, a counter in
 test('every weapon has a skill: a gear card outside its deck that doesn’t exhaust, for 2 Glow or more', () => {
   for (const id of WEAPONS) assert.deepEqual(validateSkill(ITEMS[id]), [], id);
   assert.deepEqual(Object.fromEntries(WEAPONS.map((id) => [id, [ITEMS[id].skill.card, ITEMS[id].skill.glow]])),
-    { huntingKnife: ['doubleCut', 2], shortSword: ['cleave', 2], hatchet: ['fell', 3], spear: ['setSpear', 2], ashStaff: ['ashbolt', 2] });
+    {
+      huntingKnife: ['doubleCut', 2], shortSword: ['cleave', 2], hatchet: ['fell', 3], spear: ['setSpear', 2], ashStaff: ['ashbolt', 2],
+      maul: ['ringBell', 4], pitchHook: ['douse', 3], duellingBlade: ['throughGap', 2], quarterstaff: ['turningStaff', 2],
+      sickle: ['harvest', 3], bloodletter: ['drinkDeep', 3], wardensRod: ['stillWord', 3], javelins: ['volley', 2],
+    });
   assert.deepEqual(WEAPONS.map((id) => ITEMS[id].battleCards),
-    [{ slash: 3, lunge: 1 }, { slash: 3, lunge: 1 }, { hack: 3 }, { thrust: 3 }, { spark: 3, lunge: 2, attune: 1 }], 'the cards left in each deck');
+    [{ slash: 3, lunge: 1 }, { slash: 3, lunge: 1 }, { hack: 3 }, { thrust: 3 }, { spark: 3, lunge: 2, attune: 1 },
+      { bash: 2 }, { brand: 2, hack: 1 }, { slash: 2, probe: 2 }, { lunge: 2, brace: 2 },
+      { hack: 2, slash: 1 }, { stab: 2, letBlood: 1 }, { veil: 2, stillingSign: 1, attune: 1 }, { stab: 3 }], 'the cards left in each deck');
+  // Six of the fourteen weapons are the wardens' craft: their skill or their deck holds magic.
+  const magic = (id) => [ITEMS[id].skill.card, ...Object.keys(ITEMS[id].battleCards)].some((c) => BATTLE_CARDS[c].school === 'magic' || BATTLE_CARDS[c].attack?.spell);
+  assert.deepEqual(ITEM_IDS.filter((id) => ITEMS[id].kind === 'weapon' && (magic(id) || ITEMS[id].rules?.spellAttack)),
+    ['ashStaff', 'duellingBlade', 'sickle', 'bloodletter', 'wardensRod', 'emberblade']);
   assert.equal(BATTLE_CARDS.chop, undefined, 'Chop is the hatchet’s Attack now; its card is Fell');
   assert.deepEqual([ITEMS.emberblade.verb, ITEMS.emberblade.attack, ITEMS.emberblade.skill, ITEMS.emberblade.battleCards],
     ['Sear', 3, { card: 'fell', glow: 3 }, { slash: 1, spark: 2, brand: 1 }], 'the Emberblade');

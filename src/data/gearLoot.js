@@ -28,7 +28,7 @@
  * weight here (an affix needs none: it is in every roll of its slots).
  */
 import { ITEMS, SLOTS, LEGENDARY_IDS, gearKey } from './items.js';
-import { GEAR_AFFIXES, GEAR_AFFIX_IDS, MAX_AFFIXES, MAX_PREFIXES, MAX_SUFFIXES, affixKind } from './gearAffixes.js';
+import { GEAR_AFFIXES, GEAR_AFFIX_IDS, MAX_AFFIXES, MAX_PREFIXES, MAX_SUFFIXES, ONCE_RULES, affixKind } from './gearAffixes.js';
 import { TIERS } from './expeditionTuning.js';
 import { hashInts } from '../core/rng.js';
 
@@ -37,7 +37,9 @@ export const GEAR_LOOT = Object.freeze({
   // Mostly one affix, at level 1; a plain piece about one time in three.
   inner: {
     bases: [[2, 'shortSword'], [2, 'hatchet'], [2, 'spear'], [1, 'ashStaff'], [2, 'ringMail'], [1, 'wardedCloak'], [1, 'huntingKnife'], [1, 'paddedJerkin'],
-      [1, 'buckler'], [1, 'parryingDagger'], [1, 'torch'], [1, 'haresFoot'], [1, 'boneTalisman']],
+      [2, 'quarterstaff'], [2, 'javelins'], [1, 'pitchHook'], [2, 'hideVest'], [1, 'huntersLeathers'],
+      [1, 'buckler'], [1, 'parryingDagger'], [1, 'torch'], [1, 'haresFoot'], [1, 'boneTalisman'],
+      [1, 'smokePot'], [1, 'weightedNet'], [1, 'redThread'], [1, 'watchersBead']],
     affixes: [[3, 0], [6, 1], [1, 2]],
     levels: [1],
     grade: [[18, 'plain'], [2, 'rider']],
@@ -45,7 +47,10 @@ export const GEAR_LOOT = Object.freeze({
   // Mostly two affixes, sometimes three; level 2 as often as level 1.
   mid: {
     bases: [[2, 'shortSword'], [2, 'hatchet'], [2, 'spear'], [2, 'ashStaff'], [2, 'ringMail'], [2, 'wardedCloak'], [1, 'huntingKnife'], [1, 'paddedJerkin'],
-      [1, 'buckler'], [1, 'parryingDagger'], [1, 'torch'], [1, 'emberStone'], [1, 'haresFoot'], [1, 'bronzeToken'], [1, 'ironRing'], [1, 'boneTalisman']],
+      [1, 'quarterstaff'], [2, 'javelins'], [2, 'pitchHook'], [2, 'maul'], [2, 'duellingBlade'], [1, 'sickle'],
+      [1, 'hideVest'], [1, 'huntersLeathers'], [1, 'scaleCoat'], [2, 'ashenRobe'], [1, 'lanternCoat'],
+      [1, 'buckler'], [1, 'parryingDagger'], [1, 'torch'], [1, 'emberStone'], [1, 'haresFoot'], [1, 'bronzeToken'], [1, 'ironRing'], [1, 'boneTalisman'],
+      [1, 'kiteShield'], [1, 'weightedNet'], [1, 'smokePot'], [1, 'bookOfMarks'], [1, 'redThread'], [1, 'cinderLocket'], [1, 'watchersBead'], [1, 'mothWing']],
     affixes: [[1, 0], [3, 1], [5, 2], [1, 3]],
     levels: [1, 1],
     grade: [[12, 'plain'], [6, 'rider'], [2, 'link']],
@@ -53,7 +58,10 @@ export const GEAR_LOOT = Object.freeze({
   // Never plain; mostly two affixes, and the top levels.
   deep: {
     bases: [[2, 'shortSword'], [2, 'hatchet'], [2, 'spear'], [2, 'ashStaff'], [2, 'ringMail'], [2, 'wardedCloak'],
-      [1, 'buckler'], [1, 'parryingDagger'], [1, 'torch'], [1, 'emberStone'], [1, 'haresFoot'], [1, 'bronzeToken'], [1, 'ironRing'], [1, 'boneTalisman']],
+      [1, 'javelins'], [1, 'pitchHook'], [2, 'maul'], [2, 'duellingBlade'], [2, 'sickle'], [2, 'bloodletter'], [2, 'wardensRod'],
+      [1, 'huntersLeathers'], [2, 'scaleCoat'], [2, 'ashenRobe'], [2, 'lanternCoat'],
+      [1, 'buckler'], [1, 'parryingDagger'], [1, 'torch'], [1, 'emberStone'], [1, 'haresFoot'], [1, 'bronzeToken'], [1, 'ironRing'], [1, 'boneTalisman'],
+      [2, 'kiteShield'], [1, 'weightedNet'], [2, 'bookOfMarks'], [1, 'redThread'], [2, 'cinderLocket'], [1, 'watchersBead'], [2, 'mothWing']],
     affixes: [[3, 1], [5, 2], [2, 3]],
     levels: [2, 2, 1],
     grade: [[6, 'plain'], [9, 'rider'], [5, 'link']],
@@ -131,11 +139,21 @@ function fits(id, chosen) {
 }
 
 /** Affixes skipped during random loot rolls on a given base so spell staves don't roll dead blade affixes. */
-const SKIP_AFFIXES = Object.freeze({ ashStaff: Object.freeze(['keen', 'serrated']) });
+const SKIP_AFFIXES = Object.freeze({ ashStaff: Object.freeze(['keen', 'serrated']), wardensRod: Object.freeze(['keen', 'serrated']) });
+
+/**
+ * Would affix `id` at `level` add nothing to base `base`? So when all it gives is rules counted once (ONCE_RULES)
+ * that the base already has, as high: Reaching on the javelins, whose Attack already can't be countered.
+ */
+export function addsNothing(base, id, level = 1) {
+  const l = GEAR_AFFIXES[id].levels[level - 1];
+  const has = ITEMS[base].rules ?? {};
+  return !l.attack && !l.defense && !!l.rules && Object.entries(l.rules).every(([k, n]) => ONCE_RULES.includes(k) && (has[k] ?? 0) >= n);
+}
 
 /** The affixes of `kind` ('rider', 'link' or 'number') that may go on a `slot` piece of base `base` with `chosen` on it already. */
 const openFor = (kind, slot, base, chosen) => GEAR_AFFIX_IDS.filter((id) => affixKind(id) === kind && GEAR_AFFIXES[id].slots.includes(slot)
-  && !(SKIP_AFFIXES[base] ?? []).includes(id) && fits(id, chosen));
+  && !(SKIP_AFFIXES[base] ?? []).includes(id) && !addsNothing(base, id) && fits(id, chosen));
 
 /**
  * Roll a piece of gear for `tier` from the hash `u32`: its item id

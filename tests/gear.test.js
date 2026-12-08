@@ -10,6 +10,7 @@ import { createGame, createTurnSystem } from '../src/core/game.js';
 import { ITEMS, ITEM_IDS, SLOTS, itemDef, slotOf, gearKey, gearProblem, gearRarity, baseOf, sortItems, validateItem, validateLootTable } from '../src/data/items.js';
 import { GEAR_AFFIXES, GEAR_AFFIX_IDS, GEAR_RULES, MAX_AFFIXES, gearAffixDef, validateAffix, gearRulesProblems } from '../src/data/gearAffixes.js';
 import { BATTLE_RULE_DEFAULTS } from '../src/data/relics.js';
+import { addsNothing, rollGear } from '../src/data/gearLoot.js';
 import { addItem, countOf, equip, unequip, equippedIn, equipmentBonus, gearRule, gearRules, createInventory } from '../src/systems/inventory.js';
 import { inventoryView, fillDebugGear, DEBUG_GEAR } from '../src/systems/items.js';
 import { playerStats } from '../src/systems/combat.js';
@@ -127,12 +128,22 @@ test('every affix makes a piece on every base of its slots, at every level', () 
         assert.ok(d, `${base} ${id} ${level}`);
         assert.deepEqual(validateItem(d), [], d.id);
         assert.ok(!/undefined|NaN/.test(`${d.name} ${itemText.bonusText(d.id)}`), d.id);
-        assert.notEqual(itemText.bonusText(d.id), itemText.bonusText(base), `${d.id} says what it adds`);
+        // (A rider the base already has, counted once, adds nothing, and is never rolled on it: below.)
+        if (!addsNothing(base, id, level)) assert.notEqual(itemText.bonusText(d.id), itemText.bonusText(base), `${d.id} says what it adds`);
         made += 1;
       }
     }
   }
   assert.ok(made > 50);
+});
+
+test('a rider a weapon already has is never rolled on it', () => {
+  assert.deepEqual(['javelins', 'pitchHook', 'duellingBlade', 'quarterstaff'].map((b) => GEAR_AFFIX_IDS.filter((id) => GEAR_AFFIXES[id].slots.includes('weapon') && addsNothing(b, id))),
+    [['reaching'], ['searing'], [], ['bright']], 'the opening (+3) still adds to the duelling blade’s own +2');
+  for (let u = 0; u < 3000; u++) {
+    const d = itemDef(rollGear(u, 'deep', { slot: 'weapon', grade: 'link' }));
+    for (const a of d.affixes ?? []) assert.ok(!addsNothing(d.base, a.id, a.level), d.id);
+  }
 });
 
 // ---------------------------------------------------------------- held and worn
