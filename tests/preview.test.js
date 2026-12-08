@@ -331,7 +331,8 @@ test('a preview tells the statuses a card gives, and what a counter costs you', 
 test('every weapon names its plain attack; a bare hand punches', () => {
   assert.deepEqual(
     Object.fromEntries(ITEM_IDS.filter((id) => ITEMS[id].kind === 'weapon').map((id) => [id, ITEMS[id].verb])),
-    { huntingKnife: 'Cut', shortSword: 'Swing', hatchet: 'Chop', spear: 'Jab', ashStaff: 'Rap', emberblade: 'Sear' },
+    { huntingKnife: 'Cut', shortSword: 'Swing', hatchet: 'Chop', spear: 'Jab', ashStaff: 'Rap',
+      maul: 'Crush', pitchHook: 'Hook', duellingBlade: 'Touch', quarterstaff: 'Thump', sickle: 'Reap', bloodletter: 'Nick', wardensRod: 'Tap', javelins: 'Throw', emberblade: 'Sear' },
   );
   assert.equal(UNARMED_VERB, 'Punch');
   assert.equal(attackVerbOf('hatchet'), 'Chop');

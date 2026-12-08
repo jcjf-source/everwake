@@ -21,7 +21,7 @@ import { masteredTechniques, isHonedForGood } from './deck.js';
 const onExpedition = (game) => game.expedition?.status === 'active';
 
 /** Affixes skipped when tempering a spell staff so it never gains dead blade affixes. */
-const SKIP_TEMPER = Object.freeze({ ashStaff: Object.freeze(['keen', 'serrated']) });
+const SKIP_TEMPER = Object.freeze({ ashStaff: Object.freeze(['keen', 'serrated']), wardensRod: Object.freeze(['keen', 'serrated']) });
 
 export const TEMPER_COST = Object.freeze({ insight: 20, stone: 2, wood: 1 });
 

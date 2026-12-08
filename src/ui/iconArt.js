@@ -15,7 +15,7 @@
  */
 import {
   f, poly, line, circle, at, fade, STEEL, GOLD, WOOD, LEATHER, BLOOD, FIRE, WARD, LEAF,
-  spark, sword, dagger, hatchet, spear, staff, torch, shield, stone, drops, flame, leaf, runes, flask, hourglass,
+  spark, sword, dagger, hatchet, spear, staff, torch, maul, sickle, hook, shield, stone, drops, flame, leaf, runes, flask, hourglass,
 } from './cardArt.js';
 import { baseOf } from '../data/items.js';
 
@@ -108,13 +108,41 @@ export const ICONS = Object.freeze({
   hatchet: () => hatchet(24, 84, -62, 1.05),
   spear: () => spear(14, 86, -45, 74, 1),
   ashStaff: () => staff(18, 88, -50, 66, '#f6e3a2'),
+  maul: () => maul(20, 86, -55, 1.15),
+  pitchHook: () => hook(18, 86, -52, 1.1) + spark(76, 20, 4),
+  duellingBlade: () => sword(22, 80, -45, 74, { w: 2.4, guard: 9 }) + fade(0.7, runes(26, 76, 10, '#f0e4ff')),
+  quarterstaff: () => line([[14, 88], [86, 12]], '#8a6440', 6) + line([[14, 88], [86, 12]], '#a8805a', 2, ' opacity="0.6"')
+    + line([[14, 88], [22, 80]], STEEL[2], 7) + line([[78, 20], [86, 12]], STEEL[2], 7) + line([[46, 54], [54, 46]], LEATHER, 8),
+  sickle: () => sickle(26, 84, -40, 0.95),
+  bloodletter: () => at(50, 50, 0, 1.45, dagger(-16, 16, -45, 40) + line([[-12, 12], [12, -12]], BLOOD[1], 1.2)) + drops([[70, 80, 4], [80, 88, 3]]),
+  wardensRod: () => staff(28, 80, -50, 44, '#e6ecff') + fade(0.75, runes(68, 30, 14, '#e6dcff')),
+  javelins: () => spear(8, 80, -52, 56, 0.85) + spear(16, 88, -46, 58, 0.85) + spear(26, 92, -40, 54, 0.85),
   paddedJerkin: () => garment(50, 54, ['#9a7a50', '#7c603c']),
   wardedCloak: () => garment(50, 56, ['#6f8478', '#4e6256'], { hood: true }),
   ringMail: () => garment(50, 54, ['#9aa8b0', '#6f7e86'], { rings: true }),
+  hideVest: () => garment(50, 54, ['#7a5a3c', '#5e4430']) + [[-24, -10], [-18, 4], [18, 4], [24, -10], [-10, 18], [10, 18]].map(([x, y]) => line([[50 + x, 54 + y], [50 + x - 3, 54 + y - 7]], '#2e2218', 1.6)).join(''),
+  huntersLeathers: () => garment(50, 54, ['#6e7a4c', '#55603a']) + line([[30, 66], [70, 66]], LEATHER, 4) + at(64, 74, 0, 1, dagger(0, 0, 80, 18)),
+  scaleCoat: () => garment(50, 54, ['#7d8e96', '#5f6c72']) + [[-14, -6], [0, -4], [14, -6], [-14, 8], [0, 10], [14, 8], [-14, 22], [0, 24], [14, 22]].map(([x, y]) => `<path d="M${50 + x - 6} ${54 + y - 4}Q${50 + x} ${54 + y + 8} ${50 + x + 6} ${54 + y - 4}" fill="${STEEL[1]}" stroke="#4a5458" stroke-width="1"/>`).join(''),
+  ashenRobe: () => garment(50, 56, ['#8c8a86', '#6c6a66'], { hood: true }) + fade(0.8, runes(50, 64, 12, '#f0e4ff')),
+  lanternCoat: () => garment(50, 56, ['#c89a3a', '#9c7428']) + line([[30, 32], [24, 22]], '#4a4640', 2.4) + flame(22, 18, 0.35) + line([[30, 74], [70, 74]], '#5a4420', 2),
   buckler: () => shield(50, 52, 34),
   parryingDagger: () => at(50, 50, 0, 1.4, dagger(-16, 16, -45, 38) + poly([[-24, 10], [-10, 24], [-13, 27], [-27, 13]], GOLD[1])),
   torch: () => torch(26, 86, -60, 1.15),
   emberStone: () => stone(50, 58, 1.3, '#ffb060') + spark(64, 34, 5),
+  kiteShield: () => poly([[50, 10], [80, 24], [74, 62], [50, 92], [26, 62], [20, 24]], '#8a3a30') + poly([[50, 10], [80, 24], [74, 62], [50, 92]], '#6c2a24')
+    + `<path d="M50 10L80 24L74 62L50 92L26 62L20 24Z" fill="none" stroke="#c9c2a8" stroke-width="3" stroke-linejoin="round"/>` + line([[50, 16], [50, 86]], GOLD[1], 3) + line([[26, 34], [74, 34]], GOLD[1], 3),
+  weightedNet: () => [24, 38, 52, 66, 80].map((x) => line([[x, 18], [x - 6, 80]], '#c9b08a', 1.8)).join('') + [24, 38, 52, 66].map((y) => line([[20, y], [80, y + 4]], '#c9b08a', 1.8)).join('')
+    + [[20, 84], [36, 86], [52, 86], [68, 86], [82, 84]].map(([x, y]) => circle(x, y, 4, '#6f7e86')).join(''),
+  smokePot: () => [[38, 30, 12], [56, 22, 14], [48, 12, 9]].map(([x, y, r]) => circle(x, y, r, '#b8b6c4', ' opacity="0.8"')).join('')
+    + poly([[28, 44], [72, 44], [78, 64], [66, 84], [34, 84], [22, 64]], '#a0603a') + poly([[50, 44], [72, 44], [78, 64], [66, 84], [50, 84]], '#7e4a2c') + line([[26, 44], [74, 44]], '#5a3a22', 4) + spark(50, 40, 4),
+  bookOfMarks: () => poly([[22, 24], [50, 30], [50, 86], [22, 80]], '#6a4a7c') + poly([[50, 30], [78, 24], [78, 80], [50, 86]], '#523a62')
+    + line([[26, 28], [26, 78]], '#efe4cc', 3) + line([[74, 28], [74, 78]], '#efe4cc', 3) + fade(0.85, runes(50, 56, 14, '#f0e4ff')),
+  // The later charms.
+  redThread: () => `<path d="M16 54C30 30 70 30 84 54C70 78 30 78 16 54Z" fill="none" stroke="${BLOOD[1]}" stroke-width="4"/>` + circle(50, 74, 6, BLOOD[0]) + line([[50, 78], [44, 92]], BLOOD[1], 3) + line([[50, 78], [58, 90]], BLOOD[1], 3),
+  cinderLocket: () => disc(50, 58, ['#c8ccd0', '#8f989e', '#5f686e'], flame(0, 2, 0.45), 1.05),
+  watchersBead: () => line([[50, 12], [50, 28]], LEATHER, 2) + circle(50, 56, 26, '#3c6ea8') + circle(44, 48, 9, '#9cc6f0', ' opacity="0.6"') + circle(50, 56, 14, '#f4f0e4') + circle(50, 56, 7, '#2a3c5c') + circle(47, 53, 2.4, '#fff'),
+  mothWing: () => poly([[34, 18], [66, 18], [72, 84], [28, 84]], '#d8c8a0', ' opacity="0.45"')
+    + `<path d="M50 74C30 70 22 40 34 30C44 24 54 40 50 74Z" fill="#a8a29a"/><path d="M50 74C60 50 70 36 62 30C56 28 50 44 50 74Z" fill="#8c867e"/>` + circle(38, 42, 4, '#5a5450') + circle(60, 40, 3, '#5a5450'),
   haresFoot: () => line([[50, 14], [50, 30]], '#5a3a22', 2) + at(50, 58, 0, 1, `<path d="M-14 -26C-4 -32 8 -30 12 -18C18 0 16 22 4 30C-8 34 -18 26 -18 12C-20 -2 -22 -18 -14 -26Z" fill="#c9b08a"/><path d="M12 -18C18 0 16 22 4 30C-2 24 0 0 -2 -24C4 -26 10 -24 12 -18Z" fill="#a88c66"/>`) + [[42, 82], [50, 86], [58, 82]].map(([x, y]) => circle(x, y, 4, '#e6d8bc')).join(''),
   bronzeToken: () => disc(50, 58, ['#e0b070', '#b07a3a', '#7a5020'], line([[-7, -8], [0, 4], [7, -8]], '#f6dcae', 2.4)),
   ironRing: () => `<ellipse cx="50" cy="56" rx="26" ry="22" fill="none" stroke="#6f7e86" stroke-width="11"/><ellipse cx="50" cy="56" rx="26" ry="22" fill="none" stroke="#b9c6cc" stroke-width="4" stroke-dasharray="30 120" transform="rotate(200 50 56)"/>`,
