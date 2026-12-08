@@ -28,6 +28,8 @@ import { BOTS } from './battleBots.mjs';
 const MAX_ACTIONS = 600;
 
 const KIT = Object.freeze({ healingPotion: 1 });
+/** Ring mail's rule (data/items.js): its Guard gives 1 more block. */
+const RING_MAIL = Object.freeze({ guardPlus: 1 });
 /** As tools/sim/battles.mjs: a build for each tier a waystone stands in. */
 const BUILDS = Object.freeze({
   inner: Object.freeze({
@@ -35,11 +37,11 @@ const BUILDS = Object.freeze({
     cards: { slash: 3, lunge: 1, brace: 3, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1 },
   }),
   mid: Object.freeze({
-    name: 'geared', health: 32, attack: 7, defense: 2, weapon: 'shortSword', pack: { healingPotion: 2 },
+    name: 'geared', health: 32, attack: 7, defense: 2, weapon: 'shortSword', rules: RING_MAIL, pack: { healingPotion: 2 },
     cards: { slash: 3, lunge: 1, brace: 3, holdFast: 1, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1, hamstring: 1, twistBlade: 1 },
   }),
   deep: Object.freeze({
-    name: 'built', health: 36, attack: 7, defense: 2, weapon: 'shortSword', honed: ['slash', 'brace', 'cinder'], pack: { healingPotion: 3 },
+    name: 'built', health: 36, attack: 7, defense: 2, weapon: 'shortSword', rules: RING_MAIL, honed: ['slash', 'brace', 'cinder'], pack: { healingPotion: 3 },
     cards: {
       slash: 3, lunge: 1, brace: 3, holdFast: 1, sidestep: 1,
       rend: 1, findGap: 1, cinder: 2, stoneSign: 1, longReach: 1, guardBreak: 1, hollowLight: 1, siphon: 1, setTheEdge: 1, plantFeet: 1,
@@ -82,7 +84,7 @@ function startHold(build, tier, band, share, seed) {
       health: Math.max(1, Math.round(build.health * share)), maxHealth: build.health, attack: build.attack, defense: build.defense,
       focus: PLAYER_BASE.focus, cards: { ...build.cards }, honed: [...(build.honed ?? [])], pack: { ...build.pack }, weapon: build.weapon,
     },
-    rules: { ...NO_RULES },
+    rules: { ...NO_RULES, ...(build.rules ?? {}) },
     enemies: first,
     hold: { turns: HOLD.turns, reserve },
   });

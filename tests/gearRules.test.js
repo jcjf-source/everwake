@@ -325,8 +325,9 @@ test('Kindled cards: the three, their honed forms, and validation', () => {
     assert.deepEqual(validateBattleCard(c), [], id);
   }
   assert.deepEqual([kindledAs(BATTLE_CARDS.kindledRend).bleed, kindledAs(cardAs('kindledRend', true)).bleed], [4, 6]);
-  assert.deepEqual([kindledAs(BATTLE_CARDS.kindledBulwark).ward, kindledAs(BATTLE_CARDS.kindledBulwark).block], [1, 12]);
-  assert.deepEqual([kindledAs(BATTLE_CARDS.kindledCinder).burn, BATTLE_CARDS.kindledCinder.cost, BATTLE_CARDS.kindledCinder.school], [4, 1, 'magic']);
+  assert.deepEqual([kindledAs(BATTLE_CARDS.kindledBulwark).ward, kindledAs(BATTLE_CARDS.kindledBulwark).block], [3, 12]);
+  assert.deepEqual([kindledAs(BATTLE_CARDS.kindledCinder).burn, BATTLE_CARDS.kindledCinder.cost, BATTLE_CARDS.kindledCinder.school], [5, 1, 'magic']);
+  assert.equal(kindledAs(cardAs('kindledCinder', true)).burn, 8, 'the honed kindle is worth as much over its base as the plain one');
   assert.equal(kindledAs(BATTLE_CARDS.slash), BATTLE_CARDS.slash);
   const base = { ...BATTLE_CARDS.kindledRend, plus: undefined };
   assert.ok(validateBattleCard({ ...base, kindled: { glow: 0, bleed: 4 } }).some((p) => p.includes('glow')));
@@ -350,7 +351,7 @@ test('a Kindled card with Glow spends it and plays kindled; without, or told kin
   assert.deepEqual([dark.player().block, dark.player().ward], [12, 0]);
   const lit = fight(['kindledBulwark']);
   lit.act({ type: 'card', index: 0 });
-  assert.deepEqual([lit.player().block, lit.player().ward, lit.player().glow], [12, 1, GLOW_START - 1]);
+  assert.deepEqual([lit.player().block, lit.player().ward, lit.player().glow], [12, 3, GLOW_START - 1]);
   // `kindle` is for a hand card, and only false.
   assert.equal(fight(['kindledRend']).check({ type: 'card', index: 0, target: 1, kindle: true }).reason, 'badAction');
   assert.equal(fight([]).check({ type: 'guard', kindle: false }).reason, 'badAction');

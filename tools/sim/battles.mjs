@@ -8,7 +8,10 @@
  *   npm run sim:battles -- --mastery    what mastered techniques are worth (see MASTERY_FOES)
  *   npm run sim:battles -- --gear       what rolled gear is worth (see GEAR_KITS), then step 4's rows (--riders)
  *   npm run sim:battles -- --riders     only step 4's rows: each weapon, rider, link and legendary, a bleedPlus
- *                                       kit, a Rend deck and the Kindled cards, against a plain kit (RIDER_ROWS)
+ *                                       kit, a Rend deck, the Kindled cards against their bases, and combinations
+ *                                       (RIDER_ROWS, COMBO_ROWS), with a standard error on each cut; 100 seeds
+ *                                       unless --seeds; --bot neutral to play them with another bot
+ *   npm run sim:battles -- --ab A B     two kits (comma-separated item ids) in the same fights, and B's cut ± its error
  *
  * The bots:
  *  - **spam** plays the way a bored player does: the bar's Attack (on the
@@ -58,6 +61,8 @@ import { hashInts } from '../../src/core/rng.js';
 /** What each fighter carries to heal with (`--no-items`: nothing). The starter's is the expedition's starting kit. */
 /** What of the starting kit comes into a fight: the potion (rations are eaten on the road; systems/battle.js battlePackFor). */
 const KIT = Object.freeze({ healingPotion: 1 });
+/** Ring mail's rule (data/items.js): its Guard gives 1 more block. */
+const RING_MAIL = Object.freeze({ guardPlus: 1 });
 
 /** A new wanderer: knife and jerkin, nothing learned. */
 const STARTER = Object.freeze({
@@ -71,13 +76,13 @@ const SEASONED = Object.freeze({
 });
 /** Mid Wilds: sword and mail, two levels of Survivor, six techniques. */
 const GEARED = Object.freeze({
-  name: 'geared', health: 32, attack: 7, defense: 2, weapon: 'shortSword', pack: { healingPotion: 2 },
+  name: 'geared', health: 32, attack: 7, defense: 2, weapon: 'shortSword', rules: RING_MAIL, pack: { healingPotion: 2 },
   cards: { slash: 3, lunge: 1, brace: 3, holdFast: 1, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1, hamstring: 1, twistBlade: 1 },
 });
 
 /** Deep Frontier: a deck someone has built, with spells, reach and a few rares, some of it honed. */
 const BUILT = Object.freeze({
-  name: 'built', health: 36, attack: 7, defense: 2, weapon: 'shortSword', honed: ['slash', 'brace', 'cinder'], pack: { healingPotion: 3 },
+  name: 'built', health: 36, attack: 7, defense: 2, weapon: 'shortSword', rules: RING_MAIL, honed: ['slash', 'brace', 'cinder'], pack: { healingPotion: 3 },
   cards: {
     slash: 3, lunge: 1, brace: 3, holdFast: 1, sidestep: 1,
     rend: 1, findGap: 1, cinder: 2, stoneSign: 1, longReach: 1, guardBreak: 1, hollowLight: 1, siphon: 1, setTheEdge: 1, plantFeet: 1,
@@ -86,13 +91,13 @@ const BUILT = Object.freeze({
 
 /** Everything permanent and nothing built this run: every level of Survivor, good gear, and only the gear's cards. */
 const UPGRADED = Object.freeze({
-  name: 'upgraded', health: 40, attack: 7, defense: 2, weapon: 'shortSword', pack: { healingPotion: 3 },
+  name: 'upgraded', health: 40, attack: 7, defense: 2, weapon: 'shortSword', rules: RING_MAIL, pack: { healingPotion: 3 },
   cards: { slash: 3, lunge: 1, brace: 3, holdFast: 1, sidestep: 1 },
 });
 
 /** The geared wanderer with Follow-up techniques in place of the others: the bar's Attack sets them up. */
 const CHAINED = Object.freeze({
-  name: 'chained', health: 32, attack: 7, defense: 2, weapon: 'shortSword', pack: { healingPotion: 2 },
+  name: 'chained', health: 32, attack: 7, defense: 2, weapon: 'shortSword', rules: RING_MAIL, pack: { healingPotion: 2 },
   cards: { slash: 3, lunge: 1, brace: 3, holdFast: 1, sidestep: 1, pressOn: 1, momentum: 1, flowingCut: 1, stepBack: 1, echo: 1, killingRhythm: 1 },
 });
 
@@ -304,6 +309,23 @@ const RIDER_ROWS = Object.freeze([
     [`kindled ${k}`, { pieces: PLAIN_KIT, cards: { [k]: 2 }, kind: 'kindled', against: `base ${base}` }],
   ]),
 ]);
+/**
+ * Combinations the rows one at a time can't show (balance review, 2026-12-08), against the plain kit, no band:
+ * Twin-wick with the vigil and the opening; the Emberblade with Focus and Searing; the knuckle with clarity;
+ * Searing on the buckler beside Rending on the sword; and legendaries against a deep rolled kit, not a plain one.
+ */
+const COMBO_ROWS = Object.freeze([
+  ['combo: twinWick+vigil+opening', { pieces: ['shortSword+rending+opening', 'ringMail+hallowed+vigil', 'buckler', 'twinWick'] }],
+  ['combo: emberblade+marks+searing', { pieces: ['emberblade', 'ringMail', 'buckler+searing', 'ironRing+marks:3'] }],
+  ['combo: knuckle+clarity', { pieces: ['shortSword+clarity', 'ringMail', 'buckler', 'gamblersKnuckle'] }],
+  ['combo: rending+searing buckler', { pieces: ['shortSword+rending', 'ringMail', 'buckler+searing', 'ironRing'] }],
+  ['deep kit', { pieces: ['shortSword+keen:2+marks:2', 'ringMail+stalwart:2', 'buckler+stalwart:2', 'ironRing+stalwart:2'] }],
+  ['  twinWick in the deep kit', { pieces: ['shortSword+keen:2+marks:2', 'ringMail+stalwart:2', 'buckler+stalwart:2', 'twinWick'], kind: 'legendary', against: 'deep kit' }],
+  ['  knottedCord in the deep kit', { pieces: ['shortSword+keen:2+marks:2', 'ringMail+stalwart:2', 'buckler+stalwart:2', 'knottedCord'], kind: 'legendary', against: 'deep kit' }],
+  ['  gamblersKnuckle in the deep kit', { pieces: ['shortSword+keen:2+marks:2', 'ringMail+stalwart:2', 'buckler+stalwart:2', 'gamblersKnuckle'], kind: 'legendary', against: 'deep kit' }],
+  ['  stormLantern in the deep kit', { pieces: ['shortSword+keen:2+marks:2', 'ringMail+stalwart:2', 'stormLantern', 'ironRing+stalwart:2'], kind: 'legendary', against: 'deep kit' }],
+  ['  emberblade in the deep kit', { pieces: ['emberblade', 'ringMail+stalwart:2', 'buckler+stalwart:2', 'ironRing+stalwart:2'], kind: 'legendary', against: 'deep kit' }],
+]);
 const BANDS = Object.freeze({ rider: [2, 6], link: [3, 8], legendary: [6, 15] });
 /**
  * The bot for step 4's rows: the plain reader (health counts double), not the neutral style. The neutral style
@@ -311,50 +333,97 @@ const BANDS = Object.freeze({ rider: [2, 6], link: [3, 8], legendary: [6, 15] })
  * with bears, so pure bonuses measured as harmful (Rending −2 points, the opening −5); the reader rates them as gains.
  */
 const RIDER_BOT = 'reader';
+/** `--bot <name>` (a BOTS name: reader, neutral, …) for `--riders` and `--ab`; RIDER_BOT if not given. */
+const botArg = () => { const at = process.argv.indexOf('--bot'); return at > 0 ? process.argv[at + 1] : RIDER_BOT; };
 
-/** `--riders`: step 4's rows, played by RIDER_BOT against the mastery fights. */
-function riderTable(seeds, items) {
-  const pad = (s, n) => String(s).padEnd(n);
-  console.log(`Everwake battle lab · riders, links, legendaries · ${seeds} seeds a fight · the ${RIDER_BOT} bot · a new wanderer (24 health) in ${PLAIN_KIT.join(', ')}, one piece changed`);
-  console.log('cost: health lost plus healing used, as a share of starting health (a loss counts 150%), the mean over the mastery fights; cut: what the row saves against the plain kit (a link: against its rider alone; kindled: against two of its base), in points');
-  console.log(`${pad('row', 32)}${pad('won', 7)}${pad('cost', 8)}${pad('cut', 8)}${pad('band', 9)}skill/turn  guard/turn  kept/turn  energy left  kindled/fight`);
-  const costs = {};
-  for (const [label, row] of RIDER_ROWS) {
-    let cost = 0; let won = 0; let n = 0;
-    const bar = { skill: 0, guard: 0, kept: 0, ends: 0, energyLeft: 0, kindled: 0, fights: 0 };
-    for (const [tier, foes] of MASTERY_FOES) {
-      for (let s = 1; s <= seeds; s++) {
-        const player = wearing(row.pieces, items);
-        if (row.cards) for (const [id, k] of Object.entries(row.cards)) player.cards[id] = (player.cards[id] ?? 0) + k;
-        const r = fight(RIDER_BOT, player, tier, foes, s * 7919);
-        cost += r.outcome === 'won' ? (r.lost + r.healed) / player.health : 1.5;
-        won += r.outcome === 'won' ? 1 : 0;
-        n += 1;
-        for (const k of ['skill', 'guard', 'kept', 'ends', 'energyLeft', 'kindled']) bar[k] += r.bar[k];
-        bar.fights += 1;
-      }
+/**
+ * The fights step 4's rows are played in: the mastery fights, and two elites, where Reaching (a vengeful
+ * foe answers every blow) and Prying (a warded one holds block) can show what they are for.
+ */
+const RIDER_FOES = Object.freeze([...MASTERY_FOES, ['mid', ['bear!vengeful']], ['mid', ['skeleton!warded']]]);
+
+/**
+ * A kit's cost in every RIDER_FOES fight and seed, in order: one number a fight (health lost plus healing used,
+ * as a share of starting health; a loss counts 1.5), and the bar counts added up.
+ */
+function kitCosts(pieces, cards, seeds, items, bot) {
+  const out = [];
+  const bar = { skill: 0, guard: 0, kept: 0, ends: 0, energyLeft: 0, kindled: 0, fights: 0, turns: 0, won: 0 };
+  for (const [tier, foes] of RIDER_FOES) {
+    for (let s = 1; s <= seeds; s++) {
+      const player = wearing(pieces, items);
+      if (cards) for (const [id, k] of Object.entries(cards)) player.cards[id] = (player.cards[id] ?? 0) + k;
+      const r = fight(bot, player, tier, foes, s * 7919);
+      out.push(r.outcome === 'won' ? (r.lost + r.healed) / player.health : 1.5);
+      bar.won += r.outcome === 'won' ? 1 : 0;
+      for (const k of ['skill', 'guard', 'kept', 'ends', 'energyLeft', 'kindled', 'turns']) bar[k] += r.bar[k];
+      bar.fights += 1;
     }
-    costs[label] = (100 * cost) / n;
-    const against = row.against ?? 'plain';
-    const cut = label === 'plain' || label.startsWith('  (') ? null : costs[against] - costs[label];
-    // A Kindled card's worth against its base's, both against the plain deck (the band: 1 to 1.6 times).
-    const ratio = row.kind === 'kindled' ? (costs.plain - costs[label]) / (costs.plain - costs[against]) : null;
-    const band = BANDS[row.kind];
-    const ok = band && cut !== null ? (cut >= band[0] && cut <= band[1] ? 'ok' : cut < band[0] ? 'LOW' : 'HIGH') : '';
-    const per = (k) => (bar.ends ? bar[k] / bar.ends : 0).toFixed(2);
-    console.log(`${pad(label, 32)}${pad(`${Math.round((100 * won) / n)}%`, 7)}${pad(`${costs[label].toFixed(1)}%`, 8)}${pad(cut === null ? '' : `${cut >= 0 ? '+' : ''}${cut.toFixed(1)}`, 8)}${pad(band ? `${band[0]}–${band[1]} ${ok}` : '', 9)}${pad(per('skill'), 12)}${pad(per('guard'), 12)}${pad(per('kept'), 11)}${pad((bar.ends ? bar.energyLeft / bar.ends : 0).toFixed(2), 13)}${(bar.kindled / bar.fights).toFixed(2)}${ratio === null ? '' : `   worth ×${ratio.toFixed(2)} its base (1–1.6)`}`);
   }
+  return { costs: out, bar };
+}
+const meanOf = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+/**
+ * The cut of `row` against `base` (paired by fight and seed), in points, with its standard error: what a
+ * row saves, and how far to trust it. 30 seeds give about ±1–1.5 points; a band of 4 needs 100 or more.
+ */
+function cutOf(base, row) {
+  const d = base.map((c, i) => 100 * (c - row[i]));
+  const m = meanOf(d);
+  const sd = Math.sqrt(d.reduce((a, x) => a + (x - m) ** 2, 0) / Math.max(1, d.length - 1));
+  return { cut: m, se: sd / Math.sqrt(d.length) };
+}
+/** Band verdict for a cut: ok inside it, LOW or HIGH only when more than 2 standard errors outside, else "~" (can't tell). */
+function verdict(band, { cut, se }) {
+  if (cut >= band[0] && cut <= band[1]) return 'ok';
+  const off = cut < band[0] ? band[0] - cut : cut - band[1];
+  return off > 2 * se ? (cut < band[0] ? 'LOW' : 'HIGH') : '~';
+}
+
+/** `--riders`: step 4's rows (RIDER_ROWS and COMBO_ROWS), played by `bot` in RIDER_FOES. */
+function riderTable(seeds, items, bot) {
+  const pad = (s, n) => String(s).padEnd(n);
+  console.log(`Everwake battle lab · riders, links, legendaries · ${seeds} seeds a fight · the ${bot} bot · a new wanderer (24 health) in ${PLAIN_KIT.join(', ')}, one piece changed`);
+  console.log(`fights: the mastery fights and ${RIDER_FOES.length - MASTERY_FOES.length} elites. cost: health lost plus healing used, as a share of starting health (a loss counts 150%), the mean; cut: what the row saves against the plain kit (a link: against its rider alone; kindled: against two of its base), in points, ± one standard error (paired by fight and seed). band: ok inside; LOW/HIGH more than 2 SE outside; ~ outside but within the noise`);
+  console.log(`${pad('row', 34)}${pad('won', 6)}${pad('cost', 8)}${pad('cut ± se', 14)}${pad('band', 12)}skill/turn  guard/turn  kept/turn  energy left  kindled/fight`);
+  const runs = {};
+  for (const [label, row] of [...RIDER_ROWS, ...COMBO_ROWS]) {
+    const { costs, bar } = kitCosts(row.pieces, row.cards, seeds, items, bot);
+    runs[label] = costs;
+    const against = row.against ?? 'plain';
+    const c = label === 'plain' || label.startsWith('  (') ? null : cutOf(runs[against], costs);
+    const band = BANDS[row.kind];
+    const per = (k) => (bar.turns ? bar[k] / bar.turns : 0).toFixed(2);
+    console.log(`${pad(label, 34)}${pad(`${Math.round((100 * bar.won) / bar.fights)}%`, 6)}${pad(`${(100 * meanOf(costs)).toFixed(1)}%`, 8)}${pad(c ? `${c.cut >= 0 ? '+' : ''}${c.cut.toFixed(1)} ± ${c.se.toFixed(1)}` : '', 14)}${pad(band && c ? `${band[0]}–${band[1]} ${verdict(band, c)}` : '', 12)}${pad(per('skill'), 12)}${pad(per('guard'), 12)}${pad((bar.ends ? bar.kept / bar.ends : 0).toFixed(2), 11)}${pad((bar.ends ? bar.energyLeft / bar.ends : 0).toFixed(2), 13)}${(bar.kindled / bar.fights).toFixed(2)}`);
+  }
+}
+
+/**
+ * `--ab A B`: two kits (comma-separated item ids, each a whole kit) in RIDER_FOES, by `bot`, and B's cut against A
+ * with its standard error. The quick A/B behind a tuning call, in the same fights and wanderer as `--riders`.
+ *   npm run sim:battles -- --ab shortSword,ringMail,buckler,ironRing shortSword,ringMail,stormLantern,ironRing --seeds 60
+ */
+function abTable(a, b, seeds, items, bot) {
+  const A = kitCosts(a.split(','), null, seeds, items, bot);
+  const B = kitCosts(b.split(','), null, seeds, items, bot);
+  const c = cutOf(A.costs, B.costs);
+  console.log(`A/B · ${seeds} seeds a fight · the ${bot} bot · ${RIDER_FOES.length} fights`);
+  console.log(`A ${a}: cost ${(100 * meanOf(A.costs)).toFixed(1)}%, won ${Math.round((100 * A.bar.won) / A.bar.fights)}%`);
+  console.log(`B ${b}: cost ${(100 * meanOf(B.costs)).toFixed(1)}%, won ${Math.round((100 * B.bar.won) / B.bar.fights)}%`);
+  console.log(`B cuts ${c.cut >= 0 ? '+' : ''}${c.cut.toFixed(1)} ± ${c.se.toFixed(1)} points against A`);
 }
 
 function main() {
   const at = process.argv.indexOf('--seeds');
   const seeds = at > 0 ? Number(process.argv[at + 1]) : 200;
   if (process.argv.includes('--mastery')) { masteryTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items')); return; }
-  if (process.argv.includes('--riders')) { riderTable(at > 0 ? seeds : 30, !process.argv.includes('--no-items')); return; }
+  if (process.argv.includes('--riders')) { riderTable(at > 0 ? seeds : 100, !process.argv.includes('--no-items'), botArg()); return; }
+  const ab = process.argv.indexOf('--ab');
+  if (ab > 0) { abTable(process.argv[ab + 1], process.argv[ab + 2], at > 0 ? seeds : 60, !process.argv.includes('--no-items'), botArg()); return; }
   if (process.argv.includes('--gear')) {
     gearTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items'));
     console.log('');
-    riderTable(at > 0 ? seeds : 30, !process.argv.includes('--no-items'));
+    riderTable(at > 0 ? seeds : 100, !process.argv.includes('--no-items'), botArg());
     return;
   }
   const styles = process.argv.includes('--styles');
@@ -377,10 +446,11 @@ function main() {
       const usedOf = (r) => Object.values(r.used).reduce((n, k) => n + k, 0);
       const sum = (k) => runs.reduce((n, r) => n + r.bar[k], 0);
       const ends = sum('ends') || 1;
+      const turns = sum('turns') || 1;
       row[bot] = {
         won: (100 * won.length) / runs.length, lost: mean((r) => r.lost), turns: mean((r) => r.turns), items: runs.reduce((n, r) => n + usedOf(r), 0) / runs.length,
         // A turn's worth: Skill presses, Guards, cards kept, and the energy left at End turn.
-        skill: sum('skill') / ends, guard: sum('guard') / ends, kept: sum('kept') / ends, left: sum('energyLeft') / ends,
+        skill: sum('skill') / turns, guard: sum('guard') / turns, kept: sum('kept') / ends, left: sum('energyLeft') / ends,
       };
     }
     const cell = (x) => `${x.won.toFixed(0).padStart(4)}% ${num(x.lost)} ${num(x.turns)} ${x.items.toFixed(2).padStart(5)}`;

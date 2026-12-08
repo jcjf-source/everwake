@@ -48,7 +48,7 @@
  */
 import { createBattle, restoreBattle, BATTLE_ENERGY, BATTLE_HAND, NO_RULES } from '../../src/systems/battle.js';
 import { GUARD } from '../../src/data/guards.js';
-import { battleCardDef } from '../../src/data/battleCards.js';
+import { battleCardDef, GLOW_MAX } from '../../src/data/battleCards.js';
 import { itemDef } from '../../src/data/items.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
 import { rankedHealth } from '../../src/data/elites.js';
@@ -58,6 +58,13 @@ import { PLAYER_BASE } from '../../src/entities/player.js';
 const MAX_ACTIONS = 400;
 /** What a pip of Glow held is worth to the reader and the styles, in points of enemy health. */
 export const GLOW_PRICE = 1.5;
+/**
+ * The Glow a position is worth: GLOW_PRICE a pip, but nothing for the top GLOW_FREE pips (a turn's income,
+ * about 2, would only spill over the cap) and nothing once the fight is over. A flat price made the bots
+ * hoard: the reader ended most sword turns at the cap (balance review, 2026-12-08).
+ */
+const GLOW_FREE = 2;
+const glowWorth = (x) => (x.outcome() ? 0 : GLOW_PRICE * Math.min(x.player().glow, GLOW_MAX - GLOW_FREE));
 /** What a point of your own health is worth to the reader, in points of enemy health. */
 const HEALTH_WEIGHT = 2;
 /** What an item spent costs the reader, as a share of the health it heals (in its own health's worth). */
@@ -192,7 +199,7 @@ function held(x, ctx, style) {
   let offence = Math.min(6, 0.6 * ctx.strikes) * p.might + Math.min(6, 1.2 * ctx.spells) * p.focus;
   let defence = p.ward;
   // Glow left: what the Skill will do with it (or the lantern spent).
-  const glow = GLOW_PRICE * p.glow;
+  const glow = glowWorth(x);
   if (!x.outcome()) {
     // The new turn has begun: what was set by for it is already in hand.
     offence += 2.5 * (p.energy - BATTLE_ENERGY) + 1.2 * (x.hand().length - BATTLE_HAND);
@@ -211,7 +218,7 @@ function held(x, ctx, style) {
  */
 function plainHeld(x, ctx) {
   const p = x.player();
-  return GLOW_PRICE * p.glow + Math.min(6, 1.2 * (ctx?.spells ?? 0)) * p.focus + (x.outcome() ? 0 : 0.8 * p.block);
+  return glowWorth(x) + Math.min(6, 1.2 * (ctx?.spells ?? 0)) * p.focus + (x.outcome() ? 0 : 0.8 * p.block);
 }
 
 /** The best line for this turn: every order of play, the enemies' answer, and the trade it makes (`extra`: more to count, a style's; `health`: what a point of its own health is worth). */
@@ -280,8 +287,9 @@ export const BOTS = { spam, reader: (b, ctx) => reader(b, (x) => plainHeld(x, ct
 /**
  * One fight, played by bot `bot`: `{ outcome, lost, turns, noise, used, healed, bar }` (`lost`: health lost, net of
  * healing; `noise`: what its loud cards added; `used`: items used, `{ item: n }`; `healed`: what they healed;
- * `bar`: `{ attack, guard, skill, kindled, kept, ends, energyLeft }`, how often each was done, the cards kept,
- * the turns ended and the energy left over at them, for the labs to print a turn's worth).
+ * `bar`: `{ attack, guard, skill, kindled, kept, ends, energyLeft, turns }`, how often each was done, the cards
+ * kept, the turns ended and the energy left over at them, and the turns played (`turns`: the fight's last turn
+ * has no End turn when it is won, so a rate a turn is over `turns`, and energy left over `ends`).
  */
 export function fight(bot, player, tier, foes, seed) {
   const b = start(player, tier, foes, seed);
@@ -299,5 +307,6 @@ export function fight(bot, player, tier, foes, seed) {
       if (e.type === 'battleGlow' && e.why === 'kindle') bar.kindled += 1;
     }
   }
+  bar.turns = b.turn();
   return { outcome: b.outcome() ?? 'stuck', lost: player.health - b.player().health, turns: b.turn(), noise: b.noise(), used: b.used(), healed, bar };
 }
