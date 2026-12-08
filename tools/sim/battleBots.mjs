@@ -11,9 +11,15 @@
  *    line that trades best (damage dealt against health lost, health
  *    counting double). It sees one turn ahead and no further.
  *
- * Every bot ends its turn keeping what `keepOf` says: the costliest card
- * left in hand, and none that costs nothing. That is a floor, not good
- * play, so what the labs say Keep is worth is a lower bound.
+ * Every bot ends its turn keeping what `keepOf` says: the costliest cards
+ * left in hand, as many as the turn may keep, and none that costs nothing.
+ * That is a floor, not good play, so what the labs say Keep is worth is a
+ * lower bound.
+ *
+ * Every bot uses the weapon's Skill: spam whenever it can; the reader and
+ * the styles weigh it like any other play, with a pip of Glow left over
+ * priced at GLOW_PRICE. The reader also weighs playing a Kindled card as
+ * written (`kindle: false`), to keep the Glow.
  *  - The three **styles** (STYLES: `attacker`, `neutral`, `defender`) are
  *    the reader with a price on what a turn leaves behind (Ward, Might and
  *    Focus, what is set by for next turn, Burn still to run, an enemy
@@ -50,6 +56,8 @@ import { TIERS, GUARDIAN } from '../../src/data/expeditionTuning.js';
 import { PLAYER_BASE } from '../../src/entities/player.js';
 
 const MAX_ACTIONS = 400;
+/** What a pip of Glow held is worth to the reader and the styles, in points of enemy health. */
+export const GLOW_PRICE = 1.5;
 /** What a point of your own health is worth to the reader, in points of enemy health. */
 const HEALTH_WEIGHT = 2;
 /** What an item spent costs the reader, as a share of the health it heals (in its own health's worth). */
@@ -109,6 +117,8 @@ export function start(player, tier, foes, seed) {
     player: {
       health: player.health, maxHealth: player.health, attack: player.attack, defense: player.defense, focus: player.focus ?? PLAYER_BASE.focus,
       cards: { ...player.cards }, honed: [...(player.honed ?? [])], pack: { ...(player.pack ?? {}) },
+      // The weapon in hand: its Attack's verb and its Skill (`player.weapon`, an item id).
+      ...(player.weapon ? { weapon: player.weapon } : {}),
     },
     // What the gear worn changes in the fight (`player.rules`, e.g. from tools/sim/battles.mjs --gear).
     rules: { ...NO_RULES, ...(player.rules ?? {}) },
@@ -134,15 +144,16 @@ const living = (b) => b.enemies().filter((e) => e.health > 0);
  * and none when all that is left costs nothing. Not a Retain card: it stays anyway.
  */
 export function keepOf(b) {
-  if (b.turnState().keep < 1) return [];
-  let best = -1; let cost = 0;
-  b.handCards().forEach((c, i) => { if (!c.retain && c.cost > cost) { best = i; cost = c.cost; } });
-  return best < 0 ? [] : [best];
+  const n = b.turnState().keep;
+  if (n < 1) return [];
+  // The costliest first (the first of equals), as many as may be kept (KEEP + keepMore).
+  return b.handCards().map((c, i) => ({ c, i })).filter(({ c }) => !c.retain && c.cost > 0)
+    .sort((x, y) => y.c.cost - x.c.cost || x.i - y.i).slice(0, n).map(({ i }) => i).sort((x, y) => x - y);
 }
 /** End turn, keeping what `keepOf` says. */
 export const endTurnOf = (b) => ({ type: 'endTurn', keep: keepOf(b) });
 
-/** The Attack first, then attack cards, then any card, then End turn; but the biggest heal it has when low. */
+/** The Skill whenever it can, the Attack first, then attack cards, then any card, then End turn; but the biggest heal it has when low. */
 function spam(b) {
   const opts = b.options();
   const p = b.player();
@@ -152,6 +163,9 @@ function spam(b) {
   }
   const foes = living(b);
   const healthOf = (id) => foes.find((e) => e.id === id)?.health ?? 0;
+  // The weapon's Skill, whenever there is Glow for it (on the weakest).
+  const skill = opts.filter((a) => a.type === 'skill').sort((x, y) => healthOf(x.target) - healthOf(y.target))[0];
+  if (skill) return skill;
   // The bar is free: the Attack first, on the weakest.
   const bar = opts.filter((a) => a.type === 'attack').sort((x, y) => healthOf(x.target) - healthOf(y.target))[0];
   if (bar) return bar;
@@ -177,6 +191,8 @@ function held(x, ctx, style) {
   const p = x.player();
   let offence = Math.min(6, 0.6 * ctx.strikes) * p.might + Math.min(6, 1.2 * ctx.spells) * p.focus;
   let defence = p.ward;
+  // Glow left: what the Skill will do with it (or the lantern spent).
+  const glow = GLOW_PRICE * p.glow;
   if (!x.outcome()) {
     // The new turn has begun: what was set by for it is already in hand.
     offence += 2.5 * (p.energy - BATTLE_ENERGY) + 1.2 * (x.hand().length - BATTLE_HAND);
@@ -186,7 +202,16 @@ function held(x, ctx, style) {
     offence += 0.8 * Math.min(e.health, 2 * e.burn) + 1.5 * Math.min(3, e.exposed);
     defence += 1.5 * e.lulled * (e.attack ?? 4) + 1.5 * Math.min(3, e.staggered);
   }
-  return style.offence * offence + style.defence * defence;
+  return glow + style.offence * offence + style.defence * defence;
+}
+
+/**
+ * What the plain reader counts beyond the trade (step 3): Glow left at GLOW_PRICE a pip, and Focus and block
+ * set by for next turn as the neutral style prices them, so a Skill, a kindled card and a Glow kept are weighed.
+ */
+function plainHeld(x, ctx) {
+  const p = x.player();
+  return GLOW_PRICE * p.glow + Math.min(6, 1.2 * (ctx?.spells ?? 0)) * p.focus + (x.outcome() ? 0 : 0.8 * p.block);
 }
 
 /** The best line for this turn: every order of play, the enemies' answer, and the trade it makes (`extra`: more to count, a style's; `health`: what a point of its own health is worth). */
@@ -204,8 +229,14 @@ function reader(b, extra = null, health = HEALTH_WEIGHT) {
       - health * RAGE_BLOWS * Math.max(0, foeRage(x) - before.rage)
       + (extra ? extra(x) : 0);
   };
+  /** The options at `x`, and a Kindled card played as written beside each that would kindle. */
+  const choices = (x) => {
+    const opts = x.options();
+    const hand = x.handCards();
+    return [...opts, ...opts.filter((o) => o.type === 'card' && hand[o.index]?.kindle).map((o) => ({ ...o, kindle: false }))];
+  };
   const walk = (x, first, depth) => {
-    for (const o of x.options()) {
+    for (const o of choices(x)) {
       if (o.type === 'flee' || (o.type === 'use' && !worthUsing(x, o.item))) continue;
       const a = o.type === 'endTurn' ? endTurnOf(x) : o;
       const y = clone(x);
@@ -220,7 +251,7 @@ function reader(b, extra = null, health = HEALTH_WEIGHT) {
       // The same hand, energy, bar, cards played and enemies reached another way is the same position.
       const p = y.player();
       const key = JSON.stringify([y.hand().slice().sort(), p.energy, p.block, p.dodge, p.health, p.ward, p.might, p.focus, p.next, y.used(),
-        p.attacked, p.guarded, p.played, p.firstUsed, p.struck,
+        p.attacked, p.guarded, p.skilled, p.played, p.firstUsed, p.struck, p.glow, p.dimmed, p.free, p.edge, p.brace, p.handPlays,
         y.enemies().map((e) => [e.health, e.block, e.bleed, e.exposed, e.staggered, e.burn, e.lulled])]);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -244,20 +275,29 @@ function deckShape(cards) {
 
 const styled = (style) => (b, ctx) => reader(b, (x) => held(x, ctx, style), style.health);
 
-export const BOTS = { spam, reader: (b) => reader(b), ...Object.fromEntries(Object.entries(STYLES).map(([name, style]) => [name, styled(style)])) };
+export const BOTS = { spam, reader: (b, ctx) => reader(b, (x) => plainHeld(x, ctx)), ...Object.fromEntries(Object.entries(STYLES).map(([name, style]) => [name, styled(style)])) };
 
 /**
- * One fight, played by bot `bot`: `{ outcome, lost, turns, noise, used, healed }` (`lost`: health lost, net of
- * healing; `noise`: what its loud cards added; `used`: items used, `{ item: n }`; `healed`: what they healed).
+ * One fight, played by bot `bot`: `{ outcome, lost, turns, noise, used, healed, bar }` (`lost`: health lost, net of
+ * healing; `noise`: what its loud cards added; `used`: items used, `{ item: n }`; `healed`: what they healed;
+ * `bar`: `{ attack, guard, skill, kindled, kept, ends, energyLeft }`, how often each was done, the cards kept,
+ * the turns ended and the energy left over at them, for the labs to print a turn's worth).
  */
 export function fight(bot, player, tier, foes, seed) {
   const b = start(player, tier, foes, seed);
   const ctx = deckShape(player.cards);
   let healed = 0;
+  const bar = { attack: 0, guard: 0, skill: 0, kindled: 0, kept: 0, ends: 0, energyLeft: 0 };
   for (let i = 0; i < MAX_ACTIONS && !b.outcome(); i++) {
-    const r = b.act(BOTS[bot](b, ctx));
+    const a = BOTS[bot](b, ctx);
+    if (a.type === 'endTurn') { bar.ends += 1; bar.energyLeft += b.player().energy; bar.kept += a.keep?.length ?? 0; }
+    if (a.type in bar && a.type !== 'kept') bar[a.type] += 1;
+    const r = b.act(a);
     if (!r.ok) throw new Error(`${bot} chose a refused action: ${r.reason}`);
-    for (const e of r.events) if (e.type === 'battleUsed') healed += e.healed;
+    for (const e of r.events) {
+      if (e.type === 'battleUsed') healed += e.healed;
+      if (e.type === 'battleGlow' && e.why === 'kindle') bar.kindled += 1;
+    }
   }
-  return { outcome: b.outcome() ?? 'stuck', lost: player.health - b.player().health, turns: b.turn(), noise: b.noise(), used: b.used(), healed };
+  return { outcome: b.outcome() ?? 'stuck', lost: player.health - b.player().health, turns: b.turn(), noise: b.noise(), used: b.used(), healed, bar };
 }

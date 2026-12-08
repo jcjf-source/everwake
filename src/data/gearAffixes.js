@@ -15,7 +15,14 @@
  *  - `slots`: the slots whose pieces may carry it;
  *  - `levels`: what it gives at level 1, 2, …: `{ attack?, defense?, rules? }`;
  *  - `weight` (optional, 1 if not given): how often the loot generator
- *    picks it against the other affixes that fit (data/gearLoot.js).
+ *    picks it against the other affixes that fit (data/gearLoot.js);
+ *  - `kind` (optional): `'rider'` (a prefix that changes what the bar's
+ *    Attack, Guard or Skill does) or `'link'` (a suffix that ties the bar
+ *    to the card after it). Neither has more than one level, and each also
+ *    has a `short` (RIDER_SHORT_MAX characters at most) for the bar. An
+ *    affix with no kind is a number affix. A piece carries one rider and
+ *    one link at most, and a link only with a rider (data/items.js
+ *    gearProblem); its rarity is what it carries (gearRarity).
  * A piece has at most MAX_PREFIXES prefixes and MAX_SUFFIXES suffixes, so
  * its name stays readable.
  *    `attack` and `defense` add to the wearer's stats; `rules` are passive
@@ -34,10 +41,41 @@
  *  - `thorns: n`: an enemy that strikes you takes n damage;
  *  - `bleedPlus: n`: Bleed you apply is n higher;
  *  - `exposePlus: n`: a card that strikes an Exposed enemy deals n more still.
+ *
+ * The riders', links' and legendaries' rules (ONCE_RULES) are counted once:
+ * across the pieces worn a rule is its highest value, not the sum
+ * (systems/inventory.js gearRule). What each does is in systems/battle.js:
+ *  - riders: `attackBleed`, `attackBurn` (Attack past block adds that much
+ *    Bleed to an enemy not bleeding / Burn), `attackExpose` (Attack Exposes
+ *    an enemy that held block), `attackReach` (Attack can't be countered),
+ *    `attackStagger` (Attack deals n more to a Staggered enemy), `guardFirst`
+ *    (Guard gives n more block if you hold none), `guardWard` (Guard gives
+ *    Ward n), `guardGlow` (Guard gives n more Glow), `glowStart` (n more Glow
+ *    to start a fight), `skillKillGlow` (a Skill that kills gives back n Glow);
+ *  - links: `guardFree` (after Guard, the next card costs n less and
+ *    doesn't count), `attackEdge` (after Attack, the next striking card deals n more
+ *    on its first hit), `secondGlow` (the second card of a turn gives n Glow
+ *    if it cost 2 or more), `skillBrace` (after the Skill, the next block
+ *    card gives n more block);
+ *  - legendaries: `bothHands`, `steadyGlow`, `cardsMore`, `drawLess`,
+ *    `keepMore`, `spellAttack`.
  */
 
 /** The battle rules gear may change (base items and affixes). */
-export const GEAR_RULES = Object.freeze(['energy', 'firstQuick', 'draw', 'blockPlus', 'guardPlus', 'startFocus', 'startWard', 'thorns', 'bleedPlus', 'exposePlus', 'burnPlus', 'spellHush']);
+export const GEAR_RULES = Object.freeze(['energy', 'firstQuick', 'draw', 'blockPlus', 'guardPlus', 'startFocus', 'startWard', 'thorns', 'bleedPlus', 'exposePlus', 'burnPlus', 'spellHush',
+  // Riders, links and legendaries (ONCE_RULES).
+  'attackBleed', 'attackBurn', 'attackExpose', 'attackReach', 'attackStagger', 'guardFirst', 'guardWard', 'guardGlow', 'glowStart', 'skillKillGlow',
+  'guardFree', 'attackEdge', 'secondGlow', 'skillBrace',
+  'bothHands', 'steadyGlow', 'cardsMore', 'drawLess', 'keepMore', 'spellAttack']);
+
+/** The gear rules counted once across the pieces worn (their highest value, not the sum): the riders', links' and legendaries'. */
+export const ONCE_RULES = Object.freeze(GEAR_RULES.slice(GEAR_RULES.indexOf('attackBleed')));
+
+/** The kinds an affix may be (none: a number affix). */
+export const AFFIX_KINDS = Object.freeze(['rider', 'link']);
+
+/** The longest a rider's or link's `short` may be, in characters. */
+export const RIDER_SHORT_MAX = 10;
 
 /** The most affixes one piece may carry: two prefixes and one suffix. */
 export const MAX_AFFIXES = 3;
@@ -56,12 +94,28 @@ const defs = [
   { id: 'stalwart', name: 'Stalwart', place: 'prefix', slots: ['armor', 'offhand', 'charm'], levels: [{ rules: { blockPlus: 1 } }, { rules: { blockPlus: 2 } }, { rules: { blockPlus: 3 } }] },
   { id: 'barbed', name: 'Barbed', place: 'prefix', slots: ['armor', 'offhand', 'charm'], levels: [{ rules: { thorns: 1 } }, { rules: { thorns: 2 } }] },
   { id: 'ashen', name: 'Ashen', place: 'prefix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { burnPlus: 1 } }, { rules: { burnPlus: 2 } }] },
+  // Riders (prefixes): what the bar's Attack, Guard or Skill does (docs/COMBAT_OVERHAUL.md §7).
+  { id: 'rending', name: 'Rending', place: 'prefix', kind: 'rider', short: '+Bleed 3', slots: ['weapon'], levels: [{ rules: { attackBleed: 3 } }] },
+  { id: 'searing', name: 'Searing', place: 'prefix', kind: 'rider', short: '+Burn 2', slots: ['weapon', 'offhand'], levels: [{ rules: { attackBurn: 2 } }] },
+  { id: 'prying', name: 'Prying', place: 'prefix', kind: 'rider', short: 'Expose 2', slots: ['weapon'], levels: [{ rules: { attackExpose: 2 } }] },
+  { id: 'reaching', name: 'Reaching', place: 'prefix', kind: 'rider', short: 'reach', slots: ['weapon'], levels: [{ rules: { attackReach: 1 } }] },
+  { id: 'heavy', name: 'Heavy', place: 'prefix', kind: 'rider', short: '+3 stagger', slots: ['weapon'], levels: [{ rules: { attackStagger: 3 } }] },
+  { id: 'bracing', name: 'Bracing', place: 'prefix', kind: 'rider', short: '+1 if bare', slots: ['armor', 'offhand'], levels: [{ rules: { guardFirst: 1 } }] },
+  { id: 'hallowed', name: 'Hallowed', place: 'prefix', kind: 'rider', short: '+Ward 1', slots: ['armor', 'offhand'], levels: [{ rules: { guardWard: 1 } }] },
+  { id: 'trimmed', name: 'Trimmed', place: 'prefix', kind: 'rider', short: '+1 Glow', slots: ['offhand', 'charm'], levels: [{ rules: { guardGlow: 1 } }] },
+  { id: 'bright', name: 'Bright', place: 'prefix', kind: 'rider', short: '+1 start', slots: ['weapon', 'charm'], levels: [{ rules: { glowStart: 1 } }] },
+  { id: 'echoing', name: 'Echoing', place: 'prefix', kind: 'rider', short: 'kill +1', slots: ['weapon'], levels: [{ rules: { skillKillGlow: 1 } }] },
   // Suffixes.
   { id: 'quickening', name: 'quickening', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { firstQuick: 1 } }, { rules: { firstQuick: 2 } }] },
   { id: 'marks', name: 'the marks', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { startFocus: 1 } }, { rules: { startFocus: 2 } }, { rules: { startFocus: 3 } }] },
   { id: 'warding', name: 'warding', place: 'suffix', slots: ['armor', 'offhand', 'charm'], levels: [{ rules: { startWard: 2 } }, { rules: { startWard: 4 } }, { rules: { startWard: 6 } }] },
   { id: 'hush', name: 'hush', place: 'suffix', slots: ['weapon', 'armor', 'charm'], levels: [{ rules: { spellHush: 1 } }, { rules: { spellHush: 2 } }] },
   { id: 'clarity', name: 'clarity', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], weight: 1, levels: [{ rules: { draw: 1 } }] },
+  // Links (suffixes): the bar and the card after it.
+  { id: 'vigil', name: 'the vigil', place: 'suffix', kind: 'link', short: 'next −1', slots: ['armor', 'offhand'], levels: [{ rules: { guardFree: 1 } }] },
+  { id: 'opening', name: 'the opening', place: 'suffix', kind: 'link', short: 'next +3', slots: ['weapon'], levels: [{ rules: { attackEdge: 3 } }] },
+  { id: 'embers', name: 'embers', place: 'suffix', kind: 'link', short: '2nd +Glow', slots: ['weapon', 'charm'], levels: [{ rules: { secondGlow: 1 } }] },
+  { id: 'reckoning', name: 'the reckoning', place: 'suffix', kind: 'link', short: 'next +5 bl', slots: ['weapon', 'charm'], levels: [{ rules: { skillBrace: 5 } }] },
 ];
 for (const d of defs) {
   Object.freeze(d.slots);
@@ -72,6 +126,9 @@ for (const d of defs) {
 
 /** Affixes keyed by id. */
 export const GEAR_AFFIXES = Object.freeze(Object.fromEntries(defs.map((d) => [d.id, d])));
+
+/** The kind of affix `id`: 'rider', 'link' or 'number' (null if unknown). */
+export const affixKind = (id) => { const d = gearAffixDef(id); return d ? d.kind ?? 'number' : null; };
 
 /** Affix ids in order: prefixes, then suffixes. It is the order they take in a piece's id and name. */
 export const GEAR_AFFIX_IDS = Object.freeze(defs.map((d) => d.id));
@@ -99,6 +156,17 @@ export function validateAffix(d, slots) {
   if (typeof d.name !== 'string' || !d.name) problems.push(`${d.id}: missing name`);
   if (d.place !== 'prefix' && d.place !== 'suffix') problems.push(`${d.id}: place must be prefix or suffix`);
   if (d.weight !== undefined && !posInt(d.weight)) problems.push(`${d.id}: weight must be an integer >= 1`);
+  if (d.kind !== undefined) {
+    if (!AFFIX_KINDS.includes(d.kind)) problems.push(`${d.id}: kind must be one of ${AFFIX_KINDS.join(', ')}`);
+    else if (d.place !== (d.kind === 'rider' ? 'prefix' : 'suffix')) problems.push(`${d.id}: a rider is a prefix and a link a suffix`);
+    if (Array.isArray(d.levels) && d.levels.length !== 1) problems.push(`${d.id}: a ${d.kind} has one level`);
+    if (typeof d.short !== 'string' || !d.short || d.short.length > RIDER_SHORT_MAX) problems.push(`${d.id}: a ${d.kind} needs a short of 1 to ${RIDER_SHORT_MAX} characters`);
+    const rules = Object.keys(d.levels?.[0]?.rules ?? {});
+    if (rules.length !== 1 || !ONCE_RULES.includes(rules[0]) || Object.keys(d.levels?.[0] ?? {}).length !== 1) problems.push(`${d.id}: a ${d.kind} gives one rule counted once, and nothing else`);
+  } else {
+    if (d.short !== undefined) problems.push(`${d.id}: only a rider or a link has a short`);
+    for (const l of d.levels ?? []) for (const k of Object.keys(l?.rules ?? {})) if (ONCE_RULES.includes(k)) problems.push(`${d.id}: a number affix can't give ${k}`);
+  }
   if (!Array.isArray(d.slots) || d.slots.length === 0 || d.slots.some((s) => !slots.includes(s))) problems.push(`${d.id}: slots must name gear slots`);
   if (!Array.isArray(d.levels) || d.levels.length === 0 || d.levels.length > MAX_AFFIX_LEVEL) problems.push(`${d.id}: needs 1 to ${MAX_AFFIX_LEVEL} levels`);
   else d.levels.forEach((l, i) => {

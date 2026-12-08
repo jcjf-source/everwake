@@ -303,8 +303,9 @@ test('the off-hand and charm slots start empty', () => {
 });
 
 test('off-hand pieces and charms: worn in their slots, they add to the stats, the deck and the rules', () => {
-  const offhands = ITEM_IDS.filter((id) => ITEMS[id].kind === 'offhand');
-  const charms = ITEM_IDS.filter((id) => ITEMS[id].kind === 'charm');
+  // (The legendaries have their own test: tests/loot.test.js.)
+  const offhands = ITEM_IDS.filter((id) => ITEMS[id].kind === 'offhand' && !ITEMS[id].legendary);
+  const charms = ITEM_IDS.filter((id) => ITEMS[id].kind === 'charm' && !ITEMS[id].legendary);
   assert.deepEqual(offhands, ['buckler', 'parryingDagger', 'torch', 'emberStone']);
   assert.deepEqual(charms, ['haresFoot', 'bronzeToken', 'ironRing', 'boneTalisman']);
   for (const id of offhands) assert.ok(Object.keys(ITEMS[id].battleCards ?? {}).length > 0, `${id} gives a card`);

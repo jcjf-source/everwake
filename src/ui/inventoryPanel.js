@@ -20,7 +20,7 @@
  * the cards it holds. Each tile keeps its full text in its label.
  */
 import {
-  SLOT_NAMES, describeSlot, describeStats, describePassives, effectText, itemButton, refusalNote, unequipButton, weaponBar,
+  SLOT_NAMES, describeSlot, describeStats, describePassives, effectText, itemButton, rarityWord, refusalNote, unequipButton, weaponBar,
 } from './itemText.js';
 import { rarityOf, itemDef } from '../data/items.js';
 import { battleCardDef } from '../data/battleCards.js';
@@ -148,8 +148,9 @@ export function createInventoryPanel(el, handlers) {
       const effect = effectText(e.item);
       const cards = cardsOf(e.item);
       const bar = weaponBar(e.item);
-      li.title = `${e.def.name}: ${effect}${bar ? ` · ${bar.text}` : ''}${cards ? ` · cards: ${cards}` : ''} · ${e.def.about}`;
-      li.setAttribute('aria-label', `${e.def.name} × ${e.count}: ${effect}${bar ? `; ${bar.text}` : ''}${cards ? `; cards: ${cards}` : ''}. ${e.def.about}`);
+      const rare = rarityWord(e.item);
+      li.title = `${e.def.name}${rare ? ` (${rare.toLowerCase()})` : ''}: ${effect}${bar ? ` · ${bar.text}` : ''}${cards ? ` · cards: ${cards}` : ''} · ${e.def.about}`;
+      li.setAttribute('aria-label', `${e.def.name}${rare ? ` (${rare.toLowerCase()})` : ''} × ${e.count}: ${effect}${bar ? `; ${bar.text}` : ''}${cards ? `; cards: ${cards}` : ''}. ${e.def.about}`);
       if (e.count > 1) li.append(part('bag-cell__count', `×${e.count}`));
       li.append(glyph(e.def.kind), part('bag-cell__name', e.def.name), part('bag-cell__detail', effect));
       // A weapon carried spare: its Attack and its skill, in short ("Swing · Cleave, 2 Glow"), so it can be weighed against the one in hand.

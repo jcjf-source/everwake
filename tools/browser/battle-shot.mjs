@@ -85,6 +85,12 @@ if (!wantElite) {
 // --weapon id|none: what is in hand (its Attack verb and its skill are the bar's).
 const weapon = flag('weapon', null);
 if (weapon) game.player.inventory.equipped.weapon = weapon === 'none' ? null : weapon;
+// --gear a,b: those pieces worn, each in its own slot (riders, links, legendaries: step 4).
+const gearFlag = flag('gear', null);
+if (gearFlag) {
+  const { slotOf } = await imp('src/data/items.js');
+  for (const id of gearFlag.split(',')) { const slot = slotOf(id); if (!slot) throw new Error(`--gear ${id}: not gear`); game.player.inventory.equipped[slot] = id; }
+}
 // --pack a,b: those carried spare, and (after the page opens) the Pack dialog opened.
 const packed = flag('pack', null);
 if (packed && mapOnly) for (const id of packed.split(',')) game.player.inventory.items[id] = (game.player.inventory.items[id] ?? 0) + 1;

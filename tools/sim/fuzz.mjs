@@ -45,6 +45,8 @@ export function fuzz({ seeds, strategies = Object.keys(STRATEGIES), expeditions 
   };
   let checks = 0;
   let forks = 0;
+  // What the battles pressed (so a run shows the bar, the Skill and keep were all saved and restored mid-turn).
+  const pressed = { attack: 0, guard: 0, skill: 0, card: 0, pouch: 0, kept: 0, endTurn: 0 };
 
   for (const seed of seeds) {
     for (const name of strategies) {
@@ -74,6 +76,11 @@ export function fuzz({ seeds, strategies = Object.keys(STRATEGIES), expeditions 
             fail('save → restore → save differs', where);
           }
 
+          if (game.battle) {
+            const k = action.type === 'battlePlay' ? (action.pouch ? 'pouch' : 'card') : action.kind;
+            if (k in pressed) pressed[k] += 1;
+            if (action.kind === 'endTurn') pressed.kept += action.keep?.length ?? 0;
+          }
           const r = turns.perform(game, action);
           if (restored.ok && n % forkEvery === 0) {
             forks += 1;
@@ -90,7 +97,7 @@ export function fuzz({ seeds, strategies = Object.keys(STRATEGIES), expeditions 
       }
     }
   }
-  return { checks, forks, failures: [...failures.values()] };
+  return { checks, forks, pressed, failures: [...failures.values()] };
 }
 
 /** `--name value` from argv, else `fallback`. */
@@ -107,8 +114,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const expeditions = Number(arg(argv, 'expeditions', 4));
   const forkEvery = Number(arg(argv, 'fork', 7));
   const started = Date.now();
-  const { checks, forks, failures } = fuzz({ seeds, strategies, expeditions, forkEvery });
+  const { checks, forks, pressed, failures } = fuzz({ seeds, strategies, expeditions, forkEvery });
   console.log(`${seeds.length} seeds × ${strategies.join('/')} × ${expeditions} expeditions: ${checks} saves restored, ${forks} forks played on (${((Date.now() - started) / 1000).toFixed(1)}s)`);
+  console.log(`battle actions taken: ${Object.entries(pressed).map(([k, n]) => `${k} ${n}`).join(', ')}`);
   if (!failures.length) console.log('No failures.');
   for (const f of failures) console.log(`FAIL ×${f.count}: ${JSON.stringify(f)}`);
   process.exitCode = failures.length ? 1 : 0;

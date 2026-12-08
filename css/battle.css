@@ -354,7 +354,7 @@
 .battle-act {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "name num" "sum num" "glow num";
+  grid-template-areas: "name num" "sum num" "glow num" "rider num";
   align-content: center;
   align-items: center;
   column-gap: 0.6rem;
@@ -377,7 +377,7 @@
 /* Guard: narrower, so its name stands over its number. */
 .battle-act--guard {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "name" "sum" "glow";
+  grid-template-areas: "name" "sum" "glow" "rider";
   justify-items: center;
   padding-inline: 0.3rem;
   border-color: #a9cbe8;
@@ -391,7 +391,7 @@
 /* The weapon's skill: amber, as the lantern. Its name may take two lines ("Set the Spear"). */
 .battle-act--skill {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "name" "sum" "glow";
+  grid-template-areas: "name" "sum" "glow" "rider";
   justify-items: center;
   padding-inline: 0.25rem;
   border-color: #f6dc9a;
@@ -406,6 +406,12 @@
 .battle-act__glow { grid-area: glow; font-size: var(--fs-xs); font-weight: 700; line-height: 1.2; letter-spacing: 0.02em; white-space: nowrap; color: #ffe2a8; }
 .battle-act__glow:empty { display: none; }
 .battle-act--skill[data-short] .battle-act__glow { color: #fff; letter-spacing: 0; }
+/* What the gear's riders and links put on a bar button ("+Bleed 2", "next free"): its full line is in its label and toast. */
+.battle-act__rider {
+  grid-area: rider; max-width: 100%; text-wrap: balance;
+  font-size: var(--fs-xs); font-weight: 700; line-height: 1.15; letter-spacing: 0.02em; color: #c8f0e4;
+}
+.battle-act__rider:empty { display: none; }
 /* The bar is used: both say so, in place of their numbers. */
 .battle-act[data-used] .battle-act__num { display: none; }
 .battle-act:hover { filter: brightness(1.1); }
@@ -571,6 +577,9 @@
 .battle-basic__sep { display: none; }
 /* Keep: lit while a tap on a card marks it to keep. */
 .battle-basic--keep { border-color: rgba(236, 208, 140, 0.7); color: var(--gold-hi); }
+/* The Kindle switch: lit (amber) while kindling is on, dim when it is off. */
+.battle-basic--kindle { border-color: #f6c45a; color: #ffe2a8; }
+.battle-basic--kindle.is-off { border-color: rgba(246, 196, 90, 0.35); color: var(--fog); }
 .battle-basics .battle-basic--keep[aria-pressed="true"] { color: #1a1408; background: linear-gradient(180deg, #f0d695, var(--gold-500)); border-color: #fff2c4; box-shadow: 0 0 0 2px var(--ink), 0 0 12px rgba(236, 208, 140, 0.7); }
 /* Nothing left to play: End turn is lit (the turn is ended by hand). */
 .battle-basic--end.is-due { animation: battle-due 0.9s ease-in-out infinite alternate; }
@@ -799,6 +808,27 @@
   box-shadow: 0 0 0 2px var(--ink);
 }
 .battle-card__flag[hidden] { display: none; }
+/* Step 4: a Kindled card that will spend Glow (`.is-lit`, amber, as the lantern), and a card a bar link boosts (`.is-linked`).
+   The word for it ("−1 Glow", "free", "+2") sits on its foot. */
+.battle-card.is-lit { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2.5px #f6c45a, 0 0 18px 3px rgba(246, 180, 64, 0.6), 0 8px 18px rgba(0, 0, 0, 0.72); }
+.battle-card.is-linked:not(.is-lit) { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2.5px #8fd3c8, 0 0 14px 2px rgba(143, 211, 200, 0.5), 0 8px 18px rgba(0, 0, 0, 0.72); }
+.battle-card__tag {
+  position: absolute;
+  z-index: 2;
+  right: calc(var(--card-w) * 0.06);
+  top: calc(var(--card-w) * -0.065);
+  padding: 0 0.55em;
+  border-radius: var(--r-pill);
+  font-size: max(calc(var(--card-w) * 0.085), 10px);
+  font-weight: 800;
+  line-height: 1.55;
+  white-space: nowrap;
+  color: #0d1a17;
+  background: #8fd3c8;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.battle-card.is-lit .battle-card__tag { background: #f6c45a; color: #1a1408; }
+.battle-card__tag[hidden] { display: none; }
 .battle-card__flag[data-flag="Kept"] { background: var(--gold-hi); }
 .battle-card.is-held { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 34px 46px rgba(0, 0, 0, 0.7); }
 .battle-card.is-ready {
@@ -821,13 +851,14 @@
   .battle-act--skill .battle-act__name { font-size: var(--fs-l); }
   /* No height to spare under the plates: the Glow a button gives or costs stands beside its number, not under it. */
   .battle-act__glow { font-size: var(--fs-s); }
-  .battle-act--attack { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name glow num" "sum glow num"; }
-  .battle-act--guard, .battle-act--skill { grid-template-columns: auto auto; grid-template-areas: "name name" "sum glow"; justify-content: center; column-gap: 0.45rem; }
+  .battle-act--attack { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name glow num" "sum glow num" "rider rider num"; }
+  .battle-act--guard, .battle-act--skill { grid-template-columns: auto auto; grid-template-areas: "name name" "sum glow" "rider rider"; justify-content: center; column-gap: 0.45rem; }
   .battle-act--skill[data-short] .battle-act__glow { white-space: normal; max-width: 4.2rem; line-height: 1.05; text-align: left; }
   .battle-actbar { grid-area: auto; grid-column: 2; grid-row: 1; }
   .battle-plays { grid-area: auto; grid-column: 3; grid-row: 1; justify-self: start; min-height: 34px; font-size: var(--fs-m); }
   .battle-plays__pip { width: 15px; height: 15px; }
   .battle-basic--keep { order: 8; }
+  .battle-basic--kindle { order: 7; }
   .battle-corner { position: absolute; z-index: 3; bottom: max(18px, env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-end; gap: 14px; }
   .battle-corner--l { left: max(20px, env(safe-area-inset-left, 0px)); }
   .battle-corner--r { right: max(20px, env(safe-area-inset-right, 0px)); }
@@ -890,7 +921,7 @@
   .battle-act--guard .battle-act__num, .battle-act--skill .battle-act__num { font-size: 1.2rem; }
   .battle-act__glow { font-size: var(--fs-xs); }
   .battle-act--attack { grid-template-columns: minmax(0, 1fr) auto; }
-  .battle-act--guard, .battle-act--skill { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "sum" "glow"; column-gap: 0; }
+  .battle-act--guard, .battle-act--skill { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "sum" "glow" "rider"; column-gap: 0; }
   .battle-act--skill[data-short] .battle-act__glow { white-space: nowrap; max-width: none; text-align: center; }
   .battle-act--guard { padding-inline: 2px; }
   .battle-act--guard .battle-act__name { font-size: var(--fs-m); }
@@ -908,7 +939,7 @@
     margin: 0;
   }
   /* A narrow button: the sum runs under all of it, smaller, so a long one is two lines at most. */
-  .battle-act--attack { column-gap: 0.4rem; padding-inline: 0.5rem; grid-template-areas: "name num" "sum sum" "glow glow"; }
+  .battle-act--attack { column-gap: 0.4rem; padding-inline: 0.5rem; grid-template-areas: "name num" "sum sum" "glow glow" "rider rider"; }
   .battle-act__sum, .battle-act__why { font-size: var(--fs-xs); padding-top: 1px; }
   .battle-act__name { font-size: var(--fs-l); }
   .battle-dialog h2 { font-size: var(--fs-l); }
@@ -930,11 +961,12 @@
 /* A phone held upright: Flee and Keep (and Use item, when there is something to use) over End turn, beside the orb and the piles. */
 @media (max-width: 520px) and (min-height: 501px) {
   .battle-basics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-  .battle-basics[data-count="4"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .battle-basics[data-count="4"], .battle-basics[data-count="5"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .battle-basic { min-height: 2.75rem; white-space: nowrap; padding: 0 0.3rem; }
-  .battle-basics[data-count="4"] .battle-basic:not(.battle-basic--end) { white-space: normal; font-size: var(--fs-s); line-height: 1.05; }
+  .battle-basics[data-count="4"] .battle-basic:not(.battle-basic--end), .battle-basics[data-count="5"] .battle-basic:not(.battle-basic--end) { white-space: normal; font-size: var(--fs-s); line-height: 1.05; }
   .battle-basic--end { grid-column: 1 / -1; order: 9; }
   .battle-basic--keep { order: 8; }
+  .battle-basic--kindle { order: 7; }
 }
 
 /* A card's noise words (ui/cardFace.js): what the land will hear, picked out in ember on the card's

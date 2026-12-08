@@ -27,7 +27,8 @@ import { AFFIXES, affixDef, rankOf } from '../data/elites.js';
 import { ITEMS } from '../data/items.js';
 import { BAR, GLOW_MAX, battleCardDef, isTechnique } from '../data/battleCards.js';
 import { BATTLE_ENERGY, USE_COST } from '../systems/battle.js';
-import { describeBundle, itemNoun } from './itemText.js';
+import { describeBundle, itemNoun, RULE_LINES } from './itemText.js';
+import { GEAR_AFFIXES, GEAR_AFFIX_IDS } from '../data/gearAffixes.js';
 import { chargedName } from './pouchText.js';
 import { KEYWORDS as CARD_KEYWORDS } from './cardFace.js';
 
@@ -136,7 +137,7 @@ export function describeBattleEvent(e) {
     }
     case 'battleEnemyDown': return `${The(e.enemy)} falls`;
     case 'battleSplash': return `${cardName(e.card)} splashes the ${nameOf(e.enemy)}: ${e.damage} · ${e.health}/${e.maxHealth}`;
-    case 'battleStatus': return `${The(e.enemy)}: ${STATUS_TEXT[e.status].name} ${e.total}`;
+    case 'battleStatus': return `${e.rider ? `${e.verb ?? 'Attack'}: ` : ''}${The(e.enemy)}: ${STATUS_TEXT[e.status].name} ${e.total}`;
     case 'battleBleed':
       return e.player ? `You bleed: ${e.damage} damage · health ${e.health}/${e.maxHealth}` : `${The(e.enemy)} bleeds: ${e.damage} · ${e.health}/${e.maxHealth}`;
     case 'battleHeal': return `${cardName(e.card)}: +${e.healed} health · ${e.health}/${e.maxHealth}`;
@@ -151,6 +152,9 @@ export function describeBattleEvent(e) {
     // The lantern's Glow: spent on the weapon's skill, taken by the round's first blow to land, or gained from the bar or spare energy.
     case 'battleGlow':
       if (e.why === 'skill') return `${cardName(e.card)}: ${-e.change} Glow spent (${e.total} left)`;
+      if (e.why === 'kindle') return `${cardName(e.card)} is kindled: ${-e.change} Glow spent (${e.total} left)`;
+      if (e.why === 'kill') return `${cardName(e.card)} fells it: Glow +${e.change} back (${e.total} of ${GLOW_MAX})`;
+      if (e.why === 'second') return `${cardName(e.card)}, your second card: Glow +${e.change} (${e.total} of ${GLOW_MAX})`;
       if (e.why === 'hit') return `The blow dims your lantern: Glow −${-e.change} (${e.total} of ${GLOW_MAX})`;
       return `${e.why === 'energy' ? 'Energy left over: ' : ''}Glow +${e.change} (${e.total} of ${GLOW_MAX})`;
     case 'battleNoise': return e.hushed !== undefined ? `${cardName(e.card)} is loud, and the hushed one makes it twice as loud` : '';
@@ -310,12 +314,22 @@ export const affixNotes = (e) => (e.affixes ?? []).map((a) => `${affixDef(a)?.na
  * (the bar: "Swing or Guard ready" until it is used); in a waystone's hold
  * (W09) it opens "Hold the stone: turn 2 of 6 · 2 more to come".
  */
+/**
+ * The bar's state in words, for the status line and the hint (`ready`: what to say of an unused bar). With a
+ * Twin-wick charm (`turnState().both`) Attack and Guard are each said apart until both are used.
+ */
+function barSaid(t, ready) {
+  if (t.both && !t.skilled && (t.attacked || t.guarded) && !(t.attacked && t.guarded)) return t.attacked ? `${t.verb} used, Guard ready` : `Guard used, ${t.verb} ready`;
+  if (t.both && t.attacked && t.guarded) return `${t.verb} and Guard used`;
+  return t.bar ? `${t.bar === 'attack' ? t.verb : t.bar === 'skill' ? t.skill.name : 'Guard'} used` : ready;
+}
+
 export function describeBattleStatus(battle) {
   const p = battle.player();
   const turn = describeBattleTurn(battle);
   const yours = playerTags(p);
   const t = battle.turnState();
-  const bar = t.bar ? `${t.bar === 'attack' ? t.verb : t.bar === 'skill' ? t.skill.name : 'Guard'} used` : `${t.verb} or Guard ready`;
+  const bar = barSaid(t, t.both ? `${t.verb} and Guard ready` : `${t.verb} or Guard ready`);
   return [turn, `Energy ${p.energy}/${BATTLE_ENERGY + battle.rules().energy}`, `Cards ${t.played}/${t.limit}`, bar, `Glow ${t.glow}/${t.glowMax}`, `Health ${p.health}/${p.maxHealth}`, ...yours,
     `Deck ${battle.drawCount()}`, `Discard ${battle.discardCount()}`].join(' · ');
 }
@@ -602,7 +616,8 @@ export function actionOf(battle, source, selected = firstFoe(battle)) {
     }
     case 'card': {
       const c = battle.handCards()[source.index];
-      return c ? { type: 'card', index: source.index, ...aimed(c.target) } : null;
+      // Kindling turned off (`#battle-kindle`): a Kindled card plays as written.
+      return c ? { type: 'card', index: source.index, ...aimed(c.target), ...(source.kindle === false && c.kindle ? { kindle: false } : {}) } : null;
     }
     case 'pouch': {
       const c = (battle.pouchCards?.() ?? []).find((x) => x.index === source.index);
@@ -632,7 +647,7 @@ export function whyNot(reason, cost = 1, glow = null) {
   switch (reason) {
     case 'noEnergy': return `needs ${cost} energy`;
     case 'barUsed': return 'used this turn';
-    case 'cardLimit': return 'two cards played';
+    case 'cardLimit': return 'the turn’s cards are played';
     case 'noSkill': return 'no weapon in hand';
     case 'noGlow': return glow ? `needs ${glow} Glow` : 'not enough Glow';
     case 'noTarget': return 'no enemy to strike';
@@ -668,6 +683,27 @@ export function sumLine(foe) {
   return /[−+×]|least/.test(line) ? line : '';
 }
 
+/** The rules of a rider or link that change each bar action (data/gearAffixes.js), in the order they are said. */
+const BAR_RULES = Object.freeze({
+  attack: Object.freeze(['attackBleed', 'attackBurn', 'attackExpose', 'attackReach', 'attackStagger', 'attackEdge']),
+  guard: Object.freeze(['guardFirst', 'guardWard', 'guardGlow', 'guardFree']),
+  skill: Object.freeze(['skillKillGlow', 'skillBrace']),
+});
+/** The rider or link that gives each of those rules (its `short`), by rule. */
+const RULE_AFFIX = Object.freeze(Object.fromEntries(GEAR_AFFIX_IDS.filter((id) => GEAR_AFFIXES[id].kind)
+  .map((id) => [Object.keys(GEAR_AFFIXES[id].levels[0].rules)[0], GEAR_AFFIXES[id]])));
+
+/**
+ * The riders and links the gear worn puts on bar action `kind` ('attack', 'guard' or 'skill'), from the
+ * fight's rules: `{ list: [{ rule, short, line }], short, lines }`. `short` (the shorts, " · " between) is
+ * for `.battle-act__rider`; `lines` (the full sentences) for the button's label and its toast.
+ */
+export function barRiders(battle, kind) {
+  const rules = battle.rules?.() ?? {};
+  const list = (BAR_RULES[kind] ?? []).filter((k) => rules[k] > 0).map((k) => ({ rule: k, short: RULE_AFFIX[k]?.short ?? '', line: RULE_LINES[k](rules[k]) }));
+  return { list, short: list.map((r) => r.short).join(' · '), lines: list.map((r) => r.line).join(' ') };
+}
+
 /**
  * The Attack button (the bar over the hand): a plain strike on `selected`, free, once a turn (the bar),
  * named by the weapon in hand (`verb`: systems/inventory.js weaponVerb).
@@ -687,9 +723,10 @@ export function battleAttackButton(battle, selected = firstFoe(battle), verb = '
   const name = foe ? enemyNames(battle.enemies()).get(selected) : null;
   const what = foe ? `${damage} damage to ${name}${foe.lethal ? ', which fells it' : ''}${sum ? ` (${sum})` : ''}` : 'a plain strike';
   const glow = glowGain(battle, p, refused);
+  const riders = barRiders(battle, 'attack');
   return {
-    verb, cost: 0, enabled: !refused, why, used: refused === 'barUsed', damage, lethal: !!foe?.lethal, sum, glow,
-    label: `${verb}: ${what}, free${glow ? `, +${glow} Glow` : ''}${why ? ` (${why})` : ''}`,
+    verb, cost: 0, enabled: !refused, why, used: refused === 'barUsed', damage, lethal: !!foe?.lethal, sum, glow, rider: riders.short, riders: riders.lines,
+    label: `${verb}: ${what}, free${glow ? `, +${glow} Glow` : ''}${riders.lines ? `. ${riders.lines}` : ''}${why ? ` (${why})` : ''}`,
   };
 }
 
@@ -706,9 +743,10 @@ export function battleGuardButton(battle) {
   const why = refused ? whyNot(refused, 0) : '';
   const coming = p?.ok && battle.previewTurn().raw > 0 ? `, ${p.coming.total} would then get through` : '';
   const glow = glowGain(battle, p, refused);
+  const riders = barRiders(battle, 'guard');
   return {
-    verb: BAR.guard.verb, enabled: !refused, why, used: refused === 'barUsed', block, glow,
-    label: `${BAR.guard.verb}: +${block} block${coming}, free${glow ? `, +${glow} Glow` : ''}${why ? ` (${why})` : ''}`,
+    verb: BAR.guard.verb, enabled: !refused, why, used: refused === 'barUsed', block, glow, rider: riders.short, riders: riders.lines,
+    label: `${BAR.guard.verb}: +${block} block${coming}, free${glow ? `, +${glow} Glow` : ''}${riders.lines ? `. ${riders.lines}` : ''}${why ? ` (${why})` : ''}`,
   };
 }
 
@@ -731,10 +769,11 @@ export function battleSkillButton(battle, selected = firstFoe(battle)) {
   const foe = p?.ok && !p.bare ? p.foes[selected] ?? null : null;
   const sum = foe ? sumLine(foe) : '';
   const why = refused ? whyNot(refused, 0, sk.glow) : '';
+  const riders = barRiders(battle, 'skill');
   return {
     card: sk.card, name: sk.name, about: sk.about, cost: sk.glow, enabled: !refused, why, used: refused === 'barUsed', short: refused === 'noGlow',
-    numbers, damage: numbers?.damage ?? null, lethal: !!numbers?.lethal, block: numbers?.block ?? null, sum,
-    label: `${sk.name}, your weapon’s skill, ${sk.glow} Glow: ${sk.about}${landsSaid(battle, p, selected)}${why ? ` (${why})` : ''}`,
+    numbers, damage: numbers?.damage ?? null, lethal: !!numbers?.lethal, block: numbers?.block ?? null, sum, rider: riders.short, riders: riders.lines,
+    label: `${sk.name}, your weapon’s skill, ${sk.glow} Glow: ${sk.about}${landsSaid(battle, p, selected)}${riders.lines ? ` ${riders.lines}` : ''}${why ? ` (${why})` : ''}`,
   };
 }
 
@@ -752,7 +791,7 @@ export function battleGlow(battle, shown = null) {
   const skill = t.skill ? `Your skill, ${t.skill.name}, costs ${t.skill.glow}.` : 'A weapon’s skill spends it; bare-handed you have none.';
   return {
     glow: t.glow, max: t.glowMax, after, pips, label: `Glow ${t.glow} of ${t.glowMax}${change}`,
-    note: `Glow ${t.glow} of ${t.glowMax}, your lantern’s light. Attack or Guard gives 1; so does ending a turn with energy left. The first blow each round that hurts you takes 1${t.dimmed ? ' (it has, this round)' : ''}. ${skill}`,
+    note: `Glow ${t.glow} of ${t.glowMax}, your lantern’s light. ${t.both ? 'With the Twin-wick charm Attack and Guard give none' : 'Attack or Guard gives 1; so does'} ending a turn with energy left${t.both ? ' gives 1' : ''}. ${battle.rules?.().steadyGlow ? 'Your Storm lantern keeps it when you are hurt' : `The first blow each round that hurts you takes 1${t.dimmed ? ' (it has, this round)' : ''}`}. ${skill}`,
   };
 }
 
@@ -806,6 +845,20 @@ export function battleKeepButton(battle, { on = false, kept = [] } = {}) {
   return {
     kind: 'keep', text: 'Keep', enabled, armed: enabled && on, why,
     label: `Keep${names.length ? ` (keeping ${names.join(', ')})` : ''}: hold one unplayed card for next turn, in place of one drawn.${enabled && on ? ' Tap the card to keep.' : ''}${why ? ` (not now: ${why})` : ''}`,
+  };
+}
+
+/**
+ * The Kindle switch (`#battle-kindle`), beside Keep: shown while a Kindled card is in hand. `off`: kindling is
+ * turned off, so a Kindled card plays as written and keeps its Glow. `{ kind, text, shown, off, enabled, label }`.
+ */
+export function battleKindleButton(battle, { off = false } = {}) {
+  const shown = !battle.outcome() && battle.handCards().some((c) => !!battleCardDef(c.id)?.kindled);
+  return {
+    kind: 'kindle', text: 'Kindle', shown, off, enabled: shown,
+    label: off
+      ? 'Kindling is off: a Kindled card plays as written and keeps your Glow. Press to turn it on.'
+      : 'Kindling is on: a Kindled card spends Glow to play its better form, if you have the Glow. Press to keep your Glow.',
   };
 }
 
@@ -873,9 +926,9 @@ export function describeHint(battle, pending) {
     const p = battle.player();
     const t = battle.turnState();
     const skill = !t.skill ? '' : t.glow >= t.skill.glow ? `, or ${t.skill.name} for ${t.skill.glow} Glow` : ` (${t.skill.name} needs ${t.skill.glow} Glow)`;
-    const bar = t.bar ? `${t.bar === 'attack' ? t.verb : t.bar === 'skill' ? t.skill.name : 'Guard'} used.` : `${t.verb} or Guard, once, free${skill}.`;
+    const bar = t.bar ? `${barSaid(t, '')}.` : t.both ? `${t.verb} and Guard, free${skill}.` : `${t.verb} or Guard, once, free${skill}.`;
     const cards = t.played >= t.limit ? `${t.played} of ${t.limit} cards played.` : `Up to ${t.limit - t.played} ${t.played > 0 ? 'more ' : ''}card${t.limit - t.played > 1 ? 's' : ''} with your ${p.energy} energy.`;
-    const left = `${bar} ${cards} Then End turn${canKeep(battle) ? ', keeping one card if you like' : ''}.`;
+    const left = `${bar} ${cards} Then End turn${canKeep(battle) ? `, keeping ${t.keep > 1 ? `up to ${t.keep} cards` : 'one card'} if you like` : ''}.`;
     // Something stands ready to answer your strikes: say how to strike it (block first), or that you now can.
     const stance = p.energy > 0 || !t.bar ? battle.enemies().filter((e) => e.health > 0 && e.intent?.kind === 'counter').map((e) => battle.previewCounter(e.id)).filter(Boolean) : [];
     const worst = stance.reduce((m, d) => (m === null || d.taken > m.taken ? d : m), null);
@@ -943,17 +996,23 @@ function landsSaid(battle, p, selected) {
  * `counts`: it would count if played now; `kept`: it is marked to be kept at End turn (`kept`: those hand indexes);
  * `flag`: the word on its corner for that, "Kept", "Quick" or "Uncounted", or '').
  */
-export function battleHandButtons(battle, selected = firstFoe(battle), kept = []) {
+export function battleHandButtons(battle, selected = firstFoe(battle), kept = [], { kindle = true } = {}) {
   const p = battle.player();
   const sel = selected ?? firstFoe(battle);
   return battle.handCards().map((c, index) => {
     const name = c.charges === null ? c.name : chargedName(c.id, c.charges);
-    const shown = shownOf(battle, { kind: 'card', index }, sel);
+    const shown = shownOf(battle, { kind: 'card', index, kindle }, sel);
     const refused = refusalOf(shown);
     const why = refused ? whyNot(refused, c.cost) : '';
     const def = battleCardDef(c.id);
     const isKept = kept.includes(index);
+    // Kindled: it would spend that Glow (`lit`), unless kindling is off. A link it would use (`link`): its word.
+    const lit = kindle !== false && c.kindle ? c.kindle : 0;
+    const link = c.free ? `−${c.free} cost` : c.edge ? `+${c.edge}` : c.brace ? `+${c.brace} block` : '';
+    const linkSaid = c.free ? ` (from your Guard: it costs ${c.free} less and doesn’t count)` : c.edge ? ` (${c.edge} more on its first hit, from your Attack)`
+      : c.brace ? ` (${c.brace} more block, from your skill)` : '';
     return {
+      lit, link, tag: lit ? `−${lit} Glow` : link,
       index, card: c.id, name, title: c.name, about: c.about, cost: c.cost, enabled: !refused, why, charges: c.charges, honed: c.honed,
       numbers: faceNumbers(shown, sel),
       art: cardArt(def), retain: !!def.retain, school: def.school ?? null, rarity: def.rarity,
@@ -961,7 +1020,7 @@ export function battleHandButtons(battle, selected = firstFoe(battle), kept = []
       // Follow-up: it gets its follow-up if played now (you have struck this turn).
       ready: !!def.followUp && (p.struck ?? 0) > 0,
       kind: c.charges !== null ? 'charged' : isTechnique(c.id) ? 'technique' : 'gear',
-      label: `${name}, ${def.rarity === 'common' ? '' : `${def.rarity}, `}${c.cost} energy: ${c.about}${landsSaid(battle, shown, sel)}${def.followUp && (p.struck ?? 0) > 0 ? ' (follow-up ready)' : ''}${c.counts === false ? ' (doesn’t count towards your cards this turn)' : ''}${isKept ? ' (kept for next turn)' : ''}${why ? ` (${why})` : ''}`,
+      label: `${name}, ${def.rarity === 'common' ? '' : `${def.rarity}, `}${c.cost} energy: ${c.about}${landsSaid(battle, shown, sel)}${lit ? ` (kindled: spends ${lit} Glow)` : def.kindled ? ' (played as written)' : ''}${linkSaid}${def.followUp && (p.struck ?? 0) > 0 ? ' (follow-up ready)' : ''}${c.counts === false && !c.free ? ' (doesn’t count towards your cards this turn)' : ''}${isKept ? ' (kept for next turn)' : ''}${why ? ` (${why})` : ''}`,
     };
   });
 }

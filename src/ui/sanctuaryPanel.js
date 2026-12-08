@@ -48,7 +48,7 @@ import { craftRow } from './craftText.js';
 import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, describeDisciplines, NO_MASTERY } from './pouchText.js';
 import { projectRow, studyRow, describeTools } from './researchText.js';
 import { createWandererPicker } from './wandererPicker.js';
-import { SLOT_NAMES, bonusText, weaponBar } from './itemText.js';
+import { SLOT_NAMES, bonusText, rarityWord, weaponBar } from './itemText.js';
 import { relicDef } from '../data/relics.js';
 import { catchText } from './relicText.js';
 import { chipRow, glyphNode } from './glyphs.js';
@@ -508,7 +508,7 @@ export function createSanctuaryPanel(el, handlers) {
       rows.push(makeRow({
         key: `temper:${w.slot}`,
         name: `${SLOT_NAMES[w.slot]}: ${w.def.name}`,
-        details: [bonus || 'Plain gear', ...(weaponBar(w.item) ? [weaponBar(w.item).text] : []), w.temper.ok ? 'Temper: 20 insight, 2 stone, 1 wood' : `Temper: ${tWhy || 'unavailable'}`],
+        details: [[rarityWord(w.item), bonus].filter(Boolean).join(' · ') || 'Plain gear', ...(weaponBar(w.item) ? [weaponBar(w.item).text] : []), w.temper.ok ? 'Temper: 20 insight, 2 stone, 1 wood' : `Temper: ${tWhy || 'unavailable'}`],
         note: tWhy,
         button: { text: 'Temper', label: `Temper ${w.def.name}${tWhy ? ` (${tWhy})` : ' (20 insight, 2 stone, 1 wood)'}`, disabled: !w.temper.ok },
       }));
@@ -525,7 +525,7 @@ export function createSanctuaryPanel(el, handlers) {
       d.className = 'pack-row__detail';
       const bonus = bonusText(c.item);
       const y = c.salvage.ok ? `Salvage: +${c.salvage.yield.wood} wood, +${c.salvage.yield.stone} stone, +${c.salvage.yield.insight} insight` : '';
-      d.textContent = [bonus, weaponBar(c.item)?.text, y].filter(Boolean).join(' · ');
+      d.textContent = [rarityWord(c.item), bonus, weaponBar(c.item)?.text, y].filter(Boolean).join(' · ');
       text.append(n, d);
       li.append(text);
       const eq = document.createElement('button');

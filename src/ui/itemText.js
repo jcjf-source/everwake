@@ -4,9 +4,9 @@
  * unit tested, and mirrored by the browser check
  * (tools/browser/check-world.mjs).
  */
-import { ITEMS, SLOTS, itemDef, sortItems, attackVerbOf, skillOf } from '../data/items.js';
+import { ITEMS, SLOTS, itemDef, sortItems, attackVerbOf, skillOf, rarityOf } from '../data/items.js';
 import { battleCardDef } from '../data/battleCards.js';
-import { GEAR_RULES } from '../data/gearAffixes.js';
+import { GEAR_RULES, GEAR_AFFIXES, affixKind } from '../data/gearAffixes.js';
 import { RESOURCE_KINDS } from '../data/resources.js';
 import { countOf } from '../systems/inventory.js';
 
@@ -24,6 +24,49 @@ export function describeBundle(bundle) {
   return sortItems(Object.keys(bundle).filter((id) => bundle[id] > 0 && itemDef(id))).map((id) => `${bundle[id]} ${itemNoun(id, bundle[id])}`).join(', ');
 }
 
+/**
+ * The riders', links' and legendaries' rules (data/gearAffixes.js ONCE_RULES) as full lines, by rule, for a
+ * button's toast and aria-label, the Pack, the Armory and loot popups (docs/COMBAT_OVERHAUL.md §7).
+ */
+const RULE_LINES_DEF = {
+  attackBleed: (n) => `Attack past block adds Bleed ${n} to an enemy that isn’t bleeding.`,
+  attackBurn: (n) => `Attack past block adds Burn ${n}.`,
+  attackExpose: (n) => `Attack Exposes an enemy that held block, for ${n} ${n === 1 ? 'turn' : 'turns'}.`,
+  attackReach: () => 'Attack can’t be countered.',
+  attackStagger: (n) => `Attack deals ${n} more to a Staggered enemy.`,
+  guardFirst: (n) => `Guard gives ${n} more block if you hold none.`,
+  guardWard: (n) => `Guard also gives Ward ${n}.`,
+  guardGlow: (n) => `Guard gives ${n} more Glow.`,
+  glowStart: (n) => `Start each fight with ${n} more Glow.`,
+  skillKillGlow: (n) => `Skill gives back ${n} Glow if it kills.`,
+  guardFree: (n) => `After you Guard, your next card this turn costs ${n} less and doesn’t count.`,
+  attackEdge: (n) => `After you Attack, your next striking card this turn deals ${n} more on its first hit.`,
+  secondGlow: (n) => `Your second card each turn gives ${n} Glow if it cost 2 or more.`,
+  skillBrace: (n) => `After your Skill, your next block card this turn gives ${n} more block.`,
+  bothHands: () => 'Use Attack and Guard in one turn, but neither gives Glow.',
+  steadyGlow: () => 'You don’t lose Glow when hurt.',
+  cardsMore: (n) => `Play ${2 + n} cards a turn.`,
+  drawLess: (n) => `Draw ${n === 1 ? 'one' : n} fewer.`,
+  keepMore: () => 'Keep two cards; the second doesn’t cost a draw.',
+  spellAttack: (n) => `Your Attack is a spell of ${n} power (Focus adds; armour and counters don’t apply).`,
+};
+export const RULE_LINES = Object.freeze(RULE_LINES_DEF);
+
+/**
+ * The riders and links on a piece (data/gearAffixes.js `kind`), in id order: `[{ id, kind, name, short, rule, line }]`
+ * (`rule`: the number rule it gives; `line`: the full sentence). `[]` for none, or for what is not gear.
+ */
+export function ridersOf(id) {
+  return (itemDef(id)?.affixes ?? []).filter((a) => affixKind(a.id) !== 'number').map((a) => {
+    const d = GEAR_AFFIXES[a.id];
+    const [rule, n] = Object.entries(d.levels[0].rules)[0];
+    return { id: a.id, kind: d.kind, name: d.name, short: d.short, rule, line: RULE_LINES[rule](n) };
+  });
+}
+
+/** How rare a piece of gear is, as a word for a row ("Rare", "Legendary"), or '' for a common piece or what is not gear. */
+export const rarityWord = (id) => { const r = rarityOf(id); return r && r !== 'common' ? r[0].toUpperCase() + r.slice(1) : ''; };
+
 /** A passive effect of gear in words, by rule (data/gearAffixes.js GEAR_RULES). */
 const RULE_TEXT = Object.freeze({
   energy: (n) => `+${n} energy each turn`,
@@ -38,6 +81,8 @@ const RULE_TEXT = Object.freeze({
   exposePlus: (n) => `+${n} damage to Exposed enemies`,
   burnPlus: (n) => `+${n} to Burn you apply`,
   spellHush: (n) => `spells wake the land ${n} less`,
+  // Riders, links and legendaries: their line (RULE_LINES) as a phrase.
+  ...Object.fromEntries(Object.keys(RULE_LINES_DEF).map((k) => [k, (n) => lower(RULE_LINES_DEF[k](n)).replace(/\.$/, '')])),
 });
 
 /** Passive effects `{ rule: n }` as a list of phrases, in GEAR_RULES order. */

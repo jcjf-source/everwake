@@ -159,6 +159,21 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
       flag.dataset.flag = c.flag ?? '';
       flag.hidden = !c.flag;
     }
+    // Kindled (`.is-lit`: it will spend Glow) or using a link from the bar (`.is-linked`), with the word for it on its foot
+    // ("−1 Glow", "free", "+2": ui/battleText.js `tag`).
+    b.classList.toggle('is-lit', !!c.lit);
+    b.classList.toggle('is-linked', !!c.link);
+    let tag = b.querySelector('.battle-card__tag');
+    if (c.tag && !tag) {
+      tag = document.createElement('span');
+      tag.className = 'battle-card__tag';
+      tag.setAttribute('aria-hidden', 'true');
+      b.append(tag);
+    }
+    if (tag) {
+      if (tag.textContent !== (c.tag ?? '')) tag.textContent = c.tag ?? '';
+      tag.hidden = !c.tag;
+    }
     // What it comes to now: Might, Focus or a Follow-up change it mid-turn.
     setCardNumbers(b, c.numbers ?? null);
   }

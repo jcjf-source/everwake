@@ -451,8 +451,9 @@ export function sceneChoice(game, { mastery = true, strategy = null } = {}) {
 
 const living = (b) => b.enemies().filter((e) => e.health > 0);
 const isCharged = (b, a) => a.type === 'pouch';
-const cardOf = (b, a) => (a.type === 'card' ? b.cardAt(a.index) : a.type === 'pouch' ? b.pouchCardAt?.(a.index) : null);
-const costOf = (b, a) => (a.type === 'card' || a.type === 'pouch' ? cardOf(b, a).cost : a.type === 'attack' ? 0 : 1);
+const cardOf = (b, a) => (a.type === 'card' ? b.cardAt(a.index) : a.type === 'pouch' ? b.pouchCardAt?.(a.index)
+  : a.type === 'skill' ? battleCardDef(b.turnState().skill?.card) : null);
+const costOf = (b, a) => (a.type === 'card' || a.type === 'pouch' ? cardOf(b, a).cost : a.type === 'attack' || a.type === 'skill' ? 0 : 1);
 
 /** The damage option `a` would deal in all, and how many enemies it would fell (0 for a non-attack). */
 function blowOf(b, a) {
@@ -481,9 +482,12 @@ function blowOf(b, a) {
  *    that gives energy only when the hand wants more than there is);
  *  - a blow that fells an enemy: the Attack first, then a quick strike,
  *    then a card;
+ *  - **the weapon's Skill**, whenever there is Glow for it: on the enemy
+ *    that will strike (a blocking Skill when blows are coming);
  *  - **the bar**: Guard when what is coming beats the block you hold, else
  *    the Attack (never on an enemy that would counter it for more than
- *    the block held);
+ *    the block held). With a Twin-wick charm both may be used, so the
+ *    Attack follows a Guard;
  *  - a quick strike, on sight, once the Attack has set up its Follow-up;
  *  - when what is coming would still hurt: a dodge against one heavy
  *    blow, else the block card that covers most of it;
@@ -562,8 +566,8 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
   const free = cards.filter((a) => isQuick(a) && cardOf(b, a).cost === 0 && !cardOf(b, a).attack && !idle(cardOf(b, a))).sort((x, y) => aim(x) - aim(y))[0];
   if (free) return pick(free);
 
-  const strikes = opts.filter((a) => a.type === 'attack' || ((a.type === 'card' || a.type === 'pouch') && cardOf(b, a).attack))
-    .map((a) => ({ a, ...blowOf(b, a), cost: costOf(b, a), charged: isCharged(b, a), bar: a.type === 'attack', quick: isQuick(a) }))
+  const strikes = opts.filter((a) => a.type === 'attack' || ((a.type === 'card' || a.type === 'pouch' || a.type === 'skill') && cardOf(b, a)?.attack))
+    .map((a) => ({ a, ...blowOf(b, a), cost: costOf(b, a), charged: isCharged(b, a), bar: a.type === 'attack' || a.type === 'skill', quick: isQuick(a) }))
     // A blow that a counter would answer for more than the block held is not worth it unless it kills.
     .map((x) => ({ ...x, costly: (b.player().dodge > 0 ? 0 : Math.max(0, x.back - p.block)) >= 2 }));
   const safe = strikes.filter((x) => !x.costly || x.kills > 0);
@@ -572,6 +576,15 @@ export function battleChoice(game, { spend = 'frugal' } = {}) {
     .sort((x, y) => y.kills - x.kills || Number(y.bar) - Number(x.bar) || Number(y.quick) - Number(x.quick) || Number(x.charged) - Number(y.charged) || x.cost - y.cost)[0];
   if (kill) return pick(kill.a);
 
+  // The weapon's Skill whenever there is Glow for it: a blocking one first when blows are coming, else on the enemy that will strike.
+  const skills = opts.filter((a) => a.type === 'skill');
+  if (skills.length) {
+    const sk = cardOf(b, skills[0]);
+    const struck = strikes.filter((x) => x.a.type === 'skill' && !x.costly).sort((x, y) => aim(x.a) - aim(y.a))[0];
+    if (sk?.block && need > 0) return pick(skills[0]);
+    if (struck) return pick(struck.a);
+    if (!sk?.attack) return pick(skills[0]);
+  }
   // The bar: Guard when what is coming beats the block held, else the Attack, at the enemy that will strike.
   const guard = find((a) => a.type === 'guard');
   if (guard && need > 0) return pick(guard);

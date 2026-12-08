@@ -86,7 +86,7 @@ test('a piece is its base and its affixes, written one way as its id', () => {
   assert.equal(d.attack, ITEMS.shortSword.attack + 2);
   assert.deepEqual(d.rules, { firstQuick: 1 });
   assert.equal(d.battleCards, ITEMS.shortSword.battleCards, 'the base’s cards');
-  assert.equal(d.rarity, 'rare');
+  assert.equal(d.rarity, 'uncommon', 'number affixes only');
   assert.ok(Object.isFrozen(d) && Object.isFrozen(d.affixes) && Object.isFrozen(d.rules));
   assert.equal(itemDef('shortSword+keen:2+quickening'), d, 'one definition for one id');
   assert.equal(slotOf(d.id), 'weapon');
@@ -94,7 +94,12 @@ test('a piece is its base and its affixes, written one way as its id', () => {
   assert.equal(baseOf('herbs'), 'herbs');
   assert.equal(itemDef('ringMail+sturdy+barbed+warding').name, 'Sturdy barbed ring mail of warding');
   assert.equal(itemDef('ashStaff+quickening+marks'), null, 'two suffixes');
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(gearRarity), ['common', 'uncommon', 'rare', 'rare', 'epic', 'epic', 'legendary']);
+  // Rarity is what a piece carries, not how much.
+  assert.deepEqual([
+    { base: 'shortSword' }, { base: 'shortSword', affixes: [{ id: 'keen', level: 3 }, { id: 'serrated', level: 2 }, { id: 'marks', level: 3 }] },
+    { base: 'shortSword', affixes: [{ id: 'rending' }] }, { base: 'shortSword', affixes: [{ id: 'rending' }, { id: 'keen' }] },
+    { base: 'shortSword', affixes: [{ id: 'rending' }, { id: 'opening' }] }, { base: 'emberblade' },
+  ].map(gearRarity), ['common', 'uncommon', 'rare', 'rare', 'epic', 'legendary']);
 
   // Not pieces: anything not written the one way.
   for (const bad of ['shortSword+', 'shortSword+keen:1', 'shortSword+quickening+keen', 'shortSword+keen+keen', 'shortSword+sturdy',
@@ -108,14 +113,17 @@ test('a piece is its base and its affixes, written one way as its id', () => {
 });
 
 test('every affix makes a piece on every base of its slots, at every level', () => {
-  const gear = ITEM_IDS.filter((id) => SLOTS.includes(ITEMS[id].kind));
+  // (Not a legendary: it carries nothing. A link goes with a rider, the first that fits.)
+  const gear = ITEM_IDS.filter((id) => SLOTS.includes(ITEMS[id].kind) && !ITEMS[id].legendary);
+  const riderFor = (slot) => GEAR_AFFIX_IDS.find((r) => GEAR_AFFIXES[r].kind === 'rider' && GEAR_AFFIXES[r].slots.includes(slot));
   let made = 0;
   for (const id of GEAR_AFFIX_IDS) {
     const a = GEAR_AFFIXES[id];
     for (const base of gear) {
       for (let level = 1; level <= a.levels.length; level++) {
-        if (!a.slots.includes(ITEMS[base].kind)) { assert.throws(() => gearKey(base, [{ id, level }])); continue; }
-        const d = itemDef(gearKey(base, [{ id, level }]));
+        const parts = [{ id, level }, ...(a.kind === 'link' ? [{ id: riderFor(ITEMS[base].kind) }] : [])];
+        if (!a.slots.includes(ITEMS[base].kind)) { assert.throws(() => gearKey(base, parts)); continue; }
+        const d = itemDef(gearKey(base, parts));
         assert.ok(d, `${base} ${id} ${level}`);
         assert.deepEqual(validateItem(d), [], d.id);
         assert.ok(!/undefined|NaN/.test(`${d.name} ${itemText.bonusText(d.id)}`), d.id);

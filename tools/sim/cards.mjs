@@ -36,8 +36,8 @@ const DEFEAT = 8;
 /** The healing items each fighter carries into a fight: the starting kit's potion (rations are eaten on the road, not in a fight). */
 const KIT = Object.freeze({ healingPotion: 1 });
 
-const STARTER = Object.freeze({ name: 'starter', health: 24, attack: 6, defense: 1, pack: KIT, cards: { slash: 3, lunge: 1, brace: 3, sidestep: 1 } });
-const GEARED = Object.freeze({ name: 'geared', health: 32, attack: 7, defense: 2, pack: KIT, cards: { slash: 3, lunge: 1, cleave: 1, brace: 3, holdFast: 1, sidestep: 1, rend: 1, findGap: 1 } });
+const STARTER = Object.freeze({ name: 'starter', health: 24, attack: 6, defense: 1, weapon: 'huntingKnife', pack: KIT, cards: { slash: 3, lunge: 1, brace: 3, sidestep: 1 } });
+const GEARED = Object.freeze({ name: 'geared', health: 32, attack: 7, defense: 2, weapon: 'shortSword', pack: KIT, cards: { slash: 3, lunge: 1, brace: 3, holdFast: 1, sidestep: 1, rend: 1, findGap: 1 } });
 
 const MATCHUPS = [
   [STARTER, 'inner', ['boar']],
