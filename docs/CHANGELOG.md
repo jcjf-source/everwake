@@ -5,6 +5,19 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Sidestep is Dodge, for 2 energy, and it exhausts
+- **Dodge** (was Sidestep): "The next attack against you this turn misses. Exhaust." for 2 energy (honed: 1; was 1 and 0). One Sidestep was worth about 15 points in the battle lab: it is played on the biggest blow an intent shows, so a higher cost alone changed nothing (the card limit binds, not energy). Exhaust made it a once-a-fight save: the smoke pot (two) went from +8.1 to −0.1 and the hunter's leathers from +4.5 to +1.4.
+- **Fights are harder**, as chosen: the starting deck and ring mail each carry a Dodge, so the plain `--riders` kit costs 41% of its health a fight (was 35%) and wins 88% (was 91%). The weapons with little to hide behind lost most: the bloodletter (−14), the warden's rod (−18) and the spear (−12), left for the playtest.
+- Saves: game save 41, battle save 15 (the card's id changed).
+
+### The new gear measured, and four pieces brought into line
+- **`--riders`** has a row for every base piece in its slot (`weapon:`, `armor:`, `offhand:`, `charm:`), and build rows: a spell, Bleed, Burn and Expose build, each with the pieces made for it swapped in, so a charm like Red thread is measured where it does something.
+- **Pitch hook** (cut +12.7 → +8.4, as the ash staff): Brand ×1 and Hack ×2 (was Brand ×2, Hack), Burn 1 on its Attack (was 2), Douse for 4 Glow (was 3). Searing can now roll on it.
+- **Bloodletter** (+14.3 → +6.2): Drink Deep deals 4 (honed 6; was 5 and 7) for 4 Glow (was 3).
+- **Quarterstaff** (−18.3 → +1.5): Lunge ×3 and Bash (was Lunge ×2, Brace ×2), and Turning Staff strikes too: "Strike, 6 block, and Stagger for 1 turn" (honed: +2 attack, 9 block).
+- **Ashen robe** (−32.8 → −12.0; −3.7 in a spell build): defense 2 (was 1) and a Sidestep. One Sidestep is worth about 15 points in these fights, so the armour and off-hands without one read low, and the smoke pot (two) reads high.
+- **Still low, left for the playtest:** the warden's rod (−11 against the ash staff in a spell build), book of marks (−11 there), the torch (−15 in a Burn build), and the cinder locket, watcher's bead and weighted net (−5 to −6 in their builds). Moth wing's worth is its quiet, which the battle lab doesn't count.
+
 ### Faster battle sims (same tables)
 - **`cloneBattle`** (systems/battle.js): a copy of a live battle, built from its live state in one copy without `restoreBattle`'s checks, and sharing the battle's rules (they never change). A battle's inner methods are now Symbol-keyed properties, not WeakMap entries or a property deleted after the first turn: both were slow across the millions of copies a bot's search makes. The bots' look-ahead uses it, and its last option plays on the position itself rather than a copy. A 20-seed `sim:battles` on one thread: 62s before, 19s now.
 - **The fight pool** (tools/sim/pool.mjs, fightWorker.mjs): `sim:battles` (every table) and `sim:cards` play their fights on worker threads and put each result back in its place, so the tables are byte for byte what they were. `--threads n` (default: every core up to 8, past which it gains nothing; `--threads 1`: no workers). On an 8-core machine a 20-seed `sim:battles` takes about 5s (62s before) and `--riders --seeds 10` about 15s (222s).

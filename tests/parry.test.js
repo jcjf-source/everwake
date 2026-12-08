@@ -13,7 +13,7 @@ const SEED = 7;
 function parry(hand, player = {}) {
   const b = createBattle({
     seedNumber: SEED, origin: { q: 0, r: 0 },
-    player: { health: 24, maxHealth: 24, attack: 4, defense: 1, cards: { slash: 4, brace: 4, stoneSign: 1, sidestep: 1 }, ...player },
+    player: { health: 24, maxHealth: 24, attack: 4, defense: 1, cards: { slash: 4, brace: 4, stoneSign: 1, dodge: 1 }, ...player },
     enemies: [{ id: 1, type: 'skeleton', home: { q: 1, r: 0 } }],
   });
   const data = b.serialize();
@@ -58,7 +58,7 @@ test('the answer’s preview follows the block, Ward and dodge you hold', () => 
   b.act({ type: 'card', index: 0 });
   assert.equal(b.previewCounter(1).taken, Math.max(0, each - b.player().ward));
   // A dodge makes the answer miss.
-  b = parry(['sidestep', 'slash']);
+  b = parry(['dodge', 'slash']);
   b.act({ type: 'card', index: 0 });
   assert.equal(b.previewCounter(1).taken, 0);
   // Block smaller than the answer: the difference.

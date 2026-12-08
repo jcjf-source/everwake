@@ -186,7 +186,7 @@ test('charges: each play spends one; a card with charges left stays on the belt;
 });
 
 test('a fight with an empty pouch plays exactly as before', () => {
-  const opts = { player: { cards: { slash: 3, lunge: 1, brace: 2, sidestep: 1 } }, enemies: [wolfAt(hex(5, 3)), wolfAt(hex(1, 4), 2)] };
+  const opts = { player: { cards: { slash: 3, lunge: 1, brace: 2, dodge: 1 } }, enemies: [wolfAt(hex(5, 3)), wolfAt(hex(1, 4), 2)] };
   const a = battleWith(opts);
   const b = battleWith({ ...opts, player: { ...opts.player, pouch: [] } });
   for (let i = 0; i < 30 && !a.outcome(); i++) {

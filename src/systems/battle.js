@@ -53,7 +53,7 @@
  * **Damage.** A blow deals `max(1, attack + bonus − defense)`; the
  * defender's **block** then soaks it up, point for point. Your block
  * lasts until your next turn; an enemy's until the enemies next act. A
- * **dodge** (Sidestep) makes the next attack against you this turn miss
+ * **dodge** (Dodge) makes the next attack against you this turn miss
  * altogether. A piercing blow ignores defense and block. An attack with
  * several hits is that many blows, so armor counts against each and block
  * against the lot.
@@ -224,7 +224,7 @@ export const STAGGER_PENALTY = 2;
  * 13 (Glow): the player's `glow`, `dimmed` and `skilled`.
  * 14 (loot that changes what you do): the player's `free`, `edge`, `brace` and `handPlays`.
  */
-export const BATTLE_SAVE_VERSION = 14;
+export const BATTLE_SAVE_VERSION = 15;
 
 /** Longest a hold may last, in battle turns. */
 export const MAX_HOLD_TURNS = 20;

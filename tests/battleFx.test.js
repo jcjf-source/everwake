@@ -48,7 +48,7 @@ test('your own blow: a flash, a hit pause, then its number; a status follows it'
 });
 
 test('a card that doesn\'t strike has no hit pause, and each kind of card has its own sound', () => {
-  const b = battle(['brace', 'sidestep', 'surge', 'steadyBreath', 'slash'], undefined, { health: 20 });
+  const b = battle(['brace', 'dodge', 'surge', 'steadyBreath', 'slash'], undefined, { health: 20 });
   let fx = battleFx(b.act({ type: 'card', index: 0 }).events);
   assert.deepEqual([fx.pause, floats(fx), names(fx)], [0, [['player', '+5 block', 'block', 0]], ['block']]);
   fx = battleFx(b.act({ type: 'card', index: 0 }).events);
@@ -84,11 +84,11 @@ test('the enemies\' turn is spread out: each act a beat after the last, on whoev
   assert.equal(mid.flashes.length, 1);
   assert.deepEqual(visualsAt(fx, fx.duration + 1), { floats: [], flashes: [] });
   // A blow soaked up entirely says so, and a dodge says Miss.
-  const g = battle(['brace', 'brace', 'sidestep']);
+  const g = battle(['brace', 'brace', 'dodge']);
   g.act({ type: 'card', index: 0 });
   g.act({ type: 'card', index: 0 });
   assert.equal(floats(battleFx(g.act({ type: 'endTurn' }).events))[0][1], 'Blocked');
-  const d = battle(['sidestep']);
+  const d = battle(['dodge']);
   d.act({ type: 'card', index: 0 });
   assert.equal(floats(battleFx(d.act({ type: 'endTurn' }).events))[0][1], 'Miss');
 });

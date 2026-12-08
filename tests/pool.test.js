@@ -9,7 +9,7 @@ import { runFights, threadsArg } from '../tools/sim/pool.mjs';
 
 const PLAYER = Object.freeze({
   name: 'starter', health: 24, attack: 6, defense: 1, weapon: 'huntingKnife', pack: { healingPotion: 1 },
-  cards: { slash: 3, lunge: 1, brace: 3, sidestep: 1 },
+  cards: { slash: 3, lunge: 1, brace: 3, dodge: 1 },
 });
 
 test('runFights on worker threads gives what fight gives, in order', async () => {
