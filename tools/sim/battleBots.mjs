@@ -46,7 +46,7 @@
  * Node only. Repeatable: battles are seeded and the bots have no
  * randomness of their own.
  */
-import { createBattle, restoreBattle, BATTLE_ENERGY, BATTLE_HAND, NO_RULES } from '../../src/systems/battle.js';
+import { createBattle, cloneBattle, BATTLE_ENERGY, BATTLE_HAND, NO_RULES } from '../../src/systems/battle.js';
 import { GUARD } from '../../src/data/guards.js';
 import { battleCardDef, GLOW_MAX } from '../../src/data/battleCards.js';
 import { itemDef } from '../../src/data/items.js';
@@ -184,7 +184,8 @@ function spam(b) {
   return other ?? endTurnOf(b);
 }
 
-const clone = (b) => restoreBattle(b.serialize(), b.seedNumber).battle;
+// (A live battle's copy needs none of a save's checks: cloneBattle builds it as restoreBattle would, faster.)
+const clone = (b) => cloneBattle(b);
 const foeHealth = (b) => b.enemies().reduce((n, e) => n + e.health, 0);
 const foeBleed = (b) => living(b).reduce((n, e) => n + e.bleed, 0);
 const foeRage = (b) => living(b).reduce((n, e) => n + e.rage, 0);
@@ -243,10 +244,12 @@ function reader(b, extra = null, health = HEALTH_WEIGHT) {
     return [...opts, ...opts.filter((o) => o.type === 'card' && hand[o.index]?.kindle).map((o) => ({ ...o, kindle: false }))];
   };
   const walk = (x, first, depth) => {
-    for (const o of choices(x)) {
-      if (o.type === 'flee' || (o.type === 'use' && !worthUsing(x, o.item))) continue;
+    const opts = choices(x).filter((o) => o.type !== 'flee' && !(o.type === 'use' && !worthUsing(x, o.item)));
+    for (let i = 0; i < opts.length; i++) {
+      const o = opts[i];
       const a = o.type === 'endTurn' ? endTurnOf(x) : o;
-      const y = clone(x);
+      // Below the root `x` is this walk's own copy, so its last option plays on it, saving a copy.
+      const y = depth > 0 && i === opts.length - 1 ? x : clone(x);
       const r = y.act(a);
       if (!r.ok) continue;
       const f = first ?? a;

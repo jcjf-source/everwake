@@ -267,8 +267,14 @@ export const chargeBonusOf = (e) => CHARGE_BONUS + Math.max(0, (e.charge ?? 0) -
 
 /** The refusals that are a price not met (`preview` shows the action all the same, as `blocked`). */
 const COST_GATES = Object.freeze(['noEnergy', 'cardLimit', 'barUsed', 'noGlow']);
+// Keys for a battle's inner methods. (Symbol keys, not a WeakMap or a deleted
+// property: a bot's search makes millions of copies and both are slow.)
 /** Each battle's own `act` with its cost gates lifted: for `preview`'s copy only. */
-const FREE_ACT = new WeakMap();
+const FREE_ACT = Symbol('freeAct');
+/** Each battle's live state, uncopied: for cloneBattle only, which copies it once. */
+const LIVE = Symbol('live');
+/** The first turn: for createBattle only. */
+const START = Symbol('start');
 
 const SALT = 0x0ba771e5;
 const MAX_TURNS = 100000;
@@ -416,7 +422,7 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
   const p = {
     health: player.health, maxHealth: player.maxHealth, attack: player.attack, defense: player.defense,
     block: 0, dodge: 0, bleed: 0, energy: 0, twinUsed: false, struck: 0, pack: { ...(player.pack ?? {}) },
-    might: 0, focus: baseFocus, ward: 0, next: noNext(), // _start adds what the rules give
+    might: 0, focus: baseFocus, ward: 0, next: noNext(), // START adds what the rules give
     // This turn: the bar actions taken and the cards that counted. This fight: the cards `firstQuick` let pass.
     attacked: false, guarded: false, played: 0, firstUsed: 0, weapon,
     // The lantern: its Glow, whether a blow has dimmed it this round, and whether the turn's bar action was the skill.
@@ -461,7 +467,7 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
     seedNumber, origin: copy(origin), turn: 1, shuffles: 0, player: p, enemies: foes,
     draw, hand: [], discard: [], exhausted: [], outcome: null, loot: {}, used: {}, charged, honed, rules: copyRules(rules), hold: holdState, noise: 0,
   });
-  battle._start();
+  battle[START]();
   return battle;
 }
 
@@ -1510,7 +1516,7 @@ function buildBattle(state) {
         };
       }
       const before = living().map((e) => ({ id: e.id, health: e.health }));
-      const done = FREE_ACT.get(twin)(action, !!blocked);
+      const done = twin[FREE_ACT](action, !!blocked);
       const after = new Map(twin.enemies().map((e) => [e.id, e.health]));
       const foes = {};
       for (const e of before) {
@@ -1632,29 +1638,12 @@ function buildBattle(state) {
 
     /** Save form (plain JSON). The world seed is kept elsewhere by the game save. */
     serialize() {
-      const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge, affixes: [...e.affixes] });
-      return {
-        version: BATTLE_SAVE_VERSION,
-        origin: copy(origin),
-        turn, shuffles, outcome,
-        noise,
-        player: { ...player, pack: { ...player.pack }, next: { ...player.next } },
-        enemies: enemies.map((e) => ({
-          ...foe(e), block: e.block, turns: e.turns, rage: e.rage, bleed: e.bleed, exposed: e.exposed, staggered: e.staggered,
-          burn: e.burn, lulled: e.lulled, fury: e.fury, struck: e.struck ?? 0,
-          intent: e.intent && { ...e.intent },
-        })),
-        draw: draw.slice(), hand: hand.slice(), discard: discard.slice(), exhausted: exhausted.slice(),
-        loot: { ...loot }, used: { ...used },
-        charged: charged.map((c) => ({ id: c.id, charges: c.charges })),
-        honed: honed.slice(),
-        rules: copyRules(rules),
-        hold: hold && { turns: hold.turns, reserve: hold.reserve.map((e) => ({ ...foe(e), arrive: e.arrive })) },
-      };
+      return saveForm();
     },
 
-    /** The first turn (createBattle only). */
-    _start() {
+    [FREE_ACT]: run,
+    [LIVE]: () => ({ origin, turn, shuffles, outcome, noise, player, enemies, draw, hand, discard, exhausted, loot, used, charged, honed, rules, hold }),
+    [START]: () => {
       player.bleed = cap(rules.startBleed);
       player.ward = cap(rules.startWard);
       player.focus = cap(player.focus + rules.startFocus);
@@ -1663,10 +1652,31 @@ function buildBattle(state) {
       showIntents();
       shuffle(draw);
       drawCards(handSize());
-      delete api._start;
     },
   };
-  FREE_ACT.set(api, run);
+
+  /** The save form. */
+  function saveForm() {
+    const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge, affixes: [...e.affixes] });
+    return {
+      version: BATTLE_SAVE_VERSION,
+      origin: copy(origin),
+      turn, shuffles, outcome,
+      noise,
+      player: { ...player, pack: { ...player.pack }, next: { ...player.next } },
+      enemies: enemies.map((e) => ({
+        ...foe(e), block: e.block, turns: e.turns, rage: e.rage, bleed: e.bleed, exposed: e.exposed, staggered: e.staggered,
+        burn: e.burn, lulled: e.lulled, fury: e.fury, struck: e.struck ?? 0,
+        intent: e.intent && { ...e.intent },
+      })),
+      draw: draw.slice(), hand: hand.slice(), discard: discard.slice(), exhausted: exhausted.slice(),
+      loot: { ...loot }, used: { ...used },
+      charged: charged.map((c) => ({ id: c.id, charges: c.charges })),
+      honed: honed.slice(),
+      rules: copyRules(rules),
+      hold: hold && { turns: hold.turns, reserve: hold.reserve.map((e) => ({ ...foe(e), arrive: e.arrive })) },
+    };
+  }
   return api;
 }
 
@@ -1816,8 +1826,27 @@ function restoreChecked(data, seedNumber) {
   if (p.edge && !((rules.attackEdge ?? 0) > 0 && p.attacked)) return fail('player edge has no Attack behind it');
   if (p.brace && !((rules.skillBrace ?? 0) > 0 && p.skilled)) return fail('player brace has no Skill behind it');
 
+  const battle = buildBattle(stateFrom(data, seedNumber, copyRules(rules)));
+  return { ok: true, battle };
+}
+
+/**
+ * A copy of live battle `battle`, to play on without touching it (a bot's
+ * look ahead). Built as restoreBattle builds a save, without its checks:
+ * a live battle's own save is always sound. Never fails.
+ */
+export function cloneBattle(battle) {
+  // One copy: stateFrom copies the live state. (The rules are shared: a battle never changes them.)
+  const live = battle[LIVE]();
+  return buildBattle(stateFrom(live, battle.seedNumber, live.rules));
+}
+
+/** The state buildBattle takes, from save `data` (checked, or a live battle's own), with `rules` as given. */
+function stateFrom(data, seedNumber, rules) {
+  const p = data.player;
+  const h = data.hold ?? null;
   const foe = (e) => ({ id: e.id, type: e.type, home: copy(e.home), health: e.health, maxHealth: e.maxHealth, attack: e.attack, charge: e.charge, affixes: [...e.affixes] });
-  const battle = buildBattle({
+  return {
     seedNumber,
     origin: copy(data.origin),
     turn: data.turn,
@@ -1839,11 +1868,9 @@ function restoreChecked(data, seedNumber) {
     })),
     draw: data.draw.slice(), hand: data.hand.slice(), discard: data.discard.slice(), exhausted: data.exhausted.slice(),
     loot: { ...data.loot }, used: { ...data.used },
-    charged: charged.map((c) => ({ id: c.id, charges: c.charges })),
+    charged: data.charged.map((c) => ({ id: c.id, charges: c.charges })),
     honed: data.honed.slice(),
-    rules: copyRules(rules),
+    rules,
     hold: h && { turns: h.turns, reserve: h.reserve.map((e) => ({ ...foe(e), arrive: e.arrive })) },
-  });
-  delete battle._start;
-  return { ok: true, battle };
+  };
 }

@@ -14,7 +14,7 @@ import {
   BATTLE_CARDS, BATTLE_CARD_IDS, BAR, GLOW_START, GLOW_MAX, SKILL_GLOW_MIN, validateSkill, TECHNIQUE_IDS, TECHNIQUES_START, RARITIES, RARITY_WEIGHT, RARITY_TIERS, rarityWeight, cardAs, canHone, validateBattleCard, validateGearCards,
 } from '../src/data/battleCards.js';
 import {
-  createBattle, restoreBattle, battleDeckFor, battlePlayerFrom, runCardsFor, chargeBonusOf,
+  createBattle, restoreBattle, cloneBattle, battleDeckFor, battlePlayerFrom, runCardsFor, chargeBonusOf,
   BATTLE_HAND, BATTLE_ENERGY, BATTLE_SAVE_VERSION, CARD_LIMIT, KEEP, EXPOSED_BONUS, STAGGER_PENALTY, NO_RULES,
 } from '../src/systems/battle.js';
 import { CHARGE_BONUS, damageOf, playerStats } from '../src/systems/combat.js';
@@ -444,6 +444,23 @@ test('a counter answers each card that strikes it, against your block as it stan
   const again = restoreBattle(JSON.parse(JSON.stringify(b.serialize())), SEED);
   assert.equal(again.ok, true, again.error);
   assert.deepEqual(again.battle.previewCounter(1), b.previewCounter(1));
+});
+
+test('cloneBattle: a copy that saves as the battle does, plays on as it would, and leaves it alone', () => {
+  const b = battleWith({ player: { cards: { slash: 3, brace: 2, rend: 1 }, weapon: 'shortSword', pack: { healingPotion: 1 } }, enemies: [wolf(1), enemy('skeleton', 2)], rules: rulesWith({ firstQuick: 1, guardPlus: 1 }) });
+  b.act({ type: 'attack', target: 1 });
+  const before = JSON.stringify(b.serialize());
+  const twin = cloneBattle(b);
+  // The same battle as restoreBattle would build, in a fraction of the time.
+  assert.equal(JSON.stringify(twin.serialize()), before);
+  assert.equal(JSON.stringify(restoreBattle(b.serialize(), SEED).battle.serialize()), before);
+  assert.equal(twin.seedNumber, b.seedNumber);
+  // Played on, it goes as the battle would, and the battle doesn't move.
+  const line = (x) => { const out = []; for (let i = 0; i < 40 && !x.outcome(); i++) { const a = x.options().find((o) => o.type === 'card') ?? { type: 'endTurn' }; out.push(x.act(a).events.map((e) => e.type).join()); } return out; };
+  const played = line(twin);
+  assert.equal(JSON.stringify(b.serialize()), before, 'the original is untouched');
+  assert.deepEqual(line(cloneBattle(b)), played, 'a second copy plays the same');
+  assert.deepEqual(line(b), played, 'and so does the battle itself');
 });
 
 test('previewTurn adds up what is coming, past the block and dodge you hold', () => {

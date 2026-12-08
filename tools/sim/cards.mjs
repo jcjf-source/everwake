@@ -8,7 +8,8 @@
  *   npm run sim:cards -- --seeds 60
  *   npm run sim:cards -- --only cinder,stoneSign
  *   npm run sim:cards -- --honed         the honed forms
- *   npm run sim:cards -- --part 1/4      a quarter of the cards (to run in parallel)
+ *   npm run sim:cards -- --part 1/4      a quarter of the cards
+ *   npm run sim:cards -- --threads 4     on 4 threads (default: every core up to 8; tools/sim/pool.mjs)
  *   npm run sim:cards -- --bots neutral  one style only (a third of the time)
  *
  * For each style, **worth** is the health the card saves a fight, against
@@ -29,7 +30,8 @@
  * Node only. Repeatable.
  */
 import { BATTLE_CARDS, BATTLE_CARD_IDS, RARITIES, isChargedCard } from '../../src/data/battleCards.js';
-import { fight, STYLES } from './battleBots.mjs';
+import { STYLES } from './battleBots.mjs';
+import { runFights } from './pool.mjs';
 
 const COPIES = 2;
 const DEFEAT = 8;
@@ -57,23 +59,36 @@ const ITEMS = !process.argv.includes('--no-items');
 
 const arg = (name) => { const at = process.argv.indexOf(`--${name}`); return at > 0 ? process.argv[at + 1] ?? '' : null; };
 
-/** The mean cost, turns and noise of every matchup played by `bot` with `extra` cards added (`honed`: as honed). */
-function play(bot, extra, seeds, honed) {
-  let cost = 0; let turns = 0; let noise = 0; let won = 0; let n = 0;
-  for (const [base, tier, foes] of MATCHUPS) {
+/** The fights of every matchup played by `bot` with `extra` cards added (`honed`: as honed): pool.mjs jobs. */
+function jobsOf(bot, extra, seeds, honed) {
+  return MATCHUPS.flatMap(([base, tier, foes]) => {
     const player = { ...base, cards: { ...base.cards }, pack: ITEMS ? base.pack : {} };
     for (const [id, k] of Object.entries(extra)) player.cards[id] = (player.cards[id] ?? 0) + k;
     if (honed) player.honed = Object.keys(extra);
-    for (let s = 1; s <= seeds; s++) {
-      const r = fight(bot, player, tier, foes, s * 7919);
-      cost += r.outcome === 'won' ? r.lost + r.healed : base.health + DEFEAT; // items' healing still counts as damage taken
-      turns += r.turns; noise += r.noise; won += r.outcome === 'won' ? 1 : 0; n += 1;
-    }
-  }
+    return Array.from({ length: seeds }, (_, i) => [bot, player, tier, foes, (i + 1) * 7919]);
+  });
+}
+
+/** The mean cost, turns and noise of `jobs` (jobsOf), from their `results`. */
+function summary(jobs, results) {
+  let cost = 0; let turns = 0; let noise = 0; let won = 0;
+  results.forEach((r, i) => {
+    cost += r.outcome === 'won' ? r.lost + r.healed : jobs[i][1].health + DEFEAT; // items' healing still counts as damage taken
+    turns += r.turns; noise += r.noise; won += r.outcome === 'won' ? 1 : 0;
+  });
+  const n = results.length;
   return { cost: cost / n, turns: turns / n, noise: noise / n, won: (100 * won) / n };
 }
 
-function main() {
+/** Every `[bot, extra]` set played at once, on every core: a summary for each, in order. */
+async function playAll(sets, seeds, honed) {
+  const jobs = sets.map(([bot, extra]) => jobsOf(bot, extra, seeds, honed));
+  const results = await runFights(jobs.flat());
+  let at = 0;
+  return jobs.map((j) => summary(j, results.slice(at, (at += j.length))));
+}
+
+async function main() {
   const seeds = Number(arg('seeds') ?? 24);
   const only = arg('only')?.split(',').filter(Boolean) ?? null;
   const honed = process.argv.includes('--honed');
@@ -83,10 +98,14 @@ function main() {
   const bots = (arg('bots')?.split(',').filter(Boolean) ?? Object.keys(STYLES));
   for (const b of bots) if (!STYLES[b]) throw new RangeError(`no style ${b}: ${Object.keys(STYLES).join(', ')}`);
   const lead = bots.includes('neutral') ? 'neutral' : bots[0];
-  const base = Object.fromEntries(bots.map((b) => [b, play(b, {}, seeds, false)]));
+  // (The plain decks are never honed: `honed` only changes the cards added.)
+  const plain = await playAll(bots.map((b) => [b, {}]), seeds, false);
+  const base = Object.fromEntries(bots.map((b, i) => [b, plain[i]]));
+  const played = await playAll(ids.flatMap((id) => bots.map((b) => [b, { [id]: COPIES }])), seeds, honed);
+  let at = 0;
   const rows = ids.map((id) => {
     const by = Object.fromEntries(bots.map((b) => {
-      const r = play(b, { [id]: COPIES }, seeds, honed);
+      const r = played[at++];
       return [b, { worth: base[b].cost - r.cost, turns: base[b].turns - r.turns, noise: r.noise }];
     }));
     return { id, def: BATTLE_CARDS[id], by, mean: bots.reduce((n, b) => n + by[b].worth, 0) / bots.length };
@@ -104,4 +123,4 @@ function main() {
   }
 }
 
-main();
+main().catch((err) => { console.error(err); process.exit(1); });
