@@ -147,7 +147,7 @@ Seven reviewers, one per part of the game, read the code, ran the simulators and
 - [x] No room twice in an expedition, and a heart as the last room (six new scenes)
 - [x] Technique rarity climbs with the Wake, with a pity after a dry run
 - [ ] Play it and tune it: defeats rose in the simulation (cautious 13% → 18%, greedy 40% → 53%); the bots do not know the traits and never start a fight
-- [ ] Teach the sim's bots the traits and the Attack action (`tools/sim/policy.mjs`, `battleBots.mjs`)
+- [x] Teach the sim's bots the traits and the Attack action (2026-12-08): the turn is the reader's search, and the explorer sets on wary beasts. Defeats in the sim fell (cautious 11% → 6%, greedy 42% → 25%, rusher 78% → 45%)
 - [ ] Wisps and bears roaming in the generated world (changes every world's layout)
 - [ ] The other 39 suggestions (the review's report lists them)
 

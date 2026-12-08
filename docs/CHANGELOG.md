@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The expedition sim's bots fight properly, and start fights
+- **Battles** (tools/sim/policy.mjs `battleChoice`): the turn is now the reader's search (`readerChoice`, tools/sim/battleBots.mjs), which plays every order of the bar, the Skill and the cards on copies of the fight, so a trait, a counter and a Skill are weighed as they fall. The danger rules (heal, Smoke Bomb, Flee) and the pouch's hard-fight rule stay. The old list of rules pressed Guard whenever a blow was coming, so in a fight with several enemies it never used the Attack or the Skill: two crow flocks 23% won (now 100%), a bear and crows 1% (100%).
+- **The map** (`createExplorer`): it sets on a wary beast (`shiesFrom`, reading "beneath you") beside it, and walks up to one in sight within 3 hexes, at 70% health or more.
+- **`npm run sim`, 16 seeds × 4 expeditions:** defeats cautious 11% → 6%, greedy 42% → 25%, rusher 78% → 45%; fights lost 3.0% → 1.3%, 4.7% → 1.9%, 11.8% → 3.7%; about a third more fights (the rusher nearly twice: it lives to go further). The earlier figures said more about the bots than the game.
+
 ### Items, cards and enemies in their own files
 - The definitions moved out of the three big data modules into data-only files: `src/data/items/` (supplies, weapons, armour, offhands, charms, legendaries), `src/data/cards/` (gear, techniques, spells, charged) and `src/data/enemies/types.js`. `items.js`, `battleCards.js` and `enemies.js` join the lists, freeze and check them, and export what they did, so nothing that imports them changed.
 - No rule or number changed: the battle, card and expedition sims print what they printed. Ring mail and the later armour now sit with the other armour in `ITEM_IDS`.
