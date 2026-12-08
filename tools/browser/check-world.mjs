@@ -498,7 +498,7 @@ async function verifyBattle(name, mobile = false) {
     await s.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk });
     await frame();
   };
-  const you = () => ev(`(() => { const p = document.getElementById('battle-you'); return { coming: p.querySelector('.battle-enemy__full').textContent, block: Number(([...p.querySelectorAll('.battle-tag')].map((t) => t.dataset.full).find((t) => /^Block /.test(t)) ?? 'Block 0').slice(6)) }; })()`);
+  const you = () => ev(`(() => { const p = document.getElementById('battle-you'); return { coming: p.dataset.coming ?? '', block: Number(([...p.querySelectorAll('.battle-tag')].map((t) => t.dataset.full).find((t) => /^Block /.test(t)) ?? 'Block 0').slice(6)) }; })()`);
   acts = await bar();
   const guard = acts.find((a) => a.kind === 'guard');
   const gives = Number((guard.label.match(/^Guard: \+([0-9]+) block/) ?? [])[1]);
@@ -508,7 +508,7 @@ async function verifyBattle(name, mobile = false) {
   await key('g', 'KeyG', 71);
   check(await ev(`document.activeElement?.dataset.key === 'guard'`), 'G focuses Guard');
   const shownYou = await you();
-  check(!/^[0-9]+ coming/.test(was.coming) || /^[0-9]+ coming → [0-9]+/.test(shownYou.coming), `shown, Guard says under you what would then be coming ("${was.coming}" to "${shownYou.coming}")`);
+  check(!/^[0-9]+ coming/.test(was.coming) || /^[0-9]+ coming → [0-9]+/.test(shownYou.coming), `shown, Guard changes what would then be coming at you ("${was.coming}" to "${shownYou.coming}")`);
   await shot(`${name}-battle-guard`);
   await key('Enter', 'Enter', 13, '\r');
   await s.wait(400);

@@ -1,0 +1,10 @@
+/* B: the name is a small tab over the head; under the figure a dark tray, no border, holds the bar and the icons. */
+:root { --lift: 186px; }
+@media (max-width: 600px) { :root { --lift: 150px; } }
+@media (max-height: 500px) { :root { --lift: 128px; } }
+.battle-plate { background: rgba(9, 14, 12, 0.72) !important; border-color: transparent !important; box-shadow: none !important; animation: none !important; padding: 4px 5px 5px !important; border-radius: 10px; gap: 3px; }
+.battle-plate__name { position: absolute; left: 50%; bottom: calc(100% + var(--lift)); transform: translateX(-50%); display: block !important; max-width: none !important; white-space: nowrap; font-size: 0.9rem !important; padding: 2px 9px 3px; border-radius: 999px; background: rgba(9, 14, 12, 0.82); border: 1px solid rgba(201, 169, 92, 0.45); }
+.battle-enemy.is-selected .battle-plate__name { border-color: var(--gold-hi); box-shadow: 0 0 8px rgba(236, 208, 140, 0.45); }
+.battle-plate--you .battle-plate__name { display: none !important; }
+.battle-bar { height: 16px; min-height: 16px; border-radius: 999px; }
+.battle-bar b { line-height: 14px; font-size: var(--fs-xs); }

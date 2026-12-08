@@ -1,0 +1,8 @@
+/* C: no plate and nothing overhead. The name is written on the health bar, the health beside it; the icons hang under. */
+.battle-plate { background: none !important; border-color: transparent !important; box-shadow: none !important; animation: none !important; padding: 0 !important; gap: 3px; position: absolute; }
+.battle-plate__name { position: absolute; z-index: 1; top: 0; left: 7px; height: 22px; line-height: 22px !important; display: block !important; max-width: 62% !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.88rem !important; text-shadow: 0 1px 2px #000; color: #fff !important; }
+.battle-bar { width: 100%; height: 22px; min-height: 22px; border-radius: 6px; border-color: rgba(232, 223, 200, 0.45); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+.battle-enemy.is-selected .battle-bar { border-color: var(--gold-hi); box-shadow: 0 0 0 1px var(--gold-hi), 0 0 10px rgba(236, 208, 140, 0.4); }
+.battle-bar b { line-height: 20px; text-align: right; padding-right: 7px; }
+.battle-tag { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
+.battle-enemy__intent { text-shadow: 0 1px 2px #000, 0 0 6px rgba(0, 0, 0, 0.9); }

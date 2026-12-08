@@ -106,26 +106,57 @@ export function lineupGround(view, width, height, tiles) {
   return out;
 }
 
+/** How large the mark over a head is drawn (its radius, before what it shows scales it) at hex size `s`. */
+const emblemBase = (s) => Math.max(12, Math.min(26, s * 0.3));
+
+/**
+ * How far over its hex's centre (CSS px) the foot of an enemy's name stands: over its model (`tilt`: the 3D scene)
+ * and over the largest mark drawn there, so the name keeps its place as what the enemy will do changes.
+ */
+export function nameLiftOf(s, type, tilt) {
+  const top = ENEMY_MODEL_TOP[type] ?? 0.9;
+  return (tilt ? s * top * BATTLE_SCALE : s * 0.62) + 6 + 2.45 * emblemBase(s) * 1.2;
+}
+
+/** The figure the room over the heads is kept for, the height a name takes there (CSS px), and the smallest the figures are made for it. */
+const TALL = 'skeleton';
+const NAME_ROOM = 18;
+const NAME_SHRINK = 0.8;
+
 /**
  * The tilted view of the picture, for the WebGL ground: the line across the
  * middle, as large as fits (up to LINEUP_MAX_HEX), with `below` (CSS px) of
  * room under the figures for their plates. `terrain`: the ground fought on,
  * for its height. `cover`: CSS px at the foot that the hand and actions are
- * drawn over: the line is placed in the height above them.
+ * drawn over: the line is placed in the height above them. `top`: CSS px at
+ * the head that the title is drawn over: the figures are fitted under it, and
+ * only the names over their heads stand in it.
  */
-export function lineupTiltView(tiles, width, height, below = 0, terrain = 'grassland', cover = 0) {
-  const seen = Math.max(120, height - cover);
+export function lineupTiltView(tiles, width, height, below = 0, terrain = 'grassland', cover = 0, top = 0) {
+  const all = Math.max(120, height - cover);
+  const seen = Math.max(120, all - top);
   const xs = tiles.map((h) => hexToPixel(h, BASE_HEX_SIZE).x);
   const minX = Math.min(...xs);
   const maxX = Math.max(...xs);
   const hexW = Math.sqrt(3) * BASE_HEX_SIZE;
   // Across: everyone standing in the line (the tiles' middle row without its spare hex at each end) and the room at its ends.
   const across = Math.max(hexW, maxX - minX - 2 * hexW) + 2 * LINEUP_END_ROOM * hexW;
-  const zoom = Math.max(0.2, Math.min(LINEUP_MAX_HEX / BASE_HEX_SIZE, (width - 20) / across, seen / (BASE_HEX_SIZE * 4.4)));
+  const widest = Math.max(0.2, Math.min(LINEUP_MAX_HEX / BASE_HEX_SIZE, (width - 20) / across, seen / (BASE_HEX_SIZE * 4.4)));
+  // Room over the heads for the names: the figures a little smaller (never by more than a fifth) where that gives it.
+  // Where it can't, they stay their size and the names go under them (ui/battlePanel.js placePlates).
+  const fits = (zm) => nameLiftOf(BASE_HEX_SIZE * zm, TALL, true) + NAME_ROOM + BASE_HEX_SIZE * zm * 0.8 + below <= all;
+  let zoom = widest;
+  if (!fits(zoom) && fits(widest * NAME_SHRINK)) {
+    let lo = widest * NAME_SHRINK;
+    for (let i = 0; i < 12; i++) { const mid = (lo + zoom) / 2; if (fits(mid)) lo = mid; else zoom = mid; }
+    zoom = lo;
+  }
   const z = terrainHeight(terrain);
   // Where the line's row is shown: the middle, or higher if the plates need the room.
   const size = BASE_HEX_SIZE * zoom;
-  const rowY = Math.max(seen * 0.3, Math.min(seen * 0.52, seen - below - size * 0.8));
+  // And low enough that a name over a head is on the canvas, where the room under the figures allows.
+  const head = nameLiftOf(size, TALL, true) + NAME_ROOM;
+  const rowY = top + Math.max(seen * 0.3, Math.min(Math.max(seen * 0.52, head - top), seen - below - size * 0.8));
   const cam = { x: (minX + maxX) / 2, y: -(rowY - height / 2 + z * zoom) / (TILT_SQUASH * zoom), zoom };
   return createTiltView(cam, width, height, () => z);
 }
@@ -402,7 +433,7 @@ export function drawBattle(ctx, frame) {
   });
 
   // Intents: an emblem over each enemy's head (in 3D, over its model; flat, over its hex).
-  const base = Math.max(12, Math.min(26, s * 0.3));
+  const base = emblemBase(s);
   const headOf = (c, top, r) => Math.max(r * 1.4 + 2, c.y - (frame.gl ? s * top * BATTLE_SCALE : s * 0.62) - r * 1.35 - 4);
   for (const e of spots) {
     const c = hexToScreen(view, e.at);

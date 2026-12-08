@@ -1,0 +1,6 @@
+/* 1: no chips on the picture; the rules line says the number, worked out and coloured. */
+#battle-hand .battle-card__numbers { display: none; }
+.mock-n { font-weight: 800; font-size: 1.25em; line-height: 1; }
+.mock-n[data-tone="damage"] { color: #ff8a73; }
+.mock-n[data-tone="block"] { color: #8fc4f0; }
+.mock-n[data-tone="status"] { color: #f0c46a; }

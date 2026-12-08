@@ -627,7 +627,13 @@
 <script type="module">
   import { cardFaceOf } from '../../src/ui/eventText.js';
   import { ensureCardArtDefs, cardScene } from '../../src/ui/cardArt.js';
-  import { faceText, aboutParts, cardFoot } from '../../src/ui/cardFace.js';
+  import { faceText, aboutParts } from '../../src/ui/cardFace.js';
+  // The foot line the frames were drawn with (the game's cards have none since the plates and hand rework).
+  const cardFoot = (c) => {
+    const rarity = c.rarity && c.rarity !== 'common' ? `${c.rarity} ` : '';
+    if (c.kind === 'charged') return `${rarity}charged · ${c.charges ?? 0} ${(c.charges ?? 0) === 1 ? 'use' : 'uses'}`.trim();
+    return `${rarity}${c.school === 'magic' ? 'spell' : c.kind === 'technique' ? 'technique' : 'gear'}`;
+  };
 
   ensureCardArtDefs(document);
 

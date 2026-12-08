@@ -31,13 +31,6 @@ function span(cls, text) {
   return s;
 }
 
-/** The line at a card's foot: its rarity and kind, and a charged card's uses as pips. */
-export function cardFoot(c) {
-  const rarity = c.rarity && c.rarity !== 'common' ? `${c.rarity} ` : '';
-  if (c.kind === 'charged') return `${rarity}charged · ${c.charges ?? 0} ${(c.charges ?? 0) === 1 ? 'use' : 'uses'}`.trim();
-  return `${rarity}${c.school === 'magic' ? 'spell' : c.kind === 'technique' ? 'technique' : 'gear'}`;
-}
-
 /** How loud each noise word says a card is (data/battleCards.js `loud`). */
 const NOISE_WORDS = Object.freeze({ 'Loud.': 1, 'Very loud.': 2, 'Deafening.': 3 });
 
@@ -80,27 +73,115 @@ export function faceText(about) {
     .replace(/\b(Ward \d+): it soaks damage like block, and isn’t lost between turns\./g, '$1.');
 }
 
-/** The card's text, its noise words marked (`battle-card__loud`, `data-loud` 1–3) and its keywords explained on hover. */
-function aboutOf(about) {
-  const el = span('battle-card__about');
+/** A clause of a card's text that a number line already says, by the number it stands for (`aboutLines`). */
+const SAID = Object.freeze({
+  damage: [/^Strike(?: every enemy| twice| \d+ times)?$/, /^[+−-]\d+ attack$/, /^A spell: \d+ damage(?: to every enemy)?$/, /^twice$/, /^\d+ times$/],
+  block: [/^\d+ block(?: now)?$/],
+  ward: [/^Ward \d+$/],
+  bleed: [/^Bleed \d+(?: on each)?$/],
+  burn: [/^Burn \d+(?: on an enemy| to every enemy)?$/],
+  exposed: [/^Expose (?:an enemy |it )?for \d+(?: turns?)?$/],
+  staggered: [/^Stagger (?:an enemy |each |it )?for \d+(?: turns?)?$/],
+});
+const TURNS = (n) => (n === 1 ? 'turn' : 'turns');
+/** Sentences whose numbers are a maybe (a Follow-up, a Kindled card's extra, next turn's): never taken for said. */
+const MAYBE = /^(?:Follow-up|Kindled|Next turn)\b/;
+
+/**
+ * A card's text in a fight, its numbers worked out: `{ lines: [{ tone, before, value, after, lethal? }], rest }`.
+ * `lines`: one for each thing `numbers` (ui/battleText.js faceNumbers) says it comes to now, "Deal 4", "5 block",
+ * "Bleed 3"; `rest`: what is left of its text once the clauses those lines say are taken out ("Strike, and Bleed 3."
+ * leaves nothing; "Strike; +2 attack for each Bleed on the enemy." leaves the second half). Only a sentence's
+ * opening clauses are taken, and only ones known to be said: anything else stays as written.
+ */
+export function aboutLines(about, numbers) {
+  const text = faceText(about);
+  if (!numbers) return { lines: [], rest: text };
+  const n = numbers;
+  const lines = [];
+  if (n.damage !== undefined) {
+    lines.push({ tone: n.spell ? 'spell' : 'damage', before: 'Deal ', value: n.hits > 1 ? `${n.damage}×${n.hits}` : String(n.damage), after: /every enemy|them all/.test(text) ? ' to all' : '', lethal: !!n.lethal });
+  }
+  if (n.block !== undefined) lines.push({ tone: 'block', before: '', value: String(n.block), after: ' block' });
+  if (n.ward !== undefined) lines.push({ tone: 'ward', before: 'Ward ', value: String(n.ward), after: '' });
+  const st = n.status ?? {};
+  if (st.bleed) lines.push({ tone: 'status', before: 'Bleed ', value: String(st.bleed), after: '' });
+  if (st.burn) lines.push({ tone: 'status', before: 'Burn ', value: String(st.burn), after: '' });
+  if (st.exposed) lines.push({ tone: 'status', before: 'Expose ', value: String(st.exposed), after: ` ${TURNS(st.exposed)}` });
+  if (st.staggered) lines.push({ tone: 'status', before: 'Stagger ', value: String(st.staggered), after: ` ${TURNS(st.staggered)}` });
+  if (st.lulled) lines.push({ tone: 'status', before: 'Sleeps ', value: String(st.lulled), after: ` ${TURNS(st.lulled)}` });
+  const said = [n.damage !== undefined && 'damage', n.block !== undefined && 'block', n.ward !== undefined && 'ward', ...Object.keys(st)]
+    .flatMap((k) => SAID[k] ?? []);
+  const later = said.filter((re) => !SAID.damage.includes(re));
+  const rest = text.split(/(?<=\.)\s+/).map((sentence) => {
+    const body = sentence.replace(/\.$/, '');
+    if (MAYBE.test(body) || !sentence.endsWith('.')) return sentence;
+    const clauses = body.split(/,\s+and\s+|,\s+|;\s+|\s+and\s+/);
+    let taken = 0;
+    while (taken < clauses.length && said.some((re) => re.test(clauses[taken]))) taken += 1;
+    if (taken === clauses.length) return '';
+    // And from its end, what a line says of block, Ward or a status (never an attack's: "and every other, −1 attack" is another blow).
+    let kept = clauses.length;
+    while (kept > taken + 1 && later.some((re) => re.test(clauses[kept - 1]))) kept -= 1;
+    if (!taken && kept === clauses.length) return sentence;
+    // What is left runs from where the last clause taken ended to where the first one dropped begins.
+    let at = 0;
+    for (let i = 0; i < taken; i++) at = body.indexOf(clauses[i], at) + clauses[i].length;
+    let end = at;
+    for (let i = taken; i < kept; i++) end = body.indexOf(clauses[i], end) + clauses[i].length;
+    const left = body.slice(at, end).replace(/^(?:,\s+and\s+|,\s+|;\s+|\s+and\s+)/, '');
+    return `${left[0].toUpperCase()}${left.slice(1)}.`;
+  }).filter(Boolean).join(' ');
+  return { lines, rest };
+}
+
+/** Write a card's text into `el`: its number lines first (in a fight), then its words, noise words marked and keywords explained on hover. */
+function fillAbout(el, about, numbers = null) {
+  const { lines, rest } = aboutLines(about, numbers);
   const notes = [];
-  for (const p of aboutParts(faceText(about))) {
+  el.replaceChildren();
+  el.classList.toggle('has-lines', lines.length > 0);
+  // Three numbers, or two and a sentence under them: the lines go two abreast, so all of it has room.
+  el.toggleAttribute('data-dense', lines.length >= 3 || (lines.length === 2 && rest.length > 26));
+  for (const l of lines) {
+    const row = span('battle-card__line');
+    row.dataset.tone = l.tone;
+    const word = (l.before + l.after).trim().split(' ')[0];
+    const kw = (t) => {
+      if (!t.trim()) return;
+      if (!KEYWORDS[word] || !t.includes(word)) { row.append(t); return; }
+      const k = span('battle-card__kw', word);
+      k.title = KEYWORDS[word];
+      notes.push(KEYWORDS[word]);
+      row.append(t.slice(0, t.indexOf(word)), k, t.slice(t.indexOf(word) + word.length));
+    };
+    kw(l.before);
+    const b = document.createElement('b');
+    b.textContent = l.value;
+    row.append(b);
+    if (l.lethal) row.append(glyphNode('skull', 'glyph'));
+    kw(l.after);
+    el.append(row);
+  }
+  // Under number lines the words are one run of their own, so they wrap as a sentence.
+  const into = lines.length && rest ? el.appendChild(span('battle-card__rest')) : el;
+  for (const p of aboutParts(rest)) {
     if (p.loud) {
       const b = span('battle-card__loud', p.text);
       b.dataset.loud = String(p.loud);
-      el.append(b);
+      into.append(b);
       notes.push(KEYWORDS.Loud);
       continue;
     }
     for (const bit of p.text.split(KEYWORD_RE).filter(Boolean)) {
-      if (!KEYWORDS[bit]) { el.append(bit); continue; }
+      if (!KEYWORDS[bit]) { into.append(bit); continue; }
       const k = span('battle-card__kw', bit);
       k.title = KEYWORDS[bit];
-      el.append(k);
+      into.append(k);
       notes.push(KEYWORDS[bit]);
     }
   }
-  if (notes.length) el.dataset.glossary = [...new Set(notes)].join('\n');
+  if (notes.length) el.dataset.glossary = [...new Set(notes)].join('\n'); else delete el.dataset.glossary;
   return el;
 }
 
@@ -179,16 +260,27 @@ export function createCardFace(c, tag = 'span') {
   setCardNumbers(el, c.numbers ?? null, art);
   const gem = span('battle-card__gem');
   gem.setAttribute('aria-hidden', 'true');
-  el.append(cost, gem, span('battle-card__name', c.title), art, aboutOf(c.about), span('battle-card__foot', cardFoot(c)));
+  const name = span('battle-card__name', c.title);
+  // A long name is set smaller on one line in the hand (css/clarity.css), so it never covers the numbers under it.
+  if (String(c.title).length > 12) name.dataset.long = '';
+  const about = span('battle-card__about');
+  about.dataset.about = c.about ?? '';
+  el.append(cost, gem, name, art, fillAbout(about, c.about, c.numbers ?? null));
   return el;
 }
 
-/** Show what card face `el` comes to now (`numbers`: ui/battleText.js battleHandButtons, or null for nothing). */
+/**
+ * Show what card face `el` comes to now (`numbers`: ui/battleText.js battleHandButtons, or null for nothing):
+ * in its text, a line for each number, and as chips on its picture for a card too small to show its text
+ * (the pouch belt; css/battle.css hides the chips where the text is read).
+ */
 export function setCardNumbers(el, numbers, art = el.querySelector('.battle-card__art')) {
   if (!art) return;
   const key = numbers ? JSON.stringify(numbers) : '';
   if (art.dataset.numbers === key) return;
   art.dataset.numbers = key;
+  const about = el.querySelector('.battle-card__about');
+  if (about) fillAbout(about, about.dataset.about ?? '', numbers);
   art.querySelector('.battle-card__numbers')?.remove();
   if (numbers) art.append(numbersOf(numbers));
 }
