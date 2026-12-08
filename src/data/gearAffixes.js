@@ -52,8 +52,8 @@
  *    (Guard gives n more block if you hold none), `guardWard` (Guard gives
  *    Ward n), `guardGlow` (Guard gives n more Glow), `glowStart` (n more Glow
  *    to start a fight), `skillKillGlow` (a Skill that kills gives back n Glow);
- *  - links: `guardFree` (after Guard, the next card is free and doesn't
- *    count), `attackEdge` (after Attack, the next striking card deals n more
+ *  - links: `guardFree` (after Guard, the next card costs n less and
+ *    doesn't count), `attackEdge` (after Attack, the next striking card deals n more
  *    on its first hit), `secondGlow` (the second card of a turn gives n Glow
  *    if it cost 2 or more), `skillBrace` (after the Skill, the next block
  *    card gives n more block);
@@ -95,12 +95,12 @@ const defs = [
   { id: 'barbed', name: 'Barbed', place: 'prefix', slots: ['armor', 'offhand', 'charm'], levels: [{ rules: { thorns: 1 } }, { rules: { thorns: 2 } }] },
   { id: 'ashen', name: 'Ashen', place: 'prefix', slots: ['weapon', 'offhand', 'charm'], levels: [{ rules: { burnPlus: 1 } }, { rules: { burnPlus: 2 } }] },
   // Riders (prefixes): what the bar's Attack, Guard or Skill does (docs/COMBAT_OVERHAUL.md §7).
-  { id: 'rending', name: 'Rending', place: 'prefix', kind: 'rider', short: '+Bleed 2', slots: ['weapon'], levels: [{ rules: { attackBleed: 2 } }] },
+  { id: 'rending', name: 'Rending', place: 'prefix', kind: 'rider', short: '+Bleed 3', slots: ['weapon'], levels: [{ rules: { attackBleed: 3 } }] },
   { id: 'searing', name: 'Searing', place: 'prefix', kind: 'rider', short: '+Burn 2', slots: ['weapon', 'offhand'], levels: [{ rules: { attackBurn: 2 } }] },
-  { id: 'prying', name: 'Prying', place: 'prefix', kind: 'rider', short: 'Expose 1', slots: ['weapon'], levels: [{ rules: { attackExpose: 1 } }] },
+  { id: 'prying', name: 'Prying', place: 'prefix', kind: 'rider', short: 'Expose 2', slots: ['weapon'], levels: [{ rules: { attackExpose: 2 } }] },
   { id: 'reaching', name: 'Reaching', place: 'prefix', kind: 'rider', short: 'reach', slots: ['weapon'], levels: [{ rules: { attackReach: 1 } }] },
-  { id: 'heavy', name: 'Heavy', place: 'prefix', kind: 'rider', short: '+2 stagger', slots: ['weapon'], levels: [{ rules: { attackStagger: 2 } }] },
-  { id: 'bracing', name: 'Bracing', place: 'prefix', kind: 'rider', short: '+2 if bare', slots: ['armor', 'offhand'], levels: [{ rules: { guardFirst: 2 } }] },
+  { id: 'heavy', name: 'Heavy', place: 'prefix', kind: 'rider', short: '+3 stagger', slots: ['weapon'], levels: [{ rules: { attackStagger: 3 } }] },
+  { id: 'bracing', name: 'Bracing', place: 'prefix', kind: 'rider', short: '+1 if bare', slots: ['armor', 'offhand'], levels: [{ rules: { guardFirst: 1 } }] },
   { id: 'hallowed', name: 'Hallowed', place: 'prefix', kind: 'rider', short: '+Ward 1', slots: ['armor', 'offhand'], levels: [{ rules: { guardWard: 1 } }] },
   { id: 'trimmed', name: 'Trimmed', place: 'prefix', kind: 'rider', short: '+1 Glow', slots: ['offhand', 'charm'], levels: [{ rules: { guardGlow: 1 } }] },
   { id: 'bright', name: 'Bright', place: 'prefix', kind: 'rider', short: '+1 start', slots: ['weapon', 'charm'], levels: [{ rules: { glowStart: 1 } }] },
@@ -112,10 +112,10 @@ const defs = [
   { id: 'hush', name: 'hush', place: 'suffix', slots: ['weapon', 'armor', 'charm'], levels: [{ rules: { spellHush: 1 } }, { rules: { spellHush: 2 } }] },
   { id: 'clarity', name: 'clarity', place: 'suffix', slots: ['weapon', 'offhand', 'charm'], weight: 1, levels: [{ rules: { draw: 1 } }] },
   // Links (suffixes): the bar and the card after it.
-  { id: 'vigil', name: 'the vigil', place: 'suffix', kind: 'link', short: 'next free', slots: ['armor', 'offhand'], levels: [{ rules: { guardFree: 1 } }] },
-  { id: 'opening', name: 'the opening', place: 'suffix', kind: 'link', short: 'next +2', slots: ['weapon'], levels: [{ rules: { attackEdge: 2 } }] },
+  { id: 'vigil', name: 'the vigil', place: 'suffix', kind: 'link', short: 'next −1', slots: ['armor', 'offhand'], levels: [{ rules: { guardFree: 1 } }] },
+  { id: 'opening', name: 'the opening', place: 'suffix', kind: 'link', short: 'next +3', slots: ['weapon'], levels: [{ rules: { attackEdge: 3 } }] },
   { id: 'embers', name: 'embers', place: 'suffix', kind: 'link', short: '2nd +Glow', slots: ['weapon', 'charm'], levels: [{ rules: { secondGlow: 1 } }] },
-  { id: 'reckoning', name: 'the reckoning', place: 'suffix', kind: 'link', short: 'next +3 bl', slots: ['weapon', 'charm'], levels: [{ rules: { skillBrace: 3 } }] },
+  { id: 'reckoning', name: 'the reckoning', place: 'suffix', kind: 'link', short: 'next +5 bl', slots: ['weapon', 'charm'], levels: [{ rules: { skillBrace: 5 } }] },
 ];
 for (const d of defs) {
   Object.freeze(d.slots);

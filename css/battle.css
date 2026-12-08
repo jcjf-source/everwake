@@ -921,7 +921,7 @@
   .battle-act--guard .battle-act__num, .battle-act--skill .battle-act__num { font-size: 1.2rem; }
   .battle-act__glow { font-size: var(--fs-xs); }
   .battle-act--attack { grid-template-columns: minmax(0, 1fr) auto; }
-  .battle-act--guard, .battle-act--skill { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "sum" "glow"; column-gap: 0; }
+  .battle-act--guard, .battle-act--skill { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "sum" "glow" "rider"; column-gap: 0; }
   .battle-act--skill[data-short] .battle-act__glow { white-space: nowrap; max-width: none; text-align: center; }
   .battle-act--guard { padding-inline: 2px; }
   .battle-act--guard .battle-act__name { font-size: var(--fs-m); }
@@ -939,7 +939,7 @@
     margin: 0;
   }
   /* A narrow button: the sum runs under all of it, smaller, so a long one is two lines at most. */
-  .battle-act--attack { column-gap: 0.4rem; padding-inline: 0.5rem; grid-template-areas: "name num" "sum sum" "glow glow"; }
+  .battle-act--attack { column-gap: 0.4rem; padding-inline: 0.5rem; grid-template-areas: "name num" "sum sum" "glow glow" "rider rider"; }
   .battle-act__sum, .battle-act__why { font-size: var(--fs-xs); padding-top: 1px; }
   .battle-act__name { font-size: var(--fs-l); }
   .battle-dialog h2 { font-size: var(--fs-l); }

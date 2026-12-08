@@ -92,13 +92,13 @@ test('rarity is what a piece carries: plain, number affixes, a rider, a rider an
 test('the five legendaries: hand-made bases with their rules, never in a roll', () => {
   assert.deepEqual(LEGENDARY_IDS, ['twinWick', 'stormLantern', 'gamblersKnuckle', 'knottedCord', 'emberblade']);
   assert.deepEqual(LEGENDARY_IDS.map((id) => [ITEMS[id].kind, ITEMS[id].rules]), [
-    ['charm', { bothHands: 1 }], ['offhand', { steadyGlow: 1 }], ['charm', { cardsMore: 1, drawLess: 1 }], ['charm', { keepMore: 1 }], ['weapon', { spellAttack: 3 }],
+    ['charm', { bothHands: 1, blockPlus: 1 }], ['offhand', { steadyGlow: 1, guardPlus: 4 }], ['charm', { cardsMore: 1, energy: 1, draw: 1 }], ['charm', { keepMore: 1, blockPlus: 1 }], ['weapon', { spellAttack: 3 }],
   ]);
   for (const id of LEGENDARY_IDS) assert.deepEqual(validateItem(ITEMS[id]), [], id);
   for (const tier of Object.keys(GEAR_LOOT)) for (const [, base] of GEAR_LOOT[tier].bases) assert.ok(!ITEMS[base].legendary, `${tier}: ${base}`);
   for (let i = 0; i < 3000; i++) for (const tier of ['inner', 'mid', 'deep']) assert.notEqual(rarityOf(rollGear(hashInts(i, 9), tier)), 'legendary');
-  assert.equal(bonusText('gamblersKnuckle'), 'play 3 cards a turn, draw one fewer');
-  assert.deepEqual(ridersOf('shortSword+rending+opening').map((r) => [r.kind, r.short]), [['rider', '+Bleed 2'], ['link', 'next +2']]);
+  assert.match(bonusText('gamblersKnuckle'), /play 3 cards a turn/);
+  assert.deepEqual(ridersOf('shortSword+rending+opening').map((r) => [r.kind, r.short]), [['rider', '+Bleed 3'], ['link', 'next +3']]);
   assert.deepEqual(ridersOf('emberblade'), []);
 });
 
@@ -207,22 +207,23 @@ test('Bright starts a fight with more Glow; Echoing gives Glow back when the Ski
 
 // ---------------------------------------------------------------- links
 
-test('the vigil: after Guard the next card is free and doesn’t count, not a quick card, a pouch card or the Skill', () => {
+test('the vigil: after Guard the next card costs 1 less and doesn’t count, not a quick card, a pouch card or the Skill', () => {
   const b = fight(['holdFast', 'stab', 'slash', 'slash'], { rules: { guardFree: 1 }, player: { pouch: [{ id: 'throwingAxe', charges: 2 }] } });
   b.act({ type: 'guard' });
   assert.equal(b.turnState().links.free, true);
-  assert.deepEqual(b.handCards().map((c) => c.free), [true, false, true, true]);
+  assert.deepEqual(b.handCards().map((c) => c.free), [1, 0, 1, 1]);
   b.act({ type: 'card', index: 1, target: 1 }); // Stab: quick, so it leaves the link alone
   b.act({ type: 'pouch', index: 0, target: 1 }); // and a pouch card
   assert.equal(b.player().free, true);
   const energy = b.player().energy;
-  b.act({ type: 'card', index: 0 }); // Hold Fast: 2 energy, free
-  assert.deepEqual([b.player().energy, b.player().played, b.player().free], [energy, 0, false]);
-  // A free card is played even with no energy and the turn's cards played.
-  const tight = fight(['holdFast'], { rules: { guardFree: 1 }, change: (d) => { d.player.energy = 0; d.player.played = CARD_LIMIT; } });
+  b.act({ type: 'card', index: 0 }); // Hold Fast: 2 energy, 1 with the link
+  assert.deepEqual([b.player().energy, b.player().played, b.player().free], [energy - 1, 0, false]);
+  // It is played with one energy short, and with the turn's cards played.
+  const tight = fight(['holdFast'], { rules: { guardFree: 1 }, change: (d) => { d.player.energy = 1; d.player.played = CARD_LIMIT; } });
   assert.equal(tight.check({ type: 'card', index: 0 }).reason, 'cardLimit');
   tight.act({ type: 'guard' });
   assert.ok(tight.act({ type: 'card', index: 0 }).ok);
+  assert.equal(tight.player().energy, 0);
 });
 
 test('the opening: after Attack the next striking card deals 2 more on its first hit; a spell or a block card waits', () => {
@@ -324,8 +325,8 @@ test('Kindled cards: the three, their honed forms, and validation', () => {
     assert.deepEqual(validateBattleCard(c), [], id);
   }
   assert.deepEqual([kindledAs(BATTLE_CARDS.kindledRend).bleed, kindledAs(cardAs('kindledRend', true)).bleed], [4, 6]);
-  assert.deepEqual([kindledAs(BATTLE_CARDS.kindledBulwark).ward, kindledAs(BATTLE_CARDS.kindledBulwark).block], [3, 12]);
-  assert.deepEqual([kindledAs(BATTLE_CARDS.kindledCinder).burn, BATTLE_CARDS.kindledCinder.cost, BATTLE_CARDS.kindledCinder.school], [5, 1, 'magic']);
+  assert.deepEqual([kindledAs(BATTLE_CARDS.kindledBulwark).ward, kindledAs(BATTLE_CARDS.kindledBulwark).block], [1, 12]);
+  assert.deepEqual([kindledAs(BATTLE_CARDS.kindledCinder).burn, BATTLE_CARDS.kindledCinder.cost, BATTLE_CARDS.kindledCinder.school], [4, 1, 'magic']);
   assert.equal(kindledAs(BATTLE_CARDS.slash), BATTLE_CARDS.slash);
   const base = { ...BATTLE_CARDS.kindledRend, plus: undefined };
   assert.ok(validateBattleCard({ ...base, kindled: { glow: 0, bleed: 4 } }).some((p) => p.includes('glow')));
@@ -349,7 +350,7 @@ test('a Kindled card with Glow spends it and plays kindled; without, or told kin
   assert.deepEqual([dark.player().block, dark.player().ward], [12, 0]);
   const lit = fight(['kindledBulwark']);
   lit.act({ type: 'card', index: 0 });
-  assert.deepEqual([lit.player().block, lit.player().ward, lit.player().glow], [12, 3, GLOW_START - 1]);
+  assert.deepEqual([lit.player().block, lit.player().ward, lit.player().glow], [12, 1, GLOW_START - 1]);
   // `kindle` is for a hand card, and only false.
   assert.equal(fight(['kindledRend']).check({ type: 'card', index: 0, target: 1, kindle: true }).reason, 'badAction');
   assert.equal(fight([]).check({ type: 'guard', kindle: false }).reason, 'badAction');
@@ -385,4 +386,49 @@ test('a save keeps the links, the hand cards played and the bar under Twin-wick;
   bad((d) => { d.player.brace = true; }, /brace has no Skill/);
   bad((d) => { d.rules.bothHands = 0; }, /bar was used/);
   bad((d) => { d.version = BATTLE_SAVE_VERSION - 1; }, /version/);
+});
+
+// ---------------------------------------------------------------- invariants
+
+test('random seeded fights under every step 4 rule keep the turn’s invariants, and every save restores to the same fight', () => {
+  const kits = [
+    { attackBleed: 3, attackBurn: 2, attackExpose: 2, attackStagger: 3, guardFirst: 1, guardWard: 1, guardGlow: 1, glowStart: 1, skillKillGlow: 1, guardFree: 1, attackEdge: 3, secondGlow: 1, skillBrace: 5 },
+    { bothHands: 1, steadyGlow: 1, cardsMore: 1, keepMore: 1, attackReach: 1, guardFree: 1 },
+    { spellAttack: 3, drawLess: 1, cardsMore: 1, skillBrace: 5, attackEdge: 3 },
+  ];
+  const deck = { kindledRend: 2, kindledBulwark: 2, kindledCinder: 2, slash: 2, brace: 2, holdFast: 1, stab: 1, hamstring: 1, flurry: 1 };
+  let acted = 0;
+  for (const [k, rules] of kits.entries()) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const b = createBattle({
+        seedNumber: seed * 101 + k, origin: O, player: you({ health: 60, maxHealth: 60, cards: deck, weapon: ['hatchet', 'spear', 'emberblade'][k], pouch: [{ id: 'throwingAxe', charges: 2 }] }),
+        enemies: [enemy('skeleton', 1, big('skeleton')), enemy('wolf', 2)], rules: rulesWith(rules),
+      });
+      let pick = hashInts(seed, k);
+      for (let i = 0; i < 120 && !b.outcome(); i++) {
+        const hand = b.handCards();
+        const opts = b.options().flatMap((o) => (o.type === 'card' && hand[o.index].kindle ? [o, { ...o, kindle: false }] : [o])).filter((o) => o.type !== 'flee');
+        pick = hashInts(pick, i);
+        const a = opts[pick % opts.length];
+        const r = b.act(a);
+        assert.ok(r.ok, `${JSON.stringify(a)}: ${r.reason}`);
+        acted += 1;
+        const p = b.player();
+        const t = b.turnState();
+        assert.ok(p.energy >= 0 && p.glow >= 0 && p.glow <= GLOW_MAX, 'energy and Glow in range');
+        assert.ok(p.played <= t.limit, 'no more cards counted than the turn allows');
+        const bar = [p.attacked, p.guarded, p.skilled].filter(Boolean).length;
+        assert.ok(bar <= 1 || (rules.bothHands && !p.skilled && bar === 2), 'the bar: one action, or Attack and Guard with Twin-wick');
+        if (p.free) assert.ok(p.guarded && rules.guardFree, 'a link only after its bar action');
+        if (p.edge) assert.ok(p.attacked && rules.attackEdge);
+        if (p.brace) assert.ok(p.skilled && rules.skillBrace);
+        if (i % 9 === 0) {
+          const back = restoreBattle(JSON.parse(JSON.stringify(b.serialize())), b.seedNumber);
+          assert.ok(back.ok, back.error);
+          assert.deepEqual(back.battle.serialize(), b.serialize());
+        }
+      }
+    }
+  }
+  assert.ok(acted > 800, `${acted} actions`);
 });

@@ -1008,8 +1008,8 @@ export function battleHandButtons(battle, selected = firstFoe(battle), kept = []
     const isKept = kept.includes(index);
     // Kindled: it would spend that Glow (`lit`), unless kindling is off. A link it would use (`link`): its word.
     const lit = kindle !== false && c.kindle ? c.kindle : 0;
-    const link = c.free ? 'free' : c.edge ? `+${c.edge}` : c.brace ? `+${c.brace} block` : '';
-    const linkSaid = c.free ? ' (free, from your Guard: it costs nothing and doesn’t count)' : c.edge ? ` (${c.edge} more on its first hit, from your Attack)`
+    const link = c.free ? `−${c.free} cost` : c.edge ? `+${c.edge}` : c.brace ? `+${c.brace} block` : '';
+    const linkSaid = c.free ? ` (from your Guard: it costs ${c.free} less and doesn’t count)` : c.edge ? ` (${c.edge} more on its first hit, from your Attack)`
       : c.brace ? ` (${c.brace} more block, from your skill)` : '';
     return {
       lit, link, tag: lit ? `−${lit} Glow` : link,

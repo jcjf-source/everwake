@@ -1210,8 +1210,8 @@ test('each skill resolves as its card, for Glow and no energy; it isn’t counte
   // Set the Spear: block now and block next turn, aimed at nobody.
   b = armed('spear', { enemies: [wolf(1)] });
   r = b.act({ type: 'skill' });
-  assert.deepEqual(r.events.slice(1), [{ type: 'battleBlock', card: 'setSpear', bar: 'skill', block: 4, total: 4 }, { type: 'battleLater', card: 'setSpear', block: 4 }]);
-  assert.equal(b.player().next.block, 4);
+  assert.deepEqual(r.events.slice(1), [{ type: 'battleBlock', card: 'setSpear', bar: 'skill', block: 6, total: 6 }, { type: 'battleLater', card: 'setSpear', block: 6 }]);
+  assert.equal(b.player().next.block, 6);
 
   // Ashbolt: a spell (its own power, past armor), and loud.
   b = armed('ashStaff', { enemies: [enemy('skeleton', 1)] });

@@ -151,7 +151,7 @@
  *  - links: Guard, Attack and the Skill set `player.free`, `edge` and
  *    `brace` (with `guardFree`, `attackEdge`, `skillBrace`), cleared as a
  *    turn begins. Each is used by the next hand card that isn't quick and
- *    can use it: `free`, any (it costs nothing and doesn't count); `edge`,
+ *    can use it: `free`, any (it costs `guardFree` less and doesn't count); `edge`,
  *    one that strikes and isn't a spell (`attackEdge` more on its first
  *    hit, after armour); `brace`, one that blocks (`skillBrace` more block).
  *    Never a pouch card or the Skill. `secondGlow`: the turn's second hand
@@ -489,8 +489,10 @@ function buildBattle(state) {
   const barUsed = () => player.attacked || player.guarded || player.skilled;
   /** Is the bar used, for bar action `kind`? Under `bothHands` Attack and Guard each have their own; the Skill takes the whole bar. */
   const barTaken = (kind) => (rules.bothHands > 0 && kind !== 'skill' ? player.skilled || (kind === 'attack' ? player.attacked : player.guarded) : barUsed());
-  /** Would hand card `c` be played free now (Guard's link, `player.free`)? Not a quick one. */
+  /** Would hand card `c` use Guard's link now (`player.free`)? Not a quick one. It costs `guardFree` less and doesn't count. */
   const freeFor = (c) => player.free && !c.quick;
+  /** What hand card `c` costs now: less with Guard's link (the vigil). */
+  const costNow = (c) => (freeFor(c) ? Math.max(0, c.cost - rules.guardFree) : c.cost);
   /** Would hand card `c` count towards the turn's cards now? Not a quick one, nor one of the fight's first `firstQuick`, nor a free one. */
   const counts = (c) => !c.quick && !freeFor(c) && player.firstUsed >= rules.firstQuick;
   /** The block Guard gives now (Bracing's more if you hold none). */
@@ -936,7 +938,7 @@ function buildBattle(state) {
         const c = defOf(hand[action.index]);
         if (c.fleeAnywhere && rules.noFlee) return { ok: false, reason: 'noFlee' };
         if (!free && counts(c) && player.played >= cardLimit()) return { ok: false, reason: 'cardLimit' };
-        if (!free && !freeFor(c) && c.cost > player.energy) return { ok: false, reason: 'noEnergy' };
+        if (!free && costNow(c) > player.energy) return { ok: false, reason: 'noEnergy' };
         if (needsTarget(c)) { if (!enemyById(action.target)) return { ok: false, reason: 'noTarget' }; }
         else if (action.target !== undefined) return { ok: false, reason: 'badAction' };
         else if (c.attack && living().length === 0) return { ok: false, reason: 'noTarget' };
@@ -1004,7 +1006,7 @@ function buildBattle(state) {
     const chained = followsUp(c) ? c.followUp : null;
     const firstFollowUp = !!chained && player.struck === 1;
     if (chained) events.push({ type: 'battleFollowUp', card: id });
-    if (!bar && !link.free) player.energy -= c.cost;
+    if (!bar) player.energy -= Math.max(0, c.cost - (link.free ?? 0));
     if (c.pain) {
       // Paid in health; it never takes the last of it.
       const damage = Math.min(c.pain, player.health - 1);
@@ -1129,7 +1131,7 @@ function buildBattle(state) {
     const c = kindle ? kindledAs(written) : written;
     // The links it uses, each once (judged before it counts).
     const link = {
-      ...(freeFor(c) ? { free: true } : {}),
+      ...(freeFor(c) ? { free: rules.guardFree } : {}),
       ...(edgeFor(c) ? { edge: rules.attackEdge } : {}),
       ...(braceFor(c) ? { brace: rules.skillBrace } : {}),
     };
@@ -1142,7 +1144,7 @@ function buildBattle(state) {
     if (link.edge) player.edge = false;
     if (link.brace) player.brace = false;
     player.handPlays = cap(player.handPlays + 1);
-    const paid = link.free ? 0 : c.cost;
+    const paid = Math.max(0, c.cost - (link.free ?? 0));
     events.push(...resolveCardPlay(id, c, action, null, null, link));
     // Embers: the turn's second hand card, if it cost 2 or more.
     if (rules.secondGlow > 0 && player.handPlays === 2 && paid >= 2) events.push(...glow(rules.secondGlow, 'second', { card: id }));
@@ -1418,7 +1420,7 @@ function buildBattle(state) {
       return {
         id, name: c.name, about: c.about, cost: c.cost, honed: !!c.honed, target: needsTarget(c),
         charges: null, maxCharges: null, quick: !!c.quick, counts: counts(c), retain: !!c.retain,
-        kindle: k, free: freeFor(as), edge: edgeFor(as) ? rules.attackEdge : 0, brace: braceFor(as) ? rules.skillBrace : 0,
+        kindle: k, free: freeFor(as) ? rules.guardFree : 0, edge: edgeFor(as) ? rules.attackEdge : 0, brace: braceFor(as) ? rules.skillBrace : 0,
       };
     }),
     /** The card at hand `index` as it plays (data/battleCards.js; honed if honed), or null. */
