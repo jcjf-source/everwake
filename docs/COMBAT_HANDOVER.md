@@ -23,6 +23,17 @@ The plan is [COMBAT_OVERHAUL.md](COMBAT_OVERHAUL.md) ("the Lantern Bar"). Its se
 - Compare a rerun with the baseline: `node docs/combat-handover/compare.mjs docs/combat-handover/baseline/battles.txt new.txt` (and `--holds`).
 - What each stage built, with exact API shapes and its own list of loose ends: [combat-handover/reports/](combat-handover/reports/).
 
+## Balance review (2026-12-08)
+
+Five read-only reviewers checked the tuning pass; their merged, ranked findings are in the Everwake project (`claude/combat-balance-review.md`) and summarised under "Still out of band" in CHANGELOG. Done since: the lab and bot fixes and the Kindled revert (CHANGELOG, "Balance review fixes"). **Every sim table quoted so far predates those fixes: rerun before tuning further.** Next, in this order (each enemy change as its own A/B):
+
+1. `npm run sim:battles -- --seeds 100`, then `node docs/combat-handover/compare.mjs docs/combat-handover/baseline/battles.txt new.txt`.
+2. A/Bs: Stair-warden 170 → 187; bear 68 → 64 alone; skeleton 46 → 50 alone; one vengeful-bear rule (Guard doesn't provoke, or vengeance doesn't answer the bar Attack, or `KEPT_APART.from` 3).
+3. End-turn Glow only with 2 energy left; then `npm run sim:battles -- --styles --seeds 60` (the Skill band is on the neutral bot).
+4. `npm run sim:battles -- --riders` (100 seeds, with errors), and `--bot neutral`. Then: a rider not taking a number affix's place (`rollGear`), Searing weapon-only or "not burning", the knuckle's draw.
+5. `npm run sim:cards -- --bots neutral --only kindledRend,rend,kindledBulwark,bulwark,kindledCinder,cinder --seeds 100`, then the full `sim:cards` parts.
+6. `npm run sim:holds`, `npm run fuzz` (the policy changed), `npm run sim -- --seeds 10`.
+
 ## Order of work
 
 The owner asked for this order: **build everything first, then build and run the sims, then review.** No balance sims or tuning while building. The one exception: the save fuzz and some tests drive fights through `tools/sim/policy.mjs` and `battleBots.mjs`, so each build step must keep the bots playing legally.
