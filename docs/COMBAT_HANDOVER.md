@@ -25,6 +25,8 @@ The plan is [COMBAT_OVERHAUL.md](COMBAT_OVERHAUL.md) ("the Lantern Bar"). Its se
 
 ## Balance review (2026-12-08)
 
+**The aim changed (2026-12-08):** not parity, but floors for every piece and much stronger builds to discover, with gates. Read the bands through `docs/COMBAT_OVERHAUL.md` §9, which lists the intended builds and targets. Tune floors first (the Glow economy), then gates (the Stair-warden, the vengeful bear), then single-piece ceilings, then builds.
+
 Five read-only reviewers checked the tuning pass; their merged, ranked findings are in the Everwake project (`claude/combat-balance-review.md`) and summarised under "Still out of band" in CHANGELOG. Done since: the lab and bot fixes and the Kindled revert (CHANGELOG, "Balance review fixes"). **Every sim table quoted so far predates those fixes: rerun before tuning further.** Next, in this order (each enemy change as its own A/B):
 
 1. `npm run sim:battles -- --seeds 100`, then `node docs/combat-handover/compare.mjs docs/combat-handover/baseline/battles.txt new.txt`.
