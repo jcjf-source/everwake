@@ -46,7 +46,7 @@ const hash = (n) => (n * 2654435761) >>> 0;
 test('the deck is the gear\'s cards, less the cut, plus the techniques; honing is by card', () => {
   const { game } = setup();
   assert.deepEqual(game.player.deck, { techniques: [], honed: [], cut: {} });
-  assert.deepEqual(deckCards(game), { slash: 3, lunge: 1, brace: 3, sidestep: 1 });
+  assert.deepEqual(deckCards(game), { slash: 3, lunge: 1, brace: 3, dodge: 1 });
   assert.equal(deckSize(game), 8);
   takeDeckChoice(game, { technique: 'rend' });
   takeDeckChoice(game, { technique: 'rend' });
@@ -54,9 +54,9 @@ test('the deck is the gear\'s cards, less the cut, plus the techniques; honing i
   takeDeckChoice(game, { cut: 'brace' });
   takeDeckChoice(game, { cut: 'rend' });
   assert.deepEqual(game.player.deck, { techniques: ['rend'], honed: ['slash'], cut: { brace: 1 } });
-  assert.deepEqual(deckCards(game), { slash: 3, lunge: 1, brace: 2, sidestep: 1, rend: 1 });
+  assert.deepEqual(deckCards(game), { slash: 3, lunge: 1, brace: 2, dodge: 1, rend: 1 });
   assert.deepEqual(deckList(game).map((c) => [c.id, c.count, c.honed, c.kind]), [
-    ['slash', 3, true, 'gear'], ['lunge', 1, false, 'gear'], ['brace', 2, false, 'gear'], ['sidestep', 1, false, 'gear'], ['rend', 1, false, 'technique'],
+    ['slash', 3, true, 'gear'], ['lunge', 1, false, 'gear'], ['brace', 2, false, 'gear'], ['dodge', 1, false, 'gear'], ['rend', 1, false, 'technique'],
   ]);
   assert.ok(isHoned(game, 'slash') && !honeable(game).includes('slash') && honeable(game).includes('rend'));
   // The Pack dialog's view carries it.

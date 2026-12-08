@@ -70,7 +70,7 @@ test('what the scene shows round the fight, and each card\'s face', () => {
     assert.equal(c.retain, c.card === 'riposte');
     assert.equal(c.why, '');
   }
-  assert.deepEqual(['slash', 'herbalSurge', 'brace', 'sidestep', 'feint', 'smokeBomb'].map((id) => cardArt(battleCardDef(id))), ['attack', 'heal', 'block', 'dodge', 'trick', 'trick']);
+  assert.deepEqual(['slash', 'herbalSurge', 'brace', 'dodge', 'feint', 'smokeBomb'].map((id) => cardArt(battleCardDef(id))), ['attack', 'heal', 'block', 'dodge', 'trick', 'trick']);
 });
 
 test('a Follow-up card lights up once you have struck this turn', () => {

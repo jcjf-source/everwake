@@ -74,7 +74,7 @@ test('battle cards and the gear that gives them are valid', () => {
   for (const id of BATTLE_CARD_IDS) assert.deepEqual(validateBattleCard(BATTLE_CARDS[id]), [], id);
   for (const id of ITEM_IDS.filter((id) => slotOf(id) && ITEMS[id].kind !== 'charm')) assert.deepEqual(validateGearCards(ITEMS[id]), [], id); // a charm gives no cards
   assert.deepEqual(ITEMS.huntingKnife.battleCards, { slash: 3, lunge: 1 });
-  assert.deepEqual(ITEMS.paddedJerkin.battleCards, { brace: 3, sidestep: 1 });
+  assert.deepEqual(ITEMS.paddedJerkin.battleCards, { brace: 3, dodge: 1 });
   for (const id of ITEM_IDS) for (const n of Object.values(ITEMS[id].battleCards ?? {})) assert.ok(n <= 3, `${id}: the bar covers plain strikes and blocks, so no card comes four times`);
   const bad = (more) => validateBattleCard({ id: 'x', name: 'X', about: 'x.', cost: 1, rarity: 'common', ...more }).length > 0;
   assert.ok(bad({}), 'a card must do something');
@@ -117,7 +117,7 @@ test('battle cards and the gear that gives them are valid', () => {
   assert.equal(cardAs('fireFlask', true), BATTLE_CARDS.fireFlask, 'a card with no better form plays as itself');
 
   const p = createPlayer(O);
-  assert.deepEqual(battleDeckFor(p.inventory), { slash: 3, lunge: 1, brace: 3, sidestep: 1 }, 'the starting kit: 8 cards');
+  assert.deepEqual(battleDeckFor(p.inventory), { slash: 3, lunge: 1, brace: 3, dodge: 1 }, 'the starting kit: 8 cards');
   assert.deepEqual(battleDeckFor(createInventory()), {}, 'bare hands: basic actions only');
   const bp = battlePlayerFrom(p);
   assert.deepEqual([bp.attack, bp.defense, bp.health, bp.pack], [playerStats(p).attack, playerStats(p).defense, 24, { healingPotion: 1 }]);
@@ -127,7 +127,7 @@ test('battle cards and the gear that gives them are valid', () => {
   assert.equal(battlePlayerFrom({ ...p, inventory: createInventory() }).weapon, null, 'bare hands');
   // The run deck: techniques added, gear cards cut, honed cards named.
   p.deck = { techniques: ['rend', 'rend', 'flick'], honed: ['slash'], cut: { brace: 1, cleave: 2 } };
-  assert.deepEqual(runCardsFor(p), { slash: 3, lunge: 1, brace: 2, sidestep: 1, rend: 2, flick: 1 }, 'a cut of gear not worn cuts nothing');
+  assert.deepEqual(runCardsFor(p), { slash: 3, lunge: 1, brace: 2, dodge: 1, rend: 2, flick: 1 }, 'a cut of gear not worn cuts nothing');
   assert.deepEqual(battlePlayerFrom(p).honed, ['slash']);
 });
 
@@ -149,7 +149,7 @@ test('every enemy has a valid pattern, and the new ones each ask something diffe
 // ---------------------------------------------------------------- a turn
 
 test('a turn: energy pays for two cards, then the enemies act and a new hand is drawn', () => {
-  const b = battleWith({ player: { cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1 } } });
+  const b = battleWith({ player: { cards: { slash: 4, lunge: 1, brace: 4, dodge: 1 } } });
   assert.deepEqual([b.hand().length, b.player().energy, b.turn()], [BATTLE_HAND, BATTLE_ENERGY, 1]);
   assert.equal(BATTLE_HAND, 4);
   assert.equal(b.drawCount(), 10 - BATTLE_HAND);
@@ -180,7 +180,7 @@ test('a turn: energy pays for two cards, then the enemies act and a new hand is 
 });
 
 test('a battle is deterministic from its seed', () => {
-  const make = () => battleWith({ player: { cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1, rend: 1 } }, enemies: [wolf(1), enemy('boar', 2)] });
+  const make = () => battleWith({ player: { cards: { slash: 4, lunge: 1, brace: 4, dodge: 1, rend: 1 } }, enemies: [wolf(1), enemy('boar', 2)] });
   const a = make();
   const b = make();
   assert.deepEqual(a.hand(), b.hand());
@@ -248,8 +248,8 @@ test('block is a pool that lasts until your next turn; a dodge makes a whole att
   assert.equal(b.player().health, 24 - (2 * BITE + 1 - 2 * BR));
   assert.equal(b.player().block, 0, 'gone at the start of your turn');
 
-  // Sidestep: the first attack misses altogether; the second lands.
-  b = withHand(['sidestep'], { enemies: [wolf(1), wolf(2)] });
+  // Dodge: the first attack misses altogether; the second lands.
+  b = withHand(['dodge'], { enemies: [wolf(1), wolf(2)] });
   b.act({ type: 'card', index: 0 });
   const s = plain(b.act({ type: 'endTurn' }));
   assert.deepEqual(types(s).slice(0, 2), ['battleEnemyMissed', 'battleEnemyAttack']);
@@ -425,7 +425,7 @@ test('a counter answers each card that strikes it, against your block as it stan
   // A blow that fells it is not answered; nor is Bleed; a dodge makes the answer miss.
   b = withHand(['slash'], { enemies: [enemy('skeleton', 1, { health: 2 })] });
   assert.deepEqual(types(b.act({ type: 'card', index: 0, target: 1 })), ['battleStrike', 'battleEnemyDown', 'battleWon']);
-  b = withHand(['sidestep', 'slash'], { enemies: [enemy('skeleton')] });
+  b = withHand(['dodge', 'slash'], { enemies: [enemy('skeleton')] });
   b.act({ type: 'card', index: 0 });
   r = b.act({ type: 'card', index: 0, target: 1 });
   assert.equal(r.events[1].type, 'battleEnemyMissed');
@@ -465,7 +465,7 @@ test('cloneBattle: a copy that saves as the battle does, plays on as it would, a
 
 test('previewTurn adds up what is coming, past the block and dodge you hold', () => {
   // Two wolves: the first bites now, the second is a step on (its lunge, 1 harder).
-  let b = withHand(['brace', 'sidestep', 'brace'], { enemies: [wolf(1), wolf(2)] });
+  let b = withHand(['brace', 'dodge', 'brace'], { enemies: [wolf(1), wolf(2)] });
   assert.deepEqual(b.previewTurn(), { raw: 2 * BITE + 1, taken: 2 * BITE + 1, lethal: false });
   b.act({ type: 'card', index: 0 });
   const block = BATTLE_CARDS.brace.block;
@@ -684,7 +684,7 @@ test('a hurt wolf sometimes guards instead (seeded 1 in 3)', () => {
 // ---------------------------------------------------------------- relic rules
 
 test('relic rules change the turn: energy, cards, a twin strike, block that stays, and their catches', () => {
-  const cards = { slash: 4, lunge: 1, brace: 4, sidestep: 1 };
+  const cards = { slash: 4, lunge: 1, brace: 4, dodge: 1 };
   let b = battleWith({ player: { cards }, rules: rulesWith({ energy: 1, draw: 1 }) });
   assert.deepEqual([b.player().energy, b.hand().length], [BATTLE_ENERGY + 1, BATTLE_HAND + 1]);
   b = battleWith({ player: { cards }, rules: rulesWith({ drawLess: 1, slowStart: 1, startBleed: 3 }) });
@@ -737,7 +737,7 @@ test('win, with loot rolled for each enemy by its home; and defeat', () => {
 // ---------------------------------------------------------------- saves
 
 test('save round trip: a restored battle plays on identically', () => {
-  const b = battleWith({ player: { cards: { slash: 4, lunge: 1, brace: 4, sidestep: 1, rend: 1, riposte: 1, surge: 1 }, honed: ['brace'], pack: { healingPotion: 2 } }, enemies: [wolf(1), enemy('boar', 2)] });
+  const b = battleWith({ player: { cards: { slash: 4, lunge: 1, brace: 4, dodge: 1, rend: 1, riposte: 1, surge: 1 }, honed: ['brace'], pack: { healingPotion: 2 } }, enemies: [wolf(1), enemy('boar', 2)] });
   b.act(b.options()[0]);
   const r = restoreBattle(JSON.parse(JSON.stringify(b.serialize())), SEED);
   assert.ok(r.ok, r.error);
@@ -818,7 +818,7 @@ test('restore refuses bad saves', () => {
 test('fuzz: random battles stay consistent and round-trip at every action; scrambled saves never throw', () => {
   const rng = createRng(99);
   const kinds = ENEMY_TYPE_IDS;
-  const all = Object.fromEntries([...TECHNIQUE_IDS, 'slash', 'brace', 'lunge', 'cleave', 'holdFast', 'sidestep'].map((id) => [id, 1]));
+  const all = Object.fromEntries([...TECHNIQUE_IDS, 'slash', 'brace', 'lunge', 'cleave', 'holdFast', 'dodge'].map((id) => [id, 1]));
   for (let n = 0; n < 40; n++) {
     const enemies = Array.from({ length: rng.int(1, 3) }, (_, i) => enemy(kinds[rng.int(0, kinds.length - 1)], i + 1));
     const b = createBattle({
@@ -1012,7 +1012,7 @@ test('two cards a turn: a third is refused; quick cards, the first of firstQuick
 });
 
 test('End turn keeps one unplayed card in place of a draw; a Retain card stays besides', () => {
-  const start = () => patched(withHand(['slash', 'brace', 'riposte', 'lunge']), (d) => { d.draw = new Array(8).fill('sidestep'); });
+  const start = () => patched(withHand(['slash', 'brace', 'riposte', 'lunge']), (d) => { d.draw = new Array(8).fill('dodge'); });
   let b = start();
   assert.equal(b.check({ type: 'endTurn', keep: [2] }).reason, 'noCard', 'a Retain card stays anyway');
   assert.equal(b.check({ type: 'endTurn', keep: [9] }).reason, 'noCard');
@@ -1026,13 +1026,13 @@ test('End turn keeps one unplayed card in place of a draw; a Retain card stays b
   const shown = b.preview({ type: 'endTurn', keep: [1] });
   const r = b.act({ type: 'endTurn', keep: [1] });
   assert.deepEqual(r.events.filter((e) => e.type === 'battleKeptCard'), [{ type: 'battleKeptCard', card: 'brace' }]);
-  assert.deepEqual(b.hand(), ['brace', 'riposte', 'sidestep', 'sidestep', 'sidestep'], 'the kept card is one of the four; Riposte is extra');
+  assert.deepEqual(b.hand(), ['brace', 'riposte', 'dodge', 'dodge', 'dodge'], 'the kept card is one of the four; Riposte is extra');
   assert.deepEqual([b.discardCount(), b.drawCount()], [2, 5]);
   assert.equal(shown.coming.total, 24 - b.player().health, 'and the preview of it is the turn’s end');
   // With nothing kept: the Retain card, and a full hand drawn.
   b = start();
   assert.ok(!types(b.act({ type: 'endTurn' })).includes('battleKeptCard'));
-  assert.deepEqual(b.hand(), ['riposte', 'sidestep', 'sidestep', 'sidestep', 'sidestep']);
+  assert.deepEqual(b.hand(), ['riposte', 'dodge', 'dodge', 'dodge', 'dodge']);
   // A card played is not there to keep: the index is of the hand as it stands.
   b = start();
   b.act({ type: 'card', index: 1 });
@@ -1152,12 +1152,12 @@ test('every weapon has a skill: a gear card outside its deck that doesn’t exha
   assert.deepEqual(Object.fromEntries(WEAPONS.map((id) => [id, [ITEMS[id].skill.card, ITEMS[id].skill.glow]])),
     {
       huntingKnife: ['doubleCut', 2], shortSword: ['cleave', 2], hatchet: ['fell', 3], spear: ['setSpear', 2], ashStaff: ['ashbolt', 2],
-      maul: ['ringBell', 4], pitchHook: ['douse', 3], duellingBlade: ['throughGap', 2], quarterstaff: ['turningStaff', 2],
-      sickle: ['harvest', 3], bloodletter: ['drinkDeep', 3], wardensRod: ['stillWord', 3], javelins: ['volley', 2],
+      maul: ['ringBell', 4], pitchHook: ['douse', 4], duellingBlade: ['throughGap', 2], quarterstaff: ['turningStaff', 2],
+      sickle: ['harvest', 3], bloodletter: ['drinkDeep', 4], wardensRod: ['stillWord', 3], javelins: ['volley', 2],
     });
   assert.deepEqual(WEAPONS.map((id) => ITEMS[id].battleCards),
     [{ slash: 3, lunge: 1 }, { slash: 3, lunge: 1 }, { hack: 3 }, { thrust: 3 }, { spark: 3, lunge: 2, attune: 1 },
-      { bash: 2 }, { brand: 2, hack: 1 }, { slash: 2, probe: 2 }, { lunge: 2, brace: 2 },
+      { bash: 2 }, { brand: 1, hack: 2 }, { slash: 2, probe: 2 }, { lunge: 3, bash: 1 },
       { hack: 2, slash: 1 }, { stab: 2, letBlood: 1 }, { veil: 2, stillingSign: 1, attune: 1 }, { stab: 3 }], 'the cards left in each deck');
   // Six of the fourteen weapons are the wardens' craft: their skill or their deck holds magic.
   const magic = (id) => [ITEMS[id].skill.card, ...Object.keys(ITEMS[id].battleCards)].some((c) => BATTLE_CARDS[c].school === 'magic' || BATTLE_CARDS[c].attack?.spell);

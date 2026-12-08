@@ -139,7 +139,7 @@ test('every affix makes a piece on every base of its slots, at every level', () 
 
 test('a rider a weapon already has is never rolled on it', () => {
   assert.deepEqual(['javelins', 'pitchHook', 'duellingBlade', 'quarterstaff'].map((b) => GEAR_AFFIX_IDS.filter((id) => GEAR_AFFIXES[id].slots.includes('weapon') && addsNothing(b, id))),
-    [['reaching'], ['searing'], [], ['bright']], 'the opening (+3) still adds to the duelling blade’s own +2');
+    [['reaching'], [], [], ['bright']], 'Searing (+2) still adds to the pitch hook’s own Burn 1, and the opening (+3) to the duelling blade’s own +2');
   for (let u = 0; u < 3000; u++) {
     const d = itemDef(rollGear(u, 'deep', { slot: 'weapon', grade: 'link' }));
     for (const a of d.affixes ?? []) assert.ok(!addsNothing(d.base, a.id, a.level), d.id);

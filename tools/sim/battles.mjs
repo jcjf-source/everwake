@@ -58,7 +58,7 @@ import { canHone } from '../../src/data/battleCards.js';
 import { itemDef } from '../../src/data/items.js';
 import { rollGear } from '../../src/data/gearLoot.js';
 import { GEAR_AFFIXES, GEAR_AFFIX_IDS, ONCE_RULES } from '../../src/data/gearAffixes.js';
-import { LEGENDARY_IDS } from '../../src/data/items.js';
+import { ITEMS, LEGENDARY_IDS } from '../../src/data/items.js';
 import { PLAYER_BASE } from '../../src/entities/player.js';
 import { MAX_RULE } from '../../src/systems/battle.js';
 import { hashInts } from '../../src/core/rng.js';
@@ -72,24 +72,24 @@ const RING_MAIL = Object.freeze({ guardPlus: 1 });
 /** A new wanderer: knife and jerkin, nothing learned. */
 const STARTER = Object.freeze({
   name: 'starter', health: 24, attack: 6, defense: 1, weapon: 'huntingKnife', pack: KIT,
-  cards: { slash: 3, lunge: 1, brace: 3, sidestep: 1 },
+  cards: { slash: 3, lunge: 1, brace: 3, dodge: 1 },
 });
 /** A few sites into a run: the same gear and four techniques. */
 const SEASONED = Object.freeze({
   name: 'seasoned', health: 24, attack: 6, defense: 1, weapon: 'huntingKnife', pack: KIT,
-  cards: { slash: 3, lunge: 1, brace: 3, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1 },
+  cards: { slash: 3, lunge: 1, brace: 3, dodge: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1 },
 });
 /** Mid Wilds: sword and mail, two levels of Survivor, six techniques. */
 const GEARED = Object.freeze({
   name: 'geared', health: 32, attack: 7, defense: 2, weapon: 'shortSword', rules: RING_MAIL, pack: { healingPotion: 2 },
-  cards: { slash: 3, lunge: 1, brace: 3, holdFast: 1, sidestep: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1, hamstring: 1, twistBlade: 1 },
+  cards: { slash: 3, lunge: 1, brace: 3, holdFast: 1, dodge: 1, rend: 1, findGap: 1, steadyBreath: 1, riposte: 1, hamstring: 1, twistBlade: 1 },
 });
 
 /** Deep Frontier: a deck someone has built, with spells, reach and a few rares, some of it honed. */
 const BUILT = Object.freeze({
   name: 'built', health: 36, attack: 7, defense: 2, weapon: 'shortSword', rules: RING_MAIL, honed: ['slash', 'brace', 'cinder'], pack: { healingPotion: 3 },
   cards: {
-    slash: 3, lunge: 1, brace: 3, holdFast: 1, sidestep: 1,
+    slash: 3, lunge: 1, brace: 3, holdFast: 1, dodge: 1,
     rend: 1, findGap: 1, cinder: 2, stoneSign: 1, longReach: 1, guardBreak: 1, hollowLight: 1, siphon: 1, setTheEdge: 1, plantFeet: 1,
   },
 });
@@ -97,13 +97,13 @@ const BUILT = Object.freeze({
 /** Everything permanent and nothing built this run: every level of Survivor, good gear, and only the gear's cards. */
 const UPGRADED = Object.freeze({
   name: 'upgraded', health: 40, attack: 7, defense: 2, weapon: 'shortSword', rules: RING_MAIL, pack: { healingPotion: 3 },
-  cards: { slash: 3, lunge: 1, brace: 3, holdFast: 1, sidestep: 1 },
+  cards: { slash: 3, lunge: 1, brace: 3, holdFast: 1, dodge: 1 },
 });
 
 /** The geared wanderer with Follow-up techniques in place of the others: the bar's Attack sets them up. */
 const CHAINED = Object.freeze({
   name: 'chained', health: 32, attack: 7, defense: 2, weapon: 'shortSword', rules: RING_MAIL, pack: { healingPotion: 2 },
-  cards: { slash: 3, lunge: 1, brace: 3, holdFast: 1, sidestep: 1, pressOn: 1, momentum: 1, flowingCut: 1, stepBack: 1, echo: 1, killingRhythm: 1 },
+  cards: { slash: 3, lunge: 1, brace: 3, holdFast: 1, dodge: 1, pressOn: 1, momentum: 1, flowingCut: 1, stepBack: 1, echo: 1, killingRhythm: 1 },
 });
 
 const MATCHUPS = [
@@ -293,14 +293,16 @@ async function gearTable(seeds, items) {
  * Step 4's rows (`--riders`): a wanderer in plain sword, mail, buckler and iron ring (`plain`), then that kit
  * with one piece changed. Each row's `cut` is the plain kit's mean cost less its own, in points: what the
  * change buys (the band: a rider 2–6, a link 3–8, a legendary 6–15). A link is measured against the same
- * piece with its rider alone. `weapon:` rows put each weapon in the sword's place (its cards, its Attack
- * and its Skill); `bleedPlus` kit and `rend deck` are the plain kit with two levels of Serrated, and with
+ * piece with its rider alone. `weapon:`, `armor:`, `offhand:` and `charm:` rows put each other base piece in
+ * its slot (a weapon brings its cards, its Attack and its Skill); `bleedPlus` kit and `rend deck` are the plain kit with two levels of Serrated, and with
  * three Rends; `kindled X` puts two of a Kindled card in the deck against `base X`, two of its base card.
  */
 const PLAIN_KIT = Object.freeze(['shortSword', 'ringMail', 'buckler', 'ironRing']);
 const SLOT_AT = Object.freeze({ weapon: 0, armor: 1, offhand: 2, charm: 3 });
 /** The plain kit with the piece in `slot` changed to `id`. */
 const swapped = (slot, id) => PLAIN_KIT.map((p, i) => (i === SLOT_AT[slot] ? id : p));
+/** Every base piece but the plain kit's and the legendaries, in ITEMS order: each gets a row in its slot. */
+const BASE_PIECES = Object.freeze(Object.keys(ITEMS).filter((id) => ITEMS[id].kind in SLOT_AT && !PLAIN_KIT.includes(id) && !LEGENDARY_IDS.includes(id)));
 /** A base piece of `slot` with affix ids added, as an item id. */
 const withAffixes = (slot, ...ids) => [PLAIN_KIT[SLOT_AT[slot]], ...ids].join('+');
 /** Each link's measuring rider (one that fits the same slot and changes the least about the link's own play). */
@@ -308,7 +310,7 @@ const LINK_RIDER = Object.freeze({ vigil: 'hallowed', opening: 'bright', embers:
 const KINDLED_BASE = Object.freeze({ kindledRend: 'rend', kindledBulwark: 'bulwark', kindledCinder: 'cinder' });
 const RIDER_ROWS = Object.freeze([
   ['plain', { pieces: PLAIN_KIT }],
-  ...['huntingKnife', 'hatchet', 'spear', 'ashStaff'].map((w) => [`weapon: ${w}`, { pieces: swapped('weapon', w) }]),
+  ...Object.keys(SLOT_AT).flatMap((slot) => BASE_PIECES.filter((id) => ITEMS[id].kind === slot).map((id) => [`${slot}: ${id}`, { pieces: swapped(slot, id) }])),
   ...GEAR_AFFIX_IDS.filter((id) => GEAR_AFFIXES[id].kind === 'rider').map((id) => [`rider: ${id}`, { pieces: swapped(GEAR_AFFIXES[id].slots[0], withAffixes(GEAR_AFFIXES[id].slots[0], id)), kind: 'rider' }]),
   ...GEAR_AFFIX_IDS.filter((id) => GEAR_AFFIXES[id].kind === 'link').flatMap((id) => {
     const slot = GEAR_AFFIXES[id].slots[0];
@@ -343,6 +345,21 @@ const COMBO_ROWS = Object.freeze([
   ['  stormLantern in the deep kit', { pieces: ['shortSword+keen:2+marks:2', 'ringMail+stalwart:2', 'stormLantern', 'ironRing+stalwart:2'], kind: 'legendary', against: 'deep kit' }],
   ['  emberblade in the deep kit', { pieces: ['emberblade', 'ringMail+stalwart:2', 'buckler+stalwart:2', 'ironRing+stalwart:2'], kind: 'legendary', against: 'deep kit' }],
 ]);
+/**
+ * The pieces made for a build, measured in it: each build is the plain kit with the build's weapon or cards,
+ * cut against the plain kit; then each piece in the build's place for its slot, cut against the build (no band).
+ * A piece for spells, Bleed, Burn or Expose reads only as what it replaces in the plain kit's rows.
+ */
+const BUILDS = Object.freeze([
+  ['spell', { pieces: swapped('weapon', 'ashStaff') }, ['wardensRod', 'ashenRobe', 'bookOfMarks', 'emberStone', 'mothWing']],
+  ['bleed', { pieces: PLAIN_KIT, cards: { rend: 3 } }, ['sickle', 'redThread']],
+  ['burn', { pieces: PLAIN_KIT, cards: { brand: 3 } }, ['pitchHook', 'torch', 'cinderLocket']],
+  ['expose', { pieces: PLAIN_KIT, cards: { probe: 3 } }, ['duellingBlade', 'weightedNet', 'watchersBead']],
+]);
+const BUILD_ROWS = Object.freeze(BUILDS.flatMap(([name, build, ids]) => [
+  [`${name} build`, build],
+  ...ids.map((id) => [`  ${id} (${name} build)`, { ...build, pieces: build.pieces.map((p, i) => (i === SLOT_AT[ITEMS[id].kind] ? id : p)), against: `${name} build` }]),
+]));
 const BANDS = Object.freeze({ rider: [2, 6], link: [3, 8], legendary: [6, 15] });
 /**
  * The bot for step 4's rows: the plain reader (health counts double), not the neutral style. The neutral style
@@ -480,7 +497,7 @@ async function riderTable(seeds, items, bot, adaptive = false) {
   console.log(`fights: the mastery fights and ${RIDER_FOES.length - MASTERY_FOES.length} elites. cost: health lost plus healing used, as a share of starting health (a loss counts 150%), the mean; cut: what the row saves against the plain kit (a link: against its rider alone; kindled: against two of its base), in points, ± one standard error (paired by fight and seed). band: ok inside; LOW/HIGH more than 2 SE outside; ~ outside but within the noise${adaptive ? '. seeds: what the row played' : ''}`);
   console.log(`${pad('row', 34)}${pad('won', 6)}${pad('cost', 8)}${pad('cut ± se', 14)}${pad('band', 12)}${adaptive ? pad('seeds', 7) : ''}skill/turn  guard/turn  kept/turn  energy left  kindled/fight`);
   const runs = {};
-  const rows = [...RIDER_ROWS, ...COMBO_ROWS];
+  const rows = [...RIDER_ROWS, ...COMBO_ROWS, ...BUILD_ROWS];
   const played = adaptive ? await adaptiveCosts(rows, seeds, items, bot) : await kitsCosts(rows.map(([, row]) => [row.pieces, row.cards]), seeds, items, bot);
   for (const [i, [label, row]] of rows.entries()) {
     const { costs, bar } = played[i];

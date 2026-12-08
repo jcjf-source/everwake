@@ -302,7 +302,7 @@ test('a win: the fallen are removed with their loot, you are back where it start
   // The trade: a gear card of your choice can make way for it, or none.
   assert.equal(took.events.at(-1).type, 'tradeOffered');
   const trade = scenePick(game);
-  assert.deepEqual(trade, { pool: 'cut', choices: [{ cut: 'slash' }, { cut: 'lunge' }, { cut: 'brace' }, { cut: 'sidestep' }], trade: true });
+  assert.deepEqual(trade, { pool: 'cut', choices: [{ cut: 'slash' }, { cut: 'lunge' }, { cut: 'brace' }, { cut: 'dodge' }], trade: true });
   const size = deckSize(game);
   const cut = turns.perform(game, { type: 'eventPick', choice: 0 });
   assert.ok(cut.ok, cut.reason);

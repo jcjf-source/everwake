@@ -10,7 +10,7 @@ import { createWorld } from '../src/world/world.js';
 import { createGame } from '../src/core/game.js';
 import { addItem } from '../src/systems/inventory.js';
 
-const FIGHTER = { health: 24, attack: 4, defense: 1, cards: { slash: 3, lunge: 1, brace: 3, sidestep: 1 }, pack: { healingPotion: 1 } };
+const FIGHTER = { health: 24, attack: 4, defense: 1, cards: { slash: 3, lunge: 1, brace: 3, dodge: 1 }, pack: { healingPotion: 1 } };
 
 /** A battle against a wolf (it bites on its first turn) with a fighter at `health` who has nothing to block with. */
 function hurt(health, seed = 7919) {
