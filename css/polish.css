@@ -155,6 +155,9 @@
   box-shadow: none;
 }
 
+/* The turn's other buttons (Keep, Kindle, Use) in End turn's face, so the row reads as one set; Flee stays quiet in the UI face. */
+.battle-basic:not([data-kind="flee"]) { font-family: var(--font-display); font-weight: 700; letter-spacing: var(--track-display); }
+
 /* ================================================================ battle */
 /* What a card comes to now: coins on the left of the art, above the seam banner so fanned cards still show them. */
 .battle-card__numbers { left: calc(var(--card-w) * 0.035); bottom: calc(var(--card-w) * 0.13); z-index: 4; gap: calc(var(--card-w) * 0.02); }
