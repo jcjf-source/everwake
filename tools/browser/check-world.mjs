@@ -46,6 +46,8 @@ const { sightIn } = await imp('src/systems/pois.js');
 const SLOT = await imp('src/systems/saveSlot.js');
 
 const { WORLD } = await imp('src/data/expeditionTuning.js');
+/** What a bar button says once the bar is used: the move done, or the others resting (ui/battlePanel.js usedWord). */
+const usedWhy = (why) => why === 'done' || why === 'rests';
 const R = WORLD.radius; // as WORLD_RADIUS in src/main.js
 const SEED = 'everwake';
 const world = createWorld(SEED, R);
@@ -427,13 +429,13 @@ async function verifyBattle(name, mobile = false) {
   const g1 = await glow();
   check(g1.now === Math.min(5, g0.now + 1) && g1.lit === g1.now && g1.coming === 0, `and gives 1 Glow ("${g0.label}" to "${g1.label}")`);
 
-  // The bar is used once a turn: both its buttons then read "used", and a tap on either says why not.
+  // The bar is used once a turn: the move done says so ("done"), the others rest, and a tap on either says why not.
   const t0 = await bturn();
   const toast = () => ev(`document.getElementById('battle-message').hasAttribute('data-shown') ? document.getElementById('battle-message').textContent : ''`);
   const bar = () => ev(`[...document.querySelectorAll('#battle-bar .battle-act:not([hidden])')].map((b) => ({ kind: b.dataset.key, glow: b.querySelector('.battle-act__glow').textContent, name: b.querySelector('.battle-act__name').textContent, off: b.getAttribute('aria-disabled') === 'true', why: b.querySelector('.battle-act__why').textContent, num: b.querySelector('.battle-act__num').textContent, h: b.getBoundingClientRect().height, w: b.getBoundingClientRect().width, label: b.getAttribute('aria-label') }))`);
   let acts = await bar();
   check(acts.length === 3 && acts[0].kind === 'attack' && acts[1].kind === 'guard' && acts[2].kind === 'skill' && acts.every((a) => a.h >= 44 && a.w >= 44), `the bar holds Attack, Guard and the weapon's skill, each at least 44px (${acts.map((a) => `${Math.round(a.w)}×${Math.round(a.h)}`).join(', ')}px)`);
-  check(acts.every((a) => a.off && a.why === 'used' && a.glow === ''), `once the bar is used all three read "used" (${acts.map((a) => a.why).join(', ')})`);
+  check(acts.every((a) => a.off && usedWhy(a.why) && a.glow === '') && acts.filter((a) => a.why === 'done').length === 1, `once the bar is used one reads "done" and the others rest (${acts.map((a) => a.why).join(', ')})`);
   await s.wait(700); // (input is ignored for the moment the blow holds: the hit pause)
   await clickEl('#battle-bar .battle-act--guard');
   check(/Guard: used this turn/.test(await toast()), `a tap on Guard says why not ("${await toast()}")`);
@@ -514,7 +516,7 @@ async function verifyBattle(name, mobile = false) {
   await s.wait(400);
   const now = await you();
   check(now.block === was.block + gives && (await energyNow()) === e1, `Enter does it: ${gives} block, free (block ${was.block} to ${now.block}, energy ${e1} to ${await energyNow()})`);
-  check((await bar()).every((a) => a.off && a.why === 'used'), 'and the bar is used for the turn');
+  check((await bar()).every((a) => a.off && usedWhy(a.why)), 'and the bar is used for the turn');
   await key('k', 'KeyK', 75);
   check(await ev(`document.activeElement?.id === 'battle-keep'`), 'K focuses Keep');
 
@@ -542,7 +544,7 @@ async function verifyBattle(name, mobile = false) {
   if (!(await isOpen('battle-dialog'))) { check(true, 'Enter does it (and the skill ended the fight)'); return; }
   const g3 = await glow();
   check(g3.now === g2.now - cost && g3.going === 0 && (await energyNow()) === e2, `Enter does it: ${cost} Glow, no energy ("${g2.label}" to "${g3.label}", energy ${e2} to ${await energyNow()})`);
-  check((await bar()).every((a) => a.off && a.why === 'used'), 'and the bar is used for the turn');
+  check((await bar()).every((a) => a.off && usedWhy(a.why)), 'and the bar is used for the turn');
 }
 
 /** A new world opens on the wanderer: a cloak and a background are chosen, and the pack shows the gift. */

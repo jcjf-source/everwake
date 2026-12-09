@@ -5,6 +5,14 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The weapon is a card, and the fight's controls lose their gloss
+- **The bar stands on a card of the weapon in hand:** its picture and name ("Hunting knife · one a turn"), its three moves, and the lantern's Glow as a cage of embers on its spine (`#battle-weapon`, css/weapon.css). On a phone it is the row over the actions; on a phone on its side, the left corner.
+- **Used says which:** the move done reads "done" and wears a seal; the others read "rests" and go dark. Short of Glow stays a plate that says what it needs, not grey.
+- **Glow shows what will happen to it:** a gain is a hollow ember, a spend is hatched, and when an enemy's blow would get through at the end of the turn, the top ember is cracked in advance ("1 at risk if you are hurt" in its label). It has a count.
+- **The card plays are two sockets**, filled as a card lands ("Plays", was "Cards").
+- **Matte, and warm only for Glow:** slate plates with a stripe of their kind in place of the red, blue and gold slabs; energy is pewter; End turn is slate while you can act and parchment when nothing is left, with no pulse.
+- **Cards:** short of energy, a card's picture drains and its gem goes to ink, with "needs 2" on it; the turn's two cards played, it fades, with "2 of 2 played"; no outlines on either. Kept, Kindled and linked are edges, not glows; rarity keeps its ring without the bloom.
+
 ### A card in the hand says its numbers in its text
 - **No chips on the picture** in the hand. A card's text opens with a line for each thing it comes to now on the selected enemy, worked out: "Deal **4**" (red; purple for a spell; a skull if it fells), "**5** block", "Ward **3**", "Bleed **3**", "Expose **2** turns" (`aboutLines`, `setCardNumbers`, src/ui/cardFace.js; css/clarity.css `.battle-card__line`). The lines stand at the left, where the fan never covers them.
 - **The words under them are what the lines don't say:** "Strike, and Bleed 3." leaves nothing; "Strike; +2 attack for each Bleed on the enemy." leaves its second half; a Follow-up, a Kindled extra and next turn's are never taken for said; a sentence it can't read stays whole. Outside a fight (a pick, the Pack) a card reads as written.

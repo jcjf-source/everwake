@@ -55,7 +55,7 @@ import { drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTil
 import { hexEquals } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
 import {
-  actionOf, battleAttackButton, battleGuardButton, battleSkillButton, battleGlow, battleKeepButton, battleKindleButton, battlePlays, battleEnemies, battleThreat, battleHandButtons, battlePouchButtons, battleBasicButtons,
+  actionOf, battleAttackButton, battleGuardButton, battleSkillButton, battleGlow, battleWeapon, battleKeepButton, battleKindleButton, battlePlays, battleEnemies, battleThreat, battleHandButtons, battlePouchButtons, battleBasicButtons,
   battleTable, choiceButtons, describeBattleStatus, battleTermPills, describeHint, keepDue, keepToggled, pickChoice, shownOf, startChoice, tagNote, tagAffix, tagGlyph, tagTrait, turnIsSpent,
 } from './battleText.js';
 import { battleFx, effectsAt, ribbonsOf, soundsOf, visualsAt, FX } from './battleFx.js';
@@ -65,6 +65,7 @@ import { createBattleHand } from './battleHand.js';
 import { createFrameGate } from '../core/frameGate.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { glyphNode } from './glyphs.js';
+import { iconSvg, itemIcon } from './iconArt.js';
 
 /** The longest the scene stays after the battle's last blow (ms). */
 const END_HOLD = 700;
@@ -225,7 +226,8 @@ export function createBattlePanel(el, handlers, report) {
     const canvas = el.canvas.getBoundingClientRect();
     const handH = parseFloat(getComputedStyle(el.stage).getPropertyValue('--hand-h')) || 0;
     let top = el.stage.getBoundingClientRect().bottom - handH;
-    const over = [...[el.cornerL, el.cornerR, el.bar].flatMap((box) => [...(box?.children ?? [])]), el.plays, el.glow, pouchBelt].filter(Boolean);
+    // (The weapon card the bar stands on counts whole: its frame and head stand a little over its moves.)
+    const over = [...[el.cornerL, el.cornerR, el.bar].flatMap((box) => [...(box?.children ?? [])]), el.plays, el.glow, el.dialog.querySelector('#battle-weapon'), pouchBelt].filter(Boolean);
     for (const child of over) {
       const r = child.getBoundingClientRect();
       // Only what stands across the middle: the corners beside the hand leave the figures be.
@@ -550,8 +552,12 @@ export function createBattlePanel(el, handlers, report) {
     b.setAttribute('aria-label', x.label);
     b.title = x.label;
     b.toggleAttribute('data-used', x.used);
+    // The move done this turn wears a seal (css/weapon.css); the others rest till the next.
+    b.toggleAttribute('data-taken', !!(x.used && x.taken));
     if (x.enabled) { b.removeAttribute('aria-disabled'); delete b.dataset.disabled; } else { b.setAttribute('aria-disabled', 'true'); b.dataset.disabled = ''; }
   }
+  /** What a bar button says once the bar is used: the move done ("done"), or the others ("rests", till next turn). */
+  const usedWord = (x) => (x.taken ? 'done' : 'rests');
   /** Fill the Attack button (ui/battleText.js battleAttackButton): its verb, what it would deal, how that adds up, or why not. */
   function renderAttack(a) {
     const [name, sum, why, num, glow, rider] = attackEl.children;
@@ -559,7 +565,7 @@ export function createBattlePanel(el, handlers, report) {
     setText(rider, a.why || a.used ? '' : a.rider);
     setText(name, a.verb);
     setText(sum, a.why ? '' : a.sum);
-    setText(why, a.used ? 'used' : a.why);
+    setText(why, a.used ? usedWord(a) : a.why);
     const reads = `${a.damage ?? ''}|${a.lethal}`;
     if (num.dataset.reads !== reads) {
       num.dataset.reads = reads;
@@ -573,7 +579,7 @@ export function createBattlePanel(el, handlers, report) {
     setText(glow, g.glow ? `+${g.glow} Glow` : '');
     setText(rider, g.why || g.used ? '' : g.rider);
     setText(name, g.verb);
-    setText(why, g.used ? 'used' : g.why);
+    setText(why, g.used ? usedWord(g) : g.why);
     if (num.dataset.reads !== String(g.block)) {
       num.dataset.reads = String(g.block);
       num.replaceChildren(glyphNode('block', 'glyph'), `+${g.block}`);
@@ -591,7 +597,7 @@ export function createBattlePanel(el, handlers, report) {
     const [name, why, num, glow, rider] = skillEl.children;
     setText(name, s.name);
     setText(rider, s.why || s.used ? '' : s.rider);
-    setText(why, s.used ? 'used' : s.short ? '' : s.why);
+    setText(why, s.used ? usedWord(s) : s.short ? '' : s.why);
     setText(glow, s.used ? '' : s.short ? `needs ${s.cost} Glow` : `${s.cost} Glow`);
     skillEl.toggleAttribute('data-short', s.short);
     const reads = `${s.damage ?? ''}|${s.block ?? ''}|${s.lethal}`;
@@ -601,6 +607,22 @@ export function createBattlePanel(el, handlers, report) {
         : s.block !== null ? [glyphNode('block', 'glyph'), `+${s.block}`] : []));
     }
     markAct(skillEl, s);
+  }
+  /** The weapon card the bar stands on: the weapon's picture (ui/iconArt.js) and its name. Redrawn only when the weapon changes. */
+  const weaponEl = el.dialog.querySelector('#battle-weapon');
+  const weaponArt = el.dialog.querySelector('#battle-weapon-art');
+  const weaponName = el.dialog.querySelector('#battle-weapon-name');
+  let weaponShown;
+  function renderWeapon(id) {
+    if (!weaponEl || id === weaponShown) return;
+    weaponShown = id;
+    const w = battleWeapon(id);
+    setText(weaponName, w.name);
+    weaponEl.setAttribute('aria-label', w.label);
+    weaponEl.toggleAttribute('data-bare', !w.id);
+    // A drawn picture of our own (pure strings from ui/iconArt.js); none bare-handed.
+    const pic = w.id ? itemIcon(w.id) : null;
+    if (weaponArt) weaponArt.innerHTML = pic ? iconSvg(pic, 'icon-art battle-weapon__pic') : '';
   }
   /** The lantern's Glow as five pips (battleGlow): lit, and those what is shown would give (coming) or take (going). */
   function renderGlow(g) {
@@ -613,7 +635,10 @@ export function createBattlePanel(el, handlers, report) {
       pip.classList.toggle('is-lit', state === 'lit' || state === 'going');
       pip.classList.toggle('is-coming', state === 'coming');
       pip.classList.toggle('is-going', state === 'going');
+      // The ember a blow would take when the turn ends: cracked in advance.
+      pip.classList.toggle('is-risk', i === g.risk && state === 'lit');
     });
+    if (el.glow.children[2]) setText(el.glow.children[2], String(g.after));
     if (el.glow.getAttribute('aria-label') !== g.label) el.glow.setAttribute('aria-label', g.label);
     if (el.glow.title !== g.note) el.glow.title = g.note;
     el.glow.classList.toggle('is-empty', g.glow === 0);
@@ -666,7 +691,8 @@ export function createBattlePanel(el, handlers, report) {
       renderPlates(enemies, table, threat, look);
     }
     // The Glow follows what is shown too (its pips are never replaced, only marked).
-    renderGlow(battleGlow(b, look.p));
+    renderGlow(battleGlow(b, look.p, { ending: !drag && shown?.kind === 'endTurn' }));
+    renderWeapon(sc.weapon ?? null);
     // (A kept card that has left the hand, by whatever way, is kept no longer.)
     const held = b.handCards();
     kept = kept.filter((i) => held[i] && !held[i].retain);

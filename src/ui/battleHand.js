@@ -142,6 +142,21 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     b.setAttribute('aria-label', c.label);
     // Never `disabled`: a card that can't be played can still be looked at, and a tap says why.
     if (c.enabled) { b.removeAttribute('aria-disabled'); delete b.dataset.disabled; } else { b.setAttribute('aria-disabled', 'true'); b.dataset.disabled = ''; }
+    // Why not, on its face: short of energy ("needs 2") looks unlike the turn's cards being played ("2 of 2 played")
+    // (css/weapon.css by `data-reason`); the label and a tap say it in full.
+    if (c.reason && !c.enabled) b.dataset.reason = c.reason; else delete b.dataset.reason;
+    let brief = b.querySelector('.battle-card__why');
+    if (c.brief && !c.enabled && !brief) {
+      brief = document.createElement('span');
+      brief.className = 'battle-card__why';
+      brief.setAttribute('aria-hidden', 'true');
+      b.append(brief);
+    }
+    if (brief) {
+      const text = !c.enabled ? c.brief ?? '' : '';
+      if (brief.textContent !== text) brief.textContent = text;
+      brief.hidden = !text;
+    }
     // Follow-up: lit while you have struck this turn (ui/battleText.js `ready`).
     b.classList.toggle('is-chained', !!c.ready);
     // Marked to be kept at End turn; and the word on its corner ("Kept", "Quick": ui/battleText.js `flag`).
