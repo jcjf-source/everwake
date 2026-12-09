@@ -340,6 +340,144 @@ export const roomIcon = (id) => (ROOMS[id] ?? ICONS.room)();
 /** The rooms drawn, by event id (for tests and the gallery). */
 export const ROOM_ICON_IDS = Object.freeze(Object.keys(ROOMS));
 
+/**
+ * Illustrated raster room scenes (`assets/rooms/<file>`), generated in Everwake's
+ * faceted low-poly style (docs/CARD_ART_STYLE.md). Rooms listed here render as
+ * full-bleed images; any others fall back to their procedural SVG scene.
+ */
+export const ROOM_ART_IMAGES = Object.freeze({
+  caveBonePile: 'caveBonePile.webp',
+  caveCrystalVein: 'caveCrystalVein.webp',
+  caveDarkMouth: 'caveDarkMouth.webp',
+  caveHeartGallery: 'caveHeartGallery.webp',
+  caveHeartHoard: 'caveHeartHoard.webp',
+  caveHeartPool: 'caveHeartPool.webp',
+  caveQuietLedge: 'caveQuietLedge.webp',
+  caveSleepingBoar: 'caveSleepingBoar.webp',
+  caveSpring: 'caveSpring.webp',
+  caveWolfDen: 'caveWolfDen.webp',
+  laterRisenGuard: 'laterRisenGuard.webp',
+  laterRival: 'laterRival.webp',
+  ruinsBeacon: 'ruinsBeacon.webp',
+  ruinsCellarStair: 'ruinsCellarStair.webp',
+  ruinsColdAltar: 'ruinsColdAltar.webp',
+  ruinsCollapsedHall: 'ruinsCollapsedHall.webp',
+  ruinsDrownedChapel: 'ruinsDrownedChapel.webp',
+  ruinsDryWell: 'ruinsDryWell.webp',
+  ruinsHeartCistern: 'ruinsHeartCistern.webp',
+  ruinsHeartDrillYard: 'ruinsHeartDrillYard.webp',
+  ruinsHeartStrongroom: 'ruinsHeartStrongroom.webp',
+  ruinsOssuary: 'ruinsOssuary.webp',
+  ruinsSealedDoor: 'ruinsSealedDoor.webp',
+  ruinsSentry: 'ruinsSentry.webp',
+  ruinsTowerStair: 'ruinsTowerStair.webp',
+  ruinsTrappedWolf: 'ruinsTrappedWolf.webp',
+  ruinsWalledGarden: 'ruinsWalledGarden.webp',
+});
+
+/** Resolved URL for room `id`'s illustrated raster art, or null to fall back to SVG. */
+export function roomImage(id) {
+  const file = ROOM_ART_IMAGES[id];
+  return file ? new URL(`../../assets/rooms/${file}`, import.meta.url).href : null;
+}
+
+/**
+ * Illustrated raster icons (`assets/icons/<file>`), generated in Everwake's
+ * faceted low-poly style (docs/CARD_ART_STYLE.md). Icons listed here render as
+ * crisp 1:1 medallions; any others fall back to their procedural SVG.
+ */
+export const ICON_ART_IMAGES = Object.freeze({
+  ashStaff: 'ashStaff.webp',
+  ashenRobe: 'ashenRobe.webp',
+  berryBushes: 'berryBushes.webp',
+  bloodletter: 'bloodletter.webp',
+  boneTalisman: 'boneTalisman.webp',
+  bookOfMarks: 'bookOfMarks.webp',
+  bronzeToken: 'bronzeToken.webp',
+  buckler: 'buckler.webp',
+  cinderGlass: 'cinderGlass.webp',
+  cinderLocket: 'cinderLocket.webp',
+  coalHeart: 'coalHeart.webp',
+  crowFeather: 'crowFeather.webp',
+  deadfall: 'deadfall.webp',
+  driftSample: 'driftSample.webp',
+  duellingBlade: 'duellingBlade.webp',
+  emberStone: 'emberStone.webp',
+  emberTooth: 'emberTooth.webp',
+  emberblade: 'emberblade.webp',
+  fishShoal: 'fishShoal.webp',
+  food: 'food.webp',
+  gamblersKnuckle: 'gamblersKnuckle.webp',
+  glassMoth: 'glassMoth.webp',
+  haresFoot: 'haresFoot.webp',
+  hatchet: 'hatchet.webp',
+  healingPotion: 'healingPotion.webp',
+  herbPatch: 'herbPatch.webp',
+  herbs: 'herbs.webp',
+  hideVest: 'hideVest.webp',
+  hollowCoin: 'hollowCoin.webp',
+  hollowLightSample: 'hollowLightSample.webp',
+  huntersLeathers: 'huntersLeathers.webp',
+  huntingKnife: 'huntingKnife.webp',
+  hushBell: 'hushBell.webp',
+  ironRing: 'ironRing.webp',
+  ironSeed: 'ironSeed.webp',
+  javelins: 'javelins.webp',
+  kiteShield: 'kiteShield.webp',
+  knottedCord: 'knottedCord.webp',
+  lanternCoat: 'lanternCoat.webp',
+  looseStone: 'looseStone.webp',
+  maul: 'maul.webp',
+  mirefogSample: 'mirefogSample.webp',
+  mothWing: 'mothWing.webp',
+  pack: 'pack.webp',
+  paddedJerkin: 'paddedJerkin.webp',
+  parryingDagger: 'parryingDagger.webp',
+  pitchHook: 'pitchHook.webp',
+  quarterstaff: 'quarterstaff.webp',
+  rations: 'rations.webp',
+  redThread: 'redThread.webp',
+  ringMail: 'ringMail.webp',
+  room: 'room.webp',
+  scaleCoat: 'scaleCoat.webp',
+  shortSword: 'shortSword.webp',
+  sickle: 'sickle.webp',
+  smokePot: 'smokePot.webp',
+  spear: 'spear.webp',
+  standingStone: 'standingStone.webp',
+  stillHourglass: 'stillHourglass.webp',
+  stillwaterSample: 'stillwaterSample.webp',
+  stone: 'stone.webp',
+  stormLantern: 'stormLantern.webp',
+  thornknot: 'thornknot.webp',
+  torch: 'torch.webp',
+  twinFang: 'twinFang.webp',
+  twinWick: 'twinWick.webp',
+  wardedCloak: 'wardedCloak.webp',
+  wardensRod: 'wardensRod.webp',
+  wardensSeal: 'wardensSeal.webp',
+  watchersBead: 'watchersBead.webp',
+  weepingStone: 'weepingStone.webp',
+  weightedNet: 'weightedNet.webp',
+  whettedShard: 'whettedShard.webp',
+  windVane: 'windVane.webp',
+  wood: 'wood.webp',
+});
+
+/** Resolved URL for icon/item/relic/node `id`'s raster art (or its gear base), or null to fall back to SVG. */
+export function iconImage(id) {
+  if (!id) return null;
+  const file = ICON_ART_IMAGES[id] ?? ICON_ART_IMAGES[baseOf(id)];
+  return file ? new URL(`../../assets/icons/${file}`, import.meta.url).href : null;
+}
+
+/** Raster <img> markup when `id` has an illustrated icon, otherwise the fallback SVG element. */
+export function iconMarkup(id, fallbackInner, cls = 'icon-art') {
+  const url = iconImage(id);
+  if (url) return `<img class="${cls} icon-art--img" src="${url}" alt="" decoding="async" draggable="false" aria-hidden="true">`;
+  return fallbackInner ? iconSvg(fallbackInner, cls) : '';
+}
+
 /** The icon of an item id: its own, or its base's for a piece built from parts; null if none. */
 export function itemIcon(id) {
   const name = ICONS[id] ? id : ICONS[baseOf(id)] ? baseOf(id) : null;

@@ -65,7 +65,7 @@ import { createBattleHand } from './battleHand.js';
 import { createFrameGate } from '../core/frameGate.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { glyphNode } from './glyphs.js';
-import { iconSvg, itemIcon } from './iconArt.js';
+import { iconMarkup, itemIcon } from './iconArt.js';
 
 /** The longest the scene stays after the battle's last blow (ms). */
 const END_HOLD = 700;
@@ -624,7 +624,7 @@ export function createBattlePanel(el, handlers, report) {
     weaponEl.toggleAttribute('data-bare', !w.id);
     // A drawn picture of our own (pure strings from ui/iconArt.js); none bare-handed.
     const pic = w.id ? itemIcon(w.id) : null;
-    if (weaponArt) weaponArt.innerHTML = pic ? iconSvg(pic, 'icon-art battle-weapon__pic') : '';
+    if (weaponArt) weaponArt.innerHTML = pic ? iconMarkup(w.id, pic, 'icon-art battle-weapon__pic') : '';
     // On a wide screen the card wears its skill's picture across its top (css/weapon.css); none bare-handed.
     if (weaponPicture) weaponPicture.replaceChildren(...(w.skill ? [cardPicture(w.skill)] : []));
   }

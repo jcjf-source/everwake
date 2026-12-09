@@ -11,7 +11,7 @@
 import { hexDistance } from '../world/hex.js';
 import { toolDef } from '../data/research.js';
 import { ensureCardArtDefs } from './cardArt.js';
-import { ICONS, iconSvg, itemIcon } from './iconArt.js';
+import { ICONS, iconMarkup, itemIcon } from './iconArt.js';
 
 const fmt = (n) => (n < 0 ? `−${-n}` : String(n)); // proper minus sign
 
@@ -71,7 +71,7 @@ export function createHud(el, handlers) {
   // The Pack button on the left edge is a drawn rucksack.
   if (el.packArt) {
     ensureCardArtDefs(document);
-    el.packArt.innerHTML = iconSvg(ICONS.pack());
+    el.packArt.innerHTML = iconMarkup('pack', ICONS.pack());
   }
   // What can be done here is shown in four places (showActions); a press in any of them is the same action.
   for (const box of [el.actions, el.heal, el.place, el.utility]) {
@@ -183,7 +183,7 @@ export function createHud(el, handlers) {
         span.dataset.resource = e.id;
         span.title = e.cap != null ? `${e.name} ${e.count} of ${e.cap}${full ? ' (pack full)' : ''}` : `${e.name} ${e.count}`;
         const art = itemIcon(e.id);
-        span.innerHTML = `${art ? iconSvg(art, 'icon-art inv-item__icon') : ''}<span class="sr-only">${e.name} </span>`;
+        span.innerHTML = `${art ? iconMarkup(e.id, art, 'icon-art inv-item__icon') : ''}<span class="sr-only">${e.name} </span>`;
         span.append(String(e.count));
         if (full) span.insertAdjacentHTML('beforeend', '<span class="sr-only"> (pack full)</span>');
         return span;
@@ -231,7 +231,7 @@ export function createHud(el, handlers) {
           ensureCardArtDefs(document);
           const icon = document.createElement('span');
           icon.className = 'hud-button__icon';
-          icon.innerHTML = iconSvg(draw());
+          icon.innerHTML = iconMarkup(b.icon, draw());
           btn.classList.add('has-icon');
           btn.append(icon);
         }
