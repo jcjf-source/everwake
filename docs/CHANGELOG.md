@@ -5,12 +5,18 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### No empty ground under the fight on an upright phone; charged cards stack and drag
+- **Where the screen's width sets the figures' size, they stand as low as their plates allow**, just over the weapon strip, and the room left over is sky under the title, not bare ground between the fight and the controls (`lineupTiltView`, src/render/battleArt.js). Wide screens and sideways phones, where the height sets the size, are unchanged. `--fight-lift` is gone.
+- **A charged card is picked up and dragged as a hand card is**: past a few pixels a press on the belt is a drag, and the hand takes the card (`pickUp`, src/ui/battleHand.js): it grows to full size and trails, swings and tilts with the pointer on the same springs as a hand card; let go over the fight (over an enemy, where it needs one) it is played; a tap still plays it (src/ui/battlePanel.js `dragStart`, the belt drag). The hand's drag and the belt's share one start, move and drop. `--drag-pouch` in tools/browser/battle-shot.mjs shows one.
+- **The charged cards stack, not fan**: two to a row on a wide screen, then row over row, each showing its name strip; one to a row on a phone (css/weapon.css `--per-row`).
+- **Cut's damage and "+1 Glow" sit in the slim strip's column** on an upright phone, not across the weapon's name.
+
 ### The fight's controls hold two corners
 - **The bottom edge reads in the order a turn goes:** weapon card, draw pile, the turn's dock, the hand, the discard pile, End turn (`.battle-dock`, css/weapon.css "two corners"). End turn is the one big button, in the bottom-right corner, with Keep small over it.
 - **Energy and Plays are one dock** at the hand's left end: pewter energy pips and their count over the two Plays sockets, on every screen (the orb is gone).
 - **Flee is small and dim at the top right**, away from End turn.
 - **The charged cards are tucked behind the weapon card's top edge**, their names and charges showing, not a loose row over the fight.
-- **A phone held upright:** the weapon is one slim strip over the hand, and a rail at the foot holds draw, the dock, discard, and Keep over End turn; the fight is drawn higher under the title and a size larger (`--fight-lift`, `coverOf`, src/ui/battlePanel.js). **A phone on its side:** the hand is raised so the cards' text shows.
+- **A phone held upright:** the weapon is one slim strip over the hand, and a rail at the foot holds draw, the dock, discard, and Keep over End turn; the fight is a size larger. **A phone on its side:** the hand is raised so the cards' text shows.
 - Chosen from five mockups, after four agents researched layouts and three voted: tools/browser/mockups/combat-layout/ (open its index.html).
 
 ### The weapon card stands tall, and the fight's plates go flat

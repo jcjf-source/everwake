@@ -71,6 +71,8 @@ import { iconSvg, itemIcon } from './iconArt.js';
 const END_HOLD = 700;
 /** How long an inspection / refusal toast stays visible over the hand (ms). */
 const TOAST_MS = 4200;
+/** How far a press on a charged card must move before it is a drag and not a tap (CSS px), as for the hand (ui/battleHand.js). */
+const BELT_DRAG_START = 8;
 /** The longest the new hand waits after End turn for the enemies' acts to play (ms). */
 const DEAL_MAX_MS = 500;
 /** The room a figure's plate (health, statuses, intent; its name is over its head) takes under its hex (CSS px), and the widest a plate is. */
@@ -149,7 +151,7 @@ export function createBattlePanel(el, handlers, report) {
   let endTimer = null;
   /** An action is being taken: the scene is redrawn once, after it (not from inside `onAct`). */
   let acting = false;
-  /** A card being dragged: `{ index, aimed, why }` (`aimed`: it must be let go over an enemy; `why`: it can't be played), or null. */
+  /** A card being dragged, from the hand or the pouch belt: `{ source, aimed, why }` (`aimed`: it must be let go over an enemy; `why`: it can't be played), or null. */
   let drag = null;
   /** Each enemy's plate, by id. */
   const plates = new Map();
@@ -233,9 +235,7 @@ export function createBattlePanel(el, handlers, report) {
       // Only what stands across the middle: the corners beside the hand leave the figures be.
       if (r.height > 0 && r.right > canvas.left + canvas.width * 0.25 && r.left < canvas.right - canvas.width * 0.25) top = Math.min(top, r.top);
     }
-    // (--fight-lift: where the CSS asks the figures to stand higher still, as on a phone held upright, css/weapon.css.)
-    const lift = parseFloat(getComputedStyle(el.stage).getPropertyValue('--fight-lift')) || 0;
-    return Math.max(0, Math.min(canvas.height * 0.6, canvas.bottom - top + 6 + lift));
+    return Math.max(0, Math.min(canvas.height * 0.6, canvas.bottom - top + 6));
   }
 
   const surface = attachCanvasSurface(el.canvas, (ctx, width, height) => {
@@ -379,7 +379,7 @@ export function createBattlePanel(el, handlers, report) {
    */
   function lookOf(battle) {
     const sel = selectedId(battle);
-    if (drag) return { sel, p: drag.why ? null : shownOf(battle, asSource({ kind: 'card', index: drag.index }), aim ?? sel) };
+    if (drag) return { sel, p: drag.why ? null : shownOf(battle, asSource(drag.source), aim ?? sel) };
     return { sel, p: shown ? shownOf(battle, asSource(shown), sel) : null };
   }
   /** A preview as marks under the enemies it touches: `[{ id, text, kills }]` ("−4", "Blocked"). */
@@ -739,12 +739,15 @@ export function createBattlePanel(el, handlers, report) {
       if (pouchBelt) {
         pouchBelt.hidden = belt.length === 0;
         pouchBelt.style.setProperty('--n', String(belt.length));
-        pouchBelt.replaceChildren(...belt.map((c) => {
+        pouchBelt.replaceChildren(...belt.map((c, i) => {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'battle-belt-card';
           btn.dataset.key = `pouch${c.index}`;
           btn.dataset.pouch = String(c.index);
+          btn.style.setProperty('--z', String(belt.length - i));
+          // (Rebuilt while it is dragged: the card left on the belt stays faded.)
+          if (drag?.source.kind === 'pouch' && drag.source.index === c.index) btn.classList.add('is-lifted');
           btn.setAttribute('aria-label', c.label);
           btn.title = c.label;
           if (!c.enabled) { btn.dataset.disabled = 'true'; btn.setAttribute('aria-disabled', 'true'); }
@@ -962,17 +965,20 @@ export function createBattlePanel(el, handlers, report) {
     box.addEventListener('focusin', (e) => { const b = at(e.target); const s = b && sourceOf(b); if (s && b.matches(':focus-visible')) show(s); });
     box.addEventListener('focusout', (e) => { const b = at(e.target); if (b && sourceOf(b) && same(sourceOf(b), shown)) show(null); });
     let held = null; // a finger down on a button: { b, id }
+    // (A charged card dragged off the belt is no press: belt drag, below.)
+    const dragged = () => (hand.dragging && drag?.source.kind === 'pouch') || now() - beltDropped < 700;
     let done = 0; // when a finger last let go on one (ms)
     const on = (b, e) => at(document.elementFromPoint(e.clientX, e.clientY)) === b;
     box.addEventListener('pointerdown', (e) => {
       const b = e.pointerType === 'mouse' ? null : at(e.target);
       held = b && sourceOf(b) ? { b, id: e.pointerId } : null;
     });
-    box.addEventListener('pointermove', (e) => { if (held && e.pointerId === held.id) show(on(held.b, e) ? sourceOf(held.b) : null); });
+    box.addEventListener('pointermove', (e) => { if (held && e.pointerId === held.id && !dragged()) show(on(held.b, e) ? sourceOf(held.b) : null); });
     box.addEventListener('pointerup', (e) => {
       if (!held || e.pointerId !== held.id) return;
       const { b } = held;
       held = null;
+      if (dragged()) return;
       if (!on(b, e)) { show(null); return; }
       done = performance.now();
       press(sourceOf(b));
@@ -980,7 +986,7 @@ export function createBattlePanel(el, handlers, report) {
     box.addEventListener('pointercancel', (e) => { if (held && e.pointerId === held.id) { held = null; show(null); } });
     box.addEventListener('contextmenu', (e) => { if (held) e.preventDefault(); });
     box.addEventListener('click', (e) => {
-      if (performance.now() - done < 700) return;
+      if (performance.now() - done < 700 || dragged()) return;
       const b = at(e.target);
       const s = b && sourceOf(b);
       if (s) press(s);
@@ -1093,6 +1099,84 @@ export function createBattlePanel(el, handlers, report) {
   });
   el.canvas.addEventListener('pointerleave', () => { hovered = null; surface.requestRepaint(); });
 
+  // ---------------------------------------------------------------- dragging a card (the hand's, or a charged one from the belt)
+
+  /** The drag of `source` begins. A card that needs an enemy, with several standing, must be let go over one; any other, simply up out of where it was. */
+  function dragStart(source) {
+    const sc = handlers.scene();
+    if (!sc || busy()) return false;
+    const card = controlOf(sc.battle, source, selectedId(sc.battle));
+    if (!card) return false;
+    const target = source.kind === 'pouch'
+      ? sc.battle.pouchCards().find((c) => c.index === source.index)?.target
+      : sc.battle.handCards()[source.index]?.target;
+    const several = sc.battle.enemies().filter((x) => x.health > 0).length > 1;
+    drag = { source, aimed: card.enabled && several && !!target, why: card.enabled ? '' : `${card.title}: ${card.why}` };
+    pending = null;
+    aim = null;
+    render();
+    return true;
+  }
+  /** Would letting go here play it ('ready'), or is it a card that can't be played ('bad')? */
+  function dragMove(e, lifted) {
+    if (!drag) return '';
+    if (drag.why) return lifted ? 'bad' : '';
+    const pointed = drag.aimed ? foeNear(e)?.id ?? null : null;
+    if (pointed !== aim) { aim = pointed; render(); }
+    return (drag.aimed ? pointed !== null : lifted) ? 'ready' : '';
+  }
+  function dragDrop(e, lifted) {
+    if (!drag) return;
+    const sc = handlers.scene();
+    const { source, aimed, why } = drag;
+    if (source.kind === 'pouch') { beltDropped = now(); pouchBelt?.querySelector('.is-lifted')?.classList.remove('is-lifted'); }
+    const pointed = aimed ? foeNear(e)?.id ?? null : null;
+    drag = null;
+    aim = null;
+    if (why) { if (lifted) showToast(why); render(); return false; }
+    // Dropped on an enemy, that enemy is the selected one from here on.
+    if (pointed !== null) selected = pointed;
+    const action = sc && (aimed ? pointed !== null : lifted) ? actionOf(sc.battle, asSource(source), selectedId(sc.battle)) : null;
+    if (action) take(action); else render();
+    return !!action;
+  }
+  function dragEnd() {
+    if (drag?.source.kind === 'pouch') { beltDropped = now(); pouchBelt?.querySelector('.is-lifted')?.classList.remove('is-lifted'); }
+    drag = null;
+    aim = null;
+    render();
+  }
+
+  // A charged card on the belt is picked up as a hand card is: past a few pixels a press is a drag, and the hand
+  // takes it (ui/battleHand.js `pickUp`), drawn full size, trailing and swinging as a hand card does; let go over the
+  // fight (over an enemy, where it needs one), it is played. A press that doesn't move stays a tap (wire, below).
+  /** A press on a charged card, not yet a drag: `{ b, id, sx, sy }`. */
+  let beltPress = null;
+  let beltDropped = 0; // when a belt drag last ended (ms): the click after it is no press
+  pouchBelt?.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest?.('button[data-pouch]');
+    if (!b || beltPress || drag || hand.dragging || (e.button !== undefined && e.button > 0)) return;
+    beltPress = { b, id: e.pointerId, sx: e.clientX, sy: e.clientY };
+  });
+  pouchBelt?.addEventListener('pointermove', (e) => {
+    const d = beltPress;
+    if (!d || e.pointerId !== d.id || Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < BELT_DRAG_START) return;
+    beltPress = null;
+    const index = Number(d.b.dataset.pouch);
+    const sc = handlers.scene();
+    const c = sc && battlePouchButtons(sc.battle, selectedId(sc.battle)).find((x) => x.index === index);
+    if (!c || dragStart({ kind: 'pouch', index }) === false) return;
+    show(null);
+    const face = { ...cardFaceOf(c.card, { kind: 'charged', charges: c.charges }), numbers: c.numbers };
+    // Clear of the belt: above its top (in the hand's layer, which covers the scene).
+    const lifted = (p) => !!pouchBelt && p.y + el.hand.getBoundingClientRect().top < pouchBelt.getBoundingClientRect().top - 12;
+    const rect = pouchBelt.querySelector(`[data-pouch="${index}"]`)?.getBoundingClientRect() ?? d.b.getBoundingClientRect();
+    if (!hand.pickUp(face, index, rect, e, lifted)) { dragEnd(); return; }
+    e.preventDefault();
+    pouchBelt.querySelector(`[data-pouch="${index}"]`)?.classList.add('is-lifted');
+  });
+  for (const type of ['pointerup', 'pointercancel']) pouchBelt?.addEventListener(type, (e) => { if (beltPress?.id === e.pointerId) beltPress = null; });
+
   // ---------------------------------------------------------------- the hand
 
   const hand = createBattleHand(
@@ -1105,45 +1189,10 @@ export function createBattlePanel(el, handlers, report) {
         if (index !== null) show({ kind: 'card', index });
         else if (shown?.kind === 'card') show(null);
       },
-      // The drag begins. A card that needs an enemy, with several standing, must be let go over one; any other, simply up out of the hand.
-      onDragStart(index) {
-        const sc = handlers.scene();
-        if (!sc || busy()) return false;
-        const card = battleHandButtons(sc.battle, selectedId(sc.battle), [], { kindle: !kindleOff })[index];
-        if (!card) return false;
-        const several = sc.battle.enemies().filter((x) => x.health > 0).length > 1;
-        drag = { index, aimed: card.enabled && several && !!sc.battle.handCards()[index]?.target, why: card.enabled ? '' : `${card.title}: ${card.why}` };
-        pending = null;
-        aim = null;
-        render();
-        return true;
-      },
-      /** Would letting go here play it ('ready'), or is it a card that can't be played ('bad')? */
-      onDragMove(index, e, lifted) {
-        if (!drag) return '';
-        if (drag.why) return lifted ? 'bad' : '';
-        const pointed = drag.aimed ? foeNear(e)?.id ?? null : null;
-        if (pointed !== aim) { aim = pointed; render(); }
-        return (drag.aimed ? pointed !== null : lifted) ? 'ready' : '';
-      },
-      onDrop(index, e, lifted) {
-        if (!drag) return;
-        const sc = handlers.scene();
-        const { aimed, why } = drag;
-        const pointed = aimed ? foeNear(e)?.id ?? null : null;
-        drag = null;
-        aim = null;
-        if (why) { if (lifted) showToast(why); render(); return; }
-        // Dropped on an enemy, that enemy is the selected one from here on.
-        if (pointed !== null) selected = pointed;
-        const action = sc && (aimed ? pointed !== null : lifted) ? actionOf(sc.battle, asSource({ kind: 'card', index }), selectedId(sc.battle)) : null;
-        if (action) take(action); else render();
-      },
-      onDragEnd() {
-        drag = null;
-        aim = null;
-        render();
-      },
+      onDragStart: (index) => dragStart({ kind: 'card', index }),
+      onDragMove: (index, e, lifted) => dragMove(e, lifted),
+      onDrop: (index, e, lifted) => dragDrop(e, lifted),
+      onDragEnd: () => dragEnd(),
     },
     { motion },
   );
