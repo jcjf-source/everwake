@@ -98,7 +98,10 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
       for (let k = 0; k < 2; k++) fit(Math.max(Math.min(want, 150), Math.min(want, Math.round(room / handFits))));
     }
   }
-  const beside = () => getComputedStyle(el.cornerL).position === 'absolute';
+  const beside = () => getComputedStyle(el.cornerR).position === 'absolute';
+  // What stands in the left corner beside the hand: the orb and draw pile, or the weapon card (on a wide screen, it alone).
+  const leftEdge = () => Math.max(0, ...[el.cornerL, el.stage.querySelector('.battle-barrow')]
+    .filter((n) => n && getComputedStyle(n).position === 'absolute').map((n) => n.offsetLeft + n.offsetWidth));
   function fit(width) {
     cw = width;
     ch = cw * CARD_RATIO;
@@ -108,7 +111,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     const by = beside();
     // The hand takes the width between the two corners (not the same off each side), centred in it.
     // (Full width, on a phone: a sliver of a card in from each edge, so the fan's turned ends stay on screen.)
-    const left = by ? el.cornerL.offsetLeft + el.cornerL.offsetWidth + 24 : 14 + cw * 0.15;
+    const left = by ? leftEdge() + 32 : 14 + cw * 0.15;
     const right = by ? el.cornerR.offsetLeft - 24 : W - 14 - cw * 0.15;
     room = Math.max(cw, right - left);
     mid = (left + right) / 2;

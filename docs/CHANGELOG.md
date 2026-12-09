@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The weapon card stands tall, and the fight's plates go flat
+- **On a wide screen the weapon is a tall card in the bottom-left corner**, as in the mockup: its move's picture on top, its name and note, the three moves stacked and the Glow cage up its spine (`cardPicture`, src/ui/cardFace.js; css/weapon.css). Energy is a row of pewter pips beside Plays over the hand ("1 /3 energy"); the draw pile stands over the discard on the right. Phones are unchanged.
+- **A card's text is centred** across and between its name and its foot, so long text grows up and down alike.
+- **Cut doesn't show its sum against armour** ("6-1"); its label still says it.
+- **Health bars are square and flat**, in the fight and on the map (the Wake meter's corners match).
+- **Use item, Flee, Keep and End turn are one kind of button**, slate plates in the display face.
+
 ### The weapon is a card, and the fight's controls lose their gloss
 - **The bar stands on a card of the weapon in hand:** its picture and name ("Hunting knife · one a turn"), its three moves, and the lantern's Glow as a cage of embers on its spine (`#battle-weapon`, css/weapon.css). On a phone it is the row over the actions; on a phone on its side, the left corner.
 - **Used says which:** the move done reads "done" and wears a seal; the others read "rests" and go dark. Short of Glow stays a plate that says what it needs, not grey.

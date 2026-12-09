@@ -142,21 +142,10 @@
 .battle-term:hover { filter: brightness(1.15); }
 
 /* ================================================================ battle buttons: one family with the rest */
-/* Flee is a way out, not a deed: quiet. */
-.battle-basic[data-kind="flee"] { background: rgba(13, 20, 18, 0.55); color: var(--fog); border-color: var(--line); font-size: var(--fs-s); }
-.battle-basic[data-kind="flee"]:hover { color: var(--parchment); border-color: var(--gold-line); }
+/* The turn's buttons (Use item, Flee, Keep, Kindle, End turn) are one set, drawn in css/weapon.css. */
 .battle-basics[data-count="3"] { --basics: 3; }
-/* End turn: a plaque, chamfered, apart from the rest. */
-.battle-basic--end {
-  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
-  font-family: var(--font-display);
-  font-size: var(--fs-l);
-  letter-spacing: var(--track-display);
-  box-shadow: none;
-}
-
-/* The turn's other buttons (Keep, Kindle, Use) in End turn's face, so the row reads as one set; Flee stays quiet in the UI face. */
-.battle-basic:not([data-kind="flee"]) { font-family: var(--font-display); font-weight: 700; letter-spacing: var(--track-display); }
+/* End turn: in the display face, as the rest of the set. */
+.battle-basic--end { font-family: var(--font-display); font-size: var(--fs-l); letter-spacing: var(--track-display); box-shadow: none; }
 
 /* ================================================================ battle */
 /* What a card comes to now: coins on the left of the art, above the seam banner so fanned cards still show them. */
@@ -191,11 +180,11 @@
 .battle-plate {
   will-change: transform; /* moved every frame: its own layer, never repainted for it */
 }
-/* Health: glossy, framed, and a pale trail that shows the chunk just lost before it catches up. */
-.battle-bar { width: 92%; height: 20px; min-height: 20px; border: 2px solid #0a0f0d; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(232, 223, 200, 0.4), 0 2px 6px rgba(0, 0, 0, 0.6); }
+/* Health: flat and squared off, framed, and a pale trail that shows the chunk just lost before it catches up. The fill is one colour, a darker band at its foot for weight. */
+.battle-bar { width: 92%; height: 20px; min-height: 20px; border-radius: var(--r-xs); background: #141b18; border: 2px solid #0a0f0d; box-shadow: 0 0 0 1px rgba(232, 223, 200, 0.4), 0 2px 6px rgba(0, 0, 0, 0.6); }
 .battle-bar s { position: absolute; inset: 0 auto 0 0; background: #f4e2b0; opacity: 0.85; text-decoration: none; transition: width 0.5s ease-out 0.35s; }
-.battle-bar i { background: linear-gradient(#e88a72 0 45%, #b04a36 55%, #8a3526); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
-.battle-plate--you .battle-bar i { background: linear-gradient(#a8d0a0 0 45%, #6a9866 55%, #4c7448); }
+.battle-bar i { background: #c0563f; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.16); }
+.battle-plate--you .battle-bar i { background: #6f9e69; }
 .battle-bar b { line-height: 16px; }
 @media (prefers-reduced-motion: reduce) { .battle-bar s { transition: none; } }
 
@@ -329,8 +318,8 @@
 @media (min-width: 700px) {
   .hud-info { width: 22rem; }
 }
-/* Health matches the Wake's meter; full health a quieter red, low health the full brick. */
-.hud-status--health { padding: 0.3rem 0.7rem; border-radius: var(--r-sm); }
+/* Health matches the Wake's meter: both flat and squared off; full health a quieter red, low health the full brick. */
+.hud-status--health { padding: 0.3rem 0.7rem; border-radius: var(--r-xs); }
 /* Names and states in the display face; numbers, buttons and labels in the interface face. */
 .hud-button--pack__label { font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 700; letter-spacing: var(--track-caps); text-transform: uppercase; }
 /* The readout: words over the map, not another box. */

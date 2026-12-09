@@ -429,8 +429,8 @@ test('the Glow pips: what you hold, what a shown action would give, and the rule
 });
 
 test('the weapon card: its name, which move was done this turn, and a short reason on a card that can\'t be played', () => {
-  assert.deepEqual(battleWeapon('huntingKnife'), { id: 'huntingKnife', name: 'Hunting knife', label: 'Hunting knife: Attack, Guard or its skill, one of them a turn' });
-  assert.deepEqual([battleWeapon(null).id, battleWeapon(null).name], [null, 'Bare hands']);
+  assert.deepEqual(battleWeapon('huntingKnife'), { id: 'huntingKnife', name: 'Hunting knife', skill: 'doubleCut', label: 'Hunting knife: Attack, Guard or its skill, one of them a turn' });
+  assert.deepEqual([battleWeapon(null).id, battleWeapon(null).name, battleWeapon(null).skill], [null, 'Bare hands', null]);
   const b = battle(['slash', 'slash', 'brace', 'finisher'], undefined, { weapon: 'huntingKnife' });
   // Nothing done yet: nothing is taken.
   assert.deepEqual([battleAttackButton(b, 1, 'Cut'), battleGuardButton(b), battleSkillButton(b, 1)].map((x) => [x.used, x.taken]), Array(3).fill([false, false]));

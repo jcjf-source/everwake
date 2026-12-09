@@ -116,7 +116,6 @@
 .battle-weapon .battle-act__num { font-family: var(--font-display); font-weight: 700; color: var(--ew-damage); }
 .battle-weapon .battle-act--guard .battle-act__num { color: var(--ew-block); }
 .battle-weapon .battle-act__num .battle-act__skull { color: #f4e2b0; }
-.battle-weapon .battle-act__sum { color: #a3afa8; }
 .battle-weapon .battle-act__why { color: var(--ew-loss); }
 .battle-weapon .battle-act__glow { color: var(--ew-gain); }
 .battle-weapon .battle-act--skill .battle-act__glow { color: #ecd08c; }
@@ -205,17 +204,36 @@
 .battle-orb b { font-family: var(--font-display); }
 .battle-orb span { color: #c9c2ae; }
 
-/* ---------------------------------------------------------------- End turn and Keep */
+/* ---------------------------------------------------------------- the turn's buttons: Use item, Flee, Keep, End turn */
 
-/* End turn is slate while there is still something to do; parchment once nothing is left (`.is-due`), not a pulse. */
-.battle-basics .battle-basic--end { color: #f6ebd0; background: var(--ew-plate); border-color: rgba(201, 169, 92, 0.55); }
-.battle-basics .battle-basic--end:hover { color: #fff6dc; background: var(--ew-plate-hover); }
+/* One set, the moves' matte slate plate (no chamfer, no gloss, one face): each says what it is by its words, and
+   only its state is marked. End turn is slate while there is still something to do; parchment once nothing is
+   left (`.is-due`), not a pulse. Keep pressed is lit pewter. Flee, a way out and not a deed, is the dimmer words. */
+.battle-basics .battle-basic {
+  clip-path: none;
+  border: 0;
+  border-radius: var(--r-xs);
+  color: #e8dfc8;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: var(--track-display);
+  text-shadow: none;
+  background: var(--ew-plate);
+  box-shadow: var(--ew-edge);
+  transition: transform 0.12s ease-out, box-shadow 0.15s, background 0.15s, color 0.15s;
+}
+.battle-basics .battle-basic:hover:not([data-disabled]) { color: #fff6dc; background: var(--ew-plate-hover); box-shadow: inset 0 0 0 1px #9c874b, 0 0 0 1px #090e0c; }
+.battle-basics .battle-basic:active:not([data-disabled]) { transform: translateY(1px); background: #141c18; box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px #090e0c; }
+.battle-basics .battle-basic:focus-visible { outline: 2px solid #ecd08c; outline-offset: 2px; }
+.battle-basics .battle-basic[data-kind="flee"] { color: #a3afa8; }
+.battle-basics .battle-basic--end { color: #f6ebd0; }
 .battle-basics .battle-basic--end .battle-basic__more { color: #c9c2ae; }
-.battle-basics .battle-basic--end.is-due { color: #141d19; background: linear-gradient(135deg, #ece3cc 0 46%, #dcd1b6 46%); border-color: #f6ebd0; animation: none; filter: none; }
+.battle-basics .battle-basic--end.is-due { color: #141d19; background: linear-gradient(135deg, #ece3cc 0 46%, #dcd1b6 46%); box-shadow: inset 0 0 0 1px #f6ebd0, 0 0 0 1px #090e0c; animation: none; filter: none; }
 .battle-basics .battle-basic--end.is-due:hover { color: #0d1412; background: linear-gradient(135deg, #f6efdc 0 46%, #e8dfc8 46%); }
 .battle-basics .battle-basic--end.is-due .battle-basic__more { color: #4a3a26; }
-.battle-basics .battle-basic--keep { border-color: rgba(169, 184, 191, 0.55); color: #cdd6da; }
-.battle-basics .battle-basic--keep[aria-pressed="true"] { color: #f6ebd0; background: linear-gradient(135deg, #4b5559 0 46%, #3a4246 46%); border-color: #a9b8bf; box-shadow: inset 0 0 0 1px rgba(205, 214, 218, 0.35), 0 0 0 2px var(--ink); }
+.battle-basics .battle-basic--keep[aria-pressed="true"] { color: #f6ebd0; background: linear-gradient(135deg, #4b5559 0 46%, #3a4246 46%); box-shadow: inset 0 0 0 1px #a9b8bf, 0 0 0 2px var(--ink); }
+.battle-basics .battle-basic--kindle { color: #ffe2a8; }
+.battle-basics .battle-basic--kindle.is-off { color: var(--fog); }
 
 /* ---------------------------------------------------------------- cards: state by edges and fittings, never a halo */
 
@@ -263,8 +281,8 @@
 /* ---------------------------------------------------------------- a wide screen, or a phone on its side */
 
 @media (min-width: 860px), (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
-  /* Keep, Kindle and Use at End turn's size, beside it in the same face (css/polish.css). */
-  .battle-basics .battle-basic:not([data-kind="flee"]) { font-size: var(--fs-l); }
+  /* The turn's buttons all at one size. */
+  .battle-basics .battle-basic { font-size: var(--fs-l); }
   /* The card plays to the left of the weapon card, which stands centred over the hand. */
   .battle-barrow { grid-template-columns: minmax(0, 1fr) minmax(0, 44rem) minmax(0, 1fr); }
   .battle-plays { grid-column: 1; grid-row: 1; justify-self: end; min-height: 34px; font-size: var(--fs-xs); }
@@ -306,6 +324,91 @@
   .battle-weapon .battle-act[data-taken]::after { top: -5px; right: -4px; width: 16px; height: 16px; font-size: 9px; }
   /* "needs 3 Glow" takes two short lines in a corner's half-width plate, never past its edge. */
   .battle-weapon .battle-act--skill[data-short] .battle-act__glow { white-space: normal; text-align: center; line-height: 1.1; }
+}
+/* ---------------------------------------------------------------- a wide screen: the weapon card stands tall in the left corner */
+
+/* (Not a phone on its side: that keeps the corner card without its picture, above. The picture slot and the energy pips are for here alone.) */
+.battle-weapon__picture { display: none; }
+.battle-orb .battle-orb__pips, .battle-orb .battle-orb__of { display: none; }
+@media (min-width: 860px) and (min-height: 501px) and (pointer: fine), (min-width: 860px) and (min-height: 761px) {
+  .battle-stage { --weapon-w: clamp(15rem, 20vw, 17rem); --corner-l: max(20px, env(safe-area-inset-left, 0px)); --corner-b: max(18px, env(safe-area-inset-bottom, 0px)); }
+  /* The card: its skill's picture, its name, its three moves down it, and the Glow cage on its spine. */
+  .battle-barrow { position: absolute; z-index: 3; left: var(--corner-l); bottom: var(--corner-b); width: var(--weapon-w); display: block; margin: 0; }
+  .battle-weapon { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pic pic" "head head" "bar glow"; gap: 0; padding: 0; border-radius: 8px; }
+  .battle-weapon__picture { grid-area: pic; display: block; height: clamp(5.5rem, 14vh, 8.5rem); border-radius: 8px 8px 0 0; overflow: hidden; background: #141c18; }
+  .battle-weapon__picture:empty { display: none; }
+  .battle-weapon__picture > img, .battle-weapon__picture > svg { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .battle-weapon__head { grid-area: head; flex-direction: row; align-items: center; justify-content: flex-start; width: auto; gap: 8px; padding: 7px 12px; background: #141c18; border-block: 1px solid rgba(201, 169, 92, 0.5); }
+  .battle-weapon__picture:empty + .battle-weapon__head { border-top: 0; border-radius: 8px 8px 0 0; }
+  /* (The picture says what it is: the small icon is for when there is none.) */
+  .battle-weapon__picture:not(:empty) + .battle-weapon__head .battle-weapon__art { display: none; }
+  .battle-weapon__title { flex: 1; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .battle-weapon__name { font-size: var(--fs-l); white-space: nowrap; text-align: left; }
+  .battle-weapon__note { display: inline; flex: none; letter-spacing: 0.06em; }
+  /* The moves, one over the other: name and what it says at the left, its number at the right. */
+  .battle-weapon .battle-actbar, .battle-weapon .battle-actbar[data-skill] { grid-area: bar; display: flex; flex-direction: column; gap: 0; }
+  .battle-weapon .battle-act {
+    min-height: 3.6rem;
+    border-radius: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name num" "sum num" "glow num" "rider num";
+    justify-items: start;
+    align-content: center;
+    column-gap: 0.5rem;
+    padding: 0.35rem 0.7rem 0.35rem calc(0.8rem + 3px);
+    text-align: left;
+    box-shadow: inset 0 -1px 0 #090e0c, var(--ew-edge);
+  }
+  .battle-weapon .battle-act::before { border-radius: 0; }
+  .battle-weapon .battle-act:last-child { border-bottom-left-radius: 7px; }
+  .battle-weapon .battle-act:last-child::before { border-bottom-left-radius: 7px; }
+  .battle-weapon .battle-act__name, .battle-weapon .battle-act--skill .battle-act__name, .battle-weapon .battle-act--guard .battle-act__name { font-size: var(--fs-l); }
+  .battle-weapon .battle-act .battle-act__num { grid-area: num; font-size: 1.4rem; }
+  .battle-weapon .battle-act--skill[data-short] .battle-act__glow { white-space: nowrap; max-width: none; }
+  /* In a stack, a lift would cover the move over it: the hover is light and an edge. */
+  .battle-weapon .battle-act:hover:not([data-used]) { transform: none; box-shadow: inset 0 0 0 1px #9c874b, inset 0 -1px 0 #090e0c; }
+  /* The seal of the move taken sits in its plate, at the right. */
+  .battle-weapon .battle-act[data-taken]::after { top: 50%; right: 10px; width: 26px; height: 26px; font-size: 13px; transform: translateY(-50%); }
+  /* The cage: the count at the top, five embers filling from the bottom, and its word up the spine. */
+  .battle-weapon .battle-glow { grid-area: glow; display: flex; flex-direction: column; align-items: center; justify-content: space-between; align-self: stretch; width: 2.5rem; min-height: 0; padding: 8px 0 10px; gap: 8px; border-width: 0 0 0 2px; border-radius: 0 0 8px 0; background: repeating-linear-gradient(0deg, #171d1c 0 2px, #101714 2px 8px); }
+  .battle-weapon .battle-glow::before { inset: -2px; }
+  .battle-weapon .battle-glow__n { order: 0; font-size: var(--fs-xl); }
+  .battle-weapon .battle-glow__pips { order: 1; flex-direction: column-reverse; gap: 10px; }
+  .battle-weapon .battle-glow__pip { width: 11px; height: 11px; }
+  .battle-weapon .battle-glow__name { order: 2; writing-mode: vertical-rl; transform: rotate(180deg); }
+  /* Energy and the cards played: a row of their own over the hand, beside the card. */
+  .battle-corner--l { position: static; display: contents; }
+  /* (Out of the phone grid's areas: a placed child of a grid is set against its area, which here is none.) */
+  .battle-dialog .battle-orb {
+    grid-area: auto;
+    position: absolute;
+    z-index: 3;
+    left: calc(var(--corner-l) + var(--weapon-w) + 24px);
+    bottom: calc(var(--hand-h) + 10px);
+    width: auto;
+    min-width: 10.5rem;
+    height: auto;
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 10px;
+    overflow: visible;
+    border-radius: var(--r-xs);
+    border: 1px solid rgba(143, 150, 143, 0.3);
+    background: rgba(13, 20, 18, 0.72);
+    box-shadow: none;
+  }
+  .battle-dialog .battle-orb::before, .battle-dialog .battle-orb::after, .battle-dialog .battle-orb__wave, .battle-dialog .battle-orb > span:first-of-type { display: none; }
+  .battle-dialog .battle-orb b { order: 1; font-size: var(--fs-xl); }
+  .battle-dialog .battle-orb .battle-orb__pips { order: 0; display: inline-flex; gap: 4px; }
+  .battle-dialog .battle-orb .battle-orb__of { order: 2; display: inline; font-family: var(--font-ui); font-size: var(--fs-s); font-weight: 400; letter-spacing: 0; text-transform: none; color: #a3afa8; text-shadow: none; }
+  /* An energy pip: a pewter hexagon, filled while it is there to spend. */
+  .battle-orb__pip { width: 15px; height: 17px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #2a3230; }
+  .battle-orb__pip.is-lit { background: linear-gradient(135deg, #eef2f3, #a9b8bf 55%, #7d8e96); }
+  .battle-plays { position: absolute; left: calc(100% + 24px + 10.5rem + 12px); bottom: calc(var(--hand-h) + 10px - var(--corner-b)); min-height: 34px; }
+  /* The draw pile stands over the discard pile, at the right. */
+  .battle-pilebox--draw { grid-area: auto; position: absolute; z-index: 3; right: max(20px, env(safe-area-inset-right, 0px)); bottom: calc(var(--corner-b) + var(--card-w) * 0.63 + 1.6rem + 16px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .battle-weapon .battle-act { transition: none; }
