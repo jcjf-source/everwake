@@ -1,0 +1,491 @@
+/*
+ * Tabletop craft pass (2026-12-09): aligns the overworld HUD and dialogs with
+ * the painted miniature-diorama world and the matte-slate / aged-brass plate
+ * language of css/weapon.css. Loaded last.
+ */
+
+:root {
+  --craft-slate-top: #26312b;
+  --craft-slate-bot: #161e1a;
+  --craft-plate: linear-gradient(135deg, #242f29 0 46%, #1c2520 46%);
+  --craft-plate-hover: linear-gradient(135deg, #2d3a33 0 46%, #24302a 46%);
+  --craft-plate-deep: linear-gradient(180deg, #1d2621 0%, #131a16 100%);
+  --craft-obsidian: #090e0c;
+  --craft-brass: #b89854;
+  --craft-brass-hi: #e2c57e;
+  --craft-brass-dim: rgba(184, 152, 84, 0.42);
+  --craft-brass-hair: rgba(201, 169, 92, 0.24);
+  --craft-pewter-hi: rgba(210, 218, 212, 0.16);
+  --craft-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  --craft-frame:
+    inset 0 1px 0 rgba(242, 229, 198, 0.12),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.65),
+    inset 0 0 0 3px #121815,
+    inset 0 0 0 4px var(--craft-brass-hair),
+    0 0 0 1px var(--craft-obsidian),
+    0 8px 22px rgba(0, 0, 0, 0.55);
+  --craft-key:
+    inset 1px 1px 0 var(--craft-pewter-hi),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.65),
+    0 2px 0 var(--craft-obsidian),
+    0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+/* ================================================================ Title */
+.hud-title {
+  color: #f0e3c4;
+  text-shadow:
+    0 1px 0 rgba(9, 14, 12, 0.95),
+    0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+/* ================================================================ Carved Slate Buttons */
+.hud-button {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #efe4c8;
+  background: var(--craft-grain), var(--craft-plate);
+  border: 1px solid var(--craft-brass-dim);
+  border-radius: 4px;
+  box-shadow: var(--craft-key);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.65);
+  transition:
+    border-color var(--dur-fast),
+    color var(--dur-fast),
+    background var(--dur-fast),
+    box-shadow var(--dur-fast),
+    transform 80ms ease-out;
+}
+.hud-button:hover:not(:disabled) {
+  color: var(--cream-50);
+  border-color: var(--craft-brass-hi);
+  background: var(--craft-grain), var(--craft-plate-hover);
+  box-shadow:
+    inset 1px 1px 0 rgba(240, 224, 180, 0.24),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.65),
+    0 2px 0 var(--craft-obsidian),
+    0 6px 14px rgba(0, 0, 0, 0.5);
+}
+.hud-button:active:not(:disabled) {
+  transform: translateY(2px);
+  background: #141b17;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.65),
+    0 0 0 var(--craft-obsidian);
+}
+.hud-button:disabled {
+  background: rgba(18, 24, 21, 0.72);
+  border-color: rgba(143, 150, 143, 0.22);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.hud-button[aria-pressed="true"] {
+  color: var(--craft-brass-hi);
+  background:
+    radial-gradient(circle at 50% 45%, rgba(226, 197, 126, 0.22), transparent 72%),
+    linear-gradient(180deg, #2d291c, #1a1912);
+  border-color: var(--craft-brass-hi);
+  box-shadow:
+    inset 0 0 0 1px rgba(226, 197, 126, 0.35),
+    inset 0 -2px 0 rgba(9, 14, 12, 0.6),
+    0 2px 0 var(--craft-obsidian);
+}
+.hud-button--primary {
+  color: #1c1507;
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(255, 246, 220, 0.45);
+  background: linear-gradient(180deg, #e7cb83 0%, #c49f4f 62%, #a68236 100%);
+  border-color: #f3dc9e;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 232, 0.55),
+    inset 0 -2px 0 rgba(92, 66, 18, 0.55),
+    0 2px 0 #3f2d0a,
+    0 5px 14px rgba(0, 0, 0, 0.5);
+}
+.hud-button--primary:hover:not(:disabled) {
+  color: #181104;
+  background: linear-gradient(180deg, #f2da9a 0%, #d2ad5b 62%, #b48e3f 100%);
+  border-color: #fff0c4;
+}
+.hud-button--menu {
+  padding: 0 1rem;
+  font-size: var(--fs-m);
+  letter-spacing: 0.06em;
+}
+
+/* ================================================================ Top-Left Status Plaque */
+.hud-info {
+  gap: 0.5rem;
+  padding: 0.72rem 0.8rem 0.75rem;
+  background: var(--craft-grain), var(--craft-plate-deep);
+  border: 1px solid var(--craft-brass-dim);
+  border-radius: 4px;
+  box-shadow: var(--craft-frame);
+}
+
+/* Health: carved recessed trough with matte ember-brick fill (not a flat banner). */
+.hud-status--health {
+  position: relative;
+  padding: 0.22rem 0.65rem;
+  font-family: var(--font-display);
+  font-size: var(--fs-m);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #f7ebd2;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  border: 1px solid rgba(184, 152, 84, 0.42);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.65),
+    inset 0 -1px 0 rgba(255, 235, 200, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.05);
+  background:
+    linear-gradient(to right, transparent calc(var(--hp, 1) * 100%), #0d1311 0) no-repeat,
+    linear-gradient(180deg, #b2523d 0%, #8f3a2a 70%, #742c1f 100%);
+}
+.hud-status--health[data-low] {
+  border-color: rgba(232, 118, 92, 0.9);
+  background:
+    linear-gradient(to right, transparent calc(var(--hp, 1) * 100%), #0d1311 0) no-repeat,
+    linear-gradient(180deg, #cf5a40 0%, #a53c28 70%, #842b1b 100%);
+}
+
+/* Expedition line & Camp / Wait keys */
+.hud-status--clock {
+  color: #f2e5c6;
+  font-size: 1.25rem;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+.hud-clock .hud-button {
+  min-height: 2.25rem;
+  min-width: 4.1rem;
+  padding: 0 0.75rem;
+  font-size: var(--fs-m);
+}
+
+/* Resources: seated in a quiet recessed tray so painted icons pop like tokens. */
+.hud-status--inventory {
+  padding: 0.28rem 0.5rem;
+  gap: 0.2rem 0.8rem;
+  background: rgba(9, 14, 12, 0.5);
+  border: 1px solid rgba(163, 175, 168, 0.14);
+  border-radius: 3px;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
+  font-size: var(--fs-s);
+}
+.inv-item {
+  gap: 0.28rem;
+  color: #e6dcc4;
+}
+.inv-item__icon {
+  width: 1.65rem;
+  height: 1.65rem;
+}
+
+/* Quests: pinned field-ledger feel — tapered brass rule, diamond pips, italic gold rewards. */
+.hud-quests {
+  margin-top: 0.1rem;
+  padding-top: 0.55rem;
+  border-top: 0;
+  background:
+    linear-gradient(90deg, rgba(201, 169, 92, 0.52), rgba(201, 169, 92, 0.14) 78%, transparent) top / 100% 1px no-repeat;
+}
+.hud-quests__title {
+  margin-bottom: 0.45rem;
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--craft-brass);
+}
+.hud-quests__list {
+  gap: 0.55rem;
+}
+.hud-quest {
+  align-items: start;
+  column-gap: 0.65rem;
+  row-gap: 0.15rem;
+}
+/* Carved diamond pip instead of a form checkbox */
+.hud-quest__box {
+  margin-top: 0.22rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 1.5px solid var(--craft-brass);
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: #0d1311;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(9, 14, 12, 0.9);
+}
+.hud-quest[data-done="true"] .hud-quest__box {
+  border-color: #f4df9e;
+  background: radial-gradient(circle at 38% 35%, #f7e1a2, #b88f3b 75%);
+  box-shadow: inset 0 1px 0 rgba(255, 250, 232, 0.5), 0 0 0 1px #090e0c;
+}
+.hud-quest[data-done="true"] .hud-quest__box::after {
+  left: 50%;
+  top: 46%;
+  width: 0.26rem;
+  height: 0.48rem;
+  border-width: 0 0.14rem 0.14rem 0;
+  /* Parent is already rotated 45deg, so 0deg keeps the tick upright. */
+  transform: translate(-50%, -52%) rotate(0deg);
+}
+.hud-quest__name {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #efe4c8;
+}
+/* Quiet antique-gold inscription instead of a SaaS pill badge */
+.hud-quest__reward {
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-s);
+  font-weight: 600;
+  font-style: italic;
+  color: var(--craft-brass-hi);
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.hud-quest__reward::before {
+  content: "✦ ";
+  font-style: normal;
+  font-size: 0.82em;
+  opacity: 0.85;
+}
+.hud-quest[data-done="true"] .hud-quest__name {
+  color: rgba(226, 197, 126, 0.72);
+  text-decoration-color: rgba(201, 169, 92, 0.5);
+}
+.hud-quest[data-done="true"] .hud-quest__reward {
+  color: rgba(201, 169, 92, 0.58);
+  background: none;
+  text-decoration: line-through;
+}
+.hud-quest__how {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: var(--fs-s);
+  line-height: 1.3;
+  color: #a9a79a;
+}
+
+/* ================================================================ Left-Edge Pack Medallion */
+.hud-button--pack {
+  width: 4.9rem;
+  height: 5.3rem;
+  padding: 0.35rem 0 0.3rem;
+  border-radius: 4px;
+  background: var(--craft-grain), var(--craft-plate-deep);
+  border: 1px solid var(--craft-brass-dim);
+  box-shadow:
+    inset 0 1px 0 rgba(242, 229, 198, 0.14),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.7),
+    inset 0 0 0 3px #121815,
+    inset 0 0 0 4px var(--craft-brass-hair),
+    0 3px 0 var(--craft-obsidian),
+    0 8px 18px rgba(0, 0, 0, 0.55);
+}
+.hud-button--pack .hud-button__icon {
+  width: 3.35rem;
+  height: 3.35rem;
+  background: radial-gradient(circle at 50% 40%, #2b3831, #101613 78%);
+  box-shadow:
+    0 0 0 1.5px rgba(201, 169, 92, 0.55),
+    0 0 0 3px rgba(9, 14, 12, 0.85),
+    inset 0 2px 6px rgba(0, 0, 0, 0.75);
+}
+.hud-button--pack__label {
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--craft-brass-hi);
+}
+.hud-button--heal {
+  border-radius: 4px;
+}
+
+/* ================================================================ Right-Edge View Controls */
+/* Squared carved slate-and-brass keys that sit quietly until hovered. */
+.hud-zoom {
+  gap: 0.35rem;
+}
+.hud-zoom > :nth-child(4) {
+  margin-bottom: 0.75rem;
+}
+.hud-zoom .hud-button--icon {
+  opacity: 0.82;
+  color: #dfd5bc;
+  border-radius: 4px;
+  transition:
+    opacity var(--dur-fast),
+    border-color var(--dur-fast),
+    color var(--dur-fast),
+    background var(--dur-fast),
+    box-shadow var(--dur-fast),
+    transform 80ms ease-out;
+}
+.hud-zoom .hud-button--icon:hover:not(:disabled) {
+  opacity: 1;
+}
+.hud-zoom .hud-button--icon[aria-pressed="true"] {
+  opacity: 1;
+}
+.hud-zoom .hud-button--icon:disabled {
+  opacity: 0.45;
+}
+.hud-zoom .hud-button--icon:focus-visible {
+  opacity: 1;
+}
+
+/* ================================================================ Bottom Action & Place Card */
+.hud-button--action {
+  border-radius: 4px;
+  border-color: rgba(201, 169, 92, 0.65);
+  box-shadow:
+    inset 1px 1px 0 rgba(242, 229, 198, 0.16),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.7),
+    0 3px 0 var(--craft-obsidian),
+    0 8px 20px rgba(0, 0, 0, 0.55);
+}
+.hud-button--gather.has-icon {
+  min-height: 4rem;
+  padding: 0.35rem 1.35rem 0.35rem 0.5rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.hud-button--gather .hud-button__icon {
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--res, var(--gold)) 75%, transparent),
+    0 0 0 3px rgba(9, 14, 12, 0.85),
+    inset 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+.place-card {
+  border-radius: 4px;
+  background: var(--craft-grain), var(--craft-plate-deep);
+  border: 1px solid var(--craft-brass-dim);
+  border-left: 4px solid var(--poi, var(--craft-brass));
+  box-shadow: var(--craft-frame);
+}
+
+/* ================================================================ Bottom Wake Instrument */
+.wake-bar {
+  gap: 0.35rem;
+  padding: 0.65rem 0.8rem 0.6rem;
+  background: var(--craft-grain), var(--craft-plate-deep);
+  border: 1px solid var(--craft-brass-dim);
+  border-radius: 4px;
+  box-shadow: var(--craft-frame);
+}
+.wake-bar__meter {
+  --fill-top: #6d925b;
+  --fill-bot: #47633b;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid rgba(184, 152, 84, 0.42);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.78),
+    inset 0 -1px 0 rgba(255, 240, 200, 0.08);
+  background:
+    linear-gradient(to right, transparent calc(var(--wake, 0) * 100%), #0b100e 0) no-repeat,
+    linear-gradient(180deg, var(--fill-top) 0%, var(--fill-bot) 100%);
+}
+.wake-bar__meter[data-band="stirring"] { --fill-top: #a3954c; --fill-bot: #73682f; }
+.wake-bar__meter[data-band="restless"] { --fill-top: #c48338; --fill-bot: #8f561c; }
+.wake-bar__meter[data-band="surging"]  { --fill-top: #c95b3c; --fill-bot: #91361e; border-color: rgba(224, 126, 82, 0.75); }
+.wake-bar__meter[data-band="breaking"] { --fill-top: #ac364e; --fill-bot: #721d30; border-color: rgba(232, 98, 98, 0.9); }
+
+/* Engraved quarter-marks */
+.wake-bar__marks i {
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(90deg, rgba(9, 14, 12, 0.75) 50%, rgba(240, 224, 180, 0.28) 50%);
+}
+
+/* Home line: understated engraved inscription instead of a rounded SaaS pill */
+button.wake-bar__home {
+  min-height: 1.75rem;
+  padding: 0.08rem 0.4rem 0.1rem 0.1rem;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #e6cc8a;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(201, 169, 92, 0.32);
+  border-radius: 0;
+  transition: color var(--dur-fast), border-color var(--dur-fast), background-color var(--dur-fast);
+}
+button.wake-bar__home:hover:not(:disabled) {
+  color: var(--cream-50);
+  background: rgba(201, 169, 92, 0.09);
+  border-bottom-color: var(--craft-brass-hi);
+}
+button.wake-bar__home:disabled {
+  border-bottom-color: transparent;
+}
+
+.wake-bar__turn {
+  font-family: var(--font-display);
+  font-size: var(--fs-s);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #b7b3a4;
+}
+
+/* Readout: expedition caption */
+.hud-readout {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: var(--fs-m);
+  letter-spacing: 0.02em;
+  color: #e6dcc4;
+}
+
+/* ================================================================ Dialogs */
+.world-dialog {
+  background: var(--craft-grain), linear-gradient(180deg, #212c26, #131a16);
+  border: 1px solid rgba(201, 169, 92, 0.55);
+  border-radius: 5px;
+  box-shadow:
+    inset 0 1px 0 rgba(242, 229, 198, 0.12),
+    inset 0 0 0 4px #111714,
+    inset 0 0 0 5px rgba(201, 169, 92, 0.24),
+    0 0 0 1px var(--craft-obsidian),
+    var(--elev-3);
+}
+.world-dialog::backdrop {
+  background: rgba(5, 9, 8, 0.74);
+}
+.pack-heading {
+  font-family: var(--font-display);
+  letter-spacing: 0.16em;
+}
+.tabs__tab {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+/* ================================================================ Narrow / Landscape tweaks */
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  .hud-info { padding: 0.45rem 0.55rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-button,
+  .hud-zoom .hud-button--icon,
+  button.wake-bar__home {
+    transition: none;
+  }
+}

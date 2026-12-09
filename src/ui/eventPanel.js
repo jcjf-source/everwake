@@ -189,12 +189,23 @@ export function createEventPanel(el, handlers) {
         face.setAttribute('aria-hidden', 'true');
         b.classList.add('event-pick--card');
         b.append(face);
-      } else if (c.face.icon) {
+      } else if (c.face.image || c.face.icon) {
         // Anything else is shown by its picture (ui/iconArt.js): the supplies, the gear, the relic, the way on.
-        ensureCardArtDefs(document);
         const art = document.createElement('span');
         art.className = 'event-pick__art';
-        art.innerHTML = iconSvg(c.face.icon);
+        if (c.face.image) {
+          const img = document.createElement('img');
+          img.className = 'icon-art icon-art--img';
+          img.src = c.face.image;
+          img.alt = '';
+          img.decoding = 'async';
+          img.draggable = false;
+          img.setAttribute('aria-hidden', 'true');
+          art.append(img);
+        } else {
+          ensureCardArtDefs(document);
+          art.innerHTML = iconSvg(c.face.icon);
+        }
         b.classList.add('event-pick--art');
         b.append(art);
       }

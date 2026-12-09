@@ -25,7 +25,7 @@ import { toolDef, PROJECTS } from '../data/research.js';
 import { cardTags } from '../data/battleCards.js';
 import { describeUses } from './pouchText.js';
 import { itemDef, rarityOf } from '../data/items.js';
-import { itemIcon, bundleIcon, relicIcon, roomIcon } from './iconArt.js';
+import { itemIcon, bundleIcon, relicIcon, roomIcon, roomImage, iconImage } from './iconArt.js';
 import { catchText } from './relicText.js';
 import { glyphDef } from '../data/glyphs.js';
 import { EVENTS } from '../data/events.js';
@@ -574,12 +574,13 @@ export function choiceFace(c, ctx) {
     const rarity = bundleRarity(c.items);
     if (rarity) {
       const piece = Object.keys(c.items).filter((id) => rarityOf(id)).sort((a, b) => RARITY_ORDER.indexOf(rarityOf(b)) - RARITY_ORDER.indexOf(rarityOf(a)))[0];
-      return { kind: 'gear', tag: rarity === 'common' ? 'Gear' : `${cap(rarity)} gear`, card: null, rarity, icon: itemIcon(piece) };
+      return { kind: 'gear', tag: rarity === 'common' ? 'Gear' : `${cap(rarity)} gear`, card: null, rarity, icon: itemIcon(piece), image: iconImage(piece) };
     }
-    return { kind: 'supplies', tag: 'Supplies', card: null, icon: bundleIcon(c.items) };
+    const ids = Object.keys(c.items).filter((id) => itemIcon(id));
+    return { kind: 'supplies', tag: 'Supplies', card: null, icon: bundleIcon(c.items), image: ids.length === 1 ? iconImage(ids[0]) : null };
   }
   if (c.card) return { kind: 'card', tag: 'Charged card', card: cardFaceOf(c.card, { kind: 'charged', charges: ctx.charges?.(c.card) ?? null }) };
-  if (c.room) return { kind: 'room', tag: 'A way on', card: null, icon: roomIcon(c.room) };
+  if (c.room) return { kind: 'room', tag: 'A way on', card: null, icon: roomIcon(c.room), image: roomImage(c.room) };
   if (c.technique) {
     // It fits what the deck is becoming: the build it shares most with the techniques you hold.
     const builds = ctx.builds?.() ?? {};
@@ -590,7 +591,7 @@ export function choiceFace(c, ctx) {
   if (c.hone) return { kind: 'hone', tag: ctx.mastered?.(c.hone) ? 'Hone for good' : 'Hone', card: cardFaceOf(c.hone, { honed: true }) };
   if (c.cut) return { kind: 'cut', tag: 'Cut', card: cardFaceOf(c.cut, { honed: !!ctx.honed?.(c.cut) }) };
   if (c.master) return { kind: 'master', rankUp: (ctx.rank?.(c.master) ?? 0) >= 1, tag: (ctx.rank?.(c.master) ?? 0) >= 1 ? 'Rank up' : 'Master', card: cardFaceOf(c.master, { honed: !!ctx.honed?.(c.master) || (ctx.rank?.(c.master) ?? 0) >= 1 }) };
-  return { kind: 'relic', tag: 'Relic', card: null, icon: relicIcon(c.relic) };
+  return { kind: 'relic', tag: 'Relic', card: null, icon: relicIcon(c.relic), image: iconImage(c.relic) ?? iconImage('wardensSeal') };
 }
 
 /**
