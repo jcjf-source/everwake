@@ -231,7 +231,8 @@ html, body {
 .hud-title {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 500;
+  /* (Regular: Crimson Text ships 400, 600 and 700, so a 500 here was drawn as 400 anyway.) */
+  font-weight: 400;
   font-size: clamp(1.3rem, 4vw, 1.9rem);
   line-height: var(--tap);
   letter-spacing: var(--track-caps);
@@ -1119,7 +1120,8 @@ button.wake-bar__home:disabled::after { content: none; }
 /* Still to search (ui/journalAgenda.js): the places known and not done with, nearest first, and the way to each. */
 .journal-agenda { margin: 0 0 0.8rem; padding: 0.55rem 0.7rem 0.5rem; border: 1px solid var(--gold-line); border-left: 3px solid var(--gold-hi); border-radius: var(--r-sm); background: rgba(12, 16, 14, 0.4); }
 .journal-agenda[hidden] { display: none; }
-.journal-agenda__heading { margin: 0 0 0.2rem; font-size: var(--fs-xs); font-weight: 600; letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--gold-hi); }
+/* A section heading, as the Pack's are (.pack-heading). */
+.journal-agenda__heading { margin: 0 0 0.2rem; font-size: var(--fs-s); font-weight: 600; letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--gold); }
 .journal-agenda__list { margin: 0; padding: 0; list-style: none; }
 .journal-agenda__row {
   display: flex;
@@ -1141,7 +1143,8 @@ button.wake-bar__home:disabled::after { content: none; }
 .journal-agenda__list li + li .journal-agenda__row { border-top: 1px solid var(--line); border-radius: 0; }
 .journal-agenda__row:hover { background: rgba(201, 169, 92, 0.1); }
 .journal-agenda__row:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: -2px; }
-.journal-agenda__name { font-size: var(--fs-m); }
+/* The name of a thing (a place, an item, a card) is set in the display face wherever it is listed, as in the Pack. */
+.journal-agenda__name { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-m); }
 .journal-agenda__where { font-size: var(--fs-s); color: var(--fog); }
 .journal-agenda__more { margin: 0.25rem 0.3rem 0; font-size: var(--fs-s); color: var(--fog); }
 .journal-agenda__more[hidden] { display: none; }
@@ -1212,7 +1215,7 @@ button.wake-bar__home:disabled::after { content: none; }
   border-bottom: 1px solid var(--line);
 }
 .pack-row__text { display: flex; flex-direction: column; gap: 0.2rem; flex: 1; min-width: 0; }
-.pack-row__name { flex: 1; min-width: 0; font-size: var(--fs-m); }
+.pack-row__name { flex: 1; min-width: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-m); }
 .pack-row__text .pack-row__name { flex: none; }
 .pack-row__detail { font-size: var(--fs-s); line-height: 1.4; color: var(--fog); overflow-wrap: anywhere; }
 /* A note may wrap, but never takes more than a third of the row (W13: the Workshop's "need …" notes are long). */

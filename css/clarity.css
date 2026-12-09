@@ -244,7 +244,7 @@
   color: var(--parchment);
 }
 .pack-row__glyph { width: 1.2em; height: 1.2em; color: var(--gold-hi); }
-.pack-row__name--small { font-size: var(--fs-s); font-weight: 600; color: var(--fog); letter-spacing: 0.02em; }
+.pack-row__name--small { font-family: var(--font-ui); font-size: var(--fs-s); font-weight: 600; color: var(--fog); letter-spacing: 0.02em; }
 .pack-row__chips { margin-top: 0.2rem; }
 
 /* A sanctuary tab met for the first time. */

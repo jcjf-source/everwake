@@ -39,7 +39,7 @@ export function drawLeads(ctx, view, leads) {
     else if (s >= 8) {
       // A question mark at the centre: somewhere in here.
       ctx.fillStyle = INK;
-      ctx.font = `bold ${Math.round(s * 0.9)}px serif`;
+      ctx.font = `700 ${Math.round(s * 0.9)}px "Crimson Text", Georgia, serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('?', c.x, c.y);
