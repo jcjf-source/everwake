@@ -41,8 +41,10 @@ export function poiMarkCentre(view, h) {
 
 const OUTLINE = 'rgba(24,26,24,0.9)';
 
-function ruins(ctx, c, u) {
+function ruins(ctx, c, u, great = false) {
   ctx.beginPath();
+  // A great ruin: a broken tower over the columns.
+  if (great) ctx.rect(c.x - 0.25 * u, c.y - 1.25 * u, 0.5 * u, 1.8 * u);
   ctx.rect(c.x - 0.95 * u, c.y + 0.55 * u, 1.9 * u, 0.32 * u); // footing
   ctx.rect(c.x - 0.8 * u, c.y - 0.75 * u, 0.36 * u, 1.3 * u); // tall pillar
   ctx.rect(c.x - 0.18 * u, c.y - 0.15 * u, 0.36 * u, 0.7 * u); // broken stump
@@ -290,8 +292,9 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
   for (const p of pois) {
     const c = poiMarkCentre(view, p.at);
     const live = p.left > 0;
+    const great = !!p.poi.great;
     ctx.beginPath();
-    ctx.arc(c.x, c.y, u * 1.35, 0, Math.PI * 2);
+    ctx.arc(c.x, c.y, u * (great ? 1.9 : 1.35), 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(12,16,14,0.6)';
     ctx.fill();
 
@@ -299,7 +302,7 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
     ctx.lineWidth = Math.max(1, u * 0.14);
     ctx.strokeStyle = OUTLINE;
     switch (p.poi.type) {
-      case 'ruins': ruins(ctx, c, u); break;
+      case 'ruins': ruins(ctx, c, great ? u * 1.35 : u, great); break;
       case 'camp': camp(ctx, c, u); break;
       case 'chest': chest(ctx, c, u, !live); break;
       case 'shrine': shrine(ctx, c, u, live); break;

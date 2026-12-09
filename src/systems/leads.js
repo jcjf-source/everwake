@@ -107,7 +107,7 @@ function siteFits(game, h) {
   const w = game.world;
   if (!w.has(h) || !w.isWalkable(h)) return false;
   if (w.sanctuary && hexDistance(h, w.sanctuary) <= SANCTUARY_WARD) return false;
-  if (w.poiAt(h) || w.resourceAt?.(h) || w.anomalyFieldAt?.(h)) return false;
+  if (w.poiAt(h) || w.ruinRingAt?.(h) || w.resourceAt?.(h) || w.anomalyFieldAt?.(h)) return false;
   if (w.tileAt(h)?.terrain === 'shallowWater') return false;
   if (leadAt(game, h)) return false;
   const r = game.progress?.remains;

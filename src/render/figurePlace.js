@@ -33,6 +33,42 @@ export const PASS_STAND = Object.freeze({ y: 0.3, back: 0.1 });
 const NEIGHBOURS = Object.freeze([[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]);
 /** Trees and rocks keep this far from a site's model (hex sizes). */
 export const SITE_CLEARING = 0.45;
+/** Where a great ruin's keep stands in its hex: further back than a site's model, as it is larger. */
+export const KEEP_OFFSET = Object.freeze({ x: -0.56, z: -0.5 });
+/**
+ * A great ruin's walls (data/pois.js `ruins.great`): a length of wall across the far side of each
+ * hex round the keep, `wall` hex sizes from its middle, and a column at some of the corners where two
+ * lengths met, `column` out. Both leave the middle of each of those hexes clear for whoever stands there.
+ */
+export const RUIN_RING = Object.freeze({ wall: 2.3, column: 2.35, clearing: 0.5 });
+
+/**
+ * The pieces of great ruin `poi`'s walls (figure keys and scene places), by hash: per hex round
+ * it a standing wall, a tumbled one or a gap, and a column at about half the corners.
+ * @returns {Array<{ key: string, at: {q:number,r:number}, x: number, z: number, turn: number }>}
+ */
+export function ruinPieces(poi) {
+  const c = hexWorld(poi);
+  const out = [];
+  NEIGHBOURS.forEach(([dq, dr], i) => {
+    const at = { q: poi.q + dq, r: poi.r + dr };
+    const n = hexWorld(at);
+    const a = Math.atan2(n.z - c.z, n.x - c.x);
+    const roll = hashCoords(poi.q * 7 + i, poi.r, 401);
+    if (roll < 0.8) {
+      const twist = (hashCoords(poi.q, poi.r * 7 + i, 402) - 0.5) * 0.3;
+      const ux = Math.cos(a + twist * 0.3);
+      const uz = Math.sin(a + twist * 0.3);
+      // Along the ring, its front (+z) outwards.
+      out.push({ key: roll < 0.5 ? 'ruinsWall' : 'ruinsWallLow', at, x: c.x + ux * RUIN_RING.wall, z: c.z + uz * RUIN_RING.wall, turn: Math.atan2(ux, uz) + twist });
+    }
+    if (hashCoords(poi.q, poi.r * 7 + i, 403) < 0.5) {
+      const b = a + Math.PI / 6;
+      out.push({ key: 'ruinsColumn', at, x: c.x + Math.cos(b) * RUIN_RING.column, z: c.z + Math.sin(b) * RUIN_RING.column, turn: hashCoords(poi.q + i, poi.r, 404) * Math.PI * 2 });
+    }
+  });
+  return out;
+}
 
 /**
  * How tall each enemy's model stands on the map (hex sizes; figureModels.js, checked by
@@ -108,6 +144,8 @@ export function siteModel(p) {
     case 'waystone': return { key: 'waystone', lit: p.attuned ? 1 : 0, dim: false };
     // The pass: its ward is lit while its guardian holds it; open, the stair is as bright as ever.
     case 'pass': return { key: live ? 'pass' : 'passOpen', lit: live ? 1 : 0, dim: false, centred: true, guardian: live ? p.def?.guardian ?? null : null, face: p.foot ?? null };
+    // A great ruin: a keep in its own hex, set further back (its walls stand round it: `ruinPieces`).
+    case 'ruins': return p.poi.great ? { key: 'ruinsKeep', lit: 0, dim: !live, great: true } : { key: 'ruins', lit: 0, dim: !live };
     case 'camp':
     case 'shrine':
     case 'anomaly':
@@ -125,9 +163,10 @@ export function siteWorld(view, h, lift = 0, centred = false) {
   return { x: c.x + (centred ? 0 : SITE_OFFSET.x), y: view.heightAt(h) / BASE_HEX_SIZE + lift, z: c.z + (centred ? 0 : SITE_OFFSET.z) };
 }
 
-/** Where a site's model in hex `h` shows on screen, `lift` hex sizes above its foot (for its marks). */
-export function siteAnchor(view, h, lift = 0) {
+/** Where a site's model in hex `h` shows on screen, `lift` hex sizes above its foot (for its marks). `great`: a great ruin's keep. */
+export function siteAnchor(view, h, lift = 0, great = false) {
   const w = siteWorld(view, h, lift);
+  if (great) { w.x += KEEP_OFFSET.x - SITE_OFFSET.x; w.z += KEEP_OFFSET.z - SITE_OFFSET.z; }
   const p = project(view, w.x * BASE_HEX_SIZE, w.z * BASE_HEX_SIZE, w.y * BASE_HEX_SIZE);
   return { x: p.x, y: p.y };
 }
@@ -178,13 +217,25 @@ export function mapFigures(frame) {
     const p = at.sites && frame.poiAt ? frame.poiAt(h) : null;
     if (!p) continue;
     const m = siteModel(p);
-    const w = siteWorld(view, h, 0, !!m.centred);
+    const w = m.great ? { ...siteWorld(view, h, 0, true), x: hexWorld(h).x + KEEP_OFFSET.x, z: hexWorld(h).z + KEEP_OFFSET.z } : siteWorld(view, h, 0, !!m.centred);
     // A model that faces somewhere (the pass, down its stair) is turned so its front (+z) points there.
     const to = m.face ? hexWorld(m.face) : null;
     const dx = to ? to.x - w.x : 0;
     const dz = to ? to.z - w.z : 1;
     figures.push({ key: m.key, x: w.x, y: w.y, z: w.z, turn: to ? Math.atan2(dx, dz) : 0, veil, lit: m.lit, bright: m.dim ? 0.62 : 1, ghost: false });
-    clearings.push({ at: h, x: w.x, z: w.z, radius: m.centred ? 1 : SITE_CLEARING });
+    clearings.push({ at: h, x: w.x, z: w.z, radius: m.centred ? 1 : m.great ? SITE_CLEARING * 1.4 : SITE_CLEARING });
+    if (m.great) {
+      // Its walls, over the hexes round it: each as veiled as the hex it stands in, and none on ground not yet seen.
+      for (const r of ruinPieces(p.poi)) {
+        const rs = stateAt(r.at);
+        if (rs === FOG.UNKNOWN) continue;
+        figures.push({ key: r.key, x: r.x, y: groundY(r.at), z: r.z, turn: r.turn, veil: rs === FOG.REMEMBERED ? REMEMBERED_VEIL : 0, lit: 0, bright: m.dim ? 0.62 : 1, ghost: false });
+        clearings.push({ at: r.at, x: r.x, z: r.z, radius: RUIN_RING.clearing });
+        // (It stands near the hex's far edge: the hex beyond keeps its trees off it too.)
+        const out = { q: 2 * r.at.q - p.poi.q, r: 2 * r.at.r - p.poi.r };
+        clearings.push({ at: out, x: r.x, z: r.z, radius: RUIN_RING.clearing });
+      }
+    }
     if (m.centred) {
       // Nothing of the hexes round it leans in over it either (a range's peaks stand on the edges between its hexes).
       for (const [dq, dr] of NEIGHBOURS) clearings.push({ at: { q: h.q + dq, r: h.r + dr }, x: w.x, z: w.z, radius: 1 });

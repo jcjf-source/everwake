@@ -234,7 +234,11 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
   // W11: anomaly ground the player knows, and the shimmer of fields not yet understood.
   if (frame.anomalies) drawAnomalies(ctx, view, frame.anomalies);
   if (frame.poiAt && size >= POI_MIN_SIZE) {
-    drawPois(ctx, view, known.map(frame.poiAt).filter(Boolean), { bodies: !models.sites, top: (h) => siteAnchor(view, h, 0.85) });
+    drawPois(ctx, view, known.map(frame.poiAt).filter(Boolean), {
+      bodies: !models.sites,
+      // (A great ruin's keep stands taller, further back: its marks go over it.)
+      top: (h) => (frame.poiAt(h)?.poi?.great ? siteAnchor(view, h, 1.7, true) : siteAnchor(view, h, 0.85)),
+    });
   }
   if (fog) drawFogEdge(ctx, view, cells, fog.stateAt);
   if (frame.sighted?.length && size >= POI_MIN_SIZE) {
@@ -254,7 +258,7 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     const modelled = (h) => { const n = frame.nodeAt?.(h); return n && nodeModel(n); };
     drawGatherTargets(ctx, view, frame.gatherable, { foot: models.nodes ? (h) => (modelled(h) ? nodeAnchor(view, h) : null) : null });
   }
-  if (frame.usable) drawInteractTargets(ctx, view, frame.usable, { foot: models.sites ? (h) => siteAnchor(view, h) : null });
+  if (frame.usable) drawInteractTargets(ctx, view, frame.usable, { foot: models.sites ? (h) => siteAnchor(view, h, 0, !!frame.poiAt?.(h)?.poi?.great) : null });
 
   if (ui.hovered && !(ui.selected && hexEquals(ui.hovered, ui.selected))) {
     outlineTop(ctx, view, ui.hovered, 'rgba(228,220,198,0.12)', 'rgba(228,220,198,0.5)', Math.max(1, size * 0.05));

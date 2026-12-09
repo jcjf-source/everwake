@@ -32,7 +32,7 @@ import { rankOf } from '../data/elites.js';
 import { hexDistance, hexNeighbor } from './hex.js';
 
 /** Bump when placement output changes (a golden test guards it). */
-export const ENEMY_LAYOUT_VERSION = 6; // 6: guards follow the denser sites (POI layout 7). 2: adders, crows, bears, wisps and warden husks. 3: none near the pass. 4: guards at every kind of site. 5: the sanctuary by the south-west wall
+export const ENEMY_LAYOUT_VERSION = 7; // 7: every great ruin held. 6: guards follow the denser sites (POI layout 7). 2: adders, crows, bears, wisps and warden husks. 3: none near the pass. 4: guards at every kind of site. 5: the sanctuary by the south-west wall
 
 /** Cell size in hexes (axial). */
 export const CELL = 8;
@@ -78,7 +78,8 @@ export function placeEnemies(seedNumber, ctx) {
     const table = SITE_GUARDS[p.type];
     if (!table) continue;
     const tier = tierIndexAt(hexDistance(p, ctx.sanctuary));
-    if (toUnit(hashInts(s, p.q, p.r, 1)) >= table.share[tier]) continue;
+    // A great ruin is always held.
+    if (!p.great && toUnit(hashInts(s, p.q, p.r, 1)) >= table.share[tier]) continue;
     const { type } = pickWeighted(table.who[TIER_IDS[tier]], hashInts(s, p.q, p.r, 3));
     const start = hashInts(s, p.q, p.r, 2) % 6;
     for (let i = 0; i < 6; i++) {

@@ -37,11 +37,13 @@ test('every model stands on the ground and fits within its hex', () => {
     // A site may be sunk into its slab (a cave's mound); a creature stands on the ground.
     assert.ok(min.y > (creatures.has(key) ? -0.02 : -0.2), `${key} goes below the ground (${min.y})`);
     // (A guardian stands far taller than anything else, and so do the posts of its stair.)
-    assert.ok(max.y * k < (ENEMY_TYPES[key]?.guardian || key.startsWith('pass') ? 1.9 : 1.3), `${key} is too tall (${max.y * k})`);
+    // (A great ruin's pieces stand over seven hexes, placed apart: figurePlace.js.)
+    const great = key.startsWith('ruins') && key !== 'ruins';
+    assert.ok(max.y * k < (ENEMY_TYPES[key]?.guardian || key.startsWith('pass') || great ? 1.9 : 1.3), `${key} is too tall (${max.y * k})`);
     // A creature stands in the middle of its hex (inner radius 0.87); a site's model, set back in it, must leave the middle clear.
     const reach = Math.max(-min.x, max.x, -min.z, max.z) * k;
     // (The pass fills its hex: nobody stands in it.)
-    const limit = key === 'sanctuary' || key.startsWith('pass') ? 0.9 : creatures.has(key) ? 0.87 : 0.5;
+    const limit = key === 'sanctuary' || key.startsWith('pass') ? 0.9 : creatures.has(key) ? 0.87 : great ? 0.6 : 0.5;
     assert.ok(reach < limit, `${key} reaches ${reach.toFixed(2)} from its foot`);
   }
 });

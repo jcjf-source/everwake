@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Great ruins
+- **Some ruins are a fallen stronghold**: a broken keep in the site's own hex and its curtain wall over the six hexes round it, standing lengths, tumbled ones, gaps and columns, chosen by hash (`ruinPieces`, src/render/figurePlace.js; models `ruinsKeep`, `ruinsWall`, `ruinsWallLow`, `ruinsColumn` in tools/blender/build_models.py and the GLB). Only the middle hex is the site: the ring stays open ground, and the walls keep to the far side of each hex so whoever stands there shows. On the world map a great ruin's glyph is larger, with a tower.
+- **Which ruins** (`ruins.great`, src/data/pois.js; `isGreat`, src/world/poiPlacement.js): about 30% of ruins in the Inner Wilds, 45% in the Mid Wilds and 60% in the Deep Frontier, at least 6 hexes from the sanctuary, and only where all six hexes round it are dry, walkable and clear of resource nodes, the rim and the stair. About a quarter of all ruins come out great. They have names of their own ("Fallen keep", "Old king’s hall").
+- **Worth the climb:** a great ruin goes one room deeper (`roomsOf`, src/systems/sites.js) and always has a guard (src/world/enemyPlacement.js). No lead's site falls on its ring (`world.ruinRingAt`).
+- POI layout 8, enemy layout 7: worlds lay out differently, as with any layout change.
+
 ### No empty ground under the fight on an upright phone; charged cards stack and drag
 - **Where the screen's width sets the figures' size, they stand as low as their plates allow**, just over the weapon strip, and the room left over is sky under the title, not bare ground between the fight and the controls (`lineupTiltView`, src/render/battleArt.js). Wide screens and sideways phones, where the height sets the size, are unchanged. `--fight-lift` is gone.
 - **A charged card is picked up and dragged as a hand card is**: past a few pixels a press on the belt is a drag, and the hand takes the card (`pickUp`, src/ui/battleHand.js): it grows to full size and trails, swings and tilts with the pointer on the same springs as a hand card; let go over the fight (over an enemy, where it needs one) it is played; a tap still plays it (src/ui/battlePanel.js `dragStart`, the belt drag). The hand's drag and the belt's share one start, move and drop. `--drag-pouch` in tools/browser/battle-shot.mjs shows one.
