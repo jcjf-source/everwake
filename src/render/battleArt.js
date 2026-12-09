@@ -156,7 +156,10 @@ export function lineupTiltView(tiles, width, height, below = 0, terrain = 'grass
   const size = BASE_HEX_SIZE * zoom;
   // And low enough that a name over a head is on the canvas, where the room under the figures allows.
   const head = nameLiftOf(size, TALL, true) + NAME_ROOM;
-  const rowY = top + Math.max(seen * 0.3, Math.min(Math.max(seen * 0.52, head - top), seen - below - size * 0.8));
+  // Where the width, not the height, sets the figures' size (a phone held upright), the room left over is sky over them,
+  // not bare ground between them and the controls: the line stands as low as its plates allow.
+  const narrow = (width - 20) / across < seen / (BASE_HEX_SIZE * 4.4);
+  const rowY = top + Math.max(seen * 0.3, Math.min(Math.max(narrow ? seen : seen * 0.52, head - top), seen - below - size * 0.8));
   const cam = { x: (minX + maxX) / 2, y: -(rowY - height / 2 + z * zoom) / (TILT_SQUASH * zoom), zoom };
   return createTiltView(cam, width, height, () => z);
 }

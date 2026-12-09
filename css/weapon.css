@@ -393,21 +393,24 @@
 }
 .battle-basics .battle-basic[data-kind="flee"]:hover:not([data-disabled]) { opacity: 1; }
 
-/* The charged cards: tabs behind the weapon card's top edge, the first a touch turned, the next a touch lower. */
+/* The charged cards: tabs behind the weapon card's top edge, two to a row (one on a phone), each row stacked over the last
+   by its name strip: the first at the foot, in front (its --z, ui/battlePanel.js). Rows wrap upwards (wrap-reverse),
+   each taking --peek of height while its card stands --tab-h tall; the padding is the top row's card above its slot. */
 .battle-dialog .battle-pouch {
-  --card-w: 120px;
+  --card-w: 120px; --tab-h: 64px; --peek: 30px; --per-row: 2;
   position: absolute; z-index: -1; left: 10px; right: 10px; bottom: calc(100% - 16px);
-  display: flex; align-items: flex-end; justify-content: flex-start;
-  margin: 0; max-width: none; flex-wrap: nowrap; gap: 0;
+  display: flex; flex-wrap: wrap-reverse; align-items: flex-end; align-content: flex-start; justify-content: flex-start;
+  margin: 0; max-width: none; gap: 0 2%; padding-top: calc(var(--tab-h) - var(--peek));
 }
 .battle-dialog .battle-pouch[hidden] { display: none; }
-.battle-dialog .battle-pouch .battle-belt-card { width: 48%; flex: none; display: block; transform: none; }
-.battle-dialog .battle-pouch .battle-belt-card + .battle-belt-card { margin-left: -4%; }
-.battle-dialog .battle-pouch .battle-belt-card:nth-child(1) { transform: rotate(-2.5deg); transform-origin: 100% 100%; z-index: 2; }
-.battle-dialog .battle-pouch .battle-belt-card:nth-child(2) { transform: translateY(9px) rotate(2deg); transform-origin: 0 100%; z-index: 1; }
-.battle-dialog .battle-pouch .battle-belt-card:nth-child(3) { transform: translateY(4px) rotate(-1deg); }
-.battle-dialog .battle-pouch .battle-belt-card:hover, .battle-dialog .battle-pouch .battle-belt-card:focus-visible { transform: translateY(-6px); z-index: 3; }
-.battle-dialog .battle-pouch .battle-card { position: relative; width: 100%; height: 64px; display: block; border-radius: 6px 6px 0 0; }
+.battle-dialog .battle-pouch .battle-belt-card {
+  width: calc((100% - (var(--per-row) - 1) * 2%) / var(--per-row)); flex: none; display: block;
+  height: var(--tab-h); margin: calc(var(--peek) - var(--tab-h)) 0 0; z-index: var(--z, 1); touch-action: none;
+}
+.battle-dialog .battle-pouch .battle-belt-card + .battle-belt-card { margin-left: 0; }
+.battle-dialog .battle-pouch .battle-belt-card:hover, .battle-dialog .battle-pouch .battle-belt-card:focus-visible { transform: translateY(-6px); }
+.battle-dialog .battle-pouch .battle-belt-card.is-lifted { opacity: 0.35; transform: none; }
+.battle-dialog .battle-pouch .battle-card { position: relative; width: 100%; height: 100%; display: block; border-radius: 6px 6px 0 0; }
 .battle-dialog .battle-pouch .battle-card__art { position: absolute; inset: 0; border-radius: 6px 6px 0 0; }
 .battle-dialog .battle-pouch .battle-card__art svg.battle-card__scene { height: 100%; }
 .battle-dialog .battle-pouch .battle-card__numbers, .battle-dialog .battle-pouch .battle-card__about,
@@ -482,11 +485,7 @@
   .battle-weapon .battle-glow { gap: 3px; padding: 2px 4px; }
   .battle-weapon .battle-glow__pips { gap: 3px; }
   .battle-weapon .battle-glow__pip { width: 8px; height: 8px; }
-  .battle-dialog .battle-pouch { --card-w: 84px; bottom: calc(100% - 12px); left: 4px; right: 4px; }
-  .battle-dialog .battle-pouch .battle-belt-card { width: 52%; }
-  .battle-dialog .battle-pouch .battle-belt-card + .battle-belt-card { margin-left: -6%; }
-  .battle-dialog .battle-pouch .battle-belt-card:nth-child(2) { transform: translateY(3px) rotate(1.5deg); }
-  .battle-dialog .battle-pouch .battle-card { height: 40px; }
+  .battle-dialog .battle-pouch { --card-w: 84px; --tab-h: 40px; --peek: 24px; --per-row: 1; bottom: calc(100% - 12px); left: 4px; right: 4px; }
   .battle-dialog .battle-pouch .battle-card__name { top: 3px; padding: 2px 22px 2px 6px; font-size: var(--fs-xs); letter-spacing: 0; }
   .battle-dialog .battle-pouch .battle-belt-card__uses { top: 8px; right: 8px; gap: 2px; }
   .battle-dialog .battle-pouch .battle-belt-card__pip { width: 5px; height: 5px; }
@@ -495,9 +494,9 @@
 /* A phone held upright: the weapon as one slim strip over the hand, and a rail at the foot:
    draw | dock (left), discard | Keep over End turn (right). */
 @media (max-width: 859px) and (min-height: 501px) {
-  /* (The fight drawn this much higher, under the title: ui/battlePanel.js coverOf. And a size larger: the arena
-     runs past the screen's sides, where there is only ground.) */
-  .battle-stage { --rail-h: 104px; --fight-lift: 130px; grid-template-rows: auto minmax(0, 1fr) auto calc(var(--hand-h) + var(--rail-h)); }
+  /* (The fight a size larger: the arena runs past the screen's sides, where there is only ground. It stands low,
+     just over the controls: render/battleArt.js lineupTiltView.) */
+  .battle-stage { --rail-h: 104px; grid-template-rows: auto minmax(0, 1fr) auto calc(var(--hand-h) + var(--rail-h)); }
   .battle-arena { width: 118%; margin-left: -9%; justify-self: start; }
   #battle-hand { inset: 0 0 var(--rail-h) 0; }
   .battle-controls { grid-template-columns: minmax(0, 1fr); grid-template-areas: "say" "bar"; padding-top: 34px; }
@@ -508,6 +507,8 @@
   .battle-weapon__name { white-space: normal; font-size: var(--fs-s); line-height: 1.05; }
   .battle-weapon .battle-actbar, .battle-weapon .battle-actbar[data-skill] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
   .battle-weapon .battle-act { min-height: 46px; padding: 2px 4px 2px 9px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "sum" "glow" "rider"; justify-items: center; text-align: center; }
+  .battle-weapon .battle-act--attack { grid-template-areas: "name" "num" "sum" "glow" "rider"; }
+  .battle-weapon .battle-act--attack .battle-act__num { font-size: 1.2rem; }
   .battle-weapon .battle-act--guard, .battle-weapon .battle-act--skill { padding-left: 9px; }
   .battle-weapon .battle-act__name, .battle-weapon .battle-act--skill .battle-act__name, .battle-weapon .battle-act--guard .battle-act__name { font-size: var(--fs-s); line-height: 1.05; white-space: normal; }
   .battle-weapon .battle-act__why, .battle-weapon .battle-act__sum { font-size: var(--fs-xs); }
@@ -530,8 +531,7 @@
   .battle-dialog .battle-basics { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 8.4rem; }
   .battle-basics .battle-basic--keep { order: 1; min-height: 44px; font-size: var(--fs-s); align-self: flex-end; width: 5.4rem; }
   .battle-basics .battle-basic--end { order: 2; grid-column: auto; min-height: 56px; font-size: var(--fs-l); }
-  .battle-dialog .battle-pouch { --card-w: 96px; bottom: calc(100% - 12px); left: 70px; right: 60px; }
-  .battle-dialog .battle-pouch .battle-card { height: 44px; }
+  .battle-dialog .battle-pouch { --card-w: 96px; --tab-h: 44px; --peek: 26px; --per-row: 1; bottom: calc(100% - 12px); left: 70px; right: auto; width: 11rem; }
   .battle-dialog .battle-pouch .battle-card__name { top: 3px; padding: 2px 28px 2px 7px; font-size: var(--fs-xs); }
   .battle-dialog .battle-pouch .battle-belt-card__uses { top: 9px; right: 10px; }
   .battle-basics .battle-basic[data-kind="flee"] { top: 8px; }

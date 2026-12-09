@@ -166,7 +166,39 @@ try {
   // --js file: a script run in the page before the shot (a mockup that needs more than a stylesheet).
   const jsFile = flag('js', null);
   if (jsFile) { const { readFileSync } = await import('node:fs'); await s.ev(`(() => { ${readFileSync(jsFile, 'utf8')} })()`); await s.wait(400); }
-  await s.screenshot(out);
+  // --drag-pouch: the belt's first charged card picked up and held over the first enemy for the shot; then let go,
+  // and what it did said (its charges and the energy, before and after).
+  let dropped = null;
+  if (args.includes('--drag-pouch')) {
+    const mobile = /phone/.test(only);
+    const at = await s.ev(`(() => { const b = document.querySelector('#battle-pouch button[data-pouch]'); const e = document.querySelector('.battle-enemy');
+      if (!b || !e) return null; const r = b.getBoundingClientRect(); const p = e.getBoundingClientRect();
+      return { x: r.left + r.width * 0.3, y: r.top + 10, tx: p.left + p.width / 2, ty: p.top - 40 }; })()`);
+    if (!at) throw new Error('--drag-pouch: no charged card or no enemy');
+    const said = () => s.ev(`(() => ({ energy: (document.getElementById('battle-status').textContent.match(/Energy ([0-9]+)/) ?? [])[1], belt: [...document.querySelectorAll('#battle-pouch button')].map((b) => b.getAttribute('aria-label').split(',')[0]).join(' | ') }))()`);
+    const before = await said();
+    const press = (x, y) => (mobile ? s.touch('touchStart', [{ x, y }]) : s.mouse('mousePressed', x, y, { clickCount: 1 }));
+    const move = (x, y) => (mobile ? s.touch('touchMove', [{ x, y }]) : s.mouse('mouseMoved', x, y, { buttons: 1 }));
+    await press(at.x, at.y);
+    for (let i = 1; i <= 12; i++) { await move(at.x + ((at.tx - at.x) * i) / 12, at.y + ((at.ty - at.y) * i) / 12); await s.frame(); }
+    await s.wait(200);
+    await s.screenshot(out);
+    const ready = await s.ev(`[...document.querySelectorAll('#battle-hand .battle-card.is-held')].map((c) => (c.classList.contains('is-ready') ? 'ready' : c.classList.contains('is-bad') ? 'bad' : 'held')).join() || 'nothing held'`);
+    if (mobile) await s.touch('touchEnd', []); else await s.mouse('mouseReleased', at.tx, at.ty, { clickCount: 1 });
+    await s.wait(1500);
+    dropped = { ready, before, after: await said() };
+    console.log(JSON.stringify(dropped));
+  }
+  // --tap-pouch: the belt's first charged card tapped (clicked, on a wide screen), and what it did said.
+  if (args.includes('--tap-pouch')) {
+    const beltNow = () => s.ev(`[...document.querySelectorAll('#battle-pouch button')].map((b) => b.getAttribute('aria-label').split(',')[0]).join(' | ')`);
+    const at = await s.ev(`(() => { const r = document.querySelector('#battle-pouch button[data-pouch]').getBoundingClientRect(); return { x: r.left + r.width * 0.3, y: r.top + 10 }; })()`);
+    const before = await beltNow();
+    await s.tap(at.x, at.y, /phone/.test(only));
+    await s.wait(1500);
+    console.log(JSON.stringify({ tapped: { before, after: await beltNow(), toast: await s.ev(`document.getElementById('battle-message')?.textContent ?? ''`) } }));
+  }
+  if (!dropped) await s.screenshot(out);
   const errs = s.logs.filter((l) => /EXC|error/i.test(l));
   console.log(errs.length ? `console: ${errs.join(' | ')}` : `wrote ${out}`);
 } finally {

@@ -369,7 +369,8 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     Object.assign(ptr, { x, y, t });
   }
   const onControl = (e) => !!e.target.closest?.('button, a, input, select');
-  const isLifted = () => ptr.y - drag.offY < liftLine();
+  // (A card from elsewhere, picked up with `pickUp`, says for itself where it is clear of where it came from.)
+  const isLifted = () => (drag.lifted ? drag.lifted(ptr) : ptr.y - drag.offY < liftLine());
   function mark(view, state) {
     view.el.classList.toggle('is-ready', state === 'ready');
     view.el.classList.toggle('is-bad', state === 'bad');
@@ -411,6 +412,28 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     e.preventDefault();
     mark(view, cb.onDragMove(view.c.index, e, isLifted()));
   });
+  /**
+   * A card picked up from elsewhere (`pickUp`) let go: played, it flies to where it was let go and is gone;
+   * not, it goes back to where it came from and is gone there (what it came from shows it again).
+   */
+  function letGo(d, e, cancelled, lifted) {
+    const view = d.view;
+    view.el.classList.remove('is-held', 'is-ready', 'is-bad');
+    let played = false;
+    if (cancelled) cb.onDragEnd(); else played = !!cb.onDrop(view.c.index, e, lifted);
+    if (!motion) { remove(view); return; }
+    if (played) {
+      Object.assign(view.t, { x: ptr.x, y: ptr.y, s: 0.5, r: 0, rx: 0, ry: 0 });
+      view.el.classList.add('is-held');
+      later(FLY, () => {
+        view.el.classList.add('is-resolving');
+        later(RESOLVE, () => putAway(view, null));
+      });
+    } else {
+      Object.assign(view.t, { ...d.from, r: 0, rx: 0, ry: 0 });
+      later(FLY, () => remove(view));
+    }
+  }
   function release(e, cancelled) {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
@@ -419,6 +442,7 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     try { el.stage.releasePointerCapture?.(d.id); } catch { /* already released */ }
     d.view.el.classList.remove('is-held', 'is-ready', 'is-bad');
     if (e.pointerType !== 'mouse') hover = null;
+    if (d.from) { letGo(d, e, cancelled, lifted); return; }
     if (!live.has(d.view) || d.view.el.dataset.cardIndex === undefined) return; // it left the hand meanwhile
     if (cancelled) { if (d.active) cb.onDragEnd(); return; }
     if (d.active) cb.onDrop(d.view.c.index, e, lifted); else cb.onTap(d.view.c.index);
@@ -468,10 +492,37 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
     },
     /** The panel has put away what it showed (an action was taken): say again which card is looked at. */
     retell() { told = undefined; },
+    /**
+     * Pick up a card that isn't in the hand (a charged one, from the belt) under the pointer of `e`, and carry it as a
+     * hand card is carried, from `rect` (where it was, on the page). `face`: what to draw (ui/cardFace.js);
+     * `index`: given back to the drag's callbacks; `lifted(ptr)`: is a point of the scene clear of where it came from?
+     * The drag has begun (the panel's `onDragStart` is not asked again); `onDrop` returns whether it was played.
+     */
+    pickUp(face, index, rect, e, lifted) {
+      if (!running || drag) return false;
+      track(e);
+      pv.x = 0; pv.y = 0;
+      const s0 = el.layer.getBoundingClientRect();
+      const from = { x: rect.left - s0.left + rect.width / 2, y: rect.top - s0.top + rect.height / 2, s: Math.max(0.2, rect.width / cw) };
+      const b = createCardFace(face, 'div');
+      b.setAttribute('aria-hidden', 'true');
+      el.layer.append(b);
+      const p = { ...from, r: 0, rx: 0, ry: 0 };
+      const view = { c: { index }, el: b, p, t: { ...p }, v: { x: 0, y: 0, r: 0, s: 0, rx: 0, ry: 0 }, z: 400, waitUntil: 0, shown: '' };
+      b.style.zIndex = '400';
+      b.classList.add('is-held');
+      live.add(view);
+      // Held by its upper part, as a hand card taken by its name is: it grows to full size under the pointer.
+      drag = { view, id: e.pointerId, sx: ptr.x, sy: ptr.y, offX: 0, offY: -ch * 0.3, active: true, from, lifted };
+      hover = null;
+      try { el.stage.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ }
+      return true;
+    },
     /** Let go of a card being dragged (it goes back to the hand). */
     drop() {
       if (!drag) return;
       drag.view.el.classList.remove('is-held', 'is-ready', 'is-bad');
+      if (drag.from) remove(drag.view); // a card picked up from elsewhere is only ever in the hand while carried
       drag = null;
     },
     /** Is a card being dragged? */
