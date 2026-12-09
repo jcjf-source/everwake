@@ -43,6 +43,15 @@ const defs = [
     // How many rooms deep it goes, by distance tier (systems/sites.js: going deeper).
     rooms: Object.freeze({ inner: 2, mid: 3, deep: 3 }),
     names: ['Fallen watchtower', 'Broken chapel', 'Sunken hall', 'Toppled colonnade', 'Old waystation'],
+    // Great ruins: a fallen stronghold whose broken walls stand over the six hexes round it
+    // (world/poiPlacement.js `great`). `share`: of the ruins whose ring is open, dry ground, by tier;
+    // they go `rooms` deeper, have names of their own, and are always held (world/enemyPlacement.js).
+    great: Object.freeze({
+      share: Object.freeze({ inner: 0.3, mid: 0.45, deep: 0.6 }),
+      from: 6,
+      rooms: 1,
+      names: Object.freeze(['Fallen keep', 'Broken bastion', 'Sunken citadel', 'Ruined stronghold', 'Old king’s hall']),
+    }),
     finds: {
       inner: [[3, { stone: 3 }], [2, { stone: 2, herbs: 1 }], [2, { herbs: 2 }], [2, { wood: 2, stone: 1 }], [1, { healingPotion: 1, stone: 1 }], [2, { gear: 'inner' }], [1, { card: 'herbalSurge' }]],
       mid: [[2, { stone: 4 }], [2, { stone: 3, herbs: 2 }], [2, { wood: 3, stone: 2 }], [2, { healingPotion: 1, stone: 2 }], [4, { gear: 'mid' }], [1, { card: 'herbalSurge' }], [1, { card: 'piercingThrust' }]],

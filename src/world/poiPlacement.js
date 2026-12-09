@@ -30,6 +30,12 @@
  * GUARDIAN.siteClearing of it or on its stair, and a waystone stands near
  * the foot of the stair (`passWaystone`).
  *
+ * Great ruins: some ruins are a fallen stronghold (data/pois.js
+ * `ruins.great`), whose broken walls stand over the six hexes round it.
+ * Only the middle hex is the site; the ring stays open ground, but it must
+ * be dry, walkable and clear of resource nodes, the rim and the stair.
+ * (MIN_SPACING keeps every other site off it.)
+ *
  * This is the baseline only: what has been searched or opened lives in the
  * persistent world changes (worldChanges.js), never here.
  */
@@ -41,9 +47,10 @@ import { TERRAIN } from '../data/terrain.js';
 import { GATED } from '../data/research.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { hexDistance, hexNeighbors } from './hex.js';
+import { tierIndexAt, TIER_IDS } from './tiers.js';
 
-/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. 3: W13, gated sites. 4: larger world, waystones 1/3/4 by tier. 5: the pass and its waystone. 6: the sanctuary by the south-west wall, waystones 1/4/6. 7: a fifth more sites (CELL_CHANCE 0.7 → 0.85, SAME_TYPE_SPACING 9 → 8), so less empty road between them. */
-export const POI_LAYOUT_VERSION = 7;
+/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. 3: W13, gated sites. 4: larger world, waystones 1/3/4 by tier. 5: the pass and its waystone. 6: the sanctuary by the south-west wall, waystones 1/4/6. 7: a fifth more sites (CELL_CHANCE 0.7 → 0.85, SAME_TYPE_SPACING 9 → 8), so less empty road between them. 8: great ruins. */
+export const POI_LAYOUT_VERSION = 8;
 
 /** Cell size in hexes (axial). Must exceed MIN_SPACING. */
 export const CELL = 7;
@@ -117,6 +124,17 @@ function cellProposal(s, cq, cr, ctx) {
   return { ...best, cq, cr, priority: hashInts(s, cq, cr, 99) };
 }
 
+/** Is the site `c` (of type `def`) a great ruin? By seed and tier, and only where its ring is open, dry ground. */
+function isGreat(s, c, def, ctx) {
+  const g = def.great;
+  if (!g) return false;
+  const d = hexDistance(c, ctx.sanctuary);
+  if (d < g.from) return false;
+  if (toUnit(hashInts(s, c.q, c.r, 42)) >= g.share[TIER_IDS[tierIndexAt(d)]]) return false;
+  return hexNeighbors(c).every((n) => ctx.has(n) && ctx.isWalkable(n) && !isWater(ctx.tileAt(n).terrain)
+    && !ctx.resourceAt(n) && !ctx.isRim?.(n) && !ctx.onStair?.(n));
+}
+
 /** Does proposal `o` outrank `c`? (priority, then cell order as a tiebreak) */
 const outranks = (o, c) => o.priority > c.priority
   || (o.priority === c.priority && (o.cr < c.cr || (o.cr === c.cr && o.cq < c.cq)));
@@ -177,15 +195,20 @@ export function placePois(seedNumber, ctx) {
   kept.sort((a, b) => a.r - b.r || a.q - b.q);
 
   const byIndex = new Map();
+  const ringIndex = new Map();
   const list = kept.map((c) => {
     const def = POI_TYPES[c.type];
     const [ulo, uhi] = def.uses;
+    const great = isGreat(s, c, def, ctx);
+    const names = great ? def.great.names : def.names;
     const poi = Object.freeze({
       q: c.q, r: c.r, type: c.type,
-      name: def.names[hashInts(s, c.q, c.r, 40) % def.names.length],
+      name: names[hashInts(s, c.q, c.r, 40) % names.length],
       uses: ulo + (hashInts(s, c.q, c.r, 41) % (uhi - ulo + 1)),
+      ...(great ? { great: true } : {}),
     });
     byIndex.set(ctx.indexOf(c), poi);
+    if (great) for (const n of hexNeighbors(c)) ringIndex.set(ctx.indexOf(n), poi);
     return poi;
   });
 
@@ -193,6 +216,11 @@ export function placePois(seedNumber, ctx) {
     poiAt(h) {
       const i = ctx.indexOf(h);
       return i < 0 ? null : byIndex.get(i) ?? null;
+    },
+    /** The great ruin whose walls stand on `h` (one of the six hexes round it), or null. */
+    ruinRingAt(h) {
+      const i = ctx.indexOf(h);
+      return i < 0 ? null : ringIndex.get(i) ?? null;
     },
     pois: Object.freeze(list),
   };

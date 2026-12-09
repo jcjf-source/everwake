@@ -246,8 +246,9 @@ export function openPassScene(game, poi) {
   return id;
 }
 
-/** How many rooms the site `poi` has (1: no going deeper). */
-export const roomsOf = (game, poi) => POI_TYPES[poi.type]?.rooms?.[tierOf(game.world, poi)] ?? 1;
+/** How many rooms the site `poi` has (1: no going deeper); a great ruin goes deeper still. */
+export const roomsOf = (game, poi) => (POI_TYPES[poi.type]?.rooms?.[tierOf(game.world, poi)] ?? 1)
+  + (poi.great ? POI_TYPES[poi.type].great?.rooms ?? 0 : 0);
 
 /** The word a glyph means, as a door's option says it: "Sleep". */
 const spoken = (id) => { const w = glyphDef(id).word; return w[0].toUpperCase() + w.slice(1); };

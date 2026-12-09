@@ -5,7 +5,7 @@ Usage:
   blender --background --python tools/blender/build_models.py -- [--preview path/to/preview.png]
 
 Outputs:
-  - assets/models/everwake-figures.glb   (runtime glTF 2.0 binary, all 28 models at origin)
+  - assets/models/everwake-figures.glb   (runtime glTF 2.0 binary, all 32 models at origin)
   - assets/models/everwake-figures.blend (editable Blender showcase file arranged in a grid)
   - Optional preview render PNG (3-panel lit turnaround contact sheet)
 
@@ -1111,6 +1111,64 @@ def build_ruins(m):
     m.sphere((0.08, 0.08, -0.15), (0.048, 0.034, 0.044), worn, subdiv=1, noise=0.2, seed=3)
 
 
+def build_ruins_keep(m):
+    """A great ruin's keep: a hollow broken tower, one side fallen lower, doorway to +Z, battlements, buttress and fallen blocks."""
+    stone = make_mat("ruins_stone", (202, 192, 166))
+    worn = make_mat("ruins_worn", (148, 140, 120))
+    moss = make_mat("ruins_moss", (98, 118, 76))
+    dark = make_mat("ruins_dark", (34, 32, 30))
+    m.box((0.44, 0.06, 0.44), (0.0, 0.03, 0.0), worn, bevel=0.012)
+    m.box((0.24, 0.02, 0.24), (0.0, 0.07, 0.0), dark)
+    m.box((0.36, 1.02, 0.07), (0.0, 0.53, -0.145), stone, bevel=0.008)  # back
+    m.box((0.08, 0.08, 0.07), (-0.14, 1.08, -0.145), stone, bevel=0.006)  # battlements
+    m.box((0.08, 0.08, 0.07), (0.03, 1.08, -0.145), stone, bevel=0.006)
+    m.box((0.07, 0.88, 0.29), (-0.145, 0.47, 0.0), stone, bevel=0.008)  # left
+    m.box((0.07, 0.50, 0.29), (0.145, 0.28, 0.0), stone, bevel=0.008)  # right, fallen lower
+    m.box((0.07, 0.16, 0.12), (0.145, 0.60, -0.085), stone, rot=(0.0, 0.0, 0.08), bevel=0.006)
+    m.box((0.11, 0.74, 0.07), (-0.125, 0.40, 0.145), stone, bevel=0.008)  # front, either side of the doorway
+    m.box((0.11, 0.40, 0.07), (0.125, 0.23, 0.145), stone, bevel=0.008)
+    m.box((0.03, 0.12, 0.012), (-0.125, 0.58, 0.185), dark)  # arrow slits
+    m.box((0.03, 0.12, 0.012), (0.0, 0.78, -0.105), dark)
+    m.box((0.06, 0.60, 0.10), (-0.20, 0.33, -0.15), worn, bevel=0.008)  # buttress
+    m.box((0.10, 0.07, 0.09), (-0.20, 0.035, 0.20), stone, rot=(0.0, 0.4, 0.0), bevel=0.01)  # fallen blocks
+    m.box((0.08, 0.06, 0.08), (-0.08, 0.03, 0.21), worn, rot=(0.0, 1.1, 0.0), bevel=0.01)
+    m.sphere((-0.19, 0.08, 0.12), (0.05, 0.035, 0.05), moss, subdiv=1, noise=0.18, seed=11)
+    m.sphere((0.17, 0.07, 0.17), (0.04, 0.03, 0.04), moss, subdiv=1, noise=0.18, seed=12)
+    m.sphere((-0.16, 0.92, 0.0), (0.035, 0.025, 0.04), moss, subdiv=1, noise=0.18, seed=13)
+
+
+def build_ruins_wall(m, standing=True):
+    """A length of a great ruin's curtain wall along X: standing with a pier and stepped broken top, or tumbled low."""
+    stone = make_mat("ruins_stone", (202, 192, 166))
+    worn = make_mat("ruins_worn", (148, 140, 120))
+    moss = make_mat("ruins_moss", (98, 118, 76))
+    m.box((0.66, 0.05, 0.16), (0.0, 0.025, 0.0), worn, bevel=0.01)
+    if standing:
+        m.box((0.58, 0.28, 0.09), (0.02, 0.17, 0.0), stone, bevel=0.008)
+        m.box((0.22, 0.16, 0.09), (-0.16, 0.39, 0.0), stone, bevel=0.008)
+        m.box((0.10, 0.07, 0.09), (0.0, 0.345, 0.0), stone, bevel=0.006)
+        m.box((0.13, 0.56, 0.14), (-0.26, 0.28, 0.0), worn, bevel=0.01)  # a pier
+        m.box((0.15, 0.04, 0.16), (-0.26, 0.58, 0.0), stone, bevel=0.006)
+    else:
+        m.box((0.50, 0.12, 0.09), (-0.04, 0.11, 0.0), stone, bevel=0.008)
+        m.box((0.14, 0.10, 0.09), (-0.22, 0.22, 0.0), stone, bevel=0.006)
+        m.prism((-0.06, 0.05, 0.13), 0.05, 0.05, 0.36, 8, stone, rot=(0.0, 0.25, -PI / 2))  # a fallen column
+    m.box((0.10, 0.07, 0.08), (0.22, 0.035, -0.13), stone, rot=(0.0, 0.5, 0.0), bevel=0.01)
+    m.box((0.08, 0.06, 0.08), (-0.12, 0.03, 0.14), worn, rot=(0.0, 1.2, 0.0), bevel=0.01)
+    m.sphere((0.28, 0.06, 0.06), (0.05, 0.035, 0.05), moss, subdiv=1, noise=0.18, seed=21)
+    m.sphere((-0.20, 0.05, -0.10), (0.04, 0.03, 0.04), moss, subdiv=1, noise=0.18, seed=22)
+
+
+def build_ruins_column(m):
+    """A column still standing where two lengths of a great ruin's wall met, and a drum fallen from it."""
+    stone = make_mat("ruins_stone", (202, 192, 166))
+    worn = make_mat("ruins_worn", (148, 140, 120))
+    m.box((0.16, 0.06, 0.16), (0.0, 0.03, 0.0), worn, bevel=0.008)
+    m.prism((0.0, 0.06, 0.0), 0.062, 0.055, 0.62, 8, stone)
+    m.box((0.15, 0.05, 0.15), (0.0, 0.70, 0.0), stone, bevel=0.008)
+    m.prism((0.07, 0.055, 0.08), 0.055, 0.055, 0.12, 8, stone, rot=(0.0, 0.7, -PI / 2))
+
+
 def build_camp(m):
     """Weathered A-frame canvas ridge tent with timber poles, stone fire ring, crossed logs, glowing campfire, and supply crate."""
     canvas = make_mat("camp_canvas", (180, 142, 94))
@@ -1421,6 +1479,10 @@ MODEL_SPECS = [
     ("pass", "Sites", lambda m: build_pass(m, held=True)),
     ("passOpen", "Sites", lambda m: build_pass(m, held=False)),
     ("ruins", "Sites", build_ruins),
+    ("ruinsKeep", "Sites", build_ruins_keep),
+    ("ruinsWall", "Sites", lambda m: build_ruins_wall(m, standing=True)),
+    ("ruinsWallLow", "Sites", lambda m: build_ruins_wall(m, standing=False)),
+    ("ruinsColumn", "Sites", build_ruins_column),
     ("camp", "Sites", build_camp),
     ("chest", "Sites", lambda m: build_chest(m, opened=False)),
     ("chestOpen", "Sites", lambda m: build_chest(m, opened=True)),
@@ -1444,7 +1506,7 @@ MODEL_SCALE = {
     "player": CREATURE, "wolf": CREATURE, "hound": CREATURE * 1.35, "boar": CREATURE, "skeleton": CREATURE,
     "adder": CREATURE, "crows": CREATURE, "bear": CREATURE, "wisp": CREATURE, "husk": CREATURE, "stairWarden": CREATURE * 1.3,
     "pass": SITE * 1.2, "passOpen": SITE * 1.2,
-    "ruins": SITE, "camp": SITE, "chest": SITE * 1.3, "chestOpen": SITE * 1.3, "shrine": SITE, "cave": SITE, "waystone": SITE, "anomaly": SITE,
+    "ruins": SITE, "ruinsKeep": SITE * 1.3, "ruinsWall": SITE * 1.3, "ruinsWallLow": SITE * 1.3, "ruinsColumn": SITE * 1.15, "camp": SITE, "chest": SITE * 1.3, "chestOpen": SITE * 1.3, "shrine": SITE, "cave": SITE, "waystone": SITE, "anomaly": SITE,
     "sanctuary": 1.0,
     "looseStone": NODE, "looseStoneTaken": NODE, "herbPatch": NODE, "herbPatchCut": NODE, "berryBushes": NODE, "berryBushesBare": NODE,
 }
@@ -1467,7 +1529,7 @@ def clear_scene():
 
 
 def render_preview(objs, path):
-    """Render a clean, well-lit studio showcase grid of all 28 models in Blender EEVEE."""
+    """Render a clean, well-lit studio showcase grid of all 32 models in Blender EEVEE."""
     scene = bpy.context.scene
     scene.render.engine = 'BLENDER_EEVEE'
     scene.render.resolution_x = 1600
@@ -1559,8 +1621,9 @@ def main():
 
         # Validate exact tests/figures.test.js constraints
         min_y_limit = -0.02 if name in CREATURES else -0.2
-        max_y_limit = 1.9 if (name == "stairWarden" or name.startswith("pass")) else 1.3
-        reach_limit = 0.9 if (name == "sanctuary" or name.startswith("pass")) else (0.87 if name in CREATURES else 0.5)
+        great = name.startswith("ruins") and name != "ruins"  # a great ruin's pieces, placed apart over seven hexes
+        max_y_limit = 1.9 if (name == "stairWarden" or name.startswith("pass") or great) else 1.3
+        reach_limit = 0.9 if (name == "sanctuary" or name.startswith("pass")) else (0.87 if name in CREATURES else (0.6 if great else 0.5))
         ok = (min_y > min_y_limit) and (top < max_y_limit) and (reach < reach_limit)
         flag = "OK" if ok else "FAIL"
         if not ok:
@@ -1574,7 +1637,7 @@ def main():
             print("  !", p)
         sys.exit(1)
 
-    # 1. Export runtime GLB (all 28 meshes at origin, Y-up, materials included)
+    # 1. Export runtime GLB (all 32 meshes at origin, Y-up, materials included)
     bpy.ops.export_scene.gltf(
         filepath=GLB_PATH,
         export_format='GLB',

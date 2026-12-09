@@ -353,6 +353,80 @@ function ruins() {
   ];
 }
 
+/**
+ * A great ruin (data/pois.js `ruins.great`): a broken keep in its own hex, and
+ * pieces of its curtain wall over the six round it (figurePlace.js). The keep
+ * is a hollow tower, one side fallen lower, its doorway towards +z.
+ */
+function ruinsKeep() {
+  const stone = C(200, 190, 164);
+  const worn = C(150, 142, 122);
+  const moss = C(104, 118, 80);
+  const dark = C(34, 32, 30);
+  return [
+    part(box(0.44, 0.06, 0.44, 0, 0.03, 0), worn),
+    part(box(0.24, 0.02, 0.24, 0, 0.07, 0), dark),
+    part(box(0.36, 1.02, 0.07, 0, 0.53, -0.145), stone), // back
+    part(box(0.08, 0.08, 0.07, -0.14, 1.08, -0.145), stone), // its battlements
+    part(box(0.08, 0.08, 0.07, 0.03, 1.08, -0.145), stone),
+    part(box(0.07, 0.88, 0.29, -0.145, 0.47, 0), stone), // left
+    part(box(0.07, 0.5, 0.29, 0.145, 0.28, 0), stone), // right, fallen lower
+    part(box(0.07, 0.16, 0.12, 0.145, 0.6, -0.085), stone),
+    part(box(0.11, 0.74, 0.07, -0.125, 0.4, 0.145), stone), // front, either side of the doorway
+    part(box(0.11, 0.4, 0.07, 0.125, 0.23, 0.145), stone),
+    part(box(0.03, 0.12, 0.012, -0.125, 0.58, 0.185), dark), // arrow slits
+    part(box(0.03, 0.12, 0.012, 0, 0.78, -0.105), dark),
+    part(box(0.06, 0.6, 0.1, -0.2, 0.33, -0.15), worn), // buttress
+    part(box(0.1, 0.07, 0.09, -0.2, 0.035, 0.2, 0.4), stone), // fallen blocks
+    part(box(0.08, 0.06, 0.08, -0.08, 0.03, 0.21, 1.1), worn),
+    part(ico(0.05, 0.035, 0.05, -0.19, 0.08, 0.12), moss),
+    part(ico(0.04, 0.03, 0.04, 0.17, 0.07, 0.17), moss),
+    part(ico(0.035, 0.025, 0.04, -0.16, 0.92, 0.0), moss),
+  ];
+}
+
+/** A length of a great ruin's curtain wall (along x, faces +z): standing, with a pier and a broken top, or tumbled low. */
+function ruinsWall(standing) {
+  const stone = C(200, 190, 164);
+  const worn = C(150, 142, 122);
+  const moss = C(104, 118, 80);
+  const out = [part(box(0.66, 0.05, 0.16, 0, 0.025, 0), worn)];
+  if (standing) {
+    out.push(
+      part(box(0.58, 0.28, 0.09, 0.02, 0.17, 0), stone),
+      part(box(0.22, 0.16, 0.09, -0.16, 0.39, 0), stone),
+      part(box(0.1, 0.07, 0.09, 0.0, 0.345, 0), stone),
+      part(box(0.13, 0.56, 0.14, -0.26, 0.28, 0), worn), // a pier
+      part(box(0.15, 0.04, 0.16, -0.26, 0.58, 0), stone),
+    );
+  } else {
+    out.push(
+      part(box(0.5, 0.12, 0.09, -0.04, 0.11, 0), stone),
+      part(box(0.14, 0.1, 0.09, -0.22, 0.22, 0), stone),
+      part(cyl(0.05, 0.05, 0.36, 0.12, 0.05, 0.13, { seg: 8, rz: PI / 2, spin: 0.25 }), stone), // a fallen column
+    );
+  }
+  out.push(
+    part(box(0.1, 0.07, 0.08, 0.22, 0.035, -0.13, 0.5), stone),
+    part(box(0.08, 0.06, 0.08, -0.12, 0.03, 0.14, 1.2), worn),
+    part(ico(0.05, 0.035, 0.05, 0.28, 0.06, 0.06), moss),
+    part(ico(0.04, 0.03, 0.04, -0.2, 0.05, -0.1), moss),
+  );
+  return out;
+}
+
+/** A column still standing where two lengths of a great ruin's wall met, and a drum fallen from it. */
+function ruinsColumn() {
+  const stone = C(200, 190, 164);
+  const worn = C(150, 142, 122);
+  return [
+    part(box(0.16, 0.06, 0.16, 0, 0.03, 0), worn),
+    part(cyl(0.055, 0.062, 0.62, 0, 0.37, 0, { seg: 8 }), stone),
+    part(box(0.15, 0.05, 0.15, 0, 0.7, 0), stone),
+    part(cyl(0.055, 0.055, 0.12, 0.13, 0.055, 0.08, { seg: 8, rz: PI / 2, spin: 0.7 }), stone),
+  ];
+}
+
 function camp() {
   const canvas = C(176, 138, 92);
   const dark = C(40, 30, 24);
@@ -573,6 +647,10 @@ const BUILDERS = Object.freeze({
   pass: () => pass(true),
   passOpen: () => pass(false),
   ruins,
+  ruinsKeep,
+  ruinsWall: () => ruinsWall(true),
+  ruinsWallLow: () => ruinsWall(false),
+  ruinsColumn,
   camp,
   chest: () => chest(false),
   chestOpen: () => chest(true),
@@ -600,7 +678,7 @@ export const MODEL_SCALE = Object.freeze({
   player: CREATURE, wolf: CREATURE, hound: CREATURE * 1.35, boar: CREATURE, skeleton: CREATURE, adder: CREATURE,
   crows: CREATURE, bear: CREATURE, wisp: CREATURE, husk: CREATURE, stairWarden: CREATURE * 1.3,
   pass: SITE * 1.2, passOpen: SITE * 1.2,
-  ruins: SITE, camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: SITE, anomaly: SITE,
+  ruins: SITE, ruinsKeep: SITE * 1.3, ruinsWall: SITE * 1.3, ruinsWallLow: SITE * 1.3, ruinsColumn: SITE * 1.15, camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: SITE, anomaly: SITE,
   sanctuary: 1,
   looseStone: NODE, looseStoneTaken: NODE, herbPatch: NODE, herbPatchCut: NODE, berryBushes: NODE, berryBushesBare: NODE,
 });

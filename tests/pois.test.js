@@ -143,7 +143,7 @@ test('placement: deterministic, terrain-appropriate, spaced, off nodes and clear
       assert.equal(w.resourceAt(p), null, 'never on a resource node');
       assert.ok(hexDistance(p, w.sanctuary) >= SANCTUARY_CLEARANCE, 'clear of the sanctuary');
       assert.equal(w.poiAt(p), p);
-      assert.ok(POI_TYPES[p.type].names.includes(p.name));
+      assert.ok((p.great ? POI_TYPES[p.type].great.names : POI_TYPES[p.type].names).includes(p.name));
       const [lo, hi] = POI_TYPES[p.type].uses;
       assert.ok(p.uses >= lo && p.uses <= hi);
       if (p.type === 'cave' && !gated) {
@@ -185,13 +185,34 @@ test('placement does not depend on how far the cell scan reaches', () => {
   assert.deepEqual(wider.pois, w.pois.filter((p) => p.type !== 'anomaly')); // W11: hearts are placed with their fields
 });
 
+test('great ruins: some ruins far enough out, their ring open dry ground, always held', () => {
+  let great = 0;
+  let small = 0;
+  for (const seed of ['everwake', 'shore-42', 'island-133', 'mossy fen 12']) {
+    const w = createWorld(seed, 40);
+    for (const p of w.pois) {
+      if (!p.great) { if (p.type === 'ruins') small++; continue; }
+      great++;
+      assert.equal(p.type, 'ruins');
+      assert.ok(hexDistance(p, w.sanctuary) >= POI_TYPES.ruins.great.from);
+      for (const n of hexNeighbors(p)) {
+        assert.ok(w.isWalkable(n) && w.tileAt(n).terrain !== 'shallowWater' && !w.resourceAt(n) && !w.poiAt(n), `${seed} ${hexKey(n)}: open ring`);
+        assert.equal(w.ruinRingAt(n), p);
+      }
+      assert.ok(w.enemySpawns.some((e) => e.site && e.site.q === p.q && e.site.r === p.r), `${seed}: a great ruin is held`);
+    }
+    assert.equal(w.ruinRingAt(w.sanctuary), null);
+  }
+  assert.ok(great > 0 && small > great, `some great ruins, more small ones (${great} of ${great + small})`);
+});
+
 test('placement golden fingerprint (bump POI_LAYOUT_VERSION if this changes on purpose)', () => {
   const w = createWorld('everwake', 40);
   assert.equal(w.poiLayoutVersion, POI_LAYOUT_VERSION);
   const fp = hashString(w.pois.map((p) => `${p.q},${p.r},${p.type},${p.name},${p.uses}`).join(';'));
   assert.equal(`${w.pois.length}:${fp}`, GOLDEN);
 });
-const GOLDEN = '57:4221502623'; // a fifth more sites (7); W09: waystones (POI_LAYOUT_VERSION 2); W11: anomaly hearts; W13: gated sites (3); larger world (4); the pass and its waystone (5); the sanctuary by the south-west wall, waystones 1/4/6 (6)
+const GOLDEN = '57:2191254984'; // great ruins (8); a fifth more sites (7); W09: waystones (POI_LAYOUT_VERSION 2); W11: anomaly hearts; W13: gated sites (3); larger world (4); the pass and its waystone (5); the sanctuary by the south-west wall, waystones 1/4/6 (6)
 
 test('finds are fixed by the seed and come from the type table', () => {
   const poi = { q: 3, r: -2, type: 'ruins' };
