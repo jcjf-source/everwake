@@ -438,11 +438,10 @@
 .battle-act:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
 .battle-act[data-disabled] { filter: saturate(0.3) brightness(0.72); }
 .battle-act__name { grid-area: name; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-xl); line-height: 1.05; }
-/* The sum is never cut short: its terms have to be seen to add up, so a long one takes a second line. */
-.battle-act__sum, .battle-act__why { grid-area: sum; min-width: 0; font-size: var(--fs-s); line-height: 1.15; font-variant-numeric: tabular-nums; text-wrap: balance; }
-.battle-act__sum { color: #ffe1d6; }
+/* Why a bar action can't be done (or "done" / "rests" once the bar is used), under its name. */
+.battle-act__why { grid-area: sum; min-width: 0; font-size: var(--fs-s); line-height: 1.15; font-variant-numeric: tabular-nums; text-wrap: balance; }
 .battle-act__why { color: #fff; font-weight: 700; }
-.battle-act__sum:empty, .battle-act__why:empty { display: none; }
+.battle-act__why:empty { display: none; }
 .battle-act__num { grid-area: num; display: inline-flex; align-items: center; gap: 0.25rem; font-size: 1.9rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .battle-act__num .glyph { width: 0.7em; height: 0.7em; }
 .battle-act__num .battle-act__skull { color: #fff2c4; }
@@ -725,7 +724,8 @@
 .battle-card__about {
   min-height: 0;
   border-radius: 0 0 calc(var(--card-w) * 0.055) calc(var(--card-w) * 0.055);
-  padding: calc(var(--card-w) * 0.115) calc(var(--card-w) * 0.07) calc(var(--card-w) * 0.025);
+  /* The name banner hangs about 0.077 card-widths into the top of this panel: the rest of the top pad matches the bottom, so the text sits midway between the banner and the card's foot. */
+  padding: calc(var(--card-w) * 0.11) calc(var(--card-w) * 0.07) calc(var(--card-w) * 0.033);
   display: flex;
   flex-wrap: wrap;
   align-content: center;
@@ -955,7 +955,7 @@
   }
   /* A narrow button: the sum runs under all of it, smaller, so a long one is two lines at most. */
   .battle-act--attack { column-gap: 0.4rem; padding-inline: 0.5rem; grid-template-areas: "name num" "sum sum" "glow glow" "rider rider"; }
-  .battle-act__sum, .battle-act__why { font-size: var(--fs-xs); padding-top: 1px; }
+  .battle-act__why { font-size: var(--fs-xs); padding-top: 1px; }
   .battle-act__name { font-size: var(--fs-l); }
   .battle-dialog h2 { font-size: var(--fs-l); }
   /* The hand rests lower here (ui/handLayout.js handShows) so the plates clear it; should one still grow into it, it is its statuses that go under, not what its enemy will do. */

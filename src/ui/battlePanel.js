@@ -59,7 +59,7 @@ import {
   battleTable, choiceButtons, describeBattleStatus, battleTermPills, describeHint, keepDue, keepToggled, pickChoice, shownOf, startChoice, tagNote, tagAffix, tagGlyph, tagTrait, turnIsSpent,
 } from './battleText.js';
 import { battleFx, effectsAt, ribbonsOf, soundsOf, visualsAt, FX } from './battleFx.js';
-import { createCardFace } from './cardFace.js';
+import { cardPicture, createCardFace } from './cardFace.js';
 import { cardFaceOf } from './eventText.js';
 import { createBattleHand } from './battleHand.js';
 import { createFrameGate } from '../core/frameGate.js';
@@ -544,7 +544,7 @@ export function createBattlePanel(el, handlers, report) {
     return b;
   }
   // (`rider`: the shorts of the riders and links the gear puts on it, ui/battleText.js barRiders; `why` takes its place when refused.)
-  const attackEl = actButton('attack', ['name', 'sum', 'why', 'num', 'glow', 'rider']);
+  const attackEl = actButton('attack', ['name', 'why', 'num', 'glow', 'rider']);
   const guardEl = actButton('guard', ['name', 'why', 'num', 'glow', 'rider']);
   const skillEl = actButton('skill', ['name', 'why', 'num', 'glow', 'rider']);
   /** What a bar button says of itself: its label, whether it can be pressed, and "used" once the bar is. */
@@ -558,13 +558,12 @@ export function createBattlePanel(el, handlers, report) {
   }
   /** What a bar button says once the bar is used: the move done ("done"), or the others ("rests", till next turn). */
   const usedWord = (x) => (x.taken ? 'done' : 'rests');
-  /** Fill the Attack button (ui/battleText.js battleAttackButton): its verb, what it would deal, how that adds up, or why not. */
+  /** Fill the Attack button (ui/battleText.js battleAttackButton): its verb, what it would deal, or why not. How that adds up (its `sum`) is left to its label: the number says enough. */
   function renderAttack(a) {
-    const [name, sum, why, num, glow, rider] = attackEl.children;
+    const [name, why, num, glow, rider] = attackEl.children;
     setText(glow, a.glow ? `+${a.glow} Glow` : '');
     setText(rider, a.why || a.used ? '' : a.rider);
     setText(name, a.verb);
-    setText(sum, a.why ? '' : a.sum);
     setText(why, a.used ? usedWord(a) : a.why);
     const reads = `${a.damage ?? ''}|${a.lethal}`;
     if (num.dataset.reads !== reads) {
@@ -612,6 +611,7 @@ export function createBattlePanel(el, handlers, report) {
   const weaponEl = el.dialog.querySelector('#battle-weapon');
   const weaponArt = el.dialog.querySelector('#battle-weapon-art');
   const weaponName = el.dialog.querySelector('#battle-weapon-name');
+  const weaponPicture = el.dialog.querySelector('#battle-weapon-picture');
   let weaponShown;
   function renderWeapon(id) {
     if (!weaponEl || id === weaponShown) return;
@@ -623,6 +623,19 @@ export function createBattlePanel(el, handlers, report) {
     // A drawn picture of our own (pure strings from ui/iconArt.js); none bare-handed.
     const pic = w.id ? itemIcon(w.id) : null;
     if (weaponArt) weaponArt.innerHTML = pic ? iconSvg(pic, 'icon-art battle-weapon__pic') : '';
+    // On a wide screen the card wears its skill's picture across its top (css/weapon.css); none bare-handed.
+    if (weaponPicture) weaponPicture.replaceChildren(...(w.skill ? [cardPicture(w.skill)] : []));
+  }
+  /** Energy as a row of pips, lit for what is left, and "/3 energy" (shown on a wide screen: css/weapon.css). More than a turn's, held over, adds pips. */
+  function renderEnergyPips(energy, max) {
+    const pips = el.energy.querySelector('.battle-orb__pips');
+    const of = el.energy.querySelector('.battle-orb__of');
+    if (!pips || !of) return;
+    const n = Math.max(energy, max);
+    while (pips.children.length < n) pips.append(part('i', 'battle-orb__pip'));
+    while (pips.children.length > n) pips.lastChild.remove();
+    [...pips.children].forEach((p, i) => p.classList.toggle('is-lit', i < energy));
+    setText(of, `/${max} energy`);
   }
   /** The lantern's Glow as five pips (battleGlow): lit, and those what is shown would give (coming) or take (going). */
   function renderGlow(g) {
@@ -673,6 +686,7 @@ export function createBattlePanel(el, handlers, report) {
     setText(el.energy.firstElementChild, String(table.energy));
     el.energy.setAttribute('aria-label', `Energy ${table.energy} of ${table.maxEnergy}`);
     el.energy.classList.toggle('is-empty', table.energy === 0);
+    renderEnergyPips(table.energy, table.maxEnergy);
     // The orb's gold: the share of this turn's energy left (more than a turn's, held over, fills it).
     el.energy.style.setProperty('--fill', String(table.maxEnergy > 0 ? Math.min(1, table.energy / table.maxEnergy) : 0));
     for (const [pile, n, what] of [[el.drawPile, table.draw, 'Draw pile'], [el.discardPile, table.discard, 'Discard pile']]) {

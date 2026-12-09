@@ -215,6 +215,40 @@ function numbersOf(n) {
 }
 
 /**
+ * Card `cardId`'s picture, as a node: its painted art (`assets/cards`), else its drawn scene, else the glyph of
+ * its `art` kind. Also the weapon card's picture (its skill's: ui/battlePanel.js renderWeapon).
+ */
+export function cardPicture(cardId, artKind = 'trick') {
+  const imgUrl = cardImage(cardId);
+  if (imgUrl) {
+    const img = document.createElement('img');
+    img.className = 'battle-card__img';
+    img.src = imgUrl;
+    img.alt = '';
+    img.decoding = 'async';
+    img.draggable = false;
+    img.setAttribute('aria-hidden', 'true');
+    return img;
+  }
+  const scene = cardScene(cardId);
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  if (scene) {
+    ensureCardArtDefs(document);
+    svg.setAttribute('viewBox', '0 0 134 100');
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+    svg.setAttribute('class', 'battle-card__scene');
+    svg.innerHTML = scene;
+  } else {
+    svg.setAttribute('viewBox', '0 0 100 100');
+    const path = document.createElementNS(SVG, 'path');
+    path.setAttribute('d', GLYPHS[artKind] ?? GLYPHS.trick);
+    svg.append(path);
+  }
+  return svg;
+}
+
+/**
  * @param {{ id?: string, card?: string, title: string, cost: number, about: string, art: string,
  *   kind: 'gear' | 'technique' | 'charged', honed?: boolean, charges?: number | null,
  *   rarity?: string, school?: string | null, numbers?: object | null }} c `rarity`: its gem, edge and foot (data/battleCards.js RARITIES);
@@ -229,35 +263,7 @@ export function createCardFace(c, tag = 'span') {
   const cost = span('battle-card__cost', String(c.cost));
   cost.setAttribute('aria-hidden', 'true');
   const art = span('battle-card__art');
-  const cardId = c.id ?? c.card;
-  const imgUrl = cardImage(cardId);
-  if (imgUrl) {
-    const img = document.createElement('img');
-    img.className = 'battle-card__img';
-    img.src = imgUrl;
-    img.alt = '';
-    img.decoding = 'async';
-    img.draggable = false;
-    img.setAttribute('aria-hidden', 'true');
-    art.append(img);
-  } else {
-    const scene = cardScene(cardId);
-    const svg = document.createElementNS(SVG, 'svg');
-    svg.setAttribute('aria-hidden', 'true');
-    if (scene) {
-      ensureCardArtDefs(document);
-      svg.setAttribute('viewBox', '0 0 134 100');
-      svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-      svg.setAttribute('class', 'battle-card__scene');
-      svg.innerHTML = scene;
-    } else {
-      svg.setAttribute('viewBox', '0 0 100 100');
-      const path = document.createElementNS(SVG, 'path');
-      path.setAttribute('d', GLYPHS[c.art] ?? GLYPHS.trick);
-      svg.append(path);
-    }
-    art.append(svg);
-  }
+  art.append(cardPicture(c.id ?? c.card, c.art));
   setCardNumbers(el, c.numbers ?? null, art);
   const gem = span('battle-card__gem');
   gem.setAttribute('aria-hidden', 'true');

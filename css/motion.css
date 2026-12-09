@@ -151,8 +151,8 @@
   .hud-button { transition: border-color 0.15s, color 0.15s, background-color 0.15s, transform 0.16s var(--ease-spring), box-shadow 0.16s; }
   .hud-button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 5px 12px rgba(0, 0, 0, 0.45); }
   .hud-button:active:not(:disabled) { transform: translateY(1px) scale(0.98); transition-duration: 0.05s; }
-  .hud-button--primary, .battle-basic--end { position: relative; overflow: hidden; }
-  .hud-button--primary::after, .battle-basic--end::after {
+  .hud-button--primary { position: relative; overflow: hidden; }
+  .hud-button--primary::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -160,7 +160,7 @@
     translate: -110% 0;
     pointer-events: none;
   }
-  .hud-button--primary:hover:not(:disabled)::after, .battle-basic--end:hover:not(:disabled)::after { translate: 110% 0; transition: translate 0.6s ease-out; }
+  .hud-button--primary:hover:not(:disabled)::after { translate: 110% 0; transition: translate 0.6s ease-out; }
   /* Set out waits for you: a slow glow. */
   .sanctuary-dialog[open] #set-out { animation: beckon 2.6s 1.4s ease-in-out infinite; }
 

@@ -788,12 +788,13 @@ export function battleSkillButton(battle, selected = firstFoe(battle)) {
 }
 
 /**
- * The weapon in hand, as the card the bar is drawn on: `{ id, name, label }` (`id` null bare-handed, named
+ * The weapon in hand, as the card the bar is drawn on: `{ id, name, skill, label }` (`id` null bare-handed, named
  * "Bare hands"). `label` says what the card is, for a screen reader.
  */
 export function battleWeapon(id) {
   const name = id ? itemDef(id)?.name ?? 'Weapon' : 'Bare hands';
-  return { id: id ?? null, name, label: `${name}: Attack, Guard${id ? ' or its skill' : ''}, one of them a turn` };
+  // `skill`: its skill's card, whose picture the weapon card wears on a wide screen.
+  return { id: id ?? null, name, skill: id ? itemDef(id)?.skill?.card ?? null : null, label: `${name}: Attack, Guard${id ? ' or its skill' : ''}, one of them a turn` };
 }
 
 /**

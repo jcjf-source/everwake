@@ -630,7 +630,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   white-space: nowrap;
 }
 
-/* Health: a bar filled to --hp (0..1) with the number on it; brighter when low. */
+/* Health: a bar filled to --hp (0..1) with the number on it; brighter when low. Flat and squared off, as the bars in a fight: one colour, a darker band at its foot. */
 .hud-status--health {
   min-width: 13rem;
   padding: 0.3rem 0.7rem;
@@ -640,17 +640,18 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   color: var(--cream-50);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
   border: 1px solid rgba(214, 120, 96, 0.5);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-xs);
   background:
     linear-gradient(to right, transparent calc(var(--hp, 1) * 100%), #0c1210 0) no-repeat,
-    linear-gradient(180deg, #b0503e, #7c3226);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    linear-gradient(to top, rgba(0, 0, 0, 0.16) 4px, transparent 0),
+    #a84c3a;
 }
 .hud-status--health[data-low] {
   border-color: rgba(240, 120, 96, 0.95);
   background:
     linear-gradient(to right, transparent calc(var(--hp, 1) * 100%), #0c1210 0) no-repeat,
-    linear-gradient(180deg, #d85a40, #a03524);
+    linear-gradient(to top, rgba(0, 0, 0, 0.16) 4px, transparent 0),
+    #d0583f;
   animation: health-low 1.6s ease-in-out infinite;
 }
 @keyframes health-low {
@@ -704,7 +705,7 @@ body:not(:has(#coords-toggle[aria-pressed="true"])) #player-status {
   letter-spacing: 0.04em;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
   border: 1px solid rgba(163, 175, 168, 0.35);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-xs);
   background:
     linear-gradient(to right, var(--fill) calc(var(--wake, 0) * 100%), transparent 0) no-repeat,
     #0c1210;
