@@ -220,13 +220,16 @@ test('in a fight a card says what it comes to, a line for each number, and only 
   assert.deepEqual(said('Strike, +1 attack.', null), ['', 'Strike, +1 attack.'], 'outside a fight, as written');
   assert.deepEqual(said('Strike, +1 attack.', { damage: 6 }), ['Deal 6', '']);
   assert.deepEqual(said('Strike, and Bleed 3.', { damage: 4, status: { bleed: 3 } }), ['Deal 4 / Bleed 3', '']);
-  assert.deepEqual(said('Strike, 6 block, and Stagger for 1 turn.', { damage: 3, block: 6, status: { staggered: 1 } }), ['Deal 3 / 6 block / Stagger 1 turn', '']);
+  assert.deepEqual(said('Strike, 6 block, and Stagger for 1 turn.', { damage: 3, block: 6, status: { staggered: 1 } }), ['Deal 3 / Block 6 / Stagger 1 turn', '']);
   assert.deepEqual(said('Strike every enemy, +2 attack.', { damage: 7 }), ['Deal 7 to all', '']);
   assert.deepEqual(said('A spell: 3 damage, and Burn 3. Loud. Kindled (1 Glow): Burn 5.', { damage: 4, spell: true, status: { burn: 3 } }), ['Deal 4 / Burn 3', 'Loud. Kindled (1 Glow): Burn 5.'], 'a maybe is never taken for said');
   assert.deepEqual(said('Strike; +2 attack for each Bleed on the enemy.', { damage: 4 }), ['Deal 4', '+2 attack for each Bleed on the enemy.']);
   assert.deepEqual(said('A spell: 6 damage, you heal what it takes, and Expose for 2 turns. Very loud.', { damage: 6, spell: true, status: { exposed: 2 } }), ['Deal 6 / Expose 2 turns', 'You heal what it takes. Very loud.']);
   assert.deepEqual(said('Strike an enemy, +2 attack, and every other, −1 attack.', { damage: 8 }), ['Deal 8', 'Strike an enemy, +2 attack, and every other, −1 attack.'], 'a sentence it can’t read stays whole');
-  assert.deepEqual(said('Heal 4, and 4 block.', { block: 4 }), ['4 block', 'Heal 4.']);
+  assert.deepEqual(said('Heal 4, and 4 block.', { block: 4 }), ['Block 4', 'Heal 4.']);
+  // Every line is word first, so two side by side read apart (Lunge: "Deal 4" and "Block 4", never "Deal 44 block").
+  assert.deepEqual(said('Strike, and 3 block.', { damage: 4, block: 4 }), ['Deal 4 / Block 4', '']);
+  assert.ok(aboutLines('Strike, and 3 block.', { damage: 4, block: 4 }).lines.every((l) => l.before.trim()), 'each line starts with its word');
   assert.deepEqual(said('Strike. Reach: a countering enemy can’t answer it.', { damage: 5, lethal: true }), ['Deal 5', 'Reach.']);
   assert.equal(aboutLines('Strike.', { damage: 5, lethal: true }).lines[0].lethal, true);
 });
