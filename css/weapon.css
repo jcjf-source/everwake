@@ -376,40 +376,167 @@
   .battle-weapon .battle-glow__pips { order: 1; flex-direction: column-reverse; gap: 10px; }
   .battle-weapon .battle-glow__pip { width: 11px; height: 11px; }
   .battle-weapon .battle-glow__name { order: 2; writing-mode: vertical-rl; transform: rotate(180deg); }
-  /* Energy and the cards played: a row of their own over the hand, beside the card. */
-  .battle-corner--l { position: static; display: contents; }
-  /* (Out of the phone grid's areas: a placed child of a grid is set against its area, which here is none.) */
-  .battle-dialog .battle-orb {
-    grid-area: auto;
-    position: absolute;
-    z-index: 3;
-    left: calc(var(--corner-l) + var(--weapon-w) + 24px);
-    bottom: calc(var(--hand-h) + 10px);
-    width: auto;
-    min-width: 10.5rem;
-    height: auto;
-    min-height: 34px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 2px 10px;
-    overflow: visible;
-    border-radius: var(--r-xs);
-    border: 1px solid rgba(143, 150, 143, 0.3);
-    background: rgba(13, 20, 18, 0.72);
-    box-shadow: none;
-  }
-  .battle-dialog .battle-orb::before, .battle-dialog .battle-orb::after, .battle-dialog .battle-orb__wave, .battle-dialog .battle-orb > span:first-of-type { display: none; }
-  .battle-dialog .battle-orb b { order: 1; font-size: var(--fs-xl); }
-  .battle-dialog .battle-orb .battle-orb__pips { order: 0; display: inline-flex; gap: 4px; }
-  .battle-dialog .battle-orb .battle-orb__of { order: 2; display: inline; font-family: var(--font-ui); font-size: var(--fs-s); font-weight: 400; letter-spacing: 0; text-transform: none; color: #a3afa8; text-shadow: none; }
-  /* An energy pip: a pewter hexagon, filled while it is there to spend. */
-  .battle-orb__pip { width: 15px; height: 17px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #2a3230; }
-  .battle-orb__pip.is-lit { background: linear-gradient(135deg, #eef2f3, #a9b8bf 55%, #7d8e96); }
-  .battle-plays { position: absolute; left: calc(100% + 24px + 10.5rem + 12px); bottom: calc(var(--hand-h) + 10px - var(--corner-b)); min-height: 34px; }
-  /* The draw pile stands over the discard pile, at the right. */
-  .battle-pilebox--draw { grid-area: auto; position: absolute; z-index: 3; right: max(20px, env(safe-area-inset-right, 0px)); bottom: calc(var(--corner-b) + var(--card-w) * 0.63 + 1.6rem + 16px); }
 }
+/* ---------------------------------------------------------------- two corners (2026-12-09) */
+
+/* The bottom edge held by two corners, the hand centred between, in the order a turn goes:
+   weapon card -> draw pile -> the turn's dock -> [hand] -> discard pile -> End turn (Keep small over it).
+   Flee is small and dim at the top, away from End turn. The charged cards are tucked behind the weapon
+   card's top edge, their names and charges showing. The mockups and the vote behind it:
+   tools/browser/mockups/combat-layout/ (#1, "Two Corners"). */
+
+/* Flee: a way out, not a deed; out of the thumb's way at the top right. */
+.battle-basics .battle-basic[data-kind="flee"] {
+  position: fixed; z-index: 30; top: 10px; right: max(14px, env(safe-area-inset-right, 0px));
+  min-height: 44px; width: auto; padding: 0 0.9rem;
+  font-size: var(--fs-s); color: #8f968f; opacity: 0.85;
+}
+.battle-basics .battle-basic[data-kind="flee"]:hover:not([data-disabled]) { opacity: 1; }
+
+/* The charged cards: tabs behind the weapon card's top edge, the first a touch turned, the next a touch lower. */
+.battle-dialog .battle-pouch {
+  --card-w: 120px;
+  position: absolute; z-index: -1; left: 10px; right: 10px; bottom: calc(100% - 16px);
+  display: flex; align-items: flex-end; justify-content: flex-start;
+  margin: 0; max-width: none; flex-wrap: nowrap; gap: 0;
+}
+.battle-dialog .battle-pouch[hidden] { display: none; }
+.battle-dialog .battle-pouch .battle-belt-card { width: 48%; flex: none; display: block; transform: none; }
+.battle-dialog .battle-pouch .battle-belt-card + .battle-belt-card { margin-left: -4%; }
+.battle-dialog .battle-pouch .battle-belt-card:nth-child(1) { transform: rotate(-2.5deg); transform-origin: 100% 100%; z-index: 2; }
+.battle-dialog .battle-pouch .battle-belt-card:nth-child(2) { transform: translateY(9px) rotate(2deg); transform-origin: 0 100%; z-index: 1; }
+.battle-dialog .battle-pouch .battle-belt-card:nth-child(3) { transform: translateY(4px) rotate(-1deg); }
+.battle-dialog .battle-pouch .battle-belt-card:hover, .battle-dialog .battle-pouch .battle-belt-card:focus-visible { transform: translateY(-6px); z-index: 3; }
+.battle-dialog .battle-pouch .battle-card { position: relative; width: 100%; height: 64px; display: block; border-radius: 6px 6px 0 0; }
+.battle-dialog .battle-pouch .battle-card__art { position: absolute; inset: 0; border-radius: 6px 6px 0 0; }
+.battle-dialog .battle-pouch .battle-card__art svg.battle-card__scene { height: 100%; }
+.battle-dialog .battle-pouch .battle-card__numbers, .battle-dialog .battle-pouch .battle-card__about,
+.battle-dialog .battle-pouch .battle-card__cost, .battle-dialog .battle-pouch .battle-card__gem { display: none; }
+.battle-dialog .battle-pouch .battle-card__name {
+  display: flex; justify-content: flex-start; top: 5px; bottom: auto; left: 5px; right: 5px;
+  padding: 3px 34px 3px 8px; font-size: var(--fs-s); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.battle-dialog .battle-pouch .battle-belt-card__uses { position: absolute; z-index: 6; top: 12px; right: 13px; gap: 3px; }
+.battle-dialog .battle-pouch .battle-belt-card__pip { width: 8px; height: 8px; }
+
+/* The turn's dock: the energy left over the cards played, one badge. */
+.battle-dock {
+  display: flex; flex-direction: column; align-items: stretch;
+  border: 1px solid rgba(143, 150, 143, 0.35); border-radius: var(--r-xs);
+  background: rgba(13, 20, 18, 0.86); box-shadow: 0 8px 16px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+}
+.battle-dock > .battle-plays { position: static; justify-self: auto; border: 0; border-top: 1px solid rgba(143, 150, 143, 0.3); border-radius: 0; background: none; justify-content: center; }
+/* Energy as a row of pewter hexagons and its count, not an orb. */
+.battle-dialog .battle-dock .battle-orb {
+  grid-area: auto; position: static; width: auto; min-width: 0; height: auto; min-height: 34px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 12px;
+  overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+.battle-dialog .battle-dock .battle-orb::before, .battle-dialog .battle-dock .battle-orb::after,
+.battle-dialog .battle-dock .battle-orb__wave, .battle-dialog .battle-dock .battle-orb > span:first-of-type { display: none; }
+.battle-dialog .battle-dock .battle-orb b { order: 1; font-size: var(--fs-xl); line-height: 1; }
+.battle-dialog .battle-dock .battle-orb .battle-orb__pips { order: 0; display: inline-flex; gap: 4px; }
+.battle-dialog .battle-dock .battle-orb .battle-orb__of { display: none; }
+.battle-orb__pip { width: 15px; height: 17px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #2a3230; }
+.battle-orb__pip.is-lit { background: linear-gradient(135deg, #eef2f3, #a9b8bf 55%, #7d8e96); }
+
+/* A wide screen, or a phone on its side: the two corners at the bottom edge. */
+@media (min-width: 860px), (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
+  .battle-stage { --corner-l: max(20px, env(safe-area-inset-left, 0px)); --corner-b: max(16px, env(safe-area-inset-bottom, 0px)); }
+  /* Left: the draw pile right of the weapon card, then the dock, both standing on the bottom edge. */
+  .battle-dialog .battle-corner--l {
+    position: absolute; z-index: 3; display: flex; align-items: flex-end; gap: 14px;
+    left: calc(var(--corner-l) + var(--weapon-w) + 16px); bottom: var(--corner-b);
+  }
+  .battle-dialog .battle-corner--l .battle-pilebox--draw { position: static; }
+  .battle-dock > .battle-plays { min-height: 34px; padding: 2px 12px; }
+  /* Right: the discard pile, then End turn at the very corner with Keep small over it. */
+  .battle-dialog .battle-corner--r { position: absolute; bottom: var(--corner-b); right: max(20px, env(safe-area-inset-right, 0px)); display: flex; align-items: flex-end; gap: 16px; }
+  .battle-dialog .battle-pilebox--discard { order: -1; }
+  .battle-dialog .battle-basics { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .battle-basics .battle-basic--keep { order: 1; min-height: 44px; width: 7.5rem; font-size: var(--fs-m); padding: 0 0.8rem; }
+  .battle-basics .battle-basic--end { order: 2; min-height: 5.6rem; width: 11.5rem; font-size: var(--fs-xxl); }
+  .battle-basics .battle-basic--end .battle-basic__more { font-size: var(--fs-m); }
+}
+@media (min-width: 860px) and (min-height: 501px) and (pointer: fine), (min-width: 860px) and (min-height: 761px) {
+  .battle-pilebox span { display: block; }
+}
+
+/* A phone on its side: the compact weapon card drops into the bottom-left corner. */
+@media (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
+  .battle-stage { --weapon-w: min(12.5rem, calc(24vw - 20px)); --corner-l: max(14px, env(safe-area-inset-left, 0px)); --corner-b: max(10px, env(safe-area-inset-bottom, 0px)); }
+  .battle-barrow { left: var(--corner-l); bottom: var(--corner-b); width: var(--weapon-w); }
+  .battle-dialog .battle-corner--l { gap: 10px; left: calc(var(--corner-l) + var(--weapon-w) + 12px); }
+  .battle-dialog .battle-corner--r { gap: 12px; right: max(14px, env(safe-area-inset-right, 0px)); }
+  .battle-dialog .battle-dock .battle-orb { padding: 3px 8px; gap: 5px; }
+  .battle-dialog .battle-dock .battle-orb b { font-size: var(--fs-l); }
+  .battle-orb__pip { width: 11px; height: 13px; }
+  .battle-dock > .battle-plays { min-height: 30px; padding: 2px 8px; letter-spacing: 0.08em; }
+  .battle-basics .battle-basic--keep { min-height: 44px; width: 5.5rem; font-size: var(--fs-s); }
+  .battle-basics .battle-basic--end { min-height: 60px; width: 8.6rem; font-size: var(--fs-l); }
+  .battle-basics .battle-basic--end .battle-basic__more { font-size: var(--fs-s); }
+  .battle-basics .battle-basic[data-kind="flee"] { top: 4px; }
+  /* The whole card shows: the hand's layer stands clear of the bottom by what was hidden. */
+  #battle-hand { inset: 52px 0 40px 0; }
+  .battle-weapon .battle-glow { gap: 3px; padding: 2px 4px; }
+  .battle-weapon .battle-glow__pips { gap: 3px; }
+  .battle-weapon .battle-glow__pip { width: 8px; height: 8px; }
+  .battle-dialog .battle-pouch { --card-w: 84px; bottom: calc(100% - 12px); left: 4px; right: 4px; }
+  .battle-dialog .battle-pouch .battle-belt-card { width: 52%; }
+  .battle-dialog .battle-pouch .battle-belt-card + .battle-belt-card { margin-left: -6%; }
+  .battle-dialog .battle-pouch .battle-belt-card:nth-child(2) { transform: translateY(3px) rotate(1.5deg); }
+  .battle-dialog .battle-pouch .battle-card { height: 40px; }
+  .battle-dialog .battle-pouch .battle-card__name { top: 3px; padding: 2px 22px 2px 6px; font-size: var(--fs-xs); letter-spacing: 0; }
+  .battle-dialog .battle-pouch .battle-belt-card__uses { top: 8px; right: 8px; gap: 2px; }
+  .battle-dialog .battle-pouch .battle-belt-card__pip { width: 5px; height: 5px; }
+}
+
+/* A phone held upright: the weapon as one slim strip over the hand, and a rail at the foot:
+   draw | dock (left), discard | Keep over End turn (right). */
+@media (max-width: 859px) and (min-height: 501px) {
+  /* (The fight drawn this much higher, under the title: ui/battlePanel.js coverOf. And a size larger: the arena
+     runs past the screen's sides, where there is only ground.) */
+  .battle-stage { --rail-h: 104px; --fight-lift: 130px; grid-template-rows: auto minmax(0, 1fr) auto calc(var(--hand-h) + var(--rail-h)); }
+  .battle-arena { width: 118%; margin-left: -9%; justify-self: start; }
+  #battle-hand { inset: 0 0 var(--rail-h) 0; }
+  .battle-controls { grid-template-columns: minmax(0, 1fr); grid-template-areas: "say" "bar"; padding-top: 34px; }
+  .battle-say { min-height: 0; }
+  .battle-weapon { margin-top: 40px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "head bar glow"; gap: 6px; padding: 5px; }
+  .battle-weapon__art { display: none; }
+  .battle-weapon__head { width: 3.6rem; }
+  .battle-weapon__name { white-space: normal; font-size: var(--fs-s); line-height: 1.05; }
+  .battle-weapon .battle-actbar, .battle-weapon .battle-actbar[data-skill] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .battle-weapon .battle-act { min-height: 46px; padding: 2px 4px 2px 9px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "sum" "glow" "rider"; justify-items: center; text-align: center; }
+  .battle-weapon .battle-act--guard, .battle-weapon .battle-act--skill { padding-left: 9px; }
+  .battle-weapon .battle-act__name, .battle-weapon .battle-act--skill .battle-act__name, .battle-weapon .battle-act--guard .battle-act__name { font-size: var(--fs-s); line-height: 1.05; white-space: normal; }
+  .battle-weapon .battle-act__why, .battle-weapon .battle-act__sum { font-size: var(--fs-xs); }
+  .battle-weapon .battle-act[data-taken]::after { top: -6px; right: -4px; width: 16px; height: 16px; font-size: 9px; }
+  .battle-weapon .battle-glow { display: grid; grid-template-columns: auto auto; grid-template-areas: "name n" "pips pips"; justify-items: center; gap: 3px 5px; padding: 3px 6px; align-self: stretch; align-content: center; }
+  .battle-weapon .battle-glow__name { grid-area: name; font-size: 0.6rem; }
+  .battle-weapon .battle-glow__n { grid-area: n; font-size: var(--fs-m); }
+  .battle-weapon .battle-glow__pips { grid-area: pips; gap: 4px; }
+  .battle-weapon .battle-glow__pip { width: 7px; height: 7px; }
+  /* The rail: fixed, so the hand keeps the full width above it. */
+  .battle-dialog .battle-corner--l, .battle-dialog .battle-corner--r { position: fixed; z-index: 21; bottom: max(10px, env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-end; gap: 10px; }
+  .battle-dialog .battle-corner--l { left: 12px; }
+  .battle-dialog .battle-corner--r { right: 12px; }
+  .battle-dialog .battle-pilebox--discard { order: -1; }
+  .battle-pile { --pile-w: 46px; font-size: var(--fs-l); }
+  .battle-dialog .battle-dock .battle-orb { gap: 5px; padding: 4px 8px; }
+  .battle-dialog .battle-dock .battle-orb .battle-orb__pips { gap: 3px; }
+  .battle-orb__pip { width: 12px; height: 14px; }
+  .battle-dock > .battle-plays { min-height: 30px; padding: 2px 8px; letter-spacing: 0.06em; }
+  .battle-dialog .battle-basics { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 8.4rem; }
+  .battle-basics .battle-basic--keep { order: 1; min-height: 44px; font-size: var(--fs-s); align-self: flex-end; width: 5.4rem; }
+  .battle-basics .battle-basic--end { order: 2; grid-column: auto; min-height: 56px; font-size: var(--fs-l); }
+  .battle-dialog .battle-pouch { --card-w: 96px; bottom: calc(100% - 12px); left: 70px; right: 60px; }
+  .battle-dialog .battle-pouch .battle-card { height: 44px; }
+  .battle-dialog .battle-pouch .battle-card__name { top: 3px; padding: 2px 28px 2px 7px; font-size: var(--fs-xs); }
+  .battle-dialog .battle-pouch .battle-belt-card__uses { top: 9px; right: 10px; }
+  .battle-basics .battle-basic[data-kind="flee"] { top: 8px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .battle-weapon .battle-act { transition: none; }
 }

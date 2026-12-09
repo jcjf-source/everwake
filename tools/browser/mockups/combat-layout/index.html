@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Combat layout mockups</title>
+<meta name="claude:search" content="A gallery of five layout mockups for a card-battle game's combat screen, each shown on a desktop, a phone held sideways and a phone held upright, beside the current layout. Each mockup names where the hand, weapon, piles, buttons and consumable items go. It reads like a design review board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Text:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet design review, the game's own dusk.
+   IDEA: a review table with five boards laid out, each a mockup pinned in its three sizes.
+   PICTURE: the screenshots themselves, large; portrait standing beside the two landscapes.
+   COLOUR and TYPE: the game's teal-black ground, slate plates, parchment ink; Crimson Text titles, Source Sans body.
+   LAYOUT: tab strip of six boards (Now + 5); each board: verdict line, three shots, notes. */
+:root{color-scheme:dark;--bg:#0c1615;--plate:#17211f;--edge:#2b3a36;--ink:#e9e2cf;--dim:#a3afa8;--gold:#d9b46a;--teal:#1d4b4c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#18403f 0,var(--bg) 60%) fixed;color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+header{padding:clamp(24px,4vw,48px) max(5vw,16px) 8px;max-width:1400px;margin:auto}
+h1{font:700 clamp(32px,4vw,48px)/1.05 "Crimson Text",Georgia,serif;margin:0 0 8px;text-wrap:balance}
+header p{color:var(--dim);margin:0;max-width:70ch}
+nav{position:sticky;top:0;z-index:5;background:rgba(12,22,21,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--edge)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);max-width:1400px;margin:auto;scroll-snap-type:x mandatory}
+.tabs button{flex:none;scroll-snap-align:start;min-height:44px;padding:8px 16px;border:1px solid var(--edge);border-radius:4px;background:var(--plate);color:var(--dim);font:600 17px "Crimson Text",Georgia,serif;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--gold);box-shadow:inset 0 -3px 0 var(--gold)}
+.tabs button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.tabs small{font:400 13px "Source Sans 3",sans-serif;color:var(--gold);margin-left:6px}
+main{max-width:1400px;margin:auto;padding:20px max(5vw,16px) 64px}
+.board{display:none}.board.on{display:block}
+.board h2{font:700 clamp(28px,3vw,40px)/1.05 "Crimson Text",Georgia,serif;margin:0 0 6px}
+.lede{color:var(--dim);margin:0 0 18px;max-width:80ch}
+.shots{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.land{display:grid;gap:16px}
+figure{margin:0;background:var(--plate);border:1px solid var(--edge);border-radius:6px;padding:8px}
+figure img{display:block;width:100%;height:auto;border-radius:3px;cursor:zoom-in}
+figcaption{font-size:13px;color:var(--dim);padding:6px 2px 0}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:18px}
+.note{background:var(--plate);border:1px solid var(--edge);border-radius:6px;padding:12px 14px}
+.note b{display:block;font:700 18px "Crimson Text",Georgia,serif;color:var(--gold);margin-bottom:2px}
+.note p{margin:0;font-size:15px}
+.zoom{position:fixed;inset:0;z-index:9;background:rgba(5,10,10,.94);display:none;place-items:center;padding:16px;cursor:zoom-out}
+.zoom.on{display:grid}.zoom img{max-width:100%;max-height:100%;object-fit:contain}
+@media(max-width:760px){.shots{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.board.on{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Five layouts for the fight</h1>
+  <p>Four agents looked for inspiration (PC deckbuilders, phone card games, tabletop mats and UX principles); three more voted. Every mockup shares the two clear winners: <b>End turn</b> is the one big button in the bottom-right, and <b>Flee</b> moves to a small, dim button at the top. They differ in how the screen is framed and where the charged cards live. Click a shot to see it full size.</p>
+</header>
+<nav><div class="tabs" role="tablist" id="tabs"></div></nav>
+<main id="boards"></main>
+<div class="zoom" id="zoom"><img alt=""></div>
+<script>
+{
+const M=[
+ {id:'now',n:0,name:'Now',file:'0-now',tag:'',lede:'The current layout, for comparison.',notes:[['What the researchers saw','The bottom half is separate islands; energy and Plays are small and far from the hand; the charged cards float and read as a second hand; Flee is as big as End turn.'],['Portrait','The top third is empty, the controls are six stacked bands and End turn sits mid-screen.'],['Phone sideways','The hand is cut off, the energy orb is huge and the charged cards are stranded at the right.']]},
+ {id:'two-corners',n:1,name:'Two Corners',file:'1-two-corners',tag:'most votes',lede:'The bottom edge is held by two corners with the hand centred between: weapon and draw pile on the left, discard and End turn on the right. Reads left to right in the order a turn happens.',notes:[['Charged cards','Tucked behind the top of the weapon card, only their name strip and use dots peeking out, like kit slid under it.'],['Budget','Energy pips and Plays merge into one badge at the hand’s left, by the draw pile.'],['Watch','The hand gets less room between the corners, so cards overlap more on desktop.']]},
+ {id:'satchel',n:2,name:'Wanderer’s Satchel',file:'2-satchel',tag:'',lede:'The same two corners, but the charged cards leave the card table altogether and hang on the wanderer.',notes:[['Charged cards','Round tokens on a leather strap under the wanderer’s health bar: the picture in a circle, cost, and a coin with the uses left. Tap for the full card.'],['Budget','Plays over energy, stacked by the draw pile.'],['Watch','They sit in the fight, so they move with the figure and take room from the scene on a short phone.']]},
+ {id:'bookends',n:3,name:'Bookends',file:'3-bookends',tag:'',lede:'Symmetry: the tall weapon card on the left is mirrored by a matching column on the right holding Keep, a big End turn and the discard pile.',notes:[['Charged cards','A small rack labelled “Charged” at the hand’s right end: each a short tab with picture, name and use dots. On a phone, a tray in the bottom rail.'],['Budget','One plaque of energy and Plays centred over the hand.'],['Watch','The rack narrows the hand on desktop; the right column’s End turn has a lot of empty plate.']]},
+ {id:'top-belt',n:4,name:'Top Belt',file:'4-top-belt',tag:'',lede:'The charged cards move right out of the way, into a slim bar along the top. On a phone held sideways the controls become rails down both edges.',notes:[['Charged cards','Round slots in the top bar beside “Battle · Turn 1”, with use dots and a dashed empty slot, so you can see how many you can carry.'],['Budget','Energy and Plays together by the draw pile.'],['Watch','The items are far from your thumb and the hand: clean, but less inviting to use.']]},
+ {id:'lantern-mat',n:5,name:'Lantern Mat',file:'5-lantern-mat',tag:'most atmospheric',lede:'One stitched leather mat runs under everything that is yours, so the bottom half reads as one table rather than islands.',notes:[['Charged cards','Drawstring pouches on a strap along the mat’s top edge, each showing the card’s picture and stitched use dots.'],['Budget','Energy as three small lanterns (lit or guttered) with the number, and the Plays slots, in one plaque on the strap.'],['Watch','The mat is new art in the game’s look; it costs the arena a little height.']]}
+];
+const tabs=document.getElementById('tabs'),boards=document.getElementById('boards');
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+tabs.innerHTML=M.map(m=>`<button role="tab" id="t-${m.id}" aria-controls="b-${m.id}" data-id="${m.id}">${m.n?m.n+' · ':''}${esc(m.name)}${m.tag?`<small>${esc(m.tag)}</small>`:''}</button>`).join('');
+boards.innerHTML=M.map(m=>`<section class="board" role="tabpanel" id="b-${m.id}" aria-labelledby="t-${m.id}">
+ <h2>${m.n?m.n+'. ':''}${esc(m.name)}</h2><p class="lede">${esc(m.lede)}</p>
+ <div class="shots"><div class="land">
+  <figure><img loading="lazy" src="${m.file}-desktop.png" alt="${esc(m.name)} on a 1280 by 800 desktop"><figcaption>Desktop, 1280 × 800</figcaption></figure>
+  <figure><img loading="lazy" src="${m.file}-landscape.png" alt="${esc(m.name)} on a phone held sideways"><figcaption>Phone sideways, 844 × 390</figcaption></figure>
+ </div><figure><img loading="lazy" src="${m.file}-portrait.png" alt="${esc(m.name)} on a phone held upright"><figcaption>Phone upright, 390 × 844</figcaption></figure></div>
+ <div class="notes">${m.notes.map(([h,p])=>`<div class="note"><b>${esc(h)}</b><p>${esc(p)}</p></div>`).join('')}</div>
+</section>`).join('');
+const show=id=>{if(!M.some(m=>m.id===id))id='two-corners';
+ for(const b of tabs.children)b.setAttribute('aria-selected',b.dataset.id===id);
+ for(const s of boards.children)s.classList.toggle('on',s.id==='b-'+id);
+ document.getElementById('t-'+id).scrollIntoView({block:'nearest',inline:'nearest'});};
+tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b){location.hash=b.dataset.id;show(b.dataset.id);}});
+tabs.addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const ids=M.map(m=>m.id),cur=ids.indexOf(document.querySelector('[aria-selected=true]').dataset.id);const nx=ids[(cur+(e.key==='ArrowRight'?1:ids.length-1))%ids.length];location.hash=nx;show(nx);document.getElementById('t-'+nx).focus();});
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+show(location.hash.slice(1));
+const zoom=document.getElementById('zoom'),zi=zoom.querySelector('img');
+boards.addEventListener('click',e=>{if(e.target.tagName==='IMG'){zi.src=e.target.src;zi.alt=e.target.alt;zoom.classList.add('on');}});
+zoom.addEventListener('click',()=>zoom.classList.remove('on'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')zoom.classList.remove('on');});
+}
+</script>
+</body>
+</html>

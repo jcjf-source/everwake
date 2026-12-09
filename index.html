@@ -489,16 +489,14 @@
         <div class="battle-say">
           <p id="battle-message" class="battle-dialog__message" aria-live="polite"></p>
           <p id="battle-hint" class="battle-dialog__hint"></p>
-          <div id="battle-pouch" class="battle-pouch" role="group" aria-label="Pouch belt" hidden></div>
           <div id="battle-choice-row" class="battle-dialog__choices" hidden>
             <div id="battle-choices" class="battle-choices" role="group" aria-label="Choose" hidden></div>
             <button type="button" id="battle-cancel" class="hud-button battle-cancel" hidden>Cancel</button>
           </div>
         </div>
-        <!-- The turn's allowance: the cards played of the two, as sockets, and the weapon in hand as a card of its own:
-             its picture and name, its three moves (the bar), and the lantern's Glow as a cage of embers on its spine. -->
+        <!-- The weapon in hand as a card of its own: its picture and name, its three moves (the bar), and the
+             lantern's Glow as a cage of embers on its spine. -->
         <div class="battle-barrow">
-          <button type="button" id="battle-plays" class="battle-plays"><span class="battle-plays__name" aria-hidden="true">Plays</span><span class="battle-plays__pips" aria-hidden="true"></span><span class="battle-plays__free" aria-hidden="true"></span></button>
           <div id="battle-weapon" class="battle-weapon" role="group" aria-labelledby="battle-weapon-name">
             <span id="battle-weapon-picture" class="battle-weapon__picture" aria-hidden="true"></span>
             <div class="battle-weapon__head">
@@ -506,12 +504,18 @@
               <span class="battle-weapon__title"><span id="battle-weapon-name" class="battle-weapon__name">Bare hands</span><span class="battle-weapon__note" aria-hidden="true">One a turn</span></span>
             </div>
             <div id="battle-bar" class="battle-actbar" role="group" aria-label="The bar: Attack, Guard or your weapon’s skill, once a turn"></div>
+            <!-- The charged cards, tucked behind the weapon card's top edge: their names and charges show. -->
+            <div id="battle-pouch" class="battle-pouch" role="group" aria-label="Pouch belt" hidden></div>
             <button type="button" id="battle-glow" class="battle-glow"><span class="battle-glow__name" aria-hidden="true">Glow</span><span class="battle-glow__pips" aria-hidden="true"></span><span class="battle-glow__n" aria-hidden="true"></span></button>
           </div>
         </div>
         <div id="battle-corner-left" class="battle-corner battle-corner--l">
-          <div id="battle-energy" class="battle-orb" role="img"><b></b><span>Energy</span><i class="battle-orb__wave" aria-hidden="true"></i><span class="battle-orb__pips" aria-hidden="true"></span><span class="battle-orb__of" aria-hidden="true"></span></div>
           <div class="battle-pilebox battle-pilebox--draw"><button type="button" id="battle-draw" class="battle-pile"></button><span>Draw</span></div>
+          <!-- The turn's dock, at the hand's left end: the energy left to spend over the cards played of the two. -->
+          <div class="battle-dock">
+            <div id="battle-energy" class="battle-orb" role="img"><b></b><span>Energy</span><i class="battle-orb__wave" aria-hidden="true"></i><span class="battle-orb__pips" aria-hidden="true"></span><span class="battle-orb__of" aria-hidden="true"></span></div>
+            <button type="button" id="battle-plays" class="battle-plays"><span class="battle-plays__name" aria-hidden="true">Plays</span><span class="battle-plays__pips" aria-hidden="true"></span><span class="battle-plays__free" aria-hidden="true"></span></button>
+          </div>
         </div>
         <div id="battle-corner-right" class="battle-corner battle-corner--r">
           <div id="battle-basics" class="battle-basics" role="group" aria-label="Basic actions"></div>

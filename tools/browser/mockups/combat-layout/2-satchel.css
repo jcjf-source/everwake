@@ -1,0 +1,269 @@
+/* Mockup #2 "Wanderer's Satchel" (with 2-satchel.js). Layout only; the parts keep their look, but the charged cards. */
+
+/* ---------------------------------------------------------------- the satchel: round tokens on a strap under the player */
+
+#battle-pouch { display: none !important; }
+.sv-satchel {
+  --tok: 50px;
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px 0 22px;
+  height: calc(var(--tok) + 10px);
+  pointer-events: auto;
+}
+/* The strap: a short band of leather, stitched along both edges, a buckle at its left end. */
+.sv-satchel::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 18px;
+  transform: translateY(-50%);
+  border-radius: 4px 9px 9px 4px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 7px, rgba(0, 0, 0, 0.05) 7px 9px),
+    linear-gradient(#7d5636, #5e3e24 55%, #4a311c);
+  box-shadow: inset 0 1px 0 rgba(255, 222, 170, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.45), 0 0 0 1px #1c120a, 0 3px 6px rgba(0, 0, 0, 0.5);
+}
+.sv-satchel::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  width: 10px;
+  height: 22px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  border: 2px solid #b59a5a;
+  box-shadow: 0 0 0 1px #1c120a, inset 0 0 0 1px #1c120a;
+  background: linear-gradient(90deg, transparent 40%, #b59a5a 40% 60%, transparent 60%);
+}
+.sv-token {
+  --kind: var(--ew-attack, #8a4033);
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: var(--tok);
+  height: var(--tok);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #141c18;
+  box-shadow: 0 0 0 2.5px var(--kind), 0 0 0 4px #c9a95c, 0 0 0 5px #090e0c, 0 5px 10px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+.sv-token--skill { --kind: var(--ew-skill, #8a6f34); }
+.sv-token--guard { --kind: var(--ew-guard, #3f5d75); }
+.sv-token:hover { transform: translateY(-3px); }
+/* Stitching on the strap between the tokens shows as the strap's own; a token is a disc of its picture. */
+.sv-token__pic { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; }
+.sv-token__pic > svg, .sv-token__pic > img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.sv-token__pic::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.45) 100%); }
+/* Its uses left: a gold coin at its foot. Its cost: the card's diamond gem, small, at its brow. */
+.sv-token__uses {
+  position: absolute;
+  right: -7px;
+  bottom: -6px;
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font: 700 13px/1 var(--font-display);
+  color: #1a1408;
+  background: radial-gradient(circle at 40% 35%, #f8e6b0, #c9a95c 70%, #8a6f34);
+  box-shadow: 0 0 0 1.5px #090e0c, 0 2px 3px rgba(0, 0, 0, 0.5);
+}
+.sv-token__cost {
+  position: absolute;
+  left: -6px;
+  top: -5px;
+  width: 19px;
+  height: 19px;
+  display: grid;
+  place-items: center;
+  font: 700 11px/1 var(--font-display);
+  font-style: normal;
+  color: #f6ebd0;
+}
+.sv-token__cost::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  transform: rotate(45deg);
+  border-radius: 2px;
+  background: #18201c;
+  box-shadow: inset 0 0 0 1.5px #c9a95c, 0 0 0 1px #090e0c;
+}
+
+/* ---------------------------------------------------------------- the turn's budget: Plays over energy, as one block */
+
+.sv-budget { display: flex; flex-direction: column; align-items: stretch; gap: 6px; pointer-events: auto; }
+.battle-dialog .sv-budget .battle-plays { position: relative; left: auto; bottom: auto; grid-area: auto; justify-self: auto; justify-content: space-between; min-height: 32px; margin: 0; font-size: var(--fs-xs); }
+.battle-dialog .sv-budget .battle-plays__pip { width: 14px; height: 20px; }
+/* Energy: the pewter pips and the count (the wide screen's look, everywhere). */
+.battle-dialog .sv-budget .battle-orb {
+  --orb: 40px;
+  grid-area: auto;
+  position: relative;
+  left: auto;
+  bottom: auto;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 10px;
+  overflow: visible;
+  border-radius: var(--r-xs);
+  border: 1px solid rgba(143, 150, 143, 0.3);
+  background: rgba(13, 20, 18, 0.84);
+  box-shadow: none;
+  transform: none;
+}
+.battle-dialog .sv-budget .battle-orb::before, .battle-dialog .sv-budget .battle-orb::after, .battle-dialog .sv-budget .battle-orb__wave, .battle-dialog .sv-budget .battle-orb > span:first-of-type { display: none; }
+.battle-dialog .sv-budget .battle-orb b { order: 1; font-size: var(--fs-xl); line-height: 1; }
+.battle-dialog .sv-budget .battle-orb .battle-orb__pips { order: 0; display: inline-flex; gap: 4px; }
+.battle-dialog .sv-budget .battle-orb .battle-orb__of { order: 2; display: inline; white-space: nowrap; font-family: var(--font-ui); font-size: var(--fs-s); font-weight: 400; letter-spacing: 0; text-transform: none; color: #a3afa8; text-shadow: none; }
+.battle-dialog .sv-budget .battle-orb__pip { width: 15px; height: 17px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #2a3230; }
+.battle-dialog .sv-budget .battle-orb__pip.is-lit { background: linear-gradient(135deg, #eef2f3, #a9b8bf 55%, #7d8e96); }
+
+/* ---------------------------------------------------------------- Flee: small and dim, up by the title */
+
+.battle-top .sv-flee { display: inline-flex; grid-template-columns: none; gap: 0; margin-left: 0.6rem; align-self: center; }
+.battle-top .sv-flee .battle-basic { min-height: 32px; min-width: 0; padding: 0 0.8rem; font-size: var(--fs-s); opacity: 0.78; text-shadow: none; }
+.battle-top .sv-flee .battle-basic::before { content: ""; position: absolute; inset: -6px -4px; }
+
+/* ---------------------------------------------------------------- a wide screen, or a phone on its side */
+
+@media (min-width: 860px), (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
+  /* Left: the weapon card, then the draw pile with the budget docked over it. */
+  .battle-dialog .battle-corner--l { position: absolute; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .battle-dialog .battle-corner--l .sv-budget { width: 9.5rem; }
+  .battle-dialog .battle-pilebox--draw { position: static; grid-area: auto; }
+  /* Right: the discard pile, then End turn (the biggest), Keep small over it. */
+  .battle-dialog .battle-corner--r { display: flex; flex-direction: row; align-items: flex-end; gap: 16px; }
+  .battle-dialog .battle-pilebox--discard { order: -1; }
+  .battle-basics { grid-template-columns: minmax(0, 1fr); justify-items: end; }
+  .battle-basics .battle-basic--keep { min-height: 44px; width: 7.5rem; padding: 0 0.8rem; font-size: var(--fs-m); }
+  .battle-basics .battle-basic--end { width: 13rem; }
+}
+/* A wide screen. */
+@media (min-width: 860px) and (min-height: 501px) and (pointer: fine), (min-width: 860px) and (min-height: 761px) {
+  .battle-dialog .battle-corner--l { left: calc(var(--corner-l) + var(--weapon-w) + 22px); bottom: var(--corner-b); }
+  .battle-basics .battle-basic--end { min-height: 5.6rem; font-size: 1.75rem; }
+  .battle-basics .battle-basic--end .battle-basic__more { font-size: var(--fs-m); }
+  .sv-satchel { --tok: 58px; --sat-align: start; }
+}
+/* A phone on its side: the weapon card down in the corner, the budget and draw beside it; the hand lifted so its words show. */
+@media (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
+  .battle-stage { --corner-b: max(8px, env(safe-area-inset-bottom, 0px)); --weapon-w: min(12rem, calc(24vw - 16px)); }
+  .battle-dialog .battle-barrow { left: max(12px, env(safe-area-inset-left, 0px)); bottom: var(--corner-b); width: var(--weapon-w); }
+  .battle-dialog .battle-corner--l { left: calc(max(12px, env(safe-area-inset-left, 0px)) + var(--weapon-w) + 10px); bottom: var(--corner-b); gap: 6px; }
+  .battle-dialog .battle-corner--l .sv-budget { width: 8.4rem; gap: 4px; }
+  .battle-dialog .sv-budget .battle-plays, .battle-dialog .sv-budget .battle-orb { min-height: 28px; padding-inline: 7px; gap: 6px; }
+  .battle-dialog .sv-budget .battle-orb b { font-size: var(--fs-l); }
+  .battle-dialog .sv-budget .battle-orb .battle-orb__of { font-size: var(--fs-xs); }
+  .battle-dialog .sv-budget .battle-orb__pip { width: 12px; height: 14px; }
+  .battle-dialog .sv-budget .battle-plays__pip { width: 12px; height: 17px; }
+  .battle-dialog .battle-corner--r { right: max(12px, env(safe-area-inset-right, 0px)); bottom: var(--corner-b); gap: 10px; }
+  .battle-basics .battle-basic--keep { min-height: 40px; width: 5.5rem; font-size: var(--fs-s); }
+  .battle-basics .battle-basic--end { width: 8.5rem; min-height: 60px; font-size: var(--fs-xl); }
+  /* (The hand rests short of the bottom by what a short scene hides of a card, so its words show.) */
+  #battle-hand { inset: 0 0 30px 0; }
+  .sv-satchel { --tok: 44px; gap: 10px; }
+}
+
+/* ---------------------------------------------------------------- a phone held upright */
+
+@media (max-width: 859px) and (min-height: 501px) {
+  .battle-stage { --rail: 74px; }
+  /* The fighters larger: the scene drawn a size up, from the middle of the field. */
+  .battle-arena { transform: scale(1.14); transform-origin: 50% 30%; }
+  .battle-top { position: relative; z-index: 6; }
+  /* Everything below the field placed against the scene: the weapon strip over the hand, the rail under it. */
+  .battle-controls { position: absolute; inset: 0; display: block; padding: 0; pointer-events: none; }
+  .battle-say { position: absolute; left: 12px; right: 12px; bottom: calc(var(--rail) + var(--hand-h) + 84px); }
+  #battle-hand { inset: 0 0 var(--rail) 0; }
+  /* The weapon: one slim strip, its name and Glow at the left, its three moves in a row. */
+  .battle-dialog .battle-weapon {
+    position: absolute;
+    z-index: 3;
+    left: 10px;
+    right: 10px;
+    bottom: calc(var(--rail) + var(--hand-h) + 8px);
+    grid-area: auto;
+    grid-template-columns: 6.3rem minmax(0, 1fr);
+    grid-template-areas: "head bar" "glow bar";
+    gap: 4px 6px;
+    padding: 5px;
+  }
+  .battle-weapon__head { align-self: end; }
+  .battle-weapon__art { width: 22px; height: 22px; }
+  .battle-weapon__name { font-size: var(--fs-s); }
+  .battle-weapon .battle-glow { justify-self: stretch; align-self: start; justify-content: center; min-height: 22px; padding: 2px 5px; gap: 4px; }
+  .battle-weapon .battle-glow__name { display: none; }
+  .battle-weapon .battle-glow__pips { gap: 5px; }
+  .battle-weapon .battle-glow__pip { width: 8px; height: 8px; }
+  .battle-weapon .battle-glow__n { font-size: var(--fs-m); }
+  .battle-weapon .battle-actbar { align-self: stretch; }
+  .battle-weapon .battle-act { min-height: 52px; padding-block: 2px; }
+  .battle-weapon .battle-act--attack { padding-left: calc(0.5rem + 3px); }
+  .battle-weapon .battle-act__name, .battle-weapon .battle-act--skill .battle-act__name { font-size: var(--fs-m); line-height: 1.05; }
+  .battle-weapon .battle-act__why { font-size: var(--fs-xs); }
+  .battle-weapon .battle-act[data-taken]::after { top: -6px; right: -5px; width: 17px; height: 17px; font-size: 9px; }
+  /* The rail. */
+  .sv-rail {
+    position: absolute;
+    left: max(8px, env(safe-area-inset-left, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
+    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    height: calc(var(--rail) - 10px);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .sv-rail .battle-pilebox { flex: none; }
+  .sv-rail .battle-pile { --pile-w: 42px; font-size: var(--fs-l); }
+  .sv-rail .sv-budget { flex: none; width: 6.9rem; gap: 4px; }
+  .battle-dialog .sv-rail .sv-budget .battle-plays, .battle-dialog .sv-rail .sv-budget .battle-orb { min-height: 28px; padding-inline: 7px; }
+  .battle-dialog .sv-rail .sv-budget .battle-orb b { font-size: var(--fs-l); }
+  .battle-dialog .sv-rail .sv-budget .battle-orb .battle-orb__of { font-size: var(--fs-xs); }
+  .battle-dialog .sv-rail .sv-budget .battle-orb__pip { width: 12px; height: 14px; }
+  .battle-dialog .sv-rail .sv-budget .battle-plays__pip { width: 12px; height: 17px; }
+  .sv-rail .battle-basics { flex: 1; min-width: 0; display: grid; grid-template-columns: 3.6rem minmax(0, 1fr); gap: 6px; align-items: stretch; }
+  .sv-rail .battle-basics .battle-basic { grid-column: auto; min-height: 0; height: 58px; }
+  .sv-rail .battle-basics .battle-basic--keep { font-size: var(--fs-s); padding: 0 0.2rem; align-self: end; height: 44px; }
+  .sv-rail .battle-basics .battle-basic--end { font-size: var(--fs-l); padding: 0 0.3rem; }
+  .sv-satchel { --tok: 46px; }
+}
+
+/* ---------------------------------------------------------------- second pass */
+
+/* The room over the left corner kept for the satchel: none, but on a phone on its side. */
+.sv-reserve { display: none; }
+@media (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
+  .sv-reserve { display: block; position: absolute; left: 0; right: 0; bottom: 100%; height: 56px; pointer-events: none; }
+}
+@media (max-width: 859px) and (min-height: 501px) {
+  /* The scene a tenth wider than the screen (only the spare ground at its ends goes off it), so the fighters are drawn larger. */
+  .battle-arena { transform: none; width: 110vw; margin-left: -5vw; }
+  /* The field seen ends at 40% down (counted as standing over it: ui/battlePanel.js coverOf), so the line stands high. */
+  .sv-reserve { display: block; position: fixed; top: 40.5vh; left: 30vw; width: 40vw; height: 1px; pointer-events: none; }
+  .battle-weapon__art { display: none; }
+  .battle-weapon__name { white-space: normal; line-height: 1.05; }
+  .sv-rail .sv-budget { width: 6.6rem; }
+  /* (Narrow: the count says "2 /3", its word left to the pips.) */
+  .battle-dialog .sv-rail .sv-budget .battle-orb .battle-orb__of { max-width: 2.1ch; overflow: hidden; }
+  .sv-rail .battle-basics { grid-template-columns: 3.4rem minmax(0, 1fr); }
+}
