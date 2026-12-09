@@ -11,6 +11,7 @@ This file records notable project changes, newest first. There are no releases y
 - **Glow shows what will happen to it:** a gain is a hollow ember, a spend is hatched, and when an enemy's blow would get through at the end of the turn, the top ember is cracked in advance ("1 at risk if you are hurt" in its label). It has a count.
 - **The card plays are two sockets**, filled as a card lands ("Plays", was "Cards").
 - **Matte, and warm only for Glow:** slate plates with a stripe of their kind in place of the red, blue and gold slabs; energy is pewter; End turn is slate while you can act and parchment when nothing is left, with no pulse.
+- **A card's block line reads word first, "Block 4"** (was "4 block"), like Deal, Ward and Bleed, so two lines side by side never run together ("Deal 4" and "4 block" read as "Deal 44 block").
 - **Cards:** short of energy, a card's picture drains and its gem goes to ink, with "needs 2" on it; the turn's two cards played, it fades, with "2 of 2 played"; no outlines on either. Kept, Kindled and linked are edges, not glows; rarity keeps its ring without the bloom.
 
 ### A card in the hand says its numbers in its text

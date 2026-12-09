@@ -89,7 +89,7 @@ const MAYBE = /^(?:Follow-up|Kindled|Next turn)\b/;
 
 /**
  * A card's text in a fight, its numbers worked out: `{ lines: [{ tone, before, value, after, lethal? }], rest }`.
- * `lines`: one for each thing `numbers` (ui/battleText.js faceNumbers) says it comes to now, "Deal 4", "5 block",
+ * `lines`: one for each thing `numbers` (ui/battleText.js faceNumbers) says it comes to now, "Deal 4", "Block 5",
  * "Bleed 3"; `rest`: what is left of its text once the clauses those lines say are taken out ("Strike, and Bleed 3."
  * leaves nothing; "Strike; +2 attack for each Bleed on the enemy." leaves the second half). Only a sentence's
  * opening clauses are taken, and only ones known to be said: anything else stays as written.
@@ -102,7 +102,8 @@ export function aboutLines(about, numbers) {
   if (n.damage !== undefined) {
     lines.push({ tone: n.spell ? 'spell' : 'damage', before: 'Deal ', value: n.hits > 1 ? `${n.damage}×${n.hits}` : String(n.damage), after: /every enemy|them all/.test(text) ? ' to all' : '', lethal: !!n.lethal });
   }
-  if (n.block !== undefined) lines.push({ tone: 'block', before: '', value: String(n.block), after: ' block' });
+  // Word first, like every other line, so two lines side by side never read as one number ("Deal 4 · 4 block" as "Deal 44 block").
+  if (n.block !== undefined) lines.push({ tone: 'block', before: 'Block ', value: String(n.block), after: '' });
   if (n.ward !== undefined) lines.push({ tone: 'ward', before: 'Ward ', value: String(n.ward), after: '' });
   const st = n.status ?? {};
   if (st.bleed) lines.push({ tone: 'status', before: 'Bleed ', value: String(st.bleed), after: '' });
