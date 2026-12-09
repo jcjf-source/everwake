@@ -11,7 +11,7 @@ import { battleFx, soundsOf, visualsAt, FX, HEAVY } from '../src/ui/battleFx.js'
 import { ENEMY_TYPES } from '../src/data/enemies.js';
 import { BATTLE_CARDS, BAR } from '../src/data/battleCards.js';
 import {
-  actionOf, battleAttackButton, battleBasicButtons, battleGlow, battleGuardButton, battleSkillButton, battleHandButtons, battleKeepButton, battlePlays, battleThreat,
+  actionOf, battleAttackButton, battleBasicButtons, battleGlow, battleGuardButton, battleWeapon, battleSkillButton, battleHandButtons, battleKeepButton, battlePlays, battleThreat,
   describeBattleEvent, describeBattleStatus, describeHint, keepDue, keepToggled, shownOf, sumLine, whyNot,
 } from '../src/ui/battleText.js';
 import { hintsFor, HINTS } from '../src/ui/hintText.js';
@@ -397,12 +397,15 @@ test('not enough Glow: the skill says what it needs, its number still shown, and
 test('the Glow pips: what you hold, what a shown action would give, and the rule; End turn says the Glow spare energy gives', () => {
   const b = battle(['slash', 'brace'], undefined, { weapon: 'huntingKnife' });
   const g = battleGlow(b);
-  assert.deepEqual([g.glow, g.max, g.after, g.label], [2, 5, 2, 'Glow 2 of 5']);
+  // The wolf's blow would get through when the turn ends, so the top ember is at risk (cracked on the weapon card).
+  assert.deepEqual([g.glow, g.max, g.after, g.risk, g.label], [2, 5, 2, 1, 'Glow 2 of 5, 1 at risk if you are hurt']);
   assert.deepEqual(g.pips, ['lit', 'lit', '', '', '']);
+  // End turn shown: its preview has taken the ember already, so none is marked at risk.
+  assert.equal(battleGlow(b, shownOf(b, { kind: 'endTurn' }, 1), { ending: true }).risk, -1);
   assert.match(g.note, /^Glow 2 of 5, your lantern’s light\. Attack or Guard gives 1; so does ending a turn with energy left\. The first blow each round that hurts you takes 1\. Your skill, Double Cut, costs 2\.$/);
   assert.match(battleGlow(battle(['slash'])).note, /bare-handed you have none\.$/);
   const shown = battleGlow(b, shownOf(b, { kind: 'attack' }, 1));
-  assert.deepEqual([shown.pips, shown.label], [['lit', 'lit', 'coming', '', ''], 'Glow 2 of 5, 3 after this']);
+  assert.deepEqual([shown.pips, shown.risk, shown.label], [['lit', 'lit', 'coming', '', ''], 2, 'Glow 2 of 5, 3 after this, 1 at risk if you are hurt']);
   assert.equal(battleAttackButton(b, 1, 'Cut').glow, 1);
   // End turn: energy is left, so "+1 Glow", with the card kept before it.
   const end = (kept) => battleBasicButtons(b, null, kept).find((x) => x.kind === 'endTurn');
@@ -423,4 +426,26 @@ test('the Glow pips: what you hold, what a shown action would give, and the rule
   assert.equal(describeBattleEvent({ type: 'battleGlow', change: -1, total: 2, why: 'hit' }), 'The blow dims your lantern: Glow −1 (2 of 5)');
   assert.equal(describeBattleEvent({ type: 'battleGlow', change: -2, total: 0, why: 'skill', card: 'doubleCut' }), 'Double Cut: 2 Glow spent (0 left)');
   assert.deepEqual(hintsFor([{ type: 'battleGlow', change: -1, total: 1, why: 'hit' }], null), [], 'a loss is no occasion for it');
+});
+
+test('the weapon card: its name, which move was done this turn, and a short reason on a card that can\'t be played', () => {
+  assert.deepEqual(battleWeapon('huntingKnife'), { id: 'huntingKnife', name: 'Hunting knife', label: 'Hunting knife: Attack, Guard or its skill, one of them a turn' });
+  assert.deepEqual([battleWeapon(null).id, battleWeapon(null).name], [null, 'Bare hands']);
+  const b = battle(['slash', 'slash', 'brace', 'finisher'], undefined, { weapon: 'huntingKnife' });
+  // Nothing done yet: nothing is taken.
+  assert.deepEqual([battleAttackButton(b, 1, 'Cut'), battleGuardButton(b), battleSkillButton(b, 1)].map((x) => [x.used, x.taken]), Array(3).fill([false, false]));
+  assert.ok(b.act({ type: 'guard' }).ok);
+  // Guard done: all three are used, and only Guard is the one taken (it wears the seal; the others rest).
+  assert.deepEqual([battleAttackButton(b, 1, 'Cut'), battleGuardButton(b), battleSkillButton(b, 1)].map((x) => [x.used, x.taken]), [[true, false], [true, true], [true, false]]);
+  // Cards: every playable card has no reason; two played, the rest say the turn's cards are played, in a few words.
+  assert.ok(battleHandButtons(b, 1).every((c) => c.reason === null && c.brief === ''));
+  b.act({ type: 'card', index: 0, target: 1 });
+  b.act({ type: 'card', index: 0, target: 1 });
+  const left = battleHandButtons(b, 1);
+  assert.deepEqual(left.map((c) => [c.card, c.reason, c.brief]), [['brace', 'cardLimit', '2 of 2 played'], ['finisher', 'cardLimit', '2 of 2 played']]);
+  // Short of energy says what it needs.
+  const poor = battle(['bulwark', 'finisher'], undefined, { weapon: 'huntingKnife' });
+  assert.ok(poor.act({ type: 'card', index: 0 }).ok, 'Bulwark leaves 1 energy');
+  const [fin] = battleHandButtons(poor, 1);
+  assert.deepEqual([fin.reason, fin.brief], ['noEnergy', `needs ${fin.cost}`]);
 });

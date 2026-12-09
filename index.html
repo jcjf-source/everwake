@@ -34,6 +34,7 @@
   <link rel="stylesheet" href="css/motion.css">
   <link rel="stylesheet" href="css/clarity.css">
   <link rel="stylesheet" href="css/polish.css">
+  <link rel="stylesheet" href="css/weapon.css">
 </head>
 <body>
   <!-- Loading: the name, a gold bar the game moves on at each stage of starting (src/main.js), and what it is doing. -->
@@ -494,11 +495,18 @@
             <button type="button" id="battle-cancel" class="hud-button battle-cancel" hidden>Cancel</button>
           </div>
         </div>
-        <!-- The turn's allowance: the cards played of the two (and, to its left, the Glow of step 3), and the bar. -->
+        <!-- The turn's allowance: the cards played of the two, as sockets, and the weapon in hand as a card of its own:
+             its picture and name, its three moves (the bar), and the lantern's Glow as a cage of embers on its spine. -->
         <div class="battle-barrow">
-          <button type="button" id="battle-glow" class="battle-glow"><span class="battle-glow__name" aria-hidden="true">Glow</span><span class="battle-glow__pips" aria-hidden="true"></span></button>
-          <button type="button" id="battle-plays" class="battle-plays"><span class="battle-plays__name" aria-hidden="true">Cards</span><span class="battle-plays__pips" aria-hidden="true"></span><span class="battle-plays__free" aria-hidden="true"></span></button>
-          <div id="battle-bar" class="battle-actbar" role="group" aria-label="The bar: Attack, Guard or your weapon’s skill, once a turn"></div>
+          <button type="button" id="battle-plays" class="battle-plays"><span class="battle-plays__name" aria-hidden="true">Plays</span><span class="battle-plays__pips" aria-hidden="true"></span><span class="battle-plays__free" aria-hidden="true"></span></button>
+          <div id="battle-weapon" class="battle-weapon" role="group" aria-labelledby="battle-weapon-name">
+            <div class="battle-weapon__head">
+              <span id="battle-weapon-art" class="battle-weapon__art" aria-hidden="true"></span>
+              <span class="battle-weapon__title"><span id="battle-weapon-name" class="battle-weapon__name">Bare hands</span><span class="battle-weapon__note" aria-hidden="true">One a turn</span></span>
+            </div>
+            <div id="battle-bar" class="battle-actbar" role="group" aria-label="The bar: Attack, Guard or your weapon’s skill, once a turn"></div>
+            <button type="button" id="battle-glow" class="battle-glow"><span class="battle-glow__name" aria-hidden="true">Glow</span><span class="battle-glow__pips" aria-hidden="true"></span><span class="battle-glow__n" aria-hidden="true"></span></button>
+          </div>
         </div>
         <div id="battle-corner-left" class="battle-corner battle-corner--l">
           <div id="battle-energy" class="battle-orb" role="img"><b></b><span>Energy</span><i class="battle-orb__wave" aria-hidden="true"></i></div>

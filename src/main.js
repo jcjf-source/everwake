@@ -109,7 +109,7 @@ async function boot() {
     { createAmbience, thunderDelayMs },
     { quake, quakeFor },
     fallArt,
-    { weaponVerb },
+    { weaponVerb, equippedIn },
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -1597,6 +1597,8 @@ async function boot() {
         terms: battleFlow.fightTermsOf(game), ground: battleFlow.terrainBattleRules(world, player.position),
         // What the Attack button is called: the plain attack of the weapon in hand (data/items.js `verb`).
         verb: weaponVerb(player.inventory),
+        // The weapon in hand, drawn as the card the bar stands on (its picture and name; null bare-handed).
+        weapon: equippedIn(player.inventory, 'weapon'),
       } : null),
       onAct(a) {
         const result = act(battleFlow.fromBattleAction(a));
