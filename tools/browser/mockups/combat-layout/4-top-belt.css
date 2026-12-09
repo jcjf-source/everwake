@@ -1,0 +1,206 @@
+/* Mockup 4 "Top Belt": a slim run bar across the top (turn, round item slots, Flee small and dim);
+   desktop piles bookend the hand; phone landscape on two rails; portrait on a bottom rail. */
+
+/* ---------------------------------------------------------------- everywhere: the run bar */
+
+#battle-pouch { display: none !important; }
+.battle-stage { --slot: 34px; --bar-h: 50px; }
+.battle-top {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 12px;
+  min-height: var(--bar-h);
+  box-sizing: border-box;
+  padding: 0 calc(max(1rem, env(safe-area-inset-right, 0px)) + 5.5rem) 0 max(1rem, env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, rgba(9, 14, 12, 0.9), rgba(13, 20, 18, 0.74));
+  border-bottom: 1px solid rgba(201, 169, 92, 0.32);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+.battle-dialog .battle-top h2 { font-size: var(--fs-xl); line-height: 1; }
+.battle-top__turn { white-space: nowrap; }
+.battle-top__turn::before { content: "·"; margin-right: 0.5em; color: rgba(201, 169, 92, 0.6); }
+.battle-terms:empty { display: none; }
+
+.mk4-belt {
+  display: flex;
+  align-self: center;
+  align-items: flex-start;
+  gap: 12px;
+  margin-left: 10px;
+  padding-left: 16px;
+  border-left: 1px solid rgba(201, 169, 92, 0.25);
+  text-shadow: none;
+}
+.mk4-slot {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.mk4-ring {
+  width: var(--slot);
+  height: var(--slot);
+  display: block;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, #5a2a1e, #2a1610 80%);
+  box-shadow: 0 0 0 1px #090e0c, 0 0 0 2.5px #c9a95c, 0 3px 8px rgba(0, 0, 0, 0.6);
+}
+.mk4-ring[data-rarity="uncommon"] { box-shadow: 0 0 0 1px #090e0c, 0 0 0 2.5px #7fae74, 0 3px 8px rgba(0, 0, 0, 0.6); }
+.mk4-ring[data-rarity="rare"] { box-shadow: 0 0 0 1px #090e0c, 0 0 0 2.5px #7fa6cf, 0 3px 8px rgba(0, 0, 0, 0.6); }
+.mk4-ring svg { width: 100%; height: 100%; display: block; transform: scale(1.5) translateX(6%); }
+.mk4-ring--empty { background: rgba(13, 20, 18, 0.5); box-shadow: none; outline: 1.5px dashed rgba(201, 169, 92, 0.5); outline-offset: -1.5px; }
+.mk4-cost {
+  position: absolute;
+  top: -3px;
+  left: -5px;
+  width: 15px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  font: 700 10px/1 var(--font-display);
+  color: #f6ebd0;
+  z-index: 0;
+}
+.mk4-cost::before { content: ""; position: absolute; inset: 1px; z-index: -1; background: #1d2521; border-radius: 2px; transform: rotate(45deg); box-shadow: 0 0 0 1px #c9a95c, 0 0 0 2px #090e0c; }
+.mk4-slot .battle-belt-card__uses { display: inline-flex; gap: 3px; }
+.mk4-slot .battle-belt-card__pip { width: 6px; height: 6px; }
+.mk4-dots { height: 6px; }
+.mk4-lift { display: none; }
+
+/* Flee: small and dim, at the bar's right end. */
+.battle-basics .battle-basic[data-kind="flee"] {
+  position: fixed;
+  z-index: 30;
+  top: calc((var(--bar-h) - 30px) / 2 + env(safe-area-inset-top, 0px));
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  min-height: 30px;
+  height: 30px;
+  width: auto;
+  padding: 0 0.9rem;
+  font-size: var(--fs-s);
+  opacity: 0.72;
+}
+
+/* The dock: energy over the turn's Plays, one plaque. */
+.mk4-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  pointer-events: auto;
+}
+.mk4-dock .battle-plays { position: static; grid-area: auto; justify-self: auto; justify-content: center; margin: 0; }
+
+/* ---------------------------------------------------------------- desktop: the piles bookend the hand */
+
+@media (min-width: 860px) and (min-height: 501px) and (pointer: fine), (min-width: 860px) and (min-height: 761px) {
+  .battle-stage { --slot: 38px; --bar-h: 60px; }
+  /* The left dock, between the weapon card and the hand: energy + Plays over the draw pile. */
+  .battle-corner--l {
+    position: absolute;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    left: calc(var(--corner-l) + var(--weapon-w) + 18px);
+    bottom: var(--corner-b);
+    width: 9.5rem;
+  }
+  .mk4-dock { width: 100%; }
+  .battle-dialog .battle-orb { position: static; min-width: 0; width: 100%; box-sizing: border-box; justify-content: center; }
+  .mk4-dock .battle-plays { min-height: 34px; width: 100%; box-sizing: border-box; }
+  .battle-pilebox--draw { position: static; }
+  /* The right end: discard by the hand, then Keep (small) over End turn (big). */
+  .battle-corner--r { gap: 18px; align-items: flex-end; }
+  .battle-pilebox--discard { order: -1; }
+  .battle-basics { grid-template-columns: 11rem; gap: 8px; }
+  .battle-basics .battle-basic--keep { min-height: 2.7rem; font-size: var(--fs-m); justify-self: end; width: 7rem; }
+  .battle-basics .battle-basic--end { min-height: 5.6rem; font-size: var(--fs-xxl, 1.9rem); }
+}
+
+/* ---------------------------------------------------------------- phone on its side: two rails */
+
+@media (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
+  .battle-stage { --slot: 24px; --bar-h: 38px; --rail: calc(22vw - 10px); --rail-x: max(8px, env(safe-area-inset-left, 0px)); }
+  /* (Little height here: the bar is words and rings over the field, no band, so the names over the heads still read.) */
+  .battle-top { padding-block: 0; background: none; border-bottom: 0; box-shadow: none; }
+  .battle-dialog .battle-top h2 { font-size: var(--fs-l); }
+  .battle-top__turn { font-size: var(--fs-s); }
+  .mk4-belt { gap: 9px; margin-left: 4px; padding-left: 12px; align-items: center; }
+  .mk4-slot { gap: 2px; }
+  .mk4-slot .battle-belt-card__pip { width: 5px; height: 5px; }
+  .mk4-cost { width: 12px; height: 12px; top: -3px; left: -4px; }
+  .battle-basics .battle-basic[data-kind="flee"] { min-height: 28px; height: 28px; top: calc((var(--bar-h) - 28px) / 2); font-size: var(--fs-xs); padding: 0 0.7rem; }
+
+  /* Left rail: the weapon's moves stacked with its Glow; at the foot the draw pile and the dock. */
+  .battle-barrow { top: calc(var(--bar-h) + 8px); bottom: auto; left: var(--rail-x); width: var(--rail); }
+  .battle-actbar, .battle-actbar[data-skill] { display: flex; flex-direction: column; gap: 4px; }
+  .battle-act { min-height: 40px; }
+  /* (The name whole, the Glow on a row of its own under it.) */
+  .battle-weapon { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "glow" "bar"; }
+  .battle-weapon__name { font-size: var(--fs-s); }
+  .battle-weapon .battle-glow { justify-self: stretch; justify-content: center; }
+  .battle-weapon .battle-glow__name { display: inline; }
+  .battle-corner--l { position: absolute; z-index: 3; left: var(--rail-x); bottom: max(8px, env(safe-area-inset-bottom, 0px)); width: var(--rail); display: flex; flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 8px; }
+  .battle-pilebox--draw { order: -1; }
+  .mk4-dock { flex: 1; align-items: center; }
+  .battle-orb { --orb: 54px; }
+  .battle-orb span { display: none; }
+  .mk4-dock .battle-plays { align-self: stretch; }
+
+  /* Right rail: Keep small, End turn big, the discard pile at the foot. */
+  .battle-corner--r { top: calc(var(--bar-h) + 8px); bottom: max(8px, env(safe-area-inset-bottom, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); width: var(--rail); flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 10px; }
+  .battle-basics { grid-template-columns: 1fr; gap: 6px; }
+  .battle-basics .battle-basic--keep { min-height: 36px; font-size: var(--fs-s); justify-self: center; width: 70%; }
+  .battle-basics .battle-basic--end { min-height: 64px; font-size: var(--fs-l); }
+  .battle-pilebox--discard { align-self: center; }
+
+  /* The hand, raised so a resting card shows its words. */
+  .battle-hand { bottom: 40px; }
+}
+
+/* ---------------------------------------------------------------- portrait: a bottom rail under the hand */
+
+@media (max-width: 859px) and (min-height: 501px) {
+  .battle-stage { --slot: 26px; --bar-h: 44px; --rail-h: 104px; grid-template-rows: auto minmax(0, 1fr) auto calc(var(--hand-h) + var(--rail-h)); }
+  .battle-dialog .battle-top h2 { font-size: var(--fs-l); }
+  .battle-top { gap: 8px; padding-left: 12px; }
+  .battle-top__turn { font-size: var(--fs-s); }
+  .mk4-belt { gap: 9px; margin-left: 2px; padding-left: 10px; align-items: center; }
+  .mk4-cost { width: 12px; height: 12px; top: -3px; left: -4px; }
+  .mk4-slot .battle-belt-card__pip { width: 5px; height: 5px; }
+  .battle-basics .battle-basic[data-kind="flee"] { min-height: 28px; height: 28px; top: calc((var(--bar-h) - 28px) / 2); font-size: var(--fs-xs); padding: 0 0.7rem; right: 10px; }
+
+  /* The field pulled up under the bar (a mark over the weapon strip that the scene keeps clear of: see the js). */
+  .mk4-lift { display: block; position: fixed; left: 30%; width: 40%; top: 330px; height: 1px; pointer-events: none; }
+
+  /* The weapon as one slim strip over the hand. */
+  .battle-controls { grid-template-columns: minmax(0, 1fr); grid-template-areas: "say" "bar"; }
+  .battle-weapon { padding: 4px 5px 5px; gap: 4px 6px; }
+  .battle-weapon .battle-act { min-height: 46px; padding-block: 0.1rem; }
+  .battle-weapon .battle-act__name { font-size: var(--fs-m); }
+  .battle-weapon .battle-glow { min-height: 24px; }
+
+  /* The hand sits on the rail. */
+  .battle-hand { bottom: var(--rail-h); }
+
+  /* The rail: draw | energy + Plays | discard | Keep over End turn. */
+  .battle-corner { position: fixed; z-index: 3; bottom: max(8px, env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-end; gap: 10px; }
+  .battle-corner--l { left: 10px; }
+  .battle-corner--r { right: 10px; }
+  .battle-pilebox--draw { order: -1; }
+  .battle-pile { --pile-w: 48px; }
+  .mk4-dock { align-items: center; gap: 5px; }
+  .battle-orb { --orb: 50px; }
+  .mk4-dock .battle-plays { min-height: 30px; }
+  .battle-pilebox--discard { order: -1; }
+  .battle-basics { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; width: 9.5rem; }
+  .battle-basics .battle-basic--keep { min-height: 32px; height: 32px; width: 5.5rem; font-size: var(--fs-s); }
+  .battle-basics .battle-basic--end { width: 100%; min-height: 56px; font-size: var(--fs-l); }
+}

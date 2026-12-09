@@ -233,7 +233,9 @@ export function createBattlePanel(el, handlers, report) {
       // Only what stands across the middle: the corners beside the hand leave the figures be.
       if (r.height > 0 && r.right > canvas.left + canvas.width * 0.25 && r.left < canvas.right - canvas.width * 0.25) top = Math.min(top, r.top);
     }
-    return Math.max(0, Math.min(canvas.height * 0.6, canvas.bottom - top + 6));
+    // (--fight-lift: where the CSS asks the figures to stand higher still, as on a phone held upright, css/weapon.css.)
+    const lift = parseFloat(getComputedStyle(el.stage).getPropertyValue('--fight-lift')) || 0;
+    return Math.max(0, Math.min(canvas.height * 0.6, canvas.bottom - top + 6 + lift));
   }
 
   const surface = attachCanvasSurface(el.canvas, (ctx, width, height) => {

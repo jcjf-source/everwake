@@ -5,6 +5,14 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The fight's controls hold two corners
+- **The bottom edge reads in the order a turn goes:** weapon card, draw pile, the turn's dock, the hand, the discard pile, End turn (`.battle-dock`, css/weapon.css "two corners"). End turn is the one big button, in the bottom-right corner, with Keep small over it.
+- **Energy and Plays are one dock** at the hand's left end: pewter energy pips and their count over the two Plays sockets, on every screen (the orb is gone).
+- **Flee is small and dim at the top right**, away from End turn.
+- **The charged cards are tucked behind the weapon card's top edge**, their names and charges showing, not a loose row over the fight.
+- **A phone held upright:** the weapon is one slim strip over the hand, and a rail at the foot holds draw, the dock, discard, and Keep over End turn; the fight is drawn higher under the title and a size larger (`--fight-lift`, `coverOf`, src/ui/battlePanel.js). **A phone on its side:** the hand is raised so the cards' text shows.
+- Chosen from five mockups, after four agents researched layouts and three voted: tools/browser/mockups/combat-layout/ (open its index.html).
+
 ### The weapon card stands tall, and the fight's plates go flat
 - **On a wide screen the weapon is a tall card in the bottom-left corner**, as in the mockup: its move's picture on top, its name and note, the three moves stacked and the Glow cage up its spine (`cardPicture`, src/ui/cardFace.js; css/weapon.css). Energy is a row of pewter pips beside Plays over the hand ("1 /3 energy"); the draw pile stands over the discard on the right. Phones are unchanged.
 - **A card's text is centred** across and between its name and its foot, so long text grows up and down alike.
