@@ -1,49 +1,43 @@
 /**
- * The sanctuary screen (Task 12): opens when an expedition ends, by return
- * or defeat. It shows the expedition report, the insight balance and the
- * upgrades to learn with it, and the Set out button that starts the next
- * expedition. It replaces the Task 10 defeat notice.
+ * The sanctuary screen (Task 12; Sanctuary A, "the place itself"): opens
+ * when an expedition ends, by return or defeat, and Set out is the way back
+ * to the map.
+ *
+ * The screen is the place: the standing stones fill it
+ * (render/sanctuaryScene.js), under the sky of the Wake's peak, and each
+ * station stands in the scene with a button over it, its name and what is
+ * ready there: the Wanderer's tent, the Workbench, the Insight stone, the
+ * Armoury, the Hearth and the Gate. Tools researched at the workbench
+ * appear in the scene as they are built. A short arrival card says how the
+ * expedition went (its headline tiles count up as the screen opens); the
+ * full report is at the hearth.
+ *
+ * Opening a station slides its panel in at the side (the whole screen on a
+ * phone), with the scene lit behind it; "Back to the stones" or Escape
+ * closes it and gives focus back to the station's button. What each station
+ * holds:
+ *  - the hearth: the full report (tiles, highlights, rows, the Ledger);
+ *  - the insight stone: the upgrades to learn with insight, and requisitions;
+ *  - the workbench: the tools built, every research project and study, and
+ *    crafting cards for the pouch from blueprints (G13);
+ *  - the armoury: gear, relics, tempering and salvage, the pouch with a Drop
+ *    button per card, and the techniques mastered, each with a Forget button
+ *    (pressed twice: once to arm it, which says what it does, and again);
+ *  - the tent: the wanderer picker (ui/wandererPicker.js);
+ *  - the gate: open leads, where to set out from (W09), and Set out.
  *
  * Between expeditions nothing can happen in the world, so the dialog cannot
- * be dismissed (Escape is ignored): Set out is the way back to the map.
- * Learning an upgrade re-renders the dialog in place and keeps focus on the
- * same button. The view comes from main.js (the last report and
- * progression.upgradeView), so the panel holds no game state.
- *
- * The Report tab is more than a list. At the head of the screen is a
- * picture of the sanctuary under the sky of the Wake's peak
- * (render/sceneArt.js, kept moving by ui/sceneBanner.js). The expedition's
- * headline numbers are tiles, each with an icon (`reportTiles`), which
- * arrive one after another and count up when the screen opens; the insight
- * earned is the last and the brightest. Under them, only the rows with
- * something to say (`reportDetails`), the things in them as chips.
- *
- * The Prepare section (G13), above Set out, lists every known blueprint
- * with its charges, its cost against what the pack holds and a Craft
- * button (disabled, with the reason, when crafting is refused), then the
- * pouch with its capacity and a Drop button per card. Crafting and
- * dropping re-render in place and keep focus, as learning an upgrade does.
- *
- * Prepare also lists the techniques mastered (systems/deck.js), each with a
- * Forget button. Forgetting is hard to undo (the place must be earned back
- * from a guard), so the button is pressed twice: once to arm it, which
- * says what it will do, and again to do it. Anything else pressed disarms
- * it. `onForget(id)` returns the text to show.
- *
- * The Workshop (W13), after the upgrades: the tools owned, every research
- * project with what its next level gives and needs against what you have,
- * and a Research button (disabled, with what is missing); then a Study
- * row for each relic carried with an unknown catch and each anomaly
- * sample of a kind not yet studied. `onResearch(id)` and `onStudy(target)`
- * return the text to show.
- *
- * The Wanderer tab: the wanderer picker (ui/wandererPicker.js), its look and
- * background, with `handlers.wanderer: { choice(), onChoose(choice) }`.
+ * be dismissed. Every action re-renders in place and keeps focus on the
+ * same button (or the first one enabled near it). The view comes from
+ * main.js, so the panel holds no game state. The workbench and armoury open
+ * as they are needed (ui/firstTime.js keys `tab:workshop`, `tab:prepare`).
  */
 import {
   reportTitle, reportSummary, reportTiles, reportDetails, reportKicker, reportHighlights, reportBests, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
 } from './expeditionText.js';
-import { createSceneBanner } from './sceneBanner.js';
+import { sanctuarySceneMarkup, STATIONS, VIEW } from '../render/sanctuaryScene.js';
+import { arrivalLine, arrivalTiles, stationName, stationStatus, storesOf, sceneLabel } from './sanctuaryText.js';
+import { toolDef } from '../data/research.js';
 import { craftRow } from './craftText.js';
 import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, describeDisciplines, NO_MASTERY } from './pouchText.js';
 import { projectRow, studyRow, describeTools } from './researchText.js';
@@ -51,7 +45,7 @@ import { createWandererPicker } from './wandererPicker.js';
 import { SLOT_NAMES, bonusText, rarityWord, weaponBar } from './itemText.js';
 import { relicDef } from '../data/relics.js';
 import { catchText } from './relicText.js';
-import { chipRow, glyphNode } from './glyphs.js';
+import { chipRow, chipNode, glyphNode } from './glyphs.js';
 import { itemIcon } from './iconArt.js';
 
 /** The tiles' icons: line drawings on a 24-unit square, by the name `reportTiles` gives. */
@@ -151,13 +145,13 @@ function headlineOf(text, glyph) {
  *   (systems/crafting.js) and `onDrop` drops a pouch card; each returns the text to show.
  */
 export function createSanctuaryPanel(el, handlers) {
-  el.dialog.addEventListener('cancel', (e) => e.preventDefault());
   const motion = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const banner = el.art ? createSceneBanner(el.art, { motion, isShown: () => el.dialog.open }) : null;
   const picker = el.wanderer && handlers.wanderer
     ? createWandererPicker(el.wanderer, { idPrefix: 'sanctuary-wanderer', choice: handlers.wanderer.choice, onChoose: handlers.wanderer.onChoose, locked: handlers.wanderer.locked })
     : null;
   let counting = 0;
+  /** Where focus goes when the button pressed is gone: Back in an open station, else Set out. */
+  const fallback = () => (open ? el.back : el.setOut);
 
   /** What the expedition kept for good (ui/expeditionText.js keptChips), first on the report, as gold chips. */
   function renderKept(chips) {
@@ -224,10 +218,11 @@ export function createSanctuaryPanel(el, handlers) {
   }
 
   /** The report's tiles (see the header). `earlier`: the reports before it, to mark a new best. */
-  function renderTiles(r, earlier = []) {
-    if (!el.tiles) return;
+  function renderTiles(r, earlier = [], into = el.tiles, pick = null) {
+    if (!into) return;
     const bests = reportBests(r, earlier);
-    el.tiles.replaceChildren(...reportTiles(r, earlier).map((t, i) => {
+    const all = reportTiles(r, earlier);
+    into.replaceChildren(...(pick ? pick(all, bests) : all).map((t, i) => {
       const li = document.createElement('li');
       li.className = 'report-tile';
       li.dataset.key = t.key;
@@ -257,14 +252,14 @@ export function createSanctuaryPanel(el, handlers) {
   }
 
   /** The screen has just opened: the tiles arrive in turn and their numbers count up (not with reduced motion). */
-  function arrive() {
-    if (!el.tiles || !motion) return;
+  function arrive(into = el.tiles) {
+    if (!into || !motion) return;
     cancelAnimationFrame(counting);
-    el.tiles.classList.remove('is-fresh');
-    void el.tiles.offsetWidth; // restart the tiles' entrance
-    el.tiles.classList.add('is-fresh');
-    const values = [...el.tiles.querySelectorAll('.report-tile__value[data-count]')];
-    const tiles = [...el.tiles.children];
+    into.classList.remove('is-fresh');
+    void into.offsetWidth; // restart the tiles' entrance
+    into.classList.add('is-fresh');
+    const values = [...into.querySelectorAll('.report-tile__value[data-count]')];
+    const tiles = [...into.children];
     const t0 = performance.now();
     const sign = (v) => (v.closest('[data-key="insight"]') ? '+' : '');
     for (const v of values) v.textContent = `${sign(v)}0`;
@@ -283,33 +278,70 @@ export function createSanctuaryPanel(el, handlers) {
     counting = requestAnimationFrame(tick);
   }
 
-  // The screen's four parts are tabs (Report, Insight, Workshop, Prepare): one shows at a time, and
-  // Set out stays in reach below them. Arrow keys move between tabs, as a tablist's do.
-  const tabs = [...el.dialog.querySelectorAll('[role="tab"][data-tab]')];
-  const panels = [...el.dialog.querySelectorAll('[role="tabpanel"][data-tab]')];
-  function showTab(name, { focus = false } = {}) {
-    for (const t of tabs) {
-      const on = t.dataset.tab === name;
-      t.setAttribute('aria-selected', String(on));
-      t.tabIndex = on ? 0 : -1;
-      if (on && focus) t.focus();
-    }
-    for (const p of panels) p.hidden = p.dataset.tab !== name;
-    el.dialog.dataset.tab = name;
+  // The stations (see the header). One is open at a time, or none ("the stones").
+  const buttons = [...el.dialog.querySelectorAll('button.station[data-station]')];
+  const parts = [...el.dialog.querySelectorAll('.station-panel__part[data-station]')];
+  // Each button stands at its station's foot in the scene (render/sanctuaryScene.js STATIONS), as fractions of the scene's box.
+  for (const b of buttons) {
+    const at = STATIONS[b.dataset.station]?.at;
+    if (!at) continue;
+    b.style.setProperty('--x', `${(at[0] / VIEW.w) * 100}%`);
+    b.style.setProperty('--y', `${(at[1] / VIEW.h) * 100}%`);
+    b.setAttribute('aria-expanded', 'false');
   }
-  for (const t of tabs) {
-    t.addEventListener('click', () => { delete t.dataset.new; showTab(t.dataset.tab); el.dialog.scrollTop = 0; });
-    t.addEventListener('keydown', (e) => {
-      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (!step) return;
-      e.preventDefault();
-      const shown = tabs.filter((x) => !x.hidden);
-      showTab(shown[(shown.indexOf(t) + step + shown.length) % shown.length].dataset.tab, { focus: true });
-    });
+  let open = null;
+  function openStation(id, { focus = true } = {}) {
+    if (!STATIONS[id]) return;
+    open = id;
+    if (id !== 'armoury' && armed !== null) armed = null;
+    el.message.textContent = '';
+    el.dialog.dataset.view = 'station';
+    el.dialog.dataset.open = id;
+    for (const p of parts) p.hidden = p.dataset.station !== id;
+    for (const b of buttons) b.setAttribute('aria-expanded', String(b.dataset.station === id));
+    const btn = buttons.find((b) => b.dataset.station === id);
+    if (btn) delete btn.dataset.new;
+    el.station.hidden = false;
+    el.stationTitle.textContent = stationName(id);
+    const [x, y, w, h] = STATIONS[id].frame;
+    el.stationArt?.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
+    render();
+    el.stationBody.scrollTop = 0;
+    if (id === 'hearth') arrive(el.tiles);
+    if (focus) el.back.focus();
   }
+  function closeStation() {
+    if (open === null) return;
+    const was = open;
+    open = null;
+    armed = null;
+    el.dialog.dataset.view = 'stones';
+    delete el.dialog.dataset.open;
+    el.station.hidden = true;
+    for (const b of buttons) b.setAttribute('aria-expanded', 'false');
+    render();
+    const btn = buttons.find((b) => b.dataset.station === was && !b.hidden);
+    (btn ?? fallback()).focus();
+  }
+  for (const b of buttons) b.addEventListener('click', () => openStation(b.dataset.station));
+  el.back.addEventListener('click', closeStation);
+  // Tapping a station drawn in the scene opens it too (its button is the way for the keyboard).
+  el.scene.addEventListener('click', (e) => {
+    const g = e.target.closest?.('[data-station]');
+    const btn = g && buttons.find((b) => b.dataset.station === g.dataset.station);
+    if (btn && !btn.hidden) openStation(btn.dataset.station);
+  });
+  // Escape: back to the stones from a station; the screen itself cannot be dismissed.
+  el.dialog.addEventListener('cancel', (e) => { e.preventDefault(); closeStation(); });
+  el.arrivalReport?.addEventListener('click', () => openStation('hearth'));
+  el.arrivalDismiss?.addEventListener('click', () => {
+    el.arrival.hidden = true;
+    (buttons.find((b) => !b.hidden) ?? fallback()).focus();
+  });
   /** W09: where the next expedition sets out from: null (the sanctuary) or an attuned waystone's hex. */
   let from = null;
   el.setOut.addEventListener('click', () => handlers.onSetOut(from));
+  el.gateSetOut?.addEventListener('click', () => handlers.onSetOut(from));
   el.starts.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-key]');
     if (!btn || btn.disabled) return;
@@ -338,7 +370,7 @@ export function createSanctuaryPanel(el, handlers) {
     // Keep focus on the same button; if it is now disabled (maxed or not
     // affordable), move it to Set out rather than losing it to the page.
     const same = el.upgrades.querySelector(`button[data-upgrade="${id}"]`);
-    (same && !same.disabled ? same : el.setOut).focus();
+    (same && !same.disabled ? same : fallback()).focus();
   });
 
   if (el.requisitions) {
@@ -351,7 +383,7 @@ export function createSanctuaryPanel(el, handlers) {
       render();
       flashRow(el.requisitions, `button[data-key="${key}"]`);
       const same = el.requisitions.querySelector(`button[data-key="${key}"]`);
-      (same && !same.disabled ? same : el.setOut).focus();
+      (same && !same.disabled ? same : fallback()).focus();
     });
   }
 
@@ -366,7 +398,7 @@ export function createSanctuaryPanel(el, handlers) {
       render();
       flashRow(el.armory, `button[data-key="${key}"]`);
       const same = el.armory.querySelector(`button[data-key="${key}"]`);
-      (same && !same.disabled ? same : el.armory.querySelector('button:not(:disabled)') ?? el.setOut).focus();
+      (same && !same.disabled ? same : el.armory.querySelector('button:not(:disabled)') ?? fallback()).focus();
     });
   }
 
@@ -375,7 +407,7 @@ export function createSanctuaryPanel(el, handlers) {
   const refocus = (same) => {
     const next = same && !same.disabled ? same
       : el.crafts.querySelector('button:not(:disabled)') ?? el.pouch.querySelector('button:not(:disabled)');
-    (next ?? el.setOut).focus();
+    (next ?? fallback()).focus();
   };
   el.crafts.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-key]');
@@ -413,7 +445,7 @@ export function createSanctuaryPanel(el, handlers) {
       armed = null;
       el.message.textContent = handlers.onForget(id);
       render();
-      (el.mastery.querySelector('button:not(:disabled)') ?? el.setOut).focus();
+      (el.mastery.querySelector('button:not(:disabled)') ?? fallback()).focus();
     });
     // Pressing anything else lets the armed Forget go. (By the click's path, not its target: the list has
     // been drawn again by the time the click reaches the dialog, so the button pressed is no longer in it.)
@@ -454,7 +486,7 @@ export function createSanctuaryPanel(el, handlers) {
       render();
       flashRow(el.research, `button[data-key="${key}"]`);
       const same = el.research.querySelector(`button[data-key="${key}"]`);
-      (same && !same.disabled ? same : el.research.querySelector('button:not(:disabled)') ?? el.setOut).focus();
+      (same && !same.disabled ? same : el.research.querySelector('button:not(:disabled)') ?? fallback()).focus();
     });
   }
 
@@ -596,13 +628,18 @@ export function createSanctuaryPanel(el, handlers) {
     const v = handlers.view();
     const r = v.report;
     el.dialog.dataset.outcome = r.outcome;
-    el.title.textContent = reportTitle(r);
+    // The arrival card: which expedition and how it ended, where you are, one line, and four tiles.
+    el.title.textContent = reportKicker(r);
+    if (el.kicker) el.kicker.textContent = reportTitle(r);
+    if (el.arrivalLine) el.arrivalLine.textContent = arrivalLine(r);
+    renderTiles(r, v.earlier ?? [], el.arrivalTiles, arrivalTiles);
     el.summary.textContent = reportSummary(r);
-    if (el.kicker) el.kicker.textContent = reportKicker(r);
     renderKept(v.kept ?? []);
     renderLedger(v.ledger);
     renderHighlights(r, v.earlier ?? []);
     renderTiles(r, v.earlier ?? []);
+    renderScene(v);
+    renderStores(v);
     el.rows.replaceChildren(...reportDetails(r).flatMap((row) => {
       const dt = document.createElement('dt');
       dt.textContent = row.label;
@@ -666,39 +703,7 @@ export function createSanctuaryPanel(el, handlers) {
     renderStarts(v);
     renderLeads(v);
     picker?.render();
-    // Mark tabs that have affordable upgrades, ready Workshop projects/studies, or craftable cards.
-    const upgradesLeft = (v.upgrades ?? []).some((u) => u.cost !== null);
-    const upgradeReady = (v.upgrades ?? []).filter((u) => u.check?.ok).length;
-    const reqReady = (v.requisitions ?? []).filter((r) => r.check?.ok).length;
-    const temperReady = (v.armory?.worn ?? []).filter((w) => w.temper?.ok).length;
-    const counts = {
-      insight: upgradesLeft ? upgradeReady : reqReady,
-      workshop: (v.research?.projects ?? []).filter((p) => p.check?.ok).length
-        + (v.research?.studies ?? []).filter((s) => s.check?.ok).length,
-      prepare: (v.crafts ?? []).filter((c) => c.check?.ok).length + temperReady,
-    };
-    // The tabs open as they are needed (ui/firstTime.js): Report, Insight and the Wanderer always; the
-    // Workshop once a project or study can be done, Prepare once something can be crafted or tempered
-    // (or either from the third expedition on). A tab met for the first time says "New".
-    const needed = {
-      workshop: counts.workshop > 0 || v.next >= 3,
-      prepare: counts.prepare > 0 || v.next >= 3,
-    };
-    const seen = handlers.seen ?? null;
-    for (const t of tabs) {
-      const name = t.dataset.tab;
-      const gated = Object.hasOwn(needed, name);
-      const open = !gated || !seen || seen.has(`tab:${name}`) || needed[name];
-      if (gated && open && seen?.mark(`tab:${name}`) && !seen.showAll) {
-        t.dataset.new = '';
-        handlers.onNewTab?.(name);
-      }
-      t.hidden = !open;
-      const n = counts[name] ?? 0;
-      if (n > 0) t.dataset.badge = String(n);
-      else delete t.dataset.badge;
-    }
-    if (tabs.find((t) => t.dataset.tab === el.dialog.dataset.tab)?.hidden) showTab('report');
+    renderStations(v);
     // "Set out", and under it, small, which expedition and from where: one line for the deed, on any screen.
     const said = setOutText(v.next, from && v.starts.find((s) => s.at.q === from.q && s.at.r === from.r)?.name);
     const [deed, ...rest] = said.split(' · ');
@@ -707,6 +712,88 @@ export function createSanctuaryPanel(el, handlers) {
     small.textContent = rest.join(' · ');
     el.setOut.replaceChildren(deed, ...(rest.length ? [small] : []));
     el.setOut.setAttribute('aria-label', said);
+    if (el.gateSetOut) {
+      el.gateSetOut.replaceChildren(deed, ...(rest.length ? [small.cloneNode(true)] : []));
+      el.gateSetOut.setAttribute('aria-label', said);
+    }
+  }
+
+  /**
+   * The stations' buttons: what each says is ready (a count on it, as the tabs had), and which are open.
+   * The workbench and the armoury open as they are needed (ui/firstTime.js): the workbench once a project,
+   * study or card can be done, the armoury once something can be tempered or there is gear or a relic to
+   * see to; either from the third expedition on. One met for the first time says "New", and is told once
+   * (`onNewTab`, with the old tab names the seen-store keeps: workshop, prepare).
+   */
+  function renderStations(v) {
+    const upgradesLeft = (v.upgrades ?? []).some((u) => u.cost !== null);
+    const learn = upgradesLeft ? (v.upgrades ?? []).filter((u) => u.check?.ok).length
+      : (v.requisitions ?? []).filter((q) => q.check?.ok).length;
+    const ready = {
+      learn,
+      research: (v.research?.projects ?? []).filter((p) => p.check?.ok).length
+        + (v.research?.studies ?? []).filter((s) => s.check?.ok).length,
+      craft: (v.crafts ?? []).filter((c) => c.check?.ok).length,
+      temper: (v.armory?.worn ?? []).filter((w) => w.temper?.ok).length,
+    };
+    const gear = (v.armory?.carried ?? []).length + (v.armory?.relics ?? []).length;
+    const counts = { stone: ready.learn, workbench: ready.research + ready.craft, armoury: ready.temper };
+    const needed = {
+      workbench: ready.research + ready.craft > 0 || v.next >= 3,
+      armoury: ready.temper > 0 || gear > 0 || v.next >= 3,
+    };
+    const SEEN_KEY = { workbench: 'workshop', armoury: 'prepare' };
+    const seen = handlers.seen ?? null;
+    for (const b of buttons) {
+      const id = b.dataset.station;
+      const gated = Object.hasOwn(needed, id);
+      const shown = !gated || !seen || seen.has(`tab:${SEEN_KEY[id]}`) || needed[id];
+      if (gated && shown && seen?.mark(`tab:${SEEN_KEY[id]}`) && !seen.showAll) {
+        b.dataset.new = '';
+        handlers.onNewTab?.(SEEN_KEY[id]);
+      }
+      b.hidden = !shown;
+      el.scene.querySelector(`.ss-station[data-station="${id}"]`)?.classList.toggle('is-closed', !shown);
+      const status = stationStatus(id, v, ready);
+      b.querySelector('.station__status').textContent = status;
+      const n = counts[id] ?? 0;
+      if (n > 0) b.dataset.badge = String(n);
+      else delete b.dataset.badge;
+      b.setAttribute('aria-label', `${stationName(id)}: ${status}`);
+    }
+    if (open && buttons.find((b) => b.dataset.station === open)?.hidden) closeStation();
+  }
+
+  /** The scene, drawn again only when the sky or what is built changes. */
+  let sceneKey = '';
+  function renderScene(v) {
+    const band = v.banner?.band ?? 0;
+    const tools = v.tools ?? [];
+    const key = `${band}|${tools.join(',')}`;
+    if (key !== sceneKey) {
+      sceneKey = key;
+      el.scene.innerHTML = sanctuarySceneMarkup({ band, tools, idPrefix: 'sanctuary' });
+      el.scene.setAttribute('aria-label', sceneLabel(tools.map((t) => toolDef(t)?.name ?? t)));
+    }
+    if (open) el.scene.querySelector(`.ss-station[data-station="${open}"]`)?.classList.add('is-open');
+    for (const g of el.scene.querySelectorAll('.ss-station.is-open')) if (g.dataset.station !== open) g.classList.remove('is-open');
+  }
+
+  /** Insight, and the stores you have (materials and lore), over the scene and at the head of a station. */
+  function renderStores(v) {
+    el.balance.replaceChildren(glyphNode('insight', 'glyph'), 'Insight ', Object.assign(document.createElement('b'), { textContent: String(v.insight) }));
+    el.balance.setAttribute('aria-label', describeBalance(v.insight));
+    const chips = () => storesOf(v).map((s) => {
+      const c = chipNode({ icon: s.key === 'lore' ? undefined : itemIcon(s.key), glyph: s.key === 'lore' ? 'learn' : undefined, text: `${s.label} ${s.count}`, tone: 'plain' });
+      c.dataset.key = s.key;
+      return c;
+    });
+    el.stores?.replaceChildren(...chips());
+    if (el.stationStores) {
+      const show = open === 'workbench' || open === 'armoury' || open === 'stone';
+      el.stationStores.hidden = !show;
+      if (show) el.stationStores.replaceChildren(...(open === 'stone' ? [el.balance.cloneNode(true)] : chips()));
+    }
   }
 
   // W12: open leads (and your remains), so a lead is a goal for the next expedition. Hidden when there are none.
@@ -756,22 +843,27 @@ export function createSanctuaryPanel(el, handlers) {
       armed = null;
       el.message.textContent = '';
       picker?.reset();
-      render();
       const opening = !el.dialog.open;
       if (opening) {
-        if (tabs.length) showTab('report');
-        el.dialog.showModal();
-        banner?.show(handlers.view().banner ?? null);
-        arrive();
+        // Every return arrives at the stones, with the arrival card up.
+        open = null;
+        el.station.hidden = true;
+        for (const p of parts) p.hidden = true;
+        el.dialog.dataset.view = 'stones';
+        delete el.dialog.dataset.open;
+        if (el.arrival) el.arrival.hidden = false;
       }
-      // Focus Set out without scrolling to it: the report opens at its top.
+      render();
+      if (opening) {
+        el.dialog.showModal();
+        arrive(el.arrivalTiles);
+      }
+      // Focus Set out without scrolling to it.
       el.setOut.focus({ preventScroll: true });
-      el.dialog.scrollTop = 0;
     },
     close() {
       cancelAnimationFrame(counting);
       counting = 0;
-      banner?.stop();
       if (el.dialog.open) el.dialog.close();
     },
     get open() {

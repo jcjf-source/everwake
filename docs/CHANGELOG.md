@@ -5,6 +5,15 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The sanctuary is a place
+- **The standing stones fill the screen** (Sanctuary A from the pack and sanctuary mockups): the sanctuary under the sky of the Wake's peak, with six stations standing in it, each with a button saying what is ready there and a count when something can be done: the Wanderer's tent, the Workbench, the Insight stone, the Armoury, the Hearth and the Gate (src/render/sanctuaryScene.js, src/ui/sanctuaryPanel.js, css/sanctuary.css). The tabs are gone.
+- **Tools you build appear in the scene**: the rope and lantern at the workbench, the mask and picks on the armoury rack, the raft by the tent, each tagged "Built". The fire flickers and the insight stone's rune breathes (not with reduced motion).
+- **An arrival card** says how the expedition went in a line and four tiles (a new best brought forward), with Full report and Dismiss. **The full report is at the hearth.**
+- **A station opens at the side** with its picture, its stores and its lists; the scene stays behind it, darkened, the station lit. Back to the stones, or Escape. The workbench now holds crafting as well as research and study; the armoury holds gear, relics, the pouch and mastery; the gate holds the open leads, where to set out from, and Set out.
+- **Insight, wood, stone, herbs and lore** are shown over the scene.
+- **On a phone** the stations are a grid of buttons over the scene and Set out stays at the foot; an open station takes the whole screen. On a phone on its side a hint takes the arrival card's place.
+- The workbench and armoury open as they are needed, as the tabs did; their first-time hints are reworded.
+
 ### Great ruins
 - **Some ruins are a fallen stronghold**: a broken keep in the site's own hex and its curtain wall over the six hexes round it, standing lengths, tumbled ones, gaps and columns, chosen by hash (`ruinPieces`, src/render/figurePlace.js; models `ruinsKeep`, `ruinsWall`, `ruinsWallLow`, `ruinsColumn` in tools/blender/build_models.py and the GLB). Only the middle hex is the site: the ring stays open ground, and the walls keep to the far side of each hex so whoever stands there shows. On the world map a great ruin's glyph is larger, with a tower.
 - **Which ruins** (`ruins.great`, src/data/pois.js; `isGreat`, src/world/poiPlacement.js): about 30% of ruins in the Inner Wilds, 45% in the Mid Wilds and 60% in the Deep Frontier, at least 6 hexes from the sanctuary, and only where all six hexes round it are dry, walkable and clear of resource nodes, the rim and the stair. About a quarter of all ruins come out great. They have names of their own ("Fallen keep", "Old king’s hall").

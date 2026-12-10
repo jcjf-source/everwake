@@ -53,17 +53,17 @@ export const HINTS = Object.freeze({
   sanctuary: {
     glyph: 'insight',
     title: 'Home',
-    text: 'Insight buys upgrades that last. More of the sanctuary opens as you bring things back.',
+    text: 'Tap a station to open it. Insight buys upgrades at the stone, and more of the sanctuary opens as you bring things back.',
   },
   workshop: {
     glyph: 'tool',
-    title: 'New: the Workshop',
-    text: 'Turn materials and samples into tools that last, and open new ground and new options.',
+    title: 'New: the workbench',
+    text: 'Turn materials and samples into tools that last, and craft charged cards for your pouch.',
   },
   prepare: {
     glyph: 'card',
-    title: 'New: Prepare',
-    text: 'Craft charged cards from your blueprints with what you carried home. They ride in your pouch.',
+    title: 'New: the armoury',
+    text: 'Equip and temper your gear, slot relics, and keep your pouch and mastered techniques in order.',
   },
 });
 

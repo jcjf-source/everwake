@@ -646,12 +646,16 @@ async function verifyReturn(name) {
   check(projects === 8, `the Workshop lists 8 projects (${projects})`);
   // Let the screen's entrance finish first: a tap mid-animation lands where the tab is not yet.
   await ev(`Promise.all(document.getElementById('sanctuary-dialog').getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished)).then(() => true, () => true)`);
-  await clickEl('#tab-workshop');
-  check(await ev(`!document.getElementById('panel-workshop').hidden && document.getElementById('panel-report').hidden`), 'the Workshop tab shows the workshop');
+  check(await ev(`document.getElementById('sanctuary-dialog').dataset.view === 'stones' && !document.getElementById('sanctuary-arrival').hidden`), 'the sanctuary opens on the stones, with the arrival card');
+  await clickEl('#station-workbench');
+  check(await ev(`!document.getElementById('panel-workshop').hidden && document.getElementById('panel-report').hidden && !document.getElementById('sanctuary-station').hidden`), 'the workbench opens the workshop at the side');
   await clickEl('#research-list button[data-key="research:rope"]');
   check(await until(async () => (await text('workshop-tools')) === 'Tools: Climbing rope'), `researching the rope makes it a tool: "${await text('workshop-tools')}"`);
   await ev(`document.getElementById('workshop-heading').scrollIntoView()`);
   await shot(`${name}-workshop`);
+  check(await ev(`!!document.querySelector('#sanctuary-scene [data-tool="rope"]')`), 'the rope, once built, stands in the scene');
+  await ev(`document.getElementById('sanctuary-dialog').dispatchEvent(new Event('cancel', { cancelable: true }))`);
+  check(await ev(`document.getElementById('sanctuary-station').hidden && document.activeElement?.id === 'station-workbench'`), 'Escape goes back to the stones, focus on the workbench');
   await clickEl('#set-out');
   check(await until(async () => !(await isOpen('sanctuary-dialog'))), 'Set out starts the next expedition');
   check((await text('clock-status')).startsWith('Expedition 2'), `expedition 2 is under way: "${await text('clock-status')}"`);

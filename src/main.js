@@ -109,7 +109,7 @@ async function boot() {
     { createAmbience, thunderDelayMs },
     { quake, quakeFor },
     fallArt,
-    { weaponVerb, equippedIn },
+    { weaponVerb, equippedIn, countOf },
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -1974,8 +1974,21 @@ async function boot() {
       mastery: document.getElementById('mastery-list'),
       masteryHeading: document.getElementById('mastery-heading'),
       disciplines: document.getElementById('mastery-disciplines'),
-      // The report's picture, the line over it and its tiles.
-      art: document.getElementById('report-art'),
+      // The place (Sanctuary A): the scene, the station open at the side, and the arrival card.
+      scene: document.getElementById('sanctuary-scene'),
+      stores: document.getElementById('sanctuary-stores'),
+      station: document.getElementById('sanctuary-station'),
+      stationBody: document.querySelector('#sanctuary-station .station-panel__body'),
+      stationTitle: document.getElementById('station-title'),
+      stationArt: document.getElementById('station-art'),
+      stationStores: document.getElementById('station-stores'),
+      back: document.getElementById('station-back'),
+      gateSetOut: document.getElementById('gate-set-out'),
+      arrival: document.getElementById('sanctuary-arrival'),
+      arrivalLine: document.getElementById('arrival-line'),
+      arrivalTiles: document.getElementById('arrival-tiles'),
+      arrivalReport: document.getElementById('arrival-report'),
+      arrivalDismiss: document.getElementById('arrival-dismiss'),
       kicker: document.getElementById('report-kicker'),
       tiles: document.getElementById('report-tiles'),
       highlights: document.getElementById('report-highlights'),
@@ -1998,6 +2011,11 @@ async function boot() {
         report: lastReport(game), earlier: game.progress.history.slice(0, -1), insight: game.progress.insight, upgrades: upgradeView(game), requisitions: sanctuaryPrep.requisitionView(game), armory: sanctuaryPrep.armoryView(game), next: game.expedition.number + 1,
         kept: expeditionText.keptChips(lastReport(game)), ledger: expeditionText.ledgerView(game, lastReport(game)),
         crafts: craftView(game), pouch: pouchList(game), capacity: pouchCapacityOf(game),
+        // What is in store, shown over the scene: the materials in the pack, and the lore read (kept).
+        stores: {
+          wood: countOf(game.player.inventory, 'wood'), stone: countOf(game.player.inventory, 'stone'),
+          herbs: countOf(game.player.inventory, 'herbs'), lore: (game.progress.lore ?? []).length,
+        },
         // W09: the attuned waystones an expedition can set out from.
         starts: attunedOf(game).map((at) => ({
           at, name: world.poiAt(at)?.name ?? 'Waystone', tier: tierDefOf(world, at).name, distance: hexDistance(at, world.sanctuary),

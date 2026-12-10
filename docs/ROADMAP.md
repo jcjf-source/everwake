@@ -172,6 +172,12 @@ A five-part polish review after the clarity pass, built:
 - [ ] Play it on a phone and a desktop by hand: the ribbons' and the cue's timing, the hint docking
 - [ ] Shadows still have many one-off values beyond the three elevations
 
+## The sanctuary as a place (2026-12-10)
+Sanctuary A from the pack and sanctuary mockups.
+- [x] The scene with six stations, built tools as layers, the arrival card, stations opening at the side, phone layout
+- [ ] Painted art: one sanctuary scene with each built tool as its own layer, and a close painting per station (the vector art is a stand-in)
+- [ ] Play it by hand on a phone and a desktop: are the stations found, is the arrival card enough before the hearth?
+
 ## The lantern bar (2026-12-07)
 The combat overhaul, `docs/COMBAT_OVERHAUL.md`: four steps, each shipped alone.
 - [x] Step 1, honest numbers (2026-12-07): a selected enemy, show then do, the Attack button named by the weapon with its sum, plates that always say the intent, the turn ended by hand. No rule changed

@@ -394,8 +394,9 @@ Fights are battle scenes since G08 (see "Battle rules" and "Battle scene" below)
     - the insight breakdown and balance;
     - the upgrades (level, effect now and next, a Learn button disabled with a reason);
     - **Set out · expedition N**.
-  - Escape is ignored: Set out is the only way back, since nothing can happen in the world meanwhile. Learning keeps focus on the button, or moves it to Set out once that button is disabled.
+  - Escape never closes the screen (it closes an open station; see below): Set out is the only way back, since nothing can happen in the world meanwhile. Learning keeps focus on the button, or moves it to Set out once that button is disabled.
   - Text is in `src/ui/expeditionText.js`; `clockText.describeEvent` routes `returned`/`setOut`.
+- **The sanctuary as a place (Sanctuary A, 2026-12-10)** replaces the tabs. The screen is the whole viewport: `src/render/sanctuaryScene.js` draws the standing stones as SVG in a 1600 × 1000 box under the sky of the Wake's peak (`sceneArt.js` `SKIES`), each station a `data-station` group and each tool built a `data-tool` layer. The scene and the stations' buttons share one cover box (`css/sanctuary.css`: `max(100vw, 160dvh)` × `max(100dvh, 62.5vw)`, centred), so a button placed at `STATIONS[id].at` stands on what it names at any size; `coverPoint` is the same sum in JS. Six stations: the tent (wanderer), workbench (research, study, crafting), insight stone (upgrades, requisitions), armoury (gear, relics, pouch, mastery), hearth (the full report) and gate (leads, where from, Set out). A station opens at the side (the whole screen on a phone) with the scene darkened and the station lit; Escape or Back returns to the stones and focus to the station's button. The workbench and armoury open as needed, under the old seen keys `tab:workshop` and `tab:prepare`. On a phone or any screen taller than wide the stations are a grid over the scene. Text: `src/ui/sanctuaryText.js`. The art is placeholder vector until the painted scene (one layer per tool) exists.
 - **Deferred:**
   - sanctuary facilities (storage, healer, smith);
   - choosing what to take out of the kept pack;
