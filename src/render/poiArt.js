@@ -293,8 +293,10 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
     const c = poiMarkCentre(view, p.at);
     const live = p.left > 0;
     const great = !!p.poi.great;
+    // A ruin's glyph grows with its ring (the hexes its walls stand on), up to a great ruin's.
+    const grow = p.poi.type === 'ruins' ? 1 + 0.35 * ((p.poi.ring?.length ?? 0) / 6) : 1;
     ctx.beginPath();
-    ctx.arc(c.x, c.y, u * (great ? 1.9 : 1.35), 0, Math.PI * 2);
+    ctx.arc(c.x, c.y, u * 1.35 * (1 + (grow - 1) * 1.16), 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(12,16,14,0.6)';
     ctx.fill();
 
@@ -302,7 +304,7 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
     ctx.lineWidth = Math.max(1, u * 0.14);
     ctx.strokeStyle = OUTLINE;
     switch (p.poi.type) {
-      case 'ruins': ruins(ctx, c, great ? u * 1.35 : u, great); break;
+      case 'ruins': ruins(ctx, c, u * grow, great); break;
       case 'camp': camp(ctx, c, u); break;
       case 'chest': chest(ctx, c, u, !live); break;
       case 'shrine': shrine(ctx, c, u, live); break;
