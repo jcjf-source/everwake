@@ -253,7 +253,7 @@ async function boot() {
   let sfx = null;
   const worldFx = await import('./ui/worldFx.js');
   const mapFxArt = await import('./render/mapFxArt.js');
-  // How the wanderer carries itself on the move (render/gait.js; prototype): `?move=piece|weight|both`.
+  // How the wanderer carries itself on the move (render/gait.js): `both` unless `?move=off|piece|weight|both` says otherwise.
   const gaitArt = await import('./render/gait.js');
   const moveParam = params.get('move');
   // Prototype dials: `?pace=` ms a hex on open ground, `?arc=` the piece's lift (render/gait.js moveDialsFrom).
@@ -263,7 +263,7 @@ async function boot() {
   const gaitOf = (style) => gaitArt.createGait(style, { arc: moveDials.arc, pace: 1000 / (paceOf(1) + glide.GLIDE_MARGIN_MS) });
   let gait = gaitOf(gaitArt.moveStyleFrom(window.location.search));
   if (moveParam !== null) {
-    // Prototype: with `?move=` in the address, a small switch cycles the styles, to compare them on a phone.
+    // With `?move=` in the address, a small switch cycles the styles, to compare them on a phone.
     const sw = document.createElement('button');
     sw.type = 'button';
     sw.className = 'move-switch';

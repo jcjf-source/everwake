@@ -1,17 +1,22 @@
 /**
- * How the wanderer carries itself while it travels (prototype, 2026-12-10;
+ * How the wanderer carries itself while it travels (2026-12-10;
  * claude/movement-animation-research.md). Presentation only: nothing here
  * touches game state, and none of it runs when motion is reduced.
  *
- * Chosen with `?move=`:
- * - `off` (default): as before, a level slide on a walk, a small hop by hand.
+ * `both` unless `?move=` says otherwise:
+ * - `off`: as it was, a level slide on a walk, a small hop by hand.
  * - `piece`: a board-game piece, picked up and set down on every hex: a low
  *   arc, a tip towards where it is going, a squash and a puff of dust where
  *   it lands, an eased turn.
  * - `weight`: one figure with weight: two footfalls a hex, a lean in when it
  *   sets off and a rock back when it stops (a spring), an eased turn, and the
  *   lantern swinging behind the motion.
- * - `both`: the piece's arcs and landings with the weight's lean and lantern.
+ * - `both` (default): the piece's arcs and landings with the weight's lean and lantern.
+ *
+ * In every style but `off` the cloak's hem trails the walk and settles when
+ * it stops (`trail`), and `rest` says how still the figure stands: at rest
+ * the figure shader (glFigures.js) sways the lantern, shifts the weight and
+ * turns the hood to look about.
  *
  * `createGait(style)` keeps the springs; `sample(now, glide, facing)` is
  * called once a repaint with the glide under way (main.js `glideAt`, or
@@ -20,10 +25,13 @@
 
 export const MOVE_STYLES = Object.freeze(['off', 'piece', 'weight', 'both']);
 
-/** The style asked for in a query string (`?move=…`), or 'off'. */
+/** The style the wanderer moves in when none is asked for. */
+export const DEFAULT_MOVE_STYLE = 'both';
+
+/** The style asked for in a query string (`?move=…`), or the default. */
 export function moveStyleFrom(search) {
   const v = new URLSearchParams(search ?? '').get('move');
-  return MOVE_STYLES.includes(v) ? v : 'off';
+  return MOVE_STYLES.includes(v) ? v : DEFAULT_MOVE_STYLE;
 }
 
 /**
@@ -53,6 +61,11 @@ export const GAIT = Object.freeze({
   swingPush: 0.055, // how far the lantern lags per (hex/s²) of acceleration
   swingSide: 0.045, // how far it swings out on a turn, per (rad/s × hex/s)
   swingMax: 0.65,
+  trail: 0.055, // how far the cloak's hem hangs back at full walking pace (model units: the hem is 0.17 wide)
+  trailStep: 0.012, // and how far it swishes with each footfall
+  trailSide: 0.012, // how far it swings out on a turn, per rad/s
+  trailMax: 0.09,
+  trailSpring: { w: 10, z: 0.3 }, // cloth: it swings on past and settles when the walk stops
   pace: 2.6, // hexes a second at a walk on open ground (travel.js stepDelay 360 ms + motion.js margin 30); main.js passes the real one
 });
 
@@ -101,7 +114,10 @@ export function footfall(phase, pace = 1) {
 
 /**
  * @typedef {{ lift: number, lean: number, sx: number, sy: number, turn: number,
- *   swing: { fwd: number, side: number }, settling: boolean, landed: object | null }} Pose
+ *   swing: { fwd: number, side: number }, trail: { back: number, side: number }, rest: number,
+ *   settling: boolean, landed: object | null }} Pose
+ *   `trail`: how far the cloak's hem hangs behind and to the side (model units);
+ *   `rest`: 1 standing still, 0 at a walk.
  */
 
 /**
@@ -118,6 +134,8 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
   const turn = { x: NaN, v: 0 };
   const swingF = { x: 0, v: 0 };
   const swingS = { x: 0, v: 0 };
+  const trailB = { x: 0, v: 0 };
+  const trailS = { x: 0, v: 0 };
   let last = null; // { now, p: flat point, speed, phase, turn }
 
   /**
@@ -177,6 +195,15 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
       }
     }
 
+    // The cloak's hem hangs back from the walk, swishes with each footfall, and swings out on a turn.
+    if (dt > 0) {
+      const step = glide ? GAIT.trailStep * Math.sin(2 * Math.PI * GAIT.stepsPerHex * phase) * clamp(pace, 0, 1) : 0;
+      spring(trailB, GAIT.trail * clamp(pace, 0, 1) + step, GAIT.trailSpring, dt);
+      spring(trailS, clamp(turnRate * GAIT.trailSide, -GAIT.trailMax, GAIT.trailMax) * clamp(pace, 0, 1), GAIT.trailSpring, dt);
+      trailB.x = clamp(trailB.x, -GAIT.trailMax, GAIT.trailMax);
+      trailS.x = clamp(trailS.x, -GAIT.trailMax, GAIT.trailMax);
+    }
+
     // A landing: the phase wrapped past the end of a hex, or the glide just ended.
     let landed = null;
     if (piece && last) {
@@ -187,6 +214,7 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
     const settling = !!glide
       || Math.abs(lean.x) + Math.abs(lean.v) * 0.1 > 0.002
       || Math.abs(swingF.x) + Math.abs(swingS.x) + (Math.abs(swingF.v) + Math.abs(swingS.v)) * 0.1 > 0.004
+      || Math.abs(trailB.x) + Math.abs(trailS.x) + (Math.abs(trailB.v) + Math.abs(trailS.v)) * 0.1 > 0.0008
       || Math.abs(wrapAngle(facing - turn.x)) > 0.004;
 
     last = { now, p, speed, phase, glide };
@@ -197,6 +225,8 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
       sy,
       turn: turn.x,
       swing: { fwd: swingF.x, side: swingS.x },
+      trail: { back: trailB.x, side: trailS.x },
+      rest: glide ? 0 : 1 - clamp(pace * 2, 0, 1),
       settling,
       landed,
     };
@@ -206,6 +236,7 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
   function reset() {
     lean.x = 0; lean.v = 0; turn.x = NaN; turn.v = 0;
     swingF.x = 0; swingF.v = 0; swingS.x = 0; swingS.v = 0;
+    trailB.x = 0; trailB.v = 0; trailS.x = 0; trailS.v = 0;
     last = null;
   }
 

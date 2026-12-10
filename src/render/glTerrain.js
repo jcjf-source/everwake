@@ -1017,6 +1017,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     waterClock += motion && waterAt !== null ? Math.min(0.25, Math.max(0, t - waterAt)) * (1 + 1.4 * stormK) : 0;
     waterAt = t;
     U.uTime.value = time;
+    figures.tick(time);
     U.uWaterTime.value = waterClock;
     if (!full && renderer.shadowMap.enabled && prof.shadowAmbientEvery > 0) {
       ambientTick += 1;

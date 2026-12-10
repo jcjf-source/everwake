@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The wanderer has more life
+- **The wanderer walks as a figure, not a sliding statue, by default**: a low arc and a soft landing on every hex with a puff of dust, a lean into the walk, an eased turn, and the lantern swinging on its handle (the `?move=both` prototype is now the default; `?move=off` is the old slide, and `?move=` still shows the switch that cycles the styles).
+- **Its cloak moves**: the hem trails behind a walk, swishes with each footfall, swings forward and settles when the walk stops, and stirs in the wind (more in a storm).
+- **Standing still, it is not still**: its weight shifts from foot to foot, the lantern sways and its flame wavers (and its light on the ground with it), and now and then the hood turns to look to one side. In a fight it keeps a little of this.
+- None of it with reduced motion. No new model or rig: the cloak, hood and lantern are marked on the existing figure and moved in its shader (docs/TECHNICAL.md, Motion).
+
 ### A new game starts at the sanctuary; setting out crosses into the Outer Wilds
 - **A new world opens on the sanctuary screen**, before anything has happened: the card says "Expedition 1 · ready", the tent is where the look and background are chosen, and there is nothing at the hearth yet. Set out begins the first expedition (`isWaiting`, `holdAtSanctuary`, `departFirst` in src/core/game.js; `expedition.waiting` in the save, allowed only on expedition 1 under way). A reload before setting out comes back to the sanctuary. The wanderer dialog that opened on a new world is gone: the tent does its work.
 - **Setting out fades to black, says "Entering the Outer Wilds", and fades in on the map** (src/ui/crossingVeil.js, a modal veil over the sanctuary). It plays on every set out; a tap or a key moves past the words; with reduced motion there is no fade. The new world's goal and an expedition's title wait until the map is in view.

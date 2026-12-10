@@ -112,7 +112,7 @@ export const LANTERN_AT = Object.freeze({ x: 0.12, y: 0.25, z: -0.14 });
 export const SWING_PIVOT = Object.freeze({ x: 0.12, y: 0.32, z: -0.14 });
 
 /**
- * Marks the lantern's vertices (`aSwingW` 1): below the hand and within a
+ * Marks the lantern's vertices (`aSoft.z` 1, set by `markSoft`): below the hand and within a
  * small box round it, the sleeve excluded (cloak roles 1 and 2 in the GLB).
  */
 function markLantern(geo, role = null) {
@@ -123,9 +123,45 @@ function markLantern(geo, role = null) {
     const x = pos.getX(i); const y = pos.getY(i); const z = pos.getZ(i);
     if (Math.abs(x - LANTERN_AT.x) < 0.06 && Math.abs(z - LANTERN_AT.z) < 0.06 && y > 0.17 && y < SWING_PIVOT.y - 0.005) w[i] = 1;
   }
-  geo.setAttribute('aSwingW', new THREE.BufferAttribute(w, 1));
+  // (Kept with the soft parts in one attribute, `aSoft`: a vertex shader has few to spare.)
+  geo.userData.lantern = w;
   return geo;
 }
+
+/**
+ * Marks the wanderer's moving parts (`aSoft`), which the figure shader moves (glFigures.js):
+ * z, the lantern (`markLantern`, called first);
+ * x, the cloak's skirt and its hem band, 0 at the waist to 1 at the hem (it trails a walk and stirs in the wind);
+ * y, the hood, 0 at the collar to 1 above it (it turns to look about at rest).
+ * The boots, pack, staff and lantern are left alone. `role`, `col`: the GLB's tint roles and colours.
+ */
+function markSoft(geo, role = null) {
+  const pos = geo.getAttribute('position');
+  const col = geo.getAttribute('color');
+  const soft = new Float32Array(pos.count * 3);
+  const lantern = geo.userData.lantern;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i); const y = pos.getY(i); const z = pos.getZ(i);
+    const cloth = role ? role[i] === 1 || role[i] === 2 : true;
+    const staff = !role && z > 0.1 && x > 0.04; // (the GLB's staff is not cloth; the built one has no roles to tell it by)
+    // The hem band is not cloak-coloured in the GLB: it is the pale ring at the foot (the boots and the staff are dark).
+    const band = role ? role[i] === 0 && y < SOFT.band && col.getX(i) + col.getY(i) + col.getZ(i) > 1.2 : false;
+    if (y < SOFT.waist && ((cloth && !staff && Math.hypot(x, z) < 0.2) || band)) soft[i * 3] = ((SOFT.waist - y) / SOFT.waist) ** 1.5;
+    if (cloth || (role && role[i] === 0 && Math.abs(z) < 0.1 && x > -0.09)) {
+      // (The last: the dark inside of the cowl, which turns with it; the bedroll behind the head does not.)
+      if (y > SOFT.collar && Math.abs(z) < 0.1155 && (cloth || y > SOFT.collar + 0.03)) {
+        const k = Math.min(1, (y - SOFT.collar) / (SOFT.crown - SOFT.collar));
+        soft[i * 3 + 1] = k * k * (3 - 2 * k);
+      }
+    }
+  }
+  if (lantern) for (let i = 0; i < pos.count; i++) soft[i * 3 + 2] = lantern[i];
+  delete geo.userData.lantern;
+  geo.setAttribute('aSoft', new THREE.BufferAttribute(soft, 3));
+  return geo;
+}
+/** The heights the wanderer's soft parts run between (model space; `markSoft`). */
+export const SOFT = Object.freeze({ waist: 0.3, band: 0.06, collar: 0.44, crown: 0.52 });
 
 /** A wolf's shape; the Hound is a larger, darker one with burning eyes and a spined back. */
 function canine({ coat, legs, belly, eyes = null, spines = null }) {
@@ -728,8 +764,8 @@ export function buildModel(key) {
     const [, cloak, lantern] = key.split(':');
     const look = wandererColours({ cloak, lantern });
     const glb = GLB_MODELS.get('player');
-    if (glb) return markLantern(geometryFromGlb(glb, { cloak: look.cloak, lantern: look.lantern }), glb.role);
-    return markLantern(merge(player({ cloak: look.cloak, lantern: look.lantern })));
+    if (glb) return markSoft(markLantern(geometryFromGlb(glb, { cloak: look.cloak, lantern: look.lantern }), glb.role), glb.role);
+    return markSoft(markLantern(merge(player({ cloak: look.cloak, lantern: look.lantern }))));
   }
   const glb = GLB_MODELS.get(key);
   if (glb) return geometryFromGlb(glb);
