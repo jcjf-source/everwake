@@ -5,6 +5,9 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Thunder you can hear
+- **Thunder was lost under the rain.** It played on every strike, but its roll was white noise kept under about 340 Hz, which has little power left in it, and each burst died within a second: rendered offline over a storm's rain it raised the level by about 3 dB for one second, then nothing. The roll's bursts are now raised (`RUMBLE_GAIN`), last (long falls), and come one after another along 3 to 5.5 s; every strike also has a tear through the middle of the hearing (a band from about 1 kHz down to 240 Hz), so it carries on small speakers; the crack of a near strike is louder. The same render now stands about 7 dB over the rain in its first second and rolls for some three. src/audio/ambience.js `thunder`, `rumble`.
+
 ### A sighted site stands in the fog
 - **A site sighted from afar is no longer a glyph in a dashed ring**: its model stands in the fog where it will stand once the ground is seen, sunk a little into the fog, dimmed and hazed, with banks of fog over all but its top (`SIGHTED` and `mapFigures`, src/render/figurePlace.js; `drawFogOverSites`, src/render/fogArt.js). A great ruin shows its keep; a camp's fire and a shrine's rune still glow. Nothing of the ground round it is shown: no ruin's walls, no guardian.
 - **The fog lies thicker** behind its edge (`DEEP_ALPHA`, `BEHIND_ALPHA`, src/render/fogArt.js), **and is shaded**: each bank is pale where the light falls on it, from the upper left, and dark underneath (`SHADING`). **The unknown hexes under it are fainter** (`UNKNOWN_HAZE`, `unknownVeil`, src/render/tiltRenderer.js).

@@ -11,8 +11,8 @@
  *  - `drone` and `breath`: a Wakestorm coming. A low beating drone and a long in-breath
  *    that swell as the warning counts down (the land drawing breath).
  *
- * **One-shots:** `thunder(distance)` (a crack and a rolling rumble when near, only the
- * rumble far away), and the Wakestorm's moments: `inhale()` when it is first felt,
+ * **One-shots:** `thunder(distance)` (a crack, a tear and a rolling rumble when near, a softer
+ * tear and the rumble far away; loud enough to stand over the storm's rain), and the Wakestorm's moments: `inhale()` when it is first felt,
  * `near(left)` (a heartbeat) at 3 and 1 turns left, and `exhale(sheltered)` when it strikes.
  *
  * It makes its audio context on `unlock()` (a tap or a key press, as the music),
@@ -51,6 +51,9 @@ export function ambienceLevels(weather, storm = null) {
   const near = Math.max(0, Math.min(1, 1 - storm.left / warn)); // 0 when it is first felt, 1 as it strikes
   return { ...ZERO, wind: 0.1 + 0.12 * near, windCut: 300, drone: 0.1 + 0.18 * near, breath: 0.04 + 0.12 * near };
 }
+
+/** How much a burst of the thunder's low noise is raised, to stand over the rain (rumble). */
+const RUMBLE_GAIN = 2.6;
 
 /** How long (ms) a flash's thunder takes to come at `distance` (0 overhead, 1 far off). */
 export const thunderDelayMs = (distance) => Math.round(150 + 2600 * Math.max(0, Math.min(1, distance)));
@@ -274,11 +277,18 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
   }
 
   /** A rolling rumble: several low bursts overlapping, each fading slowly. */
+  /**
+   * The roll of thunder: bursts of low noise one after another along `length` s, each dying slowly. Noise
+   * kept under a few hundred hertz has little power left in it (a 200 Hz band of white noise is some 20 dB
+   * down), so each burst is made up for it (RUMBLE_GAIN), or the roll is lost under the rain.
+   */
   function rumble(t, weight, length) {
-    const parts = 4 + Math.floor(rnd() * 3);
+    const parts = 5 + Math.floor(rnd() * 3);
     for (let i = 0; i < parts; i++) {
-      const at = t + rnd() * length * 0.35;
-      burst('lowpass', 160 + 180 * rnd(), 60 + 40 * rnd(), at, 0.04 + 0.25 * rnd(), length * (0.4 + 0.6 * rnd()), weight * (0.35 + 0.65 * rnd()), 0.9);
+      const at = t + (i === 0 ? 0 : rnd() * length * 0.6);
+      const late = Math.max(0.35, 1 - (at - t) / length);
+      // A burst's level falls by the same share each moment, so it is heard for about a quarter of its `fall`: long falls.
+      burst('lowpass', 380 + 320 * rnd(), 130 + 60 * rnd(), at, 0.04 + 0.25 * rnd(), length * (1.1 + 1.2 * rnd()), RUMBLE_GAIN * weight * late * (0.45 + 0.55 * rnd()), 0.9);
     }
   }
 
@@ -303,9 +313,12 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
       const d = Math.max(0, Math.min(1, distance));
       const t = ctx.currentTime + Math.max(0, delayMs) / 1000 + 0.01;
       const duck = target.duck ? 0.6 : 1;
-      if (d < 0.45) burst('highpass', 3200, 700, t, 0.006, 0.35, 0.5 * (1 - d) * duck, 0.6); // the crack
-      rumble(t + (d < 0.45 ? 0.05 : 0), (1.6 - 0.8 * d) * duck, 2.5 + 2.5 * d);
-      sub(70, 32, t, 0.08, 1.6 + d, (0.7 - 0.4 * d) * duck);
+      const near = 1 - d;
+      // The crack (near only), then the tear of it through the middle of the hearing, which carries on any speaker.
+      if (d < 0.45) burst('highpass', 3200, 700, t, 0.006, 0.35, 0.8 * near * duck, 0.6);
+      burst('bandpass', 1100 - 500 * d, 240, t + (d < 0.45 ? 0.02 : 0), 0.02 + 0.25 * d, 0.7 + 0.9 * d, (1.3 - 0.9 * d) * duck, 0.7);
+      rumble(t + (d < 0.45 ? 0.05 : 0), (1.6 - 0.8 * d) * duck, 3 + 2.5 * d);
+      sub(70, 32, t, 0.08, 1.6 + d, (0.6 - 0.3 * d) * duck);
       return true;
     },
     /** The Wakestorm is first felt: a long in-breath, rising from below. */
