@@ -173,7 +173,10 @@ export function siteAnchor(view, h, lift = 0, great = false) {
 
 /**
  * @typedef {{ key: string, x: number, y: number, z: number, turn: number,
- *   veil: number, lit: number, bright: number, ghost: boolean, lamp?: boolean, scale?: number }} Figure
+ *   veil: number, lit: number, bright: number, ghost: boolean, lamp?: boolean, scale?: number,
+ *   trail?: { back: number, side: number }, rest?: number }} Figure
+ *   `trail`, `rest` (the wanderer only; render/gait.js): how far its cloak's hem hangs behind, and how
+ *   still it stands (1: it sways and looks about, glFigures.js; 0: walking or fallen);
  *   `bright` multiplies the model's colours (dim sites below 1, a struck figure above);
  *   `scale` multiplies the model's own size (figureModels.js MODEL_SCALE; the battle's are larger);
  *   `ghost`: an outline shows where it is hidden behind trees or hills; `lamp`: the
@@ -289,14 +292,14 @@ export function mapFigures(frame) {
     // A fall (render/fall.js): toppling forward the way it faced, dimming, the lantern going out.
     const f = frame.playerFall;
     // (No outline through the trees: lying down, it would show as a pale lump over the figure.)
-    if (f) figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: f.lamp ? 1 : 0, bright: f.bright, ghost: false, lamp: f.lamp, lean: f.lean, sy: f.sy });
+    if (f) figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: f.lamp ? 1 : 0, bright: f.bright, ghost: false, lamp: f.lamp, lean: f.lean, sy: f.sy, rest: 0 });
     else {
       // A carriage (render/gait.js, `?move=`): replaces the plain hop with its own lift, and adds a lean, a squash, an eased turn and the lantern's swing.
       const g = frame.playerPose?.(m, turn) ?? null;
       if (g) {
         const plain = m ? Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * (m.hop ?? HOP) : 0;
-        figures.push({ key: 'player', x, y: y - plain + g.lift, z, turn: g.turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, lean: g.lean, sx: g.sx, sy: g.sy, swing: g.swing });
-      } else figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true });
+        figures.push({ key: 'player', x, y: y - plain + g.lift, z, turn: g.turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, lean: g.lean, sx: g.sx, sy: g.sy, swing: g.swing, trail: g.trail, rest: g.rest });
+      } else figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, rest: m ? 0 : 1 });
     }
   }
   return { figures, clearings };
@@ -304,6 +307,8 @@ export function mapFigures(frame) {
 
 /** Player and enemies face each other across the battle line. */
 const BATTLE_FACING = Object.freeze({ player: 0, enemy: Math.PI });
+/** How much of its idle life the wanderer keeps in a fight (`Figure.rest`). */
+export const BATTLE_REST = 0.35;
 /** The battle is a stage: its figures stand larger than on the map. */
 export const BATTLE_SCALE = 1.45;
 
@@ -415,6 +420,8 @@ export function battleFigures(groundY, player, enemies, struck = new Map(), { t 
       sy: o.sy * (1 - sink * 0.55),
       lean: o.lean + surge * 0.65 - sink * 0.65,
       tint: o.tint,
+      // In a fight the wanderer stands readier than on the road: it barely looks aside (glFigures.js), and not at all as it falls.
+      ...(key === 'player' ? { rest: fp === undefined ? BATTLE_REST : 0 } : null),
     };
   };
   return [

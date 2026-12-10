@@ -6,10 +6,11 @@ import { FOG } from '../src/world/mapMemory.js';
 import { BASE_HEX_SIZE } from '../src/render/camera.js';
 import { createTiltView, project } from '../src/render/tiltView.js';
 import { readFileSync } from 'node:fs';
-import { MODEL_KEYS, buildModel, MODEL_SCALE } from '../src/render/figureModels.js';
+import { MODEL_KEYS, buildModel, MODEL_SCALE, SOFT } from '../src/render/figureModels.js';
 import { parseGlb } from '../src/render/glbLoader.js';
 import {
   mapFigures, battleFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
+  BATTLE_REST,
 } from '../src/render/figurePlace.js';
 
 const W = 900;
@@ -219,4 +220,42 @@ test('Blender GLB pack contains every model and supports dynamic wanderer cloak/
   }
   assert.ok(diff > 30, 'cloak and lantern vertices re-tint dynamically');
   assert.ok(oxblood.attributes.aGlow.array.some((v) => v > 0.9), 'lantern keeps full emissive glow');
+});
+
+test("the wanderer's soft parts: the cloak's skirt and the hood, and nothing that should hold still", () => {
+  const geo = buildModel('player:moss:amber');
+  const pos = geo.attributes.position;
+  const soft = geo.attributes.aSoft;
+  const { role } = parseGlb(readFileSync(new URL('../assets/models/everwake-figures.glb', import.meta.url))).get('player');
+  let hem = 0; let hood = 0; let low = 0; let band = 0; let lantern = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const h = soft.getX(i); const k = soft.getY(i);
+    assert.ok(h >= 0 && h <= 1 && k >= 0 && k <= 1);
+    if (h > 0) { hem++; assert.ok(y < SOFT.waist, 'the skirt is below the waist'); assert.equal(soft.getZ(i), 0, 'the lantern is not cloth'); }
+    if (k > 0) { hood++; assert.ok(y > SOFT.collar, 'the hood is above the collar'); assert.equal(h, 0); }
+    if (h > 0.8) low++;
+    if (soft.getZ(i) > 0) { lantern++; assert.equal(h + k, 0); }
+    if (h > 0 && role[i] === 0) band++;
+    // What is not cloth holds still below the collar, but for the hem's band: the boots, the pack, the staff, the hands.
+    if (role[i] === 0 && y < SOFT.collar && !(h > 0 && y < SOFT.band)) assert.equal(h + k, 0, 'not cloth');
+    // And the staff's head, beside the hood.
+    if (pos.getZ(i) > 0.12) assert.equal(k, 0, 'the staff holds still');
+  }
+  assert.ok(lantern > 20, 'the lantern is marked to swing');
+  assert.ok(hem > 100 && hood > 100 && low > 20, 'both are there, and the hem moves most');
+  assert.ok(band >= 40 && band <= 160, 'the pale band at the hem goes with the skirt, and the boots do not');
+  // Another model has none.
+  assert.equal(buildModel('wolf').attributes.aSoft, undefined);
+});
+
+test('on the map the wanderer is at rest standing and not gliding; in a fight it keeps a little of it', () => {
+  const still = mapFigures(frameAt(40)).figures.find((f) => f.key === 'player');
+  assert.equal(still.rest, 1);
+  const to = { q: 1, r: 0 };
+  const mid = mapFigures(frameAt(40, { player: to, playerMotion: { from: { q: 0, r: 0 }, to, t: 0.5 } })).figures.find((f) => f.key === 'player');
+  assert.equal(mid.rest, 0);
+  const [me, foe] = battleFigures(() => 0, { q: 0, r: 0 }, [{ id: 1, type: 'wolf', at: { q: 2, r: 0 } }]);
+  assert.equal(me.rest, BATTLE_REST);
+  assert.equal(foe.rest, undefined);
 });

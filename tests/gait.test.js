@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGait, footfall, GAIT, hexPhase, moveDialsFrom, moveStyleFrom, nearLanding, piecePose } from '../src/render/gait.js';
+import { createGait, DEFAULT_MOVE_STYLE, footfall, GAIT, hexPhase, moveDialsFrom, moveStyleFrom, nearLanding, piecePose } from '../src/render/gait.js';
 
 const close = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 
@@ -20,11 +20,13 @@ function walk(style, hexes = 4, msPerHex = 250, restMs = 3000, dt = 16) {
   return poses;
 }
 
-test('the style comes from ?move=, and anything else is off', () => {
+test('the style comes from ?move=, and is both unless it says otherwise', () => {
+  assert.equal(DEFAULT_MOVE_STYLE, 'both');
   assert.equal(moveStyleFrom('?move=piece'), 'piece');
-  assert.equal(moveStyleFrom('?seed=3&move=both'), 'both');
-  assert.equal(moveStyleFrom('?move=bounce'), 'off');
-  assert.equal(moveStyleFrom(''), 'off');
+  assert.equal(moveStyleFrom('?seed=3&move=weight'), 'weight');
+  assert.equal(moveStyleFrom('?move=off'), 'off');
+  assert.equal(moveStyleFrom('?move=bounce'), 'both');
+  assert.equal(moveStyleFrom(''), 'both');
 });
 
 test('off draws nothing of its own', () => {
@@ -98,4 +100,21 @@ test('a higher arc lifts the piece higher', () => {
     return g.sample(16, { from: { q: 0, r: 0 }, to: { q: 1, r: 0 }, t: 0.5, k: 0.5, hop: 0 }, 0).lift;
   };
   assert.ok(close(lift(0.16), 0.16) && close(lift(null), GAIT.arc));
+});
+
+test("the cloak's hem hangs back on a walk, swings on past when it stops, and settles", () => {
+  for (const style of ['piece', 'weight', 'both']) {
+    const poses = walk(style, 5);
+    assert.ok(poses.slice(40, 70).every((p) => p.trail.back > 0.02), `${style}: hangs behind the walk`);
+    assert.ok(Math.min(...poses.slice(5 * 16).map((p) => p.trail.back)) < 0, `${style}: swings forward past the feet when it stops`);
+    assert.ok(poses.every((p) => Math.abs(p.trail.back) <= GAIT.trailMax && Math.abs(p.trail.side) <= GAIT.trailMax));
+    assert.ok(Math.abs(poses.at(-1).trail.back) < 0.001 && !poses.at(-1).settling, `${style}: settles`);
+  }
+});
+
+test('the figure is at rest only when it stands still', () => {
+  const poses = walk('both', 3);
+  assert.ok(poses.slice(0, 3 * 16).every((p) => p.rest === 0), 'not while it walks');
+  assert.equal(poses.at(-1).rest, 1);
+  assert.equal(createGait('both').sample(0, null, 0).rest, 1, 'standing from the start');
 });
