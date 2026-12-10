@@ -140,7 +140,7 @@ test('a cut and a mastery say what they do to the deck; a technique says the bui
   assert.equal(choiceFace({ technique: 'rend' }, ctx).tag, 'Technique · Bleed ×2');
   assert.match(choiceText({ items: { herbs: 3 } }, ctx).detail, /^Herbs 4 → 7 · for /);
   // A weapon in a find says its Attack and its skill, with the Glow that costs.
-  assert.equal(choiceText({ items: { hatchet: 1 } }, ctx).detail, 'Hatchet +2 attack · Attack: Chop · Skill: Fell (3 Glow): Strike, +5 attack.');
+  assert.equal(choiceText({ items: { hatchet: 1 } }, ctx).detail, '+2 attack · Attack: Chop · Skill: Fell (3 Glow): Strike, +5 attack.');
 });
 
 test('an upgrade leads with what it does now and next; a Workshop row with what it opens and its costs', () => {

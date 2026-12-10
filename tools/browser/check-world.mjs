@@ -598,7 +598,7 @@ async function verifyWanderer(name) {
   check(await ev(`!document.getElementById('quests').hidden && document.querySelectorAll('#quests .hud-quest[data-done="false"]').length === 2`), 'the first quests are on the map, neither done');
   await clickEl('#pack-button');
   const stats = await text('pack-stats');
-  check(/Attack 7 · Defense 1 · Focus 3/.test(stats), `the pack shows a Hunter's attack: "${stats}"`);
+  check(/Attack 7 · Defence 1 · Focus 3/.test(stats), `the pack shows a Hunter's attack: "${stats}"`);
   await pressEscape();
 }
 

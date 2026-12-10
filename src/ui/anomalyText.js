@@ -24,7 +24,7 @@ export function describeAnomalyEvent(e) {
       return `The clatter draws the ${name} towards the sound`;
     }
     case 'leadPinged':
-      return e.distance === 0 ? 'The stone strikes something buried right there' : 'The stone rings hollow — something lies very close';
+      return e.distance === 0 ? 'The stone strikes something buried right there' : 'The stone rings hollow: something lies very close';
     default: return null;
   }
 }

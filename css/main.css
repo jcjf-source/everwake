@@ -761,7 +761,7 @@ button.wake-bar__home:hover { background: rgba(201, 169, 92, 0.18); border-color
 button.wake-bar__home:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 button.wake-bar__home:disabled { padding-inline: 0; background: none; border-color: transparent; cursor: default; }
 button.wake-bar__home:disabled::after { content: none; }
-@media (pointer: coarse) { button.wake-bar__home:not(:disabled) { min-height: 2.3rem; } }
+@media (pointer: coarse) { button.wake-bar__home:not(:disabled) { min-height: var(--tap); } }
 /* The weather, under the bar (ui/weatherText.js): quiet unless it is a storm. */
 .wake-bar__weather { margin: 0; font-size: var(--fs-s); color: rgba(214, 222, 230, 0.82); letter-spacing: 0.02em; }
 .wake-bar__weather::before { content: ""; display: inline-block; width: 1.1em; height: 1.1em; margin-right: 0.4em; vertical-align: -0.2em; opacity: 0.85; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 3.75 3.75 0 0 0 7 17Z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 3.75 3.75 0 0 0 7 17Z'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -833,12 +833,13 @@ button.wake-bar__home:disabled::after { content: none; }
   align-items: center;
   gap: 0.4rem;
   left: max(0.75rem, env(safe-area-inset-left));
-  top: 50%;
+  /* Centred, but never over the status panel: hud.js keeps --info-bottom at the panel's foot (2.65rem is half the Pack). */
+  top: max(50%, calc(var(--info-bottom, 0px) + 0.6rem + 2.65rem));
   transform: translateY(-50%);
   pointer-events: none;
 }
 /* With healing above it, the column starts a little above the middle, and never higher than just under the status panel. */
-.hud-pack:has(.hud-heal:not([hidden])) { top: max(16rem, calc(50% - 8rem)); transform: none; }
+.hud-pack:has(.hud-heal:not([hidden])) { top: max(calc(var(--info-bottom, 16rem) + 0.6rem), calc(50% - 8rem)); transform: none; }
 .hud-button--pack {
   position: relative;
   width: 4.6rem;
@@ -1724,7 +1725,10 @@ button.wake-bar__home:disabled::after { content: none; }
 .event-options[data-pick="1"] { grid-template-columns: minmax(0, 22rem); justify-content: center; }
 .event-options[data-pick="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .event-options[data-pick="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.event-options[data-pick="4"] .battle-card { --card-w: min(10rem, calc((100vw - 14rem) / 4)); }
+/* Four across only where there is the width: on a phone the four are stacked and keep the phone's card size. */
+@media (min-width: 621px) {
+  .event-options[data-pick="4"] .battle-card { --card-w: min(10rem, calc((100vw - 14rem) / 4)); }
+}
 .event-dialog .pack-message:empty { display: none; }
 .event-options[data-pick] > li { display: flex; }
 .event-options__skip { grid-column: 1 / -1; }

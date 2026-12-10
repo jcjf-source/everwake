@@ -531,3 +531,34 @@
   transition: opacity var(--crossing-words, 600ms) ease-out, translate var(--crossing-words, 600ms) ease-out;
 }
 .crossing[data-phase="words"] .crossing__words { opacity: 1; translate: none; }
+
+/* ================================================================ The second polish pass (sanctuary and menus) */
+/* The report card and the tent's label shared one spot, and the label took the card's buttons: while the card
+   is up, the label stands lower, on the tent. */
+@media (min-width: 721px) and (min-aspect-ratio: 1001/1000) {
+  .sanctuary-dialog:not([data-outcome="waiting"]) .sanctuary__layout:has(> .arrival:not([hidden])) #station-tent { top: calc(var(--y) + 20.7%); }
+  /* A station's count stands off the end of its name, not on its last letter. */
+  .station[data-badge]::after { left: calc(100% - 0.2rem); right: auto; }
+  /* The hint keeps clear of the Insight stone's name. */
+  .sanctuary__layout > .hint-dock { width: min(22rem, calc(100vw - 28rem)); z-index: 1; }
+}
+.arrival .arrival__tiles { row-gap: 0.75rem; } /* room for a "new best" pill over the second row */
+/* An open station's small picture of the scene carries no name tags. */
+.sanctuary-dialog[data-view="station"] .ss-tag { display: none; }
+.world-dialog .station-panel__title { font-weight: 600; letter-spacing: 0.05em; }
+/* A row you cannot afford: its button still readable (4.6:1), its reason level with the button. */
+.sanctuary-dialog .pack-row:has(.pack-button:disabled) .pack-button { opacity: 0.9; }
+.sanctuary-dialog .pack-row > .pack-row__note { align-self: center; }
+/* Prices one width, so the buttons of a list line up (the serif has no tabular figures). */
+.pack-button__cost { min-width: 3.2em; justify-content: center; }
+/* The Graphics choice: each word whole. */
+@media (min-width: 481px) { #quality-control .hud-button { flex: 1 0 auto; padding: 0 0.6rem; } }
+@media (max-width: 720px), (max-aspect-ratio: 1/1) {
+  .sanctuary__foot #set-out { background-color: #1e1c13; } /* nothing shows through the plate */
+  .sanctuary__stations { padding-bottom: 0.25rem; }
+}
+@media (pointer: coarse), (max-width: 720px) {
+  .pack-plate__btn, .pack-table__close, .sanctuary__top .hud-button,
+  .sanctuary-dialog[data-outcome="waiting"] .arrival__actions .hud-button { min-height: var(--tap); }
+  .pack-table__close { width: var(--tap); min-width: var(--tap); }
+}

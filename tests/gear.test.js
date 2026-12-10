@@ -173,7 +173,7 @@ test('a built piece is carried, stacked, worn and taken off like any item', () =
   assert.deepEqual(equipmentBonus(inv(game)), { attack: 5, defense: 1 });
   assert.equal(playerStats(game.player).attack, PLAYER_BASE.attack + 5);
   const said = r.events.map(describeEvent).find((s) => s && s.includes('equip'));
-  assert.equal(said, 'You equip the keen short sword (hunting knife put away) · Attack 9 · Defense 1');
+  assert.equal(said, 'You equip the keen short sword (hunting knife put away) · Attack 9 · Defence 1');
   assert.ok(turns.perform(game, { type: 'equip', item: mail }).ok);
   assert.deepEqual(equipmentBonus(inv(game)), { attack: 5, defense: 3 });
   assert.deepEqual(turns.perform(game, { type: 'equip', item: keen }).reason, 'alreadyEquipped');

@@ -179,7 +179,7 @@ test('going deeper: after a room the way on is offered; each room further costs 
   assert.ok(rooms.every((id) => EVENTS.byId[id].sites.includes('ruins') && id !== 'ruinsWalledGarden') && new Set(rooms).size === 3);
   // The pick shows each room only by what can be seen of it from here.
   const view = eventText.pickView(pick, {});
-  assert.deepEqual(view.choices.map((c) => c.text), rooms.map((id) => EVENTS.byId[id].hint));
+  assert.deepEqual(view.choices.map((c) => c.text), rooms.map((id) => EVENTS.byId[id].hint.replace(/\.$/, '')));
   assert.deepEqual([view.title, view.skip.text], ['Further in', 'Leave']);
   assert.equal(sceneProblem(game.scene, game), null);
   assert.equal(turns.perform(game, { type: 'wait' }).reason, 'inScene');

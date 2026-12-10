@@ -35,7 +35,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const cardWidth = (width, height) => Math.round(clamp(Math.min(width * 0.31, height * 0.28), 96, 236));
 
 /** How large a card is shown when it is looked at (hovered or pressed): at least readable. */
-export const peekScale = (cw) => clamp(150 / cw, 1.15, 1.6);
+export const peekScale = (cw) => clamp(166 / cw, 1.15, 1.6); // a phone's 10.5px rules text reads at 14.4px
 
 /**
  * The resting places of `n` cards: `[{ x, y, r }]` (`r`: degrees turned).

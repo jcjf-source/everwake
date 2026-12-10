@@ -92,10 +92,10 @@
     </header>
 
     <nav class="hud-zoom" aria-label="View controls">
-      <button type="button" id="zoom-in" class="hud-button hud-button--icon" aria-label="Zoom in" title="Zoom in">+</button>
-      <button type="button" id="zoom-out" class="hud-button hud-button--icon" aria-label="Zoom out" title="Zoom out">&minus;</button>
-      <button type="button" id="turn-left" class="hud-button hud-button--icon" aria-label="Turn the map left" title="Turn the map left (or drag with the right mouse button, or twist two fingers)" hidden>&#8634;</button>
-      <button type="button" id="turn-right" class="hud-button hud-button--icon" aria-label="Turn the map right" title="Turn the map right (or drag with the right mouse button, or twist two fingers)" hidden>&#8635;</button>
+      <button type="button" id="zoom-in" class="hud-button hud-button--icon" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button type="button" id="zoom-out" class="hud-button hud-button--icon" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg></button>
+      <button type="button" id="turn-left" class="hud-button hud-button--icon" aria-label="Turn the map left" title="Turn the map left (or drag with the right mouse button, or twist two fingers)" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 5v5h5"/><path d="M5.2 14.5a7.5 7.5 0 1 0 1.7-7.8L3 10"/></svg></button>
+      <button type="button" id="turn-right" class="hud-button hud-button--icon" aria-label="Turn the map right" title="Turn the map right (or drag with the right mouse button, or twist two fingers)" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 5v5h-5"/><path d="M18.8 14.5a7.5 7.5 0 1 1-1.7-7.8L21 10"/></svg></button>
       <button type="button" id="recenter" class="hud-button hud-button--icon" aria-label="Centre on you" title="Centre the view on you">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
           <circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
@@ -239,7 +239,7 @@
         <input id="seed-input" name="seed" type="text" autocomplete="off" autocapitalize="off"
                spellcheck="false" maxlength="32" aria-describedby="seed-error seed-note">
         <button type="button" id="seed-random" class="hud-button">Random</button>
-        <button type="button" id="seed-daily" class="hud-button" title="Today's world: the same map for everyone who starts it today">Today’s</button>
+        <button type="button" id="seed-daily" class="hud-button" title="Today's world: the same map for everyone who starts it today">Today’s world</button>
       </div>
       <p id="seed-error" class="world-dialog__error" aria-live="polite"></p>
       <p id="seed-note" class="world-dialog__note">The same seed always creates the same map; Today’s is the one everyone gets today. A new world replaces this one: you will be asked to confirm.</p>
@@ -386,7 +386,7 @@
           <ul id="pack-supplies" class="pack-supplies" aria-label="Supplies"></ul>
         </section>
         <section class="pack-shelf__col" aria-label="Materials and samples">
-          <h3 class="pack-heading">Materials &amp; samples</h3>
+          <h3 class="pack-heading">Materials and samples</h3>
           <ul id="pack-list" class="pack-materials" aria-label="Materials and samples"></ul>
         </section>
         <section class="pack-shelf__col" aria-label="Pouch belt">
@@ -495,12 +495,12 @@
             <p class="world-dialog__note">Research takes what you brought home and gives tools and gains for good, from your next expedition.</p>
             <h3 id="prepare-heading" class="pack-heading">Craft for the pouch</h3>
             <ul id="craft-list" class="pack-list pack-list--grid craft-list" aria-labelledby="prepare-heading"></ul>
-            <p class="world-dialog__note">Crafting takes materials from your pack and puts a fresh card on your combat belt.</p>
+            <p class="world-dialog__note">Crafting takes materials from your pack and puts a fresh card in your pouch.</p>
           </section>
           <section id="panel-prepare" class="station-panel__part" data-station="armoury" hidden>
             <h3 id="armory-heading" class="pack-heading">Gear and relics</h3>
             <ul id="armory-list" class="pack-list" aria-labelledby="armory-heading"></ul>
-            <p class="world-dialog__note">Equip gear, slot relics, salvage spare pieces into stone and insight, or temper worn gear (+1 affix level or a new affix) before setting out.</p>
+            <p class="world-dialog__note">Equip spare gear, slot relics, salvage spares for materials and insight, or temper what you wear: tempering strengthens one of its bonuses or adds a new one.</p>
             <h3 id="sanctuary-pouch-heading" class="pack-heading">Pouch</h3>
             <ul id="sanctuary-pouch" class="pack-list" aria-labelledby="sanctuary-pouch-heading"></ul>
             <h3 id="mastery-heading" class="pack-heading">Mastered</h3>

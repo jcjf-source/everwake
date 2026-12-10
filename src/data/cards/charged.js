@@ -13,7 +13,7 @@ export const CHARGED_CARDS = [
     fleeAnywhere: true, charges: 1, tier: 1, craft: { wood: 1, herbs: 2 },
   },
   {
-    id: 'piercingThrust', name: 'Piercing Thrust', plural: 'Piercing Thrusts', rarity: 'uncommon', cost: 1, about: 'Strike, +2 attack, ignoring defense and block.',
+    id: 'piercingThrust', name: 'Piercing Thrust', plural: 'Piercing Thrusts', rarity: 'uncommon', cost: 1, about: 'Strike, +2 attack, ignoring armour and block.',
     attack: { bonus: 2 }, pierce: true, charges: 3, tier: 2, craft: { wood: 3, stone: 3 },
   },
   {

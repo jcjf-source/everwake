@@ -807,3 +807,15 @@
   .pack-table__head { padding: 0.45rem 0.8rem; }
   .pack-table__main, .pack-shelf { padding: 0.6rem 0.8rem; }
 }
+
+/* ================================================================ The second polish pass (the Pack)
+ * What a thing does is never under --fs-s; its small labels are on the scale; colours from the tokens. */
+.pack-plate__detail, .pack-plate__bar, .pack-supply__sub, .pack-supply__note, .pack-stat { font-size: var(--fs-s); }
+.pack-plate__slot, .pack-plate__rar, .pack-plate__qty { font-size: var(--fs-xs); }
+.pack-plate__bar { color: var(--gold-300); }
+.pack-stat__up { color: var(--tone-gain); }
+.pack-stat__dn { color: var(--tone-loss); }
+/* The passive line whole, on as many lines as it needs (an ellipsis never showed: the stat is a flex box). */
+.pack-stat--passive { display: block; max-width: min(100%, 26rem); white-space: normal; line-height: 1.3; overflow: visible; }
+.pack-plate__empty { opacity: 0.8; }
+.world-dialog.pack-dialog h2.pack-table__title { font-weight: 600; letter-spacing: 0.05em; }

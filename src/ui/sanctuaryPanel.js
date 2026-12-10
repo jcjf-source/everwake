@@ -530,7 +530,7 @@ export function createSanctuaryPanel(el, handlers) {
     if (!el.requisitions || !v.requisitions) return;
     el.requisitions.replaceChildren(...v.requisitions.map((r) => {
       const why = r.check.ok ? '' : r.check.reason === 'tooCostly' ? `needs ${r.cost} insight`
-        : r.check.reason === 'pouchFull' ? 'belt full'
+        : r.check.reason === 'pouchFull' ? 'pouch full'
         : r.check.reason === 'noneToHone' ? 'no rank I mastery' : r.check.reason;
       return makeRow({
         key: `req:${r.id}`,

@@ -19,7 +19,7 @@ import { createCardFace } from './cardFace.js';
 import { iconImage, itemIcon, relicIcon, iconSvg } from './iconArt.js';
 import { cardFaceOf } from './eventText.js';
 import { describeHealth } from './combatText.js';
-import { describePouchHeading, pouchRows, describeDeckHeading, deckRows } from './pouchText.js';
+import { describePouchHeading, pouchRows, describeDeckHeading, deckRows, describeUses } from './pouchText.js';
 import { describeRelicHeading, relicRows } from './relicText.js';
 import { BACKGROUND_BY_ID, DEFAULT_WANDERER } from '../data/wanderer.js';
 import { drawPlayer } from '../render/entityArt.js';
@@ -86,7 +86,7 @@ function cardChip(id, { count = 1, honed = false, diff = null, mastered = false,
   }
   chip.append(part('pack-chip__name', def?.name ?? id));
   if (count > 1) chip.append(part('pack-chip__qty', `×${count}`));
-  if (charges !== null && charges !== undefined) chip.append(part('pack-chip__qty', `${charges}u`));
+  if (charges !== null && charges !== undefined) chip.append(part('pack-chip__qty', describeUses(charges)));
   if (mastered) chip.append(part('pack-chip__star', '★'));
   return chip;
 }
@@ -246,14 +246,14 @@ export function createInventoryPanel(el, handlers) {
     const dAtk = previewEntry ? (previewEntry.def.attack ?? 0) - (replacedId ? (itemDef(replacedId)?.attack ?? 0) : 0) : 0;
     const dDef = previewEntry ? (previewEntry.def.defense ?? 0) - (replacedId ? (itemDef(replacedId)?.defense ?? 0) : 0) : 0;
 
-    // Header stats: carved chips, with sr-only separators so textContent matches "Attack X · Defense Y · Focus Z".
+    // Header stats: carved chips, with sr-only separators so textContent matches "Attack X · Defence Y · Focus Z".
     const sep = () => part('sr-only', ' · ');
     const statNodes = [
       statChip('Health', `${v.stats.health}/${v.stats.maxHealth}`, { hp: true }),
       sep(),
       statChip('Attack', v.stats.attack, { delta: dAtk }),
       sep(),
-      statChip('Defense', v.stats.defense, { delta: dDef }),
+      statChip('Defence', v.stats.defense, { delta: dDef }),
     ];
     if (v.stats.focus !== undefined) {
       statNodes.push(sep(), statChip('Focus', v.stats.focus));
@@ -265,7 +265,7 @@ export function createInventoryPanel(el, handlers) {
       statNodes.push(sep(), pChip);
     }
     el.stats.replaceChildren(...statNodes);
-    el.stats.setAttribute('aria-label', `${describeHealth(v.stats.health, v.stats.maxHealth)}, Attack ${v.stats.attack}, Defense ${v.stats.defense}${v.stats.focus === undefined ? '' : `, Focus ${v.stats.focus}`}`);
+    el.stats.setAttribute('aria-label', `${describeHealth(v.stats.health, v.stats.maxHealth)}, Attack ${v.stats.attack}, Defence ${v.stats.defense}${v.stats.focus === undefined ? '' : `, Focus ${v.stats.focus}`}`);
 
     if (el.subtitle) {
       el.subtitle.textContent = spareGear.length
@@ -336,12 +336,12 @@ export function createInventoryPanel(el, handlers) {
       if (relicNodes.length === 0) {
         const li = document.createElement('li');
         li.className = 'pack-relic pack-relic--empty';
-        li.textContent = v.relicSlots > 0 ? `No relics carried · ${v.relicSlots} open ${v.relicSlots === 1 ? 'socket' : 'sockets'}` : 'No relics carried.';
+        li.textContent = v.relicSlots > 0 ? `No relics carried · ${v.relicSlots} open ${v.relicSlots === 1 ? 'slot' : 'slots'}` : 'No relics carried';
         relicNodes.push(li);
       } else if (openSockets > 0 && v.relics.every((r) => r.slotted)) {
         const li = document.createElement('li');
         li.className = 'pack-relic pack-relic--empty';
-        li.textContent = `${openSockets} empty relic ${openSockets === 1 ? 'socket' : 'sockets'}`;
+        li.textContent = `${openSockets} empty relic ${openSockets === 1 ? 'slot' : 'slots'}`;
         relicNodes.push(li);
       }
       el.relics.replaceChildren(...relicNodes);
@@ -437,7 +437,7 @@ export function createInventoryPanel(el, handlers) {
           el.deckDiff.hidden = false;
           const parts = [];
           if (dAtk !== 0) parts.push(statChip('Attack', v.stats.attack, { delta: dAtk }));
-          if (dDef !== 0) parts.push(statChip('Defense', v.stats.defense, { delta: dDef }));
+          if (dDef !== 0) parts.push(statChip('Defence', v.stats.defense, { delta: dDef }));
           if (addedCount > 0) parts.push(part('pack-diff-tag pack-diff-tag--add', `+${addedCount} ${addedCount === 1 ? 'card' : 'cards'}`));
           if (removedCount > 0) parts.push(part('pack-diff-tag pack-diff-tag--rem', `−${removedCount} ${removedCount === 1 ? 'card' : 'cards'}`));
           if (addedCount === 0 && removedCount === 0) parts.push(part('pack-diff-tag', 'Same cards'));

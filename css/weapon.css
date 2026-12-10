@@ -129,7 +129,7 @@
 .battle-weapon .battle-act[data-used] { filter: none; cursor: default; background: var(--ew-rest); box-shadow: inset 1px 1px 0 rgba(163, 175, 168, 0.1), 0 0 0 1px #090e0c; }
 .battle-weapon .battle-act[data-used]::before { background: #2a2f2c; }
 .battle-weapon .battle-act[data-used] .battle-act__name { color: #8f968f; }
-.battle-weapon .battle-act[data-used] .battle-act__why { color: #6f756f; font-weight: 400; }
+.battle-weapon .battle-act[data-used] .battle-act__why { color: #8f968f; font-weight: 400; }
 .battle-weapon .battle-act[data-taken] { background: var(--taken, var(--ew-plate)); box-shadow: inset 0 0 0 1px rgba(201, 169, 92, 0.35), 0 0 0 1px #090e0c; }
 .battle-weapon .battle-act[data-taken]::before { background: var(--stripe); }
 .battle-weapon .battle-act[data-taken] .battle-act__name { color: #f6ebd0; }
@@ -250,7 +250,7 @@
   top: calc(var(--card-w) * 0.17);
   padding: 0 0.5em;
   border-radius: 2px;
-  font-size: max(calc(var(--card-w) * 0.07), 10px);
+  font-size: max(calc(var(--card-w) * 0.07), 11px);
   font-weight: 700;
   line-height: 1.6;
   letter-spacing: 0.06em;
@@ -346,8 +346,9 @@
   .battle-weapon__name { font-size: var(--fs-l); white-space: nowrap; text-align: left; }
   .battle-weapon__note { display: inline; flex: none; letter-spacing: 0.06em; }
   /* The moves, one over the other: name and what it says at the left, its number at the right. */
-  .battle-weapon .battle-actbar, .battle-weapon .battle-actbar[data-skill] { grid-area: bar; display: flex; flex-direction: column; gap: 0; }
+  .battle-weapon .battle-actbar, .battle-weapon .battle-actbar[data-skill] { grid-area: bar; display: flex; flex-direction: column; gap: 0; align-self: stretch; }
   .battle-weapon .battle-act {
+    flex: 1 1 auto; /* the three fill the card: no dark band above or below them */
     min-height: 3.6rem;
     border-radius: 0;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -389,8 +390,10 @@
 .battle-basics .battle-basic[data-kind="flee"] {
   position: fixed; z-index: 30; top: 10px; right: max(14px, env(safe-area-inset-right, 0px));
   min-height: 44px; width: auto; padding: 0 0.9rem;
-  font-size: var(--fs-s); color: #8f968f; opacity: 0.85;
+  font-size: var(--fs-s); color: var(--fog);
 }
+/* Refused (a Weeping Stone): plainly out of use. */
+.battle-basics .battle-basic[data-kind="flee"][data-disabled] { opacity: 0.5; cursor: default; }
 .battle-basics .battle-basic[data-kind="flee"]:hover:not([data-disabled]) { opacity: 1; }
 
 /* The charged cards: tabs behind the weapon card's top edge, two to a row (one on a phone), each row stacked over the last
@@ -416,8 +419,9 @@
 .battle-dialog .battle-pouch .battle-card__numbers, .battle-dialog .battle-pouch .battle-card__about,
 .battle-dialog .battle-pouch .battle-card__cost, .battle-dialog .battle-pouch .battle-card__gem { display: none; }
 .battle-dialog .battle-pouch .battle-card__name {
-  display: flex; justify-content: flex-start; top: 5px; bottom: auto; left: 5px; right: 5px;
-  padding: 3px 34px 3px 8px; font-size: var(--fs-s); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* (A block, so a long name ends in an ellipsis before the charge pips, not under them.) */
+  display: block; text-align: left; top: 5px; bottom: auto; left: 5px; right: 5px;
+  padding: 3px 30px 3px 8px; font-size: var(--fs-xs); letter-spacing: 0; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .battle-dialog .battle-pouch .battle-belt-card__uses { position: absolute; z-index: 6; top: 12px; right: 13px; gap: 3px; }
 .battle-dialog .battle-pouch .battle-belt-card__pip { width: 8px; height: 8px; }
@@ -496,7 +500,7 @@
 @media (max-width: 859px) and (min-height: 501px) {
   /* (The fight a size larger: the arena runs past the screen's sides, where there is only ground. It stands low,
      just over the controls: render/battleArt.js lineupTiltView.) */
-  .battle-stage { --rail-h: 104px; grid-template-rows: auto minmax(0, 1fr) auto calc(var(--hand-h) + var(--rail-h)); }
+  .battle-stage { --rail-h: 116px; /* End turn, a gap and Keep: 10 + 56 + 6 + 44 */ grid-template-rows: auto minmax(0, 1fr) auto calc(var(--hand-h) + var(--rail-h)); }
   .battle-arena { width: 118%; margin-left: -9%; justify-self: start; }
   #battle-hand { inset: 0 0 var(--rail-h) 0; }
   .battle-controls { grid-template-columns: minmax(0, 1fr); grid-template-areas: "say" "bar"; padding-top: 34px; }
@@ -508,13 +512,13 @@
   .battle-weapon .battle-actbar, .battle-weapon .battle-actbar[data-skill] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
   .battle-weapon .battle-act { min-height: 46px; padding: 2px 4px 2px 9px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "sum" "glow" "rider"; justify-items: center; text-align: center; }
   .battle-weapon .battle-act--attack { grid-template-areas: "name" "num" "sum" "glow" "rider"; }
-  .battle-weapon .battle-act--attack .battle-act__num { font-size: 1.2rem; }
+  .battle-weapon .battle-act .battle-act__num { font-size: 1.3rem; } /* the three numbers one size */
   .battle-weapon .battle-act--guard, .battle-weapon .battle-act--skill { padding-left: 9px; }
   .battle-weapon .battle-act__name, .battle-weapon .battle-act--skill .battle-act__name, .battle-weapon .battle-act--guard .battle-act__name { font-size: var(--fs-s); line-height: 1.05; white-space: normal; }
   .battle-weapon .battle-act__why, .battle-weapon .battle-act__sum { font-size: var(--fs-xs); }
   .battle-weapon .battle-act[data-taken]::after { top: -6px; right: -4px; width: 16px; height: 16px; font-size: 9px; }
   .battle-weapon .battle-glow { display: grid; grid-template-columns: auto auto; grid-template-areas: "name n" "pips pips"; justify-items: center; gap: 3px 5px; padding: 3px 6px; align-self: stretch; align-content: center; }
-  .battle-weapon .battle-glow__name { grid-area: name; font-size: 0.6rem; }
+  .battle-weapon .battle-glow__name { grid-area: name; font-size: var(--fs-xs); letter-spacing: 0.06em; }
   .battle-weapon .battle-glow__n { grid-area: n; font-size: var(--fs-m); }
   .battle-weapon .battle-glow__pips { grid-area: pips; gap: 4px; }
   .battle-weapon .battle-glow__pip { width: 7px; height: 7px; }
@@ -540,3 +544,6 @@
 @media (prefers-reduced-motion: reduce) {
   .battle-weapon .battle-act { transition: none; }
 }
+
+/* Crimson Text has no tabular figures (its "1" is narrow), so a count keeps its place by its box, not by the feature. */
+.battle-glow__n, .battle-dialog .battle-dock .battle-orb b { min-width: 1ch; text-align: center; }

@@ -38,7 +38,7 @@ test('card size and springs', () => {
   assert.equal(cardWidth(1280, 800), 224);  // a desktop: large
   assert.equal(cardWidth(3000, 2000), 236); // never huge
   assert.equal(cardWidth(844, 390), 109);
-  assert.ok(peekScale(100) === 1.5 && peekScale(200) === 1.15 && peekScale(60) === 1.6);
+  assert.ok(peekScale(100) === 1.6 && peekScale(121) > 1.36 && peekScale(200) === 1.15 && peekScale(60) === 1.6);
   // A spring comes to rest on its target.
   let p = 0; let v = 0;
   for (let i = 0; i < 240; i++) [p, v] = spring(p, v, 100, 230, 24, 1 / 60);

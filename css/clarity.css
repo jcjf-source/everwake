@@ -68,7 +68,9 @@
   color: var(--gold-hi);
   background: none;
   border: 0;
-  padding: 0.1rem 0.2rem;
+  /* A finger-sized target around the words, without moving them. */
+  padding: 0.75rem 0.4rem;
+  margin: -0.75rem -0.2rem;
   text-decoration: underline;
   text-underline-offset: 0.2em;
   cursor: pointer;
@@ -85,6 +87,8 @@
 .event-outcome__lines li[data-tone="loss"] { color: var(--tone-loss); }
 .event-outcome__lines li[data-tone="wake"] { color: var(--tone-wake); }
 .event-outcome__lines li[data-tone="fight"] { color: var(--tone-fight); }
+/* Each line's mark in the line's own colour. */
+.event-outcome__lines li[data-tone]::before { color: currentColor; }
 
 /* An option that led straight to a pick: what it did, then the pick. */
 .event-carried { display: flex; flex-direction: column; gap: 0.45rem; }
@@ -106,7 +110,7 @@
   background: linear-gradient(180deg, rgba(44, 58, 50, 0.98), rgba(22, 30, 26, 0.98));
   border: 1px solid var(--gold-line);
   border-left: 3px solid var(--gold-hi);
-  border-radius: var(--r-md, 10px);
+  border-radius: 4px;
   box-shadow: var(--elev-2, 0 6px 18px rgba(0, 0, 0, 0.45));
   pointer-events: auto;
 }
@@ -129,15 +133,17 @@
   flex: none;
   align-self: center;
   min-width: 2.75rem;
-  min-height: 2.5rem;
+  min-height: var(--tap);
   padding: 0 0.8rem;
-  font: inherit;
-  font-size: var(--fs-s);
+  /* A carved plate, as every other button on the map. */
+  font-family: var(--font-display);
+  font-size: var(--fs-m);
   font-weight: 600;
-  color: var(--parchment);
+  letter-spacing: 0.04em;
+  color: #efe4c8;
   background: rgba(201, 169, 92, 0.14);
   border: 1px solid var(--gold-line);
-  border-radius: var(--r-sm, 6px);
+  border-radius: 4px;
   cursor: pointer;
   transition: background var(--dur-fast, 120ms), border-color var(--dur-fast, 120ms);
 }
@@ -222,7 +228,7 @@
 .battle-card__line .glyph { width: 0.95em; height: 0.95em; margin-left: 0.2em; vertical-align: -0.1em; color: #f4e2b0; }
 /* The number in a line is plain text, as the words round it: its word says what it is, so no colour or weight has to. */
 .battle-card__line b { color: inherit; }
-.battle-card__rest { font-size: 0.92em; line-height: 1.15; color: #c9c1ac; }
+.battle-card__rest { font-size: 1em; line-height: 1.15; color: #c9c1ac; }
 /* Three numbers, or two and a sentence (data-dense): the lines go two abreast, so the words under them keep their room. */
 .battle-card__about.has-lines[data-dense] { flex-direction: row; flex-wrap: wrap; align-content: center; justify-content: center; column-gap: calc(var(--card-w) * 0.06); }
 .battle-card__about.has-lines[data-dense] .battle-card__rest { flex-basis: 100%; }
