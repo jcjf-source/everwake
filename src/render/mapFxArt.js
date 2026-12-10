@@ -133,6 +133,20 @@ export function drawMapFx(ctx, view, items, now) {
         ctx.strokeStyle = `rgba(${rgb},${alpha.toFixed(3)})`;
         ctx.stroke();
       }
+    } else if (item.kind === 'dust') {
+      // A piece set down (render/gait.js `piece`): a few soft puffs spread low over the ground and thin out.
+      const ease = 1 - (1 - p) ** 3;
+      const alpha = 0.32 * (1 - p) ** 1.5;
+      const squash = tilt ? 0.5 : 1;
+      ctx.fillStyle = `rgba(196,188,170,${alpha.toFixed(3)})`;
+      for (let j = 0; j < 6; j++) {
+        const a = ((j + 0.5) / 6) * Math.PI * 2 + (item.seed ?? 0) * 0.4;
+        const d = s * (0.12 + ease * 0.34);
+        const r = s * (0.07 + ease * 0.07);
+        ctx.beginPath();
+        ctx.ellipse(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d * squash - ease * s * 0.04, r, r * squash, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (item.kind === 'chip') {
       const rise = 1 - (1 - p) ** 2;
       const alpha = p < 0.65 ? 1 : Math.max(0, 1 - (p - 0.65) / 0.35);

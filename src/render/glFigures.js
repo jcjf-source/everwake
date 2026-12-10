@@ -15,7 +15,7 @@
  */
 import * as THREE from '../vendor/three.module.min.js';
 import { colour, extend, Pool } from './glKit.js';
-import { buildModel, LANTERN_AT, MODEL_IDLE, MODEL_SCALE } from './figureModels.js';
+import { buildModel, LANTERN_AT, MODEL_IDLE, MODEL_SCALE, SWING_PIVOT } from './figureModels.js';
 import { wandererColours } from './wandererLook.js';
 
 /** Draw order: the figures after the land; the outlines of hidden ones just before them (Pool draws a ghost at order − 1). */
@@ -28,9 +28,19 @@ const FIGURE_ORDER = 2;
 export function createFigures(scene, uniforms) {
   // `transparent` only puts the figures in the pass after the outlines; they are fully opaque.
   const mat = extend(new THREE.MeshStandardMaterial({ roughness: 0.82, flatShading: true, vertexColors: true, transparent: true }), uniforms, {
-    vDecl: 'uniform float uTime; uniform float uWind; attribute float aGlow; attribute float aLit; attribute vec2 aIdle; varying float vGlow;',
+    vDecl: 'uniform float uTime; uniform float uWind; attribute float aGlow; attribute float aLit; attribute vec2 aIdle; attribute vec2 aSwing; attribute float aSwingW; varying float vGlow;',
     vBegin: `vGlow = aGlow * aLit;
       #ifdef USE_INSTANCING
+        // The lantern swings on its handle (render/gait.js): aSwing.x forward and back, aSwing.y to the side.
+        if (aSwingW > 0.0) {
+          vec3 pv = vec3(${SWING_PIVOT.x}, ${SWING_PIVOT.y}, ${SWING_PIVOT.z});
+          vec3 d = transformed - pv;
+          float cf = cos(aSwing.x); float sf = sin(aSwing.x);
+          d = vec3(d.x * cf - d.y * sf, d.x * sf + d.y * cf, d.z);
+          float cs = cos(aSwing.y); float ss = sin(aSwing.y);
+          d = vec3(d.x, d.z * ss + d.y * cs, d.z * cs - d.y * ss);
+          transformed = mix(transformed, pv + d, aSwingW);
+        }
         float ph = instanceMatrix[3].x * 1.3 + instanceMatrix[3].z * 0.7;
         transformed.y *= 1.0 + aIdle.x * sin(uTime * 2.4 + ph) * uWind;
         transformed.y += aIdle.y * sin(uTime * 1.7 + ph) * uWind;
@@ -50,7 +60,7 @@ export function createFigures(scene, uniforms) {
   function poolFor(key, ghost) {
     let pool = pools.get(key);
     if (!pool) {
-      pool = new Pool(scene, buildModel(key), mat, { extras: { aLit: 1, aIdle: 2 }, ghost: ghost ? ghostMat : null, order: FIGURE_ORDER });
+      pool = new Pool(scene, buildModel(key), mat, { extras: { aLit: 1, aIdle: 2, aSwing: 2 }, ghost: ghost ? ghostMat : null, order: FIGURE_ORDER });
       pools.set(key, pool);
     }
     return pool;
@@ -78,12 +88,15 @@ export function createFigures(scene, uniforms) {
       const idle = MODEL_IDLE[f.key] ?? NO_IDLE;
       pool.x.aIdle[i * 2] = idle.breath;
       pool.x.aIdle[i * 2 + 1] = idle.hover;
+      pool.x.aSwing[i * 2] = f.swing?.fwd ?? 0;
+      pool.x.aSwing[i * 2 + 1] = f.swing?.side ?? 0;
       if (f.lamp && !lampOn) {
-        // The lantern's place, turned with the figure (Pool.add's turn).
+        // The lantern's place, turned with the figure (Pool.add's turn), and swung on its handle.
         const cs = Math.cos(f.turn);
         const sn = Math.sin(f.turn);
-        const lx = LANTERN_AT.x * k;
-        const lz = LANTERN_AT.z * k;
+        const drop = SWING_PIVOT.y - LANTERN_AT.y;
+        const lx = (LANTERN_AT.x + drop * Math.sin(f.swing?.fwd ?? 0)) * k;
+        const lz = (LANTERN_AT.z + drop * Math.sin(f.swing?.side ?? 0)) * k;
         lamp.position.set(f.x + cs * lx + sn * lz, f.y + LANTERN_AT.y * k + 0.05, f.z - sn * lx + cs * lz);
         lamp.color.setHex(look.light);
         lampOn = true;
