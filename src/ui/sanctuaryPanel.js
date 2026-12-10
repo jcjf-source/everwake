@@ -331,6 +331,20 @@ export function createSanctuaryPanel(el, handlers) {
     const btn = g && buttons.find((b) => b.dataset.station === g.dataset.station);
     if (btn && !btn.hidden) openStation(btn.dataset.station);
   });
+  // Gentle pointer parallax on the living painting (desktop with motion allowed).
+  if (motion) {
+    const setShift = (px, py) => {
+      el.dialog.style.setProperty('--px', `${px.toFixed(1)}px`);
+      el.dialog.style.setProperty('--py', `${py.toFixed(1)}px`);
+    };
+    el.dialog.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || open) return;
+      const nx = (e.clientX / Math.max(1, globalThis.innerWidth)) * 2 - 1;
+      const ny = (e.clientY / Math.max(1, globalThis.innerHeight)) * 2 - 1;
+      setShift(-nx * 7, -ny * 4.5);
+    });
+    el.dialog.addEventListener('pointerleave', () => setShift(0, 0));
+  }
   // Escape: back to the stones from a station; the screen itself cannot be dismissed.
   el.dialog.addEventListener('cancel', (e) => { e.preventDefault(); closeStation(); });
   el.arrivalReport?.addEventListener('click', () => openStation('hearth'));
