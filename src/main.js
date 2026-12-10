@@ -253,6 +253,30 @@ async function boot() {
   let sfx = null;
   const worldFx = await import('./ui/worldFx.js');
   const mapFxArt = await import('./render/mapFxArt.js');
+  // How the wanderer carries itself on the move (render/gait.js; prototype): `?move=piece|weight|both`.
+  const gaitArt = await import('./render/gait.js');
+  const moveParam = params.get('move');
+  let gait = gaitArt.createGait(gaitArt.moveStyleFrom(window.location.search));
+  if (moveParam !== null) {
+    // Prototype: with `?move=` in the address, a small switch cycles the styles, to compare them on a phone.
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'move-switch';
+    sw.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top, 0px) + 54px);transform:translateX(-50%);z-index:40;'
+      + 'font:600 13px/1 system-ui,sans-serif;letter-spacing:.04em;padding:8px 14px;border-radius:999px;min-height:32px;'
+      + 'background:rgba(16,23,20,.86);color:#e8dfc8;border:1px solid rgba(201,169,92,.55);';
+    const label = () => { sw.textContent = `Move: ${gait.style}`; };
+    label();
+    sw.addEventListener('click', () => {
+      const all = gaitArt.MOVE_STYLES;
+      gait = gaitArt.createGait(all[(all.indexOf(gait.style) + 1) % all.length]);
+      const url = new URL(window.location.href);
+      url.searchParams.set('move', gait.style);
+      window.history.replaceState(null, '', url);
+      label();
+    });
+    document.body.append(sw);
+  }
   const { isStirred, stirredOf } = await import('./systems/landShift.js');
   const { weatherForecast } = await import('./systems/weather.js');
   const sanctuaryPrep = await import('./systems/sanctuaryPrep.js');
@@ -578,6 +602,17 @@ async function boot() {
     if (t >= 1) return null;
     return { from: walkGlide.from, to: walkGlide.to, t, k: glide.chain(glide.glideEase(walkGlide.kind, t), walkGlide.lead), hop: glide.hopOf(walkGlide.kind) };
   }
+  /** The carriage at `now` (render/gait.js): repaints while its springs settle, and puts dust where a piece lands. */
+  function poseNow(now, m, facing) {
+    const pose = gait.sample(now, m, facing);
+    if (!pose) return null;
+    if (pose.settling && !m) requestAnimationFrame(() => surface.requestRepaint());
+    if (pose.landed) {
+      mapFx = [...mapFxArt.pruneMapFx(mapFx, now), { kind: 'dust', at: { ...pose.landed }, start: now, duration: 420, colour: 'plain', seed: (pose.landed.q * 7 + pose.landed.r * 13) & 7 }];
+      try { sky.requestRepaint(); } catch { /* the sky layer is made later in start-up */ }
+    }
+    return pose;
+  }
   function playerMotion() {
     const now = performance.now();
     if (!hexEquals(shownAt, player.position)) {
@@ -594,7 +629,7 @@ async function boot() {
           lead: before ? 1 - before.k : 0,
           duration: glide.glideMs(stepDelay(terrainOf(player.position)?.moveCost), !!before || more),
         };
-      } else walkGlide = null;
+      } else { walkGlide = null; if (!step) gait.reset(); }
       shownAt = { ...player.position };
     }
     const m = glideAt(now);
@@ -643,6 +678,7 @@ async function boot() {
         player: falling ? falling.at : player.position,
         playerMotion: falling ? null : playerMotion(),
         playerCameFrom: cameFrom,
+        playerPose: motion && !falling && gait.style !== 'off' ? (m, facing) => poseNow(now, m, facing) : null,
         playerFall: falling ? fallArt.fallPose(now - falling.start, falling.timing) : null,
         stepRim: travel.active || falling ? [] : hexNeighbors(player.position).filter((h) => groundOf(game).isWalkable(h) && !enemyInfo(h)),
         route,

@@ -290,7 +290,14 @@ export function mapFigures(frame) {
     const f = frame.playerFall;
     // (No outline through the trees: lying down, it would show as a pale lump over the figure.)
     if (f) figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: f.lamp ? 1 : 0, bright: f.bright, ghost: false, lamp: f.lamp, lean: f.lean, sy: f.sy });
-    else figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true });
+    else {
+      // A carriage (render/gait.js, `?move=`): replaces the plain hop with its own lift, and adds a lean, a squash, an eased turn and the lantern's swing.
+      const g = frame.playerPose?.(m, turn) ?? null;
+      if (g) {
+        const plain = m ? Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * (m.hop ?? HOP) : 0;
+        figures.push({ key: 'player', x, y: y - plain + g.lift, z, turn: g.turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, lean: g.lean, sx: g.sx, sy: g.sy, swing: g.swing });
+      } else figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true });
+    }
   }
   return { figures, clearings };
 }

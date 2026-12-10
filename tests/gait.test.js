@@ -1,0 +1,86 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createGait, footfall, GAIT, hexPhase, moveStyleFrom, nearLanding, piecePose } from '../src/render/gait.js';
+
+const close = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
+
+/** Walk `hexes` hexes east from (0,0), one glide a hex at `msPerHex`, then rest `restMs`; returns every pose. */
+function walk(style, hexes = 4, msPerHex = 250, restMs = 3000, dt = 16) {
+  const g = createGait(style);
+  const poses = [];
+  let now = 1000;
+  for (let h = 0; h < hexes; h++) {
+    for (let t = 0; t < msPerHex; t += dt) {
+      const k = t / msPerHex;
+      poses.push(g.sample(now, { from: { q: h, r: 0 }, to: { q: h + 1, r: 0 }, t: k, k, hop: 0 }, 0));
+      now += dt;
+    }
+  }
+  for (let t = 0; t < restMs; t += dt) { poses.push(g.sample(now, null, 0)); now += dt; }
+  return poses;
+}
+
+test('the style comes from ?move=, and anything else is off', () => {
+  assert.equal(moveStyleFrom('?move=piece'), 'piece');
+  assert.equal(moveStyleFrom('?seed=3&move=both'), 'both');
+  assert.equal(moveStyleFrom('?move=bounce'), 'off');
+  assert.equal(moveStyleFrom(''), 'off');
+});
+
+test('off draws nothing of its own', () => {
+  assert.equal(createGait('off').sample(0, null, 0), null);
+});
+
+test('the phase runs 0..1 through a hex, carrying on from the hex before', () => {
+  assert.equal(hexPhase(0.25), 0.25);
+  assert.equal(hexPhase(-0.2), 0.8);
+  assert.equal(hexPhase(1.4), 1);
+});
+
+test('a piece is on the ground and squashed at a landing, highest and level mid-hex', () => {
+  const land = piecePose(0);
+  assert.ok(close(land.lift, 0));
+  assert.ok(land.sy < 1 && land.sx > 1);
+  const mid = piecePose(0.5);
+  assert.ok(close(mid.lift, GAIT.arc));
+  assert.equal(mid.sy, 1);
+  assert.equal(nearLanding(0.5), 0);
+});
+
+test('two footfalls a hex, none when standing', () => {
+  assert.ok(close(footfall(0), 0));
+  assert.ok(close(footfall(0.5), 0));
+  assert.ok(footfall(0.25) > 0 && footfall(0.75) > 0);
+  assert.equal(footfall(0.25, 0), 0);
+});
+
+test('a piece lands once on every hex it crosses', () => {
+  const landed = walk('piece', 4).filter((p) => p.landed);
+  assert.deepEqual(landed.map((p) => p.landed.q), [1, 2, 3, 4]);
+});
+
+test('weight leans in on the walk, rocks back when it stops, and settles', () => {
+  const poses = walk('weight', 5);
+  const walking = poses.slice(40, 70);
+  assert.ok(walking.every((p) => p.lean > 0.05), 'leans into the walk');
+  const after = poses.slice(5 * 16);
+  assert.ok(Math.min(...after.map((p) => p.lean)) < 0, 'rocks back past upright when it stops');
+  assert.ok(Math.abs(poses.at(-1).lean) < 0.003 && !poses.at(-1).settling, 'settles');
+});
+
+test('the lantern swings back as it sets off and forward as it stops, within its limit', () => {
+  const poses = walk('weight', 5);
+  assert.ok(Math.min(...poses.slice(0, 15).map((p) => p.swing.fwd)) < -0.02, 'lags as it sets off');
+  assert.ok(Math.max(...poses.slice(5 * 16, 5 * 16 + 30).map((p) => p.swing.fwd)) > 0.02, 'swings on as it stops');
+  assert.ok(poses.every((p) => Math.abs(p.swing.fwd) <= GAIT.swingMax));
+});
+
+test('the turn eases round the short way', () => {
+  const g = createGait('weight');
+  g.sample(0, null, 3.0);
+  const p = g.sample(16, null, -3.0); // 0.28 rad away going through ±π
+  assert.ok(p.turn > 3.0, 'turns through π, not back through 0');
+  let last = p;
+  for (let t = 32; t < 1500; t += 16) last = g.sample(t, null, -3.0);
+  assert.ok(close(Math.cos(last.turn), Math.cos(-3.0), 1e-3) && close(Math.sin(last.turn), Math.sin(-3.0), 1e-3));
+});

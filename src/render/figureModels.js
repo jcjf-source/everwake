@@ -108,6 +108,24 @@ function player(look = { cloak: [52, 66, 60], lantern: [252, 214, 130] }) {
 }
 /** Where the player's lantern hangs (model space), for the light that goes with it (glFigures.js). */
 export const LANTERN_AT = Object.freeze({ x: 0.12, y: 0.25, z: -0.14 });
+/** Where the lantern's handle meets the hand (model space): it swings from here (render/gait.js, glFigures.js). */
+export const SWING_PIVOT = Object.freeze({ x: 0.12, y: 0.32, z: -0.14 });
+
+/**
+ * Marks the lantern's vertices (`aSwingW` 1): below the hand and within a
+ * small box round it, the sleeve excluded (cloak roles 1 and 2 in the GLB).
+ */
+function markLantern(geo, role = null) {
+  const pos = geo.getAttribute('position');
+  const w = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    if (role && (role[i] === 1 || role[i] === 2)) continue;
+    const x = pos.getX(i); const y = pos.getY(i); const z = pos.getZ(i);
+    if (Math.abs(x - LANTERN_AT.x) < 0.06 && Math.abs(z - LANTERN_AT.z) < 0.06 && y > 0.17 && y < SWING_PIVOT.y - 0.005) w[i] = 1;
+  }
+  geo.setAttribute('aSwingW', new THREE.BufferAttribute(w, 1));
+  return geo;
+}
 
 /** A wolf's shape; the Hound is a larger, darker one with burning eyes and a spined back. */
 function canine({ coat, legs, belly, eyes = null, spines = null }) {
@@ -710,8 +728,8 @@ export function buildModel(key) {
     const [, cloak, lantern] = key.split(':');
     const look = wandererColours({ cloak, lantern });
     const glb = GLB_MODELS.get('player');
-    if (glb) return geometryFromGlb(glb, { cloak: look.cloak, lantern: look.lantern });
-    return merge(player({ cloak: look.cloak, lantern: look.lantern }));
+    if (glb) return markLantern(geometryFromGlb(glb, { cloak: look.cloak, lantern: look.lantern }), glb.role);
+    return markLantern(merge(player({ cloak: look.cloak, lantern: look.lantern })));
   }
   const glb = GLB_MODELS.get(key);
   if (glb) return geometryFromGlb(glb);
