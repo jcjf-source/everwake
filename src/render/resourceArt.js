@@ -206,29 +206,3 @@ export function drawResourceNodes(ctx, view, nodes, { modelled = null } = {}) {
     ctx.stroke();
   }
 }
-
-/**
- * Gold ring round each node the player can gather from where they stand.
- * @param {Array<{q:number,r:number}>} hexes
- */
-export function drawGatherTargets(ctx, view, hexes, { foot = null } = {}) {
-  const s = view.size;
-  if (s < NODE_MIN_SIZE || hexes.length === 0) return;
-  const r = s < DOT_SIZE ? Math.max(3.5, s * 0.3) : s * 0.2 * 1.4;
-  ctx.beginPath();
-  for (const h of hexes) {
-    // A spot drawn as a model: a ring on the ground round its foot.
-    const f = foot && s >= DOT_SIZE ? foot(h) : null;
-    if (f) {
-      ctx.moveTo(f.x + r * 1.3, f.y);
-      ctx.ellipse(f.x, f.y, r * 1.3, r * 0.75, 0, 0, Math.PI * 2);
-      continue;
-    }
-    const c = nodeMarkCentre(view, h);
-    ctx.moveTo(c.x + r, c.y);
-    ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
-  }
-  ctx.lineWidth = Math.max(1.5, s * 0.06);
-  ctx.strokeStyle = 'rgba(232,200,128,0.95)';
-  ctx.stroke();
-}

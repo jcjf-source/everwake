@@ -169,6 +169,9 @@ try {
     st = await state();
     check(st.open && st.stage === 'choose' && st.title === 'The back of the note', tag(`Enter goes on to the follow-up (${st.title})`));
     check(st.options.length === 3 && st.options[0].greyed && /Needs Rope/.test(st.options[0].label), tag('follow-up: tool option greyed'));
+    // (An outcome that listed what it did keeps `data-told` until the next outcome: it must stay hidden all the same.)
+    const stale = await s.ev(`(() => { const o = document.getElementById('event-outcome'); const had = o.hasAttribute('data-told'); o.setAttribute('data-told', ''); const shown = getComputedStyle(o).display !== 'none'; if (!had) o.removeAttribute('data-told'); return o.hidden && shown; })()`);
+    check(!stale, tag('the last outcome and its button are gone from the next scene'));
     check(st.fits && !st.sideways, tag('follow-up fits'));
 
     // Tap the last option (touch on phones): the scene ends.

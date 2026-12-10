@@ -271,14 +271,14 @@ test('POIs in sight at the start are discovered at turn 0', () => {
   assert.deepEqual(game.journal.entries, [{ turn: 0, ...game.log[0] }]);
 });
 
-test('a POI coming into sight is discovered once, logged, journalled, and interrupts; a site is sighted first (W05)', () => {
+test('a POI coming into sight is discovered once, logged and journalled, and does not stop a walk; a site is sighted first (W05)', () => {
   const { game, world, turns } = setup();
   world.setPoi(hex(9, 0), 'chest', 1, 'Half-buried chest');
   assert.equal(turns.perform(game, { type: 'move', to: hex(1, 0) }).interrupt, null, 'step 1: nothing new');
   // The camp is sighted from 6 hexes (W05), long before its hex is seen.
   let r = turns.perform(game, { type: 'move', to: hex(2, 0) });
   assert.deepEqual(r.events, [{ type: 'discovered', at: hex(7, 1), poi: 'camp', name: 'Cold hearth', from: hex(2, 0), sighted: true, event: game.changes.siteEvent(hex(7, 1)).id, familiar: false }]);
-  assert.deepEqual(r.interrupt, { reason: 'discovery' });
+  assert.equal(r.interrupt, null, 'a discovery is told, and the walk goes on');
   assert.deepEqual(game.journal.entries.at(-1), { turn: 2, ...r.events[0] });
   assert.match(clockText.describeEvents(r.events), /^Sighted Cold hearth \(abandoned camp\) · 6 hexes east/);
   assert.equal(game.memory.isSighted(hex(7, 1)), true);
@@ -295,7 +295,7 @@ test('a POI coming into sight is discovered once, logged, journalled, and interr
   assert.equal(game.journal.entries.length, before);
 });
 
-test('travel stops when a POI is sighted, and one tap resumes', () => {
+test('travel walks on when a POI is sighted', () => {
   const { game, turns } = setup();
   const timer = manualTimer();
   const events = [];
@@ -308,12 +308,10 @@ test('travel stops when a POI is sighted, and one tap resumes', () => {
   const path = [1, 2, 3, 4, 5, 6].map((q) => hex(q, 0));
   travel.start(path);
   while (timer.tick()) { /* */ }
-  const e = events.at(-1);
-  // W05: the camp is sighted from 6 hexes, at the second step.
-  assert.deepEqual([e.type, e.reason, e.done, hexKey(e.at)], ['interrupted', 'discovery', 2, '2,0']);
-  assert.equal(game.clock.turn, 2);
-  travel.start(path.slice(2));
-  while (timer.tick()) { /* */ }
+  // W05: the camp is sighted from 6 hexes, at the second step; the walk does not stop for it.
+  assert.equal(game.memory.isSighted(hex(7, 1)), true);
+  assert.ok(events.every((e) => e.type !== 'interrupted'));
+  assert.equal(game.clock.turn, 6);
   assert.equal(events.at(-1).type, 'arrived');
   assert.deepEqual(game.player.position, hex(6, 0));
 });

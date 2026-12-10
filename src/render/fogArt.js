@@ -6,7 +6,8 @@
  * Cloud puffs are stamped from a few pre-rendered sprites (built once on an
  * offscreen canvas), placed over unknown hexes that border known ones, and
  * nudged toward the known side so they spill about half a hex over it. A
- * fainter second ring gives depth. Every puff's offset, size and sprite
+ * fainter second ring gives depth. Each bank is shaded as a body of cloud,
+ * pale where the light falls on it and dark underneath. Every puff's offset, size and sprite
  * come from coordinate hashes, so the clouds are stable while panning;
  * nothing animates (rendering stays on demand).
  *
@@ -25,6 +26,10 @@ const SPRITE_PX = 128;
 const SPRITE_VARIANTS = 4;
 /** Mist tint: cool grey-green, a little lighter than the dark background. */
 const MIST = [108, 124, 120];
+/** A bank is shaded as a body lit from the upper left: this pale where the light falls, this dark underneath. */
+const MIST_LIT = [206, 216, 204];
+const MIST_SHADE = [24, 32, 42];
+const SHADING = Object.freeze({ lit: 0.3, shade: 0.42 });
 
 /**
  * Unknown hexes next to known ones (`edge`, with the summed direction
@@ -144,6 +149,7 @@ function cloudSprites() {
     const g = canvas.getContext('2d');
     const c = SPRITE_PX / 2;
     const blobs = 6;
+    const lobes = [];
     for (let i = 0; i < blobs; i++) {
       // Blobs cluster near the centre; outer ones are smaller.
       const a = hashCoords(v, i, 1) * Math.PI * 2;
@@ -158,10 +164,52 @@ function cloudSprites() {
       grad.addColorStop(1, `rgba(${MIST[0]},${MIST[1]},${MIST[2]},0)`);
       g.fillStyle = grad;
       g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      lobes.push({ x, y, rad });
     }
+    // Shading, only where there is cloud: each lobe pale on its upper left and dark on its underside.
+    g.globalCompositeOperation = 'source-atop';
+    const soft = (x, y, rad, [r, gr, b], alpha) => {
+      const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+      grad.addColorStop(0, `rgba(${r},${gr},${b},${alpha})`);
+      grad.addColorStop(1, `rgba(${r},${gr},${b},0)`);
+      g.fillStyle = grad;
+      g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    };
+    for (const { x, y, rad } of lobes) soft(x + rad * 0.22, y + rad * 0.5, rad * 0.85, MIST_SHADE, SHADING.shade);
+    for (const { x, y, rad } of lobes) soft(x - rad * 0.28, y - rad * 0.38, rad * 0.7, MIST_LIT, SHADING.lit);
+    g.globalCompositeOperation = 'source-over';
     sprites.push(canvas);
   }
   return sprites;
+}
+
+/** How thick the fog lies: the banks a hex behind the edge, and the looser puff behind each edge bank (0…1). */
+const DEEP_ALPHA = 0.5;
+const BEHIND_ALPHA = 0.58;
+
+/**
+ * A site sighted from afar stands in the fog as a model (figurePlace.js SIGHTED): banks of fog lie
+ * over it, thick at its foot and thinner higher up, so that only its top shows through.
+ * `foot(hex)`: the screen point of the model's foot.
+ * @param {Array<{ at: {q:number,r:number} }>} sites
+ * @param {(h: {q:number,r:number}) => {x:number,y:number}} foot
+ */
+export function drawFogOverSites(ctx, view, sites, foot) {
+  const s = view.size;
+  const art = cloudSprites();
+  if (!art || s < FOG_EDGE_MIN_SIZE) return;
+  const prevAlpha = ctx.globalAlpha;
+  for (const { at: h } of sites) {
+    const c = foot(h);
+    const j = (k) => (hashCoords(h.q, h.r, k) - 0.5) * s * 0.3;
+    // [how far up the model, how wide, how thick]
+    for (const [i, [up, wide, alpha]] of [[0.02, 1.25, 0.9], [0.24, 1.1, 0.78], [0.5, 0.95, 0.5]].entries()) {
+      const r = s * wide;
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(art[Math.floor(hashCoords(h.q, h.r, 61 + i) * art.length)], c.x + j(64 + i) - r, c.y - s * up + j(67 + i) * 0.4 - r, r * 2, r * 2);
+    }
+  }
+  ctx.globalAlpha = prevAlpha;
 }
 
 /**
@@ -190,7 +238,7 @@ export function drawFogEdge(ctx, view, cells, stateAt) {
   for (const h of outer) {
     const c = hexToScreen(view, h);
     const j = (k) => (hashCoords(h.q, h.r, k) - 0.5) * s * 0.5;
-    stamp(c.x + j(31), c.y + j(32), s * (1.6 + hashCoords(h.q, h.r, 33) * 0.4), 0.28, h.q, h.r, 34);
+    stamp(c.x + j(31), c.y + j(32), s * (1.6 + hashCoords(h.q, h.r, 33) * 0.4), DEEP_ALPHA, h.q, h.r, 34);
   }
 
   for (const { hex: h, dq, dr, known } of edge) {
@@ -205,7 +253,7 @@ export function drawFogEdge(ctx, view, cells, stateAt) {
     const push = s * (0.35 + Math.min(known, 3) * 0.05);
     stamp(c.x + vx * push + j(41), c.y + vy * push + j(42), s * (1.35 + hashCoords(h.q, h.r, 43) * 0.35), 0.62, h.q, h.r, 44);
     // A second, looser puff behind it.
-    stamp(c.x - vx * s * 0.3 + j(45), c.y - vy * s * 0.3 + j(46), s * (1.5 + hashCoords(h.q, h.r, 47) * 0.3), 0.4, h.q, h.r, 48);
+    stamp(c.x - vx * s * 0.3 + j(45), c.y - vy * s * 0.3 + j(46), s * (1.5 + hashCoords(h.q, h.r, 47) * 0.3), BEHIND_ALPHA, h.q, h.r, 48);
   }
 
   ctx.globalAlpha = prevAlpha;

@@ -236,7 +236,7 @@ Actions should be explicit and validated. Suggested pipeline: validate action â†
 - **Discovery** (`src/systems/pois.js` `discoverIn`):
   - A POI is discovered when its hex becomes known. "Discovered" therefore means "its hex is mapped", and there is no separate flag to keep in sync.
   - `mapMemory.observe` now also returns `newly` (the hexes seen for the first time), and `mapMemory.reveal(center, radius)` marks unknown hexes REMEMBERED without sight, returning `newly` too.
-  - The pipeline's visibility stage passes `newly` to `discoverIn`. Its `discovered` events (`{ at, poi, name, from }`, nearest first) follow the reactions' events, and the first discovery sets `interrupt: { reason: 'discovery' }` unless a reaction already did. So travel stops when a POI is sighted. A discovery on a route's last step still reads as arrival.
+  - The pipeline's visibility stage passes `newly` to `discoverIn`. Its `discovered` events (`{ at, poi, name, from }`, nearest first) follow the reactions' events, and do not interrupt (until 2026-12-10 the first discovery set `interrupt: { reason: 'discovery' }`, so travel stopped whenever a POI was sighted). main.js keeps a walk's discoveries in the readout until the walk ends (`walkFound`).
   - `createGame` discovers what is in sight of the start at turn 0 (log and journal).
   - Shrine discoveries come from the action's own apply step and do not interrupt.
 - **Rules:**

@@ -1249,11 +1249,19 @@ async function boot() {
     return s && !memory.isKnown(h) ? poiText.poiName(s.poi.type, s.poi.name) : labelOf(h);
   };
 
+  /** The sites found or sighted on earlier steps of the walk under way: a discovery does not stop a walk, so the readout keeps them to its end. */
+  let walkFound = [];
+
   function onTravelEvent(e) {
     // W07: a walk towards a site is named by the site, whichever leg it is on.
     const label = ui.towards ? targetLabel(ui.towards) : labelOf(e.destination);
+    // What this step brought, after what the walk found before it.
+    const earlier = walkFound;
+    const told = e.type === 'leg' ? earlier : [...earlier, ...lastEvents];
+    if (e.type === 'step') walkFound = [...earlier, ...lastEvents.filter((x) => x.type === 'discovered')];
+    else if (e.type !== 'leg') walkFound = [];
     if (e.type === 'step' || e.type === 'leg') {
-      readoutText = clockText.withEvents(text.describeTravelling(label, e.done, e.total), e.type === 'step' ? lastEvents : []);
+      readoutText = clockText.withEvents(text.describeTravelling(label, e.done, e.total), told);
       if (e.type === 'leg') { refresh(); return; }
     } else if (e.type === 'arrived') {
       // Walking next to a node (or, W07, a site): keep it selected and say it is in reach.
@@ -1261,7 +1269,7 @@ async function boot() {
       ui.travelTarget = null;
       ui.towards = null;
       ui.selected = target;
-      readoutText = clockText.withEvents(text.describeArrived(label, e.total) + noteFor(target ?? e.destination), lastEvents);
+      readoutText = clockText.withEvents(text.describeArrived(label, e.total) + noteFor(target ?? e.destination), told);
     } else if (e.type === 'stopped' || e.type === 'interrupted' || e.type === 'halted') {
       // Keep the rest of the route as a preview: tapping the destination (or
       // the node it leads to, or the site it heads for) resumes it.
@@ -1274,9 +1282,9 @@ async function boot() {
         ? { destination: e.destination, path: rest.path, cost: rest.cost, ...(target ? { target } : {}), ...(towards ? { towards } : {}) }
         : null;
       const resumeLabel = target ? targetLabel(target) : label;
-      if (e.type === 'stopped') readoutText = text.describeStopped(resumeLabel, e.done, e.total);
-      else if (e.type === 'halted') readoutText = text.describeHalted(e.done, e.total);
-      else readoutText = clockText.withEvents(text.describeInterrupted(resumeLabel, e.done, e.total), lastEvents);
+      if (e.type === 'stopped') readoutText = clockText.withEvents(text.describeStopped(resumeLabel, e.done, e.total), earlier);
+      else if (e.type === 'halted') readoutText = clockText.withEvents(text.describeHalted(e.done, e.total), earlier);
+      else readoutText = clockText.withEvents(text.describeInterrupted(resumeLabel, e.done, e.total), told);
     } else if (e.type === 'blocked') {
       ui.preview = null;
       ui.travelTarget = null;
@@ -1352,6 +1360,7 @@ async function boot() {
           break;
         }
         followHeld = false;
+        walkFound = [];
         travel.start(action.preview.path); // first step now; onTravelEvent updates the readout
         break;
       case 'unexplored':

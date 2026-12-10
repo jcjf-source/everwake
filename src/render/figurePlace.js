@@ -44,6 +44,22 @@ export const KEEP_OFFSET = Object.freeze({ x: -0.56, z: -0.5 });
 export const RUIN_RING = Object.freeze({ wall: 2.3, column: 2.35, clearing: 0.5, gaps: 4 });
 
 /**
+ * A site or gathering spot the player can use from where they stand (the frame's `usable` and
+ * `gatherable`, main.js) is lit a little: its model's colours are multiplied by `bright` and
+ * warmed by `tint`. It is the only mark of being in reach; the place card's button says the rest.
+ */
+export const IN_REACH = Object.freeze({ bright: 1.32, tint: Object.freeze([1, 0.97, 0.86]) });
+
+/**
+ * A site sighted from afar whose ground is still unknown (W05; the frame's `sighted`): its model
+ * stands in the fog where it will stand once the ground is seen, sunk `sink` hex sizes into the fog's
+ * slab so that it rises out of it, `veil`ed towards the dark and dimmed to `bright`: a shape on the
+ * skyline, with banks of fog over all but its top (fogArt.js drawFogOverSites). A camp's fire or a shrine's rune still glows. Nothing of the ground round it is shown (no
+ * ruin's walls, no guardian), so nothing hidden can be read from it.
+ */
+export const SIGHTED = Object.freeze({ sink: 0.16, veil: 0.6, bright: 0.72, scale: 1 });
+
+/**
  * The pieces of ruin `poi`'s walls (figure keys and scene places), by hash: per hex of its ring
  * a standing wall, a tumbled one or (in a long ring) a gap, and a column at about half the corners.
  * @returns {Array<{ key: string, at: {q:number,r:number}, x: number, z: number, turn: number }>}
@@ -106,32 +122,36 @@ export const NODE_OFFSET = Object.freeze({ x: 0.36, z: 0.3 });
 /** Trees keep this far from a gathering spot's model (hex sizes). */
 export const NODE_CLEARING = 0.3;
 
+const NODE_VARIANTS = Object.freeze({
+  looseStone: ['looseStone', 'looseStoneB', 'looseStoneC'],
+  herbPatch: ['herbPatch', 'herbPatchB', 'herbPatchC'],
+  berryBushes: ['berryBushes', 'berryBushesB', 'berryBushesC'],
+  deadfall: ['deadfall', 'deadfallB', 'deadfallC'],
+});
+const NODE_SPENT = Object.freeze({
+  looseStone: 'looseStoneTaken',
+  herbPatch: 'herbPatchCut',
+  berryBushes: 'berryBushesBare',
+  deadfall: 'deadfallCleared',
+});
+
 /**
  * A gathering spot's model, by its state (systems/gathering.js nodeState), or null for a
- * kind still drawn in 2D (deadfall, fish). A spent spot shows what was taken: the stones gone
- * from scraped earth, the herbs cut to stalks, the bush bare of berries.
+ * kind still drawn in 2D (fish). Live spots pick one of three silhouette variants deterministically
+ * from their hex coordinates; spent spots show what was taken.
  */
 export function nodeModel(n) {
-  const live = n.left > 0;
-  switch (n.node.kind) {
-    case 'looseStone': return { key: live ? 'looseStone' : 'looseStoneTaken', dim: !live };
-    case 'herbPatch': return { key: live ? 'herbPatch' : 'herbPatchCut', dim: !live };
-    case 'berryBushes': return { key: live ? 'berryBushes' : 'berryBushesBare', dim: !live };
-    default: return null;
-  }
+  const variants = NODE_VARIANTS[n.node.kind];
+  if (!variants) return null;
+  if (n.left <= 0) return { key: NODE_SPENT[n.node.kind], dim: true };
+  const roll = n.at ? Math.floor(hashCoords(n.at.q, n.at.r, 311) * variants.length) : 0;
+  return { key: variants[roll % variants.length], dim: false };
 }
 
 /** The scene point of a gathering spot's model in hex `h` (its foot). */
 export function nodeWorld(view, h) {
   const c = hexWorld(h);
   return { x: c.x + NODE_OFFSET.x, y: view.heightAt(h) / BASE_HEX_SIZE, z: c.z + NODE_OFFSET.z };
-}
-
-/** Where a gathering spot's model in hex `h` shows on screen (its foot, for the ring round it). */
-export function nodeAnchor(view, h) {
-  const w = nodeWorld(view, h);
-  const p = project(view, w.x * BASE_HEX_SIZE, w.z * BASE_HEX_SIZE, w.y * BASE_HEX_SIZE);
-  return { x: p.x, y: p.y };
 }
 
 /**
@@ -192,6 +212,8 @@ export function siteAnchor(view, h, lift = 0, great = false) {
  * enemies in sight and the player (gliding while `frame.playerMotion` is
  * set, facing the way it last stepped, `frame.playerCameFrom`). Also the
  * clearings round the sites' models, where glTerrain.js plants nothing.
+ * A site or gathering spot in reach (`frame.usable`, `frame.gatherable`) is lit: IN_REACH.
+ * A site sighted from afar (`frame.sighted`) stands in the fog: SIGHTED.
  * @returns {{ figures: Figure[], clearings: Array<{ at: {q:number,r:number}, x: number, z: number, radius: number }> }}
  */
 export function mapFigures(frame) {
@@ -201,6 +223,11 @@ export function mapFigures(frame) {
   const groundY = (h) => view.heightAt(h) / BASE_HEX_SIZE;
   const figures = [];
   const clearings = [];
+  const keys = (list) => new Set((list ?? []).map((x) => `${x.q},${x.r}`));
+  const gatherable = keys(frame.gatherable);
+  const usable = keys(frame.usable);
+  /** `figure`, lit if it is in reach. */
+  const reach = (figure, on) => (on ? { ...figure, bright: figure.bright * IN_REACH.bright, tint: IN_REACH.tint } : figure);
 
   for (const h of cells) {
     const st = stateAt(h);
@@ -217,7 +244,7 @@ export function mapFigures(frame) {
     const nm = n ? nodeModel(n) : null;
     if (nm) {
       const w = nodeWorld(view, h);
-      figures.push({ key: nm.key, x: w.x, y: w.y, z: w.z, turn: hashCoords(h.q, h.r, 307) * Math.PI * 2, veil, lit: 1, bright: nm.dim ? 0.6 : 1, ghost: false });
+      figures.push(reach({ key: nm.key, x: w.x, y: w.y, z: w.z, turn: hashCoords(h.q, h.r, 307) * Math.PI * 2, veil, lit: 1, bright: nm.dim ? 0.6 : 1, ghost: false }, gatherable.has(`${h.q},${h.r}`)));
       clearings.push({ at: h, x: w.x, z: w.z, radius: NODE_CLEARING });
     }
     const p = at.sites && frame.poiAt ? frame.poiAt(h) : null;
@@ -228,7 +255,7 @@ export function mapFigures(frame) {
     const to = m.face ? hexWorld(m.face) : null;
     const dx = to ? to.x - w.x : 0;
     const dz = to ? to.z - w.z : 1;
-    figures.push({ key: m.key, x: w.x, y: w.y, z: w.z, turn: to ? Math.atan2(dx, dz) : 0, veil, lit: m.lit, bright: m.dim ? 0.62 : 1, ghost: false });
+    figures.push(reach({ key: m.key, x: w.x, y: w.y, z: w.z, turn: to ? Math.atan2(dx, dz) : 0, veil, lit: m.lit, bright: m.dim ? 0.62 : 1, ghost: false }, usable.has(`${h.q},${h.r}`)));
     clearings.push({ at: h, x: w.x, z: w.z, radius: m.centred ? 1 : m.great ? SITE_CLEARING * 1.4 : SITE_CLEARING });
     if (m.ring) {
       // Its walls, over the hexes of its ring: each as veiled as the hex it stands in, and none on ground not yet seen.
@@ -257,6 +284,20 @@ export function mapFigures(frame) {
   }
 
   const player = frame.player;
+  // Sites sighted from afar, on ground not yet seen: shapes rising out of the fog.
+  for (const p of at.sites ? frame.sighted ?? [] : []) {
+    if (stateAt(p.at) !== FOG.UNKNOWN) continue;
+    const m = siteModel(p);
+    const c = hexWorld(p.at);
+    const off = m.centred ? { x: 0, z: 0 } : m.great ? KEEP_OFFSET : SITE_OFFSET;
+    const w = { x: c.x + off.x, z: c.z + off.z };
+    const to = m.face ? hexWorld(m.face) : null;
+    figures.push({
+      key: m.key, x: w.x, y: groundY(p.at) - SIGHTED.sink, z: w.z, turn: to ? Math.atan2(to.x - w.x, to.z - w.z) : 0,
+      veil: SIGHTED.veil, lit: m.lit, bright: SIGHTED.bright, scale: SIGHTED.scale, ghost: false,
+    });
+  }
+
   if (at.enemies) {
     for (const e of frame.enemies ?? []) {
       const c = hexWorld(e.position);

@@ -80,6 +80,10 @@ export function createEventPanel(el, handlers) {
 
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   const optionButtons = () => [...el.options.querySelectorAll('button[data-option]')];
+  const clearSizeLock = () => {
+    el.dialog.style.removeProperty('--stage-h');
+    el.dialog.style.removeProperty('--options-h');
+  };
 
   /** The place the scene is at (`{ kind, typeName, name, terrain, band, seed }`, from the caller), or nothing. */
   function showPlace(place, eventId) {
@@ -239,6 +243,7 @@ export function createEventPanel(el, handlers) {
   function renderScene() {
     const sc = handlers.scene();
     if (!sc) return false;
+    clearSizeLock();
     showPlace(sc.place, sc.event?.id);
     if (sc.pick) return renderPick(sc.pick);
     const v = sceneView(sc.event, sc.options);
@@ -302,6 +307,11 @@ export function createEventPanel(el, handlers) {
   }
 
   function renderOutcome(view) {
+    // Hold the panel's rendered height and the options' vertical slot across the swap so
+    // selecting a choice never shrinks the dialog or shifts the title/prose above it.
+    const form = el.dialog.querySelector('.world-dialog__form');
+    if (form?.offsetHeight) el.dialog.style.setProperty('--stage-h', `${form.offsetHeight}px`);
+    if (el.options.offsetHeight) el.dialog.style.setProperty('--options-h', `${el.options.offsetHeight}px`);
     stage = 'outcome';
     el.dialog.dataset.stage = stage;
     el.options.hidden = true;
@@ -458,7 +468,7 @@ export function createEventPanel(el, handlers) {
     if (b) choose(b.dataset.option === 'skip' ? null : Number(b.dataset.option));
   });
   el.next.addEventListener('click', goOn);
-  el.dialog.addEventListener('close', () => { el.banner?.stop(); endIntro(); delete el.dialog.dataset.arrived; if (leaving) { clearTimeout(leaving); leaving = 0; } });
+  el.dialog.addEventListener('close', () => { el.banner?.stop(); endIntro(); clearSizeLock(); delete el.dialog.dataset.arrived; if (leaving) { clearTimeout(leaving); leaving = 0; } });
   el.dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
     goOn(); // only on an outcome; a scene waits for a choice
