@@ -31,18 +31,20 @@
  * (W07: one hex per turn; §15 question 1). Larger-world pass: 220 (was 100),
  * with the token gliding between hexes (render/motion.js), so a long walk
  * reads as distance covered rather than a jump. 280 since walks became a
- * slow glide (no footstep hop on a walk, render/motion.js).
+ * slow glide (no footstep hop on a walk, render/motion.js). 360 since the
+ * carriage prototype (2026-12-10, render/gait.js): slow enough for a step to
+ * read, a lean to show and the lantern to swing.
  */
-export const STEP_DELAY_MS = 280;
+export const STEP_DELAY_MS = 360;
 /** How much longer a step takes for each point of the ground's move cost above 1. */
 export const STEP_DELAY_PER_COST_MS = 40;
 /** The move cost at which ground stops getting slower (mountains with the Picks cost 4). */
 export const STEP_DELAY_MAX_COST = 4;
 
 /**
- * How long a step onto ground of `moveCost` takes: 280 ms on open ground
- * (cost 1), 320 at cost 2 (sand, forest, hills, rocky ground), 360 at cost 3 (shallows, dense
- * forest, deep water by raft), 400 at cost 4: close enough that a walk's pace
+ * How long a step onto ground of `moveCost` takes: 360 ms on open ground
+ * (cost 1), 400 at cost 2 (sand, forest, hills, rocky ground), 440 at cost 3 (shallows, dense
+ * forest, deep water by raft), 480 at cost 4: close enough that a walk's pace
  * barely changes from one ground to the next. Presentation pacing only: a
  * step is one turn whatever the ground.
  */

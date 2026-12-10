@@ -13,7 +13,7 @@
 
 /**
  * How much a glide's length differs from the step's pace (travel.js
- * `stepDelay`: 280 ms on open ground, more on costly ground). A step by
+ * `stepDelay`: 360 ms on open ground, more on costly ground). A step by
  * hand ends this much sooner. A glide on a walk lasts this much longer, so
  * the next step always arrives while the token is still moving and takes
  * over from where it is (`chain`): the token never stands waiting on a hex.

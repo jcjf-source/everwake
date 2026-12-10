@@ -53,7 +53,7 @@ export const GAIT = Object.freeze({
   swingPush: 0.055, // how far the lantern lags per (hex/s²) of acceleration
   swingSide: 0.045, // how far it swings out on a turn, per (rad/s × hex/s)
   swingMax: 0.65,
-  pace: 3.2, // hexes a second at a walk on open ground (travel.js stepDelay 280 ms + motion.js margin 30)
+  pace: 2.6, // hexes a second at a walk on open ground (travel.js stepDelay 360 ms + motion.js margin 30); main.js passes the real one
 });
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
