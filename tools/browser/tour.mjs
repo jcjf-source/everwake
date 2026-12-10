@@ -178,11 +178,13 @@ try {
       if (name.startsWith('sanctuary')) {
         await until(() => isOpen('sanctuary-dialog'), 4000);
         await settle(900);
-        await shot(vp, `${name}-report`);
-        for (const tab of ['insight', 'workshop', 'prepare', 'wanderer']) {
-          if (!(await clickEl(`#tab-${tab}`))) continue;
-          await settle(350);
-          await shot(vp, `${name}-${tab}`);
+        await shot(vp, `${name}-stones`);
+        for (const station of ['hearth', 'stone', 'workbench', 'armoury', 'tent', 'gate']) {
+          if (!(await clickEl(`#station-${station}`))) continue;
+          await settle(600);
+          await shot(vp, `${name}-${station}`);
+          await clickEl('#station-back');
+          await settle(200);
         }
         continue;
       }

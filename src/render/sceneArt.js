@@ -24,7 +24,7 @@ export const SCENE_ACCENT = Object.freeze({
 });
 
 /** The sky by the Wake's band (0 Quiet … 4 Breaking): top, horizon, and the sun or moon. */
-const SKIES = Object.freeze([
+export const SKIES = Object.freeze([
   { top: [16, 30, 34], low: [70, 104, 92], orb: [226, 232, 206], haze: [120, 150, 132] },
   { top: [20, 30, 36], low: [104, 108, 78], orb: [236, 226, 180], haze: [146, 146, 110] },
   { top: [26, 24, 34], low: [140, 100, 62], orb: [244, 208, 150], haze: [170, 128, 88] },

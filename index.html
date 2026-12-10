@@ -36,6 +36,7 @@
   <link rel="stylesheet" href="css/polish.css">
   <link rel="stylesheet" href="css/weapon.css">
   <link rel="stylesheet" href="css/hud-craft.css">
+  <link rel="stylesheet" href="css/sanctuary.css">
 </head>
 <body>
   <!-- Loading: the name, a gold bar the game moves on at each stage of starting (src/main.js), and what it is doing. -->
@@ -361,82 +362,127 @@
   </dialog>
 
   <dialog id="sanctuary-dialog" class="world-dialog sanctuary-dialog" aria-labelledby="report-title"
-          aria-describedby="report-summary">
-    <div class="world-dialog__form">
-      <div class="event-banner report-banner">
-        <canvas id="report-art" class="event-banner__art" aria-hidden="true"></canvas>
-        <p id="report-kicker" class="event-banner__kicker"></p>
+          aria-describedby="arrival-line" data-view="stones">
+    <!-- The sanctuary as a place (Sanctuary A): the standing stones fill the screen and each station is tapped
+         to open it at the side; the arrival card says how the expedition went, the hearth has the full report. -->
+    <div class="sanctuary">
+      <div class="sanctuary__world">
+        <svg id="sanctuary-scene" class="sanctuary__scene" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" role="img" aria-label="The sanctuary: standing stones at dusk"></svg>
       </div>
-      <h2 id="report-title"></h2>
-      <div id="sanctuary-tabs" class="tabs" role="tablist" aria-label="The sanctuary">
-        <button type="button" class="tabs__tab" role="tab" id="tab-report" data-tab="report" aria-controls="panel-report" aria-selected="true">Report</button>
-        <button type="button" class="tabs__tab" role="tab" id="tab-insight" data-tab="insight" aria-controls="panel-insight" aria-selected="false" tabindex="-1">Insight</button>
-        <button type="button" class="tabs__tab" role="tab" id="tab-workshop" data-tab="workshop" aria-controls="panel-workshop" aria-selected="false" tabindex="-1">Workshop</button>
-        <button type="button" class="tabs__tab" role="tab" id="tab-prepare" data-tab="prepare" aria-controls="panel-prepare" aria-selected="false" tabindex="-1">Prepare</button>
-        <button type="button" class="tabs__tab" role="tab" id="tab-wanderer" data-tab="wanderer" aria-controls="panel-wanderer" aria-selected="false" tabindex="-1">Wanderer</button>
-      </div>
-      <div class="hint-dock"></div>
-      <section id="panel-report" class="tabs__panel" role="tabpanel" aria-labelledby="tab-report" data-tab="report">
-        <!-- How the expedition ended, in words: the head of the report, scrolling with it (it is several lines on a phone). -->
-        <p id="report-summary" class="world-dialog__current"></p>
-        <div id="report-kept" class="report-kept" hidden>
-          <h3 id="report-kept-heading" class="report-kept__heading">Kept for good</h3>
-          <ul id="report-kept-list" class="report-chips report-chips--kept" aria-labelledby="report-kept-heading"></ul>
-        </div>
-        <div id="report-ledger" class="report-ledger" hidden>
-          <h3 id="ledger-heading" class="report-ledger__heading">The Company’s Ledger <span id="ledger-total" class="report-ledger__total"></span></h3>
-          <div class="ledger-bar" role="img" aria-labelledby="ledger-next"><span id="ledger-fill" class="ledger-bar__fill"></span></div>
-          <p id="ledger-next" class="report-ledger__next"></p>
-          <ul id="ledger-passed" class="report-ledger__passed" aria-label="Opened by this expedition"></ul>
-        </div>
-        <ul id="report-highlights" class="report-highlights" aria-label="Highlights" hidden></ul>
-        <ul id="report-tiles" class="report-tiles" aria-label="The expedition in numbers"></ul>
-        <dl id="report-rows" class="report-rows"></dl>
-        <p id="report-insight" class="report-insight"></p>
-        <h3 id="lead-heading" class="pack-heading" hidden>Open leads</h3>
-        <ul id="lead-list" class="pack-list" aria-labelledby="lead-heading" hidden></ul>
-      </section>
-      <section id="panel-insight" class="tabs__panel" role="tabpanel" aria-labelledby="tab-insight" data-tab="insight" hidden>
-        <h3 class="pack-heading">Sanctuary · <span id="sanctuary-balance"></span></h3>
-        <ul id="upgrade-list" class="pack-list upgrade-list" aria-label="Upgrades"></ul>
-        <h3 class="pack-heading">Sanctuary requisitions</h3>
-        <ul id="requisition-list" class="pack-list" aria-label="Sanctuary requisitions"></ul>
-        <p class="world-dialog__note">Insight is earned by finding and exploring places, reading lore, studying anomalies and reaching deeper tiers. Upgrades last for good; requisitions can be taken whenever you have insight to spare.</p>
-      </section>
-      <section id="panel-workshop" class="tabs__panel" role="tabpanel" aria-labelledby="tab-workshop" data-tab="workshop" hidden>
-        <h3 id="workshop-heading" class="pack-heading">Workshop</h3>
-        <p id="workshop-tools" class="world-dialog__current"></p>
-        <ul id="research-list" class="pack-list" aria-labelledby="workshop-heading"></ul>
-        <p class="world-dialog__note">Research takes what you brought home and gives tools and gains for good, from your next expedition.</p>
-      </section>
-      <section id="panel-prepare" class="tabs__panel" role="tabpanel" aria-labelledby="tab-prepare" data-tab="prepare" hidden>
-        <h3 id="prepare-heading" class="pack-heading">Prepare</h3>
-        <ul id="craft-list" class="pack-list craft-list" aria-labelledby="prepare-heading"></ul>
-        <h3 id="sanctuary-pouch-heading" class="pack-heading">Pouch</h3>
-        <ul id="sanctuary-pouch" class="pack-list" aria-labelledby="sanctuary-pouch-heading"></ul>
-        <p class="world-dialog__note">Crafting takes materials from your pack and puts a fresh card on your combat belt.</p>
-        <h3 id="armory-heading" class="pack-heading">Armory &amp; Forge</h3>
-        <ul id="armory-list" class="pack-list" aria-labelledby="armory-heading"></ul>
-        <p class="world-dialog__note">Equip gear, slot relics, salvage spare pieces into stone and insight, or temper worn gear (+1 affix level or a new affix) before setting out.</p>
-        <h3 id="mastery-heading" class="pack-heading">Mastered</h3>
-        <ul id="mastery-list" class="pack-list" aria-labelledby="mastery-heading"></ul>
-        <p id="mastery-disciplines" class="world-dialog__current"></p>
-        <p class="world-dialog__note">A mastered technique starts in your deck on every expedition, and keeps its hone once it is honed. Forget one and its place is free again, to be earned back by beating a guard.</p>
-      </section>
-      <section id="panel-wanderer" class="tabs__panel" role="tabpanel" aria-labelledby="tab-wanderer" data-tab="wanderer" hidden>
-        <div id="sanctuary-wanderer"></div>
-        <p class="world-dialog__note">Your look changes at once. Your background is taken on as you set out, and kept for the whole expedition.</p>
-      </section>
-      <div class="sanctuary-foot">
-        <h3 id="start-heading" class="pack-heading" hidden>Set out from</h3>
-        <ul id="start-list" class="pack-list" aria-labelledby="start-heading" hidden></ul>
-        <p id="sanctuary-message" class="pack-message" aria-live="polite"></p>
-        <div class="world-dialog__actions">
+      <div class="sanctuary__layout">
+        <div class="sanctuary__top">
+          <span id="sanctuary-balance" class="sanctuary-chip sanctuary-chip--insight"></span>
+          <span id="sanctuary-stores" class="sanctuary__stores" aria-label="Stores"></span>
           <button type="button" id="sanctuary-world" class="hud-button" aria-haspopup="dialog"
                   title="Menu: world, save and settings">Menu</button>
+        </div>
+        <section id="sanctuary-arrival" class="arrival" aria-labelledby="report-title">
+          <p id="report-kicker" class="arrival__kicker"></p>
+          <h2 id="report-title" class="arrival__title"></h2>
+          <p id="arrival-line" class="arrival__line"></p>
+          <ul id="arrival-tiles" class="report-tiles arrival__tiles" aria-label="The expedition in numbers"></ul>
+          <div class="arrival__actions">
+            <button type="button" id="arrival-report" class="hud-button hud-button--small" aria-controls="panel-report">Full report</button>
+            <button type="button" id="arrival-dismiss" class="hud-button hud-button--small">Dismiss</button>
+          </div>
+        </section>
+        <div class="hint-dock"></div>
+        <div id="sanctuary-stations" class="sanctuary__stations" role="group" aria-label="The sanctuary">
+          <button type="button" class="station" id="station-tent" data-station="tent" aria-controls="panel-wanderer">
+            <span class="station__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4a3 3 0 100 6 3 3 0 000-6zM6 21c0-6 2-9 6-9s6 3 6 9"/></svg></span><span class="station__text"><span class="station__name">Wanderer’s tent</span><span class="station__status"></span></span>
+          </button>
+          <button type="button" class="station" id="station-workbench" data-station="workbench" aria-controls="panel-workshop">
+            <span class="station__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-3 3-6-6zM12 9l-8 8 3 3 8-8"/></svg></span><span class="station__text"><span class="station__name">Workbench</span><span class="station__status"></span></span>
+          </button>
+          <button type="button" class="station" id="station-stone" data-station="stone" aria-controls="panel-insight">
+            <span class="station__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M12 9a3 3 0 100 6 3 3 0 000-6z"/></svg></span><span class="station__text"><span class="station__name">Insight stone</span><span class="station__status"></span></span>
+          </button>
+          <button type="button" class="station" id="station-armoury" data-station="armoury" aria-controls="panel-prepare">
+            <span class="station__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg></span><span class="station__text"><span class="station__name">Armoury</span><span class="station__status"></span></span>
+          </button>
+          <button type="button" class="station" id="station-hearth" data-station="hearth" aria-controls="panel-report">
+            <span class="station__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11zM5 21h14"/></svg></span><span class="station__text"><span class="station__name">Hearth</span><span class="station__status"></span></span>
+          </button>
+          <button type="button" class="station" id="station-gate" data-station="gate" aria-controls="panel-gate">
+            <span class="station__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 21V6l3-2v17M19 21V6l-3-2v17M8 9h8"/></svg></span><span class="station__text"><span class="station__name">The gate</span><span class="station__status"></span></span>
+          </button>
+        </div>
+        <div class="sanctuary__foot">
           <button type="button" id="set-out" class="hud-button hud-button--primary hud-button--large">Set out</button>
         </div>
       </div>
+      <section id="sanctuary-station" class="station-panel" aria-labelledby="station-title" hidden>
+        <header class="station-panel__head">
+          <button type="button" id="station-back" class="hud-button station-panel__back">Back to the stones</button>
+          <div class="station-panel__title-row">
+            <svg id="station-art" class="station-panel__art" aria-hidden="true" viewBox="0 0 1600 1000"><use href="#sanctuary-root"/></svg>
+            <div class="station-panel__titles">
+              <h3 id="station-title" class="station-panel__title"></h3>
+              <span id="station-stores" class="sanctuary__stores station-panel__stores"></span>
+            </div>
+          </div>
+        </header>
+        <div class="station-panel__body">
+          <section id="panel-report" class="station-panel__part" data-station="hearth" hidden>
+            <p id="report-summary" class="world-dialog__current"></p>
+            <div id="report-kept" class="report-kept" hidden>
+              <h3 id="report-kept-heading" class="report-kept__heading">Kept for good</h3>
+              <ul id="report-kept-list" class="report-chips report-chips--kept" aria-labelledby="report-kept-heading"></ul>
+            </div>
+            <div id="report-ledger" class="report-ledger" hidden>
+              <h3 id="ledger-heading" class="report-ledger__heading">The Company’s Ledger <span id="ledger-total" class="report-ledger__total"></span></h3>
+              <div class="ledger-bar" role="img" aria-labelledby="ledger-next"><span id="ledger-fill" class="ledger-bar__fill"></span></div>
+              <p id="ledger-next" class="report-ledger__next"></p>
+              <ul id="ledger-passed" class="report-ledger__passed" aria-label="Opened by this expedition"></ul>
+            </div>
+            <ul id="report-highlights" class="report-highlights" aria-label="Highlights" hidden></ul>
+            <ul id="report-tiles" class="report-tiles" aria-label="The expedition in numbers"></ul>
+            <dl id="report-rows" class="report-rows"></dl>
+            <p id="report-insight" class="report-insight"></p>
+          </section>
+          <section id="panel-insight" class="station-panel__part" data-station="stone" hidden>
+            <h3 class="pack-heading">Upgrades</h3>
+            <ul id="upgrade-list" class="pack-list upgrade-list" aria-label="Upgrades"></ul>
+            <h3 class="pack-heading">Requisitions</h3>
+            <ul id="requisition-list" class="pack-list" aria-label="Sanctuary requisitions"></ul>
+            <p class="world-dialog__note">Insight is earned by finding and exploring places, reading lore, studying anomalies and reaching deeper tiers. Upgrades last for good; requisitions can be taken whenever you have insight to spare.</p>
+          </section>
+          <section id="panel-workshop" class="station-panel__part" data-station="workbench" hidden>
+            <p id="workshop-tools" class="station-panel__built"></p>
+            <h3 id="workshop-heading" class="pack-heading">Research and study</h3>
+            <ul id="research-list" class="pack-list pack-list--grid" aria-labelledby="workshop-heading"></ul>
+            <p class="world-dialog__note">Research takes what you brought home and gives tools and gains for good, from your next expedition.</p>
+            <h3 id="prepare-heading" class="pack-heading">Craft for the pouch</h3>
+            <ul id="craft-list" class="pack-list pack-list--grid craft-list" aria-labelledby="prepare-heading"></ul>
+            <p class="world-dialog__note">Crafting takes materials from your pack and puts a fresh card on your combat belt.</p>
+          </section>
+          <section id="panel-prepare" class="station-panel__part" data-station="armoury" hidden>
+            <h3 id="armory-heading" class="pack-heading">Gear and relics</h3>
+            <ul id="armory-list" class="pack-list" aria-labelledby="armory-heading"></ul>
+            <p class="world-dialog__note">Equip gear, slot relics, salvage spare pieces into stone and insight, or temper worn gear (+1 affix level or a new affix) before setting out.</p>
+            <h3 id="sanctuary-pouch-heading" class="pack-heading">Pouch</h3>
+            <ul id="sanctuary-pouch" class="pack-list" aria-labelledby="sanctuary-pouch-heading"></ul>
+            <h3 id="mastery-heading" class="pack-heading">Mastered</h3>
+            <ul id="mastery-list" class="pack-list" aria-labelledby="mastery-heading"></ul>
+            <p id="mastery-disciplines" class="world-dialog__current"></p>
+            <p class="world-dialog__note">A mastered technique starts in your deck on every expedition, and keeps its hone once it is honed. Forget one and its place is free again, to be earned back by beating a guard.</p>
+          </section>
+          <section id="panel-wanderer" class="station-panel__part" data-station="tent" hidden>
+            <div id="sanctuary-wanderer"></div>
+            <p class="world-dialog__note">Your look changes at once. Your background is taken on as you set out, and kept for the whole expedition.</p>
+          </section>
+          <section id="panel-gate" class="station-panel__part" data-station="gate" hidden>
+            <h3 id="lead-heading" class="pack-heading" hidden>Open leads</h3>
+            <ul id="lead-list" class="pack-list" aria-labelledby="lead-heading" hidden></ul>
+            <h3 id="start-heading" class="pack-heading" hidden>Set out from</h3>
+            <ul id="start-list" class="pack-list" aria-labelledby="start-heading" hidden></ul>
+            <div class="world-dialog__actions">
+              <button type="button" id="gate-set-out" class="hud-button hud-button--primary hud-button--large">Set out</button>
+            </div>
+          </section>
+        </div>
+        <p id="sanctuary-message" class="pack-message station-panel__message" aria-live="polite"></p>
+      </section>
     </div>
   </dialog>
 
