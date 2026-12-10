@@ -256,7 +256,12 @@ async function boot() {
   // How the wanderer carries itself on the move (render/gait.js; prototype): `?move=piece|weight|both`.
   const gaitArt = await import('./render/gait.js');
   const moveParam = params.get('move');
-  let gait = gaitArt.createGait(gaitArt.moveStyleFrom(window.location.search));
+  // Prototype dials: `?pace=` ms a hex on open ground, `?arc=` the piece's lift (render/gait.js moveDialsFrom).
+  const moveDials = gaitArt.moveDialsFrom(window.location.search);
+  const paceScale = moveDials.pace ? moveDials.pace / stepDelay(1) : 1;
+  const paceOf = (moveCost) => stepDelay(moveCost) * paceScale;
+  const gaitOf = (style) => gaitArt.createGait(style, { arc: moveDials.arc, pace: 1000 / (paceOf(1) + glide.GLIDE_MARGIN_MS) });
+  let gait = gaitOf(gaitArt.moveStyleFrom(window.location.search));
   if (moveParam !== null) {
     // Prototype: with `?move=` in the address, a small switch cycles the styles, to compare them on a phone.
     const sw = document.createElement('button');
@@ -265,11 +270,11 @@ async function boot() {
     sw.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top, 0px) + 54px);transform:translateX(-50%);z-index:40;'
       + 'font:600 13px/1 system-ui,sans-serif;letter-spacing:.04em;padding:8px 14px;border-radius:999px;min-height:32px;'
       + 'background:rgba(16,23,20,.86);color:#e8dfc8;border:1px solid rgba(201,169,92,.55);';
-    const label = () => { sw.textContent = `Move: ${gait.style}`; };
+    const label = () => { sw.textContent = `Move: ${gait.style}${moveDials.pace ? ` · ${moveDials.pace} ms` : ''}${moveDials.arc !== null ? ` · arc ${moveDials.arc}` : ''}`; };
     label();
     sw.addEventListener('click', () => {
       const all = gaitArt.MOVE_STYLES;
-      gait = gaitArt.createGait(all[(all.indexOf(gait.style) + 1) % all.length]);
+      gait = gaitOf(all[(all.indexOf(gait.style) + 1) % all.length]);
       const url = new URL(window.location.href);
       url.searchParams.set('move', gait.style);
       window.history.replaceState(null, '', url);
@@ -576,7 +581,7 @@ async function boot() {
     step: (to) => act({ type: 'move', to }),
     onEvent: onTravelEvent,
     // Costly ground is slower to cross (the glide keeps the same pace: playerMotion).
-    delay: (at) => stepDelay(terrainOf(at)?.moveCost),
+    delay: (at) => paceOf(terrainOf(at)?.moveCost),
     // W07: the walk never takes the step that would spend the last of your health past Breaking (§5.4).
     guard: (to) => (routeEstimate(game, [to]).deadly ? 'deadly' : null),
     // W07: a walk towards a sighted site goes on in legs, as the fog lifts, until the site is in reach.
@@ -627,7 +632,7 @@ async function boot() {
           from: shownAt, to: { ...player.position }, start: now,
           kind: glide.glideKind(!!before, more),
           lead: before ? 1 - before.k : 0,
-          duration: glide.glideMs(stepDelay(terrainOf(player.position)?.moveCost), !!before || more),
+          duration: glide.glideMs(paceOf(terrainOf(player.position)?.moveCost), !!before || more),
         };
       } else { walkGlide = null; if (!step) gait.reset(); }
       shownAt = { ...player.position };

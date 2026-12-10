@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGait, footfall, GAIT, hexPhase, moveStyleFrom, nearLanding, piecePose } from '../src/render/gait.js';
+import { createGait, footfall, GAIT, hexPhase, moveDialsFrom, moveStyleFrom, nearLanding, piecePose } from '../src/render/gait.js';
 
 const close = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 
@@ -83,4 +83,19 @@ test('the turn eases round the short way', () => {
   let last = p;
   for (let t = 32; t < 1500; t += 16) last = g.sample(t, null, -3.0);
   assert.ok(close(Math.cos(last.turn), Math.cos(-3.0), 1e-3) && close(Math.sin(last.turn), Math.sin(-3.0), 1e-3));
+});
+
+test('the pace and arc dials read from the address, in range only', () => {
+  assert.deepEqual(moveDialsFrom('?move=piece&pace=360&arc=0.16'), { pace: 360, arc: 0.16 });
+  assert.deepEqual(moveDialsFrom('?pace=20&arc=2'), { pace: null, arc: null });
+  assert.deepEqual(moveDialsFrom(''), { pace: null, arc: null });
+});
+
+test('a higher arc lifts the piece higher', () => {
+  const lift = (arc) => {
+    const g = createGait('piece', { arc });
+    g.sample(0, { from: { q: 0, r: 0 }, to: { q: 1, r: 0 }, t: 0.4, k: 0.4, hop: 0 }, 0);
+    return g.sample(16, { from: { q: 0, r: 0 }, to: { q: 1, r: 0 }, t: 0.5, k: 0.5, hop: 0 }, 0).lift;
+  };
+  assert.ok(close(lift(0.16), 0.16) && close(lift(null), GAIT.arc));
 });

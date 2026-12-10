@@ -26,6 +26,17 @@ export function moveStyleFrom(search) {
   return MOVE_STYLES.includes(v) ? v : 'off';
 }
 
+/**
+ * Prototype dials from a query string: `?pace=` ms a hex on open ground
+ * (150–800; costlier ground keeps its share), `?arc=` the piece's lift in
+ * hex sizes (0–0.4). Either is null when not given or out of range.
+ */
+export function moveDialsFrom(search) {
+  const q = new URLSearchParams(search ?? '');
+  const num = (k, lo, hi) => { const v = Number(q.get(k)); return q.has(k) && Number.isFinite(v) && v >= lo && v <= hi ? v : null; };
+  return { pace: num('pace', 150, 800), arc: num('arc', 0, 0.4) };
+}
+
 /** Tunings, in hex sizes, radians and seconds. Kept low: the game is ink and lantern light, not a toy box. */
 export const GAIT = Object.freeze({
   arc: 0.11, // the piece's lift at mid-hex
@@ -42,7 +53,7 @@ export const GAIT = Object.freeze({
   swingPush: 0.055, // how far the lantern lags per (hex/s²) of acceleration
   swingSide: 0.045, // how far it swings out on a turn, per (rad/s × hex/s)
   swingMax: 0.65,
-  pace: 4.2, // hexes a second at a walk on open ground (travel.js stepDelay 220 ms + margin)
+  pace: 3.2, // hexes a second at a walk on open ground (travel.js stepDelay 280 ms + motion.js margin 30)
 });
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -93,8 +104,14 @@ export function footfall(phase, pace = 1) {
  *   swing: { fwd: number, side: number }, settling: boolean, landed: object | null }} Pose
  */
 
-/** @param {string} style one of MOVE_STYLES */
-export function createGait(style = 'off') {
+/**
+ * @param {string} style one of MOVE_STYLES
+ * @param {{ arc?: number | null, pace?: number | null }} [dials] the piece's lift; walking pace in hexes a second
+ */
+export function createGait(style = 'off', { arc = null, pace = null } = {}) {
+  const arcH = arc ?? GAIT.arc;
+  const arcHand = arc === null ? GAIT.arcByHand : arc * (GAIT.arcByHand / GAIT.arc);
+  const walkPace = pace ?? GAIT.pace;
   const piece = style === 'piece' || style === 'both';
   const weight = style === 'weight' || style === 'both';
   const lean = { x: 0, v: 0 };
@@ -135,13 +152,13 @@ export function createGait(style = 'off') {
     if (dt > 0) spring(turn, target, GAIT.turnSpring, dt);
     const turnRate = dt > 0 ? (turn.x - before) / dt : 0;
 
-    const pace = clamp(speed / GAIT.pace, 0, 1.2);
+    const pace = clamp(speed / walkPace, 0, 1.2);
     let lift = 0;
     let tip = 0;
     let sx = 1;
     let sy = 1;
     if (piece && glide) {
-      const pose = piecePose(phase, byHand ? GAIT.arcByHand : GAIT.arc);
+      const pose = piecePose(phase, byHand ? arcHand : arcH);
       ({ lift, sx, sy } = pose);
       tip = pose.tip;
     } else if (weight && glide) {
