@@ -36,6 +36,7 @@
   <link rel="stylesheet" href="css/polish.css">
   <link rel="stylesheet" href="css/weapon.css">
   <link rel="stylesheet" href="css/hud-craft.css">
+  <link rel="stylesheet" href="css/pack.css">
   <link rel="stylesheet" href="css/sanctuary.css">
 </head>
 <body>
@@ -340,24 +341,64 @@
   </dialog>
 
   <dialog id="pack-dialog" class="world-dialog pack-dialog" aria-labelledby="pack-dialog-title">
-    <form class="world-dialog__form" method="dialog">
-      <h2 id="pack-dialog-title">Pack</h2>
-      <p id="pack-stats" class="world-dialog__current"></p>
-      <h3 class="pack-heading">Worn</h3>
-      <ul id="pack-slots" class="gear-slots" aria-label="Worn"></ul>
-      <h3 class="pack-heading">Carried</h3>
-      <ul id="pack-list" class="bag"></ul>
-      <h3 id="pack-deck-heading" class="pack-heading">Deck</h3>
-      <ul id="pack-deck" class="card-rack card-rack--deck" aria-labelledby="pack-deck-heading"></ul>
-      <h3 id="pack-pouch-heading" class="pack-heading">Pouch</h3>
-      <ul id="pack-pouch" class="card-rack card-rack--pouch" aria-labelledby="pack-pouch-heading"></ul>
-      <h3 id="pack-relics-heading" class="pack-heading">Relics</h3>
-      <ul id="pack-relics" class="pack-list" aria-labelledby="pack-relics-heading"></ul>
-      <p id="pack-message" class="pack-message" aria-live="polite"></p>
-      <p class="world-dialog__note">Your deck is your gear's cards and the techniques picked up on this expedition. Using or equipping an item takes one turn; enemies act after it. Dropping a pouch card or slotting a relic takes no time. A relic works only while slotted, and its catch shows itself the first time it applies.</p>
-      <div class="world-dialog__actions">
-        <button type="submit" id="pack-close" class="hud-button">Close</button>
+    <form class="pack-table" method="dialog">
+      <header class="pack-table__head">
+        <div class="pack-table__titles">
+          <h2 id="pack-dialog-title" class="pack-table__title">Pack</h2>
+          <p id="pack-subtitle" class="pack-table__sub">Select spare gear to preview its deck</p>
+        </div>
+        <div id="pack-stats" class="pack-stats" aria-label="Stats"></div>
+        <button type="submit" id="pack-close" class="hud-button pack-table__close" aria-label="Close pack" title="Close pack">&times;</button>
+      </header>
+
+      <div class="pack-table__main">
+        <section class="pack-kit" aria-label="Worn kit and relics">
+          <h3 class="pack-heading">Worn kit</h3>
+          <div class="pack-kit__stage">
+            <ul id="pack-slots" class="pack-slots" aria-label="Worn"></ul>
+            <div class="pack-portrait" aria-hidden="true">
+              <canvas id="pack-portrait" class="pack-portrait__canvas" width="136" height="196"></canvas>
+              <p id="pack-background" class="pack-portrait__bg"></p>
+            </div>
+          </div>
+          <h3 id="pack-relics-heading" class="pack-heading">Relics</h3>
+          <ul id="pack-relics" class="pack-relics" aria-labelledby="pack-relics-heading"></ul>
+        </section>
+
+        <section class="pack-loadout" aria-label="Spare gear and combat deck">
+          <div class="pack-spare-wrap">
+            <h3 id="pack-spare-heading" class="pack-heading">Spare gear</h3>
+            <ul id="pack-spare" class="pack-spare" aria-labelledby="pack-spare-heading"></ul>
+          </div>
+          <div class="pack-deck-wrap">
+            <div class="pack-deck-head">
+              <h3 id="pack-deck-heading" class="pack-heading">Deck</h3>
+              <div id="pack-deck-diff" class="pack-deck-diff" hidden></div>
+            </div>
+            <div id="pack-deck" class="pack-deck" aria-labelledby="pack-deck-heading"></div>
+          </div>
+        </section>
       </div>
+
+      <div class="pack-shelf">
+        <section class="pack-shelf__col" aria-label="Supplies">
+          <h3 class="pack-heading">Supplies</h3>
+          <ul id="pack-supplies" class="pack-supplies" aria-label="Supplies"></ul>
+        </section>
+        <section class="pack-shelf__col" aria-label="Materials and samples">
+          <h3 class="pack-heading">Materials &amp; samples</h3>
+          <ul id="pack-list" class="pack-materials" aria-label="Materials and samples"></ul>
+        </section>
+        <section class="pack-shelf__col" aria-label="Pouch belt">
+          <h3 id="pack-pouch-heading" class="pack-heading">Pouch</h3>
+          <ul id="pack-pouch" class="pack-pouch" aria-labelledby="pack-pouch-heading"></ul>
+        </section>
+      </div>
+
+      <footer class="pack-table__foot">
+        <p id="pack-message" class="pack-message" aria-live="polite"></p>
+        <p class="pack-table__note">Using or equipping takes one turn; enemies act after it. Dropping a pouch card or slotting a relic takes no time.</p>
+      </footer>
     </form>
   </dialog>
 

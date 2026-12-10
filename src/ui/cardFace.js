@@ -58,8 +58,8 @@ export const KEYWORDS = Object.freeze({
   Burn: 'Burn: damage each turn, losing a third each time.',
   Expose: 'Exposed: each strike on it lands harder.',
   Stagger: 'Staggered: it hits softer.',
-  Focus: 'Focus: your spells deal that much more.',
-  Might: 'Might: your strikes deal that much more.',
+  Focus: 'Focus: your spells deal that much more, for the rest of the fight.',
+  Might: 'Might: your strikes deal that much more, for the rest of the fight.',
   'Follow-up': 'Follow-up: better if you have already struck this turn.',
   Glow: 'Glow: your lantern’s light, up to 5. Attack and Guard give 1; your weapon’s skill spends it.',
   Loud: 'Loud: the land hears it. The fight’s noise is added to the Wake when it ends.',
@@ -70,7 +70,8 @@ const KEYWORD_RE = new RegExp(`\\b(${Object.keys(KEYWORDS).map((k) => k.replace(
 export function faceText(about) {
   return String(about ?? '')
     .replace(/\b(Reach|Retain|Exhaust): [^.]*\./g, '$1.')
-    .replace(/\b(Ward \d+): it soaks damage like block, and isn’t lost between turns\./g, '$1.');
+    .replace(/\b(Ward \d+): it soaks damage like block, and isn’t lost between turns\./g, '$1.')
+    .replace(/\b(\d+ (?:Might|Focus)): your (?:strikes|spells) deal \d+ more for the rest of the fight\./g, '$1.');
 }
 
 /** A clause of a card's text that a number line already says, by the number it stands for (`aboutLines`). */
@@ -164,8 +165,9 @@ function fillAbout(el, about, numbers = null) {
     kw(l.after);
     el.append(row);
   }
-  // Under number lines the words are one run of their own, so they wrap as a sentence.
-  const into = lines.length && rest ? el.appendChild(span('battle-card__rest')) : el;
+  // The words are one run of their own, so they wrap as a sentence: `el` is a flex box, and loose in it each
+  // keyword and the text either side would be items apart, their spaces lost ("Strike, andBurn6.").
+  const into = rest ? el.appendChild(span(lines.length ? 'battle-card__rest' : 'battle-card__words')) : el;
   for (const p of aboutParts(rest)) {
     if (p.loud) {
       const b = span('battle-card__loud', p.text);
@@ -174,13 +176,21 @@ function fillAbout(el, about, numbers = null) {
       notes.push(KEYWORDS.Loud);
       continue;
     }
-    for (const bit of p.text.split(KEYWORD_RE).filter(Boolean)) {
-      if (!KEYWORDS[bit]) { into.append(bit); continue; }
+    const bits = p.text.split(KEYWORD_RE).filter(Boolean);
+    bits.forEach((bit, i) => {
+      if (!KEYWORDS[bit]) {
+        // A keyword and its number stay on one line ("Burn 6", "2 Might"): the space between them doesn't break.
+        let t = bit;
+        if (KEYWORDS[bits[i - 1]]) t = t.replace(/^ (?=\d)/, ' ');
+        if (KEYWORDS[bits[i + 1]]) t = t.replace(/(\d) $/, '$1 ');
+        into.append(t);
+        return;
+      }
       const k = span('battle-card__kw', bit);
       k.title = KEYWORDS[bit];
       into.append(k);
       notes.push(KEYWORDS[bit]);
-    }
+    });
   }
   if (notes.length) el.dataset.glossary = [...new Set(notes)].join('\n'); else delete el.dataset.glossary;
   return el;

@@ -117,6 +117,8 @@ test('a card’s keywords keep their word on its face and their meaning in the g
   assert.equal(faceText(BATTLE_CARDS.thrust.about), 'Strike. Reach.');
   assert.equal(faceText(BATTLE_CARDS.veil.about), 'Ward 3.');
   assert.equal(faceText(BATTLE_CARDS.riposte.about), '5 block. Retain.');
+  assert.equal(faceText(BATTLE_CARDS.warCry.about), 'Gain 1 Might. Exhaust. Loud.');
+  assert.equal(faceText(BATTLE_CARDS.letBlood.about), 'Lose 2 health. Gain 2 Focus. Exhaust.');
   assert.equal(glossaryOf(BATTLE_CARDS.thrust.about), KEYWORDS.Reach);
   assert.equal(glossaryOf('5 block.'), '');
 });

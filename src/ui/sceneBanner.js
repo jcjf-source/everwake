@@ -1,15 +1,138 @@
 /**
- * The picture at the head of the event panel: the place the scene is at
- * (render/sceneArt.js), kept moving gently while the panel is open.
+ * The picture at the head of the event panel: an illustrated Style A diorama
+ * banner (`assets/banners/<kind>.webp`, or bespoke room art in `assets/rooms/`
+ * when the event has one), with gentle live atmosphere (Wake sky tint, motes,
+ * drifting mist) composited over it while the panel is open.
  *
- * The still part is painted once per place onto a canvas of its own and
- * copied under the moving part each frame, about twenty times a second.
- * With reduced motion it is painted once and left.
+ * Falls back cleanly to the procedural silhouette renderer (`render/sceneArt.js`)
+ * while an image loads or if unavailable.
  */
-import { drawSceneStill, drawSceneLive } from '../render/sceneArt.js';
+import { SCENE_KINDS, drawSceneStill, drawSceneLive, drawSceneAtmosphere } from '../render/sceneArt.js';
+import { roomImage } from './iconArt.js';
 import { createFrameGate } from '../core/frameGate.js';
 
 const FPS = 20;
+
+/** Per-event illustrated widescreen banners (`assets/banners/<file>`), synced by `tools/art/generate-banners.mjs`. */
+export const EVENT_BANNER_IMAGES = Object.freeze({
+  anomalyDriftEye: 'anomalyDriftEye.webp',
+  anomalyHollowLight: 'anomalyHollowLight.webp',
+  anomalyMirefogHeart: 'anomalyMirefogHeart.webp',
+  anomalyStillwaterPool: 'anomalyStillwaterPool.webp',
+  campColdHearth: 'campColdHearth.webp',
+  campCompanyCrates: 'campCompanyCrates.webp',
+  campDrillBook: 'campDrillBook.webp',
+  campLookout: 'campLookout.webp',
+  campPracticePost: 'campPracticePost.webp',
+  campTornTents: 'campTornTents.webp',
+  campTranslatorsNotes: 'campTranslatorsNotes.webp',
+  campTrapLine: 'campTrapLine.webp',
+  campWarmPot: 'campWarmPot.webp',
+  campWrenHale: 'campWrenHale.webp',
+  campfire: 'campfire.webp',
+  caveHollowMouth: 'caveHollowMouth.webp',
+  caveWardenDoor: 'caveWardenDoor.webp',
+  chestDeadHand: 'chestDeadHand.webp',
+  chestFalseBottom: 'chestFalseBottom.webp',
+  chestRustedLock: 'chestRustedLock.webp',
+  chestSealedReliquary: 'chestSealedReliquary.webp',
+  chestWiredLid: 'chestWiredLid.webp',
+  laterCaravan: 'laterCaravan.webp',
+  laterDrownedShrine: 'laterDrownedShrine.webp',
+  laterHuntersTrail: 'laterHuntersTrail.webp',
+  laterOwnCamp: 'laterOwnCamp.webp',
+  laterWakeHeart: 'laterWakeHeart.webp',
+  leadCaptainsWreck: 'leadCaptainsWreck.webp',
+  leadCompanyCache: 'leadCompanyCache.webp',
+  leadTornPage: 'leadTornPage.webp',
+  leadWrensLastCamp: 'leadWrensLastCamp.webp',
+  ruinsCompanyLedger: 'ruinsCompanyLedger.webp',
+  ruinsSealedVault: 'ruinsSealedVault.webp',
+  ruinsWardenDoor: 'ruinsWardenDoor.webp',
+  shrineBareStone: 'shrineBareStone.webp',
+  shrineHummingStone: 'shrineHummingStone.webp',
+  shrineInscribedRing: 'shrineInscribedRing.webp',
+  shrineKeepersRecord: 'shrineKeepersRecord.webp',
+  shrineMossStele: 'shrineMossStele.webp',
+  shrineNames: 'shrineNames.webp',
+  shrineOfferingBowl: 'shrineOfferingBowl.webp',
+  shrineOrderVow: 'shrineOrderVow.webp',
+  shrinePrimerStone: 'shrinePrimerStone.webp',
+  shrineSplitStone: 'shrineSplitStone.webp',
+  shrineWardensForms: 'shrineWardensForms.webp',
+  shrineWaysideEye: 'shrineWaysideEye.webp',
+  stairOpen: 'stairOpen.webp',
+  stairWarden: 'stairWarden.webp',
+  travelBerries: 'travelBerries.webp',
+  travelBrokenBridge: 'travelBrokenBridge.webp',
+  travelCairn: 'travelCairn.webp',
+  travelCart: 'travelCart.webp',
+  travelCrows: 'travelCrows.webp',
+  travelFallenTraveller: 'travelFallenTraveller.webp',
+  travelGraveWind: 'travelGraveWind.webp',
+  travelHermit: 'travelHermit.webp',
+  travelHunted: 'travelHunted.webp',
+  travelHurtTraveller: 'travelHurtTraveller.webp',
+  travelOpenGround: 'travelOpenGround.webp',
+  travelPacing: 'travelPacing.webp',
+  travelPilgrim: 'travelPilgrim.webp',
+  travelSinkingGround: 'travelSinkingGround.webp',
+  travelStrangeLight: 'travelStrangeLight.webp',
+  travelTracks: 'travelTracks.webp',
+});
+
+/** Resolved URL for an event's bespoke banner, or null if it uses room/site art. */
+export function eventBannerImage(id) {
+  const file = EVENT_BANNER_IMAGES[id];
+  return file ? new URL(`../../assets/banners/${file}`, import.meta.url).href : null;
+}
+
+/** Resolved URL for a site kind's illustrated banner (`assets/banners/<kind>.webp`). */
+export function siteBannerImage(kind) {
+  const k = SCENE_KINDS.includes(kind) ? kind : 'travel';
+  return new URL(`../../assets/banners/${k}.webp`, import.meta.url).href;
+}
+
+/** Vertical crop bias (0 = top, 1 = bottom) so tall landmarks keep their tops and low subjects stay centered. */
+const BANNER_Y_BIAS = Object.freeze({
+  chest: 0.58,
+  camp: 0.58,
+  spoils: 0.56,
+  ruins: 0.36,
+  pass: 0.4,
+  passOpen: 0.4,
+  waystone: 0.38,
+  anomaly: 0.4,
+});
+
+/** Shared image cache across banners: URL -> HTMLImageElement | 'error'. */
+const imageCache = new Map();
+
+function loadImage(url, onReady) {
+  if (typeof Image === 'undefined') return null;
+  const cached = imageCache.get(url);
+  if (cached === 'error') return null;
+  if (cached) return cached.complete && cached.naturalWidth > 0 ? cached : null;
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => onReady();
+  img.onerror = () => { imageCache.set(url, 'error'); };
+  imageCache.set(url, img);
+  img.src = url;
+  return null;
+}
+
+/** Draw `img` covering `(0, 0, w, h)` with a slight vertical focal bias (`yBias` in 0..1). */
+function drawCover(ctx, img, w, h, yBias = 0.45) {
+  const iw = img.naturalWidth;
+  const ih = img.naturalHeight;
+  const scale = Math.max(w / iw, h / ih);
+  const sw = w / scale;
+  const sh = h / scale;
+  const sx = (iw - sw) * 0.5;
+  const sy = (ih - sh) * yBias;
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+}
 
 /**
  * @param {HTMLCanvasElement} canvas
@@ -41,15 +164,41 @@ export function createSceneBanner(canvas, { motion = true, isShown = () => true 
     return true;
   }
 
+  function resolveArt(p) {
+    const eventUrl = p.eventId ? eventBannerImage(p.eventId) : null;
+    if (eventUrl) {
+      const img = loadImage(eventUrl, () => { key = ''; paint(motion ? performance.now() / 1000 : 0); });
+      if (img) return { url: eventUrl, img, yBias: 0.38 };
+    }
+    const roomUrl = p.eventId ? roomImage(p.eventId) : null;
+    if (roomUrl) {
+      const img = loadImage(roomUrl, () => { key = ''; paint(motion ? performance.now() / 1000 : 0); });
+      if (img) return { url: roomUrl, img, yBias: 0.42 };
+    }
+    const siteUrl = siteBannerImage(p.kind);
+    const img = loadImage(siteUrl, () => { key = ''; paint(motion ? performance.now() / 1000 : 0); });
+    return img ? { url: siteUrl, img, yBias: BANNER_Y_BIAS[p.kind] ?? 0.46 } : null;
+  }
+
   function paint(t) {
     if (!place || !measure()) return;
-    const want = `${place.kind}|${place.terrain}|${place.band}|${place.seed}|${w}x${h}`;
+    const art = resolveArt(place);
+    const want = `${art ? art.url : 'proc'}|${place.kind}|${place.terrain}|${place.band}|${place.seed}|${w}x${h}`;
     if (want !== key) {
-      drawSceneStill(still.getContext('2d'), w, h, place);
+      const sctx = still.getContext('2d');
+      if (art) {
+        drawCover(sctx, art.img, w, h, art.yBias);
+      } else {
+        drawSceneStill(sctx, w, h, place);
+      }
       key = want;
     }
     ctx.drawImage(still, 0, 0);
-    drawSceneLive(ctx, w, h, place, t);
+    if (art) {
+      drawSceneAtmosphere(ctx, w, h, place, t);
+    } else {
+      drawSceneLive(ctx, w, h, place, t);
+    }
   }
 
   function tick(now) {
