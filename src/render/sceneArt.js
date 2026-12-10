@@ -430,3 +430,75 @@ export function drawSceneLive(ctx, w, h, place, t) {
   ctx.fillStyle = v;
   ctx.fillRect(0, 0, w, h);
 }
+
+/**
+ * Atmospheric overlay drawn over an illustrated banner image (`assets/banners/*`
+ * or `assets/rooms/*`): a subtle Wake-band sky glaze, restrained ambient motes,
+ * low drifting mist, and a soft edge vignette so the painted diorama breathes
+ * and reacts to the Wake without obscuring the artwork.
+ */
+export function drawSceneAtmosphere(ctx, w, h, place, t) {
+  const kind = SCENE_KINDS.includes(place.kind) ? place.kind : 'travel';
+  const band = Math.max(0, Math.min(4, place.band ?? 0));
+  const sky = SKIES[band];
+  const accent = SCENE_ACCENT[kind];
+  const seed = (place.seed ?? 1) % 9973;
+
+  // Wake sky tint: quiet stays untouched; rising Wake glazes the upper air in amber/crimson.
+  if (band >= 1) {
+    const strength = [0, 0.08, 0.16, 0.24, 0.34][band];
+    const glaze = ctx.createLinearGradient(0, 0, 0, h * 0.78);
+    glaze.addColorStop(0, rgb(sky.low, strength));
+    glaze.addColorStop(0.55, rgb(sky.low, strength * 0.45));
+    glaze.addColorStop(1, rgb(sky.low, 0));
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = glaze;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
+  // Restrained ambient motes / embers / fireflies.
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const warm = kind === 'camp' || kind === 'sanctuary' || kind === 'spoils';
+  const arcane = kind === 'anomaly' || kind === 'shrine' || kind === 'waystone';
+  const count = warm || arcane ? 14 : 9;
+  const moteColor = warm || arcane ? accent : [226, 220, 168];
+  for (let i = 0; i < count; i++) {
+    const life = (t * (warm ? 0.16 : 0.06) * (0.6 + 0.8 * hashCoords(i, seed, 71)) + hashCoords(i, seed, 72)) % 1;
+    const x = (0.12 + 0.76 * hashCoords(i, seed, 73)) * w + Math.sin(t * 0.8 + i * 2.1) * h * 0.035;
+    const y = h * (0.92 - hashCoords(i, seed, 74) * 0.55) - life * h * (warm ? 0.42 : 0.14);
+    const a = Math.sin(Math.PI * life) * (0.22 + 0.35 * (0.5 + 0.5 * Math.sin(t * 2.0 + i * 1.7)));
+    ctx.fillStyle = rgb(moteColor, a);
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(1, h * 0.0065), 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Low drifting mist along the ground.
+  for (let i = 0; i < 3; i++) {
+    const speed = (0.01 + 0.01 * hashCoords(i, seed, 81)) * (i % 2 ? 1 : -1);
+    const x = (((hashCoords(i, seed, 82) + t * speed) % 1) + 1) % 1 * (w * 1.6) - w * 0.3;
+    const y = h * (0.84 + (hashCoords(i, seed, 83) - 0.5) * 0.12);
+    const rx = w * (0.28 + 0.18 * hashCoords(i, seed, 84));
+    const ry = h * (0.07 + 0.04 * hashCoords(i, seed, 85));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1, ry / rx);
+    const m = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    m.addColorStop(0, rgb(sky.haze, 0.14));
+    m.addColorStop(1, rgb(sky.haze, 0));
+    ctx.fillStyle = m;
+    ctx.fillRect(-rx, -rx, rx * 2, rx * 2);
+    ctx.restore();
+  }
+
+  // Soft edge vignette so the illustration nests cleanly into the carved dialog frame.
+  const v = ctx.createRadialGradient(w / 2, h * 0.46, h * 0.38, w / 2, h * 0.48, Math.max(w * 0.64, h));
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(1, 'rgba(8,12,10,0.62)');
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, w, h);
+}

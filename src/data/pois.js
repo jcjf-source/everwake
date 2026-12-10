@@ -43,8 +43,11 @@ const defs = [
     // How many rooms deep it goes, by distance tier (systems/sites.js: going deeper).
     rooms: Object.freeze({ inner: 2, mid: 3, deep: 3 }),
     names: ['Fallen watchtower', 'Broken chapel', 'Sunken hall', 'Toppled colonnade', 'Old waystation'],
-    // Great ruins: a fallen stronghold whose broken walls stand over the six hexes round it
-    // (world/poiPlacement.js `great`). `share`: of the ruins whose ring is open, dry ground, by tier;
+    // How many of the six hexes round it its broken walls stand on, in a row (world/poiPlacement.js
+    // `ruinRing`): with its own hex, a ruin of two to six hexes. Fewer where the ground round it is not open.
+    ring: Object.freeze([1, 5]),
+    // Great ruins: a fallen stronghold whose walls stand over all six. `share`: of the ruins `from`
+    // hexes out or more, by tier (and only those whose whole ring is open, dry ground);
     // they go `rooms` deeper, have names of their own, and are always held (world/enemyPlacement.js).
     great: Object.freeze({
       share: Object.freeze({ inner: 0.3, mid: 0.45, deep: 0.6 }),

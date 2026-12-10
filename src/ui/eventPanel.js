@@ -82,10 +82,10 @@ export function createEventPanel(el, handlers) {
   const optionButtons = () => [...el.options.querySelectorAll('button[data-option]')];
 
   /** The place the scene is at (`{ kind, typeName, name, terrain, band, seed }`, from the caller), or nothing. */
-  function showPlace(place) {
+  function showPlace(place, eventId) {
     if (place) el.dialog.dataset.site = place.kind; else delete el.dialog.dataset.site;
     if (el.kicker) setText(el.kicker, place ? placeKicker(place) : '');
-    el.banner?.show(place ?? null);
+    el.banner?.show(place ? (eventId ? { ...place, eventId } : place) : null);
   }
 
   /** Is the scene's text folded to its hint (a scene met before)? */
@@ -239,7 +239,7 @@ export function createEventPanel(el, handlers) {
   function renderScene() {
     const sc = handlers.scene();
     if (!sc) return false;
-    showPlace(sc.place);
+    showPlace(sc.place, sc.event?.id);
     if (sc.pick) return renderPick(sc.pick);
     const v = sceneView(sc.event, sc.options);
     el.text.classList.remove('event-carried');

@@ -477,6 +477,439 @@ button.wake-bar__home:disabled {
   letter-spacing: 0.05em;
 }
 
+/* ================================================================ Event Panel
+   Full-bleed diorama layout: the painted scene fills the dialog behind a deep
+   atmospheric bottom scrim, with the kicker tucked into the upper corner and
+   the title, prose, and compact carved-slate choices overlaid over the lower
+   portion so the artwork stays large and present throughout. */
+.event-dialog {
+  width: min(calc(100vw - 1.5rem), 45rem);
+  border-color: color-mix(in srgb, var(--accent) 48%, rgba(201, 169, 92, 0.4));
+  background: #111714;
+}
+.event-dialog .world-dialog__form {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: min(34rem, 84vh);
+  padding: clamp(10.5rem, 29vh, 15.5rem) 1.5rem 1.25rem;
+  isolation: isolate;
+}
+.event-dialog[data-stage="pick"] .world-dialog__form,
+.event-dialog[data-stage="taken"] .world-dialog__form {
+  min-height: min(30rem, 84vh);
+  padding-top: clamp(4.2rem, 10vh, 6rem);
+}
+.event-dialog .world-dialog__form > :not(.event-banner) {
+  position: relative;
+  z-index: 2;
+}
+
+/* Full-bleed diorama backdrop + deep bottom scrim for crisp text contrast. */
+.event-banner {
+  position: absolute;
+  inset: 5px;
+  height: auto;
+  margin: 0;
+  z-index: 0;
+  border-radius: 2px;
+  border-bottom: 0;
+  background: #0d1310;
+  box-shadow: inset 0 0 0 1px rgba(7, 11, 9, 0.7);
+  pointer-events: none;
+}
+.event-banner__art {
+  width: 100%;
+  height: 100%;
+  max-height: 40rem;
+  object-fit: cover;
+}
+/* Keep the full-bleed art steady during the intro reveal; only the scrim & text fade in. */
+.event-dialog[data-intro] .event-banner { overflow: hidden; }
+.event-dialog[data-intro] .event-banner__art,
+.event-dialog[data-intro="banner"] .event-banner__art,
+.event-dialog[data-intro="title"] .event-banner__art,
+.event-dialog[data-intro="text"] .event-banner__art {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  transition: none;
+}
+.event-banner::after {
+  inset: 0;
+  height: auto;
+  background: linear-gradient(
+    to bottom,
+    rgba(9, 14, 12, 0.34) 0%,
+    rgba(9, 14, 12, 0.04) 16%,
+    rgba(11, 16, 14, 0.12) 34%,
+    rgba(11, 16, 14, 0.72) 54%,
+    rgba(12, 18, 15, 0.92) 72%,
+    rgba(13, 19, 16, 0.97) 100%
+  );
+}
+.event-dialog[data-stage="pick"] .event-banner::after,
+.event-dialog[data-stage="taken"] .event-banner::after {
+  background: linear-gradient(
+    to bottom,
+    rgba(9, 14, 12, 0.38) 0%,
+    rgba(11, 16, 14, 0.28) 26%,
+    rgba(12, 18, 15, 0.84) 50%,
+    rgba(13, 19, 16, 0.96) 76%
+  );
+}
+.event-banner__kicker {
+  top: 0.85rem;
+  bottom: auto;
+  left: 1rem;
+  right: auto;
+  padding: 0.22rem 0.65rem;
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.16em;
+  background: rgba(10, 15, 13, 0.68);
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, rgba(201, 169, 92, 0.22));
+  border-radius: 3px;
+  backdrop-filter: blur(4px);
+  text-shadow: 0 1px 2px rgba(5, 9, 8, 0.95);
+}
+
+.event-dialog h2 {
+  margin: 0 0 0.55rem;
+  font-size: clamp(1.45rem, 3vw, 1.85rem);
+  color: #f6ebd0;
+  text-shadow:
+    0 1px 2px rgba(5, 9, 8, 0.95),
+    0 2px 12px rgba(5, 9, 8, 0.85);
+}
+.event-dialog h2::after {
+  margin-top: 0.45rem;
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--accent) 78%, var(--craft-brass)),
+    color-mix(in srgb, var(--accent) 20%, transparent) 66%,
+    transparent
+  );
+}
+.event-dialog__text {
+  margin: 0 0 0.85rem;
+  font-size: var(--fs-l);
+  line-height: 1.42;
+  color: #e6dec9;
+  text-shadow: 0 1px 6px rgba(5, 9, 8, 0.92);
+}
+.event-more {
+  color: var(--craft-brass-hi);
+  text-decoration-color: rgba(226, 197, 126, 0.5);
+}
+.event-more:hover {
+  color: var(--cream-50);
+  text-decoration-color: var(--craft-brass-hi);
+}
+
+/* Compact overlaid option bars: frosted carved matte-slate plates. */
+.event-options {
+  gap: 0.45rem;
+  margin: 0 0 0.25rem;
+}
+.event-option {
+  gap: 0.65rem;
+  min-height: 2.85rem;
+  padding: 0.48rem 0.78rem 0.48rem 0.8rem;
+  border-radius: 4px;
+  background: var(--craft-grain), linear-gradient(135deg, rgba(31, 41, 36, 0.86) 0 46%, rgba(20, 28, 24, 0.88) 46%);
+  backdrop-filter: blur(6px);
+  border: 1px solid color-mix(in srgb, var(--nature) 42%, rgba(201, 169, 92, 0.22));
+  box-shadow:
+    inset 2px 0 0 color-mix(in srgb, var(--nature) 82%, transparent),
+    inset 0 1px 0 rgba(242, 229, 198, 0.11),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.68),
+    0 2px 0 var(--craft-obsidian),
+    0 4px 12px rgba(0, 0, 0, 0.45);
+  transition:
+    border-color var(--dur-fast),
+    background var(--dur-fast),
+    box-shadow var(--dur-fast),
+    transform 80ms ease-out;
+}
+.event-option[data-nature] {
+  border-color: color-mix(in srgb, var(--nature) 46%, rgba(201, 169, 92, 0.2));
+  box-shadow:
+    inset 2px 0 0 color-mix(in srgb, var(--nature) 86%, transparent),
+    inset 0 1px 0 rgba(242, 229, 198, 0.11),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.68),
+    0 2px 0 var(--craft-obsidian),
+    0 4px 12px rgba(0, 0, 0, 0.45);
+  padding-left: 0.8rem;
+}
+.event-option[data-nature="tool"] {
+  background: var(--craft-grain), linear-gradient(135deg, rgba(28, 48, 44, 0.88) 0 46%, rgba(19, 34, 31, 0.9) 46%);
+}
+.event-option[data-nature="fight"] {
+  background: var(--craft-grain), linear-gradient(135deg, rgba(49, 31, 28, 0.88) 0 46%, rgba(33, 21, 19, 0.9) 46%);
+}
+.event-option[data-nature="leave"] {
+  background: var(--craft-grain), linear-gradient(135deg, rgba(25, 32, 28, 0.82) 0 46%, rgba(18, 24, 21, 0.84) 46%);
+}
+.event-option:hover,
+.event-option[data-nature]:hover {
+  border-color: color-mix(in srgb, var(--nature) 90%, var(--craft-brass-hi));
+  background: var(--craft-grain), linear-gradient(135deg, rgba(45, 58, 51, 0.94) 0 46%, rgba(32, 43, 37, 0.94) 46%);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 3px 0 0 var(--nature),
+    inset 0 1px 0 rgba(246, 232, 196, 0.18),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.68),
+    0 2px 0 var(--craft-obsidian),
+    0 7px 16px rgba(0, 0, 0, 0.52),
+    0 0 16px color-mix(in srgb, var(--nature) 20%, transparent);
+}
+.event-option[data-nature="fight"]:hover {
+  background: var(--craft-grain), linear-gradient(135deg, rgba(61, 40, 36, 0.94) 0 46%, rgba(44, 29, 26, 0.94) 46%);
+}
+.event-option[data-nature="tool"]:hover {
+  background: var(--craft-grain), linear-gradient(135deg, rgba(40, 63, 58, 0.94) 0 46%, rgba(30, 49, 45, 0.94) 46%);
+}
+.event-option:active,
+.event-option[data-nature]:active {
+  transform: translateY(1px);
+  background: rgba(18, 24, 20, 0.94);
+  box-shadow:
+    inset 3px 0 0 var(--nature),
+    inset 0 2px 4px rgba(0, 0, 0, 0.65),
+    0 0 0 var(--craft-obsidian);
+}
+.event-option[aria-disabled="true"],
+.event-option[aria-disabled="true"]:hover,
+.event-option[aria-disabled="true"]:active {
+  background: rgba(13, 19, 16, 0.68);
+  border: 1px dashed rgba(163, 175, 168, 0.28);
+  box-shadow: inset 2px 0 0 rgba(125, 136, 130, 0.5), inset 0 1px 3px rgba(0, 0, 0, 0.55);
+  transform: none;
+}
+
+/* Compact forged keycaps. */
+.event-option__key {
+  width: 1.65rem;
+  height: 1.65rem;
+  font-size: var(--fs-m);
+  color: #f4e3b8;
+  background: linear-gradient(180deg, #2a362f 0%, #151d18 100%);
+  border: 1px solid color-mix(in srgb, var(--nature) 55%, var(--craft-brass));
+  border-radius: 3px;
+  box-shadow:
+    inset 0 1px 0 rgba(246, 232, 196, 0.18),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.72),
+    0 1px 0 var(--craft-obsidian);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.8);
+  transition: border-color var(--dur-fast), color var(--dur-fast), box-shadow var(--dur-fast);
+}
+.event-option:hover:not([aria-disabled="true"]) .event-option__key {
+  color: #fff6dc;
+  border-color: var(--craft-brass-hi);
+  background: linear-gradient(180deg, #3a3422 0%, #1e1c13 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 210, 0.28),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.72),
+    0 0 10px color-mix(in srgb, var(--nature) 28%, transparent);
+}
+.event-option[aria-disabled="true"] .event-option__key {
+  color: var(--fog);
+  background: rgba(18, 24, 21, 0.72);
+  border-color: rgba(143, 150, 143, 0.24);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+.event-option__body {
+  gap: 0.18rem;
+}
+.event-option__label {
+  font-family: var(--font-display);
+  font-size: var(--fs-m);
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: 0.015em;
+  color: #f1e7ce;
+}
+.event-option__risk {
+  font-size: var(--fs-xs);
+  line-height: 1.25;
+}
+.event-option__need {
+  font-size: var(--fs-xs);
+}
+
+/* Compact stamped slate tokens inside event options. */
+.event-option__chips {
+  margin-top: 0.08rem;
+  gap: 0.25rem 0.3rem;
+}
+.event-option .chip {
+  border-radius: 3px;
+  padding: 0.08rem 0.4rem 0.08rem 0.3rem;
+  font-size: var(--fs-xs);
+  line-height: 1.2;
+  background: color-mix(in srgb, var(--tone) 9%, #0e1411);
+  border: 1px solid color-mix(in srgb, var(--tone) 38%, rgba(201, 169, 92, 0.14));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.48);
+}
+.event-option .chip[data-maybe] {
+  background: rgba(10, 14, 12, 0.42);
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--tone) 42%, transparent);
+  box-shadow: none;
+}
+
+/* Compact right-side medallion + tag. */
+.event-option__side {
+  width: auto;
+  min-width: 3.6rem;
+  gap: 0.14rem;
+}
+.event-option__mark {
+  width: 1.85rem;
+  height: 1.85rem;
+  background: radial-gradient(circle at 50% 34%, rgba(34, 44, 38, 0.92), #0d1310 82%);
+  border: 1px solid color-mix(in srgb, var(--nature) 50%, rgba(201, 169, 92, 0.2));
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.68),
+    0 1px 0 rgba(242, 229, 198, 0.09);
+}
+.event-option__mark svg {
+  width: 1rem;
+  height: 1rem;
+}
+.event-option:hover:not([aria-disabled="true"]) .event-option__mark {
+  border-color: var(--nature);
+  background: radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--nature) 24%, #222e28), #0e1411 82%);
+}
+.event-option__tag {
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+}
+
+/* Reward picks & outcome panel: consistent frosted carved-slate plates. */
+.event-pick {
+  min-height: 10rem;
+  gap: 0.55rem;
+  padding: 0.7rem 0.85rem 0.85rem;
+  border-radius: 5px;
+  background: var(--craft-grain), linear-gradient(135deg, rgba(31, 41, 36, 0.88) 0 46%, rgba(20, 28, 24, 0.9) 46%);
+  backdrop-filter: blur(6px);
+  border: 1px solid color-mix(in srgb, var(--kind) 52%, rgba(201, 169, 92, 0.25));
+  box-shadow:
+    inset 0 1px 0 rgba(242, 229, 198, 0.1),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.68),
+    0 2px 0 var(--craft-obsidian),
+    0 6px 16px rgba(0, 0, 0, 0.45);
+}
+.event-pick:hover {
+  border-color: var(--kind);
+  background: var(--craft-grain), linear-gradient(135deg, rgba(45, 58, 51, 0.95) 0 46%, rgba(32, 43, 37, 0.95) 46%);
+}
+.event-option--skip {
+  min-height: 2.6rem;
+  background: rgba(14, 20, 17, 0.76);
+  border: 1px dashed rgba(163, 175, 168, 0.34);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.event-outcome {
+  padding: 0.7rem 0.95rem 0.8rem 1rem;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 82%, var(--craft-brass));
+  background: rgba(12, 17, 14, 0.78);
+  backdrop-filter: blur(6px);
+  border-radius: 0 4px 4px 0;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.event-outcome .hud-button,
+.event-outcome .hud-button--primary {
+  min-width: 8.5rem;
+  min-height: 2.6rem;
+  padding: 0 1.3rem;
+  font-size: var(--fs-m);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: #f6e8c2;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.8);
+  background: var(--craft-grain), linear-gradient(135deg, rgba(50, 45, 29, 0.94) 0 46%, rgba(30, 28, 19, 0.96) 46%);
+  border: 1px solid color-mix(in srgb, var(--accent) 68%, var(--craft-brass));
+  border-radius: 4px;
+  box-shadow:
+    inset 2px 0 0 color-mix(in srgb, var(--accent) 88%, var(--craft-brass-hi)),
+    inset 0 1px 0 rgba(246, 232, 196, 0.2),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.72),
+    0 2px 0 var(--craft-obsidian),
+    0 4px 12px rgba(0, 0, 0, 0.48);
+}
+.event-outcome .hud-button:hover:not(:disabled),
+.event-outcome .hud-button--primary:hover:not(:disabled) {
+  color: #fff6dc;
+  border-color: var(--craft-brass-hi);
+  background: var(--craft-grain), linear-gradient(135deg, rgba(66, 58, 36, 0.96) 0 46%, rgba(42, 38, 24, 0.96) 46%);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 3px 0 0 var(--craft-brass-hi),
+    inset 0 1px 0 rgba(255, 244, 210, 0.28),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.72),
+    0 2px 0 var(--craft-obsidian),
+    0 6px 16px rgba(0, 0, 0, 0.52),
+    0 0 16px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.event-outcome .hud-button:active:not(:disabled),
+.event-outcome .hud-button--primary:active:not(:disabled) {
+  transform: translateY(1px);
+  background: #1b1a12;
+  box-shadow:
+    inset 3px 0 0 var(--craft-brass-hi),
+    inset 0 2px 4px rgba(0, 0, 0, 0.7),
+    0 0 0 var(--craft-obsidian);
+}
+
+/* Mobile & short-landscape adjustments for the full-bleed overlay layout. */
+@media (max-width: 620px) {
+  .event-dialog .world-dialog__form {
+    min-height: min(30rem, 80vh);
+    padding: clamp(9rem, 25vh, 13rem) 1rem 1rem;
+  }
+  .event-dialog[data-stage="pick"] .world-dialog__form,
+  .event-dialog[data-stage="taken"] .world-dialog__form {
+    padding-top: clamp(6rem, 16vh, 8.5rem);
+  }
+  .event-option:not(.event-pick) {
+    gap: 0.55rem;
+    padding: 0.5rem 0.65rem;
+  }
+  .event-option:not(.event-pick) .event-option__key {
+    width: 1.55rem;
+    height: 1.55rem;
+  }
+  .event-option:not(.event-pick) .event-option__side {
+    min-width: 0;
+    top: 0.45rem;
+    right: 0.55rem;
+  }
+  .event-option:not(.event-pick) .event-option__side .event-option__mark {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+  .event-option:not(.event-pick) .event-option__body {
+    padding-right: 2.1rem;
+  }
+}
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  .event-dialog .world-dialog__form {
+    min-height: 0;
+    padding: 3.1rem 1rem 0.75rem;
+  }
+  .event-banner__kicker {
+    top: 0.55rem;
+    left: 0.75rem;
+  }
+}
+
 /* ================================================================ Narrow / Landscape tweaks */
 @media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   .hud-info { padding: 0.45rem 0.55rem; }

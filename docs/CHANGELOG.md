@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Ruins of every size
+- **No ruin stands alone in its hex any more**: every ruin's broken walls stand over some of the six hexes round it, its `ring` (`ruinRing`, src/world/poiPlacement.js; `ruins.ring`, src/data/pois.js): one to five of them in a row, by hash, so a ruin covers two to six hexes, and all six for a great ruin (seven hexes, as before). The same wall pieces as a great ruin's (`ruinPieces`, src/render/figurePlace.js); a ring of fewer than four hexes has no gap in it, so each of its hexes shows a wall.
+- **Which ruins are great is unchanged**, and so are their keep, names, extra room and guard. A smaller ruin keeps the small model in its own hex. A ruin hemmed in by water, cliffs, the rim, the stair or resource nodes takes the longest row that fits (one rolled great with a blocked ring comes out at up to six hexes, not seven).
+- A ring hex is open ground as before: only the middle hex is the site. No lead's site falls on any ruin's ring (`world.ruinRingAt`, now for every ruin). On the world map a ruin's glyph grows with its ring.
+- POI layout 9: the sites are where they were (the golden fingerprint is unchanged); only the rings are new.
+
 ### The wanderer has more life
 - **The wanderer walks as a figure, not a sliding statue, by default**: a low arc and a soft landing on every hex with a puff of dust, a lean into the walk, an eased turn, and the lantern swinging on its handle (the `?move=both` prototype is now the default; `?move=off` is the old slide, and `?move=` still shows the switch that cycles the styles).
 - **Its cloak moves**: the hem trails behind a walk, swishes with each footfall, swings forward and settles when the walk stops, and stirs in the wind (more in a storm).

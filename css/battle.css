@@ -671,7 +671,9 @@
   position: absolute;
   left: calc(var(--card-w) * 0.04);
   right: calc(var(--card-w) * 0.04);
-  top: calc(56% - var(--card-w) * 0.115);
+  /* Held by its foot, where a one-line name's has always been (0.077 card-widths into the text panel), so a name
+     of two lines grows up over the picture and never down over the first line of the text. */
+  bottom: calc(var(--card-w) * 0.5394 - 2px);
   z-index: 4;
   display: grid;
   place-items: center;

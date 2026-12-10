@@ -1291,7 +1291,7 @@ button.wake-bar__home:disabled::after { content: none; }
 /* The pouch and the deck: the cards themselves, in card-shaped slots. */
 .card-rack { display: flex; flex-wrap: wrap; gap: 0.7rem 0.6rem; padding-top: 0.5rem; }
 .card-rack--pouch { --card-w: 7rem; }
-.card-rack--deck { --card-w: 5.6rem; gap: 0.6rem 0.45rem; }
+.card-rack--deck { --card-w: 7rem; }
 .card-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
 .card-slot .battle-card { position: relative; pointer-events: none; }
 .card-slot .pack-button { min-width: 0; width: var(--card-w); }
@@ -1318,7 +1318,7 @@ button.wake-bar__home:disabled::after { content: none; }
   .bag-cell { min-height: 6.6rem; }
   .bag-cell--empty { min-height: 2.6rem; }
   .card-rack--pouch { --card-w: 6.4rem; }
-  .card-rack--deck { --card-w: 4.9rem; }
+  .card-rack--deck { --card-w: 6.4rem; }
 }
 
 /* Short landscape phones: keep each dialog on screen with as little scrolling as can be. */

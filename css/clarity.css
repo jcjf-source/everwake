@@ -225,13 +225,15 @@
 /* Three numbers, or two and a sentence (data-dense): the lines go two abreast, so the words under them keep their room. */
 .battle-card__about.has-lines[data-dense] { flex-direction: row; flex-wrap: wrap; align-content: center; justify-content: center; column-gap: calc(var(--card-w) * 0.06); }
 .battle-card__about.has-lines[data-dense] .battle-card__rest { flex-basis: 100%; }
-.battle-hand .battle-card__name[data-long] { font-size: calc(var(--card-w) * 0.09); white-space: nowrap; letter-spacing: 0; padding-inline: calc(var(--card-w) * 0.02); }
+/* Its banner is shorter by what its smaller letters save, and stays where it was: its foot is that much higher (css/battle.css). */
+.battle-hand .battle-card__name[data-long] { font-size: calc(var(--card-w) * 0.09); white-space: nowrap; letter-spacing: 0; padding-inline: calc(var(--card-w) * 0.02); bottom: calc(var(--card-w) * 0.5654 - 2px); }
 /* A phone on its side rests the hand low, its text half off the screen: there the chips stay on the picture. */
 @media (max-height: 500px) and (min-width: 600px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) and (min-width: 600px) {
   .battle-hand .battle-card__numbers { display: flex; }
 }
 /* The keywords on a card: a dotted line says "tap or hover for what it means". */
-.battle-card__kw { font-weight: 700; text-decoration: underline dotted; text-underline-offset: 0.15em; }
+/* Never broken across lines ("Follow-" / "up"). */
+.battle-card__kw { font-weight: 700; text-decoration: underline dotted; text-underline-offset: 0.15em; white-space: nowrap; }
 
 /* ---------------------------------------------------------------- the sanctuary's rows */
 .pack-row__headline {

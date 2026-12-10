@@ -138,7 +138,7 @@ export function createWorld(seed, radius) {
     poiLayoutVersion: POI_LAYOUT_VERSION,
     /** The generated point of interest at a hex (baseline: never used), or null. W11: anomaly hearts too. */
     poiAt,
-    /** The great ruin (data/pois.js `ruins.great`) whose walls stand on hex `h`, one of the six round it, or null. */
+    /** The ruin whose walls stand on hex `h`, one of its `ring` (world/poiPlacement.js `ruinRing`), or null. */
     ruinRingAt: pois.ruinRingAt,
     /** Every generated point of interest, in map row order. */
     pois: allPois,
