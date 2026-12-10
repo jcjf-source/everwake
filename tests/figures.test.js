@@ -11,6 +11,7 @@ import { parseGlb } from '../src/render/glbLoader.js';
 import {
   mapFigures, battleFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
   BATTLE_REST,
+  IN_REACH, SIGHTED,
 } from '../src/render/figurePlace.js';
 
 const W = 900;
@@ -84,12 +85,12 @@ test('models stand in for the 2D art only where hexes are large enough', () => {
 });
 
 /** A map frame round the origin: a ruin at (2, 0) and a chest at (−1, 3), a wolf at (0, 2), the player at (0, 0). */
-function frameAt(size, { fog = null, player = { q: 0, r: 0 }, enemies = null, playerMotion = null, playerCameFrom = null } = {}) {
+function frameAt(size, { fog = null, player = { q: 0, r: 0 }, enemies = null, playerMotion = null, playerCameFrom = null, usable = [] } = {}) {
   const cells = [];
   for (let q = -4; q <= 4; q++) for (let r = -4; r <= 4; r++) cells.push({ q, r });
   const sites = new Map([['2,0', site('ruins', 2, 0)], ['-1,3', site('chest', -1, 3, { left: 0 })]]);
   return {
-    view: viewAt(size), cells, fog, sanctuary: null, player, playerMotion, playerCameFrom,
+    view: viewAt(size), cells, fog, sanctuary: null, player, playerMotion, playerCameFrom, usable,
     poiAt: (h) => sites.get(`${h.q},${h.r}`) ?? null,
     enemies: enemies ?? [{ position: { q: 0, r: 2 }, type: 'wolf', intent: 'approach' }],
   };
@@ -114,6 +115,35 @@ test('the map frame becomes figures: sites at the back of their hex with a clear
   const [me] = by('player');
   assert.equal(me.lamp, true);
   assert.equal(me.turn, -Math.PI / 2, 'standing still with no last step, the player faces the near edge');
+});
+
+test('a site in reach is lit a little, and no other', () => {
+  const ruinOf = (frame) => mapFigures(frame).figures.find((f) => f.key === 'ruins');
+  const far = ruinOf(frameAt(40));
+  const near = ruinOf(frameAt(40, { usable: [{ q: 2, r: 0 }] }));
+  assert.equal(far.bright, 1);
+  assert.equal(far.tint, undefined);
+  assert.equal(near.bright, IN_REACH.bright);
+  assert.deepEqual(near.tint, IN_REACH.tint);
+  assert.ok(IN_REACH.bright > 1 && IN_REACH.bright < 1.6, 'a soft lift, not a glare');
+  const chest = mapFigures(frameAt(40, { usable: [{ q: 2, r: 0 }] })).figures.find((f) => f.key === 'chestOpen');
+  assert.ok(chest.bright < 1 && !chest.tint, 'a site out of reach is as it was');
+});
+
+test('a site sighted from afar stands in the fog: its model, sunk and veiled, where it will stand', () => {
+  const fog = { stateAt: (h) => (h.q >= 2 ? FOG.UNKNOWN : FOG.VISIBLE) };
+  const frame = { ...frameAt(40, { fog }), sighted: [site('ruins', 2, 0), site('chest', -1, 3)] };
+  const { figures, clearings } = mapFigures(frame);
+  const ruins = figures.filter((f) => f.key === 'ruins');
+  assert.equal(ruins.length, 1, 'once: unknown ground places no site of its own');
+  const c = hexWorld({ q: 2, r: 0 });
+  assert.ok(Math.abs(ruins[0].x - (c.x + SITE_OFFSET.x)) < 1e-9 && Math.abs(ruins[0].z - (c.z + SITE_OFFSET.z)) < 1e-9);
+  assert.ok(Math.abs(ruins[0].y - (frame.view.heightAt({ q: 2, r: 0 }) / BASE_HEX_SIZE - SIGHTED.sink)) < 1e-9);
+  assert.equal(ruins[0].veil, SIGHTED.veil);
+  assert.ok(ruins[0].bright < 1);
+  assert.ok(clearings.every((x) => x.at.q < 2), 'and it clears nothing');
+  assert.equal(figures.filter((f) => f.key.startsWith('chest')).length, 1, 'a sighted site whose ground is known is drawn as any site');
+  assert.deepEqual(mapFigures({ ...frameAt(10, { fog }), sighted: frame.sighted }).figures, [], 'no models at small sizes');
 });
 
 test('small hexes keep the 2D tokens: no models', () => {
@@ -187,23 +217,34 @@ test('in a battle an enemy carries itself for what it means to do', () => {
   assert.ok(Object.isFrozen(BATTLE_POSES));
 });
 
-test('stone, herbs and berries stand in their hexes as models; deadfall and fish keep their glyphs', () => {
-  const node = (kind, left = 2) => ({ at: { q: 1, r: 1 }, node: { kind }, left });
-  assert.deepEqual(nodeModel(node('looseStone')), { key: 'looseStone', dim: false });
+test('stone, herbs, berries and deadfall stand in their hexes as models with variants; fish keeps its glyph', () => {
+  const node = (kind, left = 2, at = { q: 1, r: 1 }) => ({ at, node: { kind }, left });
+  assert.ok(/^looseStone[BC]?$/.test(nodeModel(node('looseStone')).key));
+  assert.equal(nodeModel(node('looseStone')).dim, false);
   assert.deepEqual(nodeModel(node('berryBushes', 0)), { key: 'berryBushesBare', dim: true }, 'a picked bush is bare');
   assert.equal(nodeModel(node('looseStone', 0)).key, 'looseStoneTaken', 'the stones are gone');
   assert.equal(nodeModel(node('herbPatch', 0)).key, 'herbPatchCut', 'the herbs are cut');
-  assert.equal(nodeModel(node('deadfall')), null);
+  assert.ok(/^deadfall[BC]?$/.test(nodeModel(node('deadfall')).key));
+  assert.deepEqual(nodeModel(node('deadfall', 0)), { key: 'deadfallCleared', dim: true }, 'cleared deadfall shows chips');
   assert.equal(nodeModel(node('fishShoal')), null);
-  for (const kind of ['looseStone', 'herbPatch', 'berryBushes']) for (const left of [0, 2]) assert.ok(MODEL_KEYS.includes(nodeModel(node(kind, left)).key), kind);
-  const nodes = new Map([['1,1', node('herbPatch')], ['-2,1', node('deadfall')]]);
+  for (const kind of ['looseStone', 'herbPatch', 'berryBushes', 'deadfall']) {
+    const seen = new Set();
+    for (let q = -4; q <= 4; q++) {
+      const m = nodeModel(node(kind, 2, { q, r: q * 2 - 1 }));
+      assert.ok(MODEL_KEYS.includes(m.key), m.key);
+      seen.add(m.key);
+    }
+    assert.equal(seen.size, 3, `${kind} uses all 3 variants across hexes`);
+    assert.ok(MODEL_KEYS.includes(nodeModel(node(kind, 0)).key), `${kind} spent`);
+  }
+  const nodes = new Map([['1,1', node('herbPatch')], ['-2,1', node('fishShoal')]]);
   const frame = { ...frameAt(40), nodeAt: (h) => nodes.get(`${h.q},${h.r}`) ?? null };
   const { figures, clearings } = mapFigures(frame);
-  const [herb] = figures.filter((f) => f.key === 'herbPatch');
+  const [herb] = figures.filter((f) => f.key.startsWith('herbPatch'));
   const c = hexWorld({ q: 1, r: 1 });
   assert.ok(Math.abs(herb.x - (c.x + NODE_OFFSET.x)) < 1e-9 && Math.abs(herb.z - (c.z + NODE_OFFSET.z)) < 1e-9);
   assert.ok(clearings.some((x) => x.at.q === 1 && x.at.r === 1), 'trees keep off it');
-  assert.equal(figures.filter((f) => f.key === 'deadfall').length, 0);
+  assert.equal(figures.filter((f) => f.key === 'fishShoal').length, 0);
   assert.equal(mapFigures({ ...frameAt(10), nodeAt: frame.nodeAt }).figures.length, 0, 'small hexes keep the glyphs');
 });
 

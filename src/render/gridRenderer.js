@@ -24,8 +24,8 @@ import { drawStepRim, drawRoute, drawNoWayMarker, drawPlayer } from './entityArt
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
 import { drawFogEdge } from './fogArt.js';
-import { drawResourceNodes, drawGatherTargets, NODE_MIN_SIZE } from './resourceArt.js';
-import { drawPois, drawSightedPois, drawInteractTargets, POI_MIN_SIZE } from './poiArt.js';
+import { drawResourceNodes, NODE_MIN_SIZE } from './resourceArt.js';
+import { drawPois, drawSightedPois, POI_MIN_SIZE } from './poiArt.js';
 import { drawEnemies } from './enemyArt.js';
 
 /** The distance tier rings on the Map dialog (G10): a faint warm outline. */
@@ -89,17 +89,15 @@ function traceHex(ctx, cx, cy, size) {
  *   noWay?: {q:number,r:number} | null,
  *   fog?: { stateAt: (h: {q:number,r:number}) => number, isKnown: Function, isVisible: Function } | null,
  *   nodeAt?: ((h: {q:number,r:number}) => object | null) | null,
- *   gatherable?: Array<{q:number,r:number}>,
  *   poiAt?: ((h: {q:number,r:number}) => object | null) | null,
- *   usable?: Array<{q:number,r:number}>,
  *   enemies?: Array<{ position: {q:number,r:number}, type: string, health: number, maxHealth: number, intent: string }>,
  *   walked?: ((h: {q:number,r:number}) => boolean) | null,
  *   tierRings?: Array<Array<[{q:number,r:number}, {q:number,r:number}]>> | null,
  * }} frame `fog` omitted: everything is drawn as visible. `walked`: debug
  *   only (G01): faint footprints on hexes the player has stood on. `nodeAt`: the
  *   resource node state at a hex (gathering.js nodeState), asked only for
- *   mapped hexes; `gatherable`: nodes in reach now (ringed). `poiAt` and
- *   `usable`: the same for points of interest (systems/pois.js poiState).
+ *   mapped hexes. `poiAt`: the same for points of interest (systems/pois.js
+ *   poiState).
  *   `sighted` (W05): POI states of sites sighted from afar whose hex is not
  *   mapped, drawn as silhouettes over the fog.
  *   `enemies`: enemies to draw (the caller passes only those in sight).
@@ -193,10 +191,8 @@ export function drawGrid(ctx, frame) {
   if (frame.walked) drawWalkedDebug(ctx, view, known.filter(frame.walked));
   if (frame.tierRings) drawTierRings(ctx, view, frame.tierRings);
 
-  // Hexes the player can step to with one tap, and nodes / POIs they can use now.
+  // Hexes the player can step to with one tap.
   if (frame.stepRim) drawStepRim(ctx, view, frame.stepRim);
-  if (frame.gatherable) drawGatherTargets(ctx, view, frame.gatherable);
-  if (frame.usable) drawInteractTargets(ctx, view, frame.usable);
 
   // Hover.
   if (ui.hovered && !(ui.selected && hexEquals(ui.hovered, ui.selected))) {

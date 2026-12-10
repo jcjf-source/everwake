@@ -401,32 +401,3 @@ export function drawSightedPois(ctx, view, sites) {
   drawPois(ctx, view, sites.map((p) => ({ ...p, left: 0 })), { glint: false });
   ctx.restore();
 }
-
-/**
- * Gold ring round each POI the player can use from where they stand.
- * `foot` (3D sites, from POI_GLYPH_SIZE): the screen point of the model's
- * foot; the ring then lies on the ground round it.
- * @param {Array<{q:number,r:number}>} hexes
- * @param {{ foot?: ((h: {q:number,r:number}) => {x:number,y:number}) | null }} [opts]
- */
-export function drawInteractTargets(ctx, view, hexes, { foot = null } = {}) {
-  const s = view.size;
-  if (s < POI_MIN_SIZE || hexes.length === 0) return;
-  const onGround = foot && s >= GLYPH_SIZE;
-  const r = s < GLYPH_SIZE ? Math.max(4, s * 0.42) : s * 0.21 * 1.55;
-  ctx.beginPath();
-  for (const h of hexes) {
-    if (onGround) {
-      const c = foot(h);
-      ctx.moveTo(c.x + r * 1.25, c.y);
-      ctx.ellipse(c.x, c.y, r * 1.25, r * 0.7, 0, 0, Math.PI * 2);
-      continue;
-    }
-    const c = poiMarkCentre(view, h);
-    ctx.moveTo(c.x + r, c.y);
-    ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
-  }
-  ctx.lineWidth = Math.max(1.5, s * 0.06);
-  ctx.strokeStyle = 'rgba(232,200,128,0.95)';
-  ctx.stroke();
-}

@@ -158,10 +158,8 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
       markStanding(game);
       // W05: then the sites sighted from afar (systems/sighting.js).
       const found = [...discoverIn(game, newly), ...sightIn(game)];
-      if (found.length) {
-        events.push(...found);
-        if (!interrupt) interrupt = { reason: 'discovery' };
-      }
+      // (A site found or sighted is told, but does not stop a walk: main.js keeps it in the readout to the walk's end.)
+      if (found.length) events.push(...found);
 
       // A new wanderer's first quests (systems/quests.js): a guard beaten, home again.
       events.push(...questsIn(game, events));

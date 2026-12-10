@@ -37,13 +37,13 @@ import { groundWashes, WASH_COLOURS, WASH_MIN_SIZE } from './groundWash.js';
 import { drawRoute, drawNoWayMarker, drawPlayer } from './entityArt.js';
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
-import { drawFogEdge, fogRings, fogKey } from './fogArt.js';
-import { drawResourceNodes, drawGatherTargets, NODE_MIN_SIZE } from './resourceArt.js';
-import { drawPois, drawSightedPois, drawInteractTargets, POI_MIN_SIZE } from './poiArt.js';
+import { drawFogEdge, drawFogOverSites, fogRings, fogKey } from './fogArt.js';
+import { drawResourceNodes, NODE_MIN_SIZE } from './resourceArt.js';
+import { drawPois, drawSightedPois, POI_MIN_SIZE } from './poiArt.js';
 import { drawEnemies } from './enemyArt.js';
 import { hashCoords } from '../core/hash.js';
 import { project, hexPolygon, worldCorner, isWaterTerrain } from './tiltView.js';
-import { modelsAt, siteAnchor, nodeModel, nodeAnchor, ENEMY_MODEL_TOP } from './figurePlace.js';
+import { modelsAt, siteAnchor, nodeModel, ENEMY_MODEL_TOP } from './figurePlace.js';
 
 /** Neighbour offsets in the order of the edge normals 0°, 60°, … 300° (edge i joins corners i and i+1). */
 export const EDGE_NEIGHBOURS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
@@ -58,6 +58,10 @@ const STORM_TINT = [26, 36, 48];
 export const UNKNOWN_TOP = [36, 42, 54];
 /** Unknown slabs are drawn this many rings past the known ground, fading into the background; none beyond. */
 export const UNKNOWN_FADE_RINGS = 4;
+/** Unknown ground is faded this far into the background even beside known ground, so its hexes are a hint under the fog. */
+export const UNKNOWN_HAZE = 0.45;
+/** How far an unknown slab `ring` rings past the known ground is mixed into the background (0…1). */
+export const unknownVeil = (ring) => UNKNOWN_HAZE + (1 - UNKNOWN_HAZE) * Math.sqrt(ring / (UNKNOWN_FADE_RINGS + 1));
 export const WATER_CALM = [[74, 132, 128], [58, 112, 120], [42, 88, 104], [30, 64, 82]];
 export const WATER_STORM = [[70, 104, 108], [56, 90, 100], [42, 74, 88], [30, 56, 72]];
 export const REMEMBERED_MIX = 0.58; // as the flat view's REMEMBERED_VEIL
@@ -241,8 +245,11 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     });
   }
   if (fog) drawFogEdge(ctx, view, cells, fog.stateAt);
+  // Where sites are models, a sighted one is its model standing in the fog (figurePlace.js SIGHTED), under banks of it.
   if (frame.sighted?.length && size >= POI_MIN_SIZE) {
-    drawSightedPois(ctx, view, frame.sighted.filter((p) => isOnScreen(view, p.at, width, height)));
+    const seen = frame.sighted.filter((p) => isOnScreen(view, p.at, width, height));
+    if (models.sites) drawFogOverSites(ctx, view, seen, (h) => siteAnchor(view, h, 0, !!frame.poiAt?.(h)?.poi?.great));
+    else drawSightedPois(ctx, view, seen);
   }
   // W12: open leads' search circles, revealed lead sites and your remains.
   if (frame.leads) drawLeads(ctx, view, frame.leads);
@@ -254,11 +261,6 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     ctx.strokeStyle = 'rgba(228,220,198,0.34)';
     ctx.stroke(rim);
   }
-  if (frame.gatherable) {
-    const modelled = (h) => { const n = frame.nodeAt?.(h); return n && nodeModel(n); };
-    drawGatherTargets(ctx, view, frame.gatherable, { foot: models.nodes ? (h) => (modelled(h) ? nodeAnchor(view, h) : null) : null });
-  }
-  if (frame.usable) drawInteractTargets(ctx, view, frame.usable, { foot: models.sites ? (h) => siteAnchor(view, h, 0, !!frame.poiAt?.(h)?.poi?.great) : null });
 
   if (ui.hovered && !(ui.selected && hexEquals(ui.hovered, ui.selected))) {
     outlineTop(ctx, view, ui.hovered, 'rgba(228,220,198,0.12)', 'rgba(228,220,198,0.5)', Math.max(1, size * 0.05));
@@ -550,7 +552,7 @@ function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm, rings }) {
       const z = view.heightAt(h);
       const ring = unknown ? rings.get(fogKey(h.q, h.r)) : 0;
       let top = unknown
-        ? mix(UNKNOWN_TOP, BG, Math.sqrt(ring / (UNKNOWN_FADE_RINGS + 1)))
+        ? mix(UNKNOWN_TOP, BG, unknownVeil(ring))
         : tone(tileColour(tile));
       if (st === FOG.REMEMBERED) top = mix(top, BG, REMEMBERED_MIX);
       let side = top;

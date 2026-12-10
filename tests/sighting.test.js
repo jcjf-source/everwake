@@ -76,7 +76,7 @@ test('a ruins is sighted from 8 hexes with a clear line, pinned, discovered once
   assert.ok(EVENTS.byId[e.event], 'its event is drawn now');
   assert.deepEqual(game.changes.siteEvent(hex(12, 0)), { id: e.event, expedition: 1 });
   assert.equal(game.changes.poiUsesTaken(hex(12, 0)), 0, 'and it is not used');
-  assert.deepEqual(r.interrupt, { reason: 'discovery' });
+  assert.equal(r.interrupt, null, 'a sighting does not stop a walk');
   assert.equal(game.memory.isSighted(hex(12, 0)), true);
   assert.equal(game.memory.isKnown(hex(12, 0)), false, 'the ground there stays unknown');
   assert.equal(game.memory.isKnown(hex(11, 0)), false);

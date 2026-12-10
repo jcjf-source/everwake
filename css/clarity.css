@@ -76,7 +76,8 @@
 
 /* ---------------------------------------------------------------- what came of it */
 /* What changed, big and first; the words after it, smaller. */
-.event-outcome[data-told] { display: flex; flex-direction: column; }
+/* (Not when hidden: `data-told` outlasts its outcome, and `display` would show it under the next scene.) */
+.event-outcome[data-told]:not([hidden]) { display: flex; flex-direction: column; }
 .event-outcome[data-told] .event-outcome__lines { order: -1; margin-bottom: 0.8rem; }
 .event-outcome[data-told] #event-outcome-text { font-size: var(--fs-m); font-style: italic; color: #cfc8b6; }
 .event-outcome__lines li[data-tone] { font-size: var(--fs-l); font-weight: 600; }

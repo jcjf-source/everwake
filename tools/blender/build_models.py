@@ -122,7 +122,7 @@ class ModelBuilder:
         self._assign_mat(new_faces, mat)
         return new_faces
 
-    def loft(self, rings, mat, cap_start=True, cap_end=True, twist=0.0, seg_mats=None, cap_end_mat=None):
+    def loft(self, rings, mat, cap_start=True, cap_end=True, twist=0.0, seg_mats=None, cap_start_mat=None, cap_end_mat=None):
         """
         Loft a closed tube through rings.
         Each ring is a list of (x, y, z) points in Everwake space (all rings same length).
@@ -150,7 +150,7 @@ class ModelBuilder:
             try:
                 f = self.bm.faces.new(list(reversed(bm_rings[0])))
                 new_faces.append(f)
-                self._assign_mat([f], seg_mats[0] if seg_mats else mat)
+                self._assign_mat([f], cap_start_mat or (seg_mats[0] if seg_mats else mat))
             except ValueError:
                 pass
         if cap_end and segs >= 3:
@@ -178,7 +178,7 @@ class ModelBuilder:
             pts.append((cx + v.x, cy + v.y, cz + v.z))
         return pts
 
-    def tube(self, spine, segs=8, mat=None, cap_start=True, cap_end=True, up_hint=(0, 1, 0)):
+    def tube(self, spine, segs=8, mat=None, cap_start=True, cap_end=True, up_hint=(0, 1, 0), cap_start_mat=None, cap_end_mat=None):
         """
         Sweep an elliptical cross-section along a 3D spine in Everwake space.
         `spine`: list of (x, y, z, rx, rz) or (x, y, z, r).
@@ -216,7 +216,7 @@ class ModelBuilder:
                 off = side * (math.cos(a) * rx) + binorm * (math.sin(a) * rz)
                 ring.append((c.x + off.x, c.y + off.y, c.z + off.z))
             rings.append(ring)
-        return self.loft(rings, mat, cap_start=cap_start, cap_end=cap_end)
+        return self.loft(rings, mat, cap_start=cap_start, cap_end=cap_end, cap_start_mat=cap_start_mat, cap_end_mat=cap_end_mat)
 
     def box(self, size, center, mat, rot=(0.0, 0.0, 0.0), bevel=0.0):
         """Add an oriented box (optionally beveled) in Everwake space."""
@@ -1365,11 +1365,12 @@ def build_sanctuary(m):
 
 # ---------------------------------------------------------------- gathering nodes
 
-def build_loose_stone(m, taken=False):
-    """Faceted angular boulder cluster (or scraped earth with leftover chips when taken)."""
+def build_loose_stone(m, taken=False, variant=0):
+    """Faceted angular boulder cluster (3 live variants, or scraped earth with chips when taken)."""
     hi = make_mat(f"{m.name}_hi", (184, 186, 178))
     mid = make_mat(f"{m.name}_mid", (150, 152, 144))
     lo = make_mat(f"{m.name}_lo", (118, 120, 114))
+    moss = make_mat(f"{m.name}_moss", (102, 134, 78))
     earth = make_mat(f"{m.name}_earth", (92, 70, 48))
 
     if taken:
@@ -1379,20 +1380,41 @@ def build_loose_stone(m, taken=False):
         m.sphere((0.01, 0.014, 0.07), (0.020, 0.013, 0.020), lo, subdiv=1, noise=0.24, seed=63, flat_bottom=0.0)
         return
 
-    rocks = [
-        ((-0.03, 0.062, -0.01), (0.125, 0.088, 0.105), hi, 71),
-        ((0.10, 0.044, 0.06), (0.082, 0.062, 0.076), mid, 72),
-        ((-0.02, 0.036, 0.115), (0.068, 0.050, 0.062), lo, 73),
-        ((-0.125, 0.026, 0.075), (0.044, 0.032, 0.042), mid, 74),
-        ((0.12, 0.022, -0.065), (0.038, 0.028, 0.036), lo, 75),
-        ((0.045, 0.018, -0.115), (0.030, 0.022, 0.028), hi, 76),
-    ]
+    if variant == 1:
+        # Variant B: tall angled slate outcrop / leaning slab with scree around its base
+        rocks = [
+            ((-0.02, 0.088, -0.01), (0.095, 0.125, 0.068), hi, 171),
+            ((0.085, 0.058, 0.045), (0.068, 0.082, 0.058), mid, 172),
+            ((-0.095, 0.038, 0.055), (0.062, 0.044, 0.054), lo, 173),
+            ((0.02, 0.026, 0.105), (0.048, 0.030, 0.042), mid, 174),
+            ((-0.07, 0.022, -0.095), (0.046, 0.028, 0.040), lo, 175),
+        ]
+    elif variant == 2:
+        # Variant C: wide low spread of rounded river stones with a touch of lichen/moss
+        rocks = [
+            ((-0.075, 0.046, 0.02), (0.105, 0.058, 0.092), mid, 271),
+            ((0.075, 0.052, -0.035), (0.102, 0.064, 0.088), hi, 272),
+            ((0.015, 0.034, 0.095), (0.072, 0.042, 0.064), lo, 273),
+            ((-0.02, 0.028, -0.105), (0.064, 0.036, 0.056), mid, 274),
+            ((0.125, 0.022, 0.065), (0.042, 0.026, 0.038), hi, 275),
+        ]
+        m.sphere((-0.085, 0.074, 0.015), (0.040, 0.018, 0.032), moss, subdiv=1, noise=0.18, seed=276)
+    else:
+        # Variant A: classic clustered boulder heap
+        rocks = [
+            ((-0.03, 0.062, -0.01), (0.125, 0.088, 0.105), hi, 71),
+            ((0.10, 0.044, 0.06), (0.082, 0.062, 0.076), mid, 72),
+            ((-0.02, 0.036, 0.115), (0.068, 0.050, 0.062), lo, 73),
+            ((-0.125, 0.026, 0.075), (0.044, 0.032, 0.042), mid, 74),
+            ((0.12, 0.022, -0.065), (0.038, 0.028, 0.036), lo, 75),
+            ((0.045, 0.018, -0.115), (0.030, 0.022, 0.028), hi, 76),
+        ]
     for pos, rad, mat, sd in rocks:
         m.sphere(pos, rad, mat, subdiv=1, noise=0.25, seed=sd, flat_bottom=0.0)
 
 
-def build_herb_patch(m, cut=False):
-    """Curved botanical herb rosettes with slender stalks and blossoms (or cut stubs on earth)."""
+def build_herb_patch(m, cut=False, variant=0):
+    """Curved botanical herb rosettes with slender stalks and blossoms (3 live variants, or cut stubs)."""
     leaves = [
         make_mat(f"{m.name}_l0", (148, 196, 108)),
         make_mat(f"{m.name}_l1", (108, 158, 78)),
@@ -1402,6 +1424,7 @@ def build_herb_patch(m, cut=False):
     earth = make_mat(f"{m.name}_earth", (92, 70, 48))
     fl_cream = make_mat(f"{m.name}_fl0", (240, 236, 218), glow=0.14)
     fl_lilac = make_mat(f"{m.name}_fl1", (214, 196, 242), glow=0.14)
+    fl_gold = make_mat(f"{m.name}_fl2", (242, 216, 134), glow=0.14)
 
     if cut:
         m.prism((0, 0.0, 0), 0.135, 0.12, 0.008, 9, earth, sz=0.78)
@@ -1418,36 +1441,82 @@ def build_herb_patch(m, cut=False):
             (ox + ca * length, arch_h * 0.84, oz + sa * length, 0.004, 0.003),
         ], segs=4, mat=mat, up_hint=(0, 1, 0))
 
-    for i in range(9):
-        ang = (i / 9.0) * TAU + (i % 2) * 0.22
-        add_leaf(0.0, 0.0, ang, 0.135 + (i % 3) * 0.022, 0.095 + (i % 3) * 0.022, leaves[i % 3])
-    for i in range(5):
-        ang = (i / 5.0) * TAU + 0.3
-        add_leaf(0.11, 0.065, ang, 0.092, 0.068, leaves[(i + 1) % 3])
-    # Slender flower stems + blossoms
-    for bx, bz, bh, bmat in [(0.0, 0.0, 0.21, fl_cream), (0.045, -0.04, 0.19, fl_lilac), (-0.04, 0.04, 0.185, fl_cream), (0.11, 0.065, 0.165, fl_lilac)]:
-        m.tube([(bx, 0.01, bz, 0.005), (bx + 0.008, bh * 0.55, bz, 0.004), (bx, bh, bz, 0.004)], segs=4, mat=stalk, up_hint=(1, 0, 0))
-        m.sphere((bx, bh + 0.012, bz), (0.024, 0.018, 0.024), bmat, subdiv=1)
+    if variant == 1:
+        # Variant B: tall upright flowering stalks with narrower base foliage and warm gold/lilac blooms
+        for i in range(7):
+            ang = (i / 7.0) * TAU + 0.15
+            add_leaf(-0.02, 0.01, ang, 0.115 + (i % 2) * 0.025, 0.105 + (i % 3) * 0.020, leaves[(i + 1) % 3])
+        for bx, bz, bh, bmat in [
+            (-0.03, 0.0, 0.255, fl_lilac),
+            (0.05, -0.03, 0.235, fl_gold),
+            (0.02, 0.06, 0.215, fl_cream),
+            (-0.08, -0.05, 0.195, fl_gold),
+            (0.09, 0.04, 0.180, fl_lilac),
+        ]:
+            m.tube([(bx, 0.01, bz, 0.005), (bx + 0.010, bh * 0.55, bz - 0.005, 0.004), (bx + 0.004, bh, bz, 0.004)], segs=4, mat=stalk, up_hint=(1, 0, 0))
+            m.sphere((bx + 0.004, bh + 0.012, bz), (0.024, 0.022, 0.024), bmat, subdiv=1)
+    elif variant == 2:
+        # Variant C: three low spreading woodland fern/herb tufts with tight cream bud clusters
+        tufts = [(-0.075, -0.035, 6, 0.105, 0.075), (0.085, -0.02, 6, 0.100, 0.070), (0.0, 0.075, 5, 0.095, 0.068)]
+        for ti, (ox, oz, cnt, ln, ah) in enumerate(tufts):
+            for i in range(cnt):
+                ang = (i / float(cnt)) * TAU + ti * 0.45
+                add_leaf(ox, oz, ang, ln + (i % 2) * 0.016, ah + (i % 2) * 0.014, leaves[(i + ti) % 3])
+            m.tube([(ox, 0.01, oz, 0.005), (ox, ah + 0.06, oz, 0.004)], segs=4, mat=stalk, up_hint=(1, 0, 0))
+            m.sphere((ox, ah + 0.072, oz), (0.022, 0.016, 0.022), fl_cream if ti != 1 else fl_lilac, subdiv=1)
+    else:
+        # Variant A: classic main rosette + smaller side clump with cream & lilac blossoms
+        for i in range(9):
+            ang = (i / 9.0) * TAU + (i % 2) * 0.22
+            add_leaf(0.0, 0.0, ang, 0.135 + (i % 3) * 0.022, 0.095 + (i % 3) * 0.022, leaves[i % 3])
+        for i in range(5):
+            ang = (i / 5.0) * TAU + 0.3
+            add_leaf(0.11, 0.065, ang, 0.092, 0.068, leaves[(i + 1) % 3])
+        for bx, bz, bh, bmat in [(0.0, 0.0, 0.21, fl_cream), (0.045, -0.04, 0.19, fl_lilac), (-0.04, 0.04, 0.185, fl_cream), (0.11, 0.065, 0.165, fl_lilac)]:
+            m.tube([(bx, 0.01, bz, 0.005), (bx + 0.008, bh * 0.55, bz, 0.004), (bx, bh, bz, 0.004)], segs=4, mat=stalk, up_hint=(1, 0, 0))
+            m.sphere((bx, bh + 0.012, bz), (0.024, 0.018, 0.024), bmat, subdiv=1)
 
 
-def build_berry_bushes(m, berries=True):
-    """Sculpted multi-lobed woodland berry shrub with woody stems and nestled crimson berries."""
+def build_berry_bushes(m, berries=True, variant=0):
+    """Sculpted multi-lobed woodland berry shrub with woody stems and crimson berries (3 live variants)."""
     leaf0 = make_mat(f"{m.name}_l0", (64, 110, 58))
     leaf1 = make_mat(f"{m.name}_l1", (48, 88, 46))
+    leaf2 = make_mat(f"{m.name}_l2", (78, 122, 66))
     stem = make_mat(f"{m.name}_stem", (82, 58, 38))
     red = make_mat(f"{m.name}_b0", (212, 54, 66), glow=0.10, roughness=0.4)
     dark_red = make_mat(f"{m.name}_b1", (152, 28, 46), glow=0.06, roughness=0.45)
 
-    # Subtle woody stems at base
-    for sx, sz in [(-0.04, 0.0), (0.09, 0.05), (-0.09, 0.07)]:
-        m.prism((sx, 0.0, sz), 0.018, 0.012, 0.06, 5, stem)
+    if variant == 1:
+        # Variant B: taller twin-crowned hedge bush
+        stems = [(-0.05, 0.0), (0.07, 0.03)]
+        lobes = [
+            ((-0.055, 0.125, -0.01), 0.115, leaf0, 181),
+            ((0.075, 0.110, 0.035), 0.102, leaf2, 182),
+            ((-0.035, 0.195, -0.02), 0.078, leaf1, 183),
+            ((0.065, 0.175, 0.025), 0.068, leaf0, 184),
+            ((0.01, 0.065, 0.085), 0.072, leaf1, 185),
+        ]
+    elif variant == 2:
+        # Variant C: low, wide three-clump sprawling bramble thicket
+        stems = [(-0.10, 0.02), (0.10, -0.03), (0.0, 0.09)]
+        lobes = [
+            ((-0.095, 0.078, 0.02), 0.102, leaf1, 281),
+            ((0.095, 0.082, -0.03), 0.098, leaf0, 282),
+            ((0.0, 0.074, 0.085), 0.092, leaf2, 283),
+            ((-0.01, 0.115, -0.02), 0.082, leaf0, 284),
+        ]
+    else:
+        # Variant A: classic 4-lobe mounded woodland shrub
+        stems = [(-0.04, 0.0), (0.09, 0.05), (-0.09, 0.07)]
+        lobes = [
+            ((-0.035, 0.105, 0.0), 0.125, leaf0, 81),
+            ((0.095, 0.080, 0.05), 0.095, leaf1, 82),
+            ((-0.095, 0.068, 0.075), 0.082, leaf0, 83),
+            ((0.015, 0.155, -0.025), 0.078, leaf1, 84),
+        ]
 
-    lobes = [
-        ((-0.035, 0.105, 0.0), 0.125, leaf0, 81),
-        ((0.095, 0.080, 0.05), 0.095, leaf1, 82),
-        ((-0.095, 0.068, 0.075), 0.082, leaf0, 83),
-        ((0.015, 0.155, -0.025), 0.078, leaf1, 84),
-    ]
+    for sx, sz in stems:
+        m.prism((sx, 0.0, sz), 0.018, 0.012, 0.06, 5, stem)
     for pos, r, mat, sd in lobes:
         m.sphere(pos, (r, r * 0.88, r), mat, subdiv=1, noise=0.14, seed=sd, flat_bottom=0.012)
 
@@ -1460,6 +1529,72 @@ def build_berry_bushes(m, berries=True):
             k = math.sqrt(dx * dx + dy * dy + dz * dz)
             m.sphere((px + (dx / k) * r * 0.94, py + (dy / k) * r * 0.84, pz + (dz / k) * r * 0.94),
                      (0.021, 0.021, 0.021), red if (i + li) % 3 else dark_red, subdiv=1)
+
+
+def build_deadfall(m, cleared=False, variant=0):
+    """Stacked fallen woodland logs with pale cut timber ends and moss (3 live variants, or cleared chips)."""
+    bark_hi = make_mat(f"{m.name}_bark_hi", (158, 110, 68))
+    bark_mid = make_mat(f"{m.name}_bark_mid", (124, 82, 48))
+    bark_lo = make_mat(f"{m.name}_bark_lo", (94, 60, 34))
+    cut = make_mat(f"{m.name}_cut", (226, 198, 148))
+    moss = make_mat(f"{m.name}_moss", (96, 136, 72))
+    earth = make_mat(f"{m.name}_earth", (92, 70, 48))
+
+    if cleared:
+        # Scraped earth with leftover splinters, wood chips and a small mossy stub
+        m.prism((0, 0.0, 0), 0.145, 0.13, 0.008, 9, earth, sz=0.80)
+        m.box((0.068, 0.011, 0.020), (-0.04, 0.010, 0.03), cut, rot=(0.05, 0.45, 0.04))
+        m.box((0.052, 0.010, 0.016), (0.05, 0.009, -0.02), bark_mid, rot=(-0.04, -0.65, 0.03))
+        m.box((0.040, 0.008, 0.014), (0.01, 0.008, 0.06), cut, rot=(0.02, 1.1, -0.05))
+        m.tube([
+            (-0.08, 0.014, -0.04, 0.014),
+            (-0.04, 0.017, -0.05, 0.012),
+            (-0.01, 0.015, -0.04, 0.010),
+        ], segs=5, mat=bark_lo, cap_start_mat=cut, cap_end_mat=cut)
+        return
+
+    def add_log(p0, p1, r0, r1, mat, bow=0.008, segs=7):
+        x0, y0, z0 = p0
+        x1, y1, z1 = p1
+        mx, my, mz = (x0 + x1) * 0.5, (y0 + y1) * 0.5 + bow, (z0 + z1) * 0.5
+        q1 = (x0 * 0.72 + x1 * 0.28, y0 * 0.72 + y1 * 0.28 + bow * 0.7, z0 * 0.72 + z1 * 0.28)
+        q2 = (x0 * 0.28 + x1 * 0.72, y0 * 0.28 + y1 * 0.72 + bow * 0.7, z0 * 0.28 + z1 * 0.72)
+        rm = (r0 + r1) * 0.5
+        m.tube([
+            (x0, y0, z0, r0),
+            (q1[0], q1[1], q1[2], r0 * 0.96 + rm * 0.04),
+            (mx, my, mz, rm * 1.04),
+            (q2[0], q2[1], q2[2], r1 * 0.96 + rm * 0.04),
+            (x1, y1, z1, r1),
+        ], segs=segs, mat=mat, cap_start_mat=cut, cap_end_mat=cut)
+
+    if variant == 1:
+        # Variant B: single heavy mossy fallen trunk with forked limbs and a low cut stump beside it
+        add_log((-0.155, 0.050, 0.025), (0.145, 0.044, -0.030), 0.054, 0.044, bark_mid, bow=0.008, segs=8)
+        add_log((0.035, 0.055, -0.010), (0.135, 0.115, 0.075), 0.024, 0.015, bark_hi, bow=0.005, segs=6)
+        add_log((-0.045, 0.078, 0.010), (-0.110, 0.135, -0.065), 0.020, 0.012, bark_lo, bow=0.003, segs=6)
+        # Low cut stump beside the trunk
+        m.prism((-0.075, 0.0, -0.095), 0.044, 0.038, 0.056, 7, bark_lo)
+        m.prism((-0.075, 0.054, -0.095), 0.036, 0.036, 0.004, 7, cut)
+        m.sphere((-0.02, 0.094, 0.008), (0.050, 0.020, 0.032), moss, subdiv=1, noise=0.18, seed=191)
+        m.sphere((0.075, 0.080, -0.022), (0.038, 0.018, 0.026), moss, subdiv=1, noise=0.18, seed=192)
+    elif variant == 2:
+        # Variant C: criss-crossed pile of four leaner split logs / firewood boughs
+        add_log((-0.145, 0.028, -0.035), (0.135, 0.030, 0.055), 0.030, 0.027, bark_lo, bow=0.004, segs=6)
+        add_log((-0.120, 0.032, 0.085), (0.125, 0.028, -0.075), 0.029, 0.026, bark_mid, bow=0.005, segs=6)
+        add_log((-0.085, 0.068, -0.085), (0.095, 0.064, 0.095), 0.027, 0.024, bark_hi, bow=0.006, segs=6)
+        add_log((-0.125, 0.072, 0.020), (0.115, 0.096, -0.020), 0.024, 0.020, bark_hi, bow=0.006, segs=6)
+        m.sphere((0.01, 0.088, 0.01), (0.030, 0.014, 0.024), moss, subdiv=1, noise=0.18, seed=291)
+    else:
+        # Variant A: classic 3-log stacked bundle + propped limb + moss
+        add_log((-0.145, 0.038, 0.055), (0.145, 0.036, -0.025), 0.040, 0.036, bark_mid, bow=0.006, segs=7)
+        add_log((-0.130, 0.034, -0.070), (0.135, 0.032, 0.040), 0.035, 0.033, bark_lo, bow=-0.004, segs=7)
+        add_log((-0.115, 0.090, 0.015), (0.125, 0.084, -0.035), 0.035, 0.031, bark_hi, bow=0.008, segs=7)
+        add_log((0.015, 0.020, 0.105), (0.135, 0.056, 0.055), 0.020, 0.017, bark_hi, bow=0.004, segs=6)
+        add_log((-0.035, 0.105, -0.005), (-0.070, 0.145, -0.035), 0.014, 0.009, bark_mid, bow=0.0, segs=5)
+        m.sphere((-0.065, 0.066, 0.045), (0.036, 0.016, 0.024), moss, subdiv=1, noise=0.18, seed=91)
+        m.sphere((0.035, 0.112, -0.016), (0.030, 0.014, 0.022), moss, subdiv=1, noise=0.18, seed=92)
+        m.sphere((-0.095, 0.055, -0.055), (0.028, 0.014, 0.020), moss, subdiv=1, noise=0.18, seed=93)
 
 
 # ---------------------------------------------------------------- registry & bounds
@@ -1491,12 +1626,22 @@ MODEL_SPECS = [
     ("waystone", "Sites", build_waystone),
     ("anomaly", "Sites", build_anomaly),
     ("sanctuary", "Sites", build_sanctuary),
-    ("looseStone", "Nodes", lambda m: build_loose_stone(m, taken=False)),
+    ("looseStone", "Nodes", lambda m: build_loose_stone(m, taken=False, variant=0)),
+    ("looseStoneB", "Nodes", lambda m: build_loose_stone(m, taken=False, variant=1)),
+    ("looseStoneC", "Nodes", lambda m: build_loose_stone(m, taken=False, variant=2)),
     ("looseStoneTaken", "Nodes", lambda m: build_loose_stone(m, taken=True)),
-    ("herbPatch", "Nodes", lambda m: build_herb_patch(m, cut=False)),
+    ("herbPatch", "Nodes", lambda m: build_herb_patch(m, cut=False, variant=0)),
+    ("herbPatchB", "Nodes", lambda m: build_herb_patch(m, cut=False, variant=1)),
+    ("herbPatchC", "Nodes", lambda m: build_herb_patch(m, cut=False, variant=2)),
     ("herbPatchCut", "Nodes", lambda m: build_herb_patch(m, cut=True)),
-    ("berryBushes", "Nodes", lambda m: build_berry_bushes(m, berries=True)),
+    ("berryBushes", "Nodes", lambda m: build_berry_bushes(m, berries=True, variant=0)),
+    ("berryBushesB", "Nodes", lambda m: build_berry_bushes(m, berries=True, variant=1)),
+    ("berryBushesC", "Nodes", lambda m: build_berry_bushes(m, berries=True, variant=2)),
     ("berryBushesBare", "Nodes", lambda m: build_berry_bushes(m, berries=False)),
+    ("deadfall", "Nodes", lambda m: build_deadfall(m, cleared=False, variant=0)),
+    ("deadfallB", "Nodes", lambda m: build_deadfall(m, cleared=False, variant=1)),
+    ("deadfallC", "Nodes", lambda m: build_deadfall(m, cleared=False, variant=2)),
+    ("deadfallCleared", "Nodes", lambda m: build_deadfall(m, cleared=True)),
 ]
 
 CREATURE = 1.6
@@ -1508,7 +1653,10 @@ MODEL_SCALE = {
     "pass": SITE * 1.2, "passOpen": SITE * 1.2,
     "ruins": SITE, "ruinsKeep": SITE * 1.3, "ruinsWall": SITE * 1.3, "ruinsWallLow": SITE * 1.3, "ruinsColumn": SITE * 1.15, "camp": SITE, "chest": SITE * 1.3, "chestOpen": SITE * 1.3, "shrine": SITE, "cave": SITE, "waystone": SITE, "anomaly": SITE,
     "sanctuary": 1.0,
-    "looseStone": NODE, "looseStoneTaken": NODE, "herbPatch": NODE, "herbPatchCut": NODE, "berryBushes": NODE, "berryBushesBare": NODE,
+    "looseStone": NODE, "looseStoneB": NODE, "looseStoneC": NODE, "looseStoneTaken": NODE,
+    "herbPatch": NODE, "herbPatchB": NODE, "herbPatchC": NODE, "herbPatchCut": NODE,
+    "berryBushes": NODE, "berryBushesB": NODE, "berryBushesC": NODE, "berryBushesBare": NODE,
+    "deadfall": NODE, "deadfallB": NODE, "deadfallC": NODE, "deadfallCleared": NODE,
 }
 CREATURES = {"player", "wolf", "hound", "boar", "skeleton", "adder", "crows", "bear", "wisp", "husk", "stairWarden"}
 

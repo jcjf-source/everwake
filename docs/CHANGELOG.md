@@ -5,6 +5,17 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### A sighted site stands in the fog
+- **A site sighted from afar is no longer a glyph in a dashed ring**: its model stands in the fog where it will stand once the ground is seen, sunk a little into the fog, dimmed and hazed, with banks of fog over all but its top (`SIGHTED` and `mapFigures`, src/render/figurePlace.js; `drawFogOverSites`, src/render/fogArt.js). A great ruin shows its keep; a camp's fire and a shrine's rune still glow. Nothing of the ground round it is shown: no ruin's walls, no guardian.
+- **The fog lies thicker** behind its edge (`DEEP_ALPHA`, `BEHIND_ALPHA`, src/render/fogArt.js), **and is shaded**: each bank is pale where the light falls on it, from the upper left, and dark underneath (`SHADING`). **The unknown hexes under it are fainter** (`UNKNOWN_HAZE`, `unknownVeil`, src/render/tiltRenderer.js).
+- Tapping it and walking towards it are as before. Zoomed far out, or in the flat view, where sites are glyphs, the dashed ring and glyph remain.
+
+### Small fixes
+- **No gold buttons**: the button a screen is for (Continue, Set out, Equip, New world, Replace world) is a dark bronze plate with a diagonal sheen and a bar of brass down its left, as a scene's Continue already was (`.hud-button--primary`, css/hud-craft.css). The red button that confirms replacing a world is the same plate with its bar in red.
+- **A walk no longer stops when a site is found or sighted** (src/core/game.js: a discovery is not an interrupt). The readout names what the walk has found until it ends ("Sighted Cold hearth…"), and it is in the journal as before. Enemies, events on the way, the Wake's bands, storms, the Hound, leads and anomalies still stop a walk.
+- **No gold ring round what is in reach**: a resource or site the player can use from where they stand is lit a little instead, brighter and a touch warmer (`IN_REACH`, src/render/figurePlace.js), and the place card's button says the rest. `drawGatherTargets` and `drawInteractTargets` are gone. Where the map shows glyphs, not models (zoomed far out, or the flat view), nothing marks them.
+- **The last outcome no longer shows under the next scene**: an outcome that listed what it did (say "−1 food") stayed on screen, with a Continue that did nothing, when another scene opened (css/clarity.css: the `data-told` layout applied to the hidden outcome too). tools/browser/check-events.mjs checks it.
+
 ### The Pack is a table; scenes open under a painted banner
 - **The Pack is laid out as a table** (css/pack.css, src/ui/inventoryPanel.js; mockup in tools/browser/mockups/pack-redesign): the worn kit round a portrait of the wanderer, relics under it, spare gear beside it, the deck below that, and a shelf of supplies, materials and the pouch at the foot. Health, attack, defense and focus are tiles in the header, with Close beside them.
 - **Selecting a spare piece previews its deck** before it is worn: the cards it would add and the ones it would take away, the count of each, and Equip or Cancel.

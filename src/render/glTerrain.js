@@ -33,7 +33,7 @@ import { hashCoords } from '../core/hash.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { terrainHeight, UNKNOWN_HEIGHT, isWaterTerrain, TILT_SQUASH } from './tiltView.js';
 import {
-  tileColour, depthLevel, EDGE_NEIGHBOURS, SOIL_MIX, UNKNOWN_TOP, UNKNOWN_FADE_RINGS,
+  tileColour, depthLevel, EDGE_NEIGHBOURS, SOIL_MIX, UNKNOWN_TOP, UNKNOWN_FADE_RINGS, unknownVeil,
   WATER_CALM, WATER_STORM, REMEMBERED_MIX, RIDGE_WAYS,
 } from './tiltRenderer.js';
 import { glClipMatrix } from './glCamera.js';
@@ -47,6 +47,11 @@ const LEVEL_DEPTH = [0.25, 0.6, 1.1, 1.8];
 
 const SQ3 = Math.sqrt(3);
 const AROUND = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+// Outward unit normal for each of a hex's six edges (matching AROUND); edge distance from centre is SQ3/2.
+const EDGE_NORM = [
+  [1, 0], [0.5, -0.8660254], [-0.5, -0.8660254],
+  [-1, 0], [-0.5, 0.8660254], [0.5, 0.8660254],
+];
 // A hex's three edge directions (each with its opposite): a point's distance to a hex is in the hex's own measure.
 const AXES = [[1, 0], [0.5, 0.8660254], [-0.5, 0.8660254]];
 const hexNorm = (dx, dz) => Math.max(Math.abs(dx), Math.abs(dx * 0.5 + dz * 0.8660254), Math.abs(-dx * 0.5 + dz * 0.8660254));
@@ -200,7 +205,6 @@ const TAU = Math.PI * 2;
 /** Below this on-screen hex size nothing stands on the ground; below FULL_PROP_SIZE there are fewer, larger trees. */
 const PROP_MIN_SIZE = 10;
 const FULL_PROP_SIZE = 18;
-const TUFT_MIN_SIZE = 22;
 /** The game's flat fills, scaled to sit under real lighting. */
 const LIFT = 0.9;
 const GREEN = new Set(['grassland', 'hills', 'forest', 'denseForest']);
@@ -395,30 +399,39 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       vec3 base = diffuseColor.rgb;
       vec3 c = base;
       if (vGround.z < 0.5) {
-        float wash, hue, grain;
+        float wash, hue, grain, meadow;
         if (uLandQ > 1.5) {
           wash = fbm(p * 0.33);
           hue = fbm(p * 0.21 + 17.0);
+          meadow = fbm(p * 0.72 + 5.4);
           grain = fbm(p * 9.0) * 0.6 + vn(p * 31.0) * 0.4;
         } else if (uLandQ > 0.5) {
           wash = vn(p * 0.33);
           hue = vn(p * 0.21 + 17.0);
+          meadow = vn(p * 0.72 + 5.4);
           grain = vn(p * 9.0);
         } else {
           wash = vn(p * 0.33);
           hue = 0.5;
+          meadow = 0.5;
           grain = 0.5;
         }
         vec3 top = base * (0.76 + 0.48 * wash);
         if (uLandQ > 0.5) {
           top = mix(top, top * vec3(1.24, 1.06, 0.68), smoothstep(0.52, 0.68, hue) * vGround.y);
           top = mix(top, top * vec3(0.76, 1.0, 0.92), smoothstep(0.46, 0.32, hue) * vGround.y);
+          top = mix(top, top * vec3(1.16, 1.12, 0.78), smoothstep(0.56, 0.76, meadow) * vGround.y * 0.55);
+          top = mix(top, top * vec3(0.84, 1.04, 0.86), smoothstep(0.42, 0.24, meadow) * vGround.y * 0.45);
           top *= 1.0 + (0.36 * grain - 0.18) * uDetail;
+          if (uLandQ > 1.5) {
+            float fleck = vn(p * 17.0) * vn(p * 11.0 + 3.7);
+            top += base * vec3(0.32, 0.36, 0.18) * smoothstep(0.58, 0.82, fleck) * smoothstep(0.44, 0.72, meadow) * vGround.y * uDetail * 0.45;
+          }
         }
         if (vUp > 0.5) {
           vec2 a = abs(vLp.xz);
           float d = max(a.x, a.x * 0.5 + a.y * 0.866);
-          c = top * (1.0 - 0.2 * smoothstep(0.815, 0.866, d));
+          c = top * (1.0 - 0.13 * smoothstep(0.825, 0.866, d));
         } else {
           float below = vWp.y / max(vLp.y, 0.001) - vWp.y;
           float strata = uLandQ > 0.5 ? 0.7 + 0.6 * vn(vec2(dot(p, vec2(1.3, 0.7)) * 1.6, vWp.y * 16.0)) : 0.95;
@@ -618,15 +631,6 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     [blob(0.24, 0.2, 0.52, 0.1), grey(0.68), true],
     [blob(0.22, -0.13, 0.8, -0.05), grey(1.14), true],
   ]);
-  // A clump of grass: three blades.
-  const blade = (x, lean) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([x - 0.14, 0, 0, x + 0.14, 0, 0, x * 1.8 + lean, 1, 0], 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-    return g;
-  };
-  const tuftGeo = merge([[blade(-0.5, -0.1), grey(1), true], [blade(0, 0.05), grey(1), true], [blade(0.5, 0.15), grey(1), true]]);
-
   // Rock: peaks with snow where the instance asks for it (mountains), plain for boulders.
   const rockMat = extend(new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, vertexColors: true }), U, {
     vDecl: 'uniform vec3 uSnow; attribute float aSnow; attribute float aSnowAt;',
@@ -669,10 +673,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     water: new Pool(scene, hexGeo, waterSideMat, { cast: false }),
     pine: new Pool(scene, pineGeo, leafy(THREE.FrontSide)),
     broad: new Pool(scene, broadGeo, leafy(THREE.FrontSide)),
-    tuft: new Pool(scene, tuftGeo, leafy(THREE.DoubleSide), { cast: false }),
     rocks: [0, 1, 2].map((seed) => new Pool(scene, peakGeometry(seed), rockMat, { extras: { aSnow: 1 } })),
   };
-  const all = [pools.land, pools.water, pools.pine, pools.broad, pools.tuft, ...pools.rocks];
+  const all = [pools.land, pools.water, pools.pine, pools.broad, ...pools.rocks];
   // The player, enemies, sites and sanctuary (glFigures.js), placed by the frame's `figures` (figurePlace.js).
   const figures = createFigures(scene, U);
 
@@ -681,7 +684,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   const BROAD = [50, 92, 44];
   const STONE = [118, 116, 110];
   const BOULDER = [112, 106, 94];
-  const TUFTS = [[112, 150, 66], [66, 104, 46]];
+  const FIELD_ROCK = [94, 96, 80];
+  const COAST_ROCK = [122, 114, 96];
   const UNKNOWN = UNKNOWN_TOP.map((v) => lin(v * 1.15));
 
   /**
@@ -727,7 +731,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       if (st === FOG.UNKNOWN) {
         const ring = rings.get(fogKey(h.q, h.r));
         if (ring === undefined) continue;
-        const i = pools.land.add(x, 0, z, 0.92, UNKNOWN_HEIGHT / BASE_HEX_SIZE, 0.92, 0, UNKNOWN[0], UNKNOWN[1], UNKNOWN[2], Math.sqrt(ring / (UNKNOWN_FADE_RINGS + 1)));
+        const i = pools.land.add(x, 0, z, 0.92, UNKNOWN_HEIGHT / BASE_HEX_SIZE, 0.92, 0, UNKNOWN[0], UNKNOWN[1], UNKNOWN[2], unknownVeil(ring));
         pools.land.x.aGround.set([0, 0, 1], i * 3);
         continue;
       }
@@ -747,7 +751,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         continue;
       }
 
-      const top = terrainHeight(terrain) / BASE_HEX_SIZE;
+      const top = terrainHeight(terrain, tile.elevation) / BASE_HEX_SIZE;
       const tc = tileColour(tile);
       const i = pools.land.add(x, 0, z, 1, top, 1, 0, lin(tc[0] * LIFT), lin(tc[1] * LIFT), lin(tc[2] * LIFT), veil);
       pools.land.x.aGround.set([SOIL_MIX[terrain] ?? 0, GREEN.has(terrain) ? 1 : 0, 0], i * 3);
@@ -808,17 +812,86 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
           pool.x.aSnow[at] = big && k > 1.2 ? 1 : 0;
           refs.push([pool, at]);
         });
-      } else if (terrain === 'grassland' && size >= TUFT_MIN_SIZE) {
-        for (let k = 0; k < 5; k++) {
-          const c = TUFTS[k % 2];
-          const tx = x + (j(80 + k) - 0.5) * 1.1;
-          const tz = z + (j(90 + k) - 0.5) * 0.9;
-          if (blocked(tx, tz, 0)) continue;
-          const ti = pools.tuft.add(
-            tx, top, tz, 0.1, 0.11 + 0.07 * j(95 + k), 0.1, (j(97 + k) - 0.5) * 1.2,
-            lin(c[0]), lin(c[1]), lin(c[2]), veil,
+      }
+
+      if (terrain === 'grassland' || terrain === 'hills' || terrain === 'sand') {
+        const plantTree = (tx, tz, hgt, broad, denseEdge, salt) => {
+          const wid = hgt * (0.85 + 0.28 * j(salt));
+          if (hexNorm(tx - x, tz - z) > 0.78 || blocked(tx, tz, wid * 0.32)) return;
+          const tint = 0.88 + 0.24 * j(salt + 1);
+          const base = broad ? BROAD : denseEdge ? DENSE_PINE : PINE;
+          const treePool = broad ? pools.broad : pools.pine;
+          const ti = treePool.add(
+            tx, top - 0.01, tz, wid, broad ? hgt * 0.85 : hgt, wid, j(salt + 2) * TAU,
+            lin(base[0] * tint), lin(base[1] * tint), lin(base[2] * tint * 0.96), veil,
           );
-          refs.push([pools.tuft, ti]);
+          refs.push([treePool, ti]);
+        };
+        const plantRock = (rx, rz, sx, sy, sz, stone, salt) => {
+          if (hexNorm(rx - x, rz - z) > 0.76 || blocked(rx, rz, sx * 0.65)) return;
+          const pool = pools.rocks[Math.floor(j(salt) * 3) % 3];
+          const tint = 0.9 + 0.2 * j(salt + 1);
+          const at = pool.add(
+            rx, top - 0.04, rz, sx, sy, sz, j(salt + 2) * TAU,
+            lin(stone[0] * tint), lin(stone[1] * tint), lin(stone[2] * tint), veil,
+          );
+          pool.x.aSnow[at] = 0;
+          refs.push([pool, at]);
+        };
+
+        if (terrain === 'grassland' || terrain === 'hills') {
+          // Feather forest edges: open hexes bordering woods pick up 1–2 stray trees towards the treeline.
+          const woodEdges = [];
+          for (let e = 0; e < 6; e++) {
+            const nb = { q: h.q + AROUND[e][0], r: h.r + AROUND[e][1] };
+            if (!known(nb)) continue;
+            const nt = terrainAt(nb);
+            if (nt === 'forest' || nt === 'denseForest') woodEdges.push([e, nt === 'denseForest']);
+          }
+          if (woodEdges.length > 0 && full) {
+            const count = woodEdges.length >= 2 && j(141) > 0.45 ? 2 : 1;
+            for (let k = 0; k < count; k++) {
+              const [edge, denseEdge] = woodEdges[(Math.floor(j(142 + k) * woodEdges.length)) % woodEdges.length];
+              const [nx, nz] = EDGE_NORM[edge];
+              const px = -nz;
+              const pz = nx;
+              const along = (j(146 + k) - 0.5) * 0.55;
+              const push = 0.38 + 0.34 * j(150 + k);
+              const hgt = 0.56 + 0.28 * j(154 + k);
+              const broad = !denseEdge || j(158 + k) > 0.55;
+              plantTree(x + nx * push + px * along, z + nz * push + pz * along, hgt, broad, denseEdge, 162 + k * 4);
+            }
+          } else if (terrain === 'grassland') {
+            // Occasional lone broadleaf tree or small 2-tree copse on open plains, or a low mossy boulder.
+            const roll = j(171);
+            if (roll > 0.82) {
+              const a = j(172) * TAU;
+              const d = 0.26 + 0.38 * j(173);
+              const tx = x + Math.cos(a) * d;
+              const tz = z + Math.sin(a) * d;
+              const hgt = (0.6 + 0.28 * j(174)) * (full ? 1 : 1.2);
+              plantTree(tx, tz, hgt, j(175) > 0.2, false, 176);
+              if (full && j(180) > 0.62) {
+                const a2 = a + 1.1 + j(181) * 1.4;
+                const d2 = 0.26 + 0.14 * j(182);
+                plantTree(tx + Math.cos(a2) * d2, tz + Math.sin(a2) * d2, hgt * (0.62 + 0.16 * j(183)), true, false, 184);
+              }
+            } else if (full && roll < 0.11) {
+              const a = j(190) * TAU;
+              const d = 0.22 + 0.38 * j(191);
+              const r = 0.22 + 0.1 * j(192);
+              plantRock(x + Math.cos(a) * d, z + Math.sin(a) * d, r, r * (0.65 + 0.2 * j(193)), r * (0.85 + 0.25 * j(194)), FIELD_ROCK, 195);
+            }
+          } else if (terrain === 'hills' && full && j(171) > 0.88) {
+            const a = j(172) * TAU;
+            const d = 0.28 + 0.34 * j(173);
+            plantTree(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.52 + 0.22 * j(174), j(175) > 0.45, false, 176);
+          }
+        } else if (terrain === 'sand' && full && j(190) > 0.85) {
+          const a = j(191) * TAU;
+          const d = 0.2 + 0.38 * j(192);
+          const r = 0.22 + 0.12 * j(193);
+          plantRock(x + Math.cos(a) * d, z + Math.sin(a) * d, r, r * (0.58 + 0.2 * j(194)), r * (0.85 + 0.25 * j(195)), COAST_ROCK, 196);
         }
       }
     }
@@ -841,7 +914,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const { size } = frame.view;
     return [
       frame.fog?.knownCount ?? 0, frame.weather === 'storm' ? 1 : 0,
-      size >= PROP_MIN_SIZE ? 1 : 0, size >= FULL_PROP_SIZE ? 1 : 0, size >= TUFT_MIN_SIZE ? 1 : 0,
+      size >= PROP_MIN_SIZE ? 1 : 0, size >= FULL_PROP_SIZE ? 1 : 0,
     ].join('|');
   }
   const clearingKey = (c) => `${c.at.q},${c.at.r},${c.x.toFixed(2)},${c.z.toFixed(2)},${c.radius}`;

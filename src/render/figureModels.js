@@ -685,6 +685,29 @@ function berryBushes(berries) {
   return out;
 }
 
+/** Deadfall: stacked fallen logs with pale cut ends (or scraped earth with wood chips when cleared). */
+function deadfall(cleared) {
+  const barkHi = C(158, 110, 68);
+  const barkMid = C(124, 82, 48);
+  const barkLo = C(94, 60, 34);
+  const cut = C(226, 198, 148);
+  if (cleared) {
+    return [
+      scrape(0.145, 0.12),
+      part(box(0.068, 0.011, 0.02, -0.04, 0.01, 0.03, { spin: 0.45 }), cut),
+      part(box(0.052, 0.01, 0.016, 0.05, 0.009, -0.02, { spin: -0.65 }), barkMid),
+      part(box(0.04, 0.008, 0.014, 0.01, 0.008, 0.06, { spin: 1.1 }), cut),
+    ];
+  }
+  const log = (r, len, x, y, z, spin, c) => part(cyl(r, r * 0.94, len, x, y, z, { seg: 7, rz: PI / 2, spin }), c);
+  return [
+    log(0.038, 0.29, 0, 0.038, 0.015, -0.26, barkMid),
+    log(0.034, 0.27, 0, 0.033, -0.015, 0.4, barkLo),
+    log(0.033, 0.24, 0.005, 0.088, -0.01, -0.2, barkHi),
+    log(0.019, 0.14, 0.075, 0.038, 0.08, -0.4, barkHi),
+  ];
+}
+
 /** Every model's parts, by key: 'player', each enemy type, each site model (figurePlace.js siteModel) and 'sanctuary'. */
 const BUILDERS = Object.freeze({
   player,
@@ -714,11 +737,21 @@ const BUILDERS = Object.freeze({
   anomaly,
   sanctuary,
   looseStone,
+  looseStoneB: looseStone,
+  looseStoneC: looseStone,
   looseStoneTaken,
   herbPatch,
+  herbPatchB: herbPatch,
+  herbPatchC: herbPatch,
   herbPatchCut,
   berryBushes: () => berryBushes(true),
+  berryBushesB: () => berryBushes(true),
+  berryBushesC: () => berryBushes(true),
   berryBushesBare: () => berryBushes(false),
+  deadfall: () => deadfall(false),
+  deadfallB: () => deadfall(false),
+  deadfallC: () => deadfall(false),
+  deadfallCleared: () => deadfall(true),
 });
 export const MODEL_KEYS = Object.freeze(Object.keys(BUILDERS));
 
@@ -734,7 +767,10 @@ export const MODEL_SCALE = Object.freeze({
   pass: SITE * 1.2, passOpen: SITE * 1.2,
   ruins: SITE, ruinsKeep: SITE * 1.3, ruinsWall: SITE * 1.3, ruinsWallLow: SITE * 1.3, ruinsColumn: SITE * 1.15, camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: SITE, anomaly: SITE,
   sanctuary: 1,
-  looseStone: NODE, looseStoneTaken: NODE, herbPatch: NODE, herbPatchCut: NODE, berryBushes: NODE, berryBushesBare: NODE,
+  looseStone: NODE, looseStoneB: NODE, looseStoneC: NODE, looseStoneTaken: NODE,
+  herbPatch: NODE, herbPatchB: NODE, herbPatchC: NODE, herbPatchCut: NODE,
+  berryBushes: NODE, berryBushesB: NODE, berryBushesC: NODE, berryBushesBare: NODE,
+  deadfall: NODE, deadfallB: NODE, deadfallC: NODE, deadfallCleared: NODE,
 });
 
 /**

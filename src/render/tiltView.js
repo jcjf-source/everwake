@@ -47,23 +47,37 @@ export function isWaterTerrain(terrain) {
   return terrain === 'deepWater' || terrain === 'shallowWater';
 }
 
-/** Height of a tile's top in world units. */
-export function terrainHeight(terrain) {
-  return (HEIGHTS[terrain] ?? 1) * SLAB;
+/**
+ * Height of a tile's top in world units. When `elevation` (0..1 from worldGen) is given,
+ * plains, woods and hills roll gently across their band instead of sitting dead flat.
+ */
+export function terrainHeight(terrain, elevation = null) {
+  let h = HEIGHTS[terrain] ?? 1;
+  if (typeof elevation === 'number') {
+    if (terrain === 'grassland' || terrain === 'forest' || terrain === 'denseForest') {
+      const t = Math.max(0, Math.min(1, (elevation - 0.36) / 0.24));
+      h += (t - 0.35) * 0.3;
+    } else if (terrain === 'hills') {
+      const t = Math.max(0, Math.min(1, (elevation - 0.58) / 0.18));
+      h += (t - 0.35) * 0.28;
+    }
+  }
+  return h * SLAB;
 }
 
 /**
  * Height of the top of the hex as the player sees it: unknown hexes are all
  * one height, so neither drawing nor tapping reveals what is under the fog.
  * @param {(h:{q:number,r:number}) => boolean} has
- * @param {(h:{q:number,r:number}) => {terrain:string}} tileAt
+ * @param {(h:{q:number,r:number}) => {terrain:string, elevation?:number}} tileAt
  * @param {{ stateAt: (h:{q:number,r:number}) => number } | null} fog
  */
 export function makeHeightAt(has, tileAt, fog) {
   return (h) => {
     if (!has(h)) return 0;
     if (fog && fog.stateAt(h) === FOG.UNKNOWN) return UNKNOWN_HEIGHT;
-    return terrainHeight(tileAt(h).terrain);
+    const tile = tileAt(h);
+    return terrainHeight(tile.terrain, tile.elevation);
   };
 }
 
