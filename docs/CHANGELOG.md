@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Pack is a table; scenes open under a painted banner
+- **The Pack is laid out as a table** (css/pack.css, src/ui/inventoryPanel.js; mockup in tools/browser/mockups/pack-redesign): the worn kit round a portrait of the wanderer, relics under it, spare gear beside it, the deck below that, and a shelf of supplies, materials and the pouch at the foot. Health, attack, defense and focus are tiles in the header, with Close beside them.
+- **Selecting a spare piece previews its deck** before it is worn: the cards it would add and the ones it would take away, the count of each, and Equip or Cancel.
+- **On a phone** the table is one column, the portrait over the slots; the title and Close share the first row and the stats take the next.
+- **A scene opens under an illustrated banner** (src/ui/sceneBanner.js): a picture for the kind of site or for the event itself (assets/banners, 77 images), with motes and mist over it; the drawn silhouette (src/render/sceneArt.js) shows while it loads or where there is none. The prompts and the generator are tools/art/banner-prompts.json and tools/art/generate-banners.mjs.
+
 ### Ruins of every size
 - **No ruin stands alone in its hex any more**: every ruin's broken walls stand over some of the six hexes round it, its `ring` (`ruinRing`, src/world/poiPlacement.js; `ruins.ring`, src/data/pois.js): one to five of them in a row, by hash, so a ruin covers two to six hexes, and all six for a great ruin (seven hexes, as before). The same wall pieces as a great ruin's (`ruinPieces`, src/render/figurePlace.js); a ring of fewer than four hexes has no gap in it, so each of its hexes shows a wall.
 - **Which ruins are great is unchanged**, and so are their keep, names, extra room and guard. A smaller ruin keeps the small model in its own hex. A ruin hemmed in by water, cliffs, the rim, the stair or resource nodes takes the longest row that fits (one rolled great with a blocked ring comes out at up to six hexes, not seven).
