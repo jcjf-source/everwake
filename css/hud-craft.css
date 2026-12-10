@@ -386,6 +386,37 @@
     inset 0 2px 6px rgba(0, 0, 0, 0.7);
 }
 
+/*
+ * A painted icon (assets/icons, ui/iconArt.js iconMarkup) on the Pack and Gather buttons has its own dark ground,
+ * so it needs no plate or ring: the square is faded out at its edges and lightened onto the button, and drawn a
+ * little larger in the room the ring took. A drawn (SVG) icon keeps the ringed plate above.
+ */
+.hud-button--pack .hud-button__icon:has(> img.icon-art--img),
+.hud-button--gather .hud-button__icon:has(> img.icon-art--img) {
+  background: none;
+  box-shadow: none;
+}
+.hud-button--pack .hud-button__icon > img.icon-art--img,
+.hud-button--gather .hud-button__icon > img.icon-art--img {
+  width: 124%;
+  height: 124%;
+  border-radius: 0;
+  mix-blend-mode: lighten;
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 58%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side, #000 58%, transparent 100%);
+}
+/* Loose stone has a shaft of light painted in its upper left: a tighter fade, centred on the pile, hides it. */
+.hud-button--gather .hud-button__icon > img.icon-art--img[src$="/looseStone.webp"] {
+  -webkit-mask-image: radial-gradient(circle closest-side at 50% 57%, #000 46%, transparent 74%);
+  mask-image: radial-gradient(circle closest-side at 50% 57%, #000 46%, transparent 74%);
+}
+/* The Pack's picture stays clear of its label. */
+.hud-button--pack .hud-button__icon > img.icon-art--img { width: 112%; height: 112%; }
+/* The Pack's lift on hover moves the picture itself: a transform on its holder would stop it lightening onto the button. */
+.hud-button--pack:hover .hud-button__icon:has(> img.icon-art--img) { transform: none; }
+.hud-button--pack .hud-button__icon > img.icon-art--img { transition: transform 160ms ease-out; }
+.hud-button--pack:hover .hud-button__icon > img.icon-art--img { transform: translateY(-1px) scale(1.04); }
+
 .place-card {
   border-radius: 4px;
   background: var(--craft-grain), var(--craft-plate-deep);
