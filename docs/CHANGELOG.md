@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### A new game starts at the sanctuary; setting out crosses into the Outer Wilds
+- **A new world opens on the sanctuary screen**, before anything has happened: the card says "Expedition 1 · ready", the tent is where the look and background are chosen, and there is nothing at the hearth yet. Set out begins the first expedition (`isWaiting`, `holdAtSanctuary`, `departFirst` in src/core/game.js; `expedition.waiting` in the save, allowed only on expedition 1 under way). A reload before setting out comes back to the sanctuary. The wanderer dialog that opened on a new world is gone: the tent does its work.
+- **Setting out fades to black, says "Entering the Outer Wilds", and fades in on the map** (src/ui/crossingVeil.js, a modal veil over the sanctuary). It plays on every set out; a tap or a key moves past the words; with reduced motion there is no fade. The new world's goal and an expedition's title wait until the map is in view.
+
 ### The sanctuary is a place
 - **The standing stones fill the screen** (Sanctuary A from the pack and sanctuary mockups): the sanctuary under the sky of the Wake's peak, with six stations standing in it, each with a button saying what is ready there and a count when something can be done: the Wanderer's tent, the Workbench, the Insight stone, the Armoury, the Hearth and the Gate (src/render/sanctuaryScene.js, src/ui/sanctuaryPanel.js, css/sanctuary.css). The tabs are gone.
 - **Tools you build appear in the scene**: the rope and lantern at the workbench, the mask and picks on the armoury rack, the raft by the tent, each tagged "Built". The fire flickers and the insight stone's rune breathes (not with reduced motion).

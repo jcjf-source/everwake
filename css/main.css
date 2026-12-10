@@ -2036,20 +2036,6 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
 .wanderer__swatch:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .wanderer__swatch[aria-checked="true"] { border-color: var(--gold-hi); box-shadow: 0 0 0 3px rgba(236, 208, 140, 0.35); }
 .wanderer__swatch--lantern[aria-checked="true"] { box-shadow: 0 0 0 3px rgba(236, 208, 140, 0.35), 0 0 0.9rem var(--swatch); }
-/* Set out stays in reach: only the picker scrolls, as the sanctuary's tabs do. */
-.wanderer-dialog { width: min(calc(100vw - 1.5rem), 38rem); overflow: hidden; }
-.wanderer-dialog[open] { display: flex; }
-.wanderer-dialog .world-dialog__form { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; max-height: calc(100dvh - 1.5rem); }
-.wanderer-dialog .world-dialog__form > * { flex: none; }
-.wanderer-dialog #wanderer-new {
-  flex: 1 1 auto; min-height: 6rem; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.5rem;
-  /* The list fades out at its foot, so a row cut off there reads as more below, not as broken. */
-  mask-image: linear-gradient(#000 calc(100% - 1.6rem), transparent);
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 1.6rem), transparent);
-  padding-bottom: 1.2rem;
-}
-/* Set out sits on its own footing, ruled off from the list above. */
-.wanderer-dialog .world-dialog__actions { margin-top: 0.4rem; padding-top: 0.8rem; border-top: 1px solid rgba(201, 169, 92, 0.25); }
 @media (max-width: 480px) {
   .wanderer__top { gap: 0.8rem; align-items: flex-start; }
   .wanderer__portrait { width: 5.5rem; height: 6.5rem; }
@@ -2059,11 +2045,7 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
 }
 /* A phone on its side: little height, so the picker keeps to the point (no summary, a smaller portrait). */
 @media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
-  .wanderer-dialog #wanderer-summary { display: none; }
-  .wanderer-dialog h2 { margin-bottom: 0.5rem; font-size: var(--fs-xl); }
-  .wanderer-dialog .world-dialog__form { padding-block: 0.9rem; }
   .wanderer__portrait { width: 5rem; height: 6rem; }
-  .wanderer-dialog .world-dialog__actions { padding-top: 0.5rem; }
 }
 .wanderer__locked { color: var(--gold-hi); font-style: italic; }
 .wanderer__locked[hidden] { display: none; }

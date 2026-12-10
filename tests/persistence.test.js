@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/world/world.js';
 import { hexNeighbors, hexDistance, hexEquals, hexesInRange } from '../src/world/hex.js';
-import { createGame, createTurnSystem, setOut, LOG_LIMIT } from '../src/core/game.js';
+import { createGame, createTurnSystem, setOut, LOG_LIMIT, isWaiting, holdAtSanctuary, departFirst } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import { nodeState } from '../src/systems/gathering.js';
 import { poiState } from '../src/systems/pois.js';
@@ -540,3 +540,23 @@ test('export: the file is the save, and it imports back', () => {
 
 // ---------------------------------------------------------------- text
 
+
+test('a new game waits at the sanctuary until it sets out, and that survives a save', () => {
+  const g = holdAtSanctuary(createGame(worldFor('wait-seed')));
+  assert.equal(isWaiting(g), true);
+  assert.equal(g.expedition.number, 1);
+  assert.equal(g.expedition.status, 'active');
+  const back = parseSave(JSON.stringify(save(g)), opts);
+  assert.ok(back.ok, back.error);
+  assert.equal(isWaiting(back.game), true);
+  assert.deepEqual(departFirst(back.game), { ok: true, events: [] });
+  assert.equal(isWaiting(back.game), false);
+  assert.equal(back.game.clock.turn, 0, 'setting out takes no time');
+  assert.equal(departFirst(back.game).ok, false, 'only once');
+  // Not a waiting game: a later expedition, or a value other than true.
+  const bad = structuredClone(save(g));
+  bad.expedition.waiting = false;
+  assert.match(restoreGame(bad, opts).error, /waiting is only for a new game/);
+  // A game not made new from the start screen (the tools' and sims') does not wait.
+  assert.equal(isWaiting(createGame(worldFor('wait-seed'))), false);
+});

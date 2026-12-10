@@ -36,7 +36,7 @@ import {
   reportTitle, reportSummary, reportTiles, reportDetails, reportKicker, reportHighlights, reportBests, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
 } from './expeditionText.js';
 import { sanctuarySceneMarkup, STATIONS, VIEW } from '../render/sanctuaryScene.js';
-import { arrivalLine, arrivalTiles, stationName, stationStatus, storesOf, sceneLabel } from './sanctuaryText.js';
+import { arrivalLine, arrivalTiles, waitingCard, stationName, stationStatus, storesOf, sceneLabel } from './sanctuaryText.js';
 import { toolDef } from '../data/research.js';
 import { craftRow } from './craftText.js';
 import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, describeDisciplines, NO_MASTERY } from './pouchText.js';
@@ -627,6 +627,21 @@ export function createSanctuaryPanel(el, handlers) {
   function render() {
     const v = handlers.view();
     const r = v.report;
+    renderScene(v);
+    renderStores(v);
+    // A new game not yet set out: no report, so the card says where you are, and there is nothing at the hearth.
+    if (!r) {
+      el.dialog.dataset.outcome = 'waiting';
+      const w = waitingCard();
+      el.title.textContent = w.title;
+      if (el.kicker) el.kicker.textContent = w.kicker;
+      if (el.arrivalLine) el.arrivalLine.textContent = w.line;
+      el.arrivalTiles?.replaceChildren();
+      if (el.arrivalReport) el.arrivalReport.hidden = true;
+        renderAfterReport(v);
+      return;
+    }
+    if (el.arrivalReport) el.arrivalReport.hidden = false;
     el.dialog.dataset.outcome = r.outcome;
     // The arrival card: which expedition and how it ended, where you are, one line, and four tiles.
     el.title.textContent = reportKicker(r);
@@ -638,8 +653,6 @@ export function createSanctuaryPanel(el, handlers) {
     renderLedger(v.ledger);
     renderHighlights(r, v.earlier ?? []);
     renderTiles(r, v.earlier ?? []);
-    renderScene(v);
-    renderStores(v);
     el.rows.replaceChildren(...reportDetails(r).flatMap((row) => {
       const dt = document.createElement('dt');
       dt.textContent = row.label;
@@ -655,7 +668,11 @@ export function createSanctuaryPanel(el, handlers) {
       return [dt, dd];
     }));
     el.insight.textContent = describeInsight(r.insight);
-    el.balance.textContent = describeBalance(v.insight);
+    renderAfterReport(v);
+  }
+
+  /** Everything on the screen but the report: the stations' lists, the starts, Set out and the buttons. */
+  function renderAfterReport(v) {
     el.upgrades.replaceChildren(...v.upgrades.map((u) => {
       const t = upgradeRow(u);
       const li = document.createElement('li');
@@ -747,7 +764,8 @@ export function createSanctuaryPanel(el, handlers) {
     for (const b of buttons) {
       const id = b.dataset.station;
       const gated = Object.hasOwn(needed, id);
-      const shown = !gated || !seen || seen.has(`tab:${SEEN_KEY[id]}`) || needed[id];
+      // The hearth keeps the report, so a new game not yet set out has nothing there.
+      const shown = id === 'hearth' ? !!v.report : !gated || !seen || seen.has(`tab:${SEEN_KEY[id]}`) || needed[id];
       if (gated && shown && seen?.mark(`tab:${SEEN_KEY[id]}`) && !seen.showAll) {
         b.dataset.new = '';
         handlers.onNewTab?.(SEEN_KEY[id]);

@@ -12,7 +12,7 @@
  *     enemies:    enemies.js serialize (position, health, mode per spawn; transient enemies)
  *     player:     { position, health, maxHealth, background (format 32: data/wanderer.js), inventory: { items, equipped }, pouch: [{ id, charges }], relics: [{ id, slotted }],
  *                   deck: { techniques: [id], honed: [id], cut: { id: n } } (the run deck, format 21: systems/deck.js) }
- *     expedition: { number, status, startTurn, knownAtStart, tally, wake, wakeCarry, hurtCarry,
+ *     expedition: { number, status, startTurn, knownAtStart, tally, wake, wakeCarry, hurtCarry, waiting? (a new game not yet set out),
  *                   travelCarry, travelChecks, travelMet } (the travel state since W07, format 14)
  *     battle:     battle.js serialize (the battle under way), or null
  *     scene:      systems/sites.js serializeScene (the site scene under way), or null
@@ -244,6 +244,8 @@ function expeditionProblem(x, history) {
   const storm = wakestormProblem(x.wakestorm);
   if (storm) return storm;
   if (typeof x.camped !== 'boolean') return 'expedition camp must be true or false';
+  // A new game still at the sanctuary screen (core/game.js isWaiting): only expedition 1, only under way.
+  if (x.waiting !== undefined && (x.waiting !== true || x.number !== 1 || x.status !== 'active')) return 'expedition waiting is only for a new game';
   // W11: steps in Mirefog towards the next lost health.
   if (x.mireCarry !== undefined && !isInt(x.mireCarry, 0, 99)) return 'expedition Mirefog steps are out of range';
   const finished = x.status === 'ended' ? x.number : x.number - 1;
