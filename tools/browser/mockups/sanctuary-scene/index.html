@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sanctuary scene mockups</title>
+<meta name="claude:search" content="Interactive mockup of a game's home-base screen: a low-poly painting of a camp among standing stones at dusk, with a tent, workbench, campfire, weapon rack and stone gate. Switch between a still painting, a living painting with mist, fire and embers, and a layered parallax version, and change the sky colour, the fire, built tools and glowing glyphs. A hub screen or camp menu concept.">
+<style>
+  :root { --gold: #c9a95c; --gold-hi: #e8d49a; --ink: #0d1412; --slate: #18211d; --parch: #e8dfc8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #070b0a; color: var(--parch); font: 15px/1.4 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  #view { position: fixed; inset: 0; overflow: hidden; }
+  #stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .plane { position: absolute; inset: 0; will-change: transform; }
+  .plane > img, .plane > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .fill { position: absolute; inset: 0; }
+
+  /* Sky tint: hue and saturation from the Wake's band, light and dark from the painting. */
+  #tint { mix-blend-mode: color; opacity: 0; transition: opacity 1.2s, background 1.2s; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+  #shade { opacity: 0; transition: opacity 1.2s, background 1.2s; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+  #wash { opacity: 0; transition: opacity 1.2s, background 1.2s; pointer-events: none; }
+
+  #behind { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+  .fog { position: absolute; left: 0; width: 100%; background-repeat: repeat-x; background-size: auto 100%; opacity: .5; }
+  #fog1 { top: 40%; height: 26%; animation: drift 150s linear infinite; -webkit-mask-image: linear-gradient(transparent, #000 40%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 40%, #000 70%, transparent); }
+  #fog2 { top: 50%; height: 22%; opacity: .38; animation: drift 95s linear infinite reverse; -webkit-mask-image: linear-gradient(transparent, #000 50%, transparent); mask-image: linear-gradient(transparent, #000 50%, transparent); }
+  #groundmist { top: 60%; height: 16%; opacity: .12; animation: drift 120s linear infinite; -webkit-mask-image: linear-gradient(transparent, #000 50%, transparent); mask-image: linear-gradient(transparent, #000 50%, transparent); pointer-events: none; }
+  @keyframes drift { from { background-position-x: 0; } to { background-position-x: -2048px; } }
+
+  #gateglow { position: absolute; left: 80.7%; top: 55%; width: 16%; height: 34%; transform: translate(-50%, -50%); background: radial-gradient(ellipse at center, rgba(206, 226, 222, .5), rgba(206, 226, 222, 0) 65%); animation: breathe 7s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+
+  #bird { position: absolute; top: 21%; left: -3%; width: 1.5%; opacity: .75; animation: fly 38s linear infinite; }
+  @keyframes fly { 0% { transform: translate(0, 0); } 34% { transform: translate(7200%, -260%); } 100% { transform: translate(7200%, -260%); } }
+
+  /* The hearth. */
+  #glow { position: absolute; left: 50.4%; top: 75%; width: 46%; height: 52%; transform: translate(-50%, -50%); background: radial-gradient(ellipse at center, rgba(255, 178, 84, .34), rgba(246, 150, 60, .12) 38%, rgba(246, 150, 60, 0) 68%); pointer-events: none; }
+  #dim { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s; pointer-events: none;
+    background:
+      radial-gradient(ellipse 1.9% 4.3% at 50.3% 70.8%, rgba(50, 48, 37, .96) 55%, rgba(50, 48, 37, 0) 100%),
+      radial-gradient(ellipse 30% 30% at 50.4% 76%, rgba(10, 18, 18, .62), rgba(10, 18, 18, 0) 100%),
+      radial-gradient(ellipse 16% 22% at 28% 62%, rgba(10, 18, 18, .45), rgba(10, 18, 18, 0) 100%); }
+  .embers #dim { opacity: 1; }
+  #ringglow { position: absolute; left: 52.2%; top: 35.8%; width: 9%; height: 16%; transform: translate(-50%, -50%); background: radial-gradient(ellipse at center, rgba(255, 226, 150, .55), rgba(255, 226, 150, 0) 62%); animation: breathe 5.5s ease-in-out infinite; pointer-events: none; }
+
+  /* One object per unlock: each tool is a patch of the "built" painting. */
+  .tool { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s; pointer-events: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+  .tool.on { opacity: 1; }
+  #t-raft    { -webkit-mask-image: radial-gradient(ellipse 9.6% 10% at 15.4% 84.4%, #000 74%, transparent 100%); mask-image: radial-gradient(ellipse 9.6% 10% at 15.4% 84.4%, #000 74%, transparent 100%); }
+  #t-rope    { -webkit-mask-image: radial-gradient(ellipse 2.4% 8.4% at 24.7% 87%, #000 70%, transparent 100%); mask-image: radial-gradient(ellipse 2.4% 8.4% at 24.7% 87%, #000 70%, transparent 100%); }
+  #t-mask    { -webkit-mask-image: radial-gradient(ellipse 2.9% 6.4% at 28.7% 73.6%, #000 70%, transparent 100%); mask-image: radial-gradient(ellipse 2.9% 6.4% at 28.7% 73.6%, #000 70%, transparent 100%); }
+  #t-lantern { -webkit-mask-image: radial-gradient(ellipse 3.3% 7.2% at 38.8% 75.4%, #000 66%, transparent 100%); mask-image: radial-gradient(ellipse 3.3% 7.2% at 38.8% 75.4%, #000 66%, transparent 100%); }
+  #t-picks   { -webkit-mask-image: radial-gradient(ellipse 5.4% 9.6% at 63.6% 90.2%, #000 70%, transparent 100%); mask-image: radial-gradient(ellipse 5.4% 9.6% at 63.6% 90.2%, #000 70%, transparent 100%); }
+
+  /* A lit glyph on a standing stone for each mastered technique. */
+  .glyph { position: absolute; width: 1.7%; transform: translate(-50%, -50%); opacity: 0; transition: opacity 1.2s; filter: drop-shadow(0 0 3px rgba(255, 214, 130, .9)) drop-shadow(0 0 9px rgba(246, 176, 96, .55)); pointer-events: none; }
+  .glyph.on { opacity: .9; animation: breathe 6s ease-in-out infinite; }
+  .glyph path { fill: none; stroke: #f2d695; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  #fx { pointer-events: none; }
+  .flash { position: absolute; width: 22%; aspect-ratio: 1; transform: translate(-50%, -50%) scale(.3); border-radius: 50%; opacity: 0; pointer-events: none; }
+  .flash.go { animation: flash .9s ease-out; }
+  @keyframes flash { 0% { opacity: .95; transform: translate(-50%, -50%) scale(.25); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
+
+  /* Stations: always-on short labels, a gold pip when there is something to do. */
+  .station { position: absolute; transform: translate(-50%, -100%); display: inline-flex; align-items: center; gap: .5em; padding: .42em .95em .48em; min-height: 44px;
+    border: 1px solid rgba(201, 169, 92, .55); border-radius: 999px; background: rgba(13, 20, 18, .84); color: var(--parch); font: 600 clamp(13px, 1.15vw, 18px)/1.1 Georgia, "Times New Roman", serif; letter-spacing: .01em; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 10px rgba(0, 0, 0, .5); transition: transform .15s, border-color .15s, background .15s; }
+  .station.below { transform: translate(-50%, 0); }
+  .station:hover, .station:focus-visible { border-color: var(--gold-hi); background: rgba(24, 33, 29, .94); outline: none; }
+  .station:active { transform: translate(-50%, -100%) scale(.96); }
+  .station.below:active { transform: translate(-50%, 0) scale(.96); }
+  .pip { width: .62em; height: .62em; border-radius: 50%; background: var(--gold-hi); box-shadow: 0 0 8px 2px rgba(232, 212, 154, .7); animation: breathe 2.4s ease-in-out infinite; }
+  .nolabels .station { opacity: 0; pointer-events: none; }
+
+  /* Still: nothing moves. */
+  .still .fog, .still #bird, .still #fx, .still #groundmist { display: none; }
+  .still #gateglow, .still #ringglow, .still .glyph.on, .still .pip { animation: none; }
+  .still #glow { display: none; }
+  .embers #glow { opacity: .25 !important; }
+
+  /* The game's own chrome, stood in. */
+  #setout { position: fixed; right: 18px; bottom: 18px; padding: .7em 2.2em; border: 1px solid #7d6529; border-radius: 4px; background: linear-gradient(#d9bb6c, #a8873d); color: #1a1408; font: 700 20px Georgia, serif; text-align: center; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, .6); }
+  #setout small { display: block; font: 500 13px "Segoe UI", sans-serif; opacity: .8; }
+  #caption { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: min(54ch, 60vw); padding: .6em 1.1em; border: 1px solid rgba(201, 169, 92, .35); border-radius: 6px; background: rgba(13, 20, 18, .9); text-align: center; opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #caption.show { opacity: 1; }
+  #caption b { font-family: Georgia, serif; color: var(--gold-hi); }
+
+  /* Mockup controls. */
+  #panel { position: fixed; left: 14px; top: 14px; width: 318px; max-height: calc(100vh - 28px); overflow: auto; padding: 14px 16px 12px; border: 1px solid rgba(201, 169, 92, .4); border-radius: 8px; background: rgba(13, 20, 18, .93); box-shadow: 0 6px 24px rgba(0, 0, 0, .6); }
+  #panel h1 { margin: 0 0 2px; font: 600 19px Georgia, serif; color: var(--parch); }
+  #panel p { margin: 0 0 10px; color: #a3afa8; font-size: 13px; }
+  #panel h2 { margin: 12px 0 5px; font: 700 11px "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button { flex: 1 1 auto; padding: .45em .6em; border: 1px solid rgba(201, 169, 92, .3); border-radius: 4px; background: #18211d; color: var(--parch); font: 500 13px "Segoe UI", sans-serif; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #171204; font-weight: 700; }
+  .seg button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 1px; }
+  #dirnote { margin: 8px 0 0; min-height: 5.6em; }
+  #toggle { position: absolute; right: 10px; top: 10px; padding: .2em .6em; border: 1px solid rgba(201, 169, 92, .3); border-radius: 4px; background: none; color: #a3afa8; cursor: pointer; font-size: 12px; }
+  #panel.shut > :not(#toggle):not(h1) { display: none; }
+  #panel.shut { width: auto; padding-right: 70px; }
+  @media (prefers-reduced-motion: reduce) { .fog, #bird, #gateglow, #ringglow, .glyph.on, .pip { animation: none !important; } }
+</style>
+</head>
+<body>
+<div id="view">
+  <div id="stage">
+    <div class="plane" id="back">
+      <img id="bgimg" alt="">
+      <div class="fill" id="tint"></div>
+      <div class="fill" id="shade"></div>
+    </div>
+    <div class="plane" id="behind">
+      <div id="gateglow"></div>
+      <div class="fog" id="fog1"></div>
+      <div class="fog" id="fog2"></div>
+      <svg id="bird" viewBox="0 0 30 12"><path d="M0 2L11 5L15 9L19 5L30 0L19 3L15 6L11 3Z" fill="#0d1412"/></svg>
+    </div>
+    <div class="plane" id="front">
+      <canvas id="frontc"></canvas>
+      <img class="tool" id="t-raft" alt=""><img class="tool" id="t-rope" alt=""><img class="tool" id="t-mask" alt=""><img class="tool" id="t-lantern" alt=""><img class="tool" id="t-picks" alt="">
+      <div id="glyphs"></div>
+      <div id="dim"></div>
+      <div id="glow"></div>
+      <div id="ringglow"></div>
+      <canvas id="fx"></canvas>
+      <div class="fog" id="groundmist"></div>
+      <div id="flashes"></div>
+      <div id="stations"></div>
+    </div>
+    <div class="fill" id="wash"></div>
+  </div>
+</div>
+
+<div id="caption"></div>
+<button id="setout">Set out<small>expedition 4</small></button>
+
+<aside id="panel">
+  <button id="toggle">Hide</button>
+  <h1>Sanctuary scene</h1>
+  <p>Three directions on one generated painting. Tap the stations.</p>
+  <h2>Direction</h2>
+  <div class="seg" id="dir">
+    <button data-v="still">Still painting</button>
+    <button data-v="living">Living painting</button>
+    <button data-v="layered">Layered parallax</button>
+  </div>
+  <p id="dirnote"></p>
+  <h2>Sky: the Wake at its peak, last expedition</h2>
+  <div class="seg" id="sky">
+    <button data-v="0">Quiet</button><button data-v="1">Stirring</button><button data-v="2">Restless</button><button data-v="3">Surging</button><button data-v="4">Breaking</button>
+  </div>
+  <h2>Hearth: how you came back</h2>
+  <div class="seg" id="hearth">
+    <button data-v="high">Returned</button><button data-v="embers">Fell</button>
+  </div>
+  <h2>Tools built at the workbench</h2>
+  <div class="seg" id="tools">
+    <button data-v="rope">Rope</button><button data-v="lantern">Lantern</button><button data-v="mask">Mask</button><button data-v="raft">Raft</button><button data-v="picks">Picks</button>
+  </div>
+  <h2>Techniques mastered (a glyph each)</h2>
+  <div class="seg" id="mastered">
+    <button data-v="0">None</button><button data-v="3">Three</button><button data-v="8">All eight</button>
+  </div>
+  <h2>Labels</h2>
+  <div class="seg" id="labels">
+    <button data-v="on">Shown</button><button data-v="off">Hidden</button>
+  </div>
+</aside>
+
+<script>
+(() => {
+  const W = 2752, H = 1536;
+  const $ = (id) => document.getElementById(id);
+  const stage = $('stage'), back = $('back'), behind = $('behind'), front = $('front');
+  const state = { dir: 'living', sky: 0, hearth: 'high', tools: new Set(['rope', 'lantern']), mastered: 3, labels: 'on' };
+
+  // The Wake's skies, from src/render/sceneArt.js.
+  const SKIES = [
+    { top: [16, 30, 34], low: [70, 104, 92], haze: [150, 168, 160] },
+    { top: [20, 30, 36], low: [124, 122, 70], haze: [160, 158, 120] },
+    { top: [30, 24, 40], low: [176, 112, 52], haze: [182, 140, 100] },
+    { top: [40, 16, 30], low: [168, 80, 50], haze: [176, 112, 90] },
+    { top: [44, 8, 22], low: [160, 50, 54], haze: [168, 88, 90] },
+  ];
+  const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+  const NOTES = {
+    still: '<b>Still painting.</b> The painting and its states (sky, hearth, tools, glyphs), with nothing moving and no reaction to a tap. The cheapest version, and what reduced-motion players would get.',
+    living: '<b>Living painting</b> (the vote’s winner). One painting; code adds drifting mist behind the stones, a flickering fire with embers and smoke, the gate’s light breathing, a bird now and then, and an answer to each tap.',
+    layered: '<b>Layered parallax</b> (runner-up). The same painting as two generated layers, a backdrop and the camp cut out, with mist between them. Move the pointer: the camp shifts against the hills. Everything else as in Living.',
+  };
+
+  const STATIONS = [
+    { id: 'tent', name: 'Wanderer’s tent', at: [23.5, 47.5], focus: [28.5, 66], hue: 'rgba(246,170,96,.75)', note: 'the doorway warms', pitch: 196 },
+    { id: 'workbench', name: 'Workbench', at: [32.5, 70], focus: [32.5, 78], hue: 'rgba(240,214,150,.7)', note: 'a tap of the hammer', pitch: 262, pip: true },
+    { id: 'stone', name: 'Insight stone', at: [52.2, 19.5], focus: [52.2, 35.8], hue: 'rgba(255,230,160,.9)', note: 'the ring flares', pitch: 392, pip: true },
+    { id: 'hearth', name: 'Hearth', at: [50.4, 81], below: true, focus: [50.4, 73], hue: 'rgba(255,170,80,.8)', note: 'the fire throws sparks', pitch: 147 },
+    { id: 'armoury', name: 'Armoury', at: [71.3, 60.5], focus: [70, 82], hue: 'rgba(190,210,224,.7)', note: 'steel catches the light', pitch: 330 },
+    { id: 'gate', name: 'The gate', at: [83, 34], focus: [80.7, 56], hue: 'rgba(206,232,226,.85)', note: 'the mist beyond brightens', pitch: 220 },
+  ];
+  const GLYPHS = [
+    { at: [36.7, 52.5], d: 'M4 8L9 3L14 8M4 15L9 10L14 15' }, { at: [42.9, 48.5], d: 'M9 4A6 6 0 1 0 9.01 4M9 9.5V10.5' }, { at: [44.7, 57.5], d: 'M9 2V18M4 6H14M4 14H14' },
+    { at: [59.3, 48.5], d: 'M4 4H14V14H7V8H11' }, { at: [60.6, 56], d: 'M9 2L15 10L9 18L3 10Z' }, { at: [67.6, 51.5], d: 'M4 3V17M9 6V14M14 3V17' },
+    { at: [77.4, 54], d: 'M3 10A6 6 0 0 1 15 10M9 10V18' }, { at: [88.3, 55], d: 'M4 5L14 15M14 5L4 15M9 1V4M9 16V19' },
+  ];
+
+  // ---- build the DOM pieces ----
+  for (const s of STATIONS) {
+    const b = document.createElement('button');
+    b.className = 'station' + (s.below ? ' below' : '');
+    b.style.left = s.at[0] + '%'; b.style.top = s.at[1] + '%';
+    b.innerHTML = (s.pip ? '<span class="pip"></span>' : '') + s.name;
+    b.addEventListener('click', () => react(s));
+    $('stations').append(b);
+    const f = document.createElement('div');
+    f.className = 'flash'; f.id = 'flash-' + s.id;
+    f.style.left = s.focus[0] + '%'; f.style.top = s.focus[1] + '%';
+    f.style.background = `radial-gradient(circle, ${s.hue}, transparent 62%)`;
+    $('flashes').append(f);
+  }
+  GLYPHS.forEach((g, i) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    el.setAttribute('viewBox', '0 0 18 20'); el.setAttribute('class', 'glyph'); el.dataset.i = i;
+    el.style.left = g.at[0] + '%'; el.style.top = g.at[1] + '%'; el.style.animationDelay = (-i * 0.8) + 's';
+    el.innerHTML = `<path d="${g.d}"/>`;
+    $('glyphs').append(el);
+  });
+  for (const id of ['raft', 'rope', 'mask', 'lantern', 'picks']) $('t-' + id).src = 'built.jpg';
+
+  // A tiling band of mist, drawn once.
+  function fogTexture() {
+    const c = document.createElement('canvas'); c.width = 2048; c.height = 256;
+    const x = c.getContext('2d');
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 90; i++) {
+      const px = rnd() * 2048, py = 60 + rnd() * 136, r = 70 + rnd() * 170, a = 0.05 + rnd() * 0.09;
+      for (const off of [-2048, 0, 2048]) {
+        const g = x.createRadialGradient(px + off, py, 0, px + off, py, r);
+        g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+        x.fillStyle = g; x.save(); x.translate(0, py); x.scale(1, 0.34); x.translate(0, -py);
+        x.beginPath(); x.arc(px + off, py, r, 0, 7); x.fill(); x.restore();
+      }
+    }
+    return c;
+  }
+  const fogCanvas = fogTexture();
+  function paintFog() {
+    const haze = SKIES[state.sky].haze;
+    const c = document.createElement('canvas'); c.width = 2048; c.height = 256;
+    const x = c.getContext('2d');
+    x.drawImage(fogCanvas, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = rgb(haze); x.fillRect(0, 0, 2048, 256);
+    const url = `url(${c.toDataURL()})`;
+    for (const id of ['fog1', 'fog2', 'groundmist']) $(id).style.backgroundImage = url;
+  }
+
+  // ---- the camp layer: key the flat magenta out of front.jpg; its inverse is the sky's mask ----
+  let skyMaskUrl = '';
+  function keyFront(img) {
+    const c = $('frontc'); c.width = W; c.height = H;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H), p = d.data;
+    const m = document.createElement('canvas'); m.width = W / 2; m.height = H / 2;
+    const mx = m.getContext('2d'), md = mx.createImageData(m.width, m.height), mp = md.data;
+    for (let i = 0; i < p.length; i += 4) {
+      const r = p[i], g = p[i + 1], b = p[i + 2];
+      const key = Math.min(r, b) - g;
+      const a = key <= 34 ? 1 : key >= 120 ? 0 : 1 - (key - 34) / 86;
+      if (a < 1) { p[i] = g + (r - g) * a * 0.5; p[i + 2] = g + (b - g) * a * 0.5; p[i + 3] = a * 255; }
+    }
+    x.putImageData(d, 0, 0);
+    for (let y = 0; y < m.height; y++) for (let xx = 0; xx < m.width; xx++) {
+      const a = p[((y * 2) * W + xx * 2) * 4 + 3], j = (y * m.width + xx) * 4;
+      mp[j] = mp[j + 1] = mp[j + 2] = 255; mp[j + 3] = 255 - a;
+    }
+    mx.putImageData(md, 0, 0);
+    return new Promise((res) => m.toBlob((blob) => { skyMaskUrl = `url(${URL.createObjectURL(blob)})`; res(); }));
+  }
+
+  // ---- the fire, embers and smoke ----
+  const fx = $('fx'), fxc = fx.getContext('2d');
+  const FIRE = [0.5035, 0.727];
+  const embers = [], puffs = [];
+  let burst = 0;
+  function sizeFx() { const r = stage.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 1.5); fx.width = Math.round(r.width * k); fx.height = Math.round(r.height * k); }
+  const flick = (t) => 0.8 + 0.12 * Math.sin(t * 7.3) + 0.08 * Math.sin(t * 13.1 + 1.7) + 0.06 * Math.sin(t * 23.7 + 0.4);
+  function drawFx(t, dt) {
+    const w = fx.width, h = fx.height, u = w / 1000;
+    fxc.clearRect(0, 0, w, h);
+    const high = state.hearth === 'high';
+    const fxr = FIRE[0] * w, fyr = FIRE[1] * h + (high ? 0 : 14 * u);
+    const f = flick(t);
+    // smoke
+    if (Math.random() < dt * (high ? 2.2 : 0.8)) puffs.push({ x: fxr, y: fyr - 20 * u, r: 6 * u, a: 0.11, vx: (Math.random() - 0.3) * 4 * u, life: 0 });
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const p = puffs[i]; p.life += dt; p.y -= 16 * u * dt; p.x += (p.vx + Math.sin(t * 0.7 + p.life) * 3 * u) * dt; p.r += 5 * u * dt; p.a -= 0.014 * dt;
+      if (p.a <= 0) { puffs.splice(i, 1); continue; }
+      const g = fxc.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+      g.addColorStop(0, `rgba(170,178,172,${p.a})`); g.addColorStop(1, 'rgba(170,178,172,0)');
+      fxc.fillStyle = g; fxc.beginPath(); fxc.arc(p.x, p.y, p.r, 0, 7); fxc.fill();
+    }
+    fxc.globalCompositeOperation = 'lighter';
+    if (high) {
+      // faceted flames laid over the painted one
+      const tongues = [[-5, 25, '#e46a26', 0.5], [5, 22, '#f6a030', 0.5], [0, 31, '#f6b440', 0.55], [0, 16, '#ffe9a8', 0.6]];
+      tongues.forEach(([ox, ht, col, a], i) => {
+        const k = 0.75 + 0.35 * Math.sin(t * (6 + i * 2.3) + i * 1.9) * 0.6 + 0.25 * f;
+        const lean = Math.sin(t * (3.1 + i) + i) * 3.5 * u;
+        fxc.globalAlpha = a; fxc.fillStyle = col; fxc.beginPath();
+        fxc.moveTo(fxr + (ox - 8) * u, fyr); fxc.lineTo(fxr + (ox - 3) * u + lean * 0.4, fyr - ht * k * 0.55 * u);
+        fxc.lineTo(fxr + ox * u + lean, fyr - ht * k * u); fxc.lineTo(fxr + (ox + 4) * u + lean * 0.4, fyr - ht * k * 0.5 * u);
+        fxc.lineTo(fxr + (ox + 8) * u, fyr); fxc.closePath(); fxc.fill();
+      });
+      fxc.globalAlpha = 1;
+    } else {
+      const g = fxc.createRadialGradient(fxr, fyr, 0, fxr, fyr, 16 * u);
+      g.addColorStop(0, `rgba(226,84,36,${0.5 + 0.2 * f})`); g.addColorStop(1, 'rgba(226,84,36,0)');
+      fxc.fillStyle = g; fxc.beginPath(); fxc.arc(fxr, fyr, 16 * u, 0, 7); fxc.fill();
+    }
+    // embers
+    let spawn = dt * (high ? 5 : 0.9) + burst; burst = 0;
+    while (spawn > 0) { if (spawn >= 1 || Math.random() < spawn) embers.push({ x: fxr + (Math.random() - 0.5) * 14 * u, y: fyr - 6 * u, vx: (Math.random() - 0.5) * 10 * u, vy: -(18 + Math.random() * 26) * u, life: 0, max: 1.6 + Math.random() * 2.4, s: (0.9 + Math.random() * 1.3) * u }); spawn -= 1; }
+    for (let i = embers.length - 1; i >= 0; i--) {
+      const e = embers[i]; e.life += dt; if (e.life > e.max) { embers.splice(i, 1); continue; }
+      e.x += (e.vx + Math.sin(t * 2 + e.max * 9) * 6 * u) * dt; e.y += e.vy * dt; e.vy *= 1 - 0.25 * dt;
+      const a = Math.min(1, e.life * 4) * (1 - e.life / e.max);
+      fxc.fillStyle = `rgba(255,${150 + 60 * a | 0},70,${a})`;
+      fxc.beginPath(); fxc.moveTo(e.x, e.y - e.s); fxc.lineTo(e.x + e.s, e.y); fxc.lineTo(e.x, e.y + e.s); fxc.lineTo(e.x - e.s, e.y); fxc.fill();
+    }
+    fxc.globalCompositeOperation = 'source-over';
+    $('glow').style.opacity = high ? f : '';
+  }
+
+  // ---- tap reactions ----
+  let audio;
+  function pluck(hz) {
+    try {
+      audio ||= new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), o2 = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+      o.type = 'triangle'; o.frequency.value = hz; o2.type = 'sine'; o2.frequency.value = hz * 2.01;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + 1.1);
+      o.connect(g); o2.connect(g); g.connect(audio.destination); o.start(t); o2.start(t); o.stop(t + 1.15); o2.stop(t + 1.15);
+    } catch { /* no sound */ }
+  }
+  let capTimer;
+  function react(s) {
+    const cap = $('caption');
+    if (state.dir === 'still') cap.innerHTML = `<b>${s.name}</b> opens its panel. Nothing in the picture answers.`;
+    else {
+      const f = $('flash-' + s.id); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+      if (s.id === 'hearth') burst = 26;
+      pluck(s.pitch);
+      cap.innerHTML = `<b>${s.name}</b>: ${s.note}, with a soft note, and its panel opens.`;
+    }
+    cap.classList.add('show'); clearTimeout(capTimer); capTimer = setTimeout(() => cap.classList.remove('show'), 2600);
+  }
+
+  // ---- layout and state ----
+  function fit() {
+    const vw = innerWidth, vh = innerHeight, k = Math.max(vw / W, vh / H);
+    stage.style.width = W * k + 'px'; stage.style.height = H * k + 'px';
+    sizeFx();
+  }
+  function apply() {
+    const layered = state.dir === 'layered', still = state.dir === 'still';
+    document.body.classList.toggle('still', still);
+    document.body.classList.toggle('embers', state.hearth === 'embers');
+    document.body.classList.toggle('nolabels', state.labels === 'off');
+    $('bgimg').src = layered ? 'back.jpg' : 'base.jpg';
+    $('frontc').style.display = layered ? '' : 'none';
+    const mask = layered ? 'none' : skyMaskUrl;
+    behind.style.webkitMaskImage = behind.style.maskImage = mask;
+    $('tint').style.webkitMaskImage = $('tint').style.maskImage = mask;
+    const sky = SKIES[state.sky];
+    $('tint').style.background = `linear-gradient(${rgb(sky.top)} 0%, ${rgb(sky.low)} 44%, ${rgb(sky.low)} 100%)`;
+    $('tint').style.opacity = [0, 0.8, 0.82, 0.74, 0.66][state.sky];
+    $('shade').style.webkitMaskImage = $('shade').style.maskImage = mask;
+    $('shade').style.background = rgb(sky.top);
+    $('shade').style.opacity = [0, 0, 0.1, 0.26, 0.4][state.sky];
+    $('wash').style.background = `linear-gradient(${rgb(sky.low, 0.0)} 0%, ${rgb(sky.low, 0.16)} 50%, ${rgb(sky.low, 0.05)} 100%)`;
+    $('wash').style.opacity = state.sky === 0 ? 0 : 1;
+    paintFog();
+    for (const id of ['raft', 'rope', 'mask', 'lantern', 'picks']) $('t-' + id).classList.toggle('on', state.tools.has(id));
+    document.querySelectorAll('.glyph').forEach((g) => g.classList.toggle('on', Number(g.dataset.i) < state.mastered));
+    $('dirnote').innerHTML = NOTES[state.dir];
+    for (const key of ['dir', 'sky', 'hearth', 'mastered', 'labels']) for (const b of $(key).children) b.setAttribute('aria-pressed', String(b.dataset.v === String(state[key])));
+    for (const b of $('tools').children) b.setAttribute('aria-pressed', String(state.tools.has(b.dataset.v)));
+    if (!layered) for (const el of [back, behind, front]) el.style.transform = '';
+  }
+  for (const key of ['dir', 'sky', 'hearth', 'mastered', 'labels']) $(key).addEventListener('click', (e) => {
+    const v = e.target.dataset?.v; if (v === undefined) return;
+    state[key] = key === 'sky' || key === 'mastered' ? Number(v) : v; apply();
+  });
+  $('tools').addEventListener('click', (e) => { const v = e.target.dataset?.v; if (!v) return; state.tools.has(v) ? state.tools.delete(v) : state.tools.add(v); apply(); });
+  $('toggle').addEventListener('click', () => { const shut = $('panel').classList.toggle('shut'); $('toggle').textContent = shut ? 'Show' : 'Hide'; });
+
+  // ---- parallax (layered only) and the frame loop ----
+  let px = 0, py = 0, tx = 0, ty = 0, last = 0;
+  addEventListener('pointermove', (e) => { tx = (e.clientX / innerWidth) * 2 - 1; ty = (e.clientY / innerHeight) * 2 - 1; });
+  function frame(ms) {
+    const t = ms / 1000, dt = Math.min(0.05, t - last || 0.016); last = t;
+    if (state.dir === 'layered') {
+      const dx = tx + Math.sin(t / 7) * 0.35, dy = ty * 0.6 + Math.sin(t / 9 + 1) * 0.2;
+      px += (dx - px) * Math.min(1, dt * 3); py += (dy - py) * Math.min(1, dt * 3);
+      back.style.transform = `scale(1.035) translate(${px * 0.35}%, ${py * 0.18}%)`;
+      behind.style.transform = `scale(1.035) translate(${px * -0.25}%, ${py * -0.1}%)`;
+      front.style.transform = `scale(1.035) translate(${px * -1.05}%, ${py * -0.5}%)`;
+    }
+    if (state.dir !== 'still' && !document.hidden) drawFx(t, dt);
+    requestAnimationFrame(frame);
+  }
+
+  const q = new URLSearchParams(location.search);
+  if (q.get('dir')) state.dir = q.get('dir');
+  if (q.get('sky')) state.sky = Number(q.get('sky'));
+  if (q.get('hearth')) state.hearth = q.get('hearth');
+  if (q.get('tools') !== null) state.tools = new Set(q.get('tools').split(',').filter(Boolean));
+  if (q.get('mastered')) state.mastered = Number(q.get('mastered'));
+  if (q.get('panel') === 'off') $('panel').style.display = 'none';
+
+  addEventListener('resize', fit);
+  const fimg = new Image();
+  fimg.onload = async () => { await keyFront(fimg); fit(); apply(); document.body.dataset.ready = '1'; requestAnimationFrame(frame); };
+  fimg.src = 'front.jpg';
+})();
+</script>
+</body>
+</html>
