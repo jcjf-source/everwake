@@ -128,10 +128,10 @@ try {
     // After the first viewport the world is saved, so the start screen comes first and the
     // preview waits for it to close.
     if (await s.ev(`document.getElementById('start-dialog').open`)) await continueSaved();
-    // The first time, the world is new: it opens on its wanderer (ui/wandererPicker.js), and the preview waits for that.
-    if (await s.ev(`document.getElementById('wanderer-dialog').open`)) {
-      await s.ev(`document.getElementById('wanderer-go').click()`);
-      await until(`!document.getElementById('wanderer-dialog').open`);
+    // The first time, the world is new: it opens on the sanctuary (core/game.js isWaiting), and the preview waits for that.
+    if (await s.ev(`document.getElementById('sanctuary-dialog').open && document.getElementById('sanctuary-dialog').dataset.outcome === 'waiting'`)) {
+      await s.ev(`document.getElementById('set-out').click()`);
+      await until(`!document.getElementById('crossing-veil').open`);
     }
     await until(`document.getElementById('event-dialog').open`);
     await s.frame();

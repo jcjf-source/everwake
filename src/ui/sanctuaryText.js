@@ -32,6 +32,15 @@ export function arrivalTiles(all, bests) {
   return out;
 }
 
+/** The arrival card in a new game, before the first expedition sets out. */
+export function waitingCard() {
+  return {
+    kicker: 'Expedition 1 · ready',
+    title: 'The sanctuary',
+    line: 'Every expedition starts among these stones. Choose your look in the tent, then set out from the gate.',
+  };
+}
+
 /**
  * What a station's button says under its name. `v` is the sanctuary's view
  * (main.js), `ready` the counts ui/sanctuaryPanel.js keeps for the badges.

@@ -40,7 +40,7 @@ async function boot() {
     { attachPointerInput },
     { createHud, describeSelection },
     { createWorldPanel },
-    { createGame, createTurnSystem, setOut },
+    { createGame, createTurnSystem, setOut, isWaiting, holdAtSanctuary, departFirst },
     { planRoute, planTowards },
     { createTravel, stepDelay },
     { decideTap, nextLegTowards },
@@ -304,7 +304,8 @@ async function boot() {
     if (debugCalm && game?.expedition?.status === 'active') Object.assign(game.expedition, { wake: 0, wakeCarry: 0, hurtCarry: 0 });
   }
   function newGame(seed) {
-    const g = createGame(createWorld(seed, WORLD_RADIUS));
+    // A new game opens on the sanctuary screen, and the first expedition begins when the wanderer sets out.
+    const g = holdAtSanctuary(createGame(createWorld(seed, WORLD_RADIUS)));
     if (debugPouch) fillDebugPouch(g);
     if (debugGear) fillDebugGear(g);
     return g;
@@ -1068,9 +1069,9 @@ async function boot() {
     // A moment that came while a panel was up is shown once the map is in view; none outlives its expedition.
     if (game.expedition.status === 'ended') momentCard.clear();
     else momentCard.flush();
-    // Between expeditions the sanctuary screen is always up (after a reload,
-    // or once a dialog over it closes), except while a fall is shown.
-    if (game.expedition.status === 'ended' && !pendingEnd && !falling && !document.querySelector('dialog[open]')) sanctuaryPanel.show();
+    // Between expeditions, and in a new game until it sets out, the sanctuary screen is always up (after a
+    // reload, or once a dialog over it closes), except while a fall is shown.
+    if ((game.expedition.status === 'ended' || isWaiting(game)) && !pendingEnd && !falling && !document.querySelector('dialog[open]')) sanctuaryPanel.show();
     // A line that tells of something kept for good (systems/expedition.js keptOf) is shown in gold, while it is the line shown.
     const keptNow = game.expedition?.tally?.kept?.length ?? 0;
     if (keptNow > keptSeen) keptText = readoutText;
@@ -1913,7 +1914,6 @@ async function boot() {
   // Not a turn; saved straight after. A background taken on at once (a new world's first moment) can change health.
   const wanderer = await import('./systems/wanderer.js');
   const ledger = await import('./systems/ledger.js');
-  const { createWandererPicker } = await import('./ui/wandererPicker.js');
   const wandererHandlers = {
     choice: () => wanderer.wandererOf(game),
     // A background the Company's Ledger hasn't opened yet: the step that opens it (systems/ledger.js).
@@ -1928,27 +1928,21 @@ async function boot() {
       return r;
     },
   };
-  const wandererDialog = document.getElementById('wanderer-dialog');
-  const newWanderer = createWandererPicker(document.getElementById('wanderer-new'), { idPrefix: 'new-wanderer', ...wandererHandlers });
-  document.getElementById('wanderer-go').addEventListener('click', () => wandererDialog.close());
-  /** A new world: choose who sets out, before the first step. */
-  function meetWanderer() {
-    newWanderer.reset();
-    if (!wandererDialog.open) wandererDialog.showModal();
-    newWanderer.first?.focus();
-  }
   /**
-   * A new world's first moment: who sets out is chosen, and then the goal is told over the map
-   * (ui/worldFx.js GOAL_MOMENT; it waits for the wanderer's dialog to close). Only here: not on
+   * A new world's first moment: the sanctuary, where who sets out is chosen, and then the goal is told over the map
+   * (ui/worldFx.js GOAL_MOMENT; it waits until the sanctuary and the crossing are gone). Only here: not on
    * setting out again, and not when a saved game is continued. The readout says it too, in place
    * of the hint on how to move, until the first tap.
    */
   function beginNewWorld() {
     readoutText = worldFx.GOAL;
-    meetWanderer();
+    // A new world opens on the sanctuary screen (core/game.js isWaiting): the wanderer is chosen in the tent there,
+    // and the goal waits until the map is in view, after setting out.
+    refresh();
     momentCard.show(worldFx.GOAL_MOMENT);
   }
-  wandererDialog.addEventListener('close', () => momentCard.flush());
+  const { createCrossingVeil } = await import('./ui/crossingVeil.js');
+  const crossing = createCrossingVeil(document.getElementById('crossing-veil'), { motion });
   const sanctuaryPanel = createSanctuaryPanel(
     {
       dialog: document.getElementById('sanctuary-dialog'),
@@ -2008,8 +2002,10 @@ async function boot() {
       seen,
       onNewTab: (name) => hints.once(name, hintText.HINTS[name]),
       view: () => ({
-        report: lastReport(game), earlier: game.progress.history.slice(0, -1), insight: game.progress.insight, upgrades: upgradeView(game), requisitions: sanctuaryPrep.requisitionView(game), armory: sanctuaryPrep.armoryView(game), next: game.expedition.number + 1,
-        kept: expeditionText.keptChips(lastReport(game)), ledger: expeditionText.ledgerView(game, lastReport(game)),
+        // A new game not yet set out has no report: the screen says where you are, and the first expedition is next.
+        waiting: isWaiting(game),
+        report: isWaiting(game) ? null : lastReport(game), earlier: game.progress.history.slice(0, -1), insight: game.progress.insight, upgrades: upgradeView(game), requisitions: sanctuaryPrep.requisitionView(game), armory: sanctuaryPrep.armoryView(game), next: isWaiting(game) ? 1 : game.expedition.number + 1,
+        kept: isWaiting(game) ? [] : expeditionText.keptChips(lastReport(game)), ledger: isWaiting(game) ? null : expeditionText.ledgerView(game, lastReport(game)),
         crafts: craftView(game), pouch: pouchList(game), capacity: pouchCapacityOf(game),
         // What is in store, shown over the scene: the materials in the pack, and the lore read (kept).
         stores: {
@@ -2107,13 +2103,19 @@ async function boot() {
         if (r.ok) autosave();
         return r.ok ? pouchText.describePouchEvent(r.event) : craftText.describeCraftRefused(r);
       },
-      onSetOut(from) {
-        const r = setOut(game, { from });
+      async onSetOut(from) {
+        if (crossing.isOpen) return;
+        // A new game's first expedition is already under way: setting out only leaves the sanctuary
+        // (and the readout keeps the new world's goal).
+        const first = isWaiting(game);
+        const r = first ? departFirst(game) : setOut(game, { from });
         if (!r.ok) return;
         useGame(game); // a new expedition has a new player
         autosave();
+        // Fade to black over the sanctuary, turn to the map unseen, then say where you are going and fade in.
+        await crossing.cover('Entering the Outer Wilds');
         sanctuaryPanel.close();
-        readoutText = clockText.describeEvents(r.events);
+        if (!first) readoutText = clockText.describeEvents(r.events);
         const stirred = stirredOf(game);
         if (stirred.length) {
           const names = stirred.slice(0, 2).map((x) => x.name).join(', ');
@@ -2122,6 +2124,8 @@ async function boot() {
         tellTurn(null, r.events, { kept: keptCount(), inBattle: false });
         refresh();
         updateCamera(camera.centerOnHex(cam, player.position));
+        await crossing.reveal();
+        refresh(); // a moment held while the veil was up is shown now
       },
     },
   );

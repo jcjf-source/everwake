@@ -70,6 +70,28 @@ export function createGame(world) {
   return game;
 }
 
+/**
+ * A new game begun from the start screen waits at the sanctuary screen
+ * until the wanderer sets out (`expedition.waiting`, only ever `true` on
+ * expedition 1 before any time has passed). Expedition 1 already exists, so
+ * nothing else changes: choosing a background in the tent meanwhile is
+ * taken on at once (systems/wanderer.js isFreshExpedition).
+ */
+export const isWaiting = (game) => game.expedition?.waiting === true;
+
+/** Hold a new game at the sanctuary screen (see `isWaiting`). */
+export function holdAtSanctuary(game) {
+  if (game.expedition?.number === 1 && game.expedition.status === 'active') game.expedition.waiting = true;
+  return game;
+}
+
+/** Leave the sanctuary on the first expedition of a new game. Not a turn: no time passes. */
+export function departFirst(game) {
+  if (!isWaiting(game)) return { ok: false, reason: 'notWaiting' };
+  delete game.expedition.waiting;
+  return { ok: true, events: [] };
+}
+
 /** Walked ground (G01): the hex the player stands on is walked. */
 function markStanding(game) {
   return game.memory.markWalked(game.player.position);

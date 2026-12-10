@@ -486,16 +486,11 @@
     </div>
   </dialog>
 
-  <dialog id="wanderer-dialog" class="world-dialog wanderer-dialog" aria-labelledby="wanderer-title" aria-describedby="wanderer-summary">
-    <div class="world-dialog__form">
-      <h2 id="wanderer-title">The wanderer</h2>
-      <p id="wanderer-summary" class="world-dialog__current">Who sets out from the sanctuary? Choose a look and a background. You can change them at the sanctuary between expeditions.</p>
-      <div id="wanderer-new"></div>
-      <div class="world-dialog__actions">
-        <button type="button" id="wanderer-go" class="hud-button hud-button--primary hud-button--large">Set out</button>
-      </div>
-    </div>
+  <!-- Setting out: fade to black, where you are going, fade in on the map (ui/crossingVeil.js). -->
+  <dialog id="crossing-veil" class="crossing" aria-labelledby="crossing-words">
+    <p id="crossing-words" class="crossing__words" aria-live="assertive"></p>
   </dialog>
+
 
   <dialog id="event-dialog" class="world-dialog event-dialog" aria-labelledby="event-title" aria-describedby="event-text">
     <div class="world-dialog__form">

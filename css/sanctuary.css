@@ -389,3 +389,41 @@ g.ss-ring { stroke: none; }
   .world-dialog .station-panel__title { font-size: var(--fs-xl); }
   .station-panel .world-dialog__note { display: none; }
 }
+
+/* ------------------------------------------------------------- setting out (ui/crossingVeil.js)
+   Black over everything, the words in the middle, then clear onto the map. */
+.crossing {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #000;
+  color: var(--cream-100);
+  opacity: 0;
+  transition: opacity var(--crossing-fade, 700ms) ease-in-out;
+  display: none;
+  place-items: center;
+  outline: none;
+}
+.crossing[open] { display: grid; }
+.crossing::backdrop { background: transparent; }
+.crossing[data-phase="dark"], .crossing[data-phase="words"] { opacity: 1; }
+.crossing__words {
+  margin: 0;
+  padding: 0 1.5rem;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 5vw, 3.2rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  opacity: 0;
+  translate: 0 0.4rem;
+  transition: opacity var(--crossing-words, 600ms) ease-out, translate var(--crossing-words, 600ms) ease-out;
+}
+.crossing[data-phase="words"] .crossing__words { opacity: 1; translate: none; }
