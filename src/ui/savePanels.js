@@ -5,14 +5,16 @@
  *  - confirm:  asks before anything replaces the current world (a new world,
  *              an imported save). Cancel, Escape or the backdrop keep it.
  *              Can offer "Export save first" without closing.
- *  - start:    on loading a page with a saved world: Continue (also Escape),
- *              New world, or Import save.
+ *  - start:    the main menu, on loading the page: Continue (also Escape; Begin
+ *              in a new world), New world, or Import save.
  *  - recovery: when the saved world cannot be loaded. It cannot be
  *              dismissed: the player chooses to download the damaged save,
  *              try again, import a save or start a new world. Autosave is
  *              off until then, so the damaged save is never overwritten
  *              behind their back.
  */
+
+import { sanctuarySceneMarkup } from '../render/sanctuaryScene.js';
 
 const openModal = (d) => { if (!d.open) d.showModal(); };
 const closeModal = (d) => { if (d.open) d.close(); };
@@ -64,28 +66,36 @@ export function createConfirmPanel(el, handlers) {
 }
 
 /**
- * @param {{ dialog: HTMLDialogElement, summary: HTMLElement, detail: HTMLElement, link: HTMLElement,
- *   message: HTMLElement, cont: HTMLButtonElement, newWorld: HTMLButtonElement, importSave: HTMLButtonElement }} el
+ * The main menu: the game's name over the sanctuary's painting, and the way in (css/title.css).
+ * Its track starts with the first tap or key (main.js unlockMusic). In a new world (`fresh`) the way in reads Begin and there is no New world.
+ * New world and Import save leave the menu up behind what they open; it closes when a world is taken.
+ * It is up before this is made: index.html opens it as the loading screen, and shows its choices (and gives the
+ * way in the focus) once the game is ready.
+ * @param {{ dialog: HTMLDialogElement, scene: SVGElement, link: HTMLElement, message: HTMLElement, cont: HTMLButtonElement, newWorld: HTMLButtonElement, importSave: HTMLButtonElement }} el
  * @param {{ onContinue: () => void, onNewWorld: () => void, onImport: (show: (text: string) => void) => void }} handlers
  */
 export function createStartPanel(el, handlers) {
   const show = (text) => { el.message.textContent = text; };
-  el.cont.addEventListener('click', () => { closeModal(el.dialog); handlers.onContinue(); });
-  el.dialog.addEventListener('cancel', (e) => { e.preventDefault(); closeModal(el.dialog); handlers.onContinue(); });
-  el.newWorld.addEventListener('click', () => { closeModal(el.dialog); handlers.onNewWorld(); });
+  const leave = () => closeModal(el.dialog);
+  el.cont.addEventListener('click', () => { leave(); handlers.onContinue(); });
+  el.dialog.addEventListener('cancel', (e) => { e.preventDefault(); leave(); handlers.onContinue(); });
+  el.newWorld.addEventListener('click', () => handlers.onNewWorld());
   el.importSave.addEventListener('click', () => handlers.onImport(show));
+  // Gone: the painting's lights stop once it has faded.
+  el.dialog.addEventListener('close', () => setTimeout(() => { if (!el.dialog.open) el.scene.replaceChildren(); }, 1500));
   return {
-    /** @param {{ summary: string, detail: string, link: string }} text */
+    /** @param {{ link: string, fresh?: boolean }} text */
     show(text) {
-      el.summary.textContent = text.summary;
-      el.detail.textContent = text.detail;
       el.link.textContent = text.link;
       el.link.hidden = !text.link;
       el.message.textContent = '';
+      el.cont.textContent = text.fresh ? 'Begin' : 'Continue';
+      el.newWorld.hidden = !!text.fresh;
+      el.scene.innerHTML = sanctuarySceneMarkup({ idPrefix: 'title' });
       openModal(el.dialog);
-      el.cont.focus();
+      el.cont.focus({ preventScroll: true });
     },
-    close() { closeModal(el.dialog); },
+    close() { leave(); },
     get open() { return el.dialog.open; },
   };
 }

@@ -1045,9 +1045,19 @@ async function boot() {
     tracks: {
       calm: ['Abandoned Camps', 'The Unresolved Fifth'].map(trackUrl),
       high: ['The World Stirs', 'The World Stirs More', 'The Wrong Victory'].map(trackUrl),
+      // The main menu's (ui/savePanels.js createStartPanel): it plays while the menu is up.
+      title: trackUrl('Awakening of the Deep'),
+      // The Hound's (systems/hound.js): from when it comes until it is slain or the expedition ends.
+      hound: trackUrl('Deep Terror 1'),
     },
   });
+  const menuSound = document.getElementById('start-sound');
   function showMusicButton(on) {
+    // The main menu's own switch, in its corner.
+    if (menuSound) {
+      menuSound.setAttribute('aria-pressed', String(on));
+      document.getElementById('start-sound-text').textContent = on ? 'Sound on' : 'Sound off';
+    }
     if (!musicButton) return;
     // In the Menu, beside Volume: its row names it, so the button says only its state.
     musicButton.setAttribute('aria-pressed', String(on));
@@ -1093,6 +1103,7 @@ async function boot() {
     volumeSlider.addEventListener('input', () => { music.setVolume(Number(volumeSlider.value) / 100); showVolume(); ambience.refresh(); });
   }
   musicButton?.addEventListener('click', () => music.toggle());
+  menuSound?.addEventListener('click', () => music.toggle());
   // Browsers let sound start only from a gesture that counts as one: a click, a released touch or a
   // key (not Escape). The first of them starts the music; Coords, a hex or any button will do.
   const unlockMusic = (e) => {
@@ -1113,6 +1124,8 @@ async function boot() {
     // The Wake's band picks the track: the calm ones in the Quiet, "The World Stirs" at Stirring,
     // "The World Stirs More" at Restless, "The Wrong Victory" from Surging on (the level is capped in music.js).
     music.setTense(x.status === 'active' ? bandIndexOf(game) : 0);
+    // The Hound on the player's trail has a track of its own, over whatever the Wake would play.
+    music.setHound(x.status === 'active' && !!x.hound && !x.hound.slain);
     showAmbience();
   }
 
@@ -1885,11 +1898,12 @@ async function boot() {
     { onExport: () => exportSave() },
   );
 
+  // The main menu. In a world not yet begun (`freshWorld`: no save was found) its way in is Begin.
+  let freshWorld = false;
   const startPanel = savePanels.createStartPanel(
     {
       dialog: document.getElementById('start-dialog'),
-      summary: document.getElementById('start-summary'),
-      detail: document.getElementById('start-detail'),
+      scene: document.getElementById('start-scene'),
       link: document.getElementById('start-link'),
       message: document.getElementById('start-message'),
       cont: document.getElementById('start-continue'),
@@ -1898,6 +1912,12 @@ async function boot() {
     },
     {
       onContinue() {
+        if (freshWorld) {
+          freshWorld = false;
+          autosave();
+          beginNewWorld();
+          return;
+        }
         // A battle under way opens at once: its own lines say what is happening.
         readoutText = game.battle ? '' : saveText.describeContinued(gameSummary(game));
         refresh(); // between expeditions this opens the sanctuary screen
@@ -1906,6 +1926,8 @@ async function boot() {
       onImport: (show) => pickImport(show),
     },
   );
+  // The title track plays while the menu is up, and gives way to the game's music as it goes.
+  document.getElementById('start-dialog').addEventListener('close', () => music.setTitle(false));
 
   const recoveryPanel = savePanels.createRecoveryPanel(
     {
@@ -2316,30 +2338,29 @@ async function boot() {
   document.getElementById('sanctuary-world').addEventListener('click', () => worldPanel.open());
 
   worldPanel.showSeed(world.seed);
-  // What the page opens on: the recovery screen for a damaged save, the
-  // start screen for a saved world, or straight into a new world (saved now).
+  // What the page opens on: the recovery screen for a damaged save, or the main menu: Continue for a
+  // saved world, Begin for a new one (saved once it is begun). Its track starts with the first tap or key.
   if (damaged) {
+    startPanel.close(); // (it has been up since the page opened, as the loading screen)
     recoveryPanel.show(saveText.recoveryReason(damaged.error));
-  } else if (slot.status === 'ok') {
-    const sum = gameSummary(game);
-    const when = slot.savedAt ? new Date(slot.savedAt) : null;
-    const savedText = when && !Number.isNaN(when.getTime()) ? ` · saved ${when.toLocaleString()}` : '';
-    startPanel.show({
-      summary: saveText.describeSummary(sum),
-      detail: saveText.describeProgress(sum) + savedText,
-      link: urlSeed && urlSeed !== world.seed ? saveText.linkNote(urlSeed) : '',
-    });
   } else {
-    autosave();
-    beginNewWorld();
+    freshWorld = slot.status !== 'ok';
+    music.setTitle(true);
+    startPanel.show({
+      link: !freshWorld && urlSeed && urlSeed !== world.seed ? saveText.linkNote(urlSeed) : '',
+      fresh: freshWorld,
+    });
   }
   refresh();
   hud.showZoom(cam);
   if (debugEvent) {
-    // After the start or recovery screen, if one is up.
-    const up = document.querySelector('dialog[open]');
-    if (up) up.addEventListener('close', openEventPreview, { once: true });
-    else openEventPreview();
+    // Once nothing is up: after the menu or the recovery screen, and the sanctuary and the crossing if they follow.
+    const whenClear = () => {
+      const up = document.querySelector('dialog[open]');
+      if (up) up.addEventListener('close', () => setTimeout(whenClear), { once: true });
+      else openEventPreview();
+    };
+    whenClear();
   }
 
   // The turn buttons: a sixth of a turn each, so the hexes sit as they did; eased unless motion is reduced.

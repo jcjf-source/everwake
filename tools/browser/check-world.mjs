@@ -95,7 +95,7 @@ async function load({ game = null, keepSave = false } = {}) {
     await s.send('Page.navigate', { url });
     await until(() => ev(`!!document.getElementById('seed-text') && document.getElementById('seed-text').textContent.length > 0`));
     await frame();
-    if (await isOpen('start-dialog')) await clickEl('#start-continue');
+    await s.passMenu();
   }
   // A new world opens on the sanctuary (core/game.js isWaiting): set out as they are, and wait out the crossing.
   if (await isOpen('sanctuary-dialog')) await setOutAndCross();
@@ -558,7 +558,13 @@ async function verifyBattle(name, mobile = false) {
 async function verifyWanderer(name) {
   await s.send('Storage.clearDataForOrigin', { origin: new URL(s.appUrl).origin, storageTypes: 'local_storage' });
   await s.send('Page.navigate', { url: `${s.appUrl}?seed=${SEED}&view=${VIEW}` });
-  check(await until(() => ev(`!!document.getElementById('sanctuary-dialog')?.open`)), 'a new world opens on the sanctuary');
+  check(await until(() => ev(`document.getElementById('start-dialog').open && !document.getElementById('start-dialog').hasAttribute('data-loading')`), 15000), 'the page opens on the main menu, and its choices come once the game is ready');
+  check(await ev(`document.getElementById('start-continue').textContent === 'Begin' && document.getElementById('start-new').hidden && document.activeElement?.id === 'start-continue'`),
+    'a new world: its way in is Begin, which has the focus');
+  await ev(`Promise.all(document.getElementById('start-dialog').getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished)).then(() => true, () => true)`);
+  await shot(`${name}-menu`);
+  await clickEl('#start-continue');
+  check(await until(() => ev(`!!document.getElementById('sanctuary-dialog')?.open`)), 'Begin opens a new world on the sanctuary');
   check(await ev(`document.getElementById('sanctuary-dialog').dataset.outcome === 'waiting' && document.getElementById('report-title').textContent === 'The sanctuary' && document.getElementById('station-hearth').hidden`),
     'before the first expedition: no report, nothing at the hearth');
   check((await text('set-out')).startsWith('Set out'), `Set out is there: "${await text('set-out')}"`);

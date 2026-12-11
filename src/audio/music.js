@@ -16,8 +16,11 @@
  *   the first of them sounds, or if one cannot be loaded. The calm tracks
  *   take turns, each fading into the next as it ends; as the Wake rises
  *   (`setTense`, a level) the high track of that level plays in their
- *   place, looping, and the calm one waits where it was. Every change is a
- *   crossfade. They are streamed (an audio element each, fetched when first
+ *   place, looping, and the calm one waits where it was. While the main menu
+ *   is up (`setTitle`) the title track plays in place of them all, looping;
+ *   and while the Hound hunts (`setHound`) its track does, in place of the
+ *   calm and the high ones.
+ *   Every change is a crossfade. They are streamed (an audio element each, fetched when first
  *   played), not decoded whole, so long tracks cost little memory and
  *   nothing at start-up.
  * - **Volume** (`setVolume`, 0 to 1) is remembered too (`everwake-volume`;
@@ -58,9 +61,9 @@ function impulse(ctx, seconds = globalThis.matchMedia?.('(pointer: coarse)').mat
 
 /**
  * @param {{ storage?: Storage | null, prefersReducedMotion?: boolean, seed?: number | (() => number), onChange?: (on: boolean) => void,
- *   tracks?: { calm: string[], high: string[] } | null }} [opts]
- *   `tracks`: URLs of the recorded music: the calm tracks, which take turns, and the ones for a
- *   rising Wake, one for each level of `setTense` from 1 up.
+ *   tracks?: { calm: string[], high: string[], title?: string, hound?: string } | null }} [opts]
+ *   `tracks`: URLs of the recorded music: the calm tracks, which take turns, the ones for a
+ *   rising Wake, one for each level of `setTense` from 1 up, the main menu's (`setTitle`) and the Hound's (`setHound`).
  */
 export function createMusic({ storage = null, prefersReducedMotion = false, seed = 0, onChange = () => {}, context = null, tracks = null } = {}) {
   let saved = null;
@@ -103,6 +106,8 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   let current = null;
   let calmIndex = 0;
   let tense = 0;
+  let title = false;
+  let hound = false;
   let live = false;
   let broken = false;
   let retry = false;
@@ -151,7 +156,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       trackOut.gain.value = 0;
       trackOut.connect(ctx.destination);
       const calm = tracks.calm.map((url) => player(url, tracks.calm.length === 1));
-      players = { calm, high: tracks.high.map((url) => player(url, true)) };
+      players = { calm, high: tracks.high.map((url) => player(url, true)), title: tracks.title ? player(tracks.title, true) : null, hound: tracks.hound ? player(tracks.hound, true) : null };
       calmIndex = ((typeof seed === 'function' ? seed() : seed) >>> 0) % calm.length;
     } catch {
       players = null;
@@ -182,7 +187,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     el.addEventListener('error', () => fail());
     // A calm track near its end hands over to the next one.
     el.addEventListener('timeupdate', () => {
-      if (p === current && !tense && !el.loop && el.duration - el.currentTime < TRACK_HANDOVER) nextCalm();
+      if (p === current && !tense && !title && !hound && !el.loop && el.duration - el.currentTime < TRACK_HANDOVER) nextCalm();
     });
     el.addEventListener('ended', () => { el.currentTime = 0; if (p === current) nextCalm(); });
     return p;
@@ -196,7 +201,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (reverb && out && !reverbConnected) {
       try { reverb.connect(out); reverbConnected = true; } catch { /* ignore */ }
     }
-    for (const p of [...players.calm, ...players.high]) p.el.pause();
+    for (const p of [...players.calm, ...players.high, players.title, players.hound]) p?.el.pause();
     current = null;
     settle(0.8);
   }
@@ -243,18 +248,19 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   }
 
   function nextCalm() {
-    if (tense || broken) return;
+    if (tense || title || hound || broken) return;
     const from = players.calm[calmIndex];
     calmIndex = (calmIndex + 1) % players.calm.length;
     const to = players.calm[calmIndex];
     if (to === from) play(to); else switchTo(to, true);
   }
 
-  /** Make the right track the one that sounds: the high one of the Wake's level, else the calm one whose turn it is. */
+  /** Make the right track the one that sounds: the title track at the main menu, else the Hound's while it hunts, else the high one of the Wake's level, else the calm one whose turn it is. */
   function syncTracks() {
     if (!players || broken || !on || !ctx) return;
-    const want = tense ? players.high[tense - 1] : players.calm[calmIndex];
-    if (want !== current) switchTo(want);
+    const want = title && players.title ? players.title : hound && players.hound ? players.hound : tense ? players.high[tense - 1] : players.calm[calmIndex];
+    // The title track left starts from its top if the menu is ever shown again, and the Hound's when the next Hound comes.
+    if (want !== current) switchTo(want, current === players.title || current === players.hound);
     else if (want.el.paused) play(want);
   }
 
@@ -415,6 +421,18 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       const level = Math.max(0, Math.min(tracks?.high.length ?? 0, Math.floor(Number(next)) || 0));
       if (tense === level) return;
       tense = level;
+      if (unlocked) syncTracks();
+    },
+    /** The main menu is up (true) or gone: its track plays in place of the others while it is. Only matters where there is a title track. */
+    setTitle(next) {
+      if (title === !!next) return;
+      title = !!next;
+      if (unlocked) syncTracks();
+    },
+    /** The Hound is hunting the player (true) or not: its track plays in place of the calm and the high ones while it is. Only matters where there is a Hound track. */
+    setHound(next) {
+      if (hound === !!next) return;
+      hound = !!next;
       if (unlocked) syncTracks();
     },
     /** The recorded track sounding now (its URL), or null (none has started, or they cannot be played): for checks. */

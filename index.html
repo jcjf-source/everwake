@@ -1,28 +1,10 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <!-- The loading screen's own look, inline, so it is there on the first paint (before any stylesheet or script). -->
-  <style>
-    #loader { position: fixed; inset: 0; z-index: 1000; pointer-events: none; display: grid; place-content: center; justify-items: center; gap: 1.4rem;
-      background: radial-gradient(ellipse 70% 60% at 50% 45%, #1c2722, #0d1412 70%); color: #e8dfc8;
-      font-family: "Crimson Text", "Palatino Linotype", Palatino, Georgia, serif; transition: opacity 0.6s ease, visibility 0s linear 0.6s; }
-    #loader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
-    .loader__mark { margin: 0; font-size: clamp(2rem, 7vw, 3.4rem); font-weight: 400; letter-spacing: 0.4em; padding-left: 0.4em; color: #ecd08c;
-      text-shadow: 0 0 24px rgba(236, 208, 140, 0.25); }
-    .loader__bar { position: relative; width: min(22rem, 70vw); height: 6px; border-radius: 999px; overflow: hidden;
-      background: rgba(201, 169, 92, 0.14); box-shadow: inset 0 0 0 1px rgba(201, 169, 92, 0.42); }
-    .loader__fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit;
-      background: linear-gradient(90deg, #8a6f34, #c9a95c 50%, #ecd08c); box-shadow: 0 0 12px rgba(236, 208, 140, 0.55);
-      transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
-    .loader__fill::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
-      background: linear-gradient(90deg, transparent, rgba(255, 246, 222, 0.7), transparent); transform: translateX(-100%);
-      animation: loader-sheen 1.6s ease-in-out infinite; }
-    @keyframes loader-sheen { to { transform: translateX(100%); } }
-    .loader__line { margin: 0; min-height: 1.4em; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 0.85rem;
-      letter-spacing: 0.08em; color: #a3afa8; }
-    @media (prefers-reduced-motion: reduce) { .loader__fill { transition: none; } .loader__fill::after { animation: none; display: none; } #loader { transition: none; } }
-  </style>
+  <!-- The main menu is the first thing painted (it is the loading screen too): its face and its painting, early. -->
+  <link rel="preload" href="assets/fonts/CrimsonText-Regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="assets/fonts/CrimsonText-SemiBold.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="assets/sanctuary/sanctuary.webp" as="image" type="image/webp">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1b2420">
@@ -39,33 +21,84 @@
   <link rel="stylesheet" href="css/pack.css">
   <link rel="stylesheet" href="css/log.css">
   <link rel="stylesheet" href="css/sanctuary.css">
+  <link rel="stylesheet" href="css/title.css">
 </head>
 <body>
-  <!-- Loading: the name, a gold bar the game moves on at each stage of starting (src/main.js), and what it is doing. -->
-  <div id="loader" role="progressbar" aria-label="Loading Everwake" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-    <p class="loader__mark">EVERWAKE</p>
-    <div class="loader__bar"><span class="loader__fill"></span></div>
-    <p class="loader__line">Waking the land…</p>
-  </div>
+  <!-- The main menu (ui/savePanels.js createStartPanel; css/title.css): the game's name over the sanctuary's painting,
+       and under it the way in: Continue (or Begin, in a new world), New world, Import save. It is the loading
+       screen too: the script below opens it at once, with a bar along its foot that the game moves on as it
+       starts (src/main.js), and the way in is shown once the game is ready (data-loading is taken off). -->
+  <dialog id="start-dialog" class="start-dialog" aria-labelledby="start-title" data-loading>
+    <div class="title-art" aria-hidden="true">
+      <!-- The painting alone, there from the first paint; then the same with its lights (render/sanctuaryScene.js), once the game has them. -->
+      <svg class="title-art__scene" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false"><image href="assets/sanctuary/sanctuary.webp" x="0" y="0" width="1600" height="1000" preserveAspectRatio="xMidYMid slice"/></svg>
+      <svg id="start-scene" class="title-art__scene title-art__scene--living" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false"></svg>
+      <div class="title-art__shade"></div>
+      <div class="title-art__motes"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="title-screen">
+      <header class="title-head">
+        <h2 id="start-title" class="title-mark">Everwake</h2>
+        <div class="title-rule" aria-hidden="true"><span></span><i></i><span></span></div>
+        <p class="title-tag">Set out. Map the wilds. Return wiser.</p>
+      </header>
+      <div class="title-body">
+        <div class="title-menu">
+          <button type="button" id="start-continue" class="title-item">Continue</button>
+          <button type="button" id="start-new" class="title-item">New world</button>
+          <button type="button" id="start-import" class="title-item">Import save</button>
+          <p id="start-link" class="title-note" hidden></p>
+          <p id="start-message" class="title-note title-note--message" aria-live="polite"></p>
+        </div>
+      </div>
+      <button type="button" id="start-sound" class="title-sound" aria-pressed="true" title="Turn the music and every sound on or off">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+          <path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4Z" fill="currentColor"/>
+          <path class="title-sound__waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <path class="title-sound__cross" d="m15.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span id="start-sound-text">Sound on</span>
+      </button>
+    </div>
+    <!-- Loading: a gold bar along the foot, and what the game is doing. Gone once the game is ready. -->
+    <div id="start-loading" class="title-loading" role="progressbar" aria-label="Loading Everwake" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <p class="title-loading__line">Waking the land…</p>
+      <div class="title-loading__bar"><span class="title-loading__fill"></span></div>
+    </div>
+  </dialog>
   <script>
-    // The bar: `everwakeLoading.to(0.5, 'Reading the land…')` moves it on (src/main.js); between stages it
-    // creeps a little towards the next, so it never looks stuck; `done()` fills it and fades the screen.
+    // The menu is opened here, before the game is fetched, so it is what the page is first seen as. The bar:
+    // `everwakeLoading.to(0.5, 'Reading the land…')` moves it on (src/main.js); between stages it creeps a little
+    // towards the next, so it never looks stuck; `done()` fills it, and the bar gives way to the menu's choices.
     (function () {
-      var el = document.getElementById('loader');
-      var fill = el.querySelector('.loader__fill');
-      var line = el.querySelector('.loader__line');
-      var at = 0.04, ceiling = 0.12, done = false;
+      var dialog = document.getElementById('start-dialog');
+      var el = document.getElementById('start-loading');
+      var fill = el.querySelector('.title-loading__fill');
+      var line = el.querySelector('.title-loading__line');
+      var at = 0.04, ceiling = 0.12, done = false, t0 = Date.now();
+      try { dialog.showModal(); } catch (e) { /* an old browser: the game opens it when it is ready */ }
+      // The painting fades in once it has come (css/title.css).
+      var art = new Image();
+      art.onload = art.onerror = function () { dialog.setAttribute('data-painted', ''); };
+      art.src = 'assets/sanctuary/sanctuary.webp';
       function show() { fill.style.width = (at * 100).toFixed(1) + '%'; el.setAttribute('aria-valuenow', String(Math.round(at * 100))); }
       var creep = setInterval(function () { if (done) return; at = Math.min(ceiling, at + (ceiling - at) * 0.08 + 0.001); show(); }, 120);
       show();
+      function ready() {
+        dialog.removeAttribute('data-loading');
+        el.setAttribute('aria-hidden', 'true');
+        // The way in takes the focus, unless something else is up in front (the recovery screen).
+        if (dialog.open && !document.querySelector('dialog[open]:not(#start-dialog)')) document.getElementById('start-continue').focus({ preventScroll: true });
+      }
       window.everwakeLoading = {
         to: function (p, text) { if (done) return; at = Math.max(at, p); ceiling = Math.min(0.97, p + 0.12); if (text) line.textContent = text; show(); },
+        // (Not before the name has had a moment to arrive: the choices follow it, however fast the start.)
         done: function () {
-          if (done) return; done = true; clearInterval(creep); at = 1; show(); line.textContent = '';
-          setTimeout(function () { el.classList.add('is-done'); setTimeout(function () { el.remove(); }, 700); }, 220);
+          if (done) return; done = true; clearInterval(creep); at = 1; show();
+          setTimeout(ready, Math.max(220, 1300 - (Date.now() - t0)));
         },
         // Startup failed: out of the way of the error panel at once.
-        fail: function () { done = true; clearInterval(creep); el.remove(); },
+        fail: function () { done = true; clearInterval(creep); dialog.removeAttribute('data-loading'); if (dialog.open) dialog.close(); },
       };
     })();
   </script>
@@ -265,21 +298,6 @@
       </div>
       <p id="save-message" class="pack-message" aria-live="polite"></p>
     </form>
-  </dialog>
-
-  <dialog id="start-dialog" class="world-dialog start-dialog" aria-labelledby="start-title" aria-describedby="start-summary">
-    <div class="world-dialog__form">
-      <h2 id="start-title">Welcome back</h2>
-      <p id="start-summary" class="world-dialog__current"></p>
-      <p id="start-detail" class="world-dialog__note"></p>
-      <p id="start-link" class="world-dialog__note start-link" hidden></p>
-      <p id="start-message" class="pack-message" aria-live="polite"></p>
-      <div class="world-dialog__actions">
-        <button type="button" id="start-import" class="hud-button">Import save</button>
-        <button type="button" id="start-new" class="hud-button">New world</button>
-        <button type="button" id="start-continue" class="hud-button hud-button--primary">Continue</button>
-      </div>
-    </div>
   </dialog>
 
   <dialog id="recovery-dialog" class="world-dialog recovery-dialog" aria-labelledby="recovery-title" aria-describedby="recovery-reason">
