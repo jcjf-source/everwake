@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The water mirrors the sky
+- **The sun no longer lies on the water as a hard patch.** The water was polished almost to a mirror (roughness 0.07), so the sun showed only where a wave faced it exactly: white specks that came and went as the map turned, and flat colour everywhere else. Open water is now ruffled (roughness 0.17 where it lies glassy to 0.3 under a gust, `fRoughness`), so the sun spreads into a broad, soft path of glitter (`glint: [0.07, 0.4]`).
+- **Every wave mirrors a little of the sky** (`fLight`, `SKY_GAIN`): Fresnel by the wave's slope, paler towards the horizon, warm towards the sun, in the hemisphere light's colour (`uSkyCol`, `uSunCol`), so it greys in a storm and warms as the Wake climbs. From every side the water now has a sheen.
+- The sparkles come in a wide band about the sun's path (power 9, was 48). All three water qualities; no new texture or pass. src/render/glTerrain.js.
+
 ### Thunder you can hear
 - **Thunder was lost under the rain.** It played on every strike, but its roll was white noise kept under about 340 Hz, which has little power left in it, and each burst died within a second: rendered offline over a storm's rain it raised the level by about 3 dB for one second, then nothing. The roll's bursts are now raised (`RUMBLE_GAIN`), last (long falls), and come one after another along 3 to 5.5 s; every strike also has a tear through the middle of the hearing (a band from about 1 kHz down to 240 Hz), so it carries on small speakers; the crack of a near strike is louder. The same render now stands about 7 dB over the rain in its first second and rolls for some three. src/audio/ambience.js `thunder`, `rumble`.
 

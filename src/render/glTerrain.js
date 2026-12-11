@@ -351,6 +351,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     uSnow: { value: colour(206, 205, 196) },
     // The water (waterMat): towards the sun, and its colours from shallow to deep, calm and in a storm (linear).
     uSunDir: { value: SUN_FROM.clone() },
+    // The sky the water mirrors and the sun's colour on it: the lights' own colours, so mood() moves them.
+    uSkyCol: { value: hemi.color },
+    uSunCol: { value: sun.color },
     uAbsorb: { value: new THREE.Vector3(1.6, 0.55, 0.38) },
     uShallow: { value: colour(...WATER_CALM[0], 0.85) },
     uDeep: { value: colour(...WATER_CALM[3], 0.85) },
@@ -455,19 +458,22 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    *  - Waves: four trains crossing at no simple ratio, their phases warped by noise so nothing repeats,
    *    and fine ripples; built as a world-space normal and turned into view space (so they stay on the
    *    ground when the map turns). Calmer right at the shore. A storm raises their pace and height.
-   *  - Glints: three's own sun specular on polished open water (roughness 0.07), under a soft ceiling
-   *    (glint), and sparkles only along the sun's path on the water.
+   *  - The sky in it: every wave mirrors a little of the sky (uSkyCol, the hemisphere light's colour), more
+   *    where its face leans away from the eye, so the water has a sheen from every side (fLight).
+   *  - Glints: three's own sun specular on ruffled open water (roughness 0.17 glassy … 0.3 under a gust),
+   *    so the sun lies on it as a broad path of glitter, not a hard patch; kept low under a soft ceiling
+   *    (glint). Sparkles come and go in a wide band about that path.
    *  - Foam: lines that run in towards known shores and break up, a wet sheen at the edge, whitecaps on
    *    crests in a storm; foam is matte (fRoughness).
    *  - Light through the crests: a warm glow, looking towards the low western sun (fLight).
    *  - Caustics: a faint, warped shimmer where it is shallow.
    * Time is uWaterTime (0 with reduced motion: the water holds still).
    */
-  const waterMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.07, metalness: 0.05 }), U, {
-    glint: [0.38, 0.32],
+  const waterMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.2, metalness: 0.05 }), U, {
+    glint: [0.07, 0.4],
     vDecl: `attribute float aShoreD; attribute float aDepth; attribute vec2 aShoreDir; varying float vShoreD; varying float vDepth; varying vec2 vShoreDir;\n${PLACE_DECL}`,
     vBegin: `vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir;\n${PLACE}`,
-    fDecl: `uniform float uWaterTime; uniform float uStorm; uniform float uWaterQ; uniform vec3 uSunDir; uniform vec3 uAbsorb;
+    fDecl: `uniform float uWaterTime; uniform float uStorm; uniform float uWaterQ; uniform vec3 uSunDir; uniform vec3 uAbsorb; uniform vec3 uSkyCol; uniform vec3 uSunCol;
   uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uShallowStorm; uniform vec3 uDeepStorm;
   varying float vShoreD; varying float vDepth; varying vec2 vShoreDir;\n${PLACE_DECL}\n${NOISE}
   // The gap between the nearest two of a field of drifting points: small along the cells' edges.
@@ -482,6 +488,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }
     return d2 - d1;
   }
+  const float SKY_GAIN = 0.5;
   const mat2 ROT = mat2(0.8, 0.6, -0.6, 0.8);
   float fbmR(vec2 p){
     float s = 0.0, a = 0.5;
@@ -535,6 +542,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     vec4 wv = waves(wP, uWaterTime, uStorm);
     float wCrest = wv.w;
     float wFoam = 0.0;
+    float wRough = uWaterQ > 0.5 ? gust(wP, uWaterTime) : 0.5;
     {
       float t = uWaterTime, d = vShoreD;
       vec3 shallow = mix(uShallow, uShallowStorm, uStorm), deep = mix(uDeep, uDeepStorm, uStorm);
@@ -557,11 +565,11 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       c = mix(c, c * 1.3 + 0.04, wet * 0.5);
       diffuseColor.rgb = mix(c, vec3(0.72, 0.78, 0.75), wFoam);
     }`,
-    // Open water polished, foam matte; a storm roughens it all a little.
-    fRoughness: 'roughnessFactor = mix(0.07, 0.55, wFoam) + 0.06 * uStorm;',
+    // Open water is ruffled, not a mirror: the sun spreads into a path of glitter, tighter where the water lies glassy
+    // and broader under a gust; foam is matte; a storm roughens it all a little.
+    fRoughness: 'roughnessFactor = mix(mix(0.17, 0.3, wRough), 0.55, wFoam) + 0.06 * uStorm;',
     // The waves' slope as a world normal, turned into view space; calmer right at the shore.
     fNormal: `vec3 wN;
-    float wRough = uWaterQ > 0.5 ? gust(wP, uWaterTime) : 0.5;
     {
       float wind = max(wRough, uStorm);
       vec2 micro = uWaterQ > 1.5
@@ -581,9 +589,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     fEmissive: `{
       if (uWaterQ > 0.5) {
         vec3 V = normalize(vWp - cameraPosition);
-        float path = pow(max(dot(reflect(V, wN), uSunDir), 0.0), 48.0);
+        float path = pow(max(dot(reflect(V, wN), uSunDir), 0.0), 9.0);
         float g = vn(ROT * wP * 26.0 + uWaterTime * vec2(0.9, -0.6)) * vn(wP * 19.0 - uWaterTime * vec2(0.5, 0.8));
-        totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.82, 0.95, g) * path * (0.25 + 0.75 * wRough) * (1.0 - 0.8 * uStorm) * (1.0 - wFoam) * 0.6;
+        totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.8, 0.95, g) * path * (0.25 + 0.75 * wRough) * (1.0 - 0.8 * uStorm) * (1.0 - wFoam) * 0.45;
       }
     }`,
     // Light through the crests: a warm glow when looking towards the low western sun, most where it is thin.
@@ -594,6 +602,19 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         float sss = pow(toward, 4.0) * (0.4 + 0.6 * wCrest) * (0.35 + 0.65 * exp(-vDepth * 1.5)) * (1.0 - 0.6 * uStorm);
         reflectedLight.indirectDiffuse += vec3(0.55, 0.42, 0.22) * sss * 0.06;
       }
+      // The sky in the water: every wave mirrors a little of it, more where its face leans away from the eye
+      // (Schlick's Fresnel, eased so it shows from the map's high eye), paler towards the horizon and warm
+      // towards the sun. The sun's glitter is then the brightest part of a sheen, not a patch on flat colour.
+      vec3 E = normalize(cameraPosition - vWp);
+      vec3 R = reflect(-E, wN);
+      float fres = 0.02 + 0.98 * pow(1.0 - max(dot(wN, E), 0.0), 4.0);
+      float up = clamp(R.y, 0.0, 1.0);
+      vec3 sky = uSkyCol * vec3(0.82, 1.0, 1.03) * mix(1.25, 0.55, up);
+      float sunward = max(dot(R, uSunDir), 0.0);
+      sky += uSunCol * (0.3 * pow(sunward, 6.0) + 0.04 * sunward * sunward) * (1.0 - 0.7 * uStorm);
+      float mirror = fres * (1.0 - wFoam) * SKY_GAIN;
+      reflectedLight.directDiffuse *= 1.0 - 0.5 * mirror;
+      reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * (1.0 - 0.5 * mirror) + sky * mirror;
     }`,
   });
   // The water's hexes under the surface: only their sides show, where the water meets fog or the map's edge.
