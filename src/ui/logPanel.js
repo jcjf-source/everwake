@@ -1,30 +1,89 @@
 /**
- * The Journal dialog: the places known and not yet searched, nearest first
- * with the way to each (ui/journalAgenda.js), then every place discovered and
- * what came of it, newest first. Tapping either closes the dialog and hands
- * its hex to `onPick` (main.js centres the view on it). Text comes from poiText.js.
+ * The Log dialog: what the wanderer keeps written down, in tabs down its left
+ * side (the Pack's look: css/log.css).
+ *  - Quests: a new wanderer's first quests (ui/questText.js questLog), each with
+ *    a pip that turns gold when it is done.
+ *  - Journal: the places known and not yet searched, nearest first with the way
+ *    to each (ui/journalAgenda.js), then every place discovered and what came of
+ *    it, newest first. Tapping either closes the dialog and hands its hex to
+ *    `onPick` (main.js centres the view on it). Text comes from poiText.js.
+ * It opens on Quests while any is still to do and on the Journal after that,
+ * until a tab is chosen; then it opens on the tab last chosen.
  */
 import { journalText, journalWhen, describeJournalSummary } from './poiText.js';
 import { agendaHeading, agendaMore } from './journalAgenda.js';
 import { scriptPage } from './scriptText.js';
 
 /**
- * @param {{ button: HTMLButtonElement, dialog: HTMLDialogElement, list: HTMLOListElement, summary: HTMLElement, script?: HTMLElement,
+ * @param {{ button: HTMLButtonElement, dialog: HTMLDialogElement, subtitle?: HTMLElement,
+ *   tabs: Record<'quests'|'journal', HTMLButtonElement>, panels: Record<'quests'|'journal', HTMLElement>,
+ *   quests: { list: HTMLElement, note: HTMLElement },
+ *   list: HTMLOListElement, summary: HTMLElement, script?: HTMLElement,
  *   agenda?: { section: HTMLElement, heading: HTMLElement, list: HTMLElement, more: HTMLElement } }} el
+ *   `subtitle`: the line beside the title, saying what the open tab holds.
  *   `script`: where the page on the wardens' marks goes (ui/scriptText.js); `handlers.game` gives the game it reads.
  *   `agenda`: where the places still to search go; `handlers.agenda` gives them (ui/journalAgenda.js agendaOf).
  *   The dialog's Close button is a `method="dialog"` submit, so it needs no handler.
  * @param {{
+ *   quests: () => { quests: ReadonlyArray<{ id: string, title: string, how: string, insight: number, done: boolean }>, left: number, note: string },
  *   entries: () => ReadonlyArray<{ turn: number, type: string, at: {q:number,r:number} }>,
  *   onPick: (h: {q:number,r:number}) => void,
  *   onOpen?: () => void,
  * }} handlers `onOpen` runs before the dialog shows (main.js stops travel there).
  */
-export function createJournalPanel(el, handlers) {
+export function createLogPanel(el, handlers) {
+  const TABS = Object.keys(el.tabs);
+  const SUBTITLE = { quests: 'What there is to do', journal: 'Places found and what came of them · tap one to look at it' };
+  /** The tab the player last chose, or null while the Log still chooses for them. */
+  let chosen = null;
+  let tab = TABS[0];
   /** Entries as last rendered (newest first), so a click maps to its hex. */
   let shown = [];
   /** The agenda's rows as last rendered. */
   let agendaShown = [];
+
+  function showTab(id) {
+    tab = id;
+    for (const t of TABS) {
+      const on = t === id;
+      el.tabs[t].setAttribute('aria-selected', String(on));
+      el.tabs[t].tabIndex = on ? 0 : -1;
+      el.panels[t].hidden = !on;
+    }
+    if (el.subtitle) el.subtitle.textContent = SUBTITLE[id] ?? '';
+  }
+
+  function renderQuests() {
+    const log = handlers.quests();
+    // The count of quests still to do, on the tab.
+    if (log.left > 0) el.tabs.quests.dataset.badge = String(log.left);
+    else delete el.tabs.quests.dataset.badge;
+    el.quests.note.textContent = log.note;
+    el.quests.list.replaceChildren(...log.quests.map((q) => {
+      const li = document.createElement('li');
+      li.className = 'log-quest';
+      li.dataset.done = String(q.done);
+      const pip = document.createElement('span');
+      pip.className = 'log-quest__pip';
+      pip.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('span');
+      name.className = 'log-quest__name';
+      name.textContent = q.title;
+      const state = document.createElement('span');
+      state.className = 'sr-only';
+      state.textContent = q.done ? 'Done: ' : 'To do: ';
+      name.prepend(state);
+      const reward = document.createElement('span');
+      reward.className = 'log-quest__reward';
+      reward.textContent = `+${q.insight} insight`;
+      const how = document.createElement('span');
+      how.className = 'log-quest__how';
+      how.textContent = q.how;
+      li.append(pip, name, reward, how);
+      return li;
+    }));
+    return log;
+  }
 
   function renderAgenda() {
     if (!el.agenda) return;
@@ -59,7 +118,7 @@ export function createJournalPanel(el, handlers) {
     }));
   }
 
-  function render() {
+  function renderJournal() {
     const entries = handlers.entries();
     el.summary.textContent = describeJournalSummary(entries);
     renderAgenda();
@@ -98,9 +157,17 @@ export function createJournalPanel(el, handlers) {
     el.list.hidden = shown.length === 0;
   }
 
+  /** Both tabs are drawn, so changing tab is only a matter of showing the other. */
+  function render() {
+    const log = renderQuests();
+    renderJournal();
+    return log;
+  }
+
   function open() {
     handlers.onOpen?.();
-    render();
+    const log = render();
+    showTab(chosen ?? (log.left > 0 ? 'quests' : 'journal'));
     if (typeof el.dialog.showModal === 'function') el.dialog.showModal();
     else el.dialog.setAttribute('open', '');
   }
@@ -111,6 +178,19 @@ export function createJournalPanel(el, handlers) {
   }
 
   el.button.addEventListener('click', open);
+  for (const t of TABS) {
+    el.tabs[t].addEventListener('click', () => { chosen = t; showTab(t); });
+    // Up and down (and left and right) move along the tabs, as a tab list should.
+    el.tabs[t].addEventListener('keydown', (e) => {
+      const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      const next = TABS[(TABS.indexOf(t) + step + TABS.length) % TABS.length];
+      chosen = next;
+      showTab(next);
+      el.tabs[next].focus();
+    });
+  }
   // Tapping the backdrop (outside the form) closes the dialog.
   el.dialog.addEventListener('click', (e) => {
     if (e.target === el.dialog) close();
@@ -132,6 +212,8 @@ export function createJournalPanel(el, handlers) {
 
   return {
     get isOpen() { return el.dialog.open; },
+    /** The tab shown: 'quests' or 'journal'. */
+    get tab() { return tab; },
     /** Re-render if open. */
     refresh() {
       if (el.dialog.open) render();

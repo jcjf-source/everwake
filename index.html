@@ -37,6 +37,7 @@
   <link rel="stylesheet" href="css/weapon.css">
   <link rel="stylesheet" href="css/hud-craft.css">
   <link rel="stylesheet" href="css/pack.css">
+  <link rel="stylesheet" href="css/log.css">
   <link rel="stylesheet" href="css/sanctuary.css">
 </head>
 <body>
@@ -110,8 +111,8 @@
           <path d="M9 4v13.8M15 6.2V20" stroke="currentColor" stroke-width="1.6"/>
         </svg>
       </button>
-      <button type="button" id="journal-button" class="hud-button hud-button--icon" aria-haspopup="dialog"
-              aria-label="Journal" title="Journal: places discovered and what you found">
+      <button type="button" id="log-button" class="hud-button hud-button--icon" aria-haspopup="dialog"
+              aria-label="Log" title="Log: your quests, and the journal of places found">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
           <path d="M5 4.5h10.5a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
           <path d="M5 17.5a2 2 0 0 1 2-2h10.5M8.5 8.5h6M8.5 11.5h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/>
@@ -133,10 +134,21 @@
         </span>
       </div>
       <p id="inventory-status" class="hud-status hud-status--inventory"></p>
-      <section id="quests" class="hud-quests" aria-labelledby="quests-title" hidden>
-        <h2 id="quests-title" class="hud-quests__title"></h2>
-        <ul id="quests-list" class="hud-quests__list"></ul>
-      </section>
+      <!-- A Heart carried (ui/hud.js showCarried): what it is and what to do with it, on a hover, a tap or focus. -->
+      <div id="carried" class="hud-carried" hidden>
+        <button type="button" id="carried-button" class="hud-carried__button" aria-expanded="false" aria-controls="carried-card">
+          <span class="hud-carried__gem" aria-hidden="true"></span>
+          <span class="hud-carried__text">
+            <span id="carried-label" class="hud-carried__label"></span>
+            <span id="carried-todo" class="hud-carried__todo"></span>
+          </span>
+          <span class="hud-carried__info" aria-hidden="true">i</span>
+        </button>
+        <div id="carried-card" class="hud-carried__card" role="tooltip">
+          <p id="carried-title" class="hud-carried__title"></p>
+          <ul id="carried-lines" class="hud-carried__lines"></ul>
+        </div>
+      </div>
     </section>
 
     <nav class="hud-pack" aria-label="Pack and healing">
@@ -182,6 +194,8 @@
 
     <!-- A fall (render/fall.js): the edges darken as the camera closes in, then the screen goes dark. -->
     <div id="fall-veil" class="fall-veil" hidden></div>
+    <!-- A Wakestorm striking (ui/quake.js stormFlash): the screen whites out, and clears over a couple of seconds. -->
+    <div id="storm-flash" class="storm-flash" aria-hidden="true" hidden></div>
 
     <noscript>
       <p class="noscript">Everwake needs JavaScript enabled to run.</p>
@@ -318,20 +332,53 @@
     </form>
   </dialog>
 
-  <dialog id="journal-dialog" class="world-dialog journal-dialog" aria-labelledby="journal-dialog-title">
-    <form class="world-dialog__form" method="dialog">
-      <h2 id="journal-dialog-title">Journal</h2>
-      <p id="journal-summary" class="world-dialog__current"></p>
-      <section id="journal-agenda" class="journal-agenda" aria-labelledby="journal-agenda-heading" hidden>
-        <h3 id="journal-agenda-heading" class="journal-agenda__heading"></h3>
-        <ul id="journal-agenda-list" class="journal-agenda__list"></ul>
-        <p id="journal-agenda-more" class="journal-agenda__more"></p>
-      </section>
-      <section id="journal-script" class="journal-script" aria-label="The wardens' marks" hidden></section>
-      <ol id="journal-list" class="journal-list" reversed></ol>
-      <p class="world-dialog__note">What happened, newest first. Tap a place to look at it.</p>
-      <div class="world-dialog__actions">
-        <button type="submit" id="journal-close" class="hud-button">Close</button>
+  <!-- The Log (ui/logPanel.js): the quests and the journal, in tabs down its left side; the Pack's look (css/log.css). -->
+  <dialog id="log-dialog" class="world-dialog pack-dialog log-dialog" aria-labelledby="log-dialog-title">
+    <form class="pack-table log-table" method="dialog">
+      <header class="pack-table__head">
+        <div class="pack-table__titles">
+          <h2 id="log-dialog-title" class="pack-table__title">Log</h2>
+          <p id="log-subtitle" class="pack-table__sub"></p>
+        </div>
+        <button type="submit" id="log-close" class="hud-button pack-table__close" aria-label="Close log" title="Close log">&times;</button>
+      </header>
+
+      <div class="log-table__main">
+        <div class="log-tabs" role="tablist" aria-label="Log" aria-orientation="vertical">
+          <button type="button" id="log-tab-quests" class="log-tab" role="tab" aria-controls="log-quests" aria-selected="true">
+            <svg class="log-tab__icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+              <path d="M12 3.5 20.5 12 12 20.5 3.5 12Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              <path d="m8.6 12.2 2.4 2.4 4.4-4.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="log-tab__label">Quests</span>
+          </button>
+          <button type="button" id="log-tab-journal" class="log-tab" role="tab" aria-controls="log-journal" aria-selected="false" tabindex="-1">
+            <svg class="log-tab__icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+              <path d="M5 4.5h10.5a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              <path d="M5 17.5a2 2 0 0 1 2-2h10.5M8.5 8.5h6M8.5 11.5h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+            </svg>
+            <span class="log-tab__label">Journal</span>
+          </button>
+        </div>
+
+        <section id="log-quests" class="log-panel" role="tabpanel" aria-labelledby="log-tab-quests">
+          <h3 class="pack-heading">Quests</h3>
+          <p id="quests-note" class="log-panel__note"></p>
+          <ul id="quests-list" class="log-quests"></ul>
+        </section>
+
+        <section id="log-journal" class="log-panel" role="tabpanel" aria-labelledby="log-tab-journal" hidden>
+          <h3 class="pack-heading">Journal</h3>
+          <p id="journal-summary" class="log-panel__note"></p>
+          <section id="journal-agenda" class="journal-agenda" aria-labelledby="journal-agenda-heading" hidden>
+            <h4 id="journal-agenda-heading" class="journal-agenda__heading"></h4>
+            <ul id="journal-agenda-list" class="journal-agenda__list"></ul>
+            <p id="journal-agenda-more" class="journal-agenda__more"></p>
+          </section>
+          <section id="journal-script" class="journal-script" aria-label="The wardens' marks" hidden></section>
+          <h4 class="log-panel__sub">What happened, newest first</h4>
+          <ol id="journal-list" class="journal-list" reversed></ol>
+        </section>
       </div>
     </form>
   </dialog>

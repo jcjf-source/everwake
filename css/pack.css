@@ -258,6 +258,19 @@
   text-transform: uppercase;
   color: var(--kind, var(--fog));
 }
+/* A piece that has come since the Pack was last looked at (ui/gearNews.js). */
+.pack-plate__new {
+  margin-left: auto;
+  padding: 0.05rem 0.4rem;
+  border-radius: 3px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #16140c;
+  background: var(--gold-hi);
+}
+.pack-plate__new + .pack-plate__rar, .pack-plate__new + .pack-plate__qty { margin-left: 0; }
 .pack-plate__body {
   display: flex;
   align-items: center;
@@ -307,16 +320,17 @@
 }
 
 /* ---------------------------------------------------------------- Relics */
+/* A grid, so every relic is one width: the last of an odd number does not stretch across the row. */
 .pack-relics {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
   gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .pack-relic {
-  flex: 1 1 14rem;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 0.55rem;

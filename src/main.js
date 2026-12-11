@@ -51,7 +51,7 @@ async function boot() {
     gatherText,
     { poiState },
     poiText,
-    { createJournalPanel },
+    { createLogPanel },
     { enemyIntent, inSanctuaryWard },
     enemyText,
     { ENEMY_TYPES },
@@ -106,8 +106,9 @@ async function boot() {
     wispArt,
     { isPassOpen },
     questText,
+    gearNews,
     { createAmbience, thunderDelayMs },
-    { quake, quakeFor },
+    { quake, quakeFor, rumble, rumbleOf, stormFlash },
     fallArt,
     { weaponVerb, equippedIn, countOf },
   ] = await Promise.all([
@@ -133,7 +134,7 @@ async function boot() {
     import('./ui/gatherText.js'),
     import('./systems/pois.js'),
     import('./ui/poiText.js'),
-    import('./ui/journalPanel.js'),
+    import('./ui/logPanel.js'),
     import('./systems/enemies.js'),
     import('./ui/enemyText.js'),
     import('./data/enemies.js'),
@@ -188,6 +189,7 @@ async function boot() {
     import('./render/wispArt.js'),
     import('./systems/relics.js'),
     import('./ui/questText.js'),
+    import('./ui/gearNews.js'),
     import('./audio/ambience.js'),
     import('./ui/quake.js'),
     import('./render/fall.js'),
@@ -437,6 +439,8 @@ async function boot() {
   // `towards` (W07) is that site while the walk goes on in legs until it is in reach.
   const ui = { hovered: null, selected: null, showCoords: false, preview: null, noWay: null, travelTarget: null, towards: null };
   let readoutText = text.MOVE_HINT;
+  /** Gear gained since the Pack was last looked at (ui/gearNews.js): item ids. Not saved: a reload forgets it. */
+  const newGear = new Set();
   /** How many things the expedition has kept for good, as last shown, and the readout line that told of the latest. */
   let keptSeen = 0;
   let keptText = null;
@@ -543,7 +547,10 @@ async function boot() {
       quake(document.getElementById('app'), kind, { motion, vibrate: (p) => navigator.vibrate?.(p) });
       if (e.type === 'wakestormWarned') ambience.inhale();
       else if (e.type === 'wakestormNear') ambience.near(e.left);
-      else ambience.exhale(!!e.shelter);
+      else {
+        ambience.exhale(!!e.shelter);
+        stormFlash(document.getElementById('storm-flash'), { sheltered: !!e.shelter, motion });
+      }
     }
   }
 
@@ -555,7 +562,11 @@ async function boot() {
    * `was` is how things stood before it.
    */
   function tellTurn(action, events, was) {
+    // Gear the turn brought, out on an expedition (ui/gearNews.js): its sound, a title for a rare piece, and a mark in the Pack.
+    const gear = was.active && game.expedition.status === 'active' ? gearNews.gearGained(was.gear, gearNews.gearCounts(game.player.inventory)) : [];
+    for (const g of gear) newGear.add(g.id);
     sfx?.playAll(worldFx.worldSounds(action, events, {
+      gear: gear.length,
       terrain: world.tileAt(game.player.position)?.terrain ?? null,
       turn: game.clock.turn,
       kept: keptCount() - was.kept,
@@ -564,7 +575,7 @@ async function boot() {
     // A tier is a first when no expedition before this one reached it (this one is in the history only once it has ended).
     const tier = events.find((e) => e.type === 'tierEntered');
     const before = game.expedition.status === 'active' ? game.progress.history : game.progress.history.slice(0, -1);
-    momentCard.show(worldFx.momentOf(events, { firstTier: !!tier && before.every((r) => (r.deepest ?? 0) < tier.index) }));
+    momentCard.show(worldFx.momentOf(events, { gear, firstTier: !!tier && before.every((r) => (r.deepest ?? 0) < tier.index) }));
     if (motion && !was.inBattle) {
       const added = mapFxArt.mapFxFromEvents(events, performance.now(), { playerAt: game.player.position });
       if (added.length) mapFx = [...mapFxArt.pruneMapFx(mapFx, performance.now()), ...added];
@@ -573,7 +584,7 @@ async function boot() {
 
   /** Perform one action through the turn pipeline. */
   function act(action) {
-    const was = { kept: keptCount(), inBattle: !!game.battle };
+    const was = { kept: keptCount(), inBattle: !!game.battle, active: game.expedition?.status === 'active', gear: gearNews.gearCounts(game.player.inventory) };
     const result = turns.perform(game, action);
     lastEvents = result.ok ? result.events : [];
     if (lastEvents.some((e) => e.type === 'wakeBand')) bandCrossed = true;
@@ -1159,19 +1170,24 @@ async function boot() {
       const hasUnslottedRelic = freeRelicSlot && iv.relics.some((r) => !r.slotted);
       const emptyGearSlots = new Set(iv.slots.filter((s) => !s.item).map((s) => s.slot));
       const hasEmptySlotGear = emptyGearSlots.size > 0 && iv.items.some((e) => emptyGearSlots.has(e.def.kind));
-      packBtn.toggleAttribute('data-badge', hasUnslottedRelic || hasEmptySlotGear);
+      // …or gear that has come since the Pack was last looked at.
+      for (const id of newGear) if (!iv.items.some((e) => e.item === id)) newGear.delete(id);
+      packBtn.toggleAttribute('data-badge', hasUnslottedRelic || hasEmptySlotGear || newGear.size > 0);
     }
-    hud.showQuests(questText.questTracker(game));
+    // A quiet mark on the Log while there are quests in it that have not been looked at.
+    document.getElementById('log-button')?.toggleAttribute('data-badge', !seen.has('shown:log') && questText.questLog(game).left > 0);
     const actions = contextOptions();
     hud.showActions(actions.map(buttonFor));
     if (actions.some((o) => o.kind === 'camp') && game.clock.turn - game.expedition.startTurn >= 15) hints.once('camp', hintText.HINTS.camp);
     showWakeBar();
+    // The last turns before a Wakestorm: the ground shakes without a stop (not under a battle, where the count waits).
+    rumble(document.getElementById('app'), game.battle ? 0 : rumbleOf(wakestormOf(game)?.left, tuning.WAKESTORM.shake));
     showMusicMood();
     surface.requestRepaint();
     if (!gl?.hasWeather && weatherNow() !== skyKind) sky.requestRepaint();
     if (savePending && (!travel.active || game.battle || pendingEnd || sceneEvent(game) || scenePick(game))) flushSave();
     mapPanel.refresh();
-    journalPanel.refresh();
+    logPanel.refresh();
     inventoryPanel.refresh();
     // A battle (G08) is its own scene over the map, until it ends; a reload resumes it.
     if (game.battle) {
@@ -1233,6 +1249,9 @@ async function boot() {
     const wakingNow = anomalies.wakingOf(game);
     const heartNow = game.expedition.status === 'active'
       ? anomalyText.heartLine(game.expedition.heart ?? null, wakingNow, wakingNow ? hexDistance(game.player.position, wakingNow.heart) : 0) : null;
+    // A Heart carried: named in the status panel, with what it is and what to do behind a hover or a tap.
+    hud.showCarried(game.expedition.status === 'active' ? anomalyText.carriedHeartCard(game.expedition.heart ?? null, wakingNow,
+      wakingNow ? hexDistance(game.player.position, wakingNow.heart) : 0, { houndSlain: !!game.expedition.hound?.slain }) : null);
     wakeBar.show({
       wake: wakeText.wakeShown(wake), // in steps, never the exact count (ui/wakeText.js)
       band: bandAt(wake).id,
@@ -1453,9 +1472,11 @@ async function boot() {
       wait: document.getElementById('wait-button'),
       inventory: document.getElementById('inventory-status'),
       packArt: document.getElementById('pack-art'),
-      quests: document.getElementById('quests'),
-      questsTitle: document.getElementById('quests-title'),
-      questsList: document.getElementById('quests-list'),
+      carried: {
+        box: document.getElementById('carried'), button: document.getElementById('carried-button'),
+        label: document.getElementById('carried-label'), todo: document.getElementById('carried-todo'),
+        title: document.getElementById('carried-title'), lines: document.getElementById('carried-lines'),
+      },
       health: document.getElementById('health-status'),
       actions: document.getElementById('context-actions'),
       // What can be done here is shown in three places (ui/hud.js showActions).
@@ -2197,13 +2218,17 @@ async function boot() {
     },
   );
 
-  // Journal: places discovered and what came of them; tap one to look there.
+  // The Log: the quests, and the journal of places discovered and what came of them (tap one to look there).
   const { agendaOf } = await import('./ui/journalAgenda.js');
 
-  const journalPanel = createJournalPanel(
+  const logPanel = createLogPanel(
     {
-      button: document.getElementById('journal-button'),
-      dialog: document.getElementById('journal-dialog'),
+      button: document.getElementById('log-button'),
+      dialog: document.getElementById('log-dialog'),
+      subtitle: document.getElementById('log-subtitle'),
+      tabs: { quests: document.getElementById('log-tab-quests'), journal: document.getElementById('log-tab-journal') },
+      panels: { quests: document.getElementById('log-quests'), journal: document.getElementById('log-journal') },
+      quests: { list: document.getElementById('quests-list'), note: document.getElementById('quests-note') },
       list: document.getElementById('journal-list'),
       summary: document.getElementById('journal-summary'),
       script: document.getElementById('journal-script'),
@@ -2215,6 +2240,7 @@ async function boot() {
       },
     },
     {
+      quests: () => questText.questLog(game),
       entries: () => game.journal.entries,
       game: () => game,
       // The places known and not yet done with, as they are now, nearest first (ui/journalAgenda.js).
@@ -2223,8 +2249,12 @@ async function boot() {
         for (const e of game.journal.entries) if (e.type === 'discovered') places.set(`${e.at.q},${e.at.r}`, e.at);
         return agendaOf([...places.values()].map(poiInfo), player.position);
       },
-      // As with the map, travel would carry on behind the modal: stop it.
-      onOpen: () => travel.stop(),
+      // As with the map, travel would carry on behind the modal: stop it. The quests have now been looked at.
+      onOpen() {
+        travel.stop();
+        seen.mark('shown:log');
+        document.getElementById('log-button')?.removeAttribute('data-badge');
+      },
       onPick(h) {
         ui.preview = null;
         ui.noWay = null;
@@ -2263,6 +2293,9 @@ async function boot() {
     },
     {
       view: () => inventoryView(game),
+      // Gear that has come since the Pack was last looked at: tagged "New" until it is closed.
+      isNew: (id) => newGear.has(id),
+      onClose() { if (newGear.size) { newGear.clear(); refresh(); } },
       wanderer: () => wanderer.wandererOf(game),
       // As with the map, travel would carry on behind the modal: stop it.
       onOpen: () => travel.stop(),

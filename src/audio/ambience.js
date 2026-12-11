@@ -13,7 +13,7 @@
  *
  * **One-shots:** `thunder(distance)` (a crack, a tear and a rolling rumble when near, a softer
  * tear and the rumble far away; loud enough to stand over the storm's rain), and the Wakestorm's moments: `inhale()` when it is first felt,
- * `near(left)` (a heartbeat) at 3 and 1 turns left, and `exhale(sheltered)` when it strikes.
+ * `near(left)` (a heartbeat) at 5, 3 and 1 turns left, and `exhale(sheltered)` when it strikes.
  *
  * It makes its audio context on `unlock()` (a tap or a key press, as the music),
  * is silent whenever `isOn()` says so (the music's switch), and follows the
@@ -329,7 +329,7 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
       sub(30, 58, t, 3.4, 0.6, 0.35);
       return true;
     },
-    /** `left` turns to go (3 or 1): a heartbeat, harder at 1. */
+    /** `left` turns to go (5, 3 or 1): a heartbeat, harder at 1. */
     near(left = 3) {
       if (!ready()) return false;
       const t = ctx.currentTime + 0.02;

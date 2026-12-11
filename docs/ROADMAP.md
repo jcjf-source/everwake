@@ -171,6 +171,7 @@ A five-part polish review after the clarity pass, built:
 - [x] Scenes, picks, sanctuary, HUD and menus finished
 - [ ] Play it on a phone and a desktop by hand: the ribbons' and the cue's timing, the hint docking
 - [ ] Shadows still have many one-off values beyond the three elevations
+- [x] The Log (2026-12-11): the Journal and the quests in one dialog in the Pack's look, tabs down the left; the quests are off the status panel
 
 ## The sanctuary as a place (2026-12-10)
 Sanctuary A from the pack and sanctuary mockups.

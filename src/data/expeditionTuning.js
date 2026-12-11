@@ -97,7 +97,7 @@ export const GUARDIAN = Object.freeze({ attackPerBand: 2, reward: 'epic', cleari
  * Wake falls by `settle`.
  */
 export const WAKESTORM = Object.freeze({
-  at: 75, early: 30, earlyFrom: 55, earlyTo: 74, warn: 12, harm: 0.6, settle: 25,
+  at: 75, early: 30, earlyFrom: 55, earlyTo: 74, warn: 12, shake: 5, harm: 0.6, settle: 25,
   shelters: Object.freeze(['cave', 'ruins', 'waystone']),
 });
 

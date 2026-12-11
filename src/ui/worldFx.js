@@ -16,6 +16,7 @@
  */
 
 import { battleCardDef } from '../data/battleCards.js';
+import { GEAR_MOMENT_RARITIES } from './gearNews.js';
 import { QUESTS } from '../systems/quests.js';
 
 const HARD_GROUND = new Set(['hills', 'rocky', 'mountains']);
@@ -28,7 +29,7 @@ export function stepSound(terrain) {
 }
 
 /** What a fight leaves to the map's sounds: the ones about the expedition, not the blow. */
-const AFTER_A_FIGHT = new Set(['band', 'kept', 'relic', 'hound', 'pass']);
+const AFTER_A_FIGHT = new Set(['band', 'kept', 'relic', 'gear', 'hound', 'pass']);
 
 /**
  * The sounds of one turn.
@@ -37,10 +38,11 @@ const AFTER_A_FIGHT = new Set(['band', 'kept', 'relic', 'hound', 'pass']);
  * @param {{ terrain?: string | null, turn?: number, kept?: number, inBattle?: boolean }} [ctx]
  *   `terrain`: the ground stood on after it; `turn`: the clock's turn (which foot);
  *   `kept`: how many things it kept for good (systems/expedition.js keptOf);
- *   `inBattle`: it was an action in a fight, whose blows the battle scene sounds itself.
+ *   `inBattle`: it was an action in a fight, whose blows the battle scene sounds itself;
+ *   `gear`: how many pieces of gear it brought (ui/gearNews.js), which have a sound of their own.
  * @returns {Array<{ name: string, at: number, variant: number }>}
  */
-export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0, inBattle = false } = {}) {
+export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0, inBattle = false, gear = 0 } = {}) {
   const out = [];
   const add = (name, at = 0, variant = 0) => { if (!out.some((s) => s.name === name)) out.push({ name, at, variant }); };
   const fought = inBattle || events.some((e) => e.type === 'battleDefeated');
@@ -74,8 +76,9 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
     }
   }
   if (kept > 0) add('kept', 260);
-  // A relic's own sound already has the reward's three notes in it.
-  const trimmed = out.some((s) => s.name === 'relic') ? out.filter((s) => s.name !== 'reward') : out;
+  if (gear > 0) add('gear', 40);
+  // A relic's own sound already has the reward's three notes in it; gear's stands in their place.
+  const trimmed = out.some((s) => s.name === 'relic' || s.name === 'gear') ? out.filter((s) => s.name !== 'reward') : out;
   return inBattle ? trimmed.filter((s) => AFTER_A_FIGHT.has(s.name)).map((s) => ({ ...s, at: s.at + 500 })) : trimmed;
 }
 
@@ -120,8 +123,15 @@ function momentFor(e, { firstTier = false } = {}) {
   }
 }
 
+/** The title for gear a turn brought (ui/gearNews.js gearGained, rarest first): a rare piece or better only, or null. */
+export function gearMoment(gear = []) {
+  const best = gear.find((g) => GEAR_MOMENT_RARITIES.includes(g.rarity));
+  if (!best) return null;
+  return { kind: 'gear', kicker: `${best.rarity[0].toUpperCase()}${best.rarity.slice(1)} gear · in your pack`, title: best.name, tone: 'gold' };
+}
+
 /** Which kind of moment wins when a turn holds several (first wins). */
-export const MOMENT_ORDER = Object.freeze(['pass', 'heart', 'wakestorm', 'hound', 'mastery', 'quest', 'tier', 'waystone', 'band', 'setOut', 'goal']);
+export const MOMENT_ORDER = Object.freeze(['pass', 'heart', 'wakestorm', 'hound', 'mastery', 'quest', 'gear', 'tier', 'waystone', 'band', 'setOut', 'goal']);
 
 /**
  * What a new world's wanderer is there to do. It is told once, when the world is made and before
@@ -135,11 +145,12 @@ export const GOAL_MOMENT = Object.freeze({ kind: 'goal', kicker: '', title: GOAL
 /**
  * The moment of a turn, or null (most turns have none).
  * @param {Array<{ type: string }>} events
- * @param {{ firstTier?: boolean }} [ctx] `firstTier`: no expedition before this one reached the tier entered
+ * @param {{ firstTier?: boolean, gear?: Array<{ name: string, rarity: string }> }} [ctx] `firstTier`: no expedition before this one reached the tier entered;
+ *   `gear`: the gear the turn brought (ui/gearNews.js gearGained)
  * @returns {{ kind: string, kicker: string, title: string, tone: 'plain' | 'gold' | 'wake' | 'danger' } | null}
  */
 export function momentOf(events, ctx = {}) {
-  let best = null;
+  let best = gearMoment(ctx.gear);
   for (const e of events) {
     const m = momentFor(e, ctx);
     if (m && (!best || MOMENT_ORDER.indexOf(m.kind) < MOMENT_ORDER.indexOf(best.kind))) best = m;

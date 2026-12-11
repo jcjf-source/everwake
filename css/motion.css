@@ -246,6 +246,38 @@
      The Wakestorm: a tremor when it is first felt, a jolt as it nears, a hard shake as it
      strikes (less of one under shelter). The play area grows a little while it shakes so its
      edges never show. Durations agree with QUAKES in ui/quake.js. */
+  /* The last turns before it strikes (ui/quake.js rumble): the map alone shakes, without a stop, harder
+     each turn (data-rumble 1 to 5), a little large so its edges never show. */
+  .app[data-rumble] > canvas { --amp: 1px; scale: 1.012; animation: quake-rumble 0.62s linear infinite; }
+  .app[data-rumble="2"] > canvas { --amp: 1.5px; }
+  .app[data-rumble="3"] > canvas { --amp: 2.1px; animation-duration: 0.56s; }
+  .app[data-rumble="4"] > canvas { --amp: 2.8px; animation-duration: 0.5s; }
+  .app[data-rumble="5"] > canvas { --amp: 3.6px; animation-duration: 0.44s; }
+  @keyframes quake-rumble {
+    0%, 100% { translate: 0 0; }
+    11% { translate: calc(var(--amp) * -1) calc(var(--amp) * 0.6); }
+    23% { translate: calc(var(--amp) * 0.8) calc(var(--amp) * -1); }
+    36% { translate: calc(var(--amp) * -0.5) calc(var(--amp) * -0.7); }
+    48% { translate: var(--amp) calc(var(--amp) * 0.4); }
+    61% { translate: calc(var(--amp) * -0.9) calc(var(--amp) * -0.3); }
+    74% { translate: calc(var(--amp) * 0.4) var(--amp); }
+    87% { translate: calc(var(--amp) * -0.6) calc(var(--amp) * 0.5); }
+  }
+  /* It strikes: the white swells for half a second, holds, and clears; 2.6s in all (FLASH_MS). */
+  .storm-flash { animation: storm-flash 2.6s linear both; }
+  .storm-flash[data-kind="sheltered"] { animation-name: storm-flash-sheltered; }
+  @keyframes storm-flash {
+    0% { opacity: 0; }
+    18% { opacity: 0.96; }
+    38% { opacity: 0.9; }
+    100% { opacity: 0; }
+  }
+  @keyframes storm-flash-sheltered {
+    0% { opacity: 0; }
+    18% { opacity: 0.55; }
+    38% { opacity: 0.5; }
+    100% { opacity: 0; }
+  }
   .app[data-quake="near"] { animation: quake-near 0.45s linear; }
   .app[data-quake="warn"] { animation: quake-warn 1.1s ease-out; }
   .app[data-quake="sheltered"] { animation: quake-sheltered 0.9s ease-out; }
@@ -277,11 +309,11 @@
     78% { translate: 1px -1px; scale: 1.002; }
   }
   @keyframes quake-strike {
-    0%, 100% { translate: 0 0; scale: 1; filter: none; }
-    4% { translate: -9px 7px; scale: 1.03; filter: brightness(1.5) saturate(1.3); }
-    10% { translate: 10px -8px; scale: 1.03; filter: brightness(1.15); }
+    0%, 100% { translate: 0 0; scale: 1; }
+    4% { translate: -9px 7px; scale: 1.03; }
+    10% { translate: 10px -8px; scale: 1.03; }
     17% { translate: -8px -6px; scale: 1.028; }
-    25% { translate: 7px 6px; scale: 1.025; filter: none; }
+    25% { translate: 7px 6px; scale: 1.025; }
     34% { translate: -6px 4px; scale: 1.02; }
     44% { translate: 5px -4px; scale: 1.016; }
     55% { translate: -3px -3px; scale: 1.012; }

@@ -306,3 +306,15 @@ test('a battle under relic rules is saved with them, and must match the relics s
 
 // ---------------------------------------------------------------- text
 
+
+test('the Pack lists slotted relics first, together, each row keeping the index its button acts on', () => {
+  const ok = { ok: true };
+  const ids = Object.keys(RELICS).slice(0, 3);
+  const rows = relicRows([
+    { index: 0, id: ids[0], slotted: true, known: true, check: ok },
+    { index: 1, id: ids[1], slotted: false, known: true, check: ok },
+    { index: 2, id: ids[2], slotted: true, known: true, check: ok },
+  ]);
+  assert.deepEqual(rows.map((r) => [r.index, r.slotted]), [[0, true], [2, true], [1, false]]);
+  assert.deepEqual(rows.map((r) => r.button.action.index), [0, 2, 1]);
+});

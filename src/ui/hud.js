@@ -87,8 +87,16 @@ export function createHud(el, handlers) {
     });
   }
   let actionsSig = null;
-  /** The quest tracker as last drawn (showQuests): "id:done" for each quest, or ''. */
-  let questsSig = '';
+  /** The carried Heart's card as last drawn (showCarried). */
+  let carriedSig = '';
+  // Its card opens on a hover or focus (css/main.css); a tap opens and shuts it, and a tap anywhere else shuts it.
+  if (el.carried) {
+    const c = el.carried;
+    const setOpen = (on) => { c.box.toggleAttribute('data-open', on); c.button.setAttribute('aria-expanded', String(on)); };
+    c.button.addEventListener('click', () => setOpen(!c.box.hasAttribute('data-open')));
+    c.button.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+    globalThis.document?.addEventListener('pointerdown', (e) => { if (c.box.hasAttribute('data-open') && !c.box.contains(e.target)) setOpen(false); });
+  }
   /** Previous carried resource counts, so newly increased counts pop briefly. */
   const prevInv = new Map();
   let invSeeded = false;
@@ -278,43 +286,27 @@ export function createHud(el, handlers) {
       el.actions.hidden = rest.length === 0;
     },
     /**
-     * The quest tracker (ui/questText.js), or null to hide it: `{ title, quests }`. Rebuilt only
-     * when a quest's state changes; one just done is marked `data-fresh` so its tick lands with a pop.
+     * The Heart carried (ui/anomalyText.js carriedHeartCard), or null to hide it: a chip at the foot of the
+     * status panel naming it and what to do, and a card of what it is that a hover, a tap or focus opens.
      */
-    showQuests(tracker) {
-      if (!el.quests) return;
-      const on = !!tracker;
-      const sig = on ? tracker.quests.map((q) => `${q.id}:${q.done}`).join(',') : '';
-      if (on && sig !== questsSig) {
-        const was = new Set(questsSig.split(',').filter((s) => s.endsWith(':true')));
-        el.questsTitle.textContent = tracker.title;
-        el.questsList.replaceChildren(...tracker.quests.map((q) => {
-          const li = document.createElement('li');
-          li.className = 'hud-quest';
-          li.dataset.done = String(q.done);
-          if (q.done && questsSig && !was.has(`${q.id}:true`)) li.dataset.fresh = '';
-          const box = document.createElement('span');
-          box.className = 'hud-quest__box';
-          box.setAttribute('aria-hidden', 'true');
-          const name = document.createElement('span');
-          name.className = 'hud-quest__name';
-          name.textContent = q.title;
-          const reward = document.createElement('span');
-          reward.className = 'hud-quest__reward';
-          reward.textContent = `+${q.insight} insight`;
-          const how = document.createElement('span');
-          how.className = 'hud-quest__how';
-          how.textContent = q.how;
-          const state = document.createElement('span');
-          state.className = 'sr-only';
-          state.textContent = q.done ? 'Done: ' : 'To do: ';
-          name.prepend(state);
-          li.append(box, name, reward, how);
-          return li;
-        }));
-      }
-      questsSig = sig;
-      if (el.quests.hidden === on) el.quests.hidden = !on;
+    showCarried(card) {
+      const c = el.carried;
+      if (!c) return;
+      const sig = card ? JSON.stringify(card) : '';
+      if (sig === carriedSig) return;
+      carriedSig = sig;
+      c.box.hidden = !card;
+      if (!card) { delete c.box.dataset.open; c.button.setAttribute('aria-expanded', 'false'); return; }
+      c.box.dataset.kind = card.kind;
+      c.label.textContent = card.label;
+      c.todo.textContent = card.todo;
+      c.title.textContent = card.name;
+      c.lines.replaceChildren(...card.lines.map((l) => {
+        const li = document.createElement('li');
+        li.dataset.kind = l.kind;
+        li.textContent = l.text;
+        return li;
+      }));
     },
     /** Wait is unavailable while a route is being walked. */
     setWaitEnabled(on) {

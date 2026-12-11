@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ambienceLevels, thunderDelayMs, createAmbience } from '../src/audio/ambience.js';
-import { quake, quakeFor, QUAKES } from '../src/ui/quake.js';
+import { quake, quakeFor, QUAKES, rumble, rumbleOf, stormFlash, FLASH_MS } from '../src/ui/quake.js';
 import { WEATHER_KINDS } from '../src/data/weather.js';
 
 test('the beds: silent when clear, heavier rain sounds heavier, a storm has the most wind', () => {
@@ -112,4 +112,26 @@ test('the ground shakes for the Wakestorm, harder when it strikes in the open', 
   assert.equal(quake(null, 'strike'), false);
   clearTimeout(el._quakeTimer);
   clearTimeout(calm._quakeTimer);
+});
+
+test('from five turns out the ground shakes without a stop, harder each turn, until it strikes', () => {
+  assert.deepEqual([12, 6, 5, 4, 3, 2, 1, 0].map((left) => rumbleOf(left, 5)), [0, 0, 1, 2, 3, 4, 5, 0]);
+  assert.equal(rumbleOf(undefined, 5), 0, 'no Wakestorm coming');
+  const app = { dataset: {} };
+  rumble(app, 3);
+  assert.equal(app.dataset.rumble, '3');
+  rumble(app, 0);
+  assert.equal('rumble' in app.dataset, false, 'still once it has struck');
+});
+
+test('the strike flashes for a couple of seconds, fainter under shelter, and not with reduced motion', () => {
+  assert.ok(FLASH_MS >= 2000);
+  const veil = { dataset: {}, hidden: true, offsetWidth: 0 };
+  assert.equal(stormFlash(veil, { motion: false }), false);
+  assert.equal(veil.hidden, true);
+  assert.equal(stormFlash(veil, { sheltered: true }), true);
+  assert.deepEqual([veil.hidden, veil.dataset.kind], [false, 'sheltered']);
+  assert.equal(stormFlash(veil), true);
+  assert.equal(veil.dataset.kind, 'strike');
+  clearTimeout(veil._flashTimer);
 });

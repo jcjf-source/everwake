@@ -35,6 +35,7 @@ export function describeWakestormEvent(e) {
     case 'wakestormWarned':
       return `The sky reddens: the land draws breath · a Wakestorm strikes in ${plural(e.left, 'turn', 'turns')} · ${shelterText(e.shelter, e.left)}`;
     case 'wakestormNear':
+      if (e.left > 3) return `The ground begins to shake · ${plural(e.left, 'turn', 'turns')} to the Wakestorm`;
       return e.left === 1 ? 'The air hums · the Wakestorm strikes next turn' : `The red deepens · ${plural(e.left, 'turn', 'turns')} to the Wakestorm`;
     case 'wakestormStruck': {
       const beasts = e.killed ? ` · ${plural(e.killed, 'beast', 'beasts')} the Wake brought ${e.killed === 1 ? 'dies' : 'die'} in it` : '';

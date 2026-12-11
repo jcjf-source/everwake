@@ -137,7 +137,7 @@ try {
         await settle(900);
         await shot(vp, name);
         if (name === 'map') {
-          for (const [button, dialog] of [['#map-button', 'map-dialog'], ['#journal-button', 'journal-dialog'], ['#pack-button', 'pack-dialog'], ['#seed-button', 'world-dialog']]) {
+          for (const [button, dialog] of [['#map-button', 'map-dialog'], ['#log-button', 'log-dialog'], ['#pack-button', 'pack-dialog'], ['#seed-button', 'world-dialog']]) {
             if (!(await clickEl(button))) continue;
             await until(() => isOpen(dialog), 2000);
             await settle(500);

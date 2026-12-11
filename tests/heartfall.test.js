@@ -363,3 +363,22 @@ test('saves keep the Hearts, the Heart carried and its waking ground, and refuse
   assert.equal(heartsProblem({ owned: {}, set: null }), null);
   assert.equal(heartProblem({ kind: 'drift', rank: 1, field: null, rings: null, clear: true }, w, 'ended'), 'a Heart is carried between expeditions');
 });
+
+test('a Heart carried is named in the status panel, with what it is and what to do behind it', async () => {
+  const { carriedHeartCard, heartLine } = await import('../src/ui/anomalyText.js');
+  assert.equal(carriedHeartCard(null, null, 0), null);
+  const heart = { kind: 'stillwater', field: null, rank: 1, rings: null, clear: true };
+  const card = carriedHeartCard(heart, null, 0);
+  assert.deepEqual([card.kind, card.name, card.label, card.todo], ['stillwater', 'Unrippled', 'Carrying the Unrippled', 'Bring it home to keep it']);
+  assert.deepEqual(card.lines.map((l) => l.kind), ['what', 'do', 'gain', 'danger', 'fall']);
+  assert.match(card.lines.find((l) => l.kind === 'do').text, /sanctuary ground.*for good/);
+  assert.match(card.lines.find((l) => l.kind === 'gain').text, /Wakestorm does you half its harm/);
+  assert.match(card.lines.find((l) => l.kind === 'danger').text, /the Hound hunts you/);
+  assert.match(carriedHeartCard(heart, null, 0, { houndSlain: true }).lines.find((l) => l.kind === 'danger').text, /is dead/);
+  // The field still waking: how far behind it is, or that you stand in it.
+  const chased = carriedHeartCard({ ...heart, rank: 2 }, { rings: 1 }, 3);
+  assert.equal(chased.name, 'Unrippled II');
+  assert.match(chased.lines.filter((l) => l.kind === 'danger')[0].text, /2 hexes back/);
+  assert.match(carriedHeartCard(heart, { rings: 3 }, 3).lines.filter((l) => l.kind === 'danger')[0].text, /in the waking ground/);
+  assert.match(heartLine(heart, null, 0).text, /the Hound hunts you · bring it home to keep it$/);
+});

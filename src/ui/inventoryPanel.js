@@ -120,6 +120,8 @@ function statChip(label, value, { hp = false, delta = 0 } = {}) {
  *   wanderer?: () => { cloak: string, lantern: string, background: string },
  *   onAction: (action: object) => string,
  *   onOpen?: () => void,
+ *   isNew?: (item: string) => boolean,
+ *   onClose?: () => void,
  * }} handlers
  */
 export function createInventoryPanel(el, handlers) {
@@ -378,6 +380,8 @@ export function createInventoryPanel(el, handlers) {
           const top = document.createElement('div');
           top.className = 'pack-plate__top';
           top.append(part('pack-plate__slot', SLOT_NAMES[slotOf(e.item)]));
+          // Come since the Pack was last looked at (ui/gearNews.js): said first, in gold.
+          if (handlers.isNew?.(e.item)) { li.dataset.new = ''; top.append(part('pack-plate__new', 'New')); }
           if (e.count > 1) top.append(part('pack-plate__qty', `×${e.count}`));
           else if (rare) top.append(part('pack-plate__rar', rare));
           btn.append(top);
@@ -647,7 +651,7 @@ export function createInventoryPanel(el, handlers) {
   }
 
   el.button.addEventListener('click', open);
-  el.dialog.addEventListener('close', hideCardPop);
+  el.dialog.addEventListener('close', () => { hideCardPop(); handlers.onClose?.(); });
   el.dialog.querySelector('.pack-table')?.addEventListener('scroll', hideCardPop, { passive: true });
 
   // Hover & focus full-card popup for deck & pouch chips.

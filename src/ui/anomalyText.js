@@ -41,11 +41,39 @@ export function heartSocketText(view) {
 export function heartLine(heart, waking, away) {
   if (!heart) return null;
   const name = heartLabel(heart.kind, heart.rank);
-  if (!waking) return { kind: 'heart', text: `Carrying the ${name} · the Hound knows · get it home`, urgent: false };
+  if (!waking) return { kind: 'heart', text: `Carrying the ${name} · the Hound hunts you · bring it home to keep it`, urgent: false };
   const lead = away - Math.max(-1, waking.rings);
-  if (away > HEARTFALL.maxRings) return { kind: 'heart', text: `Carrying the ${name} · clear of the waking ground · get it home`, urgent: false };
+  if (away > HEARTFALL.maxRings) return { kind: 'heart', text: `Carrying the ${name} · clear of the waking ground · bring it home to keep it`, urgent: false };
   if (lead <= 0) return { kind: 'heart', text: `Carrying the ${name} · you are IN the waking ground: move`, urgent: true };
   return { kind: 'heart', text: `Carrying the ${name} · the waking ground is ${lead === 1 ? '1 hex' : `${lead} hexes`} behind you`, urgent: lead <= 1 };
+}
+
+/**
+ * The Heart carried, for the status panel's chip and the card it opens (ui/hud.js showCarried), or null:
+ * `{ kind, name, label, todo, lines: [{ kind: 'what' | 'do' | 'gain' | 'danger' | 'fall', text }] }`.
+ * `waking`, `away`: as heartLine. `houndSlain`: the Hound has fallen this expedition.
+ */
+export function carriedHeartCard(heart, waking, away, { houndSlain = false } = {}) {
+  if (!heart) return null;
+  const name = heartLabel(heart.kind, heart.rank);
+  const lead = waking ? away - Math.max(-1, waking.rings) : null;
+  const ground = !waking || away > HEARTFALL.maxRings ? null
+    : lead <= 0 ? 'You are in the waking ground: every turn in it hurts. Move.'
+      : `The field is waking behind you, ${lead === 1 ? '1 hex' : `${lead} hexes`} back. Keep ahead of it.`;
+  return {
+    kind: heart.kind,
+    name,
+    label: `Carrying the ${name}`,
+    todo: 'Bring it home to keep it',
+    lines: [
+      { kind: 'what', text: `${HEARTS[heart.kind]?.look ?? 'A Heart.'} The Heart of a ${nameOf(heart.kind)} field, lifted and in your hands. It is not yours yet.` },
+      { kind: 'do', text: 'Carry it back to sanctuary ground and it is yours for good.' },
+      { kind: 'gain', text: `Once kept and set in the sanctuary’s socket: ${heartPowerText(heart.kind, heart.rank)}` },
+      ...(ground ? [{ kind: 'danger', text: ground }] : []),
+      { kind: 'danger', text: houndSlain ? 'The Hound that came for it is dead.' : 'While you carry it, the Hound hunts you.' },
+      { kind: 'fall', text: 'If you fall, it lies with your remains until you take them back.' },
+    ],
+  };
 }
 
 /** Readout text for an anomaly event, or null if `e` isn't one. */

@@ -5,6 +5,28 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### A Heart carried is told plainly
+- **A chip at the foot of the status panel** while you carry a Heart: its gem in the Heart's colour, "Carrying the Unrippled" and "Bring it home to keep it". A hover, a tap or keyboard focus opens a card: what it is, what to do (carry it to sanctuary ground), what it does once kept, how near the waking ground is, that the Hound hunts you, and what a fall does to it.
+- The line under the Wake bar reads "the Hound hunts you · bring it home to keep it" (was "the Hound knows · get it home").
+- Code: `anomalyText.carriedHeartCard`, `hud.showCarried`, `#carried` (index.html), `.hud-carried` (css/main.css).
+
+### News of gear
+- **Gear has its own sound** when it comes (metal set down, then two notes), in place of the general reward notes.
+- **A rare piece or better is given a title over the map**: "Rare gear · in your pack" and its name, in gold. Common and uncommon pieces have none.
+- **The Pack button has its gold dot for any new gear**, and the piece is tagged "New" under Spare gear, until the Pack has been opened and closed. (A reload forgets what was new.)
+- Out on an expedition only. Code: `src/ui/gearNews.js` (`gearCounts`, `gearGained`), `worldFx.gearMoment`, the `gear` sound (audio/sfx.js), `isNew`/`onClose` on the Pack (ui/inventoryPanel.js).
+
+### The Wakestorm's last turns
+- **From 5 turns out the ground shakes and does not stop** until the Wakestorm strikes, harder each turn (the map only: the HUD keeps still). The readout says so at 5 turns ("The ground begins to shake"), with a heartbeat as at 3 and 1. A reload keeps it shaking.
+- **The strike's flash takes a couple of seconds**: the screen whites out, red at its edges, over half a second and clears over two more (fainter under shelter). It was a tenth of a second.
+- Walking still stops when the Wakestorm is announced and when it strikes, as before. `WAKESTORM.shake`, `ui/quake.js` (`rumbleOf`, `rumble`, `stormFlash`), css/motion.css.
+
+### The Log
+- **The Journal is now in the Log**, a dialog in the Pack's look with its tabs down the left side: **Quests** and **Journal**. The view column's Journal button is the Log button (`#log-button`, `#log-dialog`; `src/ui/logPanel.js`, was `journalPanel.js`; `css/log.css`).
+- **The quests have left the status panel** (top left) for the Log's Quests tab: a plate each, with its advice and what it pays, ticked gold and kept once done (they used to vanish). The tab shows how many are still to do, and the Log button has a gold dot until a new wanderer has opened it once.
+- The Log opens on Quests while any is to do, and on the Journal after that; once you choose a tab it opens on that one. The Journal tab holds what the dialog did: the summary, Still to search, the wardens' marks and what happened; its panel scrolls, the dialog keeps one height.
+- Code: `ui/questText.js questLog` (was `questTracker`); `hud.showQuests` and the `.hud-quest*` styles are gone. The browser check opens the Log, reads the quests and changes tab.
+
 ### Heartfall: anomalies reworked
 - **Every anomaly field's heart now holds a Heart**, and lifting it is the field's danger and its reward. The Heart sleeps while the land is quiet, is lit from Restless and blazes at Breaking or while a Wakestorm is coming. Looking at a heart spends nothing; the lift is one option on its card, with the price written on it.
 - **Lifting wakes the field.** Its ground wakes ring by ring behind you (two hexes' lead, six rings), a turn caught in it costs 15–25% of your health and does its kind's harm (thrown back, more Wake, every beast called, or the heaviest hurt), every beast near comes, the Hound is loosed, a fight costs a ring, and every leg adds Wake. The map shows the waking ground and the ring it takes next; the line under the Wake bar says how far behind you it is; routes keep off it.

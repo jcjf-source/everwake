@@ -18,7 +18,7 @@ export const SOUND_NAMES = Object.freeze([
   'strike', 'heavy', 'guarded', 'parry', 'shatter', 'status', 'bleed', 'block', 'dodge', 'heal', 'energy', 'draw', 'spent',
   'hurt', 'heavyHurt', 'roar', 'down', 'arrive', 'turn', 'win', 'lose', 'flee',
   // The map (ui/worldFx.js) and sanctuary.
-  'stepSoft', 'stepHard', 'stepWet', 'gather', 'sight', 'open', 'reward', 'relic', 'kept', 'band', 'tier',
+  'stepSoft', 'stepHard', 'stepWet', 'gather', 'sight', 'open', 'reward', 'relic', 'gear', 'kept', 'band', 'tier',
   'noticed', 'camp', 'setOut', 'home', 'probe', 'hound', 'pass', 'choose', 'upgrade', 'craft',
 ]);
 
@@ -144,6 +144,15 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
     reward(t) { tone('sine', 587, 587, t, 0.22, 0.09); tone('sine', 880, 880, t + 0.06, 0.24, 0.085); tone('sine', 1175, 1175, t + 0.12, 0.38, 0.08); },
     // A relic: the same, with a shimmer over it.
     relic(t) { SOUNDS.reward(t); tone('sine', 1760, 1865, t + 0.2, 0.5, 0.035); tone('sine', 2349, 2349, t + 0.28, 0.5, 0.02); },
+    // Gear: metal set down (a bright clink, and its ring), then two notes up, lower and fuller than a reward's.
+    gear(t) {
+      hiss('bandpass', 3400, 2400, t, 0.05, 0.12, 3);
+      tone('triangle', 1245, 1230, t, 0.3, 0.05);
+      tone('sine', 1865, 1850, t + 0.01, 0.22, 0.025);
+      tone('sine', 294, 294, t + 0.1, 0.3, 0.1);
+      tone('sine', 440, 440, t + 0.2, 0.55, 0.095);
+      tone('triangle', 880, 880, t + 0.2, 0.3, 0.02);
+    },
     // Something kept for good: a warm major chord, opening upward.
     kept(t) { tone('sine', 294, 294, t, 0.8, 0.09); tone('sine', 370, 370, t + 0.07, 0.8, 0.075); tone('sine', 440, 440, t + 0.14, 0.9, 0.07); tone('sine', 587, 587, t + 0.21, 1.0, 0.055); },
     // The Wake crosses into a band: a toll, lower and longer the further it has gone (v: 1 Stirring … 4 Breaking).
