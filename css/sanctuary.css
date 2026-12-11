@@ -59,14 +59,7 @@
   transition: fill var(--dur-med), stroke var(--dur-med);
 }
 .ss-station:not(.is-closed) { cursor: pointer; }
-.ss-station:not(.is-closed):hover .ss-hit {
-  fill: rgba(236, 208, 140, 0.08);
-  stroke: rgba(236, 208, 140, 0.34);
-}
-.ss-station.is-open .ss-hit {
-  fill: rgba(236, 208, 140, 0.12);
-  stroke: rgba(236, 208, 140, 0.58);
-}
+/* No shape is drawn over a landmark, hovered or open: the pointer, the label's lift and (open) the dimmed rest say it. */
 .ss-station.is-closed { opacity: 0.35; pointer-events: none; }
 .ss-fire-glow { fill: var(--ss-warm); mix-blend-mode: screen; pointer-events: none; }
 .ss-fire-bounce { fill: var(--ss-bounce); mix-blend-mode: screen; pointer-events: none; }
@@ -363,7 +356,6 @@
 /* The scene stays behind the open station, dimmed so the panel reads effortlessly. */
 .sanctuary-dialog[data-view="station"] .ss-root > :not(.ss-station.is-open):not(.ss-tool) { filter: brightness(0.48) saturate(0.85); }
 .sanctuary-dialog[data-view="station"] .ss-tool { filter: brightness(0.55); }
-.ss-station.is-open { filter: drop-shadow(0 0 10px rgba(236, 208, 140, 0.75)) drop-shadow(0 0 2px rgba(236, 208, 140, 0.9)); }
 @media (prefers-reduced-motion: no-preference) {
   .ss-root > * { transition: filter var(--dur-slow) var(--ease-out); }
 }
