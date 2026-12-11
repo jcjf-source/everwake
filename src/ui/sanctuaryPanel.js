@@ -44,6 +44,8 @@ import { projectRow, studyRow, describeTools } from './researchText.js';
 import { createWandererPicker } from './wandererPicker.js';
 import { SLOT_NAMES, bonusText, rarityWord, weaponBar } from './itemText.js';
 import { relicDef } from '../data/relics.js';
+import { rarityOf } from '../data/items.js';
+import { TEMPER_COST } from '../systems/sanctuaryPrep.js';
 import { catchText } from './relicText.js';
 import { chipRow, chipNode, glyphNode } from './glyphs.js';
 import { itemIcon } from './iconArt.js';
@@ -79,9 +81,10 @@ const COUNT_MS = 750;
 const TILE_GAP_MS = 80;
 
 /** A Pack-style row: a name, detail lines, an optional note, and one button. */
-function makeRow({ key, name, details, note, button, headline = null, glyph = null, chips = null, flavour = null }) {
+function makeRow({ key, name, details, note, button, headline = null, glyph = null, chips = null, flavour = null, rarity = null, chipsLabel = '', second = null }) {
   const li = document.createElement('li');
   li.className = 'pack-row upgrade-row';
+  if (rarity) li.dataset.rarity = rarity; // a piece of gear: its name in its rarity's colour (css/main.css)
   const text = document.createElement('span');
   text.className = 'pack-row__text';
   // What it does comes first, big (`headline`); then its name; its costs as chips; its flavour on hover.
@@ -90,7 +93,12 @@ function makeRow({ key, name, details, note, button, headline = null, glyph = nu
   n.className = headline ? 'pack-row__name pack-row__name--small' : 'pack-row__name';
   n.textContent = name;
   text.append(n);
-  if (chips?.length) text.append(chipRow(chips.map((c) => ({ ...c, icon: c.item ? itemIcon(c.item) : undefined })), 'chips pack-row__chips'));
+  if (chips?.length) {
+    const row = chipRow(chips.map((c) => ({ ...c, icon: c.item ? itemIcon(c.item) : undefined })), 'chips pack-row__chips');
+    // What the chips are, where it is not the row's one price ("Temper", "Salvage gives").
+    if (chipsLabel) row.prepend(Object.assign(document.createElement('span'), { className: 'pack-row__chips-label', textContent: chipsLabel }));
+    text.append(row);
+  }
   if (flavour) li.title = flavour;
   for (const d of details) {
     const el = document.createElement('span');
@@ -114,6 +122,18 @@ function makeRow({ key, name, details, note, button, headline = null, glyph = nu
   btn.title = button.label;
   btn.disabled = !!button.disabled;
   li.append(btn);
+  // A second, quieter thing to do with the row (the Armoury's Salvage beside Equip).
+  if (second) {
+    const b2 = document.createElement('button');
+    b2.type = 'button';
+    b2.className = 'hud-button hud-button--small pack-button pack-button--ghost';
+    b2.dataset.key = second.key;
+    b2.textContent = second.text;
+    b2.setAttribute('aria-label', second.label);
+    b2.title = second.label;
+    b2.disabled = !!second.disabled;
+    li.append(b2);
+  }
   return li;
 }
 
@@ -545,51 +565,39 @@ export function createSanctuaryPanel(el, handlers) {
   function renderArmory(v) {
     if (!el.armory || !v.armory) return;
     const rows = [];
+    // A cost as the workbench shows one: what it takes, and (what you hold), green where you have it and red where not.
+    const have = { insight: v.insight ?? 0, stone: v.stores?.stone ?? 0, wood: v.stores?.wood ?? 0 };
+    const cost = (k, n) => ({ ...(k === 'insight' ? { glyph: 'insight' } : { item: k }), text: `${n} ${k} (${have[k]})`, tone: have[k] >= n ? 'gain' : 'loss' });
+    const temperChips = [cost('insight', TEMPER_COST.insight), cost('stone', TEMPER_COST.stone), cost('wood', TEMPER_COST.wood)];
+    const temperSaid = `${TEMPER_COST.insight} insight, ${TEMPER_COST.stone} stone, ${TEMPER_COST.wood} wood`;
+    const what = (item) => [[rarityWord(item), bonusText(item)].filter(Boolean).join(' · ') || 'Plain gear', ...(weaponBar(item) ? [weaponBar(item).text] : [])];
     for (const w of v.armory.worn) {
       if (!w.item) continue;
-      const bonus = bonusText(w.item);
-      const tWhy = w.temper.ok ? '' : w.temper.reason === 'maxed' ? 'maxed'
-        : w.temper.reason === 'tooCostly' ? '20 insight'
-        : w.temper.reason === 'noMaterials' ? '2 stone, 1 wood' : '';
+      const maxed = !w.temper.ok && w.temper.reason === 'maxed';
       rows.push(makeRow({
         key: `temper:${w.slot}`,
         name: `${SLOT_NAMES[w.slot]}: ${w.def.name}`,
-        details: [[rarityWord(w.item), bonus].filter(Boolean).join(' · ') || 'Plain gear', ...(weaponBar(w.item) ? [weaponBar(w.item).text] : []), w.temper.ok ? 'Temper: 20 insight, 2 stone, 1 wood' : `Temper: ${tWhy || 'unavailable'}`],
-        note: tWhy,
-        button: { text: 'Temper', label: `Temper ${w.def.name}${tWhy ? ` (${tWhy})` : ' (20 insight, 2 stone, 1 wood)'}`, disabled: !w.temper.ok },
+        rarity: rarityOf(w.item),
+        details: what(w.item),
+        chips: maxed ? null : temperChips, chipsLabel: 'Temper',
+        note: maxed ? 'fully tempered' : '',
+        button: { text: 'Temper', label: maxed ? `${w.def.name} is fully tempered` : `Temper ${w.def.name} (${temperSaid})`, disabled: !w.temper.ok },
       }));
     }
     for (const c of v.armory.carried) {
-      const li = document.createElement('li');
-      li.className = 'pack-row upgrade-row';
-      const text = document.createElement('span');
-      text.className = 'pack-row__text';
-      const n = document.createElement('span');
-      n.className = 'pack-row__name';
-      n.textContent = `${c.def.name}${c.count > 1 ? ` ×${c.count}` : ''}`;
-      const d = document.createElement('span');
-      d.className = 'pack-row__detail';
-      const bonus = bonusText(c.item);
-      const y = c.salvage.ok ? `Salvage: +${c.salvage.yield.wood} wood, +${c.salvage.yield.stone} stone, +${c.salvage.yield.insight} insight` : '';
-      d.textContent = [rarityWord(c.item), bonus, weaponBar(c.item)?.text, y].filter(Boolean).join(' · ');
-      text.append(n, d);
-      li.append(text);
-      const eq = document.createElement('button');
-      eq.type = 'button';
-      eq.className = 'hud-button hud-button--small pack-button';
-      eq.dataset.key = `equip:${c.item}`;
-      eq.textContent = 'Equip';
-      eq.disabled = !c.equip.ok;
-      eq.title = `Equip ${c.def.name}`;
-      const sal = document.createElement('button');
-      sal.type = 'button';
-      sal.className = 'hud-button hud-button--small pack-button';
-      sal.dataset.key = `salvage:${c.item}`;
-      sal.textContent = 'Salvage';
-      sal.disabled = !c.salvage.ok;
-      sal.title = y || `Salvage ${c.def.name}`;
-      li.append(eq, sal);
-      rows.push(li);
+      const y = c.salvage.ok ? c.salvage.yield : null;
+      const gives = y ? `+${y.wood} wood, +${y.stone} stone, +${y.insight} insight` : '';
+      rows.push(makeRow({
+        key: `equip:${c.item}`,
+        name: `${c.def.name}${c.count > 1 ? ` ×${c.count}` : ''}`,
+        rarity: rarityOf(c.item),
+        details: what(c.item),
+        chips: y ? [{ item: 'wood', text: `+${y.wood} wood`, tone: 'gain' }, { item: 'stone', text: `+${y.stone} stone`, tone: 'gain' }, { glyph: 'insight', text: `+${y.insight} insight`, tone: 'gain' }].filter((ch) => !/^\+0 /.test(ch.text)) : null,
+        chipsLabel: 'Salvage gives',
+        note: '',
+        button: { text: 'Equip', label: `Equip ${c.def.name}`, disabled: !c.equip.ok },
+        second: { key: `salvage:${c.item}`, text: 'Salvage', label: gives ? `Salvage ${c.def.name}: ${gives}` : `Salvage ${c.def.name}`, disabled: !c.salvage.ok },
+      }));
     }
     for (const r of v.armory.relics) {
       const def = relicDef(r.id);

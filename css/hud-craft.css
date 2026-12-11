@@ -1037,7 +1037,7 @@ button.wake-bar__home:disabled {
  */
 .hud-actions-row { align-items: stretch; } /* Attack beside Gather: one height */
 .hud-readout.is-kept { color: var(--gold-300); box-shadow: none; } /* the line in gold (it has no box now) */
-.inv-item { font-family: var(--font-display); font-variant-numeric: lining-nums; font-size: var(--fs-m); }
+.inv-item { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-size: var(--fs-m); }
 .hint__close:hover { border-color: var(--craft-brass-hi); }
 @media (pointer: coarse) {
   .hud-clock .hud-button { min-height: var(--tap); }

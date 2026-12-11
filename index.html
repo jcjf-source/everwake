@@ -117,15 +117,6 @@
           <path d="M5 17.5a2 2 0 0 1 2-2h10.5M8.5 8.5h6M8.5 11.5h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/>
         </svg>
       </button>
-      <button type="button" id="music-toggle" class="hud-button hud-button--icon" aria-pressed="false"
-              aria-label="Music" title="Music">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-          <path d="M9 17.5V5.5l10-2v12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-          <ellipse cx="6.8" cy="17.6" rx="2.6" ry="2" fill="currentColor"/>
-          <ellipse cx="16.8" cy="15.6" rx="2.6" ry="2" fill="currentColor"/>
-          <path class="music-off-slash" d="M4 4l16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-        </svg>
-      </button>
     </nav>
 
     <section class="hud-info" aria-label="Status">
@@ -204,6 +195,11 @@
       <div class="setting-row">
         <label for="volume" class="setting-row__label">Volume</label>
         <input type="range" id="volume" class="setting-row__range" min="0" max="100" step="5" value="100" aria-label="Volume of music and sounds" title="Volume">
+      </div>
+      <div class="setting-row">
+        <span class="setting-row__label" id="music-label">Music and sound</span>
+        <button type="button" id="music-toggle" class="hud-button hud-button--toggle" aria-pressed="false" aria-labelledby="music-label"
+                title="Turn the music and every sound on or off">On</button>
       </div>
       <div class="setting-row">
         <span class="setting-row__label" id="coords-label">Hex coordinates</span>

@@ -544,6 +544,3 @@
 @media (prefers-reduced-motion: reduce) {
   .battle-weapon .battle-act { transition: none; }
 }
-
-/* Crimson Text has no tabular figures (its "1" is narrow), so a count keeps its place by its box, not by the feature. */
-.battle-glow__n, .battle-dialog .battle-dock .battle-orb b { min-width: 1ch; text-align: center; }

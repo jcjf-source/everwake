@@ -549,8 +549,8 @@
 /* A row you cannot afford: its button still readable (4.6:1), its reason level with the button. */
 .sanctuary-dialog .pack-row:has(.pack-button:disabled) .pack-button { opacity: 0.9; }
 .sanctuary-dialog .pack-row > .pack-row__note { align-self: center; }
-/* Prices one width, so the buttons of a list line up (the serif has no tabular figures). */
-.pack-button__cost { min-width: 3.2em; justify-content: center; }
+/* Prices one width, so the buttons of a list line up. */
+.pack-button__cost { min-width: 3.2em; justify-content: center; font-variant-numeric: tabular-nums; }
 /* The Graphics choice: each word whole. */
 @media (min-width: 481px) { #quality-control .hud-button { flex: 1 0 auto; padding: 0 0.6rem; } }
 @media (max-width: 720px), (max-aspect-ratio: 1/1) {
@@ -562,3 +562,6 @@
   .sanctuary-dialog[data-outcome="waiting"] .arrival__actions .hud-button { min-height: var(--tap); }
   .pack-table__close { width: var(--tap); min-width: var(--tap); }
 }
+/* The Armoury: what a row's chips are ("Temper", "Salvage gives"), and Salvage the quieter of its two buttons. */
+.pack-row__chips-label { align-self: center; font-size: var(--fs-xs); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--fog); }
+.sanctuary-dialog .upgrade-row .pack-button--ghost { min-width: 0; }

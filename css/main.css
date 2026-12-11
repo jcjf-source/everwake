@@ -2,6 +2,8 @@
  * The display face: Crimson Text (SIL Open Font License, assets/fonts/OFL-CrimsonText.txt),
  * bundled and cut to Latin so every device sets headings alike (Cormorant Garamond was named
  * here but never loaded, so headings fell back to Palatino, Georgia or Times by device).
+ * Tabular figures were added to the files (tools/fonts/add-tnum.py): `font-variant-numeric: tabular-nums`
+ * gives a number that changes digits of one width; running text keeps the face's own proportional ones.
  */
 @font-face { font-family: "Crimson Text"; src: url("../assets/fonts/CrimsonText-Regular.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "Crimson Text"; src: url("../assets/fonts/CrimsonText-Italic.woff") format("woff"); font-weight: 400; font-style: italic; font-display: swap; }
@@ -1870,9 +1872,6 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
 .journal-script__key { margin-top: 0.35rem; font-size: var(--fs-m); line-height: 1.7; color: var(--fog); }
 .journal-script__inscription { margin-top: 0.4rem; font-size: var(--fs-l); letter-spacing: 0.04em; color: var(--parchment); }
 
-/* Music toggle: a slash through the note while it is off. */
-#music-toggle .music-off-slash { display: inline; }
-#music-toggle[aria-pressed="true"] .music-off-slash { display: none; }
 
 /* A technique's card says everything about it: on a screen with room for the card, the tile is the card alone. */
 @media (min-width: 621px) and (min-height: 501px) {
