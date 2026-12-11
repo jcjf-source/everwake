@@ -49,10 +49,10 @@
   @starting-style {
     .world-dialog[open]::backdrop { opacity: 0; }
   }
-  /* The start screen and the sanctuary are arrivals: slower, from further. */
-  .start-dialog[open], .sanctuary-dialog[open] { transition-duration: 0.7s, 0.91s, 0.91s, 0.91s; }
+  /* The sanctuary is an arrival: slower, from further. (The main menu's own motion is in css/title.css.) */
+  .sanctuary-dialog[open] { transition-duration: 0.7s, 0.91s, 0.91s, 0.91s; }
   @starting-style {
-    .start-dialog[open], .sanctuary-dialog[open] { translate: 0 2.4rem; }
+    .sanctuary-dialog[open] { translate: 0 2.4rem; }
   }
   /* The battle takes the whole screen: it fades in over the map, and its table follows. */
   .battle-dialog, .battle-dialog[open] { translate: none; }

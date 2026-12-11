@@ -1076,22 +1076,7 @@ button.wake-bar__home:disabled::after { content: none; }
 #coords-toggle[aria-pressed="true"]::after { content: "n"; }
 .setting-row + .pack-heading { margin-top: 1.4rem; }
 
-/* The start screen: the game's name over the save's summary. */
-.start-dialog .world-dialog__form::before {
-  content: "Everwake";
-  display: block;
-  margin-bottom: 0.6rem;
-  font-family: var(--font-display);
-  font-size: var(--fs-m);
-  letter-spacing: 0.4em;
-  text-transform: uppercase;
-  color: var(--gold);
-}
-.start-dialog { width: min(calc(100vw - 1.5rem), 36rem); }
-.start-dialog h2 { font-size: 2.2rem; }
-.start-dialog .world-dialog__current { font-size: var(--fs-l); color: var(--parchment); }
-.start-dialog .hud-button { min-height: 3.1rem; }
-.start-dialog .hud-button--primary { min-width: 9rem; font-size: var(--fs-m); }
+/* (The main menu, once the start screen here, has a sheet of its own: css/title.css.) */
 
 /* Map dialog (Task 05): overview of explored hexes. */
 /* The map takes the height its words leave it (they wrap to more lines on a phone), so the dialog never scrolls. */
@@ -1873,8 +1858,7 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
 .confirm-lines p { margin: 0 0 0.7rem; font-size: var(--fs-m); line-height: 1.5; overflow-wrap: anywhere; }
 .confirm-dialog h2 { color: var(--danger-300); }
 .recovery-dialog h2 { color: var(--danger-300); }
-.start-link { color: var(--parchment); }
-#world-dialog, .start-dialog, .recovery-dialog, .confirm-dialog { overflow-y: auto; overscroll-behavior: contain; }
+#world-dialog, .recovery-dialog, .confirm-dialog { overflow-y: auto; overscroll-behavior: contain; }
 
 /* The journal's page on the wardens' marks: what is known, and what was copied. */
 .journal-script { margin: 0 0 0.8rem; padding: 0.7rem 0.9rem; border: 1px solid rgba(214, 196, 150, 0.3); border-radius: var(--r-sm); background: rgba(12, 16, 14, 0.4); }

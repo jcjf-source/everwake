@@ -151,10 +151,26 @@ export async function startSession({ serverPort = 8137 } = {}) {
   const pageUp = () => ev(`!!document.getElementById('seed-text')?.textContent`);
 
   /**
+   * Go on from the main menu once it is up (start-up time varies, so it is waited for): its way in, Continue or
+   * Begin, is pressed, and the menu is waited out.
+   * @returns {Promise<boolean>} whether the menu came up
+   */
+  async function passMenu() {
+    const startOpen = () => ev(`!!document.getElementById('start-dialog')?.open`);
+    // (It is the loading screen first: its choices are there once `data-loading` is off.)
+    if (!(await until(() => ev(`(() => { const d = document.getElementById('start-dialog'); return !!d?.open && !d.hasAttribute('data-loading'); })()`), 15000))) return false;
+    // (A real click, as a player's: the sound it starts is then allowed to.)
+    await click('#start-continue');
+    await until(async () => !(await startOpen()), 5000);
+    await frame();
+    return true;
+  }
+
+  /**
    * Open the app on a saved game, as every check and picture tool does: storage is cleared, `save` (a
    * save object from systems/persistence.js serializeGame, or its JSON text) is put in the slot `key`
-   * (systems/saveSlot.js SAVE_KEY), the page is opened at `url`, and Continue is pressed on the start
-   * screen once it is up (start-up time varies, so it is waited for, never assumed).
+   * (systems/saveSlot.js SAVE_KEY), the page is opened at `url`, and Continue is pressed on the main
+   * menu once it is up (`passMenu`).
    * @returns {Promise<number>} ms from the navigation until the page was up (before the start screen)
    */
   async function openSave(key, save, { url = appUrl } = {}) {
@@ -171,16 +187,12 @@ export async function startSession({ serverPort = 8137 } = {}) {
     await until(pageUp, 15000);
     await frame();
     const boot = Date.now() - t0;
-    const startOpen = () => ev(`!!document.getElementById('start-dialog')?.open`);
-    if (await until(startOpen, 5000)) {
-      await click('#start-continue');
-      await until(async () => !(await startOpen()), 5000);
-    }
+    await passMenu();
     await frame();
     return boot;
   }
 
-  return { appUrl, send, ev, frame, mouse, touch, tap, measureDrag, setViewport, screenshot, logs, close, wait, until, click, openSave };
+  return { appUrl, send, ev, frame, mouse, touch, tap, measureDrag, setViewport, screenshot, logs, close, wait, until, click, openSave, passMenu };
 }
 
 /** Standard viewports used by the checks. */
