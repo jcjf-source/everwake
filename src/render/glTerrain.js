@@ -29,6 +29,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { FOG } from '../world/mapMemory.js';
 import { fogRings, fogKey } from './fogArt.js';
+import { dayLightAt, DEFAULT_TURN } from './dayLight.js';
 import { hashCoords } from '../core/hash.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { terrainHeight, UNKNOWN_HEIGHT, isWaterTerrain, TILT_SQUASH } from './tiltView.js';
@@ -311,14 +312,16 @@ const WIND = `
     mvPosition = instanceMatrix * mvPosition;
     vec2 at = instanceMatrix[3].xz;
     float tall = length(instanceMatrix[1].xyz);
+    // Tall ancient trees bend with heavier, stiffer timber instead of whipping or collapsing in a storm.
+    float sway = sqrt(tall);
     float ph = at.x * 1.7 + at.y * 2.3;
     float gust = sin(uTime * 2.1 - at.x * 0.55 + at.y * 0.25) * 0.5 + 0.5;
     float calm = 0.05 * sin(uTime * 1.1 - at.x * 0.4 + at.y * 0.2) + 0.03 * sin(uTime * 1.9 + ph);
     float wild = 0.16 + 0.26 * gust * gust + 0.07 * sin(uTime * 3.3 + ph) + 0.03 * sin(uTime * 9.0 + ph * 3.0);
-    float lean = mix(calm, wild, uStorm) * tall * uWind;
+    float lean = mix(calm, wild, uStorm) * sway * uWind;
     float bend = position.y * position.y;
     mvPosition.x += lean * bend;
-    mvPosition.z += mix(0.02, 0.06, uStorm) * sin(uTime * 2.6 + ph * 1.3) * tall * bend * uWind;
+    mvPosition.z += mix(0.02, 0.06, uStorm) * sin(uTime * 2.6 + ph * 1.3) * sway * bend * uWind;
     mvPosition.y -= lean * lean * 0.6 * bend;
   #endif
   mvPosition = modelViewMatrix * mvPosition;
@@ -384,7 +387,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   // Opaque vertical sky backdrop drawn inside WebGL (smoothly darkens with uStorm, zero CSS repaints).
   const skyScene = new THREE.Scene();
   const skyCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  // A low sun from the west, as in the 2D art: lit west faces, shaded east faces.
+  // A low sun from the west, as in the 2D art: lit west faces, shaded east faces. That is the afternoon:
+  // the sun's place, colour and strength follow the day (dayLight.js), set by degrees in `mood`.
   const hemi = new THREE.HemisphereLight(0x9fb4c4, 0x1c1e16, 0.6);
   const sun = new THREE.DirectionalLight(0xffdfb0, 1.75);
   const SUN_FROM = new THREE.Vector3(-17, 15, 7).normalize();
@@ -406,6 +410,10 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     uWaterTime: { value: 0 },
     uStorm: { value: 0 },
     uWake: { value: 0 },
+    // The day (dayLight.js): how far into night, the warmth of dawn and dusk, and how much of the sun's sparkle is on the water.
+    uNight: { value: 0 },
+    uGlow: { value: 0 },
+    uDay: { value: 1 },
     uWind: { value: motion ? 1 : 0 },
     uDetail: { value: 1 },
     uLandQ: { value: prof.landQuality },
@@ -430,18 +438,24 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   const skyQuad = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
-      uniforms: { uStorm: U.uStorm, uWake: U.uWake },
+      uniforms: { uStorm: U.uStorm, uWake: U.uWake, uNight: U.uNight, uGlow: U.uGlow },
       vertexShader: 'varying float vY; void main(){ vY = uv.y; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         precision mediump float;
         varying float vY;
         uniform float uStorm;
         uniform float uWake;
+        uniform float uNight;
+        uniform float uGlow;
         void main(){
           vec3 calmTop = mix(vec3(24.0, 34.0, 31.0), vec3(42.0, 22.0, 22.0), uWake * 0.85);
           vec3 calmBot = mix(vec3(11.0, 16.0, 17.0), vec3(24.0, 13.0, 14.0), uWake * 0.85);
           vec3 top = mix(calmTop, vec3(14.0, 20.0, 25.0), uStorm) / 255.0;
           vec3 bot = mix(calmBot, vec3(8.0, 11.0, 15.0), uStorm) / 255.0;
+          // Night: darker and bluer. Dawn and dusk: a warmth along the far edge, unless a storm hides it.
+          top = mix(top, vec3(9.0, 13.0, 24.0) / 255.0, uNight * 0.85);
+          bot = mix(bot, vec3(4.0, 6.0, 11.0) / 255.0, uNight * 0.85);
+          top = mix(top, vec3(58.0, 34.0, 30.0) / 255.0, uGlow * 0.6 * (1.0 - uStorm));
           gl_FragColor = vec4(mix(bot, top, vY), 1.0);
         }
       `,
@@ -543,7 +557,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     glint: [0.07, 0.4],
     vDecl: `attribute float aShoreD; attribute float aDepth; attribute vec2 aShoreDir; attribute float aSea; varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;\n${PLACE_DECL}`,
     vBegin: `vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir; vSea = aSea;\n${PLACE}`,
-    fDecl: `uniform float uWaterTime; uniform float uStorm; uniform float uWaterQ; uniform vec3 uSunDir; uniform vec3 uAbsorb; uniform vec3 uSkyCol; uniform vec3 uSunCol;
+    fDecl: `uniform float uWaterTime; uniform float uStorm; uniform float uWaterQ; uniform vec3 uSunDir; uniform float uDay; uniform vec3 uAbsorb; uniform vec3 uSkyCol; uniform vec3 uSunCol;
   uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uShallowStorm; uniform vec3 uDeepStorm; uniform vec3 uAbyss; uniform vec3 uAbyssStorm;
   varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;\n${PLACE_DECL}\n${NOISE}
   // The gap between the nearest two of a field of drifting points: small along the cells' edges.
@@ -704,7 +718,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         vec3 V = normalize(vWp - cameraPosition);
         float path = pow(max(dot(reflect(V, wN), uSunDir), 0.0), 9.0);
         float g = vn(ROT * wP * 26.0 + uWaterTime * vec2(0.9, -0.6)) * vn(wP * 19.0 - uWaterTime * vec2(0.5, 0.8));
-        totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.8, 0.95, g) * path * (0.25 + 0.75 * wRough) * (1.0 - 0.8 * uStorm) * (1.0 - wFoam) * 0.45;
+        totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.8, 0.95, g) * path * (0.25 + 0.75 * wRough) * (1.0 - 0.8 * uStorm) * (1.0 - wFoam) * 0.45 * uDay;
       }
     }`,
     // Light through the crests: a warm glow when looking towards the low western sun, most where it is thin.
@@ -713,7 +727,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         vec3 V = normalize(vWp - cameraPosition);
         float toward = max(dot(normalize(V.xz), normalize(uSunDir.xz)), 0.0);
         float sss = pow(toward, 4.0) * (0.4 + 0.6 * wCrest) * (0.35 + 0.65 * exp(-vDepth * 1.5)) * (1.0 - 0.6 * uStorm);
-        reflectedLight.indirectDiffuse += vec3(0.55, 0.42, 0.22) * sss * 0.06;
+        reflectedLight.indirectDiffuse += vec3(0.55, 0.42, 0.22) * sss * 0.06 * uDay;
       }
       // The sky in the water: every wave mirrors a little of it, more where its face leans away from the eye
       // (Schlick's Fresnel, eased so it shows from the map's high eye), paler towards the horizon and warm
@@ -916,8 +930,10 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         for (let k = 0; k < count; k++) {
           const a = j(10 + k) * TAU;
           const d = Math.sqrt(j(20 + k)) * 0.8;
-          const hgt = (0.62 + 0.5 * j(30 + k)) * (dense ? 1.12 : 1) * grow;
-          const wid = hgt * (0.85 + 0.3 * j(35 + k));
+          const u = j(30 + k);
+          // Skewed height curve: saplings and regular canopy, with occasional ancient giants up to ~3x taller.
+          const hgt = (0.52 + 0.75 * u + 1.85 * u * u * u * u) * (dense ? 1.12 : 1) * grow;
+          const wid = Math.pow(hgt, 0.72) * (0.82 + 0.3 * j(35 + k));
           const broad = !dense && j(45 + k) > 0.55;
           const tint = 0.86 + 0.28 * j(50 + k);
           const base = broad ? BROAD : dense ? DENSE_PINE : PINE;
@@ -960,7 +976,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
 
       if (terrain === 'grassland' || terrain === 'hills' || terrain === 'sand') {
         const plantTree = (tx, tz, hgt, broad, denseEdge, salt) => {
-          const wid = hgt * (0.85 + 0.28 * j(salt));
+          const wid = Math.pow(hgt, 0.72) * (0.82 + 0.28 * j(salt));
           if (hexNorm(tx - x, tz - z) > 0.78 || blocked(tx, tz, wid * 0.32)) return;
           const tint = 0.88 + 0.24 * j(salt + 1);
           const base = broad ? BROAD : denseEdge ? DENSE_PINE : PINE;
@@ -1001,7 +1017,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
               const pz = nx;
               const along = (j(146 + k) - 0.5) * 0.55;
               const push = 0.38 + 0.34 * j(150 + k);
-              const hgt = 0.56 + 0.28 * j(154 + k);
+              const u = j(154 + k);
+              const hgt = 0.52 + 0.45 * u + 0.9 * u * u * u;
               const broad = !denseEdge || j(158 + k) > 0.55;
               plantTree(x + nx * push + px * along, z + nz * push + pz * along, hgt, broad, denseEdge, 162 + k * 4);
             }
@@ -1013,7 +1030,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
               const d = 0.26 + 0.38 * j(173);
               const tx = x + Math.cos(a) * d;
               const tz = z + Math.sin(a) * d;
-              const hgt = (0.6 + 0.28 * j(174)) * (full ? 1 : 1.2);
+              const u = j(174);
+              const hgt = (0.56 + 0.45 * u + 1.0 * u * u * u) * (full ? 1 : 1.2);
               plantTree(tx, tz, hgt, j(175) > 0.2, false, 176);
               if (full && j(180) > 0.62) {
                 const a2 = a + 1.1 + j(181) * 1.4;
@@ -1136,12 +1154,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   /** The sun's shadows cover the cells in view; the box is snapped so it does not creep while panning. */
   function shade(box) {
     if (!Number.isFinite(box.minX)) return;
+    shadeBox = box;
     const snap = (v, step) => Math.round(v / step) * step;
     const cx = snap((box.minX + box.maxX) / 2, 2);
     const cz = snap((box.minZ + box.maxZ) / 2, 2);
     const half = Math.ceil((Math.hypot(box.maxX - box.minX, box.maxZ - box.minZ) / 2 + 4) / 4) * 4;
     sun.target.position.set(cx, 0, cz);
-    sun.position.copy(SUN_FROM).multiplyScalar(half + 30).add(sun.target.position);
+    sun.position.copy(U.uSunDir.value).multiplyScalar(half + 30).add(sun.target.position);
     const sc = sun.shadow.camera;
     sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half;
     sc.near = 1; sc.far = 2 * half + 60;
@@ -1162,6 +1181,14 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   let wakeTarget = 0;
   let wakeK = 0;
   const STORM_SECONDS = 2.5;
+  // The day's light follows the clock's turn the same way: `dayK` eases towards `dayTarget` (turns; a fraction
+  // between two), so a step moves the sun a little, not in a jump. A long way off (a game loaded) is a cut.
+  let dayTarget = DEFAULT_TURN;
+  let dayK = DEFAULT_TURN;
+  let dayShown = null;
+  const DAY_EASE = 2.2; // per second
+  const DAY_CUT = 8; // turns
+  let shadeBox = null;
   // (The water runs faster in a storm; its clock is kept as a sum, so a change of pace never makes it jump.)
   let waterClock = 0;
   let waterAt = null;
@@ -1207,10 +1234,23 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
 
   /** Set the light and the shaders' storm (`k`) and Wake mood (`wake`, 0..1). */
   function mood(k, wake) {
-    sun.color.copy(CALM.sun).lerp(WAKE_HIGH.sun, wake * 0.72).lerp(STORM.sun, k);
-    const wakePow = CALM.power + (WAKE_HIGH.power - CALM.power) * wake * 0.7;
-    sun.intensity = wakePow + (STORM.power - wakePow) * k;
-    hemi.color.copy(CALM.sky).lerp(WAKE_HIGH.sky, wake * 0.75).lerp(STORM.sky, k);
+    const day = dayLightAt(dayK);
+    // The Wake and a storm colour the day's light and scale its strength, so a night stays a night under them.
+    sun.color.setRGB(day.sun[0] / 255, day.sun[1] / 255, day.sun[2] / 255).lerp(WAKE_HIGH.sun, wake * 0.72).lerp(STORM.sun, k);
+    sun.intensity = day.power * (1 + (WAKE_HIGH.power / CALM.power - 1) * wake * 0.7) * (1 + (STORM.power / CALM.power - 1) * k);
+    hemi.color.setRGB(day.sky[0] / 255, day.sky[1] / 255, day.sky[2] / 255).lerp(WAKE_HIGH.sky, wake * 0.75).lerp(STORM.sky, k * (1 - 0.6 * day.night));
+    hemi.intensity = day.hemi;
+    fillLight.intensity = day.fill;
+    U.uNight.value = day.night;
+    U.uGlow.value = day.glow;
+    U.uDay.value = day.day;
+    if (dayShown !== dayK) {
+      // The sun has moved: its light on the water, and its shadows.
+      dayShown = dayK;
+      U.uSunDir.value.set(day.from[0], day.from[1], day.from[2]);
+      if (shadeBox) shade(shadeBox);
+      if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
+    }
     U.uStorm.value = k;
     U.uWake.value = wake;
   }
@@ -1227,6 +1267,12 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       const step = Math.min(0.25, Math.max(0, t - stormAt)) / STORM_SECONDS;
       if (stormK !== target) stormK = target > stormK ? Math.min(target, stormK + step) : Math.max(target, stormK - step);
       if (wakeK !== wakeTarget) wakeK = wakeTarget > wakeK ? Math.min(wakeTarget, wakeK + step) : Math.max(wakeTarget, wakeK - step);
+    }
+    if (!motion || stormAt === null || Math.abs(dayTarget - dayK) > DAY_CUT) dayK = dayTarget;
+    else if (dayK !== dayTarget) {
+      const dt = Math.min(0.25, Math.max(0, t - stormAt));
+      dayK += (dayTarget - dayK) * (1 - Math.exp(-dt * DAY_EASE));
+      if (Math.abs(dayTarget - dayK) < 0.004) dayK = dayTarget;
     }
     stormAt = t;
     mood(stormK, wakeK);
@@ -1271,6 +1317,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }
     stormNow = frame.weather === 'storm';
     wakeTarget = Math.max(0, Math.min(1, (frame.wakeBand ?? 0) / 4));
+    // (A frame with no turn, the battle's, keeps the light the map last had.)
+    if (Number.isFinite(frame.turn)) dayTarget = frame.turn;
     // (The light itself is set in render, by degrees: `mood`.)
     U.uDetail.value = Math.max(0, Math.min(1, (view.size - 14) / 14));
     aim(view);

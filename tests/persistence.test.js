@@ -76,7 +76,7 @@ function busyGame() {
   const node = game.world.resourceNodes.find((n) => hexDistance(n, game.world.sanctuary) > 3);
   standBeside(game, node);
   assert.ok(turns.perform(game, { type: 'gather', at: { q: node.q, r: node.r } }).ok);
-  const poi = game.world.pois.find((p) => p.type !== 'shrine');
+  const poi = game.world.pois.find((p) => p.type === 'ruins' || p.type === 'camp' || p.type === 'cave' || p.type === 'chest');
   standBeside(game, poi);
   assert.ok(turns.perform(game, { type: 'interact', at: { q: poi.q, r: poi.r } }).ok);
   const spawn = game.world.enemySpawns[0];

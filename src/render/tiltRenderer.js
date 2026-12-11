@@ -42,8 +42,9 @@ import { drawResourceNodes, NODE_MIN_SIZE } from './resourceArt.js';
 import { drawPois, drawSightedPois, POI_MIN_SIZE } from './poiArt.js';
 import { drawEnemies } from './enemyArt.js';
 import { hashCoords } from '../core/hash.js';
+import { dayLightAt } from './dayLight.js';
 import { project, hexPolygon, worldCorner, isWaterTerrain } from './tiltView.js';
-import { modelsAt, siteAnchor, nodeModel, ENEMY_MODEL_TOP } from './figurePlace.js';
+import { modelsAt, siteAnchor, nodeModel, playerShape, ENEMY_MODEL_TOP } from './figurePlace.js';
 
 /** Neighbour offsets in the order of the edge normals 0°, 60°, … 300° (edge i joins corners i and i+1). */
 export const EDGE_NEIGHBOURS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
@@ -248,17 +249,32 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
   // Where sites are models, a sighted one is its model standing in the fog (figurePlace.js SIGHTED), under banks of it.
   if (frame.sighted?.length && size >= POI_MIN_SIZE) {
     const seen = frame.sighted.filter((p) => isOnScreen(view, p.at, width, height));
-    if (models.sites) drawFogOverSites(ctx, view, seen, (h) => siteAnchor(view, h, 0, !!frame.poiAt?.(h)?.poi?.great));
+    if (models.sites) {
+      drawFogOverSites(ctx, view, seen, (h) => {
+        const poi = frame.poiAt?.(h)?.poi;
+        return siteAnchor(view, h, 0, !!poi?.great, poi?.type === 'waystone' || poi?.type === 'pass');
+      });
+    }
     else drawSightedPois(ctx, view, seen);
   }
   // W12: open leads' search circles, revealed lead sites and your remains.
   if (frame.leads) drawLeads(ctx, view, frame.leads);
 
+  // These marks are drawn over a 3D wanderer: they keep out of its shape, or their lines would show through it.
+  const overWanderer = Boolean(models.player && frame.player && !frame.playerFall && isOnScreen(view, frame.player, width, height));
+  if (overWanderer) {
+    const s = playerShape(frame);
+    const clear = new Path2D();
+    clear.rect(0, 0, width, height);
+    clear.ellipse(s.x, s.y, s.rx, s.ry, 0, 0, Math.PI * 2);
+    ctx.save();
+    ctx.clip(clear, 'evenodd');
+  }
   if (frame.stepRim?.length && size >= 8) {
     const rim = new Path2D();
     for (const h of frame.stepRim) addPoly(rim, hexPolygon(view, h, view.heightAt(h), 0.84));
     ctx.lineWidth = Math.max(1, size * 0.05);
-    ctx.strokeStyle = 'rgba(228,220,198,0.34)';
+    ctx.strokeStyle = 'rgba(228,220,198,0.12)';
     ctx.stroke(rim);
   }
 
@@ -269,8 +285,11 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     outlineTop(ctx, view, ui.selected, 'rgba(194,163,90,0.24)', 'rgba(214,183,110,0.95)', Math.max(1.5, size * 0.09));
   }
   if (frame.player && isOnScreen(view, frame.player, width, height)) {
-    outlineTop(ctx, view, frame.player, 'rgba(236,214,160,0.16)', 'rgba(236,214,160,0.6)', Math.max(1, size * 0.06));
+    // Under a 3D wanderer: no wash and a faint rim.
+    if (models.player) outlineTop(ctx, view, frame.player, 'rgba(236,214,160,0)', 'rgba(236,214,160,0.2)', Math.max(1, size * 0.06));
+    else outlineTop(ctx, view, frame.player, 'rgba(236,214,160,0.16)', 'rgba(236,214,160,0.6)', Math.max(1, size * 0.06));
   }
+  if (overWanderer) ctx.restore();
 
   if (frame.route && frame.player) drawRoute(ctx, view, frame.player, frame.route.path, frame.route.mode);
   if (frame.noWay) drawNoWayMarker(ctx, view, frame.noWay);
@@ -296,7 +315,9 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     width / 2, height * 0.55, Math.max(width, height) * 0.85,
   );
   vignette.addColorStop(0, 'rgba(0,0,0,0)');
-  vignette.addColorStop(1, 'rgba(0,0,0,0.5)');
+  // (Deeper by night, over the WebGL terrain: dayLight.js. The 2D view has no day.)
+  const night = models !== NO_MODELS && Number.isFinite(frame.turn) ? dayLightAt(frame.turn).night : 0;
+  vignette.addColorStop(1, `rgba(0,0,0,${(0.5 + 0.14 * night).toFixed(3)})`);
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, width, height);
 }

@@ -81,6 +81,7 @@
  */
 import { disciplineRule } from './deck.js';
 import { createAnomalyReaction } from './anomalies.js';
+import { createHeartfallReaction, heartfallAfterBattle } from './heartfall.js';
 import { createLeadReaction } from './leads.js';
 import { createWeatherReaction } from './weather.js';
 import { createWakestormReaction } from './wakestorm.js';
@@ -255,7 +256,7 @@ export function startBattle(game, engaged) {
  * condition, then (W07) the leg: travel events and band crossings (systems/travelEvents.js); last, a change of weather.
  */
 export const createCombatReactions = () => [
-  createEnemyReaction({ startBattle }), createAnomalyReaction(), createWakestormReaction(), // before the condition: a strike can kill
+  createEnemyReaction({ startBattle }), createAnomalyReaction(), createHeartfallReaction(), createWakestormReaction(), // before the condition: waking ground and a strike can kill
   createConditionReaction(), createLegReaction(), createHoundReaction(),
   createLeadReaction(), // W12: lead sites near the player are revealed
   createWeatherReaction(), // a change of weather is told
@@ -388,6 +389,8 @@ export function endBattle(game, turnEvents = []) {
     }
   }
   events.push({ type: 'battleEnded', outcome, at, loot, chargesUsed });
+  // Heartfall: the waking ground of a Heart carried did not wait for the fight (systems/heartfall.js).
+  if ((outcome === 'won' || outcome === 'fled') && !hold) events.push(...heartfallAfterBattle(game));
   // W04: relics that act after a fight (won or fled): a Weeping Stone heals, an Ember Tooth hurts (never below 1).
   if (outcome === 'won' || outcome === 'fled') {
     const p = game.player;

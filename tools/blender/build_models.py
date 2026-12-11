@@ -1299,68 +1299,462 @@ def build_cave(m):
 
 
 def build_waystone(m):
-    """Faceted standing obelisk on a carved hex plinth with chipped bevels and three recessed glowing rune bands."""
-    base = make_mat("waystone_base", (94, 98, 108))
-    stone = make_mat("waystone_stone", (134, 140, 156))
-    shine = make_mat("waystone_rune", (156, 182, 232), glow=1.0)
+    """Grand centred waystone array: hex ceremonial dais with inlaid ley-lines, 6 ascending perimeter pylons, and a towering split-fork monolith framing a suspended glowing core."""
+    base = make_mat("waystone_base", (76, 82, 94))
+    stone = make_mat("waystone_stone", (134, 142, 160))
+    stone_hi = make_mat("waystone_hi", (166, 174, 190))
+    trim = make_mat("waystone_trim", (178, 154, 104), roughness=0.45, metallic=0.35)
+    shine = make_mat("waystone_rune", (148, 194, 252), glow=1.0)
+    shine_core = make_mat("waystone_core", (222, 240, 255), glow=1.0)
 
-    # Carved stepped hex dais
-    m.prism((0, 0.0, 0), 0.24, 0.22, 0.042, 6, base)
-    m.prism((0, 0.042, 0), 0.175, 0.16, 0.036, 6, stone)
-    # Tapered beveled octagonal/4-chamfered obelisk shaft
+    # Wide low ceremonial hex dais spanning the hex (centre stays flat for the player)
+    m.prism((0, 0.0, 0), 0.78, 0.75, 0.018, 6, base, spin=PI / 6)
+    m.prism((0, 0.018, 0), 0.47, 0.45, 0.014, 12, stone_hi)
+
+    # Flush inlaid glowing rune circle & central sigil on the ceremonial floor
+    ring_segs = 12
+    for i in range(ring_segs):
+        a = (i / ring_segs) * TAU
+        cx, cz = math.cos(a) * 0.405, math.sin(a) * 0.405
+        m.box((0.022, 0.008, 0.145), (cx, 0.032, cz), shine, rot=(0, -a, 0))
+    m.prism((0, 0.030, 0), 0.13, 0.12, 0.006, 6, trim, spin=PI / 6)
+    m.prism((0, 0.034, 0), 0.085, 0.075, 0.006, 6, shine, spin=PI / 6)
+
+    # Towering central monolith at the back of the hex (z = -0.46, clear of the player at origin)
+    mz = -0.46
+    # Multi-stepped hex plinth + bronze trim collar
+    m.prism((0, 0.016, mz), 0.25, 0.225, 0.064, 6, base)
+    m.prism((0, 0.080, mz), 0.195, 0.175, 0.052, 6, stone)
+    m.prism((0, 0.128, mz), 0.184, 0.178, 0.018, 6, trim)
+
+    # Glowing ley-line channel from the centre sigil straight into the monolith plinth
+    m.box((0.036, 0.009, 0.24), (0, 0.033, -0.22), shine)
+
+    # Main tapered chamfered octagonal obelisk shaft (y = 0.13 .. 0.96)
     m.loft([
-        m.ellipse_ring((0, 0.075, 0), 0.112, 0.112, 8, spin=PI / 8),
-        m.ellipse_ring((0, 0.44, 0), 0.095, 0.095, 8, spin=PI / 8),
-        m.ellipse_ring((0, 0.78, 0), 0.072, 0.072, 8, spin=PI / 8),
-        m.ellipse_ring((0, 0.89, 0), 0.012, 0.012, 8, spin=PI / 8),
+        m.ellipse_ring((0, 0.135, mz), 0.140, 0.140, 8, spin=PI / 8),
+        m.ellipse_ring((0, 0.46, mz), 0.124, 0.124, 8, spin=PI / 8),
+        m.ellipse_ring((0, 0.78, mz), 0.106, 0.106, 8, spin=PI / 8),
+        m.ellipse_ring((0, 0.96, mz), 0.098, 0.098, 8, spin=PI / 8),
     ], stone)
-    # Three glowing recessed rune collars
-    for y_r, rad in [(0.34, 0.104), (0.48, 0.098), (0.62, 0.088)]:
-        m.prism((0, y_r, 0), rad, rad * 0.98, 0.032, 8, shine, spin=PI / 8)
+
+    # Four architectural buttress fins clasping the lower shaft
+    for i in range(4):
+        a = PI / 4 + i * (PI / 2)
+        bx, bz = math.cos(a) * 0.145, mz + math.sin(a) * 0.145
+        m.prism((bx, 0.08, bz), 0.055, 0.016, 0.46, 4, base, rot=(0, -a, 0), spin=PI / 4)
+
+    # Three recessed glowing rune collars flanked by antique bronze trim rings
+    for y_r, rad in [(0.34, 0.134), (0.55, 0.122), (0.76, 0.111)]:
+        m.prism((0, y_r - 0.014, mz), rad + 0.005, rad + 0.005, 0.012, 8, trim, spin=PI / 8)
+        m.prism((0, y_r, mz), rad + 0.003, rad + 0.001, 0.034, 8, shine, spin=PI / 8)
+        m.prism((0, y_r + 0.036, mz), rad + 0.003, rad + 0.003, 0.012, 8, trim, spin=PI / 8)
+
+    # Vertical glowing rune spine on front (+z) and back (-z) faces
+    m.box((0.024, 0.56, 0.018), (0, 0.56, mz + 0.118), shine)
+    m.box((0.024, 0.56, 0.018), (0, 0.56, mz - 0.118), shine)
+
+    # Split-fork upper crown framing an open aperture ("Ringed stone")
+    m.prism((0, 0.955, mz), 0.108, 0.102, 0.026, 8, trim, spin=PI / 8)
+    for side in (-1.0, 1.0):
+        m.loft([
+            m.ellipse_ring((side * 0.068, 0.97, mz), 0.042, 0.056, 6),
+            m.ellipse_ring((side * 0.112, 1.14, mz), 0.036, 0.048, 6),
+            m.ellipse_ring((side * 0.098, 1.32, mz), 0.028, 0.038, 6),
+            m.ellipse_ring((side * 0.054, 1.40, mz), 0.012, 0.016, 6),
+        ], stone_hi)
+        # Inner glowing edge facing the suspended crystal
+        m.box((0.014, 0.24, 0.020), (side * 0.082, 1.17, mz), shine)
+
+    # Suspended luminous diamond core floating inside the aperture
+    m.crystal((0, 1.06, mz), (0, 1, 0), 0.23, 0.054, 6, shine_core)
+    m.crystal((0, 1.29, mz), (0, -1, 0), 0.11, 0.044, 6, shine_core)
+    # Floating capstone shard hovering above the prongs
+    m.crystal((0, 1.42, mz), (0, 1, 0), 0.135, 0.034, 4, shine)
+
+    # Surrounding grand standing-stone array: 6 ascending sculpted pylons around the hex rim
+    # Angles measured from +Z (front entrance left open so player & monolith stay clear)
+    pylons = [
+        # (angle_from_front, radius, height, width, depth, lean)
+        (-2.38, 0.70, 0.72, 0.092, 0.068, 0.09),  # rear-left sentinel
+        ( 2.38, 0.70, 0.72, 0.092, 0.068, 0.09),  # rear-right sentinel
+        (-1.60, 0.75, 0.56, 0.084, 0.060, 0.08),  # mid-left pylon
+        ( 1.60, 0.75, 0.56, 0.084, 0.060, 0.08),  # mid-right pylon
+        (-0.84, 0.72, 0.38, 0.076, 0.054, 0.06),  # front-left threshold stone
+        ( 0.84, 0.72, 0.38, 0.076, 0.054, 0.06),  # front-right threshold stone
+    ]
+    for idx, (ang, rad, h, w, d, lean) in enumerate(pylons):
+        a = PI / 2 + ang
+        px, pz = math.cos(a) * rad, math.sin(a) * rad
+        # Radial ley-line connecting inner floor ring to each pylon
+        lx, lz = math.cos(a) * 0.55, math.sin(a) * 0.55
+        m.box((0.26, 0.008, 0.020), (lx, 0.024, lz), shine, rot=(0, -a, 0))
+        # Stepped pylon base
+        m.prism((px, 0.0, pz), w * 0.85, w * 0.72, 0.048, 6, base, rot=(0, -a, 0))
+        # Tapered pylon shaft leaning gently inward toward the centre
+        in_x, in_z = -math.cos(a), -math.sin(a)
+        tip_x, tip_z = px + in_x * (h * lean), pz + in_z * (h * lean)
+        mid_x, mid_z = (px + tip_x) * 0.5, (pz + tip_z) * 0.5
+        yaw = -a + PI / 2
+        m.loft([
+            m.ellipse_ring((px, 0.042, pz), w * 0.58, d * 0.58, 6, spin=yaw),
+            m.ellipse_ring((mid_x, h * 0.55, mid_z), w * 0.48, d * 0.48, 6, spin=yaw),
+            m.ellipse_ring((tip_x, h * 0.90, tip_z), w * 0.34, d * 0.34, 6, spin=yaw),
+            m.ellipse_ring((tip_x, h, tip_z), 0.010, 0.010, 6, spin=yaw),
+        ], stone if idx % 2 == 0 else stone_hi)
+        # Bronze cap collar + glowing rune band on each pylon
+        ry = h * 0.62
+        rx_c = px + in_x * (ry * lean)
+        rz_c = pz + in_z * (ry * lean)
+        m.prism((rx_c, ry, rz_c), w * 0.50, w * 0.48, 0.026, 6, shine, spin=yaw)
+        m.prism((rx_c, ry - 0.012, rz_c), w * 0.52, w * 0.52, 0.012, 6, trim, spin=yaw)
+        # Inward-facing glowing rune strip
+        gx = px + in_x * (d * 0.48 + h * 0.35 * lean)
+        gz = pz + in_z * (d * 0.48 + h * 0.35 * lean)
+        m.box((0.018, h * 0.36, 0.016), (gx, h * 0.36, gz), shine, rot=(0, yaw, 0))
+        # Grounded cairn stone beside each pylon foot
+        ca = a + (0.14 if idx % 2 == 0 else -0.14)
+        cr = rad + 0.04
+        m.sphere((math.cos(ca) * cr, 0.022, math.sin(ca) * cr), (0.044, 0.028, 0.038), base, subdiv=1, noise=0.22, seed=70 + idx, flat_bottom=0.0)
 
 
 def build_anomaly(m):
-    """Fractured obsidian crater ring with sharp faceted prismatic crystal spires radiating at dramatic angles."""
+    """A field's heart with its Heart gone: a cracked dark crater and the dull stubs of what stood round it."""
     crater = make_mat("anom_crater", (58, 54, 72))
-    crystal = make_mat("anom_crystal", (206, 194, 246), glow=0.85, roughness=0.25)
-    crystal_hi = make_mat("anom_crystal_hi", (236, 228, 255), glow=1.0, roughness=0.2)
-
-    # Fractured dark crater mound
+    stub = make_mat("anom_stub", (92, 88, 108))
     m.sphere((0, 0.025, 0), (0.21, 0.055, 0.21), crater, subdiv=2, noise=0.22, seed=41, flat_bottom=0.0)
-    # Central tall crystal spire + surrounding angled shards
-    m.crystal((0.0, 0.03, 0.0), (0.04, 1.0, -0.02), 0.44, 0.058, 6, crystal_hi)
-    m.crystal((0.09, 0.02, 0.05), (0.38, 0.92, 0.22), 0.30, 0.044, 5, crystal)
-    m.crystal((-0.09, 0.02, -0.03), (-0.42, 0.88, -0.15), 0.26, 0.040, 5, crystal)
-    m.crystal((0.02, 0.02, -0.10), (0.10, 0.85, -0.48), 0.22, 0.036, 5, crystal)
-    m.crystal((-0.05, 0.02, 0.10), (-0.25, 0.86, 0.44), 0.20, 0.034, 5, crystal_hi)
+    m.prism((0, 0.05, 0), 0.085, 0.07, 0.012, 7, make_mat("anom_pit", (26, 24, 34)))
+    m.crystal((0.10, 0.02, 0.05), (0.5, 0.8, 0.2), 0.12, 0.036, 5, stub)
+    m.crystal((-0.10, 0.02, -0.03), (-0.5, 0.75, -0.15), 0.10, 0.034, 5, stub)
+    m.crystal((0.02, 0.02, -0.11), (0.1, 0.7, -0.6), 0.09, 0.030, 5, stub)
+    m.crystal((-0.05, 0.02, 0.11), (-0.3, 0.7, 0.6), 0.08, 0.028, 5, stub)
+
+
+def build_anomaly_drift(m):
+    """Drift (the Wind-knot): an empty centre, a ring of shards hanging in a tilted orbit round a knot of air."""
+    base = make_mat("anomd_base", (62, 70, 86))
+    scour = make_mat("anomd_scour", (96, 110, 132))
+    shard = make_mat("anomd_shard", (150, 188, 228), glow=0.55, roughness=0.3)
+    shard_hi = make_mat("anomd_shard_hi", (204, 226, 250), glow=0.8, roughness=0.25)
+    knot = make_mat("anomd_knot", (232, 244, 255), glow=1.0)
+
+    # Ground scoured into a shallow bowl by the turning air, with a swept rim.
+    m.sphere((0, 0.02, 0), (0.21, 0.045, 0.21), base, subdiv=2, noise=0.18, seed=61, flat_bottom=0.0)
+    for i in range(6):
+        a = (i / 6.0) * TAU + 0.3
+        m.sphere((math.cos(a) * 0.17, 0.035, math.sin(a) * 0.17), (0.05, 0.022, 0.028), scour, subdiv=1, rot=(0.0, -a, 0.0), noise=0.2, seed=70 + i, flat_bottom=0.0)
+
+    # The orbit: nine shards, each lying along its path, the ring tilted and uneven.
+    n = 9
+    for i in range(n):
+        a = (i / n) * TAU
+        r = 0.185 + 0.018 * math.sin(a * 3.0)
+        y = 0.30 + 0.075 * math.sin(a + 0.6)
+        x, z = math.cos(a) * r, math.sin(a) * r
+        tx, tz = -math.sin(a), math.cos(a)
+        length = 0.085 + 0.035 * ((i * 5) % 3)
+        ty = 0.22 * math.cos(a + 0.6)
+        m.crystal((x - tx * length * 0.5, y - ty * length * 0.5, z - tz * length * 0.5), (tx, ty, tz), length, 0.020 + 0.004 * (i % 2), 4, shard_hi if i % 3 == 0 else shard)
+    # Smaller chips on a second, steeper orbit.
+    for i in range(5):
+        a = (i / 5.0) * TAU + 0.5
+        x, z = math.cos(a) * 0.10, math.sin(a) * 0.10
+        y = 0.42 + 0.05 * math.cos(a * 2.0)
+        m.crystal((x, y, z), (-math.sin(a), 0.5, math.cos(a)), 0.045, 0.011, 4, shard)
+
+    # The knot: two loops of bright air tied through each other, nothing at their middle.
+    def loop(cy, rad, tilt_x, tilt_z, thick):
+        rot = Euler((tilt_x, 0.0, tilt_z), 'XYZ').to_matrix()
+        spine = []
+        for k in range(11):
+            a = (k / 10.0) * TAU
+            p = rot @ Vector((math.cos(a) * rad, 0.0, math.sin(a) * rad))
+            spine.append((p.x, cy + p.y, p.z, thick))
+        m.tube(spine, segs=5, mat=knot)
+    loop(0.30, 0.055, 0.9, 0.2, 0.009)
+    loop(0.30, 0.050, -0.5, 1.1, 0.009)
+
+
+def build_anomaly_stillwater(m):
+    """Stillwater (the Unrippled): a black pool in a ring of stones, more stones hanging still above it, and one bead of water."""
+    rim = make_mat("anoms_rim", (86, 100, 104))
+    rim_hi = make_mat("anoms_rim_hi", (124, 142, 144))
+    pool = make_mat("anoms_pool", (12, 20, 26), roughness=0.08, metallic=0.4)
+    sheen = make_mat("anoms_sheen", (120, 196, 186), glow=0.5, roughness=0.15)
+    bead = make_mat("anoms_bead", (214, 250, 244), glow=1.0)
+
+    m.prism((0, 0.0, 0), 0.235, 0.215, 0.022, 12, rim)
+    m.prism((0, 0.022, 0), 0.185, 0.185, 0.004, 14, pool)
+    # One ring of light lying on the black water, perfectly round.
+    ring = 16
+    for i in range(ring):
+        a0 = (i / ring) * TAU
+        a1 = ((i + 1) / ring) * TAU
+        m.tube([(math.cos(a0) * 0.115, 0.028, math.sin(a0) * 0.115, 0.006), (math.cos(a1) * 0.115, 0.028, math.sin(a1) * 0.115, 0.006)], segs=4, mat=sheen)
+    # Rim stones, uneven.
+    for i in range(9):
+        a = (i / 9.0) * TAU + 0.2
+        s = 0.034 + 0.014 * ((i * 7) % 3)
+        m.sphere((math.cos(a) * 0.215, 0.03, math.sin(a) * 0.215), (s * 1.2, s, s), rim_hi if i % 2 else rim, subdiv=1, rot=(0.0, -a, 0.0), noise=0.22, seed=90 + i, flat_bottom=0.0)
+    # Stones that should have fallen, hanging over the water in a slow rising spiral.
+    for i in range(6):
+        a = (i / 6.0) * TAU * 1.25 + 0.9
+        r = 0.135 - 0.014 * i
+        y = 0.14 + 0.058 * i
+        s = 0.040 - 0.004 * i
+        m.sphere((math.cos(a) * r, y, math.sin(a) * r), (s, s * 0.8, s * 0.9), rim_hi if i % 2 else rim, subdiv=1, rot=(0.3 * i, a, 0.2), noise=0.25, seed=110 + i)
+    # The bead.
+    m.sphere((0, 0.50, 0), (0.036, 0.046, 0.036), bead, subdiv=2)
+    m.prism((0, 0.545, 0), 0.016, 0.0, 0.05, 6, bead)
+
+
+def build_anomaly_hollow_light(m):
+    """Hollow Light (the Noon-seed): a broken ring of stone standing on its edge, and in the middle of it a seed of light."""
+    stone = make_mat("anomh_stone", (150, 138, 108))
+    stone_hi = make_mat("anomh_stone_hi", (196, 182, 142))
+    plinth = make_mat("anomh_plinth", (104, 96, 80))
+    gilt = make_mat("anomh_gilt", (226, 206, 132), glow=0.45, roughness=0.35)
+    seed = make_mat("anomh_seed", (255, 244, 196), glow=1.0)
+
+    m.prism((0, 0.0, 0), 0.20, 0.18, 0.030, 8, plinth, spin=PI / 8)
+    m.prism((0, 0.030, 0), 0.13, 0.12, 0.018, 8, stone)
+    # The ring, on edge and facing the front: twelve blocks, three of them fallen out.
+    cy, rad = 0.30, 0.205
+    gone = {2, 7, 8}
+    for i in range(12):
+        a0 = (i / 12.0) * TAU + 0.06
+        a1 = ((i + 1) / 12.0) * TAU - 0.06
+        am = (a0 + a1) * 0.5
+        if i in gone:
+            continue
+        mat = stone_hi if i % 2 else stone
+        m.tube([
+            (math.cos(a0) * rad, cy + math.sin(a0) * rad, 0.0, 0.034, 0.042),
+            (math.cos(am) * rad * 1.02, cy + math.sin(am) * rad * 1.02, 0.0, 0.036, 0.044),
+            (math.cos(a1) * rad, cy + math.sin(a1) * rad, 0.0, 0.034, 0.042),
+        ], segs=4, mat=mat, up_hint=(0, 0, 1))
+        # A line of gilt set into the ring's inner face.
+        m.tube([
+            (math.cos(a0) * (rad - 0.036), cy + math.sin(a0) * (rad - 0.036), 0.0, 0.006),
+            (math.cos(a1) * (rad - 0.036), cy + math.sin(a1) * (rad - 0.036), 0.0, 0.006),
+        ], segs=4, mat=gilt, up_hint=(0, 0, 1))
+    # The fallen blocks, lying where they dropped.
+    m.box((0.085, 0.05, 0.06), (0.17, 0.045, 0.12), stone, rot=(0.0, 0.5, 0.2))
+    m.box((0.075, 0.045, 0.055), (-0.18, 0.04, 0.10), stone_hi, rot=(0.1, -0.7, 0.0))
+    m.box((0.06, 0.04, 0.05), (-0.06, 0.035, 0.17), stone, rot=(0.0, 0.3, -0.2))
+    # The seed: a sharp double point of light, with a halo of splinters that cast no shadow.
+    m.crystal((0, cy, 0), (0, 1, 0), 0.085, 0.036, 6, seed)
+    m.crystal((0, cy, 0), (0, -1, 0), 0.085, 0.036, 6, seed)
+    for i in range(6):
+        a = (i / 6.0) * TAU + 0.26
+        m.crystal((math.cos(a) * 0.075, cy + math.sin(a) * 0.075, 0.0), (math.cos(a), math.sin(a), 0.0), 0.05, 0.008, 4, gilt)
+
+
+def build_anomaly_mirefog(m):
+    """Mirefog (the Mire-breath): great ribs arching over a mound of bones, fog banked between them, a green breath underneath."""
+    mud = make_mat("anomm_mud", (70, 76, 58))
+    bone = make_mat("anomm_bone", (206, 198, 170))
+    bone_dark = make_mat("anomm_bone_dark", (160, 152, 126))
+    fog = make_mat("anomm_fog", (150, 164, 128), glow=0.18, roughness=1.0)
+    breath = make_mat("anomm_breath", (150, 240, 150), glow=1.0)
+
+    m.sphere((0, 0.02, 0), (0.23, 0.05, 0.21), mud, subdiv=2, noise=0.2, seed=131, flat_bottom=0.0)
+    # The mound: skulls and long bones heaped at the middle.
+    for i, (x, z, s) in enumerate([(0.0, 0.0, 0.055), (0.06, 0.03, 0.04), (-0.055, 0.02, 0.042), (0.01, -0.06, 0.038), (-0.02, 0.07, 0.034)]):
+        m.sphere((x, 0.06 + s * 0.4, z), (s, s * 0.82, s * 0.9), bone if i % 2 == 0 else bone_dark, subdiv=1, noise=0.12, seed=140 + i)
+    m.tube([(-0.12, 0.05, 0.06, 0.011), (0.0, 0.075, 0.09, 0.009), (0.11, 0.05, 0.07, 0.011)], segs=5, mat=bone_dark)
+    m.tube([(-0.10, 0.05, -0.08, 0.010), (0.02, 0.07, -0.10, 0.008), (0.12, 0.045, -0.05, 0.010)], segs=5, mat=bone)
+    # The spine along the ground at the back, and five pairs of ribs arching up and over.
+    m.tube([(0.0, 0.05, -0.20, 0.020), (0.0, 0.075, -0.07, 0.022), (0.0, 0.075, 0.07, 0.020), (0.0, 0.05, 0.20, 0.016)], segs=6, mat=bone_dark)
+    for i in range(5):
+        z = -0.16 + i * 0.08
+        h = 0.40 - 0.045 * abs(i - 2)
+        w = 0.20 - 0.018 * abs(i - 2)
+        for side in (-1, 1):
+            m.tube([
+                (side * w, 0.02, z, 0.020),
+                (side * w * 1.06, h * 0.45, z + 0.01, 0.017),
+                (side * w * 0.80, h * 0.82, z + 0.015, 0.013),
+                (side * w * 0.42, h, z + 0.02, 0.009),
+                (side * w * 0.20, h * 0.96, z + 0.02, 0.005),
+            ], segs=5, mat=bone if (i + (side > 0)) % 2 else bone_dark)
+    # Fog banked low between the ribs.
+    for i, (x, y, z, s) in enumerate([(0.10, 0.10, 0.10, 0.085), (-0.11, 0.09, -0.06, 0.09), (0.03, 0.13, -0.13, 0.07), (-0.05, 0.12, 0.14, 0.075), (0.13, 0.08, -0.05, 0.06)]):
+        m.sphere((x, y, z), (s, s * 0.38, s * 0.8), fog, subdiv=1, noise=0.18, seed=160 + i)
+    # The breath, under the ribs.
+    m.sphere((0, 0.19, 0), (0.034, 0.042, 0.034), breath, subdiv=2)
+    m.sphere((0.012, 0.245, 0.005), (0.016, 0.022, 0.016), breath, subdiv=1)
 
 
 def build_sanctuary(m):
-    """Circle of 7 carved weathered standing stones (menhirs) around the hex rim + hearth fire ring."""
+    """Grand central sanctuary clearing: carved warm stone plaza, roaring hearth firepit, towering Insight Stone, wanderer's tent, and workbench."""
     stone = make_mat("sanc_stone", (176, 170, 150))
-    stone_dark = make_mat("sanc_dark", (116, 110, 100))
-    wood = make_mat("sanc_wood", (90, 66, 44))
-    flame = make_mat("sanc_flame", (240, 168, 86), glow=1.0)
-    flame_core = make_mat("sanc_flame_hi", (255, 228, 152), glow=1.0)
+    stone_hi = make_mat("sanc_hi", (204, 196, 174))
+    stone_dark = make_mat("sanc_dark", (112, 106, 96))
+    moss = make_mat("sanc_moss", (96, 114, 76))
+    wood = make_mat("sanc_wood", (96, 70, 46))
+    canvas = make_mat("sanc_canvas", (174, 140, 96))
+    bronze = make_mat("sanc_bronze", (176, 146, 88), roughness=0.45, metallic=0.35)
+    flame = make_mat("sanc_flame", (244, 168, 82), glow=1.0)
+    flame_core = make_mat("sanc_flame_hi", (255, 232, 158), glow=1.0)
 
-    # 7 sculpted tapered standing stones around radius 0.64
-    for i in range(7):
-        a = (i / 7.0) * TAU + PI / 2
-        h = 0.21 + 0.075 * ((i * 5) % 3) / 2.0
-        cx, cz = math.cos(a) * 0.64, math.sin(a) * 0.64
-        m.box((0.084, h, 0.052), (cx, h * 0.5, cz), stone if i % 2 == 0 else stone_dark, rot=(0.04 * ((i % 3) - 1), -a + PI / 2, 0), bevel=0.014)
-        # Beveled crown cap
-        m.prism((cx, h - 0.01, cz), 0.042, 0.014, 0.036, 4, stone, rot=(0, -a + PI / 2, 0), spin=PI / 4, sz=0.65)
+    # Wide flush sanctuary plaza (keeps centre (0,0) flat and open for the wanderer)
+    m.prism((0, 0.0, 0), 0.78, 0.75, 0.018, 6, stone_dark, spin=PI / 6)
+    m.prism((0, 0.018, 0), 0.52, 0.50, 0.014, 12, stone)
+    m.prism((0, 0.032, 0), 0.24, 0.22, 0.008, 12, stone_hi)
 
-    # Sanctuary hearth ring at (0, 0, -0.34)
+    # Grand central hearth ring at (0, 0, -0.34)
     hz = -0.34
-    for i in range(7):
-        a = (i / 7.0) * TAU
-        m.sphere((math.cos(a) * 0.095, 0.020, hz + math.sin(a) * 0.095), (0.032, 0.024, 0.030), stone_dark, subdiv=1, noise=0.22, seed=50 + i, flat_bottom=0.0)
-    for ang in (0.6, -0.6):
-        m.box((0.15, 0.026, 0.026), (0, 0.022, hz), wood, rot=(0, ang, 0.1), bevel=0.005)
-    m.prism((0, 0.03, hz), 0.055, 0.006, 0.16, 5, flame, rot=(0.06, 0.2, 0))
-    m.prism((0.01, 0.03, hz + 0.005), 0.032, 0.004, 0.105, 5, flame_core, rot=(-0.05, 0, 0.08))
+    m.prism((0, 0.020, hz), 0.175, 0.165, 0.024, 10, stone_dark)
+    for i in range(10):
+        a = (i / 10.0) * TAU
+        m.sphere((math.cos(a) * 0.145, 0.044, hz + math.sin(a) * 0.145), (0.040, 0.032, 0.038), stone_dark if i % 2 == 0 else stone, subdiv=1, noise=0.22, seed=50 + i, flat_bottom=0.02)
+    # Crossed logs + glowing ember bed + tall layered hearth flame
+    m.prism((0, 0.032, hz), 0.105, 0.090, 0.020, 8, flame)
+    for ang in (0.55, -0.55, 1.55):
+        m.box((0.20, 0.032, 0.032), (0, 0.044, hz), wood, rot=(0, ang, 0.12), bevel=0.006)
+    m.prism((0, 0.052, hz), 0.078, 0.008, 0.23, 6, flame, rot=(0.05, 0.2, 0))
+    m.prism((0.012, 0.056, hz + 0.006), 0.046, 0.005, 0.16, 5, flame_core, rot=(-0.05, 0, 0.08))
+    m.prism((-0.022, 0.052, hz - 0.010), 0.036, 0.004, 0.13, 5, flame, rot=(0.08, 0.5, -0.10))
+
+    # The Insight Stone rising behind the hearth at (0, 0, -0.60)
+    sz = -0.60
+    m.prism((0, 0.018, sz), 0.21, 0.185, 0.055, 6, stone_dark)
+    m.prism((0, 0.073, sz), 0.155, 0.140, 0.040, 6, stone)
+    m.loft([
+        m.ellipse_ring((0, 0.11, sz), 0.115, 0.072, 6),
+        m.ellipse_ring((0, 0.56, sz), 0.100, 0.062, 6),
+        m.ellipse_ring((0, 0.92, sz), 0.074, 0.046, 6),
+        m.ellipse_ring((0, 1.06, sz), 0.014, 0.010, 6),
+    ], stone_hi)
+    m.prism((0, 0.36, sz), 0.114, 0.112, 0.018, 6, bronze, sz=0.66)
+    # Glowing golden Insight rune carved into the front (+z) face
+    m.crystal((0, 0.48, sz + 0.056), (0, 1, 0), 0.26, 0.034, 4, flame_core)
+    m.box((0.082, 0.022, 0.016), (0, 0.61, sz + 0.056), flame)
+    # Moss tuft on shoulder
+    m.sphere((-0.08, 0.14, sz + 0.04), (0.048, 0.028, 0.040), moss, subdiv=1, noise=0.2, seed=61)
+
+    # Wanderer's sheltered tent on the left (-x, -z) with warm hanging lantern
+    tx, tz = -0.52, -0.16
+    m.loft([
+        [(tx - 0.16, 0.02, tz - 0.18), (tx + 0.16, 0.02, tz - 0.18), (tx + 0.16, 0.02, tz + 0.16), (tx - 0.16, 0.02, tz + 0.16)],
+        [(tx - 0.02, 0.32, tz - 0.16), (tx + 0.02, 0.32, tz - 0.16), (tx + 0.02, 0.32, tz + 0.14), (tx - 0.02, 0.32, tz + 0.14)],
+    ], canvas)
+    m.box((0.022, 0.35, 0.022), (tx, 0.175, tz + 0.15), wood)
+    m.box((0.022, 0.35, 0.022), (tx, 0.175, tz - 0.17), wood)
+    m.box((0.032, 0.048, 0.032), (tx + 0.05, 0.24, tz + 0.16), flame_core)
+
+    # Workbench & Armoury rack on the right (+x, -z) with warm lantern post
+    wx, wz = 0.52, -0.16
+    m.box((0.24, 0.036, 0.13), (wx, 0.16, wz), wood, rot=(0, -0.35, 0), bevel=0.005)
+    for lx in (-0.09, 0.09):
+        m.box((0.028, 0.15, 0.10), (wx + lx * 0.94, 0.08, wz - lx * 0.34), wood, rot=(0, -0.35, 0))
+    m.box((0.07, 0.06, 0.06), (wx - 0.05, 0.20, wz + 0.02), stone_dark, rot=(0, 0.2, 0), bevel=0.008)
+    # Lantern post beside the workbench
+    m.prism((wx + 0.11, 0.02, wz + 0.10), 0.018, 0.014, 0.34, 6, wood)
+    m.box((0.036, 0.052, 0.036), (wx + 0.11, 0.36, wz + 0.10), flame_core)
+
+    # Twin low threshold fire-bowls flanking the front (+z) approach
+    for side in (-1.0, 1.0):
+        bx, bz = side * 0.50, 0.44
+        m.prism((bx, 0.018, bz), 0.082, 0.068, 0.12, 6, stone_dark)
+        m.prism((bx, 0.138, bz), 0.062, 0.078, 0.045, 6, bronze)
+        m.prism((bx, 0.18, bz), 0.042, 0.005, 0.095, 5, flame)
+
+
+def build_sanctuary_arch(m):
+    """Monumental weathered stone trilithon gateway for the 6-hex outer Sanctuary ring (along X, faces +Z)."""
+    stone = make_mat("sanc_arch_stone", (176, 170, 150))
+    stone_hi = make_mat("sanc_arch_hi", (204, 196, 174))
+    stone_dark = make_mat("sanc_arch_dark", (114, 108, 98))
+    moss = make_mat("sanc_arch_moss", (96, 114, 76))
+    bronze = make_mat("sanc_arch_bronze", (176, 146, 88), roughness=0.45, metallic=0.35)
+    flame = make_mat("sanc_arch_flame", (255, 224, 148), glow=1.0)
+
+    # Twin massive stepped plinths + towering tapered megalith piers
+    for side in (-1.0, 1.0):
+        px = side * 0.30
+        m.box((0.26, 0.08, 0.24), (px, 0.04, 0), stone_dark, bevel=0.014)
+        m.loft([
+            m.ellipse_ring((px, 0.08, 0), 0.115, 0.095, 6),
+            m.ellipse_ring((px, 0.52, 0), 0.102, 0.084, 6),
+            m.ellipse_ring((px, 0.96, 0), 0.088, 0.072, 6),
+        ], stone)
+        # Bronze collar & glowing golden ward-sigil facing both sides
+        m.box((0.20, 0.026, 0.165), (px, 0.62, 0), bronze, bevel=0.005)
+        m.box((0.036, 0.14, 0.178), (px, 0.46, 0), flame)
+        # Flanking buttress stone
+        m.sphere((px + side * 0.13, 0.04, 0.06), (0.065, 0.045, 0.055), stone_dark, subdiv=1, noise=0.22, seed=81 if side < 0 else 82, flat_bottom=0.0)
+
+    # Heavy beveled trilithon lintel beam spanning the two piers + crowned cap
+    m.box((0.92, 0.15, 0.21), (0, 1.03, 0), stone_hi, bevel=0.022)
+    m.box((0.52, 0.06, 0.17), (0, 1.13, 0), stone, bevel=0.012)
+    # Central bronze & glowing keystone beneath the lintel
+    m.box((0.11, 0.08, 0.225), (0, 1.03, 0), bronze, bevel=0.008)
+    m.crystal((0, 0.96, 0), (0, -1, 0), 0.10, 0.032, 4, flame)
+    # Moss patches draping the weathered lintel
+    m.sphere((-0.24, 1.11, 0.05), (0.095, 0.035, 0.065), moss, subdiv=1, noise=0.2, seed=83)
+    m.sphere((0.28, 1.11, -0.04), (0.080, 0.030, 0.055), moss, subdiv=1, noise=0.2, seed=84)
+
+
+def build_sanctuary_stones(m):
+    """Curved arc of 3 massive weathered standing menhirs + low mossy stone curb for the 6-hex Sanctuary ring."""
+    stone = make_mat("sanc_st_stone", (176, 170, 150))
+    stone_hi = make_mat("sanc_st_hi", (202, 194, 172))
+    stone_dark = make_mat("sanc_st_dark", (114, 108, 98))
+    moss = make_mat("sanc_st_moss", (96, 114, 76))
+    bronze = make_mat("sanc_st_bronze", (176, 146, 88), roughness=0.45, metallic=0.35)
+    flame = make_mat("sanc_st_flame", (255, 224, 148), glow=1.0)
+
+    # Low weathered stone curb connecting the standing stones
+    m.box((0.88, 0.11, 0.16), (0, 0.055, 0), stone_dark, bevel=0.016)
+    m.box((0.76, 0.06, 0.12), (0, 0.13, 0), stone, bevel=0.010)
+
+    # Central towering menhir (h = 1.08) with bronze collar and glowing golden ward glyph
+    m.loft([
+        m.ellipse_ring((0, 0.08, 0), 0.125, 0.082, 6),
+        m.ellipse_ring((0, 0.56, 0), 0.108, 0.072, 6),
+        m.ellipse_ring((0, 0.94, 0), 0.076, 0.052, 6),
+        m.ellipse_ring((0, 1.08, 0), 0.016, 0.012, 6),
+    ], stone_hi)
+    m.prism((0, 0.46, 0), 0.120, 0.118, 0.020, 6, bronze, sz=0.68)
+    m.box((0.034, 0.18, 0.148), (0, 0.64, 0), flame)
+
+    # Two leaning flanking megaliths
+    for side, h, lean in [(-1.0, 0.76, -0.07), (1.0, 0.68, 0.06)]:
+        sx = side * 0.34
+        m.loft([
+            m.ellipse_ring((sx, 0.06, 0.02), 0.095, 0.068, 6),
+            m.ellipse_ring((sx + lean * 0.5, h * 0.55, 0.02), 0.082, 0.058, 6),
+            m.ellipse_ring((sx + lean, h * 0.90, 0.02), 0.056, 0.040, 6),
+            m.ellipse_ring((sx + lean, h, 0.02), 0.014, 0.010, 6),
+        ], stone)
+        m.box((0.024, 0.10, 0.118), (sx + lean * 0.5, h * 0.52, 0.02), flame)
+
+    # Grounded rubble & moss cushions
+    m.sphere((-0.18, 0.16, 0.04), (0.068, 0.036, 0.052), moss, subdiv=1, noise=0.22, seed=85)
+    m.sphere((0.20, 0.15, -0.04), (0.060, 0.032, 0.048), moss, subdiv=1, noise=0.22, seed=86)
+    m.sphere((0.44, 0.035, 0.10), (0.062, 0.042, 0.054), stone_dark, subdiv=1, noise=0.24, seed=87, flat_bottom=0.0)
+
+
+def build_sanctuary_brazier(m):
+    """Carved stone ward-brazier pillar standing at the 6 corners of the Sanctuary's outer ring."""
+    stone = make_mat("sanc_br_stone", (176, 170, 150))
+    stone_dark = make_mat("sanc_br_dark", (112, 106, 96))
+    bronze = make_mat("sanc_br_bronze", (176, 146, 88), roughness=0.45, metallic=0.35)
+    flame = make_mat("sanc_br_flame", (244, 168, 82), glow=1.0)
+    flame_core = make_mat("sanc_br_core", (255, 232, 158), glow=1.0)
+
+    # Stepped hex plinth + fluted stone pillar
+    m.prism((0, 0.0, 0), 0.165, 0.145, 0.055, 6, stone_dark)
+    m.prism((0, 0.055, 0), 0.125, 0.110, 0.045, 6, stone)
+    m.prism((0, 0.10, 0), 0.088, 0.072, 0.44, 8, stone)
+    m.prism((0, 0.52, 0), 0.118, 0.132, 0.052, 8, bronze)
+    # Flared iron/bronze brazier bowl + glowing golden beacon fire
+    m.prism((0, 0.57, 0), 0.095, 0.135, 0.075, 8, stone_dark)
+    m.prism((0, 0.635, 0), 0.102, 0.092, 0.022, 8, flame)
+    m.prism((0, 0.65, 0), 0.075, 0.008, 0.21, 6, flame, rot=(0.05, 0.3, 0))
+    m.prism((0.01, 0.655, 0.005), 0.042, 0.005, 0.14, 5, flame_core, rot=(-0.05, 0, 0.06))
 
 
 # ---------------------------------------------------------------- gathering nodes
@@ -1597,6 +1991,88 @@ def build_deadfall(m, cleared=False, variant=0):
         m.sphere((-0.095, 0.055, -0.055), (0.028, 0.014, 0.020), moss, subdiv=1, noise=0.18, seed=93)
 
 
+def build_fish_shoal(m, still=False, variant=0):
+    """Circling shoal of low-poly silver fish skimming the water surface (3 live variants, or still ripple when fished out)."""
+    silver_hi = make_mat(f"{m.name}_silver_hi", (214, 226, 234))
+    silver_mid = make_mat(f"{m.name}_silver_mid", (152, 176, 194))
+    slate_fin = make_mat(f"{m.name}_slate_fin", (86, 114, 134))
+    ripple_mat = make_mat(f"{m.name}_ripple", (142, 168, 184))
+
+    def add_ripple_ring(r_in, r_out, y, segs=12, mat=ripple_mat):
+        """A flat faceted water-ripple ring at height y."""
+        ring_in = [(math.cos(i / segs * TAU) * r_in, y, math.sin(i / segs * TAU) * r_in) for i in range(segs)]
+        ring_mid = [(math.cos(i / segs * TAU) * ((r_in + r_out) * 0.5), y + 0.005, math.sin(i / segs * TAU) * ((r_in + r_out) * 0.5)) for i in range(segs)]
+        ring_out = [(math.cos(i / segs * TAU) * r_out, y, math.sin(i / segs * TAU) * r_out) for i in range(segs)]
+        m.loft([ring_in, ring_mid, ring_out], mat, cap_start=False, cap_end=False)
+
+    if still:
+        # Fished out: quiet water with only a faint, flat concentric ripple
+        add_ripple_ring(0.085, 0.115, 0.003, segs=12, mat=ripple_mat)
+        add_ripple_ring(0.145, 0.165, 0.002, segs=14, mat=ripple_mat)
+        return
+
+    def add_fish(theta, radius, length, scale=1.0, y_off=-0.010, body_mat=silver_hi, fin_mat=slate_fin):
+        """
+        One sleek low-poly fish curved along a circle of `radius` centred at the origin,
+        swimming nose-first in the +theta direction (matching glFigures.js `spin`).
+        """
+        span = length / max(radius, 0.05)
+        # 6 spine stations from tail tip (-0.5) to nose (+0.5)
+        # (t_frac, width_rx, height_rz, radial_wiggle, y_arch)
+        profile = [
+            (-0.52, 0.004 * scale, 0.006 * scale, -0.007 * scale, -0.002 * scale),  # peduncle
+            (-0.28, 0.011 * scale, 0.017 * scale,  0.004 * scale,  0.002 * scale),  # rear flank
+            ( 0.00, 0.017 * scale, 0.025 * scale,  0.002 * scale,  0.005 * scale),  # mid body
+            ( 0.24, 0.018 * scale, 0.024 * scale, -0.002 * scale,  0.004 * scale),  # shoulders
+            ( 0.42, 0.011 * scale, 0.015 * scale, -0.002 * scale,  0.001 * scale),  # head
+            ( 0.52, 0.003 * scale, 0.005 * scale,  0.000,         -0.002 * scale),  # snout
+        ]
+        spine = []
+        for tf, rx, rz, rw, ya in profile:
+            a = theta + tf * span
+            r = radius + rw
+            spine.append((math.cos(a) * r, y_off + ya, math.sin(a) * r, rx, rz))
+        m.tube(spine, segs=6, mat=body_mat, cap_start=True, cap_end=True)
+
+        # Dorsal fin cresting along the fish's back
+        a_d = theta + 0.04 * span
+        # Tangent yaw in Everwake space: local +x along (-sin(a), cos(a))
+        yaw_d = math.atan2(-math.cos(a_d), -math.sin(a_d))
+        m.box(
+            (length * 0.34, 0.022 * scale, 0.006 * scale),
+            (math.cos(a_d) * radius, y_off + 0.028 * scale, math.sin(a_d) * radius),
+            fin_mat,
+            rot=(0.0, yaw_d, 0.22),
+        )
+
+        # Forked caudal (tail) fin behind the peduncle
+        a_t = theta - 0.60 * span
+        yaw_t = math.atan2(-math.cos(a_t), -math.sin(a_t))
+        tx = math.cos(a_t) * (radius - 0.006 * scale)
+        tz = math.sin(a_t) * (radius - 0.006 * scale)
+        m.box((0.032 * scale, 0.020 * scale, 0.005 * scale), (tx, y_off + 0.010 * scale, tz), fin_mat, rot=(0.0, yaw_t, -0.45))
+        m.box((0.030 * scale, 0.018 * scale, 0.005 * scale), (tx, y_off - 0.006 * scale, tz), fin_mat, rot=(0.0, yaw_t, 0.45))
+
+    if variant == 1:
+        # Variant B: three larger silver fish in a bold circling ring, half-submerged
+        add_fish(0.15,              0.135, 0.145, scale=1.12, y_off=-0.009, body_mat=silver_hi)
+        add_fish(0.15 + TAU / 3,    0.125, 0.135, scale=1.02, y_off=-0.011, body_mat=silver_mid)
+        add_fish(0.15 + 2 * TAU / 3, 0.140, 0.140, scale=1.08, y_off=-0.010, body_mat=silver_hi)
+    elif variant == 2:
+        # Variant C: five smaller darting fish in a staggered schooling ring, half-submerged
+        for i in range(5):
+            a = (i / 5) * TAU + (i % 2) * 0.18
+            r = 0.148 if i % 2 == 0 else 0.088
+            s = 0.86 if i % 2 == 0 else 0.78
+            add_fish(a, r, 0.112 * s, scale=s, y_off=-0.010 + (i % 3) * 0.002, body_mat=silver_hi if i % 2 == 0 else silver_mid)
+    else:
+        # Variant A: four silver fish in a balanced shoal (two outer, two inner), half-submerged
+        add_fish(0.0,         0.145, 0.138, scale=1.05, y_off=-0.009, body_mat=silver_hi)
+        add_fish(math.pi,     0.142, 0.134, scale=1.00, y_off=-0.010, body_mat=silver_hi)
+        add_fish(math.pi * 0.52, 0.092, 0.108, scale=0.84, y_off=-0.011, body_mat=silver_mid)
+        add_fish(math.pi * 1.48, 0.095, 0.112, scale=0.88, y_off=-0.010, body_mat=silver_mid)
+
+
 # ---------------------------------------------------------------- registry & bounds
 
 MODEL_SPECS = [
@@ -1625,7 +2101,14 @@ MODEL_SPECS = [
     ("cave", "Sites", build_cave),
     ("waystone", "Sites", build_waystone),
     ("anomaly", "Sites", build_anomaly),
+    ("anomalyDrift", "Sites", build_anomaly_drift),
+    ("anomalyStillwater", "Sites", build_anomaly_stillwater),
+    ("anomalyHollowLight", "Sites", build_anomaly_hollow_light),
+    ("anomalyMirefog", "Sites", build_anomaly_mirefog),
     ("sanctuary", "Sites", build_sanctuary),
+    ("sanctuaryArch", "Sites", build_sanctuary_arch),
+    ("sanctuaryStones", "Sites", build_sanctuary_stones),
+    ("sanctuaryBrazier", "Sites", build_sanctuary_brazier),
     ("looseStone", "Nodes", lambda m: build_loose_stone(m, taken=False, variant=0)),
     ("looseStoneB", "Nodes", lambda m: build_loose_stone(m, taken=False, variant=1)),
     ("looseStoneC", "Nodes", lambda m: build_loose_stone(m, taken=False, variant=2)),
@@ -1642,21 +2125,27 @@ MODEL_SPECS = [
     ("deadfallB", "Nodes", lambda m: build_deadfall(m, cleared=False, variant=1)),
     ("deadfallC", "Nodes", lambda m: build_deadfall(m, cleared=False, variant=2)),
     ("deadfallCleared", "Nodes", lambda m: build_deadfall(m, cleared=True)),
+    ("fishShoal", "Nodes", lambda m: build_fish_shoal(m, still=False, variant=0)),
+    ("fishShoalB", "Nodes", lambda m: build_fish_shoal(m, still=False, variant=1)),
+    ("fishShoalC", "Nodes", lambda m: build_fish_shoal(m, still=False, variant=2)),
+    ("fishShoalStill", "Nodes", lambda m: build_fish_shoal(m, still=True)),
 ]
 
 CREATURE = 1.6
 SITE = 1.25
+HEART = SITE * 1.3  # a field's heart stands larger than other sites: it is the thing to be seen from afar
 NODE = 1.75
 MODEL_SCALE = {
     "player": CREATURE, "wolf": CREATURE, "hound": CREATURE * 1.35, "boar": CREATURE, "skeleton": CREATURE,
     "adder": CREATURE, "crows": CREATURE, "bear": CREATURE, "wisp": CREATURE, "husk": CREATURE, "stairWarden": CREATURE * 1.3,
     "pass": SITE * 1.2, "passOpen": SITE * 1.2,
-    "ruins": SITE, "ruinsKeep": SITE * 1.3, "ruinsWall": SITE * 1.3, "ruinsWallLow": SITE * 1.3, "ruinsColumn": SITE * 1.15, "camp": SITE, "chest": SITE * 1.3, "chestOpen": SITE * 1.3, "shrine": SITE, "cave": SITE, "waystone": SITE, "anomaly": SITE,
-    "sanctuary": 1.0,
+    "ruins": SITE, "ruinsKeep": SITE * 1.3, "ruinsWall": SITE * 1.3, "ruinsWallLow": SITE * 1.3, "ruinsColumn": SITE * 1.15, "camp": SITE, "chest": SITE * 1.3, "chestOpen": SITE * 1.3, "shrine": SITE, "cave": SITE, "waystone": 1.0, "anomaly": SITE, "anomalyDrift": HEART, "anomalyStillwater": HEART, "anomalyHollowLight": HEART, "anomalyMirefog": HEART,
+    "sanctuary": 1.0, "sanctuaryArch": 1.0, "sanctuaryStones": 1.0, "sanctuaryBrazier": 1.0,
     "looseStone": NODE, "looseStoneB": NODE, "looseStoneC": NODE, "looseStoneTaken": NODE,
     "herbPatch": NODE, "herbPatchB": NODE, "herbPatchC": NODE, "herbPatchCut": NODE,
     "berryBushes": NODE, "berryBushesB": NODE, "berryBushesC": NODE, "berryBushesBare": NODE,
     "deadfall": NODE, "deadfallB": NODE, "deadfallC": NODE, "deadfallCleared": NODE,
+    "fishShoal": NODE, "fishShoalB": NODE, "fishShoalC": NODE, "fishShoalStill": NODE,
 }
 CREATURES = {"player", "wolf", "hound", "boar", "skeleton", "adder", "crows", "bear", "wisp", "husk", "stairWarden"}
 
@@ -1769,9 +2258,9 @@ def main():
 
         # Validate exact tests/figures.test.js constraints
         min_y_limit = -0.02 if name in CREATURES else -0.2
-        great = name.startswith("ruins") and name != "ruins"  # a great ruin's pieces, placed apart over seven hexes
-        max_y_limit = 1.9 if (name == "stairWarden" or name.startswith("pass") or great) else 1.3
-        reach_limit = 0.9 if (name == "sanctuary" or name.startswith("pass")) else (0.87 if name in CREATURES else (0.6 if great else 0.5))
+        great = (name.startswith("ruins") and name != "ruins") or (name.startswith("sanctuary") and name != "sanctuary")  # multi-hex ring pieces
+        max_y_limit = 1.9 if (name == "stairWarden" or name.startswith("pass") or name == "waystone" or name == "sanctuary" or great) else 1.3
+        reach_limit = 0.9 if (name == "sanctuary" or name == "waystone" or name.startswith("pass")) else (0.87 if name in CREATURES else (0.6 if great else 0.5))
         ok = (min_y > min_y_limit) and (top < max_y_limit) and (reach < reach_limit)
         flag = "OK" if ok else "FAIL"
         if not ok:

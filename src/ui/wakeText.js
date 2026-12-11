@@ -107,12 +107,12 @@ export function describeHome(h) {
 /** What crossing into each band says (W06, docs/EXPLORATION_REWORK.md §5.2). */
 export const BAND_LINES = Object.freeze({
   stirring: 'The Wake stirs: the land has noticed you, and its creatures notice you sooner',
-  restless: 'The Wake grows restless: more is moving out there, wolves run in pairs and skeletons leave their ruins',
+  restless: 'The Wake grows restless: more is moving out there, wolves run in pairs and skeletons leave their ruins. The Hearts of the fields are lit, and can be lifted',
   surging: 'The Wake surges: everything out here strikes harder, and what lies in the sites grows richer',
-  breaking: 'The Wake breaks: the land turns on you, every step now costs health, and finds are doubled with an extra choice',
+  breaking: 'The Wake breaks: the land turns on you, every step now costs health, finds are doubled with an extra choice, and the Hearts of the fields blaze',
 });
 
-const SOURCES = Object.freeze({ site: 'the site', gather: 'gathering', battle: 'the fight', slain: 'the beasts slain', leave: 'leaving it be', camp: 'your fire', deeper: 'going deeper', wakestorm: 'the Wakestorm', event: '' });
+const SOURCES = Object.freeze({ site: 'the site', gather: 'gathering', battle: 'the fight', slain: 'the beasts slain', leave: 'leaving it be', camp: 'your fire', deeper: 'going deeper', wakestorm: 'the Wakestorm', heart: 'the Heart you carry', event: '' });
 
 /** How the land takes a change of `amount` Wake, in words. */
 function stirText(amount) {

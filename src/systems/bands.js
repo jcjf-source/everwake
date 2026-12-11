@@ -36,6 +36,7 @@ import { tierDefOf, tierIndexOf, tierOf } from '../world/tiers.js';
 import { LINEUP_COUNT, lineupFor } from '../data/encounters.js';
 import { inSanctuaryWard } from './enemies.js';
 import { atBand, bandIndexOf, wakeOf } from './wake.js';
+import { heartPower } from './hearts.js';
 import { weatheredSight, weatherHush } from './weather.js';
 import { addTransient, canSpawnAt, freeNeighbour } from './spawns.js';
 
@@ -54,7 +55,8 @@ const sightOf = (game) => weatheredSight(game, SIGHT_RADIUS + effectsOf(game).si
  */
 export function detectRangeOf(game, enemy) {
   const base = ENEMY_TYPES[enemy.type].detectRange + (atBand(game, 'stirring') ? BAND_EFFECTS.detectBonus : 0);
-  return Math.max(1, Math.min(sightOf(game), base) - effectsOf(game).stealth - weatherHush(game));
+  // (…and the Mire-breath, a Heart in the socket: systems/hearts.js.)
+  return Math.max(1, Math.min(sightOf(game), base) - effectsOf(game).stealth - weatherHush(game) - heartPower(game, 'mirefog'));
 }
 
 /** How far `enemy` charges from (hexes in a straight line), or 0 for a type that does not charge. */

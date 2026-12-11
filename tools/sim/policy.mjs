@@ -120,6 +120,9 @@ const seenEnemyAt = (game, h) => (game.memory.isVisible(h) ? game.enemies.at(h) 
  */
 const skippedSite = (game, h) => {
   const type = game.world.poiAt?.(h)?.type;
+  // Heartfall: a field's heart is not spent by looking at it (only by lifting its Heart), so it is looked at once
+  // an expedition (`tally.heartsOpened`, systems/pois.js) and then left.
+  if (type === 'anomaly') return !!game.expedition?.tally?.heartsOpened?.includes(`${h.q},${h.r}`);
   return type === 'pass' || (type === 'waystone' && isAttuned(game, h));
 };
 

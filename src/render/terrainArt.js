@@ -244,12 +244,14 @@ export function drawSanctuary(ctx, view, h, { glowOnly = false } = {}) {
   const c = hexToScreen(view, h);
   const s = view.size;
 
-  const glow = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, s * 1.6);
-  glow.addColorStop(0, 'rgba(214,170,90,0.45)');
+  const rGlow = glowOnly ? s * 2.45 : s * 1.6;
+  const glow = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, rGlow);
+  glow.addColorStop(0, 'rgba(218,174,94,0.46)');
+  if (glowOnly) glow.addColorStop(0.55, 'rgba(214,170,90,0.18)');
   glow.addColorStop(1, 'rgba(214,170,90,0)');
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(c.x, c.y, s * 1.6, 0, Math.PI * 2);
+  ctx.arc(c.x, c.y, rGlow, 0, Math.PI * 2);
   ctx.fill();
 
   if (s < DETAIL_MIN_SIZE) {

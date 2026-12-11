@@ -99,7 +99,7 @@ test('a new game starts expedition 1 at the sanctuary with no insight or upgrade
   assert.equal(game.expedition.status, 'active');
   assert.equal(game.expedition.startTurn, 0);
   assert.equal(game.expedition.knownAtStart, game.memory.knownCount);
-  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], wanderer: { cloak: 'moss', lantern: 'amber', background: 'hardy' }, blueprints: ['herbalSurge', 'piercingThrust'], techniques: [...TECHNIQUES_START], mastered: [], honedMastery: [], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {}, quests: [] });
+  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], wanderer: { cloak: 'moss', lantern: 'amber', background: 'hardy' }, blueprints: ['herbalSurge', 'piercingThrust'], techniques: [...TECHNIQUES_START], mastered: [], honedMastery: [], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {}, quests: [], hearts: { owned: {}, set: null } });
   assert.ok(hexEquals(game.player.position, marks.S));
   assert.equal(game.player.maxHealth, PLAYER_BASE.maxHealth + 4, 'and a Hardy wanderer’s 4');
   assert.equal(game.player.background, 'hardy');

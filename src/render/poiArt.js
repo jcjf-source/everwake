@@ -213,6 +213,19 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
   const base = ctx.globalAlpha;
 
   if (!bodies && s >= GLYPH_SIZE) {
+    // Attuned waystones cast a soft cool-azure aura over their hex, like the sanctuary's warm hearth glow.
+    for (const p of pois) {
+      if (p.poi.type !== 'waystone' || !p.attuned) continue;
+      const c = hexToScreen(view, p.at);
+      const glow = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, s * 1.55);
+      glow.addColorStop(0, 'rgba(136,184,248,0.38)');
+      glow.addColorStop(0.55, 'rgba(116,160,232,0.14)');
+      glow.addColorStop(1, 'rgba(116,160,232,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, s * 1.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
     if (!withGlint) return;
     const r = s * 0.21 * 0.42;
     ctx.beginPath();

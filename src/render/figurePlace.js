@@ -42,6 +42,12 @@ export const KEEP_OFFSET = Object.freeze({ x: -0.56, z: -0.5 });
  * whoever stands there. A ring of fewer than `gaps` hexes has no gap in it, so each of its hexes shows a wall.
  */
 export const RUIN_RING = Object.freeze({ wall: 2.3, column: 2.35, clearing: 0.5, gaps: 4 });
+/**
+ * The sanctuary's outer ring, over the six hexes round it (7 hexes total, as a great ruin):
+ * three monumental trilithon gateways alternating with three standing-stone arcs at `wall`,
+ * and six lit ward-brazier pillars at the corners (`brazier`), leaving each neighbour hex's middle clear.
+ */
+export const SANCTUARY_RING = Object.freeze({ wall: 2.28, brazier: 2.34, clearing: 0.55 });
 
 /**
  * A site or gathering spot the player can use from where they stand (the frame's `usable` and
@@ -90,6 +96,29 @@ export function ruinPieces(poi) {
 }
 
 /**
+ * The pieces of the sanctuary's outer ring (figure keys and scene places), over its six neighbour hexes:
+ * three trilithon arches (including the north-east gate facing the pass) alternating with three
+ * standing-stone arcs, and a lit ward-brazier pillar at each of the six corners.
+ * @returns {Array<{ key: string, at: {q:number,r:number}, x: number, z: number, turn: number }>}
+ */
+export function sanctuaryPieces(sanctuary) {
+  const c = hexWorld(sanctuary);
+  const out = [];
+  NEIGHBOURS.forEach(([dq, dr], i) => {
+    const at = { q: sanctuary.q + dq, r: sanctuary.r + dr };
+    const n = hexWorld(at);
+    const a = Math.atan2(n.z - c.z, n.x - c.x);
+    const ux = Math.cos(a);
+    const uz = Math.sin(a);
+    // Along the ring, front (+z) facing outward; odd indices (1 is NE toward the pass) are gateways.
+    out.push({ key: i % 2 === 1 ? 'sanctuaryArch' : 'sanctuaryStones', at, x: c.x + ux * SANCTUARY_RING.wall, z: c.z + uz * SANCTUARY_RING.wall, turn: Math.atan2(ux, uz) });
+    const b = a + Math.PI / 6;
+    out.push({ key: 'sanctuaryBrazier', at, x: c.x + Math.cos(b) * SANCTUARY_RING.brazier, z: c.z + Math.sin(b) * SANCTUARY_RING.brazier, turn: Math.atan2(Math.cos(b), Math.sin(b)) });
+  });
+  return out;
+}
+
+/**
  * How tall each enemy's model stands on the map (hex sizes; figureModels.js, checked by
  * tests/figures.test.js), so its health bar can sit just above it.
  */
@@ -127,18 +156,20 @@ const NODE_VARIANTS = Object.freeze({
   herbPatch: ['herbPatch', 'herbPatchB', 'herbPatchC'],
   berryBushes: ['berryBushes', 'berryBushesB', 'berryBushesC'],
   deadfall: ['deadfall', 'deadfallB', 'deadfallC'],
+  fishShoal: ['fishShoal', 'fishShoalB', 'fishShoalC'],
 });
 const NODE_SPENT = Object.freeze({
   looseStone: 'looseStoneTaken',
   herbPatch: 'herbPatchCut',
   berryBushes: 'berryBushesBare',
   deadfall: 'deadfallCleared',
+  fishShoal: 'fishShoalStill',
 });
 
 /**
- * A gathering spot's model, by its state (systems/gathering.js nodeState), or null for a
- * kind still drawn in 2D (fish). Live spots pick one of three silhouette variants deterministically
- * from their hex coordinates; spent spots show what was taken.
+ * A gathering spot's model, by its state (systems/gathering.js nodeState).
+ * Live spots pick one of three silhouette variants deterministically from
+ * their hex coordinates; spent spots show what was taken.
  */
 export function nodeModel(n) {
   const variants = NODE_VARIANTS[n.node.kind];
@@ -157,22 +188,30 @@ export function nodeWorld(view, h) {
 /**
  * A site's model, by its state (systems/pois.js poiState): `key` picks the
  * model and `lit` whether its light is on (a camp's fire, a shrine's rune, an
- * attuned waystone, an anomaly heart not yet drawn from). A site with nothing
+ * attuned waystone, a field's Heart). A site with nothing
  * left is drawn dimmer (`dim`).
  */
+const ANOMALY_MODELS = Object.freeze({ drift: 'anomalyDrift', stillwater: 'anomalyStillwater', hollowLight: 'anomalyHollowLight', mirefog: 'anomalyMirefog' });
+const HEART_LIT = Object.freeze({ sleeping: 0.3, lit: 1, blazing: 1 });
+
 export function siteModel(p) {
   const live = p.left > 0;
   switch (p.poi.type) {
     case 'chest': return { key: live ? 'chest' : 'chestOpen', lit: 0, dim: !live };
-    case 'waystone': return { key: 'waystone', lit: p.attuned ? 1 : 0, dim: false };
+    case 'waystone': return { key: 'waystone', lit: p.attuned ? 1 : 0, dim: false, centred: true };
     // The pass: its ward is lit while its guardian holds it; open, the stair is as bright as ever.
     case 'pass': return { key: live ? 'pass' : 'passOpen', lit: live ? 1 : 0, dim: false, centred: true, guardian: live ? p.def?.guardian ?? null : null, face: p.foot ?? null };
     // Its walls stand over the hexes of its ring (`ruinPieces`). A great ruin: a keep in its own hex, set further back.
     case 'ruins': return p.poi.great ? { key: 'ruinsKeep', lit: 0, dim: !live, great: true, ring: true } : { key: 'ruins', lit: 0, dim: !live, ring: true };
     case 'camp':
     case 'shrine':
-    case 'anomaly':
       return { key: p.poi.type, lit: live ? 1 : 0, dim: !live };
+    // A field's heart, by its kind: its Heart glows faintly asleep, fully once lit, and brighter still when it blazes
+    // (systems/heartfall.js). Lifted, only the cracked crater is left.
+    case 'anomaly': {
+      if (!live || !ANOMALY_MODELS[p.kind]) return { key: 'anomaly', lit: 0, dim: !live };
+      return { key: ANOMALY_MODELS[p.kind], lit: HEART_LIT[p.heart] ?? 1, dim: false, glow: p.heart === 'blazing' ? 1.25 : 1 };
+    }
     default: return { key: p.poi.type, lit: 0, dim: !live };
   }
 }
@@ -186,12 +225,44 @@ export function siteWorld(view, h, lift = 0, centred = false) {
   return { x: c.x + (centred ? 0 : SITE_OFFSET.x), y: view.heightAt(h) / BASE_HEX_SIZE + lift, z: c.z + (centred ? 0 : SITE_OFFSET.z) };
 }
 
-/** Where a site's model in hex `h` shows on screen, `lift` hex sizes above its foot (for its marks). `great`: a great ruin's keep. */
-export function siteAnchor(view, h, lift = 0, great = false) {
-  const w = siteWorld(view, h, lift);
+/** Where a site's model in hex `h` shows on screen, `lift` hex sizes above its foot (for its marks). `great`: a great ruin's keep; `centred`: fills its hex. */
+export function siteAnchor(view, h, lift = 0, great = false, centred = false) {
+  const w = siteWorld(view, h, lift, centred);
   if (great) { w.x += KEEP_OFFSET.x - SITE_OFFSET.x; w.z += KEEP_OFFSET.z - SITE_OFFSET.z; }
   const p = project(view, w.x * BASE_HEX_SIZE, w.z * BASE_HEX_SIZE, w.y * BASE_HEX_SIZE);
   return { x: p.x, y: p.y };
+}
+
+/** The scene point of the player's feet (hex sizes): its hex's centre, or along its glide and hop while `frame.playerMotion` is set. */
+function playerWorld(frame) {
+  const { view, player } = frame;
+  const groundY = (h) => view.heightAt(h) / BASE_HEX_SIZE;
+  const m = frame.playerMotion;
+  if (!m) return { ...hexWorld(player), y: groundY(player) };
+  const a = hexWorld(m.from);
+  const b = hexWorld(m.to);
+  const k = m.k ?? easeInOut(m.t);
+  return {
+    x: a.x + (b.x - a.x) * k,
+    y: groundY(m.from) + (groundY(m.to) - groundY(m.from)) * k + Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * (m.hop ?? HOP),
+    z: a.z + (b.z - a.z) * k,
+  };
+}
+
+/** How tall and how wide (half) the wanderer's model shows on the map (hex sizes), a little generous: PLAYER_SHAPE. */
+const PLAYER_SHAPE = Object.freeze({ top: 1.3, half: 0.3 });
+
+/**
+ * Where the wanderer's model shows on screen, as an upright ellipse `{ x, y, rx, ry }` round it: the
+ * marks drawn over the map (tiltRenderer.js) keep out of it, so no line shows through the figure.
+ */
+export function playerShape(frame) {
+  const { view } = frame;
+  const w = playerWorld(frame);
+  const at = (lift) => project(view, w.x * BASE_HEX_SIZE, w.z * BASE_HEX_SIZE, (w.y + lift) * BASE_HEX_SIZE);
+  const foot = at(0);
+  const top = at(PLAYER_SHAPE.top);
+  return { x: (foot.x + top.x) / 2, y: (foot.y + top.y) / 2, rx: PLAYER_SHAPE.half * view.size, ry: Math.abs(foot.y - top.y) / 2 };
 }
 
 /**
@@ -237,6 +308,15 @@ export function mapFigures(frame) {
       const c = hexWorld(h);
       figures.push({ key: 'sanctuary', x: c.x, y: groundY(h), z: c.z, turn: 0, veil, lit: 1, bright: 1, ghost: false });
       clearings.push({ at: h, x: c.x, z: c.z, radius: 1 });
+      for (const [dq, dr] of NEIGHBOURS) clearings.push({ at: { q: h.q + dq, r: h.r + dr }, x: c.x, z: c.z, radius: 1 });
+      for (const r of sanctuaryPieces(frame.sanctuary)) {
+        const rs = stateAt(r.at);
+        if (rs === FOG.UNKNOWN) continue;
+        figures.push({ key: r.key, x: r.x, y: groundY(r.at), z: r.z, turn: r.turn, veil: rs === FOG.REMEMBERED ? REMEMBERED_VEIL : 0, lit: 1, bright: 1, ghost: false });
+        clearings.push({ at: r.at, x: r.x, z: r.z, radius: SANCTUARY_RING.clearing });
+        const out = { q: 2 * r.at.q - h.q, r: 2 * r.at.r - h.r };
+        clearings.push({ at: out, x: r.x, z: r.z, radius: SANCTUARY_RING.clearing });
+      }
       continue;
     }
     // A gathering spot (stone, herbs, berries) stands in the front right of its hex, turned its own way.
@@ -255,7 +335,7 @@ export function mapFigures(frame) {
     const to = m.face ? hexWorld(m.face) : null;
     const dx = to ? to.x - w.x : 0;
     const dz = to ? to.z - w.z : 1;
-    figures.push(reach({ key: m.key, x: w.x, y: w.y, z: w.z, turn: to ? Math.atan2(dx, dz) : 0, veil, lit: m.lit, bright: m.dim ? 0.62 : 1, ghost: false }, usable.has(`${h.q},${h.r}`)));
+    figures.push(reach({ key: m.key, x: w.x, y: w.y, z: w.z, turn: to ? Math.atan2(dx, dz) : 0, veil, lit: m.lit, bright: m.dim ? 0.62 : m.glow ?? 1, ghost: false }, usable.has(`${h.q},${h.r}`)));
     clearings.push({ at: h, x: w.x, z: w.z, radius: m.centred ? 1 : m.great ? SITE_CLEARING * 1.4 : SITE_CLEARING });
     if (m.ring) {
       // Its walls, over the hexes of its ring: each as veiled as the hex it stands in, and none on ground not yet seen.
@@ -313,18 +393,7 @@ export function mapFigures(frame) {
 
   if (at.player && player) {
     const m = frame.playerMotion;
-    let x; let y; let z;
-    if (m) {
-      const a = hexWorld(m.from);
-      const b = hexWorld(m.to);
-      const k = m.k ?? easeInOut(m.t);
-      x = a.x + (b.x - a.x) * k;
-      z = a.z + (b.z - a.z) * k;
-      y = groundY(m.from) + (groundY(m.to) - groundY(m.from)) * k + Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * (m.hop ?? HOP);
-    } else {
-      ({ x, z } = hexWorld(player));
-      y = groundY(player);
-    }
+    const { x, y, z } = playerWorld(frame);
     const from = m ? m.from : frame.playerCameFrom;
     const to = m ? m.to : player;
     let turn = -Math.PI / 2; // towards the near edge of an unturned map

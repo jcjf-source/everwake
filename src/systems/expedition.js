@@ -59,7 +59,9 @@ import { effectsOf } from '../data/upgrades.js';
 import { SLOTS } from '../data/items.js';
 import { createInventory, addItem, countOf, equip, equippedIn, roomFor } from './inventory.js';
 import { inSanctuaryWard } from './enemies.js';
-import { discoverIn, sightIn } from './pois.js';
+import { discoverIn, sightIn, sightWithin } from './pois.js';
+import { bringHeartHome } from './heartfall.js';
+import { heartPower } from './hearts.js';
 import { insightFor } from './progression.js';
 import { tierIndexOf, tierDef } from '../world/tiers.js';
 import { clearPouch } from './pouch.js';
@@ -128,6 +130,7 @@ export function keptOf(e) {
     case 'anomalyStudied': return { kind: 'anomaly', id: e.kind, name: e.name };
     case 'blueprintLearned': return { kind: 'blueprint', id: e.blueprint };
     case 'passOpened': return { kind: 'pass', name: e.name };
+    case 'heartKept': return e.gained ? { kind: 'heart', id: e.kind, name: e.name, rank: e.rank } : null;
     case 'questDone': return { kind: 'quest', id: e.quest, insight: e.insight };
     default: return null;
   }
@@ -141,6 +144,7 @@ export function createExpedition(game, number) {
     hound: null, // W10: systems/hound.js
     wakestorm: null, // systems/wakestorm.js
     camped: false, // the one camp of the expedition (systems/camp.js)
+    heart: null, // Heartfall: the Heart carried (systems/heartfall.js)
     ...freshWake(),
     ...freshTravel(),
   };
@@ -241,7 +245,7 @@ export function recordTurn(game, { action, events }) {
       case 'gathered': add(t.gathered, e.resource, e.amount); break;
       case 'discovered': t.places += 1; break;
       case 'interacted':
-        t.explored += 1;
+        if (!e.again) t.explored += 1;
         addBundle(t.found, e.found);
         break;
       case 'enemyDefeated': {
@@ -300,7 +304,7 @@ export function recordTurn(game, { action, events }) {
 export function finishExpedition(game, e) {
   const outcome = e.type === 'defeated' ? 'defeated' : 'returned';
   const report = {
-    ...summarize(game), outcome, cause: outcome === 'defeated' ? e.enemy ?? (e.wake ? 'wake' : e.wakestorm ? 'wakestorm' : null) : null,
+    ...summarize(game), outcome, cause: outcome === 'defeated' ? e.enemy ?? (e.wake ? 'wake' : e.wakestorm ? 'wakestorm' : e.heartfall ? 'heartfall' : null) : null,
     pack: copyPack(game.player.inventory),
     // What of the run deck goes with the expedition (systems/deck.js): techniques not mastered, hones not kept.
     deckLeft: deckLeftBehind(game),
@@ -309,9 +313,20 @@ export function finishExpedition(game, e) {
   const recovered = game.expedition.tally.recovered ?? 0;
   const share = outcome === 'defeated' ? fallenShare(earned) : { banked: earned, left: 0 };
   report.insight = { ...report.insight, recovered, banked: share.banked + recovered, left: 0, lost: 0 };
+  // Heartfall: a Heart carried home is kept for good (systems/heartfall.js); one that fell with you stays with your remains.
+  const carried = game.expedition.heart ?? null;
+  let heartInsight = 0;
+  if (carried && outcome === 'returned') {
+    const home = bringHeartHome(game);
+    heartInsight = home.insight;
+    report.heart = { kind: home.event.kind, rank: home.event.rank, gained: home.event.gained, set: home.event.set, insight: home.insight };
+    if (home.event.gained) report.kept = [...report.kept, { kind: 'heart', id: home.event.kind, name: home.event.name, rank: home.event.rank }];
+  }
   if (outcome === 'defeated') {
     // W12: the pack, the relics and the unbanked insight stay where you fell.
-    const remains = leaveRemains(game, e.at, share.left);
+    const remains = leaveRemains(game, e.at, share.left, carried ? { kind: carried.kind, rank: carried.rank } : null);
+    if (carried) report.heart = { kind: carried.kind, rank: carried.rank, left: !!remains, lost: !remains };
+    game.expedition.heart = null;
     report.insight[remains ? 'left' : 'lost'] = share.left;
     game.player.inventory = createInventory();
     clearPouch(game); // G11: the pouch is lost with the pack
@@ -325,6 +340,7 @@ export function finishExpedition(game, e) {
   // (the next set-out resets it anyway; the save checks rely on it).
   Object.assign(game.expedition, freshWake(), freshTravel());
   game.enemies.removeTransient();
+  if (heartInsight) report.insight = { ...report.insight, heart: heartInsight, banked: report.insight.banked + heartInsight };
   const banked = report.insight.banked;
   game.progress.insight += banked;
   // The Company's Ledger (systems/ledger.js): lifetime insight banked, and the steps this expedition's passed.
@@ -410,7 +426,8 @@ export function beginExpedition(game, { from = null } = {}) {
   game.expedition.tally.peakWake = startWake;
   const seedCatch = relicRule(game, 'startWake') > 0 ? noteRule(game, 'startWake') : [];
   // W05: discovered after the expedition begins, so a site's event is drawn for this expedition.
-  const found = [...discoverIn(game, newly), ...sightIn(game)];
+  // The Noon-seed (a Heart in the socket, systems/hearts.js): every site within its reach is sighted from the start.
+  const found = [...discoverIn(game, newly), ...sightIn(game), ...sightWithin(game, heartPower(game, 'hollowLight'))];
   // G13: the cards crafted at the sanctuary since the last ending go into this expedition's report.
   game.expedition.tally.crafted = { ...(game.progress.prepared ?? {}) };
   game.progress.prepared = {};

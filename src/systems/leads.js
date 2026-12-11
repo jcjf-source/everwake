@@ -50,6 +50,7 @@ import { itemDef, slotOf } from '../data/items.js';
 import { carriesRelic, gainRelic } from './relics.js';
 import { relicDef } from '../data/relics.js';
 import { openLeadScene } from './sites.js';
+import { heartFromRemains, heartRecordProblem } from './heartfall.js';
 
 const SALT = 0x1ead5eed;
 const copy = (h) => ({ q: h.q, r: h.r });
@@ -257,18 +258,19 @@ export const remainsOf = (game) => game.progress?.remains ?? null;
  * Nothing to leave, or a fall inside the ward, clears them. Returns the
  * remains left, or null.
  */
-export function leaveRemains(game, at, insight = 0) {
+export function leaveRemains(game, at, insight = 0, heart = null) {
   const inv = game.player.inventory;
   const items = Object.fromEntries(Object.entries(inv.items).filter(([, n]) => n > 0));
   const equipped = Object.fromEntries(Object.entries(inv.equipped).filter(([, id]) => id));
   const relics = (game.player.relics ?? []).map((r) => r.id);
   const w = game.world;
-  const empty = !Object.keys(items).length && !Object.keys(equipped).length && !relics.length && !(insight > 0);
+  const empty = !Object.keys(items).length && !Object.keys(equipped).length && !relics.length && !(insight > 0) && !heart;
   if (empty || !isHex(at) || !w.has(at) || (w.sanctuary && hexDistance(at, w.sanctuary) <= SANCTUARY_WARD)) {
     game.progress.remains = null;
     return null;
   }
-  game.progress.remains = { at: copy(at), items, equipped, relics, insight, expedition: game.expedition?.number ?? 1 };
+  // Heartfall: a Heart carried lies with them (`heart: { kind, rank }`).
+  game.progress.remains = { at: copy(at), items, equipped, relics, insight, expedition: game.expedition?.number ?? 1, ...(heart ? { heart: { kind: heart.kind, rank: heart.rank } } : {}) };
   return game.progress.remains;
 }
 
@@ -309,9 +311,12 @@ export function recoverRemains(game) {
   }
   const found = [];
   for (const id of r.relics) if (!carriesRelic(game, id)) found.push(gainRelic(game, id, where));
+  // Heartfall: the Heart that fell with you is carried again (unless one already is: then it is left, and lost).
+  const heart = r.heart && game.expedition && !game.expedition.heart ? r.heart : null;
+  if (heart) game.expedition.heart = heartFromRemains(heart);
   game.progress.remains = null;
   const full = packFullEvent(left, r.at);
-  return [{ type: 'remainsRecovered', ...where, items, equipped: worn, relics: found.map((e) => e.relic), insight: r.insight }, ...(full ? [full] : []), ...found];
+  return [{ type: 'remainsRecovered', ...where, items, equipped: worn, relics: found.map((e) => e.relic), insight: r.insight, ...(heart ? { heart: heart.kind } : {}) }, ...(full ? [full] : []), ...found];
 }
 
 /** The remains the player can recover now: `[{ at }]` (none or one). */
@@ -353,6 +358,7 @@ export function leadsProblem(progress, world) {
   if (!isPlain(r.equipped) || Object.entries(r.equipped).some(([slot, id]) => !itemDef(id) || slotOf(id) !== slot)) return 'the remains hold impossible gear';
   if (!Array.isArray(r.relics) || new Set(r.relics).size !== r.relics.length || r.relics.some((id) => !relicDef(id))) return 'the remains hold impossible relics';
   if (!Number.isSafeInteger(r.insight) || r.insight < 0) return 'the remains’ insight is malformed';
+  if (r.heart !== undefined && heartRecordProblem(r.heart)) return 'the remains hold an impossible Heart';
   return null;
 }
 

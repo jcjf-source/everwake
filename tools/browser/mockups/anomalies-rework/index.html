@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anomalies rework</title>
+<meta name="claude:search" content="A design proposal for reworking anomaly fields in the hex exploration game Everwake. It summarises research into similar games, shows how a five-judge panel voted on six concepts, and has interactive mockups: a turn-by-turn hex map of an escape from a waking field, new heart models in three states, and a scene card. Dark green and gold game styling.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* One visual world: the game's own night-green panels, parchment text and gold rule lines.
+     Layout: a single reading column, with mockups allowed to run wider than the text. */
+  --ink: #0d1412;
+  --slate: #18211d;
+  --slate-hi: #232f29;
+  --fog: #a3afa8;
+  --parchment: #e8dfc8;
+  --gold: #c9a95c;
+  --gold-hi: #ecd08c;
+  --danger: #e0604e;
+  --line: rgba(163, 175, 168, 0.2);
+  --gold-line: rgba(201, 169, 92, 0.42);
+  --drift: rgb(132,170,214);
+  --still: rgb(120,196,186);
+  --hollow: rgb(226,206,132);
+  --mire: rgb(150,164,128);
+  --font-display: "Crimson Text", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { background: var(--ink); }
+body {
+  margin: 0; background: var(--ink); color: var(--parchment);
+  font: 16px/1.55 var(--font-ui);
+}
+main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 80px; display: flex; flex-direction: column; gap: 56px; }
+section { display: flex; flex-direction: column; gap: 18px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.02em; margin: 0; text-wrap: balance; }
+h1 { font-size: 2.4rem; line-height: 1.1; color: var(--gold-hi); }
+h2 { font-size: 1.7rem; color: var(--gold-hi); padding-bottom: 8px; border-bottom: 1px solid var(--gold-line); }
+h3 { font-size: 1.25rem; color: var(--parchment); }
+p, li { max-width: 68ch; margin: 0; }
+ul, ol { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
+a { color: var(--gold-hi); }
+.caps { font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fog); }
+.lede { font-size: 1.15rem; color: var(--parchment); }
+.muted { color: var(--fog); }
+.panel { background: linear-gradient(180deg, rgba(31,42,37,.94), rgba(16,23,20,.94)); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.76rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fog); font-weight: 600; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rank { display: inline-block; min-width: 2.3em; text-align: center; padding: 1px 6px; border-radius: 999px; font-size: 0.8rem; border: 1px solid var(--line); color: var(--fog); }
+.rank.r1 { background: var(--gold); color: var(--ink); border-color: var(--gold); font-weight: 700; }
+.rank.r2 { border-color: var(--gold); color: var(--gold-hi); }
+.rank.r3 { border-color: var(--fog); color: var(--parchment); }
+.bar { height: 8px; border-radius: 3px; background: var(--gold); min-width: 2px; }
+.bartrack { width: 110px; background: rgba(163,175,168,.14); border-radius: 3px; }
+tr.win td { background: rgba(201,169,92,.08); }
+.name { font-family: var(--font-display); font-size: 1.12rem; font-weight: 600; color: var(--parchment); }
+
+/* the map mockup */
+.mapwrap { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 760px) { .mapwrap { grid-template-columns: 1fr; } }
+#map { width: 100%; height: auto; display: block; background: #0a100e; border-radius: 8px; border: 1px solid var(--line); }
+.controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+button {
+  font: 600 0.95rem var(--font-ui); color: var(--ink); background: linear-gradient(180deg, #e3c780, #b8964c);
+  border: 0; border-radius: 6px; padding: 10px 16px; min-height: 44px; cursor: pointer;
+}
+button.ghost { background: transparent; color: var(--parchment); border: 1px solid var(--gold-line); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+input[type=range] { flex: 1; min-width: 120px; accent-color: var(--gold); }
+.turn { font-family: var(--font-display); font-size: 1.5rem; color: var(--gold-hi); }
+.readout { display: flex; flex-direction: column; gap: 10px; }
+.chiprow { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: 0.8rem; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--parchment); white-space: nowrap; }
+.chip.warn { border-color: var(--danger); color: #f0b9a8; }
+.chip.gold { border-color: var(--gold); color: var(--gold-hi); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.82rem; color: var(--fog); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+
+/* wake bar */
+.wakebar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.wakebar div { padding: 8px 6px; font-size: 0.78rem; text-align: center; border-radius: 3px; background: rgba(163,175,168,.1); color: var(--fog); }
+.wakebar .sleep { box-shadow: inset 0 -3px 0 rgba(163,175,168,.5); }
+.wakebar .lit { box-shadow: inset 0 -3px 0 var(--gold); color: var(--parchment); }
+.wakebar .blaze { box-shadow: inset 0 -3px 0 var(--danger); color: #f0b9a8; }
+
+/* models */
+.models { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.kind { display: flex; flex-direction: column; gap: 10px; }
+.model { background: radial-gradient(ellipse at 50% 85%, #1d2a24, #0b110f 70%); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; }
+.model svg { width: 100%; height: auto; display: block; }
+.model figcaption { font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fog); text-align: center; padding: 0 4px 8px; }
+figure { margin: 0; }
+.kindgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 28px 24px; }
+@media (max-width: 480px) { .kindgrid { grid-template-columns: 1fr; } }
+.fog1 { animation: drift 9s ease-in-out infinite alternate; }
+.fog2 { animation: drift 13s ease-in-out infinite alternate-reverse; }
+.pulse { animation: pulse 3.2s ease-in-out infinite; }
+@keyframes drift { from { transform: translateX(-7px); } to { transform: translateX(7px); } }
+@keyframes pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fog1, .fog2, .pulse { animation: none; } }
+
+/* scene card */
+.scene { max-width: 560px; border: 1px solid var(--gold-line); border-radius: 14px; padding: 22px; background: linear-gradient(180deg, rgba(31,42,37,.96), rgba(16,23,20,.96)); box-shadow: 0 18px 48px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 14px; }
+.scene h3 { font-size: 1.6rem; color: var(--gold-hi); }
+.scene .txt { font-family: var(--font-display); font-size: 1.12rem; line-height: 1.45; }
+.twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 480px) { .twocol { grid-template-columns: 1fr; } }
+.box { border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 0.92rem; display: flex; flex-direction: column; gap: 6px; }
+.box.price { border-color: rgba(224,96,78,.55); background: rgba(42,22,20,.6); }
+.box.prize { border-color: var(--gold-line); background: rgba(201,169,92,.06); }
+.opt { display: flex; flex-direction: column; gap: 2px; text-align: left; width: 100%; background: rgba(35,47,41,.9); color: var(--parchment); border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; font: 600 1.02rem var(--font-ui); }
+.opt small { font-weight: 400; color: var(--fog); font-size: 0.85rem; }
+.opt.lift { border-color: var(--gold); }
+.opt.lift small { color: #f0b9a8; }
+.sources { font-size: 0.88rem; columns: 2 320px; column-gap: 28px; padding-left: 1.2em; display: block; }
+.sources li { margin-bottom: 5px; break-inside: avoid; }
+</style>
+</head>
+<body>
+<main>
+
+<header style="display:flex;flex-direction:column;gap:14px">
+  <span class="caps">Everwake · design proposal · 11 December 2026</span>
+  <h1>Anomalies rework</h1>
+  <p class="lede">Six concepts went to a panel of five judges. One of them, Heartfall, came first on every ballot: walking into a field stays calm, and lifting the Heart at its centre wakes the place, so the danger is the way home.</p>
+  <p class="muted">The research and the judging were done by AI agents: three researchers reading wikis, design talks and postmortems, and five judges who each scored the concepts from one point of view. Treat the vote as a structured second opinion.</p>
+</header>
+
+<section>
+  <h2>What is wrong today</h2>
+  <div class="cols">
+    <div class="panel"><h3>The danger is a tax</h3><p class="muted">Mirefog costs 1 health every 2 steps, Stillwater 3 Wake a step. Neither can kill you or change your plan, so the right answer is to walk round, and the route planner already does.</p></div>
+    <div class="panel"><h3>The prize is ordinary</h3><p class="muted">A heart gives a cache or a reliquary, the same pools as a ruin or a cave. Nothing can be found only in a field except a sample for research.</p></div>
+    <div class="panel"><h3>Every heart looks the same</h3><p class="muted">All four kinds share one model: four pale crystals on a dark pebble. It has no silhouette from afar and says nothing about the kind or its state.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>What similar games do</h2>
+  <p>These are the patterns that came up most often, and where each one lands in the proposal.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Pattern</th><th>Seen in</th><th>Why it works</th><th>In the proposal</th></tr></thead>
+    <tbody>
+      <tr><td><b>The prize springs the trap</b></td><td>Brogue vaults, Clank!, Lethal Company's apparatus</td><td>Getting in is calm, so you can scout. The plan you need is the way out.</td><td>Lifting the Heart wakes the field.</td></tr>
+      <tr><td><b>The carrier is hunted</b></td><td>Hunt: Showdown bounties, Caves of Qud glimmer</td><td>The prize changes you from hunter to hunted.</td><td>Every beast within 8 hexes comes, and the Hound is loosed.</td></tr>
+      <tr><td><b>Greed speeds the clock</b></td><td>Pacific Drive anchors and its closing storm</td><td>Danger and reward run on the same meter.</td><td>The Wake leaps a band, and the Wake band decides what a heart offers.</td></tr>
+      <tr><td><b>Deadliest trap, greatest prize</b></td><td>Roadside Picnic's Golden Sphere</td><td>One place worth a whole expedition.</td><td>Hearts are permanent and found nowhere else.</td></tr>
+      <tr><td><b>Shelter or die, then a reset</b></td><td>S.T.A.L.K.E.R. emissions</td><td>The world event makes fields matter.</td><td>In the Wakestorm a heart blazes, and its hex is a shelter.</td></tr>
+      <tr><td><b>State the rule, show both sides</b></td><td>Dead Cells curses, Returnal's parasites</td><td>Players skip a gamble when they can't see the upside or the price.</td><td>One card shows the prize and the price before you lift.</td></tr>
+      <tr><td><b>Anomalies change plans, not health</b></td><td>Pacific Drive's creative director</td><td>A hazard that only costs hit points is a tax.</td><td>The waking ground costs you position and your lead.</td></tr>
+      <tr><td><b>Named places with one rule</b></td><td>S.T.A.L.K.E.R. 2 arch-anomalies, Call of Pripyat fields</td><td>Landmarks people describe to a friend.</td><td>Named Hearts now; two Wonders as a later step.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Two warnings also shaped it. In S.T.A.L.K.E.R. the best detector removes the hunt, so here full knowledge must still leave the escape hard. And hex-by-hex probing is tedious in a turn-based game, which is why the deduction concept lost.</p>
+</section>
+
+<section>
+  <h2>The vote</h2>
+  <p>Each judge ranked a top three (3, 2 and 1 points) and scored every concept out of 10 on excitement, fair danger, size of reward, fit with the game and cost to build. The last column is the average of those five scores added together.</p>
+  <div class="scroll"><table id="votes">
+    <thead><tr><th>Concept</th><th>Systems</th><th>Atmosphere</th><th>Phone</th><th>Build</th><th>Fairness</th><th class="num">Points</th><th></th><th class="num">Score / 50</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <div class="cols">
+    <div class="panel"><h3>Why Heartfall won</h3><p class="muted">It is the only concept where you opt into the danger with the prize already known. It reuses the Wake, the Hound, the chase and field growth, which already exist. And the land waking because you took something is the game's own story.</p></div>
+    <div class="panel"><h3>Why the puzzle fields lost</h3><p class="muted">Dead Reckoning was called a second game bolted on: small numbers on tilted hexes and twenty single taps a field. Breathing Fields needs timing in a game where one tap walks many turns, and it hands out free kills on enemies that are beyond you.</p></div>
+    <div class="panel"><h3>What the panel asked to merge</h3><p class="muted">All five said the same thing: Heartfall as the spine, the Wake band setting what a heart offers (from Stormborn), and the prize and price shown together at the threshold (from Three Rings). Wonders was the best idea with the worst budget.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Mockup 1 · Heartfall, turn by turn</h2>
+  <p>A Drift field in the Mid Wilds. Step through it. The waking ground spreads a ring a turn from the heart, and you start with two steps' lead. Every detour and every fight spends one.</p>
+  <div class="mapwrap">
+    <svg id="map" role="img" aria-label="Hex map of an escape from a waking anomaly field"></svg>
+    <div class="readout panel">
+      <div class="controls">
+        <button id="prev" class="ghost" type="button">Back</button>
+        <button id="next" type="button">Next turn</button>
+        <span class="turn" id="turnlabel"></span>
+      </div>
+      <input id="scrub" type="range" min="0" max="7" step="1" value="0" aria-label="Turn">
+      <div class="chiprow" id="chips"></div>
+      <p id="caption" style="font-family:var(--font-display);font-size:1.15rem;line-height:1.4"></p>
+      <div class="legend">
+        <span><i class="sw" style="background:rgba(132,170,214,.45)"></i>field, asleep</span>
+        <span><i class="sw" style="background:#7fb4f0"></i>waking ground</span>
+        <span><i class="sw" style="border:2px dashed #ecd08c"></i>next turn's ring</span>
+        <span><i class="sw" style="background:#e8dfc8;border-radius:50%"></i>you</span>
+        <span><i class="sw" style="background:#e0604e;border-radius:50%"></i>hunters</span>
+      </div>
+    </div>
+  </div>
+  <div class="cols">
+    <div class="panel"><h3>Caught by the ground</h3>
+      <p class="muted">Each kind has a waking form, told in words on the card before you lift.</p>
+      <ul class="muted">
+        <li><b style="color:var(--drift)">Drift:</b> thrown two hexes back towards the heart, and a quarter of your health.</li>
+        <li><b style="color:var(--still)">Stillwater:</b> held for a turn, and the Wake rises as for a site.</li>
+        <li><b style="color:var(--hollow)">Hollow Light:</b> every beast on the map knows where you are.</li>
+        <li><b style="color:var(--mire)">Mirefog:</b> a fifth of your health each step, and you see one hex.</li>
+      </ul>
+    </div>
+    <div class="panel"><h3>Keeping the walk readable</h3>
+      <ul class="muted">
+        <li>The only new thing on the map is one spreading ring, with next turn's ring outlined.</li>
+        <li>The route preview says it in words: "the field reaches this hex before you do".</li>
+        <li>Auto-walk stops only when the next step would enter waking ground or a hunter is adjacent.</li>
+      </ul>
+    </div>
+    <div class="panel"><h3>If you die carrying it</h3>
+      <p class="muted">The Heart lies where you fell, marked on the map. The field stays awake at six rings until the land turns over, so going back for it is harder than the first run. That was the systems judge's fix to stop death being a free retry.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Mockup 2 · The card at the heart</h2>
+  <p>The fairness judge's point: a first-time player consents to the prize and not the price unless both are on the same card. Risks stay in words, as everywhere else in the game.</p>
+  <div class="scene">
+    <div class="chiprow"><span class="chip gold">Lit · the Wake is Restless</span><span class="chip">Drift · Mid Wilds</span></div>
+    <h3>The Wind-knot</h3>
+    <p class="txt">Where the currents meet, a knot of air turns above the bare ground. Stones circle it without falling. It is the size of your fist and it pulls at your sleeve.</p>
+    <div class="twocol">
+      <div class="box prize"><span class="caps" style="color:var(--gold-hi)">What it is</span><span>A Heart. Set in the sanctuary, it stays for good.</span><span>Once an expedition, the wind carries you six hexes in a line, over water, for no Wake.</span></div>
+      <div class="box price"><span class="caps" style="color:#f0b9a8">What lifting it wakes</span><span>The ground will turn, a ring a turn, from here outward.</span><span>The Wake will leap a band.</span><span>Everything near will come, and the Hound with it.</span><span>You cannot put it down.</span></div>
+    </div>
+    <button class="opt lift" type="button">Lift it<small>You have two steps on the ground. The lake lies between you and home.</small></button>
+    <button class="opt" type="button">Study the currents<small>Learn how Drift wakes. Its ring shows on the route preview from now on.</small></button>
+    <button class="opt" type="button">Hold a jar open to the wind<small>A Drift sample, for research. Nothing wakes.</small></button>
+    <button class="opt" type="button">Leave it be<small>The land settles a little.</small></button>
+  </div>
+</section>
+
+<section>
+  <h2>Mockup 3 · New hearts, and what the Wake does to them</h2>
+  <p>Each kind gets its own silhouette, and its state can be read from afar. The Wake band decides the state, so early visits still pay and late ones pay most. This is the part of Stormborn the panel kept.</p>
+  <div class="panel" style="display:flex;flex-direction:column;gap:10px">
+    <div class="wakebar">
+      <div class="sleep">Quiet</div><div class="sleep">Stirring</div><div class="lit">Restless</div><div class="lit">Surging</div><div class="blaze">Breaking · or the storm</div>
+    </div>
+    <div class="cols" style="font-size:.92rem">
+      <p><b>Sleeping.</b> <span class="muted">Fill a flask, study the kind. Nothing wakes. Research keeps its samples.</span></p>
+      <p><b style="color:var(--gold-hi)">Lit.</b> <span class="muted">The Heart can be lifted. The Wake bar adds a line: "Hearts are opening".</span></p>
+      <p><b style="color:#f0b9a8">Blazing.</b> <span class="muted">Lifted now, the Heart comes at its second rank. In the Wakestorm's twelve turns the heart hex is a shelter, inside a field you then have to leave.</span></p>
+    </div>
+  </div>
+  <div class="kindgrid" id="kinds"></div>
+  <p class="muted">Drawn here as flat sketches of the shapes. The real ones would be built the same way as the other sites in <code>tools/blender/build_models.py</code>, with a hand-written fallback in <code>src/render/figureModels.js</code>.</p>
+</section>
+
+<section>
+  <h2>Mockup 4 · Wonders, as a later step</h2>
+  <p>Wonders came fourth because five bespoke places is the most content on the list. Two judges suggested the same cut: build two, as the top tier of Heartfall, each with one rule of its own that helps you in and never helps you out.</p>
+  <svg id="wonders" viewBox="0 0 1000 260" role="img" aria-label="Two tall landmarks on a far skyline, with a ruin for scale" style="width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:linear-gradient(180deg,#101a1d 0%,#18262a 55%,#0d1412 56%)"></svg>
+  <div class="cols">
+    <div class="panel"><h3>The Undertow</h3><p class="muted">A Drift wonder in the Deep Frontier. Inside it you can only step with the current, so you reach the eye by circling in. Sighted from twelve hexes as a leaning spiral of stones.</p></div>
+    <div class="panel"><h3>The Long Noon</h3><p class="muted">A Hollow Light wonder. The Wake stands still inside, and the storm's count runs three times as fast. Sighted as a column of light with no shadow under it.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>The proposal in one place</h2>
+  <ol>
+    <li><b>Fewer, bigger fields.</b> About eight fields of 7 to 12 hexes in place of fifteen of 3 to 7. Walking in keeps today's mild rules.</li>
+    <li><b>One Heart per kind.</b> Four named Hearts, each a rule-bender larger than a relic. The sanctuary has one Heart socket, chosen before you set out. Lifting a kind you already hold ranks it up.</li>
+    <li><b>The Wake sets the state.</b> Sleeping, lit or blazing, shown by the model.</li>
+    <li><b>Lifting wakes the place.</b> Two turns of grace, then a ring a turn to six rings. A band of Wake, every beast within 8, the Hound, extra Wake each leg, and no putting it down.</li>
+    <li><b>Prize and price on one card.</b> Always in words, always before the choice.</li>
+    <li><b>The first one is small.</b> The field nearest the sanctuary is seven hexes on open ground, so the first lift teaches the rule.</li>
+    <li><b>Death leaves it where you fell.</b> In a field that stays awake.</li>
+  </ol>
+  <div class="cols">
+    <div class="panel"><h3>What it reuses</h3><p class="muted">Field growth by rings, the per-step reaction, hunting enemies, the Hound, Wake bands, the data-driven heart scenes and relic rules all exist. New saved state is small: which fields are awake, the Heart you carry, the Hearts you own, and a dropped Heart's hex.</p></div>
+    <div class="panel"><h3>What it leaves out</h3><p class="muted">Fields that move after a storm (it would break the seeded world and saved knowledge), minesweeper clues, beat timing, and a toll menu. The stone throw stays as the lure it already is.</p></div>
+    <div class="panel"><h3>For you to decide</h3>
+      <ul class="muted">
+        <li>Permanent Hearts with one socket, or a power for one expedition only?</li>
+        <li>Is two steps' lead the right feel, or should open ground be safer?</li>
+        <li>Should a blazing lift be the only way to rank a Heart up?</li>
+        <li>Build two Wonders after this, or leave them for the six lands?</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Sources</h2>
+  <p class="muted">A selection of what the researchers read. The S.T.A.L.K.E.R. wiki refused automated reading, so detail on the first three games rests partly on guides and on recall.</p>
+  <ul class="sources">
+    <li><a href="https://gamingbolt.com/s-t-a-l-k-e-r-2-heart-of-chornobyl-guide-all-anomalies-arch-anomalies-and-anomalous-areas">S.T.A.L.K.E.R. 2: anomalies and arch-anomalies</a></li>
+    <li><a href="https://www.gamepressure.com/stalkercallofpripyat/artifacts/z7231a">Call of Pripyat: artifacts</a></li>
+    <li><a href="https://en.wikipedia.org/wiki/Roadside_Picnic">Roadside Picnic</a></li>
+    <li><a href="https://pacificdrive.wiki/view/Instability_Storm">Pacific Drive: the instability storm</a></li>
+    <li><a href="https://gamedeveloper.com/design/the-survival-roguelike-design-fundamentals-that-fuel-pacific-drive">Pacific Drive: design fundamentals</a></li>
+    <li><a href="https://brogue.fandom.com/wiki/Key_Holder">Brogue: key holders and vaults</a></li>
+    <li><a href="https://cdn.shopify.com/s/files/1/2546/6116/files/rules-clank.pdf">Clank! rules</a></li>
+    <li><a href="https://wiki.cavesofqud.com/wiki/Glimmer">Caves of Qud: glimmer</a></li>
+    <li><a href="https://riskofrain2.wiki.gg/wiki/Void_Fields">Risk of Rain 2: Void Fields</a></li>
+    <li><a href="https://deadcells.wiki.gg/wiki/Curse">Dead Cells: curses</a></li>
+    <li><a href="https://slaythespire.wiki.gg/wiki/Mind_Bloom">Slay the Spire: Mind Bloom</a></li>
+    <li><a href="http://crawl.chaosforge.org/Ziggurat">Dungeon Crawl Stone Soup: the Ziggurat</a></li>
+    <li><a href="https://www.gamedeveloper.com/design/reimagining-failure-in-strategy-game-design-in-i-into-the-breach-i-">Into the Breach: failure in strategy design</a></li>
+    <li><a href="https://gamedeveloper.com/design/game-design-deep-dive-alarm-systems-in-klei-s-i-invisible-inc-i-">Invisible, Inc.: alarm systems</a></li>
+    <li><a href="https://www.superjumpmagazine.com/returnal-cant-handle-the-risks-of-roguelite-design">Returnal and the risks players skip</a></li>
+    <li><a href="https://www.pcgamer.com/the-curious-expedition-review-early-access">The Curious Expedition review</a></li>
+  </ul>
+</section>
+
+</main>
+<script>
+(function () {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg';
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function pts(a) { return a.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' '); }
+  function poly(parent, a, fill, extra) {
+    var at = { points: pts(a), fill: fill };
+    for (var k in (extra || {})) at[k] = extra[k];
+    return el('polygon', at, parent);
+  }
+
+  /* ---------- the vote ---------- */
+  var votes = [
+    ['Heartfall', 'The prize wakes the place', [1, 1, 1, 1, 1], 15, 42.4],
+    ['Stormborn', 'The clock ripens the hearts', [2, 3, 3, 2, 0], 6, 35.8],
+    ['Three Rings', 'Deeper or leave, with a toll', [3, 0, 2, 3, 2], 6, 34.0],
+    ['Wonders', 'A few named one-off places', [0, 2, 0, 0, 3], 3, 34.0],
+    ['Breathing Fields', 'Timing on a three-beat pulse', [0, 0, 0, 0, 0], 0, 27.8],
+    ['Dead Reckoning', 'Read the snares from number clues', [0, 0, 0, 0, 0], 0, 26.6]
+  ];
+  var word = ['–', '1st', '2nd', '3rd'];
+  var tb = document.querySelector('#votes tbody');
+  votes.forEach(function (v, i) {
+    var tr = document.createElement('tr');
+    if (i === 0) tr.className = 'win';
+    var h = '<td><div class="name">' + v[0] + '</div><div class="muted" style="font-size:.86rem">' + v[1] + '</div></td>';
+    v[2].forEach(function (r) { h += '<td><span class="rank r' + r + '">' + word[r] + '</span></td>'; });
+    h += '<td class="num"><b>' + v[3] + '</b></td><td><div class="bartrack"><div class="bar" style="width:' + (v[3] / 15 * 100) + '%;' + (v[3] ? '' : 'background:transparent') + '"></div></div></td>';
+    h += '<td class="num">' + v[4].toFixed(1) + '</td>';
+    tr.innerHTML = h;
+    tb.appendChild(tr);
+  });
+
+  /* ---------- the hex map ---------- */
+  var S = 20, SQ = Math.sqrt(3), FLAT = 0.74, R = 8;
+  var map = document.getElementById('map');
+  var W = S * SQ * (2 * R + 1.6), H = S * 1.5 * FLAT * (2 * R + 1.8);
+  map.setAttribute('viewBox', (-W / 2) + ' ' + (-H / 2) + ' ' + W + ' ' + H);
+  function px(q, r) { return [S * SQ * (q + r / 2), S * 1.5 * r * FLAT]; }
+  function dist(q, r) { return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)); }
+  function hexPts(q, r, k) {
+    var c = px(q, r), a = [], s = S * (k || 1);
+    for (var i = 0; i < 6; i++) { var t = Math.PI / 180 * (60 * i - 30); a.push([c[0] + s * Math.cos(t), c[1] + s * Math.sin(t) * FLAT]); }
+    return a;
+  }
+  function hash(q, r) { var x = Math.sin(q * 127.1 + r * 311.7) * 43758.5453; return x - Math.floor(x); }
+  var water = { '-3,3': 1, '-4,3': 1, '-3,4': 1, '-4,4': 1, '-5,4': 1, '-2,4': 1, '-2,5': 1, '5,-2': 1, '6,-3': 1, '5,-3': 1 };
+  function terrain(q, r) {
+    if (water[q + ',' + r]) return [52, 78, 86];
+    var n = Math.sin(q * 0.8 + 1.3) * Math.cos(r * 0.7 - 0.4) + Math.sin((q - r) * 0.45 + 2);
+    if (n > 0.95) return [40, 70, 40];
+    if (n < -1.05) return [92, 98, 52];
+    if (hash(q + 9, r - 4) > 0.93) return [102, 90, 74];
+    return [62, 94, 46];
+  }
+  var path = [[0, 0], [-1, 1], [-2, 2], [-3, 2], [-4, 2], [-5, 3], [-6, 4], [-7, 5]];
+  var wolf = [[-7, 1], [-6, 1], [-6, 2], [-5, 2], [-5, 2]];
+  var hound = { 3: [0, 8], 4: [-2, 8], 5: [-3, 7], 6: [-4, 6], 7: [-6, 7] };
+  function awake(t) { if (t < 2) return -1; return Math.min(6, t - 2 + (t >= 4 ? 1 : 0)); }
+  var captions = [
+    'Before. Seven hexes of Drift, as mild as it is today. The Wind-knot turns over the heart, lit because the Wake is Restless. Tapping it opens the card in the next mockup.',
+    'You lift it and step away. The Wake leaps a band. The ground holds its breath for two turns. A wolf to the west turns towards you.',
+    'The heart wakes. From now the waking ground spreads a ring every turn. You have two steps on it, and a lake between you and home.',
+    'The dashed ring is where the ground will be next turn. You go west, round the water. The Hound is loosed, far to the south.',
+    'The wolf reaches you. A fight costs a ring whether you win or flee. Your lead is down to one step.',
+    'One step ahead. A wrong turn now and the Drift takes you: thrown two hexes back towards the heart, and a quarter of your health gone.',
+    'Still one step. The route preview says so in words: "the field reaches this hex as you leave it".',
+    'Out. The field holds at six rings and stays awake until the land turns over. The Hound is three hexes behind, and the Wind-knot adds Wake to every leg home.'
+  ];
+  var gTerrain = el('g', {}, map), gDyn = el('g', {}, map);
+  for (var q = -R; q <= R; q++) for (var r = -R; r <= R; r++) {
+    if (dist(q, r) > R) continue;
+    var c = terrain(q, r), sh = 0.86 + hash(q, r) * 0.26;
+    poly(gTerrain, hexPts(q, r, 0.97), 'rgb(' + Math.round(c[0] * sh) + ',' + Math.round(c[1] * sh) + ',' + Math.round(c[2] * sh) + ')');
+  }
+  function token(g, at, fill, label, ring) {
+    var c = px(at[0], at[1]);
+    el('ellipse', { cx: c[0], cy: c[1] + 3, rx: 8, ry: 4, fill: 'rgba(0,0,0,.45)' }, g);
+    el('circle', { cx: c[0], cy: c[1] - 4, r: 7, fill: fill, stroke: ring || '#0d1412', 'stroke-width': 2 }, g);
+    if (label) { var t = el('text', { x: c[0], y: c[1] - 15, 'text-anchor': 'middle', 'font-size': 10, 'font-family': 'system-ui, sans-serif', 'font-weight': 700, fill: '#e8dfc8', stroke: '#0d1412', 'stroke-width': 3, 'paint-order': 'stroke' }, g); t.textContent = label; }
+  }
+  function draw(t) {
+    while (gDyn.firstChild) gDyn.removeChild(gDyn.firstChild);
+    var L = awake(t), q, r, d;
+    for (q = -R; q <= R; q++) for (r = -R; r <= R; r++) {
+      d = dist(q, r);
+      if (d > R) continue;
+      if (d <= L) {
+        poly(gDyn, hexPts(q, r, 0.97), 'rgba(127,180,240,' + (0.5 + 0.3 * hash(q + t, r)) + ')', { stroke: '#cfe4ff', 'stroke-width': 0.8 });
+      } else if (d <= 1) {
+        poly(gDyn, hexPts(q, r, 0.9), 'rgba(132,170,214,' + (t === 1 ? 0.55 : 0.32) + ')', { stroke: 'rgb(132,170,214)', 'stroke-width': 1.2, 'stroke-dasharray': '4 3' });
+      }
+      if (t >= 2 && L < 6 && d === L + 1) {
+        poly(gDyn, hexPts(q, r, 0.84), 'none', { stroke: '#ecd08c', 'stroke-width': 1.6, 'stroke-dasharray': '3 3' });
+      }
+    }
+    // the way home
+    var home = px(-9.4, 6.6), lab = el('text', { x: home[0] + 30, y: home[1] - 2, 'font-size': 11, 'font-family': 'system-ui, sans-serif', fill: '#a3afa8' }, gDyn);
+    lab.textContent = '← home';
+    // the heart
+    var hc = px(0, 0);
+    if (t === 0) {
+      el('circle', { cx: hc[0], cy: hc[1] - 10, r: 11, fill: 'rgba(236,208,140,.25)', 'class': 'pulse' }, gDyn);
+      poly(gDyn, [[hc[0], hc[1] - 20], [hc[0] + 6, hc[1] - 10], [hc[0], hc[1] - 1], [hc[0] - 6, hc[1] - 10]], '#ecd08c', { stroke: '#0d1412', 'stroke-width': 1 });
+    } else {
+      poly(gDyn, [[hc[0] - 7, hc[1] + 2], [hc[0], hc[1] - 3], [hc[0] + 7, hc[1] + 2], [hc[0], hc[1] + 6]], '#0d1412');
+    }
+    // trail
+    if (t > 0) {
+      var tr = path.slice(0, t + 1).map(function (p) { var c = px(p[0], p[1]); return c[0].toFixed(1) + ',' + (c[1] - 2).toFixed(1); }).join(' ');
+      el('polyline', { points: tr, fill: 'none', stroke: '#e8dfc8', 'stroke-width': 2, 'stroke-dasharray': '2 5', 'stroke-linecap': 'round', opacity: 0.8 }, gDyn);
+    }
+    if (t <= 4) token(gDyn, wolf[t], '#e0604e', t === 4 ? 'fight' : 'wolf');
+    if (hound[t]) token(gDyn, hound[t], '#7a1f16', 'Hound', '#e0604e');
+    token(gDyn, path[t], '#e8dfc8', t > 0 ? 'you + Heart' : 'you', t > 0 ? '#ecd08c' : null);
+
+    document.getElementById('turnlabel').textContent = t === 0 ? 'Before the lift' : 'Turn ' + t;
+    document.getElementById('caption').textContent = captions[t];
+    var chips = [];
+    if (t === 0) chips.push(['Wake: Restless', ''], ['Heart: lit', 'gold']);
+    else {
+      chips.push(['Wake: Surging', 'warn']);
+      chips.push(['Carrying the Wind-knot', 'gold']);
+      chips.push([L < 0 ? 'Ground: holding' : 'Ground: ' + (L === 0 ? 'the heart' : L + (L === 1 ? ' ring' : ' rings')), L < 0 ? '' : 'warn']);
+      chips.push(['Lead: ' + (L < 0 ? 'two steps' : (t - L === 2 ? 'two steps' : 'one step')), t - L < 2 && L >= 0 ? 'warn' : '']);
+    }
+    document.getElementById('chips').innerHTML = chips.map(function (c) { return '<span class="chip ' + c[1] + '">' + c[0] + '</span>'; }).join('');
+    document.getElementById('prev').disabled = t === 0;
+    document.getElementById('next').disabled = t === 7;
+    document.getElementById('scrub').value = t;
+  }
+  var turn = 0;
+  function go(t) { turn = Math.max(0, Math.min(7, t)); draw(turn); }
+  document.getElementById('prev').addEventListener('click', function () { go(turn - 1); });
+  document.getElementById('next').addEventListener('click', function () { go(turn + 1); });
+  document.getElementById('scrub').addEventListener('input', function (e) { go(+e.target.value); });
+  go(0);
+
+  /* ---------- heart models ---------- */
+  function gem(g, cx, cy, w, h, light, dark, extra) {
+    var grp = el('g', extra || {}, g);
+    poly(grp, [[cx, cy - h], [cx - w, cy], [cx, cy + h]], dark);
+    poly(grp, [[cx, cy - h], [cx + w, cy], [cx, cy + h]], light);
+    return grp;
+  }
+  function ground(g, col) {
+    poly(g, [[40, 182], [70, 172], [130, 172], [160, 182], [130, 192], [70, 192]], col);
+  }
+  var orbiters = [];
+  var MODELS = {
+    drift: function (g, st) {
+      ground(g, '#2a2f33');
+      poly(g, [[74, 182], [90, 177], [112, 177], [128, 182], [110, 188], [88, 188]], '#14181b');
+      var n = 8, lightC = st ? '#c8dcf4' : '#7d858c', darkC = st ? '#6f8fb4' : '#4c5359';
+      if (st === 0) {
+        for (var i = 0; i < n; i++) { var x = 58 + i * 12 + (i % 2) * 3; gem(g, x, 180 + (i % 3), 4 + (i % 3), 5 + (i % 2) * 2, lightC, darkC); }
+        return;
+      }
+      if (st === 2) {
+        poly(g, [[92, 176], [108, 176], [116, 20], [84, 20]], 'rgba(132,170,214,.16)', { 'class': 'pulse' });
+        poly(g, [[97, 176], [103, 176], [106, 20], [94, 20]], 'rgba(200,224,255,.3)', { 'class': 'pulse' });
+      }
+      for (var s = 0; s < 3; s++) el('ellipse', { cx: 100, cy: 118 - s * 26, rx: 52 - s * 10, ry: 15 - s * 3, fill: 'none', stroke: 'rgba(132,170,214,.35)', 'stroke-width': 1, 'stroke-dasharray': '10 14' }, g);
+      for (var k = 0; k < n; k++) {
+        var grp = gem(g, 0, 0, 4 + (k % 3) * 1.5, 7 + (k % 2) * 4, lightC, darkC);
+        orbiters.push({ g: grp, a: k / n * Math.PI * 2, rx: 54 - (k % 3) * 9, ry: 15 - (k % 3) * 2, cy: 118 - (k % 3) * 24, sp: st === 2 ? 1.5 : 0.7 });
+      }
+      el('circle', { cx: 100, cy: 100, r: st === 2 ? 7 : 5, fill: 'none', stroke: '#e8f2ff', 'stroke-width': 1.5, 'class': 'pulse' }, g);
+    },
+    stillwater: function (g, st) {
+      ground(g, '#26332f');
+      var pool = st ? '#1f5a57' : '#1b2e2c';
+      poly(g, [[52, 182], [72, 175], [128, 175], [148, 182], [128, 189], [72, 189]], pool);
+      poly(g, [[72, 175], [128, 175], [118, 180], [84, 181]], st ? 'rgba(160,230,220,.35)' : 'rgba(160,200,195,.1)');
+      var stones = [[70, 60, 7, 10], [92, 96, 5, 8], [108, 40, 8, 13], [128, 84, 5, 7], [100, 132, 4, 6]];
+      stones.forEach(function (s, i) {
+        var y = st === 0 ? 176 - (i % 2) * 2 : (st === 2 ? s[1] - 14 : s[1] + 18);
+        var x = st === 0 ? 62 + i * 19 : s[0];
+        gem(g, x, y, s[2], s[3], st ? '#bfe9e2' : '#7f8a87', st ? '#5e9c94' : '#4d5654');
+        if (st) gem(g, x, 182 + (176 - y) * 0.03, s[2] * 0.8, 2, 'rgba(190,233,226,.3)', 'rgba(94,156,148,.3)');
+      });
+      if (st === 2) {
+        el('ellipse', { cx: 100, cy: 70, rx: 46, ry: 11, fill: 'none', stroke: 'rgba(170,240,230,.8)', 'stroke-width': 1.5 }, g);
+        el('ellipse', { cx: 100, cy: 70, rx: 60, ry: 15, fill: 'none', stroke: 'rgba(170,240,230,.35)', 'stroke-width': 1 }, g);
+      }
+      // a bent reed that never moves
+      el('polyline', { points: '150,182 152,150 158,138', fill: 'none', stroke: '#6b7f5e', 'stroke-width': 2 }, g);
+    },
+    hollowLight: function (g, st) {
+      ground(g, '#33301f');
+      if (st) poly(g, [[58, 182], [78, 176], [122, 176], [142, 182], [122, 188], [78, 188]], st === 2 ? 'rgba(255,236,160,.6)' : 'rgba(226,206,132,.38)', { 'class': 'pulse' });
+      if (st === 2) {
+        poly(g, [[86, 110], [114, 110], [124, 6], [76, 6]], 'rgba(255,236,160,.2)');
+        poly(g, [[94, 110], [106, 110], [110, 6], [90, 6]], 'rgba(255,246,200,.5)', { 'class': 'pulse' });
+      }
+      // a broken ring of stone, standing on edge
+      var n = 9, cx = 100, cy = 112, ro = 52, ri = 38;
+      for (var i = 0; i < n; i++) {
+        if (i === 6) continue;
+        var a0 = (i / n) * Math.PI * 2 + 0.25, a1 = ((i + 0.86) / n) * Math.PI * 2 + 0.25;
+        var shade = 96 + Math.round(40 * Math.cos(a0 - 0.8));
+        poly(g, [[cx + ro * Math.cos(a0), cy + ro * Math.sin(a0)], [cx + ro * Math.cos(a1), cy + ro * Math.sin(a1)], [cx + ri * Math.cos(a1), cy + ri * Math.sin(a1)], [cx + ri * Math.cos(a0), cy + ri * Math.sin(a0)]],
+          'rgb(' + shade + ',' + (shade - 6) + ',' + (shade - 22) + ')');
+      }
+      gem(g, 100, 112, st ? 7 : 5, st ? 11 : 8, st ? '#fff6c8' : '#7c775f', st ? '#e2ce84' : '#57533f', st ? { 'class': 'pulse' } : {});
+      if (st) el('circle', { cx: 100, cy: 112, r: st === 2 ? 26 : 17, fill: 'rgba(255,236,160,.16)' }, g);
+    },
+    mirefog: function (g, st) {
+      ground(g, '#262b20');
+      // ribs arching over a mound
+      poly(g, [[70, 184], [86, 166], [116, 164], [134, 184]], '#3a3a2c');
+      for (var i = 0; i < 4; i++) {
+        var x = 72 + i * 18, hgt = 70 + (i % 2) * 14;
+        el('path', { d: 'M' + x + ',182 Q' + (x - 22) + ',' + (182 - hgt) + ' ' + (x + 16) + ',' + (176 - hgt), fill: 'none', stroke: '#cfc8ae', 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+        el('path', { d: 'M' + (x + 14) + ',182 Q' + (x + 40) + ',' + (186 - hgt) + ' ' + (x + 8) + ',' + (172 - hgt), fill: 'none', stroke: '#8d8872', 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+      }
+      if (st) { gem(g, 102, 156, 6, 9, '#d6f0a8', '#7fa05a', { 'class': 'pulse' }); el('circle', { cx: 102, cy: 156, r: st === 2 ? 22 : 13, fill: 'rgba(190,230,140,.18)' }, g); }
+      var a = st === 0 ? 0.22 : (st === 1 ? 0.42 : 0.6), top = st === 2 ? 96 : 150;
+      poly(g, [[20, 190], [46, top + 16], [96, top], [150, top + 12], [184, 190]], 'rgba(150,164,128,' + (a * 0.6) + ')', { 'class': 'fog1' });
+      poly(g, [[8, 194], [60, 168], [120, 162], [176, 172], [196, 194]], 'rgba(170,184,150,' + a + ')', { 'class': 'fog2' });
+      poly(g, [[30, 196], [80, 180], [140, 182], [180, 196]], 'rgba(190,200,170,' + a + ')', { 'class': 'fog1' });
+    }
+  };
+  var KINDS = [
+    ['drift', 'Drift · the Wind-knot', 'var(--drift)', 'An empty centre with stones circling it. Asleep, the stones lie on the ground. Blazing, the knot throws a column you can see over forest.', 'Once an expedition, be carried six hexes in a line for no Wake.'],
+    ['stillwater', 'Stillwater · the Unrippled', 'var(--still)', 'Stones hanging over a black pool, each with its reflection. It is the only heart that never moves, which is how you know it.', 'The Wakestorm passes over you once, wherever you stand.'],
+    ['hollowLight', 'Hollow Light · the Noon-seed', 'var(--hollow)', 'A broken ring of stone on edge with a seed of light in the gap. The ground under it is lit and nothing casts a shadow.', 'Every site within twelve hexes of where you set out is sighted, with its own hint.'],
+    ['mirefog', 'Mirefog · the Mire-breath', 'var(--mire)', 'Ribs arching over a mound, with a green glint inside. The fog thickens with the state until only the tips of the ribs show.', 'No beast notices you first: every fight on the map is yours to start.']
+  ];
+  var states = ['Sleeping', 'Lit', 'Blazing'];
+  var wrap = document.getElementById('kinds');
+  KINDS.forEach(function (k) {
+    var box = document.createElement('div');
+    box.className = 'kind';
+    box.innerHTML = '<h3 style="color:' + k[2] + '">' + k[1] + '</h3><div class="models"></div><p class="muted" style="font-size:.92rem">' + k[3] + '</p><p style="font-size:.92rem"><span class="caps">The Heart</span><br>' + k[4] + '</p>';
+    var row = box.querySelector('.models');
+    states.forEach(function (name, st) {
+      var fig = document.createElement('figure');
+      fig.className = 'model';
+      var svg = el('svg', { viewBox: '0 0 200 210', role: 'img', 'aria-label': k[1] + ', ' + name.toLowerCase() });
+      MODELS[k[0]](svg, st);
+      fig.appendChild(svg);
+      var cap = document.createElement('figcaption');
+      cap.textContent = name;
+      fig.appendChild(cap);
+      row.appendChild(fig);
+    });
+    wrap.appendChild(box);
+  });
+  function placeOrbiters(time) {
+    orbiters.sort(function (a, b) { return Math.sin(a.a + time * a.sp) - Math.sin(b.a + time * b.sp); });
+    orbiters.forEach(function (o) {
+      var ang = o.a + time * o.sp;
+      o.g.setAttribute('transform', 'translate(' + (100 + o.rx * Math.cos(ang)).toFixed(1) + ',' + (o.cy + o.ry * Math.sin(ang)).toFixed(1) + ')');
+      o.g.setAttribute('opacity', (0.6 + 0.4 * (Math.sin(ang) + 1) / 2).toFixed(2));
+    });
+  }
+  placeOrbiters(0);
+  if (!reduce && window.requestAnimationFrame) {
+    (function loop(ms) { placeOrbiters(ms / 1000); requestAnimationFrame(loop); })(0);
+  }
+
+  /* ---------- the skyline ---------- */
+  var w = document.getElementById('wonders');
+  // far hills and the ground line
+  poly(w, [[0, 146], [120, 128], [260, 140], [380, 120], [520, 138], [680, 124], [820, 140], [1000, 126], [1000, 146]], '#1b2b2c');
+  poly(w, [[0, 146], [1000, 146], [1000, 260], [0, 260]], '#101a16');
+  // a ruin, for scale
+  poly(w, [[470, 146], [470, 128], [478, 128], [478, 136], [492, 136], [492, 122], [500, 122], [500, 146]], '#33423f');
+  var t1 = el('text', { x: 485, y: 166, 'text-anchor': 'middle', 'font-size': 12, 'font-family': 'system-ui, sans-serif', fill: '#a3afa8' }, w); t1.textContent = 'a ruin, sighted from 8';
+  // The Undertow: stones leaning inward round a twisting column
+  [[150, 60, -14], [176, 78, -9], [200, 92, -4], [262, 92, 4], [286, 78, 9], [312, 60, 14]].forEach(function (s) {
+    poly(w, [[s[0] - 7, 146], [s[0] + 7, 146], [s[0] + 5 - s[2], 146 - s[1]], [s[0] - 3 - s[2], 146 - s[1] - 8]], '#3d5468');
+  });
+  poly(w, [[222, 146], [240, 146], [236, 110], [246, 76], [228, 46], [238, 18], [230, 18], [220, 46], [234, 76], [224, 110]], 'rgba(132,170,214,.75)', { 'class': 'pulse' });
+  var t2 = el('text', { x: 231, y: 186, 'text-anchor': 'middle', 'font-size': 20, 'font-family': '"Crimson Text", Georgia, serif', 'font-weight': 600, fill: '#ecd08c' }, w); t2.textContent = 'The Undertow';
+  var t3 = el('text', { x: 231, y: 206, 'text-anchor': 'middle', 'font-size': 12, 'font-family': 'system-ui, sans-serif', fill: '#a3afa8' }, w); t3.textContent = 'sighted from 12 hexes';
+  // The Long Noon: a column of light, a disc hanging in it, lit ground with no shadow
+  poly(w, [[742, 146], [778, 146], [790, 0], [730, 0]], 'rgba(255,236,160,.16)');
+  poly(w, [[754, 146], [766, 146], [770, 0], [750, 0]], 'rgba(255,246,200,.55)', { 'class': 'pulse' });
+  poly(w, [[726, 74], [760, 66], [794, 74], [760, 82]], '#e2ce84');
+  poly(w, [[726, 74], [760, 82], [794, 74], [760, 88]], '#9c8a4c');
+  poly(w, [[690, 146], [830, 146], [800, 156], [720, 156]], 'rgba(255,236,160,.35)');
+  var t4 = el('text', { x: 760, y: 186, 'text-anchor': 'middle', 'font-size': 20, 'font-family': '"Crimson Text", Georgia, serif', 'font-weight': 600, fill: '#ecd08c' }, w); t4.textContent = 'The Long Noon';
+  var t5 = el('text', { x: 760, y: 206, 'text-anchor': 'middle', 'font-size': 12, 'font-family': 'system-ui, sans-serif', fill: '#a3afa8' }, w); t5.textContent = 'sighted from 12 hexes';
+})();
+</script>
+</body>
+</html>

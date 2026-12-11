@@ -126,6 +126,9 @@
  * Simulation only (no DOM).
  */
 import { studyAnomaly } from './anomalies.js';
+import { liftHeart, heartStateOf } from './heartfall.js';
+import { HEARTS } from '../data/anomalies.js';
+import { HEART_STATE_TEXT, STEP_AWAY } from '../data/events/anomaly.js';
 import { learnLore, giveLead, leadAt } from './leads.js';
 import { leadDef } from '../data/leads.js';
 import { EVENTS } from '../data/events.js';
@@ -158,7 +161,7 @@ import { defeat } from './combat.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 
 /** The effects this task applies in the game. */
-export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'settle', 'card', 'blueprint', 'teach', 'glyph', 'inscription', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lead', 'lore', 'pass']);
+export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'settle', 'card', 'blueprint', 'teach', 'glyph', 'inscription', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lift', 'lead', 'lore', 'pass']);
 
 const SALT = 0x5c3e7e01;
 const TRAVEL_SALT = 0x7a3e11c5;
@@ -226,7 +229,8 @@ export function noteSiteEvent(game, poi) {
  */
 export function openScene(game, poi, id) {
   const left = poi.uses - game.changes.poiUsesTaken(poi);
-  if (left > 0) game.changes.recordPoiUse(poi, left);
+  // (A field's heart is spent only when its Heart is lifted: the `lift` effect.)
+  if (left > 0 && !keepsUntilTaken(poi)) game.changes.recordPoiUse(poi, left);
   if (!game.changes.siteEvent(poi)) game.changes.recordSiteEvent(poi, id, game.expedition?.number ?? 1);
   game.scene = { at: copy(poi), id, step: 0, stage: 'choose', after: null, pick: null };
   const rooms = roomsOf(game, poi);
@@ -234,6 +238,9 @@ export function openScene(game, poi, id) {
   // Every site opened makes its kind a little more familiar (ui/poiText.js: hints from afar).
   if (game.progress) game.progress.familiar = { ...(game.progress.familiar ?? {}), [poi.type]: (game.progress.familiar?.[poi.type] ?? 0) + 1 };
 }
+
+/** Is `poi` a site its scene does not spend (the pass, until its guardian falls; a field's heart, until its Heart is lifted)? */
+export const keepsUntilTaken = (poi) => ['pass', 'anomaly'].includes(POI_TYPES[poi.type].effect);
 
 /**
  * Open the scene of the pass `poi` while it is held (systems/pois.js
@@ -281,7 +288,7 @@ export const LEAVE_OPTION = Object.freeze({
 export function canLeaveBe(game, s) {
   if (!s || s.step !== 0 || s.travel || s.lead || s.spoils || (s.delve && s.delve.depth > 1)) return false;
   const poi = game.world.poiAt(s.at);
-  return !!poi && POI_TYPES[poi.type].effect !== 'pass' && game.expedition?.status === 'active';
+  return !!poi && !keepsUntilTaken(poi) && game.expedition?.status === 'active';
 }
 
 /**
@@ -300,6 +307,18 @@ export function eventFor(game, s) {
       ...event,
       text: event.text.replace('{ring}', mark),
       options: event.options.map((o) => (o.speak === undefined ? o : { ...o, label: `Say: ${door.choices[o.speak].map(spoken).join(', ')}` })),
+    };
+  }
+  // Heartfall: a heart's scene says how its Heart is now, and names the lift by its Heart (rank II while it blazes).
+  if (event?.anomaly && !s.travel && !s.lead) {
+    const state = heartStateOf(game);
+    const taken = game.world.poiAt(s.at) && game.changes.poiUsesTaken(s.at) > 0;
+    const lifts = (o) => o.outcomes.some((x) => x.effects.some((e) => 'lift' in e));
+    const away = event.options.some((o) => !o.requires && o.outcomes.every((x) => x.effects.length === 0));
+    event = {
+      ...event,
+      text: taken ? event.text : `${event.text} ${HEART_STATE_TEXT[state]}`,
+      options: event.options.map((o) => (lifts(o) ? { ...o, label: `Lift the ${HEARTS[event.anomaly].name}${state === 'blazing' ? ' (blazing)' : ''}` } : o)).concat(away ? [] : [STEP_AWAY]),
     };
   }
   if (event && canLeaveBe(game, s)) {
@@ -848,6 +867,16 @@ function applyEffects(game, effects, from, ref, head) {
         events.push({ type: 'passOpened', at: copy(s.at), poi: poi.type, name: poi.name, guardian: POI_TYPES[poi.type].guardian });
         break;
       }
+      case 'lift': {
+        // Heartfall: the Heart is lifted and the site spent; its field begins to wake (systems/heartfall.js).
+        const poi = game.world.poiAt(s.at);
+        const left = poi.uses - game.changes.poiUsesTaken(poi);
+        if (left > 0) game.changes.recordPoiUse(poi, left);
+        const lifted = liftHeart(game, s.at);
+        head.applied.push({ kind, heart: lifted[0].kind, rank: lifted[0].rank });
+        events.push(...lifted);
+        break;
+      }
       case 'chain':
         chain = v;
         break;
@@ -971,7 +1000,8 @@ export function sceneProblem(scene, game) {
     if (!poi || !game.changes.siteEvent(at)) return 'the scene is not at a site with an event';
     if (!event || !event.sites.includes(poi.type)) return 'the scene names an event that cannot be there';
     // (A pass is spent only when its guardian falls, part-way through its scene.)
-    if (POI_TYPES[poi.type].effect !== 'pass' && game.changes.poiUsesTaken(at) !== poi.uses) return 'the scene is at a site not yet used';
+    // (…and a field's heart only when its Heart is lifted.)
+    if (!keepsUntilTaken(poi) && game.changes.poiUsesTaken(at) !== poi.uses) return 'the scene is at a site not yet used';
     if (hexDistance(at, game.player.position) > 1) return 'the scene is out of reach';
   }
   if (!isNat(step)) return 'the scene step must be a whole number';

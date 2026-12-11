@@ -47,6 +47,8 @@ export function describeNeed(m) {
   switch (m.kind) {
     case 'items': return `${m.need} ${itemNoun(m.id, m.need)} (you have ${m.have})`;
     case 'minHealth': return `${m.need} health (you have ${m.have})`;
+    case 'minWake': return `The Heart sleeps until the land is Restless (Wake ${m.need}; it is ${m.have})`;
+    case 'noHeart': return 'You carry a Heart already';
     case 'relic': return relicDef(m.id)?.name ?? idName(m.id);
     case 'tool': return toolDef(m.id)?.short ?? idName(m.id);
     case 'knowledge': return loreDef(m.id)?.title ?? idName(m.id);
@@ -92,7 +94,8 @@ export function optionButtons(options) {
  */
 export function optionNature(option, available = true) {
   if (!available) return 'locked';
-  if (option.requires) return 'tool';
+  // (A lift asks only for the hour and a free hand: it uses nothing, and it is the riskiest thing on the card.)
+  if (option.requires && !Object.keys(option.requires).every((k) => k === 'minWake' || k === 'noHeart')) return 'tool';
   const outcomes = option.outcomes ?? [];
   if (outcomes.length && outcomes.every((o) => (o.effects ?? []).some((e) => 'battle' in e))) return 'fight';
   if (outcomes.length && outcomes.every((o) => (o.effects ?? []).every((e) => 'settle' in e))) return 'leave';
@@ -133,6 +136,7 @@ function effectChips(effect) {
     case 'lead': return [{ key: 'lead', glyph: 'map', text: 'A lead', tone: 'gain' }];
     case 'lore': return [{ key: 'lore', glyph: 'learn', text: 'Lore', tone: 'gain' }];
     case 'study': return [{ key: 'study', glyph: 'learn', text: `Learn the ${(anomalyDef(v)?.name ?? idName(v)).toLowerCase()}`, tone: 'gain' }];
+    case 'lift': return [{ key: 'lift', glyph: 'relic', text: 'A Heart, for good if you get it home', tone: 'gain' }, { key: 'heartfall', glyph: 'stir', text: 'The field wakes', tone: 'loss' }];
     case 'reveal': return [{ key: 'reveal', glyph: 'map', text: 'Maps the land', tone: 'gain' }];
     case 'pass': return [{ key: 'pass', glyph: 'find', text: 'Opens the way', tone: 'gain' }];
     case 'spawn': return [{ key: 'spawn', glyph: 'stir', text: 'Something stirs', tone: 'loss' }];
@@ -293,6 +297,7 @@ export function describeEffect(effect) {
     case 'lead': return 'A lead, noted in your journal';
     case 'lore': return 'Lore, noted in your journal';
     case 'study': return `You learn how the ${(anomalyDef(v)?.name ?? idName(v)).toLowerCase()} works`;
+    case 'lift': return 'You carry the Heart · the field wakes behind you';
     case 'reveal': return 'The land around is mapped';
     case 'pass': return 'The way is opened';
     case 'spawn': return `Something stirs nearby: ${ENEMY_TYPES[v]?.name.toLowerCase() ?? idName(v).toLowerCase()}`;

@@ -41,7 +41,7 @@ const HEIGHTS = Object.freeze({
 /** Unknown ground is drawn as one flat, low slab, so it gives nothing away. */
 export const UNKNOWN_HEIGHT = 0.6 * SLAB;
 /** Highest anything stands (mountain tops plus trees), for culling. */
-const MAX_PROP_HEIGHT = 2.6 * SLAB + 60;
+const MAX_PROP_HEIGHT = 2.6 * SLAB + 100;
 
 export function isWaterTerrain(terrain) {
   return terrain === 'deepWater' || terrain === 'shallowWater';

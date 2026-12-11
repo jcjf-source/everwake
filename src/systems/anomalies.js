@@ -33,9 +33,14 @@
  * turn) at a hex within ANOMALY.probeRange. If it is field ground the hex is
  * marked `probed`; either way the event says what the stone did.
  *
+ * **Heartfall** (systems/heartfall.js): the field whose Heart the player
+ * carries has no rule of its own any more (`anomalyAt` leaves it out); its
+ * ground is waking instead, ring by ring from its heart (`wakingOf`,
+ * `isWaking`), and routes keep well clear of it.
+ *
  * Simulation only (no DOM).
  */
-import { ANOMALY, ANOMALIES, anomalyDef } from '../data/anomalies.js';
+import { ANOMALY, ANOMALIES, HEARTFALL, anomalyDef } from '../data/anomalies.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { hasTool } from './tools.js';
 import { hexDistance, hexEquals, hexNeighbors, hexNeighbor } from '../world/hex.js';
@@ -55,14 +60,44 @@ const SALT = 0x0a4011a2;
 export function anomalyAt(game, h) {
   const w = game.world;
   if (!w.anomalyFieldAt) return null;
+  // A field whose Heart is being carried has no rule of its own left: its ground is waking instead (`isWaking`).
+  const lifted = wakingOf(game)?.field ?? null;
+  const live = (f) => (f && f.id !== lifted ? f : null);
   const base = w.anomalyFieldAt(h);
-  if (base) return base;
+  if (base) return live(base);
   if (!game.expedition || bandIndexOf(game) < ANOMALY.growBand || !w.has(h) || !w.isWalkable(h)) return null;
   for (const n of hexNeighbors(h)) {
-    const f = w.anomalyFieldAt(n);
+    const f = live(w.anomalyFieldAt(n));
     if (f) return f;
   }
   return null;
+}
+
+/**
+ * Heartfall (systems/heartfall.js): the field waking round the Heart the
+ * player carries, `{ field, kind, heart, rings }`, or null (no Heart, or one
+ * taken back from remains, whose field has long gone quiet). `rings` below
+ * 0: the heart's own hex has not woken yet.
+ */
+export function wakingOf(game) {
+  const c = game.expedition?.status === 'active' ? game.expedition.heart : null;
+  if (!c || c.rings === null) return null;
+  const f = game.world.anomalies?.find((x) => x.id === c.field);
+  return f ? { field: f.id, kind: f.kind, heart: f.heart, rings: c.rings } : null;
+}
+
+/** Is `h` waking ground now: within the rings of the field the carried Heart came from? */
+export function isWaking(game, h) {
+  const w = wakingOf(game);
+  return !!w && w.rings >= 0 && hexDistance(h, w.heart) <= w.rings;
+}
+
+/** Will `h` be waking ground after `turns` more world turns (the rings grow one a turn, to HEARTFALL.maxRings)? */
+export function wakesWithin(game, h, turns) {
+  const w = wakingOf(game);
+  if (!w) return false;
+  const rings = Math.min(HEARTFALL.maxRings, w.rings + turns);
+  return rings >= 0 && hexDistance(h, w.heart) <= rings;
 }
 
 /** Is anomaly kind `kind` studied in this world? */
@@ -249,4 +284,4 @@ export function anomalyKnowledgeProblem(progress, world) {
 }
 
 /** Route planning (systems/wake.js planningCost): what a known field hex adds, so routes go round it. */
-export const anomalyAvoidCost = (game, h) => (knownAnomalyAt(game, h) ? ANOMALY.avoidCost : 0);
+export const anomalyAvoidCost = (game, h) => (wakesWithin(game, h, 1) ? HEARTFALL.avoidCost : knownAnomalyAt(game, h) ? ANOMALY.avoidCost : 0);

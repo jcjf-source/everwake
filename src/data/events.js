@@ -94,12 +94,12 @@ export const EVENT_SITES = Object.freeze([...POI_TYPE_IDS, 'travel', 'lead']);
 export const EVENT_TIERS = Object.freeze(TIERS.map((t) => t.id));
 
 /** What an option can require. */
-export const REQUIREMENT_KINDS = Object.freeze(['tool', 'items', 'relic', 'knowledge', 'minHealth']);
+export const REQUIREMENT_KINDS = Object.freeze(['tool', 'items', 'relic', 'knowledge', 'minHealth', 'minWake', 'noHeart']);
 
 /** What an outcome can do. */
 export const EFFECT_KINDS = Object.freeze([
   'reward', 'items', 'heal', 'damage', 'wake', 'battle', 'card', 'blueprint', 'teach', 'glyph', 'inscription',
-  'relic', 'lead', 'lore', 'study', 'reveal', 'spawn', 'pass', 'chain',
+  'relic', 'lead', 'lore', 'study', 'lift', 'reveal', 'spawn', 'pass', 'chain',
 ]);
 
 /**
@@ -130,8 +130,10 @@ function requirementProblems(requires, label) {
         if (!itemDef(id)) problems.push(`${label}: requires unknown item ${id}`);
         if (!intAtLeast(n, 1)) problems.push(`${label}: requires.items ${id} must be an integer >= 1`);
       }
-    } else if (kind === 'minHealth') {
-      if (!intAtLeast(value, 1)) problems.push(`${label}: requires.minHealth must be an integer >= 1`);
+    } else if (kind === 'minHealth' || kind === 'minWake') {
+      if (!intAtLeast(value, 1)) problems.push(`${label}: requires.${kind} must be an integer >= 1`);
+    } else if (kind === 'noHeart') {
+      if (value !== true) problems.push(`${label}: requires.noHeart must be true`);
     } else if (!isId(value)) {
       problems.push(`${label}: requires.${kind} must be an id`);
     } else if (kind === 'tool' && !toolDef(value)) {
@@ -176,7 +178,7 @@ function effectProblems(effect, label, chains) {
       return v === true ? [] : [`${label}: blueprint must be true`];
     case 'teach':
       return v === true ? [] : [`${label}: teach must be true`];
-    case 'glyph': case 'inscription': case 'pass':
+    case 'glyph': case 'inscription': case 'pass': case 'lift':
       return v === true ? [] : [`${label}: ${kind} must be true`];
     case 'spawn':
       return Object.hasOwn(ENEMY_TYPES, v) ? [] : [`${label}: spawn has unknown enemy ${v}`];
@@ -277,6 +279,14 @@ function eventProblems(d, chains) {
       if (!Array.isArray(d.sites) || d.sites.length !== 1 || d.sites[0] !== 'pass') problems.push(`${id}: only a pass event opens a pass`);
       if (!fx.slice(0, at).some((e) => isPlainObject(e) && Object.hasOwn(e, 'battle'))) problems.push(`${id}: a pass opens after a battle`);
     }
+  }
+  // Heartfall: a Heart is lifted at a field's heart, by an option that asks for the Wake that opens it and a free hand.
+  for (const o of Array.isArray(d.options) ? d.options : []) {
+    const lifts = (isPlainObject(o) && Array.isArray(o.outcomes) ? o.outcomes : []).filter((out) => isPlainObject(out) && Array.isArray(out.effects) && out.effects.some((e) => isPlainObject(e) && Object.hasOwn(e, 'lift')));
+    if (!lifts.length) continue;
+    if (d.anomaly === undefined) problems.push(`${id}: only an anomaly event lifts a Heart`);
+    if (lifts.length !== o.outcomes.length || lifts.some((out) => !Object.hasOwn(out.effects[0], 'lift'))) problems.push(`${id}: a lift is the first effect of every outcome of its option`);
+    if (!isPlainObject(o.requires) || !intAtLeast(o.requires.minWake, 1) || o.requires.noHeart !== true) problems.push(`${id}: a lift requires minWake and noHeart`);
   }
   // W12: a lead's site is only ever its own place.
   if (Array.isArray(d.sites) && d.sites.includes('lead') && d.sites.length !== 1) problems.push(`${id}: a lead event is at a lead site only`);

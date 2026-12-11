@@ -178,6 +178,14 @@ Sanctuary A from the pack and sanctuary mockups.
 - [ ] Painted art: one sanctuary scene with each built tool as its own layer, and a close painting per station (the vector art is a stand-in)
 - [ ] Play it by hand on a phone and a desktop: are the stations found, is the arrival card enough before the hearth?
 
+## Heartfall: anomalies reworked (2026-12-11)
+Research, six concepts, a five-judge vote and mockups: `tools/browser/mockups/anomalies-rework/index.html`. Heartfall won on every card.
+- [x] Hearts, the lift, waking ground, the Hound loosed, endings (home, remains), the sanctuary's socket and the four powers; saves 42
+- [x] A model for each kind of heart, by its Heart's state, in place of the crystal cluster
+- [ ] Play it by hand: is a lead of two hexes fair on rough ground, and is rank II worth waiting for Breaking?
+- [ ] Tune from play: the harm by kind, the ring count, what the Hearts do (the numbers are first guesses; the sims' bots lift when they can but do not plan for it)
+- [ ] Left from the vote: Wonders built from Hearts; a first small field near the sanctuary to teach it; "the field reaches this hex before you do" on a route's preview
+
 ## The lantern bar (2026-12-07)
 The combat overhaul, `docs/COMBAT_OVERHAUL.md`: four steps, each shipped alone.
 - [x] Step 1, honest numbers (2026-12-07): a selected enemy, show then do, the Attack button named by the weapon with its sum, plates that always say the intent, the turn ended by hand. No rule changed
