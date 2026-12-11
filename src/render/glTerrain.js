@@ -33,7 +33,7 @@ import { hashCoords } from '../core/hash.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { terrainHeight, UNKNOWN_HEIGHT, isWaterTerrain, TILT_SQUASH } from './tiltView.js';
 import {
-  tileColour, depthLevel, EDGE_NEIGHBOURS, SOIL_MIX, UNKNOWN_TOP, UNKNOWN_FADE_RINGS, unknownVeil,
+  tileColour, EDGE_NEIGHBOURS, SOIL_MIX, UNKNOWN_TOP, UNKNOWN_FADE_RINGS, unknownVeil,
   WATER_CALM, WATER_STORM, REMEMBERED_MIX, RIDGE_WAYS,
 } from './tiltRenderer.js';
 import { glClipMatrix } from './glCamera.js';
@@ -42,8 +42,20 @@ import { createFigures } from './glFigures.js';
 import { createGlWeather } from './glWeather.js';
 import { qualityProfile } from '../core/quality.js';
 
-/** The depth, in scene units, that each depth level (tiltRenderer.js depthLevel: 0 shallow … 3 open deep) stands for. */
+/** The depth, in scene units, that each depth level (0 shallow at a shore, 1 shallow, 2 deep beside shallows or land, 3 open deep) stands for. */
 const LEVEL_DEPTH = [0.25, 0.6, 1.1, 1.8];
+/** The open sea's colour, calm and in a storm (beyond tiltRenderer.js WATER_CALM / WATER_STORM's deepest). */
+const SEA_CALM = [15, 41, 70];
+const SEA_STORM = [20, 37, 54];
+/** Open water goes on deepening this many rings out from the nearest shallows or land (ringsToShore), by OPEN_STEP a ring. */
+export const OPEN_RINGS = 6;
+const OPEN_STEP = 0.45;
+/** How open the open water within two rings must be (rings: none … all) for a point to be the sea's (aSea 0 … 1). */
+const SEA_RINGS = [1, 3];
+/** A water hex's depth: its level's, and open deep water (level 3) deeper with every ring it lies from shallows or land. */
+const depthOf = (w) => (w.level < 3 ? LEVEL_DEPTH[w.level] : LEVEL_DEPTH[3] + OPEN_STEP * ((w.open ?? 2) - 2));
+/** How far out a water hex's open water lies (rings), for the sea: none for shallows. */
+const openOf = (w) => (w.level < 2 ? 0 : w.level === 2 ? 1 : w.open ?? 2);
 
 const SQ3 = Math.sqrt(3);
 const AROUND = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
@@ -54,6 +66,25 @@ const EDGE_NORM = [
 ];
 // A hex's three edge directions (each with its opposite): a point's distance to a hex is in the hex's own measure.
 const AXES = [[1, 0], [0.5, 0.8660254], [-0.5, 0.8660254]];
+/**
+ * How many rings out from `h` the nearest hex that `isShore` owns lies: 1 … `max` (`max` with none nearer).
+ * The hex `isShore` is handed is reused, so it must not keep it.
+ */
+export function ringsToShore(h, isShore, max) {
+  const probe = { q: 0, r: 0 };
+  for (let n = 1; n < max; n++) {
+    let q = h.q + AROUND[4][0] * n;
+    let r = h.r + AROUND[4][1] * n;
+    for (let side = 0; side < 6; side++) {
+      for (let i = 0; i < n; i++) {
+        probe.q = q; probe.r = r;
+        if (isShore(probe)) return n;
+        q += AROUND[side][0]; r += AROUND[side][1];
+      }
+    }
+  }
+  return max;
+}
 const hexNorm = (dx, dz) => Math.max(Math.abs(dx), Math.abs(dx * 0.5 + dz * 0.8660254), Math.abs(-dx * 0.5 + dz * 0.8660254));
 
 /** Points a water hex's top is cut at, and the triangles between them. */
@@ -94,6 +125,7 @@ export function waterSurfaceBuffers(hexes) {
     hexes, index, normal,
     position: new Float32Array(points * 3),
     aVeil: new Float32Array(points), aShoreD: new Float32Array(points), aDepth: new Float32Array(points),
+    aSea: new Float32Array(points),
     aShoreDir: new Float32Array(points * 2),
   };
 }
@@ -102,15 +134,21 @@ export function waterSurfaceBuffers(hexes) {
  * The water's surface as one mesh: each water hex's top cut into 24 triangles (its six sectors, each
  * in four) over 19 points, every point given its values from where it is in the world, so the same
  * point on two hexes gets the same values and nothing shows where they meet. `waters`:
- * `[{ h, x, z, level, veil }]`; `isLand(hex)`: known land (the foam and shallows run along it only; a
+ * `[{ h, x, z, level, veil, open }]` (`open`: an open deep hex's rings to the nearest shallows or land,
+ * ringsToShore; 2 if not given; each is also given `sea` here); `isLand(hex)`: known land (the foam and shallows run along it only; a
  * shore in fog is not given away; the hex it is handed is reused, so it must not keep it).
  * Fills `into` (waterSurfaceBuffers, with room for every hex of `waters`) or new buffers of the
  * exact size, and returns them:
  *  - position, normal (up), index (three a triangle);
  *  - aVeil: the veil of the water hexes the point is on, averaged;
  *  - aShoreD: its distance to known land within two rings (in the hex measure, 0 at land's edge, capped at 2);
- *  - aDepth: how deep it is, for the colour (light is absorbed with depth): the depth of its hexes' level,
- *    averaged, and never more than the shore allows (0.12 + 1.1 × aShoreD), so it shoals smoothly to land;
+ *  - aDepth: how deep it is, for the colour (light is absorbed with depth): the depth of its hexes (depthOf:
+ *    their level's, open water deeper ring by ring out to OPEN_RINGS), averaged, and within two rings of land
+ *    never more than the shore allows (0.12 + 1.1 × aShoreD), so it shoals smoothly to land. A point half way
+ *    out to a corner is half way between the centre's and the corner's, so depth runs on with no flat middle;
+ *  - aSea: how much it is the sea's (0 a pond, a river, a narrow sound … 1 the open sea), from the most open
+ *    water within two rings of its hexes (SEA_RINGS), so a sea's shallows are the sea's too: the swell runs
+ *    in them and breaks on their shores, and a lake lies still;
  *  - aShoreDir (2 a point): the way to the nearest known land, a unit vector, or 0 with none near
  *    (foam and waves run towards the shore).
  * This runs on every repaint of the terrain that has water in it, so it allocates little: typed
@@ -123,13 +161,34 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
   for (const w of waters) byKey.set(w.h.q * 65536 + w.h.r, w);
   // A point's values, worked out by the first hex to reach it: key → its place in `vals` (5 a point).
   const seen = new Map();
-  const vals = new Float64Array(waters.length * WATER_POINTS * 5);
+  const vals = new Float64Array(waters.length * WATER_POINTS * 6);
+  // How much each hex is the sea's: the most open water within two rings of it.
+  for (const w of waters) {
+    let most = openOf(w);
+    for (let dq = -2; dq <= 2 && most < SEA_RINGS[1]; dq++) {
+      for (let dr = Math.max(-2, -dq - 2); dr <= Math.min(2, -dq + 2); dr++) {
+        const n = byKey.get((w.h.q + dq) * 65536 + w.h.r + dr);
+        if (n && openOf(n) > most) most = openOf(n);
+      }
+    }
+    w.sea = Math.min(1, Math.max(0, (most - SEA_RINGS[0]) / (SEA_RINGS[1] - SEA_RINGS[0])));
+  }
+  // The depth and sea of the water hexes a point is on (one inside a hex, two on an edge, up to three at a corner).
+  let onDepth = 0; let onSea = 0; let onVeil = 0;
+  const over = (px, pz) => {
+    let n = 0; onDepth = 0; onSea = 0; onVeil = 0;
+    for (const t of touch) {
+      if (hexNorm(px - t.x, pz - t.z) > 0.8661) continue;
+      n += 1; onVeil += t.veil; onDepth += depthOf(t); onSea += t.sea;
+    }
+    onDepth /= n; onSea /= n; onVeil /= n;
+  };
   let used = 0;
   const landX = new Float64Array(18);
   const landZ = new Float64Array(18);
   const touch = [];
   const probe = { q: 0, r: 0 };
-  const { position, aVeil, aShoreD, aDepth, aShoreDir } = out;
+  const { position, aVeil, aShoreD, aDepth, aShoreDir, aSea } = out;
   for (let wi = 0; wi < waters.length; wi++) {
     const w = waters[wi];
     // Known land within two rings: the shore this hex's points may be near.
@@ -165,21 +224,25 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
           const s = best > 0 ? -1 : 1;
           sx = bx * s; sz = bz * s;
         }
-        // The water hexes this point is on (one inside a hex, two on an edge, up to three at a corner).
-        let n = 0; let veil = 0; let depth = 0;
-        for (const t of touch) {
-          if (hexNorm(px - t.x, pz - t.z) > 0.8661) continue;
-          n += 1; veil += t.veil; depth += LEVEL_DEPTH[t.level];
+        over(px, pz);
+        let depth = onDepth; let sea = onSea;
+        const veil = onVeil;
+        if (p >= 7 && p <= 12) {
+          // Half way out to a corner: half way between the centre's values and the corner's.
+          over(w.x + WATER_TOP.points[p - 6][0], w.z + WATER_TOP.points[p - 6][1]);
+          depth = (depth + onDepth) / 2; sea = (sea + onSea) / 2;
         }
         at = used;
-        used += 5;
-        vals[at] = d; vals[at + 1] = veil / n; vals[at + 2] = Math.min(depth / n, 0.12 + 1.1 * d); vals[at + 3] = sx; vals[at + 4] = sz;
+        used += 6;
+        vals[at] = d; vals[at + 1] = veil; vals[at + 2] = d < 2 ? Math.min(depth, 0.12 + 1.1 * d) : depth; vals[at + 3] = sx; vals[at + 4] = sz;
+        vals[at + 5] = sea;
         seen.set(key, at);
       }
       const v = wi * WATER_POINTS + p;
       position[v * 3] = px; position[v * 3 + 1] = 0; position[v * 3 + 2] = pz;
       aShoreD[v] = vals[at]; aVeil[v] = vals[at + 1]; aDepth[v] = vals[at + 2];
       aShoreDir[v * 2] = vals[at + 3]; aShoreDir[v * 2 + 1] = vals[at + 4];
+      aSea[v] = vals[at + 5];
     }
   }
   return out;
@@ -359,6 +422,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     uDeep: { value: colour(...WATER_CALM[3], 0.85) },
     uShallowStorm: { value: colour(...WATER_STORM[0], 0.85) },
     uDeepStorm: { value: colour(...WATER_STORM[3], 0.85) },
+    // The open sea, rings out from any shore: darker and bluer than a lake's deep.
+    uAbyss: { value: colour(...SEA_CALM, 0.85) },
+    uAbyssStorm: { value: colour(...SEA_STORM, 0.85) },
   };
 
   const skyQuad = new THREE.Mesh(
@@ -467,15 +533,19 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    *    crests in a storm; foam is matte (fRoughness).
    *  - Light through the crests: a warm glow, looking towards the low western sun (fLight).
    *  - Caustics: a faint, warped shimmer where it is shallow.
+   *  - The sea (aSea: water with open water near it; a pond or a river has none of this): out from every
+   *    shore it darkens to uAbyss; a long swell crosses it in sets (swell), light on its crests and dark in
+   *    its troughs; where the wind is on it a few crests break into white horses, many in a storm; and surf
+   *    rolls in on its shores with the shoreward waves.
    * Time is uWaterTime (0 with reduced motion: the water holds still).
    */
   const waterMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.2, metalness: 0.05 }), U, {
     glint: [0.07, 0.4],
-    vDecl: `attribute float aShoreD; attribute float aDepth; attribute vec2 aShoreDir; varying float vShoreD; varying float vDepth; varying vec2 vShoreDir;\n${PLACE_DECL}`,
-    vBegin: `vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir;\n${PLACE}`,
+    vDecl: `attribute float aShoreD; attribute float aDepth; attribute vec2 aShoreDir; attribute float aSea; varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;\n${PLACE_DECL}`,
+    vBegin: `vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir; vSea = aSea;\n${PLACE}`,
     fDecl: `uniform float uWaterTime; uniform float uStorm; uniform float uWaterQ; uniform vec3 uSunDir; uniform vec3 uAbsorb; uniform vec3 uSkyCol; uniform vec3 uSunCol;
-  uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uShallowStorm; uniform vec3 uDeepStorm;
-  varying float vShoreD; varying float vDepth; varying vec2 vShoreDir;\n${PLACE_DECL}\n${NOISE}
+  uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uShallowStorm; uniform vec3 uDeepStorm; uniform vec3 uAbyss; uniform vec3 uAbyssStorm;
+  varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;\n${PLACE_DECL}\n${NOISE}
   // The gap between the nearest two of a field of drifting points: small along the cells' edges.
   float cellEdge(vec2 p, float t){
     vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
@@ -499,6 +569,27 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   float gust(vec2 p, float t){
     float n = uWaterQ > 1.5 ? fbmR(ROT * p * 0.21 + vec2(t * 0.07, t * 0.025)) : vn(ROT * p * 0.21 + vec2(t * 0.07, t * 0.025));
     return smoothstep(0.3, 0.72, n);
+  }
+  // The sea's swell: two long trains out of the west, coming in sets, their crests sharper than their troughs.
+  // xy its slope, z its height (-1 … 1), w how near a crest that might break (0 … 1). One plain train on Low.
+  const vec2 SWELL_D0 = vec2(0.9553, -0.2955);
+  const vec2 SWELL_D1 = vec2(0.8253, 0.5646);
+  vec4 swell(vec2 p, float t, float storm){
+    float k0 = 0.8, k1 = 1.3, a = 1.0 + 0.7 * storm;
+    if (uWaterQ < 0.5) {
+      float ph = dot(p, SWELL_D0) * k0 - t * 0.7;
+      return vec4(k0 * SWELL_D0 * cos(ph) * a, sin(ph) * a, 0.0);
+    }
+    vec2 q = p + 2.2 * (vec2(vn(ROT * p * 0.12 + t * 0.012), vn(ROT * p * 0.12 + vec2(23.0, -t * 0.012))) - 0.5);
+    float g0 = mix(0.3, 1.3, vn(ROT * p * 0.075 - SWELL_D0 * t * 0.03));
+    float g1 = mix(0.15, 1.2, vn(ROT * p * 0.1 - SWELL_D1 * t * 0.04 + 13.0));
+    float ph0 = dot(q, SWELL_D0) * k0 - t * sqrt(k0) * 0.75;
+    float ph1 = dot(q, SWELL_D1) * k1 - t * sqrt(k1) * 0.75;
+    float s0 = 0.5 + 0.5 * sin(ph0), s1 = 0.5 + 0.5 * sin(ph1);
+    float h0 = pow(s0, 1.7), h1 = pow(s1, 1.7);
+    vec2 g = 0.62 * g0 * 1.7 * pow(s0, 0.7) * cos(ph0) * k0 * SWELL_D0 + 0.38 * g1 * 1.7 * pow(s1, 0.7) * cos(ph1) * k1 * SWELL_D1;
+    float h = 0.62 * g0 * (2.0 * h0 - 0.8) + 0.38 * g1 * (2.0 * h1 - 0.8);
+    return vec4(g * a, h * a, pow(s0, 90.0) * smoothstep(0.7, 1.05, g0 + 0.3 * g1 * h1));
   }
   // Six wave trains on High; 3 lightweight trains on Balanced; 2 simple waves on Low.
   vec4 waves(vec2 p, float t, float storm){
@@ -543,10 +634,19 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     float wCrest = wv.w;
     float wFoam = 0.0;
     float wRough = uWaterQ > 0.5 ? gust(wP, uWaterTime) : 0.5;
+    // The sea's swell, fading out where the water is not the sea's and right at a shore.
+    float wSea = vSea;
+    vec4 sw = swell(wP, uWaterTime, uStorm) * wSea * smoothstep(0.0, 0.5, vShoreD);
     {
       float t = uWaterTime, d = vShoreD;
       vec3 shallow = mix(uShallow, uShallowStorm, uStorm), deep = mix(uDeep, uDeepStorm, uStorm);
       vec3 c = mix(deep, shallow, exp(-uAbsorb * vDepth * 2.6));
+      // Out from every shore the sea goes on darkening, to a blue no lake has; broad patches of it lie lighter and darker.
+      float open = smoothstep(1.5, 3.5, vDepth);
+      c = mix(c, mix(uAbyss, uAbyssStorm, uStorm), open * 0.85);
+      if (uWaterQ > 0.5) c *= 1.0 + (0.3 * vn(ROT * wP * 0.085 + t * vec2(0.012, 0.005)) - 0.15) * max(open, wSea);
+      // The swell shows in the colour too: its crests thin and light, its troughs dark.
+      c *= 1.0 + 0.3 * sw.z;
       if (uWaterQ > 1.5) {
         c *= 0.9 + 0.2 * fbm(wP * 2.2 + t * vec2(0.12, 0.07));
         vec2 cp = wP * 2.4 + 0.45 * vec2(vn(wP * 1.3 + t * 0.15), vn(wP * 1.3 - t * 0.15 + 9.0));
@@ -558,10 +658,22 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       float along = uWaterQ > 0.5 ? vn(wP * 0.8) * 6.2831 : (wP.x + wP.y) * 2.0;
       float lap = 0.04 * sin(t * 1.3 + along) + (uWaterQ > 0.5 ? 0.05 * vn(wP * 4.0 + t * 0.25) : 0.0);
       float line = smoothstep(0.05, 0.0, abs(d - 0.05 - lap)) + 0.5 * smoothstep(0.035, 0.0, abs(d - 0.22 - lap * 1.5));
+      // The sea breaks on its shores: lines of surf that roll in with the shoreward waves (fNormal's phase) and die at the edge.
+      float roll = -sin(d * 9.0 + t * 1.6 + (uWaterQ > 0.5 ? vn(wP * 0.8) * 6.2831 : 0.0));
+      float surf = pow(max(roll, 0.0), 7.0) * smoothstep(0.06, 0.2, d) * smoothstep(1.0, 0.35, d) * min(1.0, wSea * 2.0) * (0.7 + 0.5 * uStorm);
+      line += surf * (uWaterQ > 0.5 ? 0.35 + 0.9 * smoothstep(0.35, 0.65, vn(wP * 2.3 + t * vec2(0.2, -0.12))) : 0.8);
+      // And out at sea its crests break where the wind is on them: white horses, drawn out along the crest, few on a calm day.
+      float horses = 0.0;
+      if (uWaterQ > 0.5) {
+        float along = dot(wP, vec2(-SWELL_D0.y, SWELL_D0.x));
+        float len = smoothstep(0.56, 0.8, vn(vec2(along * 0.9, dot(wP, SWELL_D0) * 0.35) + t * vec2(0.05, -0.12)));
+        float lace = 0.35 + 0.65 * smoothstep(0.3, 0.7, vn(ROT * wP * 11.0 + t * vec2(0.3, -0.2)));
+        horses = sw.w * len * lace * (0.3 + 0.4 * wRough + uStorm) * 0.8;
+      }
       float wet = smoothstep(0.12, 0.0, d);
       float caps = uWaterQ > 0.5 ? wCrest * uStorm * smoothstep(0.55, 0.82, vn(vec2(wP.x * 2.4, wP.y * 6.5) + t * vec2(-0.5, 0.15))) : wCrest * uStorm * 0.5;
       float foamBreak = uWaterQ > 0.5 ? (0.5 + 0.6 * smoothstep(0.3, 0.7, vn(wP * 7.0 + t * vec2(0.4, -0.2)))) : 0.8;
-      wFoam = clamp(line * foamBreak + caps * 0.6, 0.0, 1.0);
+      wFoam = clamp(line * foamBreak + caps * 0.6 + horses * foamBreak * 0.85, 0.0, 1.0);
       c = mix(c, c * 1.3 + 0.04, wet * 0.5);
       diffuseColor.rgb = mix(c, vec3(0.72, 0.78, 0.75), wFoam);
     }`,
@@ -578,6 +690,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
           ? vec2(vn(wP * 7.0 + vec2(uWaterTime * 0.45, 0.0)), vn(ROT * wP * 7.0 + vec2(31.0, -uWaterTime * 0.4))) - 0.5
           : vec2(0.0);
       vec2 grad = wv.xy * 0.11 * mix(0.55, 1.15, wind) + micro * (0.08 + 0.4 * wind + 0.2 * uStorm);
+      grad += sw.xy * 0.26;
       grad *= mix(0.35, 1.0, smoothstep(0.0, 0.3, vShoreD));
       if (uWaterQ > 0.5) {
         grad += vShoreDir * cos(vShoreD * 9.0 + uWaterTime * 1.6 + vn(wP * 0.8) * 6.2831) * 0.18 * smoothstep(0.9, 0.1, vShoreD) * (1.0 + uStorm);
@@ -660,7 +773,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
 
   /** The water surface's buffers (waterSurfaceBuffers): kept, and grown when a repaint has more water than they hold. */
   let waterBuf = null;
-  const WATER_ATTRS = { position: 3, aVeil: 1, aShoreD: 1, aDepth: 1, aShoreDir: 2 };
+  const WATER_ATTRS = { position: 3, aVeil: 1, aShoreD: 1, aDepth: 1, aShoreDir: 2, aSea: 1 };
   /** Refill the water's surface from this repaint's water hexes (waterSurfaceArrays). */
   function buildWater(waters, isLand) {
     const n = waters.length;
@@ -724,8 +837,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const full = size >= FULL_PROP_SIZE;
     const rings = fog ? fogRings(cells, stateAt, UNKNOWN_FADE_RINGS) : null;
     const known = (n) => has(n) && stateAt(n) !== FOG.UNKNOWN;
-    const isKnownWater = (n) => known(n) && isWaterTerrain(tileAt(n).terrain);
     const terrainAt = (n) => tileAt(n).terrain;
+    const isLand = (n) => known(n) && !isWaterTerrain(terrainAt(n));
+    const notDeep = (n) => known(n) && terrainAt(n) !== 'deepWater';
     const sameGround = (n, terrain) => known(n) && tileAt(n)?.terrain === terrain;
     const palette = storm ? WATER_STORM : WATER_CALM;
     const waters = [];
@@ -762,11 +876,20 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       const veil = remembered ? REMEMBERED_MIX : 0;
 
       if (isWaterTerrain(terrain)) {
-        const level = depthLevel(h, terrain, isKnownWater, has, terrainAt);
+        // Its level (as tiltRenderer.js depthLevel, but fog is no shore: the sea runs on, dark, to the edge of
+        // what is known), and for open deep water how many rings off the nearest known shallows or land lie.
+        let level;
+        let open = 0;
+        if (terrain === 'deepWater') {
+          open = ringsToShore(h, notDeep, OPEN_RINGS);
+          level = open === 1 ? 2 : 3;
+        } else {
+          level = AROUND.some(([dq, dr]) => isLand({ q: h.q + dq, r: h.r + dr })) ? 0 : 1;
+        }
         const c = palette[level];
         // The surface over it is built after the loop (buildWater); the hex itself, a hair lower, gives its sides.
         const wi = waters.length;
-        waters.push({ h, x, z, level, veil: remembered ? 0.45 : 0 });
+        waters.push({ h, x, z, level, open, veil: remembered ? 0.45 : 0, sea: 0 });
         const pi = pools.water.add(x, -0.42, z, 1, 0.4, 1, 0, lin(c[0] * 0.85), lin(c[1] * 0.85), lin(c[2] * 0.85), remembered ? 0.45 : 0);
         veilMap.push({ h, st, isWater: true, waterIdx: wi, refs: [[pools.water, pi]] });
         continue;
@@ -917,7 +1040,6 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       }
     }
     for (const pool of all) pool.end();
-    const isLand = (n) => known(n) && !isWaterTerrain(terrainAt(n));
     buildWater(waters, isLand);
     return { box, veilMap, waters, isLand };
   }

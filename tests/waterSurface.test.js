@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { waterSurfaceArrays, waterSurfaceBuffers, WATER_POINTS, WATER_INDICES, terrainPadding } from '../src/render/glTerrain.js';
+import { waterSurfaceArrays, waterSurfaceBuffers, ringsToShore, OPEN_RINGS, WATER_POINTS, WATER_INDICES, terrainPadding } from '../src/render/glTerrain.js';
 
 const SQ3 = Math.sqrt(3);
 const water = (q, r, level) => ({ h: { q, r }, x: SQ3 * (q + r / 2), z: 1.5 * r, level, veil: 0 });
@@ -41,7 +41,7 @@ test('where two water hexes meet, both give each shared point the same depth, di
   let shared = 0;
   for (let v = 0; v < a.position.length / 3; v++) {
     const key = `${Math.round(a.position[v * 3] * 1000)},${Math.round(a.position[v * 3 + 2] * 1000)}`;
-    const values = [a.aDepth[v], a.aShoreD[v], a.aShoreDir[v * 2], a.aShoreDir[v * 2 + 1], a.aVeil[v]].map((n) => Math.round(n * 1e6));
+    const values = [a.aDepth[v], a.aShoreD[v], a.aShoreDir[v * 2], a.aShoreDir[v * 2 + 1], a.aVeil[v], a.aSea[v]].map((n) => Math.round(n * 1e6));
     if (seen.has(key)) { shared += 1; assert.deepEqual(values, seen.get(key), `point ${key}`); }
     else seen.set(key, values);
   }
@@ -72,7 +72,7 @@ test('buffers with room to spare are filled in place, hex by hex, and too small 
   const exact = waterSurfaceArrays(waters, land);
   const room = waterSurfaceBuffers(8);
   assert.equal(waterSurfaceArrays(waters, land, room), room);
-  for (const name of ['position', 'aVeil', 'aShoreD', 'aDepth', 'aShoreDir']) {
+  for (const name of ['position', 'aVeil', 'aShoreD', 'aDepth', 'aShoreDir', 'aSea']) {
     assert.deepEqual([...room[name].subarray(0, exact[name].length)], [...exact[name]], name);
   }
   // The index is a fixed pattern, the same for every hex, so it is right before anything is filled.
@@ -84,4 +84,39 @@ test('buffers with room to spare are filled in place, hex by hex, and too small 
 test('the terrain is filled further past the edge at small hex sizes', () => {
   assert.ok(terrainPadding(19) > terrainPadding(64));
   assert.ok(terrainPadding(200) >= 2 && terrainPadding(4) <= 6);
+});
+
+test('rings to the nearest shore are counted out to the cap', () => {
+  const shoreAt = (q, r) => (h) => h.q === q && h.r === r;
+  assert.equal(ringsToShore({ q: 0, r: 0 }, shoreAt(1, 0), OPEN_RINGS), 1);
+  assert.equal(ringsToShore({ q: 4, r: -2 }, shoreAt(1, 0), OPEN_RINGS), 3);
+  assert.equal(ringsToShore({ q: 0, r: 0 }, shoreAt(-2, 5), OPEN_RINGS), 5);
+  assert.equal(ringsToShore({ q: 0, r: 0 }, shoreAt(0, 40), OPEN_RINGS), OPEN_RINGS, 'none within the cap');
+  assert.equal(ringsToShore({ q: 0, r: 0 }, () => false, OPEN_RINGS), OPEN_RINGS);
+});
+
+test('open water deepens ring by ring, with no step where its hexes meet', () => {
+  // A row of deep water running out from the shallows at q = 0: open 1 (beside them), 2, 3, …
+  const row = [water(0, 0, 1), { ...water(1, 0, 2), open: 1 }];
+  for (let q = 2; q <= 6; q++) row.push({ ...water(q, 0, 3), open: q });
+  const a = waterSurfaceArrays(row, () => false);
+  const centre = (i) => a.aDepth[i * WATER_POINTS];
+  for (let i = 1; i < row.length; i++) assert.ok(centre(i) > centre(i - 1), `hex ${i} is deeper than the one before`);
+  // A point half way out to a corner lies between the centre's depth and the corner's.
+  for (let k = 0; k < 6; k++) {
+    const [c, corner, half] = [a.aDepth[4 * WATER_POINTS], a.aDepth[4 * WATER_POINTS + 1 + k], a.aDepth[4 * WATER_POINTS + 7 + k]];
+    assert.ok(near(half, (c + corner) / 2), `half way to corner ${k}`);
+  }
+});
+
+test('the sea is where open water lies near: its shallows too, and not a pond', () => {
+  const pond = waterSurfaceArrays([water(0, 0, 1), { ...water(1, 0, 2), open: 1 }], () => false);
+  assert.ok(pond.aSea.every((v) => v === 0), 'shallows and deep water beside them alone are no sea');
+  const coast = [water(0, 0, 0), { ...water(1, 0, 2), open: 1 }, { ...water(2, 0, 3), open: 2 }, { ...water(3, 0, 3), open: 3 }];
+  const sea = waterSurfaceArrays(coast, (h) => h.q === -1 && h.r === 0);
+  const centre = (i) => sea.aSea[i * WATER_POINTS];
+  assert.ok(centre(0) > 0 && centre(0) < 1, 'the shallows at its shore are partly the sea');
+  assert.equal(centre(1), 1);
+  assert.equal(centre(3), 1);
+  assert.ok(sea.aSea.every((v) => v >= 0 && v <= 1));
 });
