@@ -32,6 +32,7 @@
 import { raiseWake } from './wake.js';
 import { relicRule, noteRule } from './relics.js';
 import { TRAVEL_EVENTS } from '../data/expeditionTuning.js';
+import { HEARTFALL } from '../data/anomalies.js';
 import { groundOf, terrainOn } from './tools.js';
 import { EVENTS } from '../data/events.js';
 import { hashInts } from '../core/rng.js';
@@ -106,6 +107,8 @@ export function createLegReaction() {
       // W11: the Glass Moth's catch: every leg adds Wake.
       const perLeg = relicRule(game, 'wakePerLeg');
       if (perLeg > 0) out.push(...raiseWake(game, perLeg, 'relic'), ...noteRule(game, 'wakePerLeg'));
+      // Heartfall: a Heart carried wakes the land with every leg.
+      if (x.heart) out.push(...raiseWake(game, HEARTFALL.wakePerLeg, 'heart'));
       if (!canOpen(game)) {
         x.travelChecks += 1; // lost, but counted, so the rolls after it stay the same
         continue;

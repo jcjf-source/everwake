@@ -285,6 +285,7 @@ async function boot() {
   const { isStirred, stirredOf } = await import('./systems/landShift.js');
   const { weatherForecast } = await import('./systems/weather.js');
   const sanctuaryPrep = await import('./systems/sanctuaryPrep.js');
+  const hearts = await import('./systems/hearts.js'); // Heartfall: the Hearts kept, and the socket
   /** Active world-space map pings and floating gain/hurt chips (render/mapFxArt.js). */
   let mapFx = [];
   let mapFxShown = false;
@@ -498,7 +499,17 @@ async function boot() {
     const shimmers = world.anomalies
       .filter((f) => (memory.isKnown(f.heart) || memory.isSighted(f.heart)) && !anomalies.knownAnomalyAt(game, f.heart))
       .map((f) => ({ at: f.heart }));
-    return { known, shimmers };
+    // Heartfall: the waking ground of the Heart carried, and the ring it takes next turn (seen or not: it is behind you).
+    const w = anomalies.wakingOf(game);
+    const waking = [];
+    const next = [];
+    if (w) {
+      for (const h of cells) {
+        if (anomalies.isWaking(game, h)) waking.push({ at: h });
+        else if (anomalies.wakesWithin(game, h, 1)) next.push({ at: h });
+      }
+    }
+    return { known, shimmers, waking, next, wakingKind: w?.kind ?? null };
   }
   /** W12: open leads' circles (with the site once revealed) and the remains, for the renderers. */
   function leadView() {
@@ -676,6 +687,7 @@ async function boot() {
       const frame = {
         width, height, view, cells, weather: weatherNow() === 'wakestorm' ? 'storm' : weatherNow(), // a Wakestorm darkens the land as a storm does
         wakeBand: game.expedition?.status === 'active' ? bandIndexOf(game) : 0,
+        turn: game.clock.turn, // the light of the day (render/dayLight.js)
         has: world.has,
         tileAt: world.tileAt,
         sanctuary: world.sanctuary,
@@ -1218,6 +1230,9 @@ async function boot() {
     const home = homeEstimateCached();
     const wNow = weatherOf(game);
     const wForecast = game.expedition.status === 'active' ? weatherForecast(game, 8) : null;
+    const wakingNow = anomalies.wakingOf(game);
+    const heartNow = game.expedition.status === 'active'
+      ? anomalyText.heartLine(game.expedition.heart ?? null, wakingNow, wakingNow ? hexDistance(game.player.position, wakingNow.heart) : 0) : null;
     wakeBar.show({
       wake: wakeText.wakeShown(wake), // in steps, never the exact count (ui/wakeText.js)
       band: bandAt(wake).id,
@@ -1229,7 +1244,8 @@ async function boot() {
       // A Wakestorm coming (systems/wakestorm.js), else the weather (or incoming forecast) out in the wilds.
       // The weather is said only once it has first taken something away (rain, fog, a storm): until
       // then a forecast of drizzle is one more thing to read that changes nothing (ui/firstTime.js).
-      weather: wakestormText.wakestormLine(wakestormOf(game))
+      // A Heart carried (systems/heartfall.js) comes first when the waking ground is at your heels, and after a storm otherwise.
+      weather: (heartNow?.urgent ? heartNow : null) ?? wakestormText.wakestormLine(wakestormOf(game)) ?? heartNow
         ?? (game.expedition.status === 'active' && (wNow.kind !== 'clear' || wForecast) && weatherMatters(wNow.kind)
           ? weatherText.weatherLine(wNow.kind, wForecast) : null),
     });
@@ -2053,7 +2069,7 @@ async function boot() {
       view: () => ({
         // A new game not yet set out has no report: the screen says where you are, and the first expedition is next.
         waiting: isWaiting(game),
-        report: isWaiting(game) ? null : lastReport(game), earlier: game.progress.history.slice(0, -1), insight: game.progress.insight, upgrades: upgradeView(game), requisitions: sanctuaryPrep.requisitionView(game), armory: sanctuaryPrep.armoryView(game), next: isWaiting(game) ? 1 : game.expedition.number + 1,
+        report: isWaiting(game) ? null : lastReport(game), earlier: game.progress.history.slice(0, -1), insight: game.progress.insight, upgrades: upgradeView(game), requisitions: sanctuaryPrep.requisitionView(game), armory: sanctuaryPrep.armoryView(game), hearts: anomalyText.heartSocketText(hearts.heartView(game)), next: isWaiting(game) ? 1 : game.expedition.number + 1,
         kept: isWaiting(game) ? [] : expeditionText.keptChips(lastReport(game)), ledger: isWaiting(game) ? null : expeditionText.ledgerView(game, lastReport(game)),
         crafts: craftView(game), pouch: pouchList(game), capacity: pouchCapacityOf(game),
         // What is in store, shown over the scene: the materials in the pack, and the lore read (kept).
@@ -2127,6 +2143,7 @@ async function boot() {
         else if (kind === 'temper') r = sanctuaryPrep.temperAtSanctuary(game, args[0]);
         else if (kind === 'salvage') r = sanctuaryPrep.salvageAtSanctuary(game, args.join(':'));
         else if (kind === 'relic') r = sanctuaryPrep.slotRelicAtSanctuary(game, Number(args[0]), args[1], args[2] === '1');
+        else if (kind === 'heart') r = hearts.setHeart(game, args[1] === '1' ? args[0] : null);
         else return '';
         if (r.ok) {
           autosave();
@@ -2135,6 +2152,7 @@ async function boot() {
           if (kind === 'temper') return `Tempered into ${itemText.itemNoun(r.event.to)}`;
           if (kind === 'salvage') return `Salvaged ${itemText.itemNoun(r.event.item)} for +${r.event.wood} wood, +${r.event.stone} stone, +${r.event.insight} insight`;
           if (kind === 'relic') return relicText.describeRelicEvent(r.event);
+          if (kind === 'heart') return anomalyText.describeAnomalyEvent(r.event);
         }
         return 'Cannot do that right now';
       },

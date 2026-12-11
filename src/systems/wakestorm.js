@@ -30,6 +30,7 @@ import { inSanctuaryWard } from './enemies.js';
 import { groundOf } from './tools.js';
 import { raiseWake } from './wake.js';
 import { isHound } from './hound.js';
+import { heartPower } from './hearts.js';
 
 const SALT = 0x5703e4a1;
 
@@ -44,7 +45,10 @@ export function wakestormThreshold(game) {
 /** What shelters you at `h`: 'sanctuary', a site kind from WAKESTORM.shelters, or null (the open). */
 export function shelterAt(game, h) {
   if (inSanctuaryWard(game.world, h)) return 'sanctuary';
-  const type = game.world.poiAt?.(h)?.type ?? null;
+  const poi = game.world.poiAt?.(h) ?? null;
+  // Heartfall: a field's heart that still holds its Heart blazes as the storm comes, and the storm goes round it.
+  if (poi?.type === 'anomaly' && game.changes.poiUsesTaken(poi) < poi.uses) return 'anomaly';
+  const type = poi?.type ?? null;
   return type && WAKESTORM.shelters.includes(type) ? type : null;
 }
 
@@ -93,11 +97,13 @@ function strike(game) {
     game.enemies.kill(e);
     killed += 1;
   }
-  const damage = shelter ? 0 : Math.ceil(WAKESTORM.harm * p.maxHealth);
+  // The Unrippled (a Heart in the socket, systems/hearts.js) takes a share off the storm's harm, or all of it.
+  const calm = heartPower(game, 'stillwater');
+  const damage = shelter ? 0 : Math.ceil((WAKESTORM.harm * p.maxHealth * (100 - calm)) / 100);
   p.health -= damage;
   x.wakestorm.struck = true;
   return [
-    { type: 'wakestormStruck', shelter, damage, health: Math.max(0, p.health), maxHealth: p.maxHealth, killed },
+    { type: 'wakestormStruck', shelter, ...(calm && !shelter ? { calm } : {}), damage, health: Math.max(0, p.health), maxHealth: p.maxHealth, killed },
     ...raiseWake(game, -WAKESTORM.settle, 'wakestorm'),
   ];
 }

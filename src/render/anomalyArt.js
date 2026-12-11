@@ -16,13 +16,16 @@ const MARK_MIN_SIZE = 14;
 /**
  * @param {CanvasRenderingContext2D} ctx
  * @param {object} view a GridView or TiltView
- * @param {{ known: Array<{ at: {q:number,r:number}, kind: string, dir: number }>, shimmers: Array<{ at: {q:number,r:number} }> }} anomalies
+ * @param {{ known: Array<{ at: {q:number,r:number}, kind: string, dir: number }>, shimmers: Array<{ at: {q:number,r:number} }>,
+ *   waking?: Array<{ at: {q:number,r:number} }>, next?: Array<{ at: {q:number,r:number} }>, wakingKind?: string | null }} anomalies
+ *   `waking`, `next` (Heartfall, systems/heartfall.js): the ground waking round a lifted Heart, and the ring it takes next turn.
  */
 export function drawAnomalies(ctx, view, anomalies) {
   const s = view.size;
   if (s < 4 || !anomalies) return;
   const flat = view.kind === 'tilt' ? 0.62 : 1;
   ctx.save();
+  drawWaking(ctx, view, anomalies, s, flat);
   // Known field ground: a tinted pool and, close up, the mark of its rule.
   for (const { at, kind, dir } of anomalies.known) {
     const c = hexToScreen(view, at);
@@ -69,6 +72,52 @@ export function drawAnomalies(ctx, view, anomalies) {
     }
   }
   ctx.restore();
+}
+
+/** Heartfall: waking ground burns in its kind's colour under a hot rim; the ring it takes next is a thin dashed warning. */
+function drawWaking(ctx, view, anomalies, s, flat) {
+  const tint = ANOMALIES[anomalies.wakingKind]?.tint ?? 'rgb(255,170,120)';
+  for (const { at } of anomalies.waking ?? []) {
+    const c = hexToScreen(view, at);
+    // One wash over the whole of it (the pools overlap into a single stain), hot at each hex's middle.
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, s * 0.98, s * 0.98 * flat, 0, 0, Math.PI * 2);
+    ctx.globalAlpha = 0.2;
+    ctx.fillStyle = 'rgb(214,74,52)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, s * 0.4, s * 0.4 * flat, 0, 0, Math.PI * 2);
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = tint;
+    ctx.fill();
+    if (s >= MARK_MIN_SIZE) {
+      // A few embers lifting off it, placed by the hex.
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = 'rgb(255,226,186)';
+      for (let i = 0; i < 3; i++) {
+        const a = ((at.q * 7 + at.r * 13 + i * 5) % 11) / 11 * Math.PI * 2;
+        const r = s * (0.22 + 0.16 * i);
+        ctx.beginPath();
+        ctx.arc(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r * flat, Math.max(1, s * 0.035), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  for (const { at } of anomalies.next ?? []) {
+    const c = hexToScreen(view, at);
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, s * 0.7, s * 0.7 * flat, 0, 0, Math.PI * 2);
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = 'rgb(255,96,64)';
+    ctx.fill();
+    ctx.globalAlpha = 0.85;
+    ctx.lineWidth = Math.max(1, s * 0.06);
+    ctx.setLineDash([Math.max(2, s * 0.16), Math.max(2, s * 0.12)]);
+    ctx.strokeStyle = 'rgb(255,140,96)';
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** The mark of a kind's rule: Drift an arrow along its current, Stillwater level lines, Hollow Light rays, Mirefog wisps. */

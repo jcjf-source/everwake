@@ -59,6 +59,8 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
       case 'enemyDetected': add('noticed', 100); break;
       case 'wakeHurt': add('hurt', 60); break;
       case 'anomalyMire': if (e.damage > 0) add('hurt', 60); break;
+      case 'heartfallCaught': add('hurt', 60); break;
+      case 'heartLifted': add('hound', 200); break;
       case 'used': add('heal'); break;
       case 'campMade': add('camp'); break;
       case 'returned': add('home', 150); break;
@@ -95,7 +97,9 @@ function momentFor(e, { firstTier = false } = {}) {
     case 'wakestormStruck': return e.shelter
       ? { kind: 'wakestorm', kicker: 'It passes over you', title: 'The Wakestorm breaks', tone: 'wake' }
       : { kind: 'wakestorm', kicker: `Caught in the open · −${e.damage} health`, title: 'The Wakestorm breaks', tone: 'danger' };
-    case 'houndCame': return { kind: 'hound', kicker: 'The Wake has called something', title: 'A Hound is coming', tone: 'danger' };
+    case 'heartLifted': return { kind: 'heart', kicker: 'The field wakes behind you · run', title: `You carry the ${e.name}`, tone: 'danger' };
+    case 'heartKept': return e.gained ? { kind: 'heart', kicker: 'A Heart, kept for good', title: `The ${e.name}${e.rank >= 2 ? ' II' : ''}`, tone: 'gold' } : null;
+    case 'houndCame': return { kind: 'hound', kicker: e.heart ? 'The Heart has called something' : 'The Wake has called something', title: 'A Hound is coming', tone: 'danger' };
     case 'houndSlain': return { kind: 'hound', kicker: 'The land falls back a step', title: 'The Hound is dead', tone: 'gold' };
     case 'tierEntered': return {
       kind: 'tier', kicker: firstTier ? 'Farther than you have ever been' : 'You cross into', title: `The ${e.name}`, tone: firstTier ? 'gold' : 'plain',
@@ -117,7 +121,7 @@ function momentFor(e, { firstTier = false } = {}) {
 }
 
 /** Which kind of moment wins when a turn holds several (first wins). */
-export const MOMENT_ORDER = Object.freeze(['pass', 'wakestorm', 'hound', 'mastery', 'quest', 'tier', 'waystone', 'band', 'setOut', 'goal']);
+export const MOMENT_ORDER = Object.freeze(['pass', 'heart', 'wakestorm', 'hound', 'mastery', 'quest', 'tier', 'waystone', 'band', 'setOut', 'goal']);
 
 /**
  * What a new world's wanderer is there to do. It is told once, when the world is made and before

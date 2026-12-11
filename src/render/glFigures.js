@@ -27,17 +27,38 @@ import { wandererColours } from './wandererLook.js';
  * Kept small: a figure standing in fog with a lantern, not one fidgeting.
  */
 export const LIFE = Object.freeze({
-  lanternSway: '0.07', // the lantern's swing on its handle
-  flame: '0.16', // how much the lantern's glow wavers
+  lanternSway: '0.10', // the lantern's swing on its handle
+  flame: '0.015', // how much the lantern's glow wavers
+  flameGlow: '1.8', // how much brighter the wanderer's flame burns than other glowing things
   hemStir: '0.005', // the hem's ripple in still air
   hemStorm: '0.012', // and what a storm adds
   glance: '0.4', // how far the hood turns to look aside
   glanceRate: '0.29', // a look each way about every 22 s
   shift: '0.028', // how far the head moves as the weight shifts, per unit of height
 });
+/**
+ * The flame's flicker, about −1.8 … 1 at time `t` (seconds), written once for the shader (the flame) and
+ * for `tick` (its light on the ground), so the two keep step:
+ *  - `quick`: three waves at rates that share no beat (rad/s), so it never settles into a pulse;
+ *  - `lull`: how lively it is, drifting between nearly still and full over tens of seconds;
+ *  - `gutter`: now and then the flame dips sharply for a moment, at uneven intervals.
+ * (`FLICKER` is the shader's copy, of time `T`; `flicker` is the same sum for `tick`: change both alike.)
+ */
+const FLICKER = `(
+  (0.5 * sin(T * 4.5) + 0.3 * sin(T * 3.1 + 1.3) + 0.2 * sin(T * 7.9 + 4.1))
+  * (0.55 + 0.45 * sin(T * 0.37 + 0.6 * sin(T * 0.13)))
+  - 0.8 * pow(max(0.0, sin(T * 0.71 + 2.0 * sin(T * 0.23))), 12.0))`;
+function flicker(T) {
+  const { sin, pow, max } = Math;
+  return (0.5 * sin(T * 4.5) + 0.3 * sin(T * 3.1 + 1.3) + 0.2 * sin(T * 7.9 + 4.1))
+    * (0.55 + 0.45 * sin(T * 0.37 + 0.6 * sin(T * 0.13)))
+    - 0.8 * pow(max(0.0, sin(T * 0.71 + 2.0 * sin(T * 0.23))), 12.0);
+}
 /** How much the lantern's light on the ground wavers. */
-const LAMP_WAVER = 0.07;
-const LAMP_POWER = 1.6;
+const LAMP_WAVER = 0.44;
+const LAMP_POWER = 2.8;
+/** How far the lantern's light reaches over the ground (hex sizes): little past the wanderer's own hex. */
+const LAMP_REACH = 2.5;
 
 /** Draw order: the figures after the land; the outlines of hidden ones just before them (Pool draws a ghost at order − 1). */
 const FIGURE_ORDER = 2;
@@ -49,7 +70,7 @@ const FIGURE_ORDER = 2;
 export function createFigures(scene, uniforms) {
   // `transparent` only puts the figures in the pass after the outlines; they are fully opaque.
   const mat = extend(new THREE.MeshStandardMaterial({ roughness: 0.82, flatShading: true, vertexColors: true, transparent: true }), uniforms, {
-    vDecl: 'uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aLit; attribute vec2 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow;',
+    vDecl: 'uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aLit; attribute vec3 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow;',
     vBegin: `vGlow = aGlow * aLit.x;
       #ifdef USE_INSTANCING
         float ph = instanceMatrix[3].x * 1.3 + instanceMatrix[3].z * 0.7;
@@ -66,7 +87,10 @@ export function createFigures(scene, uniforms) {
           float cs = cos(sw.y); float ss = sin(sw.y);
           d = vec3(d.x, d.z * ss + d.y * cs, d.z * cs - d.y * ss);
           transformed = mix(transformed, pv + d, aSoft.z);
-          vGlow *= 1.0 + ${LIFE.flame} * uWind * sin(uTime * 11.0) * sin(uTime * 7.3 + 1.0);
+          vGlow *= ${LIFE.flameGlow} * (1.0 + ${LIFE.flame} * uWind * ${FLICKER.replaceAll('T', 'uTime')});
+        } else if (vGlow > 0.0) {
+          // Glowing runes, crystals and fires breathe with a slow upward wave of light.
+          vGlow *= 1.0 + 0.24 * uWind * sin(uTime * 1.8 + ph - transformed.y * 3.2);
         }
         // The cloak's hem hangs back from a walk (aSwing.zw: behind, and to the side) and stirs in the wind.
         if (aSoft.x > 0.0) {
@@ -87,7 +111,16 @@ export function createFigures(scene, uniforms) {
           transformed.x += still * ${LIFE.shift} * 0.45 * sin(uTime * 0.31 + ph) * transformed.y;
         }
         transformed.y *= 1.0 + aIdle.x * sin(uTime * 2.4 + ph) * uWind;
-        transformed.y += aIdle.y * sin(uTime * 1.7 + ph) * uWind;
+        if (aIdle.z != 0.0) {
+          // A shoal circles its spot, each side cresting above the water and dipping back under in turn.
+          float th = atan(transformed.z, transformed.x);
+          float ang = uTime * aIdle.z * uWind;
+          float ca = cos(ang); float sa = sin(ang);
+          transformed.xz = vec2(transformed.x * ca - transformed.z * sa, transformed.x * sa + transformed.z * ca);
+          transformed.y += aIdle.y * sin(uTime * 1.9 + ph + th) * uWind;
+        } else {
+          transformed.y += aIdle.y * sin(uTime * 1.7 + ph) * uWind;
+        }
       #endif`,
     fDecl: 'varying float vGlow;',
     fEmissive: 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * 1.5;',
@@ -96,7 +129,7 @@ export function createFigures(scene, uniforms) {
     color: colour(236, 222, 184), transparent: true, opacity: 0.4, depthWrite: false, depthFunc: THREE.GreaterDepth,
   });
 
-  const lamp = new THREE.PointLight(0xffc27a, 0, 2.8, 2);
+  const lamp = new THREE.PointLight(0xffc27a, 0, LAMP_REACH, 2);
   let lampPower = 0;
   scene.add(lamp);
 
@@ -105,12 +138,12 @@ export function createFigures(scene, uniforms) {
   function poolFor(key, ghost) {
     let pool = pools.get(key);
     if (!pool) {
-      pool = new Pool(scene, buildModel(key), mat, { extras: { aLit: 2, aIdle: 2, aSwing: 4 }, ghost: ghost ? ghostMat : null, order: FIGURE_ORDER });
+      pool = new Pool(scene, buildModel(key), mat, { cast: !key.startsWith('fishShoal'), extras: { aLit: 2, aIdle: 3, aSwing: 4 }, ghost: ghost ? ghostMat : null, order: FIGURE_ORDER });
       pools.set(key, pool);
     }
     return pool;
   }
-  const NO_IDLE = { breath: 0, hover: 0 };
+  const NO_IDLE = { breath: 0, hover: 0, spin: 0 };
   const WHITE = [1, 1, 1];
 
   /**
@@ -133,8 +166,9 @@ export function createFigures(scene, uniforms) {
       pool.x.aLit[i * 2] = f.lit;
       pool.x.aLit[i * 2 + 1] = f.key === 'player' ? f.rest ?? 1 : 0;
       const idle = MODEL_IDLE[f.key] ?? NO_IDLE;
-      pool.x.aIdle[i * 2] = idle.breath;
-      pool.x.aIdle[i * 2 + 1] = idle.hover;
+      pool.x.aIdle[i * 3] = idle.breath;
+      pool.x.aIdle[i * 3 + 1] = idle.hover;
+      pool.x.aIdle[i * 3 + 2] = idle.spin ?? 0;
       pool.x.aSwing[i * 4] = f.swing?.fwd ?? 0;
       pool.x.aSwing[i * 4 + 1] = f.swing?.side ?? 0;
       pool.x.aSwing[i * 4 + 2] = f.trail?.back ?? 0;
@@ -158,7 +192,7 @@ export function createFigures(scene, uniforms) {
 
   /** Each frame, at time `t` (seconds; 0 when nothing may move): the lantern's light wavers with its flame. */
   function tick(t) {
-    lamp.intensity = lampPower * (1 + LAMP_WAVER * Math.sin(t * 11) * Math.sin(t * 7.3 + 1));
+    lamp.intensity = lampPower * Math.max(0, 1 + LAMP_WAVER * (t ? flicker(t) : 0));
   }
 
   return { fill, tick };

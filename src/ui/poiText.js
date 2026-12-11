@@ -40,6 +40,8 @@ function stateText(s) {
   if (s.def.effect === 'waystone') return s.attuned ? 'attuned' : 'not yet attuned';
   // The pass: held by its guardian, or open.
   if (s.def.effect === 'pass') return s.left > 0 ? 'held' : 'open';
+  // Heartfall: a field's heart, by how its Heart is now.
+  if (s.def.effect === 'anomaly') return s.left <= 0 ? 'its Heart is gone' : s.heart === 'blazing' ? 'its Heart blazes' : s.heart === 'lit' ? 'its Heart is lit' : 'its Heart sleeps';
   if (s.left <= 0) return s.def.done;
   if (s.poi.uses === 1) return `not yet ${s.def.done}`;
   const [one, many] = USE_NOUNS[s.def.verb] ?? ['use', 'uses'];

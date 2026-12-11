@@ -618,10 +618,26 @@ export function createSanctuaryPanel(el, handlers) {
       const li = document.createElement('li');
       li.className = 'pack-row pack-row--empty';
       li.textContent = 'Nothing worn or carried yet. Setting out equips the starting kit.';
-      el.armory.replaceChildren(li);
-      return;
+      rows.push(li);
     }
-    el.armory.replaceChildren(...rows);
+    el.armory.replaceChildren(...heartRows(v), ...rows);
+  }
+
+  /** Heartfall: the Heart socket, first in the armoury: the Hearts brought home, one of them set (ui/anomalyText.js heartSocketText). */
+  function heartRows(v) {
+    const h = v.hearts;
+    if (!h) return [];
+    const head = document.createElement('li');
+    head.className = 'pack-row pack-row--empty heart-socket';
+    head.textContent = `${h.title} · ${h.line}`;
+    const owned = h.rows.filter((r) => r.owned).map((r) => makeRow({
+      key: `heart:${r.kind}:${r.set ? '0' : '1'}`,
+      name: `Heart: ${r.name}`,
+      details: [r.text],
+      note: r.set ? 'set' : '',
+      button: { text: r.set ? 'Take out' : 'Set', label: `${r.set ? 'Take out' : 'Set'} the ${r.name}`, disabled: !r.can },
+    }));
+    return [head, ...owned];
   }
 
   function renderPrepare(v) {
@@ -775,7 +791,7 @@ export function createSanctuaryPanel(el, handlers) {
       craft: (v.crafts ?? []).filter((c) => c.check?.ok).length,
       temper: (v.armory?.worn ?? []).filter((w) => w.temper?.ok).length,
     };
-    const gear = (v.armory?.carried ?? []).length + (v.armory?.relics ?? []).length;
+    const gear = (v.armory?.carried ?? []).length + (v.armory?.relics ?? []).length + (v.hearts?.rows ?? []).filter((r) => r.owned).length;
     const counts = { stone: ready.learn, workbench: ready.research + ready.craft, armoury: ready.temper };
     const needed = {
       workbench: ready.research + ready.craft > 0 || v.next >= 3,

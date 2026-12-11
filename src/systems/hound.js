@@ -65,13 +65,14 @@ export function createHoundReaction() {
   return function hound(game) {
     const x = game.expedition;
     if (!x || x.status !== 'active' || x.hound || game.battle || game.scene) return undefined;
-    if (x.wake < houndThreshold(game)) return undefined;
+    // Heartfall: a Heart carried looses it whatever the Wake (systems/heartfall.js).
+    if (x.wake < houndThreshold(game) && !x.heart) return undefined;
     const at = houndSpot(game);
     if (!at) return undefined;
     const e = addTransient(game, 'hound', at, 'hunting');
     x.hound = { id: e.id, slain: false };
-    const events = [{ type: 'houndCame', id: e.id, at: { q: at.q, r: at.r }, wake: x.wake, distance: hexDistance(at, game.player.position) }];
-    if (houndThreshold(game) < HOUND.at) events.push(...noteRule(game, 'houndAt'));
+    const events = [{ type: 'houndCame', id: e.id, at: { q: at.q, r: at.r }, wake: x.wake, distance: hexDistance(at, game.player.position), ...(x.wake < houndThreshold(game) ? { heart: true } : {}) }];
+    if (houndThreshold(game) < HOUND.at && x.wake >= houndThreshold(game)) events.push(...noteRule(game, 'houndAt'));
     return { events, interrupt: { reason: 'hound' } };
   };
 }

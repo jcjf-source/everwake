@@ -51,12 +51,12 @@
 import { POI_TYPES } from '../data/pois.js';
 import { rollFindEntry, shrineLesson, findBlueprintPick } from '../world/poiPlacement.js';
 import { lootItems, lootKind } from '../data/items.js';
-import { hexDistance, hexNeighbor, DIRECTIONS } from '../world/hex.js';
+import { hexDistance, hexNeighbor, hexesInRange, DIRECTIONS } from '../world/hex.js';
 import { takeItems, packFullEvent } from './inventory.js';
 import { tierOf, tierIndexOf } from '../world/tiers.js';
 import { findCard } from './pouch.js';
 import { pickBlueprint, learnBlueprint } from './blueprints.js';
-import { siteEventOf, openScene, openPassScene, noteSiteEvent } from './sites.js';
+import { siteEventOf, openScene, openPassScene, noteSiteEvent, keepsUntilTaken } from './sites.js';
 import { touchWaystone, isAttuned } from './waystones.js';
 import { siteInSight } from './sighting.js';
 import { bandItems } from './bands.js';
@@ -68,6 +68,7 @@ import { threatOf } from './threat.js';
 import { startBattle } from './battleFlow.js';
 import { SITE_TERMS, termsInForce } from '../data/battleModifiers.js';
 import { toolsOf } from './tools.js';
+import { heartStateOf } from './heartfall.js';
 
 /**
  * Has the player opened enough sites of `type` to read one from afar (its event's own hint)?
@@ -105,6 +106,8 @@ export function poiState(game, h) {
     // A pass is held by its guardian until it is opened.
     // (`foot`: where its stair comes up to it, so its model can face that way.)
     ...(POI_TYPES[poi.type].effect === 'pass' ? { held: poi.uses - used > 0, foot: game.world.pass?.foot ?? null } : {}),
+    // Heartfall: a field's heart, by its kind, and how its Heart is now (sleeping, lit or blazing: systems/heartfall.js).
+    ...(poi.type === 'anomaly' ? { kind: game.world.anomalyFieldAt?.(poi)?.kind ?? null, heart: heartStateOf(game) } : {}),
   };
 }
 
@@ -180,6 +183,27 @@ export function sightIn(game) {
 }
 
 /**
+ * Sight every site within `range` of the player that is not yet discovered,
+ * whatever lies between (the Noon-seed, systems/hearts.js): pinned and
+ * discovered as `sightIn` does, nearest first. Nothing for range 0.
+ */
+export function sightWithin(game, range) {
+  if (!(range > 0) || !game.memory.markSighted || !game.world.poiAt) return [];
+  const from = game.player.position;
+  const found = [];
+  for (const h of hexesInRange(from, range)) {
+    if (!game.world.has(h) || game.memory.isKnown(h) || game.memory.isSighted(h)) continue;
+    const poi = game.world.poiAt(h);
+    if (poi) found.push(poi);
+  }
+  found.sort((a, b) => hexDistance(a, from) - hexDistance(b, from) || a.r - b.r || a.q - b.q);
+  return found.map((p) => {
+    game.memory.markSighted(p);
+    return discovered(game, p, true);
+  });
+}
+
+/**
  * May the player use the POI at `at` now? Changes nothing. Reasons are
  * checked in this order, so nothing about an unmapped hex leaks.
  * @returns {{ ok: true, state: PoiState }
@@ -230,6 +254,15 @@ export function interactWith(game, at) {
   const scene = siteEventOf(game, poi);
   if (scene) {
     openScene(game, poi, scene);
+    // Heartfall: a field's heart is not spent by looking (only by lifting its Heart), and coming back to it
+    // on the same expedition is not exploring it again (`again`: systems/expedition.js recordTurn).
+    if (keepsUntilTaken(poi)) {
+      const t = game.expedition?.tally ?? null;
+      const k = `${poi.q},${poi.r}`;
+      const again = !!t?.heartsOpened?.includes(k);
+      if (t && !again) t.heartsOpened = [...(t.heartsOpened ?? []), k];
+      return [{ type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left: poi.uses - used, found: {}, event: scene, held: true, ...(again ? { again: true } : {}) }];
+    }
     return [{ type: 'interacted', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, use: used + 1, left: 0, found: {}, event: scene }];
   }
   game.changes.recordPoiUse(at, 1);

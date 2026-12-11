@@ -94,3 +94,107 @@ export const ANOMALY = Object.freeze({
 
 /** The kind `id`, or null. */
 export const anomalyDef = (id) => (typeof id === 'string' && Object.hasOwn(ANOMALIES, id) ? ANOMALIES[id] : null);
+
+// ---------------------------------------------------------------- Heartfall
+
+/**
+ * Heartfall: every field's heart holds a **Heart**, one kind of Heart for
+ * each kind of field. Lifting it wakes the field (systems/heartfall.js); a
+ * Heart carried home is kept for good and one of them can be set in the
+ * sanctuary's socket, where its `power` holds on every expedition (`power2`
+ * once a blazing Heart of that kind has been brought home: rank II).
+ * `caught`: what the waking ground of that kind does to you, in words.
+ */
+const heartDefs = {
+  drift: {
+    name: 'Wind-knot',
+    look: 'A knot of air, turning in on itself.',
+    power: 'Ground you have walked before wakes the land half as much.',
+    power2: 'Ground you have walked before no longer wakes the land.',
+    caught: 'The waking ground hurls you back towards its heart.',
+  },
+  stillwater: {
+    name: 'Unrippled',
+    look: 'A bead of water that nothing can stir.',
+    power: 'The Wakestorm does you half its harm in the open.',
+    power2: 'The Wakestorm passes over you wherever you stand.',
+    caught: 'The waking ground rings like a struck bell, and the whole land hears it.',
+  },
+  hollowLight: {
+    name: 'Noon-seed',
+    look: 'A seed of light that casts no shadow.',
+    power: 'Setting out, you sight every site within 10 hexes.',
+    power2: 'Setting out, you sight every site within 16 hexes.',
+    caught: 'The waking ground lights you up for every beast for miles.',
+  },
+  mirefog: {
+    name: 'Mire-breath',
+    look: 'A breath of fog, held in a rib of bone.',
+    power: 'Beasts notice you from 1 hex less.',
+    power2: 'Beasts notice you from 2 hexes less.',
+    caught: 'The waking ground fills your lungs with fog.',
+  },
+};
+for (const d of Object.values(heartDefs)) Object.freeze(d);
+
+/** The Hearts, by the kind of field that holds them. */
+export const HEARTS = Object.freeze(heartDefs);
+
+/** The Heart of field kind `kind`, or null. */
+export const heartDef = (kind) => (typeof kind === 'string' && Object.hasOwn(HEARTS, kind) ? HEARTS[kind] : null);
+
+/** The highest rank a Heart can have (II: lifted while it blazed). */
+export const HEART_MAX_RANK = 2;
+
+/**
+ * What the Heart in the socket does, by rank (index 0: not set):
+ *  - drift: percent off the Wake of a step onto walked ground;
+ *  - stillwater: percent off the Wakestorm's harm in the open;
+ *  - hollowLight: hexes within which every site is sighted at setting out;
+ *  - mirefog: hexes off the range beasts notice you from.
+ */
+export const HEART_POWER = Object.freeze({
+  drift: Object.freeze([0, 50, 100]),
+  stillwater: Object.freeze([0, 50, 100]),
+  hollowLight: Object.freeze([0, 10, 16]),
+  mirefog: Object.freeze([0, 1, 2]),
+});
+
+/**
+ * Heartfall's tuning:
+ *  - `openWake`: the Wake from which Hearts can be lifted (Restless); below
+ *    it they sleep. `blazeWake`: from here (Breaking), or while a Wakestorm
+ *    is coming, they blaze: a Heart lifted then is rank II;
+ *  - `lead`: the turns you have before the heart's own hex wakes (the rings
+ *    start at −lead and grow by one each world turn, so walking straight
+ *    out keeps you `lead` hexes ahead); `maxRings`: how far the field wakes;
+ *    `battleRings`: rings a fight costs you, won or fled (the land does
+ *    not wait for it);
+ *  - `liftWake`: the Wake a lift adds; `huntRange`: every beast within it
+ *    comes for you; `wakePerLeg`: Wake per leg of travel while you carry;
+ *  - `harm`: the share of your maximum health a turn in waking ground
+ *    costs, by kind (rounded up); `throwHexes` (Drift), `stillWake`
+ *    (Stillwater), `lightDraw` (Hollow Light): what else it does;
+ *    `maskedHarm`: Mirefog's share behind a Filter Mask;
+ *  - `insightAgain`: insight for bringing home a Heart no better than the
+ *    one you own;
+ *  - `avoidCost`: what waking ground (and the ring it takes next) adds to
+ *    route planning.
+ */
+export const HEARTFALL = Object.freeze({
+  openWake: 50,
+  blazeWake: 100,
+  lead: 2,
+  maxRings: 6,
+  battleRings: 1,
+  liftWake: 15,
+  huntRange: 8,
+  wakePerLeg: 2,
+  harm: Object.freeze({ drift: 0.2, stillwater: 0.15, hollowLight: 0.15, mirefog: 0.25 }),
+  maskedHarm: 0.1,
+  throwHexes: 2,
+  stillWake: 6,
+  lightDraw: 14,
+  insightAgain: 12,
+  avoidCost: 400,
+});

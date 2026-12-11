@@ -5,6 +5,7 @@
  * (tools/browser/check-world.mjs).
  */
 import { HOLD } from '../data/expeditionTuning.js';
+import { HEARTS } from '../data/anomalies.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
 import { SLOTS } from '../data/items.js';
 import { UPGRADES } from '../data/upgrades.js';
@@ -77,7 +78,7 @@ export function describeExpeditionEvent(e) {
     case 'waystoneOpened': return 'The stone opens';
     case 'setOut': return `Expedition ${e.number} sets out from ${e.from ? (e.fromName ?? 'a waystone') : 'the sanctuary'}${e.wake ? ` · Wake ${e.wake}` : ''} · health ${e.maxHealth} · sight ${e.sight}`;
     // W10: the Hound.
-    case 'houndCame': return `The Wake has called something. A Hound is coming, ${e.distance} hexes off, and it won’t give up`;
+    case 'houndCame': return `${e.heart ? 'The Heart you carry' : 'The Wake'} has called something. A Hound is coming, ${e.distance} hexes off, and it won’t give up`;
     case 'houndSlain': return `The Hound is dead${e.wake !== undefined ? ` · the land quiets to Wake ${e.wake}` : ''}`;
     case 'tierEntered': return `You enter the ${e.name}`;
     default: return null;
@@ -96,6 +97,7 @@ const causeName = (cause) => {
   if (!cause) return null;
   if (cause === 'wake') return 'the Wake';
   if (cause === 'wakestorm') return 'the Wakestorm';
+  if (cause === 'heartfall') return 'the waking ground';
   return `the ${lower(ENEMY_TYPES[cause].name)}`;
 };
 
@@ -108,15 +110,25 @@ function insightFate(i) {
   return out.map((t) => ` ${t}`).join('');
 }
 
+/** What became of the Heart an expedition carried (Heartfall: `report.heart`), as a sentence to follow ('' for none). */
+function heartFate(h) {
+  if (!h) return '';
+  const name = `${HEARTS[h.kind]?.name ?? 'Heart'}${h.rank >= 2 ? ' II' : ''}`;
+  if (h.left) return ` The ${name} lies with your remains; reach them and it is in your hand again.`;
+  if (h.lost) return ` The ${name} is lost.`;
+  if (h.gained) return ` The ${name} is yours for good${h.set ? ', and set in the socket' : ': set it at the armoury'}.`;
+  return ` You own a ${HEARTS[h.kind]?.name ?? 'Heart'} as good already: +${h.insight} insight.`;
+}
+
 /** The report's opening line: how it ended, and what that cost. */
 export function reportSummary(r) {
   const turns = span(r);
   if (r.outcome === 'defeated') {
     const c = causeName(r.cause);
     const by = c ? `${c[0].toUpperCase()}${c.slice(1)} brought you down` : 'You were brought down';
-    return `${by} after ${turns}. You wake at the sanctuary, wounds tended, but everything you carried and wore is left where you fell.${insightFate(r.insight)} Your map, journal and leads remain.`;
+    return `${by} after ${turns}. You wake at the sanctuary, wounds tended, but everything you carried and wore is left where you fell.${insightFate(r.insight)}${heartFate(r.heart)} Your map, journal and leads remain.`;
   }
-  return `You came back to the sanctuary after ${turns}. You keep your pack for the next expedition, along with your map, journal and insight.${insightFate(r.insight)}`;
+  return `You came back to the sanctuary after ${turns}. You keep your pack for the next expedition, along with your map, journal and insight.${insightFate(r.insight)}${heartFate(r.heart)}`;
 }
 
 /** "2 won, 1 fled" (battles, G08), or "none". */
@@ -441,6 +453,7 @@ export function describeKept(k) {
     case 'lore': return `Lore: ${k.name}`;
     case 'relic': return `The ${relicDef(k.id)?.name ?? k.id}’s catch, known`;
     case 'anomaly': return `${k.name}, studied`;
+    case 'heart': return `The ${k.name}${k.rank >= 2 ? ' II' : ''}, a Heart`;
     case 'blueprint': return `How to make ${battleCardDef(k.id)?.plural ?? cardName(k.id)}`;
     case 'tier': return `First into the ${k.name}`;
     case 'pass': return `${k.name} opened`;

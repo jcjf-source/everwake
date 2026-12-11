@@ -34,6 +34,9 @@ export function eventContextOf(game) {
     items: { ...(game.player?.inventory?.items ?? {}) },
     health: game.player?.health ?? 0,
     wake: game.expedition?.wake ?? 0,
+    // Heartfall: a Wakestorm coming, and the Heart carried (systems/heartfall.js).
+    storm: !!game.expedition?.wakestorm && !game.expedition.wakestorm.struck,
+    heart: game.expedition?.heart?.kind ?? null,
     // W13: the tools researched (systems/tools.js, from game.progress.research).
     tools: toolsOf(game),
     // W04: the relics slotted (game.player.relics: [{ id, slotted }]); one only carried does nothing.
@@ -95,7 +98,7 @@ export function drawEvent(set, where, u32) {
 /**
  * What an option still needs, as a list (empty when it can be taken):
  * `{ kind: 'tool' | 'relic' | 'knowledge', id }`,
- * `{ kind: 'items', id, need, have }` or `{ kind: 'minHealth', need, have }`.
+ * `{ kind: 'items', id, need, have }`, `{ kind: 'minHealth' | 'minWake', need, have }` or `{ kind: 'noHeart', id }`.
  * @param {object} option
  * @param {EventContext} ctx
  */
@@ -112,6 +115,11 @@ export function missingFor(option, ctx) {
       }
     } else if (kind === 'minHealth') {
       if (ctx.health < v) missing.push({ kind, need: v, have: ctx.health });
+    } else if (kind === 'minWake') {
+      // Heartfall: a Heart sleeps until the Wake opens it (a Wakestorm coming opens it too: `ctx.storm`).
+      if (ctx.wake < v && !ctx.storm) missing.push({ kind, need: v, have: ctx.wake });
+    } else if (kind === 'noHeart') {
+      if (ctx.heart) missing.push({ kind, id: ctx.heart });
     } else {
       const owned = kind === 'tool' ? ctx.tools : kind === 'relic' ? ctx.relics : ctx.knowledge;
       if (!owned.includes(v)) missing.push({ kind, id: v });

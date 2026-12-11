@@ -5,6 +5,15 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Heartfall: anomalies reworked
+- **Every anomaly field's heart now holds a Heart**, and lifting it is the field's danger and its reward. The Heart sleeps while the land is quiet, is lit from Restless and blazes at Breaking or while a Wakestorm is coming. Looking at a heart spends nothing; the lift is one option on its card, with the price written on it.
+- **Lifting wakes the field.** Its ground wakes ring by ring behind you (two hexes' lead, six rings), a turn caught in it costs 15–25% of your health and does its kind's harm (thrown back, more Wake, every beast called, or the heaviest hurt), every beast near comes, the Hound is loosed, a fight costs a ring, and every leg adds Wake. The map shows the waking ground and the ring it takes next; the line under the Wake bar says how far behind you it is; routes keep off it.
+- **A Heart carried home is kept for good**, and one at a time is set in the sanctuary's socket (the Armoury): the Wind-knot (walked ground wakes the land half as much), the Unrippled (the Wakestorm does half its harm), the Noon-seed (sites within 10 hexes sighted at setting out), the Mire-breath (beasts notice you from 1 hex less). One lifted while it blazed is rank II and does more. A Heart that falls with you lies with your remains and comes back with them.
+- **A heart that still holds its Heart shelters you from the Wakestorm.**
+- **New models**: each kind of heart has its own (a ring of shards round a knot of air; stones hanging over a black pool; a broken stone ring with a seed of light; ribs over a mound of bones), dim asleep and bright when lit, and an empty crater once lifted. The old crystal cluster is gone. `tools/blender/build_models.py`, `src/render/figureModels.js`.
+- The hearts' old finds (a heal, caches, relic picks without a cost) are gone; a lift still gives a relic pick. Samples cost Wake. Saves: format 42 (older saves do not load).
+- Code: `src/systems/heartfall.js`, `src/systems/hearts.js`, `src/data/anomalies.js`, `src/data/events/anomaly.js`; tests `tests/heartfall.test.js`. The research, the six concepts and the vote: `tools/browser/mockups/anomalies-rework/index.html`.
+
 ### The open sea
 - **A large body of water now reads as the sea, not a wide lake.** Out from every shore it goes on darkening for six hexes, to a navy no lake has (`SEA_CALM`, `SEA_STORM`, `OPEN_RINGS`); the depth runs on smoothly, where it used to step in bands the shape of the hexes. The edge of what is known is no longer drawn as a shore: the sea runs dark into the fog.
 - **A long swell crosses it** out of the west, in sets, light on its crests and dark in its troughs, higher in a storm (`swell`). Where the wind is on it a few crests break into white horses, many in a storm.

@@ -557,43 +557,221 @@ function cave() {
 }
 
 function waystone() {
-  const stone = C(130, 136, 150);
-  const shine = C(150, 170, 214);
-  return [
-    part(box(0.3, 0.05, 0.3, 0, 0.025, 0, 0.3), C(96, 100, 108)),
-    part(cyl(0.07, 0.1, 0.78, 0, 0.44, 0, { seg: 4, spin: PI / 4 }), stone),
-    part(cone(0.075, 0.08, 0, 0.87, 0, { seg: 4, spin: PI / 4 }), stone),
-    ...[0.36, 0.48, 0.6].map((y) => part(box(0.128, 0.03, 0.128, 0, y, 0), shine, 1)),
+  const base = C(76, 82, 94);
+  const stone = C(134, 142, 160);
+  const hi = C(166, 174, 190);
+  const trim = C(178, 154, 104);
+  const shine = C(148, 194, 252);
+  const core = C(222, 240, 255);
+  const mz = -0.46;
+  const out = [
+    // Wide ceremonial hex dais + inner floor disc + glowing rune ring
+    part(cyl(0.75, 0.78, 0.018, 0, 0.009, 0, { seg: 6, spin: PI / 6 }), base),
+    part(cyl(0.45, 0.47, 0.014, 0, 0.025, 0, { seg: 12 }), hi),
+    part(torus(0.405, 0.012, 0, 0.032, 0), shine, 1),
+    part(box(0.036, 0.009, 0.24, 0, 0.033, -0.22), shine, 1),
+    // Central monolith plinth & shaft at the back of the hex
+    part(cyl(0.225, 0.25, 0.064, 0, 0.048, mz, { seg: 6 }), base),
+    part(cyl(0.175, 0.195, 0.052, 0, 0.106, mz, { seg: 6 }), stone),
+    part(cyl(0.098, 0.14, 0.83, 0, 0.55, mz, { seg: 8, spin: PI / 8 }), stone),
+    ...[0.34, 0.55, 0.76].map((y, idx) => part(cyl(0.135 - idx * 0.011, 0.135 - idx * 0.011, 0.034, 0, y, mz, { seg: 8, spin: PI / 8 }), shine, 1)),
+    ...[0.32, 0.53, 0.74].map((y, idx) => part(cyl(0.139 - idx * 0.011, 0.139 - idx * 0.011, 0.012, 0, y, mz, { seg: 8, spin: PI / 8 }), trim)),
+    // Split-fork crown + suspended glowing core + floating capstone shard
+    part(box(0.06, 0.42, 0.08, -0.09, 1.18, mz), hi),
+    part(box(0.06, 0.42, 0.08, 0.09, 1.18, mz), hi),
+    part(octa(0.054, 0.12, 0.054, 0, 1.18, mz), core, 1),
+    part(octa(0.034, 0.07, 0.034, 0, 1.48, mz), shine, 1),
   ];
+  // 6 ascending perimeter pylons around the hex rim
+  for (const [ang, rad, h, w] of [
+    [-2.38, 0.70, 0.72, 0.088], [2.38, 0.70, 0.72, 0.088],
+    [-1.60, 0.75, 0.56, 0.080], [1.60, 0.75, 0.56, 0.080],
+    [-0.84, 0.72, 0.38, 0.072], [0.84, 0.72, 0.38, 0.072],
+  ]) {
+    const a = PI / 2 + ang;
+    const px = Math.cos(a) * rad;
+    const pz = Math.sin(a) * rad;
+    out.push(part(cyl(w * 0.34, w * 0.58, h, px, h / 2, pz, { seg: 6 }), stone));
+    out.push(part(cyl(w * 0.50, w * 0.50, 0.026, px, h * 0.62, pz, { seg: 6 }), shine, 1));
+  }
+  return out;
 }
 
+/** A field's heart with its Heart gone: a cracked crater and the dull stubs of what stood round it. */
 function anomaly() {
-  const crystal = C(206, 196, 240);
+  const stub = C(92, 88, 108);
   return [
-    part(ico(0.17, 0.05, 0.17, 0, 0.02, 0), C(60, 56, 74)),
-    part(octa(0.05, 0.22, 0.05, 0, 0.2, 0), crystal, 0.8),
-    part(octa(0.04, 0.15, 0.04, 0.1, 0.13, 0.05, { tz: -0.4 }), crystal, 0.8),
-    part(octa(0.035, 0.12, 0.035, -0.09, 0.11, -0.03, { tz: 0.5 }), crystal, 0.8),
-    part(octa(0.03, 0.1, 0.03, 0.02, 0.09, -0.11, { tx: -0.5 }), crystal, 0.8),
+    part(ico(0.2, 0.05, 0.2, 0, 0.02, 0), C(58, 54, 72)),
+    part(cyl(0.07, 0.085, 0.012, 0, 0.056, 0, { seg: 7 }), C(26, 24, 34)),
+    part(octa(0.035, 0.07, 0.035, 0.1, 0.06, 0.05, { tz: -0.5 }), stub),
+    part(octa(0.032, 0.06, 0.032, -0.1, 0.055, -0.03, { tz: 0.5 }), stub),
+    part(octa(0.028, 0.05, 0.028, 0.02, 0.05, -0.11, { tx: -0.6 }), stub),
   ];
 }
 
-/** The sanctuary: a ring of standing stones round the hex, and a hearth behind the middle (where you stand). */
-function sanctuary() {
-  const stone = C(176, 170, 150);
-  const out = [];
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * PI * 2 + PI / 2;
-    const h = 0.2 + 0.06 * ((i * 5) % 3) / 2;
-    out.push(part(box(0.075, h, 0.05, Math.cos(a) * 0.64, h / 2, Math.sin(a) * 0.64, -a + PI / 2), stone));
+/** Drift (the Wind-knot): an empty centre, a tilted ring of shards in orbit round a knot of air. */
+function anomalyDrift() {
+  const shard = C(150, 188, 228);
+  const out = [part(ico(0.2, 0.045, 0.2, 0, 0.02, 0), C(62, 70, 86))];
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * PI * 2;
+    const y = 0.3 + 0.075 * Math.sin(a + 0.6);
+    out.push(part(octa(0.05, 0.018, 0.018, 0, 0, 0).rotateY(-a + PI / 2).translate(Math.cos(a) * 0.185, y, Math.sin(a) * 0.185), i % 3 ? shard : C(204, 226, 250), i % 3 ? 0.55 : 0.8));
+  }
+  out.push(part(torus(0.055, 0.009, 0, 0, 0).rotateX(0.9).translate(0, 0.3, 0), C(232, 244, 255), 1));
+  out.push(part(torus(0.05, 0.009, 0, 0, 0).rotateZ(1.1).translate(0, 0.3, 0), C(232, 244, 255), 1));
+  return out;
+}
+
+/** Stillwater (the Unrippled): a black pool ringed with stones, more stones hanging over it, and one bead of water. */
+function anomalyStillwater() {
+  const rim = C(86, 100, 104);
+  const hi = C(124, 142, 144);
+  const out = [
+    part(cyl(0.215, 0.235, 0.022, 0, 0.011, 0, { seg: 12 }), rim),
+    part(cyl(0.185, 0.185, 0.004, 0, 0.024, 0, { seg: 14 }), C(12, 20, 26)),
+    part(torus(0.115, 0.006, 0, 0.028, 0), C(120, 196, 186), 0.5),
+    part(ico(0.036, 0.046, 0.036, 0, 0.5, 0, 1), C(214, 250, 244), 1),
+  ];
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * PI * 2 + 0.2;
+    const s = 0.034 + 0.014 * ((i * 7) % 3);
+    out.push(part(ico(s * 1.2, s, s, Math.cos(a) * 0.215, 0.03, Math.sin(a) * 0.215), i % 2 ? hi : rim));
   }
   for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * PI * 2;
-    out.push(part(ico(0.03, 0.024, 0.03, Math.cos(a) * 0.09, 0.016, -0.34 + Math.sin(a) * 0.09), C(110, 104, 96)));
+    const a = (i / 6) * PI * 2.5 + 0.9;
+    const r = 0.135 - 0.014 * i;
+    const s = 0.04 - 0.004 * i;
+    out.push(part(ico(s, s * 0.8, s * 0.9, Math.cos(a) * r, 0.14 + 0.058 * i, Math.sin(a) * r), i % 2 ? hi : rim));
   }
-  out.push(part(cone(0.055, 0.15, 0, 0.09, -0.34, { seg: 5 }), C(236, 170, 90), 1));
-  out.push(part(cone(0.03, 0.09, 0, 0.07, -0.34, { seg: 5 }), C(255, 226, 150), 1));
   return out;
+}
+
+/** Hollow Light (the Noon-seed): a broken ring of stone on its edge, a seed of light in the middle of it. */
+function anomalyHollowLight() {
+  const stone = C(150, 138, 108);
+  const hi = C(196, 182, 142);
+  const cy = 0.3;
+  const out = [
+    part(cyl(0.18, 0.2, 0.03, 0, 0.015, 0, { seg: 8 }), C(104, 96, 80)),
+    part(cyl(0.12, 0.13, 0.018, 0, 0.039, 0, { seg: 8 }), stone),
+    part(octa(0.036, 0.085, 0.036, 0, cy, 0), C(255, 244, 196), 1),
+    part(box(0.085, 0.05, 0.06, 0.17, 0.045, 0.12, 0.5), stone),
+    part(box(0.075, 0.045, 0.055, -0.18, 0.04, 0.1, -0.7), hi),
+  ];
+  for (let i = 0; i < 12; i++) {
+    if (i === 2 || i === 7 || i === 8) continue;
+    const a = ((i + 0.5) / 12) * PI * 2;
+    out.push(part(box(0.07, 0.095, 0.085, 0, 0, 0).rotateZ(a).translate(Math.cos(a) * 0.205, cy + Math.sin(a) * 0.205, 0), i % 2 ? hi : stone));
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * PI * 2 + 0.26;
+    out.push(part(octa(0.008, 0.028, 0.008, 0, 0, 0).rotateZ(a - PI / 2).translate(Math.cos(a) * 0.1, cy + Math.sin(a) * 0.1, 0), C(226, 206, 132), 0.45));
+  }
+  return out;
+}
+
+/** Mirefog (the Mire-breath): ribs arching over a mound of bones, fog banked between them, a green breath underneath. */
+function anomalyMirefog() {
+  const bone = C(206, 198, 170);
+  const dark = C(160, 152, 126);
+  const fog = C(150, 164, 128);
+  const out = [
+    part(ico(0.23, 0.05, 0.21, 0, 0.02, 0), C(70, 76, 58)),
+    part(ico(0.055, 0.045, 0.05, 0, 0.08, 0), bone),
+    part(ico(0.04, 0.033, 0.036, 0.06, 0.075, 0.03), dark),
+    part(ico(0.042, 0.034, 0.038, -0.055, 0.075, 0.02), bone),
+    part(cyl(0.02, 0.02, 0.4, 0, 0.06, 0, { seg: 6, rx: PI / 2 }), dark),
+    part(ico(0.034, 0.042, 0.034, 0, 0.19, 0, 1), C(150, 240, 150), 1),
+  ];
+  for (let i = 0; i < 5; i++) {
+    const z = -0.16 + i * 0.08;
+    const h = 0.4 - 0.045 * Math.abs(i - 2);
+    const w = 0.2 - 0.018 * Math.abs(i - 2);
+    for (const side of [-1, 1]) {
+      out.push(part(cyl(0.017, 0.02, h * 0.5, side * w, h * 0.25, z, { seg: 5 }), (i + (side > 0 ? 1 : 0)) % 2 ? bone : dark));
+      out.push(part(cyl(0.008, 0.015, w * 0.95, side * w * 0.62, h * 0.74, z + 0.015, { seg: 5, rz: side * 0.72 }), (i + (side > 0 ? 1 : 0)) % 2 ? bone : dark));
+    }
+  }
+  for (const [x, y, z, s] of [[0.1, 0.1, 0.1, 0.085], [-0.11, 0.09, -0.06, 0.09], [0.03, 0.13, -0.13, 0.07], [-0.05, 0.12, 0.14, 0.075]]) {
+    out.push(part(ico(s, s * 0.38, s * 0.8, x, y, z), fog, 0.18));
+  }
+  return out;
+}
+
+/** The sanctuary: a grand central hearth plaza, the Insight Stone behind it, tent and workbench at the sides. */
+function sanctuary() {
+  const stone = C(176, 170, 150);
+  const hi = C(204, 196, 174);
+  const dark = C(112, 106, 96);
+  const wood = C(96, 70, 46);
+  const canvas = C(174, 140, 96);
+  const flame = C(244, 168, 82);
+  const core = C(255, 232, 158);
+  const out = [
+    part(cyl(0.75, 0.78, 0.018, 0, 0.009, 0, { seg: 6, spin: PI / 6 }), dark),
+    part(cyl(0.50, 0.52, 0.014, 0, 0.025, 0, { seg: 12 }), stone),
+    // Hearth firepit & tall flame
+    part(cyl(0.165, 0.175, 0.024, 0, 0.032, -0.34, { seg: 10 }), dark),
+    part(cone(0.078, 0.23, 0, 0.16, -0.34, { seg: 6 }), flame, 1),
+    part(cone(0.046, 0.16, 0.01, 0.13, -0.34, { seg: 5 }), core, 1),
+    // Insight Stone behind the hearth
+    part(cyl(0.18, 0.21, 0.055, 0, 0.045, -0.60, { seg: 6 }), dark),
+    part(cyl(0.07, 0.11, 0.92, 0, 0.55, -0.60, { seg: 6 }), hi),
+    part(octa(0.034, 0.13, 0.034, 0, 0.60, -0.54), core, 1),
+    // Tent (left) & workbench (right)
+    part(cone(0.20, 0.30, -0.52, 0.17, -0.16, { seg: 4, spin: PI / 4 }), canvas),
+    part(box(0.24, 0.04, 0.13, 0.52, 0.16, -0.16), wood),
+    part(box(0.036, 0.052, 0.036, 0.62, 0.36, -0.06), core, 1),
+  ];
+  return out;
+}
+
+/** A monumental weathered trilithon gateway for the 6-hex outer Sanctuary ring. */
+function sanctuaryArch() {
+  const stone = C(176, 170, 150);
+  const hi = C(204, 196, 174);
+  const dark = C(114, 108, 98);
+  const flame = C(255, 224, 148);
+  return [
+    part(box(0.26, 0.08, 0.24, -0.30, 0.04, 0), dark),
+    part(box(0.26, 0.08, 0.24, 0.30, 0.04, 0), dark),
+    part(cyl(0.088, 0.115, 0.88, -0.30, 0.52, 0, { seg: 6 }), stone),
+    part(cyl(0.088, 0.115, 0.88, 0.30, 0.52, 0, { seg: 6 }), stone),
+    part(box(0.92, 0.15, 0.21, 0, 1.03, 0), hi),
+    part(box(0.036, 0.14, 0.178, -0.30, 0.46, 0), flame, 1),
+    part(box(0.036, 0.14, 0.178, 0.30, 0.46, 0), flame, 1),
+  ];
+}
+
+/** A curved arc of three massive standing menhirs for the 6-hex outer Sanctuary ring. */
+function sanctuaryStones() {
+  const stone = C(176, 170, 150);
+  const hi = C(202, 194, 172);
+  const dark = C(114, 108, 98);
+  const flame = C(255, 224, 148);
+  return [
+    part(box(0.88, 0.11, 0.16, 0, 0.055, 0), dark),
+    part(cyl(0.06, 0.12, 1.00, 0, 0.56, 0, { seg: 6 }), hi),
+    part(cyl(0.05, 0.095, 0.72, -0.34, 0.40, 0.02, { seg: 6 }), stone),
+    part(cyl(0.05, 0.095, 0.64, 0.34, 0.36, 0.02, { seg: 6 }), stone),
+    part(box(0.034, 0.18, 0.148, 0, 0.64, 0), flame, 1),
+  ];
+}
+
+/** A carved stone ward-brazier pillar at the 6 corners of the Sanctuary's outer ring. */
+function sanctuaryBrazier() {
+  const stone = C(176, 170, 150);
+  const dark = C(112, 106, 96);
+  const flame = C(244, 168, 82);
+  const core = C(255, 232, 158);
+  return [
+    part(cyl(0.145, 0.165, 0.055, 0, 0.028, 0, { seg: 6 }), dark),
+    part(cyl(0.072, 0.088, 0.48, 0, 0.30, 0, { seg: 8 }), stone),
+    part(cyl(0.135, 0.095, 0.075, 0, 0.58, 0, { seg: 8 }), dark),
+    part(cone(0.075, 0.21, 0, 0.75, 0, { seg: 6 }), flame, 1),
+    part(cone(0.042, 0.14, 0, 0.72, 0, { seg: 5 }), core, 1),
+  ];
 }
 
 // ---------------------------------------------------------------- gathering spots (figurePlace.js nodeModel)
@@ -708,6 +886,35 @@ function deadfall(cleared) {
   ];
 }
 
+/** Fish shoal: silver fish circling at the water's surface (or a quiet ripple ring when fished out). */
+function fishShoal(still) {
+  if (still) {
+    const ripple = C(142, 168, 184);
+    return [
+      part(torus(0.1, 0.008, 0, 0.005, 0).scale(1, 0.4, 1), ripple),
+      part(torus(0.155, 0.006, 0, 0.004, 0).scale(1, 0.4, 1), ripple),
+    ];
+  }
+  const hi = C(214, 226, 234);
+  const mid = C(152, 176, 194);
+  const fin = C(86, 114, 134);
+  const out = [];
+  const ring = [
+    [0, 0.145, 1.0, hi],
+    [PI, 0.142, 0.96, hi],
+    [PI * 0.52, 0.092, 0.82, mid],
+    [PI * 1.48, 0.095, 0.85, mid],
+  ];
+  for (const [a, r, s, c] of ring) {
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const yaw = Math.atan2(-Math.cos(a), -Math.sin(a));
+    out.push(part(ico(0.065 * s, 0.022 * s, 0.016 * s, 0, 0, 0).rotateY(yaw).translate(x, -0.009, z), c));
+    out.push(part(cone(0.016 * s, 0.032 * s, 0, 0, 0, { seg: 4, rz: PI / 2 }).rotateY(yaw).translate(x + Math.sin(a) * 0.065 * s, -0.009, z - Math.cos(a) * 0.065 * s), fin));
+  }
+  return out;
+}
+
 /** Every model's parts, by key: 'player', each enemy type, each site model (figurePlace.js siteModel) and 'sanctuary'. */
 const BUILDERS = Object.freeze({
   player,
@@ -735,7 +942,14 @@ const BUILDERS = Object.freeze({
   cave,
   waystone,
   anomaly,
+  anomalyDrift,
+  anomalyStillwater,
+  anomalyHollowLight,
+  anomalyMirefog,
   sanctuary,
+  sanctuaryArch,
+  sanctuaryStones,
+  sanctuaryBrazier,
   looseStone,
   looseStoneB: looseStone,
   looseStoneC: looseStone,
@@ -752,12 +966,18 @@ const BUILDERS = Object.freeze({
   deadfallB: () => deadfall(false),
   deadfallC: () => deadfall(false),
   deadfallCleared: () => deadfall(true),
+  fishShoal: () => fishShoal(false),
+  fishShoalB: () => fishShoal(false),
+  fishShoalC: () => fishShoal(false),
+  fishShoalStill: () => fishShoal(true),
 });
 export const MODEL_KEYS = Object.freeze(Object.keys(BUILDERS));
 
 /** Creatures and sites are built small and drawn this much larger, so they read at the map's usual zoom. */
 const CREATURE = 1.6;
 const SITE = 1.25;
+/** A field's heart stands larger than other sites: it is the thing to be seen from afar. */
+const HEART = SITE * 1.3;
 /** Gathering spots are small things: drawn larger still, so they read beside the player and among the grass. */
 const NODE = 1.75;
 /** How large each model is drawn (the Hound is a wolf at a larger size; the chest is small for its glints). */
@@ -765,17 +985,19 @@ export const MODEL_SCALE = Object.freeze({
   player: CREATURE, wolf: CREATURE, hound: CREATURE * 1.35, boar: CREATURE, skeleton: CREATURE, adder: CREATURE,
   crows: CREATURE, bear: CREATURE, wisp: CREATURE, husk: CREATURE, stairWarden: CREATURE * 1.3,
   pass: SITE * 1.2, passOpen: SITE * 1.2,
-  ruins: SITE, ruinsKeep: SITE * 1.3, ruinsWall: SITE * 1.3, ruinsWallLow: SITE * 1.3, ruinsColumn: SITE * 1.15, camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: SITE, anomaly: SITE,
-  sanctuary: 1,
+  ruins: SITE, ruinsKeep: SITE * 1.3, ruinsWall: SITE * 1.3, ruinsWallLow: SITE * 1.3, ruinsColumn: SITE * 1.15, camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: 1, anomaly: SITE, anomalyDrift: HEART, anomalyStillwater: HEART, anomalyHollowLight: HEART, anomalyMirefog: HEART,
+  sanctuary: 1, sanctuaryArch: 1, sanctuaryStones: 1, sanctuaryBrazier: 1,
   looseStone: NODE, looseStoneB: NODE, looseStoneC: NODE, looseStoneTaken: NODE,
   herbPatch: NODE, herbPatchB: NODE, herbPatchC: NODE, herbPatchCut: NODE,
   berryBushes: NODE, berryBushesB: NODE, berryBushesC: NODE, berryBushesBare: NODE,
   deadfall: NODE, deadfallB: NODE, deadfallC: NODE, deadfallCleared: NODE,
+  fishShoal: NODE, fishShoalB: NODE, fishShoalC: NODE, fishShoalStill: NODE,
 });
 
 /**
  * How each model idles (glFigures.js, while motion is allowed): `breath`
- * stretches it a little, `hover` lifts and lowers it.
+ * stretches it a little, `hover` lifts and lowers it, `spin` turns it round
+ * its middle (rad/s) while `hover` dips each side through the water in turn.
  */
 export const MODEL_IDLE = Object.freeze({
   player: { breath: 0.012, hover: 0 },
@@ -789,6 +1011,9 @@ export const MODEL_IDLE = Object.freeze({
   wisp: { breath: 0.03, hover: 0.05 },
   husk: { breath: 0.01, hover: 0 },
   stairWarden: { breath: 0.008, hover: 0 },
+  fishShoal: { breath: 0, hover: 0.015, spin: 0.55 },
+  fishShoalB: { breath: 0, hover: 0.016, spin: 0.48 },
+  fishShoalC: { breath: 0, hover: 0.013, spin: 0.65 },
 });
 
 /**

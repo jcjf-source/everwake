@@ -251,6 +251,21 @@ Anomaly fields are clusters of hexes with rules. Before an anomaly is **studied*
 
 **Probing:** the player can throw a stone (1 stone, no Wake; W11 made it take a turn) at a hex within 3. If the hex is part of an anomaly field, the probe shows it. That gives stone a use in the field, and makes crossing an unknown field a careful, step-by-step business.
 
+**Heartfall (2026-12-11; research, the six concepts and the panel's vote: `tools/browser/mockups/anomalies-rework/index.html`).** The "Inside" column above is replaced: what a field holds is its **Heart**, and taking it is the field's whole danger and its whole reward.
+
+| Field | Heart | In the socket (rank I / II) | Caught in its waking ground |
+|---|---|---|---|
+| Drift | Wind-knot | walked ground costs half the Wake / none | thrown 2 hexes back towards the heart |
+| Stillwater | Unrippled | the Wakestorm does half its harm / none | +6 Wake |
+| Hollow Light | Noon-seed | sites within 10 / 16 hexes sighted at setting out | every beast within 14 comes |
+| Mirefog | Mire-breath | beasts notice you from 1 / 2 hexes less | the heaviest harm (a Filter Mask takes most of it) |
+
+- **State by the Wake.** Asleep below Restless (the scene opens, and says so; nothing is spent by looking), lit from Restless, blazing at Breaking or while a Wakestorm is coming. A heart that still holds its Heart is a shelter from the storm. A Heart lifted blazing is rank II.
+- **The lift** is one option on the heart's card, with its prize and its price written on it. It spends the site, adds 15 Wake, sets every beast within 8 hunting and looses the Hound.
+- **The run.** The field's own rule ends; its ground wakes in rings from the heart, one a world turn, starting 2 turns behind you and reaching 6 hexes. A world turn that ends on waking ground costs 15–25% of maximum health by kind, and can kill. A fight, won or fled, costs a ring. Routes keep off waking ground and the ring it takes next; the map shows both; the line under the Wake bar says how far behind it is.
+- **The ending.** Home: kept for good, and set in the sanctuary's socket if that is empty (one Heart is set at a time, changed only at home). A second no better than the one owned pays 12 insight. A defeat: it lies with your remains and comes back with them. A turned-over heart (the land's turnover) holds a Heart again.
+- Left for later from the vote: Wonders built from Hearts, and fields that breathe.
+
 ### 9.3 Lore and the centre
 The lore runs as about 10 numbered **fragments**, found in unique events, leads and research. Taken in order, they answer one question and point to one place deep in the Frontier.
 

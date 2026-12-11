@@ -10,7 +10,7 @@ import { MODEL_KEYS, buildModel, MODEL_SCALE, SOFT } from '../src/render/figureM
 import { parseGlb } from '../src/render/glbLoader.js';
 import {
   mapFigures, battleFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
-  BATTLE_REST,
+  BATTLE_REST, sanctuaryPieces, SANCTUARY_RING,
   IN_REACH, SIGHTED,
 } from '../src/render/figurePlace.js';
 
@@ -38,14 +38,14 @@ test('every model stands on the ground and fits within its hex', () => {
     const k = MODEL_SCALE[key] ?? 1;
     // A site may be sunk into its slab (a cave's mound); a creature stands on the ground.
     assert.ok(min.y > (creatures.has(key) ? -0.02 : -0.2), `${key} goes below the ground (${min.y})`);
-    // (A guardian stands far taller than anything else, and so do the posts of its stair.)
-    // (A great ruin's pieces stand over seven hexes, placed apart: figurePlace.js.)
-    const great = key.startsWith('ruins') && key !== 'ruins';
-    assert.ok(max.y * k < (ENEMY_TYPES[key]?.guardian || key.startsWith('pass') || great ? 1.9 : 1.3), `${key} is too tall (${max.y * k})`);
+    // (A guardian stands far taller than anything else, and so do the posts of its stair, the waystone monolith and the sanctuary.)
+    // (A great ruin's and the sanctuary's ring pieces stand over seven hexes, placed apart: figurePlace.js.)
+    const great = (key.startsWith('ruins') && key !== 'ruins') || (key.startsWith('sanctuary') && key !== 'sanctuary');
+    assert.ok(max.y * k < (ENEMY_TYPES[key]?.guardian || key.startsWith('pass') || key === 'waystone' || key === 'sanctuary' || great ? 1.9 : 1.3), `${key} is too tall (${max.y * k})`);
     // A creature stands in the middle of its hex (inner radius 0.87); a site's model, set back in it, must leave the middle clear.
     const reach = Math.max(-min.x, max.x, -min.z, max.z) * k;
-    // (The pass fills its hex: nobody stands in it.)
-    const limit = key === 'sanctuary' || key.startsWith('pass') ? 0.9 : creatures.has(key) ? 0.87 : great ? 0.6 : 0.5;
+    // (The sanctuary, waystone array and pass fill their hex; the sanctuary and waystone leave the middle clear for the player.)
+    const limit = key === 'sanctuary' || key === 'waystone' || key.startsWith('pass') ? 0.9 : creatures.has(key) ? 0.87 : great ? 0.6 : 0.5;
     assert.ok(reach < limit, `${key} reaches ${reach.toFixed(2)} from its foot`);
   }
 });
@@ -217,7 +217,7 @@ test('in a battle an enemy carries itself for what it means to do', () => {
   assert.ok(Object.isFrozen(BATTLE_POSES));
 });
 
-test('stone, herbs, berries and deadfall stand in their hexes as models with variants; fish keeps its glyph', () => {
+test('all gathering spots stand in their hexes as models with three variants and a spent state', () => {
   const node = (kind, left = 2, at = { q: 1, r: 1 }) => ({ at, node: { kind }, left });
   assert.ok(/^looseStone[BC]?$/.test(nodeModel(node('looseStone')).key));
   assert.equal(nodeModel(node('looseStone')).dim, false);
@@ -226,8 +226,9 @@ test('stone, herbs, berries and deadfall stand in their hexes as models with var
   assert.equal(nodeModel(node('herbPatch', 0)).key, 'herbPatchCut', 'the herbs are cut');
   assert.ok(/^deadfall[BC]?$/.test(nodeModel(node('deadfall')).key));
   assert.deepEqual(nodeModel(node('deadfall', 0)), { key: 'deadfallCleared', dim: true }, 'cleared deadfall shows chips');
-  assert.equal(nodeModel(node('fishShoal')), null);
-  for (const kind of ['looseStone', 'herbPatch', 'berryBushes', 'deadfall']) {
+  assert.ok(/^fishShoal[BC]?$/.test(nodeModel(node('fishShoal')).key));
+  assert.deepEqual(nodeModel(node('fishShoal', 0)), { key: 'fishShoalStill', dim: true }, 'a fished-out shoal leaves still ripples');
+  for (const kind of ['looseStone', 'herbPatch', 'berryBushes', 'deadfall', 'fishShoal']) {
     const seen = new Set();
     for (let q = -4; q <= 4; q++) {
       const m = nodeModel(node(kind, 2, { q, r: q * 2 - 1 }));
@@ -244,7 +245,7 @@ test('stone, herbs, berries and deadfall stand in their hexes as models with var
   const c = hexWorld({ q: 1, r: 1 });
   assert.ok(Math.abs(herb.x - (c.x + NODE_OFFSET.x)) < 1e-9 && Math.abs(herb.z - (c.z + NODE_OFFSET.z)) < 1e-9);
   assert.ok(clearings.some((x) => x.at.q === 1 && x.at.r === 1), 'trees keep off it');
-  assert.equal(figures.filter((f) => f.key === 'fishShoal').length, 0);
+  assert.equal(figures.filter((f) => f.key.startsWith('fishShoal')).length, 1, 'fish shoal placed as 3D model');
   assert.equal(mapFigures({ ...frameAt(10), nodeAt: frame.nodeAt }).figures.length, 0, 'small hexes keep the glyphs');
 });
 
@@ -299,4 +300,27 @@ test('on the map the wanderer is at rest standing and not gliding; in a fight it
   const [me, foe] = battleFigures(() => 0, { q: 0, r: 0 }, [{ id: 1, type: 'wolf', at: { q: 2, r: 0 } }]);
   assert.equal(me.rest, BATTLE_REST);
   assert.equal(foe.rest, undefined);
+});
+
+test('the sanctuary occupies 7 hexes: its central plaza plus six surrounding arches, stones and braziers', () => {
+  const origin = { q: 0, r: 0 };
+  const pieces = sanctuaryPieces(origin);
+  assert.equal(pieces.filter((p) => p.key === 'sanctuaryArch').length, 3);
+  assert.equal(pieces.filter((p) => p.key === 'sanctuaryStones').length, 3);
+  assert.equal(pieces.filter((p) => p.key === 'sanctuaryBrazier').length, 6);
+  // Every outer piece stands in one of the 6 neighbour hexes, clear of each neighbour's centre.
+  const ringHexes = new Set(pieces.map((p) => `${p.at.q},${p.at.r}`));
+  assert.equal(ringHexes.size, 6);
+  for (const p of pieces) assert.ok(Math.hypot(p.x, p.z) >= SANCTUARY_RING.wall - 1e-6);
+
+  const frame = { ...frameAt(40), sanctuary: origin, poiAt: () => null, enemies: [] };
+  const { figures, clearings } = mapFigures(frame);
+  assert.equal(figures.filter((f) => f.key === 'sanctuary').length, 1);
+  assert.equal(figures.filter((f) => f.key === 'sanctuaryArch').length, 3);
+  assert.equal(figures.filter((f) => f.key === 'sanctuaryStones').length, 3);
+  assert.equal(figures.filter((f) => f.key === 'sanctuaryBrazier').length, 6);
+  // All 7 hexes (centre + 6 neighbours) have clearings so trees keep off the sanctuary.
+  const cleared = new Set(clearings.map((c) => `${c.at.q},${c.at.r}`));
+  assert.ok(cleared.has('0,0'));
+  for (const h of ringHexes) assert.ok(cleared.has(h), `neighbour ${h} cleared`);
 });

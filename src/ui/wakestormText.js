@@ -5,11 +5,11 @@
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** What each shelter is called. */
-const SHELTER = Object.freeze({ sanctuary: 'sanctuary ground', cave: 'a cave', ruins: 'the ruins', waystone: 'a waystone' });
+const SHELTER = Object.freeze({ sanctuary: 'sanctuary ground', cave: 'a cave', ruins: 'the ruins', waystone: 'a waystone', anomaly: 'a field’s heart, blazing' });
 
 /** Where to shelter, as the HUD says it. */
 function shelterText(shelter, left) {
-  if (!shelter) return 'no known shelter: find a cave, ruins or a waystone';
+  if (!shelter) return 'no known shelter: find a cave, ruins, a waystone or a field’s heart';
   if (shelter.steps === 0) return `you are sheltered (${SHELTER[shelter.kind]})`;
   const far = `nearest shelter: ${SHELTER[shelter.kind]}, ${plural(shelter.steps, 'step', 'steps')}`;
   return shelter.steps > left ? `${far} (too far)` : far;
@@ -39,7 +39,8 @@ export function describeWakestormEvent(e) {
     case 'wakestormStruck': {
       const beasts = e.killed ? ` · ${plural(e.killed, 'beast', 'beasts')} the Wake brought ${e.killed === 1 ? 'dies' : 'die'} in it` : '';
       if (e.shelter) return `The Wakestorm breaks over you, and passes · you are safe in ${SHELTER[e.shelter]}${beasts}`;
-      return `The Wakestorm catches you in the open · −${e.damage} health (${e.health}/${e.maxHealth})${beasts}`;
+      if (e.calm >= 100) return `The Wakestorm breaks over you, and the Unrippled does not stir · it passes${beasts}`;
+      return `The Wakestorm catches you in the open${e.calm ? ' · the Unrippled takes half of it' : ''} · −${e.damage} health (${e.health}/${e.maxHealth})${beasts}`;
     }
     default: return null;
   }
