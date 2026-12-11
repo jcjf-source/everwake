@@ -9,7 +9,7 @@
 :focus-visible { outline: 2px solid var(--gold-300); outline-offset: 2px; }
 :focus:not(:focus-visible) { outline: none; }
 /* Scroll areas: a thin gold bar in its own gutter, never over a frame. */
-.world-dialog, .tabs__panel, .journal-list {
+.world-dialog, .tabs__panel, .log-panel {
   scrollbar-width: thin;
   scrollbar-color: var(--gold-line) transparent;
 }
@@ -308,7 +308,6 @@
   text-transform: uppercase;
   color: var(--fog);
 }
-.journal-list { mask-image: linear-gradient(transparent, #000 1rem, #000 calc(100% - 1rem), transparent); }
 
 /* ================================================================ the HUD */
 /* The status panel keeps one width, whatever buttons it holds. */
@@ -333,7 +332,7 @@
   .hud-actions-row { flex-direction: column; align-items: stretch; width: 100%; gap: 0.4rem; }
   .hud-actions-row .hud-button { justify-content: flex-start; width: 100%; }
 }
-/* The map's buttons in two groups: zoom and turn, then where you are, the map, the journal. */
+/* The map's buttons in two groups: zoom and turn, then where you are, the map, the log. */
 .hud-zoom > :nth-child(4) { margin-bottom: 0.75rem; }
 
 /* The report: what it came to first (the numbers), then the bests, the Ledger, what was kept. */

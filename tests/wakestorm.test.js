@@ -71,7 +71,7 @@ test('warning, countdown, and a strike in the open: most of your health, the Wak
   assert.deepEqual(x.wakestorm, { left: WAKESTORM.warn, struck: false });
   assert.equal(wakestormOf(game).left, WAKESTORM.warn);
   const ticks = waits(turns, game, WAKESTORM.warn - 1);
-  assert.deepEqual(ticks.flatMap((r) => r.events.filter((e) => e.type === 'wakestormNear').map((e) => e.left)), [3, 1]);
+  assert.deepEqual(ticks.flatMap((r) => r.events.filter((e) => e.type === 'wakestormNear').map((e) => e.left)), [WAKESTORM.shake, 3, 1]);
   assert.equal(x.wakestorm.left, 1);
   const health = game.player.health;
   const wake = x.wake;

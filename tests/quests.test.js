@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { questsIn, QUESTS } from '../src/systems/quests.js';
-import { questTracker } from '../src/ui/questText.js';
+import { questLog } from '../src/ui/questText.js';
 
 const gameWith = ({ status = 'active', quests = [], insight = 0 } = {}) => ({
   expedition: { number: 1, status, startTurn: 0 },
@@ -18,9 +18,17 @@ test('a guard beaten and a return home each finish their quest once, and bank it
   assert.equal(game.progress.insight, 3 + QUESTS.guard.insight + QUESTS.home.insight);
 });
 
-test('the tracker shows each quest ticked as it is done, and goes once all are done', () => {
-  assert.deepEqual(questTracker(gameWith()).quests.map((q) => q.done), [false, false]);
-  assert.deepEqual(questTracker(gameWith({ quests: ['guard'] })).quests.map((q) => q.done), [true, false]);
-  assert.equal(questTracker(gameWith({ quests: ['guard', 'home'] })), null);
-  assert.equal(questTracker(gameWith({ status: 'ended' })), null, 'not between expeditions');
+test('the Log lists each quest ticked as it is done, counts those left, and keeps them once all are done', () => {
+  const fresh = questLog(gameWith());
+  assert.deepEqual(fresh.quests.map((q) => q.done), [false, false]);
+  assert.equal(fresh.left, 2);
+  assert.ok(fresh.quests.every((q) => q.title && q.how && q.insight > 0), 'each with its advice and what it pays');
+  const one = questLog(gameWith({ quests: ['guard'] }));
+  assert.deepEqual(one.quests.map((q) => q.done), [true, false]);
+  assert.deepEqual([one.left, one.note], [1, '1 still to do.']);
+  const all = questLog(gameWith({ quests: ['guard', 'home'] }));
+  assert.deepEqual(all.quests.map((q) => q.done), [true, true]);
+  assert.deepEqual([all.left, all.note], [0, 'Every quest is done.']);
+  assert.equal(questLog(gameWith({ status: 'ended' })).left, 2, 'between expeditions too');
+  assert.equal(questLog({ expedition: null, progress: {} }).left, 2, 'a save from before quests has none done');
 });

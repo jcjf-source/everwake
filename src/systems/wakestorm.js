@@ -8,7 +8,9 @@
  *     reload never moves it). Travel stops: `wakestormWarned { left, shelter }`.
  *  2. **Warning:** WAKESTORM.warn world turns. Battle turns don't count (the
  *     land waits for the fight to end), nor do a scene's choices (they take
- *     no time). `wakestormNear { left }` at 3 and 1 turns left.
+ *     no time). `wakestormNear { left }` at WAKESTORM.shake (5), 3 and 1
+ *     turns left; from WAKESTORM.shake on the ground shakes without a stop
+ *     until it strikes (ui/quake.js rumbleOf).
  *  3. **It strikes** on the turn the count reaches 0: on sanctuary ground or
  *     at a found shelter (a cave, ruins or a waystone) you are safe; out in
  *     the open you lose WAKESTORM.harm of your maximum health, rounded up,
@@ -125,7 +127,7 @@ export function createWakestormReaction() {
     const w = x.wakestorm;
     if (w.struck || game.battle) return undefined;
     w.left -= 1;
-    if (w.left > 0) return [3, 1].includes(w.left) ? { events: [{ type: 'wakestormNear', left: w.left }] } : undefined;
+    if (w.left > 0) return [WAKESTORM.shake, 3, 1].includes(w.left) ? { events: [{ type: 'wakestormNear', left: w.left }] } : undefined;
     return { events: strike(game), interrupt: { reason: 'wakestorm' } };
   };
 }

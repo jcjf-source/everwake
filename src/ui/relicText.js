@@ -25,7 +25,8 @@ export const describeRelicHeading = (slotted, slots) => `Relics · ${slotted}/${
  * `relics`): `[{ index, relic, name, detail, slotted, button: { text, label, action }, enabled, note }]`.
  */
 export function relicRows(relics) {
-  return relics.map((r) => {
+  // Those slotted first, together, then the rest; each in the order it is carried (the sort is stable).
+  return [...relics].sort((a, b) => Number(b.slotted) - Number(a.slotted)).map((r) => {
     const name = relicName(r.id);
     const verb = r.slotted ? 'Unslot' : 'Slot';
     const note = r.check.ok ? null : relicRefusalNote(r.check.reason);

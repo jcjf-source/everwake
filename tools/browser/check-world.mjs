@@ -2,7 +2,7 @@
  * Browser smoke check of the current build, on each viewport in cdp.mjs:
  * the page loads clean and its HUD fits, the core flows work (a step, a
  * route walked, Wait, a site's scene opened and answered, a battle opened
- * and played, the Pack, Map and Journal dialogs, a return to the sanctuary
+ * and played, the Pack, Map and Log dialogs, a return to the sanctuary
  * and setting out again), and a reload resumes the saved game.
  *
  * It checks that things *happen* (the turn moves, the player moves, a
@@ -595,17 +595,24 @@ async function verifyWanderer(name) {
   })()`);
   check(words.left >= 0 && words.right <= words.vw && words.top >= 0 && words.bottom <= words.vh && words.under.length === 0,
     `its words are on screen and cover no control (${Math.round(words.left)}–${Math.round(words.right)} of ${words.vw}) ${words.under.join(', ')}`);
-  check(await ev(`!document.getElementById('quests').hidden && document.querySelectorAll('#quests .hud-quest[data-done="false"]').length === 2`), 'the first quests are on the map, neither done');
+  check(await ev(`!document.getElementById('quests') && document.getElementById('log-button').hasAttribute('data-badge')`), 'the status panel has no quests, and the Log is marked');
+  await clickEl('#log-button');
+  check(await ev(`!document.getElementById('log-quests').hidden && document.getElementById('log-journal').hidden && document.querySelectorAll('#log-quests .log-quest[data-done="false"]').length === 2`), 'the Log opens on the first quests, neither done');
+  await clickEl('#log-tab-journal');
+  check(await ev(`document.getElementById('log-quests').hidden && !document.getElementById('log-journal').hidden && document.querySelectorAll('#journal-list .journal-entry').length > 0 && !document.getElementById('log-button').hasAttribute('data-badge')`), 'its Journal tab shows the places found, and the mark is gone');
+  if (shotDir) await s.wait(700); // its entrance is over
+  await shot(`${name}-log`);
+  await pressEscape();
   await clickEl('#pack-button');
   const stats = await text('pack-stats');
   check(/Attack 7 · Defence 1 · Focus 3/.test(stats), `the pack shows a Hunter's attack: "${stats}"`);
   await pressEscape();
 }
 
-/** The Pack, Map and Journal dialogs open and close. */
+/** The Pack, Map and Log dialogs open and close. */
 async function verifyDialogs() {
   await load();
-  for (const [button, dialog] of [['#pack-button', 'pack-dialog'], ['#map-button', 'map-dialog'], ['#journal-button', 'journal-dialog']]) {
+  for (const [button, dialog] of [['#pack-button', 'pack-dialog'], ['#map-button', 'map-dialog'], ['#log-button', 'log-dialog']]) {
     await clickEl(button);
     const opened = await isOpen(dialog);
     await pressEscape();

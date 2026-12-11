@@ -8,8 +8,8 @@
  *
  * The turn pipeline (core/game.js) hands each turn's events to `questsIn`,
  * which marks what they finish and returns a `questDone { quest, insight }`
- * event for each. The map shows them as a tracker (ui/questText.js) until
- * both are done. Simulation only (no DOM).
+ * event for each. The Log lists them (ui/questText.js, ui/logPanel.js).
+ * Simulation only (no DOM).
  */
 
 /** The quests, in the order they are shown. */

@@ -1,9 +1,9 @@
 /**
- * The quest tracker: a new wanderer's first quests (systems/quests.js) on
- * the map, above the Wake bar (ui/hud.js showQuests), each with a box that
- * ticks gold when it is done. It stays while an expedition is under way and
- * goes for good once every quest is done. It replaced the brief ("Before you
- * go far"), so each quest carries the line of advice that goes with it.
+ * The Log's quests (ui/logPanel.js): a new wanderer's first quests
+ * (systems/quests.js), each with the line of advice that goes with it and
+ * what it pays. They stay in the Log once done, ticked. They were once a
+ * tracker in the status panel over the map; now the Log's button carries a
+ * mark until they have been looked at (main.js).
  * Pure; unit tested.
  */
 import { QUESTS, QUEST_IDS, questsDone } from '../systems/quests.js';
@@ -15,15 +15,13 @@ const HOW = Object.freeze({
 });
 
 /**
- * The tracker: `{ title, quests: [{ id, title, how, insight, done }] }`, or
- * null when there is none to show (no expedition under way, or every quest done).
+ * The quests as the Log lists them: `{ quests: [{ id, title, how, insight, done }], left, note }`.
+ * `left` is how many are still to do; `note` is the line under the heading.
  */
-export function questTracker(game) {
-  if (game.expedition?.status !== 'active') return null;
+export function questLog(game) {
   const done = questsDone(game);
-  if (QUEST_IDS.every((id) => done.includes(id))) return null;
-  return {
-    title: 'Quests',
-    quests: QUEST_IDS.map((id) => ({ id, title: QUESTS[id].title, how: HOW[id], insight: QUESTS[id].insight, done: done.includes(id) })),
-  };
+  const quests = QUEST_IDS.map((id) => ({ id, title: QUESTS[id].title, how: HOW[id], insight: QUESTS[id].insight, done: done.includes(id) }));
+  const left = quests.filter((q) => !q.done).length;
+  const note = left === 0 ? 'Every quest is done.' : left === quests.length ? 'Each pays insight when it is done.' : `${left} still to do.`;
+  return { quests, left, note };
 }

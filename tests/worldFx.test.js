@@ -129,3 +129,31 @@ test('when a turn holds several, the weightiest is the one shown', () => {
   kinds.push(momentOf([{ type: 'wakeBand', band: 'restless' }]).kind);
   for (const k of kinds) assert.ok(MOMENT_ORDER.includes(k), k);
 });
+
+test('gear a turn brings: its own sound in place of the reward notes, and a title for a rare piece or better', async () => {
+  const { gearCounts, gearGained } = await import('../src/ui/gearNews.js');
+  const { ITEM_IDS, rarityOf, itemDef } = await import('../src/data/items.js');
+  const gearIds = ITEM_IDS.filter((id) => rarityOf(id));
+  const common = gearIds.find((id) => rarityOf(id) === 'common');
+  const rare = gearIds.find((id) => ['rare', 'epic', 'legendary'].includes(rarityOf(id)));
+  assert.ok(common && rare);
+  const supply = ITEM_IDS.find((id) => !rarityOf(id));
+  const before = gearCounts({ items: { [common]: 1, [supply]: 3 }, equipped: { weapon: common, armor: null } });
+  assert.deepEqual(before, { [common]: 2 }, 'carried and worn, and only gear');
+  // Wearing a piece moves it: nothing gained.
+  assert.deepEqual(gearGained(before, gearCounts({ items: { [supply]: 5 }, equipped: { weapon: common, armor: common } })), []);
+  const gained = gearGained(before, gearCounts({ items: { [common]: 2, [rare]: 1 }, equipped: { weapon: common } }));
+  assert.deepEqual(gained.map((g) => [g.id, g.count]), [[rare, 1], [common, 1]], 'rarest first');
+
+  const picked = [{ type: 'rewardPicked', choice: 0 }];
+  assert.deepEqual(worldSounds({ type: 'eventPick' }, picked, { gear: 1 }).map((s) => s.name), ['gear']);
+  assert.deepEqual(worldSounds({ type: 'eventPick' }, picked).map((s) => s.name), ['reward']);
+  assert.ok(SOUND_NAMES.includes('gear'));
+
+  assert.equal(momentOf([], { gear: gained.filter((g) => g.id === common) }), null, 'a common piece has no title');
+  const m = momentOf([], { gear: gained });
+  assert.deepEqual([m.kind, m.title, m.tone], ['gear', itemDef(rare).name, 'gold']);
+  assert.match(m.kicker, /^(Rare|Epic|Legendary) gear/);
+  assert.equal(momentOf([{ type: 'houndSlain' }], { gear: gained }).kind, 'hound', 'a weightier moment still wins');
+  assert.ok(MOMENT_ORDER.includes('gear'));
+});
