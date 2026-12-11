@@ -1265,7 +1265,7 @@ async function boot() {
     // A Heart carried: named in the status panel, with what it is and what to do behind a hover or a tap.
     hud.showCarried(game.expedition.status === 'active' ? anomalyText.carriedHeartCard(game.expedition.heart ?? null, wakingNow,
       wakingNow ? hexDistance(game.player.position, wakingNow.heart) : 0, { houndSlain: !!game.expedition.hound?.slain }) : null);
-    wakeBar.show({
+    const wakeNow = {
       wake: wakeText.wakeShown(wake), // in steps, never the exact count (ui/wakeText.js)
       band: bandAt(wake).id,
       text: wakeText.describeWake(wake),
@@ -1280,10 +1280,13 @@ async function boot() {
       weather: (heartNow?.urgent ? heartNow : null) ?? wakestormText.wakestormLine(wakestormOf(game)) ?? heartNow
         ?? (game.expedition.status === 'active' && (wNow.kind !== 'clear' || wForecast) && weatherMatters(wNow.kind)
           ? weatherText.weatherLine(wNow.kind, wForecast) : null),
-    });
+    };
+    wakeBar.show(wakeNow);
+    battleWake.show(wakeNow); // the same meter at the top of a fight
     if (bandCrossed) {
       bandCrossed = false;
       wakeBar.flash();
+      battleWake.flash();
     }
   }
 
@@ -1552,6 +1555,9 @@ async function boot() {
     home: document.getElementById('home-estimate'),
     weather: document.getElementById('weather-line'),
   });
+  // The Wake at the top of a fight: the meter alone (no way home to plan from inside one).
+  const battleWakeMeter = document.getElementById('battle-wake');
+  const battleWake = createWakeBar({ root: battleWakeMeter, meter: battleWakeMeter, text: document.getElementById('battle-wake-text') });
   // The Home line plans the walk home: the same as a tap on the sanctuary, which is seldom on screen
   // (a route shown, its cost told, and a second press or a tap on it walks it).
   document.getElementById('home-estimate').addEventListener('click', () => {

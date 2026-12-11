@@ -620,6 +620,11 @@
       <div class="battle-top">
         <h2 id="battle-title" tabindex="-1" autofocus>Battle</h2>
         <p id="battle-turn" class="battle-top__turn"></p>
+        <!-- The Wake, as on the map (ui/wakeBar.js): a fight wakes the land too. -->
+        <div id="battle-wake" class="wake-bar__meter battle-wake" role="meter" aria-label="Wake" aria-valuemin="0" aria-valuemax="100">
+          <span class="wake-bar__marks" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span id="battle-wake-text" class="wake-bar__text"></span>
+        </div>
         <p id="battle-terms" class="battle-terms" aria-label="What this place does to the fight"></p>
         <p id="battle-status" class="battle-sr" role="status"></p>
       </div>

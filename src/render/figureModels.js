@@ -187,18 +187,18 @@ function canine({ coat, legs, belly, eyes = null, spines = null }) {
   return out;
 }
 
-/** A gaunt, bipedal crimson werewolf Hound with shaggy dark mane, glowing ember eyes, and splayed claws. */
+/** A gaunt, bipedal oxblood werewolf Hound (a deep red: the bright crimson read as comical) with shaggy dark mane, glowing ember eyes, and splayed claws. */
 function hound() {
-  const skin = C(132, 34, 38);
-  const dark = C(86, 22, 26);
-  const mane = C(44, 14, 18);
+  const skin = C(70, 12, 18);
+  const dark = C(44, 9, 13);
+  const mane = C(26, 8, 11);
   const claw = C(178, 158, 148);
   const eye = C(255, 88, 32);
   const out = [
     part(cyl(0.072, 0.044, 0.21, 0.015, 0.40, 0, { seg: 7, rz: -0.14 }), skin),
     part(ico(0.082, 0.068, 0.092, 0.028, 0.505, 0), mane),
     part(ico(0.056, 0.048, 0.052, 0.09, 0.514, 0), dark),
-    part(cone(0.032, 0.125, 0.165, 0.485, 0, { seg: 5, rz: -PI / 2 - 0.35 }), C(148, 44, 42)),
+    part(cone(0.032, 0.125, 0.165, 0.485, 0, { seg: 5, rz: -PI / 2 - 0.35 }), C(82, 18, 20)),
     part(ico(0.013, 0.012, 0.013, 0.226, 0.462, 0), C(18, 12, 14)),
     part(cone(0.022, 0.14, -0.105, 0.24, 0.025, { seg: 5, rz: 2.3 }), mane),
   ];

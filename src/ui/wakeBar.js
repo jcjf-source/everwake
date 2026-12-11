@@ -29,7 +29,8 @@ export function gainOf(from, to) {
 }
 
 /**
- * @param {{ root: HTMLElement, meter: HTMLElement, text: HTMLElement, home: HTMLElement, weather?: HTMLElement | null }} el
+ * @param {{ root: HTMLElement, meter: HTMLElement, text: HTMLElement, home?: HTMLElement | null, weather?: HTMLElement | null }} el
+ *   `home` and `weather` may be left out: the battle's bar is the meter alone (`root` is then the meter).
  */
 export function createWakeBar(el) {
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
@@ -79,12 +80,14 @@ export function createWakeBar(el) {
       if (el.meter.dataset.band !== v.band) el.meter.dataset.band = v.band;
       el.meter.setAttribute('aria-valuenow', String(v.wake));
       if (el.meter.getAttribute('aria-valuetext') !== v.label) el.meter.setAttribute('aria-valuetext', v.label);
-      setText(el.home, v.home);
-      // In full, where the line is cut short; and what pressing it does.
-      const title = v.walk ? `${v.home} · press to plan the walk home` : v.home;
-      if (el.home.title !== title) el.home.title = title;
-      if ('disabled' in el.home) el.home.disabled = !v.walk;
-      el.home.toggleAttribute('data-danger', Boolean(v.danger));
+      if (el.home) {
+        setText(el.home, v.home);
+        // In full, where the line is cut short; and what pressing it does.
+        const title = v.walk ? `${v.home} · press to plan the walk home` : v.home;
+        if (el.home.title !== title) el.home.title = title;
+        if ('disabled' in el.home) el.home.disabled = !v.walk;
+        el.home.toggleAttribute('data-danger', Boolean(v.danger));
+      }
       if (el.weather) {
         el.weather.hidden = !v.weather;
         if (v.weather) {

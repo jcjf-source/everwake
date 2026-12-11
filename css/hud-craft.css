@@ -976,3 +976,28 @@ button.wake-bar__home:disabled {
   .wake-bar { padding: 0.35rem 0.5rem; }
   .hud-status--health { padding-block: 0.15rem; }
 }
+
+/* ---------------------------------------------------------------- the Wake at the top of a fight
+   The map's meter (above), alone. Wide and tall enough: centred over the picture. An upright phone: a row
+   of its own under the title, short of Flee, the band without its lean. A short screen (a phone on its
+   side), where the enemies' names stand at the top: small, beside the turn, over the wanderer's side. */
+.battle-wake {
+  flex: 1 1 100%;
+  margin: 0.15rem 5rem 0 0;
+  padding: 0.12rem 0.6rem;
+  font-size: var(--fs-m);
+  text-align: center;
+  align-self: center;
+}
+.battle-wake .wake-bar__lean { display: none; }
+.battle-wake[data-crossed] { animation: wake-crossed 1.2s ease-out; }
+@media (max-height: 499px) {
+  .battle-wake { flex: 0 1 8rem; margin: 0 auto 0 0; font-size: var(--fs-s); }
+}
+@media (min-width: 700px) and (min-height: 500px) {
+  .battle-wake { position: absolute; top: 0.55rem; left: 50%; translate: -50% 0; width: min(20rem, 34vw); margin: 0; }
+  .battle-wake .wake-bar__lean { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-wake[data-crossed] { animation: none; border-color: rgba(230, 90, 90, 1); }
+}

@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Wake in a fight, a darker Hound, no shapes on the sanctuary
+- **The Wake's meter is at the top of a fight**: the map's own bar (its band, fill and marks), so a fight does not hide how awake the land is. Centred over the picture on a wide screen (with its lean, "Quiet · beginning to stir"); a row under the title on an upright phone; small, beside the turn, on a phone on its side, where the enemies' names stand at the top. It flashes on a band crossing as the map's does. `#battle-wake` (index.html), a second `createWakeBar` with the meter alone (`home` is now optional, ui/wakeBar.js), `showWakeBar` (main.js), `.battle-wake` (css/hud-craft.css).
+- **The Hound is a deep oxblood**, not a bright crimson (it read as comical): skin 70,12,18 (was 132,34,38), and its dark parts, mane and snout to match; the eyes and claws are as they were. Changed in the model file's materials (assets/models/everwake-figures.glb), in `tools/blender/build_models.py` and in the fallback (render/figureModels.js). The `.blend` file was not rebuilt (no Blender here): the next build from the script gives the same colours.
+- **No gold shape is drawn over a sanctuary landmark**, hovered or open (`.ss-hit` keeps no fill or stroke, and an open station has no gold drop shadow; css/sanctuary.css). The pointer, the label's lift and the dimmed rest of the painting still say which it is.
+
 ### A Heart carried is told plainly
 - **A chip at the foot of the status panel** while you carry a Heart: its gem in the Heart's colour, "Carrying the Unrippled" and "Bring it home to keep it". A hover, a tap or keyboard focus opens a card: what it is, what to do (carry it to sanctuary ground), what it does once kept, how near the waking ground is, that the Hound hunts you, and what a fall does to it.
 - The line under the Wake bar reads "the Hound hunts you · bring it home to keep it" (was "the Hound knows · get it home").

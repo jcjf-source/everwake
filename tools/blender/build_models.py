@@ -579,11 +579,11 @@ def build_hound(m):
     elongated downward-angled wolf snout, swept pointed ears, glowing ember eyes,
     digitigrade legs with ankle fur tufts, and long spindly arms ending in wicked splayed claws.
     """
-    skin = make_mat("hound_skin", (132, 34, 38), roughness=0.45)
-    dark = make_mat("hound_dark", (86, 22, 26), roughness=0.52)
-    mane = make_mat("hound_mane", (44, 14, 18), roughness=0.92)
-    mane_hi = make_mat("hound_mane_hi", (64, 18, 22), roughness=0.88)
-    snout_mat = make_mat("hound_snout", (148, 44, 42), roughness=0.5)
+    skin = make_mat("hound_skin", (70, 12, 18), roughness=0.45)
+    dark = make_mat("hound_dark", (44, 9, 13), roughness=0.52)
+    mane = make_mat("hound_mane", (26, 8, 11), roughness=0.92)
+    mane_hi = make_mat("hound_mane_hi", (36, 9, 13), roughness=0.88)
+    snout_mat = make_mat("hound_snout", (82, 18, 20), roughness=0.5)
     nose = make_mat("hound_nose", (18, 12, 14), roughness=0.35)
     claw = make_mat("hound_claw", (178, 158, 148), roughness=0.5)
     eye = make_mat("hound_eye", (255, 88, 32), glow=1.0)
