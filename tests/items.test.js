@@ -311,7 +311,7 @@ test('off-hand pieces and charms: worn in their slots, they add to the stats, th
   for (const id of offhands) assert.ok(Object.keys(ITEMS[id].battleCards ?? {}).length > 0, `${id} gives a card`);
   for (const id of charms) assert.ok(!ITEMS[id].battleCards && Object.keys(ITEMS[id].rules).length === 1, `${id}: one passive, no cards`);
   for (const id of [...offhands, ...charms]) assert.deepEqual(validateItem(ITEMS[id]), [], id);
-  assert.equal(itemText.describeSlot('offhand', 'buckler'), 'Off-hand: Buckler (+1 defense, +2 block from Guard)');
+  assert.equal(itemText.describeSlot('offhand', 'buckler'), 'Off-hand: Buckler (+1 defence, +2 block from Guard)');
   assert.match(itemText.describeSlot('charm', 'haresFoot'), /^Charm: Hare’s foot/);
 });
 

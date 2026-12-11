@@ -411,7 +411,7 @@ export function describeSceneEvent(e) {
 
 /** What each pool's pick says above its choices. */
 export const POOL_TEXT = Object.freeze({
-  satchel: 'Take one.',
+  satchel: 'A few useful things. Take one.',
   cache: 'A cache someone meant to come back for. Take one thing.',
   reliquary: 'Old things, set aside with care. Take one.',
   materials: 'More than you can carry. Take one bundle.',
@@ -483,7 +483,8 @@ export function choiceText(c, ctx) {
     // and how many you would have.
     const plain = (id) => itemKind(id) === 'material' || itemKind(id) === 'sample';
     // (A weapon also says its Attack and its skill: they are what it changes in a fight.)
-    const said = ids.filter((id) => !plain(id)).map((id) => `${itemNoun(id)} ${effectText(id)}${weaponBar(id) ? ` · ${weaponBar(id).text}` : ''}`);
+    // (The thing's name goes before what it does only when the bundle holds more than one thing: the title has said it.)
+    const said = ids.filter((id) => !plain(id)).map((id) => `${ids.length > 1 ? `${itemNoun(id)} ` : ''}${effectText(id)}${weaponBar(id) ? ` · ${weaponBar(id).text}` : ''}`);
     for (const id of ids.filter(plain)) {
       const have = ctx.carried?.(id);
       const uses = usedFor(id);
@@ -498,7 +499,8 @@ export function choiceText(c, ctx) {
     return { text: `${def?.name ?? idName(c.card)} · ${uses}`, detail: `${def?.about ?? ''}${ctx.pouchFull ? ' Your pouch is full: you would leave it.' : ''}`.trim() };
   }
   // A way further in (going deeper): what can be seen of the room from here, and the mark of what it holds.
-  if (c.room) return { text: EVENTS.byId[c.room]?.hint ?? 'A way on.', detail: prizeText(c.room) };
+  // (A tile's title is a heading: no full stop.)
+  if (c.room) return { text: (EVENTS.byId[c.room]?.hint ?? 'A way on').replace(/\.$/, ''), detail: prizeText(c.room) };
   if (c.technique) {
     const def = cardAs(c.technique, ctx.honed?.(c.technique));
     // (Its rarity is on its card and its tag's colour: the title says only its name and cost.)
@@ -619,7 +621,7 @@ export function pickView(pick, ctx) {
     text: pick.spoils ? SUPPLIES_TEXT : POOL_TEXT[pick.pool] ?? 'You can take one.',
     choices,
     skip: pick.pool === 'rooms' ? { text: 'Leave', label: 'Leave this place' }
-      : pick.pool === 'technique' ? { text: 'Skip (+2 HP, +2 insight)', label: 'Skip technique to recover 2 health and gain 2 insight' }
+      : pick.pool === 'technique' ? { text: 'Take none · +2 health, +2 insight', label: 'Skip technique to recover 2 health and gain 2 insight' }
       : { text: 'Take nothing', label: 'Take nothing and go on' },
   };
 }

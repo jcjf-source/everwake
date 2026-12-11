@@ -152,14 +152,14 @@
   color: #f7ebd2;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
   border: 1px solid rgba(184, 152, 84, 0.42);
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   box-shadow:
     inset 0 2px 4px rgba(0, 0, 0, 0.65),
     inset 0 -1px 0 rgba(255, 235, 200, 0.08),
     0 1px 0 rgba(255, 255, 255, 0.05);
   background:
     linear-gradient(to right, transparent calc(var(--hp, 1) * 100%), #0d1311 0) no-repeat,
-    linear-gradient(180deg, #b2523d 0%, #8f3a2a 70%, #742c1f 100%);
+    linear-gradient(180deg, #8a4636 0%, #6f3327 70%, #5a281f 100%); /* full health is a quiet red; low health (below) the full brick */
 }
 .hud-status--health[data-low] {
   border-color: rgba(232, 118, 92, 0.9);
@@ -188,7 +188,7 @@
   gap: 0.2rem 0.8rem;
   background: rgba(9, 14, 12, 0.5);
   border: 1px solid rgba(163, 175, 168, 0.14);
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
   font-size: var(--fs-s);
 }
@@ -239,7 +239,7 @@
 .hud-quest[data-done="true"] .hud-quest__box {
   border-color: #f4df9e;
   background: radial-gradient(circle at 38% 35%, #f7e1a2, #b88f3b 75%);
-  box-shadow: inset 0 1px 0 rgba(255, 250, 232, 0.5), 0 0 0 1px #090e0c;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 232, 0.5), 0 0 0 1px var(--craft-obsidian);
 }
 .hud-quest[data-done="true"] .hud-quest__box::after {
   left: 50%;
@@ -262,7 +262,7 @@
   padding: 0;
   font-family: var(--font-display);
   font-size: var(--fs-s);
-  font-weight: 600;
+  font-weight: 400; /* the face has no bold italic: 600 was smeared by the browser */
   font-style: italic;
   color: var(--craft-brass-hi);
   background: none;
@@ -392,11 +392,13 @@
  * little larger in the room the ring took. A drawn (SVG) icon keeps the ringed plate above.
  */
 .hud-button--pack .hud-button__icon:has(> img.icon-art--img),
+.hud-button--heal .hud-button__icon:has(> img.icon-art--img),
 .hud-button--gather .hud-button__icon:has(> img.icon-art--img) {
   background: none;
   box-shadow: none;
 }
 .hud-button--pack .hud-button__icon > img.icon-art--img,
+.hud-button--heal .hud-button__icon > img.icon-art--img,
 .hud-button--gather .hud-button__icon > img.icon-art--img {
   width: 124%;
   height: 124%;
@@ -439,7 +441,7 @@
   --fill-bot: #47633b;
   padding: 0.3rem 0.75rem;
   border: 1px solid rgba(184, 152, 84, 0.42);
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   box-shadow:
     inset 0 2px 5px rgba(0, 0, 0, 0.78),
     inset 0 -1px 0 rgba(255, 240, 200, 0.08);
@@ -454,14 +456,17 @@
 
 /* Engraved quarter-marks */
 .wake-bar__marks i {
-  top: 0;
+  /* Ticks along the foot of the meter, clear of the band's name. */
+  top: auto;
   bottom: 0;
+  height: 32%;
   width: 2px;
   background: linear-gradient(90deg, rgba(9, 14, 12, 0.75) 50%, rgba(240, 224, 180, 0.28) 50%);
 }
 
 /* Home line: understated engraved inscription instead of a rounded SaaS pill */
 button.wake-bar__home {
+  justify-self: start; /* as wide as its words (the row is a grid) */
   min-height: 1.75rem;
   padding: 0.08rem 0.4rem 0.1rem 0.1rem;
   font-family: var(--font-display);
@@ -516,7 +521,8 @@ button.wake-bar__home:disabled {
 .world-dialog::backdrop {
   background: rgba(5, 9, 8, 0.74);
 }
-.pack-heading {
+.pack-heading,
+.journal-agenda__heading {
   font-family: var(--font-display);
   letter-spacing: 0.16em;
 }
@@ -631,7 +637,7 @@ button.wake-bar__home:disabled {
   letter-spacing: 0.16em;
   background: rgba(10, 15, 13, 0.68);
   border: 1px solid color-mix(in srgb, var(--accent) 36%, rgba(201, 169, 92, 0.22));
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   backdrop-filter: blur(4px);
   text-shadow: 0 1px 2px rgba(5, 9, 8, 0.95);
 }
@@ -759,7 +765,7 @@ button.wake-bar__home:disabled {
   color: #f4e3b8;
   background: linear-gradient(180deg, #2a362f 0%, #151d18 100%);
   border: 1px solid color-mix(in srgb, var(--nature) 55%, var(--craft-brass));
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   box-shadow:
     inset 0 1px 0 rgba(246, 232, 196, 0.18),
     inset 0 -2px 0 rgba(7, 11, 9, 0.72),
@@ -794,13 +800,16 @@ button.wake-bar__home:disabled {
   letter-spacing: 0.015em;
   color: #f1e7ce;
 }
+/* What a choice rests on is never under --fs-s (main.css). */
 .event-option__risk {
-  font-size: var(--fs-xs);
-  line-height: 1.25;
+  font-size: var(--fs-s);
+  line-height: 1.3;
 }
 .event-option__need {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-s);
 }
+/* A locked option's words are greyed with the rest of it. */
+.event-option[aria-disabled="true"] .event-option__label { color: var(--fog); }
 
 /* Compact stamped slate tokens inside event options. */
 .event-option__chips {
@@ -808,9 +817,9 @@ button.wake-bar__home:disabled {
   gap: 0.25rem 0.3rem;
 }
 .event-option .chip {
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   padding: 0.08rem 0.4rem 0.08rem 0.3rem;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-s);
   line-height: 1.2;
   background: color-mix(in srgb, var(--tone) 9%, #0e1411);
   border: 1px solid color-mix(in srgb, var(--tone) 38%, rgba(201, 169, 92, 0.14));
@@ -826,7 +835,7 @@ button.wake-bar__home:disabled {
 /* Compact right-side medallion + tag. */
 .event-option__side {
   width: auto;
-  min-width: 3.6rem;
+  min-width: 4.4rem;
   gap: 0.14rem;
 }
 .event-option__mark {
@@ -848,8 +857,8 @@ button.wake-bar__home:disabled {
 }
 .event-option__tag {
   font-family: var(--font-display);
-  font-size: 0.62rem;
-  letter-spacing: 0.12em;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.1em;
 }
 
 /* Reward picks & outcome panel: consistent frosted carved-slate plates. */
@@ -871,12 +880,15 @@ button.wake-bar__home:disabled {
   border-color: var(--kind);
   background: var(--craft-grain), linear-gradient(135deg, rgba(45, 58, 51, 0.95) 0 46%, rgba(32, 43, 37, 0.95) 46%);
 }
+/* A quiet button, solid: dashes mean "maybe" (a chip) or "locked" (an option). */
 .event-option--skip {
-  min-height: 2.6rem;
+  min-height: var(--tap);
   background: rgba(14, 20, 17, 0.76);
-  border: 1px dashed rgba(163, 175, 168, 0.34);
+  border: 1px solid rgba(163, 175, 168, 0.34);
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
 }
+.event-option--skip .event-option__label { color: #c9d0c8; }
+.event-option--skip:hover .event-option__label { color: var(--cream-50); }
 .event-outcome {
   padding: 0.7rem 0.95rem 0.8rem 1rem;
   border-left: 2px solid color-mix(in srgb, var(--accent) 82%, var(--craft-brass));
@@ -902,7 +914,7 @@ button.wake-bar__home:disabled {
 #seed-create,
 .world-dialog .hud-button--danger {
   min-width: 8.5rem;
-  min-height: 2.6rem;
+  min-height: var(--tap);
   padding: 0 1.3rem;
   font-size: var(--fs-m);
   font-weight: 600;
@@ -972,7 +984,7 @@ button.wake-bar__home:disabled {
   }
   .event-dialog[data-stage="pick"] .world-dialog__form,
   .event-dialog[data-stage="taken"] .world-dialog__form {
-    padding-top: clamp(6rem, 16vh, 8.5rem);
+    padding-top: 4.4rem; /* just under the kicker, as on a wide screen: the tiles and the skip button need the height */
   }
   .event-option:not(.event-pick) {
     gap: 0.55rem;
@@ -1017,4 +1029,41 @@ button.wake-bar__home:disabled {
   button.wake-bar__home {
     transition: none;
   }
+}
+
+/* ================================================================ The second polish pass (map and HUD)
+ * This sheet loads after main.css and polish.css, so their small-screen rules for the same selectors lost to
+ * the plates above: they are said again here.
+ */
+.hud-actions-row { align-items: stretch; } /* Attack beside Gather: one height */
+.hud-readout.is-kept { color: var(--gold-300); box-shadow: none; } /* the line in gold (it has no box now) */
+.inv-item { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-size: var(--fs-m); }
+.hint__close:hover { border-color: var(--craft-brass-hi); }
+@media (pointer: coarse) {
+  .hud-clock .hud-button { min-height: var(--tap); }
+}
+@media (max-width: 420px) {
+  .hud-button--menu { padding: 0; }
+  .hud-button--menu svg { flex: none; }
+}
+/* An upright phone: the view buttons stand beside the status panel (which leaves that lane free), not centred
+   where the action buttons and hints rise over them; the heals go two across, so the Pack stays clear below. */
+@media (max-width: 520px) and (min-height: 501px) {
+  .hud-zoom { top: calc(max(0.7rem, env(safe-area-inset-top)) + var(--tap) + 0.5rem); transform: none; }
+  .hud-pack { align-items: flex-start; }
+  .hud-heal { display: grid; grid-template-columns: repeat(2, 2.9rem); gap: 0.3rem; }
+  .hud-heal[hidden] { display: none; }
+  .hud-button--heal { width: 2.9rem; min-height: var(--tap); padding: 0.2rem 0 0.15rem; flex-direction: column; justify-content: center; font-size: var(--fs-xs); }
+  .hud-button--use.has-icon .hud-button__icon { width: 1.8rem; height: 1.8rem; }
+}
+/* A phone's readout: two lines, so a route's cost is not cut off; held at that height so the stack does not jump. */
+@media (max-width: 480px) {
+  .hud-readout { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-wrap: balance; min-height: calc(2 * 1.35em + 0.4rem); }
+}
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  .hud-button--pack { width: 4rem; height: 4.4rem; }
+  .hud-button--pack .hud-button__icon { width: 2.8rem; height: 2.8rem; }
+  .hud-button--gather.has-icon { min-height: var(--tap); padding: 0.15rem 1rem 0.15rem 0.3rem; font-size: var(--fs-m); gap: 0.5rem; }
+  .wake-bar { padding: 0.35rem 0.5rem; }
+  .hud-status--health { padding-block: 0.15rem; }
 }

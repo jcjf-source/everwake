@@ -75,7 +75,7 @@
   .event-option:not(.event-pick) .event-option__side .event-option__mark { width: 2.1rem; height: 2.1rem; }
   .event-option:not(.event-pick) .event-option__side .event-option__tag { display: none; }
   .event-option:not(.event-pick) .event-option__body { padding-right: 2.5rem; }
-  .event-option__chips .chip { font-size: var(--fs-xs); padding: 0.12rem 0.5rem 0.12rem 0.38rem; }
+  .event-option__chips .chip { padding: 0.12rem 0.5rem 0.12rem 0.38rem; }
 }
 
 /* ================================================================ the sanctuary's tabs and foot */
@@ -134,8 +134,9 @@
 
 /* ================================================================ one hover, one press */
 /* What can be pressed lightens a shade and lights its edge, at one speed. */
-.tabs__tab, .journal-agenda__row, .journal-entry, .battle-term, .chip, .event-more, .battle-pile {
-  transition: background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast);
+/* (Not the piles: their lift on hover is their own transition. The shadow is the chosen tab's underline.) */
+.tabs__tab, .journal-agenda__row, .journal-entry, .battle-term, .chip, .event-more {
+  transition: background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast), box-shadow var(--dur-med) var(--ease-out);
 }
 .tabs__tab:hover:not([aria-selected="true"]) { background: var(--surface-hover); color: var(--cream-50); }
 .journal-agenda__row:hover, .journal-entry:hover { background: var(--surface-hover); }
@@ -173,7 +174,7 @@
 .battle-card__kw { color: var(--gold-hi); }
 /* A card you can play now: a gold rim, so the hand reads at a glance. */
 .battle-hand .battle-card[data-key]:not([data-disabled]):not(.is-fading):not(.is-waiting) {
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2px rgba(236, 208, 140, 0.8), 0 8px 18px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2px rgba(236, 208, 140, 0.8), var(--elev-card);
 }
 
 /* Plates: no frame (css/battle.css). */
@@ -183,9 +184,10 @@
 /* Health: flat and squared off, framed, and a pale trail that shows the chunk just lost before it catches up. The fill is one colour, a darker band at its foot for weight. */
 .battle-bar { width: 92%; height: 20px; min-height: 20px; border-radius: var(--r-xs); background: #141b18; border: 2px solid #0a0f0d; box-shadow: 0 0 0 1px rgba(232, 223, 200, 0.4), 0 2px 6px rgba(0, 0, 0, 0.6); }
 .battle-bar s { position: absolute; inset: 0 auto 0 0; background: #f4e2b0; opacity: 0.85; text-decoration: none; transition: width 0.5s ease-out 0.35s; }
-.battle-bar i { background: #c0563f; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.16); }
-.battle-plate--you .battle-bar i { background: #6f9e69; }
-.battle-bar b { line-height: 16px; }
+/* Fills dark enough for the number on them (5.3:1 and 4.6:1 with the cream). */
+.battle-bar i { background: #a64a36; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.16); }
+.battle-plate--you .battle-bar i { background: #4f7a4b; }
+.battle-bar b { line-height: 16px; color: var(--cream-50); }
 @media (prefers-reduced-motion: reduce) { .battle-bar s { transition: none; } }
 
 /* The turn passing: a ribbon across the scene, in and out. */
@@ -254,12 +256,7 @@
   background: rgba(201, 169, 92, 0.12);
   border: 1px solid var(--gold-line);
 }
-/* A button you can press now is gold-tinted; one you can't stays plain. */
-.sanctuary-dialog .pack-button:not(:disabled):not([aria-pressed="true"]) {
-  background: rgba(201, 169, 92, 0.18);
-  border-color: var(--gold);
-  color: var(--cream-50);
-}
+/* (A button you can press is the slate plate, as in the Pack: no gold buttons. The row's gold hairline says it can be pressed.) */
 .pack-button__cost {
   display: inline-flex;
   align-items: center;
@@ -453,7 +450,7 @@
     0 4px 0 #0b100e,
     0 6px 12px rgba(0, 0, 0, 0.45);
   transform: translateY(-2px);
-  transition: transform 120ms ease, box-shadow 120ms ease, background 160ms ease, border-color 160ms ease;
+  transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease, background 160ms ease, border-color 160ms ease;
 }
 .wanderer__bg:hover:not(:disabled) { border-color: var(--gold); transform: translateY(-3px); }
 .wanderer__bg:active:not(:disabled) {
@@ -477,24 +474,24 @@
 }
 
 .wanderer__bg.is-chosen {
+  /* Lit, not filled: the primary plate's bronze and its bar of brass at the left (no gold slab, no halo). */
   z-index: 1;
-  color: #2a1f08;
-  border: 2px solid #fff0c4;
-  background: linear-gradient(180deg, #f6dd98 0%, #d9b45e 50%, #b38a35 100%);
+  border: 1px solid var(--craft-brass);
+  background: var(--craft-grain), linear-gradient(135deg, rgba(50, 45, 29, 0.94) 0 46%, rgba(30, 28, 19, 0.96) 46%);
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.55),
-    inset 0 -3px 0 rgba(110, 76, 18, 0.55),
-    0 6px 0 #6e4c12,
-    0 10px 22px rgba(0, 0, 0, 0.55),
-    0 0 26px rgba(236, 208, 140, 0.55);
-  transform: translateY(-4px);
+    inset 3px 0 0 var(--craft-brass-hi),
+    inset 0 1px 0 rgba(246, 232, 196, 0.2),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.72),
+    0 4px 0 #0b100e,
+    var(--elev-2);
+  transform: translateY(-2px);
 }
-.wanderer__bg.is-chosen:hover { border-color: #fff0c4; transform: translateY(-5px); }
-.wanderer__bg.is-chosen .pack-row__name { color: #1e1504; text-shadow: 0 1px 0 rgba(255, 248, 225, 0.6); }
-.wanderer__bg.is-chosen .pack-row__detail { color: #3d2e0d; }
+.wanderer__bg.is-chosen:hover { border-color: var(--craft-brass-hi); transform: translateY(-3px); }
+.wanderer__bg.is-chosen .pack-row__name { color: var(--gold-300); text-shadow: none; }
+.wanderer__bg.is-chosen .pack-row__detail { color: var(--parchment); }
 .wanderer__bg.is-chosen .wanderer__bg-mark {
-  background: radial-gradient(circle at 35% 30%, #4a3a12, #1e1504 75%);
-  box-shadow: inset 0 1px 2px rgba(255, 240, 196, 0.35), 0 2px 0 rgba(255, 248, 225, 0.5);
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 0 0 1.5px var(--gold-300);
 }
 .wanderer__bg.is-chosen .wanderer__bg-mark::after {
   content: "";
@@ -503,7 +500,7 @@
   top: 45%;
   width: 0.42rem;
   height: 0.8rem;
-  border: solid #f6dd98;
+  border: solid var(--gold-300);
   border-width: 0 0.2rem 0.2rem 0;
   transform: translate(-50%, -50%) rotate(45deg);
 }
@@ -527,13 +524,13 @@
 .wanderer__swatch {
   background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.35), transparent 45%), var(--swatch);
   box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.4), 0 3px 0 #0b100e, 0 4px 8px rgba(0, 0, 0, 0.45);
-  transition: transform 120ms ease, box-shadow 120ms ease;
+  transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
 }
-.wanderer__swatch--lantern { box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.4), 0 3px 0 #0b100e, 0 0 0.8rem -0.1rem var(--swatch); }
+.wanderer__swatch--lantern { box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.4), 0 3px 0 #0b100e; }
 .wanderer__swatch[aria-checked="true"],
 .wanderer__swatch--lantern[aria-checked="true"] {
   border: 3px solid #fff0c4;
   transform: translateY(-3px) scale(1.12);
-  box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.35), 0 0 0 3px #b38a35, 0 5px 0 #0b100e, 0 0 16px rgba(236, 208, 140, 0.7);
+  box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.35), 0 0 0 3px var(--gold-500), 0 5px 0 #0b100e;
 }
 @media (prefers-reduced-motion: reduce) { .wanderer__swatch { transition: none; } }

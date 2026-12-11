@@ -241,7 +241,7 @@ test('skipping a post-fight technique pick grants +2 HP and +2 Insight', () => {
   assert.ok(offered.length > 0 && game.scene?.pick?.pool === 'technique');
 
   const view = pickView(game.scene.pick, { known: () => true, charges: () => 1, pouchFull: false });
-  assert.match(view.skip.text, /\+2 HP, \+2 insight/);
+  assert.match(view.skip.text, /\+2 health, \+2 insight/);
 
   const events = pickReward(game, null);
   assert.equal(game.player.health, 17);

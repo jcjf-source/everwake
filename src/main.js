@@ -1026,10 +1026,9 @@ async function boot() {
   });
   function showMusicButton(on) {
     if (!musicButton) return;
+    // In the Menu, beside Volume: its row names it, so the button says only its state.
     musicButton.setAttribute('aria-pressed', String(on));
-    const label = on ? 'Music and sound: on (turn them off)' : 'Music and sound: off (turn them on)';
-    musicButton.setAttribute('aria-label', label);
-    musicButton.title = label;
+    musicButton.textContent = on ? 'On' : 'Off';
   }
   showMusicButton(music.on);
   // Sounds (src/audio/sfx.js): one for each kind of thing a card or an enemy does in a fight (ui/battleFx.js),

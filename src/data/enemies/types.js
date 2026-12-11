@@ -49,7 +49,7 @@ export const ENEMY_DEFS = [
     pattern: [attack({ name: 'mob', hits: 3 }), attack({ name: 'mob', hits: 3 }), { kind: 'guard', name: 'wheel', block: 6 }],
     detectRange: 4, leashRange: 7, moveEvery: 1, attackRange: 1,
     trait: { id: 'scatter', name: 'Scatter', about: 'each strike on it after the first in a turn deals 2 less on every hit.', less: 2 },
-    behaviour: 'A flock that strikes three times a turn: armor turns most of it, block soaks the rest. Scatter: each strike on it after the first in a turn deals 2 less.',
+    behaviour: 'A flock that strikes three times a turn: armour turns most of it, block soaks the rest. Scatter: each strike on it after the first in a turn deals 2 less.',
     loot: [[3, { food: 1 }], [1, { herbs: 1 }]],
     habitat: { hills: 0.75, rocky: 0.6, grassland: 0.3 },
   },

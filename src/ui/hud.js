@@ -59,6 +59,12 @@ export function describeSelection(selected, terrain = null, sanctuary = null, { 
  * }} handlers
  */
 export function createHud(el, handlers) {
+  // The status panel's foot, for the Pack and the heals to stay under (css/main.css .hud-pack).
+  const infoPanel = globalThis.document?.querySelector?.('.hud-info');
+  const appRoot = globalThis.document?.getElementById?.('app');
+  if (infoPanel && appRoot && globalThis.ResizeObserver) {
+    new ResizeObserver(() => appRoot.style.setProperty('--info-bottom', `${infoPanel.offsetTop + infoPanel.offsetHeight}px`)).observe(infoPanel);
+  }
   el.coordsToggle.addEventListener('click', () => {
     const on = el.coordsToggle.getAttribute('aria-pressed') !== 'true';
     el.coordsToggle.setAttribute('aria-pressed', String(on));

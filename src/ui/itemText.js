@@ -88,11 +88,11 @@ const RULE_TEXT = Object.freeze({
 /** Passive effects `{ rule: n }` as a list of phrases, in GEAR_RULES order. */
 export const describeRules = (rules) => GEAR_RULES.filter((k) => rules?.[k] > 0).map((k) => RULE_TEXT[k](rules[k]));
 
-/** What a worn item adds: "+2 attack", "+1 defense", "+3 attack, start each fight with Ward 2" (or "" for nothing, or for what cannot be worn). */
+/** What a worn item adds: "+2 attack", "+1 defence", "+3 attack, start each fight with Ward 2" (or "" for nothing, or for what cannot be worn). */
 export function bonusText(id) {
   const d = itemDef(id);
   if (!d || !SLOTS.includes(d.kind)) return '';
-  return [d.attack ? `+${d.attack} attack` : '', d.defense ? `+${d.defense} defense` : '', ...describeRules(d.rules)].filter(Boolean).join(', ');
+  return [d.attack ? `+${d.attack} attack` : '', d.defense ? `+${d.defense} defence` : '', ...describeRules(d.rules)].filter(Boolean).join(', ');
 }
 
 /**
@@ -120,14 +120,14 @@ export function effectText(id) {
   return bonusText(id);
 }
 
-export const SLOT_NAMES = Object.freeze({ weapon: 'Weapon', offhand: 'Off-hand', armor: 'Armor', charm: 'Charm' });
+export const SLOT_NAMES = Object.freeze({ weapon: 'Weapon', offhand: 'Off-hand', armor: 'Armour', charm: 'Charm' });
 
 /** What the gear worn changes in a fight, as one line: "In a fight: +1 energy on the first turn, +2 block from block cards" (or "" for nothing). */
 export const describePassives = (rules) => { const said = describeRules(rules); return said.length ? `In a fight: ${said.join(', ')}` : ''; };
 
-/** "Attack 4 · Defense 1" */
-/** "Attack 6 · Defense 1", and "· Focus 2" (what spells add) when `s.focus` is known. */
-export const describeStats = (s) => `Attack ${s.attack} · Defense ${s.defense}${s.focus === undefined ? '' : ` · Focus ${s.focus}`}`;
+/** "Attack 4 · Defence 1" */
+/** "Attack 6 · Defence 1", and "· Focus 2" (what spells add) when `s.focus` is known. */
+export const describeStats = (s) => `Attack ${s.attack} · Defence ${s.defense}${s.focus === undefined ? '' : ` · Focus ${s.focus}`}`;
 
 /**
  * The HUD inventory line, `[{ id, name, count, cap }]` (`cap`: the most the pack holds, or null): the four gathered

@@ -29,7 +29,7 @@ export function describeLeadEvent(e) {
     case 'leadRevealed': return `You have found it: ${leadName(e.lead).toLowerCase()}`;
     case 'leadTrail': {
       const dir = bearingOf(e.from, e.to);
-      if (e.distance <= 2) return `Very close — fresh signs lie just to the ${dir}`;
+      if (e.distance <= 2) return `Very close: fresh signs lie just to the ${dir}`;
       if (e.distance <= 4) return `Signs of the trail lead ${dir}`;
       return `Faint traces point ${dir}`;
     }
