@@ -90,8 +90,8 @@
   text-overflow: ellipsis;
   color: var(--gold-hi);
 }
-.pack-stat__up { color: #9fd89a; font-weight: 700; }
-.pack-stat__dn { color: #f08a7a; font-weight: 700; }
+.pack-stat__up { color: var(--tone-gain); font-weight: 700; }
+.pack-stat__dn { color: var(--tone-loss); font-weight: 700; }
 
 .pack-table__close {
   flex: none;
@@ -189,7 +189,7 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kind, var(--gold)) 55%, transparent), 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 .pack-medallion--sm { width: 2.25rem; height: 2.25rem; }
-.pack-medallion--xs { width: 1.45rem; height: 1.45rem; border-radius: 3px; }
+.pack-medallion--xs { width: 1.45rem; height: 1.45rem; border-radius: var(--r-xs); }
 .pack-medallion--round { border-radius: 50%; }
 .pack-medallion img, .pack-medallion__svg {
   display: block;
@@ -435,15 +435,15 @@
 }
 .pack-diff-tag {
   padding: 0.15rem 0.45rem;
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   font-size: 0.72rem;
   font-weight: 700;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(163, 175, 168, 0.2);
   color: var(--fog);
 }
-.pack-diff-tag--add { color: #9fd89a; border-color: rgba(159, 216, 154, 0.45); }
-.pack-diff-tag--rem { color: #f08a7a; border-color: rgba(240, 138, 122, 0.45); }
+.pack-diff-tag--add { color: var(--tone-gain); border-color: rgba(159, 216, 154, 0.45); }
+.pack-diff-tag--rem { color: var(--tone-loss); border-color: rgba(240, 138, 122, 0.45); }
 
 .pack-deck {
   display: flex;
@@ -500,7 +500,7 @@
   padding: 0 0.5rem 0 0;
   border: 0;
   border-radius: 4px;
-  background: #ece4cf;
+  background: var(--card-face);
   color: #1a211d;
   font-family: var(--font-display);
   font-size: 0.88rem;
@@ -511,7 +511,7 @@
   overflow: hidden;
   max-width: 100%;
   cursor: pointer;
-  transition: transform 100ms ease-out, box-shadow 120ms ease-out;
+  transition: transform 100ms ease-out, box-shadow var(--dur-fast) ease-out;
 }
 .pack-chip:hover, .pack-chip[aria-expanded="true"] {
   transform: translateY(-1px);
@@ -525,7 +525,7 @@
   width: 5px;
   height: 100%;
   flex: none;
-  background: #8a6f34;
+  background: var(--gold-700);
 }
 .pack-chip[data-art="attack"] .pack-chip__stripe { background: #8a4033; }
 .pack-chip[data-art="block"] .pack-chip__stripe { background: #3f5d75; }
@@ -557,12 +557,12 @@
   font-size: 0.72rem;
 }
 .pack-chip--add {
-  box-shadow: 0 0 0 2px #9fd89a, 0 2px 6px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 2px var(--tone-gain), 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 .pack-chip--rem {
   opacity: 0.56;
   text-decoration: line-through;
-  box-shadow: 0 0 0 1.5px #f08a7a;
+  box-shadow: 0 0 0 1.5px var(--tone-loss);
 }
 
 /* Floating full-card popover on hover / tap */
@@ -593,7 +593,7 @@
 }
 .pack-card-pop__tag {
   padding: 0.14rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -603,8 +603,8 @@
   color: var(--parchment);
 }
 .pack-card-pop__tag--gold { color: var(--gold-hi); border-color: var(--gold); }
-.pack-card-pop__tag--add { color: #9fd89a; border-color: rgba(159, 216, 154, 0.6); }
-.pack-card-pop__tag--rem { color: #f08a7a; border-color: rgba(240, 138, 122, 0.6); }
+.pack-card-pop__tag--add { color: var(--tone-gain); border-color: rgba(159, 216, 154, 0.6); }
+.pack-card-pop__tag--rem { color: var(--tone-loss); border-color: rgba(240, 138, 122, 0.6); }
 @keyframes pack-pop-in {
   from { opacity: 0; transform: translateY(4px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }

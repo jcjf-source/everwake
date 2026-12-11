@@ -174,7 +174,7 @@
 .battle-card__kw { color: var(--gold-hi); }
 /* A card you can play now: a gold rim, so the hand reads at a glance. */
 .battle-hand .battle-card[data-key]:not([data-disabled]):not(.is-fading):not(.is-waiting) {
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2px rgba(236, 208, 140, 0.8), 0 8px 18px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2px rgba(236, 208, 140, 0.8), var(--elev-card);
 }
 
 /* Plates: no frame (css/battle.css). */
@@ -450,7 +450,7 @@
     0 4px 0 #0b100e,
     0 6px 12px rgba(0, 0, 0, 0.45);
   transform: translateY(-2px);
-  transition: transform 120ms ease, box-shadow 120ms ease, background 160ms ease, border-color 160ms ease;
+  transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease, background 160ms ease, border-color 160ms ease;
 }
 .wanderer__bg:hover:not(:disabled) { border-color: var(--gold); transform: translateY(-3px); }
 .wanderer__bg:active:not(:disabled) {
@@ -524,7 +524,7 @@
 .wanderer__swatch {
   background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.35), transparent 45%), var(--swatch);
   box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.4), 0 3px 0 #0b100e, 0 4px 8px rgba(0, 0, 0, 0.45);
-  transition: transform 120ms ease, box-shadow 120ms ease;
+  transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
 }
 .wanderer__swatch--lantern { box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.4), 0 3px 0 #0b100e; }
 .wanderer__swatch[aria-checked="true"],

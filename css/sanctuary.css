@@ -78,7 +78,7 @@
 /* Built tools layered into the clearing */
 .ss-post-thin { stroke: #6b4e2e; stroke-width: 4; stroke-linecap: round; fill: none; }
 .ss-rope { fill: none; stroke: #c9a978; stroke-width: 5; stroke-linecap: round; }
-.ss-lantern { fill: #ecd08c; stroke: #6b4e2e; stroke-width: 2; }
+.ss-lantern { fill: var(--gold-300); stroke: #6b4e2e; stroke-width: 2; }
 .ss-lantern-glow { fill: var(--ss-gold); mix-blend-mode: screen; }
 .ss-mask { fill: #5e6f66; stroke: #9fb3a8; stroke-width: 3; }
 .ss-mask-line { stroke: #1d2521; stroke-width: 4; stroke-linecap: round; }
@@ -86,7 +86,7 @@
 .ss-pick-shaft { stroke: #7a5a36; stroke-width: 6; stroke-linecap: round; }
 .ss-pick-head { fill: none; stroke: #cfd8d2; stroke-width: 6; stroke-linecap: round; }
 .ss-tag rect { fill: rgba(10, 17, 16, 0.84); stroke: rgba(159, 216, 154, 0.5); stroke-width: 1.5; }
-.ss-tag text { fill: #9fd89a; font: 600 17px var(--font-ui); }
+.ss-tag text { fill: var(--tone-gain); font: 600 17px var(--font-ui); }
 .ss-tool { pointer-events: none; }
 
 /* The living painting: firelight flickers, embers drift upward, mist glides, runes and lanterns breathe. */
