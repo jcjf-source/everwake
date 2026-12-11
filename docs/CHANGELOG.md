@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The open sea
+- **A large body of water now reads as the sea, not a wide lake.** Out from every shore it goes on darkening for six hexes, to a navy no lake has (`SEA_CALM`, `SEA_STORM`, `OPEN_RINGS`); the depth runs on smoothly, where it used to step in bands the shape of the hexes. The edge of what is known is no longer drawn as a shore: the sea runs dark into the fog.
+- **A long swell crosses it** out of the west, in sets, light on its crests and dark in its troughs, higher in a storm (`swell`). Where the wind is on it a few crests break into white horses, many in a storm.
+- **Surf rolls in on its shores**: broken lines of foam that come in with the waves and die at the edge.
+- A pond, a river or a narrow sound has none of this: only water with open water near it is the sea's (`aSea`). All three water qualities take the colour and the swell; Low has no white horses. src/render/glTerrain.js; `tests/waterSurface.test.js`.
+
 ### The second polish pass
 Five reviewers (map and HUD; events and picks; battle; sanctuary and menus; the visual system and wording) on main at 5cae15f, from 80 tour screenshots; one implementer. Their full findings, and what was left for later, are in the project doc `claude/everwake-polish-review-2.md`.
 - **Map and HUD.** The Pack and the heals no longer lie over the quest list: they stay under the status panel's foot (`--info-bottom`, set by ui/hud.js; `.hud-pack`, css/main.css). On an upright phone the view buttons stand beside the status panel, not under the action buttons and hints, and the heals go two across. Full health is a quiet red and low health the full brick. Zoom and turn are drawn icons like the rest of the column. The Menu button's icon is its right size on a phone; the short-landscape sizes that hud-craft.css had cancelled are said again. Camp, Wait, the Home line and a hint's "Got it" are finger-sized; the hint's button is a carved plate. The Home line's rule is as wide as its words; the Wake bar's quarter marks are ticks at its foot, clear of the band's name. A phone's readout takes two lines, so a route's cost is not cut off. The heal buttons' pictures are ringless, as the Pack's and Gather's. The quest reward is not a smeared bold italic.
