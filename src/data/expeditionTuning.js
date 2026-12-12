@@ -87,6 +87,27 @@ export const MASTERY = Object.freeze({
 export const GUARDIAN = Object.freeze({ attackPerBand: 2, reward: 'epic', clearing: 6, siteClearing: 4, waystoneWithin: 8, waystoneFrom: 3 });
 
 /**
+ * The keepers of the stair's seals (data/enemies.js `keeper`): three lesser
+ * wardens, each holding a fallen keep (a great ruin), that stand between a
+ * wanderer and the Stair-warden. The stair can't be gone down until
+ * `needed` of them have fallen (or all there are, in a world with fewer:
+ * systems/keepers.js). A keeper that falls stays fallen, so the seals are
+ * broken for good, one expedition at a time.
+ *  - `from`: no keeper's keep stands nearer the sanctuary than this (the Mid
+ *    Wilds on), and they are kept `spacing` hexes apart where the land
+ *    allows, so the three are three journeys;
+ *  - `reward`: the plainest rarity the technique offered for beating one can be;
+ *  - `gear`: the piece one leaves, rolled as a champion's is (data/elites.js);
+ *  - `wardenHurt`: with every keeper fallen the Stair-warden comes to its
+ *    fight short of this share of its health: the third seal is not needed,
+ *    and is worth having.
+ */
+export const KEEPERS = Object.freeze({
+  needed: 2, from: 35, spacing: 30, reward: 'epic', wardenHurt: 0.2,
+  gear: Object.freeze({ tier: 'deep', atLeast: 2, grade: 'link' }),
+});
+
+/**
  * The Wakestorm (systems/wakestorm.js): once an expedition the land lets out
  * its breath. It comes when the Wake reaches `at` (Surging), or, `early` in
  * 100 expeditions, at a Wake between `earlyFrom` and `earlyTo` (Restless).

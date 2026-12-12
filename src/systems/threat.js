@@ -121,6 +121,11 @@ export function threatScore(you, foe) {
     block = 0;
     if (step.kind === 'guard' || step.kind === 'ward') block += step.block;
     if (step.kind === 'roar') attack += step.rage;
+    // (A step that ends with its attack grown: a warden's ward, a keeper's clock. data/enemies.js)
+    else if (step.rage) attack += step.rage;
+    // Regrowth (data/enemies.js `trait`): it grows back health each turn it is not bleeding. The estimate's
+    // strikes are plain ones, so it is counted at half: a deck with any Bleed in it stops most of it.
+    if (trait?.id === 'regrowth') health = Math.min(maxHealth, health + trait.heal / 2);
     if (has('enraged') && fury < AFFIXES.enraged.most) { fury += AFFIXES.enraged.rage; attack += AFFIXES.enraged.rage; }
     if (has('warded')) block += AFFIXES.warded.block;
   }

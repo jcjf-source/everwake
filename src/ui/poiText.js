@@ -117,7 +117,13 @@ const hintOf = (s) => siteHint(s.poi.type, { event: s.event ?? null, used: s.lef
  * dark." (W05: with its hint, when it has one).
  * @param {{ poi: { type: string, name: string, uses: number }, def: object, left: number, event?: string | null }} s POI state (systems/pois.js)
  */
-export const describePoi = (s) => [`${poiName(s.poi.type, s.poi.name)}`, guardText(s), masteryText(s), stateText(s), hintOf(s)].filter(Boolean).join(' · ');
+export const describePoi = (s) => [`${poiName(s.poi.type, s.poi.name)}`, guardText(s) ?? sealText(s), masteryText(s), stateText(s), hintOf(s)].filter(Boolean).join(' · ');
+
+/** A keep whose keeper still stands (systems/pois.js `keeper`): "the Iron Keeper holds one of the stair’s seals here"; null for any other site. */
+export const sealText = (s) => (s.keeper ? `the ${ENEMY_TYPES[s.keeper].name} holds one of the stair’s seals here` : null);
+
+/** What a keeper is, told wherever its keep is looked at. */
+export const KEEPER_NOTE = 'Two of the three keepers must fall before the cliff stair can be gone down; the third makes its warden weaker.';
 
 /** What beating a site's guard is worth: "beat it to master a technique"; null when nobody holds it, or no more can be mastered. */
 export const masteryText = (s) => (s.guard?.masters ? 'beat it to master a technique' : null);
@@ -126,6 +132,8 @@ export const masteryText = (s) => (s.guard?.masters ? 'beat it to master a techn
 export function guardText(s) {
   if (!s.guard) return null;
   const name = rankedName(s.guard.type, s.guard.elite);
+  // A keeper of the stair's seals is the only one of its kind.
+  if (ENEMY_TYPES[s.guard.type].keeper) return `held by the ${name}, keeper of one of the stair’s seals (${THREAT_TEXT[s.guard.threat]})`;
   return `held by ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} (${THREAT_TEXT[s.guard.threat]})`;
 }
 
@@ -167,8 +175,9 @@ export const describeFound = (found) => describeBundle(found);
 export function describeDiscovered(e) {
   const hint = siteHint(e.poi, { event: e.event ?? null, familiar: e.familiar !== false });
   // The pass is known from the first day (systems/pois.js knowPass).
-  const how = e.known ? 'The old road ends at' : e.sighted ? 'Sighted' : 'Discovered';
-  return [`${how} ${poiName(e.poi, e.name)}`, bearing(e.from, e.at), hint].filter(Boolean).join(' · ');
+  // So are the keeps of the keepers of its seals (`knowKeeps`).
+  const how = e.keep ? 'One of the stair’s seals is kept at' : e.known ? 'The old road ends at' : e.sighted ? 'Sighted' : 'Discovered';
+  return [`${how} ${poiName(e.poi, e.name)}`, bearing(e.from, e.at), e.keep ? `Held by the ${ENEMY_TYPES[e.keep].name}` : null, hint].filter(Boolean).join(' · ');
 }
 
 /**
@@ -177,7 +186,7 @@ export function describeDiscovered(e) {
  * then the way towards it (or why there is none).
  */
 export function describeSightedSite(s, way) {
-  return [`Sighted ${poiName(s.poi.type, s.poi.name)}`, hintOf(s), way].filter(Boolean).join(' · ');
+  return [`Sighted ${poiName(s.poi.type, s.poi.name)}`, sealText(s), hintOf(s), way].filter(Boolean).join(' · ');
 }
 
 /** Readout for an `interacted` event. */
@@ -204,6 +213,22 @@ export function describeInteracted(e) {
   if (e.card || e.blueprint) return `${verbed} ${name}${rest}`;
   return `${verbed} ${name}: found nothing${rest}`;
 }
+
+/**
+ * Readout for a `sealBroken` event (systems/battleFlow.js): a keeper has fallen, and how the stair stands now:
+ * "The Iron Keeper has fallen, and its seal is broken: 1 of 3. One more and the cliff stair can be gone down."
+ */
+export function describeSealBroken(e) {
+  const left = e.needed - e.won;
+  const then = left > 0 ? `${left === 1 ? 'One more' : `${left} more`} and the cliff stair can be gone down`
+    : e.won >= e.of ? (e.of > e.needed ? 'Every seal is broken: the Stair-warden will come to the fight already failing' : 'The cliff stair can be gone down now')
+      : e.won === e.needed ? 'The cliff stair can be gone down now. The last keeper still stands: beat it and the Stair-warden is weaker'
+        : 'The cliff stair can be gone down';
+  return `The ${ENEMY_TYPES[e.enemy].name} has fallen, and its seal is broken: ${e.won} of ${e.of}. ${then}.`;
+}
+
+/** Readout for a `guardianFailing` event (systems/sites.js): every seal broken, the warden starts its fight hurt. */
+export const describeGuardianFailing = (e) => `Every seal is broken: the ${ENEMY_TYPES[e.enemy].name} comes to the fight already failing (${e.health} of ${e.maxHealth} health)`;
 
 /** Readout for a `passOpened` event: the guardian has fallen, and the way down is open for good. */
 export const describePassOpened = (e) => `${poiName(e.poi, e.name)} is open: its warden has fallen, and the way down is clear`;
@@ -286,7 +311,7 @@ export function journalText(e) {
   if (lead !== null) return lead;
   if (e.type === 'interacted' && e.attune) return `Attuned ${poiName(e.poi, e.name)}`;
   if (e.type === 'passOpened') return `Opened ${poiName(e.poi, e.name)}: its warden has fallen`;
-  if (e.type === 'discovered') return `${e.known ? 'Known from the first day:' : e.sighted ? 'Sighted' : 'Discovered'} ${poiName(e.poi, e.name)}`;
+  if (e.type === 'discovered') return `${e.known ? 'Known from the first day:' : e.sighted ? 'Sighted' : 'Discovered'} ${poiName(e.poi, e.name)}${e.keep ? `, where the ${ENEMY_TYPES[e.keep].name} keeps one of the stair’s seals` : ''}`;
   if (e.type === 'blueprintLearned') return `Learned to make ${cardPlural(e.blueprint)} at ${poiName(e.poi, e.name)}`;
   return describeInteracted(e);
 }

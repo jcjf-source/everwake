@@ -100,6 +100,8 @@ const turnsText = (n) => `${n} ${n === 1 ? 'turn' : 'turns'}`;
 function momentFor(e, { firstTier = false } = {}) {
   switch (e.type) {
     case 'passOpened': return { kind: 'pass', kicker: 'The way through the wall', title: 'The pass is open', tone: 'gold' };
+    // A keeper of the stair's seals has fallen (systems/keepers.js).
+    case 'sealBroken': return { kind: 'seal', kicker: `${e.won} of ${e.of} · ${e.won >= e.needed ? 'the stair can be gone down' : `${e.needed} open the stair`}`, title: 'A seal of the stair is broken', tone: 'gold' };
     case 'questDone': return { kind: 'quest', kicker: `Quest done · +${e.insight} insight`, title: QUESTS[e.quest]?.title ?? e.quest, tone: 'gold' };
     case 'wakestormWarned': return { kind: 'wakestorm', kicker: `It strikes in ${turnsText(e.left)}`, title: 'A Wakestorm is coming', tone: 'danger' };
     case 'wakestormStruck': return e.shelter
@@ -136,7 +138,7 @@ export function gearMoment(gear = []) {
 }
 
 /** Which kind of moment wins when a turn holds several (first wins). */
-export const MOMENT_ORDER = Object.freeze(['pass', 'heart', 'wakestorm', 'hound', 'mastery', 'quest', 'gear', 'tier', 'waystone', 'band', 'setOut', 'goal']);
+export const MOMENT_ORDER = Object.freeze(['pass', 'seal', 'heart', 'wakestorm', 'hound', 'mastery', 'quest', 'gear', 'tier', 'waystone', 'band', 'setOut', 'goal']);
 
 /**
  * What a new world's wanderer is there to do. It is told once, when the world is made and before

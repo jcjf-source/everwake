@@ -137,6 +137,8 @@ export function start(player, tier, foes, seed) {
         const band = /^band[1-4]$/.test(hurt ?? '') ? Number(hurt.slice(4)) : 0;
         return { id: i + 1, type, affixes: [], home: { q: i, r: seed % 13 }, maxHealth: def.health, health: def.health, attack: def.attack + band * GUARDIAN.attackPerBand };
       }
+      // A keeper of the stair's seals keeps its own numbers too (data/enemies.js `keeper`).
+      if (def.keeper) return { id: i + 1, type, affixes: [], home: { q: i, r: seed % 13 }, maxHealth: def.health, health: def.health, attack: def.attack };
       const holds = hurt === 'guard';
       const maxHealth = rankedHealth(Math.round((def.health + t.health) * (holds ? GUARD.health : 1)), affixes);
       return { id: i + 1, type, affixes, home: { q: i, r: seed % 13 }, maxHealth, health: hurt === 'half' ? Math.ceil(maxHealth / 2) : maxHealth, attack: def.attack + t.damage + (holds ? GUARD.attack : 0) };

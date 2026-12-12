@@ -84,6 +84,8 @@ test('the world decides which enemies are elites and champions: seeded, never ne
   for (const id of AFFIX_IDS) assert.ok(ranked.some((e) => e.elite.includes(id)), `something ${id}`);
   for (const e of placed) {
     assert.deepEqual(e.elite ?? null, eliteOf(world, e), 'the roster says what the world says');
+    // (A keeper of the stair's seals is never an elite and keeps its own numbers: tests/keepers.test.js.)
+    if (ENEMY_TYPES[e.type].keeper) { assert.equal(e.elite ?? null, null); continue; }
     // (A site's guard has GUARD.health times its kind's health, before its rank's share.)
     const base = Math.round((ENEMY_TYPES[e.type].health + tierDefOf(world, e.home).health) * (e.site ? GUARD.health : 1));
     assert.equal(e.maxHealth, rankedHealth(base, e.elite));

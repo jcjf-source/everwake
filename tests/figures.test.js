@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../src/data/enemies.js';
+import { ENEMY_TYPES, ENEMY_TYPE_IDS, KEEPER_IDS } from '../src/data/enemies.js';
 import { POI_TYPE_IDS } from '../src/data/pois.js';
 import { FOG } from '../src/world/mapMemory.js';
 import { BASE_HEX_SIZE } from '../src/render/camera.js';
@@ -41,7 +41,8 @@ test('every model stands on the ground and fits within its hex', () => {
     // (A guardian stands far taller than anything else, and so do the posts of its stair, the waystone monolith and the sanctuary.)
     // (A great ruin's and the sanctuary's ring pieces stand over seven hexes, placed apart: figurePlace.js.)
     const great = (key.startsWith('ruins') && key !== 'ruins') || (key.startsWith('sanctuary') && key !== 'sanctuary');
-    assert.ok(max.y * k < (ENEMY_TYPES[key]?.guardian || key.startsWith('pass') || key === 'waystone' || key === 'sanctuary' || great ? 1.9 : 1.3), `${key} is too tall (${max.y * k})`);
+    // (A keeper of the stair's seals stands taller than a beast too.)
+    assert.ok(max.y * k < (ENEMY_TYPES[key]?.guardian || ENEMY_TYPES[key]?.keeper || key.startsWith('pass') || key === 'waystone' || key === 'sanctuary' || great ? 1.9 : 1.3), `${key} is too tall (${max.y * k})`);
     // A creature stands in the middle of its hex (inner radius 0.87); a site's model, set back in it, must leave the middle clear.
     const reach = Math.max(-min.x, max.x, -min.z, max.z) * k;
     // (The sanctuary, waystone array and pass fill their hex; the sanctuary and waystone leave the middle clear for the player.)
@@ -251,7 +252,9 @@ test('all gathering spots stand in their hexes as models with three variants and
 
 test('Blender GLB pack contains every model and supports dynamic wanderer cloak/lantern tinting', () => {
   const glb = parseGlb(readFileSync(new URL('../assets/models/everwake-figures.glb', import.meta.url)));
-  for (const key of MODEL_KEYS) assert.ok(glb.has(key), `GLB contains ${key}`);
+  // (The keepers of the stair's seals are built in code, figureModels.js: they are not in the Blender pack yet.)
+  for (const key of MODEL_KEYS) if (!ENEMY_TYPES[key]?.keeper) assert.ok(glb.has(key), `GLB contains ${key}`);
+  for (const id of KEEPER_IDS) assert.ok(!glb.has(id) && buildModel(id).attributes.position.count > 0, `${id} is built in code`);
   const moss = buildModel('player:moss:amber');
   const oxblood = buildModel('player:oxblood:wisp');
   assert.equal(moss.attributes.position.count, oxblood.attributes.position.count);

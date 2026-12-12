@@ -74,7 +74,7 @@ test('event sites are the POI types plus travel and lead; kinds are listed', () 
   assert.deepEqual([...EVENT_SITES], [...POI_TYPE_IDS, 'travel', 'lead']);
   assert.deepEqual([...EVENT_TIERS], ['inner', 'mid', 'deep']);
   assert.equal(EFFECT_KINDS.length, 20);
-  assert.deepEqual([...REQUIREMENT_KINDS], ['tool', 'items', 'relic', 'knowledge', 'minHealth', 'minWake', 'noHeart']);
+  assert.deepEqual([...REQUIREMENT_KINDS], ['tool', 'items', 'relic', 'knowledge', 'minHealth', 'minWake', 'noHeart', 'seals']);
 });
 
 test('malformed events are refused, each with a reason', () => {

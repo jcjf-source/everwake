@@ -50,6 +50,8 @@ export function describeNeed(m) {
     case 'minHealth': return `${m.need} health (you have ${m.have})`;
     case 'minWake': return `The Heart sleeps until the land is Restless (Wake ${m.need}; it is ${m.have})`;
     case 'noHeart': return 'You carry a Heart already';
+    // The stair's seals (systems/keepers.js): each is broken by beating the keeper of a fallen keep.
+    case 'seals': return `${m.need} of the stair’s ${m.of} seals broken (${m.have === 0 ? 'none is' : `${m.have} ${m.have === 1 ? 'is' : 'are'}`}): beat the keepers of the fallen keeps`;
     case 'relic': return relicDef(m.id)?.name ?? idName(m.id);
     case 'tool': return toolDef(m.id)?.short ?? idName(m.id);
     case 'knowledge': return loreDef(m.id)?.title ?? idName(m.id);
@@ -96,7 +98,7 @@ export function optionButtons(options) {
 export function optionNature(option, available = true) {
   if (!available) return 'locked';
   // (A lift asks only for the hour and a free hand: it uses nothing, and it is the riskiest thing on the card.)
-  if (option.requires && !Object.keys(option.requires).every((k) => k === 'minWake' || k === 'noHeart')) return 'tool';
+  if (option.requires && !Object.keys(option.requires).every((k) => k === 'minWake' || k === 'noHeart' || k === 'seals')) return 'tool';
   const outcomes = option.outcomes ?? [];
   if (outcomes.length && outcomes.every((o) => (o.effects ?? []).some((e) => 'battle' in e))) return 'fight';
   if (outcomes.length && outcomes.every((o) => (o.effects ?? []).every((e) => 'settle' in e))) return 'leave';

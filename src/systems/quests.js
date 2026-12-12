@@ -1,6 +1,6 @@
 /**
  * A new wanderer's quests: beat a site's guard, be home before the Wake
- * breaks, and defeat the Stair-warden. Each is done once, for good, and banks insight
+ * breaks, break enough of the stair's seals to go down it, and defeat the Stair-warden. Each is done once, for good, and banks insight
  * when it is (`QUESTS[id].insight`, straight onto the balance: a fall later
  * does not take it back).
  *
@@ -16,6 +16,7 @@
 export const QUESTS = Object.freeze({
   guard: Object.freeze({ title: 'Beat a site guard', insight: 40 }),
   home: Object.freeze({ title: 'Be home before the Wake breaks', insight: 40 }),
+  seals: Object.freeze({ title: 'Break two of the stair’s seals', insight: 60 }),
   warden: Object.freeze({ title: 'Defeat the Stair-warden', insight: 100 }),
 });
 export const QUEST_IDS = Object.freeze(Object.keys(QUESTS));
@@ -24,6 +25,8 @@ export const QUEST_IDS = Object.freeze(Object.keys(QUESTS));
 const finishes = (id, e) => {
   if (id === 'guard') return e.type === 'enemyDefeated' && !!e.guard;
   if (id === 'warden') return e.type === 'passOpened'; // the pass opens when its warden falls (systems/sites.js)
+  // Enough of the keepers have fallen for the stair to be gone down (systems/keepers.js).
+  if (id === 'seals') return e.type === 'sealBroken' && e.needed > 0 && e.won >= e.needed;
   return e.type === 'returned';
 };
 

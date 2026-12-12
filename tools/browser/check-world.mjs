@@ -614,7 +614,7 @@ async function verifyWanderer(name) {
     `its words are on screen and cover no control (${Math.round(words.left)}–${Math.round(words.right)} of ${words.vw}) ${words.under.join(', ')}`);
   check(await ev(`!document.getElementById('quests') && document.getElementById('log-button').hasAttribute('data-badge')`), 'the status panel has no quests, and the Log is marked');
   await clickEl('#log-button');
-  check(await ev(`!document.getElementById('log-quests').hidden && document.getElementById('log-journal').hidden && document.querySelectorAll('#log-quests .log-quest[data-done="false"]').length === 2`), 'the Log opens on the first quests, neither done');
+  check(await ev(`!document.getElementById('log-quests').hidden && document.getElementById('log-journal').hidden && document.querySelectorAll('#log-quests .log-quest[data-done="false"]').length === 4`), 'the Log opens on the quests, none of the four done');
   await clickEl('#log-tab-journal');
   check(await ev(`document.getElementById('log-quests').hidden && !document.getElementById('log-journal').hidden && document.querySelectorAll('#journal-list .journal-entry').length > 0 && !document.getElementById('log-button').hasAttribute('data-badge')`), 'its Journal tab shows the places found, and the mark is gone');
   if (shotDir) await s.wait(700); // its entrance is over

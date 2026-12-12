@@ -1996,11 +1996,14 @@ async function boot() {
   const tierEdges = tierBoundaries(world);
   // The Map's bearings: where you are in words, and marks for the landmarks (ui/bearings.js, render/mapMarks.js).
   const [bearings, mapMarks] = await Promise.all([import('./ui/bearings.js'), import('./render/mapMarks.js')]);
-  /** The places a map is read by: the sanctuary, the pass (known from the first day) and every attuned waystone. */
+  /** The places a map is read by: the sanctuary, the pass and the keeps of its seals (known from the first day) and every attuned waystone. */
   const { doorsToTry } = await import('./systems/script.js');
+  const { keepersOf } = await import('./systems/keepers.js');
   const mapLandmarks = () => [
     { at: world.sanctuary, label: 'Sanctuary', kind: 'sanctuary' },
     ...(world.pass ? [{ at: world.pass.at, label: isPassOpen(game) ? 'The pass (open)' : 'The pass', kind: 'pass' }] : []),
+    // The keeps of the keepers of the stair's seals that still stand (known from the first day: systems/keepers.js).
+    ...(isPassOpen(game) ? [] : keepersOf(game).filter((k) => k.health > 0).map((k) => ({ at: { q: k.site.q, r: k.site.r }, label: ENEMY_TYPES[k.type].name, kind: 'keep' }))),
     ...attunedOf(game).map((at) => ({ at, label: world.poiAt(at)?.name ?? 'Waystone', kind: 'waystone' })),
     // The wardens' doors found and not opened: one that heard the wrong words waits for the next expedition.
     ...doorsToTry(game).map((d) => ({ at: { q: d.q, r: d.r }, label: d.shut ? 'Shut door (next expedition)' : 'Unopened door', kind: 'door' })),

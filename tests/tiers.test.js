@@ -71,6 +71,8 @@ test('enemies have their home tier\'s health and damage, on the map', () => {
   for (const e of game.enemies.list) {
     const t = tierDefOf(world, e.home);
     seen.add(t.id);
+    // (A keeper of the stair's seals keeps its own numbers: tests/keepers.test.js.)
+    if (ENEMY_TYPES[e.type].keeper) continue;
     // (A site's guard is stronger than a roaming one of its kind: data/guards.js GUARD.)
     assert.equal(e.maxHealth, rankedHealth(Math.round((ENEMY_TYPES[e.type].health + t.health) * (e.site ? GUARD.health : 1)), e.elite));
     assert.equal(e.health, e.maxHealth);

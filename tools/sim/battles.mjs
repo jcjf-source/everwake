@@ -6,6 +6,8 @@
  *   npm run sim:battles -- --seeds 50
  *   npm run sim:battles -- --styles     the attacker, neutral and defender bots instead
  *   npm run sim:battles -- --mastery    what mastered techniques are worth (see MASTERY_FOES)
+ *   npm run sim:battles -- --keepers    the keepers of the stair's seals against decks built round one kind of harm
+ *                                       (see KEEPER_DECKS), by the neutral bot; --bot reader for another
  *   npm run sim:battles -- --gear       what rolled gear is worth (see GEAR_KITS), then step 4's rows (--riders)
  *   npm run sim:battles -- --riders     only step 4's rows: each weapon, rider, link and legendary, a bleedPlus
  *                                       kit, a Rend deck, the Kindled cards against their bases, and combinations
@@ -165,6 +167,51 @@ const MATCHUPS = [
   [BUILT, 'deep', ['stairWarden:band2']],
   [BUILT, 'deep', ['stairWarden:band4']],
 ];
+
+/**
+ * `--keepers`: the keepers of the stair's seals (data/enemies.js `keeper`) against decks built round one kind of
+ * harm, and decks with no plan. Each keeper has a very large pool of health and one kind of harm that goes
+ * through it quickly, so the deck that matches should win in about half the turns of the others, and the
+ * others should still win more often than not: slow, never shut. (A keeper's numbers are its own, so the tier
+ * given changes nothing.)
+ */
+/** Plain blows: sword and mail, heavy strikes, Might, Expose and its payoff. No Bleed, no spells. */
+const STRIKER = Object.freeze({
+  name: 'striker', health: 36, attack: 7, defense: 2, weapon: 'shortSword', rules: RING_MAIL, honed: ['slash', 'brace'], pack: { healingPotion: 3 },
+  cards: { slash: 3, lunge: 1, brace: 3, holdFast: 1, dodge: 1, overhead: 1, findGap: 1, pressTheGap: 1, setTheEdge: 1, hamstring: 1, guardBreak: 1, plantFeet: 1 },
+});
+/** Bleed: hatchet and mail, Rend and what pays it off. */
+const BLEEDER = Object.freeze({
+  name: 'bleeder', health: 36, attack: 6, defense: 2, weapon: 'hatchet', rules: RING_MAIL, honed: ['hack', 'brace'], pack: { healingPotion: 3 },
+  cards: { hack: 3, brace: 3, holdFast: 1, dodge: 1, rend: 2, openVein: 1, twistBlade: 1, rupture: 1, steadyBreath: 1, plantFeet: 1, riposte: 1 },
+});
+/** Spells and Burn: ash staff and ashen robe, Focus and the wardens' craft. */
+const CASTER = Object.freeze({
+  name: 'caster', health: 36, attack: 5, defense: 2, weapon: 'ashStaff', rules: { startFocus: 1 }, honed: ['spark', 'brace'], pack: { healingPotion: 3 },
+  cards: { spark: 3, lunge: 2, attune: 2, brace: 2, veil: 1, dodge: 1, cinder: 2, hollowLight: 1, kindle: 1, stillMind: 1, siphon: 1, stoneSign: 1 },
+});
+const KEEPER_DECKS = Object.freeze([STRIKER, BLEEDER, CASTER, BUILT, GEARED, UPGRADED]);
+const KEEPER_FOES = Object.freeze(['stoneKeeper', 'thornKeeper', 'ironKeeper']);
+
+async function keepersTable(seeds, items, bot) {
+  const pad = (s, n) => String(s).padEnd(n);
+  console.log(`Everwake battle lab · the keepers of the stair's seals · ${seeds} seeds a fight · the ${bot} bot`);
+  console.log('each cell: fights won, the turns a fight won took, and what a fight cost (health lost plus healing used, as a share of starting health; a loss counts 150%)');
+  console.log(`${pad('deck', 10)}${KEEPER_FOES.map((f) => pad(f, 24)).join('')}`);
+  const players = KEEPER_DECKS.map((d) => (items ? d : { ...d, pack: {} }));
+  const results = await runFights(players.flatMap((player) => KEEPER_FOES.flatMap((foe) => seedList(seeds).map((s) => [bot, player, 'deep', [foe], s * SEED_STEP]))));
+  let k = 0;
+  for (const player of players) {
+    const cells = KEEPER_FOES.map(() => {
+      const runs = results.slice(k, (k += seeds));
+      const won = runs.filter((r) => r.outcome === 'won');
+      const turns = won.length ? won.reduce((n, r) => n + r.turns, 0) / won.length : NaN;
+      const cost = runs.reduce((sum, r) => sum + (r.outcome === 'won' ? (r.lost + r.healed) / player.health : 1.5), 0) / runs.length;
+      return pad(`${String(Math.round((100 * won.length) / runs.length)).padStart(3)}%  ${Number.isNaN(turns) ? '   —' : turns.toFixed(1).padStart(4)}t  ${String(Math.round(100 * cost)).padStart(3)}%`, 24);
+    });
+    console.log(`${pad(player.name, 10)}${cells.join('')}`);
+  }
+}
 
 /** The techniques mastered, in the order they would be: the first n of a line are a deck's. */
 const MASTERY_LINES = Object.freeze({
@@ -527,6 +574,7 @@ async function abTable(a, b, seeds, items, bot) {
 async function main() {
   const at = process.argv.indexOf('--seeds');
   const seeds = at > 0 ? Number(process.argv[at + 1]) : 200;
+  if (process.argv.includes('--keepers')) { await keepersTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items'), botArg()); return; }
   if (process.argv.includes('--mastery')) { await masteryTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items')); return; }
   if (process.argv.includes('--riders')) { await riderTable(at > 0 ? seeds : 100, !process.argv.includes('--no-items'), botArg(), process.argv.includes('--adaptive')); return; }
   const ab = process.argv.indexOf('--ab');
