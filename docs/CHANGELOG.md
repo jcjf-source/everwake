@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### A door that shuts ends the visit
+- **The wrong words at a warden door no longer leave a way further in.** The door took its toll and shut, but a ruin or cave with more rooms then offered "Further in" all the same. Now the visit ends there (`systems/sites.js` `chooseOption`).
+- **A door that shut is marked on the Map, and the outcome says so:** "The door is marked on your map: it will hear you again on your next expedition" (also in the readout). On the Map it reads "Shut door (next expedition)"; from the next expedition, and for any door found and left unopened, "Unopened door". An opened door has no mark (`systems/script.js` `doorsToTry`, read from the site's recorded event and its uses, so nothing new is saved).
+
 ### The menu's music plays on into a new world
 - **Starting a new world from the main menu no longer cuts the title track off.** It plays on from where it is, once through, as the world's first track; the calm tracks take turns after it as before. A rising Wake or the Hound still takes its place at once. Continuing a save is unchanged: the title track gives way as the menu goes (`audio/music.js` `setTitle(false, { linger: true })`, asked for by main.js `startNewWorld`).
 

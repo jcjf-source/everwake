@@ -612,14 +612,21 @@ export function chooseOption(game, option) {
   const right = speak === undefined ? null : doorChoices(game, s.at).answer === speak;
   const r = resolveOption(event, option, eventContextOf(game), right === null ? sceneHash(game, s, 1 + s.step) : right ? 0 : 1);
   if (!r.ok) throw new Error(`a checked scene option was refused (${r.reason})`);
-  if (right === false) shutDoor(game, s.at);
+  if (right === false) {
+    shutDoor(game, s.at);
+    // A door that shut is the end of the place: there is no way further in past it (endRoom).
+    delete s.delve;
+  }
   s.step += 1;
   const head = {
     type: 'eventResolved', ...placeOf(game), event: s.id, option, label: event.options[option].label,
     outcome: r.outcome, text: r.text, chain: r.chain, applied: [], found: {},
     ...(right === null ? {} : { door: right ? 'opened' : 'shut' }),
   };
-  return [head, ...applyEffects(game, event.options[option].outcomes[r.outcome].effects, 0, { option, outcome: r.outcome }, head)];
+  const events = [head, ...applyEffects(game, event.options[option].outcomes[r.outcome].effects, 0, { option, outcome: r.outcome }, head)];
+  // Said last, after what it cost: the door is on the map, to be tried again (systems/script.js doorsToTry).
+  if (right === false) head.applied.push({ kind: 'doorShut' });
+  return events;
 }
 
 /**

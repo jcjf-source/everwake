@@ -31,6 +31,7 @@
 import { hashInts } from '../core/rng.js';
 import { GLYPH_IDS, RING_IDS, WORD_IDS, WATCHWORD_LENGTH, DOOR_CHOICES, glyphDef } from '../data/glyphs.js';
 import { tierIndexOf } from '../world/tiers.js';
+import { EVENTS } from '../data/events.js';
 
 const SALT = 0x61a9f5c3;
 const seedOf = (game) => (((game.world?.seedNumber ?? 0) >>> 0) ^ SALT) >>> 0;
@@ -147,6 +148,23 @@ export function inscriptionMarks(game, ring) {
 // ---------------------------------------------------------------- doors shut
 
 const sameHex = (a, b) => a.q === b.q && a.r === b.r;
+
+/**
+ * The warden doors found and not yet opened, for the map (main.js mapLandmarks): `[{ q, r, shut }]`.
+ * `shut`: it heard the wrong words this expedition, and will not hear any more until the next. A door is
+ * one whose site's recorded event is a door (data/events.js `puzzle`); opened, its site is spent and it is not shut.
+ */
+export function doorsToTry(game) {
+  const out = [];
+  for (const e of game.changes?.siteEvents?.() ?? []) {
+    if (EVENTS.byId[e.id]?.puzzle !== 'door') continue;
+    const poi = game.world.poiAt?.(e);
+    if (!poi) continue;
+    const shut = shutDoors(game).some((x) => sameHex(x, e));
+    if (shut || game.changes.poiUsesTaken(e) < poi.uses) out.push({ q: e.q, r: e.r, shut });
+  }
+  return out;
+}
 
 /** The doors shut by a wrong answer, until the land next turns over: `[{ q, r }]`. */
 export const shutDoors = (game) => game.progress?.shut ?? [];
