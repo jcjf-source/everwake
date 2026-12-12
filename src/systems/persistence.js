@@ -17,7 +17,7 @@
  *     battle:     battle.js serialize (the battle under way), or null
  *     scene:      systems/sites.js serializeScene (the site scene under way), or null
  *     progress:   { insight, upgrades, history: [report…], blueprints: [id], prepared: { card: n }, knownRelics: [id],
- *                   attuned: [hex], studied: [kind], probed: [hex], lore: [id], leads: [lead], remains }
+ *                   attuned: [hex], studied: [kind], probed: [hex], lore: [id], leads: [lead], remains: [remains] }
  *                   (the waystones attuned, W09, format 15; anomaly knowledge, W11, format 16;
  *                   lore, leads and remains, W12, format 17: systems/leads.js;
  *                   research: { project: level }, W13, format 18: systems/research.js)
@@ -41,7 +41,7 @@
  * fit the game (battleFitProblem, sceneProblem). Reports in the history
  * and the tally are only checked to be objects, apart from the insight a
  * report banked (the Company's Ledger counts it) and the insight the tally
- * has taken back from remains.
+ * has taken back from remains, been boosted by the Wake or made safe.
  *
  * The world itself is not saved: it is regenerated from the seed, and the
  * save records which generator versions made it (and where its sanctuary
@@ -95,7 +95,7 @@ import { BACKGROUND_BY_ID } from '../data/wanderer.js';
 import { QUEST_IDS } from './quests.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 42; // 42: Heartfall (progress.hearts, expedition.heart, a Heart with the remains; a field's heart is spent by lifting its Heart, not by opening its scene, and its scenes changed). 41: Sidestep is Dodge, for 2 energy (a saved fight: battle save 15; the card's id changed). 40: loot that changes what you do (a saved fight: battle save 14; gear rolls riders and links, rarity by what a piece carries, legendaries, Kindled techniques: what an unopened chest or an elite leaves changed). 39: Glow and weapon skills (a saved fight: battle save 13; the sword's Cleave, the hatchet's Chop and the spear's Set the Spear leave their decks). 38: the bar and two cards (a saved fight: battle save 12; decks of 3 staples; firstEnergy is firstQuick). 37: a new wanderer's first quests (progress.quests). 36: the December review (lone beasts retuned and given traits, the terms of a fight, spoils by fight, the trade, hearts): a saved fight, roster or scene would not match. 35: enemies retuned (longer fights) and champions kept from some pairs: a saved fight or roster would not match. 34: waystones attune on first touch, Wayfarer, the nearest to the pass in the tally and reports. 33: a defeat banks half its insight and leaves the rest with the remains (progress.remains.insight; a report's insight.banked, which the Company's Ledger counts; tally.recovered). 32: the wanderer (progress.wanderer, player.background). 31: off-hand pieces and charms in the gear rolls. 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
+export const SAVE_VERSION = 43; // 43: every set of remains is kept (progress.remains is a list), the Wake boost and insight made safe at waystones (tally.boost, .secured, .securedOf; a report's insight.wake and .secured). 42: Heartfall (progress.hearts, expedition.heart, a Heart with the remains; a field's heart is spent by lifting its Heart, not by opening its scene, and its scenes changed). 41: Sidestep is Dodge, for 2 energy (a saved fight: battle save 15; the card's id changed). 40: loot that changes what you do (a saved fight: battle save 14; gear rolls riders and links, rarity by what a piece carries, legendaries, Kindled techniques: what an unopened chest or an elite leaves changed). 39: Glow and weapon skills (a saved fight: battle save 13; the sword's Cleave, the hatchet's Chop and the spear's Set the Spear leave their decks). 38: the bar and two cards (a saved fight: battle save 12; decks of 3 staples; firstEnergy is firstQuick). 37: a new wanderer's first quests (progress.quests). 36: the December review (lone beasts retuned and given traits, the terms of a fight, spoils by fight, the trade, hearts): a saved fight, roster or scene would not match. 35: enemies retuned (longer fights) and champions kept from some pairs: a saved fight or roster would not match. 34: waystones attune on first touch, Wayfarer, the nearest to the pass in the tally and reports. 33: a defeat banks half its insight and leaves the rest with the remains (progress.remains.insight; a report's insight.banked, which the Company's Ledger counts; tally.recovered). 32: the wanderer (progress.wanderer, player.background). 31: off-hand pieces and charms in the gear rolls. 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
 
 /** The widest sight a player can have (base plus every Cartographer level, Wayfinder, and Mountain vantage). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer')) + 3;
@@ -233,6 +233,10 @@ function expeditionProblem(x, history, world) {
   if (!isInt(x.startTurn) || !isInt(x.knownAtStart)) return 'expedition start is malformed';
   if (!isPlain(x.tally)) return 'expedition tally must be an object';
   if (x.tally.recovered !== undefined && !isInt(x.tally.recovered, 1)) return 'expedition tally’s recovered insight must be a whole number';
+  // The Wake boost (in hundredths of a point) and the insight a waystone has made safe (systems/waystones.js).
+  for (const k of ['boost', 'secured', 'securedOf']) {
+    if (x.tally[k] !== undefined && !isInt(x.tally[k])) return `expedition tally’s ${k} must be a whole number`;
+  }
   // Reach the pass: the nearest the expedition came to the pass (null on a map without one).
   if (x.tally.passNearest !== null && !isInt(x.tally.passNearest)) return 'expedition nearest to the pass must be a whole number or null';
   if (!isInt(x.wake)) return 'expedition Wake must be a whole number';

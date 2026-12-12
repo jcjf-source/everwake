@@ -106,9 +106,11 @@ test('the report’s tiles: the expedition in eight numbers and names, the insig
   assert.deepEqual([by.battles.value, by.battles.label, by.battles.note], ['4', 'fights won', '1 fled']);
   assert.equal(by.deepest.value, 'Mid Wilds');
   assert.deepEqual([by.insight.value, by.insight.count, by.insight.label, by.insight.note], ['38', 38, 'insight banked', '']);
-  // A defeat banks half; the tile says where the rest is.
-  const fell = Object.fromEntries(reportTiles({ ...REPORT, outcome: 'defeated', insight: { ...REPORT.insight, banked: 19, left: 19 } }).map((t) => [t.key, t]));
-  assert.deepEqual([fell.insight.value, fell.insight.note], ['19', '19 with your remains']);
+  // A defeat banks what a waystone made safe; the tile says where the rest is, and what the Wake added.
+  const fell = Object.fromEntries(reportTiles({ ...REPORT, outcome: 'defeated', insight: { ...REPORT.insight, secured: 10, banked: 10, left: 28 } }).map((t) => [t.key, t]));
+  assert.deepEqual([fell.insight.value, fell.insight.note], ['10', '28 with your remains']);
+  const boosted = Object.fromEntries(reportTiles({ ...REPORT, insight: { ...REPORT.insight, wake: 6 } }).map((t) => [t.key, t]));
+  assert.equal(boosted.insight.note, '6 for the Wake');
   // A name is not counted up; a number is.
   assert.equal(by.wake.count, undefined);
   assert.equal(by.deepest.count, undefined);

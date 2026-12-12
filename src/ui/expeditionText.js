@@ -40,6 +40,48 @@ export const returnButton = () => ({
   label: 'Return: end the expedition and rest at the sanctuary. Your pack is kept.',
 });
 
+/** The context row's button for making insight safe at an attuned waystone (`o`: systems/waystones.js secureOptions). */
+export const secureButton = (o) => ({
+  text: 'Secure insight',
+  where: `+${o.insight} safe`,
+  label: `Secure insight at ${o.name}: the ${o.insight} insight you have earned since is safe from a fall. A turn, no Wake`,
+});
+
+/** Why securing insight was refused (no turn passes). */
+export function describeSecureRefused(reason) {
+  switch (reason) {
+    case 'nothing': return 'Secure insight · nothing new to make safe';
+    case 'notAttuned': return 'Secure insight · attune the stone first';
+    case 'tooFar': return 'Secure insight · step next to the stone first';
+    case 'notActive': return 'Secure insight · set out first';
+    default: return 'Secure insight · no waystone there';
+  }
+}
+
+/**
+ * The status panel's insight line while out (ui/hud.js showInsight): what
+ * the expedition has earned, what a find is worth now (the Wake boost), and
+ * how much of it a fall would leave with your remains. `{ text, title,
+ * boosted, atRisk }`, or null before anything is earned in the Quiet.
+ * @param {{ earned: number, secured: number, atRisk: number }} now systems/waystones.js insightNow
+ * @param {number} boost percent on top for the Wake band the land is in (INSIGHT_RULES.boostByBand)
+ * @param {string} band the band's name
+ */
+export function insightLine(now, boost, band) {
+  if (!now || (now.earned <= 0 && !(boost > 0))) return null;
+  const worth = boost > 0 ? `finds +${boost}%` : '';
+  const fate = now.earned <= 0 ? '' : now.atRisk <= 0 ? 'all safe' : now.secured > 0 ? `${now.secured} safe` : 'none safe';
+  const text = [`Insight ${now.earned}`, fate, worth].filter(Boolean).join(' · ');
+  const title = [
+    `This expedition has earned ${now.earned} insight.`,
+    boost > 0 ? `While the land is ${band}, each find is worth ${boost}% more.` : 'Finds are worth more the more awake the land is.',
+    now.atRisk > 0
+      ? `${now.atRisk} of it is not safe: a fall leaves it with your remains. Touch an attuned waystone to make it safe, or carry it home.`
+      : now.earned > 0 ? 'All of it is safe from a fall.' : '',
+  ].filter(Boolean).join(' ');
+  return { text, title, boosted: boost > 0, atRisk: now.atRisk > 0 };
+}
+
 /** Why returning was refused (no turn passes). */
 export function describeReturnRefused(reason) {
   switch (reason) {
@@ -72,6 +114,9 @@ export function describeExpeditionEvent(e) {
     case 'questDone': return `Quest done: ${QUESTS[e.quest]?.title ?? e.quest} · +${e.insight} insight, kept`;
     // W09: waystones.
     case 'attuned': return `${e.name} hums under your hand and is attuned · later expeditions can set out from it`;
+    // What this turn's finds earned, and how much of it the Wake added (core/game.js).
+    case 'insightEarned': return `+${e.insight} insight${e.wake > 0 ? ` (${e.wake} for the Wake)` : ''}`;
+    case 'insightSecured': return `The stone keeps what you have learned: ${e.insight} insight is safe from a fall${e.secured > e.insight ? ` (${e.secured} in all)` : ''}`;
     case 'holdStarted': return e.waves
       ? `The stone wakes under your hand · hold it for ${e.turns} turns against ${e.waves} ${e.waves === 1 ? 'wave' : 'waves'}`
       : 'The stone wakes under your hand, and nothing comes';
@@ -104,8 +149,9 @@ const causeName = (cause) => {
 /** What became of a report's insight, as sentences to follow its opening line ('' when there is nothing to say). */
 function insightFate(i) {
   const out = [];
-  if (i?.left > 0) out.push(`Half your insight lies with your remains (${i.left}); reach them and it comes home.`);
-  if (i?.lost > 0) out.push(`Half your insight (${i.lost}) is lost with your pack.`);
+  const safe = i?.secured > 0 ? ` The ${i.secured} a waystone kept safe is banked.` : '';
+  if (i?.left > 0) out.push(`${i.secured > 0 ? 'The rest of your' : 'Your'} insight lies with your remains (${i.left}); reach them and it comes home.${safe}`);
+  if (i?.lost > 0) out.push(`${i.secured > 0 ? 'The rest of your' : 'Your'} insight (${i.lost}) is lost with your pack.${safe}`);
   if (i?.recovered > 0) out.push(`Your old remains gave back ${i.recovered} insight.`);
   return out.map((t) => ` ${t}`).join('');
 }
@@ -195,15 +241,17 @@ export function reportRows(r) {
 /** The line over the report's picture: where you are, and how you came to be there. */
 export const reportKicker = (r) => (r.outcome === 'defeated' ? 'You wake at the sanctuary' : 'Back at the sanctuary');
 
-/** The insight report `r` banked: all it earned on a return, half on a defeat, plus any taken back from remains. */
+/** The insight report `r` banked: all it earned on a return, what a waystone had made safe on a defeat, plus any taken back from remains. */
 const banked = (r) => r.insight?.banked ?? 0;
 
-/** The insight tile's small print: what a defeat left or lost, and what came back from remains. */
+/** The insight tile's small print: what a defeat left or lost, what came back from remains, and what the Wake added. */
 function insightNote(i) {
   return [
     i?.left > 0 ? `${i.left} with your remains` : '',
     i?.lost > 0 ? `${i.lost} lost` : '',
     i?.recovered > 0 ? `${i.recovered} from your remains` : '',
+    // The Wake boost: what staying out while the land was awake added (part of what was earned).
+    i?.wake > 0 ? `${i.wake} for the Wake` : '',
   ].filter(Boolean).join(' · ');
 }
 
@@ -326,17 +374,17 @@ export function reportDetails(r) {
 }
 
 /**
- * "+37 insight · places 10, explored 9, lore 8, studied 6, depth 5": W13,
- * lore, studied and depth only when they earned something. The figure is
- * what was banked; after a defeat, "+18 insight (half of 37 earned, 19
- * with your remains) · places …", and insight taken back from remains is
- * named too.
+ * "+37 insight · places 10, explored 9, lore 8, studied 6, depth 5, the
+ * Wake 4": W13, lore, studied and depth only when they earned something,
+ * and the Wake boost likewise. The figure is what was banked; after a
+ * defeat, "+10 insight (10 safe of 37 earned, 27 with your remains) ·
+ * places …", and insight taken back from remains is named too.
  */
 export function describeInsight(i) {
-  const extra = [['lore', i.lore], ['studied', i.studied], ['depth', i.depth]].filter(([, n]) => n > 0).map(([k, n]) => `, ${k} ${n}`).join('');
+  const extra = [['lore', i.lore], ['studied', i.studied], ['depth', i.depth], ['the Wake', i.wake]].filter(([, n]) => n > 0).map(([k, n]) => `, ${k} ${n}`).join('');
   const fell = i.left > 0 || i.lost > 0;
   const notes = [
-    fell ? `half of ${i.total} earned, ${i.left > 0 ? `${i.left} with your remains` : `${i.lost} lost`}` : '',
+    fell ? `${i.secured > 0 ? `${i.secured} safe` : 'none safe'} of ${i.total} earned, ${i.left > 0 ? `${i.left} with your remains` : `${i.lost} lost`}` : '',
     i.recovered > 0 ? `${i.recovered} taken back from your remains` : '',
   ].filter(Boolean).join('; ');
   return `+${i.banked ?? i.total} insight${notes ? ` (${notes})` : ''} · places ${i.places}, explored ${i.explored}${extra}`;

@@ -124,6 +124,20 @@ export function createHud(el, handlers) {
     showStatus(text) {
       el.status.textContent = text;
     },
+    /**
+     * The expedition's insight (ui/expeditionText.js insightLine): what it has earned, what is safe, and
+     * what a find is worth now; null hides the line. `data-boosted` while the Wake adds to finds,
+     * `data-risk` while a fall would leave some with your remains.
+     */
+    showInsight(line) {
+      if (!el.insight) return;
+      const text = line?.text ?? '';
+      if (el.insight.textContent !== text) el.insight.textContent = text;
+      const title = line?.title ?? '';
+      if (el.insight.title !== title) el.insight.title = title;
+      el.insight.toggleAttribute('data-boosted', Boolean(line?.boosted));
+      el.insight.toggleAttribute('data-risk', Boolean(line?.atRisk));
+    },
     /** A warning while the game is not being saved (Task 13); hidden when empty. */
     showSaveWarning(text) {
       if (el.saveWarning && el.saveWarning.textContent !== text) el.saveWarning.textContent = text;

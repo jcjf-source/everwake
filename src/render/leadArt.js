@@ -15,7 +15,7 @@ const REMAINS = 'rgba(232, 132, 112, 0.95)';
 /**
  * @param {CanvasRenderingContext2D} ctx
  * @param {object} view a GridView or TiltView
- * @param {{ circles: Array<{ centre: {q:number,r:number}, radius: number, site: {q:number,r:number} | null }>, remains: {q:number,r:number} | null }} leads
+ * @param {{ circles: Array<{ centre: {q:number,r:number}, radius: number, site: {q:number,r:number} | null }>, remains: Array<{q:number,r:number}> }} leads
  */
 export function drawLeads(ctx, view, leads) {
   const s = view.size;
@@ -45,7 +45,7 @@ export function drawLeads(ctx, view, leads) {
       ctx.fillText('?', c.x, c.y);
     }
   }
-  if (leads.remains) remainsMark(ctx, hexToScreen(view, leads.remains), s, flat);
+  for (const at of leads.remains ?? []) remainsMark(ctx, hexToScreen(view, at), s, flat);
   ctx.restore();
 }
 

@@ -36,7 +36,7 @@ export function describeLeadEvent(e) {
     case 'leadSearched': return `You search ${leadName(e.lead).toLowerCase()}`;
     case 'remainsRecovered': {
       const what = [bundle(e.items), ...e.relics.map((id) => relicDef(id)?.name ?? id)].filter(Boolean).join(', ');
-      const insight = e.insight > 0 ? `. ${e.insight} insight comes back to you, banked when this expedition ends` : '';
+      const insight = e.insight > 0 ? `. ${e.insight} insight comes back to you, safe now and banked when this expedition ends` : '';
       return `You take back what you lost${what ? `: ${what}` : ''}${insight}${e.heart ? '. The Heart that fell with you is in your hand again, and the Hound knows it' : ''}`;
     }
     default: return null;
@@ -73,7 +73,7 @@ export function searchButton(o) {
 
 /** The context button for recovering the remains. */
 export function recoverButton() {
-  return { text: 'Take back', where: 'your remains', label: 'Take back the pack, relics and insight you lost here' };
+  return { text: 'Take back', where: 'your remains', label: 'Take back the pack, relics and insight you lost here. The insight is safe from then on' };
 }
 
 /** Why a search or a recovery was refused. */
@@ -88,20 +88,23 @@ export function describeLeadRefused(kind, reason) {
 
 /**
  * The sanctuary's "Open leads" lines: `[{ title, text }]` for each open
- * lead (its clue, and where its circle lies from the sanctuary), then the
- * remains if there are any.
+ * lead (its clue, and where its circle lies from the sanctuary), then every
+ * set of remains not yet taken back, newest first (`remains`:
+ * systems/leads.js remainsOf).
  */
 export function openLeadLines(leads, remains, sanctuary) {
   const lines = leads.filter((l) => !l.done).map((l) => ({
     title: leadDef(l.id).name,
     text: `${leadDef(l.id).clue} The search circle is ${bearing(sanctuary, l.centre)}${l.revealed ? '; you have found the spot' : ''}.`,
   }));
-  if (remains) {
-    const gear = Object.keys(remains.items ?? {}).length || Object.keys(remains.equipped ?? {}).length || remains.relics?.length;
-    const insight = remains.insight > 0 ? `${remains.insight} insight` : '';
+  const sets = [...(remains ?? [])].reverse();
+  sets.forEach((r, i) => {
+    const gear = Object.keys(r.items ?? {}).length || Object.keys(r.equipped ?? {}).length || r.relics?.length;
+    const insight = r.insight > 0 ? `${r.insight} insight` : '';
     const held = gear ? `your pack and relics are still there${insight ? `, with ${insight}` : ''}` : insight ? `${insight} is still there` : 'nothing is left there';
-    lines.push({ title: 'Your remains', text: `Where you last fell, ${bearing(sanctuary, remains.at)}: ${held}.` });
-  }
+    const where = i === 0 ? 'Where you last fell' : `Where you fell on expedition ${r.expedition}`;
+    lines.push({ title: 'Your remains', text: `${where}, ${bearing(sanctuary, r.at)}: ${held}. They wait until you take them back.` });
+  });
   return lines;
 }
 

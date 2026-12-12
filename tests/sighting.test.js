@@ -68,7 +68,7 @@ test('a ruins is sighted from 8 hexes with a clear line, pinned, discovered once
   world.setPoi(hex(11, 2), 'chest', 1, 'Mossy strongbox');
   for (let q = 1; q <= 3; q++) assert.equal(turns.perform(game, { type: 'move', to: hex(q, 0) }).interrupt, null, `step ${q}`);
   const r = turns.perform(game, { type: 'move', to: hex(4, 0) });
-  assert.equal(r.events.length, 1);
+  assert.deepEqual(r.events.map((x) => x.type), ['discovered', 'insightEarned']);
   const e = r.events[0];
   assert.equal(e.type, 'discovered');
   assert.equal(e.sighted, true);
@@ -82,7 +82,7 @@ test('a ruins is sighted from 8 hexes with a clear line, pinned, discovered once
   assert.equal(game.memory.isKnown(hex(11, 0)), false);
   // Ruins are not yet familiar: only what any ruins look like from afar. Once two have been opened, its own hint.
   assert.equal(e.familiar, false);
-  assert.equal(clockText.describeEvents(r.events), 'Sighted Broken chapel (ruins) · 8 hexes east · Broken walls on the skyline.');
+  assert.equal(clockText.describeEvents(r.events), 'Sighted Broken chapel (ruins) · 8 hexes east · Broken walls on the skyline. · +5 insight');
   assert.equal(clockText.describeEvents([{ ...e, familiar: undefined }]), `Sighted Broken chapel (ruins) · 8 hexes east · ${EVENTS.byId[e.event].hint}`);
   assert.equal(P.journalText(game.journal.entries.at(-1)), 'Sighted Broken chapel (ruins)');
   // Seeing its hex later finds nothing new; the chest is found only when its hex is seen.

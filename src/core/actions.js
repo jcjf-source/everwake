@@ -46,6 +46,7 @@ import { checkSlotRelic, slotRelic } from '../systems/relics.js';
 import { checkProbe, probe } from '../systems/anomalies.js';
 import { checkSearch, searchLead, checkRecover, recoverRemains } from '../systems/leads.js';
 import { checkCamp, makeCamp } from '../systems/camp.js';
+import { checkSecure, secureInsight } from '../systems/waystones.js';
 import { checkAttack } from '../systems/enemies.js';
 import { startBattle } from '../systems/battleFlow.js';
 
@@ -83,13 +84,23 @@ export const ACTIONS = Object.freeze({
     },
   }),
   /**
-   * W12: take back the pack and relics left where you last fell:
-   * `{ type: 'recoverRemains', at }`. A turn, no Wake.
+   * W12: take back the pack, relics and insight left where you fell (every
+   * set lying at `at`): `{ type: 'recoverRemains', at }`. A turn, no Wake.
    */
   recoverRemains: Object.freeze({
     cost: 1,
     validate: (game, action) => checkRecover(game, action.at),
-    apply: (game) => ({ events: recoverRemains(game) }),
+    apply: (game, action) => ({ events: recoverRemains(game, action.at) }),
+  }),
+  /**
+   * Make the insight earned so far safe from a fall, at an attuned waystone
+   * in reach: `{ type: 'secureInsight', at }` (systems/waystones.js). A turn,
+   * no Wake.
+   */
+  secureInsight: Object.freeze({
+    cost: 1,
+    validate: (game, action) => checkSecure(game, action.at),
+    apply: (game, action) => ({ events: secureInsight(game, action.at) }),
   }),
   /**
    * Set on the enemy on a neighbouring hex: `{ type: 'attack', at }`. The

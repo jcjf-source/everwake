@@ -5,6 +5,16 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Remains that wait, insight that grows, waystones that keep it
+From a playtest: you either went back to the sanctuary often, or went far, fell, raced back to your remains and fell again when you reached them.
+- **Every set of remains is kept.** A new fall leaves its own remains and no longer destroys the older ones, so falling on the way back loses nothing they held. Each is marked on the map and listed at the gate; remains on the same hex are taken back together.
+- **Insight grows with the Wake.** A find is worth more the more awake the land is when you make it: +25% Stirring, +50% Restless, +100% Surging, +150% Breaking. It starts from nothing with each expedition.
+- **A fall banks nothing of its own.** All the insight an expedition earned and had not made safe lies with your remains (it was half banked, half left). Insight taken back from remains is safe from then on.
+- **Attuned waystones keep your insight.** Touching one (attuning it, holding it, or the new **Secure insight** button: a turn, no Wake) makes everything earned so far safe from a fall.
+- **The status panel shows it**: "Insight 23 · 10 safe · finds +50%". The report says what was safe, what lies with your remains and what the Wake added.
+- **Insight is told as it is earned.** A turn whose finds earn insight ends its readout with it, the Wake's part named: "+7 insight (2 for the Wake)". Crossing into a band says what finds are worth from there: "Finds are now worth +50% insight".
+- Saves: format 43 (older saves do not load). Tuning: `INSIGHT_RULES` in src/data/expeditionTuning.js. Code: systems/leads.js, systems/waystones.js, systems/expedition.js, systems/progression.js; tests `tests/insight.test.js`, `tests/leads.test.js`. None of it has been played by hand.
+
 ### The Wake in a fight, a darker Hound, no shapes on the sanctuary
 - **The Wake's meter is at the top of a fight**: the map's own bar (its band, fill and marks), so a fight does not hide how awake the land is. Centred over the picture on a wide screen (with its lean, "Quiet · beginning to stir"); a row under the title on an upright phone; small, beside the turn, on a phone on its side, where the enemies' names stand at the top. It flashes on a band crossing as the map's does. `#battle-wake` (index.html), a second `createWakeBar` with the meter alone (`home` is now optional, ui/wakeBar.js), `showWakeBar` (main.js), `.battle-wake` (css/hud-craft.css).
 - **The Hound is a deep oxblood**, not a bright crimson (it read as comical): skin 70,12,18 (was 132,34,38), and its dark parts, mane and snout to match; the eyes and claws are as they were. Changed in the model file's materials (assets/models/everwake-figures.glb), in `tools/blender/build_models.py` and in the fallback (render/figureModels.js). The `.blend` file was not rebuilt (no Blender here): the next build from the script gives the same colours.

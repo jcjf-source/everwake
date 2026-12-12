@@ -188,6 +188,13 @@ Research, six concepts, a five-judge vote and mockups: `tools/browser/mockups/an
 - [ ] Tune from play: the harm by kind, the ring count, what the Hearts do (the numbers are first guesses; the sims' bots lift when they can but do not plan for it)
 - [ ] Left from the vote: Wonders built from Hearts; a first small field near the sanctuary to teach it; "the field reaches this hex before you do" on a route's preview
 
+## Insight in the wild (2026-12-12)
+From a playtest: expeditions went home often, or went far, fell, and fell again at the remains. Researched first; the changelog entry is the record.
+- [x] Every set of remains is kept; the Wake boost on insight; a fall leaves all unsecured insight with the remains; insight made safe at attuned waystones; the status panel's insight line; saves 43
+- [ ] Play it by hand: do the boost and the waystones change when you turn for home, and is a fall that banks nothing too harsh before the first waystone is attuned?
+- [ ] Tune from play: the boost by band, and whether a waystone should keep all the insight or a share (`INSIGHT_RULES`)
+- [ ] Left from the research: a short protection on taking remains back; paying at the sanctuary to have far remains brought home
+
 ## The lantern bar (2026-12-07)
 The combat overhaul, `docs/COMBAT_OVERHAUL.md`: four steps, each shipped alone.
 - [x] Step 1, honest numbers (2026-12-07): a selected enemy, show then do, the Attack button named by the weapon with its sum, plates that always say the intent, the turn ended by hand. No rule changed

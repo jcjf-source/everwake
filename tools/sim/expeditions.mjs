@@ -111,6 +111,8 @@ function playExpedition(game, turns, strategy, spend, mastery = true, from = nul
     turns: rep.turns, deepest: rep.deepest, farthest: rep.farthest, passNearest: rep.passNearest, insight: rep.insight.banked,
     // Insight (systems/expedition.js finishExpedition): earned, left with the remains or lost on a defeat, taken back from remains.
     earned: rep.insight.total, insightLeft: rep.insight.left ?? 0, insightLost: rep.insight.lost ?? 0, insightRecovered: rep.insight.recovered ?? 0,
+    // The Wake boost's share of what was earned, and what a waystone had made safe.
+    insightWake: rep.insight.wake ?? 0, insightSecured: rep.insight.secured ?? 0,
     chargesLeft: chargesOf(game), turnedAt: explorer.turnedAt,
     cardsFound: Object.values(rep.cardsFound).reduce((a, b) => a + b, 0),
     // What lasts: things kept for good, and the Company's Ledger after this expedition (systems/ledger.js).
@@ -205,7 +207,7 @@ function report(records, opts) {
     lines.push(`set out from: ${tally(done.map((r) => r.from))}; came home by: ${tally(done.filter((r) => r.outcome === 'returned').map((r) => r.via ?? 'sanctuary'))}`);
     lines.push(`sites left be: ${done.reduce((n, r) => n + r.leftBe, 0)} (in ${count(done, (r) => r.leftBe > 0)} expeditions); remains recovered after ${count(done, (r) => r.recovered)} of ${count(all, (r, i) => r.outcome === 'defeated' && all[i + 1]?.seed === r.seed)} defeats followed by an expedition`);
     const per = (f) => (done.reduce((n, r) => n + (f(r) ?? 0), 0) / (done.length || 1)).toFixed(1);
-    lines.push(`insight an expedition (means): earned ${per((r) => r.earned)}, banked ${per((r) => r.insight)}; left with remains ${per((r) => r.insightLeft)}, lost in the ward ${per((r) => r.insightLost)}, taken back from remains ${per((r) => r.insightRecovered)}`);
+    lines.push(`insight an expedition (means): earned ${per((r) => r.earned)}, banked ${per((r) => r.insight)}; left with remains ${per((r) => r.insightLeft)}, lost in the ward ${per((r) => r.insightLost)}, taken back from remains ${per((r) => r.insightRecovered)}; of what was earned, ${per((r) => r.insightWake)} was the Wake boost and ${per((r) => r.insightSecured)} was made safe at a waystone`);
     const battles = done.flatMap((r) => r.battles);
     const bare = battles.filter((b) => b.pouch === 0);
     lines.push(`battles: ${battles.length} (${tally(battles.map((b) => b.outcome))}); with an empty pouch ${bare.length} (${tally(bare.map((b) => b.outcome))})`);

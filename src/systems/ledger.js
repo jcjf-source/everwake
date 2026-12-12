@@ -1,9 +1,9 @@
 /**
  * The Company's Ledger (data/ledger.js): lifetime insight, which only ever
  * grows, and the steps it has passed. It is counted from the expedition
- * history (each report's `insight.banked`: all of a return's, half of a
- * defeat's, plus any taken back from remains on that expedition), so it
- * needs nothing saved of its own.
+ * history (each report's `insight.banked`: all of a return's, what a
+ * waystone had made safe of a defeat's, plus any taken back from remains
+ * on that expedition), so it needs nothing saved of its own.
  *
  * What a step opens:
  *  - backgrounds and relics are open from the moment it is passed

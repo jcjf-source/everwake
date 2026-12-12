@@ -6,7 +6,7 @@
  *                     knownRelics: [id], attuned: [hex] }
  * (`attuned`: the waystones attuned in this world, W09, systems/waystones.js;
  * `studied`, `probed`: anomaly kinds studied and hexes probed, W11, systems/anomalies.js;
- * `lore`, `leads`, `remains`: lore fragments read, leads held and the remains of the last defeat,
+ * `lore`, `leads`, `remains`: lore fragments read, leads held and the remains of every defeat not yet taken back,
  * W12, systems/leads.js.)
  *
  * *Player persistent state* (see "State model" in docs/TECHNICAL.md): it
@@ -22,9 +22,13 @@
  * Insight rewards discovery (W13, design §10.3): places discovered and
  * explored, lore fragments read, anomaly kinds studied and distance tiers
  * reached (INSIGHT). Since W13 it is no longer earned per hex mapped or
- * per enemy defeated, so it rewards finding things, not covering ground. An
+ * per enemy defeated, so it rewards finding things, not covering ground.
+ * Each find is worth more the more awake the land is when it is made
+ * (`wake`, the Wake boost: data/expeditionTuning.js INSIGHT_RULES,
+ * counted by systems/expedition.js recordTurn in the tally's `boost`). An
  * expedition earns the same insight whether it ends in a return or a
- * defeat; what a defeat costs is the pack (systems/expedition.js).
+ * defeat; a return banks it all, and a defeat leaves what was not made
+ * safe at a waystone with the remains (systems/expedition.js).
  *
  * Upgrades are bought only between expeditions (at the sanctuary screen),
  * so they take effect from the next expedition's start. Their effects are
@@ -57,13 +61,14 @@ export const INSIGHT = Object.freeze({
 });
 
 export function createProgress() {
-  return { insight: 0, upgrades: {}, history: [], wanderer: { ...DEFAULT_WANDERER }, blueprints: startingBlueprints(), techniques: [...TECHNIQUES_START], mastered: [], honedMastery: [], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {}, quests: [], hearts: { owned: {}, set: null } };
+  return { insight: 0, upgrades: {}, history: [], wanderer: { ...DEFAULT_WANDERER }, blueprints: startingBlueprints(), techniques: [...TECHNIQUES_START], mastered: [], honedMastery: [], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: [], research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {}, quests: [], hearts: { owned: {}, set: null } };
 }
 
 /**
  * The insight an expedition's tally earns:
- * `{ places, explored, lore, studied, depth, total }` (`depth`: G14; `lore`, `studied`: W13).
- * @param {{ places: number, explored: number, lore?: number, studied?: number, deepest?: number }} t
+ * `{ places, explored, lore, studied, depth, wake, total }` (`depth`: G14; `lore`, `studied`: W13;
+ * `wake`: the Wake boost, the whole points in the tally's `boost`, which is kept in hundredths).
+ * @param {{ places: number, explored: number, lore?: number, studied?: number, deepest?: number, boost?: number }} t
  */
 export function insightFor(t) {
   const out = {
@@ -72,8 +77,9 @@ export function insightFor(t) {
     lore: (t.lore ?? 0) * INSIGHT.lore,
     studied: (t.studied ?? 0) * INSIGHT.studied,
     depth: (t.deepest ?? 0) * INSIGHT.tier,
+    wake: Math.floor((t.boost ?? 0) / 100),
   };
-  out.total = out.places + out.explored + out.lore + out.studied + out.depth;
+  out.total = out.places + out.explored + out.lore + out.studied + out.depth + out.wake;
   return out;
 }
 

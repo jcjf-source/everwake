@@ -5,7 +5,7 @@
  *
  *   lore:    [id]   lore fragments read (data/lore.js), in the order found
  *   leads:   [{ id, at, centre, radius, found, revealed, done }]
- *   remains: { at, items, equipped, relics, insight, expedition } | null
+ *   remains: [{ at, items, equipped, relics, insight, expedition, heart? }]   oldest first
  *
  * **Lore** (`learnLore`, an event's `lore` effect): a fragment is recorded
  * once; the journal keeps a `loreFound` entry. Lore ids count as knowledge
@@ -25,16 +25,19 @@
  *
  * **Remains** (`leaveRemains`, from systems/expedition.js finishExpedition
  * on a defeat): where the player fell becomes a site holding the pack (what
- * was carried and worn), the relics they had and the half of the
- * expedition's insight that was not banked; not the pouch. On a later
- * expedition, from beside it, `recoverRemains` (one turn) gives them all
- * back: items into the pack, worn things put on if their slot is free,
- * relics carried (slotted while a slot is free), and the insight, which is
- * banked when that expedition ends (systems/expedition.js). A newer defeat
- * replaces older remains, recovered or not (what they held is lost); a
- * defeat with nothing to leave clears them. Remains in the sanctuary's
- * ward are not left (they would be home), so a fall there loses the pack
- * and the insight's other half outright.
+ * was carried and worn), the relics they had and all of the expedition's
+ * insight that was not yet safe (not secured at a waystone,
+ * systems/waystones.js); not the pouch. On a later expedition, from beside
+ * it, `recoverRemains` (one turn) gives them all back: items into the pack,
+ * worn things put on if their slot is free, relics carried (slotted while a
+ * slot is free), and the insight, which is safe from then on and banked
+ * when that expedition ends, whatever its end (systems/expedition.js).
+ * **Every set is kept**: a newer defeat leaves its own remains and never
+ * touches older ones, so falling on the way back to them loses nothing
+ * they held. Sets on one hex are taken back together. A defeat with
+ * nothing to leave leaves none. Remains in the sanctuary's ward are not
+ * left (they would be home), so a fall there loses the pack and the
+ * unsecured insight outright.
  *
  * Simulation only (no DOM).
  */
@@ -111,8 +114,7 @@ function siteFits(game, h) {
   if (w.poiAt(h) || w.ruinRingAt?.(h) || w.resourceAt?.(h) || w.anomalyFieldAt?.(h)) return false;
   if (w.tileAt(h)?.terrain === 'shallowWater') return false;
   if (leadAt(game, h)) return false;
-  const r = game.progress?.remains;
-  if (r && hexEquals(r.at, h)) return false;
+  if (remainsAt(game, h).length) return false;
   const reach = reachable(w);
   return !reach || reach.has(key(h));
 }
@@ -248,15 +250,18 @@ export function searchOptions(game) {
 
 // ---------------------------------------------------------------- remains
 
-/** The remains, as saved, or null. */
-export const remainsOf = (game) => game.progress?.remains ?? null;
+/** Every set of remains left and not yet taken back, oldest first (as saved). */
+export const remainsOf = (game) => game.progress?.remains ?? [];
+
+/** The sets of remains lying at `h` (none, or more than one after falls on the same hex). */
+export const remainsAt = (game, h) => remainsOf(game).filter((r) => hexEquals(r.at, h));
 
 /**
  * On a defeat at `at` (systems/expedition.js finishExpedition, before the
  * pack and relics are cleared): leave the pack, the relics and `insight`
- * (the unbanked half of the expedition's) there, replacing older remains.
- * Nothing to leave, or a fall inside the ward, clears them. Returns the
- * remains left, or null.
+ * (all of the expedition's that was not yet safe) there, beside any older
+ * remains, which stay as they are. Nothing to leave, or a fall inside the
+ * ward, leaves none. Returns the remains left, or null.
  */
 export function leaveRemains(game, at, insight = 0, heart = null) {
   const inv = game.player.inventory;
@@ -265,14 +270,16 @@ export function leaveRemains(game, at, insight = 0, heart = null) {
   const relics = (game.player.relics ?? []).map((r) => r.id);
   const w = game.world;
   const empty = !Object.keys(items).length && !Object.keys(equipped).length && !relics.length && !(insight > 0) && !heart;
-  if (empty || !isHex(at) || !w.has(at) || (w.sanctuary && hexDistance(at, w.sanctuary) <= SANCTUARY_WARD)) {
-    game.progress.remains = null;
-    return null;
-  }
+  if (empty || !isHex(at) || !w.has(at) || (w.sanctuary && hexDistance(at, w.sanctuary) <= SANCTUARY_WARD)) return null;
   // Heartfall: a Heart carried lies with them (`heart: { kind, rank }`).
-  game.progress.remains = { at: copy(at), items, equipped, relics, insight, expedition: game.expedition?.number ?? 1, ...(heart ? { heart: { kind: heart.kind, rank: heart.rank } } : {}) };
-  return game.progress.remains;
+  const left = { at: copy(at), items, equipped, relics, insight, expedition: game.expedition?.number ?? 1, ...(heart ? { heart: { kind: heart.kind, rank: heart.rank } } : {}) };
+  if (!Array.isArray(game.progress.remains)) game.progress.remains = [];
+  game.progress.remains.push(left);
+  return left;
 }
+
+/** The sets at `at` the player may take back now: those left on an earlier expedition. */
+const recoverable = (game, at) => remainsAt(game, at).filter((r) => r.expedition < game.expedition.number);
 
 /**
  * May the player recover the remains at `at`? Refusals: `badTarget`,
@@ -282,48 +289,58 @@ export function leaveRemains(game, at, insight = 0, heart = null) {
 export function checkRecover(game, at) {
   if (!isHex(at)) return { ok: false, reason: 'badTarget' };
   if (game.expedition?.status !== 'active') return { ok: false, reason: 'notActive' };
-  const r = remainsOf(game);
-  if (!r || !hexEquals(r.at, at) || r.expedition >= game.expedition.number) return { ok: false, reason: 'noRemains' };
+  if (!recoverable(game, at).length) return { ok: false, reason: 'noRemains' };
   if (hexDistance(at, game.player.position) > 1) return { ok: false, reason: 'tooFar' };
   return { ok: true };
 }
 
 /**
- * Recover the remains (checked): everything back, and the remains are
- * gone. Returns a `remainsRecovered { at, poi: 'remains', name, items,
+ * Recover the remains at `at` (checked): everything back, and those remains
+ * are gone; every set lying on that hex is taken, oldest first. Returns,
+ * for each set, a `remainsRecovered { at, poi: 'remains', name, items,
  * equipped, relics, insight }` event (`equipped`: the worn things put back
  * on; `relics`: those taken, not already carried; `insight`: what they
  * held, counted in the expedition's tally and banked when it ends) and the
  * `relicFound` events.
  */
-export function recoverRemains(game) {
-  const r = remainsOf(game);
-  const inv = game.player.inventory;
-  const where = { at: copy(r.at), poi: 'remains', name: REMAINS_NAME };
-  // The healing items up to what the pack holds (data/items.js `carry`); the rest is left with the bones.
-  const { taken, left } = takeItems(inv, r.items);
-  const items = { ...taken };
-  const worn = [];
-  for (const [slot, id] of Object.entries(r.equipped)) {
-    addItem(inv, id, 1);
-    items[id] = (items[id] ?? 0) + 1;
-    if (!equippedIn(inv, slot)) { equip(inv, id); worn.push(id); }
+export function recoverRemains(game, at) {
+  const sets = recoverable(game, at);
+  const out = [];
+  for (const r of sets) {
+    const inv = game.player.inventory;
+    const where = { at: copy(r.at), poi: 'remains', name: REMAINS_NAME };
+    // The healing items up to what the pack holds (data/items.js `carry`); the rest is left with the bones.
+    const { taken, left } = takeItems(inv, r.items);
+    const items = { ...taken };
+    const worn = [];
+    for (const [slot, id] of Object.entries(r.equipped)) {
+      addItem(inv, id, 1);
+      items[id] = (items[id] ?? 0) + 1;
+      if (!equippedIn(inv, slot)) { equip(inv, id); worn.push(id); }
+    }
+    const found = [];
+    for (const id of r.relics) if (!carriesRelic(game, id)) found.push(gainRelic(game, id, where));
+    // Heartfall: the Heart that fell with you is carried again (unless one already is: then it is left, and lost).
+    const heart = r.heart && game.expedition && !game.expedition.heart ? r.heart : null;
+    if (heart) game.expedition.heart = heartFromRemains(heart);
+    const full = packFullEvent(left, r.at);
+    out.push({ type: 'remainsRecovered', ...where, items, equipped: worn, relics: found.map((e) => e.relic), insight: r.insight, ...(heart ? { heart: heart.kind } : {}) }, ...(full ? [full] : []), ...found);
   }
-  const found = [];
-  for (const id of r.relics) if (!carriesRelic(game, id)) found.push(gainRelic(game, id, where));
-  // Heartfall: the Heart that fell with you is carried again (unless one already is: then it is left, and lost).
-  const heart = r.heart && game.expedition && !game.expedition.heart ? r.heart : null;
-  if (heart) game.expedition.heart = heartFromRemains(heart);
-  game.progress.remains = null;
-  const full = packFullEvent(left, r.at);
-  return [{ type: 'remainsRecovered', ...where, items, equipped: worn, relics: found.map((e) => e.relic), insight: r.insight, ...(heart ? { heart: heart.kind } : {}) }, ...(full ? [full] : []), ...found];
+  game.progress.remains = remainsOf(game).filter((r) => !sets.includes(r));
+  return out;
 }
 
-/** The remains the player can recover now: `[{ at }]` (none or one). */
+/** The remains the player can recover now: `[{ at }]`, one for each hex in reach that holds any. */
 export function recoverOptions(game) {
-  const r = remainsOf(game);
-  if (!r || game.scene || game.battle) return [];
-  return checkRecover(game, r.at).ok ? [{ at: copy(r.at) }] : [];
+  if (game.scene || game.battle || game.expedition?.status !== 'active') return [];
+  const seen = new Set();
+  const out = [];
+  for (const r of remainsOf(game)) {
+    if (seen.has(key(r.at))) continue;
+    seen.add(key(r.at));
+    if (checkRecover(game, r.at).ok) out.push({ at: copy(r.at) });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- saves
@@ -350,15 +367,16 @@ export function leadsProblem(progress, world) {
     if (!Number.isSafeInteger(l.found) || l.found < 1) return 'a lead’s expedition is malformed';
     if (typeof l.revealed !== 'boolean' || typeof l.done !== 'boolean' || (l.done && !l.revealed)) return 'a lead’s state is malformed';
   }
-  const r = progress.remains;
-  if (r === null) return null;
-  if (!isPlain(r) || !isHex(r.at) || !world.has(r.at)) return 'the remains are not on the map';
-  if (!Number.isSafeInteger(r.expedition) || r.expedition < 1) return 'the remains’ expedition is malformed';
-  if (!isPlain(r.items) || Object.entries(r.items).some(([id, n]) => !itemDef(id) || !Number.isSafeInteger(n) || n < 1)) return 'the remains hold impossible items';
-  if (!isPlain(r.equipped) || Object.entries(r.equipped).some(([slot, id]) => !itemDef(id) || slotOf(id) !== slot)) return 'the remains hold impossible gear';
-  if (!Array.isArray(r.relics) || new Set(r.relics).size !== r.relics.length || r.relics.some((id) => !relicDef(id))) return 'the remains hold impossible relics';
-  if (!Number.isSafeInteger(r.insight) || r.insight < 0) return 'the remains’ insight is malformed';
-  if (r.heart !== undefined && heartRecordProblem(r.heart)) return 'the remains hold an impossible Heart';
+  if (!Array.isArray(progress.remains)) return 'the remains must be a list';
+  for (const r of progress.remains) {
+    if (!isPlain(r) || !isHex(r.at) || !world.has(r.at)) return 'the remains are not on the map';
+    if (!Number.isSafeInteger(r.expedition) || r.expedition < 1) return 'the remains’ expedition is malformed';
+    if (!isPlain(r.items) || Object.entries(r.items).some(([id, n]) => !itemDef(id) || !Number.isSafeInteger(n) || n < 1)) return 'the remains hold impossible items';
+    if (!isPlain(r.equipped) || Object.entries(r.equipped).some(([slot, id]) => !itemDef(id) || slotOf(id) !== slot)) return 'the remains hold impossible gear';
+    if (!Array.isArray(r.relics) || new Set(r.relics).size !== r.relics.length || r.relics.some((id) => !relicDef(id))) return 'the remains hold impossible relics';
+    if (!Number.isSafeInteger(r.insight) || r.insight < 0) return 'the remains’ insight is malformed';
+    if (r.heart !== undefined && heartRecordProblem(r.heart)) return 'the remains hold an impossible Heart';
+  }
   return null;
 }
 

@@ -129,6 +129,24 @@ export const HOLD = Object.freeze({
 });
 
 /**
+ * Insight out in the wild (playtest, 2026-12-12: expeditions either turned
+ * back early or went far and fell).
+ *  - `boostByBand`: what insight is worth by the Wake band it is earned in,
+ *    as percent on top (Quiet none … Breaking +150%): the longer you stay
+ *    out, the more a find pays. Counted when the thing is found
+ *    (systems/expedition.js recordTurn), so going home never takes it back,
+ *    and it starts from nothing again with the next expedition's Wake;
+ *  - `secureRate`: the share of the insight not yet safe that touching an
+ *    attuned waystone makes safe from a fall (systems/waystones.js
+ *    secureInsight). 1: all of it. A fall leaves every point that is not
+ *    safe with your remains; a return banks everything either way.
+ */
+export const INSIGHT_RULES = Object.freeze({
+  boostByBand: Object.freeze([0, 25, 50, 100, 150]),
+  secureRate: 1,
+});
+
+/**
  * Spoils (systems/sites.js): what a fight won pays.
  *  - `techniqueEvery`: a lone plain beast pays supplies (a pick from the
  *    `satchel` pool); every this-many-th such win pays a technique pick

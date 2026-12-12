@@ -277,7 +277,9 @@ test('a POI coming into sight is discovered once, logged and journalled, and doe
   assert.equal(turns.perform(game, { type: 'move', to: hex(1, 0) }).interrupt, null, 'step 1: nothing new');
   // The camp is sighted from 6 hexes (W05), long before its hex is seen.
   let r = turns.perform(game, { type: 'move', to: hex(2, 0) });
-  assert.deepEqual(r.events, [{ type: 'discovered', at: hex(7, 1), poi: 'camp', name: 'Cold hearth', from: hex(2, 0), sighted: true, event: game.changes.siteEvent(hex(7, 1)).id, familiar: false }]);
+  assert.deepEqual(r.events, [{ type: 'discovered', at: hex(7, 1), poi: 'camp', name: 'Cold hearth', from: hex(2, 0), sighted: true, event: game.changes.siteEvent(hex(7, 1)).id, familiar: false },
+    // What the find earned is told with it (core/game.js): a place, in the Quiet.
+    { type: 'insightEarned', insight: 5, wake: 0, total: game.expedition.tally.places * 5 }]);
   assert.equal(r.interrupt, null, 'a discovery is told, and the walk goes on');
   assert.deepEqual(game.journal.entries.at(-1), { turn: 2, ...r.events[0] });
   assert.match(clockText.describeEvents(r.events), /^Sighted Cold hearth \(abandoned camp\) · 6 hexes east/);
@@ -287,8 +289,9 @@ test('a POI coming into sight is discovered once, logged and journalled, and doe
   assert.equal(game.memory.isKnown(hex(7, 1)), true);
   // A chest is never sighted from afar: it is discovered when its hex is seen.
   r = turns.perform(game, { type: 'move', to: hex(5, 0) });
-  assert.deepEqual(r.events, [{ type: 'discovered', at: hex(9, 0), poi: 'chest', name: 'Half-buried chest', from: hex(5, 0), event: game.changes.siteEvent(hex(9, 0)).id }]);
-  assert.equal(clockText.describeEvents(r.events), `Discovered Half-buried chest (chest) · 4 hexes east · ${EVENTS.byId[game.changes.siteEvent(hex(9, 0)).id].hint}`, 'its hint once it is seen (W08: chests have events)');
+  assert.deepEqual(r.events, [{ type: 'discovered', at: hex(9, 0), poi: 'chest', name: 'Half-buried chest', from: hex(5, 0), event: game.changes.siteEvent(hex(9, 0)).id },
+    { type: 'insightEarned', insight: 5, wake: 0, total: 10 }]);
+  assert.equal(clockText.describeEvents(r.events), `Discovered Half-buried chest (chest) · 4 hexes east · ${EVENTS.byId[game.changes.siteEvent(hex(9, 0)).id].hint} · +5 insight`, 'its hint once it is seen (W08: chests have events)');
   // Walking on past them, or back and forth, never discovers them again.
   const before = game.journal.entries.length;
   for (const to of [hex(6, 0), hex(5, 0), hex(6, 0)]) assert.equal(turns.perform(game, { type: 'move', to }).interrupt, null);
@@ -334,7 +337,8 @@ test('opening a chest without events (helpers/findsOnly.js): one turn, the seede
   assert.equal(r.cost, 1);
   assert.equal(game.clock.turn, 1);
   assert.deepEqual(game.player.position, hex(0, 0), 'interacting never moves you');
-  assert.deepEqual(r.events, [{ type: 'interacted', at: hex(1, 0), poi: 'chest', name: 'Mossy strongbox', use: 1, left: 0, found: find }]);
+  assert.deepEqual(r.events, [{ type: 'interacted', at: hex(1, 0), poi: 'chest', name: 'Mossy strongbox', use: 1, left: 0, found: find },
+    { type: 'insightEarned', insight: 3, wake: 0, total: 3 }]);
   for (const [id, n] of Object.entries(find)) assert.equal(countOf(game.player.inventory, id), (had[id] ?? 0) + n);
   assert.deepEqual(game.journal.entries.at(-1), { turn: 1, ...r.events[0] });
   assert.equal(poiState(game, hex(1, 0)).left, 0);
@@ -377,7 +381,7 @@ test('reading a shrine without events (helpers/findsOnly.js) maps the land aroun
   const knownBefore = game.memory.knownCount;
   const r = turns.perform(game, { type: 'interact', at: hex(0, 1) });
   assert.equal(r.ok, true);
-  assert.deepEqual(r.events.map((e) => e.type), ['interacted', 'discovered']);
+  assert.deepEqual(r.events.map((e) => e.type), ['interacted', 'discovered', 'insightEarned']);
   assert.equal(r.events[0].revealed, game.memory.knownCount - knownBefore);
   assert.ok(r.events[0].revealed > 0);
   assert.equal(r.events[0].found, undefined);
@@ -386,7 +390,7 @@ test('reading a shrine without events (helpers/findsOnly.js) maps the land aroun
   assert.equal(game.memory.isKnown(hex(11, 2)), false, 'the cave is beyond the shrine\'s reach');
   assert.equal(r.interrupt, null, 'knowledge, not sight: nothing to interrupt');
   assert.deepEqual(game.journal.entries.slice(-2).map((e) => [e.type, e.turn]), [['interacted', 1], ['discovered', 1]]);
-  assert.match(clockText.describeEvents(r.events), /^Read Wayshrine \(shrine\): the land around is revealed \(\d+ hexes mapped\) · Discovered Cold hearth \(abandoned camp\) · 8 hexes east · Smoke rises from a camp\.$/, 'bearing from where you stand, and its hint (W05)');
+  assert.match(clockText.describeEvents(r.events), /^Read Wayshrine \(shrine\): the land around is revealed \(\d+ hexes mapped\) · Discovered Cold hearth \(abandoned camp\) · 8 hexes east · Smoke rises from a camp\. · \+8 insight$/, 'bearing from where you stand, and its hint (W05); then what the turn earned');
   assert.equal(turns.perform(game, { type: 'interact', at: hex(0, 1) }).reason, 'spent');
 });
 

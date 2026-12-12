@@ -10,7 +10,7 @@
  * always given in full, because that is life and death.
  */
 import { bandAt } from '../systems/wake.js';
-import { WAKE_BANDS } from '../data/expeditionTuning.js';
+import { WAKE_BANDS, INSIGHT_RULES } from '../data/expeditionTuning.js';
 
 let exact = false;
 
@@ -130,7 +130,11 @@ export function describeWakeEvent(e) {
       if (exact) return from ? `${signed(e.amount)} Wake from ${from}` : `${signed(e.amount)} Wake`;
       return from ? `${stirText(e.amount)} (${from})` : stirText(e.amount);
     }
-    case 'wakeBand': return BAND_LINES[e.band] ?? `The Wake reaches ${e.name}`;
+    case 'wakeBand': {
+      // What a find is worth from here on (the Wake boost: INSIGHT_RULES.boostByBand).
+      const boost = INSIGHT_RULES.boostByBand[e.index] ?? 0;
+      return `${BAND_LINES[e.band] ?? `The Wake reaches ${e.name}`}${boost > 0 ? `. Finds are now worth +${boost}% insight` : ''}`;
+    }
     case 'wakeHurt': return `The land bites: −${e.damage} health (${e.health}/${e.maxHealth})`;
     default: return null;
   }

@@ -20,6 +20,7 @@
  *   6. log        append this turn's events to the game log and journal.
  *   7. expedition add the turn to the expedition's tally; a return or a
  *                 defeat finishes the expedition and files its report.
+ *                 Insight the turn earned is told (`insightEarned`).
  *   8. save       call the save hook (main.js autosaves).
  *
  * Nothing here runs on its own: time passes only when an action succeeds.
@@ -36,11 +37,14 @@ import { createWorldChanges } from '../world/worldChanges.js';
 import { createJournal } from '../systems/journal.js';
 import { discoverIn, sightIn, knowPass } from '../systems/pois.js';
 import { createEnemies } from '../systems/enemies.js';
-import { createProgress } from '../systems/progression.js';
+import { createProgress, insightFor } from '../systems/progression.js';
 import { questsIn } from '../systems/quests.js';
 import {
   createExpedition, recordTurn, beginExpedition, checkSetOut, sightRadiusOf, maxHealthOf,
 } from '../systems/expedition.js';
+
+/** The insight the expedition under way has earned so far (`{ total, wake, … }`), or null between expeditions. */
+const insightOf = (game) => (game.expedition?.status === 'active' ? insightFor(game.expedition.tally) : null);
 
 /** Most recent log entries kept (older ones are dropped). */
 export const LOG_LIMIT = 100;
@@ -168,7 +172,15 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
       appendLog(game, events);
 
       // 7. the expedition's tally; a return or a defeat ends the expedition
+      const before = insightOf(game);
       const ended = recordTurn(game, { action, events });
+      // What the turn's finds earned, the Wake boost's part named (systems/progression.js insightFor): told
+      // in the readout as it happens, not logged (the tally is the record). Not on the turn that ends it:
+      // the report says it all.
+      if (!ended && before) {
+        const after = insightOf(game);
+        if (after.total > before.total) events.push({ type: 'insightEarned', insight: after.total - before.total, wake: after.wake - before.wake, total: after.total });
+      }
 
       const result = { ok: true, action, cost: v.def.cost, turn, events, revealed, interrupt, ended };
       // 8. save

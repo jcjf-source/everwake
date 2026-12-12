@@ -259,7 +259,7 @@ test('a Deep Frontier ruin can teach a blueprint; with nothing left to learn it 
   b.game.progress.blueprints = [...CHARGED_CARD_IDS];
   besides(b.game, made.poi);
   const rb = interact(b.turns, b.game, made.poi);
-  assert.deepEqual(rb.events.map((e) => e.type).filter((t) => t !== 'discovered'), ['interacted', 'wake'], 'W06: opening a site raises the Wake');
+  assert.deepEqual(rb.events.map((e) => e.type).filter((t) => t !== 'discovered'), ['interacted', 'wake', 'insightEarned'], 'W06: opening a site raises the Wake; what it earned is told last');
   assert.equal(rb.events[0].blueprint, null);
   assert.match(describeInteracted(rb.events[0]), /: found nothing$/);
 });

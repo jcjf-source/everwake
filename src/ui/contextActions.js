@@ -4,7 +4,7 @@
  * renders it through hud.showActions, and the browser check mirrors it.
  *
  * Order: consumables while hurt, then points of interest in reach (W12: then a
- * lead's site and your remains), then resource
+ * lead's site and your remains, then insight to make safe at an attuned waystone), then resource
  * nodes in reach, and last Return (end the expedition) on sanctuary
  * ground once it has begun. Only valid options are offered, and each still goes
  * through the turn pipeline when pressed. Nothing is offered while
@@ -19,7 +19,8 @@ import { combatButton } from './combatText.js';
 import { gatherButton } from './gatherText.js';
 import { interactButton, placeCard } from './poiText.js';
 import { checkReturn } from '../systems/expedition.js';
-import { returnButton } from './expeditionText.js';
+import { returnButton, secureButton } from './expeditionText.js';
+import { secureOptions } from '../systems/waystones.js';
 import { checkProbe } from '../systems/anomalies.js';
 import { probeButton } from './anomalyText.js';
 import { hexDistance } from '../world/hex.js';
@@ -33,7 +34,7 @@ import { attackButton } from './enemyText.js';
 import { DIRECTION_NAMES } from './gatherText.js';
 
 /**
- * @typedef {{ kind: 'use' | 'attack' | 'interact' | 'searchLead' | 'recoverRemains' | 'gather' | 'probe' | 'camp' | 'return', o: object }} ContextOption
+ * @typedef {{ kind: 'use' | 'attack' | 'interact' | 'searchLead' | 'recoverRemains' | 'secureInsight' | 'gather' | 'probe' | 'camp' | 'return', o: object }} ContextOption
  * @returns {ContextOption[]}
  */
 export function contextOptions(game, { travelling = false, selected = null } = {}) {
@@ -47,6 +48,8 @@ export function contextOptions(game, { travelling = false, selected = null } = {
     // W12: a revealed lead's site, and your remains, in reach.
     ...searchOptions(game).map((o) => ({ kind: 'searchLead', o })),
     ...recoverOptions(game).map((o) => ({ kind: 'recoverRemains', o })),
+    // Insight earned since the last time, at an attuned waystone in reach (systems/waystones.js).
+    ...secureOptions(game).map((o) => ({ kind: 'secureInsight', o })),
     ...gatherOptions(game).map((o) => ({ kind: 'gather', o })),
     // An enemy beside you that has not started the fight: it is yours to start.
     ...attackOptions(game).map((o) => ({ kind: 'attack', o })),
@@ -71,6 +74,7 @@ export function buttonFor({ kind, o }) {
     case 'probe': return { key: `t${o.at.q},${o.at.r}`, kind, resource: 'stone', ...probeButton(o.distance) };
     case 'searchLead': return { key: `l${o.at.q},${o.at.r}`, kind, poi: 'lead', ...searchButton(o) };
     case 'recoverRemains': return { key: `x${o.at.q},${o.at.r}`, kind, poi: 'remains', ...recoverButton() };
+    case 'secureInsight': return { key: `s${o.at.q},${o.at.r}`, kind, poi: 'waystone', ...secureButton(o) };
     default: return { key: kind, kind, text: kind, where: '', label: kind };
   }
 }

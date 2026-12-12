@@ -15,7 +15,7 @@ import { ITEMS, itemDef, slotOf } from '../../src/data/items.js';
 import { planRoute } from '../../src/systems/movement.js';
 import { homeEstimate, routeEstimate, planningCost, stepWake, stepContext } from '../../src/systems/wake.js';
 import { recoverOptions, remainsOf } from '../../src/systems/leads.js';
-import { attunedOf, isAttuned } from '../../src/systems/waystones.js';
+import { attunedOf, isAttuned, secureOptions } from '../../src/systems/waystones.js';
 import { groundOf } from '../../src/systems/tools.js';
 import { gatherOptions } from '../../src/systems/gathering.js';
 import { interactOptions } from '../../src/systems/pois.js';
@@ -175,7 +175,7 @@ const wanted = (game, resource) => countOf(game.player.inventory, resource) < Ma
   && roomFor(game.player.inventory, resource) > 0;
 
 /**
- * The next exploration target: the remains it left when it last fell, if
+ * The next exploration target: the nearest remains it left where it fell, if
  * they can be reached; else the cheapest frontier hex (or, for the
  * rusher, the one farthest out for its cost), with a pull towards unused
  * places and wanted resource nodes. Null when nothing is left to explore.
@@ -183,11 +183,11 @@ const wanted = (game, resource) => countOf(game.player.inventory, resource) < Ma
 function pickTarget(game, strategy) {
   const home = game.world.sanctuary;
   const dist = costsFrom(game);
-  const remains = remainsOf(game);
-  const fallen = remains && remains.expedition < game.expedition.number ? remains.at : null;
-  // What was left where it last fell comes first, as it would for a player: the nearest hex beside it (or on it).
-  if (fallen) {
-    const by = [fallen, ...DIRECTIONS.map((_, i) => hexNeighbor(fallen, i))].map((h) => dist.get(hexKey(h))).filter((d) => d && d.cost > 0)
+  // What was left where it fell comes first, as it would for a player: of every set of remains still
+  // out there, the hex beside one (or on it) that is cheapest to reach.
+  const fallen = remainsOf(game).filter((r) => r.expedition < game.expedition.number).map((r) => r.at);
+  if (fallen.length) {
+    const by = fallen.flatMap((at) => [at, ...DIRECTIONS.map((_, i) => hexNeighbor(at, i))]).map((h) => dist.get(hexKey(h))).filter((d) => d && d.cost > 0)
       .sort((a, b) => a.cost - b.cost)[0];
     if (by) return by.h;
   }
@@ -340,6 +340,9 @@ export function createExplorer(strategy) {
     // What was left where it last fell, when in reach.
     const remains = recoverOptions(game)[0];
     if (remains) return { type: 'recoverRemains', at: remains.at };
+    // Insight earned since the last time is made safe at an attuned waystone in reach.
+    const stone = secureOptions(game)[0];
+    if (stone) return { type: 'secureInsight', at: stone.at };
 
     if (mode === 'explore') {
       const why = shouldTurn(game);
