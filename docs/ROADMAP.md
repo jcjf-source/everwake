@@ -198,6 +198,7 @@ From a playtest: expeditions went home often, or went far, fell, and fell again 
 ## The title flow (2026-12-12)
 Mockups of three looks for the wake screen, the menu and the damaged save; design A chosen.
 - [x] The wake screen (any tap or key), Continue naming its world, the recovery screen over a held menu with New world focused
+- [x] New world through the new-world screen (the wanderer, the seed locked until Edit, Set out straight onto the map); Continue only with a save, straight to the sanctuary between expeditions
 - [ ] Try it on the Android tablet: the name's rise and the light coming up are transitions on the menu that flickered there
 
 ## The lantern bar (2026-12-07)

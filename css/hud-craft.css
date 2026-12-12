@@ -814,13 +814,13 @@ button.wake-bar__home:disabled {
 .event-outcome .world-dialog__actions {
   margin-top: auto;
 }
-/* A scene's Continue, and the buttons that replace a world (the world dialog's, and the red one that
+/* A scene's Continue, and the buttons that replace a world (the new world's Set out, and the red one that
    confirms it, its bar and edge in red): a dark bronze plate with a bar of the accent down its left. */
-#seed-create { --accent: var(--craft-brass-hi); }
+#newworld-go { --accent: var(--craft-brass-hi); }
 .world-dialog .hud-button--danger { --accent: #d2543c; }
 .event-outcome .hud-button,
 .event-outcome .hud-button--primary,
-#seed-create,
+#newworld-go,
 .world-dialog .hud-button--danger {
   min-width: 8.5rem;
   min-height: var(--tap);
@@ -842,7 +842,7 @@ button.wake-bar__home:disabled {
 }
 .event-outcome .hud-button:hover:not(:disabled),
 .event-outcome .hud-button--primary:hover:not(:disabled),
-#seed-create:hover:not(:disabled),
+#newworld-go:hover:not(:disabled),
 .world-dialog .hud-button--danger:hover:not(:disabled) {
   color: #fff6dc;
   border-color: var(--craft-brass-hi);
@@ -858,7 +858,7 @@ button.wake-bar__home:disabled {
 }
 .event-outcome .hud-button:active:not(:disabled),
 .event-outcome .hud-button--primary:active:not(:disabled),
-#seed-create:active:not(:disabled),
+#newworld-go:active:not(:disabled),
 .world-dialog .hud-button--danger:active:not(:disabled) {
   transform: translateY(1px);
   background: #1b1a12;

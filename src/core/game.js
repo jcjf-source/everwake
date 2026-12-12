@@ -75,11 +75,13 @@ export function createGame(world) {
 }
 
 /**
- * A new game begun from the start screen waits at the sanctuary screen
- * until the wanderer sets out (`expedition.waiting`, only ever `true` on
- * expedition 1 before any time has passed). Expedition 1 already exists, so
- * nothing else changes: choosing a background in the tent meanwhile is
- * taken on at once (systems/wanderer.js isFreshExpedition).
+ * A game held at the sanctuary screen until the wanderer sets out
+ * (`expedition.waiting`, only ever `true` on expedition 1 before any time
+ * has passed). New worlds no longer begin this way (they go straight into
+ * the Outer Wilds from the new-world screen, ui/newWorldPanel.js), but a
+ * save made while one waited still opens there. Expedition 1 already
+ * exists, so nothing else changes: choosing a background in the tent
+ * meanwhile is taken on at once (systems/wanderer.js isFreshExpedition).
  */
 export const isWaiting = (game) => game.expedition?.waiting === true;
 
