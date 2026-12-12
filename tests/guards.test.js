@@ -115,8 +115,8 @@ test('a held site says who holds it and how the fight reads, and its button star
   const { game, guard, site } = atHeldSite((e) => !e.elite);
   const s = poiState(game, site);
   assert.deepEqual(s.guard, { id: guard.id, type: guard.type, elite: null, health: guard.health, maxHealth: guard.maxHealth, threat: threatOf(game, guard), masters: true, terms: [...SITE_TERMS[site.type]] });
-  // The terms of the place are on its card, each with what it does.
-  assert.deepEqual(poiText.placeCard(interactOptions(game).find((x) => hexEquals(x.at, site))).lines.filter((l) => l.kind === 'terms').map((l) => l.text), SITE_TERMS[site.type].map(termText));
+  // The terms of the place are on its card as tags: each by name, with what it does behind it.
+  assert.deepEqual(poiText.placeCard(interactOptions(game).find((x) => hexEquals(x.at, site))).lines.filter((l) => l.kind === 'terms').map((l) => `${l.text}: ${l.about}`), SITE_TERMS[site.type].map(termText));
   const name = ENEMY_TYPES[guard.type].name;
   // What beating it is worth, said wherever it is held: the readout, the button, the place card.
   assert.ok(poiText.describePoi(s).includes('beat it to master a technique'));
@@ -253,7 +253,10 @@ test('the place card: a held site says what it is, who holds it and how that rea
   assert.equal(card.title, site.name);
   assert.match(card.kicker, new RegExp(`^${o.def.name} · (here|to the [a-z-]+)$`));
   assert.equal(card.threat, o.guard.threat);
-  assert.deepEqual(card.lines[0], { kind: 'guard', text: `Held by ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} (${enemyText.THREAT_TEXT[o.guard.threat]})` });
+  assert.deepEqual(card.lines[0], { kind: 'guard', text: `${name} · ${enemyText.THREAT_TEXT[o.guard.threat]}` });
+  // The rest is short: tags for the terms and the mastery (their rules behind them), and no hint.
+  assert.ok(card.lines.slice(1).every((l) => (l.kind === 'terms' || l.kind === 'mastery') ? l.about : l.kind === 'prize'), JSON.stringify(card.lines));
+  assert.ok(!card.lines.some((l) => l.kind === 'hint'));
   assert.ok(!card.lines.some((l) => l.kind === 'state'), 'what is left of the site waits until it is yours');
   assert.ok(card.lines.every((l) => l.text && !/undefined/.test(l.text)));
   // The HUD's buttons: the place carries its card, and healing and camping say their short forms.

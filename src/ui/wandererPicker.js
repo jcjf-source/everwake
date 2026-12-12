@@ -26,7 +26,7 @@ const REFUSED = Object.freeze({
   locked: 'The Company’s Ledger has not opened that background yet.',
 });
 
-const PORTRAIT = Object.freeze({ width: 112, height: 132, size: 112 });
+const PORTRAIT = Object.freeze({ width: 160, height: 188, size: 160 });
 
 function make(tag, className, text) {
   const n = document.createElement(tag);
@@ -126,7 +126,10 @@ export function createWandererPicker(root, handlers) {
   const message = make('p', 'pack-message');
   message.setAttribute('aria-live', 'polite');
 
-  root.replaceChildren(top, bgHeading, backgrounds, message);
+  const bgSection = make('div', 'wanderer__bg-section');
+  bgSection.append(bgHeading, backgrounds, message);
+
+  root.replaceChildren(top, bgSection);
 
   function pick(change, focusOn) {
     const r = handlers.onChoose({ ...handlers.choice(), ...change });

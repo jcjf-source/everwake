@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### A held site's card says the fight, and the rest is a tap away
+- **The place card of a held site is short**: who holds it and how the fight reads ("Adder · a fair fight"), then tags: the place's terms of battle by name ("Hallowed ground") and **★ Master a technique**. Each tag opens to its rules on a hover, a tap or focus (another tap, a tap elsewhere or Escape puts it away). A held site shows no hint (`ui/poiText.js placeCard`, lines with `about`; `ui/hud.js placeTag`; `.place-tag` in css/main.css).
+- **The place card has an action column**: its main button, and under it, smaller, everything else to do here (Gather, Return, a second place…), so a site in reach is one panel above the Wake bar, not a stack of rows. On an upright phone they stand beside the main button, a drawn one by its picture alone; on a phone on its side, in the card's one line. With no site in reach, the row above the Wake bar is as before (`ui/hud.js showActions`, `.hud-button--sub`).
+- **On an upright phone the Log stands beside the Pack**, their foot at the middle of the screen, so a place card rising from the foot never covers them, and neither do the words told over the map.
+
 ### The Log sits under the Pack, and a new world points to it
 - **The Log button moved from the view column to the left edge**, a smaller medallion under the Pack, labelled Log (`.hud-log`, `.hud-button--log`).
 - **On each new world, until its Log is opened**, the Log glows and a gold tag beside it says "Your quests are here" (`#log-callout`, `data-call`; seen key `shown:log:<seed>`). It is off under "Show everything".

@@ -1502,6 +1502,7 @@ async function boot() {
       inventory: document.getElementById('inventory-status'),
       insight: document.getElementById('insight-status'),
       packArt: document.getElementById('pack-art'),
+      logArt: document.getElementById('log-art'),
       carried: {
         box: document.getElementById('carried'), button: document.getElementById('carried-button'),
         label: document.getElementById('carried-label'), todo: document.getElementById('carried-todo'),
