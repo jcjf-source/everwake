@@ -12,10 +12,10 @@
     "perf": "node tools/browser/perf.mjs",
     "tour": "node tools/browser/tour.mjs",
     "sounds": "node tools/browser/sounds.mjs",
-    "sim": "node tools/sim/expeditions.mjs",
-    "sim:battles": "node tools/sim/battles.mjs",
-    "sim:cards": "node tools/sim/cards.mjs",
-    "sim:holds": "node tools/sim/holds.mjs",
+    "sim": "node --import ./tools/sim/overrides.mjs tools/sim/expeditions.mjs",
+    "sim:battles": "node --import ./tools/sim/overrides.mjs tools/sim/battles.mjs",
+    "sim:cards": "node --import ./tools/sim/overrides.mjs tools/sim/cards.mjs",
+    "sim:holds": "node --import ./tools/sim/overrides.mjs tools/sim/holds.mjs",
     "fuzz": "node tools/sim/fuzz.mjs"
   },
   "engines": {

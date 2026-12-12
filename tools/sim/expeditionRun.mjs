@@ -1,0 +1,135 @@
+/**
+ * One run of the expedition sim (tools/sim/expeditions.mjs): several
+ * expeditions on one seeded world by one strategy, through the real turn
+ * pipeline, and a record of each. Kept apart from the report so a run can be
+ * played on a worker thread (tools/sim/runWorker.mjs): a run is seeded and the
+ * policy has no randomness of its own, so where it is played changes nothing.
+ */
+import { createWorld } from '../../src/world/world.js';
+import { WORLD } from '../../src/data/expeditionTuning.js';
+import { createGame, createTurnSystem, setOut } from '../../src/core/game.js';
+import { createCombatReactions } from '../../src/systems/battleFlow.js';
+import { lastReport } from '../../src/systems/expedition.js';
+import { STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf, masteryRank, disciplinesOf, setOutFrom, campaignGoal, strengthOf } from './policy.mjs';
+import { sealsOf, isKeeper } from '../../src/systems/keepers.js';
+import { isPassOpen } from '../../src/systems/relics.js';
+import { tierOf } from '../../src/world/tiers.js';
+import { sceneEvent, LEAVE_HINT } from '../../src/systems/sites.js';
+
+const WORLD_RADIUS = WORLD.radius; // as src/main.js
+/** Safety cap: actions per expedition (a stuck policy is reported, not looped forever). */
+const MAX_ACTIONS = 6000;
+
+/** Play one expedition (the game is between expeditions, or at the start of the first). Returns its record. */
+function playExpedition(game, turns, strategy, spend, mastery = true, from = null, goal = null) {
+  const explorer = createExplorer(STRATEGIES[strategy], { goal });
+  const x = game.expedition;
+  const rec = {
+    number: x.number, chargesStart: chargesOf(game), pouchStart: game.player.pouch.length,
+    atRestless: null, battles: [], stuck: false, refused: {}, used: {}, wakestorm: null,
+    // Where it set out from (the sanctuary or a waystone's tier), how it came home, what it left be and took back.
+    from: from ? `waystone (${tierOf(game.world, from)})` : 'sanctuary', via: null, leftBe: 0, recovered: false,
+    // Mastery (systems/deck.js): how many techniques this expedition's deck started with.
+    mastered: (game.progress.mastered ?? []).length,
+    // The campaign (policy.mjs campaignGoal): what it set out for, if anything ('keep' or 'stair', and whose).
+    goal: goal ? { kind: goal.kind, enemy: goal.enemy } : null,
+  };
+  let battle = null;
+  let actions = 0;
+  let holding = false; // a waystone's hold has just begun
+  while (game.expedition.status === 'active') {
+    if (++actions > MAX_ACTIONS) { rec.stuck = true; break; }
+    if (game.battle && !battle) {
+      battle = {
+        wake: game.expedition.wake, health: game.player.health, maxHealth: game.player.maxHealth,
+        pouch: chargesOf(game), enemies: game.battle.enemies().map((e) => e.type), tier: null,
+        // Was it a fight for a held site (data/guards.js)?
+        guard: game.battle.enemies().some((e) => !!game.enemies.list.find((x) => x.id === e.id)?.site),
+        hold: holding,
+      };
+      holding = false;
+    }
+    const scene = !game.battle && game.scene;
+    const action = game.battle ? battleChoice(game, { spend }) : scene ? sceneChoice(game, { mastery, strategy: STRATEGIES[strategy] }) : explorer.next(game);
+    if (scene && action.type === 'eventChoose' && sceneEvent(game)?.options[action.option]?.risk === LEAVE_HINT) rec.leftBe += 1;
+    const r = turns.perform(game, action);
+    if (!r.ok) {
+      rec.refused[r.reason] = (rec.refused[r.reason] ?? 0) + 1;
+      if (game.battle) throw new Error(`battle action refused: ${r.reason}`);
+      if (scene) throw new Error(`scene option refused: ${r.reason}`);
+    } else {
+      for (const e of r.events) {
+        if (e.type === 'wakeBand' && e.band === 'restless' && !rec.atRestless) {
+          rec.atRestless = { sites: game.expedition.tally.explored, farthest: game.expedition.tally.farthest, charges: chargesOf(game) };
+        }
+        if (e.type === 'used' || e.type === 'battleUsed') rec.used[e.item] = (rec.used[e.item] ?? 0) + 1;
+        if (e.type === 'wakestormStruck') rec.wakestorm = e.shelter ? 'sheltered' : 'caught';
+        if (e.type === 'returned') rec.via = e.via ?? 'sanctuary';
+        if (e.type === 'holdStarted') holding = true;
+        if (e.type === 'remainsRecovered') rec.recovered = true;
+        if (e.type === 'battleEnded' && battle) {
+          rec.battles.push({ ...battle, outcome: e.outcome, used: Object.values(e.chargesUsed ?? {}).reduce((a, b) => a + b, 0) });
+          battle = null;
+        }
+      }
+    }
+    if (!game.battle && !scene) explorer.note(game, action, r);
+  }
+  if (game.expedition.status === 'active') return { ...rec, outcome: 'stuck' };
+  const rep = lastReport(game);
+  return {
+    ...rec, outcome: rep.outcome, cause: rep.cause, peakWake: rep.peakWake, sites: rep.explored, mapped: rep.mapped,
+    turns: rep.turns, deepest: rep.deepest, farthest: rep.farthest, passNearest: rep.passNearest, insight: rep.insight.banked,
+    // Insight (systems/expedition.js finishExpedition): earned, left with the remains or lost on a defeat, taken back from remains.
+    earned: rep.insight.total, insightLeft: rep.insight.left ?? 0, insightLost: rep.insight.lost ?? 0, insightRecovered: rep.insight.recovered ?? 0,
+    // The Wake boost's share of what was earned, and what a waystone had made safe.
+    insightWake: rep.insight.wake ?? 0, insightSecured: rep.insight.secured ?? 0,
+    chargesLeft: chargesOf(game), turnedAt: explorer.turnedAt,
+    cardsFound: Object.values(rep.cardsFound).reduce((a, b) => a + b, 0),
+    // What lasts: things kept for good, and the Company's Ledger after this expedition (systems/ledger.js).
+    kept: (rep.kept ?? []).length, keptKinds: (rep.kept ?? []).map((k) => k.kind),
+    ledger: rep.ledger?.after ?? 0, ledgerSteps: (rep.ledger?.steps ?? []).map((e) => e.step),
+    // The stair (systems/keepers.js): its seals broken by the end of this expedition, how many it needs, and whether it is open.
+    seals: sealsOf(game).won, sealsNeeded: sealsOf(game).needed, stairOpen: isPassOpen(game),
+  };
+}
+
+/**
+ * A run: `expeditions` expeditions on world `seed`, buying and crafting between them.
+ * `endgame`: each expedition sets out for a keeper or the stair once the strategy dares it (policy.mjs
+ * campaignGoal); without it the bots only explore, as they did before the keepers.
+ */
+export function playRun(seed, strategy, { expeditions, spend, mastery = true, endgame = true }) {
+  // The keepers that beat it or drove it off, and how strong it was then (policy.mjs campaignGoal).
+  const lost = {};
+  const goalFor = (game) => (endgame ? campaignGoal(game, STRATEGIES[strategy], game.world.sanctuary, lost) : null);
+  const noteKeepers = (rec, strength) => {
+    for (const b of rec.battles ?? []) if (b.outcome !== 'won') for (const t of b.enemies) if (isKeeper(t)) lost[t] = strength;
+  };
+  const game = createGame(createWorld(seed, WORLD_RADIUS));
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  const out = [];
+  for (let i = 0; i < expeditions; i++) {
+    if (i > 0) {
+      const prep = prepare(game);
+      const goal = goalFor(game);
+      const from = setOutFrom(game, goal);
+      const v = setOut(game, { from });
+      if (!v.ok) throw new Error(`could not set out: ${v.reason}`);
+      const strength = strengthOf(game);
+      const rec = playExpedition(game, turns, strategy, spend, mastery, from, goal);
+      noteKeepers(rec, strength);
+      out.push({
+        seed, strategy, ...rec, bought: prep.bought, crafted: prep.crafted, researched: prep.researched, studied: prep.studied,
+        upgrades: { ...game.progress.upgrades }, research: { ...(game.progress.research ?? {}) },
+        ranks: (game.progress.mastered ?? []).map((id) => masteryRank(game, id)), disciplines: disciplinesOf(game).filter((d) => d.held).map((d) => d.tag),
+      });
+    } else {
+      const strength = strengthOf(game);
+      out.push({ seed, strategy, ...playExpedition(game, turns, strategy, spend, mastery, null, goalFor(game)), bought: [], crafted: [], researched: [], studied: [], upgrades: {}, research: {} });
+      noteKeepers(out.at(-1), strength);
+    }
+    if (out.at(-1).outcome === 'stuck') break;
+  }
+  return out;
+}

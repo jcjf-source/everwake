@@ -10,6 +10,20 @@
  *   npm run sim -- --json out.json    also write every expedition's record
  *   npm run sim -- --spend free       charged cards played whenever they land
  *   npm run sim -- --no-mastery       the bots decline every mastery pick (systems/deck.js), to compare
+ *   npm run sim -- --no-endgame       the bots only explore: they never set out for a keeper or the stair
+ *   npm run sim -- --threads 4        on 4 threads (default: every core up to 8). The report is the same on any number
+ *   npm run sim -- --set HOLD.turns=8 with a tuning value changed for this run (tools/sim/overrides.mjs; `--set ?` lists them)
+ *   npm run sim -- --baseline out.json   after the report, the headline numbers beside those of an earlier `--json` run
+ *
+ * **The campaign.** Each expedition sets out for the game's own goal once the
+ * bot dares it (policy.mjs `campaignGoal`): a keeper of the stair's seals, then
+ * the stair and its warden. The report says how far each strategy gets and in
+ * how many expeditions; the default 6 are rarely enough to finish, so ask for
+ * more (`--expeditions 20`) to see a whole game.
+ *
+ * **Tuning.** Save a baseline once (`--json base.json`), then try a value:
+ * `npm run sim -- --set WAKE.perStep=2 --baseline base.json` (same seeds,
+ * expeditions and strategies as the baseline, or the comparison means little).
  *
  * Between expeditions the bots buy upgrades, study and research in the
  * Workshop and craft (policy.mjs `prepare`). In a fight they keep charged
@@ -19,22 +33,17 @@
  * (`sim-1` … `sim-N`), the game's own rolls are seeded, and the policy has
  * no randomness of its own; the run time goes to stderr only.
  */
-import { writeFileSync } from 'node:fs';
-import { createWorld } from '../../src/world/world.js';
-import { WORLD } from '../../src/data/expeditionTuning.js';
-import { createGame, createTurnSystem, setOut } from '../../src/core/game.js';
-import { createCombatReactions } from '../../src/systems/battleFlow.js';
-import { lastReport } from '../../src/systems/expedition.js';
-import { STRATEGIES, createExplorer, battleChoice, sceneChoice, prepare, chargesOf, masteryRank, disciplinesOf, setOutFrom } from './policy.mjs';
-import { tierOf } from '../../src/world/tiers.js';
-import { sceneEvent, LEAVE_HINT } from '../../src/systems/sites.js';
-
-const WORLD_RADIUS = WORLD.radius; // as src/main.js
-/** Safety cap: actions per expedition (a stuck policy is reported, not looped forever). */
-const MAX_ACTIONS = 6000;
+import { readFileSync, writeFileSync } from 'node:fs';
+import { Worker } from 'node:worker_threads';
+import { STRATEGIES } from './policy.mjs';
+import { playRun } from './expeditionRun.mjs';
+import { threadsArg } from './pool.mjs';
+import { isKeeper } from '../../src/systems/keepers.js';
+import { ENEMY_TYPES } from '../../src/data/enemies.js';
+import { overridesGiven } from './overrides.mjs';
 
 function args(argv) {
-  const out = { seeds: 50, expeditions: 6, strategies: Object.keys(STRATEGIES), json: null, spend: 'frugal', mastery: true };
+  const out = { seeds: 50, expeditions: 6, strategies: Object.keys(STRATEGIES), json: null, spend: 'frugal', mastery: true, endgame: true, baseline: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const v = argv[i + 1];
@@ -44,105 +53,13 @@ function args(argv) {
     else if (a === '--json') { out.json = v; i++; }
     else if (a === '--spend') { out.spend = v; i++; }
     else if (a === '--no-mastery') out.mastery = false;
+    else if (a === '--no-endgame') out.endgame = false;
+    else if (a === '--baseline') { out.baseline = v; i++; }
+    else if (a === '--threads') i++; // read by pool.mjs threadsArg
     else throw new Error(`unknown argument ${a}`);
   }
   for (const s of out.strategies) if (!STRATEGIES[s]) throw new Error(`unknown strategy ${s}`);
   if (!['frugal', 'free'].includes(out.spend)) throw new Error(`--spend must be frugal or free, not ${out.spend}`);
-  return out;
-}
-
-/** Play one expedition (the game is between expeditions, or at the start of the first). Returns its record. */
-function playExpedition(game, turns, strategy, spend, mastery = true, from = null) {
-  const explorer = createExplorer(STRATEGIES[strategy]);
-  const x = game.expedition;
-  const rec = {
-    number: x.number, chargesStart: chargesOf(game), pouchStart: game.player.pouch.length,
-    atRestless: null, battles: [], stuck: false, refused: {}, used: {}, wakestorm: null,
-    // Where it set out from (the sanctuary or a waystone's tier), how it came home, what it left be and took back.
-    from: from ? `waystone (${tierOf(game.world, from)})` : 'sanctuary', via: null, leftBe: 0, recovered: false,
-    // Mastery (systems/deck.js): how many techniques this expedition's deck started with.
-    mastered: (game.progress.mastered ?? []).length,
-  };
-  let battle = null;
-  let actions = 0;
-  let holding = false; // a waystone's hold has just begun
-  while (game.expedition.status === 'active') {
-    if (++actions > MAX_ACTIONS) { rec.stuck = true; break; }
-    if (game.battle && !battle) {
-      battle = {
-        wake: game.expedition.wake, health: game.player.health, maxHealth: game.player.maxHealth,
-        pouch: chargesOf(game), enemies: game.battle.enemies().map((e) => e.type), tier: null,
-        // Was it a fight for a held site (data/guards.js)?
-        guard: game.battle.enemies().some((e) => !!game.enemies.list.find((x) => x.id === e.id)?.site),
-        hold: holding,
-      };
-      holding = false;
-    }
-    const scene = !game.battle && game.scene;
-    const action = game.battle ? battleChoice(game, { spend }) : scene ? sceneChoice(game, { mastery, strategy: STRATEGIES[strategy] }) : explorer.next(game);
-    if (scene && action.type === 'eventChoose' && sceneEvent(game)?.options[action.option]?.risk === LEAVE_HINT) rec.leftBe += 1;
-    const r = turns.perform(game, action);
-    if (!r.ok) {
-      rec.refused[r.reason] = (rec.refused[r.reason] ?? 0) + 1;
-      if (game.battle) throw new Error(`battle action refused: ${r.reason}`);
-      if (scene) throw new Error(`scene option refused: ${r.reason}`);
-    } else {
-      for (const e of r.events) {
-        if (e.type === 'wakeBand' && e.band === 'restless' && !rec.atRestless) {
-          rec.atRestless = { sites: game.expedition.tally.explored, farthest: game.expedition.tally.farthest, charges: chargesOf(game) };
-        }
-        if (e.type === 'used' || e.type === 'battleUsed') rec.used[e.item] = (rec.used[e.item] ?? 0) + 1;
-        if (e.type === 'wakestormStruck') rec.wakestorm = e.shelter ? 'sheltered' : 'caught';
-        if (e.type === 'returned') rec.via = e.via ?? 'sanctuary';
-        if (e.type === 'holdStarted') holding = true;
-        if (e.type === 'remainsRecovered') rec.recovered = true;
-        if (e.type === 'battleEnded' && battle) {
-          rec.battles.push({ ...battle, outcome: e.outcome, used: Object.values(e.chargesUsed ?? {}).reduce((a, b) => a + b, 0) });
-          battle = null;
-        }
-      }
-    }
-    if (!game.battle && !scene) explorer.note(game, action, r);
-  }
-  if (game.expedition.status === 'active') return { ...rec, outcome: 'stuck' };
-  const rep = lastReport(game);
-  return {
-    ...rec, outcome: rep.outcome, cause: rep.cause, peakWake: rep.peakWake, sites: rep.explored, mapped: rep.mapped,
-    turns: rep.turns, deepest: rep.deepest, farthest: rep.farthest, passNearest: rep.passNearest, insight: rep.insight.banked,
-    // Insight (systems/expedition.js finishExpedition): earned, left with the remains or lost on a defeat, taken back from remains.
-    earned: rep.insight.total, insightLeft: rep.insight.left ?? 0, insightLost: rep.insight.lost ?? 0, insightRecovered: rep.insight.recovered ?? 0,
-    // The Wake boost's share of what was earned, and what a waystone had made safe.
-    insightWake: rep.insight.wake ?? 0, insightSecured: rep.insight.secured ?? 0,
-    chargesLeft: chargesOf(game), turnedAt: explorer.turnedAt,
-    cardsFound: Object.values(rep.cardsFound).reduce((a, b) => a + b, 0),
-    // What lasts: things kept for good, and the Company's Ledger after this expedition (systems/ledger.js).
-    kept: (rep.kept ?? []).length, keptKinds: (rep.kept ?? []).map((k) => k.kind),
-    ledger: rep.ledger?.after ?? 0, ledgerSteps: (rep.ledger?.steps ?? []).map((e) => e.step),
-  };
-}
-
-/** A run: `expeditions` expeditions on world `seed`, buying and crafting between them. */
-function playRun(seed, strategy, expeditions, spend, mastery = true) {
-  const game = createGame(createWorld(seed, WORLD_RADIUS));
-  const turns = createTurnSystem({ reactions: createCombatReactions() });
-  const out = [];
-  for (let i = 0; i < expeditions; i++) {
-    if (i > 0) {
-      const prep = prepare(game);
-      const from = setOutFrom(game);
-      const v = setOut(game, { from });
-      if (!v.ok) throw new Error(`could not set out: ${v.reason}`);
-      const rec = playExpedition(game, turns, strategy, spend, mastery, from);
-      out.push({
-        seed, strategy, ...rec, bought: prep.bought, crafted: prep.crafted, researched: prep.researched, studied: prep.studied,
-        upgrades: { ...game.progress.upgrades }, research: { ...(game.progress.research ?? {}) },
-        ranks: (game.progress.mastered ?? []).map((id) => masteryRank(game, id)), disciplines: disciplinesOf(game).filter((d) => d.held).map((d) => d.tag),
-      });
-    } else {
-      out.push({ seed, strategy, ...playExpedition(game, turns, strategy, spend, mastery), bought: [], crafted: [], researched: [], studied: [], upgrades: {}, research: {} });
-    }
-    if (out.at(-1).outcome === 'stuck') break;
-  }
   return out;
 }
 
@@ -170,7 +87,8 @@ function table(rows) {
 
 function report(records, opts) {
   const lines = [];
-  lines.push(`Everwake expedition sim · ${opts.seeds} seeds × ${opts.expeditions} expeditions · strategies: ${opts.strategies.join(', ')} · charged cards: ${opts.spend}${opts.mastery ? '' : ' · no mastery'}`);
+  if (overridesGiven().length) lines.push(`with ${overridesGiven().join(' · ')}`);
+  lines.push(`Everwake expedition sim · ${opts.seeds} seeds × ${opts.expeditions} expeditions · strategies: ${opts.strategies.join(', ')} · charged cards: ${opts.spend}${opts.mastery ? '' : ' · no mastery'}${opts.endgame ? '' : ' · no endgame'}`);
   for (const s of opts.strategies) {
     const all = records.filter((r) => r.strategy === s);
     const done = all.filter((r) => r.outcome !== 'stuck');
@@ -243,27 +161,114 @@ function report(records, opts) {
       return `${n}: ${median(runs)}`;
     });
     lines.push(`ledger steps passed by expedition (median of runs): ${stepsBy.join(', ')}; expeditions passing none: ${pct(count(done, (r) => !(r.ledgerSteps?.length)), done.length)}`);
+    // The campaign (policy.mjs campaignGoal): what the expeditions set out for, the seals, the keepers and the stair.
+    const runs = [...new Set(all.map((r) => r.seed))].map((seed) => all.filter((r) => r.seed === seed));
+    const firstAt = (f) => runs.map((run) => run.find(f)?.number ?? null).filter((n) => n !== null);
+    const needed = Math.max(0, ...done.map((r) => r.sealsNeeded ?? 0));
+    const sealed = firstAt((r) => r.sealsNeeded > 0 && r.seals >= r.sealsNeeded);
+    const opened = firstAt((r) => r.stairOpen);
+    lines.push(`set out for: ${tally(done.map((r) => (!r.goal ? 'nothing' : r.goal.kind === 'stair' ? 'the stair' : r.goal.enemy)))}`);
+    lines.push(`the stair's seals by expedition (mean of runs): ${byNumber.map((n) => `${n}: ${mean(done.filter((r) => r.number === n).map((r) => r.seals ?? 0))}`).join(', ')}; `
+      + `the ${needed} it needs were broken in ${sealed.length} of ${runs.length} runs (by expedition ${median(sealed)}, median)`);
+    const keeperFights = battles.filter((b) => b.enemies.some(isKeeper));
+    const keepers = [...new Set(keeperFights.flatMap((b) => b.enemies.filter(isKeeper)))].sort();
+    lines.push(`keeper fights: ${keepers.map((t) => `${t} ${count(keeperFights, (b) => b.enemies.includes(t))} (${tally(keeperFights.filter((b) => b.enemies.includes(t)).map((b) => b.outcome))})`).join('; ') || 'none'}`
+      + (keeperFights.length ? `; health at their start ${median(keeperFights.map((b) => b.health))} of ${median(keeperFights.map((b) => b.maxHealth))}, Wake ${median(keeperFights.map((b) => b.wake))} (medians)` : ''));
+    const wardenFights = battles.filter((b) => b.enemies.some((t) => ENEMY_TYPES[t]?.guardian));
+    lines.push(`the stair: open in ${opened.length} of ${runs.length} runs (from expedition ${median(opened)}, median); Stair-warden fights ${wardenFights.length} (${tally(wardenFights.map((b) => b.outcome))})`
+      + (wardenFights.length ? `; health at their start ${median(wardenFights.map((b) => b.health))} of ${median(wardenFights.map((b) => b.maxHealth))}, Wake ${median(wardenFights.map((b) => b.wake))} (medians)` : ''));
   }
   return lines.join('\n');
 }
 
-function main() {
-  const opts = args(process.argv.slice(2));
-  const started = Date.now();
-  const records = [];
-  for (const s of opts.strategies) {
-    for (let i = 1; i <= opts.seeds; i++) {
-      try {
-        records.push(...playRun(`sim-${i}`, s, opts.expeditions, opts.spend, opts.mastery));
-      } catch (err) {
-        err.message = `seed sim-${i}, strategy ${s}: ${err.message}`;
-        throw err;
-      }
-    }
-  }
-  console.log(report(records, opts));
-  if (opts.json) writeFileSync(opts.json, `${JSON.stringify(records, null, 1)}\n`);
-  console.error(`(${((Date.now() - started) / 1000).toFixed(1)} s)`);
+// ---------------------------------------------------------------- against a baseline
+
+/** The numbers to watch for one strategy's records: `[[name, value]]` (null where there is nothing to measure). */
+function headline(all) {
+  const done = all.filter((r) => r.outcome !== 'stuck');
+  const nums = (xs) => xs.filter((v) => Number.isFinite(v));
+  const mid = (xs) => { const v = nums(xs).sort((a, b) => a - b); return v.length ? (v.length % 2 ? v[v.length >> 1] : (v[(v.length >> 1) - 1] + v[v.length >> 1]) / 2) : null; };
+  const avg = (xs) => { const v = nums(xs); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const share = (xs, f) => (xs.length ? (100 * xs.filter(f).length) / xs.length : null);
+  const battles = done.flatMap((r) => r.battles);
+  const holds = battles.filter((b) => b.hold);
+  const runs = [...new Set(all.map((r) => r.seed))].map((seed) => all.filter((r) => r.seed === seed));
+  return [
+    ['peak Wake (median)', mid(done.map((r) => r.peakWake))],
+    ['reached Breaking, % of expeditions', share(done, (r) => r.peakWake >= 100)],
+    ['sites an expedition (median)', mid(done.map((r) => r.sites))],
+    ['turns an expedition (median)', mid(done.map((r) => r.turns))],
+    ['defeated, % of expeditions', share(done, (r) => r.outcome === 'defeated')],
+    ['turned home for harm or health, %', share(done, (r) => ['harm', 'health'].includes(r.turnedAt?.reason))],
+    ['insight banked (mean)', avg(done.map((r) => r.insight))],
+    ['battles lost, %', share(battles, (b) => b.outcome === 'defeated')],
+    ['waystone holds won, %', share(holds, (b) => b.outcome === 'won')],
+    ['seals broken at the end (mean of runs)', avg(runs.map((run) => run.at(-1)?.seals ?? 0))],
+    ['stair open at the end, % of runs', share(runs, (run) => !!run.at(-1)?.stairOpen)],
+    ['expedition the stair opened (median)', mid(runs.map((run) => run.find((r) => r.stairOpen)?.number ?? NaN))],
+  ];
 }
 
-main();
+/** This run's headline numbers beside the baseline's (records from an earlier `--json`), strategy by strategy. */
+function compare(records, baseline, opts) {
+  const show = (v) => (v === null ? '–' : Number.isInteger(v) ? String(v) : v.toFixed(1));
+  const lines = ['', `== against the baseline (${opts.baseline})`];
+  for (const s of opts.strategies) {
+    const now = headline(records.filter((r) => r.strategy === s));
+    const base = baseline.filter((r) => r.strategy === s);
+    if (!base.length) { lines.push('', `${s}: not in the baseline`); continue; }
+    const was = headline(base);
+    const n = count(records, (r) => r.strategy === s);
+    lines.push('', `${s}${n !== base.length ? ` (the baseline has ${base.length} expeditions, this run ${n}: not like for like)` : ''}`);
+    lines.push(table([['', 'baseline', 'now', 'change'], ...now.map(([name, v], i) => {
+      const w = was[i][1];
+      const d = v === null || w === null ? '–' : `${v - w >= 0 ? '+' : ''}${show(Math.round((v - w) * 10) / 10)}`;
+      return [name, show(w), show(v), d];
+    })]));
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Play every `[seed, strategy]` run, on `threads` threads: each run's records, in the order asked for.
+ * A run is seeded and the policy has no randomness of its own, so the records are the same on any number.
+ */
+function playRuns(jobs, threads) {
+  if (threads <= 1 || jobs.length <= 1) return Promise.resolve(jobs.map((j) => playRun(...j)));
+  const results = new Array(jobs.length);
+  let next = 0;
+  let done = 0;
+  return new Promise((resolve, reject) => {
+    const ws = Array.from({ length: Math.min(threads, jobs.length) }, () => new Worker(new URL('./runWorker.mjs', import.meta.url)));
+    const stop = () => { for (const w of ws) w.terminate(); };
+    for (const w of ws) {
+      const send = () => { if (next < jobs.length) { const at = next++; w.postMessage({ at, job: jobs[at] }); } };
+      w.on('message', ({ at, out, error }) => {
+        if (error) { stop(); reject(new Error(error)); return; }
+        results[at] = out;
+        done += 1;
+        if (done === jobs.length) { stop(); resolve(results); } else send();
+      });
+      w.on('error', (err) => { stop(); reject(err); });
+      send();
+    }
+  });
+}
+
+async function main() {
+  const opts = args(process.argv.slice(2));
+  const baseline = opts.baseline ? JSON.parse(readFileSync(opts.baseline, 'utf8')) : null;
+  const started = Date.now();
+  const jobs = [];
+  for (const s of opts.strategies) {
+    for (let i = 1; i <= opts.seeds; i++) jobs.push([`sim-${i}`, s, { expeditions: opts.expeditions, spend: opts.spend, mastery: opts.mastery, endgame: opts.endgame }]);
+  }
+  const threads = threadsArg();
+  const records = (await playRuns(jobs, threads)).flat();
+  console.log(report(records, opts));
+  if (baseline) console.log(compare(records, baseline, opts));
+  if (opts.json) writeFileSync(opts.json, `${JSON.stringify(records, null, 1)}\n`);
+  console.error(`(${((Date.now() - started) / 1000).toFixed(1)} s on ${Math.min(threads, jobs.length)} thread${Math.min(threads, jobs.length) === 1 ? '' : 's'})`);
+}
+
+await main();

@@ -5,6 +5,15 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The sims: a whole game, faster, and a number tried without editing it
+- **The expedition bots play for the game's goal.** Once a bot has the build for it, an expedition sets out for the nearest keep still held, and with two seals broken for the stair and its warden (`tools/sim/policy.mjs` `campaignGoal`). The report says what the expeditions set out for, the seals broken by each expedition, how the keeper and Stair-warden fights went, and the expedition the stair opened. Six expeditions are rarely enough: `npm run sim -- --expeditions 16`. `--no-endgame` plays as before.
+- **`npm run sim` is nearly four times as fast:** runs are played on every core up to 8 (`--threads`), and the explorer asks the Workshop what it wants once for each choice of target. The records are the same on any number of threads.
+- **`--set NAME.path=value` on every lab** tries a tuning value for one run (`npm run sim:battles -- --keepers --set ENEMY_TYPES.thornKeeper.health=120`; `--set ?` lists what can be set). Nothing on disk changes, and the tables say what they were played with (`tools/sim/overrides.mjs`).
+- **`--baseline file`** (`npm run sim`): the headline numbers beside those of an earlier `--json` run.
+- **Fixed: an opened stair could close again.** When the land turned over between expeditions, the pass had the same one chance in four as any spent site of being new again, which brought the Stair-warden back to be fought a second time (the sim's bots did, three times in one world). The pass never turns over now (`systems/landShift.js` `turnsOver`; `tests/passStaysOpen.test.js`). Nothing was given twice: the warden's relic is not given to one who carries it.
+- **Found on the way, not fixed:** the threat word reads every keeper as "beyond you" for nearly any build, though the lab's built deck beats all three, so the bots go by their build instead.
+- **First numbers** (6 worlds, 14 expeditions): the greedy and rusher bots break two seals in 4 of 6 worlds, by about the eighth expedition, and open the stair in 2 of 6; the cautious bot never breaks two (three seals between its six worlds). Keeper fights: 26 won, 1 lost, 2 fled of 29; Stair-warden fights: 6 won of 6 (some of them the same warden again, the stair having closed: these numbers are from before that was fixed).
+
 ### The Stair-warden: 187 health
 - **The Stair-warden has 187 health (was 170).** At 170 a merely upgraded wanderer with no deck won half its fights in the lab (the reader bot, quiet Wake); the aim is 20% or less. At 187 (100 seeds): starter 0%, upgraded 5%, geared 22%, a built deck 100% quiet and 83% at Breaking. Its ward is unchanged: a larger one (22 and 28) halved a built deck's wins at Breaking.
 - **Lab:** a `sealed` deck in the main table: the built deck with what two keepers of the stair's seals give (two epic techniques, +1 attack, +1 armour). It beats the warden every time, losing 3 health quiet and 11 at Breaking, so the warden is still too easy for a wanderer who has broken two seals and plays well. Not changed here.
