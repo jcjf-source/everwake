@@ -114,6 +114,8 @@ export function describeExpeditionEvent(e) {
     case 'questDone': return `Quest done: ${QUESTS[e.quest]?.title ?? e.quest} · +${e.insight} insight, kept`;
     // W09: waystones.
     case 'attuned': return `${e.name} hums under your hand and is attuned · later expeditions can set out from it`;
+    // What this turn's finds earned, and how much of it the Wake added (core/game.js).
+    case 'insightEarned': return `+${e.insight} insight${e.wake > 0 ? ` (${e.wake} for the Wake)` : ''}`;
     case 'insightSecured': return `The stone keeps what you have learned: ${e.insight} insight is safe from a fall${e.secured > e.insight ? ` (${e.secured} in all)` : ''}`;
     case 'holdStarted': return e.waves
       ? `The stone wakes under your hand · hold it for ${e.turns} turns against ${e.waves} ${e.waves === 1 ? 'wave' : 'waves'}`

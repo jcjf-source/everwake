@@ -12,6 +12,7 @@ From a playtest: you either went back to the sanctuary often, or went far, fell,
 - **A fall banks nothing of its own.** All the insight an expedition earned and had not made safe lies with your remains (it was half banked, half left). Insight taken back from remains is safe from then on.
 - **Attuned waystones keep your insight.** Touching one (attuning it, holding it, or the new **Secure insight** button: a turn, no Wake) makes everything earned so far safe from a fall.
 - **The status panel shows it**: "Insight 23 · 10 safe · finds +50%". The report says what was safe, what lies with your remains and what the Wake added.
+- **Insight is told as it is earned.** A turn whose finds earn insight ends its readout with it, the Wake's part named: "+7 insight (2 for the Wake)". Crossing into a band says what finds are worth from there: "Finds are now worth +50% insight".
 - Saves: format 43 (older saves do not load). Tuning: `INSIGHT_RULES` in src/data/expeditionTuning.js. Code: systems/leads.js, systems/waystones.js, systems/expedition.js, systems/progression.js; tests `tests/insight.test.js`, `tests/leads.test.js`. None of it has been played by hand.
 
 ### The Wake in a fight, a darker Hound, no shapes on the sanctuary

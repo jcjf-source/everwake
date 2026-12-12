@@ -227,3 +227,23 @@ test('saves keep the Wake boost and the insight made safe, and refuse damaged on
     }
   }
 });
+
+test('insight is told as it is earned: on each find with the Wake’s part named, and on a band crossing', () => {
+  // A site used at Restless: the turn's events end with what it earned.
+  const { game, turns } = setup({ attuned: false, wake: WAKE_BANDS[2].from });
+  const res = turns.perform(game, { type: 'interact', at: STONE });
+  assert.equal(res.ok, true, res.reason);
+  const earned = res.events.at(-1);
+  const boost = Math.floor((INSIGHT.explored * INSIGHT_RULES.boostByBand[2]) / 100);
+  assert.deepEqual(earned, { type: 'insightEarned', insight: INSIGHT.explored + boost, wake: boost, total: INSIGHT.explored + boost });
+  assert.match(describeEvents(res.events), new RegExp(`\\+${INSIGHT.explored + boost} insight \\(${boost} for the Wake\\)$`));
+  assert.equal(game.log.some((e) => e.type === 'insightEarned'), false, 'told, not logged');
+  // A turn that earns nothing says nothing; in the Quiet the Wake is not named.
+  assert.equal(turns.perform(game, { type: 'wait' }).events.some((e) => e.type === 'insightEarned'), false);
+  assert.equal(describeEvents([{ type: 'insightEarned', insight: 5, wake: 0, total: 5 }]), '+5 insight');
+  // Crossing into a band says what finds are worth from then on.
+  for (let i = 1; i < WAKE_BANDS.length; i++) {
+    const line = describeEvents([{ type: 'wakeBand', band: WAKE_BANDS[i].id, name: WAKE_BANDS[i].name, index: i, wake: WAKE_BANDS[i].from }]);
+    assert.ok(line.endsWith(`. Finds are now worth +${INSIGHT_RULES.boostByBand[i]}% insight`), line);
+  }
+});
