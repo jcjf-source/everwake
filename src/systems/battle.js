@@ -380,6 +380,9 @@ function foeFrom(e) {
 const startBlock = (affixes) => (affixes?.includes('warded') ? AFFIXES.warded.block : 0);
 
 /** A fresh enemy's battle state. */
+/** Is an enemy of `type` never put to sleep (the Hound, a guardian, a keeper of the stair's seals)? */
+const sleepless = (type) => !!(ENEMY_TYPES[type].hunter || ENEMY_TYPES[type].guardian || ENEMY_TYPES[type].keeper);
+
 const fresh = () => ({ block: 0, turns: 0, rage: 0, bleed: 0, exposed: 0, staggered: 0, burn: 0, lulled: 0, fury: 0, struck: 0, intent: null });
 /** What an enemy shows while it sleeps. */
 const ASLEEP = Object.freeze({ kind: 'wait', name: 'asleep' });
@@ -399,7 +402,7 @@ const MAX_NOISE = 999;
  *   power (systems/combat.js playerStats): the Focus they start the fight with, before what the rules add.
  *   The player's `weapon` is the item in hand (data/items.js), which names the bar's Attack (`verb`) and gives the skill; none is bare hands.
  *   `asleep`: every enemy that can be put to sleep is asleep for the first turn (a term of the place:
- *   data/battleModifiers.js); a wakeful elite, the Hound and a guardian are not.
+ *   data/battleModifiers.js); a wakeful elite, the Hound, a guardian and a keeper are not.
  */
 export function createBattle({ seedNumber, origin, player, enemies, rules = NO_RULES, hold = null, asleep = false }) {
   const ruleErr = rulesProblem(rules);
@@ -432,7 +435,7 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
   };
   // Each enemy after the first starts a step further along its pattern, so a pack doesn't all strike on the same turns.
   const foes = enemies.map((e, i) => ({ ...foeFrom(e), ...fresh(), turns: i % ENEMY_TYPES[e.type].pattern.length, block: startBlock(e.affixes) }));
-  if (asleep) for (const e of foes) if (!e.affixes.includes('wakeful') && !ENEMY_TYPES[e.type].hunter && !ENEMY_TYPES[e.type].guardian) e.lulled = 1;
+  if (asleep) for (const e of foes) if (!e.affixes.includes('wakeful') && !sleepless(e.type)) e.lulled = 1;
   const ids = new Set(foes.map((e) => e.id));
   if (ids.size !== foes.length) throw new RangeError('enemy ids must be distinct');
 
@@ -613,11 +616,13 @@ function buildBattle(state) {
    * `ifBurning`: that much more for each stack of the status). Changes nothing.
    * Its trait (data/enemies.js) is counted: `hide` (a thick hide's block, in
    * `blocked`), `scattered` (what each hit lost to a flock that has scattered),
-   * `shattered` (a brittle one took a heavy hit, half as much again).
+   * `shattered` (a brittle one took a heavy hit, half as much again; so does a
+   * standing stone, from a strike), `dulled` (what each hit of a spell lost to a
+   * standing stone: half of it).
    * `again`: this card has struck it already this play.
    * `sum` is every term behind `damage`: `power` (your attack, Might and the
    * card's, or a spell's and your Focus, each hit, before armour), `armour`
-   * (taken from each hit), `scattered`, `floor` (a hit is at least 1, and this
+   * (taken from each hit), `scattered`, `dulled`, `floor` (a hit is at least 1, and this
    * one was held to it), `each` (so each hit comes to), `hits`, then what the
    * weaknesses added, as amounts (`exposed` and `open` on the first hit,
    * `shattered` over all), `blocked` (`hide` of it a thick hide's) and `over`
@@ -638,9 +643,13 @@ function buildBattle(state) {
     const edge = spec.edge ?? 0;
     // A spell: its own power and your Focus, and armor doesn't turn it. A strike: your attack and your Might,
     // on every hit. Exposed and off balance are a weakness, not a strength of yours: they add to a card's first hit only.
-    const each = Math.max(1, (spec.spell
+    const plain = spec.spell
       ? Math.max(1, spec.bonus + player.focus + found)
-      : damageOf(player.attack + player.might + spec.bonus + found, spec.pierce ? 0 : def.defense)) - scattered);
+      : damageOf(player.attack + player.might + spec.bonus + found, spec.pierce ? 0 : def.defense);
+    // A standing stone (data/enemies.js `trait`): a spell does half as much on each hit, rounded up.
+    const stone = trait?.id === 'standingStone';
+    const dulled = stone && spec.spell ? Math.floor(plain / 2) : 0;
+    const each = Math.max(1, plain - scattered - dulled);
     let block = spec.pierce || spec.sunder ? 0 : e.block + hide;
     let health = e.health;
     let damage = 0; let blocked = 0; let hits = 0;
@@ -648,7 +657,8 @@ function buildBattle(state) {
     for (let i = 0; i < (spec.hits ?? 1) && health > 0; i++) {
       let blow = each + (i === 0 ? more + edge : 0);
       if (i === 0) weak = more;
-      if (trait?.id === 'brittle' && blow >= trait.from) { broke += Math.floor(blow / 2); blow += Math.floor(blow / 2); shattered = true; }
+      // Brittle, and a standing stone under a strike that is not a spell: a heavy hit does half as much again.
+      if ((trait?.id === 'brittle' || (stone && !spec.spell)) && blow >= trait.from) { broke += Math.floor(blow / 2); blow += Math.floor(blow / 2); shattered = true; }
       const soaked = Math.min(block, blow);
       block -= soaked;
       blocked += soaked;
@@ -663,13 +673,13 @@ function buildBattle(state) {
     const armour = spec.spell || spec.pierce ? 0 : def.defense;
     const sum = {
       power, armour, each, hits, blocked,
-      ...(spec.spell ? { spell: true } : {}), ...(each > power - armour - scattered ? { floor: true } : {}), ...(scattered ? { scattered } : {}),
+      ...(spec.spell ? { spell: true } : {}), ...(each > power - armour - scattered - dulled ? { floor: true } : {}), ...(scattered ? { scattered } : {}), ...(dulled ? { dulled } : {}),
       ...(weak > open ? { exposed: weak - open } : {}), ...(weak && open ? { open } : {}), ...(broke ? { shattered: broke } : {}),
       ...(hide ? { hide } : {}), ...(over ? { over } : {}), ...(edge && hits ? { edge } : {}),
     };
     return {
       damage, blocked, hits, ...(spec.pierce ? { pierce: true } : {}), ...(more > open ? { exposed: true } : {}), ...(open ? { open: true } : {}),
-      ...(hide ? { hide } : {}), ...(scattered ? { scattered } : {}), ...(shattered ? { shattered: true } : {}), sum,
+      ...(hide ? { hide } : {}), ...(scattered ? { scattered } : {}), ...(dulled ? { dulled } : {}), ...(shattered ? { shattered: true } : {}), sum,
     };
   }
 
@@ -776,7 +786,11 @@ function buildBattle(state) {
       e[status] = cap(e[status] + amount);
       events.push({ type: 'battleStatus', card, ...more, id: e.id, enemy: e.type, status, amount, total: e[status] });
     };
-    if (c.bleed) add('bleed', c.bleed + rules.bleedPlus);
+    // A keeper's trait (data/enemies.js): empty mail has nothing to bleed, and a standing stone neither bleeds nor burns.
+    const trait = ENEMY_TYPES[e.type].trait?.id;
+    const bloodless = trait === 'emptyMail' || trait === 'standingStone';
+    const resist = (status) => events.push({ type: 'battleResisted', card, ...more, id: e.id, enemy: e.type, status });
+    if (c.bleed) { if (bloodless) resist('bleed'); else add('bleed', c.bleed + rules.bleedPlus); }
     if (c.expose) add('exposed', c.expose);
     // A wakeful elite (data/elites.js) can't be Staggered or put to sleep; nor will the Hound sleep.
     const wakeful = e.affixes.includes('wakeful');
@@ -784,9 +798,9 @@ function buildBattle(state) {
       if (wakeful) events.push({ type: 'battleResisted', card, id: e.id, enemy: e.type, status: 'staggered' });
       else add('staggered', c.stagger);
     }
-    if (c.burn) add('burn', c.burn + rules.burnPlus);
+    if (c.burn) { if (trait === 'standingStone') resist('burn'); else add('burn', c.burn + rules.burnPlus); }
     if (c.lull) {
-      if (wakeful || ENEMY_TYPES[e.type].hunter || ENEMY_TYPES[e.type].guardian) events.push({ type: 'battleResisted', card, id: e.id, enemy: e.type, status: 'lulled' });
+      if (wakeful || sleepless(e.type)) events.push({ type: 'battleResisted', card, id: e.id, enemy: e.type, status: 'lulled' });
       else {
         // Asleep from now: whatever it showed is off, a counter with it.
         e.lulled = Math.max(e.lulled, c.lull);
@@ -851,9 +865,13 @@ function buildBattle(state) {
       case 'wait':
         // `block`: it waits behind that much block, until it acts again (a wisp's veil as it draws in light).
         if (it.block) e.block = cap(e.block + it.block);
-        return [{ type: 'battleEnemyWait', ...head, ...(it.block ? { block: it.block } : {}) }];
+        // `rage`: and its attack grows, for the rest of the fight (data/enemies.js: the clock on a long fight).
+        if (it.rage) e.rage = cap(e.rage + it.rage);
+        return [{ type: 'battleEnemyWait', ...head, ...(it.block ? { block: it.block } : {}), ...(it.rage ? { rage: it.rage, total: e.rage } : {}) }];
       // A counter was in force during your turn; at the enemies' turn the stance simply ends.
-      case 'counter': return [{ type: 'battleEnemyWait', ...head }];
+      case 'counter':
+        if (it.rage) e.rage = cap(e.rage + it.rage);
+        return [{ type: 'battleEnemyWait', ...head, ...(it.rage ? { rage: it.rage, total: e.rage } : {}) }];
       case 'guard': {
         e.block = cap(e.block + it.block);
         // `staunch`: guarding, it closes that much of its bleeding; `rage`: and its attack grows, for the rest of the fight.
@@ -879,6 +897,8 @@ function buildBattle(state) {
     const stood = new Map(living().map((e) => [e.id, e.block > 0]));
     for (const e of living()) e.block = 0;
     for (const e of living()) {
+      // Regrowth (data/enemies.js `trait`): it grows back health as its turn begins, unless it is bleeding then.
+      const regrows = ENEMY_TYPES[e.type].trait?.id === 'regrowth' && e.bleed === 0;
       if (e.bleed > 0) {
         events.push(...wound(e, e.bleed, { type: 'battleBleed', id: e.id, enemy: e.type, damage: e.bleed }));
         e.bleed -= 1;
@@ -888,6 +908,11 @@ function buildBattle(state) {
         events.push(...wound(e, e.burn, { type: 'battleBurn', id: e.id, enemy: e.type, damage: e.burn }));
         e.burn -= Math.ceil(e.burn / 3);
         if (e.health <= 0) continue;
+      }
+      if (regrows && e.health < e.maxHealth) {
+        const heal = Math.min(ENEMY_TYPES[e.type].trait.heal, e.maxHealth - e.health);
+        e.health += heal;
+        events.push({ type: 'battleRegrow', id: e.id, enemy: e.type, heal, health: e.health, maxHealth: e.maxHealth });
       }
       const asleep = e.lulled > 0;
       events.push(...carryOut(e, stood.get(e.id)));

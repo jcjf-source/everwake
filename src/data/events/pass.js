@@ -10,7 +10,13 @@
  * the fight is won, opens it for good. `stairWarden` is the scene of a
  * pass that is held (data/pois.js names it), so it is `manual`: never
  * drawn for a site.
+ *
+ * The stair is sealed: going down it asks for KEEPERS.needed of the stair's
+ * seals broken, each by beating the keeper of a fallen keep
+ * (systems/keepers.js). Looking at the warden asks for nothing.
  */
+import { KEEPERS } from '../expeditionTuning.js';
+
 export const PASS_EVENTS = Object.freeze([
   {
     id: 'stairWarden',
@@ -19,10 +25,12 @@ export const PASS_EVENTS = Object.freeze([
     tiers: ['inner', 'mid', 'deep'],
     manual: true,
     hint: 'A stair cut down into the cliff, and something standing on it.',
-    text: 'The road ends at the lip of a cliff, where a stair is cut down into the rock, each step worn hollow in the middle. A few steps down stands a warden: twice your height, in mail gone green, a hammer resting head-down on the step. It does not look at you. The air in front of it has an edge to it, like heat over stone.',
+    text: 'The road ends at the lip of a cliff, where a stair is cut down into the rock, each step worn hollow in the middle. A few steps down stands a warden: twice your height, in mail gone green, a hammer resting head-down on the step. It does not look at you. The air in front of it has an edge to it, like heat over stone. Three seals are cut into the post at the head of the stair, each the mark of a keep, and while they hold, the first step will not take your weight.',
     options: [
       {
         label: 'Go down the stair',
+        // Two of the three keepers of the seals must have fallen (systems/keepers.js); the third makes the fight easier.
+        requires: { seals: KEEPERS.needed },
         risk: 'It will not stand aside, and it has held this stair a long time.',
         outcomes: [{
           weight: 1,

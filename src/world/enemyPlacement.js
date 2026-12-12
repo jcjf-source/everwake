@@ -15,14 +15,18 @@
  *    and distance tier. Its spawn names the site it holds (`site`). A guard
  *    never notices or hunts (systems/enemies.js), so it may stand as near
  *    the sanctuary as GUARD_FROM.
+ *  - the keepers of the stair's seals (data/enemies.js `keeper`): up to
+ *    three of the great ruins (`keeperSites`) are held by a keeper instead
+ *    of the guard drawn for them: the nearest of the three to the sanctuary
+ *    by the first of KEEPER_IDS, and so on outward.
  * A type with `from` roams only that far from the sanctuary or farther.
  * Spawns sit on walkable dry land, never on a POI; a roaming beast at
  * least CLEARANCE hexes from the sanctuary, so nothing notices you at the
  * start. Sampling only a cell's interior keeps beasts from neighbouring
  * cells apart, and a beast within GUARD_SPACING of a guard is dropped.
  */
-import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
-import { GUARDIAN } from '../data/expeditionTuning.js';
+import { ENEMY_TYPES, ENEMY_TYPE_IDS, KEEPER_IDS } from '../data/enemies.js';
+import { GUARDIAN, KEEPERS } from '../data/expeditionTuning.js';
 import { SITE_GUARDS, GUARD_FROM } from '../data/guards.js';
 import { TIER_IDS, tierIndexAt } from './tiers.js';
 import { hashInts, toUnit } from '../core/rng.js';
@@ -32,7 +36,7 @@ import { rankOf } from '../data/elites.js';
 import { hexDistance, hexNeighbor } from './hex.js';
 
 /** Bump when placement output changes (a golden test guards it). */
-export const ENEMY_LAYOUT_VERSION = 7; // 7: every great ruin held. 6: guards follow the denser sites (POI layout 7). 2: adders, crows, bears, wisps and warden husks. 3: none near the pass. 4: guards at every kind of site. 5: the sanctuary by the south-west wall
+export const ENEMY_LAYOUT_VERSION = 8; // 8: the three keepers of the stair's seals, each in a fallen keep. 7: every great ruin held. 6: guards follow the denser sites (POI layout 7). 2: adders, crows, bears, wisps and warden husks. 3: none near the pass. 4: guards at every kind of site. 5: the sanctuary by the south-west wall
 
 /** Cell size in hexes (axial). */
 export const CELL = 8;
@@ -74,13 +78,15 @@ export function placeEnemies(seedNumber, ctx) {
   // Site guards: one beside each held site, on the first free hex round it (in a seeded rotation).
   const guards = [];
   const held = new Set();
+  // The keeps the keepers of the stair's seals hold (`keeperSites`): `"q,r"` → the keeper's type.
+  const keeps = new Map(keeperSites(seedNumber, ctx).map((p, i) => [`${p.q},${p.r}`, KEEPER_IDS[i]]));
   for (const p of ctx.pois) {
     const table = SITE_GUARDS[p.type];
     if (!table) continue;
     const tier = tierIndexAt(hexDistance(p, ctx.sanctuary));
     // A great ruin is always held.
     if (!p.great && toUnit(hashInts(s, p.q, p.r, 1)) >= table.share[tier]) continue;
-    const { type } = pickWeighted(table.who[TIER_IDS[tier]], hashInts(s, p.q, p.r, 3));
+    const type = keeps.get(`${p.q},${p.r}`) ?? pickWeighted(table.who[TIER_IDS[tier]], hashInts(s, p.q, p.r, 3)).type;
     const start = hashInts(s, p.q, p.r, 2) % 6;
     for (let i = 0; i < 6; i++) {
       const h = hexNeighbor(p, (start + i) % 6);
@@ -124,6 +130,42 @@ export function placeEnemies(seedNumber, ctx) {
 }
 
 /**
+ * The keeps of the keepers of the stair's seals: up to KEEPER_IDS.length of
+ * the world's great ruins, KEEPERS.from hexes or more from the sanctuary and
+ * with free ground beside them, in order of distance from the sanctuary (so
+ * the first keeper's is the nearest). None in a world with no pass. They are
+ * chosen in a seeded order, each at least KEEPERS.spacing from those chosen
+ * before it; where the land holds too few so far apart, the spacing is
+ * halved until three are found or it reaches nothing.
+ * @param {number} seedNumber
+ * @param {{ pois: ReadonlyArray<object>, sanctuary: {q:number,r:number}, pass?: object | null }} ctx the placement's context, or a world
+ * @returns {Array<{ q: number, r: number }>} the keeps' ruins (the world's own POI objects)
+ */
+export function keeperSites(seedNumber, ctx) {
+  if (!ctx.pass) return [];
+  // (`ctx` may be the placement's own context, whose `pass` is a hex, or a finished world, whose `pass` holds it as `at`.)
+  const pass = ctx.pass.at ?? ctx.pass;
+  const s = (seedNumber ^ SALT) >>> 0;
+  const far = (p) => hexDistance(p, ctx.sanctuary);
+  const open = (p) => !ctx.has || [0, 1, 2, 3, 4, 5].some((i) => {
+    const h = hexNeighbor(p, i);
+    return ctx.has(h) && ctx.isWalkable(h) && !isWater(ctx.tileAt(h).terrain) && !ctx.poiAt(h) && hexDistance(h, pass) >= GUARDIAN.clearing;
+  });
+  const ruins = ctx.pois.filter((p) => p.great && far(p) >= KEEPERS.from && open(p))
+    .sort((a, b) => hashInts(s, a.q, a.r, 90) - hashInts(s, b.q, b.r, 90) || a.r - b.r || a.q - b.q);
+  let picked = [];
+  for (let spacing = KEEPERS.spacing; ; spacing = Math.floor(spacing / 2)) {
+    picked = [];
+    for (const p of ruins) {
+      if (picked.length >= KEEPER_IDS.length) break;
+      if (picked.every((o) => hexDistance(o, p) >= spacing)) picked.push(p);
+    }
+    if (picked.length >= Math.min(KEEPER_IDS.length, ruins.length) || spacing === 0) break;
+  }
+  return picked.sort((a, b) => far(a) - far(b) || a.r - b.r || a.q - b.q);
+}
+
+/**
  * What `enemy` leaves when it falls: one roll of its type's loot table from
  * hashes of (seed, home hex), so it is part of the world definition, like a
  * chest's contents. Items `{ item: n }` or a charged card `{ card: id }`
@@ -139,14 +181,16 @@ export function rollLootEntry(seedNumber, enemy) {
 /**
  * The piece of gear an elite or a champion leaves as well as its loot
  * (data/elites.js `gear`: the tier it is rolled for and the fewest
- * affixes), or null for any other enemy. Its affixes are `elite` on the
+ * affixes), or a keeper of the stair's seals (KEEPERS.gear), or null for any other enemy. Its affixes are `elite` on the
  * map and `affixes` in a battle. Pure.
  */
 export function rollEliteGear(seedNumber, enemy) {
-  const rank = rankOf(enemy.elite ?? enemy.affixes);
-  if (!rank?.gear) return null;
   const s = (seedNumber ^ SALT) >>> 0;
   const u = hashInts(s, enemy.home.q, enemy.home.r, 78);
+  // A keeper of the stair's seals leaves a piece as a champion does, never a legendary one (the warden's own).
+  if (ENEMY_TYPES[enemy.type]?.keeper) return rollGear(u, KEEPERS.gear.tier, { atLeast: KEEPERS.gear.atLeast, grade: KEEPERS.gear.grade });
+  const rank = rankOf(enemy.elite ?? enemy.affixes);
+  if (!rank?.gear) return null;
   if (rank.gear.legendary && hashInts(u, 0x1e6) % LEGENDARY_ODDS === 0) return rollLegendary(u);
   return rollGear(u, rank.gear.tier, { atLeast: rank.gear.atLeast, grade: rank.gear.grade ?? 'plain' });
 }

@@ -24,6 +24,10 @@
  *    - `guard`: `block` for itself until it acts again;
  *    - `ward`: `block` for every enemy in the fight;
  *    - `roar`: `rage` more attack for the rest of the fight.
+ *   A `wait`, `counter` or `guard` step may carry `rage` too: as the step
+ *   ends (its own turn), its attack grows by that much for the rest of the
+ *   fight. It is the clock on a long fight: a keeper of the stair's seals
+ *   grows stronger each time its pattern comes round.
  *   `name` is what the step is called on screen (ui/battleText.js) when
  *   its kind doesn't say enough.
  * - phases (optional): `[{ below, pattern }]`, in order of falling health:
@@ -35,6 +39,12 @@
  *   numbers are its own (no distance tier, never an elite), it can't be put
  *   to sleep, and each Wake band above Quiet gives it GUARDIAN.attackPerBand
  *   more attack (systems/bands.js).
+ * - keeper (optional): one of the three that keep the stair's seals
+ *   (data/expeditionTuning.js KEEPERS). It holds a fallen keep, a great ruin,
+ *   as its guard (world/enemyPlacement.js), and is met nowhere else. Like a
+ *   guardian its numbers are its own (no distance tier, no guard's share,
+ *   never an elite) and it can't be put to sleep. Its trait names the kind
+ *   of harm that goes through its health quickly.
  * - trait (optional): the one habit of yours it punishes, so that it asks
  *   for a different plan from the next beast (systems/battle.js; a chip on
  *   its plate, ui/battleText.js). `{ id, name, about, … }`, one of TRAITS:
@@ -48,6 +58,14 @@
  *      fight: end it quickly rather than hide from it;
  *    - `brittle` (`from`): a single hit of `from` or more does half as much
  *      again: break it with weight, not with many small blows.
+ *   A keeper's trait is what it is weak to:
+ *    - `emptyMail`: it can't be made to bleed (its armour, `defense`, is what
+ *      turns blades; spells and Burn pass it as they pass any armour);
+ *    - `standingStone` (`from`): Bleed and Burn don't take hold, a spell does
+ *      half as much (rounded up) on each hit, and a single strike (not a
+ *      spell) of `from` or more does half as much again;
+ *    - `regrowth` (`heal`): at the start of its turn it grows back `heal`
+ *      health (never above its maximum), unless it is bleeding.
  * - hurtGuard (optional): below half health it guards for this much block
  *   instead of its step, on a seeded 1-in-3 roll.
  * - detectRange: hex distance at which an idle enemy notices the player on
@@ -98,6 +116,12 @@ export const ENEMY_TYPES = Object.freeze(Object.fromEntries(defs.map((d) => [d.i
 /** Archetype ids in a stable order. */
 export const ENEMY_TYPE_IDS = Object.freeze(defs.map((d) => d.id));
 
+/** The keepers of the stair's seals (data note `keeper`), in the order they are placed: the nearest keep to the sanctuary first. */
+export const KEEPER_IDS = Object.freeze(defs.filter((d) => d.keeper).map((d) => d.id));
+
+/** Does an enemy of type `id` keep its own numbers, whatever the tier or the site (a guardian or a keeper)? */
+export const ownNumbers = (id) => !!(ENEMY_TYPES[id]?.guardian || ENEMY_TYPES[id]?.keeper);
+
 /**
  * The pattern `def` follows with `health` of `maxHealth` left: its own, or
  * that of the last phase its health has fallen under (data note `phases`).
@@ -115,8 +139,8 @@ export function phaseOf(def, health, maxHealth) {
   return phase;
 }
 
-/** The traits an enemy may have (data note `trait`), and the number each carries. */
-export const TRAITS = Object.freeze({ scatter: 'less', thickHide: 'block', provoked: 'rage', brittle: 'from' });
+/** The traits an enemy may have (data note `trait`), and the number each carries (null: none). */
+export const TRAITS = Object.freeze({ scatter: 'less', thickHide: 'block', provoked: 'rage', brittle: 'from', emptyMail: null, standingStone: 'from', regrowth: 'heal' });
 
 /** The kinds of step a pattern may hold. */
 export const STEP_KINDS = Object.freeze(['attack', 'wait', 'counter', 'guard', 'ward', 'roar']);
@@ -129,7 +153,7 @@ const posInt = (v) => Number.isInteger(v) && v >= 1;
 /** Problem with one pattern step (a string), or null. */
 export function stepProblem(step) {
   if (!step || typeof step !== 'object' || Array.isArray(step) || !STEP_KINDS.includes(step.kind)) return 'unknown step';
-  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind'], wait: ['open', 'block'], counter: ['less', 'bleed'], guard: ['block', 'staunch', 'rage'], ward: ['block'], roar: ['rage'] }[step.kind];
+  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind'], wait: ['open', 'block', 'rage'], counter: ['less', 'bleed', 'rage'], guard: ['block', 'staunch', 'rage'], ward: ['block'], roar: ['rage'] }[step.kind];
   for (const [k, v] of Object.entries(step)) {
     if (k === 'kind') continue;
     if (k === 'name') { if (typeof v !== 'string' || !v) return 'a step name must be text'; continue; }
@@ -180,11 +204,13 @@ export function validateEnemyType(d, sightRadius = 4) {
   }
   if (d.trait !== undefined) {
     const t = d.trait;
-    if (!t || typeof t !== 'object' || !Object.hasOwn(TRAITS, t.id) || typeof t.name !== 'string' || !t.name || typeof t.about !== 'string' || !t.about || !posInt(t[TRAITS[t.id]]) || t[TRAITS[t.id]] > 30) {
+    if (!t || typeof t !== 'object' || !Object.hasOwn(TRAITS, t.id) || typeof t.name !== 'string' || !t.name || typeof t.about !== 'string' || !t.about || (TRAITS[t.id] !== null && (!posInt(t[TRAITS[t.id]]) || t[TRAITS[t.id]] > 30))) {
       p.push(`${d.id}: trait must be { id, name, about } of a known kind, with its number`);
     }
   }
   if (d.guardian !== undefined && d.guardian !== true) p.push(`${d.id}: guardian must be true when given`);
+  if (d.keeper !== undefined && d.keeper !== true) p.push(`${d.id}: keeper must be true when given`);
+  if (d.keeper && (d.guardian || d.hunter || Object.keys(d.habitat ?? {}).length || !d.trait)) p.push(`${d.id}: a keeper is neither a guardian nor a hunter, never roams, and has a trait`);
   if (d.hurtGuard !== undefined && !posInt(d.hurtGuard)) p.push(`${d.id}: hurtGuard must be an integer >= 1`);
   if (d.from !== undefined && !posInt(d.from)) p.push(`${d.id}: from must be an integer >= 1`);
   if (d.guards !== undefined) {

@@ -124,6 +124,7 @@ export function sanctuaryPieces(sanctuary) {
  */
 export const ENEMY_MODEL_TOP = Object.freeze({
   wolf: 0.74, hound: 1.28, boar: 0.71, skeleton: 1.11, adder: 0.52, crows: 0.97, bear: 0.84, wisp: 1.11, husk: 1.2, stairWarden: 1.84,
+  ironKeeper: 1.23, stoneKeeper: 1.23, thornKeeper: 1.33,
 });
 
 /** The scene position of a hex's centre (hex sizes). */

@@ -69,6 +69,7 @@ import { startBattle } from './battleFlow.js';
 import { SITE_TERMS, termsInForce } from '../data/battleModifiers.js';
 import { toolsOf } from './tools.js';
 import { heartStateOf } from './heartfall.js';
+import { keepersOf } from './keepers.js';
 
 /**
  * Has the player opened enough sites of `type` to read one from afar (its event's own hint)?
@@ -103,6 +104,8 @@ export function poiState(game, h) {
     familiar: isFamiliar(game, poi.type), ...(attuned !== undefined ? { attuned } : {}),
     // A held site: who holds it, and how the fight reads now (once the guard's own hex is on the map).
     ...guardOf(game, poi),
+    // A fallen keep: the keeper of one of the stair's seals that holds it still (known from the first day: `knowKeeps`).
+    ...keeperAt(game, poi),
     // A pass is held by its guardian until it is opened.
     // (`foot`: where its stair comes up to it, so its model can face that way.)
     ...(POI_TYPES[poi.type].effect === 'pass' ? { held: poi.uses - used > 0, foot: game.world.pass?.foot ?? null } : {}),
@@ -121,6 +124,12 @@ function guardOf(game, poi) {
   if (!e || !game.memory?.isKnown?.(e.position)) return {};
   // `terms`: what the place does to the fight (data/battleModifiers.js), told before it is chosen.
   return { guard: { id: e.id, type: e.type, elite: e.elite ? [...e.elite] : null, health: e.health, maxHealth: e.maxHealth, threat: threatOf(game, e), masters: canGrowMastery(game), terms: termsInForce(SITE_TERMS[poi.type] ?? [], toolsOf(game)) } };
+}
+
+/** `{ keeper: type }` for a keep whose keeper of the stair's seals still stands (systems/keepers.js), else `{}`. */
+function keeperAt(game, poi) {
+  const e = keepersOf(game).find((k) => k.health > 0 && k.site.q === poi.q && k.site.r === poi.r);
+  return e ? { keeper: e.type } : {};
 }
 
 /** The `discovered` event for `poi`, drawing its site event first (W05). */
@@ -148,6 +157,25 @@ export function knowPass(game) {
   if (!game.changes.siteEvent(poi)) game.changes.recordSiteEvent(poi, POI_TYPES[poi.type].event, game.expedition?.number ?? 1);
   game.memory.markSighted(at);
   return [{ ...discovered(game, poi, true), known: true }];
+}
+
+/**
+ * The keeps of the keepers of the stair's seals are known from the first
+ * day too (core/game.js createGame; systems/keepers.js): each is pinned on
+ * the map as a sighted site is. Returns their `discovered` events
+ * (`sighted`, `known`, and `keep`: the keeper's type), the nearest first;
+ * none for a keep already on the map.
+ */
+export function knowKeeps(game) {
+  if (!game.memory.markSighted || !game.world.poiAt) return [];
+  const from = game.player.position;
+  const keeps = keepersOf(game).filter((k) => k.health > 0).map((k) => ({ poi: game.world.poiAt(k.site), keep: k.type }))
+    .filter(({ poi }) => poi && !game.memory.isKnown(poi) && !game.memory.isSighted(poi));
+  keeps.sort((a, b) => hexDistance(a.poi, from) - hexDistance(b.poi, from) || a.poi.r - b.poi.r || a.poi.q - b.poi.q);
+  return keeps.map(({ poi, keep }) => {
+    game.memory.markSighted(poi);
+    return { ...discovered(game, poi, true), known: true, keep };
+  });
 }
 
 /**

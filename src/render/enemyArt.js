@@ -32,6 +32,10 @@ export const ENEMY_COLOURS = Object.freeze({
   wisp: 'rgb(214,226,196)',
   husk: 'rgb(118,128,124)',
   stairWarden: 'rgb(108,124,116)',
+  // The keepers of the stair's seals: husks, each in its own colour (iron, stone, briar green).
+  ironKeeper: 'rgb(96,104,116)',
+  stoneKeeper: 'rgb(150,146,134)',
+  thornKeeper: 'rgb(92,120,84)',
 });
 
 const INTENT_RING = Object.freeze({
@@ -80,6 +84,7 @@ export function drawEnemies(ctx, view, enemies, { bodies = true, bars = true, ba
     else if (e.type === 'wisp') drawWisp(ctx, c, s);
     else if (e.type === 'husk') drawHusk(ctx, c, s);
     else if (e.type === 'stairWarden') drawHusk(ctx, { x: c.x, y: c.y - s * 0.16 }, s * 1.5, ENEMY_COLOURS.stairWarden);
+    else if (e.type === 'ironKeeper' || e.type === 'stoneKeeper' || e.type === 'thornKeeper') drawHusk(ctx, { x: c.x, y: c.y - s * 0.05 }, s * 1.1, ENEMY_COLOURS[e.type]);
     else drawSkeleton(ctx, c, s);
     const lift = !bodies && barLift && s >= ENEMY_FIGURE_SIZE ? barLift(e.type) : 0.66;
     if (bars && s >= 10) drawHealthBar(ctx, c, s, e.health / e.maxHealth, lift);

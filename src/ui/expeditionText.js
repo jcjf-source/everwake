@@ -328,6 +328,7 @@ export function reportBests(r, earlier = []) {
 /** What a felled foe was, in a word: the rank it fought at. */
 function foeRank(f) {
   if (f.guardian) return 'the guardian of the pass';
+  if (f.keeper) return 'a keeper of the stair’s seals';
   const rank = rankOf(f.affixes);
   if (rank) return rank.id === 'champion' ? 'a champion' : 'an elite';
   return f.guard ? 'a site’s guard' : '';

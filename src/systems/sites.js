@@ -145,6 +145,7 @@ import { glyphDef } from '../data/glyphs.js';
 import { POI_TYPES } from '../data/pois.js';
 import { DELVE, WAKE, SPOILS } from '../data/expeditionTuning.js';
 import { carriesRelic, gainRelic } from './relics.js';
+import { wardenHealth } from './keepers.js';
 import { PICK_POOL_IDS, PICK_SIZE } from '../data/rewards.js';
 import { relicDef, RELIC_IDS } from '../data/relics.js';
 import { itemDef } from '../data/items.js';
@@ -851,6 +852,14 @@ function applyEffects(game, effects, from, ref, head) {
           const h = roomBeside(game, p.position, salt(i) + j);
           if (h) foes.push(addTransient(game, type, h, 'hunting'));
         });
+        // With every seal broken (systems/keepers.js) a guardian comes to its fight already failing.
+        for (const e of foes) {
+          if (!ENEMY_TYPES[e.type].guardian) continue;
+          const health = wardenHealth(game, e.maxHealth);
+          if (health >= e.health) continue;
+          e.health = health;
+          events.push({ type: 'guardianFailing', id: e.id, enemy: e.type, health, maxHealth: e.maxHealth });
+        }
         head.applied.push({ kind, enemies: foes.map((e) => e.type) });
         // No room for a guardian: nothing of what beating it gives is given.
         if (foes.length < v.enemies.length && v.enemies.some((type) => ENEMY_TYPES[type].guardian)) {

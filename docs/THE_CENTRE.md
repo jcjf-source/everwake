@@ -51,7 +51,7 @@ Each land is named for one of the six word marks, has its own sanctuary, its own
 ## 4. Crossing
 
 ### 4.1 The guardians
-Every pass is held, and the **guardian** is the only gate: beat it and you go through. No tool, key or word is asked for. The pass can be walked up to from the first day in a land, and the guardian looked at, which is how the player learns what "strong enough" will mean.
+Every pass is held, and the **guardian** is the only gate: beat it and you go through. No tool, key or word is asked for. *(Changed for the first land, 2026-12-12, at the owner's request: the cliff stair is sealed, and two of the three keepers of its seals must be beaten before the Stair-warden can be fought. See "The keepers of the stair's seals" in `TECHNICAL.md`. Whether later lands have keepers of their own is open.)* The pass can be walked up to from the first day in a land, and the guardian looked at, which is how the player learns what "strong enough" will mean.
 
 - **One fight, in the battle scene, by the battle rules.** A guardian shows its intent like any enemy and has a pattern to learn, in two or three phases that change as its health falls. It fights alone, or calls lesser things.
 - **Strength means two things.** What is permanent (upgrades, known techniques, relic slots, tools) and what this run has built (the deck, the relics, the pouch). A guardian is tuned so that neither alone is enough: a fresh wanderer with every upgrade loses, and so does a lucky run by a new one.

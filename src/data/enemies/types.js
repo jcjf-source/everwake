@@ -91,6 +91,47 @@ export const ENEMY_DEFS = [
     loot: [[1, { food: 2 }]],
     habitat: {},
   },
+  // The three keepers of the stair's seals (data/expeditionTuning.js KEEPERS): each holds a fallen keep, a great
+  // ruin (world/enemyPlacement.js), and two of them must fall before the Stair-warden can be fought. Each has a
+  // very large pool of health and one kind of harm that goes through it quickly: the wardens' craft (spells and
+  // Burn), plain blows, or Bleed. The other kinds still win, slowly (tools/sim/battles.mjs --keepers).
+  // Their order here is the order of their keeps from the sanctuary outward (world/enemyPlacement.js): the
+  // nearest falls to plain blows, which every deck has; the farthest to spells.
+  {
+    // Weak to plain blows. Bleed and Burn don't take hold and a spell does half; a heavy strike breaks it,
+    // and every third turn it gathers itself, off balance.
+    id: 'stoneKeeper', name: 'Stone-keeper', keeper: true,
+    health: 190, attack: 14, defense: 1,
+    pattern: [{ kind: 'wait', name: 'gather', open: 3, rage: 2 }, attack({ name: 'slam', more: 7 }), attack()],
+    detectRange: 1, leashRange: 2, moveEvery: 1, attackRange: 1,
+    trait: { id: 'standingStone', name: 'Standing stone', about: 'stone neither bleeds nor burns, and a spell does half as much. A single strike of 10 or more does half as much again.', from: 10 },
+    behaviour: 'A warden gone to stone where it stood. It gathers itself, off balance, then slams, then strikes, and hits harder each time round. Standing stone: Bleed and Burn don’t take hold and spells do half; a single strike of 10 or more does half as much again.',
+    loot: [[1, { healingPotion: 1 }]],
+    habitat: {},
+  },
+  {
+    // Weak to Bleed. Each turn it grows back part of what was cut, unless it is bleeding.
+    id: 'thornKeeper', name: 'Thorn-keeper', keeper: true,
+    health: 140, attack: 14, defense: 1,
+    pattern: [attack({ name: 'lash', bleed: 2 }), attack(), { kind: 'guard', name: 'knit', block: 8, rage: 2 }],
+    detectRange: 1, leashRange: 2, moveEvery: 1, attackRange: 1,
+    trait: { id: 'regrowth', name: 'Regrowth', about: 'at the start of its turn it grows back 8 health, unless it is bleeding.', heal: 8 },
+    behaviour: 'A warden the briar has grown through and holds up. It lashes, leaving you bleeding, strikes, then knits itself closed behind its thorns, and hits harder each time round. Regrowth: each turn it grows back 8 health, unless it is bleeding.',
+    loot: [[1, { healingPotion: 1 }]],
+    habitat: {},
+  },
+  {
+    // Weak to magic. Its mail turns blades (defense 4) and it has nothing to bleed; a spell or Burn passes the mail.
+    // Its stance answers strikes and not spells.
+    id: 'ironKeeper', name: 'Iron-keeper', keeper: true,
+    health: 150, attack: 12, defense: 3,
+    pattern: [{ kind: 'counter', name: 'parry', less: 3, rage: 2 }, attack(), attack({ name: 'hammer', more: 5 })],
+    detectRange: 1, leashRange: 2, moveEvery: 1, attackRange: 1,
+    trait: { id: 'emptyMail', name: 'Empty mail', about: 'there is nothing in the mail to cut: it can’t be made to bleed, and its armour turns most of a blade. Spells and Burn go through the mail.' },
+    behaviour: 'A warden’s mail, standing, with nothing in it. It sets its shield and strikes back at whatever strikes it, then swings, then brings the hammer down, and hits harder each time round. Empty mail: it can’t bleed and its armour turns blades; spells and Burn go through.',
+    loot: [[1, { healingPotion: 1 }]],
+    habitat: {},
+  },
   {
     // The first guardian (docs/THE_CENTRE.md §4.1): it holds the cliff stair down out of the first land.
     // Every third turn it raises a ward and strikes from behind it: break the ward and the blow never comes.

@@ -55,13 +55,14 @@ const types = (result) => result.events.map((e) => e.type);
 // ---------------------------------------------------------------- data
 
 test('every enemy archetype is valid, and they are distinguishable', () => {
-  assert.deepEqual([...ENEMY_TYPE_IDS], ['wolf', 'boar', 'skeleton', 'adder', 'crows', 'bear', 'wisp', 'husk', 'hound', 'stairWarden']);
+  assert.deepEqual([...ENEMY_TYPE_IDS], ['wolf', 'boar', 'skeleton', 'adder', 'crows', 'bear', 'wisp', 'husk', 'hound', 'stoneKeeper', 'thornKeeper', 'ironKeeper', 'stairWarden']);
   for (const id of ENEMY_TYPE_IDS) assert.deepEqual(validateEnemyType(ENEMY_TYPES[id], SIGHT_RADIUS), [], id);
   const sig = (d) => JSON.stringify([d.health, d.attack, d.defense, d.detectRange, d.leashRange, d.moveEvery, d.charge ?? 0, d.territory ?? 0]);
   assert.equal(new Set(ENEMY_TYPE_IDS.map((id) => sig(ENEMY_TYPES[id]))).size, ENEMY_TYPE_IDS.length, 'distinct stats');
   // W10: the Hound is the strongest thing that walks the map, never placed on it, and the only hunter.
   // (A wisp's one blast is heavier, but it is put out long before the Hound would be. A guardian stands apart.)
-  const roaming = ENEMY_TYPE_IDS.filter((id) => !ENEMY_TYPES[id].guardian);
+  // (So do the keepers of the stair's seals: each holds a keep and walks nowhere.)
+  const roaming = ENEMY_TYPE_IDS.filter((id) => !ENEMY_TYPES[id].guardian && !ENEMY_TYPES[id].keeper);
   assert.ok(roaming.every((id) => id === 'hound' || id === 'wisp' || ENEMY_TYPES.hound.attack > ENEMY_TYPES[id].attack));
   assert.ok(roaming.every((id) => id === 'hound' || ENEMY_TYPES.hound.health > ENEMY_TYPES[id].health));
   assert.deepEqual(ENEMY_TYPES.hound.habitat, {});
@@ -113,7 +114,8 @@ test('spawns are deterministic, on dry walkable land, apart, and clear of the sa
     assert.equal(keys.size, w.enemySpawns.length, 'one enemy per hex');
   }
   // Bears, wisps and warden husks keep to the Mid Wilds and beyond, so these small maps may hold none.
-  assert.deepEqual([...seen].filter((t) => !['bear', 'wisp', 'husk'].includes(t)).sort(), ['adder', 'boar', 'crows', 'skeleton', 'wolf']);
+  // (Nor, perhaps, a keeper of the stair's seals: each holds a great ruin of the Mid Wilds or beyond.)
+  assert.deepEqual([...seen].filter((t) => !['bear', 'wisp', 'husk'].includes(t) && !ENEMY_TYPES[t].keeper).sort(), ['adder', 'boar', 'crows', 'skeleton', 'wolf']);
 });
 
 test('beasts live in their habitat, and guards stand beside the sites they hold', () => {
@@ -132,7 +134,9 @@ test('beasts live in their habitat, and guards stand beside the sites they hold'
         assert.ok(site && hexDistance(e, e.site) === 1, `${seed}: ${e.type} ${hexKey(e)} beside its site`);
         const table = SITE_GUARDS[site.type];
         assert.ok(table, `${seed}: a ${site.type} is never held`);
-        assert.ok(table.who[tierOfHex(w, site)].some(([, x]) => x.type === e.type), `${seed}: ${e.type} holds a ${site.type}`);
+        // (A keeper of the stair's seals holds a great ruin in place of the guard drawn for it: tests/keepers.test.js.)
+        if (ENEMY_TYPES[e.type].keeper) assert.ok(site.great, `${seed}: ${e.type} holds a great ruin`);
+        else assert.ok(table.who[tierOfHex(w, site)].some(([, x]) => x.type === e.type), `${seed}: ${e.type} holds a ${site.type}`);
         assert.ok(!held.has(hexKey(e.site)), 'one guard to a site');
         held.add(hexKey(e.site));
         kinds.add(site.type);
@@ -171,7 +175,7 @@ test('golden fingerprint (bump ENEMY_LAYOUT_VERSION if this changes on purpose)'
   for (const e of w.enemySpawns) h = (Math.imul(h, 31) + e.q * 131 + e.r * 7 + e.type.length) | 0;
   assert.deepEqual({ n: w.enemySpawns.length, h }, { n: 35, h: GOLDEN_HASH });
 });
-const GOLDEN_HASH = 1999890516; // layout 6: guards follow the denser sites; 5: the sanctuary by the south-west wall (4: guards at every kind of site; 2: adders, crows, bears, wisps and warden husks; 3: none near the pass)
+const GOLDEN_HASH = -1580867058; // layout 8: two of this small map's great ruins are held by keepers of the stair's seals; layout 6: guards follow the denser sites; 5: the sanctuary by the south-west wall (4: guards at every kind of site; 2: adders, crows, bears, wisps and warden husks; 3: none near the pass)
 
 test('a new game puts every enemy at home, unaware, at full health', () => {
   const w = worldOf('everwake');
@@ -181,9 +185,9 @@ test('a new game puts every enemy at home, unaware, at full health', () => {
     const s = w.enemySpawns[e.id];
     assert.ok(hexEquals(e.position, s) && hexEquals(e.home, s));
     assert.equal(e.mode, 'idle');
-    // (A site's guard has GUARD.health times its kind's health, before its rank's share.)
+    // (A site's guard has GUARD.health times its kind's health, before its rank's share; a keeper of the stair's seals has its own.)
     const base = Math.round((ENEMY_TYPES[e.type].health + tierDefOf(w, s).health) * (e.site ? GUARD.health : 1));
-    assert.equal(e.health, rankedHealth(base, e.elite), 'full health for its home tier (G10), an elite\'s share more');
+    assert.equal(e.health, ENEMY_TYPES[e.type].keeper ? ENEMY_TYPES[e.type].health : rankedHealth(base, e.elite), 'full health for its home tier (G10), an elite\'s share more');
     assert.equal(e.maxHealth, e.health);
     assert.equal(game.enemies.at(s), e);
   }

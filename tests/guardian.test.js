@@ -27,6 +27,7 @@ import * as battleText from '../src/ui/battleText.js';
 import * as poiText from '../src/ui/poiText.js';
 import { describeEvent } from '../src/ui/clockText.js';
 import { winBattle, fleeBattle, loseBattle } from './helpers/battle.js';
+import { keepersOf } from '../src/systems/keepers.js';
 
 const O = hex(3, 3);
 const W = ENEMY_TYPES.stairWarden;
@@ -269,10 +270,15 @@ test('the pass type and its events are valid: its scene is never drawn, and only
 
 // ---------------------------------------------------------------- the scene
 
-/** A game with the player at the foot of the stair, the pass in sight. */
-function atThePass(seed = 'everwake') {
+/**
+ * A game with the player at the foot of the stair, the pass in sight. The stair's seals are broken (each of this
+ * small world's keepers has fallen: systems/keepers.js), so the stair can be gone down; `sealed` leaves them whole.
+ * (The seals themselves are tests/keepers.test.js.)
+ */
+function atThePass(seed = 'everwake', { sealed = false } = {}) {
   const world = createWorld(seed, 40);
   const game = createGame(world);
+  if (!sealed) for (const k of keepersOf(game)) game.enemies.kill(k);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   game.player.position = { ...world.pass.foot };
   game.memory.observe(game.player.position, 4);
