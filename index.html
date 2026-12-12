@@ -41,7 +41,9 @@
     </div>
     <div class="title-screen">
       <header class="title-head">
-        <h2 id="start-title" class="title-mark">Everwake</h2>
+        <!-- A letter to a span, so each can be moved into place on its own (css/title.css title-gather); read as the one word.
+             Letters in boxes of their own lose the font's kerning, so its two pairs here (R W, W A) are given back as margins. -->
+        <h2 id="start-title" class="title-mark" aria-label="Everwake"><span aria-hidden="true"><span style="--o: -3.5">E</span><span style="--o: -2.5">v</span><span style="--o: -1.5">e</span><span style="--o: -0.5">r</span><span style="--o: 0.5; margin-left: -0.078em">w</span><span style="--o: 1.5; margin-left: -0.117em">a</span><span style="--o: 2.5">k</span><span style="--o: 3.5">e</span></span></h2>
         <div class="title-rule" aria-hidden="true"><span></span><i></i><span></span></div>
         <p class="title-tag">Set out. Map the wilds. Return wiser.</p>
       </header>
