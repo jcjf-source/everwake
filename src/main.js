@@ -1070,12 +1070,13 @@ async function boot() {
   sfx = createSfx({ isOn: () => music.on, level: () => music.volume ** 2 });
   // Rain, wind and thunder, and the Wakestorm's drone and breath: on the same switch and volume.
   ambience = createAmbience({ isOn: () => music.on, level: () => music.volume ** 2 });
-  /** Tell the ambience what is out now (called with the music's mood, on every refresh). */
+  /** Tell the ambience what is out now (called with the music's mood, on every refresh). Silent under the main menu: its title track plays alone, not the saved world's weather. */
   function showAmbience() {
     if (!ambience) return;
-    const w = game.expedition.status === 'active' ? game.expedition.wakestorm : null;
+    const menuUp = !!document.getElementById('start-dialog')?.open;
+    const w = !menuUp && game.expedition.status === 'active' ? game.expedition.wakestorm : null;
     ambience.set({
-      weather: weatherNow(),
+      weather: menuUp ? 'clear' : weatherNow(),
       storm: w && !w.struck ? { left: w.left, warn: WAKESTORM_WARN } : null,
       duck: !!game.battle,
     });
@@ -1084,7 +1085,7 @@ async function boot() {
   // a little after the flash, by how far off it fell. It sounds with reduced motion too, when nothing flashes.
   let thunderPeriod = null;
   setInterval(() => {
-    if (weatherNow() !== 'storm') return;
+    if (weatherNow() !== 'storm' || document.getElementById('start-dialog')?.open) return;
     const strike = weatherArt.lightningAt(performance.now() / 1000);
     if (!strike || strike.period === thunderPeriod) return;
     thunderPeriod = strike.period;
@@ -1943,7 +1944,11 @@ async function boot() {
   );
   // The title track plays while the menu is up, and gives way to the game's music as it goes.
   // (Not if it was only closed by Escape on the wake screen: it is opened again before this hears of it.)
-  document.getElementById('start-dialog').addEventListener('close', () => { if (!startPanel.open) music.setTitle(false); });
+  document.getElementById('start-dialog').addEventListener('close', () => {
+    if (startPanel.open) return;
+    music.setTitle(false);
+    showAmbience(); // the world's weather fades in now the menu is gone
+  });
 
   const recoveryPanel = savePanels.createRecoveryPanel(
     {

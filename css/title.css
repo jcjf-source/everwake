@@ -117,11 +117,16 @@
   text-transform: uppercase;
   white-space: nowrap;
   color: var(--gold-300);
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 1.6rem rgba(236, 208, 140, 0.32));
+}
+/* Each letter (a span, so it can move on its own) carries the gold: a gradient clipped to the text does not
+   reach letters drawn on layers of their own, and running top to bottom it looks the same on each as on the word. */
+.title-mark > span > span {
+  display: inline-block;
   background: linear-gradient(180deg, var(--cream-50) 12%, var(--gold-300) 48%, #a98440 94%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 1.6rem rgba(236, 208, 140, 0.32));
 }
 /* A fine gold rule with a lozenge at its middle. */
 .title-rule { display: flex; align-items: center; gap: 0.8rem; }
@@ -332,7 +337,7 @@
   /* Each painting is its own layer, drawn once and moved by the compositor: the drift never redraws it. */
   .start-dialog[open] .title-art__scene { animation: title-drift 44s ease-in-out infinite alternate; will-change: transform, scale, translate; }
   .start-dialog[open] .title-art__motes i { animation: title-mote var(--dur, 20s) linear var(--delay, 0s) infinite; }
-  .start-dialog[open] .title-mark { animation: title-wake 2.6s var(--ease-out) 0.15s both; }
+  .start-dialog[open] .title-mark > span > span { animation: title-gather 2.6s var(--ease-out) 0.15s both; will-change: translate, opacity; }
   .start-dialog[open] .title-rule { animation: title-rule 1.5s var(--ease-out) 1s both; }
   .start-dialog[open] .title-tag { animation: title-rise 1.2s var(--ease-out) 1.5s both; }
   .start-dialog:not([data-painted]) .title-art { opacity: 0; }
@@ -370,9 +375,12 @@
   70% { opacity: 0.4; }
   100% { translate: var(--dx, 2vw) -62vh; opacity: 0; }
 }
-@keyframes title-wake {
-  from { opacity: 0; letter-spacing: 0.4em; padding-left: 0.4em; translate: 0 0.5rem; }
-  to { opacity: 1; letter-spacing: 0.24em; padding-left: 0.24em; translate: 0 0; }
+/* The name settling out of the dark, its letters drawing together: each starts out from the middle by its
+   share (--o, its place from the middle) of the 0.16em of tracking it loses, as though it were 0.4em, not 0.24em.
+   Moved, never re-spaced, so the compositor draws it while the game is still loading, a fraction of a pixel at a time. */
+@keyframes title-gather {
+  from { opacity: 0; translate: calc(var(--o, 0) * 0.16em) 0.5rem; }
+  to { opacity: 1; translate: 0 0; }
 }
 @keyframes title-rule {
   from { opacity: 0; scale: 0.2 1; }
