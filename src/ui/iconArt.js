@@ -177,6 +177,14 @@ export const ICONS = Object.freeze({
   hushBell: () => `<path d="M50 20C36 20 30 34 26 62H74C70 34 64 20 50 20Z" fill="#b88452"/><path d="M50 20C64 20 70 34 74 62H50Z" fill="#8f6338"/><rect x="22" y="62" width="56" height="7" rx="3.5" fill="#d4a46e"/>` + circle(50, 74, 6, '#e6e2d8') + circle(50, 16, 4, '#d4a46e'),
   windVane: () => line([[50, 22], [50, 82]], STEEL[1], 3.2) + poly([[20, 44], [68, 44], [62, 34], [84, 46], [62, 58], [68, 48], [20, 48]], '#d8c082') + poly([[20, 40], [32, 46], [20, 52]], '#a0874a'),
   wardensSeal: () => disc(50, 56, ['#8fb0a0', '#5f8272', '#3f5a4e'], runes(0, 0, 11, '#e8fff4', 0.9), 1.1),
+  // The Log button (under the Pack): a leather-bound field journal with a brass clasp and bookmark.
+  log: () => `<ellipse cx="50" cy="92" rx="28" ry="4" fill="#000" opacity="0.3"/>`
+    + poly([[24, 18], [76, 18], [76, 84], [24, 84]], '#8a6038')
+    + poly([[50, 18], [76, 18], [76, 84], [50, 84]], '#6e4a2a')
+    + poly([[24, 18], [32, 18], [32, 84], [24, 84]], '#5a3a22')
+    + `<rect x="54" y="18" width="8" height="66" fill="#4e321c"/>`
+    + `<rect x="52" y="45" width="12" height="9" rx="1.6" fill="none" stroke="#e0c27a" stroke-width="2.2"/>`
+    + poly([[34, 84], [42, 84], [42, 95], [38, 91], [34, 95]], '#74ada5'),
   // The Pack button (left edge): a leather rucksack, its flap buckled down, a pocket on the front.
   pack: () => `<ellipse cx="50" cy="92" rx="30" ry="4" fill="#000" opacity="0.3"/>`
     + `<path d="M39 22C39 9 61 9 61 22" fill="none" stroke="#5a3a22" stroke-width="5" stroke-linecap="round"/>`
@@ -426,6 +434,7 @@ export const ICON_ART_IMAGES = Object.freeze({
   kiteShield: 'kiteShield.webp',
   knottedCord: 'knottedCord.webp',
   lanternCoat: 'lanternCoat.webp',
+  log: 'log.webp',
   looseStone: 'looseStone.webp',
   maul: 'maul.webp',
   mirefogSample: 'mirefogSample.webp',

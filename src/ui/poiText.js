@@ -12,7 +12,7 @@ import { DIRECTION_ARROWS, DIRECTION_NAMES } from './gatherText.js';
 import { cardPlural } from './craftText.js';
 import { EVENTS } from '../data/events.js';
 import { prizeOf } from '../systems/events.js';
-import { termText } from '../data/battleModifiers.js';
+import { BATTLE_MODIFIERS } from '../data/battleModifiers.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { rankedName, THREAT_TEXT } from './enemyText.js';
 
@@ -129,6 +129,15 @@ export function guardText(s) {
   return `held by ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} (${THREAT_TEXT[s.guard.threat]})`;
 }
 
+/** The place card's short form of who holds a site: "Adder · a fair fight"; null for a site nobody holds. */
+export function guardShort(s) {
+  if (!s.guard) return null;
+  return `${cap(rankedName(s.guard.type, s.guard.elite))} · ${THREAT_TEXT[s.guard.threat]}`;
+}
+
+/** The mastery tag on a held site's card, and what it opens to. */
+export const MASTERY_TAG = { text: 'Master a technique', about: 'Beat its guard to master a technique from your deck: it then starts in your deck on every expedition after.' };
+
 /** Suffix for a readout about a hex: "" or " · <poi>". */
 export const poiNote = (s) => (s ? ` · ${describePoi(s)}` : '');
 
@@ -238,24 +247,28 @@ export function interactButton(o) {
 
 /**
  * The place card (ui/hud.js): what the HUD shows of the site in reach, above its one main button.
- * `{ kicker, title, lines: [{ kind: 'guard' | 'terms' | 'mastery' | 'state' | 'hold' | 'hint' | 'prize', text }], threat }`: the kind of
- * place and where it is ("Ruins · to the east"), its name, then who holds it and how the fight reads and
- * what beating it is worth (a technique mastered for good), what is left of it, for a waystone what its button does (attune or hold), and its hint. `threat` (systems/threat.js) is the guard's reading, or null for a site nobody holds.
+ * `{ kicker, title, lines: [{ kind: 'guard' | 'terms' | 'mastery' | 'state' | 'hold' | 'hint' | 'prize', text, about? }], threat }`: the kind of
+ * place and where it is ("Ruins · to the east"), its name, then who holds it and how the fight reads
+ * ("Adder · a fair fight"), what is left of it, for a waystone what its button does (attune or hold), and its hint.
+ * A line with `about` is a tag: its name on the card, its rules on a hover, a tap or focus. A held site's
+ * terms of battle and what beating it is worth (a technique mastered for good) are tags, and it shows no hint:
+ * the card says what the fight is, and the rest is a tap away. `threat` (systems/threat.js) is the guard's
+ * reading, or null for a site nobody holds.
  */
 export function placeCard(o) {
   const where = o.direction === null || o.direction === undefined ? 'here' : `to the ${DIRECTION_NAMES[o.direction]}`;
-  const guard = guardText(o);
-  const hint = hintOf(o);
+  const guard = guardShort(o);
   const lines = [];
   if (guard) {
-    lines.push({ kind: 'guard', text: cap(guard) });
+    lines.push({ kind: 'guard', text: guard });
     // What the place does to the fight (data/battleModifiers.js).
-    for (const id of o.guard.terms ?? []) lines.push({ kind: 'terms', text: termText(id) });
-    if (o.guard.masters) lines.push({ kind: 'mastery', text: 'Beat it to master a technique: it starts in your deck on every expedition after' });
+    for (const id of o.guard.terms ?? []) lines.push({ kind: 'terms', text: BATTLE_MODIFIERS[id].name, about: BATTLE_MODIFIERS[id].about });
+    if (o.guard.masters) lines.push({ kind: 'mastery', ...MASTERY_TAG });
   // (A held site's own state waits until it is yours to use.)
   } else lines.push({ kind: 'state', text: cap(stateText(o)) });
   // W09: what the stone's button does: attune it (the expedition goes on), or hold it (won, the expedition ends).
   if (!guard && o.def.effect === 'waystone') lines.push({ kind: 'hold', text: o.attuned ? WAYSTONE_HOLD : WAYSTONE_ATTUNE });
+  const hint = guard ? null : hintOf(o);
   if (hint) lines.push({ kind: 'hint', text: hint });
   // The mark of what it holds (ui/eventText.js prizeText), once its kind is familiar enough to read, and while it is unspent.
   const prize = o.familiar !== false && o.event && o.left > 0 ? prizeText(o.event) : null;

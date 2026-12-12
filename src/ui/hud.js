@@ -13,6 +13,47 @@ import { toolDef } from '../data/research.js';
 import { ensureCardArtDefs } from './cardArt.js';
 import { ICONS, iconMarkup, itemIcon } from './iconArt.js';
 
+let tagCount = 0;
+/**
+ * A tag on the place card (ui/poiText.js placeCard, a line with `about`): its name, and a card of what it
+ * means that a hover or focus shows and a tap holds open (another tap, a tap elsewhere or Escape puts it away).
+ */
+function placeTag(line) {
+  const id = `place-tag-${++tagCount}`;
+  const wrap = document.createElement('span');
+  wrap.className = 'place-tag';
+  wrap.dataset.kind = line.kind;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'place-tag__button';
+  btn.setAttribute('aria-expanded', 'false');
+  btn.setAttribute('aria-describedby', id);
+  btn.textContent = line.text;
+  const about = document.createElement('span');
+  about.id = id;
+  about.className = 'place-tag__about';
+  about.setAttribute('role', 'tooltip');
+  about.textContent = line.about;
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    closeTags(wrap);
+    btn.setAttribute('aria-expanded', String(open));
+  });
+  wrap.append(btn, about);
+  return wrap;
+}
+/** Put away every open place tag but `keep`'s. */
+function closeTags(keep = null) {
+  for (const b of document.querySelectorAll('.place-tag__button[aria-expanded="true"]')) {
+    if (!keep?.contains(b)) b.setAttribute('aria-expanded', 'false');
+  }
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.place-tag')) closeTags(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTags(); });
+}
+
 const fmt = (n) => (n < 0 ? `−${-n}` : String(n)); // proper minus sign
 
 /** "q 3, r −2" */
@@ -74,11 +115,10 @@ export function createHud(el, handlers) {
   el.zoomOut.addEventListener('click', () => handlers.onZoomStep(1 / 1.25));
   el.recenter.addEventListener('click', () => handlers.onRecenter());
   el.wait.addEventListener('click', () => handlers.onWait());
-  // The Pack button on the left edge is a drawn rucksack.
-  if (el.packArt) {
-    ensureCardArtDefs(document);
-    el.packArt.innerHTML = iconMarkup('pack', ICONS.pack());
-  }
+  // The Pack and Log buttons on the left edge: illustrated leather rucksack and field journal medallions.
+  if (el.packArt || el.logArt) ensureCardArtDefs(document);
+  if (el.packArt) el.packArt.innerHTML = iconMarkup('pack', ICONS.pack());
+  if (el.logArt) el.logArt.innerHTML = iconMarkup('log', ICONS.log());
   // What can be done here is shown in four places (showActions); a press in any of them is the same action.
   for (const box of [el.actions, el.heal, el.place, el.utility]) {
     box?.addEventListener('click', (e) => {
@@ -231,8 +271,9 @@ export function createHud(el, handlers) {
      *    placeCard) on the **place card** at the bottom: what it is, who
      *    holds it and how that fight reads, its hint, and its one main
      *    button;
-     *  - everything else (gathering, returning, a second place) in the row
-     *    under the card.
+     *  - everything else (gathering, returning, a second place): with a place
+     *    card, smaller, in its action column under the main button (one
+     *    panel, not a stack); without one, in the row above the Wake bar.
      * `data-index` is the button's place in `buttons` wherever it is shown.
      * Each part is hidden when it has nothing. Buttons are rebuilt only
      * when the set changes, so focus survives a refresh.
@@ -287,17 +328,33 @@ export function createHud(el, handlers) {
           if (c.threat) el.place.dataset.threat = c.threat; else delete el.place.dataset.threat;
           el.placeKicker.textContent = c.kicker;
           el.placeTitle.textContent = c.title;
-          el.placeLines.replaceChildren(...c.lines.map((line) => {
-            const li = document.createElement('li');
-            li.dataset.kind = line.kind;
-            li.textContent = line.text;
-            return li;
-          }));
-          el.placeAction.replaceChildren(make(place.b, place.i, ' hud-button--main'));
+          // A line with `about` is a tag (its name; its rules on a hover, a tap or focus): tags side by side share a row.
+          const rows = [];
+          for (const line of c.lines) {
+            if (!line.about) {
+              const li = document.createElement('li');
+              li.dataset.kind = line.kind;
+              li.textContent = line.text;
+              rows.push(li);
+              continue;
+            }
+            let row = rows.at(-1);
+            if (!row?.classList.contains('place-card__tags')) {
+              row = document.createElement('li');
+              row.className = 'place-card__tags';
+              rows.push(row);
+            }
+            row.append(placeTag(line));
+          }
+          el.placeLines.replaceChildren(...rows);
+          // The card's action column: its main button, and under it everything else to do here (gathering,
+          // returning, a second place…), smaller, so the card is one panel and not a stack of rows.
+          el.placeAction.replaceChildren(make(place.b, place.i, ' hud-button--main'), ...rest.map((x) => make(x.b, x.i, ' hud-button--sub')));
         } else el.placeAction.replaceChildren();
       }
-      el.actions.replaceChildren(...rest.map((x) => make(x.b, x.i)));
-      el.actions.hidden = rest.length === 0;
+      const row = place ? [] : rest;
+      el.actions.replaceChildren(...row.map((x) => make(x.b, x.i)));
+      el.actions.hidden = row.length === 0;
     },
     /**
      * The Heart carried (ui/anomalyText.js carriedHeartCard), or null to hide it: a chip at the foot of the
