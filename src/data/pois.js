@@ -106,9 +106,9 @@ const defs = [
     names: ['Shimmering ground', 'Strange ground', 'Bright hollow', 'Quiet ground'],
   },
   {
-    // The pass out of the land (docs/THE_CENTRE.md §4), placed by world/world.js at the middle of the
+    // The pass down out of the land (docs/THE_CENTRE.md §4), placed by world/world.js at the middle of the
     // north-east edge. `guardian` holds it (data/enemies.js); `event` is its scene while it is held.
-    id: 'pass', name: 'Pass', verb: 'Climb', done: 'open', uses: [1, 1], effect: 'pass',
+    id: 'pass', name: 'Pass', verb: 'Descend', done: 'open', uses: [1, 1], effect: 'pass',
     guardian: 'stairWarden', event: 'stairWarden',
     names: ['The cliff stair'],
   },

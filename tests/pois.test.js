@@ -485,7 +485,7 @@ test('every type has a button verb and readable states for each use count', () =
       const text = P.describePoi({ poi: { type: id, name: def.names[0], uses: def.uses[1] }, def, left });
       assert.ok(!/undefined|NaN/.test(text), text);
     }
-    assert.match(P.interactButton({ poi: { type: id, name: def.names[0], uses: 1 }, def, left: 1, direction: 0 }).text, /^(Search|Open|Read|Attune|Hold|Approach|Climb) \w+$/);
+    assert.match(P.interactButton({ poi: { type: id, name: def.names[0], uses: 1 }, def, left: 1, direction: 0 }).text, /^(Search|Open|Read|Attune|Hold|Approach|Descend) \w+$/);
   }
 });
 

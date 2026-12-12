@@ -110,7 +110,7 @@ test('the moments: a tier, a band that bites, a Wakestorm, the Hound, the pass, 
 });
 
 test('a new world\'s goal is a moment of its own, the lightest, and no turn brings it', () => {
-  assert.equal(GOAL, 'You must defeat the Stair-warden');
+  assert.equal(GOAL, 'Find the way down');
   assert.deepEqual(GOAL_MOMENT, { kind: 'goal', kicker: '', title: GOAL, tone: 'gold' });
   assert.equal(MOMENT_ORDER.at(-1), 'goal', 'anything a turn brings takes its place');
   // Setting out again is told as its expedition, never as the goal.

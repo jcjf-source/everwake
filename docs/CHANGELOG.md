@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Quests pay more, and a third: defeat the Stair-warden
+- **The cliff stair leads down**, to what lies under the land (the next area, not yet made): its scenes, hints, readout and button say so ("Go down the stair", "Descend", "An empty stair, going down into the dark", "the way down is clear"). Its art and model are unchanged.
+- **A new world's goal now reads "Find the way down"** (was "You must defeat the Stair-warden"), over the map and in the readout (`ui/worldFx.js GOAL`).
+- **Beat a site guard** and **Be home before the Wake breaks** now bank **+40 insight** each (was +10).
+- **Defeat the Stair-warden** is a third quest, done when the cliff stair's warden falls and the pass opens, for **+100 insight** (`systems/quests.js` `warden`, finished by `passOpened`). Its line in the Log: "It holds the cliff stair, the way out of this land. Follow the wisp to find it."
+
 ### A held site's card says the fight, and the rest is a tap away
 - **The place card of a held site is short**: who holds it and how the fight reads ("Adder · a fair fight"), then tags: the place's terms of battle by name ("Hallowed ground") and **★ Master a technique**. Each tag opens to its rules on a hover, a tap or focus (another tap, a tap elsewhere or Escape puts it away). A held site shows no hint (`ui/poiText.js placeCard`, lines with `about`; `ui/hud.js placeTag`; `.place-tag` in css/main.css).
 - **The place card has an action column**: its main button, and under it, smaller, everything else to do here (Gather, Return, a second place…), so a site in reach is one panel above the Wake bar, not a stack of rows. On an upright phone they stand beside the main button, a drawn one by its picture alone; on a phone on its side, in the card's one line. With no site in reach, the row above the Wake bar is as before (`ui/hud.js showActions`, `.hud-button--sub`).

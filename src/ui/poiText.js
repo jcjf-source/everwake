@@ -59,7 +59,7 @@ export const TYPE_HINTS = Object.freeze({
   cave: 'A dark mouth in the rock.',
   waystone: 'A tall stone against the sky.', // W09
   anomaly: 'A shimmer in the air.', // W11
-  pass: 'A stair cut into the cliff.',
+  pass: 'A stair cut down into the cliff.',
 });
 
 /**
@@ -70,7 +70,7 @@ export const WAYSTONE_ATTUNE = 'Touch the stone to attune it: no fight, and the 
 export const WAYSTONE_HOLD = 'Hold the stone to go home: live through its hold and it carries you to the sanctuary with everything you carry, ending this expedition. An attuned stone also keeps your insight safe from a fall';
 
 /** The pass, once its guardian has fallen. */
-export const OPEN_STAIR = 'An empty stair, climbing into cloud.';
+export const OPEN_STAIR = 'An empty stair, going down into the dark.';
 
 /** What each prize mark says (systems/events.js PRIZES). */
 export const PRIZE_TEXT = Object.freeze({
@@ -205,8 +205,8 @@ export function describeInteracted(e) {
   return `${verbed} ${name}: found nothing${rest}`;
 }
 
-/** Readout for a `passOpened` event: the guardian has fallen, and the way out of the land is open for good. */
-export const describePassOpened = (e) => `${poiName(e.poi, e.name)} is open: its warden has fallen, and the way out of this land is clear`;
+/** Readout for a `passOpened` event: the guardian has fallen, and the way down is open for good. */
+export const describePassOpened = (e) => `${poiName(e.poi, e.name)} is open: its warden has fallen, and the way down is clear`;
 
 /** Why an interaction was refused (no turn passes). */
 export function describeInteractRefused(reason, label) {

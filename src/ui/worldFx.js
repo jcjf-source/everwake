@@ -139,7 +139,7 @@ export const MOMENT_ORDER = Object.freeze(['pass', 'heart', 'wakestorm', 'hound'
  * line. Later expeditions in the same world are not told it again, nor is a saved game
  * that is continued. It has no kicker (css/main.css hides an empty one).
  */
-export const GOAL = 'You must defeat the Stair-warden';
+export const GOAL = 'Find the way down';
 export const GOAL_MOMENT = Object.freeze({ kind: 'goal', kicker: '', title: GOAL, tone: 'gold' });
 
 /**

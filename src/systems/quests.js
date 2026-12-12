@@ -1,6 +1,6 @@
 /**
- * A new wanderer's first quests: beat a site's guard, and be home before
- * the Wake breaks. Each is done once, for good, and banks a little insight
+ * A new wanderer's quests: beat a site's guard, be home before the Wake
+ * breaks, and defeat the Stair-warden. Each is done once, for good, and banks insight
  * when it is (`QUESTS[id].insight`, straight onto the balance: a fall later
  * does not take it back).
  *
@@ -14,13 +14,18 @@
 
 /** The quests, in the order they are shown. */
 export const QUESTS = Object.freeze({
-  guard: Object.freeze({ title: 'Beat a site guard', insight: 10 }),
-  home: Object.freeze({ title: 'Be home before the Wake breaks', insight: 10 }),
+  guard: Object.freeze({ title: 'Beat a site guard', insight: 40 }),
+  home: Object.freeze({ title: 'Be home before the Wake breaks', insight: 40 }),
+  warden: Object.freeze({ title: 'Defeat the Stair-warden', insight: 100 }),
 });
 export const QUEST_IDS = Object.freeze(Object.keys(QUESTS));
 
 /** Does event `e` finish quest `id`? */
-const finishes = (id, e) => (id === 'guard' ? e.type === 'enemyDefeated' && !!e.guard : e.type === 'returned');
+const finishes = (id, e) => {
+  if (id === 'guard') return e.type === 'enemyDefeated' && !!e.guard;
+  if (id === 'warden') return e.type === 'passOpened'; // the pass opens when its warden falls (systems/sites.js)
+  return e.type === 'returned';
+};
 
 /** The quests done (a save from before quests has none). */
 export const questsDone = (game) => game.progress.quests ?? [];

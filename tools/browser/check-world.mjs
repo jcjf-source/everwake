@@ -595,8 +595,8 @@ async function verifyWanderer(name) {
   check((await playerState())?.turn === 0, 'no time has passed');
   // A new world's goal (ui/worldFx.js GOAL_MOMENT): over the map once the wanderer is chosen, and in the readout.
   const goal = () => ev(`document.getElementById('moment').hidden ? null : document.querySelector('#moment .moment__title').textContent`);
-  check(await until(async () => (await goal()) === 'You must defeat the Stair-warden', 3000), `a new world is told its goal over the map: "${await goal()}"`);
-  check((await text('selection-readout')) === 'You must defeat the Stair-warden', `and in the readout: "${await text('selection-readout')}"`);
+  check(await until(async () => (await goal()) === 'Find the way down', 3000), `a new world is told its goal over the map: "${await goal()}"`);
+  check((await text('selection-readout')) === 'Find the way down', `and in the readout: "${await text('selection-readout')}"`);
   await s.wait(700); // its entrance is over
   await shot(`${name}-goal`);
   const words = await ev(`(() => {
