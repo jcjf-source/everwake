@@ -19,6 +19,6 @@
     "fuzz": "node tools/sim/fuzz.mjs"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20.6"
   }
 }
