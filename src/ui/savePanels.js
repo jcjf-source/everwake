@@ -5,8 +5,10 @@
  *  - confirm:  asks before anything replaces the current world (a new world,
  *              an imported save). Cancel, Escape or the backdrop keep it.
  *              Can offer "Export save first" without closing.
- *  - start:    the main menu, on loading the page: Continue (also Escape; Begin
- *              in a new world), New world, or Import save.
+ *  - start:    the main menu, on loading the page: first the wake screen (any
+ *              tap or key), then Continue (also Escape; Begin in a new world),
+ *              New world, or Import save. Held (no choices) behind the
+ *              recovery screen when the save is damaged.
  *  - recovery: when the saved world cannot be loaded. It cannot be
  *              dismissed: the player chooses to download the damaged save,
  *              try again, import a save or start a new world. Autosave is
@@ -69,31 +71,60 @@ export function createConfirmPanel(el, handlers) {
  * The main menu: the game's name over the sanctuary's painting, and the way in (css/title.css).
  * Its track starts with the first tap or key (main.js unlockMusic). In a new world (`fresh`) the way in reads Begin and there is no New world.
  * New world and Import save leave the menu up behind what they open; it closes when a world is taken.
- * It is up before this is made: index.html opens it as the loading screen, and shows its choices (and gives the
- * way in the focus) once the game is ready.
- * @param {{ dialog: HTMLDialogElement, scene: SVGElement, link: HTMLElement, message: HTMLElement, cont: HTMLButtonElement, newWorld: HTMLButtonElement, importSave: HTMLButtonElement }} el
+ * It is up before this is made: index.html opens it as the loading screen, then makes it the wake screen once the
+ * game is ready (data-waking), and shows its choices (and gives the way in the focus) at the first tap or key.
+ * While it is waking (or held), Escape does not go on, and it cannot be closed but by a choice: Chrome lets
+ * Escape close a dialog opened without a gesture even when `cancel` is prevented, so it is opened again.
+ * @param {{ dialog: HTMLDialogElement, scene: SVGElement, link: HTMLElement, message: HTMLElement, cont: HTMLButtonElement,
+ *   contLabel: HTMLElement, world: HTMLElement, newWorld: HTMLButtonElement, importSave: HTMLButtonElement }} el
  * @param {{ onContinue: () => void, onNewWorld: () => void, onImport: (show: (text: string) => void) => void }} handlers
  */
 export function createStartPanel(el, handlers) {
   const show = (text) => { el.message.textContent = text; };
-  const leave = () => closeModal(el.dialog);
+  let up = false; // up until a choice takes it down
+  const waking = () => el.dialog.hasAttribute('data-waking');
+  const held = () => el.dialog.hasAttribute('data-held');
+  const leave = () => { up = false; closeModal(el.dialog); };
+  const paint = () => { if (!el.scene.firstChild) el.scene.innerHTML = sanctuarySceneMarkup({ idPrefix: 'title' }); };
   el.cont.addEventListener('click', () => { leave(); handlers.onContinue(); });
-  el.dialog.addEventListener('cancel', (e) => { e.preventDefault(); leave(); handlers.onContinue(); });
+  el.dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    if (waking() || held()) return;
+    leave();
+    handlers.onContinue();
+  });
+  el.dialog.addEventListener('close', () => { if (up) el.dialog.showModal(); });
   el.newWorld.addEventListener('click', () => handlers.onNewWorld());
   el.importSave.addEventListener('click', () => handlers.onImport(show));
   // Gone: the painting's lights stop once it has faded.
   el.dialog.addEventListener('close', () => setTimeout(() => { if (!el.dialog.open) el.scene.replaceChildren(); }, 1500));
   return {
-    /** @param {{ link: string, fresh?: boolean }} text */
+    /** @param {{ link: string, fresh?: boolean, world?: string }} text `world`: the line under Continue (which world, and where it stands). */
     show(text) {
+      el.dialog.removeAttribute('data-held');
       el.link.textContent = text.link;
       el.link.hidden = !text.link;
       el.message.textContent = '';
-      el.cont.textContent = text.fresh ? 'Begin' : 'Continue';
+      el.contLabel.textContent = text.fresh ? 'Begin' : 'Continue';
+      el.world.textContent = text.fresh ? '' : (text.world ?? '');
+      el.world.hidden = !el.world.textContent;
       el.newWorld.hidden = !!text.fresh;
-      el.scene.innerHTML = sanctuarySceneMarkup({ idPrefix: 'title' });
+      paint();
+      up = true;
       openModal(el.dialog);
-      el.cont.focus({ preventScroll: true });
+      if (!waking()) el.cont.focus({ preventScroll: true });
+    },
+    /** Up with no choices: the name and the painting alone, behind the recovery screen. */
+    hold() {
+      el.dialog.setAttribute('data-held', '');
+      paint();
+      up = true;
+      openModal(el.dialog);
+    },
+    /** Run `fn` once the menu has been woken (at once if it has). */
+    whenWoken(fn) {
+      if (!waking() && !el.dialog.hasAttribute('data-loading')) fn();
+      else el.dialog.addEventListener('everwake-woken', () => fn(), { once: true });
     },
     close() { leave(); },
     get open() { return el.dialog.open; },
@@ -123,7 +154,7 @@ export function createRecoveryPanel(el, handlers) {
       el.message.textContent = '';
       holding = true;
       openModal(el.dialog);
-      el.download.focus();
+      el.newWorld.focus(); // the way on: a new world (the damaged save is kept as a backup)
     },
     showMessage: show,
     close() { holding = false; closeModal(el.dialog); },

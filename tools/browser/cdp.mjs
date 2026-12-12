@@ -157,9 +157,11 @@ export async function startSession({ serverPort = 8137 } = {}) {
    */
   async function passMenu() {
     const startOpen = () => ev(`!!document.getElementById('start-dialog')?.open`);
-    // (It is the loading screen first: its choices are there once `data-loading` is off.)
-    if (!(await until(() => ev(`(() => { const d = document.getElementById('start-dialog'); return !!d?.open && !d.hasAttribute('data-loading'); })()`), 15000))) return false;
-    // (A real click, as a player's: the sound it starts is then allowed to.)
+    // (It is the loading screen first, then the wake screen once `data-loading` is off: a tap wakes it, and its
+    // choices come. Real clicks, as a player's: the sound the first starts is then allowed to.)
+    if (!(await until(() => ev(`(() => { const d = document.getElementById('start-dialog'); return !!d?.open && d.hasAttribute('data-waking'); })()`), 15000))) return false;
+    await click('#start-wake');
+    await until(() => ev(`!document.getElementById('start-dialog').hasAttribute('data-waking')`), 2000);
     await click('#start-continue');
     await until(async () => !(await startOpen()), 5000);
     await frame();

@@ -5,6 +5,14 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The wake screen, Continue that names its world, and a damaged save over the menu
+From the title-flow mockups (design A, "lit painting", chosen): every visit opens on the menu, which waits to be woken before it shows its choices.
+- **The wake screen.** Once the game has loaded, the bar along the foot gives way to "Tap or press any key", with the name in the middle of the darker painting. The first tap or key (anywhere; not Escape, Tab or a modifier, and not the sound switch) wakes it: the light comes up, the name rises to the top and the choices come. That tap is also what starts the title track. Escape does nothing while it waits. `data-waking` on `#start-dialog`, `#start-wake` and the wake handlers in index.html's inline script, which sends `everwake-woken`; `.title-wake` and the centred name (`translate` by `cqh`) in css/title.css.
+- **Continue is the way in**, larger and in gold with its lines always drawn, and under it which world and where it stands: "Misty-tarn-417 · expedition 3 under way" (`describeWorldLine`, ui/saveText.js; `describeContinued` is built on it). Begin, in a new world, has no line.
+- **A damaged save opens over the menu.** After the wake, the menu stays up with no choices (`data-held`, `startPanel.hold()`) and the recovery screen (the game's own dialog, as before) opens over it, with **New world** focused as the way on; its note leads with that. Download, Try again and Import are still there.
+- The menu can no longer be closed by Escape while it waits or is held (Chrome closes a dialog opened at load even when `cancel` is prevented): it is opened again.
+- Browser checks: `passMenu` (tools/browser/cdp.mjs), check-world and check-events wake the menu first; check-world checks the wake screen (the prompt focused, no choices) and that a tap wakes it.
+
 ### The main menu on an Android tablet
 Reported from a 10-inch Xiaomi tablet in Chrome: the main menu flickered badly (the map in play was fine). Not reproduced here (headless Chrome is steady), so this is the likely cause removed, to be confirmed on the tablet.
 - **The map is not shown under the menu** (`:root:has(.start-dialog[open]) .world-canvas`, css/title.css): its WebGL canvas was redrawn behind an opaque full-screen menu. It is visible again the moment the menu starts to go.
