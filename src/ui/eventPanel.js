@@ -44,7 +44,7 @@ import { createCardFace } from './cardFace.js';
 import { ensureCardArtDefs } from './cardArt.js';
 import { iconSvg } from './iconArt.js';
 import { chipRow } from './glyphs.js';
-import { openingSounds, SEAL_TAP_SOUND } from './lootOpening.js';
+import { openingSounds } from './lootOpening.js';
 
 /**
  * @param {{ dialog: HTMLDialogElement, title: HTMLElement, text: HTMLElement, options: HTMLElement,
@@ -71,22 +71,47 @@ const MARKS = Object.freeze({
   act: 'M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6ZM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
 });
 const SVG = 'http://www.w3.org/2000/svg';
-/** The box a sealed find is in (240 × 180): shut, with its seal and the cracks a knock leaves, and open, with the light inside. */
-const LOOT_BOX_SVG = `<svg viewBox="0 0 240 180" aria-hidden="true" focusable="false">
-<ellipse class="lb-shadow" cx="120" cy="168" rx="104" ry="8"/>
-<g class="lb-open">
-<path class="lb-dark" d="M40 82 54 24H186L200 82Z"/><path class="lb-brass-dim" d="M64 82 74 24H86L77 82ZM163 82 154 24H166L176 82Z"/>
-<ellipse class="lb-glow" cx="120" cy="84" rx="86" ry="11"/><ellipse class="lb-glow-core" cx="120" cy="84" rx="58" ry="6"/>
-</g>
-<g class="lb-shut"><path class="lb-wood-hi" d="M30 82Q30 40 62 40H178Q210 40 210 82Z"/><path class="lb-brass" d="M58 40H71V82H58ZM169 40H182V82H169Z"/></g>
-<rect class="lb-wood" x="30" y="82" width="180" height="78" rx="3"/>
-<path class="lb-line" d="M30 108H210M30 134H210"/>
-<path class="lb-brass" d="M58 82H71V160H58ZM169 82H182V160H169Z"/>
-<rect class="lb-brass-dim" x="30" y="78" width="180" height="8"/>
-<rect class="lb-plate" x="104" y="72" width="32" height="34" rx="3"/>
-<g class="lb-shut"><circle class="lb-seal" cx="120" cy="90" r="15"/>
-<path class="lb-crack lb-crack--1" d="M110 82 118 89 114 95"/><path class="lb-crack lb-crack--2" d="M131 84 123 91 128 99"/></g>
-</svg>`;
+const lootAsset = (file) => new URL(`../../assets/loot/${file}`, import.meta.url).href;
+/** Painted low-poly chest sprites (assets/loot/*.webp) and the recessed lid-seam paths for each vessel. */
+const LOOT_VESSELS = Object.freeze({
+  strongbox: Object.freeze({
+    shut: lootAsset('strongbox-shut.webp'),
+    open: lootAsset('strongbox-open.webp'),
+    seam: 'M27.8,44.4 L40.2,45.5 M48.8,46.0 L62.0,46.7 M66.8,45.6 L74.6,43.0',
+    core: 'M28.4,44.4 L40.0,45.5 M49.0,46.0 L61.6,46.7 M67.2,45.5 L74.0,43.2',
+    keyhole: false,
+  }),
+  reliquary: Object.freeze({
+    shut: lootAsset('reliquary-shut.webp'),
+    open: lootAsset('reliquary-open.webp'),
+    seam: 'M25.6,42.0 L37.6,44.4 M47.2,46.0 L59.4,48.0 M65.2,46.3 L74.4,42.2',
+    core: 'M26.2,42.1 L37.4,44.4 M47.4,46.0 L59.0,48.0 M65.6,46.1 L73.8,42.5',
+    keyhole: true,
+  }),
+});
+function lootBoxMarkup(kind) {
+  const v = LOOT_VESSELS[kind] ?? LOOT_VESSELS.strongbox;
+  const id = kind === 'reliquary' ? 'rl' : 'sb';
+  const keyhole = v.keyhole
+    ? `<circle class="lb-seam__keyhole" cx="42.2" cy="48.2" r="1.6" filter="url(#lb-soft-${id})"/><circle cx="42.2" cy="48.2" r="0.6" fill="#fff6de" opacity="0.85"/>`
+    : '';
+  return `<span class="loot-box__word"></span>`
+    + `<span class="loot-box__art">`
+    + `<img class="loot-box__img loot-box__img--shut" src="${v.shut}" alt="" decoding="async">`
+    + `<img class="loot-box__img loot-box__img--open" src="${v.open}" alt="" decoding="async">`
+    + `<svg class="loot-box__seam" viewBox="0 0 100 100" aria-hidden="true" focusable="false">`
+    + `<defs>`
+    + `<filter id="lb-blur-${id}" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><feGaussianBlur stdDeviation="2.4"/></filter>`
+    + `<filter id="lb-soft-${id}" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><feGaussianBlur stdDeviation="0.65"/></filter>`
+    + `</defs>`
+    + `<path class="lb-seam__halo" d="${v.seam}" filter="url(#lb-blur-${id})"/>`
+    + `<path class="lb-seam__mid" d="${v.seam}" filter="url(#lb-soft-${id})"/>`
+    + `<path class="lb-seam__core" d="${v.core}"/>`
+    + keyhole
+    + `</svg></span>`
+    + `<span class="loot-box__bloom"></span>`
+    + `<span class="loot-box__motes"><i></i><i></i><i></i><i></i><i></i></span>`;
+}
 function markOf(nature) {
   const wrap = document.createElement('span');
   wrap.className = 'event-option__mark';
@@ -139,19 +164,25 @@ export function createEventPanel(el, handlers) {
   function lootBox(o) {
     const li = document.createElement('li');
     li.className = 'loot-box';
-    li.dataset.tier = o.tier;
+    // Always start sealed at neutral 'common' so the rarity isn't spoiled before clicking.
+    li.dataset.tier = 'common';
     li.dataset.box = o.box;
     const stage = document.createElement('span');
     stage.className = 'loot-box__stage';
     stage.setAttribute('aria-hidden', 'true');
-    stage.innerHTML = `<span class="loot-box__rays"></span><span class="loot-box__beam"></span>${LOOT_BOX_SVG}<span class="loot-box__word"></span>`;
+    stage.innerHTML = lootBoxMarkup(o.box);
     stage.querySelector('.loot-box__word').textContent = o.word;
+    stage.addEventListener('click', (e) => {
+      if (loot?.phase !== 'sealed') return;
+      e.stopPropagation();
+      breakSeal();
+    });
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'hud-button hud-button--primary loot-box__open';
     b.dataset.option = 'open';
-    b.textContent = 'Break the seal';
-    b.setAttribute('aria-label', `Break the seal. ${o.hint}`);
+    b.textContent = 'Open';
+    b.setAttribute('aria-label', `Open. ${o.hint}`);
     li.append(stage, b);
     return li;
   }
@@ -197,27 +228,47 @@ export function createEventPanel(el, handlers) {
     focusFirst();
   }
 
-  /** A tap on the seal: a knock while it holds (a legendary's first two), then the opening. */
+  /** Unlatch the box: flash the seam up the rarity ladder to `o.tier`, rattle, then open. */
   function breakSeal() {
     if (loot?.phase !== 'sealed') return;
-    loot.left -= 1;
-    if (loot.left > 0) {
-      loot.box.dataset.cracks = String(loot.o.taps - loot.left);
-      delete loot.box.dataset.knock;
-      void loot.box.offsetWidth;
-      loot.box.dataset.knock = '';
-      sound([{ at: 0, name: SEAL_TAP_SOUND }]);
-      return;
-    }
     lootOpened = true;
     sound(openingSounds(loot.o));
     if (!MOTION) { toTiles(); return; }
     loot.phase = 'opening';
     el.dialog.dataset.loot = 'opening';
     const { o, box, timers } = loot;
-    const lift = () => { delete box.dataset.rattle; box.dataset.open = ''; };
-    if (o.rattle > 0) { box.dataset.rattle = ''; timers.push(setTimeout(lift, o.rattle)); } else lift();
-    timers.push(setTimeout(toTiles, o.rattle + o.hold));
+    box.dataset.climbing = '';
+
+    const flash = (tier) => {
+      box.dataset.tier = tier;
+      delete box.dataset.flash;
+      delete box.dataset.knock;
+      void box.offsetWidth;
+      box.dataset.flash = '';
+      box.dataset.knock = '';
+    };
+
+    for (const step of o.climb) {
+      if (step.at === 0) flash(step.tier);
+      else timers.push(setTimeout(() => flash(step.tier), step.at));
+    }
+
+    const openAt = o.climbMs + o.rattle;
+    if (o.rattle > 0) {
+      timers.push(setTimeout(() => {
+        delete box.dataset.knock;
+        box.dataset.rattle = '';
+      }, o.climbMs));
+    }
+    timers.push(setTimeout(() => {
+      delete box.dataset.climbing;
+      delete box.dataset.rattle;
+      delete box.dataset.knock;
+      delete box.dataset.flash;
+      box.dataset.tier = o.tier;
+      box.dataset.open = '';
+    }, openAt));
+    timers.push(setTimeout(toTiles, openAt + o.hold));
   }
 
   /** Skip to the choices (a tap or a key while a find is opening or coming in). `byPointer`: as `skipIntro`. */

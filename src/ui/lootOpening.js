@@ -1,15 +1,16 @@
 /**
  * How a reward pick is opened: the fanfare ladder. Every find runs the same
- * sequence (a tell, the opening, the reveal) and its rarity only changes how
- * much of it there is, so a plain find stays out of the way and a rare one
- * has room to land. This decides what happens and when; ui/eventPanel.js
- * shows it, css/loot.css draws it and audio/sfx.js sounds it.
+ * sequence (a neutral sealed box, a rarity climb along its seam, the opening,
+ * the reveal) and its rarity only changes how far it climbs and how much room
+ * it takes, so a plain find stays out of the way and a rare one has room to
+ * land. This decides what happens and when; ui/eventPanel.js shows it,
+ * css/loot.css draws it and audio/sfx.js sounds it.
  *
- * - **The tell.** A cache and a reliquary come shut (`sealed`): a box whose
- *   wax is the colour of the best thing inside (`tier`), and a line that says
- *   so. It says how good, never what. A legendary seal takes three taps.
- * - **The opening.** The box is open for `hold` ms (after `rattle` ms of the
- *   lid shaking, for an epic), with a `word` over it from rare up.
+ * - **Sealed.** A cache and a reliquary come shut (`sealed`) with a faint,
+ *   neutral light along the lid's seam—never spoiling what is inside.
+ * - **The climb & opening.** Tapped, the seam flashes up the rarity ladder
+ *   (`climb`) until it reaches the best thing inside (`tier`), rattles briefly
+ *   from rare up (`rattle`), then opens for `hold` ms with a `word` over it.
  * - **The reveal.** The choices come in one after another, the best last
  *   (`order`: when each comes in, in ms; `total`: when the last has). From
  *   rare up a tap meanwhile skips to the end and takes nothing (`guarded`);
@@ -33,17 +34,23 @@ const BOXES = Object.freeze({
 /** The pools that are opened at all (data/rewards.js REWARD_POOL_IDS). */
 const LOOT_POOLS = Object.freeze(['satchel', 'cache', 'reliquary', 'materials']);
 
+/** Neutral line while a box is shut (never spoils the rarity inside). */
+export const SEALED_HINT = 'A faint light stirs beneath the lid. Unlatch it to see what lies within.';
+
+/** How long each rung of the seam climb holds (ms) before advancing or opening; slower near the top for tension. */
+const CLIMB_STEP = Object.freeze([80, 240, 300, 360, 440]);
+
 /**
  * Each rung: the box's `hold` and `rattle` (ms), the gap before the best
- * choice comes in (`last`, ms), the taps its seal takes, the word over the
- * box, the seal's line, and the sound of what is inside (audio/sfx.js).
+ * choice comes in (`last`, ms), the taps to start it, the word over the box,
+ * the line when open, and the sound of what is inside (audio/sfx.js).
  */
 export const LADDER = Object.freeze({
-  common: Object.freeze({ hold: 140, rattle: 0, last: 110, taps: 1, word: '', sting: null, hint: 'Plain grey wax on the lock. Useful things, nothing more.' }),
-  uncommon: Object.freeze({ hold: 260, rattle: 0, last: 180, taps: 1, word: '', sting: 'lootNote', hint: 'Green wax on the lock: something a little better than plain.' }),
-  rare: Object.freeze({ hold: 650, rattle: 0, last: 320, taps: 1, word: 'Rare', sting: 'lootRare', hint: 'Blue wax on the lock: something rare is inside.' }),
-  epic: Object.freeze({ hold: 1000, rattle: 420, last: 480, taps: 1, word: 'Epic', sting: 'lootEpic', hint: 'Violet wax on the lock: something that changes how you fight.' }),
-  legendary: Object.freeze({ hold: 1500, rattle: 0, last: 700, taps: 3, word: 'Legendary', sting: 'lootLegend', hint: 'Gold wax, still warm to the touch. It will not give at the first knock.' }),
+  common: Object.freeze({ hold: 120, rattle: 0, last: 110, taps: 1, word: '', sting: null, hint: SEALED_HINT }),
+  uncommon: Object.freeze({ hold: 320, rattle: 0, last: 180, taps: 1, word: '', sting: 'lootNote', hint: SEALED_HINT }),
+  rare: Object.freeze({ hold: 640, rattle: 180, last: 320, taps: 1, word: 'Rare', sting: 'lootRare', hint: SEALED_HINT }),
+  epic: Object.freeze({ hold: 960, rattle: 380, last: 480, taps: 1, word: 'Epic', sting: 'lootEpic', hint: SEALED_HINT }),
+  legendary: Object.freeze({ hold: 1380, rattle: 480, last: 660, taps: 1, word: 'Legendary', sting: 'lootLegend', hint: SEALED_HINT }),
 });
 
 /** The gap between two choices coming in (ms), and how long one takes to (css/loot.css agrees). */
@@ -65,12 +72,28 @@ export function fanfareOf(face) {
 }
 
 /**
+ * The seam-climb steps up to `tier`: `[{ tier, at }]` (ms from the tap) and
+ * the total climb time `climbMs` before any rattle / lift.
+ */
+function climbFor(tier) {
+  const target = rank(tier);
+  const steps = [];
+  let at = 0;
+  for (let i = 0; i <= target; i++) {
+    steps.push({ tier: FANFARE[i], at });
+    at += CLIMB_STEP[i];
+  }
+  return { climb: steps, climbMs: at };
+}
+
+/**
  * How the pick of `pool` whose choices have `faces` is opened, or null when
  * it is not (see the header).
  * @param {string} pool
  * @param {object[]} faces the choices' faces, in the order they are offered
  * @returns {null | { sealed: boolean, box: string | null, tier: string, taps: number, title: string | null,
- *   hint: string | null, word: string, hold: number, rattle: number, guarded: boolean,
+ *   hint: string | null, word: string, climb: Array<{ tier: string, at: number }>, climbMs: number,
+ *   hold: number, rattle: number, guarded: boolean,
  *   order: Array<{ index: number, at: number, best: boolean }>, total: number }}
  */
 export function openingOf(pool, faces) {
@@ -80,6 +103,7 @@ export function openingOf(pool, faces) {
   const shut = BOXES[pool] ?? null;
   if (!shut && tier === 'common') return null;
   const rung = LADDER[tier];
+  const { climb, climbMs } = shut ? climbFor(tier) : { climb: [], climbMs: 0 };
   // The plainest first; of two alike, the one offered first. The last is the best.
   const sorted = rungs.map((r, index) => ({ index, r: rank(r) })).sort((a, b) => a.r - b.r || a.index - b.index);
   const order = sorted.map(({ index }, i) => {
@@ -95,6 +119,8 @@ export function openingOf(pool, faces) {
     hint: shut ? rung.hint : null,
     // A reliquary's best is its relics, which have no rarity to name.
     word: shut?.box === 'reliquary' && tier === 'epic' ? 'Relics' : rung.word,
+    climb,
+    climbMs,
     hold: shut ? rung.hold : 0,
     rattle: shut ? rung.rattle : 0,
     order,
@@ -104,22 +130,24 @@ export function openingOf(pool, faces) {
 }
 
 /**
- * The sounds of an opening (`{ at, name }`, ms from the seal's last tap; for
- * a pick with no box, from when it is shown): the seal giving, and what is
- * inside.
+ * The sounds of an opening (`{ at, name }`, ms from the tap; for a pick with
+ * no box, from when it is shown): each climb step, any rattle, the lid
+ * opening, and what is inside.
  */
 export function openingSounds(o) {
   if (!o) return [];
   const sting = LADDER[o.tier].sting;
   if (!o.sealed) return sting ? [{ at: 0, name: sting }] : [];
   const out = [];
-  if (o.rattle > 0) out.push({ at: 0, name: 'sealRattle' });
-  out.push({ at: o.rattle, name: 'sealBreak' });
-  if (sting) out.push({ at: o.rattle + 120, name: sting });
+  for (let i = 1; i < o.climb.length; i++) out.push({ at: o.climb[i].at, name: SEAL_TAP_SOUND });
+  if (o.rattle > 0) out.push({ at: o.climbMs, name: 'sealRattle' });
+  const openAt = o.climbMs + o.rattle;
+  out.push({ at: openAt, name: 'sealBreak' });
+  if (sting) out.push({ at: openAt + 110, name: sting });
   return out;
 }
 
-/** The sound of a tap on a seal that has not given yet (a legendary's first two). */
+/** The sound of a tick as the seal climbs a rarity rung. */
 export const SEAL_TAP_SOUND = 'sealTap';
 
 /** The sound of gear that arrives with no pick (a drop, a find), by its rarity, or null (audio/sfx.js `gear` is heard either way). */

@@ -5,6 +5,9 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### A loot bench
+- **For development: `tools/browser/loot.html` opens any find by hand.** Choose where it is found (a chest, ruins, a cave, a camp, a shrine, an anomaly, a lead, on the way, after a fight), what it gave (a strongbox, a reliquary, a satchel, materials), how far out, and the best thing inside, and the game's own panel opens it, with its sounds; gear that arrives with no pick shows its title over the map. It can run at a half, a quarter or a tenth of the speed and on phone-sized screens, and lists what the opening was planned to be beside what happened and when. Nothing in the game changed.
+
 ### The keepers of the stair's seals
 - **The cliff stair is sealed.** Three lesser wardens keep its seals, each in a fallen keep: a great ruin in the Mid Wilds or beyond, far from the other two. The three keeps are on the map from the first day, like the stair, and the Map names them. **Two of the three keepers must fall before the Stair-warden can be fought**; at the stair, *Go down the stair* says how many seals are broken. A keeper beaten stays beaten.
 - **Each keeper has a very large pool of health, and one kind of harm that goes through it quickly.** The **Stone-keeper** (190 health; the nearest) neither bleeds nor burns and halves spells, but a single strike of 10 or more does half as much again. The **Thorn-keeper** (140) grows back 8 health every turn, unless it is bleeding. The **Iron-keeper** (150; the farthest) can't bleed and its mail turns blades (armour 3); spells and Burn go through. The wrong kind still wins, slowly, and each keeper hits 2 harder every time its pattern comes round.
