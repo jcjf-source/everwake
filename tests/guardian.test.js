@@ -289,11 +289,11 @@ test('the pass is known from the first day: pinned on the map with its hint, and
   assert.ok(game.memory.isSighted(at) && !game.memory.isKnown(at));
   const told = game.log.find((e) => e.type === 'discovered' && e.poi === 'pass');
   assert.ok(told.known && told.sighted);
-  assert.match(describeEvent(told), /^The old road ends at The cliff stair \(pass\) · \d+ hexes north-east · A stair cut into the cliff, and something standing on it\.$/);
+  assert.match(describeEvent(told), /^The old road ends at The cliff stair \(pass\) · \d+ hexes north-east · A stair cut down into the cliff, and something standing on it\.$/);
   assert.match(poiText.journalText(game.journal.entries.find((e) => e.poi === 'pass')), /^Known from the first day: The cliff stair \(pass\)/);
   const s = poiState(game, at);
   assert.equal(s.held, true);
-  assert.equal(poiText.describePoi(s), 'The cliff stair (pass) · held · A stair cut into the cliff, and something standing on it.');
+  assert.equal(poiText.describePoi(s), 'The cliff stair (pass) · held · A stair cut down into the cliff, and something standing on it.');
   assert.deepEqual(siteModel(s), { key: 'pass', lit: 1, dim: false, centred: true, guardian: 'stairWarden', face: world.pass.foot });
   // It can't be used from afar, and the save keeps the pin.
   assert.equal(checkInteract(game, at).reason, 'unexplored');
@@ -376,6 +376,8 @@ test('beating the warden opens the pass for good: its relic, a technique, the op
   assert.ok(picked.ok, picked.reason);
   const opened = picked.events.find((e) => e.type === 'passOpened');
   assert.deepEqual(opened, { type: 'passOpened', at, poi: 'pass', name: 'The cliff stair', guardian: 'stairWarden' });
+  // …and the quest to defeat the Stair-warden is done.
+  assert.ok(picked.events.some((e) => e.type === 'questDone' && e.quest === 'warden') && game.progress.quests.includes('warden'));
   assert.match(describeEvent(opened), /is open: its warden has fallen/);
   assert.ok(picked.events.some((e) => e.type === 'relicFound' && e.relic === 'wardensSeal'));
   assert.ok(carriesRelic(game, 'wardensSeal'));
@@ -390,7 +392,7 @@ test('beating the warden opens the pass for good: its relic, a technique, the op
   // Open for good.
   const s = poiState(game, at);
   assert.equal(s.held, false);
-  assert.equal(poiText.describePoi(s), 'The cliff stair (pass) · open · An empty stair, climbing into cloud.');
+  assert.equal(poiText.describePoi(s), 'The cliff stair (pass) · open · An empty stair, going down into the dark.');
   assert.deepEqual(siteModel(s), { key: 'passOpen', lit: 0, dim: false, centred: true, guardian: null, face: game.world.pass.foot });
   assert.equal(checkInteract(game, at).reason, 'spent');
   assert.match(poiText.journalText(game.journal.entries.find((e) => e.type === 'passOpened')), /^Opened The cliff stair \(pass\): its warden has fallen$/);

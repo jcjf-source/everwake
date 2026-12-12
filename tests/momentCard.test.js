@@ -88,7 +88,7 @@ test('a new world\'s goal waits for the wanderer to be chosen, and gives way to 
   assert.equal(el.hidden, true, 'not over the dialog');
   state.blocked = false;
   card.flush();
-  assert.equal(parts['.moment__title'].textContent, 'You must defeat the Stair-warden');
+  assert.equal(parts['.moment__title'].textContent, 'Find the way down');
   assert.equal(parts['.moment__kicker'].textContent, '');
   assert.equal(el.dataset.kind, 'goal');
   card.show(band);

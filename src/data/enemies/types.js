@@ -92,7 +92,7 @@ export const ENEMY_DEFS = [
     habitat: {},
   },
   {
-    // The first guardian (docs/THE_CENTRE.md §4.1): it holds the cliff stair out of the first land.
+    // The first guardian (docs/THE_CENTRE.md §4.1): it holds the cliff stair down out of the first land.
     // Every third turn it raises a ward and strikes from behind it: break the ward and the blow never comes.
     // The ward stops its bleeding (`staunch`), so stacked Bleed alone can't wear it down; hurt, each ward
     // also adds 2 attack (`rage`), so a slow fight that only outlasts it is lost (tools/sim/battles.mjs).
