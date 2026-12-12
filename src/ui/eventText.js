@@ -25,6 +25,7 @@ import { toolDef, PROJECTS } from '../data/research.js';
 import { cardTags } from '../data/battleCards.js';
 import { describeUses } from './pouchText.js';
 import { itemDef, rarityOf } from '../data/items.js';
+import { openingOf } from './lootOpening.js';
 import { itemIcon, bundleIcon, relicIcon, roomIcon, roomImage, iconImage } from './iconArt.js';
 import { catchText } from './relicText.js';
 import { glyphDef } from '../data/glyphs.js';
@@ -602,7 +603,8 @@ export function choiceFace(c, ctx) {
 }
 
 /**
- * The pick in front of the player: `{ title, text, choices, skip }`.
+ * The pick in front of the player: `{ title, text, choices, skip }`, and `opening` when it is opened
+ * with some ceremony (ui/lootOpening.js openingOf).
  * `choices`: `[{ index, key, text, detail, label, face }]` (`key` the number
  * key that takes it; `face`: `choiceFace`); `skip` the button that takes nothing.
  */
@@ -614,6 +616,8 @@ export function pickView(pick, ctx) {
       face: choiceFace(c, ctx),
     };
   });
+  // How it is opened (ui/lootOpening.js): a cache and a reliquary come sealed, and the best of a find comes in last.
+  const opening = pick.trade ? null : openingOf(pick.pool, choices.map((c) => c.face));
   // The trade for a technique just taken (systems/sites.js): one of the cards you set out with can make way for it.
   if (pick.trade) {
     return {
@@ -625,6 +629,7 @@ export function pickView(pick, ctx) {
     title: pick.pool === 'rooms' ? 'Further in' : pick.pool === 'master' ? 'Master a technique' : 'Choose one',
     text: pick.spoils ? SUPPLIES_TEXT : POOL_TEXT[pick.pool] ?? 'You can take one.',
     choices,
+    ...(opening ? { opening } : {}),
     skip: pick.pool === 'rooms' ? { text: 'Leave', label: 'Leave this place' }
       : pick.pool === 'technique' ? { text: 'Take none · +2 health, +2 insight', label: 'Skip technique to recover 2 health and gain 2 insight' }
       : { text: 'Take nothing', label: 'Take nothing and go on' },

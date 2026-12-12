@@ -1,0 +1,147 @@
+/*
+ * A find opened: the fanfare ladder (ui/lootOpening.js decides what and when; ui/eventPanel.js
+ * puts it in the event dialog). A cache or a reliquary is a box whose wax is the colour of the
+ * best thing inside; broken, it opens with a light in that colour, more of it the rarer the find;
+ * then the choices come in, the best last. The same colours title gear that arrives with no pick
+ * (ui/momentCard.js). All of the motion is at the foot, and none of it runs with reduced motion.
+ */
+
+/* The rarities, as the pick's tiles wear them (css/main.css `.event-pick[data-rarity]`). */
+.loot-box, .event-options[data-reveal], .moment[data-rarity] { --loot: #c9c2a8; }
+.loot-box[data-tier="uncommon"], .event-options[data-reveal="uncommon"], .moment[data-rarity="uncommon"] { --loot: #72c97e; }
+.loot-box[data-tier="rare"], .event-options[data-reveal="rare"], .moment[data-rarity="rare"] { --loot: #6fa9f2; }
+.loot-box[data-tier="epic"], .event-options[data-reveal="epic"], .moment[data-rarity="epic"] { --loot: #c290f2; }
+.loot-box[data-tier="legendary"], .event-options[data-reveal="legendary"], .moment[data-rarity="legendary"] { --loot: #f2b24c; }
+
+/* While the box is up, it is all there is to choose. */
+.event-dialog[data-loot] .event-options > li:not(.loot-box) { display: none; }
+.event-options > .loot-box { grid-column: 1 / -1; flex-direction: column; align-items: center; gap: 0.9rem; padding-bottom: 0.4rem; }
+
+/* The box, standing on the foot of its stage; the light rises from its mouth (6rem up). */
+.loot-box__stage { position: relative; display: grid; place-items: end center; width: min(100%, 22rem); height: 15rem; }
+.loot-box__stage svg { position: relative; width: 15rem; height: 11.25rem; overflow: visible; }
+.lb-shadow { fill: #000; opacity: 0.55; }
+.lb-wood { fill: #2c2318; stroke: var(--craft-obsidian); stroke-width: 2; }
+.lb-wood-hi { fill: #3a2e1f; stroke: var(--craft-obsidian); stroke-width: 2; }
+.lb-dark { fill: #2a2116; stroke: var(--craft-obsidian); stroke-width: 2; }
+.lb-line { fill: none; stroke: #1a140d; stroke-width: 2; }
+.lb-brass { fill: var(--gold-500); }
+.lb-brass-dim { fill: var(--gold-700); }
+.lb-plate { fill: var(--gold-400); stroke: var(--craft-obsidian); stroke-width: 1.5; }
+.lb-seal { fill: var(--loot); stroke: var(--craft-obsidian); stroke-width: 1.5; filter: drop-shadow(0 0 5px var(--loot)); }
+.lb-crack { fill: none; stroke: var(--craft-obsidian); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.lb-glow { fill: var(--loot); }
+.lb-glow-core { fill: var(--cream-50); opacity: 0.8; }
+/* A reliquary is stone, not wood. */
+.loot-box[data-box="reliquary"] .lb-wood { fill: #343b37; }
+.loot-box[data-box="reliquary"] .lb-wood-hi { fill: #454d48; }
+.loot-box[data-box="reliquary"] .lb-dark { fill: #2a302d; }
+.loot-box[data-box="reliquary"] .lb-line { stroke: #232925; }
+
+/* Shut, then open. */
+.lb-open { opacity: 0; }
+.loot-box[data-open] .lb-open { opacity: 1; }
+.loot-box[data-open] .lb-shut { opacity: 0; }
+.loot-box[data-cracks="1"] .lb-crack--1, .loot-box[data-cracks="2"] .lb-crack { opacity: 1; }
+
+/* The light: a beam from the box's mouth, wider and stronger by rarity; rays behind it for an epic and a legendary. */
+.loot-box { --beam-w: 0rem; --beam-o: 0; --rays-o: 0; --word-size: var(--fs-l); }
+.loot-box[data-tier="uncommon"] { --beam-w: 3rem; --beam-o: 0.3; }
+.loot-box[data-tier="rare"] { --beam-w: 5rem; --beam-o: 0.6; }
+.loot-box[data-tier="epic"] { --beam-w: 7rem; --beam-o: 0.8; --rays-o: 0.18; --word-size: var(--fs-xl); }
+.loot-box[data-tier="legendary"] { --beam-w: 10rem; --beam-o: 0.95; --rays-o: 0.34; --word-size: var(--fs-xxl); }
+.loot-box__beam, .loot-box__rays, .loot-box__word { position: absolute; opacity: 0; pointer-events: none; }
+.loot-box__beam {
+  left: 50%;
+  bottom: 6rem;
+  width: var(--beam-w);
+  height: 9rem;
+  translate: -50% 0;
+  transform-origin: 50% 100%;
+  background: linear-gradient(to top, var(--loot), transparent);
+  filter: blur(5px);
+}
+.loot-box__rays {
+  left: 50%;
+  bottom: 6rem;
+  width: 30rem;
+  height: 30rem;
+  translate: -50% 50%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(var(--loot) 0deg 5deg, transparent 5deg 20deg);
+  -webkit-mask-image: radial-gradient(circle, #000 8%, transparent 62%);
+  mask-image: radial-gradient(circle, #000 8%, transparent 62%);
+}
+.loot-box__word {
+  left: 0;
+  right: 0;
+  top: 0.2rem;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: var(--word-size);
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  text-indent: 0.32em;
+  text-transform: uppercase;
+  color: var(--loot);
+  text-shadow: 0 0 18px var(--loot), 0 2px 0 var(--craft-obsidian);
+}
+.loot-box[data-open] .loot-box__beam { opacity: var(--beam-o); }
+.loot-box[data-open] .loot-box__rays { opacity: var(--rays-o); }
+.loot-box[data-open] .loot-box__word { opacity: 1; }
+
+.loot-box__open { min-width: 13rem; min-height: 3.2rem; font-size: var(--fs-l); }
+/* Opening: the button has done its work. It keeps its place so nothing jumps, and the focus so a key still skips. */
+.event-dialog[data-loot="opening"] .loot-box__open { opacity: 0; pointer-events: none; }
+
+/* Gear that arrives with no pick is titled in its rarity. */
+.moment[data-rarity] { --tone: var(--loot); }
+.moment[data-rarity] .moment__title { color: var(--loot); }
+.moment[data-rarity="epic"] .moment__title, .moment[data-rarity="legendary"] .moment__title { text-shadow: 0 0 22px color-mix(in srgb, var(--loot) 55%, transparent), 0 2px 12px rgba(0, 0, 0, 0.95); }
+
+@media (max-width: 620px) {
+  .loot-box__stage { height: 13rem; }
+  .loot-box__stage svg { width: 12rem; height: 9rem; }
+  .loot-box__beam, .loot-box__rays { bottom: 4.8rem; }
+  .loot-box__beam { height: 8rem; }
+}
+@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  .loot-box__stage { height: 8.4rem; }
+  .loot-box__stage svg { width: 9rem; height: 6.75rem; }
+  .loot-box__beam, .loot-box__rays { bottom: 3.6rem; }
+  .loot-box__beam { height: 4.6rem; }
+  .loot-box__rays { width: 18rem; height: 18rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The tell: the wax catches the light while the box is shut. */
+  .loot-box:not([data-open]) .lb-seal { animation: loot-seal 2.2s ease-in-out infinite; }
+  /* A knock on a seal that holds, and a lid shaking against its lock. */
+  .loot-box[data-knock] .loot-box__stage svg { animation: loot-knock 0.26s var(--ease-out); }
+  .loot-box[data-rattle] .loot-box__stage svg { animation: loot-rattle 0.14s linear infinite; }
+  /* The opening: the lid jumps, the light climbs, the word draws in, the rays turn. */
+  .loot-box[data-open] .loot-box__stage svg { animation: loot-pop 0.5s var(--ease-spring); }
+  .loot-box[data-open] .loot-box__beam { animation: loot-beam 0.7s var(--ease-out) backwards; }
+  .loot-box[data-open] .loot-box__word { animation: loot-word 0.9s var(--ease-out) 0.12s backwards; }
+  .loot-box[data-open] .loot-box__rays { animation: loot-rays-in 0.6s ease-out backwards, loot-rays 36s linear infinite; }
+
+  /* The reveal: each choice rises in its turn (`--reveal-at`), the best last and brightest. */
+  /* (These stand in for the tiles' usual entrance, css/motion.css deal-in; once the reveal is 'done' nothing plays.) */
+  .event-options[data-pick][data-reveal] > li:not(.loot-box) { animation: loot-rise 0.45s var(--ease-spring) var(--reveal-at, 0ms) backwards; }
+  .event-options[data-pick][data-reveal] > li[data-best] { animation-name: loot-rise-best; }
+  .event-options[data-pick][data-reveal]:not([data-reveal="common"]) > li[data-best] > .event-pick { animation: loot-glow 1.1s ease-out var(--reveal-at, 0ms) backwards; }
+  .event-options[data-pick][data-reveal] > .event-options__skip { animation: fade-in 0.3s ease-out 0.2s backwards; }
+  .event-options[data-pick][data-reveal="done"] > li:not(.loot-box) { animation: none; }
+
+  @keyframes loot-seal { 50% { filter: drop-shadow(0 0 9px var(--loot)) brightness(1.3); } }
+  @keyframes loot-knock { 30% { translate: 0 3px; rotate: -1.5deg; } 65% { translate: 0 -1px; rotate: 1deg; } }
+  @keyframes loot-rattle { 25% { translate: -2px 0; rotate: -1.2deg; } 75% { translate: 2px 0; rotate: 1.2deg; } }
+  @keyframes loot-pop { 0% { translate: 0 0.6rem; scale: 0.96; } 60% { translate: 0 -0.35rem; scale: 1.03; } }
+  @keyframes loot-beam { from { scale: 1 0; opacity: 0; } }
+  @keyframes loot-word { from { opacity: 0; letter-spacing: 0.9em; } }
+  @keyframes loot-rays-in { from { opacity: 0; } }
+  @keyframes loot-rays { to { rotate: 360deg; } }
+  @keyframes loot-rise { from { opacity: 0; translate: 0 1.6rem; scale: 0.94; } }
+  @keyframes loot-rise-best { from { opacity: 0; translate: 0 1.6rem; scale: 0.94; filter: brightness(2.2); } }
+  @keyframes loot-glow { 0%, 25% { box-shadow: 0 0 0 2px var(--loot), 0 0 2.6rem color-mix(in srgb, var(--loot) 70%, transparent); } }
+}

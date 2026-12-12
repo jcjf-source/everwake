@@ -569,6 +569,7 @@ async function boot() {
     for (const g of gear) newGear.add(g.id);
     sfx?.playAll(worldFx.worldSounds(action, events, {
       gear: gear.length,
+      gearRarity: gear[0]?.rarity ?? null,
       terrain: world.tileAt(game.player.position)?.terrain ?? null,
       turn: game.clock.turn,
       kept: keptCount() - was.kept,
@@ -1663,6 +1664,7 @@ async function boot() {
         return event ? { event, options: optionsOf(event, eventContextOf(game)), place: scenePlace() } : null;
       },
       onPick: (index) => scenePickChoose(index),
+      onSound: (sounds) => sfx?.playAll(sounds),
       onChoose(index) {
         if (!eventPreview.event) return sceneChoose(index);
         const u32 = hashInts(seedToNumber(world.seed), eventPreview.picks++, index);
@@ -1861,6 +1863,7 @@ async function boot() {
    * The new-world screen chose `seed` and who sets out: confirm when a world would be replaced (a save, or a
    * damaged one), then make it and cross straight into the Outer Wilds. Resolves false if the world was kept.
    */
+  let titleLingers = false;
   async function startNewWorld(seed, choice) {
     if (crossing.isOpen) return false;
     if (!freshWorld || damaged) {
@@ -1874,6 +1877,8 @@ async function boot() {
     wanderer.chooseWanderer(next, choice); // its first moment: the background is taken on at once
     // Fade to black over the screens, make the world unseen, then say where you are and fade in on the map.
     await crossing.cover('Entering the Outer Wilds');
+    // From the main menu its music is not cut off: it plays on as the new world's first track (audio/music.js).
+    titleLingers = startPanel.open;
     newWorldPanel.close();
     worldPanel.close();
     adopt(next, worldFx.GOAL);
@@ -1961,7 +1966,8 @@ async function boot() {
   // (Not if it was only closed by Escape on the wake screen: it is opened again before this hears of it.)
   document.getElementById('start-dialog').addEventListener('close', () => {
     if (startPanel.open) return;
-    music.setTitle(false);
+    music.setTitle(false, { linger: titleLingers });
+    titleLingers = false;
     showAmbience(); // the world's weather fades in now the menu is gone
   });
 

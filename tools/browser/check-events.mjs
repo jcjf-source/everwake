@@ -75,7 +75,7 @@ const state = () => s.ev(`(() => {
   const opts = [...document.querySelectorAll('#event-options button[data-option]')];
   const r = d.getBoundingClientRect();
   return {
-    open: d.open, stage: d.dataset.stage, title: document.getElementById('event-title').textContent,
+    open: d.open, stage: d.dataset.stage, loot: d.dataset.loot ?? null, title: document.getElementById('event-title').textContent,
     options: opts.map((b) => ({ label: b.getAttribute('aria-label'), greyed: b.getAttribute('aria-disabled') === 'true' })),
     optionsHidden: document.getElementById('event-options').hidden,
     focused: document.activeElement?.dataset?.option ?? document.activeElement?.id ?? null,
@@ -220,6 +220,16 @@ try {
     // An option that leads to a find goes straight to the pick, what it did at its head (ui/eventPanel.js);
     // any other shows its outcome.
     const straight = st.stage === 'pick';
+    // A find that comes shut (a cache, a reliquary) is opened first (ui/lootOpening.js).
+    const unseal = async () => {
+      if (st.stage !== 'pick' || st.loot !== 'sealed') return;
+      check(st.focused === 'open' && /sealed$/.test(st.title) && st.fits, tag(`a sealed find shows its box, Break the seal focused (${st.title}, ${st.focused})`));
+      if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-sealed.png`);
+      await tapSelector('#event-options button[data-option="open"]', vp.mobile);
+      st = await state();
+      check(st.loot === null, tag(`the seal broken, the choices are up (${st.loot})`));
+    };
+    await unseal();
     check(straight ? st.carried.length > 0 : st.stage === 'outcome' && st.outcome.length > 0,
       tag(`the option's outcome (${straight ? `on the pick: ${st.carried}` : st.outcome})`));
     if (shotsDir) await s.screenshot(`${shotsDir}/event-${vp.name}-ruins.png`);
@@ -228,6 +238,7 @@ try {
     if (!straight) {
       await tapSelector('#event-next', vp.mobile);
       st = await state();
+      await unseal();
     }
     if (picks) {
       // W04: the pick, then what it gave.

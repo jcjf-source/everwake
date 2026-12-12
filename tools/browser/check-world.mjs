@@ -316,6 +316,11 @@ async function answerScene() {
     // A scene arrives in steps (ui/eventPanel.js): a click on its title skips to the options, and takes nothing.
     if (await ev(`!!document.getElementById('event-dialog').dataset.intro`)) { await clickEl('#event-title'); await s.wait(450); }
     if (await ev(`!document.getElementById('event-outcome').hidden`)) await clickEl('#event-next');
+    // A find that comes shut (ui/lootOpening.js) is opened first; its opening is waited out.
+    else if (await ev(`document.getElementById('event-dialog').dataset.loot === 'sealed'`)) {
+      await clickEl('#event-options button[data-option="open"]');
+      await until(async () => !(await ev(`document.getElementById('event-dialog').dataset.loot ?? ''`)) && (await ev(`document.getElementById('event-options').dataset.reveal ?? 'done'`)) === 'done', 8000);
+    }
     else if (await ev(`!!document.querySelector('#event-options .event-option--skip')`)) {
       await clickEl('#event-options .event-option--skip');
       // A pick goes straight on after a moment (ui/eventPanel.js TAKEN_HOLD).

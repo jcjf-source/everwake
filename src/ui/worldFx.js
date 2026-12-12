@@ -18,6 +18,7 @@
 import { battleCardDef } from '../data/battleCards.js';
 import { GEAR_MOMENT_RARITIES } from './gearNews.js';
 import { QUESTS } from '../systems/quests.js';
+import { stingOf } from './lootOpening.js';
 
 const HARD_GROUND = new Set(['hills', 'rocky', 'mountains']);
 const WET_GROUND = new Set(['shallowWater', 'deepWater']);
@@ -29,7 +30,7 @@ export function stepSound(terrain) {
 }
 
 /** What a fight leaves to the map's sounds: the ones about the expedition, not the blow. */
-const AFTER_A_FIGHT = new Set(['band', 'kept', 'relic', 'gear', 'hound', 'pass']);
+const AFTER_A_FIGHT = new Set(['band', 'kept', 'relic', 'gear', 'hound', 'pass', 'lootRare', 'lootEpic', 'lootLegend']);
 
 /**
  * The sounds of one turn.
@@ -39,10 +40,12 @@ const AFTER_A_FIGHT = new Set(['band', 'kept', 'relic', 'gear', 'hound', 'pass']
  *   `terrain`: the ground stood on after it; `turn`: the clock's turn (which foot);
  *   `kept`: how many things it kept for good (systems/expedition.js keptOf);
  *   `inBattle`: it was an action in a fight, whose blows the battle scene sounds itself;
- *   `gear`: how many pieces of gear it brought (ui/gearNews.js), which have a sound of their own.
+ *   `gear`: how many pieces of gear it brought (ui/gearNews.js), which have a sound of their own;
+ *   `gearRarity`: the rarity of the best of them. A rare piece or better that came with no pick (a drop,
+ *   a find) is told as an opened one is (ui/lootOpening.js stingOf); a pick has sounded its own already.
  * @returns {Array<{ name: string, at: number, variant: number }>}
  */
-export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0, inBattle = false, gear = 0 } = {}) {
+export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0, inBattle = false, gear = 0, gearRarity = null } = {}) {
   const out = [];
   const add = (name, at = 0, variant = 0) => { if (!out.some((s) => s.name === name)) out.push({ name, at, variant }); };
   const fought = inBattle || events.some((e) => e.type === 'battleDefeated');
@@ -77,6 +80,8 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
   }
   if (kept > 0) add('kept', 260);
   if (gear > 0) add('gear', 40);
+  const sting = gear > 0 && !events.some((e) => e.type === 'rewardPicked') ? stingOf(gearRarity) : null;
+  if (sting) add(sting, 320);
   // A relic's own sound already has the reward's three notes in it; gear's stands in their place.
   const trimmed = out.some((s) => s.name === 'relic' || s.name === 'gear') ? out.filter((s) => s.name !== 'reward') : out;
   return inBattle ? trimmed.filter((s) => AFTER_A_FIGHT.has(s.name)).map((s) => ({ ...s, at: s.at + 500 })) : trimmed;
@@ -123,11 +128,11 @@ function momentFor(e, { firstTier = false } = {}) {
   }
 }
 
-/** The title for gear a turn brought (ui/gearNews.js gearGained, rarest first): a rare piece or better only, or null. */
+/** The title for gear a turn brought (ui/gearNews.js gearGained, rarest first): a rare piece or better only, or null. Its `rarity` colours it (css/loot.css). */
 export function gearMoment(gear = []) {
   const best = gear.find((g) => GEAR_MOMENT_RARITIES.includes(g.rarity));
   if (!best) return null;
-  return { kind: 'gear', kicker: `${best.rarity[0].toUpperCase()}${best.rarity.slice(1)} gear · in your pack`, title: best.name, tone: 'gold' };
+  return { kind: 'gear', kicker: `${best.rarity[0].toUpperCase()}${best.rarity.slice(1)} gear · in your pack`, title: best.name, tone: 'gold', rarity: best.rarity };
 }
 
 /** Which kind of moment wins when a turn holds several (first wins). */

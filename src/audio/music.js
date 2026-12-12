@@ -19,7 +19,10 @@
  *   place, looping, and the calm one waits where it was. While the main menu
  *   is up (`setTitle`) the title track plays in place of them all, looping;
  *   and while the Hound hunts (`setHound`) its track does, in place of the
- *   calm and the high ones.
+ *   calm and the high ones. Into a new world the title track is not cut off
+ *   (`setTitle(false, { linger: true })`): it plays on from where it is, as
+ *   the first of the calm ones, to its end, and the calm one whose turn it is
+ *   follows; a rising Wake or the Hound still takes its place at once.
  *   Every change is a crossfade. They are streamed (an audio element each, fetched when first
  *   played), not decoded whole, so long tracks cost little memory and
  *   nothing at start-up.
@@ -107,6 +110,8 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   let calmIndex = 0;
   let tense = 0;
   let title = false;
+  /** The title track is playing on after the menu, as the first calm track (see the header). */
+  let lingering = false;
   let hound = false;
   let live = false;
   let broken = false;
@@ -249,6 +254,8 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
 
   function nextCalm() {
     if (tense || title || hound || broken) return;
+    // The title track, played on into a new world, has reached its end: the calm one whose turn it is follows.
+    if (lingering) { lingering = false; syncTracks(); return; }
     const from = players.calm[calmIndex];
     calmIndex = (calmIndex + 1) % players.calm.length;
     const to = players.calm[calmIndex];
@@ -258,7 +265,10 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   /** Make the right track the one that sounds: the title track at the main menu, else the Hound's while it hunts, else the high one of the Wake's level, else the calm one whose turn it is. */
   function syncTracks() {
     if (!players || broken || !on || !ctx) return;
-    const want = title && players.title ? players.title : hound && players.hound ? players.hound : tense ? players.high[tense - 1] : players.calm[calmIndex];
+    const want = title && players.title ? players.title : hound && players.hound ? players.hound : tense ? players.high[tense - 1]
+      : lingering && players.title ? players.title : players.calm[calmIndex];
+    // Anything that takes the lingering title track's place ends its turn.
+    if (want !== players.title) lingering = false;
     // The title track left starts from its top if the menu is ever shown again, and the Hound's when the next Hound comes.
     if (want !== current) switchTo(want, current === players.title || current === players.hound);
     else if (want.el.paused) play(want);
@@ -423,10 +433,18 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       tense = level;
       if (unlocked) syncTracks();
     },
-    /** The main menu is up (true) or gone: its track plays in place of the others while it is. Only matters where there is a title track. */
-    setTitle(next) {
+    /**
+     * The main menu is up (true) or gone: its track plays in place of the others while it is. Only matters where there is a title track.
+     * `linger` (as the menu goes, into a new world): the track is not cut off, but plays on to its end as the first calm track
+     * (see the header). Only if it is sounding now: with the music off, or the track not yet started, there is nothing to carry on.
+     */
+    setTitle(next, { linger = false } = {}) {
       if (title === !!next) return;
       title = !!next;
+      const p = players?.title ?? null;
+      lingering = !title && !!linger && !!p && on && live && !broken && current === p;
+      // It loops at the menu, and plays out once when it lingers.
+      if (p) p.el.loop = !lingering;
       if (unlocked) syncTracks();
     },
     /** The Hound is hunting the player (true) or not: its track plays in place of the calm and the high ones while it is. Only matters where there is a Hound track. */
