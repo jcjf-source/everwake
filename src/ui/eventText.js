@@ -375,6 +375,7 @@ export function describeApplied(a) {
     case 'battle': return a.enemies.length ? describeEffect({ battle: { enemies: a.enemies } }) : null;
     case 'lead': case 'lore': return describeLeadApplied(a); // W12
     case 'pass': return 'The stair is open, for good';
+    case 'doorShut': return 'The door is marked on your map: it will hear you again on your next expedition';
     case 'skipSpoils': return [a.heal > 0 ? `+${a.heal} health` : null, a.insight > 0 ? `+${a.insight} insight` : null].filter(Boolean).join(', ');
     default: return null;
   }

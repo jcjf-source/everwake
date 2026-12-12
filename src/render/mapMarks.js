@@ -10,6 +10,7 @@ export const MARK_COLOURS = Object.freeze({
   sanctuary: '#ecd08c',
   pass: '#f0a47c',
   waystone: '#a9d6cc',
+  door: '#c9b6ee',
   place: '#e8dfc8',
 });
 

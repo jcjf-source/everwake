@@ -12,7 +12,7 @@ import { EVENTS } from '../src/data/events.js';
 import { LORE } from '../src/data/lore.js';
 import { CAMP, DELVE, SHIFT } from '../src/data/expeditionTuning.js';
 import {
-  watchwordOf, doorChoices, ringAt, learnGlyph, copyInscription, inscriptionMarks, knownGlyphs, inscriptionsOf, shutDoors, scriptProblem,
+  watchwordOf, doorChoices, ringAt, doorsToTry, learnGlyph, copyInscription, inscriptionMarks, knownGlyphs, inscriptionsOf, shutDoors, scriptProblem,
 } from '../src/systems/script.js';
 import { sceneEvent, scenePick, sceneProblem, rewardTierOf, roomsOf } from '../src/systems/sites.js';
 import { checkCamp } from '../src/systems/camp.js';
@@ -125,8 +125,12 @@ test('a warden door: the ring\'s watchword opens it; any other costs you and shu
   assert.equal(r.events[0].door, 'shut');
   assert.deepEqual([game.expedition.wake, game.player.health], [3 + DOOR_FAILURE.wake, health - DOOR_FAILURE.damage]);
   assert.deepEqual(shutDoors(game), [{ q: 8, r: 1 }]);
-  leaveRooms(turns, game);
-  assert.equal(game.scene, null);
+  assert.ok(roomsOf(game, game.world.poiAt(AT)) > 1, 'a place with more rooms');
+  assert.equal(game.scene, null, 'and no way further in past a door that shut');
+  // It is told, and put on the map: shut for now.
+  assert.deepEqual(r.events[0].applied.at(-1), { kind: 'doorShut' });
+  assert.match(eventText.describeApplied({ kind: 'doorShut' }), /marked on your map.*next expedition/);
+  assert.deepEqual(doorsToTry(game), [{ q: 8, r: 1, shut: true }]);
   assert.equal(poiState(game, AT).left, 0, 'it will not hear you again this expedition');
   // Home, and out again: the same door, with the same words.
   game.player.position = { ...game.world.sanctuary };
@@ -134,6 +138,7 @@ test('a warden door: the ring\'s watchword opens it; any other costs you and shu
   setOut(game);
   assert.deepEqual(shutDoors(game), []);
   assert.equal(poiState(game, AT).left, 1, 'it can be tried again');
+  assert.deepEqual(doorsToTry(game), [{ q: 8, r: 1, shut: false }], 'still on the map, no longer shut');
   assert.equal(game.changes.siteEvent(AT).id, 'ruinsWardenDoor');
   game.player.position = hex(7, 1);
   enter(turns, game);
@@ -148,6 +153,7 @@ test('a warden door: the ring\'s watchword opens it; any other costs you and shu
   r = take(turns, game, null);
   assert.ok(r.events.some((e) => e.type === 'techniqueLearned') && r.events.some((e) => e.type === 'glyphLearned'));
   assert.deepEqual(shutDoors(game), []);
+  assert.deepEqual(doorsToTry(game), [], 'an opened door is off the map\'s marks');
   // An opened door stays opened: the land turning over never resets it.
   assert.equal(turnsOver(game, AT, 'ruinsWardenDoor', 7), false);
   // The door events are well formed, and a door is never a room further in.
