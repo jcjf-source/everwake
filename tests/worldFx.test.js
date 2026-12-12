@@ -149,11 +149,16 @@ test('gear a turn brings: its own sound in place of the reward notes, and a titl
   assert.deepEqual(worldSounds({ type: 'eventPick' }, picked, { gear: 1 }).map((s) => s.name), ['gear']);
   assert.deepEqual(worldSounds({ type: 'eventPick' }, picked).map((s) => s.name), ['reward']);
   assert.ok(SOUND_NAMES.includes('gear'));
+  // A rare piece or better that came with no pick is told as an opened one is; a pick has sounded its own.
+  assert.deepEqual(worldSounds({ type: 'interact' }, [], { gear: 1, gearRarity: 'epic' }).map((s) => s.name), ['gear', 'lootEpic']);
+  assert.deepEqual(worldSounds({ type: 'interact' }, [], { gear: 1, gearRarity: 'uncommon' }).map((s) => s.name), ['gear']);
+  assert.deepEqual(worldSounds({ type: 'eventPick' }, picked, { gear: 1, gearRarity: 'legendary' }).map((s) => s.name), ['gear']);
 
   assert.equal(momentOf([], { gear: gained.filter((g) => g.id === common) }), null, 'a common piece has no title');
   const m = momentOf([], { gear: gained });
   assert.deepEqual([m.kind, m.title, m.tone], ['gear', itemDef(rare).name, 'gold']);
   assert.match(m.kicker, /^(Rare|Epic|Legendary) gear/);
+  assert.equal(m.rarity, rarityOf(rare), 'the title wears the piece\'s rarity');
   assert.equal(momentOf([{ type: 'houndSlain' }], { gear: gained }).kind, 'hound', 'a weightier moment still wins');
   assert.ok(MOMENT_ORDER.includes('gear'));
 });

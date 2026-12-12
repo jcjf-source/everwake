@@ -84,3 +84,91 @@ test('the volume is full until set, is kept within 0 to 1, and is remembered', (
   kept.set('everwake-volume', 'loud');
   assert.equal(createMusic({ storage }).volume, 1, 'a saved value that is not a volume is ignored');
 });
+
+// ---- Recorded tracks, with stand-ins for the browser's audio (Node has none).
+/** Anything: every property is another, every call returns another, and what is set is kept. */
+function anything() {
+  const kept = new Map();
+  return new Proxy(function () {}, {
+    get(_, k) { if (typeof k === 'symbol') return undefined; if (!kept.has(k)) kept.set(k, anything()); return kept.get(k); },
+    set(_, k, v) { kept.set(k, v); return true; },
+    apply: () => anything(),
+  });
+}
+/** An audio context that makes anything, and an Audio element that only keeps what it is told. */
+function fakeAudio() {
+  const made = [];
+  class Ctx {
+    constructor() {
+      const own = { currentTime: 0, sampleRate: 4000, state: 'running', destination: anything(), resume() {}, suspend() {},
+        createBuffer: (c, n) => ({ getChannelData: () => new Float32Array(n) }) };
+      return new Proxy(own, { get: (t, k) => (k in t ? t[k] : typeof k === 'symbol' ? undefined : () => anything()) });
+    }
+  }
+  class El {
+    constructor() { this.paused = true; this.loop = false; this.currentTime = 0; this.duration = 100; this.on = {}; made.push(this); }
+    addEventListener(type, fn) { (this.on[type] ??= []).push(fn); }
+    emit(type) { for (const fn of this.on[type] ?? []) fn(); }
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+  }
+  return { Ctx, El, el: (url) => made.findLast((e) => e.src === url) }; // (the latest engine's)
+}
+
+test('into a new world the title track plays on to its end, then the calm ones; otherwise it gives way at once', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const { Ctx, El, el } = fakeAudio();
+  const before = { AudioContext: globalThis.AudioContext, Audio: globalThis.Audio };
+  Object.assign(globalThis, { AudioContext: Ctx, Audio: El });
+  t.after(() => Object.assign(globalThis, before));
+  const tracks = { calm: ['calm-a', 'calm-b'], high: ['high-1'], title: 'title' };
+  const atMenu = () => {
+    const m = createMusic({ tracks, seed: 0 });
+    m.setTitle(true);
+    m.unlock();
+    el('title').emit('playing');
+    assert.equal(m.track, 'title');
+    assert.equal(el('title').loop, true, 'it loops while the menu is up');
+    el('title').currentTime = 40;
+    return m;
+  };
+
+  // A new world: it is not cut off and not started again.
+  let m = atMenu();
+  m.setTitle(false, { linger: true });
+  assert.equal(m.track, 'title');
+  assert.deepEqual([el('title').paused, el('title').currentTime, el('title').loop], [false, 40, false], 'playing on from where it was, once through');
+  assert.equal(el('calm-a').paused, true);
+  // Near its end, the calm track whose turn it is takes over.
+  el('title').currentTime = 96;
+  el('title').emit('timeupdate');
+  assert.equal(m.track, 'calm-a');
+  assert.equal(el('calm-a').paused, false);
+  // And the calm ones take turns from there as they always did.
+  el('calm-a').currentTime = 96;
+  el('calm-a').emit('timeupdate');
+  assert.equal(m.track, 'calm-b');
+  // Shown again, the menu's track loops again.
+  m.setTitle(true);
+  assert.deepEqual([m.track, el('title').loop], ['title', true]);
+
+  // A saved world continued: the calm track at once.
+  m = atMenu();
+  m.setTitle(false);
+  assert.equal(m.track, 'calm-a');
+
+  // A rising Wake takes the lingering track's place, and it does not come back after.
+  m = atMenu();
+  m.setTitle(false, { linger: true });
+  m.setTense(1);
+  assert.equal(m.track, 'high-1');
+  m.setTense(0);
+  assert.equal(m.track, 'calm-a');
+
+  // With the music off there is nothing to carry on: turned on later, the world's own music plays.
+  m = atMenu();
+  m.toggle(false);
+  m.setTitle(false, { linger: true });
+  m.toggle(true);
+  assert.equal(m.track, 'calm-a');
+});

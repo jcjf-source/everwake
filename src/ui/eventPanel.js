@@ -29,12 +29,22 @@
  * straight on (to what follows, or back to the map): there is no screen
  * to say what the tile already said. Only when there is more to tell (a
  * fight starts, or the player fell) is it shown like an outcome.
+ *
+ * A find is opened (ui/lootOpening.js, css/loot.css): a cache and a
+ * reliquary come shut, as a box whose wax says how good the best thing
+ * inside is (the dialog's `data-loot` is 'sealed'); **Break the seal** opens
+ * it ('opening': the lid, a light in the rarity's colour, a word over it from
+ * rare up), and then the choices come in, the best last (`data-reveal` on
+ * the options). A tap or a key during a rare opening or better skips to the
+ * choices and takes nothing. With reduced motion the seal is still broken,
+ * and the choices are simply there.
  */
 import { sceneView, lineTone, placeKicker } from './eventText.js';
 import { createCardFace } from './cardFace.js';
 import { ensureCardArtDefs } from './cardArt.js';
 import { iconSvg } from './iconArt.js';
 import { chipRow } from './glyphs.js';
+import { openingSounds, SEAL_TAP_SOUND } from './lootOpening.js';
 
 /**
  * @param {{ dialog: HTMLDialogElement, title: HTMLElement, text: HTMLElement, options: HTMLElement,
@@ -61,6 +71,22 @@ const MARKS = Object.freeze({
   act: 'M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6ZM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
 });
 const SVG = 'http://www.w3.org/2000/svg';
+/** The box a sealed find is in (240 × 180): shut, with its seal and the cracks a knock leaves, and open, with the light inside. */
+const LOOT_BOX_SVG = `<svg viewBox="0 0 240 180" aria-hidden="true" focusable="false">
+<ellipse class="lb-shadow" cx="120" cy="168" rx="104" ry="8"/>
+<g class="lb-open">
+<path class="lb-dark" d="M40 82 54 24H186L200 82Z"/><path class="lb-brass-dim" d="M64 82 74 24H86L77 82ZM163 82 154 24H166L176 82Z"/>
+<ellipse class="lb-glow" cx="120" cy="84" rx="86" ry="11"/><ellipse class="lb-glow-core" cx="120" cy="84" rx="58" ry="6"/>
+</g>
+<g class="lb-shut"><path class="lb-wood-hi" d="M30 82Q30 40 62 40H178Q210 40 210 82Z"/><path class="lb-brass" d="M58 40H71V82H58ZM169 40H182V82H169Z"/></g>
+<rect class="lb-wood" x="30" y="82" width="180" height="78" rx="3"/>
+<path class="lb-line" d="M30 108H210M30 134H210"/>
+<path class="lb-brass" d="M58 82H71V160H58ZM169 82H182V160H169Z"/>
+<rect class="lb-brass-dim" x="30" y="78" width="180" height="8"/>
+<rect class="lb-plate" x="104" y="72" width="32" height="34" rx="3"/>
+<g class="lb-shut"><circle class="lb-seal" cx="120" cy="90" r="15"/>
+<path class="lb-crack lb-crack--1" d="M110 82 118 89 114 95"/><path class="lb-crack lb-crack--2" d="M131 84 123 91 128 99"/></g>
+</svg>`;
 function markOf(nature) {
   const wrap = document.createElement('span');
   wrap.className = 'event-option__mark';
@@ -97,6 +123,122 @@ export function createEventPanel(el, handlers) {
   /** The outcome carried onto the pick that follows it (no screen of its own): `{ text, lines }`, or null. */
   let carried = null;
 
+  // ---------------------------------------------------------------- a find opened (ui/lootOpening.js)
+  /** The find being opened: `{ phase: 'sealed' | 'opening', v, o, items, left, box, timers }`, or null once its choices are up. */
+  let loot = null;
+  /** Has the pick in front of the player been opened already? (A pick shown again is not sealed again.) */
+  let lootOpened = false;
+  /** The node that holds the pick's own line (the seal's line while it is shut). */
+  let pickLine = null;
+  /** Are the choices of a rare find or better still coming in? (A tap then skips, and takes nothing.) */
+  let revealOn = false;
+  let revealTimer = 0;
+  const sound = (list) => handlers.onSound?.(list);
+  const lootBusy = () => loot?.phase === 'opening' || revealOn;
+
+  function lootBox(o) {
+    const li = document.createElement('li');
+    li.className = 'loot-box';
+    li.dataset.tier = o.tier;
+    li.dataset.box = o.box;
+    const stage = document.createElement('span');
+    stage.className = 'loot-box__stage';
+    stage.setAttribute('aria-hidden', 'true');
+    stage.innerHTML = `<span class="loot-box__rays"></span><span class="loot-box__beam"></span>${LOOT_BOX_SVG}<span class="loot-box__word"></span>`;
+    stage.querySelector('.loot-box__word').textContent = o.word;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'hud-button hud-button--primary loot-box__open';
+    b.dataset.option = 'open';
+    b.textContent = 'Break the seal';
+    b.setAttribute('aria-label', `Break the seal. ${o.hint}`);
+    li.append(stage, b);
+    return li;
+  }
+
+  function showSealed(v, o, items) {
+    loot = { phase: 'sealed', v, o, items, left: o.taps, box: lootBox(o), timers: [] };
+    el.dialog.dataset.loot = 'sealed';
+    el.options.prepend(loot.box);
+  }
+
+  /** The choices come in, the best last (css/loot.css reads `--reveal-at` and `data-best`). */
+  function startReveal(o, items) {
+    if (!MOTION) return;
+    el.options.dataset.reveal = o.tier;
+    for (const { index, at, best } of o.order) {
+      const li = items[index];
+      if (!li) continue;
+      li.style.setProperty('--reveal-at', `${at}ms`);
+      li.toggleAttribute('data-best', best);
+    }
+    revealOn = o.guarded;
+    revealTimer = setTimeout(endReveal, o.total);
+  }
+  function endReveal() {
+    clearTimeout(revealTimer);
+    revealTimer = 0;
+    revealOn = false;
+    // 'done', not gone: without the mark the tiles' own entrance (css/motion.css deal-in) would play over again.
+    // (The best tile keeps its mark, and so its glow, until the tiles are replaced.)
+    if (el.options.dataset.reveal) el.options.dataset.reveal = 'done';
+  }
+
+  /** The box gives way to what was in it. */
+  function toTiles() {
+    const { v, o, items, box, timers } = loot;
+    for (const t of timers) clearTimeout(t);
+    loot = null;
+    box.remove();
+    delete el.dialog.dataset.loot;
+    setText(el.title, v.title);
+    if (pickLine) pickLine.textContent = v.text;
+    startReveal(o, items);
+    focusFirst();
+  }
+
+  /** A tap on the seal: a knock while it holds (a legendary's first two), then the opening. */
+  function breakSeal() {
+    if (loot?.phase !== 'sealed') return;
+    loot.left -= 1;
+    if (loot.left > 0) {
+      loot.box.dataset.cracks = String(loot.o.taps - loot.left);
+      delete loot.box.dataset.knock;
+      void loot.box.offsetWidth;
+      loot.box.dataset.knock = '';
+      sound([{ at: 0, name: SEAL_TAP_SOUND }]);
+      return;
+    }
+    lootOpened = true;
+    sound(openingSounds(loot.o));
+    if (!MOTION) { toTiles(); return; }
+    loot.phase = 'opening';
+    el.dialog.dataset.loot = 'opening';
+    const { o, box, timers } = loot;
+    const lift = () => { delete box.dataset.rattle; box.dataset.open = ''; };
+    if (o.rattle > 0) { box.dataset.rattle = ''; timers.push(setTimeout(lift, o.rattle)); } else lift();
+    timers.push(setTimeout(toTiles, o.rattle + o.hold));
+  }
+
+  /** Skip to the choices (a tap or a key while a find is opening or coming in). `byPointer`: as `skipIntro`. */
+  function skipLoot(byPointer = false) {
+    if (loot?.phase === 'opening') toTiles();
+    if (revealOn) endReveal();
+    if (byPointer) skippedAt = performance.now();
+  }
+
+  /** Put away whatever of an opening is still up (another scene is shown, or the panel closes). */
+  function endLoot() {
+    if (loot) {
+      for (const t of loot.timers) clearTimeout(t);
+      loot.box.remove();
+      loot = null;
+    }
+    delete el.dialog.dataset.loot;
+    endReveal();
+    delete el.options.dataset.reveal;
+  }
+
   /** The scene's text, or its hint with a "Read it all" link that unfolds `full`. */
   function showText(text, full) {
     el.text.replaceChildren(document.createTextNode(text));
@@ -131,7 +273,12 @@ export function createEventPanel(el, handlers) {
     stage = 'pick';
     el.dialog.dataset.stage = stage;
     el.dialog.removeAttribute('data-folded');
-    setText(el.title, v.title);
+    endLoot();
+    // A find that comes shut (ui/lootOpening.js) shows its box and the seal's line until it is opened.
+    const o = v.opening ?? null;
+    const shut = !!o?.sealed && !lootOpened;
+    const line = shut ? o.hint : v.text;
+    setText(el.title, shut ? o.title : v.title);
     if (carried) {
       // The option just taken led straight here: what it did heads the pick, then the pick's own line.
       const said = document.createElement('span');
@@ -139,13 +286,15 @@ export function createEventPanel(el, handlers) {
       said.textContent = carried.text;
       const intro = document.createElement('span');
       intro.className = 'event-carried__pick';
-      intro.textContent = v.text;
+      intro.textContent = line;
       el.text.replaceChildren(...(carried.lines.length ? [outcomeTokens(carried.lines)] : []), said, intro);
       el.text.classList.add('event-carried');
       carried = null;
+      pickLine = intro;
     } else {
       el.text.classList.remove('event-carried');
-      setText(el.text, v.text);
+      setText(el.text, line);
+      pickLine = el.text;
     }
     const items = v.choices.map((c) => {
       const li = document.createElement('li');
@@ -237,6 +386,13 @@ export function createEventPanel(el, handlers) {
     el.options.hidden = false;
     el.outcome.hidden = true;
     setText(el.message, '');
+    if (shut) showSealed(v, o, items);
+    else if (o && !lootOpened) {
+      // No box (a satchel with something better than plain in it): the choices come in, and are heard.
+      lootOpened = true;
+      sound(openingSounds(o));
+      startReveal(o, items);
+    }
     return true;
   }
 
@@ -246,6 +402,7 @@ export function createEventPanel(el, handlers) {
     clearSizeLock();
     showPlace(sc.place, sc.event?.id);
     if (sc.pick) return renderPick(sc.pick);
+    endLoot();
     const v = sceneView(sc.event, sc.options);
     el.text.classList.remove('event-carried');
     stage = 'choose';
@@ -420,9 +577,12 @@ export function createEventPanel(el, handlers) {
 
   function choose(index) {
     if (stage !== 'choose' && stage !== 'pick') return;
+    if (loot || revealOn) return; // a find still shut, or still coming in
     const picking = stage === 'pick';
     const r = picking ? handlers.onPick(index) : handlers.onChoose(index);
     if ('refused' in r) { setText(el.message, r.refused); return; }
+    // The pick is done with: the next one is a new find.
+    if (picking) { endReveal(); lootOpened = false; }
     // An option that leads straight to a pick shows no outcome screen: what it did heads the pick.
     if (!picking && r.straightOn) {
       carried = { text: r.view.text, lines: r.view.lines };
@@ -459,16 +619,18 @@ export function createEventPanel(el, handlers) {
 
   const close = () => { if (el.dialog.open) el.dialog.close(); };
 
-  el.dialog.addEventListener('pointerdown', () => { if (introOn) skipIntro(true); });
+  el.dialog.addEventListener('pointerdown', () => { if (introOn) skipIntro(true); else if (lootBusy()) skipLoot(true); });
   el.options.addEventListener('click', (e) => {
     // The tap that skipped the arrival is not also a choice (nor is Enter on the focused option during it).
     if (introOn) { skipIntro(); return; }
+    if (lootBusy()) { skipLoot(); return; }
     if (performance.now() - skippedAt < 350) return;
     const b = e.target.closest('button[data-option]');
+    if (b?.dataset.option === 'open') { breakSeal(); return; }
     if (b) choose(b.dataset.option === 'skip' ? null : Number(b.dataset.option));
   });
   el.next.addEventListener('click', goOn);
-  el.dialog.addEventListener('close', () => { el.banner?.stop(); endIntro(); clearSizeLock(); delete el.dialog.dataset.arrived; if (leaving) { clearTimeout(leaving); leaving = 0; } });
+  el.dialog.addEventListener('close', () => { el.banner?.stop(); endIntro(); endLoot(); clearSizeLock(); delete el.dialog.dataset.arrived; if (leaving) { clearTimeout(leaving); leaving = 0; } });
   el.dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
     goOn(); // only on an outcome; a scene waits for a choice
@@ -479,6 +641,13 @@ export function createEventPanel(el, handlers) {
       skipIntro();
       return;
     }
+    if (lootBusy() && !['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) {
+      e.preventDefault();
+      skipLoot();
+      return;
+    }
+    // A find still shut: Enter or Space on its button breaks the seal; the number keys have nothing to take yet.
+    if (loot) return;
     if (e.altKey || e.ctrlKey || e.metaKey || (stage !== 'choose' && stage !== 'pick')) return;
     const bs = optionButtons();
     if (/^[1-9]$/.test(e.key)) {
@@ -512,5 +681,7 @@ export function createEventPanel(el, handlers) {
     get open() { return el.dialog.open; },
     /** 'choose', 'pick', 'taken' (a pick's tile is lit, just before the panel goes on) or 'outcome'. */
     get stage() { return stage; },
+    /** How far a find's opening has got: 'sealed', 'opening', 'reveal' (a rare find's choices coming in) or null. */
+    get loot() { return loot?.phase ?? (revealOn ? 'reveal' : null); },
   };
 }

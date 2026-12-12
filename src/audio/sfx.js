@@ -20,6 +20,8 @@ export const SOUND_NAMES = Object.freeze([
   // The map (ui/worldFx.js) and sanctuary.
   'stepSoft', 'stepHard', 'stepWet', 'gather', 'sight', 'open', 'reward', 'relic', 'gear', 'kept', 'band', 'tier',
   'noticed', 'camp', 'setOut', 'home', 'probe', 'hound', 'pass', 'choose', 'upgrade', 'craft',
+  // A find opened (ui/lootOpening.js): the seal, and what is inside by its rarity.
+  'sealTap', 'sealRattle', 'sealBreak', 'lootNote', 'lootRare', 'lootEpic', 'lootLegend',
 ]);
 
 const MASTER = 0.5;
@@ -189,6 +191,31 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
     upgrade(t) { tone('sine', 294, 294, t, 0.32, 0.1); tone('sine', 440, 440, t + 0.08, 0.38, 0.1); tone('triangle', 587, 587, t + 0.17, 0.52, 0.09); },
     // Sanctuary craft: tactile double tap and soft chime.
     craft(t) { hiss('bandpass', 1600, 900, t, 0.04, 0.14, 2.5); tone('triangle', 260, 170, t, 0.05, 0.12); tone('sine', 587, 587, t + 0.08, 0.26, 0.09); tone('sine', 880, 880, t + 0.14, 0.32, 0.075); },
+
+    // ---- A find opened (ui/lootOpening.js). The seal is wood and wax; what is inside is told in D,
+    // lower and slower than a reward taken, and longer the rarer it is.
+    // A knock on a seal that holds: dull wood, and a small crack in the wax.
+    sealTap(t) { tone('triangle', 240, 150, t, 0.07, 0.14); hiss('bandpass', 2600, 1500, t, 0.04, 0.12, 3); },
+    // A lid shaking against its lock: six quick knocks.
+    sealRattle(t) { for (let i = 0; i < 6; i++) { hiss('bandpass', 900, 600, t + i * 0.065, 0.03, 0.24, 2); tone('triangle', 180 + (i % 2) * 24, 140, t + i * 0.065, 0.03, 0.11); } },
+    // The seal gives: the wax snaps, and the lid knocks back.
+    sealBreak(t) { hiss('highpass', 3000, 1500, t, 0.05, 0.16); tone('sine', 150, 95, t + 0.03, 0.18, 0.2); hiss('lowpass', 600, 200, t + 0.03, 0.12, 0.14); },
+    // Better than plain: one clear note.
+    lootNote(t) { tone('sine', 587, 587, t, 0.4, 0.09); tone('triangle', 1175, 1175, t, 0.2, 0.015); },
+    // Rare: three notes rising, root, fifth, octave, left to ring.
+    lootRare(t) { tone('sine', 294, 294, t, 0.5, 0.09); tone('sine', 440, 440, t + 0.11, 0.5, 0.09); tone('sine', 587, 587, t + 0.22, 0.8, 0.095); tone('triangle', 1175, 1175, t + 0.22, 0.4, 0.02); },
+    // Epic: a low bell, and a chord opening over it.
+    lootEpic(t) {
+      tone('sine', 73.4, 72.5, t, 1.5, 0.16); tone('triangle', 147.5, 147, t, 0.9, 0.06); tone('sine', 220, 218, t + 0.01, 0.6, 0.035);
+      [294, 370, 440, 587, 740].forEach((f, i) => tone('sine', f, f, t + 0.12 + i * 0.07, 1.1, 0.07));
+    },
+    // Legendary: a bell tolled, then a horn's fifth under a high shimmer.
+    lootLegend(t) {
+      tone('sine', 147, 145, t, 1.9, 0.2); tone('triangle', 295.5, 294, t, 1.1, 0.07); tone('sine', 441, 437, t + 0.01, 0.7, 0.04);
+      hiss('lowpass', 300, 110, t, 0.8, 0.1);
+      tone('sawtooth', 147, 147, t + 0.55, 1.3, 0.035); tone('sine', 220, 220, t + 0.6, 1.3, 0.09); tone('sine', 294, 294, t + 0.7, 1.4, 0.09);
+      tone('sine', 1175, 1175, t + 1.0, 1.0, 0.03); tone('sine', 1760, 1760, t + 1.12, 1.0, 0.02);
+    },
   };
 
   return {

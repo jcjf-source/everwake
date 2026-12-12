@@ -5,6 +5,18 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The menu's music plays on into a new world
+- **Starting a new world from the main menu no longer cuts the title track off.** It plays on from where it is, once through, as the world's first track; the calm tracks take turns after it as before. A rising Wake or the Hound still takes its place at once. Continuing a save is unchanged: the title track gives way as the menu goes (`audio/music.js` `setTitle(false, { linger: true })`, asked for by main.js `startNewWorld`).
+
+### Finds are opened: a sealed box, and a fanfare by rarity
+- **A cache and a reliquary come shut.** The pick opens on a box whose wax is the colour of the best thing inside, with a line that says how good and never what ("Violet wax on the lock: something that changes how you fight."). **Break the seal** opens it; a legendary seal takes three taps.
+- **One opening, five sizes.** A plain box opens in a blink. From rare up there is a light from the box in the rarity's colour and its name over it; an epic lid rattles first and has rays behind it; a legendary has the most of all. Then the choices come in one after another, the best last and brightest. A tap or a key during a rare opening or better skips to the choices and takes nothing.
+- **A satchel has no box**, but when something in it is better than plain its choices come in the same way.
+- **Each rung has its sound** (`audio/sfx.js`: the seal's knock, rattle and break; a note, three notes, a bell under a chord, a bell and a horn).
+- **Gear that arrives with no pick** (an elite's piece, a find) is titled over the map in its rarity's colour, and from rare up is heard as an opened one is.
+- With reduced motion the seal is still broken, and the choices are simply there.
+- Not built: light on the map where a find lies (finds are given at once, so nothing lies there), the music dipping for a legendary, and a line in the Log.
+
 ### Quests pay more, and a third: defeat the Stair-warden
 - **The cliff stair leads down**, to what lies under the land (the next area, not yet made): its scenes, hints, readout and button say so ("Go down the stair", "Descend", "An empty stair, going down into the dark", "the way down is clear"). Its art and model are unchanged.
 - **A new world's goal now reads "Find the way down"** (was "You must defeat the Stair-warden"), over the map and in the readout (`ui/worldFx.js GOAL`).

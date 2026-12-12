@@ -40,6 +40,8 @@ export function createMomentCard(el, { isBlocked = () => false, setTimer = setTi
     title.textContent = m.title;
     el.dataset.tone = m.tone;
     el.dataset.kind = m.kind;
+    // Gear's title wears its rarity (css/loot.css).
+    if (m.rarity) el.dataset.rarity = m.rarity; else delete el.dataset.rarity;
     // Start its animation again if one is already up: take the mark off, let the browser see it gone, put it back.
     delete el.dataset.shown;
     el.hidden = false;

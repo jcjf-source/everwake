@@ -201,6 +201,13 @@ Mockups of three looks for the wake screen, the menu and the damaged save; desig
 - [x] New world through the new-world screen (the wanderer, the seed locked until Edit, Set out straight onto the map); Continue only with a save, straight to the sanctuary between expeditions
 - [ ] Try it on the Android tablet: the name's rise and the light coming up are transitions on the menu that flickered there
 
+## Finds opened (2026-12-12)
+Mockups of four directions for looting and a fanfare ladder; A (the sealed box) and the ladder chosen.
+- [x] A cache and a reliquary come sealed: wax in the best rarity's colour, Break the seal (three taps for a legendary), an opening sized by rarity, the choices in with the best last; sounds for each rung; gear with no pick titled and heard in its rarity
+- [ ] Not built: light on the map where a find lies, the music dipping for a legendary, a line in the Log
+- [ ] Listen to the new sounds on real speakers and a phone; their loudness has only been measured
+- [ ] The other directions, if wanted: sealed picks (B), unread gear (C), the lower tray (D)
+
 ## The lantern bar (2026-12-07)
 The combat overhaul, `docs/COMBAT_OVERHAUL.md`: four steps, each shipped alone.
 - [x] Step 1, honest numbers (2026-12-07): a selected enemy, show then do, the Attack button named by the weapon with its sum, plates that always say the intent, the turn ended by hand. No rule changed
