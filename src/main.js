@@ -1920,6 +1920,8 @@ async function boot() {
       link: document.getElementById('start-link'),
       message: document.getElementById('start-message'),
       cont: document.getElementById('start-continue'),
+      contLabel: document.getElementById('start-continue-label'),
+      world: document.getElementById('start-world'),
       newWorld: document.getElementById('start-new'),
       importSave: document.getElementById('start-import'),
     },
@@ -1940,7 +1942,8 @@ async function boot() {
     },
   );
   // The title track plays while the menu is up, and gives way to the game's music as it goes.
-  document.getElementById('start-dialog').addEventListener('close', () => music.setTitle(false));
+  // (Not if it was only closed by Escape on the wake screen: it is opened again before this hears of it.)
+  document.getElementById('start-dialog').addEventListener('close', () => { if (!startPanel.open) music.setTitle(false); });
 
   const recoveryPanel = savePanels.createRecoveryPanel(
     {
@@ -2351,17 +2354,19 @@ async function boot() {
   document.getElementById('sanctuary-world').addEventListener('click', () => worldPanel.open());
 
   worldPanel.showSeed(world.seed);
-  // What the page opens on: the recovery screen for a damaged save, or the main menu: Continue for a
-  // saved world, Begin for a new one (saved once it is begun). Its track starts with the first tap or key.
+  // What the page opens on: the main menu, up since the page opened (as the loading screen, then the wake
+  // screen: its track starts with the tap or key that wakes it). Then Continue for a saved world, Begin for a
+  // new one (saved once it is begun); or, for a damaged save, no choices and the recovery screen over it.
+  music.setTitle(true);
   if (damaged) {
-    startPanel.close(); // (it has been up since the page opened, as the loading screen)
-    recoveryPanel.show(saveText.recoveryReason(damaged.error));
+    startPanel.hold();
+    startPanel.whenWoken(() => recoveryPanel.show(saveText.recoveryReason(damaged.error)));
   } else {
     freshWorld = slot.status !== 'ok';
-    music.setTitle(true);
     startPanel.show({
       link: !freshWorld && urlSeed && urlSeed !== world.seed ? saveText.linkNote(urlSeed) : '',
       fresh: freshWorld,
+      world: freshWorld ? '' : saveText.describeWorldLine(gameSummary(game)),
     });
   }
   refresh();

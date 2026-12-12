@@ -215,6 +215,8 @@ test('polish: the welcome back names the world and doesn\'t repeat the Wake\'s b
   const { describeContinued } = await import('../src/ui/saveText.js');
   assert.equal(describeContinued({ seed: 'misty-tarn-417', expedition: 3, status: 'active', wake: 32 }), 'Welcome back to Misty-tarn-417 · expedition 3 under way');
   assert.equal(describeContinued({ seed: 'everwake', expedition: 2, status: 'ended', wake: 0 }), 'Welcome back to Everwake · expedition 2 over · at the sanctuary');
+  const { describeWorldLine } = await import('../src/ui/saveText.js');
+  assert.equal(describeWorldLine({ seed: 'misty-tarn-417', expedition: 3, status: 'active', wake: 32 }), 'Misty-tarn-417 · expedition 3 under way', 'the main menu\'s line under Continue');
 });
 
 test('in a fight a card says what it comes to, a line for each number, and only the words those lines leave', () => {

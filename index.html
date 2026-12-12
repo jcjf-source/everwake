@@ -27,7 +27,10 @@
   <!-- The main menu (ui/savePanels.js createStartPanel; css/title.css): the game's name over the sanctuary's painting,
        and under it the way in: Continue (or Begin, in a new world), New world, Import save. It is the loading
        screen too: the script below opens it at once, with a bar along its foot that the game moves on as it
-       starts (src/main.js), and the way in is shown once the game is ready (data-loading is taken off). -->
+       starts (src/main.js). Once the game is ready (data-loading is taken off) it is the wake screen
+       (data-waking): the name in the middle and "Tap or press any key" at the foot; the first tap or key wakes it
+       (and starts the music), and the name rises and the choices come. With a damaged save the choices stay away
+       (data-held) and the recovery screen opens over it instead. -->
   <dialog id="start-dialog" class="start-dialog" aria-labelledby="start-title" data-loading>
     <div class="title-art" aria-hidden="true">
       <!-- The painting alone, there from the first paint; then the same with its lights (render/sanctuaryScene.js), once the game has them. -->
@@ -44,12 +47,14 @@
       </header>
       <div class="title-body">
         <div class="title-menu">
-          <button type="button" id="start-continue" class="title-item">Continue</button>
+          <button type="button" id="start-continue" class="title-item title-item--lead"><span id="start-continue-label">Continue</span><span id="start-world" class="title-item__sub" hidden></span></button>
           <button type="button" id="start-new" class="title-item">New world</button>
           <button type="button" id="start-import" class="title-item">Import save</button>
           <p id="start-link" class="title-note" hidden></p>
           <p id="start-message" class="title-note title-note--message" aria-live="polite"></p>
         </div>
+        <!-- The wake screen's prompt, in the choices' place until the first tap or key (anywhere will do). -->
+        <button type="button" id="start-wake" class="title-wake">Tap or press any key</button>
       </div>
       <button type="button" id="start-sound" class="title-sound" aria-pressed="true" title="Turn the music and every sound on or off">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
@@ -69,7 +74,9 @@
   <script>
     // The menu is opened here, before the game is fetched, so it is what the page is first seen as. The bar:
     // `everwakeLoading.to(0.5, 'Reading the land…')` moves it on (src/main.js); between stages it creeps a little
-    // towards the next, so it never looks stuck; `done()` fills it, and the bar gives way to the menu's choices.
+    // towards the next, so it never looks stuck; `done()` fills it, and the bar gives way to the wake screen's
+    // prompt. The first tap or key (not Escape, Tab or a modifier; the sound switch does not count) wakes the menu:
+    // its choices come, and `everwake-woken` is sent on the dialog (ui/savePanels.js whenWoken).
     (function () {
       var dialog = document.getElementById('start-dialog');
       var el = document.getElementById('start-loading');
@@ -84,12 +91,29 @@
       function show() { fill.style.width = (at * 100).toFixed(1) + '%'; el.setAttribute('aria-valuenow', String(Math.round(at * 100))); }
       var creep = setInterval(function () { if (done) return; at = Math.min(ceiling, at + (ceiling - at) * 0.08 + 0.001); show(); }, 120);
       show();
+      var inFront = function () { return !!document.querySelector('dialog[open]:not(#start-dialog)'); };
       function ready() {
+        dialog.setAttribute('data-waking', '');
         dialog.removeAttribute('data-loading');
         el.setAttribute('aria-hidden', 'true');
-        // The way in takes the focus, unless something else is up in front (the recovery screen).
-        if (dialog.open && !document.querySelector('dialog[open]:not(#start-dialog)')) document.getElementById('start-continue').focus({ preventScroll: true });
+        if (dialog.open && !inFront()) document.getElementById('start-wake').focus({ preventScroll: true });
       }
+      function wake() {
+        if (!dialog.hasAttribute('data-waking')) return;
+        dialog.removeAttribute('data-waking');
+        // The way in takes the focus, unless the choices are held back or something else is up in front.
+        if (dialog.open && !dialog.hasAttribute('data-held') && !inFront()) document.getElementById('start-continue').focus({ preventScroll: true });
+        dialog.dispatchEvent(new Event('everwake-woken'));
+      }
+      var notKeys = ['Escape', 'Tab', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock'];
+      var onSound = function (e) { return !!(e.target && e.target.closest && e.target.closest('.title-sound')); };
+      // (A click, not a pointerdown: the tap that wakes it must not land on a choice that comes up under it.)
+      document.addEventListener('click', function (e) { if (dialog.open && !onSound(e)) wake(); });
+      document.addEventListener('keydown', function (e) {
+        if (!dialog.open || !dialog.hasAttribute('data-waking') || e.repeat || notKeys.indexOf(e.key) >= 0 || onSound(e)) return;
+        e.preventDefault(); // (so the key that wakes it does nothing else)
+        wake();
+      });
       window.everwakeLoading = {
         to: function (p, text) { if (done) return; at = Math.max(at, p); ceiling = Math.min(0.97, p + 0.12); if (text) line.textContent = text; show(); },
         // (Not before the name has had a moment to arrive: the choices follow it, however fast the start.)
@@ -98,7 +122,7 @@
           setTimeout(ready, Math.max(220, 1300 - (Date.now() - t0)));
         },
         // Startup failed: out of the way of the error panel at once.
-        fail: function () { done = true; clearInterval(creep); dialog.removeAttribute('data-loading'); if (dialog.open) dialog.close(); },
+        fail: function () { done = true; clearInterval(creep); dialog.removeAttribute('data-loading'); dialog.removeAttribute('data-waking'); if (dialog.open) dialog.close(); },
       };
     })();
   </script>
@@ -306,7 +330,7 @@
     <div class="world-dialog__form">
       <h2 id="recovery-title">Your save could not be loaded</h2>
       <p id="recovery-reason" class="world-dialog__current"></p>
-      <p class="world-dialog__note">Nothing has been deleted, and the game will not save over it until you choose. Download it to keep a copy, try loading it again, import another save, or start a new world (the damaged save is kept as a backup in this browser).</p>
+      <p class="world-dialog__note">Nothing has been deleted, and the game will not save over it until you choose. Start a new world to play on: the damaged save is kept as a backup in this browser. You can also download it, try loading it again, or import another save.</p>
       <p id="recovery-message" class="pack-message" aria-live="polite"></p>
       <div class="world-dialog__actions">
         <button type="button" id="recovery-download" class="hud-button">Download damaged save</button>

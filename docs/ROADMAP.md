@@ -195,6 +195,11 @@ From a playtest: expeditions went home often, or went far, fell, and fell again 
 - [ ] Tune from play: the boost by band, and whether a waystone should keep all the insight or a share (`INSIGHT_RULES`)
 - [ ] Left from the research: a short protection on taking remains back; paying at the sanctuary to have far remains brought home
 
+## The title flow (2026-12-12)
+Mockups of three looks for the wake screen, the menu and the damaged save; design A chosen.
+- [x] The wake screen (any tap or key), Continue naming its world, the recovery screen over a held menu with New world focused
+- [ ] Try it on the Android tablet: the name's rise and the light coming up are transitions on the menu that flickered there
+
 ## The lantern bar (2026-12-07)
 The combat overhaul, `docs/COMBAT_OVERHAUL.md`: four steps, each shipped alone.
 - [x] Step 1, honest numbers (2026-12-07): a selected enemy, show then do, the Attack button named by the weapon with its sum, plates that always say the intent, the turn ended by hand. No rule changed

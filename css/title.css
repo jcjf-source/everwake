@@ -5,7 +5,11 @@
 
    It is the loading screen too (index.html opens it before the game is fetched): while the game starts
    (data-loading) there is a bar along its foot in place of the choices, and everything arrives a piece at a
-   time: the name, the painting once it has come (data-painted), its lights, and the choices when the game is ready. */
+   time: the name, the painting once it has come (data-painted), its lights.
+
+   Then it is the wake screen (data-waking): the name in the middle of a darker painting, and "Tap or press any key"
+   along the foot. The first tap or key wakes it: the light comes up, the name rises to the top and the choices
+   come. With a damaged save they never do (data-held): the recovery screen opens over the name instead. */
 
 .start-dialog {
   position: fixed;
@@ -38,6 +42,9 @@
 .title-art__scene { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 /* The painting with its lights lies over the painting alone, and is empty until the game has it. */
 .title-art__scene--living:empty { opacity: 0; }
+/* Darker still while it loads and waits to be woken; the light comes up as it wakes. */
+.title-art__shade::after { content: ""; position: absolute; inset: 0; background: rgba(4, 7, 6, 0.5); opacity: 0; }
+.start-dialog[data-loading] .title-art__shade::after, .start-dialog[data-waking] .title-art__shade::after { opacity: 1; }
 /* Dark where the words are (the sky above, the ground below) and round the edges; the stone and its rune are left lit. */
 .title-art__shade {
   position: absolute;
@@ -80,13 +87,15 @@
 
 /* ------------------------------------------------------------- the name, and what is under it */
 .title-screen {
+  --pad-top: max(env(safe-area-inset-top), clamp(1.1rem, 8vh, 5rem));
   position: relative;
   height: 100%;
+  container-type: size; /* (cqh, below: the name is centred in it while it waits to be woken) */
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   justify-items: center;
   padding:
-    max(env(safe-area-inset-top), clamp(1.1rem, 8vh, 5rem))
+    var(--pad-top)
     max(env(safe-area-inset-right), 1.2rem)
     max(env(safe-area-inset-bottom), clamp(1rem, 6vh, 3.6rem))
     max(env(safe-area-inset-left), 1.2rem);
@@ -94,6 +103,8 @@
   text-align: center;
 }
 .title-head { display: grid; justify-items: center; gap: clamp(0.5rem, 1.6vh, 1rem); max-width: 100%; }
+/* Loading and waiting to be woken, the name stands in the middle of the screen. */
+.start-dialog:is([data-loading], [data-waking]) .title-head { translate: 0 calc(50cqh - var(--pad-top) - 50%); }
 /* The HUD title's face (Crimson Text, regular, in capitals), many times the size, in gold. */
 .title-mark {
   margin: 0;
@@ -128,6 +139,8 @@
 }
 
 .title-body { align-self: end; display: grid; justify-items: center; width: 100%; }
+/* The choices and the wake screen's prompt share one place. */
+.title-body > * { grid-area: 1 / 1; }
 
 .title-menu { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-content: end; gap: 0.1rem 0.5rem; width: min(100%, 40rem); }
 .title-menu > * { grid-column: 1 / -1; }
@@ -172,6 +185,62 @@
 .title-item:hover::before, .title-item:hover::after, .title-item:focus-visible::before, .title-item:focus-visible::after { opacity: 1; scale: 1 1; }
 .title-item:focus-visible { outline: 1px solid var(--gold-line); outline-offset: -0.3rem; }
 .title-item:active { color: var(--cream-50); }
+
+/* The way in, first and larger, in gold with its lines always drawn; under it, which world and where it stands. */
+.title-item--lead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding-top: 0.2rem;
+  padding-bottom: 0.45rem;
+  font-size: var(--fs-xxl);
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  color: var(--gold-300);
+}
+.title-item--lead::before, .title-item--lead::after { top: calc(0.2rem + 0.55em); opacity: 1; scale: 1 1; }
+.title-item--lead:hover, .title-item--lead:focus-visible { color: var(--cream-50); }
+.title-item__sub {
+  font-size: var(--fs-m);
+  font-style: italic;
+  letter-spacing: 0.03em;
+  text-indent: 0;
+  text-transform: none;
+  white-space: normal;
+  color: var(--cream-100);
+}
+.title-item__sub[hidden] { display: none; }
+
+/* The wake screen's prompt: breathing, between two fine gold lines. Anywhere on the screen will do as well. */
+.title-wake {
+  appearance: none;
+  align-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 1.1rem;
+  min-height: var(--tap);
+  margin: 0 0 clamp(0.5rem, 4vh, 2.5rem);
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font-family: var(--font-display);
+  font-size: var(--fs-l);
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--gold-300);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 14px rgba(0, 0, 0, 0.9);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.title-wake::before, .title-wake::after { content: ""; width: 2.5rem; height: 1px; background: linear-gradient(to right, transparent, var(--gold-300)); }
+.title-wake::after { rotate: 180deg; }
+.title-wake:focus-visible { outline: 1px solid var(--gold-line); outline-offset: 0.2rem; }
+.start-dialog:not([data-waking]) .title-wake { visibility: hidden; }
+.start-dialog:is([data-waking], [data-held]) .title-menu { visibility: hidden; }
 
 .title-note { margin: 0.5rem 0 0; max-width: 34rem; font-size: var(--fs-s); line-height: 1.45; color: var(--parchment); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 12px rgba(0, 0, 0, 0.9); }
 .title-note--message { color: var(--danger-300); }
@@ -231,6 +300,9 @@
 /* A narrow screen: the choices drawn in a little; the corner switch is its mark alone. */
 @media (max-width: 30rem) {
   .title-item { padding: 0 1.6rem; letter-spacing: 0.16em; text-indent: 0.16em; }
+  .title-item--lead { padding-top: 0.2rem; padding-bottom: 0.45rem; }
+  .title-wake { font-size: var(--fs-m); letter-spacing: 0.2em; text-indent: 0.2em; }
+  .title-wake::before, .title-wake::after { width: 1.5rem; }
   .title-sound span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 /* A short screen (a phone on its side): the name smaller and closer and alone over the stone, New world and
@@ -277,7 +349,11 @@
     translate: -100% 0;
     animation: title-sheen 1.6s ease-in-out infinite;
   }
-  .start-dialog[open]:not([data-loading]) .title-menu > * { animation: title-rise 0.8s var(--ease-out) calc(0.35s + var(--i, 0) * 0.14s) both; }
+  /* Waking: the light comes up and the name rises (as fast as the choices come, so they never meet). */
+  .title-art__shade::after { transition: opacity 1.4s ease-out; }
+  .title-head { transition: translate 1s var(--ease-out); }
+  .start-dialog[open][data-waking] .title-wake { animation: title-fade 0.9s ease-out both, title-breathe 2.8s ease-in-out 0.9s infinite; }
+  .start-dialog[open]:not([data-loading], [data-waking]) .title-menu > * { animation: title-rise 0.8s var(--ease-out) calc(0.45s + var(--i, 0) * 0.14s) both; }
   .title-menu > :nth-child(2) { --i: 1; }
   .title-menu > :nth-child(3) { --i: 2; }
   .title-menu > :nth-child(4) { --i: 3; }
@@ -308,6 +384,10 @@
 }
 @keyframes title-sheen {
   to { translate: 100% 0; }
+}
+@keyframes title-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 @keyframes title-fade {
   from { opacity: 0; }

@@ -103,7 +103,8 @@ async function until(cond, ms = 10000) {
  * a fixed wait), Continue, and wait for it to close, so nothing behind it is clicked while it is up.
  */
 async function continueSaved() {
-  await until(`document.getElementById('start-dialog')?.open && !document.getElementById('start-dialog').hasAttribute('data-loading')`);
+  await until(`document.getElementById('start-dialog')?.open && document.getElementById('start-dialog').hasAttribute('data-waking')`);
+  await s.ev(`document.getElementById('start-wake').click()`); // (wakes it: any click does)
   await s.ev(`document.getElementById('start-continue').click()`);
   await until(`!document.getElementById('start-dialog').open`);
   await s.frame();

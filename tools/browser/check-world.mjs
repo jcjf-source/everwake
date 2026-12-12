@@ -558,9 +558,14 @@ async function verifyBattle(name, mobile = false) {
 async function verifyWanderer(name) {
   await s.send('Storage.clearDataForOrigin', { origin: new URL(s.appUrl).origin, storageTypes: 'local_storage' });
   await s.send('Page.navigate', { url: `${s.appUrl}?seed=${SEED}&view=${VIEW}` });
-  check(await until(() => ev(`document.getElementById('start-dialog').open && !document.getElementById('start-dialog').hasAttribute('data-loading')`), 15000), 'the page opens on the main menu, and its choices come once the game is ready');
-  check(await ev(`document.getElementById('start-continue').textContent === 'Begin' && document.getElementById('start-new').hidden && document.activeElement?.id === 'start-continue'`),
-    'a new world: its way in is Begin, which has the focus');
+  check(await until(() => ev(`document.getElementById('start-dialog').open && document.getElementById('start-dialog').hasAttribute('data-waking') && !document.getElementById('start-dialog').hasAttribute('data-loading')`), 15000), 'the page opens on the main menu, which is the wake screen once the game is ready');
+  check(await ev(`(() => { const cs = (id) => getComputedStyle(document.getElementById(id)).visibility; return cs('start-wake') === 'visible' && cs('start-continue') === 'hidden' && document.activeElement?.id === 'start-wake'; })()`),
+    'waiting to be woken: "Tap or press any key", which has the focus, and no choices yet');
+  await shot(`${name}-wake`);
+  await clickEl('#start-wake');
+  check(await until(() => ev(`!document.getElementById('start-dialog').hasAttribute('data-waking')`), 2000), 'a tap wakes it');
+  check(await ev(`document.getElementById('start-continue').textContent === 'Begin' && document.getElementById('start-world').hidden && document.getElementById('start-new').hidden && document.activeElement?.id === 'start-continue'`),
+    'a new world: its way in is Begin (no world under it), which has the focus');
   await ev(`Promise.all(document.getElementById('start-dialog').getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished)).then(() => true, () => true)`);
   await shot(`${name}-menu`);
   await clickEl('#start-continue');
