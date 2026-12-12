@@ -5,6 +5,9 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### A loot bench
+- **For development: `tools/browser/loot.html` opens any find by hand.** Choose where it is found (a chest, ruins, a cave, a camp, a shrine, an anomaly, a lead, on the way, after a fight), what it gave (a strongbox, a reliquary, a satchel, materials), how far out, and the best thing inside, and the game's own panel opens it, with its sounds; gear that arrives with no pick shows its title over the map. It can run at a half, a quarter or a tenth of the speed and on phone-sized screens, and lists what the opening was planned to be beside what happened and when. Nothing in the game changed.
+
 ### A door that shuts ends the visit
 - **The wrong words at a warden door no longer leave a way further in.** The door took its toll and shut, but a ruin or cave with more rooms then offered "Further in" all the same. Now the visit ends there (`systems/sites.js` `chooseOption`).
 - **A door that shut is marked on the Map, and the outcome says so:** "The door is marked on your map: it will hear you again on your next expedition" (also in the readout). On the Map it reads "Shut door (next expedition)"; from the next expedition, and for any door found and left unopened, "Unopened door". An opened door has no mark (`systems/script.js` `doorsToTry`, read from the site's recorded event and its uses, so nothing new is saved).

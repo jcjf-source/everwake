@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FANFARE, LADDER, REVEAL, fanfareOf, openingOf, openingSounds, stingOf, SEAL_TAP_SOUND } from '../src/ui/lootOpening.js';
+import { FANFARE, LADDER, REVEAL, SEALED_HINT, fanfareOf, openingOf, openingSounds, stingOf, SEAL_TAP_SOUND } from '../src/ui/lootOpening.js';
 import { pickView } from '../src/ui/eventText.js';
 import { SOUND_NAMES } from '../src/audio/sfx.js';
 import { gearKey, rarityOf } from '../src/data/items.js';
@@ -26,31 +26,34 @@ test('a choice stands on the rung of what it is', () => {
   assert.equal(fanfareOf(null), 'common');
 });
 
-test('a cache and a reliquary come sealed, in the wax of the best thing inside', () => {
+test('a cache and a reliquary come sealed neutrally, climbing to the rarity inside when opened', () => {
   const o = openingOf('cache', [supplies, card('common'), gear('epic')]);
   assert.equal(o.sealed, true);
   assert.equal(o.box, 'strongbox');
   assert.equal(o.tier, 'epic');
   assert.equal(o.taps, 1);
   assert.equal(o.word, 'Epic');
-  assert.match(o.hint, /Violet wax/);
-  assert.ok(o.rattle > 0, 'an epic lid rattles first');
+  assert.equal(o.hint, SEALED_HINT, 'sealed hint stays neutral and never spoils the rarity');
+  assert.deepEqual(o.climb.map((s) => s.tier), ['common', 'uncommon', 'rare', 'epic']);
+  assert.ok(o.climbMs > 0 && o.rattle > 0, 'an epic climbs then rattles before opening');
   assert.equal(o.guarded, true);
 
   const plain = openingOf('cache', [supplies, card('common'), gear('common')]);
   assert.equal(plain.sealed, true, 'a plain cache is still a box to open');
   assert.equal(plain.tier, 'common');
   assert.equal(plain.word, '');
+  assert.deepEqual(plain.climb.map((s) => s.tier), ['common']);
   assert.equal(plain.guarded, false, 'and never holds a tap up');
 
   const r = openingOf('reliquary', [relic, relic, card('common')]);
   assert.deepEqual([r.box, r.tier, r.word], ['reliquary', 'epic', 'Relics']);
 
-  assert.equal(openingOf('cache', [supplies, gear('legendary')]).taps, 3, 'a legendary seal takes three taps');
+  const leg = openingOf('cache', [supplies, gear('legendary')]);
+  assert.deepEqual(leg.climb.map((s) => s.tier), ['common', 'uncommon', 'rare', 'epic', 'legendary']);
 });
 
 test('the rarer the find, the longer its opening', () => {
-  const total = (rarity) => { const o = openingOf('cache', [supplies, card('common'), gear(rarity)]); return o.rattle + o.hold + o.total; };
+  const total = (rarity) => { const o = openingOf('cache', [supplies, card('common'), gear(rarity)]); return o.climbMs + o.rattle + o.hold + o.total; };
   const times = FANFARE.map(total);
   for (let i = 1; i < times.length; i++) assert.ok(times[i] > times[i - 1], `${FANFARE[i]} is longer than ${FANFARE[i - 1]}`);
   assert.ok(times[0] < 1000, `a plain cache is quick (${times[0]} ms)`);
@@ -84,13 +87,15 @@ test('a deck pick, a way on and an empty pick are never opened', () => {
   for (const pool of REWARD_POOL_IDS) assert.equal(openingOf(pool, []), null, pool);
 });
 
-test('an opening is heard: the seal giving, then what is inside, and every sound exists', () => {
+test('an opening is heard: climb ticks, rattle, the lid giving, then what is inside, and every sound exists', () => {
   const sounds = (rarity) => openingSounds(openingOf('cache', [supplies, gear(rarity)]));
-  assert.deepEqual(sounds('common'), [{ at: 0, name: 'sealBreak' }]);
-  assert.deepEqual(sounds('rare').map((s) => s.name), ['sealBreak', 'lootRare']);
-  const epic = sounds('epic');
-  assert.deepEqual(epic.map((s) => s.name), ['sealRattle', 'sealBreak', 'lootEpic']);
-  assert.equal(epic[1].at, LADDER.epic.rattle, 'the seal gives when the rattle ends');
+  const common = openingOf('cache', [supplies, gear('common')]);
+  assert.deepEqual(openingSounds(common), [{ at: common.climbMs, name: 'sealBreak' }]);
+  assert.deepEqual(sounds('rare').map((s) => s.name), ['sealTap', 'sealTap', 'sealRattle', 'sealBreak', 'lootRare']);
+  const epicO = openingOf('cache', [supplies, gear('epic')]);
+  const epic = openingSounds(epicO);
+  assert.deepEqual(epic.map((s) => s.name), ['sealTap', 'sealTap', 'sealTap', 'sealRattle', 'sealBreak', 'lootEpic']);
+  assert.equal(epic[4].at, epicO.climbMs + epicO.rattle, 'the lid opens when the climb and rattle end');
   assert.deepEqual(openingSounds(null), []);
   for (const r of FANFARE) for (const s of sounds(r)) assert.ok(SOUND_NAMES.includes(s.name), s.name);
   assert.ok(SOUND_NAMES.includes(SEAL_TAP_SOUND));

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everwake loot bench</title>
+<!--
+  Dev tool: every way a find is opened, at every place that gives one, run by
+  the game's own code (ui/eventPanel.js, ui/lootOpening.js, css/loot.css,
+  audio/sfx.js, ui/momentCard.js) on real picks (systems/rewards.js). Nothing
+  here draws or times an opening itself, so a change to the game shows here.
+
+  Serve the repository root (npm start) and open /tools/browser/loot.html.
+  The page is the bench (the controls); the find is shown in a frame, which is
+  this same page with ?stage. The frame takes the game's stylesheets and the
+  event dialog's markup from index.html, so it has its own viewport: the
+  phone sizes are true tests of the media queries.
+
+  The setup is kept in the address, so one can be linked or reloaded:
+    ?place=chest&pool=cache&tier=mid&want=epic&seed=3&speed=0.25&screen=phone
+  loot.js says what each part does.
+-->
+<style>
+  :root { color-scheme: dark; --ink: rgb(236, 230, 212); --dim: rgb(160, 158, 146); --line: rgb(52, 62, 60); --panel: rgb(20, 27, 28); --on: rgb(214, 170, 92); }
+  html, body { margin: 0; height: 100%; background: rgb(10, 14, 15); color: var(--ink); font: 13px/1.45 system-ui, sans-serif; }
+  body[data-mode="stage"] { background: radial-gradient(120% 90% at 50% 40%, rgb(38, 52, 44), rgb(12, 18, 18)); overflow: hidden; }
+  body[data-mode="stage"] .bench { display: none; }
+  .stage-map { position: fixed; inset: 0; }
+
+  .bench { display: grid; grid-template-columns: 19rem 1fr 21rem; height: 100%; }
+  .rail { overflow-y: auto; padding: 0.9rem 1rem 2rem; background: var(--panel); border-right: 1px solid var(--line); }
+  .rail--read { border-right: 0; border-left: 1px solid var(--line); }
+  .rail--read h2:first-child { margin-top: 0.2rem; }
+  .rail h1 { margin: 0 0 0.2rem; font-size: 15px; }
+  .rail h2 { margin: 1.1rem 0 0.4rem; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+  .rail p { margin: 0.3rem 0; color: var(--dim); }
+  .row { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .rail button, .rail input {
+    font: inherit; color: var(--ink); background: rgb(30, 39, 40); border: 1px solid var(--line); border-radius: 4px; padding: 0.3rem 0.55rem; cursor: pointer;
+  }
+  .rail input { width: 5.5rem; cursor: text; }
+  .rail button:hover { border-color: var(--dim); }
+  .rail button[aria-pressed="true"] { border-color: var(--on); color: var(--on); background: rgb(44, 40, 28); }
+  .rail button small { color: var(--dim); margin-left: 0.3rem; }
+  .rail button[data-rarity]::before { content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.35rem; border-radius: 50%; background: var(--c); }
+  [data-rarity="common"] { --c: #c9c2a8; } [data-rarity="uncommon"] { --c: #72c97e; } [data-rarity="rare"] { --c: #6fa9f2; }
+  [data-rarity="epic"] { --c: #c290f2; } [data-rarity="legendary"] { --c: #f2b24c; }
+  .places { display: grid; gap: 0.3rem; }
+  .places button { display: flex; justify-content: space-between; gap: 0.5rem; text-align: left; }
+  .places button span:last-child { color: var(--dim); font-size: 11px; text-align: right; }
+  #note { min-height: 2.9em; }
+  #note b { color: var(--ink); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td, th { padding: 0.12rem 0.3rem 0.12rem 0; text-align: left; vertical-align: top; font-weight: 400; }
+  th { color: var(--dim); width: 6.5rem; }
+  #log { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+  #log li { display: grid; grid-template-columns: 4.2rem 1fr; }
+  #log li span:first-child { color: var(--dim); }
+
+  .view { position: relative; display: grid; place-items: center; overflow: auto; padding: 1rem; }
+  .view iframe { border: 0; width: 100%; height: 100%; background: #000; }
+  .view[data-screen]:not([data-screen="fit"]) iframe { width: var(--w); height: var(--h); outline: 1px solid var(--line); box-shadow: 0 0 0 0.5rem rgb(18, 22, 23); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="bench">
+  <div class="rail">
+    <h1>Loot bench</h1>
+    <p>The game's own panel, on real picks. Choose a place and what it gave.</p>
+
+    <h2>Where</h2>
+    <div id="places" class="places"></div>
+
+    <h2>What it gives there</h2>
+    <div id="pools" class="row"></div>
+    <p id="note"></p>
+
+    <h2>How far out</h2>
+    <div id="tiers" class="row"></div>
+
+    <h2>Best thing inside</h2>
+    <div id="wants" class="row"></div>
+
+    <h2>Roll</h2>
+    <div class="row">
+      <input id="seed" type="number" min="0" step="1" aria-label="Seed">
+      <button type="button" id="reroll">Reroll</button>
+      <button type="button" id="replay">Replay</button>
+    </div>
+
+    <h2>Speed</h2>
+    <div id="speeds" class="row"></div>
+
+    <h2>Screen</h2>
+    <div id="screens" class="row"></div>
+
+    <h2>Gear that arrives with no pick</h2>
+    <p>An elite's piece, or one found in a scene: a title over the map, and its sound.</p>
+    <div id="drops" class="row"></div>
+
+  </div>
+  <div class="view" id="view"><iframe id="frame" title="The find"></iframe></div>
+  <div class="rail rail--read">
+    <h2>The opening, as planned</h2>
+    <table id="plan"></table>
+
+    <h2>What happened</h2>
+    <p>Times are from when the find is shown; for a box, from the seal's last tap.</p>
+    <ol id="log"></ol>
+  </div>
+</div>
+<div class="stage-map" id="stage-map" hidden></div>
+<script type="module" src="loot.js"></script>
+</body>
+</html>
