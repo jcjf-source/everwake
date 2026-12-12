@@ -1195,7 +1195,13 @@ async function boot() {
       packBtn.toggleAttribute('data-badge', hasUnslottedRelic || hasEmptySlotGear || newGear.size > 0);
     }
     // A quiet mark on the Log while there are quests in it that have not been looked at.
-    document.getElementById('log-button')?.toggleAttribute('data-badge', !seen.has('shown:log') && questText.questLog(game).left > 0);
+    const questsLeft = questText.questLog(game).left > 0;
+    document.getElementById('log-button')?.toggleAttribute('data-badge', !seen.has('shown:log') && questsLeft);
+    // On each new world, until its Log is opened, the Log glows and a tag beside it says the quests are there.
+    const callLog = questsLeft && !seen.has(`shown:log:${world.seed}`);
+    document.getElementById('log-button')?.toggleAttribute('data-call', callLog);
+    const logCallout = document.getElementById('log-callout');
+    if (logCallout) logCallout.hidden = !callLog;
     const actions = contextOptions();
     hud.showActions(actions.map(buttonFor));
     if (actions.some((o) => o.kind === 'camp') && game.clock.turn - game.expedition.startTurn >= 15) hints.once('camp', hintText.HINTS.camp);
@@ -2333,7 +2339,11 @@ async function boot() {
       onOpen() {
         travel.stop();
         seen.mark('shown:log');
+        seen.mark(`shown:log:${world.seed}`);
         document.getElementById('log-button')?.removeAttribute('data-badge');
+        document.getElementById('log-button')?.removeAttribute('data-call');
+        const logCallout = document.getElementById('log-callout');
+        if (logCallout) logCallout.hidden = true;
       },
       onPick(h) {
         ui.preview = null;

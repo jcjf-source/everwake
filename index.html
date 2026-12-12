@@ -171,13 +171,6 @@
           <path d="M9 4v13.8M15 6.2V20" stroke="currentColor" stroke-width="1.6"/>
         </svg>
       </button>
-      <button type="button" id="log-button" class="hud-button hud-button--icon" aria-haspopup="dialog"
-              aria-label="Log" title="Log: your quests, and the journal of places found">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-          <path d="M5 4.5h10.5a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-          <path d="M5 17.5a2 2 0 0 1 2-2h10.5M8.5 8.5h6M8.5 11.5h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/>
-        </svg>
-      </button>
     </nav>
 
     <section class="hud-info" aria-label="Status">
@@ -213,13 +206,27 @@
       </div>
     </section>
 
-    <nav class="hud-pack" aria-label="Pack and healing">
+    <nav class="hud-pack" aria-label="Pack, log and healing">
       <div id="heal-actions" class="hud-heal" role="group" aria-label="Heal" hidden></div>
       <button type="button" id="pack-button" class="hud-button hud-button--pack" aria-haspopup="dialog"
               title="Pack: what you carry and wear; use and equip items">
         <span id="pack-art" class="hud-button__icon" aria-hidden="true"></span>
         <span class="hud-button--pack__label">Pack</span>
       </button>
+      <!-- The Log, under the Pack. On a new world, until it is opened, it glows and a tag points to it (main.js). -->
+      <div class="hud-log">
+        <button type="button" id="log-button" class="hud-button hud-button--pack hud-button--log" aria-haspopup="dialog"
+                title="Log: your quests, and the journal of places found" aria-describedby="log-callout">
+          <span class="hud-button__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M5 4.5h10.5a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              <path d="M5 17.5a2 2 0 0 1 2-2h10.5M8.5 8.5h6M8.5 11.5h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+            </svg>
+          </span>
+          <span class="hud-button--pack__label">Log</span>
+        </button>
+        <p id="log-callout" class="hud-log__callout" hidden>Your quests are here</p>
+      </div>
     </nav>
 
     <!-- The turn, in the middle of the screen as you move: gold, in, counting, out (ui/hud.js showTurnBanner). -->
