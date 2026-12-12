@@ -828,6 +828,9 @@ button.wake-bar__home:disabled::after { content: none; }
 .hud-carried__lines li[data-kind="do"] { color: var(--gold-hi); font-weight: 700; }
 .hud-carried__lines li[data-kind="danger"] { color: rgb(240, 150, 128); }
 .hud-carried__lines li[data-kind="fall"] { color: var(--fog); }
+.hud-status--insight { color: var(--gold-hi); font-size: var(--fs-s); font-weight: 600; letter-spacing: 0.02em; pointer-events: auto; }
+.hud-status--insight[data-risk] { color: var(--parchment); }
+.hud-status--insight[data-boosted] { color: var(--gold-hi); }
 .hud-status--inventory { display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; color: var(--parchment); font-size: var(--fs-m); font-weight: 600; }
 .inv-item { display: inline-flex; align-items: center; gap: 0.2rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .inv-item__icon { width: 2.1rem; height: 2.1rem; flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }

@@ -82,13 +82,16 @@ test('upgrade data is valid; at least three upgrades exist, each with rising cos
 
 test('insight rewards discovery: places, sites opened, lore, anomalies studied and tiers (W13: not mapping or kills)', () => {
   assert.deepEqual(insightFor({ mapped: 0, places: 0, explored: 0, defeated: {} }),
-    { places: 0, explored: 0, lore: 0, studied: 0, depth: 0, total: 0 });
+    { places: 0, explored: 0, lore: 0, studied: 0, depth: 0, wake: 0, total: 0 });
   const i = insightFor({ mapped: 125, places: 2, explored: 3, defeated: { wolf: 1, boar: 1 }, lore: 1, studied: 2, deepest: 2 });
   assert.deepEqual(i, {
-    places: 2 * INSIGHT.place, explored: 3 * INSIGHT.explored, lore: INSIGHT.lore, studied: 2 * INSIGHT.studied, depth: 2 * INSIGHT.tier,
+    places: 2 * INSIGHT.place, explored: 3 * INSIGHT.explored, lore: INSIGHT.lore, studied: 2 * INSIGHT.studied, depth: 2 * INSIGHT.tier, wake: 0,
     total: 2 * INSIGHT.place + 3 * INSIGHT.explored + INSIGHT.lore + 2 * INSIGHT.studied + 2 * INSIGHT.tier,
   });
   assert.equal(insightFor({ mapped: 500, places: 0, explored: 0, defeated: { wolf: 9 } }).total, 0, 'hexes mapped and kills earn nothing');
+  // The Wake boost is kept in hundredths of a point (`boost`); whole points count.
+  assert.deepEqual([insightFor({ places: 1, explored: 0, boost: 250 }).wake, insightFor({ places: 1, explored: 0, boost: 250 }).total], [2, INSIGHT.place + 2]);
+  assert.equal(insightFor({ places: 0, explored: 0, boost: 99 }).wake, 0);
 });
 
 // ---------------------------------------------------------------- the first expedition
@@ -99,7 +102,7 @@ test('a new game starts expedition 1 at the sanctuary with no insight or upgrade
   assert.equal(game.expedition.status, 'active');
   assert.equal(game.expedition.startTurn, 0);
   assert.equal(game.expedition.knownAtStart, game.memory.knownCount);
-  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], wanderer: { cloak: 'moss', lantern: 'amber', background: 'hardy' }, blueprints: ['herbalSurge', 'piercingThrust'], techniques: [...TECHNIQUES_START], mastered: [], honedMastery: [], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: null, research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {}, quests: [], hearts: { owned: {}, set: null } });
+  assert.deepEqual(game.progress, { insight: 0, upgrades: {}, history: [], wanderer: { cloak: 'moss', lantern: 'amber', background: 'hardy' }, blueprints: ['herbalSurge', 'piercingThrust'], techniques: [...TECHNIQUES_START], mastered: [], honedMastery: [], prepared: {}, knownRelics: [], attuned: [], studied: [], probed: [], lore: [], leads: [], remains: [], research: {}, glyphs: [], inscriptions: [], shut: [], familiar: {}, quests: [], hearts: { owned: {}, set: null } });
   assert.ok(hexEquals(game.player.position, marks.S));
   assert.equal(game.player.maxHealth, PLAYER_BASE.maxHealth + 4, 'and a Hardy wanderer’s 4');
   assert.equal(game.player.background, 'hardy');

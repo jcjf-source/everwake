@@ -66,8 +66,8 @@ export const TYPE_HINTS = Object.freeze({
  * What a waystone's button does (W09; reach the pass): shown on its place card. Not yet attuned, a touch
  * attunes it and the expedition goes on; attuned, it is held, and a hold lived through ends the expedition.
  */
-export const WAYSTONE_ATTUNE = 'Touch the stone to attune it: no fight, and the expedition goes on. Later expeditions can set out from it';
-export const WAYSTONE_HOLD = 'Hold the stone to go home: live through its hold and it carries you to the sanctuary with everything you carry, ending this expedition';
+export const WAYSTONE_ATTUNE = 'Touch the stone to attune it: no fight, and the expedition goes on. Later expeditions can set out from it, and the insight you have earned is made safe from a fall';
+export const WAYSTONE_HOLD = 'Hold the stone to go home: live through its hold and it carries you to the sanctuary with everything you carry, ending this expedition. An attuned stone also keeps your insight safe from a fall';
 
 /** The pass, once its guardian has fallen. */
 export const OPEN_STAIR = 'An empty stair, climbing into cloud.';

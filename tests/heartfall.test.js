@@ -268,14 +268,15 @@ test('a Heart that falls with you lies with your remains, and comes back with th
   const at = { ...game.player.position };
   turns.perform(game, { type: 'wait' });
   assert.equal(game.expedition.status, 'ended');
-  assert.deepEqual(remainsOf(game).heart, { kind: 'drift', rank: 1 });
+  assert.deepEqual(remainsOf(game)[0].heart, { kind: 'drift', rank: 1 });
   assert.deepEqual(heartsOf(game).owned, {}, 'not yours yet');
   beginExpedition(game);
   assert.equal(carriedHeart(game), null);
   assert.equal(wakingOf(game), null, 'the field has gone quiet');
   game.player.position = at;
-  const back = recoverRemains(game);
+  const back = recoverRemains(game, at);
   assert.equal(back[0].heart, 'drift');
+  assert.deepEqual(remainsOf(game), []);
   assert.deepEqual(carriedHeart(game), { kind: 'drift', field: null, rank: 1, rings: null, clear: true });
   assert.equal(heartProblem(game.expedition.heart, game.world, 'active'), null);
   game.player.position = hex(1, 0);

@@ -344,7 +344,7 @@ test('a built piece is left in the remains on a defeat, and named in the report'
   const far = [...world.pois].sort((x, y) => hexDistance(y, world.sanctuary) - hexDistance(x, world.sanctuary))[0];
   game.player.position = [0, 1, 2, 3, 4, 5].map((d) => hexNeighbor(far, d)).find((h) => world.isWalkable(h) && !world.poiAt(h));
   finishExpedition(game, defeat(game, null));
-  const r = remainsOf(game);
+  const r = remainsOf(game)[0];
   assert.ok(r, "remains were left");
   {
     assert.equal(r.equipped.weapon, worn);

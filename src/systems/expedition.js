@@ -33,7 +33,8 @@
  *    with it; the next expedition sets out with the basic starting kit, an
  *    empty pouch and no relics. Which relics are known stays (progress).
  *    W12: the pack and relics are left as remains where the player fell
- *    (systems/leads.js), to be recovered on a later expedition.
+ *    (systems/leads.js), with the insight not made safe at a waystone, to
+ *    be recovered on a later expedition. Every set of remains is kept.
  * Either way the expedition is finished: its report goes into
  * `game.progress.history`, its insight is added to the balance
  * (systems/progression.js), and actions are refused (`noExpedition`) until
@@ -51,7 +52,7 @@
  */
 import { relicRule, noteRule } from './relics.js';
 import { relicDef } from '../data/relics.js';
-import { HOLD } from '../data/expeditionTuning.js';
+import { HOLD, INSIGHT_RULES } from '../data/expeditionTuning.js';
 import { createPlayer, PLAYER_BASE, STARTING_KIT } from '../entities/player.js';
 import { SIGHT_RADIUS } from '../world/mapMemory.js';
 import { hexDistance } from '../world/hex.js';
@@ -62,14 +63,14 @@ import { inSanctuaryWard } from './enemies.js';
 import { discoverIn, sightIn, sightWithin } from './pois.js';
 import { bringHeartHome } from './heartfall.js';
 import { heartPower } from './hearts.js';
-import { insightFor } from './progression.js';
+import { insightFor, INSIGHT } from './progression.js';
 import { tierIndexOf, tierDef } from '../world/tiers.js';
 import { clearPouch } from './pouch.js';
 import { startingDeck, deckLeftBehind } from './deck.js';
 import { clearRelics } from './relics.js';
 import { leaveRemains } from './leads.js';
 import { turnLand } from './landShift.js';
-import { freshWake } from './wake.js';
+import { freshWake, bandIndexOf } from './wake.js';
 import { weatheredSight } from './weather.js';
 import { TERRAIN } from '../data/terrain.js';
 import { MIN_SIGHT } from '../data/weather.js';
@@ -98,6 +99,9 @@ const emptyTally = () => ({
   steps: 0, farthest: 0, gathered: {}, found: {}, defeated: {}, places: 0, explored: 0, peakWake: 0,
   battlesWon: 0, battlesFled: 0, deepest: 0, cardsFound: {}, cardsLeft: {}, blueprints: [], crafted: {},
   cardsUsed: {}, lore: 0, studied: 0, kept: [], passNearest: null,
+  // Insight: the Wake boost so far, in hundredths of a point (`boost`); what a waystone has made safe from
+  // a fall (`secured`), and how much had been earned when it last did (`securedOf`: systems/waystones.js).
+  boost: 0, secured: 0, securedOf: 0,
   // Spoils (systems/sites.js): the lone beasts beaten, the technique picks running with nothing rare in them, the rooms entered.
   beastWins: 0, dryPicks: 0, rooms: [],
 });
@@ -177,7 +181,7 @@ export function summarize(game) {
     battlesWon: t.battlesWon ?? 0, battlesFled: t.battlesFled ?? 0, deepest: t.deepest ?? 0,
     cardsFound: { ...(t.cardsFound ?? {}) }, cardsLeft: { ...(t.cardsLeft ?? {}) }, blueprints: [...(t.blueprints ?? [])],
     crafted: { ...(t.crafted ?? {}) }, cardsUsed: { ...(t.cardsUsed ?? {}) },
-    lore: t.lore ?? 0, studied: t.studied ?? 0,
+    lore: t.lore ?? 0, studied: t.studied ?? 0, boost: t.boost ?? 0,
     // What the expedition kept for good (`keptOf`), in the order it happened.
     kept: (t.kept ?? []).map((k) => ({ ...k })),
     // The run's highlights (ui/expeditionText.js reportHighlights): its heaviest blow and the toughest foe it felled.
@@ -234,6 +238,9 @@ export function recordTurn(game, { action, events }) {
   t.farthest = Math.max(t.farthest, hexDistance(game.player.position, home));
   t.passNearest = nearer(t.passNearest ?? null, passDistanceOf(game, game.player.position));
   let ending = null;
+  // The Wake boost (INSIGHT_RULES.boostByBand): what this turn found is worth more by the band the land is in now.
+  const boost = INSIGHT_RULES.boostByBand[bandIndexOf(game)] ?? 0;
+  const boosted = (points) => { if (boost > 0 && points > 0) t.boost = (t.boost ?? 0) + points * boost; };
   for (const e of events) {
     const kept = keptOf(e);
     if (kept) (t.kept ??= []).push(kept);
@@ -243,9 +250,9 @@ export function recordTurn(game, { action, events }) {
     }
     switch (e.type) {
       case 'gathered': add(t.gathered, e.resource, e.amount); break;
-      case 'discovered': t.places += 1; break;
+      case 'discovered': t.places += 1; boosted(INSIGHT.place); break;
       case 'interacted':
-        if (!e.again) t.explored += 1;
+        if (!e.again) { t.explored += 1; boosted(INSIGHT.explored); }
         addBundle(t.found, e.found);
         break;
       case 'enemyDefeated': {
@@ -268,10 +275,13 @@ export function recordTurn(game, { action, events }) {
         ending = e;
         break;
       case 'returned': ending = e; break;
-      case 'tierEntered': t.deepest = Math.max(t.deepest ?? 0, e.index); break;
+      case 'tierEntered':
+        boosted(Math.max(0, e.index - (t.deepest ?? 0)) * INSIGHT.tier);
+        t.deepest = Math.max(t.deepest ?? 0, e.index);
+        break;
       // W13: lore read and anomaly kinds studied earn insight (systems/progression.js).
-      case 'loreFound': t.lore = (t.lore ?? 0) + 1; break;
-      case 'anomalyStudied': t.studied = (t.studied ?? 0) + 1; break;
+      case 'loreFound': t.lore = (t.lore ?? 0) + 1; boosted(INSIGHT.lore); break;
+      case 'anomalyStudied': t.studied = (t.studied ?? 0) + 1; boosted(INSIGHT.studied); break;
       // Insight taken back from your remains (systems/leads.js): banked when this expedition ends, whatever its end.
       case 'remainsRecovered': if (e.insight > 0) t.recovered = (t.recovered ?? 0) + e.insight; break;
       // G12: charged cards found (into the pouch, or left behind when it was full) and blueprints learned.
@@ -294,12 +304,12 @@ export function recordTurn(game, { action, events }) {
  * lost (and emptied) on a defeat.
  *
  * Insight (`report.insight`, besides what earned it): a return banks all
- * the expedition earned (`total`); a defeat banks half, rounded down
- * (`fallenShare`), and leaves the rest with the remains (`left`), or loses
- * it (`lost`) when no remains are left (a fall inside the ward). Insight
- * taken back from older remains on this expedition (`recovered`) is banked
- * whole either way. `banked` is what goes on the balance and in the
- * Company's Ledger (systems/ledger.js).
+ * the expedition earned (`total`). A defeat banks only what a waystone had
+ * made safe (`secured`, systems/waystones.js secureInsight) and leaves all
+ * the rest with the remains (`left`), or loses it (`lost`) when no remains
+ * are left (a fall inside the ward). Insight taken back from older remains
+ * on this expedition (`recovered`) is banked whole either way. `banked` is
+ * what goes on the balance and in the Company's Ledger (systems/ledger.js).
  */
 export function finishExpedition(game, e) {
   const outcome = e.type === 'defeated' ? 'defeated' : 'returned';
@@ -311,8 +321,9 @@ export function finishExpedition(game, e) {
   };
   const earned = report.insight.total;
   const recovered = game.expedition.tally.recovered ?? 0;
-  const share = outcome === 'defeated' ? fallenShare(earned) : { banked: earned, left: 0 };
-  report.insight = { ...report.insight, recovered, banked: share.banked + recovered, left: 0, lost: 0 };
+  const secured = Math.min(earned, game.expedition.tally.secured ?? 0);
+  const share = outcome === 'defeated' ? fallenShare(earned, secured) : { banked: earned, left: 0 };
+  report.insight = { ...report.insight, recovered, secured, banked: share.banked + recovered, left: 0, lost: 0 };
   // Heartfall: a Heart carried home is kept for good (systems/heartfall.js); one that fell with you stays with your remains.
   const carried = game.expedition.heart ?? null;
   let heartInsight = 0;
@@ -323,7 +334,7 @@ export function finishExpedition(game, e) {
     if (home.event.gained) report.kept = [...report.kept, { kind: 'heart', id: home.event.kind, name: home.event.name, rank: home.event.rank }];
   }
   if (outcome === 'defeated') {
-    // W12: the pack, the relics and the unbanked insight stay where you fell.
+    // W12: the pack, the relics and the insight not made safe stay where you fell.
     const remains = leaveRemains(game, e.at, share.left, carried ? { kind: carried.kind, rank: carried.rank } : null);
     if (carried) report.heart = { kind: carried.kind, rank: carried.rank, left: !!remains, lost: !remains };
     game.expedition.heart = null;
@@ -350,9 +361,12 @@ export function finishExpedition(game, e) {
   return report;
 }
 
-/** A defeat's insight: `{ banked, left }`, half banked (rounded down) and the rest left where you fell. */
-export function fallenShare(earned) {
-  const banked = Math.floor(earned / 2);
+/**
+ * A defeat's insight: `{ banked, left }`. Only what a waystone made safe
+ * (`secured`) is banked; all the rest is left where you fell.
+ */
+export function fallenShare(earned, secured = 0) {
+  const banked = Math.max(0, Math.min(earned, secured));
   return { banked, left: earned - banked };
 }
 

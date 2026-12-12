@@ -25,9 +25,21 @@
  * Touching or activating adds no Wake of its own (systems/wake.js chargeOf), and a
  * waystone is never spent.
  *
+ * **Securing insight** (playtest, 2026-12-12): an attuned waystone is also
+ * where the insight an expedition has earned is made safe. A fall leaves
+ * every point not yet safe with your remains (systems/expedition.js), so a
+ * waystone is the outpost to bank at before pushing on. The
+ * `secureInsight` action (`{ at }`, a turn, no Wake, from the stone or
+ * beside it) makes INSIGHT_RULES.secureRate of what was earned since the
+ * last time safe (`tally.secured`, `tally.securedOf`); attuning a stone and
+ * starting its hold do the same as part of the touch. Safe insight is
+ * banked when the expedition ends, whatever its end; a return banks
+ * everything anyway.
+ *
  * Simulation only (no DOM).
  */
-import { HOLD, TIERS } from '../data/expeditionTuning.js';
+import { HOLD, TIERS, INSIGHT_RULES } from '../data/expeditionTuning.js';
+import { insightFor } from './progression.js';
 import { hexDistance, hexEquals, hexesInRange } from '../world/hex.js';
 import { hashInts } from '../core/rng.js';
 import { tierOf } from '../world/tiers.js';
@@ -95,8 +107,77 @@ function waitingSpots(game, at, count) {
 export function touchWaystone(game, poi) {
   const at = copy(poi);
   const used = { type: 'interacted', at, poi: poi.type, name: poi.name, use: 1, left: 1, found: {} };
-  if (!isAttuned(game, at)) return [{ ...used, attune: true }, ...attune(game, at)];
-  return [{ ...used, hold: true }, ...startHold(game, poi)];
+  // (Either touch also makes the insight earned so far safe: `secure`.)
+  if (!isAttuned(game, at)) return [{ ...used, attune: true }, ...attune(game, at), ...secure(game, at)];
+  return [{ ...used, hold: true }, ...secure(game, at), ...startHold(game, poi)];
+}
+
+// ---------------------------------------------------------------- securing insight
+
+/**
+ * The insight of the expedition under way: `{ earned, secured, atRisk,
+ * fresh }`. `earned`: all it has earned so far, the Wake boost included;
+ * `secured`: what a waystone has made safe from a fall; `atRisk`: the rest,
+ * which a fall would leave with your remains; `fresh`: what a waystone
+ * touched now would make safe. All 0 between expeditions.
+ */
+export function insightNow(game) {
+  const t = game.expedition?.status === 'active' ? game.expedition.tally : null;
+  if (!t) return { earned: 0, secured: 0, atRisk: 0, fresh: 0 };
+  const earned = insightFor(t).total;
+  const secured = Math.min(earned, t.secured ?? 0);
+  const fresh = Math.max(0, Math.floor((earned - (t.securedOf ?? 0)) * INSIGHT_RULES.secureRate));
+  return { earned, secured, atRisk: earned - secured, fresh };
+}
+
+/**
+ * Make the insight earned since the last time safe, at the attuned waystone
+ * `at`. Returns an `insightSecured { at, name, insight, secured, earned }`
+ * event (`insight`: what was just made safe; `secured`: all that is safe
+ * now), or none when there is nothing new.
+ */
+function secure(game, at) {
+  const t = game.expedition?.status === 'active' ? game.expedition.tally : null;
+  const { earned, fresh } = insightNow(game);
+  if (!t || fresh <= 0) return [];
+  t.secured = Math.min(earned, (t.secured ?? 0) + fresh);
+  t.securedOf = earned;
+  return [{ type: 'insightSecured', at: copy(at), name: game.world.poiAt(at)?.name ?? 'Waystone', insight: fresh, secured: t.secured, earned }];
+}
+
+/**
+ * May the player secure insight at `at` now? Changes nothing. Refusals:
+ * `badTarget`, `notActive`, `notWaystone` (none there, or not on the map
+ * yet), `notAttuned`, `tooFar` (more than 1 hex away), `nothing` (no
+ * insight earned since the last time).
+ */
+export function checkSecure(game, at) {
+  if (!at || !Number.isSafeInteger(at.q) || !Number.isSafeInteger(at.r)) return { ok: false, reason: 'badTarget' };
+  if (game.expedition?.status !== 'active') return { ok: false, reason: 'notActive' };
+  if (!game.world.has(at) || !game.memory.isKnown(at) || !isWaystone(game.world, at)) return { ok: false, reason: 'notWaystone' };
+  if (!isAttuned(game, at)) return { ok: false, reason: 'notAttuned' };
+  if (hexDistance(at, game.player.position) > 1) return { ok: false, reason: 'tooFar' };
+  if (insightNow(game).fresh <= 0) return { ok: false, reason: 'nothing' };
+  return { ok: true };
+}
+
+/** The `secureInsight` action's effect (checked): the `insightSecured` event. */
+export const secureInsight = (game, at) => secure(game, at);
+
+/**
+ * The attuned waystones in reach where insight can be secured now:
+ * `[{ at, name, insight }]` (`insight`: what it would make safe), the own
+ * hex first.
+ */
+export function secureOptions(game) {
+  if (game.expedition?.status !== 'active' || game.scene || game.battle) return [];
+  const here = game.player.position;
+  const fresh = insightNow(game).fresh;
+  if (fresh <= 0) return [];
+  return hexesInRange(here, 1)
+    .filter((h) => checkSecure(game, h).ok)
+    .sort((a, b) => hexDistance(a, here) - hexDistance(b, here))
+    .map((h) => ({ at: copy(h), name: game.world.poiAt(h)?.name ?? 'Waystone', insight: fresh }));
 }
 
 /**

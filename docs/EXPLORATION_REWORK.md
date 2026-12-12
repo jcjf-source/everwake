@@ -307,7 +307,7 @@ Insight stays as a small currency for the stat upgrades Survivor, Cartographer, 
 ## 11. Death
 - **Lost:** the pack, the pouch, relics carried (slotted or not).
 - **Kept:** the map, walked ground, attuned waystones, tools, research, leads, lore, studied anomalies, known relics, blueprints, insight.
-- **Your remains:** where you died becomes a site for the next expedition, holding the pack and relics you had (not the pouch). If you reach it before dying again, you get them back. If you die before reaching it, the newer remains replace the older ones. That gives a defeat a reason to go back out.
+- **Your remains:** where you died becomes a site for the next expedition, holding the pack and relics you had (not the pouch). If you reach it before dying again, you get them back. If you die before reaching it, the newer remains replace the older ones. That gives a defeat a reason to go back out. *(Changed 2026-12-12 after a playtest: every set of remains is kept, a fall leaves all its unsecured insight with them, and attuned waystones make insight safe; see `TECHNICAL.md` → "Insight in the wild".)*
 
 ## 12. Combat changes
 The battle rules (G07) and scene (G08) stay. What changes is when fights happen and what's at stake:

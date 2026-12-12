@@ -87,7 +87,7 @@ async function boot() {
     { hashInts },
     { pickContextOf },
     relicText,
-    { attunedOf },
+    { attunedOf, insightNow },
     anomalies,
     anomalyText,
     leads,
@@ -517,10 +517,11 @@ async function boot() {
   }
   /** W12: open leads' circles (with the site once revealed) and the remains, for the renderers. */
   function leadView() {
-    const r = leads.remainsOf(game);
     return {
       circles: leads.openLeads(game).map((l) => ({ centre: l.centre, radius: l.radius, site: l.revealed ? l.at : null })),
-      remains: r && !falling ? r.at : null, // (what you dropped is seen there once you have fallen)
+      // Every set of remains not yet taken back. (What you just dropped is seen there once you have fallen:
+      // the newest set is the one a fall in progress has just left.)
+      remains: leads.remainsOf(game).filter((r) => !falling || r.expedition < game.expedition.number).map((r) => r.at),
     };
   }
   const { buttonFor, actionFor } = contextActions;
@@ -1158,6 +1159,10 @@ async function boot() {
     hud.showStatus(text.describePlayer(player));
     hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
     hud.showClock(clockText.describeClock(game.expedition, game.clock.turn));
+    // What the expedition has earned, what a find is worth while the land is this awake, and how much a fall would cost.
+    hud.showInsight(game.expedition.status === 'active' && !isWaiting(game)
+      ? expeditionText.insightLine(insightNow(game), tuning.INSIGHT_RULES.boostByBand[bandIndexOf(game)] ?? 0, bandAt(game.expedition.wake).name)
+      : null);
     hud.showTurn(game.expedition.status === 'active' ? game.clock.turn : null);
     // The turn in the middle of the screen whenever it moves on over the map: it counts a walk from its
     // first step ("+6 turns"), and a step by hand on its own. Not under a dialog; not on a load.
@@ -1487,6 +1492,7 @@ async function boot() {
       clock: document.getElementById('clock-status'),
       wait: document.getElementById('wait-button'),
       inventory: document.getElementById('inventory-status'),
+      insight: document.getElementById('insight-status'),
       packArt: document.getElementById('pack-art'),
       carried: {
         box: document.getElementById('carried'), button: document.getElementById('carried-button'),
@@ -1542,6 +1548,7 @@ async function boot() {
         else if (kind === 'probe') readoutText = anomalyText.describeProbeRefused(result.reason);
         else if (kind === 'camp') readoutText = 'You cannot make camp now';
         else if (kind === 'searchLead' || kind === 'recoverRemains') readoutText = leadText.describeLeadRefused(kind, result.reason);
+        else if (kind === 'secureInsight') readoutText = expeditionText.describeSecureRefused(result.reason);
         else readoutText = combatText.describeCombatRefused(kind, result.reason);
         refresh();
       },
