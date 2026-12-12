@@ -10,7 +10,8 @@
  *    it draws a new one, as if never searched (world/worldChanges.js
  *    `resetPoi`). Seeded by the world, the site and the expedition, so the
  *    same world turns the same way. Never a site whose event was unique
- *    (those are met once in a world), a door, or a site with no event.
+ *    (those are met once in a world), a door, a site with no event, or the
+ *    pass: opened, it stays open, and its warden does not come back.
  * The player is told how many places changed, never which: a
  * `landTurned { count }` event.
  *
@@ -19,6 +20,7 @@
 import { hashInts } from '../core/rng.js';
 import { EVENTS } from '../data/events.js';
 import { SHIFT } from '../data/expeditionTuning.js';
+import { POI_TYPES } from '../data/pois.js';
 import { shutDoors } from './script.js';
 
 const SALT = 0x7e11a0f3;
@@ -35,6 +37,8 @@ export const isStirred = (game, h) => !!h && stirredOf(game).some((x) => x.q ===
 export function turnsOver(game, h, id, number) {
   const event = EVENTS.byId[id];
   if (!event || event.unique || event.puzzle) return false;
+  // The pass is spent by opening it (systems/sites.js): that is for good.
+  if (POI_TYPES[game.world.poiAt?.(h)?.type]?.effect === 'pass') return false;
   const seed = ((game.world.seedNumber ?? 0) ^ SALT) >>> 0;
   return hashInts(seed, h.q, h.r, number) % 100 < SHIFT.chance;
 }

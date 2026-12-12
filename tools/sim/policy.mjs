@@ -20,9 +20,13 @@ import { groundOf } from '../../src/systems/tools.js';
 import { gatherOptions } from '../../src/systems/gathering.js';
 import { interactOptions } from '../../src/systems/pois.js';
 import { attackOptions, inSanctuaryWard, shiesFrom } from '../../src/systems/enemies.js';
-import { threatOf } from '../../src/systems/threat.js';
+import { threatOf, THREATS } from '../../src/systems/threat.js';
+import { keepersOf, sealsOf, wardenHealth } from '../../src/systems/keepers.js';
+import { isPassOpen } from '../../src/systems/relics.js';
+import { POI_TYPES } from '../../src/data/pois.js';
 import { roomFor, countOf } from '../../src/systems/inventory.js';
 import { fromBattleAction } from '../../src/systems/battleFlow.js';
+import { playerStats } from '../../src/systems/combat.js';
 import { craft, craftView } from '../../src/systems/crafting.js';
 import { buyUpgrade, upgradeView } from '../../src/systems/progression.js';
 import { doResearch, needsOf, researchView, study } from '../../src/systems/research.js';
@@ -50,8 +54,16 @@ import { readerChoice } from './battleBots.mjs';
  *    and when it is reached below Surging (`exitPlan`);
  *  - `leaveAt`: a site met with the Wake this far below `turnAt` (or less)
  *    is left be when it holds nothing the Workshop wants (sceneChoice).
+ *  - `dare`: the hardest reading (systems/threat.js) of the Stair-warden
+ *    it will go down the stair to (`campaignGoal`);
+ *  - `keeper`: the build it wants before it sets out for a keeper of the
+ *    stair's seals: this much maximum health and this many techniques
+ *    mastered. Not the threat word: that reads every keeper as beyond
+ *    nearly any build (it counts plain strikes, and a keeper is made to
+ *    shrug those off), though the battle lab's built deck beats all three.
  * Every strategy sets out from the attuned waystone farthest from the
- * sanctuary, as a player would once they have one (`setOutFrom`).
+ * sanctuary, as a player would once they have one, or from the one nearest
+ * what it has set out for (`setOutFrom`).
  */
 /** The share of health at which an explorer sets on a wary beast beside it (the `attack` action). */
 const WARY_HEALTH = 0.7;
@@ -59,9 +71,9 @@ const WARY_HEALTH = 0.7;
 const WARY_REACH = 3;
 
 export const STRATEGIES = Object.freeze({
-  cautious: Object.freeze({ id: 'cautious', turnAt: 60, homeHealth: 0.5, harmShare: 0.2, rush: false, holdHealth: 0.8, leaveAt: 10 }),
-  greedy: Object.freeze({ id: 'greedy', turnAt: 100, homeHealth: 0.3, harmShare: 0.5, rush: false, holdHealth: 0.6, leaveAt: 15 }),
-  rusher: Object.freeze({ id: 'rusher', turnAt: 110, homeHealth: 0.3, harmShare: 0.5, rush: true, holdHealth: 0.5, leaveAt: 15 }),
+  cautious: Object.freeze({ id: 'cautious', turnAt: 60, homeHealth: 0.5, harmShare: 0.2, rush: false, holdHealth: 0.8, leaveAt: 10, dare: 'fair', keeper: Object.freeze({ health: 40, mastered: 6 }) }),
+  greedy: Object.freeze({ id: 'greedy', turnAt: 100, homeHealth: 0.3, harmShare: 0.5, rush: false, holdHealth: 0.6, leaveAt: 15, dare: 'dangerous', keeper: Object.freeze({ health: 36, mastered: 4 }) }),
+  rusher: Object.freeze({ id: 'rusher', turnAt: 110, homeHealth: 0.3, harmShare: 0.5, rush: true, holdHealth: 0.5, leaveAt: 15, dare: 'dangerous', keeper: Object.freeze({ health: 32, mastered: 3 }) }),
 });
 
 /** The healing items in `inventory`, biggest heal first. */
@@ -113,17 +125,18 @@ const seenEnemyAt = (game, h) => (game.memory.isVisible(h) ? game.enemies.at(h) 
 
 /**
  * Sites the explorer never opens on its way: an attuned waystone (its hold, won, ends the
- * expedition; a player keeps it for when they mean to leave) and the pass (the sim
- * doesn't take on its guardian). Neither is ever spent, so they would pull it forever.
+ * expedition; a player keeps it for when they mean to leave) and the pass, unless the
+ * stair is what it set out for (`goal`: campaignGoal). Neither is ever spent, so they would pull it forever.
  * A waystone not yet attuned is touched on the way, as any site is: that attunes it,
  * and the expedition goes on.
  */
-const skippedSite = (game, h) => {
+const skippedSite = (game, h, goal = null) => {
   const type = game.world.poiAt?.(h)?.type;
   // Heartfall: a field's heart is not spent by looking at it (only by lifting its Heart), so it is looked at once
   // an expedition (`tally.heartsOpened`, systems/pois.js) and then left.
   if (type === 'anomaly') return !!game.expedition?.tally?.heartsOpened?.includes(`${h.q},${h.r}`);
-  return type === 'pass' || (type === 'waystone' && isAttuned(game, h));
+  if (type === 'pass') return !(goal?.kind === 'stair' && !isPassOpen(game) && dares(goal.strategy, wardenThreat(game)));
+  return type === 'waystone' && isAttuned(game, h);
 };
 
 /** Wake-cheapest costs (in Wake units) from the player to every reachable known hex (seen enemies' hexes avoided). */
@@ -160,29 +173,82 @@ const isFrontier = (game, h) => DIRECTIONS.some((_, i) => {
  * unfinished project's next level asks for, among those whose other needs
  * (lore read, research done, relics known) are already met.
  */
-function researchWant(game, resource) {
-  let most = 0;
+const researchWant = (game, resource, wants = researchWants(game)) => wants.get(resource) ?? 0;
+
+/**
+ * Every resource a project could use, with how many (`researchWant`). Asking the Workshop is the dearest
+ * thing the explorer does, so one answer serves a whole choice of target (`pickTarget`).
+ */
+function researchWants(game) {
+  const most = new Map();
   for (const id of PROJECT_IDS) {
     const needs = needsOf(game, id);
     if (!needs || needs.some((n) => n.kind !== 'item' && n.have < n.need)) continue;
-    for (const n of needs) if (n.kind === 'item' && n.id === resource) most = Math.max(most, n.need);
+    for (const n of needs) if (n.kind === 'item') most.set(n.id, Math.max(most.get(n.id) ?? 0, n.need));
   }
   return most;
 }
 
 /** Worth gathering: under what the bot wants (for crafting, the road, or the next project), and (data/items.js `carry`) room for it in the pack. */
-const wanted = (game, resource) => countOf(game.player.inventory, resource) < Math.max(WANT[resource] ?? 0, researchWant(game, resource))
+const wanted = (game, resource, wants) => countOf(game.player.inventory, resource) < Math.max(WANT[resource] ?? 0, researchWant(game, resource, wants))
   && roomFor(game.player.inventory, resource) > 0;
+
+// ---------------------------------------------------------------- the campaign
+
+/** Would `strategy` set out for a fight that reads `threat`? */
+const dares = (strategy, threat) => !!strategy?.dare && THREATS.indexOf(threat) <= THREATS.indexOf(strategy.dare);
+
+/** How the pass's guardian reads now (systems/threat.js), with the health the seals broken leave it (systems/keepers.js). */
+export function wardenThreat(game) {
+  const type = POI_TYPES.pass?.guardian;
+  const def = ENEMY_TYPES[type];
+  if (!def) return 'beyond';
+  return threatOf(game, { type, health: wardenHealth(game, def.health), maxHealth: def.health, elite: [] });
+}
+
+/** How strong the wanderer is, as one number: what a keeper that beat it is measured against before it is tried again. */
+export const strengthOf = (game) => {
+  const { attack, defense } = playerStats(game.player);
+  return game.player.maxHealth + 2 * (attack + defense) + 2 * (game.progress.mastered ?? []).length;
+};
+
+/**
+ * What an expedition sets out for, beyond exploring: the game's own goal (docs/THE_CENTRE.md).
+ *  - With the seals the stair needs broken: the stair, when its warden reads within the strategy's `dare`.
+ *  - Else (or while the warden reads too hard, for the spare seal that weakens it): the nearest keep still
+ *    held, once the build is what the strategy wants for a keeper (`keeper`). A keeper that beat it or
+ *    drove it off (`lost`: `{ type: strengthOf then }`, kept by the run) is left until it is stronger.
+ *    The bot builds no deck against a keeper's weakness, so its fights are a deck met as it happens to be.
+ * `{ kind: 'stair' | 'keep', at, enemy, strategy }`, or null: nothing it is ready for, the stair is open,
+ * or the world has no pass. It is asked once, as the expedition sets out (in full health).
+ */
+export function campaignGoal(game, strategy, from = game.player.position, lost = {}) {
+  const stair = game.world.pass?.at ?? game.world.pass;
+  if (!strategy?.dare || !stair || isPassOpen(game)) return null;
+  const seals = sealsOf(game);
+  if (seals.won >= seals.needed && dares(strategy, wardenThreat(game))) {
+    return { kind: 'stair', at: { q: stair.q, r: stair.r }, enemy: POI_TYPES.pass.guardian, strategy };
+  }
+  const ready = game.player.maxHealth >= strategy.keeper.health && (game.progress.mastered ?? []).length >= strategy.keeper.mastered;
+  if (!ready) return null;
+  const strength = strengthOf(game);
+  const keep = keepersOf(game).filter((e) => e.health > 0 && !(lost[e.type] >= strength))
+    .sort((a, b) => hexDistance(a.site, from) - hexDistance(b.site, from) || (a.type < b.type ? -1 : 1))[0];
+  return keep ? { kind: 'keep', at: { q: keep.site.q, r: keep.site.r }, enemy: keep.type, strategy } : null;
+}
 
 /**
  * The next exploration target: the nearest remains it left where it fell, if
  * they can be reached; else the cheapest frontier hex (or, for the
  * rusher, the one farthest out for its cost), with a pull towards unused
  * places and wanted resource nodes. Null when nothing is left to explore.
+ * With a `goal` (campaignGoal): the hex beside it once one can be reached; until then the frontier is
+ * scored by how much nearer the goal it is than here, so the fog is opened towards it.
  */
-function pickTarget(game, strategy) {
+function pickTarget(game, strategy, goal = null) {
   const home = game.world.sanctuary;
   const dist = costsFrom(game);
+  const wants = researchWants(game);
   // What was left where it fell comes first, as it would for a player: of every set of remains still
   // out there, the hex beside one (or on it) that is cheapest to reach.
   const fallen = remainsOf(game).filter((r) => r.expedition < game.expedition.number).map((r) => r.at);
@@ -191,16 +257,21 @@ function pickTarget(game, strategy) {
       .sort((a, b) => a.cost - b.cost)[0];
     if (by) return by.h;
   }
+  if (goal) {
+    const beside = DIRECTIONS.map((_, i) => dist.get(hexKey(hexNeighbor(goal.at, i)))).filter((d) => d && d.cost > 0).sort((a, b) => a.cost - b.cost)[0];
+    if (beside) return beside.h;
+  }
+  const goalFar = goal ? hexDistance(game.player.position, goal.at) : 0;
   let best = null;
   for (const { h, cost } of dist.values()) {
     if (cost === 0) continue;
     let score = Infinity;
-    if (isFrontier(game, h)) score = strategy.rush ? cost - 3 * hexDistance(h, home) : cost;
+    if (isFrontier(game, h)) score = goal ? cost + 3 * (hexDistance(h, goal.at) - goalFar) : strategy.rush ? cost - 3 * hexDistance(h, home) : cost;
     for (const at of [h, ...DIRECTIONS.map((_, i) => hexNeighbor(h, i))]) {
       const poi = game.world.poiAt?.(at);
-      if (poi && game.memory.isKnown(at) && !skippedSite(game, at) && poi.uses > game.changes.poiUsesTaken(at)) score = Math.min(score, cost - 8);
+      if (poi && game.memory.isKnown(at) && !skippedSite(game, at, goal) && poi.uses > game.changes.poiUsesTaken(at)) score = Math.min(score, cost - 8);
       const node = game.world.resourceAt?.(at);
-      if (node && game.memory.isKnown(at) && wanted(game, node.resource) && node.uses > game.changes.gathersTaken(at)) {
+      if (node && game.memory.isKnown(at) && wanted(game, node.resource, wants) && node.uses > game.changes.gathersTaken(at)) {
         score = Math.min(score, cost - 4);
       }
     }
@@ -247,9 +318,16 @@ export function exitPlan(game, strategy, tried = new Set()) {
   return best ?? home;
 }
 
-/** Where to set out from: the attuned waystone farthest from the sanctuary, else the sanctuary (null). */
-export function setOutFrom(game) {
+/**
+ * Where to set out from: the attuned waystone farthest from the sanctuary, else the sanctuary (null).
+ * With a `goal` (campaignGoal): whichever of them, the sanctuary included, is nearest it.
+ */
+export function setOutFrom(game, goal = null) {
   const s = game.world.sanctuary;
+  if (goal) {
+    const near = attunedOf(game).sort((a, b) => hexDistance(a, goal.at) - hexDistance(b, goal.at) || a.r - b.r || a.q - b.q)[0];
+    return near && hexDistance(near, goal.at) < hexDistance(s, goal.at) ? near : null;
+  }
   return attunedOf(game).sort((a, b) => hexDistance(b, s) - hexDistance(a, s) || a.r - b.r || a.q - b.q)[0] ?? null;
 }
 
@@ -257,9 +335,12 @@ export function setOutFrom(game) {
 
 /**
  * The world-map player for one expedition. `next(game)` gives the next
- * action; `note(result)` tells it what happened.
+ * action; `note(result)` tells it what happened. `goal`: what it set out
+ * for (campaignGoal), if anything. It is given up for the expedition once a
+ * fight has been had there, or once it stands beside it and won't start one
+ * (it is hurt, or the reading has turned), and then it explores as ever.
  */
-export function createExplorer(strategy) {
+export function createExplorer(strategy, { goal = null } = {}) {
   let mode = 'explore';
   let target = null;
   let path = [];
@@ -353,8 +434,15 @@ export function createExplorer(strategy) {
       // (Not a waystone or the pass: `skippedSite`.)
       // Nor a held site whose guard reads beyond it, or dangerous while it is hurt (systems/threat.js).
       const hurt = game.player.health < 0.7 * game.player.maxHealth;
-      const poi = interactOptions(game).find((o) => !skippedSite(game, o.at) && !(o.guard && (o.guard.threat === 'beyond' || (hurt && o.guard.threat === 'dangerous'))));
-      if (poi) return { type: 'interact', at: poi.at };
+      // (The keep it set out for is fought for whatever its keeper reads, in good health: `campaignGoal`.)
+      const poi = interactOptions(game).find((o) => !skippedSite(game, o.at, goal) && (goal?.kind === 'keep' && hexEquals(o.at, goal.at) ? !hurt
+        : !(o.guard && (o.guard.threat === 'beyond' || (hurt && o.guard.threat === 'dangerous')))));
+      if (poi) {
+        if (goal && hexEquals(poi.at, goal.at)) { goal = null; path = []; }
+        return { type: 'interact', at: poi.at };
+      }
+      // Beside what it set out for, and not starting it: given up for today.
+      if (goal && hexDistance(here, goal.at) <= 1) { goal = null; path = []; }
       const node = gatherOptions(game).find((n) => wanted(game, n.node.resource));
       if (node) return { type: 'gather', at: node.at };
       // A wary beast beside it (systems/enemies.js shiesFrom: one that reads "beneath you" and won't start the
@@ -376,7 +464,7 @@ export function createExplorer(strategy) {
         } else if (!path.length) quarry = null;
       }
       if (!path.length) {
-        target = pickTarget(game, strategy);
+        target = pickTarget(game, strategy, goal);
         if (!target) { headHome(game, 'explored'); return next(game); }
         const r = routeTo(game, target);
         path = r.status === 'ok' ? r.path : [];
@@ -459,6 +547,13 @@ export function sceneChoice(game, { mastery = true, strategy = null } = {}) {
     return { type: 'eventPick', choice: at >= 0 ? at : 0 };
   }
   const event = sceneEvent(game);
+  // The cliff stair (data/events/pass.js): down it, and so into the fight with its warden, only when the seals
+  // are broken and the warden reads within what the strategy dares; else back.
+  const down = event.options.findIndex((o) => o.requires?.seals !== undefined);
+  if (down >= 0) {
+    const can = optionsOf(event, eventContextOf(game)).find((o) => o.index === down)?.available;
+    return { type: 'eventChoose', option: can && dares(strategy, wardenThreat(game)) ? down : event.options.length - 1 };
+  }
   // A warden door: the sim doesn't read the marks, so it never guesses.
   if (event.puzzle === 'door') return { type: 'eventChoose', option: event.options.findIndex((o) => o.speak === undefined) };
   const options = optionsOf(event, eventContextOf(game)).filter((o) => o.available);
@@ -466,7 +561,8 @@ export function sceneChoice(game, { mastery = true, strategy = null } = {}) {
   // The Workshop's wants first: an option that gives what a project still needs (an anomaly sample,
   // mostly), else one that studies a kind not yet studied.
   const effectsOf = (o) => event.options[o.index].outcomes.flatMap((x) => x.effects);
-  const forResearch = options.find((o) => effectsOf(o).some((e) => e.items && Object.keys(e.items).some((id) => countOf(game.player.inventory, id) < researchWant(game, id))));
+  const wants = researchWants(game);
+  const forResearch = options.find((o) => effectsOf(o).some((e) => e.items && Object.keys(e.items).some((id) => countOf(game.player.inventory, id) < researchWant(game, id, wants))));
   const studies = options.find((o) => effectsOf(o).some((e) => e.study && !(game.progress.studied ?? []).includes(e.study)));
   // Leaving it be (systems/sites.js LEAVE_OPTION): the Wake settles, the site is forgone.
   const leave = options.find((o) => effectsOf(o).some((e) => 'settle' in e));

@@ -24,7 +24,7 @@ The game saves after every turn. The Menu shows the world seed, makes a new worl
 
 ES modules don't load from `file://` URLs, so serve the folder over HTTP.
 
-**With Node.js 18+ (no install step):**
+**With Node.js 20.6+ (no install step):**
 
 ```sh
 npm start            # serves on http://localhost:8080/
