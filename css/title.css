@@ -26,10 +26,16 @@
   -webkit-user-select: none;
 }
 .start-dialog::backdrop { background: transparent; }
+/* While the menu covers the screen the map under it is not shown at all: on an Android tablet the map's
+   WebGL canvas, redrawn behind an opaque menu, made the whole screen flicker. It is back the moment the
+   menu starts to go, so the menu still fades away over the map. */
+:root:has(.start-dialog[open]) .world-canvas { visibility: hidden; }
 
 /* ------------------------------------------------------------- the painting behind */
 .title-art { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.title-art__scene { position: absolute; inset: 0; display: block; width: 100%; height: 100%; filter: saturate(0.9) brightness(0.8); }
+/* (The light is taken down by the shade over it, not by a filter on the painting: a filtered picture that is
+   also scaled every frame flickered on an Android tablet's GPU.) */
+.title-art__scene { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 /* The painting with its lights lies over the painting alone, and is empty until the game has it. */
 .title-art__scene--living:empty { opacity: 0; }
 /* Dark where the words are (the sky above, the ground below) and round the edges; the stone and its rune are left lit. */
@@ -37,6 +43,8 @@
   position: absolute;
   inset: 0;
   background:
+    /* A fifth of the light off the whole painting (what `brightness(0.8)` on it did). */
+    linear-gradient(rgba(4, 7, 6, 0.2), rgba(4, 7, 6, 0.2)),
     radial-gradient(ellipse 115% 85% at 50% 44%, transparent 34%, rgba(5, 9, 8, 0.74) 100%),
     linear-gradient(180deg,
       rgba(6, 11, 10, 0.9) 0%, rgba(6, 11, 10, 0.62) 20%, rgba(6, 11, 10, 0.12) 38%,
@@ -249,7 +257,8 @@
   .start-dialog[open] { opacity: 1; transition: none; }
   .start-dialog:not([open]) { pointer-events: none; }
 
-  .start-dialog[open] .title-art__scene { animation: title-drift 44s ease-in-out infinite alternate; }
+  /* Each painting is its own layer, drawn once and moved by the compositor: the drift never redraws it. */
+  .start-dialog[open] .title-art__scene { animation: title-drift 44s ease-in-out infinite alternate; will-change: transform, scale, translate; }
   .start-dialog[open] .title-art__motes i { animation: title-mote var(--dur, 20s) linear var(--delay, 0s) infinite; }
   .start-dialog[open] .title-mark { animation: title-wake 2.6s var(--ease-out) 0.15s both; }
   .start-dialog[open] .title-rule { animation: title-rule 1.5s var(--ease-out) 1s both; }
