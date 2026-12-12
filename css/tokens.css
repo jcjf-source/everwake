@@ -1,0 +1,148 @@
+/*
+ * Everwake — Design Tokens (single source of truth).
+ * Aesthetic: Northern Wilderness Tabletop Diorama — matte faceted slate,
+ * aged brass, Mist Verdigris secondary accent, weathered mineral rarities,
+ * warm parchment ink, and crisp 2/4/6px architectural geometry.
+ */
+
+/* ---------------------------------------------------------------- Typography */
+/* Display face: Crimson Text (SIL OFL, assets/fonts/OFL-CrimsonText.txt), patched with tabular numerals. */
+@font-face { font-family: "Crimson Text"; src: url("../assets/fonts/CrimsonText-Regular.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Crimson Text"; src: url("../assets/fonts/CrimsonText-Italic.woff") format("woff"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Crimson Text"; src: url("../assets/fonts/CrimsonText-SemiBold.woff") format("woff"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Crimson Text"; src: url("../assets/fonts/CrimsonText-Bold.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+
+/* UI instrument face: Instrument Sans (SIL OFL, assets/fonts/OFL-InstrumentSans.txt), variable weight 400–700. */
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("../assets/fonts/InstrumentSans-Variable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* ---- Surfaces & World Grounds ---- */
+  --ink: #0b110f;
+  --slate-0: #111815;
+  --slate: #18211d;
+  --slate-hi: #232f29;
+  --moss: #3f5243;
+
+  /* ---- 4-Step Warm Parchment & Fog Ink Scale ---- */
+  --cream-50: #fff6de;
+  --cream-100: #f4ebd4;
+  --parchment: #e5dcc5;
+  --fog: #a0aca5;
+  --fog-dim: #738079;
+
+  /* ---- Primary Accent: Aged Brass / Antique Gold ---- */
+  --gold-300: #e8cb84;
+  --gold-400: #d9bc74;
+  --gold-500: #c4a356;
+  --gold-700: #876c32;
+  --gold: var(--gold-500);
+  --gold-hi: var(--gold-300);
+  --gold-line: rgba(196, 163, 86, 0.42);
+  --gold-hair: rgba(196, 163, 86, 0.22);
+
+  /* ---- Signature Secondary Accent: Mist Verdigris (Waystones, Insight, Discovery) ---- */
+  --mist-300: #9ed4cc;
+  --mist-500: #74ada5;
+  --mist-700: #46736c;
+  --mist-line: rgba(116, 173, 165, 0.4);
+  --mist-bg: rgba(116, 173, 165, 0.12);
+
+  /* ---- Lines & Subtle Dividers ---- */
+  --line: rgba(160, 172, 165, 0.2);
+  --line-dim: rgba(160, 172, 165, 0.13);
+
+  /* ---- Semantic & Combat Tones ---- */
+  --danger-300: #f0b9a8;
+  --danger-500: #e0604e;
+  --danger-bg: #2a1614;
+  --danger-edge: #8a4a3c;
+
+  --tone-gain: #8ec48a;
+  --tone-loss: #eb8978;
+  --tone-wake: #eab868;
+  --tone-settle: #9ec0d4;
+  --tone-fight: #ee9e7e;
+  --tone-plain: #d8d2c0;
+  --tone-mist: var(--mist-300);
+
+  /* ---- Weathered Northern-Mineral Gear Rarities ---- */
+  --rarity-common: #a4ada7;
+  --rarity-uncommon: #7ea87e;
+  --rarity-rare: #6e98b8;
+  --rarity-epic: #9d84c4;
+  --rarity-legendary: #dba44e;
+
+  /* ---- Tabletop Craft Surfaces & Bevels ---- */
+  --craft-slate-top: #26312b;
+  --craft-slate-bot: #161e1a;
+  --craft-plate: linear-gradient(135deg, #24302a 0 46%, #1b241f 46%);
+  --craft-plate-hover: linear-gradient(135deg, #2d3b34 0 46%, #232f29 46%);
+  --craft-plate-deep: linear-gradient(180deg, #1d2621 0%, #121916 100%);
+  --craft-plate-primary: linear-gradient(135deg, rgba(54, 48, 31, 0.95) 0 46%, rgba(32, 29, 20, 0.97) 46%);
+  --craft-obsidian: #080d0b;
+  --craft-brass: var(--gold-500);
+  --craft-brass-hi: var(--gold-300);
+  --craft-brass-dim: var(--gold-line);
+  --craft-brass-hair: var(--gold-hair);
+  --craft-pewter-hi: rgba(210, 218, 212, 0.15);
+  --craft-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  --craft-frame:
+    inset 0 1px 0 rgba(244, 235, 212, 0.11),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.65),
+    inset 0 0 0 3px #111714,
+    inset 0 0 0 4px var(--craft-brass-hair),
+    0 0 0 1px var(--craft-obsidian),
+    0 8px 22px rgba(0, 0, 0, 0.55);
+  --craft-key:
+    inset 1px 1px 0 var(--craft-pewter-hi),
+    inset 0 -2px 0 rgba(7, 11, 9, 0.65),
+    0 2px 0 var(--craft-obsidian),
+    0 4px 10px rgba(0, 0, 0, 0.45);
+  --panel: var(--craft-plate-deep);
+  --grad-primary: linear-gradient(180deg, #e3c780, #b8964c);
+  --surface-hover: rgba(196, 163, 86, 0.09);
+
+  /* ---- Tightened Architectural Corners ---- */
+  --r-xs: 2px;        /* bars, recessed troughs, inner bevels */
+  --r-sm: 4px;        /* buttons, chips, inputs, carved tags */
+  --r-md: 5px;        /* cards, slots, rows, tiles, HUD plaques */
+  --r-lg: 6px;        /* dialogs, full panels */
+  --r-pill: 4px;      /* unified carved tag radius (circles still use 50%) */
+
+  /* ---- Elevation & Focus ---- */
+  --elev-1: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --elev-2: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --elev-3: 0 18px 48px rgba(0, 0, 0, 0.6);
+  --elev-card: 0 8px 18px rgba(0, 0, 0, 0.72);
+  --glow-focus: 0 0 0 2px var(--gold-300);
+
+  /* ---- Motion ---- */
+  --dur-fast: 120ms;
+  --dur-med: 240ms;
+  --dur-slow: 480ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+
+  /* ---- Typography Scale & Roles ---- */
+  --font-display: "Crimson Text", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-ui: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-xs: 0.8rem;    /* small capitals labels, metadata */
+  --fs-s: 0.9rem;     /* details, chips, numbers on plates */
+  --fs-m: 1rem;       /* body & standard controls */
+  --fs-l: 1.2rem;     /* choice labels, subheads */
+  --fs-xl: 1.4rem;    /* section headings */
+  --fs-xxl: 1.75rem;  /* dialog & arrival titles */
+  --track-caps: 0.14em;
+  --track-display: 0.04em;
+
+  /* ---- Touch & Interaction ---- */
+  --tap: 2.75rem;     /* minimum interactive height: 44px on a phone, scaled on desktop */
+  --btn-disabled-opacity: 0.72;
+}

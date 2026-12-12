@@ -133,7 +133,7 @@
 /* An elite's affix: a gold badge, read before its statuses. */
 .battle-tag[data-affix] { background: #3a2c10; color: #ffd27a; border: 1px solid rgba(240, 178, 62, 0.85); }
 /* A status: its glyph and its number, no word (a tap or a hover says what it does). */
-.battle-tag--icon { gap: 2px; padding: 2px 6px; font-size: var(--fs-m); font-weight: 700; line-height: 1; border-radius: 999px; }
+.battle-tag--icon { gap: 2px; padding: 2px 6px; font-size: var(--fs-m); font-weight: 700; line-height: 1; border-radius: var(--r-sm); }
 .battle-tag--icon .battle-tag__glyph { width: 1.15em; height: 1.15em; }
 .battle-tag[data-tag="Armour"] { background: #2e3436; color: #d5dcdc; }
 .battle-tag--icon:empty, .battle-tag--trait { padding-inline: 4px; }
