@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The main menu on an Android tablet
+Reported from a 10-inch Xiaomi tablet in Chrome: the main menu flickered badly (the map in play was fine). Not reproduced here (headless Chrome is steady), so this is the likely cause removed, to be confirmed on the tablet.
+- **The map is not shown under the menu** (`:root:has(.start-dialog[open]) .world-canvas`, css/title.css): its WebGL canvas was redrawn behind an opaque full-screen menu. It is visible again the moment the menu starts to go.
+- **The painting has no filter, and its drift is the compositor's**: the light is taken down by the shade over it (a flat fifth of black, in place of `brightness(0.8)`; the slight desaturation is gone), and each painting is a layer of its own (`will-change`), drawn once.
+
 ### Remains that wait, insight that grows, waystones that keep it
 From a playtest: you either went back to the sanctuary often, or went far, fell, raced back to your remains and fell again when you reached them.
 - **Every set of remains is kept.** A new fall leaves its own remains and no longer destroys the older ones, so falling on the way back loses nothing they held. Each is marked on the map and listed at the gate; remains on the same hex are taken back together.
