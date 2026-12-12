@@ -96,6 +96,15 @@ const BUILT = Object.freeze({
   },
 });
 
+/**
+ * The built deck as it comes to the stair now: two keepers of its seals beaten on the way (data/enemies.js
+ * `keeper`), so two epic techniques and two champion's pieces of gear the richer (here +1 attack and +1 armour).
+ */
+const SEALED = Object.freeze({
+  ...BUILT, name: 'sealed', attack: BUILT.attack + 1, defense: BUILT.defense + 1,
+  cards: { ...BUILT.cards, killingRhythm: 1, hollowOut: 1 },
+});
+
 /** Everything permanent and nothing built this run: every level of Survivor, good gear, and only the gear's cards. */
 const UPGRADED = Object.freeze({
   name: 'upgraded', health: 40, attack: 7, defense: 2, weapon: 'shortSword', rules: RING_MAIL, pack: { healingPotion: 3 },
@@ -166,6 +175,8 @@ const MATCHUPS = [
   [BUILT, 'deep', ['stairWarden']],
   [BUILT, 'deep', ['stairWarden:band2']],
   [BUILT, 'deep', ['stairWarden:band4']],
+  [SEALED, 'deep', ['stairWarden']],
+  [SEALED, 'deep', ['stairWarden:band4']],
 ];
 
 /**

@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Stair-warden: 187 health
+- **The Stair-warden has 187 health (was 170).** At 170 a merely upgraded wanderer with no deck won half its fights in the lab (the reader bot, quiet Wake); the aim is 20% or less. At 187 (100 seeds): starter 0%, upgraded 5%, geared 22%, a built deck 100% quiet and 83% at Breaking. Its ward is unchanged: a larger one (22 and 28) halved a built deck's wins at Breaking.
+- **Lab:** a `sealed` deck in the main table: the built deck with what two keepers of the stair's seals give (two epic techniques, +1 attack, +1 armour). It beats the warden every time, losing 3 health quiet and 11 at Breaking, so the warden is still too easy for a wanderer who has broken two seals and plays well. Not changed here.
+- The older figure of 98% for an upgraded wanderer was from before the lab fixes of PR #103.
+
 ### A loot bench
 - **For development: `tools/browser/loot.html` opens any find by hand.** Choose where it is found (a chest, ruins, a cave, a camp, a shrine, an anomaly, a lead, on the way, after a fight), what it gave (a strongbox, a reliquary, a satchel, materials), how far out, and the best thing inside, and the game's own panel opens it, with its sounds; gear that arrives with no pick shows its title over the map. It can run at a half, a quarter or a tenth of the speed and on phone-sized screens, and lists what the opening was planned to be beside what happened and when. Nothing in the game changed.
 

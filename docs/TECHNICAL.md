@@ -951,7 +951,7 @@ Three minibosses that stand between a wanderer and the Stair-warden. Asked for b
 
   The matching deck wins in about half the turns. Every deck built round one kind of harm can break two seals. Two things are off the aim of "slow, never shut" and are left for a playtest to judge: a deck with nothing but Bleed can't beat the Iron-keeper (it needs a spell, Burn or a piercing blow), and the Stone-keeper falls to any deck that strikes, a plan or none.
 - **Versions:** `SAVE_VERSION` 44, `ENEMY_LAYOUT_VERSION` 8 (older saves are refused, as ever).
-- **Not done:** the expedition bot does not know the keeps or the seals (`tools/sim/policy.mjs` only counts a keeper's fight as a hard one), so the expedition sim never opens the stair; the Stair-warden's own numbers are untouched and still out of band.
+- **Not done:** the expedition bot does not know the keeps or the seals (`tools/sim/policy.mjs` only counts a keeper's fight as a hard one), so the expedition sim never opens the stair; the Stair-warden's health went to 187 the same day (see the changelog); against a deck that has broken two seals it is still too easy.
 - Tests: `tests/keepers.test.js` (15); the guardian tests break the seals first (`atThePass`).
 
 ### The gear loot generator (2026-11-30)

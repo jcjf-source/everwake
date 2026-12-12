@@ -138,7 +138,8 @@ export const ENEMY_DEFS = [
     // The ward stops its bleeding (`staunch`), so stacked Bleed alone can't wear it down; hurt, each ward
     // also adds 2 attack (`rage`), so a slow fight that only outlasts it is lost (tools/sim/battles.mjs).
     id: 'stairWarden', name: 'Stair-warden', guardian: true,
-    health: 170, attack: 13, defense: 2,
+    // 187 (was 170, 2026-12-12): at 170 a merely upgraded wanderer with no deck won half its fights by the lab's reader.
+    health: 187, attack: 13, defense: 2,
     pattern: [{ kind: 'guard', name: 'raiseWard', block: 18, staunch: 9 }, attack({ name: 'hammer', behind: true, more: 10 }), attack()],
     phases: [{
       below: 0.5,
