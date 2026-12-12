@@ -313,20 +313,57 @@ function wisp() {
   ];
 }
 
-function husk() {
-  const stone = C(118, 128, 124);
-  const dark = C(70, 78, 76);
-  const shine = C(160, 214, 206);
+/** `look` (optional): `{ stone, dark, shine, shield }` colours in place of the husk's own (the keepers of the stair's seals). */
+function husk(look = {}) {
+  const stone = look.stone ?? C(118, 128, 124);
+  const dark = look.dark ?? C(70, 78, 76);
+  const shine = look.shine ?? C(160, 214, 206);
   return [
     part(cone(0.17, 0.56, 0, 0.28, 0, { seg: 7 }), stone),
     part(ico(0.13, 0.07, 0.12, 0, 0.52, 0), stone),
     part(box(0.1, 0.12, 0.1, 0, 0.64, 0), dark),
     part(box(0.012, 0.016, 0.07, 0.051, 0.65, 0), shine, 1),
-    part(box(0.04, 0.42, 0.28, 0.17, 0.32, 0), C(92, 100, 96)),
+    part(box(0.04, 0.42, 0.28, 0.17, 0.32, 0), look.shield ?? C(92, 100, 96)),
     part(box(0.045, 0.44, 0.03, 0.17, 0.32, 0.14), dark),
     part(box(0.045, 0.44, 0.03, 0.17, 0.32, -0.14), dark),
     part(box(0.012, 0.13, 0.05, 0.193, 0.36, 0), shine, 0.8),
     part(cyl(0.03, 0.03, 0.2, 0.09, 0.4, 0.08, { seg: 5, rz: -0.9 }), stone),
+  ];
+}
+
+/**
+ * The keepers of the stair's seals (data/enemies.js `keeper`): each a husk in its own colours, drawn a tenth
+ * larger, with one thing of its own. Built here only: they are not yet in the Blender pack (tools/blender).
+ */
+/** The Iron Keeper: dark iron mail with nothing in it (no light in the hood), and a hammer head-down beside it. */
+function ironKeeper() {
+  const iron = C(96, 104, 116);
+  return [
+    ...husk({ stone: iron, dark: C(46, 50, 58), shine: C(120, 128, 140), shield: C(72, 78, 88) }),
+    part(cyl(0.014, 0.014, 0.5, 0.05, 0.27, 0.2, { seg: 5 }), C(86, 66, 46)),
+    part(box(0.16, 0.08, 0.08, 0.05, 0.05, 0.2), C(60, 64, 70)),
+  ];
+}
+
+/** The Stone Keeper: a warden gone to stone, pale and unlit, on a low plinth of the same stone. */
+function stoneKeeper() {
+  const stone = C(150, 146, 134);
+  return [
+    ...husk({ stone, dark: C(112, 108, 98), shine: C(170, 166, 152), shield: C(132, 128, 116) }),
+    part(cyl(0.22, 0.24, 0.05, 0, 0.025, 0, { seg: 7 }), C(124, 120, 110)),
+  ];
+}
+
+/** The Thorn Keeper: a husk the briar has grown through, green, with thorns standing out of its back and hood. */
+function thornKeeper() {
+  const briar = C(74, 104, 66);
+  const thorn = C(52, 70, 44);
+  return [
+    ...husk({ stone: C(92, 120, 84), dark: C(54, 72, 50), shine: C(196, 220, 150), shield: briar }),
+    part(cone(0.03, 0.2, -0.12, 0.5, 0.05, { seg: 5, rz: 0.9 }), thorn),
+    part(cone(0.03, 0.18, -0.13, 0.36, -0.06, { seg: 5, rz: 1.1 }), thorn),
+    part(cone(0.025, 0.1, -0.03, 0.71, 0.03, { seg: 5, rz: 0.3 }), thorn),
+    part(cone(0.025, 0.14, -0.1, 0.24, 0.1, { seg: 5, rz: 1.2 }), thorn),
   ];
 }
 
@@ -927,6 +964,9 @@ const BUILDERS = Object.freeze({
   bear,
   wisp,
   husk,
+  ironKeeper,
+  stoneKeeper,
+  thornKeeper,
   stairWarden,
   pass: () => pass(true),
   passOpen: () => pass(false),
@@ -984,6 +1024,7 @@ const NODE = 1.75;
 export const MODEL_SCALE = Object.freeze({
   player: CREATURE, wolf: CREATURE, hound: CREATURE * 1.35, boar: CREATURE, skeleton: CREATURE, adder: CREATURE,
   crows: CREATURE, bear: CREATURE, wisp: CREATURE, husk: CREATURE, stairWarden: CREATURE * 1.3,
+  ironKeeper: CREATURE * 1.1, stoneKeeper: CREATURE * 1.1, thornKeeper: CREATURE * 1.1,
   pass: SITE * 1.2, passOpen: SITE * 1.2,
   ruins: SITE, ruinsKeep: SITE * 1.3, ruinsWall: SITE * 1.3, ruinsWallLow: SITE * 1.3, ruinsColumn: SITE * 1.15, camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: 1, anomaly: SITE, anomalyDrift: HEART, anomalyStillwater: HEART, anomalyHollowLight: HEART, anomalyMirefog: HEART,
   sanctuary: 1, sanctuaryArch: 1, sanctuaryStones: 1, sanctuaryBrazier: 1,
@@ -1011,6 +1052,9 @@ export const MODEL_IDLE = Object.freeze({
   wisp: { breath: 0.03, hover: 0.05 },
   husk: { breath: 0.01, hover: 0 },
   stairWarden: { breath: 0.008, hover: 0 },
+  ironKeeper: { breath: 0.006, hover: 0 },
+  stoneKeeper: { breath: 0, hover: 0 },
+  thornKeeper: { breath: 0.02, hover: 0 },
   fishShoal: { breath: 0, hover: 0.015, spin: 0.55 },
   fishShoalB: { breath: 0, hover: 0.016, spin: 0.48 },
   fishShoalC: { breath: 0, hover: 0.013, spin: 0.65 },

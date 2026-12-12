@@ -35,7 +35,7 @@ import { createClock, advanceClock } from './clock.js';
 import { validateAction } from './actions.js';
 import { createWorldChanges } from '../world/worldChanges.js';
 import { createJournal } from '../systems/journal.js';
-import { discoverIn, sightIn, knowPass } from '../systems/pois.js';
+import { discoverIn, sightIn, knowPass, knowKeeps } from '../systems/pois.js';
 import { createEnemies } from '../systems/enemies.js';
 import { createProgress, insightFor } from '../systems/progression.js';
 import { questsIn } from '../systems/quests.js';
@@ -69,7 +69,8 @@ export function createGame(world) {
   game.expedition = createExpedition(game, 1);
   // W05: discovered once expedition 1 exists, so a site's event is drawn for it.
   // The pass out of the land is known from the first day.
-  const found = [...discoverIn(game, newly), ...sightIn(game), ...knowPass(game)];
+  // So are the keeps of the three keepers of its seals (systems/keepers.js).
+  const found = [...discoverIn(game, newly), ...sightIn(game), ...knowPass(game), ...knowKeeps(game)];
   appendLog(game, found);
   return game;
 }

@@ -33,6 +33,8 @@
  *    full (a `cardFound` event either way);
  *  - a guardian (data/enemies.js) that was not beaten leaves the map: it
  *    is back on its stair, whole, the next time its scene is opened;
+ *  - a keeper of the stair's seals that fell (systems/keepers.js) breaks its
+ *    seal: a `sealBroken { enemy, at, won, of, needed }` event;
  *  - a site's guard that fell (data/guards.js) earns a mastery: after the
  *    fight's technique pick, one technique in the deck can be mastered for
  *    good (systems/deck.js);
@@ -92,7 +94,8 @@ import { createBattle, battlePlayerFrom, battlePackFor, MAX_RULE } from './battl
 import { createEnemyReaction } from './enemies.js';
 import { chargeOf, enemyAttackOf } from './bands.js';
 import { raiseWake, settleWake } from './wake.js';
-import { GUARDIAN, WAKE } from '../data/expeditionTuning.js';
+import { GUARDIAN, KEEPERS, WAKE } from '../data/expeditionTuning.js';
+import { sealsOf } from './keepers.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { createConditionReaction, defeat, playerStats, coverAt } from './combat.js';
 import { takeItems, packFullEvent, removeItem, gearRule } from './inventory.js';
@@ -341,7 +344,8 @@ export function endBattle(game, turnEvents = []) {
   const noise = b.noise();
   // An elite or a champion that fell (data/elites.js): the technique offered for the fight is a better one, the best any of them earns.
   // A guardian that fell earns GUARDIAN.reward.
-  const reward = b.enemies().filter((e) => e.health <= 0).map((e) => (ENEMY_TYPES[e.type].guardian ? GUARDIAN.reward : rewardOf(e.affixes)))
+  // A keeper of the stair's seals earns KEEPERS.reward.
+  const reward = b.enemies().filter((e) => e.health <= 0).map((e) => (ENEMY_TYPES[e.type].guardian ? GUARDIAN.reward : ENEMY_TYPES[e.type].keeper ? KEEPERS.reward : rewardOf(e.affixes)))
     .reduce((best, r) => (r && RARITIES.indexOf(r) > RARITIES.indexOf(best) ? r : best), null);
   game.battle = null;
   // G14: charges spent in this battle, per card (the pouch still holds what it had when the battle began).
@@ -375,7 +379,10 @@ export function endBattle(game, turnEvents = []) {
       events.push({
         type: 'enemyDefeated', id: foe.id, enemy: foe.type, at: copy(foe.position), loot: taken, battle: true,
         affixes: [...(e.affixes ?? [])], guard: !!foe.site, guardian: !!ENEMY_TYPES[foe.type].guardian, maxHealth: e.maxHealth,
+        ...(ENEMY_TYPES[foe.type].keeper ? { keeper: true } : {}),
       });
+      // A keeper of the stair's seals (systems/keepers.js): its seal breaks with it, for good.
+      if (ENEMY_TYPES[foe.type].keeper && foe.site) events.push({ type: 'sealBroken', enemy: foe.type, at: copy(foe.site), ...sealsOf(game) });
       const full = packFullEvent(left, foe.position);
       if (full) events.push(full);
       // G12: a card it carried goes into the pouch (after the battle's charges are back), or is left behind.

@@ -24,6 +24,7 @@
  */
 import { REQUIREMENT_KINDS } from '../data/events.js';
 import { toolsOf } from './tools.js';
+import { sealsOf } from './keepers.js';
 
 /** @typedef {{ items: Record<string, number>, health: number, wake: number, tools: string[], relics: string[], knowledge: string[] }} EventContext */
 
@@ -43,6 +44,8 @@ export function eventContextOf(game) {
     relics: list(game.player?.relics).filter((r) => r && r.slotted).map((r) => r.id),
     // W12: lore fragments read count as knowledge (data/lore.js ids).
     knowledge: [...list(game.progress?.knowledge), ...list(game.progress?.lore)],
+    // The stair's seals (systems/keepers.js): the keepers fallen, and how many the world holds.
+    seals: sealsOf(game),
   };
 }
 
@@ -98,7 +101,8 @@ export function drawEvent(set, where, u32) {
 /**
  * What an option still needs, as a list (empty when it can be taken):
  * `{ kind: 'tool' | 'relic' | 'knowledge', id }`,
- * `{ kind: 'items', id, need, have }`, `{ kind: 'minHealth' | 'minWake', need, have }` or `{ kind: 'noHeart', id }`.
+ * `{ kind: 'items', id, need, have }`, `{ kind: 'minHealth' | 'minWake', need, have }`, `{ kind: 'noHeart', id }`
+ * or `{ kind: 'seals', need, have, of }`.
  * @param {object} option
  * @param {EventContext} ctx
  */
@@ -120,6 +124,11 @@ export function missingFor(option, ctx) {
       if (ctx.wake < v && !ctx.storm) missing.push({ kind, need: v, have: ctx.wake });
     } else if (kind === 'noHeart') {
       if (ctx.heart) missing.push({ kind, id: ctx.heart });
+    } else if (kind === 'seals') {
+      // That many keepers fallen, or all there are in a world that holds fewer (none: nothing is asked).
+      const { won = 0, of = 0 } = ctx.seals ?? {};
+      const need = Math.min(v, of);
+      if (won < need) missing.push({ kind, need, have: won, of });
     } else {
       const owned = kind === 'tool' ? ctx.tools : kind === 'relic' ? ctx.relics : ctx.knowledge;
       if (!owned.includes(v)) missing.push({ kind, id: v });

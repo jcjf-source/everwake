@@ -5,7 +5,7 @@
  */
 import { NODE_KINDS } from '../data/resources.js';
 import { describeGathered } from './gatherText.js';
-import { describeDiscovered, describeInteracted, describePassOpened } from './poiText.js';
+import { describeDiscovered, describeInteracted, describePassOpened, describeSealBroken, describeGuardianFailing } from './poiText.js';
 import { describeEnemyEvent } from './enemyText.js';
 import { describeCombatEvent } from './combatText.js';
 import { describeItemEvent } from './itemText.js';
@@ -46,6 +46,8 @@ export function describeEvent(e) {
   if (e.type === 'discovered') return describeDiscovered(e);
   if (e.type === 'interacted') return describeInteracted(e);
   if (e.type === 'passOpened') return describePassOpened(e);
+  if (e.type === 'sealBroken') return describeSealBroken(e);
+  if (e.type === 'guardianFailing') return describeGuardianFailing(e);
   if (e.type === 'guardChallenged') return describeEnemyEvent(e);
   const scene = describeSceneEvent(e);
   if (scene !== null) return scene;

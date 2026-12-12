@@ -1,0 +1,52 @@
+/**
+ * The keepers of the stair's seals (data/enemies.js `keeper`,
+ * data/expeditionTuning.js KEEPERS): three lesser wardens, each holding a
+ * fallen keep (a great ruin: world/enemyPlacement.js `keeperSites`) as its
+ * guard. A keeper that falls stays fallen, like any enemy the world placed
+ * (systems/enemies.js), and its seal with it: how many seals are broken is
+ * read from the roster, and nothing more is saved.
+ *
+ *  - The stair can't be gone down (data/events/pass.js: `requires.seals`)
+ *    until KEEPERS.needed keepers have fallen, or all there are in a world
+ *    that holds fewer (a small map: none, and the stair is as it was).
+ *  - With every keeper fallen, where that is more than were needed, the
+ *    Stair-warden comes to its fight short of KEEPERS.wardenHurt of its
+ *    health (`wardenHealth`, systems/sites.js): the seal that was not needed
+ *    is worth breaking. (A world with only as many keepers as are needed
+ *    has no seal to spare, and its warden is whole.)
+ *  - The keeps are known from the first day, as the pass is (`knowKeeps`,
+ *    core/game.js): pinned on the map, so the three are journeys to plan,
+ *    not places to stumble on.
+ *
+ * Simulation only (no DOM).
+ */
+import { ENEMY_TYPES } from '../data/enemies.js';
+import { KEEPERS } from '../data/expeditionTuning.js';
+
+/** Is an enemy of type `id` a keeper of the stair's seals? */
+export const isKeeper = (id) => !!ENEMY_TYPES[id]?.keeper;
+
+/** The keepers the world placed, fallen or not, in roster order: `[{ id, type, site, health, … }]`. */
+export const keepersOf = (game) => (game?.enemies?.list ?? []).filter((e) => isKeeper(e.type) && e.site && !e.transient);
+
+/**
+ * The stair's seals: `{ won, of, needed }`. `won`: the keepers fallen; `of`:
+ * how many the world holds; `needed`: how many must fall before the stair
+ * can be gone down (KEEPERS.needed, or all of them where there are fewer).
+ */
+export function sealsOf(game) {
+  const all = keepersOf(game);
+  return { won: all.filter((e) => e.health <= 0).length, of: all.length, needed: Math.min(KEEPERS.needed, all.length) };
+}
+
+/** Has every keeper fallen, and were there more of them than had to? (The spare seal is broken.) */
+export function spareSealBroken(game) {
+  const s = sealsOf(game);
+  return s.of > s.needed && s.won >= s.of;
+}
+
+/** The health a guardian of `maxHealth` comes to its fight with: all of it, less KEEPERS.wardenHurt once the spare seal is broken too. */
+export const wardenHealth = (game, maxHealth) => (spareSealBroken(game) ? Math.max(1, maxHealth - Math.round(maxHealth * KEEPERS.wardenHurt)) : maxHealth);
+
+/** The keeps still held, as the world's own sites: `[{ q, r, … }]` (a keeper's `site` is its ruin's hex). */
+export const keepsHeld = (game) => keepersOf(game).filter((e) => e.health > 0).map((e) => game.world.poiAt(e.site)).filter(Boolean);

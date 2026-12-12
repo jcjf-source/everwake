@@ -518,7 +518,7 @@ export function hardFight(game) {
   const foes = living(b);
   if (p.health <= p.maxHealth / 2 || foes.length >= 3) return true;
   if (foes.reduce((n, e) => n + e.health, 0) >= p.health * 1.5) return true;
-  return foes.some((e) => e.affixes.length > 0 || ENEMY_TYPES[e.type].hunter || ENEMY_TYPES[e.type].guardian
+  return foes.some((e) => e.affixes.length > 0 || ENEMY_TYPES[e.type].hunter || ENEMY_TYPES[e.type].guardian || ENEMY_TYPES[e.type].keeper
     || !!game.enemies.list.find((x) => x.id === e.id)?.site);
 }
 export function battleChoice(game, { spend = 'frugal' } = {}) {

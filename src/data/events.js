@@ -25,7 +25,8 @@
  *  - `options`: what the player can do, 1–4 of them.
  *
  * An option has a `label`, optional `requires` (REQUIREMENT_KINDS: what it
- * needs; an unmet option is shown greyed, with what it needs), optional
+ * needs; an unmet option is shown greyed, with what it needs; `seals: n`:
+ * that many of the stair's keepers fallen, systems/keepers.js), optional
  * `risk` (words, never odds) and `outcomes`: `[{ weight, text?, effects }]`,
  * one of which happens, weighted. An option with more than one outcome is a
  * gamble and must say so in `risk`. Every event has at least one option with
@@ -94,7 +95,7 @@ export const EVENT_SITES = Object.freeze([...POI_TYPE_IDS, 'travel', 'lead']);
 export const EVENT_TIERS = Object.freeze(TIERS.map((t) => t.id));
 
 /** What an option can require. */
-export const REQUIREMENT_KINDS = Object.freeze(['tool', 'items', 'relic', 'knowledge', 'minHealth', 'minWake', 'noHeart']);
+export const REQUIREMENT_KINDS = Object.freeze(['tool', 'items', 'relic', 'knowledge', 'minHealth', 'minWake', 'noHeart', 'seals']);
 
 /** What an outcome can do. */
 export const EFFECT_KINDS = Object.freeze([
@@ -130,7 +131,7 @@ function requirementProblems(requires, label) {
         if (!itemDef(id)) problems.push(`${label}: requires unknown item ${id}`);
         if (!intAtLeast(n, 1)) problems.push(`${label}: requires.items ${id} must be an integer >= 1`);
       }
-    } else if (kind === 'minHealth' || kind === 'minWake') {
+    } else if (kind === 'minHealth' || kind === 'minWake' || kind === 'seals') {
       if (!intAtLeast(value, 1)) problems.push(`${label}: requires.${kind} must be an integer >= 1`);
     } else if (kind === 'noHeart') {
       if (value !== true) problems.push(`${label}: requires.noHeart must be true`);

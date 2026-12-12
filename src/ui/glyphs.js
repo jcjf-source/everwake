@@ -38,6 +38,10 @@ export const GLYPHS = Object.freeze({
   brittle: 'M12 3 20 12 12 21 4 12ZM12 3l-2 5 3 3-3 4 2 6',
   scatter: 'M12 9V3M9.5 5.5 12 3l2.5 2.5M9.5 13.5 4 17M4 13.5V17h3.5M14.5 13.5 20 17M20 13.5V17h-3.5M11.5 12h1',
   provoked: 'M5 7l5 3M19 7l-5 3M7.5 13.5a1 1 0 1 0 2 0 1 1 0 0 0-2 0ZM14.5 13.5a1 1 0 1 0 2 0 1 1 0 0 0-2 0ZM8 19c2.5-2 5.5-2 8 0',
+  // The keepers' traits: an empty hood, a standing stone with a crack, a shoot with two leaves.
+  emptyMail: 'M6 21v-9a6 6 0 0 1 12 0v9M9 21v-8a3 3 0 0 1 6 0v8M6 16h3M15 16h3',
+  standingStone: 'M8 21 7 6l4-3 5 2 1 16ZM11 3l1 6-2 4 2 4',
+  regrowth: 'M12 21v-9M12 14c-4 0-6-2-6-6 4 0 6 2 6 6ZM12 11c0-4 2-6 6-6 0 4-2 6-6 6Z',
   // Affixes (data/elites.js)
   enraged: 'M6 20 12 4l6 16M8.6 13h6.8',
   warded: 'M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6ZM9 12.5l2 2 4-4.5',

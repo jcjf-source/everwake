@@ -160,11 +160,11 @@ const addBundle = (bundle, from) => { for (const [id, n] of Object.entries(from 
 const copyPack = (inv) => ({ items: { ...inv.items }, equipped: { ...inv.equipped } });
 
 /**
- * How hard a foe was to fell, to pick the run's toughest: the Stair-warden above a champion above an
+ * How hard a foe was to fell, to pick the run's toughest: the Stair-warden above a keeper or a champion above an
  * elite above a site's guard above the rest, then by its health.
  */
 function foeWeight(f) {
-  const rank = f.guardian ? 4 : f.affixes.length >= 2 ? 3 : f.affixes.length === 1 ? 2 : f.guard ? 1 : 0;
+  const rank = f.guardian ? 4 : f.keeper || f.affixes.length >= 2 ? 3 : f.affixes.length === 1 ? 2 : f.guard ? 1 : 0;
   return rank * 1000 + f.maxHealth;
 }
 
@@ -258,7 +258,7 @@ export function recordTurn(game, { action, events }) {
       case 'enemyDefeated': {
         add(t.defeated, e.enemy, 1);
         addBundle(t.found, e.loot);
-        const foe = { enemy: e.enemy, affixes: [...(e.affixes ?? [])], guard: !!e.guard, guardian: !!e.guardian, maxHealth: e.maxHealth ?? 0 };
+        const foe = { enemy: e.enemy, affixes: [...(e.affixes ?? [])], guard: !!e.guard, guardian: !!e.guardian, ...(e.keeper ? { keeper: true } : {}), maxHealth: e.maxHealth ?? 0 };
         if (!t.felled || foeWeight(foe) > foeWeight(t.felled)) t.felled = foe;
         break;
       }
