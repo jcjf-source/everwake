@@ -1,7 +1,7 @@
 /**
  * The wanderer picker: a portrait of the wanderer, a row of swatches each
  * for the cloak and the lantern, and the backgrounds to choose one from
- * (data/wanderer.js). Shown in the new-world dialog (main.js) and on the
+ * (data/wanderer.js). Shown on the new-world screen (ui/newWorldPanel.js) and on the
  * sanctuary's Wanderer tab (sanctuaryPanel.js).
  *
  * The picker holds no game state: `handlers.choice()` is the wanderer as it

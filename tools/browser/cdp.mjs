@@ -151,8 +151,9 @@ export async function startSession({ serverPort = 8137 } = {}) {
   const pageUp = () => ev(`!!document.getElementById('seed-text')?.textContent`);
 
   /**
-   * Go on from the main menu once it is up (start-up time varies, so it is waited for): its way in, Continue or
-   * Begin, is pressed, and the menu is waited out.
+   * Go on from the main menu once it is up (start-up time varies, so it is waited for): Continue is pressed, and the
+   * menu is waited out. With no save there is no Continue: New world, then the new-world screen's Set out as it
+   * stands, and the crossing into the Outer Wilds is waited out.
    * @returns {Promise<boolean>} whether the menu came up
    */
   async function passMenu() {
@@ -162,7 +163,14 @@ export async function startSession({ serverPort = 8137 } = {}) {
     if (!(await until(() => ev(`(() => { const d = document.getElementById('start-dialog'); return !!d?.open && d.hasAttribute('data-waking'); })()`), 15000))) return false;
     await click('#start-wake');
     await until(() => ev(`!document.getElementById('start-dialog').hasAttribute('data-waking')`), 2000);
-    await click('#start-continue');
+    if (await ev(`document.getElementById('start-continue').hidden`)) {
+      await wait(600); // (the choices rise one after another: click once they have)
+      await click('#start-new');
+      await until(() => ev(`document.getElementById('newworld-dialog').open`), 3000);
+      await wait(500); // (it slides in, css/motion.css: click once it has stopped)
+      await click('#newworld-go');
+      await until(() => ev(`!document.getElementById('newworld-dialog').open && !document.getElementById('crossing-veil').open`), 10000);
+    } else await click('#start-continue');
     await until(async () => !(await startOpen()), 5000);
     await frame();
     return true;

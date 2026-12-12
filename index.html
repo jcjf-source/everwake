@@ -25,7 +25,8 @@
 </head>
 <body>
   <!-- The main menu (ui/savePanels.js createStartPanel; css/title.css): the game's name over the sanctuary's painting,
-       and under it the way in: Continue (or Begin, in a new world), New world, Import save. It is the loading
+       and under it the way in: Continue (only when there is a save: back to the sanctuary, or to the map mid-expedition),
+       New world (the new-world screen: who sets out and the seed, then straight into the Outer Wilds), Import save. It is the loading
        screen too: the script below opens it at once, with a bar along its foot that the game moves on as it
        starts (src/main.js). Once the game is ready (data-loading is taken off) it is the wake screen
        (data-waking): the name in the middle and "Tap or press any key" at the foot; the first tap or key wakes it
@@ -103,8 +104,8 @@
       function wake() {
         if (!dialog.hasAttribute('data-waking')) return;
         dialog.removeAttribute('data-waking');
-        // The way in takes the focus, unless the choices are held back or something else is up in front.
-        if (dialog.open && !dialog.hasAttribute('data-held') && !inFront()) document.getElementById('start-continue').focus({ preventScroll: true });
+        // The way in (Continue, or New world with no save) takes the focus, unless the choices are held back or something else is up in front.
+        if (dialog.open && !dialog.hasAttribute('data-held') && !inFront()) { var lead = dialog.querySelector('.title-menu .title-item:not([hidden])'); if (lead) lead.focus({ preventScroll: true }); }
         dialog.dispatchEvent(new Event('everwake-woken'));
       }
       var notKeys = ['Escape', 'Tab', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock'];
@@ -305,18 +306,9 @@
       </div>
       <h3 class="pack-heading">World</h3>
       <p class="world-dialog__current">Current world: <strong id="world-current-seed"></strong></p>
-      <label for="seed-input" class="world-dialog__label">Seed for a new world</label>
-      <div class="world-dialog__row">
-        <input id="seed-input" name="seed" type="text" autocomplete="off" autocapitalize="off"
-               spellcheck="false" maxlength="32" aria-describedby="seed-error seed-note">
-        <button type="button" id="seed-random" class="hud-button">Random</button>
-        <button type="button" id="seed-daily" class="hud-button" title="Today's world: the same map for everyone who starts it today">Today’s world</button>
-      </div>
-      <p id="seed-error" class="world-dialog__error" aria-live="polite"></p>
-      <p id="seed-note" class="world-dialog__note">The same seed always creates the same map; Today’s is the one everyone gets today. A new world replaces this one: you will be asked to confirm.</p>
-      <div class="world-dialog__actions">
-        <button type="button" id="seed-cancel" class="hud-button">Cancel</button>
-        <button type="submit" id="seed-create" class="hud-button hud-button--primary">Replace world</button>
+      <p class="world-dialog__note">A new world replaces this one: you choose who sets out and the seed, and are asked to confirm.</p>
+      <div class="world-dialog__actions world-dialog__actions--start">
+        <button type="button" id="world-new" class="hud-button" title="Begin a new world: choose who sets out and its seed">New world…</button>
       </div>
       <h3 class="pack-heading">Save</h3>
       <p id="save-status" class="world-dialog__note save-status"></p>
@@ -325,6 +317,37 @@
         <button type="button" id="save-import" class="hud-button" title="Load a save file (you will be asked to confirm)">Import save</button>
       </div>
       <p id="save-message" class="pack-message" aria-live="polite"></p>
+      <div class="world-dialog__actions">
+        <button type="button" id="world-close" class="hud-button">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- A new world (ui/newWorldPanel.js): who sets out and the seed (locked until Edit), then Set out, straight into the Outer Wilds. -->
+  <dialog id="newworld-dialog" class="world-dialog newworld-dialog" aria-labelledby="newworld-title" aria-describedby="newworld-summary">
+    <form id="newworld-form" class="world-dialog__form" method="dialog" novalidate>
+      <h2 id="newworld-title">A new world</h2>
+      <p id="newworld-summary" class="world-dialog__current">Who sets out? Choose a look and a background. You can change them at the sanctuary between expeditions.</p>
+      <div class="newworld__body">
+        <div id="newworld-wanderer"></div>
+      </div>
+      <!-- The seed stays in view under the list, beside the way on. -->
+      <div class="newworld__seed">
+        <h3 class="pack-heading"><label for="newworld-seed">Seed</label></h3>
+        <div class="world-dialog__row">
+          <input id="newworld-seed" name="seed" type="text" autocomplete="off" autocapitalize="off"
+                 spellcheck="false" maxlength="32" readonly data-locked aria-describedby="newworld-seed-error newworld-seed-note">
+          <button type="button" id="newworld-edit" class="hud-button" title="Type a seed of your own">Edit</button>
+          <button type="button" id="newworld-random" class="hud-button" hidden>Random</button>
+          <button type="button" id="newworld-daily" class="hud-button" title="Today's world: the same map for everyone who starts it today" hidden>Today’s world</button>
+        </div>
+        <p id="newworld-seed-error" class="world-dialog__error" aria-live="polite"></p>
+        <p id="newworld-seed-note" class="world-dialog__note">The same seed always creates the same map; Today’s is the one everyone gets today.</p>
+      </div>
+      <div class="world-dialog__actions">
+        <button type="button" id="newworld-back" class="hud-button">Back</button>
+        <button type="submit" id="newworld-go" class="hud-button hud-button--primary">Set out</button>
+      </div>
     </form>
   </dialog>
 

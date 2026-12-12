@@ -40,7 +40,7 @@ async function boot() {
     { attachPointerInput },
     { createHud, describeSelection },
     { createWorldPanel },
-    { createGame, createTurnSystem, setOut, isWaiting, holdAtSanctuary, departFirst },
+    { createGame, createTurnSystem, setOut, isWaiting, departFirst },
     { planRoute, planTowards },
     { createTravel, stepDelay },
     { decideTap, nextLegTowards },
@@ -336,8 +336,9 @@ async function boot() {
     if (debugCalm && game?.expedition?.status === 'active') Object.assign(game.expedition, { wake: 0, wakeCarry: 0, hurtCarry: 0 });
   }
   function newGame(seed) {
-    // A new game opens on the sanctuary screen, and the first expedition begins when the wanderer sets out.
-    const g = holdAtSanctuary(createGame(createWorld(seed, WORLD_RADIUS)));
+    // A new game is out in the Outer Wilds on its first expedition at once: the wanderer is chosen before it
+    // (ui/newWorldPanel.js). (A save from before still waiting at the sanctuary, core/game.js isWaiting, opens there.)
+    const g = createGame(createWorld(seed, WORLD_RADIUS));
     if (debugPouch) fillDebugPouch(g);
     if (debugGear) fillDebugGear(g);
     return g;
@@ -1773,18 +1774,15 @@ async function boot() {
       dialog: document.getElementById('world-dialog'),
       form: document.getElementById('world-form'),
       current: document.getElementById('world-current-seed'),
-      input: document.getElementById('seed-input'),
-      error: document.getElementById('seed-error'),
-      random: document.getElementById('seed-random'),
-      daily: document.getElementById('seed-daily'),
-      cancel: document.getElementById('seed-cancel'),
+      newWorld: document.getElementById('world-new'),
+      close: document.getElementById('world-close'),
       saveStatus: document.getElementById('save-status'),
       saveMessage: document.getElementById('save-message'),
       exportSave: document.getElementById('save-export'),
       importSave: document.getElementById('save-import'),
     },
     {
-      onCreate: (seed) => { requestNewWorld(seed); },
+      onNewWorld: () => newWorldPanel.open(),
       onExport: () => exportSave(),
       onImport: (show) => pickImport(show),
     },
@@ -1836,6 +1834,7 @@ async function boot() {
     travel.stop({ silent: true });
     battlePanel.close();
     useGame(next);
+    freshWorld = false; // (saved below: from now on a new world replaces it)
     writeSeedToUrl(world.seed);
     worldPanel.showSeed(world.seed);
     Object.assign(ui, { selected: null, hovered: null, preview: null, noWay: null, travelTarget: null, towards: null });
@@ -1851,15 +1850,30 @@ async function boot() {
     refresh(); // between expeditions this opens the sanctuary screen
   }
 
-  /** The seed dialog chose `seed`: confirm, then replace the world. */
-  async function requestNewWorld(seed) {
-    const ok = await confirmPanel.ask(
-      saveText.confirmReplace({ current: currentSummary(), damaged: !!damaged, seed }),
-      { offerExport: !damaged },
-    );
-    if (!ok || !(await clearDamaged())) { refresh(); return; }
-    adopt(newGame(seed), worldFx.GOAL);
+  /**
+   * The new-world screen chose `seed` and who sets out: confirm when a world would be replaced (a save, or a
+   * damaged one), then make it and cross straight into the Outer Wilds. Resolves false if the world was kept.
+   */
+  async function startNewWorld(seed, choice) {
+    if (crossing.isOpen) return false;
+    if (!freshWorld || damaged) {
+      const ok = await confirmPanel.ask(
+        saveText.confirmReplace({ current: currentSummary(), damaged: !!damaged, seed }),
+        { offerExport: !damaged },
+      );
+      if (!ok || !(await clearDamaged())) return false;
+    }
+    const next = newGame(seed);
+    wanderer.chooseWanderer(next, choice); // its first moment: the background is taken on at once
+    // Fade to black over the screens, make the world unseen, then say where you are and fade in on the map.
+    await crossing.cover('Entering the Outer Wilds');
+    newWorldPanel.close();
+    worldPanel.close();
+    adopt(next, worldFx.GOAL);
     beginNewWorld();
+    await crossing.reveal();
+    refresh(); // the goal, held while the veil was up, is shown now
+    return true;
   }
 
   // Import: one hidden file input, shared by every panel that offers it.
@@ -1912,7 +1926,7 @@ async function boot() {
     { onExport: () => exportSave() },
   );
 
-  // The main menu. In a world not yet begun (`freshWorld`: no save was found) its way in is Begin.
+  // The main menu. With no save (`freshWorld`: the world behind it is a throwaway) its way in is New world.
   let freshWorld = false;
   const startPanel = savePanels.createStartPanel(
     {
@@ -1921,24 +1935,18 @@ async function boot() {
       link: document.getElementById('start-link'),
       message: document.getElementById('start-message'),
       cont: document.getElementById('start-continue'),
-      contLabel: document.getElementById('start-continue-label'),
       world: document.getElementById('start-world'),
       newWorld: document.getElementById('start-new'),
       importSave: document.getElementById('start-import'),
     },
     {
+      // Only with a save: between expeditions it opens on the sanctuary, mid-expedition on the map where it was.
       onContinue() {
-        if (freshWorld) {
-          freshWorld = false;
-          autosave();
-          beginNewWorld();
-          return;
-        }
         // A battle under way opens at once: its own lines say what is happening.
         readoutText = game.battle ? '' : saveText.describeContinued(gameSummary(game));
         refresh(); // between expeditions this opens the sanctuary screen
       },
-      onNewWorld: () => worldPanel.open(urlSeed && urlSeed !== world.seed ? urlSeed : null),
+      onNewWorld: () => newWorldPanel.open(urlSeed && (freshWorld || urlSeed !== world.seed) ? urlSeed : null),
       onImport: (show) => pickImport(show),
     },
   );
@@ -1967,7 +1975,7 @@ async function boot() {
       },
       onRetry: () => window.location.reload(),
       onImport: (show) => pickImport(show),
-      onNewWorld: () => worldPanel.open(urlSeed),
+      onNewWorld: () => newWorldPanel.open(urlSeed),
     },
   );
 
@@ -2039,7 +2047,7 @@ async function boot() {
   // Sanctuary screen: the report of the expedition that just ended, insight
   // and upgrades, crafting from blueprints (G13), and Set out (the only way back to the map).
   const mastery = await import('./systems/deck.js');
-  // The wanderer (systems/wanderer.js): chosen in the new-world dialog and on the sanctuary's Wanderer tab.
+  // The wanderer (systems/wanderer.js): chosen on the new-world screen and in the sanctuary's tent.
   // Not a turn; saved straight after. A background taken on at once (a new world's first moment) can change health.
   const wanderer = await import('./systems/wanderer.js');
   const ledger = await import('./systems/ledger.js');
@@ -2058,20 +2066,49 @@ async function boot() {
     },
   };
   /**
-   * A new world's first moment: the sanctuary, where who sets out is chosen, and then the goal is told over the map
-   * (ui/worldFx.js GOAL_MOMENT; it waits until the sanctuary and the crossing are gone). Only here: not on
-   * setting out again, and not when a saved game is continued. The readout says it too, in place
-   * of the hint on how to move, until the first tap.
+   * A new world's first moment: the goal is told over the map (ui/worldFx.js GOAL_MOMENT; it waits until the
+   * crossing is gone). Only here: not on setting out again, and not when a saved game is continued. The readout
+   * says it too, in place of the hint on how to move, until the first tap.
    */
   function beginNewWorld() {
     readoutText = worldFx.GOAL;
-    // A new world opens on the sanctuary screen (core/game.js isWaiting): the wanderer is chosen in the tent there,
-    // and the goal waits until the map is in view, after setting out.
     refresh();
     momentCard.show(worldFx.GOAL_MOMENT);
   }
   const { createCrossingVeil } = await import('./ui/crossingVeil.js');
   const crossing = createCrossingVeil(document.getElementById('crossing-veil'), { motion });
+
+  // The new-world screen (ui/newWorldPanel.js): who sets out, and the seed, then straight into the Outer Wilds.
+  const [{ createNewWorldPanel }, { DEFAULT_WANDERER }] = await Promise.all([import('./ui/newWorldPanel.js'), import('./data/wanderer.js')]);
+  /** What a world just begun allows (no Company's Ledger steps passed yet): checked against a blank progress. */
+  const blankWorld = { progress: { wanderer: DEFAULT_WANDERER, history: [] } };
+  const newWorldPanel = createNewWorldPanel(
+    {
+      dialog: document.getElementById('newworld-dialog'),
+      form: document.getElementById('newworld-form'),
+      picker: document.getElementById('newworld-wanderer'),
+      seed: document.getElementById('newworld-seed'),
+      edit: document.getElementById('newworld-edit'),
+      random: document.getElementById('newworld-random'),
+      daily: document.getElementById('newworld-daily'),
+      error: document.getElementById('newworld-seed-error'),
+      back: document.getElementById('newworld-back'),
+      go: document.getElementById('newworld-go'),
+    },
+    {
+      // The wanderer of the world in hand, when there is one, with a background a new world has open.
+      start() {
+        if (freshWorld || damaged) return { ...DEFAULT_WANDERER };
+        const w = wanderer.wandererOf(game);
+        return { ...w, background: ledger.isBackgroundOpen(blankWorld, w.background) ? w.background : DEFAULT_WANDERER.background };
+      },
+      check: (choice) => wanderer.checkChooseWanderer(blankWorld, choice),
+      locked: (id) => (ledger.isBackgroundOpen(blankWorld, id) ? null : expeditionText.backgroundLockText(id)),
+      onSetOut: (seed, choice) => startNewWorld(seed, choice),
+      // Left without a world: the map's figure wears the look of the world in hand again.
+      onBack: () => setWandererLook(game.progress.wanderer),
+    },
+  );
   const sanctuaryPanel = createSanctuaryPanel(
     {
       dialog: document.getElementById('sanctuary-dialog'),
@@ -2360,8 +2397,8 @@ async function boot() {
 
   worldPanel.showSeed(world.seed);
   // What the page opens on: the main menu, up since the page opened (as the loading screen, then the wake
-  // screen: its track starts with the tap or key that wakes it). Then Continue for a saved world, Begin for a
-  // new one (saved once it is begun); or, for a damaged save, no choices and the recovery screen over it.
+  // screen: its track starts with the tap or key that wakes it). Then Continue for a saved world (the sanctuary, or the
+  // map mid-expedition), New world for the new-world screen (nothing is saved until it sets out); or, for a damaged save, no choices and the recovery screen over it.
   music.setTitle(true);
   if (damaged) {
     startPanel.hold();

@@ -215,7 +215,7 @@
   white-space: normal;
   color: var(--cream-100);
 }
-.title-item__sub[hidden] { display: none; }
+.title-item[hidden], .title-item__sub[hidden] { display: none; }
 
 /* The wake screen's prompt: breathing, between two fine gold lines. Anywhere on the screen will do as well. */
 .title-wake {
@@ -319,7 +319,6 @@
   .title-tag { display: none; }
   .title-menu > #start-new { grid-column: 1; justify-self: end; }
   .title-menu > #start-import { grid-column: 2; justify-self: start; }
-  .title-menu > #start-new[hidden] + #start-import { grid-column: 1 / -1; justify-self: center; }
 }
 
 /* ------------------------------------------------------------- motion

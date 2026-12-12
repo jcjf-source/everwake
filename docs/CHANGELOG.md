@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### A new world: who sets out and the seed, then straight into the Outer Wilds
+- **New world opens the new-world screen** (`#newworld-dialog`, ui/newWorldPanel.js): the wanderer (cloak, lantern, background) and the world's seed, shown locked until **Edit** unlocks it with Random and Today's world beside it. **Set out** asks first if a world would be replaced, then crosses ("Entering the Outer Wilds") straight onto the map. A new world no longer opens on the sanctuary; the tent still changes the wanderer between expeditions.
+- **Continue is only there with a save**, and goes straight on: to the sanctuary between expeditions, to the map mid-expedition. With no save, New world leads the menu (Begin is gone).
+- **The Menu's World section** is now the current seed and **New world…**, which opens the same screen (the seed box, Random, Today's world and Replace world moved there). The Menu has a Close button.
+- The recovery screen's New world opens the same screen.
+- Browser checks: `passMenu` (tools/browser/cdp.mjs) and check-events go through New world and Set out when there is no save; check-world checks the menu without Continue, the locked seed and Edit, and that Set out lands on the map, not the sanctuary.
+
 ### The wake screen, Continue that names its world, and a damaged save over the menu
 From the title-flow mockups (design A, "lit painting", chosen): every visit opens on the menu, which waits to be woken before it shows its choices.
 - **The wake screen.** Once the game has loaded, the bar along the foot gives way to "Tap or press any key", with the name in the middle of the darker painting. The first tap or key (anywhere; not Escape, Tab or a modifier, and not the sound switch) wakes it: the light comes up, the name rises to the top and the choices come. That tap is also what starts the title track. Escape does nothing while it waits. `data-waking` on `#start-dialog`, `#start-wake` and the wake handlers in index.html's inline script, which sends `everwake-woken`; `.title-wake` and the centred name (`translate` by `cqh`) in css/title.css.

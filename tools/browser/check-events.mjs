@@ -99,13 +99,19 @@ async function until(cond, ms = 10000) {
 }
 
 /**
- * Continue a saved game from the start screen: wait for the screen to open (startup time varies, so never
- * a fixed wait), Continue, and wait for it to close, so nothing behind it is clicked while it is up.
+ * Go on from the start screen: wait for the screen to open (startup time varies, so never a fixed wait),
+ * Continue (or, with no save, New world and Set out as it stands, then the crossing), and wait for it to close,
+ * so nothing behind it is clicked while it is up.
  */
 async function continueSaved() {
   await until(`document.getElementById('start-dialog')?.open && document.getElementById('start-dialog').hasAttribute('data-waking')`);
   await s.ev(`document.getElementById('start-wake').click()`); // (wakes it: any click does)
-  await s.ev(`document.getElementById('start-continue').click()`);
+  if (await s.ev(`document.getElementById('start-continue').hidden`)) {
+    await s.ev(`document.getElementById('start-new').click()`);
+    await until(`document.getElementById('newworld-dialog').open`);
+    await s.ev(`document.getElementById('newworld-go').click()`);
+    await until(`!document.getElementById('newworld-dialog').open && !document.getElementById('crossing-veil').open`);
+  } else await s.ev(`document.getElementById('start-continue').click()`);
   await until(`!document.getElementById('start-dialog').open`);
   await s.frame();
 }
@@ -126,14 +132,9 @@ try {
     for (const end = Date.now() + 10000; Date.now() < end && !(await s.ev(`!!document.querySelector('dialog[open]')`));) await s.wait(100);
     await s.wait(300);
     await s.frame();
-    // After the first viewport the world is saved, so the start screen comes first and the
+    // The start screen comes first (the first time with no save: a new world is made from it), and the
     // preview waits for it to close.
     if (await s.ev(`document.getElementById('start-dialog').open`)) await continueSaved();
-    // The first time, the world is new: it opens on the sanctuary (core/game.js isWaiting), and the preview waits for that.
-    if (await s.ev(`document.getElementById('sanctuary-dialog').open && document.getElementById('sanctuary-dialog').dataset.outcome === 'waiting'`)) {
-      await s.ev(`document.getElementById('set-out').click()`);
-      await until(`!document.getElementById('crossing-veil').open`);
-    }
     await until(`document.getElementById('event-dialog').open`);
     await s.frame();
 

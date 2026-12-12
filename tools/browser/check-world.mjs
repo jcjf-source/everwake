@@ -552,45 +552,46 @@ async function verifyBattle(name, mobile = false) {
 }
 
 /**
- * A new world opens on the sanctuary: a cloak and a background are chosen in the tent, Set out crosses
- * into the Outer Wilds (black, the words, the map), and the pack shows the gift.
+ * A new world: with no save the menu's way in is New world, which opens the new-world screen (the wanderer, and
+ * the seed locked until Edit). A cloak and a background are chosen there, and Set out crosses straight into the
+ * Outer Wilds (black, the words, the map; not the sanctuary), and the pack shows the gift.
  */
 async function verifyWanderer(name) {
   await s.send('Storage.clearDataForOrigin', { origin: new URL(s.appUrl).origin, storageTypes: 'local_storage' });
   await s.send('Page.navigate', { url: `${s.appUrl}?seed=${SEED}&view=${VIEW}` });
   check(await until(() => ev(`document.getElementById('start-dialog').open && document.getElementById('start-dialog').hasAttribute('data-waking') && !document.getElementById('start-dialog').hasAttribute('data-loading')`), 15000), 'the page opens on the main menu, which is the wake screen once the game is ready');
-  check(await ev(`(() => { const cs = (id) => getComputedStyle(document.getElementById(id)).visibility; return cs('start-wake') === 'visible' && cs('start-continue') === 'hidden' && document.activeElement?.id === 'start-wake'; })()`),
+  check(await ev(`(() => { const cs = (id) => getComputedStyle(document.getElementById(id)).visibility; return cs('start-wake') === 'visible' && cs('start-new') === 'hidden' && document.activeElement?.id === 'start-wake'; })()`),
     'waiting to be woken: "Tap or press any key", which has the focus, and no choices yet');
   await shot(`${name}-wake`);
   await clickEl('#start-wake');
   check(await until(() => ev(`!document.getElementById('start-dialog').hasAttribute('data-waking')`), 2000), 'a tap wakes it');
-  check(await ev(`document.getElementById('start-continue').textContent === 'Begin' && document.getElementById('start-world').hidden && document.getElementById('start-new').hidden && document.activeElement?.id === 'start-continue'`),
-    'a new world: its way in is Begin (no world under it), which has the focus');
+  check(await ev(`getComputedStyle(document.getElementById('start-continue')).display === 'none' && !document.getElementById('start-new').hidden && document.getElementById('start-new').classList.contains('title-item--lead') && document.activeElement?.id === 'start-new'`),
+    'no save: no Continue, and New world leads, with the focus');
   await ev(`Promise.all(document.getElementById('start-dialog').getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished)).then(() => true, () => true)`);
   await shot(`${name}-menu`);
-  await clickEl('#start-continue');
-  check(await until(() => ev(`!!document.getElementById('sanctuary-dialog')?.open`)), 'Begin opens a new world on the sanctuary');
-  check(await ev(`document.getElementById('sanctuary-dialog').dataset.outcome === 'waiting' && document.getElementById('report-title').textContent === 'The sanctuary' && document.getElementById('station-hearth').hidden`),
-    'before the first expedition: no report, nothing at the hearth');
-  check((await text('set-out')).startsWith('Set out'), `Set out is there: "${await text('set-out')}"`);
-  await shot(`${name}-sanctuary-new`);
-  await clickEl('#station-tent');
-  await s.wait(500); // the station slides in (css/sanctuary.css): click once it has stopped
-  const swatch = '#sanctuary-wanderer .wanderer__swatch[data-value="russet"]';
-  const hunter = '#sanctuary-wanderer button[data-value="hunter"]';
+  await clickEl('#start-new');
+  check(await until(() => ev(`document.getElementById('newworld-dialog').open`)), 'New world opens the new-world screen');
+  await s.wait(500); // it slides in (css/motion.css): click once it has stopped
+  const seedBox = await ev(`(() => { const i = document.getElementById('newworld-seed'); return { value: i.value, locked: i.readOnly, random: document.getElementById('newworld-random').hidden }; })()`);
+  check(seedBox.value === SEED && seedBox.locked && seedBox.random, `the seed of the link is shown, locked, with no Random until Edit (${JSON.stringify(seedBox)})`);
+  await shot(`${name}-newworld`);
+  await clickEl('#newworld-edit');
+  check(await ev(`(() => { const i = document.getElementById('newworld-seed'); return !i.readOnly && document.activeElement === i && !document.getElementById('newworld-random').hidden && document.getElementById('newworld-edit').hidden; })()`),
+    'Edit unlocks the seed for typing, with Random and Today’s world beside it');
+  const swatch = '#newworld-wanderer .wanderer__swatch[data-value="russet"]';
+  const hunter = '#newworld-wanderer button[data-value="hunter"]';
   await clickEl(swatch);
   await clickEl(hunter);
   check(await ev(`document.querySelector('${swatch}').getAttribute('aria-checked') === 'true' && document.querySelector('${hunter}').getAttribute('aria-checked') === 'true'`),
-    'a cloak and a background are chosen in the tent');
+    'a cloak and a background are chosen on the new-world screen');
   await shot(`${name}-wanderer`);
-  check(await ev(`document.getElementById('moment').hidden`), 'the goal waits behind the sanctuary');
-  await clickEl('#station-back');
-  await clickEl('#set-out');
+  await clickEl('#newworld-go');
   check(await until(() => ev(`document.getElementById('crossing-veil').open && document.getElementById('crossing-veil').dataset.phase === 'words'`), 4000)
     && (await text('crossing-words')) === 'Entering the Outer Wilds', `Set out fades to black and says where: "${await text('crossing-words')}"`);
   await shot(`${name}-crossing`);
-  check(await ev(`!document.getElementById('sanctuary-dialog').open`), 'the sanctuary is gone behind the black');
+  check(await ev(`!document.getElementById('newworld-dialog').open && !document.getElementById('start-dialog').open`), 'the new-world screen and the menu are gone behind the black');
   check(await until(() => ev(`!document.getElementById('crossing-veil').open`), 6000), 'and it fades in on the map');
+  check(!(await isOpen('sanctuary-dialog')) && (await text('seed-text')) === SEED, `out in the world, not at the sanctuary, in world "${await text('seed-text')}"`);
   check((await playerState())?.turn === 0, 'no time has passed');
   // A new world's goal (ui/worldFx.js GOAL_MOMENT): over the map once the wanderer is chosen, and in the readout.
   const goal = () => ev(`document.getElementById('moment').hidden ? null : document.querySelector('#moment .moment__title').textContent`);

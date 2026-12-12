@@ -6,8 +6,8 @@
  *              an imported save). Cancel, Escape or the backdrop keep it.
  *              Can offer "Export save first" without closing.
  *  - start:    the main menu, on loading the page: first the wake screen (any
- *              tap or key), then Continue (also Escape; Begin in a new world),
- *              New world, or Import save. Held (no choices) behind the
+ *              tap or key), then Continue (also Escape; only with a save),
+ *              New world (the new-world screen), or Import save. Held (no choices) behind the
  *              recovery screen when the save is damaged.
  *  - recovery: when the saved world cannot be loaded. It cannot be
  *              dismissed: the player chooses to download the damaged save,
@@ -69,19 +69,21 @@ export function createConfirmPanel(el, handlers) {
 
 /**
  * The main menu: the game's name over the sanctuary's painting, and the way in (css/title.css).
- * Its track starts with the first tap or key (main.js unlockMusic). In a new world (`fresh`) the way in reads Begin and there is no New world.
+ * Its track starts with the first tap or key (main.js unlockMusic). Continue is there only with a save (not `fresh`);
+ * without one, New world is the way in (it leads, and Escape does nothing).
  * New world and Import save leave the menu up behind what they open; it closes when a world is taken.
  * It is up before this is made: index.html opens it as the loading screen, then makes it the wake screen once the
  * game is ready (data-waking), and shows its choices (and gives the way in the focus) at the first tap or key.
  * While it is waking (or held), Escape does not go on, and it cannot be closed but by a choice: Chrome lets
  * Escape close a dialog opened without a gesture even when `cancel` is prevented, so it is opened again.
  * @param {{ dialog: HTMLDialogElement, scene: SVGElement, link: HTMLElement, message: HTMLElement, cont: HTMLButtonElement,
- *   contLabel: HTMLElement, world: HTMLElement, newWorld: HTMLButtonElement, importSave: HTMLButtonElement }} el
+ *   world: HTMLElement, newWorld: HTMLButtonElement, importSave: HTMLButtonElement }} el
  * @param {{ onContinue: () => void, onNewWorld: () => void, onImport: (show: (text: string) => void) => void }} handlers
  */
 export function createStartPanel(el, handlers) {
   const show = (text) => { el.message.textContent = text; };
   let up = false; // up until a choice takes it down
+  let fresh = false; // no save: no Continue
   const waking = () => el.dialog.hasAttribute('data-waking');
   const held = () => el.dialog.hasAttribute('data-held');
   const leave = () => { up = false; closeModal(el.dialog); };
@@ -89,7 +91,7 @@ export function createStartPanel(el, handlers) {
   el.cont.addEventListener('click', () => { leave(); handlers.onContinue(); });
   el.dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
-    if (waking() || held()) return;
+    if (waking() || held() || fresh) return;
     leave();
     handlers.onContinue();
   });
@@ -105,14 +107,15 @@ export function createStartPanel(el, handlers) {
       el.link.textContent = text.link;
       el.link.hidden = !text.link;
       el.message.textContent = '';
-      el.contLabel.textContent = text.fresh ? 'Begin' : 'Continue';
-      el.world.textContent = text.fresh ? '' : (text.world ?? '');
+      fresh = !!text.fresh;
+      el.cont.hidden = fresh;
+      el.newWorld.classList.toggle('title-item--lead', fresh);
+      el.world.textContent = fresh ? '' : (text.world ?? '');
       el.world.hidden = !el.world.textContent;
-      el.newWorld.hidden = !!text.fresh;
       paint();
       up = true;
       openModal(el.dialog);
-      if (!waking()) el.cont.focus({ preventScroll: true });
+      if (!waking()) (fresh ? el.newWorld : el.cont).focus({ preventScroll: true });
     },
     /** Up with no choices: the name and the painting alone, behind the recovery screen. */
     hold() {
