@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Log sits under the Pack, and a new world points to it
+- **The Log button moved from the view column to the left edge**, a smaller medallion under the Pack, labelled Log (`.hud-log`, `.hud-button--log`).
+- **On each new world, until its Log is opened**, the Log glows and a gold tag beside it says "Your quests are here" (`#log-callout`, `data-call`; seen key `shown:log:<seed>`). It is off under "Show everything".
+
 ### A new world: who sets out and the seed, then straight into the Outer Wilds
 - **New world opens the new-world screen** (`#newworld-dialog`, ui/newWorldPanel.js): the wanderer (cloak, lantern, background) and the world's seed, shown locked until **Edit** unlocks it with Random and Today's world beside it. **Set out** asks first if a world would be replaced, then crosses ("Entering the Outer Wilds") straight onto the map. A new world no longer opens on the sanctuary; the tent still changes the wanderer between expeditions.
 - **Continue is only there with a save**, and goes straight on: to the sanctuary between expeditions, to the map mid-expedition. With no save, New world leads the menu (Begin is gone).

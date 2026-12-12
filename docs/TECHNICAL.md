@@ -255,7 +255,7 @@ Actions should be explicit and validated. Suggested pipeline: validate action �
   - `main.js` `contextOptions()` lists POI options, then gather options. `hud.showActions` builds one row (`#context-actions`, `hud-button--interact` / `hud-button--gather`), and `onAction(index)` sends `interact` or `gather` through the pipeline.
   - Readouts append `poiText.poiNote` after the node note.
   - Event text lives in `src/ui/poiText.js`, which `clockText.describeEvent` uses. Bearings are screen sectors (E, NE, NW, W, SW, SE) of the pixel offset from the player.
-  - The **Journal** (since 2026-12-11 a tab of the Log dialog: `src/ui/logPanel.js`, `#log-button` under Map) lists entries newest first, with their turn. Tapping an entry closes the dialog, selects that hex and centres on it. Opening it stops travel.
+  - The **Journal** (since 2026-12-11 a tab of the Log dialog: `src/ui/logPanel.js`, `#log-button` under the Pack; on a new world, until opened, it glows and `#log-callout` points to it) lists entries newest first, with their turn. Tapping an entry closes the dialog, selects that hex and centres on it. Opening it stops travel.
 - **Rendering** (`src/render/poiArt.js`):
   - **Glyphs:** a glyph sits on a dark disc at (−0.42, −0.2)·size from the hex centre, so it stays visible beside the player and opposite resource glyphs. A gold glint means uses are left; a used POI is drawn at 55% opacity, with an open chest lid and a dark shrine rune.
   - **Zoom levels:** below an 18px hex, POIs are type-coloured diamonds; below 4px nothing is drawn.
