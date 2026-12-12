@@ -1,80 +1,9 @@
 /*
- * The display face: Crimson Text (SIL Open Font License, assets/fonts/OFL-CrimsonText.txt),
- * bundled and cut to Latin so every device sets headings alike (Cormorant Garamond was named
- * here but never loaded, so headings fell back to Palatino, Georgia or Times by device).
- * Tabular figures were added to the files (tools/fonts/add-tnum.py): `font-variant-numeric: tabular-nums`
- * gives a number that changes digits of one width; running text keeps the face's own proportional ones.
+ * Everwake — base layout & components.
+ * Design tokens, typography faces, palette, and radii live in css/tokens.css.
+ * Sizes are in rem, and the root size grows with the screen (16px on a phone, up to 21px on a
+ * large monitor), so text, buttons and panels are comfortable to read and press everywhere.
  */
-@font-face { font-family: "Crimson Text"; src: url("../assets/fonts/CrimsonText-Regular.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "Crimson Text"; src: url("../assets/fonts/CrimsonText-Italic.woff") format("woff"); font-weight: 400; font-style: italic; font-display: swap; }
-@font-face { font-family: "Crimson Text"; src: url("../assets/fonts/CrimsonText-SemiBold.woff") format("woff"); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: "Crimson Text"; src: url("../assets/fonts/CrimsonText-Bold.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
-
-/* Everwake — base styles. Palette: moss, slate, earth, desaturated blue, parchment, muted gold.
-   Sizes are in rem, and the root size grows with the screen (16px on a phone, up to 21px on a
-   large monitor), so text, buttons and panels are comfortable to read and press everywhere. */
-:root {
-  --ink: #0d1412;
-  --slate: #18211d;
-  --slate-hi: #232f29;
-  --moss: #3f5243;
-  --fog: #a3afa8;
-  --parchment: #e8dfc8;
-  --gold: #c9a95c;
-  --gold-hi: #ecd08c;
-  --gold-line: rgba(201, 169, 92, 0.42);
-  --line: rgba(163, 175, 168, 0.2);
-  --danger-bg: #2a1614;
-  --danger-edge: #8a4a3c;
-  --panel: linear-gradient(180deg, rgba(31, 42, 37, 0.94), rgba(16, 23, 20, 0.94));
-  --tap: 2.75rem;                 /* the least height of anything pressed: 44px on a phone, more on a desktop */
-  --font-display: "Crimson Text", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* The type scale: six steps. Nothing a decision rests on is set below --fs-s. */
-  --fs-xs: 0.8rem;    /* small capitals labels, notes */
-  --fs-s: 0.9rem;     /* details, chips, numbers on plates */
-  --fs-m: 1rem;       /* body */
-  --fs-l: 1.2rem;     /* labels of choices, subheads */
-  --fs-xl: 1.4rem;    /* headings */
-  --fs-xxl: 1.75rem;  /* titles */
-
-  /* The gold scale (one gold, at four strengths), the creams and the reds. Alphas are mixed from them. */
-  --gold-300: #ecd08c;
-  --gold-400: #dcc078;
-  --gold-500: #c9a95c;
-  --gold-700: #8a6f34;
-  --cream-50: #fff6de;
-  --cream-100: #f3e2b8;
-  --danger-300: #f0b9a8;
-  --danger-500: #e0604e;
-  /* Corners: five sizes. */
-  --r-xs: 3px;        /* chips' inner parts, bars */
-  --r-sm: 6px;        /* buttons, inputs, keys */
-  --r-md: 10px;       /* cards, slots, rows, tiles */
-  --r-lg: 14px;       /* dialogs */
-  --r-pill: 999px;
-  /* Elevation: three heights, and the focus glow. */
-  --elev-1: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.35);
-  --elev-2: 0 6px 18px rgba(0, 0, 0, 0.45);
-  --elev-3: 0 18px 48px rgba(0, 0, 0, 0.6);
-  --elev-card: 0 8px 18px rgba(0, 0, 0, 0.72); /* a battle card's drop, wherever a card is drawn */
-  --glow-focus: 0 0 0 2px var(--gold-300);
-  /* Motion: three durations and three easings. */
-  --dur-fast: 120ms;  /* hover, press */
-  --dur-med: 240ms;   /* a state changing */
-  --dur-slow: 480ms;  /* a dialog arriving, a card dealt */
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-in: cubic-bezier(0.4, 0, 1, 1);
-  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
-  /* Letter-spacing: small capitals, display, body. */
-  --track-caps: 0.14em;
-  --track-display: 0.04em;
-  /* The gold of a primary button, in one place (the HUD and the battle share it). */
-  --grad-primary: linear-gradient(180deg, #e3c780, #b8964c);
-  --btn-disabled-opacity: 0.72;
-  /* A hovered surface: a shade lighter. */
-  --surface-hover: rgba(201, 169, 92, 0.08);
-}
 
 *, *::before, *::after { box-sizing: border-box; }
 

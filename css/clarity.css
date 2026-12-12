@@ -3,16 +3,8 @@
  * Chips (icon + a few words, coloured by what they are), the kind of an
  * event option in a word, a scene folded to its hint once met, an outcome's
  * changes before its words, first-time hints, and the glyphs (ui/glyphs.js).
- * Tones: gain green, loss red, the Wake amber, settling blue-grey, a fight ember.
+ * Semantic tone tokens (--tone-*) live in css/tokens.css.
  */
-:root {
-  --tone-gain: #9fd89a;
-  --tone-loss: #f08a7a;
-  --tone-wake: #f0c070;
-  --tone-settle: #a8c4d8;
-  --tone-fight: #f4a080;
-  --tone-plain: #d8d2c0;
-}
 
 /* ---------------------------------------------------------------- glyphs and chips */
 .glyph { width: 1.1em; height: 1.1em; flex: none; vertical-align: -0.18em; }

@@ -88,7 +88,8 @@
   max-width: 18rem;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--gold-hi);
+  color: var(--mist-300);
+  border-color: var(--mist-line);
 }
 .pack-stat__up { color: var(--tone-gain); font-weight: 700; }
 .pack-stat__dn { color: var(--tone-loss); font-weight: 700; }
@@ -198,11 +199,11 @@
   object-fit: cover;
 }
 
-.pack-plate[data-rarity="common"] { --kind: #c9c2a8; }
-.pack-plate[data-rarity="uncommon"] { --kind: #72c97e; }
-.pack-plate[data-rarity="rare"] { --kind: #6fa9f2; }
-.pack-plate[data-rarity="epic"] { --kind: #c290f2; }
-.pack-plate[data-rarity="legendary"] { --kind: #f2b24c; }
+.pack-plate[data-rarity="common"] { --kind: var(--rarity-common); }
+.pack-plate[data-rarity="uncommon"] { --kind: var(--rarity-uncommon); }
+.pack-plate[data-rarity="rare"] { --kind: var(--rarity-rare); }
+.pack-plate[data-rarity="epic"] { --kind: var(--rarity-epic); }
+.pack-plate[data-rarity="legendary"] { --kind: var(--rarity-legendary); }
 
 .pack-dialog .pack-button { min-width: 0; }
 
@@ -245,16 +246,16 @@
   gap: 0.35rem;
 }
 .pack-plate__slot {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--gold);
 }
 .pack-plate__rar, .pack-plate__qty {
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--kind, var(--fog));
 }
