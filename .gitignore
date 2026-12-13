@@ -7,3 +7,7 @@ shots/
 .DS_Store
 Thumbs.db
 GBD.txt
+# Sculpted model sources (large); tools/blender/bake_*.py bake them into tools/blender/baked/
+/Models/
+
+__pycache__/

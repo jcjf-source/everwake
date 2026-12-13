@@ -70,8 +70,8 @@ const FIGURE_ORDER = 2;
 export function createFigures(scene, uniforms) {
   // `transparent` only puts the figures in the pass after the outlines; they are fully opaque.
   const mat = extend(new THREE.MeshStandardMaterial({ roughness: 0.82, flatShading: true, vertexColors: true, transparent: true }), uniforms, {
-    vDecl: 'uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aLit; attribute vec3 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow;',
-    vBegin: `vGlow = aGlow * aLit.x;
+    vDecl: 'uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec3 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow; varying vec2 vMat;',
+    vBegin: `vGlow = aGlow * aLit.x; vMat = aMat;
       #ifdef USE_INSTANCING
         float ph = instanceMatrix[3].x * 1.3 + instanceMatrix[3].z * 0.7;
         // How still the wanderer stands (aLit.y; 0 for everything else), while anything may move.
@@ -122,8 +122,11 @@ export function createFigures(scene, uniforms) {
           transformed.y += aIdle.y * sin(uTime * 1.7 + ph) * uWind;
         }
       #endif`,
-    fDecl: 'varying float vGlow;',
+    fDecl: 'varying float vGlow; varying vec2 vMat;',
+    fRoughness: 'roughnessFactor = clamp(vMat.x, 0.15, 1.0);',
+    fMetalness: 'metalnessFactor = clamp(vMat.y, 0.0, 0.85);',
     fEmissive: 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * 1.5;',
+    fLight: 'float rim = pow(1.0 - saturate(dot(geometry.normal, geometry.viewDir)), 3.0); reflectedLight.indirectDiffuse += mix(vec3(0.55, 0.64, 0.72), diffuseColor.rgb, 0.45) * rim * 0.14;',
   });
   const ghostMat = new THREE.MeshBasicMaterial({
     color: colour(236, 222, 184), transparent: true, opacity: 0.4, depthWrite: false, depthFunc: THREE.GreaterDepth,

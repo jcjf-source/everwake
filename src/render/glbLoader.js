@@ -4,9 +4,11 @@
  *
  * Extracts each named mesh into flat non-indexed arrays matching glKit.js's
  * BufferGeometry layout (`position`, `normal`, `color`, `aLeaf`, `aGlow`),
- * plus per-vertex dynamic tint roles (`0` static, `1` cloak, `2` cloak_dark,
- * `3` lantern) driven by Blender material names (`__cloak`, `__cloak_dark`,
- * `__lantern`, `__gNNN` for glow strength 0..1).
+ * plus per-vertex roles (`0` static, `1` cloak, `2` cloak_dark, `3` lantern:
+ * these three are tinted; `4` lamp, the rest of the lantern, and `5` trim, the
+ * cloth's edging: these two only move) driven by Blender material names
+ * (`__cloak`, `__cloak_dark`, `__lantern`, `__lamp`, `__trim`, and `__gNNN`
+ * for glow strength 0..1).
  */
 
 const GLB_MAGIC = 0x46546c67; // 'glTF'
@@ -64,10 +66,13 @@ function readAccessor(gltf, bin, accessorIdx) {
   throw new Error(`unsupported glTF componentType ${acc.componentType}`);
 }
 
-/** Parse material color, glow (0..1), and dynamic role (0..3) from a glTF material. */
+/** Parse material color, roughness, metallic, glow (0..1), and role (0..5) from a glTF material. */
 function materialMeta(mat) {
   const name = mat?.name ?? '';
-  const base = mat?.pbrMetallicRoughness?.baseColorFactor ?? [0.7, 0.7, 0.7, 1];
+  const pbr = mat?.pbrMetallicRoughness;
+  const base = pbr?.baseColorFactor ?? [0.7, 0.7, 0.7, 1];
+  const roughness = pbr?.roughnessFactor ?? 0.82;
+  const metallic = pbr?.metallicFactor ?? 0;
   const gMatch = /__g(\d{3})/.exec(name);
   let glow = gMatch ? Math.min(1, Number(gMatch[1]) / 100) : 0;
   if (!gMatch && Array.isArray(mat?.emissiveFactor)) {
@@ -76,8 +81,31 @@ function materialMeta(mat) {
   const role = name.includes('__cloak_dark') ? 2
     : name.includes('__cloak') ? 1
     : name.includes('__lantern') ? 3
+    : name.includes('__lamp') ? 4
+    : name.includes('__trim') ? 5
     : 0;
-  return { r: base[0], g: base[1], b: base[2], glow, role };
+  return { r: base[0], g: base[1], b: base[2], roughness, metallic, glow, role };
+}
+
+const u8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
+
+/** Compute flat face normals for non-indexed triangle positions when the GLB omits NORMAL accessors. */
+function computeFlatNormals(pos) {
+  const nor = new Float32Array(pos.length);
+  for (let i = 0; i < pos.length; i += 9) {
+    const ax = pos[i], ay = pos[i + 1], az = pos[i + 2];
+    const ux = pos[i + 3] - ax, uy = pos[i + 4] - ay, uz = pos[i + 5] - az;
+    const vx = pos[i + 6] - ax, vy = pos[i + 7] - ay, vz = pos[i + 8] - az;
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz);
+    if (len > 1e-8) { nx /= len; ny /= len; nz /= len; } else { nx = 0; ny = 1; nz = 0; }
+    nor[i] = nx; nor[i + 1] = ny; nor[i + 2] = nz;
+    nor[i + 3] = nx; nor[i + 4] = ny; nor[i + 5] = nz;
+    nor[i + 6] = nx; nor[i + 7] = ny; nor[i + 8] = nz;
+  }
+  return nor;
 }
 
 /**
@@ -122,39 +150,75 @@ export function parseGlb(input) {
 
     const posArr = [];
     const norArr = [];
-    const colArr = [];
+    const rawCol = [];
+    const matArr = [];
     const glowArr = [];
     const roleArr = [];
+    let hasNormals = true;
 
     for (const prim of mesh.primitives ?? []) {
       if (prim.attributes?.POSITION === undefined) continue;
       const positions = readAccessor(gltf, bin, prim.attributes.POSITION);
       const normals = prim.attributes.NORMAL !== undefined ? readAccessor(gltf, bin, prim.attributes.NORMAL) : null;
+      if (!normals) hasNormals = false;
       const indices = prim.indices !== undefined ? readAccessor(gltf, bin, prim.indices) : null;
       const mat = prim.material !== undefined ? gltf.materials?.[prim.material] : null;
-      const { r, g, b, glow, role } = materialMeta(mat);
+      const { r, g, b, roughness, metallic, glow, role } = materialMeta(mat);
+      const rU8 = u8(roughness);
+      const mU8 = u8(metallic);
+      const gU8 = u8(glow);
 
       const vertCount = indices ? indices.length : positions.length / 3;
       for (let i = 0; i < vertCount; i++) {
         const vi = indices ? indices[i] : i;
         posArr.push(positions[vi * 3], positions[vi * 3 + 1], positions[vi * 3 + 2]);
         if (normals) norArr.push(normals[vi * 3], normals[vi * 3 + 1], normals[vi * 3 + 2]);
-        else norArr.push(0, 1, 0);
-        colArr.push(r, g, b);
-        glowArr.push(glow);
+        rawCol.push(r, g, b);
+        matArr.push(rU8, mU8);
+        glowArr.push(gU8);
         roleArr.push(role);
       }
     }
 
     const count = posArr.length / 3;
     if (count === 0) return;
+    const pos = new Float32Array(posArr);
+    const nor = hasNormals ? new Float32Array(norArr) : computeFlatNormals(pos);
+
+    // Subtle ground-contact AO and sky-hemisphere shading baked into vertex colors (zero runtime cost).
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let i = 1; i < pos.length; i += 3) {
+      if (pos[i] < minY) minY = pos[i];
+      if (pos[i] > maxY) maxY = pos[i];
+    }
+    const spanY = Math.max(0.08, maxY - minY);
+    const col = new Uint8Array(count * 3);
+    const shade = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      let s = 1;
+      if (glowArr[i] < 64) {
+        const h = Math.max(0, Math.min(1, (pos[i * 3 + 1] - minY) / spanY));
+        const t = Math.min(1, h / 0.28);
+        const ground = 0.84 + 0.16 * (t * t * (3 - 2 * t));
+        const up = Math.max(0, Math.min(1, nor[i * 3 + 1] * 0.5 + 0.5));
+        const sky = 0.88 + 0.12 * up;
+        s = ground * sky * (0.95 + 0.09 * h);
+      }
+      shade[i] = s;
+      col[i * 3] = u8(rawCol[i * 3] * s);
+      col[i * 3 + 1] = u8(rawCol[i * 3 + 1] * s);
+      col[i * 3 + 2] = u8(rawCol[i * 3 + 2] * s);
+    }
+
     meshes.set(name, {
-      pos: new Float32Array(posArr),
-      nor: new Float32Array(norArr),
-      col: new Float32Array(colArr),
-      leaf: new Float32Array(count),
-      glow: new Float32Array(glowArr),
+      pos,
+      nor,
+      col,
+      mat: new Uint8Array(matArr),
+      glow: new Uint8Array(glowArr),
       role: new Uint8Array(roleArr),
+      shade,
     });
   });
 

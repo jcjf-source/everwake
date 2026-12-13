@@ -1,0 +1,1564 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everwake — In-Game 3D Model Showcase</title>
+<link rel="stylesheet" href="../../../../css/tokens.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: var(--ink);
+    color: var(--parchment);
+    font-family: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+
+  /* Shared WebGL canvas layered over card viewports, under sticky header & modal */
+  #grid-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Header & Controls */
+  header.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: linear-gradient(180deg, rgba(11, 17, 15, 0.97), rgba(15, 22, 19, 0.95));
+    border-bottom: 1px solid var(--gold-hair);
+    backdrop-filter: blur(8px);
+    padding: 16px 24px 14px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  }
+
+  .topbar-inner {
+    max-width: 1520px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .title-group {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: "Crimson Text", Georgia, serif;
+    font-weight: 600;
+    font-size: 1.85rem;
+    letter-spacing: 0.02em;
+    color: var(--gold-hi);
+    line-height: 1.1;
+  }
+
+  .subtitle {
+    font-size: 0.85rem;
+    color: var(--fog);
+  }
+
+  .summary-badges {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .badge {
+    font-size: 0.74rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 9px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    background: rgba(24, 33, 29, 0.85);
+    color: var(--fog);
+    font-variant-numeric: tabular-nums;
+  }
+  .badge strong { color: var(--parchment); font-weight: 600; }
+  .badge.gold { border-color: var(--gold-line); color: var(--gold-hi); }
+
+  .controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .tab {
+    appearance: none;
+    background: rgba(24, 33, 29, 0.75);
+    border: 1px solid var(--line);
+    color: var(--fog);
+    font: 500 0.8rem "Instrument Sans", system-ui, sans-serif;
+    padding: 6px 11px;
+    border-radius: 4px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 120ms, border-color 120ms, color 120ms;
+  }
+  .tab:hover { border-color: var(--gold-line); color: var(--parchment); }
+  .tab.active {
+    background: rgba(196, 163, 86, 0.16);
+    border-color: var(--gold);
+    color: var(--gold-hi);
+  }
+  .tab .cnt {
+    font-size: 0.72rem;
+    opacity: 0.75;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .search {
+    background: #101714;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--parchment);
+    font: 400 0.82rem "Instrument Sans", system-ui, sans-serif;
+    padding: 6px 10px;
+    width: 190px;
+    outline: none;
+  }
+  .search:focus { border-color: var(--gold); }
+  .search::placeholder { color: var(--fog-dim); }
+
+  .pill-btn, select.pill-select {
+    appearance: none;
+    background: #141d19;
+    border: 1px solid var(--line);
+    color: var(--parchment);
+    font: 500 0.78rem "Instrument Sans", system-ui, sans-serif;
+    padding: 6px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: border-color 120ms, background 120ms;
+  }
+  .pill-btn:hover, select.pill-select:hover { border-color: var(--gold-line); }
+  .pill-btn.on {
+    background: rgba(116, 173, 165, 0.16);
+    border-color: var(--mist-500);
+    color: var(--mist-300);
+  }
+
+  /* Main content */
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 24px 24px 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 34px;
+  }
+
+  section.group {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .group-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--gold-hair);
+    flex-wrap: wrap;
+  }
+
+  .group-head h2 {
+    margin: 0;
+    font-family: "Crimson Text", Georgia, serif;
+    font-size: 1.38rem;
+    font-weight: 600;
+    color: var(--gold-hi);
+    letter-spacing: 0.02em;
+  }
+
+  .group-head .group-desc {
+    font-size: 0.8rem;
+    color: var(--fog);
+  }
+
+  /* Wanderer customizer bar inside Wanderer section */
+  .look-bar {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(28, 38, 33, 0.9), rgba(18, 25, 22, 0.92));
+    border: 1px solid var(--line);
+  }
+
+  .look-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .look-label {
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--fog);
+  }
+
+  .swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    cursor: pointer;
+    padding: 0;
+    transition: transform 120ms, border-color 120ms, box-shadow 120ms;
+  }
+  .swatch:hover { transform: scale(1.12); }
+  .swatch.active {
+    border-color: var(--gold-hi);
+    box-shadow: 0 0 0 2px rgba(232, 203, 132, 0.35);
+    transform: scale(1.12);
+  }
+
+  /* Grid of model cards */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px;
+  }
+
+  .card {
+    background: linear-gradient(180deg, #1a241f 0%, #121916 100%);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: border-color 140ms, transform 140ms, box-shadow 140ms;
+  }
+  .card:hover {
+    border-color: var(--gold-line);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  .viewport {
+    position: relative;
+    height: 196px;
+    background: radial-gradient(circle at 50% 58%, rgba(44, 62, 54, 0.42), rgba(11, 17, 15, 0.92) 76%);
+    cursor: grab;
+    user-select: none;
+    touch-action: pan-y;
+    border-bottom: 1px solid var(--line-dim);
+  }
+  .viewport:active { cursor: grabbing; }
+
+  .viewport-hint {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 3;
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: rgba(11, 17, 15, 0.72);
+    border: 1px solid var(--line-dim);
+    color: var(--fog);
+    opacity: 0;
+    transition: opacity 140ms;
+    pointer-events: none;
+  }
+  .card:hover .viewport-hint { opacity: 1; }
+
+  .glow-dot {
+    position: absolute;
+    top: 9px;
+    left: 9px;
+    z-index: 3;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--gold-300);
+    box-shadow: 0 0 8px var(--gold-300);
+    pointer-events: none;
+  }
+
+  .card-body {
+    padding: 10px 12px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    cursor: pointer;
+  }
+
+  .card-title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .card-name {
+    font-family: "Crimson Text", Georgia, serif;
+    font-size: 1.08rem;
+    font-weight: 600;
+    color: var(--cream-100);
+    line-height: 1.15;
+  }
+
+  .card-key {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.7rem;
+    color: var(--fog-dim);
+  }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.72rem;
+    color: var(--fog);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tag-row {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+
+  .mini-tag {
+    font-size: 0.66rem;
+    padding: 1px 5px;
+    border-radius: 3px;
+    border: 1px solid var(--line-dim);
+    background: rgba(11, 17, 15, 0.55);
+    color: var(--fog);
+  }
+  .mini-tag.idle { border-color: var(--mist-line); color: var(--mist-300); }
+  .mini-tag.glow { border-color: var(--gold-hair); color: var(--gold-400); }
+
+  .empty-state {
+    text-align: center;
+    padding: 64px 20px;
+    color: var(--fog);
+    font-size: 0.95rem;
+  }
+
+  /* Inspector Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(6, 10, 9, 0.84);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-backdrop[hidden] { display: none; }
+
+  .modal {
+    width: min(1060px, 100%);
+    max-height: calc(100vh - 40px);
+    background: linear-gradient(180deg, #1b2520, #111815);
+    border: 1px solid var(--gold-line);
+    border-radius: 8px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) 310px;
+    overflow: hidden;
+  }
+  @media (max-width: 820px) {
+    .modal { grid-template-columns: 1fr; overflow-y: auto; }
+  }
+
+  .inspector-stage-wrap {
+    position: relative;
+    min-height: 460px;
+    background: radial-gradient(circle at 50% 54%, #25342d 0%, #0d1411 74%);
+    border-right: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  @media (max-width: 820px) {
+    .inspector-stage-wrap { min-height: 340px; border-right: 0; border-bottom: 1px solid var(--line); }
+  }
+
+  #inspector-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+    touch-action: none;
+  }
+  #inspector-canvas:active { cursor: grabbing; }
+
+  .inspector-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 36px;
+    height: 48px;
+    border-radius: 5px;
+    border: 1px solid var(--line);
+    background: rgba(11, 17, 15, 0.72);
+    color: var(--parchment);
+    font-size: 1.2rem;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: border-color 120ms, background 120ms;
+  }
+  .inspector-nav:hover { border-color: var(--gold); background: rgba(24, 33, 29, 0.95); color: var(--gold-hi); }
+  .inspector-nav.prev { left: 12px; }
+  .inspector-nav.next { right: 12px; }
+
+  .inspector-hud {
+    position: absolute;
+    bottom: 12px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+    font-size: 0.74rem;
+    color: var(--fog);
+  }
+
+  .inspector-side {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+  }
+
+  .inspector-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .inspector-head h3 {
+    margin: 0;
+    font-family: "Crimson Text", Georgia, serif;
+    font-size: 1.55rem;
+    color: var(--gold-hi);
+    line-height: 1.1;
+  }
+
+  .inspector-key {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.76rem;
+    color: var(--fog);
+    margin-top: 4px;
+  }
+
+  .close-btn {
+    appearance: none;
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--fog);
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    font-size: 1.1rem;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .close-btn:hover { border-color: var(--gold); color: var(--gold-hi); }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stat-box {
+    background: rgba(11, 17, 15, 0.55);
+    border: 1px solid var(--line-dim);
+    border-radius: 4px;
+    padding: 8px 10px;
+  }
+  .stat-box .k {
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fog-dim);
+  }
+  .stat-box .v {
+    font-size: 0.86rem;
+    color: var(--cream-100);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .inspector-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .control-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+
+  .inspector-section-title {
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--fog);
+    margin-bottom: 2px;
+  }
+
+  .inspector-look {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line-dim);
+  }
+</style>
+</head>
+<body>
+
+<canvas id="grid-canvas" aria-hidden="true"></canvas>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="title-row">
+      <div class="title-group">
+        <h1>Everwake 3D Model Showcase</h1>
+        <span class="subtitle">Live WebGL render from <code>figureModels.js</code> &amp; <code>everwake-figures.glb</code> &mdash; drag any card to orbit, click to inspect</span>
+      </div>
+      <div class="summary-badges">
+        <span class="badge gold" id="count-badge"><strong>0</strong> models</span>
+        <span class="badge" id="tri-badge"><strong>0</strong> total tris</span>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <div class="tabs" id="category-tabs" role="tablist"></div>
+      <div class="tools">
+        <input class="search" id="search-input" type="search" placeholder="Filter models..." aria-label="Filter models">
+        <select class="pill-select" id="lighting-select" title="Lighting preset">
+          <option value="day">Lighting: Daylight</option>
+          <option value="dusk">Lighting: Dusk</option>
+          <option value="night">Lighting: Night</option>
+          <option value="storm">Lighting: Storm</option>
+        </select>
+        <button class="pill-btn on" id="spin-btn" type="button">Auto-Spin</button>
+        <button class="pill-btn on" id="lit-btn" type="button">Glow Lit</button>
+        <button class="pill-btn" id="scale-btn" type="button" title="Compare models at their relative in-game scale">In-Game Scale</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="gallery-root"></main>
+
+<div class="modal-backdrop" id="inspector-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="inspector-title">
+    <div class="inspector-stage-wrap">
+      <canvas id="inspector-canvas"></canvas>
+      <button class="inspector-nav prev" id="inspector-prev" type="button" aria-label="Previous model">&#8249;</button>
+      <button class="inspector-nav next" id="inspector-next" type="button" aria-label="Next model">&#8250;</button>
+      <div class="inspector-hud">
+        <span>Drag to orbit &middot; Scroll to zoom</span>
+        <span id="inspector-index">1 / 57</span>
+      </div>
+    </div>
+    <div class="inspector-side">
+      <div class="inspector-head">
+        <div>
+          <h3 id="inspector-title">Model</h3>
+          <div class="inspector-key" id="inspector-key">key</div>
+        </div>
+        <button class="close-btn" id="inspector-close" type="button" aria-label="Close inspector">&times;</button>
+      </div>
+
+      <div class="stat-grid" id="inspector-stats"></div>
+
+      <div class="inspector-controls">
+        <div class="inspector-section-title">View Options</div>
+        <div class="control-grid">
+          <button class="pill-btn on" id="ins-spin" type="button">Auto-Spin</button>
+          <button class="pill-btn on" id="ins-lit" type="button">Glow Lit</button>
+          <button class="pill-btn on" id="ins-idle" type="button">Idle Motion</button>
+          <button class="pill-btn" id="ins-wire" type="button">Wireframe</button>
+          <button class="pill-btn" id="ins-plinth" type="button">Hex Plinth</button>
+          <button class="pill-btn" id="ins-reset" type="button">Reset View</button>
+        </div>
+      </div>
+
+      <div class="inspector-look" id="inspector-look" hidden>
+        <div class="inspector-section-title">Wanderer Look</div>
+        <div class="look-group">
+          <span class="look-label">Cloak</span>
+          <div class="look-group" id="ins-cloaks"></div>
+        </div>
+        <div class="look-group">
+          <span class="look-label">Lantern</span>
+          <div class="look-group" id="ins-lanterns"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from '../../../../src/vendor/three.module.min.js';
+import { buildModel, MODEL_KEYS, MODEL_SCALE, MODEL_IDLE } from '../../../../src/render/figureModels.js';
+import { CLOAKS, LANTERNS, DEFAULT_WANDERER } from '../../../../src/data/wanderer.js';
+
+/* ---------- Catalog Metadata ---------- */
+
+const CATEGORIES = [
+  { id: 'all', label: 'All Models', desc: '' },
+  { id: 'wanderer', label: 'Wanderer', desc: 'Playable character with 6 cloak dyes and 4 lantern flames' },
+  { id: 'creatures', label: 'Creatures & Bosses', desc: 'Wilderness enemies, Keepers, and the Stair Warden' },
+  { id: 'sites', label: 'Sites & Ruins', desc: 'Points of interest, passes, ruins, camps, chests, and waystones' },
+  { id: 'anomalies', label: 'Anomalies', desc: 'Anomaly fields and their four regional hearts' },
+  { id: 'sanctuary', label: 'Sanctuary', desc: 'Sanctuary grounds, arch, standing stones, and brazier' },
+  { id: 'resources', label: 'Resource Nodes', desc: 'Gathering spots with variants (A/B/C) and depleted states' },
+];
+
+const KEY_CATEGORY = {
+  player: 'wanderer',
+  wolf: 'creatures', hound: 'creatures', boar: 'creatures', skeleton: 'creatures',
+  adder: 'creatures', crows: 'creatures', bear: 'creatures', wisp: 'creatures',
+  husk: 'creatures', ironKeeper: 'creatures', stoneKeeper: 'creatures',
+  thornKeeper: 'creatures', stairWarden: 'creatures',
+  pass: 'sites', passOpen: 'sites', ruins: 'sites', ruinsKeep: 'sites',
+  ruinsWall: 'sites', ruinsWallLow: 'sites', ruinsColumn: 'sites',
+  camp: 'sites', chest: 'sites', chestOpen: 'sites', shrine: 'sites',
+  cave: 'sites', waystone: 'sites',
+  anomaly: 'anomalies', anomalyDrift: 'anomalies', anomalyStillwater: 'anomalies',
+  anomalyHollowLight: 'anomalies', anomalyMirefog: 'anomalies',
+  sanctuary: 'sanctuary', sanctuaryArch: 'sanctuary',
+  sanctuaryStones: 'sanctuary', sanctuaryBrazier: 'sanctuary',
+  looseStone: 'resources', looseStoneB: 'resources', looseStoneC: 'resources', looseStoneTaken: 'resources',
+  herbPatch: 'resources', herbPatchB: 'resources', herbPatchC: 'resources', herbPatchCut: 'resources',
+  berryBushes: 'resources', berryBushesB: 'resources', berryBushesC: 'resources', berryBushesBare: 'resources',
+  deadfall: 'resources', deadfallB: 'resources', deadfallC: 'resources', deadfallCleared: 'resources',
+  fishShoal: 'resources', fishShoalB: 'resources', fishShoalC: 'resources', fishShoalStill: 'resources',
+};
+
+const NICE_NAMES = {
+  player: 'The Wanderer',
+  wolf: 'Wolf',
+  hound: 'The Hound',
+  boar: 'Boar',
+  skeleton: 'Skeleton',
+  adder: 'Adder',
+  crows: 'Murder of Crows',
+  bear: 'Bear',
+  wisp: 'Wisp',
+  husk: 'Husk',
+  ironKeeper: 'Iron Keeper',
+  stoneKeeper: 'Stone Keeper',
+  thornKeeper: 'Thorn Keeper',
+  stairWarden: 'Stair Warden',
+  pass: 'Closed Pass',
+  passOpen: 'Open Pass',
+  ruins: 'Ruins',
+  ruinsKeep: 'Ruins Keep',
+  ruinsWall: 'Ruins Wall',
+  ruinsWallLow: 'Low Ruins Wall',
+  ruinsColumn: 'Ruins Column',
+  camp: 'Camp',
+  chest: 'Chest',
+  chestOpen: 'Open Chest',
+  shrine: 'Shrine',
+  cave: 'Cave',
+  waystone: 'Waystone',
+  anomaly: 'Anomaly',
+  anomalyDrift: 'Drift Heart',
+  anomalyStillwater: 'Stillwater Heart',
+  anomalyHollowLight: 'Hollow Light Heart',
+  anomalyMirefog: 'Mirefog Heart',
+  sanctuary: 'Sanctuary',
+  sanctuaryArch: 'Sanctuary Arch',
+  sanctuaryStones: 'Sanctuary Stones',
+  sanctuaryBrazier: 'Sanctuary Brazier',
+  looseStone: 'Loose Stone',
+  looseStoneB: 'Loose Stone (B)',
+  looseStoneC: 'Loose Stone (C)',
+  looseStoneTaken: 'Loose Stone (Taken)',
+  herbPatch: 'Herb Patch',
+  herbPatchB: 'Herb Patch (B)',
+  herbPatchC: 'Herb Patch (C)',
+  herbPatchCut: 'Herb Patch (Cut)',
+  berryBushes: 'Berry Bushes',
+  berryBushesB: 'Berry Bushes (B)',
+  berryBushesC: 'Berry Bushes (C)',
+  berryBushesBare: 'Berry Bushes (Bare)',
+  deadfall: 'Deadfall',
+  deadfallB: 'Deadfall (B)',
+  deadfallC: 'Deadfall (C)',
+  deadfallCleared: 'Deadfall (Cleared)',
+  fishShoal: 'Fish Shoal',
+  fishShoalB: 'Fish Shoal (B)',
+  fishShoalC: 'Fish Shoal (C)',
+  fishShoalStill: 'Fish Shoal (Still)',
+};
+
+function labelFor(key) {
+  if (NICE_NAMES[key]) return NICE_NAMES[key];
+  return key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+}
+
+const LIGHTING = {
+  day: {
+    hemiSky: 0x9fb4c4, hemiGround: 0x1c1e16, hemiInt: 0.65,
+    sunCol: 0xffdfb0, sunInt: 1.75, sunPos: [-17, 15, 7],
+    fillCol: 0x8fa6c0, fillInt: 0.36,
+    exposure: 0.94,
+  },
+  dusk: {
+    hemiSky: 0x8c7b88, hemiGround: 0x1a1516, hemiInt: 0.55,
+    sunCol: 0xf09c68, sunInt: 1.6, sunPos: [-18, 8, 9],
+    fillCol: 0x62789e, fillInt: 0.42,
+    exposure: 0.92,
+  },
+  night: {
+    hemiSky: 0x435772, hemiGround: 0x0b1014, hemiInt: 0.42,
+    sunCol: 0x8ab0d8, sunInt: 0.72, sunPos: [10, 16, 10],
+    fillCol: 0x3b4d68, fillInt: 0.3,
+    exposure: 0.88,
+  },
+  storm: {
+    hemiSky: 0x8497ae, hemiGround: 0x181e1c, hemiInt: 0.58,
+    sunCol: 0x93a4bc, sunInt: 1.3, sunPos: [-14, 16, 6],
+    fillCol: 0x70849c, fillInt: 0.35,
+    exposure: 0.9,
+  },
+};
+
+/* ---------- State ---------- */
+
+const state = {
+  category: 'all',
+  query: '',
+  lighting: 'day',
+  autoSpin: true,
+  lit: true,
+  inGameScale: false,
+  cloak: DEFAULT_WANDERER.cloak,
+  lantern: DEFAULT_WANDERER.lantern,
+  inspectorKey: null,
+  insSpin: true,
+  insLit: true,
+  insIdle: true,
+  insWire: false,
+  insPlinth: true,
+};
+
+/* ---------- Shared Material Factory (matches glFigures.js glow) ---------- */
+
+function createFigureMaterial(litUniform, timeUniform, wireframe = false) {
+  const mat = new THREE.MeshStandardMaterial({
+    roughness: 0.82,
+    flatShading: true,
+    vertexColors: true,
+    wireframe,
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uLit = litUniform;
+    shader.uniforms.uTime = timeUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aGlow; attribute vec2 aMat; uniform float uLit; uniform float uTime; varying float vGlow; varying vec2 vMat;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vGlow = aGlow * uLit;
+        vMat = aMat;
+        if (vGlow > 0.0) {
+          vGlow *= 1.0 + 0.18 * sin(uTime * 1.8 - transformed.y * 3.2);
+        }`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vGlow; varying vec2 vMat;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(vMat.x, 0.15, 1.0);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp(vMat.y, 0.0, 0.85);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * 1.5;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nfloat rim = pow(1.0 - saturate(dot(geometry.normal, geometry.viewDir)), 3.0); reflectedLight.indirectDiffuse += mix(vec3(0.55, 0.64, 0.72), diffuseColor.rgb, 0.45) * rim * 0.14;');
+  };
+  return mat;
+}
+
+function createPlinthGeo() {
+  const geo = new THREE.CylinderGeometry(0.62, 0.66, 0.08, 6);
+  geo.translate(0, -0.04, 0);
+  return geo;
+}
+
+const PLINTH_GEO = createPlinthGeo();
+const PLINTH_MAT = new THREE.MeshStandardMaterial({
+  color: 0x1e2a24,
+  roughness: 0.92,
+  flatShading: true,
+});
+const PLINTH_RING_MAT = new THREE.LineBasicMaterial({
+  color: 0xc4a356,
+  transparent: true,
+  opacity: 0.32,
+});
+
+function createPlinthMesh() {
+  const group = new THREE.Group();
+  const base = new THREE.Mesh(PLINTH_GEO, PLINTH_MAT);
+  base.receiveShadow = true;
+  group.add(base);
+  const edges = new THREE.EdgesGeometry(PLINTH_GEO, 20);
+  const line = new THREE.LineSegments(edges, PLINTH_RING_MAT);
+  group.add(line);
+  return group;
+}
+
+/* ---------- Build All Model Entries ---------- */
+
+function geometryStats(geo) {
+  const pos = geo.getAttribute('position');
+  const glow = geo.getAttribute('aGlow');
+  geo.computeBoundingBox();
+  const box = geo.boundingBox;
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+  let hasGlow = false;
+  if (glow) {
+    for (let i = 0; i < glow.count; i++) {
+      if (glow.getX(i) > 0.01) { hasGlow = true; break; }
+    }
+  }
+  const verts = pos.count;
+  const tris = geo.index ? Math.round(geo.index.count / 3) : Math.round(verts / 3);
+  return { verts, tris, size, center, box, hasGlow };
+}
+
+const sharedLit = { value: 1 };
+const sharedTime = { value: 0 };
+const sharedMat = createFigureMaterial(sharedLit, sharedTime, false);
+
+const entries = MODEL_KEYS.map((key) => {
+  const buildKey = key === 'player' ? `player:${state.cloak}:${state.lantern}` : key;
+  const geo = buildModel(buildKey);
+  const stats = geometryStats(geo);
+  const scale = MODEL_SCALE[key] ?? 1;
+  const idle = MODEL_IDLE[key] ?? null;
+  const category = KEY_CATEGORY[key] ?? 'sites';
+  const scene = new THREE.Scene();
+
+  const hemi = new THREE.HemisphereLight(0x9fb4c4, 0x1c1e16, 0.65);
+  const sun = new THREE.DirectionalLight(0xffdfb0, 1.75);
+  sun.position.set(-17, 15, 7);
+  const fill = new THREE.DirectionalLight(0x8fa6c0, 0.36);
+  fill.position.set(14, 9, -8);
+  scene.add(hemi, sun, fill);
+
+  const pivot = new THREE.Group();
+  const mesh = new THREE.Mesh(geo, sharedMat);
+  pivot.add(mesh);
+
+  const plinth = createPlinthMesh();
+  scene.add(plinth, pivot);
+
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 40);
+  // Default yaw: creatures face +x so -PI/4 shows a nice 3/4 front view; sites face +z so +PI/6 shows 3/4 front
+  const defaultYaw = (category === 'creatures' || category === 'wanderer') ? -Math.PI * 0.32 : Math.PI * 0.16;
+
+  return {
+    key,
+    name: labelFor(key),
+    category,
+    scale,
+    idle,
+    geo,
+    stats,
+    scene,
+    lights: { hemi, sun, fill },
+    pivot,
+    mesh,
+    plinth,
+    camera,
+    yaw: defaultYaw,
+    pitch: 0.36,
+    defaultYaw,
+    viewportEl: null,
+    cardEl: null,
+  };
+});
+
+const entryByKey = new Map(entries.map((e) => [e.key, e]));
+
+/* ---------- Shared Grid WebGLRenderer ---------- */
+
+const gridCanvas = document.getElementById('grid-canvas');
+const gridRenderer = new THREE.WebGLRenderer({ canvas: gridCanvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+gridRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+gridRenderer.outputEncoding = THREE.sRGBEncoding;
+gridRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+gridRenderer.toneMappingExposure = 0.94;
+gridRenderer.setScissorTest(true);
+
+function resizeGridCanvas() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  gridRenderer.setSize(w, h, false);
+}
+resizeGridCanvas();
+window.addEventListener('resize', resizeGridCanvas);
+
+/* ---------- Dedicated Inspector WebGLRenderer ---------- */
+
+const insCanvas = document.getElementById('inspector-canvas');
+const insRenderer = new THREE.WebGLRenderer({ canvas: insCanvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+insRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+insRenderer.outputEncoding = THREE.sRGBEncoding;
+insRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+insRenderer.toneMappingExposure = 0.94;
+insRenderer.shadowMap.enabled = true;
+insRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const insLit = { value: 1 };
+const insTime = { value: 0 };
+const insSolidMat = createFigureMaterial(insLit, insTime, false);
+const insWireMat = new THREE.MeshBasicMaterial({ color: 0xe8cb84, wireframe: true, transparent: true, opacity: 0.45 });
+
+const insScene = new THREE.Scene();
+const insHemi = new THREE.HemisphereLight(0x9fb4c4, 0x1c1e16, 0.65);
+const insSun = new THREE.DirectionalLight(0xffdfb0, 1.75);
+insSun.position.set(-4, 5, 3);
+insSun.castShadow = true;
+insSun.shadow.mapSize.set(1024, 1024);
+insSun.shadow.camera.near = 0.5;
+insSun.shadow.camera.far = 16;
+insSun.shadow.camera.left = -2.2;
+insSun.shadow.camera.right = 2.2;
+insSun.shadow.camera.top = 2.2;
+insSun.shadow.camera.bottom = -2.2;
+insSun.shadow.bias = -0.0005;
+const insFill = new THREE.DirectionalLight(0x8fa6c0, 0.36);
+insFill.position.set(4, 3, -3);
+const insLamp = new THREE.PointLight(0xffc27a, 0, 3.2, 2);
+insScene.add(insHemi, insSun, insFill, insLamp);
+
+const insPlinth = createPlinthMesh();
+insScene.add(insPlinth);
+
+const insPivot = new THREE.Group();
+insScene.add(insPivot);
+
+const insCamera = new THREE.PerspectiveCamera(34, 1.2, 0.05, 50);
+let insYaw = -0.9;
+let insPitch = 0.34;
+let insZoom = 1;
+let insMesh = null;
+let insWireMesh = null;
+
+function applyLighting() {
+  const L = LIGHTING[state.lighting];
+  gridRenderer.toneMappingExposure = L.exposure;
+  insRenderer.toneMappingExposure = L.exposure;
+  for (const e of entries) {
+    e.lights.hemi.color.setHex(L.hemiSky);
+    e.lights.hemi.groundColor.setHex(L.hemiGround);
+    e.lights.hemi.intensity = L.hemiInt;
+    e.lights.sun.color.setHex(L.sunCol);
+    e.lights.sun.intensity = L.sunInt;
+    e.lights.sun.position.set(...L.sunPos);
+    e.lights.fill.color.setHex(L.fillCol);
+    e.lights.fill.intensity = L.fillInt;
+  }
+  insHemi.color.setHex(L.hemiSky);
+  insHemi.groundColor.setHex(L.hemiGround);
+  insHemi.intensity = L.hemiInt;
+  insSun.color.setHex(L.sunCol);
+  insSun.intensity = L.sunInt;
+  insFill.color.setHex(L.fillCol);
+  insFill.intensity = L.fillInt;
+}
+
+/* ---------- Wanderer Look Live Update ---------- */
+
+function rebuildPlayerGeometry() {
+  const entry = entryByKey.get('player');
+  if (!entry) return;
+  const newGeo = buildModel(`player:${state.cloak}:${state.lantern}`);
+  entry.geo.dispose();
+  entry.geo = newGeo;
+  entry.mesh.geometry = newGeo;
+  entry.stats = geometryStats(newGeo);
+  if (state.inspectorKey === 'player') loadInspectorModel('player', false);
+  syncSwatchActives();
+}
+
+function syncSwatchActives() {
+  document.querySelectorAll('[data-cloak]').forEach((el) => {
+    el.classList.toggle('active', el.dataset.cloak === state.cloak);
+  });
+  document.querySelectorAll('[data-lantern]').forEach((el) => {
+    el.classList.toggle('active', el.dataset.lantern === state.lantern);
+  });
+}
+
+function makeSwatchBar(containerCloaks, containerLanterns) {
+  containerCloaks.innerHTML = '';
+  for (const c of CLOAKS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.dataset.cloak = c.id;
+    b.title = `${c.name} Cloak`;
+    b.style.background = `rgb(${c.rgb.join(',')})`;
+    b.addEventListener('click', () => { state.cloak = c.id; rebuildPlayerGeometry(); });
+    containerCloaks.append(b);
+  }
+  containerLanterns.innerHTML = '';
+  for (const l of LANTERNS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.dataset.lantern = l.id;
+    b.title = `${l.name} Lantern`;
+    b.style.background = `rgb(${l.rgb.join(',')})`;
+    b.addEventListener('click', () => { state.lantern = l.id; rebuildPlayerGeometry(); });
+    containerLanterns.append(b);
+  }
+  syncSwatchActives();
+}
+
+/* ---------- Render DOM Gallery ---------- */
+
+const galleryRoot = document.getElementById('gallery-root');
+const tabsRoot = document.getElementById('category-tabs');
+const countBadge = document.getElementById('count-badge');
+const triBadge = document.getElementById('tri-badge');
+
+function filteredEntries() {
+  const q = state.query.trim().toLowerCase();
+  return entries.filter((e) => {
+    if (state.category !== 'all' && e.category !== state.category) return false;
+    if (q && !e.key.toLowerCase().includes(q) && !e.name.toLowerCase().includes(q) && !e.category.includes(q)) return false;
+    return true;
+  });
+}
+
+function renderTabs() {
+  tabsRoot.innerHTML = '';
+  for (const cat of CATEGORIES) {
+    const count = cat.id === 'all' ? entries.length : entries.filter((e) => e.category === cat.id).length;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `tab${state.category === cat.id ? ' active' : ''}`;
+    btn.innerHTML = `${cat.label} <span class="cnt">${count}</span>`;
+    btn.addEventListener('click', () => {
+      state.category = cat.id;
+      renderTabs();
+      renderGallery();
+    });
+    tabsRoot.append(btn);
+  }
+}
+
+function attachCardDrag(viewportEl, entry) {
+  let dragging = false;
+  let moved = false;
+  let startX = 0;
+  let startY = 0;
+
+  viewportEl.addEventListener('pointerdown', (ev) => {
+    dragging = true;
+    moved = false;
+    startX = ev.clientX;
+    startY = ev.clientY;
+    viewportEl.setPointerCapture(ev.pointerId);
+  });
+
+  viewportEl.addEventListener('pointermove', (ev) => {
+    if (!dragging) return;
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+    startX = ev.clientX;
+    startY = ev.clientY;
+    entry.yaw += dx * 0.014;
+    entry.pitch = Math.max(0.06, Math.min(1.25, entry.pitch + dy * 0.01));
+  });
+
+  const end = (ev) => {
+    if (!dragging) return;
+    dragging = false;
+    try { viewportEl.releasePointerCapture(ev.pointerId); } catch {}
+    if (!moved) openInspector(entry.key);
+  };
+  viewportEl.addEventListener('pointerup', end);
+  viewportEl.addEventListener('pointercancel', end);
+}
+
+let visibleEntries = [];
+
+function renderGallery() {
+  visibleEntries = filteredEntries();
+  for (const e of entries) e.viewportEl = null;
+  galleryRoot.innerHTML = '';
+
+  const totalTris = visibleEntries.reduce((s, e) => s + e.stats.tris, 0);
+  countBadge.innerHTML = `<strong>${visibleEntries.length}</strong> models`;
+  triBadge.innerHTML = `<strong>${totalTris.toLocaleString()}</strong> tris`;
+
+  if (visibleEntries.length === 0) {
+    galleryRoot.innerHTML = '<div class="empty-state">No models match your filter.</div>';
+    return;
+  }
+
+  const groupsToShow = state.category === 'all'
+    ? CATEGORIES.filter((c) => c.id !== 'all')
+    : CATEGORIES.filter((c) => c.id === state.category);
+
+  for (const cat of groupsToShow) {
+    const items = visibleEntries.filter((e) => e.category === cat.id);
+    if (!items.length) continue;
+
+    const section = document.createElement('section');
+    section.className = 'group';
+
+    const head = document.createElement('div');
+    head.className = 'group-head';
+    head.innerHTML = `<h2>${cat.label} <span style="font-size:0.9rem;color:var(--fog);font-weight:400">(${items.length})</span></h2>
+      <span class="group-desc">${cat.desc}</span>`;
+    section.append(head);
+
+    if (cat.id === 'wanderer') {
+      const lookBar = document.createElement('div');
+      lookBar.className = 'look-bar';
+      lookBar.innerHTML = `
+        <div class="look-group"><span class="look-label">Cloak Dye</span><div class="look-group" data-slot="cloaks"></div></div>
+        <div class="look-group"><span class="look-label">Lantern Flame</span><div class="look-group" data-slot="lanterns"></div></div>
+      `;
+      makeSwatchBar(lookBar.querySelector('[data-slot="cloaks"]'), lookBar.querySelector('[data-slot="lanterns"]'));
+      section.append(lookBar);
+    }
+
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+
+    for (const entry of items) {
+      const card = document.createElement('article');
+      card.className = 'card';
+
+      const vp = document.createElement('div');
+      vp.className = 'viewport';
+      vp.innerHTML = `${entry.stats.hasGlow ? '<span class="glow-dot" title="Has emissive glow"></span>' : ''}<span class="viewport-hint">Inspect</span>`;
+      attachCardDrag(vp, entry);
+
+      const body = document.createElement('div');
+      body.className = 'card-body';
+      body.addEventListener('click', () => openInspector(entry.key));
+
+      const idleTags = [];
+      if (entry.idle?.breath) idleTags.push('breath');
+      if (entry.idle?.hover) idleTags.push('hover');
+      if (entry.idle?.spin) idleTags.push('spin');
+
+      body.innerHTML = `
+        <div class="card-title-row">
+          <span class="card-name">${entry.name}</span>
+          <span class="card-key">${entry.key}</span>
+        </div>
+        <div class="card-meta">
+          <span>${entry.stats.tris} tris &middot; &times;${entry.scale.toFixed(2)}</span>
+          <span class="tag-row">
+            ${entry.stats.hasGlow ? '<span class="mini-tag glow">glow</span>' : ''}
+            ${idleTags.length ? `<span class="mini-tag idle">${idleTags.join('/')}</span>` : ''}
+          </span>
+        </div>
+      `;
+
+      card.append(vp, body);
+      grid.append(card);
+      entry.viewportEl = vp;
+      entry.cardEl = card;
+    }
+
+    section.append(grid);
+    galleryRoot.append(section);
+  }
+}
+
+/* ---------- Inspector Modal ---------- */
+
+const modal = document.getElementById('inspector-modal');
+const insTitle = document.getElementById('inspector-title');
+const insKeyEl = document.getElementById('inspector-key');
+const insStatsEl = document.getElementById('inspector-stats');
+const insIndexEl = document.getElementById('inspector-index');
+const insLookWrap = document.getElementById('inspector-look');
+
+makeSwatchBar(document.getElementById('ins-cloaks'), document.getElementById('ins-lanterns'));
+
+function loadInspectorModel(key, resetCamera = true) {
+  const entry = entryByKey.get(key);
+  if (!entry) return;
+  state.inspectorKey = key;
+
+  if (insMesh) insPivot.remove(insMesh);
+  if (insWireMesh) insPivot.remove(insWireMesh);
+
+  insMesh = new THREE.Mesh(entry.geo, insSolidMat);
+  insMesh.castShadow = true;
+  insMesh.receiveShadow = true;
+  insPivot.add(insMesh);
+
+  insWireMesh = new THREE.Mesh(entry.geo, insWireMat);
+  insWireMesh.visible = state.insWire;
+  insPivot.add(insWireMesh);
+
+  // Center XZ, keep feet on y = 0
+  insMesh.position.set(-entry.stats.center.x, 0, -entry.stats.center.z);
+  insWireMesh.position.copy(insMesh.position);
+
+  const maxDim = Math.max(entry.stats.size.x, entry.stats.size.y, entry.stats.size.z, 0.25);
+  const plinthScale = Math.max(0.45, Math.min(2.2, maxDim * 1.15));
+  insPlinth.scale.set(plinthScale, 1, plinthScale);
+  insPlinth.visible = state.insPlinth;
+
+  if (key === 'player') {
+    const lanternObj = LANTERNS.find((l) => l.id === state.lantern) ?? LANTERNS[0];
+    insLamp.color.setHex(lanternObj.light);
+    insLamp.position.set(0.18, 0.35, -0.18);
+    insLamp.intensity = state.insLit ? 1.8 : 0;
+  } else {
+    insLamp.intensity = 0;
+  }
+
+  if (resetCamera) {
+    insYaw = entry.defaultYaw;
+    insPitch = 0.34;
+    insZoom = 1;
+  }
+
+  insTitle.textContent = entry.name;
+  insKeyEl.textContent = key === 'player' ? `player:${state.cloak}:${state.lantern}` : key;
+  insLookWrap.hidden = key !== 'player';
+
+  const list = visibleEntries.length ? visibleEntries : entries;
+  const idx = list.findIndex((e) => e.key === key);
+  insIndexEl.textContent = idx >= 0 ? `${idx + 1} / ${list.length}` : `${entries.indexOf(entry) + 1} / ${entries.length}`;
+
+  const s = entry.stats.size;
+  const idleDesc = entry.idle
+    ? [entry.idle.breath && `breath ${entry.idle.breath}`, entry.idle.hover && `hover ${entry.idle.hover}`, entry.idle.spin && `spin ${entry.idle.spin}`].filter(Boolean).join(', ') || 'None'
+    : 'None';
+
+  insStatsEl.innerHTML = `
+    <div class="stat-box"><div class="k">Triangles</div><div class="v">${entry.stats.tris.toLocaleString()}</div></div>
+    <div class="stat-box"><div class="k">Vertices</div><div class="v">${entry.stats.verts.toLocaleString()}</div></div>
+    <div class="stat-box"><div class="k">In-Game Scale</div><div class="v">&times;${entry.scale.toFixed(2)}</div></div>
+    <div class="stat-box"><div class="k">Emissive Glow</div><div class="v">${entry.stats.hasGlow ? 'Yes' : 'No'}</div></div>
+    <div class="stat-box"><div class="k">Dimensions (hex)</div><div class="v">${s.x.toFixed(2)} &times; ${s.y.toFixed(2)} &times; ${s.z.toFixed(2)}</div></div>
+    <div class="stat-box"><div class="k">Idle Motion</div><div class="v">${idleDesc}</div></div>
+  `;
+}
+
+function openInspector(key) {
+  modal.hidden = false;
+  loadInspectorModel(key, true);
+  resizeInspector();
+}
+
+function closeInspector() {
+  modal.hidden = true;
+  state.inspectorKey = null;
+}
+
+function stepInspector(dir) {
+  const list = visibleEntries.length ? visibleEntries : entries;
+  const idx = list.findIndex((e) => e.key === state.inspectorKey);
+  if (idx < 0) return;
+  const next = list[(idx + dir + list.length) % list.length];
+  loadInspectorModel(next.key, true);
+}
+
+function resizeInspector() {
+  if (modal.hidden) return;
+  const rect = insCanvas.parentElement.getBoundingClientRect();
+  if (rect.width < 10 || rect.height < 10) return;
+  insRenderer.setSize(rect.width, rect.height, false);
+  insCamera.aspect = rect.width / rect.height;
+  insCamera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resizeInspector);
+
+// Inspector drag & wheel
+let insDrag = false;
+let insLX = 0;
+let insLY = 0;
+insCanvas.addEventListener('pointerdown', (ev) => {
+  insDrag = true;
+  insLX = ev.clientX;
+  insLY = ev.clientY;
+  insCanvas.setPointerCapture(ev.pointerId);
+});
+insCanvas.addEventListener('pointermove', (ev) => {
+  if (!insDrag) return;
+  insYaw += (ev.clientX - insLX) * 0.011;
+  insPitch = Math.max(-0.15, Math.min(1.4, insPitch + (ev.clientY - insLY) * 0.009));
+  insLX = ev.clientX;
+  insLY = ev.clientY;
+});
+insCanvas.addEventListener('pointerup', (ev) => {
+  insDrag = false;
+  try { insCanvas.releasePointerCapture(ev.pointerId); } catch {}
+});
+insCanvas.addEventListener('wheel', (ev) => {
+  ev.preventDefault();
+  insZoom = Math.max(0.45, Math.min(2.4, insZoom * (1 + ev.deltaY * 0.001)));
+}, { passive: false });
+
+document.getElementById('inspector-close').addEventListener('click', closeInspector);
+document.getElementById('inspector-prev').addEventListener('click', () => stepInspector(-1));
+document.getElementById('inspector-next').addEventListener('click', () => stepInspector(1));
+modal.addEventListener('click', (ev) => { if (ev.target === modal) closeInspector(); });
+
+window.addEventListener('keydown', (ev) => {
+  if (modal.hidden) return;
+  if (ev.key === 'Escape') closeInspector();
+  else if (ev.key === 'ArrowLeft') stepInspector(-1);
+  else if (ev.key === 'ArrowRight') stepInspector(1);
+});
+
+/* ---------- Toolbar & Inspector Controls ---------- */
+
+document.getElementById('search-input').addEventListener('input', (ev) => {
+  state.query = ev.target.value;
+  renderGallery();
+});
+
+document.getElementById('lighting-select').addEventListener('change', (ev) => {
+  state.lighting = ev.target.value;
+  applyLighting();
+});
+
+const spinBtn = document.getElementById('spin-btn');
+spinBtn.addEventListener('click', () => {
+  state.autoSpin = !state.autoSpin;
+  spinBtn.classList.toggle('on', state.autoSpin);
+});
+
+const litBtn = document.getElementById('lit-btn');
+litBtn.addEventListener('click', () => {
+  state.lit = !state.lit;
+  sharedLit.value = state.lit ? 1 : 0;
+  litBtn.classList.toggle('on', state.lit);
+});
+
+const scaleBtn = document.getElementById('scale-btn');
+scaleBtn.addEventListener('click', () => {
+  state.inGameScale = !state.inGameScale;
+  scaleBtn.classList.toggle('on', state.inGameScale);
+});
+
+const insSpinBtn = document.getElementById('ins-spin');
+insSpinBtn.addEventListener('click', () => {
+  state.insSpin = !state.insSpin;
+  insSpinBtn.classList.toggle('on', state.insSpin);
+});
+
+const insLitBtn = document.getElementById('ins-lit');
+insLitBtn.addEventListener('click', () => {
+  state.insLit = !state.insLit;
+  insLit.value = state.insLit ? 1 : 0;
+  insLitBtn.classList.toggle('on', state.insLit);
+  if (state.inspectorKey === 'player') insLamp.intensity = state.insLit ? 1.8 : 0;
+});
+
+const insIdleBtn = document.getElementById('ins-idle');
+insIdleBtn.addEventListener('click', () => {
+  state.insIdle = !state.insIdle;
+  insIdleBtn.classList.toggle('on', state.insIdle);
+});
+
+const insWireBtn = document.getElementById('ins-wire');
+insWireBtn.addEventListener('click', () => {
+  state.insWire = !state.insWire;
+  insWireBtn.classList.toggle('on', state.insWire);
+  if (insWireMesh) insWireMesh.visible = state.insWire;
+});
+
+const insPlinthBtn = document.getElementById('ins-plinth');
+insPlinthBtn.classList.add('on');
+insPlinthBtn.addEventListener('click', () => {
+  state.insPlinth = !state.insPlinth;
+  insPlinthBtn.classList.toggle('on', state.insPlinth);
+  insPlinth.visible = state.insPlinth;
+});
+
+document.getElementById('ins-reset').addEventListener('click', () => {
+  const entry = entryByKey.get(state.inspectorKey);
+  if (!entry) return;
+  insYaw = entry.defaultYaw;
+  insPitch = 0.34;
+  insZoom = 1;
+});
+
+/* ---------- Animation Loop ---------- */
+
+let lastTs = performance.now();
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTs) / 1000);
+  lastTs = now;
+  const t = now / 1000;
+  sharedTime.value = t;
+  insTime.value = t;
+
+  // 1. Render visible grid cards via scissor test
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  gridRenderer.setScissor(0, 0, w, h);
+  gridRenderer.setViewport(0, 0, w, h);
+  gridRenderer.clear();
+
+  if (modal.hidden) {
+    for (const entry of visibleEntries) {
+      const vp = entry.viewportEl;
+      if (!vp) continue;
+      const rect = vp.getBoundingClientRect();
+      if (rect.bottom < 0 || rect.top > h || rect.right < 0 || rect.left > w || rect.width < 2 || rect.height < 2) {
+        continue;
+      }
+
+      if (state.autoSpin) entry.yaw += dt * 0.45;
+
+      const s = entry.stats.size;
+      const c = entry.stats.center;
+      const maxDim = Math.max(s.x, s.y, s.z, 0.2);
+
+      // Fit to card OR relative in-game scale
+      const drawScale = state.inGameScale ? entry.scale * 0.65 : 1;
+      entry.pivot.scale.setScalar(drawScale);
+      entry.mesh.position.set(-c.x, 0, -c.z);
+      entry.pivot.rotation.y = entry.yaw;
+
+      // Subtle idle motion
+      const idle = entry.idle;
+      if (idle) {
+        entry.pivot.scale.y = drawScale * (1 + (idle.breath ?? 0) * Math.sin(t * 2.4));
+        entry.pivot.position.y = (idle.hover ?? 0) * Math.sin(t * 1.7) * drawScale;
+        if (idle.spin) entry.pivot.rotation.y += t * idle.spin * 0.5;
+      } else {
+        entry.pivot.position.y = 0;
+      }
+
+      const plinthR = state.inGameScale ? 1.15 : Math.max(0.45, Math.min(1.6, maxDim * 1.05));
+      entry.plinth.scale.set(plinthR, 1, plinthR);
+
+      const targetY = (s.y * 0.46) * drawScale;
+      const dist = state.inGameScale ? 3.2 : Math.max(1.25, maxDim * 2.45);
+      entry.camera.aspect = rect.width / rect.height;
+      entry.camera.updateProjectionMatrix();
+      entry.camera.position.set(
+        Math.sin(0) * Math.cos(entry.pitch) * dist,
+        targetY + Math.sin(entry.pitch) * dist,
+        Math.cos(0) * Math.cos(entry.pitch) * dist
+      );
+      entry.camera.lookAt(0, targetY, 0);
+
+      const left = Math.floor(rect.left);
+      const bottom = Math.floor(h - rect.bottom);
+      const width = Math.floor(rect.width);
+      const height = Math.floor(rect.height);
+
+      gridRenderer.setViewport(left, bottom, width, height);
+      gridRenderer.setScissor(left, bottom, width, height);
+      gridRenderer.render(entry.scene, entry.camera);
+    }
+  } else if (state.inspectorKey) {
+    // 2. Render Inspector Modal
+    const entry = entryByKey.get(state.inspectorKey);
+    if (entry) {
+      if (state.insSpin && !insDrag) insYaw += dt * 0.55;
+      insPivot.rotation.y = insYaw;
+      if (state.insIdle && entry.idle) {
+        insPivot.scale.y = 1 + (entry.idle.breath ?? 0) * Math.sin(t * 2.4);
+        insPivot.position.y = (entry.idle.hover ?? 0) * Math.sin(t * 1.7);
+        if (entry.idle.spin) insPivot.rotation.y += t * entry.idle.spin * 0.5;
+      } else {
+        insPivot.scale.y = 1;
+        insPivot.position.y = 0;
+      }
+      const s = entry.stats.size;
+      const maxDim = Math.max(s.x, s.y, s.z, 0.25);
+      const targetY = s.y * 0.48;
+      const dist = Math.max(1.15, maxDim * 2.35) * insZoom;
+      insCamera.position.set(
+        0,
+        targetY + Math.sin(insPitch) * dist,
+        Math.cos(insPitch) * dist
+      );
+      insCamera.lookAt(0, targetY, 0);
+      insRenderer.render(insScene, insCamera);
+    }
+  }
+}
+
+/* ---------- Init ---------- */
+
+applyLighting();
+renderTabs();
+renderGallery();
+requestAnimationFrame(animate);
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>
