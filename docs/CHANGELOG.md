@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The model showcase shows the walks
+- **The Wanderer and the Hound walk** in the model showcase (`tools/browser/mockups/models/`): a Walk switch in the top bar walks them on the spot in their cards, and the inspector has the same switch with a pace slider (a tenth of the game's pace to one and a half times it). Models that walk carry a `walk` tag.
+- **They are the game's walks**, not copies: the wanderer's carriage comes from `render/gait.js` (given a glide along a row of hexes) and its legs, arms and staff from the figure shader's own GLSL (`render/glFigures.js` now exports it as `WALK_GLSL`); the Hound's comes from `render/enemyWalk.js` and `stanceWeights`. Turned off, the wanderer walks to the end of its hex and the Hound slows to a stop, as in the game.
+- **The inspector's wireframe and shadow move with the model** (a walk, and the Stair-warden's circling stones, which used to stop under the wireframe).
+- **Known:** the lantern and hem lines of the shader are copied into the page (a few lines; the game's have the idle sway mixed in). The wanderer's idle life at rest (the glance, the shifting weight) is still not shown.
+- **Seen** in headless Chrome stills of the cards and the inspector, walking and stopped; not watched in motion.
+
 ### The adder is a sculpt, and it idles
 - **The adder is the sculpted one**: an olive snake in two heavy coils with a pale belly, its neck reared in a curve and its head held out level, in place of the scripted one, on the map and in a fight. As tall as it was (its health bar sits at 0.52). Its amber eyes still glow a little.
 - **Lying there, it has its idle**: the sculpt's own (the neck and head, 4.8 seconds round), in place of the breathing stretch. With reduced motion it lies still.

@@ -153,6 +153,15 @@ const LEG_GLSL = `
           transformed.xy = lp;
         }`;
 
+/** The turn the walk's GLSL is written with (a positive turn swings what hangs below a joint forward). */
+const TURN_GLSL = 'vec2 legTurn(vec2 d, float t) { float c = cos(t); float s = sin(t); return vec2(d.x * c - d.y * s, d.x * s + d.y * c); }';
+/**
+ * The wanderer's walk as GLSL, for a shader besides the figures' own (the model showcase,
+ * tools/browser/mockups/models): `turn` is declared first; `legs` then `arms` go after `begin_vertex`
+ * and want `uStride` (phase, amount), `uWind` and `aSoft`; `arms` leaves `walk` and `carry` for the lantern.
+ */
+export const WALK_GLSL = Object.freeze({ turn: TURN_GLSL, legs: LEG_GLSL, arms: ARM_GLSL });
+
 /**
  * The flame's flicker, about −1.8 … 1 at time `t` (seconds), written once for the shader (the flame) and
  * for `tick` (its light on the ground), so the two keep step:
@@ -189,7 +198,7 @@ export function createFigures(scene, uniforms) {
   uniforms.uStride = uniforms.uStride ?? { value: new THREE.Vector2(0, 0) };
   // `transparent` only puts the figures in the pass after the outlines; they are fully opaque.
   const mat = extend(new THREE.MeshStandardMaterial({ roughness: 0.82, flatShading: true, vertexColors: true, transparent: true }), uniforms, {
-    vDecl: 'uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec3 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; uniform vec2 uStride; varying float vGlow; varying vec2 vMat; vec2 legTurn(vec2 d, float t) { float c = cos(t); float s = sin(t); return vec2(d.x * c - d.y * s, d.x * s + d.y * c); }',
+    vDecl: `uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec3 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; uniform vec2 uStride; varying float vGlow; varying vec2 vMat; ${TURN_GLSL}`,
     vBegin: `vGlow = aGlow * aLit.x; vMat = aMat;
       #ifdef USE_INSTANCING
         float ph = instanceMatrix[3].x * 1.3 + instanceMatrix[3].z * 0.7;

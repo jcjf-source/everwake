@@ -562,6 +562,7 @@
 
   /* (Both sections below set a display, which would otherwise show them while hidden.) */
   .inspector-stance[hidden], .inspector-look[hidden] { display: none; }
+  .mini-tag.walk { border-color: var(--gold-hair); color: var(--cream-100); }
 
   .inspector-stance {
     display: flex;
@@ -613,6 +614,7 @@
         </select>
         <button class="pill-btn on" id="spin-btn" type="button">Auto-Spin</button>
         <button class="pill-btn on" id="lit-btn" type="button">Glow Lit</button>
+        <button class="pill-btn" id="walk-btn" type="button" title="The models that can walk (the Wanderer, the Hound) walk on the spot, as they do across the map">Walk</button>
         <button class="pill-btn" id="scale-btn" type="button" title="Compare models at their relative in-game scale">In-Game Scale</button>
       </div>
     </div>
@@ -663,6 +665,14 @@
         <div class="stance-presets" id="ins-stance-presets"></div>
       </div>
 
+      <!-- A model that walks (the wanderer's shader walk, glFigures.js; a baked one, figureModels.js STANCES). -->
+      <div class="inspector-stance" id="inspector-walk" hidden>
+        <div class="inspector-section-title">Walk</div>
+        <button class="pill-btn" id="ins-walk" type="button" title="Walk on the spot, as it does across the map">Walk</button>
+        <input type="range" id="ins-pace" min="0.1" max="1.5" step="0.05" value="1" aria-label="Walking pace">
+        <div class="stance-readout" id="ins-pace-readout"></div>
+      </div>
+
       <div class="inspector-look" id="inspector-look" hidden>
         <div class="inspector-section-title">Wanderer Look</div>
         <div class="look-group">
@@ -681,6 +691,10 @@
 <script type="module">
 import * as THREE from '../../../../src/vendor/three.module.min.js';
 import { buildModel, MODEL_KEYS, MODEL_SCALE, MODEL_IDLE, ORBIT, STANCES, stanceWeights } from '../../../../src/render/figureModels.js';
+import { CARRY, legDip, WALK_GLSL } from '../../../../src/render/glFigures.js';
+import { createGait, DEFAULT_MOVE_STYLE, GAIT } from '../../../../src/render/gait.js';
+import { createEnemyWalks, WALKERS } from '../../../../src/render/enemyWalk.js';
+import { SWING_PIVOT } from '../../../../src/render/figureModels.js';
 import { CLOAKS, LANTERNS, DEFAULT_WANDERER } from '../../../../src/data/wanderer.js';
 
 /* ---------- Catalog Metadata ---------- */
@@ -828,18 +842,131 @@ const state = {
   stance: 0,
   stanceTo: null,
   stanceSpeed: 0,
+  // The models that can walk are walking (the cards and the inspector alike), at this share of the game's pace.
+  walk: false,
+  walkRate: 1,
 };
 
 /**
  * Puts a mesh of model `key` in `stance` at time `t` (0: no sway), if the model has poses:
  * the weights the game gives it (figureModels.js stanceWeights).
  */
-function applyStance(mesh, key, stance, t) {
+function applyStance(mesh, key, stance, t, walk = null) {
   const spec = STANCES[key];
   const names = mesh?.geometry.userData.morphs;
   if (!spec || !names || !mesh.morphTargetInfluences) return;
-  const w = stanceWeights(spec, stance, t);
+  const w = stanceWeights(spec, stance, t, walk);
   names.forEach((name, i) => { mesh.morphTargetInfluences[i] = w[name] ?? 0; });
+}
+
+/* ---------- Walks (the game's own: render/gait.js, render/enemyWalk.js) ---------- */
+
+/** Whether a model walks: the wanderer (the figure shader's walk), or one baked with a walk (STANCES). */
+const walksOf = (key) => key === 'player' || !!STANCES[key]?.walk;
+
+// The wanderer's walk is the shader's (glFigures.js WALK_GLSL): its stride, and the lantern's swing and the hem's trail.
+const walkUniforms = {
+  uStride: { value: new THREE.Vector2(0, 0) },
+  uWind: { value: 1 },
+  uSwing: { value: new THREE.Vector4(0, 0, 0, 0) },
+};
+
+/**
+ * The walkers are the game's, walked on the spot: the wanderer's carriage (gait.js) is given a glide along a
+ * row of hexes at the game's pace, and an enemy that walks (enemyWalk.js) a step to the next hex whenever it
+ * is half way through its last. Turned off, the wanderer walks to the end of its hex, as a walk ends in the game.
+ */
+const walkers = {
+  clock: 0, // ms, at `state.walkRate` of real time
+  gait: createGait(DEFAULT_MOVE_STYLE),
+  hexes: 0, // how far the wanderer has walked
+  moving: false,
+  pose: null, // gait.js Pose
+  enemies: createEnemyWalks(),
+  enemyAt: 0, // the hex the enemies have been sent to
+  walks: new Map(), // model key → { phase, amount }
+};
+
+function stepWalks(dt) {
+  const step = dt * state.walkRate;
+  walkers.clock += step * 1000;
+
+  if (state.walk) walkers.moving = true;
+  let glide = null;
+  if (walkers.moving) {
+    const next = walkers.hexes + step * GAIT.pace;
+    if (!state.walk && Math.floor(next) > Math.floor(walkers.hexes)) {
+      walkers.hexes = Math.floor(next);
+      walkers.moving = false;
+    } else {
+      walkers.hexes = next;
+      const q = Math.floor(next);
+      glide = { from: { q, r: 0 }, to: { q: q + 1, r: 0 }, k: next - q, t: next - q };
+    }
+  }
+  const pose = walkers.gait.sample(walkers.clock, glide, 0);
+  walkers.pose = pose;
+  walkUniforms.uStride.value.set(pose.stride.phase, pose.stride.amount);
+  walkUniforms.uSwing.value.set(pose.swing.fwd, pose.swing.side, pose.trail.back, pose.trail.side);
+
+  const at = { q: walkers.enemyAt, r: 0 };
+  walkers.walks = walkers.enemies.sample(Object.keys(WALKERS).map((type) => ({ id: type, type, position: at })), walkers.clock, { pace: 1000 / GAIT.pace });
+  const lead = walkers.walks.values().next().value;
+  if (state.walk && (!lead || lead.from.q === lead.to.q || (lead.to.q === walkers.enemyAt && lead.k > 0.5))) walkers.enemyAt += 1;
+}
+
+/**
+ * Stands a model's mesh over the middle of its plinth (`c`: its own middle), in the wanderer's carriage if it
+ * has one: lifted, its body dropped between steps, leaning and squashed (as glKit.js Pool.add places a figure).
+ */
+function placeMesh(mesh, c, pose = null) {
+  if (!mesh) return;
+  const lean = pose?.lean ?? 0;
+  const sx = pose?.sx ?? 1;
+  const sy = pose?.sy ?? 1;
+  const y = pose ? pose.lift / (MODEL_SCALE.player ?? 1) - legDip(pose.stride) : 0;
+  mesh.matrixAutoUpdate = false;
+  mesh.matrix.set(sx, lean * sy, 0, -c.x, 0, sy, 0, y, 0, 0, 1, -c.z, 0, 0, 0, 1);
+  mesh.matrixWorldNeedsUpdate = true;
+}
+
+/**
+ * What moves a model's vertices besides its poses, for any material (the lit one, the wireframe, the shadow's):
+ * the wanderer's walk (legs, arms and staff; then its lantern and hem, as glFigures.js has them) and the
+ * Stair-warden's circling stones.
+ */
+const fl = (n) => n.toFixed(4);
+const MOTION_DECL = `attribute vec3 aSoft; uniform float uTime; uniform float uOrbit; uniform vec2 uStride; uniform float uWind; uniform vec4 uSwing; ${WALK_GLSL.turn}`;
+const MOTION_GLSL = `${WALK_GLSL.legs}${WALK_GLSL.arms}
+        // The lantern goes with its hand and swings on its handle (uSwing.xy: forward and back, to the side).
+        if (aSoft.z > 0.0) {
+          vec2 sw = uSwing.xy + vec2(walk * ${fl(CARRY.lantern)} * sin(uStride.x - ${fl(CARRY.lanternLag)}), 0.0);
+          vec3 pv = vec3(${fl(SWING_PIVOT.x)}, ${fl(SWING_PIVOT.y)}, ${fl(SWING_PIVOT.z)});
+          vec3 d = transformed - pv;
+          float cf = cos(sw.x); float sf = sin(sw.x);
+          d = vec3(d.x * cf - d.y * sf, d.x * sf + d.y * cf, d.z);
+          float cs = cos(sw.y); float ss = sin(sw.y);
+          d = vec3(d.x, d.z * ss + d.y * cs, d.z * cs - d.y * ss);
+          transformed = mix(transformed, pv + d, aSoft.z);
+          transformed.xy += carry * aSoft.z;
+        }
+        // The cloak's hem hangs back from a walk (uSwing.zw: behind, and to the side).
+        if (aSoft.x > 0.0) transformed.xz -= uSwing.zw * aSoft.x;
+        // Rune stones circle the head, as in glFigures.js (figureModels.js ORBIT; aSoft.y below 0 marks them).
+        if (aSoft.y < 0.0) {
+          vec2 oc = vec2(${fl(ORBIT.x)}, ${fl(ORBIT.z)});
+          vec2 od = transformed.xz - oc;
+          float oa = uTime * ${fl(ORBIT.rate)} * uOrbit;
+          transformed.xz = oc + vec2(od.x * cos(oa) - od.y * sin(oa), od.x * sin(oa) + od.y * cos(oa));
+          transformed.y += ${fl(ORBIT.bob)} * uOrbit * sin(uTime * 1.3 + 2.0 * atan(od.y, od.x));
+        }`;
+function addMotion(shader, timeUniform, orbitUniform) {
+  shader.uniforms.uTime = timeUniform;
+  shader.uniforms.uOrbit = orbitUniform;
+  Object.assign(shader.uniforms, walkUniforms);
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', `#include <common>\n${MOTION_DECL}`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\n${MOTION_GLSL}`);
 }
 
 /* ---------- Shared Material Factory (matches glFigures.js glow) ---------- */
@@ -853,23 +980,14 @@ function createFigureMaterial(litUniform, timeUniform, wireframe = false, orbitU
   });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uLit = litUniform;
-    shader.uniforms.uTime = timeUniform;
-    shader.uniforms.uOrbit = orbitUniform;
+    addMotion(shader, timeUniform, orbitUniform);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aGlow; attribute vec2 aMat; attribute vec3 aSoft; uniform float uLit; uniform float uTime; uniform float uOrbit; varying float vGlow; varying vec2 vMat;')
+      .replace('#include <common>', '#include <common>\nattribute float aGlow; attribute vec2 aMat; uniform float uLit; varying float vGlow; varying vec2 vMat;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vGlow = aGlow * uLit;
         vMat = aMat;
         if (vGlow > 0.0) {
           vGlow *= 1.0 + 0.18 * sin(uTime * 1.8 - transformed.y * 3.2);
-        }
-        // Rune stones circle the head, as in glFigures.js (figureModels.js ORBIT; aSoft.y below 0 marks them).
-        if (aSoft.y < 0.0) {
-          vec2 oc = vec2(${ORBIT.x.toFixed(4)}, ${ORBIT.z.toFixed(4)});
-          vec2 od = transformed.xz - oc;
-          float oa = uTime * ${ORBIT.rate.toFixed(4)} * uOrbit;
-          transformed.xz = oc + vec2(od.x * cos(oa) - od.y * sin(oa), od.x * sin(oa) + od.y * cos(oa));
-          transformed.y += ${ORBIT.bob.toFixed(4)} * uOrbit * sin(uTime * 1.3 + 2.0 * atan(od.y, od.x));
         }`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vGlow; varying vec2 vMat;')
@@ -1018,10 +1136,14 @@ insRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const insLit = { value: 1 };
 const insTime = { value: 0 };
-// (The stones circle only with Idle Motion on and the wireframe off: the wireframe is a plain material and would not follow.)
+// (The stones circle only with Idle Motion on.)
 const insOrbit = { value: 1 };
 const insSolidMat = createFigureMaterial(insLit, insTime, false, insOrbit);
+// The wireframe and the shadow move as the model does (a walk, the circling stones).
 const insWireMat = new THREE.MeshBasicMaterial({ color: 0xe8cb84, wireframe: true, transparent: true, opacity: 0.45 });
+insWireMat.onBeforeCompile = (shader) => addMotion(shader, insTime, insOrbit);
+const insDepthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+insDepthMat.onBeforeCompile = (shader) => addMotion(shader, insTime, insOrbit);
 
 const insScene = new THREE.Scene();
 const insHemi = new THREE.HemisphereLight(0x9fb4c4, 0x1c1e16, 0.65);
@@ -1258,6 +1380,7 @@ function renderGallery() {
       if (entry.idle?.breath) idleTags.push('breath');
       if (entry.idle?.hover) idleTags.push('hover');
       if (entry.idle?.spin) idleTags.push('spin');
+      const walks = walksOf(entry.key);
 
       body.innerHTML = `
         <div class="card-title-row">
@@ -1269,6 +1392,7 @@ function renderGallery() {
           <span class="tag-row">
             ${entry.stats.hasGlow ? '<span class="mini-tag glow">glow</span>' : ''}
             ${idleTags.length ? `<span class="mini-tag idle">${idleTags.join('/')}</span>` : ''}
+            ${walks ? '<span class="mini-tag walk">walk</span>' : ''}
           </span>
         </div>
       `;
@@ -1305,6 +1429,7 @@ function loadInspectorModel(key, resetCamera = true) {
 
   insMesh = new THREE.Mesh(entry.geo, insSolidMat);
   insMesh.castShadow = true;
+  insMesh.customDepthMaterial = insDepthMat;
   insMesh.receiveShadow = true;
   insPivot.add(insMesh);
 
@@ -1313,8 +1438,7 @@ function loadInspectorModel(key, resetCamera = true) {
   insPivot.add(insWireMesh);
 
   // Center XZ, keep feet on y = 0
-  insMesh.position.set(-entry.stats.center.x, 0, -entry.stats.center.z);
-  insWireMesh.position.copy(insMesh.position);
+  for (const mesh of [insMesh, insWireMesh]) placeMesh(mesh, entry.stats.center, key === 'player' ? walkers.pose : null);
 
   const maxDim = Math.max(entry.stats.size.x, entry.stats.size.y, entry.stats.size.z, 0.25);
   const plinthScale = Math.max(0.45, Math.min(2.2, maxDim * 1.15));
@@ -1340,6 +1464,7 @@ function loadInspectorModel(key, resetCamera = true) {
   insKeyEl.textContent = key === 'player' ? `player:${state.cloak}:${state.lantern}` : key;
   insLookWrap.hidden = key !== 'player';
   showStance(key);
+  insWalkWrap.hidden = !walksOf(key);
 
   const list = visibleEntries.length ? visibleEntries : entries;
   const idx = list.findIndex((e) => e.key === key);
@@ -1509,6 +1634,22 @@ scaleBtn.addEventListener('click', () => {
   scaleBtn.classList.toggle('on', state.inGameScale);
 });
 
+// Walk: one switch for the cards and the inspector (the walkers are shared), and the inspector's pace.
+const walkBtn = document.getElementById('walk-btn');
+const insWalkWrap = document.getElementById('inspector-walk');
+const insWalkBtn = document.getElementById('ins-walk');
+const insPace = document.getElementById('ins-pace');
+const insPaceReadout = document.getElementById('ins-pace-readout');
+function syncWalk() {
+  walkBtn.classList.toggle('on', state.walk);
+  insWalkBtn.classList.toggle('on', state.walk);
+  insPace.value = String(state.walkRate);
+  insPaceReadout.textContent = `Pace \u00d7${state.walkRate.toFixed(2)} \u00b7 ${(GAIT.pace * state.walkRate).toFixed(1)} hexes a second`;
+}
+for (const b of [walkBtn, insWalkBtn]) b.addEventListener('click', () => { state.walk = !state.walk; syncWalk(); });
+insPace.addEventListener('input', () => { state.walkRate = Number(insPace.value); syncWalk(); });
+syncWalk();
+
 const insSpinBtn = document.getElementById('ins-spin');
 insSpinBtn.addEventListener('click', () => {
   state.insSpin = !state.insSpin;
@@ -1527,7 +1668,7 @@ const insIdleBtn = document.getElementById('ins-idle');
 insIdleBtn.addEventListener('click', () => {
   state.insIdle = !state.insIdle;
   insIdleBtn.classList.toggle('on', state.insIdle);
-  insOrbit.value = state.insIdle && !state.insWire ? 1 : 0;
+  insOrbit.value = state.insIdle ? 1 : 0;
 });
 
 const insWireBtn = document.getElementById('ins-wire');
@@ -1535,7 +1676,6 @@ insWireBtn.addEventListener('click', () => {
   state.insWire = !state.insWire;
   insWireBtn.classList.toggle('on', state.insWire);
   if (insWireMesh) insWireMesh.visible = state.insWire;
-  insOrbit.value = state.insIdle && !state.insWire ? 1 : 0;
 });
 
 const insPlinthBtn = document.getElementById('ins-plinth');
@@ -1565,6 +1705,7 @@ function animate(now) {
   const t = now / 1000;
   sharedTime.value = t;
   insTime.value = t;
+  stepWalks(dt);
 
   // 1. Render visible grid cards via scissor test
   const w = window.innerWidth;
@@ -1591,11 +1732,11 @@ function animate(now) {
       // Fit to card OR relative in-game scale
       const drawScale = state.inGameScale ? entry.scale * 0.65 : 1;
       entry.pivot.scale.setScalar(drawScale);
-      entry.mesh.position.set(-c.x, 0, -c.z);
+      placeMesh(entry.mesh, c, entry.key === 'player' ? walkers.pose : null);
       entry.pivot.rotation.y = entry.yaw;
 
-      // A model with poses stands, swaying (its stance is the inspector's to change).
-      applyStance(entry.mesh, entry.key, 0, t);
+      // A model with poses stands, swaying (its stance is the inspector's to change), or walks.
+      applyStance(entry.mesh, entry.key, 0, t, walkers.walks.get(entry.key) ?? null);
 
       // Subtle idle motion
       const idle = entry.idle;
@@ -1645,7 +1786,10 @@ function animate(now) {
         if (Math.abs(state.stanceTo - state.stance) < 0.002 && Math.abs(state.stanceSpeed) < 0.01) { state.stance = state.stanceTo; state.stanceTo = null; state.stanceSpeed = 0; }
         describeStance();
       }
-      for (const mesh of [insMesh, insWireMesh]) applyStance(mesh, entry.key, state.stance, state.insIdle ? t : 0);
+      for (const mesh of [insMesh, insWireMesh]) {
+        applyStance(mesh, entry.key, state.stance, state.insIdle ? t : 0, walkers.walks.get(entry.key) ?? null);
+        placeMesh(mesh, entry.stats.center, entry.key === 'player' ? walkers.pose : null);
+      }
       if (state.insSpin && !insDrag) insYaw += dt * 0.55;
       insPivot.rotation.y = insYaw;
       if (state.insIdle && entry.idle) {
