@@ -31,12 +31,13 @@ export function glClipMatrix(view) {
   const B = BASE_HEX_SIZE * zoom;
   const c = view.ca ?? 1;
   const s = view.sa ?? 0;
+  const sq = view.squash ?? TILT_SQUASH;
   // The turned camera centre: X = B (c x - s z) - X0 and Y = B (s x + c z) - Y0.
   const X0 = zoom * (c * cam.x - s * cam.y);
   const Y0 = zoom * (s * cam.x + c * cam.y);
   // Rows of the matrix, acting on (x, y, z, 1).
   const rx = [(2 * B * c) / width, 0, (-2 * B * s) / width, (-2 * X0) / width];
-  const ry = [(-2 * TILT_SQUASH * B * s) / height, (2 * B) / height, (-2 * TILT_SQUASH * B * c) / height, (2 * TILT_SQUASH * Y0) / height];
+  const ry = [(-2 * sq * B * s) / height, (2 * B) / height, (-2 * sq * B * c) / height, (2 * sq * Y0) / height];
   const rz = [(-1.5 * B * s) / P, 0, (-1.5 * B * c) / P, (1.5 * Y0) / P + 0.5];
   const rw = [(-B * s) / P, 0, (-B * c) / P, 1 + Y0 / P];
   const out = new Array(16);

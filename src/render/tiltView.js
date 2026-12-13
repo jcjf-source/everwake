@@ -112,7 +112,8 @@ export function createTiltView(cam, width, height, heightAt = () => 0, has = () 
     angle: cam.angle ?? 0,
     ca: Math.cos(cam.angle ?? 0),
     sa: Math.sin(cam.angle ?? 0),
-    P: PERSPECTIVE * Math.max(height, 320),
+    squash: cam.squash ?? TILT_SQUASH,
+    P: (cam.perspective ?? PERSPECTIVE) * Math.max(height, 320),
     width,
     height,
     // Hex size at the camera centre: the art's scale for markers and lines.
@@ -136,7 +137,8 @@ export function project(view, wx, wy, z = 0) {
   const Y = (dx * view.sa + dy * view.ca) * view.zoom;
   const d = Math.max(view.P * MIN_DEPTH, view.P - Y);
   const s = view.P / d;
-  return { x: view.cx + X * s, y: view.cy + (Y * TILT_SQUASH - z * view.zoom) * s, s };
+  const sq = view.squash ?? TILT_SQUASH;
+  return { x: view.cx + X * s, y: view.cy + (Y * sq - z * view.zoom) * s, s };
 }
 
 /** Screen centre of a hex's top. */
@@ -152,8 +154,9 @@ export function hexTopCentre(view, h) {
  */
 export function unproject(view, sx, sy, z = 0) {
   const k = (sy - view.cy) / view.P;
-  if (TILT_SQUASH + k <= 1e-6) return null;
-  const Y = (k * view.P + z * view.zoom) / (TILT_SQUASH + k);
+  const sq = view.squash ?? TILT_SQUASH;
+  if (sq + k <= 1e-6) return null;
+  const Y = (k * view.P + z * view.zoom) / (sq + k);
   const d = Math.max(view.P * MIN_DEPTH, view.P - Y);
   const s = view.P / d;
   const X = (sx - view.cx) / s;
