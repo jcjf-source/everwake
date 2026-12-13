@@ -10,7 +10,8 @@ This file records notable project changes, newest first. There are no releases y
 - **Options are one column there** (two were too narrow beside the picture). A find or a way on shows its small picture at the left of its tile.
 - **The arrival** starts at the title on such a screen: the picture-alone beat is for a picture that fills the panel (`ui/eventPanel.js playIntro`).
 - **Under it:** the short-screen block for the event panel in `css/hud-craft.css`; the rules that hid the picture are gone from `css/main.css`.
-- **Not changed:** card picks still show titles without their cards on a short screen, and the sanctuary report still drops its picture there.
+- **A pick of cards shows the cards there** (a technique, one to master, to hone or to cut): each tile has its card small at the left, cut off under its name, with the tile's words beside it. They used to be titles alone.
+- **Not changed:** the sanctuary report still drops its picture on a short screen.
 
 ### The sims: a whole game, faster, and a number tried without editing it
 - **The expedition bots play for the game's goal.** Once a bot has the build for it, an expedition sets out for the nearest keep still held, and with two seals broken for the stair and its warden (`tools/sim/policy.mjs` `campaignGoal`). The report says what the expeditions set out for, the seals broken by each expedition, how the keeper and Stair-warden fights went, and the expedition the stair opened. Six expeditions are rarely enough: `npm run sim -- --expeditions 16`. `--no-endgame` plays as before.

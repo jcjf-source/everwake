@@ -1883,9 +1883,13 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
   .event-options { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
   .event-option { min-height: var(--tap); padding: 0.45rem 0.7rem; }
   .event-option__label { font-size: var(--fs-m); }
-  /* No room for the cards themselves: the tiles say what each is. */
+  /* The tiles stack, each with its card small beside its words (as on a narrow screen). */
   .event-pick { display: flex; min-height: 0; gap: 0.35rem; text-align: left; }
-  .event-pick .battle-card, .event-pick .event-option__body::before { display: none; }
+  .event-pick .event-option__body::before { display: none; }
+  .event-pick--card { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "card head" "card body"; grid-template-rows: auto 1fr; align-items: start; column-gap: 0.8rem; row-gap: 0.2rem; }
+  .event-pick--card .event-pick__head { grid-area: head; }
+  .event-pick--card .battle-card { --card-w: 5.6rem; grid-area: card; align-self: center; margin: 0; }
+  .event-pick--card .event-option__body { grid-area: body; }
   .event-pick .event-option__label { font-size: var(--fs-l); }
   .event-pick[data-kind="technique"] .event-option__risk { display: block; }
   .event-option--skip { min-height: var(--tap); }
@@ -1922,7 +1926,7 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
   .event-pick .battle-card { --card-w: min(11.5rem, calc((100vw - 12.5rem) / 3)); }
 }
 /* Its words go too, and those of one to master (a rank-up keeps them: the card does not say what the rank gives). Not on a touch
-   screen on its side, an unfolded phone's too: that one shows no cards, so without the words the tile would be empty. */
+   screen on its side, an unfolded phone's too: its card is small beside the words, too small to read the rules from. */
 @media (min-width: 621px) and (min-height: 501px) and (not ((orientation: landscape) and (pointer: coarse) and (max-height: 760px))) {
   .event-pick[data-kind="technique"] .event-option__body, .event-pick[data-kind="master"]:not([data-rank-up]) .event-option__body { display: none; }
 }

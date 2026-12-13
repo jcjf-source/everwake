@@ -990,6 +990,12 @@ button.wake-bar__home:disabled {
   .event-pick--art .event-pick__art { grid-area: art; width: 3.6rem; height: 3.6rem; margin: 0; }
   .event-pick--art .event-option__body { grid-area: body; gap: 0.15rem; }
   .event-option:not(.event-pick) { padding-block: 0.3rem; }
+  /* A pick's card: its picture and its name, cut off under the name (its words are beside it), so three tiles
+     are not three screens. */
+  .event-dialog .event-options .event-pick--card .battle-card { --card-w: 6.4rem; height: var(--card-w); grid-template-rows: minmax(0, 1fr); margin: 0; }
+  .event-dialog .event-pick--card .battle-card__art { border-radius: inherit; }
+  .event-dialog .event-pick--card .battle-card__name { bottom: calc(var(--card-w) * 0.07); }
+  .event-pick--card { min-height: 0; padding: 0.45rem 0.7rem; }
   /* The outcome holds the options' height so the panel does not jump, but never more than the screen has. */
   .event-outcome:not([hidden]) { min-height: min(var(--options-h, 0px), calc(100vh - 9.5rem)); }
 }

@@ -60,8 +60,8 @@
 .event-option--skip .event-option__label { font-family: var(--font-display); font-size: var(--fs-l); letter-spacing: 0.04em; }
 .event-option--skip:hover { color: var(--parchment); border-color: var(--gold-line); background: rgba(13, 20, 18, 0.75); }
 
-@media (max-width: 620px) {
-  /* A card beside a tile's text on a phone: its name, picture and cost; the tile says the rest. */
+@media (max-width: 620px), (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
+  /* A card beside a tile's text on a phone (upright, or on its side): its name, picture and cost; the tile says the rest. */
   .event-pick--card .battle-card { --card-w: 6.4rem; }
   .event-pick--card .battle-card__about { display: none; }
   /* A small card's name: the band's whole width, never broken mid-word. */
