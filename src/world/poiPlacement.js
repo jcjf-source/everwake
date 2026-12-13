@@ -51,8 +51,8 @@ import { hashInts, toUnit } from '../core/rng.js';
 import { hexDistance, hexNeighbors } from './hex.js';
 import { tierIndexAt, TIER_IDS } from './tiers.js';
 
-/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. 3: W13, gated sites. 4: larger world, waystones 1/3/4 by tier. 5: the pass and its waystone. 6: the sanctuary by the south-west wall, waystones 1/4/6. 7: a fifth more sites (CELL_CHANCE 0.7 → 0.85, SAME_TYPE_SPACING 9 → 8), so less empty road between them. 8: great ruins. 9: every ruin has a ring of one to six hexes. */
-export const POI_LAYOUT_VERSION = 9;
+/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. 3: W13, gated sites. 4: larger world, waystones 1/3/4 by tier. 5: the pass and its waystone. 6: the sanctuary by the south-west wall, waystones 1/4/6. 7: a fifth more sites (CELL_CHANCE 0.7 → 0.85, SAME_TYPE_SPACING 9 → 8), so less empty road between them. 8: great ruins. 9: every ruin has a ring of one to six hexes. 10: sparser resource nodes (RESOURCE_LAYOUT_VERSION 3). */
+export const POI_LAYOUT_VERSION = 10;
 
 /** Cell size in hexes (axial). Must exceed MIN_SPACING. */
 export const CELL = 7;

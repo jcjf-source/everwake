@@ -31,9 +31,8 @@ import { hexCorners, hexEquals, hexKey, hexToPixel } from '../world/hex.js';
 import { fitView, hexToScreen } from './gridView.js';
 import { drawGrid } from './gridRenderer.js';
 import { BASE_HEX_SIZE } from './camera.js';
-import { createTiltView, hexPolygon, terrainHeight, tiltVisibleHexes, TILT_SQUASH } from './tiltView.js';
-import { drawEnemies } from './enemyArt.js';
-import { battleFigures, BATTLE_SCALE, ENEMY_MODEL_TOP } from './figurePlace.js';
+import { createTiltView, hexPolygon, project, terrainHeight, tiltVisibleHexes } from './tiltView.js';
+import { battleBackdropFigures, battleFigures, BATTLE_SCALE, ENEMY_MODEL_TOP } from './figurePlace.js';
 
 /** Largest hex size (CSS px): the line never grows beyond this on big screens. */
 export const LINEUP_MAX_HEX = 80;
@@ -48,22 +47,40 @@ const RING = Object.freeze({ attack: 'attack', wait: 'approach', counter: 'defen
  */
 export const LINEUP_END_ROOM = 0.75;
 
-/** Where the player stands in the picture. */
-export const LINEUP_PLAYER = Object.freeze({ q: 0, r: 0 });
+/** Dramatic 3D battle camera framing (angled low heroic perspective). */
+export const BATTLE_CAMERA = Object.freeze({
+  angle: (-45 * Math.PI) / 180,
+  squash: 0.34,
+  perspective: 1.8,
+  zoomMul: 1.5,
+  shiftY: 40,
+});
 
-/** Where the enemy in slot `i` stands in the picture (a gap of one hex from the player). */
-export const lineupHex = (i) => ({ q: 2 + i, r: 0 });
+/** Enemy slots in the battle wedge formation (point vanguard, flanking wings, rear support). */
+const WEDGE_SLOTS = Object.freeze([
+  Object.freeze({ q: 1.75, r: 0.05 }),
+  Object.freeze({ q: 2.55, r: -0.8 }),
+  Object.freeze({ q: 2.45, r: 0.85 }),
+  Object.freeze({ q: 3.45, r: -1.15 }),
+  Object.freeze({ q: 3.35, r: 0.35 }),
+  Object.freeze({ q: 3.9, r: -0.35 }),
+]);
+
+/** Where the player stands in the picture. */
+export const LINEUP_PLAYER = Object.freeze({ q: 0, r: 0.15 });
+
+/** Where the enemy in slot `i` stands in the picture (a staggered wedge facing the player). */
+export const lineupHex = (i) => WEDGE_SLOTS[i] ?? { q: 3.9 + (i - WEDGE_SLOTS.length + 1) * 0.7, r: (i % 2 ? -0.6 : 0.6) };
 
 /**
- * The picture's hexes for `count` slots: the row everyone stands on, and a
- * row of ground above and below it.
+ * The picture's hexes for `count` slots: the wedge clearing and a border of ground around it.
  */
 export function lineupTiles(count) {
-  const last = 2 + Math.max(1, count); // one spare hex past the last enemy
+  const last = Math.max(4, Math.ceil(lineupHex(Math.max(0, count - 1)).q) + 1);
   const out = [];
-  for (let q = -1; q <= last; q++) out.push({ q, r: 0 });
-  for (let q = 0; q <= last; q++) out.push({ q, r: -1 });
-  for (let q = -1; q < last; q++) out.push({ q, r: 1 });
+  for (let r = -2; r <= 2; r++) {
+    for (let q = -1; q <= last; q++) out.push({ q, r });
+  }
   return out;
 }
 
@@ -124,44 +141,76 @@ const NAME_ROOM = 18;
 const NAME_SHRINK = 0.8;
 
 /**
- * The tilted view of the picture, for the WebGL ground: the line across the
- * middle, as large as fits (up to LINEUP_MAX_HEX), with `below` (CSS px) of
- * room under the figures for their plates. `terrain`: the ground fought on,
- * for its height. `cover`: CSS px at the foot that the hand and actions are
- * drawn over: the line is placed in the height above them. `top`: CSS px at
- * the head that the title is drawn over: the figures are fitted under it, and
- * only the names over their heads stand in it.
+ * The tilted view of the picture, for the WebGL ground: angled low heroic
+ * perspective (`BATTLE_CAMERA`) framed on the wanderer and the active wedge
+ * slots, fitted above `cover` (the hand and actions at the foot) and under
+ * `top` (the battle title). When `tileAt` is provided, surrounding hexes
+ * outside the fighting clearing take their real world elevation.
  */
-export function lineupTiltView(tiles, width, height, below = 0, terrain = 'grassland', cover = 0, top = 0) {
+export function lineupTiltView(tiles, width, height, below = 0, terrain = 'grassland', cover = 0, top = 0, count = null, tileAt = null) {
   const all = Math.max(120, height - cover);
   const seen = Math.max(120, all - top);
-  const xs = tiles.map((h) => hexToPixel(h, BASE_HEX_SIZE).x);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const hexW = Math.sqrt(3) * BASE_HEX_SIZE;
-  // Across: everyone standing in the line (the tiles' middle row without its spare hex at each end) and the room at its ends.
-  const across = Math.max(hexW, maxX - minX - 2 * hexW) + 2 * LINEUP_END_ROOM * hexW;
-  const widest = Math.max(0.2, Math.min(LINEUP_MAX_HEX / BASE_HEX_SIZE, (width - 20) / across, seen / (BASE_HEX_SIZE * 4.4)));
-  // Room over the heads for the names: the figures a little smaller (never by more than a fifth) where that gives it.
-  // Where it can't, they stay their size and the names go under them (ui/battlePanel.js placePlates).
-  const fits = (zm) => nameLiftOf(BASE_HEX_SIZE * zm, TALL, true) + NAME_ROOM + BASE_HEX_SIZE * zm * 0.8 + below <= all;
-  let zoom = widest;
-  if (!fits(zoom) && fits(widest * NAME_SHRINK)) {
-    let lo = widest * NAME_SHRINK;
-    for (let i = 0; i < 12; i++) { const mid = (lo + zoom) / 2; if (fits(mid)) lo = mid; else zoom = mid; }
-    zoom = lo;
-  }
+  const n = Math.max(1, count ?? 3);
+  const active = [LINEUP_PLAYER, ...Array.from({ length: n }, (_, i) => lineupHex(i))];
+  const pts = active.map((h) => hexToPixel(h, BASE_HEX_SIZE));
+  const minX = Math.min(...pts.map((p) => p.x));
+  const maxX = Math.max(...pts.map((p) => p.x));
+  const minY = Math.min(...pts.map((p) => p.y));
+  const maxY = Math.max(...pts.map((p) => p.y));
+  const midX = (minX + maxX) / 2;
+  const midY = (minY + maxY) / 2;
+
+  const spanX = Math.max(BASE_HEX_SIZE * 4.2, maxX - minX + BASE_HEX_SIZE * 2.2);
+  const baseZoom = Math.min(LINEUP_MAX_HEX / BASE_HEX_SIZE, (width - 60) / spanX, (seen - 40) / (BASE_HEX_SIZE * 3.6));
+  // Apply BATTLE_CAMERA.zoomMul, keeping a gentle ceiling on narrow viewports so everyone stays in frame.
+  const narrow = width < 640;
+  const zoom = Math.max(0.25, baseZoom * (narrow ? Math.min(BATTLE_CAMERA.zoomMul, 1.25) : BATTLE_CAMERA.zoomMul));
+
   const z = terrainHeight(terrain);
-  // Where the line's row is shown: the middle, or higher if the plates need the room.
-  const size = BASE_HEX_SIZE * zoom;
-  // And low enough that a name over a head is on the canvas, where the room under the figures allows.
-  const head = nameLiftOf(size, TALL, true) + NAME_ROOM;
-  // Where the width, not the height, sets the figures' size (a phone held upright), the room left over is sky over them,
-  // not bare ground between them and the controls: the line stands as low as its plates allow.
-  const narrow = (width - 20) / across < seen / (BASE_HEX_SIZE * 4.4);
-  const rowY = top + Math.max(seen * 0.3, Math.min(Math.max(narrow ? seen : seen * 0.52, head - top), seen - below - size * 0.8));
-  const cam = { x: (minX + maxX) / 2, y: -(rowY - height / 2 + z * zoom) / (TILT_SQUASH * zoom), zoom };
-  return createTiltView(cam, width, height, () => z);
+  const { angle, squash, perspective, shiftY } = BATTLE_CAMERA;
+  const ca = Math.cos(angle);
+  const sa = Math.sin(angle);
+  // Place the formation midpoint in the visible band above the hand/bar, plus BATTLE_CAMERA.shiftY.
+  const targetY = top + seen * 0.52 + (narrow ? shiftY * 0.45 : shiftY) - Math.min(28, Math.max(0, below - 70) * 0.35);
+  const clampedY = Math.max(top + seen * 0.34, Math.min(all - below * 0.72, targetY));
+  // Shift camera along screen-vertical axis (accounting for view rotation) so midpoint lands at clampedY.
+  const deltaScreenY = clampedY - height / 2 + z * zoom;
+  const dY = deltaScreenY / (squash * zoom);
+  const cam = {
+    x: midX - dY * sa,
+    y: midY - dY * ca,
+    zoom,
+    angle,
+    squash,
+    perspective,
+  };
+  const heightAt = tileAt
+    ? (h) => {
+        const ih = { q: Math.round(h.q), r: Math.round(h.r) };
+        if (lineupBare(ih)) return z;
+        const t = tileAt(ih);
+        return t ? terrainHeight(t.terrain, t.elevation) : z;
+      }
+    : () => z;
+  return createTiltView(cam, width, height, heightAt);
+}
+
+/**
+ * Tile lookup for a battle arena: keeps the fighting clearing (`lineupBare`) on
+ * the encounter's own `ground`, while sampling real surrounding world hexes
+ * around `origin` for everything beyond it.
+ */
+export function battleTileAt(ground, origin = null, worldTileAt = null, worldHas = null) {
+  return (h) => {
+    if (!lineupBare(h) && origin && worldTileAt) {
+      const w = { q: origin.q + h.q, r: origin.r + h.r };
+      if (!worldHas || worldHas(w)) {
+        const real = worldTileAt(w);
+        if (real) return { ...real, q: h.q, r: h.r };
+      }
+    }
+    return { ...ground, q: h.q, r: h.r };
+  };
 }
 
 /** The ground under a tilted view of the picture: every hex that shows, or `tiles` if that would be too many. */
@@ -170,11 +219,18 @@ export function lineupTiltGround(view, tiles) {
   return out.length > GROUND_MAX * 3 ? tiles : out;
 }
 
-/** Ground the WebGL scene keeps clear: the row the figures stand on, and the one in front of it. */
-const lineupBare = (h) => h.r === 0 || h.r === 1;
+/** Ground the WebGL scene keeps clear: the wedge clearing the figures stand on. */
+const lineupBare = (h) => Math.abs(h.r) <= 1 && h.q >= -1 && h.q <= 4;
 
 /** The slot drawn at hex `h` (of `count` slots), or -1. */
-export const lineupIndexAt = (h, count) => (h && h.r === 0 && h.q >= 2 && h.q < 2 + count ? h.q - 2 : -1);
+export function lineupIndexAt(h, count) {
+  if (!h) return -1;
+  for (let i = 0; i < count; i++) {
+    const s = lineupHex(i);
+    if (Math.round(s.q) === h.q && Math.round(s.r) === h.r) return i;
+  }
+  return -1;
+}
 
 /** What a floating number is coloured, by tone. */
 const TONES = Object.freeze({
@@ -402,28 +458,50 @@ export function drawBattle(ctx, frame) {
   const motion = !!frame.motion;
   /** A slow beat (0…1…0) for things that should draw the eye. */
   const beat = (rate) => (motion ? 0.5 + 0.5 * Math.sin(t * rate) : 0.6);
-  const hovered = frame.hovered && spots.some((e) => hexEquals(e.at, frame.hovered)) ? frame.hovered : null;
-  const tileAt = (h) => ({ ...ground, q: h.q, r: h.r });
+  const hoveredSpot = frame.hovered
+    ? spots.find((e) => Math.round(e.at.q) === frame.hovered.q && Math.round(e.at.r) === frame.hovered.r) ?? null
+    : null;
+  const hovered = hoveredSpot ? hoveredSpot.at : null;
+  const tileAt = frame.tileAt ?? battleTileAt(ground, frame.worldOrigin, frame.worldTileAt, frame.worldHas);
   if (frame.gl) {
-    // The ground and the figures in 3D (every hex is the ground fought on, all in plain view);
-    // over them only the marks: rims, rings and health bars. A figure just struck is lit and
-    // knocked back a little; an attacker lunges forward and a fallen foe sinks.
+    // The ground and the figures in 3D (real surrounding terrain & landmarks around the cleared
+    // combat stage); over them only the marks: rims, rings and health bars. A figure just struck
+    // is lit and knocked back a little; an attacker lunges forward and a fallen foe sinks.
+    const groundY = (h) => view.heightAt(h) / BASE_HEX_SIZE;
     const struck = new Map((frame.fx?.flashes ?? []).map((f) => [f.who, f.p]));
     const lunges = new Map((frame.fxExtra?.lunges ?? []).map((l) => [l.who, l.p]));
     const falls = new Map((frame.fxExtra?.falls ?? []).map((f) => [f.who, f.p]));
-    const figures3d = battleFigures((h) => view.heightAt(h) / BASE_HEX_SIZE, LINEUP_PLAYER, spots, struck, { t, motion, lunges, falls });
-    frame.gl.draw({ width, height, view, cells: tiles, tileAt, has: () => true, bare: lineupBare, figures: figures3d }, frame.t ?? 0);
+    const figures3d = battleFigures(groundY, LINEUP_PLAYER, spots, struck, { t, motion, lunges, falls });
+    const backdrop = battleBackdropFigures(tiles, groundY, {
+      origin: frame.worldOrigin ?? null,
+      poiAt: frame.poiAt ?? null,
+      sanctuary: frame.sanctuary ?? null,
+      bare: lineupBare,
+    });
+    frame.gl.draw({
+      width,
+      height,
+      view,
+      cells: tiles,
+      tileAt,
+      has: () => true,
+      bare: lineupBare,
+      clearings: backdrop.clearings,
+      figures: [...backdrop.figures, ...figures3d],
+      weather: frame.weather ?? 'clear',
+      wakeBand: frame.wakeBand ?? 0,
+      turn: frame.turn,
+    }, frame.t ?? 0, frame.weatherState ?? null);
     ctx.clearRect(0, 0, width, height);
     if (hovered) {
       ctx.beginPath();
-      tracePoly(ctx, view, hovered, 0.9);
-      ctx.fillStyle = 'rgba(228,220,198,0.12)';
+      tracePoly(ctx, view, hovered, 0.86);
+      ctx.fillStyle = 'rgba(228,220,198,0.08)';
       ctx.fill();
-      ctx.lineWidth = Math.max(1, s * 0.05);
-      ctx.strokeStyle = 'rgba(228,220,198,0.5)';
+      ctx.lineWidth = Math.max(1, s * 0.025);
+      ctx.strokeStyle = 'rgba(228,220,198,0.32)';
       ctx.stroke();
     }
-    drawEnemies(ctx, view, figures, { bodies: false, bars: false });
   } else drawGrid(ctx, {
     width, height, view,
     cells: tiles,
@@ -435,48 +513,54 @@ export function drawBattle(ctx, frame) {
     enemies: figures,
   });
 
-  // Intents: an emblem over each enemy's head (in 3D, over its model; flat, over its hex).
+  // Intents: an emblem over each enemy's head (in 3D, over its model scaled by perspective; flat, over its hex).
+  const projOf = (h) => {
+    if (view.kind !== 'tilt') return { ...hexToScreen(view, h), s: 1 };
+    const pix = hexToPixel(h, BASE_HEX_SIZE);
+    return project(view, pix.x, pix.y, view.heightAt(h));
+  };
   const base = emblemBase(s);
-  const headOf = (c, top, r) => Math.max(r * 1.4 + 2, c.y - (frame.gl ? s * top * BATTLE_SCALE : s * 0.62) - r * 1.35 - 4);
+  const headOf = (c, top, r, scale = 1) => Math.max(r * 1.4 + 2, c.y - (frame.gl ? s * scale * top * BATTLE_SCALE : s * 0.62) - r * 1.35 - 4);
   for (const e of spots) {
-    const c = hexToScreen(view, e.at);
+    const c = projOf(e.at);
+    const sc = c.s ?? 1;
     const top = ENEMY_MODEL_TOP[e.type] ?? 0.9;
     if (e.intent === 'attack' && e.damage) {
       // The more of your health it would take, the larger; a heavy blow beats.
       const r = base * (1 + 0.4 * (e.weight ?? 0)) * (e.heavy ? 1 + 0.07 * (beat(6) - 0.5) : 1);
-      drawEmblem(ctx, c.x, headOf(c, top, r), r, 'blade', String(e.damage), e.heavy ? EMBLEM.heavy : EMBLEM.attack, { glow: e.heavy ? 0.4 + 0.6 * beat(6) : 0 });
+      drawEmblem(ctx, c.x, headOf(c, top, r, sc), r, 'blade', String(e.damage), e.heavy ? EMBLEM.heavy : EMBLEM.attack, { glow: e.heavy ? 0.4 + 0.6 * beat(6) : 0 });
     } else if (e.intent === 'counter') {
       const r = base * 1.1;
       // What its answer would cost you with the block you hold: all of it (steel), or less; nothing at all is green.
       const taken = e.counterTaken ?? null;
       const covered = taken !== null && taken < Number(e.counter);
-      drawEmblem(ctx, c.x, headOf(c, top, r), r, 'shield', `↩${covered ? taken : e.counter ?? ''}`, covered && taken === 0 ? EMBLEM.open : EMBLEM.steel);
+      drawEmblem(ctx, c.x, headOf(c, top, r, sc), r, 'shield', `↩${covered ? taken : e.counter ?? ''}`, covered && taken === 0 ? EMBLEM.open : EMBLEM.steel);
     } else if (e.intent === 'wait' && e.pose === 'asleep') {
-      drawEmblem(ctx, c.x, headOf(c, top * 0.74, base * 0.9), base * 0.9, 'disc', 'z', 'rgb(84,88,128)');
+      drawEmblem(ctx, c.x, headOf(c, top * 0.74, base * 0.9, sc), base * 0.9, 'disc', 'z', 'rgb(84,88,128)');
     } else if (e.intent === 'wait' && e.open) {
       // Off balance: what your blows gain, turning slowly.
       const r = base * (1 + 0.06 * (beat(3) - 0.5));
-      drawEmblem(ctx, c.x, headOf(c, top, r * 1.3), r, 'burst', `+${e.open}`, EMBLEM.open, { spin: motion ? t * 0.5 : 0 });
+      drawEmblem(ctx, c.x, headOf(c, top, r * 1.3, sc), r, 'burst', `+${e.open}`, EMBLEM.open, { spin: motion ? t * 0.5 : 0 });
     } else if (e.intent === 'wait') {
       // A wait before a blow: a ring that fills as it runs out, and the turns left.
       const r = base * (0.9 + 0.25 * (e.progress ?? 0));
-      drawEmblem(ctx, c.x, headOf(c, top, r * 1.22), r, 'disc', e.wait ? String(e.wait) : '…', EMBLEM.wait, { fillTo: e.wait ? e.progress ?? 0 : null, glow: (e.progress ?? 0) >= 1 ? beat(5) : 0 });
+      drawEmblem(ctx, c.x, headOf(c, top, r * 1.22, sc), r, 'disc', e.wait ? String(e.wait) : '…', EMBLEM.wait, { fillTo: e.wait ? e.progress ?? 0 : null, glow: (e.progress ?? 0) >= 1 ? beat(5) : 0 });
     } else if (e.intent === 'roar') {
       const r = base * (1 + 0.08 * (beat(7) - 0.5));
-      drawEmblem(ctx, c.x, headOf(c, top, r * 1.3), r, 'burst', '!', EMBLEM.wait);
+      drawEmblem(ctx, c.x, headOf(c, top, r * 1.3, sc), r, 'burst', '!', EMBLEM.wait);
     } else if (e.intent === 'guard' || e.intent === 'ward') {
-      drawEmblem(ctx, c.x, headOf(c, top, base), base, 'shield', '', EMBLEM.steel);
+      drawEmblem(ctx, c.x, headOf(c, top, base, sc), base, 'shield', '', EMBLEM.steel);
     }
   }
 
   // Over your own head: what is coming this turn past the block you hold.
-  const you = hexToScreen(view, LINEUP_PLAYER);
+  const you = projOf(LINEUP_PLAYER);
   const threat = frame.threat ?? null;
   if (threat && (threat.raw > 0 || threat.lethal)) {
     // (Lethal with nothing getting through: it is not the blows that would kill, a bleed or a counter's answer.)
     const hurt = threat.taken > 0 || threat.lethal;
     const r = base * (hurt ? 1 + 0.4 * Math.min(1, threat.taken / Math.max(1, threat.health ?? threat.taken)) : 1) * (threat.lethal ? 1 + 0.08 * (beat(7) - 0.5) : 1);
-    drawEmblem(ctx, you.x, headOf(you, 1.02, r * (hurt ? 1.5 : 1)), r, hurt ? 'drop' : 'shield', !hurt ? '0' : threat.taken > 0 ? `−${threat.taken}` : '!', hurt ? (threat.lethal ? EMBLEM.heavy : EMBLEM.attack) : EMBLEM.safe,
+    drawEmblem(ctx, you.x, headOf(you, 1.02, r * (hurt ? 1.5 : 1), you.s ?? 1), r, hurt ? 'drop' : 'shield', !hurt ? '0' : threat.taken > 0 ? `−${threat.taken}` : '!', hurt ? (threat.lethal ? EMBLEM.heavy : EMBLEM.attack) : EMBLEM.safe,
       { glow: threat.lethal ? 0.4 + 0.6 * beat(7) : 0 });
   }
   // Marks sit on the hex's near edge, clear of the plate under it (a tilted hex is shallower on screen).
@@ -488,20 +572,22 @@ export function drawBattle(ctx, frame) {
   const offered = spots.filter((e) => frame.targets.includes(e.id));
   if (offered.length) {
     ctx.beginPath();
-    for (const e of offered) tracePoly(ctx, view, e.at, 0.84);
-    ctx.fillStyle = 'rgba(232,200,128,0.16)';
+    for (const e of offered) tracePoly(ctx, view, e.at, 0.82);
+    ctx.fillStyle = 'rgba(232,200,128,0.09)';
     ctx.fill();
-    ctx.lineWidth = Math.max(2, s * 0.08);
-    ctx.strokeStyle = 'rgba(232,200,128,0.95)';
+    ctx.lineWidth = Math.max(1.5, s * 0.032);
+    ctx.strokeStyle = 'rgba(232,200,128,0.55)';
     ctx.stroke();
   }
-  // The one pointed at: a brighter rim.
+  // The one pointed at: a subtle warm rim.
   const aimed = frame.aim === null || frame.aim === undefined ? null : spots.find((e) => e.id === frame.aim);
   if (aimed) {
     ctx.beginPath();
-    tracePoly(ctx, view, aimed.at, 0.92);
-    ctx.lineWidth = Math.max(3, s * 0.12);
-    ctx.strokeStyle = 'rgb(250,226,160)';
+    tracePoly(ctx, view, aimed.at, 0.86);
+    ctx.fillStyle = 'rgba(250,226,160,0.08)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.8, s * 0.042);
+    ctx.strokeStyle = 'rgba(250,226,160,0.75)';
     ctx.stroke();
   }
   // What is shown (a card, the Attack button) would do to each, from its preview.

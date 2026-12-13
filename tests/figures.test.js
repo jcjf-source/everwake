@@ -10,8 +10,9 @@ import { createEnemyWalks, WALKERS } from '../src/render/enemyWalk.js';
 import { MODEL_KEYS, buildModel, MODEL_SCALE, SOFT, LEGS, ARMS, ARM_STAFF, SWING_PIVOT, LANTERN_AT, HOLD, ORBIT, STANCES, stanceWeights } from '../src/render/figureModels.js';
 import { parseGlb } from '../src/render/glbLoader.js';
 import { CARRY, lanternCarry } from '../src/render/glFigures.js';
+import { battleTileAt, lineupTiles } from '../src/render/battleArt.js';
 import {
-  mapFigures, battleFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
+  mapFigures, battleFigures, battleBackdropFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
   BATTLE_REST, BATTLE_STANCES, sanctuaryPieces, SANCTUARY_RING,
   IN_REACH, SIGHTED,
 } from '../src/render/figurePlace.js';
@@ -468,6 +469,31 @@ test('the Stair-warden is baked in several poses: behind its shield it steps for
   assert.equal(buildModel('wolf').userData.morphs, undefined);
 });
 
+test('the Thorn-keeper is baked in several poses: behind its shield it steps forward, striking it levels its spear out in front', () => {
+  const spec = STANCES.thornKeeper;
+  const geo = buildModel('thornKeeper');
+  const names = geo.userData.morphs;
+  const wanted = [spec.sway, ...spec.track.map(([, name]) => name).filter(Boolean)];
+  for (const name of wanted) assert.ok(names.includes(name), `the pack has the pose ${name}`);
+  const moved = (name) => geo.morphAttributes.position[names.indexOf(name)];
+  for (const name of wanted) assert.equal(moved(name).count, geo.attributes.position.count, `${name} moves every vertex of the model`);
+  const stand = bounds(geo);
+  const mean = (name) => { const m = moved(name); let x = 0; for (let i = 0; i < m.count; i++) x += m.getX(i); return x / m.count; };
+  for (const name of wanted) assert.ok(Math.abs(bounds(geo, moved(name)).min.y) < 0.02, `${name} keeps its feet on the ground`);
+  // The block: a step forward as a whole, the shield out in front.
+  const block = bounds(geo, moved('block'));
+  assert.ok(mean('block') > 0.04, 'it steps forward');
+  assert.ok(block.max.x > stand.max.x + 0.08, 'the shield is held out in front');
+  // The aim: the spear levelled, its point well out in front of where anything stands in the idle, and
+  // no higher than the antlers; the body itself drawn back.
+  const aim = bounds(geo, moved('aim'));
+  assert.ok(aim.max.x > stand.max.x + 0.15, 'the spear points forward');
+  assert.ok(aim.max.y < stand.max.y + 0.02, 'levelled, not held up');
+  assert.ok(mean('aim') < mean('block') - 0.05, 'drawn back, where the block steps in');
+  // On the way up the spear is never flung far overhead.
+  for (const name of ['up1', 'up2', 'up3']) assert.ok(bounds(geo, moved(name)).max.y < stand.max.y + 0.05, name);
+});
+
 test('the Hound is baked standing, in its idle\'s other pose and round its walk: it sways on its feet, and its legs pass each other as it walks', () => {
   const spec = STANCES.hound;
   const geo = buildModel('hound');
@@ -685,4 +711,37 @@ test('in a battle the Stair-warden takes its own stances: the model steps and le
   assert.equal(stand('boar', 'guard').stance, undefined);
   assert.ok(stand('boar', 'guard').x > stand('boar', 'idle').x, 'a boar on its guard is still set back');
   for (const key of Object.keys(BATTLE_STANCES)) assert.ok(STANCES[key], `${key} has poses`);
+  // The Thorn-keeper too: behind its shield when it knits itself closed, its spear levelled when it means to strike.
+  assert.equal(stand('thornKeeper', 'idle').stance, 0);
+  assert.equal(stand('thornKeeper', 'guard').stance, -1);
+  for (const pose of ['attack', 'heavy']) {
+    const f = stand('thornKeeper', pose, { t: 3, motion: true });
+    assert.ok(f.stance === 1 && f.x === stand('thornKeeper', 'idle').x && f.lean === 0, `${pose}: the model aims, the figure stays where it stands`);
+  }
+  for (const key of Object.keys(BATTLE_STANCES)) for (const place of Object.values(BATTLE_STANCES[key])) assert.ok(STANCES[key].track.some(([at]) => at === place), `${key}: a pose at ${place}`);
+});
+
+test('battle scenes sample surrounding world terrain and stage nearby 3D landmarks with valid clearings', () => {
+  const ground = { terrain: 'grassland', elevation: 0.45 };
+  const origin = { q: 10, r: -4 };
+  const worldTileAt = (w) => (w.q === 12 && w.r === -6 ? { terrain: 'hills', elevation: 0.72 } : { terrain: 'forest', elevation: 0.5 });
+  const tileAt = battleTileAt(ground, origin, worldTileAt, () => true);
+  assert.equal(tileAt({ q: 0, r: 0 }).terrain, 'grassland', 'fighting clearing stays on encounter ground');
+  assert.equal(tileAt({ q: 2, r: -2 }).terrain, 'hills', 'surrounding hexes sample real world terrain');
+  assert.equal(tileAt({ q: -2, r: 2 }).terrain, 'forest', 'other surrounding hexes sample real world terrain');
+
+  const tiles = lineupTiles(3);
+  const bare = (h) => Math.abs(h.r) <= 1 && h.q >= -1 && h.q <= 4;
+  const poiAt = (w) => {
+    if (w.q === origin.q && w.r === origin.r) return site('shrine', w.q, w.r);
+    if (w.q === origin.q + 1 && w.r === origin.r - 2) return site('camp', w.q, w.r);
+    return null;
+  };
+  const { figures, clearings } = battleBackdropFigures(tiles, () => 0.3, { origin, poiAt, bare });
+  assert.ok(figures.some((f) => f.key === 'shrine'), 'encounter-hex site is staged behind the wedge');
+  assert.ok(figures.some((f) => f.key === 'camp'), 'nearby site outside the clearing is placed in the background');
+  for (const c of clearings) {
+    assert.ok(c.at && Number.isFinite(c.at.q) && Number.isFinite(c.at.r), 'clearing has hex coordinate');
+    assert.ok(Number.isFinite(c.x) && Number.isFinite(c.z) && c.radius > 0, 'clearing has world point and radius');
+  }
 });

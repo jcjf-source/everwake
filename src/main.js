@@ -1729,7 +1729,15 @@ async function boot() {
     },
     {
       scene: () => (game.battle ? {
-        battle: game.battle, tileAt: world.tileAt, sanctuary: world.sanctuary,
+        battle: game.battle,
+        tileAt: world.tileAt,
+        has: world.has,
+        poiAt: poiInfo,
+        sanctuary: world.sanctuary,
+        weather: weatherNow() === 'wakestorm' ? 'storm' : weatherNow(),
+        weatherState: () => weatherRenderState(performance.now()),
+        wakeBand: game.expedition?.status === 'active' ? bandIndexOf(game) : 0,
+        turn: game.clock.turn,
         // What the place does to the fight, shown for the whole of it (ui/battleText.js battleTermPills).
         terms: battleFlow.fightTermsOf(game), ground: battleFlow.terrainBattleRules(world, player.position),
         // What the Attack button is called: the plain attack of the weapon in hand (data/items.js `verb`).
@@ -1758,8 +1766,8 @@ async function boot() {
       onSound: (sounds) => sfx.playAll(sounds),
       motion,
       quality: () => quality.profile,
-      // The battle's ground is drawn like the main map's: in 3D where that is.
-      createGl: gl ? (under, onRestore) => glArt.createGlTerrain(under, { motion, onRestore, quality: quality.profile }) : null,
+      // The battle's ground is drawn like the main map's: in 3D with weather & daylight where that is.
+      createGl: gl ? (under, onRestore) => glArt.createGlTerrain(under, { motion, onRestore, quality: quality.profile, weather: true }) : null,
     },
     report,
   );

@@ -84,8 +84,8 @@ test('placement: deterministic, terrain-appropriate, never on the sanctuary', ()
   }
   assert.equal(a.resourceAt(a.sanctuary), null);
   const share = a.resourceNodes.length / a.cells.length;
-  assert.ok(share > 0.04 && share < 0.15, `node share ${share.toFixed(3)}`);
-  for (const k of RESOURCE_KINDS) assert.ok(counts[k] > 20, `${k}: ${counts[k]} nodes`);
+  assert.ok(share > 0.01 && share < 0.04, `node share ${share.toFixed(3)}`);
+  for (const k of RESOURCE_KINDS) assert.ok(counts[k] >= 8, `${k}: ${counts[k]} nodes`);
   // Forests hold more wood than grassland; rocky ground more stone.
   const rate = (terrain, res) => {
     const tiles = a.cells.filter((h) => a.tileAt(h).terrain === terrain);
@@ -113,7 +113,7 @@ test('placement golden fingerprint (bump RESOURCE_LAYOUT_VERSION if this changes
   const fp = hashString(w.resourceNodes.map((n) => `${n.q},${n.r},${n.kind},${n.uses}`).join(';'));
   assert.equal(`${w.resourceNodes.length}:${fp}`, GOLDEN);
 });
-const GOLDEN = '367:838592151'; // larger world: terrain generator 2, none on the rim wall (RESOURCE_LAYOUT_VERSION 2)
+const GOLDEN = '85:3671869283'; // sparser nodes (NODE_DENSITY 0.035, RESOURCE_LAYOUT_VERSION 3)
 
 // ---------------------------------------------------------------- gather action
 

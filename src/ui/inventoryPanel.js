@@ -129,6 +129,9 @@ export function createInventoryPanel(el, handlers) {
   let previewItem = null;
   let activeChip = null;
   let pinnedChip = null;
+  let activeItemEl = null;
+  let pinnedItemEl = null;
+  let lastPointerType = '';
 
   // Floating full-card preview popover inside the dialog top layer.
   const cardPop = document.createElement('div');
@@ -137,12 +140,47 @@ export function createInventoryPanel(el, handlers) {
   cardPop.hidden = true;
   el.dialog.append(cardPop);
 
+  // Floating full-item detail popover inside the dialog top layer.
+  const itemPop = document.createElement('div');
+  itemPop.className = 'pack-item-pop';
+  itemPop.setAttribute('role', 'tooltip');
+  itemPop.hidden = true;
+  el.dialog.append(itemPop);
+
+  /** Position a fixed popover relative to `anchor`, clamped inside the viewport. */
+  function placePopover(pop, anchor) {
+    pop.style.left = '0px';
+    pop.style.top = '0px';
+    pop.hidden = false;
+    const base = pop.getBoundingClientRect();
+    const rect = anchor.getBoundingClientRect();
+    const pad = 10;
+    let vx = rect.left + (rect.width - base.width) / 2;
+    vx = Math.max(pad, Math.min(vx, window.innerWidth - base.width - pad));
+    let vy = rect.top - base.height - 10;
+    if (vy < pad) vy = rect.bottom + 10;
+    if (vy + base.height > window.innerHeight - pad) {
+      vy = Math.max(pad, window.innerHeight - base.height - pad);
+    }
+    pop.style.left = `${Math.round(vx - base.left)}px`;
+    pop.style.top = `${Math.round(vy - base.top)}px`;
+  }
+
   function hideCardPop() {
     if (activeChip) activeChip.setAttribute('aria-expanded', 'false');
     activeChip = null;
     pinnedChip = null;
     cardPop.hidden = true;
     cardPop.replaceChildren();
+  }
+
+  function hideItemPop() {
+    if (activeItemEl) activeItemEl.setAttribute('aria-expanded', 'false');
+    activeItemEl = null;
+    pinnedItemEl = null;
+    itemPop.hidden = true;
+    delete itemPop.dataset.rarity;
+    itemPop.replaceChildren();
   }
 
   function showCardPop(chip, { pin = false } = {}) {
@@ -154,6 +192,7 @@ export function createInventoryPanel(el, handlers) {
     const face = cardFaceOf(id, { honed, kind, charges });
     if (!face) return;
 
+    hideItemPop();
     if (activeChip && activeChip !== chip) activeChip.setAttribute('aria-expanded', 'false');
     activeChip = chip;
     if (pin) pinnedChip = chip;
@@ -175,23 +214,98 @@ export function createInventoryPanel(el, handlers) {
     }
 
     cardPop.replaceChildren(...nodes);
-    cardPop.style.left = '0px';
-    cardPop.style.top = '0px';
-    cardPop.hidden = false;
+    placePopover(cardPop, chip);
+  }
 
-    // Measure (0, 0) in cardPop's containing block (viewport or transformed dialog) so positioning is exact either way.
-    const base = cardPop.getBoundingClientRect();
-    const rect = chip.getBoundingClientRect();
-    const pad = 10;
-    let vx = rect.left + (rect.width - base.width) / 2;
-    vx = Math.max(pad, Math.min(vx, window.innerWidth - base.width - pad));
-    let vy = rect.top - base.height - 10;
-    if (vy < pad) vy = rect.bottom + 10;
-    if (vy + base.height > window.innerHeight - pad) {
-      vy = Math.max(pad, window.innerHeight - base.height - pad);
+  function showItemPop(trigger, { pin = false } = {}) {
+    const id = trigger.dataset.itemPreview;
+    if (!id) return;
+    const kind = trigger.dataset.previewKind || 'item';
+    const isRelic = kind === 'relic';
+
+    hideCardPop();
+    if (activeItemEl && activeItemEl !== trigger) activeItemEl.setAttribute('aria-expanded', 'false');
+    activeItemEl = trigger;
+    if (pin) pinnedItemEl = trigger;
+    trigger.setAttribute('aria-expanded', 'true');
+
+    const def = isRelic ? null : itemDef(id);
+    const rarity = isRelic ? '' : rarityOf(id);
+    if (rarity) itemPop.dataset.rarity = rarity;
+    else delete itemPop.dataset.rarity;
+
+    const head = document.createElement('div');
+    head.className = 'pack-item-pop__head';
+    head.append(medallion(id, {
+      relic: isRelic,
+      cls: `pack-medallion pack-medallion--pop${isRelic ? ' pack-medallion--round' : ''}`,
+    }));
+
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'pack-item-pop__title-wrap';
+    titleWrap.append(part('pack-item-pop__name', isRelic ? (trigger.dataset.previewName || id) : (def?.name ?? id)));
+
+    const labels = document.createElement('div');
+    labels.className = 'pack-item-pop__labels';
+    if (isRelic) {
+      labels.append(part('pack-item-pop__tag', 'Relic'));
+      if (trigger.dataset.previewSlotted === 'true') {
+        labels.append(part('pack-item-pop__tag pack-item-pop__tag--gold', 'Slotted'));
+      }
+    } else if (def) {
+      const slot = slotOf(id);
+      if (slot) labels.append(part('pack-item-pop__tag', SLOT_NAMES[slot]));
+      else if (def.kind === 'consumable') labels.append(part('pack-item-pop__tag', 'Supply'));
+      else if (def.kind === 'sample') labels.append(part('pack-item-pop__tag', 'Research sample'));
+      else if (def.kind === 'material') labels.append(part('pack-item-pop__tag', 'Material'));
+
+      const rareWord = rarityWord(id);
+      if (rareWord) labels.append(part('pack-item-pop__tag pack-item-pop__tag--rarity', rareWord));
+      if (kind === 'worn') labels.append(part('pack-item-pop__tag pack-item-pop__tag--gold', 'Worn'));
+      if (trigger.dataset.previewNew === 'true') labels.append(part('pack-item-pop__tag pack-item-pop__tag--new', 'New'));
+      const count = Number(trigger.dataset.previewCount || '1');
+      if (count > 1) labels.append(part('pack-item-pop__tag', `×${count}`));
     }
-    cardPop.style.left = `${Math.round(vx - base.left)}px`;
-    cardPop.style.top = `${Math.round(vy - base.top)}px`;
+    if (labels.children.length) titleWrap.append(labels);
+    head.append(titleWrap);
+
+    const nodes = [head];
+
+    if (isRelic) {
+      if (trigger.dataset.previewDetail) {
+        nodes.push(part('pack-item-pop__effect', trigger.dataset.previewDetail));
+      }
+    } else if (def) {
+      const effect = effectText(id);
+      if (effect && def.kind !== 'material' && def.kind !== 'sample') {
+        nodes.push(part('pack-item-pop__effect', effect));
+      }
+      const bar = weaponBar(id);
+      if (bar) {
+        const barEl = document.createElement('div');
+        barEl.className = 'pack-item-pop__bar';
+        barEl.append(part('pack-item-pop__bar-line', `Attack: ${bar.verb}`));
+        if (bar.skill) {
+          barEl.append(part('pack-item-pop__bar-line', `Skill: ${bar.skill} (${bar.glow} Glow)${bar.about ? ` — ${bar.about}` : ''}`));
+        }
+        nodes.push(barEl);
+      }
+      if (def.about) {
+        nodes.push(part('pack-item-pop__about', def.about));
+      }
+    }
+
+    if (trigger.dataset.previewNote) {
+      nodes.push(part('pack-item-pop__note', trigger.dataset.previewNote));
+    }
+
+    if (kind === 'spare') {
+      const isSelected = trigger.dataset.preview === previewItem;
+      nodes.push(part('pack-item-pop__hint', isSelected ? 'Previewing deck below' : 'Tap to preview deck & equip'));
+    }
+
+    itemPop.replaceChildren(...nodes);
+    placePopover(itemPop, trigger);
   }
 
   function actionButton(text, label, action, check, extraCls = '') {
@@ -232,6 +346,7 @@ export function createInventoryPanel(el, handlers) {
 
   function render() {
     hideCardPop();
+    hideItemPop();
     const v = handlers.view();
     actions = [];
 
@@ -271,11 +386,11 @@ export function createInventoryPanel(el, handlers) {
 
     if (el.subtitle) {
       el.subtitle.textContent = spareGear.length
-        ? 'Select a spare piece to preview its deck'
-        : 'Your worn kit, supplies and combat deck';
+        ? 'Hover or tap loot for details · Select spare gear to preview its deck'
+        : 'Hover or tap items for details';
     }
 
-    // 1. Worn gear slots (placed around the wanderer portrait via CSS grid areas).
+    // 1. Worn gear slots (uniform icon + name tiles around the wanderer portrait).
     el.slots.replaceChildren(...v.slots.map((s) => {
       const li = document.createElement('li');
       const isTarget = previewSlot === s.slot;
@@ -287,27 +402,26 @@ export function createInventoryPanel(el, handlers) {
       const top = document.createElement('div');
       top.className = 'pack-plate__top';
       top.append(part('pack-plate__slot', SLOT_NAMES[s.slot]));
-      const rare = s.item ? rarityWord(s.item) : '';
-      if (rare) top.append(part('pack-plate__rar', rare));
       li.append(top);
 
       if (s.item) {
-        const body = document.createElement('div');
-        body.className = 'pack-plate__body';
-        body.append(medallion(s.item, { cls: 'pack-medallion pack-medallion--sm' }));
-        const info = document.createElement('div');
-        info.className = 'pack-plate__info';
-        info.append(part('pack-plate__name', itemDef(s.item).name));
-        const effect = effectText(s.item);
-        if (effect) info.append(part('pack-plate__detail', effect));
-        body.append(info);
-        li.append(body);
-
+        const inspect = document.createElement('button');
+        inspect.type = 'button';
+        inspect.className = 'pack-plate__inspect';
+        inspect.dataset.itemPreview = s.item;
+        inspect.dataset.previewKind = 'worn';
+        inspect.setAttribute('aria-expanded', 'false');
         const bar = weaponBar(s.item);
-        if (bar) {
-          li.append(part('pack-plate__bar', `${bar.verb}${bar.skill ? ` · ${bar.skill}, ${bar.glow} Glow` : ''}`));
-          li.setAttribute('aria-label', `${describeSlot(s.slot, s.item)}. ${bar.text}`);
-        }
+        const fullLabel = `${describeSlot(s.slot, s.item)}${bar ? `. ${bar.text}` : ''}`;
+        inspect.setAttribute('aria-label', `${fullLabel}. Tap or hover for details.`);
+        li.setAttribute('aria-label', fullLabel);
+
+        inspect.append(
+          medallion(s.item, { cls: 'pack-medallion pack-medallion--lg' }),
+          part('pack-plate__name', itemDef(s.item).name),
+        );
+        li.append(inspect);
+
         const b = unequipButton(s.slot, s.item);
         li.append(actionButton(b.text, b.label, { type: 'unequip', slot: s.slot }, s.unequip, 'pack-plate__btn'));
       } else {
@@ -316,22 +430,36 @@ export function createInventoryPanel(el, handlers) {
       return li;
     }));
 
-    // 2. Relics (compact horizontal pins + dashed empty sockets).
+    // 2. Relics (uniform icon + name tiles + dashed empty socket notice).
     if (el.relics) {
       const slottedCount = v.relics.filter((r) => r.slotted).length;
       el.relicsHeading.textContent = describeRelicHeading(slottedCount, v.relicSlots);
       const relicNodes = relicRows(v.relics).map((r) => {
+        const cleanName = r.name.replace(/ · slotted$/, '');
         const li = document.createElement('li');
         li.className = `pack-relic${r.slotted ? ' pack-relic--slotted' : ''}`;
         li.dataset.relic = r.relic;
-        li.title = r.detail;
-        li.append(medallion(r.relic, { relic: true, cls: 'pack-medallion pack-medallion--sm pack-medallion--round' }));
-        const text = document.createElement('div');
-        text.className = 'pack-relic__text';
-        text.append(part('pack-relic__name', r.name), part('pack-relic__detail', r.detail));
-        if (r.note) text.append(part('pack-relic__note', r.note));
-        li.append(text);
-        li.append(actionButton(r.button.text, r.button.label, r.button.action, { ok: r.enabled }, r.slotted ? 'pack-button--ghost' : ''));
+
+        if (r.slotted) li.append(part('pack-tile__status', 'Slotted'));
+
+        const inspect = document.createElement('button');
+        inspect.type = 'button';
+        inspect.className = 'pack-relic__inspect';
+        inspect.dataset.itemPreview = r.relic;
+        inspect.dataset.previewKind = 'relic';
+        inspect.dataset.previewName = cleanName;
+        inspect.dataset.previewDetail = r.detail;
+        inspect.dataset.previewSlotted = String(r.slotted);
+        if (r.note) inspect.dataset.previewNote = r.note;
+        inspect.setAttribute('aria-expanded', 'false');
+        inspect.setAttribute('aria-label', `${r.name}: ${r.detail}. Tap or hover for details.`);
+        inspect.append(
+          medallion(r.relic, { relic: true, cls: 'pack-medallion pack-medallion--lg pack-medallion--round' }),
+          part('pack-relic__name', cleanName),
+        );
+        li.append(inspect);
+
+        li.append(actionButton(r.button.text, r.button.label, r.button.action, { ok: r.enabled }, `pack-plate__btn${r.slotted ? ' pack-button--ghost' : ''}`));
         return li;
       });
       const openSockets = Math.max(0, v.relicSlots - slottedCount);
@@ -349,7 +477,7 @@ export function createInventoryPanel(el, handlers) {
       el.relics.replaceChildren(...relicNodes);
     }
 
-    // 3. Spare Gear (selectable plates to preview swap + deck diff).
+    // 3. Spare Gear (uniform icon + name tiles; hover/tap for full details, select to preview deck diff).
     if (el.spare) {
       if (el.spareHeading) el.spareHeading.textContent = spareGear.length ? `Spare gear · ${spareGear.length}` : 'Spare gear';
       if (spareGear.length === 0) {
@@ -366,36 +494,32 @@ export function createInventoryPanel(el, handlers) {
           li.dataset.slot = slotOf(e.item);
           const rarity = rarityOf(e.item);
           if (rarity) li.dataset.rarity = rarity;
+          const isNew = Boolean(handlers.isNew?.(e.item));
+          if (isNew) li.dataset.new = '';
 
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'pack-spare__pick';
           btn.dataset.preview = e.item;
+          btn.dataset.itemPreview = e.item;
+          btn.dataset.previewKind = 'spare';
+          btn.dataset.previewCount = String(e.count);
+          if (isNew) btn.dataset.previewNew = 'true';
           btn.setAttribute('aria-pressed', String(selected));
+          btn.setAttribute('aria-expanded', 'false');
+
           const effect = effectText(e.item);
           const bar = weaponBar(e.item);
           const rare = rarityWord(e.item);
-          btn.title = `${e.def.name}${rare ? ` (${rare.toLowerCase()})` : ''}: ${effect}${bar ? ` · ${bar.text}` : ''} · ${e.def.about}`;
+          btn.setAttribute('aria-label', `${e.def.name} (${SLOT_NAMES[slotOf(e.item)]}${rare ? `, ${rare.toLowerCase()}` : ''})${effect ? `: ${effect}` : ''}${bar ? `. ${bar.text}` : ''}`);
 
-          const top = document.createElement('div');
-          top.className = 'pack-plate__top';
-          top.append(part('pack-plate__slot', SLOT_NAMES[slotOf(e.item)]));
-          // Come since the Pack was last looked at (ui/gearNews.js): said first, in gold.
-          if (handlers.isNew?.(e.item)) { li.dataset.new = ''; top.append(part('pack-plate__new', 'New')); }
-          if (e.count > 1) top.append(part('pack-plate__qty', `×${e.count}`));
-          else if (rare) top.append(part('pack-plate__rar', rare));
-          btn.append(top);
+          if (e.count > 1) btn.append(part('pack-tile__qty', `×${e.count}`));
+          if (isNew) btn.append(part('pack-tile__new', 'New'));
 
-          const body = document.createElement('div');
-          body.className = 'pack-plate__body';
-          body.append(medallion(e.item, { cls: 'pack-medallion pack-medallion--sm' }));
-          const info = document.createElement('div');
-          info.className = 'pack-plate__info';
-          info.append(part('pack-plate__name', e.def.name));
-          if (effect) info.append(part('pack-plate__detail', effect));
-          body.append(info);
-          btn.append(body);
-          if (bar) btn.append(part('pack-plate__bar', `${bar.verb}${bar.skill ? ` · ${bar.skill}, ${bar.glow} Glow` : ''}`));
+          btn.append(
+            medallion(e.item, { cls: 'pack-medallion pack-medallion--lg' }),
+            part('pack-plate__name', e.def.name),
+          );
           li.append(btn);
           return li;
         }));
@@ -558,7 +682,7 @@ export function createInventoryPanel(el, handlers) {
       el.deck.replaceChildren(...deckChildren);
     }
 
-    // 5. Supplies (consumables) on the lower shelf.
+    // 5. Supplies (consumables) on the lower shelf (uniform icon + name tiles).
     if (el.supplies) {
       if (supplies.length === 0) {
         const li = document.createElement('li');
@@ -570,24 +694,35 @@ export function createInventoryPanel(el, handlers) {
           const li = document.createElement('li');
           li.className = 'pack-supply';
           li.dataset.item = e.item;
-          li.append(medallion(e.item, { cls: 'pack-medallion pack-medallion--sm' }));
-          const info = document.createElement('div');
-          info.className = 'pack-supply__info';
-          info.append(part('pack-supply__name', e.def.name), part('pack-supply__sub', effectText(e.item)));
-          if (e.action && !e.action.check.ok) {
-            info.append(part('pack-supply__note', refusalNote(e.action.check.reason)));
-          }
-          li.append(info, part('pack-supply__qty', `×${e.count}`));
+
+          const note = e.action && !e.action.check.ok ? refusalNote(e.action.check.reason) : '';
+          li.append(part('pack-tile__qty', `×${e.count}`));
+
+          const inspect = document.createElement('button');
+          inspect.type = 'button';
+          inspect.className = 'pack-supply__inspect';
+          inspect.dataset.itemPreview = e.item;
+          inspect.dataset.previewKind = 'supply';
+          inspect.dataset.previewCount = String(e.count);
+          if (note) inspect.dataset.previewNote = note;
+          inspect.setAttribute('aria-expanded', 'false');
+          inspect.setAttribute('aria-label', `${e.def.name} ×${e.count}: ${effectText(e.item)}${note ? ` (${note})` : ''}. Tap or hover for details.`);
+          inspect.append(
+            medallion(e.item, { cls: 'pack-medallion pack-medallion--md' }),
+            part('pack-supply__name', e.def.name),
+          );
+          li.append(inspect);
+
           if (e.action) {
             const b = itemButton(e);
-            li.append(actionButton(b.text, b.label, { type: 'use', item: e.item }, e.action.check));
+            li.append(actionButton(b.text, b.label, { type: 'use', item: e.item }, e.action.check, 'pack-plate__btn'));
           }
           return li;
         }));
       }
     }
 
-    // 6. Materials & Samples (compact chips in #pack-list).
+    // 6. Materials & Samples (uniform icon + name tiles in #pack-list).
     if (materials.length === 0) {
       const li = document.createElement('li');
       li.className = 'pack-shelf__empty';
@@ -600,10 +735,21 @@ export function createInventoryPanel(el, handlers) {
         li.dataset.item = e.item;
         li.dataset.kind = e.def.kind;
         li.dataset.resource = e.item;
-        li.title = `${e.def.name} ×${e.count}: ${e.def.about}`;
-        li.setAttribute('aria-label', `${e.def.name} × ${e.count}: ${e.def.about}`);
-        li.append(medallion(e.item, { cls: 'pack-medallion pack-medallion--xs' }));
-        li.append(part('pack-mat__qty', String(e.count)), part('pack-mat__name', e.def.name));
+
+        const inspect = document.createElement('button');
+        inspect.type = 'button';
+        inspect.className = 'pack-mat__inspect';
+        inspect.dataset.itemPreview = e.item;
+        inspect.dataset.previewKind = 'material';
+        inspect.dataset.previewCount = String(e.count);
+        inspect.setAttribute('aria-expanded', 'false');
+        inspect.setAttribute('aria-label', `${e.def.name} × ${e.count}: ${e.def.about}`);
+        inspect.append(
+          part('pack-tile__qty', `×${e.count}`),
+          medallion(e.item, { cls: 'pack-medallion pack-medallion--md' }),
+          part('pack-mat__name', e.def.name),
+        );
+        li.append(inspect);
         return li;
       }));
     }
@@ -645,33 +791,58 @@ export function createInventoryPanel(el, handlers) {
 
   function close() {
     hideCardPop();
+    hideItemPop();
     previewItem = null;
     if (typeof el.dialog.close === 'function') el.dialog.close();
     else el.dialog.removeAttribute('open');
   }
 
-  el.button.addEventListener('click', open);
-  el.dialog.addEventListener('close', () => { hideCardPop(); handlers.onClose?.(); });
-  el.dialog.querySelector('.pack-table')?.addEventListener('scroll', hideCardPop, { passive: true });
+  function hideAllPops() {
+    hideCardPop();
+    hideItemPop();
+  }
 
-  // Hover & focus full-card popup for deck & pouch chips.
+  el.button.addEventListener('click', open);
+  el.dialog.addEventListener('close', () => { hideAllPops(); handlers.onClose?.(); });
+  el.dialog.querySelector('.pack-table')?.addEventListener('scroll', hideAllPops, { passive: true });
+  el.dialog.addEventListener('pointerdown', (e) => { lastPointerType = e.pointerType || ''; });
+
+  // Hover & focus popovers for deck/pouch cards and loot/item tiles.
   el.dialog.addEventListener('pointerover', (e) => {
-    if (e.pointerType !== 'mouse' || pinnedChip) return;
+    if (e.pointerType !== 'mouse') return;
     const chip = e.target.closest('button[data-card-preview]');
-    if (chip && chip !== activeChip) showCardPop(chip);
+    if (chip) {
+      if (!pinnedChip && !pinnedItemEl && chip !== activeChip) showCardPop(chip);
+      return;
+    }
+    const itemEl = e.target.closest('[data-item-preview]');
+    if (itemEl && !pinnedChip && !pinnedItemEl && itemEl !== activeItemEl) {
+      showItemPop(itemEl);
+    }
   });
   el.dialog.addEventListener('pointerout', (e) => {
-    if (e.pointerType !== 'mouse' || pinnedChip || !activeChip) return;
-    const to = e.relatedTarget?.closest?.('button[data-card-preview]');
-    if (to !== activeChip) hideCardPop();
+    if (e.pointerType !== 'mouse') return;
+    if (activeChip && !pinnedChip) {
+      const to = e.relatedTarget?.closest?.('button[data-card-preview]');
+      if (to !== activeChip) hideCardPop();
+    }
+    if (activeItemEl && !pinnedItemEl) {
+      const to = e.relatedTarget?.closest?.('[data-item-preview]');
+      if (to !== activeItemEl) hideItemPop();
+    }
   });
   el.dialog.addEventListener('focusin', (e) => {
     const chip = e.target.closest('button[data-card-preview]');
-    if (chip) showCardPop(chip);
+    if (chip) { showCardPop(chip); return; }
+    const itemEl = e.target.closest('[data-item-preview]');
+    if (itemEl) showItemPop(itemEl);
   });
   el.dialog.addEventListener('focusout', (e) => {
     if (!pinnedChip && activeChip && e.target.closest('button[data-card-preview]') === activeChip) {
       hideCardPop();
+    }
+    if (!pinnedItemEl && activeItemEl && e.target.closest('[data-item-preview]') === activeItemEl) {
+      hideItemPop();
     }
   });
 
@@ -694,15 +865,35 @@ export function createInventoryPanel(el, handlers) {
       return;
     }
 
-    // Select/deselect a spare piece of gear to preview its deck diff.
+    // Select/deselect a spare piece of gear to preview its deck diff (and show details on tap).
     const pick = e.target.closest('button[data-preview]');
     if (pick) {
       const id = pick.dataset.preview;
-      previewItem = previewItem === id ? null : id;
+      const wasSelected = previewItem === id;
+      previewItem = wasSelected ? null : id;
       render();
-      el.dialog.querySelector(`button[data-preview="${id}"]`)?.focus();
+      const next = el.dialog.querySelector(`button[data-preview="${id}"]`);
+      if (next) {
+        next.focus({ preventScroll: true });
+        if (!wasSelected) {
+          showItemPop(next, { pin: lastPointerType === 'touch' });
+        } else if (lastPointerType === 'mouse') {
+          showItemPop(next);
+        } else {
+          hideItemPop();
+        }
+      }
       return;
     }
+
+    // Tap/click a worn piece, relic, supply or material tile to toggle pinning its full detail popover.
+    const itemEl = e.target.closest('[data-item-preview]');
+    if (itemEl) {
+      if (pinnedItemEl === itemEl) hideItemPop();
+      else showItemPop(itemEl, { pin: true });
+      return;
+    }
+    if (pinnedItemEl) hideItemPop();
 
     // Execute a game action button.
     const btn = e.target.closest('button[data-index]');

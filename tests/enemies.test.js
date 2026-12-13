@@ -175,7 +175,7 @@ test('golden fingerprint (bump ENEMY_LAYOUT_VERSION if this changes on purpose)'
   for (const e of w.enemySpawns) h = (Math.imul(h, 31) + e.q * 131 + e.r * 7 + e.type.length) | 0;
   assert.deepEqual({ n: w.enemySpawns.length, h }, { n: 35, h: GOLDEN_HASH });
 });
-const GOLDEN_HASH = -1580867058; // layout 8: two of this small map's great ruins are held by keepers of the stair's seals; layout 6: guards follow the denser sites; 5: the sanctuary by the south-west wall (4: guards at every kind of site; 2: adders, crows, bears, wisps and warden husks; 3: none near the pass)
+const GOLDEN_HASH = -1515684350; // layout 9: sparser resource nodes (POI layout 10); layout 8: keepers of the stair's seals; layout 6: guards follow the denser sites; 5: the sanctuary by the south-west wall (4: guards at every kind of site; 2: adders, crows, bears, wisps and warden husks; 3: none near the pass)
 
 test('a new game puts every enemy at home, unaware, at full health', () => {
   const w = worldOf('everwake');

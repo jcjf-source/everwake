@@ -23,21 +23,22 @@ import { hexDistance, hexEquals } from '../world/hex.js';
 /**
  * The enemies that walk, and how many times round its walk each goes in a hex.
  * (The Hound's own stride, figureModels.js `STANCES.hound.walk.stride`, is a third of a hex:
- * three rounds a hex at the wanderer's pace is a scurry. One round, two footfalls, is the
- * wanderer's own count; its feet slide, as a piece moved on a board.)
+ * three rounds a hex at the wanderer's pace is a scurry, and one round, two footfalls a hex,
+ * still pattered for a beast its size. Half a round is one footfall a hex, each foot down about
+ * every 0.8 seconds: a heavy lope. Its feet slide, as a piece moved on a board.)
  */
 export const WALKERS = Object.freeze({
-  hound: Object.freeze({ rounds: 1 }),
+  hound: Object.freeze({ rounds: 0.5 }),
 });
 
 /** Tunings, in hexes and milliseconds. */
 export const ENEMY_WALK = Object.freeze({
-  ease: 90, // how soon its speed follows what is asked of it
+  ease: 130, // how soon its speed follows what is asked of it (a heavy thing gathers way slowly)
   slowWithin: 0.3, // this near the end of its way it slows,
   slowTo: 0.35, // to this share of its pace
   hurryPast: 1.6, // further behind than this it hurries,
   hurry: 1.5, // by this much
-  settle: 140, // how long the walk takes to leave its legs once it has stopped
+  settle: 170, // how long the walk takes to leave its legs once it has stopped
   maxStep: 64, // a frame longer than this counts as this long
 });
 
