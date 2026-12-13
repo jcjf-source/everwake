@@ -252,9 +252,8 @@ test('all gathering spots stand in their hexes as models with three variants and
 
 test('Blender GLB pack contains every model and supports dynamic wanderer cloak/lantern tinting', () => {
   const glb = parseGlb(readFileSync(new URL('../assets/models/everwake-figures.glb', import.meta.url)));
-  // (The keepers of the stair's seals are built in code, figureModels.js: they are not in the Blender pack yet.)
-  for (const key of MODEL_KEYS) if (!ENEMY_TYPES[key]?.keeper) assert.ok(glb.has(key), `GLB contains ${key}`);
-  for (const id of KEEPER_IDS) assert.ok(!glb.has(id) && buildModel(id).attributes.position.count > 0, `${id} is built in code`);
+  for (const key of MODEL_KEYS) assert.ok(glb.has(key), `GLB contains ${key}`);
+  for (const id of KEEPER_IDS) assert.ok(glb.has(id) && buildModel(id).attributes.position.count > 0, `${id} is in Blender GLB pack`);
   const moss = buildModel('player:moss:amber');
   const oxblood = buildModel('player:oxblood:wisp');
   assert.equal(moss.attributes.position.count, oxblood.attributes.position.count);
@@ -281,15 +280,15 @@ test("the wanderer's soft parts: the cloak's skirt and the hood, and nothing tha
     if (k > 0) { hood++; assert.ok(y > SOFT.collar, 'the hood is above the collar'); assert.equal(h, 0); }
     if (h > 0.8) low++;
     if (soft.getZ(i) > 0) { lantern++; assert.equal(h + k, 0); }
-    if (h > 0 && role[i] === 0) band++;
-    // What is not cloth holds still below the collar, but for the hem's band: the boots, the pack, the staff, the hands.
-    if (role[i] === 0 && y < SOFT.collar && !(h > 0 && y < SOFT.band)) assert.equal(h + k, 0, 'not cloth');
+    if (h > 0 && role[i] === 5) band++;
+    // What is not cloth holds still below the collar: the legs, the pack, the staff, the hands.
+    if (role[i] === 0 && y < SOFT.collar) assert.equal(h + k, 0, 'not cloth');
     // And the staff's head, beside the hood.
     if (pos.getZ(i) > 0.12) assert.equal(k, 0, 'the staff holds still');
   }
   assert.ok(lantern > 20, 'the lantern is marked to swing');
   assert.ok(hem > 100 && hood > 100 && low > 20, 'both are there, and the hem moves most');
-  assert.ok(band >= 40 && band <= 160, 'the pale band at the hem goes with the skirt, and the boots do not');
+  assert.ok(band >= 40, 'the pale edging of the skirt goes with it');
   // Another model has none.
   assert.equal(buildModel('wolf').attributes.aSoft, undefined);
 });

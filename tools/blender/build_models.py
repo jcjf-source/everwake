@@ -17,6 +17,7 @@ Coordinate convention:
   Internally converted to Blender Z-up as (x, -z, y) so glTF export (export_yup=True)
   produces exact Everwake (x, y, z) coordinates.
 """
+import json
 import math
 import os
 import sys
@@ -363,6 +364,12 @@ class ModelBuilder:
 # ---------------------------------------------------------------- model definitions
 
 def build_player(m):
+    """The Wanderer: the sculpted figure baked by bake_wanderer.py, or the scripted one without it."""
+    if not build_baked(m, "player", "pl"):
+        build_player_scripted(m)
+
+
+def build_player_scripted(m):
     """
     Hooded Wanderer: pleated travel cloak with flared hem & embroidery trim,
     layered shoulder mantle, deep shadowed cowl hood, strapped leather pack + bedroll,
@@ -617,7 +624,7 @@ def build_hound(m):
         ((-0.032, 0.448, 0.0), (0.058, 0.064, 0.076), mane, 28),
     ]
     for pos, rad, mat_c, sd in mane_clumps:
-        m.sphere(pos, rad, mat_c, subdiv=1, noise=0.22, seed=sd)
+        m.sphere(pos, rad, mat_c, subdiv=0, noise=0.22, seed=sd)
 
     # Pointed shaggy fur locks hanging down from nape, shoulders & back
     fur_locks = [
@@ -649,7 +656,7 @@ def build_hound(m):
         (0.198, 0.442, 0.0, 0.009, 0.008),
     ], segs=5, mat=dark, up_hint=(0, 1, 0))
     # Wet black nose tip & tiny upper fangs
-    m.sphere((0.226, 0.462, 0.0), (0.013, 0.012, 0.013), nose, subdiv=1)
+    m.sphere((0.226, 0.462, 0.0), (0.013, 0.012, 0.013), nose, subdiv=0)
     for s in (-1, 1):
         m.prism((0.184, 0.464, s * 0.012), 0.005, 0.001, 0.018, 4, claw, rot=(0.0, 0.0, PI - 0.15))
         # Prominent swept pointed wolf ears emerging cleanly above the mane (max_y ~ 0.594)
@@ -1051,6 +1058,426 @@ def build_husk(m, warden=False):
         m.box((0.21, 0.105, 0.105), (0.06, 0.068, hz), iron, bevel=0.016)
         m.box((0.218, 0.032, 0.112), (0.06, 0.068, hz), bronze, bevel=0.005)
         m.prism((0.06, 0.66, hz), 0.026, 0.012, 0.045, 6, bronze)
+
+
+BAKED_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "baked")
+
+
+def build_baked(m, name, prefix):
+    """
+    Add a model baked from sculpted sources (tools/blender/baked/<name>.json, written by a
+    bake_*.py script): welded triangles in Everwake space, each with one of a palette of
+    flat colours (a colour's "tag", if it has one, goes into its material's name: make_mat).
+    Returns False when there is no baked file.
+    """
+    path = os.path.join(BAKED_DIR, f"{name}.json")
+    if not os.path.exists(path):
+        return False
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+    slots = [
+        m.mat_slot(make_mat(f"{prefix}_{i:02d}", c["rgb"], glow=c.get("glow", 0.0), roughness=max(0.3, c["rough"]), metallic=min(0.7, c["metal"]), tag=c.get("tag")))
+        for i, c in enumerate(data["palette"])
+    ]
+    verts = [m.bm.verts.new(ev(*v)) for v in data["verts"]]
+    for a, b, c, p in data["tris"]:
+        try:
+            f = m.bm.faces.new((verts[a], verts[b], verts[c]))
+        except ValueError:
+            continue
+        f.material_index = slots[p]
+        f.smooth = False
+    return True
+
+
+def build_iron_keeper(m):
+    """The Iron-keeper: the sculpted figure baked by bake_iron_keeper.py, or the scripted one without it."""
+    if not build_baked(m, "ironKeeper", "ik"):
+        build_iron_keeper_scripted(m)
+
+
+def build_iron_keeper_scripted(m):
+    """
+    Iron Keeper (Hollow Knight-Colossus): towering broad-shouldered empty suit of riveted dark
+    slate-iron plate and chainmail with antique-brass pauldron trim, pitch-black hollow peaked
+    iron hood (no eyes), planted brass-trimmed kite-tower shield with octagonal boss, and heavy
+    forged warhammer resting head-down beside it.
+    """
+    iron = make_mat("ik_iron", (92, 100, 112), roughness=0.42, metallic=0.65)
+    iron_hi = make_mat("ik_iron_hi", (130, 138, 150), roughness=0.34, metallic=0.74)
+    iron_dark = make_mat("ik_dark", (48, 54, 62), roughness=0.56, metallic=0.52)
+    brass = make_mat("ik_brass", (184, 152, 86), roughness=0.38, metallic=0.66)
+    void = make_mat("ik_void", (10, 12, 14), roughness=0.95)
+    leather = make_mat("ik_leather", (74, 54, 40), roughness=0.84)
+    wood = make_mat("ik_wood", (94, 68, 48), roughness=0.82)
+
+    # --- Planted armored legs: sabatons, tapered greaves, diamond knee poleyns, cuisses ---
+    for s in (-1, 1):
+        lz = s * 0.105
+        # Sabaton foot (flat bottom at y = 0)
+        m.box((0.125, 0.044, 0.072), (0.024, 0.022, lz), iron, bevel=0.008)
+        m.prism((0.088, 0.018, lz), 0.032, 0.010, 0.046, 5, iron_hi, rot=(0.0, 0.0, -PI / 2))
+        # Tapered greave
+        m.loft([
+            m.ellipse_ring((0.0, 0.042, lz), 0.042, 0.042, 7),
+            m.ellipse_ring((0.006, 0.135, lz), 0.050, 0.048, 7),
+            m.ellipse_ring((0.008, 0.215, lz), 0.054, 0.052, 7),
+        ], iron)
+        # Sculpted faceted knee poleyn + brass trim band
+        m.box((0.056, 0.068, 0.062), (0.044, 0.225, lz), iron_hi, rot=(0.0, 0.0, 0.14), bevel=0.010)
+        m.prism((0.006, 0.192, lz), 0.056, 0.056, 0.012, 7, brass)
+        # Upper thigh cuisse
+        m.loft([
+            m.ellipse_ring((0.004, 0.235, lz), 0.056, 0.054, 7),
+            m.ellipse_ring((0.0, 0.345, lz * 0.88), 0.064, 0.062, 7),
+        ], iron_dark)
+
+    # --- Layered hip tassets & hanging chainmail loincloth ---
+    for s in (-1, 1):
+        for ti, (ty, tw, td) in enumerate([(0.345, 0.14, 0.038), (0.295, 0.132, 0.036), (0.248, 0.120, 0.032)]):
+            m.box((tw, 0.044, td), (0.0, ty, s * (0.126 + ti * 0.008)), iron if ti % 2 == 0 else iron_hi, rot=(s * 0.16, 0.0, 0.0), bevel=0.005)
+    # Chainmail tabard front & back
+    m.box((0.022, 0.155, 0.092), (0.090, 0.275, 0.0), iron_dark, rot=(0.0, 0.0, -0.08), bevel=0.004)
+    m.box((0.022, 0.155, 0.100), (-0.092, 0.275, 0.0), iron_dark, rot=(0.0, 0.0, 0.08), bevel=0.004)
+    # Armored waist & leather belt with brass buckle
+    m.prism((0.0, 0.352, 0.0), 0.128, 0.132, 0.038, 8, leather, sz=1.18)
+    m.box((0.024, 0.042, 0.058), (0.122, 0.370, 0.0), brass, bevel=0.004)
+
+    # --- Heroic V-ridged breastplate cuirass & stacked gorget ---
+    m.loft([
+        m.ellipse_ring((0.0, 0.382, 0.0), 0.118, 0.140, 8),
+        m.ellipse_ring((0.010, 0.455, 0.0), 0.134, 0.162, 8),
+        m.ellipse_ring((0.012, 0.545, 0.0), 0.146, 0.184, 8),
+        m.ellipse_ring((0.004, 0.600, 0.0), 0.116, 0.152, 8),
+    ], iron)
+    # Raised central chest keel plate + V-chevron breastplate plates
+    m.box((0.048, 0.165, 0.126), (0.126, 0.502, 0.0), iron_hi, rot=(0.0, 0.0, -0.10), bevel=0.012)
+    m.box((0.032, 0.095, 0.162), (0.122, 0.545, 0.0), iron_hi, rot=(0.0, 0.0, 0.18), bevel=0.008)
+    # Layered steel gorget rings
+    m.prism((0.004, 0.596, 0.0), 0.106, 0.094, 0.032, 8, iron_dark, sz=1.08)
+    m.prism((0.004, 0.624, 0.0), 0.092, 0.082, 0.026, 8, iron_hi, sz=1.06)
+
+    # --- Hollow peaked iron hood (pitch-black interior, NO eyes) ---
+    m.loft([
+        m.ellipse_ring((0.0, 0.635, 0.0), 0.088, 0.094, 8),
+        m.ellipse_ring((0.006, 0.700, 0.0), 0.092, 0.096, 8),
+        m.ellipse_ring((-0.008, 0.762, 0.0), 0.064, 0.068, 8),
+        m.ellipse_ring((-0.026, 0.798, 0.0), 0.016, 0.018, 8),
+    ], iron_hi)
+    # Hood brow overhang & deep pitch-black hollow face cavity
+    m.box((0.064, 0.030, 0.116), (0.072, 0.736, 0.0), iron_hi, rot=(0.0, 0.0, -0.26), bevel=0.006)
+    m.box((0.056, 0.092, 0.084), (0.056, 0.684, 0.0), void)
+
+    # --- Broad layered pauldrons with antique-brass trim ---
+    for s in (-1, 1):
+        pz = s * 0.205
+        # Main domed pauldron shell
+        m.sphere((0.006, 0.578, pz), (0.112, 0.078, 0.096), iron_hi, subdiv=1, noise=0.04, seed=40 + s)
+        # Antique brass upper collar trim & lower rim
+        m.box((0.155, 0.022, 0.030), (0.006, 0.620, s * 0.152), brass, rot=(s * 0.45, 0.0, 0.0), bevel=0.004)
+        m.box((0.185, 0.020, 0.165), (0.006, 0.530, pz * 1.03), brass, rot=(s * 0.25, 0.0, 0.0), bevel=0.004)
+        # Two overlapping lower lames
+        m.box((0.155, 0.034, 0.145), (0.006, 0.494, pz * 1.04), iron, rot=(s * 0.22, 0.0, 0.0), bevel=0.005)
+        m.box((0.132, 0.030, 0.125), (0.006, 0.462, pz * 1.02), iron_dark, rot=(s * 0.18, 0.0, 0.0), bevel=0.004)
+
+    # --- Arms & Gauntlets ---
+    # Right arm (+z): braced forward holding the kite shield
+    m.tube([
+        (0.008, 0.485, 0.205, 0.050),
+        (0.055, 0.395, 0.225, 0.044),
+        (0.125, 0.355, 0.205, 0.042),
+    ], segs=7, mat=iron_dark, up_hint=(0, 1, 0))
+    m.box((0.095, 0.058, 0.062), (0.110, 0.365, 0.212), iron, rot=(0.15, 0.2, -0.35), bevel=0.006)
+    # Left arm (-z): angled down-left gripping the warhammer haft
+    m.tube([
+        (0.008, 0.485, -0.205, 0.050),
+        (-0.005, 0.380, -0.232, 0.044),
+        (0.055, 0.295, -0.225, 0.040),
+    ], segs=7, mat=iron_dark, up_hint=(0, 1, 0))
+    m.box((0.095, 0.054, 0.058), (0.042, 0.320, -0.228), iron, rot=(-0.18, 0.0, 0.55), bevel=0.006)
+    m.sphere((0.072, 0.278, -0.224), (0.038, 0.034, 0.038), iron_hi, subdiv=1)
+
+    # --- Pointed Kite-Tower Shield (planted on ground at front-right, brass-trimmed with octagonal boss) ---
+    sx, sz = 0.21, 0.19
+    yaw = -0.38
+    cy, sy = math.cos(yaw), math.sin(yaw)
+
+    def sh_pt(lx, ly, lz):
+        return (sx + lx * cy - lz * sy, ly, sz + lx * sy + lz * cy)
+
+    # Kite shield body (pointed bottom at y=0.015, wide shoulders at y=0.45, peaked top at y=0.53)
+    kite_rings = [
+        [sh_pt(-0.018, 0.015, 0.0), sh_pt(0.018, 0.015, 0.0), sh_pt(0.0, 0.015, 0.012), sh_pt(0.0, 0.015, -0.012)],
+        [sh_pt(-0.020, 0.145, -0.088), sh_pt(0.022, 0.145, -0.088), sh_pt(0.028, 0.145, 0.088), sh_pt(-0.020, 0.145, 0.088)],
+        [sh_pt(-0.022, 0.320, -0.142), sh_pt(0.024, 0.320, -0.142), sh_pt(0.030, 0.320, 0.142), sh_pt(-0.022, 0.320, 0.142)],
+        [sh_pt(-0.022, 0.455, -0.150), sh_pt(0.024, 0.455, -0.150), sh_pt(0.030, 0.455, 0.150), sh_pt(-0.022, 0.455, 0.150)],
+        [sh_pt(-0.016, 0.525, 0.0), sh_pt(0.020, 0.525, 0.0), sh_pt(0.020, 0.525, 0.018), sh_pt(-0.016, 0.525, -0.018)],
+    ]
+    m.loft(kite_rings, iron)
+    # Brass rim bars along shield edges + corner arrowheads + bottom tip
+    m.box((0.048, 0.335, 0.024), sh_pt(0.004, 0.305, 0.144), brass, rot=(0.0, yaw, 0.0), bevel=0.004)
+    m.box((0.048, 0.335, 0.024), sh_pt(0.004, 0.305, -0.144), brass, rot=(0.0, yaw, 0.0), bevel=0.004)
+    m.box((0.052, 0.042, 0.068), sh_pt(0.008, 0.452, 0.132), brass, rot=(0.0, yaw, 0.0), bevel=0.005)
+    m.box((0.052, 0.042, 0.068), sh_pt(0.008, 0.452, -0.132), brass, rot=(0.0, yaw, 0.0), bevel=0.005)
+    m.box((0.052, 0.055, 0.055), sh_pt(0.008, 0.505, 0.0), brass, rot=(0.0, yaw, 0.0), bevel=0.005)
+    m.box((0.046, 0.065, 0.044), sh_pt(0.006, 0.045, 0.0), brass, rot=(0.0, yaw, 0.0), bevel=0.004)
+    # Raised faceted octagonal central shield boss
+    m.prism(sh_pt(0.022, 0.310, 0.0), 0.068, 0.056, 0.026, 8, iron_dark, rot=(0.0, yaw, -PI / 2))
+    m.prism(sh_pt(0.042, 0.310, 0.0), 0.048, 0.014, 0.036, 8, iron_hi, rot=(0.0, yaw, -PI / 2))
+
+    # --- Heavy Forged Warhammer (left hand, resting head-down on the ground) ---
+    m.tube([
+        (0.035, 0.340, -0.205, 0.016),
+        (0.080, 0.265, -0.228, 0.017),
+        (0.165, 0.115, -0.285, 0.019),
+        (0.198, 0.055, -0.308, 0.020),
+    ], segs=6, mat=wood, up_hint=(0, 1, 0))
+    hx, hy, hz = 0.195, 0.068, -0.306
+    m.box((0.112, 0.118, 0.225), (hx, hy, hz), iron, rot=(0.24, 0.45, 0.12), bevel=0.014)
+    m.box((0.124, 0.130, 0.068), (hx, hy, hz), iron_hi, rot=(0.24, 0.45, 0.12), bevel=0.010)
+    m.box((0.128, 0.030, 0.080), (hx, hy, hz), brass, rot=(0.24, 0.45, 0.12), bevel=0.004)
+
+
+def build_stone_keeper(m):
+    """The Stone-keeper: the sculpted figure baked by bake_stone_keeper.py, or the scripted one without it."""
+    if not build_baked(m, "stoneKeeper", "sk"):
+        build_stone_keeper_scripted(m)
+
+
+def build_stone_keeper_scripted(m):
+    """
+    Stone Keeper (Cairn Colossus): hulking monolithic golem built from stacked pale weathered
+    limestone & slate blocks with deep moss-packed joints, weathered bronze clamps, a towering
+    dolmen/trilithon stone arch framing its featureless head, right fist resting on a fluted
+    stone temple pillar, and a massive chamfered slate slab-shield strapped to its left arm.
+    """
+    stone = make_mat("sk_stone", (166, 160, 146), roughness=0.88)
+    stone_hi = make_mat("sk_stone_hi", (196, 190, 174), roughness=0.85)
+    stone_dark = make_mat("sk_stone_dark", (102, 100, 92), roughness=0.92)
+    moss = make_mat("sk_moss", (64, 94, 52), roughness=0.90)
+    brass = make_mat("sk_brass", (178, 148, 82), roughness=0.42, metallic=0.60)
+
+    # --- Chunky megalithic legs with moss joints, knee blocks & brass straps ---
+    for s in (-1, 1):
+        lz = s * 0.122
+        m.box((0.135, 0.056, 0.105), (0.018, 0.028, lz), stone, bevel=0.010)
+        m.box((0.100, 0.034, 0.090), (0.0, 0.068, lz), moss)
+        m.box((0.114, 0.018, 0.102), (0.0, 0.078, lz), brass, bevel=0.003)
+        m.box((0.112, 0.125, 0.102), (0.0, 0.145, lz), stone_dark, bevel=0.012)
+        m.box((0.068, 0.088, 0.084), (0.052, 0.225, lz), stone_hi, bevel=0.014)
+        m.box((0.104, 0.035, 0.092), (0.0, 0.228, lz), moss)
+        m.box((0.122, 0.118, 0.112), (0.0, 0.295, lz), stone, bevel=0.014)
+        m.box((0.128, 0.018, 0.118), (0.0, 0.278, lz), brass, rot=(0.0, 0.0, 0.10), bevel=0.003)
+
+    # --- Moss-cored megalithic torso clad in stacked limestone slabs & brass clamps ---
+    m.box((0.175, 0.290, 0.255), (0.0, 0.455, 0.0), moss, bevel=0.020)
+    m.box((0.205, 0.054, 0.280), (0.005, 0.372, 0.0), stone_hi, bevel=0.010)
+    for s in (-1, 1):
+        m.box((0.034, 0.068, 0.028), (0.104, 0.372, s * 0.082), brass, bevel=0.004)
+    m.box((0.036, 0.165, 0.086), (0.108, 0.278, 0.0), stone, rot=(0.0, 0.0, -0.06), bevel=0.008)
+    m.box((0.036, 0.155, 0.094), (-0.108, 0.280, 0.0), stone_dark, rot=(0.0, 0.0, 0.06), bevel=0.008)
+    m.box((0.200, 0.068, 0.270), (0.008, 0.435, 0.0), stone, bevel=0.012)
+    for s in (-1, 1):
+        m.box((0.145, 0.115, 0.132), (0.052, 0.528, s * 0.076), stone_hi, rot=(s * 0.08, 0.0, -0.06), bevel=0.016)
+    m.box((0.042, 0.032, 0.078), (0.128, 0.516, 0.0), brass, bevel=0.004)
+    m.box((0.120, 0.180, 0.275), (-0.068, 0.515, 0.0), stone_dark, bevel=0.016)
+
+    # --- Austere featureless carved stone head (unlit, recessed brow groove) ---
+    m.box((0.112, 0.132, 0.118), (0.024, 0.652, 0.0), stone_hi, bevel=0.018)
+    m.box((0.032, 0.022, 0.098), (0.074, 0.662, 0.0), stone_dark)
+
+    # --- Signature Dolmen / Trilithon Stone Arch rising behind & over the head ---
+    for s in (-1, 1):
+        m.box((0.115, 0.185, 0.088), (-0.024, 0.675, s * 0.132), stone, rot=(s * 0.06, 0.0, 0.04), bevel=0.014)
+    m.box((0.175, 0.082, 0.375), (-0.016, 0.794, 0.0), stone_hi, bevel=0.020)
+
+    # --- Layered boulder pauldrons strapped with brass clamp bands ---
+    for s in (-1, 1):
+        pz = s * 0.228
+        m.sphere((0.0, 0.585, pz), (0.115, 0.088, 0.105), stone_hi, subdiv=1, noise=0.14, seed=60 + s)
+        m.sphere((0.0, 0.530, pz * 1.04), (0.100, 0.065, 0.092), stone_dark, subdiv=1, noise=0.12, seed=70 + s)
+        m.box((0.165, 0.026, 0.160), (0.005, 0.585, pz), brass, rot=(s * 0.42, 0.0, 0.0), bevel=0.004)
+
+    # --- Right arm (+z) resting carved stone fist atop a fluted ancient stone temple pillar ---
+    px, pz = 0.155, 0.275
+    m.prism((px, 0.0, pz), 0.092, 0.082, 0.045, 8, stone_dark)
+    m.prism((px, 0.045, pz), 0.076, 0.068, 0.035, 8, stone)
+    m.prism((px, 0.080, pz), 0.056, 0.052, 0.255, 8, stone_hi)
+    m.prism((px, 0.335, pz), 0.066, 0.082, 0.036, 8, stone)
+    m.prism((px, 0.371, pz), 0.086, 0.084, 0.024, 8, stone_hi)
+    m.tube([
+        (0.008, 0.525, 0.228, 0.062),
+        (0.078, 0.465, 0.268, 0.058),
+        (px, 0.425, pz, 0.056),
+    ], segs=6, mat=stone, up_hint=(0, 1, 0))
+    m.box((0.095, 0.028, 0.095), (0.082, 0.462, 0.268), brass, rot=(0.2, 0.0, -0.35), bevel=0.004)
+    m.box((0.098, 0.064, 0.096), (px, 0.422, pz), stone_hi, bevel=0.012)
+
+    # --- Left arm (-z) carrying enormous chamfered monolithic slate slab-shield ---
+    m.tube([
+        (0.008, 0.525, -0.228, 0.062),
+        (0.025, 0.405, -0.245, 0.056),
+        (0.068, 0.310, -0.238, 0.052),
+    ], segs=6, mat=stone, up_hint=(0, 1, 0))
+    m.box((0.092, 0.024, 0.092), (0.042, 0.365, -0.242), brass, bevel=0.004)
+    m.box((0.084, 0.062, 0.078), (0.072, 0.285, -0.236), stone_hi, bevel=0.010)
+    m.box((0.235, 0.535, 0.068), (0.145, 0.330, -0.285), stone_dark, rot=(0.06, 0.34, -0.06), bevel=0.022)
+    m.box((0.185, 0.460, 0.076), (0.148, 0.330, -0.288), stone, rot=(0.06, 0.34, -0.06), bevel=0.016)
+
+
+def build_thorn_keeper(m):
+    """The Thorn-keeper: the sculpted figure baked by bake_thorn_keeper.py, or the scripted one without it."""
+    if not build_baked(m, "thornKeeper", "tk"):
+        build_thorn_keeper_scripted(m)
+
+
+def build_thorn_keeper_scripted(m):
+    """
+    Thorn Keeper (Rootbound Overgrowth): hulking mossy stone-and-bark keeper anchored by heavy
+    grasping briar roots, spiky dark-green bramble shoulder mantle and peaked thorny hood,
+    branching pale moss-green glowing fissure across its chest, brutal gnarled thorn-club,
+    and heavy vertical-plank bark tower shield lashed with crisscrossing roots.
+    """
+    stone = make_mat("tk_stone", (106, 118, 98), roughness=0.86)
+    moss = make_mat("tk_moss", (66, 102, 52), roughness=0.88)
+    moss_hi = make_mat("tk_moss_hi", (98, 138, 68), roughness=0.84)
+    bark = make_mat("tk_bark", (82, 60, 42), roughness=0.88)
+    bark_dark = make_mat("tk_bark_dark", (48, 36, 26), roughness=0.90)
+    thorn = make_mat("tk_thorn", (64, 48, 32), roughness=0.72)
+    mask = make_mat("tk_mask", (32, 38, 34), roughness=0.86)
+    glow = make_mat("tk_glow", (202, 240, 146), glow=0.95)
+
+    # --- Mossy-stone armored legs ---
+    for s in (-1, 1):
+        lz = s * 0.115
+        m.box((0.130, 0.048, 0.088), (0.020, 0.024, lz), stone, bevel=0.008)
+        m.loft([
+            m.ellipse_ring((0.0, 0.045, lz), 0.048, 0.048, 7),
+            m.ellipse_ring((0.008, 0.145, lz), 0.056, 0.054, 7),
+            m.ellipse_ring((0.006, 0.225, lz), 0.060, 0.058, 7),
+        ], stone)
+        m.box((0.056, 0.068, 0.064), (0.048, 0.230, lz), moss_hi, bevel=0.010)
+        m.loft([
+            m.ellipse_ring((0.004, 0.245, lz), 0.062, 0.058, 7),
+            m.ellipse_ring((0.0, 0.355, lz * 0.88), 0.070, 0.066, 7),
+        ], moss)
+
+    # --- Grasping gnarled ground roots coiling around legs & sprawling across the earth ---
+    root_paths = [
+        [(0.02, 0.20, 0.11, 0.020), (0.09, 0.11, 0.17, 0.018), (0.18, 0.035, 0.24, 0.015), (0.28, 0.012, 0.28, 0.007)],
+        [(-0.02, 0.18, 0.13, 0.019), (-0.09, 0.09, 0.20, 0.016), (-0.18, 0.025, 0.27, 0.012), (-0.25, 0.010, 0.30, 0.006)],
+        [(0.02, 0.21, -0.11, 0.020), (0.10, 0.12, -0.17, 0.018), (0.19, 0.035, -0.23, 0.014), (0.29, 0.012, -0.25, 0.007)],
+        [(-0.02, 0.17, -0.13, 0.018), (-0.11, 0.08, -0.20, 0.015), (-0.21, 0.022, -0.26, 0.011), (-0.28, 0.010, -0.28, 0.006)],
+        [(0.05, 0.13, 0.07, 0.016), (0.12, 0.05, 0.02, 0.013), (0.22, 0.014, -0.04, 0.007)],
+        [(-0.05, 0.14, -0.04, 0.016), (-0.14, 0.05, 0.02, 0.013), (-0.24, 0.012, 0.06, 0.007)],
+    ]
+    for i, path in enumerate(root_paths):
+        m.tube(path, segs=5, mat=bark if i % 2 == 0 else bark_dark, up_hint=(0, 1, 0))
+
+    # --- Ragged mossy front tabard & back cloak + twisted root waist-belt ---
+    m.loft([
+        [(-0.095, 0.56, -0.16), (-0.115, 0.56, 0.0), (-0.095, 0.56, 0.16), (-0.065, 0.56, 0.0)],
+        [(-0.135, 0.34, -0.18), (-0.155, 0.34, 0.0), (-0.135, 0.34, 0.18), (-0.095, 0.34, 0.0)],
+        [(-0.165, 0.14, -0.15), (-0.185, 0.11, 0.0), (-0.165, 0.14, 0.15), (-0.125, 0.14, 0.0)],
+    ], bark_dark)
+    m.box((0.026, 0.195, 0.096), (0.098, 0.258, 0.0), moss, rot=(0.0, 0.0, -0.08), bevel=0.005)
+    for dy, tilt in [(0.358, 0.08), (0.382, -0.07), (0.402, 0.05)]:
+        m.prism((0.0, dy, 0.0), 0.142, 0.142, 0.024, 8, bark if dy > 0.37 else bark_dark, rot=(tilt, 0.0, 0.0), sz=1.18)
+
+    # --- Fractured mossy-stone cuirass with branching pale-green glowing fissure ---
+    m.loft([
+        m.ellipse_ring((0.0, 0.395, 0.0), 0.126, 0.150, 8),
+        m.ellipse_ring((0.012, 0.478, 0.0), 0.144, 0.175, 8),
+        m.ellipse_ring((0.014, 0.562, 0.0), 0.155, 0.195, 8),
+        m.ellipse_ring((0.004, 0.618, 0.0), 0.122, 0.158, 8),
+    ], stone)
+    m.box((0.042, 0.085, 0.135), (0.124, 0.528, 0.055), moss_hi, rot=(0.12, 0.0, -0.08), bevel=0.008)
+    m.box((0.042, 0.078, 0.115), (0.122, 0.472, -0.052), moss, rot=(-0.10, 0.0, -0.08), bevel=0.008)
+    m.box((0.016, 0.082, 0.016), (0.146, 0.515, 0.0), glow)
+    m.box((0.016, 0.016, 0.128), (0.146, 0.488, 0.0), glow, rot=(0.18, 0.0, 0.0))
+    m.box((0.016, 0.014, 0.085), (0.144, 0.532, 0.038), glow, rot=(-0.48, 0.0, 0.0))
+    m.box((0.016, 0.014, 0.075), (0.144, 0.468, -0.042), glow, rot=(0.52, 0.0, 0.0))
+
+    # --- Spiky bramble shoulder mantle & peaked thorny hood ---
+    for s in (-1, 1):
+        pz = s * 0.215
+        m.sphere((0.0, 0.588, pz), (0.128, 0.086, 0.118), moss, subdiv=1, noise=0.22, seed=80 + s)
+        m.sphere((0.018, 0.608, s * 0.155), (0.105, 0.068, 0.096), moss_hi, subdiv=1, noise=0.20, seed=90 + s)
+        sh_thorns = [
+            ((0.02, 0.650, s * 0.21), (s * 0.45, 0.0, -0.15), 0.088),
+            ((-0.03, 0.642, s * 0.25), (s * 0.72, 0.0, 0.22), 0.095),
+            ((0.05, 0.618, s * 0.27), (s * 0.92, 0.0, -0.25), 0.082),
+            ((-0.06, 0.590, s * 0.28), (s * 1.10, 0.0, 0.30), 0.078),
+            ((0.00, 0.665, s * 0.14), (s * 0.25, 0.0, 0.08), 0.075),
+            ((-0.07, 0.625, s * 0.17), (s * 0.50, 0.0, 0.45), 0.080),
+        ]
+        for base_p, rot_t, h_t in sh_thorns:
+            m.prism(base_p, 0.020, 0.002, h_t, 4, thorn, rot=rot_t, spin=PI / 4)
+
+    m.loft([
+        m.ellipse_ring((0.0, 0.625, 0.0), 0.098, 0.104, 8),
+        m.ellipse_ring((0.008, 0.695, 0.0), 0.096, 0.100, 8),
+        m.ellipse_ring((-0.008, 0.758, 0.0), 0.062, 0.064, 8),
+        m.ellipse_ring((-0.022, 0.802, 0.0), 0.012, 0.014, 8),
+    ], moss_hi)
+    m.box((0.054, 0.082, 0.078), (0.058, 0.678, 0.0), mask, bevel=0.008)
+    m.prism((-0.015, 0.775, 0.0), 0.016, 0.002, 0.062, 4, thorn, rot=(0.0, 0.0, 0.12))
+    for s in (-1, 1):
+        m.prism((0.0, 0.735, s * 0.068), 0.014, 0.002, 0.055, 4, thorn, rot=(s * 0.75, 0.0, 0.0))
+
+    # --- Right arm (+z) wielding brutal gnarled thorn-club ---
+    m.tube([
+        (0.010, 0.515, 0.215, 0.052),
+        (0.040, 0.415, 0.245, 0.048),
+        (0.095, 0.345, 0.268, 0.044),
+    ], segs=6, mat=stone, up_hint=(0, 1, 0))
+    m.box((0.014, 0.055, 0.014), (0.078, 0.388, 0.285), glow, rot=(0.0, 0.0, -0.35))
+    m.tube([
+        (0.075, 0.310, 0.255, 0.018),
+        (0.115, 0.375, 0.285, 0.024),
+        (0.178, 0.465, 0.335, 0.042),
+        (0.215, 0.515, 0.362, 0.036),
+    ], segs=6, mat=bark_dark, up_hint=(0, 1, 0))
+    for cp, cr in [
+        ((0.185, 0.480, 0.355), (0.75, 0.0, -0.45)),
+        ((0.210, 0.510, 0.340), (-0.55, 0.0, -0.65)),
+        ((0.165, 0.455, 0.310), (-0.85, 0.0, 0.20)),
+        ((0.205, 0.495, 0.382), (1.15, 0.0, -0.20)),
+        ((0.150, 0.425, 0.340), (0.95, 0.0, 0.35)),
+    ]:
+        m.prism(cp, 0.014, 0.002, 0.058, 4, thorn, rot=cr)
+
+    # --- Left arm (-z) carrying heavy vertical-plank bark tower shield bound with roots ---
+    m.tube([
+        (0.010, 0.515, -0.215, 0.052),
+        (0.048, 0.410, -0.238, 0.048),
+        (0.115, 0.355, -0.228, 0.044),
+    ], segs=6, mat=stone, up_hint=(0, 1, 0))
+
+    sx, sz = 0.195, -0.235
+    yaw = 0.36
+    cy, sy = math.cos(yaw), math.sin(yaw)
+
+    def sh_pt(lx, ly, lz):
+        return (sx + lx * cy - lz * sy, ly, sz + lx * sy + lz * cy)
+
+    planks = [
+        (-0.105, 0.44, 0.052, bark_dark),
+        (-0.035, 0.50, 0.058, bark),
+        (0.038, 0.54, 0.058, bark_dark),
+        (0.108, 0.47, 0.052, bark),
+    ]
+    for pz_off, ph, pw, pmat in planks:
+        m.box((0.044, ph, pw), sh_pt(0.0, 0.12 + ph * 0.5, pz_off), pmat, rot=(0.0, yaw, 0.0), bevel=0.006)
+
+    vines = [
+        [sh_pt(0.026, 0.22, -0.138), sh_pt(0.032, 0.31, 0.0), sh_pt(0.026, 0.41, 0.138)],
+        [sh_pt(0.026, 0.44, -0.138), sh_pt(0.034, 0.35, 0.0), sh_pt(0.026, 0.25, 0.138)],
+        [sh_pt(0.024, 0.19, -0.135), sh_pt(0.030, 0.20, 0.0), sh_pt(0.024, 0.22, 0.135)],
+        [sh_pt(0.024, 0.49, -0.135), sh_pt(0.030, 0.47, 0.0), sh_pt(0.024, 0.48, 0.135)],
+    ]
+    for vi, vpts in enumerate(vines):
+        m.tube([(p[0], p[1], p[2], 0.013) for p in vpts], segs=5, mat=bark_dark if vi % 2 == 0 else bark, up_hint=(0, 1, 0))
 
 
 # ---------------------------------------------------------------- sites & sanctuary
@@ -1848,7 +2275,7 @@ def build_herb_patch(m, cut=False, variant=0):
             (0.09, 0.04, 0.180, fl_lilac),
         ]:
             m.tube([(bx, 0.01, bz, 0.005), (bx + 0.010, bh * 0.55, bz - 0.005, 0.004), (bx + 0.004, bh, bz, 0.004)], segs=4, mat=stalk, up_hint=(1, 0, 0))
-            m.sphere((bx + 0.004, bh + 0.012, bz), (0.024, 0.022, 0.024), bmat, subdiv=1)
+            m.sphere((bx + 0.004, bh + 0.012, bz), (0.024, 0.022, 0.024), bmat, subdiv=0)
     elif variant == 2:
         # Variant C: three low spreading woodland fern/herb tufts with tight cream bud clusters
         tufts = [(-0.075, -0.035, 6, 0.105, 0.075), (0.085, -0.02, 6, 0.100, 0.070), (0.0, 0.075, 5, 0.095, 0.068)]
@@ -1857,7 +2284,7 @@ def build_herb_patch(m, cut=False, variant=0):
                 ang = (i / float(cnt)) * TAU + ti * 0.45
                 add_leaf(ox, oz, ang, ln + (i % 2) * 0.016, ah + (i % 2) * 0.014, leaves[(i + ti) % 3])
             m.tube([(ox, 0.01, oz, 0.005), (ox, ah + 0.06, oz, 0.004)], segs=4, mat=stalk, up_hint=(1, 0, 0))
-            m.sphere((ox, ah + 0.072, oz), (0.022, 0.016, 0.022), fl_cream if ti != 1 else fl_lilac, subdiv=1)
+            m.sphere((ox, ah + 0.072, oz), (0.022, 0.016, 0.022), fl_cream if ti != 1 else fl_lilac, subdiv=0)
     else:
         # Variant A: classic main rosette + smaller side clump with cream & lilac blossoms
         for i in range(9):
@@ -1868,7 +2295,7 @@ def build_herb_patch(m, cut=False, variant=0):
             add_leaf(0.11, 0.065, ang, 0.092, 0.068, leaves[(i + 1) % 3])
         for bx, bz, bh, bmat in [(0.0, 0.0, 0.21, fl_cream), (0.045, -0.04, 0.19, fl_lilac), (-0.04, 0.04, 0.185, fl_cream), (0.11, 0.065, 0.165, fl_lilac)]:
             m.tube([(bx, 0.01, bz, 0.005), (bx + 0.008, bh * 0.55, bz, 0.004), (bx, bh, bz, 0.004)], segs=4, mat=stalk, up_hint=(1, 0, 0))
-            m.sphere((bx, bh + 0.012, bz), (0.024, 0.018, 0.024), bmat, subdiv=1)
+            m.sphere((bx, bh + 0.012, bz), (0.024, 0.018, 0.024), bmat, subdiv=0)
 
 
 def build_berry_bushes(m, berries=True, variant=0):
@@ -2086,6 +2513,9 @@ MODEL_SPECS = [
     ("bear", "Creatures", build_bear),
     ("wisp", "Creatures", build_wisp),
     ("husk", "Creatures", lambda m: build_husk(m, warden=False)),
+    ("ironKeeper", "Creatures", build_iron_keeper),
+    ("stoneKeeper", "Creatures", build_stone_keeper),
+    ("thornKeeper", "Creatures", build_thorn_keeper),
     ("stairWarden", "Creatures", lambda m: build_husk(m, warden=True)),
     ("pass", "Sites", lambda m: build_pass(m, held=True)),
     ("passOpen", "Sites", lambda m: build_pass(m, held=False)),
@@ -2137,7 +2567,9 @@ HEART = SITE * 1.3  # a field's heart stands larger than other sites: it is the 
 NODE = 1.75
 MODEL_SCALE = {
     "player": CREATURE, "wolf": CREATURE, "hound": CREATURE * 1.35, "boar": CREATURE, "skeleton": CREATURE,
-    "adder": CREATURE, "crows": CREATURE, "bear": CREATURE, "wisp": CREATURE, "husk": CREATURE, "stairWarden": CREATURE * 1.3,
+    "adder": CREATURE, "crows": CREATURE, "bear": CREATURE, "wisp": CREATURE, "husk": CREATURE,
+    "ironKeeper": CREATURE * 1.1, "stoneKeeper": CREATURE * 1.1, "thornKeeper": CREATURE * 1.1,
+    "stairWarden": CREATURE * 1.3,
     "pass": SITE * 1.2, "passOpen": SITE * 1.2,
     "ruins": SITE, "ruinsKeep": SITE * 1.3, "ruinsWall": SITE * 1.3, "ruinsWallLow": SITE * 1.3, "ruinsColumn": SITE * 1.15, "camp": SITE, "chest": SITE * 1.3, "chestOpen": SITE * 1.3, "shrine": SITE, "cave": SITE, "waystone": 1.0, "anomaly": SITE, "anomalyDrift": HEART, "anomalyStillwater": HEART, "anomalyHollowLight": HEART, "anomalyMirefog": HEART,
     "sanctuary": 1.0, "sanctuaryArch": 1.0, "sanctuaryStones": 1.0, "sanctuaryBrazier": 1.0,
@@ -2147,7 +2579,7 @@ MODEL_SCALE = {
     "deadfall": NODE, "deadfallB": NODE, "deadfallC": NODE, "deadfallCleared": NODE,
     "fishShoal": NODE, "fishShoalB": NODE, "fishShoalC": NODE, "fishShoalStill": NODE,
 }
-CREATURES = {"player", "wolf", "hound", "boar", "skeleton", "adder", "crows", "bear", "wisp", "husk", "stairWarden"}
+CREATURES = {"player", "wolf", "hound", "boar", "skeleton", "adder", "crows", "bear", "wisp", "husk", "ironKeeper", "stoneKeeper", "thornKeeper", "stairWarden"}
 
 
 def ev_bounds(obj):
@@ -2259,7 +2691,7 @@ def main():
         # Validate exact tests/figures.test.js constraints
         min_y_limit = -0.02 if name in CREATURES else -0.2
         great = (name.startswith("ruins") and name != "ruins") or (name.startswith("sanctuary") and name != "sanctuary")  # multi-hex ring pieces
-        max_y_limit = 1.9 if (name == "stairWarden" or name.startswith("pass") or name == "waystone" or name == "sanctuary" or great) else 1.3
+        max_y_limit = 1.9 if (name in ("stairWarden", "ironKeeper", "stoneKeeper", "thornKeeper") or name.startswith("pass") or name == "waystone" or name == "sanctuary" or great) else 1.3
         reach_limit = 0.9 if (name == "sanctuary" or name == "waystone" or name.startswith("pass")) else (0.87 if name in CREATURES else (0.6 if great else 0.5))
         ok = (min_y > min_y_limit) and (top < max_y_limit) and (reach < reach_limit)
         flag = "OK" if ok else "FAIL"
@@ -2274,14 +2706,14 @@ def main():
             print("  !", p)
         sys.exit(1)
 
-    # 1. Export runtime GLB (all 32 meshes at origin, Y-up, materials included)
+    # 1. Export runtime GLB (all meshes at origin, Y-up, materials included; flat normals computed on load)
     bpy.ops.export_scene.gltf(
         filepath=GLB_PATH,
         export_format='GLB',
         export_yup=True,
         export_apply=True,
         export_materials='EXPORT',
-        export_normals=True,
+        export_normals=False,
         export_texcoords=False,
     )
     size_kb = os.path.getsize(GLB_PATH) / 1024.0

@@ -36,6 +36,8 @@ try {
   // Fall back gracefully to procedural models if the GLB asset is unavailable.
 }
 
+const toU8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
+
 /** Build a Three.js BufferGeometry from a parsed GLB mesh, optionally tinting player cloak/lantern roles. */
 function geometryFromGlb(data, look = null) {
   const geo = new THREE.BufferGeometry();
@@ -43,21 +45,63 @@ function geometryFromGlb(data, look = null) {
   geo.setAttribute('normal', new THREE.BufferAttribute(data.nor, 3));
   let col = data.col;
   if (look) {
-    col = new Float32Array(data.col);
+    col = new Uint8Array(data.col);
     const cloak = colour(...look.cloak);
     const cloakDark = colour(...look.cloak, 0.68);
     const lantern = colour(...look.lantern);
     const role = data.role;
+    const shade = data.shade;
     for (let i = 0; i < role.length; i++) {
       const r = role[i];
-      if (r === 1) { col[i * 3] = cloak.r; col[i * 3 + 1] = cloak.g; col[i * 3 + 2] = cloak.b; }
-      else if (r === 2) { col[i * 3] = cloakDark.r; col[i * 3 + 1] = cloakDark.g; col[i * 3 + 2] = cloakDark.b; }
-      else if (r === 3) { col[i * 3] = lantern.r; col[i * 3 + 1] = lantern.g; col[i * 3 + 2] = lantern.b; }
+      if (r === 1) {
+        const s = shade ? shade[i] : 1;
+        col[i * 3] = toU8(cloak.r * s); col[i * 3 + 1] = toU8(cloak.g * s); col[i * 3 + 2] = toU8(cloak.b * s);
+      } else if (r === 2) {
+        const s = shade ? shade[i] : 1;
+        col[i * 3] = toU8(cloakDark.r * s); col[i * 3 + 1] = toU8(cloakDark.g * s); col[i * 3 + 2] = toU8(cloakDark.b * s);
+      } else if (r === 3) {
+        col[i * 3] = toU8(lantern.r); col[i * 3 + 1] = toU8(lantern.g); col[i * 3 + 2] = toU8(lantern.b);
+      }
     }
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setAttribute('aLeaf', new THREE.BufferAttribute(data.leaf, 1));
-  geo.setAttribute('aGlow', new THREE.BufferAttribute(data.glow, 1));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
+  geo.setAttribute('aMat', new THREE.BufferAttribute(data.mat, 2, true));
+  geo.setAttribute('aGlow', new THREE.BufferAttribute(data.glow, 1, true));
+  return geo;
+}
+
+/** Add default `aMat` (roughness, metalness) and subtle AO shading to a procedurally merged figure geometry. */
+function finishProcedural(geo, key = '') {
+  const pos = geo.getAttribute('position');
+  const nor = geo.getAttribute('normal');
+  const col = geo.getAttribute('color');
+  const glow = geo.getAttribute('aGlow');
+  const count = pos.count;
+  const mat = new Uint8Array(count * 2);
+  const rough = key === 'ironKeeper' ? 122 : 209;
+  const metal = key === 'ironKeeper' ? 140 : 0;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < count; i++) {
+    const y = pos.getY(i);
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const spanY = Math.max(0.08, maxY - minY);
+  for (let i = 0; i < count; i++) {
+    mat[i * 2] = rough;
+    mat[i * 2 + 1] = metal;
+    if (glow.getX(i) < 0.25) {
+      const h = Math.max(0, Math.min(1, (pos.getY(i) - minY) / spanY));
+      const t = Math.min(1, h / 0.28);
+      const ground = 0.84 + 0.16 * (t * t * (3 - 2 * t));
+      const up = Math.max(0, Math.min(1, nor.getY(i) * 0.5 + 0.5));
+      const s = ground * (0.88 + 0.12 * up) * (0.95 + 0.09 * h);
+      col.setXYZ(i, Math.min(1, col.getX(i) * s), Math.min(1, col.getY(i) * s), Math.min(1, col.getZ(i) * s));
+    }
+  }
+  geo.setAttribute('aMat', new THREE.BufferAttribute(mat, 2, true));
+  geo.deleteAttribute('aLeaf');
   return geo;
 }
 
@@ -84,6 +128,8 @@ const part = (geo, c, glow = 0) => [geo, c, false, glow];
  * chosen: data/wanderer.js), a pack on the back, a staff, and a lantern that glows.
  */
 function player(look = { cloak: [52, 66, 60], lantern: [252, 214, 130] }) {
+  const L = LANTERN_AT;
+  const P = SWING_PIVOT;
   const cloak = C(...look.cloak);
   const trim = C(206, 196, 170);
   const dark = C(18, 22, 20);
@@ -99,29 +145,33 @@ function player(look = { cloak: [52, 66, 60], lantern: [252, 214, 130] }) {
     part(box(0.09, 0.17, 0.15, -0.13, 0.38, 0), pack),
     part(cyl(0.038, 0.038, 0.17, -0.14, 0.49, 0, { rx: PI / 2 }), C(120, 104, 80)),
     part(cyl(0.012, 0.012, 0.7, 0.1, 0.34, 0.13, { seg: 5, rz: -0.08 }), wood),
-    part(cyl(0.024, 0.03, 0.17, 0.05, 0.34, -0.1, { seg: 5, rx: -0.55, rz: -0.5 }), cloak),
-    part(ico(0.022, 0.022, 0.022, 0.1, 0.27, -0.14), C(170, 140, 110)),
-    part(box(0.055, 0.07, 0.055, 0.12, 0.25, -0.14), C(...look.lantern), 1),
-    part(cone(0.042, 0.035, 0.12, 0.3, -0.14, { seg: 4, spin: PI / 4 }), dark),
-    part(cyl(0.007, 0.007, 0.1, 0.12, 0.33, -0.14, { seg: 4 }), dark),
+    // The arm, the hand and the lantern it carries, hung where the model's hangs (LANTERN_AT).
+    part(cyl(0.024, 0.03, 0.17, L.x - 0.03, P.y + 0.07, L.z + 0.04, { seg: 5, rx: -0.3 }), cloak),
+    part(ico(0.022, 0.022, 0.022, L.x, P.y + 0.01, L.z), C(170, 140, 110)),
+    part(box(0.055, 0.07, 0.055, L.x, L.y, L.z), C(...look.lantern), 1),
+    part(cone(0.042, 0.035, L.x, L.y + 0.05, L.z, { seg: 4, spin: PI / 4 }), dark),
+    part(cyl(0.007, 0.007, 0.03, L.x, P.y - 0.02, L.z, { seg: 4 }), dark),
   ];
 }
-/** Where the player's lantern hangs (model space), for the light that goes with it (glFigures.js). */
-export const LANTERN_AT = Object.freeze({ x: 0.12, y: 0.25, z: -0.14 });
+/**
+ * Where the player's lantern hangs (model space), for the light that goes with it (glFigures.js).
+ * This and SWING_PIVOT are printed by tools/blender/bake_wanderer.py: copy them from there.
+ */
+export const LANTERN_AT = Object.freeze({ x: 0.05, y: 0.217, z: -0.169 });
 /** Where the lantern's handle meets the hand (model space): it swings from here (render/gait.js, glFigures.js). */
-export const SWING_PIVOT = Object.freeze({ x: 0.12, y: 0.32, z: -0.14 });
+export const SWING_PIVOT = Object.freeze({ x: 0.05, y: 0.287, z: -0.169 });
 
 /**
- * Marks the lantern's vertices (`aSoft.z` 1, set by `markSoft`): below the hand and within a
- * small box round it, the sleeve excluded (cloak roles 1 and 2 in the GLB).
+ * Marks the lantern's vertices (`aSoft.z` 1, set by `markSoft`): the GLB's lantern (roles 3 and 4:
+ * its panes and the rest of it); in the built model, what is below the hand and within a small box round it.
  */
 function markLantern(geo, role = null) {
   const pos = geo.getAttribute('position');
   const w = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
-    if (role && (role[i] === 1 || role[i] === 2)) continue;
+    if (role) { if (role[i] === 3 || role[i] === 4) w[i] = 1; continue; }
     const x = pos.getX(i); const y = pos.getY(i); const z = pos.getZ(i);
-    if (Math.abs(x - LANTERN_AT.x) < 0.06 && Math.abs(z - LANTERN_AT.z) < 0.06 && y > 0.17 && y < SWING_PIVOT.y - 0.005) w[i] = 1;
+    if (Math.abs(x - LANTERN_AT.x) < 0.06 && Math.abs(z - LANTERN_AT.z) < 0.06 && y > LANTERN_AT.y - 0.08 && y < SWING_PIVOT.y - 0.005) w[i] = 1;
   }
   // (Kept with the soft parts in one attribute, `aSoft`: a vertex shader has few to spare.)
   geo.userData.lantern = w;
@@ -131,23 +181,22 @@ function markLantern(geo, role = null) {
 /**
  * Marks the wanderer's moving parts (`aSoft`), which the figure shader moves (glFigures.js):
  * z, the lantern (`markLantern`, called first);
- * x, the cloak's skirt and its hem band, 0 at the waist to 1 at the hem (it trails a walk and stirs in the wind);
+ * x, the cloth below the waist (the tunic's skirt, the cloak behind) and its pale edging, 0 at the waist to 1 at the hem
+ *    (it trails a walk and stirs in the wind);
  * y, the hood, 0 at the collar to 1 above it (it turns to look about at rest).
- * The boots, pack, staff and lantern are left alone. `role`, `col`: the GLB's tint roles and colours.
+ * The legs, pack, staff and lantern are left alone. `role`: the GLB's roles (glbLoader.js); the built model has none.
  */
 function markSoft(geo, role = null) {
   const pos = geo.getAttribute('position');
-  const col = geo.getAttribute('color');
   const soft = new Float32Array(pos.count * 3);
   const lantern = geo.userData.lantern;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i); const y = pos.getY(i); const z = pos.getZ(i);
     const cloth = role ? role[i] === 1 || role[i] === 2 : true;
     const staff = !role && z > 0.1 && x > 0.04; // (the GLB's staff is not cloth; the built one has no roles to tell it by)
-    // The hem band is not cloak-coloured in the GLB: it is the pale ring at the foot (the boots and the staff are dark).
-    const band = role ? role[i] === 0 && y < SOFT.band && col.getX(i) + col.getY(i) + col.getZ(i) > 1.2 : false;
-    if (y < SOFT.waist && ((cloth && !staff && Math.hypot(x, z) < 0.2) || band)) soft[i * 3] = ((SOFT.waist - y) / SOFT.waist) ** 1.5;
-    if (cloth || (role && role[i] === 0 && Math.abs(z) < 0.1 && x > -0.09)) {
+    const trim = role ? role[i] === 5 : false;
+    if (y < SOFT.waist && ((cloth && !staff) || trim)) soft[i * 3] = Math.min(1, (SOFT.waist - y) / (SOFT.waist - SOFT.hem)) ** 1.5;
+    if (cloth || (role && role[i] === 0 && Math.abs(z) < 0.1 && x > -0.04)) {
       // (The last: the dark inside of the cowl, which turns with it; the bedroll behind the head does not.)
       if (y > SOFT.collar && Math.abs(z) < 0.1155 && (cloth || y > SOFT.collar + 0.03)) {
         const k = Math.min(1, (y - SOFT.collar) / (SOFT.crown - SOFT.collar));
@@ -161,7 +210,7 @@ function markSoft(geo, role = null) {
   return geo;
 }
 /** The heights the wanderer's soft parts run between (model space; `markSoft`). */
-export const SOFT = Object.freeze({ waist: 0.3, band: 0.06, collar: 0.44, crown: 0.52 });
+export const SOFT = Object.freeze({ waist: 0.37, hem: 0.12, collar: 0.56, crown: 0.66 });
 
 /** A wolf's shape; the Hound is a larger, darker one with burning eyes and a spined back. */
 function canine({ coat, legs, belly, eyes = null, spines = null }) {
@@ -1070,11 +1119,11 @@ export function buildModel(key) {
     const look = wandererColours({ cloak, lantern });
     const glb = GLB_MODELS.get('player');
     if (glb) return markSoft(markLantern(geometryFromGlb(glb, { cloak: look.cloak, lantern: look.lantern }), glb.role), glb.role);
-    return markSoft(markLantern(merge(player({ cloak: look.cloak, lantern: look.lantern }))));
+    return markSoft(markLantern(finishProcedural(merge(player({ cloak: look.cloak, lantern: look.lantern })), 'player')));
   }
   const glb = GLB_MODELS.get(key);
   if (glb) return geometryFromGlb(glb);
   const build = BUILDERS[key];
   if (!build) throw new Error(`no model for ${key}`);
-  return merge(build());
+  return finishProcedural(merge(build()), key);
 }

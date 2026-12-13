@@ -29,7 +29,7 @@ let materialId = 0;
  * later addition needs from an earlier one is declared at `main`'s scope in
  * the earlier one. tests/glKit.test.js checks every hook lands.
  */
-export function extend(mat, uniforms, { vDecl = '', vBegin = '', vColor = '', vProject = null, fDecl = '', fColor = '', fRoughness = '', fNormal = '', fEmissive = '', fLight = '', glint = null }) {
+export function extend(mat, uniforms, { vDecl = '', vBegin = '', vColor = '', vProject = null, fDecl = '', fColor = '', fRoughness = '', fMetalness = '', fNormal = '', fEmissive = '', fLight = '', glint = null }) {
   const key = `everwake-${materialId++}`;
   mat.customProgramCacheKey = () => key;
   mat.onBeforeCompile = (s) => {
@@ -44,6 +44,7 @@ export function extend(mat, uniforms, { vDecl = '', vBegin = '', vColor = '', vP
       .replace('#include <common>', `#include <common>\nuniform vec3 uBg; varying float vVeil;\n${fDecl}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${fColor}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${fRoughness}`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${fMetalness}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fNormal}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${fEmissive}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${fLight}`)
@@ -92,7 +93,7 @@ export function merge(parts) {
  * uses it for the outline of a figure hidden behind trees or hills).
  */
 export class Pool {
-  constructor(scene, geo, mat, { cast = true, extras = {}, ghost = null, order = 0 } = {}) {
+  constructor(scene, geo, mat, { cast = true, extras = {}, ghost = null, order = 0, cap = 8 } = {}) {
     this.scene = scene;
     this.geo = geo;
     this.mat = mat;
@@ -105,7 +106,7 @@ export class Pool {
     this.mesh = null;
     this.ghost = null;
     this.x = {};
-    this.alloc(256);
+    this.alloc(cap);
   }
 
   alloc(cap) {
@@ -175,8 +176,18 @@ export class Pool {
     mesh.count = this.n;
     mesh.visible = this.n > 0;
     if (ghost) { ghost.count = this.n; ghost.visible = this.n > 0; }
+    if (this.n === 0) return;
+    mesh.instanceMatrix.updateRange.offset = 0;
+    mesh.instanceMatrix.updateRange.count = this.n * 16;
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor.updateRange.offset = 0;
+    mesh.instanceColor.updateRange.count = this.n * 3;
     mesh.instanceColor.needsUpdate = true;
-    for (const name of Object.keys(this.sizes)) mesh.geometry.attributes[name].needsUpdate = true;
+    for (const [name, per] of Object.entries(this.sizes)) {
+      const attr = mesh.geometry.attributes[name];
+      attr.updateRange.offset = 0;
+      attr.updateRange.count = this.n * per;
+      attr.needsUpdate = true;
+    }
   }
 }
