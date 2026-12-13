@@ -19,7 +19,7 @@ try {
   while (Date.now() < end && !(await s.ev('document.body?.dataset.ready === "1"'))) await s.wait(100);
   await s.wait(300);
   await s.screenshot(out);
-  const errors = s.logs.filter((l) => /error/i.test(l.level ?? l.type ?? ''));
+  const errors = s.logs.filter((l) => /^EXC|error/i.test(String(l)));
   if (errors.length) console.log('console:', errors);
   console.log(`wrote ${out}`);
 } finally {

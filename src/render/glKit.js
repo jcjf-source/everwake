@@ -91,6 +91,10 @@ export function merge(parts) {
  * attributes ({ name: item size }), written through `x[name]` after `add`.
  * `ghost`: a second material drawn with the same instances (glFigures.js
  * uses it for the outline of a figure hidden behind trees or hills).
+ * A geometry with morph targets (a model baked in several poses) gives both
+ * meshes `morphTargetInfluences`, all 0, for the caller to set: three r150
+ * leaves an instanced mesh without them, though it draws them when they are there.
+ * The weights are the mesh's, so every instance takes the same pose.
  */
 export class Pool {
   constructor(scene, geo, mat, { cast = true, extras = {}, ghost = null, order = 0, cap = 8 } = {}) {
@@ -162,11 +166,14 @@ export class Pool {
       this.scene.add(mesh);
       this.mesh = mesh;
       this.ghost = null;
+      const poses = geo.morphAttributes.position?.length ?? 0;
+      if (poses) mesh.morphTargetInfluences = new Array(poses).fill(0);
       if (this.ghostMat) {
         const ghost = new THREE.InstancedMesh(geo, this.ghostMat, this.cap);
         ghost.instanceMatrix = mesh.instanceMatrix;
         ghost.frustumCulled = false;
         ghost.renderOrder = this.order - 1;
+        if (poses) ghost.morphTargetInfluences = new Array(poses).fill(0);
         this.scene.add(ghost);
         this.ghost = ghost;
       }

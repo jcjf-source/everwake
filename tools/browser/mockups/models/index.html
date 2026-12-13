@@ -560,6 +560,21 @@
     margin-bottom: 2px;
   }
 
+  /* (Both sections below set a display, which would otherwise show them while hidden.) */
+  .inspector-stance[hidden], .inspector-look[hidden] { display: none; }
+
+  .inspector-stance {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line-dim);
+  }
+  .inspector-stance input[type="range"] { width: 100%; accent-color: var(--gold); margin: 0; }
+  .stance-readout { font-size: 0.78rem; color: var(--fog); font-variant-numeric: tabular-nums; min-height: 1.2em; }
+  .stance-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .stance-presets .pill-btn { flex: 1 1 auto; }
+
   .inspector-look {
     display: flex;
     flex-direction: column;
@@ -640,6 +655,14 @@
         </div>
       </div>
 
+      <!-- A model baked in several poses (figureModels.js STANCES): where it is on its track. -->
+      <div class="inspector-stance" id="inspector-stance" hidden>
+        <div class="inspector-section-title">Stance</div>
+        <input type="range" id="ins-stance" min="-1" max="1" step="0.01" value="0" aria-label="Stance">
+        <div class="stance-readout" id="ins-stance-readout"></div>
+        <div class="stance-presets" id="ins-stance-presets"></div>
+      </div>
+
       <div class="inspector-look" id="inspector-look" hidden>
         <div class="inspector-section-title">Wanderer Look</div>
         <div class="look-group">
@@ -657,7 +680,7 @@
 
 <script type="module">
 import * as THREE from '../../../../src/vendor/three.module.min.js';
-import { buildModel, MODEL_KEYS, MODEL_SCALE, MODEL_IDLE } from '../../../../src/render/figureModels.js';
+import { buildModel, MODEL_KEYS, MODEL_SCALE, MODEL_IDLE, ORBIT, STANCES, stanceWeights } from '../../../../src/render/figureModels.js';
 import { CLOAKS, LANTERNS, DEFAULT_WANDERER } from '../../../../src/data/wanderer.js';
 
 /* ---------- Catalog Metadata ---------- */
@@ -801,11 +824,27 @@ const state = {
   insIdle: true,
   insWire: false,
   insPlinth: true,
+  // The inspected model's stance (a place on its track), and where a preset is taking it (null: nowhere).
+  stance: 0,
+  stanceTo: null,
+  stanceSpeed: 0,
 };
+
+/**
+ * Puts a mesh of model `key` in `stance` at time `t` (0: no sway), if the model has poses:
+ * the weights the game gives it (figureModels.js stanceWeights).
+ */
+function applyStance(mesh, key, stance, t) {
+  const spec = STANCES[key];
+  const names = mesh?.geometry.userData.morphs;
+  if (!spec || !names || !mesh.morphTargetInfluences) return;
+  const w = stanceWeights(spec, stance, t);
+  names.forEach((name, i) => { mesh.morphTargetInfluences[i] = w[name] ?? 0; });
+}
 
 /* ---------- Shared Material Factory (matches glFigures.js glow) ---------- */
 
-function createFigureMaterial(litUniform, timeUniform, wireframe = false) {
+function createFigureMaterial(litUniform, timeUniform, wireframe = false, orbitUniform = { value: 1 }) {
   const mat = new THREE.MeshStandardMaterial({
     roughness: 0.82,
     flatShading: true,
@@ -815,13 +854,22 @@ function createFigureMaterial(litUniform, timeUniform, wireframe = false) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uLit = litUniform;
     shader.uniforms.uTime = timeUniform;
+    shader.uniforms.uOrbit = orbitUniform;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aGlow; attribute vec2 aMat; uniform float uLit; uniform float uTime; varying float vGlow; varying vec2 vMat;')
+      .replace('#include <common>', '#include <common>\nattribute float aGlow; attribute vec2 aMat; attribute vec3 aSoft; uniform float uLit; uniform float uTime; uniform float uOrbit; varying float vGlow; varying vec2 vMat;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vGlow = aGlow * uLit;
         vMat = aMat;
         if (vGlow > 0.0) {
           vGlow *= 1.0 + 0.18 * sin(uTime * 1.8 - transformed.y * 3.2);
+        }
+        // Rune stones circle the head, as in glFigures.js (figureModels.js ORBIT; aSoft.y below 0 marks them).
+        if (aSoft.y < 0.0) {
+          vec2 oc = vec2(${ORBIT.x.toFixed(4)}, ${ORBIT.z.toFixed(4)});
+          vec2 od = transformed.xz - oc;
+          float oa = uTime * ${ORBIT.rate.toFixed(4)} * uOrbit;
+          transformed.xz = oc + vec2(od.x * cos(oa) - od.y * sin(oa), od.x * sin(oa) + od.y * cos(oa));
+          transformed.y += ${ORBIT.bob.toFixed(4)} * uOrbit * sin(uTime * 1.3 + 2.0 * atan(od.y, od.x));
         }`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vGlow; varying vec2 vMat;')
@@ -867,8 +915,8 @@ function createPlinthMesh() {
 function geometryStats(geo) {
   const pos = geo.getAttribute('position');
   const glow = geo.getAttribute('aGlow');
-  geo.computeBoundingBox();
-  const box = geo.boundingBox;
+  // The model as built: three's computeBoundingBox adds every pose of a model that has them (the Stair-warden).
+  const box = new THREE.Box3().setFromBufferAttribute(pos);
   const size = new THREE.Vector3();
   const center = new THREE.Vector3();
   box.getSize(size);
@@ -970,7 +1018,9 @@ insRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const insLit = { value: 1 };
 const insTime = { value: 0 };
-const insSolidMat = createFigureMaterial(insLit, insTime, false);
+// (The stones circle only with Idle Motion on and the wireframe off: the wireframe is a plain material and would not follow.)
+const insOrbit = { value: 1 };
+const insSolidMat = createFigureMaterial(insLit, insTime, false, insOrbit);
 const insWireMat = new THREE.MeshBasicMaterial({ color: 0xe8cb84, wireframe: true, transparent: true, opacity: 0.45 });
 
 const insScene = new THREE.Scene();
@@ -1289,6 +1339,7 @@ function loadInspectorModel(key, resetCamera = true) {
   insTitle.textContent = entry.name;
   insKeyEl.textContent = key === 'player' ? `player:${state.cloak}:${state.lantern}` : key;
   insLookWrap.hidden = key !== 'player';
+  showStance(key);
 
   const list = visibleEntries.length ? visibleEntries : entries;
   const idx = list.findIndex((e) => e.key === key);
@@ -1308,6 +1359,57 @@ function loadInspectorModel(key, resetCamera = true) {
     <div class="stat-box"><div class="k">Idle Motion</div><div class="v">${idleDesc}</div></div>
   `;
 }
+
+/* ---------- Stance (a model baked in several poses) ---------- */
+
+const insStanceWrap = document.getElementById('inspector-stance');
+const insStanceSlider = document.getElementById('ins-stance');
+const insStanceReadout = document.getElementById('ins-stance-readout');
+const insStancePresets = document.getElementById('ins-stance-presets');
+
+/** The stance's place and the poses it is made of, under the slider. */
+function describeStance() {
+  const spec = STANCES[state.inspectorKey];
+  if (!spec) return;
+  const w = stanceWeights(spec, state.stance, 0);
+  const parts = Object.entries(w).map(([name, k]) => `${name} ${Math.round(k * 100)}%`);
+  insStanceReadout.textContent = `${state.stance.toFixed(2)} \u00b7 ${parts.length ? parts.join(' + ') : 'standing'}`;
+  insStanceSlider.value = String(state.stance);
+  for (const b of insStancePresets.children) b.classList.toggle('on', Math.abs(Number(b.dataset.at) - (state.stanceTo ?? state.stance)) < 0.005);
+}
+
+/** Shows the stance controls for a model that has poses (standing, to begin with), and hides them for one that has none. */
+function showStance(key) {
+  const spec = STANCES[key];
+  const has = !!spec && !!entryByKey.get(key)?.geo.userData.morphs;
+  insStanceWrap.hidden = !has;
+  state.stance = 0;
+  state.stanceTo = null;
+  state.stanceSpeed = 0;
+  if (!has) return;
+  insStanceSlider.min = String(spec.track[0][0]);
+  insStanceSlider.max = String(spec.track[spec.track.length - 1][0]);
+  insStancePresets.replaceChildren(...spec.track.map(([at, name]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill-btn';
+    b.textContent = name ?? 'standing';
+    b.dataset.at = String(at);
+    b.title = 'Move to this pose as the game does';
+    // A preset travels the track at the game's pace (glFigures.js tick), so the move itself can be watched.
+    b.addEventListener('click', () => { state.stanceTo = at; describeStance(); });
+    return b;
+  }));
+  describeStance();
+}
+
+// Dragging the slider holds the model exactly there.
+insStanceSlider.addEventListener('input', () => {
+  state.stance = Number(insStanceSlider.value);
+  state.stanceTo = null;
+  state.stanceSpeed = 0;
+  describeStance();
+});
 
 function openInspector(key) {
   modal.hidden = false;
@@ -1425,6 +1527,7 @@ const insIdleBtn = document.getElementById('ins-idle');
 insIdleBtn.addEventListener('click', () => {
   state.insIdle = !state.insIdle;
   insIdleBtn.classList.toggle('on', state.insIdle);
+  insOrbit.value = state.insIdle && !state.insWire ? 1 : 0;
 });
 
 const insWireBtn = document.getElementById('ins-wire');
@@ -1432,6 +1535,7 @@ insWireBtn.addEventListener('click', () => {
   state.insWire = !state.insWire;
   insWireBtn.classList.toggle('on', state.insWire);
   if (insWireMesh) insWireMesh.visible = state.insWire;
+  insOrbit.value = state.insIdle && !state.insWire ? 1 : 0;
 });
 
 const insPlinthBtn = document.getElementById('ins-plinth');
@@ -1490,6 +1594,9 @@ function animate(now) {
       entry.mesh.position.set(-c.x, 0, -c.z);
       entry.pivot.rotation.y = entry.yaw;
 
+      // A model with poses stands, swaying (its stance is the inspector's to change).
+      applyStance(entry.mesh, entry.key, 0, t);
+
       // Subtle idle motion
       const idle = entry.idle;
       if (idle) {
@@ -1527,6 +1634,18 @@ function animate(now) {
     // 2. Render Inspector Modal
     const entry = entryByKey.get(state.inspectorKey);
     if (entry) {
+      // A preset moves the stance as the game does: a spring with no bounce (glFigures.js tick).
+      const spec = STANCES[entry.key];
+      if (spec && state.stanceTo !== null) {
+        for (let left = dt; left > 0; left -= 1 / 120) {
+          const step = Math.min(left, 1 / 120);
+          state.stanceSpeed += (spec.ease * spec.ease * (state.stanceTo - state.stance) - 2 * spec.ease * state.stanceSpeed) * step;
+          state.stance += state.stanceSpeed * step;
+        }
+        if (Math.abs(state.stanceTo - state.stance) < 0.002 && Math.abs(state.stanceSpeed) < 0.01) { state.stance = state.stanceTo; state.stanceTo = null; state.stanceSpeed = 0; }
+        describeStance();
+      }
+      for (const mesh of [insMesh, insWireMesh]) applyStance(mesh, entry.key, state.stance, state.insIdle ? t : 0);
       if (state.insSpin && !insDrag) insYaw += dt * 0.55;
       insPivot.rotation.y = insYaw;
       if (state.insIdle && entry.idle) {

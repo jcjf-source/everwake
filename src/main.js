@@ -111,6 +111,7 @@ async function boot() {
     { quake, quakeFor, rumble, rumbleOf, stormFlash },
     fallArt,
     { weaponVerb, equippedIn, countOf },
+    { createEnemyWalks },
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -194,6 +195,7 @@ async function boot() {
     import('./ui/quake.js'),
     import('./render/fall.js'),
     import('./systems/inventory.js'),
+    import('./render/enemyWalk.js'),
   ]);
   loading.to(0.45, 'Reading the old maps…');
 
@@ -481,7 +483,7 @@ async function boot() {
   /** Enemies in sight, as the renderer draws them. */
   const visibleEnemies = () => game.enemies.list
     .filter((e) => e.health > 0 && memory.isVisible(e.position))
-    .map((e) => ({ position: e.position, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: enemyIntent(game, e), elite: enemyText.rankId(e.elite) }));
+    .map((e) => ({ id: e.id, position: e.position, type: e.type, health: e.health, maxHealth: e.maxHealth, intent: enemyIntent(game, e), elite: enemyText.rankId(e.elite) }));
   // What can be done right here (ui/contextActions.js): combat, consumables,
   // POIs, then resource nodes in reach; nothing while travelling.
   const contextOptions = () => contextActions.contextOptions(game, {
@@ -669,6 +671,17 @@ async function boot() {
     return m;
   }
 
+  // An enemy whose model walks (the Hound) crosses from hex to hex on its feet (render/enemyWalk.js).
+  const enemyWalks = createEnemyWalks();
+  /** The enemies in sight at `now`, those on the move with their `motion`; repaints while any is. */
+  function enemiesNow(now) {
+    const list = visibleEnemies();
+    const walks = enemyWalks.sample(list, now, { pace: paceOf(1) + glide.GLIDE_MARGIN_MS, motion });
+    if (!walks.size) return list;
+    requestAnimationFrame(() => surface.requestRepaint());
+    return list.map((e) => (walks.has(e.id) ? { ...e, motion: walks.get(e.id) } : e));
+  }
+
   // Weather blend state: shared by both the WebGL weather pass (glWeather.js) and the 2D weather canvas.
   let skyKind = null; // the kind last drawn
   let skyFrom = null;
@@ -723,7 +736,7 @@ async function boot() {
         leads: leadView(),
         gatherable: falling ? [] : options.filter((x) => x.kind === 'gather').map((x) => x.o.at),
         usable: falling ? [] : options.filter((x) => x.kind === 'interact').map((x) => x.o.at),
-        enemies: visibleEnemies(),
+        enemies: enemiesNow(now),
         walked: debugWalked ? memory.isWalked : null,
       };
       if (gl) {

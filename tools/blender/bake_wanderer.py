@@ -23,7 +23,7 @@ reads it back as a vertex's role):
   trim                the pale edging of the cloth: it moves with the cloth
 
 It prints the numbers src/render/figureModels.js needs (LANTERN_AT, SWING_PIVOT): copy
-them there when the pose or the height changes.
+them there (into LANTERN_SCULPTED, as `at` and `pivot`) when the pose or the height changes.
 
 The source is large and is not needed to build the pack: only the baked file is.
 """

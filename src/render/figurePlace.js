@@ -123,7 +123,7 @@ export function sanctuaryPieces(sanctuary) {
  * tests/figures.test.js), so its health bar can sit just above it.
  */
 export const ENEMY_MODEL_TOP = Object.freeze({
-  wolf: 0.74, hound: 1.28, boar: 0.71, skeleton: 1.11, adder: 0.52, crows: 0.97, bear: 0.84, wisp: 1.11, husk: 1.2, stairWarden: 1.84,
+  wolf: 0.74, hound: 1.28, boar: 0.71, skeleton: 1.12, adder: 0.52, crows: 0.97, bear: 0.84, wisp: 1.11, husk: 1.2, stairWarden: 1.84,
   ironKeeper: 1.48, stoneKeeper: 1.48, thornKeeper: 1.46,
 });
 
@@ -269,7 +269,10 @@ export function playerShape(frame) {
 /**
  * @typedef {{ key: string, x: number, y: number, z: number, turn: number,
  *   veil: number, lit: number, bright: number, ghost: boolean, lamp?: boolean, scale?: number,
- *   trail?: { back: number, side: number }, rest?: number, stride?: { phase: number, amount: number } }} Figure
+ *   trail?: { back: number, side: number }, rest?: number, stride?: { phase: number, amount: number },
+ *   walk?: { phase: number, amount: number } }} Figure
+ *   `walk` (a model with a walk of its own, figureModels.js `STANCES`: the Hound; render/enemyWalk.js):
+ *   where it is in its walk (0…1, once round) and how much it walks;
  *   `stride` (the wanderer only; render/gait.js): where its legs are in their walk, and how much they walk;
  *   `trail`, `rest` (the wanderer only; render/gait.js): how far its cloak's hem hangs behind, and how
  *   still it stands (1: it sways and looks about, glFigures.js; 0: walking or fallen);
@@ -282,7 +285,8 @@ export function playerShape(frame) {
 /**
  * The figures on the main map, from the frame drawTiltOverlays takes
  * (main.js): the sanctuary, the sites on ground that is not unknown, the
- * enemies in sight and the player (gliding while `frame.playerMotion` is
+ * enemies in sight (one that walks between two hexes while it has a `motion`,
+ * render/enemyWalk.js) and the player (gliding while `frame.playerMotion` is
  * set, facing the way it last stepped, `frame.playerCameFrom`). Also the
  * clearings round the sites' models, where glTerrain.js plants nothing.
  * A site or gathering spot in reach (`frame.usable`, `frame.gatherable`) is lit: IN_REACH.
@@ -389,6 +393,15 @@ export function mapFigures(frame) {
         const p = hexWorld(player);
         if (p.x !== c.x || p.z !== c.z) turn = facingTurn(p.x - c.x, p.z - c.z);
       }
+      // One that walks (`e.motion`, render/enemyWalk.js) is between two hexes, facing the way it goes.
+      const m = e.motion;
+      if (m) {
+        const a = hexWorld(m.from);
+        const b = hexWorld(m.to);
+        if (a.x !== b.x || a.z !== b.z) turn = facingTurn(b.x - a.x, b.z - a.z);
+        figures.push({ key: e.type, x: a.x + (b.x - a.x) * m.k, y: groundY(m.from) + (groundY(m.to) - groundY(m.from)) * m.k, z: a.z + (b.z - a.z) * m.k, turn, veil: 0, lit: 1, bright: 1, ghost: true, walk: { phase: m.phase, amount: m.amount } });
+        continue;
+      }
       figures.push({ key: e.type, x: c.x, y: groundY(e.position), z: c.z, turn, veil: 0, lit: 1, bright: 1, ghost: true });
     }
   }
@@ -434,8 +447,9 @@ export const BATTLE_SCALE = 1.45;
  * you, in hex sizes; `side`: out of the line, towards the viewer; `lean`: tipped towards you; `sx`/`sy`: stretched along
  * and up; `turn`: turned aside; `tint`), and how it moves while motion is
  * allowed (see `poseAt`).
- *  - attack: a step towards you and out of the line, weight forward, feinting;
+ *  - attack: a step towards you and out of the line, feinting;
  *  - heavy: further out and towards you, larger, reddened, straining to go;
+ *    (neither tips towards you: a whole sculpt tipped over its feet looked silly);
  *  - windUp: drawn back and low, trembling: the spring before the blow;
  *  - channel: swelling and brightening as it draws in light;
  *  - circle: pacing a loop, side on, its flank to you;
@@ -447,8 +461,8 @@ export const BATTLE_SCALE = 1.45;
  */
 export const BATTLE_POSES = Object.freeze({
   idle: {},
-  attack: { fwd: 0.16, side: 0.1, lean: 0.2, tint: [1.1, 0.97, 0.95] },
-  heavy: { fwd: 0.24, side: 0.24, lean: 0.32, sx: 1.1, sy: 1.1, tint: [1.3, 0.86, 0.82] },
+  attack: { fwd: 0.16, side: 0.1, tint: [1.1, 0.97, 0.95] },
+  heavy: { fwd: 0.24, side: 0.24, sx: 1.1, sy: 1.1, tint: [1.3, 0.86, 0.82] },
   windUp: { fwd: -0.28, lean: -0.1, sx: 1.1, sy: 0.86 },
   channel: { tint: [1.1, 1.05, 0.9] },
   circle: { fwd: -0.05, lean: -0.06, turn: 0.9 },
@@ -457,6 +471,18 @@ export const BATTLE_POSES = Object.freeze({
   guard: { fwd: -0.16, sy: 0.93, tint: [0.88, 0.97, 1.14] },
   roar: { lean: -0.12, sy: 1.12, tint: [1.15, 1.0, 0.85] },
   asleep: { fwd: -0.1, lean: -0.16, sx: 1.06, sy: 0.74, tint: [0.72, 0.76, 0.9] },
+});
+
+/**
+ * Models with stances of their own (figureModels.js `STANCES`: the model itself changes pose), and the
+ * stance each battle pose asks of them (a place on the model's track; any other pose: 0, standing).
+ * The Stair-warden: −1, stepped forward behind its shield, when it guards; 1, drawn back with the
+ * hammer lifted, when it means to strike. In such a stance the model does the stepping and the
+ * leaning, so the figure is not also moved, tipped or squashed for the pose (`battleFigures`): it
+ * keeps the pose's tint and its swelling.
+ */
+export const BATTLE_STANCES = Object.freeze({
+  stairWarden: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
 });
 
 /**
@@ -476,9 +502,9 @@ export function poseAt(name, t = 0, motion = false, { progress = 0, phase = 0 } 
   }
   if (!motion) return o;
   switch (name) {
-    case 'attack': o.fwd += 0.05 * Math.max(0, w(3)); o.lean += 0.04 * w(3); break;
+    case 'attack': o.fwd += 0.05 * Math.max(0, w(3)); break;
     // Straining forward and settling, faster than anything else on the field.
-    case 'heavy': o.fwd += 0.07 * Math.max(0, w(6)); o.lean += 0.06 * w(6); o.sy *= 1 + 0.03 * w(6); break;
+    case 'heavy': o.fwd += 0.07 * Math.max(0, w(6)); o.sy *= 1 + 0.03 * w(6); break;
     case 'windUp': o.side += 0.022 * w(26); o.sy *= 1 + 0.03 * w(4); o.fwd -= 0.03 * (1 + w(4)); break;
     case 'channel': { const k = 1 + 0.05 * (0.5 + progress) * w(5 + 6 * progress); o.sx *= k; o.sy *= k; o.up += 0.04 * progress * (1 + w(3)); break; }
     case 'circle': {
@@ -504,12 +530,13 @@ export function poseAt(name, t = 0, motion = false, { progress = 0, phase = 0 } 
  * figure is lit and knocked back a little.
  * @param {(h: {q:number,r:number}) => number} groundY the ground's height, hex sizes
  * @param {{q:number,r:number}} player
+ * An enemy whose model has stances (`BATTLE_STANCES`) is given its `stance`.
  * @param {Array<{ id: number, type: string, at: {q:number,r:number}, pose?: string, progress?: number }>} enemies
  * @param {Map<number | 'player', number>} [struck]
  * @param {{ t?: number, motion?: boolean }} [live] the time (seconds) and whether anything may move
  */
 export function battleFigures(groundY, player, enemies, struck = new Map(), { t = 0, motion = false, lunges = new Map(), falls = new Map() } = {}) {
-  const one = (key, who, h, turn, lamp, pose = null) => {
+  const one = (key, who, h, turn, lamp, pose = null, poseName = 'idle') => {
     const c = hexWorld(h);
     const p = struck.get(who);
     const kick = p === undefined ? 0 : Math.sin(Math.PI * Math.min(1, p)) * 0.14;
@@ -518,7 +545,10 @@ export function battleFigures(groundY, player, enemies, struck = new Map(), { t 
     const fp = falls.get(who);
     const sink = fp === undefined ? 0 : fp * fp;
     const back = turn === 0 ? -1 : 1; // away from the other side
-    const o = pose ?? poseAt('idle');
+    let o = pose ?? poseAt('idle');
+    // A model that takes the stance itself is not also moved or tipped for it; it may still swell.
+    const stance = BATTLE_STANCES[key] ? BATTLE_STANCES[key][poseName] ?? 0 : null;
+    if (stance) o = { ...o, fwd: 0, side: 0, up: 0, lean: 0, turn: 0, sx: Math.max(1, o.sx), sy: Math.max(1, o.sy) };
     return {
       key,
       x: c.x + back * (kick - o.fwd - surge),
@@ -533,14 +563,16 @@ export function battleFigures(groundY, player, enemies, struck = new Map(), { t 
       scale: BATTLE_SCALE,
       sx: o.sx,
       sy: o.sy * (1 - sink * 0.55),
-      lean: o.lean + surge * 0.65 - sink * 0.65,
+      // (Only the wanderer tips into its own blow: an enemy surges forward upright.)
+      lean: o.lean + (key === 'player' ? surge * 0.65 : 0) - sink * 0.65,
       tint: o.tint,
       // In a fight the wanderer stands readier than on the road: it barely looks aside (glFigures.js), and not at all as it falls.
       ...(key === 'player' ? { rest: fp === undefined ? BATTLE_REST : 0 } : null),
+      ...(stance === null ? null : { stance }),
     };
   };
   return [
     one('player', 'player', player, BATTLE_FACING.player, true),
-    ...enemies.map((e, i) => one(e.type, e.id, e.at, BATTLE_FACING.enemy, false, poseAt(e.pose ?? 'idle', t, motion, { progress: e.progress ?? 0, phase: i * 1.9 }))),
+    ...enemies.map((e, i) => one(e.type, e.id, e.at, BATTLE_FACING.enemy, false, poseAt(e.pose ?? 'idle', t, motion, { progress: e.progress ?? 0, phase: i * 1.9 }), e.pose ?? 'idle')),
   ];
 }
