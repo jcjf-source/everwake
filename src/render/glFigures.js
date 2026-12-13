@@ -12,14 +12,17 @@
  * - The wanderer has more life than that (its soft parts: figureModels.js `markSoft`):
  *   its cloak's hem trails a walk (`trail`, render/gait.js) and stirs in the wind, and
  *   standing still (`rest`) it shifts its weight, its lantern sways and its flame
- *   wavers, and now and then it turns its hood to look about.
+ *   wavers, and now and then it turns its hood to look about. On a walk its legs step
+ *   (`stride`, render/gait.js; `STRIDE` below): each swings from its hip, bends at the knee as it
+ *   comes forward, and keeps its boot near level at the ankle. There is no skeleton: the shader turns
+ *   the legs' vertices (figureModels.js `LEGS`) about three points.
  * - A figure with `ghost` (the player, enemies) shows as a pale outline
  *   wherever trees or hills hide it, so it can always be found.
  * - The player's lantern lights the ground round it.
  */
 import * as THREE from '../vendor/three.module.min.js';
 import { colour, extend, Pool } from './glKit.js';
-import { buildModel, LANTERN_AT, MODEL_IDLE, MODEL_SCALE, SWING_PIVOT } from './figureModels.js';
+import { buildModel, LANTERN_AT, LEGS, MODEL_IDLE, MODEL_SCALE, SWING_PIVOT } from './figureModels.js';
 import { wandererColours } from './wandererLook.js';
 
 /**
@@ -36,6 +39,50 @@ export const LIFE = Object.freeze({
   glanceRate: '0.29', // a look each way about every 22 s
   shift: '0.028', // how far the head moves as the weight shifts, per unit of height
 });
+/**
+ * The wanderer's walk (radians, unless said; the figure shader and `legDip`). The dials to tune it by:
+ * each leg goes round once every GAIT.strideHexes hexes (render/gait.js), the left half a turn behind the right.
+ */
+export const STRIDE = Object.freeze({
+  hip: 0.42, // how far a thigh swings forward and back from the hip
+  hipForward: 0.04, // and how much further forward than back (a walk leans into its step)
+  knee: 0.95, // how far the knee bends as the leg comes forward
+  kneeLead: 0.45, // how long before the leg is straight under the body the bend is deepest (in phase)
+  kneeSharp: 1.4, // how briefly it bends (higher: a quicker flick)
+  kneeRest: 0.06, // the bend a walking leg keeps even when it is planted
+  flat: 0.85, // how level the ankle keeps the boot (1: always level; 0: it tilts with the shin)
+  toe: 0.35, // how far the boot tips toe-down as it pushes off
+  toeAt: 0.3, // how long before the leg starts forward the push-off is (in phase)
+  dip: 1, // how much of the body's drop between steps is taken (1: the planted foot stays on the ground)
+});
+/** A GLSL float. */
+const fl = (n) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
+/** How far the body drops (model units) with the legs apart, so the planted boot stays on the ground. Pure. */
+export function legDip(stride) {
+  if (!stride || !stride.amount) return 0;
+  return STRIDE.dip * LEGS.hip.y * (1 - Math.cos(stride.amount * STRIDE.hip * Math.sin(stride.phase)));
+}
+/** The legs' walk, for the figure shader (`transformed`; the names are its own). */
+const LEG_GLSL = `
+        if (aSoft.z < 0.0) {
+          float lw = -aSoft.z;
+          float amt = uStride.y * uWind;
+          float sp = uStride.x + (transformed.z > ${fl(LEGS.mid)} ? 0.0 : 3.14159265);
+          float th = amt * (${fl(STRIDE.hip)} * sin(sp) + ${fl(STRIDE.hipForward)});
+          float tk = -amt * (${fl(STRIDE.knee)} * pow(max(0.0, cos(sp + ${fl(STRIDE.kneeLead)})), ${fl(STRIDE.kneeSharp)}) + ${fl(STRIDE.kneeRest)});
+          float ta = -${fl(STRIDE.flat)} * (th + tk) - amt * ${fl(STRIDE.toe)} * pow(max(0.0, -sin(sp + ${fl(STRIDE.toeAt)})), 3.0);
+          float wh = lw * (1.0 - smoothstep(${fl(LEGS.thigh[0])}, ${fl(LEGS.thigh[1])}, transformed.y));
+          float wk = lw * (1.0 - smoothstep(${fl(LEGS.shin[0])}, ${fl(LEGS.shin[1])}, transformed.y));
+          float wa = lw * (1.0 - smoothstep(${fl(LEGS.foot[0])}, ${fl(LEGS.foot[1])}, transformed.y));
+          vec2 hipAt = vec2(${fl(LEGS.hip.x)}, ${fl(LEGS.hip.y)});
+          vec2 kneeAt = hipAt + legTurn(vec2(${fl(LEGS.knee.x)}, ${fl(LEGS.knee.y)}) - hipAt, th);
+          vec2 ankleAt = kneeAt + legTurn(hipAt + legTurn(vec2(${fl(LEGS.ankle.x)}, ${fl(LEGS.ankle.y)}) - hipAt, th) - kneeAt, tk);
+          vec2 lp = hipAt + legTurn(transformed.xy - hipAt, th * wh);
+          lp = kneeAt + legTurn(lp - kneeAt, tk * wk);
+          lp = ankleAt + legTurn(lp - ankleAt, ta * wa);
+          transformed.xy = lp;
+        }`;
+
 /**
  * The flame's flicker, about −1.8 … 1 at time `t` (seconds), written once for the shader (the flame) and
  * for `tick` (its light on the ground), so the two keep step:
@@ -68,14 +115,17 @@ const FIGURE_ORDER = 2;
  * @param {object} uniforms glTerrain.js's shared uniforms (uTime, uWind, uBg …)
  */
 export function createFigures(scene, uniforms) {
+  // The wanderer's stride (phase, amount): one for all, as there is one wanderer (and no attribute to spare).
+  uniforms.uStride = uniforms.uStride ?? { value: new THREE.Vector2(0, 0) };
   // `transparent` only puts the figures in the pass after the outlines; they are fully opaque.
   const mat = extend(new THREE.MeshStandardMaterial({ roughness: 0.82, flatShading: true, vertexColors: true, transparent: true }), uniforms, {
-    vDecl: 'uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec3 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow; varying vec2 vMat;',
+    vDecl: 'uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec3 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; uniform vec2 uStride; varying float vGlow; varying vec2 vMat; vec2 legTurn(vec2 d, float t) { float c = cos(t); float s = sin(t); return vec2(d.x * c - d.y * s, d.x * s + d.y * c); }',
     vBegin: `vGlow = aGlow * aLit.x; vMat = aMat;
       #ifdef USE_INSTANCING
         float ph = instanceMatrix[3].x * 1.3 + instanceMatrix[3].z * 0.7;
         // How still the wanderer stands (aLit.y; 0 for everything else), while anything may move.
         float still = aLit.y * uWind;
+        // The legs step on a walk (STRIDE): a positive turn swings what hangs below a joint forward.${LEG_GLSL}
         // The lantern swings on its handle (render/gait.js): aSwing.x forward and back, aSwing.y to the side.
         // Standing still it sways a little of itself, more in a storm, and its flame wavers.
         if (aSoft.z > 0.0) {
@@ -155,6 +205,7 @@ export function createFigures(scene, uniforms) {
    */
   function fill(figures) {
     for (const pool of pools.values()) pool.begin();
+    uniforms.uStride.value.set(0, 0);
     let lampOn = false;
     // The player is drawn in the look chosen (render/wandererLook.js): a model of its own for each look.
     const look = wandererColours();
@@ -164,7 +215,8 @@ export function createFigures(scene, uniforms) {
       const b = f.bright;
       // A pose (figurePlace.js battleFigures): a stretch along and up, a tint and a lean.
       const [tr, tg, tb] = f.tint ?? WHITE;
-      const i = pool.add(f.x, f.y, f.z, k * (f.sx ?? 1), k * (f.sy ?? 1), k, f.turn, b * tr, b * tg, b * tb, f.veil, f.lean ?? 0);
+      if (f.key === 'player' && f.stride) uniforms.uStride.value.set(f.stride.phase, f.stride.amount);
+      const i = pool.add(f.x, f.y - (f.key === 'player' ? legDip(f.stride) * k : 0), f.z, k * (f.sx ?? 1), k * (f.sy ?? 1), k, f.turn, b * tr, b * tg, b * tb, f.veil, f.lean ?? 0);
       // (Packed two to an attribute: a vertex shader has few to spare.)
       pool.x.aLit[i * 2] = f.lit;
       pool.x.aLit[i * 2 + 1] = f.key === 'player' ? f.rest ?? 1 : 0;

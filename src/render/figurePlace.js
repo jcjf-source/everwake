@@ -269,7 +269,8 @@ export function playerShape(frame) {
 /**
  * @typedef {{ key: string, x: number, y: number, z: number, turn: number,
  *   veil: number, lit: number, bright: number, ghost: boolean, lamp?: boolean, scale?: number,
- *   trail?: { back: number, side: number }, rest?: number }} Figure
+ *   trail?: { back: number, side: number }, rest?: number, stride?: { phase: number, amount: number } }} Figure
+ *   `stride` (the wanderer only; render/gait.js): where its legs are in their walk, and how much they walk;
  *   `trail`, `rest` (the wanderer only; render/gait.js): how far its cloak's hem hangs behind, and how
  *   still it stands (1: it sways and looks about, glFigures.js; 0: walking or fallen);
  *   `bright` multiplies the model's colours (dim sites below 1, a struck figure above);
@@ -412,7 +413,7 @@ export function mapFigures(frame) {
       const g = frame.playerPose?.(m, turn) ?? null;
       if (g) {
         const plain = m ? Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * (m.hop ?? HOP) : 0;
-        figures.push({ key: 'player', x, y: y - plain + g.lift, z, turn: g.turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, lean: g.lean, sx: g.sx, sy: g.sy, swing: g.swing, trail: g.trail, rest: g.rest });
+        figures.push({ key: 'player', x, y: y - plain + g.lift, z, turn: g.turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, lean: g.lean, sx: g.sx, sy: g.sy, swing: g.swing, trail: g.trail, rest: g.rest, stride: g.stride });
       } else figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, rest: m ? 0 : 1 });
     }
   }

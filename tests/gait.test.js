@@ -118,3 +118,21 @@ test('the figure is at rest only when it stands still', () => {
   assert.equal(poses.at(-1).rest, 1);
   assert.equal(createGait('both').sample(0, null, 0).rest, 1, 'standing from the start');
 });
+
+test('the legs walk a step a hex, and come to rest with the feet together when the walk stops', () => {
+  for (const style of ['weight', 'both']) {
+    const poses = walk(style, 5);
+    const walking = poses.slice(40, 70);
+    assert.ok(walking.every((p) => p.stride.amount > 0.8 && p.stride.amount <= 1), `${style}: at full stride in the walk`);
+    assert.ok(walking.every((p) => p.stride.phase >= 0 && p.stride.phase <= 2 * Math.PI), `${style}: a turn of the circle is two steps`);
+    assert.ok(new Set(walking.map((p) => p.stride.phase.toFixed(2))).size > 10, `${style}: the phase moves on`);
+    assert.equal(poses.at(-1).stride.amount, 0, `${style}: the legs come to rest`);
+    for (const hexes of [1, 2, 3, 4]) {
+      const end = walk(style, hexes).at(-1).stride.phase / Math.PI;
+      assert.ok(Math.abs(end - Math.round(end)) < 1e-6, `${style}: after ${hexes} hexes the feet are side by side (a whole or half turn)`);
+    }
+    assert.ok(!poses.at(-1).settling, `${style}: and the repaints stop`);
+  }
+  assert.ok(walk('piece', 3).every((p) => p.stride.amount === 0), 'a piece is carried: its legs hold still');
+  assert.equal(createGait('both').sample(0, null, 0).stride.amount, 0, 'standing from the start');
+});
