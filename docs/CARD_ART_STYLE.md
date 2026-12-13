@@ -95,7 +95,7 @@ gemini-api image "<PROMPT>" \
 
 ## 4. Card Frame Spec — Frame 3 (Full-Bleed Art & Carved Banner)
 
-Prototype live in `tools/browser/card-frames.html` (`.ecard--f3`). When ready to integrate into `css/battle.css` and `src/ui/cardFace.js`:
+Built in `css/battle.css` and `src/ui/cardFace.js`. The prototype page it was chosen from (`tools/browser/card-frames.html`) was removed and is in git history. The spec:
 
 - **Proportions:** `width: var(--card-w)`, `height: calc(var(--card-w) * 1.44)`, `border-radius: calc(var(--card-w) * 0.055)`.
 - **Outer Frame:** Dark obsidian ground (`#101714`), subtle inner light rim (`rgba(232, 223, 200, 0.22)`), crisp dark outer outline + muted gold hairline (`rgba(201, 169, 92, 0.45)`).

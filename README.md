@@ -103,7 +103,7 @@ tests/                Unit tests (node --test)
 tools/serve.mjs       Zero-dependency local dev server
 tools/browser/        Headless-Chrome checks, screenshots and the frame-time benchmark (CDP)
 tools/sim/            Simulation bots for balance
-docs/                 Design, roadmap, technical notes, changelog, open task files
+docs/                 Design, roadmap, technical notes, changelog
 ```
 
 ## Error reporting
@@ -116,4 +116,4 @@ Uncaught errors, unhandled promise rejections, and startup and render failures a
 - [Roadmap](docs/ROADMAP.md)
 - [Technical notes](docs/TECHNICAL.md)
 - [AI development rules](docs/AI_RULES.md)
-- [Changelog](docs/CHANGELOG.md)
+- [Changelog](docs/CHANGELOG.md), with entries from before December 2026 in [the archive](docs/CHANGELOG_ARCHIVE.md)
