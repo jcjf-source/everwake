@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Everwake — Battle Camera & Staging Lab</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0c1110;
+      --panel: #131a18;
+      --panel-2: #192320;
+      --border: #2a3733;
+      --text: #e8e3d8;
+      --muted: #98a39e;
+      --accent: #e5b869;
+      --accent-dim: rgba(229, 184, 105, 0.16);
+      --danger: #d95b4c;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+      overflow: hidden;
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      width: 100%;
+      height: 100%;
+    }
+    @media (max-width: 900px) {
+      .app {
+        grid-template-columns: 1fr;
+        grid-template-rows: 54vh 1fr;
+      }
+    }
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #0a0f0e;
+      overflow: hidden;
+    }
+    .stage-wrap canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #overlay {
+      z-index: 2;
+      cursor: pointer;
+    }
+    .vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      z-index: 4;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .hud-badge {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(12, 17, 16, 0.72);
+      border: 1px solid rgba(229, 184, 105, 0.25);
+      backdrop-filter: blur(6px);
+      font-size: 12px;
+      color: var(--text);
+    }
+    .hud-badge strong { color: var(--accent); font-weight: 600; }
+    .hud-actions {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 4;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .hud-actions button {
+      pointer-events: auto;
+      padding: 8px 13px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(16, 22, 20, 0.84);
+      color: var(--text);
+      font: 600 12.5px/1 system-ui, -apple-system, sans-serif;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .hud-actions button:hover {
+      border-color: var(--accent);
+      background: rgba(28, 36, 33, 0.92);
+    }
+    .hud-actions button:active { transform: scale(0.97); }
+    .hud-actions button.primary {
+      border-color: rgba(229, 184, 105, 0.7);
+      background: rgba(229, 184, 105, 0.2);
+      color: #ffefc8;
+    }
+
+    .sidebar {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 12px 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .section:last-child { border-bottom: none; padding-bottom: 0; }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .btn {
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+      text-align: center;
+      transition: border-color 0.12s, background 0.12s, color 0.12s;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.active {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: #ffefc8;
+      font-weight: 600;
+    }
+    .btn.sm { padding: 4px 7px; font-size: 11.5px; }
+    .btn.danger:hover { border-color: var(--danger); color: #ffb4aa; }
+
+    .control-row {
+      display: grid;
+      grid-template-columns: 92px 1fr 44px;
+      align-items: center;
+      gap: 8px;
+    }
+    .control-row label { color: var(--muted); font-size: 12px; }
+    .control-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .control-row .val {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11.5px;
+      text-align: right;
+      color: var(--text);
+    }
+    .field-row {
+      display: grid;
+      grid-template-columns: 84px 1fr;
+      align-items: center;
+      gap: 8px;
+    }
+    .field-row label { color: var(--muted); font-size: 12px; }
+    select {
+      width: 100%;
+      padding: 5px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+    }
+    .checks label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .checks input { accent-color: var(--accent); }
+
+    .add-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+    }
+    .roster {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .roster-item {
+      display: grid;
+      grid-template-columns: 1fr 86px 26px;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+    .roster-item.selected {
+      border-color: var(--accent);
+      background: rgba(229, 184, 105, 0.1);
+    }
+    .roster-name {
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .roster-item select {
+      padding: 3px 4px;
+      font-size: 11px;
+    }
+    .icon-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+    }
+    .icon-btn:hover { color: #ff9c90; border-color: rgba(217, 91, 76, 0.45); }
+
+    .pack-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .copy-out {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      background: #0d1311;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="stage-wrap" id="stage-wrap">
+      <canvas id="overlay"></canvas>
+      <div class="vignette" id="vignette"></div>
+
+      <div class="hud-top">
+        <div class="hud-badge">
+          <strong>Battle Camera Lab</strong>
+          <span id="hud-summary">3/4 Dynamic · 23°</span>
+        </div>
+        <div class="hud-badge" id="hud-hint">
+          Click an enemy to target · Drag canvas to orbit angle
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="act-strike">⚔ Strike</button>
+        <button id="act-heavy" class="primary">💥 Heavy Strike</button>
+        <button id="act-enemy">🛡 Enemy Attack</button>
+        <button id="act-shatter">💎 Shatter Ward</button>
+        <button id="act-swoop">↻ Opening Swoop</button>
+      </div>
+    </div>
+
+    <aside class="sidebar">
+      <!-- Presets -->
+      <div class="section">
+        <div class="section-title">Camera Presets</div>
+        <div class="preset-grid" id="presets"></div>
+      </div>
+
+      <!-- Camera Dials -->
+      <div class="section">
+        <div class="section-title">Camera & Framing</div>
+        <div class="control-row">
+          <label for="c-angle">Angle (Yaw)</label>
+          <input id="c-angle" type="range" min="-45" max="45" step="1" value="23" />
+          <span class="val" id="v-angle">23°</span>
+        </div>
+        <div class="control-row">
+          <label for="c-squash">Pitch (Squash)</label>
+          <input id="c-squash" type="range" min="0.34" max="0.82" step="0.01" value="0.56" />
+          <span class="val" id="v-squash">0.56</span>
+        </div>
+        <div class="control-row">
+          <label for="c-persp">Perspective P</label>
+          <input id="c-persp" type="range" min="1.8" max="6.5" step="0.1" value="3.3" />
+          <span class="val" id="v-persp">3.3</span>
+        </div>
+        <div class="control-row">
+          <label for="c-zoom">Zoom</label>
+          <input id="c-zoom" type="range" min="0.65" max="1.5" step="0.02" value="1.05" />
+          <span class="val" id="v-zoom">1.05×</span>
+        </div>
+        <div class="control-row">
+          <label for="c-y">Vertical Shift</label>
+          <input id="c-y" type="range" min="-100" max="120" step="2" value="12" />
+          <span class="val" id="v-y">12</span>
+        </div>
+        <div class="control-row">
+          <label for="c-scale">Figure Scale</label>
+          <input id="c-scale" type="range" min="1.0" max="2.0" step="0.05" value="1.45" />
+          <span class="val" id="v-scale">1.45×</span>
+        </div>
+        <div class="field-row">
+          <label for="c-formation">Formation</label>
+          <select id="c-formation">
+            <option value="line">Flat Line (Current)</option>
+            <option value="arc" selected>Staggered Arc</option>
+            <option value="wedge">Vanguard Wedge</option>
+            <option value="flank">Flank / Surround</option>
+            <option value="high">High Ground Ridge</option>
+          </select>
+        </div>
+        <div class="checks">
+          <label><input id="opt-face" type="checkbox" checked /> Face player</label>
+          <label><input id="opt-punch" type="checkbox" checked /> Zoom punch</label>
+          <label><input id="opt-dash" type="checkbox" checked /> Dash lunge</label>
+          <label><input id="opt-vignette" type="checkbox" checked /> Vignette</label>
+          <label><input id="opt-emblems" type="checkbox" checked /> Emblems</label>
+        </div>
+      </div>
+
+      <!-- Enemy Roster -->
+      <div class="section">
+        <div class="section-title">
+          <span>Enemies (<span id="enemy-count">3</span>/6)</span>
+        </div>
+        <div class="add-row">
+          <select id="add-type"></select>
+          <button class="btn" id="btn-add">+ Add</button>
+        </div>
+        <div class="pack-row">
+          <button class="btn sm" data-pack="wolves">Wolf Pack</button>
+          <button class="btn sm" data-pack="ruins">Ruins Trio</button>
+          <button class="btn sm" data-pack="warden">Stair-Warden</button>
+          <button class="btn sm" data-pack="keepers">Keepers</button>
+        </div>
+        <div class="roster" id="roster"></div>
+      </div>
+
+      <!-- Environment -->
+      <div class="section">
+        <div class="section-title">Environment & Mood</div>
+        <div class="field-row">
+          <label for="e-terrain">Ground</label>
+          <select id="e-terrain">
+            <option value="grassland" selected>Grassland</option>
+            <option value="forest">Forest</option>
+            <option value="denseForest">Dense Forest</option>
+            <option value="hills">Hills</option>
+            <option value="rocky">Rocky</option>
+            <option value="sand">Sand</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label for="e-backdrop">Backdrop</label>
+          <select id="e-backdrop">
+            <option value="flat">Uniform Strip (Current)</option>
+            <option value="wilds" selected>Rolling Wilds + Trees</option>
+            <option value="ruins">Ruins Walls & Keep</option>
+            <option value="shrine">Glowing Shrine</option>
+            <option value="camp">Campfire Clearing</option>
+            <option value="pass">Pass Stair</option>
+            <option value="anomaly">Blazing Anomaly</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <label for="e-time">Time of Day</label>
+          <input id="e-time" type="range" min="0" max="96" step="1" value="38" />
+          <span class="val" id="v-time">15:30</span>
+        </div>
+        <div class="field-row">
+          <label for="e-weather">Weather</label>
+          <select id="e-weather">
+            <option value="clear" selected>Clear</option>
+            <option value="rain">Rain</option>
+            <option value="storm">Storm</option>
+            <option value="fog">Fog</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <label for="e-wake">Wake Mood</label>
+          <input id="e-wake" type="range" min="0" max="4" step="1" value="0" />
+          <span class="val" id="v-wake">Quiet</span>
+        </div>
+      </div>
+
+      <!-- Export -->
+      <div class="section">
+        <div class="section-title">
+          <span>Current Tuning</span>
+          <button class="btn sm" id="btn-copy">Copy JSON</button>
+        </div>
+        <div class="copy-out" id="config-out"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="./battle-lab.js"></script>
+</body>
+</html>

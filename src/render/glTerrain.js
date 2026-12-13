@@ -1140,10 +1140,11 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   function aim(view) {
     const tx = view.cam.x / BASE_HEX_SIZE;
     const tz = view.cam.y / BASE_HEX_SIZE;
+    const sq = view.squash ?? TILT_SQUASH;
     const dist = view.P / (BASE_HEX_SIZE * view.zoom);
-    const out = dist * Math.sqrt(1 - TILT_SQUASH * TILT_SQUASH);
+    const out = dist * Math.sqrt(Math.max(0.01, 1 - sq * sq));
     // The eye stands off towards the near edge of the screen, wherever the map is turned.
-    camera.position.set(tx + out * view.sa, dist * TILT_SQUASH, tz + out * view.ca);
+    camera.position.set(tx + out * view.sa, dist * sq, tz + out * view.ca);
     camera.lookAt(tx, 0, tz);
     camera.updateMatrixWorld(true);
     // three multiplies projection by the inverse of the camera's place: fold that place in, and the product is the tilted view's matrix.
