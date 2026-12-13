@@ -64,7 +64,7 @@ The design is `docs/EXPLORATION_REWORK.md` (approved 2026-11-28), and its §13 i
 **Exit criteria:** arriving at a site means choosing between options with different costs and risks. Rewards are picked, and relics change how a run plays. The Wake gives every expedition a rising arc and forces a return. Research opens new parts of the world.
 
 ## Presentation
-Done outside the numbered tasks; each has its own entry in `docs/CHANGELOG.md`.
+Done outside the numbered tasks; each has its own entry in `docs/CHANGELOG.md` (entries from before December 2026 are in `docs/CHANGELOG_ARCHIVE.md`).
 - [x] WebGL terrain, figures in 3D, motion and recorded music (2026-11-29)
 - [x] A larger, themed interface (2026-11-29)
 - [x] Scenes with a face, and a scene's arrival: the picture, the title, then the words (2026-11-29)
@@ -231,7 +231,7 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 - [ ] Break it into tasks
 
 ## Rules for task execution
-1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md`, `ROADMAP.md`, and the selected task file.
+1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.
 2. Work only on the selected task and its necessary dependencies. If a dependency is missing, stop and report it rather than building unrelated features.
 3. Test the behavior, not only the code. Use existing tests and add focused tests where appropriate.
 4. Update this roadmap, technical notes, and changelog when changes are completed.

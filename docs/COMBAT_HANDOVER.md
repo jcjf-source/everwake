@@ -21,7 +21,7 @@ The plan is [COMBAT_OVERHAUL.md](COMBAT_OVERHAUL.md) ("the Lantern Bar"). Its se
 - What step 4 built, with its API shapes: `docs/TECHNICAL.md`, "Loot that changes what you do: the rules".
 - What was tuned, what was tried and dropped, and what is still out of band (with why): `docs/CHANGELOG.md`, "Loot that changes what you do". Sim outputs of this pass are not saved in the repo: rerun with the commands below.
 - Compare a rerun with the baseline: `node docs/combat-handover/compare.mjs docs/combat-handover/baseline/battles.txt new.txt` (and `--holds`).
-- What each stage built, with exact API shapes and its own list of loose ends: [combat-handover/reports/](combat-handover/reports/).
+- The per-stage build reports and the workflow script that ran the build were removed on 2026-12-13 (git history has them, under `docs/combat-handover/`); `docs/TECHNICAL.md` holds the API shapes.
 
 ## Balance review (2026-12-08)
 
@@ -122,10 +122,8 @@ Then fix what is confirmed, and finish with `npm test`, `npm run check:browser` 
 
 ## Do not touch
 
-These untracked files are the owner's separate card-art work and are not part of this overhaul: `docs/CARD_ART_STYLE.md`, `tools/art/`, `tools/browser/card-frames.html`, `tools/browser/card-styles.html`, `tools/browser/mockups/`.
+These untracked files are the owner's separate card-art work and are not part of this overhaul: `docs/CARD_ART_STYLE.md`, `tools/art/`, `tools/browser/mockups/`.
 
 ## Picking it up with Claude Code
 
-- [combat-handover/remaining-workflow.js](combat-handover/remaining-workflow.js) is the workflow script that was running when work stopped. Its stages from "Build 4" onward (step 4 engine, step 4 UI, sims, tuning, five reviewers, fix) hold the full prompts for everything in "Left to do".
-- Its scratch paths point at a temporary folder that may no longer exist. Before reusing it, point the baseline at `docs/combat-handover/baseline/` and the reports at `docs/combat-handover/reports/`, and drop the stages already done ("Build 2", "Build 3").
 - The three combat mockups the design was chosen from: https://claude.ai/artifact/BaV6RshEgs2vK1pc3hnDwT (A, the Lantern Bar, with B's turn limit).
