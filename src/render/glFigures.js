@@ -15,14 +15,21 @@
  *   wavers, and now and then it turns its hood to look about. On a walk its legs step
  *   (`stride`, render/gait.js; `STRIDE` below): each swings from its hip, bends at the knee as it
  *   comes forward, and keeps its boot near level at the ankle. There is no skeleton: the shader turns
- *   the legs' vertices (figureModels.js `LEGS`) about three points.
+ *   the legs' vertices (figureModels.js `LEGS`) about three points. Its arms go with the legs (`CARRY`
+ *   below; figureModels.js `ARMS`): the lantern arm swings from the shoulder against the leg on its side,
+ *   and the staff is lifted, set down ahead and passed with the other leg.
+ * - A model baked in several poses (the Stair-warden: figureModels.js `STANCES`) is drawn between them:
+ *   a figure's `stance` says where it should be, and it moves there over a moment (`tick`), swaying
+ *   as it stands, and a model with a walk (the Hound) goes round its walk's poses as its figure's `walk`
+ *   says (render/enemyWalk.js). The poses are morph targets: one set of weights for the model, so every figure of
+ *   it stands alike (there is one Stair-warden). Its rune stones circle its head (`ORBIT`).
  * - A figure with `ghost` (the player, enemies) shows as a pale outline
  *   wherever trees or hills hide it, so it can always be found.
  * - The player's lantern lights the ground round it.
  */
 import * as THREE from '../vendor/three.module.min.js';
 import { colour, extend, Pool } from './glKit.js';
-import { buildModel, LANTERN_AT, LEGS, MODEL_IDLE, MODEL_SCALE, SWING_PIVOT } from './figureModels.js';
+import { ARMS, ARM_STAFF, buildModel, LANTERN_AT, LEGS, MODEL_IDLE, MODEL_SCALE, ORBIT, STANCES, stanceWeights, SWING_PIVOT } from './figureModels.js';
 import { wandererColours } from './wandererLook.js';
 
 /**
@@ -62,6 +69,69 @@ export function legDip(stride) {
   if (!stride || !stride.amount) return 0;
   return STRIDE.dip * LEGS.hip.y * (1 - Math.cos(stride.amount * STRIDE.hip * Math.sin(stride.phase)));
 }
+/**
+ * How the wanderer's arms go with its walk (radians and model units; the figure shader and `lanternCarry`).
+ * The lantern arm (its left) swings with the right leg, as an arm does; the staff (in its right hand) goes
+ * with the left leg: lifted and swung forward as that leg steps, set down, and passed as the body goes by.
+ */
+export const CARRY = Object.freeze({
+  arm: 0.2, // how far the lantern arm swings forward and back from the shoulder
+  armForward: 0.07, // and how much further forward than back (back, the lantern would go into the leg stepping past it)
+  elbow: 0.2, // how far its elbow bends as it comes forward
+  elbowRest: 0.05, // the bend it keeps through a walk
+  lantern: 0.14, // how far the lantern swings on past the arm, on its handle
+  lanternLag: 0.5, // and how long after the arm (in phase)
+  staff: 0.34, // how far the staff tips about the hand: its foot goes about as far as a boot does
+  reach: 0.014, // how far the hand goes forward and back with it
+  lift: 0.032, // how high the hand lifts the staff as it comes forward
+  liftSharp: 1.3, // how briefly (higher: a quicker lift)
+});
+/**
+ * How far the lantern's hand is from where it hangs at rest, at `stride` (model units: x forward, y up):
+ * the shader's sum (`ARM_GLSL` `carry`), for the lantern's light. Pure.
+ */
+export function lanternCarry(stride) {
+  if (!stride || !stride.amount) return { x: 0, y: 0 };
+  const turn = (d, t) => ({ x: d.x * Math.cos(t) - d.y * Math.sin(t), y: d.x * Math.sin(t) + d.y * Math.cos(t) });
+  const from = (o, d) => ({ x: o.x + d.x, y: o.y + d.y });
+  const to = (a, o) => ({ x: a.x - o.x, y: a.y - o.y });
+  const w = Math.sin(stride.phase);
+  const ta = stride.amount * (CARRY.arm * w + CARRY.armForward * w * w);
+  const te = stride.amount * (CARRY.elbow * Math.max(0, w) + CARRY.elbowRest);
+  const { shoulder, elbow } = ARMS.left;
+  const elbowAt = from(shoulder, turn(to(elbow, shoulder), ta));
+  const hand = from(elbowAt, turn(to(from(shoulder, turn(to(SWING_PIVOT, shoulder), ta)), elbowAt), te));
+  return to(hand, SWING_PIVOT);
+}
+/**
+ * The arms' walk, for the figure shader, after the legs' (`transformed`; the names are its own). It leaves
+ * `carry`: how far the lantern's hand has moved, for the lantern that hangs from it.
+ */
+const ARM_GLSL = `
+        float walk = uStride.y * uWind;
+        float sw0 = sin(uStride.x);
+        float armT = walk * (${fl(CARRY.arm)} * sw0 + ${fl(CARRY.armForward)} * sw0 * sw0);
+        float elbowT = walk * (${fl(CARRY.elbow)} * max(0.0, sw0) + ${fl(CARRY.elbowRest)});
+        vec2 shoulderAt = vec2(${fl(ARMS.left.shoulder.x)}, ${fl(ARMS.left.shoulder.y)});
+        vec2 elbowAt = shoulderAt + legTurn(vec2(${fl(ARMS.left.elbow.x)}, ${fl(ARMS.left.elbow.y)}) - shoulderAt, armT);
+        vec2 handAt = vec2(${fl(SWING_PIVOT.x)}, ${fl(SWING_PIVOT.y)});
+        vec2 carry = elbowAt + legTurn(shoulderAt + legTurn(handAt - shoulderAt, armT) - elbowAt, elbowT) - handAt;
+        if (aSoft.x < 0.0) {
+          float aw = -aSoft.x;
+          // The staff hand: forward and back a little with the staff, and up as it comes forward.
+          vec2 lift = walk * vec2(-${fl(CARRY.reach)} * sw0, ${fl(CARRY.lift)} * pow(max(0.0, -cos(uStride.x)), ${fl(CARRY.liftSharp)}));
+          if (aw > ${fl(ARM_STAFF - 0.5)}) {
+            vec2 gripAt = vec2(${fl(ARMS.staff.x[0] + ARMS.staff.x[1] * ARMS.staff.grip)}, ${fl(ARMS.staff.grip)});
+            transformed.xy = gripAt + legTurn(transformed.xy - gripAt, -walk * ${fl(CARRY.staff)} * sw0) + lift;
+          } else if (transformed.z > ${fl(LEGS.mid)}) {
+            transformed.xy += lift * aw;
+          } else {
+            float ew = aw * (1.0 - smoothstep(${fl(ARMS.left.bend[0])}, ${fl(ARMS.left.bend[1])}, transformed.y));
+            vec2 ap = shoulderAt + legTurn(transformed.xy - shoulderAt, armT * aw);
+            transformed.xy = elbowAt + legTurn(ap - elbowAt, elbowT * ew);
+          }
+        }`;
+
 /** The legs' walk, for the figure shader (`transformed`; the names are its own). */
 const LEG_GLSL = `
         if (aSoft.z < 0.0) {
@@ -126,10 +196,11 @@ export function createFigures(scene, uniforms) {
         // How still the wanderer stands (aLit.y; 0 for everything else), while anything may move.
         float still = aLit.y * uWind;
         // The legs step on a walk (STRIDE): a positive turn swings what hangs below a joint forward.${LEG_GLSL}
+        // And the arms go with them (CARRY).${ARM_GLSL}
         // The lantern swings on its handle (render/gait.js): aSwing.x forward and back, aSwing.y to the side.
         // Standing still it sways a little of itself, more in a storm, and its flame wavers.
         if (aSoft.z > 0.0) {
-          vec2 sw = aSwing.xy + still * (1.0 + uStorm) * vec2(${LIFE.lanternSway} * sin(uTime * 1.15 + ph), ${LIFE.lanternSway} * 0.7 * sin(uTime * 0.83 + ph * 1.7));
+          vec2 sw = aSwing.xy + vec2(walk * ${fl(CARRY.lantern)} * sin(uStride.x - ${fl(CARRY.lanternLag)}), 0.0) + still * (1.0 + uStorm) * vec2(${LIFE.lanternSway} * sin(uTime * 1.15 + ph), ${LIFE.lanternSway} * 0.7 * sin(uTime * 0.83 + ph * 1.7));
           vec3 pv = vec3(${SWING_PIVOT.x}, ${SWING_PIVOT.y}, ${SWING_PIVOT.z});
           vec3 d = transformed - pv;
           float cf = cos(sw.x); float sf = sin(sw.x);
@@ -137,6 +208,7 @@ export function createFigures(scene, uniforms) {
           float cs = cos(sw.y); float ss = sin(sw.y);
           d = vec3(d.x, d.z * ss + d.y * cs, d.z * cs - d.y * ss);
           transformed = mix(transformed, pv + d, aSoft.z);
+          transformed.xy += carry * aSoft.z;
           vGlow *= ${LIFE.flameGlow} * (1.0 + ${LIFE.flame} * uWind * ${FLICKER.replaceAll('T', 'uTime')});
         } else if (vGlow > 0.0) {
           // Glowing runes, crystals and fires breathe with a slow upward wave of light.
@@ -147,6 +219,13 @@ export function createFigures(scene, uniforms) {
           float stir = (${LIFE.hemStir} + ${LIFE.hemStorm} * uStorm) * uWind;
           vec2 ripple = stir * vec2(sin(uTime * 1.7 + ph + transformed.z * 14.0), sin(uTime * 1.3 + ph * 1.3 + transformed.x * 14.0));
           transformed.xz += (ripple - aSwing.zw) * aSoft.x;
+        }
+        // Rune stones circle the head (ORBIT), rising and falling a little as they go.
+        if (aSoft.y < 0.0) {
+          vec2 oc = vec2(${fl(ORBIT.x)}, ${fl(ORBIT.z)});
+          vec2 od = transformed.xz - oc;
+          transformed.xz = oc + legTurn(od, uTime * ${fl(ORBIT.rate)} * uWind);
+          transformed.y += ${fl(ORBIT.bob)} * uWind * sin(uTime * 1.3 + 2.0 * atan(od.y, od.x));
         }
         if (still > 0.0) {
           // Now and then the hood turns to look to one side, then the other: not every look is as far.
@@ -191,7 +270,10 @@ export function createFigures(scene, uniforms) {
   function poolFor(key, ghost) {
     let pool = pools.get(key);
     if (!pool) {
-      pool = new Pool(scene, buildModel(key), mat, { cast: !key.startsWith('fishShoal'), extras: { aLit: 2, aIdle: 3, aSwing: 4 }, ghost: ghost ? ghostMat : null, order: FIGURE_ORDER });
+      const geo = buildModel(key);
+      pool = new Pool(scene, geo, mat, { cast: !key.startsWith('fishShoal'), extras: { aLit: 2, aIdle: 3, aSwing: 4 }, ghost: ghost ? ghostMat : null, order: FIGURE_ORDER });
+      // A model with poses (STANCES; the built stand-in has none): where it is on its track, where it is going, how fast.
+      if (STANCES[key] && geo.userData.morphs) pool.stance = { spec: STANCES[key], names: geo.userData.morphs, at: 0, to: 0, speed: 0 };
       pools.set(key, pool);
     }
     return pool;
@@ -204,7 +286,7 @@ export function createFigures(scene, uniforms) {
    * @param {Array<import('./figurePlace.js').Figure>} figures
    */
   function fill(figures) {
-    for (const pool of pools.values()) pool.begin();
+    for (const pool of pools.values()) { pool.begin(); if (pool.stance) pool.stance.walk = null; }
     uniforms.uStride.value.set(0, 0);
     let lampOn = false;
     // The player is drawn in the look chosen (render/wandererLook.js): a model of its own for each look.
@@ -217,6 +299,7 @@ export function createFigures(scene, uniforms) {
       const [tr, tg, tb] = f.tint ?? WHITE;
       if (f.key === 'player' && f.stride) uniforms.uStride.value.set(f.stride.phase, f.stride.amount);
       const i = pool.add(f.x, f.y - (f.key === 'player' ? legDip(f.stride) * k : 0), f.z, k * (f.sx ?? 1), k * (f.sy ?? 1), k, f.turn, b * tr, b * tg, b * tb, f.veil, f.lean ?? 0);
+      if (pool.stance) { pool.stance.to = f.stance ?? 0; pool.stance.walk = f.walk ?? null; }
       // (Packed two to an attribute: a vertex shader has few to spare.)
       pool.x.aLit[i * 2] = f.lit;
       pool.x.aLit[i * 2 + 1] = f.key === 'player' ? f.rest ?? 1 : 0;
@@ -233,9 +316,10 @@ export function createFigures(scene, uniforms) {
         const cs = Math.cos(f.turn);
         const sn = Math.sin(f.turn);
         const drop = SWING_PIVOT.y - LANTERN_AT.y;
-        const lx = (LANTERN_AT.x + drop * Math.sin(f.swing?.fwd ?? 0)) * k;
+        const carry = f.key === 'player' ? lanternCarry(f.stride) : { x: 0, y: 0 };
+        const lx = (LANTERN_AT.x + carry.x + drop * Math.sin(f.swing?.fwd ?? 0)) * k;
         const lz = (LANTERN_AT.z + drop * Math.sin(f.swing?.side ?? 0)) * k;
-        lamp.position.set(f.x + cs * lx + sn * lz, f.y + LANTERN_AT.y * k + 0.05, f.z - sn * lx + cs * lz);
+        lamp.position.set(f.x + cs * lx + sn * lz, f.y + (LANTERN_AT.y + carry.y) * k + 0.05, f.z - sn * lx + cs * lz);
         lamp.color.setHex(look.light);
         lampOn = true;
       }
@@ -245,9 +329,30 @@ export function createFigures(scene, uniforms) {
     for (const pool of pools.values()) pool.end();
   }
 
-  /** Each frame, at time `t` (seconds; 0 when nothing may move): the lantern's light wavers with its flame. */
+  let tickAt = null;
+  /**
+   * Each frame, at time `t` (seconds; 0 when nothing may move): the lantern's light wavers with its flame,
+   * and a model with poses moves towards the stance asked of it (a spring with no bounce: it starts and
+   * stops gently) and sways. With nothing allowed to move it is in its stance at once.
+   */
   function tick(t) {
     lamp.intensity = lampPower * Math.max(0, 1 + LAMP_WAVER * (t ? flicker(t) : 0));
+    const dt = t && tickAt !== null ? Math.min(0.1, Math.max(0, t - tickAt)) : 0;
+    tickAt = t || null;
+    for (const pool of pools.values()) {
+      const st = pool.stance;
+      if (!st || !pool.mesh?.morphTargetInfluences) continue;
+      if (!t || pool.n === 0) { st.at = st.to; st.speed = 0; }
+      for (let left = dt; left > 0; left -= 1 / 120) {
+        const h = Math.min(left, 1 / 120);
+        st.speed += (st.spec.ease * st.spec.ease * (st.to - st.at) - 2 * st.spec.ease * st.speed) * h;
+        st.at += st.speed * h;
+      }
+      const w = stanceWeights(st.spec, st.at, t, st.walk);
+      for (const mesh of [pool.mesh, pool.ghost]) {
+        if (mesh?.morphTargetInfluences) st.names.forEach((name, i) => { mesh.morphTargetInfluences[i] = w[name] ?? 0; });
+      }
+    }
   }
 
   return { fill, tick };

@@ -6,11 +6,13 @@ import { FOG } from '../src/world/mapMemory.js';
 import { BASE_HEX_SIZE } from '../src/render/camera.js';
 import { createTiltView, project } from '../src/render/tiltView.js';
 import { readFileSync } from 'node:fs';
-import { MODEL_KEYS, buildModel, MODEL_SCALE, SOFT, LEGS } from '../src/render/figureModels.js';
+import { createEnemyWalks, WALKERS } from '../src/render/enemyWalk.js';
+import { MODEL_KEYS, buildModel, MODEL_SCALE, SOFT, LEGS, ARMS, ARM_STAFF, SWING_PIVOT, LANTERN_AT, HOLD, ORBIT, STANCES, stanceWeights } from '../src/render/figureModels.js';
 import { parseGlb } from '../src/render/glbLoader.js';
+import { CARRY, lanternCarry } from '../src/render/glFigures.js';
 import {
   mapFigures, battleFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
-  BATTLE_REST, sanctuaryPieces, SANCTUARY_RING,
+  BATTLE_REST, BATTLE_STANCES, sanctuaryPieces, SANCTUARY_RING,
   IN_REACH, SIGHTED,
 } from '../src/render/figurePlace.js';
 
@@ -19,6 +21,20 @@ const H = 600;
 /** A tilted view at hex size `size`, the ground everywhere 9 high. */
 const viewAt = (size, heightAt = () => 9) => createTiltView({ x: 0, y: 0, zoom: size / BASE_HEX_SIZE }, W, H, heightAt);
 const site = (type, q, r, extra = {}) => ({ at: { q, r }, poi: { type, q, r }, left: 1, ...extra });
+/**
+ * The box round a model as it is built: `{ min, max }`. With `moved` (a morph target's moves), round it in that pose.
+ * (Not three's computeBoundingBox, which adds every pose of a model to the box.)
+ */
+function bounds(geo, moved = null) {
+  const pos = geo.attributes.position;
+  const min = { x: Infinity, y: Infinity, z: Infinity };
+  const max = { x: -Infinity, y: -Infinity, z: -Infinity };
+  for (let i = 0; i < pos.count; i++) {
+    const at = { x: pos.getX(i) + (moved ? moved.getX(i) : 0), y: pos.getY(i) + (moved ? moved.getY(i) : 0), z: pos.getZ(i) + (moved ? moved.getZ(i) : 0) };
+    for (const k of ['x', 'y', 'z']) { min[k] = Math.min(min[k], at[k]); max[k] = Math.max(max[k], at[k]); }
+  }
+  return { min, max };
+}
 
 test('every enemy type and every kind of site has a model', () => {
   for (const id of ENEMY_TYPE_IDS) assert.ok(MODEL_KEYS.includes(id), id);
@@ -33,8 +49,7 @@ test('every model stands on the ground and fits within its hex', () => {
   for (const key of MODEL_KEYS) {
     const geo = buildModel(key);
     for (const name of ['position', 'normal', 'color', 'aGlow']) assert.ok(geo.attributes[name], `${key} ${name}`);
-    geo.computeBoundingBox();
-    const { min, max } = geo.boundingBox;
+    const { min, max } = bounds(geo);
     const k = MODEL_SCALE[key] ?? 1;
     // A site may be sunk into its slab (a cave's mound); a creature stands on the ground.
     assert.ok(min.y > (creatures.has(key) ? -0.02 : -0.2), `${key} goes below the ground (${min.y})`);
@@ -54,8 +69,7 @@ test('every model stands on the ground and fits within its hex', () => {
 test('each enemy\'s health bar height matches its model', () => {
   for (const id of ENEMY_TYPE_IDS) {
     const geo = buildModel(id);
-    geo.computeBoundingBox();
-    const top = geo.boundingBox.max.y * (MODEL_SCALE[id] ?? 1);
+    const top = bounds(geo).max.y * (MODEL_SCALE[id] ?? 1);
     assert.ok(Math.abs(ENEMY_MODEL_TOP[id] - top) < 0.05, `${id}: table ${ENEMY_MODEL_TOP[id]}, model ${top.toFixed(2)}`);
   }
 });
@@ -200,8 +214,8 @@ test('in a battle an enemy carries itself for what it means to do', () => {
   // About to strike: nearer you, out of the line and tipped forward; a heavy blow more so, larger and reddened.
   const attack = stand('attack');
   const heavy = stand('heavy');
-  assert.ok(attack.x < idle.x && attack.z > idle.z && attack.lean > 0);
-  assert.ok(heavy.x < attack.x && heavy.lean > attack.lean && heavy.sy > 1 && heavy.tint[0] > heavy.tint[2]);
+  assert.ok(attack.x < idle.x && attack.z > idle.z && attack.lean === 0, 'towards you, upright');
+  assert.ok(heavy.x < attack.x && heavy.lean === 0 && heavy.sy > 1 && heavy.tint[0] > heavy.tint[2]);
   // Winding up: drawn back and low. A counter: side on and cold. Off balance: rocked back.
   const wind = stand('windUp');
   assert.ok(wind.x > idle.x && wind.sy < 1);
@@ -274,8 +288,9 @@ test("the wanderer's soft parts: the cloak's skirt and the hood, and nothing tha
   let hem = 0; let hood = 0; let low = 0; let band = 0; let lantern = 0;
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
-    const h = soft.getX(i); const k = soft.getY(i);
-    assert.ok(h >= 0 && h <= 1 && k >= 0 && k <= 1);
+    // (Below 0 in x is an arm or the staff: the test after the legs'.)
+    const h = Math.max(0, soft.getX(i)); const k = soft.getY(i);
+    assert.ok(h <= 1 && k >= 0 && k <= 1);
     if (h > 0) { hem++; assert.ok(y < SOFT.waist, 'the skirt is below the waist'); assert.equal(soft.getZ(i), 0, 'the lantern is not cloth'); }
     if (k > 0) { hood++; assert.ok(y > SOFT.collar, 'the hood is above the collar'); assert.equal(h, 0); }
     if (h > 0.8) low++;
@@ -283,8 +298,8 @@ test("the wanderer's soft parts: the cloak's skirt and the hood, and nothing tha
     if (h > 0 && role[i] === 5) band++;
     // What is not cloth holds still below the collar: the legs, the pack, the staff, the hands.
     if (role[i] === 0 && y < SOFT.collar) assert.equal(h + k, 0, 'not cloth');
-    // And the staff's head, beside the hood.
-    if (pos.getZ(i) > 0.12) assert.equal(k, 0, 'the staff holds still');
+    // And the staff's head, beside the hood, does not turn with it.
+    if (pos.getZ(i) > 0.12) assert.equal(k, 0, 'the staff does not look about');
   }
   assert.ok(lantern > 20, 'the lantern is marked to swing');
   assert.ok(hem > 100 && hood > 100 && low > 20, 'both are there, and the hem moves most');
@@ -349,4 +364,325 @@ test("the wanderer's legs: both are marked to walk, below the hips, and nothing 
   assert.ok(whole > 0.9 * (left + right), 'nearly all of it is wholly leg');
   assert.ok(boots > 100, 'down to the boots');
   assert.ok(LEGS.hip.y > LEGS.knee.y && LEGS.knee.y > LEGS.ankle.y && LEGS.ankle.y > 0, 'hip over knee over ankle');
+});
+
+test("the wanderer's arms: the lantern arm, the staff arm and the staff are marked to go with the walk", () => {
+  const geo = buildModel('player:moss:amber');
+  const pos = geo.attributes.position;
+  const soft = geo.attributes.aSoft;
+  let left = 0; let right = 0; let staff = 0; let foot = 0; let head = 0; let hand = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const w = -soft.getX(i);
+    if (w <= 0) continue;
+    const x = pos.getX(i); const y = pos.getY(i); const z = pos.getZ(i);
+    assert.equal(soft.getY(i) + soft.getZ(i), 0, 'nor hood, lantern nor leg');
+    if (w === ARM_STAFF) {
+      staff++;
+      assert.ok(z > ARMS.staff.inside, 'the staff is on its right');
+      if (y < 0.05) foot++;
+      if (y > 0.55) head++;
+      continue;
+    }
+    assert.ok(w <= 1 && x > ARMS.front, 'an arm, in front of the cape');
+    if (z < LEGS.mid) {
+      left++;
+      assert.ok(y > ARMS.left.below && y < ARMS.left.top[1], 'from the shoulder to the hand');
+      if (y < SWING_PIVOT.y + 0.06 && w === 1) hand++;
+    } else {
+      right++;
+      assert.ok(y > ARMS.right.below && y < ARMS.right.shoulder.y);
+    }
+  }
+  assert.ok(left > 300 && right > 150, `both arms (${left}, ${right})`);
+  assert.ok(hand > 30, 'the hand the lantern hangs from goes all the way');
+  assert.ok(staff > 400 && foot > 10 && head > 10, `the staff, foot to head (${staff}, ${foot}, ${head})`);
+});
+
+test("the wanderer's arms: standing they are as the model has them, and on a walk the lantern's hand goes forward and back", () => {
+  assert.deepEqual(lanternCarry(null), { x: 0, y: 0 });
+  assert.deepEqual(lanternCarry({ phase: 1, amount: 0 }), { x: 0, y: 0 });
+  const fwd = lanternCarry({ phase: Math.PI / 2, amount: 1 });
+  const back = lanternCarry({ phase: 3 * Math.PI / 2, amount: 1 });
+  assert.ok(fwd.x > 0.03 && back.x < -0.015 && fwd.x > -back.x, 'with the right leg, against the left, and further forward than back');
+  assert.ok(Math.abs(fwd.x) < 0.12 && Math.abs(back.x) < 0.12 && fwd.y > 0 && fwd.y < 0.08, 'and not far: it carries a lantern');
+  const half = lanternCarry({ phase: Math.PI / 2, amount: 0.5 });
+  assert.ok(half.x > 0 && half.x < fwd.x, 'less at less than a full walk');
+  assert.ok(CARRY.staff > 0 && CARRY.lift > 0);
+});
+
+test('the wanderer holds its lantern out in front: the model has it where LANTERN_AT says, ahead of the boots', () => {
+  assert.ok(HOLD.shoulder >= 0 && HOLD.elbow >= 0);
+  const geo = buildModel('player:moss:amber');
+  const pos = geo.attributes.position;
+  const soft = geo.attributes.aSoft;
+  let n = 0; let x = 0; let top = -1; let toe = -1;
+  for (let i = 0; i < pos.count; i++) {
+    if (soft.getZ(i) > 0) { n++; x += pos.getX(i); top = Math.max(top, pos.getY(i)); }
+    if (soft.getZ(i) < 0) toe = Math.max(toe, pos.getX(i));
+  }
+  assert.ok(Math.abs(x / n - LANTERN_AT.x) < 0.02, 'the lantern hangs under the hand');
+  assert.ok(Math.abs(top - SWING_PIVOT.y) < 0.02, 'from where it swings');
+  assert.ok(LANTERN_AT.x > 0.09 && LANTERN_AT.x < 0.2 && LANTERN_AT.x > toe - 0.03, 'out in front, about over the toes');
+  assert.ok(LANTERN_AT.y > 0.2 && LANTERN_AT.y < 0.35, 'below the belt, clear of the ground');
+});
+
+test('the Stair-warden is baked in several poses: behind its shield it steps forward, winding up it draws back and lifts the hammer', () => {
+  const spec = STANCES.stairWarden;
+  const geo = buildModel('stairWarden');
+  const names = geo.userData.morphs;
+  const wanted = [spec.sway, ...spec.track.map(([, name]) => name).filter(Boolean)];
+  for (const name of wanted) assert.ok(names.includes(name), `the pack has the pose ${name}`);
+  assert.equal(geo.morphAttributes.position.length, names.length);
+  assert.equal(geo.morphTargetsRelative, true);
+  const moved = (name) => geo.morphAttributes.position[names.indexOf(name)];
+  for (const name of wanted) assert.equal(moved(name).count, geo.attributes.position.count, `${name} moves every vertex of the model`);
+  const stand = bounds(geo);
+  const mean = (name) => { const m = moved(name); let x = 0; for (let i = 0; i < m.count; i++) x += m.getX(i); return x / m.count; };
+  // Every pose stands on the ground.
+  for (const name of wanted) assert.ok(Math.abs(bounds(geo, moved(name)).min.y) < 0.02, `${name} keeps its feet on the ground`);
+  // The idle's other pose is a small shift of the weight.
+  const sway = bounds(geo, moved(spec.sway));
+  assert.ok(Math.abs(sway.max.y - stand.max.y) < 0.02 && Math.abs(mean(spec.sway)) < 0.02);
+  // The block: forward as a whole, the shield out in front (low, so the face shows over it: standing, the
+  // hammer already points forward nearly as far), the helm lower as it leans.
+  const block = bounds(geo, moved('block'));
+  assert.ok(mean('block') > 0.04, 'it steps forward');
+  assert.ok(block.max.x > stand.max.x + 0.01, 'the shield is held out');
+  assert.ok(block.max.y < stand.max.y - 0.02, 'leaning into it');
+  // The wind-up: the arm lifts forwards first (the hammer out in front), goes over the head, and ends
+  // with the elbow folded and the hammer back behind the shoulder, the whole figure drawn back.
+  const wind = bounds(geo, moved('windup'));
+  assert.ok(mean('windup') < -0.02, 'it draws back');
+  assert.ok(bounds(geo, moved('up2')).max.x > stand.max.x + 0.1, 'the arm lifts forwards');
+  assert.ok(bounds(geo, moved('up3')).max.y > stand.max.y + 0.1, 'the hammer goes over the head');
+  assert.ok(wind.min.x < stand.min.x - 0.05, 'and ends back over the shoulder');
+  // Its stones are marked to circle the head, and only they are; another model has no poses.
+  const soft = geo.attributes.aSoft;
+  let stones = 0;
+  for (let i = 0; i < soft.count; i++) {
+    assert.ok(soft.getX(i) === 0 && soft.getZ(i) === 0 && soft.getY(i) <= 0);
+    if (soft.getY(i) < 0) { stones++; assert.ok(geo.attributes.position.getY(i) > 0.6, 'a stone is up by the head'); }
+  }
+  assert.ok(stones > 200, `the rune stones (${stones})`);
+  assert.ok(Math.abs(ORBIT.x) < 0.1 && Math.abs(ORBIT.z) < 0.1 && ORBIT.rate !== 0, 'about the head, which is over the feet');
+  assert.equal(buildModel('wolf').userData.morphs, undefined);
+});
+
+test('the Hound is baked standing, in its idle\'s other pose and round its walk: it sways on its feet, and its legs pass each other as it walks', () => {
+  const spec = STANCES.hound;
+  const geo = buildModel('hound');
+  const names = geo.userData.morphs;
+  assert.deepEqual([...names].sort(), [spec.sway, ...spec.walk.poses].sort(), 'the pack has the idle\'s other pose and the walk\'s, and only them');
+  assert.deepEqual(spec.track.map(([, name]) => name), [null], 'it has no other stance');
+  assert.deepEqual(stanceWeights(spec, 1), {}, 'whatever stance is asked of it');
+  assert.ok(Math.abs(stanceWeights(spec, 0, spec.swaySeconds / 2)[spec.sway] - 1) < 1e-9);
+  assert.ok(spec.ease > 0);
+  const moved = geo.morphAttributes.position[names.indexOf(spec.sway)];
+  assert.equal(moved.count, geo.attributes.position.count);
+  // The walk: every pose on the ground and about over the hex's centre (it walks on the spot); each is a
+  // small step on from the one before, and somewhere in the round the legs are far from where they are half a round on.
+  const pose = (name) => geo.morphAttributes.position[names.indexOf(name)];
+  const n = spec.walk.poses.length;
+  let widest = 0;
+  const legsApart = (a, b) => {
+    let sum = 0;
+    let count = 0;
+    for (let i = 0; i < a.count; i++) {
+      if (geo.attributes.position.getY(i) > 0.2) continue;
+      sum += Math.abs(a.getX(i) - b.getX(i));
+      count++;
+    }
+    return sum / count;
+  };
+  for (let i = 0; i < n; i++) {
+    const p = pose(spec.walk.poses[i]);
+    const box = bounds(geo, p);
+    assert.ok(Math.abs(box.min.y) < 0.02, `walk${i} keeps a foot on the ground`);
+    assert.ok(Math.abs((box.min.x + box.max.x) / 2) < 0.08, `walk${i} stays over its hex`);
+    const next = legsApart(p, pose(spec.walk.poses[(i + 1) % n]));
+    assert.ok(next > 0.002 && next < 0.06, `walk${i}: the next pose is a small step on (${next.toFixed(3)})`);
+    widest = Math.max(widest, legsApart(p, pose(spec.walk.poses[(i + n / 2) % n])));
+  }
+  assert.ok(widest > 0.06, `the legs change places (${widest.toFixed(3)})`);
+  assert.ok(spec.walk.stride > 0.1 && spec.walk.stride < 0.6);
+  const stand = bounds(geo);
+  const sway = bounds(geo, moved);
+  assert.ok(Math.abs(sway.min.y) < 0.02, 'its feet stay on the ground');
+  assert.ok(Math.abs(sway.max.y - stand.max.y) < 0.03, 'about as tall');
+  let far = 0;
+  for (let i = 0; i < moved.count; i++) far = Math.max(far, Math.hypot(moved.getX(i), moved.getY(i), moved.getZ(i)));
+  assert.ok(far > 0.01 && far < 0.15, `it moves, but not far (${far.toFixed(3)})`);
+  // Its eyes burn.
+  const glow = geo.attributes.aGlow;
+  let lit = 0;
+  for (let i = 0; i < glow.count; i++) if (glow.getX(i) > 0.5) lit++;
+  assert.ok(lit > 0, 'the eyes glow');
+});
+
+test('the adder is baked coiled and in its idle\'s other pose: it sways where it lies, and does not walk', () => {
+  const spec = STANCES.adder;
+  const geo = buildModel('adder');
+  const names = geo.userData.morphs;
+  assert.deepEqual(names, [spec.sway], 'the pack has the idle\'s other pose, and only it');
+  assert.deepEqual(spec.track.map(([, name]) => name), [null], 'it has no other stance');
+  assert.equal(spec.walk, undefined);
+  assert.equal(WALKERS.adder, undefined);
+  assert.ok(spec.ease > 0 && spec.swaySeconds > 0);
+  const moved = geo.morphAttributes.position[0];
+  assert.equal(moved.count, geo.attributes.position.count);
+  const stand = bounds(geo);
+  const sway = bounds(geo, moved);
+  assert.ok(Math.abs(sway.min.y) < 0.02, 'its coils stay on the ground');
+  assert.ok(Math.abs(sway.max.y - stand.max.y) < 0.03, 'about as tall');
+  // The coils lie still and the reared neck moves: what is low moves less than what is high.
+  let low = 0;
+  let high = 0;
+  for (let i = 0; i < moved.count; i++) {
+    const d = Math.hypot(moved.getX(i), moved.getY(i), moved.getZ(i));
+    if (geo.attributes.position.getY(i) < stand.max.y * 0.3) low = Math.max(low, d); else high = Math.max(high, d);
+  }
+  assert.ok(high > 0.005 && high < 0.12 && low < high, `the neck moves, the coils less (${high.toFixed(3)}, ${low.toFixed(3)})`);
+  const glow = geo.attributes.aGlow;
+  let lit = 0;
+  for (let i = 0; i < glow.count; i++) if (glow.getX(i) > 0.3) lit++;
+  assert.ok(lit > 0, 'the eyes glow');
+});
+
+test('a model with a walk takes the two poses either side of where it is in it, and sways the less the more it walks', () => {
+  const spec = STANCES.hound;
+  const [p0, p1] = spec.walk.poses;
+  const last = spec.walk.poses[spec.walk.poses.length - 1];
+  const n = spec.walk.poses.length;
+  assert.deepEqual(stanceWeights(spec, 0, 0, { phase: 0, amount: 1 }), { [p0]: 1 });
+  assert.deepEqual(stanceWeights(spec, 0, 0, { phase: 0, amount: 0 }), {}, 'not walking: as it stands');
+  assert.deepEqual(stanceWeights(spec, 0, 0, null), {});
+  const half = stanceWeights(spec, 0, 0, { phase: 0.5 / n, amount: 1 });
+  assert.ok(Math.abs(half[p0] - 0.5) < 1e-9 && Math.abs(half[p1] - 0.5) < 1e-9 && Object.keys(half).length === 2);
+  const round = stanceWeights(spec, 0, 0, { phase: 1 - 0.25 / n, amount: 1 });
+  assert.ok(Math.abs(round[last] - 0.25) < 1e-9 && Math.abs(round[p0] - 0.75) < 1e-9, 'the last pose leads back into the first');
+  assert.deepEqual(stanceWeights(spec, 0, 0, { phase: 3, amount: 1 }), { [p0]: 1 }, 'round and round');
+  assert.deepEqual(stanceWeights(spec, 0, 0, { phase: -1 / n, amount: 1 }), { [last]: 1 });
+  // Setting off: part of the walk, and that much less of the sway; the poses never add up to more than one.
+  const t = spec.swaySeconds / 2;
+  const some = stanceWeights(spec, 0, t, { phase: 0, amount: 0.4 });
+  assert.ok(Math.abs(some[p0] - 0.4) < 1e-9 && Math.abs(some[spec.sway] - 0.6) < 1e-9);
+  assert.equal(stanceWeights(spec, 0, t, { phase: 0, amount: 1 })[spec.sway], undefined);
+  for (let ph = 0; ph < 1; ph += 0.03) assert.ok(Object.values(stanceWeights(spec, 0, t, { phase: ph, amount: 0.7 })).reduce((a, b) => a + b, 0) <= 1 + 1e-9);
+  // A model without a walk is not moved by one.
+  assert.deepEqual(stanceWeights(STANCES.stairWarden, 0, 0, { phase: 0.3, amount: 1 }), {});
+  // Every enemy that walks across the map has a walk to do it with.
+  for (const key of Object.keys(WALKERS)) assert.ok(STANCES[key]?.walk, `${key} has a walk`);
+});
+
+test('an enemy that walks crosses from hex to hex: it sets off, keeps going when its next step comes, and stops', () => {
+  const walks = createEnemyWalks();
+  const pace = 400;
+  const hound = (q) => [{ id: 9, type: 'hound', position: { q, r: 0 } }];
+  let now = 1000;
+  assert.equal(walks.sample(hound(0), now, { pace }).size, 0, 'first seen: it stands where it is');
+  assert.equal(walks.sample([{ id: 3, type: 'wolf', position: { q: 5, r: 5 } }, ...hound(0)], now += 16, { pace }).size, 0);
+  // It moves a hex: it leaves the old one and nears the new one, never going back, its legs going round.
+  let before = -1;
+  let seen = null;
+  for (let i = 0; i < 12; i++) {
+    const m = walks.sample(hound(1), now += 16, { pace }).get(9);
+    assert.deepEqual([m.from, m.to], [{ q: 0, r: 0 }, { q: 1, r: 0 }]);
+    assert.ok(m.k > before && m.k < 1 && m.amount > 0 && m.amount <= 1 && m.phase >= 0 && m.phase < 1);
+    before = m.k;
+    seen = m;
+  }
+  assert.ok(seen.amount > 0.7, 'by now it is walking at its pace');
+  // Its next step comes while it still walks: it goes on to the second hex without stopping.
+  let onSecond = null;
+  for (let i = 0; i < 40 && !onSecond; i++) {
+    const m = walks.sample(hound(2), now += 16, { pace }).get(9);
+    if (m.to.q === 2) onSecond = m;
+    else assert.ok(m.amount > 0.7, 'it does not slow for a hex it is passing through');
+  }
+  assert.deepEqual(onSecond.from, { q: 1, r: 0 });
+  assert.ok(onSecond.amount > 0.7);
+  // It arrives within about the pace of two hexes and a little, slowing; then the walk leaves its legs, and it stands.
+  let arrived = null;
+  let stood = null;
+  const start = now;
+  for (let i = 0; i < 120 && stood === null; i++) {
+    const m = walks.sample(hound(2), now += 16, { pace }).get(9);
+    if (m && m.from.q === 2 && arrived === null) { arrived = now; assert.equal(m.k, 0); assert.ok(m.amount < 0.8 && m.amount > 0, 'slowed'); }
+    if (!m) stood = now;
+  }
+  assert.ok(arrived !== null && arrived - start < pace * 1.6, `it arrives (${arrived - start} ms)`);
+  assert.ok(stood > arrived && stood - arrived < 700, 'and comes to rest');
+  // A jump of more than a hex, or reduced motion, is not walked; an enemy out of sight is forgotten.
+  assert.equal(walks.sample(hound(5), now += 16, { pace }).size, 0);
+  assert.equal(walks.sample(hound(6), now += 16, { pace, motion: false }).size, 0);
+  assert.equal(walks.sample(hound(6), now += 16, { pace }).size, 0);
+  walks.sample([], now += 16, { pace });
+  assert.equal(walks.sample(hound(7), now += 16, { pace }).size, 0, 'seen again elsewhere: it stands there');
+  // A wolf's model has no walk: it is never given one.
+  const wolf = createEnemyWalks();
+  wolf.sample([{ id: 1, type: 'wolf', position: { q: 0, r: 0 } }], 0, { pace });
+  assert.equal(wolf.sample([{ id: 1, type: 'wolf', position: { q: 1, r: 0 } }], 16, { pace }).size, 0);
+});
+
+test('on the map a walking enemy is drawn between its two hexes, facing the way it goes, with its walk', () => {
+  const motion = { from: { q: 0, r: 2 }, to: { q: 1, r: 2 }, k: 0.25, phase: 0.4, amount: 0.9 };
+  const at = (enemy) => mapFigures(frameAt(40, { enemies: [enemy] })).figures.find((f) => f.key === 'hound');
+  const still = at({ id: 9, position: { q: 1, r: 2 }, type: 'hound', intent: 'approach' });
+  const going = at({ id: 9, position: { q: 1, r: 2 }, type: 'hound', intent: 'approach', motion });
+  const a = hexWorld(motion.from);
+  const b = hexWorld(motion.to);
+  assert.ok(Math.abs(going.x - (a.x + (b.x - a.x) * 0.25)) < 1e-9 && Math.abs(going.z - a.z) < 1e-9);
+  assert.equal(going.turn, facingTurn(b.x - a.x, b.z - a.z), 'it faces the way it walks, not the player');
+  assert.deepEqual(going.walk, { phase: 0.4, amount: 0.9 });
+  assert.equal(still.walk, undefined);
+  assert.ok(Math.abs(still.x - b.x) < 1e-9);
+  // Settling on its hex (from and to the same): it faces as it would standing.
+  const settling = at({ id: 9, position: { q: 1, r: 2 }, type: 'hound', intent: 'approach', motion: { ...motion, from: motion.to, k: 0, amount: 0.2 } });
+  assert.equal(settling.turn, still.turn);
+  assert.equal(settling.walk.amount, 0.2);
+});
+
+test('a stance is a place on a model\'s track: it takes the two poses either side, and sways as it stands', () => {
+  const spec = STANCES.stairWarden;
+  assert.deepEqual(stanceWeights(spec, 0), {}, 'standing: the model as built');
+  assert.deepEqual(stanceWeights(spec, -1), { block: 1 });
+  assert.deepEqual(stanceWeights(spec, -0.5), { block: 0.5 });
+  assert.deepEqual(stanceWeights(spec, 1), { windup: 1 });
+  assert.deepEqual(stanceWeights(spec, 5), { windup: 1 }, 'no further than the end');
+  assert.deepEqual(stanceWeights(spec, -5), { block: 1 });
+  const at = (name) => spec.track.find((p) => p[1] === name)[0];
+  const half = stanceWeights(spec, (at('up1') + at('up2')) / 2);
+  assert.ok(Math.abs(half.up1 - 0.5) < 1e-9 && Math.abs(half.up2 - 0.5) < 1e-9 && Object.keys(half).length === 2, 'between the two poses on the way up');
+  const low = stanceWeights(spec, at('up1') / 2);
+  assert.ok(Math.abs(low.up1 - 0.5) < 1e-9 && Object.keys(low).length === 1, 'half way from standing to the first');
+  // Every place on the track adds up to at most one pose.
+  for (let x = -1; x <= 1; x += 0.05) assert.ok(Object.values(stanceWeights(spec, x)).reduce((a, b) => a + b, 0) <= 1 + 1e-9);
+  // The sway: none with nothing allowed to move, all of it half way round, back again at the end.
+  assert.equal(stanceWeights(spec, 0, 0)[spec.sway], undefined);
+  assert.ok(Math.abs(stanceWeights(spec, 0, spec.swaySeconds / 2)[spec.sway] - 1) < 1e-9);
+  assert.ok(stanceWeights(spec, 0, spec.swaySeconds)[spec.sway] < 1e-9);
+  assert.ok(stanceWeights(spec, -1, 1).block === 1 && stanceWeights(spec, -1, 1)[spec.sway] > 0, 'in any stance');
+});
+
+test('in a battle the Stair-warden takes its own stances: the model steps and leans, so the figure is not moved for them', () => {
+  const at = { q: 2, r: 0 };
+  const stand = (type, pose, live) => battleFigures(() => 0, { q: 0, r: 0 }, [{ id: 7, type, at, pose }], new Map(), live)[1];
+  const idle = stand('stairWarden', 'idle');
+  assert.equal(idle.stance, 0);
+  const guard = stand('stairWarden', 'guard');
+  assert.equal(guard.stance, -1);
+  assert.ok(guard.x === idle.x && guard.z === idle.z && guard.sy === 1 && guard.lean === 0, 'not also set back and squashed');
+  assert.ok(guard.tint[2] > guard.tint[0], 'still cold');
+  for (const pose of ['attack', 'heavy', 'windUp']) {
+    const f = stand('stairWarden', pose, { t: 3, motion: true });
+    assert.equal(f.stance, 1, pose);
+    assert.ok(f.x === idle.x && f.z === idle.z && f.lean === 0 && f.turn === idle.turn && f.sy >= 1, `${pose}: where it stands`);
+  }
+  assert.ok(stand('stairWarden', 'heavy').sy > 1, 'a heavy blow still swells');
+  // A pose it has no stance for is the usual one, and another enemy has no stance at all.
+  const asleep = stand('stairWarden', 'asleep');
+  assert.ok(asleep.stance === 0 && asleep.sy < 1);
+  assert.equal(stand('boar', 'guard').stance, undefined);
+  assert.ok(stand('boar', 'guard').x > stand('boar', 'idle').x, 'a boar on its guard is still set back');
+  for (const key of Object.keys(BATTLE_STANCES)) assert.ok(STANCES[key], `${key} has poses`);
 });

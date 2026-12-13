@@ -358,6 +358,15 @@ class ModelBuilder:
             poly.use_smooth = False
         obj = bpy.data.objects.new(self.name, mesh)
         collection.objects.link(obj)
+        # A baked figure's other poses (build_baked): shape keys, which the GLB carries as morph targets.
+        poses = getattr(self, "poses", None)
+        if poses:
+            obj.shape_key_add(name="Basis")
+            for pose, at in poses.items():
+                key = obj.shape_key_add(name=pose)
+                key.value = 0.0
+                for i, co in enumerate(at):
+                    key.data[i].co = co
         return obj
 
 
@@ -579,7 +588,19 @@ def build_canine(m, coat_rgb, dark_rgb, belly_rgb, eyes_rgb=None, spines_rgb=Non
             m.prism((x_s, y_s, 0.0), 0.022, 0.003, h_s, 4, sp_mat, rot=(0, 0, 0.42), spin=PI / 4, sz=0.6)
 
 
+def build_wolf(m):
+    """The wolf: the sculpted figure baked by bake_wolf.py, or the scripted one without it."""
+    if not build_baked(m, "wolf", "wf"):
+        build_canine(m, (104, 112, 118), (68, 74, 82), (144, 146, 142))
+
+
 def build_hound(m):
+    """The Hound: the sculpted figure baked by bake_hound.py (standing, and its idle's other pose), or the scripted one without it."""
+    if not build_baked(m, "hound", "hd"):
+        build_hound_scripted(m)
+
+
+def build_hound_scripted(m):
     """
     Bipedal dread werewolf Hound: tall, gaunt, sinewy crimson humanoid-lupine predator
     with hunched shoulders, heavy dark shaggy mane cascading over head and back,
@@ -729,6 +750,12 @@ def build_hound(m):
 
 
 def build_boar(m):
+    """The boar: the sculpted figure baked by bake_boar.py, or the scripted one without it."""
+    if not build_baked(m, "boar", "bo"):
+        build_boar_scripted(m)
+
+
+def build_boar_scripted(m):
     """Heavy barrel-chested wild boar with dorsal bristle ridge, curved ivory tusks, snout disc, and trotters."""
     hide = make_mat("boar_hide", (118, 82, 58))
     dark = make_mat("boar_dark", (74, 50, 36))
@@ -773,6 +800,12 @@ def build_boar(m):
 
 
 def build_skeleton(m):
+    """The skeleton warrior: the sculpted figure baked by bake_skeleton.py, or the scripted one without it."""
+    if not build_baked(m, "skeleton", "sw"):
+        build_skeleton_scripted(m)
+
+
+def build_skeleton_scripted(m):
     """Ancient warrior skeleton: sculpted skull & jaw, curved ribcage, tattered shroud, rusted sword & buckler."""
     bone = make_mat("skel_bone", (224, 214, 190))
     bone_old = make_mat("skel_bone_dark", (178, 168, 146))
@@ -824,6 +857,12 @@ def build_skeleton(m):
 
 
 def build_adder(m):
+    """The adder: the sculpted figure baked by bake_adder.py (coiled, and its idle's other pose), or the scripted one without it."""
+    if not build_baked(m, "adder", "ad"):
+        build_adder_scripted(m)
+
+
+def build_adder_scripted(m):
     """Coiled forest viper with layered organic spiral coils, flared hood neck, diamond head, glowing eyes & forked tongue."""
     scale = make_mat("adder_scale", (118, 138, 82))
     band = make_mat("adder_band", (74, 88, 50))
@@ -914,6 +953,12 @@ def build_crows(m):
 
 
 def build_bear(m):
+    """The bear: the sculpted figure baked by bake_bear.py, or the scripted one without it."""
+    if not build_baked(m, "bear", "br"):
+        build_bear_scripted(m)
+
+
+def build_bear_scripted(m):
     """Massive hunched woodland bear with broad shoulder hump, sculpted muzzle, rounded ears, and heavy clawed paws."""
     fur = make_mat("bear_fur", (86, 62, 46))
     dark = make_mat("bear_dark", (54, 38, 30))
@@ -979,6 +1024,18 @@ def build_wisp(m):
 
 
 def build_husk(m, warden=False):
+    """The husk: the sculpted figure baked by bake_husk.py, or the scripted one without it."""
+    if not build_baked(m, "husk", "hk"):
+        build_husk_scripted(m, warden)
+
+
+def build_stair_warden(m):
+    """The Stair-warden: the sculpted figure baked by bake_stair_warden.py (in several poses), or the scripted one without it."""
+    if not build_baked(m, "stairWarden", "wd"):
+        build_husk_scripted(m, warden=True)
+
+
+def build_husk_scripted(m, warden=False):
     """
     Warden Husk (and towering Stair-warden boss when warden=True):
     fluted stone-mail coat, layered pauldrons, hooded iron helm with glowing visor slit,
@@ -1068,6 +1125,8 @@ def build_baked(m, name, prefix):
     Add a model baked from sculpted sources (tools/blender/baked/<name>.json, written by a
     bake_*.py script): welded triangles in Everwake space, each with one of a palette of
     flat colours (a colour's "tag", if it has one, goes into its material's name: make_mat).
+    A file with "poses" (bake_stair_warden.py: the same vertices, placed otherwise) gives the
+    model a shape key for each (ModelBuilder.build_object).
     Returns False when there is no baked file.
     """
     path = os.path.join(BAKED_DIR, f"{name}.json")
@@ -1087,6 +1146,8 @@ def build_baked(m, name, prefix):
             continue
         f.material_index = slots[p]
         f.smooth = False
+    if data.get("poses"):
+        m.poses = {pose: [ev(*v) for v in at] for pose, at in data["poses"].items()}
     return True
 
 
@@ -2504,7 +2565,7 @@ def build_fish_shoal(m, still=False, variant=0):
 
 MODEL_SPECS = [
     ("player", "Creatures", lambda m: build_player(m)),
-    ("wolf", "Creatures", lambda m: build_canine(m, (104, 112, 118), (68, 74, 82), (144, 146, 142))),
+    ("wolf", "Creatures", build_wolf),
     ("hound", "Creatures", build_hound),
     ("boar", "Creatures", build_boar),
     ("skeleton", "Creatures", build_skeleton),
@@ -2516,7 +2577,7 @@ MODEL_SPECS = [
     ("ironKeeper", "Creatures", build_iron_keeper),
     ("stoneKeeper", "Creatures", build_stone_keeper),
     ("thornKeeper", "Creatures", build_thorn_keeper),
-    ("stairWarden", "Creatures", lambda m: build_husk(m, warden=True)),
+    ("stairWarden", "Creatures", build_stair_warden),
     ("pass", "Sites", lambda m: build_pass(m, held=True)),
     ("passOpen", "Sites", lambda m: build_pass(m, held=False)),
     ("ruins", "Sites", build_ruins),
@@ -2706,12 +2767,16 @@ def main():
             print("  !", p)
         sys.exit(1)
 
-    # 1. Export runtime GLB (all meshes at origin, Y-up, materials included; flat normals computed on load)
+    # 1. Export runtime GLB (all meshes at origin, Y-up, materials included; flat normals computed on load).
+    # Nothing here has a modifier, and applying them would drop the shape keys (the Stair-warden's poses).
     bpy.ops.export_scene.gltf(
         filepath=GLB_PATH,
         export_format='GLB',
         export_yup=True,
-        export_apply=True,
+        export_apply=False,
+        export_morph=True,
+        export_morph_normal=False,
+        export_morph_tangent=False,
         export_materials='EXPORT',
         export_normals=False,
         export_texcoords=False,

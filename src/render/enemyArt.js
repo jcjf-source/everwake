@@ -67,7 +67,13 @@ export function drawEnemies(ctx, view, enemies, { bodies = true, bars = true, ba
   const s = view.size;
   if (enemies.length === 0 || s < ENEMY_MIN_SIZE) return;
   for (const e of enemies) {
-    const c = hexToScreen(view, e.position);
+    let c = hexToScreen(view, e.position);
+    // One that walks (`e.motion`, render/enemyWalk.js) is drawn on its way, its bar with it; its rings lie on the hex it is going to.
+    if (e.motion) {
+      const a = hexToScreen(view, e.motion.from);
+      const b = hexToScreen(view, e.motion.to);
+      c = { x: a.x + (b.x - a.x) * e.motion.k, y: a.y + (b.y - a.y) * e.motion.k };
+    }
     // Round a 3D figure, the ring lies on the ground (its slab's top); round a drawn one it stands up as the figure does.
     const flat = !bodies && view.kind === 'tilt' ? hexPolygon(view, e.position, view.heightAt(e.position), 0.82) : null;
     if (e.elite) drawEliteRing(ctx, c, s, !bodies && view.kind === 'tilt' ? hexPolygon(view, e.position, view.heightAt(e.position), 0.97) : null);

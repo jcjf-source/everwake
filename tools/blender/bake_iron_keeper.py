@@ -299,16 +299,35 @@ def finish(parts, tris_for, floor, span, height, out_path, source_note, preview_
     `tag_of(name, rgb, centre)`, when given, returns None, or what to add to the palette entry of
     a face of part `name` with that palette colour and that centre (source space), such as
     {"tag": "cloak"}: the face gets a copy of its colour that carries it (build_models.py build_baked).
+    A part may be given a fourth item, for a figure that is baked in more than one pose
+    (bake_stair_warden.py): {pose: where the part is in it}, each a Matrix (the part is given in a
+    space of its own and set in place by it) or a list of points, one for each vertex of the mesh
+    (which is then not decimated here: tris_for[name] is None). "base" is the pose the figure is
+    written in; the others are written beside it ("poses") on the same triangles, and become the
+    model's shape keys (build_models.py build_baked). A part without a pose is where "base" has it.
     """
     verts, tris, feats, areas, where = [], [], [], [], []
-    for name, me, source in parts:
-        low_me = decimated(me, tris_for[name], f"{name}_low", (keep or {}).get(name, ()))
+    pose_names = []
+    for part in parts:
+        for pose in (part[3] if len(part) > 3 else {}):
+            if pose != "base" and pose not in pose_names:
+                pose_names.append(pose)
+    posed = {pose: [] for pose in pose_names}
+    for part in parts:
+        name, me, source = part[:3]
+        placed = part[3] if len(part) > 3 else None
+        low_me = me if tris_for.get(name) is None else decimated(me, tris_for[name], f"{name}_low", (keep or {}).get(name, ()))
         f, a = face_samples(low_me, source)
         zmin = min(v.co.z for v in low_me.vertices)
         kept = sum(1 for p in low_me.polygons if any((p.center - c).length < r for c, r in (keep or {}).get(name, ())))
         print(f"  {name:7s} {len(me.polygons):6d} -> {len(low_me.polygons):5d} tris ({kept} kept) | lowest z {zmin:+.3f} | mean rough {np.average(f[:, 3], weights=a):.2f} metal {np.average(f[:, 4], weights=a):.2f}")
         off = len(verts)
-        verts += [v.co.copy() for v in low_me.vertices]
+        local = [v.co.copy() for v in low_me.vertices]
+        at = lambda to: [to @ c for c in local] if isinstance(to, Matrix) else [Vector(c) for c in to]
+        base = at(placed["base"]) if placed else local
+        verts += base
+        for pose in pose_names:
+            posed[pose] += at(placed[pose]) if placed and pose in placed else base
         tris += [tuple(off + v for v in p.vertices) for p in low_me.polygons]
         feats.append(f)
         areas.append(a)
@@ -356,6 +375,10 @@ def finish(parts, tris_for, floor, span, height, out_path, source_note, preview_
         "verts": [[round(c, 4) for c in to_everwake(Vector((v.x, v.y, v.z - floor)), scale)] for v in verts],
         "tris": [[a, b, c, int(lab)] for (a, b, c), lab in zip(tris, labels)],
     }
+    if posed:
+        out["poses"] = {pose: [[round(c, 4) for c in to_everwake(Vector((v.x, v.y, v.z - floor)), scale)] for v in at] for pose, at in posed.items()}
+        for pose, at in posed.items():
+            print(f"  pose {pose:7s} lowest {min(v.z for v in at) - floor:+.3f}  top {max(v.z for v in at) - floor:.3f}  forward to {-min(v.y for v in at):.3f}")
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as fh:
         json.dump(out, fh, separators=(",", ":"))
@@ -364,9 +387,12 @@ def finish(parts, tris_for, floor, span, height, out_path, source_note, preview_
     if PREVIEW_DIR:
         for o in list(bpy.data.objects):
             bpy.data.objects.remove(o)
-        me = bpy.data.meshes.new("preview")
-        me.from_pydata([(v.x, v.y, v.z - floor) for v in verts], [], tris)
-        render_previews(me, plain, means, PREVIEW_DIR, preview_name)
+        for pose, at in [("", verts)] + list(posed.items()):
+            for o in list(bpy.data.objects):
+                bpy.data.objects.remove(o)
+            me = bpy.data.meshes.new("preview")
+            me.from_pydata([(v.x, v.y, v.z - floor) for v in at], [], tris)
+            render_previews(me, plain, means, PREVIEW_DIR, f"{preview_name}-{pose}" if pose else preview_name)
 
 
 def main():

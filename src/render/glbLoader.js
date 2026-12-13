@@ -6,9 +6,14 @@
  * BufferGeometry layout (`position`, `normal`, `color`, `aLeaf`, `aGlow`),
  * plus per-vertex roles (`0` static, `1` cloak, `2` cloak_dark, `3` lantern:
  * these three are tinted; `4` lamp, the rest of the lantern, and `5` trim, the
- * cloth's edging: these two only move) driven by Blender material names
- * (`__cloak`, `__cloak_dark`, `__lantern`, `__lamp`, `__trim`, and `__gNNN`
+ * cloth's edging: these two only move; `6` orbit, the Stair-warden's rune stones,
+ * which circle its head) driven by Blender material names
+ * (`__cloak`, `__cloak_dark`, `__lantern`, `__lamp`, `__trim`, `__orbit`, and `__gNNN`
  * for glow strength 0..1).
+ *
+ * A mesh with morph targets (Blender shape keys: the Stair-warden's poses) also
+ * gets `morphs`: `[{ name, delta }]`, each `delta` how far every vertex moves from
+ * `pos` in that pose, laid out as `pos` is.
  */
 
 const GLB_MAGIC = 0x46546c67; // 'glTF'
@@ -17,9 +22,31 @@ const CHUNK_BIN = 0x004e4942; // 'BIN\0'
 
 const TYPE_COUNTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 
-/** Read a glTF accessor into a typed array (handles byteOffset & byteStride). */
+/**
+ * Read a glTF accessor into a typed array (handles byteOffset & byteStride). A sparse accessor
+ * (Blender writes a morph target that moves few vertices as one) is filled in: zeros, or its
+ * buffer view, with the values it lists set over them.
+ */
 function readAccessor(gltf, bin, accessorIdx) {
   const acc = gltf.accessors[accessorIdx];
+  if (acc.sparse) {
+    const numComp = TYPE_COUNTS[acc.type];
+    const out = acc.bufferView === undefined
+      ? new Float32Array(acc.count * numComp)
+      : readPlain(gltf, bin, { ...acc, sparse: undefined });
+    const { count, indices, values } = acc.sparse;
+    const at = readPlain(gltf, bin, { bufferView: indices.bufferView, byteOffset: indices.byteOffset, componentType: indices.componentType, count, type: 'SCALAR' });
+    const to = readPlain(gltf, bin, { bufferView: values.bufferView, byteOffset: values.byteOffset, componentType: acc.componentType, count, type: acc.type });
+    for (let i = 0; i < count; i++) for (let c = 0; c < numComp; c++) out[at[i] * numComp + c] = to[i * numComp + c];
+    return out;
+  }
+  // (No buffer view at all: every value is 0, as for a morph target that moves none of a primitive's vertices.)
+  if (acc.bufferView === undefined) return new Float32Array(acc.count * TYPE_COUNTS[acc.type]);
+  return readPlain(gltf, bin, acc);
+}
+
+/** Read an accessor's own buffer view into a typed array. */
+function readPlain(gltf, bin, acc) {
   const bv = gltf.bufferViews[acc.bufferView];
   const numComp = TYPE_COUNTS[acc.type];
   if (!numComp) throw new Error(`unsupported glTF accessor type ${acc.type}`);
@@ -66,7 +93,7 @@ function readAccessor(gltf, bin, accessorIdx) {
   throw new Error(`unsupported glTF componentType ${acc.componentType}`);
 }
 
-/** Parse material color, roughness, metallic, glow (0..1), and role (0..5) from a glTF material. */
+/** Parse material color, roughness, metallic, glow (0..1), and role (0..6) from a glTF material. */
 function materialMeta(mat) {
   const name = mat?.name ?? '';
   const pbr = mat?.pbrMetallicRoughness;
@@ -83,6 +110,7 @@ function materialMeta(mat) {
     : name.includes('__lantern') ? 3
     : name.includes('__lamp') ? 4
     : name.includes('__trim') ? 5
+    : name.includes('__orbit') ? 6
     : 0;
   return { r: base[0], g: base[1], b: base[2], roughness, metallic, glow, role };
 }
@@ -110,7 +138,7 @@ function computeFlatNormals(pos) {
 
 /**
  * Parse a glTF 2.0 `.glb` ArrayBuffer / Uint8Array into a map of named mesh payloads:
- * `Map<string, { pos: Float32Array, nor: Float32Array, col: Float32Array, leaf: Float32Array, glow: Float32Array, role: Uint8Array }>`.
+ * `Map<string, { pos: Float32Array, nor: Float32Array, col: Float32Array, leaf: Float32Array, glow: Float32Array, role: Uint8Array, morphs?: Array<{ name: string, delta: Float32Array }> }>`.
  * @param {ArrayBuffer | Uint8Array} input
  */
 export function parseGlb(input) {
@@ -154,6 +182,10 @@ export function parseGlb(input) {
     const matArr = [];
     const glowArr = [];
     const roleArr = [];
+    // Morph targets: one array of moves for each, laid out as the positions are.
+    const targetNames = mesh.extras?.targetNames ?? [];
+    const targetCount = Math.max(0, ...(mesh.primitives ?? []).map((p) => p.targets?.length ?? 0));
+    const morphArr = Array.from({ length: targetCount }, () => []);
     let hasNormals = true;
 
     for (const prim of mesh.primitives ?? []) {
@@ -164,6 +196,7 @@ export function parseGlb(input) {
       const indices = prim.indices !== undefined ? readAccessor(gltf, bin, prim.indices) : null;
       const mat = prim.material !== undefined ? gltf.materials?.[prim.material] : null;
       const { r, g, b, roughness, metallic, glow, role } = materialMeta(mat);
+      const moves = morphArr.map((_, t) => (prim.targets?.[t]?.POSITION !== undefined ? readAccessor(gltf, bin, prim.targets[t].POSITION) : null));
       const rU8 = u8(roughness);
       const mU8 = u8(metallic);
       const gU8 = u8(glow);
@@ -177,6 +210,11 @@ export function parseGlb(input) {
         matArr.push(rU8, mU8);
         glowArr.push(gU8);
         roleArr.push(role);
+        for (let t = 0; t < targetCount; t++) {
+          const mv = moves[t];
+          if (mv) morphArr[t].push(mv[vi * 3], mv[vi * 3 + 1], mv[vi * 3 + 2]);
+          else morphArr[t].push(0, 0, 0);
+        }
       }
     }
 
@@ -219,6 +257,7 @@ export function parseGlb(input) {
       glow: new Uint8Array(glowArr),
       role: new Uint8Array(roleArr),
       shade,
+      ...(targetCount > 0 ? { morphs: morphArr.map((delta, t) => ({ name: targetNames[t] ?? `target${t}`, delta: new Float32Array(delta) })) } : null),
     });
   });
 

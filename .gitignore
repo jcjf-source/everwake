@@ -11,3 +11,6 @@ GBD.txt
 /Models/
 
 __pycache__/
+
+# Blender backup saves
+*.blend1
