@@ -129,55 +129,79 @@ export function fogKey(q, r) {
 let sprites; // undefined: not built yet; null: no canvas API (Node tests)
 
 function makeCanvas(px) {
-  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(px, px);
+  // A plain canvas where there is a page: every browser draws one onto another the same way.
   if (typeof document !== 'undefined') {
     const c = document.createElement('canvas');
     c.width = px;
     c.height = px;
     return c;
   }
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(px, px);
   return null;
 }
 
-/** A few cloud sprites: clusters of soft radial blobs. */
+/**
+ * One cloud sprite's pixels (RGBA, not premultiplied, `px` square): a cluster of soft round blobs,
+ * each pale on its upper left and dark on its underside.
+ *
+ * Worked out pixel by pixel, not painted with the canvas's radial gradients and `source-atop`:
+ * Firefox on Android drew those as solid white squares (2026-12-13), and this way every browser
+ * gets the same clouds. The sums are the ones the canvas did: blobs laid over one another, then
+ * the shade and the light laid over the cloud's colour only where there is cloud. Pure; unit tested.
+ * @param {number} v which sprite (0 … SPRITE_VARIANTS − 1)
+ * @param {number} [px]
+ * @returns {Uint8ClampedArray}
+ */
+export function cloudPixels(v, px = SPRITE_PX) {
+  const c = px / 2;
+  const blobs = 6;
+  const lobes = [];
+  for (let i = 0; i < blobs; i++) {
+    // Blobs cluster near the centre; outer ones are smaller.
+    const a = hashCoords(v, i, 1) * Math.PI * 2;
+    const dist = (i === 0 ? 0 : 0.1 + hashCoords(v, i, 2) * 0.16) * px;
+    lobes.push({
+      x: c + Math.cos(a) * dist,
+      y: c + Math.sin(a) * dist * 0.75, // a little flatter than tall
+      rad: px * (i === 0 ? 0.42 : 0.22 + hashCoords(v, i, 3) * 0.1),
+      alpha: i === 0 ? 0.42 : 0.24 + hashCoords(v, i, 4) * 0.14,
+    });
+  }
+  // A blob: full at its middle, 0.7 of that at 0.4 of its radius, nothing at its rim.
+  const blob = (t) => (t >= 1 ? 0 : t <= 0.4 ? 1 - 0.3 * (t / 0.4) : 0.7 * (1 - (t - 0.4) / 0.6));
+  const out = new Uint8ClampedArray(px * px * 4);
+  for (let y = 0; y < px; y++) {
+    for (let x = 0; x < px; x++) {
+      // (A pixel's middle, as the canvas samples it.)
+      const X = x + 0.5;
+      const Y = y + 0.5;
+      let clear = 1;
+      for (const l of lobes) clear *= 1 - l.alpha * blob(Math.hypot(X - l.x, Y - l.y) / l.rad);
+      const alpha = 1 - clear;
+      if (alpha <= 0) continue;
+      let [r, g, b] = MIST;
+      const wash = (cx, cy, rad, [wr, wg, wb], strength) => {
+        const k = strength * Math.max(0, 1 - Math.hypot(X - cx, Y - cy) / rad);
+        r += (wr - r) * k; g += (wg - g) * k; b += (wb - b) * k;
+      };
+      for (const l of lobes) wash(l.x + l.rad * 0.22, l.y + l.rad * 0.5, l.rad * 0.85, MIST_SHADE, SHADING.shade);
+      for (const l of lobes) wash(l.x - l.rad * 0.28, l.y - l.rad * 0.38, l.rad * 0.7, MIST_LIT, SHADING.lit);
+      const o = (y * px + x) * 4;
+      out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = alpha * 255;
+    }
+  }
+  return out;
+}
+
+/** A few cloud sprites (`cloudPixels`), built once. */
 function cloudSprites() {
   if (sprites !== undefined) return sprites;
   sprites = [];
   for (let v = 0; v < SPRITE_VARIANTS; v++) {
     const canvas = makeCanvas(SPRITE_PX);
-    if (!canvas) { sprites = null; return sprites; }
-    const g = canvas.getContext('2d');
-    const c = SPRITE_PX / 2;
-    const blobs = 6;
-    const lobes = [];
-    for (let i = 0; i < blobs; i++) {
-      // Blobs cluster near the centre; outer ones are smaller.
-      const a = hashCoords(v, i, 1) * Math.PI * 2;
-      const dist = (i === 0 ? 0 : 0.1 + hashCoords(v, i, 2) * 0.16) * SPRITE_PX;
-      const x = c + Math.cos(a) * dist;
-      const y = c + Math.sin(a) * dist * 0.75; // a little flatter than tall
-      const rad = SPRITE_PX * (i === 0 ? 0.42 : 0.22 + hashCoords(v, i, 3) * 0.1);
-      const alpha = i === 0 ? 0.42 : 0.24 + hashCoords(v, i, 4) * 0.14;
-      const grad = g.createRadialGradient(x, y, 0, x, y, rad);
-      grad.addColorStop(0, `rgba(${MIST[0]},${MIST[1]},${MIST[2]},${alpha})`);
-      grad.addColorStop(0.4, `rgba(${MIST[0]},${MIST[1]},${MIST[2]},${alpha * 0.7})`);
-      grad.addColorStop(1, `rgba(${MIST[0]},${MIST[1]},${MIST[2]},0)`);
-      g.fillStyle = grad;
-      g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-      lobes.push({ x, y, rad });
-    }
-    // Shading, only where there is cloud: each lobe pale on its upper left and dark on its underside.
-    g.globalCompositeOperation = 'source-atop';
-    const soft = (x, y, rad, [r, gr, b], alpha) => {
-      const grad = g.createRadialGradient(x, y, 0, x, y, rad);
-      grad.addColorStop(0, `rgba(${r},${gr},${b},${alpha})`);
-      grad.addColorStop(1, `rgba(${r},${gr},${b},0)`);
-      g.fillStyle = grad;
-      g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-    };
-    for (const { x, y, rad } of lobes) soft(x + rad * 0.22, y + rad * 0.5, rad * 0.85, MIST_SHADE, SHADING.shade);
-    for (const { x, y, rad } of lobes) soft(x - rad * 0.28, y - rad * 0.38, rad * 0.7, MIST_LIT, SHADING.lit);
-    g.globalCompositeOperation = 'source-over';
+    const g = canvas?.getContext('2d');
+    if (!g || typeof ImageData === 'undefined') { sprites = null; return sprites; }
+    g.putImageData(new ImageData(cloudPixels(v), SPRITE_PX, SPRITE_PX), 0, 0);
     sprites.push(canvas);
   }
   return sprites;

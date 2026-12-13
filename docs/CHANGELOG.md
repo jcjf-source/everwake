@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The fog's clouds in Firefox on Android
+- **The cloud banks at the edge of unknown ground are built pixel by pixel** (`render/fogArt.js` `cloudPixels`), not painted with the canvas's radial gradients and `source-atop`. Firefox on Android drew the painted ones as solid white squares with blue specks, which stacked into a blocky white wall over the unknown ground. The sums are the same, so the clouds look as they did elsewhere (against Chrome's painted sprites: alpha within 2 of 255, colour within about 5). The sprites are plain canvases where there is a page, not `OffscreenCanvas`.
+- **Not yet confirmed on the phone that showed it:** the cause is read from a screenshot and the code.
+
 ### The wanderer's legs walk (prototype)
 - **On a walk the wanderer steps**: each leg swings from the hip, bends at the knee as it comes forward, and keeps its boot near level at the ankle, with a push off the toe. One step a hex; the feet come together where the walk stops. Standing, in a fight, with `?move=off` or `?move=piece`, and under reduced motion, the legs hold still.
 - **There is no skeleton.** The figure shader turns the legs' vertices about three points (`render/glFigures.js` `STRIDE`, `LEG_GLSL`); `render/figureModels.js` `markSoft` marks the legs in the spare sign of `aSoft.z` (`LEGS`: the joints and where the legs lie, measured from the baked sculpt); `render/gait.js` gives the `stride` (phase and amount). The stride is one uniform (`uStride`), as there is one wanderer and the shader has no attribute to spare.
