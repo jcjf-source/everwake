@@ -11,6 +11,7 @@ This file records notable project changes, newest first. There are no releases y
 - **The arrival** starts at the title on such a screen: the picture-alone beat is for a picture that fills the panel (`ui/eventPanel.js playIntro`).
 - **Under it:** the short-screen block for the event panel in `css/hud-craft.css`; the rules that hid the picture are gone from `css/main.css`.
 - **A pick of cards shows the cards there** (a technique, one to master, to hone or to cut): each tile has its card small at the left, cut off under its name, with the tile's words beside it. They used to be titles alone.
+- **A name too long for a small pick card ends in "…"** (upright phone too): it used to be cut mid-letter, the ellipsis rule having no effect on the name band's grid (`css/polish.css`).
 - **Not changed:** the sanctuary report still drops its picture on a short screen.
 
 ### The sims: a whole game, faster, and a number tried without editing it

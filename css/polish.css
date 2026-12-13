@@ -64,8 +64,9 @@
   /* A card beside a tile's text on a phone (upright, or on its side): its name, picture and cost; the tile says the rest. */
   .event-pick--card .battle-card { --card-w: 6.4rem; }
   .event-pick--card .battle-card__about { display: none; }
-  /* A small card's name: the band's whole width, never broken mid-word. */
-  .event-pick--card .battle-card__name { font-size: max(calc(var(--card-w) * 0.105), 10px); padding-inline: calc(var(--card-w) * 0.03); margin-inline: calc(var(--card-w) * 0.04); overflow-wrap: normal; hyphens: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* A small card's name: the band's whole width, never broken mid-word; one too long ends in "…" (a block, not
+     the band's grid: a grid's text takes no ellipsis). */
+  .event-pick--card .battle-card__name { display: block; text-align: center; font-size: max(calc(var(--card-w) * 0.105), 10px); padding-inline: calc(var(--card-w) * 0.03); margin-inline: calc(var(--card-w) * 0.04); overflow-wrap: normal; hyphens: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 440px) {
   /* A phone: the mark goes into the row's corner, so the label and its chips have the width. */
