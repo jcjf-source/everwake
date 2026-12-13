@@ -5,6 +5,13 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### A scene's picture on a phone held sideways
+- **A scene keeps its picture on a short screen** (a phone on its side, 844×390; any window under 500px tall). It used to be hidden there. The picture now stands down the left third of the panel, the whole height, and the title, the story and the options are a column to its right; only that column scrolls, so the picture stays whole.
+- **Options are one column there** (two were too narrow beside the picture). A find or a way on shows its small picture at the left of its tile.
+- **The arrival** starts at the title on such a screen: the picture-alone beat is for a picture that fills the panel (`ui/eventPanel.js playIntro`).
+- **Under it:** the short-screen block for the event panel in `css/hud-craft.css`; the rules that hid the picture are gone from `css/main.css`.
+- **Not changed:** card picks still show titles without their cards on a short screen, and the sanctuary report still drops its picture there.
+
 ### The sims: a whole game, faster, and a number tried without editing it
 - **The expedition bots play for the game's goal.** Once a bot has the build for it, an expedition sets out for the nearest keep still held, and with two seals broken for the stair and its warden (`tools/sim/policy.mjs` `campaignGoal`). The report says what the expeditions set out for, the seals broken by each expedition, how the keeper and Stair-warden fights went, and the expedition the stair opened. Six expeditions are rarely enough: `npm run sim -- --expeditions 16`. `--no-endgame` plays as before.
 - **`npm run sim` is nearly four times as fast:** runs are played on every core up to 8 (`--threads`), and the explorer asks the Workshop what it wants once for each choice of target. The records are the same on any number of threads.

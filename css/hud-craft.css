@@ -927,15 +927,71 @@ button.wake-bar__home:disabled {
     padding-right: 2.1rem;
   }
 }
+/* A phone on its side (or any short window): too little height to put the words under the picture, and
+   width to spare. The picture stands down the left side, the whole height of the panel; the title, the
+   story and the options are a column to its right. */
 @media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
-  .event-dialog .world-dialog__form {
-    min-height: 0;
-    padding: 3.1rem 1rem 0.75rem;
+  .event-dialog,
+  .event-dialog[data-stage="pick"],
+  .event-dialog[data-stage="taken"] {
+    --art-w: clamp(10rem, 34vw, 19rem);
+    width: min(calc(100vw - 1.5rem), 58rem);
+  }
+  .event-dialog .world-dialog__form,
+  .event-dialog[data-stage="pick"] .world-dialog__form,
+  .event-dialog[data-stage="taken"] .world-dialog__form {
+    /* Centred by the margins below, not by justify-content: a column taller than the screen must still scroll to its top. */
+    justify-content: flex-start;
+    min-height: min(24rem, calc(100vh - 2rem));
+    min-height: min(24rem, calc(100dvh - 2rem));
+    padding: 0.55rem 0.9rem 0.55rem calc(var(--art-w) + 1rem);
+    /* The column scrolls, not the panel: the picture (placed against the panel) stays whole beside it. */
+    position: static;
+    max-height: calc(100vh - 1.5rem - 2px);
+    max-height: calc(100dvh - 1.5rem - 2px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .event-dialog, .event-dialog[data-intro] { overflow: hidden; }
+  .event-dialog .world-dialog__form > .event-intro-skip { left: calc(var(--art-w) + 1rem); right: 0.9rem; }
+  .event-dialog .world-dialog__form > h2 { margin-top: auto; }
+  .event-dialog .world-dialog__form::after { content: ""; margin-bottom: auto; }
+  .event-dialog h2 { margin-bottom: 0.3rem; }
+  .event-dialog h2::after { margin-top: 0.25rem; }
+  .event-dialog__text { margin-bottom: 0.45rem; }
+  .event-dialog .event-banner,
+  .event-dialog[data-stage="pick"] .event-banner,
+  .event-dialog[data-stage="taken"] .event-banner {
+    inset: 5px auto 5px 5px;
+    width: var(--art-w);
+    height: auto;
+  }
+  /* The scrim: a shade under the kicker, and the picture's right edge falling into the panel. */
+  .event-dialog .event-banner::after,
+  .event-dialog[data-stage="pick"] .event-banner::after,
+  .event-dialog[data-stage="taken"] .event-banner::after {
+    background:
+      linear-gradient(to right, transparent 72%, rgba(17, 23, 20, 0.7) 90%, #111714 100%),
+      linear-gradient(to bottom, rgba(9, 14, 12, 0.5) 0%, rgba(9, 14, 12, 0) 26%, rgba(9, 14, 12, 0) 78%, rgba(9, 14, 12, 0.4) 100%);
   }
   .event-banner__kicker {
     top: 0.55rem;
-    left: 0.75rem;
+    left: 0.6rem;
+    max-width: calc(100% - 1.2rem);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
+  /* One column of options beside the picture: two would be too narrow to read. */
+  .event-dialog .event-options { grid-template-columns: 1fr; gap: 0.35rem; }
+  /* A find or a way on: its picture small at the left of its tile, the words beside it. */
+  .event-pick--art { min-height: 0; row-gap: 0.15rem; display: grid; grid-template-columns: auto 1fr; grid-template-areas: "art head" "art body"; align-items: center; column-gap: 0.8rem; padding: 0.45rem 0.7rem; text-align: left; }
+  .event-pick--art .event-pick__head { grid-area: head; }
+  .event-pick--art .event-pick__art { grid-area: art; width: 3.6rem; height: 3.6rem; margin: 0; }
+  .event-pick--art .event-option__body { grid-area: body; gap: 0.15rem; }
+  .event-option:not(.event-pick) { padding-block: 0.3rem; }
+  /* The outcome holds the options' height so the panel does not jump, but never more than the screen has. */
+  .event-outcome:not([hidden]) { min-height: min(var(--options-h, 0px), calc(100vh - 9.5rem)); }
 }
 
 /* ================================================================ Narrow / Landscape tweaks */

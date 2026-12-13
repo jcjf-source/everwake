@@ -613,8 +613,9 @@ export function createEventPanel(el, handlers) {
     const toText = () => { step('text'); later(words + INTRO.after, endIntro); };
     const banner = el.dialog.querySelector('.event-banner');
     introOn = true;
-    // No picture to speak of (a phone on its side): start at the title.
-    if (withPicture && banner && banner.clientHeight > 40) {
+    // The picture alone first only where it fills the panel: beside the words (a phone on its side) the
+    // rest would be an empty column, so start at the title.
+    if (withPicture && banner && banner.clientHeight > 40 && banner.clientWidth > el.dialog.clientWidth * 0.6) {
       el.dialog.style.setProperty('--banner-h', `${banner.clientHeight}px`);
       el.dialog.style.setProperty('--intro-h', `${Math.max(banner.clientHeight, el.dialog.clientHeight - 12)}px`);
       step('banner');

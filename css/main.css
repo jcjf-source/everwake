@@ -2026,11 +2026,8 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
   .event-banner__kicker { left: 1rem; right: 1rem; font-size: var(--fs-xs); letter-spacing: 0.12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .event-option__mark { width: 2.2rem; height: 2.2rem; }
 }
-/* A phone on its side has no room for the picture: the line over the title stays. */
+/* A phone on its side: the picture stands beside the words (css/hud-craft.css), not over them. */
 @media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
-  .event-banner { height: auto; margin: 0 0 0.2rem; border: 0; background: none; overflow: visible; }
-  .event-banner::after, .event-banner__art { display: none; }
-  .event-banner__kicker { position: static; font-size: var(--fs-xs); }
   .event-option__mark { width: 2rem; height: 2rem; }
   .event-option__mark svg { width: 1.15rem; height: 1.15rem; }
 }
@@ -2042,10 +2039,6 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
 .event-dialog[data-stage="pick"] .event-banner, .event-dialog[data-stage="taken"] .event-banner { height: clamp(5.5rem, 13vh, 8rem); }
 @media (max-width: 620px) and (min-height: 501px) {
   .event-dialog[data-stage="pick"] .event-banner, .event-dialog[data-stage="taken"] .event-banner { height: 3.6rem; }
-}
-/* (The phone on its side again: its line over the title is all there is of the picture.) */
-@media (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
-  .event-dialog[data-stage="pick"] .event-banner, .event-dialog[data-stage="taken"] .event-banner { height: auto; }
 }
 .event-option--skip .event-option__body { flex: none; }
 /* Tiles turn a little as they are dealt (css/motion.css): that must never start a sideways scroll. */
