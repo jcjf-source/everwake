@@ -512,3 +512,28 @@ test('fogRings counts rings out from known hexes and stops at the limit', async 
     assert.equal(rings.get(fogKey(h.q, h.r)), d >= 1 && d <= 3 ? d : undefined);
   }
 });
+
+test('a cloud sprite is soft: clear at its edges, thick in the middle, never white, and with no hard steps', async () => {
+  const { cloudPixels } = await import('../src/render/fogArt.js');
+  const px = 128;
+  for (let v = 0; v < 4; v++) {
+    const d = cloudPixels(v, px);
+    assert.equal(d.length, px * px * 4);
+    const a = (x, y) => d[(y * px + x) * 4 + 3];
+    for (let i = 0; i < px; i++) {
+      assert.ok(a(i, 0) < 6 && a(i, px - 1) < 6 && a(0, i) < 6 && a(px - 1, i) < 6, `sprite ${v}: clear at its edge`);
+    }
+    assert.ok(a(px / 2, px / 2) > 120, `sprite ${v}: thick in the middle`);
+    let step = 0;
+    for (let y = 0; y < px; y++) {
+      for (let x = 0; x < px; x++) {
+        const o = (y * px + x) * 4;
+        if (d[o + 3] > 0) assert.ok(Math.max(d[o], d[o + 1], d[o + 2]) <= 216, `sprite ${v}: no brighter than the lit mist`);
+        if (x > 0) step = Math.max(step, Math.abs(a(x, y) - a(x - 1, y)));
+        if (y > 0) step = Math.max(step, Math.abs(a(x, y) - a(x, y - 1)));
+      }
+    }
+    assert.ok(step <= 8, `sprite ${v}: its thickness changes gently from pixel to pixel (${step})`);
+  }
+  assert.notDeepEqual(cloudPixels(0, px), cloudPixels(1, px), 'the sprites differ');
+});

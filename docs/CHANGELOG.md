@@ -5,6 +5,10 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The fog's clouds in Firefox on Android
+- **The cloud banks at the edge of unknown ground are built pixel by pixel** (`render/fogArt.js` `cloudPixels`), not painted with the canvas's radial gradients and `source-atop`. Firefox on Android drew the painted ones as solid white squares with blue specks, which stacked into a blocky white wall over the unknown ground. The sums are the same, so the clouds look as they did elsewhere (against Chrome's painted sprites: alpha within 2 of 255, colour within about 5). The sprites are plain canvases where there is a page, not `OffscreenCanvas`.
+- **Not yet confirmed on the phone that showed it:** the cause is read from a screenshot and the code.
+
 ### A scene's picture on a phone held sideways
 - **A scene keeps its picture on a short screen** (a phone on its side, 844×390; any window under 500px tall). It used to be hidden there. The picture now stands down the left third of the panel, the whole height, and the title, the story and the options are a column to its right; only that column scrolls, so the picture stays whole.
 - **Options are one column there** (two were too narrow beside the picture). A find or a way on shows its small picture at the left of its tile.
