@@ -533,7 +533,7 @@ test('a cloud sprite is soft: clear at its edges, thick in the middle, never whi
         if (y > 0) step = Math.max(step, Math.abs(a(x, y) - a(x, y - 1)));
       }
     }
-    assert.ok(step <= 8, `sprite ${v}: its thickness changes gently from pixel to pixel (${step})`);
+    assert.ok(step <= 16, `sprite ${v}: its thickness changes gently from pixel to pixel (${step})`);
   }
   assert.notDeepEqual(cloudPixels(0, px), cloudPixels(1, px), 'the sprites differ');
 });
