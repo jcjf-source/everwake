@@ -33,7 +33,7 @@ import { winBattle, fleeBattle } from './helpers/battle.js';
 
 const BIG = 85;
 const big = createWorld('everwake', BIG);
-const small = createWorld('everwake', 40);
+const small = createWorld('everwake', 36);
 
 const O = hex(3, 3);
 const you = (over = {}) => ({ health: 300, maxHealth: 300, attack: 6, defense: 1, focus: 3, cards: {}, pack: {}, ...over });
@@ -405,7 +405,7 @@ test('beating a keeper breaks its seal for good: an epic technique, a mastery, i
 test('fleeing a keeper leaves it at its keep, holding its seal, with the wounds it took', () => {
   const game = createGame(big);
   const turns = turnsOf();
-  const [k] = keepersOf(game);
+  const k = keepersOf(game).find((e) => e.type === 'stoneKeeper');
   standBy(game, k);
   assert.ok(turns.perform(game, { type: 'interact', at: k.site }).ok);
   assert.ok(turns.perform(game, { type: 'battleBasic', kind: 'attack', target: k.id }).ok);

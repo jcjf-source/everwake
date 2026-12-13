@@ -5,6 +5,23 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Hound walks heavier
+- **Its legs go round half as fast:** one footfall a hex in place of two (`WALKERS.hound.rounds` 1 → 0.5, `render/enemyWalk.js`), so each foot comes down about every 0.8 seconds at the wanderer's pace. It crosses the map as fast as before.
+- **It gathers way and settles more slowly** (`ENEMY_WALK.ease` 90 → 130 ms, `settle` 140 → 170 ms).
+- **Known:** its feet slide further than they did (the sculpt's stride is a third of a hex). The unit tests pass; not watched in the browser.
+
+### A new Thorn-keeper, with a block and an aim
+- **The Thorn-keeper is the new sculpt** (`Models/thornKeeper/thornkeeper-v6.glb`): hooded and antlered in a green cloak, a pale blank face, a thorn spear in its right hand and a round woven shield on its left, in place of the one with the club and the bark shield. It stands taller for its antlers (its health bar sits at 1.87; the hood's top is about where it was), and nothing on it glows.
+- **It blocks:** when it knits itself closed (its guard) it takes one step forward and brings the shield round in front of its body.
+- **It aims:** when it means to strike it draws back onto its right foot, lifts the spear hand beside its head and levels the spear over the shoulder, pointed at the wanderer's chest. The spear tips forward beside the body on the way up, through three poses between.
+- **How:** `tools/blender/bake_thorn_keeper.py` is rewritten the Stair-warden's way: seven poses on the same triangles (`base`, `sway`, `block`, `up1` to `up3`, `aim`), about 4,850 triangles in 28 colours. `STANCES.thornKeeper` (`render/figureModels.js`) is the track and `BATTLE_STANCES.thornKeeper` (`render/figurePlace.js`) says which pose a fight asks for. The dials for both poses are `BLOCK` and `AIM` at the top of the bake.
+- **To look at it:** `node tools/browser/gallery.mjs <out.png> "keys=thornKeeper&size=230&stance=<-1 … 1>&turn=0"` (−1 the block, 0 standing, 1 the aim), or the bake's `--preview <dir>`.
+- **Known:** on the way up to the aim the wrist is bent hard for a moment (the hand turns the spear over without letting go); the end of the shaft passes close to the right antler in the aim; the shield's weave is coarse at this size. The intent badge sits above the antlers, near the top of the battle scene. Seen in posed frames and one battle screenshot, not in motion.
+
+### An enemy about to land a heavy blow stands still
+- **The heavy pose no longer bounces.** An enemy whose blow would take a third of your health used to strain forward and settle several times a second, swelling as it went. It now holds its place: further out and towards you, larger and reddened, as before (`render/figurePlace.js` `poseAt`). The number over its head still beats, and its health bar still glows.
+- **Not seen in the browser:** the unit tests pass; the battle was not watched.
+
 ### The model showcase shows the walks
 - **The Wanderer and the Hound walk** in the model showcase (`tools/browser/mockups/models/`): a Walk switch in the top bar walks them on the spot in their cards, and the inspector has the same switch with a pace slider (a tenth of the game's pace to one and a half times it). Models that walk carry a `walk` tag.
 - **They are the game's walks**, not copies: the wanderer's carriage comes from `render/gait.js` (given a glide along a row of hexes) and its legs, arms and staff from the figure shader's own GLSL (`render/glFigures.js` now exports it as `WALK_GLSL`); the Hound's comes from `render/enemyWalk.js` and `stanceWeights`. Turned off, the wanderer walks to the end of its hex and the Hound slows to a stop, as in the game.

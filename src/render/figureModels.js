@@ -393,6 +393,9 @@ export const STANCES = Object.freeze({
     swaySeconds: 6,
     ease: 7,
   }),
+  // The Thorn-keeper: −1 a step forward behind its shield; 1 its spear up beside the head and levelled at the
+  // wanderer, lifted there through `up1` to `up3` (tools/blender/bake_thorn_keeper.py prints this line).
+  thornKeeper: Object.freeze({ track: Object.freeze([[-1, 'block'], [0, null], [0.25, 'up1'], [0.5, 'up2'], [0.75, 'up3'], [1, 'aim']]), sway: 'sway', swaySeconds: 6, ease: 7 }),
   // The adder lies coiled and idles (tools/blender/bake_adder.py prints this line).
   adder: Object.freeze({ track: Object.freeze([[0, null]]), sway: 'sway', swaySeconds: 4.8, ease: 7 }),
   // The Hound stands, idles and walks (tools/blender/bake_hound.py prints this line).

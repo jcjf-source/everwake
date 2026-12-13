@@ -124,7 +124,7 @@ export function sanctuaryPieces(sanctuary) {
  */
 export const ENEMY_MODEL_TOP = Object.freeze({
   wolf: 0.74, hound: 1.28, boar: 0.71, skeleton: 1.12, adder: 0.52, crows: 0.97, bear: 0.84, wisp: 1.11, husk: 1.2, stairWarden: 1.84,
-  ironKeeper: 1.48, stoneKeeper: 1.48, thornKeeper: 1.46,
+  ironKeeper: 1.48, stoneKeeper: 1.48, thornKeeper: 1.87,
 });
 
 /** The scene position of a hex's centre (hex sizes). */
@@ -438,7 +438,7 @@ const BATTLE_FACING = Object.freeze({ player: 0, enemy: Math.PI });
 /** How much of its idle life the wanderer keeps in a fight (`Figure.rest`). */
 export const BATTLE_REST = 0.35;
 /** The battle is a stage: its figures stand larger than on the map. */
-export const BATTLE_SCALE = 1.45;
+export const BATTLE_SCALE = 1.5;
 
 /**
  * How an enemy carries itself for what it means to do (ui/battleText.js
@@ -448,7 +448,7 @@ export const BATTLE_SCALE = 1.45;
  * and up; `turn`: turned aside; `tint`), and how it moves while motion is
  * allowed (see `poseAt`).
  *  - attack: a step towards you and out of the line, feinting;
- *  - heavy: further out and towards you, larger, reddened, straining to go;
+ *  - heavy: further out and towards you, larger, reddened, and still;
  *    (neither tips towards you: a whole sculpt tipped over its feet looked silly);
  *  - windUp: drawn back and low, trembling: the spring before the blow;
  *  - channel: swelling and brightening as it draws in light;
@@ -477,12 +477,15 @@ export const BATTLE_POSES = Object.freeze({
  * Models with stances of their own (figureModels.js `STANCES`: the model itself changes pose), and the
  * stance each battle pose asks of them (a place on the model's track; any other pose: 0, standing).
  * The Stair-warden: −1, stepped forward behind its shield, when it guards; 1, drawn back with the
- * hammer lifted, when it means to strike. In such a stance the model does the stepping and the
+ * hammer lifted, when it means to strike. The Thorn-keeper: −1, a step forward with its shield before
+ * it, when it guards (its "knit"); 1, its spear raised and levelled at the wanderer, when it means to
+ * strike. In such a stance the model does the stepping and the
  * leaning, so the figure is not also moved, tipped or squashed for the pose (`battleFigures`): it
  * keeps the pose's tint and its swelling.
  */
 export const BATTLE_STANCES = Object.freeze({
   stairWarden: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
+  thornKeeper: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
 });
 
 /**
@@ -503,8 +506,6 @@ export function poseAt(name, t = 0, motion = false, { progress = 0, phase = 0 } 
   if (!motion) return o;
   switch (name) {
     case 'attack': o.fwd += 0.05 * Math.max(0, w(3)); break;
-    // Straining forward and settling, faster than anything else on the field.
-    case 'heavy': o.fwd += 0.07 * Math.max(0, w(6)); o.sy *= 1 + 0.03 * w(6); break;
     case 'windUp': o.side += 0.022 * w(26); o.sy *= 1 + 0.03 * w(4); o.fwd -= 0.03 * (1 + w(4)); break;
     case 'channel': { const k = 1 + 0.05 * (0.5 + progress) * w(5 + 6 * progress); o.sx *= k; o.sy *= k; o.up += 0.04 * progress * (1 + w(3)); break; }
     case 'circle': {
@@ -517,7 +518,7 @@ export function poseAt(name, t = 0, motion = false, { progress = 0, phase = 0 } 
     }
     case 'open': o.lean += 0.07 * w(2.2); o.side += 0.04 * w(1.1); break;
     case 'roar': o.sy *= 1 + 0.06 * Math.max(0, w(7)); o.lean += 0.03 * w(7); break;
-    default: break; // a counter and a guard are still: that is the point of them
+    default: break; // a counter and a guard are still: that is the point of them; a heavy blow holds its place too
   }
   return o;
 }
@@ -536,7 +537,11 @@ export function poseAt(name, t = 0, motion = false, { progress = 0, phase = 0 } 
  * @param {{ t?: number, motion?: boolean }} [live] the time (seconds) and whether anything may move
  */
 export function battleFigures(groundY, player, enemies, struck = new Map(), { t = 0, motion = false, lunges = new Map(), falls = new Map() } = {}) {
-  const one = (key, who, h, turn, lamp, pose = null, poseName = 'idle') => {
+  const playerW = hexWorld(player);
+  const aimEnemy = enemies.length ? hexWorld(enemies[0].at) : null;
+  const playerTurn = aimEnemy ? facingTurn(aimEnemy.x - playerW.x, aimEnemy.z - playerW.z) : BATTLE_FACING.player;
+
+  const one = (key, who, h, toward, turn, lamp, pose = null, poseName = 'idle') => {
     const c = hexWorld(h);
     const p = struck.get(who);
     const kick = p === undefined ? 0 : Math.sin(Math.PI * Math.min(1, p)) * 0.14;
@@ -544,16 +549,22 @@ export function battleFigures(groundY, player, enemies, struck = new Map(), { t 
     const surge = lp === undefined ? 0 : Math.sin(Math.PI * Math.min(1, lp)) * 0.34;
     const fp = falls.get(who);
     const sink = fp === undefined ? 0 : fp * fp;
-    const back = turn === 0 ? -1 : 1; // away from the other side
+    // Unit vector pointing toward the opposing side; perpendicular moves "side" out of the line.
+    const dx = toward ? toward.x - c.x : Math.cos(turn);
+    const dz = toward ? toward.z - c.z : -Math.sin(turn);
+    const dist = Math.hypot(dx, dz) || 1;
+    const ux = dx / dist;
+    const uz = dz / dist;
     let o = pose ?? poseAt('idle');
     // A model that takes the stance itself is not also moved or tipped for it; it may still swell.
     const stance = BATTLE_STANCES[key] ? BATTLE_STANCES[key][poseName] ?? 0 : null;
     if (stance) o = { ...o, fwd: 0, side: 0, up: 0, lean: 0, turn: 0, sx: Math.max(1, o.sx), sy: Math.max(1, o.sy) };
+    const fwd = o.fwd + surge - kick;
     return {
       key,
-      x: c.x + back * (kick - o.fwd - surge),
+      x: c.x + ux * fwd + uz * o.side,
       y: groundY(h) + o.up - sink * 0.42,
-      z: c.z + o.side,
+      z: c.z + uz * fwd - ux * o.side,
       turn: turn + o.turn,
       veil: sink * 0.7,
       lit: o.lit * (1 - sink * 0.5),
@@ -572,7 +583,114 @@ export function battleFigures(groundY, player, enemies, struck = new Map(), { t 
     };
   };
   return [
-    one('player', 'player', player, BATTLE_FACING.player, true),
-    ...enemies.map((e, i) => one(e.type, e.id, e.at, BATTLE_FACING.enemy, false, poseAt(e.pose ?? 'idle', t, motion, { progress: e.progress ?? 0, phase: i * 1.9 }), e.pose ?? 'idle')),
+    one('player', 'player', player, aimEnemy, playerTurn, true),
+    ...enemies.map((e, i) => {
+      const ew = hexWorld(e.at);
+      const turn = facingTurn(playerW.x - ew.x, playerW.z - ew.z);
+      return one(e.type, e.id, e.at, playerW, turn, false, poseAt(e.pose ?? 'idle', t, motion, { progress: e.progress ?? 0, phase: i * 1.9 }), e.pose ?? 'idle');
+    }),
   ];
+}
+
+/** Where a site standing directly on the fight's own hex is staged behind the enemy wedge. */
+const STAGE_BACKDROP_HEX = Object.freeze({ q: 3, r: -2 });
+
+/**
+ * 3D landmark models standing around a battle (ruins, shrines, camps, passes,
+ * anomalies, waystones, sanctuary), sampled from the real world around `origin`.
+ * A site on the encounter's own clearing is staged just behind the wedge so it
+ * frames the clash without clipping the fighters. Pure, so it can be tested
+ * without WebGL.
+ */
+export function battleBackdropFigures(tiles, groundY, { origin = null, poiAt = null, sanctuary = null, bare = () => false } = {}) {
+  const figures = [];
+  const clearings = [];
+  if (!origin) return { figures, clearings };
+
+  let stagedUsed = false;
+  const placedKeys = new Set();
+
+  const addSite = (h, p, staged = false) => {
+    const m = siteModel(p);
+    const c = hexWorld(h);
+    const ox = staged ? 0 : m.centred ? 0 : m.great ? KEEP_OFFSET.x : SITE_OFFSET.x;
+    const oz = staged ? 0 : m.centred ? 0 : m.great ? KEEP_OFFSET.z : SITE_OFFSET.z;
+    const x = c.x + ox;
+    const z = c.z + oz;
+    const y = groundY(h);
+    const bright = m.dim ? 0.65 : 1;
+    figures.push({
+      key: m.key,
+      x,
+      y,
+      z,
+      turn: 0,
+      veil: 0,
+      lit: m.lit,
+      bright: bright * (m.glow ?? 1),
+      ghost: false,
+      lamp: m.lit > 0,
+      scale: staged ? 1.3 : 1.15,
+    });
+    clearings.push({ at: h, x, z, radius: SITE_CLEARING * 1.35 });
+
+    // If it's a ruin, also place its surrounding wall & column pieces where they don't intrude on the fighting clearing.
+    if (m.ring && p.poi?.ring?.length) {
+      const shiftedPoi = { ...p.poi, q: h.q, r: h.r, ring: p.poi.ring.map((rh) => ({ q: h.q + (rh.q - p.poi.q), r: h.r + (rh.r - p.poi.r) })) };
+      for (const piece of ruinPieces(shiftedPoi)) {
+        if (bare(piece.at)) continue;
+        figures.push({
+          key: piece.key,
+          x: piece.x,
+          y: groundY(piece.at),
+          z: piece.z,
+          turn: piece.turn,
+          veil: 0,
+          lit: 0,
+          bright,
+          ghost: false,
+          lamp: false,
+          scale: 1.15,
+        });
+        clearings.push({ at: piece.at, x: piece.x, z: piece.z, radius: RUIN_RING.clearing });
+      }
+    }
+  };
+
+  for (const h of tiles) {
+    // Keep landmark checks within a sensible scenic radius of the arena.
+    const dist = Math.max(Math.abs(h.q), Math.abs(h.r), Math.abs(h.q + h.r));
+    if (dist > 6) continue;
+    const w = { q: origin.q + h.q, r: origin.r + h.r };
+
+    if (sanctuary && w.q === sanctuary.q && w.r === sanctuary.r && !bare(h)) {
+      const c = hexWorld(h);
+      figures.push({ key: 'sanctuary', x: c.x, y: groundY(h), z: c.z, turn: 0, veil: 0, lit: 1, bright: 1, ghost: false, lamp: true, scale: 1.15 });
+      clearings.push({ at: h, x: c.x, z: c.z, radius: 0.9 });
+      for (const piece of sanctuaryPieces(h)) {
+        if (bare(piece.at)) continue;
+        figures.push({ key: piece.key, x: piece.x, y: groundY(piece.at), z: piece.z, turn: piece.turn, veil: 0, lit: piece.key === 'sanctuaryBrazier' ? 1 : 0, bright: 1, ghost: false, lamp: piece.key === 'sanctuaryBrazier', scale: 1.15 });
+        clearings.push({ at: piece.at, x: piece.x, z: piece.z, radius: SANCTUARY_RING.clearing });
+      }
+      continue;
+    }
+
+    const p = poiAt?.(w) ?? null;
+    if (!p) continue;
+    const pk = `${w.q},${w.r}`;
+    if (placedKeys.has(pk)) continue;
+    placedKeys.add(pk);
+
+    if (bare(h)) {
+      // Stage the encounter's own landmark right behind the enemy wedge.
+      if (!stagedUsed) {
+        stagedUsed = true;
+        addSite(STAGE_BACKDROP_HEX, p, true);
+      }
+    } else {
+      addSite(h, p, false);
+    }
+  }
+
+  return { figures, clearings };
 }

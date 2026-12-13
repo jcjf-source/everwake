@@ -51,8 +51,10 @@
  */
 import { attachCanvasSurface } from '../render/canvasSurface.js';
 import { hexToScreen, screenToHex } from '../render/gridView.js';
-import { drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTiltView, lineupTiltGround, nameLiftOf, LINEUP_PLAYER } from '../render/battleArt.js';
-import { hexEquals } from '../world/hex.js';
+import { BASE_HEX_SIZE } from '../render/camera.js';
+import { project } from '../render/tiltView.js';
+import { battleTileAt, drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTiltView, lineupTiltGround, nameLiftOf, LINEUP_PLAYER } from '../render/battleArt.js';
+import { hexEquals, hexToPixel } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
 import {
   actionOf, battleAttackButton, battleGuardButton, battleSkillButton, battleGlow, battleWeapon, battleKeepButton, battleKindleButton, battlePlays, battleEnemies, battleThreat, battleHandButtons, battlePouchButtons, battleBasicButtons,
@@ -179,7 +181,10 @@ export function createBattlePanel(el, handlers, report) {
     if (!el.dialog.open || !gl) { ambient = false; return; }
     const fps = handlers.quality?.()?.ambientFps ?? 30;
     if (ambientDue(at, fps)) {
-      try { gl.render(now() / 1000); } catch (err) { report(err, 'Render failed'); }
+      try {
+        const ws = handlers.scene?.()?.weatherState?.();
+        gl.render(now() / 1000, ws === undefined ? undefined : ws);
+      } catch (err) { report(err, 'Render failed'); }
     }
     requestAnimationFrame(breathe);
   }
@@ -197,14 +202,17 @@ export function createBattlePanel(el, handlers, report) {
     const width = Math.min(PLATE_MAX, Math.round(s * Math.sqrt(3) * 0.96));
     let low = false;
     const put = (node, at) => {
-      const c = hexToScreen(view, at);
+      const c = view.kind === 'tilt'
+        ? (() => { const pix = hexToPixel(at, BASE_HEX_SIZE); return project(view, pix.x, pix.y, view.heightAt(at)); })()
+        : { ...hexToScreen(view, at), s: 1 };
+      const sc = c.s ?? 1;
       node.style.width = `${width}px`;
-      // Under the hex: a tilted hex is shallower on screen.
-      const under = s * (view.kind === 'tilt' ? 0.74 : 1.02);
+      // Under the hex: a tilted hex is shallower on screen (scaled by perspective depth).
+      const under = s * sc * (view.kind === 'tilt' ? 0.56 : 1.02);
       node.style.transform = `translate(${Math.round(c.x - width / 2)}px, ${Math.round(c.y + under)}px)`;
       // Its name over its head (css/battle.css --lift).
       if (node !== el.you) {
-        const lift = nameLiftOf(s, node.dataset.type, view.kind === 'tilt');
+        const lift = nameLiftOf(s * sc, node.dataset.type, view.kind === 'tilt');
         if (lift > c.y - 18) low = true;
         node.style.setProperty('--lift', `${Math.round(under + lift)}px`);
       }
@@ -259,7 +267,20 @@ export function createBattlePanel(el, handlers, report) {
         lastLiving = enemies;
       }
       syncSlots(enemies);
-      frozen = { enemies, ground: sc.tileAt(sc.battle.origin()) };
+      const worldOrigin = sc.battle.origin();
+      frozen = {
+        enemies,
+        ground: sc.tileAt(worldOrigin),
+        worldOrigin,
+        worldTileAt: sc.tileAt,
+        worldHas: sc.has ?? null,
+        poiAt: sc.poiAt ?? null,
+        sanctuary: sc.sanctuary ?? null,
+        weather: sc.weather ?? 'clear',
+        weatherStateFn: sc.weatherState ?? null,
+        wakeBand: sc.wakeBand ?? 0,
+        turn: sc.turn,
+      };
       // What is shown (or dragged), done on a copy: the marks under the enemies, what would still come at you, what a counter sends back.
       const look = lookOf(sc.battle);
       const threat = battleThreat(sc.battle, look.p);
@@ -286,7 +307,8 @@ export function createBattlePanel(el, handlers, report) {
     const line = lineupTiles(slots.length);
     const g = terrain3d();
     const cover = coverOf();
-    lastView = g ? lineupTiltView(line, width, height, plateRoom, data.ground.terrain, cover, titleEl ? Math.max(0, titleEl.getBoundingClientRect().bottom - el.canvas.getBoundingClientRect().top) : 0) : lineupView(line, width, height, plateRoom, cover);
+    const tileAt = battleTileAt(data.ground, data.worldOrigin, data.worldTileAt, data.worldHas);
+    lastView = g ? lineupTiltView(line, width, height, plateRoom, data.ground.terrain, cover, titleEl ? Math.max(0, titleEl.getBoundingClientRect().bottom - el.canvas.getBoundingClientRect().top) : 0, slots.length, tileAt) : lineupView(line, width, height, plateRoom, cover);
     placePlates(lastView);
     // A plate grown past its room (an intent on three lines, a row more of statuses) would run under the belt or the bar:
     // the line is lifted to clear it, for the rest of the fight. (Where the line can go no higher, lifting changes nothing, and is left.)
@@ -297,9 +319,10 @@ export function createBattlePanel(el, handlers, report) {
       if (over > 0 && over < plateOver) { plateOver = over; plateRoom += over; surface.requestRepaint(); } else { plateDirty = false; plateOver = Infinity; }
     }
     drawBattle(ctx, {
-      width, height, view: lastView, ...data, slots, hovered, aim: rim,
+      width, height, view: lastView, ...data, tileAt, slots, hovered, aim: rim,
       tiles: g ? lineupTiltGround(lastView, line) : lineupGround(lastView, width, height, line),
       gl: g, t: now() / 1000, motion,
+      weatherState: g?.hasWeather ? (data.weatherStateFn?.() ?? null) : null,
       fx: fxVis,
       fxExtra,
     });
@@ -1088,7 +1111,13 @@ export function createBattlePanel(el, handlers, report) {
     if (foe) {
       select(foe.id);
       showToast(`${foe.label} · ${ENEMY_TYPES[foe.type].behaviour}`);
-    } else if (hexEquals(h, LINEUP_PLAYER)) showToast(describeBattleStatus(sc.battle));
+    } else if (lastView) {
+      const r = el.canvas.getBoundingClientRect();
+      const you = hexToScreen(lastView, LINEUP_PLAYER);
+      if (Math.hypot(e.clientX - r.left - you.x, e.clientY - r.top - you.y) <= lastView.size * 1.1) {
+        showToast(describeBattleStatus(sc.battle));
+      }
+    }
   });
   el.canvas.addEventListener('pointermove', (e) => {
     const h = hexOf(e);

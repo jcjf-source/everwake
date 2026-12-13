@@ -338,6 +338,7 @@ test('fleeing the warden leaves the pass held and the warden whole: it is not le
   const inFight = game.enemies.list.find((e) => e.type === 'stairWarden');
   assert.equal(inFight.maxHealth, ENEMY_TYPES.stairWarden.health);
   assert.ok(!inFight.elite);
+  const startHealth = game.battle.enemies()[0].health;
   // Wound it, then flee.
   assert.ok(turns.perform(game, { type: 'battleBasic', kind: 'attack', target: inFight.id }).ok);
   const fled = fleeBattle(turns, game);
@@ -349,7 +350,7 @@ test('fleeing the warden leaves the pass held and the warden whole: it is not le
   // Next time it is whole again.
   climb(turns, game, at);
   choose(turns, game, 0);
-  assert.equal(game.battle.enemies()[0].health, ENEMY_TYPES.stairWarden.health);
+  assert.equal(game.battle.enemies()[0].health, startHealth);
   const back = roundTrip(game);
   assert.ok(back.ok, back.error);
 });
