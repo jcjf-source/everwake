@@ -184,7 +184,10 @@ function markLantern(geo, role = null) {
  * x, the cloth below the waist (the tunic's skirt, the cloak behind) and its pale edging, 0 at the waist to 1 at the hem
  *    (it trails a walk and stirs in the wind);
  * y, the hood, 0 at the collar to 1 above it (it turns to look about at rest).
- * The legs, pack, staff and lantern are left alone. `role`: the GLB's roles (glbLoader.js); the built model has none.
+ * The pack and staff are left alone. `role`: the GLB's roles (glbLoader.js); the built model has none.
+ * z below 0 marks a leg (the GLB only; `LEGS`): −1 on a leg, less towards the middle of the body, where the
+ * two meet. The shader swings each from its hip, knee and ankle on a walk (glFigures.js `STRIDE`), and
+ * tells left from right, and thigh from shin from foot, by where the vertex is.
  */
 function markSoft(geo, role = null) {
   const pos = geo.getAttribute('position');
@@ -205,10 +208,44 @@ function markSoft(geo, role = null) {
     }
   }
   if (lantern) for (let i = 0; i < pos.count; i++) soft[i * 3 + 2] = lantern[i];
+  if (role) {
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i); const z = pos.getZ(i);
+      // What is neither cloth nor lantern, below the hips and between the hands: the legs and boots.
+      // (The lantern hand hangs just outside the left boot's toe; the staff stands outside the right.)
+      if (role[i] !== 0 || soft[i * 3] + soft[i * 3 + 1] + soft[i * 3 + 2] > 0) continue;
+      if (y >= LEGS.hip.y || z <= LEGS.outer[0] || z >= LEGS.outer[1] || (y > LEGS.handBelow && z < LEGS.hand)) continue;
+      const k = Math.min(1, Math.max(0, (Math.abs(z - LEGS.mid) - LEGS.inner[0]) / (LEGS.inner[1] - LEGS.inner[0])));
+      soft[i * 3 + 2] = -k;
+    }
+  }
   delete geo.userData.lantern;
   geo.setAttribute('aSoft', new THREE.BufferAttribute(soft, 3));
   return geo;
 }
+/**
+ * The wanderer's legs (model space; x forward, y up, z to its right), for `markSoft` and the figure
+ * shader (glFigures.js). Measured from the baked sculpt: after a new bake, look at them again.
+ *  - `hip`, `knee`, `ankle`: the joints, as x and y (each leg's are at the same height and depth);
+ *  - `thigh`, `shin`, `foot`: the heights each joint's bend is spread over ([all of it below, none of it above]);
+ *  - `mid`: the z between the legs (the figure stands a little to its left of its own middle);
+ *  - `inner`: how far from `mid` a leg starts and is all leg (between the two, the cloth panel that hangs
+ *    between the legs holds still);
+ *  - `outer`: the z the legs lie between; `hand`, `handBelow`: the lantern hand, outside the left boot.
+ */
+export const LEGS = Object.freeze({
+  hip: Object.freeze({ x: 0.0, y: 0.3 }),
+  knee: Object.freeze({ x: 0.0, y: 0.185 }),
+  ankle: Object.freeze({ x: -0.005, y: 0.045 }),
+  thigh: Object.freeze([0.24, 0.3]),
+  shin: Object.freeze([0.165, 0.205]),
+  foot: Object.freeze([0.035, 0.06]),
+  mid: -0.015,
+  inner: Object.freeze([0.012, 0.03]),
+  outer: Object.freeze([-0.152, 0.127]),
+  hand: -0.135,
+  handBelow: 0.26,
+});
 /** The heights the wanderer's soft parts run between (model space; `markSoft`). */
 export const SOFT = Object.freeze({ waist: 0.37, hem: 0.12, collar: 0.56, crown: 0.66 });
 

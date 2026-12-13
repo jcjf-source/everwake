@@ -66,6 +66,8 @@ export const GAIT = Object.freeze({
   trailSide: 0.012, // how far it swings out on a turn, per rad/s
   trailMax: 0.09,
   trailSpring: { w: 10, z: 0.3 }, // cloth: it swings on past and settles when the walk stops
+  strideHexes: 2, // hexes to one turn of the legs (2: a step a hex; 1: two steps a hex, as the bob has)
+  strideEase: 9, // how fast the legs take up a walk and come to rest (per second)
   pace: 2.6, // hexes a second at a walk on open ground (travel.js stepDelay 360 ms + motion.js margin 30); main.js passes the real one
 });
 
@@ -115,9 +117,13 @@ export function footfall(phase, pace = 1) {
 /**
  * @typedef {{ lift: number, lean: number, sx: number, sy: number, turn: number,
  *   swing: { fwd: number, side: number }, trail: { back: number, side: number }, rest: number,
+ *   stride: { phase: number, amount: number },
  *   settling: boolean, landed: object | null }} Pose
  *   `trail`: how far the cloak's hem hangs behind and to the side (model units);
- *   `rest`: 1 standing still, 0 at a walk.
+ *   `rest`: 1 standing still, 0 at a walk;
+ *   `stride`: the legs' walk (glFigures.js `STRIDE`): `phase`, radians, a turn of the circle every
+ *   GAIT.strideHexes hexes (a turn is two steps: the right leg leads at 0, the left half a turn behind),
+ *   and `amount`, 0 standing to 1 at full pace.
  */
 
 /**
@@ -136,6 +142,7 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
   const swingS = { x: 0, v: 0 };
   const trailB = { x: 0, v: 0 };
   const trailS = { x: 0, v: 0 };
+  const stride = { hexes: 0, phase: 0, amount: 0 }; // `hexes`: how far it has walked, in hexes (kept small)
   let last = null; // { now, p: flat point, speed, phase, turn }
 
   /**
@@ -204,6 +211,22 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
       trailS.x = clamp(trailS.x, -GAIT.trailMax, GAIT.trailMax);
     }
 
+    // The legs walk a step a hex (GAIT.strideHexes), and are together where the walk stops: a hex's middle
+    // is a whole or a half turn, and both stand with the feet side by side.
+    if (weight) {
+      if (glide) {
+        let whole = Math.floor(stride.hexes + 1e-6);
+        if (last?.glide && phase < last.phase - 0.5) whole += 1;
+        stride.hexes = (whole % (2 * GAIT.strideHexes)) + phase;
+      } else if (last?.glide) {
+        stride.hexes = Math.round(stride.hexes) % (2 * GAIT.strideHexes);
+      }
+      stride.phase = (2 * Math.PI * stride.hexes / GAIT.strideHexes) % (2 * Math.PI);
+      const want = glide ? clamp(Math.max(pace, byHand ? 0.8 : 0), 0, 1) : 0;
+      stride.amount += (want - stride.amount) * Math.min(1, dt * GAIT.strideEase);
+      if (!glide && stride.amount < 0.002) stride.amount = 0;
+    }
+
     // A landing: the phase wrapped past the end of a hex, or the glide just ended.
     let landed = null;
     if (piece && last) {
@@ -215,6 +238,7 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
       || Math.abs(lean.x) + Math.abs(lean.v) * 0.1 > 0.002
       || Math.abs(swingF.x) + Math.abs(swingS.x) + (Math.abs(swingF.v) + Math.abs(swingS.v)) * 0.1 > 0.004
       || Math.abs(trailB.x) + Math.abs(trailS.x) + (Math.abs(trailB.v) + Math.abs(trailS.v)) * 0.1 > 0.0008
+      || stride.amount > 0
       || Math.abs(wrapAngle(facing - turn.x)) > 0.004;
 
     last = { now, p, speed, phase, glide };
@@ -227,6 +251,7 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
       swing: { fwd: swingF.x, side: swingS.x },
       trail: { back: trailB.x, side: trailS.x },
       rest: glide ? 0 : 1 - clamp(pace * 2, 0, 1),
+      stride: { phase: stride.phase, amount: stride.amount },
       settling,
       landed,
     };
@@ -237,6 +262,7 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
     lean.x = 0; lean.v = 0; turn.x = NaN; turn.v = 0;
     swingF.x = 0; swingF.v = 0; swingS.x = 0; swingS.v = 0;
     trailB.x = 0; trailB.v = 0; trailS.x = 0; trailS.v = 0;
+    stride.hexes = 0; stride.phase = 0; stride.amount = 0;
     last = null;
   }
 

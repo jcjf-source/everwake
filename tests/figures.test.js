@@ -6,7 +6,7 @@ import { FOG } from '../src/world/mapMemory.js';
 import { BASE_HEX_SIZE } from '../src/render/camera.js';
 import { createTiltView, project } from '../src/render/tiltView.js';
 import { readFileSync } from 'node:fs';
-import { MODEL_KEYS, buildModel, MODEL_SCALE, SOFT } from '../src/render/figureModels.js';
+import { MODEL_KEYS, buildModel, MODEL_SCALE, SOFT, LEGS } from '../src/render/figureModels.js';
 import { parseGlb } from '../src/render/glbLoader.js';
 import {
   mapFigures, battleFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
@@ -325,4 +325,28 @@ test('the sanctuary occupies 7 hexes: its central plaza plus six surrounding arc
   const cleared = new Set(clearings.map((c) => `${c.at.q},${c.at.r}`));
   assert.ok(cleared.has('0,0'));
   for (const h of ringHexes) assert.ok(cleared.has(h), `neighbour ${h} cleared`);
+});
+
+test("the wanderer's legs: both are marked to walk, below the hips, and nothing else is", () => {
+  const geo = buildModel('player:moss:amber');
+  const pos = geo.attributes.position;
+  const soft = geo.attributes.aSoft;
+  const { role } = parseGlb(readFileSync(new URL('../assets/models/everwake-figures.glb', import.meta.url))).get('player');
+  let left = 0; let right = 0; let whole = 0; let boots = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const w = soft.getZ(i);
+    if (w >= 0) continue;
+    const y = pos.getY(i); const z = pos.getZ(i);
+    assert.ok(w >= -1 && role[i] === 0, 'a leg is neither cloth nor lantern');
+    assert.equal(soft.getX(i) + soft.getY(i), 0, 'nor hem nor hood');
+    assert.ok(y < LEGS.hip.y, 'below the hips');
+    assert.ok(z > LEGS.outer[0] && z < LEGS.outer[1], 'between the lantern hand and the staff');
+    if (z > LEGS.mid) right++; else left++;
+    if (w === -1) whole++;
+    if (y < LEGS.foot[0]) boots++;
+  }
+  assert.ok(left > 300 && right > 300, `both legs (${left}, ${right})`);
+  assert.ok(whole > 0.9 * (left + right), 'nearly all of it is wholly leg');
+  assert.ok(boots > 100, 'down to the boots');
+  assert.ok(LEGS.hip.y > LEGS.knee.y && LEGS.knee.y > LEGS.ankle.y && LEGS.ankle.y > 0, 'hip over knee over ankle');
 });
