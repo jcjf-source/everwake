@@ -44,6 +44,8 @@ const TICK_MS = 60;
 const MASTER = 0.6;
 /** Recorded tracks: their level, the seconds a crossfade takes, and how long before a calm track's end the next one starts. */
 const TRACK_LEVEL = 0.8;
+/** How much of the music is left under ground (`setInside`). */
+const INSIDE_LEVEL = 0.3;
 const TRACK_FADE = 4;
 const TRACK_HANDOVER = 6;
 
@@ -84,12 +86,15 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
     if (!ctx) return;
     const t = ctx.currentTime;
     out.gain.cancelScheduledValues(t);
-    out.gain.setTargetAtTime(on && !live ? MASTER * level() : 0, t, seconds);
+    const far = inside ? INSIDE_LEVEL : 1;
+    out.gain.setTargetAtTime(on && !live ? MASTER * level() * far : 0, t, seconds);
     if (trackOut) {
       trackOut.gain.cancelScheduledValues(t);
-      trackOut.gain.setTargetAtTime(on ? TRACK_LEVEL * level() : 0, t, seconds);
+      trackOut.gain.setTargetAtTime(on ? TRACK_LEVEL * level() * far : 0, t, seconds);
     }
   }
+  /** Under ground (`setInside`): the music steps back, and the cave is heard. */
+  let inside = false;
   let mood = { id: 'sanctuary', intensity: 0 };
   let ctx = null;
   let out = null;
@@ -446,6 +451,12 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       // It loops at the menu, and plays out once when it lingers.
       if (p) p.el.loop = !lingering;
       if (unlocked) syncTracks();
+    },
+    /** Under ground (true: inside a cave) the music is heard from far off, at INSIDE_LEVEL of itself; it comes back on the way out. */
+    setInside(next) {
+      if (inside === !!next) return;
+      inside = !!next;
+      if (on) settle(next ? 0.9 : 0.5);
     },
     /** The Hound is hunting the player (true) or not: its track plays in place of the calm and the high ones while it is. Only matters where there is a Hound track. */
     setHound(next) {

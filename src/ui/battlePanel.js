@@ -280,6 +280,9 @@ export function createBattlePanel(el, handlers, report) {
         weatherStateFn: sc.weatherState ?? null,
         wakeBand: sc.wakeBand ?? 0,
         turn: sc.turn,
+        // A fight under ground (main.js): how far the day's light is shut out, and the lantern as the light to see by.
+        inside: sc.inside ?? 0,
+        lamp: sc.lamp ?? null,
       };
       // What is shown (or dragged), done on a copy: the marks under the enemies, what would still come at you, what a counter sends back.
       const look = lookOf(sc.battle);

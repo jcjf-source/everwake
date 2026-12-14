@@ -1,6 +1,6 @@
 # Ruins and caves as their own spaces: compiled ideas
 
-Compiled 2026-12-14 from six research passes: the current code, architecture options, prior art in other games, ruin interiors, cave interiors, and the crossing itself (transition, camera, light, sound, UI). This is an ideas document, not a plan. Stages 0 and 1 of section 2 are built since (sections 11 and 12); nothing else here is.
+Compiled 2026-12-14 from six research passes: the current code, architecture options, prior art in other games, ruin interiors, cave interiors, and the crossing itself (transition, camera, light, sound, UI). This is an ideas document, not a plan. Stages 0, 1 and 3 of section 2 are built since, for caves (sections 11, 12 and 13); nothing else here is.
 
 Costs: **S** about a day, reusing an existing piece. **M** a few days, a new module and tests. **L** a week or more, touching the save, the renderer or the turn pipeline. **[new]** marks lore or rules that are not in the repo today.
 
@@ -436,3 +436,33 @@ Caves are walked into in the game. How it works is in `docs/TECHNICAL.md` ("Cave
 - On a phone the cave shares the middle of the screen with the Pack and Log buttons; a chamber can sit under them. The camera may want to sit lower inside (stage 3).
 - A fight inside shows the outdoor backdrop of the cave's door. It needs its own (stage 3).
 - The pace question of section 9 was answered for turns: a step inside costs none, so a cave takes the one turn it always did and the balance sim's clock is as it was. Whether the walk itself is worth making is still open: nobody has played it by hand.
+
+## 13. Stage 3 as built, for caves (2026-12-14)
+
+Built before stage 2 (ruins), so it covers caves only. How it works is in `docs/TECHNICAL.md` ("Cave interiors: feel"); this is what was decided and found. Ideas used: 11, 12, 14 to 19, 23 to 26, 34, 35, and 8 in part.
+
+**Decided in building**
+
+- **Sight is by line of sight, not a radius.** Idea 19 gave the numbers (2, and 4 with the Lantern). A plain radius of 4 showed most of a small cave through the rock from its mouth, so rock stops the light. The walls of lit floor are shown with it, so lit floor never borders the unknown.
+- **The unknown is rock.** Section 11 found the low dark slab "the wrong way up". Unknown hexes now stand as high as the walls, and the land's cloud banks are left out, so a passage not yet seen is one more piece of wall.
+- **Darkness hides nothing that is known.** Remembered floor stays drawn, dim. Only ground never seen is dark.
+- **A tap into the dark walks towards it,** to the nearest seen floor. Without this, two hexes of sight meant a tap every two steps on exactly the right hex.
+- **The crossing takes its action under black.** Enter and Leave fade first, then the turn is taken, then the cave is shown. Nothing of the rules waits on the picture: bots and tests take the same actions with no veil.
+- **The weather outside is still heard,** dulled (idea 23), and thunder with it, with no flash (idea 35).
+- **The journal says how far in, the site says it after.** Nothing is kept per cave beyond that line: stage 5 is still where persistence would start.
+
+**Found**
+
+- The fuzz was unchanged by the new sight: 20 caves gone into, 617 saves made inside restored, 91 forks, no failures.
+- On a phone-size screen the cave with two hexes of sight sat under the Log button. The wanderer now stands in the middle of what the side columns leave free; the browser check passes there with touch taps.
+- A fight in the cave's light reads well with the wanderer's lantern as the only strong light.
+
+**Not built from this stage's ideas**
+
+- A "Brighter interiors" setting (33), depth pips (28), mist and motes (21), a pool of other lights (22), turning the map on entry (17: the mouth is already at the foot).
+- The way home line as the way out (27): the mouth has its arch mark and the place card.
+
+**Open**
+
+- Nobody has heard the sounds or played it by hand. Two hexes of sight without the Lantern is the number most likely to need changing.
+- Ruins (stage 2) will need their own wall and floor terrain, light grade and echo; the hooks (`frame.inside`, `unknownHeight`, `lamp`, `ambience.set({ inside })`) take numbers, not a cave.

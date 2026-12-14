@@ -220,7 +220,12 @@ async function boot() {
   /** The weather drawn now: out in the wilds, the real weather, or the red sky of a Wakestorm coming (systems/wakestorm.js); at the sanctuary, clear. */
   const weatherNow = () => {
     if (weatherParam) return weatherParam;
-    if (game?.expedition?.status !== 'active' || game.interior) return 'clear'; // (no weather under ground)
+    if (game?.interior) return 'clear'; // (no weather under ground)
+    return skyNow();
+  };
+  /** The weather out in the open now, wherever the wanderer is: under ground it is still heard (audio/ambience.js). */
+  const skyNow = () => {
+    if (game?.expedition?.status !== 'active') return 'clear';
     return game.expedition.wakestorm && !game.expedition.wakestorm.struck ? 'wakestorm' : weatherOf(game).kind;
   };
   let qualityStorage = null;
@@ -377,7 +382,10 @@ async function boot() {
   // shorthands for the current game's parts, not separate state.
   let game, world, player, memory;
   // The wanderer's look (render/wandererLook.js) is drawn from the game in hand.
-  const { setWandererLook } = await import('./render/wandererLook.js');
+  const { setWandererLook, wandererColours } = await import('./render/wandererLook.js');
+  // Going into a cave and coming out of one (ui/caveVeil.js), and the ground a fight inside is drawn on.
+  const { createCaveVeil, caveCoverMs } = await import('./ui/caveVeil.js');
+  const { caveArenaTile } = await import('./world/interiorGen.js');
   function useGame(next) {
     game = next;
     ({ world, player, memory } = next);
@@ -397,7 +405,18 @@ async function boot() {
   const INSIDE_LIGHT = 0.6;
   /** The pace of a step inside: rock underfoot. */
   const INSIDE_MOVE_COST = 2;
+  /** The camera inside: closer than on the land (hexes across the screen), and lower (render/tiltView.js TILT_SQUASH is the land's). */
+  const INSIDE_CAMERA = Object.freeze({ hexesAcross: 7, squash: 0.52 });
+  /** The lantern inside, where it is the light to see by (render/glFigures.js): it reaches as far as the wanderer sees. */
+  const insideLamp = () => ({ reach: interior.sightInside(game), power: 1.7 });
+  /** Steps taken inside caves (which foot a step sounds: a step there is not a turn). */
+  let insideSteps = 0;
+  /** A cave is being gone into or come out of (ui/caveVeil.js): nothing else is taken meanwhile. */
+  let crossingCave = false;
+  const caveVeil = createCaveVeil(document.getElementById('cave-veil'), { motion: () => motion });
   const NOTHING = () => null;
+  /** The ground of a fight inside the cave at `at`, as a world's `tileAt` about the fight's `origin` (ui/battlePanel.js). */
+  const insideArena = (origin, at) => (w) => caveArenaTile(w.q - origin.q, w.r - origin.r, (at.q * 73856093) ^ (at.r * 19349663));
   // Saving (Task 13, systems/saveSlot.js): the saved world is loaded if it
   // can be. A damaged save is held (`damaged`) and never written over until
   // the player chooses on the recovery screen; meanwhile a throwaway world
@@ -598,6 +617,7 @@ async function boot() {
       turn: game.clock.turn,
       kept: keptCount() - was.kept,
       inBattle: was.inBattle,
+      steps: action?.type === 'interiorMove' ? insideSteps++ : 0,
     }));
     // A tier is a first when no expedition before this one reached it (this one is in the history only once it has ended).
     const tier = events.find((e) => e.type === 'tierEntered');
@@ -643,7 +663,8 @@ async function boot() {
   function mainView(width, height) {
     if (!tilted) return camera.cameraToView(cam, width, height);
     const sp = spaceOf();
-    return tilt.createTiltView(cam, width, height, tilt.makeHeightAt(sp.has, sp.tileAt, sp.memory), sp.has);
+    // (Under ground the unknown is rock: it stands as high as the walls.)
+    return tilt.createTiltView(cam, width, height, tilt.makeHeightAt(sp.has, sp.tileAt, sp.memory, game.interior ? tilt.INSIDE_UNKNOWN_HEIGHT : undefined), sp.has);
   }
 
   // Larger-world pass: the token glides one hex at a time (render/motion.js). A move of one hex
@@ -768,8 +789,8 @@ async function boot() {
         usable: falling ? [] : options.filter((x) => x.kind === 'interact').map((x) => x.o.at),
         enemies: cave ? [] : enemiesNow(now),
         walked: debugWalked ? sp.memory.isWalked : null,
-        // Under ground: the day's light mostly shut out, and the rock drawn as flat-topped slabs with nothing standing on it.
-        ...(cave ? { inside: INSIDE_LIGHT, bare: () => true } : {}),
+        // Under ground: the day's light mostly shut out, the unknown as rock, and the lantern the light to see by.
+        ...(cave ? { inside: INSIDE_LIGHT, unknownHeight: tilt.INSIDE_UNKNOWN_HEIGHT, lamp: insideLamp() } : {}),
       };
       if (gl) {
         Object.assign(frame, figureArt.mapFigures(frame));
@@ -974,8 +995,8 @@ async function boot() {
       const share = glide.followShare(Math.min(64, now - mine.last));
       mine.last = now;
       const m = glideAt(now);
-      const to = camera.centerOnHex(cam, standing());
-      const from = m ? camera.centerOnHex(cam, m.from) : to;
+      const to = centredOn(cam, standing());
+      const from = m ? centredOn(cam, m.from) : to;
       const k = m ? m.k : 1;
       const target = camera.clampCamera({ ...cam, x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k });
       const dx = target.x - cam.x;
@@ -1015,18 +1036,42 @@ async function boot() {
     const under = height - hudBottom.getBoundingClientRect().top + view.size;
     const myBottom = Math.min(height * 0.45, Math.max(my, under));
     if (c.x < mx || c.x > width - mx || c.y < my || c.y > height - myBottom) {
-      if (!camGlide) glideCamera(camera.centerOnHex(cam, standing()));
+      if (!camGlide) glideCamera(centredOn(cam, standing()));
     }
+  }
+
+  /**
+   * The camera `c` centred on hex `h`. Inside a cave the wanderer is not put in the middle of the screen, where
+   * the Pack and Log buttons stand beside them on a phone, but in the middle of what the HUD's side columns leave
+   * (render/tiltView.js insideFocus).
+   */
+  function centredOn(c, h) {
+    if (!game.interior) return camera.centerOnHex(c, h);
+    const { width, height } = surface.getSize();
+    const box = canvas.getBoundingClientRect();
+    const edge = (id, side) => { const r = document.getElementById(id)?.getBoundingClientRect(); return r && r.width ? r[side] - box.left : null; };
+    const f = tilt.insideFocus(width, height, Math.max(edge('pack-button', 'right') ?? 0, edge('log-button', 'right') ?? 0), edge('recenter', 'left') ?? width);
+    if (!tilted) {
+      const on = camera.centerOnHex(c, h);
+      return camera.clampCamera({ ...on, x: on.x - (f.x - width / 2) / on.zoom, y: on.y });
+    }
+    const sp = spaceOf();
+    return tilt.centerHexAt(c, width, height, tilt.makeHeightAt(sp.has, sp.tileAt, sp.memory, tilt.INSIDE_UNKNOWN_HEIGHT), h, f.x, f.y);
   }
 
   // Going into a cave, coming out of one, or loading a game inside one (systems/interior.js): the map turns to
   // the other space. The camera kept for the land is put by and taken up again; the cave has its own, closer in,
   // with the mouth at the foot of the screen. Called at the top of every refresh; nothing happens while the space is the same.
   let spaceKey = null;
+  let spaceSynced = false;
   let landCam = null;
   function syncSpace() {
     const key = game.interior ? `${world.seed}:${game.interior.at.q},${game.interior.at.r}` : null;
     if (key === spaceKey) return;
+    // A change of place nobody pressed a button for (a cave left be from its scene): out of the dark, plainly.
+    // Not the first look at a loaded game, nor a fall, which has its own dark.
+    if (spaceSynced && !crossingCave && !pendingEnd) caveVeil.flash();
+    spaceSynced = true;
     travel.stop({ silent: true });
     Object.assign(ui, { hovered: null, selected: null, preview: null, noWay: null, travelTarget: null, towards: null });
     camGlide = null;
@@ -1034,9 +1079,10 @@ async function boot() {
     if (key) {
       if (!spaceKey) landCam = cam;
       const { width, height } = surface.getSize();
-      cam = camera.centerOnHex(camera.createCamera({
-        zoom: camera.initialZoom(width, height, { hexesAcross: 7 }),
+      cam = centredOn(camera.createCamera({
+        zoom: camera.initialZoom(width, height, { hexesAcross: INSIDE_CAMERA.hexesAcross }),
         bounds: camera.gridWorldBounds(caveNow().radius),
+        squash: INSIDE_CAMERA.squash,
       }), standing());
     } else {
       cam = camera.centerOnHex(landCam ?? cam, player.position);
@@ -1162,17 +1208,22 @@ async function boot() {
     if (!ambience) return;
     const menuUp = !!document.getElementById('start-dialog')?.open;
     const w = !menuUp && game.expedition.status === 'active' ? game.expedition.wakestorm : null;
+    // (Under ground the weather is the one outside, heard through the rock, under the cave's own drip and air.)
+    const inside = !menuUp && !!game.interior;
     ambience.set({
-      weather: menuUp ? 'clear' : weatherNow(),
+      weather: menuUp ? 'clear' : weatherParam ?? skyNow(),
       storm: w && !w.struck ? { left: w.left, warn: WAKESTORM_WARN } : null,
       duck: !!game.battle,
+      inside,
     });
+    music.setInside(inside);
   }
   // Thunder follows the lightning drawn in a storm (render/weatherArt.js lightningAt: the same clock),
   // a little after the flash, by how far off it fell. It sounds with reduced motion too, when nothing flashes.
   let thunderPeriod = null;
   setInterval(() => {
-    if (weatherNow() !== 'storm' || document.getElementById('start-dialog')?.open) return;
+    // (Under ground nothing flashes, but the thunder is still heard, dulled: the ambience muffles it.)
+    if ((weatherParam ?? skyNow()) !== 'storm' || document.getElementById('start-dialog')?.open) return;
     const strike = weatherArt.lightningAt(performance.now() / 1000);
     if (!strike || strike.period === thunderPeriod) return;
     thunderPeriod = strike.period;
@@ -1592,7 +1643,13 @@ async function boot() {
     const inside = game.interior;
     Object.assign(ui, { preview: null, noWay: null });
     if (travel.active) { travel.stop(); return; } // (its `stopped` event refreshes)
-    const known = !!h && inside.memory.isKnown(h);
+    let known = !!h && inside.memory.isKnown(h);
+    // A tap into the dark is a wish to go that way: the seen floor nearest it, if that is nearer than here.
+    if (h && !known) {
+      const d = (x) => hexDistance(x, h);
+      const nearer = cave.floor.filter((x) => inside.memory.isKnown(x) && d(x) < d(inside.position)).sort((a, b) => d(a) - d(b) || hexDistance(a, inside.position) - hexDistance(b, inside.position))[0];
+      if (nearer) { h = nearer; known = true; }
+    }
     ui.selected = h;
     if (!h) readoutText = interiorText.INSIDE_HINT;
     else if (hexEquals(h, inside.position) || !known || !cave.isWalkable(h)) {
@@ -1613,6 +1670,7 @@ async function boot() {
   }
 
   function handleTap(h) {
+    if (crossingCave) return;
     if (game.interior) { handleInsideTap(h); return; }
     const { stop, action } = decideTap(
       groundOf(game),
@@ -1669,10 +1727,10 @@ async function boot() {
         updateCamera((tilted ? tilt.zoomAtTilt : camera.zoomAt)(cam, factor, width / 2, height / 2, width, height));
       },
       onRecenter() {
-        updateCamera(camera.centerOnHex(cam, standing()));
+        updateCamera(centredOn(cam, standing()));
       },
       onWait() {
-        if (travel.active) return; // the button is disabled while travelling
+        if (travel.active || crossingCave) return; // the button is disabled while travelling
         const result = act({ type: 'wait' });
         if (result.ok) {
           ui.noWay = null;
@@ -1684,26 +1742,88 @@ async function boot() {
         // Buttons are rebuilt on every refresh, so `index` names a current
         // option; the action is still validated by the turn pipeline.
         const option = contextOptions()[index];
-        if (!option) return;
-        const { kind, o } = option;
-        const result = act(actionFor(option));
-        ui.preview = null;
-        ui.noWay = null;
-        ui.selected = o.at ?? null;
-        if (result.ok) readoutText = clockText.describeEvents(lastEvents);
-        else if (kind === 'gather') readoutText = gatherText.describeGatherRefused(result.reason, labelOf(o.at));
-        else if (kind === 'interact') readoutText = poiText.describeInteractRefused(result.reason, labelOf(o.at));
-        else if (kind === 'return') readoutText = expeditionText.describeReturnRefused(result.reason);
-        else if (kind === 'probe') readoutText = anomalyText.describeProbeRefused(result.reason);
-        else if (kind === 'camp') readoutText = 'You cannot make camp now';
-        else if (kind === 'leave') readoutText = interiorText.describeLeaveRefused(result.reason);
-        else if (kind === 'searchLead' || kind === 'recoverRemains') readoutText = leadText.describeLeadRefused(kind, result.reason);
-        else if (kind === 'secureInsight') readoutText = expeditionText.describeSecureRefused(result.reason);
-        else readoutText = combatText.describeCombatRefused(kind, result.reason);
-        refresh();
+        if (!option || crossingCave) return;
+        // Going into a cave, or coming out of one, is done in the dark of its crossing (ui/caveVeil.js).
+        if ((option.kind === 'interact' && option.o.enters && !option.o.guard) || option.kind === 'leave') { crossCave(option); return; }
+        takeOption(option);
       },
     },
   );
+
+  /** Take a context option through the turn pipeline, and say what came of it. */
+  function takeOption(option) {
+    const { kind, o } = option;
+    const result = act(actionFor(option));
+    ui.preview = null;
+    ui.noWay = null;
+    ui.selected = o.at ?? null;
+    if (result.ok) readoutText = clockText.describeEvents(lastEvents);
+    else if (kind === 'gather') readoutText = gatherText.describeGatherRefused(result.reason, labelOf(o.at));
+    else if (kind === 'interact') readoutText = poiText.describeInteractRefused(result.reason, labelOf(o.at));
+    else if (kind === 'return') readoutText = expeditionText.describeReturnRefused(result.reason);
+    else if (kind === 'probe') readoutText = anomalyText.describeProbeRefused(result.reason);
+    else if (kind === 'camp') readoutText = 'You cannot make camp now';
+    else if (kind === 'leave') readoutText = interiorText.describeLeaveRefused(result.reason);
+    else if (kind === 'searchLead' || kind === 'recoverRemains') readoutText = leadText.describeLeadRefused(kind, result.reason);
+    else if (kind === 'secureInsight') readoutText = expeditionText.describeSecureRefused(result.reason);
+    else readoutText = combatText.describeCombatRefused(kind, result.reason);
+    refresh();
+    return result;
+  }
+
+  /**
+   * Going into a cave or coming out of one (`option`: the Enter or the Leave button's). The screen goes dark
+   * first, the camera closing on the cave's mouth on the way in; the action is taken and the map turned to the
+   * other place unseen; then the way in shows the cave's name and opens from the wanderer's lantern, and the way
+   * out clears warm and fast. Nothing else is taken meanwhile.
+   */
+  async function crossCave(option) {
+    crossingCave = true;
+    try {
+      travel.stop({ silent: true });
+      const goingIn = option.kind === 'interact';
+      const from = cam;
+      let pushing = goingIn && motion;
+      if (pushing) {
+        // The push into the dark: as a fall's close-in (render/fall.js), aimed at the mouth.
+        camGlide = null;
+        camFollow = null;
+        const centre = camera.centerOnHex(cam, option.o.at);
+        const timing = { zoom: caveCoverMs(true) * 1.15 };
+        const start = performance.now();
+        const tick = () => {
+          if (!pushing) return;
+          setCamera(camera.clampCamera(fallArt.fallCamera(from, centre, performance.now() - start, timing)));
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }
+      await caveVeil.cover({ quick: !goingIn });
+      // (The land's camera is put by as it was before the push.)
+      pushing = false;
+      cam = from;
+      takeOption(option);
+      if (goingIn && game.interior && !game.scene && !game.battle && game.expedition.status === 'active') {
+        const told = lastEvents.find((e) => e.type === 'interiorEntered');
+        sfx?.play('caveIn');
+        const { width, height } = surface.getSize();
+        const at = hexToScreen(mainView(width, height), standing());
+        const box = canvas.getBoundingClientRect();
+        const light = wandererColours().light;
+        await caveVeil.arrive(
+          interiorText.arrivalCard({ name: caveName(), rooms: caveNow().rooms, lantern: !!told?.lantern }),
+          { x: box.left + at.x, y: box.top + at.y - mainView(width, height).size * 0.5 },
+          [(light >> 16) & 255, (light >> 8) & 255, light & 255],
+        );
+      } else if (!goingIn && !game.interior) await caveVeil.bloom();
+      else await caveVeil.flash();
+    } catch (err) {
+      report(err, 'Crossing failed');
+      caveVeil.flash();
+    } finally {
+      crossingCave = false;
+    }
+  }
 
   const wakeBar = createWakeBar({
     root: document.getElementById('wake-bar'),
@@ -1860,10 +1980,16 @@ async function boot() {
     {
       scene: () => (game.battle ? {
         battle: game.battle,
-        tileAt: world.tileAt,
-        has: world.has,
-        poiAt: poiInfo,
-        sanctuary: world.sanctuary,
+        // A fight inside a cave (systems/interior.js) is drawn in a chamber of it: floor round the lines, rock
+        // beyond, the cave's light, and nothing of the land (world/interiorGen.js caveArenaTile).
+        ...(game.interior ? {
+          tileAt: insideArena(game.battle.origin(), game.interior.at),
+          has: () => true,
+          poiAt: NOTHING,
+          sanctuary: null,
+          inside: INSIDE_LIGHT,
+          lamp: insideLamp(),
+        } : { tileAt: world.tileAt, has: world.has, poiAt: poiInfo, sanctuary: world.sanctuary }),
         weather: weatherNow() === 'wakestorm' ? 'storm' : weatherNow(),
         weatherState: () => weatherRenderState(performance.now()),
         wakeBand: game.expedition?.status === 'active' ? bandIndexOf(game) : 0,

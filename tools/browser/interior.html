@@ -17,8 +17,12 @@
     ?seed=<world seed>&q=<site q>&r=<site r>   which cave
     &rooms=2|3|4                               how deep (data/pois.js: 2 or 3 today)
     &fog=0|2|3|4                               sight in hexes (0: all of it shown)
-    &rock=peaks|flat|dark|none                 the rock as mountains with their peaks; as flat-topped slabs; as the
-                                               low dark slab unknown ground is drawn as; or not drawn at all
+    &rock=peaks|flat|dark|none                 the rock as flat-topped slabs; as the low dark slab unknown ground
+                                               is drawn as; or not drawn at all. (Since stage 3 the cave is on
+                                               terrain of its own, data/terrain.js INTERIOR_TERRAIN, which has no
+                                               peaks: "peaks" draws as "flat". The game's own look, with the
+                                               unknown as rock and sight by line of sight, is in the game: this
+                                               bench still sees by a plain radius.)
     &light=under|dim|night|day                 under: the day's light shut out (frame.inside 1); dim: most of it (0.6)
     &cam=fit|close|map                         the whole cave; close and low, following; the map's own camera, following
     &labels=1|0                                the chambers' numbers

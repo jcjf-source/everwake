@@ -67,7 +67,25 @@ const defs = [
   },
 ];
 
-for (const d of defs) {
+/**
+ * Under ground (world/interiorGen.js): the floor and the rock of a cave. They
+ * are not part of a world: world generation never places them, nothing
+ * grows or spawns on them, and `TERRAIN_IDS` (the land's) leaves them out.
+ */
+const insideDefs = [
+  {
+    id: 'caveFloor', name: 'Cave floor',
+    walkable: true, moveCost: 2, sightModifier: 0, blocksSight: false, cover: 0,
+    resources: { wood: 0, stone: 0, herbs: 0, food: 0 },
+  },
+  {
+    id: 'caveWall', name: 'Solid rock',
+    walkable: false, moveCost: Infinity, sightModifier: 0, blocksSight: true, cover: 0,
+    resources: { wood: 0, stone: 0, herbs: 0, food: 0 },
+  },
+];
+
+for (const d of [...defs, ...insideDefs]) {
   Object.freeze(d.resources);
   Object.freeze(d);
 }
@@ -77,6 +95,10 @@ export const TERRAIN = Object.freeze(Object.fromEntries(defs.map((d) => [d.id, d
 
 /** Terrain ids in a stable order (also the renderer's bucket order). */
 export const TERRAIN_IDS = Object.freeze(defs.map((d) => d.id));
+
+/** The terrain under ground, keyed by id, and its ids (the renderers' buckets go on from the land's). */
+export const INTERIOR_TERRAIN = Object.freeze(Object.fromEntries(insideDefs.map((d) => [d.id, d])));
+export const INTERIOR_TERRAIN_IDS = Object.freeze(insideDefs.map((d) => d.id));
 
 /**
  * Check one definition; returns a list of problems (empty if valid).

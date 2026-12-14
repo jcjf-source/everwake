@@ -20,6 +20,8 @@ export const SOUND_NAMES = Object.freeze([
   // The map (ui/worldFx.js) and sanctuary.
   'stepSoft', 'stepHard', 'stepWet', 'gather', 'sight', 'open', 'reward', 'relic', 'gear', 'kept', 'band', 'tier',
   'noticed', 'camp', 'setOut', 'home', 'probe', 'hound', 'pass', 'choose', 'upgrade', 'craft',
+  // Under ground (systems/interior.js): a step on a cave's floor, going in, and coming out.
+  'stepCave', 'caveIn', 'caveOut',
   // A find opened (ui/lootOpening.js): the seal, and what is inside by its rarity.
   'sealTap', 'sealRattle', 'sealBreak', 'lootNote', 'lootRare', 'lootEpic', 'lootLegend',
 ]);
@@ -136,6 +138,21 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
     stepHard(t, v) { const k = v % 2 ? 1.1 : 1; hiss('bandpass', 1500 * k, 700, t, 0.045, 0.1, 2); tone('triangle', 190 * k, 110, t, 0.04, 0.05); },
     // Through shallows: a small splash.
     stepWet(t, v) { const k = v % 2 ? 1.15 : 1; hiss('bandpass', 800 * k, 2000, t, 0.13, 0.1, 1.2); tone('sine', 320 * k, 520, t + 0.02, 0.07, 0.035); },
+    // On a cave's floor: the hard step, and the rock giving it back twice, each time duller and fainter.
+    stepCave(t, v) {
+      const k = v % 2 ? 1.1 : 1;
+      hiss('bandpass', 1500 * k, 700, t, 0.045, 0.1, 2); tone('triangle', 190 * k, 110, t, 0.04, 0.05);
+      hiss('bandpass', 1100 * k, 520, t + 0.13, 0.06, 0.04, 1.6); tone('triangle', 170 * k, 100, t + 0.13, 0.05, 0.02);
+      hiss('bandpass', 800 * k, 400, t + 0.27, 0.08, 0.016, 1.2);
+    },
+    // Going in, in the dark between the land and the cave: three steps, each with its echo, and one drop of water.
+    caveIn(t) {
+      [0, 0.34, 0.68].forEach((at, i) => SOUNDS.stepCave(t + at, i));
+      hiss('lowpass', 240, 90, t, 1.1, 0.07);
+      tone('sine', 1320, 990, t + 1.02, 0.07, 0.07); tone('sine', 1240, 930, t + 1.2, 0.07, 0.025); tone('sine', 1180, 890, t + 1.39, 0.07, 0.009);
+    },
+    // Coming out: the air opens, and one bright note.
+    caveOut(t) { hiss('bandpass', 420, 2600, t, 0.5, 0.06, 0.8); tone('sine', 587, 587, t + 0.18, 0.5, 0.05); tone('sine', 880, 880, t + 0.26, 0.6, 0.035); },
     // Gathering: two rustles and a small pluck.
     gather(t) { hiss('highpass', 2600, 4400, t, 0.08, 0.1); hiss('highpass', 3000, 5200, t + 0.09, 0.07, 0.08); tone('triangle', 392, 440, t + 0.05, 0.12, 0.05); },
     // A site on the skyline: two bell notes, a fifth apart, left to ring.

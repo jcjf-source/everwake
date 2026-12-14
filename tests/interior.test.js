@@ -12,9 +12,14 @@ import { findPath } from '../src/world/pathfinding.js';
 import { serializeGame, restoreGame, SAVE_VERSION } from '../src/systems/persistence.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import {
-  checkEnter, interiorLayout, insideLayout, chambersOf, isWalkedInto, INTERIOR_SIGHT,
+  checkEnter, interiorLayout, insideLayout, chambersOf, isWalkedInto, sightInside, INTERIOR_SIGHT,
 } from '../src/systems/interior.js';
-import { INTERIOR_LAYOUT_VERSION } from '../src/world/interiorGen.js';
+import { INTERIOR_LAYOUT_VERSION, litFrom } from '../src/world/interiorGen.js';
+import { poiState } from '../src/systems/pois.js';
+import { journalText, describePoi } from '../src/ui/poiText.js';
+import { describeEvent } from '../src/ui/clockText.js';
+import { arrivalCard } from '../src/ui/interiorText.js';
+import { PROJECT_IDS, PROJECTS } from '../src/data/research.js';
 import { roomsOf, sceneEvent, siteEventOf, canLeaveBe, LEAVE_HINT } from '../src/systems/sites.js';
 import { siteGuards } from '../src/systems/enemies.js';
 import { EVENTS } from '../src/data/events.js';
@@ -112,7 +117,7 @@ test('using a cave goes into it: a turn and the Wake a site adds, and nothing of
   const turn = game.clock.turn;
   const r = turns.perform(game, { type: 'interact', at: { q: cave.q, r: cave.r } });
   assert.ok(r.ok, r.reason);
-  assert.deepEqual(r.events[0], { type: 'interiorEntered', at: { q: cave.q, r: cave.r }, poi: 'cave', name: cave.name, rooms: layout.rooms });
+  assert.deepEqual(r.events[0], { type: 'interiorEntered', at: { q: cave.q, r: cave.r }, poi: 'cave', name: cave.name, rooms: layout.rooms, sight: INTERIOR_SIGHT.dark, lantern: false });
   assert.equal(r.events.some((e) => e.type === 'interacted'), false, 'the cave is not searched by going in');
   assert.equal(game.clock.turn, turn + 1);
   assert.equal(game.expedition.wake, WAKE.site);
@@ -281,7 +286,8 @@ test('a save made inside a cave loads, and is the same save again', () => {
   assert.deepEqual(back.game.interior.position, game.interior.position);
   // What is in sight is in sight again, and the copy walks on as the original does.
   assert.ok(back.game.interior.memory.isVisible(back.game.interior.position));
-  if (hexDistance(game.interior.position, layout.mouth) <= INTERIOR_SIGHT) assert.ok(back.game.interior.memory.isVisible(layout.mouth));
+  // (Exactly what the light shows from there is in sight in the copy, as in the original.)
+  for (const h of layout.cells) assert.equal(back.game.interior.memory.isVisible(h), game.interior.memory.isVisible(h));
   for (const h of wayTo(game, layout.chambers[0].at)) {
     if (game.scene) break; // (the chamber opened at its edge)
     assert.ok(turns.perform(game, { type: 'interiorMove', to: h }).ok);
@@ -332,4 +338,77 @@ test('a damaged save made inside a cave is refused with a reason', () => {
   const ended = JSON.parse(JSON.stringify(good));
   ended.expedition.status = 'ended';
   assert.equal(reload(ended).ok, false);
+});
+
+// ------------------------------------------------------------ stage 3: sight, the journal and the Map
+
+/** `game` with the Lantern researched. */
+function withLantern(game) {
+  const id = PROJECT_IDS.find((p) => PROJECTS[p].tool === 'lantern');
+  game.progress.research = { ...game.progress.research, [id]: 1 };
+  return game;
+}
+
+test('sight inside is the light: two hexes, four with the Lantern, and never through rock', () => {
+  const dark = gameInside();
+  assert.equal(sightInside(dark.game), INTERIOR_SIGHT.dark);
+  const lit = gameAtCave();
+  withLantern(lit.game);
+  assert.equal(sightInside(lit.game), INTERIOR_SIGHT.lantern);
+  const r = lit.turns.perform(lit.game, { type: 'interact', at: { q: lit.cave.q, r: lit.cave.r } });
+  assert.ok(r.ok && r.events[0].lantern === true && r.events[0].sight === INTERIOR_SIGHT.lantern);
+  const layout = insideLayout(lit.game);
+  // What is known is exactly what the light shows from the mouth, for each.
+  for (const [g, sight] of [[dark.game, 2], [lit.game, 4]]) {
+    const shown = new Set(litFrom(layout, layout.mouth, sight).map((h) => `${h.q},${h.r}`));
+    for (const h of layout.cells) assert.equal(g.interior.memory.isKnown(h), shown.has(`${h.q},${h.r}`), `${h.q},${h.r} with sight ${sight}`);
+  }
+  assert.ok(lit.game.interior.memory.knownCount >= dark.game.interior.memory.knownCount);
+  // A step moves the light: what was lit and is no longer is remembered, never lost.
+  const before = dark.game.interior.memory.knownCount;
+  const step = wayTo(dark.game, layout.chambers[0].at)[0];
+  assert.ok(dark.turns.perform(dark.game, { type: 'interiorMove', to: step }).ok);
+  assert.ok(dark.game.interior.memory.knownCount >= before);
+  assert.ok(dark.game.interior.memory.isKnown(layout.mouth));
+  // The cards and lines say which it is.
+  assert.match(arrivalCard({ name: 'Dark hollow', rooms: 3, lantern: false }).line, /^Three chambers · no Lantern/);
+  assert.match(arrivalCard({ name: 'Dark hollow', rooms: 1, lantern: true }).line, /^One chamber · your Lantern/);
+  assert.match(describeEvent(dark.entered.events[0]), /no Lantern/);
+  assert.doesNotMatch(describeEvent(r.events[0]), /no Lantern/);
+});
+
+test('a cave walked is in the journal, and its site says how far in', () => {
+  // Untouched: nothing is written, and the cave says it is not yet entered.
+  const a = gameInside();
+  assert.match(describePoi(poiState(a.game, a.cave)), /not yet entered/);
+  const out = a.turns.perform(a.game, { type: 'interiorLeave' });
+  assert.equal(out.events.some((e) => e.type === 'caveWalked'), false);
+  assert.equal(a.game.journal.entries.some((e) => e.type === 'caveWalked'), false);
+
+  // The first chamber opened, and out again by the mouth.
+  const b = gameInside();
+  walkTo(b.game, b.turns, b.layout.chambers[0].at);
+  settle(b.game, b.turns);
+  if (b.game.expedition.status !== 'active' || !b.game.interior) return;
+  walkTo(b.game, b.turns, b.layout.mouth);
+  settle(b.game, b.turns);
+  if (!b.game.interior || !hexEquals(b.game.interior.position, b.layout.mouth)) return;
+  const entered = b.layout.chambers.filter((c) => c.hexes.some(b.game.interior.memory.isWalked)).length;
+  const left = b.turns.perform(b.game, { type: 'interiorLeave' });
+  assert.ok(left.ok);
+  const walked = left.events.find((e) => e.type === 'caveWalked');
+  assert.ok(walked, 'coming out of a cave with a chamber opened is told');
+  assert.equal(walked.entered, entered);
+  assert.equal(walked.rooms, b.layout.rooms);
+  assert.equal(describeEvent(walked), '', 'the readout is told by the coming out, not twice');
+  const entry = b.game.journal.entries.find((e) => e.type === 'caveWalked');
+  assert.ok(entry && hexEquals(entry.at, b.cave));
+  assert.match(journalText(entry), new RegExp(`^Walked ${b.cave.name}.*chamber`));
+  // The site reads it back, on the Map and its card; and the save keeps it.
+  const state = poiState(b.game, b.cave);
+  assert.deepEqual(state.walked, { entered, rooms: b.layout.rooms, sealed: !!walked.sealed });
+  assert.match(describePoi(state), /walked: /);
+  const back = reload(save(b.game));
+  assert.ok(back.ok, back.error);
+  assert.deepEqual(poiState(back.game, b.cave).walked, state.walked);
 });

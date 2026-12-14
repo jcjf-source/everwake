@@ -54,7 +54,7 @@ const FACE_SHADE = { 0: 0.5, 1: 0.6, 2: 0.44, 3: 0.68 };
 const BG = [14, 20, 22];
 /** Bare earth: the sides of a slab of land are part ground colour, part soil. */
 const SOIL = [74, 54, 36];
-export const SOIL_MIX = { sand: 0.15, grassland: 0.5, forest: 0.5, denseForest: 0.45, hills: 0.4, rocky: 0.2, mountains: 0 };
+export const SOIL_MIX = { sand: 0.15, grassland: 0.5, forest: 0.5, denseForest: 0.45, hills: 0.4, rocky: 0.2, mountains: 0, caveFloor: 0, caveWall: 0 };
 const STORM_TINT = [26, 36, 48];
 export const UNKNOWN_TOP = [36, 42, 54];
 /** Unknown slabs are drawn this many rings past the known ground, fading into the background; none beyond. */
@@ -245,7 +245,8 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
       top: (h) => (frame.poiAt(h)?.poi?.great ? siteAnchor(view, h, 1.7, true) : siteAnchor(view, h, 0.85)),
     });
   }
-  if (fog) drawFogEdge(ctx, view, cells, fog.stateAt);
+  // (Under ground, `frame.inside`, the unknown is the dark itself: no banks of cloud lie along it.)
+  if (fog && !frame.inside) drawFogEdge(ctx, view, cells, fog.stateAt);
   // Where sites are models, a sighted one is its model standing in the fog (figurePlace.js SIGHTED), under banks of it.
   if (frame.sighted?.length && size >= POI_MIN_SIZE) {
     const seen = frame.sighted.filter((p) => isOnScreen(view, p.at, width, height));

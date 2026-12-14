@@ -314,8 +314,8 @@ export const STANCES = Object.freeze({
     sway: 'sway',
     swaySeconds: 5,
     ease: 14,
-    walk: Object.freeze({ poses: Object.freeze(['walk0', 'walk1', 'walk2', 'walk3', 'walk4', 'walk5', 'walk6', 'walk7']), stride: 0.472 }),
-    run: Object.freeze({ poses: Object.freeze(['run0', 'run1', 'run2', 'run3', 'run4', 'run5', 'run6', 'run7']), stride: 0.723 }),
+    walk: Object.freeze({ poses: Object.freeze(['walk0', 'walk1', 'walk2', 'walk3', 'walk4', 'walk5', 'walk6', 'walk7', 'walk8', 'walk9', 'walk10', 'walk11']), stride: 0.560 }),
+    run: Object.freeze({ poses: Object.freeze(['run0', 'run1', 'run2', 'run3', 'run4', 'run5', 'run6', 'run7', 'run8', 'run9', 'run10', 'run11']), stride: 0.787 }),
   }),
   // The Hound stands, idles, walks and fights (tools/blender/bake_hound.py prints the track and the walk): −1 its
   // guard, a short step back with its forearms crossed before its face (`block1`: half way there, so the arms rise

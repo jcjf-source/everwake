@@ -1,9 +1,11 @@
 /**
  * The inside of a cave: a small hex map of its own (docs/INTERIORS_IDEAS.md).
  *
- * This is the layout only. systems/interior.js walks it in the game (a
- * cave is entered since stage 1) and tools/browser/interior.html draws it
- * on a bench. Ruins have no layout here yet.
+ * This is the layout, what the wanderer's light shows of it from where they
+ * stand (`litFrom`), and the ground a fight inside is drawn on
+ * (`caveArenaTile`). systems/interior.js walks it in the game (a cave is
+ * entered since stage 1) and tools/browser/interior.html draws it on a
+ * bench. Ruins have no layout here yet.
  *
  * `caveInterior(seedNumber, site, rooms)` is a pure function of the world's
  * seed, the site's hex and how many rooms deep the site goes (data/pois.js
@@ -25,14 +27,14 @@
  * The outermost ring is always rock, so the floor never meets the edge.
  *
  * It answers as a world does (`has`, `tileAt`, `isWalkable`, `cells`,
- * `radius`), on the game's own terrain: rocky ground for the floor,
- * mountains for the rock. So pathfinding, map memory and all three
- * renderers take it as it is.
+ * `radius`), on terrain of its own (data/terrain.js INTERIOR_TERRAIN): cave
+ * floor, and solid rock. So pathfinding, map memory and all three renderers
+ * take it as it is.
  *
  * Pure.
  */
 import { hashInts, hashString, toUnit } from '../core/rng.js';
-import { DIRECTIONS, hex, hexDistance, hexesInRange, hexKey, hexNeighbors } from './hex.js';
+import { DIRECTIONS, hex, hexDistance, hexesInRange, hexKey, hexLine, hexNeighbors } from './hex.js';
 
 /** Bump when a layout changes for the same seed and site: a save made inside one is then refused (systems/interior.js). */
 export const INTERIOR_LAYOUT_VERSION = 1;
@@ -53,8 +55,8 @@ const SQUEEZE_CHANCE = 0.6;
 /** How many alcoves are tried for. */
 const ALCOVES = 2;
 
-const FLOOR = 'rocky';
-const ROCK = 'mountains';
+const FLOOR = 'caveFloor';
+const ROCK = 'caveWall';
 
 /** The radius of a cave of `rooms` rooms. */
 export const caveRadius = (rooms) => BASE_RADIUS + rooms;
@@ -202,6 +204,44 @@ function wander(a, b, pick) {
     path.push(at);
   }
   return path;
+}
+
+/**
+ * What a light at `at` (a hex of floor) shows of the cave, `sight` hexes
+ * far: every hex of floor within that reach with nothing but floor on the
+ * straight line to it, and the rock that stands against any of them (the
+ * walls of what is lit). Rock stops the light, so a chamber round a corner
+ * stays dark until the wanderer comes to it. `at` itself is always shown.
+ * @returns {Array<{q:number,r:number}>}
+ */
+export function litFrom(layout, at, sight) {
+  const reach = Math.max(0, Math.floor(sight));
+  const seen = new Map();
+  const add = (h) => { if (layout.has(h) && !seen.has(hexKey(h))) seen.set(hexKey(h), h); };
+  for (const h of hexesInRange(at, reach)) {
+    if (!layout.isWalkable(h)) continue;
+    if (hexLine(at, h).every((x) => layout.isWalkable(x))) add(h);
+  }
+  add(at);
+  for (const h of [...seen.values()]) for (const n of hexNeighbors(h)) if (!layout.isWalkable(n)) add(n);
+  return [...seen.values()];
+}
+
+/**
+ * The ground a fight inside a cave is drawn on (render/battleArt.js: a hex
+ * of the picture, `dq`, `dr` from where the wanderer stands in it, facing
+ * the enemies along +q): a chamber of floor round the two lines, its edge
+ * broken by the seed of the place, and rock beyond it on every side.
+ * `salt`: any whole number (the cave's own, so each cave's is its own shape).
+ */
+export function caveArenaTile(dq, dr, salt = 0) {
+  // The floor: the lines' own rows and one each side, and a little further at the ends by the seed.
+  const along = dq >= -2 && dq <= 5;
+  const edge = toUnit(hashInts(salt ^ SALT, dq, dr, 91));
+  const open = along && (Math.abs(dr) <= 1 || (Math.abs(dr) === 2 && edge < 0.45))
+    || ((dq === -3 || dq === 6) && Math.abs(dr) <= 1 && edge < 0.4);
+  const elevation = open ? 0.7 : 0.75 + 0.2 * toUnit(hashInts(salt ^ SALT, dq, dr, 90));
+  return { q: dq, r: dr, terrain: open ? FLOOR : ROCK, elevation, moisture: 0.5, river: false };
 }
 
 /** A short text that changes whenever the layout does (tests keep a golden one). */

@@ -4,7 +4,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { caveInterior, caveRadius, interiorFingerprint, CAVE_ROOMS, INTERIOR_LAYOUT_VERSION } from '../src/world/interiorGen.js';
+import { caveInterior, caveRadius, interiorFingerprint, litFrom, caveArenaTile, CAVE_ROOMS, INTERIOR_LAYOUT_VERSION } from '../src/world/interiorGen.js';
+import { INTERIOR_TERRAIN, TERRAIN, validateTerrainDef } from '../src/data/terrain.js';
+import { hexLine } from '../src/world/hex.js';
 import { floodWalkable } from '../src/world/world.js';
 import { hexDistance, hexKey, hexNeighbors } from '../src/world/hex.js';
 import { findPath } from '../src/world/pathfinding.js';
@@ -39,9 +41,9 @@ test('every hex of floor can be walked to from the mouth, and the rock closes it
     assert.equal(reached.length, c.floor.length, 'the floor is one piece');
     for (const h of c.floor) {
       assert.ok(hexDistance(h, ORIGIN) < c.radius, 'no floor on the outermost ring');
-      assert.equal(c.tileAt(h).terrain, 'rocky');
+      assert.equal(c.tileAt(h).terrain, 'caveFloor');
     }
-    for (const h of c.cells) if (!c.isWalkable(h)) assert.equal(c.tileAt(h).terrain, 'mountains');
+    for (const h of c.cells) if (!c.isWalkable(h)) assert.equal(c.tileAt(h).terrain, 'caveWall');
     assert.equal(c.tileAt({ q: c.radius + 1, r: 0 }), null);
     assert.equal(c.has({ q: c.radius + 1, r: 0 }), false);
   }
@@ -104,3 +106,54 @@ test('layout golden fingerprint (bump INTERIOR_LAYOUT_VERSION if this changes on
   assert.deepEqual(prints, GOLDEN);
 });
 const GOLDEN = ['6:18:4245251721', '7:32:3031447981', '8:45:1943325484'];
+
+test('a cave’s ground is terrain of its own, kept out of the land’s', () => {
+  for (const [id, def] of Object.entries(INTERIOR_TERRAIN)) {
+    assert.deepEqual(validateTerrainDef(def), [], id);
+    assert.equal(TERRAIN[id], undefined, `${id} is not a terrain of the land`);
+    assert.ok(Object.values(def.resources).every((v) => v === 0), 'nothing is gathered under ground');
+  }
+  assert.equal(INTERIOR_TERRAIN.caveFloor.walkable, true);
+  assert.equal(INTERIOR_TERRAIN.caveWall.walkable, false);
+});
+
+test('the light shows floor in a straight line, the walls of it, and nothing through rock', () => {
+  let hidden = 0;
+  for (const c of caves(200)) {
+    for (const sight of [2, 4]) {
+      const lit = litFrom(c, c.mouth, sight);
+      const keys = new Set(lit.map(hexKey));
+      assert.ok(keys.has(hexKey(c.mouth)), 'where the light stands is lit');
+      for (const h of lit) {
+        assert.ok(c.has(h));
+        if (c.isWalkable(h)) {
+          assert.ok(hexDistance(h, c.mouth) <= sight, 'no floor past the light’s reach');
+          assert.ok(hexLine(c.mouth, h).every(c.isWalkable), 'nothing but floor between the light and lit floor');
+        } else assert.ok(hexNeighbors(h).some((n) => c.isWalkable(n) && keys.has(hexKey(n))), 'lit rock stands against lit floor');
+      }
+      // Every wall of the lit floor is lit, so no lit floor borders the unknown.
+      for (const h of lit) if (c.isWalkable(h)) for (const n of hexNeighbors(h)) if (c.has(n) && !c.isWalkable(n)) assert.ok(keys.has(hexKey(n)));
+      // The stronger light shows at least what the weaker does.
+      if (sight === 4) for (const h of litFrom(c, c.mouth, 2)) assert.ok(keys.has(hexKey(h)));
+      if (c.floor.some((h) => hexDistance(h, c.mouth) <= sight && !keys.has(hexKey(h)))) hidden++;
+    }
+  }
+  assert.ok(hidden > 20, `rock hides floor that is within reach (${hidden} times)`);
+  // Standing in a chamber's middle, the whole of its first ring is lit.
+  const c = caveInterior(99, { q: -12, r: 4 }, 3);
+  const heart = c.chambers[2];
+  const lit = new Set(litFrom(c, heart.at, 2).map(hexKey));
+  for (const h of heart.hexes) if (hexDistance(h, heart.at) <= 1) assert.ok(lit.has(hexKey(h)));
+});
+
+test('a fight inside is drawn in a chamber: floor round the lines, rock beyond, the same every time', () => {
+  for (const salt of [0, 7, 123456]) {
+    for (let q = -1; q <= 4; q++) for (let r = -1; r <= 1; r++) assert.equal(caveArenaTile(q, r, salt).terrain, 'caveFloor', `${q},${r}`);
+    for (const [q, r] of [[0, 3], [0, -3], [8, 0], [-5, 0], [7, 1]]) assert.equal(caveArenaTile(q, r, salt).terrain, 'caveWall', `${q},${r}`);
+    assert.deepEqual(caveArenaTile(2, 2, salt), caveArenaTile(2, 2, salt));
+    const t = caveArenaTile(3, -2, salt);
+    assert.ok(t.q === 3 && t.r === -2 && t.elevation > 0 && t.elevation < 1);
+  }
+  const edges = (salt) => [-2, -1, 0, 1, 2, 3, 4, 5].map((q) => caveArenaTile(q, 2, salt).terrain).join();
+  assert.notEqual(edges(1), edges(2), 'each cave’s chamber has its own edge');
+});

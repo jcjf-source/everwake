@@ -17,7 +17,7 @@ import { gainRelic } from '../src/systems/relics.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
 import { describeEvents } from '../src/ui/clockText.js';
 import { journalText } from '../src/ui/poiText.js';
-import { contextOptions, buttonFor, actionFor } from '../src/ui/contextActions.js';
+import { contextOptions } from '../src/ui/contextActions.js';
 
 const ROW = '. . . . . . . . . . . . . . . . . .';
 const MAP = ['S . . . . . . . . . . . . . . . . .', ...Array(9).fill(ROW)];
@@ -131,13 +131,11 @@ test('throwing a stone shows whether a hex is field ground, for 1 stone and no W
   assert.deepEqual(checkProbe(game, hex(8, 4)), { ok: false, reason: 'noStone' });
   game.player.inventory.items.stone = 3;
   assert.deepEqual(checkProbe(game, hex(12, 4)), { ok: false, reason: 'tooFar' });
-  // The context row offers it for a selected hex in reach.
-  const opt = contextOptions(game, { selected: hex(8, 4) }).find((o) => o.kind === 'probe');
-  assert.ok(opt);
-  assert.equal(buttonFor(opt).text, 'Throw a stone');
+  // Shelved: the context row no longer offers it, but the action still works.
+  assert.equal(contextOptions(game, { selected: hex(8, 4) }).find((o) => o.kind === 'probe'), undefined);
   assert.equal(anomalyAvoidCost(game, hex(8, 4)), 0, 'not known yet');
   const wake = game.expedition.wake;
-  const r = turns.perform(game, actionFor(opt));
+  const r = turns.perform(game, { type: 'probe', at: hex(8, 4) });
   assert.equal(r.ok, true, r.reason);
   assert.equal(game.player.inventory.items.stone, 2);
   assert.equal(game.expedition.wake, wake, 'no Wake');

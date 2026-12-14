@@ -127,4 +127,4 @@ export function describeProbeRefused(reason) {
 }
 
 /** The shimmer's words when its heart is selected before the kind is studied. */
-export const shimmerText = (kind, studied) => (studied ? `${nameOf(kind)}: ${ANOMALIES[kind].rule}` : 'A shimmer: the land has rules of its own here. Study it, or throw a stone to test the ground');
+export const shimmerText = (kind, studied) => (studied ? `${nameOf(kind)}: ${ANOMALIES[kind].rule}` : 'A shimmer: the land has rules of its own here. Study it to learn them');

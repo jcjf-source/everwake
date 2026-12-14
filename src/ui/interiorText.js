@@ -19,12 +19,32 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
  */
 export function describeInteriorEvent(e) {
   switch (e.type) {
-    case 'interiorEntered': return `You go into ${e.name}`;
+    case 'interiorEntered': return `You go into ${e.name}${e.lantern === false ? ': with no Lantern, your light shows only the nearest rock' : ''}`;
+    // (Coming out is told by `interiorLeft`; this one is the journal's: `caveJournalText`.)
+    case 'caveWalked': return '';
     // (Leaving it be is told by its scene.)
     case 'interiorLeft': return e.leftBe ? '' : e.opened > 0 ? `You come out of ${e.name}: there is no going back in` : `You come out of ${e.name}, nothing touched`;
     case 'chamberEntered': return e.event ? cap(chamberName({ heart: e.heart, index: e.chamber })) : `${cap(chamberName({ heart: e.heart, index: e.chamber }))}: bare rock, and nothing in it`;
     default: return null;
   }
+}
+
+/** How far a cave was walked: "2 of 3 chambers", "every chamber", with a door that shut on the rest. */
+export function walkedText({ entered, rooms, sealed = false }) {
+  const far = entered >= rooms ? (rooms === 1 ? 'its one chamber' : 'every chamber') : `${entered} of ${rooms} chambers`;
+  return sealed && entered < rooms ? `${far}, and a door shut on the rest` : far;
+}
+
+/** The journal's line for a cave come out of (`caveWalked`; `name` as the journal names places). */
+export const caveJournalText = (e, name) => `Walked ${name}: ${walkedText(e)}`;
+
+/** What a cave is called on its arrival card (ui/caveVeil.js): its name, and how deep it goes. */
+export function arrivalCard({ name, rooms, lantern }) {
+  return {
+    kicker: 'Cave',
+    title: name,
+    line: `${rooms === 1 ? 'One chamber' : `${['Two', 'Three', 'Four'][rooms - 2] ?? rooms} chambers`} · ${lantern ? 'your Lantern lights the way' : 'no Lantern: you see little'}`,
+  };
 }
 
 /**
