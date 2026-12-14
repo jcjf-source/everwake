@@ -94,12 +94,13 @@
   --tone-plain: #d2d8de;
   --tone-mist: var(--frost-100);
 
-  /* ---- Weathered Northern-Mineral Gear Rarities ---- */
+  /* ---- Gear & Card Rarity Scale (common -> ember) ---- */
   --rarity-common: #8e9aa6;
-  --rarity-uncommon: #9db4c0;
-  --rarity-rare: #d95d39;
-  --rarity-epic: #a796c6;
-  --rarity-legendary: #ee8c6f;
+  --rarity-uncommon: #68c076;
+  --rarity-rare: #66a6f2;
+  --rarity-epic: #bd86f0;
+  --rarity-legendary: #e8be52;
+  --rarity-ember: var(--ember-500);
 
   /* ---- Cleaved Slate Craft Surfaces & Bevels ---- */
   --craft-slate-top: var(--fjord-basalt);

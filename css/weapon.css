@@ -274,9 +274,10 @@
 .battle-stage.is-keeping .battle-card[data-key]:not(.is-kept):not(.is-retain) { outline: 1.5px dashed rgba(169, 184, 191, 0.75); outline-offset: 2px; }
 .battle-card.is-ready { box-shadow: 0 0 0 1px var(--craft-obsidian), 0 0 0 3px var(--gold-hi), 0 30px 44px rgba(0, 0, 0, 0.7); }
 /* Rarity keeps its ring and colour, without the bloom. */
-.battle-card--rare .battle-card__gem, .battle-card--epic .battle-card__gem, .battle-card--legendary .battle-card__gem { box-shadow: 0 0 0 1.5px rgba(9, 10, 11, 0.9); }
-.battle-card--uncommon .battle-card__cost::before, .battle-card--rare .battle-card__cost::before, .battle-card--epic .battle-card__cost::before, .battle-card--legendary .battle-card__cost::before { box-shadow: 0 0 0 2px rgba(11, 12, 13, 0.9), 0 3px 8px rgba(0, 0, 0, 0.75); }
-.battle-card--legendary { box-shadow: 0 0 0 1.5px var(--craft-obsidian), 0 0 0 3px rgba(221, 113, 77, 0.7), var(--elev-card); }
+.battle-card--rare .battle-card__gem, .battle-card--epic .battle-card__gem, .battle-card--legendary .battle-card__gem, .battle-card--ember .battle-card__gem { box-shadow: 0 0 0 1.5px rgba(9, 10, 11, 0.9); }
+.battle-card--uncommon .battle-card__cost::before, .battle-card--rare .battle-card__cost::before, .battle-card--epic .battle-card__cost::before, .battle-card--legendary .battle-card__cost::before, .battle-card--ember .battle-card__cost::before { box-shadow: 0 0 0 2px rgba(11, 12, 13, 0.9), 0 3px 8px rgba(0, 0, 0, 0.75); }
+.battle-card--legendary { box-shadow: 0 0 0 1.5px var(--craft-obsidian), 0 0 0 3px color-mix(in srgb, var(--rarity-legendary) 70%, transparent), var(--elev-card); }
+.battle-card--ember { box-shadow: 0 0 0 1.5px var(--craft-obsidian), 0 0 0 3px color-mix(in srgb, var(--rarity-ember) 70%, transparent), var(--elev-card); }
 
 /* ---------------------------------------------------------------- a wide screen, or a phone on its side */
 

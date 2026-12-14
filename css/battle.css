@@ -760,11 +760,12 @@
  * Rarity: a gem at the top right, the cost diamond's border (visible in a fanned hand), the foot label,
  * and a rarity bar along the bottom edge. Rare and up, the gem is cut (a diamond) and glows.
  */
-.battle-card { --rarity: #8d938b; --rarity-ink: #96a0aa; }
-.battle-card--uncommon { --rarity: #56b465; --rarity-ink: #72cf80; }
-.battle-card--rare { --rarity: #4e98ee; --rarity-ink: #75b4f8; }
-.battle-card--epic { --rarity: #b466ee; --rarity-ink: #cb8cf8; }
-.battle-card--legendary { --rarity: #dd714d; --rarity-ink: #e07d5c; }
+.battle-card { --rarity: var(--rarity-common); --rarity-ink: #96a0aa; }
+.battle-card--uncommon { --rarity: var(--rarity-uncommon); --rarity-ink: #72cf80; }
+.battle-card--rare { --rarity: var(--rarity-rare); --rarity-ink: #75b4f8; }
+.battle-card--epic { --rarity: var(--rarity-epic); --rarity-ink: #cb8cf8; }
+.battle-card--legendary { --rarity: var(--rarity-legendary); --rarity-ink: #f2cf6d; }
+.battle-card--ember { --rarity: var(--rarity-ember); --rarity-ink: var(--ember-300); }
 .battle-card__gem {
   position: absolute;
   right: calc(var(--card-w) * 0.06);
@@ -776,21 +777,21 @@
   background: radial-gradient(circle at 35% 30%, #fff 0, var(--rarity) 45%, color-mix(in srgb, var(--rarity) 55%, #000));
   box-shadow: 0 0 0 1.5px rgba(9, 10, 11, 0.9);
 }
-.battle-card--rare .battle-card__gem, .battle-card--epic .battle-card__gem, .battle-card--legendary .battle-card__gem {
+.battle-card--rare .battle-card__gem, .battle-card--epic .battle-card__gem, .battle-card--legendary .battle-card__gem, .battle-card--ember .battle-card__gem {
   border-radius: 12%;
   transform: rotate(45deg);
   box-shadow: 0 0 0 1.5px rgba(9, 10, 11, 0.9), 0 0 calc(var(--card-w) * 0.07) var(--rarity);
 }
 /* In a fanned hand only a card's left edge shows, so the cost diamond wears the rarity on its rim. */
-.battle-card--uncommon .battle-card__cost::before, .battle-card--rare .battle-card__cost::before, .battle-card--epic .battle-card__cost::before, .battle-card--legendary .battle-card__cost::before {
+.battle-card--uncommon .battle-card__cost::before, .battle-card--rare .battle-card__cost::before, .battle-card--epic .battle-card__cost::before, .battle-card--legendary .battle-card__cost::before, .battle-card--ember .battle-card__cost::before {
   border-color: var(--rarity);
   box-shadow: 0 0 0 2px rgba(11, 12, 13, 0.9), 0 0 calc(var(--card-w) * 0.05) var(--rarity);
 }
-.battle-card--epic .battle-card__cost::before, .battle-card--legendary .battle-card__cost::before {
+.battle-card--epic .battle-card__cost::before, .battle-card--legendary .battle-card__cost::before, .battle-card--ember .battle-card__cost::before {
   box-shadow: 0 0 0 2px rgba(11, 12, 13, 0.9), 0 0 calc(var(--card-w) * 0.09) var(--rarity);
 }
-.battle-card--epic .battle-card__gem, .battle-card--legendary .battle-card__gem { width: calc(var(--card-w) * 0.095); height: calc(var(--card-w) * 0.095); }
-.battle-card--uncommon::after, .battle-card--rare::after, .battle-card--epic::after, .battle-card--legendary::after {
+.battle-card--epic .battle-card__gem, .battle-card--legendary .battle-card__gem, .battle-card--ember .battle-card__gem { width: calc(var(--card-w) * 0.095); height: calc(var(--card-w) * 0.095); }
+.battle-card--uncommon::after, .battle-card--rare::after, .battle-card--epic::after, .battle-card--legendary::after, .battle-card--ember::after {
   content: "";
   position: absolute;
   left: 0;
@@ -802,9 +803,11 @@
   background: linear-gradient(90deg, transparent 4%, var(--rarity) 24%, var(--rarity) 76%, transparent 96%);
   pointer-events: none;
 }
-.battle-card--epic::before { border-color: rgba(180, 102, 238, 0.55); }
-.battle-card--legendary::before { border: 2px solid rgba(221, 113, 77, 0.85); }
-.battle-card--legendary { box-shadow: 0 0 0 1.5px #0a0b0d, 0 0 calc(var(--card-w) * 0.12) rgba(219, 104, 65, 0.55), var(--elev-card); }
+.battle-card--epic::before { border-color: color-mix(in srgb, var(--rarity-epic) 55%, transparent); }
+.battle-card--legendary::before { border: 2px solid color-mix(in srgb, var(--rarity-legendary) 85%, transparent); }
+.battle-card--legendary { box-shadow: 0 0 0 1.5px #0a0b0d, 0 0 calc(var(--card-w) * 0.12) color-mix(in srgb, var(--rarity-legendary) 55%, transparent), var(--elev-card); }
+.battle-card--ember::before { border: 2px solid color-mix(in srgb, var(--rarity-ember) 85%, transparent); }
+.battle-card--ember { box-shadow: 0 0 0 1.5px #0a0b0d, 0 0 calc(var(--card-w) * 0.12) color-mix(in srgb, var(--rarity-ember) 55%, transparent), var(--elev-card); }
 .battle-card[data-key][data-disabled] { filter: saturate(0.35) brightness(0.68); }
 /* A card marked to be kept at End turn: a gold edge, never greyed; while keeping is on, the others that could be are edged with a dashed line. */
 .battle-card.is-kept { box-shadow: 0 0 0 3px var(--gold-hi), 0 0 18px 3px rgba(173, 192, 203, 0.55), 0 5px 12px rgba(0, 0, 0, 0.6); }
