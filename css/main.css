@@ -961,6 +961,87 @@ button.wake-bar__home:disabled::after { content: none; }
     radial-gradient(ellipse at 50% 50%, transparent 32%, rgba(28, 4, 2, calc(var(--gloom) * 0.55)) 70%, rgba(6, 2, 2, calc(var(--gloom) * 0.92)) 100%);
 }
 .fall-veil[hidden] { display: none; }
+/* Going into a cave and coming out (ui/caveVeil.js): over the map and the HUD, under a fall, taking every tap.
+   Its phases (data-phase) each last --cave-ms: "dark" (the dark layer comes up), "card" (the cave's name on it),
+   "open" (the dark layer is gone and the iris, a hole with the dark all round it, grows from the lantern at
+   --cave-x, --cave-y until it has left the screen), "bloom" (the way out: warm, not black) and "clear". */
+.cave-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 880;
+  overflow: hidden;
+  pointer-events: auto;
+  touch-action: none;
+  --cave-ms: 0ms;
+  --cave-light: 255, 214, 150;
+  --cave-dark: rgb(5, 6, 8);
+}
+.cave-veil[hidden] { display: none; }
+.cave-veil__dark {
+  position: absolute;
+  inset: 0;
+  background: var(--cave-dark);
+  opacity: 0;
+  transition: opacity var(--cave-ms) ease-in;
+}
+.cave-veil[data-phase="dark"] .cave-veil__dark,
+.cave-veil[data-phase="card"] .cave-veil__dark { opacity: 1; }
+.cave-veil[data-phase="bloom"] .cave-veil__dark {
+  opacity: 1;
+  background: radial-gradient(ellipse at 50% 55%, rgb(255, 240, 210), rgb(214, 176, 120) 70%, rgb(120, 92, 60));
+}
+.cave-veil[data-phase="clear"] .cave-veil__dark { transition-timing-function: ease-out; }
+.cave-veil[data-phase="open"] .cave-veil__dark { transition: none; }
+/* The iris: a small ring with the dark as its shadow, grown from nothing. Its inner shadows soften the edge
+   and warm it with the lantern's own colour. */
+.cave-veil__iris {
+  position: absolute;
+  left: var(--cave-x, 50%);
+  top: var(--cave-y, 50%);
+  width: 4vmax;
+  height: 4vmax;
+  margin: -2vmax 0 0 -2vmax;
+  border-radius: 50%;
+  box-shadow: 0 0 0 300vmax var(--cave-dark), inset 0 0 1.1vmax 0.5vmax var(--cave-dark), inset 0 0 2vmax 1vmax rgba(var(--cave-light), 0.28);
+  transform: scale(0);
+  visibility: hidden;
+}
+.cave-veil[data-phase="open"] .cave-veil__iris {
+  visibility: visible;
+  transform: scale(75);
+  transition: transform var(--cave-ms) cubic-bezier(0.5, 0, 0.75, 0.4);
+}
+.cave-veil__card {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  translate: -50% -50%;
+  width: max-content;
+  max-width: calc(100vw - 3rem);
+  text-align: center;
+  color: var(--parchment);
+  opacity: 0;
+  transition: opacity var(--cave-ms) ease-out;
+}
+.cave-veil[data-phase="card"] .cave-veil__card { opacity: 1; }
+.cave-veil__kicker {
+  margin: 0 0 0.4rem;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: rgb(var(--cave-light));
+}
+.cave-veil__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 4.4vw, 2.7rem);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.cave-veil__line { margin: 0.55rem 0 0; font-size: var(--fs-s); color: var(--fog); }
 /* A Wakestorm striking (ui/quake.js stormFlash): white at the heart, the storm's red at the edges, over
    everything but a fall. It takes no taps; its swell and clearing are in css/motion.css. */
 .storm-flash {

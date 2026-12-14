@@ -27,7 +27,11 @@
  * Nothing here reads beyond the frame it is given.
  *
  * A frame may say it is `inside` (0 … 1: under ground, where the day's light
- * does not reach): only the cave prototype does (tools/browser/interior.html).
+ * does not reach): the inside of a cave (main.js, systems/interior.js) and a
+ * fight in one. Such a frame may also give `unknownHeight` (how high the
+ * unknown stands, world units: under ground the dark is rock, not low ground)
+ * and `lamp` (`{ reach, power }`: how far the wanderer's lantern throws its
+ * light, in hexes, and how strongly, where it is the only light there is).
  */
 import * as THREE from '../vendor/three.module.min.js';
 import { FOG } from '../world/mapMemory.js';
@@ -853,6 +857,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const props = size >= PROP_MIN_SIZE;
     const full = size >= FULL_PROP_SIZE;
     const rings = fog ? fogRings(cells, stateAt, UNKNOWN_FADE_RINGS) : null;
+    const unknownTop = (frame.unknownHeight ?? UNKNOWN_HEIGHT) / BASE_HEX_SIZE;
     const known = (n) => has(n) && stateAt(n) !== FOG.UNKNOWN;
     const terrainAt = (n) => tileAt(n).terrain;
     const isLand = (n) => known(n) && !isWaterTerrain(terrainAt(n));
@@ -883,7 +888,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       if (st === FOG.UNKNOWN) {
         const ring = rings.get(fogKey(h.q, h.r));
         if (ring === undefined) continue;
-        const i = pools.land.add(x, 0, z, 0.92, UNKNOWN_HEIGHT / BASE_HEX_SIZE, 0.92, 0, UNKNOWN[0], UNKNOWN[1], UNKNOWN[2], unknownVeil(ring));
+        const i = pools.land.add(x, 0, z, 0.92, unknownTop, 0.92, 0, UNKNOWN[0], UNKNOWN[1], UNKNOWN[2], unknownVeil(ring));
         pools.land.x.aGround.set([0, 0, 1], i * 3);
         continue;
       }
@@ -975,6 +980,20 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
           pool.x.aSnow[at] = big && k > 1.2 ? 1 : 0;
           refs.push([pool, at]);
         });
+      }
+
+      if (terrain === 'caveFloor' && j(5) > 0.6) {
+        // Fallen stone at the foot of the wall: off the middle of the hex, where the wanderer walks.
+        const a = j(6) * TAU;
+        const k = 0.34 + 0.2 * j(7);
+        const tint = 0.62 + 0.16 * j(8);
+        const pool = pools.rocks[Math.floor(j(9) * 3) % 3];
+        const at = pool.add(
+          x + Math.cos(a) * 0.6, top - 0.04, z + Math.sin(a) * 0.6, 0.55 * k, 0.5 * k, 0.55 * k, j(10) * TAU,
+          lin(BOULDER[0] * tint), lin(BOULDER[1] * tint), lin(BOULDER[2] * tint), veil,
+        );
+        pool.x.aSnow[at] = 0;
+        refs.push([pool, at]);
       }
 
       if (terrain === 'grassland' || terrain === 'hills' || terrain === 'sand') {
@@ -1191,7 +1210,6 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   let dayK = DEFAULT_TURN;
   let dayShown = null;
   // How far under ground the frame is (`frame.inside`, 0 … 1): the sun and the sky's light are shut out by so much.
-  // A prototype's hook (tools/browser/interior.html): the map never sets it.
   let inside = 0;
   const DAY_EASE = 2.2; // per second
   const DAY_CUT = 8; // turns
@@ -1334,7 +1352,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     U.uDetail.value = Math.max(0, Math.min(1, (view.size - 14) / 14));
     aim(view);
     terrain(frame);
-    figures.fill(frame.figures ?? []);
+    figures.fill(frame.figures ?? [], frame.lamp ?? null);
     if (renderer.shadowMap.enabled) {
       renderer.shadowMap.needsUpdate = true;
       ambientTick = 0;

@@ -110,6 +110,45 @@ export function createMapMemory(radius) {
     },
 
     /**
+     * Look around where sight is not a plain radius (under ground, where rock
+     * stops the light: world/interiorGen.js litFrom): exactly `hexes` become
+     * VISIBLE, and whatever else was visible becomes REMEMBERED. `sightRadius`
+     * is kept as `sight`, as `observe` keeps its own.
+     * @returns {{ revealed: number, newly: Array<{q:number,r:number}> }}
+     */
+    observeHexes(hexes, sightRadius = SIGHT_RADIUS) {
+      revision++;
+      for (const i of visible) state[i] = FOG.REMEMBERED;
+      visible = [];
+      sight = Math.max(0, sightRadius);
+      const newly = [];
+      for (const h of hexes) {
+        if (!inMap(h)) continue;
+        const i = indexOf(h);
+        if (state[i] === FOG.VISIBLE) continue;
+        if (state[i] === FOG.UNKNOWN) { newly.push(h); knownCount++; }
+        state[i] = FOG.VISIBLE;
+        visible.push(i);
+      }
+      return { revealed: newly.length, newly };
+    },
+
+    /** `showSight` for such a place: the known hexes among `hexes` become VISIBLE, and nothing new is mapped. */
+    showHexes(hexes, sightRadius) {
+      revision++;
+      for (const i of visible) state[i] = FOG.REMEMBERED;
+      visible = [];
+      sight = Math.max(0, sightRadius);
+      for (const h of hexes) {
+        if (!inMap(h)) continue;
+        const i = indexOf(h);
+        if (state[i] !== FOG.REMEMBERED) continue;
+        state[i] = FOG.VISIBLE;
+        visible.push(i);
+      }
+    },
+
+    /**
      * Record that the player stands on `h` (walked ground, G01). Only a known
      * hex can be walked, so an unknown or off-map hex is ignored.
      * @returns {boolean} whether `h` was walked for the first time

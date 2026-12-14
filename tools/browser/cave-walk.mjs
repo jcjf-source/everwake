@@ -1,7 +1,8 @@
 /**
  * Browser check of walking into a cave (systems/interior.js), in the game
  * itself: beside a cave nobody holds, the place card says Enter; pressing
- * it turns the map to the cave's inside; a reload comes back inside; taps
+ * it goes dark, names the cave and turns the map to its inside
+ * (ui/caveVeil.js); a reload comes back inside; taps
  * on the floor walk to the first chamber, whose scene opens; a reload
  * comes back to that scene; and from the mouth, Leave goes back to the land.
  *
@@ -49,6 +50,10 @@ const url = `${s.appUrl}?seed=${SEED}&all=1`;
 /** The HUD's boxes, padded by `pad` px: a touch within about 24 px of a button is snapped onto it, a mouse click is not. */
 const hudBoxes = (pad) => ev(`[...document.querySelectorAll('button, #selection-readout, #player-status, #clock-status, #inventory-status, .hud-bottom')].map(b => { const r = b.getBoundingClientRect(); return r.width ? [r.left - ${pad}, r.top - ${pad}, r.right + ${pad}, r.bottom + ${pad}] : null; }).filter(Boolean)`);
 
+/** The crossing's veil (ui/caveVeil.js): whether it is up, and waiting for it to have gone. */
+const veilUp = () => ev(`!document.getElementById('cave-veil').hidden`);
+const veilGone = (ms = 6000) => s.until(async () => !(await veilUp()), ms);
+
 /** A twin game beside a cave nobody holds, its ground mapped. */
 function twinAtCave() {
   const game = createGame(world);
@@ -60,11 +65,19 @@ function twinAtCave() {
   return { game, cave, turns: createTurnSystem({ reactions: createCombatReactions() }) };
 }
 
-/** The page's view inside, once Recentre has been pressed: the cave's camera on where the twin stands. */
-function insideView(game) {
+/**
+ * The page's view inside, once Recentre has been pressed: the cave's camera, with the twin standing in the
+ * middle of what the HUD's side columns leave (main.js centredOn).
+ */
+async function insideView(game) {
   const layout = insideLayout(game);
-  const cam = C.centerOnHex(C.createCamera({ zoom: C.initialZoom(vp.w, vp.h, { hexesAcross: 7 }), bounds: C.gridWorldBounds(layout.radius) }), game.interior.position);
-  return T.createTiltView(cam, vp.w, vp.h, T.makeHeightAt(layout.has, layout.tileAt, game.interior.memory), layout.has);
+  const heightAt = T.makeHeightAt(layout.has, layout.tileAt, game.interior.memory, T.INSIDE_UNKNOWN_HEIGHT);
+  const [left, right] = await ev(`[Math.max(...['pack-button', 'log-button'].map((id) => document.getElementById(id).getBoundingClientRect().right)), document.getElementById('recenter').getBoundingClientRect().left]`);
+  const f = T.insideFocus(vp.w, vp.h, left, right);
+  // (main.js INSIDE_CAMERA: closer and lower than the land's; the unknown stands as high as the rock.)
+  const made = C.createCamera({ zoom: C.initialZoom(vp.w, vp.h, { hexesAcross: 7 }), bounds: C.gridWorldBounds(layout.radius), squash: 0.52 });
+  const cam = T.centerHexAt(made, vp.w, vp.h, heightAt, game.interior.position, f.x, f.y);
+  return T.createTiltView(cam, vp.w, vp.h, heightAt, layout.has);
 }
 
 try {
@@ -79,8 +92,14 @@ try {
   // In.
   await s.click('#place-action button');
   check(turns.perform(game, { type: 'interact', at: { q: cave.q, r: cave.r } }).ok && !!game.interior, 'the twin goes in');
+  check(await veilUp(), 'the screen goes dark first');
   check(await s.until(async () => (await text('player-status')).startsWith('Inside '), 3000), `the map turns to the inside: "${await text('player-status')}"`);
-  await s.wait(600);
+  check(await s.until(async () => (await ev(`document.getElementById('cave-veil').dataset.phase`)) === 'card', 2000)
+    && (await ev(`document.querySelector('.cave-veil__title').textContent`)) === cave.name, `the dark names the cave: "${await ev(`document.querySelector('.cave-veil__title').textContent`)} · ${await ev(`document.querySelector('.cave-veil__line').textContent`)}"`);
+  await s.wait(300);
+  await shot('2a-crossing');
+  check(await veilGone(), 'and the dark opens on the inside');
+  await s.wait(300);
   await shot('2-inside-mouth');
   check(/Leave cave/.test(await ev(`document.querySelector('#place-action button')?.textContent ?? ''`)), 'at the mouth the place card offers Leave');
 
@@ -94,10 +113,10 @@ try {
   // Walk to the first chamber, a leg at a time: the furthest hex of the way that is seen and clear of the HUD.
   const layout = insideLayout(game);
   const costOf = (h) => (layout.isWalkable(h) ? 1 : Infinity);
-  for (let leg = 0; leg < 8 && !game.scene; leg++) {
+  for (let leg = 0; leg < 14 && !game.scene; leg++) {
     await s.click('#recenter');
     await frame();
-    const view = insideView(game);
+    const view = await insideView(game);
     // (Where the HUD crowds the cave on a phone, the tap is a mouse's, which may land nearer a button.)
     const far = await hudBoxes(26);
     const near = await hudBoxes(5);
@@ -147,9 +166,13 @@ try {
   await s.openSave(SLOT.SAVE_KEY, serializeGame(b.game), { url });
   await s.click('#place-action button');
   await s.until(async () => (await text('player-status')).startsWith('Inside '), 3000);
-  await s.wait(400);
+  // (A tap moves the name card on.)
+  await s.until(async () => (await ev(`document.getElementById('cave-veil').dataset.phase`)) === 'card', 2000);
+  await tap(vp.w / 2, vp.h / 2, vp.mobile);
+  check(await veilGone(3000), 'a tap moves the name card on');
   await s.click('#place-action button');
   check(await s.until(async () => (await text('player-status')).startsWith('You'), 3000), `Leave goes back to the land: "${await text('player-status')}" · "${await text('selection-readout')}"`);
+  check(await veilGone(3000), 'and the way out clears');
   await s.wait(500);
   await shot('5-outside-again');
   check(/Enter cave/.test(await ev(`document.querySelector('#place-action button')?.textContent ?? ''`)), 'a cave left untouched can be entered again');

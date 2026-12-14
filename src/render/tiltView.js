@@ -37,9 +37,18 @@ const HEIGHTS = Object.freeze({
   deepWater: 0, shallowWater: 0,
   sand: 0.75, grassland: 1, forest: 1, denseForest: 1.05,
   hills: 1.7, rocky: 1.9, mountains: 2.6,
+  // Under ground: the floor where rocky ground stands, the rock a slab or so over it (its top is flat: nothing stands on it).
+  caveFloor: 1.9, caveWall: 2.6,
 });
 /** Unknown ground is drawn as one flat, low slab, so it gives nothing away. */
 export const UNKNOWN_HEIGHT = 0.6 * SLAB;
+/**
+ * Under ground the unknown is the dark, and the dark is rock: one flat slab as high as the rock ever stands
+ * (CAVE_WALL_RISE over its lowest), so a passage not yet seen is one more piece of wall and the floor is cut
+ * into it, not raised over it.
+ */
+const CAVE_WALL_RISE = 0.3;
+export const INSIDE_UNKNOWN_HEIGHT = (2.6 + CAVE_WALL_RISE) * SLAB;
 /** Highest anything stands (mountain tops plus trees), for culling. */
 const MAX_PROP_HEIGHT = 2.6 * SLAB + 100;
 
@@ -60,6 +69,9 @@ export function terrainHeight(terrain, elevation = null) {
     } else if (terrain === 'hills') {
       const t = Math.max(0, Math.min(1, (elevation - 0.58) / 0.18));
       h += (t - 0.35) * 0.28;
+    } else if (terrain === 'caveWall') {
+      // Rock stands a little higher or lower from hex to hex (world/interiorGen.js: 0.75 to 0.95).
+      h += Math.max(0, Math.min(1, (elevation - 0.75) / 0.2)) * CAVE_WALL_RISE;
     }
   }
   return h * SLAB;
@@ -71,11 +83,12 @@ export function terrainHeight(terrain, elevation = null) {
  * @param {(h:{q:number,r:number}) => boolean} has
  * @param {(h:{q:number,r:number}) => {terrain:string, elevation?:number}} tileAt
  * @param {{ stateAt: (h:{q:number,r:number}) => number } | null} fog
+ * @param {number} [unknownHeight] how high unknown ground stands (INSIDE_UNKNOWN_HEIGHT under ground)
  */
-export function makeHeightAt(has, tileAt, fog) {
+export function makeHeightAt(has, tileAt, fog, unknownHeight = UNKNOWN_HEIGHT) {
   return (h) => {
     if (!has(h)) return 0;
-    if (fog && fog.stateAt(h) === FOG.UNKNOWN) return UNKNOWN_HEIGHT;
+    if (fog && fog.stateAt(h) === FOG.UNKNOWN) return unknownHeight;
     const tile = tileAt(h);
     return terrainHeight(tile.terrain, tile.elevation);
   };
@@ -366,10 +379,32 @@ export function zoomAtTilt(cam, factor, sx, sy, width, height) {
   return clampCamera({ ...next, x: cam.x + before.x - after.x, y: cam.y + before.y - after.y });
 }
 
+/**
+ * The camera moved so that hex `h` is shown at about the screen point (sx, sy) and not at the
+ * middle of the view (where the HUD stands over the middle, as it does over a cave on a phone).
+ * `heightAt`: the tops of the hexes, as the view has them.
+ */
+export function centerHexAt(cam, width, height, heightAt, h, sx, sy) {
+  const p = hexToPixel(h, BASE_HEX_SIZE);
+  const on = clampCamera({ ...cam, x: p.x, y: p.y });
+  const view = createTiltView(on, width, height, heightAt);
+  const here = project(view, p.x, p.y, heightAt(h));
+  // The ground that would have to come to the middle for the hex to move by that much.
+  const w = unproject(view, view.cx - (sx - here.x), view.cy - (sy - here.y), 0);
+  return w ? clampCamera({ ...on, x: w.x, y: w.y }) : on;
+}
+
+/**
+ * Where the wanderer is put on the screen inside a cave: across, the middle of what the HUD's columns on
+ * either side leave free (`left`: the right edge of the buttons on the left; `right`: the left edge of the
+ * column on the right; CSS px in the view); down, the view's own middle.
+ */
+export const insideFocus = (width, height, left = 0, right = width) => ({ x: (Math.max(0, left) + Math.min(width, right)) / 2, y: height / 2 });
+
 /** A drag of (dx, dy) screen pixels, with vertical drags scaled for the tilt. */
 export function panByTilt(cam, dx, dy) {
   const X = dx / cam.zoom;
-  const Y = dy / (cam.zoom * TILT_SQUASH);
+  const Y = dy / (cam.zoom * (cam.squash ?? TILT_SQUASH));
   const ca = Math.cos(cam.angle ?? 0);
   const sa = Math.sin(cam.angle ?? 0);
   return clampCamera({ ...cam, x: cam.x - (X * ca + Y * sa), y: cam.y - (-X * sa + Y * ca) });

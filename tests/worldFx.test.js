@@ -162,3 +162,11 @@ test('gear a turn brings: its own sound in place of the reward notes, and a titl
   assert.equal(momentOf([{ type: 'houndSlain' }], { gear: gained }).kind, 'hound', 'a weightier moment still wins');
   assert.ok(MOMENT_ORDER.includes('gear'));
 });
+
+test('under ground: a step echoes, each foot in turn, and coming out is heard', () => {
+  const step = (steps) => worldSounds({ type: 'interiorMove' }, [], { steps });
+  assert.deepEqual(step(0), [{ name: 'stepCave', at: 0, variant: 0 }]);
+  assert.equal(step(1)[0].variant, 1);
+  assert.ok(worldSounds({ type: 'interiorLeave' }, [{ type: 'interiorLeft' }]).some((s) => s.name === 'caveOut'));
+  for (const name of ['stepCave', 'caveIn', 'caveOut']) assert.ok(SOUND_NAMES.includes(name), name);
+});

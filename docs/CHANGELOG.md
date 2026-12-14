@@ -5,6 +5,21 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### "Throw a stone" is shelved
+- The action row no longer offers **Throw a stone** for a selected hex, and a shimmer's hint no longer suggests it. The `probe` action, its events and saved `probed` hexes are kept, so it can come back; saves are unchanged.
+
+### Caves feel like caves (cave interiors, stage 3)
+- **What:** the inside of a cave has its own ground, light, sound and way in. No turn, Wake or reward changed, and saves are as they were (format 45).
+- **Sight is the light:** the wanderer sees 2 hexes inside, 4 with the Lantern researched, and rock stops it: a chamber round a corner is dark until it is come to. What has not been seen is drawn as rock, as high as the walls, so the cave is lit floor cut into the dark. A tap into the dark walks to the seen floor nearest it.
+- **Ground:** cave floor and solid rock are terrain of their own (`data/terrain.js` `INTERIOR_TERRAIN`), in all three renderers; the rock no longer borrows the mountains, so the 2D fallback views show no peaks either.
+- **The crossing:** Enter goes dark as the camera closes on the mouth, shows the cave's name, how many chambers it has and whether you carry a Lantern, then opens from the lantern (about 2.6 s; a tap or key skips the hold). Leave is a quick dark and a warm clearing (about 1 s). Reduced motion: black, the name, the place.
+- **Sound:** dripping water and low air inside; steps echo; the weather and a Wakestorm outside are heard through the rock, dulled, with thunder and no flash; the music drops to 30%.
+- **A fight inside** is drawn in a chamber of the cave, in its light.
+- **Journal and Map:** "Walked Dark hollow (cave): 2 of 3 chambers" in the journal on coming out; the cave's own line says "walked: …" after, and "not yet entered" before.
+- **Phone:** the wanderer stands in the gap the Pack/Log and zoom columns leave, and the camera sits lower inside.
+- **Checked:** 1038 unit tests; `npm run check:cave` on desktop and phone sizes; `npm run check:browser`; `npm run fuzz` (20 caves gone into, 617 saves made inside restored, no failures). **Not checked:** the sounds by ear, and a real phone.
+- **Not built:** a "Brighter interiors" setting, depth pips, mist and motes, lights other than the lantern; ruins (stage 2).
+
 ### Caves are walked into (cave interiors, stage 1)
 - **What:** a cave is a place of its own. **Enter cave** (the old Search, still a turn and the site's Wake, its guard fought first) puts the wanderer at the mouth of the cave's own small map; they walk its tunnels (a step is not a turn), and stepping into a chamber opens its scene. The first chamber reached holds the cave's own find (what Search gave); each later one is a room (the Wake a room costs, as before), the last the heart. **Leave** is free, from the mouth only. Ruins and every other place are as they were.
 - **While inside** the world waits: no enemy moves, no Heartfall, no Hound, no lead ripens. Walking inside costs no turn and no Wake, so a cave takes the one turn of going in. A turn spent inside (an item used, a wait) still runs the Wakestorm, conditions, weather and defeat (`battleFlow.js` `runsInside`; `core/game.js` skips the other reactions on a turn that began inside). Only `interiorMove`, `interiorLeave`, using an item, gear and Wait are allowed (`validateAction`: reason `inside`).

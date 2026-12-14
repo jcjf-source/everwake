@@ -212,9 +212,11 @@ Mockups of four directions for looting and a fanfare ladder; A (the sealed box) 
 The ideas and the stages are in `docs/INTERIORS_IDEAS.md`.
 - [x] Stage 0, prototypes (2026-12-14): the layout generator, the bench, the state and its save
 - [x] Stage 1, caves only (2026-12-14): Enter, walk, chambers open their scenes, Leave; saved and restored; the bots walk caves and the fuzz counts saves made inside
-- [ ] Play a cave by hand on a phone: is the walk (9 to 12 steps in, no turns) worth making, and does the cave share the screen well with the Pack and Log buttons?
+- [ ] Play a cave by hand on a phone: is the walk (9 to 12 steps in, no turns) worth making, and is two hexes of sight without the Lantern a pleasure or a chore?
 - [ ] Stage 2: ruins and great ruins, the keepers' keeps
-- [ ] Stage 3: feel (floor and wall terrain, Lantern sight, sound, the transition, a backdrop for fights inside, journal and Map entries)
+- [x] Stage 3, feel (2026-12-14), for caves: floor and wall terrain of their own and the unknown drawn as rock; sight by the light (2 hexes, 4 with the Lantern, stopped by rock); the crossing in and out (the dark, the cave's name, the light opening from the lantern); drip, cave air, echoing steps, the weather muffled and the music stepped back; a chamber as the backdrop of a fight inside; the journal's "Walked" entry and the site's state on the Map; the wanderer stood clear of the Pack and Log buttons
+- [ ] Listen to a cave on real speakers and a phone (the drip, the air, the echo on a step, the muffled rain and thunder): they have been built and run, not heard
+- [ ] Left from stage 3's ideas: a "Brighter interiors" setting, depth pips by the turn chip, mist and motes, lights other than the lantern
 - [ ] Stages 4 and 5 (optional): enemies that roam inside; interiors that persist
 
 ## The lantern bar (2026-12-07)

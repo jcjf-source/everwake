@@ -71,6 +71,8 @@ const LAMP_WAVER = 0.44;
 const LAMP_POWER = 2.8;
 /** How far the lantern's light reaches over the ground (hex sizes): little past the wanderer's own hex. */
 const LAMP_REACH = 2.5;
+/** From one hex's middle to the next, in hex sizes: a reach given in hexes (a frame's `lamp`) is this many times as far. */
+const HEX_STEP = Math.sqrt(3);
 
 /** Draw order: the figures after the land; the outlines of hidden ones just before them (Pool draws a ghost at order − 1). */
 const FIGURE_ORDER = 2;
@@ -176,8 +178,11 @@ export function createFigures(scene, uniforms) {
   /**
    * Draws `figures` (figurePlace.js Figure) until the next fill.
    * @param {Array<import('./figurePlace.js').Figure>} figures
+   * @param {{ reach?: number, power?: number } | null} [lampAs] the lantern where it is the light to see by (under
+   *   ground): how far it reaches, in hexes, and how strong it is (times its own); null out in the day
    */
-  function fill(figures) {
+  function fill(figures, lampAs = null) {
+    lamp.distance = lampAs?.reach ? (lampAs.reach + 0.6) * HEX_STEP : LAMP_REACH;
     for (const pool of pools.values()) { pool.begin(); if (pool.stance) pool.stance.walk = null; }
     let lampOn = false;
     // The player is drawn in the look chosen (render/wandererLook.js): a model of its own for each look.
@@ -217,7 +222,7 @@ export function createFigures(scene, uniforms) {
         lampOn = true;
       }
     }
-    lampPower = lampOn ? LAMP_POWER : 0;
+    lampPower = lampOn ? LAMP_POWER * (lampAs?.power ?? 1) : 0;
     lamp.intensity = lampPower;
     for (const pool of pools.values()) pool.end();
   }

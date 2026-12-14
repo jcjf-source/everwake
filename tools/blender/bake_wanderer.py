@@ -109,29 +109,33 @@ SWAY = {
     "staff": 1.5,                       # the staff tips
 }
 SWAY_SECONDS = 5.0
-# The walk, on the spot: upright and unhurried (the run below is the one that leans in).
+# The walk, on the spot: relaxed stride with hip weight shift, shoulder sway, heel-to-toe footwork and loose arms.
 # A leg's angles follow its own phase (the left's is half a turn behind the right's).
 WALK = {
-    "hip": 20.0, "hip_forward": 1.5,    # how far a thigh swings forward and back, and how much further forward
-    "knee": 44.0, "knee_lead": 0.45, "knee_sharp": 1.4, "knee_rest": 3.0,   # the knee bends as the leg comes forward
-    "flat": 0.85, "toe": 16.0, "toe_at": 0.3,                               # the boot stays near level, and tips as it pushes off
-    "lean": 0.5,                        # the trunk leans into the walk
-    "hips_turn": 4.0, "chest_turn": -5.0,   # the hips turn with the leading leg, the chest against it
-    "air": 0.0,                         # how far it leaves the ground between steps
-    "arm": 9.0, "arm_forward": 3.0, "elbow": 8.0,   # the lantern arm swings with the right leg
-    "lantern": 0.85,                    # how much of the arm's swing the lantern does not take (it hangs)
-    "staff": 17.0,                      # how far the staff tips about the hand: its foot goes with the left leg
-    "staff_lift": 12.0,                 # how far the forearm lifts it as it comes forward
-    "staff_carry": 0.0,                 # how far it is tipped forward all the while (a run carries it)
-    "staff_arm": 0.0, "staff_elbow": 0.0,   # the staff arm's swing from the shoulder, and how far its elbow is bent
-    "cape": 2.5, "cape_swing": 2.0,     # the cape hangs back, and swishes twice a round
+    "hip": 22.0, "hip_forward": 2.0,    # relaxed thigh swing forward and back
+    "knee": 46.0, "knee_lead": 0.45, "knee_sharp": 1.4, "knee_rest": 9.0,   # knees stay softly bent, bending further on swing-through
+    "flat": 0.85, "heel": 16.0, "heel_at": 0.15, "toe": 22.0, "toe_at": 0.3, # heel-to-toe roll: toe lifts for heel strike, rolls flat, pushes off
+    "lean": 2.5,                        # gentle, relaxed forward lean
+    "hips_turn": 5.5, "chest_turn": -6.5,   # hips turn with the leading leg, chest counters
+    "hip_shift": 0.028,                 # lateral weight shift from hip to hip over the standing leg
+    "hip_roll": 3.5, "shoulder_roll": -2.8, # pelvis dips slightly on the swing side; shoulders counter-sway
+    "air": 0.0,                         # feet stay grounded
+    "arm": 16.0, "arm_forward": 2.0, "elbow": 12.0,   # loose lantern arm swing with soft elbow follow-through
+    "lantern": 0.88,                    # lantern hangs loosely from the hand
+    "staff": 14.0,                      # relaxed wrist tip as the staff moves with the left leg
+    "staff_lift": 8.0,                  # gentle forearm lift as it comes forward
+    "staff_carry": 0.0,                 # upright carry on a walk
+    "staff_arm": 14.0, "staff_elbow": 10.0, # loose shoulder swing and softly bent elbow on the staff arm
+    "cape": 3.0, "cape_swing": 2.5,     # the cape hangs back and swishes twice a round
 }
 RUN = {
     "hip": 40.0, "hip_forward": 12.0,
     "knee": 96.0, "knee_lead": 0.15, "knee_sharp": 1.6, "knee_rest": 18.0,
-    "flat": 0.55, "toe": 30.0, "toe_at": 0.25,
+    "flat": 0.55, "heel": 10.0, "heel_at": 0.15, "toe": 30.0, "toe_at": 0.25,
     "lean": 18.0,
     "hips_turn": 9.0, "chest_turn": -13.0,
+    "hip_shift": 0.018,
+    "hip_roll": 4.5, "shoulder_roll": -3.5,
     "air": 0.05,
     "arm": 24.0, "arm_forward": 10.0, "elbow": 40.0,
     "lantern": 0.9,
@@ -141,7 +145,32 @@ RUN = {
     "staff_arm": 20.0, "staff_elbow": 28.0,
     "cape": 16.0, "cape_swing": 5.0,
 }
-CYCLE = 8              # the poses of a walk or a run, at even times round it
+CYCLE = 12             # the poses of a walk or a run, at even times round it
+# Mixamo FBX clips in Models/wanderer/ (if present, retargeted in place of the procedural stride).
+MOCAP = {
+    "walk": {"file": "Walking.fbx", "arm_scale": 0.75, "staff_carry": 0.0, "cape": 3.0, "cape_swing": 2.5},
+    "run": {"file": "Slow Run.fbx", "arm_scale": 0.85, "staff_carry": 32.0, "cape": 15.0, "cape_swing": 5.0},
+}
+# Wanderer bone -> Mixamo bone (parent-to-child order).
+MIXAMO_CORE = (
+    ("pelvis", "mixamorig:Hips"),
+    ("spine", "mixamorig:Spine"),
+    ("chest", "mixamorig:Spine2"),
+    ("neck", "mixamorig:Neck"),
+    ("head", "mixamorig:Head"),
+    ("thigh.R", "mixamorig:RightUpLeg"),
+    ("shin.R", "mixamorig:RightLeg"),
+    ("foot.R", "mixamorig:RightFoot"),
+    ("thigh.L", "mixamorig:LeftUpLeg"),
+    ("shin.L", "mixamorig:LeftLeg"),
+    ("foot.L", "mixamorig:LeftFoot"),
+)
+MIXAMO_ARMS = (
+    ("upper_arm.L", "mixamorig:LeftArm"),
+    ("forearm.L", "mixamorig:LeftForeArm"),
+    ("upper_arm.R", "mixamorig:RightArm"),
+    ("forearm.R", "mixamorig:RightForeArm"),
+)
 # The guard, and the blow's three stations. `hips`: how far the hips go (left, back, up);
 # `lean`, `twist`: the hips, the waist and the chest each tipped forward and turned;
 # `step_L`, `step_R`: where the feet go; `foot_yaw_R`: how far the right foot turns out;
@@ -494,6 +523,23 @@ def main():
     top = at["base"]["body"][:, 2].max()
     scale = HEIGHT / (top - floor)
     feet = {side: (rig.head(f"foot.{side}"), rig.matrix(f"foot.{side}").to_3x3()) for side in "LR"}
+    # How far each boot toes out from straight ahead (-Y) in the standing sculpt (degrees about Z),
+    # and how far each thigh/shin splays outward from straight down (-Z) in the standing A-pose (degrees about Y).
+    foot_yaw = {
+        side: math.degrees(math.atan2((rig.head(f"toe.{side}") - rig.head(f"foot.{side}")).x,
+                                      -(rig.head(f"toe.{side}") - rig.head(f"foot.{side}")).y))
+        for side in "LR"
+    }
+    thigh_splay = {
+        side: math.degrees(math.atan2((rig.head(f"shin.{side}") - rig.head(f"thigh.{side}")).x,
+                                      -(rig.head(f"shin.{side}") - rig.head(f"thigh.{side}")).z))
+        for side in "LR"
+    }
+    shin_splay = {
+        side: math.degrees(math.atan2((rig.head(f"foot.{side}") - rig.head(f"shin.{side}")).x,
+                                      -(rig.head(f"foot.{side}") - rig.head(f"shin.{side}")).z))
+        for side in "LR"
+    }
     sole0 = soles()
     shoulder0 = rig.head("upper_arm.R")
     hand0 = rig.matrix("hand.R").copy()
@@ -545,6 +591,7 @@ def main():
         rig.restore(stand)
         ph = 2.0 * math.pi * turn
         s = math.sin(ph)
+        c = math.cos(ph)
         rig.turn("pelvis", 'X', d["lean"] * 0.4)
         rig.turn("spine", 'X', d["lean"] * 0.3)
         rig.turn("chest", 'X', d["lean"] * 0.3)
@@ -553,39 +600,178 @@ def main():
         rig.turn("spine", 'Z', (d["chest_turn"] - d["hips_turn"]) * s / 2.0)
         rig.turn("chest", 'Z', (d["chest_turn"] - d["hips_turn"]) * s / 2.0)
         rig.turn("neck", 'Z', -d["chest_turn"] * s)
+        # Weight shift roll: pelvis drops slightly on the swing side, spine/shoulders counter-sway, head stays level.
+        rig.turn("pelvis", 'Y', -d["hip_roll"] * c)
+        rig.turn("spine", 'Y', (d["hip_roll"] - d["shoulder_roll"]) * c * 0.5)
+        rig.turn("chest", 'Y', (d["hip_roll"] - d["shoulder_roll"]) * c * 0.5)
+        rig.turn("neck", 'Y', d["shoulder_roll"] * c)
         for side, p in (("R", ph), ("L", ph + math.pi)):
             hip = d["hip"] * math.sin(p) + d["hip_forward"]
             knee = d["knee"] * max(0.0, math.cos(p + d["knee_lead"])) ** d["knee_sharp"] + d["knee_rest"]
+            heel = d["heel"] * max(0.0, math.sin(p - d["heel_at"])) ** 2
             toe = d["toe"] * max(0.0, -math.sin(p + d["toe_at"])) ** 3
+            # Straighten the leg from the standing A-pose splay (about Y) and toe-out (about Z) so thighs, shins and boots track straight ahead.
+            rig.turn(f"thigh.{side}", 'Y', thigh_splay[side] + d["hip_roll"] * c)
+            rig.turn(f"thigh.{side}", 'Z', -0.4 * foot_yaw[side] - d["hips_turn"] * s)
             rig.turn(f"thigh.{side}", 'X', -hip - d["lean"] * 0.4)
+            rig.turn(f"shin.{side}", 'Y', shin_splay[side] - thigh_splay[side])
             rig.turn(f"shin.{side}", 'X', knee)
-            rig.turn(f"foot.{side}", 'X', d["flat"] * (hip - knee) + toe)
-        # The lantern arm swings with the right leg, and the lantern hangs from the hand, a little behind the swing.
+            rig.turn(f"foot.{side}", 'X', d["flat"] * (hip - knee) - heel + toe)
+            rig.turn(f"foot.{side}", 'Y', -shin_splay[side])
+            rig.turn(f"foot.{side}", 'Z', -0.6 * foot_yaw[side])
+        # The lantern arm swings loosely with the right leg, forearm lagging slightly, lantern hanging freely.
         w = d["arm"] * s + d["arm_forward"] * s * s
+        s_lag = math.sin(ph - 0.25)
         rig.turn("upper_arm.L", 'X', -w)
-        rig.turn("forearm.L", 'X', -d["elbow"] * (0.5 + 0.5 * s))
+        rig.turn("forearm.L", 'X', -d["elbow"] * (0.5 + 0.5 * s_lag))
         hang("lantern", lantern_hung)
         rig.turn("lantern", 'X', -(1.0 - d["lantern"]) * w - 6.0 * math.sin(ph - 0.5) * d["arm"] / 13.0)
-        # The staff goes with the left leg: lifted and swung forward as that leg steps, then passed as the body goes by.
-        lift = d["staff_lift"] * max(0.0, -math.cos(ph)) ** 1.3
+        # The staff arm swings loosely with the left leg, softly bent elbow and relaxed wrist.
+        lift = d["staff_lift"] * max(0.0, -math.cos(ph - 0.2)) ** 1.3
         rig.turn("upper_arm.R", 'X', d["staff_arm"] * s - d["staff_elbow"] * 0.3)
-        rig.turn("forearm.R", 'X', -lift - d["staff_elbow"])
-        rig.turn("hand.R", 'X', d["staff"] * s + lift + d["staff_elbow"] * 1.3 - d["staff_arm"] * s + d["staff_carry"])
+        rig.turn("forearm.R", 'X', -lift - d["staff_elbow"] * (0.7 + 0.3 * (-s_lag)))
+        rig.turn("hand.R", 'X', d["staff"] * s + lift + d["staff_elbow"] * 1.1 - d["staff_arm"] * s + d["staff_carry"])
         rig.turn("cape_upper", 'X', d["cape"] * 0.3)
         rig.turn("cape_middle", 'X', d["cape"] * 0.4 + d["cape_swing"] * math.sin(2.0 * ph))
         rig.turn("cape_lower", 'X', d["cape"] * 0.3 + d["cape_swing"] * math.sin(2.0 * ph - 0.8))
-        # The lower boot is on the ground, but for a run's moment in the air (the legs furthest apart).
-        rig.shift("pelvis", Vector((0.0, 0.0, sole0 - soles() + d["air"] * s * s)))
+        # Lateral weight shift over the standing leg, and lower boot grounded (except a run's brief flight).
+        rig.shift("pelvis", Vector((d["hip_shift"] * c, 0.0, sole0 - soles() + d["air"] * s * s)))
+
+    # Straightened standing orientation for each wanderer bone (zero A-pose leg splay / toe-out),
+    # used as the neutral reference when retargeting Mixamo mocap clips.
+    rig.restore(stand)
+    for side in "LR":
+        rig.turn(f"thigh.{side}", 'Y', thigh_splay[side])
+        rig.turn(f"thigh.{side}", 'Z', -0.4 * foot_yaw[side])
+        rig.turn(f"shin.{side}", 'Y', shin_splay[side] - thigh_splay[side])
+        rig.turn(f"foot.{side}", 'Y', -shin_splay[side])
+        rig.turn(f"foot.{side}", 'Z', -0.6 * foot_yaw[side])
+    straight_rot = {b.name: rig.matrix(b.name).to_3x3().copy() for b in arm.pose.bones}
+    rig.restore(stand)
+
+    def retarget_mocap(name, cfg):
+        """Sample CYCLE poses from a Mixamo FBX clip, phase-aligned so pose 0 has right foot passing forward."""
+        path = os.path.join(SRC_DIR, cfg["file"])
+        before_objs = set(bpy.data.objects)
+        bpy.ops.import_scene.fbx(filepath=path)
+        added = [o for o in bpy.data.objects if o not in before_objs]
+        src = next(o for o in added if o.type == 'ARMATURE')
+        act = src.animation_data.action
+        f_start, f_end = float(act.frame_range[0]), float(act.frame_range[1])
+        period = max(1.0, f_end - f_start)
+        sw = src.matrix_world.copy()
+        s_rest = {b.name: (sw @ b.matrix_local).to_3x3() for b in src.data.bones}
+        scene = bpy.context.scene
+
+        def set_frame(f):
+            fi = int(math.floor(f))
+            scene.frame_set(fi, subframe=f - fi)
+            bpy.context.view_layer.update()
+
+        def s_rot(bname):
+            return (sw @ src.pose.bones[bname].matrix).to_3x3()
+
+        def s_head(bname):
+            return sw @ src.pose.bones[bname].head
+
+        # Scan the cycle to find: (a) right-foot passing forward crossing, (b) mean arm rotations, (c) mean hip X and min sole Z.
+        n_scan = max(24, int(round(period)))
+        foot_dy = []
+        hip_xs = []
+        sole_zs = []
+        arm_quats = {sb: [] for _, sb in MIXAMO_ARMS}
+        for k in range(n_scan):
+            set_frame(f_start + (k / n_scan) * period)
+            fr = s_head("mixamorig:RightFoot")
+            fl = s_head("mixamorig:LeftFoot")
+            foot_dy.append(fr.y - fl.y)
+            hip_xs.append(s_head("mixamorig:Hips").x)
+            sole_zs.append(min(fr.z, fl.z, s_head("mixamorig:RightToeBase").z, s_head("mixamorig:LeftToeBase").z))
+            for _, sb in MIXAMO_ARMS:
+                q = s_rot(sb).to_quaternion()
+                if arm_quats[sb] and arm_quats[sb][0].dot(q) < 0.0:
+                    q = -q
+                arm_quats[sb].append(q)
+        hip_x_mean = sum(hip_xs) / len(hip_xs)
+        src_sole0 = min(sole_zs)
+        arm_mean = {}
+        for _, sb in MIXAMO_ARMS:
+            avg = Quaternion((0.0, 0.0, 0.0, 0.0))
+            for q in arm_quats[sb]:
+                avg += q
+            avg.normalize()
+            arm_mean[sb] = avg.to_matrix()
+
+        # Find where (foot.R.y - foot.L.y) crosses 0 going negative (right foot swinging forward past left).
+        f0 = f_start
+        for k in range(n_scan):
+            a, b = foot_dy[k], foot_dy[(k + 1) % n_scan]
+            if a >= 0.0 and b < 0.0:
+                frac = a / (a - b) if a != b else 0.0
+                f0 = f_start + ((k + frac) / n_scan) * period
+                break
+
+        # Scale lateral hip sway and flight lift by leg-length ratio.
+        src_leg = (s_head("mixamorig:Hips").z - src_sole0)
+        dst_leg = (rig.head("pelvis").z - sole0)
+        leg_scale = dst_leg / max(0.1, src_leg)
+
+        span = []
+        for i in range(CYCLE):
+            f = f_start + ((f0 - f_start + (i / CYCLE) * period) % period)
+            set_frame(f)
+            rig.restore(stand)
+            for db, sb in MIXAMO_CORE:
+                delta = s_rot(sb) @ s_rest[sb].inverted()
+                m = (delta @ straight_rot[db]).to_4x4()
+                m.translation = rig.head(db)
+                rig.set(db, m)
+            for db, sb in MIXAMO_ARMS:
+                delta_q = (s_rot(sb) @ arm_mean[sb].inverted()).to_quaternion()
+                scaled = Quaternion().slerp(delta_q, cfg["arm_scale"]).to_matrix()
+                m = (scaled @ straight_rot[db]).to_4x4()
+                m.translation = rig.head(db)
+                rig.set(db, m)
+            hang("lantern", lantern_hung)
+            if cfg["staff_carry"]:
+                rig.turn("hand.R", 'X', cfg["staff_carry"])
+            ph = 2.0 * math.pi * (i / CYCLE)
+            rig.turn("cape_upper", 'X', cfg["cape"] * 0.3)
+            rig.turn("cape_middle", 'X', cfg["cape"] * 0.4 + cfg["cape_swing"] * math.sin(2.0 * ph))
+            rig.turn("cape_lower", 'X', cfg["cape"] * 0.3 + cfg["cape_swing"] * math.sin(2.0 * ph - 0.8))
+            src_sole = min(s_head(n).z for n in ("mixamorig:RightFoot", "mixamorig:LeftFoot", "mixamorig:RightToeBase", "mixamorig:LeftToeBase"))
+            air = min(0.06, max(0.0, src_sole - src_sole0) * leg_scale)
+            dx = (s_head("mixamorig:Hips").x - hip_x_mean) * leg_scale * 0.6
+            rig.shift("pelvis", Vector((dx, 0.0, 0.0)))
+            body_min_z = now()["body"][:, 2].min()
+            rig.shift("pelvis", Vector((0.0, 0.0, floor - body_min_z + air)))
+            record(f"{name}{i}")
+            span.append((rig.head("foot.R") - rig.head("pelvis")).y)
+
+        # Measure true cycle stride from Mixamo root motion (falling back to foot span if in-place).
+        set_frame(f_start)
+        y_start = s_head("mixamorig:Hips").y
+        set_frame(f_end)
+        y_end = s_head("mixamorig:Hips").y
+        root_stride = abs(y_end - y_start) * leg_scale * scale
+        for o in added:
+            bpy.data.objects.remove(o, do_unlink=True)
+        stride_val = root_stride if root_stride > 0.2 else 2.0 * (max(span) - min(span)) * scale
+        print(f"  retargeted {name} from {cfg['file']} (period {period:.1f}f, phase0 at f={f0:.1f}, stride {stride_val:.3f})")
+        return stride_val
 
     reach = {}
     for name, d in (("walk", WALK), ("run", RUN)):
-        span = []
-        for i in range(CYCLE):
-            stride(d, i / CYCLE)
-            record(f"{name}{i}")
-            span.append((rig.head("foot.R") - rig.head("pelvis")).y)
-        # A foot on the ground goes back under the hips for half the round: twice how far it goes is a stride.
-        reach[name] = 2.0 * (max(span) - min(span)) * scale
+        if name in MOCAP and os.path.exists(os.path.join(SRC_DIR, MOCAP[name]["file"])):
+            reach[name] = retarget_mocap(name, MOCAP[name])
+        else:
+            span = []
+            for i in range(CYCLE):
+                stride(d, i / CYCLE)
+                record(f"{name}{i}")
+                span.append((rig.head("foot.R") - rig.head("pelvis")).y)
+            # A foot on the ground goes back under the hips for half the round: twice how far it goes is a stride.
+            reach[name] = 2.0 * (max(span) - min(span)) * scale
 
     # ---- the guard and the blow
     def fight(d, u, was=None):

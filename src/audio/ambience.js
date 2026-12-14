@@ -9,7 +9,13 @@
  *  - `patter`: single drops, sparse clicks of noise (what makes a drizzle sound like one);
  *  - `wind`: low noise through a band that wanders, its level rising and falling in gusts;
  *  - `drone` and `breath`: a Wakestorm coming. A low beating drone and a long in-breath
- *    that swell as the warning counts down (the land drawing breath).
+ *    that swell as the warning counts down (the land drawing breath);
+ *  - `drip` and `air`: under ground (inside a cave). Single drops of water, each given back
+ *    by the rock, and the slow low air of a closed place.
+ *
+ * **Under ground** (`set({ inside: true })`) the weather and the Wakestorm are still out there:
+ * their beds and one-shots are heard through the rock, quieter and with the highs gone
+ * (`muffle`: the cut-off they all pass through), under the cave's own two beds.
  *
  * **One-shots:** `thunder(distance)` (a crack, a tear and a rolling rumble when near, a softer
  * tear and the rumble far away; loud enough to stand over the storm's rain), and the Wakestorm's moments: `inhale()` when it is first felt,
@@ -27,8 +33,15 @@ const FADE = 1.4;
 const MASTER = 0.55;
 /** How loud the beds are while a battle is on (a share of their level). */
 const DUCKED = 0.5;
+/** How much the cave's air is raised: noise kept under a couple of hundred hertz has little power left in it. */
+const AIR_GAIN = 5;
 
-const ZERO = Object.freeze({ wash: 0, patter: 0, wind: 0, drone: 0, breath: 0, washCut: 2500, windCut: 380 });
+/** Above this the surface's sound is not cut at all. */
+const OPEN_AIR = 18000;
+const ZERO = Object.freeze({ wash: 0, patter: 0, wind: 0, drone: 0, breath: 0, washCut: 2500, windCut: 380, drip: 0, air: 0, muffle: OPEN_AIR });
+/** Under ground: how much of the surface's beds is left, the cut-off they are heard through, and the cave's own beds. */
+const INSIDE = Object.freeze({ share: 0.45, muffle: 420, drip: 0.5, air: 0.16 });
+const BED_KEYS = Object.freeze(['wash', 'patter', 'wind', 'drone', 'breath']);
 
 /** Each weather's beds: gains (0 to 1) and the cut-offs of the wash and the wind. */
 const WEATHER_BEDS = Object.freeze({
@@ -43,9 +56,17 @@ const WEATHER_BEDS = Object.freeze({
  * The beds for `weather` (data/weather.js kinds, or 'wakestorm' for the red sky
  * of one coming), and `storm`: the Wakestorm's countdown `{ left, warn }` or null.
  * While one is coming the drone and the in-breath grow as `left` falls.
- * Pure: `{ wash, patter, wind, drone, breath, washCut, windCut }`.
+ * `inside`: under ground (see the header): the same beds through the rock, and the cave's own.
+ * Pure: `{ wash, patter, wind, drone, breath, washCut, windCut, drip, air, muffle }`.
  */
-export function ambienceLevels(weather, storm = null) {
+export function ambienceLevels(weather, storm = null, { inside = false } = {}) {
+  const out = outsideLevels(weather, storm);
+  if (!inside) return out;
+  for (const k of BED_KEYS) out[k] *= INSIDE.share;
+  return { ...out, drip: INSIDE.drip, air: INSIDE.air, muffle: INSIDE.muffle };
+}
+
+function outsideLevels(weather, storm) {
   if (weather !== 'wakestorm' || !storm) return { ...(WEATHER_BEDS[weather] ?? ZERO) };
   const warn = Math.max(1, storm.warn);
   const near = Math.max(0, Math.min(1, 1 - storm.left / warn)); // 0 when it is first felt, 1 as it strikes
@@ -69,7 +90,10 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
   let master = null;
   let nodes = null;
   let burstBuf = null; // shared with washBuf so one-shots never stall the main thread
-  let target = { weather: 'clear', storm: null, duck: false };
+  let target = { weather: 'clear', storm: null, duck: false, inside: false };
+  /** What the surface's beds and one-shots pass through: open air, or the rock over a cave (`muffle`). */
+  let surface = null;
+  const levelsNow = () => ambienceLevels(target.weather, target.storm, { inside: target.inside });
   let activeUntil = 0;
   let sleepTimer = null;
   let rand = 0x2c1b3a97;
@@ -90,6 +114,30 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
       const len = Math.floor(ctx.sampleRate * (0.002 + 0.006 * rnd()));
       const peak = 0.25 + 0.75 * rnd() ** 2;
       for (let i = 0; i < len && at + i < n; i++) d[at + i] += (rnd() * 2 - 1) * peak * Math.exp((-6 * i) / len);
+    }
+    return buf;
+  }
+
+  /** A mono buffer of `seconds` holding `count` drops of water: a short falling note each, and two fainter ones after it. */
+  function drips(seconds, count) {
+    const sr = ctx.sampleRate;
+    const n = Math.floor(sr * seconds);
+    const buf = ctx.createBuffer(1, n, sr);
+    const d = buf.getChannelData(0);
+    for (let k = 0; k < count; k++) {
+      // (Spread over the loop, each a little off its place, and none in the last second: its echoes must fit.)
+      const at = ((k + 0.15 + 0.7 * rnd()) / count) * (seconds - 1);
+      const f = 950 + 800 * rnd();
+      const peak = 0.3 + 0.5 * rnd();
+      for (const [late, share, dull] of [[0, 1, 1], [0.21, 0.3, 0.92], [0.43, 0.1, 0.86]]) {
+        const from = Math.floor((at + late) * sr);
+        const len = Math.floor(sr * 0.09);
+        for (let i = 0; i < len && from + i < n; i++) {
+          const t = i / sr;
+          // The note falls a fifth of its pitch as it dies.
+          d[from + i] += Math.sin(2 * Math.PI * f * dull * (t - 1.1 * t * t)) * peak * share * Math.exp(-t * 55);
+        }
+      }
     }
     return buf;
   }
@@ -126,6 +174,8 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     }
     master = gain(0);
     master.connect(ctx.destination);
+    surface = filter('lowpass', OPEN_AIR, 0.5);
+    surface.connect(master);
     const washBuf = noise(2);
     const patterBuf = noise(1.5, { drops: 90, wash: 0 });
     burstBuf = washBuf;
@@ -134,16 +184,16 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     const washHi = filter('highpass', 320);
     const washLo = filter('lowpass', 2500);
     const wash = gain();
-    loop(washBuf).connect(washHi).connect(washLo).connect(wash).connect(master);
+    loop(washBuf).connect(washHi).connect(washLo).connect(wash).connect(surface);
 
     // The patter: drops, through a band where they click on leaves and stone.
     const patter = gain();
-    loop(patterBuf).connect(filter('bandpass', 2800, 0.6)).connect(patter).connect(master);
+    loop(patterBuf).connect(filter('bandpass', 2800, 0.6)).connect(patter).connect(surface);
 
     // The wind: slow noise through a band that wanders, with gusts (a slow wave on its level).
     const windBand = filter('bandpass', 380, 0.9);
     const wind = gain();
-    loop(washBuf, 0.5).connect(windBand).connect(wind).connect(master);
+    loop(washBuf, 0.5).connect(windBand).connect(wind).connect(surface);
     const gust = ctx.createOscillator();
     gust.frequency.value = 0.07;
     const gustDepth = gain();
@@ -165,18 +215,32 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
       o.connect(droneLo);
       o.start();
     }
-    droneLo.connect(drone).connect(master);
+    droneLo.connect(drone).connect(surface);
     // Its breath: noise through a band that climbs slowly and falls again, over and over.
     const breathBand = filter('bandpass', 500, 1.6);
     const breath = gain();
-    loop(washBuf, 0.8).connect(breathBand).connect(breath).connect(master);
+    loop(washBuf, 0.8).connect(breathBand).connect(breath).connect(surface);
     const heave = ctx.createOscillator();
     heave.frequency.value = 0.16;
     const heaveDepth = gain(260);
     heave.connect(heaveDepth).connect(breathBand.frequency);
     heave.start();
 
-    nodes = { wash, washLo, patter, wind, windBand, gustDepth, drone, breath };
+    // Under ground. The drip: a few single drops over nine seconds, each given back twice by the rock.
+    const drip = gain();
+    loop(drips(9, 5)).connect(drip).connect(master);
+    // The air: very low noise, slowly swelling. (So little of white noise lies down there that it is made up for: AIR_GAIN.)
+    const air = gain();
+    const airGain = gain(AIR_GAIN);
+    const airBand = filter('lowpass', 170, 0.8);
+    loop(washBuf, 0.35).connect(airBand).connect(airGain).connect(air).connect(master);
+    const swell = ctx.createOscillator();
+    swell.frequency.value = 0.05;
+    const swellDepth = gain(50);
+    swell.connect(swellDepth).connect(airBand.frequency);
+    swell.start();
+
+    nodes = { wash, washLo, patter, wind, windBand, gustDepth, drone, breath, drip, air };
     built = true;
     return true;
   }
@@ -185,8 +249,8 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
   const masterLevel = () => (isOn() ? MASTER * Math.max(0, Math.min(1, level())) : 0);
 
   /** Whether any continuous bed should be audible right now. */
-  function bedsSilent(l = ambienceLevels(target.weather, target.storm)) {
-    return masterLevel() <= 0 || (l.wash + l.patter + l.wind + l.drone + l.breath) <= 0;
+  function bedsSilent(l = levelsNow()) {
+    return masterLevel() <= 0 || (l.wash + l.patter + l.wind + l.drone + l.breath + l.drip + l.air) <= 0;
   }
 
   /** Suspend our own AudioContext once silent beds and one-shots have finished fading out. */
@@ -204,7 +268,7 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
   function apply() {
     if (!unlocked || !build()) return;
     const now = ctx.currentTime;
-    const l = ambienceLevels(target.weather, target.storm);
+    const l = levelsNow();
     const silent = bedsSilent(l);
     if (!silent) {
       if (sleepTimer) { clearTimeout(sleepTimer); sleepTimer = null; }
@@ -220,6 +284,10 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     nodes.windBand.frequency.setTargetAtTime(l.windCut, now, FADE);
     nodes.drone.gain.setTargetAtTime(l.drone * bed, now, FADE);
     nodes.breath.gain.setTargetAtTime(l.breath * bed, now, FADE);
+    nodes.drip.gain.setTargetAtTime(l.drip * bed, now, FADE);
+    nodes.air.gain.setTargetAtTime(l.air * bed, now, FADE);
+    // (The rock closes over the surface's sound faster than a bed fades: going in is a step, not a walk.)
+    surface.frequency.setTargetAtTime(l.muffle, now, 0.35);
     if (silent) scheduleSleep();
   }
 
@@ -235,7 +303,7 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + rise);
     g.gain.exponentialRampToValueAtTime(0.0001, t + rise + fall);
-    s.connect(f).connect(g).connect(master);
+    s.connect(f).connect(g).connect(surface);
     s.start(t, rnd() * Math.min(1, (burstBuf?.duration ?? 2) * 0.5));
     const end = t + rise + fall + 0.05;
     s.stop(end);
@@ -251,7 +319,7 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + rise);
     g.gain.exponentialRampToValueAtTime(0.0001, t + rise + fall);
-    o.connect(g).connect(master);
+    o.connect(g).connect(surface);
     o.start(t);
     const end = t + rise + fall + 0.05;
     o.stop(end);
@@ -298,9 +366,12 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
       unlocked = true;
       apply();
     },
-    /** What to sound like now: `weather` (a kind, or 'wakestorm'), the Wakestorm's `storm` countdown, and `duck` under a battle. */
-    set({ weather = 'clear', storm = null, duck = false } = {}) {
-      target = { weather, storm, duck };
+    /**
+     * What to sound like now: `weather` (a kind, or 'wakestorm'), the Wakestorm's `storm` countdown, `duck` under a
+     * battle, and `inside`: under ground, where the weather is the one outside, heard through the rock.
+     */
+    set({ weather = 'clear', storm = null, duck = false, inside = false } = {}) {
+      target = { weather, storm, duck, inside };
       apply();
     },
     /** Follow the on/off switch and the volume now (they are read again on every `set`). */

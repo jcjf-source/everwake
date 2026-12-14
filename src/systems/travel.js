@@ -35,20 +35,20 @@
  * carriage prototype (2026-12-10, render/gait.js): slow enough for a step to
  * read, a lean to show and the lantern to swing.
  */
-export const STEP_DELAY_MS = 1000;
+export const STEP_DELAY_MS = 560;
 /** Pace between steps once a long route breaks into a run, in milliseconds. */
 export const RUN_DELAY_MS = 500;
 /** Hexes walked along a route before breaking into a run (shared with render/gait.js). */
-export const RUN_AFTER_STEPS = 4;
+export const RUN_AFTER_STEPS = 1;
 /** Hexes over which the pace ramps from walking (`STEP_DELAY_MS`) down to running (`RUN_DELAY_MS`). */
-export const RUN_RAMP_STEPS = 2;
+export const RUN_RAMP_STEPS = 1;
 /** How much longer a step takes for each point of the ground's move cost above 1. */
 export const STEP_DELAY_PER_COST_MS = 40;
 /** The move cost at which ground stops getting slower (mountains with the Picks cost 4). */
 export const STEP_DELAY_MAX_COST = 4;
 
 /**
- * How long a step onto ground of `moveCost` takes: `STEP_DELAY_MS` (1000 ms) at a calm walk
+ * How long a step onto ground of `moveCost` takes: `STEP_DELAY_MS` (560 ms) at a calm walk
  * on open ground, ramping smoothly down to `RUN_DELAY_MS` (500 ms) once `steps` passes
  * `RUN_AFTER_STEPS`, with a small extra pause for costlier ground. Presentation pacing only:
  * a step is one turn whatever the ground.

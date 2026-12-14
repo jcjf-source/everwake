@@ -5,7 +5,7 @@ import { hex } from '../src/world/hex.js';
 import { describeSelection } from '../src/ui/hud.js';
 import { eventToCanvasPoint, wheelZoomFactor, pinchStep } from '../src/ui/pointerInput.js';
 import { tilePaletteIndex, TERRAIN_PALETTE, SHADES, TINTS } from '../src/render/terrainStyle.js';
-import { TERRAIN, TERRAIN_IDS } from '../src/data/terrain.js';
+import { TERRAIN, TERRAIN_IDS, INTERIOR_TERRAIN_IDS } from '../src/data/terrain.js';
 
 test('hex grid membership', () => {
   const grid = createHexGrid(2);
@@ -52,7 +52,13 @@ test('pinch: spread zooms in about the midpoint; moving both fingers pans', () =
 
 test('tile colour bucket is deterministic, matches its terrain, and uses relief', () => {
   const perTerrain = SHADES.length * TINTS.length;
-  assert.equal(TERRAIN_PALETTE.length, TERRAIN_IDS.length * perTerrain);
+  // (The land's terrain, then the two under ground: data/terrain.js INTERIOR_TERRAIN.)
+  const drawn = [...TERRAIN_IDS, ...INTERIOR_TERRAIN_IDS];
+  assert.equal(TERRAIN_PALETTE.length, drawn.length * perTerrain);
+  for (const terrain of INTERIOR_TERRAIN_IDS) {
+    const i = tilePaletteIndex({ q: 1, r: 2, terrain, elevation: 0.7 });
+    assert.equal(Math.floor(i / perTerrain), drawn.indexOf(terrain), 'a cave’s ground has buckets of its own');
+  }
   for (const terrain of TERRAIN_IDS) {
     const shades = new Set();
     for (let q = -10; q <= 10; q++) {

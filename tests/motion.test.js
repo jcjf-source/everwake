@@ -94,8 +94,10 @@ test('costly ground is slower to cross', () => {
 test('a long walk ramps smoothly from walking pace down to running pace', () => {
   assert.equal(stepDelay(1, 0), STEP_DELAY_MS);
   assert.equal(stepDelay(1, RUN_AFTER_STEPS), STEP_DELAY_MS);
-  const mid = stepDelay(1, RUN_AFTER_STEPS + 1);
-  assert.ok(mid < STEP_DELAY_MS && mid > RUN_DELAY_MS, 'ramps partway down between walk and run');
+  if (RUN_RAMP_STEPS > 1) {
+    const mid = stepDelay(1, RUN_AFTER_STEPS + 1);
+    assert.ok(mid < STEP_DELAY_MS && mid > RUN_DELAY_MS, 'ramps partway down between walk and run');
+  }
   assert.equal(stepDelay(1, RUN_AFTER_STEPS + RUN_RAMP_STEPS), RUN_DELAY_MS);
   assert.equal(stepDelay(1, RUN_AFTER_STEPS + RUN_RAMP_STEPS + 10), RUN_DELAY_MS);
   assert.ok(stepDelay(2, RUN_AFTER_STEPS + RUN_RAMP_STEPS) > RUN_DELAY_MS, 'costly ground stays slightly slower at a run');

@@ -2,7 +2,7 @@
  * Terrain presentation: base colours and shading. Gameplay properties live
  * in src/data/terrain.js; this file is purely visual.
  */
-import { TERRAIN_IDS } from '../data/terrain.js';
+import { TERRAIN_IDS, INTERIOR_TERRAIN_IDS } from '../data/terrain.js';
 import { hashCoords } from '../core/hash.js';
 import { createNoise2D } from '../world/noise.js';
 
@@ -17,7 +17,13 @@ export const TERRAIN_COLORS = Object.freeze({
   hills: [92, 98, 52],
   rocky: [102, 90, 74],
   mountains: [104, 104, 102],
+  // Under ground (data/terrain.js INTERIOR_TERRAIN): damp stone underfoot, and rock that is nearly the dark itself.
+  caveFloor: [96, 90, 84],
+  caveWall: [44, 46, 54],
 });
+
+/** Every terrain drawn: the land's, then the ones under ground. */
+const DRAWN_IDS = Object.freeze([...TERRAIN_IDS, ...INTERIOR_TERRAIN_IDS]);
 
 /** Brightness steps; the middle one is the base colour. */
 export const SHADES = Object.freeze([0.8, 0.9, 1, 1.09, 1.18]);
@@ -29,18 +35,18 @@ export const SHADES = Object.freeze([0.8, 0.9, 1, 1.09, 1.18]);
 export const TINTS = Object.freeze([[0.9, 1.01, 1.02], [1, 1, 1], [1.08, 1.02, 0.9]]);
 
 /** Terrains whose colour does not drift between lush and dry. */
-const UNTINTED = new Set(['deepWater', 'shallowWater', 'mountains']);
+const UNTINTED = new Set(['deepWater', 'shallowWater', 'mountains', 'caveFloor', 'caveWall']);
 
-/** One CSS colour per (terrain, tint, shade) bucket, in TERRAIN_IDS order; the shade is the index modulo SHADES.length. */
+/** One CSS colour per (terrain, tint, shade) bucket, in TERRAIN_IDS order and then INTERIOR_TERRAIN_IDS; the shade is the index modulo SHADES.length. */
 export const TERRAIN_PALETTE = Object.freeze(
-  TERRAIN_IDS.flatMap((id) => {
+  DRAWN_IDS.flatMap((id) => {
     const [r, g, b] = TERRAIN_COLORS[id];
     const channel = (v) => Math.min(255, Math.round(v));
     return TINTS.flatMap(([tr, tg, tb]) => SHADES.map((s) => `rgb(${channel(r * s * tr)},${channel(g * s * tg)},${channel(b * s * tb)})`));
   }),
 );
 
-const TERRAIN_INDEX = Object.freeze(Object.fromEntries(TERRAIN_IDS.map((id, i) => [id, i])));
+const TERRAIN_INDEX = Object.freeze(Object.fromEntries(DRAWN_IDS.map((id, i) => [id, i])));
 
 // Looks only: the same for every world. Patches of light and dark a few hexes across, and wider drifts between lush and dry.
 const patchNoise = createNoise2D(4021);

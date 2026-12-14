@@ -491,6 +491,9 @@ export function drawBattle(ctx, frame) {
       weather: frame.weather ?? 'clear',
       wakeBand: frame.wakeBand ?? 0,
       turn: frame.turn,
+      // Under ground (a fight inside a cave): the day's light shut out, the lantern the light to see by.
+      inside: frame.inside ?? 0,
+      lamp: frame.lamp ?? null,
     }, frame.t ?? 0, frame.weatherState ?? null);
     ctx.clearRect(0, 0, width, height);
     if (hovered) {

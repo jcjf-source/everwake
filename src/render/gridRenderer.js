@@ -178,7 +178,8 @@ export function drawGrid(ctx, frame) {
       ctx.fillStyle = REMEMBERED_VEIL;
       ctx.fill();
     }
-    drawFogEdge(ctx, view, cells, fog.stateAt);
+    // (Under ground, `frame.inside`, the unknown is the dark itself: no banks of cloud lie along it.)
+    if (!frame.inside) drawFogEdge(ctx, view, cells, fog.stateAt);
   }
 
   // W05: sites sighted from afar, pinned in the fog over unknown ground.

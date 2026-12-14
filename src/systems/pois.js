@@ -118,7 +118,19 @@ export function poiState(game, h) {
     ...(poi.type === 'anomaly' ? { kind: game.world.anomalyFieldAt?.(poi)?.kind ?? null, heart: heartStateOf(game) } : {}),
     // A cave that is walked into when it is used (systems/interior.js): its button says Enter.
     ...(isWalkedInto(game, poi) ? { enters: true } : {}),
+    // A cave walked and spent: how far in the wanderer went, as the journal has it.
+    ...(poi.type === 'cave' && used >= poi.uses ? walkedOf(game, poi) : {}),
   };
+}
+
+/** `{ walked: { entered, rooms, sealed } }` for a cave the journal says was walked (its latest `caveWalked`), else `{}`. */
+function walkedOf(game, poi) {
+  const entries = game.journal?.entries ?? [];
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i];
+    if (e.type === 'caveWalked' && e.at.q === poi.q && e.at.r === poi.r) return { walked: { entered: e.entered, rooms: e.rooms, sealed: !!e.sealed } };
+  }
+  return {};
 }
 
 /**

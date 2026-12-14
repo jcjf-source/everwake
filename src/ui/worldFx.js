@@ -43,15 +43,17 @@ const AFTER_A_FIGHT = new Set(['band', 'kept', 'relic', 'gear', 'hound', 'pass',
  *   `gear`: how many pieces of gear it brought (ui/gearNews.js), which have a sound of their own;
  *   `gearRarity`: the rarity of the best of them. A rare piece or better that came with no pick (a drop,
  *   a find) is told as an opened one is (ui/lootOpening.js stingOf); a pick has sounded its own already.
+ *   `steps`: how many steps have been taken inside a cave (which foot, there).
  * @returns {Array<{ name: string, at: number, variant: number }>}
  */
-export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0, inBattle = false, gear = 0, gearRarity = null } = {}) {
+export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0, inBattle = false, gear = 0, gearRarity = null, steps = 0 } = {}) {
   const out = [];
   const add = (name, at = 0, variant = 0) => { if (!out.some((s) => s.name === name)) out.push({ name, at, variant }); };
   const fought = inBattle || events.some((e) => e.type === 'battleDefeated');
   if (action?.type === 'move') add(stepSound(terrain), 0, turn);
-  // A step inside a cave (systems/interior.js) is on rock.
-  if (action?.type === 'interiorMove') add(stepSound('rocky'), 0, turn);
+  // A step inside a cave (systems/interior.js) is on rock that gives it back. (`steps`: how many have been
+  // taken, since a step inside is not a turn and the clock would give every one the same foot.)
+  if (action?.type === 'interiorMove') add('stepCave', 0, steps);
   for (const e of events) {
     switch (e.type) {
       case 'gathered': add('gather'); break;
@@ -75,6 +77,8 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
       case 'houndCame': add('hound', 500); break;
       case 'passOpened': add('pass', 300); break;
       case 'setOut': add('setOut'); break;
+      // Coming out of a cave (going in is sounded in the dark of its crossing: ui/caveVeil.js).
+      case 'interiorLeft': add('caveOut', 120); break;
       // A fall on the road (the Wake's bite, a Wakestorm): a lost fight has sounded its own.
       case 'defeated': if (!fought) add('lose', 200); break;
       default:

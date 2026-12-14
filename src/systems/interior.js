@@ -48,10 +48,19 @@
  * before, and what was a pick of the way on is now where the wanderer walks.
  * A scene's fight is fought as ever, beside the wanderer on the world map.
  *
+ * **Sight is the light** (`sightInside`): the wanderer sees as far as their
+ * light reaches, INTERIOR_SIGHT.dark hexes, or INTERIOR_SIGHT.lantern with
+ * the Lantern researched (data/research.js), and rock stops it
+ * (world/interiorGen.js litFrom): what lies round a corner is dark until it
+ * is come to. Darkness is only ever what has not been seen: nothing is
+ * hidden in ground that is on the cave's map.
+ *
  * **Coming out** is from the mouth. The state is expedition state and
  * nothing of the inside is kept: a cave left with a chamber opened is spent
  * (as a site left part-way always was), and one left untouched can be
- * walked again from the start. Leaving the cave be (the first scene's
+ * walked again from the start. A cave come out of with a chamber opened is
+ * told as `caveWalked` (how many of its chambers were gone into), which the
+ * journal keeps and the site's state reads back (systems/pois.js). Leaving the cave be (the first scene's
  * "Leave it be") puts the wanderer out of it at once; a defeat, a return
  * and setting out clear it (systems/expedition.js).
  *
@@ -62,15 +71,19 @@
  *
  * Simulation only (no DOM).
  */
-import { caveInterior, CAVE_ROOMS, INTERIOR_LAYOUT_VERSION } from '../world/interiorGen.js';
+import { caveInterior, litFrom, CAVE_ROOMS, INTERIOR_LAYOUT_VERSION } from '../world/interiorGen.js';
 import { createMapMemory, restoreMapMemory } from '../world/mapMemory.js';
 import { hexDistance, hexEquals } from '../world/hex.js';
 import { INTERACT_REACH } from './pois.js';
 import { roomsOf, siteEventOf, openScene, chamberRoom, openRoom } from './sites.js';
+import { hasTool } from './tools.js';
 import { EVENTS } from '../data/events.js';
 
-/** How far the wanderer sees inside, in hexes. */
-export const INTERIOR_SIGHT = 3;
+/** How far the wanderer sees inside, in hexes: by the light they always carry, and with the Lantern researched. */
+export const INTERIOR_SIGHT = Object.freeze({ dark: 2, lantern: 4 });
+
+/** How far the wanderer sees inside a cave now (see the header). */
+export const sightInside = (game) => (hasTool(game, 'lantern') ? INTERIOR_SIGHT.lantern : INTERIOR_SIGHT.dark);
 
 const copy = (h) => ({ q: h.q, r: h.r });
 const isPlain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -130,17 +143,18 @@ const placeOf = (game, at) => { const poi = game.world.poiAt(at); return { at: c
 
 /**
  * Go in: the wanderer stands on the cave's mouth and sees from there.
- * @returns {{ ok: true, events: object[] } | { ok: false, reason: string }} an `interiorEntered { at, poi, name, rooms }` event
+ * @returns {{ ok: true, events: object[] } | { ok: false, reason: string }} an `interiorEntered { at, poi, name, rooms, sight, lantern }` event
  */
 export function enterInterior(game, at) {
   const v = checkEnter(game, at);
   if (!v.ok) return v;
   const layout = interiorLayout(game, at);
   const memory = createMapMemory(layout.radius);
-  memory.observe(layout.mouth, INTERIOR_SIGHT);
+  const sight = sightInside(game);
+  memory.observeHexes(litFrom(layout, layout.mouth, sight), sight);
   memory.markWalked(layout.mouth);
   game.interior = { at: copy(at), position: copy(layout.mouth), memory, opened: [] };
-  return { ok: true, events: [{ type: 'interiorEntered', ...placeOf(game, at), rooms: layout.rooms }] };
+  return { ok: true, events: [{ type: 'interiorEntered', ...placeOf(game, at), rooms: layout.rooms, sight, lantern: sight === INTERIOR_SIGHT.lantern }] };
 }
 
 /**
@@ -171,7 +185,8 @@ export function interiorStep(game, to) {
   const chamber = insideLayout(game).chamberAt(to);
   const first = chamber >= 0 && !inside.opened.some((o) => o.chamber === chamber);
   inside.position = copy(to);
-  inside.memory.observe(to, INTERIOR_SIGHT);
+  const sight = sightInside(game);
+  inside.memory.observeHexes(litFrom(insideLayout(game), to, sight), sight);
   inside.memory.markWalked(to);
   return { ok: true, chamber, first, events: first ? openChamber(game, chamber) : [] };
 }
@@ -215,7 +230,8 @@ export function checkLeave(game) {
 
 /**
  * Go out, from the mouth: the way out is walked, not chosen from anywhere.
- * @returns {{ ok: true, events: object[] } | { ok: false, reason: string }} an `interiorLeft { at, poi, name, opened, rooms }` event
+ * @returns {{ ok: true, events: object[] } | { ok: false, reason: string }} an `interiorLeft { at, poi, name, opened, rooms }` event,
+ *   and after it, if a chamber was opened, `caveWalked { at, poi, name, entered, rooms, sealed }`
  */
 export function leaveInterior(game) {
   const v = checkLeave(game);
@@ -225,14 +241,22 @@ export function leaveInterior(game) {
 
 /**
  * Put the wanderer out of the cave from wherever they stand in it (left be:
- * systems/sites.js). Returns the `interiorLeft` event, or nothing on the map.
+ * systems/sites.js). Returns the `interiorLeft` event (and `caveWalked`, for
+ * a cave with a chamber opened: `entered`, how many chambers were gone into;
+ * `sealed`, a door shut on the rest), or nothing on the map.
  */
 export function putOutOfInterior(game, { leftBe = false } = {}) {
   const inside = game.interior;
   if (!inside) return [];
-  const event = { type: 'interiorLeft', ...placeOf(game, inside.at), opened: inside.opened.length, rooms: insideLayout(game).rooms, ...(leftBe ? { leftBe: true } : {}) };
+  const layout = insideLayout(game);
+  const place = placeOf(game, inside.at);
+  const events = [{ type: 'interiorLeft', ...place, opened: inside.opened.length, rooms: layout.rooms, ...(leftBe ? { leftBe: true } : {}) }];
+  if (inside.opened.length) {
+    const entered = layout.chambers.filter((c) => c.hexes.some(inside.memory.isWalked)).length;
+    events.push({ type: 'caveWalked', ...place, entered, rooms: layout.rooms, sealed: inside.opened.length > entered });
+  }
   game.interior = null;
-  return [event];
+  return events;
 }
 
 /** A door has shut in the cave (systems/sites.js): the chambers not yet opened are closed, with nothing in them. Nothing on the map. */
@@ -323,6 +347,7 @@ export function restoreInterior(saved, game) {
   }
   if (game.battle && !s) return fail('a battle with no scene is under way inside a cave');
 
-  m.showSight(position, INTERIOR_SIGHT);
+  const sight = sightInside(game);
+  m.showHexes(litFrom(layout, position, sight), sight);
   return { ok: true, interior: { at, position, memory: m, opened } };
 }

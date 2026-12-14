@@ -71,12 +71,12 @@ export const GAIT = Object.freeze({
   trailSide: 0.012, // how far it swings out on a turn, per rad/s
   trailMax: 0.09,
   trailSpring: { w: 10, z: 0.3 }, // cloth: it swings on past and settles when the walk stops
-  strideHexes: 0.5, // hexes to one turn of the legs at a walk (0.5: two full cycles / four footsteps a hex, matching the baked stride to hex width)
-  runStrideHexes: 1, // hexes to one turn of the legs at a run (1: one full cycle / two longer strides a hex, keeping cadence natural at twice the speed)
+  strideHexes: 1, // hexes to one turn of the legs at a walk (1: one full cycle / two footsteps a hex, matching STEP_DELAY_MS 560 ms)
+  runStrideHexes: 1, // hexes to one turn of the legs at a run (1: one full cycle / two strides a hex)
   strideEase: 18, // how fast the legs take up a walk and come to rest (per second)
   runAfter: RUN_AFTER_STEPS, // a walk along a route that has gone this many hexes without stopping becomes a run (synced with travel.js)
   runEase: 4, // how fast the walk becomes a run, and the run a walk again (per second)
-  pace: 0.97, // hexes a second at a walk on open ground (travel.js stepDelay 1000 ms + motion.js margin 30); main.js passes the real one
+  pace: 1.69, // hexes a second at a walk on open ground (travel.js stepDelay 560 ms + motion.js margin 30); main.js passes the real one
 });
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));

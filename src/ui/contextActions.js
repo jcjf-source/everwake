@@ -23,9 +23,6 @@ import { interactButton, placeCard } from './poiText.js';
 import { checkReturn } from '../systems/expedition.js';
 import { returnButton, secureButton } from './expeditionText.js';
 import { secureOptions } from '../systems/waystones.js';
-import { checkProbe } from '../systems/anomalies.js';
-import { probeButton } from './anomalyText.js';
-import { hexDistance } from '../world/hex.js';
 import { searchOptions, recoverOptions } from '../systems/leads.js';
 import { searchButton, recoverButton } from './leadText.js';
 import { checkCamp, campWakeOf } from '../systems/camp.js';
@@ -38,7 +35,7 @@ import { checkLeave, insideLayout } from '../systems/interior.js';
 import { leaveButton } from './interiorText.js';
 
 /**
- * @typedef {{ kind: 'use' | 'attack' | 'interact' | 'searchLead' | 'recoverRemains' | 'secureInsight' | 'gather' | 'probe' | 'camp' | 'return' | 'leave', o: object }} ContextOption
+ * @typedef {{ kind: 'use' | 'attack' | 'interact' | 'searchLead' | 'recoverRemains' | 'secureInsight' | 'gather' | 'camp' | 'return' | 'leave', o: object }} ContextOption
  * @returns {ContextOption[]}
  */
 export function contextOptions(game, { travelling = false, selected = null } = {}) {
@@ -50,9 +47,7 @@ export function contextOptions(game, { travelling = false, selected = null } = {
       ...(checkLeave(game).ok ? [{ kind: 'leave', o: { name: poi.name, opened: game.interior.opened.length, rooms: insideLayout(game).rooms } }] : []),
     ];
   }
-  // W11: with a hex selected within reach of a throw, and a stone to throw, test the ground.
-  const probe = selected && !game.scene && game.expedition?.status === 'active' && checkProbe(game, selected).ok
-    ? [{ kind: 'probe', o: { at: { q: selected.q, r: selected.r }, distance: hexDistance(selected, game.player.position) } }] : [];
+  // The W11 stone-throw (`probe` action, systems/anomalies.js) is shelved: it is no longer offered here.
   return [
     ...useOptions(game).map((o) => ({ kind: 'use', o })),
     ...interactOptions(game).map((o) => ({ kind: 'interact', o })),
@@ -64,7 +59,6 @@ export function contextOptions(game, { travelling = false, selected = null } = {
     ...gatherOptions(game).map((o) => ({ kind: 'gather', o })),
     // An enemy beside you that has not started the fight: it is yours to start.
     ...attackOptions(game).map((o) => ({ kind: 'attack', o })),
-    ...probe,
     // The one camp of the expedition (systems/camp.js).
     ...(!game.scene && checkCamp(game).ok ? [{ kind: 'camp', o: { quiet: campWakeOf(game) < CAMP.wake } }] : []),
     ...(checkReturn(game).ok ? [{ kind: 'return', o: {} }] : []),
@@ -83,7 +77,6 @@ export function buttonFor({ kind, o }) {
     case 'leave': return { key: kind, kind, poi: 'cave', ...leaveButton(o) };
     case 'camp': return { key: kind, kind, ...campButton(o) };
     case 'attack': return { key: `a${o.at.q},${o.at.r}`, kind, ...attackButton(o, DIRECTION_NAMES) };
-    case 'probe': return { key: `t${o.at.q},${o.at.r}`, kind, resource: 'stone', ...probeButton(o.distance) };
     case 'searchLead': return { key: `l${o.at.q},${o.at.r}`, kind, poi: 'lead', ...searchButton(o) };
     case 'recoverRemains': return { key: `x${o.at.q},${o.at.r}`, kind, poi: 'remains', ...recoverButton() };
     case 'secureInsight': return { key: `s${o.at.q},${o.at.r}`, kind, poi: 'waystone', ...secureButton(o) };
