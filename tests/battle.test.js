@@ -142,7 +142,7 @@ test('every enemy has a valid pattern, and the new ones each ask something diffe
   assert.deepEqual(kinds('adder'), ['bite', 'bite', 'coil']);
   assert.deepEqual(kinds('crows'), ['mob', 'mob', 'wheel']);
   assert.deepEqual(kinds('wisp'), ['channel', 'channel', 'blast']);
-  assert.deepEqual(kinds('husk'), ['ward', 'attack', 'attack']);
+  assert.deepEqual(kinds('husk'), ['ward', 'attack', 'hammer']);
   assert.deepEqual(kinds('bear'), ['roar', 'attack', 'attack']);
 });
 
@@ -665,8 +665,9 @@ test('patterns are carried out as shown, round and round', () => {
   // A warden husk's ward gives every enemy block, and it lasts through your turn.
   b = battleWith({ player: { health: 999, maxHealth: 999 }, enemies: [enemy('husk', 1), wolf(2)] });
   b.act({ type: 'endTurn' });
-  assert.deepEqual([foe(b, 1).block, foe(b, 2).block], [5, 5]);
-  assert.equal(b.previewOn({ type: 'attack', target: 2 }, 2).blocked, Math.min(5, damageOf(4, WOLF.defense) + WOLF.pattern[2].open), 'the wolf is circling: the ward soaks the harder blow');
+  const ward = ENEMY_TYPES.husk.pattern[0].block;
+  assert.deepEqual([foe(b, 1).block, foe(b, 2).block], [ward, ward]);
+  assert.equal(b.previewOn({ type: 'attack', target: 2 }, 2).blocked, Math.min(ward, damageOf(4, WOLF.defense) + WOLF.pattern[2].open), 'the wolf is circling: the ward soaks the harder blow');
   b.act({ type: 'endTurn' });
   assert.deepEqual([foe(b, 1).block, foe(b, 2).block], [0, 0], 'gone when the enemies next act');
 });

@@ -82,12 +82,12 @@ export const LATER_EVENTS = Object.freeze([
     sites: ['ruins'],
     tiers: ['mid', 'deep'],
     hint: 'Figures standing very still on the walls.',
-    text: 'The dead of this place have stood up since you last came out. Three of them keep watch on the broken walls, facing outward, as if they remember what they were guarding. Behind them, a door is open that was buried before.',
+    text: 'The dead of this place have stood up since you last came out. Two of them keep watch on the broken walls, facing outward, as if they remember what they were guarding. Behind them, a door is open that was buried before.',
     options: [
       {
         label: 'Fight your way to the door',
-        risk: 'Three of them, and they hold the high ground.',
-        outcomes: [{ weight: 1, text: 'They fall one by one off the walls. Through the door, the thing they died for.', effects: [{ battle: { enemies: ['skeleton', 'skeleton', 'husk'] } }, { reward: 'reliquary' }] }],
+        risk: 'Two of them, one in a warden’s mail, and they hold the high ground.',
+        outcomes: [{ weight: 1, text: 'They fall one after the other off the walls. Through the door, the thing they died for.', effects: [{ battle: { enemies: ['skeleton', 'husk'] } }, { reward: 'reliquary' }] }],
       },
       {
         label: 'Slip past them in the dark',

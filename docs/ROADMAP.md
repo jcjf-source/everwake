@@ -223,6 +223,8 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 - [x] The keepers of the stair's seals (2026-12-12): three minibosses, each in a fallen keep known from the first day, each with a very large pool of health and one kind of harm that goes through it quickly (plain blows, Bleed, spells and Burn). Two of the three must fall before the Stair-warden can be fought; the third leaves it a fifth short of its health. Numbers from the battle lab only (`npm run sim:battles -- --keepers`)
 - [ ] Play the keepers by hand on a phone: is each weakness read from its chip and its first turns? Is the wrong deck slow, and not shut out?
 - [x] The Stair-warden to 187 health (2026-12-12): the upgraded, no-plan deck is back under 20%
+- [x] Warden husks keep to the Mid Wilds and beyond, and are much stronger (2026-12-14): 88 health, 13 attack and a hammer blow; alone one costs more than a bear, and it comes with one light enemy at most
+- [ ] Play a husk that holds a ruin by hand: is 125 health a fight worth coming back for, or a slog (10 turns by the lab)?
 - [ ] The Stair-warden against a deck that has broken two seals (the lab's `sealed` deck wins every time, at almost no cost), and again with a fifth off for the third seal
 - [ ] The keepers in the Blender pack (`tools/blender/build_models.py`): they are built in code for now (`render/figureModels.js`)
 - [ ] Teach the expedition bot the keeps and the stair (`tools/sim/policy.mjs`): the expedition sim never fights a keeper

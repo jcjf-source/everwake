@@ -146,7 +146,7 @@ export const HOLD = Object.freeze({
   innerFrom: 8,
   spacing: 10,
   /** The enemies a wave is drawn from, by the waystone's distance tier. */
-  foes: Object.freeze({ inner: Object.freeze(['wolf', 'boar', 'adder', 'crows']), mid: Object.freeze(['wolf', 'boar', 'skeleton', 'crows', 'bear']), deep: Object.freeze(['skeleton', 'wolf', 'husk', 'bear']) }),
+  foes: Object.freeze({ inner: Object.freeze(['wolf', 'boar', 'adder', 'crows']), mid: Object.freeze(['wolf', 'boar', 'skeleton', 'crows', 'bear']), deep: Object.freeze(['skeleton', 'wolf', 'boar', 'bear']) }),
 });
 
 /**

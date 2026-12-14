@@ -73,11 +73,13 @@ export const ENEMY_DEFS = [
     habitat: { ruins: 0.9, rocky: 0.55, hills: 0.4, denseForest: 0.4 },
   },
   {
+    // Much stronger than a beast of its tier (tools/sim/battles.mjs: alone it costs more than a bear), and never met in the
+    // Inner Wilds (`from`: it holds no site there, data/guards.js, and no line-up brings it, data/encounters.js).
     id: 'husk', name: 'Warden husk',
-    health: 56, attack: 8, defense: 2,
-    pattern: [{ kind: 'ward', block: 5 }, attack(), attack()],
+    health: 88, attack: 13, defense: 2, from: 35,
+    pattern: [{ kind: 'ward', block: 8 }, attack(), attack({ name: 'hammer', more: 5 })],
     detectRange: 3, leashRange: 8, moveEvery: 2, attackRange: 1,
-    behaviour: 'What is left of a warden, still in its mail. It raises a ward over everything beside it, then strikes.',
+    behaviour: 'What is left of a warden, still in its mail, and far stronger than any beast. It raises a ward over everything beside it, strikes, then brings its hammer down. Met only in the Mid Wilds and beyond.',
     loot: [[3, { healingPotion: 1 }], [2, { gear: 'mid' }], [2, { card: 'herbalSurge' }]],
     habitat: {},
   },

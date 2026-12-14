@@ -8,8 +8,11 @@
  * that brings spawns and each distance tier (world/tiers.js):
  *  - `restless` (and nothing below it: the Quiet and Stirring land holds
  *    only its own beasts, one at a time): pairs whose patterns interlock: a
- *    husk's ward over a wisp's channel, a boar's charge behind a flock;
+ *    husk's ward over an adder's bite, a boar's charge behind a flock;
  *  - `surging` (and Breaking): three at once.
+ * A warden husk is worth two of anything else (data/enemies/types.js), so
+ * it comes with one light enemy and never in a three: with a wisp, or two
+ * others, no deck found in its tier won (tools/sim/battles.mjs).
  * Every table holds LINEUP_COUNT line-ups, a prime number, so that walking
  * through a table by any fixed stride meets all of them before one comes
  * round again (`lineupFor`): an expedition never meets the same line-up
@@ -31,14 +34,14 @@ const table = (rows) => Object.freeze(rows.map((r) => Object.freeze(r)));
 export const LINEUPS = Object.freeze({
   restless: Object.freeze({
     inner: table([['wolf', 'wolf'], ['boar', 'crows'], ['adder', 'adder'], ['crows', 'wolf'], ['boar', 'adder']]),
-    mid: table([['wolf', 'wolf'], ['boar', 'crows'], ['skeleton', 'adder'], ['husk', 'wisp'], ['bear', 'crows']]),
-    deep: table([['bear', 'wolf'], ['husk', 'wisp'], ['skeleton', 'skeleton'], ['wisp', 'crows'], ['boar', 'boar']]),
+    mid: table([['wolf', 'wolf'], ['boar', 'crows'], ['skeleton', 'adder'], ['husk', 'adder'], ['bear', 'crows']]),
+    deep: table([['bear', 'wolf'], ['husk', 'wolf'], ['skeleton', 'skeleton'], ['wisp', 'crows'], ['boar', 'boar']]),
   }),
   surging: Object.freeze({
     inner: table([['wolf', 'wolf', 'wolf'], ['boar', 'crows', 'adder'], ['adder', 'adder', 'crows'], ['boar', 'wolf', 'wolf'], ['crows', 'crows', 'wolf']]),
     // (Further out every enemy is stronger already, so the third is a light one: the pair that matters, and something to deal with first.)
-    mid: table([['wolf', 'wolf', 'crows'], ['husk', 'wisp', 'adder'], ['boar', 'crows', 'crows'], ['skeleton', 'adder', 'adder'], ['bear', 'crows', 'wolf']]),
-    deep: table([['husk', 'wisp', 'crows'], ['bear', 'wolf', 'wolf'], ['skeleton', 'skeleton', 'adder'], ['bear', 'husk', 'crows'], ['wisp', 'wolf', 'adder']]),
+    mid: table([['wolf', 'wolf', 'crows'], ['husk', 'crows'], ['boar', 'crows', 'crows'], ['skeleton', 'adder', 'adder'], ['bear', 'crows', 'wolf']]),
+    deep: table([['husk', 'skeleton'], ['bear', 'wolf', 'wolf'], ['skeleton', 'skeleton', 'adder'], ['bear', 'wisp'], ['wisp', 'wolf', 'adder']]),
   }),
 });
 
