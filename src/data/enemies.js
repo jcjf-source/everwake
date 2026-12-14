@@ -87,7 +87,9 @@
  *   (src/world/enemyPlacement.js). A type with none never roams: it is met
  *   only as a site's guard (data/guards.js), in a scene, or as the Hound.
  * - from (optional): it roams only this many hexes or more from the
- *   sanctuary (bears and wisps keep to the Mid Wilds and beyond).
+ *   sanctuary (bears and wisps keep to the Mid Wilds and beyond). A type
+ *   that never roams (no habitat: the warden husk) holds no site nearer
+ *   than that either (data/guards.js).
  * (Which types hold which sites is data/guards.js.)
  * - hunter (optional, W10): it never gives up the hunt and is never placed
  *   on the map: the Hound (systems/hound.js).

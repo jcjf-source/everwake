@@ -60,6 +60,11 @@ test('the guard tables are valid: five kinds of site, more of them held further 
   }
   assert.ok(GUARD.health > 1 && GUARD.attack > 0, 'a guard is more than a roaming one of its kind');
   assert.ok(validateSiteGuards({ ruins: { share: [0.5, 0.5], who: {} } }).length);
+  // A warden husk keeps to the Mid Wilds and beyond: no table of the Inner Wilds names it, and one that did is refused.
+  for (const [site, t] of Object.entries(SITE_GUARDS)) assert.ok(t.who.inner.every(([, { type }]) => type !== 'husk'), `${site}: no husk in the Inner Wilds`);
+  const wolf = [[1, { type: 'wolf' }]];
+  assert.deepEqual(validateSiteGuards({ ruins: { share: [0.1, 0.2, 0.3], who: { inner: [[1, { type: 'husk' }]], mid: wolf, deep: wolf } } }), ['ruins inner: husk lives further out']);
+  assert.deepEqual(validateSiteGuards({ ruins: { share: [0.1, 0.2, 0.3], who: { inner: [[1, { type: 'bear' }]], mid: [[1, { type: 'husk' }]], deep: [[1, { type: 'husk' }]] } } }), [], 'a roaming type may hold a site nearer than it roams');
   assert.ok(validateSiteGuards({ ruins: { share: [0.1, 0.2, 0.3], who: { inner: [[1, { type: 'hound' }]], mid: [[1, { type: 'wolf' }]], deep: [[1, { type: 'dragon' }]] } } }).length >= 2);
 });
 

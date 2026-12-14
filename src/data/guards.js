@@ -13,8 +13,10 @@
  *  - `share`: the share of such sites that are held, by distance tier
  *    (inner, mid, deep). Few near home, most far out;
  *  - `who`: by tier, `[weight, { type }]` (data/items.js pickWeighted). A
- *    type's `from` (data/enemies.js) is for roaming only: a bear can hold
- *    a cave in the Inner Wilds, and is then something to come back for.
+ *    roaming type's `from` (data/enemies.js) is for roaming only: a bear
+ *    can hold a cave in the Inner Wilds, and is then something to come
+ *    back for. A type that never roams (the warden husk) holds no site in
+ *    a tier that ends before its `from`: no husk in the Inner Wilds.
  * Waystones (their hold is their fight), anomalies and the pass (its
  * guardian is its own) are never held this way.
  *
@@ -24,6 +26,7 @@
  * first sites out of the gate are free.
  */
 import { ENEMY_TYPES } from './enemies.js';
+import { TIERS } from './expeditionTuning.js';
 
 export const GUARD_FROM = 5;
 
@@ -41,7 +44,7 @@ const kind = (share, inner, mid, deep) => Object.freeze({ share: Object.freeze(s
 
 export const SITE_GUARDS = Object.freeze({
   ruins: kind([0.5, 0.8, 0.9],
-    who(['skeleton', 5], ['husk', 1]),
+    who(['skeleton', 1]),
     who(['skeleton', 3], ['husk', 2]),
     who(['skeleton', 2], ['husk', 3])),
   cave: kind([0.35, 0.6, 0.75],
@@ -75,6 +78,8 @@ export function validateSiteGuards(tables = SITE_GUARDS) {
         const def = ENEMY_TYPES[type];
         if (!def) problems.push(`${site} ${tier}: unknown enemy ${type}`);
         else if (def.hunter || def.guardian) problems.push(`${site} ${tier}: ${type} is never a site guard`);
+        // A type that never roams keeps to its own country (data note `who`).
+        else if (!Object.keys(def.habitat ?? {}).length && (def.from ?? 0) >= (TIERS[TIERS.findIndex((t) => t.id === tier) + 1]?.from ?? Infinity)) problems.push(`${site} ${tier}: ${type} lives further out`);
       }
     }
   }

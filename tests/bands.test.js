@@ -166,6 +166,14 @@ test('Restless: wolves come in pairs and boars charge from 1 hex further', () =>
 
 test('the Wake brings line-ups: pairs at Restless, three at Surging, never the same twice running', () => {
   assert.deepEqual(validateLineups(), []);
+  // A warden husk comes only in the Mid Wilds and beyond, and with one other at most.
+  for (const band of Object.values(LINEUPS)) {
+    assert.ok(band.inner.every((row) => !row.includes('husk')), 'no husk in the Inner Wilds');
+    for (const tier of ['mid', 'deep']) {
+      assert.ok(band[tier].some((row) => row.includes('husk')), `a husk comes in the ${tier}`);
+      assert.ok(band[tier].every((row) => !row.includes('husk') || row.length === 2), 'a husk is never one of three');
+    }
+  }
   const { game } = setup();
   const at = quietSpot(game);
   moveTo(game, at);

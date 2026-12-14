@@ -128,7 +128,9 @@ const MATCHUPS = [
   [SEASONED, 'inner', ['boar', 'crows']],
   [GEARED, 'mid', ['bear']],
   [GEARED, 'mid', ['wisp']],
+  [GEARED, 'mid', ['husk']],
   [GEARED, 'mid', ['husk', 'skeleton']],
+  [GEARED, 'mid', ['husk', 'adder']],
   [GEARED, 'mid', ['wolf', 'wolf', 'boar']],
   [GEARED, 'mid', ['hound']],
   // Follow-up cards (their numbers are set against the free Attack): read against the geared rows above.
@@ -165,6 +167,8 @@ const MATCHUPS = [
   [GEARED, 'mid', ['bear:guard']],
   [GEARED, 'deep', ['skeleton:guard']],
   [BUILT, 'deep', ['skeleton:guard']],
+  [GEARED, 'mid', ['husk:guard']],
+  [BUILT, 'deep', ['husk:guard']],
   [BUILT, 'deep', ['husk:guard!warded']],
   [BUILT, 'deep', ['bear:guard']],
   // The Stair-warden (data/enemies.js): a guardian keeps its own numbers, and gains attack with the Wake's band.

@@ -61,8 +61,14 @@ test('every enemy archetype is valid, and they are distinguishable', () => {
   assert.equal(new Set(ENEMY_TYPE_IDS.map((id) => sig(ENEMY_TYPES[id]))).size, ENEMY_TYPE_IDS.length, 'distinct stats');
   // W10: the Hound is the strongest thing that walks the map, never placed on it, and the only hunter.
   // (A wisp's one blast is heavier, but it is put out long before the Hound would be. A guardian stands apart.)
-  // (So do the keepers of the stair's seals: each holds a keep and walks nowhere.)
-  const roaming = ENEMY_TYPE_IDS.filter((id) => !ENEMY_TYPES[id].guardian && !ENEMY_TYPES[id].keeper);
+  // (So do the keepers of the stair's seals: each holds a keep and walks nowhere. And the warden husk, which never
+  // roams and is far stronger than any beast: alone it is worth two of them.)
+  const roaming = ENEMY_TYPE_IDS.filter((id) => !ENEMY_TYPES[id].guardian && !ENEMY_TYPES[id].keeper && id !== 'husk');
+  const husk = ENEMY_TYPES.husk;
+  assert.deepEqual(husk.habitat, {}, 'a husk never roams');
+  for (const id of ['wolf', 'boar', 'skeleton', 'adder', 'crows', 'bear']) {
+    assert.ok(husk.health > ENEMY_TYPES[id].health && husk.attack > ENEMY_TYPES[id].attack, `a husk is stronger than a ${id}`);
+  }
   assert.ok(roaming.every((id) => id === 'hound' || id === 'wisp' || ENEMY_TYPES.hound.attack > ENEMY_TYPES[id].attack));
   assert.ok(roaming.every((id) => id === 'hound' || ENEMY_TYPES.hound.health > ENEMY_TYPES[id].health));
   assert.deepEqual(ENEMY_TYPES.hound.habitat, {});
@@ -175,7 +181,7 @@ test('golden fingerprint (bump ENEMY_LAYOUT_VERSION if this changes on purpose)'
   for (const e of w.enemySpawns) h = (Math.imul(h, 31) + e.q * 131 + e.r * 7 + e.type.length) | 0;
   assert.deepEqual({ n: w.enemySpawns.length, h }, { n: 35, h: GOLDEN_HASH });
 });
-const GOLDEN_HASH = -1515684350; // layout 9: sparser resource nodes (POI layout 10); layout 8: keepers of the stair's seals; layout 6: guards follow the denser sites; 5: the sanctuary by the south-west wall (4: guards at every kind of site; 2: adders, crows, bears, wisps and warden husks; 3: none near the pass)
+const GOLDEN_HASH = -1515684350; // layout 10: no husk holds a ruin in the Inner Wilds (this world had none); layout 9: sparser resource nodes (POI layout 10); layout 8: keepers of the stair's seals; layout 6: guards follow the denser sites; 5: the sanctuary by the south-west wall (4: guards at every kind of site; 2: adders, crows, bears, wisps and warden husks; 3: none near the pass)
 
 test('a new game puts every enemy at home, unaware, at full health', () => {
   const w = worldOf('everwake');
