@@ -113,6 +113,8 @@ test('an inscription is copied as marks, and reads better as marks are learned; 
 
 test('a warden door: the ring\'s watchword opens it; any other costs you and shuts it until the land turns over', () => {
   let { game, turns } = setup('ruinsWardenDoor');
+  // A door only sighted (its event drawn on sight) is not on the map: what a place holds is not told before the player has been there.
+  assert.deepEqual(doorsToTry(game), []);
   enter(turns, game);
   const door = doorChoices(game, AT);
   let event = sceneEvent(game);
@@ -140,7 +142,7 @@ test('a warden door: the ring\'s watchword opens it; any other costs you and shu
   game.player.position = { ...game.world.sanctuary };
   assert.ok(turns.perform(game, { type: 'return' }).ok);
   setOut(game);
-  assert.deepEqual(shutDoors(game), []);
+  assert.deepEqual(shutDoors(game), [{ q: 8, r: 1 }], 'still remembered as a door tried and not opened');
   assert.equal(poiState(game, AT).left, 1, 'it can be tried again');
   assert.deepEqual(doorsToTry(game), [{ q: 8, r: 1, shut: false }], 'still on the map, no longer shut');
   assert.equal(game.changes.siteEvent(AT).id, 'ruinsWardenDoor');

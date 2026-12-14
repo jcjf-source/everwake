@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Map marks only doors you have tried
+- **A warden door seen from afar is no longer marked on the Map.** A site's event is drawn as soon as it is sighted (so its hint can show), and the Map marked every door drawn that way as an "Unopened door", even on a new game's first day, before the player had been near it. Now a door is marked only once the player has stood at it and said the wrong words: "Shut door (next expedition)" for the rest of that expedition, then "Unopened door" until it is opened (`systems/script.js` `doorsToTry`).
+- **`progress.shut` now keeps a door until it is opened**, not only until the next expedition: the land turning over lets it be tried again but no longer forgets it (`systems/landShift.js` `turnLand`, `systems/script.js` `openDoor`). Same save format; a door reopened in an older save before this change is not marked.
+- **Not changed:** a door left be is spent like any site, and is not marked, since it cannot be tried again.
+- **Checked:** `npm test`. **Not checked:** played by hand.
+
 ### No bad weather before turn 50
 - **A world's first 50 turns are calm.** Before world turn 50 no weather that takes anything away is out: what would have been rain or a storm falls as a drizzle (which costs no sight and hides nothing), and there is no fog. From turn 50 the weather is exactly what it was before (`WEATHER_TUNING.calmUntil` in `src/data/weather.js`; `weatherAt`).
 - **It counts the world's turns, not the expedition's:** a second expedition that sets out after turn 50 can start in rain. The Wakestorm is not weather and is not changed: it comes with the Wake.

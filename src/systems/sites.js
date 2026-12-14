@@ -146,7 +146,7 @@ import { isGated } from './tools.js';
 import { takeItems, packFullEvent, removeItem } from './inventory.js';
 import { drawPick, takeChoice, choiceKind } from './rewards.js';
 import { teachTechnique, deckChoiceProblem, drawDeckPick, tradeable } from './deck.js';
-import { doorChoices, knowsGlyph, learnGlyph, copyInscription, shutDoor } from './script.js';
+import { doorChoices, knowsGlyph, learnGlyph, copyInscription, shutDoor, openDoor } from './script.js';
 import { glyphDef } from '../data/glyphs.js';
 import { POI_TYPES } from '../data/pois.js';
 import { DELVE, WAKE, SPOILS } from '../data/expeditionTuning.js';
@@ -657,6 +657,7 @@ export function chooseOption(game, option) {
     delete s.delve;
     sealInterior(game);
   }
+  if (right === true) openDoor(game, s.at);
   s.step += 1;
   const head = {
     type: 'eventResolved', ...placeOf(game), event: s.id, option, label: event.options[option].label,

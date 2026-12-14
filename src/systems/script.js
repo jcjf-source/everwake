@@ -22,7 +22,8 @@
  * plain words, one of them the ring's (`doorChoices`, seeded by the door's
  * hex, so a door always offers the same four). The right one opens it.
  * The wrong one costs DOOR_FAILURE and shuts the door until the land next
- * turns over (`progress.shut`, systems/expedition.js beginExpedition), so
+ * turns over (`progress.shut`, systems/landShift.js turnLand; it stays on
+ * that list, and on the map, until it is opened), so
  * guessing is slow and costly, and knowing is free. What the player needs
  * is which mark means which word, and that is learned, or worked out.
  *
@@ -150,29 +151,37 @@ export function inscriptionMarks(game, ring) {
 const sameHex = (a, b) => a.q === b.q && a.r === b.r;
 
 /**
- * The warden doors found and not yet opened, for the map (main.js mapLandmarks): `[{ q, r, shut }]`.
- * `shut`: it heard the wrong words this expedition, and will not hear any more until the next. A door is
- * one whose site's recorded event is a door (data/events.js `puzzle`); opened, its site is spent and it is not shut.
+ * The warden doors the player has stood at and tried, and not yet opened, for the map (main.js mapLandmarks):
+ * `[{ q, r, shut }]`. `shut`: it heard the wrong words this expedition, and will not hear any more until the
+ * next. A door only sighted from afar is not here: its event is drawn on sight (systems/sites.js
+ * noteSiteEvent), but the map does not tell what a place holds before the player has been there.
  */
 export function doorsToTry(game) {
   const out = [];
-  for (const e of game.changes?.siteEvents?.() ?? []) {
-    if (EVENTS.byId[e.id]?.puzzle !== 'door') continue;
-    const poi = game.world.poiAt?.(e);
-    if (!poi) continue;
-    const shut = shutDoors(game).some((x) => sameHex(x, e));
-    if (shut || game.changes.poiUsesTaken(e) < poi.uses) out.push({ q: e.q, r: e.r, shut });
+  for (const d of shutDoors(game)) {
+    const poi = game.world.poiAt?.(d);
+    if (!poi || EVENTS.byId[game.changes.siteEvent(d)?.id]?.puzzle !== 'door') continue;
+    out.push({ q: d.q, r: d.r, shut: game.changes.poiUsesTaken(d) >= poi.uses });
   }
   return out;
 }
 
-/** The doors shut by a wrong answer, until the land next turns over: `[{ q, r }]`. */
+/**
+ * The doors that heard the wrong words and have not been opened since: `[{ q, r }]` (saved as
+ * `progress.shut`). Each can be tried again once the land next turns over (systems/landShift.js turnLand),
+ * and stays here until it is opened (`openDoor`).
+ */
 export const shutDoors = (game) => game.progress?.shut ?? [];
 
 /** Shut the door at `h` (a wrong answer). */
 export function shutDoor(game, h) {
   if (shutDoors(game).some((x) => sameHex(x, h))) return;
   game.progress.shut = [...shutDoors(game), { q: h.q, r: h.r }];
+}
+
+/** The door at `h` is opened (the right words): it is off the list. */
+export function openDoor(game, h) {
+  if (game.progress) game.progress.shut = shutDoors(game).filter((x) => !sameHex(x, h));
 }
 
 // ---------------------------------------------------------------- saves
