@@ -5,6 +5,7 @@
  * band does to enemies: bands.test.js.
  */
 import { findsOnly } from './helpers/findsOnly.js';
+import { openNextChamber } from './helpers/interior.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
@@ -91,6 +92,9 @@ test('opening a site raises the Wake by 3; leaving it be then settles it, never 
     assert.ok(r.ok, r.reason);
     assert.equal(game.expedition.wake - wake, WAKE.site);
     assert.ok(r.events.some((e) => e.type === 'wake' && e.source === 'site' && e.amount === WAKE.site));
+    // (Ruins are walked into: the scene is in the first room come to, which costs nothing more.)
+    openNextChamber(turns, game);
+    assert.equal(game.expedition.wake - wake, WAKE.site);
     return { game, turns };
   };
   {

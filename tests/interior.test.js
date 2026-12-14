@@ -12,7 +12,7 @@ import { findPath } from '../src/world/pathfinding.js';
 import { serializeGame, restoreGame, SAVE_VERSION } from '../src/systems/persistence.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import {
-  checkEnter, interiorLayout, insideLayout, chambersOf, isWalkedInto, sightInside, INTERIOR_SIGHT,
+  checkEnter, interiorLayout, insideLayout, chambersOf, isWalkedInto, sightInside, INTERIOR_SIGHT, RUIN_SIGHT, insideKind,
 } from '../src/systems/interior.js';
 import { INTERIOR_LAYOUT_VERSION, litFrom } from '../src/world/interiorGen.js';
 import { poiState } from '../src/systems/pois.js';
@@ -108,9 +108,9 @@ test('using a cave goes into it: a turn and the Wake a site adds, and nothing of
   assert.equal(layout.rooms, roomsOf(game, cave));
   assert.equal(interiorLayout(game, cave), layout, 'the layout is made once');
   assert.equal(interiorLayout(game, world.sanctuary), null);
-  const ruin = world.pois.find((p) => p.type === 'ruins');
-  assert.deepEqual(checkEnter(game, ruin), { ok: false, reason: 'noInterior' });
-  assert.equal(isWalkedInto(game, ruin), false);
+  const camp = world.pois.find((p) => p.type === 'camp');
+  assert.deepEqual(checkEnter(game, camp), { ok: false, reason: 'noInterior' });
+  assert.equal(isWalkedInto(game, camp), false);
   assert.ok(isWalkedInto(game, cave));
 
   const home = { ...game.player.position };
@@ -382,8 +382,8 @@ test('a cave walked is in the journal, and its site says how far in', () => {
   const a = gameInside();
   assert.match(describePoi(poiState(a.game, a.cave)), /not yet entered/);
   const out = a.turns.perform(a.game, { type: 'interiorLeave' });
-  assert.equal(out.events.some((e) => e.type === 'caveWalked'), false);
-  assert.equal(a.game.journal.entries.some((e) => e.type === 'caveWalked'), false);
+  assert.equal(out.events.some((e) => e.type === 'interiorWalked'), false);
+  assert.equal(a.game.journal.entries.some((e) => e.type === 'interiorWalked'), false);
 
   // The first chamber opened, and out again by the mouth.
   const b = gameInside();
@@ -396,12 +396,12 @@ test('a cave walked is in the journal, and its site says how far in', () => {
   const entered = b.layout.chambers.filter((c) => c.hexes.some(b.game.interior.memory.isWalked)).length;
   const left = b.turns.perform(b.game, { type: 'interiorLeave' });
   assert.ok(left.ok);
-  const walked = left.events.find((e) => e.type === 'caveWalked');
+  const walked = left.events.find((e) => e.type === 'interiorWalked');
   assert.ok(walked, 'coming out of a cave with a chamber opened is told');
   assert.equal(walked.entered, entered);
   assert.equal(walked.rooms, b.layout.rooms);
   assert.equal(describeEvent(walked), '', 'the readout is told by the coming out, not twice');
-  const entry = b.game.journal.entries.find((e) => e.type === 'caveWalked');
+  const entry = b.game.journal.entries.find((e) => e.type === 'interiorWalked');
   assert.ok(entry && hexEquals(entry.at, b.cave));
   assert.match(journalText(entry), new RegExp(`^Walked ${b.cave.name}.*chamber`));
   // The site reads it back, on the Map and its card; and the save keeps it.
@@ -411,4 +411,66 @@ test('a cave walked is in the journal, and its site says how far in', () => {
   const back = reload(save(b.game));
   assert.ok(back.ok, back.error);
   assert.deepEqual(poiState(back.game, b.cave).walked, state.walked);
+});
+
+// ---------------------------------------------------------------- ruins (stage 2)
+
+/** A new game with the wanderer beside a ruin nobody holds (`great`: a great one, its guard down; or not), its ground mapped. */
+function gameAtRuin({ great = false } = {}) {
+  const game = createGame(world);
+  // (A great ruin is always held: its guard is put down first, as a player would have to.)
+  const ruin = world.pois.find((p) => p.type === 'ruins' && !!p.great === great && (great || !siteGuards(game, p).length) && siteEventOf(game, p)
+    && hexNeighbors(p).some((h) => world.isWalkable(h) && !game.enemies.at(h)));
+  assert.ok(ruin, 'the world has such a ruin');
+  for (const e of siteGuards(game, ruin)) game.enemies.kill(e);
+  const stand = hexNeighbors(ruin).find((h) => world.isWalkable(h) && !game.enemies.at(h));
+  game.player.position = { q: stand.q, r: stand.r };
+  game.memory.observe(game.player.position, 2);
+  return { game, ruin, turns: newTurns() };
+}
+
+test('a ruin is walked into as a cave is: laid out by its walls, seen a hex further, its scene in the first room come to', () => {
+  const { game, ruin, turns } = gameAtRuin();
+  assert.ok(isWalkedInto(game, ruin));
+  assert.equal(poiState(game, ruin).enters, true);
+  assert.match(describePoi(poiState(game, ruin)), /not yet entered/);
+  const layout = interiorLayout(game, ruin);
+  assert.deepEqual([layout.kind, layout.rooms, layout.great], ['ruin', roomsOf(game, ruin), false]);
+  const wake = game.expedition.wake;
+  const r = turns.perform(game, { type: 'interact', at: { q: ruin.q, r: ruin.r } });
+  assert.ok(r.ok, r.reason);
+  assert.deepEqual(r.events[0], { type: 'interiorEntered', at: { q: ruin.q, r: ruin.r }, poi: 'ruins', name: ruin.name, rooms: layout.rooms, sight: RUIN_SIGHT.dark, lantern: false });
+  assert.equal(game.expedition.wake, wake + WAKE.site);
+  assert.equal(game.changes.poiUsesTaken(ruin), 0, 'nothing of it is spent by going in');
+  assert.equal(insideKind(game), 'ruin');
+  assert.equal(sightInside(game), RUIN_SIGHT.dark);
+  assert.match(describeEvent(r.events[0]), new RegExp(`^You go into ${ruin.name}`));
+  // The save of it loads, and stands where it stood.
+  const back = reload(save(game));
+  assert.ok(back.ok, back.error);
+  assert.deepEqual(back.game.interior.position, game.interior.position);
+  // On into a room: the site's own scene, and the ruin is spent, every use of it.
+  const first = layout.chambers[0];
+  for (const to of findPath(layout.mouth, first.at, { costOf: (h) => (layout.isWalkable(h) ? 1 : Infinity) }).path.slice(1)) {
+    const step = turns.perform(game, { type: 'interiorMove', to });
+    assert.ok(step.ok, step.reason);
+    if (game.scene) break;
+  }
+  assert.equal(game.scene.id, game.changes.siteEvent(ruin).id);
+  assert.equal(game.changes.poiUsesTaken(ruin), ruin.uses);
+  assert.equal(game.expedition.wake, wake + WAKE.site, 'the first room costs no more Wake');
+  const mid = reload(save(game));
+  assert.ok(mid.ok, mid.error);
+  assert.deepEqual(mid.game.scene, game.scene);
+});
+
+test('a great ruin is larger inside, and a ruin’s words are its own', () => {
+  const { game, ruin } = gameAtRuin({ great: true });
+  const layout = interiorLayout(game, ruin);
+  assert.deepEqual([layout.kind, layout.great, layout.rooms], ['ruin', true, roomsOf(game, ruin)]);
+  assert.ok(layout.floor.length >= 40);
+  assert.equal(arrivalCard({ name: 'Fallen keep', rooms: 4, lantern: false, kind: 'ruin' }).line, 'Four rooms · daylight through the broken roof');
+  assert.equal(arrivalCard({ name: 'Fallen keep', rooms: 4, lantern: false, kind: 'ruin' }).kicker, 'Ruins');
+  assert.equal(describeEvent({ type: 'chamberEntered', poi: 'ruins', chamber: 0, heart: false, event: null }), 'The first room: bare flagstones, and nothing in it');
+  assert.equal(describeEvent({ type: 'chamberEntered', poi: 'cave', chamber: 0, heart: false, event: null }), 'The first chamber: bare rock, and nothing in it');
 });

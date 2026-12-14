@@ -10,6 +10,7 @@
     "check:browser": "node tools/browser/check-world.mjs",
     "check:events": "node tools/browser/check-events.mjs",
     "check:cave": "node tools/browser/cave-walk.mjs",
+    "check:ruin": "node tools/browser/cave-walk.mjs \"\" desktop ruins",
     "perf": "node tools/browser/perf.mjs",
     "tour": "node tools/browser/tour.mjs",
     "sounds": "node tools/browser/sounds.mjs",

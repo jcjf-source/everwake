@@ -54,7 +54,8 @@ export function fuzz({ seeds, strategies = Object.keys(STRATEGIES), expeditions 
   // What the battles pressed (so a run shows the bar, the Skill and keep were all saved and restored mid-turn).
   const pressed = { attack: 0, guard: 0, skill: 0, card: 0, pouch: 0, kept: 0, endTurn: 0 };
   // What was checked inside caves: caves gone into, saves made inside one (with a scene up, and in a fight), forks played on from inside one.
-  const inside = { caves: 0, saves: 0, scenes: 0, battles: 0, forks: 0 };
+  // (`caves`: every place gone into, caves and ruins; `ruins`: how many of them were ruins.)
+  const inside = { caves: 0, ruins: 0, saves: 0, scenes: 0, battles: 0, forks: 0 };
 
   for (const seed of seeds) {
     for (const name of strategies) {
@@ -96,7 +97,7 @@ export function fuzz({ seeds, strategies = Object.keys(STRATEGIES), expeditions 
             if (action.kind === 'endTurn') pressed.kept += action.keep?.length ?? 0;
           }
           const r = turns.perform(game, action);
-          if (!wasInside && game.interior) inside.caves += 1;
+          if (!wasInside && game.interior) { inside.caves += 1; if (game.world.poiAt(game.interior.at)?.type === 'ruins') inside.ruins += 1; }
           if (restored.ok && n % forkEvery === 0) {
             forks += 1;
             if (wasInside) inside.forks += 1;
@@ -133,7 +134,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const { checks, forks, pressed, inside, failures } = fuzz({ seeds, strategies, expeditions, forkEvery });
   console.log(`${seeds.length} seeds × ${strategies.join('/')} × ${expeditions} expeditions: ${checks} saves restored, ${forks} forks played on (${((Date.now() - started) / 1000).toFixed(1)}s)`);
   console.log(`battle actions taken: ${Object.entries(pressed).map(([k, n]) => `${k} ${n}`).join(', ')}`);
-  console.log(`inside caves: ${inside.caves} gone into, ${inside.saves} saves restored (${inside.scenes} with a scene up, ${inside.battles} in a fight), ${inside.forks} forks played on`);
+  console.log(`inside caves and ruins: ${inside.caves} gone into (${inside.ruins} of them ruins), ${inside.saves} saves restored (${inside.scenes} with a scene up, ${inside.battles} in a fight), ${inside.forks} forks played on`);
   if (!failures.length) console.log('No failures.');
   for (const f of failures) console.log(`FAIL ×${f.count}: ${JSON.stringify(f)}`);
   process.exitCode = failures.length ? 1 : 0;

@@ -5,7 +5,7 @@
  * stand (`litFrom`), and the ground a fight inside is drawn on
  * (`caveArenaTile`). systems/interior.js walks it in the game (a cave is
  * entered since stage 1) and tools/browser/interior.html draws it on a
- * bench. Ruins have no layout here yet.
+ * bench. A ruin's is `ruinInterior`, further down: built where a cave is worn.
  *
  * `caveInterior(seedNumber, site, rooms)` is a pure function of the world's
  * seed, the site's hex and how many rooms deep the site goes (data/pois.js
@@ -188,6 +188,136 @@ export function caveInterior(seedNumber, site, rooms) {
   });
 }
 
+/** The fewest and most rooms a ruin is laid out for. */
+export const RUIN_ROOMS = Object.freeze({ min: 2, max: 4 });
+const RUIN_SALT = 0x52a1e9c3;
+const PAVING = 'ruinFloor';
+const MASONRY = 'ruinWall';
+/** The two ways the door can face: down the screen to the left, or to the right (DIRECTIONS). */
+const DOORWAYS = Object.freeze([4, 5]);
+
+/** The radius of a ruin: a great one is a ring larger. */
+export const ruinRadius = (great = false) => (great ? 6 : 5);
+
+/**
+ * The inside of the ruin at `site`, `rooms` rooms deep: built, where a cave is
+ * worn. Every room is a whole hexagon of floor and every way between two
+ * rooms is a doorway one hex wide, so nothing wanders.
+ *
+ *  - the **door** (`mouth`), at the foot, and one hex of threshold;
+ *  - the **court**: a hexagon of seven hexes the door opens on, which is no
+ *    chamber (nothing opens there): the wanderer stands in it and sees the
+ *    doorways round it;
+ *  - the **heart**, straight across the court from the door (the nave runs
+ *    door, court, heart): seven hexes, or in a great ruin a hall of
+ *    nineteen with two piers standing in it;
+ *  - `rooms - 1` **wings**, each a hexagon of seven hexes off one of the
+ *    court's four other sides. Two wings side by side, and a wing beside the
+ *    heart, share a doorway too, so the plan has rings to walk and not only
+ *    dead ends;
+ *  - **cells**: three hexes of dead end off a side of the court that has
+ *    walls standing over it and no wing.
+ *
+ * **The plan follows the walls that stand outside** (`ring`: the directions,
+ * 0 to 5 as DIRECTIONS, of the hexes round the site its walls stand on:
+ * world/poiPlacement.js). The door is on a side with no wall where there is
+ * one; the wings are built towards the walls first, and only then on open
+ * sides; each wall left over has a cell under it. So a ruin of one wall is a
+ * court and little else, and one with five is most of a house.
+ *
+ * It answers as a cave does, on terrain of its own (`ruinFloor`, `ruinWall`),
+ * and its walls all stand to one height.
+ * @param {number} seedNumber the world's
+ * @param {{ q: number, r: number }} site the ruin's hex on the world map
+ * @param {number} rooms whole, RUIN_ROOMS.min … max
+ * @param {{ ring?: ReadonlyArray<number>, great?: boolean }} [walls]
+ */
+export function ruinInterior(seedNumber, site, rooms, { ring = [], great = false } = {}) {
+  if (!Number.isInteger(rooms) || rooms < RUIN_ROOMS.min || rooms > RUIN_ROOMS.max) throw new RangeError(`a ruin has ${RUIN_ROOMS.min} to ${RUIN_ROOMS.max} rooms, not ${rooms}`);
+  const walls = [...new Set(ring)].filter((k) => Number.isInteger(k) && k >= 0 && k < 6).sort((a, b) => a - b);
+  const radius = ruinRadius(great);
+  const s = hashInts(seedNumber ^ RUIN_SALT, site.q, site.r, rooms * 128 + walls.reduce((m, k) => m | (1 << k), 0) * 2 + (great ? 1 : 0));
+  const roll = (a, b = 0) => hashInts(s, a, b);
+
+  // The door faces a side with no wall over it, where there is just one such; else by the seed.
+  const open = DOORWAYS.filter((k) => !walls.includes(k));
+  const down = open.length === 1 ? open[0] : DOORWAYS[roll(1) % 2];
+  const up = (down + 3) % 6;
+  const step = (from, k, n = 1) => hex(from.q + DIRECTIONS[k].q * n, from.r + DIRECTIONS[k].r * n);
+  // (A great ruin's court stands a hex nearer the door, to leave room for its hall.)
+  const court = great ? step(ORIGIN, down) : ORIGIN;
+
+  const floor = new Map();
+  const cut = (h) => { if (!floor.has(hexKey(h))) floor.set(hexKey(h), Object.freeze(hex(h.q, h.r))); };
+  const mouth = Object.freeze(step(court, down, 3));
+  cut(mouth);
+  cut(step(court, down, 2));
+  for (const h of hexesInRange(court, 1)) cut(h);
+
+  // The wings: towards the walls first, then the open sides, each in the seed's order.
+  const sides = [0, 1, 2, 3, 4, 5].filter((k) => k !== down && k !== up);
+  const byRoll = (list) => list.map((k) => [roll(2, k), k]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, k]) => k);
+  const order = [...byRoll(sides.filter((k) => walls.includes(k))), ...byRoll(sides.filter((k) => !walls.includes(k)))];
+  const wings = order.slice(0, rooms - 1);
+
+  const chamberOf = new Map();
+  const room = (index, at, hexes, heart) => {
+    const own = hexes.map((h) => Object.freeze(hex(h.q, h.r)));
+    for (const h of own) { cut(h); chamberOf.set(hexKey(h), index); }
+    return Object.freeze({ index, at: Object.freeze(at), hexes: Object.freeze(own), heart });
+  };
+  const chambers = wings.map((k, index) => { const at = step(court, k, 3); return room(index, at, hexesInRange(at, 1), false); });
+  // The heart: across the court from the door. A great ruin's is a hall, with a pier either side of its middle.
+  const heartAt = step(court, up, great ? 4 : 3);
+  const piers = great ? [step(heartAt, (up + 1) % 6), step(heartAt, (up + 4) % 6)].map(hexKey) : [];
+  chambers.push(room(rooms - 1, heartAt, hexesInRange(heartAt, great ? 2 : 1).filter((h) => !piers.includes(hexKey(h))), true));
+
+  // A cell under each wall left over: off the court, three hexes, and no way on.
+  for (const k of walls) {
+    if (k === down || k === up || wings.includes(k)) continue;
+    const end = step(court, k, 3);
+    cut(step(court, k, 2));
+    cut(end);
+    cut(step(end, (k + (roll(3, k) % 2 ? 1 : 5)) % 6));
+  }
+
+  // Which rooms open on which: the court (-1) on every room it touches, and rooms on each other.
+  const touches = (a, b) => a.some((x) => b.some((y) => hexDistance(x, y) === 1));
+  const courtHexes = hexesInRange(court, 1);
+  const links = [];
+  chambers.forEach((c) => { if (touches(courtHexes, c.hexes)) links.push(Object.freeze([-1, c.index])); });
+  chambers.forEach((a) => chambers.forEach((b) => { if (a.index < b.index && touches(a.hexes, b.hexes)) links.push(Object.freeze([a.index, b.index])); }));
+
+  const cells = Object.freeze(hexesInRange(ORIGIN, radius).map(Object.freeze));
+  const has = (h) => !!h && Number.isInteger(h.q) && Number.isInteger(h.r) && hexDistance(h, ORIGIN) <= radius;
+  const isFloor = (h) => floor.has(hexKey(h));
+  const tiles = new Map();
+  for (const h of cells) {
+    const paved = isFloor(h);
+    tiles.set(hexKey(h), Object.freeze({ q: h.q, r: h.r, terrain: paved ? PAVING : MASONRY, elevation: paved ? 0.7 : 0.85, moisture: 0.5, river: false }));
+  }
+  const byRow = (a, b) => a.r - b.r || a.q - b.q;
+
+  return Object.freeze({
+    version: INTERIOR_LAYOUT_VERSION,
+    kind: 'ruin',
+    great,
+    radius,
+    rooms,
+    cells,
+    floor: Object.freeze([...floor.values()].sort(byRow)),
+    has,
+    tileAt: (h) => (has(h) ? tiles.get(hexKey(h)) : null),
+    isWalkable: (h) => has(h) && isFloor(h),
+    mouth,
+    /** The middle of the court. */
+    court: Object.freeze(court),
+    chambers: Object.freeze(chambers),
+    links: Object.freeze(links),
+    chamberAt: (h) => chamberOf.get(hexKey(h)) ?? -1,
+  });
+}
+
 /**
  * A shortest way from `a` to `b`, both included, that turns by `pick(n)`
  * (any whole number) wherever more than one next step is as short. Every
@@ -242,6 +372,15 @@ export function caveArenaTile(dq, dr, salt = 0) {
     || ((dq === -3 || dq === 6) && Math.abs(dr) <= 1 && edge < 0.4);
   const elevation = open ? 0.7 : 0.75 + 0.2 * toUnit(hashInts(salt ^ SALT, dq, dr, 90));
   return { q: dq, r: dr, terrain: open ? FLOOR : ROCK, elevation, moisture: 0.5, river: false };
+}
+
+/**
+ * The ground a fight inside a ruin is drawn on (as `caveArenaTile`): a hall,
+ * its paving square to the two lines and its walls straight, to one height.
+ */
+export function ruinArenaTile(dq, dr) {
+  const paved = dq >= -3 && dq <= 6 && Math.abs(dr) <= 2;
+  return { q: dq, r: dr, terrain: paved ? PAVING : MASONRY, elevation: paved ? 0.7 : 0.85, moisture: 0.5, river: false };
 }
 
 /** A short text that changes whenever the layout does (tests keep a golden one). */

@@ -46,7 +46,7 @@
  * how it reads against the player now (systems/threat.js), once the hex it
  * stands on is on the map.
  *
- * A cave (systems/interior.js) is walked into instead: using it puts the
+ * A cave or a ruin (systems/interior.js) is walked into instead: using it puts the
  * wanderer inside (`interiorEntered`), and its scene opens, and the site is
  * spent, when its first chamber is stepped into.
  *
@@ -74,7 +74,7 @@ import { SITE_TERMS, termsInForce } from '../data/battleModifiers.js';
 import { toolsOf } from './tools.js';
 import { heartStateOf } from './heartfall.js';
 import { keepersOf } from './keepers.js';
-import { isWalkedInto, enterInterior } from './interior.js';
+import { isWalkedInto, enterInterior, insideKindOf } from './interior.js';
 
 /**
  * Has the player opened enough sites of `type` to read one from afar (its event's own hint)?
@@ -119,16 +119,16 @@ export function poiState(game, h) {
     // A cave that is walked into when it is used (systems/interior.js): its button says Enter.
     ...(isWalkedInto(game, poi) ? { enters: true } : {}),
     // A cave walked and spent: how far in the wanderer went, as the journal has it.
-    ...(poi.type === 'cave' && used >= poi.uses ? walkedOf(game, poi) : {}),
+    ...(insideKindOf(poi.type) && used >= poi.uses ? walkedOf(game, poi) : {}),
   };
 }
 
-/** `{ walked: { entered, rooms, sealed } }` for a cave the journal says was walked (its latest `caveWalked`), else `{}`. */
+/** `{ walked: { entered, rooms, sealed } }` for a cave the journal says was walked (its latest `interiorWalked`), else `{}`. */
 function walkedOf(game, poi) {
   const entries = game.journal?.entries ?? [];
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i];
-    if (e.type === 'caveWalked' && e.at.q === poi.q && e.at.r === poi.r) return { walked: { entered: e.entered, rooms: e.rooms, sealed: !!e.sealed } };
+    if (e.type === 'interiorWalked' && e.at.q === poi.q && e.at.r === poi.r) return { walked: { entered: e.entered, rooms: e.rooms, sealed: !!e.sealed } };
   }
   return {};
 }

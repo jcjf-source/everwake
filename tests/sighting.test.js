@@ -4,6 +4,7 @@
  * (systems/movement.js planTowards, ui/moveIntent.js), and saves.
  */
 import { test } from 'node:test';
+import { useSite } from './helpers/interior.js';
 import assert from 'node:assert/strict';
 import { hex, hexLine, hexDistance } from '../src/world/hex.js';
 import { SIGHTING, MAX_SIGHTING } from '../src/data/sighting.js';
@@ -95,7 +96,8 @@ test('a ruins is sighted from 8 hexes with a clear line, pinned, discovered once
   assert.equal(game.journal.entries.filter((x) => x.poi === 'ruins').length, 1);
   // Using it opens the event its hint was from.
   for (let q = 10; q <= 11; q++) turns.perform(game, { type: 'move', to: hex(q, 0) });
-  const used = turns.perform(game, { type: 'interact', at: hex(12, 0) });
+  // (Ruins are walked into: the event is in the first room come to.)
+  const used = useSite(turns, game, hex(12, 0));
   assert.equal(used.ok, true, used.reason);
   assert.equal(used.events[0].event, e.event);
   assert.equal(game.scene.id, e.event);

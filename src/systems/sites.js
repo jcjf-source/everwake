@@ -80,11 +80,12 @@
  * (data/events.js `heart`) when one fits: going all the way in leads
  * somewhere.
  * From room DELVE.richFrom on, finds are a tier richer (`rewardTierOf`).
- * **A cave is walked** (systems/interior.js): its rooms are the chambers of
- * a place, each opening as it is stepped into (the first is the site's own
- * event, then `chamberRoom` and `openRoom`), so no way on is offered
- * there; a shut door closes the chambers not yet opened, and leaving the
- * cave be puts the wanderer out of it.
+ * **Caves and ruins are walked** (systems/interior.js): the rooms are the
+ * chambers of a place, each opening as it is stepped into (the first is the
+ * site's own event, then `chamberRoom` and `openRoom`), so no way on is
+ * offered there; a shut door closes the chambers not yet opened, and leaving
+ * the place be puts the wanderer out of it. Every site with rooms is walked
+ * now, so the way-on pick above is no longer reached in play.
  *
  * **Doors.** An event with `puzzle: 'door'` (systems/script.js) is shown
  * with the mark of the ring it stands in and its four watchwords written

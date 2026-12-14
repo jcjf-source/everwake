@@ -39,6 +39,8 @@ const HEIGHTS = Object.freeze({
   hills: 1.7, rocky: 1.9, mountains: 2.6,
   // Under ground: the floor where rocky ground stands, the rock a slab or so over it (its top is flat: nothing stands on it).
   caveFloor: 1.9, caveWall: 2.6,
+  // Inside a ruin: the paving at the same height, and walls that all stand to one line, a little under the dark's.
+  ruinFloor: 1.9, ruinWall: 2.8,
 });
 /** Unknown ground is drawn as one flat, low slab, so it gives nothing away. */
 export const UNKNOWN_HEIGHT = 0.6 * SLAB;

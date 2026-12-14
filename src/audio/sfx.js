@@ -22,6 +22,8 @@ export const SOUND_NAMES = Object.freeze([
   'noticed', 'camp', 'setOut', 'home', 'probe', 'hound', 'pass', 'choose', 'upgrade', 'craft',
   // Under ground (systems/interior.js): a step on a cave's floor, going in, and coming out.
   'stepCave', 'caveIn', 'caveOut',
+  // In a ruin: a step on its paving, and going in.
+  'stepHall', 'ruinIn',
   // A find opened (ui/lootOpening.js): the seal, and what is inside by its rarity.
   'sealTap', 'sealRattle', 'sealBreak', 'lootNote', 'lootRare', 'lootEpic', 'lootLegend',
 ]);
@@ -150,6 +152,17 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
       [0, 0.34, 0.68].forEach((at, i) => SOUNDS.stepCave(t + at, i));
       hiss('lowpass', 240, 90, t, 1.1, 0.07);
       tone('sine', 1320, 990, t + 1.02, 0.07, 0.07); tone('sine', 1240, 930, t + 1.2, 0.07, 0.025); tone('sine', 1180, 890, t + 1.39, 0.07, 0.009);
+    },
+    // On a ruin's paving: the hard step, and the walls giving it back once, soon and short (a hall, not a cavern).
+    stepHall(t, v) {
+      const k = v % 2 ? 1.1 : 1;
+      hiss('bandpass', 1700 * k, 800, t, 0.045, 0.1, 2); tone('triangle', 200 * k, 120, t, 0.04, 0.05);
+      hiss('bandpass', 1300 * k, 650, t + 0.07, 0.05, 0.03, 1.6);
+    },
+    // Going into a ruin, in the dark of the crossing: three steps on stone, and the wind in the gaps of the wall.
+    ruinIn(t) {
+      [0, 0.34, 0.68].forEach((at, i) => SOUNDS.stepHall(t + at, i));
+      hiss('bandpass', 380, 620, t, 1.2, 0.06, 0.9);
     },
     // Coming out: the air opens, and one bright note.
     caveOut(t) { hiss('bandpass', 420, 2600, t, 0.5, 0.06, 0.8); tone('sine', 587, 587, t + 0.18, 0.5, 0.05); tone('sine', 880, 880, t + 0.26, 0.6, 0.035); },

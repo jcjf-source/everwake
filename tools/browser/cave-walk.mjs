@@ -9,7 +9,9 @@
  * The same moves are made on a twin game in Node, which is how the script
  * knows where the wanderer stands inside and what has been seen.
  *
- * Usage: node tools/browser/cave-walk.mjs [screenshotDir] [desktop|phone]
+ * A ruin is walked the same way (stage 2): `ruins` for a small one, `great` for a great one (its guard put down first).
+ *
+ * Usage: node tools/browser/cave-walk.mjs [screenshotDir] [desktop|phone] [cave|ruins|great]
  * Starts its own dev server (port 8137) and headless Chrome; see cdp.mjs.
  * Exits non-zero on any failure.
  */
@@ -19,6 +21,9 @@ import { startSession, REPO } from './cdp.mjs';
 
 const shotDir = process.argv[2] ?? null;
 const phone = process.argv[3] === 'phone';
+const place = ['ruins', 'great'].includes(process.argv[4]) ? process.argv[4] : 'cave';
+const siteType = place === 'cave' ? 'cave' : 'ruins';
+const word = siteType; // (the button's word for it: "Enter cave", "Enter ruins")
 const imp = (p) => import(pathToFileURL(join(REPO, p)).href);
 const C = await imp('src/render/camera.js');
 const T = await imp('src/render/tiltView.js');
@@ -45,7 +50,7 @@ let failures = 0;
 const check = (cond, msg) => { if (cond) console.log('  ok   ' + msg); else { failures++; console.log('  FAIL ' + msg); } };
 const text = (id) => ev(`document.getElementById('${id}').textContent`);
 const isOpen = (id) => ev(`document.getElementById('${id}').open`);
-const shot = async (name) => { if (shotDir) await s.screenshot(join(shotDir, `cave-${phone ? 'phone' : 'desktop'}-${name}.png`)); };
+const shot = async (name) => { if (shotDir) await s.screenshot(join(shotDir, `${place}-${phone ? 'phone' : 'desktop'}-${name}.png`)); };
 const url = `${s.appUrl}?seed=${SEED}&all=1`;
 /** The HUD's boxes, padded by `pad` px: a touch within about 24 px of a button is snapped onto it, a mouse click is not. */
 const hudBoxes = (pad) => ev(`[...document.querySelectorAll('button, #selection-readout, #player-status, #clock-status, #inventory-status, .hud-bottom')].map(b => { const r = b.getBoundingClientRect(); return r.width ? [r.left - ${pad}, r.top - ${pad}, r.right + ${pad}, r.bottom + ${pad}] : null; }).filter(Boolean)`);
@@ -57,7 +62,9 @@ const veilGone = (ms = 6000) => s.until(async () => !(await veilUp()), ms);
 /** A twin game beside a cave nobody holds, its ground mapped. */
 function twinAtCave() {
   const game = createGame(world);
-  const cave = world.pois.find((p) => p.type === 'cave' && !siteGuards(game, p).length && hexNeighbors(p).some((h) => world.isWalkable(h) && !game.enemies.at(h)));
+  const cave = world.pois.find((p) => p.type === siteType && (place === 'cave' || !!p.great === (place === 'great')) && (place === 'great' || !siteGuards(game, p).length)
+    && hexNeighbors(p).some((h) => world.isWalkable(h) && !game.enemies.at(h)));
+  for (const e of siteGuards(game, cave)) game.enemies.kill(e);
   const stand = hexNeighbors(cave).find((h) => world.isWalkable(h) && !game.enemies.at(h));
   game.player.position = { q: stand.q, r: stand.r };
   game.memory.observe(stand, SIGHT_RADIUS);
@@ -87,7 +94,7 @@ try {
   await frame();
   await shot('1-outside');
   const button = await ev(`document.querySelector('#place-action button')?.textContent ?? ''`);
-  check(/Enter cave/.test(button), `beside the cave the place card says Enter ("${button.trim()}")`);
+  check(new RegExp(`Enter ${word}`).test(button), `beside the ${word} the place card says Enter ("${button.trim()}")`);
 
   // In.
   await s.click('#place-action button');
@@ -101,7 +108,7 @@ try {
   check(await veilGone(), 'and the dark opens on the inside');
   await s.wait(300);
   await shot('2-inside-mouth');
-  check(/Leave cave/.test(await ev(`document.querySelector('#place-action button')?.textContent ?? ''`)), 'at the mouth the place card offers Leave');
+  check(new RegExp(`Leave ${word}`).test(await ev(`document.querySelector('#place-action button')?.textContent ?? ''`)), 'at the mouth the place card offers Leave');
 
   // A reload comes back inside.
   await s.send('Page.navigate', { url });
@@ -175,7 +182,7 @@ try {
   check(await veilGone(3000), 'and the way out clears');
   await s.wait(500);
   await shot('5-outside-again');
-  check(/Enter cave/.test(await ev(`document.querySelector('#place-action button')?.textContent ?? ''`)), 'a cave left untouched can be entered again');
+  check(new RegExp(`Enter ${word}`).test(await ev(`document.querySelector('#place-action button')?.textContent ?? ''`)), 'a place left untouched can be entered again');
 
   const errors = logs.filter((l) => /^EXC|^error|LOG error/i.test(String(l)));
   check(errors.length === 0, `no errors in the console${errors.length ? `: ${errors.slice(0, 5).join(' | ')}` : ''}`);

@@ -4,6 +4,7 @@
  * reads against the player now.
  */
 import { test } from 'node:test';
+import { useSite } from './helpers/interior.js';
 import { SITE_TERMS, BATTLE_MODIFIERS, termText, termRules, termsInForce, validateBattleModifiers } from '../src/data/battleModifiers.js';
 import { battleRulesOf, fightTermsOf } from '../src/systems/battleFlow.js';
 import assert from 'node:assert/strict';
@@ -195,7 +196,8 @@ test('flee, and the guard holds again, hurt; beat it, and the site is yours to u
   assert.equal(poiState(game, site).guard, undefined);
   assert.equal(game.changes.poiUsesTaken(site), 0, 'still unused: the fight was for the right to use it');
   // Now the site opens like any other, and pays its Wake.
-  const used = turns.perform(game, { type: 'interact', at });
+  // (A site that is walked into, a cave or a ruin, opens in its first chamber: tests/helpers/interior.js.)
+  const used = useSite(turns, game, at);
   assert.ok(used.ok, used.reason);
   assert.ok(used.events.some((e) => e.type === 'interacted'));
   assert.equal(game.expedition.wake, wakeBefore + WAKE.battleWon + WAKE.site);

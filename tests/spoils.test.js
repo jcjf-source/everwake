@@ -8,6 +8,7 @@
  * familiar site carries the mark of what it holds.
  */
 import { test } from 'node:test';
+import { useSite, openNextChamber } from './helpers/interior.js';
 import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
@@ -214,25 +215,22 @@ test('the last room of a site is a heart, and no room comes twice in an expediti
   for (const at of sites) {
     game.player.position = hex(at.q - 1, at.r);
     game.memory.observe(game.player.position, SIGHT_RADIUS);
-    assert.ok(turns.perform(game, { type: 'interact', at }).ok);
-    // Do the room (its plain option), then the way on is offered: the last room, so hearts only.
+    // (Ruins are walked into: the first room come to holds the site's own scene.)
+    assert.ok(useSite(turns, game, at).ok);
+    // Do the room (its plain option), then walk on: the last room, so a heart.
     const option = EVENTS.byId.ruinsCollapsedHall.options.findIndex((o) => !o.requires);
     assert.ok(turns.perform(game, { type: 'eventChoose', option }).ok);
-    for (let i = 0; i < 4 && scenePick(game) && scenePick(game).pool !== 'rooms'; i++) answer(turns, game, null);
-    const pick = scenePick(game);
-    assert.equal(pick.pool, 'rooms');
-    assert.ok(pick.choices.length >= 1 && pick.choices.length <= DELVE.choices);
-    for (const c of pick.choices) {
-      assert.equal(EVENTS.byId[c.room].heart, true, `${c.room} is a heart`);
-      assert.ok(!entered.includes(c.room), `${c.room} was entered already this expedition`);
-      // The way on carries the mark of what the room holds.
-      assert.equal(eventText.choiceText(c, pickContextOf(game)).detail, prizeText(c.room));
-    }
-    entered.push(pick.choices[0].room);
-    answer(turns, game, 0);
+    for (let i = 0; i < 4 && scenePick(game); i++) answer(turns, game, null);
+    assert.equal(game.scene, null);
+    assert.ok(openNextChamber(turns, game).ok);
+    const room = game.scene.id;
+    assert.equal(EVENTS.byId[room].heart, true, `${room} is a heart`);
+    assert.ok(!entered.includes(room), `${room} was entered already this expedition`);
+    entered.push(room);
     assert.deepEqual(game.expedition.tally.rooms, entered);
-    // Leave the heart be (out of the scene however it stands).
+    // Leave the heart be (out of the scene, and of the ruin, however they stand).
     game.scene = null;
+    game.interior = null;
   }
   assert.equal(new Set(entered).size, 3, 'three ruins, three different hearts');
   leaveRooms(turns, game);

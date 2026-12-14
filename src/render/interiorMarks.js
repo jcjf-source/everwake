@@ -1,5 +1,5 @@
 /**
- * Marks over the inside of a cave (systems/interior.js), drawn on the map's
+ * Marks over the inside of a cave or a ruin (systems/interior.js), drawn on the map's
  * overlay canvas after the usual overlays: where the way out is, and which
  * chambers have not been opened. Plain shapes, until interiors have art of
  * their own (docs/INTERIORS_IDEAS.md stage 3).

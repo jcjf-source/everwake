@@ -520,8 +520,9 @@ function actEnemy(game, enemy, { turn }) {
 export function createEnemyReaction({ startBattle = null } = {}) {
   return function enemiesReact(game, ctx) {
     // A scene the action just opened holds the turn: enemies act again on the next one, so no
-    // battle starts under a scene that waits for a choice (systems/sites.js sceneProblem).
-    if (!game.enemies || game.battle || game.scene) return undefined;
+    // battle starts under a scene that waits for a choice (systems/sites.js sceneProblem). So does going into a
+    // cave or a ruin (systems/interior.js): what was upon the wanderer at the door waits for them to come out.
+    if (!game.enemies || game.battle || game.scene || game.interior) return undefined;
     const events = [];
     const engaged = [];
     let interrupt = false;
