@@ -5,11 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
-### The Map marks only doors you have tried
-- **A warden door seen from afar is no longer marked on the Map.** A site's event is drawn as soon as it is sighted (so its hint can show), and the Map marked every door drawn that way as an "Unopened door", even on a new game's first day, before the player had been near it. Now a door is marked only once the player has stood at it and said the wrong words: "Shut door (next expedition)" for the rest of that expedition, then "Unopened door" until it is opened (`systems/script.js` `doorsToTry`).
-- **`progress.shut` now keeps a door until it is opened**, not only until the next expedition: the land turning over lets it be tried again but no longer forgets it (`systems/landShift.js` `turnLand`, `systems/script.js` `openDoor`). Same save format; a door reopened in an older save before this change is not marked.
-- **Not changed:** a door left be is spent like any site, and is not marked, since it cannot be tried again.
-- **Checked:** `npm test`. **Not checked:** played by hand.
+### The Map marks only doors you have stood at; a door left be waits
+- **A warden door seen from afar is no longer marked on the Map.** A site's event is drawn as soon as it is sighted (so its hint can show), and the Map marked every door drawn that way as an "Unopened door", even on a new game's first day, before the player had been near it. Now a door is marked only once the player has stood at it: "Shut door (next expedition)" after the wrong words, for the rest of that expedition; "Unopened door" otherwise, until it is opened (`systems/script.js` `doorsToTry`).
+- **Leaving a door be no longer spends it.** "Leave it be" at a warden door used to spend the place like any site, and doors never come back, so it was lost for good. Now the door stays as it was, can be walked back to and tried at once, and is marked on the Map ("The door is marked on your map: it will wait for you"). Since nothing is given up, it does not settle the Wake as leaving a site be does, the journal does not count the place walked, and walking back in to a door already tried earns no explored-site insight a second time (`systems/sites.js` `chooseOption`, `systems/interior.js` `openChamber`).
+- **`progress.shut` now holds every door stood at and not opened**, until it is opened, not only until the next expedition (`systems/landShift.js` `turnLand`, `systems/script.js` `openDoor`, `isTriedDoor`). Same save format; a door reopened or left be in an older save before this change is not marked.
+- **The sim's bots** (which never read the marks, and leave every door be) skip a door they have tried, so they don't walk back to it (`tools/sim/policy.mjs` `skippedSite`).
+- **Checked:** `npm test`; `npm run sim -- --seeds 12 --expeditions 6` runs through. **Not checked:** played by hand.
 
 ### No bad weather before turn 50
 - **A world's first 50 turns are calm.** Before world turn 50 no weather that takes anything away is out: what would have been rain or a storm falls as a drizzle (which costs no sight and hides nothing), and there is no fog. From turn 50 the weather is exactly what it was before (`WEATHER_TUNING.calmUntil` in `src/data/weather.js`; `weatherAt`).

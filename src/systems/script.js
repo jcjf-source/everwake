@@ -151,7 +151,7 @@ export function inscriptionMarks(game, ring) {
 const sameHex = (a, b) => a.q === b.q && a.r === b.r;
 
 /**
- * The warden doors the player has stood at and tried, and not yet opened, for the map (main.js mapLandmarks):
+ * The warden doors the player has stood at and not opened, for the map (main.js mapLandmarks):
  * `[{ q, r, shut }]`. `shut`: it heard the wrong words this expedition, and will not hear any more until the
  * next. A door only sighted from afar is not here: its event is drawn on sight (systems/sites.js
  * noteSiteEvent), but the map does not tell what a place holds before the player has been there.
@@ -167,15 +167,18 @@ export function doorsToTry(game) {
 }
 
 /**
- * The doors that heard the wrong words and have not been opened since: `[{ q, r }]` (saved as
- * `progress.shut`). Each can be tried again once the land next turns over (systems/landShift.js turnLand),
- * and stays here until it is opened (`openDoor`).
+ * The doors stood at and not opened since: `[{ q, r }]` (saved as `progress.shut`). One that heard the
+ * wrong words is spent until the land next turns over (systems/landShift.js turnLand); one left be is not
+ * spent at all (systems/sites.js chooseOption). Each stays here until it is opened (`openDoor`).
  */
 export const shutDoors = (game) => game.progress?.shut ?? [];
 
-/** Shut the door at `h` (a wrong answer). */
+/** Has the player stood at the door at `h` before, and not opened it? */
+export const isTriedDoor = (game, h) => shutDoors(game).some((x) => sameHex(x, h));
+
+/** Note the door at `h` as stood at and not opened (wrong words, or left be). */
 export function shutDoor(game, h) {
-  if (shutDoors(game).some((x) => sameHex(x, h))) return;
+  if (isTriedDoor(game, h)) return;
   game.progress.shut = [...shutDoors(game), { q: h.q, r: h.r }];
 }
 
