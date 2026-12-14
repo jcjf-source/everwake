@@ -22,6 +22,7 @@ import { ENEMY_FIGURE_SIZE } from './enemyArt.js';
 import { POI_GLYPH_SIZE } from './poiArt.js';
 import { DETAIL_MIN_SIZE } from './terrainArt.js';
 import { NODE_GLYPH_SIZE } from './resourceArt.js';
+import { RUIN_SETS } from './ruinSets.js';
 
 /** How far the map's remembered ground is veiled (tiltRenderer.js REMEMBERED_MIX). */
 const REMEMBERED_VEIL = 0.58;
@@ -65,12 +66,25 @@ export const IN_REACH = Object.freeze({ bright: 1.32, tint: Object.freeze([1, 0.
  */
 export const SIGHTED = Object.freeze({ sink: 0.16, veil: 0.6, bright: 0.72, scale: 1 });
 
+const RUIN_SET_IDS = Object.freeze(Object.keys(RUIN_SETS));
+/**
+ * Which set of sculpted ruins (ruinSets.js) the ruin at hex `at` is built of, by hash: one of
+ * them, and the whole ruin (what stands in its own hex, its walls and its columns) is of that set alone.
+ */
+export function ruinSet(at) {
+  return RUIN_SET_IDS[Math.min(RUIN_SET_IDS.length - 1, Math.floor(hashCoords(at.q, at.r, 405) * RUIN_SET_IDS.length))];
+}
+/** One of `keys`, by `roll` (0…1). */
+const pick = (keys, roll) => keys[Math.min(keys.length - 1, Math.floor(roll * keys.length))];
+
 /**
  * The pieces of ruin `poi`'s walls (figure keys and scene places), by hash: per hex of its ring
- * a standing wall, a tumbled one or (in a long ring) a gap, and a column at about half the corners.
+ * a standing wall, a tumbled one or (in a long ring) a gap, and a column at about half the corners,
+ * each a piece of the ruin's set (`set`: for a ruin drawn away from its own hex, as a fight's backdrop is).
  * @returns {Array<{ key: string, at: {q:number,r:number}, x: number, z: number, turn: number }>}
  */
-export function ruinPieces(poi) {
+export function ruinPieces(poi, set = ruinSet(poi)) {
+  const pieces = RUIN_SETS[set];
   const c = hexWorld(poi);
   const out = [];
   const ring = poi.ring ?? [];
@@ -85,11 +99,11 @@ export function ruinPieces(poi) {
       const ux = Math.cos(a + twist * 0.3);
       const uz = Math.sin(a + twist * 0.3);
       // Along the ring, its front (+z) outwards.
-      out.push({ key: roll < 0.5 ? 'ruinsWall' : 'ruinsWallLow', at, x: c.x + ux * RUIN_RING.wall, z: c.z + uz * RUIN_RING.wall, turn: Math.atan2(ux, uz) + twist });
+      out.push({ key: pick(roll < 0.5 ? pieces.wall : pieces.low, hashCoords(poi.q * 7 + i, poi.r, 406)), at, x: c.x + ux * RUIN_RING.wall, z: c.z + uz * RUIN_RING.wall, turn: Math.atan2(ux, uz) + twist });
     }
     if (hashCoords(poi.q, poi.r * 7 + i, 403) < 0.5) {
       const b = a + Math.PI / 6;
-      out.push({ key: 'ruinsColumn', at, x: c.x + Math.cos(b) * RUIN_RING.column, z: c.z + Math.sin(b) * RUIN_RING.column, turn: hashCoords(poi.q + i, poi.r, 404) * Math.PI * 2 });
+      out.push({ key: pick(pieces.column, hashCoords(poi.q + i, poi.r * 7, 407)), at, x: c.x + Math.cos(b) * RUIN_RING.column, z: c.z + Math.sin(b) * RUIN_RING.column, turn: hashCoords(poi.q + i, poi.r, 404) * Math.PI * 2 });
     }
   });
   return out;
@@ -202,8 +216,14 @@ export function siteModel(p) {
     case 'waystone': return { key: 'waystone', lit: p.attuned ? 1 : 0, dim: false, centred: true };
     // The pass: its ward is lit while its guardian holds it; open, the stair is as bright as ever.
     case 'pass': return { key: live ? 'pass' : 'passOpen', lit: live ? 1 : 0, dim: false, centred: true, guardian: live ? p.def?.guardian ?? null : null, face: p.foot ?? null };
-    // Its walls stand over the hexes of its ring (`ruinPieces`). A great ruin: a keep in its own hex, set further back.
-    case 'ruins': return p.poi.great ? { key: 'ruinsKeep', lit: 0, dim: !live, great: true, ring: true } : { key: 'ruins', lit: 0, dim: !live, ring: true };
+    // A piece of the ruin's set (`ruinSet`), by hash. Its walls stand over the hexes of its ring (`ruinPieces`).
+    // A great ruin: a keep in its own hex, set further back.
+    case 'ruins': {
+      const at = p.at ?? p.poi;
+      const pieces = RUIN_SETS[ruinSet(at)];
+      const roll = hashCoords(at.q, at.r, 408);
+      return p.poi.great ? { key: pick(pieces.keep, roll), lit: 0, dim: !live, great: true, ring: true } : { key: pick(pieces.site, roll), lit: 0, dim: !live, ring: true };
+    }
     case 'camp':
     case 'shrine':
       return { key: p.poi.type, lit: live ? 1 : 0, dim: !live };
@@ -694,7 +714,7 @@ export function battleBackdropFigures(tiles, groundY, { origin = null, poiAt = n
     // If it's a ruin, also place its surrounding wall & column pieces where they don't intrude on the fighting clearing.
     if (m.ring && p.poi?.ring?.length) {
       const shiftedPoi = { ...p.poi, q: h.q, r: h.r, ring: p.poi.ring.map((rh) => ({ q: h.q + (rh.q - p.poi.q), r: h.r + (rh.r - p.poi.r) })) };
-      for (const piece of ruinPieces(shiftedPoi)) {
+      for (const piece of ruinPieces(shiftedPoi, ruinSet(p.at ?? p.poi))) {
         if (bare(piece.at)) continue;
         figures.push({
           key: piece.key,

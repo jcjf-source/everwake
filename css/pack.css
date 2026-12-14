@@ -208,6 +208,7 @@
 .pack-plate[data-rarity="rare"], .pack-item-pop[data-rarity="rare"] { --kind: var(--rarity-rare); }
 .pack-plate[data-rarity="epic"], .pack-item-pop[data-rarity="epic"] { --kind: var(--rarity-epic); }
 .pack-plate[data-rarity="legendary"], .pack-item-pop[data-rarity="legendary"] { --kind: var(--rarity-legendary); }
+.pack-plate[data-rarity="ember"], .pack-item-pop[data-rarity="ember"] { --kind: var(--rarity-ember); }
 
 .pack-dialog .pack-button { min-width: 0; }
 

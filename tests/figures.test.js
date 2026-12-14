@@ -13,8 +13,9 @@ import { battleTileAt, lineupTiles } from '../src/render/battleArt.js';
 import {
   mapFigures, battleFigures, battleBackdropFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
   BATTLE_REST, BATTLE_STANCES, ENEMY_BLOWS, PLAYER_STANCE, playerWalk, sanctuaryPieces, SANCTUARY_RING,
-  IN_REACH, SIGHTED,
+  IN_REACH, SIGHTED, ruinSet, ruinPieces,
 } from '../src/render/figurePlace.js';
+import { RUIN_SETS } from '../src/render/ruinSets.js';
 
 const W = 900;
 const H = 600;
@@ -54,8 +55,8 @@ test('every model stands on the ground and fits within its hex', () => {
     // A site may be sunk into its slab (a cave's mound); a creature stands on the ground.
     assert.ok(min.y > (creatures.has(key) ? -0.02 : -0.2), `${key} goes below the ground (${min.y})`);
     // (A guardian stands far taller than anything else, and so do the posts of its stair, the waystone monolith and the sanctuary.)
-    // (A great ruin's and the sanctuary's ring pieces stand over seven hexes, placed apart: figurePlace.js.)
-    const great = (key.startsWith('ruins') && key !== 'ruins') || (key.startsWith('sanctuary') && key !== 'sanctuary');
+    // (A ruin's pieces and the sanctuary's ring pieces stand over seven hexes, placed apart: figurePlace.js.)
+    const great = key.startsWith('ruins') || (key.startsWith('sanctuary') && key !== 'sanctuary');
     // (A keeper of the stair's seals stands taller than a beast too.)
     assert.ok(max.y * k < (ENEMY_TYPES[key]?.guardian || ENEMY_TYPES[key]?.keeper || key.startsWith('pass') || key === 'waystone' || key === 'sanctuary' || great ? 1.9 : 1.3), `${key} is too tall (${max.y * k})`);
     // A creature stands in the middle of its hex (inner radius 0.87); a site's model, set back in it, must leave the middle clear.
@@ -82,6 +83,30 @@ test('a site is drawn by what is left of it', () => {
   assert.equal(siteModel(site('waystone', 0, 0, { left: 0, attuned: true })).lit, 1);
   assert.equal(siteModel(site('waystone', 0, 0, { attuned: false })).lit, 0);
   assert.equal(siteModel(site('waystone', 0, 0, { left: 0 })).dim, false);
+});
+
+test('a ruin is built of one set of pieces, and both sets are used', () => {
+  const setOf = new Map(Object.entries(RUIN_SETS).flatMap(([set, parts]) => Object.values(parts).flat().map((key) => [key, set])));
+  for (const key of setOf.keys()) assert.ok(MODEL_KEYS.includes(key), key);
+  const seen = new Map();
+  const used = new Set();
+  for (let q = -12; q <= 12; q++) {
+    for (let r = -12; r <= 12; r++) {
+      for (const great of [false, true]) {
+        const ring = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]].map(([dq, dr]) => ({ q: q + dq, r: r + dr }));
+        const poi = { type: 'ruins', q, r, great, ring };
+        const set = ruinSet(poi);
+        const keys = [siteModel({ at: { q, r }, poi, left: 1 }).key, ...ruinPieces(poi).map((p) => p.key)];
+        for (const key of keys) { assert.equal(setOf.get(key), set, `${key} at ${q},${r}`); used.add(key); }
+        // Searched out, it is the same ruin; and drawn elsewhere (a fight's backdrop), it is still of its own set.
+        assert.equal(siteModel({ at: { q, r }, poi, left: 0 }).key, keys[0]);
+        for (const p of ruinPieces({ ...poi, q: 0, r: 0, ring: ring.map((h) => ({ q: h.q - q, r: h.r - r })) }, set)) assert.equal(setOf.get(p.key), set);
+        seen.set(set, (seen.get(set) ?? 0) + 1);
+      }
+    }
+  }
+  for (const set of Object.keys(RUIN_SETS)) assert.ok(seen.get(set) > 300, `${set}: ${seen.get(set)} of 1250`);
+  assert.equal(used.size, setOf.size, 'every piece is used somewhere');
 });
 
 test('a facing turn points a model built along +x the given way', () => {
@@ -114,7 +139,7 @@ function frameAt(size, { fog = null, player = { q: 0, r: 0 }, enemies = null, pl
 test('the map frame becomes figures: sites at the back of their hex with a clearing, enemies, the player', () => {
   const { figures, clearings } = mapFigures(frameAt(40));
   const by = (key) => figures.filter((f) => f.key === key);
-  const [ruin] = by('ruins');
+  const [ruin] = figures.filter((f) => f.key.startsWith('ruins'));
   const c = hexWorld({ q: 2, r: 0 });
   assert.ok(Math.abs(ruin.x - (c.x + SITE_OFFSET.x)) < 1e-9 && Math.abs(ruin.z - (c.z + SITE_OFFSET.z)) < 1e-9);
   assert.equal(ruin.y, 9 / BASE_HEX_SIZE);
@@ -133,7 +158,7 @@ test('the map frame becomes figures: sites at the back of their hex with a clear
 });
 
 test('a site in reach is lit a little, and no other', () => {
-  const ruinOf = (frame) => mapFigures(frame).figures.find((f) => f.key === 'ruins');
+  const ruinOf = (frame) => mapFigures(frame).figures.find((f) => f.key.startsWith('ruins'));
   const far = ruinOf(frameAt(40));
   const near = ruinOf(frameAt(40, { usable: [{ q: 2, r: 0 }] }));
   assert.equal(far.bright, 1);
@@ -149,7 +174,7 @@ test('a site sighted from afar stands in the fog: its model, sunk and veiled, wh
   const fog = { stateAt: (h) => (h.q >= 2 ? FOG.UNKNOWN : FOG.VISIBLE) };
   const frame = { ...frameAt(40, { fog }), sighted: [site('ruins', 2, 0), site('chest', -1, 3)] };
   const { figures, clearings } = mapFigures(frame);
-  const ruins = figures.filter((f) => f.key === 'ruins');
+  const ruins = figures.filter((f) => f.key.startsWith('ruins'));
   assert.equal(ruins.length, 1, 'once: unknown ground places no site of its own');
   const c = hexWorld({ q: 2, r: 0 });
   assert.ok(Math.abs(ruins[0].x - (c.x + SITE_OFFSET.x)) < 1e-9 && Math.abs(ruins[0].z - (c.z + SITE_OFFSET.z)) < 1e-9);
@@ -171,7 +196,7 @@ test('nothing is placed on unknown ground, and remembered sites are veiled', () 
   const fog = { stateAt: (h) => (h.q === 2 ? FOG.REMEMBERED : h.r === 3 ? FOG.UNKNOWN : FOG.VISIBLE) };
   const { figures } = mapFigures(frameAt(40, { fog }));
   assert.equal(figures.filter((f) => f.key === 'chestOpen').length, 0);
-  assert.ok(figures.find((f) => f.key === 'ruins').veil > 0);
+  assert.ok(figures.find((f) => f.key.startsWith('ruins')).veil > 0);
 });
 
 test('the player glides between hexes facing the way it walks, with a hop', () => {

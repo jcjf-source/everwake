@@ -8,12 +8,13 @@
  * at the foot, and none of it runs with reduced motion.
  */
 
-/* The rarities, as the pick's tiles wear them (css/main.css `.event-pick[data-rarity]`). */
-.loot-box, .event-options[data-reveal], .moment[data-rarity] { --loot: #a4ada7; --loot-hi: #aebac3; --loot-glow: 0.24; }
-.loot-box[data-tier="uncommon"], .event-options[data-reveal="uncommon"], .moment[data-rarity="uncommon"] { --loot: #7ea87e; --loot-hi: #95cf95; --loot-glow: 0.48; }
-.loot-box[data-tier="rare"], .event-options[data-reveal="rare"], .moment[data-rarity="rare"] { --loot: #6e98b8; --loot-hi: #8cc2eb; --loot-glow: 0.72; }
-.loot-box[data-tier="epic"], .event-options[data-reveal="epic"], .moment[data-rarity="epic"] { --loot: #9d84c4; --loot-hi: #c5a3f5; --loot-glow: 0.88; }
-.loot-box[data-tier="legendary"], .event-options[data-reveal="legendary"], .moment[data-rarity="legendary"] { --loot: #dba44e; --loot-hi: #e07d5c; --loot-glow: 1; }
+/* The rarities, as the pick's tiles wear them (css/tokens.css `--rarity-*`). */
+.loot-box, .event-options[data-reveal], .moment[data-rarity] { --loot: var(--rarity-common); --loot-hi: #aebac3; --loot-glow: 0.24; }
+.loot-box[data-tier="uncommon"], .event-options[data-reveal="uncommon"], .moment[data-rarity="uncommon"] { --loot: var(--rarity-uncommon); --loot-hi: #8ae096; --loot-glow: 0.48; }
+.loot-box[data-tier="rare"], .event-options[data-reveal="rare"], .moment[data-rarity="rare"] { --loot: var(--rarity-rare); --loot-hi: #8cc2eb; --loot-glow: 0.72; }
+.loot-box[data-tier="epic"], .event-options[data-reveal="epic"], .moment[data-rarity="epic"] { --loot: var(--rarity-epic); --loot-hi: #d1a6f7; --loot-glow: 0.88; }
+.loot-box[data-tier="legendary"], .event-options[data-reveal="legendary"], .moment[data-rarity="legendary"] { --loot: #d4a638; --loot-hi: var(--rarity-legendary); --loot-glow: 1; }
+.loot-box[data-tier="ember"], .event-options[data-reveal="ember"], .moment[data-rarity="ember"] { --loot: var(--rarity-ember); --loot-hi: var(--ember-300); --loot-glow: 1; }
 
 /* While the box is up, it is all there is to choose. */
 .event-dialog[data-loot] .event-options > li:not(.loot-box) { display: none; }
@@ -154,7 +155,7 @@
 /* Rarity title over the open chest, in the display serif. */
 .loot-box { --word-size: var(--fs-l); }
 .loot-box[data-tier="epic"] { --word-size: var(--fs-xl); }
-.loot-box[data-tier="legendary"] { --word-size: var(--fs-xxl); }
+.loot-box[data-tier="legendary"], .loot-box[data-tier="ember"] { --word-size: var(--fs-xxl); }
 .loot-box__word {
   position: absolute;
   left: 0;
@@ -182,7 +183,7 @@
 /* Gear that arrives with no pick is titled in its rarity. */
 .moment[data-rarity] { --tone: var(--loot-hi); }
 .moment[data-rarity] .moment__title { color: var(--loot-hi); }
-.moment[data-rarity="epic"] .moment__title, .moment[data-rarity="legendary"] .moment__title {
+.moment[data-rarity="epic"] .moment__title, .moment[data-rarity="legendary"] .moment__title, .moment[data-rarity="ember"] .moment__title {
   text-shadow: 0 0 22px color-mix(in srgb, var(--loot) 55%, transparent), 0 2px 12px rgba(0, 0, 0, 0.95);
 }
 

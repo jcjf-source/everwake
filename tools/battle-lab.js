@@ -283,10 +283,10 @@ function backdropFigures(groundY) {
     });
   };
   if (mode === 'ruins') {
-    place('ruinsKeep', { q: 3, r: -2 }, 0.2, 0, 1.35);
-    place('ruinsWall', { q: 1, r: -2 }, -0.35, 0, 1.2);
-    place('ruinsWallLow', { q: 5, r: -2 }, 0.5, 0, 1.2);
-    place('ruinsColumn', { q: 0, r: -2 }, 0.8, 0, 1.25);
+    place('ruinsAshlarKeep', { q: 3, r: -2 }, 0.2, 0, 1.3);
+    place('ruinsAshlarArchWall', { q: 1, r: -2 }, -0.35, 0, 1.15);
+    place('ruinsAshlarRubble', { q: 5, r: -2 }, 0.5, 0, 1.15);
+    place('ruinsAshlarPillar', { q: 0, r: -2 }, 0.8, 0, 1.15);
   } else if (mode === 'shrine') {
     place('shrine', { q: 2, r: -2 }, 0.15, 1, 1.4);
   } else if (mode === 'camp') {

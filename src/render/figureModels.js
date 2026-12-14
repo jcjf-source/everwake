@@ -16,6 +16,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { colour, merge } from './glKit.js';
 import { wandererColours } from './wandererLook.js';
 import { parseGlb } from './glbLoader.js';
+import { RUIN_SETS } from './ruinSets.js';
 
 /**
  * Blender-authored glTF 2.0 figure models (tools/blender/build_models.py ->
@@ -651,6 +652,8 @@ function pass(held) {
   return out;
 }
 
+// Ruins are sculpted pieces in the pack (ruinSets.js). What follows are their stand-ins when the pack is missing
+// (`RUIN_STAND_INS`): they are no models of their own.
 function ruins() {
   const stone = C(200, 190, 164);
   const worn = C(150, 142, 122);
@@ -668,11 +671,7 @@ function ruins() {
   ];
 }
 
-/**
- * A great ruin (data/pois.js `ruins.great`): a broken keep in its own hex, and
- * pieces of its curtain wall over the six round it (figurePlace.js). The keep
- * is a hollow tower, one side fallen lower, its doorway towards +z.
- */
+/** A great ruin's broken keep: a hollow tower, one side fallen lower, its doorway towards +z. */
 function ruinsKeep() {
   const stone = C(200, 190, 164);
   const worn = C(150, 142, 122);
@@ -741,6 +740,16 @@ function ruinsColumn() {
     part(cyl(0.055, 0.055, 0.12, 0.13, 0.055, 0.08, { seg: 8, rz: PI / 2, spin: 0.7 }), stone),
   ];
 }
+
+/** A sculpted ruin piece's stand-in when the pack is missing: the built model of its part, at the size that was drawn. */
+const RUIN_STAND_INS = Object.freeze({
+  site: [ruins, 1.25],
+  keep: [ruinsKeep, 1.625],
+  wall: [() => ruinsWall(true), 1.625],
+  low: [() => ruinsWall(false), 1.625],
+  column: [ruinsColumn, 1.4375],
+});
+const RUIN_PIECES = Object.values(RUIN_SETS).flatMap((set) => Object.entries(set).flatMap(([role, keys]) => keys.map((key) => [key, role])));
 
 function camp() {
   const canvas = C(176, 138, 92);
@@ -1194,11 +1203,6 @@ const BUILDERS = Object.freeze({
   stairWarden,
   pass: () => pass(true),
   passOpen: () => pass(false),
-  ruins,
-  ruinsKeep,
-  ruinsWall: () => ruinsWall(true),
-  ruinsWallLow: () => ruinsWall(false),
-  ruinsColumn,
   camp,
   chest: () => chest(false),
   chestOpen: () => chest(true),
@@ -1234,6 +1238,10 @@ const BUILDERS = Object.freeze({
   fishShoalB: () => fishShoal(false),
   fishShoalC: () => fishShoal(false),
   fishShoalStill: () => fishShoal(true),
+  ...Object.fromEntries(RUIN_PIECES.map(([key, role]) => {
+    const [build, k] = RUIN_STAND_INS[role];
+    return [key, () => build().map(([geo, ...rest]) => [geo.scale(k, k, k), ...rest])];
+  })),
 });
 export const MODEL_KEYS = Object.freeze(Object.keys(BUILDERS));
 
@@ -1250,13 +1258,14 @@ export const MODEL_SCALE = Object.freeze({
   crows: CREATURE, bear: CREATURE, wisp: CREATURE, husk: CREATURE, stairWarden: CREATURE * 1.3,
   ironKeeper: CREATURE * 1.1, stoneKeeper: CREATURE * 1.1, thornKeeper: CREATURE * 1.1,
   pass: SITE * 1.2, passOpen: SITE * 1.2,
-  ruins: SITE, ruinsKeep: SITE * 1.3, ruinsWall: SITE * 1.3, ruinsWallLow: SITE * 1.3, ruinsColumn: SITE * 1.15, camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: 1, anomaly: SITE, anomalyDrift: HEART, anomalyStillwater: HEART, anomalyHollowLight: HEART, anomalyMirefog: HEART,
+  camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: 1, anomaly: SITE, anomalyDrift: HEART, anomalyStillwater: HEART, anomalyHollowLight: HEART, anomalyMirefog: HEART,
   sanctuary: 1, sanctuaryArch: 1, sanctuaryStones: 1, sanctuaryBrazier: 1,
   looseStone: NODE, looseStoneB: NODE, looseStoneC: NODE, looseStoneTaken: NODE,
   herbPatch: NODE, herbPatchB: NODE, herbPatchC: NODE, herbPatchCut: NODE,
   berryBushes: NODE, berryBushesB: NODE, berryBushesC: NODE, berryBushesBare: NODE,
   deadfall: NODE, deadfallB: NODE, deadfallC: NODE, deadfallCleared: NODE,
   fishShoal: NODE, fishShoalB: NODE, fishShoalC: NODE, fishShoalStill: NODE,
+  ...Object.fromEntries(RUIN_PIECES.map(([key]) => [key, 1])),
 });
 
 /**
