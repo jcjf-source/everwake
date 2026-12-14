@@ -25,7 +25,7 @@
   flex-direction: column;
   gap: 0.5rem;
   padding: 0.95rem 0.7rem;
-  background: rgba(9, 14, 12, 0.55);
+  background: rgba(10, 11, 13, 0.55);
   border-right: 1px solid var(--craft-brass-hair);
 }
 .log-tab {
@@ -41,9 +41,9 @@
   font: inherit;
   color: var(--fog);
   background: var(--craft-grain), var(--craft-plate-deep);
-  border: 1px solid rgba(163, 175, 168, 0.14);
+  border: 1px solid rgba(160, 169, 178, 0.14);
   border-radius: 4px;
-  box-shadow: inset 0 1px 0 rgba(242, 229, 198, 0.06), inset 0 -2px 0 rgba(7, 11, 9, 0.6);
+  box-shadow: inset 0 1px 0 rgba(215, 221, 225, 0.06), inset 0 -2px 0 rgba(9, 10, 11, 0.6);
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -65,8 +65,8 @@
   background: var(--craft-grain), var(--craft-plate);
   border-color: var(--craft-brass-dim);
   box-shadow:
-    inset 0 1px 0 rgba(242, 229, 198, 0.14),
-    inset 0 0 0 3px #121815,
+    inset 0 1px 0 rgba(215, 221, 225, 0.14),
+    inset 0 0 0 3px #121518,
     inset 0 0 0 4px var(--craft-brass-hair),
     0 2px 0 var(--craft-obsidian);
 }
@@ -148,7 +148,7 @@
   padding: 0.7rem 0.8rem 0.7rem 1.05rem;
   border-radius: 5px;
   background: var(--craft-grain), var(--craft-plate);
-  box-shadow: inset 1px 1px 0 rgba(169, 184, 191, 0.2), inset 0 -2px 0 rgba(9, 14, 12, 0.6), 0 0 0 1px var(--craft-obsidian);
+  box-shadow: inset 1px 1px 0 rgba(169, 184, 191, 0.2), inset 0 -2px 0 rgba(10, 11, 13, 0.6), 0 0 0 1px var(--craft-obsidian);
 }
 .log-quest::before {
   content: "";
@@ -167,15 +167,15 @@
   border: 1.5px solid var(--craft-brass);
   border-radius: 2px;
   transform: rotate(45deg);
-  background: #0d1311;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(9, 14, 12, 0.9);
+  background: #0e1012;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(10, 11, 13, 0.9);
 }
 .log-quest__name {
   font-family: var(--font-display);
   font-size: var(--fs-l);
   font-weight: 700;
   line-height: 1.2;
-  color: #efe4c8;
+  color: #d6dce1;
 }
 .log-quest__reward {
   font-family: var(--font-display);
@@ -196,9 +196,9 @@
 .log-quest[data-done="true"] { background: var(--craft-grain), var(--craft-plate-deep); }
 .log-quest[data-done="true"]::before { background: var(--craft-brass-dim); }
 .log-quest[data-done="true"] .log-quest__pip {
-  border-color: #f4df9e;
-  background: radial-gradient(circle at 38% 35%, #f7e1a2, #b88f3b 75%);
-  box-shadow: inset 0 1px 0 rgba(255, 250, 232, 0.5), 0 0 0 1px var(--craft-obsidian);
+  border-color: #c1cad1;
+  background: radial-gradient(circle at 38% 35%, #c5ced4, #5f8294 75%);
+  box-shadow: inset 0 1px 0 rgba(242, 244, 245, 0.5), 0 0 0 1px var(--craft-obsidian);
 }
 .log-quest[data-done="true"] .log-quest__pip::after {
   content: "";
@@ -207,17 +207,17 @@
   top: 46%;
   width: 0.26rem;
   height: 0.48rem;
-  border: solid #1e1504;
+  border: solid #150f0d;
   border-width: 0 0.14rem 0.14rem 0;
   /* The pip is already turned 45deg, so the tick needs no turn of its own. */
   transform: translate(-50%, -52%);
 }
 .log-quest[data-done="true"] .log-quest__name {
-  color: rgba(226, 197, 126, 0.72);
+  color: rgba(159, 181, 193, 0.72);
   text-decoration: line-through;
-  text-decoration-color: rgba(201, 169, 92, 0.5);
+  text-decoration-color: rgba(123, 154, 170, 0.5);
 }
-.log-quest[data-done="true"] .log-quest__reward { color: rgba(201, 169, 92, 0.58); }
+.log-quest[data-done="true"] .log-quest__reward { color: rgba(123, 154, 170, 0.58); }
 .log-quest[data-done="true"] .log-quest__reward::after { content: " banked"; }
 .log-quest[data-done="true"] .log-quest__how { display: none; }
 

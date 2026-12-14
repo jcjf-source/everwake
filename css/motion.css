@@ -143,7 +143,7 @@
   .tabs__tab { transition: color 0.18s, background-color 0.18s, box-shadow 0.25s var(--ease-out); }
   .tabs__panel:not([hidden]) { animation: tab-in 0.45s var(--ease-out); }
   .pack-row, .journal-entry { transition: background-color 0.15s; }
-  .pack-row:hover { background: rgba(201, 169, 92, 0.05); }
+  .pack-row:hover { background: rgba(123, 154, 170, 0.05); }
   .pack-message:not(:empty) { animation: fade-in 0.42s ease-out; }
 
   /* ------------------------------------------------------------ buttons
@@ -181,9 +181,9 @@
   .report-tiles.is-fresh .report-tile[data-key="insight"] { animation: tile-in 0.5s var(--ease-spring) backwards, tile-glow 1.6s ease-out 1.2s; animation-delay: calc(var(--i, 0) * 80ms + 120ms), 1.3s; }
   @keyframes tile-in { from { opacity: 0; transform: translateY(0.6rem) scale(0.94); } }
   @keyframes tile-glow {
-    0% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 rgba(236, 208, 140, 0); }
-    35% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 30px rgba(236, 208, 140, 0.7); }
-    100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 18px rgba(201, 169, 92, 0.18); }
+    0% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 rgba(173, 192, 203, 0); }
+    35% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 30px rgba(173, 192, 203, 0.7); }
+    100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 18px rgba(123, 154, 170, 0.18); }
   }
   /* The Wake rising: the stretch gained sweeps in from its near end and fades, and the meter's edge glows a moment. */
   .wake-bar__meter[data-rising] .wake-bar__gain { animation: wake-gain 1.5s linear both; transform-origin: left center; }
@@ -195,9 +195,9 @@
     100% { opacity: 0; transform: scaleX(1); }
   }
   @keyframes wake-rise {
-    0% { box-shadow: 0 0 0 0 rgba(255, 232, 170, 0); }
-    30% { box-shadow: 0 0 14px 2px rgba(255, 232, 170, 0.55); }
-    100% { box-shadow: 0 0 0 0 rgba(255, 232, 170, 0); }
+    0% { box-shadow: 0 0 0 0 rgba(206, 213, 219, 0); }
+    30% { box-shadow: 0 0 14px 2px rgba(206, 213, 219, 0.55); }
+    100% { box-shadow: 0 0 0 0 rgba(206, 213, 219, 0); }
   }
   @keyframes wake-text {
     0% { transform: scale(1); }
@@ -223,7 +223,7 @@
   @keyframes pop-in { from { opacity: 0; transform: scale(0.85); } }
   @keyframes rule-draw { from { transform: scaleX(0); opacity: 0; } }
   @keyframes emblem-glow { 50% { filter: brightness(1.35); } }
-  @keyframes beckon { 50% { box-shadow: 0 0 0 4px rgba(236, 208, 140, 0.22), 0 0 26px rgba(236, 208, 140, 0.4); } }
+  @keyframes beckon { 50% { box-shadow: 0 0 0 4px rgba(173, 192, 203, 0.22), 0 0 26px rgba(173, 192, 203, 0.4); } }
 
   /* ------------------------------------------------------------ a moment's title (ui/momentCard.js)
      It gathers out of the land (its letters drawing in a little), holds, and thins away; its rule
@@ -330,7 +330,7 @@
   }
   .sanctuary-dialog .pack-row.is-flashed { animation: row-flash 0.55s ease-out; }
   @keyframes row-flash {
-    0% { background-color: rgba(236, 208, 140, 0.28); border-color: var(--gold-hi); }
+    0% { background-color: rgba(173, 192, 203, 0.28); border-color: var(--gold-hi); }
     100% { background-color: transparent; }
   }
 }

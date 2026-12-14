@@ -4,7 +4,7 @@
  */
 
 /* ================================================================ everywhere */
-::selection { background: rgba(201, 169, 92, 0.45); color: #fff6de; }
+::selection { background: rgba(123, 154, 170, 0.45); color: #eceff1; }
 /* One focus ring: shown for the keyboard, never on a tap or when a dialog opens on its own. */
 :focus-visible { outline: 2px solid var(--gold-300); outline-offset: 2px; }
 :focus:not(:focus-visible) { outline: none; }
@@ -19,7 +19,7 @@
    the one thing to do next. */
 .hud-button[aria-pressed="true"] {
   color: var(--gold-hi);
-  background: linear-gradient(180deg, rgba(48, 46, 30, 0.95), rgba(26, 26, 18, 0.95));
+  background: linear-gradient(180deg, rgba(48, 35, 30, 0.95), rgba(26, 26, 18, 0.95));
   border-color: var(--gold-hi);
   box-shadow: inset 0 0 0 1px var(--gold-line), var(--elev-1);
 }
@@ -37,7 +37,7 @@
 .event-option__side { width: 4.5rem; justify-content: flex-start; }
 .event-option__tag { min-height: 1em; }
 /* The risk line is the scene's voice: its serif, between the chips and the next row. */
-.event-option__risk { font-family: var(--font-display); font-size: var(--fs-m); font-style: italic; color: #cfc8b6; margin-top: 0.1rem; }
+.event-option__risk { font-family: var(--font-display); font-size: var(--fs-m); font-style: italic; color: #b9c4cc; margin-top: 0.1rem; }
 
 /* Pick tiles: everything from the top, so every title sits on one line across the row. */
 .event-pick .event-option__body { justify-content: flex-start; }
@@ -54,11 +54,11 @@
   margin-inline: auto;
   border: 1px solid var(--line);
   border-style: solid;
-  background: rgba(13, 20, 18, 0.5);
+  background: rgba(15, 16, 18, 0.5);
   color: var(--fog);
 }
 .event-option--skip .event-option__label { font-family: var(--font-display); font-size: var(--fs-l); letter-spacing: 0.04em; }
-.event-option--skip:hover { color: var(--parchment); border-color: var(--gold-line); background: rgba(13, 20, 18, 0.75); }
+.event-option--skip:hover { color: var(--parchment); border-color: var(--gold-line); background: rgba(15, 16, 18, 0.75); }
 
 @media (max-width: 620px), (max-height: 500px), (orientation: landscape) and (pointer: coarse) and (max-height: 760px) {
   /* A card beside a tile's text on a phone (upright, or on its side): its name, picture and cost; the tile says the rest. */
@@ -103,7 +103,7 @@
 #quality-control { display: inline-flex; gap: 0; border: 1px solid var(--gold-line); border-radius: var(--r-sm); overflow: hidden; }
 #quality-control .hud-button { flex: 1; border: 0; border-radius: 0; box-shadow: none; min-width: 0; }
 #quality-control .hud-button + .hud-button { border-left: 1px solid var(--gold-line); }
-#quality-control .hud-button[aria-pressed="true"] { background: rgba(201, 169, 92, 0.2); box-shadow: none; }
+#quality-control .hud-button[aria-pressed="true"] { background: rgba(123, 154, 170, 0.2); box-shadow: none; }
 @media (max-width: 480px) {
   .setting-row { flex-direction: column; align-items: stretch; gap: 0.35rem; }
   .setting-row__choices { width: 100%; }
@@ -158,9 +158,9 @@
   padding: calc(var(--card-w) * 0.012) calc(var(--card-w) * 0.075) calc(var(--card-w) * 0.012) calc(var(--card-w) * 0.05);
   color: #fff;
   background: radial-gradient(circle at 35% 30%, var(--coin-hi), var(--coin) 70%);
-  border: 2px solid var(--card-ink, #1d2521);
+  border: 2px solid var(--card-ink, #1d2125);
   border-radius: var(--r-pill);
-  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.45), 0 2px 3px rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 1px 0 rgba(223, 228, 232, 0.45), 0 2px 3px rgba(0, 0, 0, 0.5);
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
 }
 .battle-card__number .glyph { color: #fff !important; }
@@ -169,13 +169,13 @@
 .battle-card__number[data-tone="spell"] { --coin: #5a2f78; --coin-hi: #a070c8; }
 /* A status it would give: a smaller, darker coin. A blow that would fell the enemy: a skull beside its number, on a pale rim. */
 .battle-card__number[data-tone="status"] { --coin: #2c2620; --coin-hi: #5a4e40; font-size: max(calc(var(--card-w) * 0.105), 11px); }
-.battle-card__number[data-lethal] { border-color: #f4e2b0; }
+.battle-card__number[data-lethal] { border-color: #cbd3d9; }
 
 /* Keywords pop in muted gold on the dark Frame 3 text plaque. */
 .battle-card__kw { color: var(--gold-hi); }
 /* A card you can play now: a gold rim, so the hand reads at a glance. */
 .battle-hand .battle-card[data-key]:not([data-disabled]):not(.is-fading):not(.is-waiting) {
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2px rgba(236, 208, 140, 0.8), var(--elev-card);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2px rgba(173, 192, 203, 0.8), var(--elev-card);
 }
 
 /* Plates: no frame (css/battle.css). */
@@ -183,8 +183,8 @@
   will-change: transform; /* moved every frame: its own layer, never repainted for it */
 }
 /* Health: flat and squared off, framed, and a pale trail that shows the chunk just lost before it catches up. The fill is one colour, a darker band at its foot for weight. */
-.battle-bar { width: 92%; height: 20px; min-height: 20px; border-radius: var(--r-xs); background: #141b18; border: 2px solid #0a0f0d; box-shadow: 0 0 0 1px rgba(232, 223, 200, 0.4), 0 2px 6px rgba(0, 0, 0, 0.6); }
-.battle-bar s { position: absolute; inset: 0 auto 0 0; background: #f4e2b0; opacity: 0.85; text-decoration: none; transition: width 0.5s ease-out 0.35s; }
+.battle-bar { width: 92%; height: 20px; min-height: 20px; border-radius: var(--r-xs); background: #15171a; border: 2px solid #0b0c0e; box-shadow: 0 0 0 1px rgba(210, 217, 222, 0.4), 0 2px 6px rgba(0, 0, 0, 0.6); }
+.battle-bar s { position: absolute; inset: 0 auto 0 0; background: #cbd3d9; opacity: 0.85; text-decoration: none; transition: width 0.5s ease-out 0.35s; }
 /* Fills dark enough for the number on them (5.3:1 and 4.6:1 with the cream). */
 .battle-bar i { background: #a64a36; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.16); }
 .battle-plate--you .battle-bar i { background: #4f7a4b; }
@@ -205,7 +205,7 @@
   letter-spacing: var(--track-display);
   color: var(--cream-50);
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
-  background: linear-gradient(90deg, transparent, rgba(13, 20, 18, 0.88) 18%, rgba(13, 20, 18, 0.88) 82%, transparent);
+  background: linear-gradient(90deg, transparent, rgba(15, 16, 18, 0.88) 18%, rgba(15, 16, 18, 0.88) 82%, transparent);
   border-block: 1px solid var(--gold-line);
   pointer-events: none;
   opacity: 0;
@@ -231,7 +231,7 @@
   @keyframes pile-land { 50% { transform: scale(1.12); } }
 }
 /* The piles on a phone: the empty discard is an outline, not a dark blob. */
-.battle-pile.is-empty { outline: 1px dashed rgba(201, 169, 92, 0.4); outline-offset: -3px; }
+.battle-pile.is-empty { outline: 1px dashed rgba(123, 154, 170, 0.4); outline-offset: -3px; }
 
 /* ================================================================ the sanctuary */
 /* Rows are cards: a framed tile each, its glyph in a well, the affordable ones lit. */
@@ -239,7 +239,7 @@
   align-items: flex-start;
   margin-bottom: 0.5rem;
   padding: 0.75rem 0.9rem;
-  background: linear-gradient(180deg, rgba(201, 169, 92, 0.06), rgba(201, 169, 92, 0.01));
+  background: linear-gradient(180deg, rgba(123, 154, 170, 0.06), rgba(123, 154, 170, 0.01));
   border: 1px solid var(--line);
   border-radius: var(--r-md);
 }
@@ -254,7 +254,7 @@
   height: 1.15em;
   padding: 0.35em;
   border-radius: 50%;
-  background: rgba(201, 169, 92, 0.12);
+  background: rgba(123, 154, 170, 0.12);
   border: 1px solid var(--gold-line);
 }
 /* (A button you can press is the slate plate, as in the Pack: no gold buttons. The row's gold hairline says it can be pressed.) */
@@ -275,7 +275,7 @@
 .sanctuary-dialog .pack-row:has(.pack-button[aria-pressed="true"]) {
   border-color: var(--gold-line);
   border-left: 3px solid var(--gold-hi);
-  background: rgba(201, 169, 92, 0.08);
+  background: rgba(123, 154, 170, 0.08);
 }
 .sanctuary-dialog .pack-button[aria-pressed="true"] {
   background: none;
@@ -284,7 +284,7 @@
   box-shadow: none;
 }
 .wanderer__looks + *, .wanderer__backgrounds { margin-top: 1rem; }
-.wanderer__portrait { box-shadow: inset 0 0 0 4px #121a17, inset 0 0 0 5px rgba(201, 169, 92, 0.2), var(--elev-2); background: radial-gradient(circle at 50% 45%, rgba(236, 208, 140, 0.16), transparent 65%), rgba(10, 15, 13, 0.6); }
+.wanderer__portrait { box-shadow: inset 0 0 0 4px #131619, inset 0 0 0 5px rgba(123, 154, 170, 0.2), var(--elev-2); background: radial-gradient(circle at 50% 45%, rgba(173, 192, 203, 0.16), transparent 65%), rgba(11, 12, 14, 0.6); }
 
 /* The report: its tiles' "New best" never clipped; every chip one style. */
 .report-tiles { padding-top: 0.6rem; }
@@ -293,7 +293,7 @@
   font-size: var(--fs-s);
   font-weight: 600;
   color: var(--gold-300);
-  background: color-mix(in srgb, var(--gold-300) 12%, rgba(10, 14, 12, 0.6));
+  background: color-mix(in srgb, var(--gold-300) 12%, rgba(11, 12, 13, 0.6));
   border: 1px solid color-mix(in srgb, var(--gold-300) 45%, transparent);
 }
 
@@ -362,7 +362,7 @@
   gap: 0.05rem;
   padding: 0.35rem 2.6rem 0.45rem;
   transform: translate(-50%, 0);
-  background: radial-gradient(ellipse 60% 70% at 50% 50%, rgba(10, 14, 12, 0.55), transparent 75%);
+  background: radial-gradient(ellipse 60% 70% at 50% 50%, rgba(11, 12, 13, 0.55), transparent 75%);
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.45s ease-in;
@@ -395,7 +395,7 @@
   line-height: 1;
   font-variant-numeric: lining-nums tabular-nums;
   color: var(--gold-300);
-  background: linear-gradient(180deg, #fff1c8 10%, var(--gold-300) 45%, var(--gold-500) 75%, #9c7c3c);
+  background: linear-gradient(180deg, #dfe4e8 10%, var(--gold-300) 45%, var(--gold-500) 75%, #547384);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -441,13 +441,13 @@
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  border: 1px solid rgba(201, 169, 92, 0.45);
+  border: 1px solid rgba(123, 154, 170, 0.45);
   border-radius: var(--r-md);
-  background: linear-gradient(180deg, #2c3a33 0%, #1d2823 55%, #17201c 100%);
+  background: linear-gradient(180deg, #2d3339 0%, #1e2227 55%, #181b1f 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 244, 214, 0.18),
+    inset 0 1px 0 rgba(231, 235, 238, 0.18),
     inset 0 -2px 0 rgba(0, 0, 0, 0.35),
-    0 4px 0 #0b100e,
+    0 4px 0 #0c0d0f,
     0 6px 12px rgba(0, 0, 0, 0.45);
   transform: translateY(-2px);
   transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease, background 160ms ease, border-color 160ms ease;
@@ -455,11 +455,11 @@
 .wanderer__bg:hover:not(:disabled) { border-color: var(--gold); transform: translateY(-3px); }
 .wanderer__bg:active:not(:disabled) {
   transform: translateY(2px);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5), 0 0 0 #0b100e, 0 1px 2px rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5), 0 0 0 #0c0d0f, 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 .wanderer__bg:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
 .wanderer__bg .pack-row__name { font-size: var(--fs-l); font-weight: 700; }
-.wanderer__bg .pack-row__detail { color: #c4ccc4; }
+.wanderer__bg .pack-row__detail { color: #c2c8ce; }
 
 /* The well at its head: an empty socket, and in the one chosen a gold boss with a check. */
 .wanderer__bg-mark {
@@ -469,7 +469,7 @@
   height: 1.7rem;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.45);
-  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 244, 214, 0.12);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(231, 235, 238, 0.12);
   transition: background 160ms ease, box-shadow 160ms ease;
 }
 
@@ -477,12 +477,12 @@
   /* Lit, not filled: the primary plate's bronze and its bar of brass at the left (no gold slab, no halo). */
   z-index: 1;
   border: 1px solid var(--craft-brass);
-  background: var(--craft-grain), linear-gradient(135deg, rgba(50, 45, 29, 0.94) 0 46%, rgba(30, 28, 19, 0.96) 46%);
+  background: var(--craft-grain), linear-gradient(135deg, rgba(50, 34, 29, 0.94) 0 46%, rgba(30, 22, 19, 0.96) 46%);
   box-shadow:
     inset 3px 0 0 var(--craft-brass-hi),
-    inset 0 1px 0 rgba(246, 232, 196, 0.2),
-    inset 0 -2px 0 rgba(7, 11, 9, 0.72),
-    0 4px 0 #0b100e,
+    inset 0 1px 0 rgba(216, 222, 226, 0.2),
+    inset 0 -2px 0 rgba(9, 10, 11, 0.72),
+    0 4px 0 #0c0d0f,
     var(--elev-2);
   transform: translateY(-2px);
 }
@@ -507,7 +507,7 @@
 
 .wanderer__bg.is-locked {
   cursor: not-allowed;
-  border: 1px solid rgba(163, 175, 168, 0.14);
+  border: 1px solid rgba(160, 169, 178, 0.14);
   background: rgba(0, 0, 0, 0.3);
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
   transform: none;
@@ -523,14 +523,14 @@
 /* The swatches too: domes lit from above; the one chosen lifted on a gold ring. */
 .wanderer__swatch {
   background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.35), transparent 45%), var(--swatch);
-  box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.4), 0 3px 0 #0b100e, 0 4px 8px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.4), 0 3px 0 #0c0d0f, 0 4px 8px rgba(0, 0, 0, 0.45);
   transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
 }
-.wanderer__swatch--lantern { box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.4), 0 3px 0 #0b100e; }
+.wanderer__swatch--lantern { box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.4), 0 3px 0 #0c0d0f; }
 .wanderer__swatch[aria-checked="true"],
 .wanderer__swatch--lantern[aria-checked="true"] {
-  border: 3px solid #fff0c4;
+  border: 3px solid #dde2e6;
   transform: translateY(-3px) scale(1.12);
-  box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.35), 0 0 0 3px var(--gold-500), 0 5px 0 #0b100e;
+  box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.35), 0 0 0 3px var(--gold-500), 0 5px 0 #0c0d0f;
 }
 @media (prefers-reduced-motion: reduce) { .wanderer__swatch { transition: none; } }
