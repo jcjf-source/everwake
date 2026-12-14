@@ -67,7 +67,7 @@ function geometryFromGlb(data, look = null) {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
   geo.setAttribute('aMat', new THREE.BufferAttribute(data.mat, 2, true));
   geo.setAttribute('aGlow', new THREE.BufferAttribute(data.glow, 1, true));
-  // Other poses of the model (the Stair-warden's, the Hound's and the adder's: `STANCES`): morph targets, each how far a vertex moves.
+  // Other poses of the model (the wanderer's, the Stair-warden's, the Hound's and the adder's: `STANCES`): morph targets, each how far a vertex moves.
   if (data.morphs) {
     geo.morphAttributes.position = data.morphs.map((m) => new THREE.BufferAttribute(m.delta, 3));
     geo.morphTargetsRelative = true;
@@ -166,60 +166,15 @@ function player(look = { cloak: [52, 66, 60], lantern: [252, 214, 130] }) {
   ];
 }
 /**
- * The lantern as the sculpt holds it, hanging at its side (model space): `at`, its middle, and `pivot`, where
- * its handle meets the hand. Both are printed by tools/blender/bake_wanderer.py (as LANTERN_AT and
- * SWING_PIVOT): copy them from there.
+ * The lantern as the model holds it, a little out in front (model space): `at`, its middle, and `pivot`,
+ * where its handle meets the hand. Printed by tools/blender/bake_wanderer.py (as LANTERN_SCULPTED): copy the
+ * line from there. (How far out it is held is the bake's `HOLD`.)
  */
-const LANTERN_SCULPTED = Object.freeze({ at: Object.freeze({ x: 0.05, y: 0.217, z: -0.169 }), pivot: Object.freeze({ x: 0.05, y: 0.287, z: -0.169 }) });
-/**
- * How the wanderer holds its lantern: further out in front than the sculpt does. The lantern arm is turned
- * forward by this much (radians) at the shoulder and at the elbow, in the model itself (`holdLantern`), so
- * every view of it has it: the map, a fight, the portrait. 0 and 0: as sculpted.
- */
-export const HOLD = Object.freeze({ shoulder: 0.1, elbow: 0.55 });
-/** The lantern arm's joints as sculpted (x and y): `ARMS.left` has them as held. */
-const ARM_SCULPTED = Object.freeze({ shoulder: Object.freeze({ x: -0.01, y: 0.5 }), elbow: Object.freeze({ x: 0.01, y: 0.39 }), bend: Object.freeze([0.36, 0.42]) });
-/** `d` (x, y) turned by `t`: a positive turn swings what hangs below a joint forward. */
-const turned = (d, t) => ({ x: d.x * Math.cos(t) - d.y * Math.sin(t), y: d.x * Math.sin(t) + d.y * Math.cos(t) });
-/** Where a point of the lantern arm (x, y) is once it is held out, taking `w` of the shoulder's turn and `e` of the elbow's. */
-function heldPoint(p, w = 1, e = 1) {
-  const { shoulder, elbow } = ARM_SCULPTED;
-  const about = (o, q, t) => { const d = turned({ x: q.x - o.x, y: q.y - o.y }, t); return { x: o.x + d.x, y: o.y + d.y }; };
-  return about(about(shoulder, elbow, HOLD.shoulder), about(shoulder, p, HOLD.shoulder * w), HOLD.elbow * e);
-}
-const HELD_HAND = heldPoint(LANTERN_SCULPTED.pivot);
-/** Where the player's lantern hangs (model space), for the light that goes with it (glFigures.js): held out (`HOLD`). */
-export const LANTERN_AT = Object.freeze({
-  x: LANTERN_SCULPTED.at.x + HELD_HAND.x - LANTERN_SCULPTED.pivot.x,
-  y: LANTERN_SCULPTED.at.y + HELD_HAND.y - LANTERN_SCULPTED.pivot.y,
-  z: LANTERN_SCULPTED.at.z,
-});
+const LANTERN_SCULPTED = Object.freeze({ at: Object.freeze({ x: 0.121, y: 0.305, z: -0.167 }), pivot: Object.freeze({ x: 0.114, y: 0.367, z: -0.169 }) });
+/** Where the player's lantern hangs as it stands (model space), for the light that goes with it (glFigures.js). */
+export const LANTERN_AT = LANTERN_SCULPTED.at;
 /** Where the lantern's handle meets the hand (model space): it swings from here (render/gait.js, glFigures.js). */
-export const SWING_PIVOT = Object.freeze({ x: HELD_HAND.x, y: HELD_HAND.y, z: LANTERN_SCULPTED.pivot.z });
-/**
- * Holds the lantern out (`HOLD`), in a model marked by `markSoft` (the GLB only: the built model is made
- * holding it there): the lantern arm is turned at the shoulder and the elbow, and the lantern goes with the hand.
- */
-function holdLantern(geo) {
-  // (A copy: every look of the wanderer is made from the pack's one array of positions.)
-  const pos = geo.getAttribute('position').clone();
-  geo.setAttribute('position', pos);
-  const soft = geo.getAttribute('aSoft');
-  const dx = HELD_HAND.x - LANTERN_SCULPTED.pivot.x;
-  const dy = HELD_HAND.y - LANTERN_SCULPTED.pivot.y;
-  const [b0, b1] = ARM_SCULPTED.bend;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i); const y = pos.getY(i);
-    const w = -soft.getX(i);
-    if (soft.getZ(i) > 0) pos.setXY(i, x + dx * soft.getZ(i), y + dy * soft.getZ(i));
-    else if (w > 0 && w <= 1 && pos.getZ(i) < LEGS.mid) {
-      const k = Math.min(1, Math.max(0, (y - b0) / (b1 - b0)));
-      const p = heldPoint({ x, y }, w, w * (1 - k * k * (3 - 2 * k)));
-      pos.setXY(i, p.x, p.y);
-    }
-  }
-  return geo;
-}
+export const SWING_PIVOT = LANTERN_SCULPTED.pivot;
 
 /**
  * Marks the lantern's vertices (`aSoft.z` 1, set by `markSoft`): the GLB's lantern (roles 3 and 4:
@@ -239,16 +194,13 @@ function markLantern(geo, role = null) {
 }
 
 /**
- * Marks the wanderer's moving parts (`aSoft`), which the figure shader moves (glFigures.js):
+ * Marks the wanderer's soft parts (`aSoft`), which the figure shader moves (glFigures.js):
  * z, the lantern (`markLantern`, called first);
  * x, the cloth below the waist (the tunic's skirt, the cloak behind) and its pale edging, 0 at the waist to 1 at the hem
  *    (it trails a walk and stirs in the wind);
  * y, the hood, 0 at the collar to 1 above it (it turns to look about at rest).
  * The pack is left alone. `role`: the GLB's roles (glbLoader.js); the built model has none.
- * x below 0 marks an arm or the staff (the GLB only; `ARMS`): they swing on a walk (glFigures.js `CARRY`).
- * z below 0 marks a leg (the GLB only; `LEGS`): −1 on a leg, less towards the middle of the body, where the
- * two meet. The shader swings each from its hip, knee and ankle on a walk (glFigures.js `STRIDE`), and
- * tells left from right, and thigh from shin from foot, by where the vertex is.
+ * (Its legs, its arms and its staff are not the shader's: the model is baked in poses, `STANCES.player`.)
  */
 function markSoft(geo, role = null) {
   const pos = geo.getAttribute('position');
@@ -269,102 +221,27 @@ function markSoft(geo, role = null) {
     }
   }
   if (lantern) for (let i = 0; i < pos.count; i++) soft[i * 3 + 2] = lantern[i];
-  if (role) {
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i); const z = pos.getZ(i);
-      // What is neither cloth nor lantern, below the hips and between the hands: the legs and boots.
-      // (The lantern hand hangs just outside the left boot's toe; the staff stands outside the right.)
-      if (role[i] !== 0 || soft[i * 3] + soft[i * 3 + 1] + soft[i * 3 + 2] > 0) continue;
-      if (y >= LEGS.hip.y || z <= LEGS.outer[0] || z >= LEGS.outer[1] || (y > LEGS.handBelow && z < LEGS.hand)) continue;
-      const k = Math.min(1, Math.max(0, (Math.abs(z - LEGS.mid) - LEGS.inner[0]) / (LEGS.inner[1] - LEGS.inner[0])));
-      soft[i * 3 + 2] = -k;
-    }
-    // The arms and the staff (`ARMS`), in the spare sign of x. The staff is whatever lies along its line (some
-    // of it is as dark a green as the cloak's shadow, and so has the cloth's role); an arm is what is neither
-    // hem, hood, lantern nor leg, and in front of the cape.
-    const A = ARMS;
-    const step = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i); const y = pos.getY(i); const z = pos.getZ(i);
-      const off = Math.hypot(x - (A.staff.x[0] + A.staff.x[1] * y), z - (A.staff.z[0] + A.staff.z[1] * y));
-      if (z > A.staff.inside && off <= (role[i] === 0 ? A.staff.hand : A.staff.radius)) {
-        soft[i * 3] = -ARM_STAFF;
-        soft[i * 3 + 1] = 0;
-        continue;
-      }
-      if (role[i] > 2 || soft[i * 3] + soft[i * 3 + 1] + soft[i * 3 + 2] !== 0 || x <= (role[i] === 0 ? A.front : 0)) continue;
-      if (y > A.left.below && y < A.left.top[1] && z < A.left.side[0]) {
-        soft[i * 3] = -step(A.left.side[0], A.left.side[1], z) * (1 - step(A.left.top[0], A.left.top[1], y));
-      } else if (y > A.right.below && y < A.right.shoulder.y && z > A.right.side[0]) {
-        // How far along the arm it is: down the upper arm, then forward along the forearm to the hand on the staff.
-        const along = Math.min(A.right.upper, A.right.shoulder.y - y) + Math.min(A.right.fore, Math.max(0, x - A.right.shoulder.x));
-        soft[i * 3] = -step(A.right.side[0], A.right.side[1], z) * step(0, A.right.upper + A.right.fore, along);
-      }
-    }
-  }
   delete geo.userData.lantern;
   geo.setAttribute('aSoft', new THREE.BufferAttribute(soft, 3));
   return geo;
 }
 /**
- * The wanderer's legs (model space; x forward, y up, z to its right), for `markSoft` and the figure
- * shader (glFigures.js). Measured from the baked sculpt: after a new bake, look at them again.
- *  - `hip`, `knee`, `ankle`: the joints, as x and y (each leg's are at the same height and depth);
- *  - `thigh`, `shin`, `foot`: the heights each joint's bend is spread over ([all of it below, none of it above]);
- *  - `mid`: the z between the legs (the figure stands a little to its left of its own middle);
- *  - `inner`: how far from `mid` a leg starts and is all leg (between the two, the cloth panel that hangs
- *    between the legs holds still);
- *  - `outer`: the z the legs lie between; `hand`, `handBelow`: the lantern hand, outside the left boot.
+ * How far the lantern is from where it hangs as the model stands, in each of the model's poses
+ * (`{ pose: [x, y, z] }`, model space; the GLB only): the middle of its vertices' moves. The lantern's
+ * light goes with it (glFigures.js).
  */
-export const LEGS = Object.freeze({
-  hip: Object.freeze({ x: 0.0, y: 0.3 }),
-  knee: Object.freeze({ x: 0.0, y: 0.185 }),
-  ankle: Object.freeze({ x: -0.005, y: 0.045 }),
-  thigh: Object.freeze([0.24, 0.3]),
-  shin: Object.freeze([0.165, 0.205]),
-  foot: Object.freeze([0.035, 0.06]),
-  mid: -0.015,
-  inner: Object.freeze([0.012, 0.03]),
-  outer: Object.freeze([-0.152, 0.127]),
-  hand: -0.135,
-  handBelow: 0.26,
-});
-/**
- * The wanderer's arms and staff (model space, as `LEGS`), for `markSoft` and the figure shader
- * (glFigures.js `CARRY`). Measured from the baked sculpt: after a new bake, look at them again.
- * `markSoft` writes them below 0 in `aSoft.x`: down to −1 on an arm (how much of the arm's movement
- * the vertex takes: none at the shoulder), and −`ARM_STAFF` on the staff, which moves as one piece.
- *  - `left`: the lantern arm, held out a little in front (`HOLD`; `markSoft` marks it as sculpted, hanging at
- *    its side, before `holdLantern` turns it). `shoulder`, `elbow`: the joints as held, as x and y;
- *    `top`: the heights the shoulder's turn fades out over; `bend`: those of the elbow's;
- *    `side`: the z it starts at and is all arm by (nearer the middle is the body); `below`: the hand's underside.
- *  - `right`: the staff arm, bent at the elbow, its hand on the staff. `shoulder`: where it hangs from;
- *    `upper`, `fore`: the lengths of the upper arm (down) and the forearm (forward); `side`, `below`: as the left's.
- *  - `front`: both arms are in front of this x (behind it are the cape and the pack).
- *  - `staff`: its line (`x` and `z` at height y: [at the ground, per unit of height]), what counts as it
- *    (within `radius` of the line, or `hand` where it is not cloth: the hand on it goes with it; and outside z `inside`), and the height of the hand on it (`grip`).
- */
-export const ARMS = Object.freeze({
-  left: Object.freeze({
-    shoulder: ARM_SCULPTED.shoulder,
-    elbow: Object.freeze(heldPoint(ARM_SCULPTED.elbow, 1, 0)),
-    top: Object.freeze([0.44, 0.51]),
-    bend: ARM_SCULPTED.bend,
-    side: Object.freeze([-0.105, -0.125]),
-    below: 0.27,
-  }),
-  right: Object.freeze({
-    shoulder: Object.freeze({ x: -0.01, y: 0.5 }),
-    upper: 0.1,
-    fore: 0.095,
-    side: Object.freeze([0.09, 0.11]),
-    below: 0.35,
-  }),
-  front: -0.045,
-  staff: Object.freeze({ x: Object.freeze([0.0424, 0.1082]), z: Object.freeze([0.1545, 0.058]), radius: 0.021, hand: 0.03, inside: 0.1, grip: 0.395 }),
-});
-/** What `aSoft.x` is on the staff, negated (an arm is 0 to −1). */
-export const ARM_STAFF = 2;
+function lanternMoves(data) {
+  const moves = {};
+  for (const m of data.morphs ?? []) {
+    let n = 0; let x = 0; let y = 0; let z = 0;
+    for (let i = 0; i < data.role.length; i++) {
+      if (data.role[i] !== 3 && data.role[i] !== 4) continue;
+      x += m.delta[i * 3]; y += m.delta[i * 3 + 1]; z += m.delta[i * 3 + 2]; n++;
+    }
+    if (n) moves[m.name] = [x / n, y / n, z / n];
+  }
+  return moves;
+}
 /**
  * The Stair-warden's rune stones circle its head (the figure shader, glFigures.js): about the upright
  * through `x`, `z` (model space), `rate` radians a second (from +x towards +z), rising and falling
@@ -374,7 +251,8 @@ export const ARM_STAFF = 2;
 export const ORBIT = Object.freeze({ x: 0.019, z: -0.018, rate: -1.047, bob: 0.008 });
 /**
  * Models that are baked in more than one pose (the GLB's morph targets, by name), and how the
- * figure moves between them (glFigures.js; figurePlace.js `BATTLE_STANCES` says which a fight asks for):
+ * figure moves between them (glFigures.js; figurePlace.js `BATTLE_STANCES` says which a fight asks of an enemy,
+ * `PLAYER_STANCE` which of the wanderer):
  *  - `track`: the poses along one line, each at a place on it: a figure's `stance` is a place on that
  *    line, and it is drawn between the two poses either side (null: the model as built). A change of
  *    stance travels the line, so from the block to the wind-up it passes through standing, and the
@@ -385,6 +263,10 @@ export const ORBIT = Object.freeze({ x: 0.019, z: -0.018, rate: -1.047, bob: 0.0
  *  - `walk`: a walk, once round, as `poses` at even times: a figure's `walk` (`{ phase, amount }`,
  *    render/enemyWalk.js) says where in it the model is and how much of it it takes. `stride`: how far
  *    the sculpt's own walk carries it in a round (model units; the bake prints it).
+ *  - `run`: a run, as `walk`: a figure's `walk.run` (0…1) is how much of its going is the run's poses in
+ *    place of the walk's, at the same point of the round;
+ *  - `wrap`: a track that ends standing again (the wanderer's blow: wound up, struck, recovered) is gone
+ *    round, not gone back along: past `wrapFrom` on it the figure goes on to `wrap`, which is 0 again.
  */
 export const STANCES = Object.freeze({
   stairWarden: Object.freeze({
@@ -398,6 +280,20 @@ export const STANCES = Object.freeze({
   thornKeeper: Object.freeze({ track: Object.freeze([[-1, 'block'], [0, null], [0.25, 'up1'], [0.5, 'up2'], [0.75, 'up3'], [1, 'aim']]), sway: 'sway', swaySeconds: 6, ease: 7 }),
   // The adder lies coiled and idles (tools/blender/bake_adder.py prints this line).
   adder: Object.freeze({ track: Object.freeze([[0, null]]), sway: 'sway', swaySeconds: 4.8, ease: 7 }),
+  // The wanderer (tools/blender/bake_wanderer.py prints this line): −1 its guard, low, the staff across the body;
+  // 0 to 1 its blow, the staff lifted over the shoulder (`windup`) and brought down in front (`strike`), and 1 to 2
+  // back to standing; a walk and a run, each once round in eight poses (the right leg under the body and coming
+  // forward at 0, as render/gait.js counts a stride).
+  player: Object.freeze({
+    track: Object.freeze([[-1, 'block'], [0, null], [0.2, 'up1'], [0.4, 'windup'], [0.6, 'swing1'], [0.8, 'swing2'], [1, 'strike'], [1.5, 'recover'], [2, null]]),
+    wrap: 2,
+    wrapFrom: 0.3,
+    sway: 'sway',
+    swaySeconds: 5,
+    ease: 14,
+    walk: Object.freeze({ poses: Object.freeze(['walk0', 'walk1', 'walk2', 'walk3', 'walk4', 'walk5', 'walk6', 'walk7']), stride: 0.472 }),
+    run: Object.freeze({ poses: Object.freeze(['run0', 'run1', 'run2', 'run3', 'run4', 'run5', 'run6', 'run7']), stride: 0.723 }),
+  }),
   // The Hound stands, idles and walks (tools/blender/bake_hound.py prints this line).
   hound: Object.freeze({
     track: Object.freeze([[0, null]]),
@@ -410,8 +306,9 @@ export const STANCES = Object.freeze({
 /**
  * How much of each pose a figure at `stance` on a track takes at time `t` (seconds; 0: nothing may
  * move): `{ pose: weight }`, the poses it takes none of left out. Pure.
- * `walk` (`{ phase, amount }`, for a model with a walk): `amount` of the walk at `phase` (0…1, once
- * round: a share of the pose either side of it), and that much less of the idle's sway.
+ * `walk` (`{ phase, amount, run? }`, for a model with a walk): `amount` of the walk at `phase` (0…1, once
+ * round: a share of the pose either side of it), and that much less of the idle's sway. `run` (0…1, for a
+ * model with a run): that share of it is the run's poses in place of the walk's.
  */
 export function stanceWeights(spec, stance = 0, t = 0, walk = null) {
   const w = {};
@@ -429,12 +326,15 @@ export function stanceWeights(spec, stance = 0, t = 0, walk = null) {
   const amount = spec.walk && walk ? Math.min(1, Math.max(0, walk.amount)) : 0;
   if (t && spec.sway && amount < 1) w[spec.sway] = (1 - amount) * (0.5 - 0.5 * Math.cos((2 * Math.PI * t) / spec.swaySeconds));
   if (amount > 0) {
-    const { poses } = spec.walk;
-    const u = (((walk.phase % 1) + 1) % 1) * poses.length;
-    const i = Math.floor(u) % poses.length;
-    const k = u - Math.floor(u);
-    if (k < 1) w[poses[i]] = amount * (1 - k);
-    if (k > 0) w[poses[(i + 1) % poses.length]] = amount * k;
+    const run = spec.run ? Math.min(1, Math.max(0, walk.run ?? 0)) : 0;
+    for (const [poses, share] of [[spec.walk.poses, amount * (1 - run)], [spec.run?.poses, amount * run]]) {
+      if (!(share > 0)) continue;
+      const u = (((walk.phase % 1) + 1) % 1) * poses.length;
+      const i = Math.floor(u) % poses.length;
+      const k = u - Math.floor(u);
+      if (k < 1) w[poses[i]] = share * (1 - k);
+      if (k > 0) w[poses[(i + 1) % poses.length]] = share * k;
+    }
   }
   return w;
 }
@@ -1319,7 +1219,7 @@ export const MODEL_SCALE = Object.freeze({
  * its middle (rad/s) while `hover` dips each side through the water in turn.
  */
 export const MODEL_IDLE = Object.freeze({
-  player: { breath: 0.012, hover: 0 },
+  player: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`, and the figure shader's life at rest)
   wolf: { breath: 0.03, hover: 0 },
   hound: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
   boar: { breath: 0.03, hover: 0 },
@@ -1347,7 +1247,11 @@ export function buildModel(key) {
     const [, cloak, lantern] = key.split(':');
     const look = wandererColours({ cloak, lantern });
     const glb = GLB_MODELS.get('player');
-    if (glb) return holdLantern(markSoft(markLantern(geometryFromGlb(glb, { cloak: look.cloak, lantern: look.lantern }), glb.role), glb.role));
+    if (glb) {
+      const geo = markSoft(markLantern(geometryFromGlb(glb, { cloak: look.cloak, lantern: look.lantern }), glb.role), glb.role);
+      geo.userData.lanternMoves = lanternMoves(glb);
+      return geo;
+    }
     return markSoft(markLantern(finishProcedural(merge(player({ cloak: look.cloak, lantern: look.lantern })), 'player')));
   }
   const glb = GLB_MODELS.get(key);

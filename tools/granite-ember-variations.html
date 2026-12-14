@@ -1,0 +1,1385 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Everwake — Granite &amp; Ember Variations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;600;700&family=Barlow:wght@400;500;600;700&family=Cinzel:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Marcellus&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #0b0b0c;
+      color: #e4e4e7;
+      font-family: "Instrument Sans", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    /* Studio Chrome */
+    .studio-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(13, 13, 15, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 18px;
+    }
+    .studio-brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .studio-brand h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #fff;
+    }
+    .studio-brand span {
+      font-size: 12px;
+      color: #90949e;
+    }
+
+    .theme-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .theme-tab {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      color: #b7becb;
+      padding: 7px 12px;
+      border-radius: 6px;
+      font: 600 12px/1.2 "Instrument Sans", system-ui, sans-serif;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+    .theme-tab:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
+    .theme-tab[aria-selected="true"] {
+      background: #fff;
+      color: #111318;
+      border-color: #fff;
+    }
+    .theme-tab__dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .theme-tab--orig { border-style: dashed; margin-left: 4px; }
+
+    .studio-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: #9aa2b1;
+    }
+    .studio-controls label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+    .studio-controls input[type="range"] {
+      width: 108px;
+      accent-color: #e86a33;
+      cursor: pointer;
+    }
+    .wake-presets { display: inline-flex; gap: 4px; }
+    .wake-preset {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: transparent;
+      color: #9aa2b1;
+      padding: 4px 7px;
+      border-radius: 4px;
+      font: 600 11px/1 "JetBrains Mono", monospace;
+      cursor: pointer;
+    }
+    .wake-preset:hover, .wake-preset.is-active {
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+    }
+
+    /* Live Stage */
+    .stage-wrap {
+      max-width: 1320px;
+      margin: 22px auto 0;
+      padding: 0 20px;
+    }
+    .stage {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      min-height: 780px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 22px;
+      background-color: #16191b;
+      background-image:
+        radial-gradient(ellipse 85% 65% at 50% 42%, rgba(28, 35, 38, 0.25) 0%, rgba(10, 12, 14, 0.80) 100%),
+        url("../assets/sanctuary/sanctuary.webp");
+      background-size: cover;
+      background-position: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+    .stage__hex-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.16;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='72' viewBox='0 0 84 72'%3E%3Cpath d='M21 0L63 0L84 36L63 72L21 72L0 36Z' fill='none' stroke='%23d8e2e8' stroke-width='0.8'/%3E%3C/svg%3E");
+      background-size: 84px 72px;
+      mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, black 25%, transparent 90%);
+    }
+
+    /* Layout inside stage */
+    .ew-hud-top {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: start;
+      gap: 16px;
+    }
+    .ew-vitals { justify-self: start; display: inline-flex; align-items: center; gap: 14px; }
+    .ew-wake-wrap { justify-self: center; width: min(390px, 100%); }
+    .ew-utilities { justify-self: end; display: inline-flex; align-items: center; gap: 8px; }
+
+    .ew-center-grid {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: minmax(320px, 470px) 1fr;
+      align-items: end;
+      gap: 26px;
+      margin-top: auto;
+    }
+
+    .ew-right-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 18px;
+    }
+
+    /* Sanctuary / Action Strip preview */
+    .ew-sanctuary-strip {
+      width: 100%;
+      max-width: 640px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .ew-sanctuary-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .ew-sanctuary-kicker {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .ew-sanctuary-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .ew-sanctuary-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .ew-btn {
+      appearance: none;
+      cursor: pointer;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transition: transform 130ms ease, background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
+    }
+
+    .ew-hand-area {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      width: 100%;
+    }
+    .ew-hand-label {
+      font-size: 10.5px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 2px;
+      background: rgba(10, 10, 12, 0.62);
+      color: #d8d5d0;
+    }
+    .ew-hand {
+      display: flex;
+      gap: 14px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    /* Primitives */
+    .ew-hp-group { display: flex; align-items: center; gap: 9px; }
+    .ew-hp-pips { display: inline-flex; gap: 3px; }
+    .ew-hp-pip { width: 11px; height: 8px; display: block; }
+    .ew-stat-divider { width: 1px; height: 22px; display: block; }
+    .ew-stat { display: flex; flex-direction: column; gap: 2px; }
+    .ew-stat__k { font-size: 9px; letter-spacing: 0.13em; text-transform: uppercase; }
+    .ew-stat__v { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 5px; }
+
+    .ew-util-btn {
+      appearance: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      position: relative;
+      transition: transform 120ms ease, background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    }
+    .ew-util-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+    .ew-unread-dot { width: 6px; height: 6px; position: absolute; top: 5px; right: 5px; }
+
+    .ew-wake-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; gap: 10px; }
+    .ew-wake-title-group { display: inline-flex; align-items: center; gap: 8px; }
+    .ew-wake-track { position: relative; height: 10px; overflow: hidden; }
+    .ew-wake-fill { position: absolute; inset: 0 auto 0 0; width: 62%; transition: width 220ms ease, background 220ms ease; }
+    .ew-wake-ticks { position: absolute; inset: 0; pointer-events: none; display: flex; justify-content: space-between; padding: 0 10%; }
+    .ew-wake-ticks i { width: 1px; height: 100%; display: block; }
+    .ew-wake-threshold { position: absolute; left: 75%; top: 0; bottom: 0; width: 2px; z-index: 2; }
+    .ew-wake-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 11px; }
+
+    .ew-event { position: relative; }
+    .ew-event__thumb { width: 100%; height: 102px; object-fit: cover; display: block; margin-bottom: 12px; }
+    .ew-event__title { margin: 0; }
+    .ew-event__prose { margin: 10px 0 14px; }
+    .ew-event__choices { display: flex; flex-direction: column; gap: 8px; }
+    .ew-choice {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      transition: transform 130ms ease, background 130ms ease, border-color 130ms ease, box-shadow 130ms ease;
+    }
+    .ew-choice__left { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
+    .ew-choice__num { flex-shrink: 0; }
+    .ew-choice__text { display: flex; flex-direction: column; gap: 2px; }
+    .ew-choice__label { font-weight: 600; font-size: 13.5px; }
+    .ew-choice__sub { font-size: 12px; }
+    .ew-choice__tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; flex-shrink: 0; }
+    .ew-tag { font-size: 10.5px; font-weight: 600; padding: 2px 7px; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    .ew-card {
+      width: 204px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      cursor: pointer;
+      transition: transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 170ms ease, border-color 170ms ease;
+      user-select: none;
+    }
+    .ew-card__art-wrap { position: relative; aspect-ratio: 4 / 3; overflow: hidden; }
+    .ew-card__art { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .ew-card__cost { position: absolute; display: grid; place-items: center; font-variant-numeric: tabular-nums; z-index: 3; }
+    .ew-card__head { display: flex; align-items: baseline; justify-content: center; gap: 6px; }
+    .ew-card__name { margin: 0; }
+    .ew-card__body { flex: 1; }
+    .ew-card__foot { display: flex; align-items: center; justify-content: space-between; }
+
+    /* =========================================================================
+       VARIATION A: FJORD SLATE & FROST-ASH (Dual-Temperature Nordic Stone)
+       ========================================================================= */
+    .stage[data-theme="fjord"] {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      color: #E6E9EC;
+    }
+    .stage[data-theme="fjord"] .ew-vitals,
+    .stage[data-theme="fjord"] .ew-wake-wrap,
+    .stage[data-theme="fjord"] .ew-event,
+    .stage[data-theme="fjord"] .ew-sanctuary-strip {
+      background: linear-gradient(180deg, #1D2024 0%, #141619 100%);
+      border: 1px solid #3B424B;
+      border-radius: 2px;
+      box-shadow:
+        inset 0 1px 0 rgba(230, 233, 236, 0.10),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+        0 12px 28px rgba(0, 0, 0, 0.54);
+    }
+    .stage[data-theme="fjord"] .ew-event { border-top: 2px solid #9DB4C0; padding: 20px 22px; }
+    .stage[data-theme="fjord"] .ew-vitals { padding: 10px 15px; }
+    .stage[data-theme="fjord"] .ew-stat-divider { background: #3B424B; }
+    .stage[data-theme="fjord"] .ew-stat__k { font-family: "Marcellus", serif; color: #8E9AA6; }
+    .stage[data-theme="fjord"] .ew-stat__v { font-family: "JetBrains Mono", monospace; color: #E6E9EC; }
+    .stage[data-theme="fjord"] .ew-hp-pip { background: #D95D39; border: 1px solid #141619; border-radius: 1px; }
+    .stage[data-theme="fjord"] .ew-hp-pip--empty { background: #141619; border-color: #3B424B; }
+    .stage[data-theme="fjord"] .ew-insight-val { color: #9DB4C0; }
+
+    .stage[data-theme="fjord"] .ew-util-btn {
+      background: rgba(20, 22, 25, 0.88);
+      color: #E6E9EC;
+      border: 1px solid #3B424B;
+      border-radius: 2px;
+      padding: 9px 13px;
+      font: 400 11px/1 "Marcellus", serif;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      box-shadow: inset 0 1px 0 rgba(230, 233, 236, 0.08);
+    }
+    .stage[data-theme="fjord"] .ew-util-btn:hover {
+      background: #272B30;
+      border-color: #9DB4C0;
+      color: #9DB4C0;
+    }
+    .stage[data-theme="fjord"] .ew-unread-dot { background: #9DB4C0; border-radius: 1px; }
+
+    .stage[data-theme="fjord"] .ew-wake-wrap { padding: 11px 16px; }
+    .stage[data-theme="fjord"] .ew-wake-label { font-family: "Marcellus", serif; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #8E9AA6; }
+    .stage[data-theme="fjord"] .ew-wake-stage { font-family: "Marcellus", serif; font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #9DB4C0; }
+    .stage[data-theme="fjord"] .ew-wake-pct,
+    .stage[data-theme="fjord"] .ew-wake-foot { font-family: "JetBrains Mono", monospace; color: #8E9AA6; }
+    .stage[data-theme="fjord"] .ew-wake-track { background: #141619; border: 1px solid #3B424B; height: 9px; border-radius: 1px; }
+    .stage[data-theme="fjord"] .ew-wake-ticks i { background: #3B424B; }
+    .stage[data-theme="fjord"] .ew-wake-threshold { background: #9DB4C0; }
+    .stage[data-theme="fjord"] .ew-wake-fill { background: linear-gradient(90deg, #3B424B, #9DB4C0); }
+    .stage[data-theme="fjord"][data-wake-state="stirring"] .ew-wake-fill { background: linear-gradient(90deg, #8E9AA6, #D95D39); }
+    .stage[data-theme="fjord"][data-wake-state="stirring"] .ew-wake-stage { color: #E6E9EC; }
+    .stage[data-theme="fjord"][data-wake-state="breaking"] .ew-wake-wrap { border-color: #D95D39; }
+    .stage[data-theme="fjord"][data-wake-state="breaking"] .ew-wake-fill { background: #D95D39; box-shadow: 0 0 12px rgba(217, 93, 57, 0.45); }
+    .stage[data-theme="fjord"][data-wake-state="breaking"] .ew-wake-stage,
+    .stage[data-theme="fjord"][data-wake-state="breaking"] .ew-wake-home { color: #D95D39; }
+
+    .stage[data-theme="fjord"] .ew-event__meta { font-family: "Marcellus", serif; font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: #9DB4C0; margin-bottom: 8px; }
+    .stage[data-theme="fjord"] .ew-event__thumb { border: 1px solid #3B424B; border-radius: 2px; }
+    .stage[data-theme="fjord"] .ew-event__title { font-family: "Marcellus", serif; font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; padding-bottom: 10px; border-bottom: 1px solid #3B424B; }
+    .stage[data-theme="fjord"] .ew-event__prose { font-size: 14px; line-height: 1.62; color: #8E9AA6; }
+    .stage[data-theme="fjord"] .ew-choice {
+      background: #272B30;
+      color: #E6E9EC;
+      border: 1px solid #3B424B;
+      border-left: 3px solid #3B424B;
+      border-radius: 2px;
+    }
+    .stage[data-theme="fjord"] .ew-choice--insight:hover,
+    .stage[data-theme="fjord"] .ew-choice:hover { border-color: rgba(157, 180, 192, 0.5); border-left-color: #9DB4C0; transform: translateX(2px); }
+    .stage[data-theme="fjord"] .ew-choice--risk:hover { border-color: rgba(217, 93, 57, 0.55); border-left-color: #D95D39; }
+    .stage[data-theme="fjord"] .ew-choice__num { font-family: "Marcellus", serif; color: #9DB4C0; }
+    .stage[data-theme="fjord"] .ew-choice__sub { color: #8E9AA6; }
+    .stage[data-theme="fjord"] .ew-tag { font-family: "JetBrains Mono", monospace; border-radius: 2px; background: #141619; }
+    .stage[data-theme="fjord"] .ew-tag--gain { border: 1px solid rgba(157, 180, 192, 0.45); color: #9DB4C0; }
+    .stage[data-theme="fjord"] .ew-tag--risk { border: 1px solid rgba(217, 93, 57, 0.55); color: #D95D39; }
+    .stage[data-theme="fjord"] .ew-tag--warm { border: 1px solid #3B424B; color: #E6E9EC; }
+
+    .stage[data-theme="fjord"] .ew-sanctuary-kicker { font-family: "Marcellus", serif; color: #9DB4C0; }
+    .stage[data-theme="fjord"] .ew-sanctuary-title { font-family: "Marcellus", serif; color: #E6E9EC; }
+    .stage[data-theme="fjord"] .ew-btn { background: #272B30; color: #E6E9EC; border: 1px solid #3B424B; border-radius: 2px; font-family: "Marcellus", serif; }
+    .stage[data-theme="fjord"] .ew-btn:hover { border-color: #9DB4C0; color: #9DB4C0; }
+    .stage[data-theme="fjord"] .ew-btn--primary { background: rgba(217, 93, 57, 0.18); border-color: #D95D39; color: #E6E9EC; }
+    .stage[data-theme="fjord"] .ew-btn--primary:hover { background: #D95D39; color: #141619; }
+
+    .stage[data-theme="fjord"] .ew-card {
+      background: linear-gradient(180deg, #272B30 0%, #1D2024 44%, #141619 100%);
+      border: 1px solid #3B424B;
+      border-top: 2px solid #9DB4C0;
+      border-radius: 2px;
+      padding: 8px;
+      box-shadow: inset 0 1px 0 rgba(230, 233, 236, 0.1), 0 12px 26px rgba(0, 0, 0, 0.55);
+    }
+    .stage[data-theme="fjord"] .ew-card--strike { border-top-color: #D95D39; }
+    .stage[data-theme="fjord"] .ew-card:hover { transform: translateY(-10px); border-color: #9DB4C0; }
+    .stage[data-theme="fjord"] .ew-card--strike:hover { border-color: #D95D39; box-shadow: 0 16px 30px rgba(0,0,0,0.65), 0 0 14px rgba(217, 93, 57, 0.25); }
+    .stage[data-theme="fjord"] .ew-card__art-wrap { background: #141619; border: 1px solid #3B424B; }
+    .stage[data-theme="fjord"] .ew-card__cost {
+      top: 0; left: 0; width: 26px; height: 26px;
+      background: #141619;
+      border-right: 1px solid rgba(157, 180, 192, 0.45);
+      border-bottom: 1px solid rgba(157, 180, 192, 0.45);
+      color: #9DB4C0;
+      font: 600 13px/1 "JetBrains Mono", monospace;
+    }
+    .stage[data-theme="fjord"] .ew-card--strike .ew-card__cost { color: #D95D39; border-color: rgba(217, 93, 57, 0.55); }
+    .stage[data-theme="fjord"] .ew-card__head { padding: 8px 4px 5px; border-bottom: 1px solid #3B424B; }
+    .stage[data-theme="fjord"] .ew-card__name { font-family: "Marcellus", serif; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: #E6E9EC; }
+    .stage[data-theme="fjord"] .ew-card__body { padding: 8px 4px; text-align: center; font-size: 12px; line-height: 1.48; color: #8E9AA6; }
+    .stage[data-theme="fjord"] .ew-card__body strong { font-family: "JetBrains Mono", monospace; color: #9DB4C0; }
+    .stage[data-theme="fjord"] .ew-card--strike .ew-card__body strong,
+    .stage[data-theme="fjord"] .ew-card__body em { color: #D95D39; }
+    .stage[data-theme="fjord"] .ew-card__foot { padding: 5px 4px 1px; border-top: 1px solid #3B424B; font-family: "JetBrains Mono", monospace; font-size: 9px; color: #8E9AA6; text-transform: uppercase; }
+    .stage[data-theme="fjord"] .ew-card--rare .ew-card__rarity { color: #9DB4C0; }
+    .stage[data-theme="fjord"] .ew-card--strike .ew-card__rarity { color: #D95D39; }
+
+
+    /* =========================================================================
+       VARIATION B: OBSIDIAN & MOLTEN FORGE (Darker, Sharper, High-Drama)
+       ========================================================================= */
+    .stage[data-theme="obsidian"] {
+      font-family: "Barlow", sans-serif;
+      color: #F2EEEC;
+    }
+    .stage[data-theme="obsidian"] .ew-vitals,
+    .stage[data-theme="obsidian"] .ew-wake-wrap,
+    .stage[data-theme="obsidian"] .ew-event,
+    .stage[data-theme="obsidian"] .ew-sanctuary-strip {
+      background: linear-gradient(155deg, #211E1D 0%, #151313 42%, #0D0C0C 100%);
+      border: 1px solid rgba(125, 118, 115, 0.36);
+      clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
+      box-shadow:
+        inset 0 1px 0 rgba(242, 238, 236, 0.16),
+        inset 0 -2px 0 rgba(0, 0, 0, 0.85),
+        0 14px 32px rgba(0, 0, 0, 0.82);
+    }
+    .stage[data-theme="obsidian"] .ew-event {
+      padding: 20px 22px;
+      border-top: 2px solid #F05A22;
+    }
+    .stage[data-theme="obsidian"] .ew-vitals { padding: 10px 16px; }
+    .stage[data-theme="obsidian"] .ew-stat-divider { background: rgba(125, 118, 115, 0.35); }
+    .stage[data-theme="obsidian"] .ew-stat__k { font-family: "Cinzel", serif; color: #7D7673; }
+    .stage[data-theme="obsidian"] .ew-stat__v { font-family: "JetBrains Mono", monospace; color: #F2EEEC; }
+    .stage[data-theme="obsidian"] .ew-hp-pip { background: linear-gradient(180deg, #FF8A3D, #B82914); border: 1px solid #0D0C0C; }
+    .stage[data-theme="obsidian"] .ew-hp-pip--empty { background: #0D0C0C; border-color: rgba(125, 118, 115, 0.3); }
+    .stage[data-theme="obsidian"] .ew-insight-val { color: #F2EEEC; }
+
+    .stage[data-theme="obsidian"] .ew-util-btn {
+      background: linear-gradient(180deg, #211E1D, #0D0C0C);
+      color: #F2EEEC;
+      border: 1px solid rgba(125, 118, 115, 0.38);
+      clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+      padding: 9px 14px;
+      font: 700 10.5px/1 "Cinzel", serif;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="obsidian"] .ew-util-btn:hover {
+      border-color: #F05A22;
+      color: #FF8A3D;
+      box-shadow: 0 0 14px rgba(240, 90, 34, 0.35);
+    }
+    .stage[data-theme="obsidian"] .ew-unread-dot { background: #FF8A3D; box-shadow: 0 0 8px #F05A22; transform: rotate(45deg); }
+
+    .stage[data-theme="obsidian"] .ew-wake-wrap { padding: 11px 16px; }
+    .stage[data-theme="obsidian"] .ew-wake-label { font-family: "Cinzel", serif; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: #7D7673; }
+    .stage[data-theme="obsidian"] .ew-wake-stage { font-family: "Cinzel", serif; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #7D7673; }
+    .stage[data-theme="obsidian"] .ew-wake-pct,
+    .stage[data-theme="obsidian"] .ew-wake-foot { font-family: "JetBrains Mono", monospace; color: #7D7673; }
+    .stage[data-theme="obsidian"] .ew-wake-track { background: #0D0C0C; border: 1px solid rgba(125, 118, 115, 0.36); height: 11px; }
+    .stage[data-theme="obsidian"] .ew-wake-ticks i { background: rgba(125, 118, 115, 0.3); }
+    .stage[data-theme="obsidian"] .ew-wake-threshold { background: #FF8A3D; }
+    .stage[data-theme="obsidian"] .ew-wake-fill { background: linear-gradient(90deg, #211E1D, #7D7673); }
+    .stage[data-theme="obsidian"][data-wake-state="stirring"] .ew-wake-fill { background: linear-gradient(90deg, #5E1409 0%, #B82914 55%, #F05A22 100%); box-shadow: 0 0 12px rgba(240, 90, 34, 0.5); }
+    .stage[data-theme="obsidian"][data-wake-state="stirring"] .ew-wake-stage { color: #F05A22; }
+    .stage[data-theme="obsidian"][data-wake-state="breaking"] .ew-wake-wrap { border-color: #FF8A3D; }
+    .stage[data-theme="obsidian"][data-wake-state="breaking"] .ew-wake-fill { background: linear-gradient(90deg, #B82914 0%, #F05A22 55%, #FF8A3D 100%); box-shadow: 0 0 18px rgba(255, 138, 61, 0.85); }
+    .stage[data-theme="obsidian"][data-wake-state="breaking"] .ew-wake-stage,
+    .stage[data-theme="obsidian"][data-wake-state="breaking"] .ew-wake-home { color: #FF8A3D; }
+
+    .stage[data-theme="obsidian"] .ew-event__meta { font-family: "Cinzel", serif; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #F05A22; margin-bottom: 8px; }
+    .stage[data-theme="obsidian"] .ew-event__thumb { border: 1px solid rgba(125, 118, 115, 0.38); }
+    .stage[data-theme="obsidian"] .ew-event__title { font-family: "Cinzel", serif; font-weight: 700; font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; padding-bottom: 10px; border-bottom: 1px solid rgba(125, 118, 115, 0.3); }
+    .stage[data-theme="obsidian"] .ew-event__prose { font-size: 14.5px; line-height: 1.56; color: rgba(242, 238, 236, 0.84); }
+    .stage[data-theme="obsidian"] .ew-choice {
+      background: linear-gradient(135deg, #211E1D, #151313);
+      color: #F2EEEC;
+      border: 1px solid rgba(125, 118, 115, 0.32);
+      border-left: 3px solid #7D7673;
+      clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+    }
+    .stage[data-theme="obsidian"] .ew-choice:hover {
+      background: linear-gradient(90deg, rgba(184, 41, 20, 0.28) 0%, #211E1D 52%, #151313 100%);
+      border-color: rgba(240, 90, 34, 0.7);
+      border-left-color: #FF8A3D;
+      transform: translateX(3px);
+    }
+    .stage[data-theme="obsidian"] .ew-choice__num { font-family: "Cinzel", serif; font-weight: 700; color: #7D7673; }
+    .stage[data-theme="obsidian"] .ew-choice__sub { color: #9A928E; }
+    .stage[data-theme="obsidian"] .ew-tag { font-family: "JetBrains Mono", monospace; background: #0D0C0C; }
+    .stage[data-theme="obsidian"] .ew-tag--gain { border: 1px solid rgba(125, 118, 115, 0.45); color: #F2EEEC; }
+    .stage[data-theme="obsidian"] .ew-tag--risk { border: 1px solid #F05A22; color: #FF8A3D; }
+    .stage[data-theme="obsidian"] .ew-tag--warm { border: 1px solid #B82914; color: #FF8A3D; }
+
+    .stage[data-theme="obsidian"] .ew-sanctuary-kicker { font-family: "Cinzel", serif; color: #F05A22; }
+    .stage[data-theme="obsidian"] .ew-sanctuary-title { font-family: "Cinzel", serif; color: #F2EEEC; }
+    .stage[data-theme="obsidian"] .ew-btn { background: #151313; color: #F2EEEC; border: 1px solid rgba(125, 118, 115, 0.45); font-family: "Cinzel", serif; clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px); }
+    .stage[data-theme="obsidian"] .ew-btn:hover { border-color: #FF8A3D; color: #FF8A3D; }
+    .stage[data-theme="obsidian"] .ew-btn--primary { background: linear-gradient(90deg, #B82914, #F05A22); border-color: #FF8A3D; color: #F2EEEC; }
+
+    .stage[data-theme="obsidian"] .ew-card {
+      background: linear-gradient(145deg, #211E1D 0%, #151313 42%, #0D0C0C 100%);
+      border: 1px solid rgba(125, 118, 115, 0.42);
+      padding: 8px;
+      clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
+      box-shadow: inset 0 1px 0 rgba(242, 238, 236, 0.14), 0 16px 32px rgba(0, 0, 0, 0.85);
+    }
+    .stage[data-theme="obsidian"] .ew-card--rare {
+      border-color: #F05A22;
+      background: radial-gradient(circle at 50% 0%, rgba(240, 90, 34, 0.24), transparent 58%), linear-gradient(145deg, #211E1D, #0D0C0C);
+      box-shadow: inset 0 2px 0 #FF8A3D, 0 0 18px rgba(240, 90, 34, 0.35);
+    }
+    .stage[data-theme="obsidian"] .ew-card:hover { transform: translateY(-12px) scale(1.03); border-color: #FF8A3D; }
+    .stage[data-theme="obsidian"] .ew-card__art-wrap { background: #0D0C0C; border: 1px solid rgba(125, 118, 115, 0.32); }
+    .stage[data-theme="obsidian"] .ew-card__cost {
+      top: 5px; left: 5px; width: 26px; height: 28px;
+      background: linear-gradient(160deg, #F05A22, #B82914);
+      color: #F2EEEC;
+      font: 700 13.5px/1 "JetBrains Mono", monospace;
+      clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    }
+    .stage[data-theme="obsidian"] .ew-card__head { padding: 8px 4px 5px; border-bottom: 1px solid rgba(125, 118, 115, 0.3); }
+    .stage[data-theme="obsidian"] .ew-card__name { font-family: "Cinzel", serif; font-weight: 700; font-size: 13.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #F2EEEC; }
+    .stage[data-theme="obsidian"] .ew-card__body { padding: 8px 4px; text-align: center; font-size: 13px; line-height: 1.42; color: rgba(242, 238, 236, 0.84); }
+    .stage[data-theme="obsidian"] .ew-card__body strong { font-family: "JetBrains Mono", monospace; color: #FF8A3D; }
+    .stage[data-theme="obsidian"] .ew-card__body em { color: #F05A22; }
+    .stage[data-theme="obsidian"] .ew-card__foot { padding: 5px 4px 1px; border-top: 1px solid rgba(125, 118, 115, 0.25); font-family: "JetBrains Mono", monospace; font-size: 9px; color: #7D7673; text-transform: uppercase; }
+    .stage[data-theme="obsidian"] .ew-card--rare .ew-card__rarity { color: #FF8A3D; }
+
+
+    /* =========================================================================
+       VARIATION C: HEARTHSTONE & WROUGHT IRON (Warmer, Hand-Hewn, Riveted)
+       ========================================================================= */
+    .stage[data-theme="hearthstone"] {
+      font-family: "Alegreya Sans", sans-serif;
+      color: #F0E6D5;
+    }
+    .stage[data-theme="hearthstone"] .ew-vitals,
+    .stage[data-theme="hearthstone"] .ew-wake-wrap,
+    .stage[data-theme="hearthstone"] .ew-event,
+    .stage[data-theme="hearthstone"] .ew-sanctuary-strip {
+      background:
+        radial-gradient(120% 80% at 50% 0%, rgba(242, 153, 63, 0.06), transparent 60%),
+        linear-gradient(180deg, #29231F 0%, #1E1A17 100%);
+      border: 1px solid #38302A;
+      border-radius: 4px;
+      box-shadow:
+        inset 0 1px 0 rgba(240, 230, 213, 0.10),
+        inset 0 -2px 0 rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(10, 8, 6, 0.9),
+        0 12px 28px rgba(10, 7, 5, 0.72);
+    }
+    /* Subtle 4-corner hammered iron rivets on Event Dialog */
+    .stage[data-theme="hearthstone"] .ew-event::before {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      pointer-events: none;
+      background:
+        radial-gradient(circle 2px at 0 0, rgba(240, 230, 213, 0.34) 45%, #120F0D 100%),
+        radial-gradient(circle 2px at 100% 0, rgba(240, 230, 213, 0.34) 45%, #120F0D 100%),
+        radial-gradient(circle 2px at 0 100%, rgba(240, 230, 213, 0.25) 45%, #120F0D 100%),
+        radial-gradient(circle 2px at 100% 100%, rgba(240, 230, 213, 0.25) 45%, #120F0D 100%);
+    }
+    .stage[data-theme="hearthstone"] .ew-vitals { padding: 10px 15px; }
+    .stage[data-theme="hearthstone"] .ew-stat-divider { background: #38302A; }
+    .stage[data-theme="hearthstone"] .ew-stat__k { font-weight: 600; color: #A39584; }
+    .stage[data-theme="hearthstone"] .ew-stat__v { font-family: "IBM Plex Mono", monospace; color: #F0E6D5; }
+    .stage[data-theme="hearthstone"] .ew-hp-pip { background: #D96B27; border: 1px solid #14110F; border-radius: 2px; }
+    .stage[data-theme="hearthstone"] .ew-hp-pip--empty { background: #14110F; border-color: #38302A; }
+    .stage[data-theme="hearthstone"] .ew-insight-val { color: #F2993F; }
+
+    .stage[data-theme="hearthstone"] .ew-util-btn {
+      background: linear-gradient(180deg, #29231F, #1E1A17);
+      color: #F0E6D5;
+      border: 1px solid #38302A;
+      border-radius: 3px;
+      padding: 9px 13px;
+      font: 600 11px/1 "Cinzel", serif;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      box-shadow: inset 0 1px 0 rgba(240, 230, 213, 0.09), 0 4px 12px rgba(10, 7, 5, 0.6);
+    }
+    .stage[data-theme="hearthstone"] .ew-util-btn:hover {
+      background: #38302A;
+      border-color: #D96B27;
+      box-shadow: 0 0 14px rgba(217, 107, 39, 0.34);
+    }
+    .stage[data-theme="hearthstone"] .ew-unread-dot { background: #F2993F; border-radius: 50%; }
+
+    .stage[data-theme="hearthstone"] .ew-wake-wrap { padding: 11px 16px; }
+    .stage[data-theme="hearthstone"] .ew-wake-label { font-family: "Cinzel", serif; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #A39584; }
+    .stage[data-theme="hearthstone"] .ew-wake-stage { font-family: "Cinzel", serif; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #A39584; }
+    .stage[data-theme="hearthstone"] .ew-wake-pct,
+    .stage[data-theme="hearthstone"] .ew-wake-foot { font-family: "IBM Plex Mono", monospace; color: #A39584; }
+    .stage[data-theme="hearthstone"] .ew-wake-track { background: #14110F; border: 1px solid #38302A; border-radius: 2px; height: 10px; }
+    .stage[data-theme="hearthstone"] .ew-wake-ticks i { background: #38302A; }
+    .stage[data-theme="hearthstone"] .ew-wake-threshold { background: #F0E6D5; }
+    .stage[data-theme="hearthstone"] .ew-wake-fill { background: linear-gradient(90deg, #38302A, #6E462A, #D96B27); }
+    .stage[data-theme="hearthstone"][data-wake-state="stirring"] .ew-wake-wrap { border-color: rgba(217, 107, 39, 0.65); }
+    .stage[data-theme="hearthstone"][data-wake-state="stirring"] .ew-wake-fill { background: linear-gradient(90deg, #7D3615, #D96B27, #F2993F); box-shadow: 0 0 12px rgba(217, 107, 39, 0.5); }
+    .stage[data-theme="hearthstone"][data-wake-state="stirring"] .ew-wake-stage { color: #F2993F; }
+    .stage[data-theme="hearthstone"][data-wake-state="breaking"] .ew-wake-wrap { border-color: #C93B2B; }
+    .stage[data-theme="hearthstone"][data-wake-state="breaking"] .ew-wake-fill { background: linear-gradient(90deg, #6B1A13, #C93B2B, #F2993F); box-shadow: 0 0 16px rgba(201, 59, 43, 0.7); }
+    .stage[data-theme="hearthstone"][data-wake-state="breaking"] .ew-wake-stage,
+    .stage[data-theme="hearthstone"][data-wake-state="breaking"] .ew-wake-home { color: #C93B2B; }
+
+    .stage[data-theme="hearthstone"] .ew-event { padding: 20px 24px; }
+    .stage[data-theme="hearthstone"] .ew-event__meta { font-family: "Cinzel", serif; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #F2993F; margin-bottom: 8px; }
+    .stage[data-theme="hearthstone"] .ew-event__thumb { border: 1px solid #38302A; border-radius: 3px; }
+    .stage[data-theme="hearthstone"] .ew-event__title { font-family: "Cinzel", serif; font-size: 21px; font-weight: 700; letter-spacing: 0.05em; color: #F0E6D5; padding-bottom: 10px; border-bottom: 1px solid #38302A; }
+    .stage[data-theme="hearthstone"] .ew-event__prose { font-size: 15.5px; line-height: 1.55; color: #F0E6D5; }
+    .stage[data-theme="hearthstone"] .ew-choice {
+      background: #29231F;
+      color: #F0E6D5;
+      border: 1px solid #38302A;
+      border-left: 3px solid #38302A;
+      border-radius: 3px;
+    }
+    .stage[data-theme="hearthstone"] .ew-choice:hover {
+      background: #38302A;
+      border-color: rgba(217, 107, 39, 0.65);
+      border-left-color: #F2993F;
+      transform: translateX(2px);
+      box-shadow: 0 0 14px rgba(217, 107, 39, 0.25);
+    }
+    .stage[data-theme="hearthstone"] .ew-choice__num { font-family: "Cinzel", serif; color: #F2993F; }
+    .stage[data-theme="hearthstone"] .ew-choice__sub { color: #A39584; }
+    .stage[data-theme="hearthstone"] .ew-tag { font-family: "IBM Plex Mono", monospace; border-radius: 3px; background: #14110F; }
+    .stage[data-theme="hearthstone"] .ew-tag--gain { border: 1px solid #38302A; color: #F0E6D5; }
+    .stage[data-theme="hearthstone"] .ew-tag--risk { border: 1px solid #C93B2B; color: #F2993F; }
+    .stage[data-theme="hearthstone"] .ew-tag--warm { border: 1px solid #D96B27; color: #F2993F; }
+
+    .stage[data-theme="hearthstone"] .ew-sanctuary-kicker { font-family: "Cinzel", serif; color: #A39584; }
+    .stage[data-theme="hearthstone"] .ew-sanctuary-title { font-family: "Cinzel", serif; color: #F0E6D5; }
+    .stage[data-theme="hearthstone"] .ew-btn { background: #29231F; color: #F0E6D5; border: 1px solid #38302A; border-radius: 3px; font-family: "Cinzel", serif; }
+    .stage[data-theme="hearthstone"] .ew-btn:hover { border-color: #D96B27; color: #F2993F; }
+    .stage[data-theme="hearthstone"] .ew-btn--primary { background: rgba(217, 107, 39, 0.22); border-color: #D96B27; color: #F0E6D5; }
+    .stage[data-theme="hearthstone"] .ew-btn--primary:hover { background: #D96B27; color: #1E1A17; }
+
+    .stage[data-theme="hearthstone"] .ew-card {
+      background: linear-gradient(180deg, #29231F 0%, #1E1A17 100%);
+      border: 1px solid #38302A;
+      border-radius: 4px;
+      padding: 9px;
+      box-shadow: inset 0 1px 0 rgba(240, 230, 213, 0.1), 0 12px 26px rgba(10, 7, 5, 0.72);
+    }
+    .stage[data-theme="hearthstone"] .ew-card--rare { border-color: #D96B27; box-shadow: inset 0 1px 0 rgba(242, 153, 63, 0.25), 0 0 16px rgba(217, 107, 39, 0.28); }
+    .stage[data-theme="hearthstone"] .ew-card:hover { transform: translateY(-10px); border-color: #F2993F; box-shadow: 0 18px 30px rgba(10, 7, 5, 0.8), 0 0 18px rgba(217, 107, 39, 0.36); }
+    .stage[data-theme="hearthstone"] .ew-card__art-wrap { background: #14110F; border: 1px solid #38302A; border-radius: 2px; }
+    .stage[data-theme="hearthstone"] .ew-card__cost {
+      top: -5px; left: -5px; width: 26px; height: 26px;
+      background: #1E1A17;
+      border: 1.5px solid #D96B27;
+      border-radius: 3px;
+      color: #F2993F;
+      font: 600 13.5px/1 "IBM Plex Mono", monospace;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+    }
+    .stage[data-theme="hearthstone"] .ew-card__head { padding: 8px 4px 5px; border-bottom: 1px solid #38302A; }
+    .stage[data-theme="hearthstone"] .ew-card__name { font-family: "Cinzel", serif; font-weight: 700; font-size: 13.5px; letter-spacing: 0.04em; color: #F0E6D5; }
+    .stage[data-theme="hearthstone"] .ew-card__body { padding: 8px 4px; text-align: center; font-size: 13.5px; line-height: 1.4; color: #A39584; }
+    .stage[data-theme="hearthstone"] .ew-card__body strong { font-family: "IBM Plex Mono", monospace; color: #F0E6D5; }
+    .stage[data-theme="hearthstone"] .ew-card__body em { color: #F2993F; }
+    .stage[data-theme="hearthstone"] .ew-card__foot { padding: 5px 4px 1px; border-top: 1px solid #38302A; font-family: "IBM Plex Mono", monospace; font-size: 9px; color: #A39584; text-transform: uppercase; }
+    .stage[data-theme="hearthstone"] .ew-card--rare .ew-card__rarity { color: #F2993F; }
+
+
+    /* =========================================================================
+       VARIATION D: OVERCAST CAIRN (Weathered Daylight Stone + Pale-Ash Plaques)
+       ========================================================================= */
+    .stage[data-theme="cairn"] {
+      font-family: "IBM Plex Sans", sans-serif;
+      color: #D8D2C7;
+    }
+    .stage[data-theme="cairn"] .ew-vitals,
+    .stage[data-theme="cairn"] .ew-wake-wrap,
+    .stage[data-theme="cairn"] .ew-event,
+    .stage[data-theme="cairn"] .ew-sanctuary-strip {
+      background: linear-gradient(180deg, #3F3D39 0%, #383633 100%);
+      border: 1px solid #6E6A62;
+      clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+      box-shadow:
+        inset 0 1px 0 rgba(216, 210, 199, 0.24),
+        inset 0 -2px 0 rgba(30, 29, 27, 0.48),
+        0 10px 24px rgba(18, 17, 16, 0.46);
+    }
+    .stage[data-theme="cairn"] .ew-vitals { padding: 10px 16px; }
+    .stage[data-theme="cairn"] .ew-stat-divider { background: #6E6A62; opacity: 0.7; }
+    .stage[data-theme="cairn"] .ew-stat__k { font-family: "Cinzel", serif; color: #D8D2C7; opacity: 0.78; }
+    .stage[data-theme="cairn"] .ew-stat__v { font-family: "JetBrains Mono", monospace; color: #D8D2C7; }
+    .stage[data-theme="cairn"] .ew-hp-pip { background: linear-gradient(180deg, #E86A33, #C84E24); border: 1px solid #2A2927; }
+    .stage[data-theme="cairn"] .ew-hp-pip--empty { background: #2A2927; border-color: #6E6A62; }
+
+    .stage[data-theme="cairn"] .ew-util-btn {
+      background: #4A4742;
+      color: #D8D2C7;
+      border: 1px solid #6E6A62;
+      clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+      padding: 9px 13px;
+      font: 600 10.5px/1 "Cinzel", serif;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="cairn"] .ew-util-btn:hover { background: #D8D2C7; color: #1E1D1B; border-color: #C84E24; }
+    .stage[data-theme="cairn"] .ew-unread-dot { background: #E86A33; transform: rotate(45deg); }
+
+    .stage[data-theme="cairn"] .ew-wake-wrap { padding: 11px 16px; }
+    .stage[data-theme="cairn"] .ew-wake-label { font-family: "Cinzel", serif; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #D8D2C7; opacity: 0.8; }
+    .stage[data-theme="cairn"] .ew-wake-stage { font-family: "Cinzel", serif; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #D8D2C7; }
+    .stage[data-theme="cairn"] .ew-wake-pct,
+    .stage[data-theme="cairn"] .ew-wake-foot { font-family: "JetBrains Mono", monospace; color: #D8D2C7; opacity: 0.82; }
+    .stage[data-theme="cairn"] .ew-wake-track { background: #2A2927; border: 1px solid #1E1D1B; height: 10px; }
+    .stage[data-theme="cairn"] .ew-wake-ticks i { background: #6E6A62; }
+    .stage[data-theme="cairn"] .ew-wake-threshold { background: #D8D2C7; }
+    .stage[data-theme="cairn"] .ew-wake-fill { background: linear-gradient(90deg, #4A4742, #6E6A62); }
+    .stage[data-theme="cairn"][data-wake-state="stirring"] .ew-wake-wrap { border-color: #C84E24; }
+    .stage[data-theme="cairn"][data-wake-state="stirring"] .ew-wake-fill { background: linear-gradient(90deg, #4A4742, #C84E24); }
+    .stage[data-theme="cairn"][data-wake-state="stirring"] .ew-wake-stage { color: #E86A33; }
+    .stage[data-theme="cairn"][data-wake-state="breaking"] .ew-wake-wrap { border-color: #E86A33; }
+    .stage[data-theme="cairn"][data-wake-state="breaking"] .ew-wake-fill { background: linear-gradient(90deg, #C84E24, #E86A33); }
+    .stage[data-theme="cairn"][data-wake-state="breaking"] .ew-wake-stage,
+    .stage[data-theme="cairn"][data-wake-state="breaking"] .ew-wake-home { color: #E86A33; opacity: 1; }
+
+    .stage[data-theme="cairn"] .ew-event { padding: 16px 18px; }
+    .stage[data-theme="cairn"] .ew-event__meta { font-family: "Cinzel", serif; font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #D8D2C7; opacity: 0.8; margin-bottom: 8px; }
+    .stage[data-theme="cairn"] .ew-event__thumb { border: 2px solid #2A2927; }
+    .stage[data-theme="cairn"] .ew-event__title { font-family: "Cinzel", serif; font-size: 20px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #D8D2C7; padding-bottom: 8px; border-bottom: 1px solid #6E6A62; }
+    .stage[data-theme="cairn"] .ew-event__prose {
+      background: #D8D2C7;
+      color: #1E1D1B;
+      border: 1px solid #2A2927;
+      padding: 12px 14px;
+      font-size: 14px;
+      line-height: 1.56;
+      box-shadow: inset 0 2px 5px rgba(30, 29, 27, 0.14);
+    }
+    .stage[data-theme="cairn"] .ew-choice {
+      background: #D8D2C7;
+      color: #1E1D1B;
+      border: 1px solid #2A2927;
+      border-left: 4px solid #4A4742;
+    }
+    .stage[data-theme="cairn"] .ew-choice:hover {
+      background: #E2DDD3;
+      border-color: #C84E24;
+      border-left-color: #C84E24;
+      transform: translateX(2px);
+    }
+    .stage[data-theme="cairn"] .ew-choice__num { font-family: "Cinzel", serif; font-weight: 700; color: #C84E24; }
+    .stage[data-theme="cairn"] .ew-choice__sub { color: #4A4742; }
+    .stage[data-theme="cairn"] .ew-tag { font-family: "JetBrains Mono", monospace; background: #2A2927; color: #D8D2C7; }
+    .stage[data-theme="cairn"] .ew-tag--gain { border: 1px solid #6E6A62; }
+    .stage[data-theme="cairn"] .ew-tag--risk { border: 1px solid #C84E24; color: #E86A33; }
+    .stage[data-theme="cairn"] .ew-tag--warm { border: 1px solid #4A4742; background: #383633; }
+
+    .stage[data-theme="cairn"] .ew-sanctuary-kicker { font-family: "Cinzel", serif; color: #D8D2C7; opacity: 0.78; }
+    .stage[data-theme="cairn"] .ew-sanctuary-title { font-family: "Cinzel", serif; color: #D8D2C7; }
+    .stage[data-theme="cairn"] .ew-btn { background: #D8D2C7; color: #1E1D1B; border: 1px solid #2A2927; font-family: "Cinzel", serif; font-weight: 700; }
+    .stage[data-theme="cairn"] .ew-btn:hover { background: #E5E0D6; border-color: #C84E24; }
+    .stage[data-theme="cairn"] .ew-btn--primary { background: #C84E24; color: #D8D2C7; border-color: #2A2927; }
+    .stage[data-theme="cairn"] .ew-btn--primary:hover { background: #E86A33; color: #1E1D1B; }
+
+    .stage[data-theme="cairn"] .ew-card {
+      background: linear-gradient(180deg, #43403C 0%, #383633 100%);
+      border: 1px solid #6E6A62;
+      padding: 8px;
+      clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
+      box-shadow: inset 0 1px 0 rgba(216, 210, 199, 0.24), 0 12px 24px rgba(18, 17, 16, 0.5);
+    }
+    .stage[data-theme="cairn"] .ew-card--rare { border-color: #C84E24; }
+    .stage[data-theme="cairn"] .ew-card:hover { transform: translateY(-12px) scale(1.03); border-color: #E86A33; }
+    .stage[data-theme="cairn"] .ew-card__art-wrap { background: #2A2927; border: 1px solid #1E1D1B; }
+    .stage[data-theme="cairn"] .ew-card__cost {
+      top: 4px; left: 4px; width: 28px; height: 28px;
+      background: #C84E24;
+      border: 1.5px solid #D8D2C7;
+      color: #D8D2C7;
+      font: 700 14px/1 "JetBrains Mono", monospace;
+      clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+    }
+    .stage[data-theme="cairn"] .ew-card__head { padding: 8px 4px 6px; border-bottom: 1px solid #6E6A62; }
+    .stage[data-theme="cairn"] .ew-card__name { font-family: "Cinzel", serif; font-weight: 700; font-size: 13px; letter-spacing: 0.09em; text-transform: uppercase; color: #D8D2C7; }
+    .stage[data-theme="cairn"] .ew-card__body {
+      margin-top: 6px;
+      padding: 8px 7px;
+      background: #D8D2C7;
+      border: 1px solid #2A2927;
+      text-align: center;
+      font-size: 12.5px;
+      line-height: 1.42;
+      color: #1E1D1B;
+    }
+    .stage[data-theme="cairn"] .ew-card__body strong { font-family: "JetBrains Mono", monospace; color: #1E1D1B; }
+    .stage[data-theme="cairn"] .ew-card__body em { color: #C84E24; font-style: normal; font-weight: 700; }
+    .stage[data-theme="cairn"] .ew-card__foot { padding: 6px 4px 1px; font-family: "JetBrains Mono", monospace; font-size: 9px; color: #D8D2C7; opacity: 0.76; text-transform: uppercase; }
+    .stage[data-theme="cairn"] .ew-card--rare .ew-card__rarity { color: #E86A33; opacity: 1; }
+
+
+    /* =========================================================================
+       ORIGINAL: WEATHERED GRANITE & HEARTH EMBER (Reference Baseline)
+       ========================================================================= */
+    .stage[data-theme="granite"] {
+      font-family: "Source Sans 3", sans-serif;
+      color: #E8E1D6;
+    }
+    .stage[data-theme="granite"] .ew-vitals,
+    .stage[data-theme="granite"] .ew-wake-wrap,
+    .stage[data-theme="granite"] .ew-event,
+    .stage[data-theme="granite"] .ew-sanctuary-strip {
+      background: #1E1B1A;
+      border: 1px solid #433D39;
+      clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+      box-shadow: inset 0 1px 0 rgba(232, 225, 214, 0.08), inset 0 -2px 0 rgba(0, 0, 0, 0.55), 0 14px 32px rgba(0, 0, 0, 0.72);
+    }
+    .stage[data-theme="granite"] .ew-vitals { padding: 10px 16px; }
+    .stage[data-theme="granite"] .ew-stat-divider { background: #433D39; }
+    .stage[data-theme="granite"] .ew-stat__k { font-family: "Cinzel", serif; color: #968E85; }
+    .stage[data-theme="granite"] .ew-stat__v { font-family: "JetBrains Mono", monospace; color: #E8E1D6; }
+    .stage[data-theme="granite"] .ew-hp-pip { background: #C84B28; border: 1px solid #141211; }
+    .stage[data-theme="granite"] .ew-hp-pip--empty { background: #141211; border-color: #433D39; }
+    .stage[data-theme="granite"] .ew-util-btn {
+      background: #141211; color: #968E85; border: 1px solid #433D39;
+      clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+      padding: 9px 13px; font: 600 10.5px/1 "Cinzel", serif; letter-spacing: 0.12em; text-transform: uppercase;
+    }
+    .stage[data-theme="granite"] .ew-util-btn:hover { background: #2B2725; color: #E8E1D6; border-color: #C84B28; }
+    .stage[data-theme="granite"] .ew-unread-dot { background: #FF6B35; transform: rotate(45deg); }
+    .stage[data-theme="granite"] .ew-wake-wrap { padding: 11px 16px; }
+    .stage[data-theme="granite"] .ew-wake-label { font-family: "Cinzel", serif; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #968E85; }
+    .stage[data-theme="granite"] .ew-wake-stage { font-family: "Cinzel", serif; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #968E85; }
+    .stage[data-theme="granite"] .ew-wake-pct,
+    .stage[data-theme="granite"] .ew-wake-foot { font-family: "JetBrains Mono", monospace; color: #968E85; }
+    .stage[data-theme="granite"] .ew-wake-track { background: #141211; border: 1px solid #0B0A09; height: 10px; }
+    .stage[data-theme="granite"] .ew-wake-ticks i { background: #433D39; }
+    .stage[data-theme="granite"] .ew-wake-threshold { background: #E8E1D6; }
+    .stage[data-theme="granite"] .ew-wake-fill { background: #544D47; }
+    .stage[data-theme="granite"][data-wake-state="stirring"] .ew-wake-fill { background: linear-gradient(90deg, #433D39, #C84B28); }
+    .stage[data-theme="granite"][data-wake-state="stirring"] .ew-wake-stage { color: #C84B28; }
+    .stage[data-theme="granite"][data-wake-state="breaking"] .ew-wake-wrap { border-color: #C84B28; }
+    .stage[data-theme="granite"][data-wake-state="breaking"] .ew-wake-fill { background: linear-gradient(90deg, #C84B28, #FF6B35); box-shadow: 0 0 18px rgba(255, 107, 53, 0.65); }
+    .stage[data-theme="granite"][data-wake-state="breaking"] .ew-wake-stage,
+    .stage[data-theme="granite"][data-wake-state="breaking"] .ew-wake-home { color: #FF6B35; }
+    .stage[data-theme="granite"] .ew-event { padding: 20px 22px; }
+    .stage[data-theme="granite"] .ew-event__meta { font-family: "Cinzel", serif; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #968E85; margin-bottom: 8px; }
+    .stage[data-theme="granite"] .ew-event__thumb { border: 1px solid #433D39; }
+    .stage[data-theme="granite"] .ew-event__title { font-family: "Cinzel", serif; font-size: 21px; letter-spacing: 0.08em; text-transform: uppercase; padding-bottom: 10px; border-bottom: 1px solid #433D39; }
+    .stage[data-theme="granite"] .ew-event__prose { font-size: 14.5px; line-height: 1.58; color: rgba(232, 225, 214, 0.86); }
+    .stage[data-theme="granite"] .ew-choice { background: #2B2725; color: #E8E1D6; border: 1px solid #433D39; border-left: 3px solid #433D39; }
+    .stage[data-theme="granite"] .ew-choice:hover { border-color: #C84B28; border-left-color: #FF6B35; }
+    .stage[data-theme="granite"] .ew-choice__num { font-family: "Cinzel", serif; color: #968E85; }
+    .stage[data-theme="granite"] .ew-choice__sub { color: #968E85; }
+    .stage[data-theme="granite"] .ew-tag { font-family: "JetBrains Mono", monospace; background: #141211; }
+    .stage[data-theme="granite"] .ew-tag--gain { border: 1px solid #433D39; color: #E8E1D6; }
+    .stage[data-theme="granite"] .ew-tag--risk { border: 1px solid #C84B28; color: #FF6B35; }
+    .stage[data-theme="granite"] .ew-tag--warm { border: 1px solid #968E85; color: #E8E1D6; }
+    .stage[data-theme="granite"] .ew-sanctuary-kicker { font-family: "Cinzel", serif; color: #968E85; }
+    .stage[data-theme="granite"] .ew-sanctuary-title { font-family: "Cinzel", serif; color: #E8E1D6; }
+    .stage[data-theme="granite"] .ew-btn { background: #2B2725; color: #E8E1D6; border: 1px solid #433D39; font-family: "Cinzel", serif; }
+    .stage[data-theme="granite"] .ew-btn:hover { border-color: #C84B28; color: #FF6B35; }
+    .stage[data-theme="granite"] .ew-btn--primary { background: rgba(200, 75, 40, 0.22); border-color: #C84B28; color: #E8E1D6; }
+    .stage[data-theme="granite"] .ew-card {
+      background: #1E1B1A; border: 1px solid #433D39; padding: 8px;
+      clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
+      box-shadow: inset 0 1px 0 rgba(232, 225, 214, 0.08), 0 14px 28px rgba(0, 0, 0, 0.72);
+    }
+    .stage[data-theme="granite"] .ew-card--rare { border-color: #C84B28; }
+    .stage[data-theme="granite"] .ew-card:hover { transform: translateY(-12px) scale(1.03); border-color: #FF6B35; }
+    .stage[data-theme="granite"] .ew-card__art-wrap { background: #141211; border: 1px solid #0B0A09; }
+    .stage[data-theme="granite"] .ew-card__cost {
+      top: 4px; left: 4px; width: 28px; height: 28px; background: #141211; border: 1.5px solid #C84B28; color: #E8E1D6;
+      font: 700 14px/1 "JetBrains Mono", monospace;
+      clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+    }
+    .stage[data-theme="granite"] .ew-card__head { padding: 8px 4px 5px; border-bottom: 1px solid #433D39; }
+    .stage[data-theme="granite"] .ew-card__name { font-family: "Cinzel", serif; font-size: 13.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #E8E1D6; }
+    .stage[data-theme="granite"] .ew-card__body { padding: 8px 4px; text-align: center; font-size: 12.5px; line-height: 1.45; color: #968E85; }
+    .stage[data-theme="granite"] .ew-card__body strong { color: #E8E1D6; font-family: "JetBrains Mono", monospace; }
+    .stage[data-theme="granite"] .ew-card__body em { color: #FF6B35; }
+    .stage[data-theme="granite"] .ew-card__foot { padding: 5px 4px 1px; border-top: 1px solid #433D39; font-family: "JetBrains Mono", monospace; font-size: 9px; color: #968E85; text-transform: uppercase; }
+    .stage[data-theme="granite"] .ew-card--rare .ew-card__rarity { color: #FF6B35; }
+
+    /* DNA Panel */
+    .dna-panel { max-width: 1320px; margin: 18px auto 48px; padding: 0 20px; }
+    .dna-card {
+      background: #141417;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr 1fr;
+      gap: 24px;
+    }
+    .dna-card h2 { margin: 0 0 6px; font-size: 18px; color: #fff; }
+    .dna-card p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.55; color: #a9b1bf; }
+    .dna-kicker { font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #7c818d; margin-bottom: 8px; }
+    .swatch-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .swatch {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      padding: 6px;
+      cursor: pointer;
+      text-align: left;
+      color: inherit;
+    }
+    .swatch:hover { border-color: rgba(255, 255, 255, 0.35); }
+    .swatch__chip { height: 26px; border-radius: 4px; margin-bottom: 6px; border: 1px solid rgba(255, 255, 255, 0.12); }
+    .swatch__name { display: block; font-size: 10.5px; font-weight: 600; color: #dce1ea; }
+    .swatch__hex { display: block; font-family: "JetBrains Mono", monospace; font-size: 10px; color: #8b93a3; }
+    .dna-list { margin: 0; padding-left: 16px; font-size: 13px; line-height: 1.6; color: #b4bcc9; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: #fff; color: #111318;
+      padding: 8px 14px; border-radius: 6px; font: 600 12px/1 "JetBrains Mono", monospace;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); opacity: 0; transform: translateY(8px);
+      pointer-events: none; transition: opacity 150ms ease, transform 150ms ease; z-index: 200;
+    }
+    .toast.is-shown { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 1060px) {
+      .ew-hud-top { grid-template-columns: 1fr; }
+      .ew-vitals, .ew-wake-wrap, .ew-utilities { justify-self: stretch; }
+      .ew-center-grid { grid-template-columns: 1fr; }
+      .ew-right-col, .ew-hand-area { align-items: stretch; }
+      .ew-hand { justify-content: flex-start; }
+      .dna-card { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="studio-bar">
+    <div class="studio-brand">
+      <h1>Granite &amp; Ember Lab</h1>
+      <span>4 Variations on Your Chosen Direction</span>
+    </div>
+
+    <nav class="theme-tabs" role="tablist" aria-label="Granite and Ember Variations">
+      <button class="theme-tab" role="tab" aria-selected="true" data-pick="fjord">
+        <span class="theme-tab__dot" style="background:#1D2024; box-shadow: inset 0 0 0 2.5px #9DB4C0;"></span>
+        A · Fjord Slate &amp; Frost-Ash
+      </button>
+      <button class="theme-tab" role="tab" aria-selected="false" data-pick="obsidian">
+        <span class="theme-tab__dot" style="background:#0D0C0C; box-shadow: inset 0 0 0 2.5px #F05A22;"></span>
+        B · Obsidian &amp; Molten Forge
+      </button>
+      <button class="theme-tab" role="tab" aria-selected="false" data-pick="hearthstone">
+        <span class="theme-tab__dot" style="background:#29231F; box-shadow: inset 0 0 0 2.5px #F2993F;"></span>
+        C · Hearthstone &amp; Wrought Iron
+      </button>
+      <button class="theme-tab" role="tab" aria-selected="false" data-pick="cairn">
+        <span class="theme-tab__dot" style="background:#D8D2C7; box-shadow: inset 0 0 0 2.5px #C84E24;"></span>
+        D · Overcast Cairn
+      </button>
+      <button class="theme-tab theme-tab--orig" role="tab" aria-selected="false" data-pick="granite">
+        <span class="theme-tab__dot" style="background:#1E1B1A; box-shadow: inset 0 0 0 2.5px #FF6B35;"></span>
+        Original Granite &amp; Ember
+      </button>
+    </nav>
+
+    <div class="studio-controls">
+      <label>
+        Wake
+        <input id="wake-slider" type="range" min="10" max="96" value="62">
+      </label>
+      <div class="wake-presets">
+        <button type="button" class="wake-preset" data-wake="26">Calm</button>
+        <button type="button" class="wake-preset is-active" data-wake="62">Stirring</button>
+        <button type="button" class="wake-preset" data-wake="88">Breaking</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <section id="stage" class="stage" data-theme="fjord" data-wake-state="stirring" aria-label="Interactive Granite and Ember UI variation">
+      <div class="stage__hex-overlay" aria-hidden="true"></div>
+
+      <!-- TOP HUD -->
+      <div class="ew-hud-top">
+        <div class="ew-vitals">
+          <div class="ew-hp-group">
+            <div class="ew-stat">
+              <span class="ew-stat__k">Health</span>
+              <span class="ew-stat__v">16/22</span>
+            </div>
+            <div class="ew-hp-pips" aria-hidden="true">
+              <i class="ew-hp-pip"></i><i class="ew-hp-pip"></i><i class="ew-hp-pip"></i>
+              <i class="ew-hp-pip"></i><i class="ew-hp-pip"></i>
+              <i class="ew-hp-pip ew-hp-pip--empty"></i><i class="ew-hp-pip ew-hp-pip--empty"></i>
+            </div>
+          </div>
+          <span class="ew-stat-divider" aria-hidden="true"></span>
+          <div class="ew-stat">
+            <span class="ew-stat__k">Turn</span>
+            <span class="ew-stat__v">07</span>
+          </div>
+          <span class="ew-stat-divider" aria-hidden="true"></span>
+          <div class="ew-stat">
+            <span class="ew-stat__k">Insight</span>
+            <span class="ew-stat__v ew-insight-val">◆ 04</span>
+          </div>
+        </div>
+
+        <div class="ew-wake-wrap">
+          <div class="ew-wake-head">
+            <div class="ew-wake-title-group">
+              <span class="ew-wake-label">The Wake</span>
+              <span id="wake-stage-label" class="ew-wake-stage">Stirring</span>
+            </div>
+            <span id="wake-pct-label" class="ew-wake-pct">62%</span>
+          </div>
+          <div class="ew-wake-track">
+            <div id="wake-fill" class="ew-wake-fill" style="width: 62%;"></div>
+            <div class="ew-wake-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="ew-wake-threshold" title="Breaking threshold (75%)"></div>
+          </div>
+          <div class="ew-wake-foot">
+            <span>Outer Wilds · Hex 03,11</span>
+            <span id="wake-home-label" class="ew-wake-home">Home · 4 turns</span>
+          </div>
+        </div>
+
+        <div class="ew-utilities">
+          <button type="button" class="ew-util-btn" data-toast="Opened Pack">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+            Pack
+          </button>
+          <button type="button" class="ew-util-btn" data-toast="Opened Expedition Log">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5Z"/><path d="M8 7h8M8 11h6"/></svg>
+            Log
+            <span class="ew-unread-dot" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ew-util-btn" data-toast="Opened Menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            Menu
+          </button>
+        </div>
+      </div>
+
+      <!-- CENTER CONTENT -->
+      <div class="ew-center-grid">
+        <article class="ew-event" aria-labelledby="event-title">
+          <div class="ew-event__meta">Site 04 · Anomaly · Sunken Cairn</div>
+          <img class="ew-event__thumb" src="../assets/banners/anomalyHollowLight.webp" alt="Hollow Light Cairn scene" onerror="this.style.display='none'">
+          <h2 id="event-title" class="ew-event__title">The Hollow Light</h2>
+          <p class="ew-event__prose">
+            A pale column of cold light hums above a ring of mossy standing stones. Your lantern dims in its presence, yet the air tastes of clear frost and half-remembered roads.
+          </p>
+          <div class="ew-event__choices">
+            <button type="button" class="ew-choice ew-choice--insight" data-toast="Traced the markings (+2 Insight, +10 Wake)">
+              <div class="ew-choice__left">
+                <span class="ew-choice__num">I.</span>
+                <div class="ew-choice__text">
+                  <span class="ew-choice__label">Trace the weathered markings</span>
+                  <span class="ew-choice__sub">Copy the warden cipher into your log.</span>
+                </div>
+              </div>
+              <div class="ew-choice__tags">
+                <span class="ew-tag ew-tag--gain">+2 Insight</span>
+                <span class="ew-tag ew-tag--risk">+10 Wake</span>
+              </div>
+            </button>
+
+            <button type="button" class="ew-choice ew-choice--risk" data-toast="Reached into the pillar (Relic, -4 HP)">
+              <div class="ew-choice__left">
+                <span class="ew-choice__num">II.</span>
+                <div class="ew-choice__text">
+                  <span class="ew-choice__label">Reach into the pillar</span>
+                  <span class="ew-choice__sub">Draw out whatever rests at its core.</span>
+                </div>
+              </div>
+              <div class="ew-choice__tags">
+                <span class="ew-tag ew-tag--warm">Relic</span>
+                <span class="ew-tag ew-tag--risk">-4 HP</span>
+              </div>
+            </button>
+
+            <button type="button" class="ew-choice" data-toast="Set a cairn stone (-6 Wake)">
+              <div class="ew-choice__left">
+                <span class="ew-choice__num">III.</span>
+                <div class="ew-choice__text">
+                  <span class="ew-choice__label">Set a stone and move on</span>
+                  <span class="ew-choice__sub">Keep your lantern hooded and quiet.</span>
+                </div>
+              </div>
+              <div class="ew-choice__tags">
+                <span class="ew-tag ew-tag--gain">-6 Wake</span>
+              </div>
+            </button>
+          </div>
+        </article>
+
+        <div class="ew-right-col">
+          <!-- Sanctuary / Action Plaque Preview -->
+          <div class="ew-sanctuary-strip">
+            <div class="ew-sanctuary-info">
+              <span class="ew-sanctuary-kicker">Expedition Ready · Seed 4819-NORTH</span>
+              <span class="ew-sanctuary-title">The Hearth Sanctuary</span>
+            </div>
+            <div class="ew-sanctuary-actions">
+              <button type="button" class="ew-btn" data-toast="Opened Craft &amp; Research">Craft</button>
+              <button type="button" class="ew-btn ew-btn--primary" data-toast="Set Out into the Wilds">Set Out</button>
+            </div>
+          </div>
+
+          <!-- Battle Cards Hand -->
+          <div class="ew-hand-area">
+            <div class="ew-hand-label">Battle Hand · 3 / 3 Energy</div>
+            <div class="ew-hand">
+              <div class="ew-card ew-card--strike ew-card--uncommon" tabindex="0" data-toast="Played: Cleave (2 Energy)">
+                <div class="ew-card__art-wrap">
+                  <div class="ew-card__cost">2</div>
+                  <img class="ew-card__art" src="../assets/cards/cleave.webp" alt="Cleave" onerror="this.style.background='#241917'">
+                </div>
+                <div class="ew-card__head"><h3 class="ew-card__name">Cleave</h3></div>
+                <div class="ew-card__body">Deal <strong>9</strong> damage to all foes. <em>Loud.</em></div>
+                <div class="ew-card__foot"><span>Strike</span><span class="ew-card__rarity">◆◆ Uncommon</span></div>
+              </div>
+
+              <div class="ew-card ew-card--ward ew-card--common" tabindex="0" data-toast="Played: Bulwark (1 Energy)">
+                <div class="ew-card__art-wrap">
+                  <div class="ew-card__cost">1</div>
+                  <img class="ew-card__art" src="../assets/cards/bulwark.webp" alt="Bulwark" onerror="this.style.background='#1a2228'">
+                </div>
+                <div class="ew-card__head"><h3 class="ew-card__name">Bulwark</h3></div>
+                <div class="ew-card__body">Gain <strong>8</strong> Block. Retain up to <strong>4</strong> Block next turn.</div>
+                <div class="ew-card__foot"><span>Ward</span><span class="ew-card__rarity">◆ Common</span></div>
+              </div>
+
+              <div class="ew-card ew-card--rite ew-card--rare" tabindex="0" data-toast="Played: Cairn (1 Energy)">
+                <div class="ew-card__art-wrap">
+                  <div class="ew-card__cost">1</div>
+                  <img class="ew-card__art" src="../assets/cards/cairn.webp" alt="Cairn" onerror="this.style.background='#231b2b'">
+                </div>
+                <div class="ew-card__head"><h3 class="ew-card__name">Cairn</h3></div>
+                <div class="ew-card__body">Gain <strong>2</strong> Insight. Calm the Wake by <strong>6</strong>.</div>
+                <div class="ew-card__foot"><span>Warden Rite</span><span class="ew-card__rarity">◆◆◆ Rare</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <section class="dna-panel" aria-live="polite">
+    <div id="dna-card" class="dna-card"></div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const VARIATIONS = {
+      fjord: {
+        name: "A · Fjord Slate & Frost-Ash",
+        pitch: "Wet blue-grey Nordic bedrock cut with dual-temperature mineral accents: muted glacial frost-silver for calm, Insight, and Warden magic, pitted against smoldering hearth-ember for combat, Wake, and danger.",
+        fonts: "Marcellus (Display) · Plus Jakarta Sans (Body) · JetBrains Mono (Tabular)",
+        diffs: [
+          "Cooler wet fjord-slate stone (#1D2024) instead of warm brown-grey charcoal.",
+          "Dual-temperature polarity: Frost-Ash (#9DB4C0) handles Calm, Insight, and Ward/Warden cards so Ember (#D95D39) stays 100% reserved for heat and threat.",
+          "Uses Marcellus with crisp 2px cleaved-slate corners rather than octagonal chamfers."
+        ],
+        swatches: [
+          { name: "Abyssal Slate", hex: "#141619" },
+          { name: "Wet Fjord", hex: "#1D2024" },
+          { name: "Cleaved Basalt", hex: "#272B30" },
+          { name: "Lichen Seam", hex: "#3B424B" },
+          { name: "Chiseled Bone", hex: "#E6E9EC" },
+          { name: "Weathered Ash", hex: "#8E9AA6" },
+          { name: "Frost-Ash", hex: "#9DB4C0" },
+          { name: "Hearth-Ember", hex: "#D95D39" }
+        ]
+      },
+      obsidian: {
+        name: "B · Obsidian & Molten Forge",
+        pitch: "Void-deep volcanic obsidian slabs bound in razor-thin forged pewter bevels, split by incandescent forge-crimson-to-molten-orange seams for mythic boss-fight intensity.",
+        fonts: "Cinzel (Display) · Barlow (Body) · JetBrains Mono (Tabular)",
+        diffs: [
+          "Pushes surfaces darker into true volcanic obsidian (#0D0C0C / #151313) with stark ash-white contrast.",
+          "Upgrades the single ember into a 3-stop molten gradient (#B82914 → #F05A22 → #FF8A3D) on Rare cards, active choices, and Breaking Wake.",
+          "Sharper 9px blade-cut chamfers and hexagonal molten energy gems."
+        ],
+        swatches: [
+          { name: "Obsidian Void", hex: "#0D0C0C" },
+          { name: "Basalt Slab", hex: "#151313" },
+          { name: "Forged Iron", hex: "#211E1D" },
+          { name: "Pewter Edge", hex: "#7D7673" },
+          { name: "Ash White", hex: "#F2EEEC" },
+          { name: "Forge Crimson", hex: "#B82914" },
+          { name: "Molten Orange", hex: "#F05A22" },
+          { name: "Ember Core", hex: "#FF8A3D" }
+        ]
+      },
+      hearthstone: {
+        name: "C · Hearthstone & Wrought Iron",
+        pitch: "Soot-warmed, hand-dressed northern hearthstone bound in hammered wrought iron with subtle corner rivets, lit by a living peat-fire amber that feels inviting in the Sanctuary and intense as the Wake breaks.",
+        fonts: "Cinzel (Display) · Alegreya Sans (Body) · IBM Plex Mono (Tabular)",
+        diffs: [
+          "Warmer soot-umber hearthstone (#1E1A17 / #29231F) harmonizes naturally with Everwake's timber, moss, and sanctuary.",
+          "Softer hand-dressed 3px–4px corners + 4-corner hammered iron rivets replace octagonal chamfers.",
+          "Peat-fire amber (#D96B27 / #F2993F) feels warm and inviting, saving crimson cinder (#C93B2B) strictly for Breaking."
+        ],
+        swatches: [
+          { name: "Hearth Soot", hex: "#1E1A17" },
+          { name: "Hearth Umber", hex: "#29231F" },
+          { name: "Wrought Iron", hex: "#38302A" },
+          { name: "Ash Dust", hex: "#A39584" },
+          { name: "Bone Ivory", hex: "#F0E6D5" },
+          { name: "Peat Ember", hex: "#D96B27" },
+          { name: "Ember Spark", hex: "#F2993F" },
+          { name: "Cinder Break", hex: "#C93B2B" }
+        ]
+      },
+      cairn: {
+        name: "D · Overcast Cairn",
+        pitch: "Mid-tone weathered northern granite frames cradling inset pale-ash limestone plaques carved with soot-ink lettering and burnt peat-rust accents—like standing stones in foggy northern daylight.",
+        fonts: "Cinzel (Display) · IBM Plex Sans (Body) · JetBrains Mono (Tabular)",
+        diffs: [
+          "Lifts the outer stone from near-black to overcast daylight granite (#383633 / #4A4742) with sky-lit top bevels.",
+          "Sets Event prose, choices, and Battle Card text on inset pale-ash stone plaques (#D8D2C7) with crisp soot ink (#1E1D1B).",
+          "Oxidized peat-rust (#C84E24) replaces neon orange bloom for a grounded, atmospheric outdoor stone feel."
+        ],
+        swatches: [
+          { name: "Wet Slate", hex: "#2A2927" },
+          { name: "Overcast Slab", hex: "#383633" },
+          { name: "Stone Ledge", hex: "#4A4742" },
+          { name: "Lichen Mortar", hex: "#6E6A62" },
+          { name: "Pale Ash Stone", hex: "#D8D2C7" },
+          { name: "Soot Ink", hex: "#1E1D1B" },
+          { name: "Peat-Rust", hex: "#C84E24" },
+          { name: "Ember Flare", hex: "#E86A33" }
+        ]
+      },
+      granite: {
+        name: "Original · Weathered Granite & Hearth Ember",
+        pitch: "The original Direction 07 from ui-directions.html: monolithic dark charcoal-granite slabs, chamfered corners, chiseled bone-white Cinzel typography, and a single smoldering hearth-ember accent.",
+        fonts: "Cinzel (Display) · Source Sans 3 (Body) · JetBrains Mono (Tabular)",
+        diffs: [
+          "Kept here as your direct reference baseline while comparing Variations A–D.",
+          "Press keys 1–5 to rapidly flip between A, B, C, D, and this original."
+        ],
+        swatches: [
+          { name: "Stone Abyss", hex: "#141211" },
+          { name: "Granite Slab", hex: "#1E1B1A" },
+          { name: "Stone Ledge", hex: "#2B2725" },
+          { name: "Chisel Seam", hex: "#433D39" },
+          { name: "Ash Lichen", hex: "#968E85" },
+          { name: "Carved Bone", hex: "#E8E1D6" },
+          { name: "Hearth Ember", hex: "#C84B28" },
+          { name: "Coal Peak", hex: "#FF6B35" }
+        ]
+      }
+    };
+
+    const stage = document.getElementById("stage");
+    const dnaCard = document.getElementById("dna-card");
+    const tabs = document.querySelectorAll(".theme-tab");
+    const wakeSlider = document.getElementById("wake-slider");
+    const wakeFill = document.getElementById("wake-fill");
+    const wakeStageLabel = document.getElementById("wake-stage-label");
+    const wakePctLabel = document.getElementById("wake-pct-label");
+    const wakeHomeLabel = document.getElementById("wake-home-label");
+    const wakePresets = document.querySelectorAll(".wake-preset");
+    const toast = document.getElementById("toast");
+    let toastTimer;
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("is-shown");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("is-shown"), 1800);
+    }
+
+    function renderDna(key) {
+      const v = VARIATIONS[key];
+      dnaCard.innerHTML = `
+        <div>
+          <div class="dna-kicker">Variation Profile</div>
+          <h2>${v.name}</h2>
+          <p>${v.pitch}</p>
+          <p><strong style="color:#dce1ea;">Typography:</strong> ${v.fonts}</p>
+        </div>
+        <div>
+          <div class="dna-kicker">Color Palette (click to copy)</div>
+          <div class="swatch-grid">
+            ${v.swatches.map(s => `
+              <button type="button" class="swatch" data-copy="${s.hex}">
+                <span class="swatch__chip" style="background:${s.hex}"></span>
+                <span class="swatch__name">${s.name}</span>
+                <span class="swatch__hex">${s.hex}</span>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+        <div>
+          <div class="dna-kicker">How It Differs from Original</div>
+          <ul class="dna-list">
+            ${v.diffs.map(d => `<li>${d}</li>`).join("")}
+          </ul>
+        </div>
+      `;
+      dnaCard.querySelectorAll("[data-copy]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const hex = btn.dataset.copy;
+          if (navigator.clipboard) navigator.clipboard.writeText(hex).catch(() => {});
+          showToast(`Copied ${hex}`);
+        });
+      });
+    }
+
+    function setTheme(key) {
+      stage.dataset.theme = key;
+      tabs.forEach(t => t.setAttribute("aria-selected", String(t.dataset.pick === key)));
+      renderDna(key);
+    }
+
+    function setWake(val) {
+      const n = Number(val);
+      wakeSlider.value = String(n);
+      wakeFill.style.width = `${n}%`;
+      wakePctLabel.textContent = `${n}%`;
+      let state = "calm", label = "Calm", home = "Home · 4 turns";
+      if (n >= 75) { state = "breaking"; label = "Breaking"; home = "Return at risk · 4 turns"; }
+      else if (n >= 45) { state = "stirring"; label = "Stirring"; }
+      stage.dataset.wakeState = state;
+      wakeStageLabel.textContent = label;
+      wakeHomeLabel.textContent = home;
+      wakePresets.forEach(b => b.classList.toggle("is-active", Number(b.dataset.wake) === n));
+    }
+
+    tabs.forEach(t => t.addEventListener("click", () => setTheme(t.dataset.pick)));
+    wakeSlider.addEventListener("input", e => setWake(e.target.value));
+    wakePresets.forEach(b => b.addEventListener("click", () => setWake(b.dataset.wake)));
+    document.querySelectorAll("[data-toast]").forEach(el => {
+      el.addEventListener("click", () => showToast(el.dataset.toast));
+    });
+
+    document.addEventListener("keydown", e => {
+      if (e.target.tagName === "INPUT") return;
+      const map = { "1": "fjord", "2": "obsidian", "3": "hearthstone", "4": "cairn", "5": "granite" };
+      if (map[e.key]) setTheme(map[e.key]);
+    });
+
+    setTheme("fjord");
+    setWake(62);
+  </script>
+</body>
+</html>

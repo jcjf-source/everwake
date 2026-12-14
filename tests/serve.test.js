@@ -29,3 +29,17 @@ test('byte ranges: a part of the file, to the end, or its tail; anything else is
     assert.equal(parseRange(header, 1000), null, String(header));
   }
 });
+
+test('the tools list finds every page under tools/, the model showcase among the mockups', async () => {
+  const { findPages, pagesHtml, describePage } = await import('../tools/pages.mjs');
+  const found = await findPages(resolve('.'));
+  assert.ok(found.pages.some((p) => p.url === '/tools/browser/gallery.html' && p.about));
+  const models = found.mockups.find((g) => g.name === 'models');
+  assert.equal(models.pages[0].url, '/tools/browser/mockups/models/');
+  assert.match(models.pages[0].title, /Model Showcase/);
+  // A folder of screenshots with no page of its own lists its pictures.
+  assert.ok(found.mockups.find((g) => g.name === 'plates').images.length > 0);
+  const html = pagesHtml(found);
+  for (const p of [...found.pages, ...found.mockups.flatMap((g) => g.pages)]) assert.ok(html.includes(`href="${p.url}"`), p.url);
+  assert.deepEqual(describePage('<!doctype html><title>Everwake — A &amp; B</title>\n<!--\n  Dev tool: one\n  line.\n\n  More.\n-->'), { title: 'A & B', about: 'One line.' });
+});

@@ -1,0 +1,3376 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Everwake — UI Art Direction Explorations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,600&family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400&family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Outfit:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Sans+3:wght@400;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* =========================================================================
+       STUDIO CHROME (Neutral dark gallery frame — independent of active theme)
+       ========================================================================= */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #0c0d10;
+      color: #e4e6eb;
+      font-family: "Instrument Sans", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    .studio-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(14, 15, 19, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
+    }
+
+    .studio-brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .studio-brand h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #fff;
+    }
+    .studio-brand span {
+      font-size: 12px;
+      color: #8b92a0;
+    }
+
+    .theme-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .theme-tab {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      color: #b7becb;
+      padding: 7px 12px;
+      border-radius: 6px;
+      font: 600 12px/1.2 "Instrument Sans", system-ui, sans-serif;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+    .theme-tab:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: #fff;
+    }
+    .theme-tab[aria-selected="true"] {
+      background: #fff;
+      color: #111318;
+      border-color: #fff;
+    }
+    .theme-tab__dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      flex-shrink: 0;
+    }
+    .theme-tab--baseline {
+      border-style: dashed;
+      margin-left: 4px;
+    }
+
+    .studio-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: #9aa2b1;
+    }
+    .studio-controls label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+    .studio-controls input[type="range"] {
+      width: 110px;
+      accent-color: #e2e6ee;
+      cursor: pointer;
+    }
+    .wake-presets {
+      display: inline-flex;
+      gap: 4px;
+    }
+    .wake-preset {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: transparent;
+      color: #9aa2b1;
+      padding: 4px 7px;
+      border-radius: 4px;
+      font: 600 11px/1 "IBM Plex Mono", monospace;
+      cursor: pointer;
+    }
+    .wake-preset:hover, .wake-preset.is-active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+
+    /* =========================================================================
+       LIVE MOCKUP STAGE (Simulates Everwake's 3D Hex Wilderness Backdrop)
+       ========================================================================= */
+    .stage-wrap {
+      max-width: 1320px;
+      margin: 22px auto 0;
+      padding: 0 20px;
+    }
+
+    .stage {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      min-height: 760px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+      background-color: #161d20;
+      background-image:
+        radial-gradient(ellipse 85% 65% at 50% 42%, rgba(28, 39, 44, 0.25) 0%, rgba(11, 15, 18, 0.78) 100%),
+        url("../assets/sanctuary/sanctuary.webp");
+      background-size: cover;
+      background-position: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Subtle faceted hex grid overlay to evoke Everwake's 3D map */
+    .stage__hex-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.18;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='72' viewBox='0 0 84 72'%3E%3Cpath d='M21 0L63 0L84 36L63 72L21 72L0 36Z' fill='none' stroke='%23d8e2e8' stroke-width='0.8'/%3E%3C/svg%3E");
+      background-size: 84px 72px;
+      mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, black 25%, transparent 90%);
+    }
+
+    /* Top HUD Row */
+    .ew-hud-top {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: start;
+      gap: 16px;
+    }
+
+    .ew-vitals {
+      justify-self: start;
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .ew-wake-wrap {
+      justify-self: center;
+      width: min(390px, 100%);
+    }
+
+    .ew-utilities {
+      justify-self: end;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Main Workspace inside Stage: Site Event + Battle Hand */
+    .ew-center-grid {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: minmax(320px, 470px) 1fr;
+      align-items: end;
+      gap: 28px;
+      margin-top: auto;
+    }
+
+    .ew-hand-area {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 12px;
+    }
+
+    .ew-hand-label {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      opacity: 0.85;
+      padding: 4px 10px;
+      border-radius: 3px;
+      background: rgba(10, 12, 16, 0.55);
+      color: #e6e9ef;
+      backdrop-filter: blur(6px);
+    }
+
+    .ew-hand {
+      display: flex;
+      gap: 14px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    /* Common Structural Primitives */
+    .ew-hp-group {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .ew-hp-pips {
+      display: inline-flex;
+      gap: 3px;
+    }
+    .ew-hp-pip {
+      width: 11px;
+      height: 11px;
+      display: block;
+    }
+    .ew-stat-divider {
+      width: 1px;
+      height: 22px;
+      display: block;
+    }
+    .ew-stat {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .ew-stat__k {
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .ew-stat__v {
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ew-util-btn {
+      appearance: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      position: relative;
+      transition: transform 120ms ease, background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    }
+    .ew-util-btn svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+    .ew-unread-dot {
+      width: 6px;
+      height: 6px;
+      position: absolute;
+      top: 5px;
+      right: 5px;
+    }
+
+    /* Wake Bar Primitives */
+    .ew-wake-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+      gap: 10px;
+    }
+    .ew-wake-title-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ew-wake-track {
+      position: relative;
+      height: 10px;
+      overflow: hidden;
+    }
+    .ew-wake-fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 62%;
+      transition: width 220ms ease, background 220ms ease;
+    }
+    .ew-wake-ticks {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 10%;
+    }
+    .ew-wake-ticks i {
+      width: 1px;
+      height: 100%;
+      display: block;
+    }
+    .ew-wake-threshold {
+      position: absolute;
+      left: 75%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      z-index: 2;
+    }
+    .ew-wake-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 6px;
+      font-size: 11px;
+    }
+
+    /* Site / Event Dialog Primitives */
+    .ew-event {
+      position: relative;
+    }
+    .ew-event__banner-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .ew-event__thumb {
+      width: 100%;
+      height: 104px;
+      object-fit: cover;
+      display: block;
+      margin-bottom: 12px;
+    }
+    .ew-event__title {
+      margin: 0;
+    }
+    .ew-event__prose {
+      margin: 10px 0 14px;
+    }
+    .ew-event__choices {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ew-choice {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      transition: transform 130ms ease, background 130ms ease, border-color 130ms ease, box-shadow 130ms ease;
+    }
+    .ew-choice__left {
+      display: flex;
+      align-items: baseline;
+      gap: 9px;
+      min-width: 0;
+    }
+    .ew-choice__num {
+      flex-shrink: 0;
+    }
+    .ew-choice__text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .ew-choice__label {
+      font-weight: 600;
+      font-size: 13.5px;
+    }
+    .ew-choice__sub {
+      font-size: 12px;
+    }
+    .ew-choice__tags {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .ew-tag {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      white-space: nowrap;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Battle Card Primitives */
+    .ew-card {
+      width: 204px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      cursor: pointer;
+      transition: transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 170ms ease, border-color 170ms ease;
+      user-select: none;
+    }
+    .ew-card__art-wrap {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+    }
+    .ew-card__art {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .ew-card__cost {
+      position: absolute;
+      display: grid;
+      place-items: center;
+      font-variant-numeric: tabular-nums;
+      z-index: 3;
+    }
+    .ew-card__head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .ew-card__name {
+      margin: 0;
+    }
+    .ew-card__body {
+      flex: 1;
+    }
+    .ew-card__foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Subtle tactile paper grain helper */
+    .grain-overlay {
+      position: relative;
+    }
+    .grain-overlay::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+      mix-blend-mode: multiply;
+    }
+
+    /* =========================================================================
+       THEME 1: NORTHERN SURVEY FOLIO (Cartographic / Sun-Bleached Cotton Rag)
+       ========================================================================= */
+    .stage[data-theme="folio"] {
+      font-family: "Source Sans 3", sans-serif;
+      color: #221F1D;
+    }
+    .stage[data-theme="folio"] .grain-overlay::after { opacity: 0.04; }
+
+    .stage[data-theme="folio"] .ew-vitals,
+    .stage[data-theme="folio"] .ew-wake-wrap,
+    .stage[data-theme="folio"] .ew-event {
+      background: #F3EEE4;
+      border: 1px solid #221F1D;
+      border-radius: 2px;
+      box-shadow:
+        inset 0 0 0 3px #F3EEE4,
+        inset 0 0 0 4px #C6BDB0,
+        0 2px 0 rgba(34, 31, 29, 0.25),
+        0 10px 26px rgba(15, 13, 11, 0.32);
+    }
+
+    .stage[data-theme="folio"] .ew-vitals { padding: 10px 14px; }
+    .stage[data-theme="folio"] .ew-stat-divider { background: #C6BDB0; }
+    .stage[data-theme="folio"] .ew-stat__k {
+      font-family: "IBM Plex Mono", monospace;
+      color: #6C655C;
+    }
+    .stage[data-theme="folio"] .ew-stat__v {
+      font-family: "IBM Plex Mono", monospace;
+      color: #221F1D;
+    }
+    .stage[data-theme="folio"] .ew-hp-pip {
+      background: #9E5B37;
+      border: 1px solid #221F1D;
+      border-radius: 1px;
+    }
+    .stage[data-theme="folio"] .ew-hp-pip--empty {
+      background: #E5DDD0;
+      border-color: #C6BDB0;
+    }
+    .stage[data-theme="folio"] .ew-insight-val { color: #2D5368; }
+
+    .stage[data-theme="folio"] .ew-util-btn {
+      background: #F3EEE4;
+      color: #221F1D;
+      border: 1px solid #221F1D;
+      border-radius: 2px;
+      padding: 8px 12px;
+      font: 600 11px/1 "Source Sans 3", sans-serif;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      box-shadow: 0 2px 0 #221F1D, 0 6px 14px rgba(15, 13, 11, 0.25);
+    }
+    .stage[data-theme="folio"] .ew-util-btn:hover { background: #E5DDD0; }
+    .stage[data-theme="folio"] .ew-util-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #221F1D; }
+    .stage[data-theme="folio"] .ew-unread-dot { background: #B83A2D; border-radius: 1px; }
+
+    /* Folio Wake Bar */
+    .stage[data-theme="folio"] .ew-wake-wrap { padding: 11px 15px; }
+    .stage[data-theme="folio"] .ew-wake-label {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 10.5px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #6C655C;
+    }
+    .stage[data-theme="folio"] .ew-wake-stage {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border: 1px solid #2D5368;
+      color: #2D5368;
+      border-radius: 2px;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="folio"] .ew-wake-pct {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 11px;
+      color: #221F1D;
+    }
+    .stage[data-theme="folio"] .ew-wake-track {
+      background: #E5DDD0;
+      border: 1px solid #221F1D;
+      border-radius: 1px;
+    }
+    .stage[data-theme="folio"] .ew-wake-ticks i { background: rgba(34, 31, 29, 0.2); }
+    .stage[data-theme="folio"] .ew-wake-threshold { background: #B83A2D; }
+    .stage[data-theme="folio"] .ew-wake-fill {
+      background: repeating-linear-gradient(-45deg, rgba(45, 83, 104, 0.72) 0 4px, rgba(45, 83, 104, 0.45) 4px 7px);
+    }
+    .stage[data-theme="folio"][data-wake-state="stirring"] .ew-wake-fill {
+      background: repeating-linear-gradient(-45deg, #B83A2D 0 4px, #9E2E23 4px 7px);
+    }
+    .stage[data-theme="folio"][data-wake-state="stirring"] .ew-wake-stage {
+      border-color: #B83A2D; color: #B83A2D;
+    }
+    .stage[data-theme="folio"][data-wake-state="breaking"] .ew-wake-wrap {
+      border-color: #B83A2D;
+    }
+    .stage[data-theme="folio"][data-wake-state="breaking"] .ew-wake-fill {
+      background: #B83A2D;
+    }
+    .stage[data-theme="folio"][data-wake-state="breaking"] .ew-wake-stage {
+      background: #B83A2D; border-color: #B83A2D; color: #F3EEE4;
+    }
+    .stage[data-theme="folio"] .ew-wake-foot {
+      font-family: "IBM Plex Mono", monospace;
+      color: #6C655C;
+    }
+    .stage[data-theme="folio"][data-wake-state="breaking"] .ew-wake-home {
+      color: #B83A2D; font-weight: 600;
+    }
+
+    /* Folio Event Dialog */
+    .stage[data-theme="folio"] .ew-event { padding: 18px 20px; }
+    .stage[data-theme="folio"] .ew-event__meta {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 10.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #6C655C;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #C6BDB0;
+      margin-bottom: 10px;
+    }
+    .stage[data-theme="folio"] .ew-event__thumb {
+      border: 1px solid #221F1D;
+      border-radius: 2px;
+    }
+    .stage[data-theme="folio"] .ew-event__title {
+      font-family: "Newsreader", Georgia, serif;
+      font-size: 24px;
+      font-weight: 600;
+      color: #221F1D;
+      line-height: 1.15;
+    }
+    .stage[data-theme="folio"] .ew-event__prose {
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: #221F1D;
+      padding-bottom: 12px;
+      border-bottom: 1px dashed #C6BDB0;
+    }
+    .stage[data-theme="folio"] .ew-choice {
+      background: #FAF7F0;
+      border: 1px solid #C6BDB0;
+      border-radius: 2px;
+      color: #221F1D;
+    }
+    .stage[data-theme="folio"] .ew-choice:hover {
+      background: #E5DDD0;
+      border-color: #221F1D;
+      box-shadow: inset 3px 0 0 #221F1D;
+      transform: translateX(2px);
+    }
+    .stage[data-theme="folio"] .ew-choice__num {
+      font-family: "Newsreader", serif;
+      font-style: italic;
+      font-weight: 600;
+      color: #6C655C;
+    }
+    .stage[data-theme="folio"] .ew-choice__sub { color: #6C655C; }
+    .stage[data-theme="folio"] .ew-tag {
+      font-family: "IBM Plex Mono", monospace;
+      border-radius: 2px;
+    }
+    .stage[data-theme="folio"] .ew-tag--gain {
+      color: #2D5368; border: 1px solid #2D5368; background: rgba(45, 83, 104, 0.08);
+    }
+    .stage[data-theme="folio"] .ew-tag--risk {
+      color: #B83A2D; border: 1px solid #B83A2D; background: rgba(184, 58, 45, 0.08);
+    }
+    .stage[data-theme="folio"] .ew-tag--warm {
+      color: #9E5B37; border: 1px solid #9E5B37; background: rgba(158, 91, 55, 0.08);
+    }
+
+    /* Folio Battle Cards */
+    .stage[data-theme="folio"] .ew-card {
+      background: #F3EEE4;
+      border: 1px solid #221F1D;
+      border-radius: 3px;
+      padding: 7px;
+      box-shadow:
+        inset 0 0 0 3px #F3EEE4,
+        inset 0 0 0 4px #C6BDB0,
+        0 3px 0 rgba(34, 31, 29, 0.25),
+        0 12px 24px rgba(15, 13, 11, 0.35);
+    }
+    .stage[data-theme="folio"] .ew-card--rare {
+      box-shadow:
+        inset 0 0 0 3px #F3EEE4,
+        inset 0 0 0 4px rgba(184, 58, 45, 0.55),
+        0 3px 0 rgba(34, 31, 29, 0.25),
+        0 12px 24px rgba(15, 13, 11, 0.35);
+    }
+    .stage[data-theme="folio"] .ew-card:hover {
+      transform: translateY(-10px);
+      border-color: #2D5368;
+      box-shadow:
+        inset 0 0 0 3px #F3EEE4,
+        inset 0 0 0 4px #2D5368,
+        0 16px 32px rgba(15, 13, 11, 0.48);
+    }
+    .stage[data-theme="folio"] .ew-card__art-wrap {
+      border: 1px solid #221F1D;
+      border-radius: 1px;
+    }
+    .stage[data-theme="folio"] .ew-card__cost {
+      top: -4px; left: -4px;
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: #2D5368;
+      color: #F3EEE4;
+      font: 600 13px/1 "IBM Plex Mono", monospace;
+      border: 1px solid #221F1D;
+      box-shadow: inset 0 0 0 2px rgba(243, 238, 228, 0.35);
+    }
+    .stage[data-theme="folio"] .ew-card__head {
+      padding: 8px 3px 5px;
+    }
+    .stage[data-theme="folio"] .ew-card__name {
+      font-family: "Newsreader", serif;
+      font-size: 16px;
+      font-weight: 600;
+      color: #221F1D;
+    }
+    .stage[data-theme="folio"] .ew-card__kind {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #6C655C;
+    }
+    .stage[data-theme="folio"] .ew-card__body {
+      background: #E5DDD0;
+      border-top: 1px solid #C6BDB0;
+      padding: 8px;
+      font-size: 12.5px;
+      line-height: 1.42;
+      color: #221F1D;
+    }
+    .stage[data-theme="folio"] .ew-card__body strong { color: #2D5368; }
+    .stage[data-theme="folio"] .ew-card__body em { color: #B83A2D; }
+    .stage[data-theme="folio"] .ew-card__foot {
+      border-top: 1px dashed #C6BDB0;
+      padding: 5px 4px 1px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 9.5px;
+      color: #6C655C;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="folio"] .ew-card--rare .ew-card__rarity { color: #B83A2D; }
+    .stage[data-theme="folio"] .ew-card--uncommon .ew-card__rarity { color: #2D5368; }
+
+
+    /* =========================================================================
+       THEME 2: SOOT & VERMILION (Nordic Woodcut & Risograph Print)
+       ========================================================================= */
+    .stage[data-theme="woodcut"] {
+      font-family: "IBM Plex Sans", sans-serif;
+      color: #161513;
+    }
+    .stage[data-theme="woodcut"] .grain-overlay::after { opacity: 0.05; }
+
+    .stage[data-theme="woodcut"] .ew-vitals,
+    .stage[data-theme="woodcut"] .ew-wake-wrap,
+    .stage[data-theme="woodcut"] .ew-event {
+      background: #F0EBE0;
+      border: 2px solid #161513;
+      border-radius: 0;
+      box-shadow: 4px 4px 0 #161513;
+    }
+
+    .stage[data-theme="woodcut"] .ew-vitals { padding: 9px 14px; }
+    .stage[data-theme="woodcut"] .ew-stat-divider { background: #161513; width: 2px; }
+    .stage[data-theme="woodcut"] .ew-stat__k {
+      font-family: "IBM Plex Mono", monospace;
+      color: #5C574F;
+      font-weight: 700;
+    }
+    .stage[data-theme="woodcut"] .ew-stat__v {
+      font-family: "IBM Plex Mono", monospace;
+      color: #161513;
+      font-weight: 700;
+    }
+    .stage[data-theme="woodcut"] .ew-hp-pip {
+      background: #D9381E;
+      border: 1.5px solid #161513;
+      border-radius: 0;
+    }
+    .stage[data-theme="woodcut"] .ew-hp-pip--empty {
+      background: repeating-linear-gradient(-45deg, #161513 0 1.5px, #FAF7F0 1.5px 4.5px);
+    }
+    .stage[data-theme="woodcut"] .ew-insight-val { color: #1B4D7E; }
+
+    .stage[data-theme="woodcut"] .ew-util-btn {
+      background: #FAF7F0;
+      color: #161513;
+      border: 2px solid #161513;
+      border-radius: 0;
+      padding: 8px 12px;
+      font: 700 11px/1 "IBM Plex Mono", monospace;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      box-shadow: 3px 3px 0 #161513;
+    }
+    .stage[data-theme="woodcut"] .ew-util-btn:hover {
+      background: #161513;
+      color: #FAF7F0;
+    }
+    .stage[data-theme="woodcut"] .ew-util-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 #161513;
+    }
+    .stage[data-theme="woodcut"] .ew-unread-dot {
+      background: #D9381E;
+      width: 7px; height: 7px;
+      top: 4px; right: 4px;
+    }
+
+    /* Woodcut Wake Bar */
+    .stage[data-theme="woodcut"] .ew-wake-wrap { padding: 10px 14px; }
+    .stage[data-theme="woodcut"] .ew-wake-label {
+      font-family: "IBM Plex Mono", monospace;
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .stage[data-theme="woodcut"] .ew-wake-stage {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      background: #161513;
+      color: #FAF7F0;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="woodcut"] .ew-wake-pct {
+      font-family: "IBM Plex Mono", monospace;
+      font-weight: 700;
+      font-size: 11px;
+    }
+    .stage[data-theme="woodcut"] .ew-wake-track {
+      background: #FAF7F0;
+      border: 2px solid #161513;
+      height: 12px;
+    }
+    .stage[data-theme="woodcut"] .ew-wake-ticks i { background: rgba(22, 21, 19, 0.25); }
+    .stage[data-theme="woodcut"] .ew-wake-threshold { background: #161513; width: 2px; }
+    .stage[data-theme="woodcut"] .ew-wake-fill { background: #161513; }
+    .stage[data-theme="woodcut"][data-wake-state="stirring"] .ew-wake-fill {
+      background: repeating-linear-gradient(-45deg, #161513 0 2px, #D9381E 2px 6px);
+    }
+    .stage[data-theme="woodcut"][data-wake-state="stirring"] .ew-wake-stage {
+      background: #D9381E; color: #FAF7F0;
+    }
+    .stage[data-theme="woodcut"][data-wake-state="breaking"] .ew-wake-fill {
+      background: #9E1B14;
+    }
+    .stage[data-theme="woodcut"][data-wake-state="breaking"] .ew-wake-stage {
+      background: #FAF7F0;
+      color: #9E1B14;
+      border: 2px solid #9E1B14;
+      transform: rotate(-2deg);
+      box-shadow: 1.5px 1.5px 0 #D9381E;
+    }
+    .stage[data-theme="woodcut"] .ew-wake-foot {
+      font-family: "IBM Plex Mono", monospace;
+      font-weight: 600;
+      color: #1B4D7E;
+    }
+    .stage[data-theme="woodcut"][data-wake-state="breaking"] .ew-wake-home {
+      color: #9E1B14;
+    }
+
+    /* Woodcut Event Dialog */
+    .stage[data-theme="woodcut"] .ew-event {
+      padding: 0;
+      box-shadow: 6px 6px 0 #161513;
+    }
+    .stage[data-theme="woodcut"] .ew-event__meta {
+      background: #161513;
+      color: #FAF7F0;
+      padding: 7px 16px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="woodcut"] .ew-event__inner {
+      padding: 16px 18px 18px;
+    }
+    .stage[data-theme="woodcut"] .ew-event__thumb {
+      border: 2px solid #161513;
+    }
+    .stage[data-theme="woodcut"] .ew-event__title {
+      font-family: "Fraunces", serif;
+      font-weight: 800;
+      font-variation-settings: "SOFT" 0, "WONK" 1;
+      letter-spacing: -0.02em;
+      font-size: 24px;
+      padding-bottom: 8px;
+      border-bottom: 4px double #161513;
+    }
+    .stage[data-theme="woodcut"] .ew-event__prose {
+      font-size: 14px;
+      line-height: 1.52;
+      border-left: 3px solid #161513;
+      padding-left: 11px;
+      color: #161513;
+    }
+    .stage[data-theme="woodcut"] .ew-choice {
+      background: #FAF7F0;
+      border: 1.5px solid #161513;
+      border-radius: 0;
+      color: #161513;
+      box-shadow: 2px 2px 0 #161513;
+    }
+    .stage[data-theme="woodcut"] .ew-choice:hover {
+      transform: translateX(3px);
+      box-shadow: inset 4px 0 0 #161513, 3px 3px 0 #161513;
+    }
+    .stage[data-theme="woodcut"] .ew-choice__num {
+      font-family: "IBM Plex Mono", monospace;
+      font-weight: 700;
+      color: #161513;
+    }
+    .stage[data-theme="woodcut"] .ew-choice__sub { color: #5C574F; }
+    .stage[data-theme="woodcut"] .ew-tag {
+      font-family: "IBM Plex Mono", monospace;
+      font-weight: 700;
+      border-radius: 0;
+    }
+    .stage[data-theme="woodcut"] .ew-tag--gain {
+      border: 1.5px solid #1B4D7E; color: #1B4D7E; background: #FAF7F0;
+    }
+    .stage[data-theme="woodcut"] .ew-tag--risk {
+      border: 1.5px solid #D9381E; color: #FAF7F0; background: #D9381E;
+    }
+    .stage[data-theme="woodcut"] .ew-tag--warm {
+      border: 1.5px solid #161513; color: #161513; background: #F0EBE0;
+    }
+
+    /* Woodcut Battle Cards */
+    .stage[data-theme="woodcut"] .ew-card {
+      background: #F0EBE0;
+      border: 2px solid #161513;
+      border-radius: 0;
+      padding: 7px;
+      box-shadow: 4px 4px 0 #161513;
+    }
+    .stage[data-theme="woodcut"] .ew-card:hover {
+      transform: translateY(-10px);
+      box-shadow: 6px 8px 0 #161513;
+      outline: 2px solid #D9381E;
+      outline-offset: 2px;
+    }
+    .stage[data-theme="woodcut"] .ew-card--ward:hover { outline-color: #1B4D7E; }
+    .stage[data-theme="woodcut"] .ew-card__art-wrap {
+      border: 2px solid #161513;
+    }
+    .stage[data-theme="woodcut"] .ew-card__cost {
+      top: -5px; left: -5px;
+      width: 30px; height: 30px;
+      background: #161513;
+      color: #FAF7F0;
+      font: 700 14px/1 "IBM Plex Mono", monospace;
+      clip-path: polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%);
+    }
+    .stage[data-theme="woodcut"] .ew-card__head {
+      padding: 8px 2px 5px;
+      border-bottom: 3px solid #D9381E;
+      margin-bottom: 6px;
+    }
+    .stage[data-theme="woodcut"] .ew-card--ward .ew-card__head { border-bottom-color: #1B4D7E; }
+    .stage[data-theme="woodcut"] .ew-card--rite .ew-card__head { border-bottom-color: #161513; }
+    .stage[data-theme="woodcut"] .ew-card__name {
+      font-family: "Fraunces", serif;
+      font-weight: 800;
+      font-variation-settings: "SOFT" 0, "WONK" 1;
+      font-size: 16px;
+    }
+    .stage[data-theme="woodcut"] .ew-card__kind {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #5C574F;
+    }
+    .stage[data-theme="woodcut"] .ew-card__body {
+      background: #FAF7F0;
+      border: 1px solid #C7BFB0;
+      padding: 7px 8px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .stage[data-theme="woodcut"] .ew-card__body strong {
+      font-family: "IBM Plex Mono", monospace;
+      color: #D9381E;
+    }
+    .stage[data-theme="woodcut"] .ew-card--ward .ew-card__body strong { color: #1B4D7E; }
+    .stage[data-theme="woodcut"] .ew-card__foot {
+      padding: 6px 2px 0;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #161513;
+    }
+
+
+    /* =========================================================================
+       THEME 3: FROSTLINE (Nordic Basalt & Field-Instrument Telemetry)
+       ========================================================================= */
+    .stage[data-theme="frostline"] {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      color: #EDF2F7;
+    }
+
+    .stage[data-theme="frostline"] .ew-vitals,
+    .stage[data-theme="frostline"] .ew-wake-wrap,
+    .stage[data-theme="frostline"] .ew-event {
+      background: rgba(22, 29, 39, 0.84);
+      backdrop-filter: blur(14px) saturate(110%);
+      border: 1px solid rgba(203, 219, 238, 0.16);
+      border-radius: 3px;
+      box-shadow:
+        inset 0 1px 0 rgba(237, 242, 247, 0.08),
+        0 16px 40px rgba(4, 7, 12, 0.55);
+    }
+
+    .stage[data-theme="frostline"] .ew-vitals { padding: 9px 14px; }
+    .stage[data-theme="frostline"] .ew-stat-divider { background: rgba(203, 219, 238, 0.14); }
+    .stage[data-theme="frostline"] .ew-stat__k {
+      font-family: "JetBrains Mono", monospace;
+      color: #8A99AD;
+    }
+    .stage[data-theme="frostline"] .ew-stat__v {
+      font-family: "JetBrains Mono", monospace;
+      color: #EDF2F7;
+    }
+    .stage[data-theme="frostline"] .ew-hp-pip {
+      background: #EDF2F7;
+      border-radius: 1px;
+      height: 6px;
+      width: 12px;
+    }
+    .stage[data-theme="frostline"] .ew-hp-pip--empty {
+      background: rgba(203, 219, 238, 0.15);
+    }
+    .stage[data-theme="frostline"] .ew-insight-val { color: #7DD3FC; }
+
+    .stage[data-theme="frostline"] .ew-util-btn {
+      background: rgba(22, 29, 39, 0.84);
+      backdrop-filter: blur(12px);
+      color: #EDF2F7;
+      border: 1px solid rgba(203, 219, 238, 0.16);
+      border-radius: 2px;
+      padding: 9px 12px;
+      font: 600 10.5px/1 "Space Grotesk", sans-serif;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="frostline"] .ew-util-btn:hover {
+      background: #1F2937;
+      border-color: rgba(125, 211, 252, 0.45);
+      box-shadow: inset 2px 0 0 #7DD3FC;
+    }
+    .stage[data-theme="frostline"] .ew-unread-dot {
+      background: #7DD3FC;
+      border-radius: 50%;
+      width: 5px; height: 5px;
+    }
+
+    /* Frostline Wake Bar */
+    .stage[data-theme="frostline"] .ew-wake-wrap { padding: 11px 15px; }
+    .stage[data-theme="frostline"] .ew-wake-label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10.5px;
+      letter-spacing: 0.1em;
+      color: #8A99AD;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="frostline"] .ew-wake-stage {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10.5px;
+      color: #7DD3FC;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="frostline"] .ew-wake-pct {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: #EDF2F7;
+    }
+    .stage[data-theme="frostline"] .ew-wake-track {
+      background: #0D1117;
+      height: 6px;
+      border-radius: 1px;
+    }
+    .stage[data-theme="frostline"] .ew-wake-ticks i { background: rgba(203, 219, 238, 0.16); }
+    .stage[data-theme="frostline"] .ew-wake-threshold { background: rgba(242, 109, 91, 0.7); width: 1.5px; }
+    .stage[data-theme="frostline"] .ew-wake-fill { background: #5B7692; }
+    .stage[data-theme="frostline"][data-wake-state="stirring"] .ew-wake-fill {
+      background: linear-gradient(90deg, #7DD3FC, #E5987E);
+    }
+    .stage[data-theme="frostline"][data-wake-state="stirring"] .ew-wake-stage { color: #E5987E; }
+    .stage[data-theme="frostline"][data-wake-state="breaking"] .ew-wake-wrap {
+      border-color: rgba(242, 109, 91, 0.5);
+    }
+    .stage[data-theme="frostline"][data-wake-state="breaking"] .ew-wake-fill {
+      background: #F26D5B;
+      box-shadow: 0 0 12px rgba(242, 109, 91, 0.55);
+    }
+    .stage[data-theme="frostline"][data-wake-state="breaking"] .ew-wake-stage,
+    .stage[data-theme="frostline"][data-wake-state="breaking"] .ew-wake-home {
+      color: #F26D5B;
+    }
+    .stage[data-theme="frostline"] .ew-wake-foot {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10.5px;
+      color: #8A99AD;
+    }
+
+    /* Frostline Event Dialog */
+    .stage[data-theme="frostline"] .ew-event {
+      padding: 20px 22px;
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+    }
+    .stage[data-theme="frostline"] .ew-event__meta {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #8A99AD;
+      margin-bottom: 6px;
+    }
+    .stage[data-theme="frostline"] .ew-event__thumb {
+      border: 1px solid rgba(203, 219, 238, 0.14);
+      border-radius: 2px;
+    }
+    .stage[data-theme="frostline"] .ew-event__title {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 22px;
+      font-weight: 600;
+      color: #EDF2F7;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(203, 219, 238, 0.14);
+    }
+    .stage[data-theme="frostline"] .ew-event__prose {
+      font-size: 14px;
+      line-height: 1.62;
+      color: #CBD5E1;
+    }
+    .stage[data-theme="frostline"] .ew-choice {
+      background: rgba(13, 17, 23, 0.65);
+      border: 1px solid rgba(203, 219, 238, 0.12);
+      border-left: 2px solid #8A99AD;
+      border-radius: 2px;
+      color: #EDF2F7;
+    }
+    .stage[data-theme="frostline"] .ew-choice--insight { border-left-color: #7DD3FC; }
+    .stage[data-theme="frostline"] .ew-choice--risk { border-left-color: #F26D5B; }
+    .stage[data-theme="frostline"] .ew-choice:hover {
+      background: #1F2937;
+      border-color: rgba(125, 211, 252, 0.4);
+    }
+    .stage[data-theme="frostline"] .ew-choice__num {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: #8A99AD;
+    }
+    .stage[data-theme="frostline"] .ew-choice__sub { color: #8A99AD; }
+    .stage[data-theme="frostline"] .ew-tag {
+      font-family: "JetBrains Mono", monospace;
+      border-radius: 2px;
+    }
+    .stage[data-theme="frostline"] .ew-tag--gain {
+      background: rgba(125, 211, 252, 0.12);
+      color: #7DD3FC;
+      border: 1px solid rgba(125, 211, 252, 0.28);
+    }
+    .stage[data-theme="frostline"] .ew-tag--risk {
+      background: rgba(242, 109, 91, 0.14);
+      color: #F26D5B;
+      border: 1px solid rgba(242, 109, 91, 0.32);
+    }
+    .stage[data-theme="frostline"] .ew-tag--warm {
+      background: rgba(203, 219, 238, 0.1);
+      color: #EDF2F7;
+      border: 1px solid rgba(203, 219, 238, 0.2);
+    }
+
+    /* Frostline Battle Cards */
+    .stage[data-theme="frostline"] .ew-card {
+      background: rgba(22, 29, 39, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(203, 219, 238, 0.16);
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+      box-shadow: 0 14px 32px rgba(4, 7, 12, 0.6);
+      padding: 6px;
+    }
+    .stage[data-theme="frostline"] .ew-card:hover {
+      transform: translateY(-10px);
+      border-color: #7DD3FC;
+      box-shadow: inset 0 2px 0 #7DD3FC, 0 20px 36px rgba(4, 7, 12, 0.72);
+    }
+    .stage[data-theme="frostline"] .ew-card__art-wrap {
+      border: 1px solid rgba(237, 242, 247, 0.12);
+      border-radius: 1px;
+    }
+    .stage[data-theme="frostline"] .ew-card__cost {
+      top: 0; left: 0;
+      width: 26px; height: 26px;
+      background: #0D1117;
+      color: #7DD3FC;
+      font: 600 13px/1 "JetBrains Mono", monospace;
+      border-right: 1px solid rgba(203, 219, 238, 0.18);
+      border-bottom: 1px solid rgba(203, 219, 238, 0.18);
+    }
+    .stage[data-theme="frostline"] .ew-card__head {
+      padding: 9px 6px 6px;
+      border-bottom: 1px solid rgba(203, 219, 238, 0.14);
+    }
+    .stage[data-theme="frostline"] .ew-card__name {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      color: #EDF2F7;
+    }
+    .stage[data-theme="frostline"] .ew-card__kind {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #8A99AD;
+    }
+    .stage[data-theme="frostline"] .ew-card__body {
+      padding: 8px 6px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #CBD5E1;
+    }
+    .stage[data-theme="frostline"] .ew-card__body strong {
+      font-family: "JetBrains Mono", monospace;
+      color: #7DD3FC;
+    }
+    .stage[data-theme="frostline"] .ew-card--strike .ew-card__body strong { color: #F26D5B; }
+    .stage[data-theme="frostline"] .ew-card__foot {
+      padding: 5px 6px 2px;
+      border-top: 1px solid rgba(203, 219, 238, 0.1);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9px;
+      color: #8A99AD;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="frostline"] .ew-card--rare .ew-card__rarity { color: #F26D5B; }
+    .stage[data-theme="frostline"] .ew-card--uncommon .ew-card__rarity { color: #7DD3FC; }
+
+
+    /* =========================================================================
+       THEME 4: KILN, CLOTH & BONE (Tactile Northern Folk-Craft)
+       ========================================================================= */
+    .stage[data-theme="folk"] {
+      font-family: "Source Sans 3", sans-serif;
+      color: #EDE5D7;
+    }
+    .stage[data-theme="folk"] .grain-overlay::after { opacity: 0.04; }
+
+    /* Indigo Stitched Cloth Trays */
+    .stage[data-theme="folk"] .ew-vitals,
+    .stage[data-theme="folk"] .ew-wake-wrap {
+      background:
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.025) 0 2px, transparent 2px 5px),
+        #1D2332;
+      border: 2px solid rgba(237, 229, 215, 0.24);
+      border-radius: 4px;
+      outline: 1px dashed rgba(237, 229, 215, 0.24);
+      outline-offset: -5px;
+      box-shadow: 0 3px 0 #121622, 0 10px 22px rgba(10, 12, 20, 0.45);
+    }
+
+    .stage[data-theme="folk"] .ew-vitals { padding: 11px 16px; }
+    .stage[data-theme="folk"] .ew-stat-divider { background: rgba(237, 229, 215, 0.2); }
+    .stage[data-theme="folk"] .ew-stat__k {
+      font-family: "IBM Plex Mono", monospace;
+      color: #A3ACB9;
+    }
+    .stage[data-theme="folk"] .ew-stat__v {
+      font-family: "IBM Plex Mono", monospace;
+      color: #EDE5D7;
+    }
+    .stage[data-theme="folk"] .ew-hp-pip {
+      background: #B85636;
+      border: 1px solid #121622;
+      border-radius: 2px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    .stage[data-theme="folk"] .ew-hp-pip--empty {
+      background: #141824;
+      border-color: rgba(237, 229, 215, 0.14);
+      box-shadow: none;
+    }
+    .stage[data-theme="folk"] .ew-insight-val { color: #A3ACB9; }
+
+    .stage[data-theme="folk"] .ew-util-btn {
+      background: #1D2332;
+      color: #EDE5D7;
+      border: 2px solid rgba(237, 229, 215, 0.26);
+      border-radius: 4px;
+      padding: 9px 13px;
+      font: 600 11.5px/1 "Source Sans 3", sans-serif;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      box-shadow: 0 3px 0 #121622, 0 6px 14px rgba(10, 12, 20, 0.4);
+    }
+    .stage[data-theme="folk"] .ew-util-btn:hover {
+      background: #273044;
+      border-color: #EDE5D7;
+    }
+    .stage[data-theme="folk"] .ew-util-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #121622;
+    }
+    .stage[data-theme="folk"] .ew-unread-dot {
+      background: #B85636;
+      border-radius: 50%;
+      width: 7px; height: 7px;
+      border: 1px solid #EDE5D7;
+    }
+
+    /* Folk Wake Bar */
+    .stage[data-theme="folk"] .ew-wake-wrap { padding: 12px 16px; }
+    .stage[data-theme="folk"] .ew-wake-label {
+      font-family: "Fraunces", serif;
+      font-size: 13px;
+      color: #EDE5D7;
+    }
+    .stage[data-theme="folk"] .ew-wake-stage {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #7E8B99;
+      color: #121622;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="folk"] .ew-wake-pct {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 11px;
+      color: #A3ACB9;
+    }
+    .stage[data-theme="folk"] .ew-wake-track {
+      background: #141824;
+      border: 1.5px solid #C9BCA8;
+      border-radius: 3px;
+      height: 11px;
+    }
+    .stage[data-theme="folk"] .ew-wake-ticks i { background: rgba(237, 229, 215, 0.22); }
+    .stage[data-theme="folk"] .ew-wake-threshold { background: #EDE5D7; }
+    .stage[data-theme="folk"] .ew-wake-fill { background: #7E8B99; }
+    .stage[data-theme="folk"][data-wake-state="stirring"] .ew-wake-fill { background: #B85636; }
+    .stage[data-theme="folk"][data-wake-state="stirring"] .ew-wake-stage { background: #B85636; color: #EDE5D7; }
+    .stage[data-theme="folk"][data-wake-state="breaking"] .ew-wake-wrap {
+      border-color: #8C2D38;
+      outline-color: rgba(140, 45, 56, 0.7);
+    }
+    .stage[data-theme="folk"][data-wake-state="breaking"] .ew-wake-fill { background: #8C2D38; }
+    .stage[data-theme="folk"][data-wake-state="breaking"] .ew-wake-stage { background: #8C2D38; color: #EDE5D7; }
+    .stage[data-theme="folk"] .ew-wake-foot {
+      font-family: "IBM Plex Mono", monospace;
+      color: #EDE5D7;
+    }
+    .stage[data-theme="folk"] .ew-wake-home {
+      background: #EDE5D7;
+      color: #231F21;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-weight: 600;
+      font-size: 10.5px;
+    }
+    .stage[data-theme="folk"][data-wake-state="breaking"] .ew-wake-home {
+      background: #8C2D38;
+      color: #EDE5D7;
+    }
+
+    /* Folk Event Dialog: Raw Bone Bisque Broadsheet on Vat Indigo Mat */
+    .stage[data-theme="folk"] .ew-event {
+      background: #EDE5D7;
+      color: #231F21;
+      border: 5px solid #1D2332;
+      border-radius: 5px;
+      padding: 18px 20px;
+      box-shadow:
+        inset 0 0 0 2px #C9BCA8,
+        0 4px 0 #121622,
+        0 14px 30px rgba(10, 12, 20, 0.5);
+    }
+    .stage[data-theme="folk"] .ew-event__meta {
+      display: inline-block;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: #B85636;
+      color: #EDE5D7;
+      padding: 2px 8px;
+      border-radius: 2px;
+      margin-bottom: 10px;
+    }
+    .stage[data-theme="folk"] .ew-event__thumb {
+      border: 3px solid #1D2332;
+      border-radius: 3px;
+    }
+    .stage[data-theme="folk"] .ew-event__title {
+      font-family: "Fraunces", serif;
+      font-weight: 700;
+      font-size: 24px;
+      color: #231F21;
+    }
+    .stage[data-theme="folk"] .ew-event__prose {
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: #231F21;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #C9BCA8;
+    }
+    .stage[data-theme="folk"] .ew-choice {
+      background: #E3D9C7;
+      border: 1.5px solid #C9BCA8;
+      border-left: 4px solid #B85636;
+      border-radius: 4px;
+      color: #231F21;
+    }
+    .stage[data-theme="folk"] .ew-choice--insight { border-left-color: #7E8B99; }
+    .stage[data-theme="folk"] .ew-choice--risk { border-left-color: #8C2D38; }
+    .stage[data-theme="folk"] .ew-choice:hover {
+      border-color: #231F21;
+      border-left-width: 6px;
+      transform: translateY(-1px);
+    }
+    .stage[data-theme="folk"] .ew-choice__num {
+      font-family: "IBM Plex Mono", monospace;
+      font-weight: 600;
+      color: #6E665F;
+    }
+    .stage[data-theme="folk"] .ew-choice__sub { color: #6E665F; }
+    .stage[data-theme="folk"] .ew-tag {
+      font-family: "IBM Plex Mono", monospace;
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+    .stage[data-theme="folk"] .ew-tag--gain { background: #7E8B99; color: #EDE5D7; }
+    .stage[data-theme="folk"] .ew-tag--risk { background: #8C2D38; color: #EDE5D7; }
+    .stage[data-theme="folk"] .ew-tag--warm { background: #B85636; color: #EDE5D7; }
+
+    /* Folk Battle Cards */
+    .stage[data-theme="folk"] .ew-card {
+      background: #EDE5D7;
+      color: #231F21;
+      border: 2px solid #231F21;
+      border-radius: 4px;
+      padding: 7px;
+      box-shadow:
+        inset 0 0 0 3px #C9BCA8,
+        0 4px 0 #121622,
+        0 12px 24px rgba(10, 12, 20, 0.45);
+    }
+    .stage[data-theme="folk"] .ew-card--rare {
+      background: #1D2332;
+      color: #EDE5D7;
+      border-color: #8C2D38;
+      box-shadow:
+        inset 0 0 0 2px rgba(237, 229, 215, 0.2),
+        0 4px 0 #121622,
+        0 12px 24px rgba(10, 12, 20, 0.55);
+    }
+    .stage[data-theme="folk"] .ew-card:hover {
+      transform: translateY(-10px);
+      box-shadow:
+        inset 0 0 0 3px #B85636,
+        0 8px 0 #121622,
+        0 18px 30px rgba(10, 12, 20, 0.58);
+    }
+    .stage[data-theme="folk"] .ew-card__art-wrap {
+      background: #1D2332;
+      padding: 4px;
+      border-radius: 3px;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    .stage[data-theme="folk"] .ew-card__cost {
+      top: -6px; left: -6px;
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      background: #B85636;
+      color: #EDE5D7;
+      border: 2px solid #EDE5D7;
+      font: 600 13px/1 "IBM Plex Mono", monospace;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+    }
+    .stage[data-theme="folk"] .ew-card__head {
+      padding: 8px 4px 4px;
+      border-bottom: 1px solid #C9BCA8;
+      justify-content: center;
+    }
+    .stage[data-theme="folk"] .ew-card--rare .ew-card__head { border-bottom-color: rgba(237, 229, 215, 0.2); }
+    .stage[data-theme="folk"] .ew-card__name {
+      font-family: "Fraunces", serif;
+      font-weight: 700;
+      font-size: 15.5px;
+    }
+    .stage[data-theme="folk"] .ew-card__kind { display: none; }
+    .stage[data-theme="folk"] .ew-card__body {
+      padding: 8px 5px;
+      font-size: 12.5px;
+      line-height: 1.42;
+      text-align: center;
+    }
+    .stage[data-theme="folk"] .ew-card__body strong { color: #B85636; }
+    .stage[data-theme="folk"] .ew-card--rare .ew-card__body strong { color: #EDE5D7; text-decoration: underline #B85636 2px; }
+    .stage[data-theme="folk"] .ew-card__foot {
+      padding: 4px 4px 1px;
+      border-top: 1px solid #C9BCA8;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 9px;
+      color: #6E665F;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="folk"] .ew-card--rare .ew-card__foot {
+      border-top-color: rgba(237, 229, 215, 0.18);
+      color: #A3ACB9;
+    }
+
+
+    /* =========================================================================
+       THEME 5: MOONLIT IRON & VIOLET NOCTURNE (Hollow Knight / Gris)
+       ========================================================================= */
+    .stage[data-theme="nocturne"] {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      color: #ECEAF4;
+    }
+    .stage[data-theme="nocturne"] .ew-vitals,
+    .stage[data-theme="nocturne"] .ew-wake-wrap,
+    .stage[data-theme="nocturne"] .ew-event {
+      background: rgba(24, 19, 36, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(236, 234, 244, 0.16);
+      border-radius: 4px;
+      box-shadow:
+        inset 0 1px 0 rgba(236, 234, 244, 0.22),
+        inset 0 0 0 1px rgba(201, 184, 255, 0.08),
+        0 14px 34px rgba(6, 4, 12, 0.74);
+    }
+    .stage[data-theme="nocturne"] .ew-vitals { padding: 10px 16px; }
+    .stage[data-theme="nocturne"] .ew-stat-divider {
+      width: 5px; height: 5px;
+      background: rgba(201, 184, 255, 0.45);
+      transform: rotate(45deg);
+    }
+    .stage[data-theme="nocturne"] .ew-stat__k {
+      font-family: "JetBrains Mono", monospace;
+      color: #9A92B2;
+    }
+    .stage[data-theme="nocturne"] .ew-stat__v {
+      font-family: "JetBrains Mono", monospace;
+      color: #ECEAF4;
+    }
+    .stage[data-theme="nocturne"] .ew-hp-pip {
+      background: #E0526F;
+      border-radius: 1px;
+      box-shadow: 0 0 7px rgba(224, 82, 111, 0.45);
+      transform: rotate(45deg);
+      width: 8px; height: 8px;
+      margin: 0 2px;
+    }
+    .stage[data-theme="nocturne"] .ew-hp-pip--empty {
+      background: rgba(154, 146, 178, 0.22);
+      box-shadow: none;
+    }
+    .stage[data-theme="nocturne"] .ew-insight-val {
+      color: #C9B8FF;
+      text-shadow: 0 0 10px rgba(201, 184, 255, 0.45);
+    }
+    .stage[data-theme="nocturne"] .ew-util-btn {
+      background: rgba(24, 19, 36, 0.82);
+      backdrop-filter: blur(10px);
+      color: #ECEAF4;
+      border: 1px solid rgba(236, 234, 244, 0.16);
+      border-radius: 4px;
+      padding: 8px 12px;
+      font: 600 11px/1 "Plus Jakarta Sans", sans-serif;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="nocturne"] .ew-util-btn:hover {
+      background: #231C35;
+      border-color: rgba(201, 184, 255, 0.55);
+      box-shadow: 0 0 16px rgba(201, 184, 255, 0.22);
+    }
+    .stage[data-theme="nocturne"] .ew-unread-dot {
+      background: #C9B8FF;
+      border-radius: 50%;
+      box-shadow: 0 0 8px #C9B8FF;
+    }
+
+    /* Nocturne Wake Bar */
+    .stage[data-theme="nocturne"] .ew-wake-wrap { padding: 11px 16px; }
+    .stage[data-theme="nocturne"] .ew-wake-label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #9A92B2;
+    }
+    .stage[data-theme="nocturne"] .ew-wake-stage {
+      font-family: "Cormorant Garamond", serif;
+      font-style: italic;
+      font-size: 16px;
+      font-weight: 600;
+      color: #C9B8FF;
+    }
+    .stage[data-theme="nocturne"] .ew-wake-pct {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: #ECEAF4;
+    }
+    .stage[data-theme="nocturne"] .ew-wake-track {
+      background: #0E0B14;
+      border: 1px solid rgba(236, 234, 244, 0.16);
+      height: 7px;
+      border-radius: 2px;
+    }
+    .stage[data-theme="nocturne"] .ew-wake-ticks i { background: rgba(236, 234, 244, 0.14); }
+    .stage[data-theme="nocturne"] .ew-wake-threshold { background: #E0526F; width: 1.5px; }
+    .stage[data-theme="nocturne"] .ew-wake-fill {
+      background: #C9B8FF;
+      box-shadow: 0 0 10px rgba(201, 184, 255, 0.45);
+    }
+    .stage[data-theme="nocturne"][data-wake-state="stirring"] .ew-wake-fill {
+      background: linear-gradient(90deg, #C9B8FF, #E89B62);
+      box-shadow: 0 0 14px rgba(232, 155, 98, 0.48);
+    }
+    .stage[data-theme="nocturne"][data-wake-state="stirring"] .ew-wake-stage { color: #E89B62; }
+    .stage[data-theme="nocturne"][data-wake-state="breaking"] .ew-wake-wrap {
+      border-color: rgba(224, 82, 111, 0.55);
+    }
+    .stage[data-theme="nocturne"][data-wake-state="breaking"] .ew-wake-fill {
+      background: linear-gradient(90deg, #E89B62, #E0526F);
+      box-shadow: 0 0 18px rgba(224, 82, 111, 0.65);
+    }
+    .stage[data-theme="nocturne"][data-wake-state="breaking"] .ew-wake-stage,
+    .stage[data-theme="nocturne"][data-wake-state="breaking"] .ew-wake-home {
+      color: #E0526F;
+    }
+    .stage[data-theme="nocturne"] .ew-wake-foot {
+      font-family: "JetBrains Mono", monospace;
+      color: #9A92B2;
+    }
+    .stage[data-theme="nocturne"] .ew-wake-home { color: #E89B62; }
+
+    /* Nocturne Event Dialog */
+    .stage[data-theme="nocturne"] .ew-event { padding: 20px 22px; }
+    .stage[data-theme="nocturne"] .ew-event__meta {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #9A92B2;
+      margin-bottom: 8px;
+    }
+    .stage[data-theme="nocturne"] .ew-event__thumb {
+      border: 1px solid rgba(236, 234, 244, 0.18);
+      border-radius: 3px;
+    }
+    .stage[data-theme="nocturne"] .ew-event__title {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: 28px;
+      font-weight: 600;
+      color: #ECEAF4;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(236, 234, 244, 0.18);
+    }
+    .stage[data-theme="nocturne"] .ew-event__prose {
+      font-size: 13.5px;
+      line-height: 1.62;
+      color: #C7C0DA;
+    }
+    .stage[data-theme="nocturne"] .ew-choice {
+      background: rgba(35, 28, 53, 0.58);
+      border: 1px solid rgba(236, 234, 244, 0.12);
+      border-left: 2px solid rgba(236, 234, 244, 0.28);
+      border-radius: 3px;
+      color: #ECEAF4;
+    }
+    .stage[data-theme="nocturne"] .ew-choice:hover {
+      background: #231C35;
+      border-color: rgba(201, 184, 255, 0.45);
+      border-left-color: #C9B8FF;
+      transform: translateY(-1px);
+      box-shadow: 0 0 18px rgba(201, 184, 255, 0.16);
+    }
+    .stage[data-theme="nocturne"] .ew-choice__num {
+      font-family: "Cormorant Garamond", serif;
+      font-style: italic;
+      font-size: 16px;
+      color: #C9B8FF;
+    }
+    .stage[data-theme="nocturne"] .ew-choice__sub { color: #9A92B2; }
+    .stage[data-theme="nocturne"] .ew-tag {
+      font-family: "JetBrains Mono", monospace;
+      border-radius: 2px;
+    }
+    .stage[data-theme="nocturne"] .ew-tag--gain {
+      background: rgba(201, 184, 255, 0.12);
+      border: 1px solid rgba(201, 184, 255, 0.4);
+      color: #C9B8FF;
+    }
+    .stage[data-theme="nocturne"] .ew-tag--risk {
+      background: rgba(224, 82, 111, 0.14);
+      border: 1px solid rgba(224, 82, 111, 0.45);
+      color: #E0526F;
+    }
+    .stage[data-theme="nocturne"] .ew-tag--warm {
+      background: rgba(232, 155, 98, 0.14);
+      border: 1px solid rgba(232, 155, 98, 0.45);
+      color: #E89B62;
+    }
+
+    /* Nocturne Battle Cards */
+    .stage[data-theme="nocturne"] .ew-card {
+      background: linear-gradient(180deg, rgba(201, 184, 255, 0.08), transparent 36%), #181324;
+      border: 1px solid rgba(236, 234, 244, 0.2);
+      border-radius: 4px;
+      padding: 7px;
+      box-shadow: inset 0 0 0 1px rgba(201, 184, 255, 0.08), 0 14px 32px rgba(6, 4, 12, 0.78);
+    }
+    .stage[data-theme="nocturne"] .ew-card:hover {
+      transform: translateY(-12px) scale(1.03);
+      border-color: #C9B8FF;
+      box-shadow: 0 20px 38px rgba(6, 4, 12, 0.85), 0 0 22px rgba(201, 184, 255, 0.28);
+    }
+    .stage[data-theme="nocturne"] .ew-card__art-wrap {
+      border: 1px solid rgba(236, 234, 244, 0.18);
+      border-radius: 2px;
+    }
+    .stage[data-theme="nocturne"] .ew-card__cost {
+      top: 6px; left: 6px;
+      width: 24px; height: 24px;
+      background: #0E0B14;
+      border: 1.5px solid #C9B8FF;
+      color: #ECEAF4;
+      font: 600 12px/1 "JetBrains Mono", monospace;
+      transform: rotate(45deg);
+      box-shadow: 0 0 12px rgba(201, 184, 255, 0.35);
+    }
+    .stage[data-theme="nocturne"] .ew-card__cost span { transform: rotate(-45deg); }
+    .stage[data-theme="nocturne"] .ew-card__head {
+      padding: 8px 4px 5px;
+      justify-content: center;
+      border-bottom: 1px solid rgba(236, 234, 244, 0.14);
+    }
+    .stage[data-theme="nocturne"] .ew-card__name {
+      font-family: "Cormorant Garamond", serif;
+      font-size: 19px;
+      font-weight: 600;
+      color: #ECEAF4;
+    }
+    .stage[data-theme="nocturne"] .ew-card__kind { display: none; }
+    .stage[data-theme="nocturne"] .ew-card__body {
+      padding: 8px 5px;
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.48;
+      color: #B4ACC8;
+    }
+    .stage[data-theme="nocturne"] .ew-card__body strong { color: #ECEAF4; font-family: "JetBrains Mono", monospace; }
+    .stage[data-theme="nocturne"] .ew-card--strike .ew-card__body strong { color: #E0526F; }
+    .stage[data-theme="nocturne"] .ew-card--rite .ew-card__body strong { color: #C9B8FF; }
+    .stage[data-theme="nocturne"] .ew-card__foot {
+      padding: 5px 4px 1px;
+      border-top: 1px solid rgba(236, 234, 244, 0.1);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9px;
+      color: #9A92B2;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="nocturne"] .ew-card--uncommon .ew-card__rarity { color: #C9B8FF; }
+    .stage[data-theme="nocturne"] .ew-card--rare .ew-card__rarity { color: #E89B62; }
+
+
+    /* =========================================================================
+       THEME 6: CARVED WALNUT & PAINTED GOUACHE (Wildfrost / Dorfromantik)
+       ========================================================================= */
+    .stage[data-theme="walnut"] {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      color: #F5EDE0;
+    }
+    .stage[data-theme="walnut"] .ew-vitals,
+    .stage[data-theme="walnut"] .ew-wake-wrap {
+      background: #4A3329;
+      border: 3px solid #2B1D17;
+      border-radius: 14px;
+      box-shadow:
+        inset 0 2px 0 #705040,
+        inset 0 -3px 0 #2B1D17,
+        0 5px 0 #2B1D17,
+        0 12px 24px rgba(24, 14, 10, 0.5);
+    }
+    .stage[data-theme="walnut"] .ew-vitals { padding: 9px 14px; }
+    .stage[data-theme="walnut"] .ew-stat-divider { background: #2B1D17; width: 2px; }
+    .stage[data-theme="walnut"] .ew-stat__k {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-weight: 700;
+      color: #E5D7C3;
+    }
+    .stage[data-theme="walnut"] .ew-stat__v {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 800;
+      color: #F5EDE0;
+    }
+    .stage[data-theme="walnut"] .ew-hp-pip {
+      background: #C93B4B;
+      border: 2px solid #2B1D17;
+      border-radius: 4px;
+      width: 12px; height: 12px;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28);
+    }
+    .stage[data-theme="walnut"] .ew-hp-pip--empty {
+      background: #2B1D17;
+      box-shadow: none;
+    }
+    .stage[data-theme="walnut"] .ew-insight-val { color: #8DD0D8; }
+
+    .stage[data-theme="walnut"] .ew-util-btn {
+      background: #705040;
+      color: #F5EDE0;
+      border: 2.5px solid #2B1D17;
+      border-radius: 10px;
+      padding: 9px 13px;
+      font: 700 12px/1 "Plus Jakarta Sans", sans-serif;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.22),
+        0 4px 0 #2B1D17,
+        0 8px 14px rgba(24, 14, 10, 0.38);
+    }
+    .stage[data-theme="walnut"] .ew-util-btn:hover {
+      transform: translateY(-2px);
+      background: #7E5B49;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.28),
+        0 6px 0 #2B1D17,
+        0 12px 18px rgba(24, 14, 10, 0.42);
+    }
+    .stage[data-theme="walnut"] .ew-util-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #2B1D17;
+    }
+    .stage[data-theme="walnut"] .ew-unread-dot {
+      background: #E86F42;
+      border: 2px solid #2B1D17;
+      border-radius: 50%;
+      width: 9px; height: 9px;
+      top: -3px; right: -3px;
+    }
+
+    /* Walnut Wake Bar */
+    .stage[data-theme="walnut"] .ew-wake-wrap { padding: 10px 15px; }
+    .stage[data-theme="walnut"] .ew-wake-label {
+      font-family: "Fraunces", serif;
+      font-weight: 700;
+      font-size: 14px;
+      color: #F5EDE0;
+    }
+    .stage[data-theme="walnut"] .ew-wake-stage {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #3F7A82;
+      color: #F5EDE0;
+      border: 2px solid #2B1D17;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="walnut"] .ew-wake-pct {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      font-size: 11px;
+      color: #E5D7C3;
+    }
+    .stage[data-theme="walnut"] .ew-wake-track {
+      background: #2B1D17;
+      border: 2px solid #2B1D17;
+      border-radius: 999px;
+      height: 13px;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
+    }
+    .stage[data-theme="walnut"] .ew-wake-ticks i { background: rgba(245, 237, 224, 0.16); }
+    .stage[data-theme="walnut"] .ew-wake-threshold { background: #F5EDE0; width: 2px; }
+    .stage[data-theme="walnut"] .ew-wake-fill {
+      background: #3F7A82;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25);
+    }
+    .stage[data-theme="walnut"][data-wake-state="stirring"] .ew-wake-fill {
+      background: repeating-linear-gradient(-45deg, #E86F42 0 8px, #D65E32 8px 16px);
+    }
+    .stage[data-theme="walnut"][data-wake-state="stirring"] .ew-wake-stage {
+      background: #E86F42; color: #2B1D17;
+    }
+    .stage[data-theme="walnut"][data-wake-state="breaking"] .ew-wake-fill {
+      background: #C93B4B;
+    }
+    .stage[data-theme="walnut"][data-wake-state="breaking"] .ew-wake-stage {
+      background: #C93B4B; color: #F5EDE0;
+    }
+    .stage[data-theme="walnut"] .ew-wake-foot {
+      font-family: "JetBrains Mono", monospace;
+      color: #E5D7C3;
+    }
+    .stage[data-theme="walnut"] .ew-wake-home {
+      background: #F5EDE0;
+      color: #2B1D17;
+      border: 2px solid #2B1D17;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-weight: 800;
+      font-size: 10.5px;
+    }
+    .stage[data-theme="walnut"][data-wake-state="breaking"] .ew-wake-home {
+      background: #C93B4B;
+      color: #F5EDE0;
+    }
+
+    /* Walnut Event Dialog */
+    .stage[data-theme="walnut"] .ew-event {
+      background: #4A3329;
+      border: 3px solid #2B1D17;
+      border-radius: 16px;
+      padding: 10px;
+      box-shadow:
+        inset 0 2px 0 #705040,
+        0 6px 0 #2B1D17,
+        0 18px 34px rgba(24, 14, 10, 0.55);
+    }
+    .stage[data-theme="walnut"] .ew-event__meta {
+      background: #2B1D17;
+      color: #E5D7C3;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .stage[data-theme="walnut"] .ew-event__inner {
+      background: #F5EDE0;
+      color: #2B1D17;
+      border: 2.5px solid #2B1D17;
+      border-radius: 10px;
+      padding: 14px 16px 16px;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), inset 0 -2px 0 #E5D7C3;
+    }
+    .stage[data-theme="walnut"] .ew-event__thumb {
+      border: 2.5px solid #2B1D17;
+      border-radius: 8px;
+    }
+    .stage[data-theme="walnut"] .ew-event__title {
+      font-family: "Fraunces", serif;
+      font-weight: 800;
+      font-size: 24px;
+      color: #2B1D17;
+    }
+    .stage[data-theme="walnut"] .ew-event__prose {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #4A3329;
+    }
+    .stage[data-theme="walnut"] .ew-choice {
+      background: #F5EDE0;
+      color: #2B1D17;
+      border: 2.5px solid #2B1D17;
+      border-radius: 10px;
+      box-shadow: 0 4px 0 #2B1D17;
+    }
+    .stage[data-theme="walnut"] .ew-choice:hover {
+      background: #E5D7C3;
+      transform: translateY(-2px);
+      box-shadow: inset 4px 0 0 #E86F42, 0 6px 0 #2B1D17;
+    }
+    .stage[data-theme="walnut"] .ew-choice:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #2B1D17;
+    }
+    .stage[data-theme="walnut"] .ew-choice__num {
+      background: #4A3329;
+      color: #F5EDE0;
+      width: 22px; height: 22px;
+      display: grid; place-items: center;
+      border-radius: 6px;
+      font: 800 11px/1 "JetBrains Mono", monospace;
+    }
+    .stage[data-theme="walnut"] .ew-choice__sub { color: #705040; }
+    .stage[data-theme="walnut"] .ew-tag {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 800;
+      border: 1.5px solid #2B1D17;
+      border-radius: 6px;
+    }
+    .stage[data-theme="walnut"] .ew-tag--gain { background: #3F7A82; color: #F5EDE0; }
+    .stage[data-theme="walnut"] .ew-tag--risk { background: #C93B4B; color: #F5EDE0; }
+    .stage[data-theme="walnut"] .ew-tag--warm { background: #E86F42; color: #2B1D17; }
+
+    /* Walnut Battle Cards */
+    .stage[data-theme="walnut"] .ew-card {
+      background: #4A3329;
+      border: 3px solid #2B1D17;
+      border-radius: 13px;
+      padding: 8px;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 5px 0 #2B1D17, 0 12px 22px rgba(24, 14, 10, 0.45);
+    }
+    .stage[data-theme="walnut"] .ew-card--uncommon { background: #3F7A82; }
+    .stage[data-theme="walnut"] .ew-card--rare { background: #E86F42; }
+    .stage[data-theme="walnut"] .ew-card:hover {
+      transform: translateY(-14px) scale(1.04);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 8px 0 #2B1D17, 0 20px 30px rgba(24, 14, 10, 0.55);
+    }
+    .stage[data-theme="walnut"] .ew-card__art-wrap {
+      background: #E5D7C3;
+      border: 2.5px solid #2B1D17;
+      border-radius: 8px;
+      box-shadow: inset 0 3px 6px rgba(43, 29, 23, 0.35);
+    }
+    .stage[data-theme="walnut"] .ew-card__cost {
+      top: -9px; left: -9px;
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      background: #E86F42;
+      color: #F5EDE0;
+      border: 3px solid #2B1D17;
+      font: 800 16px/1 "JetBrains Mono", monospace;
+      text-shadow: 0 1.5px 0 #2B1D17;
+      box-shadow: 0 3px 0 #2B1D17;
+    }
+    .stage[data-theme="walnut"] .ew-card__head {
+      background: #2B1D17;
+      color: #F5EDE0;
+      margin: -8px 6px 6px;
+      position: relative;
+      z-index: 2;
+      border-radius: 6px;
+      padding: 4px 8px;
+      justify-content: center;
+    }
+    .stage[data-theme="walnut"] .ew-card__name {
+      font-family: "Fraunces", serif;
+      font-weight: 700;
+      font-size: 14.5px;
+      color: #F5EDE0;
+    }
+    .stage[data-theme="walnut"] .ew-card__kind { display: none; }
+    .stage[data-theme="walnut"] .ew-card__body {
+      background: #F5EDE0;
+      color: #2B1D17;
+      border: 2px solid #2B1D17;
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    .stage[data-theme="walnut"] .ew-card__body strong {
+      font-family: "JetBrains Mono", monospace;
+      color: #C93B4B;
+    }
+    .stage[data-theme="walnut"] .ew-card--ward .ew-card__body strong,
+    .stage[data-theme="walnut"] .ew-card--rite .ew-card__body strong { color: #3F7A82; }
+    .stage[data-theme="walnut"] .ew-card__foot {
+      padding: 5px 4px 0;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9px;
+      font-weight: 700;
+      color: #F5EDE0;
+      text-transform: uppercase;
+      text-shadow: 0 1px 0 #2B1D17;
+    }
+
+
+    /* =========================================================================
+       THEME 7: WEATHERED GRANITE & HEARTH EMBER (Valheim / Elden Ring / GoW)
+       ========================================================================= */
+    .stage[data-theme="granite"] {
+      font-family: "Source Sans 3", sans-serif;
+      color: #E8E1D6;
+    }
+    .stage[data-theme="granite"] .ew-vitals,
+    .stage[data-theme="granite"] .ew-wake-wrap,
+    .stage[data-theme="granite"] .ew-event {
+      background: #1E1B1A;
+      border: 1px solid #433D39;
+      clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+      box-shadow:
+        inset 0 1px 0 rgba(232, 225, 214, 0.08),
+        inset 0 -2px 0 rgba(0, 0, 0, 0.55),
+        0 14px 32px rgba(0, 0, 0, 0.72);
+    }
+    .stage[data-theme="granite"] .ew-vitals { padding: 10px 16px; }
+    .stage[data-theme="granite"] .ew-stat-divider { background: #433D39; }
+    .stage[data-theme="granite"] .ew-stat__k {
+      font-family: "Cinzel", serif;
+      letter-spacing: 0.14em;
+      color: #968E85;
+    }
+    .stage[data-theme="granite"] .ew-stat__v {
+      font-family: "JetBrains Mono", monospace;
+      color: #E8E1D6;
+    }
+    .stage[data-theme="granite"] .ew-hp-pip {
+      background: #C84B28;
+      border: 1px solid #141211;
+      height: 8px;
+    }
+    .stage[data-theme="granite"] .ew-hp-pip--empty { background: #141211; border-color: #433D39; }
+    .stage[data-theme="granite"] .ew-insight-val { color: #E8E1D6; }
+
+    .stage[data-theme="granite"] .ew-util-btn {
+      background: #141211;
+      color: #968E85;
+      border: 1px solid #433D39;
+      clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+      padding: 9px 13px;
+      font: 600 10.5px/1 "Cinzel", serif;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="granite"] .ew-util-btn:hover {
+      background: #2B2725;
+      color: #E8E1D6;
+      border-color: #C84B28;
+      box-shadow: 0 0 14px rgba(200, 75, 40, 0.25);
+    }
+    .stage[data-theme="granite"] .ew-unread-dot {
+      background: #FF6B35;
+      box-shadow: 0 0 8px #FF6B35;
+      transform: rotate(45deg);
+    }
+
+    /* Granite Wake Bar */
+    .stage[data-theme="granite"] .ew-wake-wrap { padding: 11px 16px; }
+    .stage[data-theme="granite"] .ew-wake-label {
+      font-family: "Cinzel", serif;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #968E85;
+    }
+    .stage[data-theme="granite"] .ew-wake-stage {
+      font-family: "Cinzel", serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #968E85;
+    }
+    .stage[data-theme="granite"] .ew-wake-pct {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: #E8E1D6;
+    }
+    .stage[data-theme="granite"] .ew-wake-track {
+      background: #141211;
+      border: 1px solid #0B0A09;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85);
+      height: 10px;
+    }
+    .stage[data-theme="granite"] .ew-wake-ticks i { background: #433D39; }
+    .stage[data-theme="granite"] .ew-wake-threshold { background: #E8E1D6; width: 2px; }
+    .stage[data-theme="granite"] .ew-wake-fill { background: #544D47; }
+    .stage[data-theme="granite"][data-wake-state="stirring"] .ew-wake-fill {
+      background: linear-gradient(90deg, #433D39 0%, #C84B28 100%);
+      box-shadow: 0 0 10px rgba(200, 75, 40, 0.55);
+    }
+    .stage[data-theme="granite"][data-wake-state="stirring"] .ew-wake-stage { color: #C84B28; }
+    .stage[data-theme="granite"][data-wake-state="breaking"] .ew-wake-wrap { border-color: #C84B28; }
+    .stage[data-theme="granite"][data-wake-state="breaking"] .ew-wake-fill {
+      background: linear-gradient(90deg, #C84B28 0%, #FF6B35 100%);
+      box-shadow: 0 0 18px rgba(255, 107, 53, 0.65);
+    }
+    .stage[data-theme="granite"][data-wake-state="breaking"] .ew-wake-stage,
+    .stage[data-theme="granite"][data-wake-state="breaking"] .ew-wake-home { color: #FF6B35; }
+    .stage[data-theme="granite"] .ew-wake-foot {
+      font-family: "JetBrains Mono", monospace;
+      color: #968E85;
+    }
+
+    /* Granite Event Dialog */
+    .stage[data-theme="granite"] .ew-event { padding: 20px 22px; }
+    .stage[data-theme="granite"] .ew-event__meta {
+      font-family: "Cinzel", serif;
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #968E85;
+      margin-bottom: 8px;
+    }
+    .stage[data-theme="granite"] .ew-event__thumb {
+      border: 1px solid #433D39;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8);
+    }
+    .stage[data-theme="granite"] .ew-event__title {
+      font-family: "Cinzel", serif;
+      font-size: 21px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #E8E1D6;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #433D39;
+    }
+    .stage[data-theme="granite"] .ew-event__prose {
+      font-size: 14.5px;
+      line-height: 1.58;
+      color: rgba(232, 225, 214, 0.86);
+    }
+    .stage[data-theme="granite"] .ew-choice {
+      background: #2B2725;
+      color: #E8E1D6;
+      border: 1px solid #433D39;
+      border-left: 3px solid #433D39;
+    }
+    .stage[data-theme="granite"] .ew-choice:hover {
+      border-color: #C84B28;
+      border-left-color: #FF6B35;
+      box-shadow: 0 0 14px rgba(200, 75, 40, 0.22);
+    }
+    .stage[data-theme="granite"] .ew-choice__num {
+      font-family: "Cinzel", serif;
+      color: #968E85;
+    }
+    .stage[data-theme="granite"] .ew-choice__sub { color: #968E85; }
+    .stage[data-theme="granite"] .ew-tag {
+      font-family: "JetBrains Mono", monospace;
+      background: #141211;
+    }
+    .stage[data-theme="granite"] .ew-tag--gain { border: 1px solid #433D39; color: #E8E1D6; }
+    .stage[data-theme="granite"] .ew-tag--risk { border: 1px solid #C84B28; color: #FF6B35; }
+    .stage[data-theme="granite"] .ew-tag--warm { border: 1px solid #968E85; color: #E8E1D6; }
+
+    /* Granite Battle Cards */
+    .stage[data-theme="granite"] .ew-card {
+      background: #1E1B1A;
+      border: 1px solid #433D39;
+      padding: 8px;
+      clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
+      box-shadow: inset 0 1px 0 rgba(232, 225, 214, 0.08), 0 14px 28px rgba(0, 0, 0, 0.72);
+    }
+    .stage[data-theme="granite"] .ew-card--rare {
+      border-color: #C84B28;
+      box-shadow: inset 0 1px 0 rgba(255, 107, 53, 0.25), 0 0 16px rgba(200, 75, 40, 0.28);
+    }
+    .stage[data-theme="granite"] .ew-card:hover {
+      transform: translateY(-12px) scale(1.03);
+      border-color: #FF6B35;
+      box-shadow: 0 20px 36px rgba(0, 0, 0, 0.8), 0 0 20px rgba(200, 75, 40, 0.35);
+    }
+    .stage[data-theme="granite"] .ew-card__art-wrap {
+      background: #141211;
+      border: 1px solid #0B0A09;
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85);
+    }
+    .stage[data-theme="granite"] .ew-card__cost {
+      top: 4px; left: 4px;
+      width: 28px; height: 28px;
+      background: #141211;
+      border: 1.5px solid #C84B28;
+      color: #E8E1D6;
+      font: 700 14px/1 "JetBrains Mono", monospace;
+      clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+    }
+    .stage[data-theme="granite"] .ew-card__head {
+      padding: 8px 4px 5px;
+      justify-content: center;
+      border-bottom: 1px solid #433D39;
+    }
+    .stage[data-theme="granite"] .ew-card__name {
+      font-family: "Cinzel", serif;
+      font-size: 13.5px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #E8E1D6;
+    }
+    .stage[data-theme="granite"] .ew-card__kind { display: none; }
+    .stage[data-theme="granite"] .ew-card__body {
+      padding: 8px 4px;
+      text-align: center;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #968E85;
+    }
+    .stage[data-theme="granite"] .ew-card__body strong { color: #E8E1D6; font-family: "JetBrains Mono", monospace; }
+    .stage[data-theme="granite"] .ew-card__body em { color: #FF6B35; }
+    .stage[data-theme="granite"] .ew-card__foot {
+      padding: 5px 4px 1px;
+      border-top: 1px solid #433D39;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9px;
+      color: #968E85;
+      text-transform: uppercase;
+    }
+    .stage[data-theme="granite"] .ew-card--rare .ew-card__rarity { color: #FF6B35; }
+
+
+    /* =========================================================================
+       THEME 8: CRISP TACTICAL COLOR-BLOCK (Bad North / Balatro / Into the Breach)
+       ========================================================================= */
+    .stage[data-theme="tactical"] {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      color: #F8FAFC;
+    }
+    .stage[data-theme="tactical"] .ew-vitals,
+    .stage[data-theme="tactical"] .ew-wake-wrap,
+    .stage[data-theme="tactical"] .ew-event {
+      background: #161922;
+      border: 2px solid rgba(248, 250, 252, 0.14);
+      border-radius: 14px;
+      box-shadow: 0 5px 0 #0B0D13, 0 14px 28px rgba(0, 0, 0, 0.48);
+    }
+    .stage[data-theme="tactical"] .ew-vitals { padding: 9px 14px; }
+    .stage[data-theme="tactical"] .ew-stat-divider { background: rgba(248, 250, 252, 0.12); }
+    .stage[data-theme="tactical"] .ew-stat__k {
+      font-family: "Outfit", sans-serif;
+      font-weight: 800;
+      color: #94A3B8;
+    }
+    .stage[data-theme="tactical"] .ew-stat__v {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 800;
+      color: #F8FAFC;
+    }
+    .stage[data-theme="tactical"] .ew-hp-pip {
+      background: #FF3B5C;
+      border-radius: 3px;
+      width: 11px; height: 11px;
+    }
+    .stage[data-theme="tactical"] .ew-hp-pip--empty { background: #232838; }
+    .stage[data-theme="tactical"] .ew-insight-val {
+      background: #2563EB;
+      color: #F8FAFC;
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    .stage[data-theme="tactical"] .ew-util-btn {
+      background: #232838;
+      color: #F8FAFC;
+      border: 2px solid rgba(248, 250, 252, 0.16);
+      border-radius: 11px;
+      padding: 9px 13px;
+      font: 800 11.5px/1 "Outfit", sans-serif;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      box-shadow: 0 4px 0 #0B0D13, 0 8px 16px rgba(0, 0, 0, 0.35);
+    }
+    .stage[data-theme="tactical"] .ew-util-btn:hover {
+      transform: translateY(-2px);
+      background: #2563EB;
+      border-color: rgba(248, 250, 252, 0.35);
+      box-shadow: 0 6px 0 #153A8A, 0 10px 18px rgba(0, 0, 0, 0.4);
+    }
+    .stage[data-theme="tactical"] .ew-util-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0B0D13;
+    }
+    .stage[data-theme="tactical"] .ew-unread-dot {
+      background: #FF9F1C;
+      border-radius: 50%;
+      width: 8px; height: 8px;
+      top: -2px; right: -2px;
+    }
+
+    /* Tactical Wake Bar */
+    .stage[data-theme="tactical"] .ew-wake-wrap { padding: 11px 15px; }
+    .stage[data-theme="tactical"] .ew-wake-label {
+      font-family: "Outfit", sans-serif;
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #94A3B8;
+    }
+    .stage[data-theme="tactical"] .ew-wake-stage {
+      font-family: "Outfit", sans-serif;
+      font-weight: 800;
+      font-size: 10.5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #2563EB;
+      color: #F8FAFC;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .stage[data-theme="tactical"] .ew-wake-pct {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 800;
+      font-size: 12px;
+    }
+    .stage[data-theme="tactical"] .ew-wake-track {
+      background: #232838;
+      border-radius: 999px;
+      height: 12px;
+    }
+    .stage[data-theme="tactical"] .ew-wake-ticks i { background: rgba(22, 25, 34, 0.55); width: 2px; }
+    .stage[data-theme="tactical"] .ew-wake-threshold { background: #F8FAFC; width: 2.5px; }
+    .stage[data-theme="tactical"] .ew-wake-fill { background: #2563EB; }
+    .stage[data-theme="tactical"][data-wake-state="stirring"] .ew-wake-fill {
+      background: repeating-linear-gradient(-45deg, #FF9F1C 0 8px, #E68A0D 8px 16px);
+    }
+    .stage[data-theme="tactical"][data-wake-state="stirring"] .ew-wake-stage {
+      background: #FF9F1C; color: #161922;
+    }
+    .stage[data-theme="tactical"][data-wake-state="breaking"] .ew-wake-wrap {
+      border-color: #FF3B5C;
+      box-shadow: 0 5px 0 #7A1427, 0 0 0 4px rgba(255, 59, 92, 0.3);
+    }
+    .stage[data-theme="tactical"][data-wake-state="breaking"] .ew-wake-fill { background: #FF3B5C; }
+    .stage[data-theme="tactical"][data-wake-state="breaking"] .ew-wake-stage { background: #FF3B5C; color: #F8FAFC; }
+    .stage[data-theme="tactical"] .ew-wake-foot {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      color: #94A3B8;
+    }
+    .stage[data-theme="tactical"] .ew-wake-home { color: #2EE59D; }
+    .stage[data-theme="tactical"][data-wake-state="breaking"] .ew-wake-home { color: #FF3B5C; }
+
+    /* Tactical Event Dialog */
+    .stage[data-theme="tactical"] .ew-event { padding: 18px 20px; }
+    .stage[data-theme="tactical"] .ew-event__meta {
+      display: inline-block;
+      background: #2563EB;
+      color: #F8FAFC;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-family: "Outfit", sans-serif;
+      font-weight: 800;
+      font-size: 10.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .stage[data-theme="tactical"] .ew-event__thumb {
+      border-radius: 10px;
+      border: 2px solid rgba(248, 250, 252, 0.12);
+    }
+    .stage[data-theme="tactical"] .ew-event__title {
+      font-family: "Outfit", sans-serif;
+      font-weight: 800;
+      font-size: 24px;
+      letter-spacing: -0.02em;
+      color: #F8FAFC;
+    }
+    .stage[data-theme="tactical"] .ew-event__prose {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #CBD5E1;
+    }
+    .stage[data-theme="tactical"] .ew-choice {
+      background: #232838;
+      color: #F8FAFC;
+      border: 2px solid rgba(248, 250, 252, 0.12);
+      border-left: 5px solid #2EE59D;
+      border-radius: 11px;
+      box-shadow: 0 4px 0 #0B0D13;
+    }
+    .stage[data-theme="tactical"] .ew-choice--insight { border-left-color: #FF9F1C; }
+    .stage[data-theme="tactical"] .ew-choice--risk { border-left-color: #FF3B5C; }
+    .stage[data-theme="tactical"] .ew-choice:hover {
+      transform: translateY(-2px);
+      background: #2B3145;
+      border-color: rgba(248, 250, 252, 0.28);
+      box-shadow: 0 6px 0 #0B0D13;
+    }
+    .stage[data-theme="tactical"] .ew-choice:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0B0D13;
+    }
+    .stage[data-theme="tactical"] .ew-choice__num {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 800;
+      color: #94A3B8;
+    }
+    .stage[data-theme="tactical"] .ew-choice__sub { color: #94A3B8; }
+    .stage[data-theme="tactical"] .ew-tag {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 800;
+      border-radius: 7px;
+      padding: 3px 8px;
+    }
+    .stage[data-theme="tactical"] .ew-tag--gain { background: #2EE59D; color: #161922; }
+    .stage[data-theme="tactical"] .ew-tag--risk { background: #FF3B5C; color: #F8FAFC; }
+    .stage[data-theme="tactical"] .ew-tag--warm { background: #FF9F1C; color: #161922; }
+
+    /* Tactical Battle Cards */
+    .stage[data-theme="tactical"] .ew-card {
+      background: #161922;
+      border: 2.5px solid #94A3B8;
+      border-radius: 15px;
+      padding: 9px;
+      box-shadow: 0 5px 0 #475569, 0 12px 24px rgba(0, 0, 0, 0.48);
+    }
+    .stage[data-theme="tactical"] .ew-card--uncommon {
+      border-color: #2EE59D;
+      box-shadow: 0 5px 0 #147A53, 0 12px 24px rgba(0, 0, 0, 0.48);
+    }
+    .stage[data-theme="tactical"] .ew-card--rare {
+      border-color: #2563EB;
+      box-shadow: 0 5px 0 #153A8A, 0 12px 24px rgba(0, 0, 0, 0.48);
+    }
+    .stage[data-theme="tactical"] .ew-card:hover {
+      transform: translateY(-12px) scale(1.04);
+    }
+    .stage[data-theme="tactical"] .ew-card__art-wrap {
+      border-radius: 10px;
+      border: 2px solid rgba(248, 250, 252, 0.14);
+      background: #232838;
+    }
+    .stage[data-theme="tactical"] .ew-card__cost {
+      top: -9px; left: -9px;
+      width: 34px; height: 34px;
+      border-radius: 10px;
+      background: #2563EB;
+      color: #F8FAFC;
+      border: 2.5px solid #161922;
+      font: 800 17px/1 "JetBrains Mono", monospace;
+      box-shadow: 0 3px 0 #153A8A;
+    }
+    .stage[data-theme="tactical"] .ew-card__head {
+      padding: 8px 2px 6px;
+      justify-content: center;
+    }
+    .stage[data-theme="tactical"] .ew-card__name {
+      font-family: "Outfit", sans-serif;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+      color: #F8FAFC;
+    }
+    .stage[data-theme="tactical"] .ew-card__kind { display: none; }
+    .stage[data-theme="tactical"] .ew-card__body {
+      background: #232838;
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.42;
+      color: #F8FAFC;
+    }
+    .stage[data-theme="tactical"] .ew-card__body strong { font-family: "JetBrains Mono", monospace; color: #2EE59D; }
+    .stage[data-theme="tactical"] .ew-card--strike .ew-card__body strong { color: #FF3B5C; }
+    .stage[data-theme="tactical"] .ew-card--rite .ew-card__body strong { color: #60A5FA; }
+    .stage[data-theme="tactical"] .ew-card__foot {
+      padding: 6px 2px 0;
+      font-family: "Outfit", sans-serif;
+      font-weight: 800;
+      font-size: 9.5px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #94A3B8;
+    }
+    .stage[data-theme="tactical"] .ew-card--uncommon .ew-card__rarity { color: #2EE59D; }
+    .stage[data-theme="tactical"] .ew-card--rare .ew-card__rarity { color: #60A5FA; }
+
+
+    /* =========================================================================
+       BASELINE: CURRENT EVERWAKE (Dark Forest Slate & Antique Gold)
+       ========================================================================= */
+    .stage[data-theme="baseline"] {
+      font-family: "Instrument Sans", sans-serif;
+      color: #e5dcc5;
+    }
+    .stage[data-theme="baseline"] .ew-vitals,
+    .stage[data-theme="baseline"] .ew-wake-wrap,
+    .stage[data-theme="baseline"] .ew-event {
+      background: linear-gradient(180deg, #1d2621 0%, #121916 100%);
+      border: 1px solid rgba(196, 163, 86, 0.42);
+      border-radius: 5px;
+      box-shadow:
+        inset 0 1px 0 rgba(244, 235, 212, 0.11),
+        inset 0 0 0 3px #111714,
+        inset 0 0 0 4px rgba(196, 163, 86, 0.22),
+        0 8px 22px rgba(0, 0, 0, 0.55);
+    }
+    .stage[data-theme="baseline"] .ew-vitals { padding: 10px 14px; }
+    .stage[data-theme="baseline"] .ew-stat-divider { background: rgba(160, 172, 165, 0.2); }
+    .stage[data-theme="baseline"] .ew-stat__k { color: #a0aca5; }
+    .stage[data-theme="baseline"] .ew-stat__v { color: #f4ebd4; }
+    .stage[data-theme="baseline"] .ew-hp-pip {
+      background: #8ec48a;
+      border-radius: 2px;
+    }
+    .stage[data-theme="baseline"] .ew-hp-pip--empty { background: #232f29; }
+    .stage[data-theme="baseline"] .ew-insight-val { color: #9ed4cc; }
+
+    .stage[data-theme="baseline"] .ew-util-btn {
+      background: linear-gradient(135deg, #24302a 0 46%, #1b241f 46%);
+      color: #f4ebd4;
+      border: 1px solid rgba(196, 163, 86, 0.42);
+      border-radius: 4px;
+      padding: 9px 12px;
+      font: 600 12px/1 "Instrument Sans", sans-serif;
+      box-shadow: 0 2px 0 #080d0b, 0 4px 10px rgba(0, 0, 0, 0.45);
+    }
+    .stage[data-theme="baseline"] .ew-util-btn:hover { border-color: #e8cb84; }
+    .stage[data-theme="baseline"] .ew-unread-dot { background: #e8cb84; border-radius: 50%; }
+
+    .stage[data-theme="baseline"] .ew-wake-wrap { padding: 11px 15px; }
+    .stage[data-theme="baseline"] .ew-wake-label { color: #a0aca5; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; }
+    .stage[data-theme="baseline"] .ew-wake-stage { color: #e8cb84; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+    .stage[data-theme="baseline"] .ew-wake-pct { color: #e5dcc5; font-size: 11px; }
+    .stage[data-theme="baseline"] .ew-wake-track { background: #0b110f; border: 1px solid rgba(196, 163, 86, 0.3); border-radius: 2px; }
+    .stage[data-theme="baseline"] .ew-wake-ticks i { background: rgba(196, 163, 86, 0.2); }
+    .stage[data-theme="baseline"] .ew-wake-threshold { background: #e0604e; }
+    .stage[data-theme="baseline"] .ew-wake-fill { background: linear-gradient(90deg, #74ada5, #c4a356); }
+    .stage[data-theme="baseline"][data-wake-state="stirring"] .ew-wake-fill { background: linear-gradient(90deg, #c4a356, #eab868); }
+    .stage[data-theme="baseline"][data-wake-state="breaking"] .ew-wake-fill { background: #e0604e; }
+    .stage[data-theme="baseline"][data-wake-state="breaking"] .ew-wake-stage,
+    .stage[data-theme="baseline"][data-wake-state="breaking"] .ew-wake-home { color: #e0604e; }
+    .stage[data-theme="baseline"] .ew-wake-foot { color: #a0aca5; }
+
+    .stage[data-theme="baseline"] .ew-event { padding: 18px 20px; }
+    .stage[data-theme="baseline"] .ew-event__meta {
+      color: #c4a356;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .stage[data-theme="baseline"] .ew-event__thumb { border: 1px solid rgba(196, 163, 86, 0.35); border-radius: 4px; }
+    .stage[data-theme="baseline"] .ew-event__title {
+      font-family: "Crimson Text", Georgia, serif;
+      font-size: 25px;
+      color: #fff6de;
+    }
+    .stage[data-theme="baseline"] .ew-event__prose { font-size: 14px; line-height: 1.55; color: #e5dcc5; }
+    .stage[data-theme="baseline"] .ew-choice {
+      background: linear-gradient(135deg, #24302a 0 46%, #1b241f 46%);
+      border: 1px solid rgba(196, 163, 86, 0.32);
+      border-radius: 4px;
+      color: #f4ebd4;
+    }
+    .stage[data-theme="baseline"] .ew-choice:hover { border-color: #e8cb84; }
+    .stage[data-theme="baseline"] .ew-choice__num { color: #c4a356; font-family: "Crimson Text", serif; }
+    .stage[data-theme="baseline"] .ew-choice__sub { color: #a0aca5; }
+    .stage[data-theme="baseline"] .ew-tag { border-radius: 4px; }
+    .stage[data-theme="baseline"] .ew-tag--gain { background: rgba(116, 173, 165, 0.16); color: #9ed4cc; border: 1px solid rgba(116, 173, 165, 0.35); }
+    .stage[data-theme="baseline"] .ew-tag--risk { background: #2a1614; color: #f0b9a8; border: 1px solid #8a4a3c; }
+    .stage[data-theme="baseline"] .ew-tag--warm { background: rgba(196, 163, 86, 0.16); color: #e8cb84; border: 1px solid rgba(196, 163, 86, 0.35); }
+
+    .stage[data-theme="baseline"] .ew-card {
+      background: linear-gradient(180deg, #101714, #151f1b);
+      border: 1px solid rgba(201, 169, 92, 0.45);
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.72);
+    }
+    .stage[data-theme="baseline"] .ew-card:hover {
+      transform: translateY(-10px);
+      border-color: #e8cb84;
+    }
+    .stage[data-theme="baseline"] .ew-card__cost {
+      top: 8px; left: 8px;
+      width: 24px; height: 24px;
+      background: linear-gradient(135deg, #2b3831, #111815);
+      border: 1.5px solid #e8cb84;
+      color: #fff6dc;
+      font: 700 13px/1 "Crimson Text", serif;
+      transform: rotate(45deg);
+    }
+    .stage[data-theme="baseline"] .ew-card__cost span { transform: rotate(-45deg); }
+    .stage[data-theme="baseline"] .ew-card__head {
+      background: linear-gradient(90deg, #141d19, #222e28);
+      border-top: 1px solid #c9a95c;
+      border-bottom: 1px solid #c9a95c;
+      padding: 5px 10px;
+    }
+    .stage[data-theme="baseline"] .ew-card__name {
+      font-family: "Crimson Text", serif;
+      font-size: 16px;
+      color: #f6ebd0;
+    }
+    .stage[data-theme="baseline"] .ew-card__kind { font-size: 9px; color: #a0aca5; text-transform: uppercase; }
+    .stage[data-theme="baseline"] .ew-card__body {
+      padding: 9px 10px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #ded6c0;
+    }
+    .stage[data-theme="baseline"] .ew-card__body strong { color: #e8cb84; }
+    .stage[data-theme="baseline"] .ew-card__foot {
+      background: #0c1210;
+      padding: 5px 10px;
+      font-size: 9.5px;
+      color: #a0aca5;
+      text-transform: uppercase;
+      border-bottom: 3px solid #7ea87e;
+    }
+    .stage[data-theme="baseline"] .ew-card--rare .ew-card__foot { border-bottom-color: #9d84c4; }
+    .stage[data-theme="baseline"] .ew-card--common .ew-card__foot { border-bottom-color: #a4ada7; }
+
+    /* =========================================================================
+       DESIGN DNA PANEL (Below the Live Stage)
+       ========================================================================= */
+    .dna-panel {
+      max-width: 1320px;
+      margin: 18px auto 48px;
+      padding: 0 20px;
+    }
+    .dna-card {
+      background: #14161b;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 1fr;
+      gap: 24px;
+    }
+    .dna-card h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      color: #fff;
+    }
+    .dna-card p {
+      margin: 0 0 10px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #a9b1bf;
+    }
+    .dna-kicker {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #778094;
+      margin-bottom: 8px;
+    }
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .swatch {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      padding: 6px;
+      cursor: pointer;
+      text-align: left;
+      color: inherit;
+      transition: border-color 120ms ease;
+    }
+    .swatch:hover { border-color: rgba(255, 255, 255, 0.35); }
+    .swatch__chip {
+      height: 26px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .swatch__name {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #dce1ea;
+    }
+    .swatch__hex {
+      display: block;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 10px;
+      color: #8b93a3;
+    }
+    .dna-list {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #b4bcc9;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #fff;
+      color: #111318;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font: 600 12px/1 "IBM Plex Mono", monospace;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 150ms ease, transform 150ms ease;
+      z-index: 200;
+    }
+    .toast.is-shown { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 1060px) {
+      .ew-hud-top { grid-template-columns: 1fr; }
+      .ew-vitals, .ew-wake-wrap, .ew-utilities { justify-self: stretch; }
+      .ew-center-grid { grid-template-columns: 1fr; }
+      .ew-hand-area { align-items: stretch; }
+      .ew-hand { justify-content: flex-start; }
+      .dna-card { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="studio-bar">
+    <div class="studio-brand">
+      <h1>Everwake UI Lab</h1>
+      <span>8 Art Directions vs. Current Baseline</span>
+    </div>
+
+    <nav class="theme-tabs" role="tablist" aria-label="UI Art Directions">
+      <button class="theme-tab" role="tab" aria-selected="false" data-pick="folio">
+        <span class="theme-tab__dot" style="background:#F3EEE4; box-shadow: inset 0 0 0 3px #2D5368;"></span>
+        01 · Survey Folio
+      </button>
+      <button class="theme-tab" role="tab" aria-selected="false" data-pick="woodcut">
+        <span class="theme-tab__dot" style="background:#D9381E; box-shadow: inset 0 0 0 2px #161513;"></span>
+        02 · Soot &amp; Vermilion
+      </button>
+      <button class="theme-tab" role="tab" aria-selected="false" data-pick="frostline">
+        <span class="theme-tab__dot" style="background:#161D27; box-shadow: inset 0 0 0 2.5px #7DD3FC;"></span>
+        03 · Frostline
+      </button>
+      <button class="theme-tab" role="tab" aria-selected="false" data-pick="folk">
+        <span class="theme-tab__dot" style="background:#B85636; box-shadow: inset 0 0 0 2px #1D2332;"></span>
+        04 · Kiln &amp; Bone
+      </button>
+      <button class="theme-tab" role="tab" aria-selected="true" data-pick="nocturne">
+        <span class="theme-tab__dot" style="background:#181324; box-shadow: inset 0 0 0 2.5px #C9B8FF;"></span>
+        05 · Moonlit Nocturne
+      </button>
+      <button class="theme-tab" role="tab" aria-selected="false" data-pick="walnut">
+        <span class="theme-tab__dot" style="background:#4A3329; box-shadow: inset 0 0 0 2.5px #E86F42;"></span>
+        06 · Walnut &amp; Gouache
+      </button>
+      <button class="theme-tab" role="tab" aria-selected="false" data-pick="granite">
+        <span class="theme-tab__dot" style="background:#1E1B1A; box-shadow: inset 0 0 0 2.5px #FF6B35;"></span>
+        07 · Granite &amp; Ember
+      </button>
+      <button class="theme-tab" role="tab" aria-selected="false" data-pick="tactical">
+        <span class="theme-tab__dot" style="background:#2563EB; box-shadow: inset 0 0 0 2px #161922;"></span>
+        08 · Tactical Block
+      </button>
+      <button class="theme-tab theme-tab--baseline" role="tab" aria-selected="false" data-pick="baseline">
+        <span class="theme-tab__dot" style="background:#18211d; box-shadow: inset 0 0 0 2px #c4a356;"></span>
+        Current
+      </button>
+    </nav>
+
+    <div class="studio-controls">
+      <label>
+        Wake
+        <input id="wake-slider" type="range" min="10" max="96" value="62">
+      </label>
+      <div class="wake-presets">
+        <button type="button" class="wake-preset" data-wake="26">Calm</button>
+        <button type="button" class="wake-preset is-active" data-wake="62">Stirring</button>
+        <button type="button" class="wake-preset" data-wake="88">Breaking</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <section id="stage" class="stage" data-theme="folio" data-wake-state="stirring" aria-label="Interactive Everwake UI mockup">
+      <div class="stage__hex-overlay" aria-hidden="true"></div>
+
+      <!-- TOP HUD ROW -->
+      <div class="ew-hud-top">
+        <!-- Left: Vitals -->
+        <div class="ew-vitals grain-overlay">
+          <div class="ew-hp-group">
+            <div class="ew-stat">
+              <span class="ew-stat__k">Health</span>
+              <span class="ew-stat__v">16/22</span>
+            </div>
+            <div class="ew-hp-pips" aria-hidden="true">
+              <i class="ew-hp-pip"></i>
+              <i class="ew-hp-pip"></i>
+              <i class="ew-hp-pip"></i>
+              <i class="ew-hp-pip"></i>
+              <i class="ew-hp-pip"></i>
+              <i class="ew-hp-pip ew-hp-pip--empty"></i>
+              <i class="ew-hp-pip ew-hp-pip--empty"></i>
+            </div>
+          </div>
+          <span class="ew-stat-divider" aria-hidden="true"></span>
+          <div class="ew-stat">
+            <span class="ew-stat__k">Turn</span>
+            <span class="ew-stat__v">07</span>
+          </div>
+          <span class="ew-stat-divider" aria-hidden="true"></span>
+          <div class="ew-stat">
+            <span class="ew-stat__k">Insight</span>
+            <span class="ew-stat__v ew-insight-val">◆ 04</span>
+          </div>
+        </div>
+
+        <!-- Center: The Wake Bar -->
+        <div class="ew-wake-wrap grain-overlay">
+          <div class="ew-wake-head">
+            <div class="ew-wake-title-group">
+              <span class="ew-wake-label">The Wake</span>
+              <span id="wake-stage-label" class="ew-wake-stage">Stirring</span>
+            </div>
+            <span id="wake-pct-label" class="ew-wake-pct">62%</span>
+          </div>
+          <div class="ew-wake-track">
+            <div id="wake-fill" class="ew-wake-fill" style="width: 62%;"></div>
+            <div class="ew-wake-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="ew-wake-threshold" title="Breaking threshold (75%)"></div>
+          </div>
+          <div class="ew-wake-foot">
+            <span>Outer Wilds · Hex 03,11</span>
+            <span id="wake-home-label" class="ew-wake-home">Home · 4 turns</span>
+          </div>
+        </div>
+
+        <!-- Right: Pack, Log, Menu -->
+        <div class="ew-utilities">
+          <button type="button" class="ew-util-btn" data-toast="Opened Pack (5/8 slots)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+            Pack
+          </button>
+          <button type="button" class="ew-util-btn" data-toast="Opened Expedition Log (2 unread)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5Z"/><path d="M8 7h8M8 11h6"/></svg>
+            Log
+            <span class="ew-unread-dot" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="ew-util-btn" data-toast="Opened World &amp; Settings Menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            Menu
+          </button>
+        </div>
+      </div>
+
+      <!-- CENTER CONTENT: SITE EVENT + BATTLE HAND -->
+      <div class="ew-center-grid">
+        <!-- Site / Event Dialog -->
+        <article class="ew-event grain-overlay" aria-labelledby="event-title">
+          <div class="ew-event__meta">Site 04 · Anomaly · Sunken Cairn</div>
+          <div class="ew-event__inner">
+            <img class="ew-event__thumb" src="../assets/banners/anomalyHollowLight.webp" alt="Hollow Light Cairn scene" onerror="this.style.display='none'">
+            <h2 id="event-title" class="ew-event__title">The Hollow Light</h2>
+            <p class="ew-event__prose">
+              A pale column of cold light hums above a ring of mossy standing stones. Your lantern dims in its presence, yet the air tastes of clear frost and half-remembered roads.
+            </p>
+            <div class="ew-event__choices">
+              <button type="button" class="ew-choice ew-choice--insight" data-toast="Chose: Study the stone markings (+2 Insight, +10 Wake)">
+                <div class="ew-choice__left">
+                  <span class="ew-choice__num">I.</span>
+                  <div class="ew-choice__text">
+                    <span class="ew-choice__label">Trace the weathered markings</span>
+                    <span class="ew-choice__sub">Copy the warden cipher into your log.</span>
+                  </div>
+                </div>
+                <div class="ew-choice__tags">
+                  <span class="ew-tag ew-tag--gain">+2 Insight</span>
+                  <span class="ew-tag ew-tag--risk">+10 Wake</span>
+                </div>
+              </button>
+
+              <button type="button" class="ew-choice ew-choice--risk" data-toast="Chose: Reach into the light (Relic, -4 HP)">
+                <div class="ew-choice__left">
+                  <span class="ew-choice__num">II.</span>
+                  <div class="ew-choice__text">
+                    <span class="ew-choice__label">Reach into the pillar</span>
+                    <span class="ew-choice__sub">Draw out whatever rests at its core.</span>
+                  </div>
+                </div>
+                <div class="ew-choice__tags">
+                  <span class="ew-tag ew-tag--warm">Relic</span>
+                  <span class="ew-tag ew-tag--risk">-4 HP</span>
+                </div>
+              </button>
+
+              <button type="button" class="ew-choice" data-toast="Chose: Leave a cairn stone (-6 Wake)">
+                <div class="ew-choice__left">
+                  <span class="ew-choice__num">III.</span>
+                  <div class="ew-choice__text">
+                    <span class="ew-choice__label">Set a stone and move on</span>
+                    <span class="ew-choice__sub">Keep your lantern hooded and quiet.</span>
+                  </div>
+                </div>
+                <div class="ew-choice__tags">
+                  <span class="ew-tag ew-tag--gain">-6 Wake</span>
+                </div>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Battle Cards Hand -->
+        <div class="ew-hand-area">
+          <div class="ew-hand-label">Battle Hand · 3 / 3 Energy</div>
+          <div class="ew-hand">
+            <!-- Card 1: Strike / Uncommon -->
+            <div class="ew-card ew-card--strike ew-card--uncommon grain-overlay" tabindex="0" data-toast="Played: Cleave (2 Energy)">
+              <div class="ew-card__art-wrap">
+                <div class="ew-card__cost"><span>2</span></div>
+                <img class="ew-card__art" src="../assets/cards/cleave.webp" alt="Cleave card art" onerror="this.style.background='linear-gradient(135deg,#5f2a20,#18211d)'">
+              </div>
+              <div class="ew-card__head">
+                <h3 class="ew-card__name">Cleave</h3>
+                <span class="ew-card__kind">Strike</span>
+              </div>
+              <div class="ew-card__body">
+                Deal <strong>9</strong> damage to all foes. <em>Loud.</em>
+              </div>
+              <div class="ew-card__foot">
+                <span>Strike</span>
+                <span class="ew-card__rarity">◆ Uncommon</span>
+              </div>
+            </div>
+
+            <!-- Card 2: Ward / Common -->
+            <div class="ew-card ew-card--ward ew-card--common grain-overlay" tabindex="0" data-toast="Played: Bulwark (1 Energy)">
+              <div class="ew-card__art-wrap">
+                <div class="ew-card__cost"><span>1</span></div>
+                <img class="ew-card__art" src="../assets/cards/bulwark.webp" alt="Bulwark card art" onerror="this.style.background='linear-gradient(135deg,#263c4d,#18211d)'">
+              </div>
+              <div class="ew-card__head">
+                <h3 class="ew-card__name">Bulwark</h3>
+                <span class="ew-card__kind">Ward</span>
+              </div>
+              <div class="ew-card__body">
+                Gain <strong>8</strong> Block. Retain up to <strong>4</strong> Block next turn.
+              </div>
+              <div class="ew-card__foot">
+                <span>Ward</span>
+                <span class="ew-card__rarity">• Common</span>
+              </div>
+            </div>
+
+            <!-- Card 3: Rite / Rare -->
+            <div class="ew-card ew-card--rite ew-card--rare grain-overlay" tabindex="0" data-toast="Played: Cairn (1 Energy)">
+              <div class="ew-card__art-wrap">
+                <div class="ew-card__cost"><span>1</span></div>
+                <img class="ew-card__art" src="../assets/cards/cairn.webp" alt="Cairn card art" onerror="this.style.background='linear-gradient(135deg,#4a2a5e,#18211d)'">
+              </div>
+              <div class="ew-card__head">
+                <h3 class="ew-card__name">Cairn</h3>
+                <span class="ew-card__kind">Rite</span>
+              </div>
+              <div class="ew-card__body">
+                Gain <strong>2</strong> Insight. Calm the Wake by <strong>6</strong>.
+              </div>
+              <div class="ew-card__foot">
+                <span>Warden Rite</span>
+                <span class="ew-card__rarity">✦ Rare</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- DESIGN DNA & PALETTE BREAKDOWN -->
+  <section class="dna-panel" aria-live="polite">
+    <div id="dna-card" class="dna-card"></div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const THEMES = {
+      folio: {
+        name: "01 · Northern Survey Folio",
+        pitch: "Everwake as a 19th-century boreal expedition ledger: sun-bleached cotton rag, iron-gall hairline rules, Prussian blueprint ink, and red-pencil survey annotations resting cleanly over the 3D hex wilderness.",
+        touchstones: "80 Days (Inkle), Strange Horticulture, Nordic topographic folios & letterpress index cards.",
+        fonts: "Newsreader (Display) · Source Sans 3 (UI/Body) · IBM Plex Mono (Telemetry)",
+        why: [
+          "Warm light paper creates effortless figure-ground separation from Everwake's moody 3D terrain.",
+          "Matte low-poly 4:3 card art reads like tipped-in museum plates with zero dark vignette.",
+          "Red-pencil Wake hatching feels diegetic and escalates sharply without neon glows."
+        ],
+        swatches: [
+          { name: "Cotton Rag", hex: "#F3EEE4" },
+          { name: "Pressed Linen", hex: "#E5DDD0" },
+          { name: "Iron-Gall", hex: "#221F1D" },
+          { name: "Graphite", hex: "#6C655C" },
+          { name: "Ledger Rule", hex: "#C6BDB0" },
+          { name: "Prussian Blue", hex: "#2D5368" },
+          { name: "Burnt Sienna", hex: "#9E5B37" },
+          { name: "Vermilion Wax", hex: "#B83A2D" }
+        ]
+      },
+      woodcut: {
+        name: "02 · Soot & Vermilion",
+        pitch: "A stark, high-contrast Nordic woodblock and two-color Risograph print UI—trading dark-fantasy gloom and gold trim for crisp 2px lampblack keylines, zero-blur offset shadows, hatched ink fills, and vermilion stamps.",
+        touchstones: "Pentiment, Signalis, Tove Jansson ink hatching & 2-color Risograph zines.",
+        fonts: "Fraunces (Woodtype Display) · IBM Plex Sans (UI) · IBM Plex Mono (Stamps)",
+        why: [
+          "Instant graphic identity—looks unmistakably authored and indie, never generic AI fantasy.",
+          "Zero-blur shadows and 1-bit ink hatching stay razor-sharp on mobile and desktop alike.",
+          "The tilted misregistered 'BREAKING' stamp gives the Wake unforgettable tension."
+        ],
+        swatches: [
+          { name: "Unbleached Rag", hex: "#F0EBE0" },
+          { name: "Press Cotton", hex: "#FAF7F0" },
+          { name: "Lampblack", hex: "#161513" },
+          { name: "Dry Charcoal", hex: "#5C574F" },
+          { name: "Prussian Cobalt", hex: "#1B4D7E" },
+          { name: "Riso Vermilion", hex: "#D9381E" },
+          { name: "Overprint Red", hex: "#9E1B14" },
+          { name: "Pencil Rule", hex: "#C7BFB0" }
+        ]
+      },
+      frostline: {
+        name: "03 · Frostline",
+        pitch: "A dark-mode direction with zero green and zero gold: translucent volcanic basalt glass, razor-thin frost hairlines, 8px chamfered corners echoing the low-poly hexes, and temperature-coded telemetry.",
+        touchstones: "Citizen Sleeper, Kentucky Route Zero, Braun / Teenage Engineering field instruments.",
+        fonts: "Space Grotesk (Display) · Plus Jakarta Sans (Body) · JetBrains Mono (Telemetry)",
+        why: [
+          "Keeps a dark, atmospheric viewport without falling into medieval fantasy or emerald/gold tropes.",
+          "Translucent basalt lets the 3D world breathe while keeping text contrast effortlessly legible.",
+          "Pure temperature coding (Ice Cyan → Ember Coral) makes game state readable in a split second."
+        ],
+        swatches: [
+          { name: "Deep Basalt", hex: "#0D1117" },
+          { name: "Obsidian Glass", hex: "#161D27" },
+          { name: "Wet Shale", hex: "#1F2937" },
+          { name: "Glacial White", hex: "#EDF2F7" },
+          { name: "Fog Slate", hex: "#8A99AD" },
+          { name: "Ice Cyan", hex: "#7DD3FC" },
+          { name: "Ember Coral", hex: "#F26D5B" },
+          { name: "Frost Rule", hex: "#CBDBEE" }
+        ]
+      },
+      folk: {
+        name: "04 · Kiln, Cloth & Bone",
+        pitch: "A warm, tactile northern folk-craft UI where every panel feels like vat-dyed indigo saddlecloth, kiln-fired terracotta seals, hammered pewter, and raw bone bisque broadsheets.",
+        touchstones: "Japanese Mingei pottery, Nordic folk craft, Dredge & Strange Horticulture.",
+        fonts: "Fraunces (Carved Serif) · Source Sans 3 (Body) · IBM Plex Mono (Punch-Stamps)",
+        why: [
+          "Bridges dark & light: dark stitched indigo HUD stays unobtrusive while bone cards & events pop.",
+          "Recessed vat-indigo bezels frame Everwake's 4:3 card art like glazed diorama tiles.",
+          "Feels cozy, physical, and handcrafted—until Madder Oxblood creeps in as the Wake breaks."
+        ],
+        swatches: [
+          { name: "Vat Indigo", hex: "#1D2332" },
+          { name: "Raw Bone", hex: "#EDE5D7" },
+          { name: "Woodblock Soot", hex: "#231F21" },
+          { name: "Kiln Ash", hex: "#6E665F" },
+          { name: "Kiln Terracotta", hex: "#B85636" },
+          { name: "Pewter", hex: "#7E8B99" },
+          { name: "Madder Oxblood", hex: "#8C2D38" },
+          { name: "Stoneware", hex: "#C9BCA8" }
+        ]
+      },
+      nocturne: {
+        name: "05 · Moonlit Iron & Violet Nocturne",
+        pitch: "Delicate etched-silver linework and translucent velvet-plum panels suspended over a quiet northern night, illuminated only by pale moonlight lavender, soft lantern-amber, and rose-crimson dread.",
+        touchstones: "Hollow Knight, Gris, Ori and the Will of the Wisps.",
+        fonts: "Cormorant Garamond (Display) · Plus Jakarta Sans (Body) · JetBrains Mono (Tabular)",
+        why: [
+          "Captures atmospheric, handcrafted dark-fantasy without touching forest green or antique gold.",
+          "Etched silver hairlines and diamond pips feel delicate and mythic over Everwake's misty hex map.",
+          "Lantern-amber and rose-crimson give the Wake an organic dusk-to-dread progression."
+        ],
+        swatches: [
+          { name: "Midnight Abyss", hex: "#0E0B14" },
+          { name: "Velvet Plum", hex: "#181324" },
+          { name: "Elevated Dusk", hex: "#231C35" },
+          { name: "Etched Silver", hex: "#ECEAF4" },
+          { name: "Slate Lavender", hex: "#9A92B2" },
+          { name: "Moonlight", hex: "#C9B8FF" },
+          { name: "Lantern Amber", hex: "#E89B62" },
+          { name: "Rose Crimson", hex: "#E0526F" }
+        ]
+      },
+      walnut: {
+        name: "06 · Carved Walnut & Painted Gouache",
+        pitch: "Hand-turned espresso walnut frames cradling matte chalk-ivory gouache tiles, chunky click-down tabletop buttons, and vivid pigment accents—like a handcrafted northern wilderness boardgame played by hearthlight.",
+        touchstones: "Wildfrost, Dorfromantik, Inscryption (Act I Cabin warmth).",
+        fonts: "Fraunces (Display) · Plus Jakarta Sans (Body) · JetBrains Mono (Dice/Numerals)",
+        why: [
+          "True physical game-feel: thick 3D button lips and click-down press states feel joyful and tactile.",
+          "Warm walnut and painted gouache colors make Everwake's low-poly 3D art feel like a charming tabletop diorama.",
+          "Color-coded wooden/painted card frames make rarity readable across the room."
+        ],
+        swatches: [
+          { name: "Walnut Deep", hex: "#2B1D17" },
+          { name: "Walnut Mid", hex: "#4A3329" },
+          { name: "Walnut Rim", hex: "#705040" },
+          { name: "Chalk Ivory", hex: "#F5EDE0" },
+          { name: "Parchment Tint", hex: "#E5D7C3" },
+          { name: "Coral Ember", hex: "#E86F42" },
+          { name: "Slate Teal", hex: "#3F7A82" },
+          { name: "Berry Crimson", hex: "#C93B4B" }
+        ]
+      },
+      granite: {
+        name: "07 · Weathered Granite & Hearth Ember",
+        pitch: "Monolithic dark basalt-ash stone slabs with chiseled bone-white inscriptions and a single living hearth-ember accent that smolders quietly at rest and flares incandescent as the Wake nears Breaking.",
+        touchstones: "God of War (Nordic), Elden Ring, Valheim & Tunic.",
+        fonts: "Cinzel (Carved Display) · Source Sans 3 (Body) · JetBrains Mono (Tabular)",
+        why: [
+          "Pure ancient Nordic gravitas—replaces ornate gold with austere, chiseled granite and bone.",
+          "Restrained monochrome palette makes the single hearth-ember accent hit with huge dramatic weight.",
+          "Chamfered monolith corners directly echo Everwake's faceted low-poly geometry."
+        ],
+        swatches: [
+          { name: "Stone Abyss", hex: "#141211" },
+          { name: "Granite Slab", hex: "#1E1B1A" },
+          { name: "Stone Ledge", hex: "#2B2725" },
+          { name: "Chisel Seam", hex: "#433D39" },
+          { name: "Ash Lichen", hex: "#968E85" },
+          { name: "Carved Bone", hex: "#E8E1D6" },
+          { name: "Hearth Ember", hex: "#C84B28" },
+          { name: "Coal Peak", hex: "#FF6B35" }
+        ]
+      },
+      tactical: {
+        name: "08 · Crisp Tactical Color-Block",
+        pitch: "An ultra-clean, arcade-tactile strategy UI pairing deep matte ink-charcoal slabs and pure white typography with chunky 3D-extruded buttons and high-chroma semantic color blocks.",
+        touchstones: "Bad North, Balatro, Into the Breach.",
+        fonts: "Outfit (Display) · Plus Jakarta Sans (Body) · JetBrains Mono (Tabular)",
+        why: [
+          "Zero fantasy cosplay—leans 100% into Everwake's tight roguelite strategy & deckbuilder mechanics.",
+          "Instant visual parsing: Cobalt = Insight/Energy, Mint = Safe/Gain, Tangerine = Warning, Coral = Danger.",
+          "Chunky Balatro-style 3D lips make every card hover and choice click feel punchy and responsive."
+        ],
+        swatches: [
+          { name: "Matte Ink", hex: "#161922" },
+          { name: "Slate Well", hex: "#232838" },
+          { name: "Pure White", hex: "#F8FAFC" },
+          { name: "Slate Mist", hex: "#94A3B8" },
+          { name: "Electric Cobalt", hex: "#2563EB" },
+          { name: "Tangerine", hex: "#FF9F1C" },
+          { name: "Coral Crimson", hex: "#FF3B5C" },
+          { name: "Glacial Mint", hex: "#2EE59D" }
+        ]
+      },
+      baseline: {
+        name: "Baseline · Current Everwake (Green & Gold)",
+        pitch: "The existing palette from css/tokens.css: deep forest-slate beveled plates, aged brass/antique gold hairlines, mist verdigris accents, and Crimson Text serif typography.",
+        touchstones: "Included here for instant side-by-side comparison against the four new directions.",
+        fonts: "Crimson Text (Display) · Instrument Sans (UI)",
+        why: [
+          "Cohesive and legible, but shares the ubiquitous dark-emerald + antique-gold look common to AI-generated fantasy UIs.",
+          "Toggle between this tab and 01–04 to see how dramatically palette, border craft, and typography change Everwake's personality."
+        ],
+        swatches: [
+          { name: "Ink", hex: "#0B110F" },
+          { name: "Slate", hex: "#18211D" },
+          { name: "Moss", hex: "#3F5243" },
+          { name: "Parchment", hex: "#E5DCC5" },
+          { name: "Gold 500", hex: "#C4A356" },
+          { name: "Gold 300", hex: "#E8CB84" },
+          { name: "Mist", hex: "#74ADA5" },
+          { name: "Danger", hex: "#E0604E" }
+        ]
+      }
+    };
+
+    const stage = document.getElementById("stage");
+    const dnaCard = document.getElementById("dna-card");
+    const tabs = document.querySelectorAll(".theme-tab");
+    const wakeSlider = document.getElementById("wake-slider");
+    const wakeFill = document.getElementById("wake-fill");
+    const wakeStageLabel = document.getElementById("wake-stage-label");
+    const wakePctLabel = document.getElementById("wake-pct-label");
+    const wakeHomeLabel = document.getElementById("wake-home-label");
+    const wakePresets = document.querySelectorAll(".wake-preset");
+    const toast = document.getElementById("toast");
+    let toastTimer;
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("is-shown");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("is-shown"), 1800);
+    }
+
+    function renderDna(key) {
+      const t = THEMES[key];
+      dnaCard.innerHTML = `
+        <div>
+          <div class="dna-kicker">Art Direction</div>
+          <h2>${t.name}</h2>
+          <p>${t.pitch}</p>
+          <p><strong style="color:#dce1ea;">Touchstones:</strong> ${t.touchstones}</p>
+          <p><strong style="color:#dce1ea;">Typography:</strong> ${t.fonts}</p>
+        </div>
+        <div>
+          <div class="dna-kicker">Color Palette (click to copy hex)</div>
+          <div class="swatch-grid">
+            ${t.swatches.map(s => `
+              <button type="button" class="swatch" data-copy="${s.hex}">
+                <span class="swatch__chip" style="background:${s.hex}"></span>
+                <span class="swatch__name">${s.name}</span>
+                <span class="swatch__hex">${s.hex}</span>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+        <div>
+          <div class="dna-kicker">Why It Works for Everwake</div>
+          <ul class="dna-list">
+            ${t.why.map(line => `<li>${line}</li>`).join("")}
+          </ul>
+        </div>
+      `;
+      dnaCard.querySelectorAll("[data-copy]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const hex = btn.dataset.copy;
+          if (navigator.clipboard) navigator.clipboard.writeText(hex).catch(() => {});
+          showToast(`Copied ${hex}`);
+        });
+      });
+    }
+
+    function setTheme(key) {
+      stage.dataset.theme = key;
+      tabs.forEach(tab => tab.setAttribute("aria-selected", String(tab.dataset.pick === key)));
+      renderDna(key);
+    }
+
+    function setWake(val) {
+      const n = Number(val);
+      wakeSlider.value = String(n);
+      wakeFill.style.width = `${n}%`;
+      wakePctLabel.textContent = `${n}%`;
+
+      let state = "calm";
+      let label = "Calm";
+      let home = "Home · 4 turns";
+      if (n >= 75) {
+        state = "breaking";
+        label = "Breaking";
+        home = "Return at risk · 4 turns";
+      } else if (n >= 45) {
+        state = "stirring";
+        label = "Stirring";
+      }
+      stage.dataset.wakeState = state;
+      wakeStageLabel.textContent = label;
+      wakeHomeLabel.textContent = home;
+
+      wakePresets.forEach(btn => {
+        btn.classList.toggle("is-active", Number(btn.dataset.wake) === n);
+      });
+    }
+
+    tabs.forEach(tab => tab.addEventListener("click", () => setTheme(tab.dataset.pick)));
+    wakeSlider.addEventListener("input", e => setWake(e.target.value));
+    wakePresets.forEach(btn => btn.addEventListener("click", () => setWake(btn.dataset.wake)));
+
+    document.querySelectorAll("[data-toast]").forEach(el => {
+      el.addEventListener("click", () => showToast(el.dataset.toast));
+    });
+
+    // Keyboard shortcuts 1-9 to flip themes rapidly
+    document.addEventListener("keydown", e => {
+      if (e.target.tagName === "INPUT") return;
+      const map = {
+        "1": "folio", "2": "woodcut", "3": "frostline", "4": "folk",
+        "5": "nocturne", "6": "walnut", "7": "granite", "8": "tactical", "9": "baseline"
+      };
+      if (map[e.key]) setTheme(map[e.key]);
+    });
+
+    setTheme("nocturne");
+    setWake(62);
+  </script>
+</body>
+</html>

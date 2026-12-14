@@ -250,6 +250,11 @@ function playerWorld(frame) {
   };
 }
 
+/** The wanderer's walk for its model (figureModels.js `STANCES.player`), from its carriage's stride (render/gait.js: the phase in radians). */
+export function playerWalk(stride) {
+  return stride && stride.amount > 0 ? { phase: stride.phase / (2 * Math.PI), amount: stride.amount, run: stride.run ?? 0 } : null;
+}
+
 /** How tall and how wide (half) the wanderer's model shows on the map (hex sizes), a little generous: PLAYER_SHAPE. */
 const PLAYER_SHAPE = Object.freeze({ top: 1.3, half: 0.3 });
 
@@ -269,11 +274,12 @@ export function playerShape(frame) {
 /**
  * @typedef {{ key: string, x: number, y: number, z: number, turn: number,
  *   veil: number, lit: number, bright: number, ghost: boolean, lamp?: boolean, scale?: number,
- *   trail?: { back: number, side: number }, rest?: number, stride?: { phase: number, amount: number },
- *   walk?: { phase: number, amount: number } }} Figure
- *   `walk` (a model with a walk of its own, figureModels.js `STANCES`: the Hound; render/enemyWalk.js):
- *   where it is in its walk (0…1, once round) and how much it walks;
- *   `stride` (the wanderer only; render/gait.js): where its legs are in their walk, and how much they walk;
+ *   trail?: { back: number, side: number }, rest?: number, stance?: number,
+ *   walk?: { phase: number, amount: number, run?: number } }} Figure
+ *   `walk` (a model with a walk of its own, figureModels.js `STANCES`: the Hound, render/enemyWalk.js; the
+ *   wanderer, render/gait.js): where it is in its walk (0…1, once round), how much it walks, and (the
+ *   wanderer) how much of that is a run;
+ *   `stance` (a model with poses, figureModels.js `STANCES`): the place on its track it should stand at;
  *   `trail`, `rest` (the wanderer only; render/gait.js): how far its cloak's hem hangs behind, and how
  *   still it stands (1: it sways and looks about, glFigures.js; 0: walking or fallen);
  *   `bright` multiplies the model's colours (dim sites below 1, a struck figure above);
@@ -426,7 +432,7 @@ export function mapFigures(frame) {
       const g = frame.playerPose?.(m, turn) ?? null;
       if (g) {
         const plain = m ? Math.sin(Math.PI * Math.min(1, Math.max(0, m.t))) * (m.hop ?? HOP) : 0;
-        figures.push({ key: 'player', x, y: y - plain + g.lift, z, turn: g.turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, lean: g.lean, sx: g.sx, sy: g.sy, swing: g.swing, trail: g.trail, rest: g.rest, stride: g.stride });
+        figures.push({ key: 'player', x, y: y - plain + g.lift, z, turn: g.turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, lean: g.lean, sx: g.sx, sy: g.sy, swing: g.swing, trail: g.trail, rest: g.rest, walk: playerWalk(g.stride) });
       } else figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, rest: m ? 0 : 1 });
     }
   }
@@ -487,6 +493,14 @@ export const BATTLE_STANCES = Object.freeze({
   stairWarden: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
   thornKeeper: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
 });
+/**
+ * The wanderer's stances in a fight (places on its model's track, figureModels.js `STANCES.player`):
+ * `guard` while it holds block (low, the staff across the body); `blow` as it lunges (the staff lifted and
+ * brought down: the model goes on through the blow and back to standing of itself, glFigures.js `tick`).
+ * `lunge`, `lean`: how much of the lunge's surge forward and of its tip the figure keeps, now that the
+ * model itself steps into the blow.
+ */
+export const PLAYER_STANCE = Object.freeze({ guard: -1, blow: 1, lunge: 0.6, lean: 0.25 });
 
 /**
  * A pose at time `t` (seconds), `motion` allowed or not: the offsets a
@@ -531,12 +545,13 @@ export function poseAt(name, t = 0, motion = false, { progress = 0, phase = 0 } 
  * figure is lit and knocked back a little.
  * @param {(h: {q:number,r:number}) => number} groundY the ground's height, hex sizes
  * @param {{q:number,r:number}} player
- * An enemy whose model has stances (`BATTLE_STANCES`) is given its `stance`.
+ * An enemy whose model has stances (`BATTLE_STANCES`) is given its `stance`; the wanderer its own
+ * (`PLAYER_STANCE`): the blow as it lunges, its guard while `live.guard` (it holds block).
  * @param {Array<{ id: number, type: string, at: {q:number,r:number}, pose?: string, progress?: number }>} enemies
  * @param {Map<number | 'player', number>} [struck]
- * @param {{ t?: number, motion?: boolean }} [live] the time (seconds) and whether anything may move
+ * @param {{ t?: number, motion?: boolean, guard?: boolean }} [live] the time (seconds), whether anything may move, whether the wanderer holds block
  */
-export function battleFigures(groundY, player, enemies, struck = new Map(), { t = 0, motion = false, lunges = new Map(), falls = new Map() } = {}) {
+export function battleFigures(groundY, player, enemies, struck = new Map(), { t = 0, motion = false, lunges = new Map(), falls = new Map(), guard = false } = {}) {
   const playerW = hexWorld(player);
   const aimEnemy = enemies.length ? hexWorld(enemies[0].at) : null;
   const playerTurn = aimEnemy ? facingTurn(aimEnemy.x - playerW.x, aimEnemy.z - playerW.z) : BATTLE_FACING.player;
@@ -546,7 +561,7 @@ export function battleFigures(groundY, player, enemies, struck = new Map(), { t 
     const p = struck.get(who);
     const kick = p === undefined ? 0 : Math.sin(Math.PI * Math.min(1, p)) * 0.14;
     const lp = lunges.get(who);
-    const surge = lp === undefined ? 0 : Math.sin(Math.PI * Math.min(1, lp)) * 0.34;
+    const surge = lp === undefined ? 0 : Math.sin(Math.PI * Math.min(1, lp)) * 0.34 * (key === 'player' ? PLAYER_STANCE.lunge : 1);
     const fp = falls.get(who);
     const sink = fp === undefined ? 0 : fp * fp;
     // Unit vector pointing toward the opposing side; perpendicular moves "side" out of the line.
@@ -557,8 +572,10 @@ export function battleFigures(groundY, player, enemies, struck = new Map(), { t 
     const uz = dz / dist;
     let o = pose ?? poseAt('idle');
     // A model that takes the stance itself is not also moved or tipped for it; it may still swell.
-    const stance = BATTLE_STANCES[key] ? BATTLE_STANCES[key][poseName] ?? 0 : null;
-    if (stance) o = { ...o, fwd: 0, side: 0, up: 0, lean: 0, turn: 0, sx: Math.max(1, o.sx), sy: Math.max(1, o.sy) };
+    const stance = key === 'player'
+      ? (fp !== undefined ? 0 : lp !== undefined ? PLAYER_STANCE.blow : guard ? PLAYER_STANCE.guard : 0)
+      : BATTLE_STANCES[key] ? BATTLE_STANCES[key][poseName] ?? 0 : null;
+    if (stance && key !== 'player') o = { ...o, fwd: 0, side: 0, up: 0, lean: 0, turn: 0, sx: Math.max(1, o.sx), sy: Math.max(1, o.sy) };
     const fwd = o.fwd + surge - kick;
     return {
       key,
@@ -574,11 +591,11 @@ export function battleFigures(groundY, player, enemies, struck = new Map(), { t 
       scale: BATTLE_SCALE,
       sx: o.sx,
       sy: o.sy * (1 - sink * 0.55),
-      // (Only the wanderer tips into its own blow: an enemy surges forward upright.)
-      lean: o.lean + (key === 'player' ? surge * 0.65 : 0) - sink * 0.65,
+      // (Only the wanderer tips into its own blow, a little: an enemy surges forward upright.)
+      lean: o.lean + (key === 'player' ? surge * PLAYER_STANCE.lean : 0) - sink * 0.65,
       tint: o.tint,
-      // In a fight the wanderer stands readier than on the road: it barely looks aside (glFigures.js), and not at all as it falls.
-      ...(key === 'player' ? { rest: fp === undefined ? BATTLE_REST : 0 } : null),
+      // In a fight the wanderer stands readier than on the road: it barely looks aside (glFigures.js), and not at all as it strikes, guards or falls.
+      ...(key === 'player' ? { rest: fp === undefined && !stance ? BATTLE_REST : 0 } : null),
       ...(stance === null ? null : { stance }),
     };
   };

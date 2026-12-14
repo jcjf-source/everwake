@@ -10,10 +10,10 @@
   repository root (npm start) and open /tools/browser/gallery.html.
   ?size=<hex px> (default 70), ?angle=<degrees> turns the map,
   ?ground=<terrain> (default grassland), ?keys=a,b,c shows only those models.
-  ?turn=<degrees> turns the models (default -45), ?stride=<phase in turns>,<amount> holds the
-  wanderer at that point of its walk (render/gait.js; e.g. 0.25,1). ?stance=<place> holds a model with
-  poses at that place on its track (figureModels.js STANCES; the Stair-warden: -1 block … 1 wind-up; the Thorn-keeper: -1 block … 1 its spear levelled).
-  ?walk=<0…1> holds a model with a walk at that point of it (the Hound).
+  ?turn=<degrees> turns the models (default -45). ?stance=<place> holds a model with
+  poses at that place on its track (figureModels.js STANCES; the Stair-warden: -1 block … 1 wind-up; the Thorn-keeper: -1 block … 1 its spear levelled;
+  the wanderer: -1 its guard, 0.4 the staff lifted, 1 the blow struck, 1.5 on the way back).
+  ?walk=<0…1> holds a model with a walk at that point of it (the Hound, the wanderer); &run=<0…1> makes that much of it the wanderer's run.
   tools/browser/gallery.mjs screenshots it.
 -->
 <link rel="stylesheet" href="../../css/main.css">
@@ -43,13 +43,11 @@
   const keys = params.get('keys') ? params.get('keys').split(',') : MODEL_KEYS;
   const scale = Number(params.get('scale') ?? 1);
   const turn = (Number(params.get('turn') ?? -45) * Math.PI) / 180;
-  const [stridePhase, strideAmount] = (params.get('stride') ?? '').split(',').map(Number);
   const stance = params.has('stance') ? Number(params.get('stance')) : null;
-  const walk = params.has('walk') ? { phase: Number(params.get('walk')), amount: 1 } : null;
-  const stride = Number.isFinite(strideAmount) ? { phase: stridePhase * 2 * Math.PI, amount: strideAmount } : null;
+  const walk = params.has('walk') ? { phase: Number(params.get('walk')), amount: 1, run: Number(params.get('run') ?? 0) } : null;
 
   const top = document.getElementById('top');
-  const gl = createGlTerrain(top, { motion: !!stride });
+  const gl = createGlTerrain(top, { motion: false });
   const W = innerWidth;
   const H = innerHeight;
   // Models in rows of `per`, two hexes apart.
@@ -63,7 +61,7 @@
   const cells = view.visible(W, H, () => true, 1);
   const figures = at.map(({ key, h }) => {
     const c = hexWorld(h);
-    return { key, x: c.x, y: z / BASE_HEX_SIZE, z: c.z, turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: key === 'player', scale, ...(key === 'player' && stride ? { stride, rest: 0 } : null), ...(stance === null ? null : { stance }), ...(walk ? { walk } : null) };
+    return { key, x: c.x, y: z / BASE_HEX_SIZE, z: c.z, turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: key === 'player', scale, ...(key === 'player' && (walk || stance) ? { rest: 0 } : null), ...(stance === null ? null : { stance }), ...(walk ? { walk } : null) };
   });
   gl.draw({ width: W, height: H, view, cells, tileAt: (h) => ({ q: h.q, r: h.r, terrain: ground, elevation: 0.5, moisture: 0.5 }), has: () => true, bare: () => true, figures }, 0);
   const labels = document.getElementById('labels');

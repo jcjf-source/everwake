@@ -29,6 +29,7 @@ ES modules don't load from `file://` URLs, so serve the folder over HTTP.
 ```sh
 npm start            # serves on http://localhost:8080/
 node tools/serve.mjs 3000   # or choose a port
+# http://localhost:8080/tools/ lists every dev page and mockup under tools/
 ```
 
 **Any other static server works too**, for example:

@@ -61,11 +61,12 @@ test('a piece lands once on every hex it crosses', () => {
   assert.deepEqual(landed.map((p) => p.landed.q), [1, 2, 3, 4]);
 });
 
-test('weight leans in on the walk, rocks back when it stops, and settles', () => {
-  const poses = walk('weight', 5);
-  const walking = poses.slice(40, 70);
-  assert.ok(walking.every((p) => p.lean > 0.05), 'leans into the walk');
-  const after = poses.slice(5 * 16);
+test('weight walks nearly upright, leans into a run, rocks back when it stops, and settles', () => {
+  const poses = walk('weight', 9);
+  const walking = poses.slice(16, 3 * 16 - 1);
+  assert.ok(walking.every((p) => p.lean > 0.02 && p.lean < GAIT.lean * 0.5), 'a walk leans a little');
+  assert.ok(poses.slice(8 * 16, 9 * 16).every((p) => p.lean > GAIT.lean * 0.9), 'a run leans in');
+  const after = poses.slice(9 * 16);
   assert.ok(Math.min(...after.map((p) => p.lean)) < 0, 'rocks back past upright when it stops');
   assert.ok(Math.abs(poses.at(-1).lean) < 0.003 && !poses.at(-1).settling, 'settles');
 });
@@ -110,6 +111,23 @@ test("the cloak's hem hangs back on a walk, swings on past when it stops, and se
     assert.ok(poses.every((p) => Math.abs(p.trail.back) <= GAIT.trailMax && Math.abs(p.trail.side) <= GAIT.trailMax));
     assert.ok(Math.abs(poses.at(-1).trail.back) < 0.001 && !poses.at(-1).settling, `${style}: settles`);
   }
+});
+
+test('a long walk becomes a run, and a short one does not', () => {
+  assert.ok(walk('both', 2).every((p) => p.stride.run === 0), 'two hexes: a walk');
+  const poses = walk('both', 9);
+  const per = Math.ceil(250 / 16);
+  assert.ok(poses.slice(0, GAIT.runAfter * per - 1).every((p) => p.stride.run === 0), 'it sets off at a walk');
+  const late = poses.slice(8 * per, 9 * per);
+  assert.ok(late.every((p) => p.stride.run > 0.9 && p.stride.run <= 1), 'and is running by the end');
+  const runs = poses.map((p) => p.stride.run);
+  assert.ok(runs.slice(0, 9 * per).every((r, i) => i === 0 || r >= runs[i - 1]), 'it takes the run up by degrees');
+  assert.equal(poses.at(-1).stride.run, 0, 'standing, it is not running');
+  // A step by hand is never a run, however many are taken one after the other.
+  const g = createGait('both');
+  let now = 0;
+  for (let h = 0; h < 8; h++) for (let t = 0; t < 250; t += 16) { const k = t / 250; assert.equal(g.sample(now, { from: { q: h, r: 0 }, to: { q: h + 1, r: 0 }, t: k, k, hop: 0.06 }, 0).stride.run, 0); now += 16; }
+  assert.ok(walk('piece', 9).every((p) => p.stride.run === 0), 'a piece is carried');
 });
 
 test('the figure is at rest only when it stands still', () => {

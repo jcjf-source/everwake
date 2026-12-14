@@ -4,11 +4,14 @@
  * ES modules cannot load from file:// URLs, so the game must be served over HTTP.
  *
  * Usage: node tools/serve.mjs [port]   (default 8080, or $PORT)
+ *
+ * /tools/ lists every page under tools/ (benches, galleries, mockups): see pages.mjs.
  */
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findPages, pagesHtml } from './pages.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PORT = Number(process.argv[2] || process.env.PORT || 8080);
@@ -61,6 +64,18 @@ async function handle(req, res) {
     return;
   }
 
+  // The list of tool pages, made from what is on disk.
+  if (filePath === join(ROOT, 'tools') || filePath === join(ROOT, 'tools', 'index.html')) {
+    try {
+      const body = pagesHtml(await findPages(ROOT));
+      res.writeHead(200, { 'Content-Type': MIME_TYPES['.html'], 'Cache-Control': 'no-store' }).end(body);
+    } catch (err) {
+      console.error(err);
+      res.writeHead(500, { 'Content-Type': 'text/plain' }).end('Server error');
+    }
+    return;
+  }
+
   try {
     let info = await stat(filePath);
     if (info.isDirectory()) {
@@ -96,5 +111,6 @@ const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(imp
 if (isMain) {
   createServer(handle).listen(PORT, () => {
     console.log(`Everwake dev server: http://localhost:${PORT}/`);
+    console.log(`Tools and mockups:   http://localhost:${PORT}/tools/`);
   });
 }
