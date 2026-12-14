@@ -80,6 +80,7 @@ export function drawWandererPortrait(ctx, w, width, height, dpr = 1) {
     geometries.set(look.model, geo);
   }
   g.mesh.geometry = geo;
+  g.mesh.updateMorphTargets(); // (the model has poses, figureModels.js STANCES: the portrait takes none of them, and stands)
   g.lamp.color.setHex(look.light);
   g.renderer.setPixelRatio(dpr);
   g.renderer.setSize(width, height, false);

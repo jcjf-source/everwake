@@ -471,7 +471,7 @@ export function drawBattle(ctx, frame) {
     const struck = new Map((frame.fx?.flashes ?? []).map((f) => [f.who, f.p]));
     const lunges = new Map((frame.fxExtra?.lunges ?? []).map((l) => [l.who, l.p]));
     const falls = new Map((frame.fxExtra?.falls ?? []).map((f) => [f.who, f.p]));
-    const figures3d = battleFigures(groundY, LINEUP_PLAYER, spots, struck, { t, motion, lunges, falls });
+    const figures3d = battleFigures(groundY, LINEUP_PLAYER, spots, struck, { t, motion, lunges, falls, guard: !!frame.guard });
     const backdrop = battleBackdropFigures(tiles, groundY, {
       origin: frame.worldOrigin ?? null,
       poiAt: frame.poiAt ?? null,

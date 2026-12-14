@@ -54,7 +54,8 @@ export const GAIT = Object.freeze({
   squashSpan: 0.16, // how much of a hex either side of a landing it lasts
   bob: 0.022, // a footfall's lift
   stepsPerHex: 2,
-  lean: 0.16, // forward lean at full walking pace
+  lean: 0.16, // forward lean at full pace, at a run
+  walkLean: 0.25, // how much of that lean (and of a lifted piece's tip) a walk keeps: it goes upright, and leans in as it becomes a run
   leanSpring: { w: 13, z: 0.42 }, // underdamped: it rocks back when the walk stops
   turnSpring: { w: 16, z: 0.85 },
   swingSpring: { w: 8.5, z: 0.22 }, // a lantern on a short chain
@@ -68,6 +69,8 @@ export const GAIT = Object.freeze({
   trailSpring: { w: 10, z: 0.3 }, // cloth: it swings on past and settles when the walk stops
   strideHexes: 2, // hexes to one turn of the legs (2: a step a hex; 1: two steps a hex, as the bob has)
   strideEase: 9, // how fast the legs take up a walk and come to rest (per second)
+  runAfter: 3, // a walk along a route that has gone this many hexes without stopping becomes a run (Infinity: it never runs); the pace over the ground is the same
+  runEase: 4, // how fast the walk becomes a run, and the run a walk again (per second)
   pace: 2.6, // hexes a second at a walk on open ground (travel.js stepDelay 360 ms + motion.js margin 30); main.js passes the real one
 });
 
@@ -117,13 +120,14 @@ export function footfall(phase, pace = 1) {
 /**
  * @typedef {{ lift: number, lean: number, sx: number, sy: number, turn: number,
  *   swing: { fwd: number, side: number }, trail: { back: number, side: number }, rest: number,
- *   stride: { phase: number, amount: number },
+ *   stride: { phase: number, amount: number, run: number },
  *   settling: boolean, landed: object | null }} Pose
  *   `trail`: how far the cloak's hem hangs behind and to the side (model units);
  *   `rest`: 1 standing still, 0 at a walk;
- *   `stride`: the legs' walk (glFigures.js `STRIDE`): `phase`, radians, a turn of the circle every
- *   GAIT.strideHexes hexes (a turn is two steps: the right leg leads at 0, the left half a turn behind),
- *   and `amount`, 0 standing to 1 at full pace.
+ *   `stride`: the legs' walk (the model's own poses, figureModels.js `STANCES.player`): `phase`, radians, a
+ *   turn of the circle every GAIT.strideHexes hexes (a turn is two steps: the right leg leads at 0, the left
+ *   half a turn behind), `amount`, 0 standing to 1 at full pace, and `run`, 0 at a walk to 1 at a run
+ *   (GAIT.runAfter: a long walk along a route becomes one).
  */
 
 /**
@@ -142,7 +146,7 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
   const swingS = { x: 0, v: 0 };
   const trailB = { x: 0, v: 0 };
   const trailS = { x: 0, v: 0 };
-  const stride = { hexes: 0, phase: 0, amount: 0 }; // `hexes`: how far it has walked, in hexes (kept small)
+  const stride = { hexes: 0, phase: 0, amount: 0, run: 0, gone: 0 }; // `hexes`: how far it has walked, in hexes (kept small); `gone`: whole hexes walked since it last stood
   let last = null; // { now, p: flat point, speed, phase, turn }
 
   /**
@@ -182,10 +186,12 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
     let tip = 0;
     let sx = 1;
     let sy = 1;
+    // A walk is upright: it keeps a share of the lean, and all of it at a run (stride.run, as it was a moment ago).
+    const leanShare = weight ? GAIT.walkLean + (1 - GAIT.walkLean) * stride.run : 1;
     if (piece && glide) {
       const pose = piecePose(phase, byHand ? arcHand : arcH);
       ({ lift, sx, sy } = pose);
-      tip = pose.tip;
+      tip = pose.tip * leanShare;
     } else if (weight && glide) {
       lift = footfall(phase, Math.max(pace, byHand ? 0.8 : 0));
       sy = 1 - 0.3 * GAIT.bob * (1 - Math.abs(Math.sin(Math.PI * GAIT.stepsPerHex * phase))) * clamp(pace, 0, 1);
@@ -193,7 +199,7 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
 
     if (weight) {
       if (dt > 0) {
-        spring(lean, GAIT.lean * pace, GAIT.leanSpring, dt);
+        spring(lean, GAIT.lean * pace * leanShare, GAIT.leanSpring, dt);
         // The lantern lags what the body does: it swings back as it speeds up, forward as it stops, out on a turn.
         spring(swingF, 0, GAIT.swingSpring, dt, -accel * GAIT.swingPush * GAIT.swingSpring.w ** 2 / 10);
         spring(swingS, 0, GAIT.swingSpring, dt, -turnRate * speed * GAIT.swingSide * GAIT.swingSpring.w ** 2 / 10);
@@ -216,15 +222,20 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
     if (weight) {
       if (glide) {
         let whole = Math.floor(stride.hexes + 1e-6);
-        if (last?.glide && phase < last.phase - 0.5) whole += 1;
+        if (last?.glide && phase < last.phase - 0.5) { whole += 1; stride.gone += 1; }
         stride.hexes = (whole % (2 * GAIT.strideHexes)) + phase;
       } else if (last?.glide) {
         stride.hexes = Math.round(stride.hexes) % (2 * GAIT.strideHexes);
       }
+      if (!glide) stride.gone = 0;
       stride.phase = (2 * Math.PI * stride.hexes / GAIT.strideHexes) % (2 * Math.PI);
       const want = glide ? clamp(Math.max(pace, byHand ? 0.8 : 0), 0, 1) : 0;
       stride.amount += (want - stride.amount) * Math.min(1, dt * GAIT.strideEase);
       if (!glide && stride.amount < 0.002) stride.amount = 0;
+      // A long walk becomes a run: the same round of the legs, in the run's poses.
+      const runs = glide && !byHand && stride.gone + phase >= GAIT.runAfter ? 1 : 0;
+      stride.run += (runs - stride.run) * Math.min(1, dt * GAIT.runEase);
+      if (stride.amount === 0) stride.run = 0;
     }
 
     // A landing: the phase wrapped past the end of a hex, or the glide just ended.
@@ -251,7 +262,7 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
       swing: { fwd: swingF.x, side: swingS.x },
       trail: { back: trailB.x, side: trailS.x },
       rest: glide ? 0 : 1 - clamp(pace * 2, 0, 1),
-      stride: { phase: stride.phase, amount: stride.amount },
+      stride: { phase: stride.phase, amount: stride.amount, run: stride.run },
       settling,
       landed,
     };
@@ -262,7 +273,7 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
     lean.x = 0; lean.v = 0; turn.x = NaN; turn.v = 0;
     swingF.x = 0; swingF.v = 0; swingS.x = 0; swingS.v = 0;
     trailB.x = 0; trailB.v = 0; trailS.x = 0; trailS.v = 0;
-    stride.hexes = 0; stride.phase = 0; stride.amount = 0;
+    stride.hexes = 0; stride.phase = 0; stride.amount = 0; stride.run = 0; stride.gone = 0;
     last = null;
   }
 

@@ -5,6 +5,22 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### One page that lists every tool page and mockup
+- **`npm start`, then `/tools/`** (the server prints the address): every HTML page under `tools/` in one list, with its title, its path and a line about it, and a box to search them. The benches and galleries (model gallery, card gallery, loot bench, battle lab) come first, then the mockups by folder; the model showcase is under **models**. A mockup folder that holds only screenshots lists its pictures.
+- **Nothing to keep up:** the list is read from disk each time (`tools/pages.mjs` `findPages`, shown by `tools/serve.mjs`), so a new page appears by itself. Its line comes from a `<meta name="description">`, or else the first sentence of the comment at the top of the page.
+- **No file was moved**, so every path in the docs and scripts still holds.
+
+### The rigged wanderer: an idle, a walk, a run, a guard and a blow
+- **The wanderer is the rigged sculpt** (`Models/wanderer/wanderer-holding-rigged.glb`), baked in 23 poses on the same triangles (about 3,400), as the Stair-warden and the Thorn-keeper are. It looks as it did standing; what is new is that its body moves.
+- **Idle:** a slow sway (5 s) on top of the lantern's swing, the hood's glance and the stirring hem it already had.
+- **Walk:** an eight-pose cycle, legs and arms swinging, the staff planted with the step. It is upright and unhurried: a shorter step, a lower knee, a quieter arm (`WALK` in the bake), and the figure keeps only a quarter of its forward lean and tip at a walk (`GAIT.walkLean`, `render/gait.js`), taking the rest up as the walk becomes a run.
+- **Run:** on a route of more than three hexes the walk becomes a run (leaning in, the staff carried). A step taken by hand never runs. `GAIT.runAfter` (`render/gait.js`) is the dial; `Infinity` turns it off. The run is only the look: the pace over the ground is unchanged.
+- **Guard:** while the wanderer holds block in a fight it stands braced with the staff across its body.
+- **Blow:** on its attack it winds the staff up over the shoulder, swings and strikes, then recovers. It strikes with the staff whatever weapon is carried.
+- **How:** `tools/blender/bake_wanderer.py` is rewritten; `STANCES.player` (`render/figureModels.js`) and `PLAYER_STANCE` (`render/figurePlace.js`) use the poses. The legs and arms the figure shader used to fake are removed (`LEG_GLSL`, `ARM_GLSL`, `WALK_GLSL`, `uStride`, `holdLantern` and their dials). The model pack grew from 2.98 MB to 4.36 MB.
+- **To look at it:** `node tools/browser/gallery.mjs <out.png> "keys=player&size=260&turn=-30&walk=<0..1>&run=<0..1>&stance=<-1..1>"`, the model showcase's Walk switch, or the bake's `--sheet <dir>`.
+- **Known / not seen:** every pose was looked at in stills (the bake's sheet, the gallery, a battle with block held) and the unit tests and the browser smoke check pass, but nothing was watched in motion: not the blow against the 220 ms lunge, nor the run starting on a real route. The cost of 23 morph targets was not measured.
+
 ### The Hound walks heavier
 - **Its legs go round half as fast:** one footfall a hex in place of two (`WALKERS.hound.rounds` 1 → 0.5, `render/enemyWalk.js`), so each foot comes down about every 0.8 seconds at the wanderer's pace. It crosses the map as fast as before.
 - **It gathers way and settles more slowly** (`ENEMY_WALK.ease` 90 → 130 ms, `settle` 140 → 170 ms).

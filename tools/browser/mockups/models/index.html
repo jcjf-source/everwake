@@ -691,7 +691,7 @@
 <script type="module">
 import * as THREE from '../../../../src/vendor/three.module.min.js';
 import { buildModel, MODEL_KEYS, MODEL_SCALE, MODEL_IDLE, ORBIT, STANCES, stanceWeights } from '../../../../src/render/figureModels.js';
-import { CARRY, legDip, WALK_GLSL } from '../../../../src/render/glFigures.js';
+import { playerWalk } from '../../../../src/render/figurePlace.js';
 import { createGait, DEFAULT_MOVE_STYLE, GAIT } from '../../../../src/render/gait.js';
 import { createEnemyWalks, WALKERS } from '../../../../src/render/enemyWalk.js';
 import { SWING_PIVOT } from '../../../../src/render/figureModels.js';
@@ -861,13 +861,11 @@ function applyStance(mesh, key, stance, t, walk = null) {
 
 /* ---------- Walks (the game's own: render/gait.js, render/enemyWalk.js) ---------- */
 
-/** Whether a model walks: the wanderer (the figure shader's walk), or one baked with a walk (STANCES). */
-const walksOf = (key) => key === 'player' || !!STANCES[key]?.walk;
+/** Whether a model walks: one baked with a walk (STANCES: the wanderer, the Hound). */
+const walksOf = (key) => !!STANCES[key]?.walk;
 
-// The wanderer's walk is the shader's (glFigures.js WALK_GLSL): its stride, and the lantern's swing and the hem's trail.
+// The wanderer's lantern swings and its hem trails as its carriage says (render/gait.js); its legs and arms are its poses.
 const walkUniforms = {
-  uStride: { value: new THREE.Vector2(0, 0) },
-  uWind: { value: 1 },
   uSwing: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
 
@@ -885,6 +883,7 @@ const walkers = {
   enemies: createEnemyWalks(),
   enemyAt: 0, // the hex the enemies have been sent to
   walks: new Map(), // model key → { phase, amount }
+  player: null, // the wanderer's own walk: { phase, amount, run }
 };
 
 function stepWalks(dt) {
@@ -906,7 +905,7 @@ function stepWalks(dt) {
   }
   const pose = walkers.gait.sample(walkers.clock, glide, 0);
   walkers.pose = pose;
-  walkUniforms.uStride.value.set(pose.stride.phase, pose.stride.amount);
+  walkers.player = playerWalk(pose.stride);
   walkUniforms.uSwing.value.set(pose.swing.fwd, pose.swing.side, pose.trail.back, pose.trail.side);
 
   const at = { q: walkers.enemyAt, r: 0 };
@@ -917,14 +916,14 @@ function stepWalks(dt) {
 
 /**
  * Stands a model's mesh over the middle of its plinth (`c`: its own middle), in the wanderer's carriage if it
- * has one: lifted, its body dropped between steps, leaning and squashed (as glKit.js Pool.add places a figure).
+ * has one: lifted, leaning and squashed (as glKit.js Pool.add places a figure).
  */
 function placeMesh(mesh, c, pose = null) {
   if (!mesh) return;
   const lean = pose?.lean ?? 0;
   const sx = pose?.sx ?? 1;
   const sy = pose?.sy ?? 1;
-  const y = pose ? pose.lift / (MODEL_SCALE.player ?? 1) - legDip(pose.stride) : 0;
+  const y = pose ? pose.lift / (MODEL_SCALE.player ?? 1) : 0;
   mesh.matrixAutoUpdate = false;
   mesh.matrix.set(sx, lean * sy, 0, -c.x, 0, sy, 0, y, 0, 0, 1, -c.z, 0, 0, 0, 1);
   mesh.matrixWorldNeedsUpdate = true;
@@ -932,15 +931,14 @@ function placeMesh(mesh, c, pose = null) {
 
 /**
  * What moves a model's vertices besides its poses, for any material (the lit one, the wireframe, the shadow's):
- * the wanderer's walk (legs, arms and staff; then its lantern and hem, as glFigures.js has them) and the
- * Stair-warden's circling stones.
+ * the wanderer's lantern and hem (as glFigures.js has them) and the Stair-warden's circling stones.
  */
 const fl = (n) => n.toFixed(4);
-const MOTION_DECL = `attribute vec3 aSoft; uniform float uTime; uniform float uOrbit; uniform vec2 uStride; uniform float uWind; uniform vec4 uSwing; ${WALK_GLSL.turn}`;
-const MOTION_GLSL = `${WALK_GLSL.legs}${WALK_GLSL.arms}
+const MOTION_DECL = `attribute vec3 aSoft; uniform float uTime; uniform float uOrbit; uniform vec4 uSwing;`;
+const MOTION_GLSL = `
         // The lantern goes with its hand and swings on its handle (uSwing.xy: forward and back, to the side).
         if (aSoft.z > 0.0) {
-          vec2 sw = uSwing.xy + vec2(walk * ${fl(CARRY.lantern)} * sin(uStride.x - ${fl(CARRY.lanternLag)}), 0.0);
+          vec2 sw = uSwing.xy;
           vec3 pv = vec3(${fl(SWING_PIVOT.x)}, ${fl(SWING_PIVOT.y)}, ${fl(SWING_PIVOT.z)});
           vec3 d = transformed - pv;
           float cf = cos(sw.x); float sf = sin(sw.x);
@@ -948,7 +946,6 @@ const MOTION_GLSL = `${WALK_GLSL.legs}${WALK_GLSL.arms}
           float cs = cos(sw.y); float ss = sin(sw.y);
           d = vec3(d.x, d.z * ss + d.y * cs, d.z * cs - d.y * ss);
           transformed = mix(transformed, pv + d, aSoft.z);
-          transformed.xy += carry * aSoft.z;
         }
         // The cloak's hem hangs back from a walk (uSwing.zw: behind, and to the side).
         if (aSoft.x > 0.0) transformed.xz -= uSwing.zw * aSoft.x;
@@ -1736,7 +1733,7 @@ function animate(now) {
       entry.pivot.rotation.y = entry.yaw;
 
       // A model with poses stands, swaying (its stance is the inspector's to change), or walks.
-      applyStance(entry.mesh, entry.key, 0, t, walkers.walks.get(entry.key) ?? null);
+      applyStance(entry.mesh, entry.key, 0, t, entry.key === 'player' ? walkers.player : walkers.walks.get(entry.key) ?? null);
 
       // Subtle idle motion
       const idle = entry.idle;
@@ -1787,7 +1784,7 @@ function animate(now) {
         describeStance();
       }
       for (const mesh of [insMesh, insWireMesh]) {
-        applyStance(mesh, entry.key, state.stance, state.insIdle ? t : 0, walkers.walks.get(entry.key) ?? null);
+        applyStance(mesh, entry.key, state.stance, state.insIdle ? t : 0, entry.key === 'player' ? walkers.player : walkers.walks.get(entry.key) ?? null);
         placeMesh(mesh, entry.stats.center, entry.key === 'player' ? walkers.pose : null);
       }
       if (state.insSpin && !insDrag) insYaw += dt * 0.55;

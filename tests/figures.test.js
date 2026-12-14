@@ -7,13 +7,12 @@ import { BASE_HEX_SIZE } from '../src/render/camera.js';
 import { createTiltView, project } from '../src/render/tiltView.js';
 import { readFileSync } from 'node:fs';
 import { createEnemyWalks, WALKERS } from '../src/render/enemyWalk.js';
-import { MODEL_KEYS, buildModel, MODEL_SCALE, SOFT, LEGS, ARMS, ARM_STAFF, SWING_PIVOT, LANTERN_AT, HOLD, ORBIT, STANCES, stanceWeights } from '../src/render/figureModels.js';
+import { MODEL_KEYS, buildModel, MODEL_SCALE, SOFT, SWING_PIVOT, LANTERN_AT, ORBIT, STANCES, stanceWeights } from '../src/render/figureModels.js';
 import { parseGlb } from '../src/render/glbLoader.js';
-import { CARRY, lanternCarry } from '../src/render/glFigures.js';
 import { battleTileAt, lineupTiles } from '../src/render/battleArt.js';
 import {
   mapFigures, battleFigures, battleBackdropFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
-  BATTLE_REST, BATTLE_STANCES, sanctuaryPieces, SANCTUARY_RING,
+  BATTLE_REST, BATTLE_STANCES, PLAYER_STANCE, playerWalk, sanctuaryPieces, SANCTUARY_RING,
   IN_REACH, SIGHTED,
 } from '../src/render/figurePlace.js';
 
@@ -289,9 +288,8 @@ test("the wanderer's soft parts: the cloak's skirt and the hood, and nothing tha
   let hem = 0; let hood = 0; let low = 0; let band = 0; let lantern = 0;
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
-    // (Below 0 in x is an arm or the staff: the test after the legs'.)
-    const h = Math.max(0, soft.getX(i)); const k = soft.getY(i);
-    assert.ok(h <= 1 && k >= 0 && k <= 1);
+    const h = soft.getX(i); const k = soft.getY(i);
+    assert.ok(h >= 0 && h <= 1 && k >= 0 && k <= 1 && soft.getZ(i) >= 0, 'only the hem, the hood and the lantern are the shader\'s: the legs and arms are the model\'s poses');
     if (h > 0) { hem++; assert.ok(y < SOFT.waist, 'the skirt is below the waist'); assert.equal(soft.getZ(i), 0, 'the lantern is not cloth'); }
     if (k > 0) { hood++; assert.ok(y > SOFT.collar, 'the hood is above the collar'); assert.equal(h, 0); }
     if (h > 0.8) low++;
@@ -320,6 +318,24 @@ test('on the map the wanderer is at rest standing and not gliding; in a fight it
   assert.equal(foe.rest, undefined);
 });
 
+test('in a fight the wanderer stands, guards while it holds block, and strikes as it lunges', () => {
+  const foes = [{ id: 1, type: 'wolf', at: { q: 2, r: 0 } }];
+  const me = (live) => battleFigures(() => 0, { q: 0, r: 0 }, foes, new Map(), live)[0];
+  assert.equal(me().stance, 0, 'standing');
+  const guard = me({ guard: true });
+  assert.equal(guard.stance, PLAYER_STANCE.guard);
+  assert.equal(guard.rest, 0, 'it does not look about behind its staff');
+  assert.equal(guard.x, me().x, 'where it stood');
+  const blow = me({ guard: true, lunges: new Map([['player', 0.5]]) });
+  assert.equal(blow.stance, PLAYER_STANCE.blow, 'a blow comes before the guard');
+  assert.ok(blow.x > me().x && blow.x - me().x < 0.34, 'it goes forward, less far than an enemy: the model steps into the blow itself');
+  assert.equal(me({ falls: new Map([['player', 0.5]]) }).stance, 0, 'falling, it does neither');
+  // The places are the model's own.
+  const spec = STANCES.player;
+  assert.deepEqual(Object.keys(stanceWeights(spec, PLAYER_STANCE.guard)), ['block']);
+  assert.deepEqual(Object.keys(stanceWeights(spec, PLAYER_STANCE.blow)), ['strike']);
+});
+
 test('the sanctuary occupies 7 hexes: its central plaza plus six surrounding arches, stones and braziers', () => {
   const origin = { q: 0, r: 0 };
   const pieces = sanctuaryPieces(origin);
@@ -343,83 +359,110 @@ test('the sanctuary occupies 7 hexes: its central plaza plus six surrounding arc
   for (const h of ringHexes) assert.ok(cleared.has(h), `neighbour ${h} cleared`);
 });
 
-test("the wanderer's legs: both are marked to walk, below the hips, and nothing else is", () => {
+test('the wanderer is baked in poses: its idle, a walk and a run once round, its guard and its blow', () => {
+  const spec = STANCES.player;
   const geo = buildModel('player:moss:amber');
-  const pos = geo.attributes.position;
-  const soft = geo.attributes.aSoft;
-  const { role } = parseGlb(readFileSync(new URL('../assets/models/everwake-figures.glb', import.meta.url))).get('player');
-  let left = 0; let right = 0; let whole = 0; let boots = 0;
-  for (let i = 0; i < pos.count; i++) {
-    const w = soft.getZ(i);
-    if (w >= 0) continue;
-    const y = pos.getY(i); const z = pos.getZ(i);
-    assert.ok(w >= -1 && role[i] === 0, 'a leg is neither cloth nor lantern');
-    assert.equal(soft.getX(i) + soft.getY(i), 0, 'nor hem nor hood');
-    assert.ok(y < LEGS.hip.y, 'below the hips');
-    assert.ok(z > LEGS.outer[0] && z < LEGS.outer[1], 'between the lantern hand and the staff');
-    if (z > LEGS.mid) right++; else left++;
-    if (w === -1) whole++;
-    if (y < LEGS.foot[0]) boots++;
+  const names = geo.userData.morphs;
+  const wanted = [spec.sway, ...spec.track.map(([, name]) => name).filter(Boolean), ...spec.walk.poses, ...spec.run.poses];
+  for (const name of wanted) assert.ok(names.includes(name), `the pack has the pose ${name}`);
+  assert.equal(names.length, wanted.length, 'and no other');
+  const pose = (name) => geo.morphAttributes.position[names.indexOf(name)];
+  const stand = bounds(geo);
+  assert.ok(Math.abs(stand.min.y) < 0.01 && stand.max.y > 0.65 && stand.max.y < 0.75, 'standing, its feet on the ground');
+  // The idle: it moves, but not far, and its feet stay put.
+  const sway = pose(spec.sway);
+  let far = 0;
+  for (let i = 0; i < sway.count; i++) far = Math.max(far, Math.hypot(sway.getX(i), sway.getY(i), sway.getZ(i)));
+  assert.ok(far > 0.004 && far < 0.06, `the idle moves, but not far (${far.toFixed(3)})`);
+  assert.ok(Math.abs(bounds(geo, sway).min.y) < 0.01);
+  // The walk and the run: each pose on the ground (a run may leave it a little), over the hex's centre,
+  // a small step on from the one before, and the legs change places in half a round. The run goes further.
+  const low = (a, b) => {
+    let sum = 0;
+    let count = 0;
+    for (let i = 0; i < a.count; i++) {
+      if (geo.attributes.position.getY(i) > 0.2) continue;
+      sum += Math.abs(a.getX(i) - b.getX(i));
+      count++;
+    }
+    return sum / count;
+  };
+  const widest = {};
+  for (const gait of ['walk', 'run']) {
+    const { poses, stride } = spec[gait];
+    assert.equal(poses.length, 8);
+    widest[gait] = 0;
+    poses.forEach((name, i) => {
+      const box = bounds(geo, pose(name));
+      assert.ok(box.min.y > -0.03 && box.min.y < 0.04, `${name} is on the ground (${box.min.y.toFixed(3)})`);
+      assert.ok(box.max.y > 0.55 && box.max.y < 0.75, `${name} is upright`);
+      const next = low(pose(name), pose(poses[(i + 1) % poses.length]));
+      assert.ok(next > 0.002 && next < (gait === 'run' ? 0.13 : 0.09), `${name}: the next pose is a step on (${next.toFixed(3)})`);
+      widest[gait] = Math.max(widest[gait], low(pose(name), pose(poses[(i + poses.length / 2) % poses.length])));
+    });
+    assert.ok(stride > 0.2 && stride < 1, `${gait}: a stride`);
   }
-  assert.ok(left > 300 && right > 300, `both legs (${left}, ${right})`);
-  assert.ok(whole > 0.9 * (left + right), 'nearly all of it is wholly leg');
-  assert.ok(boots > 100, 'down to the boots');
-  assert.ok(LEGS.hip.y > LEGS.knee.y && LEGS.knee.y > LEGS.ankle.y && LEGS.ankle.y > 0, 'hip over knee over ankle');
+  assert.ok(widest.walk > 0.05, `the legs change places (${widest.walk.toFixed(3)})`);
+  assert.ok(widest.run > widest.walk * 1.2 && spec.run.stride > spec.walk.stride, 'the run goes further than the walk');
+  // A quarter round on, the right leg (z above 0) is forward and the left back; half a round later, the other way.
+  const boots = (name) => {
+    const p = pose(name);
+    const at = { left: 0, right: 0, nl: 0, nr: 0 };
+    for (let i = 0; i < p.count; i++) {
+      if (geo.attributes.position.getY(i) > 0.08 || Math.abs(geo.attributes.position.getZ(i)) > 0.14 || geo.attributes.aSoft.getZ(i) > 0) continue;
+      if (geo.attributes.position.getZ(i) > 0) { at.right += p.getX(i); at.nr++; } else { at.left += p.getX(i); at.nl++; }
+    }
+    return { left: at.left / at.nl, right: at.right / at.nr };
+  };
+  assert.ok(boots('walk2').right > 0.03 && boots('walk2').left < -0.03, 'walk2: the right boot leads');
+  assert.ok(boots('walk6').left > 0.03 && boots('walk6').right < -0.03, 'walk6: the left boot leads');
+  // The guard is low; the blow lifts the staff high, then reaches far forward with it, feet on the ground throughout.
+  const at = (name) => bounds(geo, pose(name));
+  assert.ok(at('block').max.y < stand.max.y - 0.015 && Math.abs(at('block').min.y) < 0.01, 'the guard is low');
+  assert.ok(at('windup').max.y > stand.max.y + 0.15, 'the staff is lifted over the shoulder');
+  assert.ok(at('strike').max.x > stand.max.x + 0.3 && at('strike').max.y < at('windup').max.y - 0.2, 'and brought down in front');
+  for (const name of ['up1', 'windup', 'swing1', 'swing2', 'strike', 'recover']) assert.ok(Math.abs(at(name).min.y) < 0.01, `${name}: its feet are on the ground`);
+  // The track: the guard one way, the blow the other, and round to standing again.
+  assert.deepEqual(spec.track.map(([, name]) => name), ['block', null, 'up1', 'windup', 'swing1', 'swing2', 'strike', 'recover', null]);
+  assert.equal(spec.track.at(-1)[0], spec.wrap);
+  assert.ok(spec.wrapFrom > 0 && spec.wrapFrom < 1 && spec.ease > 0 && spec.swaySeconds > 0);
+  assert.deepEqual(stanceWeights(spec, 0), {}, 'standing');
+  assert.deepEqual(stanceWeights(spec, spec.wrap), {}, 'and standing again past the blow');
+  assert.deepEqual(stanceWeights(spec, 1.25), { strike: 0.5, recover: 0.5 });
+  // The lantern's light goes with the lantern: forward with the right leg, back with the left.
+  const moves = geo.userData.lanternMoves;
+  for (const name of names) assert.equal(moves[name].length, 3);
+  assert.ok(moves.walk2[0] > 0.01 && moves.walk6[0] < moves.walk2[0], 'the lantern arm swings with the right leg');
 });
 
-test("the wanderer's arms: the lantern arm, the staff arm and the staff are marked to go with the walk", () => {
-  const geo = buildModel('player:moss:amber');
-  const pos = geo.attributes.position;
-  const soft = geo.attributes.aSoft;
-  let left = 0; let right = 0; let staff = 0; let foot = 0; let head = 0; let hand = 0;
-  for (let i = 0; i < pos.count; i++) {
-    const w = -soft.getX(i);
-    if (w <= 0) continue;
-    const x = pos.getX(i); const y = pos.getY(i); const z = pos.getZ(i);
-    assert.equal(soft.getY(i) + soft.getZ(i), 0, 'nor hood, lantern nor leg');
-    if (w === ARM_STAFF) {
-      staff++;
-      assert.ok(z > ARMS.staff.inside, 'the staff is on its right');
-      if (y < 0.05) foot++;
-      if (y > 0.55) head++;
-      continue;
-    }
-    assert.ok(w <= 1 && x > ARMS.front, 'an arm, in front of the cape');
-    if (z < LEGS.mid) {
-      left++;
-      assert.ok(y > ARMS.left.below && y < ARMS.left.top[1], 'from the shoulder to the hand');
-      if (y < SWING_PIVOT.y + 0.06 && w === 1) hand++;
-    } else {
-      right++;
-      assert.ok(y > ARMS.right.below && y < ARMS.right.shoulder.y);
-    }
-  }
-  assert.ok(left > 300 && right > 150, `both arms (${left}, ${right})`);
-  assert.ok(hand > 30, 'the hand the lantern hangs from goes all the way');
-  assert.ok(staff > 400 && foot > 10 && head > 10, `the staff, foot to head (${staff}, ${foot}, ${head})`);
-});
-
-test("the wanderer's arms: standing they are as the model has them, and on a walk the lantern's hand goes forward and back", () => {
-  assert.deepEqual(lanternCarry(null), { x: 0, y: 0 });
-  assert.deepEqual(lanternCarry({ phase: 1, amount: 0 }), { x: 0, y: 0 });
-  const fwd = lanternCarry({ phase: Math.PI / 2, amount: 1 });
-  const back = lanternCarry({ phase: 3 * Math.PI / 2, amount: 1 });
-  assert.ok(fwd.x > 0.03 && back.x < -0.015 && fwd.x > -back.x, 'with the right leg, against the left, and further forward than back');
-  assert.ok(Math.abs(fwd.x) < 0.12 && Math.abs(back.x) < 0.12 && fwd.y > 0 && fwd.y < 0.08, 'and not far: it carries a lantern');
-  const half = lanternCarry({ phase: Math.PI / 2, amount: 0.5 });
-  assert.ok(half.x > 0 && half.x < fwd.x, 'less at less than a full walk');
-  assert.ok(CARRY.staff > 0 && CARRY.lift > 0);
+test('the wanderer walks, and on a long walk runs: the same point of the round, in the run\'s poses', () => {
+  const spec = STANCES.player;
+  const close = (a, b) => Math.abs(a - b) < 1e-9;
+  const w = stanceWeights(spec, 0, 0, { phase: 0.25, amount: 1, run: 0 });
+  assert.deepEqual(w, { walk2: 1 });
+  const half = stanceWeights(spec, 0, 0, { phase: 0.3125, amount: 1, run: 0.5 });
+  assert.deepEqual(Object.keys(half).sort(), ['run2', 'run3', 'walk2', 'walk3']);
+  for (const k of Object.keys(half)) assert.ok(close(half[k], 0.25), k);
+  assert.deepEqual(stanceWeights(spec, 0, 0, { phase: 0.25, amount: 1, run: 1 }), { run2: 1 });
+  const slow = stanceWeights(spec, 0, 3, { phase: 0.25, amount: 0.5, run: 1 });
+  assert.ok(close(slow.run2, 0.5) && slow.sway >= 0 && slow.sway <= 0.5, 'half a run, and no more than half the idle');
+  assert.deepEqual(stanceWeights(spec, 0, 0, { phase: 1.25, amount: 1 }), { walk2: 1 }, 'the phase goes round');
+  // A model with no run takes none (the Hound).
+  assert.deepEqual(stanceWeights(STANCES.hound, 0, 0, { phase: 0.25, amount: 1, run: 1 }), { walk2: 1 });
+  // The carriage's stride (render/gait.js, a phase in radians) is the model's walk.
+  assert.equal(playerWalk(null), null);
+  assert.equal(playerWalk({ phase: 1, amount: 0, run: 0 }), null);
+  assert.deepEqual(playerWalk({ phase: Math.PI, amount: 0.8, run: 0.5 }), { phase: 0.5, amount: 0.8, run: 0.5 });
 });
 
 test('the wanderer holds its lantern out in front: the model has it where LANTERN_AT says, ahead of the boots', () => {
-  assert.ok(HOLD.shoulder >= 0 && HOLD.elbow >= 0);
   const geo = buildModel('player:moss:amber');
   const pos = geo.attributes.position;
   const soft = geo.attributes.aSoft;
   let n = 0; let x = 0; let top = -1; let toe = -1;
   for (let i = 0; i < pos.count; i++) {
     if (soft.getZ(i) > 0) { n++; x += pos.getX(i); top = Math.max(top, pos.getY(i)); }
-    if (soft.getZ(i) < 0) toe = Math.max(toe, pos.getX(i));
+    else if (pos.getY(i) < 0.05 && Math.abs(pos.getZ(i)) < 0.14) toe = Math.max(toe, pos.getX(i)); // (the boots: the staff's foot is further out)
   }
   assert.ok(Math.abs(x / n - LANTERN_AT.x) < 0.02, 'the lantern hangs under the hand');
   assert.ok(Math.abs(top - SWING_PIVOT.y) < 0.02, 'from where it swings');

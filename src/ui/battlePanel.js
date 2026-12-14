@@ -291,6 +291,7 @@ export function createBattlePanel(el, handlers, report) {
         previews: marksOf(look.p),
         threat: { raw: threat.raw, taken: threat.after ?? threat.taken, lethal: threat.lethal, health: sc.battle.player().health },
         recoil: threat.recoil,
+        guard: sc.battle.player().block > 0, // the wanderer stands in its guard while it holds block (render/figurePlace.js PLAYER_STANCE)
       };
       // The rim: on the enemy a drag points at, or on the selected one where there is a choice.
       rim = drag ? aim : enemies.length > 1 ? look.sel : null;
