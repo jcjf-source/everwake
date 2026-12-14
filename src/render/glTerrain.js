@@ -982,8 +982,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         });
       }
 
-      if (terrain === 'caveFloor' && j(5) > 0.6) {
-        // Fallen stone at the foot of the wall: off the middle of the hex, where the wanderer walks.
+      if ((terrain === 'caveFloor' && j(5) > 0.6) || (terrain === 'ruinFloor' && j(5) > 0.8)) {
+        // Fallen stone at the foot of the wall (fewer on a ruin's paving): off the middle of the hex, where the wanderer walks.
         const a = j(6) * TAU;
         const k = 0.34 + 0.2 * j(7);
         const tint = 0.62 + 0.16 * j(8);

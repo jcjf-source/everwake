@@ -220,7 +220,7 @@ async function boot() {
   /** The weather drawn now: out in the wilds, the real weather, or the red sky of a Wakestorm coming (systems/wakestorm.js); at the sanctuary, clear. */
   const weatherNow = () => {
     if (weatherParam) return weatherParam;
-    if (game?.interior) return 'clear'; // (no weather under ground)
+    if (game?.interior) return 'clear'; // (no weather under ground, and none drawn in a ruin: it is heard there)
     return skyNow();
   };
   /** The weather out in the open now, wherever the wanderer is: under ground it is still heard (audio/ambience.js). */
@@ -385,14 +385,14 @@ async function boot() {
   const { setWandererLook, wandererColours } = await import('./render/wandererLook.js');
   // Going into a cave and coming out of one (ui/caveVeil.js), and the ground a fight inside is drawn on.
   const { createCaveVeil, caveCoverMs } = await import('./ui/caveVeil.js');
-  const { caveArenaTile } = await import('./world/interiorGen.js');
+  const { caveArenaTile, ruinArenaTile } = await import('./world/interiorGen.js');
   function useGame(next) {
     game = next;
     ({ world, player, memory } = next);
     setWandererLook(next.progress.wanderer);
     calmWake();
   }
-  // Inside a cave (systems/interior.js) the map shows the cave's own small map in place of the land:
+  // Inside a cave or a ruin (systems/interior.js; `cave` below is either) the map shows the place's own small map in place of the land:
   // `spaceOf()` is what is drawn and tapped, `standing()` where the wanderer is in it.
   const caveNow = () => interior.insideLayout(game);
   const spaceOf = () => {
@@ -401,14 +401,19 @@ async function boot() {
   };
   const standing = () => game.interior?.position ?? player.position;
   const caveName = () => world.poiAt(game.interior.at).name;
-  /** How far the day's light is shut out inside (render/glTerrain.js `frame.inside`): most of it, so the floor beyond the lantern still reads. */
-  const INSIDE_LIGHT = 0.6;
+  /** What kind of place the wanderer is inside: 'cave', 'ruin', or null on the map. */
+  const insideKind = () => interior.insideKind(game);
+  /**
+   * How far the day's light is shut out inside (render/glTerrain.js `frame.inside`): most of it in a cave, so the
+   * floor beyond the lantern still reads; a third in a ruin, whose roof is half gone.
+   */
+  const insideLight = () => (insideKind() === 'ruin' ? 0.32 : 0.6);
   /** The pace of a step inside: rock underfoot. */
   const INSIDE_MOVE_COST = 2;
   /** The camera inside: closer than on the land (hexes across the screen), and lower (render/tiltView.js TILT_SQUASH is the land's). */
   const INSIDE_CAMERA = Object.freeze({ hexesAcross: 7, squash: 0.52 });
   /** The lantern inside, where it is the light to see by (render/glFigures.js): it reaches as far as the wanderer sees. */
-  const insideLamp = () => ({ reach: interior.sightInside(game), power: 1.7 });
+  const insideLamp = () => ({ reach: interior.sightInside(game), power: insideKind() === 'ruin' ? 1.1 : 1.7 });
   /** Steps taken inside caves (which foot a step sounds: a step there is not a turn). */
   let insideSteps = 0;
   /** A cave is being gone into or come out of (ui/caveVeil.js): nothing else is taken meanwhile. */
@@ -416,7 +421,9 @@ async function boot() {
   const caveVeil = createCaveVeil(document.getElementById('cave-veil'), { motion: () => motion });
   const NOTHING = () => null;
   /** The ground of a fight inside the cave at `at`, as a world's `tileAt` about the fight's `origin` (ui/battlePanel.js). */
-  const insideArena = (origin, at) => (w) => caveArenaTile(w.q - origin.q, w.r - origin.r, (at.q * 73856093) ^ (at.r * 19349663));
+  const insideArena = (origin, at) => (insideKind() === 'ruin'
+    ? (w) => ruinArenaTile(w.q - origin.q, w.r - origin.r)
+    : (w) => caveArenaTile(w.q - origin.q, w.r - origin.r, (at.q * 73856093) ^ (at.r * 19349663)));
   // Saving (Task 13, systems/saveSlot.js): the saved world is loaded if it
   // can be. A damaged save is held (`damaged`) and never written over until
   // the player chooses on the recovery screen; meanwhile a throwaway world
@@ -618,6 +625,7 @@ async function boot() {
       kept: keptCount() - was.kept,
       inBattle: was.inBattle,
       steps: action?.type === 'interiorMove' ? insideSteps++ : 0,
+      inside: insideKind() ?? 'cave',
     }));
     // A tier is a first when no expedition before this one reached it (this one is in the history only once it has ended).
     const tier = events.find((e) => e.type === 'tierEntered');
@@ -790,7 +798,7 @@ async function boot() {
         enemies: cave ? [] : enemiesNow(now),
         walked: debugWalked ? sp.memory.isWalked : null,
         // Under ground: the day's light mostly shut out, the unknown as rock, and the lantern the light to see by.
-        ...(cave ? { inside: INSIDE_LIGHT, unknownHeight: tilt.INSIDE_UNKNOWN_HEIGHT, lamp: insideLamp() } : {}),
+        ...(cave ? { inside: insideLight(), unknownHeight: tilt.INSIDE_UNKNOWN_HEIGHT, lamp: insideLamp() } : {}),
       };
       if (gl) {
         Object.assign(frame, figureArt.mapFigures(frame));
@@ -1209,14 +1217,14 @@ async function boot() {
     const menuUp = !!document.getElementById('start-dialog')?.open;
     const w = !menuUp && game.expedition.status === 'active' ? game.expedition.wakestorm : null;
     // (Under ground the weather is the one outside, heard through the rock, under the cave's own drip and air.)
-    const inside = !menuUp && !!game.interior;
+    const inside = !menuUp && !!game.interior && insideKind();
     ambience.set({
       weather: menuUp ? 'clear' : weatherParam ?? skyNow(),
       storm: w && !w.struck ? { left: w.left, warn: WAKESTORM_WARN } : null,
       duck: !!game.battle,
       inside,
     });
-    music.setInside(inside);
+    music.setInside(inside === 'cave'); // (a ruin is open to the sky: the music stays)
   }
   // Thunder follows the lightning drawn in a storm (render/weatherArt.js lightningAt: the same clock),
   // a little after the flash, by how far off it fell. It sounds with reduced motion too, when nothing flashes.
@@ -1296,7 +1304,7 @@ async function boot() {
     hud.showReadout(readoutText, { kept: readoutText === keptText });
     hud.showSaveWarning(saveText.hudSaveWarning(saveStatus));
     worldPanel.showSaveStatus(saveText.describeSaveStatus(saveStatus));
-    hud.showStatus(game.interior ? interiorText.describeInsideStatus(caveName(), interior.chambersOf(game)) : text.describePlayer(player));
+    hud.showStatus(game.interior ? interiorText.describeInsideStatus(caveName(), interior.chambersOf(game), insideKind()) : text.describePlayer(player));
     hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
     hud.showClock(clockText.describeClock(game.expedition, game.clock.turn));
     // What the expedition has earned, what a find is worth while the land is this awake, and how much a fall would cost.
@@ -1651,7 +1659,7 @@ async function boot() {
       if (nearer) { h = nearer; known = true; }
     }
     ui.selected = h;
-    if (!h) readoutText = interiorText.INSIDE_HINT;
+    if (!h) readoutText = interiorText.insideHint(insideKind());
     else if (hexEquals(h, inside.position) || !known || !cave.isWalkable(h)) {
       if (known && !cave.isWalkable(h)) ui.noWay = h;
       readoutText = interiorText.describeInsideHex(cave, interior.chambersOf(game), h, { known, here: hexEquals(h, inside.position) });
@@ -1763,7 +1771,7 @@ async function boot() {
     else if (kind === 'return') readoutText = expeditionText.describeReturnRefused(result.reason);
     else if (kind === 'probe') readoutText = anomalyText.describeProbeRefused(result.reason);
     else if (kind === 'camp') readoutText = 'You cannot make camp now';
-    else if (kind === 'leave') readoutText = interiorText.describeLeaveRefused(result.reason);
+    else if (kind === 'leave') readoutText = interiorText.describeLeaveRefused(result.reason, insideKind());
     else if (kind === 'searchLead' || kind === 'recoverRemains') readoutText = leadText.describeLeadRefused(kind, result.reason);
     else if (kind === 'secureInsight') readoutText = expeditionText.describeSecureRefused(result.reason);
     else readoutText = combatText.describeCombatRefused(kind, result.reason);
@@ -1805,13 +1813,13 @@ async function boot() {
       takeOption(option);
       if (goingIn && game.interior && !game.scene && !game.battle && game.expedition.status === 'active') {
         const told = lastEvents.find((e) => e.type === 'interiorEntered');
-        sfx?.play('caveIn');
+        sfx?.play(insideKind() === 'ruin' ? 'ruinIn' : 'caveIn');
         const { width, height } = surface.getSize();
         const at = hexToScreen(mainView(width, height), standing());
         const box = canvas.getBoundingClientRect();
         const light = wandererColours().light;
         await caveVeil.arrive(
-          interiorText.arrivalCard({ name: caveName(), rooms: caveNow().rooms, lantern: !!told?.lantern }),
+          interiorText.arrivalCard({ name: caveName(), rooms: caveNow().rooms, lantern: !!told?.lantern, kind: insideKind() }),
           { x: box.left + at.x, y: box.top + at.y - mainView(width, height).size * 0.5 },
           [(light >> 16) & 255, (light >> 8) & 255, light & 255],
         );
@@ -1840,7 +1848,7 @@ async function boot() {
   document.getElementById('home-estimate').addEventListener('click', () => {
     if (game.expedition.status !== 'active') return;
     // (From inside a cave there is no walk home to plan: the way out comes first.)
-    if (game.interior) { readoutText = interiorText.describeInsideOnly(caveName()); refresh(); return; }
+    if (game.interior) { readoutText = interiorText.describeInsideOnly(caveName(), insideKind()); refresh(); return; }
     handleTap(world.sanctuary);
   });
 
@@ -1987,7 +1995,7 @@ async function boot() {
           has: () => true,
           poiAt: NOTHING,
           sanctuary: null,
-          inside: INSIDE_LIGHT,
+          inside: insideLight(),
           lamp: insideLamp(),
         } : { tileAt: world.tileAt, has: world.has, poiAt: poiInfo, sanctuary: world.sanctuary }),
         weather: weatherNow() === 'wakestorm' ? 'storm' : weatherNow(),
@@ -2329,7 +2337,7 @@ async function boot() {
       onOpen: () => travel.stop(),
       onPick(h) {
         // (From inside a cave the land is not in view: say so, and leave the cave's own view alone.)
-        if (game.interior) { readoutText = interiorText.describeInsideOnly(caveName()); refresh(); return; }
+        if (game.interior) { readoutText = interiorText.describeInsideOnly(caveName(), insideKind()); refresh(); return; }
         ui.preview = null;
         ui.noWay = null;
         ui.selected = h;
@@ -2639,7 +2647,7 @@ async function boot() {
       },
       onPick(h) {
         // (From inside a cave the land is not in view: say so, and leave the cave's own view alone.)
-        if (game.interior) { readoutText = interiorText.describeInsideOnly(caveName()); refresh(); return; }
+        if (game.interior) { readoutText = interiorText.describeInsideOnly(caveName(), insideKind()); refresh(); return; }
         ui.preview = null;
         ui.noWay = null;
         ui.selected = h;

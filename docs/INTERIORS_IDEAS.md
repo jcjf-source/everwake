@@ -1,6 +1,6 @@
 # Ruins and caves as their own spaces: compiled ideas
 
-Compiled 2026-12-14 from six research passes: the current code, architecture options, prior art in other games, ruin interiors, cave interiors, and the crossing itself (transition, camera, light, sound, UI). This is an ideas document, not a plan. Stages 0, 1 and 3 of section 2 are built since, for caves (sections 11, 12 and 13); nothing else here is.
+Compiled 2026-12-14 from six research passes: the current code, architecture options, prior art in other games, ruin interiors, cave interiors, and the crossing itself (transition, camera, light, sound, UI). This is an ideas document, not a plan. Stages 0, 1 and 3 of section 2 are built since for caves (sections 11, 12 and 13), and stage 2, ruins, after them (section 14); nothing else here is.
 
 Costs: **S** about a day, reusing an existing piece. **M** a few days, a new module and tests. **L** a week or more, touching the save, the renderer or the turn pipeline. **[new]** marks lore or rules that are not in the repo today.
 
@@ -466,3 +466,50 @@ Built before stage 2 (ruins), so it covers caves only. How it works is in `docs/
 
 - Nobody has heard the sounds or played it by hand. Two hexes of sight without the Lantern is the number most likely to need changing.
 - Ruins (stage 2) will need their own wall and floor terrain, light grade and echo; the hooks (`frame.inside`, `unknownHeight`, `lamp`, `ambience.set({ inside })`) take numbers, not a cave.
+
+## 14. Stage 2 as built: ruins (2026-12-14)
+
+Every ruin with a scene is walked into, great ruins and the keepers' keeps included. The rules are the cave's (section 12) and so is most of the feel (section 13); how it works is in `docs/TECHNICAL.md` ("Ruin interiors"). Ideas used: 10, 38 in part (built against worn), 40, 41, and the "loops, not trees" lesson of section 3.
+
+**Decided in building**
+
+- **A ruin is built where a cave is worn.** Every room is a whole hexagon of seven hexes, every way between rooms a doorway one hex wide, and the walls stand to one height. Nothing wanders.
+- **A court, not a tunnel.** The door opens on a court that holds nothing. The rooms open off it, so from the court the wanderer sees the doorways and chooses which to walk to. This is what replaces the "way on" pick for ruins: a choice made by looking, not from a list.
+- **The heart is straight across from the door.** Door, court and heart lie on one line (the nave). Any room may still be walked first, and the first holds the site's own scene, as in a cave.
+- **The plan follows the walls outside** (idea 10). The door is on a side with no wall over it. Wings are built towards the standing walls first. A wall with no wing over it has a three-hex cell under it. A ruin of one wall is a court and little else; one of five is most of a house.
+- **Rings to walk.** Two wings side by side share a doorway, and so does a wing beside the heart, so most ruins have more than one way round.
+- **A great ruin is a ring larger,** and its heart is a hall of seventeen hexes with two piers standing in it.
+- **Three hexes of sight, four with the Lantern.** A ruin is half open to the sky, so the Lantern matters less than under ground. Three hexes is what shows the middle of each wing from the middle of the court.
+- **More of the day's light** (a third shut out, against a cave's six tenths), the music left as it is, the weather nearer and brighter in the ear, no drip, and a step that comes back once and soon.
+- **What was upon the wanderer waits at the door.** An enemy beside the wanderer no longer starts its fight on the turn they go in, and no travel event opens on it (section 9, "hunted at the door": the pursuers wait). This holds for caves too, where it was a gap: such a fight would have been a save the game refused.
+- **A held ruin is entered once its guard is down,** as it was searched before. Nothing of a keep is its keeper's own yet (idea 54).
+
+**Size**
+
+| Ruin | Radius | Floor hexes | Steps from the door to the heart |
+|---|---|---|---|
+| Two rooms (one to five walls) | 5 | 23 to 32 | 6 |
+| Three rooms (one to five walls) | 5 | 30 to 36 | 6 |
+| Great, three rooms | 6 | 46 | 7 |
+| Great, four rooms | 6 | 50 | 7 |
+
+Measured over 300 seeds each. A ruin is about the size of a cave of the same depth (section 11), and the heart is nearer the door: 6 or 7 steps against a cave's 9 to 12.
+
+**Found**
+
+- Long fuzz, 6 seeds × 3 strategies × 4 expeditions: 127 caves and ruins gone into (101 of them ruins), 3807 saves made inside restored (671 with a scene up, 1292 in a fight), 544 forks played on, no failures.
+- Balance sim against the code before (`npm run sim -- --seeds 20`, 120 expeditions a strategy, the same seeds): the cautious bot falls on 0.8% of expeditions (was 3.3%) and banks 52.0 insight (was 47.9); the greedy bot falls on 16.7% (was 20.8%) and banks 74.0 (was 71.6); the rusher falls on 37.5% (was 30%) and banks 96.4 (was 109.6), with one site fewer an expedition (4, was 5). The bots now walk to the nearest room while above 60% health where they used to take the first way on offered, so some of this is the bots and some is noise at this size; the rusher's fall is the one to watch.
+- Walked in headless Chrome at desktop and phone size, a small ruin and a great one: Enter, the name card, a reload inside, taps to the first room, its scene, a reload on the scene, Leave. No console errors.
+- With paving and wall tops near one colour the plan did not read; the walls are now paler than the floor.
+- Most tests that searched a ruin and expected its scene at once had to walk in first (`tests/helpers/interior.js`).
+
+**Not built from this stage's ideas**
+
+- Three levels by tier (42), new pieces (43), light as a resource (45), traps, keys and mechanisms (46 to 49), the standing dead and patrols (51, 52), indoor fight terms (53), keeps that teach the weakness (54).
+- A light grade for each set (20), and weather drawn inside (it is heard only).
+
+**Open**
+
+- Nobody has played a ruin by hand or heard it.
+- The way-on pick is now dead in play: every site with rooms is walked. The code is still there.
+- Ruin scene texts were written for a menu of rooms; some narrate a walk the player now makes.

@@ -68,7 +68,7 @@ const defs = [
 ];
 
 /**
- * Under ground (world/interiorGen.js): the floor and the rock of a cave. They
+ * Inside (world/interiorGen.js): the floor and the rock of a cave, the paving and the walls of a ruin. They
  * are not part of a world: world generation never places them, nothing
  * grows or spawns on them, and `TERRAIN_IDS` (the land's) leaves them out.
  */
@@ -80,6 +80,17 @@ const insideDefs = [
   },
   {
     id: 'caveWall', name: 'Solid rock',
+    walkable: false, moveCost: Infinity, sightModifier: 0, blocksSight: true, cover: 0,
+    resources: { wood: 0, stone: 0, herbs: 0, food: 0 },
+  },
+  // Inside a ruin (world/interiorGen.js ruinInterior): its paving, and its standing walls.
+  {
+    id: 'ruinFloor', name: 'Flagstones',
+    walkable: true, moveCost: 2, sightModifier: 0, blocksSight: false, cover: 0,
+    resources: { wood: 0, stone: 0, herbs: 0, food: 0 },
+  },
+  {
+    id: 'ruinWall', name: 'Standing wall',
     walkable: false, moveCost: Infinity, sightModifier: 0, blocksSight: true, cover: 0,
     resources: { wood: 0, stone: 0, herbs: 0, food: 0 },
   },

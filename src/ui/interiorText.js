@@ -1,70 +1,98 @@
 /**
- * Words for being inside a cave (systems/interior.js): its events, what a
- * hex of it is, the way out, and what is refused there. Pure (no DOM).
+ * Words for being inside a cave or a ruin (systems/interior.js): its events,
+ * what a hex of it is, the way out, and what is refused there. Each takes
+ * the `kind` of place ('cave' or 'ruin'; a cave when not given), or reads it
+ * from an event's `poi` (the site's type). Pure (no DOM).
  */
 
 const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth'];
 const ordinal = (n) => ORDINALS[n] ?? `${n + 1}th`;
 
-/** What the readout says with nothing chosen inside. */
-export const INSIDE_HINT = 'Tap the floor to walk there. The way out is the cave’s mouth.';
+/** What each kind of place calls its parts. */
+const WORDS = Object.freeze({
+  cave: Object.freeze({
+    kicker: 'Cave', place: 'cave', room: 'chamber', rooms: 'chambers', heart: 'the heart of the cave',
+    door: 'the cave’s mouth', doorTitle: 'The cave’s mouth', doorKicker: 'the mouth',
+    wall: 'Solid rock', floor: 'A passage', bare: 'bare rock, and nothing in it', unseen: 'Dark: not seen yet',
+    out: 'to the open air', noLantern: 'with no Lantern, your light shows only the nearest rock',
+    lit: 'your Lantern lights the way', unlit: 'no Lantern: you see little',
+  }),
+  ruin: Object.freeze({
+    kicker: 'Ruins', place: 'ruin', room: 'room', rooms: 'rooms', heart: 'the heart of the ruin',
+    door: 'the doorway', doorTitle: 'The doorway', doorKicker: 'the doorway',
+    wall: 'A standing wall', floor: 'Open floor', bare: 'bare flagstones, and nothing in it', unseen: 'Not seen yet',
+    out: 'to the open ground', noLantern: 'with no Lantern, the far ends of its halls stay dim',
+    lit: 'your Lantern reaches the far walls', unlit: 'daylight through the broken roof',
+  }),
+});
+const wordsOf = (kind) => WORDS[kind] ?? WORDS.cave;
+/** The kind of place an event of the inside is about, from its site's type (`poi`: 'cave' or 'ruins'). */
+const kindOf = (e) => (e.poi === 'ruins' ? 'ruin' : 'cave');
 
-/** A chamber by its place in the cave: "the first chamber", "the heart of the cave". */
-export const chamberName = (c) => (c.heart ? 'the heart of the cave' : `the ${ordinal(c.index)} chamber`);
+/** What the readout says with nothing chosen inside. */
+export const insideHint = (kind = 'cave') => `Tap the floor to walk there. The way out is ${wordsOf(kind).door}.`;
+
+/** A chamber by its place: "the first chamber", "the heart of the cave"; in a ruin, "the first room", "the heart of the ruin". */
+export const chamberName = (c, kind = 'cave') => (c.heart ? wordsOf(kind).heart : `the ${ordinal(c.index)} ${wordsOf(kind).room}`);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 /**
- * One of the cave's events as a short sentence, '' for one with nothing to
+ * One of the inside's events as a short sentence, '' for one with nothing to
  * say here, or null if it is not one of them.
  */
 export function describeInteriorEvent(e) {
+  const kind = kindOf(e);
+  const w = wordsOf(kind);
   switch (e.type) {
-    case 'interiorEntered': return `You go into ${e.name}${e.lantern === false ? ': with no Lantern, your light shows only the nearest rock' : ''}`;
-    // (Coming out is told by `interiorLeft`; this one is the journal's: `caveJournalText`.)
-    case 'caveWalked': return '';
+    case 'interiorEntered': return `You go into ${e.name}${e.lantern === false ? `: ${w.noLantern}` : ''}`;
+    // (Coming out is told by `interiorLeft`; this one is the journal's: `walkedJournalText`.)
+    case 'interiorWalked': return '';
     // (Leaving it be is told by its scene.)
     case 'interiorLeft': return e.leftBe ? '' : e.opened > 0 ? `You come out of ${e.name}: there is no going back in` : `You come out of ${e.name}, nothing touched`;
-    case 'chamberEntered': return e.event ? cap(chamberName({ heart: e.heart, index: e.chamber })) : `${cap(chamberName({ heart: e.heart, index: e.chamber }))}: bare rock, and nothing in it`;
+    case 'chamberEntered': return e.event ? cap(chamberName({ heart: e.heart, index: e.chamber }, kind)) : `${cap(chamberName({ heart: e.heart, index: e.chamber }, kind))}: ${w.bare}`;
     default: return null;
   }
 }
 
-/** How far a cave was walked: "2 of 3 chambers", "every chamber", with a door that shut on the rest. */
-export function walkedText({ entered, rooms, sealed = false }) {
-  const far = entered >= rooms ? (rooms === 1 ? 'its one chamber' : 'every chamber') : `${entered} of ${rooms} chambers`;
+/** How far a place was walked: "2 of 3 chambers", "every chamber", with a door that shut on the rest. */
+export function walkedText({ entered, rooms, sealed = false }, kind = 'cave') {
+  const w = wordsOf(kind);
+  const far = entered >= rooms ? (rooms === 1 ? `its one ${w.room}` : `every ${w.room}`) : `${entered} of ${rooms} ${w.rooms}`;
   return sealed && entered < rooms ? `${far}, and a door shut on the rest` : far;
 }
 
-/** The journal's line for a cave come out of (`caveWalked`; `name` as the journal names places). */
-export const caveJournalText = (e, name) => `Walked ${name}: ${walkedText(e)}`;
+/** The journal's line for a cave or a ruin come out of (`interiorWalked`; `name` as the journal names places). */
+export const walkedJournalText = (e, name) => `Walked ${name}: ${walkedText(e, kindOf(e))}`;
 
-/** What a cave is called on its arrival card (ui/caveVeil.js): its name, and how deep it goes. */
-export function arrivalCard({ name, rooms, lantern }) {
+/** What a place is called on its arrival card (ui/caveVeil.js): its name, and how deep it goes. */
+export function arrivalCard({ name, rooms, lantern, kind = 'cave' }) {
+  const w = wordsOf(kind);
   return {
-    kicker: 'Cave',
+    kicker: w.kicker,
     title: name,
-    line: `${rooms === 1 ? 'One chamber' : `${['Two', 'Three', 'Four'][rooms - 2] ?? rooms} chambers`} · ${lantern ? 'your Lantern lights the way' : 'no Lantern: you see little'}`,
+    line: `${rooms === 1 ? `One ${w.room}` : `${['Two', 'Three', 'Four'][rooms - 2] ?? rooms} ${w.rooms}`} · ${lantern ? w.lit : w.unlit}`,
   };
 }
 
 /**
- * A hex inside, as the readout says it. `layout`: the cave's
+ * A hex inside, as the readout says it. `layout`: the place's
  * (world/interiorGen.js); `chambers`: as they stand (systems/interior.js
  * chambersOf); `known`: whether the hex has been seen.
  */
 export function describeInsideHex(layout, chambers, h, { known = true, here = false } = {}) {
-  if (!known) return 'Dark: not seen yet';
-  if (!layout.isWalkable(h)) return 'Solid rock';
+  const w = wordsOf(layout.kind);
+  if (!known) return w.unseen;
+  if (!layout.isWalkable(h)) return w.wall;
   const tail = here ? ' · you are here' : '';
-  if (h.q === layout.mouth.q && h.r === layout.mouth.r) return `The cave’s mouth: the way out${tail}`;
+  if (h.q === layout.mouth.q && h.r === layout.mouth.r) return `${w.doorTitle}: the way out${tail}`;
   const c = chambers[layout.chamberAt(h)];
-  if (!c) return `A passage${tail}`;
-  return `${cap(chamberName(c))} · ${c.opened ? 'done with' : 'not yet entered'}${tail}`;
+  if (!c) return `${w.floor}${tail}`;
+  return `${cap(chamberName(c, layout.kind))} · ${c.opened ? 'done with' : 'not yet entered'}${tail}`;
 }
 
 /** The status line inside: "Inside Dark hollow · 1 of 3 chambers opened". */
-export function describeInsideStatus(name, chambers) {
-  return `Inside ${name} · ${chambers.filter((c) => c.opened).length} of ${chambers.length} chambers opened`;
+export function describeInsideStatus(name, chambers, kind = 'cave') {
+  return `Inside ${name} · ${chambers.filter((c) => c.opened).length} of ${chambers.length} ${wordsOf(kind).rooms} opened`;
 }
 
 /** A walk inside, as it goes. */
@@ -74,25 +102,26 @@ export const INSIDE_NO_WAY = 'No way there that you have seen';
 
 /**
  * The button and place card for coming out (ui/contextActions.js), at the
- * mouth. `opened`: chambers opened; `rooms`: how many the cave has.
+ * mouth. `opened`: chambers opened; `rooms`: how many the place has.
  */
-export function leaveButton({ name, opened, rooms }) {
+export function leaveButton({ name, opened, rooms, kind = 'cave' }) {
+  const w = wordsOf(kind);
   const state = opened === 0 ? 'Nothing touched: you can come back'
-    : opened < rooms ? `${rooms - opened} ${rooms - opened === 1 ? 'chamber' : 'chambers'} unopened: there is no coming back in`
-      : 'Every chamber opened';
+    : opened < rooms ? `${rooms - opened} ${rooms - opened === 1 ? w.room : w.rooms} unopened: there is no coming back in`
+      : `Every ${w.room} opened`;
   return {
-    text: 'Leave cave',
+    text: kind === 'ruin' ? 'Leave ruins' : 'Leave cave',
     where: '',
-    label: `Go out of ${name} to the open air (${state.toLowerCase()})`,
-    card: { kicker: 'Cave · the mouth', title: name, lines: [{ kind: 'state', text: state }], threat: null },
+    label: `Go out of ${name} ${w.out} (${state.toLowerCase()})`,
+    card: { kicker: `${w.kicker} · ${w.doorKicker}`, title: name, lines: [{ kind: 'state', text: state }], threat: null },
   };
 }
 
 /** Why coming out was refused. */
-export function describeLeaveRefused(reason) {
-  if (reason === 'notAtMouth') return 'The way out is the cave’s mouth: walk back to it';
+export function describeLeaveRefused(reason, kind = 'cave') {
+  if (reason === 'notAtMouth') return `The way out is ${wordsOf(kind).door}: walk back to it`;
   return 'You cannot leave now';
 }
 
 /** What is said of a thing that can't be done from inside (the map's own actions, looking elsewhere). */
-export const describeInsideOnly = (name) => `You are inside ${name}: come out by its mouth first`;
+export const describeInsideOnly = (name, kind = 'cave') => `You are inside ${name}: come out by ${kind === 'ruin' ? 'its doorway' : 'its mouth'} first`;

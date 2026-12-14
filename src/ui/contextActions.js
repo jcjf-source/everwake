@@ -31,7 +31,7 @@ import { campButton } from './scriptText.js';
 import { attackOptions } from '../systems/enemies.js';
 import { attackButton } from './enemyText.js';
 import { DIRECTION_NAMES } from './gatherText.js';
-import { checkLeave, insideLayout } from '../systems/interior.js';
+import { checkLeave, insideLayout, insideKind } from '../systems/interior.js';
 import { leaveButton } from './interiorText.js';
 
 /**
@@ -44,7 +44,7 @@ export function contextOptions(game, { travelling = false, selected = null } = {
     const poi = game.world.poiAt(game.interior.at);
     return [
       ...useOptions(game).map((o) => ({ kind: 'use', o })),
-      ...(checkLeave(game).ok ? [{ kind: 'leave', o: { name: poi.name, opened: game.interior.opened.length, rooms: insideLayout(game).rooms } }] : []),
+      ...(checkLeave(game).ok ? [{ kind: 'leave', o: { name: poi.name, opened: game.interior.opened.length, rooms: insideLayout(game).rooms, kind: insideKind(game), poi: poi.type } }] : []),
     ];
   }
   // The W11 stone-throw (`probe` action, systems/anomalies.js) is shelved: it is no longer offered here.
@@ -74,7 +74,7 @@ export function buttonFor({ kind, o }) {
     case 'interact': return { key: `p${o.at.q},${o.at.r}`, kind, poi: o.poi.type, ...interactButton(o), card: placeCard(o) };
     case 'use': return { key: `u${o.item}`, kind, resource: o.item, icon: o.item, ...combatButton(kind, o) };
     case 'return': return { key: kind, kind, ...returnButton() };
-    case 'leave': return { key: kind, kind, poi: 'cave', ...leaveButton(o) };
+    case 'leave': return { key: kind, kind, poi: o.poi ?? 'cave', ...leaveButton(o) };
     case 'camp': return { key: kind, kind, ...campButton(o) };
     case 'attack': return { key: `a${o.at.q},${o.at.r}`, kind, ...attackButton(o, DIRECTION_NAMES) };
     case 'searchLead': return { key: `l${o.at.q},${o.at.r}`, kind, poi: 'lead', ...searchButton(o) };

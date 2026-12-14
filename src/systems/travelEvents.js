@@ -87,8 +87,8 @@ export function rollTravelEvent(game) {
   return id ? { id, key: hashInts(seedOf(game), x.number, n, 2) } : null;
 }
 
-/** Can a travel event open now? Not in a battle or a scene, nor once the player has fallen. */
-const canOpen = (game) => !game.battle && !game.scene && game.player.health > 0;
+/** Can a travel event open now? Not in a battle or a scene, nor on the turn the wanderer goes inside a cave or a ruin, nor once the player has fallen. */
+const canOpen = (game) => !game.battle && !game.scene && !game.interior && game.player.health > 0;
 
 /**
  * The leg reaction (core/game.js step 4, after a step). Returns its events

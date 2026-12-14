@@ -41,6 +41,8 @@ const OPEN_AIR = 18000;
 const ZERO = Object.freeze({ wash: 0, patter: 0, wind: 0, drone: 0, breath: 0, washCut: 2500, windCut: 380, drip: 0, air: 0, muffle: OPEN_AIR });
 /** Under ground: how much of the surface's beds is left, the cut-off they are heard through, and the cave's own beds. */
 const INSIDE = Object.freeze({ share: 0.45, muffle: 420, drip: 0.5, air: 0.16 });
+/** Inside a ruin, under what is left of its roof: the weather is nearer and brighter, nothing drips, and the air is a hall's, quieter. */
+const INSIDE_RUIN = Object.freeze({ share: 0.75, muffle: 2400, drip: 0, air: 0.07 });
 const BED_KEYS = Object.freeze(['wash', 'patter', 'wind', 'drone', 'breath']);
 
 /** Each weather's beds: gains (0 to 1) and the cut-offs of the wash and the wind. */
@@ -56,14 +58,16 @@ const WEATHER_BEDS = Object.freeze({
  * The beds for `weather` (data/weather.js kinds, or 'wakestorm' for the red sky
  * of one coming), and `storm`: the Wakestorm's countdown `{ left, warn }` or null.
  * While one is coming the drone and the in-breath grow as `left` falls.
- * `inside`: under ground (see the header): the same beds through the rock, and the cave's own.
+ * `inside`: under ground (see the header): the same beds through the rock, and the cave's own. `true` or 'cave' is a
+ * cave; 'ruin' is the inside of a ruin (INSIDE_RUIN).
  * Pure: `{ wash, patter, wind, drone, breath, washCut, windCut, drip, air, muffle }`.
  */
 export function ambienceLevels(weather, storm = null, { inside = false } = {}) {
   const out = outsideLevels(weather, storm);
   if (!inside) return out;
-  for (const k of BED_KEYS) out[k] *= INSIDE.share;
-  return { ...out, drip: INSIDE.drip, air: INSIDE.air, muffle: INSIDE.muffle };
+  const place = inside === 'ruin' ? INSIDE_RUIN : INSIDE;
+  for (const k of BED_KEYS) out[k] *= place.share;
+  return { ...out, drip: place.drip, air: place.air, muffle: place.muffle };
 }
 
 function outsideLevels(weather, storm) {

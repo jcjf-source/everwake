@@ -20,6 +20,9 @@ export const TERRAIN_COLORS = Object.freeze({
   // Under ground (data/terrain.js INTERIOR_TERRAIN): damp stone underfoot, and rock that is nearly the dark itself.
   caveFloor: [96, 90, 84],
   caveWall: [44, 46, 54],
+  // Inside a ruin: worn flagstones, and ashlar that still takes the day's light.
+  ruinFloor: [120, 106, 86],
+  ruinWall: [112, 112, 108],
 });
 
 /** Every terrain drawn: the land's, then the ones under ground. */
@@ -35,7 +38,7 @@ export const SHADES = Object.freeze([0.8, 0.9, 1, 1.09, 1.18]);
 export const TINTS = Object.freeze([[0.9, 1.01, 1.02], [1, 1, 1], [1.08, 1.02, 0.9]]);
 
 /** Terrains whose colour does not drift between lush and dry. */
-const UNTINTED = new Set(['deepWater', 'shallowWater', 'mountains', 'caveFloor', 'caveWall']);
+const UNTINTED = new Set(['deepWater', 'shallowWater', 'mountains', 'caveFloor', 'caveWall', 'ruinFloor', 'ruinWall']);
 
 /** One CSS colour per (terrain, tint, shade) bucket, in TERRAIN_IDS order and then INTERIOR_TERRAIN_IDS; the shade is the index modulo SHADES.length. */
 export const TERRAIN_PALETTE = Object.freeze(

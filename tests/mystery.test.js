@@ -45,8 +45,11 @@ function setup(id, type = 'ruins') {
   if (id) game.changes.recordSiteEvent(hex(8, 1), id, 1);
   return { game, world, turns: createTurnSystem({ reactions: createCombatReactions() }) };
 }
+import { useSite, openNextChamber, comeOut } from './helpers/interior.js';
+
 const AT = hex(8, 1);
-const enter = (turns, game) => turns.perform(game, { type: 'interact', at: AT });
+// (Ruins are walked into, systems/interior.js: using one is going in and on into its first room, where its scene opens.)
+const enter = (turns, game) => useSite(turns, game, AT);
 const choose = (turns, game, option) => turns.perform(game, { type: 'eventChoose', option });
 const take = (turns, game, choice) => turns.perform(game, { type: 'eventPick', choice });
 const Word = (id) => { const w = glyphDef(id).word; return w[0].toUpperCase() + w.slice(1); };
@@ -133,6 +136,7 @@ test('a warden door: the ring\'s watchword opens it; any other costs you and shu
   assert.deepEqual(doorsToTry(game), [{ q: 8, r: 1, shut: true }]);
   assert.equal(poiState(game, AT).left, 0, 'it will not hear you again this expedition');
   // Home, and out again: the same door, with the same words.
+  comeOut(turns, game);
   game.player.position = { ...game.world.sanctuary };
   assert.ok(turns.perform(game, { type: 'return' }).ok);
   setOut(game);
@@ -160,7 +164,8 @@ test('a warden door: the ring\'s watchword opens it; any other costs you and shu
   ({ game, turns } = setup('ruinsWalledGarden'));
   enter(turns, game);
   choose(turns, game, 0);
-  assert.ok(scenePick(game).choices.every((c) => !EVENTS.byId[c.room].puzzle && !EVENTS.byId[c.room].unique));
+  openNextChamber(turns, game);
+  assert.ok(!EVENTS.byId[game.scene.id].puzzle && !EVENTS.byId[game.scene.id].unique);
 });
 
 test('the lore holds back: no fragment says outright what wakes the land', () => {
@@ -171,45 +176,44 @@ test('the lore holds back: no fragment says outright what wakes the land', () =>
 
 // ---------------------------------------------------------------- going deeper
 
-test('going deeper: after a room the way on is offered; each room further costs Wake and is richer; or you leave', () => {
+test('going deeper: each room further in is walked to, costs Wake and is richer; the last is the heart', () => {
   const { game, turns } = setup('ruinsWalledGarden');
   assert.equal(roomsOf(game, game.world.poiAt(AT)), 2, 'ruins in the Inner Wilds: two rooms');
   enter(turns, game);
   assert.deepEqual(game.scene.delve, { depth: 1, max: 2, seen: ['ruinsWalledGarden'] });
   assert.equal(rewardTierOf(game, game.scene), 'inner');
   let r = choose(turns, game, 0);
-  assert.ok(r.events.some((e) => e.type === 'deeperOffered' && e.depth === 1));
-  const pick = scenePick(game);
-  assert.deepEqual([pick.pool, pick.choices.length], ['rooms', DELVE.choices]);
-  const rooms = pick.choices.map((c) => c.room);
-  assert.ok(rooms.every((id) => EVENTS.byId[id].sites.includes('ruins') && id !== 'ruinsWalledGarden') && new Set(rooms).size === 3);
-  // The pick shows each room only by what can be seen of it from here.
-  const view = eventText.pickView(pick, {});
-  assert.deepEqual(view.choices.map((c) => c.text), rooms.map((id) => EVENTS.byId[id].hint.replace(/\.$/, '')));
-  assert.deepEqual([view.title, view.skip.text], ['Further in', 'Leave']);
+  // The room is done: no way on is offered (it is walked), and the scene ends with the wanderer still inside.
+  assert.equal(r.events.some((e) => e.type === 'deeperOffered'), false);
+  assert.equal(game.scene, null);
+  assert.ok(game.interior);
+  // Going on: the next room is the scene, the Wake rises, and its finds are a tier richer.
+  const wake = game.expedition.wake;
+  r = openNextChamber(turns, game);
+  assert.ok(r.ok, r.reason);
+  const room = game.scene.id;
+  assert.ok(EVENTS.byId[room].sites.includes('ruins') && room !== 'ruinsWalledGarden');
+  assert.equal(EVENTS.byId[room].heart, true, 'the last room is a heart');
+  assert.deepEqual(game.scene.delve, { depth: 2, max: 2, seen: ['ruinsWalledGarden', room] });
+  assert.equal(game.scene.stage, 'choose');
+  assert.equal(game.expedition.wake, wake + DELVE.wake);
+  assert.deepEqual(game.expedition.tally.rooms, [room]);
+  assert.equal(rewardTierOf(game, game.scene), 'mid');
+  assert.equal(sceneEvent(game).id, room);
   assert.equal(sceneProblem(game.scene, game), null);
   assert.equal(turns.perform(game, { type: 'wait' }).reason, 'inScene');
-  // Going on: that room is the scene now, the Wake rises, and its finds are a tier richer.
-  const wake = game.expedition.wake;
-  r = take(turns, game, 1);
-  assert.ok(r.ok, r.reason);
-  assert.deepEqual(game.scene.delve, { depth: 2, max: 2, seen: ['ruinsWalledGarden', rooms[1]] });
-  assert.deepEqual([game.scene.id, game.scene.stage], [rooms[1], 'choose']);
-  assert.equal(game.expedition.wake, wake + DELVE.wake);
-  assert.deepEqual(r.events[0].applied, [{ kind: 'room', event: rooms[1], depth: 2, wake: DELVE.wake }]);
-  assert.equal(rewardTierOf(game, game.scene), 'mid');
-  assert.equal(sceneEvent(game).id, rooms[1]);
-  assert.equal(sceneProblem(game.scene, game), null);
   // The last room: when it is done, the scene ends (whatever its picks and fights on the way).
   for (let i = 0; i < 12 && game.scene; i++) {
     if (game.battle) winBattle(turns, game);
-    else if (scenePick(game)) { assert.notEqual(scenePick(game).pool, 'rooms', 'no way on from the last room'); take(turns, game, null); }
+    else if (scenePick(game)) { assert.notEqual(scenePick(game).pool, 'rooms', 'no way on is ever offered inside'); take(turns, game, null); }
     else choose(turns, game, sceneEvent(game).options.findIndex((o) => !o.requires));
   }
   assert.equal(game.scene, null);
-  // A shrine has one room: nothing is offered.
+  assert.equal(openNextChamber(turns, game), null, 'every room opened');
+  // A shrine has one room: nothing is offered, and it is not walked into.
   const s = setup('shrineBareStone', 'shrine');
   enter(s.turns, s.game);
+  assert.equal(s.game.interior, null);
   assert.equal(s.game.scene.delve, undefined);
   choose(s.turns, s.game, 1);
   assert.equal(s.game.scene, null);
@@ -296,7 +300,7 @@ test('a kind of site reads only as its kind from afar until two of it have been 
 
 // ---------------------------------------------------------------- saves
 
-test('saves: the script, a way on under way, the camp and familiarity round-trip; bad ones are refused', () => {
+test('saves: the script, a room further in under way, the camp and familiarity round-trip; bad ones are refused', () => {
   const R = 40;
   const world = createWorld('everwake', R);
   const opts = { radius: R, makeWorld: () => world };
@@ -312,13 +316,16 @@ test('saves: the script, a way on under way, the camp and familiarity round-trip
   game.expedition.camped = true;
   if (!game.changes.siteEvent(ruins)) game.changes.recordSiteEvent(ruins, 'ruinsWalledGarden', 1);
   assert.ok(turns.perform(game, { type: 'interact', at: { q: ruins.q, r: ruins.r } }).ok);
-  // Play the first room through to the way on.
-  for (let i = 0; i < 12 && game.scene && scenePick(game)?.pool !== 'rooms'; i++) {
+  // Into the first room, play it through, and on into the next: its scene is under way.
+  openNextChamber(turns, game);
+  for (let i = 0; i < 12 && game.scene; i++) {
     if (game.battle) winBattle(turns, game);
     else if (scenePick(game)) take(turns, game, null);
     else choose(turns, game, sceneEvent(game).options.findIndex((o) => !o.requires && o.speak === undefined));
   }
-  assert.equal(scenePick(game)?.pool, 'rooms', 'the way on is up');
+  assert.ok(game.interior, 'still inside');
+  openNextChamber(turns, game);
+  assert.equal(game.scene?.delve?.depth, 2, 'the second room is up');
   const saved = JSON.parse(JSON.stringify(serializeGame(game, { savedAt: 'x' })));
   const back = restoreGame(saved, opts);
   assert.ok(back.ok, back.error);
@@ -338,6 +345,4 @@ test('saves: the script, a way on under way, the camp and familiarity round-trip
   bad((d) => { d.progress.familiar = { dragon: 1 }; }, /familiarity/);
   bad((d) => { delete d.expedition.camped; }, /camp/);
   bad((d) => { d.scene.delve.depth = 9; }, /rooms/);
-  bad((d) => { d.scene.pick.choices = [{ room: 'campfire' }]; }, /way on/);
-  bad((d) => { delete d.scene.delve; }, /way on/);
 });

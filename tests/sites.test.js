@@ -1,5 +1,3 @@
-import { insideLayout } from '../src/systems/interior.js';
-import { findPath } from '../src/world/pathfinding.js';
 import { CAMP_EVENTS } from '../src/data/events/camp.js';
 import { CHEST_EVENTS } from '../src/data/events/chest.js';
 import { SHRINE_EVENTS } from '../src/data/events/shrine.js';
@@ -27,6 +25,7 @@ import * as eventText from '../src/ui/eventText.js';
 import * as poiText from '../src/ui/poiText.js';
 import { asciiGame } from './helpers/asciiMap.js';
 import { winBattle, fleeBattle, leaveRooms } from './helpers/battle.js';
+import { useSite, comeOut } from './helpers/interior.js';
 
 // ---------------------------------------------------------------- the ruins events
 
@@ -83,10 +82,11 @@ function setup(id = null) {
   if (id) game.changes.recordSiteEvent(hex(3, 1), id, 1);
   return { game, world, turns: createTurnSystem({ reactions: createCombatReactions() }) };
 }
-const enter = (turns, game, at = hex(3, 1)) => turns.perform(game, { type: 'interact', at });
+// (Ruins are walked into, systems/interior.js: using one is going in and on into its first room, where its scene opens.)
+const enter = (turns, game, at = hex(3, 1)) => useSite(turns, game, at);
 const choose = (turns, game, option) => turns.perform(game, { type: 'eventChoose', option });
 
-test('using ruins opens the scene of its event: the site is spent, and only its options can be taken', () => {
+test('using ruins opens the scene of its event in its first room: the site is spent, and only its options can be taken', () => {
   const { game, turns } = setup();
   const r = enter(turns, game);
   assert.equal(r.ok, true, r.reason);
@@ -119,10 +119,9 @@ test('an option is not a turn; its outcome applies, is told, tallied, and ends t
   assert.deepEqual(r.events[0].applied, [{ kind: 'items', items: { herbs: 2 } }]);
   assert.deepEqual(r.events[0].found, { herbs: 2 });
   assert.equal(countOf(game.player.inventory, 'herbs'), herbs + 2);
-  // The room is done; the ruins go on (going deeper is its own test). Leaving ends the scene.
-  assert.equal(scenePick(game).pool, 'rooms');
-  leaveRooms(turns, game);
+  // The room is done, and the scene with it: the ruins go on by walking (systems/interior.js).
   assert.equal(game.scene, null);
+  assert.ok(game.interior, 'still inside');
   assert.equal(game.expedition.tally.found.herbs, 2);
   assert.equal(clockText.describeEvents(r.events), 'Pick what you know · Found: 2 herbs');
   assert.equal(turns.perform(game, { type: 'wait' }).ok, true, 'the world goes on');
@@ -283,8 +282,9 @@ test('an enemy upon the player holds off the turn a scene opens, so no battle st
   assert.equal(sceneProblem(JSON.parse(JSON.stringify(game.scene)), game), null, 'the save of it loads');
   // Once the scene is over, the wolf comes on as usual.
   choose(turns, game, 2); // Sit a while in the sun: the room is done
-  leaveRooms(turns, game);
   assert.equal(game.scene, null);
+  // (Nothing comes on while the wanderer is inside: the wolf waits for them to come out.)
+  comeOut(turns, game);
   for (let i = 0; i < 3 && !game.battle; i++) turns.perform(game, { type: 'wait' });
   assert.ok(game.battle, 'the fight comes on a later turn');
 });
@@ -427,14 +427,9 @@ test('W08: chests, camps and caves open scenes too, each drawn from its own type
   for (const type of ['chest', 'camp', 'cave']) {
     const { game, world, turns } = setup();
     world.setPoi(hex(2, 2), type, 1, `Test ${type}`);
-    let r = enter(turns, game, hex(2, 2));
+    // (A cave is walked into, systems/interior.js: its scene opens in its first chamber.)
+    const r = enter(turns, game, hex(2, 2));
     assert.equal(r.ok, true, `${type}: ${r.reason}`);
-    // A cave is walked into (systems/interior.js): its scene opens in its first chamber.
-    if (type === 'cave') {
-      const layout = insideLayout(game);
-      const way = findPath(layout.mouth, layout.chambers[0].at, { costOf: (h) => (layout.isWalkable(h) ? 1 : Infinity) }).path.slice(1);
-      for (const to of way) { r = turns.perform(game, { type: 'interiorMove', to }); if (game.scene) break; }
-    }
     const event = EVENTS.byId[game.scene.id];
     assert.ok(event.sites.includes(type) && event.tiers.includes('inner'), `${type}: ${event.id}`);
     assert.deepEqual(r.events[0].found, {}, 'no find table roll');

@@ -43,17 +43,18 @@ const AFTER_A_FIGHT = new Set(['band', 'kept', 'relic', 'gear', 'hound', 'pass',
  *   `gear`: how many pieces of gear it brought (ui/gearNews.js), which have a sound of their own;
  *   `gearRarity`: the rarity of the best of them. A rare piece or better that came with no pick (a drop,
  *   a find) is told as an opened one is (ui/lootOpening.js stingOf); a pick has sounded its own already.
- *   `steps`: how many steps have been taken inside a cave (which foot, there).
+ *   `steps`: how many steps have been taken inside a cave (which foot, there); `inside`: the kind of place
+ *   a step inside was taken in ('cave' or 'ruin': a ruin's paving sounds a hall, not a cavern).
  * @returns {Array<{ name: string, at: number, variant: number }>}
  */
-export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0, inBattle = false, gear = 0, gearRarity = null, steps = 0 } = {}) {
+export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0, inBattle = false, gear = 0, gearRarity = null, steps = 0, inside = 'cave' } = {}) {
   const out = [];
   const add = (name, at = 0, variant = 0) => { if (!out.some((s) => s.name === name)) out.push({ name, at, variant }); };
   const fought = inBattle || events.some((e) => e.type === 'battleDefeated');
   if (action?.type === 'move') add(stepSound(terrain), 0, turn);
   // A step inside a cave (systems/interior.js) is on rock that gives it back. (`steps`: how many have been
   // taken, since a step inside is not a turn and the clock would give every one the same foot.)
-  if (action?.type === 'interiorMove') add('stepCave', 0, steps);
+  if (action?.type === 'interiorMove') add(inside === 'ruin' ? 'stepHall' : 'stepCave', 0, steps);
   for (const e of events) {
     switch (e.type) {
       case 'gathered': add('gather'); break;

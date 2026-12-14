@@ -15,7 +15,7 @@ import { prizeOf } from '../systems/events.js';
 import { BATTLE_MODIFIERS } from '../data/battleModifiers.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { rankedName, THREAT_TEXT } from './enemyText.js';
-import { walkedText, caveJournalText } from './interiorText.js';
+import { walkedText, walkedJournalText } from './interiorText.js';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
@@ -44,7 +44,7 @@ function stateText(s) {
   // Heartfall: a field's heart, by how its Heart is now.
   if (s.def.effect === 'anomaly') return s.left <= 0 ? 'its Heart is gone' : s.heart === 'blazing' ? 'its Heart blazes' : s.heart === 'lit' ? 'its Heart is lit' : 'its Heart sleeps';
   // A cave walked (systems/interior.js): how far in, as the journal has it.
-  if (s.left <= 0 && s.walked) return `walked: ${walkedText(s.walked)}`;
+  if (s.left <= 0 && s.walked) return `walked: ${walkedText(s.walked, s.poi.type === 'ruins' ? 'ruin' : 'cave')}`;
   if (s.left <= 0) return s.def.done;
   // (A cave is gone into, not searched from its mouth.)
   if (s.enters) return 'not yet entered';
@@ -268,7 +268,7 @@ export function interactButton(o) {
       ? { text: 'Hold waystone', where, label: `Hold ${o.poi.name} ${whereLong} (attuned): hold it to go home, ending this expedition` }
       : { text: 'Attune waystone', where, label: `Attune ${o.poi.name} ${whereLong}: no fight, the expedition goes on, and later ones can set out from it` };
   }
-  // A cave is walked into (systems/interior.js): nothing of it is used until a chamber inside is opened.
+  // A cave or a ruin is walked into (systems/interior.js): nothing of it is used until a chamber inside is opened.
   const verb = o.enters ? 'Enter' : o.def.verb;
   return {
     text: `${verb} ${TYPE_WORDS[o.poi.type]}`,
@@ -318,7 +318,7 @@ export function journalText(e) {
   if (lead !== null) return lead;
   if (e.type === 'interacted' && e.attune) return `Attuned ${poiName(e.poi, e.name)}`;
   if (e.type === 'passOpened') return `Opened ${poiName(e.poi, e.name)}: its warden has fallen`;
-  if (e.type === 'caveWalked') return caveJournalText(e, poiName(e.poi, e.name));
+  if (e.type === 'interiorWalked') return walkedJournalText(e, poiName(e.poi, e.name));
   if (e.type === 'discovered') return `${e.known ? 'Known from the first day:' : e.sighted ? 'Sighted' : 'Discovered'} ${poiName(e.poi, e.name)}${e.keep ? `, where the ${ENEMY_TYPES[e.keep].name} keeps one of the stair’s seals` : ''}`;
   if (e.type === 'blueprintLearned') return `Learned to make ${cardPlural(e.blueprint)} at ${poiName(e.poi, e.name)}`;
   return describeInteracted(e);
