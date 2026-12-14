@@ -46,6 +46,10 @@
  * how it reads against the player now (systems/threat.js), once the hex it
  * stands on is on the map.
  *
+ * A cave (systems/interior.js) is walked into instead: using it puts the
+ * wanderer inside (`interiorEntered`), and its scene opens, and the site is
+ * spent, when its first chamber is stepped into.
+ *
  * Simulation only (no DOM).
  */
 import { POI_TYPES } from '../data/pois.js';
@@ -70,6 +74,7 @@ import { SITE_TERMS, termsInForce } from '../data/battleModifiers.js';
 import { toolsOf } from './tools.js';
 import { heartStateOf } from './heartfall.js';
 import { keepersOf } from './keepers.js';
+import { isWalkedInto, enterInterior } from './interior.js';
 
 /**
  * Has the player opened enough sites of `type` to read one from afar (its event's own hint)?
@@ -111,6 +116,8 @@ export function poiState(game, h) {
     ...(POI_TYPES[poi.type].effect === 'pass' ? { held: poi.uses - used > 0, foot: game.world.pass?.foot ?? null } : {}),
     // Heartfall: a field's heart, by its kind, and how its Heart is now (sleeping, lit or blazing: systems/heartfall.js).
     ...(poi.type === 'anomaly' ? { kind: game.world.anomalyFieldAt?.(poi)?.kind ?? null, heart: heartStateOf(game) } : {}),
+    // A cave that is walked into when it is used (systems/interior.js): its button says Enter.
+    ...(isWalkedInto(game, poi) ? { enters: true } : {}),
   };
 }
 
@@ -268,6 +275,11 @@ export function interactWith(game, at) {
       { type: 'guardChallenged', at: { q: at.q, r: at.r }, poi: poi.type, name: poi.name, id: g.id, enemy: g.type, ...(g.elite ? { elite: [...g.elite] } : {}) },
       ...startBattle(game, guards),
     ];
+  }
+  // A cave is walked into (systems/interior.js): nothing of it is used until a chamber inside is opened.
+  if (isWalkedInto(game, poi)) {
+    const entered = enterInterior(game, poi);
+    if (entered.ok) return entered.events;
   }
   // W09: a waystone is never spent; the first touch attunes it, and after that activating it starts a hold (systems/waystones.js).
   if (def.effect === 'waystone') return touchWaystone(game, poi);

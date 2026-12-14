@@ -50,6 +50,8 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
   const add = (name, at = 0, variant = 0) => { if (!out.some((s) => s.name === name)) out.push({ name, at, variant }); };
   const fought = inBattle || events.some((e) => e.type === 'battleDefeated');
   if (action?.type === 'move') add(stepSound(terrain), 0, turn);
+  // A step inside a cave (systems/interior.js) is on rock.
+  if (action?.type === 'interiorMove') add(stepSound('rocky'), 0, turn);
   for (const e of events) {
     switch (e.type) {
       case 'gathered': add('gather'); break;

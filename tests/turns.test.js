@@ -92,8 +92,8 @@ test('clock: save round trip and malformed saves', () => {
 
 // ---------------------------------------------------------------- actions
 
-test('every action definition costs a whole number of turns ≥ 1, but dropping a pouch card, a scene choice or pick, and slotting a relic (0: not a turn)', () => {
-  const free = ['dropCard', 'eventChoose', 'eventPick', 'slotRelic', 'camp'];
+test('every action definition costs a whole number of turns ≥ 1, but dropping a pouch card, a scene choice or pick, slotting a relic, making camp, and a step inside a cave or out of it (0: not a turn)', () => {
+  const free = ['dropCard', 'eventChoose', 'eventPick', 'slotRelic', 'camp', 'interiorMove', 'interiorLeave'];
   for (const [type, def] of Object.entries(ACTIONS)) {
     assert.ok(Number.isInteger(def.cost) && def.cost >= (free.includes(type) ? 0 : 1), type);
     if (free.includes(type)) assert.equal(def.cost, 0);

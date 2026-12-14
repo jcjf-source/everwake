@@ -35,22 +35,29 @@
  * carriage prototype (2026-12-10, render/gait.js): slow enough for a step to
  * read, a lean to show and the lantern to swing.
  */
-export const STEP_DELAY_MS = 360;
+export const STEP_DELAY_MS = 1000;
+/** Pace between steps once a long route breaks into a run, in milliseconds. */
+export const RUN_DELAY_MS = 500;
+/** Hexes walked along a route before breaking into a run (shared with render/gait.js). */
+export const RUN_AFTER_STEPS = 4;
+/** Hexes over which the pace ramps from walking (`STEP_DELAY_MS`) down to running (`RUN_DELAY_MS`). */
+export const RUN_RAMP_STEPS = 2;
 /** How much longer a step takes for each point of the ground's move cost above 1. */
 export const STEP_DELAY_PER_COST_MS = 40;
 /** The move cost at which ground stops getting slower (mountains with the Picks cost 4). */
 export const STEP_DELAY_MAX_COST = 4;
 
 /**
- * How long a step onto ground of `moveCost` takes: 360 ms on open ground
- * (cost 1), 400 at cost 2 (sand, forest, hills, rocky ground), 440 at cost 3 (shallows, dense
- * forest, deep water by raft), 480 at cost 4: close enough that a walk's pace
- * barely changes from one ground to the next. Presentation pacing only: a
- * step is one turn whatever the ground.
+ * How long a step onto ground of `moveCost` takes: `STEP_DELAY_MS` (1000 ms) at a calm walk
+ * on open ground, ramping smoothly down to `RUN_DELAY_MS` (500 ms) once `steps` passes
+ * `RUN_AFTER_STEPS`, with a small extra pause for costlier ground. Presentation pacing only:
+ * a step is one turn whatever the ground.
  */
-export function stepDelay(moveCost = 1) {
+export function stepDelay(moveCost = 1, steps = 0) {
   const cost = Number.isFinite(moveCost) ? Math.min(STEP_DELAY_MAX_COST, Math.max(1, moveCost)) : 1;
-  return STEP_DELAY_MS + (cost - 1) * STEP_DELAY_PER_COST_MS;
+  const run = steps > RUN_AFTER_STEPS ? Math.min(1, (steps - RUN_AFTER_STEPS) / RUN_RAMP_STEPS) : 0;
+  const base = STEP_DELAY_MS + (RUN_DELAY_MS - STEP_DELAY_MS) * run;
+  return Math.round(base + (cost - 1) * STEP_DELAY_PER_COST_MS);
 }
 
 /**
@@ -66,11 +73,13 @@ export function createTravel({ step, onEvent, guard = null, next = null, delay =
   /** @type {{ path: Hex[], index: number } | null} */
   let route = null;
   let timer = null;
-  const delayAfter = (at) => (typeof delay === 'function' ? delay(at) : delay);
+  let walked = 0;
+  const delayAfter = (at) => (typeof delay === 'function' ? delay(at, walked) : delay);
 
   function finish() {
     route = null;
     timer = null;
+    walked = 0;
   }
 
   function runStep() {
@@ -94,6 +103,7 @@ export function createTravel({ step, onEvent, guard = null, next = null, delay =
       return;
     }
     route.index += 1;
+    walked += 1;
     const done = route.index;
     if (done >= path.length) {
       // W07: a walk towards a sighted site carries on with its next leg, if it has one.
@@ -138,5 +148,7 @@ export function createTravel({ step, onEvent, guard = null, next = null, delay =
     get destination() { return route ? route.path[route.path.length - 1] : null; },
     /** Hexes still to walk, in order. */
     get remaining() { return route ? route.path.slice(route.index) : []; },
+    /** Total steps taken so far in the active journey (across legs). */
+    get walked() { return walked; },
   };
 }

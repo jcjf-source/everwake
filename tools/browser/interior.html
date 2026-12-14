@@ -8,8 +8,9 @@
   Dev tool: a prototype (docs/INTERIORS_IDEAS.md) of the inside of a cave
   (src/world/interiorGen.js), drawn by the game's own WebGL terrain
   (glTerrain.js) with the game's fog (mapMemory.js), tilted view and
-  pathfinding. Nothing in the game enters a cave yet: this page is there to
-  see whether hex slabs read as an interior, and what drawing one costs.
+  pathfinding. The game walks caves itself now (systems/interior.js); this
+  page stays as a bench for how the rock, light and camera are drawn, and
+  what drawing a cave costs.
 
   Serve the repository root (npm start) and open /tools/browser/interior.html.
   Tap a hex of floor to walk to it. The setup is kept in the address:
@@ -58,7 +59,10 @@
   import { createTiltView, makeHeightAt } from '../../src/render/tiltView.js';
   import { BASE_HEX_SIZE } from '../../src/render/camera.js';
   import { hexToPixel, hexEquals } from '../../src/world/hex.js';
-  import { hexWorld } from '../../src/render/figurePlace.js';
+  import { hexWorld, playerWalk } from '../../src/render/figurePlace.js';
+  import { createGait, DEFAULT_MOVE_STYLE } from '../../src/render/gait.js';
+  import * as glide from '../../src/render/motion.js';
+  import { STEP_DELAY_MS, stepDelay } from '../../src/systems/travel.js';
   import { caveInterior } from '../../src/world/interiorGen.js';
   import { seedToNumber } from '../../src/world/seed.js';
   import { createMapMemory, FOG } from '../../src/world/mapMemory.js';
@@ -104,29 +108,78 @@
   let at = layout.mouth;
   let facing = -Math.PI / 2;
   let walk = null;
+  let walkGlide = null;
+  let walked = 0;
+  let settling = false;
+  const gait = createGait(DEFAULT_MOVE_STYLE, { pace: 1000 / (STEP_DELAY_MS + glide.GLIDE_MARGIN_MS) });
   const cost = { draws: 0, last: 0, worst: 0, first: 0 };
 
-  function camera(W, H) {
+  function glideAt(now) {
+    if (!walkGlide) return null;
+    const t = glide.progress(walkGlide.start, walkGlide.duration, now);
+    if (t >= 1) return null;
+    return { from: walkGlide.from, to: walkGlide.to, t, k: glide.glideEase(walkGlide.kind, t), hop: glide.hopOf(walkGlide.kind) };
+  }
+
+  function stepNext(now, moving = false) {
+    if (!walk?.length) return false;
+    const to = walk.shift();
+    const a = hexWorld(at);
+    const b = hexWorld(to);
+    facing = Math.atan2(-(b.z - a.z), b.x - a.x);
+    const more = walk.length > 0;
+    walked = moving ? walked + 1 : 1;
+    walkGlide = {
+      from: at, to, start: now,
+      kind: glide.glideKind(moving, more),
+      duration: glide.glideMs(stepDelay(1, moving || more ? walked : 0), moving || more),
+    };
+    at = to;
+    if (memory) { memory.observe(at, sight); memory.markWalked(at); }
+    return true;
+  }
+
+  function camera(W, H, m = null) {
     if (opt.cam === 'fit') {
       // The whole cave: its rows fit the height, its width the width.
       const across = 2 * layout.radius + 1;
       const size = Math.min(W / (Math.sqrt(3) * across), H / (1.5 * across * 0.62));
       return { x: 0, y: 0, zoom: size / BASE_HEX_SIZE };
     }
-    const p = hexToPixel(at, BASE_HEX_SIZE);
+    let p = hexToPixel(at, BASE_HEX_SIZE);
+    if (m) {
+      const pa = hexToPixel(m.from, BASE_HEX_SIZE);
+      const pb = hexToPixel(m.to, BASE_HEX_SIZE);
+      p = { x: pa.x + (pb.x - pa.x) * m.k, y: pa.y + (pb.y - pa.y) * m.k };
+    }
     // Close: about seven hexes across, a little lower than the map's camera. Map: the map's own, eleven across.
     if (opt.cam === 'close') return { x: p.x, y: p.y, zoom: Math.min(2.5, W / (7 * Math.sqrt(3) * BASE_HEX_SIZE)), squash: 0.5, perspective: 3 };
     return { x: p.x, y: p.y, zoom: Math.min(2.5, W / (11 * Math.sqrt(3) * BASE_HEX_SIZE)) };
   }
 
-  function draw() {
+  function draw(now = performance.now()) {
     const W = innerWidth;
     const H = innerHeight;
-    if (memory) { memory.observe(at, sight); memory.markWalked(at); }
-    const view = createTiltView(camera(W, H), W, H, heightAt, has);
+    if (memory && cost.draws === 0) { memory.observe(at, sight); memory.markWalked(at); }
+    const m = glideAt(now);
+    const view = createTiltView(camera(W, H, m), W, H, heightAt, has);
     const cells = view.visible(W, H, has, 1);
-    const c = hexWorld(at);
-    const figures = [{ key: 'player', x: c.x, y: heightAt(at) / BASE_HEX_SIZE, z: c.z, turn: facing, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, scale: 1 }];
+    let x; let y; let z;
+    if (m) {
+      const a = hexWorld(m.from);
+      const b = hexWorld(m.to);
+      x = a.x + (b.x - a.x) * m.k;
+      y = (heightAt(m.from) + (heightAt(m.to) - heightAt(m.from)) * m.k) / BASE_HEX_SIZE;
+      z = a.z + (b.z - a.z) * m.k;
+    } else {
+      const c = hexWorld(at);
+      x = c.x; y = heightAt(at) / BASE_HEX_SIZE; z = c.z;
+    }
+    const g = gait.sample(now, m, facing);
+    settling = !!g?.settling;
+    const figures = [g
+      ? { key: 'player', x, y: y + g.lift, z, turn: g.turn, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, scale: 1, lean: g.lean, sx: g.sx, sy: g.sy, swing: g.swing, trail: g.trail, rest: g.rest, walk: playerWalk(g.stride) }
+      : { key: 'player', x, y, z, turn: facing, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, scale: 1 }];
     const t0 = performance.now();
     gl.draw({
       width: W, height: H, view, cells, tileAt: layout.tileAt, has, fog, figures, turn, weather: 'clear',
@@ -198,29 +251,34 @@
     const h = view.toHex(e.clientX, e.clientY);
     if (!h || !layout.isWalkable(h) || (memory && !memory.isKnown(h))) return;
     const way = findPath(at, h, { costOf });
-    if (way.found) walk = way.path.slice(1);
+    if (way.found) {
+      walk = way.path.slice(1);
+      if (!walkGlide && walk.length) stepNext(performance.now(), false);
+    }
   });
-  // One step every 110 ms, as a walk on the map is paced.
-  setInterval(() => {
-    if (!walk?.length) return;
-    const to = walk.shift();
-    const a = hexWorld(at);
-    const b = hexWorld(to);
-    facing = Math.atan2(-(b.z - a.z), b.x - a.x);
-    at = to;
-    view = draw();
-  }, 110);
   addEventListener('resize', () => { view = draw(); });
-  // Between steps only time moves on: the lantern wavers.
-  const tick = (ms) => { gl.render(ms / 1000); requestAnimationFrame(tick); };
+  // While walking or settling, repaint each frame so the wanderer glides and steps smoothly; at rest only time moves on.
+  const tick = (ms) => {
+    if (walkGlide && !glideAt(ms)) {
+      if (!stepNext(ms, true)) { walkGlide = null; walked = 0; }
+    } else if (!walkGlide && walk?.length) {
+      stepNext(ms, false);
+    }
+    if (walkGlide || settling) view = draw(ms);
+    else gl.render(ms / 1000);
+    requestAnimationFrame(tick);
+  };
   requestAnimationFrame(tick);
 
   // For tools/browser/interior.mjs: walk to the heart, then say what it cost.
   window.caveBench = {
-    toHeart() { walk = findPath(at, layout.chambers.at(-1).at, { costOf }).path.slice(1); },
-    walking: () => !!walk?.length,
+    toHeart() {
+      walk = findPath(at, layout.chambers.at(-1).at, { costOf }).path.slice(1);
+      if (!walkGlide && walk.length) stepNext(performance.now(), false);
+    },
+    walking: () => !!(walk?.length || walkGlide),
     at: () => ({ ...at }),
-    arrived: () => hexEquals(at, layout.chambers.at(-1).at),
+    arrived: () => hexEquals(at, layout.chambers.at(-1).at) && !walkGlide,
     cost: () => ({ ...cost, floor: layout.floor.length }),
   };
   document.body.dataset.ready = '1';

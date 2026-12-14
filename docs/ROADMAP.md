@@ -208,6 +208,15 @@ Mockups of four directions for looting and a fanfare ladder; A (the sealed box) 
 - [ ] Listen to the new sounds on real speakers and a phone; their loudness has only been measured
 - [ ] The other directions, if wanted: sealed picks (B), unread gear (C), the lower tray (D)
 
+## Cave interiors (2026-12-14)
+The ideas and the stages are in `docs/INTERIORS_IDEAS.md`.
+- [x] Stage 0, prototypes (2026-12-14): the layout generator, the bench, the state and its save
+- [x] Stage 1, caves only (2026-12-14): Enter, walk, chambers open their scenes, Leave; saved and restored; the bots walk caves and the fuzz counts saves made inside
+- [ ] Play a cave by hand on a phone: is the walk (9 to 12 steps in, no turns) worth making, and does the cave share the screen well with the Pack and Log buttons?
+- [ ] Stage 2: ruins and great ruins, the keepers' keeps
+- [ ] Stage 3: feel (floor and wall terrain, Lantern sight, sound, the transition, a backdrop for fights inside, journal and Map entries)
+- [ ] Stages 4 and 5 (optional): enemies that roam inside; interiors that persist
+
 ## The lantern bar (2026-12-07)
 The combat overhaul, `docs/COMBAT_OVERHAUL.md`: four steps, each shipped alone.
 - [x] Step 1, honest numbers (2026-12-07): a selected enemy, show then do, the Attack button named by the weapon with its sum, plates that always say the intent, the turn ended by hand. No rule changed

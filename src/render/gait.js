@@ -26,6 +26,8 @@
  * null at rest) and the way the figure should face, and returns the pose.
  */
 
+import { RUN_AFTER_STEPS } from '../systems/travel.js';
+
 export const MOVE_STYLES = Object.freeze(['off', 'piece', 'weight', 'both']);
 
 /** The style the wanderer moves in when none is asked for. */
@@ -59,7 +61,7 @@ export const GAIT = Object.freeze({
   lean: 0.16, // forward lean at full pace, at a run
   walkLean: 0.25, // how much of that lean (and of a lifted piece's tip) a walk keeps: it goes upright, and leans in as it becomes a run
   leanSpring: { w: 13, z: 0.42 }, // underdamped: it rocks back when the walk stops
-  turnSpring: { w: 16, z: 0.85 },
+  turnSpring: { w: 22, z: 0.9 },
   swingSpring: { w: 8.5, z: 0.22 }, // a lantern on a short chain
   swingPush: 0.055, // how far the lantern lags per (hex/s²) of acceleration
   swingSide: 0.045, // how far it swings out on a turn, per (rad/s × hex/s)
@@ -69,11 +71,12 @@ export const GAIT = Object.freeze({
   trailSide: 0.012, // how far it swings out on a turn, per rad/s
   trailMax: 0.09,
   trailSpring: { w: 10, z: 0.3 }, // cloth: it swings on past and settles when the walk stops
-  strideHexes: 2, // hexes to one turn of the legs (2: a step a hex; 1: two steps a hex, as the bob has)
-  strideEase: 9, // how fast the legs take up a walk and come to rest (per second)
-  runAfter: 8, // a walk along a route that has gone this many hexes without stopping becomes a run (Infinity: it never runs); the pace over the ground is the same
+  strideHexes: 0.5, // hexes to one turn of the legs at a walk (0.5: two full cycles / four footsteps a hex, matching the baked stride to hex width)
+  runStrideHexes: 1, // hexes to one turn of the legs at a run (1: one full cycle / two longer strides a hex, keeping cadence natural at twice the speed)
+  strideEase: 18, // how fast the legs take up a walk and come to rest (per second)
+  runAfter: RUN_AFTER_STEPS, // a walk along a route that has gone this many hexes without stopping becomes a run (synced with travel.js)
   runEase: 4, // how fast the walk becomes a run, and the run a walk again (per second)
-  pace: 2.6, // hexes a second at a walk on open ground (travel.js stepDelay 360 ms + motion.js margin 30); main.js passes the real one
+  pace: 0.97, // hexes a second at a walk on open ground (travel.js stepDelay 1000 ms + motion.js margin 30); main.js passes the real one
 });
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -143,7 +146,7 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
   const swingS = { x: 0, v: 0 };
   const trailB = { x: 0, v: 0 };
   const trailS = { x: 0, v: 0 };
-  const stride = { hexes: 0, phase: 0, amount: 0, run: 0, gone: 0 }; // `hexes`: how far it has walked, in hexes (kept small); `gone`: whole hexes walked since it last stood
+  const stride = { hexes: 0, cycles: 0, phase: 0, amount: 0, run: 0, gone: 0 }; // `hexes`: hexes walked in this stint; `cycles`: walk/run leg turns; `gone`: whole hexes walked since it last stood
   let last = null; // { now, p: flat point, speed, phase, turn }
 
   /**
@@ -212,19 +215,25 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
       trailS.x = clamp(trailS.x, -GAIT.trailMax, GAIT.trailMax);
     }
 
-    // The legs walk a step a hex (GAIT.strideHexes), and are together where the walk stops: a hex's middle
-    // is a whole or a half turn, and both stand with the feet side by side.
+    // The legs walk at `strideHexes` (and lengthen to `runStrideHexes` at a run), and come to rest with
+    // the feet side by side (a whole or half turn) whenever the walk stops.
     if (weight) {
       if (glide) {
         let whole = Math.floor(stride.hexes + 1e-6);
         if (last?.glide && phase < last.phase - 0.5) { whole += 1; stride.gone += 1; }
-        stride.hexes = (whole % (2 * GAIT.strideHexes)) + phase;
+        const prev = stride.hexes;
+        const next = whole + phase;
+        const dHex = Math.max(0, next - prev);
+        stride.hexes = next;
+        const cyclesPerHex = (1 / GAIT.strideHexes) * (1 - stride.run) + (1 / GAIT.runStrideHexes) * stride.run;
+        stride.cycles = (stride.cycles + dHex * cyclesPerHex) % 2;
       } else if (last?.glide) {
-        stride.hexes = Math.round(stride.hexes) % (2 * GAIT.strideHexes);
+        stride.hexes = 0;
+        stride.cycles = Math.round(stride.cycles * 2) / 2;
       }
       if (!glide) stride.gone = 0;
-      stride.phase = (2 * Math.PI * stride.hexes / GAIT.strideHexes) % (2 * Math.PI);
-      const want = glide ? clamp(Math.max(pace, byHand ? 0.8 : 0), 0, 1) : 0;
+      stride.phase = (2 * Math.PI * stride.cycles) % (2 * Math.PI);
+      const want = glide ? clamp(Math.max(pace, byHand ? 1 : 0), 0, 1) : 0;
       stride.amount += (want - stride.amount) * Math.min(1, dt * GAIT.strideEase);
       if (!glide && stride.amount < 0.002) stride.amount = 0;
       // A long walk becomes a run: the same round of the legs, in the run's poses.
@@ -268,7 +277,7 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
     lean.x = 0; lean.v = 0; turn.x = NaN; turn.v = 0;
     swingF.x = 0; swingF.v = 0; swingS.x = 0; swingS.v = 0;
     trailB.x = 0; trailB.v = 0; trailS.x = 0; trailS.v = 0;
-    stride.hexes = 0; stride.phase = 0; stride.amount = 0; stride.run = 0; stride.gone = 0;
+    stride.hexes = 0; stride.cycles = 0; stride.phase = 0; stride.amount = 0; stride.run = 0; stride.gone = 0;
     last = null;
   }
 

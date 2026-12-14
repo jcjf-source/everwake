@@ -1,153 +1,332 @@
 /**
- * Being inside a cave (systems/interior.js, a prototype): going in, walking,
- * coming out, and the save made inside.
+ * Caves are walked (systems/interior.js; docs/INTERIORS_IDEAS.md stage 1):
+ * going in by using the cave, steps as turns, chambers opening their
+ * scenes, coming out, what waits outside meanwhile, and the save.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/world/world.js';
-import { createGame } from '../src/core/game.js';
+import { createGame, createTurnSystem } from '../src/core/game.js';
 import { hexDistance, hexEquals, hexNeighbors } from '../src/world/hex.js';
 import { findPath } from '../src/world/pathfinding.js';
 import { serializeGame, restoreGame, SAVE_VERSION } from '../src/systems/persistence.js';
+import { createCombatReactions } from '../src/systems/battleFlow.js';
 import {
-  checkEnter, enterInterior, interiorStep, leaveInterior, interiorLayout, chambersEntered, INTERIOR_SIGHT,
+  checkEnter, interiorLayout, insideLayout, chambersOf, isWalkedInto, INTERIOR_SIGHT,
 } from '../src/systems/interior.js';
 import { INTERIOR_LAYOUT_VERSION } from '../src/world/interiorGen.js';
-import { roomsOf } from '../src/systems/sites.js';
+import { roomsOf, sceneEvent, siteEventOf, canLeaveBe, LEAVE_HINT } from '../src/systems/sites.js';
+import { siteGuards } from '../src/systems/enemies.js';
+import { EVENTS } from '../src/data/events.js';
+import { DELVE, WAKE } from '../src/data/expeditionTuning.js';
+import { STRATEGIES, battleChoice, sceneChoice, interiorChoice } from '../tools/sim/policy.mjs';
 
 const R = 40;
 const world = createWorld('everwake', R);
 const opts = { radius: R, makeWorld: () => world };
 const save = (game) => serializeGame(game, { savedAt: 'x' });
 const reload = (data) => restoreGame(JSON.parse(JSON.stringify(data)), opts);
+const newTurns = () => createTurnSystem({ reactions: createCombatReactions() });
 
-/** A new game with the wanderer standing on a cave's hex (one that can be stood on, with no enemy on it). */
-function gameAtCave() {
+/**
+ * A new game with the wanderer beside a cave nobody holds (`n`: which such
+ * cave), its ground mapped, far from the sanctuary's ward.
+ */
+function gameAtCave(n = 0) {
   const game = createGame(world);
-  const cave = world.pois.find((p) => p.type === 'cave' && world.isWalkable(p) && !game.enemies.at(p));
-  assert.ok(cave, 'the world has a cave that can be stood on');
-  game.player.position = { q: cave.q, r: cave.r };
-  return { game, cave };
+  const free = world.pois.filter((p) => p.type === 'cave' && !siteGuards(game, p).length
+    && hexNeighbors(p).some((h) => world.isWalkable(h) && !game.enemies.at(h)));
+  const cave = free[n];
+  assert.ok(cave, 'the world has a cave nobody holds');
+  const stand = hexNeighbors(cave).find((h) => world.isWalkable(h) && !game.enemies.at(h));
+  game.player.position = { q: stand.q, r: stand.r };
+  game.memory.observe(game.player.position, 2);
+  return { game, cave, turns: newTurns() };
 }
 
-/** Walk the wanderer inside to `to`, step by step. */
-function walkTo(game, to) {
-  const layout = interiorLayout(game, game.interior.at);
+/** …and gone into it. */
+function gameInside(n = 0) {
+  const g = gameAtCave(n);
+  const r = g.turns.perform(g.game, { type: 'interact', at: { q: g.cave.q, r: g.cave.r } });
+  assert.ok(r.ok, r.reason);
+  assert.ok(g.game.interior, 'using the cave goes into it');
+  return { ...g, layout: insideLayout(g.game), entered: r };
+}
+
+/** The way inside from where the wanderer stands to `to`, without the start. */
+function wayTo(game, to) {
+  const layout = insideLayout(game);
   const way = findPath(game.interior.position, to, { costOf: (h) => (layout.isWalkable(h) ? 1 : Infinity) });
   assert.ok(way.found);
-  return way.path.slice(1).map((h) => { const r = interiorStep(game, h); assert.ok(r.ok, r.reason); return r; });
+  return way.path.slice(1);
 }
 
-test('a new game is not inside anything, and its save is the save it always was', () => {
+/** Walk inside towards `to` until there, or until a scene opens. Returns the results of the steps taken. */
+function walkTo(game, turns, to) {
+  const out = [];
+  for (const h of wayTo(game, to)) {
+    const r = turns.perform(game, { type: 'interiorMove', to: h });
+    assert.ok(r.ok, r.reason);
+    out.push(r);
+    if (game.scene) break;
+  }
+  return out;
+}
+
+/** Answer the scene (and any fight it starts) as the sim does, until nothing is up. */
+function settle(game, turns) {
+  for (let i = 0; i < 400 && (game.scene || game.battle) && game.expedition.status === 'active'; i++) {
+    const action = game.battle ? battleChoice(game, {}) : sceneChoice(game, { strategy: STRATEGIES.greedy });
+    const r = turns.perform(game, action);
+    assert.ok(r.ok, r.reason);
+  }
+  assert.ok(!game.scene && !game.battle, 'the scene was answered');
+}
+
+test('a new game is not inside anything, and its save says so', () => {
   const game = createGame(world);
   assert.equal(game.interior, null);
   const data = save(game);
-  assert.equal('interior' in data, false, 'a save made on the map has no interior part');
+  assert.equal(data.interior, null);
   assert.equal(data.version, SAVE_VERSION);
   const back = reload(data);
   assert.ok(back.ok, back.error);
   assert.equal(back.game.interior, null);
+  // A save that does not say is refused.
+  delete data.interior;
+  assert.match(reload(data).error, /inside a cave/);
 });
 
-test('a cave is entered from its hex or beside it, and only a cave', () => {
-  const { game, cave } = gameAtCave();
+test('using a cave goes into it: a turn and the Wake a site adds, and nothing of it is spent', () => {
+  const { game, cave, turns } = gameAtCave();
   const layout = interiorLayout(game, cave);
   assert.equal(layout.rooms, roomsOf(game, cave));
   assert.equal(interiorLayout(game, cave), layout, 'the layout is made once');
   assert.equal(interiorLayout(game, world.sanctuary), null);
   const ruin = world.pois.find((p) => p.type === 'ruins');
   assert.deepEqual(checkEnter(game, ruin), { ok: false, reason: 'noInterior' });
+  assert.equal(isWalkedInto(game, ruin), false);
+  assert.ok(isWalkedInto(game, cave));
 
   const home = { ...game.player.position };
-  game.player.position = { q: world.sanctuary.q, r: world.sanctuary.r };
-  assert.deepEqual(checkEnter(game, cave), { ok: false, reason: 'tooFar' });
-  game.player.position = home;
-
-  assert.deepEqual(enterInterior(game, cave), { ok: true });
+  const turn = game.clock.turn;
+  const r = turns.perform(game, { type: 'interact', at: { q: cave.q, r: cave.r } });
+  assert.ok(r.ok, r.reason);
+  assert.deepEqual(r.events[0], { type: 'interiorEntered', at: { q: cave.q, r: cave.r }, poi: 'cave', name: cave.name, rooms: layout.rooms });
+  assert.equal(r.events.some((e) => e.type === 'interacted'), false, 'the cave is not searched by going in');
+  assert.equal(game.clock.turn, turn + 1);
+  assert.equal(game.expedition.wake, WAKE.site);
+  assert.equal(game.scene, null);
+  assert.equal(game.changes.poiUsesTaken(cave), 0);
   assert.ok(hexEquals(game.interior.position, layout.mouth));
   assert.deepEqual(game.interior.at, { q: cave.q, r: cave.r });
+  assert.deepEqual(game.interior.opened, []);
   assert.deepEqual(game.player.position, home, 'the wanderer stays where they were on the world map');
-  assert.ok(game.interior.memory.isWalked(layout.mouth));
-  assert.ok(game.interior.memory.isVisible(layout.mouth));
+  assert.ok(game.interior.memory.isWalked(layout.mouth) && game.interior.memory.isVisible(layout.mouth));
   assert.deepEqual(checkEnter(game, cave), { ok: false, reason: 'alreadyInside' });
-  assert.deepEqual(chambersEntered(game), []);
 });
 
-test('steps inside are to floor beside the wanderer; the way out is from the mouth', () => {
-  const { game, cave } = gameAtCave();
-  assert.deepEqual(interiorStep(game, { q: 0, r: 0 }), { ok: false, reason: 'notInside' });
-  assert.deepEqual(leaveInterior(game), { ok: false, reason: 'notInside' });
-  enterInterior(game, cave);
-  const layout = interiorLayout(game, cave);
+test('inside, only what can be done there is taken; a step is no turn and raises no Wake', () => {
+  const { game, turns, layout } = gameInside();
+  for (const action of [{ type: 'move', to: hexNeighbors(game.player.position)[0] }, { type: 'interact', at: game.interior.at }, { type: 'camp' }, { type: 'return' }, { type: 'gather', at: game.player.position }]) {
+    assert.deepEqual(turns.perform(game, action), { ok: false, action, reason: 'inside' });
+  }
   const rock = hexNeighbors(layout.mouth).find((h) => !layout.isWalkable(h));
-  assert.deepEqual(interiorStep(game, rock), { ok: false, reason: 'blocked' });
-  assert.deepEqual(interiorStep(game, layout.chambers[0].at), { ok: false, reason: 'notAdjacent' });
+  assert.equal(turns.perform(game, { type: 'interiorMove', to: rock }).reason, 'blocked');
+  assert.equal(turns.perform(game, { type: 'interiorMove', to: layout.chambers[0].at }).reason, 'notAdjacent');
+  assert.equal(turns.perform(game, { type: 'interiorMove' }).reason, 'notAdjacent');
 
-  const steps = walkTo(game, layout.chambers[0].at);
-  const into = steps.find((s) => s.chamber === 0);
-  assert.ok(into.first, 'the first step into a chamber says so');
-  assert.deepEqual(chambersEntered(game), [0]);
-  assert.ok(hexDistance(game.interior.position, layout.mouth) > 0);
-  assert.deepEqual(leaveInterior(game), { ok: false, reason: 'notAtMouth' });
-  // What is far from the wanderer is remembered, not seen.
-  if (hexDistance(game.interior.position, layout.mouth) > INTERIOR_SIGHT) assert.ok(!game.interior.memory.isVisible(layout.mouth));
-  assert.ok(game.interior.memory.isKnown(layout.mouth));
+  const wake = game.expedition.wake;
+  const turn = game.clock.turn;
+  const steps = game.expedition.tally.steps;
+  const first = wayTo(game, layout.chambers[0].at)[0];
+  const r = turns.perform(game, { type: 'interiorMove', to: first });
+  assert.ok(r.ok && r.cost === 0);
+  assert.equal(game.clock.turn, turn, 'walking a cave takes no time');
+  assert.equal(game.expedition.wake, wake);
+  assert.equal(game.expedition.tally.steps, steps, 'a step inside is not a step on the map');
+  assert.ok(hexEquals(game.interior.position, first));
+  assert.equal(turns.perform(game, { type: 'interiorLeave' }).reason, 'notAtMouth');
+  assert.ok(turns.perform(game, { type: 'wait' }).ok, 'waiting is allowed inside');
+});
 
-  walkTo(game, layout.chambers.at(-1).at);
-  assert.equal(chambersEntered(game).at(-1), layout.rooms - 1);
-  walkTo(game, layout.mouth);
-  assert.deepEqual(leaveInterior(game), { ok: true });
+test('the world outside waits: enemies do not move while the wanderer is inside, and time passes', () => {
+  const { game, turns } = gameInside();
+  const before = JSON.stringify(game.enemies.serialize());
+  const turn = game.clock.turn;
+  for (let i = 0; i < 12; i++) assert.ok(turns.perform(game, { type: 'wait' }).ok);
+  assert.equal(game.clock.turn, turn + 12);
+  assert.equal(JSON.stringify(game.enemies.serialize()), before);
+  // A fall inside (health gone) is a defeat as anywhere: the expedition ends and the cave is left.
+  game.player.health = 0;
+  const r = turns.perform(game, { type: 'wait' });
+  assert.ok(r.ended);
+  assert.equal(game.interior, null);
+  assert.equal(game.expedition.status, 'ended');
+});
+
+test('the first chamber opens the cave’s own scene and spends the cave; later ones open rooms for the Wake a way on cost', () => {
+  const { game, cave, turns, layout } = gameInside();
+  const own = siteEventOf(game, cave);
+  const explored = game.expedition.tally.explored;
+  const walk = walkTo(game, turns, layout.chambers[0].at);
+  const into = walk.at(-1);
+  assert.deepEqual(into.events.slice(0, 2).map((e) => e.type), ['interacted', 'chamberEntered']);
+  assert.equal(into.events[0].event, own);
+  assert.deepEqual({ ...into.events[1], at: null, name: null }, { type: 'chamberEntered', at: null, poi: 'cave', name: null, chamber: 0, heart: layout.rooms === 1, event: own, depth: 1 });
+  assert.equal(game.scene.id, own);
+  assert.deepEqual(game.scene.delve, layout.rooms > 1 ? { depth: 1, max: layout.rooms, seen: [own] } : undefined);
+  assert.equal(game.changes.poiUsesTaken(cave), cave.uses, 'the cave is spent when its first chamber is opened');
+  assert.equal(game.expedition.tally.explored, explored + 1);
+  assert.deepEqual(game.interior.opened, [{ chamber: 0, event: own }]);
+  assert.equal(game.expedition.wake, WAKE.site, 'the first chamber costs nothing more than going in did');
+  assert.ok(canLeaveBe(game, game.scene), 'the cave can still be left be at its first scene');
+  // While the scene is up nothing else is taken.
+  assert.equal(turns.perform(game, { type: 'interiorMove', to: hexNeighbors(game.interior.position).find(layout.isWalkable) }).reason, 'inScene');
+  // A save made with the scene up inside loads as itself.
+  const mid = reload(save(game));
+  assert.ok(mid.ok, mid.error);
+  assert.deepEqual(save(mid.game), save(game));
+
+  settle(game, turns);
+  if (game.expedition.status !== 'active' || !game.interior) return; // (the sim's answer got it killed or put out: nothing more to walk)
+  assert.equal(game.scene, null, 'no way on is offered inside: it is walked');
+  const wake = game.expedition.wake;
+  const last = layout.chambers.at(-1);
+  // Walk on to the heart; each chamber on the way opens as it is stepped into.
+  let guard = 0;
+  while (game.interior && !chambersOf(game).every((c) => c.opened) && guard++ < 8) {
+    const before = game.interior.opened.length;
+    const wakeBefore = game.expedition.wake;
+    walkTo(game, turns, last.at);
+    if (game.interior.opened.length > before) {
+      const o = game.interior.opened.at(-1);
+      if (o.event) {
+        assert.equal(game.scene.id, o.event);
+        assert.equal(game.scene.delve.depth, game.scene.delve.seen.length);
+        assert.equal(game.expedition.wake, wakeBefore + DELVE.wake);
+        assert.ok(EVENTS.byId[o.event].sites.includes('cave'));
+        if (layout.chambers[o.chamber].heart) assert.ok(EVENTS.byId[o.event].heart || !EVENTS.list.some((d) => d.heart && d.sites.includes('cave')), 'the heart holds one of the cave’s hearts');
+        else assert.ok(!EVENTS.byId[o.event].heart);
+        assert.ok((game.expedition.tally.rooms ?? []).includes(o.event));
+      }
+      settle(game, turns);
+      if (game.expedition.status !== 'active') return;
+    }
+  }
+  assert.ok(game.expedition.wake >= wake);
+});
+
+test('coming out is from the mouth; a cave left with a chamber opened is spent, one left untouched can be walked again', () => {
+  // Untouched: in and straight out.
+  const a = gameInside();
+  const out = a.turns.perform(a.game, { type: 'interiorLeave' });
+  assert.ok(out.ok && out.cost === 0);
+  assert.deepEqual(out.events[0], { type: 'interiorLeft', at: { q: a.cave.q, r: a.cave.r }, poi: 'cave', name: a.cave.name, opened: 0, rooms: a.layout.rooms });
+  assert.equal(a.game.interior, null);
+  assert.equal(a.game.changes.poiUsesTaken(a.cave), 0);
+  assert.ok(a.turns.perform(a.game, { type: 'interact', at: { q: a.cave.q, r: a.cave.r } }).ok);
+  assert.ok(a.game.interior, 'walked into again');
+
+  // With the first chamber opened: back to the mouth, out, and the cave is done with.
+  const b = gameInside();
+  walkTo(b.game, b.turns, b.layout.chambers[0].at);
+  settle(b.game, b.turns);
+  if (b.game.expedition.status !== 'active' || !b.game.interior) return;
+  walkTo(b.game, b.turns, b.layout.mouth);
+  // (The way back may pass a chamber not yet opened only by the squeeze; the first chamber is always on the way.)
+  settle(b.game, b.turns);
+  if (!b.game.interior || !hexEquals(b.game.interior.position, b.layout.mouth)) return;
+  assert.ok(b.turns.perform(b.game, { type: 'interiorLeave' }).ok);
+  assert.equal(b.game.interior, null);
+  assert.equal(b.turns.perform(b.game, { type: 'interact', at: { q: b.cave.q, r: b.cave.r } }).reason, 'spent');
+});
+
+test('leaving the cave be at its first scene settles the Wake and puts the wanderer out', () => {
+  const { game, turns, layout } = gameInside();
+  walkTo(game, turns, layout.chambers[0].at);
+  const event = sceneEvent(game);
+  const leave = event.options.findIndex((o) => o.risk === LEAVE_HINT);
+  assert.ok(leave >= 0, 'the first scene offers leaving it be');
+  const r = turns.perform(game, { type: 'eventChoose', option: leave });
+  assert.ok(r.ok, r.reason);
+  assert.equal(game.scene, null);
+  assert.equal(game.interior, null);
+  const left = r.events.find((e) => e.type === 'interiorLeft');
+  assert.ok(left?.leftBe);
+  assert.ok(game.expedition.wake < WAKE.site, 'the land settles');
+});
+
+test('the sim walks a cave through and comes out', () => {
+  const { game, turns } = gameInside();
+  for (let i = 0; i < 400 && game.interior && game.expedition.status === 'active'; i++) {
+    if (game.scene || game.battle) { settle(game, turns); continue; }
+    const r = turns.perform(game, interiorChoice(game));
+    assert.ok(r.ok, r.reason);
+  }
   assert.equal(game.interior, null);
 });
 
 test('a save made inside a cave loads, and is the same save again', () => {
-  const { game, cave } = gameAtCave();
-  enterInterior(game, cave);
-  const layout = interiorLayout(game, cave);
-  walkTo(game, layout.chambers[0].at);
+  const { game, cave, turns, layout } = gameInside();
+  const first = wayTo(game, layout.chambers[0].at)[0];
+  assert.ok(turns.perform(game, { type: 'interiorMove', to: first }).ok);
   const data = save(game);
   assert.equal(data.interior.version, INTERIOR_LAYOUT_VERSION);
   assert.deepEqual(data.interior.at, [cave.q, cave.r]);
+  assert.deepEqual(data.interior.opened, []);
   const back = reload(data);
   assert.ok(back.ok, back.error);
   assert.deepEqual(save(back.game), data);
   assert.deepEqual(back.game.interior.position, game.interior.position);
-  assert.deepEqual(chambersEntered(back.game), [0]);
   // What is in sight is in sight again, and the copy walks on as the original does.
   assert.ok(back.game.interior.memory.isVisible(back.game.interior.position));
-  const next = hexNeighbors(game.interior.position).find(layout.isWalkable);
-  assert.deepEqual(interiorStep(back.game, next), interiorStep(game, next));
+  if (hexDistance(game.interior.position, layout.mouth) <= INTERIOR_SIGHT) assert.ok(back.game.interior.memory.isVisible(layout.mouth));
+  for (const h of wayTo(game, layout.chambers[0].at)) {
+    if (game.scene) break; // (the chamber opened at its edge)
+    assert.ok(turns.perform(game, { type: 'interiorMove', to: h }).ok);
+    assert.ok(newTurns().perform(back.game, { type: 'interiorMove', to: h }).ok);
+  }
+  assert.ok(game.scene && back.game.scene);
   assert.deepEqual(save(back.game), save(game));
 });
 
 test('a damaged save made inside a cave is refused with a reason', () => {
-  const { game, cave } = gameAtCave();
-  enterInterior(game, cave);
-  const layout = interiorLayout(game, cave);
-  walkTo(game, layout.chambers[0].at);
+  const { game, turns, layout } = gameInside();
+  walkTo(game, turns, layout.chambers[0].at);
   const good = save(game);
+  assert.ok(reload(good).ok);
   const rock = layout.cells.find((h) => !layout.isWalkable(h));
   const unwalked = layout.floor.find((h) => !game.interior.memory.isWalked(h));
   const cases = [
     [(i) => { i.version += 1; }, /laid out differently/],
     [(i) => { i.at = [world.sanctuary.q, world.sanctuary.r]; }, /not there/],
-    // (The wanderer far from the cave on the world map.)
-    [(i, data) => { data.player.position = { q: world.sanctuary.q, r: world.sanctuary.r }; }, /out of reach/],
     [(i) => { i.position = [rock.q, rock.r]; }, /in the rock/],
     [(i) => { i.position = [unwalked.q, unwalked.r]; }, /not walked/],
     [(i) => { i.position = 'here'; }, /malformed/],
     [(i) => { i.memory.radius += 1; }, /inside the cave/],
     [(i) => { i.memory.sighted = [[0, 0]]; }, /sighted/],
+    [(i) => { i.opened = 'all'; }, /opened chambers are malformed/],
+    [(i) => { i.opened = [[0, i.opened[0][1]], [0, null]]; }, /opened chambers are malformed/],
+    [(i) => { i.opened = [[99, null]]; }, /opened chambers are malformed/],
+    [(i) => { i.opened = [[0, 'ruinsCompanyLedger']]; }, /not a cave’s/],
+    // The chamber the wanderer stands in was never opened.
+    [(i) => { i.opened = []; }, /walked into and not opened/],
+    // The scene under way is not the one the chamber holds.
+    [(i) => { i.opened = [[0, null]]; }, /opened chambers/],
+    // No scene and no battle can be anyone else's inside.
+    [(i, data) => { data.scene.at = { q: world.sanctuary.q, r: world.sanctuary.r }; }, /./],
   ];
   for (const [damage, reason] of cases) {
     const data = JSON.parse(JSON.stringify(good));
     damage(data.interior, data);
     const back = reload(data);
-    assert.equal(back.ok, false);
+    assert.equal(back.ok, false, String(reason));
     assert.match(back.error, reason);
   }
+  // The scene needs its cave: outside it the same scene is one at a spent site in reach, which is a save a game could make.
   const whole = JSON.parse(JSON.stringify(good));
-  whole.interior = null;
+  whole.interior = 7;
   assert.match(reload(whole).error, /malformed/);
   // Between expeditions no one is inside a cave.
   const ended = JSON.parse(JSON.stringify(good));

@@ -21,6 +21,7 @@ import { describeAnomalyEvent } from './anomalyText.js';
 import { describeLeadEvent } from './leadText.js';
 import { describeWeatherEvent } from './weatherText.js';
 import { describeWakestormEvent } from './wakestormText.js';
+import { describeInteriorEvent } from './interiorText.js';
 
 /**
  * The expedition line: "Expedition 2 · turn 14" (W06: no days or day parts;
@@ -49,6 +50,8 @@ export function describeEvent(e) {
   if (e.type === 'sealBroken') return describeSealBroken(e);
   if (e.type === 'guardianFailing') return describeGuardianFailing(e);
   if (e.type === 'guardChallenged') return describeEnemyEvent(e);
+  const cave = describeInteriorEvent(e); // inside a cave (systems/interior.js)
+  if (cave !== null) return cave;
   const scene = describeSceneEvent(e);
   if (scene !== null) return scene;
   const script = describeScriptEvent(e); // the wardens' marks, the camp, the land turning over

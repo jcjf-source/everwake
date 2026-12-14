@@ -1,6 +1,6 @@
 # Ruins and caves as their own spaces: compiled ideas
 
-Compiled 2026-12-14 from six research passes: the current code, architecture options, prior art in other games, ruin interiors, cave interiors, and the crossing itself (transition, camera, light, sound, UI). This is an ideas document, not a plan. Nothing here is built.
+Compiled 2026-12-14 from six research passes: the current code, architecture options, prior art in other games, ruin interiors, cave interiors, and the crossing itself (transition, camera, light, sound, UI). This is an ideas document, not a plan. Stages 0 and 1 of section 2 are built since (sections 11 and 12); nothing else here is.
 
 Costs: **S** about a day, reusing an existing piece. **M** a few days, a new module and tests. **L** a week or more, touching the save, the renderer or the turn pipeline. **[new]** marks lore or rules that are not in the repo today.
 
@@ -364,7 +364,7 @@ If the pocket space proves too costly at step 1, diorama rooms or the delve map 
 
 ## 11. What the first prototypes found (step 1, 2026-12-14)
 
-Both spikes are built. Nothing in the game enters a cave yet.
+Both spikes are built. Nothing in the game entered a cave at this point; section 12 is what came next, and the fuzz's `--interiors` and the three-field state described here are replaced by it.
 
 **What exists**
 
@@ -388,7 +388,7 @@ Both spikes are built. Nothing in the game enters a cave yet.
 | 3 | 7 | 17 / 29 / 41 | 11 / 12 / 22 |
 | 4 | 8 | 26 / 37 / 56 | 13 / 16 / 30 |
 
-Today's caves have 2 or 3 rooms, so a visit is about 9 to 12 steps in and the same out. That is 18 to 24 turns of walking where there are none now, which is the pace question in section 9 made concrete.
+Today's caves have 2 or 3 rooms, so a visit is about 9 to 12 steps in and the same out. That is 18 to 24 turns of walking where there are none now, which is the pace question in section 9 made concrete. (As built, section 12, a step inside is not a turn.)
 
 **How it looks**
 
@@ -415,3 +415,24 @@ Today's caves have 2 or 3 rooms, so a visit is about 9 to 12 steps in and the sa
 - A wall terrain (dark, flat, a slab or so over the floor) and a floor terrain.
 - Lamp reach against sight.
 - Ruins have no layout yet.
+
+## 12. Stage 1 as built (2026-12-14)
+
+Caves are walked into in the game. How it works is in `docs/TECHNICAL.md` ("Cave interiors"); this is what was decided and found.
+
+**Decided in building**
+
+- **Entering is the old Search.** Same action, turn, Wake and guard; the button says Enter. Nothing is spent by entering.
+- **The first chamber reached holds the cave's own find**, whichever chamber that is; each later one is a room, the last the heart. No content was written.
+- **The "way on" pick is gone inside.** Walking to the next chamber is the choice. A shut door seals what is left.
+- **The world waits, and walking takes no time.** A step inside is not a turn and adds no Wake (decided the same day, after the first build made a step a turn: a cave should not cost turns to be in). No enemy moves and nothing falls. A turn spent inside (an item used, a wait) passes as anywhere.
+- **Leave is free and only at the mouth.** A cave left with a chamber opened is spent; left untouched, it can be entered again.
+- **The save** always has an `interior` part (null on the map), and stores which chambers were opened and with what. `SAVE_VERSION` 45.
+
+**Found**
+
+- Long fuzz, 6 seeds × 3 strategies × 4 expeditions: 20 caves gone into, 617 saves made inside restored (91 with a scene up, 214 in a fight), 91 forks played on, no failures. Fewer caves than the prototype's 29 because the bots now choose: the cautious bot leaves most caves be.
+- Flat slabs at 60% of the day's light shut out read as a cave in the game as on the bench.
+- On a phone the cave shares the middle of the screen with the Pack and Log buttons; a chamber can sit under them. The camera may want to sit lower inside (stage 3).
+- A fight inside shows the outdoor backdrop of the cave's door. It needs its own (stage 3).
+- The pace question of section 9 was answered for turns: a step inside costs none, so a cave takes the one turn it always did and the balance sim's clock is as it was. Whether the walk itself is worth making is still open: nobody has played it by hand.

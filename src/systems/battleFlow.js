@@ -259,11 +259,23 @@ export function startBattle(game, engaged) {
  * condition, then (W07) the leg: travel events and band crossings (systems/travelEvents.js); last, a change of weather.
  */
 export const createCombatReactions = () => [
-  createEnemyReaction({ startBattle }), createAnomalyReaction(), createHeartfallReaction(), createWakestormReaction(), // before the condition: waking ground and a strike can kill
-  createConditionReaction(), createLegReaction(), createHoundReaction(),
+  createEnemyReaction({ startBattle }), createAnomalyReaction(), createHeartfallReaction(), runsInside(createWakestormReaction()), // before the condition: waking ground and a strike can kill
+  runsInside(createConditionReaction()), createLegReaction(), createHoundReaction(),
   createLeadReaction(), // W12: lead sites near the player are revealed
-  createWeatherReaction(), // a change of weather is told
+  runsInside(createWeatherReaction()), // a change of weather is told
 ];
+
+/**
+ * Mark a reaction as one that runs on a turn taken inside a cave too
+ * (core/game.js; systems/interior.js): time passes there, so a Wakestorm
+ * counts down and strikes, health at 0 is a defeat and the weather turns.
+ * The rest (the enemies, anomalies, a Heart's waking ground, travel events,
+ * the Hound, leads) wait for the wanderer to come out.
+ */
+function runsInside(reaction) {
+  reaction.inside = true;
+  return reaction;
+}
 
 // ---------------------------------------------------------------- battle actions
 

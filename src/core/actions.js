@@ -28,6 +28,9 @@
  * on-map Attack, Defend and Flee are gone.
  * Since W03 a site's scene (`game.scene`, systems/sites.js) likewise
  * accepts only `eventChoose` (and, W04, `eventPick`; `inScene` otherwise).
+ * Inside a cave (`game.interior`, systems/interior.js) only the actions
+ * marked `interior` are taken (`inside` otherwise): a step there, leaving,
+ * waiting and the pack. A scene or a battle inside takes its own as ever.
  */
 import { checkStep } from '../systems/movement.js';
 import { groundOf } from '../systems/tools.js';
@@ -49,6 +52,7 @@ import { checkCamp, makeCamp } from '../systems/camp.js';
 import { checkSecure, secureInsight } from '../systems/waystones.js';
 import { checkAttack } from '../systems/enemies.js';
 import { startBattle } from '../systems/battleFlow.js';
+import { checkInteriorStep, interiorStep, checkLeave, leaveInterior } from '../systems/interior.js';
 
 /** @typedef {{ q: number, r: number }} Hex */
 
@@ -181,15 +185,36 @@ export const ACTIONS = Object.freeze({
       return { events };
     },
   }),
+  /**
+   * Inside a cave (systems/interior.js): step to a hex of floor beside the
+   * wanderer, `{ type: 'interiorMove', to }` (`to` a hex of the cave's own
+   * map). Not a turn, and no Wake. Stepping into a chamber not yet opened opens
+   * its scene.
+   */
+  interiorMove: Object.freeze({
+    cost: 0,
+    interior: true,
+    validate: (game, action) => checkInteriorStep(game, action.to),
+    apply: (game, action) => ({ events: interiorStep(game, action.to).events }),
+  }),
+  /** Come out of the cave, from its mouth: `{ type: 'interiorLeave' }`. Not a turn. */
+  interiorLeave: Object.freeze({
+    cost: 0,
+    interior: true,
+    validate: (game) => checkLeave(game),
+    apply: (game) => ({ events: leaveInterior(game).events }),
+  }),
   /** Use one consumable (herbs, food, rations, a potion) to heal: `{ type: 'use', item }` (systems/items.js). */
   use: Object.freeze({
     cost: 1,
+    interior: true,
     validate: (game, action) => checkUse(game, action.item),
     apply: (game, action) => ({ events: useItem(game, action.item) }),
   }),
   /** Wear a carried weapon or armor: `{ type: 'equip', item }`. What it replaces is carried again. */
   equip: Object.freeze({
     cost: 1,
+    interior: true,
     validate(game, action) {
       const v = checkEquip(game, action.item);
       return v.ok ? { ok: true } : v;
@@ -199,6 +224,7 @@ export const ACTIONS = Object.freeze({
   /** Take off what is worn in a slot: `{ type: 'unequip', slot }` (one of data/items.js SLOTS). */
   unequip: Object.freeze({
     cost: 1,
+    interior: true,
     validate: (game, action) => checkUnequip(game, action.slot),
     apply: (game, action) => ({ events: unequipSlot(game, action.slot) }),
   }),
@@ -260,6 +286,7 @@ export const ACTIONS = Object.freeze({
    */
   dropCard: Object.freeze({
     cost: 0,
+    interior: true,
     validate: (game, action) => checkDropCard(game, action.index, action.card),
     apply: (game, action) => ({ events: dropCard(game, action.index) }),
   }),
@@ -297,6 +324,7 @@ export const ACTIONS = Object.freeze({
    */
   slotRelic: Object.freeze({
     cost: 0,
+    interior: true,
     validate: (game, action) => checkSlotRelic(game, action.index, action.relic, action.slotted),
     apply: (game, action) => ({ events: slotRelic(game, action.index, action.slotted) }),
   }),
@@ -306,6 +334,7 @@ export const ACTIONS = Object.freeze({
    */
   wait: Object.freeze({
     cost: 1,
+    interior: true,
     validate: () => ({ ok: true }),
     apply() {},
   }),
@@ -326,6 +355,8 @@ export function validateAction(game, action) {
   if (game.battle && !def.battle) return { ok: false, reason: 'inBattle' };
   // While a site's scene is up (W03) only its options are taken.
   if (!game.battle && game.scene && !def.scene) return { ok: false, reason: 'inScene' };
+  // Inside a cave (systems/interior.js) only what can be done there is taken.
+  if (!game.battle && !game.scene && game.interior && !def.interior) return { ok: false, reason: 'inside' };
   const v = def.validate(game, action);
   if (!v.ok) return { ok: false, reason: v.reason };
   return { ok: true, def };

@@ -112,6 +112,10 @@ async function boot() {
     fallArt,
     { weaponVerb, equippedIn, countOf },
     { createEnemyWalks },
+    interior,
+    interiorText,
+    { findPath },
+    { drawInteriorMarks },
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -196,6 +200,10 @@ async function boot() {
     import('./render/fall.js'),
     import('./systems/inventory.js'),
     import('./render/enemyWalk.js'),
+    import('./systems/interior.js'),
+    import('./ui/interiorText.js'),
+    import('./world/pathfinding.js'),
+    import('./render/interiorMarks.js'),
   ]);
   loading.to(0.45, 'Reading the old maps…');
 
@@ -212,7 +220,7 @@ async function boot() {
   /** The weather drawn now: out in the wilds, the real weather, or the red sky of a Wakestorm coming (systems/wakestorm.js); at the sanctuary, clear. */
   const weatherNow = () => {
     if (weatherParam) return weatherParam;
-    if (game?.expedition?.status !== 'active') return 'clear';
+    if (game?.expedition?.status !== 'active' || game.interior) return 'clear'; // (no weather under ground)
     return game.expedition.wakestorm && !game.expedition.wakestorm.struck ? 'wakestorm' : weatherOf(game).kind;
   };
   let qualityStorage = null;
@@ -263,7 +271,7 @@ async function boot() {
   // Prototype dials: `?pace=` ms a hex on open ground, `?arc=` the piece's lift (render/gait.js moveDialsFrom).
   const moveDials = gaitArt.moveDialsFrom(window.location.search);
   const paceScale = moveDials.pace ? moveDials.pace / stepDelay(1) : 1;
-  const paceOf = (moveCost) => stepDelay(moveCost) * paceScale;
+  const paceOf = (moveCost, steps = 0) => stepDelay(moveCost, steps) * paceScale;
   const gaitOf = (style) => gaitArt.createGait(style, { arc: moveDials.arc, pace: 1000 / (paceOf(1) + glide.GLIDE_MARGIN_MS) });
   let gait = gaitOf(gaitArt.moveStyleFrom(window.location.search));
   if (moveParam !== null) {
@@ -376,6 +384,20 @@ async function boot() {
     setWandererLook(next.progress.wanderer);
     calmWake();
   }
+  // Inside a cave (systems/interior.js) the map shows the cave's own small map in place of the land:
+  // `spaceOf()` is what is drawn and tapped, `standing()` where the wanderer is in it.
+  const caveNow = () => interior.insideLayout(game);
+  const spaceOf = () => {
+    const cave = caveNow();
+    return cave ? { has: cave.has, tileAt: cave.tileAt, memory: game.interior.memory } : { has: world.has, tileAt: world.tileAt, memory };
+  };
+  const standing = () => game.interior?.position ?? player.position;
+  const caveName = () => world.poiAt(game.interior.at).name;
+  /** How far the day's light is shut out inside (render/glTerrain.js `frame.inside`): most of it, so the floor beyond the lantern still reads. */
+  const INSIDE_LIGHT = 0.6;
+  /** The pace of a step inside: rock underfoot. */
+  const INSIDE_MOVE_COST = 2;
+  const NOTHING = () => null;
   // Saving (Task 13, systems/saveSlot.js): the saved world is loaded if it
   // can be. A damaged save is held (`damaged`) and never written over until
   // the player chooses on the recovery screen; meanwhile a throwaway world
@@ -581,7 +603,7 @@ async function boot() {
     const tier = events.find((e) => e.type === 'tierEntered');
     const before = game.expedition.status === 'active' ? game.progress.history : game.progress.history.slice(0, -1);
     momentCard.show(worldFx.momentOf(events, { gear, firstTier: !!tier && before.every((r) => (r.deepest ?? 0) < tier.index) }));
-    if (motion && !was.inBattle) {
+    if (motion && !was.inBattle && !game.interior) {
       const added = mapFxArt.mapFxFromEvents(events, performance.now(), { playerAt: game.player.position });
       if (added.length) mapFx = [...mapFxArt.pruneMapFx(mapFx, performance.now()), ...added];
     }
@@ -606,20 +628,22 @@ async function boot() {
   // Each travel step is its own move action, and so its own turn.
   const legState = () => ({ position: game.player.position, knows: memory.isKnown, enemyAt: enemyInfo, stepCost: planningCost(game) });
   const travel = createTravel({
-    step: (to) => act({ type: 'move', to }),
+    // (Inside a cave a walk is along its floor: systems/interior.js.)
+    step: (to) => act({ type: game.interior ? 'interiorMove' : 'move', to }),
     onEvent: onTravelEvent,
-    // Costly ground is slower to cross (the glide keeps the same pace: playerMotion).
-    delay: (at) => paceOf(terrainOf(at)?.moveCost),
+    // Costly ground is slower to cross, and long walks speed up into a run (the glide keeps the same pace: playerMotion).
+    delay: (at, steps) => paceOf(game.interior ? INSIDE_MOVE_COST : terrainOf(at)?.moveCost, steps),
     // W07: the walk never takes the step that would spend the last of your health past Breaking (§5.4).
-    guard: (to) => (routeEstimate(game, [to]).deadly ? 'deadly' : null),
+    guard: (to) => (!game.interior && routeEstimate(game, [to]).deadly ? 'deadly' : null),
     // W07: a walk towards a sighted site goes on in legs, as the fog lifts, until the site is in reach.
-    next: () => (ui.towards ? nextLegTowards(groundOf(game), legState(), ui.towards)?.path ?? null : null),
+    next: () => (ui.towards && !game.interior ? nextLegTowards(groundOf(game), legState(), ui.towards)?.path ?? null : null),
   });
 
   /** The main map's view of the camera: flat, or tilted with `?view=tilt`. */
   function mainView(width, height) {
     if (!tilted) return camera.cameraToView(cam, width, height);
-    return tilt.createTiltView(cam, width, height, tilt.makeHeightAt(world.has, world.tileAt, memory), world.has);
+    const sp = spaceOf();
+    return tilt.createTiltView(cam, width, height, tilt.makeHeightAt(sp.has, sp.tileAt, sp.memory), sp.has);
   }
 
   // Larger-world pass: the token glides one hex at a time (render/motion.js). A move of one hex
@@ -639,7 +663,7 @@ async function boot() {
   function poseNow(now, m, facing) {
     const pose = gait.sample(now, m, facing);
     if (!pose) return null;
-    if (pose.settling && !m) requestAnimationFrame(() => surface.requestRepaint());
+    if (pose.settling && !m) surface.requestRepaint();
     if (pose.landed) {
       mapFx = [...mapFxArt.pruneMapFx(mapFx, now), { kind: 'dust', at: { ...pose.landed }, start: now, duration: 420, colour: 'plain', seed: (pose.landed.q * 7 + pose.landed.r * 13) & 7 }];
       try { sky.requestRepaint(); } catch { /* the sky layer is made later in start-up */ }
@@ -648,8 +672,9 @@ async function boot() {
   }
   function playerMotion() {
     const now = performance.now();
-    if (!hexEquals(shownAt, player.position)) {
-      const step = hexDistance(shownAt, player.position) === 1;
+    const at = standing();
+    if (!hexEquals(shownAt, at)) {
+      const step = hexDistance(shownAt, at) === 1;
       cameFrom = step ? shownAt : null;
       if (motion && step) {
         // A walk keeps moving: a step taken while the token still glides takes over from where it
@@ -657,17 +682,17 @@ async function boot() {
         const before = glideAt(now);
         const more = travel.active;
         walkGlide = {
-          from: shownAt, to: { ...player.position }, start: now,
+          from: shownAt, to: { ...at }, start: now,
           kind: glide.glideKind(!!before, more),
           lead: before ? 1 - before.k : 0,
-          duration: glide.glideMs(paceOf(terrainOf(player.position)?.moveCost), !!before || more),
+          duration: glide.glideMs(paceOf(game.interior ? INSIDE_MOVE_COST : terrainOf(at)?.moveCost, travel.active ? travel.walked : 0), !!before || more),
         };
       } else { walkGlide = null; if (!step) gait.reset(); }
-      shownAt = { ...player.position };
+      shownAt = { ...at };
     }
     const m = glideAt(now);
     if (!m) { walkGlide = null; return null; }
-    requestAnimationFrame(() => surface.requestRepaint());
+    surface.requestRepaint();
     return m;
   }
 
@@ -678,7 +703,7 @@ async function boot() {
     const list = visibleEnemies();
     const walks = enemyWalks.sample(list, now, { pace: paceOf(1) + glide.GLIDE_MARGIN_MS, motion });
     if (!walks.size) return list;
-    requestAnimationFrame(() => surface.requestRepaint());
+    surface.requestRepaint();
     return list.map((e) => (walks.has(e.id) ? { ...e, motion: walks.get(e.id) } : e));
   }
 
@@ -705,7 +730,11 @@ async function boot() {
     canvas,
     (ctx, width, height) => {
       const view = mainView(width, height);
-      const cells = visibleHexes(view, width, height, world.has);
+      // Inside a cave (systems/interior.js) the frame is the cave's: its rock and floor, what has been seen of it, and nothing of the land.
+      const sp = spaceOf();
+      const cave = caveNow();
+      const at = standing();
+      const cells = visibleHexes(view, width, height, sp.has);
       let route = null;
       if (travel.active) route = { path: travel.remaining, mode: 'travel' };
       else if (ui.preview) route = { path: ui.preview.path, mode: 'preview' };
@@ -715,41 +744,52 @@ async function boot() {
         width, height, view, cells, weather: weatherNow() === 'wakestorm' ? 'storm' : weatherNow(), // a Wakestorm darkens the land as a storm does
         wakeBand: game.expedition?.status === 'active' ? bandIndexOf(game) : 0,
         turn: game.clock.turn, // the light of the day (render/dayLight.js)
-        has: world.has,
-        tileAt: world.tileAt,
-        sanctuary: world.sanctuary,
+        has: sp.has,
+        tileAt: sp.tileAt,
+        sanctuary: cave ? null : world.sanctuary,
         ui,
         // While the fall is shown (render/fall.js) the player is drawn where they fell, going down.
-        player: falling ? falling.at : player.position,
+        player: falling ? falling.at : at,
         playerMotion: falling ? null : playerMotion(),
         playerCameFrom: cameFrom,
         playerPose: motion && !falling && gait.style !== 'off' ? (m, facing) => poseNow(now, m, facing) : null,
         playerFall: falling ? fallArt.fallPose(now - falling.start, falling.timing) : null,
-        stepRim: travel.active || falling ? [] : hexNeighbors(player.position).filter((h) => groundOf(game).isWalkable(h) && !enemyInfo(h)),
+        stepRim: travel.active || falling ? [] : cave ? hexNeighbors(at).filter(cave.isWalkable)
+          : hexNeighbors(at).filter((h) => groundOf(game).isWalkable(h) && !enemyInfo(h)),
         route,
         noWay: ui.noWay,
-        fog: memory,
-        nodeAt: nodeInfo,
-        poiAt: poiInfo,
-        sighted: sightedSites(),
-        anomalies: anomalyView(cells),
-        leads: leadView(),
+        fog: sp.memory,
+        nodeAt: cave ? NOTHING : nodeInfo,
+        poiAt: cave ? NOTHING : poiInfo,
+        sighted: cave ? [] : sightedSites(),
+        anomalies: cave ? { known: [], shimmers: [], waking: [], next: [], wakingKind: null } : anomalyView(cells),
+        leads: cave ? { circles: [], remains: [] } : leadView(),
         gatherable: falling ? [] : options.filter((x) => x.kind === 'gather').map((x) => x.o.at),
         usable: falling ? [] : options.filter((x) => x.kind === 'interact').map((x) => x.o.at),
-        enemies: enemiesNow(now),
-        walked: debugWalked ? memory.isWalked : null,
+        enemies: cave ? [] : enemiesNow(now),
+        walked: debugWalked ? sp.memory.isWalked : null,
+        // Under ground: the day's light mostly shut out, and the rock drawn as flat-topped slabs with nothing standing on it.
+        ...(cave ? { inside: INSIDE_LIGHT, bare: () => true } : {}),
       };
       if (gl) {
         Object.assign(frame, figureArt.mapFigures(frame));
         // The terrain is filled a little past the screen's edge, so most repaints can keep its meshes (render/glTerrain.js).
-        frame.wider = () => {
+        if (!cave) frame.wider = () => {
           const wide = visibleHexes(view, width, height, world.has, glArt.terrainPadding(view.size));
-          return { cells: wide, clearings: figureArt.mapFigures({ ...frame, cells: wide, enemies: [] }).clearings };
+          return { cells: wide, clearings: figureArt.mapFigures({ ...frame, cells: wide, enemies: [], playerPose: null }).clearings };
         };
         gl.draw(frame, now / 1000, gl.hasWeather ? weatherRenderState(now) : null);
         tiltArt.drawTiltOverlays(ctx, frame);
       } else if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, now / 1000, motion, { sway: quality.profile.sway2d });
       else drawGrid(ctx, frame);
+      // Inside: the way out, and the chambers not yet opened, where they have been seen (render/interiorMarks.js).
+      if (cave) {
+        const seen = (h) => sp.memory.isKnown(h);
+        drawInteriorMarks(ctx, view, [
+          ...(seen(cave.mouth) ? [{ at: cave.mouth, kind: 'mouth' }] : []),
+          ...interior.chambersOf(game).filter((c) => !c.opened && seen(c.at)).map((c) => ({ at: c.at, kind: c.heart ? 'heart' : 'chamber' })),
+        ]);
+      }
     },
     report,
     { maxDpr: () => quality.profile.overlayMaxDpr },
@@ -779,7 +819,7 @@ async function boot() {
   // `?wisp=now` (a testing aid): the first wisp comes at once.
   let wispNext = performance.now() + (params.get('wisp') === 'now' ? 0.5 : wispArt.wispGap(world.seedNumber, 0)) * 1000;
   let wispShown = false;
-  const wispCanCome = () => !!world.pass && !isPassOpen(game) && game.expedition?.status === 'active'
+  const wispCanCome = () => !!world.pass && !isPassOpen(game) && game.expedition?.status === 'active' && !game.interior
     && hexDistance(game.player.position, world.pass.at) > wispArt.WISP_NEAR;
   /** The wisp on screen at `now` (ms): `{ seed, age }`, age 0…1; null if none. */
   function wispNow(now) {
@@ -883,7 +923,7 @@ async function boot() {
   function hexAt(point) {
     const { width, height } = surface.getSize();
     const h = screenToHex(mainView(width, height), point.x, point.y);
-    return world.has(h) ? h : null;
+    return spaceOf().has(h) ? h : null;
   }
 
   let lastPointer = null; // for refreshing hover after button zoom
@@ -934,7 +974,7 @@ async function boot() {
       const share = glide.followShare(Math.min(64, now - mine.last));
       mine.last = now;
       const m = glideAt(now);
-      const to = camera.centerOnHex(cam, player.position);
+      const to = camera.centerOnHex(cam, standing());
       const from = m ? camera.centerOnHex(cam, m.from) : to;
       const k = m ? m.k : 1;
       const target = camera.clampCamera({ ...cam, x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k });
@@ -969,14 +1009,46 @@ async function boot() {
     if (motion && travel.active && !followHeld) { followWalk(); return; }
     const { width, height } = surface.getSize();
     const view = mainView(width, height);
-    const c = hexToScreen(view, player.position);
+    const c = hexToScreen(view, standing());
     const mx = Math.min(width * 0.4, Math.max(view.size * 2, width * 0.18));
     const my = Math.min(height * 0.4, Math.max(view.size * 2, height * 0.18));
     const under = height - hudBottom.getBoundingClientRect().top + view.size;
     const myBottom = Math.min(height * 0.45, Math.max(my, under));
     if (c.x < mx || c.x > width - mx || c.y < my || c.y > height - myBottom) {
-      if (!camGlide) glideCamera(camera.centerOnHex(cam, player.position));
+      if (!camGlide) glideCamera(camera.centerOnHex(cam, standing()));
     }
+  }
+
+  // Going into a cave, coming out of one, or loading a game inside one (systems/interior.js): the map turns to
+  // the other space. The camera kept for the land is put by and taken up again; the cave has its own, closer in,
+  // with the mouth at the foot of the screen. Called at the top of every refresh; nothing happens while the space is the same.
+  let spaceKey = null;
+  let landCam = null;
+  function syncSpace() {
+    const key = game.interior ? `${world.seed}:${game.interior.at.q},${game.interior.at.r}` : null;
+    if (key === spaceKey) return;
+    travel.stop({ silent: true });
+    Object.assign(ui, { hovered: null, selected: null, preview: null, noWay: null, travelTarget: null, towards: null });
+    camGlide = null;
+    camFollow = null;
+    if (key) {
+      if (!spaceKey) landCam = cam;
+      const { width, height } = surface.getSize();
+      cam = camera.centerOnHex(camera.createCamera({
+        zoom: camera.initialZoom(width, height, { hexesAcross: 7 }),
+        bounds: camera.gridWorldBounds(caveNow().radius),
+      }), standing());
+    } else {
+      cam = camera.centerOnHex(landCam ?? cam, player.position);
+      landCam = null;
+    }
+    spaceKey = key;
+    shownAt = { ...standing() };
+    walkGlide = null;
+    cameFrom = null;
+    gait.reset();
+    lastPointer = null;
+    hud.showZoom(cam);
   }
 
   /**
@@ -1147,6 +1219,7 @@ async function boot() {
   }
 
   function refresh() {
+    syncSpace();
     if (pendingEnd) {
       if (!fellAt) {
         pendingEnd = null;
@@ -1172,7 +1245,7 @@ async function boot() {
     hud.showReadout(readoutText, { kept: readoutText === keptText });
     hud.showSaveWarning(saveText.hudSaveWarning(saveStatus));
     worldPanel.showSaveStatus(saveText.describeSaveStatus(saveStatus));
-    hud.showStatus(text.describePlayer(player));
+    hud.showStatus(game.interior ? interiorText.describeInsideStatus(caveName(), interior.chambersOf(game)) : text.describePlayer(player));
     hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
     hud.showClock(clockText.describeClock(game.expedition, game.clock.turn));
     // What the expedition has earned, what a find is worth while the land is this awake, and how much a fall would cost.
@@ -1329,7 +1402,30 @@ async function boot() {
   /** The sites found or sighted on earlier steps of the walk under way: a discovery does not stop a walk, so the readout keeps them to its end. */
   let walkFound = [];
 
+  /** A walk inside a cave (systems/interior.js), as it goes: a step is not a turn, and a chamber stepped into stops it with its scene. */
+  function onInsideTravel(e) {
+    if (e.type === 'step') {
+      readoutText = lastEvents.some((x) => x.type === 'chamberEntered') ? clockText.describeEvents(lastEvents)
+        : clockText.withEvents(interiorText.describeInsideWalk(e.done, e.total), lastEvents);
+    }
+    else if (e.type === 'arrived') {
+      ui.selected = null;
+      // (A chamber opened by the last step says so itself.)
+      readoutText = lastEvents.some((x) => x.type === 'chamberEntered') ? clockText.describeEvents(lastEvents)
+        : clockText.withEvents(interiorText.describeInsideHex(caveNow(), interior.chambersOf(game), e.at, { here: true }), lastEvents);
+    } else if (e.type === 'stopped') readoutText = interiorText.INSIDE_STOPPED;
+    else if (e.type === 'interrupted') readoutText = clockText.describeEvents(lastEvents);
+    else if (e.type === 'blocked') {
+      ui.noWay = e.at;
+      readoutText = interiorText.INSIDE_NO_WAY;
+    }
+    if (e.type !== 'step') flushSave();
+    if (e.type !== 'stopped') followPlayer();
+    refresh();
+  }
+
   function onTravelEvent(e) {
+    if (game.interior) { onInsideTravel(e); return; }
     // W07: a walk towards a site is named by the site, whichever leg it is on.
     const label = ui.towards ? targetLabel(ui.towards) : labelOf(e.destination);
     // What this step brought, after what the walk found before it.
@@ -1487,7 +1583,37 @@ async function boot() {
     return r.status === 'here' ? text.TOWARDS_HERE : text.TOWARDS_NO_WAY;
   }
 
+  /**
+   * A tap inside a cave (systems/interior.js): floor that has been seen is walked to at once (no Wake
+   * to weigh: a step there costs a turn and nothing else); a tap while walking stops the walk.
+   */
+  function handleInsideTap(h) {
+    const cave = caveNow();
+    const inside = game.interior;
+    Object.assign(ui, { preview: null, noWay: null });
+    if (travel.active) { travel.stop(); return; } // (its `stopped` event refreshes)
+    const known = !!h && inside.memory.isKnown(h);
+    ui.selected = h;
+    if (!h) readoutText = interiorText.INSIDE_HINT;
+    else if (hexEquals(h, inside.position) || !known || !cave.isWalkable(h)) {
+      if (known && !cave.isWalkable(h)) ui.noWay = h;
+      readoutText = interiorText.describeInsideHex(cave, interior.chambersOf(game), h, { known, here: hexEquals(h, inside.position) });
+    } else {
+      const way = findPath(inside.position, h, { costOf: (x) => (cave.isWalkable(x) && inside.memory.isKnown(x) ? 1 : Infinity) });
+      if (way.found) {
+        followHeld = false;
+        walkFound = [];
+        travel.start(way.path.slice(1)); // first step now; onInsideTravel updates the readout
+        return;
+      }
+      ui.noWay = h;
+      readoutText = interiorText.INSIDE_NO_WAY;
+    }
+    refresh();
+  }
+
   function handleTap(h) {
+    if (game.interior) { handleInsideTap(h); return; }
     const { stop, action } = decideTap(
       groundOf(game),
       {
@@ -1543,7 +1669,7 @@ async function boot() {
         updateCamera((tilted ? tilt.zoomAtTilt : camera.zoomAt)(cam, factor, width / 2, height / 2, width, height));
       },
       onRecenter() {
-        updateCamera(camera.centerOnHex(cam, player.position));
+        updateCamera(camera.centerOnHex(cam, standing()));
       },
       onWait() {
         if (travel.active) return; // the button is disabled while travelling
@@ -1570,6 +1696,7 @@ async function boot() {
         else if (kind === 'return') readoutText = expeditionText.describeReturnRefused(result.reason);
         else if (kind === 'probe') readoutText = anomalyText.describeProbeRefused(result.reason);
         else if (kind === 'camp') readoutText = 'You cannot make camp now';
+        else if (kind === 'leave') readoutText = interiorText.describeLeaveRefused(result.reason);
         else if (kind === 'searchLead' || kind === 'recoverRemains') readoutText = leadText.describeLeadRefused(kind, result.reason);
         else if (kind === 'secureInsight') readoutText = expeditionText.describeSecureRefused(result.reason);
         else readoutText = combatText.describeCombatRefused(kind, result.reason);
@@ -1591,7 +1718,10 @@ async function boot() {
   // The Home line plans the walk home: the same as a tap on the sanctuary, which is seldom on screen
   // (a route shown, its cost told, and a second press or a tap on it walks it).
   document.getElementById('home-estimate').addEventListener('click', () => {
-    if (game.expedition.status === 'active') handleTap(world.sanctuary);
+    if (game.expedition.status !== 'active') return;
+    // (From inside a cave there is no walk home to plan: the way out comes first.)
+    if (game.interior) { readoutText = interiorText.describeInsideOnly(caveName()); refresh(); return; }
+    handleTap(world.sanctuary);
   });
 
   // The event panel (W02): the scene of a site (W03, systems/sites.js) while one is up. Each option
@@ -2072,6 +2202,8 @@ async function boot() {
       // Travel would carry on behind the modal map: stop it (one tap resumes).
       onOpen: () => travel.stop(),
       onPick(h) {
+        // (From inside a cave the land is not in view: say so, and leave the cave's own view alone.)
+        if (game.interior) { readoutText = interiorText.describeInsideOnly(caveName()); refresh(); return; }
         ui.preview = null;
         ui.noWay = null;
         ui.selected = h;
@@ -2380,6 +2512,8 @@ async function boot() {
         if (logCallout) logCallout.hidden = true;
       },
       onPick(h) {
+        // (From inside a cave the land is not in view: say so, and leave the cave's own view alone.)
+        if (game.interior) { readoutText = interiorText.describeInsideOnly(caveName()); refresh(); return; }
         ui.preview = null;
         ui.noWay = null;
         ui.selected = h;
