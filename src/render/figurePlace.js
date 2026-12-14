@@ -514,7 +514,7 @@ export const BATTLE_POSES = Object.freeze({
  * its head low (its wind-up before a charge, too), the bear reared up with a paw raised, when they mean to strike. The skeleton: −1, a
  * step forward and low behind its round shield, when it guards; 1, its sword lifted over the right shoulder, when it means to strike
  * (the cut itself: `ENEMY_BLOWS`). The adder: −1, its neck drawn back and down over its coils, when it guards; 1, reared up and back,
- * when it means to bite. The Stone-keeper: −1, its slab held out in front at arm's length, when it guards; 1, the slab lifted above
+ * when it means to bite. The Stone-keeper: −1, its slab held out in front at arm's length, when it guards; 1, the slab lifted high, its point down, above
  * its head, when it means to strike. The husk: −1, sunk down behind its planted shield with its hands on its top, when it guards; 1, its
  * arms opened out wide, when it means to strike (the chest thrust forward: `ENEMY_BLOWS`). In such a stance the model does the stepping and the
  * leaning, so the figure is not also moved, tipped or squashed for the pose (`battleFigures`): it

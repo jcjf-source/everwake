@@ -298,10 +298,10 @@ export const STANCES = Object.freeze({
   // (`strike`); 2 to 3 the hands back to the shield. Past `wrapFrom` the blow is under way and goes on round.
   husk: Object.freeze({ track: Object.freeze([[-1, 'block'], [-0.5, 'block1'], [0, null], [0.25, 'up1'], [0.5, 'up2'], [0.75, 'up3'], [1, 'windup'], [1.5, 'swing1'], [2, 'strike'], [2.5, 'recover'], [3, null]]), wrap: 3, wrapFrom: 1.1, sway: 'sway', swaySeconds: 5, ease: 10 }),
   // The Stone-keeper (tools/blender/bake_stone_keeper.py prints this line) is a stone figure on a pillar that holds a rune slab, its
-  // shield, before it by both sides: only the slab and the arms move, each a block, and it has no idle (it is stone). −1 its guard,
+  // shield, before it by both sides: the slab and the arms move, each a block, the back bends a little with them, and it has no idle (it is stone). −1 its guard,
   // the slab lifted off the plinth and held out in front at arm's length, upright (`block1`: half way there); 0 to 1 the slab heaved
-  // up, its foot swung forward and on up until it is above the head (`windup`: it holds there while it means to strike); 1 to 2 the
-  // blow, the slab swung down in front (`strike`); 2 to 3 back to standing. Past `wrapFrom` the blow is under way and goes on round.
+  // straight up, still upright, its pointed foot to the ground (`windup`: it holds there while it means to strike); 1 to 2 the
+  // blow, the slab driven down and out in front, its point first (`strike`); 2 to 3 back to standing. Past `wrapFrom` the blow is under way and goes on round.
   stoneKeeper: Object.freeze({ track: Object.freeze([[-1, 'block'], [-0.5, 'block1'], [0, null], [0.2, 'up1'], [0.4, 'up2'], [0.6, 'up3'], [0.8, 'up4'], [1, 'windup'], [1.25, 'swing1'], [1.5, 'swing2'], [1.75, 'swing3'], [2, 'strike'], [2.5, 'recover'], [3, null]]), wrap: 3, wrapFrom: 1.1, ease: 9 }),
   // The wanderer (tools/blender/bake_wanderer.py prints this line): −1 its guard, low, the staff across the body;
   // 0 to 1 its blow, the staff lifted over the shoulder (`windup`) and brought down in front (`strike`), and 1 to 2

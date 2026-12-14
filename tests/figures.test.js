@@ -679,7 +679,7 @@ test('the Hound fights in poses: its forearms crossed before its face a step bac
   assert.deepEqual(Object.keys(stanceWeights(spec, 0, 0, { phase: 0, amount: 1 })), [spec.walk.poses[0]]);
 });
 
-test('the adder and the Stone-keeper fight in poses: the adder draws its neck back, rears and bites; the keeper holds its slab out, lifts it over its head and brings it down', () => {
+test('the adder and the Stone-keeper fight in poses: the adder draws its neck back, rears and bites; the keeper holds its slab out, lifts it point down and drives the point down in front', () => {
   for (const key of ['adder', 'stoneKeeper']) {
     const spec = STANCES[key];
     const geo = buildModel(key);
@@ -710,10 +710,12 @@ test('the adder and the Stone-keeper fight in poses: the adder draws its neck ba
   // The adder: lower on its guard, and its head drawn back; its bite reaches well past its coils.
   assert.ok(pose('adder', 'block').max.y < pose('adder').max.y - 0.03, 'the adder sinks to guard');
   assert.ok(pose('adder', 'strike').max.x > pose('adder').max.x + 0.06, 'its bite reaches out in front');
-  // The Stone-keeper: the slab out in front on its guard, far over its head as it means to strike, and down in front for the blow.
+  // The Stone-keeper: the slab out in front on its guard, lifted upright (its point still to the ground) as it means to strike, and driven down in front for the blow.
   const keeper = pose('stoneKeeper');
   assert.ok(pose('stoneKeeper', 'block').max.x > keeper.max.x + 0.03, 'the slab is held out in front');
-  assert.ok(pose('stoneKeeper', 'windup').max.y > keeper.max.y * 1.2, 'the slab is above its head');
+  const lifted = pose('stoneKeeper', 'windup');
+  assert.ok(lifted.max.y > keeper.max.y * 1.08, 'the slab is lifted over its head');
+  assert.ok(lifted.max.y < keeper.max.y * 1.2 && lifted.max.x < keeper.max.x + 0.06, 'and is still upright: it is not swung up over the head');
   assert.ok(pose('stoneKeeper', 'strike').max.x > keeper.max.x + 0.12 && pose('stoneKeeper', 'strike').max.y < keeper.max.y + 0.01, 'and comes down in front');
   // It is stone: it has no idle of its own, and the shader does not make it breathe.
   assert.equal(STANCES.stoneKeeper.sway, undefined);
