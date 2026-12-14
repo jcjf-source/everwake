@@ -5,6 +5,12 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The Stone-keeper strikes with the point of its slab
+- Its wind-up no longer swings the slab upside down over its head: it heaves the slab straight up, still upright, the pointed foot to the ground, and the blow drives that point down and out in front. Its guard and its standing pose are as they were. Only the `WINDUP` and `STRIKE` dials in `tools/blender/bake_stone_keeper.py` changed (re-baked, pack rebuilt); the track in `STANCES.stoneKeeper` is the same.
+- **Its arms are whole.** They were the sculpt's own arm faces, a thin open shell whose shoulder end stayed with the body, so a lifted arm tore open and looked missing. Each upper arm and forearm is now a solid block of stone built from joint to joint, as thick as the sculpt's arm and run on past the joints, coloured from the sculpt (`limb`, `LIMB_*`). The figure is 2786 triangles (was 3157).
+- **Its back and shoulders move with the lift.** As the slab goes up it leans back from the waist (9 degrees at the top) and its shoulders rise; into the blow it hunches forward (9 degrees) and they drop; on its guard it braces forward a little. The body has no bones, so the bake bends its points smoothly above the waist and carries the arms with the shoulders (`bent`, `carried`; dials `back` and `shrug`).
+- **Checked:** the pose sheet, the gallery at stance 2, and `tests/figures.test.js` (the lifted slab is now tested as upright). **Not checked:** the blow in motion in a real fight.
+
 ### "Throw a stone" is shelved
 - The action row no longer offers **Throw a stone** for a selected hex, and a shimmer's hint no longer suggests it. The `probe` action, its events and saved `probed` hexes are kept, so it can come back; saves are unchanged.
 

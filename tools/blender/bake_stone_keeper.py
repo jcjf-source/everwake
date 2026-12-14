@@ -4,17 +4,19 @@ textured mesh, a hooded stone figure on a pillar that holds a rune slab, its shi
 both sides; only its arms and the slab have bones, and its one action, a small lift, is not used)
 down to what Everwake's figures are: one small mesh of flat-coloured triangles. As the Hound
 (bake_hound.py) it is written in more than one pose on the same triangles, so the game can move
-it between them (render/glFigures.js). The figure itself never moves: every pose is where the
-slab is, and the arms go with it.
+it between them (render/glFigures.js). A pose is where the slab is: the arms go with it, and the
+body bends a little with them (it leans back and lifts its shoulders as the slab goes up, and
+hunches forward into the blow), though it has no bones of its own (`bent`).
 
   base              as sculpted: the slab stood on the plinth before it, leaning, a hand on each side;
   block1, block     the guard: the slab lifted off the plinth and held out in front at arm's length,
                     upright and square;
   up1 .. up4,
-  windup            the slab heaved up: its foot swung forward and on up as the hands rise, until it
-                    is above the head, leaning back over it (the hands are as high as the arms reach);
+  windup            the slab heaved straight up, still upright, its pointed foot to the ground (the
+                    hands are as high as the arms reach), the back leant back and the shoulders lifted;
   swing1 .. swing3,
-  strike            the blow: the slab swung down in front, its far edge to the ground;
+  strike            the blow: the slab driven down and out in front, its pointed foot first, the back
+                    bent forward over it;
   recover           on the way back from it to standing.
                     (A straight line from one pose to the next shortens whatever turns, so the keys
                     of the slab's turn are no more than about 45 degrees apart.)
@@ -27,7 +29,8 @@ the quickest look; --only: with --preview, just those poses: the file written is
 The sculpt is taken off its dark display base (its own stone plinth stays). It is stone, so nothing
 bends: it is cut into blocks (the still figure, the slab with the hands on it, each upper arm and
 each forearm: a face goes with the bone its corners are most weighted to), each block is made
-small by itself, and each moves whole with its bone. The slab turns
+small by itself, and each moves whole with its bone. (The four arm blocks are not the sculpt's faces but solid
+blocks built from joint to joint, as thick as the sculpt's arm: see LIMB_SIDES.) The slab turns
 about the line through the two hands, and each arm is bent to keep its hand where the slab has it.
 Each face's colour, roughness and metalness is read from the source textures and the colours are
 gathered into a small palette (bake_iron_keeper.py `finish`).
@@ -60,9 +63,10 @@ OUT_PATH = os.path.join(bake.ROOT, "tools", "blender", "baked", "stoneKeeper.jso
 # ---- the dials -------------------------------------------------------------
 HEIGHT = 0.84          # the top of the figure as it stands, in Everwake model units (before MODEL_SCALE)
 THIN = 240000          # the sculpt is thinned to this many triangles before it is cut into blocks
-# The figure's blocks, by the bone each goes with, and the triangles each is made of.
+# The figure's blocks, by the bone each goes with, and the triangles each is made of (an arm's count is not used:
+# its block is built, see LIMB_SIDES).
 TRIS = {"Keeper_Static": 1960, "Shield_Lift": 700, "UpperArm.R": 140, "Forearm.R": 130, "UpperArm.L": 140, "Forearm.L": 130}
-CLOSED = ("UpperArm.R", "Forearm.R", "UpperArm.L", "Forearm.L")   # blocks whose cut ends are closed
+CLOSED = ("UpperArm.R", "Forearm.R", "UpperArm.L", "Forearm.L")   # the arm blocks: built solid, not cut from the sculpt
 BLOCKS = {"PedestalRoot": "Keeper_Static", "Grip.R": "Shield_Lift", "Grip.L": "Shield_Lift"}   # bones whose faces go with another's
 PALETTE = 24           # flat colours (one material each in the pack)
 # Each colour is raised (c ** GAMMA * GAIN, on the stored 0..1 value) and the metalness scaled.
@@ -73,6 +77,14 @@ METAL_SCALE = 0.6
 # everything up to its top face is left out, and the figure's own plinth stands on the ground.
 BASE = 0.163
 SHIELD = "Shield_Lift"  # the slab's bone
+# The arms are not the sculpt's: the faces weighted to an arm bone are a thin, open shell (the shoulder end of it
+# goes with the still figure), which leaves a hole at the shoulder and shows its inside once the arm is lifted.
+# Each upper arm and forearm is a solid block of stone built from joint to joint instead, as thick as the sculpt's
+# arm there, its ends run on past the joints (LIMB_PAST of its thickness) so it stays in the shoulder, meets its
+# neighbour at the elbow and reaches into the hand however it is turned. Its colours are still read from the sculpt.
+LIMB_SIDES = 6
+LIMB_PAST = 0.7
+LIMB_THICK = (0.16, 0.42)   # the least and the most an arm block's radius may be, of its length
 
 # ---- the poses ---------------------------------------------------------------
 # Source space is Blender's: the figure faces -Y, its left is +X, Z is up, and it is about 1.9 tall
@@ -82,18 +94,64 @@ SHIELD = "Shield_Lift"  # the slab's bone
 #                   forward (90: the slab level, out in front; 180: upside down, straight up
 #                   from the hands; past that: back over the head);
 #   level           how much of the slab's lean to one side is taken out (1: the hands at one height);
-#   elbow_R, elbow_L  the way each elbow points.
+#   elbow_R, elbow_L  the way each elbow points;
+#   back            the back bent, in degrees: the body above the waist leant back (less than 0: forward), more
+#                   the higher up, and whole from the chest up (the arms' shoulders go with it);
+#   shrug           how far the shoulders are lifted (less than 0: dropped), in source units.
 # The arms are short: a hand can be no more than its arm's length from its shoulder, and "a hand
 # misses by" in what this prints says how far a pose asks for more.
-BLOCK = {"lift": (-0.06, -0.25, 0.26), "swing": -8.0, "level": 1.0, "elbow_R": (-1.0, 0.2, -0.6), "elbow_L": (1.0, 0.2, -0.6)}
-WINDUP = {"lift": (-0.19, 0.06, 0.66), "swing": 212.0, "level": 1.0, "elbow_R": (-1.0, -0.4, 0.0), "elbow_L": (1.0, -0.4, 0.0)}
-STRIKE = {"lift": (-0.04, -0.12, 0.04), "swing": 24.0, "level": 0.5, "elbow_R": (-1.0, 0.3, -0.4), "elbow_L": (1.0, 0.3, -0.4)}
+BLOCK = {"back": -3.0, "shrug": 0.0, "lift": (-0.06, -0.25, 0.26), "swing": -8.0, "level": 1.0, "elbow_R": (-1.0, 0.2, -0.6), "elbow_L": (1.0, 0.2, -0.6)}
+WINDUP = {"back": 9.0, "shrug": 0.06, "lift": (-0.06, -0.01, 0.68), "swing": 8.0, "level": 1.0, "elbow_R": (-1.0, -0.2, -0.3), "elbow_L": (1.0, -0.2, -0.3)}
+STRIKE = {"back": -9.0, "shrug": -0.02, "lift": (-0.03, -0.09, 0.0), "swing": 32.0, "level": 1.0, "elbow_R": (-1.0, 0.3, -0.4), "elbow_L": (1.0, 0.3, -0.4)}
+# Where the back bends, as parts of the shoulders' height above the plinth's foot: nothing moves under WAIST, and
+# all of the bend is reached at CHEST. The shrug takes hold from SHRUG_FROM to SHRUG_FULL of the way out from the
+# middle of the body to a shoulder.
+WAIST, CHEST = 0.5, 0.92
+SHRUG_FROM, SHRUG_FULL = 0.35, 0.85
 # The blow's poses: (name, where on the track, which two stations it lies between and how far).
 BLOW = (
     ("up1", 0.2, "IDLE", "WINDUP", 0.2), ("up2", 0.4, "IDLE", "WINDUP", 0.4), ("up3", 0.6, "IDLE", "WINDUP", 0.6), ("up4", 0.8, "IDLE", "WINDUP", 0.8), ("windup", 1.0, "IDLE", "WINDUP", 1.0),
     ("swing1", 1.25, "WINDUP", "STRIKE", 0.25), ("swing2", 1.5, "WINDUP", "STRIKE", 0.5), ("swing3", 1.75, "WINDUP", "STRIKE", 0.75), ("strike", 2.0, "WINDUP", "STRIKE", 1.0),
     ("recover", 2.5, "STRIKE", "IDLE", 0.5),
 )
+
+
+def limb(name, a, b, shell):
+    """A solid block of stone from joint `a` to joint `b`, as thick as the sculpt's faces there (`shell`: their corners)."""
+    axis = (b - a).normalized()
+    length = (b - a).length
+    side = axis.orthogonal().normalized()
+    other = axis.cross(side)
+    rel = shell - np.array(a)
+    along = rel @ np.array(axis)
+    off = np.linalg.norm(rel - np.outer(along, np.array(axis)), axis=1)
+    mid = off[(along > length * 0.2) & (along < length * 0.8)]
+    seen = float(np.percentile(mid, 70)) if len(mid) else 0.0
+    radius = min(max(seen, LIMB_THICK[0] * length), LIMB_THICK[1] * length)
+    past = radius * LIMB_PAST
+    bm = bmesh.new()
+    rings = []
+    for k, (t, r) in enumerate(((-past, 0.9), (length * 0.5, 1.0), (length + past, 0.85))):
+        ring = []
+        for i in range(LIMB_SIDES):
+            ang = 2.0 * math.pi * (i + 0.5 * k) / LIMB_SIDES
+            rough = 1.0 + 0.1 * math.sin(i * 2.4 + k * 1.7)   # not quite regular: it is hewn
+            ring.append(bm.verts.new(a + axis * t + (side * math.cos(ang) + other * math.sin(ang)) * radius * r * rough))
+        rings.append(ring)
+    for lo, hi in zip(rings, rings[1:]):
+        for i in range(LIMB_SIDES):
+            j = (i + 1) % LIMB_SIDES
+            bm.faces.new((lo[i], lo[j], hi[i]))
+            bm.faces.new((lo[j], hi[j], hi[i]))
+    bm.faces.new(rings[0])
+    bm.faces.new(rings[-1])
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(f"{name}_block")
+    bm.to_mesh(me)
+    bm.free()
+    print(f"  {name:14s} a block {length:.3f} long, {radius:.3f} thick (the sculpt's arm there: {seen:.3f})")
+    return me
 
 
 def main():
@@ -150,15 +208,17 @@ def main():
         bm.from_mesh(thin)
         bm.faces.ensure_lookup_table()
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if face_block[f.index] != i], context='FACES')
-        # An arm's cut ends are closed. (The still figure's and the slab's are left open: they lie against the arms and
-        # the hands, and closing them bridges across the figure.)
-        if name in CLOSED:
-            bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
-            bmesh.ops.triangulate(bm, faces=bm.faces)
+        # (The still figure's and the slab's cut ends are left open: they lie against the arms and the hands, and
+        # closing them bridges across the figure.)
         piece = bpy.data.meshes.new(name)
         bm.to_mesh(piece)
         bm.free()
-        low[name] = bake.decimated(piece, TRIS[name], f"{name}_low")
+        if name in CLOSED:
+            side = name[-1]
+            ends = (rig.head(name), rig.head(f"Forearm.{side}")) if name.startswith("Upper") else (rig.head(name), rig.world @ rig.bones[name].tail)
+            low[name] = limb(name, ends[0], ends[1], np.array([v.co[:] for v in piece.vertices], dtype=np.float64))
+        else:
+            low[name] = bake.decimated(piece, TRIS[name], f"{name}_low")
         rest_pts[name] = np.array([v.co[:] for v in low[name].vertices], dtype=np.float64)
         print(f"  {name:14s} {face_block.count(i):6d} -> {len(low[name].polygons):5d} tris")
     # The figure is stood on the hex's centre: the middle of all that is above the display base.
@@ -167,13 +227,49 @@ def main():
     world = arm.matrix_world.copy()
     rest_inv = {b.name: (world @ b.matrix_local).inverted() for b in arm.data.bones}
 
-    def now():
-        """Every block where its bone has it, over the hex's centre."""
+    # ---- the bend of the back and the lift of the shoulders: the still figure has no bones, so its points are moved
+    # here, smoothly (it is one block: nothing parts), and the arms are carried whole by what moves their shoulders
+    ease = lambda t: (lambda u: u * u * (3.0 - 2.0 * u))(np.clip(t, 0.0, 1.0))
+    shoulders = [rig.head(f"UpperArm.{side}") for side in "LR"]
+    mid_x = (shoulders[0].x + shoulders[1].x) / 2.0
+    half = abs(shoulders[0].x - shoulders[1].x) / 2.0
+    ground = floor
+    shoulder_z = (shoulders[0].z + shoulders[1].z) / 2.0
+    waist_z, chest_z = ground + (shoulder_z - ground) * WAIST, ground + (shoulder_z - ground) * CHEST
+    still = rest_pts["Keeper_Static"]
+    belt = still[np.abs(still[:, 2] - waist_z) < 0.05]
+    waist_y = float((belt[:, 1].min() + belt[:, 1].max()) / 2.0) if len(belt) else float(still[:, 1].mean())
+    print(f"  the back bends from z {waist_z - ground:.2f} to {chest_z - ground:.2f} above the foot (shoulders at {shoulder_z - ground:.2f}, {half:.2f} out), about y {waist_y:+.2f}")
+
+    def bent(pts, d):
+        """The still figure's points with its back bent and its shoulders lifted as a pose's dials have them."""
+        up = ease((pts[:, 2] - waist_z) / (chest_z - waist_z))
+        ang = np.radians(d["back"]) * up
+        y, z = pts[:, 1] - waist_y, pts[:, 2] - waist_z
+        out = pts.copy()
+        out[:, 1] = waist_y + y * np.cos(ang) + z * np.sin(ang)   # (the figure faces -Y: leaning back is towards +Y)
+        out[:, 2] = waist_z - y * np.sin(ang) + z * np.cos(ang)
+        out[:, 2] += d["shrug"] * up * ease((np.abs(pts[:, 0] - mid_x) / half - SHRUG_FROM) / (SHRUG_FULL - SHRUG_FROM))
+        return out
+
+    def carried(d):
+        """What all of that does to a shoulder, and so to its arm: one turn and one lift."""
+        at = Vector((0.0, waist_y, waist_z))
+        return Matrix.Translation((0.0, 0.0, d["shrug"])) @ Matrix.Translation(at) @ Matrix.Rotation(math.radians(-d["back"]), 4, 'X') @ Matrix.Translation(-at)
+
+    def now(d=None):
+        """Every block where its bone has it (and, with a pose's dials, the back bent), over the hex's centre."""
         bpy.context.view_layer.update()
         out = {}
         for name, pts in rest_pts.items():
             m = np.array(world @ arm.pose.bones[name].matrix @ rest_inv[name])
-            out[name] = pts @ m[:3, :3].T + m[:3, 3] - centre
+            p = pts @ m[:3, :3].T + m[:3, 3]
+            if d and name == "Keeper_Static":
+                p = bent(p, d)
+            elif d and name in CLOSED:
+                c = np.array(carried(d))
+                p = p @ c[:3, :3].T + c[:3, 3]
+            out[name] = p - centre
         return out
 
     # ---- the slab and the hands on it, as sculpted
@@ -193,7 +289,7 @@ def main():
     print(f"  slab: {len(slab_pts)} vertices; the hands' line leans {lean:+.0f} degrees; its foot is {foot.length:.2f} from that line, towards ({foot.x:+.2f}, {foot.y:+.2f}, {foot.z:+.2f}), and its head {max(0.0, -head.dot(foot.normalized())):.2f} the other way")
     for s in "LR":
         print(f"  arm {s}: {reach[s]:.3f} long; its hand is {(hands0[s] - rig.head(f'UpperArm.{s}')).length:.3f} from its shoulder as sculpted")
-    stations = {"IDLE": {"lift": (0.0, 0.0, 0.0), "swing": 0.0, "level": 0.0, "elbow_R": tuple(bend("R")), "elbow_L": tuple(bend("L"))},
+    stations = {"IDLE": {"back": 0.0, "shrug": 0.0, "lift": (0.0, 0.0, 0.0), "swing": 0.0, "level": 0.0, "elbow_R": tuple(bend("R")), "elbow_L": tuple(bend("L"))},
                 "BLOCK": BLOCK, "WINDUP": WINDUP, "STRIKE": STRIKE}
 
     def mixed(a, b, u):
@@ -207,10 +303,11 @@ def main():
                  @ Matrix.Rotation(math.radians(-d["swing"]), 4, across)
                  @ Matrix.Translation(-mid))
         rig.set(SHIELD, moved @ slab0)
+        back = carried(d).inverted()   # the arms are set as if the back were straight, then carried with their shoulders (`now`)
         miss = 0.0
         for s in "LR":
             upper, fore = f"UpperArm.{s}", f"Forearm.{s}"
-            want = moved @ hands0[s]
+            want = back @ (moved @ hands0[s])
             a = rig.head(upper)
             l1, l2 = (rig.head(fore) - a).length, (tail(fore) - rig.head(fore)).length
             to = want - a
@@ -229,7 +326,7 @@ def main():
 
     def record(pose, d):
         moved, miss = figure(d)
-        at[pose] = now()
+        at[pose] = now(d)
         pts = np.concatenate(list(at[pose].values()))
         end = moved @ (mid + foot) - Vector(centre)
         print(f"  pose {pose:8s} lowest {pts[:, 2].min() - floor:+.3f} | top {pts[:, 2].max() - floor:.2f} | forward to {-pts[:, 1].min():.2f}, back to {pts[:, 1].max():.2f}"
