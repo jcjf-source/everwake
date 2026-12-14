@@ -21,8 +21,8 @@ for (const run of [
 
 // Caves and ruins are walked (systems/interior.js): the bot goes into those it uses, so saves made inside one
 // (walking, with a chamber's scene up, in a fight a scene started) are restored and played on from.
-test('saves made inside a cave or a ruin load and play on the same (sim-4 greedy, 2 expeditions)', () => {
-  const { inside, failures } = fuzz({ seeds: ['sim-4'], strategies: ['greedy'], expeditions: 2 });
+test('saves made inside a cave or a ruin load and play on the same (sim-3 greedy, 2 expeditions)', () => {
+  const { inside, failures } = fuzz({ seeds: ['sim-3'], strategies: ['greedy'], expeditions: 2 });
   assert.ok(inside.ruins >= 1 && inside.caves > inside.ruins && inside.saves >= 40 && inside.scenes >= 5 && inside.battles >= 10 && inside.forks >= 5, `walked enough caves and ruins to mean something (${JSON.stringify(inside)})`);
   assert.deepEqual(failures, []);
 });

@@ -5,7 +5,8 @@
  * It is a pure function of the world's seed and the clock's turn, so nothing
  * is saved and every reader agrees: two smooth values over time, `wet` and
  * `murk`, are set by hash every KNOT turns and eased between (so rain builds
- * from drizzle and eases off again rather than flickering). The weather is
+ * from drizzle and eases off again rather than flickering). Before turn
+ * `calmUntil` nothing worse than a drizzle is out. The weather is
  * the same everywhere on the map; it goes on while you are at the sanctuary,
  * but only matters out in the wilds.
  *
@@ -33,6 +34,8 @@ export function weatherAt(seed, turn) {
   const s = (seed ?? 0) >>> 0;
   const t = Math.max(0, Math.floor(turn));
   const wet = smooth(s, WET_SALT, t);
+  // A world's first turns are calm: rain and storm are held to a drizzle (which takes nothing away), and there is no fog.
+  if (t < T.calmUntil) return wet >= T.drizzle ? 'drizzle' : 'clear';
   if (wet >= T.storm) return 'storm';
   if (wet >= T.rain) return 'rain';
   if (wet >= T.drizzle) return 'drizzle';

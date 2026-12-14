@@ -7,7 +7,7 @@ const attack = (more = {}) => ({ kind: 'attack', ...more });
 export const ENEMY_DEFS = [
   {
     id: 'wolf', name: 'Wolf',
-    health: 32, attack: 7, defense: 1,
+    health: 42, attack: 7, defense: 1,
     pattern: [attack(), attack({ name: 'lunge', more: 1 }), { kind: 'wait', name: 'circle', open: 2 }], hurtGuard: 4,
     detectRange: 4, leashRange: 8, moveEvery: 1, attackRange: 1,
     behaviour: 'Bites, lunges for a harder bite, then circles, off balance. Hurt, it sometimes guards. Notices you from 4 hexes and chases far.',
@@ -36,7 +36,7 @@ export const ENEMY_DEFS = [
   },
   {
     id: 'adder', name: 'Adder',
-    health: 30, attack: 5, defense: 0,
+    health: 42, attack: 5, defense: 0,
     pattern: [attack({ name: 'bite', bleed: 2 }), attack({ name: 'bite', bleed: 2 }), { kind: 'counter', name: 'coil', bleed: 2 }],
     detectRange: 2, leashRange: 4, territory: 4, moveEvery: 1, attackRange: 1,
     behaviour: 'A weak bite that leaves you bleeding if it gets through your block. Coiled, it bites whatever strikes it. Notices you only from close by.',
@@ -45,7 +45,7 @@ export const ENEMY_DEFS = [
   },
   {
     id: 'crows', name: 'Crow flock',
-    health: 30, attack: 5, defense: 0,
+    health: 38, attack: 5, defense: 0,
     pattern: [attack({ name: 'mob', hits: 3 }), attack({ name: 'mob', hits: 3 }), { kind: 'guard', name: 'wheel', block: 6 }],
     detectRange: 4, leashRange: 7, moveEvery: 1, attackRange: 1,
     trait: { id: 'scatter', name: 'Scatter', about: 'each strike on it after the first in a turn deals 2 less on every hit.', less: 2 },

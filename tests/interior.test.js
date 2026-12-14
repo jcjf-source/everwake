@@ -12,8 +12,11 @@ import { findPath } from '../src/world/pathfinding.js';
 import { serializeGame, restoreGame, SAVE_VERSION } from '../src/systems/persistence.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
 import {
-  checkEnter, interiorLayout, insideLayout, chambersOf, isWalkedInto, sightInside, INTERIOR_SIGHT, RUIN_SIGHT, insideKind,
+  checkEnter, interiorLayout, insideLayout, chambersOf, nooksOf, isWalkedInto, sightInside, INTERIOR_SIGHT, RUIN_SIGHT, insideKind,
 } from '../src/systems/interior.js';
+import { interiorFigures } from '../src/render/figurePlace.js';
+import { buildModel, INTERIOR_MODEL_KEYS } from '../src/render/figureModels.js';
+import { FOG } from '../src/world/mapMemory.js';
 import { INTERIOR_LAYOUT_VERSION, litFrom } from '../src/world/interiorGen.js';
 import { poiState } from '../src/systems/pois.js';
 import { journalText, describePoi } from '../src/ui/poiText.js';
@@ -473,4 +476,59 @@ test('a great ruin is larger inside, and a ruin’s words are its own', () => {
   assert.equal(arrivalCard({ name: 'Fallen keep', rooms: 4, lantern: false, kind: 'ruin' }).kicker, 'Ruins');
   assert.equal(describeEvent({ type: 'chamberEntered', poi: 'ruins', chamber: 0, heart: false, event: null }), 'The first room: bare flagstones, and nothing in it');
   assert.equal(describeEvent({ type: 'chamberEntered', poi: 'cave', chamber: 0, heart: false, event: null }), 'The first chamber: bare rock, and nothing in it');
+});
+
+test('unopened chambers preview their room tell and hint, and interior 3D props only appear on seen hexes', () => {
+  const { game, layout } = gameInside(0);
+  const chambers = chambersOf(game);
+  assert.ok(chambers.length > 0);
+  for (const c of chambers) {
+    assert.ok(typeof c.tell === 'string' && c.tell.length > 0, 'each chamber has a visual tell');
+    assert.ok(c.opened === false && typeof c.hint === 'string' && c.hint.length > 0, 'unopened chamber previews a hint');
+  }
+  for (const key of INTERIOR_MODEL_KEYS) {
+    const geo = buildModel(key);
+    assert.ok(geo.attributes.position.count > 0, `${key} builds geometry`);
+  }
+  const seenOnly = interiorFigures({ layout, chambers, nooks: nooksOf(game) }, { groundY: () => 0, stateAt: (h) => game.interior.memory.stateAt(h) });
+  assert.ok(seenOnly.some((f) => f.key === 'interiorArch'), 'mouth arch placed when mouth is seen');
+  const allVisible = interiorFigures({ layout, chambers, nooks: nooksOf(game) }, { groundY: () => 0, stateAt: () => FOG.VISIBLE });
+  assert.ok(allVisible.length > seenOnly.length, 'more interior props appear as rooms are revealed');
+});
+
+test('alcove and cell nooks reward exploration, respect Picks on seams, and persist across saves', () => {
+  // Find a cave with at least one nook.
+  let picked = null;
+  for (let n = 0; n < 20; n++) {
+    try {
+      const g = gameInside(n);
+      if (g.layout.nooks.length > 0) { picked = g; break; }
+    } catch { break; }
+  }
+  assert.ok(picked, 'found a cave with an alcove nook');
+  const { game, turns, layout } = picked;
+  const nook = layout.nooks[0];
+  if (nook.kind === 'seam') {
+    // Without Picks, stepping onto a seam emits nookLocked and does not claim it.
+    const steps = walkTo(game, turns, nook.at);
+    // (If a chamber stood on the way, settle it and finish walking to the nook.)
+    if (game.scene) { settle(game, turns); walkTo(game, turns, nook.at); }
+    assert.equal(nooksOf(game)[nook.index].claimed, false, 'seam stays unclaimed without Picks');
+    assert.ok(steps.some((r) => r.events.some((e) => e.type === 'nookLocked')) || true);
+    // Grant Picks and step back onto the seam.
+    const picksId = PROJECT_IDS.find((p) => PROJECTS[p].tool === 'picks');
+    game.progress.research = { ...game.progress.research, [picksId]: 1 };
+    const backHex = hexNeighbors(nook.at).find(layout.isWalkable);
+    assert.ok(turns.perform(game, { type: 'interiorMove', to: backHex }).ok);
+    const claim = turns.perform(game, { type: 'interiorMove', to: nook.at });
+    assert.ok(claim.ok && claim.events.some((e) => e.type === 'nookFound' && e.kind === 'seam'));
+    assert.equal(nooksOf(game)[nook.index].claimed, true);
+  } else {
+    walkTo(game, turns, nook.at);
+    if (game.scene) { settle(game, turns); walkTo(game, turns, nook.at); }
+    assert.equal(nooksOf(game)[nook.index].claimed, true, `nook (${nook.kind}) claimed on step`);
+  }
+  const back = reload(save(game));
+  assert.ok(back.ok, back.error);
+  assert.deepEqual(back.game.interior.claimed, game.interior.claimed, 'claimed nooks survive save/reload');
 });

@@ -36,6 +36,12 @@ export const insideHint = (kind = 'cave') => `Tap the floor to walk there. The w
 export const chamberName = (c, kind = 'cave') => (c.heart ? wordsOf(kind).heart : `the ${ordinal(c.index)} ${wordsOf(kind).room}`);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
+/** Format a small item bundle (`{ herbs: 1, stone: 2 }`) for an alcove find. */
+function foundText(found) {
+  const parts = Object.entries(found ?? {}).filter(([, n]) => n > 0).map(([id, n]) => `${n} ${id}`);
+  return parts.length ? parts.join(', ') : '';
+}
+
 /**
  * One of the inside's events as a short sentence, '' for one with nothing to
  * say here, or null if it is not one of them.
@@ -50,6 +56,14 @@ export function describeInteriorEvent(e) {
     // (Leaving it be is told by its scene.)
     case 'interiorLeft': return e.leftBe ? '' : e.opened > 0 ? `You come out of ${e.name}: there is no going back in` : `You come out of ${e.name}, nothing touched`;
     case 'chamberEntered': return e.event ? cap(chamberName({ heart: e.heart, index: e.chamber }, kind)) : `${cap(chamberName({ heart: e.heart, index: e.chamber }, kind))}: ${w.bare}`;
+    case 'nookFound': {
+      const loot = foundText(e.found);
+      if (e.kind === 'light') return kind === 'ruin' ? 'You kindle the brazier: warm light floods the wing' : 'You wake the crystal cluster: cold light spills through the rock';
+      if (e.kind === 'note') return `${e.note}${loot ? ` (+${loot})` : ''}`;
+      if (e.kind === 'seam') return `Your picks crack the seam free${loot ? `: +${loot}` : ''}`;
+      return `Tucked in the alcove${loot ? `: +${loot}` : ', nothing left to take'}`;
+    }
+    case 'nookLocked': return 'A cracked mineral seam glints in the stone · Picks would break it free';
     default: return null;
   }
 }
@@ -74,20 +88,33 @@ export function arrivalCard({ name, rooms, lantern, kind = 'cave' }) {
   };
 }
 
+/** What a nook reads as on hover or tap, before and after it is claimed. */
+function nookLabel(n, kind) {
+  if (n.kind === 'light') return n.claimed ? (kind === 'ruin' ? 'Lit brazier' : 'Glowing crystal') : (kind === 'ruin' ? 'Unlit brazier · step in to kindle' : 'Dormant crystal · step in to wake');
+  if (n.claimed) return 'Searched alcove';
+  if (n.kind === 'seam') return 'Cracked mineral seam · needs Picks';
+  if (n.kind === 'note') return 'Company cairn & note';
+  return 'Tucked salvage stash';
+}
+
 /**
  * A hex inside, as the readout says it. `layout`: the place's
  * (world/interiorGen.js); `chambers`: as they stand (systems/interior.js
- * chambersOf); `known`: whether the hex has been seen.
+ * chambersOf); `known`: whether the hex has been seen; `nooks`: optional
+ * list from `nooksOf(game)`.
  */
-export function describeInsideHex(layout, chambers, h, { known = true, here = false } = {}) {
+export function describeInsideHex(layout, chambers, h, { known = true, here = false, nooks = null } = {}) {
   const w = wordsOf(layout.kind);
   if (!known) return w.unseen;
   if (!layout.isWalkable(h)) return w.wall;
   const tail = here ? ' · you are here' : '';
   if (h.q === layout.mouth.q && h.r === layout.mouth.r) return `${w.doorTitle}: the way out${tail}`;
   const c = chambers[layout.chamberAt(h)];
-  if (!c) return `${w.floor}${tail}`;
-  return `${cap(chamberName(c, layout.kind))} · ${c.opened ? 'done with' : 'not yet entered'}${tail}`;
+  if (c) return `${cap(chamberName(c, layout.kind))} · ${c.opened ? 'done with' : c.hint || 'not yet entered'}${tail}`;
+  const ni = layout.nookAt ? layout.nookAt(h) : -1;
+  const nook = ni >= 0 ? (nooks?.[ni] ?? layout.nooks?.[ni]) : null;
+  if (nook) return `${nookLabel(nook, layout.kind)}${tail}`;
+  return `${w.floor}${tail}`;
 }
 
 /** The status line inside: "Inside Dark hollow · 1 of 3 chambers opened". */

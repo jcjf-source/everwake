@@ -3,7 +3,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WEATHER, WEATHER_KINDS, MIN_SIGHT, MIN_SIGHTING } from '../src/data/weather.js';
+import { WEATHER, WEATHER_KINDS, WEATHER_TUNING, MIN_SIGHT, MIN_SIGHTING } from '../src/data/weather.js';
 import { weatherAt, weatherOf, weatheredSight, weatheredSighting, createWeatherReaction } from '../src/systems/weather.js';
 import { createWorld } from '../src/world/world.js';
 import { createGame } from '../src/core/game.js';
@@ -101,4 +101,20 @@ test('the weather line, and every kind can be drawn', () => {
   globalThis.Path2D ??= class { moveTo() {} lineTo() {} };
   for (const kind of WEATHER_LOOKS) for (const motion of [true, false]) drawWeather(ctx, 900, 600, 12.3, kind, { motion });
   assert.ok(calls.includes('clearRect'));
+});
+
+test('a world\'s first turns are calm: nothing that takes anything away is out before turn 50', () => {
+  assert.equal(WEATHER_TUNING.calmUntil, 50);
+  let drizzles = 0;
+  let later = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    for (let t = 0; t < WEATHER_TUNING.calmUntil; t++) {
+      const w = WEATHER[weatherAt(seed, t)];
+      assert.equal(w.sight + w.hush + w.sighting, 0, `seed ${seed}, turn ${t}: ${w.name}`);
+      if (w.name === 'Drizzle') drizzles++;
+    }
+    for (let t = WEATHER_TUNING.calmUntil; t < 200; t++) if (WEATHER[weatherAt(seed, t)].sight > 0) later++;
+  }
+  assert.ok(drizzles > 0, 'a drizzle may still fall');
+  assert.ok(later > 0, 'and the weather turns as before from then on');
 });

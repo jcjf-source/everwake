@@ -294,12 +294,14 @@ export function playerShape(frame) {
 /**
  * @typedef {{ key: string, x: number, y: number, z: number, turn: number,
  *   veil: number, lit: number, bright: number, ghost: boolean, lamp?: boolean, scale?: number,
- *   trail?: { back: number, side: number }, rest?: number, stance?: number,
+ *   trail?: { back: number, side: number }, rest?: number, stance?: number, fall?: number,
  *   walk?: { phase: number, amount: number, run?: number } }} Figure
  *   `walk` (a model with a walk of its own, figureModels.js `STANCES`: the Hound, render/enemyWalk.js; the
  *   wanderer, render/gait.js): where it is in its walk (0…1, once round), how much it walks, and (the
  *   wanderer) how much of that is a run;
  *   `stance` (a model with poses, figureModels.js `STANCES`): the place on its track it should stand at;
+ *   `fall` (the wanderer, defeated: render/fall.js): how far through its fall it is (0…1). A model with a fall of its
+ *   own goes down in its poses; one without is tipped and squashed by the figure's `lean` and `sy` (glFigures.js);
  *   `trail`, `rest` (the wanderer only; render/gait.js): how far its cloak's hem hangs behind, and how
  *   still it stands (1: it sways and looks about, glFigures.js; 0: walking or fallen);
  *   `bright` multiplies the model's colours (dim sites below 1, a struck figure above);
@@ -319,6 +321,131 @@ export function playerShape(frame) {
  * A site sighted from afar (`frame.sighted`) stands in the fog: SIGHTED.
  * @returns {{ figures: Figure[], clearings: Array<{ at: {q:number,r:number}, x: number, z: number, radius: number }> }}
  */
+/**
+ * 3D props and local lights inside a cave or a ruin (`frame.interiorScene`:
+ * `{ layout, chambers, nooks }`): the doorway at the mouth, court braziers,
+ * each chamber's visual tell, alcove/cell nooks, and rocky cave edges.
+ * Only hexes already seen (`stateAt(h) !== FOG.UNKNOWN`) are populated.
+ */
+export function interiorFigures(scene, { groundY, stateAt }) {
+  const out = [];
+  if (!scene?.layout) return out;
+  const { layout, chambers = [], nooks = [] } = scene;
+  const isRuin = layout.kind === 'ruin';
+  const veilOf = (h) => (stateAt(h) === FOG.REMEMBERED ? REMEMBERED_VEIL : 0);
+  const seen = (h) => stateAt(h) !== FOG.UNKNOWN;
+
+  // The way out: a stone arch at the foot of the mouth hex with a soft pale threshold light.
+  if (seen(layout.mouth)) {
+    const c = hexWorld(layout.mouth);
+    out.push({
+      key: 'interiorArch', x: c.x, y: groundY(layout.mouth), z: c.z + 0.5, turn: 0,
+      veil: veilOf(layout.mouth), lit: 0.9, bright: 1, ghost: false,
+      light: { color: 0xcce2ee, power: 1.1, reach: 1.9, y: 0.5 },
+    });
+  }
+
+  // Ruin court: a pair of warm flickering braziers flanking the open court.
+  if (isRuin && layout.court && seen(layout.court)) {
+    const c = hexWorld(layout.court);
+    const y = groundY(layout.court);
+    const veil = veilOf(layout.court);
+    for (const s of [-1, 1]) {
+      out.push({
+        key: 'ruinBrazier', x: c.x + s * 0.62, y, z: c.z - 0.12, turn: 0,
+        veil, lit: 1, bright: 1, ghost: false, scale: 0.92,
+        light: { color: 0xffae54, power: 1.7, reach: 2.5, y: 0.55 },
+      });
+    }
+  }
+
+  // Chambers: each chamber displays a 3D tell prop matching its previewed event (and dims once opened).
+  const busy = new Set([`${layout.mouth.q},${layout.mouth.r}`]);
+  for (const ch of chambers) {
+    busy.add(`${ch.at.q},${ch.at.r}`);
+    if (!seen(ch.at)) continue;
+    const c = hexWorld(ch.at);
+    const y = groundY(ch.at);
+    const veil = veilOf(ch.at);
+    const open = !!ch.opened;
+    const tell = ch.tell ?? (isRuin ? 'brazier' : 'crystal');
+    const x = c.x;
+    const z = c.z - 0.34;
+    if (tell === 'bones') {
+      out.push({ key: 'bonePile', x, y, z, turn: hashCoords(ch.at.q, ch.at.r, 501) * Math.PI * 2, veil, lit: 0, bright: open ? 0.55 : 1, ghost: false });
+    } else if (tell === 'chest') {
+      out.push({
+        key: open ? 'chestOpen' : 'chest', x, y, z, turn: 0, veil, lit: open ? 0 : 0.75, bright: open ? 0.6 : 1, ghost: false, scale: 0.9,
+        ...(open ? {} : { light: { color: 0xf0c870, power: ch.heart ? 1.8 : 1.1, reach: ch.heart ? 2.4 : 1.7, y: 0.3 } }),
+      });
+    } else if (tell === 'camp') {
+      out.push({
+        key: 'camp', x, y, z, turn: 0, veil, lit: open ? 0.2 : 0.85, bright: open ? 0.65 : 1, ghost: false, scale: 0.85,
+        ...(open ? {} : { light: { color: 0xffa652, power: 1.2, reach: 2.0, y: 0.35 } }),
+      });
+    } else if (tell === 'altar') {
+      out.push({
+        key: 'interiorAltar', x, y, z, turn: 0, veil, lit: open ? 0.15 : 1, bright: open ? 0.65 : 1, ghost: false, scale: ch.heart ? 1.12 : 0.92,
+        ...(open ? {} : { light: { color: ch.heart ? 0xf2d07c : 0xaadcd4, power: ch.heart ? 2.1 : 1.4, reach: ch.heart ? 2.8 : 2.1, y: 0.5 } }),
+      });
+    } else if (tell === 'brazier') {
+      out.push({
+        key: 'ruinBrazier', x, y, z, turn: 0, veil, lit: open ? 0.15 : 1, bright: open ? 0.65 : 1, ghost: false, scale: ch.heart ? 1.08 : 0.92,
+        ...(open ? {} : { light: { color: 0xffae54, power: 1.6, reach: 2.3, y: 0.55 } }),
+      });
+    } else {
+      out.push({
+        key: 'caveCrystal', x, y, z, turn: hashCoords(ch.at.q, ch.at.r, 502) * Math.PI * 2, veil, lit: open ? 0.2 : 1, bright: open ? 0.65 : 1, ghost: false, scale: ch.heart ? 1.15 : 0.92,
+        ...(open ? {} : { light: { color: 0x76e4dc, power: ch.heart ? 2.2 : 1.5, reach: ch.heart ? 2.8 : 2.2, y: 0.42 } }),
+      });
+    }
+  }
+
+  // Alcoves and ruin side cells (nooks): caches, Company notes, Picks-gated seams and kindleable lights.
+  for (const n of nooks) {
+    busy.add(`${n.at.q},${n.at.r}`);
+    if (!seen(n.at)) continue;
+    const c = hexWorld(n.at);
+    const y = groundY(n.at);
+    const veil = veilOf(n.at);
+    const x = c.x;
+    const z = c.z - 0.22;
+    if (n.kind === 'light') {
+      const key = isRuin ? 'ruinBrazier' : 'caveCrystal';
+      out.push({
+        key, x, y, z, turn: hashCoords(n.at.q, n.at.r, 503) * Math.PI * 2, veil,
+        lit: n.claimed ? 1 : 0.12, bright: n.claimed ? 1 : 0.65, ghost: false, scale: 0.9,
+        ...(n.claimed ? { light: { color: isRuin ? 0xffae54 : 0x76e4dc, power: 2.1, reach: 3.0, y: 0.5 } } : {}),
+      });
+    } else if (n.kind === 'note') {
+      out.push({ key: 'companyNote', x, y, z, turn: hashCoords(n.at.q, n.at.r, 504) * Math.PI * 2, veil, lit: n.claimed ? 0.1 : 0.75, bright: n.claimed ? 0.65 : 1, ghost: false });
+    } else if (n.kind === 'seam' && !n.claimed) {
+      out.push({
+        key: 'crackedSeam', x, y, z, turn: hashCoords(n.at.q, n.at.r, 505) * Math.PI * 2, veil, lit: 0.9, bright: 1, ghost: false,
+        light: { color: 0xeeb858, power: 0.95, reach: 1.5, y: 0.3 },
+      });
+    } else if (n.kind === 'cache' && !n.claimed) {
+      out.push({ key: 'salvageStash', x, y, z, turn: hashCoords(n.at.q, n.at.r, 506) * Math.PI * 2, veil, lit: 0.9, bright: 1, ghost: false });
+    }
+  }
+
+  // Cave ambience: scattered stalagmites tucked against hex rims so tunnels read as carved rock.
+  if (!isRuin) {
+    for (const h of layout.floor ?? []) {
+      if (busy.has(`${h.q},${h.r}`) || !seen(h)) continue;
+      const roll = hashCoords(h.q, h.r, 509);
+      if (roll > 0.24) continue;
+      const c = hexWorld(h);
+      const a = hashCoords(h.q, h.r, 510) * Math.PI * 2;
+      out.push({
+        key: 'stalagmite', x: c.x + Math.cos(a) * 0.6, y: groundY(h), z: c.z + Math.sin(a) * 0.6,
+        turn: a, veil: veilOf(h), lit: 0, bright: 0.92, ghost: false, scale: 0.65 + (roll / 0.24) * 0.3,
+      });
+    }
+  }
+  return out;
+}
+
 export function mapFigures(frame) {
   const { view, cells } = frame;
   const at = modelsAt(view.size);
@@ -395,6 +522,8 @@ export function mapFigures(frame) {
     }
   }
 
+  if (frame.interiorScene) figures.push(...interiorFigures(frame.interiorScene, { groundY, stateAt }));
+
   const player = frame.player;
   // Sites sighted from afar, on ground not yet seen: shapes rising out of the fog.
   for (const p of at.sites ? frame.sighted ?? [] : []) {
@@ -443,10 +572,10 @@ export function mapFigures(frame) {
       const b = hexWorld(to);
       turn = facingTurn(b.x - a.x, b.z - a.z);
     }
-    // A fall (render/fall.js): toppling forward the way it faced, dimming, the lantern going out.
+    // A fall (render/fall.js): going down the way it faced, dimming, the lantern going out. (`lean`, `sy`: the topple of a stand-in with no fall of its own.)
     const f = frame.playerFall;
     // (No outline through the trees: lying down, it would show as a pale lump over the figure.)
-    if (f) figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: f.lamp ? 1 : 0, bright: f.bright, ghost: false, lamp: f.lamp, lean: f.lean, sy: f.sy, rest: 0 });
+    if (f) figures.push({ key: 'player', x, y, z, turn, veil: 0, lit: f.lamp ? 1 : 0, bright: f.bright, ghost: false, lamp: f.lamp, lean: f.lean, sy: f.sy, rest: 0, fall: f.t });
     else {
       // A carriage (render/gait.js, `?move=`): replaces the plain hop with its own lift, and adds a lean, a squash, an eased turn and the lantern's swing.
       const g = frame.playerPose?.(m, turn) ?? null;

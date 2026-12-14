@@ -268,7 +268,9 @@ export const ORBIT = Object.freeze({ x: 0.019, z: -0.018, rate: -1.047, bob: 0.0
  *    place of the walk's, at the same point of the round;
  *  - `wrap`: a track that ends standing again (the wanderer's blow, the Iron-keeper's, the Hound's and the skeleton's: wound up, struck,
  *    recovered) is gone round, not gone back along: past `wrapFrom` on it the figure goes on to `wrap`,
- *    which is 0 again.
+ *    which is 0 again;
+ *  - `fall`: a death, once through, as `poses` at even times after standing (the wanderer's: render/fall.js): a figure's
+ *    `fall` (0…1) says how far through it is, and the model then takes nothing else (no stance, walk or idle).
  */
 export const STANCES = Object.freeze({
   stairWarden: Object.freeze({
@@ -305,8 +307,9 @@ export const STANCES = Object.freeze({
   stoneKeeper: Object.freeze({ track: Object.freeze([[-1, 'block'], [-0.5, 'block1'], [0, null], [0.2, 'up1'], [0.4, 'up2'], [0.6, 'up3'], [0.8, 'up4'], [1, 'windup'], [1.25, 'swing1'], [1.5, 'swing2'], [1.75, 'swing3'], [2, 'strike'], [2.5, 'recover'], [3, null]]), wrap: 3, wrapFrom: 1.1, ease: 9 }),
   // The wanderer (tools/blender/bake_wanderer.py prints this line): −1 its guard, low, the staff across the body;
   // 0 to 1 its blow, the staff lifted over the shoulder (`windup`) and brought down in front (`strike`), and 1 to 2
-  // back to standing; a walk and a run, each once round in eight poses (the right leg under the body and coming
-  // forward at 0, as render/gait.js counts a stride).
+  // back to standing; a walk and a run, each once round in twelve poses (the right leg under the body and coming
+  // forward at 0, as render/gait.js counts a stride); and its fall (Models/wanderer/death.fbx): a stagger, down on its knees
+  // leaning on the staff, then forward onto its face, the staff and the lantern left lying.
   player: Object.freeze({
     track: Object.freeze([[-1, 'block'], [0, null], [0.2, 'up1'], [0.4, 'windup'], [0.6, 'swing1'], [0.8, 'swing2'], [1, 'strike'], [1.5, 'recover'], [2, null]]),
     wrap: 2,
@@ -316,6 +319,7 @@ export const STANCES = Object.freeze({
     ease: 14,
     walk: Object.freeze({ poses: Object.freeze(['walk0', 'walk1', 'walk2', 'walk3', 'walk4', 'walk5', 'walk6', 'walk7', 'walk8', 'walk9', 'walk10', 'walk11']), stride: 0.560 }),
     run: Object.freeze({ poses: Object.freeze(['run0', 'run1', 'run2', 'run3', 'run4', 'run5', 'run6', 'run7', 'run8', 'run9', 'run10', 'run11']), stride: 0.787 }),
+    fall: Object.freeze({ poses: Object.freeze(['fall1', 'fall2', 'fall3', 'fall4', 'fall5', 'fall6', 'fall7', 'fall8', 'fall9', 'fall10', 'fall11', 'fall12', 'fall13', 'fall14', 'fall15', 'fall16']) }),
   }),
   // The Hound stands, idles, walks and fights (tools/blender/bake_hound.py prints the track and the walk): −1 its
   // guard, a short step back with its forearms crossed before its face (`block1`: half way there, so the arms rise
@@ -356,9 +360,20 @@ export const STANCES = Object.freeze({
  * `walk` (`{ phase, amount, run? }`, for a model with a walk): `amount` of the walk at `phase` (0…1, once
  * round: a share of the pose either side of it), and that much less of the idle's sway. `run` (0…1, for a
  * model with a run): that share of it is the run's poses in place of the walk's.
+ * `fall` (0…1, for a model with a fall; null: it is not falling): how far through its fall it is, and it takes nothing else.
  */
-export function stanceWeights(spec, stance = 0, t = 0, walk = null) {
+export function stanceWeights(spec, stance = 0, t = 0, walk = null, fall = null) {
   const w = {};
+  if (spec.fall && fall !== null) {
+    // Standing at 0, then its poses at even times: a share of the pose either side.
+    const { poses } = spec.fall;
+    const u = Math.min(1, Math.max(0, fall)) * poses.length;
+    const i = Math.min(poses.length - 1, Math.floor(u));
+    const k = u - i;
+    if (i > 0 && k < 1) w[poses[i - 1]] = 1 - k;
+    if (k > 0) w[poses[i]] = k;
+    return w;
+  }
   const { track } = spec;
   const s = Math.min(track[track.length - 1][0], Math.max(track[0][0], stance));
   for (let i = 0; i + 1 < track.length; i++) {
@@ -1185,6 +1200,137 @@ function fishShoal(still) {
   return out;
 }
 
+/** Interior props (cave & ruin exploration, render/figurePlace.js interiorFigures): all grounded at y = 0. */
+function caveCrystal() {
+  const base = C(58, 64, 74);
+  const shard = C(110, 212, 216);
+  const tip = C(198, 246, 248);
+  return [
+    part(ico(0.16, 0.055, 0.14, 0, 0.04, 0), base),
+    part(cone(0.055, 0.34, 0, 0.19, 0, { seg: 5, rz: 0.08 }), shard, 0.9),
+    part(cone(0.042, 0.24, 0.08, 0.13, 0.04, { seg: 5, rz: -0.34, rx: 0.18 }), tip, 1),
+    part(cone(0.04, 0.22, -0.075, 0.12, -0.03, { seg: 5, rz: 0.36, rx: -0.14 }), shard, 0.9),
+    part(cone(0.03, 0.15, -0.02, 0.09, 0.085, { seg: 5, rx: 0.42 }), tip, 1),
+  ];
+}
+
+function stalagmite() {
+  const dark = C(56, 58, 66);
+  const rock = C(78, 80, 88);
+  const pale = C(102, 100, 96);
+  return [
+    part(ico(0.17, 0.05, 0.15, 0, 0.035, 0), dark),
+    part(cone(0.075, 0.36, -0.02, 0.19, 0, { seg: 6, rz: 0.06 }), rock),
+    part(cone(0.052, 0.23, 0.085, 0.125, 0.04, { seg: 5, rz: -0.14 }), pale),
+    part(cone(0.042, 0.17, -0.08, 0.095, -0.05, { seg: 5, rz: 0.18 }), dark),
+  ];
+}
+
+function bonePile() {
+  const bone = C(218, 210, 188);
+  const worn = C(176, 168, 148);
+  const dark = C(36, 34, 34);
+  return [
+    part(cyl(0.015, 0.014, 0.24, -0.02, 0.018, 0.03, { seg: 5, rz: PI / 2, spin: 0.4 }), bone),
+    part(cyl(0.014, 0.013, 0.21, 0.04, 0.02, -0.03, { seg: 5, rz: PI / 2, spin: -0.65 }), worn),
+    part(cyl(0.013, 0.012, 0.18, -0.05, 0.035, -0.01, { seg: 5, rz: PI / 2 - 0.18, spin: 1.1 }), bone),
+    part(cyl(0.012, 0.012, 0.15, 0.02, 0.016, 0.07, { seg: 5, rz: PI / 2, spin: -0.15 }), worn),
+    part(ico(0.058, 0.052, 0.054, 0.055, 0.058, 0.015, 1), bone),
+    part(ico(0.014, 0.016, 0.014, 0.095, 0.062, 0.035), dark),
+    part(ico(0.014, 0.016, 0.014, 0.095, 0.062, -0.005), dark),
+  ];
+}
+
+function ruinBrazier() {
+  const stone = C(124, 120, 110);
+  const iron = C(54, 56, 62);
+  const ember = C(246, 142, 58);
+  const flame = C(255, 224, 142);
+  return [
+    part(cyl(0.11, 0.14, 0.06, 0, 0.03, 0, { seg: 6 }), stone),
+    part(cyl(0.045, 0.06, 0.22, 0, 0.16, 0, { seg: 6 }), iron),
+    part(cyl(0.135, 0.075, 0.09, 0, 0.3, 0, { seg: 7 }), iron),
+    part(ico(0.09, 0.04, 0.09, 0, 0.34, 0), ember, 0.9),
+    part(cone(0.065, 0.16, 0, 0.42, 0, { seg: 5 }), ember, 1),
+    part(cone(0.036, 0.11, 0.01, 0.41, 0.01, { seg: 5 }), flame, 1),
+  ];
+}
+
+function interiorAltar() {
+  const base = C(108, 104, 96);
+  const stone = C(156, 150, 136);
+  const gold = C(238, 208, 128);
+  return [
+    part(box(0.38, 0.05, 0.26, 0, 0.025, 0), base),
+    part(box(0.28, 0.17, 0.18, 0, 0.135, 0), stone),
+    part(box(0.32, 0.04, 0.22, 0, 0.24, 0), stone),
+    part(box(0.09, 0.16, 0.04, 0, 0.34, -0.02), base),
+    part(octa(0.042, 0.065, 0.042, 0, 0.35, 0.02), gold, 0.95),
+  ];
+}
+
+function interiorArch() {
+  const stone = C(132, 128, 120);
+  const dark = C(86, 84, 80);
+  const pale = C(196, 218, 226);
+  return [
+    part(box(0.085, 0.42, 0.09, -0.19, 0.21, 0), stone),
+    part(box(0.085, 0.42, 0.09, 0.19, 0.21, 0), stone),
+    part(box(0.5, 0.085, 0.11, 0, 0.45, 0), dark),
+    part(box(0.3, 0.02, 0.08, 0, 0.01, 0.02), pale, 0.65),
+  ];
+}
+
+function salvageStash() {
+  const wood = C(116, 84, 52);
+  const cloth = C(132, 114, 86);
+  const band = C(236, 198, 108);
+  return [
+    part(box(0.18, 0.11, 0.14, -0.04, 0.055, 0, 0.22), wood),
+    part(ico(0.085, 0.06, 0.075, 0.09, 0.05, 0.04), cloth),
+    part(box(0.19, 0.022, 0.145, -0.04, 0.065, 0, 0.22), band, 0.45),
+    part(octa(0.032, 0.042, 0.032, 0.05, 0.135, 0.02), band, 0.9),
+  ];
+}
+
+function crackedSeam() {
+  const rock = C(68, 70, 78);
+  const dark = C(46, 48, 56);
+  const vein = C(238, 186, 88);
+  return [
+    part(ico(0.17, 0.15, 0.14, -0.03, 0.1, 0), rock),
+    part(ico(0.12, 0.11, 0.12, 0.1, 0.08, 0.03), dark),
+    part(box(0.032, 0.18, 0.16, 0.02, 0.12, 0.02, 0.25), vein, 0.9),
+    part(octa(0.035, 0.05, 0.035, 0.04, 0.22, 0.02), vein, 1),
+  ];
+}
+
+function companyNote() {
+  const stone = C(118, 114, 108);
+  const wood = C(96, 70, 46);
+  const paper = C(238, 230, 206);
+  return [
+    part(ico(0.11, 0.055, 0.1, 0, 0.04, 0), stone),
+    part(ico(0.075, 0.045, 0.07, 0.01, 0.095, -0.01), stone),
+    part(cyl(0.012, 0.014, 0.26, 0.06, 0.13, 0.03, { seg: 5, rz: -0.1 }), wood),
+    part(box(0.09, 0.075, 0.012, 0.075, 0.21, 0.045, 0.25), paper, 0.5),
+  ];
+}
+
+/** Procedural-only interior prop models (not yet in the Blender GLB pack; render/figurePlace.js interiorFigures). */
+const INTERIOR_BUILDERS = Object.freeze({
+  caveCrystal,
+  stalagmite,
+  bonePile,
+  ruinBrazier,
+  interiorAltar,
+  interiorArch,
+  salvageStash,
+  crackedSeam,
+  companyNote,
+});
+export const INTERIOR_MODEL_KEYS = Object.freeze(Object.keys(INTERIOR_BUILDERS));
+
 /** Every model's parts, by key: 'player', each enemy type, each site model (figurePlace.js siteModel) and 'sanctuary'. */
 const BUILDERS = Object.freeze({
   player,
@@ -1260,6 +1406,7 @@ export const MODEL_SCALE = Object.freeze({
   pass: SITE * 1.2, passOpen: SITE * 1.2,
   camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: 1, anomaly: SITE, anomalyDrift: HEART, anomalyStillwater: HEART, anomalyHollowLight: HEART, anomalyMirefog: HEART,
   sanctuary: 1, sanctuaryArch: 1, sanctuaryStones: 1, sanctuaryBrazier: 1,
+  caveCrystal: 1.35, stalagmite: 1.35, bonePile: 1.45, ruinBrazier: 1.35, interiorAltar: 1.35, interiorArch: 1.5, salvageStash: 1.45, crackedSeam: 1.45, companyNote: 1.45,
   looseStone: NODE, looseStoneB: NODE, looseStoneC: NODE, looseStoneTaken: NODE,
   herbPatch: NODE, herbPatchB: NODE, herbPatchC: NODE, herbPatchCut: NODE,
   berryBushes: NODE, berryBushesB: NODE, berryBushesC: NODE, berryBushesBare: NODE,
@@ -1311,7 +1458,7 @@ export function buildModel(key) {
   }
   const glb = GLB_MODELS.get(key);
   if (glb) return geometryFromGlb(glb);
-  const build = BUILDERS[key];
+  const build = BUILDERS[key] ?? INTERIOR_BUILDERS[key];
   if (!build) throw new Error(`no model for ${key}`);
   return finishProcedural(merge(build()), key);
 }

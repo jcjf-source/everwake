@@ -30,13 +30,13 @@ test('byte ranges: a part of the file, to the end, or its tail; anything else is
   }
 });
 
-test('the tools list finds every page under tools/, the model showcase among the mockups', async () => {
+test('the tools list finds every page under tools/, including the model showcase', async () => {
   const { findPages, pagesHtml, describePage } = await import('../tools/pages.mjs');
   const found = await findPages(resolve('.'));
-  assert.ok(found.pages.some((p) => p.url === '/tools/browser/gallery.html' && p.about));
-  const models = found.mockups.find((g) => g.name === 'models');
-  assert.equal(models.pages[0].url, '/tools/browser/mockups/models/');
-  assert.match(models.pages[0].title, /Model Showcase/);
+  assert.ok(found.pages.some((p) => p.url === '/tools/browser/interior.html' && p.about));
+  const showcase = found.pages.find((p) => p.url === '/tools/browser/models.html');
+  assert.ok(showcase);
+  assert.match(showcase.title, /Model Showcase/);
   // A folder of screenshots with no page of its own lists its pictures.
   assert.ok(found.mockups.find((g) => g.name === 'plates').images.length > 0);
   const html = pagesHtml(found);
