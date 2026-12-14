@@ -6,6 +6,8 @@
  * every action goes through the real turn pipeline, so the sim plays the
  * game as it is. Deterministic: no randomness of its own.
  */
+import { insideLayout, chambersOf } from '../../src/systems/interior.js';
+import { findPath } from '../../src/world/pathfinding.js';
 import { DIRECTIONS, hexDistance, hexEquals, hexKey, hexNeighbor } from '../../src/world/hex.js';
 import { TERRAIN } from '../../src/data/terrain.js';
 import { WAKE_BANDS } from '../../src/data/expeditionTuning.js';
@@ -409,6 +411,8 @@ export function createExplorer(strategy, { goal = null } = {}) {
     if (gear) return gear;
     const h = heal(game);
     if (h) return h;
+    // Inside a cave (systems/interior.js): its chambers, then out.
+    if (game.interior) return interiorChoice(game);
     // The Wakestorm coming: wait it out in a shelter in reach, else go on as before.
     const storm = wakestormOf(game);
     if (storm?.shelter && storm.shelter.steps <= storm.left) {
@@ -509,6 +513,24 @@ export function createExplorer(strategy, { goal = null } = {}) {
   }
 
   return { next, note, get turnedAt() { return turnedAt; }, get mode() { return mode; } };
+}
+
+// ---------------------------------------------------------------- inside a cave
+
+/**
+ * The sim's move inside a cave (systems/interior.js): a step towards the
+ * nearest chamber not yet opened while in good health (as it takes the way
+ * on: `sceneChoice`), else a step back towards the mouth, and out from it.
+ */
+export function interiorChoice(game) {
+  const layout = insideLayout(game);
+  const from = game.interior.position;
+  const costOf = (h) => (layout.isWalkable(h) ? 1 : Infinity);
+  const wayTo = (to) => findPath(from, to, { costOf }).path;
+  const on = game.player.health >= 0.6 * game.player.maxHealth
+    ? chambersOf(game).filter((c) => !c.opened).map((c) => wayTo(c.at)).sort((a, b) => a.length - b.length)[0] : null;
+  const way = on ?? wayTo(layout.mouth);
+  return way.length > 1 ? { type: 'interiorMove', to: way[1] } : { type: 'interiorLeave' };
 }
 
 // ---------------------------------------------------------------- site scenes (W03)

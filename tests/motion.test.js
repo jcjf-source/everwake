@@ -8,7 +8,7 @@ import {
   easeInOut, easeIn, easeOut, glideEase, glideKind, chain, followShare, progress, lerpPoint, tokenPoint,
   HOP, hopOf, glideMs,
 } from '../src/render/motion.js';
-import { STEP_DELAY_MS, stepDelay } from '../src/systems/travel.js';
+import { RUN_AFTER_STEPS, RUN_DELAY_MS, RUN_RAMP_STEPS, STEP_DELAY_MS, stepDelay } from '../src/systems/travel.js';
 
 test('easing starts and ends still, is symmetric, and clamps', () => {
   assert.equal(easeInOut(0), 0);
@@ -40,8 +40,8 @@ test('the token glides from hex to hex and hops at mid-step', () => {
   assert.ok(Math.abs(mid.y + HOP * 40) < 1e-9, 'up by the hop');
 });
 
-test('a step by hand ends its glide before the next could come', () => {
-  for (const cost of [1, 2, 3, 4]) assert.ok(glideMs(stepDelay(cost), false) < stepDelay(cost));
+test('a single step by hand takes a calmer, longer glide than a route step', () => {
+  for (const cost of [1, 2, 3, 4]) assert.ok(glideMs(stepDelay(cost), false) > glideMs(stepDelay(cost), true));
 });
 
 test('a walk eases in on its first hex, keeps a steady pace, and eases out on its last', () => {
@@ -89,6 +89,16 @@ test('costly ground is slower to cross', () => {
   assert.equal(stepDelay(9), stepDelay(4), 'no slower than the slowest ground');
   assert.equal(stepDelay(Infinity), STEP_DELAY_MS);
   assert.equal(stepDelay(undefined), STEP_DELAY_MS);
+});
+
+test('a long walk ramps smoothly from walking pace down to running pace', () => {
+  assert.equal(stepDelay(1, 0), STEP_DELAY_MS);
+  assert.equal(stepDelay(1, RUN_AFTER_STEPS), STEP_DELAY_MS);
+  const mid = stepDelay(1, RUN_AFTER_STEPS + 1);
+  assert.ok(mid < STEP_DELAY_MS && mid > RUN_DELAY_MS, 'ramps partway down between walk and run');
+  assert.equal(stepDelay(1, RUN_AFTER_STEPS + RUN_RAMP_STEPS), RUN_DELAY_MS);
+  assert.equal(stepDelay(1, RUN_AFTER_STEPS + RUN_RAMP_STEPS + 10), RUN_DELAY_MS);
+  assert.ok(stepDelay(2, RUN_AFTER_STEPS + RUN_RAMP_STEPS) > RUN_DELAY_MS, 'costly ground stays slightly slower at a run');
 });
 
 test('a step by hand hops; a walk glides level', () => {

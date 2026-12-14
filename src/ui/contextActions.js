@@ -10,7 +10,9 @@
  * through the turn pipeline when pressed. Nothing is offered while
  * travelling (a tap stops travel first), and nothing during a battle (G08:
  * the battle scene has its own controls). Task 10's Attack, Defend and Flee
- * buttons are gone: fights are battle scenes.
+ * buttons are gone: fights are battle scenes. Inside a cave
+ * (systems/interior.js) only what can be done there is offered: a
+ * consumable while hurt, and Leave at its mouth.
  */
 import { useOptions } from '../systems/items.js';
 import { interactOptions } from '../systems/pois.js';
@@ -32,13 +34,22 @@ import { campButton } from './scriptText.js';
 import { attackOptions } from '../systems/enemies.js';
 import { attackButton } from './enemyText.js';
 import { DIRECTION_NAMES } from './gatherText.js';
+import { checkLeave, insideLayout } from '../systems/interior.js';
+import { leaveButton } from './interiorText.js';
 
 /**
- * @typedef {{ kind: 'use' | 'attack' | 'interact' | 'searchLead' | 'recoverRemains' | 'secureInsight' | 'gather' | 'probe' | 'camp' | 'return', o: object }} ContextOption
+ * @typedef {{ kind: 'use' | 'attack' | 'interact' | 'searchLead' | 'recoverRemains' | 'secureInsight' | 'gather' | 'probe' | 'camp' | 'return' | 'leave', o: object }} ContextOption
  * @returns {ContextOption[]}
  */
 export function contextOptions(game, { travelling = false, selected = null } = {}) {
   if (travelling || game.battle) return [];
+  if (game.interior) {
+    const poi = game.world.poiAt(game.interior.at);
+    return [
+      ...useOptions(game).map((o) => ({ kind: 'use', o })),
+      ...(checkLeave(game).ok ? [{ kind: 'leave', o: { name: poi.name, opened: game.interior.opened.length, rooms: insideLayout(game).rooms } }] : []),
+    ];
+  }
   // W11: with a hex selected within reach of a throw, and a stone to throw, test the ground.
   const probe = selected && !game.scene && game.expedition?.status === 'active' && checkProbe(game, selected).ok
     ? [{ kind: 'probe', o: { at: { q: selected.q, r: selected.r }, distance: hexDistance(selected, game.player.position) } }] : [];
@@ -69,6 +80,7 @@ export function buttonFor({ kind, o }) {
     case 'interact': return { key: `p${o.at.q},${o.at.r}`, kind, poi: o.poi.type, ...interactButton(o), card: placeCard(o) };
     case 'use': return { key: `u${o.item}`, kind, resource: o.item, icon: o.item, ...combatButton(kind, o) };
     case 'return': return { key: kind, kind, ...returnButton() };
+    case 'leave': return { key: kind, kind, poi: 'cave', ...leaveButton(o) };
     case 'camp': return { key: kind, kind, ...campButton(o) };
     case 'attack': return { key: `a${o.at.q},${o.at.r}`, kind, ...attackButton(o, DIRECTION_NAMES) };
     case 'probe': return { key: `t${o.at.q},${o.at.r}`, kind, resource: 'stone', ...probeButton(o.distance) };
@@ -83,6 +95,7 @@ export function buttonFor({ kind, o }) {
 export function actionFor({ kind, o }) {
   switch (kind) {
     case 'return': return { type: 'return' };
+    case 'leave': return { type: 'interiorLeave' };
     case 'camp': return { type: 'camp' };
     case 'use': return { type: 'use', item: o.item };
     default: return { type: kind, at: o.at }; // interact, gather

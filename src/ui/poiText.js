@@ -263,10 +263,12 @@ export function interactButton(o) {
       ? { text: 'Hold waystone', where, label: `Hold ${o.poi.name} ${whereLong} (attuned): hold it to go home, ending this expedition` }
       : { text: 'Attune waystone', where, label: `Attune ${o.poi.name} ${whereLong}: no fight, the expedition goes on, and later ones can set out from it` };
   }
+  // A cave is walked into (systems/interior.js): nothing of it is used until a chamber inside is opened.
+  const verb = o.enters ? 'Enter' : o.def.verb;
   return {
-    text: `${o.def.verb} ${TYPE_WORDS[o.poi.type]}`,
+    text: `${verb} ${TYPE_WORDS[o.poi.type]}`,
     where,
-    label: `${o.def.verb} ${o.poi.name} ${whereLong} (${stateText(o)})`,
+    label: `${verb} ${o.poi.name} ${whereLong} (${stateText(o)})`,
   };
 }
 

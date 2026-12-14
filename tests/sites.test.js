@@ -1,3 +1,5 @@
+import { insideLayout } from '../src/systems/interior.js';
+import { findPath } from '../src/world/pathfinding.js';
 import { CAMP_EVENTS } from '../src/data/events/camp.js';
 import { CHEST_EVENTS } from '../src/data/events/chest.js';
 import { SHRINE_EVENTS } from '../src/data/events/shrine.js';
@@ -425,8 +427,14 @@ test('W08: chests, camps and caves open scenes too, each drawn from its own type
   for (const type of ['chest', 'camp', 'cave']) {
     const { game, world, turns } = setup();
     world.setPoi(hex(2, 2), type, 1, `Test ${type}`);
-    const r = enter(turns, game, hex(2, 2));
+    let r = enter(turns, game, hex(2, 2));
     assert.equal(r.ok, true, `${type}: ${r.reason}`);
+    // A cave is walked into (systems/interior.js): its scene opens in its first chamber.
+    if (type === 'cave') {
+      const layout = insideLayout(game);
+      const way = findPath(layout.mouth, layout.chambers[0].at, { costOf: (h) => (layout.isWalkable(h) ? 1 : Infinity) }).path.slice(1);
+      for (const to of way) { r = turns.perform(game, { type: 'interiorMove', to }); if (game.scene) break; }
+    }
     const event = EVENTS.byId[game.scene.id];
     assert.ok(event.sites.includes(type) && event.tiers.includes('inner'), `${type}: ${event.id}`);
     assert.deepEqual(r.events[0].found, {}, 'no find table roll');

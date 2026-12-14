@@ -13,6 +13,9 @@
  *   4. react      each reaction (enemies: systems/enemies.js; the player's
  *                 condition: systems/combat.js) in registration order.
  *                 Battle turns skip this step, as their enemies act inside.
+ *                 A turn that began inside a cave (systems/interior.js) runs
+ *                 only the reactions marked `inside`: the world out on the
+ *                 map waits.
  *   5. observe    update visibility (fog of war) from the player's hex,
  *                 discover any POI on a newly seen hex, then any site
  *                 sighted from afar (W05, systems/sighting.js), and mark
@@ -62,7 +65,7 @@ export function createGame(world) {
     world, player: null, memory, changes: createWorldChanges(), journal: createJournal(), clock: createClock(), log: [],
     enemies: createEnemies(world.enemySpawns ?? [], world), progress: createProgress(), expedition: null,
     battle: null, scene: null,
-    interior: null, // inside a cave (systems/interior.js: a prototype, nothing sets it in play)
+    interior: null, // inside a cave (systems/interior.js)
   };
   game.player = createPlayer(world.sanctuary, { maxHealth: maxHealthOf(game), background: game.progress.wanderer.background });
   const newly = memory.observe(game.player.position, sightRadiusOf(game)).newly;
@@ -143,6 +146,7 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
 
       // 2. apply (the action's own events come first)
       const from = { q: game.player.position.q, r: game.player.position.r };
+      const inside = !!game.interior; // (a turn that goes into a cave is a turn on the map; one that comes out, a turn inside)
       const applied = v.def.apply(game, action);
       const events = applied?.events ? [...applied.events] : [];
 
@@ -154,6 +158,7 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
       // 4. enemies and environment react (battle turns handle their own enemies)
       if (v.def.cost > 0 && !v.def.battle) {
         for (const react of reactions) {
+          if (inside && !react.inside) continue;
           const out = react(game, { action, turn, from, events });
           if (!out) continue;
           if (out.events) events.push(...out.events);

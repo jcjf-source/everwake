@@ -1,10 +1,9 @@
 /**
  * The inside of a cave: a small hex map of its own (docs/INTERIORS_IDEAS.md).
  *
- * **A prototype.** Nothing in the game enters one yet: this is the layout
- * only, drawn by tools/browser/interior.html and carried through the save
- * by systems/interior.js, to find out whether a walked interior is worth
- * building. Ruins have no layout here yet.
+ * This is the layout only. systems/interior.js walks it in the game (a
+ * cave is entered since stage 1) and tools/browser/interior.html draws it
+ * on a bench. Ruins have no layout here yet.
  *
  * `caveInterior(seedNumber, site, rooms)` is a pure function of the world's
  * seed, the site's hex and how many rooms deep the site goes (data/pois.js

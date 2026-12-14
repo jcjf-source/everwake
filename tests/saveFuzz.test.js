@@ -19,10 +19,10 @@ for (const run of [
   });
 }
 
-// A prototype (docs/INTERIORS_IDEAS.md): the bot also walks the caves it comes beside (systems/interior.js),
-// so saves made inside one are restored and played on from.
-test('saves made inside a cave load and play on the same (sim-2 cautious, 2 expeditions)', () => {
-  const { inside, failures } = fuzz({ seeds: ['sim-2'], strategies: ['cautious'], expeditions: 2, interiors: true });
-  assert.ok(inside.caves >= 2 && inside.saves >= 30 && inside.forks >= 4, `walked enough caves to mean something (${JSON.stringify(inside)})`);
+// Caves are walked (systems/interior.js): the bot goes into the caves it uses, so saves made inside one
+// (walking, with a chamber's scene up, in a fight a scene started) are restored and played on from.
+test('saves made inside a cave load and play on the same (sim-1 greedy, 2 expeditions)', () => {
+  const { inside, failures } = fuzz({ seeds: ['sim-1'], strategies: ['greedy'], expeditions: 2 });
+  assert.ok(inside.caves >= 1 && inside.saves >= 40 && inside.scenes >= 5 && inside.battles >= 10 && inside.forks >= 5, `walked enough caves to mean something (${JSON.stringify(inside)})`);
   assert.deepEqual(failures, []);
 });

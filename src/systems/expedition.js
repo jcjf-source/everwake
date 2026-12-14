@@ -312,6 +312,7 @@ export function recordTurn(game, { action, events }) {
  * what goes on the balance and in the Company's Ledger (systems/ledger.js).
  */
 export function finishExpedition(game, e) {
+  game.interior = null; // (a fall inside a cave leaves it: systems/interior.js)
   const outcome = e.type === 'defeated' ? 'defeated' : 'returned';
   const report = {
     ...summarize(game), outcome, cause: outcome === 'defeated' ? e.enemy ?? (e.wake ? 'wake' : e.wakestorm ? 'wakestorm' : e.heartfall ? 'heartfall' : null) : null,
@@ -430,6 +431,7 @@ export function beginExpedition(game, { from = null } = {}) {
   });
   game.enemies.reset();
   game.battle = null;
+  game.interior = null;
   const newly = game.memory.observe(game.player.position, sightRadiusOf(game)).newly;
   // The land has turned over since the last expedition: some spent sites have changed (systems/landShift.js).
   const turned = turnLand(game, number);

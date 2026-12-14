@@ -13,16 +13,22 @@
 
 /**
  * How much a glide's length differs from the step's pace (travel.js
- * `stepDelay`: 360 ms on open ground, more on costly ground). A step by
- * hand ends this much sooner. A glide on a walk lasts this much longer, so
- * the next step always arrives while the token is still moving and takes
- * over from where it is (`chain`): the token never stands waiting on a hex.
+ * `stepDelay`: 360 ms on open ground, more on costly ground). A glide on a
+ * route lasts this much longer, so the next step always arrives while the
+ * token is still moving and takes over from where it is (`chain`): the
+ * token never stands waiting on a hex.
  */
 export const GLIDE_MARGIN_MS = 30;
+/**
+ * Extra time given to a single step taken by hand (ms), so clicking an
+ * adjacent hex gives the wanderer a calm, readable walk across instead of a
+ * quick snap. Clicking again mid-step chains seamlessly at walking pace.
+ */
+export const HAND_STEP_EXTRA_MS = 100;
 
 /** How long a glide lasts for a step whose pace is `stepMs`, on a walk or by hand. */
 export function glideMs(stepMs, walking) {
-  return walking ? stepMs + GLIDE_MARGIN_MS : stepMs - GLIDE_MARGIN_MS;
+  return walking ? stepMs + GLIDE_MARGIN_MS : stepMs + HAND_STEP_EXTRA_MS;
 }
 /** How long a camera recentre takes. */
 export const CAMERA_GLIDE_MS = 420;

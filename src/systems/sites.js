@@ -80,6 +80,11 @@
  * (data/events.js `heart`) when one fits: going all the way in leads
  * somewhere.
  * From room DELVE.richFrom on, finds are a tier richer (`rewardTierOf`).
+ * **A cave is walked** (systems/interior.js): its rooms are the chambers of
+ * a place, each opening as it is stepped into (the first is the site's own
+ * event, then `chamberRoom` and `openRoom`), so no way on is offered
+ * there; a shut door closes the chambers not yet opened, and leaving the
+ * cave be puts the wanderer out of it.
  *
  * **Doors.** An event with `puzzle: 'door'` (systems/script.js) is shown
  * with the mark of the ring it stands in and its four watchwords written
@@ -160,6 +165,7 @@ import { raiseWake, settleWake, atBand } from './wake.js';
 import { startBattle } from './battleFlow.js';
 import { defeat } from './combat.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
+import { putOutOfInterior, sealInterior } from './interior.js';
 
 /** The effects this task applies in the game. */
 export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'settle', 'card', 'blueprint', 'teach', 'glyph', 'inscription', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lift', 'lead', 'lore', 'pass']);
@@ -338,26 +344,56 @@ export function eventFor(game, s) {
  * and the depth. Never a unique event, a door, a follow-up or a manual one.
  */
 function roomChoices(game, s) {
-  const poi = game.world.poiAt(s.at);
-  const tier = tierOf(game.world, s.at);
+  const fits = roomsThatFit(game, s.at, s.delve.seen, s.delve.depth + 1 >= s.delve.max);
+  const out = [];
+  for (let i = 0; i < DELVE.choices && fits.length; i++) {
+    out.push({ room: fits.splice(sceneHash(game, s, 0x20000 + s.delve.depth * 64 + i) % fits.length, 1)[0].id });
+  }
+  return out;
+}
+
+/**
+ * The rooms that could come next at the site at `at`, where the events
+ * `seen` have been met: those that fit its kind, tier and the Wake. `last`:
+ * the room is the site's last (its heart, when one fits; the rooms before
+ * it never are). Never a unique event, a door, a follow-up or a manual one.
+ */
+function roomsThatFit(game, at, seen, last) {
+  const poi = game.world.poiAt(at);
+  const tier = tierOf(game.world, at);
   const wake = game.expedition?.wake ?? 0;
   const all = EVENTS.list.filter((d) => !d.followUp && !d.manual && !d.unique && !d.puzzle
-    && d.sites.includes(poi.type) && d.tiers.includes(tier) && !s.delve.seen.includes(d.id)
+    && d.sites.includes(poi.type) && d.tiers.includes(tier) && !seen.includes(d.id)
     && (d.minWake === undefined || wake >= d.minWake) && (d.maxWake === undefined || wake <= d.maxWake));
-  // The last room is the place's heart when one fits; the rooms before it never are.
-  const last = s.delve.depth + 1 >= s.delve.max;
   const hearts = all.filter((d) => d.heart);
   const rooms = last && hearts.length ? hearts : all.filter((d) => !d.heart);
   // Not a scene already met this expedition (as a room, or as a site's own), while others fit.
   const number = game.expedition?.number ?? 0;
   const met = new Set([...(game.expedition?.tally?.rooms ?? []), ...game.changes.siteEvents().filter((e) => e.expedition === number).map((e) => e.id)]);
   const unmet = rooms.filter((d) => !met.has(d.id));
-  const fits = unmet.length ? unmet : rooms;
-  const out = [];
-  for (let i = 0; i < DELVE.choices && fits.length; i++) {
-    out.push({ room: fits.splice(sceneHash(game, s, 0x20000 + s.delve.depth * 64 + i) % fits.length, 1)[0].id });
-  }
-  return out;
+  return unmet.length ? unmet : [...rooms];
+}
+
+/**
+ * The room that chamber `chamber` of the walked cave at `at` holds
+ * (systems/interior.js), drawn as it is stepped into: one of those that
+ * fit, by the site and the chamber; null when none fits (the chamber is
+ * bare). `heart`: it is the cave's heart.
+ */
+export function chamberRoom(game, at, seen, { chamber, heart }) {
+  const fits = roomsThatFit(game, at, seen, heart);
+  return fits.length ? fits[hashInts(seedOf(game), at.q, at.r, 0x30000 + chamber) % fits.length].id : null;
+}
+
+/**
+ * Open room `id` of the site `poi` as the scene, walked into
+ * (systems/interior.js), after the rooms `seen`: what taking the way on
+ * does (`pickReward`, pool `rooms`), DELVE.wake and all. Returns the Wake's events.
+ */
+export function openRoom(game, poi, id, seen) {
+  if (game.expedition?.tally) game.expedition.tally.rooms = [...(game.expedition.tally.rooms ?? []), id];
+  game.scene = { at: copy(poi), id, step: 0, stage: 'choose', after: null, pick: null, delve: { depth: seen.length + 1, max: roomsOf(game, poi), seen: [...seen, id] } };
+  return raiseWake(game, DELVE.wake, 'deeper');
 }
 
 /**
@@ -368,7 +404,8 @@ function roomChoices(game, s) {
 function endRoom(game, events) {
   const s = game.scene;
   const d = s.delve;
-  if (d && d.depth < d.max) {
+  // (Inside a walked cave the way on is walked: systems/interior.js.)
+  if (d && d.depth < d.max && !game.interior) {
     const choices = roomChoices(game, s);
     if (choices.length) {
       s.stage = 'pick';
@@ -617,6 +654,7 @@ export function chooseOption(game, option) {
     shutDoor(game, s.at);
     // A door that shut is the end of the place: there is no way further in past it (endRoom).
     delete s.delve;
+    sealInterior(game);
   }
   s.step += 1;
   const head = {
@@ -905,8 +943,10 @@ function applyEffects(game, effects, from, ref, head) {
     s.stage = 'choose';
     s.after = null;
     s.pick = null;
-  } else if (effects.some((e) => 'settle' in e)) game.scene = null; // left be: no way on, the site is done with
-  else endRoom(game, events);
+  } else if (effects.some((e) => 'settle' in e)) {
+    game.scene = null; // left be: no way on, the site is done with
+    events.push(...putOutOfInterior(game, { leftBe: true })); // (and from inside a walked cave, the wanderer is out of it)
+  } else endRoom(game, events);
   return events;
 }
 
