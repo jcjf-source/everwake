@@ -75,15 +75,12 @@ npm run fuzz                 # every save made in play loads (about 5 minutes)
 
 ## Deploy to GitHub Pages
 
-The site is the repository root as-is. Every asset path is relative, so it works under a project subpath such as `https://<user>.github.io/everwake/`.
+Every asset path is relative, so the game works under a project subpath such as `https://<user>.github.io/everwake/`. The [Pages workflow](.github/workflows/pages.yml) publishes only the runtime files (`index.html`, `favicon.svg`, `.nojekyll`, `assets/`, `css/`, `src/`), leaving `tools/`, `tests/`, and `docs/` off the live site.
 
 1. Push the repository to GitHub.
 2. Go to **Settings → Pages**.
-3. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
-4. Choose your branch (e.g. `main`) and the **`/ (root)`** folder, then **Save**.
-5. Wait for the Pages build to finish (see the **Actions** tab), then open the URL shown on the Pages settings screen.
-
-A `.nojekyll` file at the root tells Pages to serve files as they are, without Jekyll processing.
+3. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+4. Push to `main` (or trigger **Deploy to GitHub Pages** manually from the **Actions** tab) and open the URL shown on the Pages settings screen.
 
 ## Project layout
 

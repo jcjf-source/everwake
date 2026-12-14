@@ -7,12 +7,12 @@ import { BASE_HEX_SIZE } from '../src/render/camera.js';
 import { createTiltView, project } from '../src/render/tiltView.js';
 import { readFileSync } from 'node:fs';
 import { createEnemyWalks, WALKERS } from '../src/render/enemyWalk.js';
-import { MODEL_KEYS, buildModel, MODEL_SCALE, SOFT, SWING_PIVOT, LANTERN_AT, ORBIT, STANCES, stanceWeights } from '../src/render/figureModels.js';
+import { MODEL_KEYS, buildModel, MODEL_IDLE, MODEL_SCALE, SOFT, SWING_PIVOT, LANTERN_AT, ORBIT, STANCES, stanceWeights } from '../src/render/figureModels.js';
 import { parseGlb } from '../src/render/glbLoader.js';
 import { battleTileAt, lineupTiles } from '../src/render/battleArt.js';
 import {
   mapFigures, battleFigures, battleBackdropFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
-  BATTLE_REST, BATTLE_STANCES, PLAYER_STANCE, playerWalk, sanctuaryPieces, SANCTUARY_RING,
+  BATTLE_REST, BATTLE_STANCES, ENEMY_BLOWS, PLAYER_STANCE, playerWalk, sanctuaryPieces, SANCTUARY_RING,
   IN_REACH, SIGHTED,
 } from '../src/render/figurePlace.js';
 
@@ -209,7 +209,8 @@ test('in a battle the two sides face each other, and a struck figure is lit and 
 
 test('in a battle an enemy carries itself for what it means to do', () => {
   const at = { q: 2, r: 0 };
-  const stand = (pose, live) => battleFigures(() => 0, { q: 0, r: 0 }, [{ id: 7, type: 'boar', at, pose }], new Map(), live)[1];
+  // (A flock: it has no stances of its own, so the figure itself is moved for every pose.)
+  const stand = (pose, live) => battleFigures(() => 0, { q: 0, r: 0 }, [{ id: 7, type: 'crows', at, pose }], new Map(), live)[1];
   const idle = stand('idle');
   // About to strike: nearer you, out of the line and tipped forward; a heavy blow more so, larger and reddened.
   const attack = stand('attack');
@@ -509,7 +510,7 @@ test('the Stair-warden is baked in several poses: behind its shield it steps for
   }
   assert.ok(stones > 200, `the rune stones (${stones})`);
   assert.ok(Math.abs(ORBIT.x) < 0.1 && Math.abs(ORBIT.z) < 0.1 && ORBIT.rate !== 0, 'about the head, which is over the feet');
-  assert.equal(buildModel('wolf').userData.morphs, undefined);
+  assert.equal(buildModel('crows').userData.morphs, undefined);
 });
 
 test('the Thorn-keeper is baked in several poses: behind its shield it steps forward, striking it levels its spear out in front', () => {
@@ -541,9 +542,8 @@ test('the Hound is baked standing, in its idle\'s other pose and round its walk:
   const spec = STANCES.hound;
   const geo = buildModel('hound');
   const names = geo.userData.morphs;
-  assert.deepEqual([...names].sort(), [spec.sway, ...spec.walk.poses].sort(), 'the pack has the idle\'s other pose and the walk\'s, and only them');
-  assert.deepEqual(spec.track.map(([, name]) => name), [null], 'it has no other stance');
-  assert.deepEqual(stanceWeights(spec, 1), {}, 'whatever stance is asked of it');
+  assert.deepEqual([...names].sort(), [spec.sway, ...spec.walk.poses, ...spec.track.map(([, name]) => name).filter(Boolean)].sort(), 'the pack has the idle\'s other pose, the walk\'s and the fight\'s, and only them');
+  assert.deepEqual(stanceWeights(spec, 0), {}, 'standing, it is the model as built');
   assert.ok(Math.abs(stanceWeights(spec, 0, spec.swaySeconds / 2)[spec.sway] - 1) < 1e-9);
   assert.ok(spec.ease > 0);
   const moved = geo.morphAttributes.position[names.indexOf(spec.sway)];
@@ -588,16 +588,16 @@ test('the Hound is baked standing, in its idle\'s other pose and round its walk:
   assert.ok(lit > 0, 'the eyes glow');
 });
 
-test('the adder is baked coiled and in its idle\'s other pose: it sways where it lies, and does not walk', () => {
+test('the adder is baked coiled, in its idle\'s other pose and in its fight\'s: it sways where it lies, and does not walk', () => {
   const spec = STANCES.adder;
   const geo = buildModel('adder');
   const names = geo.userData.morphs;
-  assert.deepEqual(names, [spec.sway], 'the pack has the idle\'s other pose, and only it');
-  assert.deepEqual(spec.track.map(([, name]) => name), [null], 'it has no other stance');
+  const fight = spec.track.map(([, name]) => name).filter(Boolean);
+  assert.deepEqual([...names].sort(), [spec.sway, ...fight].sort(), 'the pack has the idle\'s other pose and the fight\'s, and only them');
   assert.equal(spec.walk, undefined);
   assert.equal(WALKERS.adder, undefined);
   assert.ok(spec.ease > 0 && spec.swaySeconds > 0);
-  const moved = geo.morphAttributes.position[0];
+  const moved = geo.morphAttributes.position[names.indexOf(spec.sway)];
   assert.equal(moved.count, geo.attributes.position.count);
   const stand = bounds(geo);
   const sway = bounds(geo, moved);
@@ -615,6 +615,234 @@ test('the adder is baked coiled and in its idle\'s other pose: it sways where it
   let lit = 0;
   for (let i = 0; i < glow.count; i++) if (glow.getX(i) > 0.3) lit++;
   assert.ok(lit > 0, 'the eyes glow');
+});
+
+test('the Hound fights in poses: its forearms crossed before its face a step back, its arm drawn out wide, and a swipe that goes round', () => {
+  const spec = STANCES.hound;
+  const geo = buildModel('hound');
+  const names = geo.userData.morphs;
+  const moved = (name) => geo.morphAttributes.position[names.indexOf(name)];
+  const fight = spec.track.map(([, name]) => name).filter(Boolean);
+  for (const name of fight) assert.ok(Math.abs(bounds(geo, moved(name)).min.y) < 0.02, `${name} keeps its feet on the ground`);
+  const stand = bounds(geo);
+  // The guard: narrower (the arms are in before the body), no taller, and its back foot behind where it stood.
+  const block = bounds(geo, moved('block'));
+  assert.ok(block.max.z - block.min.z < (stand.max.z - stand.min.z) * 0.7, 'the arms are drawn in across the body');
+  assert.ok(block.max.y < stand.max.y, 'hunched behind them');
+  assert.ok(block.min.x < stand.min.x - 0.005, 'a short step back');
+  // The wind-up reaches out to its right and behind; the swing passes out wide; the strike lands out in front.
+  const windup = bounds(geo, moved('windup'));
+  assert.ok(windup.min.x < stand.min.x - 0.08, 'the arm is drawn back');
+  assert.ok(Math.min(...['windup', 'swing1'].map((n) => bounds(geo, moved(n)).min.z)) < stand.min.z - 0.12, 'and out wide, on its left: the side a fight is seen from');
+  const strike = bounds(geo, moved('strike'));
+  assert.ok(strike.max.x > stand.max.x + 0.15, 'the blow lands well out in front');
+  assert.ok(Math.max(...['swing2', 'swing3'].map((n) => bounds(geo, moved(n)).max.x)) >= strike.max.x - 0.03, 'the arm sweeps round the front');
+  // The track ends standing again, and is gone round once the blow is under way.
+  const track = spec.track;
+  assert.ok(track[track.length - 1][0] === spec.wrap && track[track.length - 1][1] === null);
+  assert.ok(spec.wrapFrom > BATTLE_STANCES.hound.attack && spec.wrapFrom < ENEMY_BLOWS.hound.stance, 'holding the arm back is not yet the blow');
+  assert.deepEqual(Object.keys(stanceWeights(spec, ENEMY_BLOWS.hound.stance)), ['strike']);
+  assert.deepEqual(Object.keys(stanceWeights(spec, BATTLE_STANCES.hound.attack)), ['windup']);
+  assert.deepEqual(Object.keys(stanceWeights(spec, BATTLE_STANCES.hound.counter)), ['block']);
+  // In a fight: its hackles (a counter) are the block, a blow it means the arm drawn back, and the lunge is the swipe.
+  const fig = (pose, live) => battleFigures(() => 0, { q: 0, r: 0 }, [{ id: 7, type: 'hound', at: { q: 2, r: 0 }, pose }], new Map(), live)[1];
+  assert.equal(fig('idle').stance, 0);
+  assert.equal(fig('counter').stance, -1);
+  assert.equal(fig('attack').stance, 1);
+  assert.equal(fig('attack', { lunges: new Map([[7, 0.5]]) }).stance, ENEMY_BLOWS.hound.stance);
+  // Walking on the map it takes no stance: only the walk's poses.
+  assert.deepEqual(Object.keys(stanceWeights(spec, 0, 0, { phase: 0, amount: 1 })), [spec.walk.poses[0]]);
+});
+
+test('the adder and the Stone-keeper fight in poses: the adder draws its neck back, rears and bites; the keeper holds its slab out, lifts it over its head and brings it down', () => {
+  for (const key of ['adder', 'stoneKeeper']) {
+    const spec = STANCES[key];
+    const geo = buildModel(key);
+    const names = geo.userData.morphs;
+    const moved = (name) => geo.morphAttributes.position[names.indexOf(name)];
+    const fight = spec.track.map(([, name]) => name).filter(Boolean);
+    for (const name of fight) {
+      assert.equal(moved(name).count, geo.attributes.position.count);
+      assert.ok(Math.abs(bounds(geo, moved(name)).min.y) < 0.02, `${key} ${name}: on the ground`);
+    }
+    const track = spec.track;
+    assert.ok(track[track.length - 1][0] === spec.wrap && track[track.length - 1][1] === null);
+    assert.ok(spec.wrapFrom > BATTLE_STANCES[key].attack && spec.wrapFrom < ENEMY_BLOWS[key].stance, `${key}: holding is not yet the blow`);
+    assert.ok(spec.ease > 0);
+    assert.deepEqual(Object.keys(stanceWeights(spec, ENEMY_BLOWS[key].stance)), ['strike']);
+    assert.deepEqual(Object.keys(stanceWeights(spec, BATTLE_STANCES[key].attack)), ['windup']);
+    assert.deepEqual(Object.keys(stanceWeights(spec, BATTLE_STANCES[key].guard)), ['block']);
+    const fig = (pose, live) => battleFigures(() => 0, { q: 0, r: 0 }, [{ id: 7, type: key, at: { q: 2, r: 0 }, pose }], new Map(), live)[1];
+    assert.equal(fig('idle').stance, 0);
+    assert.equal(fig('guard').stance, -1);
+    assert.equal(fig('attack').stance, 1);
+    assert.equal(fig('attack', { lunges: new Map([[7, 0.5]]) }).stance, ENEMY_BLOWS[key].stance);
+  }
+  const pose = (key, name) => {
+    const geo = buildModel(key);
+    return bounds(geo, name ? geo.morphAttributes.position[geo.userData.morphs.indexOf(name)] : null);
+  };
+  // The adder: lower on its guard, and its head drawn back; its bite reaches well past its coils.
+  assert.ok(pose('adder', 'block').max.y < pose('adder').max.y - 0.03, 'the adder sinks to guard');
+  assert.ok(pose('adder', 'strike').max.x > pose('adder').max.x + 0.06, 'its bite reaches out in front');
+  // The Stone-keeper: the slab out in front on its guard, far over its head as it means to strike, and down in front for the blow.
+  const keeper = pose('stoneKeeper');
+  assert.ok(pose('stoneKeeper', 'block').max.x > keeper.max.x + 0.03, 'the slab is held out in front');
+  assert.ok(pose('stoneKeeper', 'windup').max.y > keeper.max.y * 1.2, 'the slab is above its head');
+  assert.ok(pose('stoneKeeper', 'strike').max.x > keeper.max.x + 0.12 && pose('stoneKeeper', 'strike').max.y < keeper.max.y + 0.01, 'and comes down in front');
+  // It is stone: it has no idle of its own, and the shader does not make it breathe.
+  assert.equal(STANCES.stoneKeeper.sway, undefined);
+  assert.equal(MODEL_IDLE.stoneKeeper.breath, 0);
+  assert.deepEqual(stanceWeights(STANCES.stoneKeeper, 0, 3), {});
+});
+
+test('the husk fights in poses: down behind its shield with its hands on it, its arms opened wide, and its chest thrust forward', () => {
+  const spec = STANCES.husk;
+  const geo = buildModel('husk');
+  const names = geo.userData.morphs;
+  const moved = (name) => geo.morphAttributes.position[names.indexOf(name)];
+  const fight = spec.track.map(([, name]) => name).filter(Boolean);
+  assert.deepEqual([...names].sort(), [spec.sway, ...fight].sort(), 'the pack has the idle\'s other pose and the fight\'s, and only them');
+  for (const name of [spec.sway, ...fight]) {
+    assert.equal(moved(name).count, geo.attributes.position.count);
+    assert.ok(Math.abs(bounds(geo, moved(name)).min.y) < 0.02, `${name}: on the ground`);
+  }
+  const stand = bounds(geo);
+  const width = (b) => b.max.z - b.min.z;
+  // The shield never moves: nothing is ever further forward than it stands.
+  for (const name of [spec.sway, ...fight]) assert.ok(Math.abs(bounds(geo, moved(name)).max.x - stand.max.x) < 0.005, `${name}: the shield stands where it stood`);
+  // The idle's other pose is a small one, and its own.
+  assert.ok(Math.abs(bounds(geo, moved(spec.sway)).max.y - stand.max.y) < 0.03 && width(bounds(geo, moved(spec.sway))) < width(stand) + 0.03, 'it sways where it stands');
+  assert.equal(MODEL_IDLE.husk.breath, 0);
+  // The guard: lower, and no wider (the hands are still on the shield).
+  const block = bounds(geo, moved('block'));
+  assert.ok(block.max.y < stand.max.y - 0.04, 'down behind the shield');
+  assert.ok(width(block) < width(stand) + 0.02, 'its hands stay on the shield');
+  // The arms open wide, pose by pose, and are widest for the blow.
+  const open = ['up1', 'up2', 'up3', 'windup'].map((name) => width(bounds(geo, moved(name))));
+  for (let i = 1; i < open.length; i++) assert.ok(open[i] > open[i - 1], 'the arms open all the way');
+  assert.ok(open[3] > width(stand) * 2, 'spread wide');
+  assert.ok(width(bounds(geo, moved('strike'))) >= open[3] - 0.01, 'and still wide as it strikes');
+  // The track ends standing again, and is gone round once the blow is under way.
+  const track = spec.track;
+  assert.ok(track[track.length - 1][0] === spec.wrap && track[track.length - 1][1] === null);
+  assert.ok(spec.wrapFrom > BATTLE_STANCES.husk.attack && spec.wrapFrom < ENEMY_BLOWS.husk.stance, 'holding its arms wide is not yet the blow');
+  assert.deepEqual(Object.keys(stanceWeights(spec, ENEMY_BLOWS.husk.stance)), ['strike']);
+  assert.deepEqual(Object.keys(stanceWeights(spec, BATTLE_STANCES.husk.attack)), ['windup']);
+  assert.deepEqual(Object.keys(stanceWeights(spec, BATTLE_STANCES.husk.guard)), ['block']);
+  const fig = (pose, live) => battleFigures(() => 0, { q: 0, r: 0 }, [{ id: 7, type: 'husk', at: { q: 2, r: 0 }, pose }], new Map(), live)[1];
+  assert.equal(fig('idle').stance, 0);
+  assert.equal(fig('guard').stance, -1);
+  assert.equal(fig('attack').stance, 1);
+  assert.equal(fig('attack', { lunges: new Map([[7, 0.5]]) }).stance, ENEMY_BLOWS.husk.stance);
+});
+
+test('the skeleton fights in poses: low behind its shield a step forward, its sword lifted over the shoulder, and a cut that goes round', () => {
+  const spec = STANCES.skeleton;
+  const geo = buildModel('skeleton');
+  const names = geo.userData.morphs;
+  const moved = (name) => geo.morphAttributes.position[names.indexOf(name)];
+  const fight = spec.track.map(([, name]) => name).filter(Boolean);
+  assert.deepEqual([...names].sort(), [spec.sway, ...fight].sort(), 'the pack has the idle\'s other pose and the fight\'s, and only them');
+  for (const name of [spec.sway, ...fight]) {
+    assert.equal(moved(name).count, geo.attributes.position.count);
+    assert.ok(Math.abs(bounds(geo, moved(name)).min.y) < 0.02, `${name}: on the ground`);
+  }
+  const stand = bounds(geo);
+  // The idle's other pose is a small one, and its own: the shader's breathing is off.
+  const sway = bounds(geo, moved(spec.sway));
+  assert.ok(Math.abs(sway.max.y - stand.max.y) < 0.03 && Math.abs(sway.max.x - stand.max.x) < 0.03, 'it sways where it stands');
+  assert.equal(MODEL_IDLE.skeleton.breath, 0);
+  // The guard: lower, and narrower (the shield is brought in from its left side to before the body, the sword drawn in).
+  const block = bounds(geo, moved('block'));
+  assert.ok(block.max.y < stand.max.y - 0.03, 'low behind the shield');
+  assert.ok(block.max.z - block.min.z < (stand.max.z - stand.min.z) * 0.8, 'the shield and the sword are drawn in');
+  // The wind-up lifts the sword well over the head; the strike brings it down, far out in front.
+  const windup = bounds(geo, moved('windup'));
+  assert.ok(windup.max.y > stand.max.y * 1.15, 'the sword is up over the shoulder');
+  const rise = ['up1', 'up2', 'up3'].map((name) => bounds(geo, moved(name)).max.y);
+  assert.ok(rise[2] > rise[1] && rise[1] > rise[0], 'it goes up all the way');
+  const strike = bounds(geo, moved('strike'));
+  assert.ok(strike.max.x > stand.max.x + 0.2, 'the cut lands well out in front');
+  assert.ok(strike.max.y < stand.max.y, 'and comes down');
+  // The track ends standing again, and is gone round once the blow is under way.
+  const track = spec.track;
+  assert.ok(track[track.length - 1][0] === spec.wrap && track[track.length - 1][1] === null);
+  assert.ok(spec.wrapFrom > BATTLE_STANCES.skeleton.attack && spec.wrapFrom < ENEMY_BLOWS.skeleton.stance, 'holding the sword up is not yet the blow');
+  assert.ok(spec.ease > 0);
+  assert.deepEqual(Object.keys(stanceWeights(spec, ENEMY_BLOWS.skeleton.stance)), ['strike']);
+  assert.deepEqual(Object.keys(stanceWeights(spec, BATTLE_STANCES.skeleton.attack)), ['windup']);
+  assert.deepEqual(Object.keys(stanceWeights(spec, BATTLE_STANCES.skeleton.guard)), ['block']);
+  // In a fight: its guard is the block, a blow it means the sword held up, and the lunge is the cut.
+  const fig = (pose, live) => battleFigures(() => 0, { q: 0, r: 0 }, [{ id: 7, type: 'skeleton', at: { q: 2, r: 0 }, pose }], new Map(), live)[1];
+  assert.equal(fig('idle').stance, 0);
+  assert.equal(fig('guard').stance, -1);
+  assert.equal(fig('attack').stance, 1);
+  assert.equal(fig('attack', { lunges: new Map([[7, 0.5]]) }).stance, ENEMY_BLOWS.skeleton.stance);
+  assert.equal(WALKERS.skeleton, undefined, 'it has no walk of its own');
+});
+
+test('the wolf, the boar and the bear fight in poses: each falls back to guard, gathers itself, and lurches or strikes in a blow that goes round', () => {
+  for (const key of ['wolf', 'boar', 'bear']) {
+    const spec = STANCES[key];
+    const geo = buildModel(key);
+    const names = geo.userData.morphs;
+    const moved = (name) => geo.morphAttributes.position[names.indexOf(name)];
+    const fight = spec.track.map(([, name]) => name).filter(Boolean);
+    assert.deepEqual([...names].sort(), [spec.sway, ...fight].sort(), `${key}: the pack has the idle's other pose and the fight's, and only them`);
+    for (const name of [spec.sway, ...fight]) {
+      assert.equal(moved(name).count, geo.attributes.position.count);
+      assert.ok(Math.abs(bounds(geo, moved(name)).min.y) < 0.02, `${key} ${name}: on the ground`);
+    }
+    const stand = bounds(geo);
+    // The idle's other pose is a small one: about as tall, where it stood.
+    const sway = bounds(geo, moved(spec.sway));
+    assert.ok(Math.abs(sway.max.y - stand.max.y) < 0.03 && Math.abs(sway.max.x - stand.max.x) < 0.03, `${key} sways where it stands`);
+    assert.ok(Math.abs(stanceWeights(spec, 0, spec.swaySeconds / 2)[spec.sway] - 1) < 1e-9);
+    assert.equal(MODEL_IDLE[key].breath, 0, `${key}: its idle is its own`);
+    // The guard: its head drawn back from where it stood, and no taller.
+    const block = bounds(geo, moved('block'));
+    assert.ok(block.max.x < stand.max.x - 0.04, `${key} falls back`);
+    assert.ok(block.max.y <= stand.max.y + 0.005, `${key} does not rise to guard`);
+    // The blow reaches out past where it stood.
+    const strike = bounds(geo, moved('strike'));
+    assert.ok(strike.max.x > stand.max.x + 0.02, `${key}: the blow goes forward`);
+    // The track ends standing again, and is gone round once the blow is under way.
+    const track = spec.track;
+    assert.ok(track[track.length - 1][0] === spec.wrap && track[track.length - 1][1] === null);
+    assert.ok(spec.wrapFrom > BATTLE_STANCES[key].attack && spec.wrapFrom < ENEMY_BLOWS[key].stance, `${key}: holding is not yet the blow`);
+    assert.ok(spec.ease > 0);
+    assert.deepEqual(Object.keys(stanceWeights(spec, ENEMY_BLOWS[key].stance)), ['strike']);
+    assert.deepEqual(Object.keys(stanceWeights(spec, BATTLE_STANCES[key].attack)), ['windup']);
+    assert.deepEqual(Object.keys(stanceWeights(spec, BATTLE_STANCES[key].guard)), ['block']);
+    const fig = (pose, live) => battleFigures(() => 0, { q: 0, r: 0 }, [{ id: 7, type: key, at: { q: 2, r: 0 }, pose }], new Map(), live)[1];
+    assert.equal(fig('idle').stance, 0);
+    assert.equal(fig('guard').stance, -1);
+    assert.equal(fig('attack').stance, 1);
+    assert.equal(fig('attack', { lunges: new Map([[7, 0.5]]) }).stance, ENEMY_BLOWS[key].stance);
+    assert.equal(WALKERS[key], undefined, `${key} has no walk of its own`);
+  }
+  const height = (key, name) => {
+    const geo = buildModel(key);
+    return bounds(geo, name ? geo.morphAttributes.position[geo.userData.morphs.indexOf(name)] : null).max.y;
+  };
+  // The wolf and the boar gather themselves low; the bear rears up, a good deal taller than it stands, rising pose by pose.
+  for (const key of ['wolf', 'boar']) assert.ok(height(key, 'windup') < height(key), `${key} gathers itself low`);
+  assert.ok(height('bear', 'windup') > height('bear') * 1.6, 'the bear stands up');
+  const rise = ['up1', 'up2', 'up3', 'windup'].map((name) => height('bear', name));
+  for (let i = 1; i < rise.length; i++) assert.ok(rise[i] > rise[i - 1], 'it rises all the way');
+  assert.ok(height('bear', 'strike') < height('bear') * 1.3, 'and comes down to strike');
+  // Its paw is raised on its left (−z: the side a fight is seen from), and its head is turned that way on its guard.
+  const bear = buildModel('bear');
+  const pose = (name) => bounds(bear, bear.morphAttributes.position[bear.userData.morphs.indexOf(name)]);
+  assert.ok(pose('windup').min.z < bounds(bear).min.z - 0.03, 'the raised paw is out on its left');
+  assert.ok(pose('block').min.z < bounds(bear).min.z - 0.02, 'the head is turned to its left');
+  // A wolf that circles has no stance for it: the figure is still moved round its loop.
+  const wolf = (pose) => battleFigures(() => 0, { q: 0, r: 0 }, [{ id: 7, type: 'wolf', at: { q: 2, r: 0 }, pose }], new Map(), { t: 2, motion: true })[1];
+  assert.equal(wolf('circle').stance, 0);
+  assert.ok(wolf('circle').turn !== wolf('idle').turn, 'it turns as it goes round');
+  // A boar gathering itself to charge holds the same pose as before any blow.
+  assert.equal(BATTLE_STANCES.boar.windUp, 1);
 });
 
 test('a model with a walk takes the two poses either side of where it is in it, and sways the less the more it walks', () => {
@@ -751,8 +979,8 @@ test('in a battle the Stair-warden takes its own stances: the model steps and le
   // A pose it has no stance for is the usual one, and another enemy has no stance at all.
   const asleep = stand('stairWarden', 'asleep');
   assert.ok(asleep.stance === 0 && asleep.sy < 1);
-  assert.equal(stand('boar', 'guard').stance, undefined);
-  assert.ok(stand('boar', 'guard').x > stand('boar', 'idle').x, 'a boar on its guard is still set back');
+  assert.equal(stand('crows', 'guard').stance, undefined);
+  assert.ok(stand('crows', 'guard').x > stand('crows', 'idle').x, 'a flock on its guard is still set back');
   for (const key of Object.keys(BATTLE_STANCES)) assert.ok(STANCES[key], `${key} has poses`);
   // The Thorn-keeper too: behind its shield when it knits itself closed, its spear levelled when it means to strike.
   assert.equal(stand('thornKeeper', 'idle').stance, 0);
@@ -762,6 +990,45 @@ test('in a battle the Stair-warden takes its own stances: the model steps and le
     assert.ok(f.stance === 1 && f.x === stand('thornKeeper', 'idle').x && f.lean === 0, `${pose}: the model aims, the figure stays where it stands`);
   }
   for (const key of Object.keys(BATTLE_STANCES)) for (const place of Object.values(BATTLE_STANCES[key])) assert.ok(STANCES[key].track.some(([at]) => at === place), `${key}: a pose at ${place}`);
+});
+
+test('the Iron-keeper is baked in several poses: down behind its planted shield, its hammer lifted, and a blow that goes round', () => {
+  const spec = STANCES.ironKeeper;
+  const geo = buildModel('ironKeeper');
+  const names = geo.userData.morphs;
+  const wanted = [spec.sway, ...spec.track.map(([, name]) => name).filter(Boolean)];
+  for (const name of wanted) assert.ok(names.includes(name), `the pack has the pose ${name}`);
+  const moved = (name) => geo.morphAttributes.position[names.indexOf(name)];
+  for (const name of wanted) assert.ok(Math.abs(bounds(geo, moved(name)).min.y) < 0.02, `${name} keeps its feet (and its shield) on the ground`);
+  const stand = bounds(geo);
+  assert.ok(bounds(geo, moved('block')).max.y < stand.max.y - 0.08, 'guarding, it is down behind the shield');
+  assert.ok(bounds(geo, moved('windup')).max.y > stand.max.y + 0.2, 'the hammer is lifted over the head');
+  const strike = bounds(geo, moved('strike'));
+  assert.ok(strike.max.x > stand.max.x + 0.3, 'the blow lands well out in front');
+  assert.ok(strike.max.y < stand.max.y + 0.02, 'and has come down');
+  // The track ends standing again, and is gone round once the blow is under way.
+  const track = spec.track;
+  assert.ok(track[track.length - 1][0] === spec.wrap && track[track.length - 1][1] === null);
+  assert.ok(spec.wrapFrom > BATTLE_STANCES.ironKeeper.attack && spec.wrapFrom < ENEMY_BLOWS.ironKeeper.stance, 'holding the hammer up is not yet the blow');
+  assert.deepEqual(Object.keys(stanceWeights(spec, ENEMY_BLOWS.ironKeeper.stance)), ['strike']);
+  assert.deepEqual(Object.keys(stanceWeights(spec, BATTLE_STANCES.ironKeeper.attack)), ['windup']);
+  assert.deepEqual(Object.keys(stanceWeights(spec, BATTLE_STANCES.ironKeeper.counter)), ['block']);
+  // In a fight: its parry is the block, a blow it means the hammer lifted, and the lunge is the strike.
+  const at = { q: 2, r: 0 };
+  const fig = (type, pose, live) => battleFigures(() => 0, { q: 0, r: 0 }, [{ id: 7, type, at, pose }], new Map(), live)[1];
+  assert.equal(fig('ironKeeper', 'idle').stance, 0);
+  assert.equal(fig('ironKeeper', 'counter').stance, -1);
+  assert.equal(fig('ironKeeper', 'attack').stance, 1);
+  const lunges = new Map([[7, 0.5]]);
+  const blow = fig('ironKeeper', 'attack', { lunges });
+  assert.equal(blow.stance, ENEMY_BLOWS.ironKeeper.stance);
+  const idle = fig('ironKeeper', 'idle');
+  const wolf = fig('wolf', 'attack', { lunges }).x - fig('wolf', 'attack').x;
+  assert.ok(blow.x < idle.x && idle.x - blow.x < Math.abs(wolf), 'it goes forward, less far than another enemy: the model steps into the blow itself');
+  assert.equal(fig('ironKeeper', 'counter', { lunges }).stance, ENEMY_BLOWS.ironKeeper.stance, 'the blow comes before the stance its next step asks for');
+  assert.equal(fig('ironKeeper', 'idle', { lunges, falls: new Map([[7, 0.5]]) }).stance, 0, 'falling, it does not strike');
+  assert.equal(fig('stairWarden', 'attack', { lunges }).stance, 1, 'a model without a blow keeps its stance as it lunges');
+  for (const key of Object.keys(ENEMY_BLOWS)) assert.ok(STANCES[key].wrap && STANCES[key].track.some(([place]) => place === ENEMY_BLOWS[key].stance), `${key} has a blow that goes round`);
 });
 
 test('battle scenes sample surrounding world terrain and stage nearby 3D landmarks with valid clearings', () => {

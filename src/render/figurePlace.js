@@ -485,13 +485,51 @@ export const BATTLE_POSES = Object.freeze({
  * The Stair-warden: −1, stepped forward behind its shield, when it guards; 1, drawn back with the
  * hammer lifted, when it means to strike. The Thorn-keeper: −1, a step forward with its shield before
  * it, when it guards (its "knit"); 1, its spear raised and levelled at the wanderer, when it means to
- * strike. In such a stance the model does the stepping and the
+ * strike. The Iron-keeper: −1, down behind its planted shield, when it parries or guards; 1, its hammer
+ * lifted over the shoulder, when it means to strike (the blow itself: `ENEMY_BLOWS`). The Hound: −1, a short
+ * step back with its forearms crossed before its face, when its hackles are up (its counter) or it guards; 1, its
+ * left arm drawn out wide and back, when it means to strike (the swipe itself: `ENEMY_BLOWS`). The wolf, the boar and the bear
+ * (they have no weapon: bake_beast.py): −1, fallen back (the wolf onto its haunches, the boar a step with its tusks down, the bear
+ * sunk on all fours with its head turned aside), when they guard; 1, the wolf gathered to spring, the boar pawing the ground with
+ * its head low (its wind-up before a charge, too), the bear reared up with a paw raised, when they mean to strike. The skeleton: −1, a
+ * step forward and low behind its round shield, when it guards; 1, its sword lifted over the right shoulder, when it means to strike
+ * (the cut itself: `ENEMY_BLOWS`). The adder: −1, its neck drawn back and down over its coils, when it guards; 1, reared up and back,
+ * when it means to bite. The Stone-keeper: −1, its slab held out in front at arm's length, when it guards; 1, the slab lifted above
+ * its head, when it means to strike. The husk: −1, sunk down behind its planted shield with its hands on its top, when it guards; 1, its
+ * arms opened out wide, when it means to strike (the chest thrust forward: `ENEMY_BLOWS`). In such a stance the model does the stepping and the
  * leaning, so the figure is not also moved, tipped or squashed for the pose (`battleFigures`): it
  * keeps the pose's tint and its swelling.
  */
 export const BATTLE_STANCES = Object.freeze({
   stairWarden: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
   thornKeeper: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
+  ironKeeper: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
+  hound: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
+  // (A wolf that circles is still moved round its loop as a figure: it has no stance for that.)
+  wolf: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
+  boar: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
+  bear: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
+  skeleton: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
+  adder: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
+  stoneKeeper: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
+  husk: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
+});
+/**
+ * Enemies whose model has a blow of its own (a track that goes round: figureModels.js `STANCES`, `wrap`):
+ * as one lunges it is asked for `stance`, the strike, and the model goes on through it and back to
+ * standing of itself (glFigures.js `tick`), as the wanderer's does. `lunge`: how much of the lunge's
+ * surge forward the figure keeps, now that the model itself steps into the blow.
+ */
+export const ENEMY_BLOWS = Object.freeze({
+  ironKeeper: Object.freeze({ stance: 2, lunge: 0.4 }),
+  hound: Object.freeze({ stance: 2, lunge: 0.5 }),
+  wolf: Object.freeze({ stance: 2, lunge: 0.6 }),
+  boar: Object.freeze({ stance: 2, lunge: 0.6 }),
+  bear: Object.freeze({ stance: 2, lunge: 0.4 }),
+  skeleton: Object.freeze({ stance: 2, lunge: 0.5 }),
+  adder: Object.freeze({ stance: 2, lunge: 0.6 }),
+  stoneKeeper: Object.freeze({ stance: 2, lunge: 0.3 }), // (it stands on a pillar: the slab does the reaching)
+  husk: Object.freeze({ stance: 2, lunge: 0.4 }),
 });
 /**
  * The wanderer's stances in a fight (places on its model's track, figureModels.js `STANCES.player`):
@@ -545,8 +583,9 @@ export function poseAt(name, t = 0, motion = false, { progress = 0, phase = 0 } 
  * figure is lit and knocked back a little.
  * @param {(h: {q:number,r:number}) => number} groundY the ground's height, hex sizes
  * @param {{q:number,r:number}} player
- * An enemy whose model has stances (`BATTLE_STANCES`) is given its `stance`; the wanderer its own
- * (`PLAYER_STANCE`): the blow as it lunges, its guard while `live.guard` (it holds block).
+ * An enemy whose model has stances (`BATTLE_STANCES`) is given its `stance`, and its blow as it lunges if
+ * the model has one (`ENEMY_BLOWS`); the wanderer its own (`PLAYER_STANCE`): the blow as it lunges, its
+ * guard while `live.guard` (it holds block).
  * @param {Array<{ id: number, type: string, at: {q:number,r:number}, pose?: string, progress?: number }>} enemies
  * @param {Map<number | 'player', number>} [struck]
  * @param {{ t?: number, motion?: boolean, guard?: boolean }} [live] the time (seconds), whether anything may move, whether the wanderer holds block
@@ -561,8 +600,9 @@ export function battleFigures(groundY, player, enemies, struck = new Map(), { t 
     const p = struck.get(who);
     const kick = p === undefined ? 0 : Math.sin(Math.PI * Math.min(1, p)) * 0.14;
     const lp = lunges.get(who);
-    const surge = lp === undefined ? 0 : Math.sin(Math.PI * Math.min(1, lp)) * 0.34 * (key === 'player' ? PLAYER_STANCE.lunge : 1);
     const fp = falls.get(who);
+    const blow = key !== 'player' && lp !== undefined && fp === undefined ? ENEMY_BLOWS[key] ?? null : null;
+    const surge = lp === undefined ? 0 : Math.sin(Math.PI * Math.min(1, lp)) * 0.34 * (key === 'player' ? PLAYER_STANCE.lunge : blow ? blow.lunge : 1);
     const sink = fp === undefined ? 0 : fp * fp;
     // Unit vector pointing toward the opposing side; perpendicular moves "side" out of the line.
     const dx = toward ? toward.x - c.x : Math.cos(turn);
@@ -574,7 +614,7 @@ export function battleFigures(groundY, player, enemies, struck = new Map(), { t 
     // A model that takes the stance itself is not also moved or tipped for it; it may still swell.
     const stance = key === 'player'
       ? (fp !== undefined ? 0 : lp !== undefined ? PLAYER_STANCE.blow : guard ? PLAYER_STANCE.guard : 0)
-      : BATTLE_STANCES[key] ? BATTLE_STANCES[key][poseName] ?? 0 : null;
+      : blow ? blow.stance : BATTLE_STANCES[key] ? BATTLE_STANCES[key][poseName] ?? 0 : null;
     if (stance && key !== 'player') o = { ...o, fwd: 0, side: 0, up: 0, lean: 0, turn: 0, sx: Math.max(1, o.sx), sy: Math.max(1, o.sy) };
     const fwd = o.fwd + surge - kick;
     return {

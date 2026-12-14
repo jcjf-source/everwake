@@ -1,20 +1,49 @@
 """
-Bakes the sculpted Iron-keeper (Models/Ironkeeper: a rigged, textured body with a
-separate hammer and shield) down to what Everwake's figures are: one small static
-mesh of flat-coloured triangles.
+Bakes the sculpted Iron-keeper (Models/Ironkeeper/ironkeeper-game-rig.glb: a rigged, textured
+suit of mail, with a hammer on a socket in its right hand and a shield on one on its left
+forearm; it has a skeleton and no animation) down to what Everwake's figures are: one small mesh
+of flat-coloured triangles. As the Stair-warden (bake_stair_warden.py) it is written in several
+poses on the same triangles, so the game can move it between them (render/glFigures.js). Nothing
+in the sculpt moves: every pose is scripted here.
+
+The shield is not carried. It stands on the ground before the keeper's left side, on its point,
+and the left hand rests on its top: the keeper stands behind it as behind cover, and the hand
+never leaves it. The hammer is held in the right fist, near the end of its haft.
+
+  base              standing behind the shield, the hammer at its side, the head low and forward;
+  sway              the idle's other pose: a breath, the weight shifted (the game rocks between the two);
+  block             the guard: down behind the shield, the shield drawn square before the body,
+                    the head just over its rim, the hammer held back;
+  up1 .. up3,
+  windup            the hammer lifted in front and on up over the right shoulder, the weight going
+                    back onto the right foot;
+  swing1 .. swing3,
+  strike            the blow: a step past the shield with the right foot, the hammer brought down in front;
+  recover           on the way back from it to standing.
+                    (A straight line from one pose to the next shortens whatever turns, so the keys
+                    of the hammer's turn are no more than about 45 degrees apart.)
 
 Usage (from the repo root; Blender 5.3+):
-  blender --background --python tools/blender/bake_iron_keeper.py -- [--preview dir]
+  blender --background --python tools/blender/bake_iron_keeper.py -- [--preview dir] [--sheet dir] [--hands dir]
+(--preview: four views of every pose, in colour; --sheet: every pose side by side in two pictures;
+--hands: close views of the right fist on the haft, and stop.)
 
-It poses the rig (the shield planted before the left arm; the right forearm held
-out, its open hand closed into a fist round the haft of the hammer, which rests
-head-down), decimates each part, reads every face's colour,
-roughness and metalness from the source textures, gathers the colours into a
-small palette, and writes tools/blender/baked/ironKeeper.json in Everwake
-coordinates (x forward, y up, feet at y = 0). build_models.py reads that file in
-place of its scripted Iron-keeper, so run it afterwards to rebuild the pack.
+The sculpt's hands are open and have no finger bones: before anything else the hammer is laid
+across the right palm and the fingers are bent round its haft (bake_stair_warden.py `grip`), and
+the left hand's fingers are bent a little, to lie over the shield's rim. The body is decimated
+once, in its rest pose and with its bone weights, so the rig still moves the small mesh; the
+shield and the hammer are stiff, each decimated by itself and set where the pose has it. Each
+face's colour, roughness and metalness is read from the source textures and the colours are
+gathered into a small palette.
 
-The sources are large and are not needed to build the pack: only the baked file is.
+It prints the line for render/figureModels.js STANCES: copy it there. It writes
+tools/blender/baked/ironKeeper.json in Everwake coordinates (x forward, y up, feet at y = 0);
+build_models.py reads that file in place of its scripted Iron-keeper, so run it afterwards to
+rebuild the pack.
+
+The functions here that read colours and write the file (`finish` and what it uses) are shared
+with the other bake_*.py scripts. The sources are large and are not needed to build the pack:
+only the baked file is.
 """
 import json
 import math
@@ -30,14 +59,15 @@ from mathutils.interpolate import poly_3d_calc
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SRC_DIR = os.path.join(ROOT, "Models", "Ironkeeper")
+SRC = "ironkeeper-game-rig.glb"
 OUT_PATH = os.path.join(ROOT, "tools", "blender", "baked", "ironKeeper.json")
 
 ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PREVIEW_DIR = ARGV[ARGV.index("--preview") + 1] if "--preview" in ARGV else None
 
 # ---- the dials -------------------------------------------------------------
-HEIGHT = 0.84          # the top of the hood, in Everwake model units (before MODEL_SCALE)
-TRIS = {"body": 2700, "shield": 420, "hammer": 520}
+HEIGHT = 0.84          # the top of the hood as it stands, in Everwake model units (before MODEL_SCALE)
+TRIS = {"body": 2900, "shield": 420, "hammer": 420}
 PALETTE = 28           # flat colours (one material each in the pack)
 # The sculpt's textures are near black in the game's light, and full metal has no sky to mirror:
 # each colour is raised (c ** GAMMA * GAIN, on the stored 0..1 value) and the metalness scaled down.
@@ -45,22 +75,89 @@ COLOUR_GAMMA = 0.85
 COLOUR_GAIN = 1.25
 METAL_SCALE = 0.6
 TEX = 1024             # the textures are read at this size, which also smooths them
-HAMMER_SCALE = 1.15
-# Source space is Blender's: the figure faces -Y, its left is +X, Z is up, about 1.9 tall.
-LEFT_ARM_AIM = (0.10, -0.14, -0.25)       # the upper arm swung a little forward
-LEFT_FOREARM_AIM = (-0.12, -0.95, -0.22)  # the forearm held out behind the shield
-SHIELD_AT = (0.37, -0.47, None)           # None: its foot on the ground
-SHIELD_YAW = math.radians(22)             # its face turned out to the left
-RIGHT_FOREARM_AIM = (-0.25, -0.95, -0.15) # the forearm held out forward, to grip the haft
-PALM = (1.0, 0.0, 0.0)                    # the way the right palm faces before the arm is posed
-KNUCKLE = 0.45                            # how far down the hand (wrist to fingertips) the fingers bend
-FINGER = 0.016                            # half a finger's thickness
-HAMMER_HEAD = (-0.58, -0.40)              # where the head rests on the ground (x, y)
-HAMMER_GRIP_FROM_END = 0.13               # how far down the haft the fist holds it
-# The sculpt has no finger bones and the fist is small: these keep triangles when the part is decimated.
-HAND_KEEP = 0.14                          # the radius about the fist that is kept
-KEEP_WEIGHT = 0.7                         # how readily a kept vertex goes (1: as any other)
+KNUCKLE = 0.45         # how far down the hand (wrist to fingertips) the fingers bend (`close_fist`)
+FINGER = 0.016         # half a finger's thickness
+# The hands are small: these keep triangles when a part is decimated.
+KEEP_WEIGHT = 0.7      # how readily a kept vertex goes (1: as any other)
 KEEP_FACTOR = 1.0
+
+# Source space is Blender's: the figure faces -Y, its left (the shield's side) is +X, Z is up, and
+# it is about 1.9 tall. Turns are in degrees: about X, a positive turn tips what is above forward
+# (and swings what hangs below back); about Z, a positive turn brings the right shoulder forward.
+# The grip (bake_stair_warden.py GRIP): the hammer across the right palm, its head out of the
+# thumb's side of the fist. The haft's own z runs from -0.27 (its end) to 0.39 (under the head).
+# The sculpt has the hammer behind the open hand, so "palm" says which way the palm faces (towards the
+# body); its thumb hangs before the palm ("thumb_palm": how far to that side it starts).
+GRIP = {"droop": 20.0, "at": -0.15, "in": 0.012, "radius": 0.036, "thumb": 80.0, "thumb_from": (0.12, 0.045), "thumb_palm": 0.035, "palm": (1.0, 0.0, 0.0)}
+# The left hand lies on the shield's top: its fingers are bent over a rim of this radius.
+DRAPE = 0.05
+# Where on the shield the hand lies, in the shield's own space (x across, -y its face, z up its
+# length, from -0.65 at its point to 0.65 at the peak of its top): the middle of the bend of the fingers.
+HAND_ON = (0.0, -0.10, 0.60)
+HAND_TIP = 12.0        # how far the hand's back slopes up from the knuckles to the wrist
+HAND_TURN = 0.0        # the hand turned on the rim, about the upright (above 0: the fingers towards the keeper's right)
+SHIELD_FOOT = (0.0, -0.09, -0.65)   # the point of the shield that stands on the ground, in its own space
+
+# A pose's dials:
+#   hips            how far the hips go (to the left, back, up);
+#   lean, twist     the hips, the waist and the chest each tipped forward, and turned;
+#   neck_tip, neck_turn   the head tipped forward and turned;
+#   step_L, step_R  where the feet go; foot_yaw_R: how far the right foot turns out (below 0);
+#   shield          where the shield's point stands (x, y), how far its face is turned out to the
+#                   left, and how far its top is tipped back towards the keeper (it stands before the
+#                   keeper, between it and the wanderer, not at its side: a fight is seen from the side,
+#                   and a shield at the near side hides the figure; in the strike it is swung aside
+#                   like a door, and the keeper steps past it);
+#   elbow_L         the way the left elbow points;
+#   hand            the hammer hand, from the right shoulder; elbow: the way that elbow points;
+#   pitch           the hammer's haft, from its end to its head: 0 level and forward, 90 straight up,
+#                   past that back over the shoulder; below 0 the head hangs;
+#   out             the hammer's swing turned out to the right of straight ahead.
+IDLE = {
+    "hips": (0.02, 0.0, -0.03),
+    "lean": (1.0, 1.0, 1.0), "twist": (-3.0, -4.0, -5.0),
+    "neck_tip": 0.0, "neck_turn": 10.0,
+    "step_L": (0.0, -0.10, 0.0), "step_R": (0.0, 0.07, 0.0), "foot_yaw_R": -12.0,
+    "shield": (0.14, -0.52, 6.0, 3.0), "elbow_L": (0.8, 0.5, -0.5),
+    "hand": (-0.07, 0.02, -0.52), "elbow": (-0.2, 1.0, -0.2),
+    "pitch": -42.0, "out": 12.0,
+}
+# The idle's other pose: what is added to IDLE's dials.
+SWAY = {"hips": (-0.016, 0.006, -0.006), "lean": (0.0, -0.8, -1.6), "neck_turn": -4.0, "hand": (0.0, 0.004, 0.012), "pitch": 4.0}
+SWAY_SECONDS = 5.5
+BLOCK = {
+    "hips": (0.03, -0.10, -0.25),
+    "lean": (9.0, 8.0, 6.0), "twist": (-5.0, -6.0, -6.0),
+    "neck_tip": -18.0, "neck_turn": 14.0,
+    "step_L": (0.0, -0.20, 0.0), "step_R": (-0.02, 0.16, 0.0), "foot_yaw_R": -26.0,
+    "shield": (0.08, -0.52, 0.0, 6.0), "elbow_L": (1.0, 0.3, -0.4),
+    "hand": (-0.12, 0.16, -0.40), "elbow": (-0.5, 1.0, 0.0),
+    "pitch": -20.0, "out": 20.0,
+}
+WINDUP = {
+    "hips": (-0.03, 0.11, -0.05),
+    "lean": (-3.0, -4.0, -4.0), "twist": (-8.0, -11.0, -12.0),
+    "neck_tip": 4.0, "neck_turn": 24.0,
+    "step_L": (0.0, -0.10, 0.0), "step_R": (-0.05, 0.22, 0.0), "foot_yaw_R": -24.0,
+    "shield": (0.14, -0.52, 6.0, 5.0), "elbow_L": (0.8, 0.3, -0.6),
+    "hand": (-0.14, 0.04, 0.30), "elbow": (-0.8, -0.5, 0.2),
+    "pitch": 132.0, "out": 0.0,
+}
+STRIKE = {
+    "hips": (-0.13, -0.24, -0.11),
+    "lean": (10.0, 10.0, 9.0), "twist": (7.0, 10.0, 12.0),
+    "neck_tip": -20.0, "neck_turn": -18.0,
+    "step_L": (0.0, -0.10, 0.0), "step_R": (-0.04, -0.30, 0.0), "foot_yaw_R": -6.0,
+    "shield": (0.36, -0.48, 38.0, 0.0), "elbow_L": (0.9, 0.6, -0.3),
+    "hand": (-0.08, -0.46, -0.20), "elbow": (-0.6, 0.3, -1.0),
+    "pitch": -28.0, "out": 4.0,
+}
+# The blow's poses: (name, where on the track, which two stations it lies between and how far).
+BLOW = (
+    ("up1", 0.25, IDLE, WINDUP, 0.25), ("up2", 0.5, IDLE, WINDUP, 0.5), ("up3", 0.75, IDLE, WINDUP, 0.75), ("windup", 1.0, IDLE, WINDUP, 1.0),
+    ("swing1", 1.25, WINDUP, STRIKE, 0.25), ("swing2", 1.5, WINDUP, STRIKE, 0.5), ("swing3", 1.75, WINDUP, STRIKE, 0.75), ("strike", 2.0, WINDUP, STRIKE, 1.0),
+    ("recover", 2.5, STRIKE, IDLE, 0.5),
+)
 
 
 def import_glb(name, src_dir=SRC_DIR):
@@ -103,14 +200,6 @@ def pixels(img):
     arr = np.empty(TEX * TEX * 4, dtype=np.float32)
     img.pixels.foreach_get(arr)
     return arr.reshape(TEX, TEX, 4)
-
-
-def aim(pb, child, target):
-    """Turn a pose bone about its head so that its child's head lies along `target`."""
-    cur = (child.head - pb.head).normalized()
-    q = cur.rotation_difference(Vector(target).normalized())
-    pb.matrix = Matrix.Translation(pb.head) @ q.to_matrix().to_4x4() @ Matrix.Translation(-pb.head) @ pb.matrix
-    bpy.context.view_layer.update()
 
 
 def close_fist(me, idx, wrist, palm, toward, haft_radius):
@@ -396,84 +485,175 @@ def finish(parts, tris_for, floor, span, height, out_path, source_note, preview_
 
 
 def main():
+    # (These import this file for what it shares, so they are brought in here and not at the top.)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import bake_stair_warden as warden
+    import bake_wanderer as wanderer
+
     bpy.ops.wm.read_factory_settings(use_empty=True)
-
-    # ---- the body: posed, then frozen
-    objs = import_glb("iron-keeper-rigged.glb")
+    objs = import_glb(SRC)
     arm = next(o for o in objs if o.type == 'ARMATURE')
-    body = next(o for o in objs if o.type == 'MESH' and o.parent == arm)
+    body = next(o for o in objs if o.type == 'MESH' and any(m.type == 'ARMATURE' for m in o.modifiers))
+    shield = next(o for o in objs if o.type == 'MESH' and "Shield" in o.name)
+    hammer = next(o for o in objs if o.type == 'MESH' and "Hammer" in o.name)
+    # The hammer and the shield come on sockets: they are taken off them, and set by hand below.
+    for o in (shield, hammer):
+        was = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = was
     for o in objs:
-        if o is not arm and o is not body:
+        if o not in (arm, body, shield, hammer):
             bpy.data.objects.remove(o)
-    arm.animation_data_clear()
-    bones = arm.pose.bones
-    hand_before = bones["RightHand"].matrix.copy()
-    aim(bones["LeftArm"], bones["LeftForeArm"], LEFT_ARM_AIM)
-    aim(bones["LeftForeArm"], bones["LeftHand"], LEFT_FOREARM_AIM)
-    aim(bones["RightForeArm"], bones["RightHand"], RIGHT_FOREARM_AIM)
-    body_me = world_mesh(body, evaluated=True)
-    floor = min(v.co.z for v in body_me.vertices)
+    bpy.context.view_layer.update()
+    assert body.matrix_world.translation.length < 1e-6 and abs(body.matrix_world.to_scale().x - 1.0) < 1e-6, "the body is expected at the origin, unscaled"
+    rig = warden.Rig(arm)
 
-    # ---- the hammer, upright at the origin with its head up: measured before the fist is closed on it
-    hammer = next(o for o in import_glb("iron-keeper-hammer.glb") if o.type == 'MESH')
-    hammer_me = world_mesh(hammer)
-    hammer_me.transform(Matrix.Scale(HAMMER_SCALE, 4))
-    zs = [v.co.z for v in hammer_me.vertices]
-    # The head is the wide end: find which end of the haft it is on.
-    top_w = max(abs(v.co.x) for v in hammer_me.vertices if v.co.z > max(zs) * 0.6)
-    bot_w = max(abs(v.co.x) for v in hammer_me.vertices if v.co.z < min(zs) * 0.6)
-    if top_w < bot_w:
-        hammer_me.transform(Matrix.Rotation(math.pi, 4, 'X'))
-    zs = [v.co.z for v in hammer_me.vertices]
-    wide = max(abs(v.co.x) for v in hammer_me.vertices)
-    head_low = min(v.co.z for v in hammer_me.vertices if abs(v.co.x) > wide * 0.5)
-    haft_mid = (min(zs) + head_low) / 2.0                     # the haft is stretched from here up
-    haft_radius = max(abs(v.co.x) for v in hammer_me.vertices if v.co.z < head_low - 0.01)
-    head_centre = (head_low + max(zs)) / 2.0
-    grip_local = min(zs) + HAMMER_GRIP_FROM_END
+    # ---- the hands, at rest: the hammer across the right palm and the fingers round it; the left hand's fingers bent to lie over a rim
+    arm.data.pose_position = 'REST'
+    bpy.context.view_layer.update()
+    hand_rest = rig.world @ arm.data.bones["RightHand"].matrix_local
+    left_rest = rig.world @ arm.data.bones["LeftHand"].matrix_local
+    palm, _fingers, _thumb = warden.grip(body, hammer, hand_rest, hand_rest.to_3x3(), None, GRIP)
+    hammer_in_hand = hand_rest.inverted() @ hammer.matrix_world
+    me = body.data
+    li = body.vertex_groups["LeftHand"].index
+    lidx = [v.index for v in me.vertices if any(g.group == li and g.weight > 0.5 for g in v.groups)]
+    lwrist = left_rest.translation
+    lfar = sorted((me.vertices[i].co for i in lidx), key=lambda q: (q - lwrist).length)[-max(1, len(lidx) // 10):]
+    lfingers = (sum(lfar, Vector()) / len(lfar) - lwrist).normalized()
+    lpalm = Vector((-palm.x, palm.y, palm.z))                 # the right palm's way, mirrored
+    lpalm = (lpalm - lfingers * lpalm.dot(lfingers)).normalized()
+    rim, _axis = close_fist(me, lidx, lwrist, lpalm, lwrist + lfingers * 0.1 + lpalm.cross(lfingers) * 10.0, DRAPE - FINGER)
+    me.update()
+    print(f"  left hand: {len(lidx)} vertices; its fingers lie along ({lfingers.x:+.2f}, {lfingers.y:+.2f}, {lfingers.z:+.2f}), its palm faces ({lpalm.x:+.2f}, {lpalm.y:+.2f}, {lpalm.z:+.2f}); the rim {(rim - lwrist).length:.3f} from the wrist")
 
-    # ---- the right hand: the sculpt's is open and has no finger bones, so it is closed here
-    world = arm.matrix_world
-    turned = (world @ bones["RightHand"].matrix @ hand_before.inverted() @ world.inverted()).to_3x3()
-    gi = body.vertex_groups["RightHand"].index
-    hand = [v.index for v in body.data.vertices if any(g.group == gi and g.weight > 0.5 for g in v.groups)]
-    rest_at = Vector((HAMMER_HEAD[0], HAMMER_HEAD[1], floor + head_centre - head_low))
-    grip, along = close_fist(body_me, hand, world @ bones["RightHand"].head, turned @ Vector(PALM), rest_at, haft_radius)
-    print(f"  fist at ({grip.x:+.3f}, {grip.y:+.3f}, {grip.z:+.3f}), haft along ({along.x:+.2f}, {along.y:+.2f}, {along.z:+.2f}), radius {haft_radius:.3f}")
-    base, mr = material_images(body)
-    parts = [("body", body_me, Source(body_me, pixels(base), pixels(mr)))]
+    # ---- the body: made small once, at rest, and its colours read there
+    full = world_mesh(body, evaluated=True)
+    low_obj = warden.low_body(body, TRIS["body"])
+    bpy.context.view_layer.update()
+    low = {"body": world_mesh(low_obj, evaluated=True)}
+    print(f"  body    {len(full.polygons):6d} -> {len(low['body'].polygons):5d} tris, at rest")
+    arm.data.pose_position = 'POSE'
+    base_img, mr_img = material_images(body)
+    sources = {"body": Source(full, pixels(base_img), pixels(mr_img))}
+    # ---- the shield and the hammer: stiff, each made small in its own space
+    for name, o in (("shield", shield), ("hammer", hammer)):
+        b, m = material_images(o)
+        own = o.data.copy()
+        sources[name] = Source(own, pixels(b), pixels(m))
+        low[name] = decimated(own, TRIS[name], f"{name}_low")
+        print(f"  {name:7s} {len(own.polygons):6d} -> {len(low[name].polygons):5d} tris")
+    floor = min(v.co.z for v in low["body"].vertices)
 
-    # ---- the shield: upright, its foot on the ground, before the left forearm
-    shield = next(o for o in import_glb("iron-keeper-shield.glb") if o.type == 'MESH')
-    me = world_mesh(shield)
-    me.transform(Matrix.Rotation(SHIELD_YAW, 4, 'Z'))
-    low = min(v.co.z for v in me.vertices)
-    me.transform(Matrix.Translation((SHIELD_AT[0], SHIELD_AT[1], floor - low if SHIELD_AT[2] is None else SHIELD_AT[2])))
-    base, mr = material_images(shield)
-    parts.append(("shield", me, Source(me, pixels(base), pixels(mr))))
+    def shield_at(s):
+        """The shield's place: its point on the ground at (x, y), its face turned out, its top tipped back."""
+        x, y, yaw, tip = s
+        return Matrix.Translation((x, y, floor)) @ Matrix.Rotation(math.radians(yaw), 4, 'Z') @ Matrix.Rotation(math.radians(-tip), 4, 'X') @ Matrix.Translation(-Vector(SHIELD_FOOT))
 
-    # ---- the hammer: its haft through the fist, lengthened until the head rests on the ground
-    zl = -along                                               # the hammer's own +z: up the haft from the head
-    xl = Vector((0.0, 1.0, 0.0))
-    xl = (xl - zl * xl.dot(zl)).normalized()
-    yl = zl.cross(xl)
-    # The hammer's own +z points from pommel to head, so it is turned over: the head goes down `along`.
-    place = Matrix.Translation(grip) @ Matrix((xl, yl, zl)).transposed().to_4x4() @ Matrix.Rotation(math.pi, 4, 'X') @ Matrix.Translation((0.0, 0.0, -grip_local))
-    stretch = (rest_at - grip).length - (head_centre - grip_local)
-    for _ in range(2):                                        # the second pass sets the head down exactly
-        me = hammer_me.copy()
-        for v in me.vertices:
-            if v.co.z > haft_mid:
-                v.co.z += stretch
-        me.transform(place)
-        stretch += (min(v.co.z for v in me.vertices) - floor) / -along.z
-    print(f"  haft lengthened by {stretch:+.3f}")
-    base, mr = material_images(hammer)
-    parts.append(("hammer", me, Source(me, pixels(base), pixels(mr))))
+    # The left hand on the shield, in the shield's own space: its fingers forward over the rim, its palm down.
+    frame = lambda f, p: Matrix((f, p, f.cross(p))).transposed()
+    tip = math.radians(HAND_TIP)
+    turn = Matrix.Rotation(math.radians(HAND_TURN), 3, 'Z')
+    on = frame(turn @ Vector((0.0, -math.cos(tip), -math.sin(tip))), turn @ Vector((0.0, math.sin(tip), -math.cos(tip)))) @ frame(lfingers, lpalm).inverted()
+    hand_on_shield = Matrix.Translation(HAND_ON) @ on.to_4x4() @ Matrix.Translation(-rim) @ left_rest
 
-    finish(parts, TRIS, floor, max(v.co.z for v in body_me.vertices) - floor, HEIGHT, OUT_PATH,
-           "Models/Ironkeeper, baked by tools/blender/bake_iron_keeper.py", "ironkeeper",
-           keep={"body": [(grip, HAND_KEEP)]})
+    rest = rig.basis()
+    feet = {side: (rig.head(f"{side}Foot"), rig.matrix(f"{side}Foot").to_3x3()) for side in ("Left", "Right")}
+    rel0 = {side: rig.matrix(f"{side}ForeArm").to_3x3().inverted() @ rig.matrix(f"{side}Hand").to_3x3() for side in ("Left", "Right")}
+
+    def wrist(side):
+        """How far a hand is turned from the way its forearm carries it at rest, in degrees."""
+        rel = rig.matrix(f"{side}ForeArm").to_3x3().inverted() @ rig.matrix(f"{side}Hand").to_3x3()
+        return math.degrees((rel @ rel0[side].inverted()).to_quaternion().angle)
+
+    def untwist(side):
+        """Turn a forearm about its own length to face the way its hand has been turned, so the wrist bends and is not wrung."""
+        fore, hand = f"{side}ForeArm", f"{side}Hand"
+        f3 = rig.matrix(fore).to_3x3()
+        q = ((f3.inverted() @ rig.matrix(hand).to_3x3()) @ rel0[side].inverted()).to_quaternion()
+        angle = 2.0 * math.atan2(q.y, q.w)
+        angle = (angle + math.pi) % (2.0 * math.pi) - math.pi
+        keep = rig.matrix(hand).copy()
+        rig.turn(fore, (f3 @ Vector((0.0, 1.0, 0.0))).normalized(), math.degrees(angle))
+        rig.set(hand, keep)
+
+    def figure(d):
+        """The figure as a pose's dials have it. Returns where the shield and the hammer are."""
+        rig.restore(rest)
+        rig.shift("Hips", Vector(d["hips"]))
+        for name, lean, twist in zip(("Hips", "Spine02", "Spine01"), d["lean"], d["twist"]):
+            rig.turn(name, 'X', lean)
+            rig.turn(name, 'Z', twist)
+        rig.turn("neck", 'X', d["neck_tip"])
+        rig.turn("neck", 'Z', d["neck_turn"])
+        for side, sign in (("Left", 1.0), ("Right", -1.0)):
+            foot, rot = feet[side]
+            rig.reach(f"{side}UpLeg", f"{side}Leg", f"{side}Foot", foot + Vector(d[f"step_{side[0]}"]), (0.25 * sign, -1.0, 0.1))
+            rig.hold(f"{side}Foot", rot, d["foot_yaw_R"] if side == "Right" else 0.0)
+        # The left hand goes where the shield has it.
+        s = shield_at(d["shield"])
+        want = s @ hand_on_shield
+        rig.reach("LeftArm", "LeftForeArm", "LeftHand", want.translation, Vector(d["elbow_L"]))
+        miss = (rig.head("LeftHand") - want.translation).length
+        want.translation = rig.head("LeftHand")
+        rig.set("LeftHand", want)
+        untwist("Left")
+        # The hammer hand: set from the shoulder, and turned to hold the haft where the pose has it.
+        rig.reach("RightArm", "RightForeArm", "RightHand", rig.head("RightArm") + Vector(d["hand"]), Vector(d["elbow"]))
+        p = math.radians(d["pitch"])
+        out = Matrix.Rotation(math.radians(-d["out"]), 3, 'Z')
+        along = out @ Vector((0.0, -math.cos(p), math.sin(p)))          # the haft, from its end to its head
+        face = out @ Vector((0.0, -math.sin(p), -math.cos(p)))          # the head's long axis: in the plane of the swing
+        hold = (Matrix((face, along.cross(face), along)).transposed() @ hammer_in_hand.to_3x3().inverted()).to_4x4()
+        hold.translation = rig.head("RightHand")
+        rig.set("RightHand", hold)
+        untwist("Right")
+        return s, rig.matrix("RightHand") @ hammer_in_hand, miss
+
+    def mixed(a, b, u):
+        """Dials `u` of the way from `a` to `b`: the hammer hand goes round the shoulder (its way and its distance each a share of the two), not straight through it."""
+        d = {k: (tuple(x + (y - x) * u for x, y in zip(a[k], b[k])) if isinstance(a[k], tuple) else a[k] + (b[k] - a[k]) * u) for k in a}
+        va, vb = Vector(a["hand"]), Vector(b["hand"])
+        d["hand"] = tuple(va.normalized().slerp(vb.normalized(), u) * (va.length + (vb.length - va.length) * u))
+        return d
+
+    at = {}
+
+    def record(pose, d):
+        s, h, miss = figure(d)
+        bpy.context.view_layer.update()
+        at[pose] = {"body": [v.co.copy() for v in world_mesh(low_obj, evaluated=True).vertices],
+                    "shield": [s @ v.co for v in low["shield"].vertices],
+                    "hammer": [h @ v.co for v in low["hammer"].vertices]}
+        every = [v for pts in at[pose].values() for v in pts]
+        head = h @ Vector((0.0, 0.0, 0.53))
+        print(f"  pose {pose:8s} feet {min(v.z for v in at[pose]['body']) - floor:+.3f} | lowest {min(v.z for v in every) - floor:+.3f} | top {max(v.z for v in every) - floor:.2f} | forward to {-min(v.y for v in every):.2f}, back to {max(v.y for v in every):.2f}"
+              f" | hammer head ({head.x:+.2f}, {head.y:+.2f}, {head.z - floor:.2f}) | wrists L {wrist('Left'):3.0f} R {wrist('Right'):3.0f} | the shield hand misses by {miss:.3f}")
+
+    record("base", IDLE)
+    record("sway", {k: (tuple(x + y for x, y in zip(v, SWAY[k])) if isinstance(v, tuple) else v + SWAY[k]) if k in SWAY else v for k, v in IDLE.items()})
+    record("block", BLOCK)
+    for pose, _place, was, to, u in BLOW:
+        record(pose, mixed(was, to, u))
+    rig.restore(rest)
+
+    names = ("body", "shield", "hammer")
+    order = ["base", "sway", "block", *[b[0] for b in BLOW]]
+    top = max(v.z for v in at["base"]["body"])
+    if "--sheet" in ARGV:
+        for o in (body, low_obj, shield, hammer):
+            bpy.data.objects.remove(o)
+        wanderer.sheet(ARGV[ARGV.index("--sheet") + 1], low, at, floor, [["base", "sway", "block", "recover"], [b[0] for b in BLOW[:8]]], names, "ironkeeper")
+    track = ", ".join(f"[{place:g}, '{pose}']" for pose, place, *_ in BLOW)
+    print("  STANCES (render/figureModels.js): ironKeeper: Object.freeze({ track: Object.freeze([[-1, 'block'], [0, null], %s, [3, null]]), wrap: 3, wrapFrom: 1.1, sway: 'sway', swaySeconds: %g, ease: 10 }),"
+          % (track, SWAY_SECONDS))
+
+    if "--only" in ARGV:   # (for a quicker look with --preview: the file written is then not the whole figure)
+        wanted = ARGV[ARGV.index("--only") + 1].split(",")
+        order = ["base"] + [p for p in order if p in wanted]
+    parts = [(name, low[name], sources[name], {pose: at[pose][name] for pose in order}) for name in names]
+    finish(parts, {}, floor, top - floor, HEIGHT, OUT_PATH,
+           "Models/Ironkeeper, baked by tools/blender/bake_iron_keeper.py", "ironkeeper")
 
 
 if __name__ == "__main__":
