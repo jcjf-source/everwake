@@ -327,11 +327,11 @@ class Weights:
         k = poly_3d_calc([self.co[a], self.co[b], self.co[c]], loc)
         return self.w[a] * k[0] + self.w[b] * k[1] + self.w[c] * k[2]
 
-    def of(self, me):
-        """The weights of every vertex of a mesh that lies on the sculpt (evened out; the hands are stiff)."""
+    def of(self, me, hands=("hand.R", "hand.L")):
+        """The weights of every vertex of a mesh that lies on the sculpt (evened out; the hands are stiff). (`hands`: another figure's hand bones.)"""
         w = np.array([self.at(v.co) for v in me.vertices], dtype=np.float64)
         hard = np.zeros(len(w), dtype=bool)
-        for i in (self.bones.index("hand.R"), self.bones.index("hand.L")):
+        for i in (self.bones.index(hands[0]), self.bones.index(hands[1])):
             mine = w[:, i] >= STIFF
             w[mine] = 0.0
             w[mine, i] = 1.0
@@ -349,8 +349,8 @@ class Weights:
         return w / w.sum(axis=1, keepdims=True)
 
 
-def sheet(out_dir, low, at, floor, rows):
-    """Every pose side by side, in plain grey, from the side and from the front: two pictures."""
+def sheet(out_dir, low, at, floor, rows, names=("body", "lantern", "staff"), title="wanderer"):
+    """Every pose side by side, in plain grey, from the side and from the front: two pictures. (`names`, `title`: another figure's parts and name.)"""
     os.makedirs(out_dir, exist_ok=True)
     scene = bpy.context.scene
     scene.render.engine = 'BLENDER_EEVEE'
@@ -360,7 +360,7 @@ def sheet(out_dir, low, at, floor, rows):
     bg.inputs[0].default_value = (0.5, 0.52, 0.55, 1.0)
     bg.inputs[1].default_value = 1.2
     tris, off = [], 0
-    for name in ("body", "lantern", "staff"):
+    for name in names:
         tris += [tuple(off + v for v in p.vertices) for p in low[name].polygons]
         off += len(low[name].vertices)
     wide, tall = 2.3, 2.6
@@ -369,7 +369,7 @@ def sheet(out_dir, low, at, floor, rows):
         made = []
         for r, row in enumerate(rows):
             for c, pose in enumerate(row):
-                pts = np.concatenate([at[pose][name] for name in ("body", "lantern", "staff")])
+                pts = np.concatenate([at[pose][name] for name in names])
                 me = bpy.data.meshes.new(pose)
                 me.from_pydata([tuple(Vector(p) - Vector((0.0, 0.0, floor)) + across * (c * wide) - Vector((0.0, 0.0, r * tall))) for p in pts], [], tris)
                 obj = bpy.data.objects.new(pose, me)
@@ -389,7 +389,7 @@ def sheet(out_dir, low, at, floor, rows):
         cam.location = target - look.normalized() * 30.0
         cam.rotation_euler = (target - cam.location).to_track_quat('-Z', 'Y').to_euler()
         sun.rotation_euler = ((target - cam.location) + Vector((0.3, 0.0, -0.6)) * 20.0).to_track_quat('-Z', 'Y').to_euler()
-        scene.render.filepath = os.path.join(out_dir, f"wanderer-sheet-{view}.png")
+        scene.render.filepath = os.path.join(out_dir, f"{title}-sheet-{view}.png")
         bpy.ops.render.render(write_still=True)
         for o in (*made, sun, cam):
             bpy.data.objects.remove(o)

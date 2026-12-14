@@ -232,14 +232,16 @@ def look_at_hand(out_dir, name, target, views):
         bpy.data.objects.remove(o)
 
 
-def grip(body, hammer, hand_rest, hand_idle, left_rest):
+def grip(body, hammer, hand_rest, hand_idle, left_rest, dials=None):
     """
     Closes the right hand on the hammer, with the rig at rest: the hammer is laid across the palm
     (GRIP) and the fingers of the open hand are bent round its haft (bake_iron_keeper.py
     close_fist), in the body's own mesh, so every pose has the fist. `hand_rest`: the hand bone's
     matrix at rest; `hand_idle`: its rotation in the idle, which says which side of the hand is the
-    thumb's (the one that is forward when the arm hangs).
+    thumb's (the one that is forward when the arm hangs). `dials`: another figure's GRIP.
+    `left_rest` None: the left hand is left open. Returns the right hand's (palm, fingers, thumb), the ways they face at rest.
     """
+    GRIP = dials or globals()["GRIP"]
     me = body.data
     gi = body.vertex_groups["RightHand"].index
     idx = [v.index for v in me.vertices if any(g.group == gi and g.weight > 0.5 for g in v.groups)]
@@ -253,6 +255,8 @@ def grip(body, hammer, hand_rest, hand_idle, left_rest):
     was = hammer.matrix_world.copy()
     along = (was.to_3x3() @ Vector((0.0, 0.0, 1.0))).normalized()
     palm = was.translation + along * (middle - was.translation).dot(along) - middle
+    if "palm" in GRIP:  # (a sculpt whose hammer does not lie in the palm says which way the palm faces)
+        palm = Vector(GRIP["palm"])
     palm = (palm - fingers * palm.dot(fingers)).normalized()
     thumb = palm.cross(fingers)
     if ((hand_idle @ hand_rest.to_3x3().inverted()) @ thumb).y > 0.0:  # forward is -Y
@@ -300,26 +304,29 @@ def grip(body, hammer, hand_rest, hand_idle, left_rest):
         co = me.vertices[i].co
         q = co - wrist
         k = min(1.0, max(0.0, (q.dot(fingers) - (u0 - 0.01)) / 0.02)) * min(1.0, max(0.0, (q.dot(thumb) - (v0 - 0.01)) / 0.01))
+        if "thumb_palm" in GRIP:  # (a thumb that hangs before the palm, beside a forefinger as far to that side: only what is this far to the palm's side is the thumb)
+            k *= min(1.0, max(0.0, (q.dot(palm) - (GRIP["thumb_palm"] - 0.01)) / 0.01))
         if k > 0.0:
             is_thumb.add(i)
             co[:] = hinge + Matrix.Rotation(sign * math.radians(GRIP["thumb"]) * k, 3, thumb) @ (co - hinge)
     idx = [i for i in idx if i not in is_thumb]
     droop = math.radians(GRIP["droop"])
     want = thumb * math.cos(droop) + fingers * math.sin(droop)
-    radius = max(math.hypot(v.co.x, v.co.y) for v in hammer.data.vertices if abs(v.co.z) < 0.08)
+    radius = GRIP.get("radius") or max(math.hypot(v.co.x, v.co.y) for v in hammer.data.vertices if abs(v.co.z) < 0.08)  # ("radius": for a haft with no vertices along its grip)
     centre, axis = bake.close_fist(me, idx, wrist, palm, wrist + fingers * 0.1 + want * 10.0, radius - GRIP["in"])
     zs = [v.co.z for v in hammer.data.vertices]
     print(f"  hammer: its own z runs {min(zs):.3f} to {max(zs):.3f}")
     # The other hand: the same fist, mirrored, on a thin grip across the palm.
-    li = body.vertex_groups["LeftHand"].index
-    lidx = [v.index for v in me.vertices if any(g.group == li and g.weight > 0.5 for g in v.groups)]
-    lpts = [me.vertices[i].co for i in lidx]
-    lfar = sorted(lpts, key=lambda q: (q - left_rest.translation).length)[-max(1, len(lpts) // 10):]
-    lfingers = (sum(lfar, Vector()) / len(lfar) - left_rest.translation).normalized()
-    lpalm = Vector((-palm.x, palm.y, palm.z))
-    lpalm = (lpalm - lfingers * lpalm.dot(lfingers)).normalized()
-    bake.close_fist(me, lidx, left_rest.translation, lpalm, left_rest.translation + lfingers * 0.1 + lpalm.cross(lfingers) * 10.0, LEFT_GRIP)
-    print(f"  left fist: {len(lidx)} hand vertices")
+    if left_rest is not None:
+        li = body.vertex_groups["LeftHand"].index
+        lidx = [v.index for v in me.vertices if any(g.group == li and g.weight > 0.5 for g in v.groups)]
+        lpts = [me.vertices[i].co for i in lidx]
+        lfar = sorted(lpts, key=lambda q: (q - left_rest.translation).length)[-max(1, len(lpts) // 10):]
+        lfingers = (sum(lfar, Vector()) / len(lfar) - left_rest.translation).normalized()
+        lpalm = Vector((-palm.x, palm.y, palm.z))
+        lpalm = (lpalm - lfingers * lpalm.dot(lfingers)).normalized()
+        bake.close_fist(me, lidx, left_rest.translation, lpalm, left_rest.translation + lfingers * 0.1 + lpalm.cross(lfingers) * 10.0, LEFT_GRIP)
+        print(f"  left fist: {len(lidx)} hand vertices")
     me.update()
     x = (fingers - axis * fingers.dot(axis)).normalized()  # the head's long axis: in the plane of a swing
     to = Matrix((x, axis.cross(x), axis)).transposed().to_4x4()
@@ -329,9 +336,11 @@ def grip(body, hammer, hand_rest, hand_idle, left_rest):
     if "--hands" in bake.ARGV:
         out = bake.ARGV[bake.ARGV.index("--hands") + 1]
         look_at_hand(out, "fist-right", centre, {"palm": palm, "back": -palm, "thumb": thumb, "little": -thumb, "tips": fingers + palm * 0.3})
-        look_at_hand(out, "fist-left", left_rest.translation + lfingers * 0.1, {"palm": lpalm, "back": -lpalm, "thumb": lpalm.cross(lfingers), "little": -lpalm.cross(lfingers)})
+        if left_rest is not None:
+            look_at_hand(out, "fist-left", left_rest.translation + lfingers * 0.1, {"palm": lpalm, "back": -lpalm, "thumb": lpalm.cross(lfingers), "little": -lpalm.cross(lfingers)})
         raise SystemExit
     print(f"  grip: {len(idx)} hand vertices, haft radius {radius:.3f}, the fist {(centre - wrist).length:.3f} from the wrist")
+    return palm, fingers, thumb
 
 
 def low_body(body, tris, hand_bones=HAND_BONES):

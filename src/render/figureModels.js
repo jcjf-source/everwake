@@ -67,7 +67,7 @@ function geometryFromGlb(data, look = null) {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
   geo.setAttribute('aMat', new THREE.BufferAttribute(data.mat, 2, true));
   geo.setAttribute('aGlow', new THREE.BufferAttribute(data.glow, 1, true));
-  // Other poses of the model (the wanderer's, the Stair-warden's, the Hound's and the adder's: `STANCES`): morph targets, each how far a vertex moves.
+  // Other poses of the model (the wanderer's, the Stair-warden's, the keepers', the Hound's, the adder's and the beasts': `STANCES`): morph targets, each how far a vertex moves.
   if (data.morphs) {
     geo.morphAttributes.position = data.morphs.map((m) => new THREE.BufferAttribute(m.delta, 3));
     geo.morphTargetsRelative = true;
@@ -265,8 +265,9 @@ export const ORBIT = Object.freeze({ x: 0.019, z: -0.018, rate: -1.047, bob: 0.0
  *    the sculpt's own walk carries it in a round (model units; the bake prints it).
  *  - `run`: a run, as `walk`: a figure's `walk.run` (0…1) is how much of its going is the run's poses in
  *    place of the walk's, at the same point of the round;
- *  - `wrap`: a track that ends standing again (the wanderer's blow: wound up, struck, recovered) is gone
- *    round, not gone back along: past `wrapFrom` on it the figure goes on to `wrap`, which is 0 again.
+ *  - `wrap`: a track that ends standing again (the wanderer's blow, the Iron-keeper's, the Hound's and the skeleton's: wound up, struck,
+ *    recovered) is gone round, not gone back along: past `wrapFrom` on it the figure goes on to `wrap`,
+ *    which is 0 again.
  */
 export const STANCES = Object.freeze({
   stairWarden: Object.freeze({
@@ -278,8 +279,29 @@ export const STANCES = Object.freeze({
   // The Thorn-keeper: −1 a step forward behind its shield; 1 its spear up beside the head and levelled at the
   // wanderer, lifted there through `up1` to `up3` (tools/blender/bake_thorn_keeper.py prints this line).
   thornKeeper: Object.freeze({ track: Object.freeze([[-1, 'block'], [0, null], [0.25, 'up1'], [0.5, 'up2'], [0.75, 'up3'], [1, 'aim']]), sway: 'sway', swaySeconds: 6, ease: 7 }),
-  // The adder lies coiled and idles (tools/blender/bake_adder.py prints this line).
-  adder: Object.freeze({ track: Object.freeze([[0, null]]), sway: 'sway', swaySeconds: 4.8, ease: 7 }),
+  // The Iron-keeper (tools/blender/bake_iron_keeper.py prints this line) stands behind its shield, which is planted
+  // on the ground with its left hand on top: −1 down behind it, the shield drawn square before the body; 0 to 1 its
+  // hammer lifted over the shoulder (`windup`: it holds there while it means to strike); 1 to 2 the blow, a step
+  // past the shield and the hammer brought down (`strike`); 2 to 3 back to standing. Past `wrapFrom` the blow is
+  // under way and goes on round (figurePlace.js `ENEMY_BLOWS` asks for it as the keeper lunges).
+  ironKeeper: Object.freeze({ track: Object.freeze([[-1, 'block'], [0, null], [0.25, 'up1'], [0.5, 'up2'], [0.75, 'up3'], [1, 'windup'], [1.25, 'swing1'], [1.5, 'swing2'], [1.75, 'swing3'], [2, 'strike'], [2.5, 'recover'], [3, null]]), wrap: 3, wrapFrom: 1.1, sway: 'sway', swaySeconds: 5.5, ease: 10 }),
+  // The adder lies coiled, idles and fights (tools/blender/bake_adder.py prints this line; its coils never move, only its neck):
+  // −1 its guard, the neck drawn back and down over the coils (`block1`: half way there); 0 to 1 reared up and back, the neck folded
+  // tight behind the head (`windup`: it holds there while it means to bite); 1 to 2 the bite, the neck thrown out straight in front
+  // (`strike`); 2 to 3 back to how it lies. Past `wrapFrom` the bite is under way and goes on round (figurePlace.js `ENEMY_BLOWS`).
+  adder: Object.freeze({ track: Object.freeze([[-1, 'block'], [-0.5, 'block1'], [0, null], [0.5, 'up1'], [1, 'windup'], [1.5, 'swing1'], [2, 'strike'], [2.5, 'recover'], [3, null]]), wrap: 3, wrapFrom: 1.1, sway: 'sway', swaySeconds: 4.8, ease: 10 }),
+  // The husk (tools/blender/bake_husk.py prints this line) stands behind the Iron-keeper's shield, planted before it, a hand each
+  // side of the middle of its top; the shield never moves. −1 its guard, sunk down behind the shield and leaning into it, the hands
+  // still on it (`block1`: half way there); 0 to 1 the hands lifted off and the arms opened out wide to either side (`windup`: it
+  // holds there while it means to strike); 1 to 2 the blow, the chest thrust forward over the shield and the arms flung wide and back
+  // (`strike`); 2 to 3 the hands back to the shield. Past `wrapFrom` the blow is under way and goes on round.
+  husk: Object.freeze({ track: Object.freeze([[-1, 'block'], [-0.5, 'block1'], [0, null], [0.25, 'up1'], [0.5, 'up2'], [0.75, 'up3'], [1, 'windup'], [1.5, 'swing1'], [2, 'strike'], [2.5, 'recover'], [3, null]]), wrap: 3, wrapFrom: 1.1, sway: 'sway', swaySeconds: 5, ease: 10 }),
+  // The Stone-keeper (tools/blender/bake_stone_keeper.py prints this line) is a stone figure on a pillar that holds a rune slab, its
+  // shield, before it by both sides: only the slab and the arms move, each a block, and it has no idle (it is stone). −1 its guard,
+  // the slab lifted off the plinth and held out in front at arm's length, upright (`block1`: half way there); 0 to 1 the slab heaved
+  // up, its foot swung forward and on up until it is above the head (`windup`: it holds there while it means to strike); 1 to 2 the
+  // blow, the slab swung down in front (`strike`); 2 to 3 back to standing. Past `wrapFrom` the blow is under way and goes on round.
+  stoneKeeper: Object.freeze({ track: Object.freeze([[-1, 'block'], [-0.5, 'block1'], [0, null], [0.2, 'up1'], [0.4, 'up2'], [0.6, 'up3'], [0.8, 'up4'], [1, 'windup'], [1.25, 'swing1'], [1.5, 'swing2'], [1.75, 'swing3'], [2, 'strike'], [2.5, 'recover'], [3, null]]), wrap: 3, wrapFrom: 1.1, ease: 9 }),
   // The wanderer (tools/blender/bake_wanderer.py prints this line): −1 its guard, low, the staff across the body;
   // 0 to 1 its blow, the staff lifted over the shoulder (`windup`) and brought down in front (`strike`), and 1 to 2
   // back to standing; a walk and a run, each once round in eight poses (the right leg under the body and coming
@@ -294,14 +316,38 @@ export const STANCES = Object.freeze({
     walk: Object.freeze({ poses: Object.freeze(['walk0', 'walk1', 'walk2', 'walk3', 'walk4', 'walk5', 'walk6', 'walk7']), stride: 0.472 }),
     run: Object.freeze({ poses: Object.freeze(['run0', 'run1', 'run2', 'run3', 'run4', 'run5', 'run6', 'run7']), stride: 0.723 }),
   }),
-  // The Hound stands, idles and walks (tools/blender/bake_hound.py prints this line).
+  // The Hound stands, idles, walks and fights (tools/blender/bake_hound.py prints the track and the walk): −1 its
+  // guard, a short step back with its forearms crossed before its face (`block1`: half way there, so the arms rise
+  // in an arc); 0 to 1 its left arm (the near one in a fight) drawn out wide and back (`windup`: it holds there while it means to strike);
+  // 1 to 2 the blow, a step in and the arm swept wide across the front (`strike`); 2 to 3 back to standing. Past
+  // `wrapFrom` the blow is under way and goes on round (figurePlace.js `ENEMY_BLOWS` asks for it as the Hound lunges).
   hound: Object.freeze({
-    track: Object.freeze([[0, null]]),
+    track: Object.freeze([[-1, 'block'], [-0.5, 'block1'], [0, null], [0.33, 'up1'], [0.67, 'up2'], [1, 'windup'], [1.25, 'swing1'], [1.5, 'swing2'], [1.75, 'swing3'], [2, 'strike'], [2.5, 'recover'], [3, null]]),
+    wrap: 3,
+    wrapFrom: 1.1,
     sway: 'sway',
     swaySeconds: 3.9,
-    ease: 7,
+    ease: 10,
     walk: Object.freeze({ poses: Object.freeze(['walk0', 'walk1', 'walk2', 'walk3', 'walk4', 'walk5', 'walk6', 'walk7']), stride: 0.267 }),
   }),
+  // The wolf, the boar and the bear (tools/blender/bake_wolf.py, bake_boar.py and bake_bear.py each print their line; the poses are
+  // scripted in bake_beast.py). They have no weapon to swing: −1 is the guard, 0 to 1 what each holds while it means to strike,
+  // 1 to 2 the blow, 2 to 3 back to standing; past `wrapFrom` the blow is under way and goes on round (figurePlace.js `ENEMY_BLOWS`).
+  // The wolf: fallen back onto its haunches, head low and ears flat; gathered to spring, low in front; a lurch forward off its fore
+  // feet with its jaws open.
+  wolf: Object.freeze({ track: Object.freeze([[-1, 'block'], [-0.5, 'block1'], [0, null], [0.5, 'up1'], [1, 'windup'], [1.5, 'swing1'], [2, 'strike'], [2.5, 'recover'], [3, null]]), wrap: 3, wrapFrom: 1.1, sway: 'sway', swaySeconds: 4.2, ease: 10 }),
+  // The boar: a step back with its head down and its tusks forward; its weight back and a fore foot lifted to paw the ground; a
+  // lurch forward with its head thrown up.
+  boar: Object.freeze({ track: Object.freeze([[-1, 'block'], [-0.5, 'block1'], [0, null], [0.5, 'up1'], [1, 'windup'], [1.5, 'swing1'], [2, 'strike'], [2.5, 'recover'], [3, null]]), wrap: 3, wrapFrom: 1.1, sway: 'sway', swaySeconds: 4.6, ease: 10 }),
+  // The bear: on all fours with its head low and turned aside; reared up on its hind legs with its left paw raised (`up1` to `up3`:
+  // it rises in an arc); down forward again with the paw swept down in front.
+  bear: Object.freeze({ track: Object.freeze([[-1, 'block'], [-0.5, 'block1'], [0, null], [0.25, 'up1'], [0.5, 'up2'], [0.75, 'up3'], [1, 'windup'], [1.33, 'swing1'], [1.67, 'swing2'], [2, 'strike'], [2.5, 'recover'], [3, null]]), wrap: 3, wrapFrom: 1.1, sway: 'sway', swaySeconds: 5.2, ease: 10 }),
+  // The skeleton (tools/blender/bake_skeleton.py prints this line) has a sword in its right hand and a round shield in its left:
+  // −1 its guard, a step forward and low, the shield square before the body and the head just over its rim (`block1`: half way
+  // there, so the shield arm rises in an arc); 0 to 1 its sword lifted in front and on up over the right shoulder (`windup`: it
+  // holds there while it means to strike); 1 to 2 the blow, a step in and the sword brought down in front (`strike`); 2 to 3 back
+  // to standing. Past `wrapFrom` the blow is under way and goes on round (figurePlace.js `ENEMY_BLOWS`).
+  skeleton: Object.freeze({ track: Object.freeze([[-1, 'block'], [-0.5, 'block1'], [0, null], [0.25, 'up1'], [0.5, 'up2'], [0.75, 'up3'], [1, 'windup'], [1.25, 'swing1'], [1.5, 'swing2'], [1.75, 'swing3'], [2, 'strike'], [2.5, 'recover'], [3, null]]), wrap: 3, wrapFrom: 1.1, sway: 'sway', swaySeconds: 4.6, ease: 10 }),
 });
 /**
  * How much of each pose a figure at `stance` on a track takes at time `t` (seconds; 0: nothing may
@@ -1220,17 +1266,17 @@ export const MODEL_SCALE = Object.freeze({
  */
 export const MODEL_IDLE = Object.freeze({
   player: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`, and the figure shader's life at rest)
-  wolf: { breath: 0.03, hover: 0 },
+  wolf: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
   hound: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
-  boar: { breath: 0.03, hover: 0 },
-  skeleton: { breath: 0.015, hover: 0 },
+  boar: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
+  skeleton: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
   adder: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
   crows: { breath: 0, hover: 0.04 },
-  bear: { breath: 0.03, hover: 0 },
+  bear: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
   wisp: { breath: 0.03, hover: 0.05 },
-  husk: { breath: 0.01, hover: 0 },
+  husk: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
   stairWarden: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`, `ORBIT`)
-  ironKeeper: { breath: 0.006, hover: 0 },
+  ironKeeper: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
   stoneKeeper: { breath: 0, hover: 0 },
   thornKeeper: { breath: 0.02, hover: 0 },
   fishShoal: { breath: 0, hover: 0.015, spin: 0.55 },
