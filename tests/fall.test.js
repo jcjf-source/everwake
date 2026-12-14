@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FALL, FALL_STILL, FALL_ANGLE, fallPose, fallCamera, fallGloom, fallLength } from '../src/render/fall.js';
+import { FALL, FALL_STILL, FALL_ANGLE, LAMP_OUT, fallPose, fallCamera, fallGloom, fallLength } from '../src/render/fall.js';
 
 test('the figure stands at the start of a fall and lies nearly flat at the end, lamp out', () => {
   const start = fallPose(0);
@@ -15,13 +15,25 @@ test('the figure stands at the start of a fall and lies nearly flat at the end, 
   assert.deepEqual(fallPose(FALL.topple * 3), end);
 });
 
+test('the fall runs once through over the topple, and the lantern goes out as it meets the ground', () => {
+  assert.equal(fallPose(0).t, 0);
+  assert.equal(fallPose(FALL.topple / 2).t, 0.5);
+  assert.equal(fallPose(FALL.topple * 2).t, 1);
+  assert.equal(fallPose(0, FALL_STILL).t, 1);
+  assert.equal(fallPose(FALL.topple * (LAMP_OUT - 0.01)).lamp, true);
+  assert.equal(fallPose(FALL.topple * (LAMP_OUT + 0.01)).lamp, false);
+  // The figure is down before the screen is dark.
+  assert.ok(FALL.topple < FALL.dark && FALL.zoom < FALL.dark);
+});
+
 test('the fall sways back first, then goes forward', () => {
   assert.ok(fallPose(FALL.topple * 0.14).angle < 0);
   assert.ok(fallPose(FALL.topple * 0.7).angle > 0.2);
 });
 
 test('the squash keeps the toppling figure about its own length', () => {
-  for (const ms of [300, 500, 700]) {
+  for (const k of [0.3, 0.5, 0.7]) {
+    const ms = FALL.topple * k;
     const p = fallPose(ms);
     const len = Math.hypot(p.lean * p.sy, p.sy);
     assert.ok(len > 0.75 && len <= 1.0001, `length ${len} at ${ms}`);

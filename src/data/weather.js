@@ -34,9 +34,13 @@ export const MIN_SIGHTING = 2;
  * of 3000), it is clear about 41% of the time, rain 20%, drizzle and fog
  * 15% each and storm 9%, and the weather changes about every 14 turns: a
  * storm lasts some 14 turns, fog 17, a drizzle 6.
+ *
+ * `calmUntil`: before this world turn no weather that takes anything away is out: what would be rain or a
+ * storm is a drizzle, and what would be fog is clear. A new world's first steps are in plain sight.
  */
 export const WEATHER_TUNING = Object.freeze({
   KNOT: 20,
+  calmUntil: 50,
   drizzle: 0.56,
   rain: 0.68,
   storm: 0.86,

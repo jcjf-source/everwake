@@ -16,7 +16,8 @@
  * - A model baked in several poses (figureModels.js `STANCES`) is drawn between them: a figure's
  *   `stance` says where it should be, and it moves there over a moment (`tick`), swaying as it
  *   stands, and a model with a walk goes round its walk's poses as its figure's `walk` says (the
- *   Hound: render/enemyWalk.js; the wanderer, which has a run too: render/gait.js). The poses are
+ *   Hound: render/enemyWalk.js; the wanderer, which has a run too: render/gait.js), and the wanderer,
+ *   defeated, goes down through its fall's (a figure's `fall`: render/fall.js). The poses are
  *   morph targets: one set of weights for the model, so every figure of it stands alike (there is
  *   one Stair-warden, one wanderer). The shader's own moves are made on the model as it stands, and
  *   the pose is added after. The Stair-warden's rune stones circle its head (`ORBIT`).
@@ -156,6 +157,13 @@ export function createFigures(scene, uniforms) {
   const lamp = new THREE.PointLight(0xffc27a, 0, LAMP_REACH, 2);
   let lampPower = 0;
   scene.add(lamp);
+  // Fixed pool of local point lights for interior braziers, glowing crystals and altars (parked at 0 when unused).
+  const LOCAL_LIGHTS = 4;
+  const locals = Array.from({ length: LOCAL_LIGHTS }, () => {
+    const light = new THREE.PointLight(0xffb86c, 0, 3.2, 2);
+    scene.add(light);
+    return { light, power: 0 };
+  });
 
   /** @type {Map<string, Pool>} */
   const pools = new Map();
@@ -167,7 +175,11 @@ export function createFigures(scene, uniforms) {
       // A model with poses (STANCES; the built stand-in has none): where it is on its track, where it is going, how fast,
       // and how much of each pose it last took. (Every look of the wanderer is the one model, 'player'.)
       const spec = STANCES[key.split(':')[0]];
-      if (spec && geo.userData.morphs) pool.stance = { spec, names: geo.userData.morphs, at: 0, to: 0, speed: 0, w: {}, lantern: geo.userData.lanternMoves ?? null };
+      // (`falls`: it has a fall of its own; `fall`: how far through it the figure drawn is, or null.)
+      if (spec && geo.userData.morphs) {
+        const names = geo.userData.morphs;
+        pool.stance = { spec, names, at: 0, to: 0, speed: 0, w: {}, lantern: geo.userData.lanternMoves ?? null, falls: !!spec.fall && spec.fall.poses.every((p) => names.includes(p)), fall: null };
+      }
       pools.set(key, pool);
     }
     return pool;
@@ -183,8 +195,9 @@ export function createFigures(scene, uniforms) {
    */
   function fill(figures, lampAs = null) {
     lamp.distance = lampAs?.reach ? (lampAs.reach + 0.6) * HEX_STEP : LAMP_REACH;
-    for (const pool of pools.values()) { pool.begin(); if (pool.stance) pool.stance.walk = null; }
+    for (const pool of pools.values()) { pool.begin(); if (pool.stance) { pool.stance.walk = null; pool.stance.fall = null; } }
     let lampOn = false;
+    const litProps = [];
     // The player is drawn in the look chosen (render/wandererLook.js): a model of its own for each look.
     const look = wandererColours();
     for (const f of figures) {
@@ -193,8 +206,10 @@ export function createFigures(scene, uniforms) {
       const b = f.bright;
       // A pose (figurePlace.js battleFigures): a stretch along and up, a tint and a lean.
       const [tr, tg, tb] = f.tint ?? WHITE;
-      const i = pool.add(f.x, f.y, f.z, k * (f.sx ?? 1), k * (f.sy ?? 1), k, f.turn, b * tr, b * tg, b * tb, f.veil, f.lean ?? 0);
-      if (pool.stance) { pool.stance.to = f.stance ?? 0; pool.stance.walk = f.walk ?? null; }
+      // A fall (render/fall.js): a model with a fall of its own goes down in its poses, and is not also tipped and squashed.
+      const falls = f.fall != null && !!pool.stance?.falls;
+      const i = pool.add(f.x, f.y, f.z, k * (f.sx ?? 1), falls ? k : k * (f.sy ?? 1), k, f.turn, b * tr, b * tg, b * tb, f.veil, falls ? 0 : f.lean ?? 0);
+      if (pool.stance) { pool.stance.to = f.stance ?? 0; pool.stance.walk = f.walk ?? null; pool.stance.fall = falls ? f.fall : null; }
       // (Packed two to an attribute: a vertex shader has few to spare.)
       pool.x.aLit[i * 2] = f.lit;
       pool.x.aLit[i * 2 + 1] = f.key === 'player' ? f.rest ?? 1 : 0;
@@ -206,6 +221,7 @@ export function createFigures(scene, uniforms) {
       pool.x.aSwing[i * 4 + 1] = f.swing?.side ?? 0;
       pool.x.aSwing[i * 4 + 2] = f.trail?.back ?? 0;
       pool.x.aSwing[i * 4 + 3] = f.trail?.side ?? 0;
+      if (f.light && f.lit > 0) litProps.push(f);
       if (f.lamp && !lampOn) {
         // The lantern's place, turned with the figure (Pool.add's turn), carried with the hand in the pose
         // the model is in (as it last was drawn: `tick`), and swung on its handle.
@@ -224,6 +240,25 @@ export function createFigures(scene, uniforms) {
     }
     lampPower = lampOn ? LAMP_POWER * (lampAs?.power ?? 1) : 0;
     lamp.intensity = lampPower;
+    // Assign the nearest local point lights (braziers, crystals, altars) to the fixed light pool.
+    if (litProps.length > LOCAL_LIGHTS && lampOn) {
+      const lx = lamp.position.x; const lz = lamp.position.z;
+      litProps.sort((a, b) => ((a.x - lx) ** 2 + (a.z - lz) ** 2) - ((b.x - lx) ** 2 + (b.z - lz) ** 2));
+    }
+    for (let j = 0; j < LOCAL_LIGHTS; j++) {
+      const f = litProps[j];
+      const slot = locals[j];
+      if (f) {
+        slot.light.position.set(f.x, f.y + (f.light.y ?? 0.45), f.z);
+        slot.light.color.setHex(f.light.color ?? 0xffb86c);
+        slot.light.distance = (f.light.reach ?? 2.2) * HEX_STEP;
+        slot.power = (f.light.power ?? 1.8) * Math.min(1, f.lit);
+        slot.light.intensity = slot.power;
+      } else {
+        slot.power = 0;
+        slot.light.intensity = 0;
+      }
+    }
     for (const pool of pools.values()) pool.end();
   }
 
@@ -233,10 +268,14 @@ export function createFigures(scene, uniforms) {
    * and a model with poses moves towards the stance asked of it (a spring with no bounce: it starts and
    * stops gently) and sways. With nothing allowed to move it is in its stance at once. A track that wraps
    * (the wanderer's blow) is gone round: once the blow is under way it goes on through the strike and the
-   * recovery to standing, whatever is asked meanwhile.
+   * recovery to standing, whatever is asked meanwhile. A figure that falls is as far through its fall as it is told, at once.
    */
   function tick(t) {
     lamp.intensity = lampPower * Math.max(0, 1 + LAMP_WAVER * (t ? flicker(t) : 0));
+    for (let j = 0; j < LOCAL_LIGHTS; j++) {
+      const slot = locals[j];
+      if (slot.power > 0) slot.light.intensity = slot.power * Math.max(0, 1 + 0.22 * (t ? flicker(t + j * 1.7) : 0));
+    }
     const dt = t && tickAt !== null ? Math.min(0.1, Math.max(0, t - tickAt)) : 0;
     tickAt = t || null;
     for (const pool of pools.values()) {
@@ -251,7 +290,7 @@ export function createFigures(scene, uniforms) {
         st.at += st.speed * h;
         if (wrap && st.at > wrap - 0.02) { st.at = 0; st.speed = 0; }
       }
-      const w = stanceWeights(st.spec, st.at, t, st.walk);
+      const w = stanceWeights(st.spec, st.at, t, st.walk, st.fall);
       st.w = w;
       for (const mesh of [pool.mesh, pool.ghost]) {
         if (mesh?.morphTargetInfluences) st.names.forEach((name, i) => { mesh.morphTargetInfluences[i] = w[name] ?? 0; });

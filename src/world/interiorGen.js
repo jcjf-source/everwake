@@ -54,6 +54,8 @@ const HEART_OUTER = 0.3;
 const SQUEEZE_CHANCE = 0.6;
 /** How many alcoves are tried for. */
 const ALCOVES = 2;
+/** What an alcove or ruin cell may hold: a salvage stash, a Company note, an unlit brazier/crystal, or a Picks-gated seam. */
+export const NOOK_KINDS = Object.freeze(['cache', 'note', 'light', 'seam']);
 
 const FLOOR = 'caveFloor';
 const ROCK = 'caveWall';
@@ -144,7 +146,9 @@ export function caveInterior(seedNumber, site, rooms) {
     join(past - 1, past + 1, 8);
   }
 
-  // Alcoves: a hex or two of dead end, off a tunnel hex that is not in a chamber.
+  // Alcoves: a hex or two of dead end, off a tunnel hex that is not in a chamber. Each alcove's tip is a nook.
+  const nooks = [];
+  const nookOf = new Map();
   const passage = tunnels.flat().filter((h) => !chamberOf.has(hexKey(h)) && hexKey(h) !== hexKey(mouth));
   for (let i = 0; i < ALCOVES && passage.length; i++) {
     const from = passage[roll(70, i) % passage.length];
@@ -154,8 +158,23 @@ export function caveInterior(seedNumber, site, rooms) {
     const solid = (h) => inside(h) && !floor.has(hexKey(h)) && hexNeighbors(h).every((n) => hexKey(n) === hexKey(from) || !floor.has(hexKey(n)));
     if (!solid(one)) continue;
     cut(one);
+    let tip = one;
     const two = hex(one.q + d.q, one.r + d.r);
-    if (chance(72, i) < 0.5 && inside(two) && hexNeighbors(two).every((n) => hexKey(n) === hexKey(one) || !floor.has(hexKey(n)))) cut(two);
+    if (chance(72, i) < 0.5 && inside(two) && hexNeighbors(two).every((n) => hexKey(n) === hexKey(one) || !floor.has(hexKey(n)))) {
+      cut(two);
+      tip = two;
+    }
+    const at = Object.freeze(hex(tip.q, tip.r));
+    const idx = nooks.length;
+    nookOf.set(hexKey(at), idx);
+    nooks.push(Object.freeze({ index: idx, at, kind: NOOK_KINDS[roll(73, i) % NOOK_KINDS.length] }));
+  }
+  // If no dead-end alcove was carved, tuck one nook into a tunnel bend so every cave has something off the main beats.
+  if (!nooks.length && passage.length) {
+    const pick = passage[roll(74) % passage.length];
+    const at = Object.freeze(hex(pick.q, pick.r));
+    nookOf.set(hexKey(at), 0);
+    nooks.push(Object.freeze({ index: 0, at, kind: NOOK_KINDS[roll(75) % NOOK_KINDS.length] }));
   }
 
   const cells = Object.freeze(hexesInRange(ORIGIN, radius).map(Object.freeze));
@@ -183,8 +202,10 @@ export function caveInterior(seedNumber, site, rooms) {
     isWalkable: (h) => has(h) && isFloor(h),
     mouth,
     chambers: Object.freeze(chambers),
+    nooks: Object.freeze(nooks),
     links: Object.freeze(links),
     chamberAt: (h) => chamberOf.get(hexKey(h)) ?? -1,
+    nookAt: (h) => nookOf.get(hexKey(h)) ?? -1,
   });
 }
 
@@ -272,13 +293,30 @@ export function ruinInterior(seedNumber, site, rooms, { ring = [], great = false
   const piers = great ? [step(heartAt, (up + 1) % 6), step(heartAt, (up + 4) % 6)].map(hexKey) : [];
   chambers.push(room(rooms - 1, heartAt, hexesInRange(heartAt, great ? 2 : 1).filter((h) => !piers.includes(hexKey(h))), true));
 
-  // A cell under each wall left over: off the court, three hexes, and no way on.
+  // A cell under each wall left over: off the court, three hexes, and no way on. Its tip is a nook.
+  const nooks = [];
+  const nookOf = new Map();
   for (const k of walls) {
     if (k === down || k === up || wings.includes(k)) continue;
     const end = step(court, k, 3);
+    const tip = step(end, (k + (roll(3, k) % 2 ? 1 : 5)) % 6);
     cut(step(court, k, 2));
     cut(end);
-    cut(step(end, (k + (roll(3, k) % 2 ? 1 : 5)) % 6));
+    cut(tip);
+    const at = Object.freeze(hex(tip.q, tip.r));
+    const idx = nooks.length;
+    nookOf.set(hexKey(at), idx);
+    nooks.push(Object.freeze({ index: idx, at, kind: NOOK_KINDS[roll(4, k) % NOOK_KINDS.length] }));
+  }
+  // If every wall became a wing (no side cell), place a nook on a quiet edge of the court.
+  if (!nooks.length) {
+    const edges = hexNeighbors(court).filter((h) => hexDistance(h, mouth) > 2);
+    if (edges.length) {
+      const pick = edges[roll(5) % edges.length];
+      const at = Object.freeze(hex(pick.q, pick.r));
+      nookOf.set(hexKey(at), 0);
+      nooks.push(Object.freeze({ index: 0, at, kind: NOOK_KINDS[roll(6) % NOOK_KINDS.length] }));
+    }
   }
 
   // Which rooms open on which: the court (-1) on every room it touches, and rooms on each other.
@@ -313,8 +351,10 @@ export function ruinInterior(seedNumber, site, rooms, { ring = [], great = false
     /** The middle of the court. */
     court: Object.freeze(court),
     chambers: Object.freeze(chambers),
+    nooks: Object.freeze(nooks),
     links: Object.freeze(links),
     chamberAt: (h) => chamberOf.get(hexKey(h)) ?? -1,
+    nookAt: (h) => nookOf.get(hexKey(h)) ?? -1,
   });
 }
 

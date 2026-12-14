@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Everwake — In-Game 3D Model Showcase</title>
-<link rel="stylesheet" href="../../../../css/tokens.css">
+<link rel="stylesheet" href="../../css/tokens.css">
 <style>
   *, *::before, *::after { box-sizing: border-box; }
 
@@ -673,6 +673,14 @@
         <div class="stance-readout" id="ins-pace-readout"></div>
       </div>
 
+      <!-- A model with a fall of its own (figureModels.js STANCES `fall`: the wanderer's death, render/fall.js). -->
+      <div class="inspector-stance" id="inspector-fall" hidden>
+        <div class="inspector-section-title">Fall</div>
+        <button class="pill-btn" id="ins-fall" type="button" title="Play its death, at the pace the game does when the wanderer is defeated; press again to stand it up">Fall</button>
+        <input type="range" id="ins-fall-at" min="0" max="1" step="0.005" value="0" aria-label="How far through the fall">
+        <div class="stance-readout" id="ins-fall-readout"></div>
+      </div>
+
       <div class="inspector-look" id="inspector-look" hidden>
         <div class="inspector-section-title">Wanderer Look</div>
         <div class="look-group">
@@ -689,13 +697,14 @@
 </div>
 
 <script type="module">
-import * as THREE from '../../../../src/vendor/three.module.min.js';
-import { buildModel, MODEL_KEYS, MODEL_SCALE, MODEL_IDLE, ORBIT, STANCES, stanceWeights } from '../../../../src/render/figureModels.js';
-import { playerWalk } from '../../../../src/render/figurePlace.js';
-import { createGait, DEFAULT_MOVE_STYLE, GAIT } from '../../../../src/render/gait.js';
-import { createEnemyWalks, WALKERS } from '../../../../src/render/enemyWalk.js';
-import { SWING_PIVOT } from '../../../../src/render/figureModels.js';
-import { CLOAKS, LANTERNS, DEFAULT_WANDERER } from '../../../../src/data/wanderer.js';
+import * as THREE from '../../src/vendor/three.module.min.js';
+import { buildModel, MODEL_KEYS, INTERIOR_MODEL_KEYS, MODEL_SCALE, MODEL_IDLE, ORBIT, STANCES, stanceWeights } from '../../src/render/figureModels.js';
+import { playerWalk } from '../../src/render/figurePlace.js';
+import { FALL } from '../../src/render/fall.js';
+import { createGait, DEFAULT_MOVE_STYLE, GAIT } from '../../src/render/gait.js';
+import { createEnemyWalks, WALKERS } from '../../src/render/enemyWalk.js';
+import { SWING_PIVOT } from '../../src/render/figureModels.js';
+import { CLOAKS, LANTERNS, DEFAULT_WANDERER } from '../../src/data/wanderer.js';
 
 /* ---------- Catalog Metadata ---------- */
 
@@ -706,6 +715,7 @@ const CATEGORIES = [
   { id: 'sites', label: 'Sites & Ruins', desc: 'Points of interest, passes, ruins, camps, chests, and waystones' },
   { id: 'anomalies', label: 'Anomalies', desc: 'Anomaly fields and their four regional hearts' },
   { id: 'sanctuary', label: 'Sanctuary', desc: 'Sanctuary grounds, arch, standing stones, and brazier' },
+  { id: 'interiors', label: 'Interiors', desc: 'Cave and ruin interior props, light sources, room tells, and alcove nooks' },
   { id: 'resources', label: 'Resource Nodes', desc: 'Gathering spots with variants (A/B/C) and depleted states' },
 ];
 
@@ -722,6 +732,9 @@ const KEY_CATEGORY = {
   anomalyHollowLight: 'anomalies', anomalyMirefog: 'anomalies',
   sanctuary: 'sanctuary', sanctuaryArch: 'sanctuary',
   sanctuaryStones: 'sanctuary', sanctuaryBrazier: 'sanctuary',
+  caveCrystal: 'interiors', stalagmite: 'interiors', bonePile: 'interiors',
+  ruinBrazier: 'interiors', interiorAltar: 'interiors', interiorArch: 'interiors',
+  salvageStash: 'interiors', crackedSeam: 'interiors', companyNote: 'interiors',
   looseStone: 'resources', looseStoneB: 'resources', looseStoneC: 'resources', looseStoneTaken: 'resources',
   herbPatch: 'resources', herbPatchB: 'resources', herbPatchC: 'resources', herbPatchCut: 'resources',
   berryBushes: 'resources', berryBushesB: 'resources', berryBushesC: 'resources', berryBushesBare: 'resources',
@@ -761,6 +774,15 @@ const NICE_NAMES = {
   sanctuaryArch: 'Sanctuary Arch',
   sanctuaryStones: 'Sanctuary Stones',
   sanctuaryBrazier: 'Sanctuary Brazier',
+  caveCrystal: 'Cave Crystal',
+  stalagmite: 'Stalagmite',
+  bonePile: 'Bone Pile',
+  ruinBrazier: 'Ruin Brazier',
+  interiorAltar: 'Interior Altar',
+  interiorArch: 'Interior Arch',
+  salvageStash: 'Salvage Stash',
+  crackedSeam: 'Cracked Seam',
+  companyNote: 'Company Note',
   looseStone: 'Loose Stone',
   looseStoneB: 'Loose Stone (B)',
   looseStoneC: 'Loose Stone (C)',
@@ -839,17 +861,20 @@ const state = {
   // The models that can walk are walking (the cards and the inspector alike), at this share of the game's pace.
   walk: false,
   walkRate: 1,
+  // The inspected model's fall: how far through it is (0…1; null: it stands), and when it began to play (ms; null: held where it is).
+  fall: null,
+  fallFrom: null,
 };
 
 /**
  * Puts a mesh of model `key` in `stance` at time `t` (0: no sway), if the model has poses:
  * the weights the game gives it (figureModels.js stanceWeights).
  */
-function applyStance(mesh, key, stance, t, walk = null) {
+function applyStance(mesh, key, stance, t, walk = null, fall = null) {
   const spec = STANCES[key];
   const names = mesh?.geometry.userData.morphs;
   if (!spec || !names || !mesh.morphTargetInfluences) return;
-  const w = stanceWeights(spec, stance, t, walk);
+  const w = stanceWeights(spec, stance, t, walk, fall);
   names.forEach((name, i) => { mesh.morphTargetInfluences[i] = w[name] ?? 0; });
 }
 
@@ -1045,7 +1070,7 @@ const sharedLit = { value: 1 };
 const sharedTime = { value: 0 };
 const sharedMat = createFigureMaterial(sharedLit, sharedTime, false);
 
-const entries = MODEL_KEYS.map((key) => {
+const entries = [...MODEL_KEYS, ...INTERIOR_MODEL_KEYS].map((key) => {
   const buildKey = key === 'player' ? `player:${state.cloak}:${state.lantern}` : key;
   const geo = buildModel(buildKey);
   const stats = geometryStats(geo);
@@ -1384,6 +1409,7 @@ function renderGallery() {
             ${entry.stats.hasGlow ? '<span class="mini-tag glow">glow</span>' : ''}
             ${idleTags.length ? `<span class="mini-tag idle">${idleTags.join('/')}</span>` : ''}
             ${walks ? '<span class="mini-tag walk">walk</span>' : ''}
+            ${STANCES[entry.key]?.fall ? '<span class="mini-tag walk">fall</span>' : ''}
           </span>
         </div>
       `;
@@ -1455,6 +1481,7 @@ function loadInspectorModel(key, resetCamera = true) {
   insKeyEl.textContent = key === 'player' ? `player:${state.cloak}:${state.lantern}` : key;
   insLookWrap.hidden = key !== 'player';
   showStance(key);
+  showFall(key);
   insWalkWrap.hidden = !walksOf(key);
 
   const list = visibleEntries.length ? visibleEntries : entries;
@@ -1525,6 +1552,49 @@ insStanceSlider.addEventListener('input', () => {
   state.stanceTo = null;
   state.stanceSpeed = 0;
   describeStance();
+});
+
+/* ---------- Fall (a model with a death of its own: the wanderer) ---------- */
+
+const insFallWrap = document.getElementById('inspector-fall');
+const insFallBtn = document.getElementById('ins-fall');
+const insFallAt = document.getElementById('ins-fall-at');
+const insFallReadout = document.getElementById('ins-fall-readout');
+
+/** How far through the fall it is and the poses that is made of, under the slider. */
+function describeFall() {
+  const spec = STANCES[state.inspectorKey];
+  if (!spec?.fall) return;
+  const at = state.fall ?? 0;
+  const parts = Object.entries(stanceWeights(spec, 0, 0, null, at)).map(([name, k]) => `${name} ${Math.round(k * 100)}%`);
+  insFallReadout.textContent = state.fall === null
+    ? `Standing \u00b7 the fall takes ${(FALL.topple / 1000).toFixed(1)} s in the game`
+    : `${(at * FALL.topple / 1000).toFixed(2)} s of ${(FALL.topple / 1000).toFixed(1)} \u00b7 ${parts.length ? parts.join(' + ') : 'standing'}`;
+  insFallAt.value = String(at);
+  insFallBtn.classList.toggle('on', state.fall !== null);
+  insFallBtn.textContent = state.fall === null ? 'Fall' : 'Stand up';
+}
+
+/** Shows the fall controls for a model whose pack has a fall (standing, to begin with), and hides them for any other. */
+function showFall(key) {
+  const poses = STANCES[key]?.fall?.poses;
+  const names = entryByKey.get(key)?.geo.userData.morphs;
+  insFallWrap.hidden = !(poses && names && poses.every((p) => names.includes(p)));
+  state.fall = null;
+  state.fallFrom = null;
+  describeFall();
+}
+
+// The button plays it through at the game's pace and leaves it lying; pressed again, it stands up.
+insFallBtn.addEventListener('click', () => {
+  if (state.fall === null) { state.fall = 0; state.fallFrom = performance.now(); } else { state.fall = null; state.fallFrom = null; }
+  describeFall();
+});
+// Dragging the slider holds the model exactly there.
+insFallAt.addEventListener('input', () => {
+  state.fall = Number(insFallAt.value);
+  state.fallFrom = null;
+  describeFall();
 });
 
 function openInspector(key) {
@@ -1777,9 +1847,17 @@ function animate(now) {
         if (Math.abs(state.stanceTo - state.stance) < 0.002 && Math.abs(state.stanceSpeed) < 0.01) { state.stance = state.stanceTo; state.stanceTo = null; state.stanceSpeed = 0; }
         describeStance();
       }
+      // A fall plays once through at the game's pace (render/fall.js FALL.topple), and holds at the end.
+      if (state.fall !== null && state.fallFrom !== null) {
+        state.fall = Math.min(1, (performance.now() - state.fallFrom) / FALL.topple);
+        if (state.fall >= 1) state.fallFrom = null;
+        describeFall();
+      }
+      const falling = state.fall !== null && !insFallWrap.hidden;
       for (const mesh of [insMesh, insWireMesh]) {
-        applyStance(mesh, entry.key, state.stance, state.insIdle ? t : 0, entry.key === 'player' ? walkers.player : walkers.walks.get(entry.key) ?? null);
-        placeMesh(mesh, entry.stats.center, entry.key === 'player' ? walkers.pose : null);
+        // (Falling, it takes its fall's poses and nothing else: no walk, and no carriage.)
+        applyStance(mesh, entry.key, state.stance, state.insIdle ? t : 0, falling ? null : entry.key === 'player' ? walkers.player : walkers.walks.get(entry.key) ?? null, falling ? state.fall : null);
+        placeMesh(mesh, entry.stats.center, entry.key === 'player' && !falling ? walkers.pose : null);
       }
       if (state.insSpin && !insDrag) insYaw += dt * 0.55;
       insPivot.rotation.y = insYaw;

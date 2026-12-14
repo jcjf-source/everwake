@@ -385,11 +385,11 @@ test('the sanctuary occupies 7 hexes: its central plaza plus six surrounding arc
   for (const h of ringHexes) assert.ok(cleared.has(h), `neighbour ${h} cleared`);
 });
 
-test('the wanderer is baked in poses: its idle, a walk and a run once round, its guard and its blow', () => {
+test('the wanderer is baked in poses: its idle, a walk and a run once round, its guard, its blow and its fall', () => {
   const spec = STANCES.player;
   const geo = buildModel('player:moss:amber');
   const names = geo.userData.morphs;
-  const wanted = [spec.sway, ...spec.track.map(([, name]) => name).filter(Boolean), ...spec.walk.poses, ...spec.run.poses];
+  const wanted = [spec.sway, ...spec.track.map(([, name]) => name).filter(Boolean), ...spec.walk.poses, ...spec.run.poses, ...spec.fall.poses];
   for (const name of wanted) assert.ok(names.includes(name), `the pack has the pose ${name}`);
   assert.equal(names.length, wanted.length, 'and no other');
   const pose = (name) => geo.morphAttributes.position[names.indexOf(name)];
@@ -455,6 +455,36 @@ test('the wanderer is baked in poses: its idle, a walk and a run once round, its
   assert.deepEqual(stanceWeights(spec, 0), {}, 'standing');
   assert.deepEqual(stanceWeights(spec, spec.wrap), {}, 'and standing again past the blow');
   assert.deepEqual(stanceWeights(spec, 1.25), { strike: 0.5, recover: 0.5 });
+  // The fall: every pose on the ground; on its knees by the middle, and at the end lying low, forward of where it stood,
+  // the staff and the lantern down with it. Each pose is a step on from the one before.
+  const falls = spec.fall.poses;
+  assert.equal(falls.length, 16);
+  for (const name of falls) assert.ok(Math.abs(at(name).min.y) < 0.01, `${name} is on the ground`);
+  const kneels = at(falls[9]);
+  const lies = at(falls.at(-1));
+  assert.ok(lies.max.y < 0.3, `fallen, it lies low (${lies.max.y.toFixed(3)})`);
+  assert.ok(lies.max.x > stand.max.x + 0.3, 'forward of where it stood');
+  const hood = (name) => {
+    // (The hood: the top of the standing figure's body, not its staff or its lantern.)
+    const p = pose(name);
+    let sum = 0;
+    let count = 0;
+    for (let i = 0; i < p.count; i++) {
+      if (geo.attributes.aSoft.getY(i) <= 0) continue;
+      sum += geo.attributes.position.getY(i) + p.getY(i);
+      count++;
+    }
+    return sum / count;
+  };
+  assert.ok(hood(falls[9]) < hood(falls[0]) - 0.1 && hood(falls[9]) > hood(falls.at(-1)) + 0.2, 'on its knees between standing and lying');
+  assert.ok(kneels.max.y > 0.55, 'and still leaning on its staff');
+  // Through the fall it takes only the fall's poses: standing at 0, the last of them at 1.
+  assert.deepEqual(stanceWeights(spec, 0, 0, null, 0), {}, 'standing as the fall begins');
+  assert.deepEqual(stanceWeights(spec, PLAYER_STANCE.guard, 3, { phase: 0.25, amount: 1 }, 1), { fall16: 1 }, 'down, whatever else is asked');
+  assert.deepEqual(stanceWeights(spec, 0, 0, null, 0.5 / 16), { fall1: 0.5 });
+  assert.deepEqual(stanceWeights(spec, 0, 0, null, 8.25 / 16), { fall8: 0.75, fall9: 0.25 });
+  assert.deepEqual(stanceWeights(spec, 0, 0, null, 7), { fall16: 1 }, 'and no further');
+  assert.deepEqual(stanceWeights(STANCES.hound, 0, 0, null, 0.5), {}, 'a model with no fall of its own takes none');
   // The lantern's light goes with the lantern: forward with the right leg, back with the left.
   const moves = geo.userData.lanternMoves;
   for (const name of names) assert.equal(moves[name].length, 3);

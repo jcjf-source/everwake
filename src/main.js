@@ -797,8 +797,8 @@ async function boot() {
         usable: falling ? [] : options.filter((x) => x.kind === 'interact').map((x) => x.o.at),
         enemies: cave ? [] : enemiesNow(now),
         walked: debugWalked ? sp.memory.isWalked : null,
-        // Under ground: the day's light mostly shut out, the unknown as rock, and the lantern the light to see by.
-        ...(cave ? { inside: insideLight(), unknownHeight: tilt.INSIDE_UNKNOWN_HEIGHT, lamp: insideLamp() } : {}),
+        // Under ground: the day's light mostly shut out, the unknown as rock, the lantern the light to see by, and 3D props inside.
+        ...(cave ? { inside: insideLight(), unknownHeight: tilt.INSIDE_UNKNOWN_HEIGHT, lamp: insideLamp(), interiorScene: { layout: cave, chambers: interior.chambersOf(game), nooks: interior.nooksOf(game) } } : {}),
       };
       if (gl) {
         Object.assign(frame, figureArt.mapFigures(frame));
@@ -811,12 +811,13 @@ async function boot() {
         tiltArt.drawTiltOverlays(ctx, frame);
       } else if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, now / 1000, motion, { sway: quality.profile.sway2d });
       else drawGrid(ctx, frame);
-      // Inside: the way out, and the chambers not yet opened, where they have been seen (render/interiorMarks.js).
+      // Inside: the way out, unopened chambers, and unclaimed nooks where they have been seen (render/interiorMarks.js).
       if (cave) {
         const seen = (h) => sp.memory.isKnown(h);
         drawInteriorMarks(ctx, view, [
           ...(seen(cave.mouth) ? [{ at: cave.mouth, kind: 'mouth' }] : []),
           ...interior.chambersOf(game).filter((c) => !c.opened && seen(c.at)).map((c) => ({ at: c.at, kind: c.heart ? 'heart' : 'chamber' })),
+          ...interior.nooksOf(game).filter((n) => !n.claimed && seen(n.at)).map((n) => ({ at: n.at, kind: 'nook' })),
         ]);
       }
     },
@@ -1471,7 +1472,7 @@ async function boot() {
       ui.selected = null;
       // (A chamber opened by the last step says so itself.)
       readoutText = lastEvents.some((x) => x.type === 'chamberEntered') ? clockText.describeEvents(lastEvents)
-        : clockText.withEvents(interiorText.describeInsideHex(caveNow(), interior.chambersOf(game), e.at, { here: true }), lastEvents);
+        : clockText.withEvents(interiorText.describeInsideHex(caveNow(), interior.chambersOf(game), e.at, { here: true, nooks: interior.nooksOf(game) }), lastEvents);
     } else if (e.type === 'stopped') readoutText = interiorText.INSIDE_STOPPED;
     else if (e.type === 'interrupted') readoutText = clockText.describeEvents(lastEvents);
     else if (e.type === 'blocked') {
@@ -1662,7 +1663,7 @@ async function boot() {
     if (!h) readoutText = interiorText.insideHint(insideKind());
     else if (hexEquals(h, inside.position) || !known || !cave.isWalkable(h)) {
       if (known && !cave.isWalkable(h)) ui.noWay = h;
-      readoutText = interiorText.describeInsideHex(cave, interior.chambersOf(game), h, { known, here: hexEquals(h, inside.position) });
+      readoutText = interiorText.describeInsideHex(cave, interior.chambersOf(game), h, { known, here: hexEquals(h, inside.position), nooks: interior.nooksOf(game) });
     } else {
       const way = findPath(inside.position, h, { costOf: (x) => (cave.isWalkable(x) && inside.memory.isKnown(x) ? 1 : Infinity) });
       if (way.found) {

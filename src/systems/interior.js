@@ -81,6 +81,9 @@ import { hexDistance, hexEquals, DIRECTIONS } from '../world/hex.js';
 import { INTERACT_REACH } from './pois.js';
 import { roomsOf, siteEventOf, openScene, chamberRoom, openRoom } from './sites.js';
 import { hasTool } from './tools.js';
+import { takeItems, packFullEvent } from './inventory.js';
+import { settleWake } from './wake.js';
+import { hashInts } from '../core/rng.js';
 import { EVENTS } from '../data/events.js';
 
 /** How far the wanderer sees inside a cave, in hexes: by the light they always carry, and with the Lantern researched. */
@@ -182,7 +185,7 @@ export function enterInterior(game, at) {
   const sight = sightInside(game, layout.kind);
   memory.observeHexes(litFrom(layout, layout.mouth, sight), sight);
   memory.markWalked(layout.mouth);
-  game.interior = { at: copy(at), position: copy(layout.mouth), memory, opened: [] };
+  game.interior = { at: copy(at), position: copy(layout.mouth), memory, opened: [], claimed: [] };
   return { ok: true, events: [{ type: 'interiorEntered', ...placeOf(game, at), rooms: layout.rooms, sight, lantern: hasTool(game, 'lantern') }] };
 }
 
@@ -199,25 +202,82 @@ export function checkInteriorStep(game, to) {
   return { ok: true };
 }
 
+/** Short notes left by the Company in alcoves and side cells (picked by seed). */
+const COMPANY_NOTES = Object.freeze([
+  'Hale’s chalk tally on the stone: “Three doors. Left one held dry wood.”',
+  'A scratched arrow and Corran’s mark: “Do not wake what sleeps in the heart.”',
+  'A folded survey slip wedged in a crack: “The rock here remembers the light.”',
+  'Charcoal initials beside a cold lantern hook: “We came back for the rest, and it was gone.”',
+  'A wax-sealed stub of a ledger page: “Count your steps going in. Count them coming out.”',
+  'Scratched into the lintel: “The wardens built for quiet. Walk softly.”',
+]);
+
+/** Visual tell prop for a chamber's event: 'altar' | 'crystal' | 'bones' | 'chest' | 'camp' | 'brazier'. */
+export function tellOfEvent(id, { heart = false, kind = 'cave' } = {}) {
+  const ev = id ? EVENTS.byId[id] : null;
+  const text = `${id ?? ''} ${ev?.hint ?? ''} ${ev?.title ?? ''}`.toLowerCase();
+  if (/(bone|skull|track|growl|kill|beast|den|skeleton|dead|sentry|guard|claw|fang)/.test(text)) return 'bones';
+  if (/(chest|lock|metal|strongroom|hoard|gold|glint|coin|stash|box|armour|armor)/.test(text)) return 'chest';
+  if (/(camp|ash|hearth|dry|shelter|canvas|company|crate|book)/.test(text)) return 'camp';
+  if (/(glitter|crystal|water|spring|pool|light|glow|mark|paint|galler)/.test(text)) return kind === 'cave' ? 'crystal' : 'altar';
+  if (/(altar|shrine|ward|seal|door|rune|chapel|reliquary|well|pillar)/.test(text)) return 'altar';
+  if (heart) return kind === 'cave' ? 'crystal' : 'altar';
+  return kind === 'cave' ? 'crystal' : 'brazier';
+}
+
+/** Claim a nook just stepped onto (cache, note, light or Picks-gated seam). Returns its events. */
+function claimNook(game, nook) {
+  const inside = game.interior;
+  const layout = insideLayout(game);
+  const place = placeOf(game, inside.at);
+  const roll = hashInts(game.world.seedNumber ?? 0, inside.at.q * 31 + nook.index, inside.at.r, 0x4e00c);
+  if (nook.kind === 'seam' && !hasTool(game, 'picks')) {
+    return [{ type: 'nookLocked', ...place, nook: nook.index, kind: 'seam', tool: 'picks' }];
+  }
+  inside.claimed.push(nook.index);
+  if (nook.kind === 'light') {
+    inside.memory.observeHexes(litFrom(layout, nook.at, 3), 3);
+    const settled = settleWake(game, 1, 'nook');
+    return [{ type: 'nookFound', ...place, nook: nook.index, kind: 'light', found: {}, note: null, lit: true }, ...settled];
+  }
+  if (nook.kind === 'note') {
+    const note = COMPANY_NOTES[roll % COMPANY_NOTES.length];
+    const bundle = roll % 2 === 0 ? { herbs: 1 } : { food: 1 };
+    const { taken, left } = takeItems(game.player.inventory, bundle);
+    const full = packFullEvent(left, inside.at);
+    return [{ type: 'nookFound', ...place, nook: nook.index, kind: 'note', found: taken, note }, ...(full ? [full] : [])];
+  }
+  const bundle = nook.kind === 'seam'
+    ? (roll % 2 === 0 ? { stone: 2, herbs: 1 } : { stone: 2, rations: 1 })
+    : ([{ herbs: 1 }, { food: 1 }, { stone: 1, wood: 1 }][roll % 3]);
+  const { taken, left } = takeItems(game.player.inventory, bundle);
+  const full = packFullEvent(left, inside.at);
+  return [{ type: 'nookFound', ...place, nook: nook.index, kind: nook.kind, found: taken, note: null }, ...(full ? [full] : [])];
+}
+
 /**
  * Step to `to` (checked here too). Stepping into a chamber not yet opened
  * opens it (see the header): its scene is `game.scene` when this returns.
+ * Stepping onto an unclaimed alcove or cell nook claims its find.
  * @returns {{ ok: true, chamber: number, first: boolean, events: object[] } | { ok: false, reason: string }}
- *   `chamber`: the chamber stepped into (its index), or -1; `first`: whether this step opened it; `events`: an
- *   opened chamber's (`interacted` for the first of the cave, then `chamberEntered { at, poi, name, chamber,
- *   heart, event, depth }`, then the Wake's)
  */
 export function interiorStep(game, to) {
   const v = checkInteriorStep(game, to);
   if (!v.ok) return v;
   const inside = game.interior;
-  const chamber = insideLayout(game).chamberAt(to);
+  const layout = insideLayout(game);
+  const chamber = layout.chamberAt(to);
   const first = chamber >= 0 && !inside.opened.some((o) => o.chamber === chamber);
   inside.position = copy(to);
   const sight = sightInside(game);
-  inside.memory.observeHexes(litFrom(insideLayout(game), to, sight), sight);
+  inside.memory.observeHexes(litFrom(layout, to, sight), sight);
   inside.memory.markWalked(to);
-  return { ok: true, chamber, first, events: first ? openChamber(game, chamber) : [] };
+  if (first) return { ok: true, chamber, first, events: openChamber(game, chamber) };
+  const nookIdx = layout.nookAt ? layout.nookAt(to) : -1;
+  if (nookIdx >= 0 && !inside.claimed.includes(nookIdx)) {
+    return { ok: true, chamber, first: false, events: claimNook(game, layout.nooks[nookIdx]) };
+  }
+  return { ok: true, chamber, first: false, events: [] };
 }
 
 /** Open chamber `chamber`, just stepped into for the first time: its scene, and what opening it costs (see the header). */
@@ -298,16 +358,51 @@ export function sealInterior(game) {
 }
 
 /**
- * The chambers of the cave the wanderer is in, as they stand:
- * `{ index, at, hexes, heart, opened, event }` (`event` what it held, once opened). Empty on the map.
+ * The chambers of the cave or ruin the wanderer is in, as they stand:
+ * `{ index, at, hexes, heart, opened, event, hint, tell }` (`event` what it held once opened;
+ * `hint` and `tell` previewed for unopened chambers so the player can read a room before stepping in).
+ * Empty on the map.
  */
 export function chambersOf(game) {
   const inside = game.interior;
   if (!inside) return [];
-  return insideLayout(game).chambers.map((c) => {
+  const layout = insideLayout(game);
+  const poi = game.world.poiAt(inside.at);
+  const seen = inside.opened.map((o) => o.event).filter((id) => id !== null);
+  const firstEvent = !inside.opened.length ? siteEventOf(game, poi) : null;
+  const previewSeen = !inside.opened.length && firstEvent ? [firstEvent] : seen;
+  return layout.chambers.map((c) => {
     const o = inside.opened.find((x) => x.chamber === c.index);
-    return { index: c.index, at: c.at, hexes: c.hexes, heart: c.heart, opened: !!o, event: o?.event ?? null };
+    if (o) {
+      return { index: c.index, at: c.at, hexes: c.hexes, heart: c.heart, opened: true, event: o.event ?? null, hint: null, tell: tellOfEvent(o.event, { heart: c.heart, kind: layout.kind }) };
+    }
+    const previewId = !inside.opened.length && c.index === 0
+      ? firstEvent
+      : chamberRoom(game, inside.at, previewSeen, { chamber: c.index, heart: c.heart });
+    const ev = previewId ? EVENTS.byId[previewId] : null;
+    return {
+      index: c.index,
+      at: c.at,
+      hexes: c.hexes,
+      heart: c.heart,
+      opened: false,
+      event: null,
+      hint: ev?.hint ?? null,
+      tell: tellOfEvent(previewId, { heart: c.heart, kind: layout.kind }),
+    };
   });
+}
+
+/**
+ * The alcoves and side cells of the place the wanderer is in, as they stand:
+ * `{ index, at, kind, claimed }`. Empty on the map.
+ */
+export function nooksOf(game) {
+  const inside = game.interior;
+  if (!inside) return [];
+  const layout = insideLayout(game);
+  const claimed = inside.claimed ?? [];
+  return (layout.nooks ?? []).map((n) => ({ index: n.index, at: n.at, kind: n.kind, claimed: claimed.includes(n.index) }));
 }
 
 // ---------------------------------------------------------------- saves
@@ -321,6 +416,7 @@ export function serializeInterior(interior) {
     position: [interior.position.q, interior.position.r],
     memory: interior.memory.serialize(),
     opened: interior.opened.map((o) => [o.chamber, o.event]),
+    claimed: [...(interior.claimed ?? [])],
   };
 }
 
@@ -376,7 +472,16 @@ export function restoreInterior(saved, game) {
   }
   if (game.battle && !s) return fail('a battle with no scene is under way inside a cave');
 
+  // The nooks claimed so far (optional in older v45 saves).
+  const rawClaimed = saved.claimed ?? [];
+  if (!Array.isArray(rawClaimed) || rawClaimed.length > (layout.nooks?.length ?? 0)) return fail('the cave’s claimed nooks are malformed');
+  const claimed = [];
+  for (const idx of rawClaimed) {
+    if (!Number.isSafeInteger(idx) || !layout.nooks?.[idx] || claimed.includes(idx)) return fail('the cave’s claimed nooks are malformed');
+    claimed.push(idx);
+  }
+
   const sight = sightInside(game, layout.kind);
   m.showHexes(litFrom(layout, position, sight), sight);
-  return { ok: true, interior: { at, position, memory: m, opened } };
+  return { ok: true, interior: { at, position, memory: m, opened, claimed } };
 }

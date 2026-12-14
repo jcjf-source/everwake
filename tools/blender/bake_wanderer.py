@@ -16,7 +16,11 @@ move it between them (render/glFigures.js). Nothing in the sculpt moves: every p
   up1, windup       on the way to a blow: the staff lifted over the right shoulder;
   swing1, swing2,
   strike            the blow: a step forward, the staff brought down in front;
-  recover           on the way back from it to standing.
+  recover           on the way back from it to standing;
+  fall1 .. fall16   a death, once through at even times (Models/wanderer/death.fbx, a Mixamo clip): a stagger,
+                    down on its knees, then forward onto its face. It goes where the clip goes (about its own
+                    length forward); the staff slides through the hand as the hand comes down and is left lying,
+                    and the lantern tips over where it meets the ground.
                     (A straight line from one pose to the next shortens whatever turns, so the keys
                     of a turn are no more than about 50 degrees apart.)
 
@@ -151,6 +155,11 @@ MOCAP = {
     "walk": {"file": "Walking.fbx", "arm_scale": 0.75, "staff_carry": 0.0, "cape": 3.0, "cape_swing": 2.5},
     "run": {"file": "Slow Run.fbx", "arm_scale": 0.85, "staff_carry": 32.0, "cape": 15.0, "cape_swing": 5.0},
 }
+# The death (Models/wanderer/death.fbx, if present): `poses` of it at even times, the first a step in from standing.
+# `slide`: how far the staff may slide through the hand to stay on the ground; `drop`: the staff is let go after the first
+# of these poses and lies flat by the second (the clip goes forward off its knees between them; a pose between is half way over,
+# as a straight line from upright to flat would shorten it).
+FALL = {"file": "death.fbx", "poses": 16, "slide": 0.75, "drop": (11, 13)}
 # Wanderer bone -> Mixamo bone (parent-to-child order).
 MIXAMO_CORE = (
     ("pelvis", "mixamorig:Hips"),
@@ -773,6 +782,119 @@ def main():
             # A foot on the ground goes back under the hips for half the round: twice how far it goes is a stride.
             reach[name] = 2.0 * (max(span) - min(span)) * scale
 
+    # ---- the fall: a death, once through, from a Mixamo clip (the whole body is the clip's, and it goes where the clip goes)
+    def retarget_fall(cfg):
+        before_objs = set(bpy.data.objects)
+        bpy.ops.import_scene.fbx(filepath=os.path.join(SRC_DIR, cfg["file"]))
+        added = [o for o in bpy.data.objects if o not in before_objs]
+        src = next(o for o in added if o.type == 'ARMATURE')
+        act = src.animation_data.action
+        f_start, f_end = float(act.frame_range[0]), float(act.frame_range[1])
+        sw = src.matrix_world.copy()
+        s_rest = {b.name: (sw @ b.matrix_local).to_3x3() for b in src.data.bones}
+        scene = bpy.context.scene
+        s_rot = lambda bname: (sw @ src.pose.bones[bname].matrix).to_3x3()
+        s_head = lambda bname: sw @ src.pose.bones[bname].head
+        soles_src = ("mixamorig:RightFoot", "mixamorig:LeftFoot", "mixamorig:RightToeBase", "mixamorig:LeftToeBase")
+
+        def set_frame(f):
+            fi = int(math.floor(f))
+            scene.frame_set(fi, subframe=f - fi)
+            bpy.context.view_layer.update()
+
+        # The clip's figure stands with its arms straight out at rest, the wanderer's hang: each of the wanderer's arm
+        # bones is first turned (the shortest way) to lie as the clip's does at rest, and the clip's turns are made from there.
+        rig.restore(stand)
+        arm_ref = {}
+        for db, sb in MIXAMO_ARMS:
+            mine = rig.matrix(db).to_3x3()
+            q = (mine @ Vector((0.0, 1.0, 0.0))).rotation_difference(s_rest[sb] @ Vector((0.0, 1.0, 0.0)))
+            arm_ref[db] = q.to_matrix() @ mine
+        pelvis0 = rig.head("pelvis")
+        chest_up = rig.matrix("chest").to_3x3().inverted() @ Vector((0.0, 0.0, 1.0))   # the upright, as the chest carries it
+        cape_hung = {bone: rig.matrix(bone).to_3x3().to_quaternion() for bone in ("cape_middle", "cape_lower")}
+        set_frame(f_start)
+        hips0 = s_head("mixamorig:Hips")
+        src_sole0 = min(s_head(n).z for n in soles_src)
+        # (The clip's hips at rest, as it stands straight: its first frame is already a stagger.)
+        src_leg = (sw @ src.data.bones["mixamorig:Hips"].head_local).z - src_sole0
+        leg_scale = (pelvis0.z - sole0) / max(0.1, src_leg)
+        lowest = lambda part: now()[part][:, 2].min()
+        # The cloth each of the cape's bones carries, with what hangs below it.
+        cape = []
+        for k, bone in enumerate(("cape_lower", "cape_middle", "cape_upper")):
+            share = skin_w["body"][:, [bones.index(b) for b in ("cape_lower", "cape_middle", "cape_upper")[:k + 1]]].sum(axis=1)
+            cape.append((bone, share >= 0.5))
+
+        names = []
+        for i in range(1, cfg["poses"] + 1):
+            set_frame(f_start + (i / cfg["poses"]) * (f_end - f_start))
+            rig.restore(stand)
+            for ref, pairs in ((straight_rot, MIXAMO_CORE), (arm_ref, MIXAMO_ARMS)):
+                for db, sb in pairs:
+                    m = ((s_rot(sb) @ s_rest[sb].inverted()) @ ref[db]).to_4x4()
+                    m.translation = rig.head(db)
+                    rig.set(db, m)
+            hips = s_head("mixamorig:Hips")
+            want = Vector((pelvis0.x + (hips.x - hips0.x) * leg_scale, pelvis0.y + (hips.y - hips0.y) * leg_scale, sole0 + (hips.z - src_sole0) * leg_scale))
+            rig.shift("pelvis", want - rig.head("pelvis"))
+            # The staff is held upright, as it stands, while the hand is up (the clip's arm hangs, which would carry it level).
+            rig.hold("hand.R", hand0.to_3x3())
+            untwist("R")
+            # The cape lies on the shoulders and hangs from there while the back is at all upright (bent over, it does not
+            # stick out behind); lying down, it lies along the back. It trails out behind as the figure sinks, and does not go into the ground.
+            upright = min(1.0, max(0.0, (rig.matrix("chest").to_3x3() @ chest_up).normalized().z / 0.7))
+            for bone in ("cape_middle", "cape_lower"):
+                rig.hold(bone, rig.matrix(bone).to_3x3().to_quaternion().slerp(cape_hung[bone], upright).to_matrix())
+            for bone, cloth in cape:
+                for _ in range(14):
+                    if not cloth.any() or now()["body"][cloth][:, 2].min() >= floor:
+                        break
+                    rig.turn(bone, 'X', 5.0)
+            # Whatever of the body is lowest is on the ground.
+            rig.shift("pelvis", Vector((0.0, 0.0, floor - lowest("body"))))
+            # The lantern hangs from the hand until it meets the ground, then tips over forward and lies there.
+            hang("lantern", lantern_hung)
+            if lowest("lantern") < floor:
+                best = (-1e9, 0.0)
+                for deg in range(0, 91, 15):
+                    hang("lantern", lantern_hung)
+                    rig.turn("lantern", 'X', -float(deg))
+                    best = max(best, (lowest("lantern"), float(deg)))
+                    if best[0] >= floor:
+                        break
+                hang("lantern", lantern_hung)
+                rig.turn("lantern", 'X', -best[1])
+                if best[0] < floor:
+                    rig.shift("lantern", Vector((0.0, 0.0, floor - best[0])))
+            # The staff's foot stays on the ground: the staff slides through the hand as the hand comes down, and past that it is let go.
+            line = (rig.matrix("staff_socket").to_3x3() @ staff_in_bone).normalized()
+            under = floor - lowest("staff")
+            if under > 0.0 and abs(line.z) > 0.25:
+                rig.shift("staff_socket", line * max(-cfg["slide"], min(cfg["slide"], under / line.z)))
+                under = floor - lowest("staff")
+            # Let go, it falls flat the way it was leaning (straight ahead, if it stood upright).
+            first, last = cfg["drop"]
+            go = min(1.0, max(0.0, (i - first) / (last - first)))
+            if go > 0.0:
+                flat = Vector((line.x, line.y, 0.0))
+                flat = flat.normalized() if flat.length > 0.2 else Vector((0.0, -1.0, 0.0))
+                at = rig.head("hand.R")
+                q = line.rotation_difference(line.slerp(flat, go))
+                rig.set("staff_socket", Matrix.Translation(at) @ q.to_matrix().to_4x4() @ Matrix.Translation(-at) @ rig.matrix("staff_socket"))
+                rig.shift("staff_socket", Vector((0.0, 0.0, go * min(0.0, floor - lowest("staff")))))
+            under = floor - lowest("staff")
+            if under > 0.0:
+                rig.shift("staff_socket", Vector((0.0, 0.0, under)))
+            record(f"fall{i}")
+            names.append(f"fall{i}")
+        for o in added:
+            bpy.data.objects.remove(o, do_unlink=True)
+        print(f"  retargeted the fall from {cfg['file']} ({f_end - f_start:.0f} frames at {scene.render.fps} a second: {(f_end - f_start) / scene.render.fps:.2f} s)")
+        return names
+
+    falls = retarget_fall(FALL) if os.path.exists(os.path.join(SRC_DIR, FALL["file"])) else []
+
     # ---- the guard and the blow
     def fight(d, u, was=None):
         """The figure `u` of the way from `was` (a station's dials; None: standing) to `d` (None: standing)."""
@@ -805,15 +927,16 @@ def main():
         record(pose)
     rig.restore(basis0)
 
-    order = ["base", "sway", *[f"walk{i}" for i in range(CYCLE)], *[f"run{i}" for i in range(CYCLE)], "block", *[b[0] for b in BLOW]]
+    order = ["base", "sway", *[f"walk{i}" for i in range(CYCLE)], *[f"run{i}" for i in range(CYCLE)], "block", *[b[0] for b in BLOW], *falls]
     if "--sheet" in bake.ARGV:
         bpy.data.objects.remove(body)
         sheet(bake.ARGV[bake.ARGV.index("--sheet") + 1], low, at, floor,
-              [["base", "sway", "block", *[b[0] for b in BLOW]], [f"walk{i}" for i in range(CYCLE)], [f"run{i}" for i in range(CYCLE)]])
+              [["base", "sway", "block", *[b[0] for b in BLOW]], [f"walk{i}" for i in range(CYCLE)], [f"run{i}" for i in range(CYCLE)], *([falls[:len(falls) // 2], falls[len(falls) // 2:]] if falls else [])])
     cycle = lambda name: "[" + ", ".join(f"'{name}{i}'" for i in range(CYCLE)) + "]"
     track = ", ".join(f"[{place:g}, '{pose}']" for pose, place, *_ in BLOW)
-    print("  STANCES (render/figureModels.js): player: { track: [[-1, 'block'], [0, null], %s, [2, null]], wrap: 2, sway: 'sway', swaySeconds: %g, ease: 14, walk: { poses: %s, stride: %.3f }, run: { poses: %s, stride: %.3f } }"
-          % (track, SWAY_SECONDS, cycle("walk"), reach["walk"], cycle("run"), reach["run"]))
+    print("  STANCES (render/figureModels.js): player: { track: [[-1, 'block'], [0, null], %s, [2, null]], wrap: 2, sway: 'sway', swaySeconds: %g, ease: 14, walk: { poses: %s, stride: %.3f }, run: { poses: %s, stride: %.3f }%s }"
+          % (track, SWAY_SECONDS, cycle("walk"), reach["walk"], cycle("run"), reach["run"],
+             ", fall: { poses: [" + ", ".join(f"'{p}'" for p in falls) + "] }" if falls else ""))
 
     if "--only" in bake.ARGV:   # (for a quicker look with --preview: the file written is then not the whole figure)
         wanted = bake.ARGV[bake.ARGV.index("--only") + 1].split(",")
