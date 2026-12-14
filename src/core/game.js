@@ -62,6 +62,7 @@ export function createGame(world) {
     world, player: null, memory, changes: createWorldChanges(), journal: createJournal(), clock: createClock(), log: [],
     enemies: createEnemies(world.enemySpawns ?? [], world), progress: createProgress(), expedition: null,
     battle: null, scene: null,
+    interior: null, // inside a cave (systems/interior.js: a prototype, nothing sets it in play)
   };
   game.player = createPlayer(world.sanctuary, { maxHealth: maxHealthOf(game), background: game.progress.wanderer.background });
   const newly = memory.observe(game.player.position, sightRadiusOf(game)).newly;

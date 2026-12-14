@@ -14,11 +14,11 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# Two jobs, not one: the deploy asks GitHub for the artifact by name, and straight after the upload
+# (a third of a second later, in one job) it is often not listed yet: "No artifacts named
+# github-pages were found". A job of its own starts some seconds later, when it is.
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,5 +32,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4

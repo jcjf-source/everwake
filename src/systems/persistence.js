@@ -26,6 +26,8 @@
  *     (progress.glyphs, .inscriptions, .shut, .familiar; scene.delve; expedition.camped: format 22)
  *     (progress.quests: the quests done, systems/quests.js, format 37)
  *     log:        the capped game log
+ *     interior:   systems/interior.js serializeInterior, only while inside a cave (a prototype: nothing in
+ *                 the game goes into one yet, so no save made in play has this part and the version is as it was)
  *   }
  *
  * **No compatibility while the game is early:** only SAVE_VERSION loads.
@@ -85,6 +87,7 @@ import { heartProblem } from './heartfall.js';
 import { heartsProblem } from './hearts.js';
 import { wakestormProblem } from './wakestorm.js';
 import { sceneProblem, serializeScene } from './sites.js';
+import { serializeInterior, restoreInterior } from './interior.js';
 import { LEG_UNITS } from './travelEvents.js';
 import { EVENTS } from '../data/events.js';
 import { relicsProblem, knownRelicsProblem, relicSlotsOf } from './relics.js';
@@ -114,7 +117,7 @@ const worldVersions = (w) => ({
 export function serializeGame(game, { savedAt = new Date().toISOString() } = {}) {
   const w = game.world;
   const p = game.player;
-  return {
+  const save = {
     format: SAVE_FORMAT,
     version: SAVE_VERSION,
     savedAt,
@@ -138,6 +141,10 @@ export function serializeGame(game, { savedAt = new Date().toISOString() } = {})
     progress: clone(game.progress),
     log: clone(game.log),
   };
+  // (Only while inside a cave: systems/interior.js.)
+  const interior = serializeInterior(game.interior);
+  if (interior) save.interior = interior;
+  return save;
 }
 
 /**
@@ -365,7 +372,7 @@ function restore(data, radius, makeWorld) {
   const game = {
     world, player, memory: memory.memory, changes: changes.changes, journal: journal.journal, clock: clock.clock,
     log: clone(data.log), enemies: enemies.enemies, progress: clone(progress), expedition: clone(expedition),
-    battle, scene: null,
+    battle, scene: null, interior: null,
   };
   const sceneIssue = sceneProblem(data.scene, game);
   if (sceneIssue) return fail(sceneIssue);
@@ -375,6 +382,9 @@ function restore(data, radius, makeWorld) {
     const misfit = battleFitProblem(battle, game);
     if (misfit) return fail(misfit);
   }
+  const inside = restoreInterior(data.interior, game);
+  if (!inside.ok) return fail(inside.error);
+  game.interior = inside.interior;
   game.memory.showSight(player.position, data.sight);
   return { ok: true, game, savedAt: typeof data.savedAt === 'string' ? data.savedAt : null };
 }
