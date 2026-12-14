@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGait, DEFAULT_MOVE_STYLE, footfall, GAIT, hexPhase, moveDialsFrom, moveStyleFrom, nearLanding, piecePose } from '../src/render/gait.js';
+import { createGait, DEFAULT_MOVE_STYLE, GAIT, hexPhase, moveDialsFrom, moveStyleFrom, nearLanding, piecePose } from '../src/render/gait.js';
 
 const close = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 
@@ -20,13 +20,13 @@ function walk(style, hexes = 4, msPerHex = 250, restMs = 3000, dt = 16) {
   return poses;
 }
 
-test('the style comes from ?move=, and is both unless it says otherwise', () => {
-  assert.equal(DEFAULT_MOVE_STYLE, 'both');
+test('the style comes from ?move=, and is weight unless it says otherwise', () => {
+  assert.equal(DEFAULT_MOVE_STYLE, 'weight');
   assert.equal(moveStyleFrom('?move=piece'), 'piece');
-  assert.equal(moveStyleFrom('?seed=3&move=weight'), 'weight');
+  assert.equal(moveStyleFrom('?seed=3&move=both'), 'both');
   assert.equal(moveStyleFrom('?move=off'), 'off');
-  assert.equal(moveStyleFrom('?move=bounce'), 'both');
-  assert.equal(moveStyleFrom(''), 'both');
+  assert.equal(moveStyleFrom('?move=bounce'), 'weight');
+  assert.equal(moveStyleFrom(''), 'weight');
 });
 
 test('off draws nothing of its own', () => {
@@ -49,11 +49,10 @@ test('a piece is on the ground and squashed at a landing, highest and level mid-
   assert.equal(nearLanding(0.5), 0);
 });
 
-test('two footfalls a hex, none when standing', () => {
-  assert.ok(close(footfall(0), 0));
-  assert.ok(close(footfall(0.5), 0));
-  assert.ok(footfall(0.25) > 0 && footfall(0.75) > 0);
-  assert.equal(footfall(0.25, 0), 0);
+test('a figure with weight keeps its feet on the ground: nothing lifts or squashes it, and it raises no dust', () => {
+  const poses = walk('weight', 4);
+  assert.ok(poses.every((p) => p.lift === 0 && p.sx === 1 && p.sy === 1 && !p.landed));
+  assert.ok(walk('both', 2).some((p) => p.lift > 0.05), 'both still lifts it, as a piece');
 });
 
 test('a piece lands once on every hex it crosses', () => {
@@ -62,11 +61,12 @@ test('a piece lands once on every hex it crosses', () => {
 });
 
 test('weight walks nearly upright, leans into a run, rocks back when it stops, and settles', () => {
-  const poses = walk('weight', 9);
+  const far = GAIT.runAfter + 6;
+  const poses = walk('weight', far);
   const walking = poses.slice(16, 3 * 16 - 1);
   assert.ok(walking.every((p) => p.lean > 0.02 && p.lean < GAIT.lean * 0.5), 'a walk leans a little');
-  assert.ok(poses.slice(8 * 16, 9 * 16).every((p) => p.lean > GAIT.lean * 0.9), 'a run leans in');
-  const after = poses.slice(9 * 16);
+  assert.ok(poses.slice((far - 1) * 16, far * 16).every((p) => p.lean > GAIT.lean * 0.9), 'a run leans in');
+  const after = poses.slice(far * 16);
   assert.ok(Math.min(...after.map((p) => p.lean)) < 0, 'rocks back past upright when it stops');
   assert.ok(Math.abs(poses.at(-1).lean) < 0.003 && !poses.at(-1).settling, 'settles');
 });
@@ -114,24 +114,25 @@ test("the cloak's hem hangs back on a walk, swings on past when it stops, and se
 });
 
 test('a long walk becomes a run, and a short one does not', () => {
-  assert.ok(walk('both', 2).every((p) => p.stride.run === 0), 'two hexes: a walk');
-  const poses = walk('both', 9);
+  assert.ok(walk('weight', GAIT.runAfter).every((p) => p.stride.run === 0), 'a walk no longer than that stays a walk');
+  const far = GAIT.runAfter + 6;
+  const poses = walk('weight', far);
   const per = Math.ceil(250 / 16);
   assert.ok(poses.slice(0, GAIT.runAfter * per - 1).every((p) => p.stride.run === 0), 'it sets off at a walk');
-  const late = poses.slice(8 * per, 9 * per);
+  const late = poses.slice((far - 1) * per, far * per);
   assert.ok(late.every((p) => p.stride.run > 0.9 && p.stride.run <= 1), 'and is running by the end');
   const runs = poses.map((p) => p.stride.run);
-  assert.ok(runs.slice(0, 9 * per).every((r, i) => i === 0 || r >= runs[i - 1]), 'it takes the run up by degrees');
+  assert.ok(runs.slice(0, far * per).every((r, i) => i === 0 || r >= runs[i - 1]), 'it takes the run up by degrees');
   assert.equal(poses.at(-1).stride.run, 0, 'standing, it is not running');
   // A step by hand is never a run, however many are taken one after the other.
-  const g = createGait('both');
+  const g = createGait('weight');
   let now = 0;
-  for (let h = 0; h < 8; h++) for (let t = 0; t < 250; t += 16) { const k = t / 250; assert.equal(g.sample(now, { from: { q: h, r: 0 }, to: { q: h + 1, r: 0 }, t: k, k, hop: 0.06 }, 0).stride.run, 0); now += 16; }
-  assert.ok(walk('piece', 9).every((p) => p.stride.run === 0), 'a piece is carried');
+  for (let h = 0; h < far; h++) for (let t = 0; t < 250; t += 16) { const k = t / 250; assert.equal(g.sample(now, { from: { q: h, r: 0 }, to: { q: h + 1, r: 0 }, t: k, k, hop: 0.06 }, 0).stride.run, 0); now += 16; }
+  assert.ok(walk('piece', far).every((p) => p.stride.run === 0), 'a piece is carried');
 });
 
 test('the figure is at rest only when it stands still', () => {
-  const poses = walk('both', 3);
+  const poses = walk('weight', 3);
   assert.ok(poses.slice(0, 3 * 16).every((p) => p.rest === 0), 'not while it walks');
   assert.equal(poses.at(-1).rest, 1);
   assert.equal(createGait('both').sample(0, null, 0).rest, 1, 'standing from the start');
