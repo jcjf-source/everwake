@@ -25,6 +25,9 @@
  * dark slab, a few rings deep and fading out; remembered ground is veiled
  * towards the background and nothing on it gives away more than its terrain.
  * Nothing here reads beyond the frame it is given.
+ *
+ * A frame may say it is `inside` (0 … 1: under ground, where the day's light
+ * does not reach): only the cave prototype does (tools/browser/interior.html).
  */
 import * as THREE from '../vendor/three.module.min.js';
 import { FOG } from '../world/mapMemory.js';
@@ -1187,8 +1190,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   let dayTarget = DEFAULT_TURN;
   let dayK = DEFAULT_TURN;
   let dayShown = null;
+  // How far under ground the frame is (`frame.inside`, 0 … 1): the sun and the sky's light are shut out by so much.
+  // A prototype's hook (tools/browser/interior.html): the map never sets it.
+  let inside = 0;
   const DAY_EASE = 2.2; // per second
   const DAY_CUT = 8; // turns
+  /** How much of the sky's light is lost fully under ground: a little is left, so the rock keeps its shape. */
+  const INSIDE_SKY = 0.85;
   let shadeBox = null;
   // (The water runs faster in a storm; its clock is kept as a sum, so a change of pace never makes it jump.)
   let waterClock = 0;
@@ -1240,8 +1248,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     sun.color.setRGB(day.sun[0] / 255, day.sun[1] / 255, day.sun[2] / 255).lerp(WAKE_HIGH.sun, wake * 0.72).lerp(STORM.sun, k);
     sun.intensity = day.power * (1 + (WAKE_HIGH.power / CALM.power - 1) * wake * 0.7) * (1 + (STORM.power / CALM.power - 1) * k);
     hemi.color.setRGB(day.sky[0] / 255, day.sky[1] / 255, day.sky[2] / 255).lerp(WAKE_HIGH.sky, wake * 0.75).lerp(STORM.sky, k * (1 - 0.6 * day.night));
-    hemi.intensity = day.hemi;
-    fillLight.intensity = day.fill;
+    hemi.intensity = day.hemi * (1 - INSIDE_SKY * inside);
+    fillLight.intensity = day.fill * (1 - inside);
+    sun.intensity *= 1 - inside;
     U.uNight.value = day.night;
     U.uGlow.value = day.glow;
     U.uDay.value = day.day;
@@ -1320,6 +1329,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     wakeTarget = Math.max(0, Math.min(1, (frame.wakeBand ?? 0) / 4));
     // (A frame with no turn, the battle's, keeps the light the map last had.)
     if (Number.isFinite(frame.turn)) dayTarget = frame.turn;
+    inside = Math.max(0, Math.min(1, frame.inside ?? 0));
     // (The light itself is set in render, by degrees: `mood`.)
     U.uDetail.value = Math.max(0, Math.min(1, (view.size - 14) / 14));
     aim(view);

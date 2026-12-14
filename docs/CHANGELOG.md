@@ -5,6 +5,14 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Cave interiors: two prototypes (nothing changes in play)
+- **Why:** to find out whether ruins and caves can be places that are walked into (`docs/INTERIORS_IDEAS.md`: the ideas, the recommended shape, and in section 11 what these prototypes found). No action enters a cave and no screen shows one.
+- **The layout** (`src/world/interiorGen.js`): `caveInterior(seedNumber, site, rooms)` is a small hex map of rock with a floor cut into it: a mouth, a chamber for each room (the last the heart), tunnels, sometimes a squeeze. Fixed by the seed and the site; it answers as a world does, on the game's own terrain. `INTERIOR_LAYOUT_VERSION` 1, with a golden fingerprint (`tests/interiorGen.test.js`).
+- **The bench** (`tools/browser/interior.html`, listed at `/tools/`): the cave drawn by the game's terrain renderer, fog and tilted view, with choices for how the rock is drawn, the light, the camera and sight; tap the floor to walk. `tools/browser/interior.mjs` screenshots it and prints what the draws cost.
+- **The state and the save** (`src/systems/interior.js`): `game.interior` is null, or `{ at, position, memory }` while inside; the wanderer's place on the world map does not change. A save has an `interior` part only while inside, so saves made in play are as they were and `SAVE_VERSION` is unchanged.
+- **The fuzz** (`tools/sim/fuzz.mjs`, `--interiors`): the bot walks every cave it comes beside, outside the turn pipeline, and the save is restored at each step. `npm test` runs one such pass.
+- **The renderer** takes `frame.inside` (0 … 1: the day's light shut out); only the bench sets it.
+
 ### Warden husks keep to the Mid Wilds and beyond, and are much stronger
 - **Where:** no husk is met in the Inner Wilds. The only place one stood there was beside a ruin (1 held ruin in 6); those ruins are now held by skeletons. Husks still hold ruins in the Mid Wilds (2 in 5 of the held ones) and the Deep Frontier (3 in 5), and shrines in the Deep Frontier, and the Wake still brings them from Restless on. The husk has `from: 35` (`data/enemies/types.js`): for a type that never roams, `from` now also says where it may hold a site, and `validateSiteGuards` refuses a table that puts one nearer (`data/guards.js`); `validateLineups` already refused a line-up.
 - **Numbers:** 88 health, 13 attack, 2 armour (was 56 / 8 / 2). Its ward gives every enemy 8 block (was 5). Its third step is a hammer blow, 5 heavier than its strike (`more: 5`; it was a second plain strike). With its tier's share that is 96 health in the Mid Wilds and 110 in the Deep Frontier; one holding a ruin has 125 or 143 and strikes for 17 or 20, the hammer 22 or 25.

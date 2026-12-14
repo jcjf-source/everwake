@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everwake cave bench</title>
+<!--
+  Dev tool: a prototype (docs/INTERIORS_IDEAS.md) of the inside of a cave
+  (src/world/interiorGen.js), drawn by the game's own WebGL terrain
+  (glTerrain.js) with the game's fog (mapMemory.js), tilted view and
+  pathfinding. Nothing in the game enters a cave yet: this page is there to
+  see whether hex slabs read as an interior, and what drawing one costs.
+
+  Serve the repository root (npm start) and open /tools/browser/interior.html.
+  Tap a hex of floor to walk to it. The setup is kept in the address:
+    ?seed=<world seed>&q=<site q>&r=<site r>   which cave
+    &rooms=2|3|4                               how deep (data/pois.js: 2 or 3 today)
+    &fog=0|2|3|4                               sight in hexes (0: all of it shown)
+    &rock=peaks|flat|dark|none                 the rock as mountains with their peaks; as flat-topped slabs; as the
+                                               low dark slab unknown ground is drawn as; or not drawn at all
+    &light=under|dim|night|day                 under: the day's light shut out (frame.inside 1); dim: most of it (0.6)
+    &cam=fit|close|map                         the whole cave; close and low, following; the map's own camera, following
+    &labels=1|0                                the chambers' numbers
+  tools/browser/interior.mjs screenshots it.
+-->
+<link rel="stylesheet" href="../../css/main.css">
+<style>
+  :root { color-scheme: dark; --ink: rgb(236, 230, 212); --dim: rgb(160, 158, 146); --line: rgb(52, 62, 60); --on: rgb(214, 170, 92); }
+  html, body { margin: 0; height: 100%; background: rgb(8, 11, 12); overflow: hidden; color: var(--ink); font: 13px/1.45 system-ui, sans-serif; }
+  .stage { position: fixed; inset: 0; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .labels { position: fixed; inset: 0; pointer-events: none; }
+  .labels span { position: absolute; transform: translate(-50%, -50%); font-weight: 600; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+  .panel { position: fixed; left: 0.6rem; top: 0.6rem; max-width: 21rem; padding: 0.6rem 0.75rem; background: rgba(16, 22, 23, 0.86); border: 1px solid var(--line); border-radius: 6px; }
+  .panel summary { font-size: 14px; font-weight: 600; cursor: pointer; }
+  .panel[open] summary { margin-bottom: 0.3rem; }
+  .panel dl { display: grid; grid-template-columns: 4.2rem 1fr; gap: 0.2rem 0.4rem; margin: 0; }
+  .panel dt { color: var(--dim); }
+  .panel dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0.25rem; }
+  .panel a { color: var(--ink); text-decoration: none; padding: 0 0.4rem; border: 1px solid var(--line); border-radius: 4px; }
+  .panel a[aria-current="true"] { color: var(--on); border-color: var(--on); }
+  .panel p { margin: 0.45rem 0 0; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .panel p b { color: var(--ink); font-weight: 600; }
+  @media (max-width: 520px) { .panel { right: 0.6rem; max-width: none; font-size: 12px; } }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="top" class="world-canvas"></canvas></div>
+<div class="labels" id="labels"></div>
+<details class="panel" id="panel">
+  <summary>Cave bench</summary>
+  <dl id="controls"></dl>
+  <p id="facts"></p>
+  <p id="cost"></p>
+</details>
+<script type="module">
+  import { createGlTerrain } from '../../src/render/glTerrain.js';
+  import { createTiltView, makeHeightAt } from '../../src/render/tiltView.js';
+  import { BASE_HEX_SIZE } from '../../src/render/camera.js';
+  import { hexToPixel, hexEquals } from '../../src/world/hex.js';
+  import { hexWorld } from '../../src/render/figurePlace.js';
+  import { caveInterior } from '../../src/world/interiorGen.js';
+  import { seedToNumber } from '../../src/world/seed.js';
+  import { createMapMemory, FOG } from '../../src/world/mapMemory.js';
+  import { findPath } from '../../src/world/pathfinding.js';
+  import { DAY_TURNS } from '../../src/render/dayLight.js';
+
+  const params = new URLSearchParams(location.search);
+  const CHOICES = {
+    rooms: ['2', '3', '4'],
+    fog: ['0', '2', '3', '4'],
+    rock: ['peaks', 'flat', 'dark', 'none'],
+    light: ['under', 'dim', 'night', 'day'],
+    cam: ['fit', 'close', 'map'],
+    labels: ['1', '0'],
+  };
+  const DEFAULTS = { seed: 'everwake', q: '11', r: '-7', rooms: '3', fog: '3', rock: 'flat', light: 'dim', cam: 'close', labels: '1' };
+  const opt = Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, params.get(k) ?? v]));
+  const linkTo = (changes) => `?${new URLSearchParams({ ...opt, ...changes })}`;
+
+  const site = { q: Number(opt.q), r: Number(opt.r) };
+  const layout = caveInterior(seedToNumber(opt.seed), site, Number(opt.rooms));
+  const sight = Number(opt.fog);
+  const memory = sight > 0 ? createMapMemory(layout.radius) : null;
+  // Dark rock: the rock is never known, so it is drawn as unknown ground is (a low dark slab, fading out).
+  const fog = opt.rock !== 'dark' ? memory : {
+    stateAt: (h) => (layout.isWalkable(h) ? (memory ? memory.stateAt(h) : FOG.VISIBLE) : FOG.UNKNOWN),
+    get revision() { return memory?.revision ?? 0; },
+    get knownCount() { return memory?.knownCount ?? 0; },
+  };
+  // With no rock drawn, only the floor exists: the dark beyond it is the backdrop.
+  const has = opt.rock === 'none' ? layout.isWalkable : layout.has;
+  const heightAt = makeHeightAt(has, layout.tileAt, fog);
+  const INSIDE = { under: 1, dim: 0.6 };
+  const costOf = (h) => (layout.isWalkable(h) ? 1 : Infinity);
+  // A turn in the middle of the night, or of the afternoon (render/dayLight.js: turn 0 is six in the morning).
+  const turn = opt.light === 'day' ? (15.5 - 6) * (DAY_TURNS / 24) : (24 - 6) * (DAY_TURNS / 24);
+
+  // The panel is shut on a narrow screen, where it would cover the cave.
+  document.getElementById('panel').open = innerWidth > 520;
+  const top = document.getElementById('top');
+  const gl = createGlTerrain(top, { motion: true });
+  const labels = document.getElementById('labels');
+  let at = layout.mouth;
+  let facing = -Math.PI / 2;
+  let walk = null;
+  const cost = { draws: 0, last: 0, worst: 0, first: 0 };
+
+  function camera(W, H) {
+    if (opt.cam === 'fit') {
+      // The whole cave: its rows fit the height, its width the width.
+      const across = 2 * layout.radius + 1;
+      const size = Math.min(W / (Math.sqrt(3) * across), H / (1.5 * across * 0.62));
+      return { x: 0, y: 0, zoom: size / BASE_HEX_SIZE };
+    }
+    const p = hexToPixel(at, BASE_HEX_SIZE);
+    // Close: about seven hexes across, a little lower than the map's camera. Map: the map's own, eleven across.
+    if (opt.cam === 'close') return { x: p.x, y: p.y, zoom: Math.min(2.5, W / (7 * Math.sqrt(3) * BASE_HEX_SIZE)), squash: 0.5, perspective: 3 };
+    return { x: p.x, y: p.y, zoom: Math.min(2.5, W / (11 * Math.sqrt(3) * BASE_HEX_SIZE)) };
+  }
+
+  function draw() {
+    const W = innerWidth;
+    const H = innerHeight;
+    if (memory) { memory.observe(at, sight); memory.markWalked(at); }
+    const view = createTiltView(camera(W, H), W, H, heightAt, has);
+    const cells = view.visible(W, H, has, 1);
+    const c = hexWorld(at);
+    const figures = [{ key: 'player', x: c.x, y: heightAt(at) / BASE_HEX_SIZE, z: c.z, turn: facing, veil: 0, lit: 1, bright: 1, ghost: true, lamp: true, scale: 1 }];
+    const t0 = performance.now();
+    gl.draw({
+      width: W, height: H, view, cells, tileAt: layout.tileAt, has, fog, figures, turn, weather: 'clear',
+      inside: INSIDE[opt.light] ?? 0,
+      // The floor is kept clear; the rock keeps its peaks only where they are asked for.
+      bare: opt.rock === 'peaks' ? layout.isWalkable : () => true,
+    }, t0 / 1000);
+    cost.last = performance.now() - t0;
+    if (cost.draws === 0) cost.first = cost.last;
+    else cost.worst = Math.max(cost.worst, cost.last);
+    cost.draws += 1;
+    drawLabels(view);
+    report(cells.length);
+    return view;
+  }
+
+  function drawLabels(view) {
+    labels.replaceChildren();
+    if (opt.labels !== '1') return;
+    for (const ch of layout.chambers) {
+      if (memory && !memory.isKnown(ch.at)) continue;
+      const p = view.toScreen(ch.at);
+      const el = document.createElement('span');
+      el.textContent = ch.heart ? `${ch.index + 1} · heart` : String(ch.index + 1);
+      el.style.left = `${p.x}px`;
+      el.style.top = `${p.y}px`;
+      labels.append(el);
+    }
+  }
+
+  const stepsTo = (h) => findPath(layout.mouth, h, { costOf }).path.length - 1;
+  function report(shown) {
+    document.getElementById('facts').innerHTML = `<b>${layout.floor.length}</b> hexes of floor in a cave of radius ${layout.radius} · `
+      + `chambers of ${layout.chambers.map((ch) => ch.hexes.length).join(', ')} · `
+      + `<b>${stepsTo(layout.chambers.at(-1).at)}</b> steps to the heart${layout.links.length > layout.rooms ? ' · a squeeze' : ''}`;
+    document.getElementById('cost').innerHTML = `${shown} hexes drawn · first draw <b>${cost.first.toFixed(1)} ms</b> · `
+      + `last <b>${cost.last.toFixed(1)} ms</b> · slowest step ${cost.worst.toFixed(1)} ms (script time, ${cost.draws} draws)`;
+  }
+
+  // The controls: each choice is a link to the same page with that one changed.
+  const controls = document.getElementById('controls');
+  for (const [key, values] of Object.entries(CHOICES)) {
+    const dt = document.createElement('dt');
+    dt.textContent = key;
+    const dd = document.createElement('dd');
+    for (const v of values) {
+      const a = document.createElement('a');
+      a.href = linkTo({ [key]: v });
+      a.textContent = v;
+      if (opt[key] === v) a.setAttribute('aria-current', 'true');
+      dd.append(a);
+    }
+    controls.append(dt, dd);
+  }
+  {
+    const dt = document.createElement('dt');
+    dt.textContent = 'cave';
+    const dd = document.createElement('dd');
+    const next = document.createElement('a');
+    // Another cave of the same world: the site's hex moved on.
+    next.href = linkTo({ q: String(site.q + 3), r: String(site.r - 2) });
+    next.textContent = 'another';
+    dd.append(next);
+    controls.append(dt, dd);
+  }
+
+  let view = draw();
+  top.addEventListener('click', (e) => {
+    const h = view.toHex(e.clientX, e.clientY);
+    if (!h || !layout.isWalkable(h) || (memory && !memory.isKnown(h))) return;
+    const way = findPath(at, h, { costOf });
+    if (way.found) walk = way.path.slice(1);
+  });
+  // One step every 110 ms, as a walk on the map is paced.
+  setInterval(() => {
+    if (!walk?.length) return;
+    const to = walk.shift();
+    const a = hexWorld(at);
+    const b = hexWorld(to);
+    facing = Math.atan2(-(b.z - a.z), b.x - a.x);
+    at = to;
+    view = draw();
+  }, 110);
+  addEventListener('resize', () => { view = draw(); });
+  // Between steps only time moves on: the lantern wavers.
+  const tick = (ms) => { gl.render(ms / 1000); requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+
+  // For tools/browser/interior.mjs: walk to the heart, then say what it cost.
+  window.caveBench = {
+    toHeart() { walk = findPath(at, layout.chambers.at(-1).at, { costOf }).path.slice(1); },
+    walking: () => !!walk?.length,
+    at: () => ({ ...at }),
+    arrived: () => hexEquals(at, layout.chambers.at(-1).at),
+    cost: () => ({ ...cost, floor: layout.floor.length }),
+  };
+  document.body.dataset.ready = '1';
+</script>
+</body>
+</html>
