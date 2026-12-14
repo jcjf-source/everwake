@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The wanderer walks on the ground, and walks for longer
+- **No more bounding:** the wanderer is no longer lifted in an arc and set down with a squash and a puff of dust on every hex. That was the board-piece carriage from before it had legs; on the rigged figure it lifted the feet off the ground in the middle of each step. The default carriage is now `weight` (`DEFAULT_MOVE_STYLE`, `render/gait.js`): the feet stay down, and the walk's own poses carry the rise and fall of a step. The small twice-a-hex bob `weight` used to add is removed too (`GAIT.bob`, `footfall`). `?move=both` shows the old way.
+- **The walk lasts longer:** a route becomes a run after eight hexes without a stop, in place of three (`GAIT.runAfter`). The pace over the ground is unchanged.
+- **Not seen in motion:** the unit tests pass; the walk was not watched in the browser.
+
 ### One page that lists every tool page and mockup
 - **`npm start`, then `/tools/`** (the server prints the address): every HTML page under `tools/` in one list, with its title, its path and a line about it, and a box to search them. The benches and galleries (model gallery, card gallery, loot bench, battle lab) come first, then the mockups by folder; the model showcase is under **models**. A mockup folder that holds only screenshots lists its pictures.
 - **Nothing to keep up:** the list is read from disk each time (`tools/pages.mjs` `findPages`, shown by `tools/serve.mjs`), so a new page appears by itself. Its line comes from a `<meta name="description">`, or else the first sentence of the comment at the top of the page.

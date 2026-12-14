@@ -67,18 +67,18 @@
 .ss-rune-core { fill: var(--ss-gold); mix-blend-mode: screen; opacity: 0.7; pointer-events: none; }
 .ss-lantern-halo { fill: var(--ss-warm); mix-blend-mode: screen; opacity: 0.68; pointer-events: none; }
 .ss-gate-light { fill: var(--ss-gate); mix-blend-mode: screen; pointer-events: none; }
-.ss-ember { fill: #ffd480; opacity: 0; }
+.ss-ember { fill: #e07d5c; opacity: 0; }
 /* Built tools layered into the clearing */
 .ss-post-thin { stroke: #6b4e2e; stroke-width: 4; stroke-linecap: round; fill: none; }
 .ss-rope { fill: none; stroke: #c9a978; stroke-width: 5; stroke-linecap: round; }
 .ss-lantern { fill: var(--gold-300); stroke: #6b4e2e; stroke-width: 2; }
 .ss-lantern-glow { fill: var(--ss-gold); mix-blend-mode: screen; }
-.ss-mask { fill: #5e6f66; stroke: #9fb3a8; stroke-width: 3; }
-.ss-mask-line { stroke: #1d2521; stroke-width: 4; stroke-linecap: round; }
-.ss-raft path:first-child { fill: #6b4e2e; stroke: #3d2c18; stroke-width: 2; }
+.ss-mask { fill: #5b6772; stroke: #a0a9b2; stroke-width: 3; }
+.ss-mask-line { stroke: #1d2125; stroke-width: 4; stroke-linecap: round; }
+.ss-raft path:first-child { fill: #6b4e2e; stroke: #36251f; stroke-width: 2; }
 .ss-pick-shaft { stroke: #7a5a36; stroke-width: 6; stroke-linecap: round; }
-.ss-pick-head { fill: none; stroke: #cfd8d2; stroke-width: 6; stroke-linecap: round; }
-.ss-tag rect { fill: rgba(10, 17, 16, 0.84); stroke: rgba(159, 216, 154, 0.5); stroke-width: 1.5; }
+.ss-pick-head { fill: none; stroke: #cfd3d8; stroke-width: 6; stroke-linecap: round; }
+.ss-tag rect { fill: rgba(12, 13, 15, 0.84); stroke: rgba(159, 216, 154, 0.5); stroke-width: 1.5; }
 .ss-tag text { fill: var(--tone-gain); font: 600 17px var(--font-ui); }
 .ss-tool { pointer-events: none; }
 
@@ -181,7 +181,7 @@
   min-height: 2rem;
   padding: 0.25rem 0.75rem;
   border-color: transparent;
-  border-left: 1px solid rgba(220, 194, 130, 0.22);
+  border-left: 1px solid rgba(157, 180, 193, 0.22);
   border-radius: 0 var(--r-sm) var(--r-sm) 0;
   background: transparent;
   margin-left: 0.15rem;
@@ -211,7 +211,7 @@
   padding: max(1.1rem, env(safe-area-inset-top)) 3.5rem 1.15rem max(1.5rem, env(safe-area-inset-left));
   border: 0;
   border-radius: 0;
-  background: linear-gradient(90deg, rgba(8, 15, 14, 0.74) 0%, rgba(8, 15, 14, 0.45) 68%, transparent 100%);
+  background: linear-gradient(90deg, rgba(10, 11, 13, 0.74) 0%, rgba(10, 11, 13, 0.45) 68%, transparent 100%);
   backdrop-filter: none;
   box-shadow: none;
   gap: 0.25rem;
@@ -228,8 +228,8 @@
   min-height: 1.75rem;
   padding: 0.15rem 0.65rem;
   font-size: var(--fs-xs);
-  background: rgba(10, 17, 16, 0.45);
-  border-color: rgba(220, 194, 130, 0.25);
+  background: rgba(12, 13, 15, 0.45);
+  border-color: rgba(157, 180, 193, 0.25);
 }
 .arrival[hidden] { display: none; }
 .arrival__kicker { margin: 0; font-size: var(--fs-xs); font-weight: 700; letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--gold); }
@@ -279,13 +279,13 @@
 }
 .station[hidden] { display: none; }
 .station:hover {
-  background: rgba(11, 17, 15, 0.78);
+  background: rgba(12, 14, 16, 0.78);
   border-color: var(--craft-brass-dim);
   translate: -50% calc(-100% - 3px);
 }
 #station-stone .station__icon {
   border-color: var(--mist-300);
-  box-shadow: 0 0 12px rgba(116, 173, 165, 0.32), 0 2px 8px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 12px rgba(119, 152, 170, 0.32), 0 2px 8px rgba(0, 0, 0, 0.6);
 }
 #station-stone .station__icon svg { stroke: var(--mist-300); }
 #station-stone .station__status { color: var(--mist-300); }
@@ -293,7 +293,7 @@
 #station-stone:hover .station__icon {
   border-color: var(--mist-300);
   background: var(--mist-bg);
-  box-shadow: 0 0 18px rgba(158, 212, 204, 0.5), 0 2px 8px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 0 18px rgba(169, 190, 201, 0.5), 0 2px 8px rgba(0, 0, 0, 0.65);
 }
 .station:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .station__icon {
@@ -303,15 +303,15 @@
   height: 1.95rem;
   flex: none;
   border-radius: 50%;
-  border: 1.5px solid rgba(236, 208, 140, 0.85);
-  background: rgba(10, 17, 16, 0.52);
-  box-shadow: 0 0 12px rgba(236, 208, 140, 0.28), 0 2px 8px rgba(0, 0, 0, 0.6);
+  border: 1.5px solid rgba(173, 192, 203, 0.85);
+  background: rgba(12, 13, 15, 0.52);
+  box-shadow: 0 0 12px rgba(173, 192, 203, 0.28), 0 2px 8px rgba(0, 0, 0, 0.6);
   transition: box-shadow var(--dur-fast), border-color var(--dur-fast), background-color var(--dur-fast);
 }
 .station:hover .station__icon {
   border-color: var(--gold-hi);
-  background: rgba(236, 208, 140, 0.16);
-  box-shadow: 0 0 18px rgba(236, 208, 140, 0.55), 0 2px 8px rgba(0, 0, 0, 0.65);
+  background: rgba(173, 192, 203, 0.16);
+  box-shadow: 0 0 18px rgba(173, 192, 203, 0.55), 0 2px 8px rgba(0, 0, 0, 0.65);
 }
 .station__icon svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: var(--gold-hi); stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .station__text { display: flex; flex-direction: column; min-width: 0; }
@@ -320,7 +320,7 @@
   font-size: var(--fs-l);
   font-weight: 600;
   line-height: 1.1;
-  color: #f3ecdc;
+  color: #e4e8eb;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92), 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 .station__status {
@@ -341,7 +341,7 @@
   padding: 0 0.3rem;
   border-radius: var(--r-pill);
   background: var(--gold);
-  color: #16140c;
+  color: #150f0d;
   font-size: var(--fs-xs);
   font-weight: 700;
   box-shadow: 0 0 0 2px var(--ink);
@@ -354,7 +354,7 @@
   padding: 0.05rem 0.4rem;
   border-radius: var(--r-xs);
   background: var(--gold-hi);
-  color: #16140c;
+  color: #150f0d;
   font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -387,7 +387,7 @@
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--gold-line);
-  background: linear-gradient(180deg, rgba(31, 42, 37, 0.97), rgba(16, 23, 20, 0.97));
+  background: linear-gradient(180deg, rgba(32, 36, 41, 0.97), rgba(17, 19, 22, 0.97));
   box-shadow: var(--elev-3);
 }
 .station-panel[hidden] { display: none; }
@@ -449,10 +449,10 @@
     padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
     overflow-y: auto;
     overscroll-behavior: contain;
-    background: linear-gradient(180deg, rgba(13, 20, 18, 0.1) 35%, rgba(13, 20, 18, 0.75));
+    background: linear-gradient(180deg, rgba(15, 16, 18, 0.1) 35%, rgba(15, 16, 18, 0.75));
   }
   .sanctuary__top, .arrival, .sanctuary-dialog[data-outcome="waiting"] .arrival, .sanctuary__layout > .hint-dock, .sanctuary__foot { position: static; width: auto; max-width: none; }
-  .sanctuary-dialog[data-outcome="waiting"] .arrival { padding: 0.75rem 0.9rem; border-radius: var(--r-md); background: rgba(10, 17, 16, 0.72); }
+  .sanctuary-dialog[data-outcome="waiting"] .arrival { padding: 0.75rem 0.9rem; border-radius: var(--r-md); background: rgba(12, 13, 15, 0.72); }
   .sanctuary__top { justify-content: space-between; }
   /* The stores take a row of their own under the insight and the Menu. */
   .sanctuary__stores { order: 3; flex: 1 0 100%; gap: 0.3rem; }
@@ -475,8 +475,8 @@
   }
   .station {
     position: relative; left: auto; top: auto; translate: none; white-space: normal;
-    border-radius: var(--r-md); border: 1px solid rgba(220, 194, 130, 0.28);
-    background: rgba(10, 17, 16, 0.72); padding: 0.45rem 0.65rem;
+    border-radius: var(--r-md); border: 1px solid rgba(157, 180, 193, 0.28);
+    background: rgba(12, 13, 15, 0.72); padding: 0.45rem 0.65rem;
   }
   .station:hover { translate: none; }
   .sanctuary__foot #set-out { width: 100%; }
@@ -563,7 +563,7 @@
 /* The Graphics choice: each word whole. */
 @media (min-width: 481px) { #quality-control .hud-button { flex: 1 0 auto; padding: 0 0.6rem; } }
 @media (max-width: 720px), (max-aspect-ratio: 1/1) {
-  .sanctuary__foot #set-out { background-color: #1e1c13; } /* nothing shows through the plate */
+  .sanctuary__foot #set-out { background-color: #1e1613; } /* nothing shows through the plate */
   .sanctuary__stations { padding-bottom: 0.25rem; }
 }
 @media (pointer: coarse), (max-width: 720px) {

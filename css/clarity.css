@@ -21,7 +21,7 @@
   line-height: 1.25;
   font-style: normal;
   color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 13%, rgba(10, 14, 12, 0.6));
+  background: color-mix(in srgb, var(--tone) 13%, rgba(11, 12, 13, 0.6));
   border: 1px solid color-mix(in srgb, var(--tone) 50%, transparent);
   border-radius: var(--r-pill);
   white-space: nowrap;
@@ -48,10 +48,10 @@
   color: var(--nature);
 }
 /* The risk line is the second thing read now: plain, not gold italic. */
-.event-option__risk { font-size: var(--fs-s); font-style: italic; color: #d9cdb2; }
+.event-option__risk { font-size: var(--fs-s); font-style: italic; color: #bdc7ce; }
 
 /* The scene's own words: quieter than the choice. */
-.event-dialog__text { color: #d9d2bf; }
+.event-dialog__text { color: #c4cdd4; }
 .event-dialog[data-folded] #event-text { font-style: italic; }
 .event-more {
   font: inherit;
@@ -73,7 +73,7 @@
 /* (Not when hidden: `data-told` outlasts its outcome, and `display` would show it under the next scene.) */
 .event-outcome[data-told]:not([hidden]) { display: flex; flex-direction: column; }
 .event-outcome[data-told] .event-outcome__lines { order: -1; margin-bottom: 0.8rem; }
-.event-outcome[data-told] #event-outcome-text { font-size: var(--fs-m); font-style: italic; color: #cfc8b6; }
+.event-outcome[data-told] #event-outcome-text { font-size: var(--fs-m); font-style: italic; color: #b9c4cc; }
 .event-outcome__lines li[data-tone] { font-size: var(--fs-l); font-weight: 600; }
 .event-outcome__lines li[data-tone="gain"] { color: var(--tone-gain); }
 .event-outcome__lines li[data-tone="loss"] { color: var(--tone-loss); }
@@ -87,7 +87,7 @@
 .event-carried .event-outcome__lines { margin: 0; padding: 0; list-style: none; }
 .event-carried .event-outcome__lines li { padding-left: 0; }
 .event-carried .event-outcome__lines li::before { display: none; }
-.event-carried__text { font-style: italic; color: #cfc8b6; }
+.event-carried__text { font-style: italic; color: #b9c4cc; }
 .event-carried__pick { color: var(--parchment); }
 
 /* ---------------------------------------------------------------- first-time hints */
@@ -99,7 +99,7 @@
   font-size: var(--fs-m);
   line-height: 1.4;
   color: var(--parchment);
-  background: linear-gradient(180deg, rgba(44, 58, 50, 0.98), rgba(22, 30, 26, 0.98));
+  background: linear-gradient(180deg, rgba(45, 51, 57, 0.98), rgba(23, 26, 29, 0.98));
   border: 1px solid var(--gold-line);
   border-left: 3px solid var(--gold-hi);
   border-radius: 4px;
@@ -132,14 +132,14 @@
   font-size: var(--fs-m);
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: #efe4c8;
-  background: rgba(201, 169, 92, 0.14);
+  color: #d6dce1;
+  background: rgba(123, 154, 170, 0.14);
   border: 1px solid var(--gold-line);
   border-radius: 4px;
   cursor: pointer;
   transition: background var(--dur-fast, 120ms), border-color var(--dur-fast, 120ms);
 }
-.hint__close:hover { background: rgba(201, 169, 92, 0.26); border-color: var(--gold-hi); }
+.hint__close:hover { background: rgba(123, 154, 170, 0.26); border-color: var(--gold-hi); }
 @media (prefers-reduced-motion: no-preference) {
   .hint:not([hidden]) { animation: hint-in 0.24s var(--ease-out, ease-out); }
   .hint[data-at="battle"]:not([hidden]) { animation-name: hint-in-float; }
@@ -177,7 +177,7 @@
   border-radius: var(--r-pill);
   cursor: pointer;
 }
-.battle-term[data-good] { color: var(--tone-gain); background: rgba(22, 46, 26, 0.85); border-color: color-mix(in srgb, var(--tone-gain) 55%, transparent); }
+.battle-term[data-good] { color: var(--tone-gain); background: rgba(30, 34, 38, 0.85); border-color: color-mix(in srgb, var(--tone-gain) 55%, transparent); }
 
 /* ---------------------------------------------------------------- cards: what they come to */
 /* The number a card deals or blocks now, big on its picture's left (the part a fanned hand still shows). */
@@ -203,7 +203,7 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: var(--cream-50);
-  background: rgba(12, 16, 14, 0.78);
+  background: rgba(12, 14, 16, 0.78);
   border-radius: calc(var(--card-w) * 0.05);
   text-shadow: 0 1px 2px #000;
 }
@@ -217,10 +217,10 @@
 .battle-card__about.has-lines { flex-direction: column; flex-wrap: nowrap; justify-content: center; overflow: hidden; align-items: center; align-content: normal; gap: calc(var(--card-w) * 0.012); text-align: center; }
 .battle-card__line { font-size: max(calc(var(--card-w) * 0.098), 11.5px); line-height: 1.08; white-space: nowrap; }
 .battle-card__line b { font-size: 1em; font-weight: inherit; font-variant-numeric: tabular-nums; }
-.battle-card__line .glyph { width: 0.95em; height: 0.95em; margin-left: 0.2em; vertical-align: -0.1em; color: #f4e2b0; }
+.battle-card__line .glyph { width: 0.95em; height: 0.95em; margin-left: 0.2em; vertical-align: -0.1em; color: #cbd3d9; }
 /* The number in a line is plain text, as the words round it: its word says what it is, so no colour or weight has to. */
 .battle-card__line b { color: inherit; }
-.battle-card__rest { font-size: 1em; line-height: 1.15; color: #c9c1ac; }
+.battle-card__rest { font-size: 1em; line-height: 1.15; color: #b0bcc5; }
 /* Three numbers, or two and a sentence (data-dense): the lines go two abreast, so the words under them keep their room. */
 .battle-card__about.has-lines[data-dense] { flex-direction: row; flex-wrap: wrap; align-content: center; justify-content: center; column-gap: calc(var(--card-w) * 0.06); }
 .battle-card__about.has-lines[data-dense] .battle-card__rest { flex-basis: 100%; }

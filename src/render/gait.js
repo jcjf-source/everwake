@@ -3,15 +3,18 @@
  * claude/movement-animation-research.md). Presentation only: nothing here
  * touches game state, and none of it runs when motion is reduced.
  *
- * `both` unless `?move=` says otherwise:
+ * `weight` unless `?move=` says otherwise:
  * - `off`: as it was, a level slide on a walk, a small hop by hand.
  * - `piece`: a board-game piece, picked up and set down on every hex: a low
  *   arc, a tip towards where it is going, a squash and a puff of dust where
  *   it lands, an eased turn.
- * - `weight`: one figure with weight: two footfalls a hex, a lean in when it
- *   sets off and a rock back when it stops (a spring), an eased turn, and the
- *   lantern swinging behind the motion.
- * - `both` (default): the piece's arcs and landings with the weight's lean and lantern.
+ * - `weight` (default): one figure with weight, walking on its own legs: its
+ *   feet stay on the ground (the model's walk carries the rise and fall of a
+ *   step, so nothing lifts it), a lean in when it sets off and a rock back when
+ *   it stops (a spring), an eased turn, and the lantern swinging behind the motion.
+ * - `both`: the piece's arcs and landings with the weight's lean and lantern.
+ *   It was the default until 2026-12-14: on the rigged wanderer the arc lifts
+ *   the feet off the ground at mid-step, which reads as bounding.
  *
  * In every style but `off` the cloak's hem trails the walk and settles when
  * it stops (`trail`), and `rest` says how still the figure stands: at rest
@@ -26,7 +29,7 @@
 export const MOVE_STYLES = Object.freeze(['off', 'piece', 'weight', 'both']);
 
 /** The style the wanderer moves in when none is asked for. */
-export const DEFAULT_MOVE_STYLE = 'both';
+export const DEFAULT_MOVE_STYLE = 'weight';
 
 /** The style asked for in a query string (`?move=…`), or the default. */
 export function moveStyleFrom(search) {
@@ -52,8 +55,7 @@ export const GAIT = Object.freeze({
   pieceTip: 0.13, // forward tip while lifted
   squash: 0.07, // at a landing (and the crouch before a lift)
   squashSpan: 0.16, // how much of a hex either side of a landing it lasts
-  bob: 0.022, // a footfall's lift
-  stepsPerHex: 2,
+  stepsPerHex: 2, // the cloak's swishes a hex
   lean: 0.16, // forward lean at full pace, at a run
   walkLean: 0.25, // how much of that lean (and of a lifted piece's tip) a walk keeps: it goes upright, and leans in as it becomes a run
   leanSpring: { w: 13, z: 0.42 }, // underdamped: it rocks back when the walk stops
@@ -69,7 +71,7 @@ export const GAIT = Object.freeze({
   trailSpring: { w: 10, z: 0.3 }, // cloth: it swings on past and settles when the walk stops
   strideHexes: 2, // hexes to one turn of the legs (2: a step a hex; 1: two steps a hex, as the bob has)
   strideEase: 9, // how fast the legs take up a walk and come to rest (per second)
-  runAfter: 3, // a walk along a route that has gone this many hexes without stopping becomes a run (Infinity: it never runs); the pace over the ground is the same
+  runAfter: 8, // a walk along a route that has gone this many hexes without stopping becomes a run (Infinity: it never runs); the pace over the ground is the same
   runEase: 4, // how fast the walk becomes a run, and the run a walk again (per second)
   pace: 2.6, // hexes a second at a walk on open ground (travel.js stepDelay 360 ms + motion.js margin 30); main.js passes the real one
 });
@@ -110,11 +112,6 @@ export function piecePose(phase, height = GAIT.arc) {
   const c = nearLanding(phase);
   const sq = GAIT.squash * c * c;
   return { lift: air * height, tip: GAIT.pieceTip * air, sx: 1 + sq * 0.5, sy: 1 - sq };
-}
-
-/** A footfall's lift at `phase` of a hex (two a hex), scaled by how fast it goes (0..1). Pure. */
-export function footfall(phase, pace = 1) {
-  return GAIT.bob * Math.abs(Math.sin(Math.PI * GAIT.stepsPerHex * phase)) * clamp(pace, 0, 1);
 }
 
 /**
@@ -192,10 +189,8 @@ export function createGait(style = 'off', { arc = null, pace = null } = {}) {
       const pose = piecePose(phase, byHand ? arcHand : arcH);
       ({ lift, sx, sy } = pose);
       tip = pose.tip * leanShare;
-    } else if (weight && glide) {
-      lift = footfall(phase, Math.max(pace, byHand ? 0.8 : 0));
-      sy = 1 - 0.3 * GAIT.bob * (1 - Math.abs(Math.sin(Math.PI * GAIT.stepsPerHex * phase))) * clamp(pace, 0, 1);
     }
+    // (A figure with weight alone is not lifted: its walk's poses keep the lower boot on the ground, and the hips rise and sink with the step.)
 
     if (weight) {
       if (dt > 0) {

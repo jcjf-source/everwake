@@ -257,7 +257,7 @@ async function boot() {
   let sfx = null;
   const worldFx = await import('./ui/worldFx.js');
   const mapFxArt = await import('./render/mapFxArt.js');
-  // How the wanderer carries itself on the move (render/gait.js): `both` unless `?move=off|piece|weight|both` says otherwise.
+  // How the wanderer carries itself on the move (render/gait.js): `weight` unless `?move=off|piece|weight|both` says otherwise.
   const gaitArt = await import('./render/gait.js');
   const moveParam = params.get('move');
   // Prototype dials: `?pace=` ms a hex on open ground, `?arc=` the piece's lift (render/gait.js moveDialsFrom).
