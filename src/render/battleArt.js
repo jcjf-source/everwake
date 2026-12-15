@@ -57,14 +57,17 @@ export const BATTLE_CAMERA = Object.freeze({
   shiftY: 40,
 });
 
-/** Enemy slots in the battle wedge formation (point vanguard, flanking wings, rear support). */
+/**
+ * Enemy slots in the battle wedge formation (three abreast, then rear support). Spaced as the turned
+ * camera sees them (BATTLE_CAMERA.angle): no one stands straight behind another, so a lord does not hide its company.
+ */
 const WEDGE_SLOTS = Object.freeze([
   Object.freeze({ q: 1.75, r: 0.05 }),
-  Object.freeze({ q: 2.55, r: -0.8 }),
-  Object.freeze({ q: 2.45, r: 0.85 }),
-  Object.freeze({ q: 3.45, r: -1.15 }),
-  Object.freeze({ q: 3.35, r: 0.35 }),
-  Object.freeze({ q: 3.9, r: -0.35 }),
+  Object.freeze({ q: 2.38, r: 0.5 }),
+  Object.freeze({ q: 3.17, r: 0.77 }),
+  Object.freeze({ q: 3.55, r: -0.7 }),
+  Object.freeze({ q: 2.87, r: -1 }),
+  Object.freeze({ q: 4.2, r: -0.47 }),
 ]);
 
 /** Where the player stands in the picture. */
@@ -140,6 +143,8 @@ export function nameLiftOf(s, type, tilt) {
 const TALL = 'skeleton';
 const NAME_ROOM = 18;
 const NAME_SHRINK = 0.8;
+/** How far a line of three or more is moved to the right on a wide screen (CSS px). */
+const LINE_SHIFT = 100;
 
 /**
  * The tilted view of the picture, for the WebGL ground: angled low heroic
@@ -177,9 +182,11 @@ export function lineupTiltView(tiles, width, height, below = 0, terrain = 'grass
   // Shift camera along screen-vertical axis (accounting for view rotation) so midpoint lands at clampedY.
   const deltaScreenY = clampedY - height / 2 + z * zoom;
   const dY = deltaScreenY / (squash * zoom);
+  // A long line reaches to the weapon card at the left of a wide screen: it is moved over, clear of it.
+  const dX = n >= 3 && width >= 900 ? LINE_SHIFT / zoom : 0;
   const cam = {
-    x: midX - dY * sa,
-    y: midY - dY * ca,
+    x: midX - dY * sa - dX * ca,
+    y: midY - dY * ca + dX * sa,
     zoom,
     angle,
     squash,

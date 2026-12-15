@@ -73,11 +73,13 @@ function flicker(T) {
     * (0.55 + 0.45 * sin(T * 0.37 + 0.6 * sin(T * 0.13)))
     - 0.8 * pow(max(0.0, sin(T * 0.71 + 2.0 * sin(T * 0.23))), 12.0);
 }
+/** How the living are set off from the land (glsl floats): the light along their edges, and how much their own colour is lifted. */
+const LIVING = Object.freeze({ edge: '0.6', lift: '0.6' });
 /** How much the lantern's light on the ground wavers. */
 const LAMP_WAVER = 0.44;
 const LAMP_POWER = 2.8;
 /** How far the lantern's light reaches over the ground (hex sizes): little past the wanderer's own hex. */
-const LAMP_REACH = 2.5;
+const LAMP_REACH = 3.2;
 /** From one hex's middle to the next, in hex sizes: a reach given in hexes (a frame's `lamp`) is this many times as far. */
 const HEX_STEP = Math.sqrt(3);
 
@@ -91,13 +93,14 @@ const FIGURE_ORDER = 2;
 export function createFigures(scene, uniforms) {
   // `transparent` only puts the figures in the pass after the outlines; they are fully opaque.
   const mat = extend(new THREE.MeshStandardMaterial({ roughness: 0.82, flatShading: true, vertexColors: true, transparent: true }), uniforms, {
-    vDecl: `uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec3 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow; varying vec2 vMat; ${DRESSING_VARYING} ${TURN_GLSL}`,
+    vDecl: `uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec3 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow; varying vec2 vMat; varying float vEdge; ${DRESSING_VARYING} ${TURN_GLSL}`,
     vBegin: `vGlow = aGlow * aLit.x; vMat = aMat;
+      vEdge = aLit.y > 3.5 ? 0.18 : aLit.y > 1.5 ? 1.0 : aLit.y > 0.5 ? 0.45 : 0.0;
       vDress = max(0.0, -aLit.y); vDressAt = position;
       #ifdef USE_INSTANCING
         float ph = instanceMatrix[3].x * 1.3 + instanceMatrix[3].z * 0.7;
-        // How still the wanderer stands (aLit.y; 0 for everything else), while anything may move.
-        float still = aLit.y * uWind;
+        // How still the wanderer stands (aLit.y - 2, or - 4 in a fight; nothing for everything else), while anything may move.
+        float still = max(0.0, aLit.y - (aLit.y > 3.5 ? 4.0 : 2.0)) * uWind;
         // The lantern swings on its handle (render/gait.js): aSwing.x forward and back, aSwing.y to the side.
         // Standing still it sways a little of itself, more in a storm, and its flame wavers.
         if (aSoft.z > 0.0) {
@@ -151,12 +154,14 @@ export function createFigures(scene, uniforms) {
           transformed.y += aIdle.y * sin(uTime * 1.7 + ph) * uWind;
         }
       #endif`,
-    fDecl: `varying float vGlow; varying vec2 vMat; ${DRESSING_VARYING}`,
+    fDecl: `varying float vGlow; varying vec2 vMat; varying float vEdge; ${DRESSING_VARYING}`,
     fNormal: DRESSING_GLSL,
     fRoughness: 'roughnessFactor = clamp(vMat.x, 0.15, 1.0);',
     fMetalness: 'metalnessFactor = clamp(vMat.y, 0.0, 0.85);',
     fEmissive: 'totalEmissiveRadiance += diffuseColor.rgb * (vGlow + dressGlow) * 1.5;',
-    fLight: 'float rim = pow(1.0 - saturate(dot(geometry.normal, geometry.viewDir)), 3.0); reflectedLight.indirectDiffuse += mix(vec3(0.55, 0.64, 0.72), diffuseColor.rgb, 0.45) * rim * 0.14;',
+    fLight: 'float rim = pow(1.0 - saturate(dot(geometry.normal, geometry.viewDir)), 3.0); reflectedLight.indirectDiffuse += mix(vec3(0.55, 0.64, 0.72), diffuseColor.rgb, 0.45) * rim * 0.14;'
+      // The living stand out from the land, whatever its colours: the wanderer is edged and lifted by lantern light, beasts by a paler, fainter one.
+      + `float edge = 1.0 - saturate(dot(geometry.normal, geometry.viewDir)); reflectedLight.indirectDiffuse += (mix(vec3(0.62, 0.68, 0.74), vec3(1.0, 0.72, 0.4), step(0.9, vEdge) + step(vEdge, 0.2)) * edge * edge * ${LIVING.edge} + diffuseColor.rgb * ${LIVING.lift}) * vEdge;`,
   });
   const ghostMat = new THREE.MeshBasicMaterial({
     color: colour(236, 222, 184), transparent: true, opacity: 0.4, depthWrite: false, depthFunc: THREE.GreaterDepth,
@@ -222,7 +227,7 @@ export function createFigures(scene, uniforms) {
       if (pool.stance) { pool.stance.to = f.stance ?? 0; pool.stance.walk = f.walk ?? null; pool.stance.fall = falls ? f.fall : null; }
       // (Packed two to an attribute: a vertex shader has few to spare.)
       pool.x.aLit[i * 2] = f.lit;
-      pool.x.aLit[i * 2 + 1] = f.key === 'player' ? f.rest ?? 1 : -(f.dress ?? 0); // (below 0: what it wears, siteDressing.js)
+      pool.x.aLit[i * 2 + 1] = f.key === 'player' ? (f.ghost ? 2 : 4) + (f.rest ?? 1) : f.ghost ? 1 : -(f.dress ?? 0); // (2 and up: the wanderer, and how still, with 4 and up close by in a fight, where it needs less edge; 1: a beast; below 0: what a site wears, siteDressing.js)
       const idle = MODEL_IDLE[f.key] ?? NO_IDLE;
       pool.x.aIdle[i * 3] = idle.breath;
       pool.x.aIdle[i * 3 + 1] = idle.hover;
