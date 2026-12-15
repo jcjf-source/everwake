@@ -5,6 +5,17 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The far country fights back: beasts with ideas of their own, lords, and packs
+- **Every country's beast asks for something different.** The rustantler's charge breaks on 10 block and leaves it thrown. The mirelurk takes hold: less energy and no fleeing until you hurt it enough. The barrow-wight heals on what gets through and gets up again once, unless a spell, Burn or a hit with some to spare finishes it. The cinderling stokes itself unless you deal it 10 that turn, and bursts over everyone when it falls. The rime-wolf's bite chills: a card fewer each turn, until you spend Glow. The gloamcap's spores pile up and bloom at 6, unless Guard brushes them off.
+- **The seven lords are boss fights**, each on its country's idea, and each changes below half its health. Greymane bleeds you, then lunges harder; the Red Hart ends up charging twice running; Old Sallow's roots take hold whatever you block; the Barrow King drains double, even from his parry; the Kilnheart can no longer be stopped and looses all its heat in one blow; Old Winter breathes out a cold no block keeps off; the Pale Moth comes for your light, worse for every Glow you hold.
+- **Packs** roam the Mid Wilds and the Deep Frontier: wolves in threes, a wight with crows, swarms of cinderlings whose bursts set each other off. A pack notices you as one, hunts as one and comes to the fight whole. It reads on the map as the fight it is. On the first expedition packs keep their distance.
+- **More to meet further out:** about twice the encounters in the Mid Wilds and the Deep Frontier, and more kinds in each country. The Inner Wilds are as they were.
+- **Worth it:** a lone beast pays a technique every second time in the Mid Wilds and every time in the Deep Frontier (still every third near home), and the country beasts carry better gear and potions.
+- What each state does is on its chip, on the enemy's plate and in a hint the first time it is met.
+- **Saves:** format 49. Older saves are refused.
+- **Fixed, older than this:** a game saved in a battle that began on the very turn the Wake crossed a band (a leg with a Heart carried, a Wakestorm's strike) could not be loaded. The fuzz test found it.
+- **Checked:** `npm test` (1165); the save fuzz test (49,715 saves, no failures); the battle lab, 60 seeds a fight, with a bot that sees every line and so shows the best case; the expedition sim, 12 runs of 8 (defeats against before: cautious 1.0 to 2.1%, greedy 12.5 to 11.5%, rusher 52.1 to 57.3%). Chill, Spores, a hold and a three-strong pack were looked at in a desktop browser, a pack also at phone size. **Not checked:** the look of a thrown beast, a wight getting up and a cinderling's burst; nobody has played these fights by hand or on a real phone.
+
 ### A full pouch offers a swap
 - **A charged card found with the pouch full is no longer simply left.** "Your pouch is full" shows the new card over the ones you carry: swap one out for it, or leave it. It takes no turn, works for every source (picks, scenes, fights, finds) on the map and inside, and a reload comes back to it. A card swapped out is gone for good.
 - A pick's charged card now says that you choose what to leave for it.

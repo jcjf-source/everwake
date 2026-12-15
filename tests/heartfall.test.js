@@ -7,7 +7,8 @@ import { HEARTFALL, HEARTS, HEART_POWER, ANOMALY_IDS } from '../src/data/anomali
 import { EVENTS } from '../src/data/events.js';
 import { createWorld } from '../src/world/world.js';
 import { createTurnSystem, createGame } from '../src/core/game.js';
-import { createCombatReactions } from '../src/systems/battleFlow.js';
+import { createCombatReactions, battleFitProblem } from '../src/systems/battleFlow.js';
+import { LEG_UNITS } from '../src/systems/travelEvents.js';
 import { anomalyAt, isWaking, wakesWithin, wakingOf, anomalyAvoidCost } from '../src/systems/anomalies.js';
 import { heartStateOf, carriedHeart, heartfallAfterBattle, heartProblem } from '../src/systems/heartfall.js';
 import { heartsOf, heartPower, setHeart, checkSetHeart, keepHeart, heartsProblem, heartView } from '../src/systems/hearts.js';
@@ -16,7 +17,7 @@ import { optionsOf, eventContextOf } from '../src/systems/events.js';
 import { poiState, sightWithin } from '../src/systems/pois.js';
 import { shelterAt } from '../src/systems/wakestorm.js';
 import { stepWake, stepContext } from '../src/systems/wake.js';
-import { detectRangeOf } from '../src/systems/bands.js';
+import { detectRangeOf, enemyAttackOf } from '../src/systems/bands.js';
 import { beginExpedition, lastReport } from '../src/systems/expedition.js';
 import { remainsOf, recoverRemains } from '../src/systems/leads.js';
 import { serializeGame, restoreGame } from '../src/systems/persistence.js';
@@ -382,4 +383,22 @@ test('a Heart carried is named in the status panel, with what it is and what to 
   assert.match(chased.lines.filter((l) => l.kind === 'danger')[0].text, /2 hexes back/);
   assert.match(carriedHeartCard(heart, { rings: 3 }, 3).lines.filter((l) => l.kind === 'danger')[0].text, /in the waking ground/);
   assert.match(heartLine(heart, null, 0).text, /the Hound hunts you · bring it home to keep it$/);
+});
+
+test('a battle that begins on the step whose leg wakes the land to the next band is fought, and saved, at that band', () => {
+  const { game, turns } = setup({ wake: 60 });
+  lift(game, turns);
+  game.expedition.hound = { id: 999, slain: true };
+  game.player.position = hex(15, 11);
+  const wolf = game.enemies.add('wolf', hex(17, 11));
+  wolf.mode = 'hunting';
+  game.expedition.wake = 74; // one short of Surging
+  const calm = enemyAttackOf(game, wolf);
+  game.expedition.travelCarry = LEG_UNITS - 1; // and the step ends a leg
+  const r = turns.perform(game, { type: 'move', to: hex(16, 11) });
+  const types = r.events.map((e) => e.type);
+  assert.ok(types.includes('battleStarted') && types.indexOf('wakeBand') > types.indexOf('battleStarted'), types.join());
+  assert.equal(enemyAttackOf(game, wolf), calm + 1);
+  assert.equal(game.battle.enemies()[0].attack, calm + 1);
+  assert.equal(battleFitProblem(game.battle, game), null);
 });

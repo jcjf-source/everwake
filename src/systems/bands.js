@@ -33,7 +33,7 @@ import { SIGHT_RADIUS } from '../world/mapMemory.js';
 import { DIRECTIONS, hexDistance, hexesInRange, hexKey, hexNeighbor } from '../world/hex.js';
 import { hashInts } from '../core/rng.js';
 import { tierDefOf, tierIndexOf, tierOf } from '../world/tiers.js';
-import { LINEUP_COUNT, lineupFor } from '../data/encounters.js';
+import { LINEUP_COUNT, PACK, lineupFor } from '../data/encounters.js';
 import { inSanctuaryWard } from './enemies.js';
 import { atBand, bandIndexOf, wakeOf } from './wake.js';
 import { heartPower } from './hearts.js';
@@ -66,6 +66,9 @@ export function chargeOf(game, enemy) {
   return def.charge + (atBand(game, 'restless') ? BAND_EFFECTS.boarChargeBonus : 0);
 }
 
+/** Does `enemy` (a roster enemy, or a spawn) roam in a pack (data/encounters.js PACKS)? */
+export const inPack = (enemy) => enemy.pack !== undefined && enemy.pack !== null;
+
 const ELITE_SALT = 0x51ed270b;
 
 /**
@@ -76,7 +79,8 @@ const ELITE_SALT = 0x51ed270b;
  * ELITE_FROM hexes of the sanctuary. A new list each call.
  */
 export function eliteOf(world, enemy) {
-  if (!world?.sanctuary || enemy.transient || ENEMY_TYPES[enemy.type].hunter || ownNumbers(enemy.type)) return null;
+  // (One of a pack is never ranked: the pack is the fight. data/encounters.js PACK.)
+  if (!world?.sanctuary || enemy.transient || inPack(enemy) || ENEMY_TYPES[enemy.type].hunter || ownNumbers(enemy.type)) return null;
   const { q, r } = enemy.home;
   if (hexDistance(enemy.home, world.sanctuary) < ELITE_FROM) return null;
   const s = ((world.seedNumber ?? 0) ^ ELITE_SALT) >>> 0;
@@ -102,22 +106,22 @@ export function eliteOf(world, enemy) {
 
 /**
  * `enemy`'s maximum health: its type's, plus its home tier's bonus (G10), times GUARD.health if it holds a
- * site (`enemy.site`, data/guards.js), times its rank's share for an elite or a champion. Needs only the world.
+ * site (`enemy.site`, data/guards.js) or PACK.health if it roams in a pack (`enemy.pack`), times its rank's share for an elite or a champion. Needs only the world.
  */
 export const enemyMaxHealth = (world, enemy) => (ownNumbers(enemy.type)
   ? ENEMY_TYPES[enemy.type].health // a guardian's numbers are its own, and a keeper's (data/enemies.js)
-  : rankedHealth(Math.round((ENEMY_TYPES[enemy.type].health + tierDefOf(world, enemy.home).health) * (enemy.site ? GUARD.health : 1)), eliteOf(world, enemy)));
+  : rankedHealth(Math.round((ENEMY_TYPES[enemy.type].health + tierDefOf(world, enemy.home).health) * (enemy.site ? GUARD.health : inPack(enemy) ? PACK.health : 1)), eliteOf(world, enemy)));
 
 /** Extra damage every enemy deals now (Surging and above). */
 export const bandDamage = (game) => (atBand(game, 'surging') ? BAND_EFFECTS.damage : 0);
 
-/** `enemy`'s attack now: its type's, plus its home tier's bonus (G10) and the band's (Surging+), and GUARD.attack if it holds a site. */
+/** `enemy`'s attack now: its type's, plus its home tier's bonus (G10) and the band's (Surging+), and GUARD.attack if it holds a site. (One of a pack has no tier bonus, and PACK.attack less.) */
 export const enemyAttackOf = (game, enemy) => (ENEMY_TYPES[enemy.type].guardian
   // A guardian: no tier bonus; the Wake gives it a little for each band above Quiet instead.
   ? ENEMY_TYPES[enemy.type].attack + bandIndexOf(game) * GUARDIAN.attackPerBand
   // A keeper of the stair's seals, or a country's lord: its own attack, and what the band gives every enemy.
   : ownNumbers(enemy.type) ? ENEMY_TYPES[enemy.type].attack + bandDamage(game)
-  : ENEMY_TYPES[enemy.type].attack + tierDefOf(game.world, enemy.home).damage + bandDamage(game) + (enemy.site ? GUARD.attack : 0));
+  : ENEMY_TYPES[enemy.type].attack + bandDamage(game) + (inPack(enemy) ? -PACK.attack : tierDefOf(game.world, enemy.home).damage + (enemy.site ? GUARD.attack : 0)));
 
 /** Items from sites at Breaking: `items` multiplied by BAND_EFFECTS.breakingRewards (a copy; as given below it). */
 export function bandItems(game, items) {

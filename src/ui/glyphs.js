@@ -42,6 +42,12 @@ export const GLYPHS = Object.freeze({
   emptyMail: 'M6 21v-9a6 6 0 0 1 12 0v9M9 21v-8a3 3 0 0 1 6 0v8M6 16h3M15 16h3',
   standingStone: 'M8 21 7 6l4-3 5 2 1 16ZM11 3l1 6-2 4 2 4',
   regrowth: 'M12 21v-9M12 14c-4 0-6-2-6-6 4 0 6 2 6 6ZM12 11c0-4 2-6 6-6 0 4-2 6-6 6Z',
+  // The countries' creatures: a snowflake, spores drifting off a cap, a closed hand; a figure rising from a mound, a coal bursting.
+  chill: 'M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5',
+  spores: 'M4 13a8 8 0 0 1 16 0ZM10 13v7h4v-7M6 4.5v.5M11 2v.5M17 3.5v.5M20.5 7v.5',
+  held: 'M7 12V7a1.5 1.5 0 0 1 3 0v4M10 10.5V5.5a1.5 1.5 0 0 1 3 0v5M13 10.5V6.5a1.5 1.5 0 0 1 3 0v5M16 11V9a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7c-3.5 0-5-1.5-6.5-4.5L4 13.5a1.5 1.5 0 0 1 3-1.5',
+  unrested: 'M3 20c3-5 15-5 18 0ZM12 14V5M8.5 8.5 12 5l3.5 3.5',
+  embers: 'M12 9a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM12 2v3.5M4.5 6l2.5 2.3M19.5 6 17 8.3M3 14h2.5M18.5 14H21M6.5 20.5l1.8-2.3M17.5 20.5l-1.8-2.3',
   // Affixes (data/elites.js)
   enraged: 'M6 20 12 4l6 16M8.6 13h6.8',
   warded: 'M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6ZM9 12.5l2 2 4-4.5',

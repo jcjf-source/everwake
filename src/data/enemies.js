@@ -28,6 +28,27 @@
  *   ends (its own turn), its attack grows by that much for the rest of the
  *   fight. It is the clock on a long fight: a keeper of the stair's seals
  *   grows stronger each time its pattern comes round.
+ *   What the countries' creatures add (2026-12-15; each a plain number or
+ *   flag, said in the intent, so any type may use them):
+ *    - `chill: n`, `spores: n`, `grip: n`: what a step lays on you: Chill,
+ *      Spores, or a hold of that strength (the statuses are explained in
+ *      systems/battle.js). On an `attack` (Chill also on a `counter`) they
+ *      take hold only if some of the blow gets through your block, as Bleed
+ *      does; on a `wait` there is nothing to block, and they always do;
+ *    - `on` with `by` (an `attack`): it deals `by` more while you are in
+ *      the state `on` names, one of PREY: `bleed`, `chill`, `hold`; for
+ *      `spores` and `glow`, `by` more for each you have. What one step lays
+ *      on you the next one uses, so the first is worth stopping;
+ *    - `drain: n` (an `attack`, a `counter`): it heals n for each point of
+ *      damage that gets through. It never heals back over a phase it has
+ *      fallen out of;
+ *    - `breaks: n` (an `attack`): meet the blow with n block or more (Ward
+ *      counts) and the enemy breaks on it: it loses its next turn, off
+ *      balance (systems/battle.js THROWN);
+ *    - `balk: n` (a `wait`, `guard` or `roar`): take n health or more from
+ *      it before its turn and the step comes to nothing;
+ *    - `vent: true` (an `attack`): its Rage counts twice in this blow, and
+ *      is all spent by it.
  *   `name` is what the step is called on screen (ui/battleText.js) when
  *   its kind doesn't say enough.
  * - phases (optional): `[{ below, pattern }]`, in order of falling health:
@@ -61,6 +82,13 @@
  *      fight: end it quickly rather than hide from it;
  *    - `brittle` (`from`): a single hit of `from` or more does half as much
  *      again: break it with weight, not with many small blows.
+ *    - `unrested` (`over`, `back`): the first time it falls it gets up
+ *      again with `back` health, losing its turn to it, unless what felled
+ *      it was a spell, Burn, or a hit with `over` or more to spare: finish
+ *      it properly;
+ *    - `embers` (`harm`): when it falls it bursts, for `harm` and its Rage,
+ *      over you (block and Ward soak it) and every other enemy: choose when
+ *      and beside what it dies.
  *   A keeper's trait is what it is weak to:
  *    - `emptyMail`: it can't be made to bleed (its armour, `defense`, is what
  *      turns blades; spells and Burn pass it as they pass any armour);
@@ -149,28 +177,33 @@ export function phaseOf(def, health, maxHealth) {
 }
 
 /** The traits an enemy may have (data note `trait`), and the number each carries (null: none). */
-export const TRAITS = Object.freeze({ scatter: 'less', thickHide: 'block', provoked: 'rage', brittle: 'from', emptyMail: null, standingStone: 'from', regrowth: 'heal' });
+export const TRAITS = Object.freeze({ scatter: 'less', thickHide: 'block', provoked: 'rage', brittle: 'from', unrested: 'over', embers: 'harm', emptyMail: null, standingStone: 'from', regrowth: 'heal' });
 
 /** The kinds of step a pattern may hold. */
 export const STEP_KINDS = Object.freeze(['attack', 'wait', 'counter', 'guard', 'ward', 'roar']);
 
 /** The largest values a step may carry (saves are checked against them). */
-export const STEP_LIMITS = Object.freeze({ hits: 6, bleed: 9, block: 30, rage: 9, open: 9, less: 30, more: 30, staunch: 9 });
+export const STEP_LIMITS = Object.freeze({ hits: 6, bleed: 9, block: 30, rage: 9, open: 9, less: 30, more: 30, staunch: 9, chill: 3, spores: 6, grip: 30, drain: 3, breaks: 30, balk: 30, by: 12 });
+
+/** The states of yours a blow may deal more on (data note `on`): each with whether `by` counts once or for each you have. */
+export const PREY = Object.freeze({ bleed: 'once', chill: 'once', hold: 'once', spores: 'each', glow: 'each' });
 
 const posInt = (v) => Number.isInteger(v) && v >= 1;
 
 /** Problem with one pattern step (a string), or null. */
 export function stepProblem(step) {
   if (!step || typeof step !== 'object' || Array.isArray(step) || !STEP_KINDS.includes(step.kind)) return 'unknown step';
-  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind'], wait: ['open', 'block', 'rage'], counter: ['less', 'bleed', 'rage'], guard: ['block', 'staunch', 'rage'], ward: ['block'], roar: ['rage'] }[step.kind];
+  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind', 'chill', 'spores', 'grip', 'on', 'by', 'drain', 'breaks', 'vent'], wait: ['open', 'block', 'rage', 'chill', 'spores', 'grip', 'balk'], counter: ['less', 'bleed', 'rage', 'chill', 'drain'], guard: ['block', 'staunch', 'rage', 'balk'], ward: ['block'], roar: ['rage', 'balk'] }[step.kind];
   for (const [k, v] of Object.entries(step)) {
     if (k === 'kind') continue;
     if (k === 'name') { if (typeof v !== 'string' || !v) return 'a step name must be text'; continue; }
     if (!allowed.includes(k)) return `a ${step.kind} step can't have ${k}`;
-    if (k === 'charge' || k === 'behind') { if (v !== true) return `${k} must be true`; continue; }
+    if (k === 'on') { if (!Object.hasOwn(PREY, v)) return 'on must name a state of yours'; continue; }
+    if (k === 'charge' || k === 'behind' || k === 'vent') { if (v !== true) return `${k} must be true`; continue; }
     if (!posInt(v) || v > STEP_LIMITS[k]) return `${k} is out of range`;
   }
   if ((step.kind === 'guard' || step.kind === 'ward') && !step.block) return `a ${step.kind} step needs block`;
+  if ((step.on === undefined) !== (step.by === undefined)) return 'on and by go together';
   if (step.kind === 'roar' && !step.rage) return 'a roar step needs rage';
   return null;
 }
@@ -216,6 +249,7 @@ export function validateEnemyType(d, sightRadius = 4) {
     if (!t || typeof t !== 'object' || !Object.hasOwn(TRAITS, t.id) || typeof t.name !== 'string' || !t.name || typeof t.about !== 'string' || !t.about || (TRAITS[t.id] !== null && (!posInt(t[TRAITS[t.id]]) || t[TRAITS[t.id]] > 30))) {
       p.push(`${d.id}: trait must be { id, name, about } of a known kind, with its number`);
     }
+    if (t?.id === 'unrested' && (!posInt(t.back) || t.back > d.health)) p.push(`${d.id}: an unrested one needs the health it gets up with (back)`);
   }
   if (d.guardian !== undefined && d.guardian !== true) p.push(`${d.id}: guardian must be true when given`);
   if (d.keeper !== undefined && d.keeper !== true) p.push(`${d.id}: keeper must be true when given`);

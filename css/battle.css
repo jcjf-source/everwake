@@ -149,6 +149,9 @@
 .battle-tag[data-tag="Block"], .battle-tag[data-tag="Dodging"] { background: #24384a; color: var(--steel); }
 .battle-tag[data-tag="Bleed"] { background: #3a1b16; color: var(--danger-300); }
 .battle-tag[data-tag="Burn"] { background: #40260e; color: #e07d5c; }
+.battle-tag[data-tag="Chill"] { background: #1b3040; color: #b4dcf0; }
+.battle-tag[data-tag="Spores"] { background: #2b2440; color: #cdb4ee; }
+.battle-tag[data-tag="Held"], .battle-tag[data-tag="Grip"] { background: #26301f; color: #b9cf9a; }
 .battle-tag[data-tag="Ward"] { background: #2c2846; color: #c0b6ee; }
 .battle-tag[data-tag="Might"] { background: #30211c; color: #a0b6c2; }
 .battle-tag[data-tag="Focus"] { background: #2c2846; color: #c0b6ee; }

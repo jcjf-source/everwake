@@ -7,6 +7,7 @@ import { tierDefOf } from '../src/world/tiers.js';
 import { rankedHealth } from '../src/data/elites.js';
 import { WORLD } from '../src/data/expeditionTuning.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS, ownNumbers, validateEnemyType } from '../src/data/enemies.js';
+import { PACK } from '../src/data/encounters.js';
 import { TERRAIN } from '../src/data/terrain.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
 import { createWorld } from '../src/world/world.js';
@@ -188,9 +189,9 @@ test('golden fingerprint (bump ENEMY_LAYOUT_VERSION if this changes on purpose)'
   assert.equal(w.enemyLayoutVersion, ENEMY_LAYOUT_VERSION);
   let h = 0;
   for (const e of w.enemySpawns) h = (Math.imul(h, 31) + e.q * 131 + e.r * 7 + e.type.length) | 0;
-  assert.deepEqual({ n: w.enemySpawns.length, h }, { n: 40, h: GOLDEN_HASH });
+  assert.deepEqual({ n: w.enemySpawns.length, h }, { n: 62, h: GOLDEN_HASH });
 });
-const GOLDEN_HASH = -556074672; // layout 11: the countries' beasts and lords; layout 10: no husk holds a ruin in the Inner Wilds (this world had none); layout 9: sparser resource nodes (POI layout 10); layout 8: keepers of the stair's seals; layout 6: guards follow the denser sites; 5: the sanctuary by the south-west wall (4: guards at every kind of site; 2: adders, crows, bears, wisps and warden husks; 3: none near the pass)
+const GOLDEN_HASH = -2137403587; // layout 12: more beasts the further out, and packs (40 before); layout 11: the countries' beasts and lords; layout 10: no husk holds a ruin in the Inner Wilds (this world had none); layout 9: sparser resource nodes (POI layout 10); layout 8: keepers of the stair's seals; layout 6: guards follow the denser sites; 5: the sanctuary by the south-west wall (4: guards at every kind of site; 2: adders, crows, bears, wisps and warden husks; 3: none near the pass)
 
 test('a new game puts every enemy at home, unaware, at full health', () => {
   const w = worldOf('everwake');
@@ -201,7 +202,8 @@ test('a new game puts every enemy at home, unaware, at full health', () => {
     assert.ok(hexEquals(e.position, s) && hexEquals(e.home, s));
     assert.equal(e.mode, 'idle');
     // (A site's guard has GUARD.health times its kind's health, before its rank's share; a keeper of the stair's seals has its own.)
-    const base = Math.round((ENEMY_TYPES[e.type].health + tierDefOf(w, s).health) * (e.site ? GUARD.health : 1));
+    // (One of a pack has PACK.health times it: tests/packs.test.js.)
+    const base = Math.round((ENEMY_TYPES[e.type].health + tierDefOf(w, s).health) * (e.site ? GUARD.health : e.pack !== undefined ? PACK.health : 1));
     assert.equal(e.health, ownNumbers(e.type) ? ENEMY_TYPES[e.type].health : rankedHealth(base, e.elite), 'full health for its home tier (G10), an elite\'s share more');
     assert.equal(e.maxHealth, e.health);
     assert.equal(game.enemies.at(s), e);

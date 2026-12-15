@@ -6,6 +6,7 @@
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { affixDef, rankOf } from '../data/elites.js';
 import { coordText } from './hud.js';
+import { anEnemy, theEnemy, TheEnemy } from './enemyNames.js';
 import { bearing } from './poiText.js';
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
@@ -67,6 +68,7 @@ export const enemyNote = (enemy, intent, threat = null) => (enemy ? ` · ${descr
 export const SPOILS_TEXT = Object.freeze({
   supplies: 'Beaten alone, it pays in supplies',
   technique: 'Beaten, it pays a technique',
+  pack: 'It runs with a pack: the fight is with all of them near it, and pays a technique',
 });
 
 /** Readout for tapping a hex with a visible enemy (no turn passes). `spoils`: what beating it would pay (SPOILS_TEXT), when known. */
@@ -76,14 +78,15 @@ export const describeEnemyHex = (label, enemy, intent, threat = null, spoils = n
 /** What a site's guard is, told when it is looked at. */
 export const GUARD_NOTE = 'It holds the place beside it and will not leave it: the fight is yours to start. Beat it and you can master a technique for good.';
 
-/** "the wolf" */
-const the = (type) => `the ${lower(ENEMY_TYPES[type].name)}`;
-const The = (type) => `The ${lower(ENEMY_TYPES[type].name)}`;
+const the = theEnemy;
+const The = TheEnemy;
 
 /** One enemy event (systems/enemies.js) as a short sentence. */
 export function describeEnemyEvent(e) {
   switch (e.type) {
     case 'enemyDetected':
+      // A pack (systems/enemies.js packOf): it notices as one, and comes as one.
+      if (e.pack > 1) return `A pack of ${e.pack} has noticed you, ${anEnemy(e.enemy)} at its head · ${bearing(e.from, e.at)}`;
       if (rankOf(e.elite)?.id === 'champion') return `A champion ${lower(ENEMY_TYPES[e.enemy].name)} has noticed you · ${bearing(e.from, e.at)}`;
       if (rankOf(e.elite)) return `${/^[aeiou]/i.test(affixDef(e.elite[0]).name) ? 'An' : 'A'} ${lower(affixDef(e.elite[0]).name)} ${lower(ENEMY_TYPES[e.enemy].name)}, an elite, has noticed you · ${bearing(e.from, e.at)}`;
       return `${/^[aeiou]/i.test(ENEMY_TYPES[e.enemy].name) ? 'An' : 'A'} ${lower(ENEMY_TYPES[e.enemy].name)} has noticed you · ${bearing(e.from, e.at)}`;
@@ -92,11 +95,12 @@ export function describeEnemyEvent(e) {
     // A held site was used: the fight with its guard (systems/pois.js).
     case 'guardChallenged': return `You go for ${the(e.enemy)} that holds this place`;
     // A wary beast (systems/enemies.js shiesFrom): it has seen you and will not start the fight.
-    case 'enemyShied': return `${The(e.enemy)} sees you and keeps its distance`;
+    case 'enemyShied': return e.pack > 1 ? `A pack of ${e.pack} sees you and keeps its distance` : `${The(e.enemy)} sees you and keeps its distance`;
     case 'enemyChallenged': return `You go for ${the(e.enemy)}`;
     case 'enemyEngaged':
       return e.charge ? `${The(e.enemy)} charges you` : `${The(e.enemy)} attacks`;
     case 'enemyDisengaged':
+      if (e.pack > 1) return e.reason === 'sanctuary' ? 'The pack will not follow you into the sanctuary' : e.reason === 'territory' ? 'The pack turns back to its ground' : 'The pack gives up the chase';
       switch (e.reason) {
         case 'sanctuary': return `${The(e.enemy)} will not follow you into the sanctuary`;
         case 'territory': return `${The(e.enemy)} turns back to its ground`;

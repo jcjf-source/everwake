@@ -104,7 +104,7 @@
  * 'pick', after: null, pick }`, which ends when the pick is taken.
  * **What a fight pays depends on the fight** (data/expeditionTuning.js
  * SPOILS; `spoilsKindOf` says it before the fight): a lone plain beast pays
- * supplies, a pick from the `satchel` pool, and every SPOILS.techniqueEvery-th
+ * supplies, a pick from the `satchel` pool, and every SPOILS.techniqueEvery-th (by distance tier)
  * such win a technique instead (`tally.beastWins` counts them); a guard, an
  * elite, a fight a scene started or one with more than one enemy always
  * pays a technique.
@@ -164,6 +164,7 @@ import { pickBlueprint, learnBlueprint } from './blueprints.js';
 import { discoverIn } from './pois.js';
 import { freeNeighbour, addTransient } from './spawns.js';
 import { bandItems, bandRewardBonus } from './bands.js';
+import { packOf } from './enemies.js';
 import { weatherOf } from './weather.js';
 import { raiseWake, settleWake, atBand } from './wake.js';
 import { startBattle } from './battleFlow.js';
@@ -482,12 +483,14 @@ function tradePick(game) {
 /**
  * What a fight with roster enemy `enemy` alone would pay, before it is
  * fought (for its readout): `technique` (a guard, an elite, or the lone
- * beast whose turn it is: SPOILS.techniqueEvery) or `supplies`. A fight
+ * beast whose turn it is: SPOILS.techniqueEvery), `pack` (one whose pack is
+ * with it: a technique too, for the lot of them) or `supplies`. A fight
  * that others join pays a technique whatever this says.
  */
 export function spoilsKindOf(game, enemy) {
   if (enemy.site || enemy.elite || ENEMY_TYPES[enemy.type].guardian) return 'technique';
-  return ((game.expedition?.tally?.beastWins ?? 0) + 1) % SPOILS.techniqueEvery === 0 ? 'technique' : 'supplies';
+  if (packOf(game, enemy).length > 1) return 'pack';
+  return ((game.expedition?.tally?.beastWins ?? 0) + 1) % SPOILS.techniqueEvery[tierOf(game.world, enemy.position)] === 0 ? 'technique' : 'supplies';
 }
 
 /** The mastery pick of spoils scene `s` (seeded by its key): `{ pool: 'master', choices }`, or null when nothing in the deck can be mastered. */
@@ -513,7 +516,7 @@ export function offerSpoils(game, { reward = null, master = false, lone = false 
   const t = game.expedition?.tally ?? null;
   if (!reward && !master && lone && t) {
     t.beastWins = (t.beastWins ?? 0) + 1;
-    supplies = t.beastWins % SPOILS.techniqueEvery !== 0;
+    supplies = t.beastWins % SPOILS.techniqueEvery[tierOf(game.world, at)] !== 0;
   }
   const drawn = (supplies ? suppliesPick(game, at) : null) ?? spoilsPick(game, at, reward);
   if (drawn) {
