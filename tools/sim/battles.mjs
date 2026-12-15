@@ -10,6 +10,8 @@
  *                                       (see KEEPER_DECKS), by the neutral bot; --bot reader for another
  *   npm run sim:battles -- --wilds      the countries' beasts, packs and lords against the decks met where they live
  *                                       (see WILDS_ROWS), by the reader; --bot neutral for another; --only lords for one part
+ *   npm run sim:battles -- --words      the threat word (systems/threat.js) against what each fight really costs; --all
+ *                                       for every fight
  *   npm run sim:battles -- --gear       what rolled gear is worth (see GEAR_KITS), then step 4's rows (--riders)
  *   npm run sim:battles -- --riders     only step 4's rows: each weapon, rider, link and legendary, a bleedPlus
  *                                       kit, a Rend deck, the Kindled cards against their bases, and combinations
@@ -56,7 +58,6 @@
  * Node only. Repeatable: battles are seeded and the bots have no
  * randomness of their own.
  */
-import { STYLES } from './battleBots.mjs';
 import { runFights } from './pool.mjs';
 import { canHone } from '../../src/data/battleCards.js';
 import { itemDef } from '../../src/data/items.js';
@@ -68,6 +69,8 @@ import { MAX_RULE } from '../../src/systems/battle.js';
 import { hashInts } from '../../src/core/rng.js';
 import { COUNTRIES } from '../../src/data/countries.js';
 import { PACKS } from '../../src/data/encounters.js';
+import { THREATS, packScore, threatWord } from '../../src/systems/threat.js';
+import { STYLES, start } from './battleBots.mjs';
 
 /** What each fighter carries to heal with (`--no-items`: nothing). The starter's is the expedition's starting kit. */
 /** What of the starting kit comes into a fight: the potion (rations are eaten on the road; systems/battle.js battlePackFor). */
@@ -264,6 +267,57 @@ const WILDS_ROWS = Object.freeze({
     ['deep', ['geared', 'built', 'sealed', 'veteran', 'striker', 'bleeder', 'caster'], [['kilnheart'], ['oldWinter'], ['paleMoth'], ['stoneKeeper'], ['thornKeeper'], ['ironKeeper']]],
   ],
 });
+
+/**
+ * `--words`: the threat word (systems/threat.js) against what fights cost: every deck of WILDS_DECKS that might
+ * meet it, against each tier's lone beasts, guards and packs, and the lords and keepers. Each line: what the
+ * word says, the score behind it, and the fights won and their cost by the neutral bot and the reader. Then, for
+ * each word, how those fights went on average, and the fights it reads worst.
+ */
+const LONE = Object.freeze(['wolf', 'boar', 'skeleton', 'adder', 'crows', 'bear', 'wisp', 'husk']);
+const WORD_ROWS = Object.freeze([
+  ['inner', ['starter', 'seasoned', 'returned', 'geared'], LONE.flatMap((t) => [[t], [`${t}:guard`]])],
+  ['mid', ['seasoned', 'returned', 'geared', 'built', 'striker', 'bleeder', 'caster'], [...LONE, 'rustantler', 'mirelurk', 'wight'].flatMap((t) => [[t], [`${t}:guard`]])],
+  ['deep', ['returned', 'geared', 'built', 'sealed', 'veteran', 'striker', 'bleeder', 'caster'], [...LONE, 'cinderling', 'rimewolf', 'gloamcap'].flatMap((t) => [[t], [`${t}:guard`]])],
+  ...WILDS_ROWS.packs,
+  ...WILDS_ROWS.lords,
+]);
+const BASE_CARDS = new Set(['slash', 'lunge', 'brace', 'dodge', 'holdFast']);
+
+async function wordsTable(seeds, items) {
+  const pad = (s, n) => String(s).padEnd(n);
+  const pct = (x) => `${String(Math.round(100 * x)).padStart(4)}%`;
+  const rows = WORD_ROWS.flatMap(([tier, decks, fights]) => fights.flatMap((foes) => decks.map((d) => ({ tier, foes, deck: d, player: items ? WILDS_DECKS[d] : { ...WILDS_DECKS[d], pack: {} } }))));
+  const bots = ['neutral', 'reader'];
+  const results = await runFights(rows.flatMap((r) => bots.flatMap((bot) => seedList(seeds).map((s) => [bot, r.player, r.tier, r.foes, s * SEED_STEP]))));
+  let k = 0;
+  for (const r of rows) {
+    const you = { health: r.player.health, attack: r.player.attack, defense: r.player.defense, techniques: Object.entries(r.player.cards).reduce((n, [id, c]) => n + (BASE_CARDS.has(id) ? 0 : c), 0) };
+    r.score = packScore(you, start(r.player, r.tier, r.foes, SEED_STEP).enemies());
+    r.word = threatWord(r.score);
+    for (const bot of bots) {
+      const runs = results.slice(k, (k += seeds));
+      r[bot] = { won: runs.filter((x) => x.outcome === 'won').length / seeds, cost: runs.reduce((n, x) => n + (x.outcome === 'won' ? (x.lost + x.healed) / r.player.health : 1.5), 0) / seeds };
+    }
+  }
+  const line = (r) => `${pad(r.word, 10)}${r.score.toFixed(2).padStart(6)}  ${pad(r.deck, 9)}${pad(r.tier, 6)}${pad(r.foes.join('+'), 34)}neutral ${pct(r.neutral.won)} won${pct(r.neutral.cost)} cost · reader ${pct(r.reader.won)} won${pct(r.reader.cost)} cost`;
+  console.log(`Everwake battle lab · the threat word against the fight · ${seeds} seeds a fight · cost: health lost plus healing used, as a share of health; a loss counts 150%`);
+  if (process.argv.includes('--all')) for (const r of rows) console.log(line(r));
+  for (const word of THREATS) {
+    const of = rows.filter((r) => r.word === word);
+    const mean = (f) => of.reduce((n, r) => n + f(r), 0) / (of.length || 1);
+    console.log(`${pad(word, 10)}${String(of.length).padStart(4)} fights: neutral${pct(mean((r) => r.neutral.won))} won${pct(mean((r) => r.neutral.cost))} cost · reader${pct(mean((r) => r.reader.won))} won${pct(mean((r) => r.reader.cost))} cost`);
+  }
+  const told = (r) => THREATS.indexOf(r.word);
+  const meant = (r) => THREATS.indexOf(wordFor(r.neutral));
+  const right = rows.filter((r) => told(r) === meant(r)).length;
+  console.log(`read right ${right} of ${rows.length}; a word out ${rows.filter((r) => Math.abs(told(r) - meant(r)) === 1).length}; more ${rows.filter((r) => Math.abs(told(r) - meant(r)) > 1).length}; said "beyond" of a fight won with half its health to spare: ${rows.filter((r) => r.word === 'beyond' && r.neutral.won >= 0.9 && r.neutral.cost < 0.5).length}; said less of one lost half the time: ${rows.filter((r) => r.word !== 'beyond' && r.neutral.won < 0.5).length}`);
+  console.log('read worst:');
+  for (const r of [...rows].sort((a, b) => Math.abs(told(b) - meant(b)) - Math.abs(told(a) - meant(a)) || Math.abs(b.score - b.neutral.cost) - Math.abs(a.score - a.neutral.cost)).slice(0, 25)) console.log(`  should say ${pad(wordFor(r.neutral), 10)} ${line(r)}`);
+}
+
+/** The word a fight deserves, by how the neutral bot fares: often lost (or won with nothing left), won at a heavy price, at some price, or almost untouched. */
+const wordFor = ({ won, cost }) => (won < 0.75 || cost >= 0.95 ? 'beyond' : cost >= 0.45 || won < 0.97 ? 'dangerous' : cost >= 0.17 ? 'fair' : 'beneath');
 
 async function wildsTable(seeds, items, bot, only) {
   const pad = (s, n) => String(s).padEnd(n);
@@ -657,6 +711,7 @@ async function main() {
     await wildsTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items'), botArg(), o > 0 ? process.argv[o + 1] : null);
     return;
   }
+  if (process.argv.includes('--words')) { await wordsTable(at > 0 ? seeds : 40, !process.argv.includes('--no-items')); return; }
   if (process.argv.includes('--mastery')) { await masteryTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items')); return; }
   if (process.argv.includes('--riders')) { await riderTable(at > 0 ? seeds : 100, !process.argv.includes('--no-items'), botArg(), process.argv.includes('--adaptive')); return; }
   const ab = process.argv.indexOf('--ab');
