@@ -108,7 +108,7 @@ export const COUNTRY_ENEMY_DEFS = [
   },
   {
     id: 'oldSallow', name: 'Old Sallow', lord: true,
-    health: 175, attack: 11, defense: 0,
+    health: 165, attack: 11, defense: 0,
     pattern: [attack({ name: 'drag', grip: 16 }), attack({ name: 'pullUnder', more: 2, on: 'hold', by: 8 }), { kind: 'guard', name: 'sink', block: 12, rage: 1 }],
     phases: [{ below: 0.5, pattern: [{ kind: 'wait', name: 'roots', grip: 22, rage: 2 }, attack({ name: 'pullUnder', more: 2, on: 'hold', by: 8, drain: 2 }), attack({ hits: 2 })] }],
     detectRange: 1, leashRange: 2, moveEvery: 1, attackRange: 1,
@@ -118,11 +118,11 @@ export const COUNTRY_ENEMY_DEFS = [
   },
   {
     id: 'barrowKing', name: 'The Barrow King', lord: true,
-    health: 140, attack: 13, defense: 1,
+    health: 140, attack: 12, defense: 0,
     pattern: [{ kind: 'counter', name: 'parry', less: 3 }, attack({ name: 'reap', more: 5, drain: 1 }), { kind: 'ward', block: 10 }],
     phases: [{ below: 0.5, pattern: [{ kind: 'counter', name: 'parry', less: 4, drain: 2, rage: 2 }, attack({ name: 'reap', more: 7, drain: 2 }), attack({ name: 'reap', hits: 2 })] }],
     detectRange: 1, leashRange: 2, moveEvery: 1, attackRange: 1,
-    trait: { id: 'unrested', name: 'Crowned', about: 'he gets up again once, with 30 health, unless a spell, Burn, or a hit with 6 or more to spare fells him.', over: 6, back: 30 },
+    trait: { id: 'unrested', name: 'Crowned', about: 'he gets up again once, with 20 health, unless a spell, Burn, or a hit with 6 or more to spare fells him.', over: 6, back: 20 },
     behaviour: 'The first to be laid in the Downs, and the first to get up. He still expects to be knelt to. What gets through your block heals him, twice over once he is hurt. Crowned: he gets up again once, unless a spell, Burn, or a hit with 6 or more to spare fells him.',
     loot: [[1, { healingPotion: 1 }]],
     habitat: {},
@@ -139,7 +139,7 @@ export const COUNTRY_ENEMY_DEFS = [
   },
   {
     id: 'oldWinter', name: 'Old Winter', lord: true,
-    health: 230, attack: 14, defense: 2,
+    health: 210, attack: 13, defense: 2,
     pattern: [attack({ name: 'swipe', chill: 2 }), attack({ name: 'maul', more: 3, on: 'chill', by: 8 }), { kind: 'guard', name: 'rime', block: 14, rage: 1 }],
     phases: [{ below: 0.5, pattern: [{ kind: 'wait', name: 'breath', chill: 3, open: 3, rage: 2 }, attack({ name: 'maul', more: 3, on: 'chill', by: 10 }), attack({ name: 'swipe', hits: 2, chill: 2 })] }],
     detectRange: 1, leashRange: 2, moveEvery: 1, attackRange: 1,

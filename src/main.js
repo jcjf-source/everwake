@@ -2656,6 +2656,7 @@ async function boot() {
           tileAt: world.tileAt,
           sanctuary: world.sanctuary,
           ui: { hovered: null, selected: null, showCoords: false },
+          overview: true,
           player: player.position,
           fog: memory,
           nodeAt: nodeInfo,
@@ -2666,8 +2667,9 @@ async function boot() {
           tierRings: tierEdges.map((r) => r.edges.filter(([a, b]) => memory.isKnown(a) || memory.isKnown(b))),
         });
         const marks = bearings.landmarkMarks(mapLandmarks(), (h) => hexToScreen(view, h), width, height, { from: player.position });
+        const lookouts = world.pois.filter((p) => p.type === 'lookout' && poiInfo(p)).map((p) => ({ ...hexToScreen(view, p), inside: true, label: '' }));
         // The countries walked into, named across the ground mapped in them.
-        mapMarks.drawCountryNames(ctx, bearings.countryNames(memory.knownHexes(), world.countryAt, (id) => countriesKnown(game).includes(id)).map((c) => ({ ...hexToScreen(view, c.at), name: countryDef(c.id).name, hexes: c.hexes, calm: isCalm(game, c.id) })), view.size, marks);
+        mapMarks.drawCountryNames(ctx, bearings.countryNames(memory.knownHexes(), world.countryAt, (id) => countriesKnown(game).includes(id)).map((c) => ({ ...hexToScreen(view, c.at), name: countryDef(c.id).name, hexes: c.hexes, calm: isCalm(game, c.id) })), view.size, [...marks, ...lookouts]);
         // Landmarks in the picture are named; those beyond it are pointed to from its edge, with how far they are.
         mapMarks.drawMapMarks(ctx, marks, width, height);
         return view;

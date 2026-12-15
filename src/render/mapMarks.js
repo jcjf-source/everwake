@@ -11,16 +11,15 @@ export const MARK_COLOURS = Object.freeze({
   pass: '#f0a47c',
   keep: '#f0a47c',
   waystone: '#a9d6cc',
-  lair: '#e8846a',
   lookout: '#ecd08c',
   door: '#c9b6ee',
   lair: '#ef8f7c',
   place: '#e8dfc8',
 });
 
-/** How high a name `wide` across and `px` tall goes, near `n`, to miss the marks in the picture and their labels (to the right of each); null where there is no room. */
+/** How high a name `wide` across and `px` tall goes, near `n`, to miss the marks in the picture and their labels (to the right of each that has one); null where there is no room. */
 export function clearOf(marks, n, wide, px) {
-  const hit = (y) => marks.some((m) => m.inside && Math.abs(m.y - y) < px * 0.6 + 9 && m.x + 120 > n.x - wide / 2 && m.x - 8 < n.x + wide / 2);
+  const hit = (y) => marks.some((m) => m.inside && Math.abs(m.y - y) < px * 0.6 + 9 && m.x + (m.label === '' ? 10 : 120) > n.x - wide / 2 && m.x - 8 < n.x + wide / 2);
   for (let step = 0; step < 8; step++) for (const way of [-1, 1]) if (!hit(n.y + way * step * 8)) return n.y + way * step * 8;
   return null;
 }

@@ -785,8 +785,8 @@ The ten changes voted for in the review; `docs/CHANGELOG.md` has what each does 
 | mid packs | returned 100%, 17 to 85% · geared 4 to 38% |
 | deep packs | geared 100%, 12 to 104% · built 7 to 62% |
 | Greymane | starter 88%, 76% · returned 100%, 63% · geared 100%, 13% |
-| the Red Hart / Old Sallow / the Barrow King | returned 100%, 95% / 100%, 98% / 37% won · built 100%, 26 / 37 / 38% |
-| the Kilnheart / Old Winter / the Pale Moth | built 98%, 86% / 95%, 133% / 100%, 88% · sealed 100%, 53 / 73 / 56% (the keepers: 34 / 15 / 29%) |
+| the Red Hart / Old Sallow / the Barrow King | returned 100%, 95% / 98%, 90% / 97%, 100% · built 100%, 26 / 29 / 21% |
+| the Kilnheart / Old Winter / the Pale Moth | built 98%, 86% / 100%, 96% / 100%, 88% · sealed 100%, 53 / 50 / 56% (the keepers: 34 / 15 / 29%) |
 
 - **A battle begun on a turn that also crosses a Wake band** (a leg with a Heart carried, a Wakestorm's strike): the last reaction (`battleFlow.js createStrengthReaction`, `battle.matchStrength`) sets its enemies to the strength of the band the turn ends in. Before, such a save was refused (found by the fuzz test; older than this work).
 - **Versions:** `SAVE_VERSION` 50, `BATTLE_SAVE_VERSION` 16, `ENEMY_LAYOUT_VERSION` 12. The hearts of a few anomaly fields moved, since fields keep clear of enemies.

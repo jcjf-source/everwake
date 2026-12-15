@@ -78,6 +78,7 @@ if (wantElite) {
   const [q, r] = (flag('at', '') || '').split(',').map(Number);
   at = flag('at', null) ? { q, r } : [...world.cells].find((h) => free(h) && hexNeighbors(h).filter(free).length >= types.length);
 }
+if (game.enemies.at(at)) throw new Error(`--at ${at.q},${at.r}: a ${game.enemies.at(at).type} stands there`);
 game.player.position = { q: at.q, r: at.r };
 game.memory.observe(at, SIGHT_RADIUS);
 game.memory.markWalked(at);

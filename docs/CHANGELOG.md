@@ -9,6 +9,9 @@ This file records notable project changes, newest first. There are no releases y
 - **The open land is seven countries** where it was three rings: the Greenwood round the start; the Emberwood, Drownmoor and Barrow Downs in the mid wilds; the Ashen Waste, Pale Reach and Gloamwood in the deep. Each has its own ground, weather, sounds and beasts. Crossing into one for the first time is an event, with its name over the land and a line about it, and the HUD and the Map name it from then on.
 - **Each country has a lord** in a lair of its own: Greymane, the Red Hart, Old Sallow, the Barrow King, the Kilnheart, Old Winter and the Pale Moth. Killing one gives a trophy that is kept for good, insight (40, 80 or 120 by depth) and a piece of rare gear, and leaves its country calm: steps there add 25% less Wake.
 - **The log has a Hunts tab:** the lords heard of, what each trophy does, and "Look at its lair" on the Map. Greymane's lair is known from the first day.
+- **The Map is bright enough to read the countries by**, and its key lists lairs and lookouts.
+- **The wanderer and the beasts stand out from the land:** a warm edge of lantern light on the one, a fainter pale one on the others.
+- **In a fight, no one stands behind another:** the line is spaced as the turned camera sees it, and plates are as wide as the room between.
 - **Lookouts** (two in every country but the Greenwood) show the land round them and mark the lord's lair.
 - **Stories:** events for each country, its lair and the lookouts (`src/data/events/countries.js`, `lairs.js`, `lookouts.js`).
 - **Saves:** older saves are refused.

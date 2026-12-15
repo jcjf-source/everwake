@@ -82,6 +82,8 @@ const PLATE_ROOM = 88;
 /** The gap kept between the lowest plate and what is drawn over the arena's foot, when a plate needs more room than that (CSS px). */
 const PLATE_GAP = 8;
 const PLATE_MAX = 210;
+/** The narrowest a plate is made to keep clear of the next one (CSS px): its health still reads. */
+const PLATE_MIN = 62;
 /** A plate narrower than this says its intent in two words ("Bites 4"). */
 const PLATE_NARROW = 112;
 
@@ -206,7 +208,15 @@ export function createBattlePanel(el, handlers, report) {
   /** Put each figure's plate under it. */
   function placePlates(view) {
     const s = view.size;
-    const width = Math.min(PLATE_MAX, Math.round(s * Math.sqrt(3) * 0.96));
+    const spotOf = (at) => {
+      if (view.kind !== 'tilt') return { ...hexToScreen(view, at), s: 1 };
+      const pix = hexToPixel(at, BASE_HEX_SIZE);
+      return project(view, pix.x, pix.y, view.heightAt(at));
+    };
+    // As wide as the hex, or as the front row leaves room for side by side.
+    const row = slots.slice(0, 3).map((_, i) => spotOf(lineupHex(i)).x);
+    const gap = Math.min(...row.slice(1).map((x, i) => Math.abs(x - row[i])), Infinity);
+    const width = Math.min(PLATE_MAX, Math.round(s * Math.sqrt(3) * 0.96), Math.max(PLATE_MIN, Math.floor(gap - 5)));
     let low = false;
     const barFoot = topRoom();
     // (Two figures one behind the other, as a pack's may stand: the nearer one's plate goes under the other's, not over it.)
@@ -214,9 +224,7 @@ export function createBattlePanel(el, handlers, report) {
     const clearOf = (node, left, top) => placed.filter((p) => Math.abs(p.left - left) < width && top >= p.top)
       .reduce((y, p) => Math.max(y, p.top + p.node.offsetHeight + 2), top);
     const put = (node, at) => {
-      const c = view.kind === 'tilt'
-        ? (() => { const pix = hexToPixel(at, BASE_HEX_SIZE); return project(view, pix.x, pix.y, view.heightAt(at)); })()
-        : { ...hexToScreen(view, at), s: 1 };
+      const c = spotOf(at);
       const sc = c.s ?? 1;
       node.style.width = `${width}px`;
       // Under the hex: a tilted hex is shallower on screen (scaled by perspective depth).

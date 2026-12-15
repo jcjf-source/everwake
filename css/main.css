@@ -1252,10 +1252,13 @@ button.wake-bar__home:disabled::after { content: none; }
   border: 1px solid rgba(160, 169, 178, 0.4);
 }
 .map-key--visible { background: rgb(84, 100, 70); }
-.map-key--remembered { background: rgb(42, 52, 44); }
+.map-key--remembered { background: rgb(62, 76, 58); }
 .map-key--you { background: rgb(236, 230, 212); border-radius: 50%; border-color: rgb(22, 30, 27); }
 .map-key--resource { background: rgb(168, 120, 76); border-radius: 50%; border: none; transform: scale(0.6); }
 .map-key--poi { background: rgb(214, 176, 96); border-color: rgb(24, 26, 24); transform: rotate(45deg) scale(0.7); }
+
+.map-key--lair { background: rgb(22, 30, 27); border: 2px solid #ef8f7c; border-radius: 50%; }
+.map-key--lookout { background: rgb(22, 30, 27); border: 2px solid rgb(240, 206, 128); border-radius: 50%; }
 
 /* Journal dialog (Task 08): places discovered and what came of them. */
 /* It is the Journal tab of the Log (css/log.css), whose panel scrolls; the list itself does not. */

@@ -210,6 +210,15 @@ Mockups of four directions for looting and a fanfare ladder; A (the sealed box) 
 - [ ] Listen to the new sounds on real speakers and a phone; their loudness has only been measured
 - [ ] The other directions, if wanted: sealed picks (B), unread gear (C), the lower tray (D)
 
+## The living wilds (2026-12-15)
+Made so that the open land feels as much of a place as the ruins do. No task files; the changelog entries are the record.
+- [x] Seven countries: look, sounds, stories, beasts; arrivals, names on the HUD and the Map
+- [x] Seven lords in lairs, with trophies, calm countries and the Hunts tab; lookouts
+- [x] Beasts with ideas of their own, and packs
+- [ ] Play it by hand: every number comes from the battle lab's and the sim's bots
+- [ ] Look at it on a real phone: the new trees, air and models were timed on a desktop only
+- [ ] Wake spawns still go by tier, not country
+
 ## Cave interiors (2026-12-14)
 The ideas and the stages are in `docs/INTERIORS_IDEAS.md`.
 - [x] Stage 0, prototypes (2026-12-14): the layout generator, the bench, the state and its save

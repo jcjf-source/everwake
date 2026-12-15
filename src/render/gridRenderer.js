@@ -33,6 +33,8 @@ export const TIER_RING_STROKE = 'rgba(226,196,128,0.55)';
 
 /** Veil over remembered (seen before, not in sight) hexes. */
 export const REMEMBERED_VEIL = 'rgba(14,20,22,0.58)';
+/** The same on the Map (`frame.overview`): nearly all of it is remembered, and the countries are read by their colours. */
+export const OVERVIEW_VEIL = 'rgba(14,20,22,0.2)';
 
 /** Debug footprints on walked ground (G01, `?debug=walked` only). */
 export const WALKED_DEBUG_FILL = 'rgba(236,228,206,0.32)';
@@ -114,7 +116,8 @@ export function drawGrid(ctx, frame) {
   ctx.fillRect(0, 0, width, height);
 
   // Base cells, inset slightly so the gap reads as a subtle border.
-  const inset = Math.max(0.5, Math.min(1.5, size * 0.03)); // capped so borders stay subtle up close
+  // (Capped so borders stay subtle up close; on the Map's tiny hexes a gap would only darken the land.)
+  const inset = frame.overview && size < 8 ? 0 : Math.max(0.5, Math.min(1.5, size * 0.03));
   const cellSize = size - inset;
   const off = cornerOffsets(cellSize);
   const outline = size >= 10; // at tiny sizes an outline is just noise
@@ -178,7 +181,7 @@ export function drawGrid(ctx, frame) {
       any = true;
     }
     if (any) {
-      ctx.fillStyle = REMEMBERED_VEIL;
+      ctx.fillStyle = frame.overview ? OVERVIEW_VEIL : REMEMBERED_VEIL;
       ctx.fill();
     }
     // (Under ground, `frame.inside`, the unknown is the dark itself: no banks of cloud lie along it.)
