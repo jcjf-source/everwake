@@ -5,6 +5,15 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Seven countries, and a lord to hunt in each
+- **The open land is seven countries** where it was three rings: the Greenwood round the start; the Emberwood, Drownmoor and Barrow Downs in the mid wilds; the Ashen Waste, Pale Reach and Gloamwood in the deep. Each has its own ground, weather, sounds and beasts. Crossing into one for the first time is an event, with its name over the land and a line about it, and the HUD and the Map name it from then on.
+- **Each country has a lord** in a lair of its own: Greymane, the Red Hart, Old Sallow, the Barrow King, the Kilnheart, Old Winter and the Pale Moth. Killing one gives a trophy that is kept for good, insight (40, 80 or 120 by depth) and a piece of rare gear, and leaves its country calm: steps there add 25% less Wake.
+- **The log has a Hunts tab:** the lords heard of, what each trophy does, and "Look at its lair" on the Map. Greymane's lair is known from the first day.
+- **Lookouts** (two in every country but the Greenwood) show the land round them and mark the lord's lair.
+- **Stories:** events for each country, its lair and the lookouts (`src/data/events/countries.js`, `lairs.js`, `lookouts.js`).
+- **Fixed:** a step that both started a fight and ended a leg with a Heart carried could raise the Wake after the fight had begun, and the save made in that fight was refused. Such a leg adds no Wake now.
+- **Saves:** older saves are refused.
+
 ### The landmarks are built: seven lairs and the lookouts
 - **Each lord's lair is a place of its own**, four to six hexes tall and lit, where the other sites stand about one: the Wolf Stones round their den, the Burning Oak, the Sunken Tree over black water, the King's Barrow with its door open, the Kiln, the White Den under a whale's jaws, and the Lantern Hollow. Smoke, sparks, falling leaves, mist, snow and moths move about them (still with reduced motion).
 - **A lookout is a ruined watch-tower** with a stair up the outside and a fire at its head, in its country's stone.
