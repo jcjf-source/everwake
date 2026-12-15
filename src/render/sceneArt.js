@@ -14,13 +14,13 @@
 import { hashCoords } from '../core/hash.js';
 
 /** The kinds of place there is a picture for; anything else is drawn as the open road. */
-export const SCENE_KINDS = Object.freeze(['ruins', 'camp', 'chest', 'shrine', 'cave', 'waystone', 'anomaly', 'travel', 'spoils', 'lead', 'pass', 'passOpen', 'sanctuary']);
+export const SCENE_KINDS = Object.freeze(['ruins', 'camp', 'chest', 'shrine', 'cave', 'waystone', 'anomaly', 'travel', 'spoils', 'lead', 'pass', 'passOpen', 'sanctuary', 'lair', 'lookout']);
 
 /** Each kind's own light (the rune, the fire, the crystals), as the map colours it. */
 export const SCENE_ACCENT = Object.freeze({
   ruins: [214, 200, 164], camp: [244, 162, 84], chest: [236, 196, 104], shrine: [150, 226, 214], cave: [150, 170, 190],
   waystone: [150, 178, 236], anomaly: [206, 180, 250], travel: [214, 200, 164], spoils: [226, 120, 96], lead: [236, 208, 140],
-  pass: [150, 226, 214], passOpen: [214, 200, 164], sanctuary: [246, 176, 96],
+  pass: [150, 226, 214], passOpen: [214, 200, 164], sanctuary: [246, 176, 96], lair: [226, 120, 96], lookout: [236, 208, 140],
 });
 
 /** The sky by the Wake's band (0 Quiet … 4 Breaking): top, horizon, and the sun or moon. */
@@ -136,6 +136,16 @@ const PLACES = {
   },
   cave(ctx) {
     ctx.moveTo(-1.6, 0); ctx.quadraticCurveTo(-1.4, -0.7, -0.8, -0.86); ctx.quadraticCurveTo(-0.5, -1.3, 0.1, -1.18); ctx.quadraticCurveTo(0.7, -1.24, 0.95, -0.7); ctx.quadraticCurveTo(1.5, -0.5, 1.6, 0); ctx.closePath();
+  },
+  // A lord's den: bones and antlers heaped before a low dark mouth, with stakes about it.
+  lair(ctx) {
+    ctx.moveTo(-1.35, 0); ctx.quadraticCurveTo(-1.1, -0.62, -0.5, -0.8); ctx.lineTo(-0.2, -1.12); ctx.lineTo(0.12, -0.86); ctx.quadraticCurveTo(0.9, -0.74, 1.3, 0); ctx.closePath();
+    for (const [x, top, lean] of [[-1.5, 0.9, 0.2], [-1.15, 1.2, 0.12], [1.12, 1.25, -0.14], [1.5, 0.82, -0.24]]) { ctx.moveTo(x - 0.05, 0); ctx.lineTo(x + lean, -top); ctx.lineTo(x + 0.05, 0); ctx.closePath(); }
+  },
+  // A watch-tower, its top half open to the sky.
+  lookout(ctx) {
+    ctx.moveTo(-0.34, 0); ctx.lineTo(-0.25, -1.3); ctx.lineTo(-0.36, -1.36); ctx.lineTo(-0.36, -1.56); ctx.lineTo(-0.2, -1.56); ctx.lineTo(-0.2, -1.46); ctx.lineTo(-0.04, -1.46); ctx.lineTo(-0.04, -1.6); ctx.lineTo(0.12, -1.62); ctx.lineTo(0.14, -1.42); ctx.lineTo(0.3, -1.3); ctx.lineTo(0.25, -1.2); ctx.lineTo(0.34, 0); ctx.closePath();
+    rect(ctx, -0.7, 0, 1.4, 0.08); rect(ctx, 0.55, 0, 0.22, 0.16);
   },
   waystone(ctx) {
     ctx.moveTo(-0.17, 0); ctx.lineTo(-0.12, -1.42); ctx.lineTo(0, -1.58); ctx.lineTo(0.12, -1.42); ctx.lineTo(0.17, 0); ctx.closePath();
@@ -306,6 +316,7 @@ export function drawSceneStill(ctx, w, h, place) {
   // What is dark inside it: a cave's mouth, a tent's door.
   ctx.beginPath();
   if (kind === 'cave') { ctx.moveTo(-0.5, 0); ctx.quadraticCurveTo(-0.5, -0.62, -0.12, -0.64); ctx.quadraticCurveTo(0.28, -0.62, 0.28, 0); ctx.closePath(); }
+  if (kind === 'lair') { ctx.moveTo(-0.42, 0); ctx.quadraticCurveTo(-0.3, -0.52, -0.05, -0.54); ctx.quadraticCurveTo(0.3, -0.5, 0.4, 0); ctx.closePath(); }
   if (kind === 'camp') { ctx.moveTo(-0.5, 0); ctx.lineTo(-0.35, -0.5); ctx.lineTo(-0.16, 0); ctx.closePath(); }
   ctx.fillStyle = 'rgb(3,5,4)';
   ctx.fill();

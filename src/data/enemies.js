@@ -45,6 +45,9 @@
  *   guardian its numbers are its own (no distance tier, no guard's share,
  *   never an elite) and it can't be put to sleep. Its trait names the kind
  *   of harm that goes through its health quickly.
+ * - lord (optional): it rules a country (data/countries.js) and holds its
+ *   lair as its guard (world/enemyPlacement.js), and is met nowhere else. As
+ *   a keeper's, its numbers are its own and it can't be put to sleep.
  * - trait (optional): the one habit of yours it punishes, so that it asks
  *   for a different plan from the next beast (systems/battle.js; a chip on
  *   its plate, ui/battleText.js). `{ id, name, about, … }`, one of TRAITS:
@@ -96,9 +99,10 @@
  */
 import { freezeLootTable, validateLootTable } from './items.js';
 import { ENEMY_DEFS } from './enemies/types.js';
+import { COUNTRY_ENEMY_DEFS } from './enemies/countryTypes.js';
 
-// The definitions (data/enemies/types.js). Their order is the order of ENEMY_TYPE_IDS.
-const defs = ENEMY_DEFS;
+// The definitions (data/enemies/types.js, and the countries' own: data/enemies/countryTypes.js). Their order is the order of ENEMY_TYPE_IDS.
+const defs = [...ENEMY_DEFS, ...COUNTRY_ENEMY_DEFS];
 
 for (const d of defs) {
   Object.freeze(d.habitat);
@@ -121,8 +125,11 @@ export const ENEMY_TYPE_IDS = Object.freeze(defs.map((d) => d.id));
 /** The keepers of the stair's seals (data note `keeper`), in the order they are placed: the nearest keep to the sanctuary first. */
 export const KEEPER_IDS = Object.freeze(defs.filter((d) => d.keeper).map((d) => d.id));
 
-/** Does an enemy of type `id` keep its own numbers, whatever the tier or the site (a guardian or a keeper)? */
-export const ownNumbers = (id) => !!(ENEMY_TYPES[id]?.guardian || ENEMY_TYPES[id]?.keeper);
+/** The lords of the countries (data note `lord`), in the order of data/countries.js. */
+export const LORD_IDS = Object.freeze(defs.filter((d) => d.lord).map((d) => d.id));
+
+/** Does an enemy of type `id` keep its own numbers, whatever the tier or the site (a guardian, a keeper or a lord)? */
+export const ownNumbers = (id) => !!(ENEMY_TYPES[id]?.guardian || ENEMY_TYPES[id]?.keeper || ENEMY_TYPES[id]?.lord);
 
 /**
  * The pattern `def` follows with `health` of `maxHealth` left: its own, or
@@ -213,6 +220,8 @@ export function validateEnemyType(d, sightRadius = 4) {
   if (d.guardian !== undefined && d.guardian !== true) p.push(`${d.id}: guardian must be true when given`);
   if (d.keeper !== undefined && d.keeper !== true) p.push(`${d.id}: keeper must be true when given`);
   if (d.keeper && (d.guardian || d.hunter || Object.keys(d.habitat ?? {}).length || !d.trait)) p.push(`${d.id}: a keeper is neither a guardian nor a hunter, never roams, and has a trait`);
+  if (d.lord !== undefined && d.lord !== true) p.push(`${d.id}: lord must be true when given`);
+  if (d.lord && (d.guardian || d.keeper || d.hunter || Object.keys(d.habitat ?? {}).length)) p.push(`${d.id}: a lord is no guardian, keeper or hunter, and never roams`);
   if (d.hurtGuard !== undefined && !posInt(d.hurtGuard)) p.push(`${d.id}: hurtGuard must be an integer >= 1`);
   if (d.from !== undefined && !posInt(d.from)) p.push(`${d.id}: from must be an integer >= 1`);
   if (d.guards !== undefined) {

@@ -10,7 +10,7 @@ import { battleRulesOf, fightTermsOf } from '../src/systems/battleFlow.js';
 import assert from 'node:assert/strict';
 import { hexDistance, hexEquals, hexNeighbors } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
-import { ENEMY_TYPES } from '../src/data/enemies.js';
+import { ENEMY_TYPES, ownNumbers } from '../src/data/enemies.js';
 import { GUARD, GUARD_FROM, SITE_GUARDS, validateSiteGuards } from '../src/data/guards.js';
 import { WAKE } from '../src/data/expeditionTuning.js';
 import { createGame, createTurnSystem } from '../src/core/game.js';
@@ -78,8 +78,8 @@ test('guards are part of the world: beside their site, stronger than their kind,
     assert.equal(hexDistance(e.home, e.site), 1);
     assert.ok(hexDistance(e.home, big.sanctuary) >= GUARD_FROM);
     assert.deepEqual(siteGuards(game, e.site), [e], 'the site knows its guard');
-    // (A keeper of the stair's seals holds its keep as a guard, with numbers of its own: tests/keepers.test.js.)
-    if (ENEMY_TYPES[e.type].keeper) continue;
+    // (A keeper of the stair's seals holds its keep as a guard, and a lord its lair, with numbers of its own: tests/keepers.test.js.)
+    if (ownNumbers(e.type)) continue;
     const t = tierDefOf(big, e.home);
     tiers.add(t.id);
     if (!e.elite) assert.equal(e.maxHealth, Math.round((ENEMY_TYPES[e.type].health + t.health) * GUARD.health));

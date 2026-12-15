@@ -34,9 +34,10 @@ import { pickWeighted, lootItems, lootCard } from '../data/items.js';
 import { resolveGear, rollGear, rollLegendary, LEGENDARY_ODDS } from '../data/gearLoot.js';
 import { rankOf } from '../data/elites.js';
 import { hexDistance, hexNeighbor } from './hex.js';
+import { countryDef } from '../data/countries.js';
 
 /** Bump when placement output changes (a golden test guards it). */
-export const ENEMY_LAYOUT_VERSION = 10; // 10: no warden husk holds a ruin in the Inner Wilds. 9: sparser resource nodes (POI layout 10). 8: the three keepers of the stair's seals, each in a fallen keep. 7: every great ruin held. 6: guards follow the denser sites (POI layout 7). 2: adders, crows, bears, wisps and warden husks. 3: none near the pass. 4: guards at every kind of site. 5: the sanctuary by the south-west wall
+export const ENEMY_LAYOUT_VERSION = 11; // 11: each country's own beasts, and the lords in their lairs. 10: no warden husk holds a ruin in the Inner Wilds. 9: sparser resource nodes (POI layout 10). 8: the three keepers of the stair's seals, each in a fallen keep. 7: every great ruin held. 6: guards follow the denser sites (POI layout 7). 2: adders, crows, bears, wisps and warden husks. 3: none near the pass. 4: guards at every kind of site. 5: the sanctuary by the south-west wall
 
 /** Cell size in hexes (axial). */
 export const CELL = 8;
@@ -81,12 +82,28 @@ export function placeEnemies(seedNumber, ctx) {
   // The keeps the keepers of the stair's seals hold (`keeperSites`): `"q,r"` → the keeper's type.
   const keeps = new Map(keeperSites(seedNumber, ctx).map((p, i) => [`${p.q},${p.r}`, KEEPER_IDS[i]]));
   for (const p of ctx.pois) {
+    // A lair is held by its country's lord, always.
+    if (p.type === 'lair') {
+      const lord = countryDef(p.country).lord;
+      for (let i = 0; i < 6; i++) {
+        const h = hexNeighbor(p, (hashInts(s, p.q, p.r, 2) + i) % 6);
+        const key = `${h.q},${h.r}`;
+        if (!stands(h, GUARD_FROM) || held.has(key)) continue;
+        held.add(key);
+        guards.push({ type: lord, q: h.q, r: h.r, site: { q: p.q, r: p.r } });
+        break;
+      }
+      continue;
+    }
     const table = SITE_GUARDS[p.type];
     if (!table) continue;
     const tier = tierIndexAt(hexDistance(p, ctx.sanctuary));
     // A great ruin is always held.
     if (!p.great && toUnit(hashInts(s, p.q, p.r, 1)) >= table.share[tier]) continue;
-    const type = keeps.get(`${p.q},${p.r}`) ?? pickWeighted(table.who[TIER_IDS[tier]], hashInts(s, p.q, p.r, 3)).type;
+    // In a country with a beast of its own, some of the sites are held by it (data/countries.js `holds`).
+    const country = countryDef(ctx.tileAt(p).country);
+    const local = country?.beast && tier >= tierIndexAt(ENEMY_TYPES[country.beast].from) && toUnit(hashInts(s, p.q, p.r, 4)) < country.holds ? country.beast : null;
+    const type = keeps.get(`${p.q},${p.r}`) ?? local ?? pickWeighted(table.who[TIER_IDS[tier]], hashInts(s, p.q, p.r, 3)).type;
     const start = hashInts(s, p.q, p.r, 2) % 6;
     for (let i = 0; i < 6; i++) {
       const h = hexNeighbor(p, (start + i) % 6);
@@ -112,8 +129,9 @@ export function placeEnemies(seedNumber, ctx) {
         if (!allowed(h)) continue;
         const terrain = ctx.tileAt(h).terrain;
         const far = hexDistance(h, ctx.sanctuary);
+        const fauna = countryDef(ctx.tileAt(h).country)?.fauna;
         ENEMY_TYPE_IDS.forEach((id, ti) => {
-          const suit = ENEMY_TYPES[id].habitat[terrain] ?? 0;
+          const suit = (ENEMY_TYPES[id].habitat[terrain] ?? 0) * (fauna ? fauna[id] ?? 0 : 1);
           if (suit <= 0 || far < (ENEMY_TYPES[id].from ?? 0)) return;
           const score = suit * (0.6 + 0.8 * toUnit(hashInts(s, h.q, h.r, 20 + ti)));
           if (!best || score > best.score) best = { type: id, q: h.q, r: h.r, score };

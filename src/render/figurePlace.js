@@ -27,6 +27,7 @@ import { ruinArenaFigures, ruinFigures } from './interiorRuins.js';
 import { caveBackdrop, caveFigures } from './interiorCaves.js';
 import { eyeOf } from './caveRock.js';
 import { mechanismFigures } from './interiorMechanisms.js';
+import { STAND_INS } from './modelStandIns.js';
 
 /** How far the map's remembered ground is veiled (tiltRenderer.js REMEMBERED_MIX). */
 const REMEMBERED_VEIL = 0.58;
@@ -143,10 +144,11 @@ export function sanctuaryPieces(sanctuary) {
  * How tall each enemy's model stands on the map (hex sizes; figureModels.js, checked by
  * tests/figures.test.js), so its health bar can sit just above it.
  */
-export const ENEMY_MODEL_TOP = Object.freeze({
+const MODEL_TOP = {
   wolf: 0.74, hound: 1.28, boar: 0.71, skeleton: 1.12, adder: 0.52, crows: 0.97, bear: 0.84, wisp: 1.11, husk: 1.2, stairWarden: 1.84,
   ironKeeper: 1.48, stoneKeeper: 1.48, thornKeeper: 1.87,
-});
+};
+export const ENEMY_MODEL_TOP = Object.freeze({ ...MODEL_TOP, ...Object.fromEntries(Object.entries(STAND_INS).filter(([, as]) => as in MODEL_TOP).map(([key, as]) => [key, MODEL_TOP[as]])) });
 
 /** The scene position of a hex's centre (hex sizes). */
 export function hexWorld(h) {

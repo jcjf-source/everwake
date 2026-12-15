@@ -49,6 +49,9 @@ export function eventContextOf(game) {
   };
 }
 
+/** How much likelier an event that names the country it is drawn in is than one that could be anywhere (data/events.js `countries`). */
+export const COUNTRY_WEIGHT = 4;
+
 /** Weighted pick by a uint32 (weights summed, `u32 % total`), as data/items.js pickWeighted. */
 function pickIndex(weights, u32) {
   const total = weights.reduce((n, w) => n + w, 0);
@@ -71,13 +74,14 @@ function pickIndex(weights, u32) {
  * `expedition`: the expedition's number (an event with `minExpedition` waits for it; 1 when not given).
  * @param {{ site: string, tier: string, wake?: number, used?: Iterable<string>, seenUnique?: Iterable<string>, expedition?: number }} where
  */
-export function eventCandidates(set, { site, tier, wake = 0, used = [], seenUnique = [], anomaly = null, expedition = 1 }) {
+export function eventCandidates(set, { site, tier, wake = 0, used = [], seenUnique = [], anomaly = null, country = null, expedition = 1 }) {
   const usedIds = new Set(used);
   const uniqueIds = new Set(seenUnique);
   const fits = set.list.filter((d) => !d.followUp && !d.manual && !d.heart
     && d.sites.includes(site) && d.tiers.includes(tier)
     // W11: at an anomaly's heart, only its own kind's events.
     && (anomaly === null || d.anomaly === undefined || d.anomaly === anomaly)
+    && (d.countries === undefined || d.countries.includes(country))
     && (d.minWake === undefined || wake >= d.minWake)
     && (d.maxWake === undefined || wake <= d.maxWake)
     && (d.minExpedition === undefined || expedition >= d.minExpedition)
@@ -95,7 +99,7 @@ export function eventCandidates(set, { site, tier, wake = 0, used = [], seenUniq
 export function drawEvent(set, where, u32) {
   const candidates = eventCandidates(set, where);
   if (candidates.length === 0) return null;
-  return candidates[pickIndex(candidates.map((d) => d.weight ?? 1), u32)].id;
+  return candidates[pickIndex(candidates.map((d) => (d.weight ?? 1) * (d.countries ? COUNTRY_WEIGHT : 1)), u32)].id;
 }
 
 /**

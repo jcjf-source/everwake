@@ -75,7 +75,7 @@ export function validateLineups() {
         if (row.length < 2 || row.length > 3) p.push(`${what}: ${key} must be two or three enemies`);
         for (const id of row) {
           const def = ENEMY_TYPES[id];
-          if (!def || def.hunter || def.guardian) p.push(`${what}: ${id} can't be in a line-up`);
+          if (!def || def.hunter || def.guardian || def.lord) p.push(`${what}: ${id} can't be in a line-up`);
           // A type that keeps to the far country (data/enemies.js `from`) is not brought nearer than its tier.
           else if ((def.from ?? 0) >= (TIERS[TIERS.indexOf(t) + 1]?.from ?? Infinity)) p.push(`${what}: ${id} lives further out`);
         }

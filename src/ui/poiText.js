@@ -22,7 +22,7 @@ const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 /** Short word for a type, used on buttons: "ruins", "camp", "chest", "shrine", "cave". */
-export const TYPE_WORDS = Object.freeze({ ruins: 'ruins', camp: 'camp', chest: 'chest', shrine: 'shrine', cave: 'cave', waystone: 'waystone', anomaly: 'anomaly', pass: 'stair' });
+export const TYPE_WORDS = Object.freeze({ ruins: 'ruins', camp: 'camp', chest: 'chest', shrine: 'shrine', cave: 'cave', waystone: 'waystone', anomaly: 'anomaly', pass: 'stair', lair: 'lair', lookout: 'tower' });
 
 /** Nouns for counting uses left, by verb. */
 const USE_NOUNS = { Search: ['search', 'searches'], Open: ['opening', 'openings'], Read: ['reading', 'readings'] };
@@ -63,6 +63,8 @@ export const TYPE_HINTS = Object.freeze({
   shrine: 'A pale stone.',
   cave: 'A dark mouth in the rock.',
   waystone: 'A tall stone against the sky.', // W09
+  lair: 'A place nothing goes near.',
+  lookout: 'A tower against the sky.',
   anomaly: 'A shimmer in the air.', // W11
   pass: 'A stair cut down into the cliff.',
 });

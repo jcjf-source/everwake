@@ -8,6 +8,10 @@
  *    site is sighted, true but incomplete);
  *  - `sites`: the site kinds it can appear at (EVENT_SITES);
  *  - `tiers`: the distance tiers it can appear in (world/tiers.js TIER_IDS);
+ *  - `countries` (optional): the countries it can happen in (data/countries.js
+ *    ids); without it, any. An event that names its country is drawn there
+ *    COUNTRY_WEIGHT times as often as one that could be anywhere
+ *    (systems/events.js), so a country tells its own stories first;
  *  - `minWake` / `maxWake` (optional): the Wake it needs (§5; inclusive);
  *  - `unique` (optional): appears at most once per world (lore, set pieces);
  *  - `minExpedition` (optional): appears only from that expedition on, so
@@ -82,6 +86,10 @@ import { LORE_EVENTS } from './events/lore.js';
 import { LEAD_EVENTS } from './events/lead.js';
 import { SCRIPT_EVENTS } from './events/script.js';
 import { DOOR_CHOICES } from './glyphs.js';
+import { COUNTRY_IDS } from './countries.js';
+import { LAIR_EVENTS } from './events/lairs.js';
+import { LOOKOUT_EVENTS } from './events/lookouts.js';
+import { COUNTRY_EVENTS } from './events/countries.js';
 import { PASS_EVENTS } from './events/pass.js';
 import { LATER_EVENTS } from './events/later.js';
 import { INSIDE_EVENTS } from './events/inside.js';
@@ -248,6 +256,7 @@ function eventProblems(d, chains) {
   else for (const s of d.sites) if (!EVENT_SITES.includes(s)) problems.push(`${id}: unknown site ${s}`);
   if (!Array.isArray(d.tiers) || d.tiers.length === 0) problems.push(`${id}: tiers must be a non-empty list`);
   else for (const t of d.tiers) if (!EVENT_TIERS.includes(t)) problems.push(`${id}: unknown tier ${t}`);
+  if (d.countries !== undefined && (!Array.isArray(d.countries) || d.countries.length === 0 || d.countries.some((c) => !COUNTRY_IDS.includes(c)))) problems.push(`${id}: countries must be a non-empty list of countries`);
   if (d.minWake !== undefined && !intAtLeast(d.minWake, 0)) problems.push(`${id}: minWake must be an integer >= 0`);
   if (d.maxWake !== undefined && !intAtLeast(d.maxWake, 0)) problems.push(`${id}: maxWake must be an integer >= 0`);
   if (intAtLeast(d.minWake, 0) && intAtLeast(d.maxWake, 0) && d.maxWake < d.minWake) problems.push(`${id}: maxWake is below minWake`);
@@ -389,5 +398,5 @@ export function createEventSet(defs) {
  * lore events and lead sites (W12). Every task adds to this one set.
  */
 export const EVENTS = createEventSet([
-  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...ANOMALY_EVENTS, ...LORE_EVENTS, ...LEAD_EVENTS, ...TRAVEL_EVENTS, ...SCRIPT_EVENTS, ...PASS_EVENTS, ...LATER_EVENTS, ...INSIDE_EVENTS,
+  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...ANOMALY_EVENTS, ...LORE_EVENTS, ...LEAD_EVENTS, ...TRAVEL_EVENTS, ...SCRIPT_EVENTS, ...PASS_EVENTS, ...LATER_EVENTS, ...INSIDE_EVENTS, ...LAIR_EVENTS, ...LOOKOUT_EVENTS, ...COUNTRY_EVENTS,
 ]);

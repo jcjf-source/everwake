@@ -115,8 +115,8 @@ export const bandDamage = (game) => (atBand(game, 'surging') ? BAND_EFFECTS.dama
 export const enemyAttackOf = (game, enemy) => (ENEMY_TYPES[enemy.type].guardian
   // A guardian: no tier bonus; the Wake gives it a little for each band above Quiet instead.
   ? ENEMY_TYPES[enemy.type].attack + bandIndexOf(game) * GUARDIAN.attackPerBand
-  // A keeper of the stair's seals: its own attack, and what the band gives every enemy.
-  : ENEMY_TYPES[enemy.type].keeper ? ENEMY_TYPES[enemy.type].attack + bandDamage(game)
+  // A keeper of the stair's seals, or a country's lord: its own attack, and what the band gives every enemy.
+  : ownNumbers(enemy.type) ? ENEMY_TYPES[enemy.type].attack + bandDamage(game)
   : ENEMY_TYPES[enemy.type].attack + tierDefOf(game.world, enemy.home).damage + bandDamage(game) + (enemy.site ? GUARD.attack : 0));
 
 /** Items from sites at Breaking: `items` multiplied by BAND_EFFECTS.breakingRewards (a copy; as given below it). */

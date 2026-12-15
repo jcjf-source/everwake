@@ -102,8 +102,8 @@ test('placement is a pure function of (seed, tile): order- and map-size-independ
   for (const h of small.cells) {
     if (16 - hexDistance(h, hex(0, 0)) <= WORLD.rimMax) continue; // the rim is the edge's own terrain
     if (hexDistance(h, small.sanctuary) === 0 || hexDistance(h, big.sanctuary) === 0) continue;
-    assert.deepEqual(small.resourceAt(h), big.resourceAt(h), hexKey(h));
-    assert.deepEqual(nodeForTile(seed, big.tileAt(h)), big.resourceAt(h));
+    // (The countries change some ground, and lie by the map's size, so each map is held to its own tiles.)
+    for (const w of [small, big]) assert.deepEqual(nodeForTile(seed, w.tileAt(h)), w.resourceAt(h), hexKey(h));
   }
 });
 
@@ -113,7 +113,7 @@ test('placement golden fingerprint (bump RESOURCE_LAYOUT_VERSION if this changes
   const fp = hashString(w.resourceNodes.map((n) => `${n.q},${n.r},${n.kind},${n.uses}`).join(';'));
   assert.equal(`${w.resourceNodes.length}:${fp}`, GOLDEN);
 });
-const GOLDEN = '85:3671869283'; // sparser nodes (NODE_DENSITY 0.035, RESOURCE_LAYOUT_VERSION 3)
+const GOLDEN = '83:75964106'; // the countries' ground (GENERATOR_VERSION 5); sparser nodes (NODE_DENSITY 0.035, RESOURCE_LAYOUT_VERSION 3)
 
 // ---------------------------------------------------------------- gather action
 

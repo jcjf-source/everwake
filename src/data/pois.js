@@ -106,6 +106,18 @@ const defs = [
     names: ['Shimmering ground', 'Strange ground', 'Bright hollow', 'Quiet ground'],
   },
   {
+    // A lord's lair (data/countries.js): one to a country, placed by world/poiPlacement.js placeLairs and named for
+    // its country. Its lord holds it (world/enemyPlacement.js), and what it kept is its scene (data/events/lairs.js).
+    id: 'lair', name: 'Lair', verb: 'Search', done: 'searched', uses: [1, 1], effect: 'lair',
+    names: ['Lair'],
+  },
+  {
+    // A high place to see the country from, two to each past the green one (world/poiPlacement.js placeLookouts;
+    // data/events/lookouts.js).
+    id: 'lookout', name: 'Lookout', verb: 'Climb', done: 'climbed', uses: [1, 1], effect: 'reveal', revealRadius: 12,
+    names: ['Old watch-tower', 'Leaning tower', 'Signal tower', 'Wardens’ watch'],
+  },
+  {
     // The pass down out of the land (docs/THE_CENTRE.md §4), placed by world/world.js at the middle of the
     // north-east edge. `guardian` holds it (data/enemies.js); `event` is its scene while it is held.
     id: 'pass', name: 'Pass', verb: 'Descend', done: 'open', uses: [1, 1], effect: 'pass',
@@ -148,7 +160,7 @@ export function validatePoiType(d) {
     if (!Number.isInteger(d.revealRadius) || d.revealRadius < 1) problems.push(`${d.id}: revealRadius must be an integer >= 1`);
   } else if (d.effect === 'pass') {
     for (const k of ['guardian', 'event']) if (typeof d[k] !== 'string' || !d[k]) problems.push(`${d.id}: a pass names its ${k}`);
-  } else if (d.effect !== 'waystone' && d.effect !== 'anomaly') {
+  } else if (d.effect !== 'waystone' && d.effect !== 'anomaly' && d.effect !== 'lair') {
     problems.push(`${d.id}: unknown effect ${d.effect}`);
   }
   return problems;

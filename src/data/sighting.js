@@ -16,6 +16,8 @@ export const SIGHTING = Object.freeze({
   shrine: Object.freeze({ range: 6, hills: 0 }),
   cave: Object.freeze({ range: 5, hills: 0 }),
   waystone: Object.freeze({ range: 8, hills: 2 }), // W09
+  lair: Object.freeze({ range: 11, hills: 4 }), // what rules a country is seen from a long way off
+  lookout: Object.freeze({ range: 10, hills: 3 }),
   anomaly: Object.freeze({ range: 4, hills: 0 }), // W11: a shimmer
 });
 

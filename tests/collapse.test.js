@@ -22,7 +22,7 @@ import { STRATEGIES, battleChoice, sceneChoice, interiorChoice } from '../tools/
 import { openNextChamber } from './helpers/interior.js';
 
 const R = 40;
-const world = createWorld('everwake', R);
+const world = createWorld('shore-42', R);
 const opts = { radius: R, makeWorld: () => world };
 const save = (game) => serializeGame(game, { savedAt: 'x' });
 const reload = (data) => restoreGame(JSON.parse(JSON.stringify(data)), opts);

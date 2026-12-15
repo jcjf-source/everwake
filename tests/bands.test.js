@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hex, hexDistance, hexEquals, hexNeighbors } from '../src/world/hex.js';
+import { hex, hexDistance, hexEquals, hexNeighbors, hexesInRange } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
 import { createGame, createTurnSystem, setOut } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
@@ -111,11 +111,15 @@ test('Stirring: enemies notice you from 1 hex further, never beyond your sight',
 test('Stirring in play: a boar 4 hexes away notices you only once the land has stirred', () => {
   for (const wake of [QUIET, STIRRING]) {
     const { game, turns } = setup();
-    const boar = enemyOf(game, 'boar');
-    const spot = hexRingOf(boar.home, 4)
+    // A roaming boar (a guard notices nothing) with open ground all the way round it, so nothing but the land decides.
+    const quiet = (b) => hexRingOf(b.home, 4)
       .find((h) => world.has(h) && world.isWalkable(h) && !game.enemies.at(h) && !inSanctuaryWard(world, h)
-        && !game.enemies.list.some((e) => e !== boar && e.health > 0 && hexDistance(e.position, h) <= 5));
-    assert.ok(spot, 'a quiet hex 4 from a boar');
+        && !game.enemies.list.some((e) => e !== b && e.health > 0 && hexDistance(e.position, h) <= 5));
+    const open = (b) => hexesInRange(b.home, 2).every((h) => world.isWalkable(h));
+    const boar = game.enemies.list.find((e) => e.type === 'boar' && !e.site && open(e) && quiet(e));
+    assert.ok(boar, 'a boar with a quiet hex 4 from it');
+    const spot = quiet(boar);
+    game.player.health = 3; // hurt, so no boar reads you as beneath it and shies
     moveTo(game, spot);
     setWake(game, wake);
     const r = turns.perform(game, { type: 'wait' });

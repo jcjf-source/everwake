@@ -30,7 +30,7 @@ import { DELVE, WAKE } from '../src/data/expeditionTuning.js';
 import { STRATEGIES, battleChoice, sceneChoice, interiorChoice } from '../tools/sim/policy.mjs';
 
 const R = 40;
-const world = createWorld('everwake', R);
+const world = createWorld('hollow', R);
 const opts = { radius: R, makeWorld: () => world };
 const save = (game) => serializeGame(game, { savedAt: 'x' });
 const reload = (data) => restoreGame(JSON.parse(JSON.stringify(data)), opts);

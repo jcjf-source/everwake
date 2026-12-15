@@ -193,7 +193,7 @@
  * `restoreBattle` are versioned; restore never throws or half-applies.
  */
 import { createRng, hashInts } from '../core/rng.js';
-import { ENEMY_TYPES, patternOf, phaseOf, stepProblem } from '../data/enemies.js';
+import { ENEMY_TYPES, ownNumbers, patternOf, phaseOf, stepProblem } from '../data/enemies.js';
 import { AFFIXES, affixesProblem, rankedHealth } from '../data/elites.js';
 import { GUARD } from '../data/guards.js';
 import { ITEMS, itemDef, SLOTS, attackVerbOf, skillOf } from '../data/items.js';
@@ -386,8 +386,8 @@ function foeFrom(e) {
 const startBlock = (affixes) => (affixes?.includes('warded') ? AFFIXES.warded.block : 0);
 
 /** A fresh enemy's battle state. */
-/** Is an enemy of `type` never put to sleep (the Hound, a guardian, a keeper of the stair's seals)? */
-const sleepless = (type) => !!(ENEMY_TYPES[type].hunter || ENEMY_TYPES[type].guardian || ENEMY_TYPES[type].keeper);
+/** Is an enemy of `type` never put to sleep (the Hound, a guardian, a keeper of the stair's seals, a country's lord)? */
+const sleepless = (type) => !!ENEMY_TYPES[type].hunter || ownNumbers(type);
 
 const fresh = () => ({ block: 0, turns: 0, rage: 0, bleed: 0, exposed: 0, staggered: 0, burn: 0, lulled: 0, fury: 0, struck: 0, intent: null });
 /** What an enemy shows while it sleeps. */

@@ -218,6 +218,7 @@ export function siteEventOf(game, poi) {
   return drawEvent(game.events ?? EVENTS, {
     site: poi.type,
     tier: tierOf(game.world, poi),
+    country: game.world.countryAt?.(poi) ?? null,
     wake: game.expedition?.wake ?? 0,
     expedition: Math.max(1, number),
     // (The rooms entered this expedition count as met too: a room is not then some other site's first scene.)
@@ -376,6 +377,7 @@ function roomsThatFit(game, at, seen, last) {
   const wake = game.expedition?.wake ?? 0;
   const all = EVENTS.list.filter((d) => !d.followUp && !d.manual && !d.unique && !d.puzzle
     && d.sites.includes(poi.type) && d.tiers.includes(tier) && !seen.includes(d.id)
+    && (d.countries === undefined || d.countries.includes(game.world.countryAt?.(at)))
     && (d.minWake === undefined || wake >= d.minWake) && (d.maxWake === undefined || wake <= d.maxWake));
   const hearts = all.filter((d) => d.heart);
   const rooms = last && hearts.length ? hearts : all.filter((d) => !d.heart);

@@ -32,9 +32,12 @@ test('hexLine runs from end to end, one hex per step, and never wobbles', () => 
 });
 
 test('sighting ranges: ruins 8 (10 from hills), camps and shrines 6, caves 5, chests never', () => {
-  assert.equal(MAX_SIGHTING, 10);
+  assert.equal(MAX_SIGHTING, 15);
   assert.equal(sightingRange('ruins', { terrain: 'grassland' }), 8);
   assert.equal(sightingRange('ruins', { terrain: 'hills' }), 10);
+  assert.equal(sightingRange('lair', { terrain: 'grassland' }), 11);
+  assert.equal(sightingRange('lair', { terrain: 'hills' }), 15);
+  assert.equal(sightingRange('lookout', { terrain: 'hills' }), 13);
   assert.equal(sightingRange('camp', { terrain: 'hills' }), 6);
   assert.equal(sightingRange('shrine', null), 6);
   assert.equal(sightingRange('cave', null), 5);

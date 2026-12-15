@@ -16,6 +16,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { colour, merge } from './glKit.js';
 import { wandererColours } from './wandererLook.js';
 import { parseGlb } from './glbLoader.js';
+import { STAND_INS, standIn } from './modelStandIns.js';
 import { RUIN_SETS } from './ruinSets.js';
 
 /**
@@ -1866,7 +1867,9 @@ const BUILDERS = Object.freeze({
     return [key, () => build().map(([geo, ...rest]) => [geo.scale(k, k, k), ...rest])];
   })),
 });
-export const MODEL_KEYS = Object.freeze(Object.keys(BUILDERS));
+export const MODEL_KEYS = Object.freeze([...Object.keys(BUILDERS), ...Object.keys(STAND_INS)]);
+/** A table by model key, with each stand-in (modelStandIns.js) given what the model drawn for it has. */
+const withStandIns = (table) => Object.freeze({ ...Object.fromEntries(Object.entries(STAND_INS).filter(([, as]) => as in table).map(([key, as]) => [key, table[as]])), ...table });
 
 /** Creatures and sites are built small and drawn this much larger, so they read at the map's usual zoom. */
 const CREATURE = 1.6;
@@ -1876,7 +1879,7 @@ const HEART = SITE * 1.3;
 /** Gathering spots are small things: drawn larger still, so they read beside the player and among the grass. */
 const NODE = 1.75;
 /** How large each model is drawn (the Hound stands larger than other creatures; the chest is small for its glints). */
-export const MODEL_SCALE = Object.freeze({
+export const MODEL_SCALE = withStandIns({
   player: CREATURE, wolf: CREATURE, hound: CREATURE * 1.35, boar: CREATURE, skeleton: CREATURE, adder: CREATURE,
   crows: CREATURE, bear: CREATURE, wisp: CREATURE, husk: CREATURE, stairWarden: CREATURE * 1.3,
   ironKeeper: CREATURE * 1.1, stoneKeeper: CREATURE * 1.1, thornKeeper: CREATURE * 1.1,
@@ -1900,7 +1903,7 @@ export const MODEL_SCALE = Object.freeze({
  * stretches it a little, `hover` lifts and lowers it, `spin` turns it round
  * its middle (rad/s) while `hover` dips each side through the water in turn.
  */
-export const MODEL_IDLE = Object.freeze({
+export const MODEL_IDLE = withStandIns({
   player: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`, and the figure shader's life at rest)
   wolf: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
   hound: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
@@ -1925,7 +1928,8 @@ export const MODEL_IDLE = Object.freeze({
  * Builds the geometry of model `key`: one of MODEL_KEYS, or the player in a
  * look of its own, `player:<cloak>:<lantern>` (render/wandererLook.js wandererColours).
  */
-export function buildModel(key) {
+export function buildModel(asked) {
+  const key = standIn(asked);
   if (key.startsWith('player:')) {
     const [, cloak, lantern] = key.split(':');
     const look = wandererColours({ cloak, lantern });

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { hex, hexDistance, hexNeighbors } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
 import { WORLD } from '../src/data/expeditionTuning.js';
-import { ENEMY_TYPES } from '../src/data/enemies.js';
+import { ENEMY_TYPES, ownNumbers } from '../src/data/enemies.js';
 import { AFFIXES, AFFIX_IDS, ELITE, CHAMPION, ELITE_FROM, KEPT_APART, RANKS, affixDef, affixesProblem, rankOf, rankedHealth, rewardOf, together } from '../src/data/elites.js';
 import { BATTLE_CARDS, RARITIES, TECHNIQUE_IDS } from '../src/data/battleCards.js';
 import { tierDefOf, tierIndexOf } from '../src/world/tiers.js';
@@ -84,8 +84,8 @@ test('the world decides which enemies are elites and champions: seeded, never ne
   for (const id of AFFIX_IDS) assert.ok(ranked.some((e) => e.elite.includes(id)), `something ${id}`);
   for (const e of placed) {
     assert.deepEqual(e.elite ?? null, eliteOf(world, e), 'the roster says what the world says');
-    // (A keeper of the stair's seals is never an elite and keeps its own numbers: tests/keepers.test.js.)
-    if (ENEMY_TYPES[e.type].keeper) { assert.equal(e.elite ?? null, null); continue; }
+    // (A keeper of the stair's seals, or a country's lord, is never an elite and keeps its own numbers: tests/keepers.test.js.)
+    if (ownNumbers(e.type)) { assert.equal(e.elite ?? null, null); continue; }
     // (A site's guard has GUARD.health times its kind's health, before its rank's share.)
     const base = Math.round((ENEMY_TYPES[e.type].health + tierDefOf(world, e.home).health) * (e.site ? GUARD.health : 1));
     assert.equal(e.maxHealth, rankedHealth(base, e.elite));
