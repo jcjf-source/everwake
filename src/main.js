@@ -1435,6 +1435,7 @@ async function boot() {
       storm: w && !w.struck ? { left: w.left, warn: WAKESTORM_WARN } : null,
       duck: !!game.battle,
       inside,
+      country: menuUp || inside ? null : world.countryAt(player.position),
     });
     music.setInside(inside === 'cave'); // (a ruin is open to the sky: the music stays)
   }
@@ -2954,10 +2955,10 @@ async function boot() {
       button: document.getElementById('log-button'),
       dialog: document.getElementById('log-dialog'),
       subtitle: document.getElementById('log-subtitle'),
-      tabs: { quests: document.getElementById('log-tab-quests'), journal: document.getElementById('log-tab-journal') },
-      panels: { quests: document.getElementById('log-quests'), journal: document.getElementById('log-journal') },
+      tabs: { quests: document.getElementById('log-tab-quests'), hunts: document.getElementById('log-tab-hunts'), journal: document.getElementById('log-tab-journal') },
+      panels: { quests: document.getElementById('log-quests'), hunts: document.getElementById('log-hunts'), journal: document.getElementById('log-journal') },
       quests: { list: document.getElementById('quests-list'), note: document.getElementById('quests-note') },
-      hunts: { section: document.getElementById('hunts'), list: document.getElementById('hunts-list'), note: document.getElementById('hunts-note') },
+      hunts: { list: document.getElementById('hunts-list'), note: document.getElementById('hunts-note') },
       list: document.getElementById('journal-list'),
       summary: document.getElementById('journal-summary'),
       script: document.getElementById('journal-script'),

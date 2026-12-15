@@ -132,7 +132,6 @@
 }
 
 /* ---------------------------------------------------------------- Quests: a plate each, as the Pack's gear */
-#hunts { margin-top: 1.4rem; }
 .log-quests {
   margin: 0;
   padding: 0;
@@ -194,6 +193,22 @@
   color: var(--fog);
 }
 /* Done: the pip gold with a tick, the plate set back, the name struck through, the reward taken. */
+/* A hunt's lair, once it is on the map: a press looks at it. */
+.log-quest__go {
+  grid-column: 2 / -1;
+  justify-self: start;
+  margin-top: 0.35rem;
+  min-height: 2.25rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--craft-brass-dim);
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--gold-hi);
+  font: 500 var(--fs-s) var(--font-ui);
+  cursor: pointer;
+}
+.log-quest__go:hover { border-color: var(--gold-hi); }
+.log-quest__go:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .log-quest[data-done="true"] { background: var(--craft-grain), var(--craft-plate-deep); }
 .log-quest[data-done="true"]::before { background: var(--craft-brass-dim); }
 .log-quest[data-done="true"] .log-quest__pip {
@@ -244,3 +259,5 @@
   .world-dialog.log-dialog h2.pack-table__title { display: block; font-size: var(--fs-l); }
   .log-table .pack-table__head { padding-block: 0.3rem; }
 }
+/* A lord's trophy goes on saying what it does. */
+#hunts-list .log-quest[data-done="true"] .log-quest__how { display: block; }

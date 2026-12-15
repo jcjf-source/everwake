@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { COUNTRY_IDS } from '../src/data/countries.js';
 import { ambienceLevels, thunderDelayMs, createAmbience } from '../src/audio/ambience.js';
 import { quake, quakeFor, QUAKES, rumble, rumbleOf, stormFlash, FLASH_MS } from '../src/ui/quake.js';
 import { WEATHER_KINDS } from '../src/data/weather.js';
@@ -134,4 +135,15 @@ test('the strike flashes for a couple of seconds, fainter under shelter, and not
   assert.equal(stormFlash(veil), true);
   assert.equal(veil.dataset.kind, 'strike');
   clearTimeout(veil._flashTimer);
+});
+
+test('each country past the green one has its own air, under the weather and never under a coming Wakestorm', () => {
+  const calm = JSON.stringify(ambienceLevels('clear'));
+  const heard = COUNTRY_IDS.map((id) => JSON.stringify(ambienceLevels('clear', null, { country: id })));
+  assert.equal(heard[COUNTRY_IDS.indexOf('greenwood')], calm, 'home is quiet');
+  assert.equal(new Set(heard).size, COUNTRY_IDS.length, 'no two alike');
+  assert.equal(ambienceLevels('storm', null, { country: 'palereach' }).wind, ambienceLevels('storm').wind, 'a storm’s wind is the stronger');
+  const coming = { left: 3, warn: 8 };
+  assert.deepEqual(ambienceLevels('wakestorm', coming, { country: 'palereach' }), ambienceLevels('wakestorm', coming));
+  assert.deepEqual(ambienceLevels('clear', null, { inside: true, country: 'palereach' }), ambienceLevels('clear', null, { inside: true }));
 });

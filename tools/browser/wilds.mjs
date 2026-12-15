@@ -123,6 +123,8 @@ try {
     await s.wait(600);
     await s.ev(`document.getElementById('log-button')?.click()`);
     await s.wait(900);
+    await s.ev(`document.getElementById('log-tab-hunts')?.click()`);
+    await s.wait(300);
     await s.screenshot(join(outDir, 'log.png'));
   }
   if (has('map')) {
