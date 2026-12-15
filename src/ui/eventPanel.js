@@ -320,6 +320,24 @@ export function createEventPanel(el, handlers) {
     return ul;
   }
 
+  /** What the choices are for (a found card, when the pouch is full: ui/eventText.js swapView), over them. */
+  function foundRow(f) {
+    const li = document.createElement('li');
+    li.className = 'event-found';
+    const face = createCardFace(f.card);
+    face.setAttribute('aria-hidden', 'true');
+    const words = document.createElement('span');
+    words.className = 'event-found__words';
+    for (const [cls, text] of [['event-pick__tag', f.tag], ['event-option__label', f.label], ['event-found__detail', f.detail]]) {
+      const s = document.createElement('span');
+      s.className = cls;
+      s.textContent = text;
+      words.append(s);
+    }
+    li.append(face, words);
+    return li;
+  }
+
   function renderPick(v) {
     stage = 'pick';
     el.dialog.dataset.stage = stage;
@@ -432,7 +450,7 @@ export function createEventPanel(el, handlers) {
     body.append(label);
     skip.append(body);
     li.append(skip);
-    el.options.replaceChildren(...items, li);
+    el.options.replaceChildren(...(v.found ? [foundRow(v.found)] : []), ...items, li);
     el.options.dataset.pick = String(v.choices.length);
     el.options.hidden = false;
     el.outcome.hidden = true;

@@ -62,7 +62,7 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
       case 'interacted': add('open'); break;
       case 'eventResolved': add('choose'); break;
       case 'rewardPicked': if (e.choice !== null && e.choice !== undefined) add('reward'); break;
-      case 'cardFound': add('reward'); break;
+      case 'cardFound': case 'cardSwapped': add('reward'); break;
       case 'relicFound': add('relic'); break;
       case 'wakeBand': add('band', 200, e.index ?? 1); break;
       case 'tierEntered': add('tier', 350); break;

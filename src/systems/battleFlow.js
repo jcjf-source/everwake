@@ -99,7 +99,7 @@ import { sealsOf } from './keepers.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { createConditionReaction, defeat, playerStats, coverAt } from './combat.js';
 import { takeItems, packFullEvent, removeItem, gearRule } from './inventory.js';
-import { applyBattleCharges, findCard } from './pouch.js';
+import { applyBattleCharges, findCard, takeSpare } from './pouch.js';
 import { continueScene, offerSpoils } from './sites.js';
 import { BATTLE_RULE_DEFAULTS } from '../data/relics.js';
 import { backgroundRulesOf } from '../data/wanderer.js';
@@ -401,7 +401,8 @@ export function endBattle(game, turnEvents = []) {
     if (n > 0) chargesUsed[c.id] = (chargesUsed[c.id] ?? 0) + n;
   });
   applyBattleCharges(game, left);
-  const events = [];
+  // A card found before the fight that waited for room has it now, if the fight spent one.
+  const events = outcome === 'won' || outcome === 'fled' ? takeSpare(game) : [];
   const loot = {};
   let hound = false;
   // A site's guard that fell (data/guards.js): a technique can be mastered (systems/sites.js offerSpoils).

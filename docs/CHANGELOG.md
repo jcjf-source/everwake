@@ -5,6 +5,14 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### A full pouch offers a swap
+- **A charged card found with the pouch full is no longer simply left.** "Your pouch is full" shows the new card over the ones you carry: swap one out for it, or leave it. It takes no turn, works for every source (picks, scenes, fights, finds) on the map and inside, and a reload comes back to it. A card swapped out is gone for good.
+- A pick's charged card now says that you choose what to leave for it.
+- **Saves:** the format is unchanged (`player.spare` is there only while a card waits).
+
+### Fixed: the fall's rubble and cracks stayed on the screen after leaving
+- Coming out of a falling cave or ruin left its last picture (rubble, cracks) drawn over the land. The marks inside are drawn on the sky canvas, which out on the land is painted only for a wisp or an effect. It is now repainted whenever the map turns from one space to the other (`main.js` `syncSpace`).
+
 ### Interiors are built: real ruins, real caves, gates and sleepers
 Built as four tracks side by side, then put together.
 - **Ruins are architecture.** Laid flagstones, walls in runs with corner posts, doorways with arches, and rooms with straight sides. Each room is furnished for what it is: a crypt, a store, a camp, a chapel or a guardroom. The heart is a hall with an inlaid floor and a great altar. Tall walls stand only where nothing lies behind them, and sink and rise as the map is turned.

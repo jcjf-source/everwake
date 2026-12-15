@@ -334,7 +334,7 @@ export function outcomeView(result, lines = null, { fight = false, pick = false 
 }
 
 const cardName = (id) => battleCardDef(id)?.name ?? idName(id);
-const cardLine = (a) => `Card: ${cardName(a.card)}${a.left ? ' (left behind: your pouch is full)' : ''}`;
+const cardLine = (a) => `Card: ${cardName(a.card)}${a.left ? ' (your pouch is full)' : ''}`;
 const blueprintLine = (id) => (id ? `Blueprint: ${cardName(id)}` : 'A blueprint, but there is nothing left here you don’t know');
 const relicName = (id) => relicDef(id)?.name ?? idName(id);
 const relicLine = (a) => {
@@ -506,7 +506,7 @@ export function choiceText(c, ctx) {
   if (c.card) {
     const def = battleCardDef(c.card);
     const uses = describeUses(ctx.charges(c.card));
-    return { text: `${def?.name ?? idName(c.card)} · ${uses}`, detail: `${def?.about ?? ''}${ctx.pouchFull ? ' Your pouch is full: you would leave it.' : ''}`.trim() };
+    return { text: `${def?.name ?? idName(c.card)} · ${uses}`, detail: `${def?.about ?? ''}${ctx.pouchFull ? ' Your pouch is full: you choose what to leave for it.' : ''}`.trim() };
   }
   // A way further in (going deeper): what can be seen of the room from here, and the mark of what it holds.
   // (A tile's title is a heading: no full stop.)
@@ -637,6 +637,32 @@ export function pickView(pick, ctx) {
     skip: pick.pool === 'rooms' ? { text: 'Leave', label: 'Leave this place' }
       : pick.pool === 'technique' ? { text: 'Take none · +2 health, +2 insight', label: 'Skip technique to recover 2 health and gain 2 insight' }
       : { text: 'Take nothing', label: 'Take nothing and go on' },
+  };
+}
+
+/**
+ * A charged card found with the pouch full (systems/pouch.js spareOffer), shown as a pick is
+ * (`pickView`): the cards carried are the choices, taking one leaves it for the new card, and the
+ * skip leaves the new one. `found` is the new card, shown over them: `{ tag, label, detail, card }`.
+ */
+export function swapView(spare, pouch) {
+  const name = battleCardDef(spare.id)?.name ?? idName(spare.id);
+  return {
+    title: 'Your pouch is full',
+    text: `Swap one of your cards for the ${name}, or leave it where it is.`,
+    found: {
+      tag: 'Found', label: `${name} · ${describeUses(spare.charges)}`, detail: battleCardDef(spare.id)?.about ?? '',
+      card: cardFaceOf(spare.id, { kind: 'charged', charges: spare.charges }),
+    },
+    choices: pouch.map((c, index) => {
+      const text = `${battleCardDef(c.id)?.name ?? idName(c.id)} · ${describeUses(c.charges)}`;
+      const detail = battleCardDef(c.id)?.about ?? '';
+      return {
+        index, key: index + 1, text, detail, label: `${index + 1}. Swap ${text} for the ${name}. ${detail}`,
+        face: { kind: 'card', tag: 'Swap out', card: cardFaceOf(c.id, { kind: 'charged', charges: c.charges }) },
+      };
+    }),
+    skip: { text: `Leave the ${name}`, label: `Leave the ${name} and keep the cards you have` },
   };
 }
 

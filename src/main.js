@@ -75,7 +75,7 @@ async function boot() {
     battleText,
     { createBattlePanel },
     { tierBoundaries, tierDefOf },
-    { fillDebugPouch, pouchList, pouchCapacityOf },
+    { fillDebugPouch, pouchList, pouchCapacityOf, spareOffer },
     pouchText,
     { craft, craftView, dropAtSanctuary },
     craftText,
@@ -533,6 +533,9 @@ async function boot() {
   window.addEventListener('pagehide', flushSave);
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
 
+  /** Is something waiting for the player's answer in the event panel: a scene, a pick, or a card found with the pouch full? */
+  const sceneWaits = () => !!(sceneEvent(game) || scenePick(game) || spareOffer(game));
+
   // Every player action goes through this pipeline: validate, apply, advance
   // the clock, reactions (enemies, systems/enemies.js), visibility, log,
   // expedition tally, save. Invalid actions cost no turn and are not saved;
@@ -544,7 +547,7 @@ async function boot() {
     reactions: battleFlow.createCombatReactions(),
     onSave: (_g, res) => {
       calmWake();
-      if (travel.active && !res.ended && !res.interrupt && !game.battle && !sceneEvent(game) && !scenePick(game)) {
+      if (travel.active && !res.ended && !res.interrupt && !game.battle && !sceneWaits()) {
         savePending = true;
       } else {
         autosave({ verify: true });
@@ -1298,6 +1301,8 @@ async function boot() {
       landCam = null;
     }
     spaceKey = key;
+    // The marks inside are drawn on the sky canvas, which is not painted on its own out on the land: wipe the last of them.
+    try { sky.requestRepaint(); } catch { /* the sky layer is made later in start-up */ }
     shownAt = { ...standing() };
     walkGlide = null;
     cameFrom = null;
@@ -1631,7 +1636,7 @@ async function boot() {
     showMusicMood();
     surface.requestRepaint();
     if (!gl?.hasWeather && weatherNow() !== skyKind) sky.requestRepaint();
-    if (savePending && (!travel.active || game.battle || pendingEnd || sceneEvent(game) || scenePick(game))) flushSave();
+    if (savePending && (!travel.active || game.battle || pendingEnd || sceneWaits())) flushSave();
     mapPanel.refresh();
     logPanel.refresh();
     inventoryPanel.refresh();
@@ -1645,7 +1650,7 @@ async function boot() {
       }
     } else if (battlePanel.open && !battlePanel.ending) battlePanel.close(); // (while its last blow is shown, the panel hands back itself)
     // A site's scene (W03) is its own panel over the map until it is answered; a reload resumes it.
-    if ((sceneEvent(game) || scenePick(game)) && !eventPanel.open && !document.querySelector('dialog[open]')) {
+    if (sceneWaits() && !eventPanel.open && !document.querySelector('dialog[open]')) {
       travel.stop({ silent: true });
       flushSave();
       eventPanel.show();
@@ -2180,11 +2185,19 @@ async function boot() {
     const told = lastEvents.find((e) => e.type === 'eventResolved');
     const lines = eventText.appliedLines(told.applied);
     if (lastEvents.some((e) => e.type === 'defeated')) lines.push('You fall, and wake at the sanctuary.');
-    const pickNext = scenePick(game)?.pool ?? false;
+    // (A card found with the pouch full asks what makes way for it next, as a pick.)
+    const pickNext = spareOffer(game) ? 'swap' : scenePick(game)?.pool ?? false;
     const view = eventText.outcomeView({ text: told.text, effects: [], chain: told.chain }, lines, { fight: !!game.battle, pick: pickNext });
     // An option that leads straight to a find has no screen of its own: what it did heads the pick (ui/eventPanel.js).
     const fell = lastEvents.some((e) => e.type === 'defeated');
     return { view, straightOn: !!pickNext && !game.battle && !fell };
+  }
+  // A card found with the pouch full (systems/pouch.js spareOffer): the pouch card at `index` makes way for it, or it is left (null).
+  function swapChoose(spare, index) {
+    const result = act({ type: 'swapCard', index, card: spare.id, ...(index === null ? {} : { out: player.pouch[index]?.id }) });
+    if (!result.ok) return { refused: pouchText.describePouchRefused(result.reason) };
+    readoutText = clockText.describeEvents(lastEvents);
+    return { view: null, straightOn: true };
   }
   // W04: a reward pick, through the pipeline like an option (eventPick: not a turn either).
   function scenePickChoose(index) {
@@ -2211,11 +2224,13 @@ async function boot() {
   const [{ createSceneBanner }, { POI_TYPES }] = await Promise.all([import('./ui/sceneBanner.js'), import('./data/pois.js')]);
   function scenePlace() {
     const sc = game.scene;
-    const at = sc?.at ?? player.position;
-    const poi = sc && !sc.spoils && !sc.travel && !sc.lead ? world.poiAt(at) : null;
+    // (With no scene, a found card that needs room in the pouch: where it was found, in a place or on a body.)
+    const find = !sc && spareOffer(game) ? game.log.findLast((e) => e.type === 'cardFound') : null;
+    const at = sc?.at ?? find?.at ?? player.position;
+    const poi = find?.poi || (sc && !sc.spoils && !sc.travel && !sc.lead) ? world.poiAt(at) : null;
     // (A pass whose guardian has fallen is drawn with nobody on its stair.)
     const open = poi?.type === 'pass' && game.changes.poiUsesTaken(at) > 0;
-    const kind = !sc ? 'travel' : sc.spoils ? 'spoils' : sc.travel ? 'travel' : sc.lead ? 'lead' : open ? 'passOpen' : poi?.type ?? 'travel';
+    const kind = !sc ? (find?.enemy ? 'spoils' : poi?.type ?? 'travel') : sc.spoils ? 'spoils' : sc.travel ? 'travel' : sc.lead ? 'lead' : open ? 'passOpen' : poi?.type ?? 'travel';
     return {
       kind,
       typeName: poi ? POI_TYPES[poi.type]?.name ?? null : null,
@@ -2243,12 +2258,14 @@ async function boot() {
     },
     {
       scene() {
+        const spare = eventPreview.event ? null : spareOffer(game);
+        if (spare) return { pick: eventText.swapView(spare, player.pouch), place: scenePlace() };
         const pick = eventPreview.event ? null : scenePick(game);
         if (pick) return { pick: eventText.pickView(pick, pickContextOf(game)), place: scenePlace() };
         const event = eventPreview.event ?? sceneEvent(game);
         return event ? { event, options: optionsOf(event, eventContextOf(game)), place: scenePlace() } : null;
       },
-      onPick: (index) => scenePickChoose(index),
+      onPick: (index) => { const spare = spareOffer(game); return spare ? swapChoose(spare, index) : scenePickChoose(index); },
       onSound: (sounds) => sfx?.playAll(sounds),
       onChoose(index) {
         if (!eventPreview.event) return sceneChoose(index);

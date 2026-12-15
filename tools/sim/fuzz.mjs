@@ -28,6 +28,7 @@ import { WORLD } from '../../src/data/expeditionTuning.js';
 import { createGame, createTurnSystem, setOut } from '../../src/core/game.js';
 import { createCombatReactions } from '../../src/systems/battleFlow.js';
 import { serializeGame, restoreGame } from '../../src/systems/persistence.js';
+import { spareOffer } from '../../src/systems/pouch.js';
 import { interiorLayout, isWalkedInto } from '../../src/systems/interior.js';
 import { siteGuards } from '../../src/systems/enemies.js';
 import { hexNeighbors } from '../../src/world/hex.js';
@@ -77,7 +78,8 @@ export function fuzz({ seeds, strategies = Object.keys(STRATEGIES), expeditions 
       if (++n > TURN_LIMIT) { fail('an expedition never ended', where); return false; }
       const scene = !game.battle && game.scene;
       const wasInside = !!game.interior;
-      const action = game.battle ? battleChoice(game, {}) : scene ? sceneChoice(game, { strategy }) : explorer.next(game);
+      const spare = spareOffer(game); // (a card found with the pouch full: swapped in and left by turns)
+      const action = spare ? { type: 'swapCard', index: n % 2 ? 0 : null, card: spare.id } : game.battle ? battleChoice(game, {}) : scene ? sceneChoice(game, { strategy }) : explorer.next(game);
 
       const saved = saveOf(game);
       const restored = restoreGame(JSON.parse(JSON.stringify(saved)), { radius, makeWorld });
@@ -126,7 +128,7 @@ export function fuzz({ seeds, strategies = Object.keys(STRATEGIES), expeditions 
         }
       }
       if (!r.ok && (game.battle || scene || wasInside)) { fail(`a ${game.battle ? 'battle' : scene ? 'scene' : 'cave'} action was refused: ${r.reason}`, where, { action }); return false; }
-      if (!game.battle && !scene) explorer.note(game, action, r);
+      if (!game.battle && !scene && !spare) explorer.note(game, action, r);
     }
     return true;
   };
