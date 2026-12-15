@@ -161,7 +161,7 @@ import { itemDef } from '../data/items.js';
 import { isChargedCard, BATTLE_CARDS, RARITIES } from '../data/battleCards.js';
 import { findCard } from './pouch.js';
 import { pickBlueprint, learnBlueprint } from './blueprints.js';
-import { discoverIn } from './pois.js';
+import { discoverIn, sightLair } from './pois.js';
 import { freeNeighbour, addTransient } from './spawns.js';
 import { bandItems, bandRewardBonus } from './bands.js';
 import { weatherOf } from './weather.js';
@@ -883,6 +883,9 @@ function applyEffects(game, effects, from, ref, head) {
         const { newly } = game.memory.reveal(s.at, v);
         head.applied.push({ kind, mapped: newly.length });
         events.push(...discoverIn(game, newly));
+        // From a lookout the lair of the country's lord can be made out, however far (systems/lords.js).
+        const from = game.world.poiAt?.(s.at);
+        if (from?.type === 'lookout') events.push(...sightLair(game, from.country));
         break;
       }
       case 'study': {

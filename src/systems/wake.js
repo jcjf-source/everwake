@@ -54,6 +54,7 @@ import { groundOf, researchEffect, terrainOn } from './tools.js';
 import { RESEARCH } from '../data/research.js';
 import { WAKE, WAKE_BANDS } from '../data/expeditionTuning.js';
 import { levelOf, effectsOf } from '../data/upgrades.js';
+import { calmOf } from './lords.js';
 import { inSanctuaryWard, siteGuards } from './enemies.js';
 import { planRoute } from './movement.js';
 
@@ -104,15 +105,16 @@ export const hurtRate = (wake) => (wake < BREAKING ? 0 : 1 + Math.floor((wake - 
  * off, rounded per step); `stride` Wayfarer's percent off a step onto
  * ground never walked (data/upgrades.js).
  * `knot`: the Wind-knot's percent off a step onto walked ground (a Heart in the socket: systems/hearts.js).
- * @param {{ world: object, isWalked: (h: Hex) => boolean, ward?: number, stride?: number, knot?: number }} ctx
+ * `calm`: the percent off a step in a country whose lord has fallen (systems/lords.js calmOf).
+ * @param {{ world: object, isWalked: (h: Hex) => boolean, ward?: number, stride?: number, knot?: number, calm?: ((h: Hex) => number) | null }} ctx
  */
-export function stepWake({ world, isWalked, ward = 0, stride = 0, knot = 0 }, to) {
+export function stepWake({ world, isWalked, ward = 0, stride = 0, knot = 0, calm = null }, to) {
   const terrain = terrainOn(world, to);
   if (!terrain || !terrain.walkable) return Infinity;
   if (inSanctuaryWard(world, to)) return 0;
   const walked = isWalked(to);
   const per = walked ? WAKE.walkedCost : WAKE.newGroundCost;
-  const share = Math.max(0, 100 - RESEARCH.wardPerLevel * ward - (walked ? knot : stride));
+  const share = Math.max(0, 100 - RESEARCH.wardPerLevel * ward - (walked ? knot : stride) - (calm?.(to) ?? 0));
   return Math.round((terrain.moveCost * WAKE_UNITS * share) / (per * 100));
 }
 
@@ -132,7 +134,7 @@ export function planningCostOf(ctx) {
 }
 
 /** W13: a step's context: the player's ground (tools), the Ward Charm's level and Wayfarer's share off new ground. */
-export const stepContext = (game) => ({ world: groundOf(game), isWalked: game.memory.isWalked, ward: researchEffect(game, 'ward'), stride: effectsOf(game).stride, knot: heartPower(game, 'drift') });
+export const stepContext = (game) => ({ world: groundOf(game), isWalked: game.memory.isWalked, ward: researchEffect(game, 'ward'), stride: effectsOf(game).stride, knot: heartPower(game, 'drift'), calm: calmOf(game) });
 
 /**
  * How `game` plans routes: the least Wake (walked ground costs half). W11:

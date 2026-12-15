@@ -4,7 +4,7 @@
  * and each is photographed from the game itself. Nothing is checked.
  *
  *   node tools/browser/wilds.mjs <outDir> [--seed everwake] [--per 2] [--tiers inner,mid,deep] [--reveal 13]
- *        [--at q,r;q,r] [--near ruins|fort|…] [--zoom -2] [--phone] [--map] [--wake 60] [--country id,id]
+ *        [--at q,r;q,r] [--near ruins|fort|…] [--zoom -2] [--phone] [--map] [--cross id,id] [--log] [--wake 60] [--country id,id]
  *
  * `--per`: places per tier (spread by a seeded hash). `--at`: these hexes
  * instead. `--near`: places beside a site of that kind. `--country`: one place
@@ -101,8 +101,33 @@ try {
     const t = world.tileAt(p);
     console.log(`${p.name}: ${t.terrain}${t.country ? ` in ${t.country}` : ''}, ${hexDistance(p, world.sanctuary)} from the sanctuary`);
   }
+  if (has('cross')) {
+    // Out of the green country by a real tap, one hex east over a border: the title of the country beyond.
+    const dry = (h) => world.isWalkable(h) && !/Water/.test(world.tileAt(h).terrain) && !world.poiAt(h);
+    for (const id of arg('cross') && !arg('cross').startsWith('--') ? arg('cross').split(',') : ['emberwood']) {
+      const at = reach.find((h) => { const e = { q: h.q + 1, r: h.r }; return world.countryAt(h) !== id && world.countryAt(e) === id && dry(h) && dry(e); });
+      if (!at) { console.log(`no border into ${id} found`); continue; }
+      await s.openSave(SLOT.SAVE_KEY, saveAt(at, 13), { url });
+      await s.wait(1600);
+      const [x, y] = [vp.w / 2 + (vp.mobile ? 50 : 85), vp.h / 2];
+      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await s.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+      await s.wait(2200);
+      await s.screenshot(join(outDir, `cross_${id}.png`));
+    }
+  }
+  if (has('log')) {
+    const save = saveAt(world.sanctuary, 13);
+    save.progress.countries = ['greenwood', 'emberwood', 'drownmoor', 'palereach'];
+    save.progress.trophies = ['redHart'];
+    await s.openSave(SLOT.SAVE_KEY, save, { url });
+    await s.wait(600);
+    await s.ev(`document.getElementById('log-button')?.click()`);
+    await s.wait(900);
+    await s.screenshot(join(outDir, 'log.png'));
+  }
   if (has('map')) {
     const save = saveAt(world.sanctuary, 400);
+    save.progress.countries = Object.keys(Object.fromEntries(world.lairs.map((l) => [l.country, 1])));
     await s.openSave(SLOT.SAVE_KEY, save, { url });
     await s.wait(500);
     await s.ev(`document.getElementById('map-button')?.click()`);

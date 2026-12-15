@@ -9,6 +9,7 @@ import { HEARTS } from '../data/anomalies.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
 import { SLOTS } from '../data/items.js';
 import { UPGRADES } from '../data/upgrades.js';
+import { TROPHIES } from '../data/trophies.js';
 import { bandAt } from '../systems/wake.js';
 import { TIERS } from '../data/expeditionTuning.js';
 import { describeBundle, itemNoun } from './itemText.js';
@@ -328,6 +329,7 @@ export function reportBests(r, earlier = []) {
 /** What a felled foe was, in a word: the rank it fought at. */
 function foeRank(f) {
   if (f.guardian) return 'the guardian of the pass';
+  if (f.lord) return 'the lord of a country';
   if (f.keeper) return 'a keeper of the stair’s seals';
   const rank = rankOf(f.affixes);
   if (rank) return rank.id === 'champion' ? 'a champion' : 'an elite';
@@ -505,6 +507,8 @@ export function describeKept(k) {
     case 'heart': return `The ${k.name}${k.rank >= 2 ? ' II' : ''}, a Heart`;
     case 'blueprint': return `How to make ${battleCardDef(k.id)?.plural ?? cardName(k.id)}`;
     case 'tier': return `First into the ${k.name}`;
+    case 'country': return `First into ${k.name.replace(/^The /, 'the ')}`;
+    case 'trophy': return `${TROPHIES[k.id]?.name ?? k.id}: ${TROPHIES[k.id]?.about ?? ''}`;
     case 'pass': return `${k.name} opened`;
     case 'quest': return `Quest done: ${QUESTS[k.id]?.title ?? k.id} · +${k.insight} insight`;
     default: return String(k.kind);

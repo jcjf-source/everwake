@@ -57,6 +57,7 @@ import { createPlayer, PLAYER_BASE, STARTING_KIT } from '../entities/player.js';
 import { SIGHT_RADIUS } from '../world/mapMemory.js';
 import { hexDistance } from '../world/hex.js';
 import { effectsOf } from '../data/upgrades.js';
+import { enterCountry, trophiesOf } from './lords.js';
 import { SLOTS } from '../data/items.js';
 import { createInventory, addItem, countOf, equip, equippedIn, roomFor } from './inventory.js';
 import { inSanctuaryWard } from './enemies.js';
@@ -135,6 +136,8 @@ export function keptOf(e) {
     case 'blueprintLearned': return { kind: 'blueprint', id: e.blueprint };
     case 'passOpened': return { kind: 'pass', name: e.name };
     case 'heartKept': return e.gained ? { kind: 'heart', id: e.kind, name: e.name, rank: e.rank } : null;
+    case 'lordSlain': return { kind: 'trophy', id: e.enemy };
+    case 'countryEntered': return e.first ? { kind: 'country', id: e.country, name: e.name } : null;
     case 'questDone': return { kind: 'quest', id: e.quest, insight: e.insight };
     default: return null;
   }
@@ -164,7 +167,7 @@ const copyPack = (inv) => ({ items: { ...inv.items }, equipped: { ...inv.equippe
  * elite above a site's guard above the rest, then by its health.
  */
 function foeWeight(f) {
-  const rank = f.guardian ? 4 : f.keeper || f.affixes.length >= 2 ? 3 : f.affixes.length === 1 ? 2 : f.guard ? 1 : 0;
+  const rank = f.guardian ? 4 : f.keeper || f.lord || f.affixes.length >= 2 ? 3 : f.affixes.length === 1 ? 2 : f.guard ? 1 : 0;
   return rank * 1000 + f.maxHealth;
 }
 
@@ -258,7 +261,7 @@ export function recordTurn(game, { action, events }) {
       case 'enemyDefeated': {
         add(t.defeated, e.enemy, 1);
         addBundle(t.found, e.loot);
-        const foe = { enemy: e.enemy, affixes: [...(e.affixes ?? [])], guard: !!e.guard, guardian: !!e.guardian, ...(e.keeper ? { keeper: true } : {}), maxHealth: e.maxHealth ?? 0 };
+        const foe = { enemy: e.enemy, affixes: [...(e.affixes ?? [])], guard: !!e.guard, guardian: !!e.guardian, ...(e.keeper ? { keeper: true } : {}), ...(e.lord ? { lord: true } : {}), maxHealth: e.maxHealth ?? 0 };
         if (!t.felled || foeWeight(foe) > foeWeight(t.felled)) t.felled = foe;
         break;
       }
@@ -434,7 +437,7 @@ export function beginExpedition(game, { from = null } = {}) {
   // The run deck starts with the techniques mastered (systems/deck.js): what beating guards has left for good.
   // The background chosen at the sanctuary (systems/wanderer.js) is taken on now, for the whole expedition.
   game.player = createPlayer(from ?? game.world.sanctuary, {
-    maxHealth: maxHealthOf(game) + relicHealth, inventory, pouch, relics, deck: startingDeck(game), background: wandererOf(game).background,
+    maxHealth: maxHealthOf(game) + relicHealth, inventory, pouch, relics, deck: startingDeck(game), background: wandererOf(game).background, trophies: trophiesOf(game),
   });
   game.enemies.reset();
   game.battle = null;
@@ -443,6 +446,7 @@ export function beginExpedition(game, { from = null } = {}) {
   // The land has turned over since the last expedition: some spent sites have changed (systems/landShift.js).
   const turned = turnLand(game, number);
   game.expedition = createExpedition(game, number);
+  enterCountry(game); // (the country it sets out in is not news)
   // W09: from a waystone the Wake starts at HOLD.setOutWake; W10: an Iron Seed (`startWake`) starts it higher.
   const startWake = Math.max(from ? HOLD.setOutWake : 0, relicRule(game, 'startWake'));
   game.expedition.wake = startWake;

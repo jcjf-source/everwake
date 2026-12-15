@@ -3,6 +3,7 @@
  * not movement. Pure; unit tested, and mirrored by the browser check
  * (tools/browser/check-world.mjs).
  */
+import { describeHuntEvent } from './huntText.js';
 import { NODE_KINDS } from '../data/resources.js';
 import { describeGathered } from './gatherText.js';
 import { describeDiscovered, describeInteracted, describePassOpened, describeSealBroken, describeGuardianFailing } from './poiText.js';
@@ -28,9 +29,10 @@ import { describeMechanismEvent } from './mechanismText.js';
 /**
  * The expedition line: "Expedition 2 · turn 14" (W06: no days or day parts;
  * the Wake bar is the expedition's clock). Between expeditions: "At the sanctuary · turn 47".
+ * `country`: the one the wanderer stands in, told first ("The Drownmoor · Expedition 2 · turn 14"): where you are is what the panel shows.
  */
-export function describeClock(expedition, turn) {
-  return expedition.status === 'active' ? `Expedition ${expedition.number} · turn ${turn}` : `At the sanctuary · turn ${turn}`;
+export function describeClock(expedition, turn, country = null) {
+  return expedition.status === 'active' ? `${country ? `${country} · ` : ''}Expedition ${expedition.number} · turn ${turn}` : `At the sanctuary · turn ${turn}`;
 }
 
 /**
@@ -50,6 +52,8 @@ export function describeEvent(e) {
   if (e.type === 'interacted') return describeInteracted(e);
   if (e.type === 'passOpened') return describePassOpened(e);
   if (e.type === 'sealBroken') return describeSealBroken(e);
+  const hunt = describeHuntEvent(e); // a country entered, a lord slain (systems/lords.js)
+  if (hunt !== null) return hunt;
   if (e.type === 'guardianFailing') return describeGuardianFailing(e);
   if (e.type === 'guardChallenged') return describeEnemyEvent(e);
   const fall = describeCollapseEvent(e); // a place coming down (systems/collapse.js)

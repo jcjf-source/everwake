@@ -702,7 +702,7 @@ async function verifyReturn(name) {
   await clickEl('#set-out');
   check(await until(async () => !(await isOpen('sanctuary-dialog'))), 'Set out starts the next expedition');
   check(await until(async () => !(await isOpen('crossing-veil')), 8000), 'and crosses into the Outer Wilds');
-  check((await text('clock-status')).startsWith('Expedition 2'), `expedition 2 is under way: "${await text('clock-status')}"`);
+  check((await text('clock-status')).includes('Expedition 2'), `expedition 2 is under way: "${await text('clock-status')}"`);
   const told = await ev(`document.getElementById('moment').hidden ? null : document.querySelector('#moment .moment__title').textContent`);
   check(told === 'Expedition 2', `setting out is given its title over the map: "${told}"`);
 }

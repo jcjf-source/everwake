@@ -12,8 +12,45 @@ export const MARK_COLOURS = Object.freeze({
   keep: '#f0a47c',
   waystone: '#a9d6cc',
   door: '#c9b6ee',
+  lair: '#ef8f7c',
   place: '#e8dfc8',
 });
+
+/** How high a name `wide` across and `px` tall goes, near `n`, to miss the marks in the picture and their labels (to the right of each). */
+export function clearOf(marks, n, wide, px) {
+  const hit = (y) => marks.some((m) => m.inside && Math.abs(m.y - y) < px * 0.6 + 9 && m.x + 120 > n.x - wide / 2 && m.x - 8 < n.x + wide / 2);
+  for (let step = 0; step < 6; step++) for (const way of [-1, 1]) if (!hit(n.y + way * step * 8)) return n.y + way * step * 8;
+  return n.y;
+}
+
+/**
+ * The countries' names, spread across their ground as on an old map, under
+ * the landmarks' marks: `names` as `[{ x, y, name, hexes, calm }]`, `size`
+ * the hexes' size in the picture. A country of which too little is mapped to
+ * hold its name is left unnamed; a name steps up or down off the landmarks
+ * (`marks`, as drawMapMarks takes them); one whose lord has fallen is in gold.
+ */
+export function drawCountryNames(ctx, names, size, marks = []) {
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  for (const n of names) {
+    const across = Math.sqrt(n.hexes) * 1.7 * size;
+    const px = Math.max(13, Math.min(30, across / (n.name.length * 0.62)));
+    ctx.font = `italic 600 ${px.toFixed(1)}px Georgia, "Times New Roman", serif`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${(px * 0.12).toFixed(1)}px`;
+    const wide = ctx.measureText(n.name).width;
+    if (wide > Math.max(110, across * 1.6)) continue;
+    const y = clearOf(marks, n, wide, px);
+    ctx.strokeStyle = 'rgba(8, 12, 11, 0.7)';
+    ctx.lineWidth = px * 0.22;
+    ctx.strokeText(n.name, n.x, y);
+    ctx.fillStyle = n.calm ? 'rgba(236, 208, 140, 0.92)' : 'rgba(240, 232, 212, 0.86)';
+    ctx.fillText(n.name, n.x, y);
+  }
+  ctx.restore();
+}
 
 const LABEL_HEIGHT = 16;
 const GAP = 11;

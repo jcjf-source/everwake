@@ -48,16 +48,40 @@ export function wayTo(at, place) {
  * sanctuary and in which tier, and the way to the pass.
  * @param {{
  *   known: number, total: number, position: { q: number, r: number }, sanctuary: { q: number, r: number },
- *   tier?: string | null, pass?: { q: number, r: number } | null, passOpen?: boolean,
+ *   tier?: string | null, country?: string | null, pass?: { q: number, r: number } | null, passOpen?: boolean,
  * }} m
  */
-export function mapSummary({ known, total, position, sanctuary, tier = null, pass = null, passOpen = false }) {
+export function mapSummary({ known, total, position, sanctuary, tier = null, country = null, pass = null, passOpen = false }) {
   const share = total > 0 ? (known / total) * 100 : 0;
   const mapped = `${share > 0 && share < 1 ? 'Under 1' : Math.floor(share)}% of the land mapped`;
-  const here = `You are ${whereFrom(position, sanctuary, 'the sanctuary')}${tier && hexDistance(position, sanctuary) > 0 ? `, in the ${tier}` : ''}`;
+  const here = `You are ${whereFrom(position, sanctuary, 'the sanctuary')}${hexDistance(position, sanctuary) > 0 && (country || tier) ? `, in ${country ? country.replace(/^The /, 'the ') : ''}${country && tier ? ` (${tier})` : tier ? `the ${tier}` : ''}` : ''}`;
   const parts = [mapped, here];
   if (pass) parts.push(`The pass ${passOpen ? 'stands open' : 'is'} ${wayTo(position, pass)}`);
   return parts.join(' · ');
+}
+
+/**
+ * Where each country's name goes on the Map: the mapped hex nearest the middle of what is mapped of it.
+ * @param {ReadonlyArray<{ q: number, r: number }>} known the mapped hexes
+ * @param {(h: { q: number, r: number }) => string | null} countryAt
+ * @param {(id: string) => boolean} isNamed the countries whose names the wanderer knows
+ * @returns {Array<{ id: string, at: { q: number, r: number }, hexes: number }>}
+ */
+export function countryNames(known, countryAt, isNamed) {
+  const by = new Map();
+  for (const h of known) {
+    const id = countryAt(h);
+    if (!id || !isNamed(id)) continue;
+    if (!by.has(id)) by.set(id, []);
+    by.get(id).push(h);
+  }
+  return [...by].map(([id, list]) => {
+    const q = list.reduce((n, h) => n + h.q, 0) / list.length;
+    const r = list.reduce((n, h) => n + h.r, 0) / list.length;
+    const off = (h) => (h.q - q) ** 2 + (h.r - r) ** 2 + (h.q - q) * (h.r - r);
+    const at = list.reduce((best, h) => (off(h) < off(best) ? h : best));
+    return { id, at: { q: at.q, r: at.r }, hexes: list.length };
+  });
 }
 
 /**

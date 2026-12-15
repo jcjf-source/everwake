@@ -2,7 +2,8 @@
  * The Log dialog: what the wanderer keeps written down, in tabs down its left
  * side (the Pack's look: css/log.css).
  *  - Quests: a new wanderer's first quests (ui/questText.js questLog), each with
- *    a pip that turns gold when it is done.
+ *    a pip that turns gold when it is done, and under them the hunts: the
+ *    lords of the countries known (ui/huntText.js).
  *  - Journal: the places known and not yet searched, nearest first with the way
  *    to each (ui/journalAgenda.js), then every place discovered and what came of
  *    it, newest first. Tapping either closes the dialog and hands its hex to
@@ -18,6 +19,7 @@ import { scriptPage } from './scriptText.js';
  * @param {{ button: HTMLButtonElement, dialog: HTMLDialogElement, subtitle?: HTMLElement,
  *   tabs: Record<'quests'|'journal', HTMLButtonElement>, panels: Record<'quests'|'journal', HTMLElement>,
  *   quests: { list: HTMLElement, note: HTMLElement },
+ *   hunts?: { section: HTMLElement, list: HTMLElement, note: HTMLElement },
  *   list: HTMLOListElement, summary: HTMLElement, script?: HTMLElement,
  *   agenda?: { section: HTMLElement, heading: HTMLElement, list: HTMLElement, more: HTMLElement } }} el
  *   `subtitle`: the line beside the title, saying what the open tab holds.
@@ -26,6 +28,7 @@ import { scriptPage } from './scriptText.js';
  *   The dialog's Close button is a `method="dialog"` submit, so it needs no handler.
  * @param {{
  *   quests: () => { quests: ReadonlyArray<{ id: string, title: string, how: string, insight: number, done: boolean }>, left: number, note: string },
+ *   hunts?: () => { hunts: ReadonlyArray<object>, note: string },
  *   entries: () => ReadonlyArray<{ turn: number, type: string, at: {q:number,r:number} }>,
  *   onPick: (h: {q:number,r:number}) => void,
  *   onOpen?: () => void,
@@ -53,35 +56,51 @@ export function createLogPanel(el, handlers) {
     if (el.subtitle) el.subtitle.textContent = SUBTITLE[id] ?? '';
   }
 
+  /** One row of the quests or the hunts: its pip, its name, what it gives and how to go about it. */
+  function questRow(q) {
+    const li = document.createElement('li');
+    li.className = 'log-quest';
+    li.dataset.done = String(q.done);
+    const pip = document.createElement('span');
+    pip.className = 'log-quest__pip';
+    pip.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('span');
+    name.className = 'log-quest__name';
+    name.textContent = q.title;
+    const state = document.createElement('span');
+    state.className = 'sr-only';
+    state.textContent = q.done ? 'Done: ' : 'To do: ';
+    name.prepend(state);
+    const reward = document.createElement('span');
+    reward.className = 'log-quest__reward';
+    reward.textContent = `+${q.insight} insight`;
+    const how = document.createElement('span');
+    how.className = 'log-quest__how';
+    how.textContent = q.how;
+    li.append(pip, name, reward, how);
+    return li;
+  }
+
+  function renderHunts() {
+    if (!el.hunts) return;
+    const log = handlers.hunts?.() ?? { hunts: [], note: '' };
+    el.hunts.section.hidden = log.hunts.length === 0;
+    el.hunts.note.textContent = log.note;
+    el.hunts.list.replaceChildren(...log.hunts.map((h) => {
+      const li = questRow(h);
+      li.classList.add('log-quest--hunt');
+      return li;
+    }));
+  }
+
   function renderQuests() {
+    renderHunts();
     const log = handlers.quests();
     // The count of quests still to do, on the tab.
     if (log.left > 0) el.tabs.quests.dataset.badge = String(log.left);
     else delete el.tabs.quests.dataset.badge;
     el.quests.note.textContent = log.note;
-    el.quests.list.replaceChildren(...log.quests.map((q) => {
-      const li = document.createElement('li');
-      li.className = 'log-quest';
-      li.dataset.done = String(q.done);
-      const pip = document.createElement('span');
-      pip.className = 'log-quest__pip';
-      pip.setAttribute('aria-hidden', 'true');
-      const name = document.createElement('span');
-      name.className = 'log-quest__name';
-      name.textContent = q.title;
-      const state = document.createElement('span');
-      state.className = 'sr-only';
-      state.textContent = q.done ? 'Done: ' : 'To do: ';
-      name.prepend(state);
-      const reward = document.createElement('span');
-      reward.className = 'log-quest__reward';
-      reward.textContent = `+${q.insight} insight`;
-      const how = document.createElement('span');
-      how.className = 'log-quest__how';
-      how.textContent = q.how;
-      li.append(pip, name, reward, how);
-      return li;
-    }));
+    el.quests.list.replaceChildren(...log.quests.map(questRow));
     return log;
   }
 

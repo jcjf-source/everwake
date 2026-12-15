@@ -141,6 +141,8 @@ export function guardText(s) {
   const name = rankedName(s.guard.type, s.guard.elite);
   // A keeper of the stair's seals is the only one of its kind.
   if (ENEMY_TYPES[s.guard.type].keeper) return `held by the ${name}, keeper of one of the stair’s seals (${THREAT_TEXT[s.guard.threat]})`;
+  // So is a country's lord, which goes by its own name.
+  if (ENEMY_TYPES[s.guard.type].lord) return `held by ${name.replace(/^The /, 'the ')} (${THREAT_TEXT[s.guard.threat]})`;
   return `held by ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} (${THREAT_TEXT[s.guard.threat]})`;
 }
 
@@ -183,8 +185,8 @@ export function describeDiscovered(e) {
   const hint = siteHint(e.poi, { event: e.event ?? null, familiar: e.familiar !== false });
   // The pass is known from the first day (systems/pois.js knowPass).
   // So are the keeps of the keepers of its seals (`knowKeeps`).
-  const how = e.keep ? 'One of the stair’s seals is kept at' : e.known ? 'The old road ends at' : e.sighted ? 'Sighted' : 'Discovered';
-  return [`${how} ${poiName(e.poi, e.name)}`, bearing(e.from, e.at), e.keep ? `Held by the ${ENEMY_TYPES[e.keep].name}` : null, hint].filter(Boolean).join(' · ');
+  const how = e.keep ? 'One of the stair’s seals is kept at' : e.lord ? 'A lord’s lair is marked on your map:' : e.known ? 'The old road ends at' : e.sighted ? 'Sighted' : 'Discovered';
+  return [`${how} ${poiName(e.poi, e.name)}`, bearing(e.from, e.at), e.keep ? `Held by the ${ENEMY_TYPES[e.keep].name}` : e.lord ? `Held by ${ENEMY_TYPES[e.lord].name.replace(/^The /, 'the ')}` : null, hint].filter(Boolean).join(' · ');
 }
 
 /**

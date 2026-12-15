@@ -132,6 +132,7 @@
 }
 
 /* ---------------------------------------------------------------- Quests: a plate each, as the Pack's gear */
+#hunts { margin-top: 1.4rem; }
 .log-quests {
   margin: 0;
   padding: 0;

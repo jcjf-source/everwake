@@ -40,6 +40,7 @@ import { checkBattleAction, applyBattleAction } from '../systems/battleFlow.js';
 import {
   checkUse, useItem, checkEquip, equipItem, checkUnequip, unequipSlot,
 } from '../systems/items.js';
+import { enterCountry } from '../systems/lords.js';
 import { checkReturn, returnHome, tierEnteredEvent } from '../systems/expedition.js';
 import { chargeOf, payCharge } from '../systems/wake.js';
 import { bandSpawns } from '../systems/bands.js';
@@ -128,7 +129,7 @@ export const ACTIONS = Object.freeze({
   /**
    * Step to an adjacent walkable hex that no enemy stands on: `{ type: 'move', to }`.
    * The first step this expedition into a distance tier further out reports
-   * `tierEntered` (G10).
+   * `tierEntered` (G10); into another country, `countryEntered` (systems/lords.js).
    */
   move: Object.freeze({
     cost: 1,
@@ -143,7 +144,8 @@ export const ACTIONS = Object.freeze({
       const charge = chargeOf(game, action);
       game.player.position = { q: action.to.q, r: action.to.r };
       const entered = tierEnteredEvent(game);
-      return { events: [...(entered ? [entered] : []), ...payCharge(game, charge, 'travel')] };
+      const land = game.expedition?.status === 'active' ? enterCountry(game) : null;
+      return { events: [...(entered ? [entered] : []), ...(land ? [land] : []), ...payCharge(game, charge, 'travel')] };
     },
   }),
   /**

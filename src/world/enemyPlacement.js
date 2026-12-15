@@ -34,7 +34,7 @@ import { pickWeighted, lootItems, lootCard } from '../data/items.js';
 import { resolveGear, rollGear, rollLegendary, LEGENDARY_ODDS } from '../data/gearLoot.js';
 import { rankOf } from '../data/elites.js';
 import { hexDistance, hexNeighbor } from './hex.js';
-import { countryDef } from '../data/countries.js';
+import { countryDef, countryOfLord } from '../data/countries.js';
 
 /** Bump when placement output changes (a golden test guards it). */
 export const ENEMY_LAYOUT_VERSION = 11; // 11: each country's own beasts, and the lords in their lairs. 10: no warden husk holds a ruin in the Inner Wilds. 9: sparser resource nodes (POI layout 10). 8: the three keepers of the stair's seals, each in a fallen keep. 7: every great ruin held. 6: guards follow the denser sites (POI layout 7). 2: adders, crows, bears, wisps and warden husks. 3: none near the pass. 4: guards at every kind of site. 5: the sanctuary by the south-west wall
@@ -207,6 +207,9 @@ export function rollEliteGear(seedNumber, enemy) {
   const u = hashInts(s, enemy.home.q, enemy.home.r, 78);
   // A keeper of the stair's seals leaves a piece as a champion does, never a legendary one (the warden's own).
   if (ENEMY_TYPES[enemy.type]?.keeper) return rollGear(u, KEEPERS.gear.tier, { atLeast: KEEPERS.gear.atLeast, grade: KEEPERS.gear.grade });
+  // A country's lord leaves a legendary piece; the green country's, a first lord, one as a keeper does.
+  const lord = countryOfLord(enemy.type);
+  if (lord) return lord.tier === 'inner' ? rollGear(u, KEEPERS.gear.tier, { atLeast: KEEPERS.gear.atLeast, grade: KEEPERS.gear.grade }) : rollLegendary(u);
   const rank = rankOf(enemy.elite ?? enemy.affixes);
   if (!rank?.gear) return null;
   if (rank.gear.legendary && hashInts(u, 0x1e6) % LEGENDARY_ODDS === 0) return rollLegendary(u);

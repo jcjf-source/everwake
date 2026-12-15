@@ -95,6 +95,9 @@ html, body {
   text-wrap: balance;
 }
 .moment[data-tone="gold"] .moment__title { color: var(--gold-hi); }
+/* A line to read under the title: what a country is like, what a lord's trophy does. */
+.moment__line { margin: 0.6rem auto 0; max-width: 30rem; font-style: italic; line-height: 1.4; text-wrap: balance; }
+.moment__line:empty { display: none; }
 .moment::after {
   content: '';
   display: block;
