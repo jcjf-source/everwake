@@ -201,7 +201,7 @@ export function createBattlePanel(el, handlers, report) {
   /** How far down the arena the Wake's bar reaches where it hangs over the picture (CSS px): names and marks keep under it. */
   function topRoom() {
     const bar = el.dialog.querySelector('#battle-wake');
-    if (!bar || getComputedStyle(bar).position !== 'absolute') return 0;
+    if (!bar) return 0;
     return Math.max(0, bar.getBoundingClientRect().bottom - el.canvas.getBoundingClientRect().top);
   }
 
