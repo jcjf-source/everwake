@@ -25,6 +25,7 @@ import { BACKGROUND_BY_ID } from '../data/wanderer.js';
 import { ledgerOf } from '../systems/ledger.js';
 import { LEDGER_STEPS } from '../data/ledger.js';
 import { QUESTS } from '../systems/quests.js';
+import { theEnemy } from './enemyNames.js';
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -144,7 +145,7 @@ const causeName = (cause) => {
   if (cause === 'wake') return 'the Wake';
   if (cause === 'wakestorm') return 'the Wakestorm';
   if (cause === 'heartfall') return 'the waking ground';
-  return `the ${lower(ENEMY_TYPES[cause].name)}`;
+  return theEnemy(cause);
 };
 
 /** What became of a report's insight, as sentences to follow its opening line ('' when there is nothing to say). */

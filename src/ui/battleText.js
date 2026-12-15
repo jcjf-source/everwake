@@ -26,21 +26,19 @@ import { ENEMY_TYPES, patternOf } from '../data/enemies.js';
 import { AFFIXES, affixDef, rankOf } from '../data/elites.js';
 import { ITEMS, itemDef } from '../data/items.js';
 import { BAR, GLOW_MAX, battleCardDef, isTechnique } from '../data/battleCards.js';
-import { BATTLE_ENERGY, USE_COST } from '../systems/battle.js';
+import { BATTLE_ENERGY, HELD_ENERGY, SPORES_BRUSHED, SPORES_FULL, SPORES_HARM, USE_COST } from '../systems/battle.js';
 import { describeBundle, itemNoun, RULE_LINES } from './itemText.js';
 import { GEAR_AFFIXES, GEAR_AFFIX_IDS } from '../data/gearAffixes.js';
 import { chargedName } from './pouchText.js';
 import { KEYWORDS as CARD_KEYWORDS } from './cardFace.js';
 import { GLYPHS } from './glyphs.js';
+import { anEnemy, theEnemy, TheEnemy } from './enemyNames.js';
 
-const lower = (s) => s[0].toLowerCase() + s.slice(1);
-const nameOf = (type) => lower(ENEMY_TYPES[type].name);
-const The = (type) => `The ${nameOf(type)}`;
+const The = TheEnemy;
 // (A bar action carries its own `verb`: the weapon's, or "Guard". No event of a card says "Strike" any more.)
 const cardName = (id) => battleCardDef(id)?.name ?? 'Attack';
 
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
-const a = (type) => { const n = nameOf(type); return `${/^[aeiou]/i.test(n) ? 'an' : 'a'} ${n}`; };
 const times = (n) => (n > 1 ? ` (${n} hits)` : '');
 
 /** What each status is called, and what it does (for labels). */
@@ -66,6 +64,12 @@ const TAG_NOTES = Object.freeze({
   Exposed: `Exposed: ${STATUS_TEXT.exposed.about}.`,
   Staggered: `Staggered: ${STATUS_TEXT.staggered.about}.`,
   Asleep: `Asleep: ${STATUS_TEXT.lulled.about}.`,
+  Rage: 'Rage: each of its blows deals that much more, for the rest of this fight.',
+  // What the far country lays on you (systems/battle.js): what it does, and which of your bar's actions answers it.
+  Chill: 'Chill: you draw a card fewer at the start of each turn, then it drops by 1. Any Glow you spend burns it all off.',
+  Spores: `Spores: at ${SPORES_FULL} they bloom as your turn begins, for ${SPORES_HARM} damage past block. Each Guard brushes ${SPORES_BRUSHED} off.`,
+  Held: `Held: you begin each turn with ${HELD_ENERGY} energy less, and can’t flee. Damage what holds you to loosen its grip.`,
+  Grip: 'Grip: it has hold of you. Each point of damage it takes loosens the grip by 1; at 0, asleep or fallen, it lets go.',
   Armour: 'Armour: each hit of a strike deals that much less (never less than 1). Spells and piercing blows go past it.',
 });
 
@@ -111,15 +115,33 @@ export const AFFIX_ANSWER = Object.freeze({
 const ATTACK_VERB = Object.freeze({
   charge: 'charges into you', bite: 'bites', lunge: 'lunges at you', mob: 'mobs you', blast: 'looses its light at you', maul: 'mauls you',
   hammer: 'brings its hammer down', sweep: 'sweeps its hammer round', slam: 'slams down on you', lash: 'lashes you',
+  gore: 'runs you down', trample: 'tramples you', toss: 'tosses its antlers', drag: 'drags at you', pullUnder: 'pulls you under', chillTouch: 'lays a cold hand on you',
+  reap: 'reaps', sear: 'sears you', vent: 'looses all its heat', smother: 'smothers you', swipe: 'swipes at you', dust: 'beats its wings over you',
   counter: 'strikes back', vengeance: 'answers your blow (Vengeful)', parry: 'parries and strikes back', coil: 'bites from its coil', hackles: 'snaps back at you',
 });
 /** What a waiting step looks like when it happens. */
 const WAIT_TEXT = Object.freeze({
   windUp: 'gathers itself to charge', gather: 'gathers itself', channel: 'draws in light', circle: 'circles',
-  parry: 'lowers its guard', coil: 'uncoils', hackles: 'settles', asleep: 'sleeps', heldBack: 'is held back behind the one in front',
+  lowerAntlers: 'lowers its antlers', roots: 'takes hold of you with its roots', puff: 'puffs out its spores', breath: 'breathes out the winter', draw: 'draws in its heat',
+  shed: 'sheds its dust', drawnIn: 'folds its wings and watches your light', thrown: 'finds its feet', rising: 'gets up',
+  toss: 'lifts its head', parry: 'lowers its guard', coil: 'uncoils', hackles: 'settles', asleep: 'sleeps', heldBack: 'is held back behind the one in front',
 });
 /** What a guarding step is called. */
-const GUARD_VERB = Object.freeze({ coil: 'coils', wheel: 'wheels away', raiseWard: 'raises its ward', knit: 'knits itself closed' });
+const GUARD_VERB = Object.freeze({ coil: 'coils', wheel: 'wheels away', raiseWard: 'raises its ward', knit: 'knits itself closed', sink: 'sinks out of reach', rime: 'grows a coat of ice' });
+/** What a roar that is not a roar is called: as it happens, as it is shown, and on a plate. */
+const ROAR_TEXT = Object.freeze({ stoke: { acts: 'stokes itself', will: 'will stoke itself', plate: 'Stoking', short: 'Stokes' } });
+/** Named blows of the countries' creatures as they are shown: the sentence, and the plate (for both widths). */
+const BLOW_TEXT = Object.freeze({
+  gore: ['will run you down', 'Charges'], trample: ['will trample you', 'Tramples'], drag: ['will drag at you', 'Drags'], pullUnder: ['will pull you under', 'Pulls under'],
+  chillTouch: ['will lay a cold hand on you', 'Touches'], reap: ['will reap', 'Reaps'], sear: ['will sear you', 'Sears'], vent: ['will loose all its heat', 'Looses its heat'],
+  smother: ['will smother you', 'Smothers'], swipe: ['will swipe at you', 'Swipes'], dust: ['will beat its wings over you', 'Dusts you'],
+});
+/** Their waits, the same way. */
+const WAITS = Object.freeze({
+  lowerAntlers: ['is lowering its antlers: it charges next turn', 'Antlers down'], roots: ['is reaching for you with its roots', 'Roots'], puff: ['is swelling with spores', 'Puffing'],
+  breath: ['is drawing a breath of winter', 'Breathing'], draw: ['is drawing in its heat: it looses it next turn', 'Drawing heat'], shed: ['is shedding its dust', 'Shedding'],
+  drawnIn: ['is watching your light: it comes for it next turn', 'Watching your light'], thrown: ['is thrown off its feet: it will do nothing this turn', 'Thrown'], rising: ['is getting up again: it will do nothing this turn', 'Getting up'],
+});
 
 // ---------------------------------------------------------------- events
 
@@ -127,17 +149,17 @@ const GUARD_VERB = Object.freeze({ coil: 'coils', wheel: 'wheels away', raiseWar
 export function describeBattleEvent(e) {
   switch (e.type) {
     case 'battleStarted': {
-      const names = e.enemies.map((t) => `the ${nameOf(t)}`);
+      const names = e.enemies.map((t) => theEnemy(t));
       const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
       // The terms of the place (data/battleModifiers.js), said as the fight starts.
       return [`Battle with ${list}`, ...(e.terms ?? []).map(termText)].join(' · ');
     }
     case 'battleStrike': {
       const notes = [e.pierce ? 'pierces' : '', e.exposed ? 'exposed' : '', e.shattered ? `${ENEMY_TYPES[e.enemy]?.trait?.id === 'standingStone' ? 'stone breaks' : 'brittle'}: half as much again` : '', e.dulled ? `stone: ${e.dulled} less a hit` : '', e.scattered ? `scattered: ${e.scattered} less a hit` : '', e.blocked ? `${e.blocked} blocked${e.hide ? ', its hide' : ''}` : ''].filter(Boolean);
-      return `${e.verb ?? cardName(e.card)}: the ${nameOf(e.enemy)} takes ${e.damage}${times(e.hits)}${notes.length ? ` (${notes.join(', ')})` : ''} · ${e.health}/${e.maxHealth}`;
+      return `${e.verb ?? cardName(e.card)}: ${theEnemy(e.enemy)} takes ${e.damage}${times(e.hits)}${notes.length ? ` (${notes.join(', ')})` : ''} · ${e.health}/${e.maxHealth}`;
     }
     case 'battleEnemyDown': return `${The(e.enemy)} falls`;
-    case 'battleSplash': return `${cardName(e.card)} splashes the ${nameOf(e.enemy)}: ${e.damage} · ${e.health}/${e.maxHealth}`;
+    case 'battleSplash': return `${cardName(e.card)} splashes ${theEnemy(e.enemy)}: ${e.damage} · ${e.health}/${e.maxHealth}`;
     case 'battleStatus': return `${e.rider ? `${e.verb ?? 'Attack'}: ` : ''}${The(e.enemy)}: ${STATUS_TEXT[e.status].name} ${e.total}`;
     case 'battleBleed':
       return e.player ? `You bleed: ${e.damage} damage · health ${e.health}/${e.maxHealth}` : `${The(e.enemy)} bleeds: ${e.damage} · ${e.health}/${e.maxHealth}`;
@@ -145,7 +167,7 @@ export function describeBattleEvent(e) {
     case 'battleBurn': return `${The(e.enemy)} burns: ${e.damage} · ${e.health}/${e.maxHealth}`;
     // Regrowth (data/enemies.js `trait`): it was not bleeding as its turn began.
     case 'battleRegrow': return `${The(e.enemy)} grows back ${e.heal} · ${e.health}/${e.maxHealth}`;
-    case 'battleBurst': return `${cardName(e.card)}: the ${nameOf(e.enemy)}’s ${STATUS_TEXT[e.status].name} takes ${e.damage} at once · ${e.health}/${e.maxHealth}`;
+    case 'battleBurst': return `${cardName(e.card)}: ${theEnemy(e.enemy)}’s ${STATUS_TEXT[e.status].name} takes ${e.damage} at once · ${e.health}/${e.maxHealth}`;
     case 'battleBuff': return `${cardName(e.card)}: ${BUFF_TEXT[e.buff]} ${e.total}`;
     case 'battlePain': return e.damage ? `${cardName(e.card)} costs you ${e.damage} health · ${e.health}/${e.maxHealth}` : '';
     case 'battleMend': return `${cardName(e.card)}: your bleeding stops`;
@@ -170,6 +192,20 @@ export function describeBattleEvent(e) {
     case 'battleEnergy': return `${cardName(e.card)}: +${e.energy} energy`;
     case 'battleDraw': return e.drawn ? `${cardName(e.card)}: you draw ${e.drawn}` : '';
     case 'battleUsed': return `You use ${itemNoun(e.item)}: +${e.healed} health${e.halved ? ' (halved)' : ''} · ${e.health}/${e.maxHealth}`;
+    // What the far country lays on you, and how it is shaken off (systems/battle.js).
+    case 'battleAfflicted':
+      if (e.status === 'grip') return `${The(e.enemy)} has hold of you: deal it ${e.total} to break free`;
+      return e.status === 'chill' ? `You are chilled (${e.total}): a card fewer each turn, until you spend Glow` : `Spores settle on you: ${e.total} of ${SPORES_FULL}`;
+    case 'battleShaken': return e.status === 'chill' ? 'Your light burns the Chill off' : `You brush off ${e.amount} ${e.amount === 1 ? 'Spore' : 'Spores'} (${e.total} left)`;
+    case 'battleNumbed': return `Chilled: you draw a card fewer${e.left ? ` (Chill ${e.left})` : ''}`;
+    case 'battleBloom': return `The spores bloom: ${e.damage} damage · health ${e.health}/${e.maxHealth}`;
+    case 'battleGripBroken': return `${The(e.enemy)} lets go of you`;
+    case 'battleDrained': return `${The(e.enemy)} heals ${e.heal} on what it took · ${e.health}/${e.maxHealth}`;
+    case 'battleEnemyThrown': return `${The(e.enemy)} breaks on your block: thrown, and off balance`;
+    case 'battleEnemyBalked': return `${The(e.enemy)} is hurt too much to go on: it ${{ stoke: 'grows no hotter' }[e.name] ?? 'does nothing'}`;
+    case 'battleEnemyRises': return `${The(e.enemy)} gets up again · ${e.health}/${e.maxHealth}`;
+    case 'battleEmbers': return `${The(e.enemy)} bursts: ${e.damage} damage to you${e.blocked ? ` (${e.blocked} blocked)` : ''} · health ${e.health}/${e.maxHealth}`;
+    case 'battleScorched': return `${The(e.enemy)} is caught in the burst: ${e.damage} · ${e.health}/${e.maxHealth}`;
     case 'battleThorns': return `${The(e.enemy)} catches on your thorns: ${e.damage} · ${e.health}/${e.maxHealth}`;
     case 'battleEnemyAttack': {
       const what = `${The(e.enemy)} ${ATTACK_VERB[e.name] ?? 'attacks'}`;
@@ -187,11 +223,11 @@ export function describeBattleEvent(e) {
       return `${The(e.enemy)} ${GUARD_VERB[e.name] ?? 'guards'} (${e.block} block)${also.length ? ` · ${also.join(' · ')}` : ''}`;
     }
     case 'battleEnemyWard': return `${The(e.enemy)} raises a ward: ${e.block} block for every enemy`;
-    case 'battleEnemyRoar': return e.trait === 'provoked' ? `${The(e.enemy)} is provoked: +${e.rage} attack` : e.affix ? `${The(e.enemy)}’s rage grows: +${e.rage} attack` : `${The(e.enemy)} roars: +${e.rage} attack`;
+    case 'battleEnemyRoar': return e.trait === 'provoked' ? `${The(e.enemy)} is provoked: +${e.rage} attack` : e.affix ? `${The(e.enemy)}’s rage grows: +${e.rage} attack` : `${The(e.enemy)} ${ROAR_TEXT[e.name]?.acts ?? 'roars'}: +${e.rage} attack`;
     case 'battleFled': return e.card ? `${cardName(e.card)}: you slip away` : '';
     // W09: a waystone's hold.
     case 'battleArrived': {
-      const names = e.enemies.map((x) => `${a(x.enemy)}`);
+      const names = e.enemies.map((x) => anEnemy(x.enemy));
       const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
       return `${cap(list)} ${e.enemies.length > 1 ? 'arrive' : 'arrives'}${e.waiting ? ` · ${e.waiting} more to come` : ''}`;
     }
@@ -229,6 +265,7 @@ export function describeBattleRefused(reason) {
     case 'fullHealth': return 'You are at full health';
     case 'notUsable': return 'That cannot be used';
     case 'noFlee': return 'Your Weeping Stone won’t let you flee';
+    case 'held': return 'It has hold of you: hurt it until it lets go, and then flee';
     default: return `You cannot do that (${reason})`;
   }
 }
@@ -296,7 +333,7 @@ export function tagAffix(tag) {
 /** The glyph a status word is drawn with (ui/glyphs.js). */
 const STATUS_GLYPH = Object.freeze({
   Armour: 'armour', Block: 'block', Ward: 'ward', Bleed: 'bleed', Burn: 'burn', Exposed: 'exposed', Staggered: 'staggered', Asleep: 'asleep',
-  Might: 'might', Focus: 'focus', Rage: 'enraged', Dodging: 'dodge',
+  Might: 'might', Focus: 'focus', Rage: 'enraged', Dodging: 'dodge', Chill: 'chill', Spores: 'spores', Held: 'held', Grip: 'held',
 });
 
 /** The trait a plate tag names (data/enemies/types.js), or null. */
@@ -335,7 +372,7 @@ function barSaid(t, ready) {
 export function describeBattleStatus(battle) {
   const p = battle.player();
   const turn = describeBattleTurn(battle);
-  const yours = playerTags(p);
+  const yours = playerTags(battle);
   const t = battle.turnState();
   const bar = barSaid(t, t.both ? `${t.verb} and Guard ready` : `${t.verb} or Guard ready`);
   return [turn, `Energy ${p.energy}/${BATTLE_ENERGY + battle.rules().energy}`, `Cards ${t.played}/${t.limit}`, bar, `Glow ${t.glow}/${t.glowMax}`, `Health ${p.health}/${p.maxHealth}`, ...yours,
@@ -351,7 +388,8 @@ export function describeBattleTurn(battle) {
 }
 
 /** Your own statuses as short tags: `["Block 3", "Dodging"]`. */
-const playerTags = (p) => [
+const playerTags = (battle, p = battle.player()) => [
+  battle.held?.() ? 'Held' : '', p.chill ? `Chill ${p.chill}` : '', p.spores ? `Spores ${p.spores}/${SPORES_FULL}` : '',
   p.block ? `Block ${p.block}` : '', p.ward ? `Ward ${p.ward}` : '', p.dodge ? 'Dodging' : '', p.bleed ? `Bleed ${p.bleed}` : '',
   p.might ? `Might ${p.might}` : '', p.focus ? `Focus ${p.focus}` : '',
 ].filter(Boolean);
@@ -365,12 +403,47 @@ export function battleTable(battle) {
   const p = battle.player();
   return {
     turn: describeBattleTurn(battle), energy: p.energy, maxEnergy: BATTLE_ENERGY + battle.rules().energy,
-    draw: battle.drawCount(), discard: battle.discardCount(), health: p.health, maxHealth: p.maxHealth, tags: playerTags(p),
+    draw: battle.drawCount(), discard: battle.discardCount(), health: p.health, maxHealth: p.maxHealth, tags: playerTags(battle),
   };
 }
 
 /** The damage an attack intent shows: "4", or "2×3" for several hits. */
 const damageText = (d) => (d.hits > 1 ? `${d.each}×${d.hits}` : String(d.total));
+
+/** What a step lays on you (data/enemies.js), as short tags: `["Bleed 2", "Chill 1"]`. */
+const laidTags = (it) => [it.bleed ? `Bleed ${it.bleed}` : '', it.chill ? `Chill ${it.chill}` : '', it.spores ? `Spores ${it.spores}` : '', it.grip ? `Grip ${it.grip}` : ''].filter(Boolean);
+const andList = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0] ?? '');
+/** What a blow gains from the state you are in (data/enemies.js `on`), in words: a thing to undo before it lands. */
+const PREY_TEXT = Object.freeze({
+  bleed: { on: 'because you are bleeding', off: 'if you are bleeding', tag: 'Bleed' }, chill: { on: 'because you are chilled', off: 'if you are chilled', tag: 'Chill' },
+  hold: { on: 'because it holds you', off: 'if it holds you', tag: 'its hold' }, spores: { each: 'for each Spore on you', tag: 'Spores' }, glow: { each: 'for each Glow you hold', tag: 'your Glow' },
+});
+/** Is the state a blow feeds on yours now? */
+const preyed = (battle, e, it) => !!it.on && (it.on === 'hold' ? e.grip > 0 : battle.player()[it.on] > 0);
+function preyText(battle, e, it) {
+  if (!it.on) return '';
+  const t = PREY_TEXT[it.on];
+  if (t.each) return `${it.by} more ${t.each}`;
+  return preyed(battle, e, it) ? `${it.by} of it ${t.on}` : `${it.by} more ${t.off}`;
+}
+/** The block you hold against a blow that breaks on it. */
+const holds = (battle, n) => { const p = battle.player(); return p.block + p.ward >= n; };
+/** The rest of what a blow does, as clauses: what breaks it, what feeds it, what it feeds. */
+function blowNotes(battle, e, it) {
+  return [
+    it.breaks ? (holds(battle, it.breaks) ? `your block will break it: thrown, and off balance` : `meet it with ${it.breaks} block and it is thrown, off balance`) : '',
+    preyText(battle, e, it),
+    it.drain ? `what gets through heals it${it.drain > 1 ? `, ${it.drain} for 1` : ''}` : '',
+    it.vent ? 'its Rage counts twice, and is spent' : '',
+  ].filter(Boolean);
+}
+/** What would stop a step that can be balked (data/enemies.js `balk`), in words; '' for any other. */
+function balkText(e, it, short = false) {
+  if (!it.balk) return '';
+  const left = it.balk - (e.hurt ?? 0);
+  if (left <= 0) return short ? 'stopped' : 'hurt enough: it won’t';
+  return short ? `${left} damage stops it` : `deal it ${left} this turn and it won’t`;
+}
 
 /** What an enemy's intent says: "will attack: 3 damage". */
 export function describeIntent(battle, e) {
@@ -378,32 +451,34 @@ export function describeIntent(battle, e) {
   switch (it?.kind) {
     case 'attack': {
       const d = battle.previewIntent(e.id);
-      const verb = { charge: 'will charge', lunge: 'will lunge', bite: 'will bite', mob: 'will mob you', blast: 'will loose its light', maul: 'will maul you', hammer: 'will bring its hammer down', sweep: 'will sweep its hammer round', slam: 'will slam down on you', lash: 'will lash you' }[it.name] ?? 'will attack';
+      const verb = (BLOW_TEXT[it.name]?.[0] ?? { charge: 'will charge', lunge: 'will lunge', bite: 'will bite', mob: 'will mob you', blast: 'will loose its light', maul: 'will maul you', hammer: 'will bring its hammer down', sweep: 'will sweep its hammer round', slam: 'will slam down on you', lash: 'will lash you' }[it.name]) ?? 'will attack';
       // A blow from behind its ward: break the ward and it never comes.
       if (it.behind) {
         return d?.behind
           ? `${verb} from behind its ward: ${damageText(d)} damage · break the ward (${d.behind} block) and the blow never comes`
           : 'its ward is broken: the blow will not come';
       }
-      return `${verb}: ${d ? damageText(d) : '?'} damage${it.bleed ? `, and Bleed ${it.bleed} if it gets through` : ''}`;
+      const laid = laidTags(it);
+      return [`${verb}: ${d ? damageText(d) : '?'} damage${laid.length ? `, and ${andList(laid)} if it gets through` : ''}`, ...blowNotes(battle, e, it)].join(' · ');
     }
     case 'wait': {
-      const what = { windUp: 'is gathering itself: it charges next turn', gather: 'is gathering itself: it slams next turn', channel: 'is drawing in light', circle: 'is circling', asleep: 'is asleep: it will do nothing this turn', heldBack: 'is held back behind the one in front: it can’t reach you this turn' }[it.name] ?? 'is waiting';
-      const also = [it.block ? `will take up ${it.block} block` : '', it.open ? `off balance: each strike on it deals ${it.open} more` : '', it.rage ? `+${it.rage} attack for the rest of the fight` : ''].filter(Boolean);
+      const what = WAITS[it.name]?.[0] ?? { windUp: 'is gathering itself: it charges next turn', gather: 'is gathering itself: it slams next turn', channel: 'is drawing in light', circle: 'is circling', asleep: 'is asleep: it will do nothing this turn', heldBack: 'is held back behind the one in front: it can’t reach you this turn' }[it.name] ?? 'is waiting';
+      const laid = laidTags(it);
+      const also = [laid.length ? `${andList(laid)}, and block won’t keep it off` : '', balkText(e, it), it.block ? `will take up ${it.block} block` : '', it.open ? `off balance: each strike on it deals ${it.open} more` : '', it.rage ? `+${it.rage} attack for the rest of the fight` : ''].filter(Boolean);
       return [what, ...also].join(' · ');
     }
     case 'counter': {
       const d = battle.previewCounter(e.id);
-      const what = { parry: 'stands ready to parry', coil: 'is coiled', hackles: 'has its hackles up' }[it.name] ?? 'is braced';
-      return `${what}: each strike on it is answered, ${d ? d.each : '?'} damage${it.bleed ? `, and Bleed ${it.bleed} if it gets through` : ''}${d ? ` · ${coverText(d)}` : ''}${it.rage ? ` · +${it.rage} attack for the rest of the fight` : ''}`;
+      const what = { toss: 'has its antlers up', parry: 'stands ready to parry', coil: 'is coiled', hackles: 'has its hackles up' }[it.name] ?? 'is braced';
+      return `${what}: each strike on it is answered, ${d ? d.each : '?'} damage${laidTags(it).length ? `, and ${andList(laidTags(it))} if it gets through` : ''}${d ? ` · ${coverText(d)}` : ''}${blowNotes(battle, e, it).map((n) => ` · ${n}`).join('')}${it.rage ? ` · +${it.rage} attack for the rest of the fight` : ''}`;
     }
     case 'guard': {
-      const what = it.name === 'raiseWard' ? `will raise its ward (${it.block} block), and strike from behind it the turn after` : `will guard (${it.block} block)`;
+      const what = it.name === 'raiseWard' ? `will raise its ward (${it.block} block), and strike from behind it the turn after` : `will ${{ sink: 'sink out of reach', rime: 'grow a coat of ice' }[it.name] ?? 'guard'} (${it.block} block)`;
       const also = [it.staunch ? 'its bleeding stops' : '', it.rage ? `+${it.rage} attack for the rest of the fight` : ''].filter(Boolean);
       return also.length ? `${what} · ${also.join(' · ')}` : what;
     }
     case 'ward': return `will ward every enemy (${it.block} block each)`;
-    case 'roar': return `will roar (+${it.rage} attack for the rest of the fight)`;
+    case 'roar': return [`${ROAR_TEXT[it.name]?.will ?? 'will roar'} (+${it.rage} attack for the rest of the fight)`, balkText(e, it)].filter(Boolean).join(' · ');
     default: return '';
   }
 }
@@ -456,51 +531,57 @@ export function briefIntent(battle, e, narrow = false) {
     switch (it?.kind) {
       case 'attack': {
         const d = battle.previewIntent(e.id);
-        const verb = { charge: 'Charges', lunge: 'Lunges', bite: 'Bites', mob: 'Mobs', blast: 'Blasts', maul: 'Mauls', hammer: 'Hammers', sweep: 'Sweeps', slam: 'Slams', lash: 'Lashes' }[it.name] ?? 'Attacks';
+        const verb = (BLOW_TEXT[it.name]?.[1] ?? { charge: 'Charges', lunge: 'Lunges', bite: 'Bites', mob: 'Mobs', blast: 'Blasts', maul: 'Mauls', hammer: 'Hammers', sweep: 'Sweeps', slam: 'Slams', lash: 'Lashes' }[it.name]) ?? 'Attacks';
         if (it.behind && !d?.behind) return 'No blow';
-        return `${verb} ${d ? damageText(d) : '?'}${it.bleed ? ` +Bleed ${it.bleed}` : ''}`;
+        // (What would break the blow is worth more than the number, which is over its head already.)
+        if (it.breaks) return holds(battle, it.breaks) ? 'Breaks on you' : `Block ${it.breaks} breaks it`;
+        if (preyed(battle, e, it) && laidTags(it).length === 0) return `Feeds on ${PREY_TEXT[it.on].tag}`;
+        return `${verb} ${d ? damageText(d) : '?'}${laidTags(it).map((t) => ` +${t}`).join('')}${it.drain ? ' +Drain' : ''}`;
       }
       case 'wait':
         if (it.name === 'asleep') return 'Asleep';
         if (it.name === 'heldBack') return 'Held back';
+        if (laidTags(it).length) return laidTags(it).join(' ');
         if (it.open) return `Open +${it.open}`;
-        return { windUp: 'Winding up', gather: 'Gathering', channel: 'Drawing light', circle: 'Circling' }[it.name] ?? 'Waiting';
+        return WAITS[it.name]?.[1] ?? { windUp: 'Winding up', gather: 'Gathering', channel: 'Drawing light', circle: 'Circling' }[it.name] ?? 'Waiting';
       case 'counter': {
         const d = battle.previewCounter(e.id);
-        return `Answers ${d ? d.each : '?'}${it.bleed ? ` +Bleed ${it.bleed}` : ''}`;
+        return `Answers ${d ? d.each : '?'}${laidTags(it).map((t) => ` +${t}`).join('')}${it.drain ? ' +Drain' : ''}`;
       }
       case 'guard': return `${it.name === 'raiseWard' ? 'Wards' : 'Guards'} +${it.block}`;
       case 'ward': return `Wards all +${it.block}`;
-      case 'roar': return `Roars +${it.rage}`;
+      case 'roar': return it.balk ? ((e.hurt ?? 0) >= it.balk ? 'Stopped' : `${it.balk - (e.hurt ?? 0)} stops it`) : `${ROAR_TEXT[it.name]?.short ?? 'Roars'} +${it.rage}`;
       default: return '';
     }
   }
   switch (it?.kind) {
     case 'attack': {
       const d = battle.previewIntent(e.id);
-      const verb = { charge: 'Charges', lunge: 'Lunges', bite: 'Bites', mob: 'Mobs you', blast: 'Looses its light', maul: 'Mauls', hammer: 'Hammer', sweep: 'Sweeps', slam: 'Slams', lash: 'Lashes' }[it.name] ?? 'Attacks';
+      const verb = (BLOW_TEXT[it.name]?.[1] ?? { charge: 'Charges', lunge: 'Lunges', bite: 'Bites', mob: 'Mobs you', blast: 'Looses its light', maul: 'Mauls', hammer: 'Hammer', sweep: 'Sweeps', slam: 'Slams', lash: 'Lashes' }[it.name]) ?? 'Attacks';
       if (it.behind) return d?.behind ? `${verb} · ${damageText(d)} · break its ward` : 'Ward broken · no blow';
-      return `${verb} · ${d ? damageText(d) : '?'}${it.bleed ? ` + Bleed ${it.bleed}` : ''}`;
+      return `${verb} · ${d ? damageText(d) : '?'}${laidTags(it).map((t) => ` + ${t}`).join('')}${it.drain ? ' · drains' : ''}${preyed(battle, e, it) ? ` · feeds on ${PREY_TEXT[it.on].tag}` : ''}${it.breaks ? (holds(battle, it.breaks) ? ' · breaks on you' : ` · ${it.breaks} block breaks it`) : ''}`;
     }
     case 'wait': {
       if (it.name === 'asleep') return 'Asleep';
       if (it.name === 'heldBack') return 'Held back';
       const n = turnsToAttack(e);
-      const what = { windUp: 'Winding up', gather: 'Gathering itself', channel: 'Drawing in light', circle: 'Circling' }[it.name] ?? 'Waiting';
+      const what = WAITS[it.name]?.[1] ?? { windUp: 'Winding up', gather: 'Gathering itself', channel: 'Drawing in light', circle: 'Circling' }[it.name] ?? 'Waiting';
+      const laid = laidTags(it).map((t) => ` · ${t}`).join('');
+      if (laid) return `${what}${laid}${it.open ? ` · takes +${it.open}` : ''}${it.block ? ` · +${it.block} block` : ''}${it.rage ? ` · +${it.rage} attack` : ''}`;
       if (it.open) return `${what} · takes +${it.open}${it.rage ? ` · +${it.rage} attack` : ''}`;
       const shield = it.block ? ` · +${it.block} block` : '';
       return n ? `${what}${shield} · strikes in ${n}` : `${what}${shield}`;
     }
     case 'counter': {
       const d = battle.previewCounter(e.id);
-      const what = { parry: 'Parrying', coil: 'Coiled', hackles: 'Hackles up' }[it.name] ?? 'Braced';
+      const what = { toss: 'Antlers up', parry: 'Parrying', coil: 'Coiled', hackles: 'Hackles up' }[it.name] ?? 'Braced';
       // With block held, what of the answer it would cost you: nothing ("blocked"), or what gets through.
       const cover = !d || d.taken === d.each ? '' : d.taken === 0 ? ' · blocked' : ` · ${d.taken} gets through`;
-      return `${what} · answers ${d ? d.each : '?'}${it.bleed ? ` + Bleed ${it.bleed}` : ''}${cover}${it.rage ? ` · +${it.rage} attack` : ''}`;
+      return `${what} · answers ${d ? d.each : '?'}${laidTags(it).map((t) => ` + ${t}`).join('')}${it.drain ? ' · drains' : ''}${cover}${it.rage ? ` · +${it.rage} attack` : ''}`;
     }
-    case 'guard': return `${it.name === 'raiseWard' ? 'Raising its ward' : 'Guarding'} · +${it.block} block${it.staunch ? ' · stops bleeding' : ''}${it.rage ? ` · +${it.rage} attack` : ''}`;
+    case 'guard': return `${it.name === 'raiseWard' ? 'Raising its ward' : { sink: 'Sinking', rime: 'Icing over' }[it.name] ?? 'Guarding'} · +${it.block} block${it.staunch ? ' · stops bleeding' : ''}${it.rage ? ` · +${it.rage} attack` : ''}`;
     case 'ward': return `Warding all · +${it.block} block`;
-    case 'roar': return `Roaring · +${it.rage} attack`;
+    case 'roar': return [`${ROAR_TEXT[it.name]?.plate ?? 'Roaring'} · +${it.rage} attack`, balkText(e, it, true)].filter(Boolean).join(' · ');
     default: return '';
   }
 }
@@ -543,7 +624,9 @@ export function battleThreat(battle, shown = null) {
         lethal: taken > 0 ? `${taken} coming · ${kills}` : 'ending the turn would kill you' }[state];
   const text = [said, recoil ? `↩ −${recoil}` : '', died ? kills : ''].filter(Boolean).join(' · ');
   // Your plate says only what the heart over your head can't: that it would kill you, and what a counter sends back.
-  const plate = [lethal ? (taken > 0 || died ? 'It would kill you' : 'Ending the turn would kill you') : '', recoil ? `↩ −${recoil}` : ''].filter(Boolean).join(' · ');
+  // (And that the spores on you will bloom as the turn ends, which no block stops.)
+  const bloom = died ? 0 : (then ?? (end.ok ? end.coming : null))?.bloom ?? 0;
+  const plate = [bloom ? `Spores bloom: −${bloom}` : '', lethal ? (taken > 0 || died ? 'It would kill you' : 'Ending the turn would kill you') : '', recoil ? `↩ −${recoil}` : ''].filter(Boolean).join(' · ');
   return { ...t, raw, taken, lethal, state, text, plate, after, recoil };
 }
 
@@ -551,10 +634,11 @@ export function battleThreat(battle, shown = null) {
 export function enemyTags(e) {
   return [
     // Its trait first (data/enemies.js): what it asks of you, whatever else it carries.
-    ENEMY_TYPES[e.type]?.trait?.name ?? '',
+    // (One that has got up again has no more of it.)
+    e.risen ? '' : ENEMY_TYPES[e.type]?.trait?.name ?? '',
     // Its armour, always: it is in every number a strike shows.
     ENEMY_TYPES[e.type]?.defense ? `Armour ${ENEMY_TYPES[e.type].defense}` : '',
-    e.block ? `Block ${e.block}` : '', e.bleed ? `Bleed ${e.bleed}` : '', e.burn ? `Burn ${e.burn}` : '', e.exposed ? `Exposed ${e.exposed}` : '',
+    e.grip ? `Grip ${e.grip}` : '', e.block ? `Block ${e.block}` : '', e.bleed ? `Bleed ${e.bleed}` : '', e.burn ? `Burn ${e.burn}` : '', e.exposed ? `Exposed ${e.exposed}` : '',
     e.staggered ? `Staggered ${e.staggered}` : '', e.rage ? `Rage +${e.rage}` : '',
   ].filter(Boolean);
 }
@@ -580,7 +664,7 @@ export function battleEnemies(battle) {
     const open = e.intent?.kind === 'wait' ? e.intent.open ?? null : null;
     const own = enemyTags(e);
     // A plain blow is all in the number over its head: its plate need not say it again (a Bleed with it, or a ward to break, it does).
-    const plain = e.intent?.kind === 'attack' && !e.intent.bleed && !e.intent.behind;
+    const plain = e.intent?.kind === 'attack' && !e.intent.behind && laidTags(e.intent).length === 0 && !e.intent.breaks && !e.intent.drain && !preyed(battle, e, e.intent);
     const tags = [...affixTags(battle, e), ...own];
     const heavy = !!d && d.total * 3 >= you.maxHealth;
     // (A blow from behind a broken ward is no blow: nothing to show on the plate or on your health.)
@@ -669,6 +753,7 @@ export function whyNot(reason, cost = 1, glow = null) {
     case 'noItem': return 'you have none left';
     case 'fullHealth': return 'you are at full health';
     case 'noFlee': return 'your Weeping Stone won’t let you';
+    case 'held': return 'it has hold of you';
     case 'over': return 'the battle is over';
     default: return 'not now';
   }
@@ -691,6 +776,8 @@ export function sumLine(foe) {
   const hide = Math.min(s.hide ?? 0, s.blocked);
   if (s.blocked > hide) line += ` − ${s.blocked - hide} block`;
   if (hide) line += ` − ${hide} hide`;
+  // (Felled, and not for good: data/enemies.js `unrested`.)
+  if (foe.rises) return `${line} · gets up again`;
   if (s.over) line += ` − ${s.over} spare`;
   // What came after the first strike on it (a Twin Fang's second, a burst).
   const first = s.each * s.hits + (s.exposed ?? 0) + (s.open ?? 0) + (s.shattered ?? 0) - s.blocked - (s.over ?? 0);

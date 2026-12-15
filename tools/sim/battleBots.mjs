@@ -46,8 +46,9 @@
  * Node only. Repeatable: battles are seeded and the bots have no
  * randomness of their own.
  */
-import { createBattle, cloneBattle, BATTLE_ENERGY, BATTLE_HAND, NO_RULES } from '../../src/systems/battle.js';
+import { createBattle, cloneBattle, BATTLE_ENERGY, BATTLE_HAND, NO_RULES, SPORES_FULL, SPORES_HARM } from '../../src/systems/battle.js';
 import { GUARD } from '../../src/data/guards.js';
+import { PACK } from '../../src/data/encounters.js';
 import { battleCardDef, GLOW_MAX } from '../../src/data/battleCards.js';
 import { itemDef } from '../../src/data/items.js';
 import { ENEMY_TYPES } from '../../src/data/enemies.js';
@@ -114,7 +115,8 @@ export const STYLES = Object.freeze({
  * A battle of `player` ({ health, attack, defense, cards }) against `foes` in distance tier `tier`.
  * A foe is an enemy type id, an elite as `type!affix` ("wolf!enraged") or a champion as `type!affix!affix`
  * (data/elites.js). A rallying one's company is not added here: list it among the foes, each as
- * `type:half` (it comes at half health), and a site's guard (data/guards.js) as `type:guard`. A guardian (data/enemies.js) keeps its own numbers whatever the
+ * `type:half` (it comes at half health), and a site's guard (data/guards.js) as `type:guard`; one of a roaming
+ * pack (data/encounters.js PACK) is `type:pack`. A guardian (data/enemies.js) keeps its own numbers whatever the
  * tier; `type:bandN` meets it with the Wake in band N (1 Stirring … 4 Breaking), which is what makes it stronger.
  */
 export function start(player, tier, foes, seed) {
@@ -137,11 +139,12 @@ export function start(player, tier, foes, seed) {
         const band = /^band[1-4]$/.test(hurt ?? '') ? Number(hurt.slice(4)) : 0;
         return { id: i + 1, type, affixes: [], home: { q: i, r: seed % 13 }, maxHealth: def.health, health: def.health, attack: def.attack + band * GUARDIAN.attackPerBand };
       }
-      // A keeper of the stair's seals keeps its own numbers too (data/enemies.js `keeper`).
-      if (def.keeper) return { id: i + 1, type, affixes: [], home: { q: i, r: seed % 13 }, maxHealth: def.health, health: def.health, attack: def.attack };
+      // A keeper of the stair's seals keeps its own numbers too (data/enemies.js `keeper`), and so does a country's lord.
+      if (def.keeper || def.lord) return { id: i + 1, type, affixes: [], home: { q: i, r: seed % 13 }, maxHealth: def.health, health: def.health, attack: def.attack };
       const holds = hurt === 'guard';
-      const maxHealth = rankedHealth(Math.round((def.health + t.health) * (holds ? GUARD.health : 1)), affixes);
-      return { id: i + 1, type, affixes, home: { q: i, r: seed % 13 }, maxHealth, health: hurt === 'half' ? Math.ceil(maxHealth / 2) : maxHealth, attack: def.attack + t.damage + (holds ? GUARD.attack : 0) };
+      const packed = hurt === 'pack';
+      const maxHealth = rankedHealth(Math.round((def.health + t.health) * (holds ? GUARD.health : packed ? PACK.health : 1)), affixes);
+      return { id: i + 1, type, affixes, home: { q: i, r: seed % 13 }, maxHealth, health: hurt === 'half' ? Math.ceil(maxHealth / 2) : maxHealth, attack: def.attack + (packed ? -PACK.attack : t.damage + (holds ? GUARD.attack : 0)) };
     }),
   });
 }
@@ -190,6 +193,17 @@ function spam(b) {
 const clone = (b) => cloneBattle(b);
 const foeHealth = (b) => b.enemies().reduce((n, e) => n + e.health, 0);
 const foeBleed = (b) => living(b).reduce((n, e) => n + e.bleed, 0);
+/**
+ * What the far country has laid on the bot (systems/battle.js Chill, Spores, a hold), in points of its own health, for
+ * a bot that sees one turn ahead: a card fewer for each Chill, each Spore its share of a bloom, and a turn's energy
+ * for a hold, most of it gone once the grip is nearly broken. Nothing in a fight that lays none.
+ */
+const laidOn = (b) => {
+  if (b.outcome()) return 0;
+  const p = b.player();
+  const grip = living(b).reduce((n, e) => n + e.grip, 0);
+  return 1.5 * p.chill + (SPORES_HARM / SPORES_FULL) * p.spores * 0.8 + (grip > 0 ? 1.5 + grip * 0.15 : 0);
+};
 const foeRage = (b) => living(b).reduce((n, e) => n + e.rage, 0);
 
 /**
@@ -237,6 +251,7 @@ function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null) {
       - health * (before.health - x.player().health) + 6 * (b.enemies().filter((e) => e.health > 0).length - living(x).length)
       - health * price * spent(before.used, x.used())
       - health * RAGE_BLOWS * Math.max(0, foeRage(x) - before.rage)
+      - health * laidOn(x)
       + (extra ? extra(x) : 0);
   };
   /** The options at `x`, and a Kindled card played as written beside each that would kindle. */
@@ -264,7 +279,7 @@ function reader(b, extra = null, health = HEALTH_WEIGHT, allow = null) {
       const p = y.player();
       const key = JSON.stringify([y.hand().slice().sort(), p.energy, p.block, p.dodge, p.health, p.ward, p.might, p.focus, p.next, y.used(),
         p.attacked, p.guarded, p.skilled, p.played, p.firstUsed, p.struck, p.glow, p.dimmed, p.free, p.edge, p.brace, p.handPlays,
-        y.enemies().map((e) => [e.health, e.block, e.bleed, e.exposed, e.staggered, e.burn, e.lulled])]);
+        y.enemies().map((e) => [e.health, e.block, e.bleed, e.exposed, e.staggered, e.burn, e.lulled, e.grip, e.risen, e.hurt, e.rage]), p.chill, p.spores]);
       if (seen.has(key)) continue;
       seen.add(key);
       if (depth < 8) walk(y, f, depth + 1);

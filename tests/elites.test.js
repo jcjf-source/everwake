@@ -11,6 +11,7 @@ import { hex, hexDistance, hexNeighbors } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
 import { WORLD } from '../src/data/expeditionTuning.js';
 import { ENEMY_TYPES, ownNumbers } from '../src/data/enemies.js';
+import { PACK } from '../src/data/encounters.js';
 import { AFFIXES, AFFIX_IDS, ELITE, CHAMPION, ELITE_FROM, KEPT_APART, RANKS, affixDef, affixesProblem, rankOf, rankedHealth, rewardOf, together } from '../src/data/elites.js';
 import { BATTLE_CARDS, RARITIES, TECHNIQUE_IDS } from '../src/data/battleCards.js';
 import { tierDefOf, tierIndexOf } from '../src/world/tiers.js';
@@ -87,7 +88,9 @@ test('the world decides which enemies are elites and champions: seeded, never ne
     // (A keeper of the stair's seals, or a country's lord, is never an elite and keeps its own numbers: tests/keepers.test.js.)
     if (ownNumbers(e.type)) { assert.equal(e.elite ?? null, null); continue; }
     // (A site's guard has GUARD.health times its kind's health, before its rank's share.)
-    const base = Math.round((ENEMY_TYPES[e.type].health + tierDefOf(world, e.home).health) * (e.site ? GUARD.health : 1));
+    // (One of a pack has PACK.health times it, and is never an elite.)
+    if (e.pack !== undefined) assert.equal(e.elite ?? null, null);
+    const base = Math.round((ENEMY_TYPES[e.type].health + tierDefOf(world, e.home).health) * (e.site ? GUARD.health : e.pack !== undefined ? PACK.health : 1));
     assert.equal(e.maxHealth, rankedHealth(base, e.elite));
     assert.equal(e.maxHealth, enemyMaxHealth(world, e));
     if (e.elite) {

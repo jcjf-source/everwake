@@ -27,8 +27,8 @@ test('saves made inside a cave or a ruin load and play on the same (sim-2 cautio
   assert.deepEqual(failures, []);
 });
 
-// A step can start a fight and also end a leg with a Heart carried. The leg must not raise the Wake after the fight has
-// taken its enemies' strength (systems/travelEvents.js createLegReaction), or the save is refused (battleFitProblem).
+// A step can start a fight and also end a leg with a Heart carried. If that takes the Wake over a band, the
+// fight's enemies must take the new band's strength (systems/battleFlow.js), or the save is refused (battleFitProblem).
 test('a save made in a fight begun as a carried Heart raises the Wake loads (sim-3 greedy)', () => {
   assert.deepEqual(fuzz({ seeds: ['sim-3'], strategies: ['greedy'], expeditions: 2 }).failures, []);
 });

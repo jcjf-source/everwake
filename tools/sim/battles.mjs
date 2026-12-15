@@ -8,6 +8,8 @@
  *   npm run sim:battles -- --mastery    what mastered techniques are worth (see MASTERY_FOES)
  *   npm run sim:battles -- --keepers    the keepers of the stair's seals against decks built round one kind of harm
  *                                       (see KEEPER_DECKS), by the neutral bot; --bot reader for another
+ *   npm run sim:battles -- --wilds      the countries' beasts, packs and lords against the decks met where they live
+ *                                       (see WILDS_ROWS), by the reader; --bot neutral for another; --only lords for one part
  *   npm run sim:battles -- --gear       what rolled gear is worth (see GEAR_KITS), then step 4's rows (--riders)
  *   npm run sim:battles -- --riders     only step 4's rows: each weapon, rider, link and legendary, a bleedPlus
  *                                       kit, a Rend deck, the Kindled cards against their bases, and combinations
@@ -64,6 +66,8 @@ import { ITEMS, LEGENDARY_IDS } from '../../src/data/items.js';
 import { PLAYER_BASE } from '../../src/entities/player.js';
 import { MAX_RULE } from '../../src/systems/battle.js';
 import { hashInts } from '../../src/core/rng.js';
+import { COUNTRIES } from '../../src/data/countries.js';
+import { PACKS } from '../../src/data/encounters.js';
 
 /** What each fighter carries to heal with (`--no-items`: nothing). The starter's is the expedition's starting kit. */
 /** What of the starting kit comes into a fight: the potion (rations are eaten on the road; systems/battle.js battlePackFor). */
@@ -225,6 +229,64 @@ async function keepersTable(seeds, items, bot) {
       return pad(`${String(Math.round((100 * won.length) / runs.length)).padStart(3)}%  ${Number.isNaN(turns) ? '   —' : turns.toFixed(1).padStart(4)}t  ${String(Math.round(100 * cost)).padStart(3)}%`, 24);
     });
     console.log(`${pad(player.name, 10)}${cells.join('')}`);
+  }
+}
+
+/**
+ * `--wilds`: the beasts, packs and lords of the countries (data/countries.js), each against the wanderers who would
+ * meet it. What is wanted: a country's lone beast is a fight its own tier's deck wins at a real price, a pack a dearer
+ * one it can still win or flee, and the lords are goals: Greymane for a wanderer after two or three expeditions
+ * (`returned`), the mid lords for a deck built for them (`returned` and `geared` pay all they have, or lose; `built`
+ * wins at a price), the deep lords on a par with the keepers of the stair's seals or beyond (`sealed` and `veteran`).
+ * The bots see every line of a turn, so a person should read every cell as the best case.
+ */
+/** Back from two or three expeditions: one level of Survivor, two techniques mastered, and a few sites into the next run. */
+const RETURNED = Object.freeze({
+  name: 'returned', health: 28, attack: 7, defense: 1, weapon: 'shortSword', honed: ['rend'], pack: { healingPotion: 2 },
+  cards: { slash: 3, lunge: 1, brace: 3, dodge: 1, rend: 2, findGap: 1, steadyBreath: 1, riposte: 1, pressOn: 1 },
+});
+/** Late in the game: the sealed deck with every level of Survivor and good gear in every slot. */
+const VETERAN = Object.freeze({
+  ...SEALED, name: 'veteran', health: 40, attack: SEALED.attack + 1, rules: { guardPlus: 3, startFocus: 1 }, honed: [...SEALED.honed, 'rend', 'longReach'],
+});
+const WILDS_DECKS = Object.freeze({ starter: STARTER, seasoned: SEASONED, returned: RETURNED, geared: GEARED, built: BUILT, sealed: SEALED, veteran: VETERAN, striker: STRIKER, bleeder: BLEEDER, caster: CASTER });
+const pack = (types) => types.map((t) => `${t}:pack`);
+/** `[tier, decks, the fights]`, by part. */
+const WILDS_ROWS = Object.freeze({
+  beasts: [
+    ['mid', ['returned', 'geared', 'built'], [['wolf'], ['boar'], ['bear'], ['rustantler'], ['mirelurk'], ['wight'], ['rustantler:guard'], ['mirelurk:guard'], ['wight:guard']]],
+    ['deep', ['geared', 'built', 'sealed'], [['bear'], ['cinderling'], ['rimewolf'], ['gloamcap'], ['cinderling:guard'], ['rimewolf:guard'], ['gloamcap:guard']]],
+  ],
+  packs: COUNTRIES.filter((c) => PACKS[c.id]).map((c) => [c.tier, c.tier === 'mid' ? ['returned', 'geared', 'built'] : ['geared', 'built', 'sealed'], PACKS[c.id].map(([, types]) => pack(types))]),
+  lords: [
+    ['inner', ['starter', 'seasoned', 'returned', 'geared'], [['greymane']]],
+    ['mid', ['returned', 'geared', 'built', 'sealed', 'striker', 'bleeder', 'caster'], [['redHart'], ['oldSallow'], ['barrowKing']]],
+    ['deep', ['geared', 'built', 'sealed', 'veteran', 'striker', 'bleeder', 'caster'], [['kilnheart'], ['oldWinter'], ['paleMoth'], ['stoneKeeper'], ['thornKeeper'], ['ironKeeper']]],
+  ],
+});
+
+async function wildsTable(seeds, items, bot, only) {
+  const pad = (s, n) => String(s).padEnd(n);
+  console.log(`Everwake battle lab · the countries' creatures · ${seeds} seeds a fight · the ${bot} bot`);
+  console.log('each cell: fights won, the turns a fight won took, and what a fight cost (health lost plus healing used, as a share of starting health; a loss counts 150%)');
+  for (const [part, blocks] of Object.entries(WILDS_ROWS)) {
+    if (only && part !== only) continue;
+    for (const [tier, decks, fights] of blocks) {
+      const players = decks.map((d) => (items ? WILDS_DECKS[d] : { ...WILDS_DECKS[d], pack: {} }));
+      const results = await runFights(fights.flatMap((foes) => players.flatMap((player) => seedList(seeds).map((s) => [bot, player, tier, foes, s * SEED_STEP]))));
+      let k = 0;
+      console.log(`\n${pad(`${part} (${tier})`, 36)}${decks.map((d) => pad(d, 20)).join('')}`);
+      for (const foes of fights) {
+        const cells = players.map((player) => {
+          const runs = results.slice(k, (k += seeds));
+          const won = runs.filter((r) => r.outcome === 'won');
+          const turns = won.length ? (won.reduce((n, r) => n + r.turns, 0) / won.length).toFixed(1) : '—';
+          const cost = runs.reduce((sum, r) => sum + (r.outcome === 'won' ? (r.lost + r.healed) / player.health : 1.5), 0) / runs.length;
+          return pad(`${String(Math.round((100 * won.length) / runs.length)).padStart(3)}% ${turns.padStart(5)}t ${String(Math.round(100 * cost)).padStart(4)}%`, 20);
+        });
+        console.log(`${pad(foes.join('+').replaceAll(':pack', ''), 36)}${cells.join('')}`);
+      }
+    }
   }
 }
 
@@ -590,6 +652,11 @@ async function main() {
   const at = process.argv.indexOf('--seeds');
   const seeds = at > 0 ? Number(process.argv[at + 1]) : 200;
   if (process.argv.includes('--keepers')) { await keepersTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items'), botArg()); return; }
+  if (process.argv.includes('--wilds')) {
+    const o = process.argv.indexOf('--only');
+    await wildsTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items'), botArg(), o > 0 ? process.argv[o + 1] : null);
+    return;
+  }
   if (process.argv.includes('--mastery')) { await masteryTable(at > 0 ? seeds : 60, !process.argv.includes('--no-items')); return; }
   if (process.argv.includes('--riders')) { await riderTable(at > 0 ? seeds : 100, !process.argv.includes('--no-items'), botArg(), process.argv.includes('--adaptive')); return; }
   const ab = process.argv.indexOf('--ab');

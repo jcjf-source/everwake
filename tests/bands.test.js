@@ -116,7 +116,7 @@ test('Stirring in play: a boar 4 hexes away notices you only once the land has s
       .find((h) => world.has(h) && world.isWalkable(h) && !game.enemies.at(h) && !inSanctuaryWard(world, h)
         && !game.enemies.list.some((e) => e !== b && e.health > 0 && hexDistance(e.position, h) <= 5));
     const open = (b) => hexesInRange(b.home, 2).every((h) => world.isWalkable(h));
-    const boar = game.enemies.list.find((e) => e.type === 'boar' && !e.site && open(e) && quiet(e));
+    const boar = game.enemies.list.find((e) => e.type === 'boar' && !e.site && !e.elite && open(e) && quiet(e));
     assert.ok(boar, 'a boar with a quiet hex 4 from it');
     const spot = quiet(boar);
     game.player.health = 3; // hurt, so no boar reads you as beneath it and shies

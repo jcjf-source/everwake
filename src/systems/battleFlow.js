@@ -297,7 +297,22 @@ export const createCombatReactions = () => [
   runsInside(createConditionReaction()), createLegReaction(), createHoundReaction(),
   createLeadReaction(), // W12: lead sites near the player are revealed
   runsInside(createWeatherReaction()), // a change of weather is told
+  runsInside(createStrengthReaction()), // last: whatever the turn did to the Wake
 ];
+
+/**
+ * A battle begins in the enemies' reaction, and the same turn may still move the Wake into another band after it
+ * (a leg with a Heart carried, a Wakestorm's strike). Its enemies are then as strong as the land is at the turn's
+ * end, which is also what a save is checked against (`battleFitProblem`). Battle turns run no reactions, so this
+ * only ever changes a battle that has just begun.
+ */
+function createStrengthReaction() {
+  return (game) => {
+    const foeOf = (e) => game.enemies.list.find((x) => x.id === e.id);
+    game.battle?.matchStrength((e) => ({ attack: enemyAttackOf(game, foeOf(e)), charge: chargeOf(game, foeOf(e)) }));
+    return null;
+  };
+}
 
 /**
  * Mark a reaction as one that runs on a turn taken inside a cave too
@@ -492,7 +507,9 @@ export function endBattle(game, turnEvents = []) {
     if (outcome === 'won') events.push(...openWaystone(game, at));
   }
   if (outcome === 'defeated') {
-    const blow = [...turnEvents].reverse().find((e) => e.type === 'battleEnemyAttack') ?? null;
+    // (Or the burst of one that fell; with neither, the last of them to act: its spores, or its bite bled out.)
+    const last = [...turnEvents].reverse();
+    const blow = last.find((e) => e.type === 'battleEnemyAttack' || e.type === 'battleEmbers') ?? last.find((e) => e.type === 'battleEnemyWait' || e.type === 'battleAfflicted') ?? null;
     events.push(defeat(game, blow && { id: blow.id, enemy: blow.enemy }));
   }
   return events;

@@ -768,6 +768,30 @@ The ten changes voted for in the review; `docs/CHANGELOG.md` has what each does 
 - **Prize marks** (`systems/events.js prizeOf`, `PRIZES`): the best any option of an event can pay, following chains, and whether any way through fights. `ui/poiText.js prizeText` words it.
 - **Save format 36.** The expedition tally gained `beastWins`, `dryPicks` and `rooms`.
 
+## The countries' creatures and packs (2026-12-15)
+- **Data** (`data/enemies/countryTypes.js`, fields in `data/enemies.js`): the six beasts and seven lords are built from general step fields, none from an enemy id. On a blow or a wait: `chill`, `spores`, `grip` (a blow lays them if any of it gets past block, once a blow however many hits; a wait always). On a blow: `on` + `by` (it gains `by` while you bleed, are chilled or are held, and `by` for each Spore or Glow: `PREY`), `drain`, `breaks`, `vent`. On a guard, roar or wait: `balk`. Traits `unrested` (`over`, `back`) and `embers` (`harm`).
+- **Rules** (`systems/battle.js`, header "What the far country lays on you"): each state is undone by one bar action. Chill: a card fewer as your turn begins, then 1 less; any Glow spent clears it (`glow()`). Spores: at `SPORES_FULL` as your turn begins, `SPORES_HARM` past block; Guard takes `SPORES_BRUSHED` off. A hold is the holder's `grip`, loosened by each point of health it loses; while it lasts, `HELD_ENERGY` less energy and `flee` is refused (`held`). `thrown`, `rising` and `heldBack` waits are lost turns: the pattern waits (`LOST_TURNS`). `hurt` is the health an enemy has lost since your turn began (bleeding and burning count), for `balk`. A drain never heals back over a phase.
+- **Shown before it happens:** `preview` gives `coming.bloom` (spores about to bloom) and `foes[id].rises` (it falls and gets up again); a burst you set off is in `you.recoil`.
+- **Packs** (`data/encounters.js` `PACK`, `PACKS`): `enemyPlacement.js` puts a pack's leader where a beast would live and the rest on free hexes round it, with a shared `pack` (the id of the first). It comes from the spawns, so it is never saved. `systems/enemies.js` `packOf`, `withPack`: they notice, shy and give up as one (one event, `pack: n`), move at the slowest's pace, and all within `PACK.reach` join the fight. Strength is in `systems/bands.js`: `PACK.health` of the usual health, its kind's attack less `PACK.attack` with no tier bonus, never an elite. `systems/threat.js` `packScore` reads the pack whole.
+- **Density** (`CELL_CHANCE` by tier): past the Inner Wilds the kind on a hex is drawn by habitat × the country's `fauna` weight, where the best match always won before and made nearly every beast the country's own.
+- **Spoils:** `SPOILS.techniqueEvery` is by tier (3, 2, 1). `spoilsKindOf` can also say `pack`.
+- **Names in sentences:** `ui/enemyNames.js` (`theEnemy`, `TheEnemy`, `anEnemy`): a lord goes by its name alone.
+- **The lab:** `npm run sim:battles -- --wilds` (`--only beasts|packs|lords`, `--bot neutral`); `type:pack` is a foe at a pack's strength. The reader bot prices Chill, Spores and a hold (`battleBots.mjs laidOn`). Reader bot, 60 seeds, cost as a share of starting health (over 100% is healing drunk as well; a loss counts 150%):
+
+| fight | decks: won, cost |
+|---|---|
+| lone mid beast (wolf … bear) | returned 100%, 7 to 48% · geared 3 to 32% |
+| lone deep beast (cinderling … bear) | built 100%, 4 to 39% · sealed 3 to 27% |
+| mid packs | returned 100%, 17 to 85% · geared 4 to 38% |
+| deep packs | geared 100%, 12 to 104% · built 7 to 62% |
+| Greymane | starter 88%, 76% · returned 100%, 63% · geared 100%, 13% |
+| the Red Hart / Old Sallow / the Barrow King | returned 100%, 95% / 100%, 98% / 37% won · built 100%, 26 / 37 / 38% |
+| the Kilnheart / Old Winter / the Pale Moth | built 98%, 86% / 95%, 133% / 100%, 88% · sealed 100%, 53 / 73 / 56% (the keepers: 34 / 15 / 29%) |
+
+- **A battle begun on a turn that also crosses a Wake band** (a leg with a Heart carried, a Wakestorm's strike): the last reaction (`battleFlow.js createStrengthReaction`, `battle.matchStrength`) sets its enemies to the strength of the band the turn ends in. Before, such a save was refused (found by the fuzz test; older than this work).
+- **Versions:** `SAVE_VERSION` 50, `BATTLE_SAVE_VERSION` 16, `ENEMY_LAYOUT_VERSION` 12. The hearts of a few anomaly fields moved, since fields keep clear of enemies.
+- **Known gaps:** the Wake's `LINEUPS` still go by tier and not by country. When two figures stand one behind the other, as two of a pack often do, their names and marks overhead still overlap (their plates no longer do: `ui/battlePanel.js placePlates`).
+
 ## Exploration rework
 The design is [`EXPLORATION_REWORK.md`](EXPLORATION_REWORK.md); the tasks are its §13.
 
@@ -996,7 +1020,7 @@ The distance tiers say how dangerous ground is; a country says what it is. The I
 - **Lairs and lookouts** are sites (`data/pois.js`), placed by `world/poiPlacement.js`: one lair to a country near its middle (the Greenwood's 14 to 26 hexes from home), held by the country's lord as a guard holds any site; two lookouts to each country past the first. Using a lookout maps the land round it and pins the country's lair (`sightLair`).
 - **Lords** (`systems/lords.js`): an enemy type with `lord` keeps its own numbers (`ownNumbers`), is never an elite, and is met once. One that falls gives a `lordSlain` event: its trophy (`data/trophies.js`) is added to `progress.trophies` and works at once and for good, through `effectsOf` (`data/upgrades.js`) or `playerStats` (`systems/combat.js`); insight is banked; and steps in its country add `CALM` percent less Wake (`calmOf`, `systems/wake.js`). It leaves a legendary piece (Greymane: one as a keeper does).
 - **Arriving:** the first step of an expedition into a country gives `countryEntered` (`first` the first time ever, kept in `progress.countries`). It is a title with a line to read (`ui/worldFx.js`, `ui/momentCard.js`), and stands in place of the tier's. The status panel shows the country, the Map names the ones walked in (`bearings.countryNames`, `mapMarks.drawCountryNames`; gold once calm), the Log's Hunts tab lists the lords of those known (`ui/huntText.js`), and `audio/ambience.js` gives each its own air.
-- **Saves:** format 49. `progressProblem` checks the two lists (`lordsProblem`).
+- **Saves:** format 50. `progressProblem` checks the two lists (`lordsProblem`).
 - **Looking at it:** `tools/browser/wilds.mjs` photographs each country, the Map, the Hunts tab and a border crossed.
 
 ### The keepers of the stair's seals (2026-12-12)

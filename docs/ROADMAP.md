@@ -249,6 +249,10 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 - [ ] Play a husk that holds a ruin by hand: is 125 health a fight worth coming back for, or a slog (10 turns by the lab)?
 - [ ] The Stair-warden against a deck that has broken two seals (the lab's `sealed` deck wins every time, at almost no cost), and again with a fifth off for the third seal
 - [ ] The keepers in the Blender pack (`tools/blender/build_models.py`): they are built in code for now (`render/figureModels.js`)
+- [x] The countries' beasts and lords with mechanics of their own, packs, and a fuller land further out (2026-12-15)
+- [ ] Play each lord by hand: their numbers come from the battle lab only. Is the Barrow King too steep for a deck with neither spells nor big hits?
+- [ ] The Wake's line-ups by country (`data/encounters.js LINEUPS` still go by distance tier)
+- [ ] The names and marks over two of a pack that stand one behind the other overlap (`render/battleArt.js WEDGE_SLOTS`)
 - [ ] Teach the expedition bot the keeps and the stair (`tools/sim/policy.mjs`): the expedition sim never fights a keeper
 - [ ] Play the walk to the pass and the fight by hand; its numbers come from the battle lab only
 - [ ] Approve or revise the rest of the draft

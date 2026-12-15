@@ -96,6 +96,8 @@ test('guards are part of the world: beside their site, stronger than their kind,
 test('a guard holds its site: it never notices you, never moves, and says so', () => {
   const { game, turns, guard } = atHeldSite();
   assert.equal(enemyIntent(game, guard), 'hold');
+  // (Nothing that roams is near: only the guard is on trial.)
+  for (const e of game.enemies.list) if (!e.site) e.health = 0;
   const before = { ...guard.position };
   // Walk right up to it and wait: nothing happens.
   for (let i = 0; i < 6; i++) {

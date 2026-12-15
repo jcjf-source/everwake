@@ -50,6 +50,15 @@
  * open (the action that opened it): the enemies act on the next turn.
  * Once the player is defeated, no further enemy acts that turn.
  *
+ * **Packs** (data/encounters.js PACKS): enemies the world placed as one pack
+ * (`enemy.pack`, the same number for each) act as one. When one notices the
+ * player all of them hunt (one `enemyDetected` event, `pack`: how many);
+ * they keep together, at the pace of the slowest of them; when one gives up
+ * they all do; and when one engages, the rest within PACK.reach of the
+ * player come into the fight with it (`withPack`), whether or not they had
+ * arrived. A pack is wary on the first expedition only, as an elite is,
+ * however its beasts read one by one.
+ *
  * **Guards** (data/guards.js): an enemy the world placed to hold a site
  * (`enemy.site`, the site's hex) never acts here. It stands where it was
  * placed, notices nothing and hunts nothing; its intent is `hold`. The
@@ -64,10 +73,11 @@
 import { anomalyAt } from './anomalies.js';
 import { weatherOf } from './weather.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
+import { PACK } from '../data/encounters.js';
 import { TERRAIN } from '../data/terrain.js';
 import { DIRECTIONS, hexAdd, hexDistance, hexEquals, hexKey } from '../world/hex.js';
 import { findPath } from '../world/pathfinding.js';
-import { chargeOf, detectRangeOf, eliteOf, enemyMaxHealth, postOf } from './bands.js';
+import { chargeOf, detectRangeOf, eliteOf, enemyMaxHealth, inPack, postOf } from './bands.js';
 import { threatOf } from './threat.js';
 
 export { detectRangeOf };
@@ -80,8 +90,8 @@ export const PATH_LIMIT = 400;
 /**
  * @typedef {{ q: number, r: number }} Hex
  * @typedef {'idle' | 'hunting' | 'returning'} EnemyMode
- * @typedef {{ id: number, type: string, home: Hex, position: Hex, health: number, mode: EnemyMode, elite?: string[], site?: Hex }} Enemy
- *   (`site`: the site it holds, for a guard: from its spawn, never saved. `elite`: its affixes, if the world made it an elite (one) or a champion (two): systems/bands.js eliteOf; never saved, always derived)
+ * @typedef {{ id: number, type: string, home: Hex, position: Hex, health: number, mode: EnemyMode, elite?: string[], site?: Hex, pack?: number }} Enemy
+ *   (`site`: the site it holds, for a guard: from its spawn, never saved. `pack`: the pack it roams in, likewise. `elite`: its affixes, if the world made it an elite (one) or a champion (two): systems/bands.js eliteOf; never saved, always derived)
  * @typedef {'idle' | 'hold' | 'approach' | 'charge' | 'attack' | 'return'} EnemyIntent
  */
 
@@ -103,24 +113,25 @@ export function createEnemies(spawns = [], world = null) {
   /** The guards of each site, by the site's hex. */
   const bySite = new Map();
   let nextId = 0;
-  const maxOf = (type, home, transient, site) => (world ? enemyMaxHealth(world, { type, home, transient, site }) : ENEMY_TYPES[type].health);
+  const maxOf = (type, home, transient, site, pack) => (world ? enemyMaxHealth(world, { type, home, transient, site, pack }) : ENEMY_TYPES[type].health);
 
   /**
    * Add an enemy living at `at` (its home). Options: `transient`, `mode`,
-   * `site` (the site it holds, for a guard), and (restoring a save)
+   * `site` (the site it holds, for a guard), `pack` (the pack it roams in), and (restoring a save)
    * `position` and `health`.
    */
-  function add(type, at, id = nextId, { transient = false, mode = 'idle', position = at, health = null, site = null } = {}) {
+  function add(type, at, id = nextId, { transient = false, mode = 'idle', position = at, health = null, site = null, pack = null } = {}) {
     const def = ENEMY_TYPES[type];
     if (!def) throw new Error(`unknown enemy type ${type}`);
     if (list.some((x) => x.id === id)) throw new Error(`enemy id ${id} is taken`);
     const home = { q: at.q, r: at.r };
-    const maxHealth = maxOf(type, home, transient, site);
+    const maxHealth = maxOf(type, home, transient, site, pack);
     const e = { id, type, home, position: { q: position.q, r: position.r }, health: health ?? maxHealth, maxHealth, mode };
-    const elite = world ? eliteOf(world, { type, home, transient }) : null;
+    const elite = world ? eliteOf(world, { type, home, transient, pack }) : null;
     if (elite) e.elite = elite;
     if (e.health > 0 && byHex.has(hexKey(position))) throw new Error(`hex ${hexKey(position)} is already occupied`);
     if (transient) e.transient = true;
+    if (pack !== null) e.pack = pack;
     if (site) {
       e.site = { q: site.q, r: site.r };
       const key = hexKey(site);
@@ -132,7 +143,7 @@ export function createEnemies(spawns = [], world = null) {
     nextId = Math.max(nextId, id + 1);
     return e;
   }
-  for (const s of spawns) add(s.type, s, s.id, { site: s.site ?? null });
+  for (const s of spawns) add(s.type, s, s.id, { site: s.site ?? null, pack: s.pack ?? null });
 
   function removeTransient() {
     for (let i = list.length - 1; i >= 0; i--) {
@@ -265,7 +276,7 @@ export function restoreEnemies(data, spawns, world) {
     if (!spawn) return { ok: false, error: `enemy ${id} is not in this world` };
     if (states.has(id)) return { ok: false, error: `enemy ${id} is listed twice` };
     if (!ENEMY_MODES.includes(mode)) return { ok: false, error: `enemy ${id} has unknown mode ${mode}` };
-    if (health < 0 || health > enemyMaxHealth(world, { type: spawn.type, home: spawn, site: spawn.site })) return { ok: false, error: `enemy ${id} has impossible health ${health}` };
+    if (health < 0 || health > enemyMaxHealth(world, { type: spawn.type, home: spawn, site: spawn.site, pack: spawn.pack })) return { ok: false, error: `enemy ${id} has impossible health ${health}` };
     if (health > 0) {
       const problem = standOk(id, q, r);
       if (problem) return { ok: false, error: problem };
@@ -301,6 +312,18 @@ export function restoreEnemies(data, spawns, world) {
 
 /** The living guards of the site at `at` (none if nobody holds it, or the game has no roster). */
 export const siteGuards = (game, at) => game.enemies?.holding?.(at) ?? [];
+
+/** The living enemies of `enemy`'s pack, itself among them, in id order (just itself if it roams alone). */
+export const packOf = (game, enemy) => (inPack(enemy) ? game.enemies.list.filter((e) => e.pack === enemy.pack && e.health > 0) : [enemy]);
+
+/** `engaged`, with the rest of each one's pack that is within PACK.reach of the player: who comes to the fight. */
+export function withPack(game, engaged) {
+  const out = [...engaged];
+  for (const e of engaged) {
+    for (const x of packOf(game, e)) if (!out.includes(x) && hexDistance(x.position, game.player.position) <= PACK.reach) out.push(x);
+  }
+  return out;
+}
 
 /** Is `h` on the sanctuary's warded ground (the sanctuary and its six neighbours)? */
 export const inSanctuaryWard = (world, h) => hexDistance(h, world.sanctuary) < SANCTUARY_WARD;
@@ -406,8 +429,8 @@ export function shiesFrom(game, enemy) {
   const def = ENEMY_TYPES[enemy.type];
   if (enemy.site || enemy.transient || def.hunter || def.guardian) return false;
   // On the first expedition an elite holds back as well: its affix is a thing to learn, so meeting
-  // one is the player's choice (the `attack` action), never an ambush on the way.
-  if (enemy.elite) return game.expedition?.number === 1;
+  // one is the player's choice (the `attack` action), never an ambush on the way. So does a pack.
+  if (enemy.elite || inPack(enemy)) return game.expedition?.number === 1;
   return threatOf(game, enemy) === 'beneath';
 }
 
@@ -447,17 +470,20 @@ function actEnemy(game, enemy, { turn }) {
   let interrupt = false;
   let engaged = false;
   // Fog dulls the Hound's scent, slowing it to every second turn.
-  const pace = def.hunter && weatherOf(game).kind === 'fog' ? Math.max(2, def.moveEvery) : def.moveEvery;
+  // A pack keeps together, at the pace of its slowest.
+  const pack = packOf(game, enemy);
+  const slowest = Math.max(...pack.map((e) => ENEMY_TYPES[e.type].moveEvery));
+  const pace = def.hunter && weatherOf(game).kind === 'fog' ? Math.max(2, def.moveEvery) : slowest;
   const moves = turn % pace === 0;
   const where = () => ({ q: enemy.position.q, r: enemy.position.r });
 
   if (enemy.mode === 'idle' && notices(game, enemy)) {
     if (shiesFrom(game, enemy)) {
       // Wary: it has seen you and wants no part of it. It keeps to its ground until you have gone.
-      enemy.mode = 'returning';
-      events.push({ type: 'enemyShied', id: enemy.id, enemy: enemy.type, at: where() });
+      for (const e of pack) if (e.mode === 'idle') e.mode = 'returning';
+      events.push({ type: 'enemyShied', id: enemy.id, enemy: enemy.type, at: where(), ...(pack.length > 1 ? { pack: pack.length } : {}) });
     } else {
-      enemy.mode = 'hunting';
+      for (const e of pack) if (e.mode === 'idle') e.mode = 'hunting';
       detected = true;
       interrupt = true;
     }
@@ -466,8 +492,8 @@ function actEnemy(game, enemy, { turn }) {
   if (enemy.mode === 'hunting') {
     const reason = giveUpReason(game, enemy);
     if (reason) {
-      enemy.mode = 'returning';
-      events.push({ type: 'enemyDisengaged', id: enemy.id, enemy: enemy.type, at: where(), reason });
+      for (const e of pack) if (e.mode === 'hunting') e.mode = 'returning';
+      events.push({ type: 'enemyDisengaged', id: enemy.id, enemy: enemy.type, at: where(), reason, ...(pack.length > 1 ? { pack: pack.length } : {}) });
     } else if ((def.hunter && inWard(game, game.player.position)) || anomalyAt(game, game.player.position)?.kind === 'stillwater') {
       // W10: the Hound can't follow you onto sanctuary ground; W11: no enemy reaches into Stillwater.
       // It waits where it stands.
@@ -506,7 +532,7 @@ function actEnemy(game, enemy, { turn }) {
 
   if (detected) {
     const p = game.player.position;
-    events.unshift({ type: 'enemyDetected', id: enemy.id, enemy: enemy.type, at: where(), from: { q: p.q, r: p.r }, ...(enemy.elite ? { elite: [...enemy.elite] } : {}) });
+    events.unshift({ type: 'enemyDetected', id: enemy.id, enemy: enemy.type, at: where(), from: { q: p.q, r: p.r }, ...(pack.length > 1 ? { pack: pack.length } : {}), ...(enemy.elite ? { elite: [...enemy.elite] } : {}) });
   }
   return { events, interrupt, engaged };
 }
@@ -534,7 +560,7 @@ export function createEnemyReaction({ startBattle = null } = {}) {
       if (out.engaged) engaged.push(enemy);
       interrupt = interrupt || out.interrupt;
     }
-    if (engaged.length && startBattle) events.push(...startBattle(game, engaged));
+    if (engaged.length && startBattle) events.push(...startBattle(game, withPack(game, engaged)));
     if (!interrupt) return { events, interrupt: null };
     return { events, interrupt: { reason: engaged.length ? 'battle' : 'enemy' } };
   };

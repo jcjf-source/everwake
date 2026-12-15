@@ -5,11 +5,8 @@
  * (tools/browser/check-world.mjs). Fights themselves are battle scenes
  * since G08 (ui/battleText.js); enemy events are worded in enemyText.js.
  */
-import { ENEMY_TYPES } from '../data/enemies.js';
+import { theEnemy } from './enemyNames.js';
 import { describeItemRefused, itemNoun } from './itemText.js';
-
-const lower = (s) => s[0].toLowerCase() + s.slice(1);
-const nameOf = (type) => lower(ENEMY_TYPES[type].name);
 
 /** "Health 18/24" (the health line). */
 export const describeHealth = (health, max) => `Health ${health}/${max}`;
@@ -20,7 +17,7 @@ export function describeCombatEvent(e) {
     case 'recovered':
       return `The sanctuary's calm restores ${e.amount} health · ${e.health}/${e.maxHealth}`;
     case 'defeated':
-      if (e.enemy) return `You fall to the ${nameOf(e.enemy)} · you wake at the sanctuary, wounds tended, your pack lost`;
+      if (e.enemy) return `You fall to ${theEnemy(e.enemy)} · you wake at the sanctuary, wounds tended, your pack lost`;
       if (e.wake) return 'The Wake takes the last of your strength · you wake at the sanctuary, wounds tended, your pack lost';
       if (e.heartfall) return 'The waking ground takes you · you wake at the sanctuary, wounds tended, your pack and the Heart left where you fell';
       if (e.wakestorm) return 'The Wakestorm catches you in the open · you wake at the sanctuary, wounds tended, your pack lost';

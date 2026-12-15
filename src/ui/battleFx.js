@@ -47,7 +47,7 @@ export const HEAVY = 8;
 const STATUS = Object.freeze({ bleed: 'Bleed', exposed: 'Exposed', staggered: 'Staggered', burn: 'Burn', lulled: 'Asleep' });
 const BUFF = Object.freeze({ might: 'Might', focus: 'Focus', ward: 'Ward' });
 
-const ENEMY_ACTS = new Set(['battleEnemyAttack', 'battleEnemyMissed', 'battleEnemyWait', 'battleEnemyDefend', 'battleEnemyWard', 'battleEnemyRoar', 'battleEnemyBroken']);
+const ENEMY_ACTS = new Set(['battleEnemyAttack', 'battleEnemyMissed', 'battleEnemyWait', 'battleEnemyDefend', 'battleEnemyWard', 'battleEnemyRoar', 'battleEnemyBroken', 'battleEnemyBalked']);
 
 /**
  * The timeline for one action's `events`: `{ items, pause, duration }`.
@@ -194,6 +194,27 @@ export function battleFx(events) {
         float('player', e.hushed !== undefined ? 'Loud ×2' : 'Loud', e.hushed !== undefined ? 'affix' : 'status', t + 140);
         if (e.hushed !== undefined) float(e.hushed, `${AFFIX_WORD.hushed}: twice as loud`, 'affix', t + 140);
         break;
+      // What the far country lays on you, and how it goes (systems/battle.js).
+      case 'battleAfflicted': float('player', e.status === 'grip' ? 'Held!' : `${e.status === 'chill' ? 'Chill' : 'Spores'} ${e.total}`, 'status', t + 120); sound('status', t + 120); break;
+      case 'battleShaken': float('player', e.status === 'chill' ? 'Chill burned off' : `Spores −${e.amount}`, 'heal', t + 80); break;
+      case 'battleNumbed': float('player', 'A card fewer', 'miss', t + FX.step); break;
+      case 'battleBloom': {
+        const at = t + FX.step;
+        flash('player', at); float('player', `Spores bloom −${e.damage}`, 'damage', at, true); burst('player', 'heavy', at); shake(2, at); sound('heavyHurt', at);
+        break;
+      }
+      case 'battleGripBroken': float(e.id, 'Lets go', 'break', (enemyPhase ? t : t + pause) + 100); break;
+      case 'battleDrained': float(e.id, `+${e.heal}`, 'heal', t + 120); sound('heal', t + 120); break;
+      case 'battleEnemyThrown': flash(e.id, t + 100); burst(e.id, 'shatter', t + 100); shake(2, t + 100); float(e.id, 'Thrown!', 'break', t + 100, true); sound('shatter', t + 100); break;
+      case 'battleEnemyBalked': beat(); float(e.id, 'Stopped', 'break', t, true); sound('guarded'); break;
+      case 'battleEnemyRises': { const at = (enemyPhase ? t : t + pause) + 160; float(e.id, 'Gets up again', 'status', at, true); sound('roar', at); break; }
+      case 'battleEmbers': {
+        const at = (enemyPhase ? t : t + pause) + 140;
+        burst(e.id, 'heavy', at); flash('player', at); shake(2, at);
+        float('player', e.damage > 0 ? `−${e.damage}` : 'Blocked', e.damage > 0 ? 'damage' : 'block', at); sound(e.damage > 0 ? 'heavyHurt' : 'guarded', at);
+        break;
+      }
+      case 'battleScorched': { const at = (enemyPhase ? t : t + pause) + 140; flash(e.id, at); float(e.id, `−${e.damage}`, 'damage', at); break; }
       case 'battleEnemyDown': {
         const at = (enemyPhase ? t : t + pause) + 60;
         fall(e.id, at);

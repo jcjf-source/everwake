@@ -51,7 +51,7 @@ import { checkProbe, probe } from '../systems/anomalies.js';
 import { checkSearch, searchLead, checkRecover, recoverRemains } from '../systems/leads.js';
 import { checkCamp, makeCamp } from '../systems/camp.js';
 import { checkSecure, secureInsight } from '../systems/waystones.js';
-import { checkAttack } from '../systems/enemies.js';
+import { checkAttack, withPack } from '../systems/enemies.js';
 import { startBattle } from '../systems/battleFlow.js';
 import { checkInteriorStep, interiorStep, checkLeave, leaveInterior } from '../systems/interior.js';
 import { checkWinch, turnWinch } from '../systems/mechanisms.js';
@@ -123,7 +123,7 @@ export const ACTIONS = Object.freeze({
     },
     apply(game, action) {
       const enemy = game.enemies.at(action.at);
-      return { events: [{ type: 'enemyChallenged', id: enemy.id, enemy: enemy.type, at: { q: action.at.q, r: action.at.r } }, ...startBattle(game, [enemy])] };
+      return { events: [{ type: 'enemyChallenged', id: enemy.id, enemy: enemy.type, at: { q: action.at.q, r: action.at.r } }, ...startBattle(game, withPack(game, [enemy]))] };
     },
   }),
   /**

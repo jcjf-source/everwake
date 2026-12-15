@@ -209,6 +209,10 @@ export function createBattlePanel(el, handlers, report) {
     const width = Math.min(PLATE_MAX, Math.round(s * Math.sqrt(3) * 0.96));
     let low = false;
     const barFoot = topRoom();
+    // (Two figures one behind the other, as a pack's may stand: the nearer one's plate goes under the other's, not over it.)
+    const placed = [];
+    const clearOf = (node, left, top) => placed.filter((p) => Math.abs(p.left - left) < width && top >= p.top)
+      .reduce((y, p) => Math.max(y, p.top + p.node.offsetHeight + 2), top);
     const put = (node, at) => {
       const c = view.kind === 'tilt'
         ? (() => { const pix = hexToPixel(at, BASE_HEX_SIZE); return project(view, pix.x, pix.y, view.heightAt(at)); })()
@@ -217,18 +221,23 @@ export function createBattlePanel(el, handlers, report) {
       node.style.width = `${width}px`;
       // Under the hex: a tilted hex is shallower on screen (scaled by perspective depth).
       const under = s * sc * (view.kind === 'tilt' ? 0.56 : 1.02);
-      node.style.transform = `translate(${Math.round(c.x - width / 2)}px, ${Math.round(c.y + under)}px)`;
+      const left = Math.round(c.x - width / 2);
+      const drop = node === el.you ? 0 : clearOf(node, left, Math.round(c.y + under)) - Math.round(c.y + under);
+      node.style.transform = `translate(${left}px, ${Math.round(c.y + under) + drop}px)`;
+      if (node !== el.you) placed.push({ node, left, top: Math.round(c.y + under) + drop });
       // Its name over its head (css/battle.css --lift).
       if (node !== el.you) {
         const lift = nameLiftOf(s * sc, node.dataset.type, view.kind === 'tilt');
         if (lift > c.y - 18 - barFoot) low = true;
-        node.style.setProperty('--lift', `${Math.round(under + lift)}px`);
+        node.style.setProperty('--lift', `${Math.round(under + lift) + drop}px`);
       }
       node.classList.toggle('is-narrow', width < PLATE_NARROW);
     };
     put(el.you, LINEUP_PLAYER);
-    for (const [id, node] of plates) {
-      const i = slots.indexOf(id);
+    // (The farthest back first, as the turned camera sees it: what is nearer gives way.)
+    const farBack = (i) => { const p = hexToPixel(lineupHex(Math.max(0, i)), 1); return p.x - p.y; };
+    const inLine = [...plates].map(([id, node]) => ({ node, i: slots.indexOf(id) })).sort((a, b) => farBack(b.i) - farBack(a.i));
+    for (const { node, i } of inLine) {
       node.hidden = i < 0;
       if (i >= 0) put(node, lineupHex(i));
     }

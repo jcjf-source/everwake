@@ -18,6 +18,11 @@
  * after the first, and a provoked one grows by each action you spend on block
  * against its blows. (A brittle one is read as it was: the estimate's strikes
  * are plain ones.)
+ * The countries' beasts are counted plainly too: what a step lays on you as
+ * the health it will cost, a blow that feeds on it (`on`) at about half its
+ * worth, a drain by half of what lands (you block those blows first), an unrested one's second rising at half, and
+ * a cinderling's burst against the block you can be counted on for. Stokes
+ * that can be stopped are counted at half. A pack is read whole (`packScore`).
  * The score is what you would take before it falls, as a share of the
  * health you have **now**: being hurt makes everything read harder, which
  * is true. A fight not over in MOST_TURNS reads as beyond you.
@@ -33,7 +38,8 @@
 import { ENEMY_TYPES, patternOf } from '../data/enemies.js';
 import { AFFIXES } from '../data/elites.js';
 import { CHARGE_BONUS, playerStats } from './combat.js';
-import { enemyAttackOf } from './bands.js';
+import { enemyAttackOf, inPack } from './bands.js';
+import { packOf } from './enemies.js';
 
 /** The four readings, easiest first. */
 export const THREATS = Object.freeze(['beneath', 'fair', 'dangerous', 'beyond']);
@@ -61,7 +67,8 @@ const MOST_TURNS = 40;
 /**
  * The threat score of `foe` against `you`: about the share of your health
  * the fight would cost (Infinity: you would not bring it down). Pure.
- * @param {{ health: number, attack: number, defense: number, techniques?: number }} you
+ * @param {{ health: number, attack: number, defense: number, techniques?: number, against?: number }} you
+ *   (`against`: how many of them there are, if this is one of a pack)
  * @param {{ type: string, health: number, maxHealth?: number, attack: number, affixes?: string[] }} foe
  */
 export function threatScore(you, foe) {
@@ -78,8 +85,11 @@ export function threatScore(you, foe) {
   let attack = foe.attack;
   let block = has('warded') ? AFFIXES.warded.block : 0;
   let fury = 0;
+  let rage = 0;
   let taken = 0;
+  const share = 1 + ((you.against ?? 1) - 1) / 2;
   const trait = def.trait ?? null;
+  if (trait?.id === 'unrested') health += trait.back / 2;
   // You block a blow whole if you can, unless its every turn is such a blow: then one action always strikes.
   const lull = def.pattern.some((s) => s.kind !== 'attack' || through(attack + (s.more ?? 0)) * (s.hits ?? 1) <= (ENERGY - 1) * BLOCK);
   const most = lull ? BLOCKERS : ENERGY - 1;
@@ -89,18 +99,25 @@ export function threatScore(you, foe) {
     // What it means to do this turn, and so how many of your actions go on block.
     let coming = 0;
     // (A flurry of small blows is the easiest kind to dodge whole or turn on armor: counted at three quarters.)
-    if (step.kind === 'attack') coming = through(attack + (step.more ?? 0) + (step.charge ? CHARGE_BONUS : 0)) * (step.hits ?? 1) * ((step.hits ?? 1) > 1 ? 0.75 : 1) * crowd;
+    // (What it feeds on: you are in that state about half the time; Spores and Glow, a few of them.)
+    const prey = step.on ? step.by * (step.on === 'spores' ? 3 : step.on === 'glow' ? 2 : 0.5) : 0;
+    if (step.kind === 'attack') coming = through(attack + prey + (step.vent ? rage : 0) + (step.more ?? 0) + (step.charge ? CHARGE_BONUS : 0)) * (step.hits ?? 1) * ((step.hits ?? 1) > 1 ? 0.75 : 1) * crowd;
     let strikes = ENERGY;
     // A blow from behind its ward: break the ward with this turn's strikes and it never comes.
     if (step.kind === 'attack' && step.behind && strike * ENERGY > block) coming = 0;
     const blockers = Math.min(most, Math.ceil(coming / BLOCK));
     strikes -= blockers;
     // (A hand rarely holds a third block card: it counts for half.)
-    const blocked = Math.min(blockers, SURE_BLOCKERS) * BLOCK + Math.max(0, blockers - SURE_BLOCKERS) * BLOCK * 0.5;
+    // (Against a pack, each of them meets only its share of your block: some of the blows are stopped by felling or stopping who deals them.)
+    const blocked = (Math.min(blockers, SURE_BLOCKERS) * BLOCK + Math.max(0, blockers - SURE_BLOCKERS) * BLOCK * 0.5) / share;
     const past = Math.max(0, coming - blocked);
     let hurt = coming > 0 ? Math.max(coming * LEAK, past) : 0;
     // A bleeding bite takes hold when some of it gets past your block, which now and then it does.
     if (coming > 0 && step.bleed) hurt += step.bleed * 1.5 * (past > 0 ? 1 : 0.35);
+    // What it lays on you, as health: it takes hold when some of the blow gets past, or always from a wait.
+    const lands = step.kind === 'wait' ? 1 : coming > 0 ? (past > 0 ? 0.8 : 0.2) : 0;
+    hurt += lands * ((step.chill ?? 0) * 1.2 + (step.spores ?? 0) * 0.8 + (step.grip ? 3 : 0));
+    if (step.drain) health = Math.min(maxHealth, health + step.drain * past * 0.5);
     // What your strikes do: a stance is struck once and answered, an opening pays more, block soaks first.
     const each = strike + (step.kind === 'wait' ? step.open ?? 0 : 0);
     // A stance: you block first and strike once, so its answer lands on your block.
@@ -114,15 +131,16 @@ export function threatScore(you, foe) {
     const turned = (trait?.id === 'thickHide' && strikes > 0 ? trait.block : 0) + (trait?.id === 'scatter' ? trait.less * Math.max(0, strikes - 1) : 0);
     const dealt = Math.max(0, each * strikes - block - turned);
     if (trait?.id === 'provoked' && step.kind === 'attack') attack += trait.rage * blockers;
+    if (step.vent) { attack -= rage; rage = 0; }
     health -= dealt;
     taken += hurt;
+    if (health <= 0 && trait?.id === 'embers') taken += Math.max(0, trait.harm + rage - BLOCK / share);
     if (health <= 0) return (taken * (has('wakeful') ? 1.05 : 1)) / Math.max(1, you.health);
     // Its turn: block down, then what it does.
     block = 0;
     if (step.kind === 'guard' || step.kind === 'ward') block += step.block;
-    if (step.kind === 'roar') attack += step.rage;
-    // (A step that ends with its attack grown: a warden's ward, a keeper's clock. data/enemies.js)
-    else if (step.rage) attack += step.rage;
+    // (A roar, or a step that ends with its attack grown: a warden's ward, a keeper's clock. data/enemies.js)
+    if (step.rage) { const more = step.balk ? step.rage / 2 : step.rage; attack += more; rage += more; }
     // Regrowth (data/enemies.js `trait`): it grows back health each turn it is not bleeding. The estimate's
     // strikes are plain ones, so it is counted at half: a deck with any Bleed in it stops most of it.
     if (trait?.id === 'regrowth') health = Math.min(maxHealth, health + trait.heal / 2);
@@ -140,12 +158,23 @@ export function threatWord(score) {
   return 'beyond';
 }
 
-/** How `enemy` (a roster enemy: systems/enemies.js) reads against the player now: one of THREATS. */
+/**
+ * The score of several enemies fought at once: each met with its share of your block, and they fall one after
+ * another, the cheapest first, so the second goes on hurting you for about half as long again as it would alone,
+ * and the third for twice as long.
+ */
+export const packScore = (you, foes) => foes.map((f) => threatScore({ ...you, against: foes.length }, f)).sort((a, b) => a - b)
+  .reduce((n, s, i) => n + s * (1 + i / 2), 0);
+
+/**
+ * How `enemy` (a roster enemy: systems/enemies.js) reads against the player now: one of THREATS. One of a pack
+ * (data/encounters.js) reads as the pack does, which is what would come.
+ */
 export function threatOf(game, enemy) {
   const p = game.player;
   const { attack, defense } = playerStats(p);
-  return threatWord(threatScore(
-    { health: p.health, attack, defense, techniques: p.deck?.techniques?.length ?? 0 },
-    { type: enemy.type, health: enemy.health, maxHealth: enemy.maxHealth, attack: enemyAttackOf(game, enemy), affixes: enemy.elite ?? [] },
-  ));
+  const you = { health: p.health, attack, defense, techniques: p.deck?.techniques?.length ?? 0 };
+  const foeOf = (e) => ({ type: e.type, health: e.health, maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), affixes: e.elite ?? [] });
+  const pack = inPack(enemy) && game.enemies ? packOf(game, enemy) : [enemy];
+  return threatWord(packScore(you, (pack.length ? pack : [enemy]).map(foeOf)));
 }
