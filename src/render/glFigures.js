@@ -29,6 +29,7 @@
  */
 import * as THREE from '../vendor/three.module.min.js';
 import { colour, extend, Pool } from './glKit.js';
+import { REMEMBERED_MIX } from './tiltRenderer.js';
 import { buildModel, LANTERN_AT, MODEL_IDLE, MODEL_SCALE, ORBIT, STANCES, stanceWeights, SWING_PIVOT } from './figureModels.js';
 import { wandererColours } from './wandererLook.js';
 import { crystalBreath, heartBeat } from './interiorAir.js';
@@ -200,8 +201,9 @@ export function createFigures(scene, uniforms) {
    * @param {Array<import('./figurePlace.js').Figure>} figures
    * @param {{ reach?: number, power?: number } | null} [lampAs] the lantern where it is the light to see by (under
    *   ground): how far it reaches, in hexes, and how strong it is (times its own); null out in the day
+   * @param {number} [remembered] how far what stands on remembered ground is veiled, if not REMEMBERED_MIX (the open land: glTerrain.js)
    */
-  function fill(figures, lampAs = null) {
+  function fill(figures, lampAs = null, remembered = REMEMBERED_MIX) {
     lamp.distance = lampAs?.reach ? (lampAs.reach + 0.6) * HEX_STEP : LAMP_REACH;
     for (const pool of pools.values()) { pool.begin(); if (pool.stance) { pool.stance.walk = null; pool.stance.fall = null; } }
     let lampOn = false;
@@ -216,7 +218,7 @@ export function createFigures(scene, uniforms) {
       const [tr, tg, tb] = f.tint ?? WHITE;
       // A fall (render/fall.js): a model with a fall of its own goes down in its poses, and is not also tipped and squashed.
       const falls = f.fall != null && !!pool.stance?.falls;
-      const i = pool.add(f.x, f.y, f.z, k * (f.sx ?? 1), falls ? k : k * (f.sy ?? 1), k, f.turn, b * tr, b * tg, b * tb, f.veil, falls ? 0 : f.lean ?? 0);
+      const i = pool.add(f.x, f.y, f.z, k * (f.sx ?? 1), falls ? k : k * (f.sy ?? 1), k, f.turn, b * tr, b * tg, b * tb, f.veil === REMEMBERED_MIX ? remembered : f.veil, falls ? 0 : f.lean ?? 0);
       if (pool.stance) { pool.stance.to = f.stance ?? 0; pool.stance.walk = f.walk ?? null; pool.stance.fall = falls ? f.fall : null; }
       // (Packed two to an attribute: a vertex shader has few to spare.)
       pool.x.aLit[i * 2] = f.lit;

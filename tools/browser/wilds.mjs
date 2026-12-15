@@ -6,13 +6,15 @@
  *   node tools/browser/wilds.mjs <outDir> [--seed everwake] [--per 2] [--tiers inner,mid,deep] [--reveal 13]
  *        [--at q,r;q,r] [--near ruins|lair|lookout|…] [--off 1] [--zoom -2] [--phone] [--map] [--cross id,id] [--log] [--wake 60]
  *        [--country id,id] [--turn 58] [--bare]
+ *        [--query weather=storm&quality=low] [--still]
  *
  * `--per`: places per tier (spread by a seeded hash). `--at`: these hexes
  * instead. `--near`: places beside a site of that kind, or `--off` hexes from
  * it (with a small `--reveal`, it is sighted through the fog), in front of it
  * where there is ground to stand on. `--country`: one place in each of these
- * countries (data/countries.js), `all` for every one. `--turn`: the hour (58
- * is the first night). `--bare`: without the HUD.
+ * countries (data/countries.js), `all` for every one. `--turn`: the hour (0
+ * dawn, 38 afternoon, 58 the first night). `--bare`: without the HUD. `--query`: more for the
+ * address (docs/TECHNICAL.md). `--still`: as a player who asked for less motion sees it.
  * `--zoom`: wheel notches, in or (negative) out. `--map`: also the Map
  * dialog with the whole world known. Prints where each picture was taken.
  *
@@ -104,7 +106,8 @@ const vp = has('phone') ? { w: 390, h: 844, dpr: 3, mobile: true } : { w: 1440, 
 const s = await startSession();
 try {
   await s.setViewport(vp);
-  const url = `${s.appUrl}?seed=${SEED}&all=1`;
+  const url = `${s.appUrl}?seed=${SEED}&all=1${arg('query') ? `&${arg('query')}` : ''}`;
+  if (has('still')) await s.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   for (const p of places()) {
     await s.openSave(SLOT.SAVE_KEY, saveAt(p, Number(arg('reveal', 13))), { url });
     await s.wait(900);

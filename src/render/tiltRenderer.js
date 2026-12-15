@@ -35,6 +35,7 @@ import { TERRAIN_COLORS, SHADES, tilePaletteIndex, tileTint } from './terrainSty
 import { drawSanctuary } from './terrainArt.js';
 import { groundWashes, WASH_COLOURS, WASH_MIN_SIZE } from './groundWash.js';
 import { drawRoute, drawNoWayMarker, drawPlayer } from './entityArt.js';
+import { countryLook, groundColour } from './countryLook.js';
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
 import { drawFogEdge, drawFogOverSites, fogRings, fogKey } from './fogArt.js';
@@ -66,6 +67,8 @@ export const unknownVeil = (ring) => UNKNOWN_HAZE + (1 - UNKNOWN_HAZE) * Math.sq
 export const WATER_CALM = [[74, 132, 128], [58, 112, 120], [42, 88, 104], [30, 64, 82]];
 export const WATER_STORM = [[70, 104, 108], [56, 90, 100], [42, 74, 88], [30, 56, 72]];
 export const REMEMBERED_MIX = 0.58; // as the flat view's REMEMBERED_VEIL
+/** The same out on the open land in WebGL, where a country should read across the whole screen: less, and its colour fades a little instead (glKit.js). */
+export const REMEMBERED_LAND = 0.52;
 /** Below this on-screen hex size, trees, rocks and grass are left out. */
 const PROP_MIN_SIZE = 10;
 const FULL_PROP_SIZE = 18;
@@ -81,11 +84,15 @@ const rgb = ([r, g, b]) => `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const scale = (a, k) => [Math.min(255, a[0] * k), Math.min(255, a[1] * k), Math.min(255, a[2] * k)];
 
-/** A tile's top colour: its flat-view colour, a touch brighter as a lit surface. */
-export function tileColour(tile) {
+/**
+ * A tile's top colour: its flat-view colour, a touch brighter as a lit surface. `country`: as it would be in that
+ * one, if not its own (countryLook.js).
+ */
+export function tileColour(tile, country = tile.country) {
   const shade = SHADES[tilePaletteIndex(tile) % SHADES.length] * 1.06;
-  const [r, g, b] = TERRAIN_COLORS[tile.terrain];
-  const [tr, tg, tb] = tileTint(tile);
+  const [r, g, b] = groundColour(tile.terrain, country) ?? TERRAIN_COLORS[tile.terrain];
+  const drift = countryLook(country)?.tint ?? 1;
+  const [tr, tg, tb] = tileTint(tile).map((v) => 1 + (v - 1) * drift);
   return [Math.min(255, r * shade * tr), Math.min(255, g * shade * tg), Math.min(255, b * shade * tb)];
 }
 
@@ -596,7 +603,8 @@ function drawSlabs(ctx, frame, scene, { slabs, stateAt, tone, storm, rings }) {
       addPoly(tops.get(rgb(top)), topPoly);
       if (outline && ring <= 2) addPoly(edges, topPoly);
       if (!unknown && size >= PROP_MIN_SIZE) {
-        if (size >= WASH_MIN_SIZE) addWashes(patches, view, h, tile, z);
+        // (The washes are greens: only for the green country.)
+        if (size >= WASH_MIN_SIZE && (tile.country ?? 'greenwood') === 'greenwood') addWashes(patches, view, h, tile, z);
         addGround(details, view, h, tile, z, st, tone, storm);
         scene.trees += addStanding(standing, view, h, tile, z, st, tone, sameGround);
       }
@@ -637,7 +645,8 @@ function addGround(batch, view, h, tile, z, st, tone, storm) {
   const j = (salt) => hashCoords(h.q, h.r, salt) - 0.5;
   if (tile.terrain === 'grassland' && size >= 22 && st === FOG.VISIBLE) {
     // Clumps in the light and in shade: two greens give the sward some depth.
-    const blades = [batch.get(dim([112, 150, 66])), batch.get(dim([38, 66, 30]))];
+    const green = (tile.country ?? 'greenwood') === 'greenwood';
+    const blades = [batch.get(dim(green ? [112, 150, 66] : scale(tileColour(tile), 1.35))), batch.get(dim(green ? [38, 66, 30] : scale(tileColour(tile), 0.66)))];
     for (let i = 0; i < 5; i++) {
       const blade = blades[i % 2];
       const b = at(j(80 + i) * 1.1, j(90 + i) * 0.9);
@@ -672,6 +681,18 @@ const RANGE_WAYS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 export const RIDGE_WAYS = [[0, 0.87, 0], [2, -0.43, 0.75], [1, 0.43, 0.75]];
 
 /**
+ * The tree a country grows (countryLook.js), as near as this view can draw it: `{ round, colour }`, a round crown or
+ * a spire in its colour. Null in the green country, whose trees are the ones drawn here. `a`, `b`: its chances, 0…1.
+ */
+function ownTree(tile, a, b) {
+  if ((tile.country ?? 'greenwood') === 'greenwood') return null;
+  const { mix: kinds } = countryLook(tile.country).trees[tile.terrain];
+  let t = kinds[0];
+  for (t of kinds) { a -= t.share; if (a < 0) break; }
+  return { round: !['snowpine', 'dead', 'stump'].includes(t.kind), colour: t.kind === 'snowpine' ? [176, 194, 214] : t.colours[Math.floor(b * 0.999 * t.colours.length)] };
+}
+
+/**
  * Trees, rocks and peaks standing on a tile, as items for drawProps (which
  * draws them each ambient frame, trees swaying). Returns how many trees.
  */
@@ -696,13 +717,16 @@ function addStanding(items, view, h, tile, z, st, tone, sameGround) {
       // A forest mixes pines and broadleaf trees; dense forest is all dark pines.
       const broad = !dense && full && j(45 + i) > 0.05;
       const tint = 0.9 + 0.2 * (j(50 + i) + 0.5) > 1.03 ? 1.1 : j(50 + i) < -0.2 ? 0.9 : 1;
-      const colours = broad
+      const own = ownTree(tile, j(45 + i) + 0.5, j(47 + i) + 0.5);
+      const colours = own
+        ? { dark: dim(scale(own.colour, 0.6 * tint)), lit: dim(scale(own.colour, tint)), hi: dim(scale(own.colour, 1.3 * tint)) }
+        : broad
         ? { dark: dim(scale([38, 76, 38], tint)), lit: dim(scale([70, 116, 50], tint)), hi: dim(scale([104, 146, 66], tint)) }
         : dense
           ? { lit: dim(scale([36, 78, 48], tint)), dark: dim(scale([18, 44, 32], tint)) }
           : { lit: dim(scale([48, 96, 54], tint)), dark: dim(scale([24, 58, 38], tint)) };
       items.push({
-        kind: broad ? 'broad' : 'pine', x: b.x, y: b.y, u, full,
+        kind: (own ? own.round : broad) ? 'broad' : 'pine', x: b.x, y: b.y, u, full,
         phase: (j(40 + i) + 0.5) * Math.PI * 2, trunk: dim([58, 40, 28]), ...colours,
       });
     }
@@ -710,7 +734,7 @@ function addStanding(items, view, h, tile, z, st, tone, sameGround) {
   }
   if (terrain === 'rocky' || terrain === 'mountains' || (terrain === 'hills' && j(5) > 0)) {
     const big = terrain === 'mountains';
-    const stone = big ? [118, 116, 110] : [112, 106, 94];
+    const stone = countryLook(tile.country)?.stone ?? (big ? [118, 116, 110] : [112, 106, 94]);
     const rocks = big ? [[-0.05, 0.05, 1.7]] : terrain === 'rocky' ? [[-0.2, -0.05, 0.85], [0.28, 0.2, 0.6]] : [[0.1, 0.05, 0.55]];
     if (big) {
       // A range, not single peaks: a peak deep in the mountains stands taller, and a lower
