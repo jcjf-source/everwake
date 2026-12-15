@@ -81,14 +81,31 @@ export const EVENT_BANNER_IMAGES = Object.freeze({
   travelTracks: 'travelTracks.webp',
 });
 
+/** Events with no banner of their own that another event's picture fits: `id: the other's id`. (Not in the table above, which is generated.) */
+export const SHARED_BANNERS = Object.freeze({
+  greenDogGraves: 'shrineMossStele',
+  emberEleventhAutumn: 'travelHurtTraveller',
+  moorPlankRoad: 'travelSinkingGround',
+  moorThornScrap: 'leadTornPage',
+  downsHorn: 'travelGraveWind',
+  downsStruckNames: 'shrineNames',
+  ashHotChest: 'chestSealedReliquary',
+  paleIceCamp: 'campTornTents',
+  gloamLean: 'travelStrangeLight',
+});
+
 /** Resolved URL for an event's bespoke banner, or null if it uses room/site art. */
 export function eventBannerImage(id) {
-  const file = EVENT_BANNER_IMAGES[id];
+  const file = EVENT_BANNER_IMAGES[id] ?? EVENT_BANNER_IMAGES[SHARED_BANNERS[id]];
   return file ? new URL(`../../assets/banners/${file}`, import.meta.url).href : null;
 }
 
-/** Resolved URL for a site kind's illustrated banner (`assets/banners/<kind>.webp`). */
+/** Site kinds with no illustrated banner yet: drawn instead (render/sceneArt.js). Take a kind out when its picture is added. */
+const DRAWN_KINDS = Object.freeze(['lair', 'lookout']);
+
+/** Resolved URL for a site kind's illustrated banner (`assets/banners/<kind>.webp`), or null for one that is drawn. */
 export function siteBannerImage(kind) {
+  if (DRAWN_KINDS.includes(kind)) return null;
   const k = SCENE_KINDS.includes(kind) ? kind : 'travel';
   return new URL(`../../assets/banners/${k}.webp`, import.meta.url).href;
 }
@@ -176,14 +193,14 @@ export function createSceneBanner(canvas, { motion = true, isShown = () => true 
       if (img) return { url: roomUrl, img, yBias: 0.42 };
     }
     const siteUrl = siteBannerImage(p.kind);
-    const img = loadImage(siteUrl, () => { key = ''; paint(motion ? performance.now() / 1000 : 0); });
+    const img = siteUrl && loadImage(siteUrl, () => { key = ''; paint(motion ? performance.now() / 1000 : 0); });
     return img ? { url: siteUrl, img, yBias: BANNER_Y_BIAS[p.kind] ?? 0.46 } : null;
   }
 
   function paint(t) {
     if (!place || !measure()) return;
     const art = resolveArt(place);
-    const want = `${art ? art.url : 'proc'}|${place.kind}|${place.terrain}|${place.band}|${place.seed}|${w}x${h}`;
+    const want = `${art ? art.url : 'proc'}|${place.kind}|${place.terrain}|${place.country}|${place.band}|${place.seed}|${w}x${h}`;
     if (want !== key) {
       const sctx = still.getContext('2d');
       if (art) {
@@ -211,7 +228,7 @@ export function createSceneBanner(canvas, { motion = true, isShown = () => true 
   }
 
   return {
-    /** Show `place` (`{ kind, terrain, band, seed }`); null clears it. */
+    /** Show `place` (`{ kind, terrain, band, seed, country }`); null clears it. */
     show(next) {
       place = next;
       if (!place) return;

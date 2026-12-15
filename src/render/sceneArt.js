@@ -3,7 +3,8 @@
  * the place you are at, as a dusk landscape in silhouette. Far ridges and
  * the ground are those of the terrain; the place itself stands in the
  * middle (broken columns, a tent and its fire, a cave mouth, a stele…);
- * the sky is the Wake's (green dusk when Quiet, red when Breaking). Mist
+ * the sky is the Wake's (green dusk when Quiet, red when Breaking), in the
+ * colours of the country it is over (COUNTRY_AIR). Mist
  * drifts and a few lights move over it.
  *
  * Canvas 2D only, reads nothing but what it is given, and is seeded: the
@@ -33,9 +34,35 @@ export const SKIES = Object.freeze([
 ]);
 const DARK = [9, 14, 12];
 
+/**
+ * The air of each country (data/countries.js ids), over the Wake's sky: `low`
+ * the light along the horizon, `ground` what lies on the ground and how much
+ * of it shows (0…1), `mote` what hangs in the air, and `fall` which way it
+ * goes (1 down, −1 up). A country not named here has the sky as it is.
+ */
+export const COUNTRY_AIR = Object.freeze({
+  emberwood: { low: [208, 110, 38], ground: [120, 56, 22, 0.3], mote: [244, 140, 60], fall: 1 },
+  drownmoor: { low: [92, 112, 70], ground: [34, 48, 34, 0.25], mote: [170, 206, 130], fall: -1 },
+  barrowdowns: { low: [124, 112, 148], ground: [72, 58, 84, 0.25], mote: [206, 200, 226], fall: -1 },
+  ashlands: { low: [134, 92, 88], ground: [88, 82, 80, 0.3], mote: [236, 130, 84], fall: -1 },
+  palereach: { low: [164, 188, 208], ground: [186, 204, 220, 0.5], mote: [236, 244, 252], fall: 1 },
+  gloamwood: { low: [66, 112, 130], ground: [38, 46, 72, 0.35], mote: [130, 236, 214], fall: -1 },
+});
+const airOf = (place) => (Object.hasOwn(COUNTRY_AIR, place.country ?? '') ? COUNTRY_AIR[place.country] : null);
+
 const rgb = (c, a = 1) => (a === 1 ? `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})` : `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`);
 const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const TAU = Math.PI * 2;
+
+/** The sky over `place`: its Wake band's, leaning to its country's air. The higher the Wake, the more of it is the Wake's. */
+export function skyOf(place) {
+  const band = Math.max(0, Math.min(4, place.band ?? 0));
+  const sky = SKIES[band];
+  const air = airOf(place);
+  if (!air) return sky;
+  const k = 0.62 - band * 0.09;
+  return { ...sky, top: mix(sky.top, mix(air.low, DARK, 0.75), k), low: mix(sky.low, air.low, k), haze: mix(sky.haze, air.low, k) };
+}
 
 /** Smooth 1D noise in 0…1, seeded. */
 function wave(x, seed) {
@@ -217,11 +244,12 @@ const LIGHTS = {
 /**
  * Everything that holds still.
  * @param {CanvasRenderingContext2D} ctx
- * @param {{ kind: string, terrain?: string, band?: number, seed?: number }} place
+ * @param {{ kind: string, terrain?: string, band?: number, seed?: number, country?: string }} place
  */
 export function drawSceneStill(ctx, w, h, place) {
   const kind = SCENE_KINDS.includes(place.kind) ? place.kind : 'travel';
-  const sky = SKIES[Math.max(0, Math.min(4, place.band ?? 0))];
+  const sky = skyOf(place);
+  const air = airOf(place);
   const land = landOf(place.terrain);
   const seed = (place.seed ?? 1) % 9973;
   const L = sceneLayout(w, h);
@@ -286,7 +314,7 @@ export function drawSceneStill(ctx, w, h, place) {
   }
   ctx.lineTo(w, h);
   ctx.closePath();
-  ctx.fillStyle = rgb(mix(DARK, sky.low, 0.06));
+  ctx.fillStyle = rgb(air ? mix(DARK, air.ground, air.ground[3]) : mix(DARK, sky.low, 0.06));
   ctx.fill();
 
   // On the road, a path runs on to the horizon.
@@ -306,6 +334,7 @@ export function drawSceneStill(ctx, w, h, place) {
   ctx.save();
   ctx.translate(L.cx, groundY);
   ctx.scale(L.u, L.u);
+  if (kind === 'lookout') ctx.scale(0.9, 0.9); // (the tallest of them, kept inside the picture)
   ctx.beginPath();
   PLACES[kind](ctx);
   ctx.fillStyle = rgb(DARK);
@@ -338,6 +367,20 @@ export function drawSceneStill(ctx, w, h, place) {
   ctx.stroke();
 }
 
+/** What hangs in a country's air (leaves, snow, ash, spores), drifting up or down the picture; thinner towards its foot, where a phone's text lies over it. */
+function drawAir(ctx, w, h, air, seed, t) {
+  const size = Math.min(h, w * 0.4);
+  for (let i = 0; i < 18; i++) {
+    const life = (t * 0.05 * (0.6 + 0.8 * hashCoords(i, seed, 91)) + hashCoords(i, seed, 92)) % 1;
+    const x = hashCoords(i, seed, 93) * w + Math.sin(t * 0.7 + i * 1.9) * size * 0.06;
+    const y = h * (air.fall > 0 ? life : 1 - life);
+    ctx.fillStyle = rgb(air.mote, Math.sin(Math.PI * life) * (1 - 0.9 * y / h) * (0.45 + 0.5 * hashCoords(i, seed, 94)));
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(1, size * (0.005 + 0.007 * hashCoords(i, seed, 95))), 0, TAU);
+    ctx.fill();
+  }
+}
+
 /**
  * What moves, at time `t` (seconds): the place's own light breathing, mist
  * drifting along the ground, and small lights rising. `motion: false` draws
@@ -345,7 +388,8 @@ export function drawSceneStill(ctx, w, h, place) {
  */
 export function drawSceneLive(ctx, w, h, place, t) {
   const kind = SCENE_KINDS.includes(place.kind) ? place.kind : 'travel';
-  const sky = SKIES[Math.max(0, Math.min(4, place.band ?? 0))];
+  const sky = skyOf(place);
+  const air = airOf(place);
   const accent = SCENE_ACCENT[kind];
   const seed = (place.seed ?? 1) % 9973;
   const L = sceneLayout(w, h);
@@ -399,8 +443,9 @@ export function drawSceneLive(ctx, w, h, place, t) {
     ctx.globalAlpha = 1;
   }
 
-  // Small lights rising: sparks over a fire, motes over an anomaly, fireflies elsewhere.
+  // Small lights rising: sparks over a fire, motes over an anomaly, fireflies elsewhere (or what a country's air holds).
   const sparks = kind === 'camp' || kind === 'anomaly';
+  if (air) drawAir(ctx, w, h, air, seed, t);
   const count = sparks ? 22 : 14;
   for (let i = 0; i < count; i++) {
     const life = (t * (sparks ? 0.22 : 0.07) * (0.6 + 0.8 * hashCoords(i, seed, 71)) + hashCoords(i, seed, 72)) % 1;
@@ -409,7 +454,7 @@ export function drawSceneLive(ctx, w, h, place, t) {
     const x = origin + (hashCoords(i, seed, 73) - 0.5) * 2 * spread + Math.sin(t * 0.9 + i * 2.1) * h * 0.03;
     const y = sparks ? groundY - life * L.u * 1.5 : h * (0.94 - hashCoords(i, seed, 74) * 0.42) - life * h * 0.1;
     const a = Math.sin(Math.PI * life) * (0.35 + 0.5 * (0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.7)));
-    ctx.fillStyle = rgb(sparks ? accent : [226, 220, 150], a);
+    ctx.fillStyle = rgb(sparks ? accent : air ? air.mote : [226, 220, 150], a);
     ctx.beginPath();
     ctx.arc(x, y, Math.max(1, h * (sparks ? 0.007 : 0.008)), 0, TAU);
     ctx.fill();
@@ -451,9 +496,19 @@ export function drawSceneLive(ctx, w, h, place, t) {
 export function drawSceneAtmosphere(ctx, w, h, place, t) {
   const kind = SCENE_KINDS.includes(place.kind) ? place.kind : 'travel';
   const band = Math.max(0, Math.min(4, place.band ?? 0));
-  const sky = SKIES[band];
+  const sky = skyOf(place);
+  const air = airOf(place);
   const accent = SCENE_ACCENT[kind];
   const seed = (place.seed ?? 1) % 9973;
+
+  // The country's light, thinly, from the top down: the picture is painted for anywhere.
+  if (air) {
+    const wash = ctx.createLinearGradient(0, 0, 0, h);
+    wash.addColorStop(0, rgb(air.low, 0.24));
+    wash.addColorStop(1, rgb(air.low, 0.1));
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, w, h);
+  }
 
   // Wake sky tint: quiet stays untouched; rising Wake glazes the upper air in amber/crimson.
   if (band >= 1) {
@@ -475,6 +530,7 @@ export function drawSceneAtmosphere(ctx, w, h, place, t) {
   const warm = kind === 'camp' || kind === 'sanctuary' || kind === 'spoils';
   const arcane = kind === 'anomaly' || kind === 'shrine' || kind === 'waystone';
   const count = warm || arcane ? 14 : 9;
+  if (air) drawAir(ctx, w, h, air, seed, t);
   const moteColor = warm || arcane ? accent : [226, 220, 168];
   for (let i = 0; i < count; i++) {
     const life = (t * (warm ? 0.16 : 0.06) * (0.6 + 0.8 * hashCoords(i, seed, 71)) + hashCoords(i, seed, 72)) % 1;
