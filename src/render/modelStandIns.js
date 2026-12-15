@@ -5,11 +5,7 @@
  * through `standIn`, so a key listed here works everywhere, and stops being a
  * stand-in by being taken off this list. A key here is not in the GLB pack.
  */
-export const STAND_INS = Object.freeze({
-  // The countries' beasts and lords (data/enemies/countryTypes.js).
-  rustantler: 'boar', mirelurk: 'bear', wight: 'skeleton', cinderling: 'hound', rimewolf: 'wolf', gloamcap: 'wisp',
-  greymane: 'wolf', redHart: 'boar', oldSallow: 'bear', barrowKing: 'skeleton', kilnheart: 'husk', oldWinter: 'bear', paleMoth: 'wisp',
-});
+export const STAND_INS = Object.freeze({});
 
 /** The key whose model is drawn for `key`. */
 export const standIn = (key) => STAND_INS[key] ?? key;

@@ -13,6 +13,11 @@ This file records notable project changes, newest first. There are no releases y
 - **Marks:** a horned skull for a lair and a burning tower for a lookout, larger than the other marks, on the flat map and the Map dialog at any size.
 - **Tools:** `tools/browser/landmarks.mjs` (each landmark on its own); `wilds.mjs` takes `--off`, `--turn` and `--bare`, and no longer sets the wanderer down on an enemy.
 
+### The countries' beasts and lords have models of their own
+- **Thirteen new models** replace the borrowed ones. Beasts: the Rustantler, Mirelurk, Barrow-wight, Cinderling, Rime-wolf and Gloamcap. Lords, larger: Greymane, the Red Hart (its antlers hung with burning leaves), Old Sallow (a willow on its back), the Barrow King, the Kilnheart, Old Winter and the Pale Moth, which hovers. Each has its own idle, guard, wind-up and blow. None has a walk: like the wolf, they glide from hex to hex.
+- **How:** `tools/blender/country_creatures.py`, run by `build_models.py`, makes them with the sculpting kit in `tools/blender/sculpt.py`. The wolves, Old Winter and the two dead are dressed from the baked wolf, bear and skeleton; the others are carved on skeletons of their own. Nothing new is baked from `Models/`. Their sizes, heights, poses and plain fallbacks are in `render/countryModels.js`. Only the lair and the lookout are still stand-ins (`render/modelStandIns.js`).
+- The model pack grew from 11.3 MB to 16.5 MB.
+
 ### A full pouch offers a swap
 - **A charged card found with the pouch full is no longer simply left.** "Your pouch is full" shows the new card over the ones you carry: swap one out for it, or leave it. It takes no turn, works for every source (picks, scenes, fights, finds) on the map and inside, and a reload comes back to it. A card swapped out is gone for good.
 - A pick's charged card now says that you choose what to leave for it.

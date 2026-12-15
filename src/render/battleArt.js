@@ -527,7 +527,7 @@ export function drawBattle(ctx, frame) {
     return project(view, pix.x, pix.y, view.heightAt(h));
   };
   const base = emblemBase(s);
-  const headOf = (c, top, r, scale = 1) => Math.max(r * 1.4 + 2, c.y - (frame.gl ? s * scale * top * BATTLE_SCALE : s * 0.62) - r * 1.35 - 4);
+  const headOf = (c, top, r, scale = 1) => Math.max((frame.topRoom ?? 0) + r * 1.4 + 2, c.y - (frame.gl ? s * scale * top * BATTLE_SCALE : s * 0.62) - r * 1.35 - 4);
   for (const e of spots) {
     const c = projOf(e.at);
     const sc = c.s ?? 1;

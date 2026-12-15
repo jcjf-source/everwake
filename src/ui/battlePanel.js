@@ -196,11 +196,19 @@ export function createBattlePanel(el, handlers, report) {
     for (const id of ids) if (!slots.includes(id)) slots.push(id);
   }
 
+  /** How far down the arena the Wake's bar reaches where it hangs over the picture (CSS px): names and marks keep under it. */
+  function topRoom() {
+    const bar = el.dialog.querySelector('#battle-wake');
+    if (!bar || getComputedStyle(bar).position !== 'absolute') return 0;
+    return Math.max(0, bar.getBoundingClientRect().bottom - el.canvas.getBoundingClientRect().top);
+  }
+
   /** Put each figure's plate under it. */
   function placePlates(view) {
     const s = view.size;
     const width = Math.min(PLATE_MAX, Math.round(s * Math.sqrt(3) * 0.96));
     let low = false;
+    const barFoot = topRoom();
     const put = (node, at) => {
       const c = view.kind === 'tilt'
         ? (() => { const pix = hexToPixel(at, BASE_HEX_SIZE); return project(view, pix.x, pix.y, view.heightAt(at)); })()
@@ -213,7 +221,7 @@ export function createBattlePanel(el, handlers, report) {
       // Its name over its head (css/battle.css --lift).
       if (node !== el.you) {
         const lift = nameLiftOf(s * sc, node.dataset.type, view.kind === 'tilt');
-        if (lift > c.y - 18) low = true;
+        if (lift > c.y - 18 - barFoot) low = true;
         node.style.setProperty('--lift', `${Math.round(under + lift)}px`);
       }
       node.classList.toggle('is-narrow', width < PLATE_NARROW);
@@ -323,7 +331,7 @@ export function createBattlePanel(el, handlers, report) {
       if (over > 0 && over < plateOver) { plateOver = over; plateRoom += over; surface.requestRepaint(); } else { plateDirty = false; plateOver = Infinity; }
     }
     drawBattle(ctx, {
-      width, height, view: lastView, ...data, tileAt, slots, hovered, aim: rim,
+      width, height, view: lastView, topRoom: topRoom(), ...data, tileAt, slots, hovered, aim: rim,
       tiles: g ? lineupTiltGround(lastView, line) : lineupGround(lastView, width, height, line),
       gl: g, t: now() / 1000, motion,
       weatherState: g?.hasWeather ? (data.weatherStateFn?.() ?? null) : null,

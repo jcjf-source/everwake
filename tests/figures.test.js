@@ -18,6 +18,8 @@ import {
   IN_REACH, SIGHTED, ruinSet, ruinPieces,
 } from '../src/render/figurePlace.js';
 import { RUIN_SETS } from '../src/render/ruinSets.js';
+import { standIn } from '../src/render/modelStandIns.js';
+import { COUNTRY_SCALE } from '../src/render/countryModels.js';
 
 const W = 900;
 const H = 600;
@@ -61,11 +63,12 @@ test('every model stands on the ground and fits within its hex', () => {
     // (A ruin's pieces and the sanctuary's ring pieces stand over seven hexes, placed apart: figurePlace.js.)
     const great = key.startsWith('ruins') || (key.startsWith('sanctuary') && key !== 'sanctuary');
     // (A keeper of the stair's seals stands taller than a beast too.)
-    assert.ok(max.y * k < (ENEMY_TYPES[key]?.guardian || ENEMY_TYPES[key]?.keeper || key.startsWith('pass') || key === 'waystone' || key === 'sanctuary' || great ? 1.9 : 1.3), `${key} is too tall (${max.y * k})`);
+    // (And a country's lord, which is long as well: it holds its lair, and nothing stands in the hex beside it but you.)
+    assert.ok(max.y * k < (ENEMY_TYPES[key]?.guardian || ENEMY_TYPES[key]?.keeper || ENEMY_TYPES[key]?.lord || key.startsWith('pass') || key === 'waystone' || key === 'sanctuary' || great ? 1.9 : 1.3), `${key} is too tall (${max.y * k})`);
     // A creature stands in the middle of its hex (inner radius 0.87); a site's model, set back in it, must leave the middle clear.
     const reach = Math.max(-min.x, max.x, -min.z, max.z) * k;
     // (The sanctuary, waystone array and pass fill their hex; the sanctuary and waystone leave the middle clear for the player.)
-    const limit = key === 'sanctuary' || key === 'waystone' || key.startsWith('pass') ? 0.9 : creatures.has(key) ? 0.87 : great ? 0.6 : 0.5;
+    const limit = key === 'sanctuary' || key === 'waystone' || key.startsWith('pass') ? 0.9 : ENEMY_TYPES[key]?.lord ? 1 : creatures.has(key) ? 0.87 : great ? 0.6 : 0.5;
     assert.ok(reach < limit, `${key} reaches ${reach.toFixed(2)} from its foot`);
   }
 });
@@ -569,6 +572,22 @@ test('the Stair-warden is baked in several poses: behind its shield it steps for
   assert.ok(stones > 200, `the rune stones (${stones})`);
   assert.ok(Math.abs(ORBIT.x) < 0.1 && Math.abs(ORBIT.z) < 0.1 && ORBIT.rate !== 0, 'about the head, which is over the feet');
   assert.equal(buildModel('crows').userData.morphs, undefined);
+});
+
+test('each country beast and lord has a model of its own, with every pose its fight asks for, none of them under the ground', () => {
+  for (const key of Object.keys(COUNTRY_SCALE)) {
+    assert.ok(ENEMY_TYPES[key], `${key} is an enemy`);
+    assert.equal(standIn(key), key, `${key} is drawn as itself`);
+    const spec = STANCES[key];
+    const geo = buildModel(key);
+    const names = geo.userData.morphs;
+    for (const name of [spec.sway, ...spec.track.map(([, pose]) => pose).filter(Boolean)]) {
+      assert.ok(names.includes(name), `${key}: the pack has the pose ${name}`);
+      const moved = geo.morphAttributes.position[names.indexOf(name)];
+      assert.equal(moved.count, geo.attributes.position.count, `${key}: ${name} moves every vertex of the model`);
+      assert.ok(bounds(geo, moved).min.y > -0.03, `${key}: ${name} stays above the ground`);
+    }
+  }
 });
 
 test('the Thorn-keeper is baked in several poses: behind its shield it steps forward, striking it levels its spear out in front', () => {
