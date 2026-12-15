@@ -115,7 +115,9 @@ async function boot() {
     interior,
     interiorText,
     { findPath },
-    { drawInteriorMarks },
+    { drawInteriorMarks, pruneBursts },
+    { drawInteriorEyes },
+    { eyesInDark },
   ] = await Promise.all([
     import('./render/canvasSurface.js'),
     import('./render/camera.js'),
@@ -204,10 +206,14 @@ async function boot() {
     import('./ui/interiorText.js'),
     import('./world/pathfinding.js'),
     import('./render/interiorMarks.js'),
+    import('./render/interiorEyes.js'),
+    import('./systems/interiorThreats.js'),
   ]);
   loading.to(0.45, 'Reading the old maps…');
 
   const canvas = document.getElementById('world-canvas');
+  /** The next repaint the eyes in the dark asked for (render/interiorEyes.js). */
+  let eyesTimer = null;
 
   // The main map is drawn with the tilted camera (render/tiltView.js, render/tiltRenderer.js; the
   // Map dialog stays flat); `?view=flat` draws it flat instead. The weather (systems/weather.js) is
@@ -269,6 +275,9 @@ async function boot() {
   let ambience = null;
   let sfx = null;
   const worldFx = await import('./ui/worldFx.js');
+  // A place coming down behind the wanderer (systems/collapse.js): its words and its marks on the map.
+  const collapseText = await import('./ui/collapseText.js');
+  const { drawCollapseMarks } = await import('./render/collapseMarks.js');
   const mapFxArt = await import('./render/mapFxArt.js');
   // How the wanderer carries itself on the move (render/gait.js): `weight` unless `?move=off|piece|weight|both` says otherwise.
   const gaitArt = await import('./render/gait.js');
@@ -418,6 +427,45 @@ async function boot() {
   let insideSteps = 0;
   /** A cave is being gone into or come out of (ui/caveVeil.js): nothing else is taken meanwhile. */
   let crossingCave = false;
+  /** What is marked inside (render/interiorMarks.js): made on each refresh, drawn on every frame of the ambient loop. */
+  let insideMarks = [];
+  /** Bursts over the inside: a chamber opened, a nook claimed, the heart first seen (each waits for the map to be in view). */
+  let markBursts = [];
+  /**
+   * The part of the map the HUD leaves (canvas px), for the way out's edge marker: measured when next drawn after a
+   * refresh (by then the HUD has been laid out with what the refresh put in it), null until then.
+   */
+  let insideSafe = null;
+  function safeInside() {
+    if (insideSafe) return insideSafe;
+    const box = canvas.getBoundingClientRect();
+    const rectOf = (el) => { const r = el?.getBoundingClientRect(); return r && r.width ? r : null; };
+    const side = Math.max(...['pack-button', 'log-button'].map((id) => (rectOf(document.getElementById(id))?.right ?? box.left) - box.left));
+    const info = rectOf(document.querySelector('.hud-info'));
+    const zoom = rectOf(document.getElementById('recenter'));
+    const hudTop = rectOf(document.querySelector('.hud-bottom'))?.top ?? box.bottom;
+    insideSafe = {
+      // Where the mouth counts as in view: the map above the bottom stack.
+      seen: { left: 0, top: 0, right: box.width, bottom: hudTop - box.top },
+      left: side + 6,
+      right: (zoom ? zoom.left - box.left : box.width) - 6,
+      top: (info ? info.bottom - box.top : 56) + 6,
+      bottom: hudTop - box.top - 6,
+    };
+    return insideSafe;
+  }
+  window.addEventListener('resize', () => { insideSafe = null; });
+  /** Whether the heart of the place (`key`) was in sight at the last refresh: its first sight is a moment. */
+  let heartSight = { key: null, seen: false };
+  /** The readout's line for the heart's first sight: it heads the readout until the next tap. */
+  let heartNews = null;
+  /** When a panel was last seen over the map (ms): a burst waits until the panel has gone and slid away. */
+  let panelSeenAt = 0;
+  const BURST_AFTER_PANEL_MS = 380;
+  const mapClearSince = (now) => {
+    if (document.querySelector('dialog[open]')) panelSeenAt = now;
+    return now - panelSeenAt;
+  };
   const caveVeil = createCaveVeil(document.getElementById('cave-veil'), { motion: () => motion });
   const NOTHING = () => null;
   /** The ground of a fight inside the cave at `at`, as a world's `tileAt` about the fight's `origin` (ui/battlePanel.js). */
@@ -606,6 +654,17 @@ async function boot() {
     }
   }
 
+  /** A place coming down (systems/collapse.js): the ground shakes (ui/quake.js), and its beginning and its outrunning are moments. */
+  function feelCollapse(events) {
+    const app = document.getElementById('app');
+    for (const e of events) {
+      if (e.type === 'collapseBegins') { quake(app, 'warn', { motion }); sfx?.play('noticed'); }
+      else if (e.type === 'collapseFell') quake(app, 'near', { motion });
+      else if (e.type === 'collapseCaught') { quake(app, 'strike', { motion, vibrate: (p) => navigator.vibrate?.(p) }); sfx?.play('hurt'); }
+    }
+    momentCard.show(collapseText.collapseMoment(events));
+  }
+
   /** How many things the expedition has kept for good (systems/expedition.js keptOf). */
   const keptCount = () => game.expedition?.tally?.kept?.length ?? 0;
 
@@ -631,6 +690,14 @@ async function boot() {
     const tier = events.find((e) => e.type === 'tierEntered');
     const before = game.expedition.status === 'active' ? game.progress.history : game.progress.history.slice(0, -1);
     momentCard.show(worldFx.momentOf(events, { gear, firstTier: !!tier && before.every((r) => (r.deepest ?? 0) < tier.index) }));
+    // Inside: what was opened or claimed goes out with a burst where its mark stood (render/interiorMarks.js).
+    const cave = motion ? caveNow() : null;
+    if (cave) {
+      for (const e of events) {
+        if (e.type === 'chamberEntered' && cave.chambers[e.chamber]) markBursts.push({ kind: e.heart ? 'heartOpen' : 'chamber', at: cave.chambers[e.chamber].at, start: null });
+        else if (e.type === 'nookFound' && cave.nooks?.[e.nook]) markBursts.push({ kind: e.kind === 'light' ? 'light' : 'nook', at: cave.nooks[e.nook].at, start: null, cold: cave.kind !== 'ruin' });
+      }
+    }
     if (motion && !was.inBattle && !game.interior) {
       const added = mapFxArt.mapFxFromEvents(events, performance.now(), { playerAt: game.player.position });
       if (added.length) mapFx = [...mapFxArt.pruneMapFx(mapFx, performance.now()), ...added];
@@ -645,6 +712,7 @@ async function boot() {
     if (lastEvents.some((e) => e.type === 'wakeBand')) bandCrossed = true;
     feelWakestorm(lastEvents);
     if (result.ok) tellTurn(action, lastEvents, was);
+    if (result.ok) feelCollapse(lastEvents);
     if (result.ok) for (const { key, hint } of hintText.hintsFor(lastEvents, game.battle)) hints.once(key, hint);
     if (result.ok && result.ended) {
       pendingEnd = result.ended;
@@ -798,7 +866,7 @@ async function boot() {
         enemies: cave ? [] : enemiesNow(now),
         walked: debugWalked ? sp.memory.isWalked : null,
         // Under ground: the day's light mostly shut out, the unknown as rock, the lantern the light to see by, and 3D props inside.
-        ...(cave ? { inside: insideLight(), unknownHeight: tilt.INSIDE_UNKNOWN_HEIGHT, lamp: insideLamp(), interiorScene: { layout: cave, chambers: interior.chambersOf(game), nooks: interior.nooksOf(game) } } : {}),
+        ...(cave ? { inside: insideLight(), unknownHeight: tilt.INSIDE_UNKNOWN_HEIGHT, lamp: insideLamp(), interiorScene: { layout: cave, chambers: interior.chambersOf(game).filter((c) => cave.isWalkable(c.at)), nooks: interior.nooksOf(game).filter((n) => cave.isWalkable(n.at)), sky: skyNow() } } : {}),
       };
       if (gl) {
         Object.assign(frame, figureArt.mapFigures(frame));
@@ -812,14 +880,18 @@ async function boot() {
       } else if (tilted) tiltScene = tiltArt.drawTiltGrid(ctx, frame, tiltLayers, now / 1000, motion, { sway: quality.profile.sway2d });
       else drawGrid(ctx, frame);
       // Inside: the way out, unopened chambers, and unclaimed nooks where they have been seen (render/interiorMarks.js).
+      // With motion they live on the sky canvas, which the ambient loop repaints; with reduced motion they stand still here.
+      if (cave && !motion) drawInteriorMarks(ctx, view, insideMarks, { motion: false, safe: safeInside() });
       if (cave) {
+        // A place coming down: rubble where it fell, cracks where it falls next (render/collapseMarks.js).
+        const fall = interior.collapseOf(game);
         const seen = (h) => sp.memory.isKnown(h);
-        drawInteriorMarks(ctx, view, [
-          ...(seen(cave.mouth) ? [{ at: cave.mouth, kind: 'mouth' }] : []),
-          ...interior.chambersOf(game).filter((c) => !c.opened && seen(c.at)).map((c) => ({ at: c.at, kind: c.heart ? 'heart' : 'chamber' })),
-          ...interior.nooksOf(game).filter((n) => !n.claimed && seen(n.at)).map((n) => ({ at: n.at, kind: 'nook' })),
-        ]);
+        if (fall && drawCollapseMarks(ctx, view, fall, { now, motion, seen, place: `${game.interior.at.q},${game.interior.at.r}` })) surface.requestRepaint();
       }
+      // Eyes in the dark where something waits beyond the light (systems/interiorThreats.js, render/interiorEyes.js); they blink on a timer of their own.
+      const eyesWait = drawInteriorEyes(ctx, view, cave && !game.battle ? eyesInDark(game) : [], { now, motion, from: at, place: cave ? `${game.interior.at.q},${game.interior.at.r}` : null });
+      clearTimeout(eyesTimer);
+      if (eyesWait !== null) eyesTimer = setTimeout(() => surface.requestRepaint(), eyesWait);
     },
     report,
     { maxDpr: () => quality.profile.overlayMaxDpr },
@@ -891,6 +963,14 @@ async function boot() {
       mapFx = mapFxArt.pruneMapFx(mapFx, now);
       mapFxShown = mapFx.length > 0;
       if (mapFxShown) mapFxArt.drawMapFx(ctx, viewNow, mapFx, now);
+      // Inside, the marks live (render/interiorMarks.js): the heart's beacon, a chamber's shimmer, a nook's twinkle,
+      // the mouth's breath, and the bursts of what was opened (not started under a panel: they wait for the map).
+      if (motion && game.interior && insideMarks.length + markBursts.length) {
+        markBursts = pruneBursts(markBursts, now);
+        drawInteriorMarks(ctx, viewNow ?? mainView(width, height), insideMarks, {
+          t: now / 1000, now, motion: true, bursts: mapClearSince(now) > BURST_AFTER_PANEL_MS ? markBursts : [], safe: safeInside(), width, height,
+        });
+      }
     },
     report,
     { maxDpr: () => quality.profile.weatherMaxDpr },
@@ -914,12 +994,13 @@ async function boot() {
         ? (gl.hasWeather && kind !== 'clear' && !slowSky ? Math.max(prof.ambientFps, prof.weatherFps) : prof.ambientFps)
         : prof.tilt2dFps;
       const need2dWeather = !gl?.hasWeather && (kind !== 'clear' || skyKind !== 'clear' || changing);
-      const hasMapFx = mapFx.length > 0 || mapFxShown;
+      const hasMapFx = mapFx.length > 0 || mapFxShown || !!game.interior; // (inside, the marks live: render/interiorMarks.js)
       const wantSky = need2dWeather || wispShown || now >= wispNext || hasMapFx;
       const skyFps = (need2dWeather && !slowSky) || hasMapFx ? prof.weatherFps : Math.min(prof.weatherFps, 15);
 
       const doAmbient = ambientDue(now, ambientFps);
       const doSky = wantSky && skyDue(now, skyFps);
+      if (game.interior) mapClearSince(now); // (a burst inside waits for a panel to have gone: render/interiorMarks.js)
       if ((doAmbient || doSky) && !document.querySelector('dialog[open]')) {
         const t0 = performance.now();
         try {
@@ -1024,6 +1105,8 @@ async function boot() {
   function setCamera(next) {
     cam = next;
     hud.showZoom(cam);
+    // (Inside, the marks on the sky canvas move with the map: render/interiorMarks.js.)
+    if (game.interior) try { sky.requestRepaint(); } catch { /* the sky layer is made later in start-up */ }
     // The world moved under a stationary mouse: keep hover truthful.
     if (lastPointer) setHovered(hexAt(lastPointer));
     surface.requestRepaint();
@@ -1278,8 +1361,46 @@ async function boot() {
     showAmbience();
   }
 
+  /**
+   * Inside a cave or a ruin, on each refresh: what is marked on the map (render/interiorMarks.js), the depth pips
+   * beside the turn, the part of the screen the HUD leaves, and the heart's first sight (a sound, a ring over the
+   * map with the heart named over its beacon, and the readout's line). Not on the first look at a place (a load inside): nothing is new then.
+   */
+  function markInside() {
+    const cave = caveNow();
+    if (!cave) {
+      insideMarks = [];
+      markBursts = [];
+      insideSafe = null;
+      heartSight = { key: null, seen: false };
+      heartNews = null;
+      hud.showDepth(null);
+      return;
+    }
+    const mem = game.interior.memory;
+    const chambers = interior.chambersOf(game);
+    insideMarks = [
+      { at: cave.mouth, kind: 'mouth', here: hexEquals(standing(), cave.mouth) },
+      ...chambers.filter((c) => !c.opened && !c.lost && mem.isKnown(c.at)).map((c) => ({ at: c.at, kind: c.heart ? 'heart' : 'chamber' })),
+      ...interior.nooksOf(game).filter((n) => !n.claimed && !n.lost && mem.isKnown(n.at)).map((n) => ({ at: n.at, kind: 'nook' })),
+    ];
+    hud.showDepth(interiorText.depthPips(chambers, insideKind()));
+    insideSafe = null; // (measured again when next drawn: safeInside)
+    const heart = chambers.find((c) => c.heart);
+    const seen = !!heart && !heart.opened && mem.isKnown(heart.at);
+    if (heartSight.key !== spaceKey) heartSight = { key: spaceKey, seen };
+    else if (seen && !heartSight.seen) {
+      heartSight.seen = true;
+      sfx?.play('heartSeen', 120);
+      if (motion) markBursts.push({ kind: 'heart', at: heart.at, start: null });
+      heartNews = interiorText.heartSeenText(caveName(), insideKind());
+    }
+    if (heartNews && !readoutText.startsWith(heartNews)) readoutText = readoutText ? `${heartNews} · ${readoutText}` : heartNews;
+  }
+
   function refresh() {
     syncSpace();
+    markInside();
     if (pendingEnd) {
       if (!fellAt) {
         pendingEnd = null;
@@ -1305,7 +1426,7 @@ async function boot() {
     hud.showReadout(readoutText, { kept: readoutText === keptText });
     hud.showSaveWarning(saveText.hudSaveWarning(saveStatus));
     worldPanel.showSaveStatus(saveText.describeSaveStatus(saveStatus));
-    hud.showStatus(game.interior ? interiorText.describeInsideStatus(caveName(), interior.chambersOf(game), insideKind()) : text.describePlayer(player));
+    hud.showStatus(game.interior ? [interiorText.describeInsideStatus(caveName(), interior.chambersOf(game), insideKind()), collapseText.collapseStatus(interior.collapseOf(game))].filter(Boolean).join(' · ') : text.describePlayer(player));
     hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
     hud.showClock(clockText.describeClock(game.expedition, game.clock.turn));
     // What the expedition has earned, what a find is worth while the land is this awake, and how much a fall would cost.
@@ -1413,10 +1534,24 @@ async function boot() {
     return value;
   }
 
+  /**
+   * Inside a cave or a ruin, the Home line is the way out (docs/INTERIORS_IDEAS.md idea 27): how far the mouth is
+   * over the floor seen, and pressing it walks there. Null on the map.
+   */
+  function wayOutNow() {
+    const cave = caveNow();
+    if (!cave) return null;
+    const at = standing();
+    const here = hexEquals(at, cave.mouth);
+    const way = here ? null : findPath(at, cave.mouth, { costOf: (x) => (cave.isWalkable(x) && game.interior.memory.isKnown(x) ? 1 : Infinity) });
+    return { here, ...interiorText.wayOutLine({ here, steps: here ? 0 : way.found ? way.path.length - 1 : null }, insideKind()) };
+  }
+
   /** The Wake bar (W06): the Wake with its band, and the Home estimate; a band crossed flashes it. */
   function showWakeBar() {
     const wake = game.expedition.status === 'active' ? game.expedition.wake : 0;
     const home = homeEstimateCached();
+    const wayOut = wayOutNow();
     const wNow = weatherOf(game);
     const wForecast = game.expedition.status === 'active' ? weatherForecast(game, 8) : null;
     const wakingNow = anomalies.wakingOf(game);
@@ -1430,9 +1565,11 @@ async function boot() {
       band: bandAt(wake).id,
       text: wakeText.describeWake(wake),
       label: wakeText.describeWakeLabel(wake),
-      home: wakeText.describeHome(home),
-      danger: home.status === 'ok' && home.health > 0,
-      walk: home.status === 'ok' && game.expedition.status === 'active',
+      home: wayOut ? wayOut.text : wakeText.describeHome(home),
+      homeFull: wayOut?.full,
+      danger: !wayOut && home.status === 'ok' && home.health > 0,
+      walk: wayOut ? !wayOut.here && game.expedition.status === 'active' : home.status === 'ok' && game.expedition.status === 'active',
+      walkHint: wayOut ? interiorText.WAY_OUT_PRESS : undefined,
       // A Wakestorm coming (systems/wakestorm.js), else the weather (or incoming forecast) out in the wilds.
       // The weather is said only once it has first taken something away (rain, fog, a storm): until
       // then a forecast of drizzle is one more thing to read that changes nothing (ui/firstTime.js).
@@ -1465,13 +1602,13 @@ async function boot() {
   /** A walk inside a cave (systems/interior.js), as it goes: a step is not a turn, and a chamber stepped into stops it with its scene. */
   function onInsideTravel(e) {
     if (e.type === 'step') {
-      readoutText = lastEvents.some((x) => x.type === 'chamberEntered') ? clockText.describeEvents(lastEvents)
+      readoutText = lastEvents.some((x) => x.type === 'chamberEntered' || x.type === 'collapseCaught') ? clockText.describeEvents(lastEvents)
         : clockText.withEvents(interiorText.describeInsideWalk(e.done, e.total), lastEvents);
     }
     else if (e.type === 'arrived') {
       ui.selected = null;
       // (A chamber opened by the last step says so itself.)
-      readoutText = lastEvents.some((x) => x.type === 'chamberEntered') ? clockText.describeEvents(lastEvents)
+      readoutText = lastEvents.some((x) => x.type === 'chamberEntered' || x.type === 'collapseCaught') ? clockText.describeEvents(lastEvents)
         : clockText.withEvents(interiorText.describeInsideHex(caveNow(), interior.chambersOf(game), e.at, { here: true, nooks: interior.nooksOf(game) }), lastEvents);
     } else if (e.type === 'stopped') readoutText = interiorText.INSIDE_STOPPED;
     else if (e.type === 'interrupted') readoutText = clockText.describeEvents(lastEvents);
@@ -1648,6 +1785,7 @@ async function boot() {
    * to weigh: a step there costs a turn and nothing else); a tap while walking stops the walk.
    */
   function handleInsideTap(h) {
+    heartNews = null; // (the heart's first sight has been told)
     const cave = caveNow();
     const inside = game.interior;
     Object.assign(ui, { preview: null, noWay: null });
@@ -1664,6 +1802,8 @@ async function boot() {
     else if (hexEquals(h, inside.position) || !known || !cave.isWalkable(h)) {
       if (known && !cave.isWalkable(h)) ui.noWay = h;
       readoutText = interiorText.describeInsideHex(cave, interior.chambersOf(game), h, { known, here: hexEquals(h, inside.position), nooks: interior.nooksOf(game) });
+      const fallen = known ? collapseText.describeCollapseHex(interior.collapseOf(game), h) : '';
+      if (fallen) readoutText = `${fallen} · ${readoutText}`;
     } else {
       const way = findPath(inside.position, h, { costOf: (x) => (cave.isWalkable(x) && inside.memory.isKnown(x) ? 1 : Infinity) });
       if (way.found) {
@@ -1848,8 +1988,8 @@ async function boot() {
   // (a route shown, its cost told, and a second press or a tap on it walks it).
   document.getElementById('home-estimate').addEventListener('click', () => {
     if (game.expedition.status !== 'active') return;
-    // (From inside a cave there is no walk home to plan: the way out comes first.)
-    if (game.interior) { readoutText = interiorText.describeInsideOnly(caveName(), insideKind()); refresh(); return; }
+    // (From inside a cave there is no walk home to plan: the line is the way out, and pressing it walks there.)
+    if (game.interior) { if (!crossingCave) handleInsideTap(caveNow().mouth); return; }
     handleTap(world.sanctuary);
   });
 
@@ -2004,7 +2144,7 @@ async function boot() {
         wakeBand: game.expedition?.status === 'active' ? bandIndexOf(game) : 0,
         turn: game.clock.turn,
         // What the place does to the fight, shown for the whole of it (ui/battleText.js battleTermPills).
-        terms: battleFlow.fightTermsOf(game), ground: battleFlow.terrainBattleRules(world, player.position),
+        terms: battleFlow.fightTermsOf(game), ground: game.interior ? {} : battleFlow.terrainBattleRules(world, player.position),
         // What the Attack button is called: the plain attack of the weapon in hand (data/items.js `verb`).
         verb: weaponVerb(player.inventory),
         // The weapon in hand, drawn as the card the bar stands on (its picture and name; null bare-handed).

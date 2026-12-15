@@ -334,3 +334,24 @@
     100% { background-color: transparent; }
   }
 }
+
+/* ------------------------------------------------------------ inside a cave or a ruin
+   The arrival card's pips (ui/caveVeil.js) light one after another, the heart's last and with a flare; a pip
+   beside the turn that has just been opened (ui/hud.js showDepth) flares once. */
+@media (prefers-reduced-motion: no-preference) {
+  .cave-veil[data-phase="card"] .cave-veil__pip { animation: cave-pip 0.5s ease-out both; animation-delay: calc(0.25s + var(--i, 0) * 0.18s); }
+  .cave-veil[data-phase="card"] .cave-veil__pip--heart::before { animation: cave-heart-pip 1.6s ease-in-out infinite; animation-delay: calc(0.6s + var(--i, 0) * 0.18s); }
+  .wake-bar__pip[data-fresh] { animation: depth-pip 0.9s ease-out; }
+}
+@keyframes cave-pip {
+  from { opacity: 0; translate: 0 0.4rem; filter: brightness(2.2); }
+  to { opacity: 1; translate: 0 0; filter: none; }
+}
+@keyframes cave-heart-pip {
+  50% { box-shadow: 0 0 22px rgba(var(--cave-light), 1); }
+}
+@keyframes depth-pip {
+  0% { scale: 1; box-shadow: 0 0 0 rgba(255, 226, 160, 0); }
+  30% { scale: 1.9; box-shadow: 0 0 14px rgba(255, 226, 160, 1); }
+  100% { scale: 1; }
+}

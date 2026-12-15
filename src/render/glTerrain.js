@@ -32,6 +32,10 @@
  * unknown stands, world units: under ground the dark is rock, not low ground)
  * and `lamp` (`{ reach, power }`: how far the wanderer's lantern throws its
  * light, in hexes, and how strongly, where it is the only light there is).
+ * A frame inside with an `interiorScene` (figurePlace.js) also has its air
+ * (interiorAir.js: motes, the floor's mist, a ruin's shaft of daylight, the
+ * heart's beat), and the sky's light inside takes the place's grade
+ * (interiorAir.js `AIR_SETS`: cold in a cave, warm in a ruin).
  */
 import * as THREE from '../vendor/three.module.min.js';
 import { FOG } from '../world/mapMemory.js';
@@ -48,6 +52,7 @@ import { glClipMatrix } from './glCamera.js';
 import { colour, extend, lin, merge, Pool } from './glKit.js';
 import { createFigures } from './glFigures.js';
 import { createGlWeather } from './glWeather.js';
+import { createInteriorAir } from './interiorAir.js';
 import { qualityProfile } from '../core/quality.js';
 
 /** The depth, in scene units, that each depth level (0 shallow at a shore, 1 shallow, 2 deep beside shallows or land, 3 open deep) stands for. */
@@ -411,6 +416,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   const STORM = { sun: new THREE.Color(0x93a4bc), sky: new THREE.Color(0x8497ae), power: 1.3 };
   // Subtle dusk-to-ember shift as the Wake climbs from Quiet (0) through Surging/Breaking (1).
   const WAKE_HIGH = { sun: new THREE.Color(0xeb9e78), sky: new THREE.Color(0x8a7478), power: 1.55 };
+  const HEMI_GROUND = hemi.groundColor.clone();
+  const GRADE_SKY = new THREE.Color();
 
   const U = {
     uTime: { value: 0 },
@@ -833,6 +840,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   const all = [pools.land, pools.water, pools.pine, pools.broad, ...pools.rocks];
   // The player, enemies, sites and sanctuary (glFigures.js), placed by the frame's `figures` (figurePlace.js).
   const figures = createFigures(scene, U);
+  // The air inside (interiorAir.js): drawn only while a frame is inside a cave or a ruin.
+  const air = createInteriorAir(scene, U, { motion });
+  air.setScale(prof.rainScale);
 
   const PINE = [34, 72, 44];
   const DENSE_PINE = [24, 56, 38];
@@ -1230,6 +1240,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     U.uLandQ.value = prof.landQuality;
     U.uWaterQ.value = prof.waterQuality;
     glWeather?.setRainScale(prof.rainScale);
+    air.setScale(prof.rainScale);
 
     const shadowOn = prof.shadowSize > 0;
     renderer.shadowMap.enabled = shadowOn;
@@ -1267,6 +1278,12 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     sun.intensity = day.power * (1 + (WAKE_HIGH.power / CALM.power - 1) * wake * 0.7) * (1 + (STORM.power / CALM.power - 1) * k);
     hemi.color.setRGB(day.sky[0] / 255, day.sky[1] / 255, day.sky[2] / 255).lerp(WAKE_HIGH.sky, wake * 0.75).lerp(STORM.sky, k * (1 - 0.6 * day.night));
     hemi.intensity = day.hemi * (1 - INSIDE_SKY * inside);
+    // Inside, what is left of the sky's light takes the place's grade: cold in a cave, warm in a ruin.
+    const grade = inside > 0 ? air.set : null;
+    if (grade) {
+      hemi.color.lerp(GRADE_SKY.setRGB(...grade.sky), grade.grade);
+      hemi.groundColor.copy(HEMI_GROUND).lerp(GRADE_SKY.setRGB(...grade.ground), grade.grade);
+    } else hemi.groundColor.copy(HEMI_GROUND);
     fillLight.intensity = day.fill * (1 - inside);
     sun.intensity *= 1 - inside;
     U.uNight.value = day.night;
@@ -1281,6 +1298,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     }
     U.uStorm.value = k;
     U.uWake.value = wake;
+    return day;
   }
 
   function render(t, weatherNowState = weatherState, { full = false } = {}) {
@@ -1303,11 +1321,12 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       if (Math.abs(dayTarget - dayK) < 0.004) dayK = dayTarget;
     }
     stormAt = t;
-    mood(stormK, wakeK);
+    const day = mood(stormK, wakeK);
     waterClock += motion && waterAt !== null ? Math.min(0.25, Math.max(0, t - waterAt)) * (1 + 1.4 * stormK) : 0;
     waterAt = t;
     U.uTime.value = time;
     figures.tick(time);
+    air.tick(time, day);
     U.uWaterTime.value = waterClock;
     if (!full && renderer.shadowMap.enabled && prof.shadowAmbientEvery > 0) {
       ambientTick += 1;
@@ -1353,6 +1372,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     aim(view);
     terrain(frame);
     figures.fill(frame.figures ?? [], frame.lamp ?? null);
+    air.fill(frame, figures.lights(), renderer.getPixelRatio());
     if (renderer.shadowMap.enabled) {
       renderer.shadowMap.needsUpdate = true;
       ambientTick = 0;

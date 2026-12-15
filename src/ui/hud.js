@@ -195,6 +195,28 @@ export function createHud(el, handlers) {
      * The turn, on its chip beside the Wake ("Turn 113"; nothing between expeditions, when `turn` is null).
      * The clock line keeps the whole text for screen readers; the panel shows only the expedition.
      */
+    /**
+     * Inside a cave or a ruin, how deep it has been opened (ui/interiorText.js depthPips): a pip a chamber beside
+     * the turn, gold once opened, the heart's larger; null hides them. A pip just opened flares once (css/polish.css).
+     */
+    showDepth(depth) {
+      const box = document.getElementById('depth-pips');
+      if (!box) return;
+      box.hidden = !depth;
+      if (!depth) { if (box.childElementCount) box.replaceChildren(); return; }
+      const key = depth.pips.map((p) => `${p.heart ? 'h' : 'c'}${p.opened ? 1 : 0}`).join('');
+      if (box.dataset.key === key) return;
+      const was = (box.dataset.key ?? '').match(/[ch][01]/g) ?? [];
+      box.dataset.key = key;
+      box.title = depth.label;
+      box.replaceChildren(...depth.pips.map((p, i) => {
+        const pip = document.createElement('i');
+        pip.className = `wake-bar__pip${p.heart ? ' wake-bar__pip--heart' : ''}`;
+        if (p.opened) pip.dataset.opened = '';
+        if (p.opened && was.length === depth.pips.length && was[i]?.endsWith('0')) pip.dataset.fresh = '';
+        return pip;
+      }));
+    },
     showTurn(turn) {
       const chip = document.getElementById('turn-chip');
       const count = document.getElementById('turn-count');

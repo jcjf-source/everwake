@@ -56,6 +56,8 @@ export const BATTLE_RULE_DEFAULTS = Object.freeze({
   attackBleed: 0, attackBurn: 0, attackExpose: 0, attackReach: 0, attackStagger: 0, guardFirst: 0, guardWard: 0, guardGlow: 0, glowStart: 0, skillKillGlow: 0,
   guardFree: 0, attackEdge: 0, secondGlow: 0, skillBrace: 0,
   bothHands: 0, steadyGlow: 0, cardsMore: 0, keepMore: 0, spellAttack: 0,
+  // The terms of a fight inside (data/battleModifiers.js): only the foremost enemy acts; loud cards are louder. No relic or gear gives them.
+  heldBack: 0, loudMore: 0,
 });
 
 /**

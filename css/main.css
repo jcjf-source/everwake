@@ -2282,3 +2282,33 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
   color: var(--cream-100);
   box-shadow: 0 0 0 1px rgba(173, 192, 203, 0.25), 0 0 18px rgba(123, 154, 170, 0.25);
 }
+/* How deep the place goes, under the card's line (ui/caveVeil.js): a pip a chamber with its numeral, the heart
+   last, larger and gold. They light one after another while the card is up (css/motion.css). */
+.cave-veil__depth { display: flex; justify-content: center; align-items: flex-end; gap: 1.5rem; margin: 1.2rem 0 0; }
+.cave-veil__depth[hidden] { display: none; }
+.cave-veil__pip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  font-style: normal;
+  font-family: var(--font-display);
+  font-size: var(--fs-s);
+  letter-spacing: 0.14em;
+  color: rgba(210, 216, 222, 0.66);
+}
+.cave-veil__pip::before {
+  content: "";
+  width: 0.72rem;
+  height: 0.72rem;
+  rotate: 45deg;
+  border: 1.5px solid rgba(var(--cave-light), 0.75);
+  border-radius: 1px;
+}
+.cave-veil__pip--heart { color: rgb(var(--cave-light)); }
+.cave-veil__pip--heart::before {
+  width: 1.05rem;
+  height: 1.05rem;
+  background: radial-gradient(circle, rgba(255, 244, 220, 0.95), rgba(var(--cave-light), 0.8) 70%);
+  box-shadow: 0 0 14px rgba(var(--cave-light), 0.7);
+}

@@ -534,3 +534,22 @@
   box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.35), 0 0 0 3px var(--gold-500), 0 5px 0 #0c0d0f;
 }
 @media (prefers-reduced-motion: reduce) { .wanderer__swatch { transition: none; } }
+
+/* ================================================================ how deep, beside the turn */
+/* Inside a cave or a ruin (ui/hud.js showDepth): a pip a chamber, hollow until opened, the heart's larger and last.
+   Warm gold, as the chamber marks on the map are (render/interiorMarks.js). */
+.wake-bar__turn { display: inline-flex; align-items: center; gap: 0.55rem; }
+.wake-bar__depth { display: inline-flex; align-items: center; gap: 0.32rem; padding-right: 0.55rem; border-right: 1px solid rgba(203, 211, 217, 0.18); }
+.wake-bar__depth[hidden] { display: none; }
+.wake-bar__pip {
+  display: block;
+  width: 0.44rem;
+  height: 0.44rem;
+  rotate: 45deg;
+  border: 1.5px solid rgba(232, 196, 112, 0.7);
+  background: rgba(232, 196, 112, 0.08);
+  border-radius: 1px;
+}
+.wake-bar__pip--heart { width: 0.6rem; height: 0.6rem; border-color: rgba(255, 220, 150, 0.9); box-shadow: 0 0 6px rgba(232, 196, 112, 0.35); }
+.wake-bar__pip[data-opened] { background: rgb(232, 196, 112); border-color: rgb(255, 226, 160); box-shadow: 0 0 5px rgba(232, 196, 112, 0.55); }
+.wake-bar__pip--heart[data-opened] { background: radial-gradient(circle, #fff1cc, rgb(232, 196, 112) 70%); box-shadow: 0 0 9px rgba(255, 214, 140, 0.8); }

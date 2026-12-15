@@ -513,3 +513,29 @@ Measured over 300 seeds each. A ruin is about the size of a cave of the same dep
 - Nobody has played a ruin by hand or heard it.
 - The way-on pick is now dead in play: every site with rooms is walked. The code is still there.
 - Ruin scene texts were written for a menu of rooms; some narrate a walk the player now makes.
+
+## 15. Interiors come alive (2026-12-15)
+
+Built as four tracks side by side (the air, the marks and moments, the fall, the fights), then put together. How it works is in `docs/TECHNICAL.md` ("Interiors come alive"). Ideas used: 20, 21, 22, 26, 27, 28, 53, 70, 87, 97 and 101 (adapted), and parts of 96 and 104.
+
+**Decided in building**
+
+- **Nothing new hides anything.** The air is additive; the eyes show only what is true (a room whose scene can fight, or with a bones tell), and before any room is opened the site's own scene is one pair of eyes, since it goes to whichever room is entered first.
+- **The fall is by rings, not rooms** (idea 97 adapted). One ring of floor per step from the heart; the first ring waits so any shortest way out keeps two rings in hand. Being caught throws the wanderer towards the door and ends the fall; idea 101's drop into an undercroft is not built.
+- **Escaping is worth one more place explored,** and nothing else: you were the last to see it.
+- **Four indoor terms** (idea 53): In the dark, In the narrows (only the foremost enemy acts), Under the vault (loud cards count double), Lit hall (no dark, 1 Glow).
+- **The Home line is the way out inside** (idea 27), with an edge badge when the door is off the screen.
+
+**Found**
+
+- Fuzz, 6 seeds × 3 strategies × 4 expeditions, everything together: 126 places gone into (101 ruins), 3628 saves inside restored (642 with a scene up, 1207 in a fight), 511 forks, 59 places came down and all were outrun (the bots run straight out, so "caught" is covered only by unit tests and a browser script), no failures.
+- Balance sims on each track alone moved within noise. The fall's +3 insight per escape lifts the cautious and greedy bots' insight a little.
+- A ruin court's air costs about 0.25 ms a frame; a cave's no measurable change.
+- "In the narrows" is rare: it needs two enemies and a tight cave hex. "Lit hall" needs a light kindled first, which the bots almost never do.
+
+**Open**
+
+- Nobody has played a fall, or heard the new sounds. The 20% harm, the chances and the shake on every ring are untuned.
+- Eyes can move as rooms are opened (what each would hold changes); honest, but may read as twitchy.
+- Rubble in a ruin is the wall terrain, so it reads as wall more than heaped stone; no 3D rubble art.
+- No air in fights inside; no rain through the shaft; a great ruin's heart hall has no shaft of its own.

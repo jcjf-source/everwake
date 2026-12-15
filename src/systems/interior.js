@@ -9,7 +9,7 @@
  *
  * `game.interior` is null on the map, or while inside:
  *
- *   { at, position, memory, opened }
+ *   { at, position, memory, opened, claimed, collapse }
  *
  *  - `at`: the cave's hex on the world map;
  *  - `position`: where the wanderer stands inside, a hex of the cave's own
@@ -18,7 +18,17 @@
  *    cave's radius: what has been seen and walked there;
  *  - `opened`: the chambers opened so far, in the order they were:
  *    `{ chamber, event }` (`chamber` its index in the layout, `event` the
- *    scene it held, or null: a bare chamber, or one a shut door closed).
+ *    scene it held, or null: a bare chamber, or one a shut door closed);
+ *  - `claimed`: the nooks (alcoves, cells) whose find has been taken;
+ *  - `collapse`: the place coming down behind the wanderer, or null
+ *    (systems/collapse.js: `{ fallen, wait, ended }`). It begins once the
+ *    heart has been walked into and its scene is done, in a place that
+ *    falls (`collapseAfter`, run by core/game.js after every action
+ *    inside); each step, and each turn spent inside, brings a ring down.
+ *    `insideLayout` is the place as it stands: fallen floor is rock.
+ *    Being caught (`collapseCaught`) costs a share of health, never the
+ *    last point, throws the wanderer clear and stops the fall; leaving
+ *    ahead of it (`collapseEscaped`) counts as one more place explored.
  *
  * **`player.position` does not change.** The wanderer stays where they
  * entered from on the world map: on the cave's hex or beside it. Every
@@ -70,7 +80,7 @@
  *
  * The cave's layout is not saved: it is made again from the world's seed
  * and the site (`interiorLayout`), and the save notes the layout's version.
- * Saved as `{ version, at: [q, r], position: [q, r], memory, opened: [[chamber, event]] }`,
+ * Saved as `{ version, at: [q, r], position: [q, r], memory, opened: [[chamber, event]], claimed: [nook], collapse: [fallen, wait, ended] | null }`,
  * or null on the map.
  *
  * Simulation only (no DOM).
@@ -86,6 +96,10 @@ import { settleWake } from './wake.js';
 import { isTriedDoor } from './script.js';
 import { hashInts } from '../core/rng.js';
 import { EVENTS } from '../data/events.js';
+import {
+  COLLAPSE, fallsAt, heartOf, ringsOf, startCollapse, isFallen, isFalling, advanceCollapse, nextToFall, fallenOf,
+  collapsedLayout, throwClear, collapseHarm,
+} from './collapse.js';
 
 /** How far the wanderer sees inside a cave, in hexes: by the light they always carry, and with the Lantern researched. */
 export const INTERIOR_SIGHT = Object.freeze({ dark: 2, lantern: 4 });
@@ -144,8 +158,11 @@ export function interiorLayout(game, at) {
   return made.get(key);
 }
 
-/** The layout of the cave the wanderer is in, or null on the map. */
-export const insideLayout = (game) => (game.interior ? interiorLayout(game, game.interior.at) : null);
+/**
+ * The layout of the cave the wanderer is in, as it stands (with what has
+ * fallen as rock: systems/collapse.js), or null on the map.
+ */
+export const insideLayout = (game) => (game.interior ? collapsedLayout(interiorLayout(game, game.interior.at), game.interior.collapse) : null);
 
 /**
  * Is the site `poi` walked into when it is used (systems/pois.js)? A cave
@@ -186,7 +203,7 @@ export function enterInterior(game, at) {
   const sight = sightInside(game, layout.kind);
   memory.observeHexes(litFrom(layout, layout.mouth, sight), sight);
   memory.markWalked(layout.mouth);
-  game.interior = { at: copy(at), position: copy(layout.mouth), memory, opened: [], claimed: [] };
+  game.interior = { at: copy(at), position: copy(layout.mouth), memory, opened: [], claimed: [], collapse: null };
   return { ok: true, events: [{ type: 'interiorEntered', ...placeOf(game, at), rooms: layout.rooms, sight, lantern: hasTool(game, 'lantern') }] };
 }
 
@@ -266,19 +283,156 @@ export function interiorStep(game, to) {
   const v = checkInteriorStep(game, to);
   if (!v.ok) return v;
   const inside = game.interior;
+  inside.position = copy(to);
+  // A place coming down (systems/collapse.js): the step brings the next ring down, and it may catch the wanderer.
+  const fell = fallStep(game);
+  if (fell.caught) return { ok: true, chamber: -1, first: false, events: fell.events };
   const layout = insideLayout(game);
   const chamber = layout.chamberAt(to);
   const first = chamber >= 0 && !inside.opened.some((o) => o.chamber === chamber);
-  inside.position = copy(to);
   const sight = sightInside(game);
   inside.memory.observeHexes(litFrom(layout, to, sight), sight);
   inside.memory.markWalked(to);
-  if (first) return { ok: true, chamber, first, events: openChamber(game, chamber) };
+  if (first) return { ok: true, chamber, first, events: [...fell.events, ...openChamber(game, chamber)] };
   const nookIdx = layout.nookAt ? layout.nookAt(to) : -1;
   if (nookIdx >= 0 && !inside.claimed.includes(nookIdx)) {
-    return { ok: true, chamber, first: false, events: claimNook(game, layout.nooks[nookIdx]) };
+    return { ok: true, chamber, first: false, events: [...fell.events, ...claimNook(game, layout.nooks[nookIdx])] };
   }
-  return { ok: true, chamber, first: false, events: [] };
+  return { ok: true, chamber, first: false, events: fell.events };
+}
+
+// ---------------------------------------------------------------- the place comes down (systems/collapse.js)
+
+/**
+ * A step or a turn of the fall, where one is under way: the next ring
+ * comes down (or the first waits), and a wanderer whose ground has gone is
+ * caught (`catchWanderer`). Returns `{ caught, events }`: a `collapseFell`
+ * event when a ring came down.
+ */
+function fallStep(game) {
+  const inside = game.interior;
+  const c = inside.collapse;
+  const base = interiorLayout(game, inside.at);
+  if (!isFalling(base, c)) return { caught: false, events: [] };
+  const was = c.fallen;
+  const before = { nooks: nooksOf(game).filter((n) => n.lost).length, chambers: chambersOf(game).filter((x) => x.lost).length };
+  advanceCollapse(base, c);
+  if (isFallen(base, c, inside.position)) return { caught: true, events: catchWanderer(game) };
+  if (c.fallen === was) return { caught: false, events: [] };
+  const next = nextToFall(base, c);
+  return {
+    caught: false,
+    events: [{
+      type: 'collapseFell', ...placeOf(game, inside.at), kind: base.kind, ring: was,
+      // What the fall buried this time, and whether the ring to fall next is under the wanderer.
+      nooksLost: nooksOf(game).filter((n) => n.lost).length - before.nooks,
+      chambersLost: chambersOf(game).filter((x) => x.lost).length - before.chambers,
+      underfoot: next.some((h) => hexEquals(h, inside.position)),
+      done: !isFalling(base, c),
+    }],
+  };
+}
+
+/**
+ * The fall has reached the wanderer: they lose COLLAPSE.harm of their
+ * maximum health (never the last point), are thrown clear towards the
+ * mouth (collapse.js throwClear), and the fall stops where it is.
+ */
+function catchWanderer(game) {
+  const inside = game.interior;
+  const base = interiorLayout(game, inside.at);
+  const c = inside.collapse;
+  const p = game.player;
+  const damage = collapseHarm(p);
+  p.health -= damage;
+  c.ended = true;
+  // Not into a chamber not yet opened: being thrown is not walking in.
+  const unopened = (h) => { const i = base.chamberAt(h); return i >= 0 && !inside.opened.some((o) => o.chamber === i); };
+  const to = throwClear(base, c, inside.position, unopened);
+  inside.position = to;
+  const layout = insideLayout(game);
+  const sight = sightInside(game);
+  inside.memory.observeHexes(litFrom(layout, to, sight), sight);
+  inside.memory.markWalked(to);
+  return [{ type: 'collapseCaught', ...placeOf(game, inside.at), kind: base.kind, damage, health: p.health, maxHealth: p.maxHealth, to: copy(to) }];
+}
+
+/**
+ * After every action taken inside (core/game.js runs it), the fall's part:
+ *  - it begins when the heart has been walked into and nothing is under way
+ *    any more (its scene is done), in a place that falls (collapse.js
+ *    fallsAt): a `collapseBegins` event;
+ *  - a turn spent inside while it falls (`turn`: an item used, a wait) is a
+ *    step of it, as a step is (a step's own is taken in `interiorStep`).
+ * @returns {object[]} events
+ */
+export function collapseAfter(game, { turn = false } = {}) {
+  const inside = game.interior;
+  if (!inside || game.battle || game.scene) return [];
+  const base = interiorLayout(game, inside.at);
+  if (inside.collapse) return turn ? fallStep(game).events : [];
+  const heart = heartOf(base);
+  if (!heart.hexes.some(inside.memory.isWalked) || !fallsAt(game.world.seedNumber, base, inside.at)) return [];
+  inside.collapse = startCollapse(base, inside.position);
+  return [{
+    type: 'collapseBegins', ...placeOf(game, inside.at), kind: base.kind,
+    wait: inside.collapse.wait, lead: COLLAPSE.lead, rings: ringsOf(base).last + 1,
+    steps: walkSteps(insideLayout(game), inside.position, base.mouth),
+  }];
+}
+
+/** Steps along the floor of `layout` from `a` to `b` (Infinity if there is no way). */
+function walkSteps(layout, a, b) {
+  const seen = new Map([[`${a.q},${a.r}`, 0]]);
+  const queue = [a];
+  for (let i = 0; i < queue.length; i++) {
+    const h = queue[i];
+    const d = seen.get(`${h.q},${h.r}`);
+    if (hexEquals(h, b)) return d;
+    for (const n of DIRECTIONS.map((x) => ({ q: h.q + x.q, r: h.r + x.r }))) {
+      if (seen.has(`${n.q},${n.r}`) || !layout.isWalkable(n)) continue;
+      seen.set(`${n.q},${n.r}`, d + 1);
+      queue.push(n);
+    }
+  }
+  return Infinity;
+}
+
+/**
+ * The fall in the place the wanderer is in, for the map and the readout,
+ * or null where nothing is coming down:
+ * `{ kind, fallen, next, wait, ended, falling, heart }`.
+ *  - `fallen`: the hexes come down (rubble now);
+ *  - `next`: the hexes that come down on the next step that brings a ring
+ *    down (empty once the fall has stopped);
+ *  - `wait`: steps before that ring falls (0: the very next step);
+ *  - `ended`: it stopped on the wanderer (caught); `falling`: rings are still to fall;
+ *  - `heart`: the heart's middle, where it began.
+ */
+export function collapseOf(game) {
+  const inside = game.interior;
+  if (!inside?.collapse) return null;
+  const base = interiorLayout(game, inside.at);
+  const c = inside.collapse;
+  const falling = isFalling(base, c);
+  // Steps that take the wanderer no further from the heart they can still afford (null: safe, at the mouth or once it stops).
+  const spare = falling && !hexEquals(inside.position, base.mouth) ? ringsOf(base).of(inside.position) - c.fallen + c.wait : null;
+  return {
+    spare,
+    kind: base.kind,
+    fallen: fallenOf(base, c),
+    next: nextToFall(base, c),
+    wait: c.wait,
+    ended: c.ended,
+    falling: isFalling(base, c),
+    heart: heartOf(base).at,
+  };
+}
+
+/** Does the place at `at` come down when its heart is opened? (Fixed by the seed: systems/collapse.js fallsAt.) */
+export function fallsWhenOpened(game, at) {
+  const base = interiorLayout(game, at);
+  return !!base && fallsAt(game.world.seedNumber, base, at);
 }
 
 /** Open chamber `chamber`, just stepped into for the first time: its scene, and what opening it costs (see the header). */
@@ -328,7 +482,13 @@ export function checkLeave(game) {
 export function leaveInterior(game) {
   const v = checkLeave(game);
   if (!v.ok) return v;
-  return { ok: true, events: putOutOfInterior(game) };
+  const inside = game.interior;
+  const c = inside.collapse;
+  // Out ahead of a fall still coming down: the place is behind you, and you are the last to see it.
+  const escaped = c && !c.ended
+    ? [{ type: 'collapseEscaped', ...placeOf(game, inside.at), kind: insideLayout(game).kind, fallen: fallenOf(interiorLayout(game, inside.at), c).length }]
+    : [];
+  return { ok: true, events: [...escaped, ...putOutOfInterior(game)] };
 }
 
 /**
@@ -374,8 +534,11 @@ export function chambersOf(game) {
   const seen = inside.opened.map((o) => o.event).filter((id) => id !== null);
   const firstEvent = !inside.opened.length ? siteEventOf(game, poi) : null;
   const previewSeen = !inside.opened.length && firstEvent ? [firstEvent] : seen;
+  const base = interiorLayout(game, inside.at);
   return layout.chambers.map((c) => {
     const o = inside.opened.find((x) => x.chamber === c.index);
+    // A chamber not opened whose floor has all come down is lost (`lost`): there is no walking into it.
+    const lost = !o && c.hexes.every((h) => isFallen(base, inside.collapse, h));
     if (o) {
       return { index: c.index, at: c.at, hexes: c.hexes, heart: c.heart, opened: true, event: o.event ?? null, hint: null, tell: tellOfEvent(o.event, { heart: c.heart, kind: layout.kind }) };
     }
@@ -392,6 +555,7 @@ export function chambersOf(game) {
       event: null,
       hint: ev?.hint ?? null,
       tell: tellOfEvent(previewId, { heart: c.heart, kind: layout.kind }),
+      ...(lost ? { lost: true } : {}),
     };
   });
 }
@@ -405,7 +569,12 @@ export function nooksOf(game) {
   if (!inside) return [];
   const layout = insideLayout(game);
   const claimed = inside.claimed ?? [];
-  return (layout.nooks ?? []).map((n) => ({ index: n.index, at: n.at, kind: n.kind, claimed: claimed.includes(n.index) }));
+  const base = interiorLayout(game, inside.at);
+  // A nook not claimed that the fall has buried is lost (`lost`).
+  return (layout.nooks ?? []).map((n) => {
+    const lost = !claimed.includes(n.index) && isFallen(base, inside.collapse, n.at);
+    return { index: n.index, at: n.at, kind: n.kind, claimed: claimed.includes(n.index), ...(lost ? { lost: true } : {}) };
+  });
 }
 
 // ---------------------------------------------------------------- saves
@@ -420,6 +589,7 @@ export function serializeInterior(interior) {
     memory: interior.memory.serialize(),
     opened: interior.opened.map((o) => [o.chamber, o.event]),
     claimed: [...(interior.claimed ?? [])],
+    collapse: interior.collapse ? [interior.collapse.fallen, interior.collapse.wait, interior.collapse.ended ? 1 : 0] : null,
   };
 }
 
@@ -484,7 +654,20 @@ export function restoreInterior(saved, game) {
     claimed.push(idx);
   }
 
+  // A place coming down (systems/collapse.js): only one that falls, only once its heart is walked into, and never under the wanderer.
+  let collapse = null;
+  if (saved.collapse !== null) {
+    const c = saved.collapse;
+    const bad = () => fail('the fall in the cave is malformed');
+    if (!Array.isArray(c) || c.length !== 3 || !c.every(Number.isSafeInteger)) return bad();
+    const [fallen, wait, ended] = c;
+    if (fallen < 0 || fallen > ringsOf(layout).last + 1 || wait < 0 || wait > COLLAPSE.lead + 2 * (ringsOf(layout).last + 1) || (fallen > 0 && wait > 0) || (ended !== 0 && ended !== 1)) return bad();
+    if (!fallsAt(game.world.seedNumber, layout, at)) return fail('a cave that stands is coming down');
+    if (!heartOf(layout).hexes.some(m.isWalked)) return fail('a cave is coming down before its heart was opened');
+    collapse = { fallen, wait, ended: ended === 1 };
+    if (isFallen(layout, collapse, position)) return fail('the wanderer stands in the rubble');
+  }
   const sight = sightInside(game, layout.kind);
-  m.showHexes(litFrom(layout, position, sight), sight);
-  return { ok: true, interior: { at, position, memory: m, opened, claimed } };
+  m.showHexes(litFrom(collapsedLayout(layout, collapse), position, sight), sight);
+  return { ok: true, interior: { at, position, memory: m, opened, claimed, collapse } };
 }

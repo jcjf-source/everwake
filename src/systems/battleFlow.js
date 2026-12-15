@@ -87,7 +87,7 @@ import { createHeartfallReaction, heartfallAfterBattle } from './heartfall.js';
 import { createLeadReaction } from './leads.js';
 import { createWeatherReaction } from './weather.js';
 import { createWakestormReaction } from './wakestorm.js';
-import { hexDistance, hexEquals } from '../world/hex.js';
+import { hexDistance, hexEquals, hexNeighbors, hexKey } from '../world/hex.js';
 import { ITEMS } from '../data/items.js';
 import { rollLoot, rollLootCard } from '../world/enemyPlacement.js';
 import { createBattle, battlePlayerFrom, battlePackFor, MAX_RULE } from './battle.js';
@@ -109,7 +109,9 @@ import { relicRule, noteRule } from './relics.js';
 import { freeNeighbour, addTransient } from './spawns.js';
 import { hashInts } from '../core/rng.js';
 import { EVENTS } from '../data/events.js';
-import { BATTLE_MODIFIERS, SITE_TERMS, termRules, termsInForce } from '../data/battleModifiers.js';
+import { BATTLE_MODIFIERS, SITE_TERMS, termRules, termsInForce, insideTerms } from '../data/battleModifiers.js';
+import { insideLayout } from './interior.js';
+import { litFrom } from '../world/interiorGen.js';
 import { toolsOf } from './tools.js';
 import { createLegReaction } from './travelEvents.js';
 import { openWaystone, dismissReserve } from './waystones.js';
@@ -155,8 +157,9 @@ export function terrainBattleRules(world, at) {
  * battle's: anything with an `id`) starting or under way now, as ids
  * (data/battleModifiers.js), those a researched tool undoes left out:
  *  - a fight a scene started: its battle effect's `modifiers`;
- *  - a fight with a site's guard: its kind of site's (SITE_TERMS).
- * Derived from the scene and the roster, so a restored battle reads the same.
+ *  - a fight with a site's guard: its kind of site's (SITE_TERMS);
+ *  - a fight inside a cave or a ruin: the hex's (`insideFightTerms`).
+ * Derived from the scene, the roster and the inside, so a restored battle reads the same.
  */
 export function fightTermsOf(game, foes = game.battle?.enemies() ?? []) {
   const ids = [];
@@ -170,7 +173,36 @@ export function fightTermsOf(game, foes = game.battle?.enemies() ?? []) {
     const kind = site ? game.world.poiAt?.(site)?.type : null;
     if (kind && SITE_TERMS[kind]) ids.push(...SITE_TERMS[kind]);
   }
-  return termsInForce(ids, toolsOf(game));
+  const inside = insideFightTerms(game, foes.length);
+  ids.push(...inside);
+  // A lamp lit there holds the dark back, whoever set it.
+  return termsInForce(inside.includes('lit') ? ids.filter((id) => id !== 'dark') : ids, toolsOf(game));
+}
+
+/** How far a lamp lit inside shines (systems/interior.js, a `light` nook claimed). */
+export const LAMP_REACH = 3;
+
+/**
+ * The terms the hex the wanderer stands on inside sets on a fight with
+ * `foes` enemies (data/battleModifiers.js insideTerms), or none on the map.
+ * Read from `game.interior` (where they stand, the nooks claimed) and the
+ * layout, which is made again from the seed.
+ */
+export function insideFightTerms(game, foes = 1) {
+  const layout = insideLayout(game);
+  if (!layout) return [];
+  const at = game.interior.position;
+  const chamber = layout.chamberAt(at);
+  const claimed = game.interior.claimed ?? [];
+  const lit = (layout.nooks ?? []).some((n) => n.kind === 'light' && claimed.includes(n.index)
+    && litFrom(layout, n.at, LAMP_REACH).some((h) => hexKey(h) === hexKey(at)));
+  return insideTerms({
+    kind: layout.kind,
+    floorRound: hexNeighbors(at).filter(layout.isWalkable).length,
+    heart: chamber >= 0 && layout.chambers[chamber].heart,
+    lit,
+    foes,
+  });
 }
 
 /**
@@ -182,7 +214,8 @@ export function fightTermsOf(game, foes = game.battle?.enemies() ?? []) {
  */
 export function battleRulesOf(game, foes = undefined) {
   const inv = game.player.inventory;
-  const terrain = terrainBattleRules(game.world, game.player?.position);
+  // (Inside a cave or a ruin the land's ground is not underfoot: the place's terms are.)
+  const terrain = game.interior ? {} : terrainBattleRules(game.world, game.player?.position);
   const bg = backgroundRulesOf(game.player?.background);
   const terms = termRules(fightTermsOf(game, foes));
   return Object.fromEntries(Object.keys(BATTLE_RULE_DEFAULTS).map((k) => {

@@ -78,13 +78,19 @@ export function walkedText({ entered, rooms, sealed = false }, kind = 'cave') {
 /** The journal's line for a cave or a ruin come out of (`interiorWalked`; `name` as the journal names places). */
 export const walkedJournalText = (e, name) => `Walked ${name}: ${walkedText(e, kindOf(e))}`;
 
-/** What a place is called on its arrival card (ui/caveVeil.js): its name, and how deep it goes. */
+/**
+ * What a place is called on its arrival card (ui/caveVeil.js): its name, and how deep it goes. `depth` is one
+ * pip a chamber, the heart last (drawn under the line), and `depthLabel` the same in words: "I of III · the heart".
+ */
 export function arrivalCard({ name, rooms, lantern, kind = 'cave' }) {
   const w = wordsOf(kind);
+  const roman = ['I', 'II', 'III', 'IV', 'V', 'VI'];
   return {
     kicker: w.kicker,
     title: name,
     line: `${rooms === 1 ? `One ${w.room}` : `${['Two', 'Three', 'Four'][rooms - 2] ?? rooms} ${w.rooms}`} · ${lantern ? w.lit : w.unlit}`,
+    depth: Array.from({ length: rooms }, (_, i) => ({ heart: i === rooms - 1, label: roman[i] ?? String(i + 1) })),
+    depthLabel: `${roman[rooms - 1] ?? rooms} deep · the last is the heart`,
   };
 }
 
@@ -152,3 +158,37 @@ export function describeLeaveRefused(reason, kind = 'cave') {
 
 /** What is said of a thing that can't be done from inside (the map's own actions, looking elsewhere). */
 export const describeInsideOnly = (name, kind = 'cave') => `You are inside ${name}: come out by ${kind === 'ruin' ? 'its doorway' : 'its mouth'} first`;
+
+/** The readout's line when the heart of a place first comes into sight (main.js; render/interiorMarks.js names it over its beacon). */
+export function heartSeenText(name, kind = 'cave') {
+  return kind === 'ruin'
+    ? `The heart of ${name} lies ahead: light falls on its far hall`
+    : `The heart of ${name} lies ahead: a glow where the rock opens out`;
+}
+
+/**
+ * The Home line inside (ui/wakeBar.js): the way out, and how far it is by the floor seen (`steps`, null if
+ * there is no way over it); `here` when the wanderer stands at it. Short, for a phone's bar: `text`; in full,
+ * for its title: `full`. Pressing it walks there (main.js).
+ */
+export function wayOutLine({ steps = null, here = false }, kind = 'cave') {
+  const w = wordsOf(kind);
+  if (here) return { text: 'Way out: here', full: `Way out: you stand at ${w.door}` };
+  if (steps === null) return { text: `Way out: ${w.doorKicker}`, full: `Way out: ${w.door}` };
+  const n = `${steps} ${steps === 1 ? 'step' : 'steps'}`;
+  return { text: `Way out: ${n}`, full: `Way out: ${w.door}, ${n} back` };
+}
+/** What pressing the Home line does inside (its title). */
+export const WAY_OUT_PRESS = 'press to walk back to it';
+
+/**
+ * How deep a place has been opened, for the pips beside the turn (ui/hud.js showDepth): one pip a chamber, in
+ * order, the heart last; `label` says it in words ("1 of 3 rooms opened · the heart not yet").
+ */
+export function depthPips(chambers, kind = 'cave') {
+  const w = wordsOf(kind);
+  const pips = [...chambers].sort((a, b) => Number(a.heart) - Number(b.heart) || a.index - b.index).map((c) => ({ opened: !!c.opened, heart: !!c.heart }));
+  const opened = pips.filter((p) => p.opened).length;
+  const heart = pips.find((p) => p.heart);
+  return { pips, label: `${opened} of ${pips.length} ${w.rooms} opened${heart ? (heart.opened ? ' · the heart reached' : ' · the heart not yet') : ''}` };
+}

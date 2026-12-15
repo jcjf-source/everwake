@@ -29,6 +29,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { colour, extend, Pool } from './glKit.js';
 import { buildModel, LANTERN_AT, MODEL_IDLE, MODEL_SCALE, ORBIT, STANCES, stanceWeights, SWING_PIVOT } from './figureModels.js';
 import { wandererColours } from './wandererLook.js';
+import { crystalBreath, heartBeat } from './interiorAir.js';
 
 /**
  * The wanderer's life at rest, in the figure shader (model units and radians; GLSL floats).
@@ -162,7 +163,7 @@ export function createFigures(scene, uniforms) {
   const locals = Array.from({ length: LOCAL_LIGHTS }, () => {
     const light = new THREE.PointLight(0xffb86c, 0, 3.2, 2);
     scene.add(light);
-    return { light, power: 0 };
+    return { light, power: 0, pulse: 'fire', phase: 0 };
   });
 
   /** @type {Map<string, Pool>} */
@@ -253,6 +254,8 @@ export function createFigures(scene, uniforms) {
         slot.light.color.setHex(f.light.color ?? 0xffb86c);
         slot.light.distance = (f.light.reach ?? 2.2) * HEX_STEP;
         slot.power = (f.light.power ?? 1.8) * Math.min(1, f.lit);
+        slot.pulse = f.light.pulse ?? 'fire';
+        slot.phase = (f.x * 1.3 + f.z * 0.7) % 6.2832;
         slot.light.intensity = slot.power;
       } else {
         slot.power = 0;
@@ -260,6 +263,21 @@ export function createFigures(scene, uniforms) {
       }
     }
     for (const pool of pools.values()) pool.end();
+  }
+
+  /**
+   * How a local light lives (a light's `pulse`, figurePlace.js): a fire flickers and now and then gutters,
+   * a crystal breathes slowly, a heart that has not been opened beats (render/interiorAir.js heartBeat),
+   * and a steady light holds. A multiple of its power; 1 with nothing allowed to move (t = 0).
+   */
+  function lightPulse(slot, t, j) {
+    if (!t) return 1;
+    switch (slot.pulse) {
+      case 'steady': return 1;
+      case 'breathe': return 1 + 0.2 * crystalBreath(t, slot.phase);
+      case 'heart': return 0.55 + 0.9 * heartBeat(t);
+      default: return 1 + 0.3 * flicker(t * 1.15 + j * 1.7 + slot.phase);
+    }
   }
 
   let tickAt = null;
@@ -274,7 +292,7 @@ export function createFigures(scene, uniforms) {
     lamp.intensity = lampPower * Math.max(0, 1 + LAMP_WAVER * (t ? flicker(t) : 0));
     for (let j = 0; j < LOCAL_LIGHTS; j++) {
       const slot = locals[j];
-      if (slot.power > 0) slot.light.intensity = slot.power * Math.max(0, 1 + 0.22 * (t ? flicker(t + j * 1.7) : 0));
+      if (slot.power > 0) slot.light.intensity = slot.power * Math.max(0, lightPulse(slot, t, j));
     }
     const dt = t && tickAt !== null ? Math.min(0.1, Math.max(0, t - tickAt)) : 0;
     tickAt = t || null;
@@ -298,5 +316,8 @@ export function createFigures(scene, uniforms) {
     }
   }
 
-  return { fill, tick };
+  /** The lantern and the pool of local lights, for what is lit by them (render/interiorAir.js). */
+  const lights = () => [lamp, ...locals.map((s) => s.light)];
+
+  return { fill, tick, lights };
 }

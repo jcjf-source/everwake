@@ -49,7 +49,7 @@ async function waitFor(fn, what, timeoutMs = 15000) {
 }
 
 /** @param {{ serverPort?: number }} [opts] */
-export async function startSession({ serverPort = 8137 } = {}) {
+export async function startSession({ serverPort = Number(process.env.EVERWAKE_PORT) || 8137 } = {}) {
   const chromePath = CHROME_CANDIDATES.find((p) => existsSync(p));
   if (!chromePath) throw new Error('Chrome not found; set CHROME_PATH');
 

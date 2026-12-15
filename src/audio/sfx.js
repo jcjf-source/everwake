@@ -24,6 +24,8 @@ export const SOUND_NAMES = Object.freeze([
   'stepCave', 'caveIn', 'caveOut',
   // In a ruin: a step on its paving, and going in.
   'stepHall', 'ruinIn',
+  // Inside either: a chamber opened (v 1: the heart), the heart first seen, a nook searched, and a light kindled in one.
+  'chamber', 'heartSeen', 'nook', 'kindle',
   // A find opened (ui/lootOpening.js): the seal, and what is inside by its rarity.
   'sealTap', 'sealRattle', 'sealBreak', 'lootNote', 'lootRare', 'lootEpic', 'lootLegend',
 ]);
@@ -90,6 +92,21 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
     src.connect(f).connect(g).connect(out);
     src.start(t);
     src.stop(t + dur + 0.03);
+  }
+
+  /** A held note that swells in over `rise` seconds and dies away over the rest of `dur` (a pad, a bell's bloom). */
+  function swell(type, f0, f1, t, dur, peak, rise = 0.25) {
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + rise);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + dur + 0.03);
   }
 
   /** Each sound, scheduled at time `t`. */
@@ -163,6 +180,35 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
     ruinIn(t) {
       [0, 0.34, 0.68].forEach((at, i) => SOUNDS.stepHall(t + at, i));
       hiss('bandpass', 380, 620, t, 1.2, 0.06, 0.9);
+    },
+    // A chamber opened: stone giving way under a low hum, then an open fifth left to ring in the space.
+    // The heart (v 1): an octave lower, and a high shimmer over it.
+    chamber(t, v) {
+      const k = v ? 0.5 : 1;
+      hiss('lowpass', 420, 110, t, 0.55, 0.12);
+      tone('sine', 110 * k, 82 * k, t, 0.5, 0.16);
+      hiss('bandpass', 900, 420, t + 0.04, 0.22, 0.05, 2.4);
+      swell('sine', 294 * k, 294 * k, t + 0.16, 1.3, 0.07, 0.06);
+      swell('sine', 440 * k, 440 * k, t + 0.24, 1.3, 0.06, 0.06);
+      if (v) { swell('sine', 1175, 1175, t + 0.4, 1.3, 0.025, 0.2); swell('triangle', 1760, 1760, t + 0.55, 1.1, 0.012, 0.2); }
+    },
+    // The heart of a place first seen: a low bell, and a chord that breathes in over it (D, with the minor third:
+    // something old down there), a high shimmer last.
+    heartSeen(t) {
+      tone('sine', 73.4, 72.8, t, 2.2, 0.16); tone('triangle', 147, 146.5, t, 1.2, 0.05);
+      hiss('bandpass', 260, 900, t, 1.4, 0.05, 0.8);
+      swell('sine', 294, 294, t + 0.12, 2.0, 0.065, 0.4);
+      swell('sine', 349, 349, t + 0.3, 1.9, 0.05, 0.4);
+      swell('sine', 440, 440, t + 0.48, 1.9, 0.05, 0.4);
+      swell('sine', 1175, 1175, t + 0.8, 1.6, 0.018, 0.3); swell('sine', 1760, 1760, t + 1.0, 1.4, 0.01, 0.3);
+    },
+    // A nook searched: a small glint, two high notes, and a tick of something lifted.
+    nook(t) { hiss('highpass', 3600, 5200, t, 0.04, 0.06); tone('sine', 1175, 1175, t + 0.02, 0.35, 0.05); tone('sine', 1760, 1760, t + 0.1, 0.45, 0.035); },
+    // A brazier or a crystal kindled: a breath of flame or cold light rising, and a warm fifth under it.
+    kindle(t) {
+      hiss('bandpass', 260, 2200, t, 0.55, 0.09, 0.9);
+      for (const [at, f] of [[0.08, 3400], [0.17, 4800], [0.29, 3900]]) hiss('highpass', f, f * 1.3, t + at, 0.03, 0.06);
+      swell('sine', 220, 220, t + 0.1, 1.1, 0.07, 0.2); swell('sine', 330, 330, t + 0.18, 1.0, 0.05, 0.2); swell('sine', 880, 880, t + 0.3, 0.8, 0.015, 0.15);
     },
     // Coming out: the air opens, and one bright note.
     caveOut(t) { hiss('bandpass', 420, 2600, t, 0.5, 0.06, 0.8); tone('sine', 587, 587, t + 0.18, 0.5, 0.05); tone('sine', 880, 880, t + 0.26, 0.6, 0.035); },
