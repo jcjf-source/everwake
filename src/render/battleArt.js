@@ -31,6 +31,7 @@ import { hexCorners, hexEquals, hexKey, hexToPixel } from '../world/hex.js';
 import { fitView, hexToScreen } from './gridView.js';
 import { drawGrid } from './gridRenderer.js';
 import { BASE_HEX_SIZE } from './camera.js';
+import { eyeOf } from './caveRock.js';
 import { createTiltView, hexPolygon, project, terrainHeight, tiltVisibleHexes } from './tiltView.js';
 import { battleBackdropFigures, battleFigures, BATTLE_SCALE, ENEMY_MODEL_TOP } from './figurePlace.js';
 
@@ -476,7 +477,10 @@ export function drawBattle(ctx, frame) {
       origin: frame.worldOrigin ?? null,
       poiAt: frame.poiAt ?? null,
       sanctuary: frame.sanctuary ?? null,
+      ground,
       bare: lineupBare,
+      tileAt: frame.inside ? tileAt : null,
+      eye: eyeOf(view),
     });
     frame.gl.draw({
       width,

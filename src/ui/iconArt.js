@@ -299,7 +299,7 @@ const ROOMS = Object.freeze({
   laterRisenGuard: () => masonry(6, 50, 88, 42, 3)
     + [[22, 50], [50, 50], [78, 50]].map(([x, y]) => at(x, y, 0, 0.62, poly([[-7, -46], [0, -46], [0, 0], [-8, 0], [-10, -22]], '#7d827e')
       + poly([[0, -46], [7, -46], [10, -22], [8, 0], [0, 0]], '#5c615d') + circle(0, -52, 7, '#7d827e') + eyes(0, -53, 0.32, '#e8f4ff'))).join(''),
-  // "A dark mouth in the rock."
+  // "Loose rock, and the dark beyond it."
   caveDarkMouth: () => caveRock(),
   // "Fresh tracks lead inside."
   // (Mud in front of the mouth, so the prints show.)
@@ -307,17 +307,24 @@ const ROOMS = Object.freeze({
   // "Water running somewhere in the rock."
   caveSpring: () => caveRock(false) + `<path d="M36 40C38 54 34 66 40 80" fill="none" stroke="#9cd0ee" stroke-width="4" stroke-linecap="round"/><path d="M36 40C38 54 34 66 40 80" fill="none" stroke="#e8f6ff" stroke-width="1.4"/>`
     + `<ellipse cx="46" cy="84" rx="22" ry="6" fill="#4f86a8"/><ellipse cx="46" cy="84" rx="14" ry="3.4" fill="none" stroke="#bfe0f4" stroke-width="1.2"/>`,
-  // "Old bones at the cave mouth."
+  // "Old bones, heaped in the dark."
   caveBonePile: () => caveRock() + bone(36, 88, 12) + bone(56, 86, -20, 22) + skull(66, 82, 0.8) + bone(44, 80, 70, 20),
   // "Something glitters in the rock."
   caveCrystalVein: () => caveRock(false) + [[34, 56, -18, 1], [46, 48, 6, 1.3], [58, 58, 24, 1], [44, 66, -40, 0.8]].map(([x, y, r, s]) => at(x, y, r, s, poly([[-5, 8], [0, -14], [5, 8]], '#b9a8f0') + poly([[0, -14], [5, 8], [0, 8]], '#8a74d0'))).join('')
     + spark(48, 40, 5) + spark(62, 52, 3),
   // "A low growl from the dark."
   caveWolfDen: () => caveRock() + eyes(50, 70, 1.1) + line([[40, 56], [44, 52], [48, 56]], '#c8c2ee', 1.2, ' opacity="0.5"'),
-  // "A shallow cave, dry and out of the wind."
+  // "A ledge, dry and out of the wind."
   caveQuietLedge: () => `<ellipse cx="50" cy="92" rx="44" ry="5" fill="#000" opacity="0.3"/>` + poly([[4, 50], [20, 22], [60, 14], [96, 30], [96, 46], [70, 40], [30, 42]], '#8a8378')
     + poly([[60, 14], [96, 30], [96, 46], [70, 40]], '#665f56') + poly([[10, 48], [90, 44], [92, 92], [8, 92]], '#2a2622')
     + poly([[24, 84], [70, 80], [72, 88], [26, 92]], '#7a5436') + poly([[24, 84], [70, 80], [70, 82], [24, 86]], '#9a7a50') + line([[80, 58], [92, 54]], '#cfe6ff', 1.4, ' opacity="0.4"'),
+  // Beside the rooms (data/events/inside.js): a wolf asleep, curled on itself; the strongbox under its raised bars.
+  caveSleeperWolf: () => caveRock() + `<ellipse cx="50" cy="84" rx="22" ry="5" fill="#000" opacity="0.4"/><path d="M30 82C28 68 40 62 52 63C66 64 73 72 70 82C60 87 40 87 30 82Z" fill="#6d747c"/><path d="M30 82C28 68 40 62 52 63C44 68 40 76 42 85Z" fill="#8a929a"/>`
+    + `<path d="M70 80C62 88 46 88 38 82C48 84 58 82 62 76Z" fill="#565c64"/>` + poly([[36, 80], [46, 72], [52, 76], [48, 83]], '#a3abb3') + poly([[44, 73], [46, 65], [50, 74]], '#8a929a') + line([[42, 78], [46, 77]], '#23262a', 1.4)
+    + [[60, 54, 5], [68, 44, 7], [78, 31, 9]].map(([x, y, s]) => line([[x - s / 2, y - s / 2], [x + s / 2, y - s / 2], [x - s / 2, y + s / 2], [x + s / 2, y + s / 2]], '#cfe0ff', 1.6)).join(''),
+  ruinsStrongbox: () => masonry(8, 12, 84, 80, 5) + poly([[24, 92], [24, 26], [76, 26], [76, 92]], '#141a18')
+    + [31, 40.5, 50, 59.5, 69].map((x) => line([[x, 26], [x, 40]], '#8b929c', 2.6) + poly([[x - 2.4, 39], [x + 2.4, 39], [x, 45]], '#aab2bd')).join('') + line([[24, 33], [76, 33]], '#8b929c', 2.4)
+    + poly([[33, 90], [33, 72], [67, 72], [67, 90]], '#7a5436') + poly([[33, 72], [37, 64], [63, 64], [67, 72]], '#94693f') + line([[33, 72], [67, 72]], '#d9b25a', 2) + line([[42, 65], [42, 90]], '#55595f', 2.4) + line([[58, 65], [58, 90]], '#55595f', 2.4) + circle(50, 76, 3, '#f0c870') + spark(62, 60, 4),
   // The hearts (data/events.js `heart`): the last room of a ruin or a cave.
   // "The last door: iron, and still shut."
   ruinsHeartStrongroom: () => masonry(8, 12, 84, 80, 5) + poly([[30, 92], [30, 30], [70, 30], [70, 92]], '#4a4f55') + poly([[50, 92], [50, 30], [70, 30], [70, 92]], '#3a3e44')
@@ -362,6 +369,11 @@ export const ROOM_ART_IMAGES = Object.freeze({
   caveHeartPool: 'caveHeartPool.webp',
   caveQuietLedge: 'caveQuietLedge.webp',
   caveSleepingBoar: 'caveSleepingBoar.webp',
+  // (Beasts asleep beside the rooms, and the strongbox behind the bars: data/events/inside.js.)
+  caveSleeperBoar: 'caveSleepingBoar.webp',
+  caveSleeperBear: 'caveHeartHoard.webp',
+  caveDenLeft: 'caveBonePile.webp',
+  caveLairLeft: 'caveHeartHoard.webp',
   caveSpring: 'caveSpring.webp',
   caveWolfDen: 'caveWolfDen.webp',
   laterRisenGuard: 'laterRisenGuard.webp',

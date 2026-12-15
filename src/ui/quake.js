@@ -9,6 +9,9 @@
  * and pressed), harder each turn. When it strikes the screen whites out and
  * clears over a couple of seconds (`stormFlash`, `#storm-flash`).
  *
+ * Inside a cave or a ruin that is coming down, each ring that falls shakes the
+ * ground by how near it is (`quakeOfFall`).
+ *
  * The keyframes live inside the reduced-motion query, so with reduced motion
  * set the attribute is still set and cleared but nothing moves. A phone that
  * can vibrate also buzzes on a strike in the open (`vibrate`), unless reduced
@@ -16,7 +19,7 @@
  */
 
 /** The kinds of shake, mildest first, and how long each lasts (ms; css/motion.css agrees). */
-export const QUAKES = Object.freeze({ near: 450, warn: 1100, sheltered: 900, strike: 1600 });
+export const QUAKES = Object.freeze({ tremor: 320, near: 450, heave: 620, warn: 1100, sheltered: 900, strike: 1600 });
 
 /** How long the flash of a strike lasts (ms; css/motion.css agrees). */
 export const FLASH_MS = 2600;
@@ -63,6 +66,16 @@ export function quakeFor(e) {
 }
 
 /**
+ * The shake as a ring of a place comes down behind the wanderer (systems/collapse.js), by how many steps they have
+ * in hand (`spare`, systems/interior.js collapseOf; null at the mouth, or once it has stopped): it builds as the
+ * fall nears, from a tremor far behind to a heave underfoot.
+ */
+export function quakeOfFall(spare) {
+  if (spare === null || spare === undefined || spare >= 3) return 'tremor';
+  return spare >= 1 ? 'near' : 'heave';
+}
+
+/**
  * Shake `el` with `kind` (QUAKES). A stronger shake already running is not cut
  * short by a milder one. Returns whether it started.
  * @param {HTMLElement} el
@@ -81,5 +94,6 @@ export function quake(el, kind, { motion = true, vibrate = null } = {}) {
   clearTimeout(el._quakeTimer);
   el._quakeTimer = setTimeout(() => { if (el.dataset.quake === kind) delete el.dataset.quake; }, QUAKES[kind] + 50);
   if (motion && kind === 'strike') vibrate?.([0, 220, 90, 420]);
+  if (motion && kind === 'heave') vibrate?.([0, 60, 40, 110]);
   return true;
 }

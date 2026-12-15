@@ -74,7 +74,9 @@ export function merge(parts) {
     const g = geo.index ? geo.toNonIndexed() : geo;
     pos.push(...g.attributes.position.array);
     nor.push(...g.attributes.normal.array);
-    for (let i = 0; i < g.attributes.position.count; i++) { col.push(c.r, c.g, c.b); leaf.push(isLeaf ? 1 : 0); glow.push(shine); }
+    // (`tone`: a geometry's own colour by vertex, in place of the part's.)
+    const { tone } = g.attributes;
+    for (let i = 0; i < g.attributes.position.count; i++) { if (tone) col.push(tone.getX(i), tone.getY(i), tone.getZ(i)); else col.push(c.r, c.g, c.b); leaf.push(isLeaf ? 1 : 0); glow.push(shine); }
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

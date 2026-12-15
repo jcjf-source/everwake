@@ -8,7 +8,6 @@
 
 const WORDS = Object.freeze({
   cave: Object.freeze({
-    begins: 'A crack runs through the heart, and the rock begins to come down',
     run: 'Run for the mouth',
     first: 'Behind you the heart comes down',
     underfoot: 'The floor cracks under your feet',
@@ -24,7 +23,6 @@ const WORDS = Object.freeze({
     door: 'the mouth',
   }),
   ruin: Object.freeze({
-    begins: 'The vault groans over the heart, and the roof begins to give',
     run: 'Run for the door',
     first: 'Behind you the heart falls in',
     underfoot: 'The flagstones crack under your feet',
@@ -52,8 +50,9 @@ export function describeCollapseEvent(e) {
   const w = wordsOf(kindOf(e));
   switch (e.type) {
     case 'collapseBegins': {
-      const far = Number.isFinite(e.steps) ? ` · ${steps(e.steps)} to ${w.door}` : '';
-      return `${w.begins} · ${w.run}${far}: a ring of floor falls with every step you take`;
+      // (The readout's line: what to do first, and no more than fits. The title over the map says what is happening.)
+      const far = Number.isFinite(e.steps) ? `: ${steps(e.steps)}` : '';
+      return `${w.run}${far} · the floor falls behind you`;
     }
     case 'collapseFell': {
       const said = [];
@@ -83,6 +82,27 @@ export function collapseStatus(view) {
   return `${w.status} · ${steps(view.spare)} to spare`;
 }
 
+/** The readout as the fall begins: that alone, whatever else the turn that began it brought. */
+export function collapseReadout(events) {
+  const begun = (events ?? []).find((e) => e.type === 'collapseBegins');
+  return begun ? describeCollapseEvent(begun) : null;
+}
+
+/**
+ * The readout for each step of a walk while the place comes down: how far there is to go, how near the fall is, and
+ * what it has just taken. `view`: systems/interior.js collapseOf; `way`: `{ here, steps }` to the mouth.
+ */
+export function collapseStepText(events, view, way) {
+  const w = wordsOf(view.kind);
+  if (way?.here) return `${w.door[0].toUpperCase()}${w.door.slice(1)}: go out, before it is buried`;
+  const far = way && way.steps !== null && way.steps !== undefined ? `${steps(way.steps)} to ${w.door}` : w.run;
+  if (view.spare !== null && view.spare <= 0) return `${w.underfoot} · ${far}`;
+  const fell = (events ?? []).find((e) => e.type === 'collapseFell');
+  const took = fell ? (fell.chambersLost > 0 ? w.room : fell.nooksLost > 0 ? w.nook : fell.ring === 0 ? w.first : '') : '';
+  if (took) return `${took} · ${far}`;
+  return view.spare === null ? far : `${far} · ${view.spare} to spare`;
+}
+
 /** What a hex of the place is, if the fall has to do with it ('' if not): rubble, or cracking. */
 export function describeCollapseHex(view, h) {
   if (!view || !h) return '';
@@ -96,7 +116,7 @@ export function describeCollapseHex(view, h) {
 /** The moment over the map (ui/momentCard.js) for a turn's events: the fall beginning, or outrun. Null otherwise. */
 export function collapseMoment(events) {
   const begun = events.find((e) => e.type === 'collapseBegins');
-  if (begun) return { kind: 'collapse', kicker: `${wordsOf(kindOf(begun)).run} · a ring falls with every step`, title: wordsOf(kindOf(begun)).title, tone: 'danger' };
+  if (begun) return { kind: 'collapse', kicker: wordsOf(kindOf(begun)).run, title: wordsOf(kindOf(begun)).title, tone: 'danger' };
   const out = events.find((e) => e.type === 'collapseEscaped');
   if (out) return { kind: 'collapse', kicker: 'Out ahead of the fall', title: 'The last to see it', tone: 'gold' };
   return null;

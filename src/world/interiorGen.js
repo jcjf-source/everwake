@@ -23,7 +23,13 @@
  *    leave the rock or miss its end;
  *  - at most one **squeeze**: a second tunnel past a chamber, from the one
  *    before it to the one after, so a deeper cave is a loop and not a line;
- *  - a few **alcoves**: a hex or two of dead end off a tunnel.
+ *  - a few **alcoves**: a hex or two of dead end off a tunnel;
+ *  - in some (SLEEPER_CHANCE of those of two rooms or more, where there is
+ *    room), a **den**: an alcove of two hexes past the first chamber, with
+ *    a beast asleep at its end (a nook of kind `sleeper`:
+ *    systems/mechanisms.js). Being straight and two deep, its end is in
+ *    sight from its foot, so the sleeper is always seen before it is stood
+ *    beside.
  * The outermost ring is always rock, so the floor never meets the edge.
  *
  * It answers as a world does (`has`, `tileAt`, `isWalkable`, `cells`,
@@ -37,7 +43,7 @@ import { hashInts, hashString, toUnit } from '../core/rng.js';
 import { DIRECTIONS, hex, hexDistance, hexesInRange, hexKey, hexLine, hexNeighbors } from './hex.js';
 
 /** Bump when a layout changes for the same seed and site: a save made inside one is then refused (systems/interior.js). */
-export const INTERIOR_LAYOUT_VERSION = 1;
+export const INTERIOR_LAYOUT_VERSION = 2; // 2: ruins with barred gates and a winch; caves with a sleeper's den
 
 const SALT = 0x1c4a7e55;
 const ORIGIN = Object.freeze(hex(0, 0));
@@ -54,8 +60,14 @@ const HEART_OUTER = 0.3;
 const SQUEEZE_CHANCE = 0.6;
 /** How many alcoves are tried for. */
 const ALCOVES = 2;
+/** How likely a cave of two rooms or more is to have a beast asleep in it. */
+const SLEEPER_CHANCE = 0.65;
+/** How likely a ruin is to have a barred cell, and a winch. */
+const GATE_CHANCE = 0.65;
 /** What an alcove or ruin cell may hold: a salvage stash, a Company note, an unlit brazier/crystal, or a Picks-gated seam. */
 export const NOOK_KINDS = Object.freeze(['cache', 'note', 'light', 'seam']);
+/** …and the nooks that open a scene of their own (systems/mechanisms.js): a beast asleep in a cave, a strongbox behind bars in a ruin. */
+export const SCENE_NOOKS = Object.freeze(['sleeper', 'strongbox']);
 
 const FLOOR = 'caveFloor';
 const ROCK = 'caveWall';
@@ -177,6 +189,50 @@ export function caveInterior(seedNumber, site, rooms) {
     nooks.push(Object.freeze({ index: 0, at, kind: NOOK_KINDS[roll(75) % NOOK_KINDS.length] }));
   }
 
+  // The den: two hexes straight into solid rock, past the first chamber (so the cave is spent before it can be come to), a beast at its end.
+  if (rooms >= 2 && chance(80) < SLEEPER_CHANCE) {
+    // What can be walked to from the mouth without going into any chamber.
+    const before = new Set([hexKey(mouth)]);
+    for (const queue = [mouth]; queue.length;) {
+      for (const n of hexNeighbors(queue.pop())) {
+        if (before.has(hexKey(n)) || !floor.has(hexKey(n)) || chamberOf.has(hexKey(n))) continue;
+        before.add(hexKey(n));
+        queue.push(n);
+      }
+    }
+    const solidBut = (h, from) => inside(h) && !floor.has(hexKey(h)) && hexNeighbors(h).every((n) => hexKey(n) === hexKey(from) || !floor.has(hexKey(n)));
+    const taken = new Set(nooks.map((n) => hexKey(n.at)));
+    // (The den's first hex may touch the floor beside its root, where the end is in plain sight from there too, and so
+    // opens no new way; its end touches nothing else.)
+    const rootedAt = (h, root, end) => inside(h) && !floor.has(hexKey(h)) && hexNeighbors(h).every((n) => !floor.has(hexKey(n))
+      || (hexDistance(n, root) <= 1 && hexKey(hexLine(n, end)[1]) === hexKey(h) && !before.has(hexKey(n)) && !taken.has(hexKey(n))));
+    const dens = (list) => list.filter((h) => !before.has(hexKey(h)) && !taken.has(hexKey(h))).flatMap((from) => DIRECTIONS.flatMap((d) => {
+      const one = hex(from.q + d.q, from.r + d.r);
+      const two = hex(one.q + d.q, one.r + d.r);
+      return rootedAt(one, from, two) && solidBut(two, one) ? [[one, two]] : [];
+    }));
+    // Best off a hex that every way to the heart crosses, so whoever goes there sees the sleeper in passing (two hexes off,
+    // in a straight line, with any light); else off the tunnels from chamber to chamber; else off any chamber. Never the heart.
+    const way = [...new Map(tunnels.slice(0, rooms).flat().map((h) => [hexKey(h), h])).values()]
+      .filter((h) => !chambers[chamberOf.get(hexKey(h))]?.heart);
+    const crossed = (x) => {
+      const reached = new Set([hexKey(mouth), hexKey(x)]);
+      for (const queue of [[mouth]]) for (const h of queue) for (const n of hexNeighbors(h)) if (floor.has(hexKey(n)) && !reached.has(hexKey(n))) { reached.add(hexKey(n)); queue.push(n); }
+      return !chambers[rooms - 1].hexes.some((h) => reached.has(hexKey(h)));
+    };
+    let fits = dens(way.filter(crossed));
+    if (!fits.length) fits = dens(way);
+    if (!fits.length) fits = dens(chambers.filter((c) => !c.heart).flatMap((c) => c.hexes));
+    if (fits.length) {
+      const [one, two] = fits[roll(81) % fits.length];
+      cut(one);
+      cut(two);
+      const at = Object.freeze(hex(two.q, two.r));
+      nookOf.set(hexKey(at), nooks.length);
+      nooks.push(Object.freeze({ index: nooks.length, at, kind: 'sleeper', from: Object.freeze(hex(one.q, one.r)) }));
+    }
+  }
+
   const cells = Object.freeze(hexesInRange(ORIGIN, radius).map(Object.freeze));
   const has = (h) => !!h && Number.isInteger(h.q) && Number.isInteger(h.r) && hexDistance(h, ORIGIN) <= radius;
   const isFloor = (h) => floor.has(hexKey(h));
@@ -237,7 +293,21 @@ export const ruinRadius = (great = false) => (great ? 6 : 5);
  *    heart, share a doorway too, so the plan has rings to walk and not only
  *    dead ends;
  *  - **cells**: three hexes of dead end off a side of the court that has
- *    walls standing over it and no wing.
+ *    walls standing over it and no wing;
+ *  - in many (GATE_CHANCE), **gates** and a **winch** (systems/mechanisms.js
+ *    raises them). One cell (under a wall left over, else on an open side)
+ *    is barred: its doorway is a gate, and a strongbox stands behind it, in
+ *    sight from the middle of the court. Where a wing shares a doorway with
+ *    the heart, the heart's own doorway on the court is barred too: the
+ *    heart is then come to round through that wing, and seen before that
+ *    through its bars. The one winch, against the far wall of a wing (one
+ *    that is not on the way to the heart, where there is one), raises both.
+ *    `gates`: `[{ at, dir, kind: 'cell' | 'nave' }]` (`dir`: the direction
+ *    of DIRECTIONS that goes in through it), `winch`: `{ at, room, dir }`
+ *    or null. The layout is the place with its gates down: a gate's hex is
+ *    no floor, but light passes it (`sees`); `raisedLayout` is the same
+ *    place with them up. Every hex but the barred cell can be walked to
+ *    with the gates down.
  *
  * **The plan follows the walls that stand outside** (`ring`: the directions,
  * 0 to 5 as DIRECTIONS, of the hexes round the site its walls stand on:
@@ -287,17 +357,38 @@ export function ruinInterior(seedNumber, site, rooms, { ring = [], great = false
     for (const h of own) { cut(h); chamberOf.set(hexKey(h), index); }
     return Object.freeze({ index, at: Object.freeze(at), hexes: Object.freeze(own), heart });
   };
+  // The gates (see the header): which cell is barred, and whether the heart's own doorway is.
+  const gated = toUnit(roll(7)) < GATE_CHANCE;
+  const leftOver = sides.filter((k) => !wings.includes(k));
+  const cellSides = leftOver.filter((k) => walls.includes(k));
+  const barred = gated ? byRoll(cellSides.length ? cellSides : leftOver)[0] : null;
+  const besideHeart = (k) => k === (up + 1) % 6 || k === (up + 5) % 6;
+  const nave = gated && wings.some(besideHeart);
+  const gates = [];
+  const bar = (k, kind) => gates.push(Object.freeze({ at: Object.freeze(step(court, k, 2)), dir: k, kind }));
+  if (gated) bar(barred, 'cell');
+  if (nave) bar(up, 'nave');
+  const isGate = (h) => gates.some((g) => g.at.q === h.q && g.at.r === h.r);
+
   const chambers = wings.map((k, index) => { const at = step(court, k, 3); return room(index, at, hexesInRange(at, 1), false); });
   // The heart: across the court from the door. A great ruin's is a hall, with a pier either side of its middle.
   const heartAt = step(court, up, great ? 4 : 3);
   const piers = great ? [step(heartAt, (up + 1) % 6), step(heartAt, (up + 4) % 6)].map(hexKey) : [];
-  chambers.push(room(rooms - 1, heartAt, hexesInRange(heartAt, great ? 2 : 1).filter((h) => !piers.includes(hexKey(h))), true));
+  chambers.push(room(rooms - 1, heartAt, hexesInRange(heartAt, great ? 2 : 1).filter((h) => !piers.includes(hexKey(h)) && !isGate(h)), true));
+  // The winch: against the far wall of a wing, one off the way to the heart where there is one.
+  let winch = null;
+  if (gated) {
+    const away = wings.filter((k) => !besideHeart(k));
+    const from = nave && away.length ? away : wings;
+    const k = from[roll(8) % from.length];
+    winch = Object.freeze({ at: Object.freeze(step(court, k, 4)), room: wings.indexOf(k), dir: k });
+  }
 
   // A cell under each wall left over: off the court, three hexes, and no way on. Its tip is a nook.
   const nooks = [];
   const nookOf = new Map();
   for (const k of walls) {
-    if (k === down || k === up || wings.includes(k)) continue;
+    if (k === down || k === up || k === barred || wings.includes(k)) continue;
     const end = step(court, k, 3);
     const tip = step(end, (k + (roll(3, k) % 2 ? 1 : 5)) % 6);
     cut(step(court, k, 2));
@@ -307,6 +398,13 @@ export function ruinInterior(seedNumber, site, rooms, { ring = [], great = false
     const idx = nooks.length;
     nookOf.set(hexKey(at), idx);
     nooks.push(Object.freeze({ index: idx, at, kind: NOOK_KINDS[roll(4, k) % NOOK_KINDS.length] }));
+  }
+  // The barred cell: one hex behind its gate, so what it holds is seen through the bars.
+  if (gated) {
+    const at = Object.freeze(step(court, barred, 3));
+    cut(at);
+    nookOf.set(hexKey(at), nooks.length);
+    nooks.push(Object.freeze({ index: nooks.length, at, kind: 'strongbox' }));
   }
   // If every wall became a wing (no side cell), place a nook on a quiet edge of the court.
   if (!nooks.length) {
@@ -331,7 +429,7 @@ export function ruinInterior(seedNumber, site, rooms, { ring = [], great = false
   const isFloor = (h) => floor.has(hexKey(h));
   const tiles = new Map();
   for (const h of cells) {
-    const paved = isFloor(h);
+    const paved = isFloor(h) || isGate(h); // (the paving runs on under a gate)
     tiles.set(hexKey(h), Object.freeze({ q: h.q, r: h.r, terrain: paved ? PAVING : MASONRY, elevation: paved ? 0.7 : 0.85, moisture: 0.5, river: false }));
   }
   const byRow = (a, b) => a.r - b.r || a.q - b.q;
@@ -347,15 +445,43 @@ export function ruinInterior(seedNumber, site, rooms, { ring = [], great = false
     has,
     tileAt: (h) => (has(h) ? tiles.get(hexKey(h)) : null),
     isWalkable: (h) => has(h) && isFloor(h),
+    /** Does light pass over `h`? Floor, and a barred gate. */
+    sees: (h) => has(h) && (isFloor(h) || isGate(h)),
     mouth,
     /** The middle of the court. */
     court: Object.freeze(court),
     chambers: Object.freeze(chambers),
     nooks: Object.freeze(nooks),
+    gates: Object.freeze(gates),
+    winch,
     links: Object.freeze(links),
     chamberAt: (h) => chamberOf.get(hexKey(h)) ?? -1,
     nookAt: (h) => nookOf.get(hexKey(h)) ?? -1,
   });
+}
+
+const raised = new WeakMap();
+
+/**
+ * `layout` with its gates up: the same place, the gates' hexes floor like
+ * any other (`shut`: the place with them down). Itself where it has none.
+ * Made once, so a renderer that keeps what it made of a layout keeps it.
+ */
+export function raisedLayout(layout) {
+  if (!layout?.gates?.length) return layout;
+  let made = raised.get(layout);
+  if (made) return made;
+  const up = new Set(layout.gates.map((g) => hexKey(g.at)));
+  const isWalkable = (h) => layout.isWalkable(h) || (!!h && up.has(hexKey(h)));
+  made = Object.freeze({
+    ...layout,
+    floor: Object.freeze([...layout.floor, ...layout.gates.map((g) => g.at)].sort((a, b) => a.r - b.r || a.q - b.q)),
+    isWalkable,
+    sees: isWalkable,
+    shut: layout,
+  });
+  raised.set(layout, made);
+  return made;
 }
 
 /**
@@ -381,16 +507,18 @@ function wander(a, b, pick) {
  * far: every hex of floor within that reach with nothing but floor on the
  * straight line to it, and the rock that stands against any of them (the
  * walls of what is lit). Rock stops the light, so a chamber round a corner
- * stays dark until the wanderer comes to it. `at` itself is always shown.
+ * stays dark until the wanderer comes to it. Light passes a barred gate
+ * (`layout.sees`), so what stands behind it is seen. `at` itself is always shown.
  * @returns {Array<{q:number,r:number}>}
  */
 export function litFrom(layout, at, sight) {
   const reach = Math.max(0, Math.floor(sight));
   const seen = new Map();
+  const open = layout.sees ?? layout.isWalkable;
   const add = (h) => { if (layout.has(h) && !seen.has(hexKey(h))) seen.set(hexKey(h), h); };
   for (const h of hexesInRange(at, reach)) {
-    if (!layout.isWalkable(h)) continue;
-    if (hexLine(at, h).every((x) => layout.isWalkable(x))) add(h);
+    if (!open(h)) continue;
+    if (hexLine(at, h).every(open)) add(h);
   }
   add(at);
   for (const h of [...seen.values()]) for (const n of hexNeighbors(h)) if (!layout.isWalkable(n)) add(n);
@@ -427,5 +555,8 @@ export function ruinArenaTile(dq, dr) {
 export function interiorFingerprint(layout) {
   const chambers = layout.chambers.map((c) => `${c.at.q},${c.at.r}:${c.hexes.length}${c.heart ? 'h' : ''}`).join('|');
   const links = layout.links.map(([a, b]) => `${a}>${b}`).join(',');
-  return `${layout.radius}:${layout.floor.length}:${hashString(`${layout.floor.map(hexKey).join(';')}#${chambers}#${links}#${hexKey(layout.mouth)}`)}`;
+  // (The gates, the winch and the nooks that open a scene, where there are any.)
+  const works = [...(layout.gates ?? []).map((g) => `${g.kind}@${hexKey(g.at)}`), ...(layout.winch ? [`winch@${hexKey(layout.winch.at)}`] : []),
+    ...layout.nooks.filter((n) => SCENE_NOOKS.includes(n.kind)).map((n) => `${n.kind}@${hexKey(n.at)}`)].join(',');
+  return `${layout.radius}:${layout.floor.length}:${hashString(`${layout.floor.map(hexKey).join(';')}#${chambers}#${links}#${hexKey(layout.mouth)}${works ? `#${works}` : ''}`)}`;
 }

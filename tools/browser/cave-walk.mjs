@@ -29,7 +29,7 @@ const C = await imp('src/render/camera.js');
 const T = await imp('src/render/tiltView.js');
 const { hexToScreen } = await imp('src/render/gridView.js');
 const { createWorld } = await imp('src/world/world.js');
-const { hexEquals, hexNeighbors } = await imp('src/world/hex.js');
+const { hexDistance, hexEquals, hexNeighbors } = await imp('src/world/hex.js');
 const { createGame, createTurnSystem } = await imp('src/core/game.js');
 const { createCombatReactions } = await imp('src/systems/battleFlow.js');
 const { siteGuards } = await imp('src/systems/enemies.js');
@@ -73,17 +73,18 @@ function twinAtCave() {
 }
 
 /**
- * The page's view inside, once Recentre has been pressed: the cave's camera, with the twin standing in the
- * middle of what the HUD's side columns leave (main.js centredOn).
+ * The page's view inside, once Recentre has been pressed: composed as main.js composes it (render/camera.js
+ * insideCamera), from the twin's own place and memory, and from what only the page knows, which it leaves on the
+ * canvas at Recentre (`data-inside`): the part of the screen its HUD leaves, and its zoom, slant and turn.
  */
 async function insideView(game) {
   const layout = insideLayout(game);
+  const { free, foot, zoom, squash, angle } = JSON.parse(await ev(`document.getElementById('world-canvas').dataset.inside`));
   const heightAt = T.makeHeightAt(layout.has, layout.tileAt, game.interior.memory, T.INSIDE_UNKNOWN_HEIGHT);
-  const [left, right] = await ev(`[Math.max(...['pack-button', 'log-button'].map((id) => document.getElementById(id).getBoundingClientRect().right)), document.getElementById('recenter').getBoundingClientRect().left]`);
-  const f = T.insideFocus(vp.w, vp.h, left, right);
-  // (main.js INSIDE_CAMERA: closer and lower than the land's; the unknown stands as high as the rock.)
-  const made = C.createCamera({ zoom: C.initialZoom(vp.w, vp.h, { hexesAcross: 7 }), bounds: C.gridWorldBounds(layout.radius), squash: 0.52 });
-  const cam = T.centerHexAt(made, vp.w, vp.h, heightAt, game.interior.position, f.x, f.y);
+  const at = game.interior.position;
+  const made = C.createCamera({ zoom, squash, angle, bounds: C.gridWorldBounds(layout.radius) });
+  const points = C.insideInterest({ layout, memory: game.interior.memory, at, opened: game.interior.opened, distance: hexDistance, neighbors: hexNeighbors });
+  const cam = C.insideCamera(T, made, vp.w, vp.h, { at, radius: layout.radius, points, free, foot, heightAt });
   return T.createTiltView(cam, vp.w, vp.h, heightAt, layout.has);
 }
 
@@ -132,7 +133,8 @@ try {
     // The seen floor that can be tapped and is nearest the chamber by the way there (the page walks to it over
     // seen floor, by the same pathfinding, so the twin's way is the page's).
     const seenFloor = (h) => (layout.isWalkable(h) && game.interior.memory.isKnown(h) ? 1 : Infinity);
-    const left = (h) => findPath(h, layout.chambers[0].at, { costOf }).path.length;
+    // (A barred cell is seen, and not walked to: systems/mechanisms.js.)
+    const left = (h) => findPath(h, layout.chambers[0].at, { costOf }).path?.length ?? Infinity;
     // (The first leg stops in the passage, short of the chamber, so there is a picture of the cave with nothing over it.)
     const pick = () => layout.floor.filter((h) => game.interior.memory.isKnown(h) && clear(h) && !hexEquals(h, game.interior.position)
       && left(h) < left(game.interior.position) && (leg > 0 || layout.chamberAt(h) < 0) && findPath(game.interior.position, h, { costOf: seenFloor }).found)

@@ -23,9 +23,16 @@ import { POI_GLYPH_SIZE } from './poiArt.js';
 import { DETAIL_MIN_SIZE } from './terrainArt.js';
 import { NODE_GLYPH_SIZE } from './resourceArt.js';
 import { RUIN_SETS } from './ruinSets.js';
+import { ruinArenaFigures, ruinFigures } from './interiorRuins.js';
+import { caveBackdrop, caveFigures } from './interiorCaves.js';
+import { eyeOf } from './caveRock.js';
+import { mechanismFigures } from './interiorMechanisms.js';
 
 /** How far the map's remembered ground is veiled (tiltRenderer.js REMEMBERED_MIX). */
 const REMEMBERED_VEIL = 0.58;
+
+/** An eye far off on the near side of an unturned map, where a frame gives none. */
+const SOUTH = Object.freeze({ x: 0, z: 100 });
 
 /** Where a site's model stands in its hex: towards the back left, clear of a player in the middle. */
 export const SITE_OFFSET = Object.freeze({ x: -0.34, z: -0.26 });
@@ -324,10 +331,11 @@ export function playerShape(frame) {
 /**
  * 3D props and local lights inside a cave or a ruin (`frame.interiorScene`:
  * `{ layout, chambers, nooks }`): the doorway at the mouth, court braziers,
- * each chamber's visual tell, alcove/cell nooks, and rocky cave edges.
+ * each chamber's visual tell, alcove/cell nooks, and a cave's dressing
+ * (interiorCaves.js; `eye`: where the eye stands over the map, caveRock.js eyeOf, so what is near it stands low).
  * Only hexes already seen (`stateAt(h) !== FOG.UNKNOWN`) are populated.
  */
-export function interiorFigures(scene, { groundY, stateAt }) {
+export function interiorFigures(scene, { groundY, stateAt, angle = 0, eye = SOUTH }) {
   const out = [];
   if (!scene?.layout) return out;
   const { layout, chambers = [], nooks = [] } = scene;
@@ -335,11 +343,14 @@ export function interiorFigures(scene, { groundY, stateAt }) {
   const veilOf = (h) => (stateAt(h) === FOG.REMEMBERED ? REMEMBERED_VEIL : 0);
   const seen = (h) => stateAt(h) !== FOG.UNKNOWN;
 
-  // The way out: a stone arch at the foot of the mouth hex with a soft pale threshold light.
-  if (seen(layout.mouth)) {
+  // A ruin: its walls, doorways and pillars, the way out, and what its rooms hold (interiorRuins.js), built of the set that stands outside.
+  if (isRuin) out.push(...ruinFigures(scene, { groundY, stateAt, angle, set: ruinSet(scene.site ?? layout.mouth) }));
+
+  // The way out of a cave: a stone arch at the foot of the mouth hex with a soft pale threshold light.
+  if (!isRuin && seen(layout.mouth)) {
     const c = hexWorld(layout.mouth);
     out.push({
-      key: 'interiorArch', x: c.x, y: groundY(layout.mouth), z: c.z + 0.5, turn: 0,
+      key: 'interiorArch', x: c.x, y: groundY(layout.mouth), z: c.z + 0.66, turn: 0,
       veil: veilOf(layout.mouth), lit: 0.9, bright: 1, ghost: false,
       light: { color: 0xcce2ee, power: 1.1, reach: 1.9, y: 0.5, pulse: 'steady' },
     });
@@ -360,9 +371,7 @@ export function interiorFigures(scene, { groundY, stateAt }) {
   }
 
   // Chambers: each chamber displays a 3D tell prop matching its previewed event (and dims once opened).
-  const busy = new Set([`${layout.mouth.q},${layout.mouth.r}`]);
   for (const ch of chambers) {
-    busy.add(`${ch.at.q},${ch.at.r}`);
     if (!seen(ch.at)) continue;
     const c = hexWorld(ch.at);
     const y = groundY(ch.at);
@@ -385,6 +394,16 @@ export function interiorFigures(scene, { groundY, stateAt }) {
         key: 'camp', x, y, z, turn: 0, veil, lit: open ? 0.2 : 0.85, bright: open ? 0.65 : 1, ghost: false, scale: 0.85,
         ...(open ? {} : { light: { color: 0xffa652, power: 1.2, reach: 2.0, y: 0.35, pulse: beat('fire') } }),
       });
+    } else if (tell === 'altar' && isRuin && ch.heart) {
+      // A ruin's heart: a great altar at the far side of its middle hex, across from the court's doorway.
+      const c0 = hexWorld(layout.court);
+      const far = Math.hypot(c.x - c0.x, c.z - c0.z) || 1;
+      const ux = (c.x - c0.x) / far;
+      const uz = (c.z - c0.z) / far;
+      out.push({
+        key: 'heartAltar', x: c.x + ux * 0.56, y, z: c.z + uz * 0.56, turn: Math.atan2(-ux, -uz), veil, lit: open ? 0.12 : 1, bright: open ? 0.7 : 1, ghost: false,
+        ...(open ? {} : { light: { color: 0xf2d07c, power: 2.1, reach: 2.8, y: 0.6, pulse: beat('breathe') } }),
+      });
     } else if (tell === 'altar') {
       out.push({
         key: 'interiorAltar', x, y, z, turn: 0, veil, lit: open ? 0.15 : 1, bright: open ? 0.65 : 1, ghost: false, scale: ch.heart ? 1.12 : 0.92,
@@ -403,9 +422,11 @@ export function interiorFigures(scene, { groundY, stateAt }) {
     }
   }
 
+  // Gates, the winch, a beast asleep, and what they keep (a nook of theirs draws nothing of its own below).
+  out.push(...mechanismFigures(scene, { groundY, seen, veilOf }));
+
   // Alcoves and ruin side cells (nooks): caches, Company notes, Picks-gated seams and kindleable lights.
   for (const n of nooks) {
-    busy.add(`${n.at.q},${n.at.r}`);
     if (!seen(n.at)) continue;
     const c = hexWorld(n.at);
     const y = groundY(n.at);
@@ -431,20 +452,8 @@ export function interiorFigures(scene, { groundY, stateAt }) {
     }
   }
 
-  // Cave ambience: scattered stalagmites tucked against hex rims so tunnels read as carved rock.
-  if (!isRuin) {
-    for (const h of layout.floor ?? []) {
-      if (busy.has(`${h.q},${h.r}`) || !seen(h)) continue;
-      const roll = hashCoords(h.q, h.r, 509);
-      if (roll > 0.24) continue;
-      const c = hexWorld(h);
-      const a = hashCoords(h.q, h.r, 510) * Math.PI * 2;
-      out.push({
-        key: 'stalagmite', x: c.x + Math.cos(a) * 0.6, y: groundY(h), z: c.z + Math.sin(a) * 0.6,
-        turn: a, veil: veilOf(h), lit: 0, bright: 0.92, ghost: false, scale: 0.65 + (roll / 0.24) * 0.3,
-      });
-    }
-  }
+  // A cave's own rock, crystal and bone, along the foot of its walls.
+  if (!isRuin) out.push(...caveFigures(scene, { groundY, stateAt, veilOf, eye }));
   return out;
 }
 
@@ -524,7 +533,7 @@ export function mapFigures(frame) {
     }
   }
 
-  if (frame.interiorScene) figures.push(...interiorFigures(frame.interiorScene, { groundY, stateAt }));
+  if (frame.interiorScene) figures.push(...interiorFigures(frame.interiorScene, { groundY, stateAt, angle: view.angle ?? 0, eye: eyeOf(view) }));
 
   const player = frame.player;
   // Sites sighted from afar, on ground not yet seen: shapes rising out of the fog.
@@ -810,9 +819,13 @@ const STAGE_BACKDROP_HEX = Object.freeze({ q: 3, r: -2 });
  * frames the clash without clipping the fighters. Pure, so it can be tested
  * without WebGL.
  */
-export function battleBackdropFigures(tiles, groundY, { origin = null, poiAt = null, sanctuary = null, bare = () => false } = {}) {
+export function battleBackdropFigures(tiles, groundY, { origin = null, poiAt = null, sanctuary = null, bare = () => false, ground = null, tileAt = null, eye = SOUTH } = {}) {
   const figures = [];
   const clearings = [];
+  // A fight in a cave: its rock, dripstone and crystal, and nothing of the land (interiorCaves.js).
+  if (tileAt?.({ q: 0, r: 0 })?.terrain === 'caveFloor') return { figures: caveBackdrop(tiles, groundY, { tileAt, eye, salt: origin ? origin.q * 31 + origin.r : 0 }), clearings };
+  // Inside a ruin (`ground`: the tile the fight is on) it is that ruin's hall that stands round the fight.
+  if (ground?.terrain === 'ruinFloor') return { figures: ruinArenaFigures(groundY, { site: ground.site, set: ruinSet(ground.site ?? { q: 0, r: 0 }) }), clearings };
   if (!origin) return { figures, clearings };
 
   let stagedUsed = false;

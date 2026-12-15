@@ -32,6 +32,13 @@
  * `wait`: steps left before the next ring falls; `ended`: the fall has
  * stopped (the wanderer was caught), and nothing more comes down.
  *
+ * **Gates** (systems/mechanisms.js). The rings of a place are always those
+ * of the place with its gates down, so a raised gate does not bring the
+ * fall on any faster: it only gives the wanderer a shorter way through it
+ * (`ringsOf`: a gate's own hex, and the cell behind it, are a ring past
+ * the nearest floor they open on). Every shortest way out, with the gates
+ * up or down, keeps the lead; with the heart's own gate up it gains on it.
+ *
  * Fallen floor is rubble: `collapsedLayout` answers as the layout does, with
  * fallen hexes as rock (caveWall in a cave, ruinWall in a ruin), not
  * walkable, and not floor. So pathfinding, sight, map memory and the
@@ -41,6 +48,7 @@
  */
 import { hashInts, toUnit } from '../core/rng.js';
 import { hexKey, hexNeighbors, hexEquals } from '../world/hex.js';
+import { raisedLayout } from '../world/interiorGen.js';
 
 export const COLLAPSE = Object.freeze({
   /** How likely a place of this many rooms is to come down when its heart is opened. */
@@ -68,10 +76,28 @@ const rings = new WeakMap();
  * Every hex of floor's ring: steps along the floor from the heart's middle
  * (or the heart's first hex, should its middle be another chamber's).
  * `{ of(h): number (Infinity off the floor), last: the highest ring but the mouth's }`.
+ * With its gates up (world/interiorGen.js raisedLayout) the rings are the same, and the hexes the gates opened have theirs
+ * from the floor beside them (see the header). `last` is the same too: raising a gate never starts a fall again that had run its length.
  */
 export function ringsOf(layout) {
   let made = rings.get(layout);
   if (made) return made;
+  if (layout.shut) {
+    const shut = ringsOf(layout.shut);
+    const more = new Map();
+    const of = (h) => Math.min(shut.of(h), more.get(hexKey(h)) ?? Infinity);
+    let left = layout.floor.filter((h) => shut.of(h) === Infinity);
+    while (left.length) {
+      // The nearest of those left first, so each has the fewest steps it can.
+      const next = left.map((h) => [Math.min(...hexNeighbors(h).map(of)) + 1, h]).reduce((a, b) => (b[0] < a[0] ? b : a));
+      if (!Number.isFinite(next[0])) break;
+      more.set(hexKey(next[1]), next[0]);
+      left = left.filter((h) => h !== next[1]);
+    }
+    made = Object.freeze({ of, last: shut.last });
+    rings.set(layout, made);
+    return made;
+  }
   const heart = heartOf(layout);
   const from = layout.isWalkable(heart.at) ? heart.at : heart.hexes[0];
   const dist = new Map([[hexKey(from), 0]]);
@@ -144,10 +170,13 @@ export function startCollapse(layout, at) {
   return { fallen: 0, wait: Math.max(0, COLLAPSE.lead - own + routeDeficit(layout, at)), ended: false };
 }
 
+/** The whole building: `layout` with its gates up. (A gate still down, and the cell behind it, come down when they would with it up: nothing is left standing in the rubble.) */
+const wholeOf = (layout) => (layout.shut ? layout : raisedLayout(layout));
+
 /** Has the hex `h` of `layout` come down under `collapse`? (The mouth never does.) */
 export function isFallen(layout, collapse, h) {
   if (!collapse || !collapse.fallen || hexEquals(h, layout.mouth)) return false;
-  return ringsOf(layout).of(h) < collapse.fallen;
+  return ringsOf(wholeOf(layout)).of(h) < collapse.fallen;
 }
 
 /** Is any ring still to fall? */
@@ -186,7 +215,7 @@ export function collapsedLayout(layout, collapse) {
   const fell = (h) => isFallen(layout, { fallen: collapse.fallen }, h);
   const rock = layout.kind === 'ruin' ? 'ruinWall' : 'caveWall';
   const tiles = new Map();
-  for (const h of layout.floor) {
+  for (const h of wholeOf(layout).floor) {
     if (!fell(h)) continue;
     // Rubble lies a little lower than the standing rock, and rougher (by the hex).
     const elevation = 0.76 + 0.08 * toUnit(hashInts(SALT, h.q, h.r, 7));
@@ -197,6 +226,7 @@ export function collapsedLayout(layout, collapse) {
     floor: Object.freeze(layout.floor.filter((h) => !tiles.has(hexKey(h)))),
     tileAt: (h) => (h && tiles.get(hexKey(h))) ?? layout.tileAt(h),
     isWalkable: (h) => layout.isWalkable(h) && !tiles.has(hexKey(h)),
+    sees: (h) => (layout.sees ?? layout.isWalkable)(h) && !tiles.has(hexKey(h)),
     /** How many rings are down in this picture of the place. */
     collapsed: collapse.fallen,
   });

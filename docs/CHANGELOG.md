@@ -5,6 +5,19 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Interiors are built: real ruins, real caves, gates and sleepers
+Built as four tracks side by side, then put together.
+- **Ruins are architecture.** Laid flagstones, walls in runs with corner posts, doorways with arches, and rooms with straight sides. Each room is furnished for what it is: a crypt, a store, a camp, a chapel or a guardroom. The heart is a hall with an inlaid floor and a great altar. Tall walls stand only where nothing lies behind them, and sink and rise as the map is turned.
+- **Caves are rock.** Continuous rock walls replace the raised hexes, with pools, stone columns, crystals and bones. What has not been seen is not drawn: known ground fades into the dark. The way out is an arch of boulders with daylight on its threshold.
+- **The picture is composed.** Inside, the camera fills the space the HUD leaves, leans the way there is to go, and eases in on arrival. What is a step away is kept clear of the screen's sides.
+- **The fall is seen coming.** The floor cracks in three stages before it goes, dust rolls off what has gone, the way out is an arrowed line, and the shaking builds.
+- **Barred gates and a winch** (about two ruins in three). A strongbox is in plain sight behind bars, and often the short way from the heart to the door is barred too. A winch at the end of one wing raises every gate for good: one turn and Wake +2, or one ring of the fall if the place is coming down. Nothing needs it: every room can be reached without.
+- **The strongbox:** break it open (a cache, Wake +2) or clear the shelf quietly (supplies).
+- **A beast asleep** (about two caves in three with two rooms or more). A wolf, boar or bear lies at the end of a den with something worth having. Lift it (the odds of waking it are stated: 1 in 2, 1 in 3, 1 in 4), set on it while it sleeps (a fight that opens with it caught sleeping), or let it lie. Reloading does not change how it goes. If the place starts to fall, it bolts and leaves its find.
+- **Fixed:** `?view=flat` crashed inside; dying in the heart's fight was followed by news that the place was coming down.
+- **Saves:** format 48, interior layouts 2. Older saves are refused.
+- **Checked:** `npm test` (1139 pass); `npm run fuzz` (48516 saves restored, 17934 of them inside; 45 winches turned, 192 sleepers stepped up to; no failures); `npm run check:browser`, all passed; `cave-walk.mjs` for a cave and ruins on desktop and phone and a great ruin on desktop; the gates, winch, strongbox and sleeper played by real taps with reloads between, and falls in both kinds of place, with no console errors. `npm run sim -- --seeds 20`, before and after: defeats cautious 5% to 7%, greedy 15% to 22%, rusher 36% to 33%; insight banked 48.8 to 45.8, 80.6 to 74.7, 92.4 to 105.2. **Not checked:** played by hand; a real phone, where the extra detail's cost is unknown (a step in a cave takes about 12 to 21 ms more script on a desktop); whether the new odds and prices are right.
+
 ### Interiors come alive: the air, the marks, the fall, the fights (interiors, stage 3 for ruins and more)
 Built as four tracks side by side, then put together.
 - **The air inside lives.** Spores (caves, cold blue-green) and dust (ruins, warm) drift through the light and show only where a light reaches; a low mist creeps over a cave's floor, thicker in its chambers. Fires flicker and now and then gutter, crystals and altars breathe, and an unopened heart chamber's light beats, sending a faint ring over the floor. A ruin's court has a shaft of the day's light falling through the broken roof, leaning from the sun or moon, coloured by the hour and the weather, and red in the Wakestorm. Caves are graded cold, ruins warm. Nothing of it hides anything or touches a rule; with reduced motion it all stands still (`src/render/interiorAir.js`).

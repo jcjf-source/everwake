@@ -53,6 +53,7 @@ import { checkSecure, secureInsight } from '../systems/waystones.js';
 import { checkAttack } from '../systems/enemies.js';
 import { startBattle } from '../systems/battleFlow.js';
 import { checkInteriorStep, interiorStep, checkLeave, leaveInterior } from '../systems/interior.js';
+import { checkWinch, turnWinch } from '../systems/mechanisms.js';
 
 /** @typedef {{ q: number, r: number }} Hex */
 
@@ -203,6 +204,17 @@ export const ACTIONS = Object.freeze({
     interior: true,
     validate: (game) => checkLeave(game),
     apply: (game) => ({ events: leaveInterior(game).events }),
+  }),
+  /**
+   * Inside a ruin, on its winch or beside it: turn it, and every gate of the
+   * place is up for good: `{ type: 'turnWinch' }` (systems/mechanisms.js).
+   * A turn, and WINCH.wake Wake; while the place comes down, a step of the fall too, as any turn there is.
+   */
+  turnWinch: Object.freeze({
+    cost: 1,
+    interior: true,
+    validate: (game) => checkWinch(game),
+    apply: (game) => ({ events: turnWinch(game) }),
   }),
   /** Use one consumable (herbs, food, rations, a potion) to heal: `{ type: 'use', item }` (systems/items.js). */
   use: Object.freeze({

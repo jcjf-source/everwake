@@ -33,16 +33,21 @@ import { attackButton } from './enemyText.js';
 import { DIRECTION_NAMES } from './gatherText.js';
 import { checkLeave, insideLayout, insideKind } from '../systems/interior.js';
 import { leaveButton } from './interiorText.js';
+import { checkWinch, mechanismsOf } from '../systems/mechanisms.js';
+import { winchButton } from './mechanismText.js';
 
 /**
- * @typedef {{ kind: 'use' | 'attack' | 'interact' | 'searchLead' | 'recoverRemains' | 'secureInsight' | 'gather' | 'camp' | 'return' | 'leave', o: object }} ContextOption
+ * @typedef {{ kind: 'use' | 'attack' | 'interact' | 'searchLead' | 'recoverRemains' | 'secureInsight' | 'gather' | 'camp' | 'return' | 'leave' | 'winch', o: object }} ContextOption
  * @returns {ContextOption[]}
  */
 export function contextOptions(game, { travelling = false, selected = null } = {}) {
   if (travelling || game.battle) return [];
   if (game.interior) {
     const poi = game.world.poiAt(game.interior.at);
+    // A winch in reach (systems/mechanisms.js): what it opens, and what it costs.
+    const gates = checkWinch(game).ok ? mechanismsOf(game).gates : null;
     return [
+      ...(gates ? [{ kind: 'winch', o: { name: poi.name, gates: gates.length, nave: gates.some((g) => g.kind === 'nave'), falling: !!game.interior.collapse && !game.interior.collapse.ended } }] : []),
       ...useOptions(game).map((o) => ({ kind: 'use', o })),
       ...(checkLeave(game).ok ? [{ kind: 'leave', o: { name: poi.name, opened: game.interior.opened.length, rooms: insideLayout(game).rooms, kind: insideKind(game), poi: poi.type } }] : []),
     ];
@@ -75,6 +80,7 @@ export function buttonFor({ kind, o }) {
     case 'use': return { key: `u${o.item}`, kind, resource: o.item, icon: o.item, ...combatButton(kind, o) };
     case 'return': return { key: kind, kind, ...returnButton() };
     case 'leave': return { key: kind, kind, poi: o.poi ?? 'cave', ...leaveButton(o) };
+    case 'winch': return { key: kind, kind, poi: 'ruins', ...winchButton(o) };
     case 'camp': return { key: kind, kind, ...campButton(o) };
     case 'attack': return { key: `a${o.at.q},${o.at.r}`, kind, ...attackButton(o, DIRECTION_NAMES) };
     case 'searchLead': return { key: `l${o.at.q},${o.at.r}`, kind, poi: 'lead', ...searchButton(o) };
@@ -89,6 +95,7 @@ export function actionFor({ kind, o }) {
   switch (kind) {
     case 'return': return { type: 'return' };
     case 'leave': return { type: 'interiorLeave' };
+    case 'winch': return { type: 'turnWinch' };
     case 'camp': return { type: 'camp' };
     case 'use': return { type: 'use', item: o.item };
     default: return { type: kind, at: o.at }; // interact, gather

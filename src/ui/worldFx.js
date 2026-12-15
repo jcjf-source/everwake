@@ -83,6 +83,11 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
       // Inside: a chamber opened (the heart's deeper), a nook searched or a light kindled in it.
       case 'chamberEntered': add('chamber', 0, e.heart ? 1 : 0); break;
       case 'nookFound': add(e.kind === 'light' ? 'kindle' : 'nook', 60); break;
+      // A gate raised (systems/mechanisms.js): the chain, then the stone taking the weight. Something asleep, seen; a small scene stepped up to.
+      case 'gateRaised': add('sealRattle'); add('chamber', 260, 1); break;
+      case 'sleeperSeen': add('noticed', 80); break;
+      case 'gateSeen': add('sight', 140); break;
+      case 'nookOpened': add('nook', 60); break;
       // A fall on the road (the Wake's bite, a Wakestorm): a lost fight has sounded its own.
       case 'defeated': if (!fought) add('lose', 200); break;
       default:

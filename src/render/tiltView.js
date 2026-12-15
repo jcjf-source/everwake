@@ -37,20 +37,21 @@ const HEIGHTS = Object.freeze({
   deepWater: 0, shallowWater: 0,
   sand: 0.75, grassland: 1, forest: 1, denseForest: 1.05,
   hills: 1.7, rocky: 1.9, mountains: 2.6,
-  // Under ground: the floor where rocky ground stands, the rock a slab or so over it (its top is flat: nothing stands on it).
-  caveFloor: 1.9, caveWall: 2.6,
-  // Inside a ruin: the paving at the same height, and walls that all stand to one line, a little under the dark's.
-  ruinFloor: 1.9, ruinWall: 2.8,
+  // Under ground: the floor where rocky ground stands. The rock that is drawn stands as high as it may without hiding
+  // floor (caveRock.js); this is only where a tap meets it, so it is low, and a tap on floor seen past it lands on the floor.
+  caveFloor: 1.9, caveWall: 2.2,
+  // Inside a ruin: the paving at the same height, and the ground the walls are built on a little under it: the
+  // walls themselves are built on it (interiorRuins.js), so nothing raised stands between the eye and the floor.
+  ruinFloor: 1.9, ruinWall: 1.8,
 });
 /** Unknown ground is drawn as one flat, low slab, so it gives nothing away. */
 export const UNKNOWN_HEIGHT = 0.6 * SLAB;
 /**
- * Under ground the unknown is the dark, and the dark is rock: one flat slab as high as the rock ever stands
- * (CAVE_WALL_RISE over its lowest), so a passage not yet seen is one more piece of wall and the floor is cut
- * into it, not raised over it.
+ * Under ground the unknown is the dark: nothing is drawn there (glTerrain.js), and this is where a tap into it lands.
+ * One height for all of it, which a cave's rock also has at its highest (CAVE_WALL_RISE over its lowest).
  */
-const CAVE_WALL_RISE = 0.3;
-export const INSIDE_UNKNOWN_HEIGHT = (2.6 + CAVE_WALL_RISE) * SLAB;
+const CAVE_WALL_RISE = 0.1;
+export const INSIDE_UNKNOWN_HEIGHT = (2.2 + CAVE_WALL_RISE) * SLAB;
 /** Highest anything stands (mountain tops plus trees), for culling. */
 const MAX_PROP_HEIGHT = 2.6 * SLAB + 100;
 
@@ -395,13 +396,6 @@ export function centerHexAt(cam, width, height, heightAt, h, sx, sy) {
   const w = unproject(view, view.cx - (sx - here.x), view.cy - (sy - here.y), 0);
   return w ? clampCamera({ ...on, x: w.x, y: w.y }) : on;
 }
-
-/**
- * Where the wanderer is put on the screen inside a cave: across, the middle of what the HUD's columns on
- * either side leave free (`left`: the right edge of the buttons on the left; `right`: the left edge of the
- * column on the right; CSS px in the view); down, the view's own middle.
- */
-export const insideFocus = (width, height, left = 0, right = width) => ({ x: (Math.max(0, left) + Math.min(width, right)) / 2, y: height / 2 });
 
 /** A drag of (dx, dy) screen pixels, with vertical drags scaled for the tilt. */
 export function panByTilt(cam, dx, dy) {

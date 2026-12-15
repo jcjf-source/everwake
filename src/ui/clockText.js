@@ -23,6 +23,7 @@ import { describeWeatherEvent } from './weatherText.js';
 import { describeWakestormEvent } from './wakestormText.js';
 import { describeInteriorEvent } from './interiorText.js';
 import { describeCollapseEvent } from './collapseText.js';
+import { describeMechanismEvent } from './mechanismText.js';
 
 /**
  * The expedition line: "Expedition 2 · turn 14" (W06: no days or day parts;
@@ -53,6 +54,8 @@ export function describeEvent(e) {
   if (e.type === 'guardChallenged') return describeEnemyEvent(e);
   const fall = describeCollapseEvent(e); // a place coming down (systems/collapse.js)
   if (fall !== null) return fall;
+  const works = describeMechanismEvent(e); // gates, a winch, a sleeper (systems/mechanisms.js)
+  if (works !== null) return works;
   const cave = describeInteriorEvent(e); // inside a cave (systems/interior.js)
   if (cave !== null) return cave;
   const scene = describeSceneEvent(e);

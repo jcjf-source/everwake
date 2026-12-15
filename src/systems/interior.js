@@ -9,7 +9,7 @@
  *
  * `game.interior` is null on the map, or while inside:
  *
- *   { at, position, memory, opened, claimed, collapse }
+ *   { at, position, memory, opened, claimed, raised, woken, collapse }
  *
  *  - `at`: the cave's hex on the world map;
  *  - `position`: where the wanderer stands inside, a hex of the cave's own
@@ -20,6 +20,8 @@
  *    `{ chamber, event }` (`chamber` its index in the layout, `event` the
  *    scene it held, or null: a bare chamber, or one a shut door closed);
  *  - `claimed`: the nooks (alcoves, cells) whose find has been taken;
+ *  - `raised`: a ruin's gates are up; `woken`: a cave's sleeper was fought
+ *    (both systems/mechanisms.js). Raised gates are floor to `insideLayout`;
  *  - `collapse`: the place coming down behind the wanderer, or null
  *    (systems/collapse.js: `{ fallen, wait, ended }`). It begins once the
  *    heart has been walked into and its scene is done, in a place that
@@ -80,12 +82,12 @@
  *
  * The cave's layout is not saved: it is made again from the world's seed
  * and the site (`interiorLayout`), and the save notes the layout's version.
- * Saved as `{ version, at: [q, r], position: [q, r], memory, opened: [[chamber, event]], claimed: [nook], collapse: [fallen, wait, ended] | null }`,
+ * Saved as `{ version, at: [q, r], position: [q, r], memory, opened: [[chamber, event]], claimed: [nook], raised, woken, collapse: [fallen, wait, ended] | null }`,
  * or null on the map.
  *
  * Simulation only (no DOM).
  */
-import { caveInterior, ruinInterior, litFrom, CAVE_ROOMS, RUIN_ROOMS, INTERIOR_LAYOUT_VERSION } from '../world/interiorGen.js';
+import { caveInterior, ruinInterior, raisedLayout, litFrom, CAVE_ROOMS, RUIN_ROOMS, SCENE_NOOKS, INTERIOR_LAYOUT_VERSION } from '../world/interiorGen.js';
 import { createMapMemory, restoreMapMemory } from '../world/mapMemory.js';
 import { hexDistance, hexEquals, DIRECTIONS } from '../world/hex.js';
 import { INTERACT_REACH } from './pois.js';
@@ -94,6 +96,7 @@ import { hasTool } from './tools.js';
 import { takeItems, packFullEvent } from './inventory.js';
 import { settleWake } from './wake.js';
 import { isTriedDoor } from './script.js';
+import { noticing, openNook, sleeperFlees, mechanismsProblem } from './mechanisms.js';
 import { hashInts } from '../core/rng.js';
 import { EVENTS } from '../data/events.js';
 import {
@@ -158,11 +161,17 @@ export function interiorLayout(game, at) {
   return made.get(key);
 }
 
+/** The layout of the place `inside` (`game.interior`) is in, its gates as they are and nothing fallen: what the fall is reckoned on. */
+const groundOf = (game, inside) => {
+  const base = interiorLayout(game, inside.at);
+  return base && inside.raised ? raisedLayout(base) : base;
+};
+
 /**
- * The layout of the cave the wanderer is in, as it stands (with what has
- * fallen as rock: systems/collapse.js), or null on the map.
+ * The layout of the cave the wanderer is in, as it stands (its gates as they
+ * are, and what has fallen as rock: systems/collapse.js), or null on the map.
  */
-export const insideLayout = (game) => (game.interior ? collapsedLayout(interiorLayout(game, game.interior.at), game.interior.collapse) : null);
+export const insideLayout = (game) => (game.interior ? collapsedLayout(groundOf(game, game.interior), game.interior.collapse) : null);
 
 /**
  * Is the site `poi` walked into when it is used (systems/pois.js)? A cave
@@ -201,10 +210,18 @@ export function enterInterior(game, at) {
   const layout = interiorLayout(game, at);
   const memory = createMapMemory(layout.radius);
   const sight = sightInside(game, layout.kind);
-  memory.observeHexes(litFrom(layout, layout.mouth, sight), sight);
-  memory.markWalked(layout.mouth);
-  game.interior = { at: copy(at), position: copy(layout.mouth), memory, opened: [], claimed: [], collapse: null };
-  return { ok: true, events: [{ type: 'interiorEntered', ...placeOf(game, at), rooms: layout.rooms, sight, lantern: hasTool(game, 'lantern') }] };
+  game.interior = { at: copy(at), position: copy(layout.mouth), memory, opened: [], claimed: [], raised: false, woken: false, collapse: null };
+  const noticed = noticing(game, () => standInside(game, layout.mouth));
+  return { ok: true, events: [{ type: 'interiorEntered', ...placeOf(game, at), rooms: layout.rooms, sight, lantern: hasTool(game, 'lantern') }, ...noticed] };
+}
+
+/** Stand the wanderer on `to`, a hex of floor inside: they see from there, and it has been walked. */
+export function standInside(game, to) {
+  const inside = game.interior;
+  inside.position = copy(to);
+  const sight = sightInside(game);
+  inside.memory.observeHexes(litFrom(insideLayout(game), to, sight), sight);
+  inside.memory.markWalked(to);
 }
 
 /**
@@ -276,7 +293,8 @@ function claimNook(game, nook) {
 /**
  * Step to `to` (checked here too). Stepping into a chamber not yet opened
  * opens it (see the header): its scene is `game.scene` when this returns.
- * Stepping onto an unclaimed alcove or cell nook claims its find.
+ * Stepping onto an unclaimed alcove or cell nook claims its find, or opens
+ * the small scene of what is there (systems/mechanisms.js: a sleeper, a strongbox).
  * @returns {{ ok: true, chamber: number, first: boolean, events: object[] } | { ok: false, reason: string }}
  */
 export function interiorStep(game, to) {
@@ -290,15 +308,14 @@ export function interiorStep(game, to) {
   const layout = insideLayout(game);
   const chamber = layout.chamberAt(to);
   const first = chamber >= 0 && !inside.opened.some((o) => o.chamber === chamber);
-  const sight = sightInside(game);
-  inside.memory.observeHexes(litFrom(layout, to, sight), sight);
-  inside.memory.markWalked(to);
-  if (first) return { ok: true, chamber, first, events: [...fell.events, ...openChamber(game, chamber)] };
+  const noticed = noticing(game, () => standInside(game, to));
+  if (first) return { ok: true, chamber, first, events: [...fell.events, ...openChamber(game, chamber), ...noticed] };
   const nookIdx = layout.nookAt ? layout.nookAt(to) : -1;
   if (nookIdx >= 0 && !inside.claimed.includes(nookIdx)) {
-    return { ok: true, chamber, first: false, events: [...fell.events, ...claimNook(game, layout.nooks[nookIdx])] };
+    const nook = layout.nooks[nookIdx];
+    return { ok: true, chamber, first: false, events: [...fell.events, ...noticed, ...(SCENE_NOOKS.includes(nook.kind) ? openNook(game, nook) : claimNook(game, nook))] };
   }
-  return { ok: true, chamber, first: false, events: fell.events };
+  return { ok: true, chamber, first: false, events: [...fell.events, ...noticed] };
 }
 
 // ---------------------------------------------------------------- the place comes down (systems/collapse.js)
@@ -312,7 +329,7 @@ export function interiorStep(game, to) {
 function fallStep(game) {
   const inside = game.interior;
   const c = inside.collapse;
-  const base = interiorLayout(game, inside.at);
+  const base = groundOf(game, inside);
   if (!isFalling(base, c)) return { caught: false, events: [] };
   const was = c.fallen;
   const before = { nooks: nooksOf(game).filter((n) => n.lost).length, chambers: chambersOf(game).filter((x) => x.lost).length };
@@ -340,7 +357,7 @@ function fallStep(game) {
  */
 function catchWanderer(game) {
   const inside = game.interior;
-  const base = interiorLayout(game, inside.at);
+  const base = groundOf(game, inside);
   const c = inside.collapse;
   const p = game.player;
   const damage = collapseHarm(p);
@@ -349,11 +366,7 @@ function catchWanderer(game) {
   // Not into a chamber not yet opened: being thrown is not walking in.
   const unopened = (h) => { const i = base.chamberAt(h); return i >= 0 && !inside.opened.some((o) => o.chamber === i); };
   const to = throwClear(base, c, inside.position, unopened);
-  inside.position = to;
-  const layout = insideLayout(game);
-  const sight = sightInside(game);
-  inside.memory.observeHexes(litFrom(layout, to, sight), sight);
-  inside.memory.markWalked(to);
+  standInside(game, to);
   return [{ type: 'collapseCaught', ...placeOf(game, inside.at), kind: base.kind, damage, health: p.health, maxHealth: p.maxHealth, to: copy(to) }];
 }
 
@@ -369,7 +382,7 @@ function catchWanderer(game) {
 export function collapseAfter(game, { turn = false } = {}) {
   const inside = game.interior;
   if (!inside || game.battle || game.scene) return [];
-  const base = interiorLayout(game, inside.at);
+  const base = groundOf(game, inside);
   if (inside.collapse) return turn ? fallStep(game).events : [];
   const heart = heartOf(base);
   if (!heart.hexes.some(inside.memory.isWalked) || !fallsAt(game.world.seedNumber, base, inside.at)) return [];
@@ -378,7 +391,7 @@ export function collapseAfter(game, { turn = false } = {}) {
     type: 'collapseBegins', ...placeOf(game, inside.at), kind: base.kind,
     wait: inside.collapse.wait, lead: COLLAPSE.lead, rings: ringsOf(base).last + 1,
     steps: walkSteps(insideLayout(game), inside.position, base.mouth),
-  }];
+  }, ...sleeperFlees(game)];
 }
 
 /** Steps along the floor of `layout` from `a` to `b` (Infinity if there is no way). */
@@ -412,7 +425,7 @@ function walkSteps(layout, a, b) {
 export function collapseOf(game) {
   const inside = game.interior;
   if (!inside?.collapse) return null;
-  const base = interiorLayout(game, inside.at);
+  const base = groundOf(game, inside);
   const c = inside.collapse;
   const falling = isFalling(base, c);
   // Steps that take the wanderer no further from the heart they can still afford (null: safe, at the mouth or once it stops).
@@ -486,7 +499,7 @@ export function leaveInterior(game) {
   const c = inside.collapse;
   // Out ahead of a fall still coming down: the place is behind you, and you are the last to see it.
   const escaped = c && !c.ended
-    ? [{ type: 'collapseEscaped', ...placeOf(game, inside.at), kind: insideLayout(game).kind, fallen: fallenOf(interiorLayout(game, inside.at), c).length }]
+    ? [{ type: 'collapseEscaped', ...placeOf(game, inside.at), kind: insideLayout(game).kind, fallen: fallenOf(groundOf(game, inside), c).length }]
     : [];
   return { ok: true, events: [...escaped, ...putOutOfInterior(game)] };
 }
@@ -534,7 +547,7 @@ export function chambersOf(game) {
   const seen = inside.opened.map((o) => o.event).filter((id) => id !== null);
   const firstEvent = !inside.opened.length ? siteEventOf(game, poi) : null;
   const previewSeen = !inside.opened.length && firstEvent ? [firstEvent] : seen;
-  const base = interiorLayout(game, inside.at);
+  const base = groundOf(game, inside);
   return layout.chambers.map((c) => {
     const o = inside.opened.find((x) => x.chamber === c.index);
     // A chamber not opened whose floor has all come down is lost (`lost`): there is no walking into it.
@@ -569,7 +582,7 @@ export function nooksOf(game) {
   if (!inside) return [];
   const layout = insideLayout(game);
   const claimed = inside.claimed ?? [];
-  const base = interiorLayout(game, inside.at);
+  const base = groundOf(game, inside);
   // A nook not claimed that the fall has buried is lost (`lost`).
   return (layout.nooks ?? []).map((n) => {
     const lost = !claimed.includes(n.index) && isFallen(base, inside.collapse, n.at);
@@ -589,6 +602,8 @@ export function serializeInterior(interior) {
     memory: interior.memory.serialize(),
     opened: interior.opened.map((o) => [o.chamber, o.event]),
     claimed: [...(interior.claimed ?? [])],
+    raised: !!interior.raised,
+    woken: !!interior.woken,
     collapse: interior.collapse ? [interior.collapse.fallen, interior.collapse.wait, interior.collapse.ended ? 1 : 0] : null,
   };
 }
@@ -600,13 +615,14 @@ export function serializeInterior(interior) {
  * @returns {{ ok: true, interior: object | null } | { ok: false, error: string }}
  */
 export function restoreInterior(saved, game) {
-  if (saved === null) return { ok: true, interior: null };
   const fail = (error) => ({ ok: false, error });
+  if (saved === null) return game.scene?.nook === undefined ? { ok: true, interior: null } : fail('a scene of a cave or a ruin is under way outside it');
   if (!isPlain(saved)) return fail('the cave the wanderer is in is malformed');
   if (saved.version !== INTERIOR_LAYOUT_VERSION) return fail('the save was made inside a cave that is laid out differently now');
   if (!isPair(saved.at) || !isPair(saved.position)) return fail('the cave the wanderer is in is malformed');
   const at = { q: saved.at[0], r: saved.at[1] };
-  const layout = interiorLayout(game, at);
+  if (typeof saved.raised !== 'boolean' || typeof saved.woken !== 'boolean') return fail('the save does not say how the cave’s gates or its sleeper stand');
+  const layout = groundOf(game, { at, raised: saved.raised });
   if (!layout) return fail('the wanderer is inside a cave that is not there');
   if (game.expedition?.status !== 'active') return fail('the wanderer is inside a cave between expeditions');
   if (hexDistance(game.player.position, at) > INTERACT_REACH) return fail('the wanderer is inside a cave out of reach');
@@ -667,7 +683,10 @@ export function restoreInterior(saved, game) {
     collapse = { fallen, wait, ended: ended === 1 };
     if (isFallen(layout, collapse, position)) return fail('the wanderer stands in the rubble');
   }
+  const interior = { at, position, memory: m, opened, claimed, raised: saved.raised, woken: saved.woken, collapse };
+  const misfit = mechanismsProblem({ ...game, interior });
+  if (misfit) return fail(misfit);
   const sight = sightInside(game, layout.kind);
   m.showHexes(litFrom(collapsedLayout(layout, collapse), position, sight), sight);
-  return { ok: true, interior: { at, position, memory: m, opened, claimed, collapse } };
+  return { ok: true, interior };
 }

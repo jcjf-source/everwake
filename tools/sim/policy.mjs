@@ -7,6 +7,8 @@
  * game as it is. Deterministic: no randomness of its own.
  */
 import { insideLayout, chambersOf, collapseOf, isWalkedInto } from '../../src/systems/interior.js';
+import { checkWinch, mechanismsOf } from '../../src/systems/mechanisms.js';
+import { ringsOf } from '../../src/systems/collapse.js';
 import { findPath } from '../../src/world/pathfinding.js';
 import { DIRECTIONS, hexDistance, hexEquals, hexKey, hexNeighbor } from '../../src/world/hex.js';
 import { TERRAIN } from '../../src/data/terrain.js';
@@ -524,8 +526,45 @@ export function createExplorer(strategy, { goal = null } = {}) {
 
 // ---------------------------------------------------------------- inside a cave
 
+/** The insides whose sleeper the sim has looked at and let lie (`sceneChoice`): it does not go back to ask again. */
+const letLie = new WeakSet();
+
 /**
- * The sim's move inside a cave (systems/interior.js): a step towards the
+ * Would the way `path` (hexes, the first where the wanderer stands) stay ahead of the fall under way? Each step
+ * brings a ring down once the wait is out (systems/collapse.js).
+ */
+function aheadOfFall(game, path) {
+  const c = game.interior.collapse;
+  const rings = ringsOf(insideLayout({ ...game, interior: { ...game.interior, collapse: null } }));
+  return path.every((h, n) => n === 0 || n === path.length - 1 || rings.of(h) >= c.fallen + Math.max(0, n - c.wait));
+}
+
+/**
+ * The sim's way to what stands beside the rooms (systems/mechanisms.js), or null: a winch it has seen, as soon as its
+ * room is done with; the strongbox once the gates are up; a sleeper it has seen and not let lie.
+ */
+function besideTheRooms(game, wayTo) {
+  const works = mechanismsOf(game);
+  const known = game.interior.memory.isKnown;
+  const share = game.player.health / game.player.maxHealth;
+  if (checkWinch(game).ok && share >= 0.5) return { type: 'turnWinch' };
+  const { winch, sleeper } = works;
+  const layout = insideLayout(game);
+  const targets = [];
+  if (winch && !works.raised && share >= 0.5 && known(winch.at) && game.interior.opened.some((o) => o.chamber === winch.room)) targets.push(winch.at);
+  if (works.raised && works.strongbox && !works.strongboxTaken) targets.push(works.strongbox);
+  if (sleeper?.find && known(sleeper.at) && (sleeper.state === 'fled' || (share >= 0.6 && !letLie.has(game.interior)))) targets.push(sleeper.at);
+  for (const to of targets) {
+    if (!layout.isWalkable(to)) continue;
+    const way = wayTo(to);
+    if (way.length > 1) return { type: 'interiorMove', to: way[1] };
+  }
+  return null;
+}
+
+/**
+ * The sim's move inside a cave (systems/interior.js): what stands beside
+ * the rooms first (`besideTheRooms`), then a step towards the
  * nearest chamber not yet opened while in good health (as it takes the way
  * on: `sceneChoice`), else a step back towards the mouth, and out from it.
  */
@@ -533,14 +572,23 @@ export function interiorChoice(game) {
   const layout = insideLayout(game);
   const from = game.interior.position;
   const costOf = (h) => (layout.isWalkable(h) ? 1 : Infinity);
-  const wayTo = (to) => findPath(from, to, { costOf }).path;
+  const wayTo = (to) => findPath(from, to, { costOf }).path ?? []; // (empty: no way there, as past a fall)
   // The place coming down (systems/collapse.js): straight for the mouth, never deeper.
   if (collapseOf(game)?.falling) {
     const out = wayTo(layout.mouth);
+    // What a sleeper left as it fled, if there are the steps to spare for it.
+    const s = mechanismsOf(game).sleeper;
+    if (s?.find && game.interior.memory.isKnown(s.at) && layout.isWalkable(s.at)) {
+      const there = wayTo(s.at);
+      const back = findPath(s.at, layout.mouth, { costOf }).path ?? [];
+      if (there.length > 1 && back.length > 1 && aheadOfFall(game, [...there, ...back.slice(1)])) return { type: 'interiorMove', to: there[1] };
+    }
     if (out.length > 1) return { type: 'interiorMove', to: out[1] };
     // Cut off from the mouth: wait for it (being caught throws the wanderer clear).
     return hexEquals(from, layout.mouth) ? { type: 'interiorLeave' } : { type: 'wait' };
   }
+  const aside = besideTheRooms(game, wayTo);
+  if (aside) return aside;
   const on = game.player.health >= 0.6 * game.player.maxHealth
     // (A chamber part-buried by a fall that has stopped is walked to by what still stands of it; one buried whole is lost.)
     ? chambersOf(game).filter((c) => !c.opened && !c.lost)
@@ -551,6 +599,26 @@ export function interiorChoice(game) {
 }
 
 // ---------------------------------------------------------------- site scenes (W03)
+
+/**
+ * The option the sim takes over a sleeper or a strongbox (data/events/inside.js), or null in any other scene. Hurt, it
+ * lets a sleeper lie. The cautious one only tries a boar, and breaks a box open while the Wake is low; the
+ * rusher, in good health, sets on anything but a bear; the rest take the odds.
+ */
+function nookChoice(game, strategy) {
+  const s = game.scene;
+  if (s?.nook === undefined || s.stage !== 'choose') return null;
+  const choose = (option) => ({ type: 'eventChoose', option });
+  if (s.id === 'ruinsStrongbox') return choose(strategy && game.expedition.wake >= strategy.turnAt - strategy.leaveAt ? 1 : 0);
+  const sleeper = mechanismsOf(game).sleeper;
+  if (sleeper?.state !== 'asleep') return choose(0);
+  const share = game.player.health / game.player.maxHealth;
+  if (share < 0.6 || (strategy?.id === 'cautious' && sleeper.beast !== 'boar')) {
+    letLie.add(game.interior);
+    return choose(2);
+  }
+  return choose(strategy?.rush && share >= 0.8 && sleeper.beast !== 'bear' ? 1 : 0);
+}
 
 /**
  * The option the sim takes in a site's scene: the first it can take that
@@ -564,6 +632,8 @@ export function interiorChoice(game) {
  * unless the site holds something the Workshop wants.
  */
 export function sceneChoice(game, { mastery = true, strategy = null } = {}) {
+  const beside = nookChoice(game, strategy);
+  if (beside) return beside;
   // A mastery pick (systems/deck.js): the first technique offered, or none when the run is played without mastery.
   if (scenePick(game)?.pool === 'master') {
     if (!mastery) return { type: 'eventPick', choice: null };

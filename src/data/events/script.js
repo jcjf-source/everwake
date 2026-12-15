@@ -42,7 +42,7 @@ export const SCRIPT_EVENTS = Object.freeze([
     'Behind the fallen stones, a door of one fitted slab, with no handle, no hinge and no keyhole. Over the lintel a single mark is cut: {ring}. At the height of your mouth, three shallow hollows, worn smooth, as if by breath.'),
   door('caveWardenDoor', ['cave'], 'The door at the back of the cave',
     'A cave that ends in worked stone.',
-    'The cave ends in a wall too flat to be the hill’s own. One mark is cut above it: {ring}. Below, three shallow hollows in a row, each the size of a spoken word.'),
+    'The rock ends here in a wall too flat to be the hill’s own. One mark is cut above it: {ring}. Below, three shallow hollows in a row, each the size of a spoken word.'),
   {
     id: 'shrineInscribedRing',
     title: 'The ringed stone',
