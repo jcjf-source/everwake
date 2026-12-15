@@ -1859,6 +1859,29 @@ button.wake-bar__home:disabled::after { content: none; }
 .event-dialog .pack-message:empty { display: none; }
 .event-options[data-pick] > li { display: flex; }
 .event-options__skip { grid-column: 1 / -1; }
+/* A charged card found with the pouch full: it stands over the cards it could take the place of (ui/eventPanel.js foundRow). */
+.event-options[data-pick] > .event-found {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  text-align: left;
+}
+/* Its picture and name alone: what it does is in the words beside it. */
+.event-dialog .event-options .event-found .battle-card { --card-w: 6.4rem; position: relative; inset: auto; flex: none; width: var(--card-w); height: var(--card-w); grid-template-rows: minmax(0, 1fr); margin: 0; transform: none; }
+.event-found .battle-card__art { border-radius: inherit; }
+.event-found .battle-card__name { bottom: calc(var(--card-w) * 0.07); }
+.event-found .battle-card__about { display: none; }
+.event-found__words { display: flex; flex-direction: column; gap: 0.25rem; }
+.event-found .event-pick__tag { color: var(--gold); }
+.event-found .event-option__label { font-size: var(--fs-l); }
+.event-found__detail { color: var(--fog); font-size: var(--fs-m); line-height: 1.35; }
+/* The cards carried are a little smaller here, and say what they do on their faces, so the way to leave the new one is on the screen too. */
+@media (min-width: 621px) and (min-height: 501px) {
+  .event-options:has(.event-found) .event-pick .battle-card { --card-w: min(9rem, calc((100vw - 14rem) / 4)); }
+  .event-options:has(.event-found) .event-pick .event-option__risk { display: none; }
+  .event-options:has(.event-found) .event-pick .event-option__label { font-size: var(--fs-l); }
+}
 .event-pick {
   --kind: var(--gold);
   flex-direction: column;

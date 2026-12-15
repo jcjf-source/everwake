@@ -32,6 +32,7 @@ export const STARTING_KIT = Object.freeze({
  * health. `maxHealth` includes the Survivor upgrade (systems/expedition.js
  * passes it); `inventory` is what they carry, the starting kit by default;
  * `pouch` the charged battle cards (G11, systems/pouch.js), empty by default;
+ * `spare` found cards waiting for room in it (absent when none);
  * `relics` the relics carried (W04, systems/relics.js), none by default;
  * `deck` the run deck (systems/deck.js), empty unless a save restores one;
  * `background` the gift taken on at setting out (data/wanderer.js; null: none).
@@ -40,7 +41,7 @@ export const STARTING_KIT = Object.freeze({
  *   relics?: { id: string, slotted: boolean }[], background?: string | null }} [opts]
  */
 export function createPlayer(position, {
-  maxHealth = PLAYER_BASE.maxHealth, inventory = createInventory(STARTING_KIT), pouch = [], relics = [], deck = null, background = null,
+  maxHealth = PLAYER_BASE.maxHealth, inventory = createInventory(STARTING_KIT), pouch = [], spare = [], relics = [], deck = null, background = null,
 } = {}) {
   return {
     position: { q: position.q, r: position.r },
@@ -49,6 +50,7 @@ export function createPlayer(position, {
     maxHealth,
     inventory,
     pouch: pouch.map((c) => ({ id: c.id, charges: c.charges })),
+    ...(spare.length ? { spare: spare.map((c) => ({ id: c.id, charges: c.charges })) } : {}),
     relics: relics.map((r) => ({ id: r.id, slotted: r.slotted })),
     // The run deck (systems/deck.js): what this expedition has added to, honed in and cut from the gear's cards.
     deck: {

@@ -43,7 +43,7 @@ import {
 import { checkReturn, returnHome, tierEnteredEvent } from '../systems/expedition.js';
 import { chargeOf, payCharge } from '../systems/wake.js';
 import { bandSpawns } from '../systems/bands.js';
-import { checkDropCard, dropCard } from '../systems/pouch.js';
+import { checkDropCard, dropCard, checkSwapCard, swapCard } from '../systems/pouch.js';
 import { checkChoose, chooseOption, checkPick, pickReward } from '../systems/sites.js';
 import { checkSlotRelic, slotRelic } from '../systems/relics.js';
 import { checkProbe, probe } from '../systems/anomalies.js';
@@ -298,9 +298,26 @@ export const ACTIONS = Object.freeze({
    */
   dropCard: Object.freeze({
     cost: 0,
+    keepsSpare: true,
     interior: true,
     validate: (game, action) => checkDropCard(game, action.index, action.card),
     apply: (game, action) => ({ events: dropCard(game, action.index) }),
+  }),
+  /**
+   * A charged card was found with the pouch full (systems/pouch.js
+   * `spareOffer`): put it in the place of the one at `index`, or leave it
+   * (`index: null`): `{ type: 'swapCard', index, card, out }` (`card` and
+   * `out`: the ids of the two, so a stale button cannot swap others). Not a
+   * turn, like dropping one; taken during a scene too, as the find may be a
+   * scene's. Any action not marked `keepsSpare`, or a scene's or a battle's
+   * own, walks away from the card (core/game.js).
+   */
+  swapCard: Object.freeze({
+    cost: 0,
+    scene: true,
+    interior: true,
+    validate: (game, action) => checkSwapCard(game, action.index, action.card, action.out),
+    apply: (game, action) => ({ events: swapCard(game, action.index) }),
   }),
   /**
    * Take option `option` of the scene in front of the player (W03,
@@ -336,6 +353,7 @@ export const ACTIONS = Object.freeze({
    */
   slotRelic: Object.freeze({
     cost: 0,
+    keepsSpare: true,
     interior: true,
     validate: (game, action) => checkSlotRelic(game, action.index, action.relic, action.slotted),
     apply: (game, action) => ({ events: slotRelic(game, action.index, action.slotted) }),

@@ -10,7 +10,7 @@
  *     changes:    worldChanges.js serialize (spent nodes, used places, site events)
  *     journal:    journal.js serialize
  *     enemies:    enemies.js serialize (position, health, mode per spawn; transient enemies)
- *     player:     { position, health, maxHealth, background (format 32: data/wanderer.js), inventory: { items, equipped }, pouch: [{ id, charges }], relics: [{ id, slotted }],
+ *     player:     { position, health, maxHealth, background (format 32: data/wanderer.js), inventory: { items, equipped }, pouch: [{ id, charges }], spare? (found cards waiting for room, the same), relics: [{ id, slotted }],
  *                   deck: { techniques: [id], honed: [id], cut: { id: n } } (the run deck, format 21: systems/deck.js) }
  *     expedition: { number, status, startTurn, knownAtStart, tally, wake, wakeCarry, hurtCarry, waiting? (a new game not yet set out),
  *                   travelCarry, travelChecks, travelMet } (the travel state since W07, format 14)
@@ -74,7 +74,7 @@ import { sightRadiusOf } from './expedition.js';
 import { LOG_LIMIT } from '../core/game.js';
 import { restoreBattle } from './battle.js';
 import { battleFitProblem } from './battleFlow.js';
-import { pouchProblem } from './pouch.js';
+import { pouchProblem, spareProblem } from './pouch.js';
 import { CHARGED_CARD_IDS } from '../data/battleCards.js';
 import { blueprintsProblem } from './blueprints.js';
 import { deckProblem, techniquesProblem, masteredProblem, honedMasteryProblem, secondNatureProblem } from './deck.js';
@@ -132,6 +132,7 @@ export function serializeGame(game, { savedAt = new Date().toISOString() } = {})
       position: copyHex(p.position), health: p.health, maxHealth: p.maxHealth, background: p.background ?? null,
       inventory: { items: { ...p.inventory.items }, equipped: { ...p.inventory.equipped } },
       pouch: (p.pouch ?? []).map((c) => ({ id: c.id, charges: c.charges })),
+      ...(p.spare?.length ? { spare: p.spare.map((c) => ({ id: c.id, charges: c.charges })) } : {}),
       relics: (p.relics ?? []).map((r) => ({ id: r.id, slotted: r.slotted })),
       deck: { techniques: [...(p.deck?.techniques ?? [])], honed: [...(p.deck?.honed ?? [])], cut: { ...(p.deck?.cut ?? {}) } },
     },
@@ -275,7 +276,7 @@ function playerProblem(p, ground, pouchCapacity, relicSlots) {
   if (!isInt(p.maxHealth, 1)) return 'player maximum health must be at least 1';
   if (!isInt(p.health, 1, p.maxHealth)) return 'player health is impossible';
   if (p.background !== null && !Object.hasOwn(BACKGROUND_BY_ID, p.background)) return `unknown background ${p.background}`;
-  return pouchProblem(p.pouch, pouchCapacity) ?? relicsProblem(p.relics, relicSlots) ?? deckProblem(p.deck) ?? packProblem(p.inventory, 'pack');
+  return pouchProblem(p.pouch, pouchCapacity) ?? spareProblem(p.spare, p.pouch, pouchCapacity) ?? relicsProblem(p.relics, relicSlots) ?? deckProblem(p.deck) ?? packProblem(p.inventory, 'pack');
 }
 
 function logProblem(log) {
@@ -358,6 +359,7 @@ function restore(data, radius, makeWorld) {
   const player = createPlayer(pos, {
     maxHealth: data.player.maxHealth,
     pouch: data.player.pouch,
+    spare: data.player.spare,
     relics: data.player.relics,
     deck: data.player.deck,
     background: data.player.background,

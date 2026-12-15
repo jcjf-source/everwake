@@ -43,6 +43,7 @@ import { createEnemies } from '../systems/enemies.js';
 import { createProgress, insightFor } from '../systems/progression.js';
 import { questsIn } from '../systems/quests.js';
 import { collapseAfter } from '../systems/interior.js';
+import { leaveSpare } from '../systems/pouch.js';
 import {
   createExpedition, recordTurn, beginExpedition, checkSetOut, sightRadiusOf, maxHealthOf,
 } from '../systems/expedition.js';
@@ -148,6 +149,8 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
       // 2. apply (the action's own events come first)
       const from = { q: game.player.position.q, r: game.player.position.r };
       const inside = !!game.interior; // (a turn that goes into a cave is a turn on the map; one that comes out, a turn inside)
+      // (A found card waiting for room in the pouch is walked away from, unless the scene, the fight or the pack is what goes on.)
+      if (!v.def.scene && !v.def.battle && !v.def.keepsSpare) leaveSpare(game);
       const applied = v.def.apply(game, action);
       const events = applied?.events ? [...applied.events] : [];
       // A place coming down (systems/interior.js collapseAfter): it begins once a heart's scene is done, and a

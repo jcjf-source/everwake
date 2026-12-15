@@ -37,11 +37,11 @@ export function pouchRows(pouch) {
 /**
  * A found charged card (G12): "You find a Fire Flask (1 use) · into your
  * pouch", or, with the pouch full, "You find a Fire Flask · your pouch is
- * full, so you leave it" (standing decision 20).
+ * full" (what makes way for it is asked next: ui/eventText.js swapView).
  */
 export function describeCardFound(e) {
   const a = withArticle(battleCardDef(e.card)?.name ?? e.card);
-  return e.left ? `You find ${a} · your pouch is full, so you leave it` : `You find ${a} (${describeUses(e.charges)}) · into your pouch`;
+  return e.left ? `You find ${a} · your pouch is full` : `You find ${a} (${describeUses(e.charges)}) · into your pouch`;
 }
 
 /** "Deck · 10 cards". */
@@ -131,6 +131,8 @@ export function describePouchEvent(e) {
   switch (e.type) {
     case 'cardDropped': return `You drop ${chargedName(e.card, e.charges)}`;
     case 'cardFound': return describeCardFound(e);
+    case 'cardSwapped': return e.out ? `You swap ${chargedName(e.out, e.outCharges)} for ${chargedName(e.card, e.charges)}` : `${chargedName(e.card, e.charges)} goes into your pouch: there is room now`;
+    case 'cardLeft': return `You leave the ${battleCardDef(e.card)?.name ?? e.card}`;
     default: return null;
   }
 }
@@ -139,6 +141,7 @@ export function describePouchEvent(e) {
 export function describePouchRefused(reason) {
   switch (reason) {
     case 'noCard': return 'That card is not in your pouch';
+    case 'noSpare': return 'That card is no longer there to take';
     case 'inBattle': return 'Not during a battle';
     case 'noExpedition': return 'Set out first';
     default: return `You cannot drop that (${reason})`;

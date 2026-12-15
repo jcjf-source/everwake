@@ -20,7 +20,7 @@ import { rollLootCard } from '../src/world/enemyPlacement.js';
 import { tierOf, tierIndexOf, TIER_IDS } from '../src/world/tiers.js';
 import { createGame, createTurnSystem, setOut } from '../src/core/game.js';
 import { createCombatReactions } from '../src/systems/battleFlow.js';
-import { addCard, pouchList, findCard } from '../src/systems/pouch.js';
+import { addCard, pouchList, findCard, spareOffer } from '../src/systems/pouch.js';
 import { learnableBlueprints, pickBlueprint, blueprintsProblem } from '../src/systems/blueprints.js';
 import { finishExpedition, lastReport } from '../src/systems/expedition.js';
 import { restoreGame, SAVE_VERSION, serializeGame } from '../src/systems/persistence.js';
@@ -28,6 +28,7 @@ import { restoreJournal } from '../src/systems/journal.js';
 import { reportRows } from '../src/ui/expeditionText.js';
 import { journalText, describeInteracted } from '../src/ui/poiText.js';
 import { describeEvent } from '../src/ui/clockText.js';
+import { swapView } from '../src/ui/eventText.js';
 import { asciiGame } from './helpers/asciiMap.js';
 import { winBattle } from './helpers/battle.js';
 
@@ -135,11 +136,75 @@ test('a full pouch leaves the found card behind, and says so', () => {
   assert.deepEqual(pouchList(game), before, 'the pouch is unchanged');
   assert.deepEqual(game.expedition.tally.cardsLeft, { [id]: 1 });
   assert.deepEqual(game.expedition.tally.cardsFound, {});
-  assert.equal(describeEvent({ type: 'cardFound', card: 'fireFlask', charges: 1, left: true }), 'You find a Fire Flask · your pouch is full, so you leave it');
+  assert.equal(describeEvent({ type: 'cardFound', card: 'fireFlask', charges: 1, left: true }), 'You find a Fire Flask · your pouch is full');
   // The same place in another game gives the same card: it is part of the world.
   const again = setup();
   besides(again.game, cardPoi);
   assert.equal(interact(again.turns, again.game, cardPoi).events[1].card, id);
+});
+
+/** A game that has just found the card of `cardPoi` with its pouch full of Smoke Bombs. */
+function foundFull() {
+  const s = setup();
+  while (addCard(s.game, 'smokeBomb').ok);
+  besides(s.game, cardPoi);
+  interact(s.turns, s.game, cardPoi);
+  return { ...s, id: entryOf(cardPoi).card };
+}
+
+test('a card found with the pouch full can take the place of one carried: not a turn, and it counts as found', () => {
+  const { game, turns, id } = foundFull();
+  const charges = BATTLE_CARDS[id].charges;
+  assert.deepEqual(spareOffer(game), { id, charges });
+  const size = pouchList(game).length;
+  const turn = game.clock.turn;
+  assert.equal(turns.perform(game, { type: 'swapCard', index: 1, card: id, out: 'whirlwind' }).reason, 'noCard', 'a stale button');
+  assert.equal(turns.perform(game, { type: 'swapCard', index: size, card: id }).reason, 'noCard');
+  assert.equal(turns.perform(game, { type: 'swapCard', index: 1, card: 'nothing' }).reason, 'noSpare');
+  const r = turns.perform(game, { type: 'swapCard', index: 1, card: id, out: 'smokeBomb' });
+  assert.equal(r.ok, true, r.reason);
+  assert.deepEqual(r.events[0], { type: 'cardSwapped', card: id, charges, out: 'smokeBomb', outCharges: BATTLE_CARDS.smokeBomb.charges });
+  assert.match(describeEvent(r.events[0]), /^You swap Smoke Bomb · \d uses? for /);
+  assert.deepEqual(pouchList(game)[1], { id, charges });
+  assert.equal(pouchList(game).length, size);
+  assert.equal(game.clock.turn, turn);
+  assert.equal(spareOffer(game), null);
+  assert.deepEqual(game.expedition.tally.cardsFound, { [id]: 1 });
+  assert.deepEqual(game.expedition.tally.cardsLeft, {});
+  assert.equal(turns.perform(game, { type: 'swapCard', index: 0 }).reason, 'noSpare', 'once only');
+});
+
+test('the found card can be left, and is walked away from by going on; dropping one makes room for it', () => {
+  const a = foundFull();
+  const before = pouchList(a.game);
+  assert.deepEqual(a.turns.perform(a.game, { type: 'swapCard', index: null, card: a.id }).events[0].type, 'cardLeft');
+  assert.deepEqual(pouchList(a.game), before);
+  assert.deepEqual(a.game.expedition.tally.cardsLeft, { [a.id]: 1 });
+  const b = foundFull();
+  assert.equal(b.turns.perform(b.game, { type: 'wait' }).ok, true);
+  assert.equal(b.game.player.spare, undefined);
+  const c = foundFull();
+  c.turns.perform(c.game, { type: 'dropCard', index: 0, card: 'smokeBomb' });
+  assert.equal(pouchList(c.game).at(-1).id, c.id);
+  assert.equal(c.game.player.spare, undefined);
+});
+
+test('a card waiting for room is saved with the game; one beside a pouch with room is refused', () => {
+  const { game, id } = foundFull();
+  const save = JSON.parse(JSON.stringify(serializeGame(game)));
+  const back = restoreGame(save, { radius: game.world.radius, makeWorld: () => game.world });
+  assert.equal(back.ok, true, back.error);
+  assert.equal(spareOffer(back.game).id, id);
+  save.player.pouch.pop();
+  assert.equal(restoreGame(save, { radius: game.world.radius, makeWorld: () => game.world }).ok, false);
+});
+
+test('the swap is shown as a pick: the cards carried to leave, and the new one to leave instead', () => {
+  const { game, id } = foundFull();
+  const v = swapView(spareOffer(game), pouchList(game));
+  assert.equal(v.choices.length, pouchList(game).length);
+  assert.equal(v.found.card.id, id);
+  assert.equal(v.skip.text, `Leave the ${BATTLE_CARDS[id].name}`);
 });
 
 test('an enemy carrying a card drops it into the pouch when it falls in battle', () => {

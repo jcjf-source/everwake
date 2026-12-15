@@ -18,8 +18,16 @@
  * - Dropping a card is the `dropCard` pipeline action (core/actions.js,
  *   cost 0): logged and saved, but not a turn.
  * - Cards come from loot (G12, `findCard`: POI finds and enemy loot; a full
- *   pouch leaves the card behind) and from crafting at the sanctuary (G13,
+ *   pouch offers a swap, below) and from crafting at the sanctuary (G13,
  *   systems/crafting.js).
+ *
+ * **A card found with the pouch full** waits in `game.player.spare` (the
+ * same shape as the pouch; absent when there is none) for the player to say
+ * what makes way for it: the `swapCard` action (cost 0) puts it in the place
+ * of one carried, or leaves it. It waits through the rest of a scene or a
+ * fight, and goes straight in if either makes room (`takeSpare`); any other
+ * action walks away from it (core/game.js `leaveSpare`). So while a card
+ * waits, the pouch is full.
  *
  * Simulation only (no DOM).
  */
@@ -91,29 +99,85 @@ export function removeCard(game, index) {
   return pouchOf(game).splice(index, 1)[0];
 }
 
-/** The `dropCard` action's effect (checked): `[{ type: 'cardDropped', card, charges, index }]`. */
+/** The `dropCard` action's effect (checked): `[{ type: 'cardDropped', card, charges, index }]` (and what waited for room goes in). */
 export function dropCard(game, index) {
   const c = removeCard(game, index);
-  return [{ type: 'cardDropped', card: c.id, charges: c.charges, index }];
+  return [{ type: 'cardDropped', card: c.id, charges: c.charges, index }, ...takeSpare(game)];
+}
+
+/** The found card waiting for room in a full pouch, `{ id, charges }`, or null (none, or not to be answered now: a fight is on). */
+export function spareOffer(game) {
+  if (game.battle || game.expedition?.status !== 'active') return null;
+  const c = game.player.spare?.[0];
+  return c ? { id: c.id, charges: c.charges } : null;
+}
+
+/** Take the first waiting card off the list. */
+function shiftSpare(game) {
+  const c = game.player.spare.shift();
+  if (!game.player.spare.length) delete game.player.spare;
+  return c;
+}
+
+/**
+ * May the waiting card be put in the place of the pouch card at `index`, or
+ * left (`index: null`)? `card` and `out`, if given, must be the ids of the
+ * waiting card and the one making way (a stale button names what it showed).
+ * Refusals: `noSpare`, `noCard`.
+ */
+export function checkSwapCard(game, index, card, out) {
+  const spare = spareOffer(game);
+  if (!spare || (card !== undefined && card !== spare.id)) return { ok: false, reason: 'noSpare' };
+  return index === null ? { ok: true } : checkDropCard(game, index, out);
+}
+
+/**
+ * The `swapCard` action's effect (checked): a `cardSwapped { card, charges,
+ * out, outCharges }` event, the new card standing where the old one did, or
+ * `cardLeft { card, charges }`.
+ */
+export function swapCard(game, index) {
+  const c = shiftSpare(game);
+  if (index === null) return [{ type: 'cardLeft', card: c.id, charges: c.charges }];
+  const [out] = pouchOf(game).splice(index, 1, c);
+  return [{ type: 'cardSwapped', card: c.id, charges: c.charges, out: out.id, outCharges: out.charges }];
+}
+
+/** Cards waiting go into the pouch while there is room (a fight spent one, or one was dropped): a `cardSwapped` event each, with no `out`. */
+export function takeSpare(game) {
+  const events = [];
+  while (game.player.spare?.length && pouchOf(game).length < pouchCapacityOf(game)) {
+    const c = shiftSpare(game);
+    pouchOf(game).push(c);
+    events.push({ type: 'cardSwapped', card: c.id, charges: c.charges });
+  }
+  return events;
+}
+
+/** Walk away from any card still waiting (its find already said it was left). */
+export function leaveSpare(game) {
+  delete game.player.spare;
 }
 
 /**
  * A charged card found in the world (G12, standing decision 20): it goes into
- * the pouch at full charges, or is left behind if the pouch is full.
+ * the pouch at full charges, or waits for a swap if the pouch is full.
  * `where` adds context to the event (`at`, and the POI or enemy it came
  * from). Returns the `cardFound { card, charges, left?, …where }` event
- * (`left: true` when it was left behind).
+ * (`left: true` when the pouch was full: it is left unless swapped in).
  */
 export function findCard(game, id, where = {}) {
   // W04: an Ember Tooth slotted gives a found card more charges than a new one has.
   const charges = Math.min(chargeCapOf(id), maxChargesOf(id) + relicRule(game, 'extraCharge'));
   const r = addCard(game, id, charges);
   if (!r.ok && r.reason !== 'full') throw new Error(`findCard: ${id} cannot go in the pouch (${r.reason})`);
+  if (!r.ok) (game.player.spare ??= []).push({ id, charges });
   return { type: 'cardFound', card: id, charges, ...(r.ok ? {} : { left: true }), ...where };
 }
 
 /** Empty the pouch (a defeat). */
 export function clearPouch(game) {
+  leaveSpare(game);
   game.player.pouch = [];
 }
 
@@ -155,4 +219,15 @@ export function pouchProblem(pouch, capacity = MAX_POUCH_CAPACITY) {
     if (!Number.isInteger(c.charges) || c.charges < 1 || c.charges > chargeCapOf(c.id)) return `pouch card ${c.id} has impossible charges`;
   }
   return null;
+}
+
+/** The most cards that may wait in a save (a find gives one; a scene or a fight a few at most). */
+const MAX_SPARE = 12;
+
+/** Problem with the saved cards waiting for room (absent: none) beside `pouch`, which holds `capacity`, or null. */
+export function spareProblem(spare, pouch, capacity) {
+  if (spare === undefined) return null;
+  if (!Array.isArray(spare) || !spare.length) return 'the cards waiting for room must be a list of some';
+  if (pouch.length < capacity) return 'a card waits for room in a pouch that has it';
+  return pouchProblem(spare, MAX_SPARE);
 }

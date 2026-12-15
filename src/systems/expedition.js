@@ -288,6 +288,11 @@ export function recordTurn(game, { action, events }) {
       case 'remainsRecovered': if (e.insight > 0) t.recovered = (t.recovered ?? 0) + e.insight; break;
       // G12: charged cards found (into the pouch, or left behind when it was full) and blueprints learned.
       case 'cardFound': add(e.left ? (t.cardsLeft ??= {}) : (t.cardsFound ??= {}), e.card, 1); break;
+      // One that waited for room, put in after all: found, not left.
+      case 'cardSwapped':
+        if (t.cardsLeft?.[e.card] > 1) t.cardsLeft[e.card] -= 1; else if (t.cardsLeft) delete t.cardsLeft[e.card];
+        add((t.cardsFound ??= {}), e.card, 1);
+        break;
       case 'blueprintLearned': (t.blueprints ??= []).push(e.blueprint); break;
       case 'battleEnded':
         addBundle((t.cardsUsed ??= {}), e.chargesUsed);
