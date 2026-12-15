@@ -5,6 +5,11 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### "Beyond you" means it
+- **The word for a fight was far too gloomy.** In the battle lab, 160 of the 174 fights that read "beyond you" were won at least nine times in ten. The estimate (`systems/threat.js`) left out the bar's free action, and that a stag's charge breaks on your block, and it read a pack as if every one of it could be struck at once.
+- **Its numbers are now fitted to what fights cost.** "Beyond you" is a fight you may well lose, or win only with your health and healing spent; "dangerous" costs about half your health or more. The same word decides which lone beasts keep out of your way.
+- **Tool:** `npm run sim:battles -- --words` sets the word against the fight for every deck and beast.
+
 ### Seven countries, and a lord to hunt in each
 - **The open land is seven countries** where it was three rings: the Greenwood round the start; the Emberwood, Drownmoor and Barrow Downs in the mid wilds; the Ashen Waste, Pale Reach and Gloamwood in the deep. Each has its own ground, weather, sounds and beasts. Crossing into one for the first time is an event, with its name over the land and a line about it, and the HUD and the Map name it from then on.
 - **Each country has a lord** in a lair of its own: Greymane, the Red Hart, Old Sallow, the Barrow King, the Kilnheart, Old Winter and the Pale Moth. Killing one gives a trophy that is kept for good, insight (40, 80 or 120 by depth) and a piece of rare gear, and leaves its country calm: steps there add 25% less Wake.

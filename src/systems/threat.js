@@ -27,11 +27,12 @@
  * health you have **now**: being hurt makes everything read harder, which
  * is true. A fight not over in MOST_TURNS reads as beyond you.
  *
- * THREAT_BOUNDS were set against the battle lab (tools/sim/battles.mjs):
- * what its bots win almost untouched reads "beneath you", what they win at
- * some cost "a fair fight", what costs them most of their health or their
- * healing "dangerous", and what they mostly lose "beyond you". The bots
- * play each turn well, so a real player should read these as the best case.
+ * The numbers below and THREAT_BOUNDS were fitted to the battle lab (`npm run
+ * sim:battles -- --words`, which says how well each word fits): what its
+ * neutral bot wins almost untouched reads "beneath you", what it wins at some
+ * cost "a fair fight", what costs it about half its health or more
+ * "dangerous", and what it often loses, or wins only with all its health and
+ * healing gone, "beyond you". Run it again when fights or decks change.
  *
  * Simulation only (no DOM).
  */
@@ -45,22 +46,24 @@ import { packOf } from './enemies.js';
 export const THREATS = Object.freeze(['beneath', 'fair', 'dangerous', 'beyond']);
 
 /** A score under each bound reads as that threat; at or over the last, `beyond`. */
-export const THREAT_BOUNDS = Object.freeze({ beneath: 0.12, fair: 0.4, dangerous: 0.85 });
+export const THREAT_BOUNDS = Object.freeze({ beneath: 0.1, fair: 0.4, dangerous: 0.9 });
 
-/** Actions in a turn of yours, for the estimate (systems/battle.js BATTLE_ENERGY). */
-const ENERGY = 3;
+/** Actions in a turn of yours, for the estimate: what its energy buys, and the bar's free one (systems/battle.js). */
+const ENERGY = 3.9;
 /** The block cards a turn can be counted on for, and what each gives. */
 const BLOCKERS = 3;
-const BLOCK = 5;
+const BLOCK = 4.5;
 /** How many of those a hand nearly always holds. */
 const SURE_BLOCKERS = 2;
 /** The share of every blow that lands anyway: the hands with no block in them. */
-const LEAK = 0.05;
+const LEAK = 0.16;
 /** What a strike adds to your attack, for the estimate (a Slash). */
-const STRIKE_BONUS = 1;
+const STRIKE_BONUS = 2.5;
 /** Each technique in the run deck is worth this much more damage, up to MOST_DECK in all. */
-const PER_TECHNIQUE = 0.06;
-const MOST_DECK = 0.6;
+const PER_TECHNIQUE = 0.09;
+const MOST_DECK = 1.05;
+/** What one that broke itself on your block does next (systems/battle.js): nothing, wide open. */
+const THROWN = Object.freeze({ kind: 'wait', open: 4 });
 /** A fight this long is not one you win. */
 const MOST_TURNS = 40;
 
@@ -68,7 +71,7 @@ const MOST_TURNS = 40;
  * The threat score of `foe` against `you`: about the share of your health
  * the fight would cost (Infinity: you would not bring it down). Pure.
  * @param {{ health: number, attack: number, defense: number, techniques?: number, against?: number }} you
- *   (`against`: how many of them there are, if this is one of a pack)
+ *   (`against`: how many of them there are, if this is one of a pack; `after`: the turns before you get to it)
  * @param {{ type: string, health: number, maxHealth?: number, attack: number, affixes?: string[] }} foe
  */
 export function threatScore(you, foe) {
@@ -93,9 +96,13 @@ export function threatScore(you, foe) {
   // You block a blow whole if you can, unless its every turn is such a blow: then one action always strikes.
   const lull = def.pattern.some((s) => s.kind !== 'attack' || through(attack + (s.more ?? 0)) * (s.hits ?? 1) <= (ENERGY - 1) * BLOCK);
   const most = lull ? BLOCKERS : ENERGY - 1;
+  let at = 0; // where it is in its pattern
+  let thrown = false;
   for (let turn = 0; turn < MOST_TURNS; turn++) {
     const pattern = patternOf(def, Math.min(maxHealth, health), maxHealth);
-    const step = pattern[turn % pattern.length];
+    const step = thrown ? THROWN : pattern[at % pattern.length];
+    if (!thrown) at += 1; // (Thrown off its feet, its pattern waits for it.)
+    thrown = false;
     // What it means to do this turn, and so how many of your actions go on block.
     let coming = 0;
     // (A flurry of small blows is the easiest kind to dodge whole or turn on armor: counted at three quarters.)
@@ -105,12 +112,14 @@ export function threatScore(you, foe) {
     let strikes = ENERGY;
     // A blow from behind its ward: break the ward with this turn's strikes and it never comes.
     if (step.kind === 'attack' && step.behind && strike * ENERGY > block) coming = 0;
-    const blockers = Math.min(most, Math.ceil(coming / BLOCK));
+    // (A charge that breaks on block: worth as many as it takes.)
+    const blockers = Math.min(most, Math.ceil(Math.max(coming, step.breaks && coming > 0 ? step.breaks : 0) / BLOCK));
     strikes -= blockers;
     // (A hand rarely holds a third block card: it counts for half.)
     // (Against a pack, each of them meets only its share of your block: some of the blows are stopped by felling or stopping who deals them.)
     const blocked = (Math.min(blockers, SURE_BLOCKERS) * BLOCK + Math.max(0, blockers - SURE_BLOCKERS) * BLOCK * 0.5) / share;
     const past = Math.max(0, coming - blocked);
+    if (step.breaks && coming > 0 && blocked >= step.breaks) thrown = true;
     let hurt = coming > 0 ? Math.max(coming * LEAK, past) : 0;
     // A bleeding bite takes hold when some of it gets past your block, which now and then it does.
     if (coming > 0 && step.bleed) hurt += step.bleed * 1.5 * (past > 0 ? 1 : 0.35);
@@ -129,7 +138,8 @@ export function threatScore(you, foe) {
     // A vengeful one answers every strike; some of yours go round it (spells, reach) or land behind block.
     if (has('vengeful')) hurt += through(Math.ceil(attack * AFFIXES.vengeful.share)) * strikes * 0.25;
     const turned = (trait?.id === 'thickHide' && strikes > 0 ? trait.block : 0) + (trait?.id === 'scatter' ? trait.less * Math.max(0, strikes - 1) : 0);
-    const dealt = Math.max(0, each * strikes - block - turned);
+    // (One of a pack still to be got to is not struck yet.)
+    const dealt = turn < (you.after ?? 0) ? 0 : Math.max(0, each * strikes - block - turned);
     if (trait?.id === 'provoked' && step.kind === 'attack') attack += trait.rage * blockers;
     if (step.vent) { attack -= rage; rage = 0; }
     health -= dealt;
@@ -160,11 +170,12 @@ export function threatWord(score) {
 
 /**
  * The score of several enemies fought at once: each met with its share of your block, and they fall one after
- * another, the cheapest first, so the second goes on hurting you for about half as long again as it would alone,
- * and the third for twice as long.
+ * another, the cheapest first, so each after the first has a turn more to hurt you before you get to it.
  */
-export const packScore = (you, foes) => foes.map((f) => threatScore({ ...you, against: foes.length }, f)).sort((a, b) => a - b)
-  .reduce((n, s, i) => n + s * (1 + i / 2), 0);
+export function packScore(you, foes) {
+  const alone = foes.map((f) => ({ f, s: threatScore({ ...you, against: foes.length }, f) })).sort((a, b) => a.s - b.s);
+  return alone.reduce((n, { f, s }, i) => n + (i ? threatScore({ ...you, against: foes.length, after: i }, f) : s), 0);
+}
 
 /**
  * How `enemy` (a roster enemy: systems/enemies.js) reads against the player now: one of THREATS. One of a pack
