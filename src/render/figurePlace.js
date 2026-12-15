@@ -28,6 +28,7 @@ import { caveBackdrop, caveFigures } from './interiorCaves.js';
 import { eyeOf } from './caveRock.js';
 import { mechanismFigures } from './interiorMechanisms.js';
 import { STAND_INS } from './modelStandIns.js';
+import { COUNTRY_BATTLE_STANCES, COUNTRY_BLOWS, COUNTRY_TOP } from './countryModels.js';
 
 /** How far the map's remembered ground is veiled (tiltRenderer.js REMEMBERED_MIX). */
 const REMEMBERED_VEIL = 0.58;
@@ -147,6 +148,7 @@ export function sanctuaryPieces(sanctuary) {
 const MODEL_TOP = {
   wolf: 0.74, hound: 1.28, boar: 0.71, skeleton: 1.12, adder: 0.52, crows: 0.97, bear: 0.84, wisp: 1.11, husk: 1.2, stairWarden: 1.84,
   ironKeeper: 1.48, stoneKeeper: 1.48, thornKeeper: 1.87,
+  ...COUNTRY_TOP,
 };
 export const ENEMY_MODEL_TOP = Object.freeze({ ...MODEL_TOP, ...Object.fromEntries(Object.entries(STAND_INS).filter(([, as]) => as in MODEL_TOP).map(([key, as]) => [key, MODEL_TOP[as]])) });
 
@@ -675,6 +677,7 @@ export const BATTLE_STANCES = Object.freeze({
   adder: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
   stoneKeeper: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
   husk: Object.freeze({ guard: -1, counter: -1, attack: 1, heavy: 1, windUp: 1 }),
+  ...COUNTRY_BATTLE_STANCES, // (the countries' beasts and lords: countryModels.js)
 });
 /**
  * Enemies whose model has a blow of its own (a track that goes round: figureModels.js `STANCES`, `wrap`):
@@ -692,6 +695,7 @@ export const ENEMY_BLOWS = Object.freeze({
   adder: Object.freeze({ stance: 2, lunge: 0.6 }),
   stoneKeeper: Object.freeze({ stance: 2, lunge: 0.3 }), // (it stands on a pillar: the slab does the reaching)
   husk: Object.freeze({ stance: 2, lunge: 0.4 }),
+  ...COUNTRY_BLOWS,
 });
 /**
  * The wanderer's stances in a fight (places on its model's track, figureModels.js `STANCES.player`):
