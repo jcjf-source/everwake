@@ -113,6 +113,8 @@ test('an inscription is copied as marks, and reads better as marks are learned; 
 
 test('a warden door: the ring\'s watchword opens it; any other costs you and shuts it until the land turns over', () => {
   let { game, turns } = setup('ruinsWardenDoor');
+  // A door only sighted (its event drawn on sight) is not on the map: what a place holds is not told before the player has been there.
+  assert.deepEqual(doorsToTry(game), []);
   enter(turns, game);
   const door = doorChoices(game, AT);
   let event = sceneEvent(game);
@@ -140,7 +142,7 @@ test('a warden door: the ring\'s watchword opens it; any other costs you and shu
   game.player.position = { ...game.world.sanctuary };
   assert.ok(turns.perform(game, { type: 'return' }).ok);
   setOut(game);
-  assert.deepEqual(shutDoors(game), []);
+  assert.deepEqual(shutDoors(game), [{ q: 8, r: 1 }], 'still remembered as a door tried and not opened');
   assert.equal(poiState(game, AT).left, 1, 'it can be tried again');
   assert.deepEqual(doorsToTry(game), [{ q: 8, r: 1, shut: false }], 'still on the map, no longer shut');
   assert.equal(game.changes.siteEvent(AT).id, 'ruinsWardenDoor');
@@ -166,6 +168,36 @@ test('a warden door: the ring\'s watchword opens it; any other costs you and shu
   choose(turns, game, 0);
   openNextChamber(turns, game);
   assert.ok(!EVENTS.byId[game.scene.id].puzzle && !EVENTS.byId[game.scene.id].unique);
+});
+
+test('a warden door left be: nothing spent, the Wake unmoved, marked on the map, and there to try again', () => {
+  const { game, turns } = setup('ruinsWardenDoor');
+  enter(turns, game);
+  const wake = game.expedition.wake;
+  const explored = game.expedition.tally.explored;
+  const event = sceneEvent(game);
+  const leave = event.options.findIndex((o) => o.label === 'Leave it be');
+  assert.equal(leave, 4);
+  assert.ok(event.options[leave].outcomes.every((x) => x.effects.length === 0), 'it does not settle the Wake');
+  const r = choose(turns, game, leave);
+  assert.ok(r.ok, r.reason);
+  assert.equal(r.events[0].door, 'left');
+  assert.deepEqual(r.events[0].applied, [{ kind: 'doorLeft' }]);
+  assert.match(eventText.describeApplied({ kind: 'doorLeft' }), /marked on your map.*wait/);
+  assert.equal(game.scene, null);
+  assert.equal(game.interior, null, 'out of the ruin');
+  assert.ok(!r.events.some((e) => e.type === 'interiorWalked'), 'nothing walked');
+  assert.equal(game.expedition.wake, wake);
+  assert.equal(poiState(game, AT).left, 1, 'nothing spent');
+  assert.deepEqual(doorsToTry(game), [{ q: 8, r: 1, shut: false }]);
+  // Back in: the same door, and no insight a second time for finding it.
+  game.player.position = hex(7, 1);
+  enter(turns, game);
+  assert.equal(game.scene?.id, 'ruinsWardenDoor');
+  assert.equal(game.expedition.tally.explored, explored, 'not explored twice');
+  // Opened, it is off the map.
+  choose(turns, game, doorChoices(game, AT).answer);
+  assert.deepEqual(doorsToTry(game), []);
 });
 
 test('the lore holds back: no fragment says outright what wakes the land', () => {

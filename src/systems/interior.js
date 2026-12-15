@@ -93,6 +93,7 @@ import { roomsOf, siteEventOf, openScene, chamberRoom, openRoom } from './sites.
 import { hasTool } from './tools.js';
 import { takeItems, packFullEvent } from './inventory.js';
 import { settleWake } from './wake.js';
+import { isTriedDoor } from './script.js';
 import { hashInts } from '../core/rng.js';
 import { EVENTS } from '../data/events.js';
 import {
@@ -450,9 +451,11 @@ function openChamber(game, chamber) {
       game.changes.recordPoiUse(poi, poi.uses - used);
       return [{ type: 'chamberEntered', ...place, chamber, heart, event: null, depth: 1 }];
     }
+    // A door stood at before (systems/script.js) is not explored again: walking back to it earns nothing.
+    const again = isTriedDoor(game, poi);
     openScene(game, poi, id);
     return [
-      { type: 'interacted', ...place, use: used + 1, left: 0, found: {}, event: id },
+      { type: 'interacted', ...place, use: used + 1, left: 0, found: {}, event: id, ...(again ? { again: true } : {}) },
       { type: 'chamberEntered', ...place, chamber, heart, event: id, depth: 1 },
     ];
   }
