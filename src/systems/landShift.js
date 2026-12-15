@@ -4,7 +4,7 @@
  * When an expedition sets out (systems/expedition.js beginExpedition):
  *  - every warden door shut by a wrong answer can be tried again
  *    (`progress.shut`, systems/script.js): it is the same door, with the
- *    same words;
+ *    same words (it stays in `progress.shut`, and on the map, until opened);
  *  - from the second expedition on, each **spent site** has SHIFT.chance in
  *    100 of having changed: its uses are back and its event forgotten, so
  *    it draws a new one, as if never searched (world/worldChanges.js
@@ -49,7 +49,6 @@ export function turnsOver(game, h, id, number) {
  */
 export function turnLand(game, number) {
   for (const h of shutDoors(game)) if (game.world.poiAt?.(h)) game.changes.reopenPoi(h);
-  if (game.progress) game.progress.shut = [];
   stirredByGame.set(game, []);
   if (number < 2 || !game.world.poiAt) return [];
   const turned = [];

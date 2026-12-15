@@ -146,7 +146,7 @@ import { isGated } from './tools.js';
 import { takeItems, packFullEvent, removeItem } from './inventory.js';
 import { drawPick, takeChoice, choiceKind } from './rewards.js';
 import { teachTechnique, deckChoiceProblem, drawDeckPick, tradeable } from './deck.js';
-import { doorChoices, knowsGlyph, learnGlyph, copyInscription, shutDoor } from './script.js';
+import { doorChoices, knowsGlyph, learnGlyph, copyInscription, shutDoor, openDoor } from './script.js';
 import { glyphDef } from '../data/glyphs.js';
 import { POI_TYPES } from '../data/pois.js';
 import { DELVE, WAKE, SPOILS } from '../data/expeditionTuning.js';
@@ -329,7 +329,7 @@ export function eventFor(game, s) {
       options: event.options.map((o) => (lifts(o) ? { ...o, label: `Lift the ${HEARTS[event.anomaly].name}${state === 'blazing' ? ' (blazing)' : ''}` } : o)).concat(away ? [] : [STEP_AWAY]),
     };
   }
-  if (event && canLeaveBe(game, s)) {
+  if (event && canLeaveBe(game, s) && !event.puzzle) {
     const away = event.options.findIndex((o) => !o.requires && !o.speak && o.outcomes.every((x) => x.effects.length === 0));
     const options = [...event.options];
     if (away < 0) options.push(LEAVE_OPTION);
@@ -651,12 +651,25 @@ export function chooseOption(game, option) {
   const right = speak === undefined ? null : doorChoices(game, s.at).answer === speak;
   const r = resolveOption(event, option, eventContextOf(game), right === null ? sceneHash(game, s, 1 + s.step) : right ? 0 : 1);
   if (!r.ok) throw new Error(`a checked scene option was refused (${r.reason})`);
+  // A door left be: nothing is spent and the Wake does not settle (nothing was given up). It waits, on the map.
+  if (event.puzzle === 'door' && speak === undefined) {
+    const head = {
+      type: 'eventResolved', ...placeOf(game), event: s.id, option, label: event.options[option].label,
+      outcome: r.outcome, text: r.text, chain: r.chain, applied: [{ kind: 'doorLeft' }], found: {}, door: 'left',
+    };
+    shutDoor(game, s.at);
+    game.changes.reopenPoi(s.at);
+    game.scene = null;
+    if (game.interior) game.interior.opened = []; // (nothing walked: the place is as it was)
+    return [head, ...putOutOfInterior(game, { leftBe: true })];
+  }
   if (right === false) {
     shutDoor(game, s.at);
     // A door that shut is the end of the place: there is no way further in past it (endRoom).
     delete s.delve;
     sealInterior(game);
   }
+  if (right === true) openDoor(game, s.at);
   s.step += 1;
   const head = {
     type: 'eventResolved', ...placeOf(game), event: s.id, option, label: event.options[option].label,

@@ -37,6 +37,7 @@ import { isMastered, masteryLeft, masteryRank, disciplinesOf } from '../../src/s
 export { masteryRank, disciplinesOf };
 import { tierIndexOf } from '../../src/world/tiers.js';
 import { sceneEvent, scenePick } from '../../src/systems/sites.js';
+import { isTriedDoor } from '../../src/systems/script.js';
 import { optionsOf, eventContextOf } from '../../src/systems/events.js';
 import { wakestormOf } from '../../src/systems/wakestorm.js';
 import { readerChoice } from './battleBots.mjs';
@@ -137,6 +138,8 @@ const skippedSite = (game, h, goal = null) => {
   // Heartfall: a field's heart is not spent by looking at it (only by lifting its Heart), so it is looked at once
   // an expedition (`tally.heartsOpened`, systems/pois.js) and then left.
   if (type === 'anomaly') return !!game.expedition?.tally?.heartsOpened?.includes(`${h.q},${h.r}`);
+  // A warden door left be stays unspent (systems/sites.js); the sim never reads the marks, so once tried it is left.
+  if (isTriedDoor(game, h)) return true;
   if (type === 'pass') return !(goal?.kind === 'stair' && !isPassOpen(game) && dares(goal.strategy, wardenThreat(game)));
   return type === 'waystone' && isAttuned(game, h);
 };
