@@ -46,6 +46,12 @@ export const EVENT_BANNER_IMAGES = Object.freeze({
   leadCompanyCache: 'leadCompanyCache.webp',
   leadTornPage: 'leadTornPage.webp',
   leadWrensLastCamp: 'leadWrensLastCamp.webp',
+  lookoutBeacon: 'lookoutBeacon.webp',
+  lookoutBrokenStair: 'lookoutBrokenStair.webp',
+  lookoutCrows: 'lookoutCrows.webp',
+  lookoutLastWatch: 'lookoutLastWatch.webp',
+  lookoutMapmaker: 'lookoutMapmaker.webp',
+  lookoutStillPosted: 'lookoutStillPosted.webp',
   ruinsCompanyLedger: 'ruinsCompanyLedger.webp',
   ruinsSealedVault: 'ruinsSealedVault.webp',
   ruinsWardenDoor: 'ruinsWardenDoor.webp',
@@ -101,7 +107,7 @@ export function eventBannerImage(id) {
 }
 
 /** Site kinds with no illustrated banner yet: drawn instead (render/sceneArt.js). Take a kind out when its picture is added. */
-const DRAWN_KINDS = Object.freeze(['lair', 'lookout']);
+const DRAWN_KINDS = Object.freeze(['lair']);
 
 /** Resolved URL for a site kind's illustrated banner (`assets/banners/<kind>.webp`), or null for one that is drawn. */
 export function siteBannerImage(kind) {
@@ -116,6 +122,7 @@ const BANNER_Y_BIAS = Object.freeze({
   camp: 0.58,
   spoils: 0.56,
   ruins: 0.36,
+  lookout: 0.36,
   pass: 0.4,
   passOpen: 0.4,
   waystone: 0.38,
