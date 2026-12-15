@@ -28,6 +28,8 @@ import { caveBackdrop, caveFigures } from './interiorCaves.js';
 import { eyeOf } from './caveRock.js';
 import { mechanismFigures } from './interiorMechanisms.js';
 import { STAND_INS } from './modelStandIns.js';
+import { HEART, LANDMARKS, LANDMARK_CLEARING, landmarkModel } from './landmarkSites.js';
+import { dressAt } from './siteDressing.js';
 
 /** How far the map's remembered ground is veiled (tiltRenderer.js REMEMBERED_MIX). */
 const REMEMBERED_VEIL = 0.58;
@@ -73,6 +75,8 @@ export const IN_REACH = Object.freeze({ bright: 1.32, tint: Object.freeze([1, 0.
  * ruin's walls, no guardian), so nothing hidden can be read from it.
  */
 export const SIGHTED = Object.freeze({ sink: 0.16, veil: 0.6, bright: 0.72, scale: 1 });
+/** A landmark sighted from afar (landmarkSites.js): it stands clear of the fog that drowns other sites, so it is less veiled. */
+export const SIGHTED_LANDMARK = Object.freeze({ ...SIGHTED, veil: 0.36, bright: 0.9 });
 
 const RUIN_SET_IDS = Object.freeze(Object.keys(RUIN_SETS));
 /**
@@ -233,6 +237,10 @@ export function siteModel(p) {
       const roll = hashCoords(at.q, at.r, 408);
       return p.poi.great ? { key: pick(pieces.keep, roll), lit: 0, dim: !live, great: true, ring: true } : { key: pick(pieces.site, roll), lit: 0, dim: !live, ring: true };
     }
+    // A lord's lair or a lookout: its country's own (landmarkSites.js).
+    case 'lair':
+    case 'lookout':
+      return landmarkModel(p);
     case 'camp':
     case 'shrine':
       return { key: p.poi.type, lit: live ? 1 : 0, dim: !live };
@@ -261,6 +269,15 @@ export function siteAnchor(view, h, lift = 0, great = false, centred = false) {
   if (great) { w.x += KEEP_OFFSET.x - SITE_OFFSET.x; w.z += KEEP_OFFSET.z - SITE_OFFSET.z; }
   const p = project(view, w.x * BASE_HEX_SIZE, w.z * BASE_HEX_SIZE, w.y * BASE_HEX_SIZE);
   return { x: p.x, y: p.y };
+}
+
+/** Just over the top of the landmark in hex `h` (`p`: the site there), on screen; null where there is none. */
+export function landmarkTop(view, h, p) {
+  if (p?.poi?.type !== 'lair' && p?.poi?.type !== 'lookout') return null;
+  const c = hexWorld(h);
+  const y = view.heightAt(h) / BASE_HEX_SIZE + LANDMARKS[landmarkModel(p).key].top + 0.2;
+  const at = project(view, (c.x + HEART.x) * BASE_HEX_SIZE, (c.z + HEART.z) * BASE_HEX_SIZE, y * BASE_HEX_SIZE);
+  return { x: at.x, y: at.y };
 }
 
 /** The scene point of the player's feet (hex sizes): its hex's centre, or along its glide and hop while `frame.playerMotion` is set. */
@@ -459,6 +476,16 @@ export function interiorFigures(scene, { groundY, stateAt, angle = 0, eye = SOUT
   return out;
 }
 
+/** The hexes within `n` of `h`, but not `h`. */
+function around(h, n) {
+  const out = [];
+  for (let dq = -n; dq <= n; dq++) for (let dr = Math.max(-n, -dq - n); dr <= Math.min(n, -dq + n); dr++) if (dq || dr) out.push({ q: h.q + dq, r: h.r + dr });
+  return out;
+}
+
+/** A landmark's own light, as a figure carries one (landmarkSites.js). */
+const landmarkLight = (m) => ({ light: LANDMARKS[m.key].light });
+
 export function mapFigures(frame) {
   const { view, cells } = frame;
   const at = modelsAt(view.size);
@@ -507,21 +534,27 @@ export function mapFigures(frame) {
     const to = m.face ? hexWorld(m.face) : null;
     const dx = to ? to.x - w.x : 0;
     const dz = to ? to.z - w.z : 1;
-    figures.push(reach({ key: m.key, x: w.x, y: w.y, z: w.z, turn: to ? Math.atan2(dx, dz) : 0, veil, lit: m.lit, bright: m.dim ? 0.62 : m.glow ?? 1, ghost: false }, usable.has(`${h.q},${h.r}`)));
+    // What its country lays on it (siteDressing.js). A landmark has its own light instead (landmarkSites.js).
+    const worn = m.landmark ? landmarkLight(m) : dressAt(frame.tileAt?.(h)?.country, h, p.poi.type);
+    figures.push(reach({ key: m.key, x: w.x, y: w.y, z: w.z, turn: to ? Math.atan2(dx, dz) : 0, veil, lit: m.lit, bright: m.dim ? 0.62 : m.glow ?? 1, ghost: false, ...worn }, usable.has(`${h.q},${h.r}`)));
     clearings.push({ at: h, x: w.x, z: w.z, radius: m.centred ? 1 : m.great ? SITE_CLEARING * 1.4 : SITE_CLEARING });
+    if (m.landmark) {
+      // It is to be seen: nothing tall grows about it, for a way out on every side.
+      for (const at of around(h, 2)) clearings.push({ at, x: w.x, z: w.z, radius: LANDMARK_CLEARING[m.landmark] });
+    }
     if (m.ring) {
       // Its walls, over the hexes of its ring: each as veiled as the hex it stands in, and none on ground not yet seen.
       for (const r of ruinPieces(p.poi)) {
         const rs = stateAt(r.at);
         if (rs === FOG.UNKNOWN) continue;
-        figures.push({ key: r.key, x: r.x, y: groundY(r.at), z: r.z, turn: r.turn, veil: rs === FOG.REMEMBERED ? REMEMBERED_VEIL : 0, lit: 0, bright: m.dim ? 0.62 : 1, ghost: false });
+        figures.push({ key: r.key, x: r.x, y: groundY(r.at), z: r.z, turn: r.turn, veil: rs === FOG.REMEMBERED ? REMEMBERED_VEIL : 0, lit: 0, bright: m.dim ? 0.62 : 1, ghost: false, ...worn });
         clearings.push({ at: r.at, x: r.x, z: r.z, radius: RUIN_RING.clearing });
         // (It stands near the hex's far edge: the hex beyond keeps its trees off it too.)
         const out = { q: 2 * r.at.q - p.poi.q, r: 2 * r.at.r - p.poi.r };
         clearings.push({ at: out, x: r.x, z: r.z, radius: RUIN_RING.clearing });
       }
     }
-    if (m.centred) {
+    if (m.centred && !m.landmark) {
       // Nothing of the hexes round it leans in over it either (a range's peaks stand on the edges between its hexes).
       for (const [dq, dr] of NEIGHBOURS) clearings.push({ at: { q: h.q + dq, r: h.r + dr }, x: w.x, z: w.z, radius: 1 });
     }
@@ -546,9 +579,10 @@ export function mapFigures(frame) {
     const off = m.centred ? { x: 0, z: 0 } : m.great ? KEEP_OFFSET : SITE_OFFSET;
     const w = { x: c.x + off.x, z: c.z + off.z };
     const to = m.face ? hexWorld(m.face) : null;
+    const far = m.landmark ? SIGHTED_LANDMARK : SIGHTED;
     figures.push({
-      key: m.key, x: w.x, y: groundY(p.at) - SIGHTED.sink, z: w.z, turn: to ? Math.atan2(to.x - w.x, to.z - w.z) : 0,
-      veil: SIGHTED.veil, lit: m.lit, bright: SIGHTED.bright, scale: SIGHTED.scale, ghost: false,
+      key: m.key, x: w.x, y: groundY(p.at) - far.sink, z: w.z, turn: to ? Math.atan2(to.x - w.x, to.z - w.z) : 0,
+      veil: far.veil, lit: m.lit, bright: far.bright, scale: far.scale, ghost: false,
     });
   }
 
@@ -842,6 +876,7 @@ export function battleBackdropFigures(tiles, groundY, { origin = null, poiAt = n
     const z = c.z + oz;
     const y = groundY(h);
     const bright = m.dim ? 0.65 : 1;
+    const scale = staged ? 1.3 : 1.15;
     figures.push({
       key: m.key,
       x,
@@ -853,9 +888,11 @@ export function battleBackdropFigures(tiles, groundY, { origin = null, poiAt = n
       bright: bright * (m.glow ?? 1),
       ghost: false,
       lamp: m.lit > 0,
-      scale: staged ? 1.3 : 1.15,
+      scale,
+      ...(m.landmark ? landmarkLight(m) : null),
     });
     clearings.push({ at: h, x, z, radius: SITE_CLEARING * 1.35 });
+    if (m.landmark) for (const at of around(h, 2)) if (!bare(at)) clearings.push({ at, x, z, radius: LANDMARK_CLEARING[m.landmark] });
 
     // If it's a ruin, also place its surrounding wall & column pieces where they don't intrude on the fighting clearing.
     if (m.ring && p.poi?.ring?.length) {

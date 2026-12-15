@@ -44,7 +44,7 @@ import { drawEnemies } from './enemyArt.js';
 import { hashCoords } from '../core/hash.js';
 import { dayLightAt } from './dayLight.js';
 import { project, hexPolygon, worldCorner, isWaterTerrain } from './tiltView.js';
-import { modelsAt, siteAnchor, nodeModel, playerShape, ENEMY_MODEL_TOP } from './figurePlace.js';
+import { modelsAt, siteAnchor, nodeModel, playerShape, landmarkTop, ENEMY_MODEL_TOP } from './figurePlace.js';
 
 /** Neighbour offsets in the order of the edge normals 0°, 60°, … 300° (edge i joins corners i and i+1). */
 export const EDGE_NEIGHBOURS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
@@ -242,7 +242,7 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     drawPois(ctx, view, known.map(frame.poiAt).filter(Boolean), {
       bodies: !models.sites,
       // (A great ruin's keep stands taller, further back: its marks go over it.)
-      top: (h) => (frame.poiAt(h)?.poi?.great ? siteAnchor(view, h, 1.7, true) : siteAnchor(view, h, 0.85)),
+      top: (h) => landmarkTop(view, h, frame.poiAt(h)) ?? (frame.poiAt(h)?.poi?.great ? siteAnchor(view, h, 1.7, true) : siteAnchor(view, h, 0.85)),
     });
   }
   // (Under ground, `frame.inside`, the unknown is the dark itself: no banks of cloud lie along it.)
@@ -252,7 +252,10 @@ function drawOverlays(ctx, frame, known, models = NO_MODELS) {
     const seen = frame.sighted.filter((p) => isOnScreen(view, p.at, width, height));
     if (models.sites) {
       drawFogOverSites(ctx, view, seen, (h) => {
-        const poi = frame.poiAt?.(h)?.poi;
+        const p = frame.poiAt?.(h);
+        const poi = p?.poi;
+        const tall = landmarkTop(view, h, p);
+        if (tall) return { ...siteAnchor(view, h, 0, false, true), tall };
         return siteAnchor(view, h, 0, !!poi?.great, poi?.type === 'waystone' || poi?.type === 'pass');
       });
     }

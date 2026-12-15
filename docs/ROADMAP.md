@@ -108,6 +108,8 @@ Started from play (2026-11-30): with a full loop in place, the start should feel
 - [ ] Play it: the guard premium, the tiers and the threat word's bounds all come from the battle lab's bots
 
 ## Feel and variety
+- [x] The landmarks (2026-12-15): a model for each of the seven lairs and for the lookouts, with light and air of their own; sites dressed by country; map marks for both
+- [ ] Look at the landmarks on a real phone: frame times were taken on a desktop only, and the largest (the Burning Oak, 16,400 triangles) takes about a third of a second to carve the first time
 Started from play (2026-12-01). No task files; the changelog entries are the record.
 - [x] Healing items with roles, and a pack that holds only so many (2026-12-01)
 - [x] Faster fights: the turn ends itself, a quicker rhythm, bigger hits (2026-12-01). The turn that ends itself went again on 2026-12-07 (below)

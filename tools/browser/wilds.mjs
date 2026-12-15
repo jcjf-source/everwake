@@ -4,11 +4,15 @@
  * and each is photographed from the game itself. Nothing is checked.
  *
  *   node tools/browser/wilds.mjs <outDir> [--seed everwake] [--per 2] [--tiers inner,mid,deep] [--reveal 13]
- *        [--at q,r;q,r] [--near ruins|fort|…] [--zoom -2] [--phone] [--map] [--wake 60] [--country id,id]
+ *        [--at q,r;q,r] [--near ruins|lair|lookout|…] [--off 1] [--zoom -2] [--phone] [--map] [--wake 60] [--country id,id]
+ *        [--turn 58] [--bare]
  *
  * `--per`: places per tier (spread by a seeded hash). `--at`: these hexes
- * instead. `--near`: places beside a site of that kind. `--country`: one place
- * in each of these countries (data/countries.js), `all` for every one.
+ * instead. `--near`: places beside a site of that kind, or `--off` hexes from
+ * it (with a small `--reveal`, it is sighted through the fog), in front of it
+ * where there is ground to stand on. `--country`: one place in each of these
+ * countries (data/countries.js), `all` for every one. `--turn`: the hour (58
+ * is the first night). `--bare`: without the HUD.
  * `--zoom`: wheel notches, in or (negative) out. `--map`: also the Map
  * dialog with the whole world known. Prints where each picture was taken.
  *
@@ -24,7 +28,8 @@ const { createWorld, floodWalkable } = await imp('src/world/world.js');
 const { WORLD, TIERS } = await imp('src/data/expeditionTuning.js');
 const { createGame } = await imp('src/core/game.js');
 const { serializeGame } = await imp('src/systems/persistence.js');
-const { hexDistance, hexNeighbors, hexesInRange } = await imp('src/world/hex.js');
+const { hexDistance, hexesInRange } = await imp('src/world/hex.js');
+const { sightIn } = await imp('src/systems/pois.js');
 const { tierIndexOf } = await imp('src/world/tiers.js');
 const { SIGHT_RADIUS } = await imp('src/world/mapMemory.js');
 const { hashInts } = await imp('src/core/rng.js');
@@ -39,7 +44,8 @@ mkdirSync(outDir, { recursive: true });
 
 const SEED = arg('seed', 'everwake');
 const world = createWorld(SEED, WORLD.radius);
-const reach = floodWalkable(world.sanctuary, world.isWalkable).filter((h) => !world.poiAt(h) && !/Water/.test(world.tileAt(h).terrain));
+const fresh = createGame(world);
+const reach = floodWalkable(world.sanctuary, world.isWalkable).filter((h) => !world.poiAt(h) && !fresh.enemies.at(h) && !/Water/.test(world.tileAt(h).terrain));
 const order = (list) => [...list].sort((a, b) => hashInts(7, a.q, a.r) - hashInts(7, b.q, b.r));
 
 /** Where to stand: `{ name, q, r }`. */
@@ -61,7 +67,16 @@ function places() {
   for (const id of tiers) {
     const i = TIERS.findIndex((t) => t.id === id);
     let list = reach.filter((h) => tierIndexOf(world, h) === i && hexDistance(h, world.sanctuary) > TIERS[i].from + 5);
-    if (arg('near')) list = list.filter((h) => hexNeighbors(h).some((n) => world.poiAt(n)?.type === arg('near')));
+    if (arg('near')) {
+      const off = Number(arg('off', 1));
+      const sites = world.pois.filter((p) => p.type === arg('near'));
+      const from = (h) => sites.filter((p) => hexDistance(p, h) === off);
+      list = list.filter((h) => from(h).length);
+      // In front of it (nearer to whoever looks at the map), where it can be.
+      const front = (h) => from(h).some((p) => h.r - p.r === off);
+      const faced = new Set(list.filter(front).flatMap(from));
+      list = list.filter((h) => front(h) || !from(h).some((p) => faced.has(p)));
+    }
     const taken = [];
     for (const h of order(list)) {
       if (taken.length >= per) break;
@@ -75,10 +90,12 @@ function places() {
 
 function saveAt(at, reveal) {
   const game = createGame(world);
+  if (arg('turn')) game.clock.turn = Number(arg('turn'));
   game.player.position = { q: at.q, r: at.r };
   for (const h of hexesInRange(at, reveal)) if (world.has(h) && world.isWalkable(h)) game.memory.observe(h, SIGHT_RADIUS);
   game.memory.observe(at, SIGHT_RADIUS);
   game.memory.markWalked(at);
+  sightIn(game);
   if (arg('wake') && game.expedition) game.expedition.wake = Number(arg('wake'));
   return serializeGame(game, { savedAt: 'wilds' });
 }
@@ -96,6 +113,7 @@ try {
       await s.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: vp.w / 2, y: vp.h / 2, deltaX: 0, deltaY: notches < 0 ? 120 : -120 });
       await s.frame();
     }
+    if (has('bare')) await s.ev(`document.head.insertAdjacentHTML('beforeend', '<style>body *:not(canvas):not(:has(canvas)) { visibility: hidden !important; }</style>')`);
     await s.wait(1600);
     await s.screenshot(join(outDir, `${p.name}.png`));
     const t = world.tileAt(p);

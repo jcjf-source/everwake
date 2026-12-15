@@ -5,6 +5,14 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The landmarks are built: seven lairs and the lookouts
+- **Each lord's lair is a place of its own**, four to six hexes tall and lit, where the other sites stand about one: the Wolf Stones round their den, the Burning Oak, the Sunken Tree over black water, the King's Barrow with its door open, the Kiln, the White Den under a whale's jaws, and the Lantern Hollow. Smoke, sparks, falling leaves, mist, snow and moths move about them (still with reduced motion).
+- **A lookout is a ruined watch-tower** with a stair up the outside and a fire at its head, in its country's stone.
+- **Sighted from afar** they stand out of the fog, which lies about their feet. No tree grows near one. Whoever stands beside one still shows on an unturned map.
+- **Known sites wear their country:** leaves, moss, lichen, ash, snow or a glowing mould on what faces up, and a tint.
+- **Marks:** a horned skull for a lair and a burning tower for a lookout, larger than the other marks, on the flat map and the Map dialog at any size.
+- **Tools:** `tools/browser/landmarks.mjs` (each landmark on its own); `wilds.mjs` takes `--off`, `--turn` and `--bare`, and no longer sets the wanderer down on an enemy.
+
 ### A full pouch offers a swap
 - **A charged card found with the pouch full is no longer simply left.** "Your pouch is full" shows the new card over the ones you carry: swap one out for it, or leave it. It takes no turn, works for every source (picks, scenes, fights, finds) on the map and inside, and a reload comes back to it. A card swapped out is gone for good.
 - A pick's charged card now says that you choose what to leave for it.

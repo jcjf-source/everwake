@@ -5,10 +5,13 @@
  * Each POI is a glyph on a dark disc in the upper-left of its hex
  * (clear of the player figure at the centre and of resource glyphs in the
  * lower-right): broken pillars (ruins), a tent (camp), a chest, a carved
- * stele with a pale rune (shrine), or a dark arch in rock (cave). A POI
+ * stele with a pale rune (shrine), or a dark arch in rock (cave). The two
+ * kinds of landmark (landmarkSites.js) are larger than the rest: a horned
+ * skull (a lord's lair) and a tower with a fire on it (a lookout). A POI
  * with uses left carries a small gold glint; a used-up one is drawn dim
  * (an opened chest shows its lid up, a read shrine's rune is dark).
- * Below GLYPH_SIZE hexes POIs are diamonds in their type colour; below
+ * Below GLYPH_SIZE hexes POIs are diamonds in their type colour (a lair
+ * keeps its horns, a lookout its tower: they are what a map is read by); below
  * POI_MIN_SIZE nothing is drawn.
  */
 import { hexToScreen } from './gridView.js';
@@ -31,7 +34,11 @@ export const POI_COLOURS = Object.freeze({
   waystone: 'rgb(150,170,214)', // W09
   anomaly: 'rgb(206,196,240)', // W11
   pass: 'rgb(236,208,140)',
+  lair: 'rgb(232,126,100)',
+  lookout: 'rgb(240,206,128)',
 });
+/** How much larger than the rest a landmark's mark is. */
+const LANDMARK_GROW = Object.freeze({ lair: 1.4, lookout: 1.25 });
 
 /** Glyph centre for a POI hex. */
 export function poiMarkCentre(view, h) {
@@ -186,6 +193,67 @@ function cave(ctx, c, u) {
   ctx.fill();
 }
 
+/** A lord's lair: a horned skull. */
+function lair(ctx, c, u, live) {
+  const at = (x, y) => [c.x + x * u, c.y + y * u];
+  ctx.beginPath(); // horns
+  for (const k of [-1, 1]) {
+    ctx.moveTo(...at(0.3 * k, -0.42));
+    ctx.quadraticCurveTo(...at(1.12 * k, -0.3), ...at(0.98 * k, -1.16));
+    ctx.quadraticCurveTo(...at(1.5 * k, -0.02), ...at(0.46 * k, 0.1));
+    ctx.closePath();
+  }
+  ctx.fillStyle = live ? 'rgb(206,96,74)' : 'rgb(128,100,88)';
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath(); // skull
+  ctx.moveTo(...at(-0.58, -0.4));
+  ctx.quadraticCurveTo(...at(0, -0.74), ...at(0.58, -0.4));
+  ctx.lineTo(...at(0.52, 0.18));
+  ctx.lineTo(...at(0.24, 0.94));
+  ctx.lineTo(...at(-0.24, 0.94));
+  ctx.lineTo(...at(-0.52, 0.18));
+  ctx.closePath();
+  ctx.fillStyle = 'rgb(232,222,198)';
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath(); // eyes
+  for (const k of [-1, 1]) {
+    ctx.moveTo(...at(0.1 * k, 0.12));
+    ctx.lineTo(...at(0.42 * k, -0.2));
+    ctx.lineTo(...at(0.38 * k, 0.2));
+    ctx.closePath();
+  }
+  ctx.fillStyle = live ? 'rgb(150,30,20)' : 'rgb(40,34,30)';
+  ctx.fill();
+}
+
+/** A lookout: a tower, broader at its head, and a fire on it. */
+function lookout(ctx, c, u, live) {
+  const at = (x, y) => [c.x + x * u, c.y + y * u];
+  ctx.beginPath();
+  for (const [i, p] of [[-0.46, 0.98], [-0.32, -0.12], [-0.6, -0.22], [-0.6, -0.62], [-0.28, -0.62], [-0.28, -0.42], [0.28, -0.42], [0.28, -0.62], [0.6, -0.62], [0.6, -0.22], [0.32, -0.12], [0.46, 0.98]].entries()) {
+    if (i) ctx.lineTo(...at(...p)); else ctx.moveTo(...at(...p));
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgb(196,186,164)';
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath(); // door
+  ctx.rect(c.x - 0.15 * u, c.y + 0.48 * u, 0.3 * u, 0.5 * u);
+  ctx.fillStyle = 'rgb(34,28,24)';
+  ctx.fill();
+  ctx.beginPath(); // fire
+  ctx.moveTo(...at(0, -1.36));
+  ctx.quadraticCurveTo(...at(0.42, -0.8), ...at(0.2, -0.5));
+  ctx.lineTo(...at(-0.2, -0.5));
+  ctx.quadraticCurveTo(...at(-0.4, -0.84), ...at(0, -1.36));
+  ctx.closePath();
+  ctx.fillStyle = live ? 'rgb(250,178,78)' : 'rgb(150,132,108)';
+  ctx.fill();
+  ctx.stroke();
+}
+
 /** Small four-point gold glint: something here is still to be found. */
 function glint(ctx, x, y, r) {
   ctx.moveTo(x, y - r);
@@ -197,6 +265,32 @@ function glint(ctx, x, y, r) {
   ctx.lineTo(x - r, y);
   ctx.lineTo(x - r * 0.3, y - r * 0.3);
   ctx.closePath();
+}
+
+/** A lair or a lookout (`p`: its POI state). */
+const isLandmark = (p) => p.poi.type in LANDMARK_GROW;
+
+/** A landmark's mark where hexes are small (`s`): it keeps its shape, on a dark disc ringed in its colour. */
+function drawLandmarkMark(ctx, c, s, p) {
+  const u = Math.max(4.6, s * 0.4);
+  const base = ctx.globalAlpha;
+  ctx.globalAlpha = base * (p.left > 0 ? 1 : 0.7);
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, u * 1.6, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(12,16,14,0.78)';
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = POI_COLOURS[p.poi.type];
+  ctx.stroke();
+  ctx.lineWidth = 0.6;
+  ctx.strokeStyle = OUTLINE;
+  (p.poi.type === 'lair' ? lair : lookout)(ctx, c, u, p.left > 0);
+  ctx.globalAlpha = base;
+}
+
+/** The landmarks among `pois`, for a map too small for any other site (below POI_MIN_SIZE): the Map dialog of a whole land. */
+export function drawLandmarks(ctx, view, pois) {
+  for (const p of pois) if (isLandmark(p)) drawLandmarkMark(ctx, poiMarkCentre(view, p.at), view.size, p);
 }
 
 /**
@@ -282,6 +376,7 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
     const r = Math.max(3.5, s * 0.36);
     for (const p of pois) {
       const c = poiMarkCentre(view, p.at);
+      if (isLandmark(p)) { drawLandmarkMark(ctx, c, s, p); continue; }
       ctx.beginPath();
       ctx.moveTo(c.x, c.y - r);
       ctx.lineTo(c.x + r * 0.8, c.y);
@@ -299,13 +394,14 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
     return;
   }
 
-  const u = s * 0.21; // glyph unit
+  const unit = s * 0.21; // glyph unit
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   for (const p of pois) {
     const c = poiMarkCentre(view, p.at);
     const live = p.left > 0;
     const great = !!p.poi.great;
+    const u = unit * (LANDMARK_GROW[p.poi.type] ?? 1);
     // A ruin's glyph grows with its ring (the hexes its walls stand on), up to a great ruin's.
     const grow = p.poi.type === 'ruins' ? 1 + 0.35 * ((p.poi.ring?.length ?? 0) / 6) : 1;
     ctx.beginPath();
@@ -325,6 +421,8 @@ export function drawPois(ctx, view, pois, { glint: withGlint = true, bodies = tr
       case 'waystone': waystone(ctx, c, u, !!p.attuned); break;
       case 'anomaly': anomaly(ctx, c, u, live); break;
       case 'pass': pass(ctx, c, u, live); break;
+      case 'lair': lair(ctx, c, u, live); break;
+      case 'lookout': lookout(ctx, c, u, live); break;
     }
     ctx.globalAlpha = base;
     if (live && withGlint && p.poi.type !== 'waystone' && p.poi.type !== 'pass') {
