@@ -80,6 +80,7 @@ export function rollTravelEvent(game) {
   const id = drawEvent(EVENTS, {
     site: 'travel',
     tier: tierOf(game.world, game.player.position),
+    country: game.world.countryAt?.(game.player.position) ?? null,
     wake: x.wake,
     expedition: x.number,
     used: x.travelMet,

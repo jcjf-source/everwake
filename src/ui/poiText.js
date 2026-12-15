@@ -22,7 +22,7 @@ const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 /** Short word for a type, used on buttons: "ruins", "camp", "chest", "shrine", "cave". */
-export const TYPE_WORDS = Object.freeze({ ruins: 'ruins', camp: 'camp', chest: 'chest', shrine: 'shrine', cave: 'cave', waystone: 'waystone', anomaly: 'anomaly', pass: 'stair' });
+export const TYPE_WORDS = Object.freeze({ ruins: 'ruins', camp: 'camp', chest: 'chest', shrine: 'shrine', cave: 'cave', waystone: 'waystone', anomaly: 'anomaly', pass: 'stair', lair: 'lair', lookout: 'tower' });
 
 /** Nouns for counting uses left, by verb. */
 const USE_NOUNS = { Search: ['search', 'searches'], Open: ['opening', 'openings'], Read: ['reading', 'readings'] };
@@ -63,6 +63,8 @@ export const TYPE_HINTS = Object.freeze({
   shrine: 'A pale stone.',
   cave: 'A dark mouth in the rock.',
   waystone: 'A tall stone against the sky.', // W09
+  lair: 'A place nothing goes near.',
+  lookout: 'A tower against the sky.',
   anomaly: 'A shimmer in the air.', // W11
   pass: 'A stair cut down into the cliff.',
 });
@@ -139,6 +141,8 @@ export function guardText(s) {
   const name = rankedName(s.guard.type, s.guard.elite);
   // A keeper of the stair's seals is the only one of its kind.
   if (ENEMY_TYPES[s.guard.type].keeper) return `held by the ${name}, keeper of one of the stair’s seals (${THREAT_TEXT[s.guard.threat]})`;
+  // So is a country's lord, which goes by its own name.
+  if (ENEMY_TYPES[s.guard.type].lord) return `held by ${name.replace(/^The /, 'the ')} (${THREAT_TEXT[s.guard.threat]})`;
   return `held by ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} (${THREAT_TEXT[s.guard.threat]})`;
 }
 
@@ -181,8 +185,8 @@ export function describeDiscovered(e) {
   const hint = siteHint(e.poi, { event: e.event ?? null, familiar: e.familiar !== false });
   // The pass is known from the first day (systems/pois.js knowPass).
   // So are the keeps of the keepers of its seals (`knowKeeps`).
-  const how = e.keep ? 'One of the stair’s seals is kept at' : e.known ? 'The old road ends at' : e.sighted ? 'Sighted' : 'Discovered';
-  return [`${how} ${poiName(e.poi, e.name)}`, bearing(e.from, e.at), e.keep ? `Held by the ${ENEMY_TYPES[e.keep].name}` : null, hint].filter(Boolean).join(' · ');
+  const how = e.keep ? 'One of the stair’s seals is kept at' : e.lord ? 'A lord’s lair is marked on your map:' : e.known ? 'The old road ends at' : e.sighted ? 'Sighted' : 'Discovered';
+  return [`${how} ${poiName(e.poi, e.name)}`, bearing(e.from, e.at), e.keep ? `Held by the ${ENEMY_TYPES[e.keep].name}` : e.lord ? `Held by ${ENEMY_TYPES[e.lord].name.replace(/^The /, 'the ')}` : null, hint].filter(Boolean).join(' · ');
 }
 
 /**

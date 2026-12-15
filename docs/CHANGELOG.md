@@ -5,6 +5,49 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Seven countries, and a lord to hunt in each
+- **The open land is seven countries** where it was three rings: the Greenwood round the start; the Emberwood, Drownmoor and Barrow Downs in the mid wilds; the Ashen Waste, Pale Reach and Gloamwood in the deep. Each has its own ground, weather, sounds and beasts. Crossing into one for the first time is an event, with its name over the land and a line about it, and the HUD and the Map name it from then on.
+- **Each country has a lord** in a lair of its own: Greymane, the Red Hart, Old Sallow, the Barrow King, the Kilnheart, Old Winter and the Pale Moth. Killing one gives a trophy that is kept for good, insight (40, 80 or 120 by depth) and a piece of rare gear, and leaves its country calm: steps there add 25% less Wake.
+- **The log has a Hunts tab:** the lords heard of, what each trophy does, and "Look at its lair" on the Map. Greymane's lair is known from the first day.
+- **The Map is bright enough to read the countries by**, and its key lists lairs and lookouts.
+- **The wanderer and the beasts stand out from the land:** a warm edge of lantern light on the one, a fainter pale one on the others.
+- **In a fight, no one stands behind another:** the line is spaced as the turned camera sees it, and plates are as wide as the room between.
+- **Lookouts** (two in every country but the Greenwood) show the land round them and mark the lord's lair.
+- **Stories:** events for each country, its lair and the lookouts (`src/data/events/countries.js`, `lairs.js`, `lookouts.js`).
+- **Saves:** older saves are refused.
+
+### The landmarks are built: seven lairs and the lookouts
+- **Each lord's lair is a place of its own**, four to six hexes tall and lit, where the other sites stand about one: the Wolf Stones round their den, the Burning Oak, the Sunken Tree over black water, the King's Barrow with its door open, the Kiln, the White Den under a whale's jaws, and the Lantern Hollow. Smoke, sparks, falling leaves, mist, snow and moths move about them (still with reduced motion).
+- **A lookout is a ruined watch-tower** with a stair up the outside and a fire at its head, in its country's stone.
+- **Sighted from afar** they stand out of the fog, which lies about their feet. No tree grows near one. Whoever stands beside one still shows on an unturned map.
+- **Known sites wear their country:** leaves, moss, lichen, ash, snow or a glowing mould on what faces up, and a tint.
+- **Marks:** a horned skull for a lair and a burning tower for a lookout, larger than the other marks, on the flat map and the Map dialog at any size.
+- **Tools:** `tools/browser/landmarks.mjs` (each landmark on its own); `wilds.mjs` takes `--off`, `--turn` and `--bare`, and no longer sets the wanderer down on an enemy.
+
+### The countries' beasts and lords have models of their own
+- **Thirteen new models** replace the borrowed ones. Beasts: the Rustantler, Mirelurk, Barrow-wight, Cinderling, Rime-wolf and Gloamcap. Lords, larger: Greymane, the Red Hart (its antlers hung with burning leaves), Old Sallow (a willow on its back), the Barrow King, the Kilnheart, Old Winter and the Pale Moth, which hovers. Each has its own idle, guard, wind-up and blow. None has a walk: like the wolf, they glide from hex to hex.
+- **How:** `tools/blender/country_creatures.py`, run by `build_models.py`, makes them with the sculpting kit in `tools/blender/sculpt.py`. The wolves, Old Winter and the two dead are dressed from the baked wolf, bear and skeleton; the others are carved on skeletons of their own. Nothing new is baked from `Models/`. Their sizes, heights, poses and plain fallbacks are in `render/countryModels.js`. Only the lair and the lookout are still stand-ins (`render/modelStandIns.js`).
+- The model pack grew from 11.3 MB to 16.5 MB.
+
+### Seven countries that look like seven countries
+- **Each country has its own ground, trees, light and air** (`src/render/countryLook.js`). Greenwood: rich greens, oaks, flowers, fireflies at night. Emberwood: red, orange and gold crowns, birches, leaf-strewn ground and falling leaves in low gold light. Drownmoor: black pools, dead trees, reeds, moss, mist and pale lights. Barrowdowns: heather and pale grass, bent trees, standing stones, long mounds, streaks of wind. Ashlands: charcoal ground cracked with embers, burnt trunks, vents, ash and sparks. Palereach: snow, laden pines, ice on the water, drifting snow. Gloamwood: giant glowing mushrooms, specks of light in the ground, spores, violet dusk all day.
+- **The light turns as you cross.** It follows the country you stand in and the known ground round you, and eases; the day, the storm and the Wake's mood still act on top. Ground colours run into one another over a hex or two. Ground not yet seen gives nothing away, its country included.
+- **Remembered ground keeps more of its colour** (`REMEMBERED_LAND`), and is still plainly dimmer than ground in sight. Inside, nothing changed.
+- **Trees give way:** one that would stand between the eye and the wanderer, or an enemy in sight, is drawn small, on the map and in a fight.
+- Fights show the country they are fought in. The 2D view and the Map use the countries' ground colours too.
+- **Tools:** `wilds.mjs --turn N`, `--query`, `--still`; `battle-shot.mjs --at q,r --turn N`.
+
+### The far country fights back: beasts with ideas of their own, lords, and packs
+- **Every country's beast asks for something different.** The rustantler's charge breaks on 10 block and leaves it thrown. The mirelurk takes hold: less energy and no fleeing until you hurt it enough. The barrow-wight heals on what gets through and gets up again once, unless a spell, Burn or a hit with some to spare finishes it. The cinderling stokes itself unless you deal it 10 that turn, and bursts over everyone when it falls. The rime-wolf's bite chills: a card fewer each turn, until you spend Glow. The gloamcap's spores pile up and bloom at 6, unless Guard brushes them off.
+- **The seven lords are boss fights**, each on its country's idea, and each changes below half its health. Greymane bleeds you, then lunges harder; the Red Hart ends up charging twice running; Old Sallow's roots take hold whatever you block; the Barrow King drains double, even from his parry; the Kilnheart can no longer be stopped and looses all its heat in one blow; Old Winter breathes out a cold no block keeps off; the Pale Moth comes for your light, worse for every Glow you hold.
+- **Packs** roam the Mid Wilds and the Deep Frontier: wolves in threes, a wight with crows, swarms of cinderlings whose bursts set each other off. A pack notices you as one, hunts as one and comes to the fight whole. It reads on the map as the fight it is. On the first expedition packs keep their distance.
+- **More to meet further out:** about twice the encounters in the Mid Wilds and the Deep Frontier, and more kinds in each country. The Inner Wilds are as they were.
+- **Worth it:** a lone beast pays a technique every second time in the Mid Wilds and every time in the Deep Frontier (still every third near home), and the country beasts carry better gear and potions.
+- What each state does is on its chip, on the enemy's plate and in a hint the first time it is met.
+- **Saves:** format 50. Older saves are refused.
+- **Fixed, older than this:** a game saved in a battle that began on the very turn the Wake crossed a band (a leg with a Heart carried, a Wakestorm's strike) could not be loaded. The fuzz test found it.
+- **Checked:** `npm test` (1165); the save fuzz test (49,715 saves, no failures); the battle lab, 60 seeds a fight, with a bot that sees every line and so shows the best case; the expedition sim, 12 runs of 8 (defeats against before: cautious 1.0 to 2.1%, greedy 12.5 to 11.5%, rusher 52.1 to 57.3%). Chill, Spores, a hold and a three-strong pack were looked at in a desktop browser, a pack also at phone size. **Not checked:** the look of a thrown beast, a wight getting up and a cinderling's burst; nobody has played these fights by hand or on a real phone.
+
 ### A full pouch offers a swap
 - **A charged card found with the pouch full is no longer simply left.** "Your pouch is full" shows the new card over the ones you carry: swap one out for it, or leave it. It takes no turn, works for every source (picks, scenes, fights, finds) on the map and inside, and a reload comes back to it. A card swapped out is gone for good.
 - A pick's charged card now says that you choose what to leave for it.

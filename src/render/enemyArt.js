@@ -36,6 +36,20 @@ export const ENEMY_COLOURS = Object.freeze({
   ironKeeper: 'rgb(96,104,116)',
   stoneKeeper: 'rgb(150,146,134)',
   thornKeeper: 'rgb(92,120,84)',
+  // The countries' beasts and their lords (data/enemies/countryTypes.js).
+  rustantler: 'rgb(158,84,44)',
+  mirelurk: 'rgb(88,102,62)',
+  wight: 'rgb(168,178,186)',
+  cinderling: 'rgb(214,98,48)',
+  rimewolf: 'rgb(206,226,238)',
+  gloamcap: 'rgb(142,112,196)',
+  greymane: 'rgb(176,180,182)',
+  redHart: 'rgb(206,72,38)',
+  oldSallow: 'rgb(104,112,66)',
+  barrowKing: 'rgb(196,176,112)',
+  kilnheart: 'rgb(232,112,44)',
+  oldWinter: 'rgb(222,236,246)',
+  paleMoth: 'rgb(214,206,248)',
 });
 
 const INTENT_RING = Object.freeze({

@@ -96,6 +96,7 @@ import { chargeOf, enemyAttackOf } from './bands.js';
 import { raiseWake, settleWake } from './wake.js';
 import { GUARDIAN, KEEPERS, WAKE } from '../data/expeditionTuning.js';
 import { sealsOf } from './keepers.js';
+import { claimTrophy } from './lords.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { createConditionReaction, defeat, playerStats, coverAt } from './combat.js';
 import { takeItems, packFullEvent, removeItem, gearRule } from './inventory.js';
@@ -296,7 +297,22 @@ export const createCombatReactions = () => [
   runsInside(createConditionReaction()), createLegReaction(), createHoundReaction(),
   createLeadReaction(), // W12: lead sites near the player are revealed
   runsInside(createWeatherReaction()), // a change of weather is told
+  runsInside(createStrengthReaction()), // last: whatever the turn did to the Wake
 ];
+
+/**
+ * A battle begins in the enemies' reaction, and the same turn may still move the Wake into another band after it
+ * (a leg with a Heart carried, a Wakestorm's strike). Its enemies are then as strong as the land is at the turn's
+ * end, which is also what a save is checked against (`battleFitProblem`). Battle turns run no reactions, so this
+ * only ever changes a battle that has just begun.
+ */
+function createStrengthReaction() {
+  return (game) => {
+    const foeOf = (e) => game.enemies.list.find((x) => x.id === e.id);
+    game.battle?.matchStrength((e) => ({ attack: enemyAttackOf(game, foeOf(e)), charge: chargeOf(game, foeOf(e)) }));
+    return null;
+  };
+}
 
 /**
  * Mark a reaction as one that runs on a turn taken inside a cave too
@@ -389,8 +405,8 @@ export function endBattle(game, turnEvents = []) {
   const noise = b.noise();
   // An elite or a champion that fell (data/elites.js): the technique offered for the fight is a better one, the best any of them earns.
   // A guardian that fell earns GUARDIAN.reward.
-  // A keeper of the stair's seals earns KEEPERS.reward.
-  const reward = b.enemies().filter((e) => e.health <= 0).map((e) => (ENEMY_TYPES[e.type].guardian ? GUARDIAN.reward : ENEMY_TYPES[e.type].keeper ? KEEPERS.reward : rewardOf(e.affixes)))
+  // A keeper of the stair's seals, or a country's lord, earns KEEPERS.reward.
+  const reward = b.enemies().filter((e) => e.health <= 0).map((e) => (ENEMY_TYPES[e.type].guardian ? GUARDIAN.reward : ENEMY_TYPES[e.type].keeper || ENEMY_TYPES[e.type].lord ? KEEPERS.reward : rewardOf(e.affixes)))
     .reduce((best, r) => (r && RARITIES.indexOf(r) > RARITIES.indexOf(best) ? r : best), null);
   game.battle = null;
   // G14: charges spent in this battle, per card (the pouch still holds what it had when the battle began).
@@ -426,9 +442,13 @@ export function endBattle(game, turnEvents = []) {
         type: 'enemyDefeated', id: foe.id, enemy: foe.type, at: copy(foe.position), loot: taken, battle: true,
         affixes: [...(e.affixes ?? [])], guard: !!foe.site, guardian: !!ENEMY_TYPES[foe.type].guardian, maxHealth: e.maxHealth,
         ...(ENEMY_TYPES[foe.type].keeper ? { keeper: true } : {}),
+        ...(ENEMY_TYPES[foe.type].lord ? { lord: true } : {}),
       });
       // A keeper of the stair's seals (systems/keepers.js): its seal breaks with it, for good.
       if (ENEMY_TYPES[foe.type].keeper && foe.site) events.push({ type: 'sealBroken', enemy: foe.type, at: copy(foe.site), ...sealsOf(game) });
+      // A country's lord (systems/lords.js): its trophy is the wanderer's for good.
+      const trophy = ENEMY_TYPES[foe.type].lord ? claimTrophy(game, foe.type, foe.position) : null;
+      if (trophy) events.push(trophy);
       const full = packFullEvent(left, foe.position);
       if (full) events.push(full);
       // G12: a card it carried goes into the pouch (after the battle's charges are back), or is left behind.
@@ -487,7 +507,9 @@ export function endBattle(game, turnEvents = []) {
     if (outcome === 'won') events.push(...openWaystone(game, at));
   }
   if (outcome === 'defeated') {
-    const blow = [...turnEvents].reverse().find((e) => e.type === 'battleEnemyAttack') ?? null;
+    // (Or the burst of one that fell; with neither, the last of them to act: its spores, or its bite bled out.)
+    const last = [...turnEvents].reverse();
+    const blow = last.find((e) => e.type === 'battleEnemyAttack' || e.type === 'battleEmbers') ?? last.find((e) => e.type === 'battleEnemyWait' || e.type === 'battleAfflicted') ?? null;
     events.push(defeat(game, blow && { id: blow.id, enemy: blow.enemy }));
   }
   return events;

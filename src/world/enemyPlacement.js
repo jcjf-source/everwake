@@ -8,7 +8,11 @@
  *  - roaming beasts: the plane is divided into axial cells of CELL × CELL
  *    hexes; a cell may hold one, at the best of a few sampled hexes in its
  *    interior, as the archetype whose habitat suits that terrain best
- *    (wolves in woods and hills, boars in grassland and forest);
+ *    (wolves in woods and hills, boars in grassland and forest). More cells
+ *    hold one the further out they are (CELL_CHANCE), and past the Inner
+ *    Wilds some of them hold a pack instead (data/encounters.js): its leader
+ *    there, the others on the hexes round it, each on ground its kind lives
+ *    on. A pack's spawns share a `pack` number;
  *  - site guards (data/guards.js): a share of the ruins, caves, camps,
  *    shrines and chests, more of them further out, each held by one enemy
  *    standing on a free hex beside it, of a type drawn for the site's kind
@@ -28,15 +32,17 @@
 import { ENEMY_TYPES, ENEMY_TYPE_IDS, KEEPER_IDS } from '../data/enemies.js';
 import { GUARDIAN, KEEPERS } from '../data/expeditionTuning.js';
 import { SITE_GUARDS, GUARD_FROM } from '../data/guards.js';
+import { PACK, PACKS } from '../data/encounters.js';
 import { TIER_IDS, tierIndexAt } from './tiers.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { pickWeighted, lootItems, lootCard } from '../data/items.js';
 import { resolveGear, rollGear, rollLegendary, LEGENDARY_ODDS } from '../data/gearLoot.js';
 import { rankOf } from '../data/elites.js';
 import { hexDistance, hexNeighbor } from './hex.js';
+import { countryDef, countryOfLord } from '../data/countries.js';
 
 /** Bump when placement output changes (a golden test guards it). */
-export const ENEMY_LAYOUT_VERSION = 10; // 10: no warden husk holds a ruin in the Inner Wilds. 9: sparser resource nodes (POI layout 10). 8: the three keepers of the stair's seals, each in a fallen keep. 7: every great ruin held. 6: guards follow the denser sites (POI layout 7). 2: adders, crows, bears, wisps and warden husks. 3: none near the pass. 4: guards at every kind of site. 5: the sanctuary by the south-west wall
+export const ENEMY_LAYOUT_VERSION = 12; // 12: more beasts the further out, and packs. 11: each country's own beasts, and the lords in their lairs. 10: no warden husk holds a ruin in the Inner Wilds. 9: sparser resource nodes (POI layout 10). 8: the three keepers of the stair's seals, each in a fallen keep. 7: every great ruin held. 6: guards follow the denser sites (POI layout 7). 2: adders, crows, bears, wisps and warden husks. 3: none near the pass. 4: guards at every kind of site. 5: the sanctuary by the south-west wall
 
 /** Cell size in hexes (axial). */
 export const CELL = 8;
@@ -45,7 +51,8 @@ export const CLEARANCE = 10;
 /** Beasts closer than this to a site's guard are dropped. */
 export const GUARD_SPACING = 3;
 
-const CELL_CHANCE = 0.45;
+/** The share of cells that hold a roaming beast or a pack, by distance tier (inner, mid, deep): few by the sanctuary, most far out. */
+export const CELL_CHANCE = Object.freeze([0.45, 0.8, 0.95]);
 const CANDIDATES = 5;
 const MIN_SCORE = 0.2;
 const SALT = 0x3e1d07c5;
@@ -64,8 +71,8 @@ const isWater = (t) => t === 'deepWater' || t === 'shallowWater';
  *   pois: ReadonlyArray<{ q: number, r: number, type: string }>,
  *   sanctuary: {q:number,r:number},
  * }} ctx
- * @returns {ReadonlyArray<{ id: number, type: string, q: number, r: number, site?: {q:number,r:number} }>}
- *   in map row order; `id` is the index; `site`: the site a guard holds.
+ * @returns {ReadonlyArray<{ id: number, type: string, q: number, r: number, site?: {q:number,r:number}, pack?: number }>}
+ *   in map row order; `id` is the index; `site`: the site a guard holds; `pack`: the pack a beast roams in (the id of the first of it).
  */
 export function placeEnemies(seedNumber, ctx) {
   const s = (seedNumber ^ SALT) >>> 0;
@@ -81,12 +88,28 @@ export function placeEnemies(seedNumber, ctx) {
   // The keeps the keepers of the stair's seals hold (`keeperSites`): `"q,r"` → the keeper's type.
   const keeps = new Map(keeperSites(seedNumber, ctx).map((p, i) => [`${p.q},${p.r}`, KEEPER_IDS[i]]));
   for (const p of ctx.pois) {
+    // A lair is held by its country's lord, always.
+    if (p.type === 'lair') {
+      const lord = countryDef(p.country).lord;
+      for (let i = 0; i < 6; i++) {
+        const h = hexNeighbor(p, (hashInts(s, p.q, p.r, 2) + i) % 6);
+        const key = `${h.q},${h.r}`;
+        if (!stands(h, GUARD_FROM) || held.has(key)) continue;
+        held.add(key);
+        guards.push({ type: lord, q: h.q, r: h.r, site: { q: p.q, r: p.r } });
+        break;
+      }
+      continue;
+    }
     const table = SITE_GUARDS[p.type];
     if (!table) continue;
     const tier = tierIndexAt(hexDistance(p, ctx.sanctuary));
     // A great ruin is always held.
     if (!p.great && toUnit(hashInts(s, p.q, p.r, 1)) >= table.share[tier]) continue;
-    const type = keeps.get(`${p.q},${p.r}`) ?? pickWeighted(table.who[TIER_IDS[tier]], hashInts(s, p.q, p.r, 3)).type;
+    // In a country with a beast of its own, some of the sites are held by it (data/countries.js `holds`).
+    const country = countryDef(ctx.tileAt(p).country);
+    const local = country?.beast && tier >= tierIndexAt(ENEMY_TYPES[country.beast].from) && toUnit(hashInts(s, p.q, p.r, 4)) < country.holds ? country.beast : null;
+    const type = keeps.get(`${p.q},${p.r}`) ?? local ?? pickWeighted(table.who[TIER_IDS[tier]], hashInts(s, p.q, p.r, 3)).type;
     const start = hashInts(s, p.q, p.r, 2) % 6;
     for (let i = 0; i < 6; i++) {
       const h = hexNeighbor(p, (start + i) % 6);
@@ -98,13 +121,43 @@ export function placeEnemies(seedNumber, ctx) {
     }
   }
 
-  // Roaming beasts, one cell at a time.
+  /** May a beast of `type` live on `h`: ground of its kind, and far enough out for it? */
+  const livesAt = (type, h) => (ENEMY_TYPES[type].habitat[ctx.tileAt(h).terrain] ?? 0) > 0 && hexDistance(h, ctx.sanctuary) >= (ENEMY_TYPES[type].from ?? 0);
+  /** One of the kinds that live on `h`, drawn by how well the ground and the country suit each, or null. */
+  function drawBeast(h) {
+    const fauna = countryDef(ctx.tileAt(h).country)?.fauna;
+    const suits = ENEMY_TYPE_IDS.filter((id) => livesAt(id, h)).map((id) => [id, ENEMY_TYPES[id].habitat[ctx.tileAt(h).terrain] * (fauna ? fauna[id] ?? 0 : 1)]).filter(([, n]) => n > 0);
+    let pick = toUnit(hashInts(s, h.q, h.r, 53)) * suits.reduce((n, [, x]) => n + x, 0);
+    return suits.find(([, n]) => { pick -= n; return pick < 0; })?.[0] ?? null;
+  }
+  /**
+   * The pack whose leader lives at `h`, `[{ type, q, r }]`, leader first: one of the country's whose leader can live
+   * on that ground, with as many of the rest as find ground of their own beside it. Empty where no pack leads.
+   */
+  function packAt(h) {
+    if (toUnit(hashInts(s, h.q, h.r, 50)) >= PACK.share[tierIndexAt(hexDistance(h, ctx.sanctuary))]) return [];
+    const rows = (PACKS[ctx.tileAt(h).country] ?? []).filter(([, types]) => livesAt(types[0], h));
+    if (rows.length === 0) return [];
+    const [leader, ...rest] = pickWeighted(rows.map(([w, types]) => [w, { types }]), hashInts(s, h.q, h.r, 51)).types;
+    const out = [{ type: leader, q: h.q, r: h.r }];
+    const start = hashInts(s, h.q, h.r, 52) % 6;
+    const round = [0, 1, 2, 3, 4, 5].map((i) => hexNeighbor(h, (start + i) % 6)).filter((n) => allowed(n) && !held.has(`${n.q},${n.r}`));
+    for (const type of rest) {
+      const i = round.findIndex((n) => livesAt(type, n));
+      if (i >= 0) out.push({ type, q: round[i].q, r: round.splice(i, 1)[0].r });
+    }
+    return out;
+  }
+
+  // Roaming beasts, one cell at a time. (A cell's beasts all stand inside it, so no two cells' share a hex.)
   const beasts = [];
+  let packs = 0;
   const lo = Math.floor(-ctx.radius / CELL) - 1;
   const hi = Math.floor(ctx.radius / CELL) + 1;
   for (let cr = lo; cr <= hi; cr++) {
     for (let cq = lo; cq <= hi; cq++) {
-      if (toUnit(hashInts(s, cq, cr, 0)) >= CELL_CHANCE) continue;
+      const roll = toUnit(hashInts(s, cq, cr, 0));
+      if (roll >= Math.max(...CELL_CHANCE)) continue;
       let best = null;
       for (let i = 0; i < CANDIDATES; i++) {
         const hq = hashInts(s, cq, cr, 10 + i);
@@ -112,21 +165,32 @@ export function placeEnemies(seedNumber, ctx) {
         if (!allowed(h)) continue;
         const terrain = ctx.tileAt(h).terrain;
         const far = hexDistance(h, ctx.sanctuary);
+        const fauna = countryDef(ctx.tileAt(h).country)?.fauna;
         ENEMY_TYPE_IDS.forEach((id, ti) => {
-          const suit = ENEMY_TYPES[id].habitat[terrain] ?? 0;
+          const suit = (ENEMY_TYPES[id].habitat[terrain] ?? 0) * (fauna ? fauna[id] ?? 0 : 1);
           if (suit <= 0 || far < (ENEMY_TYPES[id].from ?? 0)) return;
           const score = suit * (0.6 + 0.8 * toUnit(hashInts(s, h.q, h.r, 20 + ti)));
           if (!best || score > best.score) best = { type: id, q: h.q, r: h.r, score };
         });
       }
-      if (!best || best.score < MIN_SCORE) continue;
+      if (!best || best.score < MIN_SCORE || roll >= CELL_CHANCE[tierIndexAt(hexDistance(best, ctx.sanctuary))]) continue;
       if (guards.some((g) => hexDistance(g, best) < GUARD_SPACING)) continue;
-      beasts.push({ type: best.type, q: best.q, r: best.r });
+      // Past the Inner Wilds what lives on that hex is drawn by how well the ground and the country suit each kind: the best
+      // of them alone would be the country's own beast every time.
+      if (tierIndexAt(hexDistance(best, ctx.sanctuary)) > 0) best.type = drawBeast(best) ?? best.type;
+      const pack = packAt(best);
+      if (pack.length > 1) {
+        packs += 1;
+        beasts.push(...pack.map((e) => ({ ...e, group: packs })));
+      } else beasts.push({ type: best.type, q: best.q, r: best.r });
     }
   }
 
   const all = [...guards, ...beasts].sort((a, b) => a.r - b.r || a.q - b.q);
-  return Object.freeze(all.map((e, id) => Object.freeze({ id, type: e.type, q: e.q, r: e.r, ...(e.site ? { site: Object.freeze(e.site) } : {}) })));
+  // A pack goes by the id of the first of it.
+  const packIds = new Map();
+  all.forEach((e, id) => { if (e.group && !packIds.has(e.group)) packIds.set(e.group, id); });
+  return Object.freeze(all.map((e, id) => Object.freeze({ id, type: e.type, q: e.q, r: e.r, ...(e.site ? { site: Object.freeze(e.site) } : {}), ...(e.group ? { pack: packIds.get(e.group) } : {}) })));
 }
 
 /**
@@ -189,6 +253,9 @@ export function rollEliteGear(seedNumber, enemy) {
   const u = hashInts(s, enemy.home.q, enemy.home.r, 78);
   // A keeper of the stair's seals leaves a piece as a champion does, never a legendary one (the warden's own).
   if (ENEMY_TYPES[enemy.type]?.keeper) return rollGear(u, KEEPERS.gear.tier, { atLeast: KEEPERS.gear.atLeast, grade: KEEPERS.gear.grade });
+  // A country's lord leaves a legendary piece; the green country's, a first lord, one as a keeper does.
+  const lord = countryOfLord(enemy.type);
+  if (lord) return lord.tier === 'inner' ? rollGear(u, KEEPERS.gear.tier, { atLeast: KEEPERS.gear.atLeast, grade: KEEPERS.gear.grade }) : rollLegendary(u);
   const rank = rankOf(enemy.elite ?? enemy.affixes);
   if (!rank?.gear) return null;
   if (rank.gear.legendary && hashInts(u, 0x1e6) % LEGENDARY_ODDS === 0) return rollLegendary(u);

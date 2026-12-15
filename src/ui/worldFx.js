@@ -18,6 +18,9 @@
 import { battleCardDef } from '../data/battleCards.js';
 import { GEAR_MOMENT_RARITIES } from './gearNews.js';
 import { QUESTS } from '../systems/quests.js';
+import { countryDef } from '../data/countries.js';
+import { TROPHIES } from '../data/trophies.js';
+import { ENEMY_TYPES } from '../data/enemies.js';
 import { stingOf } from './lootOpening.js';
 
 const HARD_GROUND = new Set(['hills', 'rocky', 'mountains']);
@@ -65,7 +68,8 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
       case 'cardFound': case 'cardSwapped': add('reward'); break;
       case 'relicFound': add('relic'); break;
       case 'wakeBand': add('band', 200, e.index ?? 1); break;
-      case 'tierEntered': add('tier', 350); break;
+      case 'tierEntered': case 'countryEntered': add('tier', 350); break;
+      case 'lordSlain': add('pass', 300); break;
       case 'enemyDetected': add('noticed', 100); break;
       case 'wakeHurt': add('hurt', 60); break;
       case 'anomalyMire': if (e.damage > 0) add('hurt', 60); break;
@@ -131,6 +135,12 @@ function momentFor(e, { firstTier = false } = {}) {
     case 'tierEntered': return {
       kind: 'tier', kicker: firstTier ? 'Farther than you have ever been' : 'You cross into', title: `The ${e.name}`, tone: firstTier ? 'gold' : 'plain',
     };
+    // A country crossed into (systems/lords.js): its name, and what it is like the first time.
+    case 'countryEntered': {
+      const c = countryDef(e.country);
+      return { kind: 'country', kicker: e.first ? c.kicker : 'You come back into', title: c.name, tone: e.first ? 'gold' : 'plain', ...(e.first ? { line: c.line } : {}) };
+    }
+    case 'lordSlain': return { kind: 'lord', kicker: `${ENEMY_TYPES[e.enemy].name} has fallen · +${e.insight} insight`, title: TROPHIES[e.enemy].name, tone: 'gold', line: TROPHIES[e.enemy].about };
     case 'attuned': return { kind: 'waystone', kicker: 'Later expeditions can set out from here', title: `${e.name} attuned`, tone: 'gold' };
     case 'techniqueMastered': {
       const name = battleCardDef(e.technique)?.name ?? e.technique;
@@ -155,7 +165,7 @@ export function gearMoment(gear = []) {
 }
 
 /** Which kind of moment wins when a turn holds several (first wins). */
-export const MOMENT_ORDER = Object.freeze(['pass', 'seal', 'heart', 'wakestorm', 'hound', 'mastery', 'quest', 'gear', 'tier', 'waystone', 'band', 'setOut', 'goal']);
+export const MOMENT_ORDER = Object.freeze(['pass', 'lord', 'seal', 'heart', 'wakestorm', 'hound', 'mastery', 'quest', 'gear', 'country', 'tier', 'waystone', 'band', 'setOut', 'goal']);
 
 /**
  * What a new world's wanderer is there to do. It is told once, when the world is made and before

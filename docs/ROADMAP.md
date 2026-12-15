@@ -108,6 +108,8 @@ Started from play (2026-11-30): with a full loop in place, the start should feel
 - [ ] Play it: the guard premium, the tiers and the threat word's bounds all come from the battle lab's bots
 
 ## Feel and variety
+- [x] The landmarks (2026-12-15): a model for each of the seven lairs and for the lookouts, with light and air of their own; sites dressed by country; map marks for both
+- [ ] Look at the landmarks on a real phone: frame times were taken on a desktop only, and the largest (the Burning Oak, 16,400 triangles) takes about a third of a second to carve the first time
 Started from play (2026-12-01). No task files; the changelog entries are the record.
 - [x] Healing items with roles, and a pack that holds only so many (2026-12-01)
 - [x] Faster fights: the turn ends itself, a quicker rhythm, bigger hits (2026-12-01). The turn that ends itself went again on 2026-12-07 (below)
@@ -208,6 +210,15 @@ Mockups of four directions for looting and a fanfare ladder; A (the sealed box) 
 - [ ] Listen to the new sounds on real speakers and a phone; their loudness has only been measured
 - [ ] The other directions, if wanted: sealed picks (B), unread gear (C), the lower tray (D)
 
+## The living wilds (2026-12-15)
+Made so that the open land feels as much of a place as the ruins do. No task files; the changelog entries are the record.
+- [x] Seven countries: look, sounds, stories, beasts; arrivals, names on the HUD and the Map
+- [x] Seven lords in lairs, with trophies, calm countries and the Hunts tab; lookouts
+- [x] Beasts with ideas of their own, and packs
+- [ ] Play it by hand: every number comes from the battle lab's and the sim's bots
+- [ ] Look at it on a real phone: the new trees, air and models were timed on a desktop only
+- [ ] Wake spawns still go by tier, not country
+
 ## Cave interiors (2026-12-14)
 The ideas and the stages are in `docs/INTERIORS_IDEAS.md`.
 - [x] Stage 0, prototypes (2026-12-14): the layout generator, the bench, the state and its save
@@ -247,6 +258,10 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 - [ ] Play a husk that holds a ruin by hand: is 125 health a fight worth coming back for, or a slog (10 turns by the lab)?
 - [ ] The Stair-warden against a deck that has broken two seals (the lab's `sealed` deck wins every time, at almost no cost), and again with a fifth off for the third seal
 - [ ] The keepers in the Blender pack (`tools/blender/build_models.py`): they are built in code for now (`render/figureModels.js`)
+- [x] The countries' beasts and lords with mechanics of their own, packs, and a fuller land further out (2026-12-15)
+- [ ] Play each lord by hand: their numbers come from the battle lab only. Is the Barrow King too steep for a deck with neither spells nor big hits?
+- [ ] The Wake's line-ups by country (`data/encounters.js LINEUPS` still go by distance tier)
+- [ ] The names and marks over two of a pack that stand one behind the other overlap (`render/battleArt.js WEDGE_SLOTS`)
 - [ ] Teach the expedition bot the keeps and the stair (`tools/sim/policy.mjs`): the expedition sim never fights a keeper
 - [ ] Play the walk to the pass and the fight by hand; its numbers come from the battle lab only
 - [ ] Approve or revise the rest of the draft

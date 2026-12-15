@@ -82,6 +82,8 @@ const PLATE_ROOM = 88;
 /** The gap kept between the lowest plate and what is drawn over the arena's foot, when a plate needs more room than that (CSS px). */
 const PLATE_GAP = 8;
 const PLATE_MAX = 210;
+/** The narrowest a plate is made to keep clear of the next one (CSS px): its health still reads. */
+const PLATE_MIN = 62;
 /** A plate narrower than this says its intent in two words ("Bites 4"). */
 const PLATE_NARROW = 112;
 
@@ -196,31 +198,54 @@ export function createBattlePanel(el, handlers, report) {
     for (const id of ids) if (!slots.includes(id)) slots.push(id);
   }
 
+  /** How far down the arena the Wake's bar reaches where it hangs over the picture (CSS px): names and marks keep under it. */
+  function topRoom() {
+    const bar = el.dialog.querySelector('#battle-wake');
+    if (!bar) return 0;
+    return Math.max(0, bar.getBoundingClientRect().bottom - el.canvas.getBoundingClientRect().top);
+  }
+
   /** Put each figure's plate under it. */
   function placePlates(view) {
     const s = view.size;
-    const width = Math.min(PLATE_MAX, Math.round(s * Math.sqrt(3) * 0.96));
+    const spotOf = (at) => {
+      if (view.kind !== 'tilt') return { ...hexToScreen(view, at), s: 1 };
+      const pix = hexToPixel(at, BASE_HEX_SIZE);
+      return project(view, pix.x, pix.y, view.heightAt(at));
+    };
+    // As wide as the hex, or as the front row leaves room for side by side.
+    const row = slots.slice(0, 3).map((_, i) => spotOf(lineupHex(i)).x);
+    const gap = Math.min(...row.slice(1).map((x, i) => Math.abs(x - row[i])), Infinity);
+    const width = Math.min(PLATE_MAX, Math.round(s * Math.sqrt(3) * 0.96), Math.max(PLATE_MIN, Math.floor(gap - 5)));
     let low = false;
+    const barFoot = topRoom();
+    // (Two figures one behind the other, as a pack's may stand: the nearer one's plate goes under the other's, not over it.)
+    const placed = [];
+    const clearOf = (node, left, top) => placed.filter((p) => Math.abs(p.left - left) < width && top >= p.top)
+      .reduce((y, p) => Math.max(y, p.top + p.node.offsetHeight + 2), top);
     const put = (node, at) => {
-      const c = view.kind === 'tilt'
-        ? (() => { const pix = hexToPixel(at, BASE_HEX_SIZE); return project(view, pix.x, pix.y, view.heightAt(at)); })()
-        : { ...hexToScreen(view, at), s: 1 };
+      const c = spotOf(at);
       const sc = c.s ?? 1;
       node.style.width = `${width}px`;
       // Under the hex: a tilted hex is shallower on screen (scaled by perspective depth).
       const under = s * sc * (view.kind === 'tilt' ? 0.56 : 1.02);
-      node.style.transform = `translate(${Math.round(c.x - width / 2)}px, ${Math.round(c.y + under)}px)`;
+      const left = Math.round(c.x - width / 2);
+      const drop = node === el.you ? 0 : clearOf(node, left, Math.round(c.y + under)) - Math.round(c.y + under);
+      node.style.transform = `translate(${left}px, ${Math.round(c.y + under) + drop}px)`;
+      if (node !== el.you) placed.push({ node, left, top: Math.round(c.y + under) + drop });
       // Its name over its head (css/battle.css --lift).
       if (node !== el.you) {
         const lift = nameLiftOf(s * sc, node.dataset.type, view.kind === 'tilt');
-        if (lift > c.y - 18) low = true;
-        node.style.setProperty('--lift', `${Math.round(under + lift)}px`);
+        if (lift > c.y - 18 - barFoot) low = true;
+        node.style.setProperty('--lift', `${Math.round(under + lift) + drop}px`);
       }
       node.classList.toggle('is-narrow', width < PLATE_NARROW);
     };
     put(el.you, LINEUP_PLAYER);
-    for (const [id, node] of plates) {
-      const i = slots.indexOf(id);
+    // (The farthest back first, as the turned camera sees it: what is nearer gives way.)
+    const farBack = (i) => { const p = hexToPixel(lineupHex(Math.max(0, i)), 1); return p.x - p.y; };
+    const inLine = [...plates].map(([id, node]) => ({ node, i: slots.indexOf(id) })).sort((a, b) => farBack(b.i) - farBack(a.i));
+    for (const { node, i } of inLine) {
       node.hidden = i < 0;
       if (i >= 0) put(node, lineupHex(i));
     }
@@ -323,7 +348,7 @@ export function createBattlePanel(el, handlers, report) {
       if (over > 0 && over < plateOver) { plateOver = over; plateRoom += over; surface.requestRepaint(); } else { plateDirty = false; plateOver = Infinity; }
     }
     drawBattle(ctx, {
-      width, height, view: lastView, ...data, tileAt, slots, hovered, aim: rim,
+      width, height, view: lastView, topRoom: topRoom(), ...data, tileAt, slots, hovered, aim: rim,
       tiles: g ? lineupTiltGround(lastView, line) : lineupGround(lastView, width, height, line),
       gl: g, t: now() / 1000, motion,
       weatherState: g?.hasWeather ? (data.weatherStateFn?.() ?? null) : null,

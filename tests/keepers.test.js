@@ -33,7 +33,7 @@ import { winBattle, fleeBattle } from './helpers/battle.js';
 
 const BIG = 85;
 const big = createWorld('everwake', BIG);
-const small = createWorld('everwake', 36);
+const small = createWorld('shore-42', 36);
 
 const O = hex(3, 3);
 const you = (over = {}) => ({ health: 300, maxHealth: 300, attack: 6, defense: 1, focus: 3, cards: {}, pack: {}, ...over });

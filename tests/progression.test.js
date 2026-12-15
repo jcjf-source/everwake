@@ -101,7 +101,7 @@ test('the upgrades: Endurance is gone (W06), Bandolier +1 pouch card × 2 (35/70
   assert.deepEqual([UPGRADES.bandolier.effect, UPGRADES.bandolier.perLevel, [...UPGRADES.bandolier.costs]], ['pouch', 1, [35, 70]]);
   assert.deepEqual(UPGRADE_IDS, ['survivor', 'cartographer', 'pathfinder', 'scavenger', 'bandolier', 'wayfarer']);
   assert.deepEqual([UPGRADES.wayfarer.effect, UPGRADES.wayfarer.perLevel, [...UPGRADES.wayfarer.costs]], ['stride', 10, [40, 80]]);
-  assert.equal(MAX_POUCH_CAPACITY, POUCH.capacity + 2);
+  assert.equal(MAX_POUCH_CAPACITY, POUCH.capacity + 3, 'and one with the King’s Ring (data/trophies.js)');
 });
 
 /** What each upgrade's effect looks like on a game that has just set out. */
@@ -259,7 +259,7 @@ function stages() {
     { id: 'whirlwind', charges: 2 }, { id: 'piercingThrust', charges: 3 }, { id: 'smokeBomb', charges: 1 },
     { id: 'herbalSurge', charges: 2 },
   ];
-  assert.equal(game.player.pouch.length, MAX_POUCH_CAPACITY);
+  assert.equal(game.player.pouch.length, POUCH.capacity + 2);
   for (let i = 0; i < 3; i++) {
     const next = hexNeighbors(game.player.position).find((h) => world.isWalkable(h) && !game.enemies.at(h) && hexDistance(h, world.sanctuary) > hexDistance(game.player.position, world.sanctuary));
     assert.ok(turns.perform(game, { type: 'move', to: next }).ok);

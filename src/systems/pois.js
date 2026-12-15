@@ -74,6 +74,7 @@ import { SITE_TERMS, termsInForce } from '../data/battleModifiers.js';
 import { toolsOf } from './tools.js';
 import { heartStateOf } from './heartfall.js';
 import { keepersOf } from './keepers.js';
+import { countryDef } from '../data/countries.js';
 import { isWalkedInto, enterInterior, insideKindOf } from './interior.js';
 
 /**
@@ -195,6 +196,19 @@ export function knowKeeps(game) {
     game.memory.markSighted(poi);
     return { ...discovered(game, poi, true), known: true, keep };
   });
+}
+
+/**
+ * The lair of country `id`'s lord, pinned on the map as a sighted site is
+ * (systems/lords.js: from a lookout, or known from the first day). Returns
+ * its `discovered` event (`sighted`, `known`, `lord`: its type), or
+ * nothing: no lair, its lord fallen, or it is on the map already.
+ */
+export function sightLair(game, id) {
+  const poi = game.world.lairs?.find((l) => l.country === id);
+  if (!poi || !game.memory.markSighted || game.memory.isKnown(poi) || game.memory.isSighted(poi)) return [];
+  game.memory.markSighted(poi);
+  return [{ ...discovered(game, poi, true), known: true, lord: countryDef(id).lord }];
 }
 
 /**

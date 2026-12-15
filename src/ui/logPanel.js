@@ -3,6 +3,8 @@
  * side (the Pack's look: css/log.css).
  *  - Quests: a new wanderer's first quests (ui/questText.js questLog), each with
  *    a pip that turns gold when it is done.
+ *  - Hunts: the lords of the countries known (ui/huntText.js huntLog), and the way
+ *    to each lair found.
  *  - Journal: the places known and not yet searched, nearest first with the way
  *    to each (ui/journalAgenda.js), then every place discovered and what came of
  *    it, newest first. Tapping either closes the dialog and hands its hex to
@@ -16,8 +18,9 @@ import { scriptPage } from './scriptText.js';
 
 /**
  * @param {{ button: HTMLButtonElement, dialog: HTMLDialogElement, subtitle?: HTMLElement,
- *   tabs: Record<'quests'|'journal', HTMLButtonElement>, panels: Record<'quests'|'journal', HTMLElement>,
+ *   tabs: Record<'quests'|'hunts'|'journal', HTMLButtonElement>, panels: Record<'quests'|'hunts'|'journal', HTMLElement>,
  *   quests: { list: HTMLElement, note: HTMLElement },
+ *   hunts?: { list: HTMLElement, note: HTMLElement },
  *   list: HTMLOListElement, summary: HTMLElement, script?: HTMLElement,
  *   agenda?: { section: HTMLElement, heading: HTMLElement, list: HTMLElement, more: HTMLElement } }} el
  *   `subtitle`: the line beside the title, saying what the open tab holds.
@@ -26,6 +29,7 @@ import { scriptPage } from './scriptText.js';
  *   The dialog's Close button is a `method="dialog"` submit, so it needs no handler.
  * @param {{
  *   quests: () => { quests: ReadonlyArray<{ id: string, title: string, how: string, insight: number, done: boolean }>, left: number, note: string },
+ *   hunts?: () => { hunts: ReadonlyArray<object>, note: string },
  *   entries: () => ReadonlyArray<{ turn: number, type: string, at: {q:number,r:number} }>,
  *   onPick: (h: {q:number,r:number}) => void,
  *   onOpen?: () => void,
@@ -33,7 +37,7 @@ import { scriptPage } from './scriptText.js';
  */
 export function createLogPanel(el, handlers) {
   const TABS = Object.keys(el.tabs);
-  const SUBTITLE = { quests: 'What there is to do', journal: 'Places found and what came of them · tap one to look at it' };
+  const SUBTITLE = { quests: 'What there is to do', hunts: 'The lords of the countries you know', journal: 'Places found and what came of them · tap one to look at it' };
   /** The tab the player last chose, or null while the Log still chooses for them. */
   let chosen = null;
   let tab = TABS[0];
@@ -41,6 +45,8 @@ export function createLogPanel(el, handlers) {
   let shown = [];
   /** The agenda's rows as last rendered. */
   let agendaShown = [];
+  /** The hunts as last rendered. */
+  let huntsShown = [];
 
   function showTab(id) {
     tab = id;
@@ -53,35 +59,62 @@ export function createLogPanel(el, handlers) {
     if (el.subtitle) el.subtitle.textContent = SUBTITLE[id] ?? '';
   }
 
+  /** One row of the quests or the hunts: its pip, its name, what it gives and how to go about it. */
+  function questRow(q) {
+    const li = document.createElement('li');
+    li.className = 'log-quest';
+    li.dataset.done = String(q.done);
+    const pip = document.createElement('span');
+    pip.className = 'log-quest__pip';
+    pip.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('span');
+    name.className = 'log-quest__name';
+    name.textContent = q.title;
+    const state = document.createElement('span');
+    state.className = 'sr-only';
+    state.textContent = q.done ? 'Done: ' : 'To do: ';
+    name.prepend(state);
+    const reward = document.createElement('span');
+    reward.className = 'log-quest__reward';
+    reward.textContent = `+${q.insight} insight`;
+    const how = document.createElement('span');
+    how.className = 'log-quest__how';
+    how.textContent = q.how;
+    li.append(pip, name, reward, how);
+    return li;
+  }
+
+  function renderHunts() {
+    if (!el.hunts) return;
+    const log = handlers.hunts?.() ?? { hunts: [], note: '' };
+    huntsShown = log.hunts;
+    // The lords known and still standing, on the tab.
+    const standing = log.hunts.filter((h) => !h.done).length;
+    if (standing > 0) el.tabs.hunts.dataset.badge = String(standing);
+    else delete el.tabs.hunts.dataset.badge;
+    el.hunts.note.textContent = log.note;
+    el.hunts.list.replaceChildren(...log.hunts.map((h, i) => {
+      const li = questRow(h);
+      if (h.at) {
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'log-quest__go';
+        go.dataset.hunt = String(i);
+        go.textContent = 'Look at its lair';
+        li.append(go);
+      }
+      return li;
+    }));
+  }
+
   function renderQuests() {
+    renderHunts();
     const log = handlers.quests();
     // The count of quests still to do, on the tab.
     if (log.left > 0) el.tabs.quests.dataset.badge = String(log.left);
     else delete el.tabs.quests.dataset.badge;
     el.quests.note.textContent = log.note;
-    el.quests.list.replaceChildren(...log.quests.map((q) => {
-      const li = document.createElement('li');
-      li.className = 'log-quest';
-      li.dataset.done = String(q.done);
-      const pip = document.createElement('span');
-      pip.className = 'log-quest__pip';
-      pip.setAttribute('aria-hidden', 'true');
-      const name = document.createElement('span');
-      name.className = 'log-quest__name';
-      name.textContent = q.title;
-      const state = document.createElement('span');
-      state.className = 'sr-only';
-      state.textContent = q.done ? 'Done: ' : 'To do: ';
-      name.prepend(state);
-      const reward = document.createElement('span');
-      reward.className = 'log-quest__reward';
-      reward.textContent = `+${q.insight} insight`;
-      const how = document.createElement('span');
-      how.className = 'log-quest__how';
-      how.textContent = q.how;
-      li.append(pip, name, reward, how);
-      return li;
-    }));
+    el.quests.list.replaceChildren(...log.quests.map(questRow));
     return log;
   }
 
@@ -157,7 +190,7 @@ export function createLogPanel(el, handlers) {
     el.list.hidden = shown.length === 0;
   }
 
-  /** Both tabs are drawn, so changing tab is only a matter of showing the other. */
+  /** Every tab is drawn, so changing tab is only a matter of showing another. */
   function render() {
     const log = renderQuests();
     renderJournal();
@@ -202,6 +235,13 @@ export function createLogPanel(el, handlers) {
     close();
     handlers.onPick({ q: entry.at.q, r: entry.at.r });
   });
+  el.hunts?.list.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-hunt]');
+    const at = btn && huntsShown[Number(btn.dataset.hunt)]?.at;
+    if (!at) return;
+    close();
+    handlers.onPick(at);
+  });
   el.agenda?.list.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-agenda]');
     const row = btn && agendaShown[Number(btn.dataset.agenda)];
@@ -212,7 +252,7 @@ export function createLogPanel(el, handlers) {
 
   return {
     get isOpen() { return el.dialog.open; },
-    /** The tab shown: 'quests' or 'journal'. */
+    /** The tab shown: 'quests', 'hunts' or 'journal'. */
     get tab() { return tab; },
     /** Re-render if open. */
     refresh() {

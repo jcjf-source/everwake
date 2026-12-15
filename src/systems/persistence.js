@@ -69,7 +69,7 @@ import { restoreEnemies } from './enemies.js';
 import { createPlayer } from '../entities/player.js';
 import { createInventory } from './inventory.js';
 import { SLOTS, slotOf, itemDef } from '../data/items.js';
-import { UPGRADE_IDS, maxLevel, effectAt, upgradeEffects } from '../data/upgrades.js';
+import { UPGRADE_IDS, maxLevel, effectAt, upgradeEffects, effectsOf } from '../data/upgrades.js';
 import { sightRadiusOf } from './expedition.js';
 import { LOG_LIMIT } from '../core/game.js';
 import { restoreBattle } from './battle.js';
@@ -85,6 +85,7 @@ import { POI_TYPE_IDS } from '../data/pois.js';
 import { houndProblem } from './hound.js';
 import { heartProblem } from './heartfall.js';
 import { heartsProblem } from './hearts.js';
+import { lordsProblem } from './lords.js';
 import { wakestormProblem } from './wakestorm.js';
 import { sceneProblem, serializeScene } from './sites.js';
 import { serializeInterior, restoreInterior } from './interior.js';
@@ -98,7 +99,7 @@ import { BACKGROUND_BY_ID } from '../data/wanderer.js';
 import { QUEST_IDS } from './quests.js';
 
 export const SAVE_FORMAT = 'everwake-save';
-export const SAVE_VERSION = 48; // 48: a ruin's gates and winch, a cave's sleeper (interior.raised, .woken; their scenes carry `nook`; interior layouts 2). 47: a cave or ruin can come down behind the wanderer (interior.collapse: [fallen, wait, ended], or null). 46: ruins are walked as caves are (a ruin's scene opens in its first room; the journal's `caveWalked` is `interiorWalked`). 45: caves are walked (interior: where the wanderer is inside one, or null; a cave's scene opens in its first chamber, not at its mouth). 44: the keepers of the stair's seals (enemy layout 8: three great ruins are held by a keeper; their keeps are pinned from the first day; a saved roster would not match). 43: every set of remains is kept (progress.remains is a list), the Wake boost and insight made safe at waystones (tally.boost, .secured, .securedOf; a report's insight.wake and .secured). 42: Heartfall (progress.hearts, expedition.heart, a Heart with the remains; a field's heart is spent by lifting its Heart, not by opening its scene, and its scenes changed). 41: Sidestep is Dodge, for 2 energy (a saved fight: battle save 15; the card's id changed). 40: loot that changes what you do (a saved fight: battle save 14; gear rolls riders and links, rarity by what a piece carries, legendaries, Kindled techniques: what an unopened chest or an elite leaves changed). 39: Glow and weapon skills (a saved fight: battle save 13; the sword's Cleave, the hatchet's Chop and the spear's Set the Spear leave their decks). 38: the bar and two cards (a saved fight: battle save 12; decks of 3 staples; firstEnergy is firstQuick). 37: a new wanderer's first quests (progress.quests). 36: the December review (lone beasts retuned and given traits, the terms of a fight, spoils by fight, the trade, hearts): a saved fight, roster or scene would not match. 35: enemies retuned (longer fights) and champions kept from some pairs: a saved fight or roster would not match. 34: waystones attune on first touch, Wayfarer, the nearest to the pass in the tally and reports. 33: a defeat banks half its insight and leaves the rest with the remains (progress.remains.insight; a report's insight.banked, which the Company's Ledger counts; tally.recovered). 32: the wanderer (progress.wanderer, player.background). 31: off-hand pieces and charms in the gear rolls. 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
+export const SAVE_VERSION = 50; // 50: the countries' creatures and packs (enemy layout 12; a saved fight: battle save 16). 49: the countries (progress.countries, .trophies, expedition.lands; worlds are laid out anew). 48: a ruin's gates and winch, a cave's sleeper (interior.raised, .woken; their scenes carry `nook`; interior layouts 2). 47: a cave or ruin can come down behind the wanderer (interior.collapse: [fallen, wait, ended], or null). 46: ruins are walked as caves are (a ruin's scene opens in its first room; the journal's `caveWalked` is `interiorWalked`). 45: caves are walked (interior: where the wanderer is inside one, or null; a cave's scene opens in its first chamber, not at its mouth). 44: the keepers of the stair's seals (enemy layout 8: three great ruins are held by a keeper; their keeps are pinned from the first day; a saved roster would not match). 43: every set of remains is kept (progress.remains is a list), the Wake boost and insight made safe at waystones (tally.boost, .secured, .securedOf; a report's insight.wake and .secured). 42: Heartfall (progress.hearts, expedition.heart, a Heart with the remains; a field's heart is spent by lifting its Heart, not by opening its scene, and its scenes changed). 41: Sidestep is Dodge, for 2 energy (a saved fight: battle save 15; the card's id changed). 40: loot that changes what you do (a saved fight: battle save 14; gear rolls riders and links, rarity by what a piece carries, legendaries, Kindled techniques: what an unopened chest or an elite leaves changed). 39: Glow and weapon skills (a saved fight: battle save 13; the sword's Cleave, the hatchet's Chop and the spear's Set the Spear leave their decks). 38: the bar and two cards (a saved fight: battle save 12; decks of 3 staples; firstEnergy is firstQuick). 37: a new wanderer's first quests (progress.quests). 36: the December review (lone beasts retuned and given traits, the terms of a fight, spoils by fight, the trade, hearts): a saved fight, roster or scene would not match. 35: enemies retuned (longer fights) and champions kept from some pairs: a saved fight or roster would not match. 34: waystones attune on first touch, Wayfarer, the nearest to the pass in the tally and reports. 33: a defeat banks half its insight and leaves the rest with the remains (progress.remains.insight; a report's insight.banked, which the Company's Ledger counts; tally.recovered). 32: the wanderer (progress.wanderer, player.background). 31: off-hand pieces and charms in the gear rolls. 30: gear rolled with affixes in chests, ruins and enemies' loot (what an unopened one holds changed). 29: the sanctuary by the south-west wall, and the tiers and waystones that follow from it
 
 /** The widest sight a player can have (base plus every Cartographer level, Wayfinder, and Mountain vantage). */
 const MAX_SIGHT = SIGHT_RADIUS + effectAt('cartographer', maxLevel('cartographer')) + 3;
@@ -219,6 +220,7 @@ function progressProblem(p) {
     ?? bundleProblem(p.prepared, CHARGED_CARD_IDS, 'cards crafted at the sanctuary')
     ?? knownRelicsProblem(p.knownRelics)
     ?? heartsProblem(p.hearts)
+    ?? lordsProblem(p)
     ?? (Array.isArray(p.quests) && p.quests.every((id) => QUEST_IDS.includes(id)) && new Set(p.quests).size === p.quests.length ? null : 'quests done must be a list of quests, each once')
     ?? (Array.isArray(p.history) && p.history.every(isPlain) ? null : 'expedition history must be a list of reports')
     ?? (p.history.every((r) => isPlain(r.insight) && isInt(r.insight.banked)) ? null : 'a report’s banked insight must be a whole number')
@@ -338,7 +340,7 @@ function restore(data, radius, makeWorld) {
     ?? leadsProblem(progress, world)
     ?? scriptProblem(progress, world)
     ?? familiarProblem(progress.familiar)
-    ?? playerProblem(data.player, groundOf({ world, progress }), POUCH.capacity + upgradeEffects(progress.upgrades).pouch, relicSlotsOf({ progress }))
+    ?? playerProblem(data.player, groundOf({ world, progress }), POUCH.capacity + effectsOf({ progress }).pouch, relicSlotsOf({ progress }))
     ?? expeditionProblem(expedition, progress.history, world)
     ?? logProblem(data.log);
   if (problem) return fail(problem);
@@ -363,6 +365,7 @@ function restore(data, radius, makeWorld) {
     relics: data.player.relics,
     deck: data.player.deck,
     background: data.player.background,
+    trophies: progress.trophies,
     inventory: createInventory({
       items: { ...inv.items },
       equipped: Object.fromEntries(Object.entries(inv.equipped).filter(([, id]) => id !== null)),

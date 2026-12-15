@@ -95,6 +95,9 @@ html, body {
   text-wrap: balance;
 }
 .moment[data-tone="gold"] .moment__title { color: var(--gold-hi); }
+/* A line to read under the title: what a country is like, what a lord's trophy does. */
+.moment__line { margin: 0.6rem auto 0; max-width: 30rem; font-style: italic; line-height: 1.4; text-wrap: balance; }
+.moment__line:empty { display: none; }
 .moment::after {
   content: '';
   display: block;
@@ -112,6 +115,9 @@ html, body {
   /* A phone held upright: under the HUD's box, between the healing column and the view buttons. */
   .moment { top: max(34%, 17.5rem); padding: 0.9rem 1.1rem 1rem; }
   .moment__kicker { font-size: var(--fs-xs); letter-spacing: 0.18em; }
+  /* (One with a line to read starts right under the HUD's box, however tall that is, to stay clear of the Pack and the Log.) */
+  .moment[data-long] { top: calc(var(--info-bottom, 15rem) + 0.4rem); translate: -50% 0; width: calc(100vw - 2 * var(--tap) - 1.4rem); max-width: none; padding-inline: 0.4rem; }
+  .moment__line { margin-top: 0.4rem; font-size: var(--fs-s); line-height: 1.3; }
   /* A new world's goal is a long title: a little smaller, so it takes two lines here, not three. */
   .moment[data-kind="goal"] .moment__title { font-size: var(--fs-xl); }
 }
@@ -529,6 +535,10 @@ html, body {
 @media (max-width: 520px), (max-height: 480px) {
   /* A phone, either way up: no room for "Expedition 2 · turn 14" beside Camp and Wait, so the turn goes under it. */
   .hud-clock__what, .hud-clock__turn { display: block; white-space: nowrap; }
+  /* (A country's name may take two lines: "The Barrow Downs".) */
+  .hud-clock__what { white-space: normal; text-wrap: balance; }
+  .hud-status--clock { min-width: 0; }
+  .hud-clock .hud-clock__buttons { flex: none; }
   .hud-clock__sep { display: none; }
   .hud-clock__turn { font-family: var(--font-ui); font-size: var(--fs-s); font-weight: 400; letter-spacing: 0.02em; line-height: 1.2; color: var(--fog); }
   .hud-clock__turn::first-letter { text-transform: uppercase; }
@@ -1242,10 +1252,13 @@ button.wake-bar__home:disabled::after { content: none; }
   border: 1px solid rgba(160, 169, 178, 0.4);
 }
 .map-key--visible { background: rgb(84, 100, 70); }
-.map-key--remembered { background: rgb(42, 52, 44); }
+.map-key--remembered { background: rgb(62, 76, 58); }
 .map-key--you { background: rgb(236, 230, 212); border-radius: 50%; border-color: rgb(22, 30, 27); }
 .map-key--resource { background: rgb(168, 120, 76); border-radius: 50%; border: none; transform: scale(0.6); }
 .map-key--poi { background: rgb(214, 176, 96); border-color: rgb(24, 26, 24); transform: rotate(45deg) scale(0.7); }
+
+.map-key--lair { background: rgb(22, 30, 27); border: 2px solid #ef8f7c; border-radius: 50%; }
+.map-key--lookout { background: rgb(22, 30, 27); border: 2px solid rgb(240, 206, 128); border-radius: 50%; }
 
 /* Journal dialog (Task 08): places discovered and what came of them. */
 /* It is the Journal tab of the Log (css/log.css), whose panel scrolls; the list itself does not. */

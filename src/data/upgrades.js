@@ -29,6 +29,8 @@
  * copies them into the player, so there is one source of truth.
  */
 
+import { TROPHIES, trophyEffects } from './trophies.js';
+
 export const UPGRADES = Object.freeze({
   survivor: Object.freeze({
     id: 'survivor', name: 'Survivor', effect: 'maxHealth', perLevel: 4,
@@ -104,8 +106,14 @@ export function upgradeEffects(levels) {
   return out;
 }
 
-/** The most an effect can reach, with every level of every upgrade (for save checks). */
-export const maxEffects = () => upgradeEffects(Object.fromEntries(UPGRADE_IDS.map((id) => [id, maxLevel(id)])));
+/** `effects` with what the lords' trophies `held` add (data/trophies.js). */
+function withTrophies(effects, held) {
+  for (const [k, n] of Object.entries(trophyEffects(held))) effects[k] += n;
+  return effects;
+}
 
-/** The effects for a game (`game.progress.upgrades`); none for a game without progress (tests, mirrors). */
-export const effectsOf = (game) => upgradeEffects(game?.progress?.upgrades);
+/** The most an effect can reach, with every level of every upgrade and every trophy (for save checks). */
+export const maxEffects = () => withTrophies(upgradeEffects(Object.fromEntries(UPGRADE_IDS.map((id) => [id, maxLevel(id)]))), Object.keys(TROPHIES));
+
+/** The effects for a game (`game.progress.upgrades`, and the trophies of the lords beaten); none for a game without progress (tests, mirrors). */
+export const effectsOf = (game) => withTrophies(upgradeEffects(game?.progress?.upgrades), game?.progress?.trophies);

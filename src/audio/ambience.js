@@ -43,6 +43,19 @@ const ZERO = Object.freeze({ wash: 0, patter: 0, wind: 0, drone: 0, breath: 0, w
 const INSIDE = Object.freeze({ share: 0.45, muffle: 420, drip: 0.5, air: 0.16 });
 /** Inside a ruin, under what is left of its roof: the weather is nearer and brighter, nothing drips, and the air is a hall's, quieter. */
 const INSIDE_RUIN = Object.freeze({ share: 0.75, muffle: 2400, drip: 0, air: 0.07 });
+/**
+ * Each country's own air, out on the land (data/countries.js), under whatever the weather is doing: a wind of its own
+ * pitch (`windCut` low is a moan, high a hiss), the drip of standing water, a low closed hum under great caps.
+ * The green country has none: home is quiet.
+ */
+const COUNTRY_BEDS = Object.freeze({
+  emberwood: Object.freeze({ wind: 0.07, windCut: 900 }),
+  drownmoor: Object.freeze({ wind: 0.03, windCut: 220, drip: 0.22, air: 0.05 }),
+  barrowdowns: Object.freeze({ wind: 0.16, windCut: 420 }),
+  ashlands: Object.freeze({ wind: 0.1, windCut: 200, air: 0.07 }),
+  palereach: Object.freeze({ wind: 0.17, windCut: 760 }),
+  gloamwood: Object.freeze({ wind: 0.02, windCut: 260, drip: 0.08, air: 0.12 }),
+});
 const BED_KEYS = Object.freeze(['wash', 'patter', 'wind', 'drone', 'breath']);
 
 /** Each weather's beds: gains (0 to 1) and the cut-offs of the wash and the wind. */
@@ -60,14 +73,24 @@ const WEATHER_BEDS = Object.freeze({
  * While one is coming the drone and the in-breath grow as `left` falls.
  * `inside`: under ground (see the header): the same beds through the rock, and the cave's own. `true` or 'cave' is a
  * cave; 'ruin' is the inside of a ruin (INSIDE_RUIN).
+ * `country`: the one walked in, whose own air is heard out on the land (COUNTRY_BEDS), but not under a coming Wakestorm.
  * Pure: `{ wash, patter, wind, drone, breath, washCut, windCut, drip, air, muffle }`.
  */
-export function ambienceLevels(weather, storm = null, { inside = false } = {}) {
+export function ambienceLevels(weather, storm = null, { inside = false, country = null } = {}) {
   const out = outsideLevels(weather, storm);
-  if (!inside) return out;
+  if (!inside) return withCountry(out, storm ? null : COUNTRY_BEDS[country]);
   const place = inside === 'ruin' ? INSIDE_RUIN : INSIDE;
   for (const k of BED_KEYS) out[k] *= place.share;
   return { ...out, drip: place.drip, air: place.air, muffle: place.muffle };
+}
+
+/** The weather's beds with a country's own air under them: the stronger wind is the one heard. */
+function withCountry(out, own) {
+  if (!own) return out;
+  if (own.wind > out.wind) { out.wind = own.wind; out.windCut = own.windCut; }
+  out.drip = own.drip ?? 0;
+  out.air = own.air ?? 0;
+  return out;
 }
 
 function outsideLevels(weather, storm) {
@@ -97,7 +120,7 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
   let target = { weather: 'clear', storm: null, duck: false, inside: false };
   /** What the surface's beds and one-shots pass through: open air, or the rock over a cave (`muffle`). */
   let surface = null;
-  const levelsNow = () => ambienceLevels(target.weather, target.storm, { inside: target.inside });
+  const levelsNow = () => ambienceLevels(target.weather, target.storm, { inside: target.inside, country: target.country });
   let activeUntil = 0;
   let sleepTimer = null;
   let rand = 0x2c1b3a97;
@@ -374,8 +397,8 @@ export function createAmbience({ isOn = () => true, level = () => 1, context = n
      * What to sound like now: `weather` (a kind, or 'wakestorm'), the Wakestorm's `storm` countdown, `duck` under a
      * battle, and `inside`: under ground, where the weather is the one outside, heard through the rock.
      */
-    set({ weather = 'clear', storm = null, duck = false, inside = false } = {}) {
-      target = { weather, storm, duck, inside };
+    set({ weather = 'clear', storm = null, duck = false, inside = false, country = null } = {}) {
+      target = { weather, storm, duck, inside, country };
       apply();
     },
     /** Follow the on/off switch and the volume now (they are read again on every `set`). */

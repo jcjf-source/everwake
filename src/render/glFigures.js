@@ -24,12 +24,17 @@
  * - A figure with `ghost` (the player, enemies) shows as a pale outline
  *   wherever trees or hills hide it, so it can always be found.
  * - The player's lantern lights the ground round it.
+ * - A site wears its country (a figure's `dress`: siteDressing.js): snow, ash, moss or leaves on what faces up.
+ * - The landmarks have air of their own: smoke, sparks, mist (landmarkAir.js).
  */
 import * as THREE from '../vendor/three.module.min.js';
 import { colour, extend, Pool } from './glKit.js';
+import { REMEMBERED_MIX } from './tiltRenderer.js';
 import { buildModel, LANTERN_AT, MODEL_IDLE, MODEL_SCALE, ORBIT, STANCES, stanceWeights, SWING_PIVOT } from './figureModels.js';
 import { wandererColours } from './wandererLook.js';
 import { crystalBreath, heartBeat } from './interiorAir.js';
+import { createLandmarkAir } from './landmarkAir.js';
+import { DRESSING_GLSL, DRESSING_VARYING } from './siteDressing.js';
 
 /**
  * The wanderer's life at rest, in the figure shader (model units and radians; GLSL floats).
@@ -68,11 +73,13 @@ function flicker(T) {
     * (0.55 + 0.45 * sin(T * 0.37 + 0.6 * sin(T * 0.13)))
     - 0.8 * pow(max(0.0, sin(T * 0.71 + 2.0 * sin(T * 0.23))), 12.0);
 }
+/** How the living are set off from the land (glsl floats): the light along their edges, and how much their own colour is lifted. */
+const LIVING = Object.freeze({ edge: '0.6', lift: '0.6' });
 /** How much the lantern's light on the ground wavers. */
 const LAMP_WAVER = 0.44;
 const LAMP_POWER = 2.8;
 /** How far the lantern's light reaches over the ground (hex sizes): little past the wanderer's own hex. */
-const LAMP_REACH = 2.5;
+const LAMP_REACH = 3.2;
 /** From one hex's middle to the next, in hex sizes: a reach given in hexes (a frame's `lamp`) is this many times as far. */
 const HEX_STEP = Math.sqrt(3);
 
@@ -86,12 +93,14 @@ const FIGURE_ORDER = 2;
 export function createFigures(scene, uniforms) {
   // `transparent` only puts the figures in the pass after the outlines; they are fully opaque.
   const mat = extend(new THREE.MeshStandardMaterial({ roughness: 0.82, flatShading: true, vertexColors: true, transparent: true }), uniforms, {
-    vDecl: `uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec3 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow; varying vec2 vMat; ${TURN_GLSL}`,
+    vDecl: `uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec3 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow; varying vec2 vMat; varying float vEdge; ${DRESSING_VARYING} ${TURN_GLSL}`,
     vBegin: `vGlow = aGlow * aLit.x; vMat = aMat;
+      vEdge = aLit.y > 3.5 ? 0.18 : aLit.y > 1.5 ? 1.0 : aLit.y > 0.5 ? 0.45 : 0.0;
+      vDress = max(0.0, -aLit.y); vDressAt = position;
       #ifdef USE_INSTANCING
         float ph = instanceMatrix[3].x * 1.3 + instanceMatrix[3].z * 0.7;
-        // How still the wanderer stands (aLit.y; 0 for everything else), while anything may move.
-        float still = aLit.y * uWind;
+        // How still the wanderer stands (aLit.y - 2, or - 4 in a fight; nothing for everything else), while anything may move.
+        float still = max(0.0, aLit.y - (aLit.y > 3.5 ? 4.0 : 2.0)) * uWind;
         // The lantern swings on its handle (render/gait.js): aSwing.x forward and back, aSwing.y to the side.
         // Standing still it sways a little of itself, more in a storm, and its flame wavers.
         if (aSoft.z > 0.0) {
@@ -145,11 +154,14 @@ export function createFigures(scene, uniforms) {
           transformed.y += aIdle.y * sin(uTime * 1.7 + ph) * uWind;
         }
       #endif`,
-    fDecl: 'varying float vGlow; varying vec2 vMat;',
+    fDecl: `varying float vGlow; varying vec2 vMat; varying float vEdge; ${DRESSING_VARYING}`,
+    fNormal: DRESSING_GLSL,
     fRoughness: 'roughnessFactor = clamp(vMat.x, 0.15, 1.0);',
     fMetalness: 'metalnessFactor = clamp(vMat.y, 0.0, 0.85);',
-    fEmissive: 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * 1.5;',
-    fLight: 'float rim = pow(1.0 - saturate(dot(geometry.normal, geometry.viewDir)), 3.0); reflectedLight.indirectDiffuse += mix(vec3(0.55, 0.64, 0.72), diffuseColor.rgb, 0.45) * rim * 0.14;',
+    fEmissive: 'totalEmissiveRadiance += diffuseColor.rgb * (vGlow + dressGlow) * 1.5;',
+    fLight: 'float rim = pow(1.0 - saturate(dot(geometry.normal, geometry.viewDir)), 3.0); reflectedLight.indirectDiffuse += mix(vec3(0.55, 0.64, 0.72), diffuseColor.rgb, 0.45) * rim * 0.14;'
+      // The living stand out from the land, whatever its colours: the wanderer is edged and lifted by lantern light, beasts by a paler, fainter one.
+      + `float edge = 1.0 - saturate(dot(geometry.normal, geometry.viewDir)); reflectedLight.indirectDiffuse += (mix(vec3(0.62, 0.68, 0.74), vec3(1.0, 0.72, 0.4), step(0.9, vEdge) + step(vEdge, 0.2)) * edge * edge * ${LIVING.edge} + diffuseColor.rgb * ${LIVING.lift}) * vEdge;`,
   });
   const ghostMat = new THREE.MeshBasicMaterial({
     color: colour(236, 222, 184), transparent: true, opacity: 0.4, depthWrite: false, depthFunc: THREE.GreaterDepth,
@@ -163,7 +175,7 @@ export function createFigures(scene, uniforms) {
   const locals = Array.from({ length: LOCAL_LIGHTS }, () => {
     const light = new THREE.PointLight(0xffb86c, 0, 3.2, 2);
     scene.add(light);
-    return { light, power: 0, pulse: 'fire', phase: 0 };
+    return { light, power: 0, byDay: 1, pulse: 'fire', phase: 0 };
   });
 
   /** @type {Map<string, Pool>} */
@@ -185,6 +197,7 @@ export function createFigures(scene, uniforms) {
     }
     return pool;
   }
+  const landmarkAir = createLandmarkAir(scene, uniforms);
   const NO_IDLE = { breath: 0, hover: 0, spin: 0 };
   const WHITE = [1, 1, 1];
 
@@ -193,8 +206,9 @@ export function createFigures(scene, uniforms) {
    * @param {Array<import('./figurePlace.js').Figure>} figures
    * @param {{ reach?: number, power?: number } | null} [lampAs] the lantern where it is the light to see by (under
    *   ground): how far it reaches, in hexes, and how strong it is (times its own); null out in the day
+   * @param {number} [remembered] how far what stands on remembered ground is veiled, if not REMEMBERED_MIX (the open land: glTerrain.js)
    */
-  function fill(figures, lampAs = null) {
+  function fill(figures, lampAs = null, remembered = REMEMBERED_MIX) {
     lamp.distance = lampAs?.reach ? (lampAs.reach + 0.6) * HEX_STEP : LAMP_REACH;
     for (const pool of pools.values()) { pool.begin(); if (pool.stance) { pool.stance.walk = null; pool.stance.fall = null; } }
     let lampOn = false;
@@ -209,11 +223,11 @@ export function createFigures(scene, uniforms) {
       const [tr, tg, tb] = f.tint ?? WHITE;
       // A fall (render/fall.js): a model with a fall of its own goes down in its poses, and is not also tipped and squashed.
       const falls = f.fall != null && !!pool.stance?.falls;
-      const i = pool.add(f.x, f.y, f.z, k * (f.sx ?? 1), falls ? k : k * (f.sy ?? 1), k, f.turn, b * tr, b * tg, b * tb, f.veil, falls ? 0 : f.lean ?? 0);
+      const i = pool.add(f.x, f.y, f.z, k * (f.sx ?? 1), falls ? k : k * (f.sy ?? 1), k, f.turn, b * tr, b * tg, b * tb, f.veil === REMEMBERED_MIX ? remembered : f.veil, falls ? 0 : f.lean ?? 0);
       if (pool.stance) { pool.stance.to = f.stance ?? 0; pool.stance.walk = f.walk ?? null; pool.stance.fall = falls ? f.fall : null; }
       // (Packed two to an attribute: a vertex shader has few to spare.)
       pool.x.aLit[i * 2] = f.lit;
-      pool.x.aLit[i * 2 + 1] = f.key === 'player' ? f.rest ?? 1 : 0;
+      pool.x.aLit[i * 2 + 1] = f.key === 'player' ? (f.ghost ? 2 : 4) + (f.rest ?? 1) : f.ghost ? 1 : -(f.dress ?? 0); // (2 and up: the wanderer, and how still, with 4 and up close by in a fight, where it needs less edge; 1: a beast; below 0: what a site wears, siteDressing.js)
       const idle = MODEL_IDLE[f.key] ?? NO_IDLE;
       pool.x.aIdle[i * 3] = idle.breath;
       pool.x.aIdle[i * 3 + 1] = idle.hover;
@@ -250,10 +264,11 @@ export function createFigures(scene, uniforms) {
       const f = litProps[j];
       const slot = locals[j];
       if (f) {
-        slot.light.position.set(f.x, f.y + (f.light.y ?? 0.45), f.z);
+        slot.light.position.set(f.x, f.y + (f.light.y ?? 0.45), f.z + (f.light.z ?? 0));
         slot.light.color.setHex(f.light.color ?? 0xffb86c);
         slot.light.distance = (f.light.reach ?? 2.2) * HEX_STEP;
         slot.power = (f.light.power ?? 1.8) * Math.min(1, f.lit);
+        slot.byDay = f.light.byDay ?? 1; // (how much of it is left in daylight)
         slot.pulse = f.light.pulse ?? 'fire';
         slot.phase = (f.x * 1.3 + f.z * 0.7) % 6.2832;
         slot.light.intensity = slot.power;
@@ -263,6 +278,7 @@ export function createFigures(scene, uniforms) {
       }
     }
     for (const pool of pools.values()) pool.end();
+    landmarkAir.fill(figures);
   }
 
   /**
@@ -292,7 +308,7 @@ export function createFigures(scene, uniforms) {
     lamp.intensity = lampPower * Math.max(0, 1 + LAMP_WAVER * (t ? flicker(t) : 0));
     for (let j = 0; j < LOCAL_LIGHTS; j++) {
       const slot = locals[j];
-      if (slot.power > 0) slot.light.intensity = slot.power * Math.max(0, lightPulse(slot, t, j));
+      if (slot.power > 0) slot.light.intensity = slot.power * (1 + (slot.byDay - 1) * uniforms.uDay.value) * Math.max(0, lightPulse(slot, t, j));
     }
     const dt = t && tickAt !== null ? Math.min(0.1, Math.max(0, t - tickAt)) : 0;
     tickAt = t || null;

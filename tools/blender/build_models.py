@@ -25,6 +25,9 @@ import bpy
 import bmesh
 from mathutils import Vector, Matrix, Euler
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import country_creatures  # noqa: E402
+
 PI = math.pi
 TAU = PI * 2.0
 
@@ -2493,6 +2496,8 @@ MODEL_SPECS = [
     ("stoneKeeper", "Creatures", build_stone_keeper),
     ("thornKeeper", "Creatures", build_thorn_keeper),
     ("stairWarden", "Creatures", build_stair_warden),
+    # The countries' beasts and lords: country_creatures.py, with how large each is drawn (MODEL_SCALE below).
+    *[(key, "Creatures", (lambda m, build=build: build(m, make_mat))) for key, (build, _scale) in country_creatures.CREATURES.items()],
     ("pass", "Sites", lambda m: build_pass(m, held=True)),
     ("passOpen", "Sites", lambda m: build_pass(m, held=False)),
     ("camp", "Sites", build_camp),
@@ -2573,7 +2578,8 @@ MODEL_SCALE = {
     "fishShoal": NODE, "fishShoalB": NODE, "fishShoalC": NODE, "fishShoalStill": NODE,
 }
 MODEL_SCALE.update({key: 1.0 for key, _role in RUIN_PIECES})
-CREATURES = {"player", "wolf", "hound", "boar", "skeleton", "adder", "crows", "bear", "wisp", "husk", "ironKeeper", "stoneKeeper", "thornKeeper", "stairWarden"}
+MODEL_SCALE.update({key: scale for key, (_build, scale) in country_creatures.CREATURES.items()})
+CREATURES = {"player", "wolf", "hound", "boar", "skeleton", "adder", "crows", "bear", "wisp", "husk", "ironKeeper", "stoneKeeper", "thornKeeper", "stairWarden", *country_creatures.CREATURES}
 
 
 def ev_bounds(obj):
@@ -2685,8 +2691,9 @@ def main():
         # Validate exact tests/figures.test.js constraints
         min_y_limit = -0.02 if name in CREATURES else -0.2
         great = name.startswith("ruins") or (name.startswith("sanctuary") and name != "sanctuary")  # multi-hex ring pieces
-        max_y_limit = 1.9 if (name in ("stairWarden", "ironKeeper", "stoneKeeper", "thornKeeper") or name.startswith("pass") or name == "waystone" or name == "sanctuary" or great) else 1.3
-        reach_limit = 0.9 if (name == "sanctuary" or name == "waystone" or name.startswith("pass")) else (0.87 if name in CREATURES else (0.6 if great else 0.5))
+        lord = name in country_creatures.LORDS
+        max_y_limit = 1.9 if (lord or name in ("stairWarden", "ironKeeper", "stoneKeeper", "thornKeeper") or name.startswith("pass") or name == "waystone" or name == "sanctuary" or great) else 1.3
+        reach_limit = 0.9 if (name == "sanctuary" or name == "waystone" or name.startswith("pass")) else (1.0 if lord else 0.87 if name in CREATURES else (0.6 if great else 0.5))
         ok = (min_y > min_y_limit) and (top < max_y_limit) and (reach < reach_limit)
         flag = "OK" if ok else "FAIL"
         if not ok:

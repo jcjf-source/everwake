@@ -80,6 +80,25 @@
  *  - **Ward n** (you): soaks damage like block, after it, and is not lost
  *    between turns.
  *
+ *
+ * **What the far country lays on you** (data/enemies.js `chill`, `spores`,
+ * `grip`). Each is answered by one of the three bar actions, so it bends
+ * the turn's first choice:
+ *  - **Chill n** (you, CHILL_MOST at most): as your turn begins you draw 1
+ *    card fewer, then it drops by 1. Any Glow you spend (the Skill, a
+ *    kindled card) burns all of it off;
+ *  - **Spores n** (you): at SPORES_FULL as your turn begins they bloom for
+ *    SPORES_HARM damage, past block, and that many are gone. They don't
+ *    fade. Guard brushes SPORES_BRUSHED of them off;
+ *  - **Held** (an enemy's `grip`, the strength of its hold): while any
+ *    enemy holds you, you begin each turn with HELD_ENERGY less energy and
+ *    can't flee (a fleeing card still slips it). Each point of health the
+ *    holder loses loosens its grip by 1; at 0, asleep or fallen, it lets go.
+ * An enemy that breaks itself on your block (`breaks`) is **thrown**: it
+ * shows THROWN, off balance, does nothing on its next turn, and its pattern
+ * waits. What health an enemy has lost since your turn began (`hurt`) is
+ * what a `balk` step is judged by; its bleeding and burning count.
+ *
  * **Spells** (`attack.spell`) deal their own power plus your Focus, not
  * your weapon's attack. Every fight starts with the player's own Focus
  * (PLAYER_BASE.focus and their background, systems/combat.js playerStats)
@@ -193,9 +212,10 @@
  * `restoreBattle` are versioned; restore never throws or half-applies.
  */
 import { createRng, hashInts } from '../core/rng.js';
-import { ENEMY_TYPES, patternOf, phaseOf, stepProblem } from '../data/enemies.js';
+import { ENEMY_TYPES, PREY, ownNumbers, patternOf, phaseOf, stepProblem } from '../data/enemies.js';
 import { AFFIXES, affixesProblem, rankedHealth } from '../data/elites.js';
 import { GUARD } from '../data/guards.js';
+import { PACK } from '../data/encounters.js';
 import { ITEMS, itemDef, SLOTS, attackVerbOf, skillOf } from '../data/items.js';
 import { BATTLE_CARDS, BAR, GLOW_START, GLOW_MAX, battleCardDef, cardAs, canHone, isChargedCard, isTechnique, kindledAs, needsTarget } from '../data/battleCards.js';
 import { CHARGE_BONUS, damageOf, playerStats } from './combat.js';
@@ -229,8 +249,18 @@ export const STAGGER_PENALTY = 2;
  * 12 (the bar): the player's `attacked`, `guarded`, `played`, `firstUsed` and `weapon`; the piles hold no pouch instances.
  * 13 (Glow): the player's `glow`, `dimmed` and `skilled`.
  * 14 (loot that changes what you do): the player's `free`, `edge`, `brace` and `handPlays`.
+ * 16 (the countries' creatures): the player's `chill` and `spores`; an enemy's `grip`, `thrown`, `risen` and `hurt`.
  */
-export const BATTLE_SAVE_VERSION = 15;
+export const BATTLE_SAVE_VERSION = 16;
+
+/** The most Chill you can carry. */
+export const CHILL_MOST = 3;
+/** Spores bloom at this many as your turn begins, for SPORES_HARM past block; Guard brushes SPORES_BRUSHED off. */
+export const SPORES_FULL = 6;
+export const SPORES_HARM = 9;
+export const SPORES_BRUSHED = 2;
+/** The energy a turn begins without while an enemy holds you. */
+export const HELD_ENERGY = 1;
 
 /** Longest a hold may last, in battle turns. */
 export const MAX_HOLD_TURNS = 20;
@@ -386,14 +416,19 @@ function foeFrom(e) {
 const startBlock = (affixes) => (affixes?.includes('warded') ? AFFIXES.warded.block : 0);
 
 /** A fresh enemy's battle state. */
-/** Is an enemy of `type` never put to sleep (the Hound, a guardian, a keeper of the stair's seals)? */
-const sleepless = (type) => !!(ENEMY_TYPES[type].hunter || ENEMY_TYPES[type].guardian || ENEMY_TYPES[type].keeper);
+/** Is an enemy of `type` never put to sleep (the Hound, a guardian, a keeper of the stair's seals, a country's lord)? */
+const sleepless = (type) => !!ENEMY_TYPES[type].hunter || ownNumbers(type);
 
-const fresh = () => ({ block: 0, turns: 0, rage: 0, bleed: 0, exposed: 0, staggered: 0, burn: 0, lulled: 0, fury: 0, struck: 0, intent: null });
+const fresh = () => ({ block: 0, turns: 0, rage: 0, bleed: 0, exposed: 0, staggered: 0, burn: 0, lulled: 0, fury: 0, struck: 0, grip: 0, thrown: 0, risen: false, hurt: 0, intent: null });
 /** What an enemy shows while it sleeps. */
 const ASLEEP = Object.freeze({ kind: 'wait', name: 'asleep' });
 /** What an enemy behind the foremost shows in a narrow place (rule `heldBack`): it can't reach you, and its pattern waits. */
 const HELD_BACK = Object.freeze({ kind: 'wait', name: 'heldBack' });
+/** What an enemy that broke itself on your block shows for a turn (data/enemies.js `breaks`), and one getting up again (`unrested`). */
+const THROWN = Object.freeze({ kind: 'wait', name: 'thrown', open: 4 });
+const RISING = Object.freeze({ kind: 'wait', name: 'rising' });
+/** The waits in which nothing happens and an enemy's pattern waits for it. */
+const LOST_TURNS = Object.freeze([HELD_BACK.name, THROWN.name, RISING.name]);
 /** Nothing held over for next turn. */
 const noNext = () => ({ energy: 0, draw: 0, block: 0 });
 const MAX_NOISE = 999;
@@ -440,6 +475,8 @@ export function createBattle({ seedNumber, origin, player, enemies, rules = NO_R
     glow: GLOW_START, dimmed: false, skilled: false,
     // The links in force this turn (Guard's `free`, Attack's `edge`, the Skill's `brace`) and the hand cards played this turn.
     free: false, edge: false, brace: false, handPlays: 0,
+    // What the far country lays on you (see the header).
+    chill: 0, spores: 0,
   };
   // Each enemy after the first starts a step further along its pattern, so a pack doesn't all strike on the same turns.
   const foes = enemies.map((e, i) => ({ ...foeFrom(e), ...fresh(), turns: i % ENEMY_TYPES[e.type].pattern.length, block: startBlock(e.affixes) }));
@@ -497,7 +534,9 @@ function buildBattle(state) {
 
   const living = () => enemies.filter((e) => e.health > 0);
   const enemyById = (id) => living().find((e) => e.id === id) ?? null;
-  const energyFor = (t) => Math.max(0, BATTLE_ENERGY + rules.energy - (t === 1 ? rules.slowStart : 0));
+  /** Does any enemy hold you now (`grip`)? */
+  const isHeld = () => living().some((e) => e.grip > 0);
+  const energyFor = (t) => Math.max(0, BATTLE_ENERGY + rules.energy - (t === 1 ? rules.slowStart : 0) - (isHeld() ? HELD_ENERGY : 0));
   const handSize = () => Math.max(1, BATTLE_HAND + rules.draw - rules.drawLess);
   /** The most hand cards that may count this turn, and the most End turn may keep. */
   const cardLimit = () => CARD_LIMIT + rules.cardsMore;
@@ -542,6 +581,12 @@ function buildBattle(state) {
     if (total === player.glow) return [];
     const event = { type: 'battleGlow', change: total - player.glow, total, why, ...more };
     player.glow = total;
+    // Light spent burns the Chill off you.
+    if (change < 0 && why !== 'hit' && player.chill > 0) {
+      const gone = player.chill;
+      player.chill = 0;
+      return [event, { type: 'battleShaken', status: 'chill', amount: gone, total: 0 }];
+    }
     return [event];
   }
 
@@ -576,6 +621,7 @@ function buildBattle(state) {
   function intentOf(e) {
     const def = ENEMY_TYPES[e.type];
     if (e.lulled > 0) return { ...ASLEEP };
+    if (e.thrown > 0) return { ...THROWN };
     // In a narrow place (rule `heldBack`, data/battleModifiers.js) only the foremost standing enemy can reach you.
     if (rules.heldBack > 0 && living()[0] !== e) return { ...HELD_BACK };
     const pattern = patternOf(def, e.health, e.maxHealth);
@@ -588,9 +634,16 @@ function buildBattle(state) {
 
   // ---------------------------------------------------------------- blows
 
+  /** What a blow gains from the state you are in (data/enemies.js `on`, `by`): once, or for each Spore or Glow you have. */
+  const preyOn = (e, it) => {
+    if (!it.on) return 0;
+    const has = it.on === 'hold' ? e.grip : player[it.on];
+    return it.by * (PREY[it.on] === 'each' ? has : has > 0 ? 1 : 0);
+  };
+
   /** The attack one of `e`'s blows comes with under intent `it`. */
   const attackOf = (e, it) => {
-    const full = Math.max(0, e.attack + e.rage + (it.more ?? 0) + (it.charge ? chargeBonusOf(e) : 0) + rules.enemyDamage - (e.staggered > 0 ? STAGGER_PENALTY : 0) - (it.less ?? 0));
+    const full = Math.max(0, e.attack + e.rage * (it.vent ? 2 : 1) + preyOn(e, it) + (it.more ?? 0) + (it.charge ? chargeBonusOf(e) : 0) + rules.enemyDamage - (e.staggered > 0 ? STAGGER_PENALTY : 0) - (it.less ?? 0));
     // A vengeful elite's answer (`share`, data/elites.js) comes with a share of that.
     return it.share ? Math.ceil(full * it.share) : full;
   };
@@ -693,12 +746,41 @@ function buildBattle(state) {
     };
   }
 
-  /** `e` takes `damage`: the `first` event, then `battleEnemyDown` (with its loot) if it falls. */
+  /** Does what felled an unrested one (data/enemies.js `trait`) keep it down: a spell, Burn, or a hit with enough to spare? */
+  const laidToRest = (trait, how) => how.type === 'battleBurn' || (how.type === 'battleBurst' && how.status === 'burn')
+    || (how.type === 'battleStrike' && (!!how.sum?.spell || (how.sum?.over ?? 0) >= trait.over));
+
+  /** An enemy with `embers` has fallen: it bursts over you (block, then Ward, soak it) and every other enemy. */
+  function burstEmbers(e, harm) {
+    const soaked = Math.min(player.block, harm);
+    player.block -= soaked;
+    const warded = Math.min(player.ward, harm - soaked);
+    player.ward -= warded;
+    const damage = Math.min(player.health, harm - soaked - warded);
+    player.health -= damage;
+    const events = [{ type: 'battleEmbers', id: e.id, enemy: e.type, harm, damage, blocked: soaked + warded, health: player.health, maxHealth: player.maxHealth }];
+    for (const x of living()) if (x.health > 0) events.push(...wound(x, Math.min(x.health, harm), { type: 'battleScorched', id: x.id, enemy: x.type, by: e.id, damage: Math.min(x.health, harm) }));
+    return events;
+  }
+
+  /** `e` takes `damage`: the `first` event, then `battleEnemyDown` (with its loot) if it falls, or `battleEnemyRises` if it gets up again. */
   function wound(e, damage, first) {
     const def = ENEMY_TYPES[e.type];
     const phase = phaseOf(def, e.health, e.maxHealth);
-    e.health = Math.max(0, e.health - damage);
+    const lost = Math.min(e.health, Math.max(0, damage));
+    e.health -= lost;
+    e.hurt = cap(e.hurt + lost);
     const events = [{ ...first, health: e.health, maxHealth: e.maxHealth }];
+    // Each point it loses loosens its hold on you.
+    if (e.grip > 0 && lost > 0) {
+      e.grip = Math.max(0, e.grip - lost);
+      if (e.grip === 0 || e.health === 0) { e.grip = 0; events.push({ type: 'battleGripBroken', id: e.id, enemy: e.type }); }
+    }
+    if (e.health === 0 && def.trait?.id === 'unrested' && !e.risen && !laidToRest(def.trait, first)) {
+      Object.assign(e, { risen: true, health: Math.min(e.maxHealth, def.trait.back), block: 0, bleed: 0, burn: 0, exposed: 0, staggered: 0, lulled: 0, thrown: 0, intent: { ...RISING } });
+      events.push({ type: 'battleEnemyRises', id: e.id, enemy: e.type, health: e.health, maxHealth: e.maxHealth });
+      return events;
+    }
     // Its health has fallen into a new phase: from its next intent on it follows that pattern.
     const now = phaseOf(def, e.health, e.maxHealth);
     if (e.health > 0 && now > phase) events.push({ type: 'battleEnemyPhase', id: e.id, enemy: e.type, phase: now });
@@ -706,6 +788,7 @@ function buildBattle(state) {
       const l = rollLoot(seedNumber, e);
       for (const [id, n] of Object.entries(l)) loot[id] = (loot[id] ?? 0) + n;
       events.push({ type: 'battleEnemyDown', id: e.id, enemy: e.type, loot: l });
+      if (def.trait?.id === 'embers') events.push(...burstEmbers(e, def.trait.harm + e.rage));
     }
     return events;
   }
@@ -814,6 +897,7 @@ function buildBattle(state) {
       else {
         // Asleep from now: whatever it showed is off, a counter with it.
         e.lulled = Math.max(e.lulled, c.lull);
+        e.grip = 0; // (and it lets go of you)
         e.intent = { ...ASLEEP };
         events.push({ type: 'battleStatus', card, id: e.id, enemy: e.type, status: 'lulled', amount: c.lull, total: e.lulled });
       }
@@ -825,16 +909,20 @@ function buildBattle(state) {
    * `e` attacks the player as intent `it` says: a dodge makes it miss
    * (`battleEnemyMissed`); otherwise each hit lands on block, then health,
    * a bleeding bite takes hold if any of it gets through, and (Thornknot,
-   * `rules.thorns`) the attacker takes the thorns.
+   * `rules.thorns`) the attacker takes the thorns. So does whatever else the
+   * step carries (`lay`), it drains what it took (`drain`), and one that
+   * broke itself on your block (`breaks`) is thrown.
    */
   function enemyAttack(e, it, counter = false) {
     const head = { id: e.id, enemy: e.type, ...(it.name ? { name: it.name } : {}), ...(it.charge ? { charge: true } : {}), ...(counter ? { counter: true } : {}) };
     if (player.dodge > 0) {
       player.dodge -= 1;
+      if (it.vent) e.rage = 0;
       return [{ type: 'battleEnemyMissed', ...head }];
     }
     const each = damageOf(attackOf(e, it), player.defense);
     const hits = it.hits ?? 1;
+    const met = !!it.breaks && player.block + player.ward >= it.breaks;
     let damage = 0; let blocked = 0;
     for (let i = 0; i < hits && player.health > 0; i++) {
       const soaked = Math.min(player.block, each);
@@ -849,6 +937,13 @@ function buildBattle(state) {
     const bleed = it.bleed && damage > 0 && player.health > 0 ? it.bleed : 0;
     if (bleed) player.bleed = cap(player.bleed + bleed);
     const events = [{ type: 'battleEnemyAttack', ...head, hits, damage, blocked, ...(bleed ? { bleed } : {}), health: player.health, maxHealth: player.maxHealth }];
+    if (it.vent) e.rage = 0;
+    if (damage > 0 && player.health > 0) events.push(...lay(e, it));
+    if (it.drain && damage > 0) events.push(...drainFor(e, damage * it.drain));
+    if (met) {
+      e.thrown = 1;
+      events.push({ type: 'battleEnemyThrown', id: e.id, enemy: e.type });
+    }
     // The first blow of the round to reach your health dims the lantern: 1 Glow, once, and dimmed even with none left to lose.
     if (damage > 0 && !player.dimmed) {
       player.dimmed = true;
@@ -857,6 +952,37 @@ function buildBattle(state) {
     }
     if (rules.thorns > 0) events.push(...wound(e, rules.thorns, { type: 'battleThorns', id: e.id, enemy: e.type, damage: rules.thorns }));
     return events;
+  }
+
+  /** What step `it` of `e` lays on you (data/enemies.js `chill`, `spores`, `grip`): a `battleAfflicted` event each. */
+  function lay(e, it) {
+    const events = [];
+    const head = { type: 'battleAfflicted', id: e.id, enemy: e.type };
+    if (it.chill) {
+      player.chill = Math.min(CHILL_MOST, player.chill + it.chill);
+      events.push({ ...head, status: 'chill', amount: it.chill, total: player.chill });
+    }
+    if (it.spores) {
+      player.spores = cap(player.spores + it.spores);
+      events.push({ ...head, status: 'spores', amount: it.spores, total: player.spores });
+    }
+    if (it.grip) {
+      e.grip = Math.max(e.grip, it.grip);
+      events.push({ ...head, status: 'grip', amount: it.grip, total: e.grip });
+    }
+    return events;
+  }
+
+  /** `e` heals `amount` from what it took of you, but never back over a phase it has fallen out of. */
+  function drainFor(e, amount) {
+    if (e.health <= 0) return [];
+    const def = ENEMY_TYPES[e.type];
+    const phase = phaseOf(def, e.health, e.maxHealth);
+    const most = phase > 0 ? Math.ceil(def.phases[phase - 1].below * e.maxHealth) - 1 : e.maxHealth;
+    const heal = Math.max(0, Math.min(amount, most - e.health));
+    if (heal === 0) return [];
+    e.health += heal;
+    return [{ type: 'battleDrained', id: e.id, enemy: e.type, heal, health: e.health, maxHealth: e.maxHealth }];
   }
 
   /** Carry out `e`'s shown intent. `stood`: it still held some block as the enemies' turn began. */
@@ -868,9 +994,15 @@ function buildBattle(state) {
     }
     const it = e.intent;
     // Held back behind the foremost: nothing happens, and its pattern waits for it.
-    if (it.kind === 'wait' && it.name === HELD_BACK.name) return [{ type: 'battleEnemyWait', id: e.id, enemy: e.type, name: HELD_BACK.name }];
+    // So with one thrown off its feet, or getting up again.
+    if (it.kind === 'wait' && LOST_TURNS.includes(it.name)) {
+      if (it.name === THROWN.name) e.thrown = Math.max(0, e.thrown - 1);
+      return [{ type: 'battleEnemyWait', id: e.id, enemy: e.type, name: it.name }];
+    }
     e.turns = Math.min(MAX_TURNS, e.turns + 1);
     const head = { id: e.id, enemy: e.type, ...(it.name ? { name: it.name } : {}) };
+    // Hurt enough this turn, it never finishes what it was about (`balk`).
+    if (it.balk && e.hurt >= it.balk) return [{ type: 'battleEnemyBalked', ...head }];
     switch (it.kind) {
       // A blow from behind its ward: with the ward broken, it never comes.
       case 'attack': return it.behind && !stood ? [{ type: 'battleEnemyBroken', ...head }] : enemyAttack(e, it);
@@ -879,7 +1011,8 @@ function buildBattle(state) {
         if (it.block) e.block = cap(e.block + it.block);
         // `rage`: and its attack grows, for the rest of the fight (data/enemies.js: the clock on a long fight).
         if (it.rage) e.rage = cap(e.rage + it.rage);
-        return [{ type: 'battleEnemyWait', ...head, ...(it.block ? { block: it.block } : {}), ...(it.rage ? { rage: it.rage, total: e.rage } : {}) }];
+        // (What it lays on you as it waits, there is no blow to block: it takes hold.)
+        return [{ type: 'battleEnemyWait', ...head, ...(it.block ? { block: it.block } : {}), ...(it.rage ? { rage: it.rage, total: e.rage } : {}) }, ...lay(e, it)];
       // A counter was in force during your turn; at the enemies' turn the stance simply ends.
       case 'counter':
         if (it.rage) e.rage = cap(e.rage + it.rage);
@@ -909,12 +1042,17 @@ function buildBattle(state) {
     const stood = new Map(living().map((e) => [e.id, e.block > 0]));
     for (const e of living()) e.block = 0;
     for (const e of living()) {
+      // (One before it fell in embers, over it or over you.)
+      if (e.health <= 0) continue;
+      if (player.health <= 0) break;
+      const up = e.risen;
       // Regrowth (data/enemies.js `trait`): it grows back health as its turn begins, unless it is bleeding then.
       const regrows = ENEMY_TYPES[e.type].trait?.id === 'regrowth' && e.bleed === 0;
       if (e.bleed > 0) {
         events.push(...wound(e, e.bleed, { type: 'battleBleed', id: e.id, enemy: e.type, damage: e.bleed }));
-        e.bleed -= 1;
-        if (e.health <= 0) continue;
+        e.bleed = Math.max(0, e.bleed - 1);
+        // (Bled out, or bled out and getting up again: that was its turn.)
+        if (e.health <= 0 || e.risen !== up) continue;
       }
       if (e.burn > 0) {
         events.push(...wound(e, e.burn, { type: 'battleBurn', id: e.id, enemy: e.type, damage: e.burn }));
@@ -965,7 +1103,7 @@ function buildBattle(state) {
    * `{ type: 'attack', target }`, `{ type: 'guard' }`, `{ type: 'skill', target? }`, `{ type: 'use', item }`,
    * `{ type: 'endTurn', keep?: [index] }` or `{ type: 'flee' }`.
    * Targets are enemy ids; `keep` lists hand indexes. Changes nothing. Refusals: `over`, `badAction`,
-   * `unknownAction`, `noCard`, `noTarget`, `noFlee`, `notUsable`, `noItem`, `fullHealth`, `keepLimit`,
+   * `unknownAction`, `noCard`, `noTarget`, `noFlee`, `held` (an enemy has hold of you), `notUsable`, `noItem`, `fullHealth`, `keepLimit`,
    * `noSkill` (no weapon in hand, so no skill), and the prices not met: `noEnergy`, `cardLimit` (the
    * turn's cards are played), `barUsed` (the bar is used this turn), `noGlow` (the skill costs more
    * Glow than there is). `free` (`preview` only): those (COST_GATES) are not asked.
@@ -1031,7 +1169,7 @@ function buildBattle(state) {
         return keep.length <= keepLimit() ? { ok: true } : { ok: false, reason: 'keepLimit' };
       }
       case 'flee':
-        return rules.noFlee ? { ok: false, reason: 'noFlee' } : { ok: true };
+        return rules.noFlee ? { ok: false, reason: 'noFlee' } : isHeld() ? { ok: false, reason: 'held' } : { ok: true };
       default:
         return { ok: false, reason: 'unknownAction' };
     }
@@ -1118,7 +1256,7 @@ function buildBattle(state) {
           }
         }
       }
-      if (c.leech) {
+      if (c.leech && player.health > 0) {
         const drawn = events.reduce((n, e) => n + (e.type === 'battleStrike' ? e.damage : 0), 0);
         const healed = Math.min(drawn, player.maxHealth - player.health);
         player.health += healed;
@@ -1241,6 +1379,11 @@ function buildBattle(state) {
           player.ward = cap(player.ward + rules.guardWard);
           events.push({ type: 'battleBuff', card: null, ...barGuard(), buff: 'ward', amount: rules.guardWard, total: player.ward });
         }
+        if (player.spores > 0) {
+          const brushed = Math.min(player.spores, SPORES_BRUSHED);
+          player.spores -= brushed;
+          events.push({ type: 'battleShaken', status: 'spores', amount: brushed, total: player.spores });
+        }
         if (!rules.bothHands) events.push(...glow(1 + rules.guardGlow, 'guard'));
         if (rules.guardFree > 0) player.free = true;
         return [...events, ...provoke(null, barGuard())];
@@ -1287,13 +1430,23 @@ function buildBattle(state) {
     player.edge = false;
     player.brace = false;
     player.handPlays = 0;
-    for (const e of enemies) e.struck = 0;
+    for (const e of enemies) { e.struck = 0; e.hurt = 0; }
     if (player.bleed > 0) {
       const damage = Math.min(player.health, player.bleed);
       player.health -= damage;
       player.bleed -= 1;
       events.push({ type: 'battleBleed', player: true, damage, health: player.health, maxHealth: player.maxHealth });
     }
+    // Spores enough on you bloom (and those past that many are the start of the next bloom).
+    if (player.spores >= SPORES_FULL && player.health > 0) {
+      const damage = Math.min(player.health, SPORES_HARM);
+      player.health -= damage;
+      player.spores -= SPORES_FULL;
+      events.push({ type: 'battleBloom', damage, health: player.health, maxHealth: player.maxHealth });
+    }
+    const numb = player.chill > 0 ? 1 : 0;
+    player.chill -= numb;
+    if (numb) events.push({ type: 'battleNumbed', left: player.chill });
     // What was set by for this turn (cards with `later`).
     const held = player.next;
     player.next = noNext();
@@ -1312,7 +1465,7 @@ function buildBattle(state) {
     });
     hand = stays;
     // (Past KEEP, a card kept doesn't take the place of one drawn: the Knotted cord.)
-    drawCards(Math.max(0, handSize() + held.draw - Math.min(chosen, KEEP)));
+    drawCards(Math.max(0, handSize() + held.draw - numb - Math.min(chosen, KEEP)));
     if (held.energy || held.draw || held.block) events.push({ type: 'battleKept', ...held });
     return events;
   }
@@ -1386,8 +1539,9 @@ function buildBattle(state) {
   /** The enemies' blows in `events`, as `preview` tells them: `{ total, by: { id: damage } }`, what reached your health. */
   function blowsIn(events) {
     const by = {};
-    for (const ev of events) if (ev.type === 'battleEnemyAttack' && !ev.counter) by[ev.id] = (by[ev.id] ?? 0) + ev.damage;
-    return { total: Object.values(by).reduce((n, d) => n + d, 0), by };
+    for (const ev of events) if ((ev.type === 'battleEnemyAttack' && !ev.counter) || ev.type === 'battleEmbers') by[ev.id] = (by[ev.id] ?? 0) + ev.damage;
+    const bloom = events.find((ev) => ev.type === 'battleBloom')?.damage ?? 0;
+    return { total: Object.values(by).reduce((n, d) => n + d, 0), by, ...(bloom ? { bloom } : {}) };
   }
 
   /** A pile's card for its list: `{ id, name, honed, kind, charges }` (`charges` null: the piles hold no charged cards). */
@@ -1423,6 +1577,8 @@ function buildBattle(state) {
         played: player.played, limit: cardLimit(), free: Math.max(0, rules.firstQuick - player.firstUsed), keep: keepLimit(),
       };
     },
+    /** Does an enemy hold you now (its `grip`)? */
+    held: () => isHeld(),
     /** What the fight's loud cards have added so far: the land hears it when the fight is over. */
     noise: () => noise,
     /** The rules the battle is fought under (data/relics.js BATTLE_RULE_DEFAULTS). */
@@ -1471,6 +1627,17 @@ function buildBattle(state) {
     cardAt: (index) => (Number.isInteger(index) && index >= 0 && index < hand.length ? defOf(hand[index]) : null),
     /** Every enemy (fallen ones with health 0), with its shown intent. */
     enemies: () => enemies.map((e) => ({ ...e, home: copy(e.home), affixes: [...e.affixes], intent: e.intent && { ...e.intent } })),
+    /**
+     * Set every enemy's strength (the reserve's too) to what `strengthOf(enemy)` says, `{ attack, charge }`: the
+     * Wake may cross a band later on the very turn a battle begins (systems/battleFlow.js createStrengthReaction).
+     */
+    matchStrength(strengthOf) {
+      for (const e of [...enemies, ...(hold?.reserve ?? [])]) {
+        const { attack, charge } = strengthOf(e);
+        e.attack = attack;
+        e.charge = charge;
+      }
+    },
     hand: () => hand.slice(),
     /** Cards in the draw pile, sorted by name so draw order is never revealed. */
     drawCards: () => draw.map(pileCard).sort((a, b) => a.name.localeCompare(b.name)),
@@ -1505,15 +1672,16 @@ function buildBattle(state) {
      * `{ ok: true, foes, you, coming, outcome }`:
      *  - `foes[id]`, for each enemy standing now: `damage` (its health before
      *    less after, so a Twin Fang's second strike, splash, bursts and thorns
-     *    count), `after` (its health then), `lethal`, `sum` (the terms of the
+     *    count; all it had, with `rises: true`, if it falls and gets up again), `after` (its health then), `lethal`, `sum` (the terms of the
      *    first strike on it, as `blowsOn` gives them, or null if none struck it)
      *    and `status` (`{ bleed: 2, … }`, what it was given);
      *  - `you`: `gained` (`block` and `ward` taken up), `recoil` (health lost
-     *    to a counter), `health` and `glow` (yours after the action: for End
+     *    to a counter, or to what bursts as it falls), `health` and `glow` (yours after the action: for End
      *    turn, after the enemies have acted);
      *  - `coming`: the enemies' blows if the turn ended after it, `total` and
      *    `by[id]`, what gets past block, Ward and dodge in the order they act
-     *    (`lethal`: the turn's end would be your last). A blow's event stops
+     *    (`lethal`: the turn's end would be your last; `bloom`: what the spores
+     *    on you would do as your next turn begins, if they would). A blow's event stops
      *    counting at your last health, so `full` is the blows past block with
      *    no such stop (`previewTurn`), for saying how far a lethal turn is
      *    from survivable. For End turn and Flee this is the action itself;
@@ -1561,6 +1729,8 @@ function buildBattle(state) {
         const left = after.get(e.id);
         foes[e.id] = { damage: e.health - left, after: left, lethal: left === 0, sum: null, status: {} };
       }
+      // One that falls and gets up again (`unrested`) lost all it had.
+      for (const ev of done.events) if (ev.type === 'battleEnemyRises' && foes[ev.id]) Object.assign(foes[ev.id], { damage: before.find((e) => e.id === ev.id).health, rises: true });
       const gained = { block: 0, ward: 0 };
       let recoil = 0;
       for (const ev of done.events) {
@@ -1568,7 +1738,7 @@ function buildBattle(state) {
         else if (ev.type === 'battleStatus') foes[ev.id].status[ev.status] = (foes[ev.id].status[ev.status] ?? 0) + ev.amount;
         else if (ev.type === 'battleBlock') gained.block += ev.block;
         else if (ev.type === 'battleBuff' && ev.buff === 'ward') gained.ward += ev.amount;
-        else if (ev.type === 'battleEnemyAttack' && ev.counter) recoil += ev.damage;
+        else if ((ev.type === 'battleEnemyAttack' && ev.counter) || (ev.type === 'battleEmbers' && !ending)) recoil += ev.damage;
       }
       const you = { gained, recoil, health: twin.player().health, glow: twin.player().glow };
       const coming = ending ? { ...blowsIn(done.events), full: api.previewTurn().taken, lethal: done.outcome === 'defeated' } : comingOn();
@@ -1705,6 +1875,7 @@ function buildBattle(state) {
       enemies: enemies.map((e) => ({
         ...foe(e), block: e.block, turns: e.turns, rage: e.rage, bleed: e.bleed, exposed: e.exposed, staggered: e.staggered,
         burn: e.burn, lulled: e.lulled, fury: e.fury, struck: e.struck ?? 0,
+        grip: e.grip, thrown: e.thrown, risen: e.risen, hurt: e.hurt,
         intent: e.intent && { ...e.intent },
       })),
       draw: draw.slice(), hand: hand.slice(), discard: discard.slice(), exhausted: exhausted.slice(),
@@ -1741,8 +1912,10 @@ function strengthProblem(e, what) {
   if (ap) return `${what}: ${ap}`;
   // (The most any enemy of its type can have: the furthest tier's, as a site's guard.)
   const most = rankedHealth(Math.round((def.health + MAX_TIER_HEALTH) * GUARD.health), e.affixes);
-  if (!Number.isSafeInteger(e.maxHealth) || e.maxHealth < def.health || e.maxHealth > most) return `${what} maximum health is impossible`;
-  if (!Number.isSafeInteger(e.attack) || e.attack < def.attack) return `${what} attack is impossible`;
+  // (The least: one of a pack's, data/encounters.js PACK.)
+  const own = ownNumbers(e.type);
+  if (!Number.isSafeInteger(e.maxHealth) || e.maxHealth < (own ? def.health : Math.round(def.health * PACK.health)) || e.maxHealth > most) return `${what} maximum health is impossible`;
+  if (!Number.isSafeInteger(e.attack) || e.attack < (own ? def.attack : Math.max(1, def.attack - PACK.attack))) return `${what} attack is impossible`;
   if (!Number.isSafeInteger(e.charge) || (def.charge ? e.charge < def.charge : e.charge !== 0)) return `${what} charge is impossible`;
   return null;
 }
@@ -1786,6 +1959,7 @@ function restoreChecked(data, seedNumber) {
   if (p.struck !== undefined && !smallCount(p.struck)) return fail('player struck must be a small whole number');
   for (const k of ['attacked', 'guarded', 'skilled', 'dimmed', 'free', 'edge', 'brace']) if (typeof p[k] !== 'boolean') return fail(`player ${k} must be true or false`);
   if (!smallCount(p.handPlays)) return fail('player handPlays must be a small whole number');
+  if (!isCount(p.chill) || p.chill > CHILL_MOST || !smallCount(p.spores)) return fail('what the land has laid on the player is impossible');
   if (!isCount(p.glow) || p.glow > GLOW_MAX) return fail('player glow is impossible');
   for (const k of ['played', 'firstUsed']) if (!smallCount(p[k])) return fail(`player ${k} must be a small whole number`);
   if (p.weapon === undefined || weaponProblem(p.weapon)) return fail('the weapon in hand is unknown');
@@ -1806,7 +1980,8 @@ function restoreChecked(data, seedNumber) {
     if (sp) return fail(sp);
     if (!Number.isSafeInteger(e.health) || e.health < 0 || e.health > e.maxHealth) return fail('battle enemy health is impossible');
     if (!isCount(e.turns) || e.turns > MAX_TURNS) return fail('battle enemy turns must be a whole number');
-    for (const k of ['block', 'rage', 'bleed', 'exposed', 'staggered', 'burn', 'lulled', 'fury']) if (!smallCount(e[k])) return fail(`battle enemy ${k} must be a small whole number`);
+    for (const k of ['block', 'rage', 'bleed', 'exposed', 'staggered', 'burn', 'lulled', 'fury', 'grip', 'thrown', 'hurt']) if (!smallCount(e[k])) return fail(`battle enemy ${k} must be a small whole number`);
+    if (typeof e.risen !== 'boolean' || (e.risen && ENEMY_TYPES[e.type].trait?.id !== 'unrested')) return fail('battle enemy risen is impossible');
     // (A battle saved before traits has no count of the cards that struck it this turn: none.)
     if (e.struck !== undefined && !smallCount(e.struck)) return fail('battle enemy struck must be a small whole number');
     if (e.health > 0 && data.outcome === null) {
@@ -1898,10 +2073,12 @@ function stateFrom(data, seedNumber, rules) {
       attacked: p.attacked, guarded: p.guarded, played: p.played, firstUsed: p.firstUsed, weapon: p.weapon,
       glow: p.glow, dimmed: p.dimmed, skilled: p.skilled,
       free: p.free, edge: p.edge, brace: p.brace, handPlays: p.handPlays,
+      chill: p.chill, spores: p.spores,
     },
     enemies: data.enemies.map((e) => ({
       ...foe(e), block: e.block, turns: e.turns, rage: e.rage, bleed: e.bleed, exposed: e.exposed, staggered: e.staggered,
       burn: e.burn, lulled: e.lulled, fury: e.fury, struck: e.struck ?? 0,
+      grip: e.grip, thrown: e.thrown, risen: e.risen, hurt: e.hurt,
       intent: e.intent ? { ...e.intent } : null,
     })),
     draw: data.draw.slice(), hand: data.hand.slice(), discard: data.discard.slice(), exhausted: data.exhausted.slice(),

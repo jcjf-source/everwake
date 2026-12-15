@@ -105,6 +105,9 @@ async function boot() {
     wakestormText,
     wispArt,
     { isPassOpen },
+    huntText,
+    { isCalm, countriesKnown },
+    { countryDef },
     questText,
     gearNews,
     { createAmbience, thunderDelayMs },
@@ -195,6 +198,9 @@ async function boot() {
     import('./ui/wakestormText.js'),
     import('./render/wispArt.js'),
     import('./systems/relics.js'),
+    import('./ui/huntText.js'),
+    import('./systems/lords.js'),
+    import('./data/countries.js'),
     import('./ui/questText.js'),
     import('./ui/gearNews.js'),
     import('./audio/ambience.js'),
@@ -1429,6 +1435,7 @@ async function boot() {
       storm: w && !w.struck ? { left: w.left, warn: WAKESTORM_WARN } : null,
       duck: !!game.battle,
       inside,
+      country: menuUp || inside ? null : world.countryAt(player.position),
     });
     music.setInside(inside === 'cave'); // (a ruin is open to the sky: the music stays)
   }
@@ -1583,7 +1590,7 @@ async function boot() {
     worldPanel.showSaveStatus(saveText.describeSaveStatus(saveStatus));
     hud.showStatus(game.interior ? [interiorText.describeInsideStatus(caveName(), interior.chambersOf(game), insideKind()), collapseText.collapseStatus(interior.collapseOf(game))].filter(Boolean).join(' · ') : text.describePlayer(player));
     hud.showHealth(combatText.describeHealth(player.health, player.maxHealth), player.health, player.maxHealth);
-    hud.showClock(clockText.describeClock(game.expedition, game.clock.turn));
+    hud.showClock(clockText.describeClock(game.expedition, game.clock.turn, countryDef(world.countryAt(player.position))?.name ?? null));
     // What the expedition has earned, what a find is worth while the land is this awake, and how much a fall would cost.
     hud.showInsight(game.expedition.status === 'active' && !isWaiting(game)
       ? expeditionText.insightLine(insightNow(game), tuning.INSIGHT_RULES.boostByBand[bandIndexOf(game)] ?? 0, bandAt(game.expedition.wake).name)
@@ -2236,6 +2243,7 @@ async function boot() {
       typeName: poi ? POI_TYPES[poi.type]?.name ?? null : null,
       name: poi?.name ?? null,
       terrain: world.tileAt(at)?.terrain ?? 'grassland',
+      country: world.countryAt(at),
       band: game.expedition.status === 'active' ? bandIndexOf(game) : 0,
       seed: hashInts(seedToNumber(world.seed), at.q, at.r) >>> 0,
     };
@@ -2620,6 +2628,8 @@ async function boot() {
     ...(world.pass ? [{ at: world.pass.at, label: isPassOpen(game) ? 'The pass (open)' : 'The pass', kind: 'pass' }] : []),
     // The keeps of the keepers of the stair's seals that still stand (known from the first day: systems/keepers.js).
     ...(isPassOpen(game) ? [] : keepersOf(game).filter((k) => k.health > 0).map((k) => ({ at: { q: k.site.q, r: k.site.r }, label: ENEMY_TYPES[k.type].name, kind: 'keep' }))),
+    // The lairs found whose lords still stand (systems/lords.js).
+    ...world.lairs.filter((l) => (memory.isKnown(l) || memory.isSighted(l)) && !isCalm(game, l.country)).map((l) => ({ at: { q: l.q, r: l.r }, label: ENEMY_TYPES[countryDef(l.country).lord].name, kind: 'lair' })),
     ...attunedOf(game).map((at) => ({ at, label: world.poiAt(at)?.name ?? 'Waystone', kind: 'waystone' })),
     // The wardens' doors found and not opened: one that heard the wrong words waits for the next expedition.
     ...doorsToTry(game).map((d) => ({ at: { q: d.q, r: d.r }, label: d.shut ? 'Shut door (next expedition)' : 'Unopened door', kind: 'door' })),
@@ -2646,6 +2656,7 @@ async function boot() {
           tileAt: world.tileAt,
           sanctuary: world.sanctuary,
           ui: { hovered: null, selected: null, showCoords: false },
+          overview: true,
           player: player.position,
           fog: memory,
           nodeAt: nodeInfo,
@@ -2655,13 +2666,17 @@ async function boot() {
           // G10: where the Mid Wilds and the Deep Frontier begin, along mapped ground.
           tierRings: tierEdges.map((r) => r.edges.filter(([a, b]) => memory.isKnown(a) || memory.isKnown(b))),
         });
+        const marks = bearings.landmarkMarks(mapLandmarks(), (h) => hexToScreen(view, h), width, height, { from: player.position });
+        const lookouts = world.pois.filter((p) => p.type === 'lookout' && poiInfo(p)).map((p) => ({ ...hexToScreen(view, p), inside: true, label: '' }));
+        // The countries walked into, named across the ground mapped in them.
+        mapMarks.drawCountryNames(ctx, bearings.countryNames(memory.knownHexes(), world.countryAt, (id) => countriesKnown(game).includes(id)).map((c) => ({ ...hexToScreen(view, c.at), name: countryDef(c.id).name, hexes: c.hexes, calm: isCalm(game, c.id) })), view.size, [...marks, ...lookouts]);
         // Landmarks in the picture are named; those beyond it are pointed to from its edge, with how far they are.
-        mapMarks.drawMapMarks(ctx, bearings.landmarkMarks(mapLandmarks(), (h) => hexToScreen(view, h), width, height, { from: player.position }), width, height);
+        mapMarks.drawMapMarks(ctx, marks, width, height);
         return view;
       },
       summary: () => bearings.mapSummary({
         known: memory.knownCount, total: memory.totalCount, position: player.position, sanctuary: world.sanctuary,
-        tier: tierDefOf(world, player.position).name, pass: world.pass?.at ?? null, passOpen: isPassOpen(game),
+        tier: tierDefOf(world, player.position).name, country: countryDef(world.countryAt(player.position))?.name ?? null, pass: world.pass?.at ?? null, passOpen: isPassOpen(game),
       }),
       isPickable: (h) => memory.isKnown(h),
       // Travel would carry on behind the modal map: stop it (one tap resumes).
@@ -2943,9 +2958,10 @@ async function boot() {
       button: document.getElementById('log-button'),
       dialog: document.getElementById('log-dialog'),
       subtitle: document.getElementById('log-subtitle'),
-      tabs: { quests: document.getElementById('log-tab-quests'), journal: document.getElementById('log-tab-journal') },
-      panels: { quests: document.getElementById('log-quests'), journal: document.getElementById('log-journal') },
+      tabs: { quests: document.getElementById('log-tab-quests'), hunts: document.getElementById('log-tab-hunts'), journal: document.getElementById('log-tab-journal') },
+      panels: { quests: document.getElementById('log-quests'), hunts: document.getElementById('log-hunts'), journal: document.getElementById('log-journal') },
       quests: { list: document.getElementById('quests-list'), note: document.getElementById('quests-note') },
+      hunts: { list: document.getElementById('hunts-list'), note: document.getElementById('hunts-note') },
       list: document.getElementById('journal-list'),
       summary: document.getElementById('journal-summary'),
       script: document.getElementById('journal-script'),
@@ -2958,6 +2974,7 @@ async function boot() {
     },
     {
       quests: () => questText.questLog(game),
+      hunts: () => huntText.huntLog(game),
       entries: () => game.journal.entries,
       game: () => game,
       // The places known and not yet done with, as they are now, nearest first (ui/journalAgenda.js).

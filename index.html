@@ -143,6 +143,7 @@
     <div id="moment" class="moment" aria-hidden="true" hidden>
       <p class="moment__kicker"></p>
       <p class="moment__title"></p>
+      <p class="moment__line"></p>
     </div>
 
     <header class="hud-top">
@@ -413,6 +414,8 @@
         <li><span class="map-key map-key--you"></span>You</li>
         <li><span class="map-key map-key--resource"></span>Resource</li>
         <li><span class="map-key map-key--poi"></span>Place</li>
+        <li><span class="map-key map-key--lair"></span>Lair</li>
+        <li><span class="map-key map-key--lookout"></span>Lookout</li>
       </ul>
       <p class="world-dialog__note">Tap a mapped hex to look at it.</p>
       <div class="world-dialog__actions">
@@ -441,6 +444,12 @@
             </svg>
             <span class="log-tab__label">Quests</span>
           </button>
+          <button type="button" id="log-tab-hunts" class="log-tab" role="tab" aria-controls="log-hunts" aria-selected="false" tabindex="-1">
+            <svg class="log-tab__icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+              <path d="M12 21v-7M12 14c-4 0-6-2-6-5.500M12 14c4 0 6-2 6-5.500M6 8.500 3.500 4.500M6 8.500 8.500 4M18 8.500l2.500-4M18 8.500 15.500 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="log-tab__label">Hunts</span>
+          </button>
           <button type="button" id="log-tab-journal" class="log-tab" role="tab" aria-controls="log-journal" aria-selected="false" tabindex="-1">
             <svg class="log-tab__icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
               <path d="M5 4.5h10.5a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
@@ -454,6 +463,12 @@
           <h3 class="pack-heading">Quests</h3>
           <p id="quests-note" class="log-panel__note"></p>
           <ul id="quests-list" class="log-quests"></ul>
+        </section>
+
+        <section id="log-hunts" class="log-panel" role="tabpanel" aria-labelledby="log-tab-hunts" hidden>
+          <h3 class="pack-heading">Hunts</h3>
+          <p id="hunts-note" class="log-panel__note"></p>
+          <ul id="hunts-list" class="log-quests"></ul>
         </section>
 
         <section id="log-journal" class="log-panel" role="tabpanel" aria-labelledby="log-tab-journal" hidden>

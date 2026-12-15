@@ -10,7 +10,8 @@ import assert from 'node:assert/strict';
 import { hex, hexDistance, hexKey, hexNeighbors, hexRing } from '../src/world/hex.js';
 import { createWorld } from '../src/world/world.js';
 import { TIERS, WORLD } from '../src/data/expeditionTuning.js';
-import { ENEMY_TYPES } from '../src/data/enemies.js';
+import { ENEMY_TYPES, ownNumbers } from '../src/data/enemies.js';
+import { PACK } from '../src/data/encounters.js';
 import { rankedHealth } from '../src/data/elites.js';
 import { POI_TYPES, validatePoiType } from '../src/data/pois.js';
 import { tierOf, tierIndexAt, tierDefOf, tierBoundaries, TIER_IDS } from '../src/world/tiers.js';
@@ -71,12 +72,12 @@ test('enemies have their home tier\'s health and damage, on the map', () => {
   for (const e of game.enemies.list) {
     const t = tierDefOf(world, e.home);
     seen.add(t.id);
-    // (A keeper of the stair's seals keeps its own numbers: tests/keepers.test.js.)
-    if (ENEMY_TYPES[e.type].keeper) continue;
+    // (A keeper of the stair's seals, or a country's lord, keeps its own numbers: tests/keepers.test.js.)
+    if (ownNumbers(e.type)) continue;
     // (A site's guard is stronger than a roaming one of its kind: data/guards.js GUARD.)
-    assert.equal(e.maxHealth, rankedHealth(Math.round((ENEMY_TYPES[e.type].health + t.health) * (e.site ? GUARD.health : 1)), e.elite));
+    assert.equal(e.maxHealth, rankedHealth(Math.round((ENEMY_TYPES[e.type].health + t.health) * (e.site ? GUARD.health : e.pack !== undefined ? PACK.health : 1)), e.elite));
     assert.equal(e.health, e.maxHealth);
-    assert.equal(enemyAttackOf(game, e), ENEMY_TYPES[e.type].attack + t.damage + (e.site ? GUARD.attack : 0));
+    assert.equal(enemyAttackOf(game, e), ENEMY_TYPES[e.type].attack + (e.pack !== undefined ? -PACK.attack : t.damage + (e.site ? GUARD.attack : 0)));
   }
   assert.ok(seen.has('inner') && seen.has('mid') && seen.has('deep'), `this world has enemies in every tier: ${[...seen]}`);
   const mid = game.enemies.list.find((e) => tierOf(world, e.home) === 'mid' && !e.elite);
@@ -89,17 +90,17 @@ test('enemies have their home tier\'s health and damage, on the map', () => {
 test('enemies have their home tier\'s health and damage, in battle', () => {
   for (const id of TIER_IDS) {
     const { game } = setup();
-    const foe = game.enemies.list.find((e) => e.type === 'wolf' && tierOf(world, e.home) === id && !e.elite);
+    const foe = game.enemies.list.find((e) => !e.site && !e.elite && e.pack === undefined && tierOf(world, e.home) === id && hexNeighbors(e.position).some((h) => world.isWalkable(h) && !game.enemies.at(h)));
     const spot = hexNeighbors(foe.position).find((h) => world.isWalkable(h) && !game.enemies.at(h));
     moveTo(game, spot);
     foe.mode = 'hunting';
     startBattle(game, [foe]);
     const b = game.battle.enemies().find((e) => e.id === foe.id);
     const t = tierDefOf(world, foe.home);
-    assert.deepEqual([b.maxHealth, b.health, b.attack], [ENEMY_TYPES.wolf.health + t.health, foe.health, ENEMY_TYPES.wolf.attack + t.damage], id);
+    assert.deepEqual([b.maxHealth, b.health, b.attack], [ENEMY_TYPES[foe.type].health + t.health, foe.health, ENEMY_TYPES[foe.type].attack + t.damage], id);
     // Its blows carry the bonus.
     const r = game.battle.serialize();
-    assert.equal(r.enemies.find((e) => e.id === foe.id).attack, ENEMY_TYPES.wolf.attack + t.damage);
+    assert.equal(r.enemies.find((e) => e.id === foe.id).attack, ENEMY_TYPES[foe.type].attack + t.damage);
     // The saved battle fits only with the same strength.
     const saved = serializeGame(game, { savedAt: 'x' });
     assert.equal(restoreGame(JSON.parse(JSON.stringify(saved)), opts).ok, true);

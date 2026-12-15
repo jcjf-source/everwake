@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexKey, hexNeighbors, hexesInRange } from '../src/world/hex.js';
 import { TERRAIN } from '../src/data/terrain.js';
+import { countryDef } from '../src/data/countries.js';
 import { POI_TYPES, POI_TYPE_IDS, validatePoiType } from '../src/data/pois.js';
 import {
   placePois, poiSuitability, rollFind, rollFindEntry, POI_LAYOUT_VERSION, MIN_SPACING, SAME_TYPE_SPACING, SANCTUARY_CLEARANCE,
@@ -81,7 +82,7 @@ function manualTimer() {
 // ---------------------------------------------------------------- data
 
 test('POI type definitions are valid, and broken ones are caught', () => {
-  assert.deepEqual([...POI_TYPE_IDS].sort(), ['anomaly', 'camp', 'cave', 'chest', 'pass', 'ruins', 'shrine', 'waystone']);
+  assert.deepEqual([...POI_TYPE_IDS].sort(), ['anomaly', 'camp', 'cave', 'chest', 'lair', 'lookout', 'pass', 'ruins', 'shrine', 'waystone']);
   for (const d of Object.values(POI_TYPES)) assert.deepEqual(validatePoiType(d), [], d.id);
   const ok = POI_TYPES.chest;
   for (const bad of [
@@ -143,7 +144,8 @@ test('placement: deterministic, terrain-appropriate, spaced, off nodes and clear
       assert.equal(w.resourceAt(p), null, 'never on a resource node');
       assert.ok(hexDistance(p, w.sanctuary) >= SANCTUARY_CLEARANCE, 'clear of the sanctuary');
       assert.equal(w.poiAt(p), p);
-      assert.ok((p.great ? POI_TYPES[p.type].great.names : POI_TYPES[p.type].names).includes(p.name));
+      if (p.type === 'lair') assert.equal(p.name, countryDef(p.country).lair);
+      else assert.ok((p.great ? POI_TYPES[p.type].great.names : POI_TYPES[p.type].names).includes(p.name));
       const [lo, hi] = POI_TYPES[p.type].uses;
       assert.ok(p.uses >= lo && p.uses <= hi);
       if (p.type === 'cave' && !gated) {
@@ -226,7 +228,7 @@ test('placement golden fingerprint (bump POI_LAYOUT_VERSION if this changes on p
   const fp = hashString(w.pois.map((p) => `${p.q},${p.r},${p.type},${p.name},${p.uses}`).join(';'));
   assert.equal(`${w.pois.length}:${fp}`, GOLDEN);
 });
-const GOLDEN = '56:131784997'; // sparser resource nodes (10); ruins of every size (9); great ruins (8); a fifth more sites (7); W09: waystones (POI_LAYOUT_VERSION 2); W11: anomaly hearts; W13: gated sites (3); larger world (4); the pass and its waystone (5); the sanctuary by the south-west wall, waystones 1/4/6 (6)
+const GOLDEN = '68:1472990693'; // anomaly hearts keep clear of the packs (enemy layout 12); sparser resource nodes (10); ruins of every size (9); great ruins (8); a fifth more sites (7); W09: waystones (POI_LAYOUT_VERSION 2); W11: anomaly hearts; W13: gated sites (3); larger world (4); the pass and its waystone (5); the sanctuary by the south-west wall, waystones 1/4/6 (6)
 
 test('finds are fixed by the seed and come from the type table', () => {
   const poi = { q: 3, r: -2, type: 'ruins' };
@@ -485,7 +487,7 @@ test('every type has a button verb and readable states for each use count', () =
       const text = P.describePoi({ poi: { type: id, name: def.names[0], uses: def.uses[1] }, def, left });
       assert.ok(!/undefined|NaN/.test(text), text);
     }
-    assert.match(P.interactButton({ poi: { type: id, name: def.names[0], uses: 1 }, def, left: 1, direction: 0 }).text, /^(Search|Open|Read|Attune|Hold|Approach|Descend) \w+$/);
+    assert.match(P.interactButton({ poi: { type: id, name: def.names[0], uses: 1 }, def, left: 1, direction: 0 }).text, /^(Search|Open|Read|Attune|Hold|Approach|Descend|Climb) \w+$/);
   }
 });
 

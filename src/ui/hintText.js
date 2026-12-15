@@ -40,6 +40,21 @@ export const HINTS = Object.freeze({
     title: 'You are bleeding',
     text: 'Bleed hurts at the start of each turn, a little less every time. Block doesn’t stop it.',
   },
+  chill: {
+    glyph: 'chill',
+    title: 'You are chilled',
+    text: 'You draw a card fewer each turn, and what chilled you strikes harder for it. Spend any Glow, on your skill or a kindled card, and it burns off.',
+  },
+  spores: {
+    glyph: 'spores',
+    title: 'Spores settle on you',
+    text: 'At 6 they bloom as your turn begins, past any block. Each Guard brushes 2 off.',
+  },
+  held: {
+    glyph: 'held',
+    title: 'It has hold of you',
+    text: 'You have less energy each turn, and can’t flee. Damage it, by as much as its grip, and it lets go.',
+  },
   technique: {
     glyph: 'card',
     title: 'Something learned',
@@ -102,6 +117,7 @@ export function hintsFor(events, battle = null) {
       }
       case 'wakeBand': add('wake', HINTS.wake); break;
       case 'battleEnemyAttack': if (e.bleed) add('bleedYou', HINTS.bleedYou); break;
+      case 'battleAfflicted': { const key = e.status === 'grip' ? 'held' : e.status; add(key, HINTS[key]); break; }
       // The first Glow gained (an Attack, a Guard, energy left over): what it is for.
       case 'battleGlow': if (e.change > 0) add('glow', HINTS.glow); break;
       default: break;

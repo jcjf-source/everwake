@@ -208,7 +208,12 @@ test('generation is independent of order and map size (chunk-ready)', () => {
   const large = createWorld('order-check', R);
   const inner = small.cells.filter((h) => inland(h, 16));
   assert.ok(inner.length > 100);
-  for (const h of inner) assert.deepEqual(small.tileAt(h), large.tileAt(h));
+  // (The countries are laid over it from the sanctuary, so they do go by the map's size: world/countries.js.)
+  const again = createTerrainGenerator(seedNumber);
+  for (const h of inner) {
+    const t = again.tileAt(h.q, h.r);
+    for (const w of [small, large]) assert.deepEqual({ elevation: w.tileAt(h).elevation, moisture: w.tileAt(h).moisture }, { elevation: t.elevation, moisture: t.moisture });
+  }
   const far = createTerrainGenerator(seedNumber).tileAt(1000, -2500);
   assert.deepEqual(far, createTerrainGenerator(seedNumber).tileAt(1000, -2500));
   assert.ok(TERRAIN[far.terrain]);
@@ -217,8 +222,8 @@ test('generation is independent of order and map size (chunk-ready)', () => {
 test('golden fingerprint (bump GENERATOR_VERSION if this changes on purpose)', () => {
   const w = createWorld('everwake', R);
   const sig = hashString(w.cells.map((h) => w.tileAt(h).terrain[0] + w.tileAt(h).terrain.length).join(''));
-  assert.equal(GENERATOR_VERSION, 4);
-  assert.equal(sig, 1772928226);
+  assert.equal(GENERATOR_VERSION, 5);
+  assert.equal(sig, 3603909092);
   assert.deepEqual(w.sanctuary, hex(-31, 16));
 });
 
@@ -325,7 +330,8 @@ test('water forms connected bodies and rivers are continuous', () => {
           if (water.has(nk) && !seen.has(nk)) { seen.add(nk); stack.push(n); }
         }
       }
-      if (size <= 2 && !clipped) tiny++;
+      // (The Drownmoor is all pools: data/countries.js.)
+      if (size <= 2 && !clipped && w.tileAt(hex(q, r)).country !== 'drownmoor') tiny++;
     }
     assert.ok(tiny <= 3, `${seed}: ${tiny} ponds of 1–2 hexes`);
     let rivers = 0;

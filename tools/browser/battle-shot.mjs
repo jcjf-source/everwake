@@ -9,6 +9,7 @@
  *   node tools/browser/battle-shot.mjs out.png wolf,boar,crows --pouch       with the debug pouch on the belt (or --pouch a,b)
  *   node tools/browser/battle-shot.mjs out.png wolf --show attack     with the Attack button shown (the mouse on it; or: guard, skill, card, end)
  *   node tools/browser/battle-shot.mjs out.png wolf --bar guard --cards 2     the bar used (attack, guard or skill) and two cards played
+ *   node tools/browser/battle-shot.mjs out.png wolf --at 32,-17 [--turn 38]   fought at that hex (of the country it is in), at that turn of the clock
  *   node tools/browser/battle-shot.mjs out.png wolf --weapon hatchet  with that weapon in hand (or: none, bare-handed)
  *   node tools/browser/battle-shot.mjs out.png --map --pack shortSword,spear   the Pack dialog on the map, with those carried spare
  *   node tools/browser/battle-shot.mjs out.png wolf --keep            Keep pressed and a card marked to keep (with --cards 2: keeping on by itself)
@@ -74,8 +75,10 @@ if (wantElite) {
   foes = [elite];
   console.log(`elite: ${elite.elite.join('+')} ${elite.type} at ${elite.position.q},${elite.position.r}`);
 } else {
-  at = [...world.cells].find((h) => free(h) && hexNeighbors(h).filter(free).length >= types.length);
+  const [q, r] = (flag('at', '') || '').split(',').map(Number);
+  at = flag('at', null) ? { q, r } : [...world.cells].find((h) => free(h) && hexNeighbors(h).filter(free).length >= types.length);
 }
+if (game.enemies.at(at)) throw new Error(`--at ${at.q},${at.r}: a ${game.enemies.at(at).type} stands there`);
 game.player.position = { q: at.q, r: at.r };
 game.memory.observe(at, SIGHT_RADIUS);
 game.memory.markWalked(at);
@@ -105,6 +108,7 @@ if (args.includes('--pouch') && !mapOnly) {
   if (ids && !ids.startsWith('--') && ids.split(',').length > 2) game.progress.upgrades = { ...game.progress.upgrades, bandolier: 2 };
   if (ids && !ids.startsWith('--')) fillDebugPouch(game, ids.split(',')); else fillDebugPouch(game);
 }
+if (flag('turn', null)) game.clock.turn = Number(flag('turn', 0));
 if (!mapOnly) startBattle(game, foes);
 for (let i = 0; i < turnsFirst && game.battle; i++) turns.perform(game, fromBattleAction({ type: 'endTurn' }));
 // --bar attack|guard: the turn's bar action, taken. --cards n: that many cards that count, played.

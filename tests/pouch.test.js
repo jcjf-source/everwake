@@ -276,8 +276,8 @@ test('the pouch: capacity counts cards, charges stay in range, unknown cards are
   assert.match(pouchProblem([{ id: 'whirlwind', charges: 4 }]), /impossible charges/);
   assert.match(pouchProblem([{ id: 'whirlwind', charges: 1, extra: 1 }]), /\{ id, charges \}/);
   assert.match(pouchProblem(Array(4).fill({ id: 'whirlwind', charges: 1 }), 3), /more than 3/);
-  assert.equal(pouchProblem(Array(4).fill({ id: 'whirlwind', charges: 1 })), null, 'by default: the most any save may hold, every Bandolier level');
-  assert.match(pouchProblem(Array(5).fill({ id: 'whirlwind', charges: 1 })), /more than 4/);
+  assert.equal(pouchProblem(Array(5).fill({ id: 'whirlwind', charges: 1 })), null, 'by default: the most any save may hold, every Bandolier level and the King’s Ring');
+  assert.match(pouchProblem(Array(6).fill({ id: 'whirlwind', charges: 1 })), /more than 5/);
   // The battle's player side takes a copy of the pouch.
   assert.deepEqual(battlePlayerFrom(game.player).pouch, pouchList(game));
 });

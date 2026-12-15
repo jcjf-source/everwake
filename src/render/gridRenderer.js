@@ -18,14 +18,14 @@ import { drawAnomalies } from './anomalyArt.js';
 import { drawLeads } from './leadArt.js';
 import { hexCorners, hexEquals } from '../world/hex.js';
 import { hexToScreen } from './gridView.js';
-import { TERRAIN_PALETTE, tilePaletteIndex } from './terrainStyle.js';
+import { tileFill } from './terrainStyle.js';
 import { drawTerrainDetails, drawSanctuary } from './terrainArt.js';
 import { drawStepRim, drawRoute, drawNoWayMarker, drawPlayer } from './entityArt.js';
 import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
 import { drawFogEdge } from './fogArt.js';
 import { drawResourceNodes, NODE_MIN_SIZE } from './resourceArt.js';
-import { drawPois, drawSightedPois, POI_MIN_SIZE } from './poiArt.js';
+import { drawLandmarks, drawPois, drawSightedPois, POI_MIN_SIZE } from './poiArt.js';
 import { drawEnemies } from './enemyArt.js';
 
 /** The distance tier rings on the Map dialog (G10): a faint warm outline. */
@@ -33,6 +33,8 @@ export const TIER_RING_STROKE = 'rgba(226,196,128,0.55)';
 
 /** Veil over remembered (seen before, not in sight) hexes. */
 export const REMEMBERED_VEIL = 'rgba(14,20,22,0.58)';
+/** The same on the Map (`frame.overview`): nearly all of it is remembered, and the countries are read by their colours. */
+export const OVERVIEW_VEIL = 'rgba(14,20,22,0.2)';
 
 /** Debug footprints on walked ground (G01, `?debug=walked` only). */
 export const WALKED_DEBUG_FILL = 'rgba(236,228,206,0.32)';
@@ -114,25 +116,29 @@ export function drawGrid(ctx, frame) {
   ctx.fillRect(0, 0, width, height);
 
   // Base cells, inset slightly so the gap reads as a subtle border.
-  const inset = Math.max(0.5, Math.min(1.5, size * 0.03)); // capped so borders stay subtle up close
+  // (Capped so borders stay subtle up close; on the Map's tiny hexes a gap would only darken the land.)
+  const inset = frame.overview && size < 8 ? 0 : Math.max(0.5, Math.min(1.5, size * 0.03));
   const cellSize = size - inset;
   const off = cornerOffsets(cellSize);
   const outline = size >= 10; // at tiny sizes an outline is just noise
   const fog = frame.fog ?? null;
   const known = fog ? cells.filter((h) => fog.stateAt(h) !== FOG.UNKNOWN) : cells;
   const tiles = known.map(tileAt);
-  const buckets = TERRAIN_PALETTE.map(() => []);
-  for (const t of tiles) buckets[tilePaletteIndex(t)].push(t);
+  const buckets = new Map();
+  for (const t of tiles) {
+    const fill = tileFill(t);
+    const same = buckets.get(fill);
+    if (same) same.push(t); else buckets.set(fill, [t]);
+  }
   ctx.lineWidth = 1;
   ctx.strokeStyle = 'rgba(10,14,12,0.16)';
-  for (let i = 0; i < TERRAIN_PALETTE.length; i++) {
-    if (buckets[i].length === 0) continue;
+  for (const [fill, same] of buckets) {
     ctx.beginPath();
-    for (const h of buckets[i]) {
+    for (const h of same) {
       const c = hexToScreen(view, h);
       addHexPathFast(ctx, c.x, c.y, off, false);
     }
-    ctx.fillStyle = TERRAIN_PALETTE[i];
+    ctx.fillStyle = fill;
     ctx.fill();
     if (outline) ctx.stroke();
   }
@@ -175,7 +181,7 @@ export function drawGrid(ctx, frame) {
       any = true;
     }
     if (any) {
-      ctx.fillStyle = REMEMBERED_VEIL;
+      ctx.fillStyle = frame.overview ? OVERVIEW_VEIL : REMEMBERED_VEIL;
       ctx.fill();
     }
     // (Under ground, `frame.inside`, the unknown is the dark itself: no banks of cloud lie along it.)
@@ -185,6 +191,10 @@ export function drawGrid(ctx, frame) {
   // W05: sites sighted from afar, pinned in the fog over unknown ground.
   if (frame.sighted?.length && size >= POI_MIN_SIZE) {
     drawSightedPois(ctx, view, frame.sighted.filter((p) => isOnScreen(view, p.at, width, height)));
+  }
+  // On a map of the whole land, only the lairs and lookouts: known, or sighted from afar.
+  if (frame.poiAt && size < POI_MIN_SIZE) {
+    drawLandmarks(ctx, view, [...known.map(frame.poiAt).filter(Boolean), ...(frame.sighted ?? []).filter((p) => isOnScreen(view, p.at, width, height))]);
   }
   // W12: open leads' search circles, revealed lead sites and your remains.
   if (frame.leads) drawLeads(ctx, view, frame.leads);

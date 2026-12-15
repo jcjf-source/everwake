@@ -6,12 +6,15 @@ import { hex, hexDistance, hexEquals, hexKey, hexNeighbors } from '../src/world/
 import { tierDefOf } from '../src/world/tiers.js';
 import { rankedHealth } from '../src/data/elites.js';
 import { WORLD } from '../src/data/expeditionTuning.js';
-import { ENEMY_TYPES, ENEMY_TYPE_IDS, validateEnemyType } from '../src/data/enemies.js';
+import { ENEMY_TYPES, ENEMY_TYPE_IDS, ownNumbers, validateEnemyType } from '../src/data/enemies.js';
+import { PACK } from '../src/data/encounters.js';
 import { TERRAIN } from '../src/data/terrain.js';
 import { SIGHT_RADIUS } from '../src/world/mapMemory.js';
 import { createWorld } from '../src/world/world.js';
 import { placeEnemies, CLEARANCE, ENEMY_LAYOUT_VERSION } from '../src/world/enemyPlacement.js';
 import { createGame, createTurnSystem } from '../src/core/game.js';
+import { COUNTRY_ENEMY_DEFS } from '../src/data/enemies/countryTypes.js';
+import { countryDef } from '../src/data/countries.js';
 import { createTravel } from '../src/systems/travel.js';
 import {
   createEnemies, createEnemyReaction, enemyIntent, SANCTUARY_WARD, shiesFrom, attackOptions, checkAttack,
@@ -48,6 +51,9 @@ function place(game, h) {
   game.memory.observe(h, SIGHT_RADIUS);
 }
 
+/** The countries' own beasts and lords, which live in no other. */
+const COUNTRY_TYPES = COUNTRY_ENEMY_DEFS.map((d) => d.id);
+
 const move = (turns, game, to) => turns.perform(game, { type: 'move', to });
 const wait = (turns, game) => turns.perform(game, { type: 'wait' });
 const types = (result) => result.events.map((e) => e.type);
@@ -55,15 +61,15 @@ const types = (result) => result.events.map((e) => e.type);
 // ---------------------------------------------------------------- data
 
 test('every enemy archetype is valid, and they are distinguishable', () => {
-  assert.deepEqual([...ENEMY_TYPE_IDS], ['wolf', 'boar', 'skeleton', 'adder', 'crows', 'bear', 'wisp', 'husk', 'hound', 'stoneKeeper', 'thornKeeper', 'ironKeeper', 'stairWarden']);
+  assert.deepEqual([...ENEMY_TYPE_IDS], ['wolf', 'boar', 'skeleton', 'adder', 'crows', 'bear', 'wisp', 'husk', 'hound', 'stoneKeeper', 'thornKeeper', 'ironKeeper', 'stairWarden', ...COUNTRY_TYPES]);
   for (const id of ENEMY_TYPE_IDS) assert.deepEqual(validateEnemyType(ENEMY_TYPES[id], SIGHT_RADIUS), [], id);
   const sig = (d) => JSON.stringify([d.health, d.attack, d.defense, d.detectRange, d.leashRange, d.moveEvery, d.charge ?? 0, d.territory ?? 0]);
   assert.equal(new Set(ENEMY_TYPE_IDS.map((id) => sig(ENEMY_TYPES[id]))).size, ENEMY_TYPE_IDS.length, 'distinct stats');
   // W10: the Hound is the strongest thing that walks the map, never placed on it, and the only hunter.
   // (A wisp's one blast is heavier, but it is put out long before the Hound would be. A guardian stands apart.)
   // (So do the keepers of the stair's seals: each holds a keep and walks nowhere. And the warden husk, which never
-  // roams and is far stronger than any beast: alone it is worth two of them.)
-  const roaming = ENEMY_TYPE_IDS.filter((id) => !ENEMY_TYPES[id].guardian && !ENEMY_TYPES[id].keeper && id !== 'husk');
+  // roams and is far stronger than any beast: alone it is worth two of them. And the lords of the countries.)
+  const roaming = ENEMY_TYPE_IDS.filter((id) => !ENEMY_TYPES[id].guardian && !ENEMY_TYPES[id].keeper && !ENEMY_TYPES[id].lord && id !== 'husk');
   const husk = ENEMY_TYPES.husk;
   assert.deepEqual(husk.habitat, {}, 'a husk never roams');
   for (const id of ['wolf', 'boar', 'skeleton', 'adder', 'crows', 'bear']) {
@@ -120,8 +126,8 @@ test('spawns are deterministic, on dry walkable land, apart, and clear of the sa
     assert.equal(keys.size, w.enemySpawns.length, 'one enemy per hex');
   }
   // Bears, wisps and warden husks keep to the Mid Wilds and beyond, so these small maps may hold none.
-  // (Nor, perhaps, a keeper of the stair's seals: each holds a great ruin of the Mid Wilds or beyond.)
-  assert.deepEqual([...seen].filter((t) => !['bear', 'wisp', 'husk'].includes(t) && !ENEMY_TYPES[t].keeper).sort(), ['adder', 'boar', 'crows', 'skeleton', 'wolf']);
+  // (Nor, perhaps, a country's own beast or lord, nor a keeper of the stair's seals: each holds a great ruin of the Mid Wilds or beyond.)
+  assert.deepEqual([...seen].filter((t) => !['bear', 'wisp', 'husk'].includes(t) && !ENEMY_TYPES[t].keeper && !COUNTRY_TYPES.includes(t)).sort(), ['adder', 'boar', 'crows', 'skeleton', 'wolf']);
 });
 
 test('beasts live in their habitat, and guards stand beside the sites they hold', () => {
@@ -138,11 +144,15 @@ test('beasts live in their habitat, and guards stand beside the sites they hold'
         // A guard: beside its site, of a type its kind and tier can be held by, one to a site.
         const site = w.poiAt(e.site);
         assert.ok(site && hexDistance(e, e.site) === 1, `${seed}: ${e.type} ${hexKey(e)} beside its site`);
+        // (A lair is held by the lord of its country, and by nothing else.)
+        const own = countryDef(w.countryAt(site));
+        if (site.type === 'lair') { assert.equal(e.type, own.lord); continue; }
+        assert.ok(!ENEMY_TYPES[e.type].lord, 'a lord holds only its lair');
         const table = SITE_GUARDS[site.type];
         assert.ok(table, `${seed}: a ${site.type} is never held`);
         // (A keeper of the stair's seals holds a great ruin in place of the guard drawn for it: tests/keepers.test.js.)
         if (ENEMY_TYPES[e.type].keeper) assert.ok(site.great, `${seed}: ${e.type} holds a great ruin`);
-        else assert.ok(table.who[tierOfHex(w, site)].some(([, x]) => x.type === e.type), `${seed}: ${e.type} holds a ${site.type}`);
+        else assert.ok(e.type === own?.beast || table.who[tierOfHex(w, site)].some(([, x]) => x.type === e.type), `${seed}: ${e.type} holds a ${site.type}`);
         assert.ok(!held.has(hexKey(e.site)), 'one guard to a site');
         held.add(hexKey(e.site));
         kinds.add(site.type);
@@ -179,9 +189,9 @@ test('golden fingerprint (bump ENEMY_LAYOUT_VERSION if this changes on purpose)'
   assert.equal(w.enemyLayoutVersion, ENEMY_LAYOUT_VERSION);
   let h = 0;
   for (const e of w.enemySpawns) h = (Math.imul(h, 31) + e.q * 131 + e.r * 7 + e.type.length) | 0;
-  assert.deepEqual({ n: w.enemySpawns.length, h }, { n: 35, h: GOLDEN_HASH });
+  assert.deepEqual({ n: w.enemySpawns.length, h }, { n: 62, h: GOLDEN_HASH });
 });
-const GOLDEN_HASH = -1515684350; // layout 10: no husk holds a ruin in the Inner Wilds (this world had none); layout 9: sparser resource nodes (POI layout 10); layout 8: keepers of the stair's seals; layout 6: guards follow the denser sites; 5: the sanctuary by the south-west wall (4: guards at every kind of site; 2: adders, crows, bears, wisps and warden husks; 3: none near the pass)
+const GOLDEN_HASH = -2137403587; // layout 12: more beasts the further out, and packs (40 before); layout 11: the countries' beasts and lords; layout 10: no husk holds a ruin in the Inner Wilds (this world had none); layout 9: sparser resource nodes (POI layout 10); layout 8: keepers of the stair's seals; layout 6: guards follow the denser sites; 5: the sanctuary by the south-west wall (4: guards at every kind of site; 2: adders, crows, bears, wisps and warden husks; 3: none near the pass)
 
 test('a new game puts every enemy at home, unaware, at full health', () => {
   const w = worldOf('everwake');
@@ -192,8 +202,9 @@ test('a new game puts every enemy at home, unaware, at full health', () => {
     assert.ok(hexEquals(e.position, s) && hexEquals(e.home, s));
     assert.equal(e.mode, 'idle');
     // (A site's guard has GUARD.health times its kind's health, before its rank's share; a keeper of the stair's seals has its own.)
-    const base = Math.round((ENEMY_TYPES[e.type].health + tierDefOf(w, s).health) * (e.site ? GUARD.health : 1));
-    assert.equal(e.health, ENEMY_TYPES[e.type].keeper ? ENEMY_TYPES[e.type].health : rankedHealth(base, e.elite), 'full health for its home tier (G10), an elite\'s share more');
+    // (One of a pack has PACK.health times it: tests/packs.test.js.)
+    const base = Math.round((ENEMY_TYPES[e.type].health + tierDefOf(w, s).health) * (e.site ? GUARD.health : e.pack !== undefined ? PACK.health : 1));
+    assert.equal(e.health, ownNumbers(e.type) ? ENEMY_TYPES[e.type].health : rankedHealth(base, e.elite), 'full health for its home tier (G10), an elite\'s share more');
     assert.equal(e.maxHealth, e.health);
     assert.equal(game.enemies.at(s), e);
   }

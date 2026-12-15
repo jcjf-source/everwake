@@ -9,6 +9,7 @@ import { HEARTS } from '../data/anomalies.js';
 import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
 import { SLOTS } from '../data/items.js';
 import { UPGRADES } from '../data/upgrades.js';
+import { TROPHIES } from '../data/trophies.js';
 import { bandAt } from '../systems/wake.js';
 import { TIERS } from '../data/expeditionTuning.js';
 import { describeBundle, itemNoun } from './itemText.js';
@@ -24,6 +25,7 @@ import { BACKGROUND_BY_ID } from '../data/wanderer.js';
 import { ledgerOf } from '../systems/ledger.js';
 import { LEDGER_STEPS } from '../data/ledger.js';
 import { QUESTS } from '../systems/quests.js';
+import { theEnemy } from './enemyNames.js';
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -143,7 +145,7 @@ const causeName = (cause) => {
   if (cause === 'wake') return 'the Wake';
   if (cause === 'wakestorm') return 'the Wakestorm';
   if (cause === 'heartfall') return 'the waking ground';
-  return `the ${lower(ENEMY_TYPES[cause].name)}`;
+  return theEnemy(cause);
 };
 
 /** What became of a report's insight, as sentences to follow its opening line ('' when there is nothing to say). */
@@ -328,6 +330,7 @@ export function reportBests(r, earlier = []) {
 /** What a felled foe was, in a word: the rank it fought at. */
 function foeRank(f) {
   if (f.guardian) return 'the guardian of the pass';
+  if (f.lord) return 'the lord of a country';
   if (f.keeper) return 'a keeper of the stair’s seals';
   const rank = rankOf(f.affixes);
   if (rank) return rank.id === 'champion' ? 'a champion' : 'an elite';
@@ -505,6 +508,8 @@ export function describeKept(k) {
     case 'heart': return `The ${k.name}${k.rank >= 2 ? ' II' : ''}, a Heart`;
     case 'blueprint': return `How to make ${battleCardDef(k.id)?.plural ?? cardName(k.id)}`;
     case 'tier': return `First into the ${k.name}`;
+    case 'country': return `First into ${k.name.replace(/^The /, 'the ')}`;
+    case 'trophy': return `${TROPHIES[k.id]?.name ?? k.id}: ${TROPHIES[k.id]?.about ?? ''}`;
     case 'pass': return `${k.name} opened`;
     case 'quest': return `Quest done: ${QUESTS[k.id]?.title ?? k.id} · +${k.insight} insight`;
     default: return String(k.kind);

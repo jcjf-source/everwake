@@ -35,17 +35,19 @@ export const STARTING_KIT = Object.freeze({
  * `spare` found cards waiting for room in it (absent when none);
  * `relics` the relics carried (W04, systems/relics.js), none by default;
  * `deck` the run deck (systems/deck.js), empty unless a save restores one;
+ * `trophies` the lords beaten (data/trophies.js; the game's own list is `progress.trophies`, absent here when none);
  * `background` the gift taken on at setting out (data/wanderer.js; null: none).
  * @param {{ q: number, r: number }} position
  * @param {{ maxHealth?: number, inventory?: object, pouch?: { id: string, charges: number }[],
  *   relics?: { id: string, slotted: boolean }[], background?: string | null }} [opts]
  */
 export function createPlayer(position, {
-  maxHealth = PLAYER_BASE.maxHealth, inventory = createInventory(STARTING_KIT), pouch = [], spare = [], relics = [], deck = null, background = null,
+  maxHealth = PLAYER_BASE.maxHealth, inventory = createInventory(STARTING_KIT), pouch = [], spare = [], relics = [], deck = null, background = null, trophies = [],
 } = {}) {
   return {
     position: { q: position.q, r: position.r },
     background,
+    ...(trophies.length ? { trophies: [...trophies] } : {}),
     health: maxHealth,
     maxHealth,
     inventory,

@@ -16,7 +16,11 @@ import * as THREE from '../vendor/three.module.min.js';
 import { colour, merge } from './glKit.js';
 import { wandererColours } from './wandererLook.js';
 import { parseGlb } from './glbLoader.js';
+import { STAND_INS, standIn } from './modelStandIns.js';
 import { RUIN_SETS } from './ruinSets.js';
+import { LANDMARK_KEYS } from './landmarkSites.js';
+import { buildLandmark } from './landmarkModels.js';
+import { countryBuilders, COUNTRY_IDLE, COUNTRY_SCALE, COUNTRY_STANCES } from './countryModels.js';
 
 /**
  * Blender-authored glTF 2.0 figure models (tools/blender/build_models.py ->
@@ -353,6 +357,8 @@ export const STANCES = Object.freeze({
   // holds there while it means to strike); 1 to 2 the blow, a step in and the sword brought down in front (`strike`); 2 to 3 back
   // to standing. Past `wrapFrom` the blow is under way and goes on round (figurePlace.js `ENEMY_BLOWS`).
   skeleton: Object.freeze({ track: Object.freeze([[-1, 'block'], [-0.5, 'block1'], [0, null], [0.25, 'up1'], [0.5, 'up2'], [0.75, 'up3'], [1, 'windup'], [1.25, 'swing1'], [1.5, 'swing2'], [1.75, 'swing3'], [2, 'strike'], [2.5, 'recover'], [3, null]]), wrap: 3, wrapFrom: 1.1, sway: 'sway', swaySeconds: 4.6, ease: 10 }),
+  // The countries' beasts and lords (countryModels.js).
+  ...COUNTRY_STANCES,
 });
 /**
  * How much of each pose a figure at `stance` on a track takes at time `t` (seconds; 0: nothing may
@@ -1810,6 +1816,7 @@ export const INTERIOR_MODEL_KEYS = Object.freeze(Object.keys(INTERIOR_BUILDERS))
 
 /** Every model's parts, by key: 'player', each enemy type, each site model (figurePlace.js siteModel) and 'sanctuary'. */
 const BUILDERS = Object.freeze({
+  ...countryBuilders({ part, C, ico, box, cyl, cone, octa, canine }),
   player,
   wolf: () => canine({ coat: C(104, 110, 116), legs: C(70, 74, 80), belly: C(140, 142, 140) }),
   hound,
@@ -1866,7 +1873,9 @@ const BUILDERS = Object.freeze({
     return [key, () => build().map(([geo, ...rest]) => [geo.scale(k, k, k), ...rest])];
   })),
 });
-export const MODEL_KEYS = Object.freeze(Object.keys(BUILDERS));
+export const MODEL_KEYS = Object.freeze([...Object.keys(BUILDERS), ...Object.keys(STAND_INS), ...LANDMARK_KEYS]);
+/** A table by model key, with each stand-in (modelStandIns.js) given what the model drawn for it has. */
+const withStandIns = (table) => Object.freeze({ ...Object.fromEntries(Object.entries(STAND_INS).filter(([, as]) => as in table).map(([key, as]) => [key, table[as]])), ...table });
 
 /** Creatures and sites are built small and drawn this much larger, so they read at the map's usual zoom. */
 const CREATURE = 1.6;
@@ -1876,10 +1885,11 @@ const HEART = SITE * 1.3;
 /** Gathering spots are small things: drawn larger still, so they read beside the player and among the grass. */
 const NODE = 1.75;
 /** How large each model is drawn (the Hound stands larger than other creatures; the chest is small for its glints). */
-export const MODEL_SCALE = Object.freeze({
+export const MODEL_SCALE = withStandIns({
   player: CREATURE, wolf: CREATURE, hound: CREATURE * 1.35, boar: CREATURE, skeleton: CREATURE, adder: CREATURE,
   crows: CREATURE, bear: CREATURE, wisp: CREATURE, husk: CREATURE, stairWarden: CREATURE * 1.3,
   ironKeeper: CREATURE * 1.1, stoneKeeper: CREATURE * 1.1, thornKeeper: CREATURE * 1.1,
+  ...COUNTRY_SCALE,
   pass: SITE * 1.2, passOpen: SITE * 1.2,
   camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: 1, anomaly: SITE, anomalyDrift: HEART, anomalyStillwater: HEART, anomalyHollowLight: HEART, anomalyMirefog: HEART,
   sanctuary: 1, sanctuaryArch: 1, sanctuaryStones: 1, sanctuaryBrazier: 1,
@@ -1900,7 +1910,7 @@ export const MODEL_SCALE = Object.freeze({
  * stretches it a little, `hover` lifts and lowers it, `spin` turns it round
  * its middle (rad/s) while `hover` dips each side through the water in turn.
  */
-export const MODEL_IDLE = Object.freeze({
+export const MODEL_IDLE = withStandIns({
   player: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`, and the figure shader's life at rest)
   wolf: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
   hound: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
@@ -1915,6 +1925,7 @@ export const MODEL_IDLE = Object.freeze({
   ironKeeper: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
   stoneKeeper: { breath: 0, hover: 0 },
   thornKeeper: { breath: 0.02, hover: 0 },
+  ...COUNTRY_IDLE,
   sleepMark: { breath: 0.04, hover: 0.03 },
   fishShoal: { breath: 0, hover: 0.015, spin: 0.55 },
   fishShoalB: { breath: 0, hover: 0.016, spin: 0.48 },
@@ -1925,7 +1936,8 @@ export const MODEL_IDLE = Object.freeze({
  * Builds the geometry of model `key`: one of MODEL_KEYS, or the player in a
  * look of its own, `player:<cloak>:<lantern>` (render/wandererLook.js wandererColours).
  */
-export function buildModel(key) {
+export function buildModel(asked) {
+  const key = standIn(asked);
   if (key.startsWith('player:')) {
     const [, cloak, lantern] = key.split(':');
     const look = wandererColours({ cloak, lantern });
@@ -1937,6 +1949,8 @@ export function buildModel(key) {
     }
     return markSoft(markLantern(finishProcedural(merge(player({ cloak: look.cloak, lantern: look.lantern })), 'player')));
   }
+  // The lairs and the lookouts are carved in code, at their own size (landmarkModels.js).
+  if (LANDMARK_KEYS.includes(key)) return buildLandmark(key);
   const glb = GLB_MODELS.get(key);
   if (glb) return geometryFromGlb(glb);
   const build = BUILDERS[key] ?? INTERIOR_BUILDERS[key];

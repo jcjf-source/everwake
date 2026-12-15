@@ -25,6 +25,7 @@ import { placeResourceNodes, RESOURCE_LAYOUT_VERSION } from './resourceNodes.js'
 import { placePois, POI_LAYOUT_VERSION } from './poiPlacement.js';
 import { placeEnemies, ENEMY_LAYOUT_VERSION } from './enemyPlacement.js';
 import { placeAnomalies, ANOMALY_LAYOUT_VERSION } from './anomalyPlacement.js';
+import { layCountries } from './countries.js';
 
 const ORIGIN = hex(0, 0);
 
@@ -74,6 +75,14 @@ export function createWorld(seed, radius) {
   const onStair = (h) => { const i = indexOf(h); return i >= 0 && stairMarks[i] === 1; };
   if (pass) sanctuary.reachable = floodWalkable(sanctuary.hex, isWalkable).length;
 
+  // The countries (data/countries.js): each tile says which it lies in, and its ground is that country's.
+  const beside = new Set((pass?.stair ?? []).flatMap((h) => [h, ...hexNeighbors(h)]).map((h) => `${h.q},${h.r}`));
+  const laid = layCountries(seedNumber, {
+    cells: grid.cells, tileAt, sanctuary: sanctuary.hex,
+    keep: (h) => radius - hexDistance(h, ORIGIN) <= WORLD.rimMax + 1 || beside.has(`${h.q},${h.r}`),
+  });
+  for (const [h, { country, terrain }] of laid) tiles[indexOf(h)] = Object.freeze({ ...tiles[indexOf(h)], terrain, country });
+
   // The rim's wall: its deep water and mountains, which no tool opens (systems/tools.js groundOf).
   const rimWall = new Uint8Array(span * span);
   for (const h of grid.cells) {
@@ -121,6 +130,10 @@ export function createWorld(seed, radius) {
     /** The world's rim wall (createRim): deep water and mountains at the edge that no tool opens. */
     isRim,
     sanctuary: sanctuary.hex,
+    /** The id of the country hex `h` lies in (data/countries.js), or null off the map. */
+    countryAt: (h) => tileAt(h)?.country ?? null,
+    /** The lairs of the countries' lords (world/poiPlacement.js `placeLairs`): `[{ q, r, country, … }]`, the world's own sites. */
+    lairs: Object.freeze(pois.pois.filter((p) => p.type === 'lair')),
     /** Size of the walkable region reachable from the sanctuary. */
     reachableFromSanctuary: sanctuary.reachable,
     /**

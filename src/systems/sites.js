@@ -104,7 +104,7 @@
  * 'pick', after: null, pick }`, which ends when the pick is taken.
  * **What a fight pays depends on the fight** (data/expeditionTuning.js
  * SPOILS; `spoilsKindOf` says it before the fight): a lone plain beast pays
- * supplies, a pick from the `satchel` pool, and every SPOILS.techniqueEvery-th
+ * supplies, a pick from the `satchel` pool, and every SPOILS.techniqueEvery-th (by distance tier)
  * such win a technique instead (`tally.beastWins` counts them); a guard, an
  * elite, a fight a scene started or one with more than one enemy always
  * pays a technique.
@@ -161,9 +161,10 @@ import { itemDef } from '../data/items.js';
 import { isChargedCard, BATTLE_CARDS, RARITIES } from '../data/battleCards.js';
 import { findCard } from './pouch.js';
 import { pickBlueprint, learnBlueprint } from './blueprints.js';
-import { discoverIn } from './pois.js';
+import { discoverIn, sightLair } from './pois.js';
 import { freeNeighbour, addTransient } from './spawns.js';
 import { bandItems, bandRewardBonus } from './bands.js';
+import { packOf } from './enemies.js';
 import { weatherOf } from './weather.js';
 import { raiseWake, settleWake, atBand } from './wake.js';
 import { startBattle } from './battleFlow.js';
@@ -218,6 +219,7 @@ export function siteEventOf(game, poi) {
   return drawEvent(game.events ?? EVENTS, {
     site: poi.type,
     tier: tierOf(game.world, poi),
+    country: game.world.countryAt?.(poi) ?? null,
     wake: game.expedition?.wake ?? 0,
     expedition: Math.max(1, number),
     // (The rooms entered this expedition count as met too: a room is not then some other site's first scene.)
@@ -376,6 +378,7 @@ function roomsThatFit(game, at, seen, last) {
   const wake = game.expedition?.wake ?? 0;
   const all = EVENTS.list.filter((d) => !d.followUp && !d.manual && !d.unique && !d.puzzle
     && d.sites.includes(poi.type) && d.tiers.includes(tier) && !seen.includes(d.id)
+    && (d.countries === undefined || d.countries.includes(game.world.countryAt?.(at)))
     && (d.minWake === undefined || wake >= d.minWake) && (d.maxWake === undefined || wake <= d.maxWake));
   const hearts = all.filter((d) => d.heart);
   const rooms = last && hearts.length ? hearts : all.filter((d) => !d.heart);
@@ -480,12 +483,14 @@ function tradePick(game) {
 /**
  * What a fight with roster enemy `enemy` alone would pay, before it is
  * fought (for its readout): `technique` (a guard, an elite, or the lone
- * beast whose turn it is: SPOILS.techniqueEvery) or `supplies`. A fight
+ * beast whose turn it is: SPOILS.techniqueEvery), `pack` (one whose pack is
+ * with it: a technique too, for the lot of them) or `supplies`. A fight
  * that others join pays a technique whatever this says.
  */
 export function spoilsKindOf(game, enemy) {
   if (enemy.site || enemy.elite || ENEMY_TYPES[enemy.type].guardian) return 'technique';
-  return ((game.expedition?.tally?.beastWins ?? 0) + 1) % SPOILS.techniqueEvery === 0 ? 'technique' : 'supplies';
+  if (packOf(game, enemy).length > 1) return 'pack';
+  return ((game.expedition?.tally?.beastWins ?? 0) + 1) % SPOILS.techniqueEvery[tierOf(game.world, enemy.position)] === 0 ? 'technique' : 'supplies';
 }
 
 /** The mastery pick of spoils scene `s` (seeded by its key): `{ pool: 'master', choices }`, or null when nothing in the deck can be mastered. */
@@ -511,7 +516,7 @@ export function offerSpoils(game, { reward = null, master = false, lone = false 
   const t = game.expedition?.tally ?? null;
   if (!reward && !master && lone && t) {
     t.beastWins = (t.beastWins ?? 0) + 1;
-    supplies = t.beastWins % SPOILS.techniqueEvery !== 0;
+    supplies = t.beastWins % SPOILS.techniqueEvery[tierOf(game.world, at)] !== 0;
   }
   const drawn = (supplies ? suppliesPick(game, at) : null) ?? spoilsPick(game, at, reward);
   if (drawn) {
@@ -881,6 +886,9 @@ function applyEffects(game, effects, from, ref, head) {
         const { newly } = game.memory.reveal(s.at, v);
         head.applied.push({ kind, mapped: newly.length });
         events.push(...discoverIn(game, newly));
+        // From a lookout the lair of the country's lord can be made out, however far (systems/lords.js).
+        const from = game.world.poiAt?.(s.at);
+        if (from?.type === 'lookout') events.push(...sightLair(game, from.country));
         break;
       }
       case 'study': {

@@ -225,6 +225,15 @@ export function drawFogOverSites(ctx, view, sites, foot) {
   const prevAlpha = ctx.globalAlpha;
   for (const { at: h } of sites) {
     const c = foot(h);
+    // Something on the horizon (a landmark) stands out of the fog; the banks lie wide about its foot.
+    if (c.tall) {
+      for (const [i, [up, side, wide, alpha]] of [[0.05, 0, 1.9, 0.9], [0.3, -0.9, 1.3, 0.75], [0.3, 0.9, 1.3, 0.75], [0.75, 0.1, 1.2, 0.42]].entries()) {
+        const r = s * wide;
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(art[Math.floor(hashCoords(h.q, h.r, 71 + i) * art.length)], c.x + s * side - r, c.y - s * up - r, r * 2, r * 2);
+      }
+      continue;
+    }
     const j = (k) => (hashCoords(h.q, h.r, k) - 0.5) * s * 0.3;
     // [how far up the model, how wide, how thick]
     for (const [i, [up, wide, alpha]] of [[0.02, 1.25, 0.9], [0.24, 1.1, 0.78], [0.5, 0.95, 0.5]].entries()) {

@@ -61,9 +61,9 @@ const answer = (turns, game, choice = null) => { const r = turns.perform(game, {
 test('a lone plain beast pays supplies, and every third of them a technique; the readout says which before the fight', () => {
   const { game, turns } = setup();
   const pools = [];
-  for (let n = 1; n <= 2 * SPOILS.techniqueEvery; n++) {
+  for (let n = 1; n <= 2 * SPOILS.techniqueEvery.inner; n++) {
     const wolf = game.enemies.add('wolf', hex(12, 2 + (n % 2)));
-    const expected = n % SPOILS.techniqueEvery === 0 ? 'technique' : 'supplies';
+    const expected = n % SPOILS.techniqueEvery.inner === 0 ? 'technique' : 'supplies';
     assert.equal(spoilsKindOf(game, wolf), expected, `fight ${n}`);
     game.enemies.kill(wolf);
     const r = beat(turns, game, 'wolf');

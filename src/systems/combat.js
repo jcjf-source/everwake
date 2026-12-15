@@ -25,6 +25,7 @@ import { PLAYER_BASE } from '../entities/player.js';
 import { inSanctuaryWard } from './enemies.js';
 import { equipmentBonus } from './inventory.js';
 import { giftOf } from '../data/wanderer.js';
+import { trophyStats } from '../data/trophies.js';
 
 /** Extra attack for a charge. */
 export const CHARGE_BONUS = 4;
@@ -33,15 +34,17 @@ export const SANCTUARY_RECOVERY = 2;
 
 /**
  * The player's attack, defense and Focus (spell power, systems/battle.js):
- * base stats plus what is worn (Task 11) and their background's gift (data/wanderer.js).
+ * base stats plus what is worn (Task 11), their background's gift (data/wanderer.js) and the trophies of the lords
+ * they have beaten (data/trophies.js).
  */
 export function playerStats(player) {
   const bonus = equipmentBonus(player.inventory);
   const gift = giftOf(player.background);
+  const won = trophyStats(player.trophies);
   return {
-    attack: PLAYER_BASE.attack + bonus.attack + (gift.attack ?? 0),
-    defense: PLAYER_BASE.defense + bonus.defense + (gift.defense ?? 0),
-    focus: PLAYER_BASE.focus + (gift.focus ?? 0),
+    attack: PLAYER_BASE.attack + bonus.attack + (gift.attack ?? 0) + (won.attack ?? 0),
+    defense: PLAYER_BASE.defense + bonus.defense + (gift.defense ?? 0) + (won.defense ?? 0),
+    focus: PLAYER_BASE.focus + (gift.focus ?? 0) + (won.focus ?? 0),
     maxHealth: player.maxHealth,
   };
 }

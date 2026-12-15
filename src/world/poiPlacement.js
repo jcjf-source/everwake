@@ -49,10 +49,11 @@ import { TERRAIN } from '../data/terrain.js';
 import { GATED } from '../data/research.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { hexDistance, hexNeighbors } from './hex.js';
+import { COUNTRIES, countryDef } from '../data/countries.js';
 import { tierIndexAt, TIER_IDS } from './tiers.js';
 
-/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. 3: W13, gated sites. 4: larger world, waystones 1/3/4 by tier. 5: the pass and its waystone. 6: the sanctuary by the south-west wall, waystones 1/4/6. 7: a fifth more sites (CELL_CHANCE 0.7 → 0.85, SAME_TYPE_SPACING 9 → 8), so less empty road between them. 8: great ruins. 9: every ruin has a ring of one to six hexes. 10: sparser resource nodes (RESOURCE_LAYOUT_VERSION 3). */
-export const POI_LAYOUT_VERSION = 10;
+/** Bump when placement output changes (a golden test guards it). 2: W09, waystones. 3: W13, gated sites. 4: larger world, waystones 1/3/4 by tier. 5: the pass and its waystone. 6: the sanctuary by the south-west wall, waystones 1/4/6. 7: a fifth more sites (CELL_CHANCE 0.7 → 0.85, SAME_TYPE_SPACING 9 → 8), so less empty road between them. 8: great ruins. 9: every ruin has a ring of one to six hexes. 10: sparser resource nodes (RESOURCE_LAYOUT_VERSION 3). 11: the countries, their lairs and lookouts. */
+export const POI_LAYOUT_VERSION = 11;
 
 /** Cell size in hexes (axial). Must exceed MIN_SPACING. */
 export const CELL = 7;
@@ -206,8 +207,20 @@ export function placePois(seedNumber, ctx) {
     for (let i = kept.length - 1; i >= 0; i--) if (hexDistance(kept[i], pass) < GUARDIAN.siteClearing) kept.splice(i, 1);
     kept.push(pass);
   }
+  // The lords' lairs, before all but the pass: what stands too near one gives way to it.
+  for (const l of placeLairs(s, ctx, allowed)) {
+    for (let i = kept.length - 1; i >= 0; i--) if (kept[i].type !== 'lair' && hexDistance(kept[i], l) < LAIR_CLEARING) kept.splice(i, 1);
+    kept.push(l);
+  }
+  kept.push(...placeLookouts(s, ctx, allowed, kept));
   kept.push(...placeWaystones(s, ctx, allowed, kept));
-  if (pass) kept.push(...passWaystone(s, ctx, allowed, kept, pass));
+  if (pass) {
+    // The pass's own waystone takes the place of any other near it.
+    for (const w of passWaystone(s, ctx, allowed, kept, pass)) {
+      for (let i = kept.length - 1; i >= 0; i--) if (kept[i].type === 'waystone' && hexDistance(kept[i], w) < SAME_TYPE_SPACING) kept.splice(i, 1);
+      kept.push(w);
+    }
+  }
   kept.push(...placeGated(s, ctx, kept));
   kept.sort((a, b) => a.r - b.r || a.q - b.q);
 
@@ -222,7 +235,8 @@ export function placePois(seedNumber, ctx) {
     const names = great ? def.great.names : def.names;
     const poi = Object.freeze({
       q: c.q, r: c.r, type: c.type,
-      name: names[hashInts(s, c.q, c.r, 40) % names.length],
+      name: c.type === 'lair' ? countryDef(c.country).lair : names[hashInts(s, c.q, c.r, 40) % names.length],
+      ...(c.country ? { country: c.country } : {}),
       uses: ulo + (hashInts(s, c.q, c.r, 41) % (uhi - ulo + 1)),
       ...(ring.length ? { ring: Object.freeze(ring.map((n) => Object.freeze({ q: n.q, r: n.r }))) } : {}),
       ...(great ? { great: true } : {}),
@@ -244,6 +258,74 @@ export function placePois(seedNumber, ctx) {
     },
     pois: Object.freeze(list),
   };
+}
+
+/** No other site stands nearer a lair than this. */
+export const LAIR_CLEARING = 4;
+/** How many lookouts a country past the green one has, and how far apart they stand. */
+export const LOOKOUTS = Object.freeze({ each: 2, spacing: 14 });
+/** How far from the sanctuary the green country's lair is, in hexes: a first journey. */
+export const FIRST_LAIR = Object.freeze({ from: 14, to: 26 });
+
+/** The hexes walked to from the sanctuary that a site may stand on, by country: `Map<id, [{ q, r }]>`. */
+function groundByCountry(ctx, allowed) {
+  const out = new Map(COUNTRIES.map((c) => [c.id, []]));
+  const home = flood(ctx, [ctx.sanctuary], (h) => ctx.isWalkable(h), (2 * ctx.radius + 1) ** 2);
+  for (const h of home.list) if (allowed(h) && hexNeighbors(h).every(ctx.has)) out.get(ctx.tileAt(h).country)?.push(h);
+  return out;
+}
+
+/**
+ * The lairs of the countries' lords (data/countries.js): one to each, on
+ * open ground with room to fight on every side, near the middle of its
+ * country (by a seeded jitter), so that getting there is crossing it. The
+ * green country's is a first journey (FIRST_LAIR). None in a world too
+ * small for a pass.
+ * @returns {Array<{ q: number, r: number, type: 'lair', country: string }>}
+ */
+function placeLairs(s, ctx, allowed) {
+  if (!ctx.pass) return [];
+  const ground = groundByCountry(ctx, allowed);
+  const out = [];
+  for (const c of COUNTRIES) {
+    const list = ground.get(c.id);
+    if (!list.length) continue;
+    const mid = { x: 0, y: 0 };
+    for (const h of list) { mid.x += (h.q + h.r / 2) / list.length; mid.y += h.r / list.length; }
+    let best = null;
+    for (const h of list) {
+      const home = hexDistance(h, ctx.sanctuary);
+      if (c.tier === 'inner' && (home < FIRST_LAIR.from || home > FIRST_LAIR.to)) continue;
+      if (hexDistance(h, ctx.pass) < GUARDIAN.clearing + 2) continue;
+      const open = hexNeighbors(h).filter((n) => ctx.isWalkable(n) && !isWater(ctx.tileAt(n).terrain) && !ctx.resourceAt(n)).length;
+      if (open < 5) continue;
+      const off = c.tier === 'inner' ? 0 : Math.hypot((h.q + h.r / 2 - mid.x) * Math.sqrt(3), (h.r - mid.y) * 1.5) / 10;
+      const score = open * 0.2 - off + 1.2 * toUnit(hashInts(s, h.q, h.r, 120));
+      if (!best || score > best.score) best = { q: h.q, r: h.r, score };
+    }
+    if (best) out.push({ q: best.q, r: best.r, type: 'lair', country: c.id });
+  }
+  return out;
+}
+
+/** The lookouts: LOOKOUTS.each to a country past the green one, on its highest open ground, apart from each other and the lairs. */
+function placeLookouts(s, ctx, allowed, others) {
+  if (!ctx.pass) return [];
+  const ground = groundByCountry(ctx, allowed);
+  const placed = [];
+  for (const c of COUNTRIES) {
+    if (c.tier === 'inner') continue;
+    const list = ground.get(c.id).map((h) => ({ q: h.q, r: h.r, score: ctx.tileAt(h).elevation + 0.25 * toUnit(hashInts(s, h.q, h.r, 121)) }))
+      .sort((a, b) => b.score - a.score || a.r - b.r || a.q - b.q);
+    let n = 0;
+    for (const h of list) {
+      if (n >= LOOKOUTS.each) break;
+      if (others.some((o) => hexDistance(o, h) < (o.type === 'lair' ? 10 : MIN_SPACING)) || placed.some((o) => hexDistance(o, h) < LOOKOUTS.spacing)) continue;
+      placed.push({ q: h.q, r: h.r, type: 'lookout', country: c.id });
+      n++;
+    }
+  }
+  return placed;
 }
 
 /**

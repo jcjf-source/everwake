@@ -14,6 +14,7 @@ import { ENEMY_TYPES, ENEMY_TYPE_IDS } from '../data/enemies.js';
 import { DIRECTIONS, hexDistance, hexEquals, hexNeighbor } from '../world/hex.js';
 import { hashInts, toUnit } from '../core/rng.js';
 import { inSanctuaryWard } from './enemies.js';
+import { countryDef } from '../data/countries.js';
 
 const isWater = (t) => t === 'deepWater' || t === 'shallowWater';
 
@@ -33,8 +34,9 @@ export function beastFor(game, h, salt) {
   const terrain = game.world.tileAt(h)?.terrain;
   let best = null;
   const far = hexDistance(h, game.world.sanctuary);
+  const fauna = countryDef(game.world.tileAt(h)?.country)?.fauna;
   ENEMY_TYPE_IDS.forEach((id, i) => {
-    const suit = ENEMY_TYPES[id].habitat[terrain] ?? 0;
+    const suit = (ENEMY_TYPES[id].habitat[terrain] ?? 0) * (fauna ? fauna[id] ?? 0 : 1);
     if (suit <= 0 || far < (ENEMY_TYPES[id].from ?? 0)) return;
     const score = suit * (0.6 + 0.8 * toUnit(hashInts(salt, h.q, h.r, 20 + i)));
     if (!best || score > best.score) best = { id, score };
