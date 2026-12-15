@@ -6,11 +6,20 @@
  * mouth breathes pale light. Something opened or claimed goes out with a short
  * burst, and the heart's first sight sends a ring across the screen.
  *
+ * They are ranked, so that one look says what matters: the heart (filled, tall,
+ * brightest), then the rooms (an outlined diamond), then the nooks (a small
+ * glint), and last the way out (a pale light on the floor: the doorway itself
+ * stands there in 3D; the flat views, which have none, get the arch: `arch`).
+ * Those of rooms float clear above what stands there, on a thin stem down to
+ * it, and draw in and go quiet once the wanderer is beside them (`near`: how
+ * many hexes off). While the place comes down (`urgent`) the order turns over:
+ * the way out is the bright one, and the rest fall back.
+ *
  * main.js draws them on the sky canvas, which the ambient loop repaints, when
  * motion is allowed; with reduced motion they are drawn still on the map's
  * own overlay, with no bursts (`motion: false`: every pulse at rest).
  *
- * `marks`: `[{ at, kind: 'mouth' | 'chamber' | 'heart' | 'nook', here? }]`, already
+ * `marks`: `[{ at, kind: 'mouth' | 'chamber' | 'heart' | 'nook', here?, near? }]`, already
  * filtered to what the wanderer has seen (`here`: the wanderer stands on it).
  * `view`: the frame's (render/gridView.js: flat or tilted).
  * `bursts`: `[{ kind: 'chamber' | 'heartOpen' | 'nook' | 'light' | 'heart', at, start, duration, cold? }]` (`cold`: a light woken in a cave),
@@ -85,31 +94,50 @@ function floorRing(ctx, x, y, r, colour, alpha, width) {
   ctx.stroke();
 }
 
-function drawMouth(ctx, p, size, t, motion, here) {
+function drawMouth(ctx, p, size, t, motion, here, { arch = true, urgent = false } = {}) {
   const r = size * 0.24;
-  const breath = motion ? 0.5 + 0.5 * Math.sin(t * 1.5) : 0.6;
+  const breath = motion ? 0.5 + 0.5 * Math.sin(t * (urgent ? 3.2 : 1.5)) : 0.6;
   const dim = here ? 0.45 : 1;
-  // The pale light of outside, on the floor and inside the arch.
-  glow(ctx, p.x, p.y + r * 0.4, size * 0.62, PALE, (0.12 + 0.12 * breath) * dim, 0.5);
   const ax = p.x;
   const ay = p.y - r * 0.15;
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(ax - r * 1.1, ay + r * 0.85);
-  ctx.lineTo(ax - r * 1.1, ay - r * 0.2);
-  ctx.arc(ax, ay - r * 0.2, r * 1.1, Math.PI, 0);
-  ctx.lineTo(ax + r * 1.1, ay + r * 0.85);
-  const inner = ctx.createLinearGradient(0, ay - r * 1.3, 0, ay + r * 0.85);
-  inner.addColorStop(0, rgba(PALE, (0.32 + 0.22 * breath) * dim));
-  inner.addColorStop(1, rgba(PALE, 0.04 * dim));
-  ctx.fillStyle = inner;
-  ctx.fill();
-  ctx.shadowColor = rgba(PALE, 0.7 * dim);
-  ctx.shadowBlur = size * (0.08 + 0.1 * breath);
-  ctx.lineWidth = Math.max(1.5, size * 0.07);
-  ctx.strokeStyle = rgba(PALE, (0.72 + 0.25 * breath) * dim);
-  ctx.stroke();
-  ctx.restore();
+  // The pale light of outside, on the floor.
+  glow(ctx, p.x, p.y + r * 0.2, size * (urgent ? 0.95 : 0.7), PALE, (urgent ? 0.34 + 0.2 * breath : 0.14 + 0.1 * breath) * dim, 0.5);
+  if (urgent && !here) {
+    // The way out while the place falls: a shaft of day standing in it, and rings drawing in to it.
+    const shaft = ctx.createLinearGradient(0, p.y - size * 2.1, 0, p.y);
+    shaft.addColorStop(0, rgba(PALE, 0));
+    shaft.addColorStop(1, rgba(PALE, 0.3 + 0.18 * breath));
+    ctx.fillStyle = shaft;
+    ctx.beginPath();
+    ctx.moveTo(p.x - size * 0.34, p.y);
+    ctx.lineTo(p.x - size * 0.2, p.y - size * 2.1);
+    ctx.lineTo(p.x + size * 0.2, p.y - size * 2.1);
+    ctx.lineTo(p.x + size * 0.34, p.y);
+    ctx.closePath();
+    ctx.fill();
+    const k = motion ? (t / 1.1) % 1 : 0.3;
+    floorRing(ctx, p.x, p.y, size * (1.05 - 0.6 * k), PALE, 0.8 * Math.sin(Math.PI * Math.max(0.15, k)), Math.max(1.5, size * 0.035));
+  }
+  // (Where a doorway stands there in 3D a drawn one over it would be a second door.)
+  if (arch) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(ax - r * 1.1, ay + r * 0.85);
+    ctx.lineTo(ax - r * 1.1, ay - r * 0.2);
+    ctx.arc(ax, ay - r * 0.2, r * 1.1, Math.PI, 0);
+    ctx.lineTo(ax + r * 1.1, ay + r * 0.85);
+    const inner = ctx.createLinearGradient(0, ay - r * 1.3, 0, ay + r * 0.85);
+    inner.addColorStop(0, rgba(PALE, (0.32 + 0.22 * breath) * dim));
+    inner.addColorStop(1, rgba(PALE, 0.04 * dim));
+    ctx.fillStyle = inner;
+    ctx.fill();
+    ctx.shadowColor = rgba(PALE, 0.7 * dim);
+    ctx.shadowBlur = size * (0.08 + 0.1 * breath);
+    ctx.lineWidth = Math.max(1.5, size * 0.07);
+    ctx.strokeStyle = rgba(PALE, (0.72 + 0.25 * breath) * dim);
+    ctx.stroke();
+    ctx.restore();
+  }
   // Motes drifting in from outside, up through the arch.
   if (motion && !here) {
     for (let i = 0; i < 3; i++) {
@@ -124,19 +152,45 @@ function drawMouth(ctx, p, size, t, motion, here) {
   }
 }
 
-function drawChamber(ctx, p, size, t, motion, ph) {
-  const r = size * 0.2;
+/** How high a mark floats over its hex, in hex sizes: clear of what stands there (an altar, a chest, a brazier). */
+export const MARK_LIFT = Object.freeze({ chamber: 1.5, heart: 1.75, nook: 1.2 });
+
+/**
+ * How loud a mark is with the wanderer `near` hexes off (1 from 3 hexes, quiet beside it): it has said what it had to
+ * by then, and what it marks is in front of them.
+ */
+export function markPresence(near) {
+  if (!Number.isFinite(near)) return 1;
+  return near <= 1 ? 0.34 : near === 2 ? 0.7 : 1;
+}
+
+/** The thin line a floating mark stands on, down to what it marks. */
+function stem(ctx, x, top, bottom, colour, alpha, size) {
+  const g = ctx.createLinearGradient(0, top, 0, bottom);
+  g.addColorStop(0, rgba(colour, alpha));
+  g.addColorStop(1, rgba(colour, 0));
+  ctx.strokeStyle = g;
+  ctx.lineWidth = Math.max(1, size * 0.016);
+  ctx.beginPath();
+  ctx.moveTo(x, top);
+  ctx.lineTo(x, bottom);
+  ctx.stroke();
+}
+
+function drawChamber(ctx, p, size, t, motion, ph, loud) {
+  const r = Math.max(5, size * 0.135) * (0.7 + 0.3 * loud);
   const bob = motion ? Math.sin(t * 1.4 + ph) * size * 0.025 : 0;
-  const y = p.y - r * 0.9 + bob;
+  const y = p.y - size * MARK_LIFT.chamber + bob;
   const pulse = motion ? 0.5 + 0.5 * Math.sin(t * 1.1 + ph) : 0.5;
-  glow(ctx, p.x, p.y + r * 0.2, size * 0.48, GOLD, 0.1 + 0.08 * pulse, 0.5);
-  glow(ctx, p.x, y, r * 2.2, GOLD, 0.1 + 0.1 * pulse);
   ctx.save();
+  ctx.globalAlpha = loud;
+  stem(ctx, p.x, y + r * 1.5, y + r * 1.5 + size * 0.34, GOLD, 0.6, size);
+  glow(ctx, p.x, y, r * 2.4, GOLD, 0.12 + 0.08 * pulse);
   diamond(ctx, p.x, y, r, r * 1.3);
-  ctx.fillStyle = rgba(GOLD, 0.2);
+  ctx.fillStyle = 'rgba(22, 17, 9, 0.62)'; // (its own dark behind it, over pale stone)
   ctx.fill();
   // The shimmer: a band of light that sweeps across now and then.
-  if (motion) {
+  if (motion && loud > 0.5) {
     const k = ((t + ph) % 3.4) / 1.1;
     if (k < 1) {
       ctx.save();
@@ -152,60 +206,58 @@ function drawChamber(ctx, p, size, t, motion, ph) {
       diamond(ctx, p.x, y, r, r * 1.3);
     }
   }
-  ctx.shadowColor = rgba(GOLD, 0.8);
-  ctx.shadowBlur = size * 0.06;
-  ctx.lineWidth = Math.max(1.5, size * 0.055);
+  ctx.lineWidth = Math.max(1.4, size * 0.032);
   ctx.strokeStyle = rgba(GOLD, 0.92);
   ctx.stroke();
   ctx.restore();
 }
 
-function drawHeart(ctx, p, size, t, motion, ph) {
-  const r = size * 0.28;
+function drawHeart(ctx, p, size, t, motion, ph, loud) {
+  const r = Math.max(8, size * 0.21) * (0.75 + 0.25 * loud);
   const bob = motion ? Math.sin(t * 1.2 + ph) * size * 0.03 : 0;
-  const y = p.y - r * 1.05 + bob;
+  const y = p.y - size * MARK_LIFT.heart + bob;
   const beat = motion ? 0.5 + 0.5 * Math.sin(t * 2.2) : 0.55;
-  // The beacon: a shaft of gold standing up out of the heart.
-  const shaft = ctx.createLinearGradient(0, y - size * 1.9, 0, y);
+  ctx.save();
+  ctx.globalAlpha = 0.25 + 0.75 * loud;
+  // The beacon: a shaft of gold standing up out of the heart, past its mark.
+  const top = y - size * 1.1;
+  const shaft = ctx.createLinearGradient(0, top, 0, p.y);
   shaft.addColorStop(0, rgba(GOLD, 0));
-  shaft.addColorStop(1, rgba(GOLD, 0.16 + 0.12 * beat));
+  shaft.addColorStop(0.45, rgba(GOLD, (0.2 + 0.1 * beat) * loud));
+  shaft.addColorStop(1, rgba(GOLD, 0.05));
   ctx.fillStyle = shaft;
   ctx.beginPath();
-  ctx.moveTo(p.x - r * 0.55, y);
-  ctx.lineTo(p.x - r * 0.25, y - size * 1.9);
-  ctx.lineTo(p.x + r * 0.25, y - size * 1.9);
-  ctx.lineTo(p.x + r * 0.55, y);
+  ctx.moveTo(p.x - r * 0.75, p.y);
+  ctx.lineTo(p.x - r * 0.3, top);
+  ctx.lineTo(p.x + r * 0.3, top);
+  ctx.lineTo(p.x + r * 0.75, p.y);
   ctx.closePath();
   ctx.fill();
-  glow(ctx, p.x, p.y, size * 0.8, GOLD, 0.16 + 0.1 * beat, 0.5);
-  glow(ctx, p.x, y, r * (2.6 + 0.5 * beat), GOLD, 0.22 + 0.14 * beat);
+  glow(ctx, p.x, p.y, size * 0.8, GOLD, (0.14 + 0.1 * beat) * loud, 0.5);
+  glow(ctx, p.x, y, r * (2.4 + 0.5 * beat), GOLD, 0.2 + 0.14 * beat);
   // Ripples on the floor, one each beat or so.
   if (motion) {
     for (let i = 0; i < 2; i++) {
       const k = ((t / 2.6) + i / 2) % 1;
-      floorRing(ctx, p.x, p.y, size * (0.22 + 0.62 * easeOut(k)), GOLD, 0.5 * (1 - k), Math.max(1, size * 0.02));
+      floorRing(ctx, p.x, p.y, size * (0.22 + 0.62 * easeOut(k)), GOLD, 0.5 * (1 - k) * loud, Math.max(1, size * 0.02));
     }
-  } else floorRing(ctx, p.x, p.y, size * 0.5, GOLD, 0.35, Math.max(1, size * 0.02));
-  ctx.save();
+  } else floorRing(ctx, p.x, p.y, size * 0.5, GOLD, 0.35 * loud, Math.max(1, size * 0.02));
   diamond(ctx, p.x, y, r, r * 1.35);
   const fill = ctx.createRadialGradient(p.x, y - r * 0.3, 0, p.x, y, r * 1.4);
-  fill.addColorStop(0, rgba(GOLD_HI, 0.85));
-  fill.addColorStop(0.6, rgba(GOLD, 0.6));
-  fill.addColorStop(1, rgba(GOLD, 0.35));
+  fill.addColorStop(0, rgba(GOLD_HI, 0.95));
+  fill.addColorStop(0.6, rgba(GOLD, 0.85));
+  fill.addColorStop(1, rgba(GOLD, 0.6));
   ctx.fillStyle = fill;
   ctx.fill();
-  ctx.shadowColor = rgba(GOLD_HI, 0.9);
-  ctx.shadowBlur = size * (0.1 + 0.08 * beat);
-  ctx.lineWidth = Math.max(1.8, size * 0.06);
+  ctx.lineWidth = Math.max(1.6, size * 0.04);
   ctx.strokeStyle = rgba(GOLD_HI, 0.95);
   ctx.stroke();
-  ctx.restore();
   diamond(ctx, p.x, y, r * 0.48, r * 0.65);
-  ctx.lineWidth = Math.max(1, size * 0.025);
+  ctx.lineWidth = Math.max(1, size * 0.02);
   ctx.strokeStyle = rgba('120, 84, 30', 0.55);
   ctx.stroke();
   // Motes that circle it.
-  if (motion) {
+  if (motion && loud > 0.5) {
     for (let i = 0; i < 4; i++) {
       const a = t * 0.9 + (i * Math.PI) / 2;
       const mx = p.x + Math.cos(a) * r * 1.9;
@@ -217,13 +269,16 @@ function drawHeart(ctx, p, size, t, motion, ph) {
       ctx.fill();
     }
   }
+  ctx.restore();
 }
 
-function drawNook(ctx, p, size, t, motion, ph) {
-  const r = size * 0.13;
+function drawNook(ctx, p, size, t, motion, ph, loud) {
+  const r = Math.max(3.5, size * 0.085) * (0.75 + 0.25 * loud);
   const tw = motion ? Math.max(0, Math.sin(t * 2.1 + ph)) ** 4 : 0.4;
-  const y = p.y - r * 0.6;
-  glow(ctx, p.x, y, r * (2.4 + 1.6 * tw), TEAL, 0.2 + 0.3 * tw);
+  const y = p.y - size * MARK_LIFT.nook;
+  ctx.save();
+  ctx.globalAlpha = 0.85 * loud;
+  glow(ctx, p.x, y, r * (2.4 + 1.6 * tw), TEAL, 0.16 + 0.24 * tw);
   ctx.save();
   ctx.translate(p.x, y);
   if (motion) ctx.rotate(Math.sin(t * 0.6 + ph) * 0.25);
@@ -243,6 +298,7 @@ function drawNook(ctx, p, size, t, motion, ph) {
   glint(ctx, 0, 0, r * 0.45, 0.4);
   ctx.fillStyle = rgba('236, 255, 252', 0.9);
   ctx.fill();
+  ctx.restore();
   ctx.restore();
 }
 
@@ -312,7 +368,7 @@ function drawBurst(ctx, b, p, size, k, width, height) {
   const e = easeOut(k);
   if (b.kind === 'heart') {
     // The heart seen for the first time: rings across the floor, one wide ring across the whole screen, and the beacon flaring.
-    const y = p.y - size * 0.3;
+    const y = p.y - size * MARK_LIFT.heart;
     for (let i = 0; i < 3; i++) {
       const ki = Math.max(0, Math.min(1, (k - i * 0.12) / 0.7));
       if (ki <= 0 || ki >= 1) continue;
@@ -342,7 +398,7 @@ function drawBurst(ctx, b, p, size, k, width, height) {
     const a = Math.min(1, k / 0.12) * Math.min(1, (1 - k) / 0.3);
     if (a > 0) {
       const px = Math.max(12, Math.min(20, size * 0.18));
-      const ty = Math.max(px * 2, y - size * 1.25 - k * size * 0.15);
+      const ty = Math.max(px * 2, y - size * 0.55 - k * size * 0.15);
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -402,26 +458,28 @@ function drawBurst(ctx, b, p, size, k, width, height) {
  * @param {Array<{ at: { q: number, r: number }, kind: string, here?: boolean }>} marks
  * @param {{ t?: number, now?: number, motion?: boolean, bursts?: Array<object>, safe?: { left: number, top: number, right: number, bottom: number } | null,
  *   width?: number, height?: number }} [opts] `t`: seconds, for the pulses; `now`: ms, for the bursts;
+ *   `arch`: draw the mouth's arch (off where a 3D doorway stands there); `urgent`: the place is coming down;
  *   `safe`: the part of the screen the HUD leaves, for the way out's edge marker (none without it).
  * @returns {boolean} whether a burst is still under way (or waiting to start)
  */
-export function drawInteriorMarks(ctx, view, marks, { t = 0, now = 0, motion = true, bursts = [], safe = null, width = 0, height = 0 } = {}) {
+export function drawInteriorMarks(ctx, view, marks, { t = 0, now = 0, motion = true, bursts = [], safe = null, width = 0, height = 0, arch = true, urgent = false } = {}) {
   const size = view.size;
   if (size < 6) return false;
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  // The heart behind the rest: its beacon is tall.
-  const order = { heart: 0, chamber: 1, nook: 2, mouth: 3 };
+  // The least first, so the heart is over the rest (and the way out is, while the place comes down).
+  const order = { mouth: urgent ? 9 : 0, nook: 1, chamber: 2, heart: 3 };
   for (const m of [...marks].sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9))) {
     const p = hexToScreen(view, m.at);
     const ph = phaseOf(m.at);
+    const loud = markPresence(m.near) * (urgent ? 0.4 : 1);
     if (m.kind === 'mouth') {
-      drawMouth(ctx, p, size, t, motion, !!m.here);
+      drawMouth(ctx, p, size, t, motion, !!m.here, { arch, urgent });
       if (safe && !m.here) drawWayOutEdge(ctx, p, safe, size, t, motion);
-    } else if (m.kind === 'nook') drawNook(ctx, p, size, t, motion, ph);
-    else if (m.kind === 'heart') drawHeart(ctx, p, size, t, motion, ph);
-    else drawChamber(ctx, p, size, t, motion, ph);
+    } else if (m.kind === 'nook') drawNook(ctx, p, size, t, motion, ph, loud);
+    else if (m.kind === 'heart') drawHeart(ctx, p, size, t, motion, ph, loud);
+    else drawChamber(ctx, p, size, t, motion, ph, loud);
   }
   let live = false;
   if (motion) {

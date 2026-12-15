@@ -20,9 +20,9 @@ export const TERRAIN_COLORS = Object.freeze({
   // Under ground (data/terrain.js INTERIOR_TERRAIN): damp stone underfoot, and rock that is nearly the dark itself.
   caveFloor: [96, 90, 84],
   caveWall: [44, 46, 54],
-  // Inside a ruin: worn flagstones, and ashlar that still takes the day's light.
-  ruinFloor: [120, 106, 86],
-  ruinWall: [112, 112, 108],
+  // Inside a ruin: worn flagstones, and the dark earth and fallen stone its walls stand in.
+  ruinFloor: [132, 125, 111],
+  ruinWall: [66, 60, 52],
 });
 
 /** Every terrain drawn: the land's, then the ones under ground. */

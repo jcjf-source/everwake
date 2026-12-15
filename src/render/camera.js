@@ -135,3 +135,180 @@ export function initialZoom(width, height, { hexesAcross = 11, minZoom = MIN_ZOO
   const zoom = Math.min(width, height) / (hexW * hexesAcross);
   return Math.min(maxZoom, Math.max(minZoom, zoom));
 }
+
+// ---------------------------------------------------------------- inside a cave or a ruin
+//
+// Out on the land the wanderer is put in the middle of the screen. Inside, the place is a small thing in the dark
+// and the HUD stands round it, so the picture is composed: the part of the screen the HUD leaves (`insideFree`) is
+// filled with the place (`insideZoom`, `insideSquash`), and the wanderer is put where the known ground and the way
+// ahead sit in the middle of it (`insideCamera`). On a place that fits, the camera hardly moves at all; on one that
+// does not, it leans the way there is to go. All of it is pure: main.js measures the HUD, and tools/browser/
+// cave-walk.mjs works out the same picture from the same numbers.
+
+/**
+ * How many hexes across the free part of the screen (a tall space takes fewer and larger ones, so the place fills its
+ * height too), and how many rows of them up it, the place is drawn at.
+ */
+export const INSIDE_FIT = Object.freeze({ across: 6.6, acrossTall: 5.4, rows: 10.5, minHex: 46, maxHex: 132 });
+/** How flat the floor is seen (render/tiltView.js TILT_SQUASH is the land's): low in a wide space, steeper in a tall one, which it then fills. */
+export const INSIDE_SQUASH = Object.freeze({ wide: 0.52, tall: 0.74 });
+
+/**
+ * The part of the screen the HUD leaves inside, from its boxes (canvas px, each `{ left, top, right, bottom }`
+ * or null): `info` (the status panel), `pack` (Pack and Log), `zoom` (the view controls), `bar` (the Wake bar)
+ * and `stack` (everything at the foot, the place card too).
+ * `free`: what the picture is composed in. `safe`: the same, clear of every box (the way out's badge keeps to
+ * it). `foot`: the lowest the wanderer may stand, above the whole stack.
+ */
+export function insideFree(width, height, { info = null, pack = null, zoom = null, bar = null, stack = null } = {}) {
+  // On a phone held upright the Pack and the view controls are a row along the foot; elsewhere, columns at the sides.
+  const row = !!pack && !!zoom && Math.abs(pack.bottom - zoom.bottom) < 24 && pack.top > height * 0.6 && zoom.top > height * 0.6;
+  const barTop = Math.min(bar?.top ?? height, stack && !bar ? stack.top : height, row ? Math.min(pack.top, zoom.top) : height);
+  const left = row ? 0 : Math.max(0, pack?.right ?? 0);
+  const right = row ? width : Math.min(width, zoom?.left ?? width);
+  // A status panel that takes most of the width ends the picture; one in a corner only leans on it.
+  const under = info ? info.bottom : 0;
+  const top = info && info.right - info.left > width * 0.55 ? under : under * 0.4;
+  const free = { left, top: Math.min(top, height * 0.4), right: Math.max(right, left + 40), bottom: Math.max(barTop, height * 0.4) };
+  const foot = Math.max(height * 0.3, Math.min(free.bottom, stack?.top ?? free.bottom));
+  return {
+    free,
+    foot,
+    safe: { left: left + 6, top: under + 6, right: right - 6, bottom: Math.min(free.bottom, stack?.top ?? free.bottom) - 6 },
+  };
+}
+
+/** How tall the free space is for its width: 0 for a wide one (a desktop, a phone on its side), 1 for a phone held upright. */
+export const insideTall = (free) => Math.min(1, Math.max(0, ((free.bottom - free.top) / Math.max(1, free.right - free.left) - 0.7) / 0.6));
+
+/** How steeply the floor is seen in the free space `free`: by its shape. */
+export const insideSquash = (free) => INSIDE_SQUASH.wide + (INSIDE_SQUASH.tall - INSIDE_SQUASH.wide) * insideTall(free);
+
+/** The zoom a place is first seen at in the free space `free`, its hexes never too small to tap. */
+export function insideZoom(free, squash = insideSquash(free)) {
+  const { width: hexW } = hexDimensions(BASE_HEX_SIZE);
+  const byWidth = (free.right - free.left) / (INSIDE_FIT.across + (INSIDE_FIT.acrossTall - INSIDE_FIT.across) * insideTall(free));
+  const byHeight = (free.bottom - free.top) / (INSIDE_FIT.rows * 0.866 * squash);
+  return Math.min(INSIDE_FIT.maxHex, Math.max(INSIDE_FIT.minHex, Math.min(byWidth, byHeight))) / hexW;
+}
+
+/**
+ * What the picture inside is composed on: `[{ h, w, near }]`, hexes and how much each counts
+ * (`near`: to be in view if it can be; `hand`: a step away, well clear of the sides). The floor that is known,
+ * the nearest the most; more where it runs on into the dark (the way ahead), more for a room still to open, most
+ * for the heart; and `way`, the hexes of a walk under way or of the way out while the place comes down.
+ * @param {{ layout: object, memory: object, at: {q:number,r:number}, opened?: Array<{ chamber: number }>, way?: Array<{q:number,r:number}>, distance: Function, neighbors: Function }} scene
+ */
+export function insideInterest({ layout, memory, at, opened = [], way = [], distance, neighbors }) {
+  const out = [{ h: at, w: 1.5, near: true }];
+  for (const h of layout.floor) {
+    if (!memory.isKnown(h)) continue;
+    const d = distance(at, h);
+    let w = 1 / (1 + (d / 3) ** 2);
+    if (neighbors(h).some((n) => layout.has(n) && !memory.isKnown(n))) w *= 2.5;
+    out.push({ h, w, near: d <= 3, hand: d <= 1 });
+  }
+  for (const c of layout.chambers) {
+    if (!memory.isKnown(c.at) || opened.some((o) => o.chamber === c.index) || !layout.isWalkable(c.at)) continue;
+    out.push({ h: c.at, w: c.heart ? 3 : 1.5 });
+  }
+  way.forEach((h, i) => out.push({ h, w: i === way.length - 1 ? 4 : 1.5, near: true }));
+  return out;
+}
+
+/**
+ * Along one axis, where the wanderer is put (px): with the middle of what matters (`mean`, from the wanderer) in
+ * the middle of the free space `lo`…`hi`; but never so that much of the space is empty that the place (`from`…`to`,
+ * from the wanderer) could fill, nor much of the place out of a space that could hold it; with what is close at
+ * hand (`near`: `[from, to]`) all in view, if it fits, and what is a step away (`hand`) first of all; and the wanderer always `inset` clear of the edges (the far
+ * one is `end`).
+ */
+export function insideAxis({ lo, hi, end = hi, mean, from, to, near = null, hand = null, inset }) {
+  const a = hi - to;
+  const b = lo - from;
+  const slack = (hi - lo) * 0.14;
+  let p = Math.min(Math.max(a, b) + slack, Math.max(Math.min(a, b) - slack, (lo + hi) / 2 - mean));
+  for (const n of [near, hand]) if (n && n[1] - n[0] <= end - lo) p = Math.min(end - n[1], Math.max(lo - n[0], p));
+  const keep = Math.min(inset, (end - lo) / 2);
+  p = Math.min(end - keep, Math.max(lo + keep, p));
+  return p;
+}
+
+/**
+ * The camera `cam` composed on the inside (its zoom, turn and squash kept).
+ * @param {object | null} tilt render/tiltView.js (handed in: it is built on this module), or null for the flat view
+ * @param {object} cam
+ * @param {number} width
+ * @param {number} height
+ * @param {{ at: {q:number,r:number}, radius: number, points: Array<{ h: {q:number,r:number}, w: number }>, free: object, foot: number,
+ *   heightAt: Function }} scene `radius`: the place's; `points`: insideInterest; `free`, `foot`: insideFree
+ */
+export function insideCamera(tilt, cam, width, height, { at, radius, points, free, foot, heightAt }) {
+  const c = hexToPixel(at, BASE_HEX_SIZE);
+  const on = { ...cam, x: c.x, y: c.y };
+  const size = BASE_HEX_SIZE * cam.zoom;
+  const view = tilt ? tilt.createTiltView(on, width, height, heightAt) : null;
+  const z = heightAt(at);
+  const show = (x, y) => (view ? tilt.project(view, x, y, z) : worldToScreen(on, width, height, x, y));
+  const here = show(c.x, c.y);
+  // The place's six corners, less its outermost ring (which is rock, and may run off the edge).
+  const R = Math.max(1, radius - 0.5);
+  const grown = (b, dx, dy) => (b ? { l: Math.min(b.l, dx), r: Math.max(b.r, dx), t: Math.min(b.t, dy), b: Math.max(b.b, dy) } : { l: dx, r: dx, t: dy, b: dy });
+  let box = null;
+  for (const [q, r] of [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]]) {
+    const p = hexToPixel({ q: q * R, r: r * R }, BASE_HEX_SIZE);
+    const s = show(p.x, p.y);
+    const dx = s.x - here.x;
+    const dy = s.y - here.y;
+    box = grown(box, dx, dy);
+  }
+  let sum = 0;
+  let mx = 0;
+  let my = 0;
+  let close = null;
+  let by = null;
+  for (const { h, w, near, hand } of points) {
+    const p = hexToPixel(h, BASE_HEX_SIZE);
+    const s = show(p.x, p.y);
+    sum += w;
+    mx += (s.x - here.x) * w;
+    my += (s.y - here.y) * w;
+    if (near) close = grown(close, s.x - here.x, s.y - here.y);
+    if (hand) by = grown(by, s.x - here.x, s.y - here.y);
+  }
+  if (sum > 0) { mx /= sum; my /= sum; }
+  const x = insideAxis({ lo: free.left, hi: free.right, mean: mx, from: box.l, to: box.r, near: close && [close.l - size * 0.85, close.r + size * 0.85], hand: by && [by.l - size * 1.5, by.r + size * 1.5], inset: size * 1.6 });
+  // (A figure stands over its hex: more room is kept above it than under.)
+  const y = insideAxis({ lo: free.top + size * 0.7, hi: free.bottom, end: foot, mean: my, from: box.t, to: box.b, near: close && [close.t - size * 0.8, close.b + size * 0.75], hand: by && [by.t - size * 0.8, by.b + size * 0.75], inset: size * 0.95 });
+  if (tilt) return tilt.centerHexAt(cam, width, height, heightAt, at, x, y);
+  return clampCamera({ ...on, x: on.x - (x - width / 2) / on.zoom, y: on.y - (y - height / 2) / on.zoom });
+}
+
+/** The time the camera inside takes to come round to a new picture (s). */
+export const INSIDE_EASE = Object.freeze({ time: 0.55 });
+
+/**
+ * One frame of a critically damped follow along an axis: `cur` goes to `to` with speed `vel`, starting and
+ * stopping softly and never past it. `dt` in seconds. Returns `{ value, vel }`.
+ */
+export function dampTo(cur, to, vel, dt, time = INSIDE_EASE.time) {
+  const omega = 2 / time;
+  const x = omega * dt;
+  const k = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  const change = cur - to;
+  const temp = (vel + omega * change) * dt;
+  return { value: to + (change + temp) * k, vel: (vel - omega * temp) * k };
+}
+
+/** Arriving inside: how much wider the place is first seen, and how long the camera takes to settle (ms). */
+export const ARRIVE = Object.freeze({ wide: 0.6, ms: 1150 });
+
+/** The camera `ms` into an arrival that ends at `to`: from a wide view of the dark about the wanderer's light, in to them. */
+export function arriveCamera(from, to, ms, total = ARRIVE.ms) {
+  const t = Math.min(1, Math.max(0, ms / total));
+  const k = 1 - (1 - t) ** 3;
+  const zoom = from.zoom * (to.zoom / from.zoom) ** k;
+  // The centre moves in step with the zoom, so the view closes on one point and does not drift across it.
+  const s = from.zoom === to.zoom ? k : (1 / from.zoom - 1 / zoom) / (1 / from.zoom - 1 / to.zoom);
+  return { ...to, zoom, x: from.x + (to.x - from.x) * s, y: from.y + (to.y - from.y) * s };
+}

@@ -151,8 +151,9 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
       const applied = v.def.apply(game, action);
       const events = applied?.events ? [...applied.events] : [];
       // A place coming down (systems/interior.js collapseAfter): it begins once a heart's scene is done, and a
-      // turn spent inside while it falls is a step of it. Being caught by it stops a walk.
-      if (game.interior) events.push(...collapseAfter(game, { turn: inside && !!v.def.interior && v.def.cost > 0 }));
+      // turn spent inside while it falls is a step of it. Being caught by it stops a walk. (One who was defeated
+      // this turn, in the heart's fight, say, hears no more of the place: the expedition ends below.)
+      if (game.interior && !events.some((e) => e.type === 'defeated')) events.push(...collapseAfter(game, { turn: inside && !!v.def.interior && v.def.cost > 0 }));
       const fallStops = events.some((e) => e.type === 'collapseCaught' || e.type === 'collapseBegins');
 
       let turn = game.clock.turn;
@@ -172,6 +173,8 @@ export function createTurnSystem({ reactions = [], onSave = null, sightRadius = 
       }
 
       if (fallStops && !interrupt) interrupt = { reason: 'collapse' };
+      // So does the first sight of something asleep (systems/mechanisms.js): what to do about it is the player's to say.
+      if (!interrupt && events.some((e) => e.type === 'sleeperSeen')) interrupt = { reason: 'sleeper' };
 
       // 5. visibility, then discovery of POIs that just came into sight
       const { revealed, newly } = game.memory.observe(game.player.position, sightRadius ?? sightRadiusOf(game));

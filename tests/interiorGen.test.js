@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { caveInterior, caveRadius, interiorFingerprint, litFrom, caveArenaTile, CAVE_ROOMS, INTERIOR_LAYOUT_VERSION, ruinInterior, ruinRadius, ruinArenaTile, RUIN_ROOMS } from '../src/world/interiorGen.js';
+import { caveInterior, caveRadius, interiorFingerprint, litFrom, caveArenaTile, CAVE_ROOMS, INTERIOR_LAYOUT_VERSION, ruinInterior, raisedLayout, ruinRadius, ruinArenaTile, RUIN_ROOMS } from '../src/world/interiorGen.js';
 import { DIRECTIONS } from '../src/world/hex.js';
 import { INTERIOR_TERRAIN, TERRAIN, validateTerrainDef } from '../src/data/terrain.js';
 import { hexLine } from '../src/world/hex.js';
@@ -102,11 +102,11 @@ test('a cave answers as a world does: map memory and pathfinding take it', () =>
 });
 
 test('layout golden fingerprint (bump INTERIOR_LAYOUT_VERSION if this changes on purpose)', () => {
-  assert.equal(INTERIOR_LAYOUT_VERSION, 1);
+  assert.equal(INTERIOR_LAYOUT_VERSION, 2);
   const prints = [2, 3, 4].map((rooms) => interiorFingerprint(caveInterior(hashString('everwake'), { q: 11, r: -7 }, rooms)));
   assert.deepEqual(prints, GOLDEN);
 });
-const GOLDEN = ['6:18:4245251721', '7:32:3031447981', '8:45:1943325484'];
+const GOLDEN = ['6:20:3360901267', '7:34:2456787526', '8:47:3153366332'];
 
 test('a cave’s ground is terrain of its own, kept out of the land’s', () => {
   for (const [id, def] of Object.entries(INTERIOR_TERRAIN)) {
@@ -181,13 +181,16 @@ test('a ruin is fixed by the seed, the site, its rooms and its walls, and is all
   assert.throws(() => ruinInterior(1, ORIGIN, RUIN_ROOMS.max + 1), RangeError);
   for (const { great, layout: c } of ruins()) {
     assert.deepEqual([c.kind, c.radius, c.great], ['ruin', ruinRadius(great), great]);
-    assert.equal(floodWalkable(c.mouth, c.isWalkable).length, c.floor.length, 'the floor is one piece');
-    for (const h of c.floor) {
+    // (Its gates down, only a barred cell is cut off: tests/mechanisms.test.js.)
+    const open = raisedLayout(c);
+    assert.equal(floodWalkable(c.mouth, open.isWalkable).length, open.floor.length, 'the floor is one piece, its gates up');
+    assert.equal(floodWalkable(c.mouth, c.isWalkable).length, c.floor.length - (c.gates.length ? 1 : 0), '…and but for the barred cell, with them down');
+    for (const h of open.floor) {
       assert.ok(hexDistance(h, ORIGIN) < c.radius, 'no floor on the outermost ring');
       assert.equal(c.tileAt(h).terrain, 'ruinFloor');
     }
-    for (const h of c.cells) if (!c.isWalkable(h)) assert.equal(c.tileAt(h).terrain, 'ruinWall');
-    assert.equal(new Set(c.cells.filter((h) => !c.isWalkable(h)).map((h) => c.tileAt(h).elevation)).size, 1, 'its walls stand to one height');
+    for (const h of c.cells) if (!open.isWalkable(h)) assert.equal(c.tileAt(h).terrain, 'ruinWall');
+    assert.equal(new Set(c.cells.filter((h) => !open.isWalkable(h)).map((h) => c.tileAt(h).elevation)).size, 1, 'its walls stand to one height');
   }
 });
 
@@ -195,13 +198,14 @@ test('a ruin has a court that is no chamber, its rooms off it, and the heart acr
   for (const { great, layout: c } of ruins()) {
     assert.equal(c.chambers.length, c.rooms);
     assert.equal(c.chamberAt(c.mouth), -1);
+    const nave = c.gates.some((g) => g.kind === 'nave');
     for (const h of hexNeighbors(c.court)) assert.ok(c.isWalkable(h) && c.chamberAt(h) === -1, 'the court is open floor');
     c.chambers.forEach((ch, i) => {
       assert.deepEqual([ch.index, ch.heart], [i, i === c.rooms - 1]);
-      assert.equal(ch.hexes.length, ch.heart && great ? 17 : 7, 'a room is a whole hexagon (a great heart, a hall with two piers)');
+      assert.equal(ch.hexes.length, (ch.heart && great ? 17 : 7) - (ch.heart && nave ? 1 : 0), 'a room is a whole hexagon (a great heart, a hall with two piers), but for the hex of a gate');
       for (const h of ch.hexes) assert.equal(c.chamberAt(h), i);
-      // Every room opens on the court, so each can be the first walked to.
-      assert.ok(c.links.some(([a, b]) => a === -1 && b === i), 'it opens on the court');
+      // Every room opens on the court, so each can be the first walked to; a heart whose doorway is barred opens on a wing.
+      assert.ok(c.links.some(([a, b]) => (ch.heart && nave ? a >= 0 : a === -1) && b === i), 'it opens on the court');
     });
     // The nave: the door, the court and the heart lie on one line.
     const heart = c.chambers.at(-1).at;
@@ -210,7 +214,7 @@ test('a ruin has a court that is no chamber, its rooms off it, and the heart acr
     assert.equal(hexKey(stepFrom(c.court, (down + 3) % 6, great ? 4 : 3)), hexKey(heart));
     assert.ok(heart.r < c.mouth.r, 'the heart is up the screen from the door');
     const way = findPath(c.mouth, heart, { costOf: (h) => (c.isWalkable(h) ? 1 : Infinity) });
-    assert.ok(way.found && way.path.length - 1 <= 7, 'a short walk in');
+    assert.ok(way.found && way.path.length - 1 <= (nave ? 9 : 7), 'a short walk in');
   }
 });
 
@@ -231,8 +235,9 @@ test('the plan follows the walls that stand: the door on an open side, wings tow
     if (wings.some((k) => !ring.includes(k))) assert.ok(walled.every((k) => wings.includes(k)));
     // A wall with no wing has a cell: floor off the court that is no chamber.
     for (const k of walled) if (!wings.includes(k)) assert.ok(c.isWalkable(stepFrom(c.court, k, 3)) && wingAt(k) === -1);
-    // An open side with no wing is solid.
-    for (const k of sides) if (!ring.includes(k) && !wings.includes(k)) assert.equal(c.isWalkable(stepFrom(c.court, k, 2)), false);
+    // An open side with no wing is solid, unless the barred cell is there.
+    const barred = c.gates.find((g) => g.kind === 'cell')?.dir;
+    for (const k of sides) if (!ring.includes(k) && !wings.includes(k) && k !== barred) assert.equal(c.isWalkable(stepFrom(c.court, k, 2)), false);
     assert.ok(great ? c.floor.length >= 40 && c.floor.length <= 70 : c.floor.length >= 20 && c.floor.length <= 45, `floor of ${c.floor.length}`);
   }
   assert.ok(sizes.size >= 6, 'ruins of several sizes');
@@ -247,7 +252,7 @@ test('ruin layout golden fingerprint (bump INTERIOR_LAYOUT_VERSION if this chang
   ].map(interiorFingerprint);
   assert.deepEqual(prints, RUIN_GOLDEN);
 });
-const RUIN_GOLDEN = ['5:23:3853247822', '5:30:2171342651', '6:50:2438926211'];
+const RUIN_GOLDEN = ['5:24:1524445998', '5:30:190446765', '6:47:163999220'];
 
 test('a fight in a ruin stands on paving, walled in on every side', () => {
   for (let dq = -3; dq <= 6; dq++) for (let dr = -2; dr <= 2; dr++) assert.equal(ruinArenaTile(dq, dr).terrain, 'ruinFloor');

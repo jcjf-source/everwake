@@ -9,7 +9,8 @@
  *  - `cover()` fades to black, and resolves once the screen is black: the
  *    caller turns the map to the other space unseen.
  *  - `arrive(card, at)` is the way in: the cave's name on the dark, held (a
- *    tap or a key moves on), then the dark opens outwards from the
+ *    tap or a key moves on; the name is held for less once the player has
+ *    walked a few), then the dark opens outwards from the
  *    wanderer's lantern (`at`: where it is on screen; `light`: its colour).
  *  - `bloom()` is the way out: shorter, and warm, as daylight is after a cave.
  *  - `flash()` is for a change of space nobody pressed a button for (a cave
@@ -19,8 +20,8 @@
  * Times are kept by timers, not frames, so a tab put in the background
  * never leaves the veil up.
  */
-const TIMES = Object.freeze({ fade: 800, quick: 300, card: 350, hold: 1100, open: 750, bloom: 650, flash: 450 });
-const STILL = Object.freeze({ fade: 0, quick: 0, card: 0, hold: 900, open: 0, bloom: 0, flash: 0 });
+const TIMES = Object.freeze({ fade: 800, quick: 300, card: 350, hold: 1100, brief: 450, open: 750, bloom: 650, flash: 450 });
+const STILL = Object.freeze({ fade: 0, quick: 0, card: 0, hold: 900, brief: 600, open: 0, bloom: 0, flash: 0 });
 
 /** How long the way in takes to go dark (ms): the camera's push at the mouth lasts as long (main.js). */
 export const caveCoverMs = (motion = true) => (motion ? TIMES.fade : STILL.fade);
@@ -41,11 +42,11 @@ export function createCaveVeil(root, { motion = true } = {}) {
   globalThis.addEventListener?.('keydown', (e) => { if (!root.hidden && e.key !== 'Tab') skip?.(); }, true);
 
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-  /** Wait `ms`, or less if the player moves on. */
+  /** Wait `ms`, or less if the player moves on: resolves to whether they did. */
   const hold = (ms) => new Promise((done) => {
-    const timer = setTimeout(finish, ms);
-    function finish() { clearTimeout(timer); skip = null; done(); }
-    skip = finish;
+    const timer = setTimeout(() => finish(false), ms);
+    function finish(moved) { clearTimeout(timer); skip = null; done(moved); }
+    skip = () => finish(true);
   });
   const phase = (name, ms = 0) => {
     root.style.setProperty('--cave-ms', `${ms}ms`);
@@ -80,8 +81,11 @@ export function createCaveVeil(root, { motion = true } = {}) {
      *   (`depth`: a pip a chamber under the line, the heart last: ui/interiorText.js arrivalCard)
      * @param {{ x: number, y: number } | null} at where the wanderer's lantern is on the screen (CSS px), or null for the middle
      * @param {[number, number, number]} [light] the lantern's colour
+     * @param {{ brief?: boolean, onOpen?: () => void, onSkip?: () => void }} [opts] `brief`: the name held a moment only
+     *   (one who has walked many places); `onOpen`: the dark begins to open (the camera settles, main.js arriveInside);
+     *   `onSkip`: a tap or a key while it opens, which ends it
      */
-    async arrive(card, at = null, light = [255, 214, 150]) {
+    async arrive(card, at = null, light = [255, 214, 150], { brief = false, onOpen = null, onSkip = null } = {}) {
       const times = t();
       const mine = show();
       kicker.textContent = card.kicker;
@@ -103,11 +107,12 @@ export function createCaveVeil(root, { motion = true } = {}) {
       root.style.setProperty('--cave-y', at ? `${Math.round(at.y)}px` : '50%');
       root.style.setProperty('--cave-light', light.join(', '));
       phase('card', times.card);
-      await wait(times.card);
-      await hold(times.hold);
-      if (mine !== run) return;
+      // (A tap as the name is still coming up moves on too.)
+      if (!await hold(times.card)) await hold(brief ? times.brief : times.hold);
+      if (mine !== run) { onSkip?.(); return; }
       phase('open', times.open);
-      await wait(times.open);
+      onOpen?.();
+      if (await hold(times.open)) onSkip?.();
       hide(mine);
     },
     /** The way out, from black: a warm light that clears. */

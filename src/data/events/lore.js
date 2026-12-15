@@ -80,8 +80,8 @@ export const LORE_EVENTS = Object.freeze([
     tiers: ['deep'],
     unique: true,
     weight: 3,
-    hint: 'Old script cut round a cave mouth.',
-    text: 'The cave mouth has been shaped: squared off, and cut round with the old script, worn almost smooth. Far down inside, something is humming.',
+    hint: 'Old script cut round an arch in the rock.',
+    text: 'The way on from here has been shaped: squared off, and cut round with the old script, worn almost smooth. Far down inside, something is humming.',
     options: [
       { label: 'Trace the script', outcomes: [{ weight: 1, text: 'You read it with your fingers as much as your eyes.', effects: [{ lore: 'hollowMouth' }] }] },
       {

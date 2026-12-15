@@ -13,13 +13,13 @@ const leave = (text) => ({ label: 'Leave it be', outcomes: [{ weight: 1, ...(tex
 export const CAVE_EVENTS = Object.freeze([
   {
     id: 'caveDarkMouth',
-    title: 'The dark mouth',
+    title: 'The long dark',
     sites: ['cave'],
     tiers: ['inner', 'mid'],
-    hint: 'A dark mouth in the rock.',
-    text: 'The cave goes back further than the daylight does. Loose rock and old bones are scattered across the floor of the mouth.',
+    hint: 'Loose rock, and the dark beyond it.',
+    text: 'The cave goes back further here than your light does. Loose rock and old bones are scattered across the floor.',
     options: [
-      { label: 'Search the mouth', outcomes: [{ weight: 1, text: 'Good stone, broken loose and easy to carry.', effects: [{ items: { stone: 3 } }] }] },
+      { label: 'Search the loose rock', outcomes: [{ weight: 1, text: 'Good stone, broken loose and easy to carry.', effects: [{ items: { stone: 3 } }] }] },
       {
         label: 'Feel your way in',
         risk: 'You can’t see the floor.',
@@ -41,7 +41,7 @@ export const CAVE_EVENTS = Object.freeze([
     sites: ['cave'],
     tiers: ['inner'],
     hint: 'Fresh tracks lead inside.',
-    text: 'Just inside, a boar sleeps on a nest of leaves, snoring. Behind it, a pack someone dropped and never came back for.',
+    text: 'A boar sleeps here on a nest of leaves, snoring. Behind it, a pack someone dropped and never came back for.',
     options: [
       { label: 'Fight it for the pack', outcomes: [{ weight: 1, text: 'It is awake and on its feet before you are halfway there.', effects: [{ battle: { enemies: ['boar'], modifiers: ['dark'] } }, { reward: 'satchel' }] }] },
       {
@@ -68,7 +68,7 @@ export const CAVE_EVENTS = Object.freeze([
         label: 'Follow the stream',
         risk: 'The tunnel is low and wet.',
         outcomes: [
-          { weight: 2, text: 'It comes out on a hillside far from where you went in, and you can see the land from there.', effects: [{ reveal: 6 }] },
+          { weight: 2, text: 'It comes out at a crack in the hillside, and you can see the land from there. Then you crawl back the way you came.', effects: [{ reveal: 6 }] },
           { weight: 1, text: 'You get stuck, badly, before you get through.', effects: [{ damage: 4 }, { reveal: 6 }] },
         ],
       },
@@ -80,7 +80,7 @@ export const CAVE_EVENTS = Object.freeze([
     title: 'The bone pile',
     sites: ['cave'],
     tiers: ['mid', 'deep'],
-    hint: 'Old bones at the cave mouth.',
+    hint: 'Old bones, heaped in the dark.',
     text: 'Bones are heaped against the back wall, human and not. Some of them still wear armour. A lantern hangs from a spike above them, its glass cracked.',
     options: [
       {
@@ -131,7 +131,7 @@ export const CAVE_EVENTS = Object.freeze([
     sites: ['cave'],
     tiers: ['deep'],
     hint: 'A low growl from the dark.',
-    text: 'The cave is a den. Two wolves watch you from the back, over the remains of a traveller and the traveller’s pack.',
+    text: 'This is a den. Two wolves watch you from the back, over the remains of a traveller and the traveller’s pack.',
     options: [
       { label: 'Fight them for it', outcomes: [{ weight: 1, text: 'They come at you together.', effects: [{ battle: { enemies: ['wolf', 'wolf'], modifiers: ['cornered'] } }, { reward: 'cache' }] }] },
       {
@@ -148,8 +148,8 @@ export const CAVE_EVENTS = Object.freeze([
     title: 'The quiet ledge',
     sites: ['cave'],
     tiers: ['inner', 'mid', 'deep'],
-    hint: 'A shallow cave, dry and out of the wind.',
-    text: 'A shallow cave with a dry ledge at the back, out of the wind. Nothing lives here. It is the first place in days where nothing is watching you.',
+    hint: 'A ledge, dry and out of the wind.',
+    text: 'A dry ledge runs along the back wall here, out of the wind. Nothing lives here. It is the first place in days where nothing is watching you.',
     options: [
       { label: 'Practise where nothing can see', outcomes: [{ weight: 1, text: 'You go through it again and again in the half dark.', effects: [{ reward: 'hone' }] }] },
       { label: 'Rest, and think about what to leave behind', outcomes: [{ weight: 1, text: 'You sleep a little, and wake knowing what you can do without.', effects: [{ heal: 4 }, { reward: 'cut' }] }] },

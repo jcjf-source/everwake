@@ -50,7 +50,7 @@ export const RUINS_EVENTS = Object.freeze([
     sites: ['ruins'],
     tiers: ['inner', 'mid'],
     hint: 'Something stands very still in the gateway.',
-    text: 'A skeleton in rusted mail stands in the gate arch, spear grounded, as if it were still on watch. Behind it, on a sill, sits an iron box.',
+    text: 'A skeleton in rusted mail stands under the far arch, spear grounded, as if it were still on watch. Behind it, on a sill, sits an iron box.',
     options: [
       {
         label: 'Fight your way past',
@@ -148,7 +148,7 @@ export const RUINS_EVENTS = Object.freeze([
     sites: ['ruins'],
     tiers: ['inner', 'mid'],
     hint: 'A tower still stands, mostly.',
-    text: 'The tower’s outer stair still clings to the wall, with gaps where steps have fallen. From the top you would see for miles. At its foot, a guardroom door hangs open.',
+    text: 'A tower still goes up over this room, its stair clinging to the wall, with gaps where steps have fallen. From the top you would see for miles. At its foot, a guardroom door hangs open.',
     options: [
       {
         label: 'Climb to the top',
@@ -205,7 +205,7 @@ export const RUINS_EVENTS = Object.freeze([
     sites: ['ruins'],
     tiers: ['mid'],
     hint: 'A door with no handle, and fresh scratches.',
-    text: 'A heavy door is set into the hill below the ruins, its seams sealed with lead. Someone has been at the seal with a blade, and the scratches are new. Their tracks lead away north.',
+    text: 'A heavy door is set into the wall here, its seams sealed with lead. Someone has been at the seal with a blade, and the scratches are new. Their tracks lead away north.',
     options: [
       {
         label: 'Break the seal',
@@ -217,7 +217,7 @@ export const RUINS_EVENTS = Object.freeze([
       },
       {
         label: 'Follow the tracks',
-        outcomes: [{ weight: 1, text: 'They lead to a cold camp on a rise. Whoever made it left in a hurry, and you can see a long way from here.', effects: [{ reveal: 4 }, { reward: 'satchel' }] }],
+        outcomes: [{ weight: 1, text: 'They lead out by a gap in the wall, to a cold camp on a rise. Whoever made it left in a hurry. You can see a long way from there, before you go back.', effects: [{ reveal: 4 }, { reward: 'satchel' }] }],
       },
       {
         label: 'Slip the catch the ledger described',
@@ -251,7 +251,7 @@ export const RUINS_EVENTS = Object.freeze([
     sites: ['ruins'],
     tiers: ['deep'],
     hint: 'A roof showing above black water.',
-    text: 'A chapel stands waist-deep in a black pool that wasn’t here when it was built. Through the doorway you can see the altar under the water, and something on it that shines.',
+    text: 'This was a chapel. Now it stands waist-deep in a black pool that wasn’t here when it was built. You can see the altar under the water, and something on it that shines.',
     options: [
       {
         label: 'Dive for the altar',
@@ -263,9 +263,9 @@ export const RUINS_EVENTS = Object.freeze([
       },
       { label: 'Climb the bell tower', outcomes: [{ weight: 1, text: 'The bell is long gone, but the view isn’t.', effects: [{ reveal: 8 }] }] },
       {
-        label: 'Pole the raft through the doorway',
+        label: 'Pole the raft out over it',
         requires: { tool: 'raft' },
-        outcomes: [{ weight: 1, text: 'You float in over the altar and reach down for it, dry, and take the offerings round it too.', effects: [{ reward: 'reliquary' }, { reward: 'satchel' }] }],
+        outcomes: [{ weight: 1, text: 'You float out over the altar and reach down for it, dry, and take the offerings round it too.', effects: [{ reward: 'reliquary' }, { reward: 'satchel' }] }],
       },
       leave('You leave the chapel to the water.'),
     ],
@@ -304,7 +304,7 @@ export const RUINS_EVENTS = Object.freeze([
     sites: ['ruins'],
     tiers: ['deep'],
     hint: 'A great hall, fallen in on itself.',
-    text: 'The roof of a great hall has come down, but not all of it. Through a gap in the rubble you can see a room still standing, and shelves still full.',
+    text: 'This was a great hall. Its roof has come down, but not all of it. Through a gap in the rubble you can see a room still standing, and shelves still full.',
     options: [
       { label: 'Dig a way through', outcomes: [{ weight: 1, text: 'Hours of hauling stone. The noise carries, but the room is yours.', effects: [{ wake: 6 }, { reward: 'cache' }, { reward: 'materials' }] }] },
       {
@@ -326,7 +326,7 @@ export const RUINS_EVENTS = Object.freeze([
     sites: ['ruins'],
     tiers: ['deep'],
     hint: 'A watchtower with a fire-basket on top.',
-    text: 'At the top of a squat watchtower, an iron fire-basket still holds dry wood, and beside it, jars of lamp oil sealed with wax.',
+    text: 'A squat watchtower goes up from this room, and its ladder holds. At the top, an iron fire-basket still has dry wood in it, and beside it, jars of lamp oil sealed with wax.',
     options: [
       { label: 'Light the beacon', outcomes: [{ weight: 1, text: 'The fire roars up and lights the land for miles. Everything for miles sees it too.', effects: [{ wake: 12 }, { reveal: 10 }] }] },
       { label: 'Take the oil', outcomes: [{ weight: 1, text: 'Good oil, and it will burn hot.', effects: [{ card: 'fireFlask' }] }] },

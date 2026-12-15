@@ -19,6 +19,7 @@
  */
 import { hexToScreen } from './gridView.js';
 import { hashInts } from '../core/rng.js';
+import { hexDistance } from '../world/hex.js';
 
 /** How long a blink takes, an opening, and a closing (ms). */
 export const BLINK_MS = 180;
@@ -30,6 +31,25 @@ export const WARY_OPEN = 0.4;
 const BLINK_GAP = Object.freeze({ min: 2200, spread: 4200 });
 
 const COLOUR = Object.freeze({ fight: [255, 186, 84], beast: [196, 232, 150] });
+
+/** How long the dark stays empty between eyes closing in one room and opening in another (ms): one thing, moving. */
+export const MOVE_MS = 900;
+
+/**
+ * The eyes to show now, given those shown before (`before`) and those that are there (`now`: systems/
+ * interiorThreats.js eyesInDark). While nothing in the place has been opened there is one thing in the dark, shown in
+ * the nearest room it could be in: so that it does not flit between two rooms about as near with every few steps, it
+ * stays where it was while that is still true (`holds(eye)`: not opened, not buried, not in the light) and the other
+ * room is not nearer by 2 hexes or more. Pure.
+ */
+export function steadyEyes(before, now, { at, holds = () => false, wary = 2 }) {
+  if (before.length !== 1 || now.length !== 1 || now[0].chamber === before[0].chamber) return now;
+  const was = before[0];
+  if (!holds(was)) return now;
+  const distance = hexDistance(at, was.at);
+  if (now[0].distance <= distance - 2) return now;
+  return [{ ...was, distance, wary: distance <= wary }];
+}
 
 /** What has been shown: chamber index → `{ eye, born, gone }`. */
 let shown = new Map();
@@ -50,6 +70,16 @@ function lidsAt(id, now) {
   const into = now - b.now;
   if (into >= 0 && into < BLINK_MS) return { shut: 1 - Math.abs(into / BLINK_MS * 2 - 1), wait: 16 };
   return { shut: 0, wait: Math.max(16, (into < 0 ? b.now : b.next) - now) };
+}
+
+/** The hollow the eyes look out of: a pool of dark over whatever is drawn behind them. */
+function hollow(ctx, x, y, r, alpha) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, `rgba(2, 3, 4, ${(0.92 * alpha).toFixed(3)})`);
+  g.addColorStop(0.55, `rgba(2, 3, 4, ${(0.66 * alpha).toFixed(3)})`);
+  g.addColorStop(1, 'rgba(2, 3, 4, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
 }
 
 /** One almond eye at (x, y), `w` half as wide as it is, open `open` (0…1), its slit `look` (-1…1) of the way to a side. */
@@ -86,10 +116,12 @@ export function drawInteriorEyes(ctx, view, eyes, { now = 0, motion = true, from
   if (place !== shownPlace) { shown = new Map(); shownPlace = place; }
   // What is shown now, what has just come, and what has just gone.
   const live = new Set();
+  // (Eyes that have just shut somewhere else: new ones wait until the dark has been empty a moment.)
+  const leaving = [...shown.values()].some((s) => !eyes.some((e) => e.chamber === s.eye.chamber));
   for (const eye of eyes) {
     live.add(eye.chamber);
     const was = shown.get(eye.chamber);
-    if (!was || was.gone !== null) shown.set(eye.chamber, { eye, born: motion ? now : -Infinity, gone: null });
+    if (!was || was.gone !== null) shown.set(eye.chamber, { eye, born: motion ? now + (leaving ? CLOSE_MS + MOVE_MS : 0) : -Infinity, gone: null });
     else was.eye = eye;
   }
   for (const [k, s] of shown) {
@@ -110,6 +142,9 @@ export function drawInteriorEyes(ctx, view, eyes, { now = 0, motion = true, from
       open = 1 - (now - s.gone) / CLOSE_MS;
       if (open <= 0) { shown.delete(k); continue; }
       soon(16);
+    } else if (now < s.born) {
+      soon(Math.max(16, s.born - now));
+      continue;
     } else if (now - s.born < OPEN_MS) {
       open = Math.max(0, (now - s.born) / OPEN_MS);
       soon(16);
@@ -121,11 +156,14 @@ export function drawInteriorEyes(ctx, view, eyes, { now = 0, motion = true, from
     }
     if (s.eye.wary) open *= WARY_OPEN;
     const p = hexToScreen(view, s.eye.at);
-    const y = p.y - size * 0.18;
+    // At the height of a head over the ground there (the dark stands as high as the rock), each pair a little its own,
+    // in a hollow of deeper dark, so that they look out of it and are not marks on a stone.
+    const y = p.y - size * (s.eye.heart ? 0.62 : 0.46 + 0.1 * ((s.eye.at.q * 7 + s.eye.at.r * 13) & 1));
     const look = wanderer ? Math.max(-1, Math.min(1, (wanderer.x - p.x) / (size * 3))) : 0;
     const w = size * (s.eye.heart ? 0.12 : 0.1);
     const apart = size * (s.eye.heart ? 0.32 : 0.27);
     const colour = COLOUR[s.eye.threat] ?? COLOUR.fight;
+    hollow(ctx, p.x, y + size * 0.1, size * (s.eye.heart ? 0.72 : 0.6), Math.min(1, open * 2));
     drawEye(ctx, p.x - apart / 2, y, w, open, look, colour);
     drawEye(ctx, p.x + apart / 2, y, w, open, look, colour);
   }

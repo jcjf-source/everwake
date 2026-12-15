@@ -355,3 +355,24 @@
   30% { scale: 1.9; box-shadow: 0 0 14px rgba(255, 226, 160, 1); }
   100% { scale: 1; }
 }
+/* A ring of a place coming down (ui/quake.js quakeOfFall): a tremor far behind, a heave at your heels. The map alone
+   moves, so the words that say which way to run stay still to be read. Durations agree with QUAKES. */
+@media (prefers-reduced-motion: no-preference) {
+  .app[data-quake="tremor"] > canvas { animation: quake-tremor 0.32s linear; }
+  .app[data-quake="heave"] > canvas { animation: quake-heave 0.62s cubic-bezier(0.2, 0.6, 0.3, 1); }
+  .app[data-inside][data-quake="near"] { animation: none; }
+  .app[data-inside][data-quake="near"] > canvas { animation: quake-near 0.45s linear; }
+}
+@keyframes quake-tremor {
+  0%, 100% { translate: 0 0; }
+  30% { translate: 1px 1px; }
+  65% { translate: -1px 0; }
+}
+@keyframes quake-heave {
+  0%, 100% { translate: 0 0; scale: 1; }
+  8% { translate: -2px 7px; scale: 1.016; }
+  22% { translate: 4px -5px; scale: 1.016; }
+  38% { translate: -4px 3px; scale: 1.012; }
+  56% { translate: 2px -2px; scale: 1.008; }
+  78% { translate: -1px 1px; scale: 1.004; }
+}

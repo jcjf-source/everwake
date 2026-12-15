@@ -1215,9 +1215,9 @@ function caveCrystal() {
 }
 
 function stalagmite() {
-  const dark = C(56, 58, 66);
-  const rock = C(78, 80, 88);
-  const pale = C(102, 100, 96);
+  const dark = C(70, 66, 64);
+  const rock = C(94, 87, 80);
+  const pale = C(118, 108, 96);
   return [
     part(ico(0.17, 0.05, 0.15, 0, 0.035, 0), dark),
     part(cone(0.075, 0.36, -0.02, 0.19, 0, { seg: 6, rz: 0.06 }), rock),
@@ -1270,15 +1270,22 @@ function interiorAltar() {
 }
 
 function interiorArch() {
-  const stone = C(132, 128, 120);
-  const dark = C(86, 84, 80);
+  const tones = [C(150, 142, 132), C(126, 121, 117), C(168, 158, 142)];
   const pale = C(196, 218, 226);
-  return [
-    part(box(0.085, 0.42, 0.09, -0.19, 0.21, 0), stone),
-    part(box(0.085, 0.42, 0.09, 0.19, 0.21, 0), stone),
-    part(box(0.5, 0.085, 0.11, 0, 0.45, 0), dark),
-    part(box(0.3, 0.02, 0.08, 0, 0.01, 0.02), pale, 0.65),
-  ];
+  const out = [];
+  // Rocks from one foot, over, to the other: large at the feet and small at the crown, none of them quite in line.
+  for (let i = 0; i <= 8; i++) {
+    const a = Math.PI * (i / 8);
+    const crown = Math.sin(a);
+    const jut = wob(700 + i);
+    const r = 0.115 - 0.035 * crown + 0.02 * jut;
+    const rock = ico(r * 1.15, r * (0.9 + 0.3 * wob(720 + i)), r * 1.05, 0, 0, 0).rotateX(jut * 2).rotateZ(a + jut)
+      .translate(Math.cos(a) * (0.27 + 0.02 * jut), 0.05 + crown * 0.4, (wob(740 + i) - 0.5) * 0.05);
+    out.push(part(rock, tones[i % 3]));
+  }
+  for (const [x, z, r, k] of [[-0.39, 0.03, 0.1, 1], [0.4, -0.02, 0.12, 0], [-0.3, 0.12, 0.06, 2], [0.31, 0.13, 0.05, 1]]) out.push(part(ico(r, r * 0.75, r, x, r * 0.5, z).rotateY(k), tones[k]));
+  out.push(part(box(0.4, 0.012, 0.1, 0, 0.008, 0.02), pale, 0.65));
+  return out;
 }
 
 function salvageStash() {
@@ -1317,10 +1324,451 @@ function companyNote() {
   ];
 }
 
+// ---- A ruin from the inside (render/interiorRuins.js): what its walls are built up from, and what its rooms hold. The
+// walls' own pieces (course, post, sill, pier, inlay) are in pale stone and take the tint of the ruin's set.
+
+/** A repeatable 0 … 1 for a part's small unevenness. */
+const wob = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+const PALE = [158, 152, 138];
+const stoneOf = (n, k = 1) => { const t = k * (0.86 + 0.24 * wob(n)); return C(PALE[0] * t, PALE[1] * t, PALE[2] * t * (0.97 + 0.05 * wob(n + 3))); };
+
+/** One length of a wall's low courses, along x (1 long): a footing and two rows of blocks, the upper one broken by `salt`. */
+function wallCourse(salt) {
+  const out = [part(box(1.02, 0.07, 0.25, 0, 0.015, 0), stoneOf(salt, 0.8))];
+  for (const [row, y, h, d] of [[0, 0.1, 0.1, 0.19], [1, 0.195, 0.09, 0.165]]) {
+    let x = -0.5;
+    let n = salt * 10 + row * 5;
+    while (x < 0.499) {
+      let w = 0.2 + 0.14 * wob(n);
+      if (0.5 - x - w < 0.12) w = 0.5 - x;
+      if (row === 0 || wob(n + 40) > 0.34) {
+        const top = h * (row ? 0.75 + 0.5 * wob(n + 9) : 1);
+        out.push(part(box(w - 0.012, top, d * (0.94 + 0.12 * wob(n + 5)), x + w / 2, y - h / 2 + top / 2, (wob(n + 6) - 0.5) * 0.02, row ? (wob(n + 7) - 0.5) * 0.08 : 0), stoneOf(n)));
+      }
+      x += w;
+      n += 1;
+    }
+  }
+  return out;
+}
+
+/** The block a wall ends or turns on. */
+function ruinPost() {
+  return [
+    part(cyl(0.17, 0.19, 0.08, 0, 0.03, 0, { seg: 6 }), stoneOf(1, 0.82)),
+    part(cyl(0.135, 0.145, 0.15, 0, 0.14, 0, { seg: 6, spin: 0.1 }), stoneOf(2)),
+    part(cyl(0.125, 0.135, 0.11, 0.006, 0.27, 0.004, { seg: 6, spin: -0.07 }), stoneOf(3, 0.95)),
+    part(cyl(0.155, 0.13, 0.045, 0, 0.345, 0, { seg: 6 }), stoneOf(4, 1.06)),
+  ];
+}
+
+/** The worn step of a doorway, level with the paving. */
+function ruinSill() {
+  return [-0.3, 0, 0.3].map((x, i) => part(box(0.285, 0.05, 0.3 + 0.03 * i, x, -0.008 + 0.004 * i, 0, (i - 1) * 0.03), stoneOf(20 + i, 1.02)));
+}
+
+/** The way out: a step with the day's pale light on it, between two jambs. */
+function ruinThreshold() {
+  return [
+    ...[-1, 1].flatMap((s) => [part(box(0.2, 0.1, 0.3, s * 0.47, 0.05, 0), stoneOf(30 + s, 0.85)), part(box(0.15, 0.34, 0.22, s * 0.47, 0.26, 0, s * 0.05), stoneOf(33 + s)), part(box(0.19, 0.06, 0.26, s * 0.47, 0.45, 0), stoneOf(36 + s, 1.05))]),
+    part(box(0.78, 0.04, 0.34, 0, 0.004, 0), stoneOf(38, 1.05)),
+    part(box(0.7, 0.012, 0.1, 0, 0.028, 0.06), C(196, 218, 226), 0.65),
+  ];
+}
+
+/** A great pier broken off low, its drums beside it. */
+function ruinPier() {
+  return [
+    part(cyl(0.42, 0.46, 0.08, 0, 0.04, 0, { seg: 8 }), stoneOf(50, 0.84)),
+    part(cyl(0.34, 0.38, 0.08, 0, 0.12, 0, { seg: 8 }), stoneOf(51, 0.95)),
+    part(cyl(0.27, 0.29, 0.2, 0, 0.26, 0, { seg: 8, spin: 0.2 }), stoneOf(52)),
+    part(cyl(0.255, 0.27, 0.12, 0.01, 0.42, 0.01, { seg: 8, rz: 0.1 }), stoneOf(53, 1.05)),
+    part(cyl(0.24, 0.24, 0.2, 0.56, 0.2, 0.16, { seg: 8, rx: PI / 2, spin: 0.3 }), stoneOf(54, 0.96)),
+    part(ico(0.12, 0.08, 0.1, 0.42, 0.05, -0.28), stoneOf(55, 0.85)),
+  ];
+}
+
+/** The altar of the heart: three broad steps, a block with a cloth of dust over it, and a stele that holds the light. */
+function heartAltar() {
+  const gold = C(238, 208, 128);
+  return [
+    part(box(0.98, 0.05, 0.44, 0, 0.025, 0), stoneOf(210, 0.82)), part(box(0.82, 0.05, 0.34, 0, 0.075, -0.02), stoneOf(211, 0.92)),
+    part(box(0.56, 0.17, 0.2, 0, 0.185, -0.04), stoneOf(212, 1)), part(box(0.66, 0.04, 0.26, 0, 0.29, -0.04), stoneOf(213, 1.12)),
+    ...[-0.17, 0, 0.17].map((x, i) => part(box(0.11, 0.1, 0.012, x, 0.185, 0.063), stoneOf(214 + i, 0.72))),
+    part(box(0.17, 0.2, 0.05, 0, 0.41, -0.08), stoneOf(218, 0.95)), part(octa(0.04, 0.07, 0.03, 0, 0.43, -0.05), gold, 1),
+    ...[-1, 1].flatMap((s) => [part(cyl(0.02, 0.024, 0.1, s * 0.25, 0.36, -0.03, { seg: 6 }), C(232, 220, 190)), part(cone(0.016, 0.055, s * 0.25, 0.44, -0.03, { seg: 5 }), C(255, 208, 120), 1),
+      part(cyl(0.02, 0.024, 0.06, s * 0.19, 0.34, 0.01, { seg: 6 }), C(232, 220, 190)), part(cone(0.016, 0.05, s * 0.19, 0.395, 0.01, { seg: 5 }), C(255, 208, 120), 1)]),
+  ];
+}
+
+/**
+ * The floor of the heart: rings of set stone about its middle, worn through in places. The rings in its middle hex, or
+ * (`side`) a sixth of the wide rings and rays round that, about +x: one to a hex, so none lies where the floor is not.
+ */
+function heartInlay(side = false) {
+  const pale = (n) => stoneOf(n, 1.2);
+  const red = (n) => { const t = 0.85 + 0.3 * wob(n); return C(126 * t, 62 * t, 48 * t); };
+  const gold = C(206, 164, 92);
+  const out = [];
+  const tile = (r0, r1, a0, a1, c, glow = 0) => {
+    const p = (r, a) => [Math.cos(a) * r, 0.012, Math.sin(a) * r];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([...p(r0, a0), ...p(r0, a1), ...p(r1, a1), ...p(r0, a0), ...p(r1, a1), ...p(r1, a0)], 3));
+    geo.computeVertexNormals();
+    out.push(part(geo, c, glow));
+  };
+  const ring = (r0, r1, n, c, worn, salt, glow = 0, only = n) => {
+    for (let i = 0; i < only; i++) {
+      if (wob(salt + i) < worn) continue;
+      const a = (i / n) * PI * 2 - (only < n ? PI / 6 : 0);
+      tile(r0, r1, a + 0.012 / r1, a + (PI * 2) / n - 0.012 / r1, c(salt + i), glow);
+    }
+  };
+  if (!side) {
+    ring(0.62, 0.68, 24, () => gold, 0.12, 60, 0.35);
+    ring(0.7, 0.92, 24, (n) => (n % 2 ? pale(n) : red(n)), 0.1, 100);
+    return out;
+  }
+  ring(1.42, 1.5, 36, red, 0.12, 140, 0, 6);
+  ring(1.52, 1.72, 36, pale, 0.18, 192, 0, 6);
+  ring(1.74, 1.79, 36, () => gold, 0.2, 241, 0.3, 6);
+  tile(0.96, 1.4, -0.035, 0.035, red(310));
+  tile(1.0, 1.38, PI / 6 - 0.03, PI / 6 + 0.03, pale(311));
+  return out;
+}
+
+function sarcophagus(open = false) {
+  const out = [
+    part(box(0.74, 0.06, 0.4, 0, 0.03, 0), stoneOf(70, 0.78)),
+    part(box(0.62, 0.17, 0.28, 0, 0.145, 0), stoneOf(71, 0.94)),
+    ...[-0.2, 0, 0.2].map((x, i) => part(box(0.12, 0.1, 0.012, x, 0.145, 0.143), stoneOf(72 + i, 0.72))),
+  ];
+  if (!open) {
+    out.push(part(box(0.68, 0.045, 0.34, 0, 0.25, 0), stoneOf(75, 1.05)), part(box(0.54, 0.035, 0.2, 0, 0.288, 0), stoneOf(76, 1.1)));
+    // The one who lies in it, in low relief.
+    out.push(part(ico(0.05, 0.035, 0.045, -0.2, 0.315, 0), stoneOf(77, 1.12)), part(box(0.26, 0.035, 0.11, -0.01, 0.315, 0), stoneOf(78, 1.06)), part(box(0.05, 0.05, 0.1, 0.15, 0.32, 0), stoneOf(79, 1.02)));
+  } else {
+    out.push(part(box(0.56, 0.012, 0.22, 0, 0.232, 0), C(24, 22, 22)), part(box(0.68, 0.045, 0.34, 0.1, 0.262, 0.13, 0.32), stoneOf(75, 1.05)));
+    out.push(part(ico(0.04, 0.035, 0.036, -0.2, 0.245, -0.04), C(206, 198, 176)));
+  }
+  return out;
+}
+
+function urns() {
+  const clay = (n) => { const t = 0.8 + 0.35 * wob(n); return C(126 * t, 96 * t, 74 * t); };
+  const jar = (x, z, k, n) => [
+    part(cyl(0.085 * k, 0.05 * k, 0.1 * k, x, 0.05 * k, z, { seg: 8 }), clay(n)),
+    part(cyl(0.055 * k, 0.085 * k, 0.08 * k, x, 0.14 * k, z, { seg: 8 }), clay(n + 1)),
+    part(cyl(0.065 * k, 0.048 * k, 0.03 * k, x, 0.195 * k, z, { seg: 8 }), clay(n + 2)),
+  ];
+  return [
+    ...jar(-0.12, -0.06, 1.35, 80), ...jar(0.1, -0.12, 1.05, 84),
+    // One on its side, broken, and its shards.
+    part(cyl(0.085, 0.05, 0.14, 0.13, 0.075, 0.12, { seg: 8, rz: 1.35, spin: 0.4 }), clay(88)),
+    part(box(0.07, 0.012, 0.05, 0.0, 0.01, 0.17, 0.6), clay(90)), part(box(0.05, 0.012, 0.06, 0.24, 0.01, 0.02, 1.2), clay(91)), part(box(0.05, 0.012, 0.035, -0.08, 0.01, 0.12, 2), clay(92)),
+  ];
+}
+
+/** Candles burnt down on a block. */
+function candles() {
+  const wax = C(232, 220, 190);
+  const flame = C(255, 208, 120);
+  const out = [part(box(0.34, 0.11, 0.24, 0, 0.055, 0, 0.1), stoneOf(95, 0.9)), part(cyl(0.15, 0.17, 0.02, 0, 0.12, 0, { seg: 9 }), wax)];
+  [[-0.09, 0.02, 0.15], [0, -0.05, 0.2], [0.08, 0.03, 0.11], [0.03, 0.07, 0.07], [-0.03, 0.07, 0.1], [0.24, 0.08, 0.08], [-0.25, 0.04, 0.1]].forEach(([x, z, h], i) => {
+    const foot = i < 5 ? 0.12 : 0;
+    out.push(part(cyl(0.022, 0.026, h, x, foot + h / 2, z, { seg: 6 }), wax), part(cone(0.016, 0.055, x, foot + h + 0.03, z, { seg: 5 }), flame, 1));
+  });
+  return out;
+}
+
+const WOOD = [104, 82, 60];
+const woodOf = (n, k = 1) => { const t = k * (0.78 + 0.4 * wob(n)); return C(WOOD[0] * t, WOOD[1] * t, WOOD[2] * t); };
+const IRON = C(66, 68, 74);
+
+function barrels() {
+  const barrel = (x, y, z, n, lie = 0) => {
+    const o = lie ? { seg: 9, rx: PI / 2, spin: n } : { seg: 9 };
+    const shift = (t) => (lie ? [x, y, z + t] : [x, y + t, z]);
+    return [
+      part(cyl(lie ? 0.115 : 0.118, lie ? 0.095 : 0.1, 0.13, ...shift(-0.065), o), woodOf(n)), part(cyl(lie ? 0.095 : 0.1, lie ? 0.115 : 0.118, 0.13, ...shift(0.065), o), woodOf(n + 1)),
+      part(cyl(0.123, 0.123, 0.022, ...shift(-0.03), o), IRON), part(cyl(0.123, 0.123, 0.022, ...shift(0.035), o), IRON),
+      part(cyl(0.085, 0.085, 0.01, ...shift(0.128), o), woodOf(n + 2, 0.55)),
+    ];
+  };
+  return [...barrel(-0.16, 0.13, -0.1, 110), ...barrel(0.1, 0.13, -0.15, 114), ...barrel(0.12, 0.118, 0.13, 118, 1)];
+}
+
+function crates() {
+  const crate = (x, y, z, s, spin, n) => [
+    part(box(s, s * 0.84, s, x, y + s * 0.42, z, spin), woodOf(n, 0.9)),
+    ...[0.1, 0.74].map((t, i) => part(box(s * 1.05, s * 0.11, s * 1.05, x, y + s * t, z, spin), woodOf(n + 1 + i, 1.15))),
+  ];
+  return [
+    ...crate(-0.13, 0, -0.08, 0.25, 0.15, 120), ...crate(0.14, 0, -0.13, 0.2, -0.3, 124), ...crate(-0.11, 0.21, -0.09, 0.17, 0.5, 128),
+    // One stove in: its boards lie about.
+    part(box(0.22, 0.02, 0.05, 0.1, 0.012, 0.13, 0.3), woodOf(131)), part(box(0.2, 0.02, 0.05, 0.03, 0.03, 0.17, -0.5), woodOf(132)), part(box(0.18, 0.02, 0.05, 0.2, 0.012, 0.06, 1.2), woodOf(133)),
+  ];
+}
+
+/** Racking gone over on itself, with nothing left on it but a jar. */
+function shelf() {
+  return [
+    ...[-0.32, 0.32].map((x, i) => part(box(0.045, 0.42, 0.18, x, 0.21, -0.08, 0), woodOf(140 + i, 0.8))),
+    part(box(0.66, 0.025, 0.2, 0, 0.1, -0.08), woodOf(142)),
+    part(box(0.66, 0.025, 0.2, 0, 0.015, 0).rotateZ(0.2).translate(0.02, 0.24, -0.08), woodOf(143, 1.1)),
+    part(box(0.4, 0.02, 0.14, 0.12, 0.012, 0.16, 0.35), woodOf(144)),
+    part(cyl(0.045, 0.035, 0.09, -0.2, 0.16, -0.07, { seg: 7 }), C(150, 98, 66)), part(cyl(0.04, 0.03, 0.08, 0.06, 0.04, 0.12, { seg: 7, rz: 1.4 }), C(128, 112, 88)),
+  ];
+}
+
+function bedroll() {
+  const cloth = C(116, 92, 66);
+  const wool = C(86, 92, 84);
+  return [
+    part(box(0.62, 0.025, 0.26, 0, 0.014, 0, 0.08), cloth), part(box(0.4, 0.03, 0.27, 0.1, 0.035, 0.0, 0.11), wool),
+    part(cyl(0.055, 0.055, 0.26, -0.26, 0.06, 0.02, { seg: 8, rx: PI / 2 }), C(134, 112, 82)),
+    part(ico(0.08, 0.07, 0.07, 0.02, 0.06, -0.24), C(98, 74, 50)), part(cyl(0.035, 0.03, 0.06, 0.2, 0.03, -0.22, { seg: 7 }), IRON),
+  ];
+}
+
+function woodStack() {
+  const out = [];
+  [[-0.14, 0.05], [0, 0.05], [0.14, 0.05], [-0.07, 0.135], [0.07, 0.135], [0, 0.215]].forEach(([x, y], i) => {
+    out.push(part(cyl(0.055, 0.06, 0.44 + 0.06 * wob(150 + i), x, y, 0, { seg: 6, rx: PI / 2, spin: i }), woodOf(150 + i, 0.85)), part(cyl(0.044, 0.044, 0.012, x, y, 0.235, { seg: 6, rx: PI / 2, spin: i }), C(176, 138, 92)));
+  });
+  return out.map(([g, ...rest]) => [g.rotateY(PI / 2 - 0.25), ...rest]);
+}
+
+/** A stone bench, its end chipped. */
+function pew() {
+  return [
+    part(box(0.7, 0.05, 0.19, 0, 0.18, 0), stoneOf(160, 1.02)), part(box(0.07, 0.16, 0.16, -0.26, 0.08, 0), stoneOf(161, 0.85)), part(box(0.07, 0.16, 0.16, 0.26, 0.08, 0), stoneOf(162, 0.85)),
+    part(box(0.7, 0.16, 0.04, 0, 0.27, -0.085), stoneOf(163, 0.95)), part(ico(0.05, 0.035, 0.04, 0.4, 0.03, 0.1), stoneOf(164, 0.9)),
+  ];
+}
+
+function weaponRack() {
+  const steel = C(150, 154, 160);
+  const spear = (x, lean, h) => [
+    part(cyl(0.012, 0.013, h, 0, h / 2, 0, { seg: 5 }).rotateZ(lean).translate(x, 0.02, 0.02), woodOf(170 + x * 10, 1.1)), part(cone(0.024, 0.08, 0, h + 0.03, 0, { seg: 4 }).rotateZ(lean).translate(x, 0.02, 0.02), steel),
+  ];
+  return [
+    ...[-0.3, 0.3].map((x, i) => part(box(0.045, 0.34, 0.05, x, 0.17, -0.02), woodOf(172 + i, 0.8))), part(box(0.68, 0.035, 0.05, 0, 0.3, -0.02), woodOf(174)), part(box(0.68, 0.035, 0.05, 0, 0.1, -0.02), woodOf(175)),
+    ...spear(-0.16, 0.06, 0.42), ...spear(0.04, -0.05, 0.4),
+    // A round shield left against it.
+    part(cyl(0.13, 0.13, 0.022, 0, 0, 0, { seg: 12, rx: PI / 2 - 0.35 }).translate(0.2, 0.13, 0.08), C(112, 52, 42)), part(ico(0.034, 0.034, 0.03, 0.2, 0.135, 0.1), steel),
+  ];
+}
+
+function guardTable() {
+  return [
+    part(box(0.52, 0.035, 0.3, 0, 0.23, 0, 0.06), woodOf(180, 1.1)), ...[[-0.2, 0.1], [0.2, 0.1], [-0.2, -0.1], [0.2, -0.1]].map(([x, z], i) => part(box(0.04, 0.22, 0.04, x, 0.11, z), woodOf(181 + i, 0.75))),
+    part(cyl(0.032, 0.026, 0.06, -0.1, 0.28, 0.04, { seg: 7 }), C(140, 140, 132)), part(cyl(0.045, 0.04, 0.1, 0.1, 0.3, -0.05, { seg: 7 }), C(142, 92, 64)),
+    part(cyl(0.08, 0.07, 0.03, -0.05, 0.14, 0.27, { seg: 7 }), woodOf(186)), part(cyl(0.02, 0.03, 0.13, -0.05, 0.065, 0.27, { seg: 5 }), woodOf(187, 0.8)),
+    part(cyl(0.08, 0.07, 0.03, 0.24, 0.08, 0.27, { seg: 7, rz: 1.3 }), woodOf(188)),
+  ];
+}
+
+/** Timbers of the roof that is gone. */
+function fallenBeam() {
+  return [
+    part(box(0.86, 0.085, 0.095, 0, 0, 0).rotateZ(0.16).rotateY(0.5).translate(0, 0.13, 0), woodOf(190, 0.75)), part(box(0.7, 0.075, 0.085, 0, 0, 0).rotateZ(-0.05).rotateY(-0.65).translate(0.04, 0.05, 0.02), woodOf(191, 0.9)),
+    part(box(0.3, 0.03, 0.12, -0.14, 0.02, 0.2, 0.9), woodOf(192)), part(ico(0.1, 0.07, 0.09, 0.22, 0.05, -0.16), stoneOf(193, 0.9)), part(ico(0.07, 0.05, 0.06, -0.26, 0.04, -0.06), stoneOf(194)),
+  ];
+}
+
+/** A column down: its foot standing, its drums where they rolled. */
+function brokenColumn() {
+  return [
+    part(cyl(0.19, 0.21, 0.06, -0.12, 0.03, -0.08, { seg: 8 }), stoneOf(200, 0.84)), part(cyl(0.135, 0.145, 0.17, -0.12, 0.145, -0.08, { seg: 8 }), stoneOf(201)), part(cyl(0.125, 0.135, 0.1, -0.115, 0.27, -0.08, { seg: 8, rz: 0.14 }), stoneOf(202, 1.06)),
+    part(cyl(0.13, 0.13, 0.17, 0.17, 0.12, 0.02, { seg: 8, rx: PI / 2, spin: 0.2 }).rotateY(0.4), stoneOf(203, 0.98)), part(cyl(0.125, 0.125, 0.12, 0.02, 0.115, 0.2, { seg: 8, rz: PI / 2 }).rotateY(0.25), stoneOf(204, 0.92)),
+    part(ico(0.06, 0.04, 0.05, 0.3, 0.03, 0.18), stoneOf(205, 0.85)),
+  ];
+}
+
+/** A cave's own dressing (render/interiorCaves.js): what grows and lies along the foot of its rock. Unit numbers from the index, the same every time. */
+const odd = (i, k = 0) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+
+/** A cone on its base at (x, z), leaning out along `way` by `lean` (radians from upright). */
+const spike = (r, h, x, z, way, lean, seg = 5) => new THREE.ConeGeometry(r, h, seg).translate(0, h / 2, 0).rotateZ(-lean).rotateY(-way).translate(x, 0, z);
+
+/** A shard of crystal: a six-sided shaft with a point on it. */
+const shardAt = (r, h, x, z, way, lean) => [
+  new THREE.CylinderGeometry(r * 0.92, r * 0.7, h * 0.74, 6, 1, true).translate(0, h * 0.37, 0).rotateZ(-lean).rotateY(-way).translate(x, 0, z),
+  new THREE.ConeGeometry(r * 0.92, h * 0.26, 6, 1, true).translate(0, h * 0.87, 0).rotateZ(-lean).rotateY(-way).translate(x, 0, z),
+];
+
+function crystals(count, tall, wide) {
+  const rock = C(56, 60, 68);
+  const deep = C(34, 104, 112);
+  const shard = C(58, 148, 152);
+  const tip = C(132, 206, 206);
+  const parts = [part(ico(wide * 1.05, 0.07, wide * 0.9, 0, 0.02, 0), rock), part(ico(wide * 0.6, 0.09, wide * 0.5, -wide * 0.5, 0.03, wide * 0.4), rock)];
+  for (let i = 0; i < count; i++) {
+    const a = i * 2.4 + odd(i, 1);
+    const d = wide * 0.75 * Math.sqrt(i / count);
+    const h = tall * (1 - 0.55 * (i / count)) * (0.75 + 0.4 * odd(i, 2));
+    const r = h * (0.1 + 0.05 * odd(i, 3));
+    const [shaft, point] = shardAt(r, h, Math.cos(a) * d, Math.sin(a) * d, a, 0.12 + 0.75 * (d / wide) * (0.7 + 0.6 * odd(i, 4)));
+    parts.push(part(shaft, i % 3 === 2 ? deep : shard, i % 3 === 2 ? 0.3 : 0.42), part(point, tip, 0.6));
+  }
+  return parts;
+}
+const crystalCluster = () => crystals(9, 0.62, 0.2);
+const crystalSpray = () => crystals(6, 0.24, 0.12);
+
+/** Broken rock: a few lumps fallen together. */
+function caveBoulder() {
+  const tones = [C(84, 78, 74), C(68, 66, 68), C(100, 90, 80)];
+  const lump = (i, r, x, z) => {
+    const g = new THREE.IcosahedronGeometry(r, 1);
+    const p = g.attributes.position;
+    for (let v = 0; v < p.count; v++) {
+      const [px, py, pz] = [p.getX(v), p.getY(v), p.getZ(v)];
+      const k = 0.78 + 0.4 * odd(Math.round(px * 31 / r) + Math.round(py * 17 / r) * 3 + Math.round(pz * 23 / r) * 7, i);
+      p.setXYZ(v, px * k, py * k * 0.78, pz * k);
+    }
+    g.computeVertexNormals();
+    return part(g.rotateY(i * 1.9).translate(x, r * 0.42, z), tones[i % 3]);
+  };
+  return [lump(0, 0.17, 0, 0), lump(1, 0.1, 0.18, 0.07), lump(2, 0.075, -0.12, 0.15), lump(3, 0.05, 0.1, 0.2)];
+}
+
+/** Dripstone from floor to roof: stone that has run and set, thick at the foot, and gone into the dark overhead (its top is black). */
+function caveColumn() {
+  const H = 1.8; const around = 8; const up = 14;
+  const g = new THREE.CylinderGeometry(1, 1, H, around, up, true).translate(0, H / 2, 0).toNonIndexed();
+  const p = g.attributes.position;
+  const tones = new Float32Array(p.count * 3);
+  for (let v = 0; v < p.count; v++) {
+    const [x, y, z] = [p.getX(v), p.getY(v), p.getZ(v)];
+    const u = y / H; const ring = Math.round(u * up); const side = ((Math.round((Math.atan2(z, x) / (Math.PI * 2)) * around) % around) + around) % around;
+    // Flutes run down it; it swells where the drip has pooled.
+    const r = (0.07 + 0.13 * (1 - u) ** 5 + 0.07 * u ** 4) * (0.82 + 0.36 * odd(side, 5)) * (0.88 + 0.26 * odd(ring, 6));
+    p.setXYZ(v, x * r + 0.02 * Math.sin(ring * 0.9), y, z * r + 0.02 * Math.cos(ring * 0.7));
+    const k = Math.max(0, 1 - Math.max(0, (u - 0.3) / 0.62) ** 1.5);
+    const c = C((118 + 18 * odd(ring, 7)) * k, (106 + 14 * odd(ring, 7)) * k, (92 + 8 * odd(ring, 7)) * k);
+    tones[v * 3] = c.r; tones[v * 3 + 1] = c.g; tones[v * 3 + 2] = c.b;
+  }
+  g.computeVertexNormals();
+  g.setAttribute('tone', new THREE.BufferAttribute(tones, 3));
+  const pale = C(122, 112, 98);
+  return [part(g, C(255, 255, 255)), part(spike(0.05, 0.34, 0.16, 0.06, 0.4, 0.06, 6), pale), part(spike(0.04, 0.22, -0.13, 0.1, 2.4, 0.08, 6), C(98, 92, 84)), part(ico(0.23, 0.05, 0.2, 0, 0.02, 0.02), C(84, 79, 74))];
+}
+
+/** Old bones, trodden flat. */
+function boneScatter() {
+  const bone = C(196, 188, 164);
+  const worn = C(146, 138, 120);
+  const parts = [];
+  for (let i = 0; i < 9; i++) {
+    const a = odd(i, 11) * Math.PI * 2; const d = 0.04 + 0.2 * Math.sqrt(odd(i, 12)); const len = 0.09 + 0.12 * odd(i, 13); const r = 0.009 + 0.006 * odd(i, 14);
+    const x = Math.cos(a) * d; const z = Math.sin(a) * d; const spin = odd(i, 15) * Math.PI;
+    const c = i % 3 ? worn : bone;
+    parts.push(part(cyl(r, r * 0.8, len, x, 0.026, z, { seg: 5, rz: PI / 2, spin }), c), part(ico(r * 1.8, r * 1.5, r * 1.8, x + Math.cos(spin) * len * 0.5, 0.026, z - Math.sin(spin) * len * 0.5), c));
+  }
+  parts.push(part(ico(0.052, 0.046, 0.05, -0.06, 0.05, 0.05, 1), bone), part(ico(0.013, 0.014, 0.013, -0.03, 0.054, 0.088), C(26, 24, 24)), part(ico(0.013, 0.014, 0.013, -0.068, 0.054, 0.098), C(26, 24, 24)));
+  return parts;
+}
+
+/** The ribs of something large, still standing. */
+function ribCage() {
+  const bone = C(190, 182, 158);
+  const worn = C(150, 142, 122);
+  const parts = [part(cyl(0.02, 0.028, 0.62, 0, 0.045, 0, { seg: 6, rz: PI / 2 }), worn)];
+  for (let i = 0; i < 5; i++) {
+    const x = -0.22 + i * 0.11; const h = 0.3 - 0.05 * Math.abs(i - 1.6);
+    for (const s of [-1, 1]) {
+      if (i === 3 && s > 0) continue; // (one long since broken off)
+      let y = 0.05; let z = 0; let lean = 1.05;
+      for (let j = 0; j < 4; j++) {
+        const len = h * 0.36; const dy = Math.cos(lean) * len; const dz = Math.sin(lean) * len * s;
+        parts.push(part(new THREE.CylinderGeometry(0.011 - j * 0.0016, 0.013 - j * 0.0016, len * 1.12, 5).rotateX(Math.atan2(dz, dy)).translate(x + 0.012 * j, y + dy / 2, z + dz / 2), j % 2 ? bone : worn));
+        y += dy; z += dz; lean -= 0.62;
+      }
+    }
+  }
+  return parts;
+}
+
+/**
+ * A ruin's gate (render/interiorMechanisms.js), across its doorway: two piers and a lintel, and an iron grating that
+ * shuts it to the floor, or hangs with only its teeth under the lintel.
+ */
+function portcullis(shut) {
+  const stone = C(138, 130, 116);
+  const dark = C(98, 92, 84);
+  const iron = C(84, 88, 98);
+  const edge = C(150, 156, 168);
+  const out = [
+    part(box(0.13, 0.92, 0.17, -0.56, 0.46, 0), stone),
+    part(box(0.13, 0.92, 0.17, 0.56, 0.46, 0), stone),
+    part(box(0.17, 0.07, 0.21, -0.56, 0.035, 0), dark),
+    part(box(0.17, 0.07, 0.21, 0.56, 0.035, 0), dark),
+    part(box(1.3, 0.13, 0.2, 0, 0.98, 0), dark),
+    part(box(1.1, 0.05, 0.15, 0, 1.07, 0), stone),
+  ];
+  const bottom = shut ? 0.05 : 0.76;
+  for (let i = -3; i <= 3; i++) {
+    const x = i * 0.142;
+    out.push(part(cyl(0.02, 0.02, 0.92 - bottom, x, (0.92 + bottom) / 2, 0, { seg: 5 }), iron));
+    out.push(part(cone(0.026, 0.07, x, bottom - 0.02, 0, { seg: 5, rx: PI }), edge, 0.15));
+  }
+  for (const y of shut ? [0.24, 0.48, 0.72] : [0.84]) out.push(part(box(0.98, 0.035, 0.03, 0, y, 0), edge, 0.1));
+  return out;
+}
+
+/** The winch that raises a ruin's gates: a drum between two posts, a crank at its end, and its chain (slack on the floor, or wound in). */
+function winch(wound) {
+  const wood = C(120, 84, 52);
+  const dark = C(78, 56, 38);
+  const iron = C(104, 108, 118);
+  const chain = C(188, 178, 150);
+  const out = [
+    part(box(0.5, 0.05, 0.3, 0, 0.025, 0), dark),
+    part(box(0.06, 0.42, 0.1, -0.2, 0.23, 0), wood),
+    part(box(0.06, 0.42, 0.1, 0.2, 0.23, 0), wood),
+    part(box(0.06, 0.3, 0.05, -0.2, 0.15, 0.1), dark),
+    part(box(0.06, 0.3, 0.05, 0.2, 0.15, 0.1), dark),
+    part(cyl(wound ? 0.1 : 0.065, wound ? 0.1 : 0.065, 0.32, 0, 0.36, 0, { seg: 8, rz: PI / 2 }), wound ? chain : wood),
+    part(cyl(0.018, 0.018, 0.6, 0, 0.36, 0, { seg: 5, rz: PI / 2 }), iron),
+  ];
+  // The crank: a wheel of four spokes on the axle's end.
+  for (let i = 0; i < 2; i++) out.push(part(box(0.024, 0.34, 0.03, 0, 0, 0).rotateX((i * PI) / 2 + (wound ? PI / 4 : 0)).translate(0.3, 0.36, 0), iron, 0.15));
+  for (let i = 0; i < 4; i++) {
+    const a = (i * PI) / 2 + (wound ? PI / 4 : 0);
+    out.push(part(box(0.075, 0.03, 0.03, 0.335, 0.36 + Math.cos(a) * 0.16, Math.sin(a) * 0.16), wood, 0.1));
+  }
+  // The chain, up from the drum and away into the wall behind.
+  for (let i = 0; i < 4; i++) out.push(part(box(0.03, 0.06, 0.02, 0.02, 0.46 + i * 0.07, -0.05 - i * 0.025, i % 2 ? PI / 2 : 0), chain, 0.25));
+  if (!wound) for (const [x, z] of [[-0.06, 0.12], [0.03, 0.15], [0.1, 0.11]]) out.push(part(ico(0.04, 0.022, 0.035, x, 0.065, z), chain, 0.2));
+  return out;
+}
+
+/** Sleep, over a beast that lies in it: three letters, each larger and higher than the last. */
+function sleepMark() {
+  const pale = C(206, 224, 255);
+  const out = [];
+  for (const [x, y, s] of [[0, 0, 0.6], [0.1, 0.13, 0.85], [0.23, 0.3, 1.15]]) {
+    const w = 0.1 * s;
+    const t = 0.024 * s;
+    out.push(part(box(w, t, t, x, y + w / 2, 0), pale, 1));
+    out.push(part(box(w, t, t, x, y - w / 2, 0), pale, 1));
+    out.push(part(box(w * 1.36, t, t, 0, 0, 0).rotateZ(PI / 4).translate(x, y, 0), pale, 1));
+  }
+  return out;
+}
+
 /** Procedural-only interior prop models (not yet in the Blender GLB pack; render/figurePlace.js interiorFigures). */
 const INTERIOR_BUILDERS = Object.freeze({
   caveCrystal,
   stalagmite,
+  crystalCluster,
+  crystalSpray,
+  caveBoulder,
+  caveColumn,
+  boneScatter,
+  ribCage,
   bonePile,
   ruinBrazier,
   interiorAltar,
@@ -1328,6 +1776,35 @@ const INTERIOR_BUILDERS = Object.freeze({
   salvageStash,
   crackedSeam,
   companyNote,
+  ruinCourse: () => wallCourse(1),
+  ruinCourseB: () => wallCourse(2),
+  ruinCourseC: () => wallCourse(3),
+  ruinPost,
+  ruinSill,
+  ruinThreshold,
+  ruinPier,
+  heartInlay: () => heartInlay(),
+  heartInlaySide: () => heartInlay(true),
+  heartAltar,
+  sarcophagus: () => sarcophagus(false),
+  sarcophagusOpen: () => sarcophagus(true),
+  urns,
+  candles,
+  barrels,
+  crates,
+  shelf,
+  bedroll,
+  woodStack,
+  pew,
+  weaponRack,
+  guardTable,
+  fallenBeam,
+  brokenColumn,
+  gateShut: () => portcullis(true),
+  gateRaised: () => portcullis(false),
+  winch: () => winch(false),
+  winchWound: () => winch(true),
+  sleepMark,
 });
 export const INTERIOR_MODEL_KEYS = Object.freeze(Object.keys(INTERIOR_BUILDERS));
 
@@ -1406,7 +1883,10 @@ export const MODEL_SCALE = Object.freeze({
   pass: SITE * 1.2, passOpen: SITE * 1.2,
   camp: SITE, chest: SITE * 1.3, chestOpen: SITE * 1.3, shrine: SITE, cave: SITE, waystone: 1, anomaly: SITE, anomalyDrift: HEART, anomalyStillwater: HEART, anomalyHollowLight: HEART, anomalyMirefog: HEART,
   sanctuary: 1, sanctuaryArch: 1, sanctuaryStones: 1, sanctuaryBrazier: 1,
-  caveCrystal: 1.35, stalagmite: 1.35, bonePile: 1.45, ruinBrazier: 1.35, interiorAltar: 1.35, interiorArch: 1.5, salvageStash: 1.45, crackedSeam: 1.45, companyNote: 1.45,
+  caveCrystal: 1.35, stalagmite: 1.35, crystalCluster: 1, crystalSpray: 1, caveBoulder: 1, caveColumn: 1, boneScatter: 1.15, ribCage: 1.15, bonePile: 1.45, ruinBrazier: 1.35, interiorAltar: 1.35, interiorArch: 1.5, salvageStash: 1.45, crackedSeam: 1.45, companyNote: 1.45,
+  // (What a ruin's rooms hold stands larger than it is, as everything on the map does; its walls' own parts are built in hex sizes.)
+  sarcophagus: 1.3, sarcophagusOpen: 1.3, urns: 1.5, candles: 1.35, barrels: 1.45, crates: 1.4, shelf: 1.15, bedroll: 1.35, woodStack: 1.3, pew: 1.2, weaponRack: 1.15, guardTable: 1.35, fallenBeam: 1.2, brokenColumn: 1.2,
+  gateShut: 1, gateRaised: 1, winch: 1.35, winchWound: 1.35, sleepMark: 1.1,
   looseStone: NODE, looseStoneB: NODE, looseStoneC: NODE, looseStoneTaken: NODE,
   herbPatch: NODE, herbPatchB: NODE, herbPatchC: NODE, herbPatchCut: NODE,
   berryBushes: NODE, berryBushesB: NODE, berryBushesC: NODE, berryBushesBare: NODE,
@@ -1435,6 +1915,7 @@ export const MODEL_IDLE = Object.freeze({
   ironKeeper: { breath: 0, hover: 0 }, // (its idle is its own: `STANCES`)
   stoneKeeper: { breath: 0, hover: 0 },
   thornKeeper: { breath: 0.02, hover: 0 },
+  sleepMark: { breath: 0.04, hover: 0.03 },
   fishShoal: { breath: 0, hover: 0.015, spin: 0.55 },
   fishShoalB: { breath: 0, hover: 0.016, spin: 0.48 },
   fishShoalC: { breath: 0, hover: 0.013, spin: 0.65 },

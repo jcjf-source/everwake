@@ -108,7 +108,7 @@ test('the fall begins when the heart’s scene is done: the heart cracks first, 
     // The first ring waits so that the shortest way out, any of them, keeps the lead.
     assert.equal(view.wait, Math.max(0, COLLAPSE.lead - ringsOf(base).of(game.interior.position) + routeDeficit(base, game.interior.position)));
     assert.ok(view.spare >= COLLAPSE.lead, `spare ${view.spare}`);
-    assert.match(describeEvent(begun), type === 'cave' ? /rock begins to come down/ : /roof begins to give/);
+    assert.match(describeEvent(begun), type === 'cave' ? /^Run for the mouth: \d+ steps?/ : /^Run for the door: \d+ steps?/);
     assert.equal(collapseMoment([begun]).tone, 'danger');
     assert.match(collapseStatus(view), /to spare/);
   }
@@ -197,6 +197,39 @@ test('dawdling is caught: a hit that never kills, thrown clear towards the mouth
   assert.ok(!turns.perform(game, { type: 'interiorLeave' }).events.some((e) => e.type === 'collapseEscaped'));
 });
 
+test('a wanderer defeated in the heart’s fight is told nothing more of the place: the expedition is over', () => {
+  let deaths = 0;
+  for (const poi of world.pois.filter((p) => p.type === 'cave' || p.type === 'ruins')) {
+    const game = createGame(world);
+    if (siteGuards(game, poi).length || !isWalkedInto(game, poi) || !fallsWhenOpened(game, poi)) continue;
+    const stand = hexNeighbors(poi).find((h) => world.isWalkable(h) && !game.enemies.at(h));
+    if (!stand) continue;
+    game.player.position = { q: stand.q, r: stand.r };
+    game.player.maxHealth = game.player.health = 500;
+    game.memory.observe(game.player.position, 2);
+    const turns = newTurns();
+    if (!turns.perform(game, { type: 'interact', at: { q: poi.q, r: poi.r } }).ok || !game.interior) continue;
+    const heart = interiorLayout(game, poi).chambers.find((c) => c.heart);
+    for (let n = 0; n < 6 && game.interior && !game.interior.collapse; n++) {
+      if (!openNextChamber(turns, game)) break;
+      // In the heart, a wanderer with nothing left meets what is there head on.
+      const last = game.interior && heart.hexes.some((h) => hexEquals(h, game.interior.position));
+      for (let i = 0; i < 400 && (game.scene || game.battle) && game.expedition.status === 'active'; i++) {
+        if (last && !game.battle) game.player.health = 1; // (a battle takes its health from here as it starts)
+        const action = !game.battle ? sceneChoice(game, { strategy: STRATEGIES.greedy }) : last ? { type: 'battleBasic', kind: 'endTurn' } : battleChoice(game, {});
+        const r = turns.perform(game, action);
+        assert.ok(r.ok, r.reason);
+        if (!r.events.some((e) => e.type === 'defeated')) continue;
+        deaths += 1;
+        assert.ok(!r.events.some((e) => e.type === 'collapseBegins' || e.type === 'sleeperFled'), `${poi.type} at ${poi.q},${poi.r}`);
+      }
+      if (game.expedition.status !== 'active') break;
+    }
+    if (deaths >= 3) break;
+  }
+  assert.ok(deaths >= 1, 'somebody was defeated in a heart');
+});
+
 test('a turn spent inside while it falls brings a ring down as a step does', () => {
   const { game, turns } = fallingPlace('ruins');
   const before = collapseOf(game);
@@ -207,10 +240,14 @@ test('a turn spent inside while it falls brings a ring down as a step does', () 
 });
 
 test('what the fall buries is lost: a nook not claimed, a chamber not opened', () => {
-  const { game, turns } = fallingPlace('ruins');
+  // A cave with a nook of its own left (a barred cell: tests/mechanisms.test.js).
+  const open = (g) => nooksOf(g).find((n) => !n.claimed && n.kind !== 'strongbox');
+  let place = fallingPlace('cave');
+  for (let skip = 1; !open(place.game); skip++) place = fallingPlace('cave', skip);
+  const { game, turns } = place;
   const base = interiorLayout(game, game.interior.at);
-  const nook = nooksOf(game).find((n) => !n.claimed);
-  assert.ok(nook, 'the ruin has a nook left');
+  const nook = open(game);
+  assert.ok(nook, 'the cave has a nook left');
   // Bring the fall past the nook's ring (as steps would).
   game.interior.collapse = { fallen: ringsOf(base).of(nook.at) + 1, wait: 0, ended: false };
   if (!insideLayout(game).isWalkable(game.interior.position)) game.interior.position = { ...base.mouth };

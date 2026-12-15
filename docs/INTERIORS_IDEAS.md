@@ -539,3 +539,26 @@ Built as four tracks side by side (the air, the marks and moments, the fall, the
 - Eyes can move as rooms are opened (what each would hold changes); honest, but may read as twitchy.
 - Rubble in a ruin is the wall terrain, so it reads as wall more than heaped stone; no 3D rubble art.
 - No air in fights inside; no rain through the shaft; a great ruin's heart hall has no shaft of its own.
+
+## 16. Interiors are built (2026-12-15)
+
+Built as four tracks side by side (ruins, caves, the picture, mechanisms), then put together. How it works is in `docs/TECHNICAL.md` ("Interiors are built").
+
+**Decided in building**
+
+- **Walls are cut away by the turn of the map,** never faded: a tall piece stands only where no floor is behind it.
+- **The dark is empty.** What is unknown is not drawn inside, rather than drawn as rock.
+- **No mechanism is ever needed.** Gates bar a cell and a short cut; every room can be walked to without the winch.
+- **The odds are told.** The sleeper's chance of waking is on the button, and a reload does not change it.
+
+**Found**
+
+- Fuzz: 300 visits to caves with a sleeper, 192 stepped up to (47 left, 78 robbed, 29 woken, 38 set on), 45 winches turned, no failures. Four falls of 186 were never outrun: in each the wanderer had died in the heart's fight and the fall was announced afterwards. That is fixed.
+- Balance (20 seeds): defeats moved 5% to 7%, 15% to 22% and 36% to 33% for the cautious, greedy and rusher bots. Deaths inside fell from 9 to 1 and those outside rose from 58 to 72, which looks like changed routes; it was not proven.
+
+**Open**
+
+- Nobody has played a gate or a sleeper by hand, or tried the new detail on a real phone.
+- About one bot visit in seven walked every chamber of a cave without passing its den.
+- The bots never took a fled sleeper's find in the fuzz; a browser script and unit tests cover it.
+- From straight ahead, a gate on the court's left or right side is seen edge on; turning the map shows it.

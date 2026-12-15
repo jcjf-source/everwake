@@ -27,6 +27,9 @@
  * under way or a reward pick is up: `{ option, outcome, from }`, the
  * effects still to apply; `pick` while a pick is up (W04):
  * `{ pool, choices }`, else null).
+ * (A scene of what stands beside the rooms inside, a sleeper or a strongbox,
+ * carries `nook`, the layout's nook it is of: systems/mechanisms.js. The
+ * site is spent already, and it is not left be.)
  * Opening one spends the site at once (all its uses), because a scene
  * can't be left without answering it: every event has an option with no
  * requirements, and while the scene is up the turn pipeline accepts only
@@ -167,6 +170,8 @@ import { startBattle } from './battleFlow.js';
 import { defeat } from './combat.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { putOutOfInterior, sealInterior } from './interior.js';
+import { nookChosen, nookLeft } from './mechanisms.js';
+import { INSIDE_EVENTS } from '../data/events/inside.js';
 
 /** The effects this task applies in the game. */
 export const APPLIED_EFFECTS = Object.freeze(['reward', 'items', 'heal', 'damage', 'wake', 'settle', 'card', 'blueprint', 'teach', 'glyph', 'inscription', 'relic', 'reveal', 'spawn', 'battle', 'chain', 'study', 'lift', 'lead', 'lore', 'pass']);
@@ -176,10 +181,16 @@ const TRAVEL_SALT = 0x7a3e11c5;
 const copy = (h) => ({ q: h.q, r: h.r });
 const seedOf = (game) => ((game.world.seedNumber ?? 0) ^ SALT) >>> 0;
 
-/** The scene's randomness for draw `n`: by its site's hex, or (W07) by a travel event's key. */
-const sceneHash = (game, s, n) => (s.travel || s.spoils
-  ? hashInts((seedOf(game) ^ TRAVEL_SALT) >>> 0, s.key, 0, n)
-  : hashInts(seedOf(game), s.at.q, s.at.r, n));
+const NOOK_SALT = 0x2d9b4c17;
+/**
+ * The scene's randomness for draw `n`: by its site's hex, or (W07) by a travel event's key. One of a nook inside
+ * (systems/mechanisms.js): by the site, the nook and the expedition, nothing that a reload or a wait changes.
+ */
+const sceneHash = (game, s, n) => {
+  if (s.travel || s.spoils) return hashInts((seedOf(game) ^ TRAVEL_SALT) >>> 0, s.key, 0, n);
+  if (s.nook !== undefined) return hashInts((seedOf(game) ^ NOOK_SALT) >>> 0, s.at.q * 31 + s.nook, s.at.r * 31 + (game.expedition?.number ?? 0), n);
+  return hashInts(seedOf(game), s.at.q, s.at.r, n);
+};
 
 /** Effects of an event (and its follow-ups' own) that the game can't apply yet, as `kind` names. */
 export function unappliedEffects(event) {
@@ -294,7 +305,7 @@ export const LEAVE_OPTION = Object.freeze({
 
 /** May the player leave scene `s`'s site be (`LEAVE_OPTION`)? */
 export function canLeaveBe(game, s) {
-  if (!s || s.step !== 0 || s.travel || s.lead || s.spoils || (s.delve && s.delve.depth > 1)) return false;
+  if (!s || s.step !== 0 || s.travel || s.lead || s.spoils || s.nook !== undefined || (s.delve && s.delve.depth > 1)) return false;
   const poi = game.world.poiAt(s.at);
   return !!poi && !keepsUntilTaken(poi) && game.expedition?.status === 'active';
 }
@@ -671,12 +682,15 @@ export function chooseOption(game, option) {
   }
   if (right === true) openDoor(game, s.at);
   s.step += 1;
+  const effects = event.options[option].outcomes[r.outcome].effects;
+  if (s.nook !== undefined) nookChosen(game, s, effects);
   const head = {
     type: 'eventResolved', ...placeOf(game), event: s.id, option, label: event.options[option].label,
     outcome: r.outcome, text: r.text, chain: r.chain, applied: [], found: {},
     ...(right === null ? {} : { door: right ? 'opened' : 'shut' }),
   };
-  const events = [head, ...applyEffects(game, event.options[option].outcomes[r.outcome].effects, 0, { option, outcome: r.outcome }, head)];
+  const events = [head, ...applyEffects(game, effects, 0, { option, outcome: r.outcome }, head)];
+  if (s.nook !== undefined && !effects.length) nookLeft(game, s);
   // Said last, after what it cost: the door is on the map, to be tried again (systems/script.js doorsToTry).
   if (right === false) head.applied.push({ kind: 'doorShut' });
   return events;
@@ -1046,6 +1060,8 @@ export function sceneProblem(scene, game) {
     return choicesProblem(pick.choices, game);
   }
   const event = Object.hasOwn(EVENTS.byId, id) ? EVENTS.byId[id] : null;
+  // (A nook's scene is checked against the place it is in by systems/mechanisms.js mechanismsProblem.)
+  if ((scene.nook !== undefined) !== INSIDE_EVENTS.some((e) => e.id === id)) return 'the scene is not of a nook, or its nook is missing';
   // Going deeper: only at a site with rooms, and within them.
   if (scene.delve !== undefined) {
     const d = scene.delve;

@@ -84,6 +84,7 @@ import { SCRIPT_EVENTS } from './events/script.js';
 import { DOOR_CHOICES } from './glyphs.js';
 import { PASS_EVENTS } from './events/pass.js';
 import { LATER_EVENTS } from './events/later.js';
+import { INSIDE_EVENTS } from './events/inside.js';
 
 /**
  * Where an event can happen: every POI type, `travel` (travel events, §5.6)
@@ -388,5 +389,5 @@ export function createEventSet(defs) {
  * lore events and lead sites (W12). Every task adds to this one set.
  */
 export const EVENTS = createEventSet([
-  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...ANOMALY_EVENTS, ...LORE_EVENTS, ...LEAD_EVENTS, ...TRAVEL_EVENTS, ...SCRIPT_EVENTS, ...PASS_EVENTS, ...LATER_EVENTS,
+  ...RUINS_EVENTS, ...CAMP_EVENTS, ...CHEST_EVENTS, ...SHRINE_EVENTS, ...CAVE_EVENTS, ...ANOMALY_EVENTS, ...LORE_EVENTS, ...LEAD_EVENTS, ...TRAVEL_EVENTS, ...SCRIPT_EVENTS, ...PASS_EVENTS, ...LATER_EVENTS, ...INSIDE_EVENTS,
 ]);

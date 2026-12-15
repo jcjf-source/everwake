@@ -222,6 +222,10 @@ The ideas and the stages are in `docs/INTERIORS_IDEAS.md`.
 - [x] Interiors come alive (2026-12-15): motes, cave mist, lights that flicker and breathe, a beating heart and a shaft of daylight in a ruin's court (red in the Wakestorm); living marks, an edge badge to the way out, the heart's first sight, bursts and sounds for rooms and nooks, depth pips, the Home line as the way out; places that come down behind you once their heart is opened; indoor fight terms (In the dark, In the narrows, Under the vault, Lit hall); eyes in the dark
 - [ ] Play a fall by hand: is two rings' lead the right tension, is 20% the right harm, and does a `near` shake on every ring tire?
 - [ ] Left from stage 3's ideas: a "Brighter interiors" setting; rain falling through the shaft; air in fights inside; "In the narrows" is rare (two-enemy fights inside are few)
+- [x] Interiors are built (2026-12-15): ruins with laid floors, walls in runs, arches and furnished rooms, cut away by the turn of the map; caves of continuous rock that fade into the dark; a composed camera; a fall seen coming; barred gates, a winch and a strongbox in ruins, a sleeping beast in caves
+- [ ] Play the gates and the sleeper by hand: is the winch worth its Wake +2, are the stated odds tempting, and is the greedy bot's 15% to 22% defeats noise or a price too steep?
+- [ ] Try a fully seen ruin (about 240 to 280 figures) and a cave walk on a real phone: the cost was measured on a desktop only
+- [ ] The scene art does not show the sleeping beast
 - [ ] Stages 4 and 5 (optional): enemies that roam inside; interiors that persist
 
 ## The lantern bar (2026-12-07)

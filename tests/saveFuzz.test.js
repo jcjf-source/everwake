@@ -26,3 +26,10 @@ test('saves made inside a cave or a ruin load and play on the same (sim-3 greedy
   assert.ok(inside.ruins >= 1 && inside.caves > inside.ruins && inside.saves >= 40 && inside.scenes >= 5 && inside.battles >= 10 && inside.forks >= 5, `walked enough caves and ruins to mean something (${JSON.stringify(inside)})`);
   assert.deepEqual(failures, []);
 });
+
+// Sleepers are few in a short run, so a bot is set down in every cave of a world that has one (systems/mechanisms.js).
+test('saves made beside a sleeper, and through all that comes of one, load and play on the same (sim-1 greedy)', () => {
+  const { works, failures } = fuzz({ seeds: ['sim-1'], strategies: ['greedy'], expeditions: 0, dens: true });
+  assert.ok(works.dens >= 10 && works.met >= 5 && works.lifted >= 1 && works.woken >= 1, `met enough to mean something (${JSON.stringify(works)})`);
+  assert.deepEqual(failures, []);
+});

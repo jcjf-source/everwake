@@ -9,7 +9,8 @@
  *   reach it (the wanderer's lantern and the pool of local lights,
  *   glFigures.js), so they show where the light is and vanish in the dark.
  * - **Floor air.** One flat sheet just over the floor (the walls and the rock
- *   stand over it, so the depth test cuts it to the floor): in a cave a low
+ *   stand over it, so the depth test cuts it to the floor; it is cut from the
+ *   hexes that are known, and thins to nothing towards the dark): in a cave a low
  *   mist, thicker in the chambers, lit by the same lights; in a ruin almost
  *   nothing, only the pool of the shaft below.
  * - **The shaft** (a ruin): the day's light falling through the broken roof
@@ -30,6 +31,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { FOG } from '../world/mapMemory.js';
 import { hashCoords } from '../core/hash.js';
 import { BASE_HEX_SIZE } from './camera.js';
+import { darkCorners } from './insideDark.js';
 
 /** How many lights the air reads: the lantern and glFigures.js's pool of four. */
 export const AIR_LIGHTS = 5;
@@ -46,8 +48,8 @@ export const AIR_SETS = Object.freeze({
     perHex: 5,
     mist: [0.3, 0.62, 0.68],
     mistBase: 0.5, // mist everywhere on the floor
-    mistPool: 0.8, // and more in a chamber
-    mistLight: 1.1,
+    mistPool: 0.7, // and more in a chamber
+    mistLight: 0.7,
     mistDark: 0.07, // how much of the mist shows where no light reaches: faint banks in the dark
     // The sky's light inside, mixed into the day's (glTerrain.js `mood`): cold and green-blue.
     sky: [0.36, 0.55, 0.6], ground: [0.06, 0.09, 0.1], grade: 0.7,
@@ -83,7 +85,7 @@ export const SHAFT = Object.freeze({
   radius: 0.7,
   maxLean: 0.55, // horizontal over vertical: no lower than about 61° from the floor
   beam: 0.65, // how bright the beam is at its strongest
-  pool: 0.55, // and the patch it lights on the floor
+  pool: 0.26, // and the patch it lights on the floor
   weather: Object.freeze({
     clear: { k: 1, tint: [1, 1, 1], mix: 0 },
     drizzle: { k: 0.6, tint: [0.72, 0.78, 0.84], mix: 0.45 },
@@ -150,6 +152,36 @@ float airNoise(vec2 p) {
 const SQ3 = Math.sqrt(3);
 const hexWorld = (h) => ({ x: SQ3 * (h.q + h.r / 2), z: 1.5 * h.r });
 const seenOf = (fog) => (fog ? (h) => fog.stateAt(h) !== FOG.UNKNOWN : () => true);
+
+/**
+ * The floor's sheet over the hexes `cells`: each a fan of six, holding the air in full (`aHold` 1) but at corners
+ * where a hex not `known` meets it. `rock`: hexes it thins out over (a cave's, whose near rock is cut too low to hide it).
+ */
+function floorSheet(cells, known, rock = () => false) {
+  const pos = new Float32Array(cells.length * 21);
+  const hold = new Float32Array(cells.length * 7);
+  const index = [];
+  cells.forEach((h, n) => {
+    const c = hexWorld(h);
+    const { a, b } = darkCorners(h, known);
+    const dark = [...a, ...b];
+    const solid = rock(h);
+    const beside = solid ? null : darkCorners(h, (n) => !rock(n));
+    const rim = solid ? null : [...beside.a, ...beside.b];
+    for (let k = 0; k < 7; k++) {
+      const t = (Math.PI / 180) * (60 * k - 30); // (corner k − 1, as darkCorners counts them)
+      pos[(n * 7 + k) * 3] = c.x + (k ? Math.cos(t) : 0);
+      pos[(n * 7 + k) * 3 + 2] = c.z + (k ? Math.sin(t) : 0);
+      hold[n * 7 + k] = !k ? (solid ? 0 : 1) : dark[k - 1] ? 0 : solid || rim[k - 1] ? 0.5 : 1;
+      if (k) index.push(n * 7, n * 7 + 1 + (k % 6), n * 7 + k);
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aHold', new THREE.BufferAttribute(hold, 1));
+  geo.setIndex(index);
+  return geo;
+}
 
 /**
  * @param {THREE.Scene} scene
@@ -249,12 +281,13 @@ export function createInteriorAir(scene, U, { motion = true } = {}) {
   const floorMat = new THREE.ShaderMaterial({
     uniforms: floorU,
     vertexShader: `
+      attribute float aHold; varying float vHold;
       varying vec3 vWp;
-      void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      void main() { vHold = aHold; vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
       uniform float uTime; uniform vec3 uMist; uniform float uMistBase; uniform float uMistPool; uniform float uMistLight; uniform float uMistDark;
       uniform vec3 uPools[6]; uniform vec4 uHeart; uniform vec3 uHeartCol; uniform float uPoolK;
-      varying vec3 vWp;
+      varying vec3 vWp; varying float vHold;
       ${LIGHTS_GLSL}
       ${NOISE_GLSL}
       void main() {
@@ -280,14 +313,14 @@ export function createInteriorAir(scene, U, { motion = true } = {}) {
           float near = smoothstep(${HEART.reach.toFixed(1)}, 0.0, hd);
           col += uHeartCol * (ring * 0.3 + uHeart.z * 0.12 * smoothstep(2.8, 0.0, hd)) * near * (0.45 + 0.55 * n);
         }
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col * vHold * vHold, 1.0);
       }`,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     toneMapped: false,
   });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), floorMat);
+  const floor = new THREE.Mesh(floorSheet([], () => true), floorMat);
   floor.frustumCulled = false;
   floor.renderOrder = 3;
   floor.visible = false;
@@ -332,6 +365,9 @@ export function createInteriorAir(scene, U, { motion = true } = {}) {
 
   let set = null;
   let scale = 1;
+  /** What the floor's sheet was last cut from: the place's cells, and how many of them were known and were floor. */
+  let sheetOf = null;
+  let sheetKnown = -1;
   let kept = null;
   /** The court's floor point and the sky outside, while a ruin's court is seen; else null. */
   let court = null;
@@ -390,10 +426,15 @@ export function createInteriorAir(scene, U, { motion = true } = {}) {
     const h = chambers.find((c) => c.heart && !c.opened && seen(c.at));
     heart = h ? { ...hexWorld(h.at), col: h.tell === 'crystal' || (!h.tell && kind === 'cave') ? [0.46, 0.9, 0.86] : [0.95, 0.78, 0.42] } : null;
 
-    // The floor's sheet covers the whole place (the rock and walls over it hide what is not floor).
-    const span = (layout.radius + 1.5) * SQ3 * 2;
-    floor.position.set(0, floorY + 0.03, 0);
-    floor.scale.set(span, 1, span);
+    // The floor's sheet covers what is known of the place (the rock and walls over it hide what is not floor).
+    const known = layout.cells.filter(seen);
+    const sign = known.length * 1000 + floorHexes.length;
+    if (sheetOf !== layout.cells || sheetKnown !== sign) {
+      sheetOf = layout.cells; sheetKnown = sign;
+      floor.geometry.dispose();
+      floor.geometry = floorSheet(known, (h) => layout.has(h) && seen(h), kind === 'cave' ? (h) => layout.has(h) && !layout.isWalkable(h) : undefined);
+    }
+    floor.position.set(0, floorY + (kind === 'cave' ? 0.05 : 0.03), 0);
     floor.visible = floorHexes.length > 0;
     const pools = floorU.uPools.value;
     const lit = chambers.filter((c) => seen(c.at)).slice(0, pools.length);
