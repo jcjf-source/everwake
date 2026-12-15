@@ -53,7 +53,8 @@ test('W08: every site type has events in every tier, all of them playable now, s
       assert.ok(d.options.length >= 2, `${d.id}: a choice, not a single button`);
     }
   }
-  for (const site of POI_TYPE_IDS.filter((id) => id !== 'waystone' && id !== 'pass')) { // W09: waystones hold no events; the pass has its own scene
+  // (W09: waystones hold no events; the pass has its own scene; a lair has its country's: tests/countryEvents.test.js.)
+  for (const site of POI_TYPE_IDS.filter((id) => !['waystone', 'pass', 'lair'].includes(id))) {
     for (const tier of ['inner', 'mid', 'deep']) {
       assert.ok(eventCandidates(EVENTS, { site, tier, wake: 0 }).length >= 2, `${site} ${tier}: at least two to draw from`);
       assert.ok(eventCandidates(EVENTS, { site, tier, wake: 130 }).length >= 2, `${site} ${tier} at Breaking`);

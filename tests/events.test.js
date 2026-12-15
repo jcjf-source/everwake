@@ -244,7 +244,7 @@ test('later scenes wait for their expedition (data/events/later.js)', () => {
   const later = EVENTS.list.filter((d) => d.minExpedition !== undefined);
   assert.ok(later.length >= 6, 'a handful of them');
   for (const d of later) {
-    const where = { site: d.sites[0], tier: d.tiers[0], wake: d.minWake ?? 0 };
+    const where = { site: d.sites[0], tier: d.tiers[0], wake: d.minWake ?? 0, country: d.countries?.[0] ?? null };
     const has = (expedition) => eventCandidates(EVENTS, { ...where, expedition }).some((c) => c.id === d.id);
     assert.equal(has(d.minExpedition - 1), false, `${d.id}: not before expedition ${d.minExpedition}`);
     assert.equal(has(d.minExpedition), true, `${d.id}: from expedition ${d.minExpedition}`);

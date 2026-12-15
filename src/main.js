@@ -2236,6 +2236,7 @@ async function boot() {
       typeName: poi ? POI_TYPES[poi.type]?.name ?? null : null,
       name: poi?.name ?? null,
       terrain: world.tileAt(at)?.terrain ?? 'grassland',
+      country: world.countryAt(at),
       band: game.expedition.status === 'active' ? bandIndexOf(game) : 0,
       seed: hashInts(seedToNumber(world.seed), at.q, at.r) >>> 0,
     };
