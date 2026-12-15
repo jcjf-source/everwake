@@ -18,7 +18,7 @@ import { drawAnomalies } from './anomalyArt.js';
 import { drawLeads } from './leadArt.js';
 import { hexCorners, hexEquals } from '../world/hex.js';
 import { hexToScreen } from './gridView.js';
-import { TERRAIN_PALETTE, tilePaletteIndex } from './terrainStyle.js';
+import { tileFill } from './terrainStyle.js';
 import { drawTerrainDetails, drawSanctuary } from './terrainArt.js';
 import { drawStepRim, drawRoute, drawNoWayMarker, drawPlayer } from './entityArt.js';
 import { tokenPoint } from './motion.js';
@@ -121,18 +121,21 @@ export function drawGrid(ctx, frame) {
   const fog = frame.fog ?? null;
   const known = fog ? cells.filter((h) => fog.stateAt(h) !== FOG.UNKNOWN) : cells;
   const tiles = known.map(tileAt);
-  const buckets = TERRAIN_PALETTE.map(() => []);
-  for (const t of tiles) buckets[tilePaletteIndex(t)].push(t);
+  const buckets = new Map();
+  for (const t of tiles) {
+    const fill = tileFill(t);
+    const same = buckets.get(fill);
+    if (same) same.push(t); else buckets.set(fill, [t]);
+  }
   ctx.lineWidth = 1;
   ctx.strokeStyle = 'rgba(10,14,12,0.16)';
-  for (let i = 0; i < TERRAIN_PALETTE.length; i++) {
-    if (buckets[i].length === 0) continue;
+  for (const [fill, same] of buckets) {
     ctx.beginPath();
-    for (const h of buckets[i]) {
+    for (const h of same) {
       const c = hexToScreen(view, h);
       addHexPathFast(ctx, c.x, c.y, off, false);
     }
-    ctx.fillStyle = TERRAIN_PALETTE[i];
+    ctx.fillStyle = fill;
     ctx.fill();
     if (outline) ctx.stroke();
   }

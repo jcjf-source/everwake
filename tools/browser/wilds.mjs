@@ -4,11 +4,14 @@
  * and each is photographed from the game itself. Nothing is checked.
  *
  *   node tools/browser/wilds.mjs <outDir> [--seed everwake] [--per 2] [--tiers inner,mid,deep] [--reveal 13]
- *        [--at q,r;q,r] [--near ruins|fort|…] [--zoom -2] [--phone] [--map] [--wake 60] [--country id,id]
+ *        [--at q,r;q,r] [--near ruins|fort|…] [--zoom -2] [--phone] [--map] [--wake 60] [--country id,id] [--turn 38]
+ *        [--query weather=storm&quality=low] [--still]
  *
  * `--per`: places per tier (spread by a seeded hash). `--at`: these hexes
  * instead. `--near`: places beside a site of that kind. `--country`: one place
  * in each of these countries (data/countries.js), `all` for every one.
+ * `--turn`: the clock's turn, for the light of the day (render/dayLight.js: 0 dawn, 38 afternoon, 66 night).
+ * `--query`: more for the address (docs/TECHNICAL.md). `--still`: as a player who asked for less motion sees it.
  * `--zoom`: wheel notches, in or (negative) out. `--map`: also the Map
  * dialog with the whole world known. Prints where each picture was taken.
  *
@@ -80,6 +83,7 @@ function saveAt(at, reveal) {
   game.memory.observe(at, SIGHT_RADIUS);
   game.memory.markWalked(at);
   if (arg('wake') && game.expedition) game.expedition.wake = Number(arg('wake'));
+  if (arg('turn')) game.clock.turn = Number(arg('turn'));
   return serializeGame(game, { savedAt: 'wilds' });
 }
 
@@ -87,7 +91,8 @@ const vp = has('phone') ? { w: 390, h: 844, dpr: 3, mobile: true } : { w: 1440, 
 const s = await startSession();
 try {
   await s.setViewport(vp);
-  const url = `${s.appUrl}?seed=${SEED}&all=1`;
+  const url = `${s.appUrl}?seed=${SEED}&all=1${arg('query') ? `&${arg('query')}` : ''}`;
+  if (has('still')) await s.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   for (const p of places()) {
     await s.openSave(SLOT.SAVE_KEY, saveAt(p, Number(arg('reveal', 13))), { url });
     await s.wait(900);

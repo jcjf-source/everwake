@@ -13,6 +13,11 @@ export const lin = (v) => {
 };
 export const colour = (r, g, b, k = 1) => new THREE.Color(lin(r * k), lin(g * k), lin(b * k));
 
+/** Ground out of sight: its colour fades a little (`uFaded`, 0 … 1: the open land) as it sinks towards the background. */
+const VEIL = `float faded = uFaded * min(0.5, vVeil * 0.4);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, dot(gl_FragColor.rgb, vec3(0.3, 0.56, 0.14)) * vec3(0.86, 0.96, 1.12), faded);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, uBg, vVeil);`;
+
 let materialId = 0;
 /**
  * Adds to a standard material's shaders. Every material here takes the
@@ -41,14 +46,14 @@ export function extend(mat, uniforms, { vDecl = '', vBegin = '', vColor = '', vP
     if (vProject) v = v.replace('#include <project_vertex>', vProject);
     s.vertexShader = v;
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform vec3 uBg; varying float vVeil;\n${fDecl}`)
+      .replace('#include <common>', `#include <common>\nuniform vec3 uBg; uniform float uFaded; varying float vVeil;\n${fDecl}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${fColor}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${fRoughness}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${fMetalness}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fNormal}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${fEmissive}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${fLight}`)
-      .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uBg, vVeil);\n#include <tonemapping_fragment>');
+      .replace('#include <tonemapping_fragment>', `${VEIL}\n#include <tonemapping_fragment>`);
     // `glint`: how much of the sun's mirror glare is kept, and the ceiling it nears (the map can be turned to face the sun).
     // A soft ceiling (x / (1 + x / cap)), not a hard one: a glint keeps its shape and still stays under ACES's clip.
     if (glint) {

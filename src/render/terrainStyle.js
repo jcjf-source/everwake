@@ -5,6 +5,7 @@
 import { TERRAIN_IDS, INTERIOR_TERRAIN_IDS } from '../data/terrain.js';
 import { hashCoords } from '../core/hash.js';
 import { createNoise2D } from '../world/noise.js';
+import { countryLook, groundColour } from './countryLook.js';
 
 /** Base colour per terrain id: deep greens, warm earth and stone, dark water. */
 export const TERRAIN_COLORS = Object.freeze({
@@ -80,6 +81,26 @@ export function tilePaletteIndex(tile) {
   if (Object.isFrozen(tile)) known.set(tile, index);
   return index;
 }
+
+/**
+ * The CSS colour a tile is filled with in the flat view and on the Map dialog: its bucket's in TERRAIN_PALETTE, or in
+ * a country that colours its ground otherwise (countryLook.js), the same shade and drift of that. Each worked out once.
+ */
+export function tileFill(tile) {
+  const index = tilePaletteIndex(tile);
+  const base = groundColour(tile.terrain, tile.country);
+  if (!base) return TERRAIN_PALETTE[index];
+  const key = `${tile.country}|${index}`;
+  let fill = countryFills.get(key);
+  if (!fill) {
+    const shade = SHADES[index % SHADES.length];
+    const drift = countryLook(tile.country).tint;
+    fill = `rgb(${base.map((v, i) => Math.min(255, Math.round(v * shade * (1 + (tileTint(tile)[i] - 1) * drift)))).join(',')})`;
+    countryFills.set(key, fill);
+  }
+  return fill;
+}
+const countryFills = new Map();
 
 /** A tile's tint (TINTS), as red, green and blue factors: lusher, plain or drier. */
 export const tileTint = (tile) => TINTS[Math.floor(tilePaletteIndex(tile) / SHADES.length) % TINTS.length];

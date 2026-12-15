@@ -36,17 +36,25 @@
  * (interiorAir.js: motes, the floor's mist, a ruin's shaft of daylight, the
  * heart's beat), and the sky's light inside takes the place's grade
  * (interiorAir.js `AIR_SETS`: cold in a cave, warm in a ruin).
+ *
+ * The land is seven countries (data/countries.js), and how each looks is
+ * countryLook.js's: its ground and water, its trees (countryProps.js), what
+ * lies on the ground (countryGround.js), and the light and air of the one the
+ * wanderer stands in (`mood`, countryAir.js), which eases over as a border is
+ * crossed. Ground and growth run from one country into the next over a hex or
+ * two, by known neighbours only: what lies past the fog does not show in it.
  */
 import * as THREE from '../vendor/three.module.min.js';
 import { FOG } from '../world/mapMemory.js';
 import { fogRings, fogKey } from './fogArt.js';
 import { dayLightAt, DEFAULT_TURN } from './dayLight.js';
+import { COUNTRY_IDS } from '../data/countries.js';
 import { hashCoords } from '../core/hash.js';
 import { BASE_HEX_SIZE } from './camera.js';
 import { terrainHeight, UNKNOWN_HEIGHT, isWaterTerrain, TILT_SQUASH } from './tiltView.js';
 import {
   tileColour, EDGE_NEIGHBOURS, SOIL_MIX, UNKNOWN_TOP, UNKNOWN_FADE_RINGS, unknownVeil,
-  WATER_CALM, WATER_STORM, REMEMBERED_MIX, RIDGE_WAYS,
+  WATER_CALM, WATER_STORM, REMEMBERED_MIX, REMEMBERED_LAND, RIDGE_WAYS,
 } from './tiltRenderer.js';
 import { glClipMatrix } from './glCamera.js';
 import { colour, extend, lin, merge, Pool } from './glKit.js';
@@ -57,6 +65,10 @@ import { ruinPlan, RUIN_ARENA } from './interiorRuins.js';
 import { TERRAIN_COLORS } from './terrainStyle.js';
 import { createGlCave } from './glCave.js';
 import { darkCorners, DARK_INSIDE } from './insideDark.js';
+import { LOOKS, countryIndex, countryBorders, lightAt, easeLight } from './countryLook.js';
+import { PROPS } from './countryProps.js';
+import { COUNTRY_GROUND, STREWN } from './countryGround.js';
+import { createCountryAir } from './countryAir.js';
 import { qualityProfile } from '../core/quality.js';
 
 /** The depth, in scene units, that each depth level (0 shallow at a shore, 1 shallow, 2 deep beside shallows or land, 3 open deep) stands for. */
@@ -129,6 +141,20 @@ const WATER_TOP = (() => {
   return { points, order };
 })();
 
+/**
+ * How a water hex looks by its country (countryLook.js `water`), as the twelve numbers a point of it carries: its
+ * colour by a shore and out in the deep (linear), how frozen, misted and leaf-strewn it is, and the colour of the
+ * lights in it. `mid`: how much of the second look there is (countryBorders).
+ */
+export function waterTone(a, b = a, mid = 0) {
+  const of = (w) => [...w.near.map((v) => lin(v * 0.85)), ...w.far.map((v) => lin(v * 0.85)), w.ice, w.mist, w.litter, ...w.glow.map((v) => v / 255)];
+  const from = of(a);
+  if (b === a || !mid) return from;
+  return of(b).map((v, i) => from[i] + (v - from[i]) * mid);
+}
+const TONES = 12;
+const PLAIN_WATER = waterTone(LOOKS[0].water);
+
 /** Buffers for the surface of up to `hexes` water hexes (waterSurfaceArrays fills them). The index never changes. */
 export function waterSurfaceBuffers(hexes) {
   const points = hexes * WATER_POINTS;
@@ -144,6 +170,7 @@ export function waterSurfaceBuffers(hexes) {
     aVeil: new Float32Array(points), aShoreD: new Float32Array(points), aDepth: new Float32Array(points),
     aSea: new Float32Array(points),
     aShoreDir: new Float32Array(points * 2),
+    aNear: new Float32Array(points * 3), aFar: new Float32Array(points * 3), aStill: new Float32Array(points * 3), aLights: new Float32Array(points * 3),
   };
 }
 
@@ -167,7 +194,9 @@ export function waterSurfaceBuffers(hexes) {
  *    water within two rings of its hexes (SEA_RINGS), so a sea's shallows are the sea's too: the swell runs
  *    in them and breaks on their shores, and a lake lies still;
  *  - aShoreDir (2 a point): the way to the nearest known land, a unit vector, or 0 with none near
- *    (foam and waves run towards the shore).
+ *    (foam and waves run towards the shore);
+ *  - aNear, aFar, aStill, aLights (3 each): how it looks by its country (a hex's `tone`, waterTone; the green
+ *    country's if not given), averaged over the hexes the point is on.
  * This runs on every repaint of the terrain that has water in it, so it allocates little: typed
  * arrays throughout, and each point's values worked out once however many hexes share it.
  */
@@ -176,9 +205,9 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
   if (out.hexes < waters.length) throw new RangeError(`room for ${out.hexes} water hexes, ${waters.length} given`);
   const byKey = new Map();
   for (const w of waters) byKey.set(w.h.q * 65536 + w.h.r, w);
-  // A point's values, worked out by the first hex to reach it: key → its place in `vals` (5 a point).
+  // A point's values, worked out by the first hex to reach it: key → its place in `vals` (6 + TONES a point).
   const seen = new Map();
-  const vals = new Float64Array(waters.length * WATER_POINTS * 6);
+  const vals = new Float64Array(waters.length * WATER_POINTS * (6 + TONES));
   // How much each hex is the sea's: the most open water within two rings of it.
   for (const w of waters) {
     let most = openOf(w);
@@ -192,13 +221,17 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
   }
   // The depth and sea of the water hexes a point is on (one inside a hex, two on an edge, up to three at a corner).
   let onDepth = 0; let onSea = 0; let onVeil = 0;
+  const onTone = new Float64Array(TONES);
   const over = (px, pz) => {
-    let n = 0; onDepth = 0; onSea = 0; onVeil = 0;
+    let n = 0; onDepth = 0; onSea = 0; onVeil = 0; onTone.fill(0);
     for (const t of touch) {
       if (hexNorm(px - t.x, pz - t.z) > 0.8661) continue;
       n += 1; onVeil += t.veil; onDepth += depthOf(t); onSea += t.sea;
+      const tone = t.tone ?? PLAIN_WATER;
+      for (let i = 0; i < TONES; i++) onTone[i] += tone[i];
     }
     onDepth /= n; onSea /= n; onVeil /= n;
+    for (let i = 0; i < TONES; i++) onTone[i] /= n;
   };
   let used = 0;
   const landX = new Float64Array(18);
@@ -206,6 +239,7 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
   const touch = [];
   const probe = { q: 0, r: 0 };
   const { position, aVeil, aShoreD, aDepth, aShoreDir, aSea } = out;
+  const toned = [out.aNear, out.aFar, out.aStill, out.aLights];
   for (let wi = 0; wi < waters.length; wi++) {
     const w = waters[wi];
     // Known land within two rings: the shore this hex's points may be near.
@@ -250,7 +284,8 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
           depth = (depth + onDepth) / 2; sea = (sea + onSea) / 2;
         }
         at = used;
-        used += 6;
+        used += 6 + TONES;
+        for (let i = 0; i < TONES; i++) vals[at + 6 + i] = onTone[i];
         vals[at] = d; vals[at + 1] = veil; vals[at + 2] = d < 2 ? Math.min(depth, 0.12 + 1.1 * d) : depth; vals[at + 3] = sx; vals[at + 4] = sz;
         vals[at + 5] = sea;
         seen.set(key, at);
@@ -260,6 +295,7 @@ export function waterSurfaceArrays(waters, isLand, into = null) {
       aShoreD[v] = vals[at]; aVeil[v] = vals[at + 1]; aDepth[v] = vals[at + 2];
       aShoreDir[v * 2] = vals[at + 3]; aShoreDir[v * 2 + 1] = vals[at + 4];
       aSea[v] = vals[at + 5];
+      for (let i = 0; i < TONES; i++) toned[(i / 3) | 0][v * 3 + (i % 3)] = vals[at + 6 + i];
     }
   }
   return out;
@@ -295,6 +331,11 @@ const BG_INSIDE = colour(...DARK_INSIDE);
 const CAVE_SUN = 0.12;
 /** And more of the sky's even light, in its place: what is known stays readable out of the lantern's reach. */
 const CAVE_SKY = 1.7;
+/** How far remembered water is veiled: inside, and out on the land (as REMEMBERED_MIX and REMEMBERED_LAND are for ground). */
+const REMEMBERED_WATER = 0.45;
+const REMEMBERED_LAND_WATER = 0.4;
+/** Where a fight stands in its own hexes (battleArt.js LINEUP_PLAYER). */
+const HERE = Object.freeze({ q: 0, r: 0 });
 const NO_DARK = { a: [0, 0, 0], b: [0, 0, 0] };
 
 // Value noise for building the peak shapes (once, at start-up).
@@ -389,6 +430,27 @@ const PLACE = `
     wp4 = instanceMatrix * wp4;
   #endif
   vWp = (modelMatrix * wp4).xyz;`;
+/** At most this many of those about (the wanderer, then the enemies in sight) have the trees before them give way. */
+const PARTED = 6;
+/**
+ * A tree that would stand between the eye and the wanderer, or an enemy in sight, is drawn small, so neither is lost
+ * in a wood: `uParted` is where each is (x, z, and how much), `uEye` where the eye stands over the ground, `uLow` how
+ * far in front a tree still hides what is behind it, against the map's own tilt (more in a fight, whose eye is lower).
+ */
+const PARTING = `
+  uniform vec3 uParted[${PARTED}]; uniform vec2 uEye; uniform float uLow;
+  float parting(vec2 at, float tall, float wide) {
+    float k = 0.0;
+    for (int i = 0; i < ${PARTED}; i++) {
+      if (uParted[i].z <= 0.0) break;
+      vec2 d = at - uParted[i].xy;
+      vec2 way = normalize(uEye - uParted[i].xy);
+      float before = dot(d, way);
+      float aside = abs(d.x * way.y - d.y * way.x) - wide * 0.34;
+      k = max(k, uParted[i].z * smoothstep(0.42 * uLow, 0.14 * uLow, aside) * smoothstep(-0.5, -0.15, before) * smoothstep(1.15 * tall * uLow + 0.35, 0.7 * tall * uLow + 0.1, before));
+    }
+    return k;
+  }`;
 /** Things that bend east with the wind: a gentle sway when calm, gusts rolling across in a storm. */
 const WIND = `
   vec4 mvPosition = vec4(transformed, 1.0);
@@ -396,6 +458,7 @@ const WIND = `
     mvPosition = instanceMatrix * mvPosition;
     vec2 at = instanceMatrix[3].xz;
     float tall = length(instanceMatrix[1].xyz);
+    if (tall > 0.45) mvPosition.xyz = mix(mvPosition.xyz, instanceMatrix[3].xyz, 0.66 * parting(at, tall, length(instanceMatrix[0].xyz)));
     // Tall ancient trees bend with heavier, stiffer timber instead of whipping or collapsing in a storm.
     float sway = sqrt(tall);
     float ph = at.x * 1.7 + at.y * 2.3;
@@ -506,6 +569,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   const WAKE_HIGH = { sun: new THREE.Color(0xeb9e78), sky: new THREE.Color(0x8a7478), power: 1.55 };
   const HEMI_GROUND = hemi.groundColor.clone();
   const GRADE_SKY = new THREE.Color();
+  const LAND_TINT = new THREE.Color();
 
   const U = {
     uTime: { value: 0 },
@@ -517,10 +581,17 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     uGlow: { value: 0 },
     uDay: { value: 1 },
     uWind: { value: motion ? 1 : 0 },
+    uParted: { value: Array.from({ length: PARTED }, () => new THREE.Vector3()) },
+    uEye: { value: new THREE.Vector2(0, 10) },
+    uLow: { value: 1 },
     uDetail: { value: 1 },
     uLandQ: { value: prof.landQuality },
     uWaterQ: { value: prof.waterQuality },
     uBg: { value: colour(...BG) },
+    // How far ground out of sight loses its colour (glKit.js): out on the land.
+    uFaded: { value: 1 },
+    // The murk of the country the wanderer stands in, for the sky behind the land (sRGB 0…1).
+    uMurk: { value: new THREE.Vector3(BG[0] / 255, BG[1] / 255, BG[2] / 255) },
     uSnow: { value: colour(206, 205, 196) },
     // The water (waterMat): towards the sun, and its colours from shallow to deep, calm and in a storm (linear).
     uSunDir: { value: SUN_FROM.clone() },
@@ -540,7 +611,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   const skyQuad = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
-      uniforms: { uStorm: U.uStorm, uWake: U.uWake, uNight: U.uNight, uGlow: U.uGlow },
+      uniforms: { uStorm: U.uStorm, uWake: U.uWake, uNight: U.uNight, uGlow: U.uGlow, uMurk: U.uMurk },
       vertexShader: 'varying float vY; void main(){ vY = uv.y; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         precision mediump float;
@@ -549,9 +620,12 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         uniform float uWake;
         uniform float uNight;
         uniform float uGlow;
+        uniform vec3 uMurk;
         void main(){
           vec3 calmTop = mix(vec3(24.0, 34.0, 31.0), vec3(42.0, 22.0, 22.0), uWake * 0.85);
           vec3 calmBot = mix(vec3(11.0, 16.0, 17.0), vec3(24.0, 13.0, 14.0), uWake * 0.85);
+          calmTop = mix(calmTop, uMurk * 400.0, 0.6 * (1.0 - 0.5 * uWake));
+          calmBot = mix(calmBot, uMurk * 200.0, 0.6 * (1.0 - 0.5 * uWake));
           vec3 top = mix(calmTop, vec3(14.0, 20.0, 25.0), uStorm) / 255.0;
           vec3 bot = mix(calmBot, vec3(8.0, 11.0, 15.0), uStorm) / 255.0;
           // Night: darker and bluer. Dawn and dusk: a warmth along the far edge, unless a storm hides it.
@@ -588,22 +662,38 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   // and the second the way the stones run.
   const hexGeo = new THREE.CylinderGeometry(1, 1, 1, 6).translate(0, 0.5, 0);
   const landMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.96, flatShading: true }), U, {
-    vDecl: `attribute vec3 aGround; attribute vec3 aDarkA; attribute vec3 aDarkB; varying vec3 vGround;\n${PLACE_DECL}`,
+    vDecl: `attribute vec3 aGround; attribute vec3 aDarkA; attribute vec3 aDarkB; varying vec3 vGround;
+      attribute vec3 aBase2; attribute vec3 aLand; attribute vec3 aMixA; attribute vec3 aMixB; varying vec3 vBase2; varying vec2 vLand; varying float vMixed;\n${PLACE_DECL}`,
     // (aDarkA, aDarkB: how dark each corner is, inside, towards what is not known: insideDark.js; 0 on the land.)
-    vBegin: `vGround = aGround;
+    // (aLand: the two countries the hex lies between and how much of the second at its middle; aMixA, aMixB: and at
+    // its corners, counted the same way; aBase2: the ground's colour in the second.)
+    vBegin: `vGround = aGround; vBase2 = aBase2; vLand = aLand.xy; vMixed = aLand.z;
       if (dot(position.xz, position.xz) > 0.5) {
         float cn = mod(floor(atan(position.z, position.x) / 1.0471976) + 6.0, 6.0);
         vVeil = max(vVeil, cn < 3.0 ? (cn < 1.0 ? aDarkA.x : cn < 2.0 ? aDarkA.y : aDarkA.z) : (cn < 4.0 ? aDarkB.x : cn < 5.0 ? aDarkB.y : aDarkB.z));
+        vMixed = cn < 3.0 ? (cn < 1.0 ? aMixA.x : cn < 2.0 ? aMixA.y : aMixA.z) : (cn < 4.0 ? aMixB.x : cn < 5.0 ? aMixB.y : aMixB.z);
       }
       ${PLACE}`,
-    fDecl: `uniform float uDetail; uniform float uLandQ; varying vec3 vGround;\n${PLACE_DECL}\n${NOISE}`,
-    fColor: `{
+    fDecl: `uniform float uDetail; uniform float uLandQ; uniform float uTime; uniform float uNight; varying vec3 vGround;
+      varying vec3 vBase2; varying vec2 vLand; varying float vMixed;\n${PLACE_DECL}\n${NOISE}\n${STREWN}\n${COUNTRY_GROUND}`,
+    fRoughness: 'roughnessFactor = landRough;',
+    fEmissive: 'totalEmissiveRadiance += landGlow;',
+    fColor: `vec3 landGlow = vec3(0.0); float landRough = 0.96;
+    {
       vec2 p = vWp.xz;
       vec3 base = diffuseColor.rgb;
       vec3 c = base;
       if (vGround.x < -0.5) {
         ${RUIN_GROUND}
       } else if (vGround.z < 0.5) {
+        // Which of two countries this is, where they meet: one runs into the other in patches.
+        int kind = int(vLand.x + 0.5);
+        if (vLand.y > vLand.x + 0.5) {
+          float n = 0.1 + 0.8 * (0.62 * vn(p * 1.9 + 3.1) + 0.38 * vn(p * 5.3));
+          float k = smoothstep(n - 0.08, n + 0.08, vMixed);
+          base = mix(base, vBase2, k);
+          if (k > 0.5) kind = int(vLand.y + 0.5);
+        }
         float wash, hue, grain, meadow;
         if (uLandQ > 1.5) {
           wash = fbm(p * 0.33);
@@ -622,25 +712,27 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
           grain = 0.5;
         }
         vec3 top = base * (0.76 + 0.48 * wash);
+        float lush = kind == 0 ? 1.0 : kind < 4 ? 0.5 : 0.12;
         if (uLandQ > 0.5) {
-          top = mix(top, top * vec3(1.24, 1.06, 0.68), smoothstep(0.52, 0.68, hue) * vGround.y);
-          top = mix(top, top * vec3(0.76, 1.0, 0.92), smoothstep(0.46, 0.32, hue) * vGround.y);
-          top = mix(top, top * vec3(1.16, 1.12, 0.78), smoothstep(0.56, 0.76, meadow) * vGround.y * 0.55);
-          top = mix(top, top * vec3(0.84, 1.04, 0.86), smoothstep(0.42, 0.24, meadow) * vGround.y * 0.45);
+          top = mix(top, top * vec3(1.24, 1.06, 0.68), smoothstep(0.52, 0.68, hue) * vGround.y * lush);
+          top = mix(top, top * vec3(0.76, 1.0, 0.92), smoothstep(0.46, 0.32, hue) * vGround.y * lush);
+          top = mix(top, top * vec3(1.16, 1.12, 0.78), smoothstep(0.56, 0.76, meadow) * vGround.y * lush * 0.55);
+          top = mix(top, top * vec3(0.84, 1.04, 0.86), smoothstep(0.42, 0.24, meadow) * vGround.y * lush * 0.45);
           top *= 1.0 + (0.36 * grain - 0.18) * uDetail;
           if (uLandQ > 1.5) {
             float fleck = vn(p * 17.0) * vn(p * 11.0 + 3.7);
-            top += base * vec3(0.32, 0.36, 0.18) * smoothstep(0.58, 0.82, fleck) * smoothstep(0.44, 0.72, meadow) * vGround.y * uDetail * 0.45;
+            top += base * vec3(0.32, 0.36, 0.18) * smoothstep(0.58, 0.82, fleck) * smoothstep(0.44, 0.72, meadow) * vGround.y * uDetail * 0.45 * lush;
           }
         }
         if (vUp > 0.5) {
+          countryTop(kind, p, base, mix(0.4, 1.0, vGround.y), top, landGlow, landRough);
           vec2 a = abs(vLp.xz);
           float d = max(a.x, a.x * 0.5 + a.y * 0.866);
           c = top * (1.0 - 0.13 * smoothstep(0.825, 0.866, d));
         } else {
           float below = vWp.y / max(vLp.y, 0.001) - vWp.y;
           float strata = uLandQ > 0.5 ? 0.7 + 0.6 * vn(vec2(dot(p, vec2(1.3, 0.7)) * 1.6, vWp.y * 16.0)) : 0.95;
-          vec3 soil = mix(base, vec3(0.069, 0.037, 0.018) * 1.5, min(1.0, vGround.x * 1.24)) * strata;
+          vec3 soil = mix(base, countrySoil(kind), min(1.0, vGround.x * 1.24)) * strata;
           float lip = smoothstep(0.075, 0.035, below + (uLandQ > 0.5 ? 0.03 * vn(p * 8.0) : 0.0)) * step(0.3, vGround.x);
           c = mix(soil, top * 0.9, lip);
         }
@@ -669,6 +761,9 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    *    crests in a storm; foam is matte (fRoughness).
    *  - Light through the crests: a warm glow, looking towards the low western sun (fLight).
    *  - Caustics: a faint, warped shimmer where it is shallow.
+   *  - Its country (countryLook.js `water`): the colours by the shore and in the deep (aNear, aFar); ice over it
+   *    (aStill.x: cracked and drifted with snow, breaking into floes out at sea), mist lying on it (aStill.y, which
+   *    also stills its shores), leaves afloat (aStill.z), and lights in it (aLights).
    *  - The sea (aSea: water with open water near it; a pond or a river has none of this): out from every
    *    shore it darkens to uAbyss; a long swell crosses it in sets (swell), light on its crests and dark in
    *    its troughs; where the wind is on it a few crests break into white horses, many in a storm; and surf
@@ -677,11 +772,13 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
    */
   const waterMat = extend(new THREE.MeshStandardMaterial({ roughness: 0.2, metalness: 0.05 }), U, {
     glint: [0.07, 0.4],
-    vDecl: `attribute float aShoreD; attribute float aDepth; attribute vec2 aShoreDir; attribute float aSea; varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;\n${PLACE_DECL}`,
-    vBegin: `vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir; vSea = aSea;\n${PLACE}`,
-    fDecl: `uniform float uWaterTime; uniform float uStorm; uniform float uWaterQ; uniform vec3 uSunDir; uniform float uDay; uniform vec3 uAbsorb; uniform vec3 uSkyCol; uniform vec3 uSunCol;
+    vDecl: `attribute float aShoreD; attribute float aDepth; attribute vec2 aShoreDir; attribute float aSea; varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;
+  attribute vec3 aNear; attribute vec3 aFar; attribute vec3 aStill; attribute vec3 aLights; varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights;\n${PLACE_DECL}`,
+    vBegin: `vNear = aNear; vFar = aFar; vStill = aStill; vLights = aLights; vShoreD = aShoreD; vDepth = aDepth; vShoreDir = aShoreDir; vSea = aSea;\n${PLACE}`,
+    fDecl: `uniform float uWaterTime; uniform float uStorm; uniform float uWaterQ; uniform vec3 uSunDir; uniform float uDay; uniform float uNight; uniform vec3 uAbsorb; uniform vec3 uSkyCol; uniform vec3 uSunCol;
   uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uShallowStorm; uniform vec3 uDeepStorm; uniform vec3 uAbyss; uniform vec3 uAbyssStorm;
-  varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;\n${PLACE_DECL}\n${NOISE}
+  varying float vShoreD; varying float vDepth; varying vec2 vShoreDir; varying float vSea;
+  varying vec3 vNear; varying vec3 vFar; varying vec3 vStill; varying vec3 vLights;\n${PLACE_DECL}\n${NOISE}\n${STREWN}
   // The gap between the nearest two of a field of drifting points: small along the cells' edges.
   float cellEdge(vec2 p, float t){
     vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
@@ -769,17 +866,18 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     vec4 wv = waves(wP, uWaterTime, uStorm);
     float wCrest = wv.w;
     float wFoam = 0.0;
+    float wIce = 0.0; float wMatte = 0.0;
     float wRough = uWaterQ > 0.5 ? gust(wP, uWaterTime) : 0.5;
     // The sea's swell, fading out where the water is not the sea's and right at a shore.
     float wSea = vSea;
     vec4 sw = swell(wP, uWaterTime, uStorm) * wSea * smoothstep(0.0, 0.5, vShoreD);
     {
       float t = uWaterTime, d = vShoreD;
-      vec3 shallow = mix(uShallow, uShallowStorm, uStorm), deep = mix(uDeep, uDeepStorm, uStorm);
+      vec3 shallow = vNear * mix(vec3(1.0), uShallowStorm / uShallow, uStorm), deep = vFar * mix(vec3(1.0), uDeepStorm / uDeep, uStorm);
       vec3 c = mix(deep, shallow, exp(-uAbsorb * vDepth * 2.6));
       // Out from every shore the sea goes on darkening, to a blue no lake has; broad patches of it lie lighter and darker.
       float open = smoothstep(1.5, 3.5, vDepth);
-      c = mix(c, mix(uAbyss, uAbyssStorm, uStorm), open * 0.85);
+      c = mix(c, mix(uAbyss, uAbyssStorm, uStorm) * mix(vec3(1.0), vFar / uDeep, 0.7), open * 0.85);
       if (uWaterQ > 0.5) c *= 1.0 + (0.3 * vn(ROT * wP * 0.085 + t * vec2(0.012, 0.005)) - 0.15) * max(open, wSea);
       // The swell shows in the colour too: its crests thin and light, its troughs dark.
       c *= 1.0 + 0.3 * sw.z;
@@ -787,7 +885,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         c *= 0.9 + 0.2 * fbm(wP * 2.2 + t * vec2(0.12, 0.07));
         vec2 cp = wP * 2.4 + 0.45 * vec2(vn(wP * 1.3 + t * 0.15), vn(wP * 1.3 - t * 0.15 + 9.0));
         float caustic = pow(smoothstep(0.32, 0.0, cellEdge(cp, t * 0.6)), 2.2) * (0.45 + 0.55 * vn(wP * 3.0 + t * 0.3));
-        c += vec3(0.3, 0.42, 0.36) * caustic * exp(-vDepth * 3.5) * (0.07 - 0.05 * uStorm);
+        c += vec3(0.3, 0.42, 0.36) * caustic * exp(-vDepth * 3.5) * (0.07 - 0.05 * uStorm) * (1.0 - vStill.y);
       } else if (uWaterQ > 0.5) {
         c *= 0.92 + 0.16 * vn(wP * 2.2 + t * vec2(0.12, 0.07));
       }
@@ -809,13 +907,43 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       float wet = smoothstep(0.12, 0.0, d);
       float caps = uWaterQ > 0.5 ? wCrest * uStorm * smoothstep(0.55, 0.82, vn(vec2(wP.x * 2.4, wP.y * 6.5) + t * vec2(-0.5, 0.15))) : wCrest * uStorm * 0.5;
       float foamBreak = uWaterQ > 0.5 ? (0.5 + 0.6 * smoothstep(0.3, 0.7, vn(wP * 7.0 + t * vec2(0.4, -0.2)))) : 0.8;
+      line *= 1.0 - 0.85 * vStill.y;
       wFoam = clamp(line * foamBreak + caps * 0.6 + horses * foamBreak * 0.85, 0.0, 1.0);
       c = mix(c, c * 1.3 + 0.04, wet * 0.5);
-      diffuseColor.rgb = mix(c, vec3(0.72, 0.78, 0.75), wFoam);
+      if (vStill.z > 0.01 && uWaterQ > 0.5) {
+        // Leaves, gathered by the shore.
+        vec2 q = wP + 0.05 * vec2(sin(t * 0.5 + wP.y * 3.0), cos(t * 0.4 + wP.x * 3.0));
+        vec2 l = strewn(q * 6.5, vStill.z * mix(0.6, 0.16, smoothstep(0.1, 1.2, d)));
+        vec3 lc = l.y < 0.4 ? vec3(0.5, 0.11, 0.02) : l.y < 0.75 ? vec3(0.64, 0.27, 0.03) : vec3(0.7, 0.45, 0.08);
+        c = mix(c, lc * 0.8, l.x * 0.9); wMatte = max(wMatte, l.x);
+      }
+      c = mix(c, vec3(0.72, 0.78, 0.75), wFoam);
+      if (vStill.x > 0.01) {
+        // Ice: whole by the land, in floes out at sea.
+        float apart = smoothstep(1.3, 2.4, vDepth);
+        float gap = uWaterQ > 1.5 ? cellEdge(wP * 0.62 + 0.3 * vec2(vn(wP * 1.4), vn(wP * 1.4 + 5.0)), 0.0) : abs(vn(wP * 0.7) - 0.5) * 2.0;
+        wIce = vStill.x * mix(1.0, smoothstep(0.1, 0.16, gap) * smoothstep(0.32, 0.46, vn(wP * 0.35 + 3.0) + 0.12), apart);
+        float snowed = smoothstep(0.42, 0.66, 0.6 * vn(wP * 0.9 + 7.0) + 0.4 * vn(wP * vec2(1.6, 6.0)));
+        float crack = smoothstep(0.03, 0.0, abs(vn(wP * 1.1 + 11.0) - 0.5)) + 0.6 * smoothstep(0.022, 0.0, abs(vn(wP * 2.3 + 2.0) - 0.5));
+        vec3 ice = mix(vNear * vec3(0.34, 0.56, 0.72), vNear * 1.05, 0.25 + 0.35 * vn(wP * 2.0));
+        ice = mix(ice, vec3(0.5, 0.66, 0.8), min(1.0, crack) * 0.6);
+        ice = mix(ice, vec3(0.6, 0.7, 0.82), snowed * 0.8);
+        c = mix(c, ice, wIce);
+        wFoam *= 1.0 - wIce;
+        wMatte = max(wMatte, wIce * mix(0.35, 0.95, snowed));
+      }
+      if (vStill.y > 0.01 && uWaterQ > 0.5) {
+        // Mist lying on it, drifting.
+        float bank = smoothstep(0.36, 0.78, 0.62 * vn(wP * vec2(0.5, 0.85) + t * vec2(0.06, 0.015)) + 0.38 * vn(wP * vec2(1.3, 2.1) - t * vec2(0.05, -0.02)));
+        float m = vStill.y * bank * 0.5 * (1.0 - 0.5 * uNight);
+        c = mix(c, vec3(0.07) + vNear * 2.4 + vLights * 0.03, m);
+        wMatte = max(wMatte, m);
+      }
+      diffuseColor.rgb = c;
     }`,
     // Open water is ruffled, not a mirror: the sun spreads into a path of glitter, tighter where the water lies glassy
     // and broader under a gust; foam is matte; a storm roughens it all a little.
-    fRoughness: 'roughnessFactor = mix(mix(0.17, 0.3, wRough), 0.55, wFoam) + 0.06 * uStorm;',
+    fRoughness: 'roughnessFactor = mix(mix(0.17, 0.3, wRough), 0.55, wFoam) + 0.06 * uStorm; roughnessFactor = mix(roughnessFactor, 0.85, wMatte);',
     // The waves' slope as a world normal, turned into view space; calmer right at the shore.
     fNormal: `vec3 wN;
     {
@@ -831,6 +959,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       if (uWaterQ > 0.5) {
         grad += vShoreDir * cos(vShoreD * 9.0 + uWaterTime * 1.6 + vn(wP * 0.8) * 6.2831) * 0.18 * smoothstep(0.9, 0.1, vShoreD) * (1.0 + uStorm);
       }
+      grad *= (1.0 - 0.96 * wIce) * (1.0 - 0.45 * vStill.y);
       wN = normalize(vec3(-grad.x, 1.0, -grad.y));
       normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
     }`,
@@ -840,7 +969,15 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         vec3 V = normalize(vWp - cameraPosition);
         float path = pow(max(dot(reflect(V, wN), uSunDir), 0.0), 9.0);
         float g = vn(ROT * wP * 26.0 + uWaterTime * vec2(0.9, -0.6)) * vn(wP * 19.0 - uWaterTime * vec2(0.5, 0.8));
-        totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.8, 0.95, g) * path * (0.25 + 0.75 * wRough) * (1.0 - 0.8 * uStorm) * (1.0 - wFoam) * 0.45 * uDay;
+        totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * smoothstep(0.8, 0.95, g) * path * (0.25 + 0.75 * wRough) * (1.0 - 0.8 * uStorm) * (1.0 - wFoam) * (1.0 - wMatte) * 0.45 * uDay;
+        // Lights in the water, coming and going, drawn along by it.
+        if (vLights.r + vLights.g + vLights.b > 0.01) {
+          vec2 q = wP * 3.4 + 0.5 * vec2(sin(uWaterTime * 0.3 + wP.y), cos(uWaterTime * 0.25 + wP.x));
+          vec2 cell = floor(q); float r = h21(cell);
+          float dd = length(fract(q) - 0.5 - 0.5 * (vec2(h21(cell + 1.7), h21(cell + 8.3)) - 0.5));
+          totalEmissiveRadiance += vLights * (smoothstep(0.12, 0.02, dd) + 0.25 * smoothstep(0.45, 0.0, dd)) * step(0.62, h21(cell + 4.1)) * (0.5 + 0.5 * sin(uWaterTime * (0.5 + r) + r * 40.0)) * 0.8;
+          totalEmissiveRadiance += vLights * 0.1 * smoothstep(0.45, 0.8, vn(wP * 0.9 + uWaterTime * 0.04)) * exp(-vShoreD * 1.4);
+        }
       }
     }`,
     // Light through the crests: a warm glow when looking towards the low western sun, most where it is thin.
@@ -861,7 +998,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       vec3 sky = uSkyCol * vec3(0.82, 1.0, 1.03) * mix(1.25, 0.55, up);
       float sunward = max(dot(R, uSunDir), 0.0);
       sky += uSunCol * (0.3 * pow(sunward, 6.0) + 0.04 * sunward * sunward) * (1.0 - 0.7 * uStorm);
-      float mirror = fres * (1.0 - wFoam) * SKY_GAIN;
+      float mirror = fres * (1.0 - wFoam) * (1.0 - wMatte) * SKY_GAIN;
       reflectedLight.directDiffuse *= 1.0 - 0.5 * mirror;
       reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * (1.0 - 0.5 * mirror) + sky * mirror;
     }`,
@@ -878,38 +1015,31 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   waterSurface.frustumCulled = false; // built from the cells in view
   scene.add(waterSurface);
 
-  const leafy = (side) => extend(new THREE.MeshStandardMaterial({ roughness: 0.92, flatShading: true, vertexColors: true, side }), U, {
-    vDecl: 'uniform float uTime; uniform float uStorm; uniform float uWind; attribute float aLeaf;',
+  // What grows, and the small things that lie about (countryProps.js): `sway`, it bends with the wind.
+  const plantMat = (sway, side) => extend(new THREE.MeshStandardMaterial({ roughness: 0.92, flatShading: true, vertexColors: true, side }), U, {
+    vDecl: 'uniform float uTime; uniform float uStorm; uniform float uWind; attribute float aLeaf; attribute float aGlow; varying float vGives;' + (sway ? PARTING : ''),
+    vBegin: 'vGives = aGlow;',
     vColor: 'vColor.xyz = mix(color.xyz, vColor.xyz, aLeaf);',
-    vProject: WIND,
+    vProject: sway ? WIND : null,
+    fDecl: 'uniform float uNight; varying float vGives;',
+    // (What gives off its own light: gills, embers.)
+    fEmissive: 'totalEmissiveRadiance += diffuseColor.rgb * vGives * (1.0 + 0.5 * uNight);',
   });
-  const tier = (rad, h, y) => new THREE.ConeGeometry(rad, h, 7).translate(0, y + h / 2, 0);
-  const TRUNK = colour(58, 42, 30);
-  const grey = (k) => new THREE.Color(k, k, k);
-  // A conifer: the 2D art's dark triangles, as a trunk and three faceted tiers that catch the sun on one flank.
-  const pineGeo = merge([
-    [new THREE.CylinderGeometry(0.03, 0.05, 0.24, 5).translate(0, 0.12, 0), TRUNK, false],
-    [tier(0.3, 0.46, 0.14), grey(0.72), true],
-    [tier(0.23, 0.42, 0.37), grey(0.9), true],
-    [tier(0.15, 0.38, 0.62), grey(1.12), true],
-  ]);
-  // A broadleaf tree: a trunk and a crown of three rough masses.
-  const blob = (rad, x, y, z, squash = 0.9) => new THREE.IcosahedronGeometry(rad, 0).scale(1, squash, 1).translate(x, y, z);
-  const broadGeo = merge([
-    [new THREE.CylinderGeometry(0.04, 0.06, 0.42, 5).translate(0, 0.21, 0), TRUNK, false],
-    [blob(0.34, 0, 0.62, 0), grey(0.8), true],
-    [blob(0.24, 0.2, 0.52, 0.1), grey(0.68), true],
-    [blob(0.22, -0.13, 0.8, -0.05), grey(1.14), true],
-  ]);
+  const plantMats = new Map();
+  const matOf = ({ sway = false, both = false }) => {
+    const key = `${sway}|${both}`;
+    if (!plantMats.has(key)) plantMats.set(key, plantMat(sway, both ? THREE.DoubleSide : THREE.FrontSide));
+    return plantMats.get(key);
+  };
   // Rock: peaks with snow where the instance asks for it (mountains), plain for boulders.
   const rockMat = extend(new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, vertexColors: true }), U, {
     vDecl: 'uniform vec3 uSnow; attribute float aSnow; attribute float aSnowAt;',
-    vColor: 'vColor.xyz = mix(vColor.xyz, uSnow * (0.92 + 0.08 * color.x), aSnow * aSnowAt);',
+    vColor: 'vColor.xyz = mix(vColor.xyz, uSnow * (0.92 + 0.08 * color.x), min(1.0, aSnow) * max(aSnowAt, step(1.5, aSnow) * smoothstep(0.2, 0.42, normal.y)));',
   });
 
   /** The water surface's buffers (waterSurfaceBuffers): kept, and grown when a repaint has more water than they hold. */
   let waterBuf = null;
-  const WATER_ATTRS = { position: 3, aVeil: 1, aShoreD: 1, aDepth: 1, aShoreDir: 2, aSea: 1 };
+  const WATER_ATTRS = { position: 3, aVeil: 1, aShoreD: 1, aDepth: 1, aShoreDir: 2, aSea: 1, aNear: 3, aFar: 3, aStill: 3, aLights: 3 };
   /** Refill the water's surface from this repaint's water hexes (waterSurfaceArrays). */
   function buildWater(waters, isLand) {
     const n = waters.length;
@@ -942,30 +1072,26 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     // The parts of a wall's hex inside a ruin's straight-sided rooms (interiorRuins.js): a sixth, and the notch between two hexes.
     sector: new Pool(scene, prismGeo([[0, 0], [SQ3 / 2, 0.5], [SQ3 / 2, -0.5]]), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3 }, cast: false }),
     ear: new Pool(scene, prismGeo([60.2, 0.2, -59.8].map((deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)])), landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3 }, cast: false }),
-    land: new Pool(scene, hexGeo, landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3 } }),
+    land: new Pool(scene, hexGeo, landMat, { extras: { aGround: 3, aDarkA: 3, aDarkB: 3, aBase2: 3, aLand: 3, aMixA: 3, aMixB: 3 } }),
     water: new Pool(scene, hexGeo, waterSideMat, { cast: false }),
-    pine: new Pool(scene, pineGeo, leafy(THREE.FrontSide)),
-    broad: new Pool(scene, broadGeo, leafy(THREE.FrontSide)),
     rocks: [0, 1, 2].map((seed) => new Pool(scene, peakGeometry(seed), rockMat, { extras: { aSnow: 1 } })),
   };
-  const all = [pools.land, pools.sector, pools.ear, pools.water, pools.pine, pools.broad, ...pools.rocks];
+  /** Everything that grows or lies on the land, by its name in countryProps.js. */
+  const plants = Object.fromEntries(Object.entries(PROPS).map(([name, spec]) => [name, new Pool(scene, spec.make(), matOf(spec), { cast: !!spec.cast })]));
+  const all = [pools.land, pools.sector, pools.ear, pools.water, ...pools.rocks, ...Object.values(plants)];
   // The player, enemies, sites and sanctuary (glFigures.js), placed by the frame's `figures` (figurePlace.js).
   const figures = createFigures(scene, U);
   // The air inside (interiorAir.js): drawn only while a frame is inside a cave or a ruin.
   const air = createInteriorAir(scene, U, { motion });
   air.setScale(prof.rainScale);
+  // The open land's (countryAir.js): drawn only out on it.
+  const landAir = createCountryAir(scene, U, { motion });
+  landAir.setScale(prof.rainScale, prof.landQuality > 0);
   // A cave's rock (glCave.js), in place of its slabs.
   const cave = createGlCave(scene, U);
   cave.setDetail(prof.landQuality > 0 ? 7 : 4);
 
-  const PINE = [34, 72, 44];
-  const DENSE_PINE = [24, 56, 38];
-  const BROAD = [50, 92, 44];
-  const STONE = [118, 116, 110];
-  const BOULDER = [112, 106, 94];
-  const FIELD_ROCK = [94, 96, 80];
   const CHIP = [150, 144, 130];
-  const COAST_ROCK = [122, 114, 96];
   const UNKNOWN = UNKNOWN_TOP.map((v) => lin(v * 1.15));
 
   /**
@@ -1032,7 +1158,6 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const fog = frame.fog ?? null;
     const stateAt = fog ? fog.stateAt : () => FOG.VISIBLE;
     const has = frame.has ?? (() => true);
-    const storm = frame.weather === 'storm';
     const { size } = view;
     const props = size >= PROP_MIN_SIZE;
     const full = size >= FULL_PROP_SIZE;
@@ -1043,9 +1168,14 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const isLand = (n) => known(n) && !isWaterTerrain(terrainAt(n));
     const notDeep = (n) => known(n) && terrainAt(n) !== 'deepWater';
     const sameGround = (n, terrain) => known(n) && tileAt(n)?.terrain === terrain;
-    const palette = storm ? WATER_STORM : WATER_CALM;
     const inRuin = frame.interiorScene?.layout?.kind === 'ruin' ? frame.interiorScene.layout : null;
     const plan = inRuin ? ruinPlan(inRuin) : null;
+    // Which country a hex is of, if it is known (nothing of one past the fog may show), and how they run together.
+    const spot = { q: 0, r: 0 };
+    const borderOf = countryBorders((q, r) => { spot.q = q; spot.r = r; return known(spot) ? countryIndex(tileAt(spot).country) : -1; });
+    const outVeil = frame.inside ? REMEMBERED_MIX : REMEMBERED_LAND;
+    const outWaterVeil = frame.inside ? REMEMBERED_WATER : REMEMBERED_LAND_WATER;
+    const tones = new Map();
     const waters = [];
     const veilMap = [];
     const box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
@@ -1081,7 +1211,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       const tile = tileAt(h);
       const { terrain } = tile;
       const remembered = st === FOG.REMEMBERED;
-      const veil = remembered ? REMEMBERED_MIX : 0;
+      const veil = remembered ? outVeil : 0;
+      const border = borderOf(h.q, h.r);
 
       if (isWaterTerrain(terrain)) {
         // Its level (as tiltRenderer.js depthLevel, but fog is no shore: the sea runs on, dark, to the edge of
@@ -1094,11 +1225,15 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         } else {
           level = AROUND.some(([dq, dr]) => isLand({ q: h.q + dq, r: h.r + dr })) ? 0 : 1;
         }
-        const c = palette[level];
+        const toneKey = `${border.a}|${border.b}|${border.mid.toFixed(2)}`;
+        let tone = tones.get(toneKey);
+        if (!tone) { tone = waterTone(LOOKS[border.a].water, LOOKS[border.b].water, border.mid); tones.set(toneKey, tone); }
+        const c = [0, 1, 2].map((i) => tone[i] + (tone[i + 3] - tone[i]) * (level / 3));
+        const wet = remembered ? outWaterVeil : 0;
         // The surface over it is built after the loop (buildWater); the hex itself, a hair lower, gives its sides.
         const wi = waters.length;
-        waters.push({ h, x, z, level, open, veil: remembered ? 0.45 : 0, sea: 0 });
-        const pi = pools.water.add(x, -0.42, z, 1, 0.4, 1, 0, lin(c[0] * 0.85), lin(c[1] * 0.85), lin(c[2] * 0.85), remembered ? 0.45 : 0);
+        waters.push({ h, x, z, level, open, veil: wet, sea: 0, tone });
+        const pi = pools.water.add(x, -0.42, z, 1, 0.4, 1, 0, c[0], c[1], c[2], wet);
         veilMap.push({ h, st, isWater: true, waterIdx: wi, refs: [[pools.water, pi]] });
         continue;
       }
@@ -1109,8 +1244,14 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
         veilMap.push({ h, st, isWater: false, waterIdx: -1, refs: ruinGround(h, tile, x, z, top, veil, plan, inRuin, known, frame.inside && fog ? darkCorners(h, known) : NO_DARK) });
         continue;
       }
-      const tc = tileColour(tile);
+      const tc = tileColour(tile, COUNTRY_IDS[border.a]);
       const i = pools.land.add(x, 0, z, 1, top, 1, 0, lin(tc[0] * LIFT), lin(tc[1] * LIFT), lin(tc[2] * LIFT), veil);
+      pools.land.x.aLand.set([border.a, border.b, border.mid], i * 3);
+      if (border.b !== border.a) {
+        pools.land.x.aBase2.set(tileColour(tile, COUNTRY_IDS[border.b]).map((v) => lin(v * LIFT)), i * 3);
+        pools.land.x.aMixA.set(border.corners.slice(0, 3), i * 3);
+        pools.land.x.aMixB.set(border.corners.slice(3), i * 3);
+      }
       pools.land.x.aGround.set([SOIL_MIX[terrain] ?? 0, GREEN.has(terrain) ? 1 : 0, 0], i * 3);
       const dark = frame.inside && fog ? darkCorners(h, known) : NO_DARK;
       pools.land.x.aDarkA.set(dark.a, i * 3);
@@ -1119,149 +1260,178 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       veilMap.push({ h, st, isWater: false, waterIdx: -1, refs });
       // `frame.bare`: ground kept clear of anything standing (the battle scene's line).
       if (!props || frame.bare?.(h)) continue;
-      const j = (salt) => hashCoords(h.q, h.r, salt);
       // Whether something standing at (px, pz), `foot` across, would cover a clearing in this hex.
       const clear = clearAt.get(fogKey(h.q, h.r));
       const blocked = clear ? (px, pz, foot) => clear.some((c) => Math.hypot(px - c.x, pz - c.z) < c.radius + foot) : () => false;
 
-      if (terrain === 'forest' || terrain === 'denseForest') {
-        // A forest mixes pines and broadleaf trees; dense forest is all dark pines, and more of them.
-        const dense = terrain === 'denseForest';
-        const count = full ? (dense ? 9 : 6) : (dense ? 3 : 2);
-        const grow = full ? 1 : 1.45;
-        for (let k = 0; k < count; k++) {
-          const a = j(10 + k) * TAU;
-          const d = Math.sqrt(j(20 + k)) * 0.8;
-          const u = j(30 + k);
-          // Skewed height curve: saplings and regular canopy, with occasional ancient giants up to ~3x taller.
-          const hgt = (0.52 + 0.75 * u + 1.85 * u * u * u * u) * (dense ? 1.12 : 1) * grow;
-          const wid = Math.pow(hgt, 0.72) * (0.82 + 0.3 * j(35 + k));
-          const broad = !dense && j(45 + k) > 0.55;
-          const tint = 0.86 + 0.28 * j(50 + k);
-          const base = broad ? BROAD : dense ? DENSE_PINE : PINE;
-          const tx = x + Math.cos(a) * d;
-          const tz = z + Math.sin(a) * d;
-          if (blocked(tx, tz, wid * 0.3)) continue;
-          const treePool = broad ? pools.broad : pools.pine;
-          const ti = treePool.add(
-            tx, top - 0.01, tz, wid, broad ? hgt * 0.85 : hgt, wid, j(55 + k) * TAU,
-            lin(base[0] * tint), lin(base[1] * tint), lin(base[2] * tint * 0.96), veil,
-          );
-          refs.push([treePool, ti]);
-        }
-      } else if (terrain === 'mountains' || terrain === 'rocky' || (terrain === 'hills' && j(5) > 0.5)) {
-        // As the 2D view: a peak deep in the mountains stands taller, and a lower one stands on the
-        // edge to each known mountain hex to the east and in front, so they close into a range.
-        const big = terrain === 'mountains';
-        const stone = big ? STONE : BOULDER;
-        const rocks = big ? [[-0.05, 0.05, 1.7]] : terrain === 'rocky' ? [[-0.2, -0.05, 0.85], [0.28, 0.2, 0.6]] : [[0.1, 0.05, 0.55]];
-        if (big) {
-          const joined = EDGE_NEIGHBOURS.map(([dq, dr]) => sameGround({ q: h.q + dq, r: h.r + dr }, 'mountains'));
-          rocks[0][2] = 1.35 + 0.14 * joined.filter(Boolean).length + 0.5 * j(6);
-          RIDGE_WAYS.forEach(([way, ox, oy], k) => {
-            if (joined[way]) rocks.push([ox + (j(60 + k) - 0.5) * 0.3, oy + (j(63 + k) - 0.5) * 0.12, 1.0 + 0.7 * j(66 + k)]);
-          });
-          if (full && !joined[1] && !joined[2]) rocks.push([0.38, 0.28, 0.75]);
-        }
-        rocks.forEach(([ox, oy, k], n) => {
-          if (blocked(x + ox, z + oy, 0.55 * k * 0.6)) return;
-          const pool = pools.rocks[Math.floor(j(70 + n) * 3) % 3];
-          const tint = 0.9 + 0.2 * j(73 + n);
-          const at = pool.add(
-            x + ox, top - 0.05, z + oy, 0.55 * k, (big ? 0.9 : 0.62) * k, 0.55 * k, j(76 + n) * TAU,
-            lin(stone[0] * tint), lin(stone[1] * tint), lin(stone[2] * tint), veil,
-          );
-          pool.x.aSnow[at] = big && k > 1.2 ? 1 : 0;
-          refs.push([pool, at]);
-        });
-      }
-
-      if (terrain === 'grassland' || terrain === 'hills' || terrain === 'sand') {
-        const plantTree = (tx, tz, hgt, broad, denseEdge, salt) => {
-          const wid = Math.pow(hgt, 0.72) * (0.82 + 0.28 * j(salt));
-          if (hexNorm(tx - x, tz - z) > 0.78 || blocked(tx, tz, wid * 0.32)) return;
-          const tint = 0.88 + 0.24 * j(salt + 1);
-          const base = broad ? BROAD : denseEdge ? DENSE_PINE : PINE;
-          const treePool = broad ? pools.broad : pools.pine;
-          const ti = treePool.add(
-            tx, top - 0.01, tz, wid, broad ? hgt * 0.85 : hgt, wid, j(salt + 2) * TAU,
-            lin(base[0] * tint), lin(base[1] * tint), lin(base[2] * tint * 0.96), veil,
-          );
-          refs.push([treePool, ti]);
-        };
-        const plantRock = (rx, rz, sx, sy, sz, stone, salt) => {
-          if (hexNorm(rx - x, rz - z) > 0.76 || blocked(rx, rz, sx * 0.65)) return;
-          const pool = pools.rocks[Math.floor(j(salt) * 3) % 3];
-          const tint = 0.9 + 0.2 * j(salt + 1);
-          const at = pool.add(
-            rx, top - 0.04, rz, sx, sy, sz, j(salt + 2) * TAU,
-            lin(stone[0] * tint), lin(stone[1] * tint), lin(stone[2] * tint), veil,
-          );
-          pool.x.aSnow[at] = 0;
-          refs.push([pool, at]);
-        };
-
-        if (terrain === 'grassland' || terrain === 'hills') {
-          // Feather forest edges: open hexes bordering woods pick up 1–2 stray trees towards the treeline.
-          const woodEdges = [];
-          for (let e = 0; e < 6; e++) {
-            const nb = { q: h.q + AROUND[e][0], r: h.r + AROUND[e][1] };
-            if (!known(nb)) continue;
-            const nt = terrainAt(nb);
-            if (nt === 'forest' || nt === 'denseForest') woodEdges.push([e, nt === 'denseForest']);
-          }
-          if (woodEdges.length > 0 && full) {
-            const count = woodEdges.length >= 2 && j(141) > 0.45 ? 2 : 1;
-            for (let k = 0; k < count; k++) {
-              const [edge, denseEdge] = woodEdges[(Math.floor(j(142 + k) * woodEdges.length)) % woodEdges.length];
-              const [nx, nz] = EDGE_NORM[edge];
-              const px = -nz;
-              const pz = nx;
-              const along = (j(146 + k) - 0.5) * 0.55;
-              const push = 0.38 + 0.34 * j(150 + k);
-              const u = j(154 + k);
-              const hgt = 0.52 + 0.45 * u + 0.9 * u * u * u;
-              const broad = !denseEdge || j(158 + k) > 0.55;
-              plantTree(x + nx * push + px * along, z + nz * push + pz * along, hgt, broad, denseEdge, 162 + k * 4);
-            }
-          } else if (terrain === 'grassland') {
-            // Occasional lone broadleaf tree or small 2-tree copse on open plains, or a low mossy boulder.
-            const roll = j(171);
-            if (roll > 0.82) {
-              const a = j(172) * TAU;
-              const d = 0.26 + 0.38 * j(173);
-              const tx = x + Math.cos(a) * d;
-              const tz = z + Math.sin(a) * d;
-              const u = j(174);
-              const hgt = (0.56 + 0.45 * u + 1.0 * u * u * u) * (full ? 1 : 1.2);
-              plantTree(tx, tz, hgt, j(175) > 0.2, false, 176);
-              if (full && j(180) > 0.62) {
-                const a2 = a + 1.1 + j(181) * 1.4;
-                const d2 = 0.26 + 0.14 * j(182);
-                plantTree(tx + Math.cos(a2) * d2, tz + Math.sin(a2) * d2, hgt * (0.62 + 0.16 * j(183)), true, false, 184);
-              }
-            } else if (full && roll < 0.11) {
-              const a = j(190) * TAU;
-              const d = 0.22 + 0.38 * j(191);
-              const r = 0.22 + 0.1 * j(192);
-              plantRock(x + Math.cos(a) * d, z + Math.sin(a) * d, r, r * (0.65 + 0.2 * j(193)), r * (0.85 + 0.25 * j(194)), FIELD_ROCK, 195);
-            }
-          } else if (terrain === 'hills' && full && j(171) > 0.88) {
-            const a = j(172) * TAU;
-            const d = 0.28 + 0.34 * j(173);
-            plantTree(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.52 + 0.22 * j(174), j(175) > 0.45, false, 176);
-          }
-        } else if (terrain === 'sand' && full && j(190) > 0.85) {
-          const a = j(191) * TAU;
-          const d = 0.2 + 0.38 * j(192);
-          const r = 0.22 + 0.12 * j(193);
-          plantRock(x + Math.cos(a) * d, z + Math.sin(a) * d, r, r * (0.58 + 0.2 * j(194)), r * (0.85 + 0.25 * j(195)), COAST_ROCK, 196);
-        }
-      }
+      grow(frame, { h, terrain, x, z, top, veil, border, refs, full, blocked, clear: !!clear, known, terrainAt, sameGround, isLand });
     }
     for (const pool of all) pool.end();
     buildWater(waters, isLand);
     return { box, veilMap, waters, isLand };
+  }
+
+  const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+
+  /**
+   * What stands and lies on one hex of the land, by its country (countryLook.js): its woods, rocks and
+   * peaks, the small things strewn on it, and now and then a set piece. Where two countries meet, each
+   * thing is one's or the other's by how much of each there is. `on` is the hex as `fill` has it: `refs`
+   * takes the instances (for the fog's veil), `blocked` says what would hide a site.
+   */
+  function grow(frame, on) {
+    const { h, terrain, x, z, top, veil, border, refs, full, blocked, known, terrainAt, sameGround, isLand } = on;
+    const j = (salt) => hashCoords(h.q, h.r, salt);
+    /** The look of the country one thing here is of (`roll`, 0…1: its own chance). */
+    const lookOf = (roll) => LOOKS[roll < border.mid ? border.b : border.a];
+    const mine = lookOf(0.5);
+    const put = (name, px, pz, sx, sy, sz, turn, c, tint) => {
+      refs.push([plants[name], plants[name].add(px, top - 0.01, pz, sx, sy, sz, turn, lin(c[0] * tint), lin(c[1] * tint), lin(c[2] * tint), veil)]);
+    };
+    /** One of `mix` (a country's trees), growing at (tx, tz). `salt`: eight of its own from there. */
+    const plant = (mix, tx, tz, salt, larger = 1) => {
+      let roll = j(salt) * 0.9999;
+      let t = mix[0];
+      for (t of mix) { roll -= t.share; if (roll < 0) break; }
+      const spec = PROPS[t.kind];
+      const u = j(salt + 1);
+      const hgt = (t.low + t.rise * u + t.giant * u * u * u * u) * larger;
+      const wid = Math.pow(hgt, 0.72) * (0.82 + 0.3 * j(salt + 2)) * t.wide;
+      if (blocked(tx, tz, wid * spec.foot)) return;
+      const c = t.colours[Math.floor(j(salt + 3) * t.colours.length)];
+      // (A tree the wind has bent leans the way the rest do.)
+      const turn = spec.faces ? (j(salt + 4) - 0.5) * 0.7 : j(salt + 4) * TAU;
+      put(t.kind, tx, tz, wid, hgt * (spec.squash ?? 1), wid, turn, c, 0.86 + 0.28 * j(salt + 5));
+    };
+    const rock = (px, pz, sx, sy, sz, look, salt, snowed = 0) => {
+      const pool = pools.rocks[Math.floor(j(salt) * 3) % 3];
+      const tint = 0.9 + 0.2 * j(salt + 1);
+      const c = look.stone;
+      const at = pool.add(px, top - 0.05, pz, sx, sy, sz, j(salt + 2) * TAU, lin(c[0] * tint), lin(c[1] * tint), lin(c[2] * tint), veil);
+      pool.x.aSnow[at] = snowed;
+      refs.push([pool, at]);
+    };
+    const wood = terrain === 'forest' || terrain === 'denseForest';
+
+    // A set piece: never on a site, a thing to gather, or a border.
+    let set = null;
+    if (full && border.a === border.b && !on.clear && !frame.poiAt?.(h) && !frame.nodeAt?.(h)) {
+      let roll = j(230);
+      for (const p of mine.pieces) {
+        if (!p.on.includes(terrain)) continue;
+        roll -= p.chance;
+        if (roll < 0) { set = p; break; }
+      }
+    }
+    if (set) {
+      const a = j(231) * TAU;
+      const cs = Math.cos(a);
+      const sn = Math.sin(a);
+      for (const [name, px, pz, sx, sy, sz, turn, c] of set.parts) put(name, x + px * cs - pz * sn, z + px * sn + pz * cs, sx, sy, sz, turn * TAU - a, c, 1);
+    }
+
+    if (wood) {
+      // Woods are thick in some places and thin in others, over several hexes.
+      const thick = smooth(0.3, 0.68, vnoise(x * 0.21 + 40, z * 0.21, 411));
+      const stand = mine.trees[terrain];
+      const n = set ? 2 : Math.max(1, Math.round(stand.n * (terrain === 'denseForest' ? 0.75 + 0.45 * thick : 0.4 + 0.95 * thick)));
+      const count = full ? n : Math.max(1, Math.round(n / 3));
+      for (let k = 0; k < count; k++) {
+        const a = set ? (k + j(10)) * Math.PI : j(10 + k) * TAU;
+        const d = set ? 0.78 : Math.sqrt(j(20 + k)) * 0.8;
+        plant(lookOf(j(30 + k)).trees[terrain].mix, x + Math.cos(a) * d, z + Math.sin(a) * d, 500 + k * 8, full ? 1 : 1.45);
+      }
+    } else if (terrain === 'mountains' || terrain === 'rocky' || (terrain === 'hills' && !set && j(5) > 0.5)) {
+      // As the 2D view: a peak deep in the mountains stands taller, and a lower one stands on the
+      // edge to each known mountain hex to the east and in front, so they close into a range.
+      const big = terrain === 'mountains';
+      const rocks = big ? [[-0.05, 0.05, 1.7]] : terrain === 'rocky' ? (set ? [] : [[-0.2, -0.05, 0.85], [0.28, 0.2, 0.6]]) : [[0.1, 0.05, 0.55]];
+      if (big) {
+        const joined = EDGE_NEIGHBOURS.map(([dq, dr]) => sameGround({ q: h.q + dq, r: h.r + dr }, 'mountains'));
+        rocks[0][2] = 1.35 + 0.14 * joined.filter(Boolean).length + 0.5 * j(6);
+        RIDGE_WAYS.forEach(([way, ox, oy], k) => {
+          if (joined[way]) rocks.push([ox + (j(60 + k) - 0.5) * 0.3, oy + (j(63 + k) - 0.5) * 0.12, 1.0 + 0.7 * j(66 + k)]);
+        });
+        if (full && !joined[1] && !joined[2]) rocks.push([0.38, 0.28, 0.75]);
+      }
+      rocks.forEach(([ox, oy, k], n) => {
+        if (blocked(x + ox, z + oy, 0.55 * k * 0.6)) return;
+        const look = lookOf(j(90 + n));
+        rock(x + ox, z + oy, 0.55 * k, (big ? 0.9 : 0.62) * k, 0.55 * k, look, 70 + n * 3, look.snow > 1 ? 2 : big && k > 1.2 ? look.snow : 0);
+      });
+    }
+
+    if (!wood && !set && (terrain === 'grassland' || terrain === 'hills')) {
+      // Open hexes beside woods take a stray tree or two towards the treeline.
+      const edges = [];
+      for (let e = 0; e < 6; e++) {
+        const nb = { q: h.q + AROUND[e][0], r: h.r + AROUND[e][1] };
+        if (!known(nb)) continue;
+        const nt = terrainAt(nb);
+        if (nt === 'forest' || nt === 'denseForest') edges.push(e);
+      }
+      const within = (tx, tz) => hexNorm(tx - x, tz - z) <= 0.78;
+      if (edges.length && full && j(140) < 0.8) {
+        const count = edges.length >= 2 && j(141) > 0.45 ? 2 : 1;
+        for (let k = 0; k < count; k++) {
+          const [nx, nz] = EDGE_NORM[edges[Math.floor(j(142 + k) * edges.length) % edges.length]];
+          const along = (j(146 + k) - 0.5) * 0.55;
+          const push = 0.38 + 0.34 * j(150 + k);
+          const tx = x + nx * push - nz * along;
+          const tz = z + nz * push + nx * along;
+          if (within(tx, tz)) plant(lookOf(j(154 + k)).trees.forest.mix, tx, tz, 600 + k * 8, 0.85);
+        }
+      } else {
+        const look = lookOf(j(171));
+        const roll = j(170);
+        if (roll < look.lone.chance) {
+          const a = j(172) * TAU;
+          const d = 0.26 + 0.38 * j(173);
+          const tx = x + Math.cos(a) * d;
+          const tz = z + Math.sin(a) * d;
+          if (within(tx, tz)) plant(look.lone.mix, tx, tz, 620, full ? 1 : 1.2);
+        } else if (full && terrain === 'grassland' && roll > 0.91) {
+          const a = j(190) * TAU;
+          const d = 0.22 + 0.38 * j(191);
+          const s = 0.22 + 0.1 * j(192);
+          const px = x + Math.cos(a) * d;
+          const pz = z + Math.sin(a) * d;
+          if (!blocked(px, pz, s * 0.65)) rock(px, pz, s, s * (0.65 + 0.2 * j(193)), s * (0.85 + 0.25 * j(194)), look, 195, look.snow > 1 ? 2 : 0);
+        }
+      }
+    } else if (terrain === 'sand' && full && j(190) > 0.85) {
+      const a = j(191) * TAU;
+      const d = 0.2 + 0.38 * j(192);
+      const s = 0.22 + 0.12 * j(193);
+      const px = x + Math.cos(a) * d;
+      const pz = z + Math.sin(a) * d;
+      if (!blocked(px, pz, s * 0.65)) rock(px, pz, s, s * (0.58 + 0.2 * j(194)), s * (0.85 + 0.25 * j(195)), mine, 196, mine.snow > 1 ? 2 : 0);
+    }
+
+    // The small things, in the country's own patches. (None on Low, fewer on Balanced.)
+    if (!full || prof.landQuality < 1) return;
+    const some = prof.landQuality > 1 ? 1 : 0.6;
+    mine.strew.forEach((s, n) => {
+      if (!s.on.includes(terrain)) return;
+      // (The noise bunches round its middle: stretched, so a patch's share is about that share of the ground.)
+      const v = (vnoise(x * 0.42 + 13 * n, z * 0.42 - 7 * n, 420 + n) - 0.5) * 1.5 + 0.5;
+      let much = smooth(s.patch + 0.12, s.patch - 0.12, v);
+      if (s.shore && AROUND.some(([dq, dr]) => { const nb = { q: h.q + dq, r: h.r + dr }; return known(nb) && !isLand(nb); })) much += s.shore / s.n;
+      const count = Math.round(s.n * much * some * (0.6 + 0.8 * j(240 + n)));
+      const foot = PROPS[s.prop].foot;
+      for (let k = 0; k < count; k++) {
+        const salt = 700 + n * 60 + k * 6;
+        const a = j(salt) * TAU;
+        const d = Math.sqrt(j(salt + 1)) * 0.8;
+        const size = s.size[0] + (s.size[1] - s.size[0]) * j(salt + 2);
+        const px = x + Math.cos(a) * d;
+        const pz = z + Math.sin(a) * d;
+        if (hexNorm(px - x, pz - z) > 0.84 - (s.flat ? size * 0.8 : 0) || blocked(px, pz, size * foot)) continue;
+        const c = s.colours[Math.floor(j(salt + 3) * s.colours.length)];
+        if (s.flat) put(s.prop, px, pz, size, size * s.flat, size * (0.65 + 0.3 * j(salt + 4)), j(salt + 5) * TAU, c, 0.9 + 0.2 * j(salt + 4));
+        else put(s.prop, px, pz, size, size * (0.8 + 0.4 * j(salt + 4)), size, j(salt + 5) * TAU, c, 0.86 + 0.28 * j(salt + 4));
+      }
+    });
   }
 
   /**
@@ -1278,6 +1448,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     return [
       frame.fog?.knownCount ?? 0, frame.weather === 'storm' ? 1 : 0,
       size >= PROP_MIN_SIZE ? 1 : 0, size >= FULL_PROP_SIZE ? 1 : 0,
+      prof.landQuality, frame.inside ? 1 : 0,
     ].join('|');
   }
   const clearingKey = (c) => `${c.at.q},${c.at.r},${c.x.toFixed(2)},${c.z.toFixed(2)},${c.radius}`;
@@ -1290,7 +1461,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       const next = fog.stateAt(entry.h);
       if (next === entry.st) continue;
       entry.st = next;
-      const veil = next === FOG.REMEMBERED ? (entry.isWater ? 0.45 : REMEMBERED_MIX) : 0;
+      const veil = next === FOG.REMEMBERED ? (entry.isWater ? kept.waterVeil : kept.landVeil) : 0;
       for (const [pool, idx] of entry.refs) {
         pool.x.aVeil[idx] = veil;
         touched.add(pool);
@@ -1335,6 +1506,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       key, fog, fogRev, tileAt: frame.tileAt, has,
       cells: new Set(cells.map((h) => fogKey(h.q, h.r))), clearings: new Set(clearings.map(clearingKey)),
       veilMap: built.veilMap, waters: built.waters, isLand: built.isLand,
+      landVeil: frame.inside ? REMEMBERED_MIX : REMEMBERED_LAND, waterVeil: frame.inside ? REMEMBERED_WATER : REMEMBERED_LAND_WATER,
     };
   }
 
@@ -1347,6 +1519,8 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     const out = dist * Math.sqrt(Math.max(0.01, 1 - sq * sq));
     // The eye stands off towards the near edge of the screen, wherever the map is turned.
     camera.position.set(tx + out * view.sa, dist * sq, tz + out * view.ca);
+    U.uEye.value.set(camera.position.x, camera.position.z);
+    U.uLow.value = (Math.sqrt(Math.max(0.01, 1 - sq * sq)) / sq) / (Math.sqrt(1 - TILT_SQUASH * TILT_SQUASH) / TILT_SQUASH);
     camera.lookAt(tx, 0, tz);
     camera.updateMatrixWorld(true);
     // three multiplies projection by the inverse of the camera's place: fold that place in, and the product is the tilted view's matrix.
@@ -1391,6 +1565,11 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   let dayShown = null;
   // How far under ground the frame is (`frame.inside`, 0 … 1): the sun and the sky's light are shut out by so much.
   let inside = 0;
+  // The light of the country the wanderer stands in (countryLook.js): `landNow` follows `landTo` the same way. Null inside.
+  let landTo = null;
+  let landNow = null;
+  let landKey = '';
+  const LAND_EASE = 1.1; // per second
   const DAY_EASE = 2.2; // per second
   const DAY_CUT = 8; // turns
   /** How much of the sky's light is lost fully under ground: a little is left, so the rock keeps its shape. */
@@ -1411,6 +1590,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     U.uWaterQ.value = prof.waterQuality;
     glWeather?.setRainScale(prof.rainScale);
     air.setScale(prof.rainScale);
+    landAir.setScale(prof.rainScale, prof.landQuality > 0);
     cave.setDetail(prof.landQuality > 0 ? 7 : 4);
 
     const shadowOn = prof.shadowSize > 0;
@@ -1445,16 +1625,31 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
   function mood(k, wake) {
     const day = dayLightAt(dayK);
     // The Wake and a storm colour the day's light and scale its strength, so a night stays a night under them.
-    sun.color.setRGB(day.sun[0] / 255, day.sun[1] / 255, day.sun[2] / 255).lerp(WAKE_HIGH.sun, wake * 0.72).lerp(STORM.sun, k);
+    // (The country's light colours the day's first; by night less of it, for the dark has its own.)
+    const land = landNow;
+    const dark = day.night;
+    sun.color.setRGB(day.sun[0] / 255, day.sun[1] / 255, day.sun[2] / 255);
+    if (land) sun.color.lerp(LAND_TINT.setRGB(land.sun[0] / 255, land.sun[1] / 255, land.sun[2] / 255), land.sunK * (1 - 0.55 * dark));
+    sun.color.lerp(WAKE_HIGH.sun, wake * 0.72).lerp(STORM.sun, k);
     sun.intensity = day.power * (1 + (WAKE_HIGH.power / CALM.power - 1) * wake * 0.7) * (1 + (STORM.power / CALM.power - 1) * k);
-    hemi.color.setRGB(day.sky[0] / 255, day.sky[1] / 255, day.sky[2] / 255).lerp(WAKE_HIGH.sky, wake * 0.75).lerp(STORM.sky, k * (1 - 0.6 * day.night));
-    hemi.intensity = day.hemi * (1 - INSIDE_SKY * inside);
+    if (land) sun.intensity *= 1 + (land.power - 1) * (1 - 0.6 * dark);
+    hemi.color.setRGB(day.sky[0] / 255, day.sky[1] / 255, day.sky[2] / 255);
+    if (land) hemi.color.lerp(LAND_TINT.setRGB(land.sky[0] / 255, land.sky[1] / 255, land.sky[2] / 255), land.skyK * (1 - 0.45 * dark));
+    hemi.color.lerp(WAKE_HIGH.sky, wake * 0.75).lerp(STORM.sky, k * (1 - 0.6 * day.night));
+    hemi.intensity = day.hemi * (1 - INSIDE_SKY * inside) * (land ? land.hemi * (1 + 0.2 * dark) : 1);
     // Inside, what is left of the sky's light takes the place's grade: cold in a cave, warm in a ruin.
     const grade = inside > 0 ? air.set : null;
     if (grade) {
       hemi.color.lerp(GRADE_SKY.setRGB(...grade.sky), grade.grade);
       hemi.groundColor.copy(HEMI_GROUND).lerp(GRADE_SKY.setRGB(...grade.ground), grade.grade);
     } else hemi.groundColor.copy(HEMI_GROUND);
+    if (land) {
+      hemi.groundColor.lerp(LAND_TINT.setRGB(land.low[0] / 255, land.low[1] / 255, land.low[2] / 255), land.lowK);
+      // What is out of sight sinks into the country's own murk, darker by night.
+      const deepen = 1 - 0.45 * dark;
+      U.uBg.value.setRGB(lin(land.bg[0] * deepen), lin(land.bg[1] * deepen), lin(land.bg[2] * deepen));
+      U.uMurk.value.set(land.bg[0] / 255, land.bg[1] / 255, land.bg[2] / 255);
+    }
     fillLight.intensity = day.fill * (1 - inside);
     sun.intensity *= 1 - inside;
     // (No sun finds its way into a cave: the lantern is the light.)
@@ -1493,6 +1688,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
       dayK += (dayTarget - dayK) * (1 - Math.exp(-dt * DAY_EASE));
       if (Math.abs(dayTarget - dayK) < 0.004) dayK = dayTarget;
     }
+    if (landTo && landNow) easeLight(landNow, landTo, motion && stormAt !== null ? 1 - Math.exp(-Math.min(0.25, Math.max(0, t - stormAt)) * LAND_EASE) : 1);
     stormAt = t;
     const day = mood(stormK, wakeK);
     waterClock += motion && waterAt !== null ? Math.min(0.25, Math.max(0, t - waterAt)) * (1 + 1.4 * stormK) : 0;
@@ -1500,6 +1696,7 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     U.uTime.value = time;
     figures.tick(time);
     air.tick(time, day);
+    landAir.tick(time, landNow);
     U.uWaterTime.value = waterClock;
     if (!full && renderer.shadowMap.enabled && prof.shadowAmbientEvery > 0) {
       ambientTick += 1;
@@ -1525,6 +1722,36 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     if (glWeather && weatherState) glWeather.render(renderer, pxW, pxH, t, weatherState);
   }
 
+  /** Who the trees give way to (`PARTING`): the wanderer, then enemies in sight, the nearest first (those drawn with a ghost; in a fight, all in it). */
+  function part(list, fight) {
+    const me = list.find((f) => f.key === 'player');
+    const far = (f) => (me ? Math.hypot(f.x - me.x, f.z - me.z) : 0);
+    const about = list.filter((f) => (f.ghost || fight) && f !== me).sort((a, b) => far(a) - far(b));
+    if (me) about.unshift(me);
+    U.uParted.value.forEach((p, i) => { const f = about[i]; if (f) p.set(f.x, f.z, fight ? 1.25 : f === me ? 1 : 0.8); else p.set(0, 0, 0); });
+  }
+
+  let standing = null;
+  /**
+   * The country the wanderer stands in (in a fight, the one it is fought in), or null inside; and sets the light
+   * to ease towards: worked out again when they have moved or more of the land is known.
+   */
+  function standsIn(frame) {
+    if (inside) { landTo = null; landNow = null; landKey = ''; return null; }
+    const at = frame.player ?? HERE;
+    const key = `${at.q},${at.r},${frame.fog?.knownCount ?? frame.tileAt(at)?.country}`;
+    if (key === landKey) return standing;
+    landKey = key;
+    const has = frame.has ?? (() => true);
+    const spot = { q: 0, r: 0 };
+    const got = lightAt(at, (q, r) => {
+      spot.q = q; spot.r = r;
+      return has(spot) && (!frame.fog || frame.fog.stateAt(spot) !== FOG.UNKNOWN) ? countryIndex(frame.tileAt(spot).country) : -1;
+    });
+    if (got) { standing = got.id; landTo = got.light; landNow ??= structuredClone(got.light); }
+    return standing;
+  }
+
   /**
    * A full repaint: the frame is the one drawGrid and drawTiltGrid take (its view must be a TiltView).
    * @param {number} t seconds
@@ -1546,9 +1773,12 @@ export function createGlTerrain(top, { motion = true, onRestore = () => {}, qual
     U.uDetail.value = Math.max(0, Math.min(1, (view.size - 14) / 14));
     aim(view);
     U.uBg.value.copy(inside ? BG_INSIDE : BG_LAND);
+    U.uFaded.value = inside ? 0 : 1;
+    part(frame.figures ?? [], !!frame.bare);
+    landAir.fill(standsIn(frame), frame, renderer.getPixelRatio());
     terrain(frame);
     cave.fill(frame);
-    figures.fill(frame.figures ?? [], frame.lamp ?? null);
+    figures.fill(frame.figures ?? [], frame.lamp ?? null, inside ? REMEMBERED_MIX : REMEMBERED_LAND);
     air.fill(frame, figures.lights(), renderer.getPixelRatio());
     if (renderer.shadowMap.enabled) {
       renderer.shadowMap.needsUpdate = true;

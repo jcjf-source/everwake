@@ -10,7 +10,7 @@ import { decideTap } from '../src/ui/moveIntent.js';
 import * as text from '../src/ui/travelText.js';
 import { fitView, hexToScreen, visibleHexes } from '../src/render/gridView.js';
 import { drawGrid, REMEMBERED_VEIL, WALKED_DEBUG_FILL } from '../src/render/gridRenderer.js';
-import { TERRAIN_PALETTE } from '../src/render/terrainStyle.js';
+import { tileFill } from '../src/render/terrainStyle.js';
 import { asciiWorld } from './helpers/asciiMap.js';
 
 const ORIGIN = hex(0, 0);
@@ -315,7 +315,8 @@ test('renderer: unknown hexes are not drawn, remembered hexes are veiled, landma
     const hit = cells.find((h) => { const c = hexToScreen(view, h); return Math.abs(c.x + corner0.x - p.x) < 1e-6 && Math.abs(c.y + corner0.y - p.y) < 1e-6; });
     return hit ? hexKey(hit) : null;
   };
-  const terrainDrawn = new Set(rec.fills.filter((f) => TERRAIN_PALETTE.includes(f.style)).flatMap((f) => f.starts.map(centreKey)));
+  const grounds = new Set(cells.filter(world.has).map((h) => tileFill(world.tileAt(h))));
+  const terrainDrawn = new Set(rec.fills.filter((f) => grounds.has(f.style)).flatMap((f) => f.starts.map(centreKey)));
   const veiled = new Set(rec.fills.filter((f) => f.style === REMEMBERED_VEIL).flatMap((f) => f.starts.map(centreKey)));
   const onScreen = (s) => cells.filter((h) => m.stateAt(h) === s).map(hexKey);
   assert.deepEqual(terrainDrawn, new Set([...onScreen(FOG.VISIBLE), ...onScreen(FOG.REMEMBERED)]), 'terrain drawn for known hexes only');

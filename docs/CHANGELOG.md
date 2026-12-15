@@ -5,6 +5,14 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### Seven countries that look like seven countries
+- **Each country has its own ground, trees, light and air** (`src/render/countryLook.js`). Greenwood: rich greens, oaks, flowers, fireflies at night. Emberwood: red, orange and gold crowns, birches, leaf-strewn ground and falling leaves in low gold light. Drownmoor: black pools, dead trees, reeds, moss, mist and pale lights. Barrowdowns: heather and pale grass, bent trees, standing stones, long mounds, streaks of wind. Ashlands: charcoal ground cracked with embers, burnt trunks, vents, ash and sparks. Palereach: snow, laden pines, ice on the water, drifting snow. Gloamwood: giant glowing mushrooms, specks of light in the ground, spores, violet dusk all day.
+- **The light turns as you cross.** It follows the country you stand in and the known ground round you, and eases; the day, the storm and the Wake's mood still act on top. Ground colours run into one another over a hex or two. Ground not yet seen gives nothing away, its country included.
+- **Remembered ground keeps more of its colour** (`REMEMBERED_LAND`), and is still plainly dimmer than ground in sight. Inside, nothing changed.
+- **Trees give way:** one that would stand between the eye and the wanderer, or an enemy in sight, is drawn small, on the map and in a fight.
+- Fights show the country they are fought in. The 2D view and the Map use the countries' ground colours too.
+- **Tools:** `wilds.mjs --turn N`, `--query`, `--still`; `battle-shot.mjs --at q,r --turn N`.
+
 ### A full pouch offers a swap
 - **A charged card found with the pouch full is no longer simply left.** "Your pouch is full" shows the new card over the ones you carry: swap one out for it, or leave it. It takes no turn, works for every source (picks, scenes, fights, finds) on the map and inside, and a reload comes back to it. A card swapped out is gone for good.
 - A pick's charged card now says that you choose what to leave for it.
