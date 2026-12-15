@@ -41,6 +41,23 @@ export function waitingCard() {
   };
 }
 
+/** The card once you have gone on from the arrival: the place itself, and the expedition to come. */
+export function homeCard(next) {
+  return { kicker: `Before expedition ${next}`, title: 'The sanctuary' };
+}
+
+/**
+ * What is said while the place answers a return (ui/sanctuaryPanel.js runRite): the insight banked, and a
+ * station uncovered (a stone lit is ui/sagaText.js kindleCard). `ms`: how long each part is held, unless hurried.
+ */
+export const RITE = Object.freeze({
+  ms: Object.freeze({ bank: 2600, stone: 3000, station: 3000 }),
+  banked: (n) => ({ kicker: 'Banked', title: `+${n} insight`, line: 'What you learned out there rises into the stone. It is yours for good.' }),
+  uncovered: (id) => (id === 'workbench'
+    ? { kicker: 'Uncovered', title: 'The workbench', line: 'What you carry home can be made into tools that last, and cards for your pouch.' }
+    : { kicker: 'Uncovered', title: 'The armoury', line: 'Gear, relics and what you have mastered are kept here between expeditions.' }),
+});
+
 /**
  * What a station's button says under its name. `v` is the sanctuary's view
  * (main.js), `ready` the counts ui/sanctuaryPanel.js keeps for the badges.

@@ -558,8 +558,8 @@ async function verifyBattle(name, mobile = false) {
 
 /**
  * A new world: with no save the menu's way in is New world, which opens the new-world screen (the wanderer, and
- * the seed locked until Edit). A cloak and a background are chosen there, and Set out crosses straight into the
- * Outer Wilds (black, the words, the map; not the sanctuary), and the pack shows the gift.
+ * the seed locked until Edit). A cloak and a background are chosen there, and Set out tells the opening and crosses
+ * straight into the Outer Wilds (black, the words, the map; not the sanctuary), and the pack shows the gift.
  */
 async function verifyWanderer(name) {
   await s.send('Storage.clearDataForOrigin', { origin: new URL(s.appUrl).origin, storageTypes: 'local_storage' });
@@ -591,14 +591,27 @@ async function verifyWanderer(name) {
     'a cloak and a background are chosen on the new-world screen');
   await shot(`${name}-wanderer`);
   await clickEl('#newworld-go');
+  // The first world a player begins opens with a few lines over the sanctuary at night (ui/prologue.js): a tap
+  // moves on, Skip ends it, and the crossing comes down over it.
+  const line = () => text('prologue-line');
+  check(await until(async () => (await isOpen('prologue')) && (await line()) === 'The land sleeps. It has slept since before anyone kept count.', 3000), `the first new world opens with the opening: "${await line()}"`);
+  check(await ev(`document.activeElement?.id !== 'prologue-skip' && !document.getElementById('crossing-veil').open`), 'nothing is focused with a ring, and the dark has not come down yet');
+  await s.wait(900);
+  await shot(`${name}-opening`);
+  const mid = await ev(`({ x: innerWidth / 2, y: innerHeight / 2 })`);
+  await s.tap(mid.x, mid.y, false);
+  check(await until(async () => (await line()).startsWith('Now it stirs.'), 2000), `a tap moves it on: "${await line()}"`);
+  await clickEl('#prologue-skip');
   check(await until(() => ev(`document.getElementById('crossing-veil').open && document.getElementById('crossing-veil').dataset.phase === 'words'`), 4000)
     && (await text('crossing-words')) === 'Entering the Outer Wilds', `Set out fades to black and says where: "${await text('crossing-words')}"`);
   await shot(`${name}-crossing`);
-  check(await ev(`!document.getElementById('newworld-dialog').open && !document.getElementById('start-dialog').open`), 'the new-world screen and the menu are gone behind the black');
+  check(await ev(`!document.getElementById('newworld-dialog').open && !document.getElementById('start-dialog').open && !document.getElementById('prologue').open`), 'the new-world screen, the menu and the opening are gone behind the black');
+  check((await ev(`document.querySelector('#crossing-veil .crossing__kicker').textContent`)) === 'Expedition 1', 'and the dark says which expedition this is');
   check(await until(() => ev(`!document.getElementById('crossing-veil').open`), 6000), 'and it fades in on the map');
   check(!(await isOpen('sanctuary-dialog')) && (await text('seed-text')) === SEED, `out in the world, not at the sanctuary, in world "${await text('seed-text')}"`);
   check((await playerState())?.turn === 0, 'no time has passed');
   // A new world's goal (ui/worldFx.js GOAL_MOMENT): over the map once the wanderer is chosen, and in the readout.
+  // (The opening was skipped before it said so, so the map says it.)
   const goal = () => ev(`document.getElementById('moment').hidden ? null : document.querySelector('#moment .moment__title').textContent`);
   check(await until(async () => (await goal()) === 'Find the way down', 3000), `a new world is told its goal over the map: "${await goal()}"`);
   check((await text('selection-readout')) === 'Find the way down', `and in the readout: "${await text('selection-readout')}"`);
@@ -689,8 +702,9 @@ async function verifyReturn(name) {
   check(projects === 8, `the Workshop lists 8 projects (${projects})`);
   // Let the screen's entrance finish first: a tap mid-animation lands where the tab is not yet.
   await ev(`Promise.all(document.getElementById('sanctuary-dialog').getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished)).then(() => true, () => true)`);
-  check(await ev(`document.getElementById('sanctuary-dialog').dataset.view === 'stones' && !document.getElementById('sanctuary-arrival').hidden`), 'the sanctuary opens on the stones, with the arrival card');
+  check(await ev(`document.getElementById('sanctuary-dialog').dataset.view === 'stones' && !document.getElementById('sanctuary-arrival').hidden && document.getElementById('sanctuary-dialog').dataset.stage === 'arrival'`), 'the sanctuary opens on the stones, with the arrival card');
   await clickEl('#station-workbench');
+  check(await ev(`document.getElementById('sanctuary-dialog').dataset.stage === 'home'`), 'opening a station settles the arrival at once: nothing is waited for');
   check(await ev(`!document.getElementById('panel-workshop').hidden && document.getElementById('panel-report').hidden && !document.getElementById('sanctuary-station').hidden`), 'the workbench opens the workshop at the side');
   await clickEl('#research-list button[data-key="research:rope"]');
   check(await until(async () => (await text('workshop-tools')) === 'Tools: Climbing rope'), `researching the rope makes it a tool: "${await text('workshop-tools')}"`);
@@ -705,6 +719,57 @@ async function verifyReturn(name) {
   check((await text('clock-status')).includes('Expedition 2'), `expedition 2 is under way: "${await text('clock-status')}"`);
   const told = await ev(`document.getElementById('moment').hidden ? null : document.querySelector('#moment .moment__title').textContent`);
   check(told === 'Expedition 2', `setting out is given its title over the map: "${told}"`);
+}
+
+/**
+ * Coming home as a newcomer sees it (teaching on, `teach=1`: nothing seen yet): the arrival card with Continue,
+ * the workbench and armoury still in shadow, then the rite (the Hearth-stone is lit; a tap moves it on), then
+ * home, with the stones counted, a light on the one thing to do next, and the road ahead at the gate.
+ */
+async function verifyHomecoming(name) {
+  const g = createGame(world);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  turns.perform(g, { type: 'move', to: hexNeighbors(world.sanctuary).find((x) => world.isWalkable(x)) });
+  g.player.inventory.items.wood = 6;
+  await s.openSave(SLOT.SAVE_KEY, serializeGame(g), { url: `${s.appUrl}?seed=${SEED}&view=${VIEW}&teach=1` });
+  const btn = await ev(`[...document.querySelectorAll('#context-actions button.hud-button--return')][0]?.dataset.index ?? null`);
+  if (btn === null) { fail('no Return button on sanctuary ground (homecoming)'); return; }
+  await clickEl(`#context-actions button[data-index="${btn}"]`);
+  check(await until(() => isOpen('sanctuary-dialog')), 'Return opens the sanctuary screen');
+  const stage = () => ev(`document.getElementById('sanctuary-dialog').dataset.stage`);
+  const home = (await ev(`(() => {
+    const d = document.getElementById('sanctuary-dialog');
+    return { stage: d.dataset.stage, voice: document.getElementById('arrival-voice').textContent, bench: document.getElementById('station-workbench').hidden,
+      armoury: document.getElementById('station-armoury').hidden, shade: !!d.querySelector('.ss-shade.is-down[data-shade="workbench"]'),
+      lit: d.querySelectorAll('.ss-stone-mark.is-lit').length, marks: d.querySelectorAll('.ss-stone-mark').length };
+  })()`));
+  check(home.stage === 'arrival' && home.voice.startsWith('The fire is still burning'), `a first return arrives with the place’s own line: "${home.voice}" (${home.stage})`);
+  check(home.bench && home.armoury && home.shade, 'the workbench and the armoury are not yet uncovered: no button, and in shadow');
+  check(home.marks >= 3 && home.lit === 0, `the ring’s stones are cut and dark until the rite (${home.lit} of ${home.marks} lit)`);
+  await ev(`Promise.all(document.getElementById('sanctuary-dialog').getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished)).then(() => true, () => true)`);
+  await shot(`${name}-home-arrival`);
+  await clickEl('#arrival-dismiss');
+  check(await until(async () => (await stage()) === 'rite' && (await text('rite-title')) === 'The Hearth-stone', 6000), `Continue starts the rite, and the Hearth-stone is lit: "${await text('rite-title')}" (${await stage()})`);
+  check(await ev(`!!document.querySelector('.ss-stone-mark.is-lit[data-stone="home"]') && getComputedStyle(document.getElementById('sanctuary-stations')).visibility === 'hidden'`), 'its mark burns in the scene, and the stations step back meanwhile');
+  await s.wait(700);
+  await shot(`${name}-home-rite`);
+  const mid = await ev(`({ x: innerWidth / 2, y: innerHeight / 2 })`);
+  await s.tap(mid.x, mid.y, false);
+  check(await until(async () => (await stage()) === 'home', 3000), 'a tap moves it on, and it is home');
+  const after = await ev(`(() => ({ saga: document.getElementById('saga-text').textContent, go: document.getElementById('arrival-go-text').textContent,
+    next: [...document.querySelectorAll('.station.is-next')].map((b) => b.id), title: document.getElementById('report-title').textContent,
+    setOut: document.getElementById('set-out').classList.contains('is-next') }))()`);
+  check(after.title === 'The sanctuary' && after.saga === '1 of 6 stones lit', `the card is the place, with the stones counted: "${after.title}", "${after.saga}"`);
+  check(after.next.length === 1 && after.go.length > 0, `one station carries the light, and the card says why: ${after.next.join(', ')} "${after.go}"`);
+  await shot(`${name}-home`);
+  await clickEl('#arrival-saga');
+  const road = await ev(`[...document.querySelectorAll('#road-list .road-row')].map((li) => li.dataset.state).join(',')`);
+  check(road === 'lit,next,dark,dark,dark,dark' && (await ev(`!document.getElementById('panel-gate').hidden`)), `the stones’ strip opens the gate’s road ahead: ${road}`);
+  await shot(`${name}-home-road`);
+  await clickEl('#gate-set-out');
+  check(await until(() => ev(`document.getElementById('crossing-veil').open && document.getElementById('crossing-veil').dataset.phase === 'words'`), 4000)
+    && /^The Blade-stone is dark\./.test(await ev(`document.querySelector('#crossing-veil .crossing__sub').textContent`)), 'setting out names the next stone to light');
+  await until(async () => !(await isOpen('crossing-veil')), 8000);
 }
 
 try {
@@ -735,6 +800,8 @@ try {
     await verifyWanderer(cfg.name);
     console.log('  -- return and set out');
     await verifyReturn(cfg.name);
+    console.log('  -- coming home');
+    await verifyHomecoming(cfg.name);
     const errs = logs.filter((l) => /EXC|error|warn/i.test(l));
     check(errs.length === 0, `console clean ${errs.join(' | ')}`);
     check(await ev(`document.getElementById('error-panel').hidden`), 'error panel hidden');

@@ -182,6 +182,17 @@ Sanctuary A from the pack and sanctuary mockups.
 - [ ] Painted art: one sanctuary scene with each built tool as its own layer, and a close painting per station (the vector art is a stand-in)
 - [ ] Play it by hand on a phone and a desktop: are the stations found, is the arrival card enough before the hearth?
 
+## The opening, and a sanctuary that keeps count (2026-12-15)
+Asked for by the owner: the start and the sanctuary were bland beside the rest; make them engaging, introduce things slowly, epic and RPG in feel.
+- [x] The opening of a new world: five beats over the sanctuary at night, once per player, skippable
+- [x] The ring's six stones (`systems/saga.js`), read from quests and keepers; marks in the scene, a strip on the card, the road ahead at the gate
+- [x] Coming home in three parts (arrival, rite, home); the place's voice; one thing to do next, with a light on it
+- [x] Stations one a visit, in shadow until uncovered; setting out names the expedition and the next stone
+- [x] A moving hearth that grows with the Ledger, fireflies, colour returning after a fall
+- [ ] Play it by hand on a real phone: the rite's pace, whether Continue is found, whether one station a visit feels slow by the third return
+- [ ] Not done: sound of its own for the opening and the kindling (it borrows `upgrade`, `kept`, `open`); lords' trophies, Hearts and lore shown in the scene; the opening for a short landscape phone was only looked at, not tuned
+- [ ] Known from before and not touched: on a short landscape phone the stores bar still lies over the Insight stone's label (UI pass 3, item 6)
+
 ## Heartfall: anomalies reworked (2026-12-11)
 Research, six concepts, a five-judge vote and mockups: `tools/browser/mockups/anomalies-rework/index.html`. Heartfall won on every card.
 - [x] Hearts, the lift, waking ground, the Hound loosed, endings (home, remains), the sanctuary's socket and the four powers; saves 42

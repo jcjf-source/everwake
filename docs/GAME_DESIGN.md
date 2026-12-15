@@ -127,6 +127,9 @@ The detailed rules, their numbers and the build order are in [`EXPLORATION_REWOR
 - A safe starting point and return destination: its ward raises no Wake, and enemies don't enter it.
 - Between expeditions the sanctuary screen shows the last report, insight and upgrades, and a **Prepare** section: craft charged cards from known blueprints with materials carried home, or drop a card to make room. Then set out.
 - **Set out from:** the sanctuary, or any attuned waystone.
+- **The ring of stones** keeps count of how far a world has come. Six stones each carry a mark, dark until its deed is done: the Hearth-stone (come home before the Wake breaks), the Blade-stone (beat a site's guard), the three Seals (the keepers of the stair's seals) and the Way Down (the Stair-warden). They give nothing; they are the long road, in sight every time you come home, and the gate lists them as the road ahead.
+- **Coming home** is an arrival (how it went, in the place's own voice), a short rite (insight banked rises into the great stone, stones newly lit are named, a station is uncovered) and then home, where one thing to do next is pointed out. Stations are uncovered one a visit, none on the first.
+- **The opening:** a player's first world begins with five short beats over the sanctuary at night, ending on the goal. It tells only what the first day shows; the lore still holds back.
 - The **Workshop**: research projects and studies (see Death and permanent progression).
 
 ## Interface and visual direction
