@@ -6,7 +6,7 @@
  * every action goes through the real turn pipeline, so the sim plays the
  * game as it is. Deterministic: no randomness of its own.
  */
-import { insideLayout, chambersOf } from '../../src/systems/interior.js';
+import { insideLayout, chambersOf, collapseOf, isWalkedInto } from '../../src/systems/interior.js';
 import { findPath } from '../../src/world/pathfinding.js';
 import { DIRECTIONS, hexDistance, hexEquals, hexKey, hexNeighbor } from '../../src/world/hex.js';
 import { TERRAIN } from '../../src/data/terrain.js';
@@ -407,6 +407,8 @@ export function createExplorer(strategy, { goal = null } = {}) {
   function next(game) {
     const x = game.expedition;
     const here = game.player.position;
+    // A place coming down about the wanderer (systems/collapse.js): out first, before gear or a heal (each a turn, so a ring).
+    if (game.interior && collapseOf(game)?.falling) return interiorChoice(game);
     const gear = better(game);
     if (gear) return gear;
     const h = heal(game);
@@ -438,8 +440,10 @@ export function createExplorer(strategy, { goal = null } = {}) {
       // (Not a waystone or the pass: `skippedSite`.)
       // Nor a held site whose guard reads beyond it, or dangerous while it is hurt (systems/threat.js).
       const hurt = game.player.health < 0.7 * game.player.maxHealth;
+      // Nor a place walked into while it would only turn round at the mouth (interiorChoice): going in and out again for ever.
+      const tooHurtInside = (at) => game.player.health < 0.6 * game.player.maxHealth && isWalkedInto(game, game.world.poiAt(at));
       // (The keep it set out for is fought for whatever its keeper reads, in good health: `campaignGoal`.)
-      const poi = interactOptions(game).find((o) => !skippedSite(game, o.at, goal) && (goal?.kind === 'keep' && hexEquals(o.at, goal.at) ? !hurt
+      const poi = interactOptions(game).find((o) => !skippedSite(game, o.at, goal) && !tooHurtInside(o.at) && (goal?.kind === 'keep' && hexEquals(o.at, goal.at) ? !hurt
         : !(o.guard && (o.guard.threat === 'beyond' || (hurt && o.guard.threat === 'dangerous')))));
       if (poi) {
         if (goal && hexEquals(poi.at, goal.at)) { goal = null; path = []; }
@@ -527,8 +531,18 @@ export function interiorChoice(game) {
   const from = game.interior.position;
   const costOf = (h) => (layout.isWalkable(h) ? 1 : Infinity);
   const wayTo = (to) => findPath(from, to, { costOf }).path;
+  // The place coming down (systems/collapse.js): straight for the mouth, never deeper.
+  if (collapseOf(game)?.falling) {
+    const out = wayTo(layout.mouth);
+    if (out.length > 1) return { type: 'interiorMove', to: out[1] };
+    // Cut off from the mouth: wait for it (being caught throws the wanderer clear).
+    return hexEquals(from, layout.mouth) ? { type: 'interiorLeave' } : { type: 'wait' };
+  }
   const on = game.player.health >= 0.6 * game.player.maxHealth
-    ? chambersOf(game).filter((c) => !c.opened).map((c) => wayTo(c.at)).sort((a, b) => a.length - b.length)[0] : null;
+    // (A chamber part-buried by a fall that has stopped is walked to by what still stands of it; one buried whole is lost.)
+    ? chambersOf(game).filter((c) => !c.opened && !c.lost)
+      .map((c) => (layout.isWalkable(c.at) ? [c.at] : c.hexes.filter(layout.isWalkable)).map(wayTo).filter((p) => p.length > 1).sort((a, b) => a.length - b.length)[0])
+      .filter(Boolean).sort((a, b) => a.length - b.length)[0] : null;
   const way = on ?? wayTo(layout.mouth);
   return way.length > 1 ? { type: 'interiorMove', to: way[1] } : { type: 'interiorLeave' };
 }

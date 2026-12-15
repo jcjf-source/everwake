@@ -162,6 +162,12 @@
  *    cards count in a turn; `keepMore`: End turn may keep that many more,
  *    and they don't take the place of a card drawn.
  *
+ * **The terms of a fight inside** (data/battleModifiers.js; no relic or
+ * gear gives them): `heldBack`, only the foremost standing enemy acts:
+ * each one behind it shows "held back" (a wait named `heldBack`), does
+ * nothing, and its pattern waits; `loudMore`, each loud card adds that
+ * many times its noise again.
+ *
  * **Kindled cards** (`kindled: { glow, …overrides }`, data/battleCards.js):
  * a hand card played with that much Glow spends it and plays with the
  * overrides (`battleGlow`, `why: 'kindle'`), unless the action says
@@ -386,6 +392,8 @@ const sleepless = (type) => !!(ENEMY_TYPES[type].hunter || ENEMY_TYPES[type].gua
 const fresh = () => ({ block: 0, turns: 0, rage: 0, bleed: 0, exposed: 0, staggered: 0, burn: 0, lulled: 0, fury: 0, struck: 0, intent: null });
 /** What an enemy shows while it sleeps. */
 const ASLEEP = Object.freeze({ kind: 'wait', name: 'asleep' });
+/** What an enemy behind the foremost shows in a narrow place (rule `heldBack`): it can't reach you, and its pattern waits. */
+const HELD_BACK = Object.freeze({ kind: 'wait', name: 'heldBack' });
 /** Nothing held over for next turn. */
 const noNext = () => ({ energy: 0, draw: 0, block: 0 });
 const MAX_NOISE = 999;
@@ -568,6 +576,8 @@ function buildBattle(state) {
   function intentOf(e) {
     const def = ENEMY_TYPES[e.type];
     if (e.lulled > 0) return { ...ASLEEP };
+    // In a narrow place (rule `heldBack`, data/battleModifiers.js) only the foremost standing enemy can reach you.
+    if (rules.heldBack > 0 && living()[0] !== e) return { ...HELD_BACK };
     const pattern = patternOf(def, e.health, e.maxHealth);
     const step = pattern[e.turns % pattern.length];
     if (def.hurtGuard && e.health * 2 < e.maxHealth && hashInts(seed, turn, e.id, 9) % 3 === 0) return { kind: 'guard', block: def.hurtGuard };
@@ -857,6 +867,8 @@ function buildBattle(state) {
       return [{ type: 'battleEnemyWait', id: e.id, enemy: e.type, name: 'asleep' }];
     }
     const it = e.intent;
+    // Held back behind the foremost: nothing happens, and its pattern waits for it.
+    if (it.kind === 'wait' && it.name === HELD_BACK.name) return [{ type: 'battleEnemyWait', id: e.id, enemy: e.type, name: HELD_BACK.name }];
     e.turns = Math.min(MAX_TURNS, e.turns + 1);
     const head = { id: e.id, enemy: e.type, ...(it.name ? { name: it.name } : {}) };
     switch (it.kind) {
@@ -1132,7 +1144,8 @@ function buildBattle(state) {
       const baseLoud = Math.max(0, c.loud - (c.attack?.spell || c.school === 'magic' ? rules.spellHush : 0));
       // A hushed elite (data/elites.js): while it stands, the land hears twice as much.
       const hush = living().find((e) => e.affixes.includes('hushed'));
-      const loud = baseLoud * (hush ? AFFIXES.hushed.noise : 1);
+      // Under a vault (rule `loudMore`, data/battleModifiers.js) each loud card is that many times louder again.
+      const loud = baseLoud * (hush ? AFFIXES.hushed.noise : 1) * (1 + rules.loudMore);
       if (loud > 0) {
         noise = Math.min(MAX_NOISE, noise + loud);
         // (`hushed`: the enemy that made it louder, so the scene can say so.)

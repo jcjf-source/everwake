@@ -341,7 +341,7 @@ export function interiorFigures(scene, { groundY, stateAt }) {
     out.push({
       key: 'interiorArch', x: c.x, y: groundY(layout.mouth), z: c.z + 0.5, turn: 0,
       veil: veilOf(layout.mouth), lit: 0.9, bright: 1, ghost: false,
-      light: { color: 0xcce2ee, power: 1.1, reach: 1.9, y: 0.5 },
+      light: { color: 0xcce2ee, power: 1.1, reach: 1.9, y: 0.5, pulse: 'steady' },
     });
   }
 
@@ -368,6 +368,8 @@ export function interiorFigures(scene, { groundY, stateAt }) {
     const y = groundY(ch.at);
     const veil = veilOf(ch.at);
     const open = !!ch.opened;
+    // How its light lives (glFigures.js): a heart not yet opened beats; fires flicker, crystals and stones breathe.
+    const beat = (pulse) => (ch.heart && !open ? 'heart' : pulse);
     const tell = ch.tell ?? (isRuin ? 'brazier' : 'crystal');
     const x = c.x;
     const z = c.z - 0.34;
@@ -376,27 +378,27 @@ export function interiorFigures(scene, { groundY, stateAt }) {
     } else if (tell === 'chest') {
       out.push({
         key: open ? 'chestOpen' : 'chest', x, y, z, turn: 0, veil, lit: open ? 0 : 0.75, bright: open ? 0.6 : 1, ghost: false, scale: 0.9,
-        ...(open ? {} : { light: { color: 0xf0c870, power: ch.heart ? 1.8 : 1.1, reach: ch.heart ? 2.4 : 1.7, y: 0.3 } }),
+        ...(open ? {} : { light: { color: 0xf0c870, power: ch.heart ? 1.8 : 1.1, reach: ch.heart ? 2.4 : 1.7, y: 0.3, pulse: beat('breathe') } }),
       });
     } else if (tell === 'camp') {
       out.push({
         key: 'camp', x, y, z, turn: 0, veil, lit: open ? 0.2 : 0.85, bright: open ? 0.65 : 1, ghost: false, scale: 0.85,
-        ...(open ? {} : { light: { color: 0xffa652, power: 1.2, reach: 2.0, y: 0.35 } }),
+        ...(open ? {} : { light: { color: 0xffa652, power: 1.2, reach: 2.0, y: 0.35, pulse: beat('fire') } }),
       });
     } else if (tell === 'altar') {
       out.push({
         key: 'interiorAltar', x, y, z, turn: 0, veil, lit: open ? 0.15 : 1, bright: open ? 0.65 : 1, ghost: false, scale: ch.heart ? 1.12 : 0.92,
-        ...(open ? {} : { light: { color: ch.heart ? 0xf2d07c : 0xaadcd4, power: ch.heart ? 2.1 : 1.4, reach: ch.heart ? 2.8 : 2.1, y: 0.5 } }),
+        ...(open ? {} : { light: { color: ch.heart ? 0xf2d07c : 0xaadcd4, power: ch.heart ? 2.1 : 1.4, reach: ch.heart ? 2.8 : 2.1, y: 0.5, pulse: beat('breathe') } }),
       });
     } else if (tell === 'brazier') {
       out.push({
         key: 'ruinBrazier', x, y, z, turn: 0, veil, lit: open ? 0.15 : 1, bright: open ? 0.65 : 1, ghost: false, scale: ch.heart ? 1.08 : 0.92,
-        ...(open ? {} : { light: { color: 0xffae54, power: 1.6, reach: 2.3, y: 0.55 } }),
+        ...(open ? {} : { light: { color: 0xffae54, power: 1.6, reach: 2.3, y: 0.55, pulse: beat('fire') } }),
       });
     } else {
       out.push({
         key: 'caveCrystal', x, y, z, turn: hashCoords(ch.at.q, ch.at.r, 502) * Math.PI * 2, veil, lit: open ? 0.2 : 1, bright: open ? 0.65 : 1, ghost: false, scale: ch.heart ? 1.15 : 0.92,
-        ...(open ? {} : { light: { color: 0x76e4dc, power: ch.heart ? 2.2 : 1.5, reach: ch.heart ? 2.8 : 2.2, y: 0.42 } }),
+        ...(open ? {} : { light: { color: 0x76e4dc, power: ch.heart ? 2.2 : 1.5, reach: ch.heart ? 2.8 : 2.2, y: 0.42, pulse: beat('breathe') } }),
       });
     }
   }
@@ -415,7 +417,7 @@ export function interiorFigures(scene, { groundY, stateAt }) {
       out.push({
         key, x, y, z, turn: hashCoords(n.at.q, n.at.r, 503) * Math.PI * 2, veil,
         lit: n.claimed ? 1 : 0.12, bright: n.claimed ? 1 : 0.65, ghost: false, scale: 0.9,
-        ...(n.claimed ? { light: { color: isRuin ? 0xffae54 : 0x76e4dc, power: 2.1, reach: 3.0, y: 0.5 } } : {}),
+        ...(n.claimed ? { light: { color: isRuin ? 0xffae54 : 0x76e4dc, power: 2.1, reach: 3.0, y: 0.5, pulse: isRuin ? 'fire' : 'breathe' } } : {}),
       });
     } else if (n.kind === 'note') {
       out.push({ key: 'companyNote', x, y, z, turn: hashCoords(n.at.q, n.at.r, 504) * Math.PI * 2, veil, lit: n.claimed ? 0.1 : 0.75, bright: n.claimed ? 0.65 : 1, ghost: false });

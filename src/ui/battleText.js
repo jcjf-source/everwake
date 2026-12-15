@@ -89,7 +89,7 @@ export function tagNote(tag) {
  * (terrainBattleRules: Ward in the woods, energy on high ground).
  */
 export function battleTermPills(terms = [], ground = {}) {
-  const GOOD = new Set(['asleep', 'readied', 'rubble', 'hallowed']);
+  const GOOD = new Set(['asleep', 'readied', 'rubble', 'hallowed', 'narrow', 'lit']);
   const pills = terms.map((id) => BATTLE_MODIFIERS[id]).filter(Boolean)
     .map((m) => ({ text: m.name, note: `${m.name}: ${m.about}`, good: GOOD.has(m.id) }));
   if (ground.startWard) pills.push({ text: `Cover · Ward ${ground.startWard}`, note: `Cover: the trees give you Ward ${ground.startWard} as the fight starts.`, good: true });
@@ -116,7 +116,7 @@ const ATTACK_VERB = Object.freeze({
 /** What a waiting step looks like when it happens. */
 const WAIT_TEXT = Object.freeze({
   windUp: 'gathers itself to charge', gather: 'gathers itself', channel: 'draws in light', circle: 'circles',
-  parry: 'lowers its guard', coil: 'uncoils', hackles: 'settles', asleep: 'sleeps',
+  parry: 'lowers its guard', coil: 'uncoils', hackles: 'settles', asleep: 'sleeps', heldBack: 'is held back behind the one in front',
 });
 /** What a guarding step is called. */
 const GUARD_VERB = Object.freeze({ coil: 'coils', wheel: 'wheels away', raiseWard: 'raises its ward', knit: 'knits itself closed' });
@@ -388,7 +388,7 @@ export function describeIntent(battle, e) {
       return `${verb}: ${d ? damageText(d) : '?'} damage${it.bleed ? `, and Bleed ${it.bleed} if it gets through` : ''}`;
     }
     case 'wait': {
-      const what = { windUp: 'is gathering itself: it charges next turn', gather: 'is gathering itself: it slams next turn', channel: 'is drawing in light', circle: 'is circling', asleep: 'is asleep: it will do nothing this turn' }[it.name] ?? 'is waiting';
+      const what = { windUp: 'is gathering itself: it charges next turn', gather: 'is gathering itself: it slams next turn', channel: 'is drawing in light', circle: 'is circling', asleep: 'is asleep: it will do nothing this turn', heldBack: 'is held back behind the one in front: it can’t reach you this turn' }[it.name] ?? 'is waiting';
       const also = [it.block ? `will take up ${it.block} block` : '', it.open ? `off balance: each strike on it deals ${it.open} more` : '', it.rage ? `+${it.rage} attack for the rest of the fight` : ''].filter(Boolean);
       return [what, ...also].join(' · ');
     }
@@ -422,7 +422,8 @@ export function coverText(d) {
 export function turnsToAttack(e) {
   const def = ENEMY_TYPES[e.type];
   const pattern = def ? patternOf(def, e.health, e.maxHealth) : [];
-  if (e.intent?.kind === 'attack' || pattern.length === 0) return null;
+  // (Held back in the narrows, it strikes only once it is foremost: no count.)
+  if (e.intent?.kind === 'attack' || e.intent?.name === 'heldBack' || pattern.length === 0) return null;
   for (let d = 1; d <= pattern.length; d++) if (pattern[(e.turns + d) % pattern.length].kind === 'attack') return d;
   return null;
 }
@@ -461,6 +462,7 @@ export function briefIntent(battle, e, narrow = false) {
       }
       case 'wait':
         if (it.name === 'asleep') return 'Asleep';
+        if (it.name === 'heldBack') return 'Held back';
         if (it.open) return `Open +${it.open}`;
         return { windUp: 'Winding up', gather: 'Gathering', channel: 'Drawing light', circle: 'Circling' }[it.name] ?? 'Waiting';
       case 'counter': {
@@ -482,6 +484,7 @@ export function briefIntent(battle, e, narrow = false) {
     }
     case 'wait': {
       if (it.name === 'asleep') return 'Asleep';
+      if (it.name === 'heldBack') return 'Held back';
       const n = turnsToAttack(e);
       const what = { windUp: 'Winding up', gather: 'Gathering itself', channel: 'Drawing in light', circle: 'Circling' }[it.name] ?? 'Waiting';
       if (it.open) return `${what} · takes +${it.open}${it.rage ? ` · +${it.rage} attack` : ''}`;

@@ -282,6 +282,8 @@ export function recordTurn(game, { action, events }) {
       // W13: lore read and anomaly kinds studied earn insight (systems/progression.js).
       case 'loreFound': t.lore = (t.lore ?? 0) + 1; boosted(INSIGHT.lore); break;
       case 'anomalyStudied': t.studied = (t.studied ?? 0) + 1; boosted(INSIGHT.studied); break;
+      // Out of a place ahead of its fall (systems/collapse.js): the last to see it, which counts as one more place explored.
+      case 'collapseEscaped': t.explored += 1; boosted(INSIGHT.explored); break;
       // Insight taken back from your remains (systems/leads.js): banked when this expedition ends, whatever its end.
       case 'remainsRecovered': if (e.insight > 0) t.recovered = (t.recovered ?? 0) + e.insight; break;
       // G12: charged cards found (into the pouch, or left behind when it was full) and blueprints learned.

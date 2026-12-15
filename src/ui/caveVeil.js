@@ -33,6 +33,7 @@ export function createCaveVeil(root, { motion = true } = {}) {
   const kicker = root.querySelector('.cave-veil__kicker');
   const title = root.querySelector('.cave-veil__title');
   const line = root.querySelector('.cave-veil__line');
+  const depth = root.querySelector('.cave-veil__depth');
   const t = () => ((typeof motion === 'function' ? motion() : motion) ? TIMES : STILL);
   let skip = null;
   let run = 0; // each showing has a number: a later one takes the veil from an earlier one's timers
@@ -75,7 +76,8 @@ export function createCaveVeil(root, { motion = true } = {}) {
     },
     /**
      * The way in, from black: the name card, held, then the dark opens from the lantern.
-     * @param {{ kicker: string, title: string, line: string }} card
+     * @param {{ kicker: string, title: string, line: string, depth?: Array<{ heart: boolean, label: string }>, depthLabel?: string }} card
+     *   (`depth`: a pip a chamber under the line, the heart last: ui/interiorText.js arrivalCard)
      * @param {{ x: number, y: number } | null} at where the wanderer's lantern is on the screen (CSS px), or null for the middle
      * @param {[number, number, number]} [light] the lantern's colour
      */
@@ -85,6 +87,18 @@ export function createCaveVeil(root, { motion = true } = {}) {
       kicker.textContent = card.kicker;
       title.textContent = card.title;
       line.textContent = card.line;
+      // How deep it goes: a pip a chamber, the heart last and larger, lit one after another (css/main.css).
+      if (depth) {
+        depth.replaceChildren(...(card.depth ?? []).map((d, i) => {
+          const pip = document.createElement('i');
+          pip.className = d.heart ? 'cave-veil__pip cave-veil__pip--heart' : 'cave-veil__pip';
+          pip.style.setProperty('--i', String(i));
+          pip.textContent = d.label;
+          return pip;
+        }));
+        depth.hidden = !card.depth?.length;
+        if (card.depthLabel) depth.setAttribute('aria-label', card.depthLabel);
+      }
       root.style.setProperty('--cave-x', at ? `${Math.round(at.x)}px` : '50%');
       root.style.setProperty('--cave-y', at ? `${Math.round(at.y)}px` : '50%');
       root.style.setProperty('--cave-light', light.join(', '));

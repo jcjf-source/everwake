@@ -254,8 +254,8 @@
             <span id="wake-text" class="wake-bar__text"></span>
           </div>
           <button type="button" id="home-estimate" class="wake-bar__home"></button>
-          <!-- The turn, beside the Wake: the two clocks together. -->
-          <span id="turn-chip" class="wake-bar__turn" aria-hidden="true"><span id="turn-count"></span></span>
+          <!-- The turn, beside the Wake: the two clocks together. Inside a cave or a ruin, a pip a chamber before it (ui/hud.js showDepth). -->
+          <span id="turn-chip" class="wake-bar__turn" aria-hidden="true"><span id="depth-pips" class="wake-bar__depth" hidden></span><span id="turn-count"></span></span>
         </div>
         <p id="weather-line" class="wake-bar__weather" hidden></p>
       </section>
@@ -272,6 +272,7 @@
         <p class="cave-veil__kicker"></p>
         <p class="cave-veil__title"></p>
         <p class="cave-veil__line"></p>
+        <p class="cave-veil__depth" role="img" hidden></p>
       </div>
     </div>
     <!-- A Wakestorm striking (ui/quake.js stormFlash): the screen whites out, and clears over a couple of seconds. -->

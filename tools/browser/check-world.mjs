@@ -278,21 +278,21 @@ async function verifyMoment(name, w, h, isTouch) {
   await until(async () => !(await travelling()), 20000);
 }
 
-/** A ruins scene: the site's button opens it, Escape doesn't leave it, an option is taken, and it closes. */
+/** A site's scene: the site's button opens it, Escape doesn't leave it, an option is taken, and it closes. (A shrine: caves and ruins are walked into since interiors, stages 1 and 2; npm run check:cave and check:ruin walk them.) */
 async function verifyScene(name) {
   const ruins = world.pois
-    .filter((p) => p.type === 'ruins') // the nearest ruins, however far (on this seed, past the Inner Wilds since POI layout 7)
+    .filter((p) => p.type === 'shrine') // the nearest shrine, however far
     .sort((a, b) => hexDistance(a, world.sanctuary) - hexDistance(b, world.sanctuary))[0];
   const beside = ruins && hexNeighbors(ruins).find((x) => world.isWalkable(x) && !inSanctuaryWard(world, x));
-  if (!beside) { fail('no ruins with a walkable neighbour'); return; }
+  if (!beside) { fail('no shrine with a walkable neighbour'); return; }
   const g = standOn(createGame(world), beside);
-  if (!g.changes.siteEvent(ruins)) g.changes.recordSiteEvent(ruins, 'ruinsCellarStair', 1);
+  if (!g.changes.siteEvent(ruins)) g.changes.recordSiteEvent(ruins, 'shrineMossStele', 1);
   for (const e of g.enemies.list) if (hexDistance(e.position, beside) <= 8) g.enemies.kill(e);
   await load({ game: g });
-  const btn = await ev(`[...document.querySelectorAll('button[data-index]')].find(b => b.dataset.poi === 'ruins')?.dataset.index ?? null`);
-  if (btn === null) { fail('no button for the ruins beside the player'); return; }
+  const btn = await ev(`[...document.querySelectorAll('button[data-index]')].find(b => b.dataset.poi === 'shrine')?.dataset.index ?? null`);
+  if (btn === null) { fail('no button for the shrine beside the player'); return; }
   await clickEl(`#place-card button[data-index="${btn}"]`);
-  check(await isOpen('event-dialog'), `the ruins' button opens its scene: "${await text('event-title')}"`);
+  check(await isOpen('event-dialog'), `the shrine's button opens its scene: "${await text('event-title')}"`);
   await shot(`${name}-scene`);
   await pressEscape();
   check(await isOpen('event-dialog'), 'Escape does not leave an unanswered scene');

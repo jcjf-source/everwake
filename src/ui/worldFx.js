@@ -80,6 +80,9 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
       case 'setOut': add('setOut'); break;
       // Coming out of a cave (going in is sounded in the dark of its crossing: ui/caveVeil.js).
       case 'interiorLeft': add('caveOut', 120); break;
+      // Inside: a chamber opened (the heart's deeper), a nook searched or a light kindled in it.
+      case 'chamberEntered': add('chamber', 0, e.heart ? 1 : 0); break;
+      case 'nookFound': add(e.kind === 'light' ? 'kindle' : 'nook', 60); break;
       // A fall on the road (the Wake's bite, a Wakestorm): a lost fight has sounded its own.
       case 'defeated': if (!fought) add('lose', 200); break;
       default:
@@ -90,7 +93,9 @@ export function worldSounds(action, events, { terrain = null, turn = 0, kept = 0
   const sting = gear > 0 && !events.some((e) => e.type === 'rewardPicked') ? stingOf(gearRarity) : null;
   if (sting) add(sting, 320);
   // A relic's own sound already has the reward's three notes in it; gear's stands in their place.
-  const trimmed = out.some((s) => s.name === 'relic' || s.name === 'gear') ? out.filter((s) => s.name !== 'reward') : out;
+  let trimmed = out.some((s) => s.name === 'relic' || s.name === 'gear') ? out.filter((s) => s.name !== 'reward') : out;
+  // A chamber's own sound has the stone giving in it: the site's "open" would say it twice.
+  if (trimmed.some((s) => s.name === 'chamber')) trimmed = trimmed.filter((s) => s.name !== 'open');
   return inBattle ? trimmed.filter((s) => AFTER_A_FIGHT.has(s.name)).map((s) => ({ ...s, at: s.at + 500 })) : trimmed;
 }
 

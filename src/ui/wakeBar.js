@@ -50,6 +50,7 @@ export function createWakeBar(el) {
      *   weather?: { kind: string, text: string, urgent?: boolean } | null }} v
      *   `danger`: the way home costs health (past Breaking). `weather`: the line to show (ui/weatherText.js), or null for none.
      *   `walk`: there is a way home to plan from here, so the Home line can be pressed (main.js plans the route).
+     *   `homeFull`: the home line in full for its title, where `home` says it short. `walkHint`: what pressing it does, in its title (inside a cave the line is the way out, and it walks there).
      */
     show(v) {
       // The band in full, and the lean after it ("Stirring · growing restless") a quieter part of the same line.
@@ -82,8 +83,9 @@ export function createWakeBar(el) {
       if (el.meter.getAttribute('aria-valuetext') !== v.label) el.meter.setAttribute('aria-valuetext', v.label);
       if (el.home) {
         setText(el.home, v.home);
-        // In full, where the line is cut short; and what pressing it does.
-        const title = v.walk ? `${v.home} · press to plan the walk home` : v.home;
+        // In full, where the line is cut short (or said shorter: `homeFull`); and what pressing it does.
+        const full = v.homeFull ?? v.home;
+        const title = v.walk ? `${full} · ${v.walkHint ?? 'press to plan the walk home'}` : full;
         if (el.home.title !== title) el.home.title = title;
         if ('disabled' in el.home) el.home.disabled = !v.walk;
         el.home.toggleAttribute('data-danger', Boolean(v.danger));

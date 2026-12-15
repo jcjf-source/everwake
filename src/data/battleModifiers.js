@@ -5,6 +5,18 @@
  * They are told before the fight where the player chooses it (the place
  * card, a scene option that always fights) and as it starts.
  *
+ * **A fight inside a cave or a ruin** (systems/interior.js) also takes terms
+ * from the hex it is fought on (`insideTerms`, systems/battleFlow.js
+ * fightTermsOf), all read from what the save keeps (where the wanderer
+ * stands, the lights they have lit, the Lantern), so a fight reloaded
+ * reads the same:
+ *  - a cave is dark (`dark`): the Lantern undoes it, as ever;
+ *  - on a hex of floor with at most NARROW_FLOOR floor round it, against
+ *    two enemies or more: `narrow`, only the foremost can reach you;
+ *  - in the heart of a ruin: `vault`, loud cards are twice as loud;
+ *  - within the light of a lamp the wanderer has lit there (a `light`
+ *    nook claimed): `lit`, no dark at all, and Glow to start.
+ *
  * A term has a `name`, an `about` line, and what it does:
  *  - `rules`: battle rules added for the fight (data/relics.js
  *    BATTLE_RULE_DEFAULTS; numbers add up, flags switch on), beside what
@@ -28,6 +40,9 @@ export const BATTLE_MODIFIERS = Object.freeze({
   asleep: term({ id: 'asleep', name: 'Caught sleeping', about: 'It is asleep for the first turn.', asleep: true }),
   readied: term({ id: 'readied', name: 'Ready for it', about: 'You chose the moment: your first card doesn’t count towards the two a turn.', rules: { firstQuick: 1 } }),
   rubble: term({ id: 'rubble', name: 'Broken walls', about: 'There is cover everywhere: your block cards and Guard give 1 more.', rules: { blockPlus: 1 } }),
+  narrow: term({ id: 'narrow', name: 'In the narrows', about: 'Only one can reach you here: only the foremost enemy acts each turn, and the rest are held back behind it.', rules: { heldBack: 1 } }),
+  vault: term({ id: 'vault', name: 'Under the vault', about: 'The stone carries every sound: loud cards are twice as loud.', rules: { loudMore: 1 } }),
+  lit: term({ id: 'lit', name: 'Lit hall', about: 'The lamp you lit holds the dark back: no dark here, and you start with 1 Glow.', rules: { glowStart: 1 } }),
   hallowed: term({ id: 'hallowed', name: 'Hallowed ground', about: 'Spells come easily and quietly here: you start with Focus 2, and spells wake the land less.', rules: { startFocus: 2, spellHush: 1 } }),
 });
 
@@ -45,6 +60,26 @@ export const SITE_TERMS = Object.freeze({
   shrine: Object.freeze(['hallowed']),
   chest: Object.freeze(['ambush']),
 });
+
+/** A hex of floor with at most this many hexes of floor round it is narrow (`narrow`). */
+export const NARROW_FLOOR = 3;
+
+/**
+ * The terms the hex a fight inside is fought on sets (see the header), as
+ * ids, before a tool undoes any: `kind` 'cave' or 'ruin'; `floorRound`, how
+ * many of the hex's six neighbours are floor; `heart`, the hex is in the
+ * heart; `lit`, a lamp the wanderer lit shines on it; `foes`, how many
+ * enemies the fight holds. A lit hex takes `dark` away, whoever set it
+ * (the scene's own included: systems/battleFlow.js fightTermsOf).
+ */
+export function insideTerms({ kind, floorRound = 6, heart = false, lit = false, foes = 1 }) {
+  const ids = [];
+  if (kind === 'cave' && !lit) ids.push('dark');
+  if (lit) ids.push('lit');
+  if (foes >= 2 && floorRound <= NARROW_FLOOR) ids.push('narrow');
+  if (kind === 'ruin' && heart) ids.push('vault');
+  return ids;
+}
 
 /** The terms `ids` that are in force for someone with `tools` researched (a Lantern undoes the dark), in the order given, each once. */
 export const termsInForce = (ids, tools = []) => [...new Set(ids ?? [])].filter((id) => BATTLE_MODIFIERS[id] && !tools.includes(BATTLE_MODIFIERS[id].unlessTool));

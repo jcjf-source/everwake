@@ -219,7 +219,9 @@ The ideas and the stages are in `docs/INTERIORS_IDEAS.md`.
 - [ ] The way-on pick (`rooms` pool, "Further in") is no longer reached in play, since every site with rooms is walked: take it out of `sites.js`, the event panel, the bots and the save check
 - [x] Stage 3, feel (2026-12-14), for caves: floor and wall terrain of their own and the unknown drawn as rock; sight by the light (2 hexes, 4 with the Lantern, stopped by rock); the crossing in and out (the dark, the cave's name, the light opening from the lantern); drip, cave air, echoing steps, the weather muffled and the music stepped back; a chamber as the backdrop of a fight inside; the journal's "Walked" entry and the site's state on the Map; the wanderer stood clear of the Pack and Log buttons
 - [ ] Listen to a cave on real speakers and a phone (the drip, the air, the echo on a step, the muffled rain and thunder): they have been built and run, not heard
-- [ ] Left from stage 3's ideas: a "Brighter interiors" setting, depth pips by the turn chip, mist and motes, lights other than the lantern
+- [x] Interiors come alive (2026-12-15): motes, cave mist, lights that flicker and breathe, a beating heart and a shaft of daylight in a ruin's court (red in the Wakestorm); living marks, an edge badge to the way out, the heart's first sight, bursts and sounds for rooms and nooks, depth pips, the Home line as the way out; places that come down behind you once their heart is opened; indoor fight terms (In the dark, In the narrows, Under the vault, Lit hall); eyes in the dark
+- [ ] Play a fall by hand: is two rings' lead the right tension, is 20% the right harm, and does a `near` shake on every ring tire?
+- [ ] Left from stage 3's ideas: a "Brighter interiors" setting; rain falling through the shaft; air in fights inside; "In the narrows" is rare (two-enemy fights inside are few)
 - [ ] Stages 4 and 5 (optional): enemies that roam inside; interiors that persist
 
 ## The lantern bar (2026-12-07)

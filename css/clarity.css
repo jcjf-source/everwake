@@ -166,6 +166,10 @@
 /* ---------------------------------------------------------------- the battle's terms */
 .battle-terms { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0; pointer-events: auto; }
 .battle-terms[hidden] { display: none; }
+/* Where the Wake stands centred over the picture (css/hud-craft.css .battle-wake), the terms wrap short of it. */
+@media (min-width: 700px) and (min-height: 500px) {
+  .battle-terms { max-width: max(9rem, calc(50vw - min(10rem, 17vw) - 11rem)); }
+}
 .battle-term {
   font: inherit;
   font-size: var(--fs-s);
