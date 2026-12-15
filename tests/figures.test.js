@@ -10,6 +10,7 @@ import { createEnemyWalks, WALKERS } from '../src/render/enemyWalk.js';
 import { MODEL_KEYS, buildModel, MODEL_IDLE, MODEL_SCALE, SOFT, SWING_PIVOT, LANTERN_AT, ORBIT, STANCES, stanceWeights } from '../src/render/figureModels.js';
 import { parseGlb } from '../src/render/glbLoader.js';
 import { STAND_INS } from '../src/render/modelStandIns.js';
+import { LANDMARKS } from '../src/render/landmarkSites.js';
 import { battleTileAt, lineupTiles } from '../src/render/battleArt.js';
 import {
   mapFigures, battleFigures, battleBackdropFigures, nodeModel, NODE_OFFSET, poseAt, BATTLE_POSES, siteModel, siteAnchor, siteWorld, hexWorld, facingTurn, modelsAt, SITE_OFFSET, ENEMY_MODEL_TOP,
@@ -49,6 +50,7 @@ test('every enemy type and every kind of site has a model', () => {
 test('every model stands on the ground and fits within its hex', () => {
   const creatures = new Set(['player', ...ENEMY_TYPE_IDS]);
   for (const key of MODEL_KEYS) {
+    if (key in LANDMARKS) continue; // (Seen from afar, and spread over the hexes round theirs: landmarks.test.js.)
     const geo = buildModel(key);
     for (const name of ['position', 'normal', 'color', 'aGlow']) assert.ok(geo.attributes[name], `${key} ${name}`);
     const { min, max } = bounds(geo);
@@ -293,7 +295,7 @@ test('all gathering spots stand in their hexes as models with three variants and
 
 test('Blender GLB pack contains every model and supports dynamic wanderer cloak/lantern tinting', () => {
   const glb = parseGlb(readFileSync(new URL('../assets/models/everwake-figures.glb', import.meta.url)));
-  for (const key of MODEL_KEYS) assert.ok(glb.has(key) || key in STAND_INS, `GLB contains ${key}`);
+  for (const key of MODEL_KEYS) assert.ok(glb.has(key) || key in STAND_INS || key in LANDMARKS, `GLB contains ${key}`);
   for (const id of KEEPER_IDS) assert.ok(glb.has(id) && buildModel(id).attributes.position.count > 0, `${id} is in Blender GLB pack`);
   const moss = buildModel('player:moss:amber');
   const oxblood = buildModel('player:oxblood:wisp');

@@ -25,7 +25,7 @@ import { tokenPoint } from './motion.js';
 import { FOG, canSee } from '../world/mapMemory.js';
 import { drawFogEdge } from './fogArt.js';
 import { drawResourceNodes, NODE_MIN_SIZE } from './resourceArt.js';
-import { drawPois, drawSightedPois, POI_MIN_SIZE } from './poiArt.js';
+import { drawLandmarks, drawPois, drawSightedPois, POI_MIN_SIZE } from './poiArt.js';
 import { drawEnemies } from './enemyArt.js';
 
 /** The distance tier rings on the Map dialog (G10): a faint warm outline. */
@@ -185,6 +185,10 @@ export function drawGrid(ctx, frame) {
   // W05: sites sighted from afar, pinned in the fog over unknown ground.
   if (frame.sighted?.length && size >= POI_MIN_SIZE) {
     drawSightedPois(ctx, view, frame.sighted.filter((p) => isOnScreen(view, p.at, width, height)));
+  }
+  // On a map of the whole land, only the lairs and lookouts: known, or sighted from afar.
+  if (frame.poiAt && size < POI_MIN_SIZE) {
+    drawLandmarks(ctx, view, [...known.map(frame.poiAt).filter(Boolean), ...(frame.sighted ?? []).filter((p) => isOnScreen(view, p.at, width, height))]);
   }
   // W12: open leads' search circles, revealed lead sites and your remains.
   if (frame.leads) drawLeads(ctx, view, frame.leads);

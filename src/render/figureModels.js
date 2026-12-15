@@ -18,6 +18,8 @@ import { wandererColours } from './wandererLook.js';
 import { parseGlb } from './glbLoader.js';
 import { STAND_INS, standIn } from './modelStandIns.js';
 import { RUIN_SETS } from './ruinSets.js';
+import { LANDMARK_KEYS } from './landmarkSites.js';
+import { buildLandmark } from './landmarkModels.js';
 
 /**
  * Blender-authored glTF 2.0 figure models (tools/blender/build_models.py ->
@@ -1867,7 +1869,7 @@ const BUILDERS = Object.freeze({
     return [key, () => build().map(([geo, ...rest]) => [geo.scale(k, k, k), ...rest])];
   })),
 });
-export const MODEL_KEYS = Object.freeze([...Object.keys(BUILDERS), ...Object.keys(STAND_INS)]);
+export const MODEL_KEYS = Object.freeze([...Object.keys(BUILDERS), ...Object.keys(STAND_INS), ...LANDMARK_KEYS]);
 /** A table by model key, with each stand-in (modelStandIns.js) given what the model drawn for it has. */
 const withStandIns = (table) => Object.freeze({ ...Object.fromEntries(Object.entries(STAND_INS).filter(([, as]) => as in table).map(([key, as]) => [key, table[as]])), ...table });
 
@@ -1941,6 +1943,8 @@ export function buildModel(asked) {
     }
     return markSoft(markLantern(finishProcedural(merge(player({ cloak: look.cloak, lantern: look.lantern })), 'player')));
   }
+  // The lairs and the lookouts are carved in code, at their own size (landmarkModels.js).
+  if (LANDMARK_KEYS.includes(key)) return buildLandmark(key);
   const glb = GLB_MODELS.get(key);
   if (glb) return geometryFromGlb(glb);
   const build = BUILDERS[key] ?? INTERIOR_BUILDERS[key];

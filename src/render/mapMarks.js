@@ -11,6 +11,8 @@ export const MARK_COLOURS = Object.freeze({
   pass: '#f0a47c',
   keep: '#f0a47c',
   waystone: '#a9d6cc',
+  lair: '#e8846a',
+  lookout: '#ecd08c',
   door: '#c9b6ee',
   lair: '#ef8f7c',
   place: '#e8dfc8',
