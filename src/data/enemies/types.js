@@ -141,7 +141,7 @@ export const ENEMY_DEFS = [
     //     The ward stops its bleeding (`staunch`), so stacked Bleed alone can't wear it down.
     //  2. The three seals: it takes up the keepers' marks in turn (`aspect`): stone breaks under one heavy strike,
     //     thorn grows back unless it bleeds, iron answers strikes and not spells. Each is weaker once its keeper has
-    //     fallen (`crack`). Each round adds attack (`rage`), so a slow fight that only outlasts it is lost.
+    //     fallen (`crack`), and one still whole comes first (`patternOf`). Each round adds attack (`rage`), so a slow fight that only outlasts it is lost.
     //  3. The last watch: it answers the last thing you do (`watch`). Struck, it brings the hammer down, and block
     //     meets it; guarded against, it turns the guard on you; left alone, it draws breath for the long blow.
     id: 'stairWarden', name: 'Stair-warden', guardian: true,
@@ -149,14 +149,14 @@ export const ENEMY_DEFS = [
     staged: ['The ward', 'The three seals', 'The last watch'],
     pattern: [{ kind: 'guard', name: 'raiseWard', block: 18, staunch: 9 }, attack({ name: 'hammer', behind: true, more: 10 }), attack()],
     phases: [{
-      below: 2 / 3,
+      below: 0.7,
       pattern: [
-        attack({ name: 'slam', aspect: 'stone', more: 6, crack: { more: 2 } }),
+        attack({ name: 'slam', aspect: 'stone', more: 6, crack: { more: 1 } }),
         attack({ name: 'lash', aspect: 'thorn', bleed: 3, crack: { bleed: 1 } }),
-        { kind: 'counter', name: 'parry', aspect: 'iron', rage: 1, crack: { less: 5 } },
+        { kind: 'counter', name: 'parry', aspect: 'iron', rage: 1, crack: { less: 7 } },
       ],
     }, {
-      below: 1 / 3,
+      below: 0.3,
       pattern: [{
         kind: 'watch', name: 'watch',
         answers: {
@@ -167,7 +167,7 @@ export const ENEMY_DEFS = [
       }, attack({ name: 'longBlow', more: 20 })],
     }],
     detectRange: 1, leashRange: 2, moveEvery: 1, attackRange: 1,
-    behaviour: 'A great husk on the stair. It raises a ward, then brings its hammer down from behind it: break the ward first and the blow never comes. Hurt, it takes up the marks of the three seals in turn, stone, thorn and iron, each weaker if you have broken it. Near its end it lets the ward go, watches you, and answers the last thing you do each turn.',
+    behaviour: 'A great husk on the stair. It raises a ward, then brings its hammer down from behind it: break the ward first and the blow never comes. Hurt, it takes up the marks of the three seals in turn, stone, thorn and iron: first any still whole, then those you have broken, which are weaker. Near its end it lets the ward go, watches you, and answers the last thing you do each turn.',
     // It always leaves a legendary piece (data/gearLoot.js).
     loot: [[1, { healingPotion: 2, legendary: true }]],
     habitat: {},

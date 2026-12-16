@@ -119,7 +119,7 @@ export const STYLES = Object.freeze({
  * pack (data/encounters.js PACK) is `type:pack`. A guardian (data/enemies.js) keeps its own numbers whatever the
  * tier; `type:bandN` meets it with the Wake in band N (1 Stirring … 4 Breaking), which is what makes it stronger.
  * Two of the stair's seals are broken by then, so two of its marks are cracked: which is left whole goes round with
- * the seed, or `type:stone`, `:thorn`, `:iron` says. `type:spare` has every seal broken (a fifth off its health).
+ * the seed, or `type:stone`, `:thorn`, `:iron` says. `type:cracked` has every seal broken, and `type:spare` a fifth off its health too.
  */
 export function start(player, tier, foes, seed) {
   const t = TIERS.find((x) => x.id === tier);
@@ -140,7 +140,8 @@ export function start(player, tier, foes, seed) {
       if (def.guardian) {
         const band = /^band[1-4]$/.test(hurt ?? '') ? Number(hurt.slice(4)) : 0;
         const spare = hurt === 'spare';
-        const whole = spare ? null : ASPECT_IDS.includes(hurt) ? hurt : ASPECT_IDS[seed % ASPECT_IDS.length];
+        const broken = spare || hurt === 'cracked';
+        const whole = broken ? null : ASPECT_IDS.includes(hurt) ? hurt : ASPECT_IDS[seed % ASPECT_IDS.length];
         return {
           id: i + 1, type, affixes: [], home: { q: i, r: seed % 13 }, maxHealth: def.health, health: def.health - (spare ? Math.round(def.health * KEEPERS.wardenHurt) : 0),
           attack: def.attack + band * GUARDIAN.attackPerBand, cracked: ASPECT_IDS.filter((a) => a !== whole),

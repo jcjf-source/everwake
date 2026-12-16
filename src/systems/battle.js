@@ -650,7 +650,7 @@ function buildBattle(state) {
     if (e.thrown > 0) return { ...THROWN };
     // In a narrow place (rule `heldBack`, data/battleModifiers.js) only the foremost standing enemy can reach you.
     if (rules.heldBack > 0 && living()[0] !== e) return { ...HELD_BACK };
-    const pattern = patternOf(def, e.health, e.maxHealth);
+    const pattern = patternOf(def, e.health, e.maxHealth, e.cracked);
     const step = pattern[e.turns % pattern.length];
     if (def.hurtGuard && e.health * 2 < e.maxHealth && hashInts(seed, turn, e.id, 9) % 3 === 0) return { kind: 'guard', block: def.hurtGuard };
     return asShown(e, step);
@@ -1869,7 +1869,7 @@ function buildBattle(state) {
         const each = step.kind === 'attack' ? damageOf(attackOf(foe, step), player.defense) : 0;
         return { name: step.name ?? step.kind, total: each * hits, each, hits };
       };
-      const pattern = patternOf(ENEMY_TYPES[e.type], e.health, e.maxHealth);
+      const pattern = patternOf(ENEMY_TYPES[e.type], e.health, e.maxHealth, e.cracked);
       const out = { now: it.answer };
       for (const a of ANSWERS) {
         const step = it.answers[a];

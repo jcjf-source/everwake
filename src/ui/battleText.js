@@ -472,11 +472,18 @@ function markText(e) {
   const { aspect, cracked } = e.intent;
   return `wears the mark of ${aspect}${cracked ? ', cracked' : ''}: ${MARK_ANSWER[aspect].say(traitNow(e.type, e.intent), !!cracked)}`;
 }
+/** A mark still to come, in words: "thorn, whole". */
+const markName = (e, aspect) => `${aspect}, ${e.cracked.includes(aspect) ? 'cracked' : 'whole'}`;
+/** The marks it takes up once it is done reeling, in their order ([] if it isn't, or takes up none). */
+function marksAhead(e) {
+  if (e.intent?.name !== 'reeling') return [];
+  return patternOf(ENEMY_TYPES[e.type], e.health, e.maxHealth, e.cracked).map((s) => s.aspect).filter(Boolean);
+}
 /** The mark it will wear next turn, in words ('' if none: its pattern is read as it stands). */
 function nextMark(e) {
-  const pattern = patternOf(ENEMY_TYPES[e.type], e.health, e.maxHealth);
+  const pattern = patternOf(ENEMY_TYPES[e.type], e.health, e.maxHealth, e.cracked);
   const next = pattern[(e.turns + 1) % pattern.length]?.aspect;
-  return next ? `next turn, the mark of ${next}` : '';
+  return next ? `next turn, the mark of ${markName(e, next)}` : '';
 }
 /** The part of a turned guard that isn't your block: "9 and your block". */
 const turnedBase = (battle, e, g) => g.total - (e.intent.answers.guard.on === 'block' ? e.intent.answers.guard.by * battle.player().block : 0);
@@ -515,6 +522,8 @@ function watchBrief(battle, e, narrow) {
 export function describeIntent(battle, e) {
   if (e.intent?.answers) return watchText(battle, e);
   const said = describeStep(battle, e);
+  const ahead = marksAhead(e);
+  if (ahead.length) return `${said} · then the marks, a turn each: ${ahead.map((a) => markName(e, a)).join('; ')}`;
   return e.intent?.aspect ? [markText(e), said, nextMark(e)].filter(Boolean).join(' · ') : said;
 }
 
@@ -569,7 +578,7 @@ export function coverText(d) {
 /** How many turns until `e` next carries out an attack (1: the turn after this one), by its pattern; null if it shows one now. */
 export function turnsToAttack(e) {
   const def = ENEMY_TYPES[e.type];
-  const pattern = def ? patternOf(def, e.health, e.maxHealth) : [];
+  const pattern = def ? patternOf(def, e.health, e.maxHealth, e.cracked) : [];
   // (Reeling, its pattern waits for it: the new one begins next turn.)
   if (e.intent?.name === 'reeling') return pattern[e.turns % pattern.length].kind === 'attack' ? 1 : null;
   // (Held back in the narrows, it strikes only once it is foremost: no count.)
@@ -602,6 +611,9 @@ export function poseOf(it, heavy = false) {
  */
 export function briefIntent(battle, e, narrow = false) {
   if (e.intent?.answers) return watchBrief(battle, e, narrow);
+  // (Reeling into the marks: the one it takes up first, which is the whole one if a keeper still stands.)
+  const [first] = marksAhead(e);
+  if (first) return `${briefStep(battle, e, true)}\nNext: ${ASPECTS[first][e.cracked.includes(first) ? 'cracked' : 'whole'].name.toLowerCase()}`;
   if (!e.intent?.aspect) return briefStep(battle, e, narrow);
   // The mark it wears on a line of its own, then its blow (what of an answer your block stops), and on a wide plate how to meet it.
   const back = battle.previewCounter(e.id);
@@ -757,7 +769,7 @@ export function battleEnemies(battle) {
     // (A blow from behind a broken ward is no blow: nothing to show on the plate or on your health.)
     const blow = d && d.total > 0 ? d : null;
     const wait = turnsToAttack(e);
-    const length = patternOf(ENEMY_TYPES[e.type], e.health, e.maxHealth).length;
+    const length = patternOf(ENEMY_TYPES[e.type], e.health, e.maxHealth, e.cracked).length;
     const phase = phaseOf(ENEMY_TYPES[e.type], e.health, e.maxHealth);
     return {
       phase, phaseName: phaseName(e.type, phase), aspect: e.intent?.aspect ?? null, cracked: !!e.intent?.cracked, answers: battle.previewAnswers?.(e.id) ?? null,
