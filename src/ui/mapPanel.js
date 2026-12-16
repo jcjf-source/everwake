@@ -1,75 +1,195 @@
 /**
- * The Map dialog: an overview of every hex the player has mapped, fitted
- * to the explored area, with what is in sight, what is remembered, the
- * player and the sanctuary. Tapping a mapped hex closes the dialog and
- * hands the hex to `onPick` (main.js centres the view on it).
- *
- * The overview is drawn by the same renderer as the main view (main.js
- * supplies `draw`), so fog and terrain always look the same in both.
+ * The atlas. The full realm and close chart share one live view of the
+ * save. Picking a destination sets a bearing only. Looking at mapped ground
+ * retains the original centre-on-hex action, never an order to travel.
  */
 import { attachCanvasSurface } from '../render/canvasSurface.js';
 import { screenToHex } from '../render/gridView.js';
+import { chartHit } from '../render/atlasChart.js';
+import { MARK_PATHS, MARK_COLOURS } from '../render/mapMarks.js';
 import { eventToCanvasPoint } from './pointerInput.js';
+import { wayTo } from './bearings.js';
 
-/**
- * @param {{
- *   button: HTMLButtonElement, dialog: HTMLDialogElement, canvas: HTMLCanvasElement,
- *   summary: HTMLElement,
- * }} el The dialog's Close button is a `method="dialog"` submit, so it needs no handler.
- * @param {{
- *   draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => import('../render/gridView.js').GridView,
- *   summary: () => string,
- *   isPickable: (h: {q:number,r:number}) => boolean,
- *   onPick: (h: {q:number,r:number}) => void,
- *   onOpen?: () => void,
- * }} handlers `onOpen` runs before the dialog shows (main.js stops travel there).
- * @param {(err: unknown, context?: string) => void} report
- */
+const picture = (country) => new URL(`../../assets/lands/${country.id}.webp`, import.meta.url).href;
+const number = new Intl.NumberFormat('en');
+const make = (tag, cls, text) => {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text) el.textContent = text;
+  return el;
+};
+
+function seal(kind) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.style.color = MARK_COLOURS[kind] ?? MARK_COLOURS.place;
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  path.setAttribute('d', MARK_PATHS[kind] ?? MARK_PATHS.place);
+  svg.append(path);
+  return svg;
+}
+
+function landCard(c) {
+  if (!c) {
+    const empty = make('p', 'atlas__unknown', 'Beyond your travels');
+    empty.prepend(seal('place'));
+    return empty;
+  }
+  const row = make('article', 'atlas__land');
+  const image = new Image();
+  image.src = picture(c);
+  image.alt = '';
+  image.loading = 'lazy';
+  row.append(image, make('h4', '', c.name), make('p', '', c.line),
+    make('small', '', [c.here ? 'You are here' : '', `${number.format(c.mapped)} mapped`, c.trophy ? `${c.trophy} defeated` : ''].filter(Boolean).join(' · ')));
+  return row;
+}
+
 export function createMapPanel(el, handlers, report) {
-  let lastView = null;
-  const surface = attachCanvasSurface(
-    el.canvas,
-    (ctx, width, height) => {
-      if (!el.dialog.open) return; // nothing to draw while hidden (zero-size box)
-      lastView = handlers.draw(ctx, width, height);
-    },
-    report,
-  );
+  const { dialog, canvas } = el;
+  const get = (selector) => dialog.querySelector(selector);
+  const list = get('#atlas-list');
+  const tip = get('#atlas-tip');
+  const clear = get('#atlas-clear');
+  const tracked = get('#atlas-tracked');
+  const scales = [...dialog.querySelectorAll('[data-scale]')];
+  const tabs = [...dialog.querySelectorAll('[data-tab]')];
+  let realm = true;
+  let tab = 'journey';
+  let last = null;
+  let data;
 
-  function open() {
-    handlers.onOpen?.();
-    el.summary.textContent = handlers.summary();
-    if (typeof el.dialog.showModal === 'function') el.dialog.showModal();
-    else el.dialog.setAttribute('open', '');
+  const surface = attachCanvasSurface(canvas, (ctx, width, height) => {
+    if (!dialog.open) return;
+    last = handlers.draw(ctx, width, height, {
+      realm, target: data.target, places: data.places.filter((p) => p.group === (tab === 'sites' ? 'sites' : 'journey')),
+    });
+  }, report, { maxDpr: 2 });
+
+  function updateTarget() {
+    const target = data.target;
+    tracked.textContent = target
+      ? `Tracking ${target.label} · ${wayTo(data.position, target.at)}`
+      : 'Tracking shows the direction and distance without spending a turn.';
+    clear.hidden = !target;
+    for (const button of list.querySelectorAll('[data-track]')) {
+      const selected = button.dataset.track === target?.id;
+      button.setAttribute('aria-pressed', String(selected));
+      button.querySelector('b').textContent = selected ? 'Tracking' : 'Track';
+    }
     surface.requestRepaint();
   }
 
-  function close() {
-    if (typeof el.dialog.close === 'function') el.dialog.close();
-    else el.dialog.removeAttribute('open');
+  function track(place) {
+    if (place && !place.distance) return;
+    data.target = data.target?.id === place?.id ? null : place;
+    handlers.onTrack(data.target);
+    updateTarget();
   }
 
-  el.button.addEventListener('click', open);
-  // Tapping the backdrop (outside the form) closes the dialog.
-  el.dialog.addEventListener('click', (e) => {
-    if (e.target === el.dialog) close();
-  });
-  el.canvas.addEventListener('click', (e) => {
-    if (!lastView) return;
-    const p = eventToCanvasPoint(e, el.canvas.getBoundingClientRect());
-    const h = screenToHex(lastView, p.x, p.y);
+  function pick(h) {
     if (!handlers.isPickable(h)) return;
-    close();
+    dialog.close();
     handlers.onPick(h);
-  });
+  }
 
-  return {
-    get isOpen() { return el.dialog.open; },
-    /** Redraw if open (e.g. the player moved while it was showing). */
-    refresh() {
-      if (!el.dialog.open) return;
-      el.summary.textContent = handlers.summary();
-      surface.requestRepaint();
-    },
-  };
+  function row(p) {
+    const line = make('div', 'atlas__row');
+    const button = make('button', 'atlas__pin');
+    button.type = 'button';
+    if (p.distance) {
+      button.dataset.track = p.id;
+      button.addEventListener('click', () => track(p));
+    } else {
+      button.disabled = true;
+    }
+    const words = make('span');
+    const distance = p.distance ? `${p.distance} ${p.distance === 1 ? 'hex' : 'hexes'} ${p.direction}` : 'You are here';
+    words.append(make('strong', '', p.label), make('small', '', `${p.type} · ${distance}`));
+    button.append(seal(p.kind), words, make('b', '', p.distance ? 'Track' : 'Here'));
+    line.append(button);
+    if (p.mapped && !data.inside) {
+      const look = make('button', 'atlas__look');
+      look.type = 'button';
+      look.title = `Centre the view on ${p.label}`;
+      look.setAttribute('aria-label', look.title);
+      look.append(document.querySelector('#recenter svg').cloneNode(true));
+      look.addEventListener('click', () => pick(p.at));
+      line.append(look);
+    }
+    return line;
+  }
+
+  function directory() {
+    tabs.forEach((b) => b.setAttribute('aria-pressed', String(tab === b.dataset.tab)));
+    const brief = get('#atlas-brief');
+    if (tab === 'lands') {
+      brief.textContent = `${data.lands.filter(Boolean).length} of ${data.lands.length} countries visited · ${data.lands.filter((l) => l?.trophy).length} lords defeated`;
+      list.replaceChildren(...data.lands.map(landCard));
+    } else {
+      const places = data.places.filter((p) => p.group === tab);
+      brief.textContent = tab === 'journey' ? data.brief : 'Discovered sites and attuned waystones, nearest first.';
+      list.replaceChildren(...places.map(row));
+      if (!places.length) list.append(make('p', 'atlas__empty', 'Explore the mist to find new places.'));
+    }
+    list.scrollTop = 0;
+    updateTarget();
+  }
+
+  function scale(whole) {
+    realm = whole;
+    last = null;
+    scales.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.scale === 'realm') === realm)));
+    get('.map-dialog__legend').hidden = realm;
+    canvas.setAttribute('aria-label', realm ? 'Chart of the entire realm' : 'Map of explored hexes');
+    tip.textContent = data.inside ? 'Bearings resume when you leave this place.'
+      : realm ? 'Select a landmark to track it.' : 'Select a landmark to track it or mapped ground to look there.';
+    surface.requestRepaint();
+  }
+
+  function refresh() {
+    if (!dialog.open) return;
+    data = handlers.snapshot();
+    const { current, known, total, seals } = data;
+    el.summary.textContent = handlers.summary();
+    get('#atlas-progress').textContent = `${number.format(known)} of ${number.format(total)} hexes mapped`;
+    get('#atlas-tier').textContent = `${current.kicker} · ${seals.won}/${seals.of} seals`;
+    get('#atlas-country').textContent = current.name;
+    get('#atlas-image').src = picture(current);
+    directory();
+    scale(realm);
+  }
+  function open() {
+    if (dialog.open) return;
+    handlers.onOpen?.();
+    dialog.showModal();
+    tab = handlers.target()?.group ?? 'journey';
+    refresh();
+    get('#map-close').focus({ preventScroll: true });
+    list.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
+  }
+  el.button.addEventListener('click', open);
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+  tabs.forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; directory(); }));
+  scales.forEach((b) => b.addEventListener('click', () => scale(b.dataset.scale === 'realm')));
+  clear.addEventListener('click', () => { track(null); get('#map-close').focus(); });
+  canvas.addEventListener('click', (e) => {
+    if (!last) return;
+    const point = eventToCanvasPoint(e, canvas.getBoundingClientRect());
+    const place = chartHit(point, last.marks);
+    if (place?.distance) {
+      track(place);
+      list.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
+    } else if (!data.inside) {
+      pick(place?.at ?? screenToHex(last.view, point.x, point.y));
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!last || e.pointerType === 'touch') return;
+    const point = eventToCanvasPoint(e, canvas.getBoundingClientRect());
+    const mark = chartHit(point, last.marks);
+    canvas.style.cursor = mark || (!data.inside && handlers.isPickable(screenToHex(last.view, point.x, point.y))) ? 'pointer' : 'default';
+  });
+  return { get isOpen() { return dialog.open; }, open, refresh };
 }

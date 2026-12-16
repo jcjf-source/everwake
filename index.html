@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="css/weapon.css">
   <link rel="stylesheet" href="css/hud-craft.css">
   <link rel="stylesheet" href="css/expedition.css">
+  <link rel="stylesheet" href="css/atlas.css">
   <link rel="stylesheet" href="css/pack.css">
   <link rel="stylesheet" href="css/log.css">
   <link rel="stylesheet" href="css/sanctuary.css">
@@ -262,6 +263,20 @@
     </div>
 
     <aside id="field-note" class="field-note" hidden><strong></strong><span></span></aside>
+    <div id="trail" class="trail" hidden>
+      <button class="trail__target" type="button" aria-haspopup="dialog" title="Open the atlas">
+        <svg class="trail__dial" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <circle cx="24" cy="24" r="21" stroke="#d9ae67" stroke-width="1"/>
+          <circle cx="24" cy="24" r="18" stroke="#f6dc9e" stroke-dasharray="1 3.712"/>
+          <g class="trail__needle">
+            <path d="M24 6L30 28L24 24L18 28Z" fill="#ffdc84"/>
+            <path d="M24 41L20 27L24 29L28 27Z" fill="#af713d"/>
+          </g>
+        </svg>
+        <span><strong></strong><small></small></span>
+      </button>
+      <button class="trail__clear" type="button" aria-label="Stop tracking" title="Stop tracking">×</button>
+    </div>
     <!-- A fall (render/fall.js): the edges darken as the camera closes in, then the screen goes dark. -->
     <div id="fall-veil" class="fall-veil" hidden></div>
     <!-- Going into a cave and coming out (ui/caveVeil.js): the dark between, the cave's name on it, and the light opening from the lantern. -->
@@ -410,23 +425,50 @@
   <input type="file" id="import-file" accept=".json,application/json" hidden>
 
   <dialog id="map-dialog" class="world-dialog map-dialog" aria-labelledby="map-dialog-title">
-    <form class="world-dialog__form" method="dialog">
-      <h2 id="map-dialog-title">Map</h2>
-      <p id="map-summary" class="world-dialog__current"></p>
-      <canvas id="map-canvas" class="map-dialog__canvas"
-              aria-label="Map of explored hexes. Tap a mapped hex to look at it."></canvas>
-      <ul class="map-dialog__legend">
-        <li><span class="map-key map-key--visible"></span>In sight</li>
-        <li><span class="map-key map-key--remembered"></span>Remembered</li>
-        <li><span class="map-key map-key--you"></span>You</li>
-        <li><span class="map-key map-key--resource"></span>Resource</li>
-        <li><span class="map-key map-key--poi"></span>Place</li>
-        <li><span class="map-key map-key--lair"></span>Lair</li>
-        <li><span class="map-key map-key--lookout"></span>Lookout</li>
-      </ul>
-      <p class="world-dialog__note">Tap a mapped hex to look at it.</p>
-      <div class="world-dialog__actions">
+    <form class="atlas" method="dialog">
+      <header class="atlas__head">
+        <h2 id="map-dialog-title">Atlas</h2>
+        <div id="atlas-progress" class="atlas__progress"></div>
         <button type="submit" id="map-close" class="hud-button">Close</button>
+      </header>
+      <div class="atlas__body">
+        <section class="atlas__chart" aria-label="Chart">
+          <div class="atlas__switch" role="group" aria-label="Map scale">
+            <button type="button" data-scale="realm" aria-pressed="true">Whole realm</button>
+            <button type="button" data-scale="local" aria-pressed="false">Explored</button>
+          </div>
+          <div class="atlas__paper">
+            <canvas id="map-canvas" class="map-dialog__canvas" aria-label="Map of the realm" aria-describedby="map-summary"></canvas>
+          </div>
+          <p class="atlas__tutor" id="atlas-tip">Select a landmark to track it.</p>
+          <p id="map-summary" class="atlas__summary"></p>
+          <ul class="map-dialog__legend" hidden>
+            <li><span class="map-key map-key--visible"></span>In sight</li>
+            <li><span class="map-key map-key--remembered"></span>Remembered</li>
+            <li><span class="map-key map-key--resource"></span>Resource</li>
+            <li><span class="map-key map-key--poi"></span>Place</li>
+          </ul>
+        </section>
+        <section class="atlas__guide" aria-label="Field guide">
+          <div class="atlas__region">
+            <img id="atlas-image" alt="">
+            <div>
+              <p id="atlas-tier"></p>
+              <h3 id="atlas-country"></h3>
+            </div>
+          </div>
+          <div class="atlas__tabs" role="group" aria-label="Atlas directory">
+            <button type="button" data-tab="journey" aria-pressed="true">Journey</button>
+            <button type="button" data-tab="sites" aria-pressed="false">Sites</button>
+            <button type="button" data-tab="lands" aria-pressed="false">Countries</button>
+          </div>
+          <p id="atlas-brief"></p>
+          <div id="atlas-list" class="atlas__list" tabindex="0" role="region" aria-label="Directory"></div>
+        </section>
+      </div>
+      <div class="atlas__foot">
+        <p id="atlas-tracked" role="status"></p>
+        <button type="button" id="atlas-clear" class="hud-button hud-button--small" hidden>Stop tracking</button>
       </div>
     </form>
   </dialog>

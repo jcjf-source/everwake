@@ -1,0 +1,111 @@
+/**
+ * A traveller's atlas. Build the same list for the chart, its accessible
+ * directory and the compass. A bearing is in hexes, never a cost estimate.
+ */
+import { COUNTRIES, countryDef } from '../data/countries.js';
+import { ENEMY_TYPES } from '../data/enemies.js';
+import { leadDef } from '../data/leads.js';
+import { hexDistance, hexKey } from '../world/hex.js';
+import { keepersOf, sealsOf } from '../systems/keepers.js';
+import { openLeads, remainsOf, REMAINS_NAME } from '../systems/leads.js';
+import { isCalm, countriesKnown } from '../systems/lords.js';
+import { isPassOpen } from '../systems/relics.js';
+import { doorsToTry } from '../systems/script.js';
+import { isAttuned } from '../systems/waystones.js';
+import { bearingOf } from './bearings.js';
+
+const TYPES = Object.freeze({
+  keep: 'Seal keeper', pass: 'Cliff stair', sanctuary: 'Home', lair: 'Country lord',
+  waystone: 'Waystone', door: 'Warden door', lookout: 'Lookout', lead: 'Lead',
+  remains: 'Recovery', ruins: 'Ruins', camp: 'Camp', cave: 'Cave', chest: 'Chest',
+  shrine: 'Shrine', anomaly: 'Anomaly',
+});
+
+/**
+ * Keepers, the sanctuary and the pass are public from the first day.
+ * A lead with no revealed site points only to the centre of its circle.
+ * Skip spent sites and don't name hidden countries, creatures or sites.
+ */
+export function atlasPlaces(game) {
+  const { world, memory, player } = game;
+  const places = [];
+  const marked = new Set();
+  const add = (h, kind, label, group = 'journey', type = TYPES[kind]) => {
+    const key = hexKey(h);
+    if (marked.has(key)) return;
+    marked.add(key);
+    const at = { q: h.q, r: h.r };
+    places.push({
+      id: `${kind}/${key}`, at, kind, label, type, group, mapped: memory.isKnown(at),
+      distance: hexDistance(player.position, at), direction: bearingOf(player.position, at),
+    });
+  };
+  for (const r of remainsOf(game)) add(r.at, 'remains', REMAINS_NAME, 'journey', `Expedition ${r.expedition}`);
+  if (!isPassOpen(game)) {
+    for (const k of keepersOf(game)) if (k.health > 0) add(k.site, 'keep', ENEMY_TYPES[k.type].name);
+  }
+  if (world.pass) add(world.pass.at, 'pass', isPassOpen(game) ? 'The pass (open)' : 'The pass');
+  add(world.sanctuary, 'sanctuary', 'Sanctuary');
+  const known = (h) => memory.isKnown(h) || memory.isSighted(h);
+  for (const l of world.lairs) {
+    if (known(l) && !isCalm(game, l.country)) add(l, 'lair', ENEMY_TYPES[countryDef(l.country).lord].name);
+  }
+  for (const l of openLeads(game)) {
+    add(l.revealed ? l.at : l.centre, 'lead', leadDef(l.id).name, 'journey', l.revealed ? 'Revealed' : 'Search area');
+  }
+  for (const d of doorsToTry(game)) add(d, 'door', d.shut ? 'Shut until next expedition' : 'Unopened door');
+  for (const p of world.pois) {
+    if (!known(p) || marked.has(hexKey(p)) || ['pass', 'lair'].includes(p.type)) continue;
+    const attuned = p.type === 'waystone' && isAttuned(game, p);
+    if (!attuned && game.changes.poiUsesTaken(p) >= p.uses) continue;
+    add(p, p.type, p.name, 'sites', attuned ? 'Attuned' : TYPES[p.type]);
+  }
+  return places.sort((a, b) => a.distance - b.distance);
+}
+
+export function atlasLands(game) {
+  const visits = new Set(countriesKnown(game));
+  const here = game.world.countryAt(game.player.position);
+  visits.add(here);
+  const counts = new Map();
+  for (const h of game.memory.knownHexes()) {
+    const id = game.world.countryAt(h);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return COUNTRIES.map(({ id, name, line, kicker, lord }) => visits.has(id)
+    ? { id, name, line, kicker, mapped: counts.get(id) ?? 0, here: here === id, trophy: isCalm(game, id) ? ENEMY_TYPES[lord].name : null }
+    : null);
+}
+
+export function atlasBrief(game) {
+  const { won, needed, of } = sealsOf(game);
+  if (isPassOpen(game)) return 'The pass is open. The cliff stair is yours.';
+  if (!of || !game.world.pass) return 'Explore beyond the sanctuary.';
+  if (won >= needed) return won < of
+    ? 'The stair is unsealed. Defeat the last keeper to weaken its warden.'
+    : 'Every seal is broken. The warden of the stair is weakened.';
+  return `Break ${needed} seals to reach the warden. Each keeper guards one.`;
+}
+
+/** One optional UI preference. An imported or damaged key cannot add a
+ * place to the atlas. It must match a current entry in this exact world. */
+export function createTrail(storage = null) {
+  const slot = 'everwake.bearing';
+  let target;
+  try { target = JSON.parse(storage?.getItem(slot) ?? 'null'); } catch { target = null; }
+  function set(game, place) {
+    target = place?.distance ? { seed: game.world.seed, id: place.id } : null;
+    try {
+      if (target) storage?.setItem(slot, JSON.stringify(target));
+      else storage?.removeItem(slot);
+    } catch { /* Private mode or full storage. It still works for this session. */ }
+  }
+  function resolve(game) {
+    if (!target || target.seed !== game.world.seed) return null;
+    const place = atlasPlaces(game).find((p) => p.id === target.id);
+    if (place?.distance) return place;
+    set(game, null);
+    return null;
+  }
+  return { set, resolve };
+}

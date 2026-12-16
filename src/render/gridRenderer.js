@@ -113,8 +113,11 @@ export function drawGrid(ctx, frame) {
   const bg = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.7);
   bg.addColorStop(0, '#1e2b28');
   bg.addColorStop(1, '#0d1311');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, width, height);
+  if (frame.chart) ctx.clearRect(0, 0, width, height);
+  else {
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+  }
   if (frame.horizon) drawHorizon(ctx, frame);
 
   // Base cells, inset slightly so the gap reads as a subtle border.
