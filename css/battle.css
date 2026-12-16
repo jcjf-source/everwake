@@ -69,6 +69,27 @@
   pointer-events: none;
   background: radial-gradient(ellipse 75% 85% at 50% 45%, transparent 45%, rgba(16, 18, 21, 0.75) 100%);
 }
+/* A blow that reaches you: the edges redden for a moment (its opacity is set with the blow: ui/battlePanel.js). */
+.battle-hurt {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 72% 74% at 50% 46%, transparent 52%, rgba(150, 40, 28, 0.62) 100%);
+}
+/* The fight is over: what you did it with draws back, for the moment its last blow is seen. Fallen, the light goes too. */
+.battle-arena::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: #0b0c0e; }
+@media (prefers-reduced-motion: no-preference) {
+  .battle-controls, .battle-hand { transition: opacity 0.3s ease-in 0.12s; }
+  .battle-stage[data-ending] .battle-controls { opacity: 0; pointer-events: none; }
+  .battle-stage[data-ending] .battle-hand { opacity: 0; transition-delay: 0.3s; }
+  .battle-stage[data-ending="lost"] .battle-arena::before { opacity: 0.72; transition: opacity 0.55s ease-in 0.1s; }
+  .battle-plate.is-felled { opacity: 0; transition: opacity 0.3s ease-in 0.18s; }
+  .battle-plate.is-felled .battle-bar i, .battle-plate.is-felled .battle-bar s { transition-duration: 0.16s; transition-delay: 0s; }
+  .battle-tag.is-new { animation: battle-tag-new 0.24s ease-out; }
+  @keyframes battle-tag-new { 0% { scale: 0.7; filter: brightness(1.9); } 55% { scale: 1.14; } 100% { scale: 1; filter: none; } }
+}
 .battle-dialog__canvas {
   position: absolute;
   inset: 0;

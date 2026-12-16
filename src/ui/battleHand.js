@@ -519,6 +519,13 @@ export function createBattleHand(el, cb, { motion = true } = {}) {
       try { el.stage.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ }
       return true;
     },
+    /** The card at `index` can't be played: it is knocked aside in the hand and settles back. */
+    refuse(index) {
+      const view = hand[index];
+      if (!view || !motion) return;
+      view.v.x += cw * 4.5;
+      view.v.r += 60;
+    },
     /** Let go of a card being dragged (it goes back to the hand). */
     drop() {
       if (!drag) return;

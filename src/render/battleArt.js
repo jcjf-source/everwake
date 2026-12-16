@@ -407,6 +407,19 @@ function drawBurst(ctx, x, y, s, style, p) {
     ctx.arc(0, 0, s * 0.16 * (1 - p * 0.4), 0, Math.PI * 2);
     ctx.fillStyle = `rgba(255,250,236,${(a * 0.85).toFixed(3)})`;
     ctx.fill();
+  } else if (style === 'brace') {
+    // Block or Ward taken up: three plates of steel close in before the figure and lock.
+    const k = 1 - (1 - Math.min(1, p / 0.45)) ** 3;
+    const r = s * (1.05 - 0.45 * k);
+    const fade = p < 0.45 ? 0.35 + 0.65 * k : 1 - (p - 0.45) / 0.55;
+    ctx.lineWidth = Math.max(2, s * 0.06);
+    for (let i = -1; i <= 1; i++) {
+      const mid = i * 0.72;
+      ctx.beginPath();
+      ctx.arc(0, -s * 0.2, r, mid - 0.3, mid + 0.3);
+      ctx.strokeStyle = `rgba(${i ? '156,196,228' : '214,230,242'},${(0.85 * fade).toFixed(3)})`;
+      ctx.stroke();
+    }
   } else if (style === 'shatter') {
     // Outward-flying faceted shards in pale teal and gold.
     for (let i = 0; i < 7; i++) {
@@ -428,6 +441,27 @@ function drawBurst(ctx, x, y, s, style, p) {
       ctx.fill();
       ctx.restore();
     }
+  }
+  ctx.restore();
+}
+
+/** Ash rising from where something fell: a ring of dust along the ground, and flakes that lift and drift (`p` 0…1). */
+function drawAsh(ctx, x, y, s, p) {
+  const a = (1 - p) ** 1.4;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, s * (0.3 + 0.75 * p), s * (0.11 + 0.26 * p), 0, 0, Math.PI * 2);
+  ctx.lineWidth = Math.max(1.5, s * 0.1 * (1 - p));
+  ctx.strokeStyle = `rgba(214,220,224,${(0.4 * a).toFixed(3)})`;
+  ctx.stroke();
+  for (let i = 0; i < 11; i++) {
+    const turn = (i * 2.399) % (Math.PI * 2); // evenly strewn, and the same each time
+    const out = s * (0.12 + 0.4 * ((i * 0.37) % 1)) * (1 + 0.7 * p);
+    const up = s * (0.15 + (0.6 + 0.7 * ((i * 0.61) % 1)) * (1 - (1 - p) ** 2));
+    const r = Math.max(1, s * (0.022 + 0.02 * ((i * 0.83) % 1)));
+    ctx.fillStyle = i % 4 === 0 ? `rgba(236,164,120,${a.toFixed(3)})` : `rgba(206,213,218,${(0.85 * a).toFixed(3)})`;
+    ctx.fillRect(Math.cos(turn) * out - r, Math.sin(turn) * out * 0.4 - up - r, r * 2, r * 2);
   }
   ctx.restore();
 }
@@ -558,6 +592,7 @@ function drawLabel(ctx, text, x, y, px, fill, alpha = 1) {
  *   `enemies`: the living enemies; `slots`: which enemy id stands in each place (null: an empty
  *   place), in line order when left out; `targets`: the ids the current choice offers;
  *   `tops`: what hangs over the picture (topRoomAt); `raises`: how much higher an enemy's mark goes (raisesOf);
+ *   `marks`: how plainly the marks over the heads show (0…1);
  *   `unanswered`: the countering enemies that what is shown strikes without being answered.
  */
 export function drawBattle(ctx, frame) {
@@ -705,7 +740,7 @@ export function drawBattle(ctx, frame) {
       { glow: threat.lethal ? 0.4 + 0.6 * beat(7) : 0 });
   }
   for (const m of marks) {
-    ctx.globalAlpha = m.faint ? 0.35 : 1;
+    ctx.globalAlpha = (m.faint ? 0.35 : 1) * (frame.marks ?? 1);
     drawEmblem(ctx, m.x, m.y, m.r, ...m.draw);
   }
   ctx.globalAlpha = 1;
@@ -757,7 +792,12 @@ export function drawBattle(ctx, frame) {
   }
   for (const b of frame.fxExtra?.bursts ?? []) {
     const c = placeOf(b.who);
-    if (c) drawBurst(ctx, c.x, c.y, s, b.style, b.p);
+    if (c) drawBurst(ctx, c.x, c.y, s * (0.9 + 0.4 * (b.size ?? 0)), b.style, b.p);
+  }
+  // A foe that has fallen: ash goes up from where it stood as it sinks.
+  for (const f of frame.fxExtra?.falls ?? []) {
+    const c = f.p < 1 ? placeOf(f.who) : null;
+    if (c) drawAsh(ctx, c.x, c.y, s, f.p);
   }
   for (const f of fx.floats) {
     const c = placeOf(f.who);
@@ -768,8 +808,10 @@ export function drawBattle(ctx, frame) {
     const x = c.x - s * 0.18 + (f.n % 2 ? 1 : -1) * Math.ceil(f.n / 2) * s * 0.3; // a little left, clear of the intent badge
     const alpha = f.p < 0.66 ? 1 : Math.max(0, 1 - (f.p - 0.66) / 0.34);
     const pop = f.p < 0.14 ? 1 + (0.14 - f.p) * (f.heavy ? 4.2 : 3) : 1;
-    const scale = f.heavy ? 0.72 : 0.56;
+    const scale = f.size ? 0.5 + 0.38 * f.size + (f.heavy ? 0.06 : 0) : f.heavy ? 0.72 : 0.56; // the harder the blow, the larger
     const tone = f.heavy && f.tone === 'damage' ? TONES.heavy : (TONES[f.tone] ?? TONES.miss);
-    drawLabel(ctx, f.text, x, y, Math.max(f.heavy ? 18 : 14, s * scale) * pop, tone, alpha);
+    // A number may be large; words, on a large screen, only as large as reads at a glance.
+    const most = /^[−+]?\d+$/.test(f.text) ? 44 + 44 * (f.size ?? (f.heavy ? 0.5 : 0)) : f.heavy ? 34 : 27;
+    drawLabel(ctx, f.text, x, y, Math.min(most, Math.max(f.heavy ? 18 : 14, s * scale)) * pop, tone, alpha);
   }
 }
