@@ -23,7 +23,7 @@
  *
  * It makes its audio context on `unlock()` (a tap or a key press, as the music),
  * is silent whenever `isOn()` says so (the music's switch), and follows the
- * shared volume (`level`). `set({ duck })` lowers everything under a battle.
+ * sounds' volume (`level`). `set({ duck })` lowers everything under a battle.
  * Nothing here reads the game: main.js says what the weather is.
  */
 

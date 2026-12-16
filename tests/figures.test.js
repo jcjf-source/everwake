@@ -564,11 +564,13 @@ test('the Stair-warden is baked in several poses: behind its shield it steps for
   assert.ok(wind.min.x < stand.min.x - 0.05, 'and ends back over the shoulder');
   // Its stones are marked to circle the head, and only they are; another model has no poses.
   const soft = geo.attributes.aSoft;
-  let stones = 0;
+  let stones = 0; let shield = 0;
   for (let i = 0; i < soft.count; i++) {
     assert.ok(soft.getX(i) === 0 && soft.getZ(i) === 0 && soft.getY(i) <= 0);
-    if (soft.getY(i) < 0) { stones++; assert.ok(geo.attributes.position.getY(i) > 0.6, 'a stone is up by the head'); }
+    if (soft.getY(i) === -1) { stones++; assert.ok(geo.attributes.position.getY(i) > 0.6, 'a stone is up by the head'); }
+    if (soft.getY(i) === -2) shield++;
   }
+  assert.ok(shield > 200 && shield < soft.count / 3, `its shield is marked, to be let go of (${shield})`);
   assert.ok(stones > 200, `the rune stones (${stones})`);
   assert.ok(Math.abs(ORBIT.x) < 0.1 && Math.abs(ORBIT.z) < 0.1 && ORBIT.rate !== 0, 'about the head, which is over the feet');
   assert.equal(buildModel('crows').userData.morphs, undefined);
@@ -1024,7 +1026,8 @@ test('a stance is a place on a model\'s track: it takes the two poses either sid
   assert.deepEqual(stanceWeights(spec, -1), { block: 1 });
   assert.deepEqual(stanceWeights(spec, -0.5), { block: 0.5 });
   assert.deepEqual(stanceWeights(spec, 1), { windup: 1 });
-  assert.deepEqual(stanceWeights(spec, 5), { windup: 1 }, 'no further than the end');
+  assert.deepEqual(stanceWeights(spec, 2), { strike: 1 });
+  assert.deepEqual(stanceWeights(spec, 5), {}, 'no further than the end: standing again');
   assert.deepEqual(stanceWeights(spec, -5), { block: 1 });
   const at = (name) => spec.track.find((p) => p[1] === name)[0];
   const half = stanceWeights(spec, (at('up1') + at('up2')) / 2);
@@ -1106,7 +1109,7 @@ test('the Iron-keeper is baked in several poses: down behind its planted shield,
   assert.ok(blow.x < idle.x && idle.x - blow.x < Math.abs(wolf), 'it goes forward, less far than another enemy: the model steps into the blow itself');
   assert.equal(fig('ironKeeper', 'counter', { lunges }).stance, ENEMY_BLOWS.ironKeeper.stance, 'the blow comes before the stance its next step asks for');
   assert.equal(fig('ironKeeper', 'idle', { lunges, falls: new Map([[7, 0.5]]) }).stance, 0, 'falling, it does not strike');
-  assert.equal(fig('stairWarden', 'attack', { lunges }).stance, 1, 'a model without a blow keeps its stance as it lunges');
+  assert.equal(fig('thornKeeper', 'attack', { lunges }).stance, 1, 'a model without a blow keeps its stance as it lunges');
   for (const key of Object.keys(ENEMY_BLOWS)) assert.ok(STANCES[key].wrap && STANCES[key].track.some(([place]) => place === ENEMY_BLOWS[key].stance), `${key} has a blow that goes round`);
 });
 
@@ -1117,7 +1120,8 @@ test('battle scenes sample surrounding world terrain and stage nearby 3D landmar
   const tileAt = battleTileAt(ground, origin, worldTileAt, () => true);
   assert.equal(tileAt({ q: 0, r: 0 }).terrain, 'grassland', 'fighting clearing stays on encounter ground');
   assert.equal(tileAt({ q: 2, r: -2 }).terrain, 'hills', 'surrounding hexes sample real world terrain');
-  assert.equal(tileAt({ q: -2, r: 2 }).terrain, 'forest', 'other surrounding hexes sample real world terrain');
+  assert.equal(tileAt({ q: 1, r: -3 }).terrain, 'forest', 'a wood behind the fighters is the world\'s own');
+  assert.equal(tileAt({ q: -2, r: 2 }).terrain, 'grassland', 'no wood stands between the camera and the fighters');
 
   const tiles = lineupTiles(3);
   const bare = (h) => Math.abs(h.r) <= 1 && h.q >= -1 && h.q <= 4;

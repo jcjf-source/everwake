@@ -14,7 +14,15 @@ all on the same triangles, so the game can move it between them (render/glFigure
                   shoulder, straight for the first 45 degrees, then bends at the elbow as it goes
                   on up (a straight line from one pose to the next shortens whatever turns, so
                   the keys are no more than about 50 degrees of the hammer's turn apart);
-  windup          drawn back onto the right foot, the arm up and folded, the hammer back over the shoulder.
+  windup          drawn back onto the right foot, the arm up and folded, the hammer back over the shoulder;
+  swing1, swing2,
+  strike, recover the blow: a long step in, the hammer brought down in front, and half way back to standing;
+  stagger         rocked back on its heels, the hammer arm fallen (a blow that has told: the turn of a phase);
+  bared           its last watch: bent forward over its feet, the shield arm empty and held out, the hammer low;
+  kneel1, kneel   down on its right knee over the planted hammer, both hands on the end of it, its head bowed.
+
+The shield's faces are tagged ("shield"): in its last watch the game stops drawing them and lays the shield on
+the stair instead (render/figureModels.js).
 
 Usage (from the repo root; Blender 5.3+):
   blender --background --python tools/blender/bake_stair_warden.py -- [--preview dir]
@@ -101,6 +109,47 @@ WINDUP = {
     "lift": 100.0,                      # then on up to this, the elbow bending all the way,
     "bend": 141.0,                      # until it has bent this much: 45 degrees are left between the forearm and the upper arm
 }
+# The blow, from the wind-up: what the figure comes to as the hammer lands ("lift" and "bend" as in WINDUP), and the keys on the way.
+STRIKE = {
+    "hips": (0.02, -0.30, -0.15),
+    "lean": (14.0, 15.0, 14.0),
+    "twist": (6.0, 10.0, 11.0),
+    "neck": -24.0,
+    "left_step": (0.0, -0.42, 0.0),
+    "right_step": (-0.03, 0.10, 0.0),
+    "right_foot_yaw": -14.0,
+    "shield_arm": (22.0, 0.0, 10.0),
+    "lift": 56.0, "bend": 6.0,
+}
+BLOW_KEYS = (("swing1", 1.35, 0.34), ("swing2", 1.7, 0.68), ("strike", 2, 1.0))
+STAGGER = {
+    "hips": (0.04, 0.26, -0.07),
+    "lean": (-9.0, -11.0, -11.0),
+    "twist": (4.0, 9.0, 10.0),
+    "neck": -16.0,
+    "left_step": (0.02, 0.06, 0.0),
+    "right_step": (-0.05, 0.42, 0.0),
+    "right_foot_yaw": -18.0,
+    "shield_arm": (-24.0, -16.0, 10.0),
+    "lift": -20.0, "bend": 12.0,
+}
+BARED = {
+    "hips": (0.0, -0.07, -0.13),
+    "lean": (9.0, 11.0, 10.0),
+    "twist": (-5.0, -7.0, -8.0),
+    "neck": -22.0,
+    "left_step": (0.07, -0.26, 0.0),
+    "right_step": (-0.10, 0.16, 0.0),
+    "right_foot_yaw": -16.0,
+    "shield_arm": (12.0, -30.0, -12.0),
+    "lift": 8.0, "bend": 40.0,
+}
+# Down on the right knee. "plant": where the hammer's end stands over the ground (right of the middle is -X, the front -Y)
+# and how far its head points below level (90: straight down).
+KNEEL = (
+    ("kneel1", {"hips": (0.0, 0.02, -0.26), "lean": (7.0, 9.0, 9.0), "twist": (0.0, 0.0, 0.0), "neck": -4.0, "left_step": (0.03, -0.22, 0.0), "right_step": (-0.02, 0.28, 0.03), "toes": 28.0, "knee": (-0.2, -1.0, -0.4), "plant": (-0.04, -0.46, 0.92), "pitch": 58.0}),
+    ("kneel", {"hips": (0.0, 0.06, -0.50), "lean": (10.0, 14.0, 14.0), "twist": (0.0, 0.0, 0.0), "neck": 0.0, "bow": 26.0, "left_step": (0.04, -0.34, 0.0), "right_step": (-0.02, 0.44, 0.06), "toes": 58.0, "knee": (-0.2, -0.7, -1.0), "plant": (0.02, -0.50, 0.0), "pitch": 90.0}),
+)
 WIND_KEYS = 5          # the poses from the idle to the wind-up, the wind-up among them: the first is where the elbow starts to bend
 # The grip. The hammer lies across the right palm, its head out of the thumb's side of the fist, and
 # droops from square to the forearm towards the fingers by "droop" degrees (0: square across, as a
@@ -134,7 +183,7 @@ def glow_of(rgb):
 
 
 def tag_of(name, _rgb, _centre):
-    return {"tag": "orbit"} if name.startswith("stone") else None
+    return {"tag": "orbit"} if name.startswith("stone") else {"tag": "shield"} if name == "shield" else None
 
 
 class Rig:
@@ -538,12 +587,65 @@ def main():
         fore = rig.head("RightHand") - rig.head("RightForeArm")
         print(f"  {pose}: lift {lift:5.1f}, bend {bend:5.1f} (between the forearm and the upper arm: {180.0 - math.degrees(up.angle(fore)):5.1f})")
         record(pose)
+    # ---- the blow, and the other poses that are made the same way: the trunk, both arms, the hammer arm's lift and bend
+    def act(d):
+        rig.restore(idle)
+        stand(d)
+        for axis, deg in zip("XYZ", d["shield_arm"]):
+            rig.turn("LeftArm", axis, deg)
+        across = (rig.head("LeftArm") - rig.head("RightArm")).normalized()
+        rig.turn("RightArm", across, -d["lift"])
+        rig.turn("RightForeArm", across, -d["bend"])
+
+    def mixed(a, b, u):
+        return {k: (tuple(x + (y - x) * u for x, y in zip(a[k], b[k])) if isinstance(a[k], tuple) else a[k] + (b[k] - a[k]) * u) for k in a if k in b}
+
+    still = {k: (tuple(0.0 for _ in v) if isinstance(v, tuple) else 0.0) for k, v in STRIKE.items()}
+    for pose, _place, u in BLOW_KEYS:
+        act(mixed(WINDUP, STRIKE, u))
+        record(pose)
+    act(mixed(STRIKE, still, 0.5))
+    record("recover")
+    act(STAGGER)
+    record("stagger")
+    act(BARED)
+    record("bared")
+
+    # ---- the knee: the hammer stood on its head before it, and both hands brought to the end of the haft
+    rig.restore(idle)
+    hammer_in_hand = rig.matrix("RightHand").inverted() @ hammer.matrix_world
+    hammer_top = max(v.co.z for v in hammer.data.vertices)
+    for pose, d in KNEEL:
+        rig.restore(idle)
+        stand(d)
+        if d.get("bow"):
+            rig.turn("neck", 'X', d["bow"])
+        at, rot = feet["Right"]
+        rig.reach("RightUpLeg", "RightLeg", "RightFoot", at + Vector(d["right_step"]), d["knee"])
+        rig.hold("RightFoot", rot)
+        rig.turn("RightFoot", 'X', d["toes"])
+        p = math.radians(-d["pitch"])
+        along = Vector((0.0, -math.cos(p), math.sin(p)))           # the haft, from its end to its head
+        face = Vector((0.0, -math.sin(p), -math.cos(p)))
+        want = Matrix((face, along.cross(face), along)).transposed().to_4x4()
+        x, y, z = d["plant"]
+        want.translation = Vector((x, y, z if z else floor + hammer_top))
+        hand = want @ hammer_in_hand.inverted()
+        rig.reach("RightArm", "RightForeArm", "RightHand", hand.translation, (-1.0, 0.2, -0.5))
+        miss = (rig.head("RightHand") - hand.translation).length
+        hand.translation = rig.head("RightHand")
+        rig.set("RightHand", hand)
+        # The left hand closes over the right.
+        rig.reach("LeftArm", "LeftForeArm", "LeftHand", rig.head("RightHand") + Vector((0.13, 0.02, 0.05)), (1.0, 0.2, -0.5))
+        print(f"  {pose}: the hammer hand misses by {miss:.3f}")
+        record(pose)
     rig.restore(idle)
     track = ", ".join(f"[{h / turned:.3f}, '{pose}']" for pose, h in zip(wind_poses, at_turn))
+    track += "".join(f", [{place}, '{pose}']" for pose, place, _u in BLOW_KEYS) + ", [2.5, 'recover'], [3, null]"
     print(f"  TRACK (render/figureModels.js STANCES): [[-1, 'block'], [0, null], {track}]")
 
     # ---- the parts, in every pose
-    order = ["base", "sway", "block", *wind_poses]
+    order = ["base", "sway", "block", *wind_poses, *(k[0] for k in BLOW_KEYS), "recover", "stagger", "bared", *(k[0] for k in KNEEL)]
     # The shield stood up: the tip of its long axis in the idle, taken out about the hand that holds it.
     m0 = stiff_at["shield"]["base"].to_3x3()
     up = max((m0.col[i].normalized() * sgn for i in range(3) for sgn in (1.0, -1.0)), key=lambda a: a.z)

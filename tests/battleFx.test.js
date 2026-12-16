@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex } from '../src/world/hex.js';
 import { createBattle, restoreBattle, NO_RULES } from '../src/systems/battle.js';
-import { battleFx, soundsOf, visualsAt, FX, HEAVY } from '../src/ui/battleFx.js';
+import { battleFx, effectsAt, marksAt, ribbonsOf, sizeOf, soundsOf, visualsAt, FX, HEAVY } from '../src/ui/battleFx.js';
 import { ENEMY_TYPES } from '../src/data/enemies.js';
 import { BATTLE_CARDS, BAR } from '../src/data/battleCards.js';
 import {
@@ -32,6 +32,26 @@ function battle(hand, enemies = [{ id: 1, type: 'wolf', home: hex(5, 3) }], play
 }
 const floats = (fx) => fx.items.filter((x) => x.kind === 'float').map((x) => [x.who, x.text, x.tone, x.at]);
 const names = (fx) => soundsOf(fx).map((s) => s.name);
+
+test('a flurry lands blow by blow, a blow looks its size, and a foe falls after the last of them', () => {
+  const strike = (damage) => ({ type: 'battleStrike', id: 1, damage, blocked: 0 });
+  const fx = battleFx([strike(3), strike(3), strike(12), { type: 'battleEnemyDown', id: 1 }]);
+  const hits = fx.items.filter((x) => x.kind === 'float');
+  assert.deepEqual(hits.map((x) => x.at - fx.pause), [0, FX.flurry, 2 * FX.flurry]);
+  assert.ok(hits[2].size > hits[0].size && sizeOf(1000) === 1);
+  assert.equal(fx.items.filter((x) => x.kind === 'lunge').length, 1, 'one swing');
+  assert.ok(fx.items.find((x) => x.kind === 'fall').at > 2 * FX.flurry + fx.pause);
+});
+
+test('the edges redden with a blow that reaches you, and the next turn’s marks wait for this one’s blows', () => {
+  const fx = battleFx([{ type: 'battleEnemyAttack', id: 1, damage: 12, name: 'bite' }, { type: 'battleTurn' }]);
+  const at = fx.items.find((x) => x.kind === 'hurt').at;
+  assert.ok(effectsAt(fx, at).hurt > 0.5 && effectsAt(fx, at + FX.hurt).hurt === 0);
+  assert.equal(effectsAt(battleFx([{ type: 'battleEnemyAttack', id: 1, damage: 0, name: 'bite' }]), at).hurt, 0, 'blocked: none');
+  const yours = ribbonsOf(fx).find((r) => r.side === 'player').at;
+  assert.deepEqual([marksAt(fx, at), marksAt(fx, yours), marksAt(fx, yours + FX.flash)], [0, 0, 1]);
+  assert.equal(marksAt(battleFx([{ type: 'battleBlock', block: 5 }]), 0), 1, 'your own cards hide nothing');
+});
 
 test('your own blow: a flash, a hit pause, then its number; a status follows it', () => {
   const b = battle(['rend']);

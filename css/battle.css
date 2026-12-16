@@ -69,6 +69,27 @@
   pointer-events: none;
   background: radial-gradient(ellipse 75% 85% at 50% 45%, transparent 45%, rgba(16, 18, 21, 0.75) 100%);
 }
+/* A blow that reaches you: the edges redden for a moment (its opacity is set with the blow: ui/battlePanel.js). */
+.battle-hurt {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 72% 74% at 50% 46%, transparent 52%, rgba(150, 40, 28, 0.62) 100%);
+}
+/* The fight is over: what you did it with draws back, for the moment its last blow is seen. Fallen, the light goes too. */
+.battle-arena::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: #0b0c0e; }
+@media (prefers-reduced-motion: no-preference) {
+  .battle-controls, .battle-hand { transition: opacity 0.3s ease-in 0.12s; }
+  .battle-stage[data-ending] .battle-controls { opacity: 0; pointer-events: none; }
+  .battle-stage[data-ending] .battle-hand { opacity: 0; transition-delay: 0.3s; }
+  .battle-stage[data-ending="lost"] .battle-arena::before { opacity: 0.72; transition: opacity 0.55s ease-in 0.1s; }
+  .battle-plate.is-felled { opacity: 0; transition: opacity 0.3s ease-in 0.18s; }
+  .battle-plate.is-felled .battle-bar i, .battle-plate.is-felled .battle-bar s { transition-duration: 0.16s; transition-delay: 0s; }
+  .battle-tag.is-new { animation: battle-tag-new 0.24s ease-out; }
+  @keyframes battle-tag-new { 0% { scale: 0.7; filter: brightness(1.9); } 55% { scale: 1.14; } 100% { scale: 1; filter: none; } }
+}
 .battle-dialog__canvas {
   position: absolute;
   inset: 0;
@@ -108,12 +129,17 @@
 .battle-plate__name { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-l); line-height: 1; letter-spacing: 0.02em; }
 /* The name stands over the head, clear of the mark of what its enemy will do (--lift: ui/battlePanel.js placePlates). You have none. */
 .battle-plate > .battle-plate__name { position: absolute; left: -12%; right: -12%; bottom: calc(100% + var(--lift, 0px)); max-width: none; text-align: center; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.9); }
+.battle-enemies.is-alone .battle-plate > .battle-plate__name { left: -60%; right: -60%; }
 .battle-plate--you > .battle-plate__name { display: none; }
 .battle-enemies.is-names-low .battle-plate > .battle-plate__name { position: static; }
+/* Where there is no room over the heads there may be none under the plates either: it is the statuses that go under, not what its enemy will do. */
+.battle-enemies.is-names-low .battle-plate__tags { order: 9; }
+/* Lost: what was coming has come. */
+.battle-stage[data-ending] .battle-plate--you .battle-enemy__intent { visibility: hidden; }
 /* A plate is as wide as its hex: a long name ("Skeleton") shrinks to fit it rather than running under the next plate, and nothing in it runs wider. */
 .battle-plate { container-type: inline-size; grid-template-columns: minmax(0, 1fr); }
 .battle-plate > * { max-width: 100%; min-width: 0; }
-.battle-enemy__intent { overflow-wrap: anywhere; }
+.battle-enemy__intent { overflow-wrap: anywhere; white-space: pre-line; } /* (An intent of several lines keeps them: the Stair-warden's three answers.) */
 /* A long elite name ("Vengeful Skeleton") goes onto two lines rather than being cut off. */
 .battle-plate__name { font-size: clamp(0.8rem, 18cqi, 1.2rem); letter-spacing: 0; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .battle-bar { position: relative; display: block; width: 100%; height: 18px; border-radius: var(--r-md); overflow: hidden; background: #0b0c0e; border: 1px solid #2d3339; }
@@ -182,6 +208,8 @@
 .battle-plate--you[data-threat="lethal"] .battle-bar { border-color: var(--danger-500); animation: battle-heavy 0.55s ease-in-out infinite alternate; }
 .battle-enemy[data-intent="attack"] .battle-enemy__intent { color: var(--danger-300); }
 .battle-enemy[data-intent="counter"] .battle-enemy__intent { color: #9fc0e0; font-weight: 600; }
+/* What is shown would not be answered (a spell, or a blow with Reach). */
+.battle-enemy.is-unanswered .battle-enemy__intent { opacity: 0.45; }
 .battle-enemy[data-open] .battle-enemy__intent { color: #9fd49a; }
 .battle-enemy[data-intent="guard"] .battle-enemy__intent,
 .battle-enemy[data-intent="ward"] .battle-enemy__intent { color: var(--steel); }
@@ -257,24 +285,33 @@
 .battle-controls > * { pointer-events: auto; }
 /* Brief readable toast for inspections, status explanations and unplayable-card refusals; hint stays screen-reader only. */
 .battle-dialog__hint { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* It lies over the tops of the cards, the one place where neither side's health, statuses or Glow stand (--say-b: how far
+   up the hand's layer ends; --hand-x: the hand's middle, ui/battleHand.js). A press anywhere puts it away. */
 .battle-dialog__message {
-  display: inline-block;
-  max-width: min(92vw, 38rem);
-  margin: 0 auto 2px;
-  padding: 0.28rem 0.72rem;
-  border: 1px solid rgba(123, 154, 170, 0.38);
-  border-radius: var(--r-pill);
-  background: rgba(13, 14, 16, 0.86);
+  position: absolute;
+  z-index: 25;
+  left: var(--hand-x, 50%);
+  top: calc(100% - var(--hand-h) - var(--say-b, 0px) + 2px);
+  width: max-content;
+  max-width: min(calc(100vw - 24px), 36rem);
+  margin: 0;
+  padding: 0.4rem 0.8rem;
+  text-align: center;
+  text-wrap: pretty;
+  border: 1px solid rgba(123, 154, 170, 0.5);
+  border-radius: var(--r-sm);
+  background: rgba(17, 19, 22, 0.96);
   color: var(--parchment);
   font-size: var(--fs-s);
   line-height: 1.3;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
   pointer-events: none;
   opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  visibility: hidden;
+  transform: translate(-50%, 6px);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s 0.16s;
 }
-.battle-dialog__message[data-shown] { opacity: 1; transform: none; }
+.battle-dialog__message[data-shown] { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
 .battle-dialog__message:empty { display: none; }
 .battle-tag { pointer-events: auto; cursor: help; }
 .battle-tag:hover { filter: brightness(1.18); }

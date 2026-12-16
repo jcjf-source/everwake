@@ -86,7 +86,7 @@
   .event-pick { transition: border-color 0.15s, background-color 0.15s, transform 0.22s var(--ease-spring), box-shadow 0.2s; }
   .event-pick:hover { transform: translateY(-5px); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--kind); }
   .event-pick .battle-card { transition: transform 0.28s var(--ease-spring), box-shadow 0.2s; }
-  .event-pick:hover .battle-card, .event-pick:focus-visible .battle-card { transform: translateY(-6px) rotate(-1.5deg) scale(1.03); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 16px 26px rgba(0, 0, 0, 0.6); }
+  .event-pick:hover .battle-card, .event-pick:focus-visible .battle-card { transform: translateY(-2px) scale(1.01); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 16px 26px rgba(0, 0, 0, 0.6); }
   .event-pick:not(.event-pick--card) .event-option__body::before { animation: emblem-glow 2.8s ease-in-out infinite; }
   /* A scene's arrival (ui/eventPanel.js sets data-intro to each step in turn).
      'banner': the place's picture fills the panel. 'title': it draws up to the head of the panel,

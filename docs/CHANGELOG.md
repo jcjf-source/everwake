@@ -5,6 +5,19 @@ This file records notable project changes, newest first. There are no releases y
 
 ## Unreleased
 
+### The last watch: a final boss, music, and polish all over
+- **The Stair-warden now fights in three phases.** First it holds its ward. Then it wears the marks of stone, thorn and iron, each weaker if you broke that keeper's seal. Last, it watches you and answers the last thing you do each turn. It reels between phases, and no blow can skip one.
+- **The marks of keepers still standing come first,** at their full strength, and then the ones you have broken.
+- **It waits on a cliff stair of its own.** It gets up as you come, and its look, its light and the sky change with each phase. Its health runs across the top in three parts, with the name of the phase and the mark it wears. When it falls it kneels, the seals go out, and the stair opens.
+- **Fights have music.** There is one track for ordinary fights, one for keepers, lords, elites and the Hound, and three for the Stair-warden that change with its phases on the bar. The Way Down plays once when it falls, and Set Out joins the calm tracks.
+- **The seven new pieces are orchestral** and built on one theme. They are made from free (CC0) instrument samples by scripts in the repository (`tools/music/README.md`).
+- **Menu → Music lists every track to listen to,** and music and sounds have their own volumes. A missing track no longer turns the recorded music off.
+- **Battles:** fights stand on ground that runs to the horizon on every screen. Marks, names and messages keep clear of each other. Heavy blows look heavier, flurries land one by one, the fallen sink where they stood, and a won or lost fight closes gently. On upright phones Use item is no longer hidden behind the cards.
+- **The world:** the wanderer stands solid in their own cloak colour, and shows in that colour behind trees. Fog takes the colour of the country it covers and darkens at night, and the land fades into the painted horizon, which changes gently at a border. What you can see sinks softly into what you remember. Trees and hex edges are smoother on phones.
+- **The map:** its controls keep clear of each other on every phone size. Pack and Log rest at the foot of an upright phone, heals have a row of their own, and the place card always shows its name. The atlas thins crowded sites to dots and keeps names by their pins. Health gained or lost is told at the end of its bar, and the Wake bar flares in the colour of the band it enters.
+- **The screens between fights** were tidied. Pressing Escape twice at the sanctuary no longer drops you onto an empty map.
+- **Saves:** a game saved in the middle of a fight by an older version can't be opened (the battle's format is now 17). Finish any fight before updating.
+
 ### Seven horizons, and an atlas to find them by
 - Each country has a different painted horizon, on the map and behind a battle. The starting view is closer, and the mist over explored ground is lighter.
 - The wanderer can be turned by dragging or tapping the portrait. On the new-world screen, the backgrounds not yet open are folded away.

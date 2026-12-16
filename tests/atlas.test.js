@@ -6,7 +6,7 @@ import { DIRECTIONS, hexKey } from '../src/world/hex.js';
 import { keepersOf } from '../src/systems/keepers.js';
 import { atlasBrief, atlasLands, atlasPlaces, createTrail, placesIn } from '../src/ui/atlas.js';
 import { chartHit, chartMarks, chartView } from '../src/render/atlasChart.js';
-import { clearOf, layoutLabels, markText } from '../src/render/mapMarks.js';
+import { clearOf, layoutLabels, linesCross, markText } from '../src/render/mapMarks.js';
 import { hexToScreen } from '../src/render/gridView.js';
 
 const world = createWorld('everwake', 85);
@@ -225,4 +225,31 @@ test('where a chart has no room for every name, the tracked, the pass and the sa
   assert.deepEqual(marks.map((m) => m.kind), ['keep', 'player', 'pass', 'sanctuary', 'lair', 'lair']);
   const named = layoutLabels(marks, marks.map(() => 90), 180, 110).map(Boolean);
   assert.deepEqual(named, [true, true, true, true, false, false]);
+});
+
+test('where sites crowd, the nearest is a pin and the rest are dots; a landmark is always a pin', () => {
+  const at = (q, r) => ({ q, r });
+  const site = (id, q, r) => ({ id, at: at(q, r), kind: 'chest', label: id, group: 'sites', distance: Math.max(Math.abs(q), Math.abs(r)) });
+  const places = [site('near', 8, 0), site('beside', 9, 0), site('far', 0, 12), { ...site('stone', 8, 1), kind: 'waystone', group: 'journey' }];
+  const view = { width: 400, height: 300, size: 4, originX: 200, originY: 150 };
+  const marks = chartMarks(view, 400, 300, { places, target: null, position: at(0, 0) });
+  const dots = marks.filter((m) => m.dot).map((m) => m.place.id);
+  assert.deepEqual(dots, ['near', 'beside'], 'both stand on the waystone’s pin');
+  const tracked = chartMarks(view, 400, 300, { places, target: places[1], position: at(0, 0) });
+  assert.equal(tracked.find((m) => m.place.id === 'beside').dot, false, 'what is tracked is never a dot');
+  assert.ok(layoutLabels(marks, marks.map(() => 40), 400, 300).every((p, i) => !marks[i].dot || p === null), 'a dot has no name');
+});
+
+test('the lines that tie names to their pins are told apart: crossing or not', () => {
+  const line = (x1, y1, x2, y2) => ({ x1, y1, x2, y2 });
+  assert.equal(linesCross(line(0, 0, 10, 10), line(0, 10, 10, 0)), true);
+  assert.equal(linesCross(line(0, 0, 10, 10), line(20, 0, 30, 10)), false);
+  assert.equal(linesCross(line(0, 0, 10, 0), line(0, 5, 10, 5)), false);
+});
+
+test('an arrow with no room for its name says its distance alone', () => {
+  const marks = [{ x: 24, y: 40, inside: false, label: 'A long name', distance: 143 }];
+  const [at] = layoutLabels(marks, [300], 120, 80, null, [20]);
+  assert.equal(at?.short, true);
+  assert.equal(layoutLabels(marks, [300], 120, 80)[0], null);
 });

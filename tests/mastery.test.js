@@ -390,8 +390,8 @@ test('forgetting a mastered technique gives up its hone with it; the sanctuary s
   assert.deepEqual(view.mastered.map((m) => [m.id, m.honed]), [[a, true], [b, false]]);
   const [rowA, rowB] = pouchText.masteryRows(view);
   assert.match(rowA.name, /\+$/);
-  assert.ok(rowA.detail.includes(cardAs(a, true).about) && /\(honed for good;/.test(rowA.detail));
-  assert.match(rowB.detail, /\(hone it on an expedition and it stays honed;/);
+  assert.ok(rowA.detail.includes(cardAs(a, true).about) && /^Honed for good\./.test(rowA.next));
+  assert.match(rowB.next, /^Hone it on an expedition and it stays honed/);
   assert.ok(forgetMastery(game, a).ok);
   assert.deepEqual(honedMastery(game), []);
   assert.deepEqual(game.progress.honedMastery, []);

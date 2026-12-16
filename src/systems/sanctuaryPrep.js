@@ -231,8 +231,8 @@ export function requisitionView(game) {
     const check = checkRequisition(game, def.id);
     const target = def.id === 'honeMastery' ? nextHonableMastery(game) : null;
     const detail = def.id === 'honeMastery' && target
-      ? `Hone ${battleCardDef(target)?.name ?? target} for good · ${def.cost} insight`
-      : `${def.about} · ${def.cost} insight`;
+      ? `Hone ${battleCardDef(target)?.name ?? target} for good.`
+      : def.about;
     return { id: def.id, name: def.name, detail, cost: def.cost, target, check };
   });
 }

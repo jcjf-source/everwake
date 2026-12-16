@@ -13,6 +13,13 @@ export const lin = (v) => {
 };
 export const colour = (r, g, b, k = 1) => new THREE.Color(lin(r * k), lin(g * k), lin(b * k));
 
+/**
+ * The hour's grade, on everything the day lights (glTerrain.js `mood`): `uWarm`, the gold of a low sun; `uMoon`, how far
+ * moonlight has taken the colour out of things and left them blue. What is lit close by or gives off light (the lantern's ground, embers, a glowing cap) keeps its own.
+ */
+const HOUR = (moon) => `gl_FragColor.rgb *= uWarm;
+      float moonlit = dot(gl_FragColor.rgb, vec3(0.3, 0.56, 0.14));
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, moonlit * vec3(0.62, 0.95, 1.6), uMoon * ${moon.toFixed(2)} * (1.0 - smoothstep(0.12, 0.5, moonlit)) * (1.0 - smoothstep(0.0, 0.12, max(totalEmissiveRadiance.r, totalEmissiveRadiance.b))));`;
 /** Ground out of sight: its colour fades a little (`uFaded`, 0 … 1: the open land) as it sinks towards the background. */
 const VEIL = `float faded = uFaded * min(0.5, vVeil * 0.4);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, dot(gl_FragColor.rgb, vec3(0.3, 0.56, 0.14)) * vec3(0.86, 0.96, 1.12), faded);
@@ -32,9 +39,11 @@ let materialId = 0;
  * `totalEmissiveRadiance`), `fLight` after lights_fragment_end (add to
  * `reflectedLight`, so it is lit and tone-mapped like the rest). Anything a
  * later addition needs from an earlier one is declared at `main`'s scope in
- * the earlier one. tests/glKit.test.js checks every hook lands.
+ * the earlier one. `fLast` is after encodings_fragment: the colour as it reaches the screen (set `gl_FragColor`).
+ * `moon`: how far moonlight takes its colour (HOUR).
+ * tests/glKit.test.js checks every hook lands.
  */
-export function extend(mat, uniforms, { vDecl = '', vBegin = '', vColor = '', vProject = null, fDecl = '', fColor = '', fRoughness = '', fMetalness = '', fNormal = '', fEmissive = '', fLight = '', glint = null }) {
+export function extend(mat, uniforms, { vDecl = '', vBegin = '', vColor = '', vProject = null, fDecl = '', fColor = '', fRoughness = '', fMetalness = '', fNormal = '', fEmissive = '', fLight = '', fLast = '', glint = null, moon = 0.22 }) {
   const key = `everwake-${materialId++}`;
   mat.customProgramCacheKey = () => key;
   mat.onBeforeCompile = (s) => {
@@ -46,14 +55,15 @@ export function extend(mat, uniforms, { vDecl = '', vBegin = '', vColor = '', vP
     if (vProject) v = v.replace('#include <project_vertex>', vProject);
     s.vertexShader = v;
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform vec3 uBg; uniform float uFaded; varying float vVeil;\n${fDecl}`)
+      .replace('#include <common>', `#include <common>\nuniform vec3 uBg; uniform float uFaded; uniform vec3 uWarm; uniform float uMoon; varying float vVeil;\n${fDecl}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${fColor}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${fRoughness}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${fMetalness}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fNormal}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${fEmissive}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${fLight}`)
-      .replace('#include <tonemapping_fragment>', `${VEIL}\n#include <tonemapping_fragment>`);
+      .replace('#include <tonemapping_fragment>', `${HOUR(moon)}\n${VEIL}\n#include <tonemapping_fragment>`)
+      .replace('#include <encodings_fragment>', `#include <encodings_fragment>\n${fLast}`);
     // `glint`: how much of the sun's mirror glare is kept, and the ceiling it nears (the map can be turned to face the sun).
     // A soft ceiling (x / (1 + x / cap)), not a hard one: a glint keeps its shape and still stays under ACES's clip.
     if (glint) {

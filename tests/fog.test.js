@@ -351,6 +351,36 @@ test('fog edge: clouds go on unknown hexes bordering the map, and one ring beyon
   assert.deepEqual(fogFrontier(cells, () => FOG.VISIBLE), { edge: [], outer: [] });
 });
 
+test('the fog goes on round the edge of the map, and not round the edge of the screen', async () => {
+  const { fogFrontier } = await import('../src/render/fogArt.js');
+  const R = 3;
+  const world = hexesInRange(ORIGIN, R);
+  const has = (h) => hexDistance(h, ORIGIN) <= R;
+  // All of a small map known: a bank on every hex just off it, and a looser one behind.
+  const { edge, outer } = fogFrontier(world, () => FOG.VISIBLE, has);
+  const ring = (n) => keys(hexesInRange(ORIGIN, R + 2).filter((h) => hexDistance(h, ORIGIN) === n));
+  assert.deepEqual(keys(edge.map((e) => e.hex)), ring(R + 1));
+  assert.deepEqual(keys(outer), ring(R + 2));
+  // Only part of it on screen: no bank where the land merely goes on out of view.
+  const shown = hexesInRange(ORIGIN, 1);
+  assert.deepEqual(fogFrontier(shown, () => FOG.VISIBLE, has), { edge: [], outer: [] });
+});
+
+test('the fog takes its country\'s colour and the night\'s dark, and is as pale as ever by day', async () => {
+  const { fogTones } = await import('../src/render/fogArt.js');
+  const { COUNTRY_LOOKS } = await import('../src/render/countryLook.js');
+  const luma = ([r, g, b]) => 0.3 * r + 0.56 * g + 0.14 * b;
+  const plain = fogTones(null);
+  for (const [id, look] of Object.entries(COUNTRY_LOOKS)) {
+    const day = fogTones(look.light.mist);
+    assert.ok(Math.abs(luma(day[0]) - luma(plain[0])) < 4, `${id}: the mist is as pale`);
+    assert.ok(day.flat().every((v) => v >= 0 && v <= 235), `${id}: no colour out of range`);
+    assert.ok(luma(fogTones(look.light.mist, 1)[0]) < 0.65 * luma(day[0]), `${id}: darker by night`);
+  }
+  const [r, , b] = fogTones(COUNTRY_LOOKS.emberwood.light.mist)[0];
+  assert.ok(r > b, 'warm in the Emberwood');
+});
+
 // ---------------------------------------------------------------- walked ground (G01)
 
 /** Small deterministic generator for the fuzz tests. */

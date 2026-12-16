@@ -324,7 +324,9 @@ html, body {
 /* Tags (ui/hud.js placeTag): the terms of the fight and what it is worth, each by name; its rules on a hover, a tap or focus. */
 .place-card__tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
 .place-tag { position: relative; display: inline-flex; }
+.place-tag::before { content: ""; position: absolute; inset: -0.45rem 0; cursor: help; } /* (a thumb's height) */
 .place-tag__button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
@@ -1163,6 +1165,20 @@ button.wake-bar__home:disabled::after { content: none; }
   letter-spacing: 0.05em;
   color: var(--cream-100);
 }
+/* A heading with its close key at its right, as the Pack's and the Log's: it stays in reach as the panel scrolls. */
+.world-dialog__head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  margin: -0.6rem 0 0;
+  padding-top: 0.6rem;
+  background: linear-gradient(180deg, #22272c calc(100% - 0.6rem), transparent);
+}
+.world-dialog__head h2 { flex: 1; min-width: 0; }
+.world-dialog__head .pack-table__close { margin-top: -0.2rem; }
 .world-dialog h2::after {
   content: "";
   display: block;
@@ -1462,7 +1478,7 @@ button.wake-bar__home:disabled::after { content: none; }
 .sanctuary-dialog[open] { display: flex; }
 .sanctuary-dialog .world-dialog__form { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; max-height: calc(100dvh - 1.5rem); }
 .sanctuary-dialog .world-dialog__form > * { flex: none; }
-.sanctuary-dialog[data-outcome="defeated"] h2 { color: var(--danger-300); }
+.sanctuary-dialog[data-outcome="defeated"]:not([data-stage="home"]) h2 { color: var(--danger-300); }
 .tabs {
   display: flex;
   gap: 0.3rem;
@@ -1599,7 +1615,9 @@ button.wake-bar__home:disabled::after { content: none; }
 .report-tile[data-key="insight"] .report-tile__value { color: var(--gold-hi); }
 .report-tile[data-key="insight"] .report-tile__icon { fill: rgba(173, 192, 203, 0.25); }
 /* With the pass tile there are nine: the insight earned takes the last row to itself. */
-.report-tile[data-key="insight"]:nth-child(9) { grid-column: 1 / -1; }
+.report-tile[data-key="insight"]:nth-child(9) { grid-column: 1 / -1; flex-direction: row; align-items: center; flex-wrap: wrap; column-gap: 0.7rem; }
+.report-tile[data-key="insight"]:nth-child(9) :is(.report-tile__icon, .report-tile__label, .report-tile__note) { margin: 0; }
+.report-tile[data-key="insight"]:nth-child(9) .report-tile__note { margin-left: auto; }
 .sanctuary-dialog[data-outcome="defeated"] .report-tile { background: linear-gradient(180deg, rgba(200, 120, 100, 0.09), rgba(200, 120, 100, 0.02)); }
 /* A number no expedition before it reached: a gold edge and a small badge (ui/expeditionText.js reportBests). */
 .report-tile { position: relative; }
@@ -1721,12 +1739,12 @@ button.wake-bar__home:disabled::after { content: none; }
 }
 .report-rows {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 0;
   margin: 0 0 0.9rem;
   font-size: var(--fs-m);
 }
-.report-rows dt, .report-rows dd { padding: 0.32rem 0; border-bottom: 1px solid rgba(160, 169, 178, 0.1); }
+.report-rows dt, .report-rows dd { padding: 0.42rem 0; border-bottom: 1px solid rgba(160, 169, 178, 0.1); }
 .report-rows dt { padding-right: 1.4rem; color: var(--fog); }
 .report-rows dd { margin: 0; overflow-wrap: anywhere; }
 .report-insight { margin: 0 0 1rem; font-size: var(--fs-s); color: var(--gold-hi); opacity: 0.9; }
@@ -1734,10 +1752,6 @@ button.wake-bar__home:disabled::after { content: none; }
 .sanctuary-foot { padding-top: 0.9rem; border-top: 1px solid var(--gold-line); }
 .sanctuary-foot .pack-list { max-height: 9rem; overflow-y: auto; }
 .sanctuary-foot .pack-message:empty { display: none; }
-@media (min-width: 760px) {
-  .report-rows { grid-template-columns: max-content 1fr max-content 1fr; }
-  .report-rows dd { padding-right: 1.6rem; }
-}
 .sanctuary-foot .world-dialog__actions { align-items: center; justify-content: space-between; }
 
 @media (max-width: 480px) {
@@ -1757,8 +1771,6 @@ button.wake-bar__home:disabled::after { content: none; }
   .sanctuary-dialog .world-dialog__form > .tabs__panel { min-height: 4rem; }
   .sanctuary-foot { padding-top: 0.5rem; }
   .sanctuary-foot .hud-button--large { min-height: var(--tap); }
-  .report-rows { grid-template-columns: max-content 1fr max-content 1fr; }
-  .report-rows dd { padding-right: 1.2rem; }
 }
 
 /* The event panel (W02): a site's scene, its options (greyed with what they
@@ -1987,7 +1999,6 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
   .event-pick--card .event-option__body { grid-area: body; }
   .event-pick .event-option__label { font-size: var(--fs-l); }
   .event-pick[data-kind="technique"] .event-option__risk { display: block; }
-  .event-option--skip { min-height: var(--tap); }
 }
 @media (prefers-reduced-motion: reduce) {
   .event-option { transition: none; }
@@ -2000,6 +2011,19 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
 #world-form .pack-heading { margin-top: 1.4rem; }
 #world-form .pack-heading:first-of-type { margin-top: 0; }
 .save-status { margin-bottom: 0.7rem; }
+.confirm-dialog { width: min(calc(100vw - 1.5rem), 35rem); }
+.recovery-dialog { width: min(calc(100vw - 1.5rem), 41rem); }
+.confirm-dialog .world-dialog__actions, .recovery-dialog .world-dialog__actions { margin-top: 1.1rem; padding-top: 0.9rem; border-top: 1px solid var(--craft-brass-hair); }
+/* What can be done with the damaged save stands at the left; the way on is at the right, on a line of its own if need be. */
+.confirm-dialog #confirm-export, .recovery-dialog #recovery-download { margin-right: auto; }
+.confirm-dialog .world-dialog__actions .hud-button { padding-inline: 1rem; }
+.confirm-dialog .pack-message:empty, .recovery-dialog .pack-message:empty { display: none; }
+@media (max-width: 560px) {
+  /* A phone: whole-width buttons, two abreast, the one that matters last and on its own. */
+  .confirm-dialog .world-dialog__actions, .recovery-dialog .world-dialog__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+  .confirm-dialog .world-dialog__actions .hud-button, .recovery-dialog .world-dialog__actions .hud-button { min-width: 0; margin: 0; padding-inline: 0.5rem; }
+  .confirm-dialog #confirm-export:not([hidden]), .recovery-dialog #recovery-download, .recovery-dialog #recovery-new { grid-column: 1 / -1; margin: 0; }
+}
 .confirm-lines p { margin: 0 0 0.7rem; font-size: var(--fs-m); line-height: 1.5; overflow-wrap: anywhere; }
 .confirm-dialog h2 { color: var(--danger-300); }
 .recovery-dialog h2 { color: var(--danger-300); }
@@ -2023,6 +2047,7 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
 /* Its words go too, and those of one to master (a rank-up keeps them: the card does not say what the rank gives). Not on a touch
    screen on its side, an unfolded phone's too: its card is small beside the words, too small to read the rules from. */
 @media (min-width: 621px) and (min-height: 501px) and (not ((orientation: landscape) and (pointer: coarse) and (max-height: 760px))) {
+  .event-pick--card[data-kind="card"] .event-option__risk { display: none; }
   .event-pick[data-kind="technique"] .event-option__body, .event-pick[data-kind="master"]:not([data-rank-up]) .event-option__body { display: none; }
 }
 
@@ -2188,6 +2213,7 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
 .newworld-dialog .newworld__seed { padding-top: 0.6rem; border-top: 1px solid rgba(123, 154, 170, 0.25); }
 .newworld-dialog .newworld__seed .pack-heading { margin: 0 0 0.4rem; }
 .newworld-dialog .newworld__seed .world-dialog__note { margin-bottom: 0.4rem; }
+.newworld-dialog .newworld__seed .world-dialog__error:empty { display: none; }
 /* The seed, locked until Edit: read as a value, not a box to type in. */
 .world-dialog__row input[data-locked] { color: var(--gold-hi); background: transparent; border-style: dashed; cursor: default; }
 .world-dialog__row .hud-button[hidden] { display: none; }
@@ -2196,7 +2222,11 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
 @media (max-width: 480px) {
   .wanderer__top { gap: 0.8rem; align-items: flex-start; }
   .wanderer__portrait { width: 5.5rem; height: 6.5rem; }
-  .wanderer__swatches { gap: 0.3rem; }
+  /* Four abreast: never one colour alone on a row. */
+  .wanderer__swatches { gap: 0.3rem; max-width: calc(4 * var(--tap) + 1.8rem); box-sizing: border-box; }
+  /* What a seed is, once it is being changed: until then the room is the backgrounds'. */
+  .newworld-dialog .newworld__seed:has(input[data-locked]) .world-dialog__note { display: none; }
+  .newworld-dialog .world-dialog__actions { margin-top: 0.7rem; }
   /* Five tabs at the sanctuary: a little smaller still. */
   .sanctuary-dialog .tabs__tab { font-size: var(--fs-s); padding: 0 0.1rem; }
 }
@@ -2207,7 +2237,7 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
   .newworld-dialog { width: min(calc(100vw - 2rem), 58rem); }
   .newworld-dialog .world-dialog__form {
     display: grid;
-    grid-template-columns: minmax(15.5rem, 21.5rem) minmax(0, 1fr);
+    grid-template-columns: minmax(14rem, 21rem) minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr) auto auto;
     column-gap: 1.5rem;
   }
@@ -2217,8 +2247,9 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
   .newworld-dialog .wanderer { display: contents; }
   .newworld-dialog .wanderer__top {
     grid-column: 1;
-    grid-row: 3;
+    grid-row: 3 / 5;
     align-self: stretch;
+    align-items: flex-start;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -2227,18 +2258,17 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
   }
   .newworld-dialog .wanderer__portrait { width: 6.2rem; height: 7.3rem; }
   .newworld-dialog .newworld__seed {
-    grid-column: 1;
+    grid-column: 2;
     grid-row: 4;
     align-self: end;
-    margin-top: 0.7rem;
-    padding-top: 0.7rem;
-    border-top: 1px solid var(--craft-brass-hair);
+    padding: 0.7rem 0.35rem 0 1.4rem;
+    border-top: 0;
+    border-left: 1px solid var(--craft-brass-hair);
   }
-  .newworld-dialog .newworld__seed .world-dialog__error:empty { display: none; }
   .newworld-dialog .newworld__seed .world-dialog__note { margin-bottom: 0; }
   .newworld-dialog .wanderer__bg-section {
     grid-column: 2;
-    grid-row: 3 / 5;
+    grid-row: 3;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -2257,24 +2287,29 @@ img.icon-art--img { width: 100%; height: 100%; object-fit: cover; border-radius:
     border-top: 1px solid var(--craft-brass-hair);
   }
 }
-/* Tall wide screens (desktop, large tablet): showcase the portrait above the cloak and lantern swatches. */
-@media (min-width: 760px) and (min-height: 780px) {
+/* Tall wide screens (desktop, large tablet): showcase the portrait above the cloak and lantern swatches,
+   as large as the height left over lets it be, so the swatches are never under the fold. */
+@media (min-width: 760px) and (min-height: 660px) {
   .newworld-dialog .wanderer__top {
     flex-direction: column;
     align-items: stretch;
+    justify-content: center;
     gap: 0.85rem;
   }
   .newworld-dialog .wanderer__portrait {
     align-self: center;
-    width: 9.25rem;
-    height: 10.9rem;
+    width: auto;
+    height: clamp(8rem, 100dvh - 29.5rem, 16rem);
+    aspect-ratio: 160 / 188;
   }
+  .newworld-dialog .wanderer__looks { flex: none; }
+  .newworld-dialog .wanderer__swatches { justify-content: center; }
 }
 /* A phone on its side: little height, so the picker keeps to the point (no summary, a smaller portrait). */
 @media (max-height: 540px) {
   .wanderer__portrait { width: 4.5rem; height: 5.3rem; }
   .newworld-dialog .wanderer__portrait { width: 4.5rem; height: 5.3rem; }
-  .newworld-dialog .wanderer__top { gap: 0.7rem; }
+  .newworld-dialog .wanderer__top { gap: 0.7rem; align-self: center; align-items: center; max-height: 100%; }
   .newworld-dialog .wanderer__swatches { gap: 0.3rem; }
   .newworld-dialog .wanderer__swatch { width: 2rem; height: 2rem; }
   .newworld-dialog #newworld-summary { display: none; }

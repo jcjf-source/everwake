@@ -177,6 +177,8 @@ export function createLogPanel(el, handlers) {
       btn.className = 'journal-entry';
       btn.dataset.index = String(i);
       btn.dataset.kind = e.type;
+      // Several things on one turn: the turn is shown over the first of them (and still read out with each).
+      btn.toggleAttribute('data-same-turn', i > 0 && shown[i - 1].turn === e.turn);
       const when = document.createElement('span');
       when.className = 'journal-entry__when';
       when.textContent = journalWhen(e.turn);

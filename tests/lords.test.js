@@ -15,6 +15,7 @@ import { playerStats } from '../src/systems/combat.js';
 import { stepContext, stepWake } from '../src/systems/wake.js';
 import { restoreGame, serializeGame } from '../src/systems/persistence.js';
 import { huntLog, describeHuntEvent } from '../src/ui/huntText.js';
+import { interactButton } from '../src/ui/poiText.js';
 import { momentOf } from '../src/ui/worldFx.js';
 import { countryNames } from '../src/ui/bearings.js';
 
@@ -168,4 +169,13 @@ test('a country’s name goes on mapped ground of its own, and only once it is k
   const names = countryNames(known, world.countryAt, (id) => id !== 'drownmoor');
   assert.ok(names.length >= 2 && names.every((n) => n.id !== 'drownmoor'));
   for (const n of names) assert.equal(world.countryAt(n.at), n.id);
+});
+
+test('the button that starts a lord’s fight calls it by its name; any other guard by what it is', () => {
+  const held = (type) => interactButton({ direction: 0, poi: { name: 'The Wolf Stones' }, guard: { type, threat: 'dangerous' }, def: {} });
+  assert.equal(held('greymane').text, 'Fight Greymane');
+  assert.equal(held('redHart').text, 'Fight the Red Hart');
+  assert.match(held('greymane').label, /^Fight Greymane that holds The Wolf Stones/);
+  assert.equal(held('wolf').text, 'Fight wolf');
+  assert.match(held('wolf').label, /^Fight the wolf that holds/);
 });

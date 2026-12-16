@@ -268,12 +268,14 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 - [x] The Stair-warden to 187 health (2026-12-12): the upgraded, no-plan deck is back under 20%
 - [x] Warden husks keep to the Mid Wilds and beyond, and are much stronger (2026-12-14): 88 health, 13 attack and a hammer blow; alone one costs more than a bear, and it comes with one light enemy at most
 - [ ] Play a husk that holds a ruin by hand: is 125 health a fight worth coming back for, or a slog (10 turns by the lab)?
+- [x] The Stair-warden in three phases, on a stage of its own (2026-12-16): the ward, the three seals, the last watch; 220 health; no phase can be skipped
+- [ ] Play the Stair-warden by hand, on a computer and a phone: is the last watch read from its plate in its first turn? Its numbers come from the battle lab only
 - [ ] The Stair-warden against a deck that has broken two seals (the lab's `sealed` deck wins every time, at almost no cost), and again with a fifth off for the third seal
 - [ ] The keepers in the Blender pack (`tools/blender/build_models.py`): they are built in code for now (`render/figureModels.js`)
 - [x] The countries' beasts and lords with mechanics of their own, packs, and a fuller land further out (2026-12-15)
 - [ ] Play each lord by hand: their numbers come from the battle lab only. Is the Barrow King too steep for a deck with neither spells nor big hits?
 - [ ] The Wake's line-ups by country (`data/encounters.js LINEUPS` still go by distance tier)
-- [ ] The names and marks over two of a pack that stand one behind the other overlap (`render/battleArt.js WEDGE_SLOTS`)
+- [x] (2026-12-16) The names and marks over two of a pack that stand one behind the other overlap (`render/battleArt.js WEDGE_SLOTS`)
 - [ ] Teach the expedition bot the keeps and the stair (`tools/sim/policy.mjs`): the expedition sim never fights a keeper
 - [ ] Play the walk to the pass and the fight by hand; its numbers come from the battle lab only
 - [ ] Approve or revise the rest of the draft
@@ -284,6 +286,14 @@ The design is `docs/THE_CENTRE.md` (a draft, 2026-11-29): six lands round a cent
 - [x] Support inspection by hover or touch and hold. Put desktop shortcuts in the menu.
 - [x] Show the whole realm and explored ground in the atlas. Track journeys and known sites without revealing hidden ground or spending a turn.
 - [x] Restore the Pack portrait on Canvas and keep ceremony taps from opening a station.
+
+## Music and polish (2026-12-16)
+- [x] Seven orchestral pieces: ordinary fights, keepers and lords, the Stair-warden's three phases, its fall, and one for the road; a list of every track in the Menu; volumes of their own for music and sounds.
+- [x] A pass over battles, the world's look, the map's controls and the screens between fights.
+- [ ] Listen to the new music and the Stair-warden's sounds: they were measured and checked to play, not heard by anyone. The choir is synthesised, and the bass is lighter than the older tracks'.
+- [ ] Try it on a real phone, and in Firefox and Safari: all checks were in headless Chrome.
+- [ ] Six enemies on an upright phone are still crowded; the atlas is dense on the smallest phones; the save warning is cut short at 568 by 320.
+- [ ] Outside a ruin's walls, lit earth still ends in hard hex edges; the flat 2D view keeps plain fog colours.
 
 ## Rules for task execution
 1. Read `GAME_DESIGN.md`, `TECHNICAL.md`, `AI_RULES.md` and `ROADMAP.md`. A task's scope is its line in this roadmap; there are no separate task files.

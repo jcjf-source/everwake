@@ -64,7 +64,7 @@ export function clearOf(boxes, n, wide, px, width, height) {
  * and their measured captions. A country whose lord has fallen is in gold.
  */
 export function drawCountryNames(ctx, names, size, marks, width, height, rule) {
-  const boxes = marks.map(({ x, y }) => ({ x, y, w: 28, h: 28 }));
+  const boxes = marks.map(({ x, y, dot }) => (dot ? { x, y, w: 8, h: 8 } : { x, y, w: 28, h: 28 }));
   for (const { caption } of marks) if (caption) boxes.push({ ...caption, w: caption.w + 8, h: 20 });
   if (rule) boxes.push(rule);
   ctx.save();
@@ -96,6 +96,12 @@ const LEADING = 4;
 const MARK_ROOM = 19;
 const GAP = 18;
 
+/** What a crossed line counts for, in px of distance from the mark, as the nearest room for its label is looked for. */
+const CROSSED = 28;
+
+/** A landmark in the picture does without its name rather than have it further off than this. */
+const FAR = 64;
+
 /** A label further up or down from its mark than this reads as beside it no more. */
 const BESIDE = 12;
 
@@ -104,6 +110,12 @@ function tieEnd(m, p, w) {
   const x = Math.max(p.x - w / 2, Math.min(p.x + w / 2, m.x));
   if (Math.abs(p.y - m.y) > BESIDE) return { x, y: p.y + Math.sign(m.y - p.y) * 7 };
   return Math.abs(x - m.x) > GAP + 6 ? { x, y: p.y } : null;
+}
+
+/** Do the lines `a` and `b` (`{ x1, y1, x2, y2 }`) cross? */
+export function linesCross(a, b) {
+  const side = (l, x, y) => Math.sign((l.x2 - l.x1) * (y - l.y1) - (l.y2 - l.y1) * (x - l.x1));
+  return side(a, b.x1, b.y1) * side(a, b.x2, b.y2) < 0 && side(b, a.x1, a.y1) * side(b, a.x2, a.y2) < 0;
 }
 
 /** The words on a mark: its name, and the distance when it is beyond the picture. */
@@ -155,14 +167,17 @@ export function spreadEdges(marks, width, height, inset) {
  * label on the inward side; one in the picture has it to the right, or to
  * the left near the right edge. Where that is taken it goes to the nearest room
  * there is. A `minor` mark's goes a few lines up or down at most: it does
- * without (null) rather than far from its pin. So does any when the chart is full.
- * Pure: `widths[i]` is the measured width of mark i's text.
- * @returns {Array<{ x: number, y: number } | null>}
+ * without (null) rather than far from its pin. So does any when the chart is full,
+ * but for one beyond the picture: that says its distance alone if there is room for it
+ * (`short`), for an arrow with no word to it points at nothing. A dot has no label.
+ * Pure: `widths[i]` is the measured width of mark i's text, `shorts[i]` of its distance.
+ * @returns {Array<{ x: number, y: number, short?: boolean } | null>}
  */
-export function layoutLabels(marks, widths, width, height, rule = null) {
+export function layoutLabels(marks, widths, width, height, rule = null, shorts = null) {
   const placed = rule ? [rule] : [];
-  return marks.map((m, i) => {
-    const w = widths[i];
+  /** The lines that tie labels to their marks so far: none may cross another, or run under a later label. */
+  const ties = [];
+  const layOut = (m, w) => {
     // An arrow on the top or the bottom edge has its label under or over it.
     const upright = !m.inside && Math.min(m.y, height - m.y) < Math.min(m.x, width - m.x);
     const right = m.inside ? m.x + GAP + w <= width - 4 : m.x < width / 2;
@@ -170,25 +185,34 @@ export function layoutLabels(marks, widths, width, height, rule = null) {
     const y = Math.max(12, Math.min(height - 12, m.y));
     const free = (cx, cy) => cy >= 12 && cy <= height - 12 && cx >= w / 2 + 4 && cx <= width - 4 - w / 2
       && !placed.some((b) => Math.abs(b.x - cx) < (b.w + w) / 2 + 9 && Math.abs(b.y - cy) < (b.h + LABEL_HEIGHT) / 2 + LEADING)
-      && !marks.some((n) => Math.abs(n.x - cx) < w / 2 + GAP - 0.5 && Math.abs(n.y - cy) < MARK_ROOM);
+      && !marks.some((n) => Math.abs(n.x - cx) < w / 2 + (n.dot ? 5 : GAP - 0.5) && Math.abs(n.y - cy) < (n.dot ? 10 : MARK_ROOM));
+    /** Would it lie over the line of a label placed before it, or its own line cross one? */
+    const crosses = (cx, cy) => {
+      const end = tieEnd(m, { x: cx, y: cy }, w);
+      const mine = [-5, 5].map((d) => ({ x1: cx - w / 2, y1: cy + d, x2: cx + w / 2, y2: cy + d }));
+      if (end) mine.push({ x1: m.x, y1: m.y, x2: end.x, y2: end.y });
+      return ties.some((t) => mine.some((l) => linesCross(t, l)));
+    };
     /** Would it read as another mark's: right beside that one, or tied to its own by a line over a mark or a label? */
     const misread = (cx, cy) => {
       const end = tieEnd(m, { x: cx, y: cy }, w);
       if (!end) return false;
-      if (marks.some((n) => n !== m && Math.abs(n.y - cy) < BESIDE && Math.abs(n.x - cx) < w / 2 + GAP * 2)) return true;
+      if (marks.some((n) => n !== m && !n.dot && Math.abs(n.y - cy) < BESIDE && Math.abs(n.x - cx) < w / 2 + GAP * 2)) return true;
       const dx = end.x - m.x;
       const dy = end.y - m.y;
       for (let k = 0; k < 1; k += 0.1) {
         if (placed.some((b) => Math.abs(b.x - m.x - dx * k) < b.w / 2 && Math.abs(b.y - m.y - dy * k) < 8)) return true;
       }
       return marks.some((n) => {
-        if (n === m) return false;
+        if (n === m || n.dot) return false;
         const k = Math.max(0, Math.min(1, ((n.x - m.x) * dx + (n.y - m.y) * dy) / (dx * dx + dy * dy)));
         return Math.hypot(m.x + dx * k - n.x, m.y + dy * k - n.y) < 12;
       });
     };
     const put = (cx, cy) => {
       placed.push({ x: cx, y: cy, w, h: LABEL_HEIGHT });
+      const end = tieEnd(m, { x: cx, y: cy }, w);
+      if (end) ties.push({ x1: m.x, y1: m.y, x2: end.x, y2: end.y });
       return { x: cx, y: cy };
     };
     const over = Math.max(4 + w / 2, Math.min(width - 4 - w / 2, m.x));
@@ -198,7 +222,7 @@ export function layoutLabels(marks, widths, width, height, rule = null) {
     }
     for (const shift of m.minor ? [0, 1, -1, 2, -2, 3, -3] : [0]) {
       const cy = y + shift * sign * (MARK_ROOM + LEADING);
-      for (const cx of [x, over, 2 * m.x - x]) if (free(cx, cy) && !misread(cx, cy)) return put(cx, cy);
+      for (const cx of [x, over, 2 * m.x - x]) if (free(cx, cy) && !misread(cx, cy) && !crosses(cx, cy)) return put(cx, cy);
     }
     if (m.minor) return null;
     let best = null;
@@ -206,11 +230,21 @@ export function layoutLabels(marks, widths, width, height, rule = null) {
       for (let cx = w / 2 + 4; cx <= width - 4 - w / 2; cx += 8) {
         const off = Math.hypot(Math.max(0, Math.abs(cx - m.x) - w / 2), cy - m.y);
         if ((best && off >= best.off) || !free(cx, cy)) continue;
-        const far = misread(cx, cy) ? off + width : off;
-        if (!best || far < best.off) best = { x: cx, y: cy, off: far };
+        // (A crossed line is worth going a little further to avoid, not to the other side of the chart.)
+        const far = off + (misread(cx, cy) ? width : 0) + (crosses(cx, cy) ? CROSSED : 0);
+        if (!best || far < best.off) best = { x: cx, y: cy, off: far, away: off };
       }
     }
-    return best && put(best.x, best.y);
+    // (In the picture its pin stands on its ground, and the list beside the chart names it.)
+    if (!best || (m.inside && !m.active && best.away > FAR)) return null;
+    return put(best.x, best.y);
+  };
+  return marks.map((m, i) => {
+    if (m.dot) return null;
+    const full = layOut(m, widths[i]);
+    if (full || m.inside || !shorts) return full;
+    const short = layOut(m, shorts[i]);
+    return short && { ...short, short: true };
   });
 }
 
@@ -224,7 +258,9 @@ export function drawMapMarks(ctx, marks, width, height, rule) {
   ctx.lineCap = 'round';
   const texts = marks.map(markText);
   const widths = texts.map((t) => ctx.measureText(t).width);
-  const places = layoutLabels(marks, widths, width, height, rule);
+  const shorts = marks.map((m) => String(m.distance ?? ''));
+  const places = layoutLabels(marks, widths, width, height, rule, shorts.map((t) => ctx.measureText(t).width));
+  places.forEach((p, i) => { if (p?.short) { texts[i] = shorts[i]; widths[i] = ctx.measureText(shorts[i]).width; } });
   const dark = 'rgba(8, 12, 11, 0.92)';
   const colourOf = (m) => (m.active ? TRACKED : MARK_COLOURS[m.kind] ?? MARK_COLOURS.place);
   // A label that had to move off its mark is tied to it by a thin line, under all the marks.
@@ -247,6 +283,17 @@ export function drawMapMarks(ctx, marks, width, height, rule) {
     const colour = colourOf(m);
     ctx.save();
     ctx.translate(m.x, m.y);
+    if (m.dot) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 3, 0, Math.PI * 2);
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = colour;
+      ctx.fill();
+      ctx.restore();
+      continue;
+    }
     if (!m.inside) {
       // An arrowhead on the edge, pointing the way it lies.
       ctx.save();

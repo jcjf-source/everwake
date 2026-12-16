@@ -64,7 +64,7 @@ test('each station says what is ready there', () => {
   assert.equal(stationName('stone'), 'Insight stone');
   assert.equal(stationStatus('workbench', v, { research: 2, craft: 1 }), '2 to research · 1 to craft');
   assert.equal(stationStatus('workbench', v, {}), 'Nothing ready yet');
-  assert.equal(stationStatus('stone', v, { learn: 3 }), '40 insight · 3 to learn');
+  assert.equal(stationStatus('stone', v, { learn: 3 }), '3 to learn');
   assert.equal(stationStatus('stone', v, {}), '40 insight');
   assert.equal(stationStatus('armoury', v, { temper: 1 }), 'Pouch 2 of 4 · 1 to temper');
   assert.equal(stationStatus('gate', v), 'Expedition 3');

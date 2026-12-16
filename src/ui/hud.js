@@ -34,7 +34,8 @@ function placeTag(line) {
   about.className = 'place-tag__about';
   about.setAttribute('role', 'tooltip');
   about.textContent = line.about;
-  btn.addEventListener('click', (e) => {
+  // (On the tag, not its button: the tag reaches further up and down than it is drawn, for a thumb.)
+  wrap.addEventListener('click', (e) => {
     e.stopPropagation();
     const open = btn.getAttribute('aria-expanded') !== 'true';
     closeTags(wrap);
@@ -52,6 +53,20 @@ function closeTags(keep = null) {
 if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.place-tag')) closeTags(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTags(); });
+}
+
+/** A line for the screen: its " · " never begins a row of it (the dot stays with the words before it). Pure. */
+export const keepDots = (text) => text.replaceAll(' · ', '\u00a0· ');
+
+/**
+ * What to say of a change in health ("−5", "+12"), or null where there is nothing to tell: the first look, a change
+ * in the most it can be (another world, a trophy), or none. Pure; unit tested.
+ * @param {{ health: number, max: number } | null} was
+ */
+export function healthChange(was, health, max) {
+  if (!was || was.max !== max || was.health === health) return null;
+  const n = health - was.health;
+  return { kind: n < 0 ? 'loss' : 'gain', text: n < 0 ? `−${-n}` : `+${n}` };
 }
 
 const fmt = (n) => (n < 0 ? `−${-n}` : String(n)); // proper minus sign
@@ -144,6 +159,11 @@ export function createHud(el, handlers) {
   let readoutAt = 0;
   const motion = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+  /** Health as the player last saw it on the map, and the timer that takes the change in it away (showHealth). */
+  let healthSeen = null;
+  let healthTimer = null;
+  const HEALTH_CHANGE_HOLD = 1900;
+
   /** The timer that fades the turn display (showTurnBanner), and how long it stays after the last move (ms). */
   let turnsTimer = null;
   const TURN_BANNER_HOLD = 1100;
@@ -152,8 +172,9 @@ export function createHud(el, handlers) {
     showReadout(text, { kept = false } = {}) {
       // Something kept for good: the line in gold (css/main.css .is-kept).
       el.readout.classList.toggle('is-kept', kept);
-      if (el.readout.textContent === text) return;
-      el.readout.textContent = text;
+      const shown = keepDots(text);
+      if (el.readout.textContent === shown) return;
+      el.readout.textContent = shown;
       // A new line settles in (css/motion.css has the rest of the motion). Not while lines follow
       // one another quickly, as on a walk, where it would only flicker.
       const now = Date.now();
@@ -182,7 +203,10 @@ export function createHud(el, handlers) {
     showSaveWarning(text) {
       if (el.saveWarning && el.saveWarning.textContent !== text) el.saveWarning.textContent = text;
     },
-    /** Health line ("Health 18/24") with a bar; `data-low` marks a third or less. */
+    /**
+     * Health line ("Health 18/24") with a bar; `data-low` marks a third or less. What it lost or gained since it was
+     * last in view is told at the bar's end for a moment ("−5"; css/hud-craft.css): after a fight, the whole of it.
+     */
     showHealth(text, health, max) {
       el.health.textContent = text;
       el.health.style.setProperty('--hp', String(max > 0 ? health / max : 0));
@@ -190,6 +214,18 @@ export function createHud(el, handlers) {
       el.health.setAttribute('aria-valuenow', String(health));
       el.health.setAttribute('aria-valuemax', String(max));
       el.health.setAttribute('aria-valuetext', text);
+      const over = globalThis.document?.querySelector?.('dialog[open]');
+      // (A night at the sanctuary, or another world, is not a change to tell. Any other panel: it waits until the map is in view.)
+      if (over && !['start-dialog', 'sanctuary-dialog', 'newworld-dialog'].includes(over.id)) return;
+      const change = over ? null : healthChange(healthSeen, health, max);
+      healthSeen = { health, max };
+      if (!change) return;
+      el.health.removeAttribute('data-change');
+      void el.health.offsetWidth; // restart the animation
+      el.health.dataset.by = change.text;
+      el.health.dataset.change = change.kind;
+      clearTimeout(healthTimer);
+      healthTimer = setTimeout(() => { el.health.removeAttribute('data-change'); delete el.health.dataset.by; }, HEALTH_CHANGE_HOLD);
     },
     /**
      * The turn, on its chip beside the Wake ("Turn 113"; nothing between expeditions, when `turn` is null).

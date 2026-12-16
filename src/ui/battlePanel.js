@@ -53,7 +53,7 @@ import { attachCanvasSurface } from '../render/canvasSurface.js';
 import { hexToScreen, screenToHex } from '../render/gridView.js';
 import { BASE_HEX_SIZE } from '../render/camera.js';
 import { project } from '../render/tiltView.js';
-import { battleTileAt, drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTiltView, lineupTiltGround, nameLiftOf, LINEUP_PLAYER } from '../render/battleArt.js';
+import { battleTileAt, drawBattle, lineupGround, lineupHex, lineupTiles, lineupView, lineupTiltView, lineupTiltGround, nameLiftOf, crownOf, emblemBase, raisesOf, stairView, topOf, topRoomAt, LINEUP_PLAYER } from '../render/battleArt.js';
 import { createHorizon } from '../render/horizon.js';
 import { hexEquals, hexToPixel } from '../world/hex.js';
 import { eventToCanvasPoint } from './pointerInput.js';
@@ -61,10 +61,11 @@ import {
   actionOf, battleAttackButton, battleGuardButton, battleSkillButton, battleGlow, battleWeapon, battleKeepButton, battleKindleButton, battlePlays, battleEnemies, battleThreat, battleHandButtons, battlePouchButtons, battleBasicButtons,
   battleTable, choiceButtons, describeBattleStatus, battleTermPills, describeHint, keepDue, keepToggled, pickChoice, shownOf, startChoice, tagNote, tagAffix, tagGlyph, tagTrait, turnIsSpent,
 } from './battleText.js';
-import { battleFx, effectsAt, ribbonsOf, soundsOf, visualsAt, FX } from './battleFx.js';
+import { battleFx, effectsAt, marksAt, ribbonsOf, soundsOf, visualsAt, FX } from './battleFx.js';
 import { cardPicture, createCardFace } from './cardFace.js';
 import { cardFaceOf } from './eventText.js';
 import { createBattleHand } from './battleHand.js';
+import { createBossStage } from './bossStage.js';
 import { createFrameGate } from '../core/frameGate.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { glyphNode } from './glyphs.js';
@@ -72,8 +73,10 @@ import { iconMarkup, itemIcon } from './iconArt.js';
 
 /** The longest the scene stays after the battle's last blow (ms). */
 const END_HOLD = 700;
-/** How long an inspection / refusal toast stays visible over the hand (ms). */
-const TOAST_MS = 4200;
+/** How long an inspection / refusal toast stays visible over the hand (ms), and how much longer for each letter past a short line's. */
+const TOAST_MS = 3200;
+const TOAST_SHORT = 60;
+const TOAST_LETTER_MS = 35;
 /** How far a press on a charged card must move before it is a drag and not a tap (CSS px), as for the hand (ui/battleHand.js). */
 const BELT_DRAG_START = 8;
 /** The longest the new hand waits after End turn for the enemies' acts to play (ms). */
@@ -85,6 +88,8 @@ const PLATE_GAP = 8;
 const PLATE_MAX = 210;
 /** The narrowest a plate is made to keep clear of the next one (CSS px): its health still reads. */
 const PLATE_MIN = 62;
+/** The width a plate takes where the next figure leaves room for it, however small the hexes (CSS px). */
+const PLATE_EASY = 110;
 /** A plate narrower than this says its intent in two words ("Bites 4"). */
 const PLATE_NARROW = 112;
 
@@ -139,6 +144,12 @@ export function createBattlePanel(el, handlers, report) {
   let frozen = null;
   /** The last living enemies seen before an action (so a freshly slain foe stays visible while its fall plays). */
   let lastLiving = [];
+  /** The battle has been handed back, and the scene is fading out (`frozen` is what is left standing). */
+  let over = false;
+  /** Who fell to the blow that ended it (ids). */
+  const down = new Set();
+  /** The fight at the stair as it was last drawn (`{ stage, view }`). */
+  let lastStair = null;
   /** The effects playing: `{ t0, timeline }`, or null. */
   let fx = null;
   /** Which pile overlay is currently open ('draw' | 'discard' | null). */
@@ -157,12 +168,22 @@ export function createBattlePanel(el, handlers, report) {
   let endTimer = null;
   /** An action is being taken: the scene is redrawn once, after it (not from inside `onAct`). */
   let acting = false;
+  /** The lowest a plate may be pushed to keep clear of another (CSS px down the picture): the top of what stands over its foot. */
+  let plateFloor = Infinity;
+  /** The edges of the scene, reddened for a moment by a blow that reaches you (css/battle.css). */
+  const hurtEl = document.createElement('div');
+  hurtEl.className = 'battle-hurt';
+  hurtEl.setAttribute('aria-hidden', 'true');
+  arenaEl?.append(hurtEl);
+  let hurtShown = 0;
   /** A card being dragged, from the hand or the pouch belt: `{ source, aimed, why }` (`aimed`: it must be let go over an enemy; `why`: it can't be played), or null. */
   let drag = null;
   /** Each enemy's plate, by id. */
   const plates = new Map();
   const motion = handlers.motion !== false;
   const now = () => globalThis.performance?.now?.() ?? Date.now();
+  /** The fight at the cliff stair: its titles, its bar and its moments (ui/bossStage.js). Nothing in any other fight. */
+  const boss = createBossStage({ dialog: el.dialog, top: el.dialog.querySelector('.battle-top'), repaint: () => surface.requestRepaint(), now, motion, sound: (list) => handlers.onSound?.(list) });
 
   // The WebGL ground: made when the first battle is drawn; if it cannot be made the picture stays flat.
   let gl = null;
@@ -193,23 +214,46 @@ export function createBattlePanel(el, handlers, report) {
     requestAnimationFrame(breathe);
   }
 
-  /** Keep each enemy in its place while effects play; otherwise close the line up. */
+  /**
+   * Keep each enemy in its place for the whole fight: where one has fallen the place stands empty (null), so neither
+   * those left nor the camera jump as it goes. One that arrives takes an empty place, or a new one at the end.
+   */
   function syncSlots(enemies) {
     const ids = enemies.map((e) => e.id);
-    if (!fx) { slots = ids; return; }
-    for (const id of ids) if (!slots.includes(id)) slots.push(id);
+    slots = slots.map((id) => (ids.includes(id) || (fx && id !== null) ? id : null));
+    for (const id of ids) {
+      if (slots.includes(id)) continue;
+      const empty = slots.indexOf(null);
+      if (empty >= 0) slots[empty] = id; else slots.push(id);
+    }
   }
 
-  /** How far down the arena the Wake's bar reaches where it hangs over the picture (CSS px): names and marks keep under it. */
+  /** What hangs over the picture, as boxes on it (CSS px): the title, the Wake's bar and Flee. Names and marks keep clear of them. */
+  function topBoxes() {
+    const at = el.canvas.getBoundingClientRect();
+    return [...(titleEl?.children ?? []), el.basics.querySelector('[data-kind="flee"]')].filter((n) => n && !n.classList.contains('battle-sr'))
+      .map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0)
+      .map((r) => ({ left: r.left - at.left, right: r.right - at.left, bottom: r.bottom - at.top }));
+  }
+
+  /** How far down the arena the Wake's bar reaches where it hangs over the picture (CSS px): the fight at the stair is fitted under it. */
   function topRoom() {
     const bar = el.dialog.querySelector('#battle-wake');
     if (!bar) return 0;
-    return Math.max(0, bar.getBoundingClientRect().bottom - el.canvas.getBoundingClientRect().top);
+    return Math.max(0, (boss.foot() ?? bar.getBoundingClientRect().bottom) - el.canvas.getBoundingClientRect().top);
   }
 
+  /** How much higher than over its head each enemy's mark and name stand (render/battleArt.js raisesOf), by id. */
+  let raises = new Map();
+
+  /** How tall each plate is (CSS px) at the width they have: forgotten when what a plate says changes. */
+  const heights = new Map();
+  let heightsAt = 0;
+
   /** Put each figure's plate under it. */
-  function placePlates(view) {
+  function placePlates(view, tops) {
     const s = view.size;
+    const tilt = view.kind === 'tilt';
     const spotOf = (at) => {
       if (view.kind !== 'tilt') return { ...hexToScreen(view, at), s: 1 };
       const pix = hexToPixel(at, BASE_HEX_SIZE);
@@ -217,42 +261,63 @@ export function createBattlePanel(el, handlers, report) {
     };
     // As wide as the hex, or as the front row leaves room for side by side.
     const row = slots.slice(0, 3).map((_, i) => spotOf(lineupHex(i)).x);
-    const gap = Math.min(...row.slice(1).map((x, i) => Math.abs(x - row[i])), Infinity);
-    const width = Math.min(PLATE_MAX, Math.round(s * Math.sqrt(3) * 0.96), Math.max(PLATE_MIN, Math.floor(gap - 5)));
-    let low = false;
-    const barFoot = topRoom();
-    // (Two figures one behind the other, as a pack's may stand: the nearer one's plate goes under the other's, not over it.)
+    // (A short scene's small hexes leave more than a hex's width between two who stand alone.)
+    row.unshift(spotOf(LINEUP_PLAYER).x);
+    const gap = Math.min(...row.slice(1).map((x, i) => Math.abs(x - row[i])));
+    const width = Math.min(PLATE_MAX, Math.max(PLATE_EASY, Math.round(s * Math.sqrt(3) * 0.96)), Math.max(PLATE_MIN, Math.floor(gap - 5)));
+    // (The farthest back first, as the turned camera sees it: what is nearer gives way.)
+    const farBack = (i) => { const p = hexToPixel(lineupHex(Math.max(0, i)), 1); return p.x - p.y; };
+    const inLine = [...plates].map(([id, node]) => ({ id, node, i: slots.indexOf(id) })).sort((a, b) => farBack(b.i) - farBack(a.i));
+    // The names: over the heads, or where one would not fit there (a phone on its side) every name over its health bar.
+    // Those of one standing behind another go higher, clear of what is in front.
+    const reach = plates.size === 1 ? 1.1 : 0.62; // (one that stands alone has its name on one line, wider than its plate)
+    const heads = inLine.filter((x) => x.i >= 0).reverse().map(({ id, node, i }) => {
+      const c = spotOf(lineupHex(i));
+      // (How wide it would run on one line, with an elite's stars: css/battle.css.)
+      const long = ((node.firstElementChild?.textContent.length ?? 0) * 0.52 + (node.dataset.elite ? 2 : 0)) * Math.max(12.8, Math.min(19.2, width * 0.18));
+      const name = Math.min(width * reach, long / 2);
+      return { id, x: c.x, y: c.y, lift: nameLiftOf(s, node.dataset.type, tilt, c.s), crown: c.y - crownOf(s, topOf(node.dataset.type, 'idle'), tilt, c.s), half: emblemBase(s) * 1.35, name, long };
+    });
+    const raised = (names) => raisesOf(heads.map((h) => ({ ...h, nameHalf: names ? h.name : 0 })), emblemBase(s), (x, half) => topRoomAt(tops, x, half));
+    // (A name too long for its line takes two.)
+    const lines = (h) => (h.long > width * reach * 2 ? 2 : 1);
+    let low = heads.some((h) => h.lift > h.y - 18 * lines(h) - topRoomAt(tops, h.x, h.name));
+    let up = raised(!low);
+    if (!low && !up.clear) { low = true; up = raised(false); }
+    raises = new Map(heads.map((h, i) => [h.id, up.ups[i]]));
+    // (Two figures one behind the other, as a pack's may stand: the nearer one's plate goes under the other's, not over it.
+    // Each plate's height is measured once for what it says now: asking again on every frame of an effect would lay the page out each time.)
     const placed = [];
-    const clearOf = (node, left, top) => placed.filter((p) => Math.abs(p.left - left) < width && top >= p.top)
-      .reduce((y, p) => Math.max(y, p.top + p.node.offsetHeight + 2), top);
-    const put = (node, at) => {
+    if (heightsAt !== width) { heightsAt = width; heights.clear(); }
+    const tall = (node) => { if (!heights.has(node)) heights.set(node, node.offsetHeight); return heights.get(node); };
+    const clearOf = (node, left, top) => placed.filter((p) => Math.abs(p.left - left) < width).sort((a, b) => a.top - b.top)
+      .reduce((y, p) => (y < p.top + tall(p.node) + 2 && y + tall(node) > p.top ? p.top + tall(p.node) + 2 : y), top);
+    const put = (node, at, up = 0) => {
       const c = spotOf(at);
       const sc = c.s ?? 1;
-      node.style.width = `${width}px`;
+      // (The Stair-warden stands alone: on a small screen its plate may run on to the right, so what it will do is one line.)
+      node.style.width = `${node !== el.you && boss.on ? Math.max(width, el.canvas.clientHeight < 480 ? 150 : 108) : width}px`;
       // Under the hex: a tilted hex is shallower on screen (scaled by perspective depth).
       const under = s * sc * (view.kind === 'tilt' ? 0.56 : 1.02);
       const left = Math.round(c.x - width / 2);
-      const drop = node === el.you ? 0 : clearOf(node, left, Math.round(c.y + under)) - Math.round(c.y + under);
+      const down = Math.round(c.y + under);
+      const drop = node === el.you ? 0 : Math.max(0, Math.min(clearOf(node, left, down), plateFloor - tall(node)) - down);
       node.style.transform = `translate(${left}px, ${Math.round(c.y + under) + drop}px)`;
       if (node !== el.you) placed.push({ node, left, top: Math.round(c.y + under) + drop });
       // Its name over its head (css/battle.css --lift).
       if (node !== el.you) {
-        const lift = nameLiftOf(s, node.dataset.type, view.kind === 'tilt', sc);
-        if (lift > c.y - 18 - barFoot) low = true;
+        const lift = nameLiftOf(s, node.dataset.type, tilt, sc) + up;
         node.style.setProperty('--lift', `${Math.round(under + lift) + drop}px`);
       }
       node.classList.toggle('is-narrow', width < PLATE_NARROW);
     };
     put(el.you, LINEUP_PLAYER);
-    // (The farthest back first, as the turned camera sees it: what is nearer gives way.)
-    const farBack = (i) => { const p = hexToPixel(lineupHex(Math.max(0, i)), 1); return p.x - p.y; };
-    const inLine = [...plates].map(([id, node]) => ({ node, i: slots.indexOf(id) })).sort((a, b) => farBack(b.i) - farBack(a.i));
-    for (const { node, i } of inLine) {
+    for (const { id, node, i } of inLine) {
       node.hidden = i < 0;
-      if (i >= 0) put(node, lineupHex(i));
+      if (i >= 0) put(node, lineupHex(i), raises.get(id) ?? 0);
     }
-    // A scene with no room over a head (a phone on its side): every name goes over its health bar instead.
     el.enemies.classList.toggle('is-names-low', low);
+    el.enemies.classList.toggle('is-alone', plates.size === 1);
   }
 
   /**
@@ -275,6 +340,8 @@ export function createBattlePanel(el, handlers, report) {
     return Math.max(0, Math.min(canvas.height * 0.6, canvas.bottom - top + 6));
   }
 
+  /** An enemy that will do nothing more (it has fallen, or the fight is over): no mark over its head. */
+  const still = (e) => ({ ...e, intent: null });
   const horizon = createHorizon(() => surface.requestRepaint());
   const surface = attachCanvasSurface(el.canvas, (ctx, width, height) => {
     const sc = el.dialog.open ? handlers.scene() : null;
@@ -286,12 +353,14 @@ export function createBattlePanel(el, handlers, report) {
     if (sc) {
       let enemies = battleEnemies(sc.battle);
       // Keep freshly fallen enemies in the lineup while their fall animation plays.
-      if (fxExtra?.falls?.length) {
+      // (From the start of the effects: it falls a beat after the blow, and must stand there till then.)
+      const falls = fx ? fx.timeline.items.filter((x) => x.kind === 'fall') : [];
+      if (falls.length) {
         const liveIds = new Set(enemies.map((e) => e.id));
-        const falling = fxExtra.falls
+        const falling = falls
           .filter((f) => !liveIds.has(f.who))
           .map((f) => lastLiving.find((e) => e.id === f.who))
-          .filter(Boolean);
+          .filter(Boolean).map(still);
         if (falling.length) enemies = [...enemies, ...falling];
       } else {
         lastLiving = enemies;
@@ -324,11 +393,13 @@ export function createBattlePanel(el, handlers, report) {
         previews: marksOf(look.p),
         threat: { raw: threat.raw, taken: threat.after ?? threat.taken, lethal: threat.lethal, health: sc.battle.player().health },
         recoil: threat.recoil,
+        unanswered: unansweredBy(sc.battle, look.p),
+        marks: fx ? marksAt(fx.timeline, fxNow) : 1,
         guard: sc.battle.player().block > 0, // the wanderer stands in its guard while it holds block (render/figurePlace.js PLAYER_STANCE)
       };
       // The rim: on the enemy a drag points at, or on the selected one where there is a choice.
       rim = drag ? aim : enemies.length > 1 ? look.sel : null;
-    } else if (frozen && fx) data = { ...frozen, targets: [], previews: [] }; // the battle is over: its last blow plays out
+    } else if (frozen && (fx || over || ending)) data = { ...frozen, enemies: frozen.enemies.map(still), targets: [], previews: [] }; // the battle is over: its last blow plays out, and what stands then is faded out
     else return;
     if (arenaEl) {
       if (motion && fxExtra && fxExtra.shake > 0.05) {
@@ -338,6 +409,8 @@ export function createBattlePanel(el, handlers, report) {
         arenaEl.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
       } else if (arenaEl.style.transform) arenaEl.style.transform = '';
     }
+    const hurt = motion ? fxExtra?.hurt ?? 0 : 0;
+    if (hurt !== hurtShown) { hurtShown = hurt; hurtEl.style.opacity = hurt.toFixed(3); }
     const line = lineupTiles(slots.length);
     const g = terrain3d();
     const cover = coverOf();
@@ -350,7 +423,17 @@ export function createBattlePanel(el, handlers, report) {
     }
     const tileAt = battleTileAt(data.ground, data.worldOrigin, data.worldTileAt, data.worldHas);
     lastView = g ? lineupTiltView(line, width, height, plateRoom, data.ground.terrain, cover, titleEl ? Math.max(0, titleEl.getBoundingClientRect().bottom - el.canvas.getBoundingClientRect().top) : 0, slots.length, tileAt) : lineupView(line, width, height, plateRoom, cover);
-    placePlates(lastView);
+    plateFloor = height - cover - PLATE_GAP;
+    const tops = topBoxes();
+    // (As the scene fades out the stair stays as it was last seen, though the boss's own part is put away.)
+    const stage = boss.paint(sc?.battle ?? null) ?? (over ? lastStair?.stage ?? null : null);
+    if (stage && g) {
+      // (While it enters, and once it has fallen, the controls are away and the picture has their room.)
+      const fit = (a, b) => a + (b - a) * stage.near;
+      lastView = over && lastStair ? lastStair.view : stairView(lastView, data.ground, width, height, fit(topRoom() + 4, height * 0.14), fit(height - cover - PLATE_ROOM * (height < 480 ? 0.3 : 0.55), height * 0.72), stage.near);
+      lastStair = { stage, view: lastView };
+    }
+    placePlates(lastView, tops);
     // A plate grown past its room (an intent on three lines, a row more of statuses) would run under the belt or the bar:
     // the line is lifted to clear it, for the rest of the fight. (Where the line can go no higher, lifting changes nothing, and is left.)
     if (plateDirty) {
@@ -360,10 +443,10 @@ export function createBattlePanel(el, handlers, report) {
       if (over > 0 && over < plateOver) { plateOver = over; plateRoom += over; surface.requestRepaint(); } else { plateDirty = false; plateOver = Infinity; }
     }
     drawBattle(ctx, {
-      width, height, view: lastView, topRoom: topRoom(), ...data, tileAt, slots, hovered, aim: rim,
+      width, height, view: lastView, tops, raises, ...data, tileAt, slots, hovered, aim: rim,
       horizon: data.inside ? null : horizon(data.ground.country, width, height),
       tiles: g ? lineupTiltGround(lastView, line) : lineupGround(lastView, width, height, line),
-      gl: g, t: now() / 1000, motion,
+      gl: g, t: now() / 1000, motion, stage,
       weatherState: g?.hasWeather ? (data.weatherStateFn?.() ?? null) : null,
       fx: fxVis,
       fxExtra,
@@ -378,9 +461,11 @@ export function createBattlePanel(el, handlers, report) {
     if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
     if (show && text) {
       el.message.setAttribute('data-shown', '');
-      toastTimer = setTimeout(() => { el.message.removeAttribute('data-shown'); toastTimer = null; }, TOAST_MS);
+      toastTimer = setTimeout(() => { el.message.removeAttribute('data-shown'); toastTimer = null; }, TOAST_MS + TOAST_LETTER_MS * Math.max(0, text.length - TOAST_SHORT));
     } else el.message.removeAttribute('data-shown');
   }
+  // Read, and out of the way: the next press puts it away (what is pressed may say something of its own).
+  el.stage.addEventListener('pointerdown', () => el.message.removeAttribute('data-shown'), true);
   function closePile() {
     pileOpen = null;
     if (pileView) pileView.hidden = true;
@@ -453,6 +538,13 @@ export function createBattlePanel(el, handlers, report) {
     return Object.entries(p.foes).filter(([, f]) => f.sum || f.damage > 0)
       .map(([id, f]) => ({ id: Number(id), text: f.damage > 0 ? `−${f.damage}` : f.sum?.blocked ? 'Blocked' : '0', kills: f.lethal }));
   }
+  /** The countering enemies that what is shown (or dragged) strikes unanswered: a spell, or a blow with Reach. */
+  function unansweredBy(battle, p) {
+    const source = drag ? drag.source : shown;
+    const card = !battle ? null : source?.kind === 'card' ? battle.cardAt(source.index) : source?.kind === 'pouch' ? battle.pouchCardAt?.(source.index) : null;
+    if (!p?.ok || !card?.attack || !(card.attack.spell || card.reach)) return new Set();
+    return new Set(Object.entries(p.foes).filter(([, f]) => f.sum || f.damage > 0).map(([id]) => Number(id)));
+  }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   /** Show `source` on the plates (null: nothing). */
   function show(source) {
@@ -496,6 +588,7 @@ export function createBattlePanel(el, handlers, report) {
     node.classList.toggle('is-shown', after !== null);
     node.classList.toggle('is-lethal', lethal);
     if (tagsEl.dataset.tags !== tags.join('|')) {
+      const had = tagsEl.dataset.tags === undefined ? tags : tagsEl.dataset.tags.split('|');
       tagsEl.dataset.tags = tags.join('|');
       tagsEl.replaceChildren(...tags.map((t) => {
         const chip = part('span', 'battle-tag');
@@ -507,6 +600,8 @@ export function createBattlePanel(el, handlers, report) {
         if (affix) chip.dataset.affix = affix;
         const g = tagGlyph(t);
         if (g) chip.append(glyphNode(g, 'glyph battle-tag__glyph'));
+        // One it did not have, or that has changed, lands with a small beat (css/battle.css).
+        if (!had.includes(t)) chip.classList.add('is-new');
         // A status or a trait is its glyph, and its number if it has one, no word (a tap or a hover says what it does); an affix's badge keeps its words.
         if (g && !affix) {
           chip.classList.add('battle-tag--icon');
@@ -562,6 +657,22 @@ export function createBattlePanel(el, handlers, report) {
       return b;
     }));
   }
+  /** A plate's health gone. */
+  function runOut(node) {
+    const bar = node.children[1];
+    if (!bar) return;
+    for (const tag of ['i', 's', 'u']) bar.querySelector(tag).style.width = '0%';
+    const b = bar.querySelector('b');
+    b.textContent = '0';
+    delete b.dataset.reads;
+  }
+  /** The plate of a foe just felled: its health runs out, and it goes with the figure. */
+  function fellPlate(node) {
+    node.classList.remove('is-shown', 'is-lethal', 'is-selected');
+    node.classList.add('is-felled');
+    runOut(node);
+    setTimeout(() => node.remove(), FX.fall + 80);
+  }
   /** The plates: yours (what is coming, and what would be once what is shown is done) and each enemy's (what the shown action would leave it). */
   function renderPlates(enemies, table, threat, look) {
     el.you.hidden = false;
@@ -569,9 +680,13 @@ export function createBattlePanel(el, handlers, report) {
     fillPlate(el.you, { name: 'You', health: table.health, maxHealth: table.maxHealth, tags: table.tags, intent: threat.plate, losing: threat.after ?? threat.taken });
     el.you.dataset.coming = threat.text;
     for (const [id, node] of plates) {
-      if (!enemies.some((e) => e.id === id)) { node.remove(); plates.delete(id); }
+      if (enemies.some((e) => e.id === id)) continue;
+      plates.delete(id);
+      if (!motion || !el.dialog.open) { node.remove(); continue; }
+      fellPlate(node);
     }
     const foes = look.p?.ok && !look.p.bare ? look.p.foes : {};
+    const unanswered = unansweredBy(handlers.scene()?.battle, look.p);
     for (const e of enemies) {
       let node = plates.get(e.id);
       if (!node) {
@@ -585,6 +700,7 @@ export function createBattlePanel(el, handlers, report) {
       if (e.rank) node.dataset.elite = e.rank; else delete node.dataset.elite;
       node.toggleAttribute('data-open', !!e.open);
       node.toggleAttribute('data-heavy', !!e.heavy);
+      node.classList.toggle('is-unanswered', e.intent === 'counter' && unanswered.has(e.id));
       node.classList.toggle('is-selected', enemies.length > 1 && e.id === look.sel);
       node.setAttribute('aria-label', `${e.label}${enemies.length > 1 && e.id === look.sel ? ' · selected' : ''}`);
       const f = foes[e.id];
@@ -594,7 +710,9 @@ export function createBattlePanel(el, handlers, report) {
         losing: hit ? hit.damage : 0, after: hit ? hit.after : null, lethal: !!hit?.lethal,
       });
     }
+    if (boss.on) { const f = foes[enemies[0]?.id]; boss.bar(handlers.scene().battle, f && (f.sum || f.damage > 0) ? f : null); }
     plateDirty = true;
+    heights.clear();
   }
 
   // ---------------------------------------------------------------- the bar
@@ -863,7 +981,7 @@ export function createBattlePanel(el, handlers, report) {
   }
 
   /** Is input being ignored (the hit pause, or the battle's end being shown)? */
-  const busy = () => ending || now() < lockedUntil;
+  const busy = () => ending || boss.entering || now() < lockedUntil;
 
   /** Repaint every frame while effects play; when they are done, close the line up. */
   function tick() {
@@ -885,6 +1003,18 @@ export function createBattlePanel(el, handlers, report) {
     const r = el.canvas.getBoundingClientRect();
     const c = hexToScreen(lastView, lineupHex(i));
     return { clientX: r.left + c.x, clientY: r.top + c.y };
+  }
+
+  /** The battle's end has been shown: hand back. */
+  function finish() {
+    endTimer = null;
+    ending = false;
+    // As the scene fades out: nothing said over it any more, and what fell does not stand up again.
+    if (frozen) frozen = { ...frozen, enemies: frozen.enemies.filter((e) => !down.has(e.id)) };
+    over = true;
+    fx = null;
+    surface.requestRepaint();
+    handlers.onEnded?.();
   }
 
   function take(action) {
@@ -917,6 +1047,8 @@ export function createBattlePanel(el, handlers, report) {
     handlers.onSound?.(soundsOf(timeline));
     if (!r.ended) for (const rb of ribbonsOf(timeline)) setTimeout(() => showRibbon(rb.side), motion ? rb.at : 0);
     const playing = motion && timeline.duration > 0;
+    // (The warden's end is held for its own length, and let go by a press.)
+    const held = boss.act(r.events ?? [], timeline, () => { if (endTimer) { clearTimeout(endTimer); finish(); } });
     if (playing) {
       fx = { t0: now(), timeline };
       lockedUntil = fx.t0 + timeline.pause;
@@ -926,20 +1058,33 @@ export function createBattlePanel(el, handlers, report) {
       // The battle is over: let its last blow be seen, then hand back.
       if (flight) hand.play(flight.index, flight.to, flight.gone);
       ending = true;
-      const finish = () => {
-        endTimer = null;
-        ending = false;
-        fx = null;
-        frozen = null;
-        handlers.onEnded?.();
-      };
-      if (playing) endTimer = setTimeout(finish, Math.min(END_HOLD, timeline.duration));
+      // What fell, for as long as the scene fades out (`finish`): the Stair-warden alone stays, kneeling.
+      if (held === null) for (const e of r.events ?? []) if (e.type === 'battleEnemyDown') down.add(e.id);
+      // The hand and the controls draw back, and the light goes with them if you have fallen (css/battle.css).
+      if (playing) {
+        const lost = (r.events ?? []).some((e) => e.type === 'battleDefeated');
+        el.stage.dataset.ending = lost ? 'lost' : 'over';
+        // (The plates are not filled again: what fell shows that it has.)
+        if (lost) runOut(el.you);
+        for (const e of r.events ?? []) if (e.type === 'battleEnemyDown' && plates.has(e.id)) { fellPlate(plates.get(e.id)); plates.delete(e.id); }
+      }
+      if (held !== null) endTimer = setTimeout(finish, held);
+      else if (playing) endTimer = setTimeout(finish, Math.min(END_HOLD, timeline.duration));
       else finish();
     } else if (el.dialog.open) {
       // A new turn's hand is dealt as the enemies finish what they showed.
       const fresh = action.type === 'endTurn';
       render({ flight, fresh, delay: fresh ? Math.max(200, Math.min(DEAL_MAX_MS, timeline.duration - FX.float)) : 120 });
     }
+  }
+
+  /** A refusal, felt: the card shifts in the hand and settles, a button gives a short shake. (The words are the toast's.) */
+  function refuse(source) {
+    if (!motion) return;
+    if (source.kind === 'card') { hand.refuse(source.index); return; }
+    const b = source.kind === 'attack' ? attackEl : source.kind === 'guard' ? guardEl : source.kind === 'skill' ? skillEl
+      : source.kind === 'pouch' ? pouchBelt?.querySelector(`[data-pouch="${source.index}"]`) : el.basics.querySelector(`[data-kind="${source.kind}"]`);
+    b?.animate?.([{ translate: '0' }, { translate: '-4px' }, { translate: '3px' }, { translate: '-1px' }, { translate: '0' }], { duration: 180, easing: 'ease-out' });
   }
 
   /** The control `source` stands for, as its button says it: `{ title, enabled, why }`, or null. */
@@ -975,7 +1120,7 @@ export function createBattlePanel(el, handlers, report) {
       render();
       return;
     }
-    if (!c.enabled) { showToast(`${c.title}: ${c.why}`); return; }
+    if (!c.enabled) { showToast(`${c.title}: ${c.why}`); refuse(source); return; }
     if (source.kind === 'kindle') {
       kindleOff = !kindleOff;
       showToast(kindleOff ? 'Kindling off: Kindled cards play as written and keep your Glow.' : 'Kindling on: Kindled cards spend Glow for their better form.');
@@ -1285,12 +1430,19 @@ export function createBattlePanel(el, handlers, report) {
         plateRoom = PLATE_ROOM;
         fx = null;
         frozen = null;
+        over = false;
+        down.clear();
+        lastStair = null;
         lastLiving = [];
         slots = [];
         drag = null;
         closePile();
+        delete el.stage.dataset.ending;
+        el.enemies.replaceChildren();
+        plates.clear();
         el.dialog.showModal();
         hand.start();
+        boss.open(handlers.scene().battle);
       }
       render();
     },
@@ -1307,6 +1459,7 @@ export function createBattlePanel(el, handlers, report) {
       el.message?.removeAttribute('data-shown');
       if (arenaEl) arenaEl.style.transform = '';
       hand.stop();
+      boss.close();
       if (endTimer) { clearTimeout(endTimer); endTimer = null; }
       ending = false;
       fx = null;

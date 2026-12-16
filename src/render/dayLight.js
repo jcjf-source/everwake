@@ -28,11 +28,11 @@ const hex = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 /** The looks of the day, in the order of their hours (the last blends on into the first). */
 const KEYS = Object.freeze([
   { hour: 4.5, sun: hex(0x8ea6d6), sky: hex(0x56688e), power: 0.55, hemi: 0.4, fill: 0.18, from: [0, 15, 10], night: 1, glow: 0, day: 0.2 },
-  { hour: 6, sun: hex(0xffb088), sky: hex(0xa79cae), power: 1.05, hemi: 0.5, fill: 0.26, from: [17, 6, 7], night: 0.25, glow: 1, day: 0.7 },
+  { hour: 6, sun: hex(0xffb088), sky: hex(0xa79cae), power: 1.05, hemi: 0.58, fill: 0.26, from: [17, 6, 7], night: 0.25, glow: 1, day: 0.7 },
   { hour: 8.5, sun: hex(0xffdcae), sky: hex(0x9fb4c4), power: 1.6, hemi: 0.6, fill: 0.32, from: [15, 14, 8], night: 0, glow: 0.15, day: 1 },
   { hour: 12.5, sun: hex(0xfff0d0), sky: hex(0xa4bccb), power: 1.85, hemi: 0.62, fill: 0.32, from: [-3, 22, 9], night: 0, glow: 0, day: 1 },
   { hour: 15.5, sun: hex(0xffdfb0), sky: hex(0x9fb4c4), power: 1.75, hemi: 0.6, fill: 0.32, from: [-17, 15, 7], night: 0, glow: 0, day: 1 },
-  { hour: 18.5, sun: hex(0xff9a5e), sky: hex(0xa08a9c), power: 1.1, hemi: 0.5, fill: 0.26, from: [-19, 6, 6], night: 0.2, glow: 1, day: 0.7 },
+  { hour: 18.5, sun: hex(0xff9a5e), sky: hex(0xa08a9c), power: 1.1, hemi: 0.6, fill: 0.26, from: [-19, 6, 6], night: 0.2, glow: 1, day: 0.7 },
   { hour: 20.5, sun: hex(0x8ea6d6), sky: hex(0x56688e), power: 0.55, hemi: 0.4, fill: 0.18, from: [10, 16, 9], night: 1, glow: 0, day: 0.2 },
 ]);
 

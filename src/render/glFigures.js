@@ -19,7 +19,8 @@
  *   Hound: render/enemyWalk.js; the wanderer, which has a run too: render/gait.js), and the wanderer,
  *   defeated, goes down through its fall's (a figure's `fall`: render/fall.js). The poses are
  *   morph targets: one set of weights for the model, so every figure of it stands alike (there is
- *   one Stair-warden, one wanderer). The shader's own moves are made on the model as it stands, and
+ *   one Stair-warden, one wanderer). A figure's `hold` holds poses that are on no track over the rest (the
+ *   Stair-warden's: render/wardenStage.js), `pace` quickens its stance, `snap` puts it there at once. The shader's own moves are made on the model as it stands, and
  *   the pose is added after. The Stair-warden's rune stones circle its head (`ORBIT`).
  * - A figure with `ghost` (the player, enemies) shows as a pale outline
  *   wherever trees or hills hide it, so it can always be found.
@@ -30,7 +31,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { colour, extend, Pool } from './glKit.js';
 import { REMEMBERED_MIX } from './tiltRenderer.js';
-import { buildModel, LANTERN_AT, MODEL_IDLE, MODEL_SCALE, ORBIT, STANCES, stanceWeights, SWING_PIVOT } from './figureModels.js';
+import { buildModel, LANTERN_AT, MODEL_IDLE, heldWeights, MODEL_SCALE, ORBIT, STANCES, stanceWeights, SWING_PIVOT } from './figureModels.js';
 import { wandererColours } from './wandererLook.js';
 import { crystalBreath, heartBeat } from './interiorAir.js';
 import { createLandmarkAir } from './landmarkAir.js';
@@ -74,7 +75,14 @@ function flicker(T) {
     - 0.8 * pow(max(0.0, sin(T * 0.71 + 2.0 * sin(T * 0.23))), 12.0);
 }
 /** How the living are set off from the land (glsl floats): the light along their edges, and how much their own colour is lifted. */
-const LIVING = Object.freeze({ edge: '0.6', lift: '0.6' });
+const LIVING = Object.freeze({ edge: '0.52', lift: '0.75' });
+/**
+ * The wanderer's model is cut fine, and drawn small: lit facet by facet it breaks into pale specks, and the lantern in
+ * its own hand bleaches it. So its facets are eased towards its whole round shape (`form`: how far), the light along
+ * its edge follows that shape and takes the cloak's own colour (`own`), and no light on it goes past a soft ceiling
+ * (`most`, times its colour). Beasts are eased the same way, by less. (glsl floats.)
+ */
+const SOLID = Object.freeze({ form: '0.62', beast: '0.3', own: '2.2', most: '2.6' });
 /** How much the lantern's light on the ground wavers. */
 const LAMP_WAVER = 0.44;
 const LAMP_POWER = 2.8;
@@ -83,20 +91,31 @@ const LAMP_REACH = 3.2;
 /** From one hex's middle to the next, in hex sizes: a reach given in hexes (a frame's `lamp`) is this many times as far. */
 const HEX_STEP = Math.sqrt(3);
 
+/** How quickly a held pose comes and goes (per second). */
+const HOLD_EASE = 13;
 /** Draw order: the figures after the land; the outlines of hidden ones just before them (Pool draws a ghost at order − 1). */
 const FIGURE_ORDER = 2;
 
 /**
  * @param {THREE.Scene} scene
  * @param {object} uniforms glTerrain.js's shared uniforms (uTime, uWind, uBg …)
+ * @param {{ uniforms: object, vDecl: string, vBegin: string, fDecl: string, fEmissive: string, fColor: string } | null} [warden]
+ *   what the Stair-warden's own material adds in the fight at the stair (glWarden.js WARDEN_SKIN); null: it is drawn as the rest are
  */
-export function createFigures(scene, uniforms) {
+export function createFigures(scene, uniforms, warden = null) {
   // `transparent` only puts the figures in the pass after the outlines; they are fully opaque.
-  const mat = extend(new THREE.MeshStandardMaterial({ roughness: 0.82, flatShading: true, vertexColors: true, transparent: true }), uniforms, {
-    vDecl: `uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec3 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow; varying vec2 vMat; varying float vEdge; ${DRESSING_VARYING} ${TURN_GLSL}`,
+  const skin = () => new THREE.MeshStandardMaterial({ roughness: 0.82, flatShading: true, vertexColors: true, transparent: true });
+  const parts = {
+    moon: 0.1,
+    vDecl: `uniform float uTime; uniform float uWind; attribute float aGlow; attribute vec2 aMat; attribute vec2 aLit; attribute vec3 aIdle; attribute vec4 aSwing; attribute vec3 aSoft; uniform float uStorm; varying float vGlow; varying vec2 vMat; varying float vEdge; varying vec3 vForm; ${DRESSING_VARYING} ${TURN_GLSL}`,
     vBegin: `vGlow = aGlow * aLit.x; vMat = aMat;
       vEdge = aLit.y > 3.5 ? 0.18 : aLit.y > 1.5 ? 1.0 : aLit.y > 0.5 ? 0.45 : 0.0;
       vDress = max(0.0, -aLit.y); vDressAt = position;
+      // The whole shape the facets are cut from: upright and tapering for the wanderer, rounder for a beast.
+      vForm = aLit.y > 1.5 ? vec3(position.x, 0.16 + 0.3 * (position.y - 0.4), position.z) : vec3(position.x * 0.6, position.y - 0.2, position.z);
+      #ifdef USE_INSTANCING
+        vForm = mat3(viewMatrix) * mat3(instanceMatrix) * vForm;
+      #endif
       #ifdef USE_INSTANCING
         float ph = instanceMatrix[3].x * 1.3 + instanceMatrix[3].z * 0.7;
         // How still the wanderer stands (aLit.y - 2, or - 4 in a fight; nothing for everything else), while anything may move.
@@ -124,7 +143,7 @@ export function createFigures(scene, uniforms) {
           transformed.xz += (ripple - aSwing.zw) * aSoft.x;
         }
         // Rune stones circle the head (ORBIT), rising and falling a little as they go.
-        if (aSoft.y < 0.0) {
+        if (aSoft.y < -0.5 && aSoft.y > -1.5) {
           vec2 oc = vec2(${fl(ORBIT.x)}, ${fl(ORBIT.z)});
           vec2 od = transformed.xz - oc;
           transformed.xz = oc + legTurn(od, uTime * ${fl(ORBIT.rate)} * uWind);
@@ -154,23 +173,45 @@ export function createFigures(scene, uniforms) {
           transformed.y += aIdle.y * sin(uTime * 1.7 + ph) * uWind;
         }
       #endif`,
-    fDecl: `varying float vGlow; varying vec2 vMat; varying float vEdge; ${DRESSING_VARYING}`,
-    fNormal: DRESSING_GLSL,
+    fDecl: `varying float vGlow; varying vec2 vMat; varying float vEdge; varying vec3 vForm; ${DRESSING_VARYING}`,
+    fNormal: `${DRESSING_GLSL}
+      vec3 form = normalize(vForm);
+      if (vEdge > 0.0) normal = normalize(mix(normal, form, vEdge > 0.9 ? ${SOLID.form} : ${SOLID.beast}));`,
     fRoughness: 'roughnessFactor = clamp(vMat.x, 0.15, 1.0);',
     fMetalness: 'metalnessFactor = clamp(vMat.y, 0.0, 0.85);',
     fEmissive: 'totalEmissiveRadiance += diffuseColor.rgb * (vGlow + dressGlow) * 1.5;',
     fLight: 'float rim = pow(1.0 - saturate(dot(geometry.normal, geometry.viewDir)), 3.0); reflectedLight.indirectDiffuse += mix(vec3(0.55, 0.64, 0.72), diffuseColor.rgb, 0.45) * rim * 0.14;'
       // The living stand out from the land, whatever its colours: the wanderer is edged and lifted by lantern light, beasts by a paler, fainter one.
-      + `float edge = 1.0 - saturate(dot(geometry.normal, geometry.viewDir)); reflectedLight.indirectDiffuse += (mix(vec3(0.62, 0.68, 0.74), vec3(1.0, 0.72, 0.4), step(0.9, vEdge) + step(vEdge, 0.2)) * edge * edge * ${LIVING.edge} + diffuseColor.rgb * ${LIVING.lift}) * vEdge;`,
-  });
+      + `if (vEdge > 0.0) {
+        bool me = vEdge > 0.9 || vEdge < 0.2;
+        vec3 own = diffuseColor.rgb;
+        if (me) {
+          vec3 lit = reflectedLight.directDiffuse / max(own, vec3(0.004));
+          reflectedLight.directDiffuse = own * lit / (1.0 + max(lit.r, max(lit.g, lit.b)) / ${SOLID.most});
+        }
+        float edge = 1.0 - saturate(dot(me ? form : geometry.normal, geometry.viewDir));
+        vec3 rimmed = me ? own * ${SOLID.own} * vec3(1.1, 1.0, 0.86) + vec3(0.12, 0.092, 0.06) : vec3(0.62, 0.68, 0.74);
+        reflectedLight.indirectDiffuse += (rimmed * edge * edge * ${LIVING.edge} + own * ${LIVING.lift}) * vEdge;
+      }`,
+  };
+  const mat = extend(skin(), uniforms, parts);
+  const wardenMat = warden ? extend(skin(), { ...uniforms, ...warden.uniforms }, {
+    ...parts, vDecl: parts.vDecl + warden.vDecl, vBegin: parts.vBegin + warden.vBegin, fDecl: parts.fDecl + warden.fDecl, fColor: warden.fColor, fEmissive: parts.fEmissive + warden.fEmissive,
+  }) : null;
   // Three draws the transparent queue *after* every opaque mesh, regardless
   // of renderOrder. There the model's own rear faces pass GreaterDepth and
   // wash out its cloak. Blend in the opaque queue instead, between scenery
   // and living figures. Only fragments obscured by scenery leave a trace.
-  const ghostMat = new THREE.MeshBasicMaterial({
-    color: colour(236, 222, 184), opacity: 0.36, depthWrite: false, depthFunc: THREE.GreaterDepth,
+  // (Marked in the stencil as it goes, so each pixel is laid on once however many of the model's faces are behind it:
+  // one even shape, not a tangle of limbs.)
+  const ghostOf = (color, opacity) => new THREE.MeshBasicMaterial({
+    color, opacity, depthWrite: false, depthFunc: THREE.GreaterDepth,
     blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
   });
+  const ghostMat = ghostOf(colour(236, 222, 184), 0.36);
+  // The wanderer's own is of its cloak, lifted a little, and close to solid: it stands behind the leaves, it is not made of mist.
+  const ownGhost = ghostOf(new THREE.Color(), 0.72);
 
   const lamp = new THREE.PointLight(0xffc27a, 0, LAMP_REACH, 2);
   let lampPower = 0;
@@ -189,14 +230,14 @@ export function createFigures(scene, uniforms) {
     let pool = pools.get(key);
     if (!pool) {
       const geo = buildModel(key);
-      pool = new Pool(scene, geo, mat, { cast: !key.startsWith('fishShoal'), extras: { aLit: 2, aIdle: 3, aSwing: 4 }, ghost: ghost ? ghostMat : null, order: ghost ? FIGURE_ORDER + 2 : FIGURE_ORDER });
+      pool = new Pool(scene, geo, key === 'stairWarden' && wardenMat ? wardenMat : mat, { cast: !key.startsWith('fishShoal'), extras: { aLit: 2, aIdle: 3, aSwing: 4 }, ghost: ghost ? (key.startsWith('player') ? ownGhost : ghostMat) : null, order: ghost ? FIGURE_ORDER + 2 : FIGURE_ORDER });
       // A model with poses (STANCES; the built stand-in has none): where it is on its track, where it is going, how fast,
       // and how much of each pose it last took. (Every look of the wanderer is the one model, 'player'.)
       const spec = STANCES[key.split(':')[0]];
       // (`falls`: it has a fall of its own; `fall`: how far through it the figure drawn is, or null.)
       if (spec && geo.userData.morphs) {
         const names = geo.userData.morphs;
-        pool.stance = { spec, names, at: 0, to: 0, speed: 0, w: {}, lantern: geo.userData.lanternMoves ?? null, falls: !!spec.fall && spec.fall.poses.every((p) => names.includes(p)), fall: null };
+        pool.stance = { spec, names, at: 0, to: 0, speed: 0, w: {}, hold: {}, holdTo: null, pace: 1, snap: false, lantern: geo.userData.lanternMoves ?? null, falls: !!spec.fall && spec.fall.poses.every((p) => names.includes(p)), fall: null };
       }
       pools.set(key, pool);
     }
@@ -220,6 +261,7 @@ export function createFigures(scene, uniforms) {
     const litProps = [];
     // The player is drawn in the look chosen (render/wandererLook.js): a model of its own for each look.
     const look = wandererColours();
+    ownGhost.color.copy(colour(...look.cloak.map((v) => v * 1.15 + 14)));
     for (const f of figures) {
       const pool = poolFor(f.key === 'player' ? look.model : f.key, f.ghost);
       const k = (MODEL_SCALE[f.key] ?? 1) * (f.scale ?? 1);
@@ -229,7 +271,7 @@ export function createFigures(scene, uniforms) {
       // A fall (render/fall.js): a model with a fall of its own goes down in its poses, and is not also tipped and squashed.
       const falls = f.fall != null && !!pool.stance?.falls;
       const i = pool.add(f.x, f.y, f.z, k * (f.sx ?? 1), falls ? k : k * (f.sy ?? 1), k, f.turn, b * tr, b * tg, b * tb, f.veil === REMEMBERED_MIX ? remembered : f.veil, falls ? 0 : f.lean ?? 0);
-      if (pool.stance) { pool.stance.to = f.stance ?? 0; pool.stance.walk = f.walk ?? null; pool.stance.fall = falls ? f.fall : null; }
+      if (pool.stance) { pool.stance.to = f.stance ?? 0; pool.stance.walk = f.walk ?? null; pool.stance.fall = falls ? f.fall : null; pool.stance.holdTo = f.hold ?? null; pool.stance.pace = f.pace ?? 1; pool.stance.snap ||= !!f.snap; }
       // (Packed two to an attribute: a vertex shader has few to spare.)
       pool.x.aLit[i * 2] = f.lit;
       pool.x.aLit[i * 2 + 1] = f.key === 'player' ? (f.ghost ? 2 : 4) + (f.rest ?? 1) : f.ghost ? 1 : -(f.dress ?? 0); // (2 and up: the wanderer, and how still, with 4 and up close by in a fight, where it needs less edge; 1: a beast; below 0: what a site wears, siteDressing.js)
@@ -321,15 +363,27 @@ export function createFigures(scene, uniforms) {
       const st = pool.stance;
       if (!st || !pool.mesh?.morphTargetInfluences) continue;
       const { wrap } = st.spec;
-      if (!t || pool.n === 0) { st.at = wrap && st.to >= wrap ? 0 : st.to; st.speed = 0; }
-      for (let left = dt; left > 0; left -= 1 / 120) {
+      const still = !t || pool.n === 0 || st.snap;
+      if (still) { st.at = wrap && st.to >= wrap ? 0 : st.to; st.speed = 0; }
+      for (let left = still ? 0 : dt; left > 0; left -= 1 / 120) {
         const h = Math.min(left, 1 / 120);
         const to = wrap && st.at > st.spec.wrapFrom && st.to < st.at ? wrap : st.to;
-        st.speed += (st.spec.ease * st.spec.ease * (to - st.at) - 2 * st.spec.ease * st.speed) * h;
+        const ease = st.spec.ease * st.pace;
+        st.speed += (ease * ease * (to - st.at) - 2 * ease * st.speed) * h;
         st.at += st.speed * h;
         if (wrap && st.at > wrap - 0.02) { st.at = 0; st.speed = 0; }
       }
-      const w = stanceWeights(st.spec, st.at, t, st.walk, st.fall);
+      let w = stanceWeights(st.spec, st.at, t, st.walk, st.fall);
+      // Poses held over the track (a figure's `hold`) come and go over a moment.
+      if (st.holdTo || Object.keys(st.hold).length) {
+        for (const name of new Set([...Object.keys(st.hold), ...Object.keys(st.holdTo ?? {})])) {
+          const to = st.holdTo?.[name] ?? 0;
+          const k = still ? to : (st.hold[name] ?? 0) + (to - (st.hold[name] ?? 0)) * (1 - Math.exp(-dt * HOLD_EASE));
+          if (k < 0.002 && !to) delete st.hold[name]; else st.hold[name] = k;
+        }
+        w = heldWeights(w, st.hold, st.spec.sway);
+      }
+      st.snap = false;
       st.w = w;
       for (const mesh of [pool.mesh, pool.ghost]) {
         if (mesh?.morphTargetInfluences) st.names.forEach((name, i) => { mesh.morphTargetInfluences[i] = w[name] ?? 0; });

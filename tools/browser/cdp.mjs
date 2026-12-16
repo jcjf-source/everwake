@@ -123,10 +123,13 @@ export async function startSession({ serverPort = Number(process.env.EVERWAKE_PO
 
   async function close() {
     try { ws.close(); } catch { /* ignore */ }
+    const gone = new Promise((r) => { if (chrome.exitCode !== null || chrome.signalCode !== null) r(); else chrome.once('exit', r); });
     chrome.kill();
     server.kill();
     await wait(500);
-    try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome may still hold files */ }
+    // Its files are held until every one of Chrome's processes has gone: a profile left behind is about 45 MB.
+    await Promise.race([gone, new Promise((r) => setTimeout(r, 5000))]);
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 }); } catch { /* Chrome may still hold files */ }
   }
 
   /** Wait until `fn()` is truthy, asked every `every` ms for up to `ms`; whether it became so. */
