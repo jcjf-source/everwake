@@ -44,6 +44,11 @@
 .is-boss-turn .battle-plate { opacity: 0.12; }
 .boss-title[data-kind="change"] .moment__title { font-size: clamp(1.7rem, 5vw, 3rem); }
 
+/* A first-time tip lies over the hand here, not over the warden and what it is about to do. (Its top is set in the page: ui/hints.js.) */
+.is-boss .hint[data-at="battle"] { top: auto !important; bottom: 5.4rem; }
+@media (min-width: 900px) and (min-height: 481px) { .is-boss .hint[data-at="battle"] { bottom: 3rem; } }
+@media (max-height: 480px) { .is-boss .hint[data-at="battle"] { bottom: 4px; } }
+
 /* While it enters, and once it has fallen, there is the picture and nothing else. */
 .is-boss .battle-controls, .is-boss .battle-hand, .is-boss .battle-plate, .is-boss .battle-top { transition: opacity 0.45s ease-out; }
 .is-boss-intro .hint, .is-boss-end .hint { display: none; }

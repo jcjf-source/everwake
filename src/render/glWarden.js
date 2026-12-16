@@ -41,9 +41,9 @@ export const WARDEN_SKIN = Object.freeze({
       float body = smoothstep(0.16, 0.34, p.y) * (1.0 - smoothstep(0.74, 0.86, p.y)) * (1.0 - smoothstep(0.16, 0.27, length(p.xz)));
       float v = abs(wNoise(p * vec3(10.0, 7.0, 10.0) + 3.7) - 0.5);
       float jag = p.z + 0.018 + 0.035 * (abs(fract(p.y * 7.0) - 0.5) * 4.0 - 1.0);
-      float seam = abs(jag) / (0.008 + 0.036 * smoothstep(0.72, 0.5, p.y) * smoothstep(0.3, 0.46, p.y));
+      float seam = abs(jag) / (0.007 + 0.02 * smoothstep(0.72, 0.5, p.y) * smoothstep(0.3, 0.46, p.y));
       float wide = 0.016 + 0.034 * uSplit;
-      wardenRent = uSplit * body * max(1.0 - smoothstep(wide * 0.45, wide, v), (1.0 - smoothstep(0.55, 1.0, seam)) * smoothstep(0.4, 0.8, uSplit));
+      wardenRent = uSplit * body * max(1.0 - smoothstep(wide * 0.35, wide * 0.8, v), (1.0 - smoothstep(0.55, 1.0, seam)) * smoothstep(0.4, 0.8, uSplit));
       wardenNear = uSplit * body * (1.0 - smoothstep(0.0, 0.17, v)) * 0.5;
       float patchy = wNoise(p * 9.0 + 11.0);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.44, 0.45), uWorn.x * (0.35 + 0.5 * smoothstep(0.35, 0.65, patchy)));
@@ -52,7 +52,7 @@ export const WARDEN_SKIN = Object.freeze({
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.01, 0.01), clamp(wardenNear, 0.0, 0.4));
     }`,
   fEmissive: `
-    totalEmissiveRadiance += mix(vec3(1.0, 0.2, 0.05), vec3(1.0, 0.6, 0.28), wardenRent) * (wardenRent * 2.1 * (1.0 + 0.5 * uFlare) + wardenNear * 0.35);
+    totalEmissiveRadiance += mix(vec3(1.0, 0.2, 0.05), vec3(1.0, 0.46, 0.16), wardenRent) * (wardenRent * 1.5 * (1.0 + 0.5 * uFlare) + wardenNear * 0.35);
     { float facing = saturate(dot(normal, normalize(vViewPosition)));
       totalEmissiveRadiance += vec3(1.0, 0.27, 0.07) * uWorn.z * (pow(1.0 - facing, 3.5) * 0.5 + 0.16 * smoothstep(0.68, 0.84, wNoise(vDressAt * 13.0)));
       totalEmissiveRadiance += vec3(0.5, 0.62, 0.7) * uFlare * pow(1.0 - facing, 2.0) * 0.7; }`,

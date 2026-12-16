@@ -629,7 +629,7 @@ export function drawBattle(ctx, frame) {
     const c = projOf(e.at);
     const sc = c.s ?? 1;
     // (Beside the Stair-warden's head, not over it: the head of that picture is its health.)
-    if (stage && frame.gl) { c.x += s * sc * (e.intent === 'attack' ? 1.0 : 0.9) + base * (e.intent === 'attack' ? 0.75 : 0.2); c.y += base * 2.9; }
+    if (stage && frame.gl) { c.x += s * sc * (e.intent === 'attack' ? 1.0 : 0.9) + base * (e.intent === 'attack' ? 0.75 : 0.2); c.y += base * (e.intent === 'attack' ? 7.4 : 2.9); } // (A blow's clear of the hammer it lifts.)
     const top = ENEMY_MODEL_TOP[e.type] ?? 0.9;
     if (e.intent === 'attack' && e.damage) {
       // The more of your health it would take, the larger; a heavy blow beats.

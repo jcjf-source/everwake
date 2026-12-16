@@ -33,8 +33,8 @@ export const SOUND_NAMES = Object.freeze([
   // A find opened (ui/lootOpening.js): the seal, and what is inside by its rarity.
   'sealTap', 'sealRattle', 'sealBreak', 'lootNote', 'lootRare', 'lootEpic', 'lootLegend',
   // The fight at the cliff stair (ui/bossStage.js, ui/battleFx.js): a seal taken up, a cracked one, the warden getting
-  // up, its blows, a phase falling in, its shield let go, its fall, and the stair opening.
-  'sealLit', 'sealCracked', 'wardenRise', 'hammerFall', 'lash', 'wardenReels', 'shieldDown', 'wardenFall', 'stairOpens',
+  // up, its blows, a phase falling in, it turning to what you did, its shield let go, its fall, and the stair opening.
+  'sealLit', 'sealCracked', 'wardenRise', 'hammerFall', 'lash', 'wardenReels', 'wardenTurns', 'shieldDown', 'wardenFall', 'stairOpens',
 ]);
 
 const MASTER = 0.5;
@@ -319,6 +319,8 @@ export function createSfx({ isOn = () => true, context = null, level = () => 1 }
     lash(t) { hiss('highpass', 1500, 4200, t, 0.1, 0.26); hiss('bandpass', 3200, 1500, t + 0.07, 0.06, 0.2, 3); },
     // A phase falls in: a great bell gone wrong, and the mail shaken.
     wardenReels(t) { tone('sine', 73.4, 69, t, 1.5, 0.3); tone('triangle', 155, 139, t, 0.8, 0.1); tone('sine', 220, 208, t + 0.02, 0.6, 0.05); hiss('bandpass', 2400, 900, t + 0.05, 0.34, 0.16, 2); hiss('lowpass', 300, 90, t, 0.5, 0.2); },
+    // It turns to what you did: mail, barely.
+    wardenTurns(t) { hiss('bandpass', 1900, 1300, t, 0.09, 0.05, 4); hiss('bandpass', 1300, 1000, t + 0.07, 0.07, 0.035, 4); },
     // Its shield let go: iron on a step, and again, less.
     shieldDown(t) { for (const [at, k] of [[0, 1], [0.21, 0.5], [0.33, 0.25]]) { tone('triangle', 410, 330, t + at, 0.2, 0.13 * k); tone('sine', 121, 80, t + at, 0.18, 0.24 * k); hiss('bandpass', 1900, 1100, t + at, 0.07, 0.22 * k, 3); } },
     // It goes down on one knee.

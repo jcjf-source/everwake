@@ -125,6 +125,16 @@ test('a phase and its fall are marked in the timeline; it does not sink, and the
   assert.ok(soundsOf(fell).find((s) => s.name === 'win').at > 4000);
 });
 
+test('it reels, turns to what you did and draws breath, each with a word; a blow past your block says so', () => {
+  const words = (e) => battleFx([{ id: 1, enemy: 'stairWarden', ...e }]).items.filter((x) => x.kind === 'float').map((x) => x.text);
+  assert.deepEqual(words({ type: 'battleEnemyPhase', phase: 1, name: 'The three seals', reels: true }), ['Reels']);
+  assert.deepEqual(words({ type: 'battleEnemyAnswers', answer: 'strike' }), ['Turns to your blow']);
+  assert.deepEqual(words({ type: 'battleEnemyAnswers', answer: 'guard' }), ['Turns to your guard']);
+  assert.deepEqual(words({ type: 'battleEnemyAnswers', answer: 'still' }), []);
+  assert.deepEqual(words({ type: 'battleEnemyWait', name: 'drawBreath', rage: 8, total: 8 }), ['+8 attack']);
+  assert.ok(words({ type: 'battleEnemyAttack', name: 'breakGuard', damage: 12, past: true }).includes('Past your block'));
+});
+
 test('the place: the steps rise to the warden, and the picture fits it between the bar and the hand on every screen', () => {
   for (const [X, Z] of [[0, 0], [2.2, -2.1], [-3, 1]]) { const w = toWorld(X, Z); const b = toStage(w.x, w.z); assert.ok(near(b.X, X) && near(b.Z, Z)); }
   assert.equal(riseAt(0.07), 0);

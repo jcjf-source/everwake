@@ -232,7 +232,7 @@ export function createBattlePanel(el, handlers, report) {
       const c = spotOf(at);
       const sc = c.s ?? 1;
       // (The Stair-warden stands alone: on a small screen its plate may run on to the right, so what it will do is one line.)
-      node.style.width = `${node !== el.you && boss.on ? Math.max(width, 108) : width}px`;
+      node.style.width = `${node !== el.you && boss.on ? Math.max(width, el.canvas.clientHeight < 480 ? 150 : 108) : width}px`;
       // Under the hex: a tilted hex is shallower on screen (scaled by perspective depth).
       const under = s * sc * (view.kind === 'tilt' ? 0.56 : 1.02);
       const left = Math.round(c.x - width / 2);

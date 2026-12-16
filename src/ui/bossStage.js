@@ -124,7 +124,8 @@ export function createBossStage({ dialog, top, repaint, now, motion = true, soun
     spent = now();
     if (moment.kind === 'intro') over(); else { const go = onSkip; onSkip = null; go?.(); }
   };
-  for (const type of ['pointerdown', 'keydown']) dialog.addEventListener(type, skip, true);
+  dialog.addEventListener('pointerdown', skip, true);
+  window.addEventListener('keydown', skip, true); // (Nothing in the dialog need have the focus yet.)
   // (The click that follows the press that skipped.)
   dialog.addEventListener('click', (e) => { if (on && now() - spent < 500) { e.preventDefault(); e.stopPropagation(); } }, true);
 

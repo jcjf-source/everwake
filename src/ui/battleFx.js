@@ -50,6 +50,9 @@ const WARDEN_BLOWS = Object.freeze({
   plain: { lead: 200, pace: 2.3, shake: 2 },
 });
 
+/** What is said over one that watches you as it turns (data/enemies.js ANSWERS). */
+const ANSWER_WORD = Object.freeze({ strike: 'Turns to your blow', guard: 'Turns to your guard' });
+
 /** Counter-attack step names (systems/battle.js) that sound and flash as a parry. */
 const COUNTER_NAMES = new Set(['counter', 'parry', 'coil', 'hackles', 'vengeance']);
 
@@ -189,11 +192,20 @@ export function battleFx(events) {
           if (blow) shake(blow.shake * 0.6, t);
         }
         if (blow?.sound) sound(blow.sound);
+        if (e.past && e.damage > 0) float('player', 'Past your block', 'status', t + 120);
         if (e.bleed) float('player', `Bleed ${e.bleed}`, 'status', t + 120);
         break;
       }
       case 'battleEnemyMissed': beat(); if (e.id !== undefined) lunge(e.id, t); float('player', 'Miss', 'miss', t); sound('dodge'); break;
-      case 'battleEnemyWait': beat(); if (e.block) { float(e.id, `+${e.block} block`, 'block', t); sound('block'); } break;
+      case 'battleEnemyWait':
+        beat();
+        if (e.block) { float(e.id, `+${e.block} block`, 'block', t); sound('block'); }
+        if (e.rage) { float(e.id, `+${e.rage} attack`, 'status', t); sound('wardenTurns'); }
+        break;
+      // It turns to the last thing you did (data/enemies.js `watch`). It may, several times a turn: a word, and a small sound under your own.
+      case 'battleEnemyAnswers':
+        if (ANSWER_WORD[e.answer]) { float(e.id, ANSWER_WORD[e.answer], 'status', t + pause + 180); sound('wardenTurns', t + pause + 180); }
+        break;
       case 'battleEnemyBroken':
         beat();
         flash(e.id, t);
@@ -209,6 +221,7 @@ export function battleFx(events) {
           shake(3, at);
           sound('wardenReels', at);
           if (e.phase > 1) sound('shieldDown', at + 620);
+          if (e.reels) float(e.id, 'Reels', 'status', at + 160);
           break;
         }
         float(e.id, 'Hurt: it stands harder', 'status', t + 160); sound('roar', t + 160); break;
