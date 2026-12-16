@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Everwake: model sheet</title>
+<style>
+  html, body { margin: 0; background: #1b2226; color: #e6ecee; font: 13px system-ui, sans-serif; }
+  #sheet { display: grid; grid-template-columns: repeat(var(--cols, 4), 1fr); gap: 6px; padding: 6px; }
+  figure { margin: 0; background: #2a343a; border-radius: 4px; overflow: hidden; }
+  figure img { display: block; width: 100%; }
+  figcaption { padding: 3px 8px 5px; }
+  figcaption b { font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="sheet"></div>
+<!--
+  A contact sheet of chosen models, to look at while carving them (tools/browser/model-sheet.mjs photographs it):
+    model-sheet.html?keys=chest,chestOpen,shrine&cols=3&size=420&views=2
+  Each model is drawn by render/figureModels.js buildModel, flat-shaded with its vertex colours under a sun and a
+  sky light, on a patch of ground, from the map's usual three-quarter view (and, with views=2, from the other
+  side too). Glowing parts (`aGlow`) are drawn bright. It is not the game's own shader: shapes, sizes and
+  colours are true, the light is only like it.
+-->
+<script type="module">
+import * as THREE from '../../src/vendor/three.module.min.js';
+import { buildModel, MODEL_SCALE } from '../../src/render/figureModels.js';
+
+const q = new URLSearchParams(location.search);
+const keys = (q.get('keys') ?? 'chest,chestOpen').split(',').filter(Boolean);
+const size = Number(q.get('size') ?? 420);
+const views = Number(q.get('views') ?? 1);
+const sheet = document.getElementById('sheet');
+sheet.style.setProperty('--cols', q.get('cols') ?? Math.min(4, keys.length * views));
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(size, size);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+function shoot(key, yaw) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x2a343a);
+  const geo = buildModel(key).clone();
+  // Glowing parts stand out as they do in the game: their colour lifted towards white.
+  const glow = geo.getAttribute('aGlow');
+  const col = geo.getAttribute('color');
+  const emissive = new Float32Array(col.count * 3);
+  if (glow && col) for (let i = 0; i < col.count; i++) { const g = glow.getX(i); emissive[i * 3] = col.getX(i) * g; emissive[i * 3 + 1] = col.getY(i) * g; emissive[i * 3 + 2] = col.getZ(i) * g; }
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: !!col, flatShading: true, roughness: 0.85, metalness: 0 });
+  if (!col) mat.color.set(0x999999);
+  const mesh = new THREE.Mesh(geo, mat);
+  const k = MODEL_SCALE[key] ?? 1;
+  mesh.scale.setScalar(k);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  // A second pass of the glowing faces alone, unlit, so a lantern or a rune reads as light.
+  if (glow) {
+    const lit = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1,
+      vertexShader: 'attribute float aGlow; attribute vec3 color; varying vec3 c; void main(){ c = color * aGlow; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec3 c; void main(){ gl_FragColor = vec4(pow(c, vec3(1.0/2.2)) * 0.9, 1.0); }',
+    }));
+    lit.scale.setScalar(k);
+    scene.add(lit);
+  }
+  geo.computeBoundingBox();
+  const box = geo.boundingBox.clone();
+  box.min.multiplyScalar(k); box.max.multiplyScalar(k);
+  const centre = box.getCenter(new THREE.Vector3());
+  const r = Math.max(0.22, box.getSize(new THREE.Vector3()).length() / 2);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(r * 2.4, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3f5631, roughness: 1 }));
+  ground.receiveShadow = true;
+  scene.add(ground);
+  scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x4a5a3a, 0.7));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 1.7);
+  sun.position.set(centre.x - r * 2, r * 4, centre.z + r * 2.4);
+  sun.target.position.copy(centre);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -r * 2, right: r * 2, top: r * 2, bottom: -r * 2, near: 0.01, far: r * 12 });
+  sun.shadow.bias = -0.0015;
+  scene.add(sun, sun.target);
+  const cam = new THREE.PerspectiveCamera(28, 1, 0.01, 100);
+  const d = r * 4.4;
+  const pitch = 0.62; // (about the map's own tilt)
+  cam.position.set(centre.x + Math.sin(yaw) * Math.cos(pitch) * d, centre.y + Math.sin(pitch) * d, centre.z + Math.cos(yaw) * Math.cos(pitch) * d);
+  cam.lookAt(centre);
+  renderer.render(scene, cam);
+  const tris = Math.round((geo.index ? geo.index.count : geo.getAttribute('position').count) / 3);
+  const fig = document.createElement('figure');
+  const img = new Image();
+  img.src = renderer.domElement.toDataURL('image/png');
+  const cap = document.createElement('figcaption');
+  cap.innerHTML = `<b>${key}</b> · ${tris} triangles`;
+  fig.append(img, cap);
+  sheet.append(fig);
+  mat.dispose(); geo.dispose();
+}
+
+const YAWS = [0.5, 0.5 + Math.PI * 0.8];
+for (const key of keys) {
+  try { for (let v = 0; v < views; v++) shoot(key, YAWS[v % YAWS.length]); }
+  catch (e) { const f = document.createElement('figure'); f.textContent = `${key}: ${e.message}`; sheet.append(f); }
+}
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>
