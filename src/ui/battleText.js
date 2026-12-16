@@ -22,7 +22,7 @@
  * a card means that, and `actionOf` puts it in the action.
  */
 import { BATTLE_MODIFIERS, termText } from '../data/battleModifiers.js';
-import { ENEMY_TYPES, patternOf } from '../data/enemies.js';
+import { ASPECTS, ASPECT_IDS, ENEMY_TYPES, patternOf, phaseName, phaseOf, traitNow } from '../data/enemies.js';
 import { AFFIXES, affixDef, rankOf } from '../data/elites.js';
 import { ITEMS, itemDef } from '../data/items.js';
 import { BAR, GLOW_MAX, battleCardDef, isTechnique } from '../data/battleCards.js';
@@ -73,10 +73,13 @@ const TAG_NOTES = Object.freeze({
   Armour: 'Armour: each hit of a strike deals that much less (never less than 1). Spells and piercing blows go past it.',
 });
 
+/** Every trait a plate may name: each type's own, and those the marks of the seals give (data/enemies.js ASPECTS). */
+const TRAIT_LIST = [...Object.values(ENEMY_TYPES).map((d) => d.trait), ...ASPECT_IDS.flatMap((a) => [ASPECTS[a].whole, ASPECTS[a].cracked])].filter(Boolean);
+
 /** Tooltip / toast explanation for a plate tag chip (e.g. "Exposed 2", "Warded +4", "Block 5"). */
 export function tagNote(tag) {
   // An enemy's trait (data/enemies.js): the habit it punishes.
-  const trait = Object.values(ENEMY_TYPES).map((d) => d.trait).find((t) => t && t.name === tag);
+  const trait = tagTrait(tag);
   if (trait) return `${trait.name}: ${trait.about}`;
   const key = String(tag ?? '').split(' ')[0];
   if (Object.hasOwn(TAG_NOTES, key)) return TAG_NOTES[key];
@@ -117,13 +120,14 @@ const ATTACK_VERB = Object.freeze({
   hammer: 'brings its hammer down', sweep: 'sweeps its hammer round', slam: 'slams down on you', lash: 'lashes you',
   gore: 'runs you down', trample: 'tramples you', toss: 'tosses its antlers', drag: 'drags at you', pullUnder: 'pulls you under', chillTouch: 'lays a cold hand on you',
   reap: 'reaps', sear: 'sears you', vent: 'looses all its heat', smother: 'smothers you', swipe: 'swipes at you', dust: 'beats its wings over you',
+  breakGuard: 'turns your guard on you', longBlow: 'brings down the long blow',
   counter: 'strikes back', vengeance: 'answers your blow (Vengeful)', parry: 'parries and strikes back', coil: 'bites from its coil', hackles: 'snaps back at you',
 });
 /** What a waiting step looks like when it happens. */
 const WAIT_TEXT = Object.freeze({
   windUp: 'gathers itself to charge', gather: 'gathers itself', channel: 'draws in light', circle: 'circles',
   lowerAntlers: 'lowers its antlers', roots: 'takes hold of you with its roots', puff: 'puffs out its spores', breath: 'breathes out the winter', draw: 'draws in its heat',
-  shed: 'sheds its dust', drawnIn: 'folds its wings and watches your light', thrown: 'finds its feet', rising: 'gets up',
+  shed: 'sheds its dust', drawnIn: 'folds its wings and watches your light', thrown: 'finds its feet', rising: 'gets up', reeling: 'reels', drawBreath: 'draws a long breath',
   toss: 'lifts its head', parry: 'lowers its guard', coil: 'uncoils', hackles: 'settles', asleep: 'sleeps', heldBack: 'is held back behind the one in front',
 });
 /** What a guarding step is called. */
@@ -134,6 +138,7 @@ const ROAR_TEXT = Object.freeze({ stoke: { acts: 'stokes itself', will: 'will st
 const BLOW_TEXT = Object.freeze({
   gore: ['will run you down', 'Charges'], trample: ['will trample you', 'Tramples'], drag: ['will drag at you', 'Drags'], pullUnder: ['will pull you under', 'Pulls under'],
   chillTouch: ['will lay a cold hand on you', 'Touches'], reap: ['will reap', 'Reaps'], sear: ['will sear you', 'Sears'], vent: ['will loose all its heat', 'Looses its heat'],
+  breakGuard: ['will turn your guard on you', 'Breaks your guard'], longBlow: ['will bring down the long blow', 'The long blow'],
   smother: ['will smother you', 'Smothers'], swipe: ['will swipe at you', 'Swipes'], dust: ['will beat its wings over you', 'Dusts you'],
 });
 /** Their waits, the same way. */
@@ -141,7 +146,16 @@ const WAITS = Object.freeze({
   lowerAntlers: ['is lowering its antlers: it charges next turn', 'Antlers down'], roots: ['is reaching for you with its roots', 'Roots'], puff: ['is swelling with spores', 'Puffing'],
   breath: ['is drawing a breath of winter', 'Breathing'], draw: ['is drawing in its heat: it looses it next turn', 'Drawing heat'], shed: ['is shedding its dust', 'Shedding'],
   drawnIn: ['is watching your light: it comes for it next turn', 'Watching your light'], thrown: ['is thrown off its feet: it will do nothing this turn', 'Thrown'], rising: ['is getting up again: it will do nothing this turn', 'Getting up'],
+  reeling: ['is reeling: it will do nothing this turn', 'Reeling'], drawBreath: ['is drawing breath for the long blow', 'Drawing breath'],
 });
+
+/** What is said as a `staged` enemy falls into a new phase, by the phase's name (data/enemies.js). */
+const PHASE_TEXT = Object.freeze({
+  'The three seals': 'reels, and its ward goes out: it takes up the marks of the three seals',
+  'The last watch': 'reels, and lets the ward go for good: it watches you, and will answer the last thing you do',
+});
+/** What is said as one that watches you turns to what you did (data/enemies.js `watch`). */
+const TURN_TEXT = Object.freeze({ strike: 'turns to your blow, and lifts its hammer', guard: 'turns to your guard', still: 'watches' });
 
 // ---------------------------------------------------------------- events
 
@@ -155,7 +169,7 @@ export function describeBattleEvent(e) {
       return [`Battle with ${list}`, ...(e.terms ?? []).map(termText)].join(' · ');
     }
     case 'battleStrike': {
-      const notes = [e.pierce ? 'pierces' : '', e.exposed ? 'exposed' : '', e.shattered ? `${ENEMY_TYPES[e.enemy]?.trait?.id === 'standingStone' ? 'stone breaks' : 'brittle'}: half as much again` : '', e.dulled ? `stone: ${e.dulled} less a hit` : '', e.scattered ? `scattered: ${e.scattered} less a hit` : '', e.blocked ? `${e.blocked} blocked${e.hide ? ', its hide' : ''}` : ''].filter(Boolean);
+      const notes = [e.pierce ? 'pierces' : '', e.exposed ? 'exposed' : '', e.shattered ? `${ENEMY_TYPES[e.enemy]?.trait?.id === 'brittle' ? 'brittle' : 'stone breaks'}: half as much again` : '', e.dulled ? `stone: ${e.dulled} less a hit` : '', e.scattered ? `scattered: ${e.scattered} less a hit` : '', e.blocked ? `${e.blocked} blocked${e.hide ? ', its hide' : ''}` : ''].filter(Boolean);
       return `${e.verb ?? cardName(e.card)}: ${theEnemy(e.enemy)} takes ${e.damage}${times(e.hits)}${notes.length ? ` (${notes.join(', ')})` : ''} · ${e.health}/${e.maxHealth}`;
     }
     case 'battleEnemyDown': return `${The(e.enemy)} falls`;
@@ -209,14 +223,15 @@ export function describeBattleEvent(e) {
     case 'battleThorns': return `${The(e.enemy)} catches on your thorns: ${e.damage} · ${e.health}/${e.maxHealth}`;
     case 'battleEnemyAttack': {
       const what = `${The(e.enemy)} ${ATTACK_VERB[e.name] ?? 'attacks'}`;
-      const notes = [e.hits > 1 ? `${e.hits} hits` : '', e.blocked ? `${e.blocked} blocked` : ''].filter(Boolean);
+      const notes = [e.hits > 1 ? `${e.hits} hits` : '', e.past ? 'past your block' : '', e.blocked ? `${e.blocked} blocked` : ''].filter(Boolean);
       return `${what}: ${e.damage} damage${notes.length ? ` (${notes.join(', ')})` : ''}${e.bleed ? ` · you are bleeding (${e.bleed})` : ''} · health ${e.health}/${e.maxHealth}`;
     }
     case 'battleEnemyMissed': return e.charge ? `${The(e.enemy)} charges past you` : `${The(e.enemy)} misses`;
     case 'battleEnemyWait': return `${The(e.enemy)} ${WAIT_TEXT[e.name] ?? 'waits'}${e.block ? ` (${e.block} block)` : ''}${e.rage ? `, and grows stronger: +${e.rage} attack` : ''}`;
     // A blow from behind a ward that was broken: it never comes.
     case 'battleEnemyBroken': return `${The(e.enemy)}’s ward is broken: the blow never comes`;
-    case 'battleEnemyPhase': return `${The(e.enemy)} is hurt, and stands the harder for it`;
+    case 'battleEnemyPhase': return e.reels ? `${The(e.enemy)} ${PHASE_TEXT[e.name] ?? 'reels, and begins again'}` : `${The(e.enemy)} is hurt, and stands the harder for it`;
+    case 'battleEnemyAnswers': return `${The(e.enemy)} ${TURN_TEXT[e.answer]}`;
     case 'battleEnemyDefend': {
       if (e.affix) return `${The(e.enemy)}’s ward closes again (${e.block} block)`;
       const also = [e.staunched ? `its wounds close (${e.staunched} Bleed gone)` : '', e.rage ? `+${e.rage} attack` : ''].filter(Boolean);
@@ -337,7 +352,7 @@ const STATUS_GLYPH = Object.freeze({
 });
 
 /** The trait a plate tag names (data/enemies/types.js), or null. */
-export const tagTrait = (tag) => Object.values(ENEMY_TYPES).map((d) => d.trait).find((t) => t && t.name === tag) ?? null;
+export const tagTrait = (tag) => TRAIT_LIST.find((t) => t.name === tag) ?? null;
 
 /** The glyph a plate tag is drawn with: an affix's own, a trait's (by its id), a status's, or null. */
 export function tagGlyph(tag) {
@@ -417,6 +432,7 @@ const andList = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} an
 const PREY_TEXT = Object.freeze({
   bleed: { on: 'because you are bleeding', off: 'if you are bleeding', tag: 'Bleed' }, chill: { on: 'because you are chilled', off: 'if you are chilled', tag: 'Chill' },
   hold: { on: 'because it holds you', off: 'if it holds you', tag: 'its hold' }, spores: { each: 'for each Spore on you', tag: 'Spores' }, glow: { each: 'for each Glow you hold', tag: 'your Glow' },
+  block: { each: 'for each block you hold', tag: 'your block' },
 });
 /** Is the state a blow feeds on yours now? */
 const preyed = (battle, e, it) => !!it.on && (it.on === 'hold' ? e.grip > 0 : battle.player()[it.on] > 0);
@@ -445,8 +461,65 @@ function balkText(e, it, short = false) {
   return short ? `${left} damage stops it` : `deal it ${left} this turn and it won’t`;
 }
 
+/** How to meet each mark of the seals (data/enemies.js `aspect`, `t` the trait it gives): the sentence, and a word or two for a plate. */
+const MARK_ANSWER = Object.freeze({
+  stone: { say: (t, cracked) => `one ${cracked ? 'hit' : 'strike'} of ${t.from} or more does half as much again${cracked ? '' : '; spells do half, and Bleed and Burn don’t take hold'}`, plate: 'Hit hard once' },
+  thorn: { say: (t) => `it grows back ${t.heal} as the turn ends unless it is bleeding`, plate: 'Make it bleed' },
+  iron: { say: () => 'spells and Burn are not answered, and it can’t be made to bleed', plate: 'Spells, or block first' },
+});
+/** What the mark it wears asks of you, as one sentence. */
+function markText(e) {
+  const { aspect, cracked } = e.intent;
+  return `wears the mark of ${aspect}${cracked ? ', cracked' : ''}: ${MARK_ANSWER[aspect].say(traitNow(e.type, e.intent), !!cracked)}`;
+}
+/** The mark it will wear next turn, in words ('' if none: its pattern is read as it stands). */
+function nextMark(e) {
+  const pattern = patternOf(ENEMY_TYPES[e.type], e.health, e.maxHealth);
+  const next = pattern[(e.turns + 1) % pattern.length]?.aspect;
+  return next ? `next turn, the mark of ${next}` : '';
+}
+/** The part of a turned guard that isn't your block: "9 and your block". */
+const turnedBase = (battle, e, g) => g.total - (e.intent.answers.guard.on === 'block' ? e.intent.answers.guard.by * battle.player().block : 0);
+
+/**
+ * What one that watches you (data/enemies.js `watch`) says: each answer with its number, and which it would give
+ * now. All three are said before anything is played, and the one it has turned to first once something is.
+ */
+function watchText(battle, e) {
+  const a = battle.previewAnswers(e.id);
+  const now = { strike: `now: the hammer, ${a.strike.total} damage`, guard: `now: it turns your guard on you, ${a.guard.total} damage past your block`, still: 'now: it draws breath' }[a.now];
+  return [
+    'is watching you, and answers the last thing you do this turn',
+    `strike it last: the hammer, ${a.strike.total}, which block meets`,
+    `guard last: ${turnedBase(battle, e, a.guard)} and 1 more for each block you hold, past your block`,
+    `neither: no blow this turn, and the long blow next turn, ${a.still.next?.total ?? 0}`,
+    now,
+  ].join(' · ');
+}
+/**
+ * The same for a plate (`narrow`: one as narrow as a phone's in a crowd): a line for each answer still to be had
+ * (css/battle.css keeps the lines), the one it would give now marked.
+ */
+function watchBrief(battle, e, narrow) {
+  const a = battle.previewAnswers(e.id);
+  const last = narrow ? '' : ' last';
+  const lines = {
+    strike: `Strike${last}: ${a.strike.total}`,
+    guard: a.now === 'guard' ? `Guard${last}: ${a.guard.total}${narrow ? '' : ' past block'}` : `Guard${last}: ${turnedBase(battle, e, a.guard)}${narrow ? '+' : ' + '}block`,
+    still: `${narrow ? 'Wait' : 'Neither'}: ${a.still.next?.total ?? 0} next${narrow ? '' : ' turn'}`,
+  };
+  return Object.keys(lines).filter((k) => k !== 'still' || a.now === 'still').map((k) => `${k === a.now ? '▸ ' : ''}${lines[k]}`).join('\n');
+}
+
 /** What an enemy's intent says: "will attack: 3 damage". */
 export function describeIntent(battle, e) {
+  if (e.intent?.answers) return watchText(battle, e);
+  const said = describeStep(battle, e);
+  return e.intent?.aspect ? [markText(e), said, nextMark(e)].filter(Boolean).join(' · ') : said;
+}
+
+/** What the step it shows says, a mark it wears apart. */
+function describeStep(battle, e) {
   const it = e.intent;
   switch (it?.kind) {
     case 'attack': {
@@ -497,9 +570,11 @@ export function coverText(d) {
 export function turnsToAttack(e) {
   const def = ENEMY_TYPES[e.type];
   const pattern = def ? patternOf(def, e.health, e.maxHealth) : [];
+  // (Reeling, its pattern waits for it: the new one begins next turn.)
+  if (e.intent?.name === 'reeling') return pattern[e.turns % pattern.length].kind === 'attack' ? 1 : null;
   // (Held back in the narrows, it strikes only once it is foremost: no count.)
   if (e.intent?.kind === 'attack' || e.intent?.name === 'heldBack' || pattern.length === 0) return null;
-  for (let d = 1; d <= pattern.length; d++) if (pattern[(e.turns + d) % pattern.length].kind === 'attack') return d;
+  for (let d = 1; d <= pattern.length; d++) if (['attack', 'watch'].includes(pattern[(e.turns + d) % pattern.length].kind)) return d;
   return null;
 }
 
@@ -511,7 +586,7 @@ export function turnsToAttack(e) {
 export function poseOf(it, heavy = false) {
   switch (it?.kind) {
     case 'attack': return heavy ? 'heavy' : 'attack';
-    case 'wait': return { circle: 'circle', windUp: 'windUp', channel: 'channel', asleep: 'asleep' }[it.name] ?? (it.open ? 'open' : 'idle');
+    case 'wait': return { circle: 'circle', windUp: 'windUp', channel: 'channel', asleep: 'asleep', reeling: 'open' }[it.name] ?? (it.open ? 'open' : 'idle');
     case 'counter': return 'counter';
     case 'guard': case 'ward': return 'guard';
     case 'roar': return 'roar';
@@ -526,6 +601,16 @@ export function poseOf(it, heavy = false) {
  * Bleed rider is kept.
  */
 export function briefIntent(battle, e, narrow = false) {
+  if (e.intent?.answers) return watchBrief(battle, e, narrow);
+  if (!e.intent?.aspect) return briefStep(battle, e, narrow);
+  // The mark it wears on a line of its own, then its blow (what of an answer your block stops), and on a wide plate how to meet it.
+  const back = battle.previewCounter(e.id);
+  const cover = !back || back.taken === back.each ? '' : back.taken === 0 ? ', blocked' : ` → ${back.taken}`;
+  return [traitNow(e.type, e.intent).name, `${briefStep(battle, e, true)}${cover}`, narrow ? '' : MARK_ANSWER[e.intent.aspect].plate].filter(Boolean).join('\n');
+}
+
+/** The step it shows in a few words, a mark it wears apart. */
+function briefStep(battle, e, narrow) {
   const it = e.intent;
   if (narrow) {
     switch (it?.kind) {
@@ -635,7 +720,7 @@ export function enemyTags(e) {
   return [
     // Its trait first (data/enemies.js): what it asks of you, whatever else it carries.
     // (One that has got up again has no more of it.)
-    e.risen ? '' : ENEMY_TYPES[e.type]?.trait?.name ?? '',
+    e.risen ? '' : traitNow(e.type, e.intent)?.name ?? '',
     // Its armour, always: it is in every number a strike shows.
     ENEMY_TYPES[e.type]?.defense ? `Armour ${ENEMY_TYPES[e.type].defense}` : '',
     e.grip ? `Grip ${e.grip}` : '', e.block ? `Block ${e.block}` : '', e.bleed ? `Bleed ${e.bleed}` : '', e.burn ? `Burn ${e.burn}` : '', e.exposed ? `Exposed ${e.exposed}` : '',
@@ -646,7 +731,9 @@ export function enemyTags(e) {
 /**
  * The living enemies as the scene lists and draws them, in line order:
  * `[{ id, type, name, affixes, rank, health, maxHealth, intent, intentText, brief, briefShort, damage, counter, open, pose,
- * heavy, weight, progress, wait, tags, label, plain }]` (`plain`: a blow with nothing to it but the number over its head, so its plate leaves `brief` out; `intent`: the step’s kind; `brief`: it in a few
+ * heavy, weight, progress, wait, tags, label, plain, phase, phaseName, aspect, cracked, answers }]` (`phase`: 0, 1, 2… and `phaseName` what it is
+ * called, or null (data/enemies.js `staged`); `aspect`: the mark of a seal it wears now, `'stone' | 'thorn' | 'iron'` or null, and `cracked`
+ * whether that seal is broken; `answers`: what one that watches you would do (systems/battle.js `previewAnswers`), or null; `plain`: a blow with nothing to it but the number over its head, so its plate leaves `brief` out; `intent`: the step’s kind; `brief`: it in a few
  * words, and `briefShort` in two, for a narrow plate; `damage`: an attack's, as text, with no block; `counter`: what a countering enemy sends
  * back at each card, as text, and `counterTaken`: what of it would get past the block you hold; `open`: what blows on it gain while it is off balance; each null
  * otherwise. `pose`: how it carries itself; `heavy`: its blow is a third of your maximum health
@@ -664,14 +751,16 @@ export function battleEnemies(battle) {
     const open = e.intent?.kind === 'wait' ? e.intent.open ?? null : null;
     const own = enemyTags(e);
     // A plain blow is all in the number over its head: its plate need not say it again (a Bleed with it, or a ward to break, it does).
-    const plain = e.intent?.kind === 'attack' && !e.intent.behind && laidTags(e.intent).length === 0 && !e.intent.breaks && !e.intent.drain && !preyed(battle, e, e.intent);
+    const plain = e.intent?.kind === 'attack' && !e.intent.behind && laidTags(e.intent).length === 0 && !e.intent.aspect && !e.intent.answers && !e.intent.breaks && !e.intent.drain && !preyed(battle, e, e.intent);
     const tags = [...affixTags(battle, e), ...own];
     const heavy = !!d && d.total * 3 >= you.maxHealth;
     // (A blow from behind a broken ward is no blow: nothing to show on the plate or on your health.)
     const blow = d && d.total > 0 ? d : null;
     const wait = turnsToAttack(e);
-    const length = ENEMY_TYPES[e.type].pattern.length;
+    const length = patternOf(ENEMY_TYPES[e.type], e.health, e.maxHealth).length;
+    const phase = phaseOf(ENEMY_TYPES[e.type], e.health, e.maxHealth);
     return {
+      phase, phaseName: phaseName(e.type, phase), aspect: e.intent?.aspect ?? null, cracked: !!e.intent?.cracked, answers: battle.previewAnswers?.(e.id) ?? null,
       brief: briefIntent(battle, e), briefShort: briefIntent(battle, e, true), plain, pose: poseOf(e.intent, heavy), heavy,
       weight: blow ? Math.min(1, blow.total / Math.max(1, you.health)) : 0,
       wait, progress: wait === null ? 0 : Math.max(0, Math.min(1, (length - wait) / Math.max(1, length - 1))),

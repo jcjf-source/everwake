@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hex, hexDistance, hexNeighbors } from '../src/world/hex.js';
 import { createWorld, floodWalkable, passHexOf, PASS_MIN_RADIUS } from '../src/world/world.js';
-import { ENEMY_TYPES, patternOf, phaseOf, validateEnemyType } from '../src/data/enemies.js';
+import { ASPECTS, ASPECT_IDS, ENEMY_TYPES, patternOf, phaseName, phaseOf, stepProblem, validateEnemyType } from '../src/data/enemies.js';
 import { GUARDIAN, WORLD } from '../src/data/expeditionTuning.js';
 import { POI_TYPES } from '../src/data/pois.js';
 import { EVENTS, validateEvent } from '../src/data/events.js';
@@ -27,14 +27,15 @@ import * as battleText from '../src/ui/battleText.js';
 import * as poiText from '../src/ui/poiText.js';
 import { describeEvent } from '../src/ui/clockText.js';
 import { winBattle, fleeBattle, loseBattle } from './helpers/battle.js';
-import { keepersOf } from '../src/systems/keepers.js';
+import { crackedSeals, keepersOf } from '../src/systems/keepers.js';
+import { threatScore } from '../src/systems/threat.js';
 
 const O = hex(3, 3);
 const W = ENEMY_TYPES.stairWarden;
-/** Its first ward, its second, and the health under which it turns. */
+/** Its ward, and the most health it has in each of its later phases. */
 const WARD = W.pattern[0].block;
-const WARD2 = W.phases[0].pattern[0].block;
-const HALF = Math.ceil(W.health * W.phases[0].below);
+const TOP = W.phases.map((ph) => Math.ceil(W.health * ph.below) - 1);
+const WATCH = W.phases[1].pattern[0];
 const you = (over = {}) => ({ health: 200, maxHealth: 200, attack: 4, defense: 1, cards: {}, pack: {}, ...over });
 const warden = (over = {}) => ({ id: 1, type: 'stairWarden', home: hex(5, 3), ...over });
 const fight = (over = {}) => createBattle({ seedNumber: 4242, origin: O, player: you(over.player), enemies: [warden(over.enemy)], rules: over.rules ?? NO_RULES });
@@ -51,26 +52,34 @@ function patched(b, change) {
 
 // ---------------------------------------------------------------- the Stair-warden's data
 
-test('the Stair-warden is a valid guardian: its own numbers, a ward every third turn, a harder second phase', () => {
-  const d = ENEMY_TYPES.stairWarden;
+test('the Stair-warden is a valid guardian of three named phases', () => {
+  const d = W;
   assert.deepEqual(validateEnemyType(d, SIGHT_RADIUS), []);
   assert.equal(d.guardian, true);
   assert.deepEqual(d.habitat, {}, 'never placed on the map');
+  assert.deepEqual([...d.staged], ['The ward', 'The three seals', 'The last watch']);
+  assert.deepEqual([0, 1, 2].map((p) => phaseName(d.id, p)), [...d.staged]);
+  assert.equal(phaseName('wolf', 0), null);
   assert.deepEqual(d.pattern.map((s) => s.kind), ['guard', 'attack', 'attack']);
   assert.ok(d.pattern[1].behind && d.pattern[1].more > 0, 'the blow after the ward is struck from behind it, and is heavy');
-  assert.equal(d.phases.length, 1);
-  assert.equal(d.phases[0].pattern.length, d.pattern.length, 'the rhythm carries over');
-  assert.ok(d.phases[0].pattern[0].block > d.pattern[0].block && d.phases[0].pattern[1].more > d.pattern[1].more);
-  assert.equal(patternOf(d, d.health, d.health), d.pattern);
-  assert.equal(patternOf(d, HALF, d.health), d.pattern, 'at half it has not yet turned');
-  assert.equal(patternOf(d, HALF - 1, d.health), d.phases[0].pattern);
-  assert.deepEqual([phaseOf(d, d.health, d.health), phaseOf(d, HALF - 1, d.health), phaseOf(ENEMY_TYPES.wolf, 1, 22)], [0, 1, 0]);
+  assert.deepEqual(d.phases[0].pattern.map((s) => s.aspect), ASPECT_IDS, 'the marks of the seals, in their order');
+  assert.deepEqual(ASPECT_IDS.map((a) => ASPECTS[a].keeper), ['stoneKeeper', 'thornKeeper', 'ironKeeper']);
+  for (const a of ASPECT_IDS) for (const t of [ASPECTS[a].whole, ASPECTS[a].cracked]) for (const n of [t.from, t.heal]) if (n) assert.match(t.about, new RegExp(`\\b${n}\\b`), `${t.name} says its number`);
+  assert.equal(WATCH.kind, 'watch');
+  assert.deepEqual([d.health, TOP[0] + 1, TOP[0], TOP[1] + 1, TOP[1], 1].map((h) => phaseOf(d, h, d.health)), [0, 0, 1, 1, 2, 2]);
+  assert.equal(patternOf(d, TOP[1], d.health), d.phases[1].pattern);
+  assert.equal(phaseOf(ENEMY_TYPES.wolf, 1, 22), 0);
   // Broken definitions are caught.
-  assert.ok(validateEnemyType({ ...d, phases: [] }, SIGHT_RADIUS).length);
-  assert.ok(validateEnemyType({ ...d, phases: [{ below: 1.2, pattern: d.pattern }] }, SIGHT_RADIUS).length);
-  assert.ok(validateEnemyType({ ...d, phases: [{ below: 0.5, pattern: d.pattern.slice(1) }] }, SIGHT_RADIUS).length, 'a phase as long as the first');
-  assert.ok(validateEnemyType({ ...d, pattern: [{ kind: 'attack', behind: 1 }] }, SIGHT_RADIUS).length);
-  assert.ok(validateEnemyType({ ...d, guardian: 'yes' }, SIGHT_RADIUS).length);
+  const bad = (over) => validateEnemyType({ ...d, ...over }, SIGHT_RADIUS).length > 0;
+  assert.ok(bad({ phases: [] }) && bad({ phases: [{ below: 1.2, pattern: d.pattern }] }));
+  assert.ok(bad({ staged: undefined }), 'only a staged one may have phases of other lengths');
+  assert.ok(bad({ staged: ['one', 'two'] }) && bad({ staged: true }));
+  assert.ok(bad({ pattern: [{ kind: 'attack', behind: 1 }] }) && bad({ guardian: 'yes' }));
+  for (const step of [
+    { kind: 'guard', block: 5, staunch: 0 }, { kind: 'attack', aspect: 'moss' }, { kind: 'attack', crack: { more: 1 } }, { kind: 'attack', aspect: 'stone', crack: { block: 3 } }, { kind: 'attack', past: 1 }, { kind: 'attack', stays: 2 },
+    { kind: 'watch' }, { kind: 'watch', answers: { strike: { kind: 'attack' }, guard: { kind: 'attack' } } }, { kind: 'watch', answers: { strike: WATCH, guard: { kind: 'attack' }, still: { kind: 'wait' } } },
+    { kind: 'watch', answers: { strike: { kind: 'wait' }, guard: { kind: 'wait' }, still: { kind: 'wait' } } },
+  ]) assert.ok(stepProblem(step), JSON.stringify(step));
 });
 
 test('a guardian keeps its own numbers wherever it stands, is never an elite, and gains attack with each Wake band', () => {
@@ -150,53 +159,261 @@ test('a ward only chipped still stands, and a piercing blow goes past it without
   assert.ok(r.events.some((e) => e.type === 'battleEnemyAttack' && e.name === 'hammer'), 'the hammer still lands');
 });
 
-test('hurt below half, the warden changes: a bigger ward, a heavier hammer and a sweep of two blows', () => {
-  let b = fight();
-  b = patched(b, (e) => { e.health = HALF; });
-  const r = b.act({ type: 'attack', target: 1 });
-  const phase = r.events.find((e) => e.type === 'battleEnemyPhase');
-  assert.deepEqual({ id: phase.id, enemy: phase.enemy, phase: phase.phase }, { id: 1, enemy: 'stairWarden', phase: 1 });
-  assert.match(describeEvent(phase), /stands the harder/);
-  // What it already shows is carried out; the next intents are the second phase's.
-  assert.equal(foe(b).intent.block, WARD);
-  end(b);
-  assert.equal(foe(b).intent.more, W.phases[0].pattern[1].more, 'a heavier hammer');
-  end(b);
-  assert.equal(foe(b).intent.hits, 2, 'the sweep');
-  end(b);
-  assert.equal(foe(b).intent.block, WARD2, 'a bigger ward');
-  // Falling within a phase says nothing more.
-  const again = b.act({ type: 'attack', target: 1 });
-  assert.ok(!again.events.some((e) => e.type === 'battleEnemyPhase'));
-});
-
-test('raising its ward stops its bleeding; hurt, every ward also adds to its attack', () => {
-  assert.ok(W.pattern[0].staunch && W.phases[0].pattern[0].staunch, 'both wards stop bleeding');
-  assert.ok(!W.pattern[0].rage && W.phases[0].pattern[0].rage > 0, 'only the hurt ward grows its attack');
-  // Bleeding as it raises the ward: the bleed ticks once, then the ward stops the rest.
-  let b = patched(fight(), (e) => { e.bleed = 6; });
+test('raising its ward stops its bleeding', () => {
+  const b = patched(fight(), (e) => { e.bleed = 6; });
   assert.match(battleText.describeIntent(b, foe(b)), /bleeding stops/);
-  let r = end(b);
+  const r = end(b);
   assert.ok(r.events.some((e) => e.type === 'battleBleed' && e.damage === 6));
   const shut = r.events.find((e) => e.type === 'battleEnemyDefend');
   assert.equal(shut.staunched, 5);
   assert.equal(foe(b).bleed, 0);
   assert.match(describeEvent(shut), /wounds close \(5 Bleed gone\)/);
-  // Hurt: each ward raised, 2 more attack for the rest of the fight.
-  b = patched(fight(), (e) => { e.health = HALF - 1; });
-  assert.equal(foe(b).intent.block, WARD, 'what it showed before turning is carried out');
-  end(b); end(b); end(b);
-  assert.equal(foe(b).intent.block, WARD2);
-  const rage = W.phases[0].pattern[0].rage;
-  assert.match(battleText.briefIntent(b, foe(b)), new RegExp(`\\+${rage} attack`));
-  const before = foe(b).rage;
+});
+
+// ---------------------------------------------------------------- phases that can't be skipped
+
+/** The warden at `health`, showing step `at` of the phase that puts it in (a watch: not yet answering anything), with `cracked` seals. */
+function stage(health, at = 0, { player = {}, cracked = [], rules, enemy = {} } = {}) {
+  const b = fight({ player, ...(rules ? { rules: { ...NO_RULES, ...rules } } : {}), enemy: { cracked } });
+  return patched(b, (e) => {
+    const step = patternOf(W, health, W.health)[at];
+    const { crack, ...shown } = step;
+    Object.assign(e, { health, turns: at, intent: step.kind === 'watch' ? { ...step.answers.still, answer: 'still', answers: step.answers } : { ...shown, ...(cracked.includes(step.aspect) ? { ...crack, cracked: true } : {}) } }, enemy);
+  });
+}
+const cardOf = (b, id) => b.options().find((a) => a.type === 'card' && b.handCards()[a.index].id === id);
+const play = (b, id) => { const a = cardOf(b, id); assert.ok(a, `${id} can be played`); const r = b.act(a); assert.ok(r.ok, r.reason); return r; };
+const strike = (b) => b.act({ type: 'attack', target: 1 });
+const of = (r, type) => r.events.filter((e) => e.type === type);
+
+test('a blow that would carry it past a threshold stops there: it reels, its turn is lost, and the next phase begins from its first step', () => {
+  for (const [phase, from] of [[1, W.health], [2, TOP[0]]]) {
+    let b = stage(from, 1, { player: { attack: 900 }, enemy: { block: phase === 1 ? WARD : 0 } });
+    const seen = b.preview({ type: 'attack', target: 1 });
+    const r = strike(b);
+    assert.equal(foe(b).health, TOP[phase - 1], 'no further than the threshold');
+    assert.equal(of(r, 'battleStrike')[0].damage, from - TOP[phase - 1], 'and the blow says what it did');
+    assert.equal(seen.foes[1].damage, from - TOP[phase - 1], 'as its preview had');
+    assert.equal(seen.foes[1].lethal, false);
+    assert.equal(seen.coming.total, 0, 'the blow it showed is off');
+    const told = of(r, 'battleEnemyPhase')[0];
+    assert.deepEqual(told, { type: 'battleEnemyPhase', id: 1, enemy: 'stairWarden', phase, name: W.staged[phase], reels: true });
+    assert.match(describeEvent(told), /^The stair-warden reels, and /);
+    assert.deepEqual([foe(b).intent.name, foe(b).block], ['reeling', 0]);
+    assert.match(battleText.describeIntent(b, foe(b)), /reeling: it will do nothing this turn/);
+    // Saved and loaded as it reels, its turn passes and its new pattern begins.
+    b = patched(b, () => {});
+    const after = end(b);
+    assert.equal(of(after, 'battleEnemyAttack').length, 0);
+    assert.equal(b.player().health, 200);
+    const first = W.phases[phase - 1].pattern[0];
+    assert.equal(foe(b).intent.name, first.kind === 'watch' ? 'drawBreath' : first.name);
+  }
+  // The last phase has an end.
+  const b = stage(TOP[1], 0, { player: { attack: 900 } });
+  assert.equal(strike(b).outcome, 'won');
+});
+
+test('whatever carries it there, it stops: Bleed, Burn, splash, thorns, and each strike of a flurry', () => {
+  // Bleed and Burn in its own turn: the one that crosses costs it that turn, the other goes on in the new phase.
+  let b = stage(TOP[0] + 3, 2, { enemy: { bleed: 30, burn: 20 } });
+  let r = end(b);
+  assert.equal(of(r, 'battleBleed')[0].damage, 3);
+  assert.equal(of(r, 'battleBurn')[0].damage, 20);
+  assert.equal(foe(b).health, TOP[0] - 20);
+  assert.equal(of(r, 'battleEnemyAttack').length, 0, 'it reels instead of striking');
+  assert.equal(foe(b).intent.aspect, 'stone', 'and begins with the first mark');
+  // Thorns, on its own blow: the blow has landed, and the next phase begins at once.
+  b = stage(TOP[0] + 1, 2, { rules: { thorns: 5 } });
   r = end(b);
-  assert.ok(r.events.some((e) => e.type === 'battleEnemyDefend' && e.rage === rage && e.total === before + rage));
-  assert.equal(foe(b).rage, before + rage);
-  assert.equal(b.previewIntent(1).total, W.attack + rage + W.phases[0].pattern[1].more - 1, 'the hammer carries it');
-  // Broken steps are caught.
-  assert.ok(validateEnemyType({ ...W, pattern: [{ kind: 'guard', block: 5, staunch: 0 }, ...W.pattern.slice(1)] }, SIGHT_RADIUS).length);
-  assert.ok(validateEnemyType({ ...W, pattern: [{ kind: 'ward', block: 5, staunch: 2 }, ...W.pattern.slice(1)] }, SIGHT_RADIUS).length);
+  assert.equal(of(r, 'battleEnemyAttack').length, 1);
+  assert.equal(of(r, 'battleThorns')[0].damage, 1);
+  assert.equal(foe(b).health, TOP[0]);
+  assert.equal(foe(b).intent.aspect, 'stone');
+  // A Twin Fang's second strike lands in the new phase, and can't skip that one either.
+  b = stage(TOP[0] + 1, 2, { player: { attack: 900, cards: { slash: 4 } }, rules: { twinStrike: true } });
+  r = play(b, 'slash');
+  assert.deepEqual(of(r, 'battleEnemyPhase').map((e) => e.phase), [1, 2]);
+  assert.equal(foe(b).health, TOP[1]);
+  // The spare seal broken, it comes a fifth short and still shows all three.
+  b = fight({ player: { attack: 900 }, enemy: { health: W.health - Math.round(W.health * 0.2) } });
+  assert.equal(phaseOf(W, foe(b).health, W.health), 0);
+  const phases = [];
+  for (let i = 0; i < 12 && !b.outcome(); i++) { phases.push(...of(strike(b), 'battleEnemyPhase').map((e) => e.phase)); if (!b.outcome()) end(b); }
+  assert.deepEqual(phases, [1, 2]);
+  assert.equal(b.outcome(), 'won');
+});
+
+test('a country’s lord keeps its two phases as they were: nothing stops at a threshold, and what it shows is carried out', () => {
+  const type = 'greymane';
+  const b = createBattle({ seedNumber: 4242, origin: O, player: you({ attack: 80 }), enemies: [{ id: 1, type, home: hex(5, 3) }] });
+  const shown = foe(b).intent;
+  const r = strike(b);
+  assert.deepEqual(of(r, 'battleEnemyPhase')[0], { type: 'battleEnemyPhase', id: 1, enemy: type, phase: 1 });
+  assert.ok(foe(b).health < ENEMY_TYPES[type].health / 2 - 1);
+  assert.deepEqual(foe(b).intent, shown);
+});
+
+// ---------------------------------------------------------------- the three seals
+
+test('stone: whole, it refuses Bleed and Burn and halves a spell; cracked, only its weakness is left', () => {
+  const deck = { player: { attack: 5, cards: { rend: 1, cinder: 1, overhead: 1, slash: 1 } } };
+  const whole = stage(TOP[0], 0, deck);
+  const cracked = stage(TOP[0], 0, { ...deck, cracked: ['stone'] });
+  const spell = (b) => b.previewOn(cardOf(b, 'cinder'), 1);
+  assert.ok(spell(whole).dulled > 0 && !spell(cracked).dulled);
+  const heavy = { player: { attack: ASPECTS.stone.whole.from + W.defense } };
+  for (const c of [[], ['stone']]) assert.ok(stage(TOP[0], 0, { ...heavy, cracked: c }).previewOn({ type: 'attack' }, 1).shattered, 'one heavy strike breaks it');
+  assert.ok(!stage(TOP[0], 0, { player: { attack: heavy.player.attack - 1 } }).previewOn({ type: 'attack' }, 1).shattered);
+  assert.equal(of(play(whole, 'cinder'), 'battleResisted')[0].status, 'burn');
+  assert.ok(foe(whole).burn === 0);
+  assert.equal(of(play(cracked, 'cinder'), 'battleStatus')[0].status, 'burn');
+  assert.ok(whole.previewIntent(1).total > cracked.previewIntent(1).total, 'and its slam is lighter');
+  assert.match(battleText.describeIntent(whole, foe(whole)), /^wears the mark of stone: one strike of 12 .* · will slam .* · next turn, the mark of thorn$/);
+  assert.match(battleText.describeIntent(cracked, foe(cracked)), /^wears the mark of stone, cracked: one hit of 12/);
+  assert.equal(battleText.enemyTags(foe(cracked))[0], 'Cracked stone');
+  assert.match(battleText.tagNote('Cracked stone'), /you broke this seal/);
+});
+
+test('thorn: it grows back unless it bleeds, less if its seal is cracked, and never over the phase it fell out of', () => {
+  const { whole, cracked } = ASPECTS.thorn;
+  const grown = (opts) => of(end(stage(TOP[0] - 40, 1, opts)), 'battleRegrow')[0]?.heal ?? 0;
+  assert.equal(grown({}), whole.heal);
+  assert.equal(grown({ cracked: ['thorn'] }), cracked.heal);
+  assert.ok(cracked.heal < whole.heal);
+  assert.equal(grown({ enemy: { bleed: 1 } }), 0);
+  const b = stage(TOP[0] - 2, 1);
+  end(b);
+  assert.equal(foe(b).health, TOP[0]);
+  assert.equal(foe(b).intent.aspect, 'iron');
+  assert.match(battleText.describeIntent(stage(TOP[0], 1), foe(stage(TOP[0], 1))), new RegExp(`grows back ${whole.heal} as the turn ends unless it is bleeding`));
+});
+
+test('iron: strikes are answered and spells are not, more lightly if its seal is cracked', () => {
+  const opts = { player: { cards: { cinder: 4 } } };
+  const b = stage(TOP[0], 2, opts);
+  const each = b.previewCounter(1).each;
+  assert.ok(each > stage(TOP[0], 2, { cracked: ['iron'] }).previewCounter(1).each);
+  assert.equal(of(play(b, 'cinder'), 'battleEnemyAttack').length, 0);
+  assert.equal(of(strike(b), 'battleEnemyAttack')[0].damage, each);
+  // The strike that carries it into the last phase is not answered: it reels.
+  const last = stage(TOP[1] + 2, 2, { player: { attack: 50 } });
+  assert.equal(of(strike(last), 'battleEnemyAttack').length, 0);
+});
+
+test('which marks are cracked is read from the keepers that have fallen', () => {
+  const { game, turns, at } = atThePass('everwake', { sealed: true });
+  const keepers = keepersOf(game);
+  for (const k of keepers) assert.ok(!crackedSeals(game).some((a) => ASPECTS[a].keeper === k.type), 'whole while its keeper stands');
+  for (const k of keepers) game.enemies.kill(k);
+  assert.deepEqual(crackedSeals(game), ASPECT_IDS);
+  climb(turns, game, at);
+  choose(turns, game, 0);
+  assert.deepEqual(game.battle.enemies()[0].cracked, ASPECT_IDS);
+  const back = roundTrip(game);
+  assert.ok(back.ok, back.error);
+  assert.deepEqual(back.game.battle.enemies()[0].cracked, ASPECT_IDS);
+});
+
+// ---------------------------------------------------------------- the last watch
+
+test('the last watch answers the last thing you do, and what it shows changes as you do it', () => {
+  const b = stage(TOP[1], 0, { player: { cards: { slash: 2, brace: 2 } } });
+  const a = b.previewAnswers(1);
+  assert.equal(a.now, 'still');
+  assert.deepEqual([a.strike.total, a.guard.total, a.still.total], [W.attack + WATCH.answers.strike.more - 1, W.attack - WATCH.answers.guard.less - 1, 0]);
+  assert.equal(a.still.next.total, W.attack + WATCH.answers.still.rage + W.phases[1].pattern[1].more - 1);
+  assert.equal(b.previewTurn().raw, 0, 'nothing is coming yet');
+  // Every answer is on the plate before anything is played, with the one it would give now marked.
+  assert.deepEqual(battleText.briefIntent(b, foe(b)).split('\n'), [`Strike last: ${a.strike.total}`, `Guard last: ${a.guard.total} + block`, `▸ Neither: ${a.still.next.total} next turn`]);
+  // Strike: the hammer.
+  let r = strike(b);
+  assert.deepEqual(of(r, 'battleEnemyAnswers')[0], { type: 'battleEnemyAnswers', id: 1, enemy: 'stairWarden', answer: 'strike', name: 'hammer' });
+  assert.match(describeEvent(of(r, 'battleEnemyAnswers')[0]), /turns to your blow/);
+  assert.equal(b.previewIntent(1).total, a.strike.total);
+  assert.equal(battleText.battleEnemies(b)[0].damage, String(a.strike.total));
+  // Then guard: it turns the block you hold on you, past it.
+  r = play(b, 'brace');
+  assert.equal(of(r, 'battleEnemyAnswers')[0].answer, 'guard');
+  const block = b.player().block;
+  assert.ok(block > 0);
+  assert.deepEqual(b.previewTurn(), { raw: a.guard.total + block, taken: a.guard.total + block, lethal: false });
+  assert.match(battleText.briefIntent(b, foe(b)), new RegExp(`▸ Guard last: ${a.guard.total + block} past block`));
+  // A second guard changes nothing but the number; a strike turns it back, and the block counts.
+  const shown = b.preview(cardOf(b, 'slash'));
+  assert.equal(of(play(b, 'slash'), 'battleEnemyAnswers')[0].answer, 'strike');
+  assert.equal(b.previewTurn().taken, a.strike.total - block);
+  assert.equal(shown.coming.total, a.strike.total - block, 'as the card’s preview had it');
+  // Saved and loaded in the middle of the turn, it has not forgotten.
+  const back = patched(b, () => {});
+  assert.equal(back.previewAnswers(1).now, 'strike');
+  r = end(back);
+  assert.equal(of(r, 'battleEnemyAttack')[0].damage, a.strike.total - block);
+  assert.deepEqual([foe(back).intent.answer, foe(back).turns], ['still', 0], 'and it watches again');
+});
+
+test('a spell, a status or a splash is a strike; block, Ward and a dodge are a guard; drinking or drawing is neither', () => {
+  const says = (card) => { const b = stage(TOP[1], 0, { player: { cards: { [card]: 4 } } }); play(b, card); return b.previewAnswers(1).now; };
+  assert.deepEqual(['cinder', 'lunge', 'brace', 'stoneSign', 'dodge', 'setTheEdge'].map(says), ['strike', 'strike', 'guard', 'guard', 'guard', 'still']);
+  const b = stage(TOP[1], 0, { player: { health: 100, pack: { healingPotion: 1 } } });
+  assert.ok(b.act({ type: 'use', item: 'healingPotion' }).ok);
+  assert.equal(b.previewAnswers(1).now, 'still');
+});
+
+test('left alone it draws breath, then brings the long blow, which nothing turns aside but block: doing nothing is lost', () => {
+  const b = stage(TOP[1]);
+  const { next } = b.previewAnswers(1).still;
+  let r = end(b);
+  assert.equal(of(r, 'battleEnemyWait')[0].name, 'drawBreath');
+  assert.equal(foe(b).intent.name, 'longBlow');
+  assert.equal(b.previewAnswers(1), null);
+  assert.equal(b.previewIntent(1).total, next.total, 'as it was told');
+  strike(b);
+  assert.equal(foe(b).intent.name, 'longBlow', 'it answers nothing this turn');
+  r = end(b);
+  assert.equal(of(r, 'battleEnemyAttack')[0].damage, next.total);
+  assert.equal(foe(b).intent.answer, 'still');
+  // Nothing done, or only Guard, from the first turn: a hard wanderer falls all the same.
+  for (const idle of [() => [], () => [{ type: 'guard' }]]) for (const at of [W.health, TOP[0], TOP[1]]) {
+    const c = stage(at, 0, { player: { health: 40, maxHealth: 40, defense: 3 } });
+    for (let i = 0; i < 40 && !c.outcome(); i++) { for (const x of idle()) c.act(x); end(c); }
+    assert.equal(c.outcome(), 'defeated', `from ${at}`);
+  }
+});
+
+test('played any way at all, every save of the fight loads and goes on just the same, and shown is dealt', () => {
+  const cards = { slash: 2, brace: 2, rend: 1, cinder: 1, stoneSign: 1, riposte: 1, dodge: 1, longReach: 1, siphon: 1 };
+  const met = new Set();
+  for (let seed = 1; seed <= 24; seed++) {
+    let b = createBattle({ seedNumber: seed, origin: O, player: you({ attack: 11, focus: 6, cards, pack: { healingPotion: 2 } }), enemies: [warden({ cracked: ASPECT_IDS.filter((_, i) => (seed >> i) & 1) })] });
+    for (let n = 0; n < 200 && !b.outcome(); n++) {
+      const opts = b.options().filter((a) => a.type !== 'flee');
+      const a = opts[(seed * 31 + n * 17) % opts.length];
+      const before = foe(b);
+      met.add(before.intent.aspect ?? before.intent.answer ?? before.intent.name ?? before.intent.kind);
+      const p = b.preview(a);
+      const saved = restoreBattle(JSON.parse(JSON.stringify(b.serialize())), seed);
+      assert.ok(saved.ok, saved.error);
+      const r = b.act(a);
+      const again = saved.battle.act(a);
+      assert.deepEqual(again.events, r.events);
+      assert.equal(p.foes[1].after, foe(b).health);
+      assert.equal(p.you.health, b.player().health);
+      const was = phaseOf(W, before.health, W.health);
+      assert.ok(b.outcome() === 'won' ? was === 2 : phaseOf(W, foe(b).health, W.health) - was <= (r.events.filter((e) => e.type === 'battleEnemyPhase').length), 'no phase skipped');
+      for (const e of r.events) assert.notEqual(describeEvent(e), undefined);
+      if (!b.outcome()) { const [e] = battleText.battleEnemies(b); assert.ok(e.intentText && !/undefined|NaN/.test(`${e.label}${e.brief}${e.briefShort}`)); }
+      b = saved.battle;
+    }
+  }
+  for (const k of ['raiseWard', 'stone', 'thorn', 'iron', 'reeling', 'strike', 'guard', 'still', 'longBlow']) assert.ok(met.has(k), `${k} was met`);
+});
+
+test('the threat reading knows the warden’s phases: harder with its seals whole, finite for a strong wanderer', () => {
+  const strong = { health: 60, attack: 12, defense: 4, techniques: 10 };
+  const score = (cracked) => threatScore(strong, { type: 'stairWarden', health: W.health, maxHealth: W.health, attack: W.attack, cracked });
+  assert.ok(Number.isFinite(score(ASPECT_IDS)) && score(ASPECT_IDS) <= score([]));
+  assert.equal(threatScore({ health: 24, attack: 6, defense: 1 }, { type: 'stairWarden', health: W.health, maxHealth: W.health, attack: W.attack }) > 0.9, true);
 });
 
 test('a guardian can’t be put to sleep', () => {
@@ -320,7 +537,8 @@ test('looking at the warden and going back down spend nothing: the scene can be 
   const saved = roundTrip(game);
   assert.ok(saved.ok, saved.error);
   const watched = choose(turns, game, 1);
-  assert.match(watched.events[0].text, /the hammer stays where it is/);
+  // It hints at all three of the warden's phases: the ward, the marks of the seals, and the watch that answers you.
+  assert.match(watched.events[0].text, /the hammer stays where it is[^]*stone, thorn and iron[^]*Whatever you did last, it was that it answered/);
   assert.equal(game.scene, null);
   assert.equal(game.changes.poiUsesTaken(at), 0);
   assert.ok(climb(turns, game, at).ok, 'again');

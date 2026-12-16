@@ -49,12 +49,29 @@
  *      it before its turn and the step comes to nothing;
  *    - `vent: true` (an `attack`): its Rage counts twice in this blow, and
  *      is all spent by it.
+ *   What the Stair-warden adds (2026-12-16; any type may use them):
+ *    - `aspect`: while it shows this step it wears the mark of a keeper of
+ *      the stair's seals (ASPECTS: `stone`, `thorn`, `iron`) and has that
+ *      keeper's trait. `crack: { … }`: the step's numbers once that
+ *      keeper's seal is cracked (an enemy's `cracked` list, systems/battle.js);
+ *    - `past: true` (an `attack`): it goes past your block; Ward and a dodge
+ *      still meet it. With `on: 'block'` it turns your own guard on you;
+ *    - `watch` (a kind of its own): `answers: { strike, guard, still }`,
+ *      three steps, of which it carries out the one your turn chose: the last
+ *      thing you did that struck it (`strike`) or put up a guard (`guard`),
+ *      or neither (`still`). What it shows changes as you play;
+ *    - `stays: true`: its pattern waits: the same step comes round again.
  *   `name` is what the step is called on screen (ui/battleText.js) when
  *   its kind doesn't say enough.
  * - phases (optional): `[{ below, pattern }]`, in order of falling health:
  *   once its health is under `below` (a share of its maximum, 0–1) it
  *   follows that pattern instead (`patternOf`). Every phase's pattern is as
  *   long as the first, so the rhythm of its turns carries over.
+ * - staged (optional, with `phases`): the names of its phases, the first
+ *   included. No phase of a staged enemy can be skipped: harm that would carry
+ *   it past a threshold stops there. Crossing one it reels: what it showed is
+ *   off, its ward is down, and its next turn is lost; then the new phase's
+ *   pattern begins from its first step (so it may be of any length).
  * - guardian (optional): it holds a pass (data/pois.js `pass`). It is never
  *   placed on the map: its site's scene brings it (data/events/pass.js). Its
  *   numbers are its own (no distance tier, never an elite), it can't be put
@@ -136,8 +153,17 @@ for (const d of defs) {
   Object.freeze(d.habitat);
   for (const step of d.pattern) Object.freeze(step);
   Object.freeze(d.pattern);
-  for (const ph of d.phases ?? []) { for (const step of ph.pattern) Object.freeze(step); Object.freeze(ph.pattern); Object.freeze(ph); }
+  for (const ph of d.phases ?? []) {
+    for (const step of ph.pattern) {
+      if (step.crack) Object.freeze(step.crack);
+      if (step.answers) { Object.values(step.answers).forEach(Object.freeze); Object.freeze(step.answers); }
+      Object.freeze(step);
+    }
+    Object.freeze(ph.pattern);
+    Object.freeze(ph);
+  }
   if (d.phases) Object.freeze(d.phases);
+  if (d.staged) Object.freeze(d.staged);
   if (d.guards) Object.freeze(d.guards);
   if (d.trait) Object.freeze(d.trait);
   freezeLootTable(d.loot);
@@ -176,30 +202,73 @@ export function phaseOf(def, health, maxHealth) {
   return phase;
 }
 
+/** What phase `phase` of enemy type `id` is called (data note `staged`), or null. */
+export const phaseName = (id, phase) => ENEMY_TYPES[id]?.staged?.[phase] ?? null;
+
+/**
+ * The marks of the stair's seals (data note `aspect`), in the order the Stair-warden takes them up: each with the
+ * `keeper` it belongs to and the trait it gives while it is worn, `whole` or `cracked` (its keeper beaten). A
+ * cracked mark keeps its keeper's weakness and loses most of its strength.
+ */
+export const ASPECTS = Object.freeze({
+  stone: Object.freeze({
+    id: 'stone', keeper: 'stoneKeeper',
+    whole: Object.freeze({ id: 'standingStone', name: 'Stone', about: 'this turn Bleed and Burn don’t take hold, and spells do half. A single strike of 12 or more does half as much again.', from: 12 }),
+    cracked: Object.freeze({ id: 'brittle', name: 'Cracked stone', about: 'you broke this seal, so nothing is turned. This turn a single hit of 12 or more does half as much again.', from: 12 }),
+  }),
+  thorn: Object.freeze({
+    id: 'thorn', keeper: 'thornKeeper',
+    whole: Object.freeze({ id: 'regrowth', name: 'Thorn', about: 'at the end of this turn it grows back 10 health, unless it is bleeding.', heal: 10 }),
+    cracked: Object.freeze({ id: 'regrowth', name: 'Cracked thorn', about: 'you broke this seal, so it grows back only 4 health at the end of this turn, and none if it is bleeding.', heal: 4 }),
+  }),
+  iron: Object.freeze({
+    id: 'iron', keeper: 'ironKeeper',
+    whole: Object.freeze({ id: 'emptyMail', name: 'Iron', about: 'this turn each strike on it is answered, and it can’t be made to bleed. Spells and Burn are not answered.' }),
+    cracked: Object.freeze({ id: 'emptyMail', name: 'Cracked iron', about: 'you broke this seal, so its answer is lighter. This turn each strike on it is answered, and it can’t be made to bleed. Spells and Burn are not answered.' }),
+  }),
+});
+export const ASPECT_IDS = Object.freeze(Object.keys(ASPECTS));
+
+/** The trait an enemy of type `id` has while it shows `intent`: its own, or the mark's it wears, or null. */
+export const traitNow = (id, intent = null) => ENEMY_TYPES[id]?.trait ?? (intent?.aspect ? ASPECTS[intent.aspect][intent.cracked ? 'cracked' : 'whole'] : null);
+
+/** What a `watch` step answers, by what your turn came to (data note `watch`). */
+export const ANSWERS = Object.freeze(['strike', 'guard', 'still']);
+
 /** The traits an enemy may have (data note `trait`), and the number each carries (null: none). */
 export const TRAITS = Object.freeze({ scatter: 'less', thickHide: 'block', provoked: 'rage', brittle: 'from', unrested: 'over', embers: 'harm', emptyMail: null, standingStone: 'from', regrowth: 'heal' });
 
 /** The kinds of step a pattern may hold. */
-export const STEP_KINDS = Object.freeze(['attack', 'wait', 'counter', 'guard', 'ward', 'roar']);
+export const STEP_KINDS = Object.freeze(['attack', 'wait', 'counter', 'guard', 'ward', 'roar', 'watch']);
 
 /** The largest values a step may carry (saves are checked against them). */
 export const STEP_LIMITS = Object.freeze({ hits: 6, bleed: 9, block: 30, rage: 9, open: 9, less: 30, more: 30, staunch: 9, chill: 3, spores: 6, grip: 30, drain: 3, breaks: 30, balk: 30, by: 12 });
 
 /** The states of yours a blow may deal more on (data note `on`): each with whether `by` counts once or for each you have. */
-export const PREY = Object.freeze({ bleed: 'once', chill: 'once', hold: 'once', spores: 'each', glow: 'each' });
+export const PREY = Object.freeze({ bleed: 'once', chill: 'once', hold: 'once', spores: 'each', glow: 'each', block: 'each' });
 
 const posInt = (v) => Number.isInteger(v) && v >= 1;
 
 /** Problem with one pattern step (a string), or null. */
 export function stepProblem(step) {
   if (!step || typeof step !== 'object' || Array.isArray(step) || !STEP_KINDS.includes(step.kind)) return 'unknown step';
-  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind', 'chill', 'spores', 'grip', 'on', 'by', 'drain', 'breaks', 'vent'], wait: ['open', 'block', 'rage', 'chill', 'spores', 'grip', 'balk'], counter: ['less', 'bleed', 'rage', 'chill', 'drain'], guard: ['block', 'staunch', 'rage', 'balk'], ward: ['block'], roar: ['rage', 'balk'] }[step.kind];
+  if (step.kind === 'watch') return watchProblem(step);
+  const allowed = { attack: ['hits', 'bleed', 'charge', 'more', 'behind', 'chill', 'spores', 'grip', 'on', 'by', 'drain', 'breaks', 'vent', 'past', 'less'], wait: ['open', 'block', 'rage', 'chill', 'spores', 'grip', 'balk'], counter: ['less', 'bleed', 'rage', 'chill', 'drain'], guard: ['block', 'staunch', 'rage', 'balk'], ward: ['block'], roar: ['rage', 'balk'] }[step.kind];
   for (const [k, v] of Object.entries(step)) {
     if (k === 'kind') continue;
     if (k === 'name') { if (typeof v !== 'string' || !v) return 'a step name must be text'; continue; }
+    if (k === 'stays') { if (v !== true) return 'stays must be true'; continue; }
+    if (k === 'aspect') { if (!Object.hasOwn(ASPECTS, v)) return 'aspect must name one of the seals'; continue; }
+    if (k === 'crack') {
+      if (!step.aspect || !v || typeof v !== 'object' || Array.isArray(v) || 'kind' in v || 'aspect' in v || 'crack' in v) return 'crack must change the numbers of a step with an aspect';
+      const { crack: _, ...rest } = step;
+      const cp = stepProblem({ ...rest, ...v });
+      if (cp) return `cracked: ${cp}`;
+      continue;
+    }
     if (!allowed.includes(k)) return `a ${step.kind} step can't have ${k}`;
     if (k === 'on') { if (!Object.hasOwn(PREY, v)) return 'on must name a state of yours'; continue; }
-    if (k === 'charge' || k === 'behind' || k === 'vent') { if (v !== true) return `${k} must be true`; continue; }
+    if (k === 'charge' || k === 'behind' || k === 'vent' || k === 'past') { if (v !== true) return `${k} must be true`; continue; }
     if (!posInt(v) || v > STEP_LIMITS[k]) return `${k} is out of range`;
   }
   if ((step.kind === 'guard' || step.kind === 'ward') && !step.block) return `a ${step.kind} step needs block`;
@@ -207,6 +276,22 @@ export function stepProblem(step) {
   if (step.kind === 'roar' && !step.rage) return 'a roar step needs rage';
   return null;
 }
+
+/** Problem with a `watch` step (a string), or null: one plain step for each of ANSWERS, one of them a blow. */
+function watchProblem(step) {
+  if (Object.keys(step).some((k) => !['kind', 'name', 'answers'].includes(k))) return 'a watch step has only a name and its answers';
+  if (step.name !== undefined && (typeof step.name !== 'string' || !step.name)) return 'a step name must be text';
+  const a = step.answers;
+  if (!a || typeof a !== 'object' || Array.isArray(a) || Object.keys(a).sort().join() !== [...ANSWERS].sort().join()) return `a watch step needs an answer to each of ${ANSWERS.join(', ')}`;
+  for (const id of ANSWERS) {
+    const p = a[id]?.kind === 'watch' ? 'a watch can’t answer with another' : stepProblem(a[id]);
+    if (p) return `answer ${id}: ${p}`;
+  }
+  return ANSWERS.some((id) => a[id].kind === 'attack') ? null : 'a watch step must answer something with a blow';
+}
+
+/** Does a step ever strike you on its own turn? */
+const canStrike = (s) => s?.kind === 'attack' || s?.kind === 'watch';
 
 /** Check one archetype; returns a list of problems (empty if valid). */
 export function validateEnemyType(d, sightRadius = 4) {
@@ -226,7 +311,7 @@ export function validateEnemyType(d, sightRadius = 4) {
   if (!Array.isArray(d.pattern) || d.pattern.length === 0) p.push(`${d.id}: needs a pattern`);
   else {
     d.pattern.forEach((s, i) => { const sp = stepProblem(s); if (sp) p.push(`${d.id}: pattern step ${i + 1}: ${sp}`); });
-    if (!d.pattern.some((s) => s.kind === 'attack')) p.push(`${d.id}: a pattern must attack sometime`);
+    if (!d.pattern.some(canStrike)) p.push(`${d.id}: a pattern must attack sometime`);
   }
   if (d.phases !== undefined) {
     if (!Array.isArray(d.phases) || d.phases.length === 0) p.push(`${d.id}: phases must be a non-empty list`);
@@ -236,14 +321,16 @@ export function validateEnemyType(d, sightRadius = 4) {
         const what = `${d.id}: phase ${i + 1}`;
         if (!ph || typeof ph !== 'object' || !(ph.below > 0 && ph.below < last)) p.push(`${what}: below must be a share under the phase before`);
         else last = ph.below;
-        if (!Array.isArray(ph?.pattern) || ph.pattern.length !== d.pattern?.length) p.push(`${what}: its pattern must be as long as the first`);
+        if (!Array.isArray(ph?.pattern) || ph.pattern.length === 0) p.push(`${what}: needs a pattern`);
+        else if (d.staged === undefined && ph.pattern.length !== d.pattern?.length) p.push(`${what}: its pattern must be as long as the first`);
         else {
           ph.pattern.forEach((s, j) => { const sp = stepProblem(s); if (sp) p.push(`${what} step ${j + 1}: ${sp}`); });
-          if (!ph.pattern.some((s) => s.kind === 'attack')) p.push(`${what}: a pattern must attack sometime`);
+          if (!ph.pattern.some(canStrike)) p.push(`${what}: a pattern must attack sometime`);
         }
       });
     }
   }
+  if (d.staged !== undefined && (!Array.isArray(d.staged) || d.staged.length !== (d.phases?.length ?? 0) + 1 || d.staged.length < 2 || d.staged.some((n) => typeof n !== 'string' || !n))) p.push(`${d.id}: staged must name each of its phases`);
   if (d.trait !== undefined) {
     const t = d.trait;
     if (!t || typeof t !== 'object' || !Object.hasOwn(TRAITS, t.id) || typeof t.name !== 'string' || !t.name || typeof t.about !== 'string' || !t.about || (TRAITS[t.id] !== null && (!posInt(t[TRAITS[t.id]]) || t[TRAITS[t.id]] > 30))) {

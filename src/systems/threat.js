@@ -23,6 +23,11 @@
  * worth, a drain by half of what lands (you block those blows first), an unrested one's second rising at half, and
  * a cinderling's burst against the block you can be counted on for. Stokes
  * that can be stopped are counted at half. A pack is read whole (`packScore`).
+ * One that watches you (`watch`) is read as struck and then guarded against
+ * with one action every turn (the plain way through it), and a mark it
+ * wears (`aspect`) as whole or cracked as the seals stand. One whose phases
+ * can't be skipped (`staged`) loses what carries past a threshold, and the
+ * turn after it, as in the fight.
  * The score is what you would take before it falls, as a share of the
  * health you have **now**: being hurt makes everything read harder, which
  * is true. A fight not over in MOST_TURNS reads as beyond you.
@@ -36,11 +41,12 @@
  *
  * Simulation only (no DOM).
  */
-import { ENEMY_TYPES, patternOf } from '../data/enemies.js';
+import { ENEMY_TYPES, patternOf, phaseOf, traitNow } from '../data/enemies.js';
 import { AFFIXES } from '../data/elites.js';
 import { CHARGE_BONUS, playerStats } from './combat.js';
 import { enemyAttackOf, inPack } from './bands.js';
 import { packOf } from './enemies.js';
+import { crackedSeals } from './keepers.js';
 
 /** The four readings, easiest first. */
 export const THREATS = Object.freeze(['beneath', 'fair', 'dangerous', 'beyond']);
@@ -72,7 +78,7 @@ const MOST_TURNS = 40;
  * the fight would cost (Infinity: you would not bring it down). Pure.
  * @param {{ health: number, attack: number, defense: number, techniques?: number, against?: number }} you
  *   (`against`: how many of them there are, if this is one of a pack; `after`: the turns before you get to it)
- * @param {{ type: string, health: number, maxHealth?: number, attack: number, affixes?: string[] }} foe
+ * @param {{ type: string, health: number, maxHealth?: number, attack: number, affixes?: string[], cracked?: string[] }} foe
  */
 export function threatScore(you, foe) {
   const def = ENEMY_TYPES[foe.type];
@@ -91,7 +97,7 @@ export function threatScore(you, foe) {
   let rage = 0;
   let taken = 0;
   const share = 1 + ((you.against ?? 1) - 1) / 2;
-  const trait = def.trait ?? null;
+  let trait = def.trait ?? null;
   if (trait?.id === 'unrested') health += trait.back / 2;
   // You block a blow whole if you can, unless its every turn is such a blow: then one action always strikes.
   const lull = def.pattern.some((s) => s.kind !== 'attack' || through(attack + (s.more ?? 0)) * (s.hits ?? 1) <= (ENERGY - 1) * BLOCK);
@@ -100,24 +106,29 @@ export function threatScore(you, foe) {
   let thrown = false;
   for (let turn = 0; turn < MOST_TURNS; turn++) {
     const pattern = patternOf(def, Math.min(maxHealth, health), maxHealth);
-    const step = thrown ? THROWN : pattern[at % pattern.length];
-    if (!thrown) at += 1; // (Thrown off its feet, its pattern waits for it.)
+    const phase = phaseOf(def, Math.min(maxHealth, health), maxHealth);
+    const shown = pattern[at % pattern.length];
+    const cracked = !!shown.aspect && !!foe.cracked?.includes(shown.aspect);
+    const step = thrown ? THROWN : shown.kind === 'watch' ? shown.answers.guard : cracked ? { ...shown, ...shown.crack } : shown;
+    trait = traitNow(foe.type, { aspect: shown.aspect, cracked });
+    if (!thrown && !step.stays) at += 1; // (Thrown off its feet, its pattern waits for it.)
     thrown = false;
     // What it means to do this turn, and so how many of your actions go on block.
     let coming = 0;
     // (A flurry of small blows is the easiest kind to dodge whole or turn on armor: counted at three quarters.)
     // (What it feeds on: you are in that state about half the time; Spores and Glow, a few of them.)
-    const prey = step.on ? step.by * (step.on === 'spores' ? 3 : step.on === 'glow' ? 2 : 0.5) : 0;
-    if (step.kind === 'attack') coming = through(attack + prey + (step.vent ? rage : 0) + (step.more ?? 0) + (step.charge ? CHARGE_BONUS : 0)) * (step.hits ?? 1) * ((step.hits ?? 1) > 1 ? 0.75 : 1) * crowd;
+    const prey = step.on ? step.by * (step.on === 'spores' ? 3 : step.on === 'glow' ? 2 : step.on === 'block' ? BLOCK : 0.5) : 0;
+    if (step.kind === 'attack') coming = through(attack + prey + (step.vent ? rage : 0) + (step.more ?? 0) - (step.less ?? 0) + (step.charge ? CHARGE_BONUS : 0)) * (step.hits ?? 1) * ((step.hits ?? 1) > 1 ? 0.75 : 1) * crowd;
     let strikes = ENERGY;
     // A blow from behind its ward: break the ward with this turn's strikes and it never comes.
     if (step.kind === 'attack' && step.behind && strike * ENERGY > block) coming = 0;
     // (A charge that breaks on block: worth as many as it takes.)
-    const blockers = Math.min(most, Math.ceil(Math.max(coming, step.breaks && coming > 0 ? step.breaks : 0) / BLOCK));
+    // (`past`: one action of guard, and all of the blow.)
+    const blockers = step.past ? 1 : Math.min(most, Math.ceil(Math.max(coming, step.breaks && coming > 0 ? step.breaks : 0) / BLOCK));
     strikes -= blockers;
     // (A hand rarely holds a third block card: it counts for half.)
     // (Against a pack, each of them meets only its share of your block: some of the blows are stopped by felling or stopping who deals them.)
-    const blocked = (Math.min(blockers, SURE_BLOCKERS) * BLOCK + Math.max(0, blockers - SURE_BLOCKERS) * BLOCK * 0.5) / share;
+    const blocked = step.past ? 0 : (Math.min(blockers, SURE_BLOCKERS) * BLOCK + Math.max(0, blockers - SURE_BLOCKERS) * BLOCK * 0.5) / share;
     const past = Math.max(0, coming - blocked);
     if (step.breaks && coming > 0 && blocked >= step.breaks) thrown = true;
     let hurt = coming > 0 ? Math.max(coming * LEAK, past) : 0;
@@ -142,6 +153,14 @@ export function threatScore(you, foe) {
     const dealt = turn < (you.after ?? 0) ? 0 : Math.max(0, each * strikes - block - turned);
     if (trait?.id === 'provoked' && step.kind === 'attack') attack += trait.rage * blockers;
     if (step.vent) { attack -= rage; rage = 0; }
+    const edge = def.staged && phase < def.phases.length ? Math.ceil(def.phases[phase].below * maxHealth) - 1 : 0;
+    if (edge > 0 && health - dealt <= edge) {
+      // (Into its next phase: it reels, so this turn's blow never comes, and it begins again.)
+      health = edge;
+      at = 0;
+      block = 0;
+      continue;
+    }
     health -= dealt;
     taken += hurt;
     if (health <= 0 && trait?.id === 'embers') taken += Math.max(0, trait.harm + rage - BLOCK / share);
@@ -153,7 +172,7 @@ export function threatScore(you, foe) {
     if (step.rage) { const more = step.balk ? step.rage / 2 : step.rage; attack += more; rage += more; }
     // Regrowth (data/enemies.js `trait`): it grows back health each turn it is not bleeding. The estimate's
     // strikes are plain ones, so it is counted at half: a deck with any Bleed in it stops most of it.
-    if (trait?.id === 'regrowth') health = Math.min(maxHealth, health + trait.heal / 2);
+    if (trait?.id === 'regrowth') health = Math.min(def.staged && phase > 0 ? Math.ceil(def.phases[phase - 1].below * maxHealth) - 1 : maxHealth, health + trait.heal / 2);
     if (has('enraged') && fury < AFFIXES.enraged.most) { fury += AFFIXES.enraged.rage; attack += AFFIXES.enraged.rage; }
     if (has('warded')) block += AFFIXES.warded.block;
   }
@@ -185,7 +204,7 @@ export function threatOf(game, enemy) {
   const p = game.player;
   const { attack, defense } = playerStats(p);
   const you = { health: p.health, attack, defense, techniques: p.deck?.techniques?.length ?? 0 };
-  const foeOf = (e) => ({ type: e.type, health: e.health, maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), affixes: e.elite ?? [] });
+  const foeOf = (e) => ({ type: e.type, health: e.health, maxHealth: e.maxHealth, attack: enemyAttackOf(game, e), affixes: e.elite ?? [], ...(ENEMY_TYPES[e.type].guardian ? { cracked: crackedSeals(game) } : {}) });
   const pack = inPack(enemy) && game.enemies ? packOf(game, enemy) : [enemy];
   return threatWord(packScore(you, (pack.length ? pack : [enemy]).map(foeOf)));
 }

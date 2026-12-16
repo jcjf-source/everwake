@@ -188,6 +188,8 @@ const MATCHUPS = [
   [BUILT, 'deep', ['stairWarden:band4']],
   [SEALED, 'deep', ['stairWarden']],
   [SEALED, 'deep', ['stairWarden:band4']],
+  // (With every seal broken: all its marks cracked, and a fifth off its health.)
+  [SEALED, 'deep', ['stairWarden:spare']],
 ];
 
 /**
