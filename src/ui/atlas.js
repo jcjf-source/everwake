@@ -11,7 +11,7 @@ import { openLeads, remainsOf, REMAINS_NAME } from '../systems/leads.js';
 import { isCalm, countriesKnown } from '../systems/lords.js';
 import { isPassOpen } from '../systems/relics.js';
 import { doorsToTry } from '../systems/script.js';
-import { isAttuned } from '../systems/waystones.js';
+import { attunedOf } from '../systems/waystones.js';
 import { bearingOf } from './bearings.js';
 
 const TYPES = Object.freeze({
@@ -21,8 +21,12 @@ const TYPES = Object.freeze({
   shrine: 'Shrine', anomaly: 'Anomaly',
 });
 
+const SEARCH = 'Search area';
+
 /**
  * Keepers, the sanctuary and the pass are public from the first day.
+ * Every landmark gets its entry, even two on one hex (remains on a waystone).
+ * A site gets one unless it is one of those landmarks under another name.
  * A lead with no revealed site points only to the centre of its circle.
  * Skip spent sites and don't name hidden countries, creatures or sites.
  */
@@ -31,9 +35,8 @@ export function atlasPlaces(game) {
   const places = [];
   const marked = new Set();
   const add = (h, kind, label, group = 'journey', type = TYPES[kind], id = hexKey(h)) => {
-    const key = hexKey(h);
-    if (marked.has(key)) return;
-    marked.add(key);
+    // Remains and the middle of a search circle only happen to be on their hex.
+    if (kind !== 'remains' && type !== SEARCH) marked.add(hexKey(h));
     const at = { q: h.q, r: h.r };
     places.push({
       id: `${kind}/${id}`, at, kind, label, type, group, mapped: memory.isKnown(at),
@@ -52,17 +55,20 @@ export function atlasPlaces(game) {
   }
   for (const l of openLeads(game)) {
     // A bearing follows its lead when the search circle becomes an exact site.
-    add(l.revealed ? l.at : l.centre, 'lead', leadDef(l.id).name, 'journey', l.revealed ? 'Revealed' : 'Search area', l.id);
+    add(l.revealed ? l.at : l.centre, 'lead', leadDef(l.id).name, 'journey', l.revealed ? 'Revealed' : SEARCH, l.id);
   }
+  for (const at of attunedOf(game)) add(at, 'waystone', world.poiAt(at)?.name ?? TYPES.waystone, 'journey', 'Attuned');
   for (const d of doorsToTry(game)) add(d, 'door', d.shut ? 'Shut until next expedition' : 'Unopened door');
   for (const p of world.pois) {
     if (!known(p) || marked.has(hexKey(p)) || ['pass', 'lair'].includes(p.type)) continue;
-    const attuned = p.type === 'waystone' && isAttuned(game, p);
-    if (!attuned && game.changes.poiUsesTaken(p) >= p.uses) continue;
-    add(p, p.type, p.name, 'sites', attuned ? 'Attuned' : TYPES[p.type]);
+    if (game.changes.poiUsesTaken(p) >= p.uses) continue;
+    add(p, p.type, p.name, 'sites');
   }
   return places.sort((a, b) => a.distance - b.distance);
 }
+
+/** The places one tab lists. An attuned waystone is a landmark and a site: it is in both. */
+export const placesIn = (places, tab) => places.filter((p) => p.group === tab || (tab === 'sites' && p.kind === 'waystone'));
 
 export function atlasLands(game) {
   const visits = new Set(countriesKnown(game));
