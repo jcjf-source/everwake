@@ -87,7 +87,7 @@ export function createStartPanel(el, handlers) {
   const waking = () => el.dialog.hasAttribute('data-waking');
   const held = () => el.dialog.hasAttribute('data-held');
   const leave = () => { up = false; closeModal(el.dialog); };
-  const paint = () => { if (!el.scene.firstChild) el.scene.innerHTML = sanctuarySceneMarkup({ idPrefix: 'title' }); };
+  const paint = (scene) => { el.scene.innerHTML = sanctuarySceneMarkup({ ...scene, idPrefix: 'title', backdrop: true }); };
   el.cont.addEventListener('click', () => { leave(); handlers.onContinue(); });
   el.dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
@@ -101,7 +101,7 @@ export function createStartPanel(el, handlers) {
   // Gone: the painting's lights stop once it has faded.
   el.dialog.addEventListener('close', () => setTimeout(() => { if (!el.dialog.open) el.scene.replaceChildren(); }, 1500));
   return {
-    /** @param {{ link: string, fresh?: boolean, world?: string }} text `world`: the line under Continue (which world, and where it stands). */
+    /** @param {{ link: string, fresh?: boolean, world?: string, scene?: object }} text `scene`: the saved world's sanctuary. */
     show(text) {
       el.dialog.removeAttribute('data-held');
       el.link.textContent = text.link;
@@ -112,7 +112,7 @@ export function createStartPanel(el, handlers) {
       el.newWorld.classList.toggle('title-item--lead', fresh);
       el.world.textContent = fresh ? '' : (text.world ?? '');
       el.world.hidden = !el.world.textContent;
-      paint();
+      paint(text.scene);
       up = true;
       openModal(el.dialog);
       if (!waking()) (fresh ? el.newWorld : el.cont).focus({ preventScroll: true });

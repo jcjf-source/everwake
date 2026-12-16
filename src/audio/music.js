@@ -21,8 +21,8 @@
  *   3. nothing, while the player falls (`setFalling`: it fades out over the fall);
  *   4. the Way Down, once through, after the Stair-warden falls (`playWayDown`);
  *   5. the battle's, while there is one (`setBattle`, audio/battleTrack.js);
- *   6. the map's: the Hound's while it hunts (`setHound`), else the high one of
- *      the Wake's level (`setTense`), else the calm one whose turn it is. The
+ *   6. the map's (`setMap`): home between expeditions, the Hound while it
+ *      hunts, the land until Surging, otherwise the Wake or calm rotation. The
  *      calm ones take turns, each fading into the next as it ends; the others
  *      loop, and the calm one waits where it was.
  *   Into a new world the title track is not cut off (`setTitle(false, { linger:
@@ -56,6 +56,7 @@ import { barPlan, frequencyOf, BEATS, tempoOf } from './score.js';
 
 // The battle's sound effects live beside the music and share its on/off switch (main.js).
 export { createSfx } from './sfx.js';
+export { recordings } from './recordings.js';
 export { TRACKS } from './tracks.js';
 export { battleTrackOf } from './battleTrack.js';
 
@@ -78,7 +79,8 @@ const TRACK_HANDOVER = 6;
 const FIGHT = Object.freeze({ top: 0.05, again: 0.7, mapOut: 1.2, out: 2.6, mapIn: 4, phaseIn: 0.02, phaseOut: 0.4 });
 /** Into the Way Down; listening from the Menu; and the music coming back out of silence. */
 const WAY_DOWN = Object.freeze({ in: 0.3, out: 1.6 });
-const AUDITION = Object.freeze({ in: 0.05, out: 0.5 });
+// Equal ramps keep a run of rapid Play presses from stacking several loud previews.
+const AUDITION = Object.freeze({ in: 0.25, out: 0.25 });
 const FROM_SILENCE = 3;
 /** How many of the battle's tracks are held decoded, and for how many seconds after one was last wanted. */
 const DECODED = 2;
@@ -106,7 +108,7 @@ function impulse(ctx, seconds = globalThis.matchMedia?.('(pointer: coarse)').mat
 
 /**
  * @param {{ storage?: Storage | null, prefersReducedMotion?: boolean, seed?: number | (() => number), onChange?: (on: boolean) => void,
- *   onTrack?: () => void, tracks?: { calm: Track[], high: Track[], title?: Track, hound?: Track, wayDown?: Track,
+ *   onTrack?: () => void, tracks?: { calm: Track[], high: Track[], lands?: Record<string, Track>, home?: Track, fallback?: Track, title?: Track, hound?: Track, wayDown?: Track,
  *   battle?: Record<string, { url: string, gain?: number, bpm: number, beatsPerBar: number, loopStart: number, loopEnd: number }> } | null }} [opts]
  *   `tracks`: the recorded music: the calm tracks, which take turns, the ones for a rising Wake, one for each
  *   level of `setTense` from 1 up, the main menu's (`setTitle`), the Hound's (`setHound`), the one after the
@@ -170,6 +172,8 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   let current = null;
   let calmIndex = 0;
   let tense = 0;
+  let land = null;
+  let home = false;
   let title = false;
   /** The title track is playing on after the menu, as the first calm track (see the header). */
   let lingering = false;
@@ -239,6 +243,8 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       const one = (t, dest) => (t ? player(t, true, dest) : null);
       const calm = tracks.calm.map((t) => player(t, tracks.calm.length === 1));
       players = {
+        lands: new Map(Object.entries(tracks.lands ?? {}).map(([id, t]) => [id, one(t)])),
+        fallback: one(tracks.fallback), home: one(tracks.home),
         calm, high: tracks.high.map((t) => one(t)), title: one(tracks.title), hound: one(tracks.hound),
         wayDown: tracks.wayDown ? player(tracks.wayDown, false, trackOut) : null,
         battle: Object.fromEntries(Object.entries(tracks.battle ?? {}).map(([name, t]) => [name, loopPlayer(name, t)])),
@@ -251,7 +257,10 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   }
 
   const isHidden = () => !!globalThis.document?.hidden;
-  const all = () => (players ? [...players.calm, ...players.high, players.title, players.hound, players.wayDown, ...Object.values(players.battle)].filter(Boolean) : []);
+  const all = () => (players ? [
+    ...players.calm, ...players.high, ...players.lands.values(), players.fallback, players.home,
+    players.title, players.hound, players.wayDown, ...Object.values(players.battle),
+  ].filter(Boolean) : []);
 
   /** Where a level moving in a straight line (`env`) is at time `t`: kept here, as a param can't be asked about a time to come. */
   const levelAt = (env, t) => (t <= env.t0 ? env.from : t >= env.t1 ? env.to : env.from + ((env.to - env.from) * (t - env.t0)) / (env.t1 - env.t0));
@@ -531,9 +540,23 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
   }
 
   const there = (p) => (p && !p.missing ? p : null);
-  /** The map's track: the Hound's while it hunts, else the high one of the Wake's level, else the calm one whose turn it is. */
+  // Commit all map changes together. In particular, reaching Breaking and
+  // summoning the Hound on one step should only start one stream.
+  function setMap({ band = 0, country = null, hunting = false, sanctuary = false }) {
+    const level = Math.max(0, Math.min(tracks?.high.length ?? 0, Math.floor(Number(band)) || 0));
+    if (tense === level && land === country && hound === hunting && home === sanctuary) return;
+    tense = level;
+    land = country;
+    hound = hunting;
+    home = sanctuary;
+    if (unlocked) syncTracks();
+  }
+  /** The Hound leads. Beyond the ward the land plays until Surging, then the late Wake cues take over. */
   function mapPick() {
+    if (home && there(players.home)) return players.home;
     if (hound && there(players.hound)) return players.hound;
+    if (tense < 3 && there(players.lands.get(land))) return players.lands.get(land);
+    if (tense >= 3 && !there(players.high[tense - 1]) && there(players.fallback)) return players.fallback;
     if (tense && there(players.high[tense - 1])) return players.high[tense - 1];
     if (lingering && there(players.title)) return players.title;
     // (There is always one: with every calm track missing, there is no recorded music at all. `fail`.)
@@ -726,16 +749,8 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       mood = { id: next.id, intensity: next.intensity };
       if (turned && inside && on) settle(0.5);
     },
-    /**
-     * How high the Wake is, as a level: 0 (the calm tracks take turns), or 1 and up (the high track of
-     * that level plays in their place; past the last, the last). Only matters where there are recorded tracks.
-     */
-    setTense(next) {
-      const level = Math.max(0, Math.min(tracks?.high.length ?? 0, Math.floor(Number(next)) || 0));
-      if (tense === level) return;
-      tense = level;
-      if (unlocked) syncTracks();
-    },
+    setMap,
+    setTense(band, country = land) { setMap({ band, country, hunting: hound, sanctuary: home }); },
     /**
      * The main menu is up (true) or gone: its track plays in place of the others while it is. Only matters where there is a title track.
      * `linger` (as the menu goes, into a new world): the track is not cut off, but plays on to its end as the first calm track
@@ -757,11 +772,7 @@ export function createMusic({ storage = null, prefersReducedMotion = false, seed
       if (on) settle(next ? 0.9 : 0.5);
     },
     /** The Hound is hunting the player (true) or not: its track plays in place of the calm and the high ones while it is. Only matters where there is a Hound track. */
-    setHound(next) {
-      if (hound === !!next) return;
-      hound = !!next;
-      if (unlocked) syncTracks();
-    },
+    setHound(next) { setMap({ band: tense, country: land, hunting: !!next, sanctuary: home }); },
     /**
      * A battle is on: the name of its track in `tracks.battle` (audio/battleTrack.js battleTrackOf), or null for none.
      * Between the warden's phases the change lands on a bar line. Only matters where there is such a track.

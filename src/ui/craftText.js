@@ -6,6 +6,7 @@
  */
 import { battleCardDef } from '../data/battleCards.js';
 import { itemNoun } from './itemText.js';
+import { costChip } from './glyphs.js';
 
 /** "Smoke Bombs" (a charged card's plural; its name if it has none). */
 export const cardPlural = (id) => battleCardDef(id)?.plural ?? battleCardDef(id)?.name ?? id;
@@ -65,8 +66,7 @@ export function craftRow(c) {
     else if (c.check.reason === 'pouchFull') note = 'pouch full';
     else if (c.check.reason === 'onExpedition') note = 'at the sanctuary';
   }
-  // The cost as chips (ui/glyphs.js): what it takes, with what you have; green enough, red short.
-  const chips = c.cost.map((p) => ({ item: p.item, text: `${p.need} ${itemNoun(p.item, p.need)} (${p.have})`, tone: p.have >= p.need ? 'gain' : 'loss' }));
+  const chips = c.cost.map((p) => costChip({ item: p.item }, itemNoun(p.item, p.need), p.need, p.have));
   return {
     name, about: c.def.about, cost, chips, note, button: 'Craft',
     label: `Craft ${c.def.name} (${uses(c.charges)}) from ${describeMaterials(need)}${note ? `: ${note}` : ''}`,

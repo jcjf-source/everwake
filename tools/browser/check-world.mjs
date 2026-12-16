@@ -249,6 +249,8 @@ async function verifyMoment(name, w, h, isTouch) {
   // One unit short of Restless: any step past the ward crosses into it.
   Object.assign(g.expedition, { wake: 49, wakeCarry: WAKE_UNITS - 1 });
   g.expedition.tally.peakWake = 49;
+  g.progress.research = { herbGarden: 1 };
+  g.expedition.tally.gathered.herbs = 1;
   await load({ game: g });
   const p = hexToScreen(view, to);
   await tap(p.x, p.y, isTouch);
@@ -274,6 +276,9 @@ async function verifyMoment(name, w, h, isTouch) {
   await clickEl('#home-estimate');
   const planned = await text('selection-readout');
   check(/^Route to Sanctuary · \d+ steps?/.test(planned) && (await playerState()).turn === before, `the first press plans the way home: "${planned}"`);
+  check(await ev(`document.getElementById('home-bonus').getBoundingClientRect().height > 0`)
+    && (await text('home-bonus')).includes('+2 herbs'), 'planning the way home reveals the pending garden reward');
+  await shot(`${name}-home-preview`);
   await clickEl('#home-estimate');
   check(await until(async () => (await playerState())?.turn > before, 4000), 'the second press walks it');
   await until(async () => !(await travelling()), 20000);
@@ -682,21 +687,55 @@ async function verifyFall(name) {
   check(await until(() => ev(`document.getElementById('fall-veil').hidden`), 3000), 'the dark lifts');
 }
 
+/** The painted scene can extend past the screen. The controls on it must stay apart. */
+async function verifyClearingLayout() {
+  const conflicts = await ev(`(() => {
+    const controls = [...document.querySelectorAll('.sanctuary__layout .station, .sanctuary__top, #sanctuary-arrival, .sanctuary__layout > .hint-dock, #set-out')]
+      .filter(el => el.offsetWidth && el.offsetHeight);
+    const id = el => el.id || el.className;
+    const issues = [];
+    const bounds = el => {
+      const rect = el.getBoundingClientRect();
+      if (!el.matches('.station[data-badge]')) return rect;
+      const extra = getComputedStyle(el, '::after');
+      rect.width += Math.max(0, -parseFloat(extra.right) || 0);
+      return rect;
+    };
+    for (const [i, el] of controls.entries()) {
+      const a = bounds(el);
+      if (a.left < -1 || a.right > innerWidth + 1) issues.push(id(el) + ' off screen');
+      for (const other of controls.slice(i + 1)) {
+        const b = bounds(other);
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
+            && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) issues.push(id(el) + ' over ' + id(other));
+      }
+    }
+    return issues;
+  })()`);
+  check(!conflicts.length, `the return card and clearing controls stay separate ${conflicts.join(', ')}`);
+}
+
 /** Return on sanctuary ground ends the expedition (the sanctuary screen opens), and Set out starts the next. */
 async function verifyReturn(name) {
   const g = createGame(world);
   const turns = createTurnSystem({ reactions: createCombatReactions() });
   const step = hexNeighbors(world.sanctuary).find((x) => world.isWalkable(x));
   turns.perform(g, { type: 'move', to: step });
-  // W13: enough brought home for the Climbing rope.
-  g.player.inventory.items.wood = 6;
-  g.progress.lore = ['wrenJournal'];
+  // Enough for the Climbing rope and a temper afterwards.
+  g.player.inventory.items.wood = 22;
+  g.player.inventory.items.stone = 12;
+  g.player.inventory.items.herbs = 3;
+  g.progress.mastered = ['rend', 'findGap'];
+  g.player.inventory.items.shortSword = 1;
+  g.progress.insight = 80;
+  g.progress.lore = ['wrenJournal', 'companyLedger'];
   await load({ game: g });
   check(await ev(`document.getElementById('moment').hidden`), 'a game that is continued is not told the goal again');
   const btn = await ev(`[...document.querySelectorAll('#context-actions button.hud-button--return')][0]?.dataset.index ?? null`);
   if (btn === null) { fail('no Return button on sanctuary ground'); return; }
   await clickEl(`#context-actions button[data-index="${btn}"]`);
   check(await until(() => isOpen('sanctuary-dialog')), 'Return opens the sanctuary screen with the report');
+  if (VIEW === 'gl') check(await until(() => ev(`!!document.querySelector('#sanctuary-dialog[data-cairn] #sanctuary-model')?.clientWidth`)), 'the Cairn is drawn for a WebGL return');
   await shot(`${name}-sanctuary`);
   // W13: the Workshop lists its projects; researching the rope makes it a tool at once.
   const projects = await ev(`document.querySelectorAll('#research-list button[data-key^="research:"]').length`);
@@ -704,6 +743,7 @@ async function verifyReturn(name) {
   // Let the screen's entrance finish first: a tap mid-animation lands where the tab is not yet.
   await ev(`Promise.all(document.getElementById('sanctuary-dialog').getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished)).then(() => true, () => true)`);
   check(await ev(`document.getElementById('sanctuary-dialog').dataset.view === 'stones' && !document.getElementById('sanctuary-arrival').hidden && document.getElementById('sanctuary-dialog').dataset.stage === 'arrival'`), 'the sanctuary opens on the stones, with the arrival card');
+  await verifyClearingLayout();
   await clickEl('#station-workbench');
   check(await ev(`document.getElementById('sanctuary-dialog').dataset.stage === 'home'`), 'opening a station settles the arrival at once: nothing is waited for');
   check(await ev(`!document.getElementById('panel-workshop').hidden && document.getElementById('panel-report').hidden && !document.getElementById('sanctuary-station').hidden`), 'the workbench opens the workshop at the side');
@@ -712,14 +752,149 @@ async function verifyReturn(name) {
   await ev(`document.getElementById('workshop-heading').scrollIntoView()`);
   await shot(`${name}-workshop`);
   check(await ev(`!!document.querySelector('#sanctuary-scene [data-tool="rope"]')`), 'the rope, once built, stands in the scene');
+  await clickEl('[aria-controls="workshop-build"]');
+  await shot(`${name}-build`);
+  for (const id of ['herbGarden', 'stoneYard', 'scribeDesk']) {
+    if (VIEW === 'gl') {
+      await clickEl(`#cairn-sites [data-site="${id}"]`);
+      check(await ev(`!!document.querySelector('#build-list [data-plot="${id}"][data-preview][data-state="ready"]')
+        && !document.querySelector('#sanctuary-scene [data-building="${id}"]')`), `previewing ${id} at the bench spends nothing`);
+    }
+    await clickEl(`#build-list button[data-key="research:${id}"]`);
+    check(await ev(`!!document.querySelector('#sanctuary-scene [data-building="${id}"]')`), `${id} stands at the sanctuary`);
+  }
+  await clickEl('[aria-controls="workshop-research"]');
+  await clickEl('[data-shortcut="tent"]');
+  await clickEl('#sanctuary-wanderer button[data-value="moon"]');
+  check(await ev(`document.querySelector('#sanctuary-wanderer-lantern .wanderer__colour').textContent === 'Moonlight'`), 'the selected lantern is named');
+  await shot(`${name}-tent`);
+  await clickEl('[data-shortcut="stone"]');
+  await clickEl('#upgrade-list button[data-upgrade="survivor"]');
+  check(await ev(`document.querySelectorAll('#upgrade-list .rank-marks .earned').length === 1`), 'learning fills the first rank');
+  await shot(`${name}-insight`);
+  await clickEl('[aria-controls="insight-requisitions"]');
+  check(await ev(`!document.getElementById('insight-requisitions').hidden`), 'repeatable purchases are accessible separately');
+  await clickEl('[data-shortcut="armoury"]');
+  const temper = '#armory-list button[data-key="temper:weapon"]';
+  const before = await ev(`document.querySelector('${temper}').closest('li').querySelector('.gear-preview').textContent`);
+  await clickEl(temper);
+  check(await ev(`document.querySelector('${temper}').closest('li').querySelector('.pack-row__detail').textContent.includes(${JSON.stringify(before.split(' · ')[1])})`), 'tempering grants the previewed bonus');
+  await shot(`${name}-armoury`);
+  const salvage = '#armory-list button[data-key="salvage:shortSword"]';
+  await clickEl(salvage);
+  check(await ev(`document.querySelector('${salvage}').textContent === 'Confirm salvage'`), 'salvage requires confirmation');
+  await clickEl('[aria-controls="prepare-pouch"]');
+  await clickEl('[aria-controls="prepare-gear"]');
+  check(await ev(`document.querySelector('${salvage}').textContent === 'Salvage'`), 'changing section cancels salvage');
+  await clickEl('[aria-controls="prepare-mastery"]');
+  await shot(`${name}-mastery`);
+  await clickEl('#mastery-list button[data-key="hone:findGap"]');
+  check(await ev(`!!document.querySelector('[data-key="hone:rend"]') && !document.querySelector('[data-key="hone:findGap"]')`), 'only the chosen technique was honed');
+  await clickEl('[data-shortcut="workbench"]');
   await ev(`document.getElementById('sanctuary-dialog').dispatchEvent(new Event('cancel', { cancelable: true }))`);
   check(await ev(`document.getElementById('sanctuary-station').hidden && document.activeElement?.id === 'station-workbench'`), 'Escape goes back to the stones, focus on the workbench');
+  await shot(`${name}-built`);
   await clickEl('#set-out');
   check(await until(async () => !(await isOpen('sanctuary-dialog'))), 'Set out starts the next expedition');
   check(await until(async () => !(await isOpen('crossing-veil')), 8000), 'and crosses into the Outer Wilds');
   check((await text('clock-status')).includes('Expedition 2'), `expedition 2 is under way: "${await text('clock-status')}"`);
   const told = await ev(`document.getElementById('moment').hidden ? null : document.querySelector('#moment .moment__title').textContent`);
   check(told === 'Expedition 2', `setting out is given its title over the map: "${told}"`);
+}
+
+/** Coming home to a built sanctuary. Test an actual saved game, including
+ * its opening painting, before checking the preview against the payout. */
+async function verifyBuiltHome(name) {
+  const g = createGame(world);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  turns.perform(g, { type: 'move', to: hexNeighbors(world.sanctuary).find((x) => world.isWalkable(x)) });
+  g.progress.research = { herbGarden: 1, stoneYard: 1, scribeDesk: 1, rope: 1, lantern: 1 };
+  g.progress.quests = ['home', 'guard'];
+  g.progress.mastered = ['rend', 'findGap'];
+  g.progress.insight = 40;
+  Object.assign(g.expedition.tally, { gathered: { herbs: 1 }, battlesWon: 1, explored: 1 });
+  const url = `${s.appUrl}?seed=${SEED}&view=${VIEW}&all=1`;
+  await ev(`localStorage.setItem(${JSON.stringify(SLOT.SAVE_KEY)}, ${JSON.stringify(JSON.stringify(serializeGame(g)))})`);
+  await s.send('Page.navigate', { url });
+  check(await until(() => ev(`!!document.querySelector('#start-dialog[data-waking] #start-scene .ss-root')`), 15000), 'the title wakes on a saved world');
+  check(await ev(`document.querySelectorAll('#start-scene [data-building]').length === 3
+    && document.querySelectorAll('#start-scene [data-tool]').length === 2
+    && document.querySelectorAll('#start-scene .ss-stone-mark.is-lit').length === 2
+    && !document.querySelector('#start-scene .ss-mark-hit')`), 'the menu shows this world’s buildings, tools and lit stones');
+  await clickEl('#start-wake');
+  await until(() => ev(`!document.querySelector('#start-dialog[data-waking]')`));
+  await s.wait(2300);
+  await shot(`${name}-continue`);
+  await clickEl('#start-continue');
+  await until(() => ev(`!document.getElementById('start-dialog').getBoundingClientRect().width`));
+  const bonus = '+2 herbs · +1 stone · +1 wood · +5 insight';
+  const selector = '#context-actions .hud-button--return';
+  const before = await ev(`document.querySelector('${selector}')?.getAttribute('aria-label')`);
+  check(before?.includes(bonus) && await ev(`document.querySelectorAll('.return-yield .chip').length === 4`), 'the Return button previews all four rewards');
+  await shot(`${name}-return-preview`);
+  await clickEl(selector);
+  await until(() => isOpen('sanctuary-dialog'));
+  check((await text('arrival-yield')).includes(bonus), 'the arrival pays what was promised');
+  await s.wait(650);
+  await verifyClearingLayout();
+  await shot(`${name}-return-bonus`);
+  await clickEl('#station-hearth');
+  check((await text('report-rows')).includes(bonus), 'the full report records the same payout');
+  check((await text('report-insight')).includes('5 from the scribe’s desk'), 'the scribe’s contribution is explained');
+  await clickEl('[data-shortcut="armoury"]');
+  check(await ev(`!document.getElementById('prepare-mastery').hidden
+    && document.querySelector('[aria-controls="prepare-mastery"] span')?.textContent === '2'`), 'only honing is affordable, so Mastery opens with both choices counted');
+  await clickEl('#mastery-list button[data-key="forget:rend"]');
+  await clickEl('#mastery-list button[data-key="forget:rend"]');
+  check(await ev(`document.activeElement.dataset.key === 'forget:findGap'`), 'forgetting keeps keyboard focus away from purchases');
+  await pressEscape();
+  await until(() => ev(`document.getElementById('sanctuary-station').hidden`));
+  if (VIEW === 'gl') {
+    // Hit the actual pile of stones in the foreground after the camera pulls
+    // back. Its projection is near 58% across, 61% down the fitted model.
+    const { x, y, touch } = await ev(`(() => {
+      const b = document.getElementById('sanctuary-model').getBoundingClientRect();
+      const w = Math.min(b.width, b.height * 1.54);
+      return { x: b.x + b.width / 2 + .084 * w, y: b.y + b.height / 2 + .075 * w, touch: navigator.maxTouchPoints > 0 };
+    })()`);
+    await s.wait(1150);
+    await s.tap(x, y, touch);
+    check(await until(() => ev(`document.getElementById('sanctuary-dialog').dataset.open === 'workbench'
+      && !document.getElementById('workshop-build').hidden
+      && document.querySelector('#cairn-sites [aria-pressed="true"]')?.dataset.site === 'stoneYard'`), 2000),
+    'tapping the 3D yard opens its own building at the workbench');
+  } else if (await ev('innerWidth > 1000')) {
+    await s.wait(500);
+    await clickEl('#sanctuary-scene [data-building="stoneYard"] .ss-prop-hit');
+    check(await ev(`document.getElementById('sanctuary-dialog').dataset.open === 'workbench'
+      && !document.getElementById('workshop-build').hidden`), 'the painted yard opens Build');
+  }
+}
+
+/** A newcomer with enough materials can build on this visit, even if they skip the rite. */
+async function verifyEarlyBench(name) {
+  const g = createGame(world);
+  const turns = createTurnSystem({ reactions: createCombatReactions() });
+  turns.perform(g, { type: 'move', to: hexNeighbors(world.sanctuary).find((x) => world.isWalkable(x)) });
+  Object.assign(g.player.inventory.items, { wood: 6, herbs: 2 });
+  await s.openSave(SLOT.SAVE_KEY, serializeGame(g), { url: `${s.appUrl}?seed=${SEED}&view=${VIEW}&teach=1` });
+  await clickEl('#context-actions button.hud-button--return');
+  check(await until(() => isOpen('sanctuary-dialog')), 'a well supplied first trip ends at the stones');
+  await clickEl('#station-stone');
+  await clickEl('#station-back');
+  check(await ev(`!document.getElementById('station-workbench').hidden
+    && document.getElementById('station-armoury').hidden
+    && document.getElementById('station-workbench').classList.contains('is-next')`), 'the first rite uncovers the workbench when a building is within reach');
+  await verifyClearingLayout();
+  await shot(`${name}-first-build-guide`);
+  await clickEl('#arrival-go');
+  check(await ev(`document.getElementById('sanctuary-dialog').dataset.open === 'workbench'
+    && !document.getElementById('workshop-build').hidden`), 'the guide opens Build directly');
+  await clickEl('#build-list button[data-key="research:herbGarden"]');
+  check(await ev(`!!document.querySelector('#build-list [data-state="built"]')
+    && !!document.querySelector('#sanctuary-scene [data-building="herbGarden"]')`), 'the garden is built on the very first visit');
+  await s.wait(600);
+  await shot(`${name}-first-built`);
 }
 
 /**
@@ -746,8 +921,10 @@ async function verifyHomecoming(name) {
   })()`));
   check(home.stage === 'arrival' && home.voice.startsWith('The fire is still burning'), `a first return arrives with the place’s own line: "${home.voice}" (${home.stage})`);
   check(home.bench && home.armoury && home.shade, 'the workbench and the armoury are not yet uncovered: no button, and in shadow');
+  check((await text('arrival-yield')).includes('First safe return · +40 insight'), 'the first trip explains the Home quest award');
   check(home.marks >= 3 && home.lit === 0, `the ring’s stones are cut and dark until the rite (${home.lit} of ${home.marks} lit)`);
   await ev(`Promise.all(document.getElementById('sanctuary-dialog').getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished)).then(() => true, () => true)`);
+  await verifyClearingLayout();
   await shot(`${name}-home-arrival`);
   await clickEl('#arrival-dismiss');
   check(await until(async () => (await stage()) === 'rite' && (await text('rite-title')) === 'The Hearth-stone', 6000), `Continue starts the rite, and the Hearth-stone is lit: "${await text('rite-title')}" (${await stage()})`);
@@ -766,6 +943,11 @@ async function verifyHomecoming(name) {
   check(after.title === 'The sanctuary' && after.saga === '1 of 6 stones lit', `the card is the place, with the stones counted: "${after.title}", "${after.saga}"`);
   check(after.next.length === 1 && after.go.length > 0, `one station carries the light, and the card says why: ${after.next.join(', ')} "${after.go}"`);
   await shot(`${name}-home`);
+  await clickEl('#station-stone');
+  await clickEl('[aria-controls="insight-requisitions"]');
+  await clickEl('#requisition-list button[data-key="req:materials"]');
+  check(await ev(`!document.querySelector('[data-shortcut="workbench"]').hidden`), 'requisitioning the missing supplies opens the workbench on this visit');
+  await clickEl('#station-back');
   await clickEl('#arrival-saga');
   const road = await ev(`[...document.querySelectorAll('#road-list .road-row')].map((li) => li.dataset.state).join(',')`);
   check(road === 'lit,next,dark,dark,dark,dark' && (await ev(`!document.getElementById('panel-gate').hidden`)), `the stones’ strip opens the gate’s road ahead: ${road}`);
@@ -804,8 +986,10 @@ try {
     await verifyWanderer(cfg.name);
     console.log('  -- return and set out');
     await verifyReturn(cfg.name);
+    await verifyBuiltHome(cfg.name);
     console.log('  -- coming home');
     await verifyHomecoming(cfg.name);
+    await verifyEarlyBench(cfg.name);
     const errs = logs.filter((l) => /EXC|error|warn/i.test(l));
     check(errs.length === 0, `console clean ${errs.join(' | ')}`);
     check(await ev(`document.getElementById('error-panel').hidden`), 'error panel hidden');

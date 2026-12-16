@@ -60,3 +60,65 @@
 @media (max-width: 480px) { .wanderer__stage { align-self: flex-start; } }
 /* Nothing there to press: no lift under the pointer (polish.css `.wanderer__bg:hover`). */
 .wanderer__future .wanderer__bg { pointer-events: none; }
+
+.wanderer__colour, .wanderer__gift {
+  display: inline-block;
+  margin-left: .5rem;
+  font-size: var(--fs-s);
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--frost-100);
+}
+.wanderer__gift {
+  color: var(--tone-gain);
+  background: var(--frost-tint);
+  border-radius: var(--r-sm);
+  padding: .1em .4em;
+}
+.wanderer__identity { display: none; }
+#sanctuary-wanderer .wanderer__top {
+  padding: .8rem;
+  border: 1px solid var(--gold-line);
+  border-radius: var(--r-md);
+  background: var(--craft-grain), var(--craft-plate-deep);
+  align-items: center;
+}
+.wanderer .wanderer__stage .wanderer__portrait {
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--lantern) 16%, transparent), transparent 72%), var(--fjord-abyss);
+  border-color: var(--frost-rim);
+}
+#sanctuary-wanderer .wanderer__stage { align-self: center; width: 34%; }
+#sanctuary-wanderer .wanderer__portrait { width: 100%; height: auto; }
+#sanctuary-wanderer .wanderer__looks { container: colours / inline-size; }
+#sanctuary-wanderer .wanderer__identity {
+  display: block;
+  padding-top: .4rem;
+  text-align: center;
+  color: var(--fjord-bone);
+  font: 600 var(--fs-m) var(--font-display);
+}
+#sanctuary-wanderer .wanderer__turn { bottom: 1.6rem; }
+.wanderer .wanderer__swatch[aria-checked="true"] { outline: 2px solid var(--frost-300); outline-offset: 2px; }
+.wanderer .wanderer__swatch:focus-visible { outline: 3px solid var(--cream-50); outline-offset: 3px; }
+.wanderer .wanderer__bg { background: var(--craft-grain), var(--craft-plate); border-radius: var(--r-md); }
+.wanderer .wanderer__bg.is-chosen {
+  background: var(--craft-grain), var(--craft-plate-hover);
+  border-color: var(--frost-100);
+  box-shadow: inset 3px 0 var(--frost-300), var(--craft-key);
+}
+.wanderer .wanderer__bg.is-locked { background: var(--fjord-abyss); }
+.wanderer .wanderer__bg.is-locked :is(.pack-row__name, .pack-row__detail) { opacity: 1; color: var(--frost-300); }
+.wanderer .wanderer__bg.is-locked .wanderer__locked { color: var(--frost-100); }
+@container (max-width: 27rem) {
+  #sanctuary-wanderer .wanderer__top { padding: .4rem; gap: .6rem; }
+}
+/* Full-sized touch targets in even rows of three cloaks and two lanterns
+   when there is no room for the full selection on a single line. */
+@container colours (max-width: 19.4rem) {
+  #sanctuary-wanderer .wanderer__swatches { padding-inline: .2rem; gap: .5rem; max-width: none; }
+  #sanctuary-wanderer .wanderer__swatches:has([data-field="cloak"]) { max-width: calc(3 * var(--tap) + 1.6rem); }
+}
+@container colours (max-width: 13rem) {
+  #sanctuary-wanderer .wanderer__swatches:has([data-field="lantern"]) { max-width: calc(2 * var(--tap) + 1rem); }
+}

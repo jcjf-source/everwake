@@ -7,6 +7,7 @@ import { PROJECTS, TOOLS, RESEARCH, toolDef, sampleKindOf } from '../data/resear
 import { ANOMALIES } from '../data/anomalies.js';
 import { relicDef, RELIC_SLOTS } from '../data/relics.js';
 import { itemNoun } from './itemText.js';
+import { costChip } from './glyphs.js';
 
 const plural = (n, one, many) => (n === 1 ? one : many);
 
@@ -36,6 +37,9 @@ function missingNote(missing) {
 
 /** What a project gives, in words: "Tool: Raft · Cross deep water." / "Travel stirs the land 15% less". */
 export function projectGives(def, level = 1) {
+  if (def.id === 'herbGarden') return `+${def.yield.herbs} herbs when you return after gathering herbs`;
+  if (def.id === 'stoneYard') return `+${def.yield.stone} stone and +${def.yield.wood} wood when you return after winning a fight`;
+  if (def.id === 'scribeDesk') return `+${def.yield.insight} insight when you return after exploring a site`;
   if (def.tool) return `Tool: ${TOOLS[def.tool].name} · ${TOOLS[def.tool].about}`;
   if (def.effect === 'ward') return `Travel stirs the land ${RESEARCH.wardPerLevel * level}% less`;
   if (def.effect === 'relicSlots') return `${RELIC_SLOTS + level} relic slots`;
@@ -59,18 +63,17 @@ export function projectHeadline(def, level = 1) {
 }
 
 /**
- * A project's costs as chips (ui/glyphs.js chipNode): `[{ item?, text, tone }]`, green when you
- * have enough, red when you are short. `item`: the item whose picture it shows.
+ * A project's requirements. For a prerequisite project the name alone
+ * would give no indication of what to do when the player is short.
  */
 export function needChips(needs) {
   return needs.map((n) => {
-    const ok = n.have >= n.need;
-    const tone = ok ? 'gain' : 'loss';
+    const tone = n.have >= n.need ? 'gain' : 'loss';
     switch (n.kind) {
-      case 'item': return { item: n.id, text: `${n.need} ${itemNoun(n.id, n.need)} (${n.have})`, tone };
-      case 'lore': return { glyph: 'learn', text: `${n.need} lore (${n.have})`, tone };
-      case 'research': return { glyph: 'tool', text: PROJECTS[n.id]?.name ?? n.id, tone };
-      case 'knownRelics': return { glyph: 'relic', text: `${n.need} relics known (${n.have})`, tone };
+      case 'item': return costChip({ item: n.id }, itemNoun(n.id, n.need), n.need, n.have);
+      case 'lore': return costChip({ glyph: 'learn' }, 'lore', n.need, n.have);
+      case 'research': return { glyph: 'tool', text: `${n.have ? '' : 'Research '}${PROJECTS[n.id]?.name ?? n.id}`, tone };
+      case 'knownRelics': return costChip({ glyph: 'relic' }, 'relics known', n.need, n.have);
       default: return { text: describeResearchNeed(n), tone };
     }
   });
@@ -86,6 +89,7 @@ export function projectRow(p) {
   const done = p.level >= p.max;
   const name = multi ? `${p.def.name} · ${done ? 'done' : `level ${p.level + 1} of ${p.max}`}` : `${p.def.name}${done ? ' · done' : ''}`;
   const gives = projectGives(p.def, done ? p.level : p.level + 1);
+  const verb = p.def.building ? 'Build' : 'Research';
   const detail = done ? gives : `${gives} · ${p.needs.map(describeResearchNeed).join(' · ')}`;
   let note = '';
   if (!p.check.ok) {
@@ -96,8 +100,8 @@ export function projectRow(p) {
     name, about: p.def.about, detail, note, done,
     headline: projectHeadline(p.def, done ? p.level : p.level + 1),
     chips: done ? [] : needChips(p.needs),
-    button: done ? 'Done' : 'Research',
-    label: done ? `${p.def.name}: researched` : `Research ${p.def.name}${multi ? ` level ${p.level + 1}` : ''}${note ? `: ${note}` : ''}`,
+    button: done ? (p.def.building ? 'Built' : 'Done') : verb,
+    label: done ? `${p.def.name}: ${p.def.building ? 'built' : 'researched'}` : `${verb} ${p.def.name}${multi ? ` level ${p.level + 1}` : ''}${note ? `: ${note}` : ''}`,
   };
 }
 
@@ -127,6 +131,7 @@ export function describeResearchEvent(e) {
     const def = PROJECTS[e.project];
     const spent = Object.entries(e.spent ?? {}).map(([id, n]) => `${n} ${itemNoun(id, n)}`).join(', ');
     const from = spent ? ` from ${spent}` : '';
+    if (def.building) return `${def.name} built${from}. ${projectGives(def)}.`;
     if (def.tool) return `You make the ${TOOLS[def.tool].name.toLowerCase()}${from} · it is yours for good: ${TOOLS[def.tool].about.toLowerCase()}`;
     const lvl = e.levels > 1 ? ` (level ${e.level})` : '';
     return `You finish the ${def.name.toLowerCase()}${lvl}${from} · ${projectGives(def, e.level).toLowerCase()} from your next expedition`;

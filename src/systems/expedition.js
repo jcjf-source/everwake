@@ -57,9 +57,11 @@ import { createPlayer, PLAYER_BASE, STARTING_KIT } from '../entities/player.js';
 import { SIGHT_RADIUS } from '../world/mapMemory.js';
 import { hexDistance } from '../world/hex.js';
 import { effectsOf } from '../data/upgrades.js';
+import { PROJECTS } from '../data/research.js';
+import { researchEffect } from './tools.js';
 import { enterCountry, trophiesOf } from './lords.js';
 import { SLOTS } from '../data/items.js';
-import { createInventory, addItem, countOf, equip, equippedIn, roomFor } from './inventory.js';
+import { createInventory, addItem, countOf, equip, equippedIn, roomFor, takeItems } from './inventory.js';
 import { inSanctuaryWard } from './enemies.js';
 import { discoverIn, sightIn, sightWithin } from './pois.js';
 import { bringHeartHome } from './heartfall.js';
@@ -308,6 +310,28 @@ export function recordTurn(game, { action, events }) {
   return ending ? finishExpedition(game, ending) : null;
 }
 
+/** The bonus for bringing this expedition home now. A preview never pays it. */
+export function returnYield(game) {
+  const rewards = {};
+  if (!isActive(game)) return rewards;
+  const tally = game.expedition.tally;
+  if (tally.gathered?.herbs > 0 && researchEffect(game, 'herbGarden')) addBundle(rewards, PROJECTS.herbGarden.yield);
+  if (tally.battlesWon > 0 && researchEffect(game, 'stoneYard')) addBundle(rewards, PROJECTS.stoneYard.yield);
+  if (tally.explored > 0 && researchEffect(game, 'scribeDesk')) addBundle(rewards, PROJECTS.scribeDesk.yield);
+  return rewards;
+}
+
+/** The pack in the report remains a record of what came in from the field. */
+function collectHomeYield(game, report) {
+  const { insight, ...materials } = returnYield(game);
+  const { taken } = takeItems(game.player.inventory, materials);
+  if (insight) {
+    taken.insight = insight;
+    report.insight.banked += insight;
+  }
+  if (Object.keys(taken).length) report.homeYield = taken;
+}
+
 /**
  * End the active expedition with the `returned` or `defeated` event `e`.
  * The report records what the pack held when it ended: kept on a return,
@@ -322,6 +346,7 @@ export function recordTurn(game, { action, events }) {
  * what goes on the balance and in the Company's Ledger (systems/ledger.js).
  */
 export function finishExpedition(game, e) {
+  if (!isActive(game)) return null;
   game.interior = null; // (a fall inside a cave leaves it: systems/interior.js)
   const outcome = e.type === 'defeated' ? 'defeated' : 'returned';
   const report = {
@@ -354,6 +379,7 @@ export function finishExpedition(game, e) {
     clearPouch(game); // G11: the pouch is lost with the pack
     clearRelics(game); // W04: and so are the relics, slotted or not
   }
+  if (outcome === 'returned') collectHomeYield(game, report);
   game.expedition.status = 'ended';
   // A scene still open goes with the expedition: a fall on the turn a site's scene opened (the Wakestorm
   // striking as it is opened) left it open into the next one, at a site the land may since have turned over.

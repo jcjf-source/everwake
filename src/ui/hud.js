@@ -12,6 +12,7 @@ import { hexDistance } from '../world/hex.js';
 import { toolDef } from '../data/research.js';
 import { ensureCardArtDefs } from './cardArt.js';
 import { ICONS, iconMarkup, itemIcon } from './iconArt.js';
+import { chipRow } from './glyphs.js';
 
 let tagCount = 0;
 /**
@@ -366,6 +367,13 @@ export function createHud(el, handlers) {
         label.className = 'hud-button__label';
         label.textContent = `${small ? b.short ?? b.text : b.text} `;
         btn.append(label, where);
+        if (b.homeYield) {
+          const rewards = Object.entries(b.homeYield).map(([id, amount]) => ({
+            ...(id === 'insight' ? { glyph: 'insight' } : { icon: itemIcon(id) }),
+            text: `+${amount}`, tone: 'gain',
+          }));
+          btn.append(chipRow(rewards, 'chips return-yield'));
+        }
         return btn;
       };
       const all = buttons.map((b, i) => ({ b, i }));

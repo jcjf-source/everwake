@@ -15,12 +15,16 @@ try {
   await session.wait(500);
   const rows = await session.ev(`(async () => {
     const { TRACKS } = await import('/src/audio/tracks.js');
+    const { MUSIC_LIST } = await import('/src/ui/musicPanel.js');
+    const files = Object.values(TRACKS).map(t => t.file);
+    const map = MUSIC_LIST.flatMap(group => group.tracks.map(([name]) => name + '.mp3'))
+      .filter(file => !files.includes(file)).map(file => ['stream', { file }]);
     const out = [];
-    for (const [key, t] of Object.entries(TRACKS)) {
+    for (const [key, t] of [...Object.entries(TRACKS), ...map]) {
       const bytes = await (await fetch('/src/audio/assets/' + encodeURIComponent(t.file))).arrayBuffer();
       const size = bytes.byteLength;
       const buf = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(bytes);
-      const row = { key, file: t.file, size, samples: buf.length, seconds: buf.duration, bar: 60 / t.bpm * t.beatsPerBar };
+      const row = { key, file: t.file, size, samples: buf.length, seconds: buf.duration, bar: t.bpm ? 60 / t.bpm * t.beatsPerBar : null };
       let peak = 0;
       for (let c = 0; c < 2; c++) for (const v of buf.getChannelData(c)) peak = Math.max(peak, Math.abs(v));
       row.peak = 20 * Math.log10(peak);
@@ -48,6 +52,7 @@ try {
     return out;
   })()`);
   for (const r of rows) {
+    if (!r.samples || !Number.isFinite(r.peak)) { console.error('No signal in ' + r.file); bad++; continue; }
     console.log(`${r.key.padEnd(8)} ${r.file.padEnd(28)} ${(r.size / 1e6).toFixed(2)} MB  ${r.samples} samples, ${r.seconds.toFixed(3)} s  peak ${r.peak.toFixed(1)} dB`
       + (r.bars ? `  loop of ${r.bars.toFixed(4)} bars, lag ${r.lag}, ends differ by ${r.seam.toFixed(1)} dB, step ${r.step.toFixed(4)} (neighbours up to ${r.near.toFixed(4)})` : ''));
     if (r.bars && (r.lag !== 0 || Math.abs(r.bars - Math.round(r.bars)) > 1e-3)) bad++;

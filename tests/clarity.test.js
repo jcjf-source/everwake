@@ -148,9 +148,14 @@ test('an upgrade leads with what it does now and next; a Workshop row with what 
   assert.equal(upgradeHeadline(u(0, 0, 4)), '+4 max health');
   assert.equal(upgradeHeadline(u(1, 4, 8)), '+4 → +8 max health');
   assert.equal(upgradeHeadline(u(3, 12, null)), '+12 max health');
+  assert.equal(upgradeHeadline({ ...u(1, 1, 2), id: 'bandolier' }), '+1 → +2 cards in the pouch');
   assert.equal(projectHeadline(PROJECTS.lantern), 'Fight in the dark with your full hand, and light dark places.');
   const chips = needChips([{ kind: 'item', id: 'stone', need: 4, have: 9 }, { kind: 'item', id: 'hollowLightSample', need: 1, have: 0 }]);
-  assert.deepEqual(chips.map((c) => [c.text, c.tone]), [['4 stone (9)', 'gain'], ['1 hollow light sample (0)', 'loss']]);
+  assert.deepEqual(chips.map((c) => [c.text, c.tone]), [['4 stone', 'gain'], ['1 hollow light sample · 1 short', 'loss']]);
+  assert.deepEqual(needChips([{ kind: 'lore', need: 3, have: 1 }, { kind: 'research', id: 'rope', need: 1, have: 0 }]), [
+    { glyph: 'learn', text: '3 lore · 2 short', tone: 'loss' },
+    { glyph: 'tool', text: 'Research Climbing rope', tone: 'loss' },
+  ]);
   const row = projectRow({ def: PROJECTS.rope, level: 0, max: 1, needs: [{ kind: 'item', id: 'wood', need: 6, have: 13 }], check: { ok: true } });
   assert.equal(row.chips.length, 1);
   assert.match(row.headline, /^Climb/);

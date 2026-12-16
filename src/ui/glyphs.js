@@ -120,6 +120,12 @@ export function chipNode(chip) {
   return span;
 }
 
+/** A price and, if needed, the gap to close. Shared by the Workbench and Armoury. */
+export function costChip(mark, name, need, have) {
+  const gap = Math.max(0, need - have);
+  return { ...mark, text: `${need} ${name}${gap ? ` · ${gap} short` : ''}`, tone: gap ? 'loss' : 'gain' };
+}
+
 /** A row of chips. */
 export function chipRow(chips, cls = 'chips') {
   const row = document.createElement('span');

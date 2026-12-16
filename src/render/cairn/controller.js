@@ -1,0 +1,242 @@
+import { destination, framing, celebration } from './visit.js';
+
+/**
+ * One optional 3D renderer for the duration of the page. The painted view
+ * remains usable until the asset and WebGL context are both ready, or if
+ * WebGL drops out. Closing the dialog stops all the frame work.
+ */
+function makeCairn({ canvas, dialog, tip, reset, activate, label, highlight, quality }) {
+  const media = matchMedia('(prefers-reduced-motion: reduce)');
+  let stage, visit, active = false, loading = false, unavailable = false;
+  let frame = 0, stamp = 0, time = 1.8, bankAt = null, buildAt = null, growing = null;
+  let target, view, yaw = 0, tilt = 0, drag = null, dragged = false, hot = '', pointer = null;
+  let dirty = false, width = 0, height = 0, density = 0;
+  const size = new ResizeObserver(() => request(true));
+
+  function request(resize = false) {
+    if (resize) dirty = true;
+    if (!active || !stage || frame || document.hidden || !dialog.open) return;
+    frame = requestAnimationFrame(paint);
+  }
+  function stop() {
+    cancelAnimationFrame(frame);
+    frame = stamp = 0;
+  }
+  function fallback() {
+    stop();
+    dialog.removeAttribute('data-cairn');
+    unavailable = true;
+    clear();
+    yaw = tilt = 0;
+    view = null;
+    size.disconnect();
+    stage?.dispose();
+    stage = null;
+    width = height = density = 0;
+  }
+  async function load() {
+    if (stage || loading || unavailable) return;
+    loading = true;
+    try {
+      const opts = { alpha: true, antialias: quality().antialias, stencil: false, powerPreference: 'low-power' };
+      const context = canvas.getContext('webgl2', opts) ?? canvas.getContext('webgl', opts);
+      if (!context || (!globalThis.WebGL2RenderingContext || !(context instanceof WebGL2RenderingContext)) &&
+        (!context.getExtension('OES_standard_derivatives') || !context.getExtension('OES_element_index_uint'))) {
+        fallback();
+        return;
+      }
+      const [api, bytes] = await Promise.all([
+        import('./stage.js'),
+        fetch(new URL('../../../assets/sanctuary/cairn.glb', import.meta.url)).then(res => {
+          if (!res.ok) throw Error('Could not load the Cairn');
+          return res.arrayBuffer();
+        }),
+      ]);
+      if (unavailable || context.isContextLost()) return;
+      stage = api.createStage(canvas, context, bytes);
+      if (active) mount();
+    } catch (error) {
+      console.warn('Using the painted sanctuary.', error);
+      fallback();
+    } finally {
+      loading = false;
+    }
+  }
+  function mount() {
+    stage.update(visit);
+    dialog.dataset.cairn = '';
+    size.observe(canvas);
+    request(true);
+  }
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const ratio = Math.min(devicePixelRatio || 1, quality().glMaxDpr, 2, Math.sqrt(1450000 / (w * h)));
+    if (w && h && (width !== w || height !== h || density !== ratio)) stage.setSize(w, h, ratio);
+    width = w;
+    height = h;
+    density = ratio;
+    dirty = false;
+  }
+
+  function paint(now) {
+    frame = 0;
+    if (!active || !dialog.open || !stage || document.hidden) return;
+    // At rest under another modal there is nothing to present.
+    if (document.querySelector('dialog[open]:modal:not(#sanctuary-dialog)')) {
+      stamp = 0;
+      return;
+    }
+    if (!dirty && stamp && now - stamp < 1000 / quality().ambientFps - 2) { request(); return; }
+    const dt = stamp ? Math.min(.095, (now - stamp) / 1000) : 0;
+    stamp = now;
+    if (!media.matches) time += dt;
+    if (dirty) resize();
+    if (!width || !height) return;
+    const speed = visit.stage === 'rite' ? 3.85 : 7.4;
+    const k = media.matches || !view ? 1 : 1 - Math.exp(-dt * speed);
+    const chase = (prev, next) => prev + (next - prev) * k;
+    view ??= { ...target };
+    view.centre = target.centre.map((n, i) => chase(view.centre[i], n));
+    view.zoom = chase(view.zoom, target.zoom);
+    view.yaw = chase(view.yaw, target.yaw + yaw);
+    view.pitch = chase(view.pitch, target.pitch + tilt);
+    stage.view(view.centre, view.zoom, view.yaw, view.pitch);
+    const u = stage.lights.uniforms;
+    u.bank.value = bankAt && !media.matches ? Math.min(1, (now - bankAt.start) / bankAt.ms) : 0;
+    if (buildAt !== null) {
+      const progress = media.matches ? 1 : Math.min(1, (now - buildAt) / 1240);
+      u.burst.value = progress;
+      if (growing) growing.scale.y = 1 - .77 * Math.pow(1 - Math.min(1, progress * 2.1), 3);
+      if (progress === 1) buildAt = growing = null;
+    }
+    if (pointer && !drag) {
+      const { x, y } = pointer;
+      pointer = null;
+      hover(pick(x, y), x, y);
+    }
+    stage.draw(time);
+    if (!media.matches) request();
+  }
+  function pick(x, y) {
+    const r = canvas.getBoundingClientRect();
+    const mesh = stage.hit((x - r.left) / r.width, (y - r.top) / r.height);
+    return destination(mesh, visit);
+  }
+  function hover(item, x, y) {
+    const id = item?.station ?? '';
+    if (id !== hot) {
+      hot = id;
+      stage?.highlight(id, visit);
+      canvas.classList.toggle('can-visit', !!id);
+      highlight(id);
+    }
+    tip.hidden = !item;
+    if (!item) return;
+    const text = label(item);
+    if (tip.textContent !== text) tip.textContent = text;
+    const box = canvas.parentElement.getBoundingClientRect();
+    tip.style.left = Math.max(4, Math.min(box.width - tip.offsetWidth - 6, x - box.left + 12)) + 'px';
+    tip.style.top = Math.max(3, y - box.top - tip.offsetHeight - 13) + 'px';
+  }
+  function clear() {
+    pointer = drag = null;
+    if (growing) growing.scale.y = 1;
+    growing = buildAt = bankAt = null;
+    if (stage) stage.lights.uniforms.burst.value = 0;
+    reset.hidden = true;
+    canvas.classList.remove('turning');
+    hover(null);
+  }
+  canvas.addEventListener('pointerdown', e => {
+    if (!stage || e.button !== 0 || !e.isPrimary || visit.stage === 'rite') return;
+    dragged = false;
+    drag = { x: e.clientX, y: e.clientY, yaw, tilt };
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!stage || !e.isPrimary) return;
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!dragged && Math.hypot(dx, dy) < 6) return;
+      dragged = true;
+      hover(null);
+      reset.hidden = false;
+      canvas.classList.add('turning');
+      yaw = Math.max(-.66, Math.min(.66, drag.yaw - dx / width * 1.9));
+      tilt = Math.max(-.155, Math.min(.244, drag.tilt + dy / height * .7));
+    } else if (e.pointerType === 'mouse') pointer = { x: e.clientX, y: e.clientY };
+    request();
+  });
+  canvas.addEventListener('lostpointercapture', () => {
+    drag = null;
+    canvas.classList.remove('turning');
+  });
+  canvas.addEventListener('pointerleave', () => { pointer = null; hover(null); request(); });
+  function recenter() {
+    yaw = tilt = 0;
+    reset.hidden = true;
+    request();
+  }
+  reset.addEventListener('click', recenter);
+  canvas.addEventListener('click', e => {
+    if (!stage || dragged || !visit) return;
+    const found = pick(e.clientX, e.clientY);
+    if (found) activate(found);
+    else recenter();
+  });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fallback(); });
+  canvas.addEventListener('webglcontextrestored', () => { unavailable = false; if (active) load(); });
+  media.addEventListener?.('change', () => {
+    if (visit) target = framing(visit, !media.matches);
+    request(true);
+  });
+  document.addEventListener('visibilitychange', () => document.hidden ? stop() : request(true));
+  document.addEventListener('close', () => request(true), true);
+  return {
+    prepare: load,
+    show() {
+      active = true;
+      view = null;
+      yaw = tilt = 0;
+      if (stage) mount(); else load();
+    },
+    hide() {
+      active = false;
+      stop();
+      clear();
+      size.disconnect();
+      delete dialog.dataset.cairn;
+    },
+    update(next) {
+      if (!visit || visit.open !== next.open || visit.project !== next.project || visit.stage !== next.stage || visit.portrait !== next.portrait) {
+        yaw = tilt = 0; clear();
+      }
+      if (active && stage && !media.matches) {
+        const reward = celebration(visit, next);
+        if (reward) {
+          if (growing) growing.scale.y = 1;
+          growing = reward.building ? stage.meshes.get('build:' + reward.building) : null;
+          const u = stage.lights.uniforms;
+          u.project.value.set(...reward.at);
+          u.burstSize.value = reward.size;
+          u.frost.value = reward.frost ? 1 : 0;
+          buildAt = performance.now();
+        }
+      }
+      visit = next;
+      target = framing(visit, !media.matches);
+      if (active && stage) { stage.update(visit); request(true); }
+    },
+    bank(ms) {
+      bankAt = { start: performance.now(), ms };
+      request();
+    },
+    focus(id) {
+      if (!stage || !active) return;
+      stage.highlight(id, visit);
+      request();
+    },
+  };
+}
+
+export { makeCairn };

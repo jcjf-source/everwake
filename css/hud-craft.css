@@ -63,8 +63,7 @@
     inset 0 -2px 0 rgba(10, 11, 13, 0.6),
     0 2px 0 var(--craft-obsidian);
 }
-/* The button a screen is for (Continue, Set out, Equip): cleaved ember-slate plate with a
-   Hearth-Ember bar down its left edge for unmistakable primary action contrast. */
+/* Default primary action. The camp and sanctuary share the faceted plate below. */
 .hud-button--primary {
   color: var(--cream-100);
   font-weight: 600;
@@ -283,6 +282,20 @@
 }
 
 /* ================================================================ Bottom Action & Place Card */
+.hud-button--return:has(.return-yield) {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  gap: .18rem .4rem;
+  padding: .35rem .7rem;
+}
+.hud-button--return .return-yield {
+  grid-column: 1 / -1;
+  justify-content: center;
+  font-size: var(--fs-xs);
+  gap: .25rem;
+}
+.return-yield .chip { padding-inline: .24rem; color: var(--tone-gain); }
 .hud-button--action {
   border-radius: 4px;
   border-color: rgba(123, 154, 170, 0.65);
@@ -349,6 +362,14 @@
 }
 
 /* ================================================================ Bottom Wake Instrument */
+.wake-bar__bonus {
+  margin: 0;
+  color: var(--tone-gain);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+}
 .wake-bar {
   gap: 0.35rem;
   padding: 0.65rem 0.8rem 0.6rem;
@@ -827,18 +848,23 @@ button.wake-bar__home:disabled { text-decoration: none; }
 .event-outcome .world-dialog__actions {
   margin-top: auto;
 }
-/* A scene's Continue, and the buttons that replace a world (the new world's Set out, and the red one that
-   confirms it, its bar and edge in red): a dark bronze plate with a bar of the accent down its left. */
+/* Continue, Set out and the sanctuary's primary actions share the scene plate.
+   Keep the existing sizes for inline upgrades and the two-line Set out. */
 #newworld-go { --accent: var(--craft-brass-hi); }
 .world-dialog .hud-button--danger { --accent: #d2543c; }
 .event-outcome .hud-button,
-.event-outcome .hud-button--primary,
+.sanctuary-dialog .arrival__actions .hud-button--primary,
 #newworld-go,
 .world-dialog .hud-button--danger {
   min-width: 8.5rem;
   min-height: var(--tap);
   padding: 0 1.3rem;
   font-size: var(--fs-m);
+}
+.event-outcome .hud-button,
+.sanctuary-dialog .hud-button--primary:enabled,
+#newworld-go,
+.world-dialog .hud-button--danger {
   font-weight: 600;
   letter-spacing: 0.05em;
   color: #d7dde1;
@@ -854,7 +880,7 @@ button.wake-bar__home:disabled { text-decoration: none; }
     0 4px 12px rgba(0, 0, 0, 0.48);
 }
 .event-outcome .hud-button:hover:not(:disabled),
-.event-outcome .hud-button--primary:hover:not(:disabled),
+.sanctuary-dialog .hud-button--primary:hover:enabled,
 #newworld-go:hover:not(:disabled),
 .world-dialog .hud-button--danger:hover:not(:disabled) {
   color: #ebeef0;
@@ -870,7 +896,7 @@ button.wake-bar__home:disabled { text-decoration: none; }
     0 0 16px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 .event-outcome .hud-button:active:not(:disabled),
-.event-outcome .hud-button--primary:active:not(:disabled),
+.sanctuary-dialog .hud-button--primary:active:enabled,
 #newworld-go:active:not(:disabled),
 .world-dialog .hud-button--danger:active:not(:disabled) {
   transform: translateY(1px);
@@ -1099,6 +1125,7 @@ button.wake-bar__home:disabled { text-decoration: none; }
   .hud-actions-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 0.4rem; }
   .hud-actions-row[hidden] { display: none; }
   .hud-actions-row .hud-button { justify-content: flex-start; width: 100%; }
+  .hud-actions-row .hud-button--return:has(.return-yield) { grid-column: 1 / -1; justify-content: center; }
   .hud-actions-row .hud-button:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .hud-button--gather.has-icon { min-height: 3.3rem; padding: 0.2rem 0.7rem 0.2rem 0.35rem; gap: 0.3rem; font-size: 1rem; letter-spacing: 0; }
   .hud-button--gather .hud-button__icon { width: 2.5rem; height: 2.5rem; }

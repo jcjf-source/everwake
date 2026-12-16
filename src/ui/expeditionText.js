@@ -36,11 +36,16 @@ const enemyNoun = (type, n) => {
 };
 
 /** The context row's Return button (contextActions.js). */
-export const returnButton = () => ({
-  text: 'Return',
-  where: 'end expedition',
-  label: 'Return: end the expedition and rest at the sanctuary. Your pack is kept.',
-});
+export function returnButton(option) {
+  const bonus = homeYieldText(option);
+  return {
+    text: 'Return',
+    where: 'end expedition',
+    label: 'Return: end the expedition and rest at the sanctuary. Your pack is kept.'
+      + (bonus ? ` Your buildings give ${bonus}.` : ''),
+    ...(bonus ? { homeYield: option.homeYield } : {}),
+  };
+}
 
 /** The context row's button for making insight safe at an attuned waystone (`o`: systems/waystones.js secureOptions). */
 export const secureButton = (o) => ({
@@ -214,6 +219,12 @@ export function describeDeckLeft(left) {
   return [t ? plural(t, 'technique', 'techniques') : '', h ? plural(h, 'hone', 'hones') : ''].filter(Boolean).join(', ') || 'nothing';
 }
 
+/** Extra materials and insight from qualifying safe returns. */
+export function homeYieldText(r) {
+  return ['herbs', 'stone', 'wood', 'insight'].filter((id) => r?.homeYield?.[id] > 0)
+    .map((id) => `+${r.homeYield[id]} ${id}`).join(' · ');
+}
+
 /** The report's rows: `[{ key, label, value }]`. */
 export function reportRows(r) {
   const pack = describePack(r.pack) || 'nothing';
@@ -224,6 +235,7 @@ export function reportRows(r) {
     { key: 'mapped', label: 'Hexes mapped', value: String(r.mapped) },
     { key: 'places', label: 'Places', value: `${r.places} discovered · ${r.explored} explored` },
     { key: 'gathered', label: 'Gathered', value: describeBundle(r.gathered) || 'nothing' },
+    ...(homeYieldText(r) ? [{ key: 'homeYield', label: 'Sanctuary buildings', value: homeYieldText(r) }] : []),
     { key: 'found', label: 'Found', value: describeBundle(r.found) || 'nothing' },
     { key: 'enemies', label: 'Enemies defeated', value: describeDefeated(r.defeated) || 'none' },
     { key: 'battles', label: 'Battles', value: describeBattles(r.battlesWon ?? 0, r.battlesFled ?? 0) },
@@ -384,10 +396,11 @@ export function reportDetails(r) {
  * defeat, "+10 insight (10 safe of 37 earned, 27 with your remains) ·
  * places …", and insight taken back from remains is named too.
  */
-export function describeInsight(i) {
+export function describeInsight(i, desk = 0) {
   const extra = [['lore', i.lore], ['studied', i.studied], ['depth', i.depth], ['the Wake', i.wake]].filter(([, n]) => n > 0).map(([k, n]) => `, ${k} ${n}`).join('');
   const fell = i.left > 0 || i.lost > 0;
   const notes = [
+    desk > 0 ? `${desk} from the scribe’s desk` : '',
     fell ? `${i.secured > 0 ? `${i.secured} safe` : 'none safe'} of ${i.total} earned, ${i.left > 0 ? `${i.left} with your remains` : `${i.lost} lost`}` : '',
     i.recovered > 0 ? `${i.recovered} taken back from your remains` : '',
   ].filter(Boolean).join('; ');
@@ -430,7 +443,8 @@ export function upgradeHeadline(u) {
   const say = HEADLINE[UPGRADES[u.id].effect] ?? ((n) => `+${n}`);
   if (u.next === null) return say(u.now);
   if (u.level === 0) return say(u.next);
-  return say(u.now).replace(/^([+−]?\d+%?)/, (m) => `${m} → ${say(u.next).match(/^[+−]?\d+%?/)?.[0] ?? ''}`);
+  const current = say(u.now).split(' ')[0];
+  return `${current} → ${say(u.next)}`;
 }
 
 /** One row of the upgrade list (progression.upgradeView): text for the row and its button. */

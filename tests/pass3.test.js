@@ -193,7 +193,13 @@ test('Sanctuary Armory, Forge (salvage/temper), and repeatable Insight requisiti
 
   // Temper worn weapon: upgrades keen:1 -> keen:2!
   const beforeInsight = game.progress.insight;
+  game.progress.insight = 0;
+  const preview = armoryView(game).worn.find((w) => w.slot === 'weapon');
+  assert.equal(preview.temper.reason, 'tooCostly');
+  assert.equal(preview.preview, 'shortSword+keen:2');
+  game.progress.insight = beforeInsight;
   const temp = temperAtSanctuary(game, 'weapon');
+  assert.equal(temp.event.to, preview.preview);
   assert.equal(temp.ok, true, temp.reason);
   assert.equal(equippedIn(game.player.inventory, 'weapon'), 'shortSword+keen:2');
   assert.equal(game.progress.insight, beforeInsight - 20);

@@ -4,6 +4,8 @@ import { moodOf, scaleOf, tempoOf, barPlan, frequencyOf, ROOT, BEATS, MELODY_TOP
 import { existsSync } from 'node:fs';
 import { createMusic, battleTrackOf, TRACKS } from '../src/audio/music.js';
 import { musicRow, MUSIC_LIST } from '../src/ui/musicPanel.js';
+import { recordings } from '../src/audio/recordings.js';
+import { COUNTRY_IDS } from '../src/data/countries.js';
 import { ENEMY_TYPES, KEEPER_IDS, LORD_IDS } from '../src/data/enemies.js';
 
 const MOODS = [
@@ -229,6 +231,50 @@ test('who is in a fight decides its track, and the warden’s health its phase',
   assert.equal(battleTrackOf([{ type: 'stairWarden' }]), 'boss1');
   assert.equal(warden(1), 'boss1');
   phases.forEach((ph, i) => assert.equal(warden(ph.below - 0.01), `boss${i + 2}`));
+});
+
+test('each country has a distinct theme, and the menu and game share the same levelled recordings', () => {
+  const r = recordings((name) => name);
+  assert.deepEqual(Object.keys(r.lands).sort(), [...COUNTRY_IDS].sort());
+  const tracks = [...r.calm, ...r.high, ...Object.values(r.lands), r.fallback, r.title, r.home, r.hound, ...Object.values(r.battle), r.wayDown];
+  assert.deepEqual(tracks.map((t) => t.url).sort(), MUSIC_LIST.flatMap((g) => g.tracks.map(([name]) => name)).sort());
+  assert.ok(tracks.every((t) => t.gain > 0 && t.gain <= 1));
+  assert.ok(r.title.gain < r.hound.gain && r.hound.gain < 1);
+});
+
+test('country changes, late Wake, the Hound and missing streams respect map priority', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const { Ctx, El, el } = fakeAudio();
+  const before = { AudioContext: globalThis.AudioContext, Audio: globalThis.Audio };
+  Object.assign(globalThis, { AudioContext: Ctx, Audio: El });
+  t.after(() => Object.assign(globalThis, before));
+  const m = createMusic({ tracks: recordings((name) => name) });
+  m.setTense(0, 'greenwood');
+  m.unlock();
+  el('Under the Boughs').emit('playing');
+  assert.equal(m.track, 'Under the Boughs');
+  m.setTense(2, 'drownmoor');
+  assert.equal(m.track, 'Bells Below Water');
+  m.setTense(1);
+  assert.equal(m.track, 'Bells Below Water');
+  m.setTense(3);
+  assert.equal(m.track, 'The Tide Ascends');
+  m.setMap({ hunting: true, band: 4, country: 'emberwood' });
+  assert.equal(m.track, 'Deep Terror 1');
+  assert.equal(el('Riven Earth').paused, true);
+  m.setHound(false);
+  assert.equal(m.track, 'Riven Earth');
+  el('Riven Earth').emit('error');
+  assert.equal(m.track, 'The Wrong Victory');
+  m.setTense(1, 'emberwood');
+  assert.equal(m.track, 'Cinders in the Crown');
+  el('Cinders in the Crown').emit('error');
+  assert.equal(m.track, 'The World Stirs');
+  m.setMap({ sanctuary: true });
+  m.setHound(false);
+  assert.equal(m.track, 'A Fire Kept');
+  m.setMap({ band: 0 });
+  assert.equal(m.track, 'Abandoned Camps');
 });
 
 test('every track has its numbers, its loop is whole bars, and the Menu lists it', () => {

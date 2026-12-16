@@ -73,12 +73,12 @@ export const HINTS = Object.freeze({
   workshop: {
     glyph: 'tool',
     title: 'New: the workbench',
-    text: 'Turn materials and samples into tools that last, and craft charged cards for your pouch.',
+    text: 'Build for a bonus on safe returns, make lasting tools or craft charged cards for your pouch.',
   },
   prepare: {
     glyph: 'card',
     title: 'New: the armoury',
-    text: 'Equip and temper your gear, slot relics, and keep your pouch and mastered techniques in order.',
+    text: 'Compare and temper gear, slot relics, manage your pouch or choose a mastered technique to hone for good.',
   },
 });
 

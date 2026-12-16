@@ -1,0 +1,503 @@
+/* The Cairn uses the sanctuary's existing buttons, tokens, report and stations.
+   Switch layouts only when we have a drawable model. */
+.cairn-view, .cairn-name, .cairn-objective, .cairn-projects, .cairn-caption { display: none; }
+#sanctuary-dialog[data-cairn] {
+  --gutter: clamp(.75rem, 2.1vw, 2.6rem);
+  --breath: clamp(.5rem, 1.8dvh, 1.4rem);
+  --rail: clamp(21rem, 30vw, 29rem);
+  --inset-l: max(var(--gutter), env(safe-area-inset-left));
+  --inset-r: max(var(--gutter), env(safe-area-inset-right));
+  --dock: clamp(4.25rem, 9.5dvh, 6rem);
+  --model: calc(100vw - var(--rail) - var(--inset-l) - var(--inset-r) - var(--gutter));
+}
+#sanctuary-dialog[data-cairn] .sanctuary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) var(--rail);
+  grid-template-rows: auto minmax(0, 1fr) auto var(--dock);
+  gap: var(--breath) var(--gutter);
+  padding: max(var(--breath), env(safe-area-inset-top)) var(--inset-r)
+    max(var(--breath), env(safe-area-inset-bottom)) var(--inset-l);
+  background:
+    radial-gradient(ellipse at 32% 37%, color-mix(in srgb, var(--frost-700) 47%, transparent), transparent 70%),
+    linear-gradient(148deg, var(--fjord-abyss), var(--ink));
+  isolation: isolate;
+}
+#sanctuary-dialog[data-cairn] .sanctuary__world { display: none; }
+#sanctuary-dialog[data-cairn][data-view="stones"] .sanctuary__layout { display: contents; }
+[data-cairn] .cairn-view {
+  display: block;
+  grid-area: 2 / 1 / 4 / 3;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  margin: calc(-1 * var(--breath)) calc(-.45 * var(--gutter)) 0;
+}
+#sanctuary-model {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  mask-image: linear-gradient(black 93%, transparent);
+}
+#sanctuary-model.can-visit { cursor: pointer; }
+#sanctuary-model.turning { cursor: grabbing; }
+#cairn-reset:not([hidden]) { position: absolute; top: .4rem; right: .6rem; font-size: var(--fs-xs); }
+#cairn-tip {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  padding: .35rem .65rem;
+  color: var(--frost-100);
+  background: var(--craft-grain), var(--craft-plate-deep);
+  border: 1px solid var(--gold-line);
+  border-radius: var(--r-sm);
+  box-shadow: var(--elev-1);
+  font: 600 var(--fs-s) var(--font-ui);
+  max-width: min(calc(100% - 1rem), 23rem);
+}
+[data-cairn] .cairn-name {
+  display: flex;
+  grid-area: 1 / 1;
+  align-self: center;
+  align-items: center;
+  gap: .85rem;
+  color: var(--fjord-bone);
+  font: 400 clamp(1.65rem, 3vw, 2.8rem)/1.14 var(--font-display);
+  pointer-events: none;
+  user-select: none;
+}
+.cairn-name svg { width: 1.25em; color: var(--frost-300); }
+.cairn-name span, .cairn-projects > span {
+  display: block;
+  color: var(--frost-300);
+  font: 700 var(--fs-xs)/1.35 var(--font-ui);
+  text-transform: uppercase;
+  letter-spacing: var(--track-caps);
+}
+#sanctuary-dialog[data-cairn] .sanctuary__top {
+  position: static;
+  grid-area: 1 / 2 / 2 / -1;
+  justify-self: end;
+  align-self: center;
+  max-width: 100%;
+  gap: .6rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#sanctuary-dialog[data-cairn] .sanctuary__top .sanctuary__stores {
+  order: initial;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  gap: .25rem;
+}
+#sanctuary-dialog[data-cairn] .sanctuary__layout .arrival {
+  grid-area: 2 / 3;
+  position: static;
+  width: auto;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  max-height: 100%;
+  place-self: center stretch;
+  padding: clamp(.9rem, 1.65vw, 1.75rem);
+  gap: clamp(.5rem, 1.25dvh, .95rem);
+  border: 1px solid var(--gold-line);
+  border-radius: var(--r-md);
+  background: var(--craft-grain), var(--craft-plate-deep);
+  box-shadow: var(--craft-frame);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  text-align: left;
+}
+[data-cairn] .arrival > * { flex-shrink: 0; }
+#sanctuary-dialog[data-cairn] .arrival__actions { margin-top: .25rem; }
+#sanctuary-dialog[data-cairn] .arrival__actions button { flex: 1; }
+#sanctuary-dialog[data-cairn] .sanctuary__layout > .hint-dock {
+  grid-area: 3 / 3;
+  position: static;
+  width: 100%;
+  max-height: 22dvh;
+  overflow-y: auto;
+}
+[data-cairn] .sanctuary__layout > .hint-dock .hint { margin: 0; }
+#sanctuary-dialog[data-cairn] .rite {
+  grid-area: 2 / 3;
+  align-self: center;
+  position: static;
+  translate: none;
+  transform: none;
+  width: auto;
+  padding: 0;
+  background: none;
+}
+#sanctuary-dialog[data-cairn][data-stage="home"] .arrival__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-cairn][data-stage="home"] .cairn-objective {
+  display: block;
+  font: var(--fs-s)/1.5 var(--font-ui);
+  color: var(--frost-100);
+}
+[data-cairn] .cairn-objective h3 {
+  margin: 0 0 .45rem;
+  font: var(--fs-xxl)/1.2 var(--font-display);
+  color: var(--fjord-bone);
+}
+[data-cairn] .cairn-projects:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: .55rem;
+  border-top: 1px solid var(--fjord-seam);
+  padding-top: .85rem;
+  margin-top: .25rem;
+}
+.cairn-projects > span { grid-column: 1 / -1; }
+.cairn-projects button {
+  position: relative;
+  padding: 0;
+  cursor: pointer;
+  border-radius: var(--r-sm);
+  background: var(--fjord-abyss);
+  border: 1px solid var(--fjord-seam);
+}
+.cairn-projects button svg { height: clamp(2.75rem, 7dvh, 4.7rem); vertical-align: middle; }
+.cairn-projects button[data-state="short"] svg { opacity: .62; }
+.cairn-projects button[data-state="built"]::after {
+  content: '✓';
+  position: absolute;
+  bottom: .2em;
+  right: .45em;
+  color: var(--tone-gain);
+}
+.cairn-projects button[data-state="ready"] { border-color: var(--frost-500); background: var(--frost-tint); }
+.cairn-projects button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  outline: 1px solid var(--frost-100);
+  background: var(--fjord-basalt);
+}
+#sanctuary-dialog[data-cairn] .sanctuary__foot { position: static; grid-area: 4 / 3; place-self: center stretch; width: auto; }
+#sanctuary-dialog[data-cairn] #set-out { width: 100%; min-width: 0; }
+
+/* A common row of landmarks remains in reach when the station opens. */
+#sanctuary-dialog[data-cairn] :is(.sanctuary__stations, .station-nav) {
+  container: dock / inline-size;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  gap: 0;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  height: var(--dock);
+  transform: none;
+  translate: none;
+  border: 0;
+  border-block: 1px solid var(--gold-hair);
+  border-radius: 0;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--fjord-abyss) 54%, transparent));
+  box-shadow: none;
+}
+#sanctuary-dialog[data-cairn] .sanctuary__stations {
+  grid-area: 4 / 1 / 5 / 3;
+  position: static;
+  place-self: stretch;
+}
+#sanctuary-dialog[data-cairn] :is(.station, .station-nav button):not([hidden]) {
+  position: relative;
+  inset: auto;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: .3rem;
+  color: var(--frost-100);
+  font: 600 var(--fs-s)/1.15 var(--font-ui);
+  text-align: center;
+  padding: .15rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  translate: none;
+  white-space: normal;
+}
+#sanctuary-dialog[data-cairn] .station__icon {
+  display: grid;
+  width: 1.55rem;
+  height: 1.55rem;
+  margin: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  animation: none;
+}
+#sanctuary-dialog[data-cairn] .station__icon svg { width: 100%; height: 100%; stroke: currentColor; stroke-width: 1.5; }
+#sanctuary-dialog[data-cairn] .station__status { display: none; }
+#sanctuary-dialog[data-cairn] .station__name { font: inherit; text-shadow: none; color: inherit; }
+#sanctuary-dialog[data-cairn] :is(.station, .station-nav button):not([hidden]):is(.is-pointed, .is-next, :hover, :focus-visible, [aria-current="true"]) {
+  background: linear-gradient(transparent, var(--frost-tint));
+  border-bottom-color: var(--frost-300);
+  color: var(--fjord-bone);
+}
+#sanctuary-dialog[data-cairn] .station[data-badge]::after {
+  inset: .3rem .25rem auto auto;
+  height: 1.22rem;
+  min-width: 1.22rem;
+  box-shadow: none;
+}
+#sanctuary-dialog[data-cairn] .station[data-new]::before { inset: -.48rem auto auto .2rem; }
+
+/* With a station open the model fills the rest of the screen. */
+#sanctuary-dialog[data-cairn][data-view="station"] { --rail: clamp(27rem, 40vw, 42rem); }
+#sanctuary-dialog[data-cairn][data-view="station"] .sanctuary {
+  grid-template-rows: auto minmax(0, 1fr) var(--dock);
+}
+#sanctuary-dialog[data-cairn][data-view="station"] .cairn-view { grid-row-end: 3; }
+#sanctuary-dialog[data-cairn][data-view="station"] #sanctuary-model {
+  mask-image: linear-gradient(transparent, black 7%, black 92%, transparent), linear-gradient(90deg, transparent, black 5%, black 95%, transparent);
+  mask-composite: intersect;
+}
+#sanctuary-dialog[data-cairn] .station-panel {
+  grid-area: 1 / 3 / -1 / 4;
+  position: relative;
+  min-height: 0;
+  width: auto;
+  border-radius: var(--r-md);
+  border: 1px solid var(--gold-line);
+  box-shadow: var(--craft-frame);
+}
+#sanctuary-dialog[data-cairn] .station-nav {
+  position: absolute;
+  inset: auto calc(100% + var(--gutter)) -1px auto;
+  width: var(--model);
+}
+[data-cairn] #station-art { display: none; }
+
+/* Compare the three sites in place, with one unambiguous action below. */
+[data-cairn] #cairn-sites {
+  display: grid;
+  margin-block: .65rem;
+  padding: 0;
+  border: 0;
+}
+[data-cairn] #cairn-sites button {
+  min-width: 0;
+  padding: .25rem .1rem .45rem;
+  color: var(--frost-100);
+  font: 600 var(--fs-xs)/1.25 var(--font-ui);
+}
+[data-cairn] #cairn-sites button span { display: block; }
+[data-cairn] #cairn-sites button[data-state="built"]::after { inset: .2rem .35rem auto auto; }
+[data-cairn] #cairn-sites button[aria-pressed="true"] {
+  border-color: var(--frost-100);
+  background: var(--craft-grain), var(--craft-plate-hover);
+  color: var(--fjord-bone);
+}
+[data-cairn] #build-list .pack-row:not([data-preview]) { display: none; }
+[data-cairn] #build-list .pack-row[data-preview] {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: .8rem;
+  background: none;
+  border: 0;
+  padding: .25rem 0;
+  box-shadow: none;
+}
+[data-cairn] #build-list .gear-art {
+  justify-self: center;
+  width: min(45%, 15dvh);
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+[data-cairn] #build-list .pack-row__name { font: var(--fs-xl)/1.2 var(--font-display); }
+[data-cairn] #build-list .pack-row__text { gap: .55rem; }
+[data-cairn] #build-list .pack-row__detail { order: 1; font-size: var(--fs-m); }
+[data-cairn] #build-list .pack-row__chips, [data-cairn] #build-list .gear-preview { order: 2; }
+[data-cairn] #build-list .pack-button { width: 100%; margin: 0; }
+[data-cairn] #build-list [data-state="built"] .pack-button { display: none; }
+@media (max-height: 820px), (orientation: portrait), (max-width: 1000px) {
+  [data-cairn] #build-list .gear-art { display: none; }
+  [data-cairn] #cairn-sites button svg { height: 2.8rem; }
+  [data-cairn] #workshop-build .world-dialog__note { font-size: var(--fs-xs); margin-block: .35rem; }
+}
+@media (min-height: 820px) and (max-height: 915px) {
+  [data-cairn] #build-list .gear-art { width: 5rem; }
+}
+@container (min-width: 24rem) {
+  [data-cairn] #upgrade-list .upgrade-row { flex-wrap: nowrap; }
+  [data-cairn] #upgrade-list .pack-row__text { flex: 1 1 auto; }
+  [data-cairn] #upgrade-list .pack-button { padding-inline: .7rem; }
+}
+
+[data-cairn] .arrival .arrival__title,
+[data-cairn] .station-panel .station-panel__title { font: var(--fs-xxl)/1.12 var(--font-display); }
+[data-cairn] .arrival .report-tile { padding: .45rem .55rem; }
+[data-cairn] .arrival .report-tile__label { font-size: var(--fs-xs); }
+[data-cairn] .arrival .arrival__actions {
+  position: sticky;
+  bottom: -.15rem;
+  background: var(--fjord-abyss);
+  box-shadow: 0 0 .6rem .32rem var(--fjord-abyss);
+}
+[data-cairn] .station-panel .station-panel__stores { flex-wrap: wrap; }
+[data-cairn] .station-panel__head .station-panel__titles { flex-wrap: wrap; }
+
+@container dock (width < 54rem) {
+  [data-cairn] .station__text { display: none; }
+  [data-cairn] .cairn-caption { display: block; font-size: var(--fs-xs); }
+}
+@container dock (width < 34rem) {
+  [data-cairn] .cairn-caption { display: none; }
+  #sanctuary-dialog[data-cairn] .station[data-badge]::after {
+    top: -.25rem;
+    right: 0;
+    padding: 0 .18rem;
+    font-size: .72rem;
+    height: 1.12rem;
+    min-width: 1.1rem;
+  }
+}
+@container dock (20rem <= width < 34rem) {
+  [data-cairn] .sanctuary__stations .cairn-caption {
+    display: block;
+    font-size: 0;
+  }
+  [data-cairn] .sanctuary__stations .cairn-caption::after {
+    content: attr(data-short);
+    font-size: .72rem;
+  }
+  #sanctuary-dialog[data-cairn] .sanctuary__stations .station__icon { width: 1.24rem; height: 1.24rem; }
+}
+@media (max-width: 1090px), (max-height: 720px) {
+  #sanctuary-dialog[data-cairn] {
+    --rail: clamp(19rem, 36vw, 23rem);
+    --breath: .65rem;
+    --gutter: .9rem;
+    --dock: 4rem;
+  }
+  #sanctuary-dialog[data-cairn][data-view="station"] { --rail: clamp(22rem, 45vw, 31rem); }
+  #sanctuary-dialog[data-cairn] .sanctuary__top { gap: .25rem; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top .store-name { display: none; }
+  #sanctuary-dialog[data-cairn] .sanctuary__layout .arrival { padding: .8rem; gap: .45rem; }
+  #sanctuary-dialog[data-cairn] .arrival__actions button { padding-inline: .4rem; font-size: var(--fs-s); }
+  [data-cairn] .arrival .arrival__title, [data-cairn] .station-panel .station-panel__title,
+  [data-cairn] .cairn-objective h3 { font-size: var(--fs-xl); }
+  [data-cairn] .arrival .report-tile__value { font-size: var(--fs-l); }
+  [data-cairn] .arrival .arrival__voice { font-size: var(--fs-s); }
+  [data-cairn] .station-panel__head { padding: .65rem .8rem; }
+  [data-cairn] .station-panel__stores .store-name { display: none; }
+}
+@media (orientation: landscape) and (max-width: 900px), (max-height: 550px) {
+  #sanctuary-dialog[data-cairn] {
+    --gutter: .6rem;
+    --breath: .45rem;
+    --dock: 3.2rem;
+    --rail: min(48vw, 20rem);
+  }
+  #sanctuary-dialog[data-cairn][data-view="station"] { --rail: min(61vw, 23rem); }
+  [data-cairn] .cairn-name { font-size: var(--fs-xl); gap: .4rem; }
+  [data-cairn] .cairn-name span { font-size: .65rem; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top { flex-wrap: nowrap; gap: .15rem; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top :is(.chip, .sanctuary-chip) { font-size: var(--fs-xs); padding: .15rem; }
+  [data-cairn] .station-panel .station-panel__head { padding: .32rem .6rem; }
+  [data-cairn] .station-panel .station-panel__stores .chip { font-size: var(--fs-xs); }
+  #sanctuary-dialog[data-cairn] .sanctuary__layout .arrival { padding: .55rem; gap: .32rem; }
+  #sanctuary-dialog[data-cairn] .arrival__actions button { padding: .12rem; font-size: var(--fs-xs); }
+  [data-cairn] .arrival .arrival__line { display: none; }
+  [data-cairn] .cairn-projects:not([hidden]) { display: flex; align-items: center; padding-top: .35rem; }
+  [data-cairn] .cairn-projects button { flex: 1; }
+  [data-cairn] .cairn-projects > span { max-width: 8em; }
+}
+@media (orientation: landscape) and (max-width: 730px) {
+  [data-cairn] .cairn-name { font-size: var(--fs-l); }
+  [data-cairn] .cairn-name svg, [data-cairn] .cairn-name span { display: none; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top .sanctuary__stores { gap: 0; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top .hud-button { font-size: var(--fs-xs); padding: .12rem .3rem; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top .sanctuary-chip { font-size: 0; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top .sanctuary-chip > * { font-size: var(--fs-xs); }
+  #sanctuary-dialog[data-cairn] .station-panel .station-panel__back { padding-inline: .3rem; font-size: var(--fs-xs); }
+}
+@media (orientation: portrait), (width < 540px) {
+  #sanctuary-dialog[data-cairn] { --breath: .5rem; --gutter: .7rem; --dock: 3.35rem; }
+  #sanctuary-dialog[data-cairn] .sanctuary {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto min(33dvh, 67vw) var(--dock) minmax(0, 1fr) auto auto;
+    background: radial-gradient(ellipse at 50% 24%, color-mix(in srgb, var(--frost-700) 48%, transparent), transparent 65%), var(--ink);
+  }
+  [data-cairn] .cairn-name { display: none; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top { grid-area: 1 / 1; width: 100%; justify-content: space-between; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top .sanctuary__stores { overflow-x: auto; gap: .12rem; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top :is(.chip, .sanctuary-chip) { padding: .15rem; font-size: var(--fs-xs); flex: none; }
+  #sanctuary-dialog[data-cairn] .sanctuary__top .hud-button { padding: .15rem .35rem; }
+  #sanctuary-dialog[data-cairn] .cairn-view { grid-area: 2 / 1; }
+  #sanctuary-dialog[data-cairn] .sanctuary__stations { grid-area: 3 / 1; }
+  #sanctuary-dialog[data-cairn] .sanctuary__layout .arrival,
+  #sanctuary-dialog[data-cairn] .rite { grid-area: 4 / 1; }
+  #sanctuary-dialog[data-cairn] .sanctuary__layout > .hint-dock { grid-area: 5 / 1; max-height: 15dvh; }
+  #sanctuary-dialog[data-cairn] .sanctuary__foot { grid-area: 6 / 1; }
+  #sanctuary-dialog[data-cairn] .sanctuary__foot #set-out { min-height: var(--tap); padding: .38rem; }
+  [data-cairn] .cairn-projects:not([hidden]) { display: flex; align-items: center; padding-top: .5rem; }
+  [data-cairn] .cairn-projects button { flex: 1; }
+  [data-cairn] .cairn-projects > span { max-width: 8em; }
+  #sanctuary-dialog[data-cairn] .arrival__actions { margin: 0; }
+  [data-cairn] .arrival .report-tile { padding: .25rem .45rem; }
+  #sanctuary-dialog[data-cairn][data-view="station"] .sanctuary {
+    grid-template-rows: min(26dvh, 58vw) minmax(0, 1fr);
+    row-gap: 0;
+  }
+  #sanctuary-dialog[data-cairn][data-view="station"] .cairn-view { grid-area: 1 / 1; }
+  #sanctuary-dialog[data-cairn] .station-panel { grid-area: 2 / 1; }
+  #sanctuary-dialog[data-cairn] .station-nav { position: static; width: 100%; height: var(--tap); }
+  [data-cairn] .station-panel .station-panel__head { padding: .5rem; }
+  [data-cairn] .station-panel .station-panel__body { padding: .6rem; }
+  [data-cairn] .station-panel .station-panel__stores { gap: .1rem; flex-wrap: wrap; }
+  [data-cairn] .station-panel .station-panel__stores .chip { padding: .08rem; }
+}
+@media (orientation: portrait) and (max-height: 710px) {
+  #sanctuary-dialog[data-cairn] .sanctuary { grid-template-rows: auto 27dvh var(--dock) minmax(0, 1fr) auto auto; }
+  #sanctuary-dialog[data-cairn] { --gutter: .45rem; --breath: .35rem; --dock: 3rem; }
+  #sanctuary-dialog[data-cairn][data-view="station"] .sanctuary { grid-template-rows: 20dvh minmax(0, 1fr); }
+}
+
+/* Keep all material counts on one line beside Back where space allows.
+   The balance retains its accessible label and the same icon as the prices. */
+@media (max-height: 480px), (max-width: 440px) {
+  [data-cairn]:is([data-open="workbench"], [data-open="armoury"]) #station-stores { gap: .2rem; }
+  [data-cairn]:is([data-open="workbench"], [data-open="armoury"]) #station-stores .sanctuary-chip {
+    font-size: 0;
+    gap: .2rem;
+    padding-inline: .25rem;
+  }
+  [data-cairn] #station-stores .sanctuary-chip > * { font-size: var(--fs-xs); }
+  [data-cairn] #station-stores .chip { padding-inline: .15rem; }
+}
+
+/* The selected miniature already names the building. Keep the cost and
+   Build action together on short phones, even after rotating the screen. */
+@media (max-height: 480px), (orientation: portrait) and (max-height: 630px) {
+  [data-cairn] #build-heading, [data-cairn] #build-list .pack-row__name { display: none; }
+  [data-cairn] #cairn-sites { margin-block: .1rem .45rem; gap: .4rem; }
+  [data-cairn] #cairn-sites button { padding-block: .05rem .3rem; }
+  [data-cairn] #cairn-sites button svg { height: 2.15rem; }
+  [data-cairn] #build-list .pack-row[data-preview] { gap: .5rem; }
+  [data-cairn] #build-list .pack-row__text { gap: .35rem; }
+  [data-cairn] #build-list .pack-row__detail { font-size: var(--fs-s); }
+}
+@media (orientation: portrait) and (max-height: 630px) {
+  #sanctuary-dialog[data-cairn] .station-panel .station-panel__back { padding-inline: .3rem; font-size: var(--fs-xs); }
+  [data-cairn] .station-panel .station-panel__head { gap: .25rem; }
+  [data-cairn] #workshop-build:not([hidden]) { display: flex; flex-direction: column; }
+  [data-cairn] #workshop-build .world-dialog__note { order: 1; }
+}

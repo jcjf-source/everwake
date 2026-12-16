@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="css/pack.css">
   <link rel="stylesheet" href="css/log.css">
   <link rel="stylesheet" href="css/sanctuary.css">
+  <link rel="stylesheet" href="css/cairn.css">
   <link rel="stylesheet" href="css/title.css">
   <link rel="stylesheet" href="css/wanderer.css">
   <link rel="stylesheet" href="css/loot.css">
@@ -276,6 +277,7 @@
           <span id="turn-chip" class="wake-bar__turn" aria-hidden="true"><span id="depth-pips" class="wake-bar__depth" hidden></span><span id="turn-count"></span></span>
         </div>
         <p id="weather-line" class="wake-bar__weather" hidden></p>
+        <p id="home-bonus" class="wake-bar__bonus" hidden></p>
       </section>
       <p id="selection-readout" class="hud-readout" aria-live="polite"></p>
     </div>
@@ -617,11 +619,24 @@
 
   <dialog id="sanctuary-dialog" class="world-dialog sanctuary-dialog" aria-labelledby="report-title"
           aria-describedby="arrival-line" data-view="stones">
-    <!-- The sanctuary as a place (Sanctuary A): the standing stones fill the screen and each station is tapped
-         to open it at the side; the arrival card says how the expedition went, the hearth has the full report. -->
+    <!-- Both views use the same stations, report and return sequence. Keep the painted scene
+         available while the model loads and on devices without a working WebGL context. -->
     <div class="sanctuary">
       <div class="sanctuary__world">
         <svg id="sanctuary-scene" class="sanctuary__scene" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" role="img" aria-label="The sanctuary: standing stones at dusk"></svg>
+      </div>
+      <div class="cairn-view">
+        <canvas id="sanctuary-model" role="img" aria-label="The Cairn"></canvas>
+        <span id="cairn-tip" aria-hidden="true" hidden></span>
+        <button type="button" id="cairn-reset" hidden class="hud-button hud-button--small">Reset view</button>
+      </div>
+      <div class="cairn-name" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor">
+          <circle cx="24" cy="24" r="12"/><circle cx="24" cy="24" r="7"/>
+          <path d="M24 1l3 15 13-8-8 13 15 3-15 3 8 13-13-8-3 15-3-15-13 8 8-13-15-3 15-3-8-13 13 8z"/>
+          <path d="M24 13l3 11-3 11-3-11z" fill="currentColor"/>
+        </svg>
+        <div><span>Sanctuary</span>The Cairn</div>
       </div>
       <div class="sanctuary__layout">
         <div class="sanctuary__top">
@@ -635,7 +650,9 @@
         <section id="sanctuary-arrival" class="arrival" aria-labelledby="report-title">
           <p id="report-kicker" class="arrival__kicker"></p>
           <h2 id="report-title" class="arrival__title"></h2>
+          <div id="cairn-objective" class="cairn-objective"></div>
           <p id="arrival-voice" class="arrival__voice"></p>
+          <p id="arrival-yield" class="arrival__yield" hidden></p>
           <p id="arrival-line" class="arrival__line"></p>
           <ul id="arrival-tiles" class="report-tiles arrival__tiles" aria-label="The expedition in numbers"></ul>
           <button type="button" id="arrival-saga" class="saga-strip" aria-controls="panel-gate">
@@ -646,6 +663,7 @@
             <span id="arrival-go-text" class="arrival__guide-text"></span>
             <span class="arrival__guide-arrow" aria-hidden="true">→</span>
           </button>
+          <div id="cairn-projects" class="cairn-projects" role="group" aria-label="Permanent buildings" hidden></div>
           <div class="arrival__actions">
             <button type="button" id="arrival-dismiss" class="hud-button hud-button--primary hud-button--small">Continue</button>
             <button type="button" id="arrival-report" class="hud-button hud-button--small" aria-controls="panel-report">Full report</button>
@@ -713,31 +731,51 @@
             <p id="report-insight" class="report-insight"></p>
           </section>
           <section id="panel-insight" class="station-panel__part" data-station="stone" hidden>
-            <h3 class="pack-heading">Upgrades</h3>
-            <ul id="upgrade-list" class="pack-list upgrade-list" aria-label="Upgrades"></ul>
-            <h3 class="pack-heading">Requisitions</h3>
-            <ul id="requisition-list" class="pack-list" aria-label="Sanctuary requisitions"></ul>
-            <p class="world-dialog__note">Insight is earned by finding and exploring places, reading lore, studying anomalies and reaching deeper tiers. Upgrades last for good; requisitions can be taken whenever you have insight to spare.</p>
+            <div id="insight-upgrades" data-section="Upgrades">
+              <h3 class="pack-heading">Permanent upgrades</h3>
+              <ul id="upgrade-list" class="pack-list upgrade-list" aria-label="Upgrades"></ul>
+            </div>
+            <div id="insight-requisitions" data-section="Requisitions">
+              <h3 class="pack-heading">Repeatable requisitions</h3>
+              <ul id="requisition-list" class="pack-list" aria-label="Sanctuary requisitions"></ul>
+              <p class="world-dialog__note">Spend spare insight here as often as you need. Each purchase draws from the same balance as permanent upgrades.</p>
+            </div>
           </section>
           <section id="panel-workshop" class="station-panel__part" data-station="workbench" hidden>
-            <p id="workshop-tools" class="station-panel__built"></p>
-            <h3 id="workshop-heading" class="pack-heading">Research and study</h3>
-            <ul id="research-list" class="pack-list pack-list--grid" aria-labelledby="workshop-heading"></ul>
-            <p class="world-dialog__note">Research takes what you brought home and gives tools and gains for good, from your next expedition.</p>
-            <h3 id="prepare-heading" class="pack-heading">Craft for the pouch</h3>
-            <ul id="craft-list" class="pack-list pack-list--grid craft-list" aria-labelledby="prepare-heading"></ul>
-            <p class="world-dialog__note">Crafting takes materials from your pack and puts a fresh card in your pouch.</p>
+            <div id="workshop-research" data-section="Research">
+              <p id="workshop-tools" class="station-panel__built"></p>
+              <h3 id="workshop-heading" class="pack-heading">Research and study</h3>
+              <ul id="research-list" class="pack-list" aria-labelledby="workshop-heading"></ul>
+              <p class="world-dialog__note">Research takes what you brought home and gives tools and gains for good, from your next expedition.</p>
+            </div>
+            <div id="workshop-build" data-section="Build">
+              <h3 id="build-heading" class="pack-heading">Sanctuary buildings</h3>
+              <div id="cairn-sites" class="cairn-projects" role="group" aria-label="Preview a building"></div>
+              <p class="world-dialog__note">Build once. Bring your findings home safely to earn these bonuses on each return. Lore is kept.</p>
+              <ul id="build-list" class="pack-list" aria-labelledby="build-heading"></ul>
+            </div>
+            <div id="workshop-craft" data-section="Craft">
+              <h3 id="prepare-heading" class="pack-heading">Craft for the pouch</h3>
+              <ul id="craft-list" class="pack-list" aria-labelledby="prepare-heading"></ul>
+              <p class="world-dialog__note">Crafting takes materials from your pack and puts a fresh card in your pouch.</p>
+            </div>
           </section>
           <section id="panel-prepare" class="station-panel__part" data-station="armoury" hidden>
-            <h3 id="armory-heading" class="pack-heading">Gear and relics</h3>
-            <ul id="armory-list" class="pack-list" aria-labelledby="armory-heading"></ul>
-            <p class="world-dialog__note">Equip spare gear, slot relics, salvage spares for materials and insight, or temper what you wear: tempering strengthens one of its bonuses or adds a new one.</p>
-            <h3 id="sanctuary-pouch-heading" class="pack-heading">Pouch</h3>
-            <ul id="sanctuary-pouch" class="pack-list" aria-labelledby="sanctuary-pouch-heading"></ul>
-            <h3 id="mastery-heading" class="pack-heading">Mastered</h3>
-            <ul id="mastery-list" class="pack-list" aria-labelledby="mastery-heading"></ul>
-            <p id="mastery-disciplines" class="world-dialog__current"></p>
-            <p class="world-dialog__note">A mastered technique starts in your deck on every expedition, and keeps its hone once it is honed. Forget one and its place is free again, to be earned back by beating a guard.</p>
+            <div id="prepare-gear" data-section="Gear">
+              <h3 id="armory-heading" class="pack-heading">Gear and relics</h3>
+              <ul id="armory-list" class="pack-list" aria-labelledby="armory-heading"></ul>
+              <p class="world-dialog__note">Temper worn gear to improve its bonuses. Salvaging destroys a spare and returns the materials shown.</p>
+            </div>
+            <div id="prepare-pouch" data-section="Pouch">
+              <h3 id="sanctuary-pouch-heading" class="pack-heading">Pouch</h3>
+              <ul id="sanctuary-pouch" class="pack-list" aria-labelledby="sanctuary-pouch-heading"></ul>
+            </div>
+            <div id="prepare-mastery" data-section="Mastery">
+              <h3 id="mastery-heading" class="pack-heading">Mastered</h3>
+              <ul id="mastery-list" class="pack-list" aria-labelledby="mastery-heading"></ul>
+              <p id="mastery-disciplines" class="world-dialog__current"></p>
+              <p class="world-dialog__note">A mastered technique starts in your deck on every expedition, and keeps its hone once it is honed. Forget one and its place is free again, to be earned back by beating a guard.</p>
+            </div>
           </section>
           <section id="panel-wanderer" class="station-panel__part" data-station="tent" hidden>
             <div id="sanctuary-wanderer"></div>

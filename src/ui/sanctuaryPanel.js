@@ -18,10 +18,11 @@
  * holds:
  *  - the hearth: the full report (tiles, highlights, rows, the Ledger);
  *  - the insight stone: the upgrades to learn with insight, and requisitions;
- *  - the workbench: the tools built, every research project and study, and
- *    crafting cards for the pouch from blueprints (G13);
+ *  - the workbench: research, studies, permanent buildings and crafting
+ *    cards for the pouch from blueprints (G13);
  *  - the armoury: gear, relics, tempering and salvage, the pouch with a Drop
- *    button per card, and the techniques mastered, each with a Forget button
+ *    button per card, and the techniques mastered, each with a choice of
+ *    Hone (where possible) and Forget
  *    (pressed twice: once to arm it, which says what it does, and again);
  *  - the tent: the wanderer picker (ui/wandererPicker.js);
  *  - the gate: open leads, where to set out from (W09), and Set out.
@@ -36,9 +37,10 @@
  * that station. Opening a station or setting out at any point settles the
  * rite at once: nothing is ever waited for.
  *
- * Stations come one at a time: none on the first return (the stone and its
- * insight are enough to learn), then one a visit, the armoury first when
- * there is gear to see to. A station not yet uncovered lies in shadow.
+ * The first visit teaches the Insight stone. As soon as the player can
+ * afford a building the Workbench opens, even on this first return.
+ * Otherwise the rite reveals one station per later visit, favouring the
+ * Armoury when there is gear to see to.
  *
  * Between expeditions nothing can happen in the world, so the dialog cannot
  * be dismissed. Every action re-renders in place and keeps focus on the
@@ -53,21 +55,23 @@
 import {
   reportTitle, reportSummary, reportTiles, reportDetails, reportKicker, reportHighlights, reportBests, describeInsight, describeBalance, upgradeRow, setOutText, startRow,
 } from './expeditionText.js';
-import { sanctuarySceneMarkup, STATIONS, VIEW } from '../render/sanctuaryScene.js';
-import { arrivalLine, arrivalTiles, waitingCard, homeCard, stationName, stationStatus, storesOf, sceneLabel, RITE } from './sanctuaryText.js';
+import { sanctuarySceneMarkup, projectArt, STATIONS, VIEW } from '../render/sanctuaryScene.js';
+import { arrivalLine, arrivalRewards, arrivalTiles, waitingCard, homeCard, stationName, stationStatus, storesOf, sceneLabel, RITE } from './sanctuaryText.js';
 import { sagaStrip, kindleCard, kindleMany, roadAhead, roadHeading, arrivalVoice, nextStep, stoneName, STONES, candleCard, candleMany, candleTip, candleCount } from './sagaText.js';
-import { toolDef } from '../data/research.js';
+import { toolDef, projectDef } from '../data/research.js';
+import { makeCairn } from '../render/cairn/controller.js';
+import { cairnVisit } from '../render/cairn/visit.js';
 import { craftRow } from './craftText.js';
 import { describePouchHeading, pouchRows, describeMasteryHeading, masteryRows, describeForgetArmed, describeDisciplines, NO_MASTERY } from './pouchText.js';
 import { projectRow, studyRow, describeTools } from './researchText.js';
 import { createWandererPicker } from './wandererPicker.js';
 import { SLOT_NAMES, bonusText, rarityWord, weaponBar } from './itemText.js';
 import { relicDef } from '../data/relics.js';
-import { rarityOf } from '../data/items.js';
+import { rarityOf, slotOf } from '../data/items.js';
 import { TEMPER_COST } from '../systems/sanctuaryPrep.js';
 import { catchText } from './relicText.js';
-import { chipRow, chipNode, glyphNode } from './glyphs.js';
-import { itemIcon } from './iconArt.js';
+import { chipRow, chipNode, glyphNode, costChip } from './glyphs.js';
+import { itemIcon, relicIcon } from './iconArt.js';
 
 /** The tiles' icons: line drawings on a 24-unit square, by the name `reportTiles` gives. */
 const ICONS = Object.freeze({
@@ -99,10 +103,29 @@ function iconOf(name) {
 const COUNT_MS = 750;
 const TILE_GAP_MS = 80;
 
-/** A Pack-style row: a name, detail lines, an optional note, and one button. */
-function makeRow({ key, name, details, note, button, headline = null, glyph = null, chips = null, flavour = null, rarity = null, chipsLabel = '', second = null }) {
+/** A filled diamond for each earned rank. The name gives the same count in text. */
+function rankMarks(level, max) {
+  const marks = document.createElement('span');
+  marks.className = 'rank-marks';
+  marks.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < max; i++) {
+    const mark = document.createElement('i');
+    if (i < level) mark.className = 'earned';
+    marks.append(mark);
+  }
+  return marks;
+}
+
+function makeRow({ key, name, details, note, button, headline = null, glyph = null, chips = null, flavour = null, rarity = null, chipsLabel = '', second = null, art, preview, rank }) {
   const li = document.createElement('li');
   li.className = 'pack-row upgrade-row';
+  li.dataset.action = key.split(':')[0];
+  if (art) {
+    const icon = document.createElement('span');
+    icon.className = 'gear-art';
+    icon.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${art}</svg>`;
+    li.append(icon);
+  }
   if (rarity) li.dataset.rarity = rarity; // a piece of gear: its name in its rarity's colour (css/main.css)
   const text = document.createElement('span');
   text.className = 'pack-row__text';
@@ -111,6 +134,7 @@ function makeRow({ key, name, details, note, button, headline = null, glyph = nu
   const n = document.createElement('span');
   n.className = headline ? 'pack-row__name pack-row__name--small' : 'pack-row__name';
   n.textContent = name;
+  if (rank) n.append(rankMarks(rank.level, rank.max));
   text.append(n);
   if (chips?.length) {
     const row = chipRow(chips.map((c) => ({ ...c, icon: c.item ? itemIcon(c.item) : undefined })), 'chips pack-row__chips');
@@ -125,6 +149,12 @@ function makeRow({ key, name, details, note, button, headline = null, glyph = nu
     el.textContent = d;
     text.append(el);
   }
+  if (preview) {
+    const line = document.createElement('span');
+    line.className = 'gear-preview';
+    line.textContent = preview;
+    text.append(line);
+  }
   li.append(text);
   if (note) {
     const el = document.createElement('span');
@@ -135,6 +165,7 @@ function makeRow({ key, name, details, note, button, headline = null, glyph = nu
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'hud-button hud-button--small pack-button';
+  if (!button.disabled && /^(temper|research|craft|req|equip|hone):/.test(key)) btn.classList.add('hud-button--primary');
   btn.dataset.key = key;
   btn.textContent = button.text;
   if (button.price !== undefined) btn.append(priceOf(button.price, button.short));
@@ -179,13 +210,20 @@ function headlineOf(text, glyph) {
  * @param {{ dialog: HTMLDialogElement, title: HTMLElement, summary: HTMLElement, rows: HTMLElement,
  *   insight: HTMLElement, balance: HTMLElement, upgrades: HTMLElement, message: HTMLElement,
  *   setOut: HTMLButtonElement, crafts: HTMLElement, pouch: HTMLElement, pouchHeading: HTMLElement,
+ *   research: HTMLElement, buildings: HTMLElement, requisitions: HTMLElement, armory: HTMLElement, mastery: HTMLElement,
  *   starts: HTMLElement, startsHeading: HTMLElement, leads?: HTMLElement, leadsHeading?: HTMLElement }} el
  * @param {{
  *   view: () => { report: object, insight: number, upgrades: object[], next: number,
+ *     research: object, buildings: string[], tools: string[], requisitions: object[], armory: object, mastery: object,
  *     crafts: object[], pouch: { id: string, charges: number }[], capacity: number,
  *     starts: { at: { q: number, r: number }, name: string, tier: string, distance: number }[],
  *     leads?: { title: string, text: string }[] },
  *   onBuy: (id: string) => string,
+ *   onResearch: (id: string) => string,
+ *   onStudy: (target: object) => string,
+ *   onRequisition: (id: string, technique?: string) => string,
+ *   onArmory: (kind: string, args: string[]) => string,
+ *   onForget: (id: string) => string,
  *   onCraft: (id: string) => string,
  *   onDrop: (index: number, card: string) => string,
  *   onSetOut: (from: { q: number, r: number } | null) => void,
@@ -196,7 +234,17 @@ function headlineOf(text, glyph) {
 export function createSanctuaryPanel(el, handlers) {
   const motion = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const picker = el.wanderer && handlers.wanderer
-    ? createWandererPicker(el.wanderer, { idPrefix: 'sanctuary-wanderer', choice: handlers.wanderer.choice, onChoose: handlers.wanderer.onChoose, locked: handlers.wanderer.locked })
+    ? createWandererPicker(el.wanderer, {
+      idPrefix: 'sanctuary-wanderer', choice: handlers.wanderer.choice, locked: handlers.wanderer.locked,
+      onChoose(choice) {
+        const result = handlers.wanderer.onChoose(choice);
+        if (result.ok) {
+          portrait = true;
+          syncModel(handlers.view());
+        }
+        return result;
+      },
+    })
     : null;
   let counting = 0;
   /** Where focus goes when the button pressed is gone: Back in an open station, else Set out. */
@@ -271,7 +319,7 @@ export function createSanctuaryPanel(el, handlers) {
     if (!into) return;
     const bests = reportBests(r, earlier);
     const all = reportTiles(r, earlier);
-    into.replaceChildren(...(pick ? pick(all, bests) : all).map((t, i) => {
+    into.replaceChildren(...(pick ? pick(all, bests, r) : all).map((t, i) => {
       const li = document.createElement('li');
       li.className = 'report-tile';
       li.dataset.key = t.key;
@@ -339,12 +387,69 @@ export function createSanctuaryPanel(el, handlers) {
     b.setAttribute('aria-expanded', 'false');
   }
   let open = null;
-  function openStation(id, { focus = true } = {}) {
+  let selectedPlot = null;
+  let selectedTool = null;
+  let portrait = false;
+  const cairnLabels = new Map();
+  const cairn = el.canvas && makeCairn({
+    canvas: el.canvas, dialog: el.dialog, tip: el.cairnTip, quality: handlers.quality, reset: el.resetView,
+    activate({ station, prop, portrait, upgrade }) {
+      if (prop) return openProject(prop);
+      if (upgrade) choices.set(el.upgrades.closest('[data-station]'), el.upgrades.closest('[data-section]'));
+      openStation(station, { seated: portrait });
+      if (upgrade) {
+        const selector = `button[data-upgrade="${upgrade}"]`;
+        el.upgrades.querySelector(selector)?.closest('li')?.scrollIntoView({ block: 'nearest' });
+        flashRow(el.upgrades, selector);
+      }
+    },
+    label({ station, prop, portrait, stone, country, upgrade }) {
+      if (portrait) return 'Wanderer';
+      return cairnLabels.get(stone ?? country ?? upgrade) ?? projectDef(prop)?.name ?? stationName(station);
+    },
+    highlight(id) {
+      for (const b of buttons) b.classList.toggle('is-pointed', id === b.dataset.station);
+      for (const [key, link] of shortcuts) link.classList.toggle('is-pointed', id === key);
+    },
+  });
+
+  // Preview a site without spending anything. Only the existing Build action
+  // changes the game. Read the same visit, including the timing of the rite.
+  function syncModel(v, { uncover = null, cue = null } = {}) {
+    if (!cairn) return;
+    const shown = buttons.filter((b) => !b.hidden || b.dataset.station === uncover).map((b) => b.dataset.station);
+    const page = open === 'workbench' ? choices.get(el.buildings.closest('[data-station]'))?.id : null;
+    const building = page === 'workshop-build';
+    if (building && !selectedPlot) {
+      const proposals = v.research.projects.filter((p) => p.def.building);
+      selectedPlot = (proposals.find((p) => p.check.ok) ?? proposals.find((p) => !p.level) ?? proposals[0])?.id;
+    }
+    for (const site of el.sites.querySelectorAll('[data-site]')) {
+      site.setAttribute('aria-pressed', String(site.dataset.site === selectedPlot));
+    }
+    for (const row of el.buildings.children) row.toggleAttribute('data-preview', row.dataset.plot === selectedPlot);
+    el.canvas.setAttribute('aria-label', `${el.scene.getAttribute('aria-label') ?? 'The Cairn'}. Drag to turn or use the station buttons.`);
+    cairnLabels.clear();
+    for (const s of v.saga ?? []) {
+      const lit = s.lit && !pendingStones.includes(s.id);
+      cairnLabels.set(s.id, `${stoneName(s.id)} · ${lit ? 'Lit' : STONES[s.id].deed}`);
+    }
+    for (const c of v.candles ?? []) cairnLabels.set(c.country, candleTip(c.lord, c.land));
+    for (const u of v.upgrades) cairnLabels.set(u.id, `${u.def.name} · ${u.level} of ${u.max}`);
+    cairn.update(cairnVisit(v, {
+      stage, open, shown, pendingStones, pendingCandles, portrait, cue, look: handlers.wanderer?.choice(),
+      project: building ? selectedPlot : page === 'workshop-research' ? selectedTool : null,
+    }));
+  }
+  let pendingSalvage = null;
+  function openStation(id, { focus = true, seated = false } = {}) {
     if (!STATIONS[id]) return;
     settleVisit();
     if (buttons.find((b) => b.dataset.station === id)?.hidden) return;
     if (fresh === id) fresh = null;
     open = id;
+    portrait = seated;
+    pendingSalvage = null;
     if (id !== 'armoury' && armed !== null) armed = null;
     el.message.textContent = '';
     el.dialog.dataset.view = 'station';
@@ -366,6 +471,7 @@ export function createSanctuaryPanel(el, handlers) {
     if (open === null) return;
     const was = open;
     open = null;
+    pendingSalvage = null;
     armed = null;
     el.dialog.dataset.view = 'stones';
     delete el.dialog.dataset.open;
@@ -376,9 +482,108 @@ export function createSanctuaryPanel(el, handlers) {
     (btn ?? fallback()).focus();
   }
   for (const b of buttons) b.addEventListener('click', () => openStation(b.dataset.station));
+  // Mirror the available stations so a player can spend, compare and change
+  // equipment without closing the panel between every decision.
+  const nav = document.createElement('nav');
+  nav.className = 'station-nav';
+  nav.setAttribute('aria-label', 'Sanctuary stations');
+  const shortcuts = new Map();
+  for (const b of buttons) {
+    const id = b.dataset.station;
+    const caption = document.createElement('span');
+    caption.className = 'cairn-caption';
+    caption.textContent = { tent: 'Wanderer', stone: 'Insight', gate: 'Gate' }[id] ?? stationName(id);
+    caption.dataset.short = { tent: 'Tent', workbench: 'Bench' }[id] ?? caption.textContent;
+    b.append(caption);
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.dataset.shortcut = id;
+    link.setAttribute('aria-controls', b.getAttribute('aria-controls'));
+    const name = document.createElement('span');
+    name.className = 'station__text';
+    name.textContent = stationName(id);
+    link.append(b.querySelector('.station__icon').cloneNode(true), name, caption.cloneNode(true));
+    link.setAttribute('aria-label', stationName(id));
+    link.addEventListener('click', () => openStation(id, { focus: false }));
+    for (const control of [link, b]) {
+      control.addEventListener('mouseenter', () => cairn?.focus(id));
+      control.addEventListener('mouseleave', () => cairn?.focus(null));
+      control.addEventListener('focus', () => cairn?.focus(id));
+      control.addEventListener('blur', () => cairn?.focus(null));
+    }
+    shortcuts.set(id, link);
+    nav.append(link);
+  }
+  el.stationBody.before(nav);
+
+  // Keep the section controls above the scrolling list. Returning to a
+  // station during this visit restores the section the player was using.
+  const sections = document.createElement('div');
+  sections.className = 'station-sections';
+  sections.setAttribute('role', 'group');
+  const choices = new Map();
+  el.stationBody.before(sections);
+  function showSection(part, chosen) {
+    choices.set(part, chosen);
+    for (const page of part.querySelectorAll('[data-section]')) page.hidden = page !== chosen;
+    for (const button of sections.children) {
+      button.setAttribute('aria-pressed', String(button.getAttribute('aria-controls') === chosen.id));
+    }
+  }
+  function renderSections() {
+    const part = parts.find((p) => p.dataset.station === open);
+    const pages = [...(part?.querySelectorAll('[data-section]') ?? [])];
+    sections.hidden = !pages.length;
+    if (!pages.length) return;
+    sections.setAttribute('aria-label', stationName(open));
+    // Count improvements. Equipping, forgetting and discarding are always
+    // possible in a full pack and should never draw attention as upgrades.
+    const available = (page) => open === 'armoury'
+      ? page.querySelectorAll('button[data-key^="temper:"]:enabled, button[data-key^="hone:"]:enabled').length
+      : page.querySelectorAll('li:has(button:enabled)').length;
+    sections.replaceChildren(...pages.map((page) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-controls', page.id);
+      button.textContent = page.dataset.section;
+      const count = available(page);
+      if (count) {
+        const badge = document.createElement('span');
+        badge.textContent = String(count);
+        badge.setAttribute('aria-label', `${count} available`);
+        button.append(badge);
+      }
+      button.addEventListener('click', () => {
+        selectedTool = null;
+        showSection(part, page);
+        syncModel(handlers.view());
+        el.stationBody.scrollTop = 0;
+        el.message.textContent = '';
+      });
+      return button;
+    }));
+    const first = pages.find(available) ?? pages[0];
+    showSection(part, choices.get(part) ?? first);
+  }
   el.back.addEventListener('click', closeStation);
+  function openProject(id) {
+    const project = projectDef(id);
+    if (!project || !buttons.some((b) => b.dataset.station === 'workbench' && !b.hidden)) return;
+    const part = parts.find((p) => p.dataset.station === 'workbench');
+    const page = part.querySelector(project.building ? '#workshop-build' : '#workshop-research');
+    if (project.building) selectedPlot = id;
+    else selectedTool = id;
+    choices.set(part, page);
+    openStation('workbench');
+    if (!project.building || !el.dialog.hasAttribute('data-cairn')) {
+      page.querySelector(`[data-key="research:${id}"]`)?.closest('li')?.scrollIntoView({ block: 'nearest' });
+    }
+  }
   // Tapping a station drawn in the scene opens it too (its button is the way for the keyboard).
   el.scene.addEventListener('click', (e) => {
+    // A finished project opens its own page at the bench.
+    const prop = e.target.closest?.('[data-tool], [data-building]');
+    if (prop) return openProject(prop.dataset.building ?? prop.dataset.tool);
     // A stone's mark: the road ahead is at the gate.
     if (e.target.closest?.('[data-stone]')) { openStation('gate'); return; }
     // A lord's candle: the hunts are told at the hearth, in the report.
@@ -394,7 +599,7 @@ export function createSanctuaryPanel(el, handlers) {
       el.dialog.style.setProperty('--py', `${py.toFixed(1)}px`);
     };
     el.dialog.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse' || open) return;
+      if (e.pointerType !== 'mouse' || open || el.dialog.hasAttribute('data-cairn')) return;
       const nx = (e.clientX / Math.max(1, globalThis.innerWidth)) * 2 - 1;
       const ny = (e.clientY / Math.max(1, globalThis.innerHeight)) * 2 - 1;
       setShift(-nx * 7, -ny * 4.5);
@@ -419,7 +624,16 @@ export function createSanctuaryPanel(el, handlers) {
   el.arrivalReport?.addEventListener('click', () => openStation('hearth'));
   el.arrivalDismiss?.addEventListener('click', () => { runRite(); });
   el.saga?.addEventListener('click', () => openStation('gate'));
-  el.go?.addEventListener('click', () => openStation(guide?.station ?? 'gate'));
+  el.go?.addEventListener('click', () => {
+    const id = guide?.station ?? 'gate';
+    const { ready } = stationNeeds(handlers.view());
+    const page = id === 'workbench' && ready.build ? 'Build'
+      : id === 'armoury' && !ready.temper && ready.hone ? 'Mastery' : null;
+    const part = parts.find((p) => p.dataset.station === id);
+    if (page) choices.set(part, part.querySelector(`[data-section="${page}"]`));
+    else choices.delete(part);
+    openStation(id);
+  });
 
   // ---------------------------------------------------------------- coming home: arrival, rite, home
   /** Where the visit stands: 'arrival' (the card, with Continue), 'rite' (the place answers) or 'home'. */
@@ -460,15 +674,17 @@ export function createSanctuaryPanel(el, handlers) {
       : (v.requisitions ?? []).filter((q) => q.check?.ok).length;
     const ready = {
       learn,
-      research: (v.research?.projects ?? []).filter((p) => p.check?.ok).length
+      build: (v.research?.projects ?? []).filter((p) => p.def.building && p.check?.ok).length,
+      research: (v.research?.projects ?? []).filter((p) => !p.def.building && p.check?.ok).length
         + (v.research?.studies ?? []).filter((s) => s.check?.ok).length,
       craft: (v.crafts ?? []).filter((c) => c.check?.ok).length,
       temper: (v.armory?.worn ?? []).filter((w) => w.temper?.ok).length,
+      hone: (v.mastery?.mastered ?? []).filter((m) => m.hone?.shortfall === 0).length,
     };
     const gear = (v.armory?.carried ?? []).length + (v.armory?.relics ?? []).length + (v.hearts?.rows ?? []).filter((r) => r.owned).length;
     const needed = {
-      workbench: ready.research + ready.craft > 0 || v.next >= 3,
-      armoury: ready.temper > 0 || gear > 0 || v.next >= 3,
+      workbench: ready.build + ready.research + ready.craft > 0 || v.next >= 3,
+      armoury: ready.temper + ready.hone > 0 || gear > 0 || v.next >= 3,
     };
     return { ready, gear, needed };
   }
@@ -485,11 +701,12 @@ export function createSanctuaryPanel(el, handlers) {
     if (pendingBank > 0) shownInsight = Math.max(0, v.insight - pendingBank);
     pendingReveal = null;
     if (seen && !seen.showAll) {
-      const { needed, gear } = stationNeeds(v);
+      const { ready, needed, gear } = stationNeeds(v);
       const waiting = (gear > 0 ? ['armoury', 'workbench'] : ['workbench', 'armoury']).filter((id) => needed[id] && !seen.has(`tab:${SEEN_KEY[id]}`));
-      // The first return of all shows the stone alone: its insight is enough to learn at once.
+      // The stone leads on a first return unless the player can already build.
       const firstOfAll = !!v.report && (v.earlier ?? []).length === 0;
-      if (!firstOfAll) pendingReveal = waiting[0] ?? null;
+      if (ready.build && waiting.includes('workbench')) pendingReveal = 'workbench';
+      else if (!firstOfAll) pendingReveal = waiting[0] ?? null;
     }
     setStage(v.report ? 'arrival' : 'home');
   }
@@ -516,9 +733,8 @@ export function createSanctuaryPanel(el, handlers) {
     pendingBank = 0;
     shownInsight = null;
   }
-  function uncoverNow() {
-    if (!pendingReveal) return;
-    const id = pendingReveal;
+  function uncoverNow(id = pendingReveal) {
+    if (!id) return;
     pendingReveal = null;
     fresh = id;
     if (seen?.mark(`tab:${SEEN_KEY[id]}`)) {
@@ -527,6 +743,14 @@ export function createSanctuaryPanel(el, handlers) {
       // Its hint says what the rite has just said: only where the rite was cut short does the hint say it.
       if (riteCut) handlers.onNewTab?.(SEEN_KEY[id]);
     }
+  }
+
+  // Requisitions and salvage can supply the last missing materials between
+  // trips. Let the player spend them straight away, including on a first visit.
+  function checkWorkbench() {
+    if (!seen || seen.has('tab:workshop') || !stationNeeds(handlers.view()).ready.build) return;
+    uncoverNow('workbench');
+    el.message.textContent += '. You can now build at the workbench.';
   }
 
   /** Wait `ms`, or less when the player taps (not at all once the rite is cut short). */
@@ -558,8 +782,9 @@ export function createSanctuaryPanel(el, handlers) {
   }
   /** The insight banked rises from the fire into the great stone, and the balance counts up with it. */
   function riseInsight(from, to, ms) {
+    cairn?.bank(ms);
     const layer = el.scene.querySelector('.ss-motes');
-    if (layer && motion) {
+    if (layer && motion && !el.dialog.hasAttribute('data-cairn')) {
       const NS = 'http://www.w3.org/2000/svg';
       layer.replaceChildren();
       for (let i = 0; i < 16; i++) {
@@ -606,6 +831,7 @@ export function createSanctuaryPanel(el, handlers) {
       const n = pendingBank;
       say(RITE.banked(n));
       handlers.onSound?.('riteBank');
+      syncModel(v, { cue: 'bank' });
       riseInsight(Math.max(0, v.insight - n), v.insight, RITE.ms.bank);
       await hold(RITE.ms.bank);
       bankNow(v);
@@ -621,6 +847,7 @@ export function createSanctuaryPanel(el, handlers) {
         for (const id of ids) seen?.mark(stoneKey(v, id));
         pendingStones = pendingStones.filter((id) => !ids.includes(id));
         renderSaga(v);
+        syncModel(v, { cue: ids.length === 1 ? ids[0] : null });
         await hold(RITE.ms.stone);
       }
     }
@@ -639,6 +866,7 @@ export function createSanctuaryPanel(el, handlers) {
         }
         pendingCandles = pendingCandles.filter((c) => !countries.includes(c));
         renderSaga(v);
+        syncModel(v, { cue: 'candle' });
         await hold(RITE.ms.stone);
       }
     }
@@ -646,6 +874,7 @@ export function createSanctuaryPanel(el, handlers) {
       const id = pendingReveal;
       say(RITE.uncovered(id));
       handlers.onSound?.('uncover');
+      syncModel(v, { uncover: id, cue: id });
       el.scene.querySelector(`.ss-shade[data-shade="${id}"]`)?.classList.remove('is-down');
       await hold(RITE.ms.station);
     }
@@ -711,6 +940,7 @@ export function createSanctuaryPanel(el, handlers) {
       const key = btn.dataset.key;
       const id = key.slice('req:'.length);
       el.message.textContent = handlers.onRequisition?.(id) ?? '';
+      if (id === 'materials') checkWorkbench();
       render();
       flashRow(el.requisitions, `button[data-key="${key}"]`);
       const same = el.requisitions.querySelector(`button[data-key="${key}"]`);
@@ -725,7 +955,17 @@ export function createSanctuaryPanel(el, handlers) {
       const key = btn.dataset.key;
       const parts = key.split(':');
       const kind = parts[0];
+      if (kind === 'salvage' && pendingSalvage !== btn) {
+        pendingSalvage = btn;
+        btn.classList.add('hud-button--danger');
+        btn.textContent = 'Confirm salvage';
+        btn.setAttribute('aria-label', `Confirm ${btn.title}`);
+        el.message.textContent = 'Salvaging destroys this item. Press again to confirm.';
+        return;
+      }
+      pendingSalvage = null;
       el.message.textContent = handlers.onArmory?.(kind, parts.slice(1)) ?? '';
+      if (kind === 'salvage') checkWorkbench();
       render();
       flashRow(el.armory, `button[data-key="${key}"]`);
       const same = el.armory.querySelector(`button[data-key="${key}"]`);
@@ -733,11 +973,20 @@ export function createSanctuaryPanel(el, handlers) {
     });
   }
 
+  el.dialog.addEventListener('click', (e) => {
+    if (!pendingSalvage || pendingSalvage.contains(e.target)) return;
+    pendingSalvage.classList.remove('hud-button--danger');
+    pendingSalvage.textContent = 'Salvage';
+    pendingSalvage.setAttribute('aria-label', pendingSalvage.title);
+    pendingSalvage = null;
+    if (el.message.textContent.startsWith('Salvaging destroys')) el.message.textContent = '';
+  }, true);
+
   // Prepare (G13). Focus stays on the button pressed (for Drop: the one now at the same place),
   // else the first enabled one in the section, else Set out.
   const refocus = (same) => {
-    const next = same && !same.disabled ? same
-      : el.crafts.querySelector('button:not(:disabled)') ?? el.pouch.querySelector('button:not(:disabled)');
+    const list = open === 'armoury' ? el.pouch : el.crafts;
+    const next = same && !same.disabled ? same : list.querySelector('button:not(:disabled)');
     (next ?? fallback()).focus();
   };
   el.crafts.addEventListener('click', (e) => {
@@ -765,7 +1014,15 @@ export function createSanctuaryPanel(el, handlers) {
     el.mastery.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-key]');
       if (!btn || btn.disabled) return;
-      const id = btn.dataset.key.slice('forget:'.length);
+      const [action, id] = btn.dataset.key.split(':');
+      if (action === 'hone') {
+        armed = null;
+        el.message.textContent = handlers.onRequisition('honeMastery', id);
+        render();
+        flashRow(el.mastery, `button[data-key="forget:${id}"]`);
+        (el.mastery.querySelector('button[data-key^="hone:"]:enabled') ?? fallback()).focus();
+        return;
+      }
       if (armed !== id) {
         armed = id;
         el.message.textContent = describeForgetArmed(id);
@@ -776,7 +1033,7 @@ export function createSanctuaryPanel(el, handlers) {
       armed = null;
       el.message.textContent = handlers.onForget(id);
       render();
-      (el.mastery.querySelector('button:not(:disabled)') ?? fallback()).focus();
+      (el.mastery.querySelector('button[data-key^="forget:"]:enabled') ?? el.back).focus();
     });
     // Pressing anything else lets the armed Forget go. (By the click's path, not its target: the list has
     // been drawn again by the time the click reaches the dialog, so the button pressed is no longer in it.)
@@ -801,38 +1058,88 @@ export function createSanctuaryPanel(el, handlers) {
       return;
     }
     el.mastery.replaceChildren(...masteryRows(v.mastery, armed).map((r) => makeRow({
-      key: `forget:${r.id}`, name: r.name, details: [r.detail, r.next], note: '', button: r.forget,
+      key: `${r.hone ? 'hone' : 'forget'}:${r.id}`, name: r.name, details: [r.detail, r.next],
+      preview: r.hone?.preview, note: r.hone?.note, button: r.hone ?? r.forget,
+      second: r.hone ? { key: `forget:${r.id}`, ...r.forget } : null,
     })));
   }
 
   // W13: the Workshop (research projects, then studies). Focus as in Prepare.
-  if (el.research) {
-    el.research.addEventListener('click', (e) => {
+  for (const list of [el.research, el.buildings].filter(Boolean)) {
+    list.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-key]');
       if (!btn || btn.disabled) return;
       const key = btn.dataset.key;
       const [kind, id] = key.split(':');
+      if (list === el.buildings) selectedPlot = id;
+      else selectedTool = projectDef(id)?.tool ?? null;
       el.message.textContent = kind === 'research' ? handlers.onResearch(id)
         : handlers.onStudy(kind === 'relic' ? { relic: id } : { sample: id });
       render();
-      flashRow(el.research, `button[data-key="${key}"]`);
-      const same = el.research.querySelector(`button[data-key="${key}"]`);
-      (same && !same.disabled ? same : el.research.querySelector('button:not(:disabled)') ?? fallback()).focus();
+      flashRow(list, `button[data-key="${key}"]`);
+      if (list === el.buildings && el.dialog.hasAttribute('data-cairn')) {
+        el.sites.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+        return;
+      }
+      const same = list.querySelector(`button[data-key="${key}"]`);
+      (same && !same.disabled ? same : list.querySelector('button[data-key]:enabled') ?? fallback()).focus();
     });
+  }
+
+  // The same three miniatures open the bench from home and change the selected
+  // site at the bench. They never call a resource-spending handler.
+  function projectButton(p, atBench) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const t = projectRow(p);
+    button.dataset.state = t.done ? 'built' : p.check.ok ? 'ready' : 'short';
+    button.title = `${p.def.name} · ${t.done ? 'Built' : p.check.ok ? 'Ready to build' : t.note}`;
+    button.setAttribute('aria-label', button.title);
+    button.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${projectArt(p.id)}</svg>`;
+    if (atBench) {
+      button.dataset.site = p.id;
+      button.setAttribute('aria-controls', 'build-list');
+      const name = document.createElement('span');
+      name.textContent = p.def.name;
+      button.append(name);
+      button.addEventListener('click', () => {
+        selectedPlot = p.id;
+        el.message.textContent = '';
+        syncModel(handlers.view());
+      });
+    } else {
+      button.dataset.building = p.id;
+      button.addEventListener('click', () => openProject(p.id));
+    }
+    return button;
   }
 
   function renderResearch(v) {
     if (!el.research || !v.research) return;
     el.tools.textContent = describeTools(v.tools ?? []);
+    const plans = v.research.projects.filter((p) => p.def.building);
+    el.sites?.replaceChildren(...plans.map((p) => projectButton(p, true)));
+    el.buildings?.replaceChildren(...plans.map((p) => {
+      const t = projectRow(p);
+      const row = makeRow({
+        key: `research:${p.id}`, name: p.def.name, details: [t.headline],
+        art: projectArt(p.id), chips: t.chips, flavour: t.about,
+        preview: t.done ? 'Standing at the sanctuary' : '',
+        button: { text: t.button, label: t.label, disabled: !p.check.ok },
+      });
+      row.dataset.state = t.done ? 'built' : p.check.ok ? 'ready' : 'short';
+      row.dataset.plot = p.id;
+      return row;
+    }));
     el.research.replaceChildren(
       // What is done goes last: what can still be made is what you came to see.
-      ...[...v.research.projects].sort((a, b) => Number(a.level >= a.max) - Number(b.level >= b.max)).map((p) => {
+      ...v.research.projects.filter((p) => !p.def.building).sort((a, b) => Number(a.level >= a.max) - Number(b.level >= b.max)).map((p) => {
         const t = projectRow(p);
         return makeRow({
-          // What it opens up, then its costs as chips against what you have (green enough, red short);
-          // how it is made is its flavour, on hover. The button's label says what is missing.
+          // The price and any shortfall are visible. The button names the missing materials too.
           key: `research:${p.id}`, name: t.name, details: [], note: '',
-          headline: t.headline, glyph: 'tool', chips: t.chips, flavour: t.about,
+          headline: t.headline, glyph: p.def.tool ? null : 'tool', art: projectArt(p.id),
+          chips: t.chips, flavour: t.about, rank: p.max > 1 ? p : null,
           button: { text: t.button, label: t.label, disabled: !p.check.ok },
         });
       }),
@@ -855,7 +1162,7 @@ export function createSanctuaryPanel(el, handlers) {
         key: `req:${r.id}`,
         name: r.name,
         details: [r.detail],
-        note: short ? '' : why, // (the price on the button says it)
+        note: short ? `${r.cost - v.insight} short` : why,
         button: { text: 'Take', price: r.cost, short, label: `${r.name} (${r.cost} insight)${why ? ` — ${why}` : ''}`, disabled: !r.check.ok },
       });
     }));
@@ -864,9 +1171,8 @@ export function createSanctuaryPanel(el, handlers) {
   function renderArmory(v) {
     if (!el.armory || !v.armory) return;
     const rows = [];
-    // A cost as the workbench shows one: what it takes, and (what you hold), green where you have it and red where not.
     const have = { insight: v.insight ?? 0, stone: v.stores?.stone ?? 0, wood: v.stores?.wood ?? 0 };
-    const cost = (k, n) => ({ ...(k === 'insight' ? { glyph: 'insight' } : { item: k }), text: `${n} ${k} (${have[k]})`, tone: have[k] >= n ? 'gain' : 'loss' });
+    const cost = (k, n) => costChip(k === 'insight' ? { glyph: 'insight' } : { item: k }, k, n, have[k]);
     const temperChips = [cost('insight', TEMPER_COST.insight), cost('stone', TEMPER_COST.stone), cost('wood', TEMPER_COST.wood)];
     const temperSaid = `${TEMPER_COST.insight} insight, ${TEMPER_COST.stone} stone, ${TEMPER_COST.wood} wood`;
     const what = (item) => [[rarityWord(item), bonusText(item)].filter(Boolean).join(' · ') || 'Plain gear', ...(weaponBar(item) ? [weaponBar(item).text] : [])];
@@ -877,6 +1183,8 @@ export function createSanctuaryPanel(el, handlers) {
         key: `temper:${w.slot}`,
         name: `${SLOT_NAMES[w.slot]}: ${w.def.name}`,
         rarity: rarityOf(w.item),
+        art: itemIcon(w.item),
+        preview: w.preview ? `After tempering · ${bonusText(w.preview)}` : '',
         details: what(w.item),
         chips: maxed ? null : temperChips, chipsLabel: 'Temper',
         note: maxed ? 'fully tempered' : '',
@@ -884,12 +1192,15 @@ export function createSanctuaryPanel(el, handlers) {
       }));
     }
     for (const c of v.armory.carried) {
+      const worn = v.armory.worn.find((w) => w.slot === slotOf(c.item));
       const y = c.salvage.ok ? c.salvage.yield : null;
       const gives = y ? `+${y.wood} wood, +${y.stone} stone, +${y.insight} insight` : '';
       rows.push(makeRow({
         key: `equip:${c.item}`,
         name: `${c.def.name}${c.count > 1 ? ` ×${c.count}` : ''}`,
         rarity: rarityOf(c.item),
+        art: itemIcon(c.item),
+        preview: worn?.item ? `Replaces ${worn.def.name} · ${bonusText(worn.item)}` : 'Empty slot',
         details: what(c.item),
         chips: y ? [{ item: 'wood', text: `+${y.wood} wood`, tone: 'gain' }, { item: 'stone', text: `+${y.stone} stone`, tone: 'gain' }, { glyph: 'insight', text: `+${y.insight} insight`, tone: 'gain' }].filter((ch) => !/^\+0 /.test(ch.text)) : null,
         chipsLabel: 'Salvage gives',
@@ -904,6 +1215,7 @@ export function createSanctuaryPanel(el, handlers) {
       rows.push(makeRow({
         key: `relic:${r.index}:${r.id}:${r.slotted ? '0' : '1'}`,
         name: `Relic: ${def.name}`,
+        art: relicIcon(r.id),
         details: [`${def.upside} Catch: ${catchText(r.id, r.known)}`],
         note: r.slotted ? 'slotted' : '',
         button: {
@@ -919,7 +1231,7 @@ export function createSanctuaryPanel(el, handlers) {
       li.textContent = 'Nothing worn or carried yet. Setting out equips the starting kit.';
       rows.push(li);
     }
-    el.armory.replaceChildren(...heartRows(v), ...rows);
+    el.armory.replaceChildren(...rows, ...heartRows(v));
   }
 
   /** Heartfall: the Heart socket, first in the armoury: the Hearts brought home, one of them set (ui/anomalyText.js heartSocketText). */
@@ -964,6 +1276,9 @@ export function createSanctuaryPanel(el, handlers) {
   function render() {
     const v = handlers.view();
     const r = v.report;
+    const gained = arrivalRewards(r);
+    el.arrivalYield.hidden = !gained;
+    el.arrivalYield.textContent = gained;
     renderScene(v);
     renderStores(v);
     // A new game not yet set out: no report, so the card says where you are, and there is nothing at the hearth.
@@ -977,7 +1292,7 @@ export function createSanctuaryPanel(el, handlers) {
       if (el.arrivalLine) el.arrivalLine.textContent = w.line;
       el.arrivalTiles?.replaceChildren();
       if (el.arrivalReport) el.arrivalReport.hidden = true;
-        renderAfterReport(v);
+      renderAfterReport(v);
       return;
     }
     if (el.arrivalReport) el.arrivalReport.hidden = false;
@@ -1014,7 +1329,7 @@ export function createSanctuaryPanel(el, handlers) {
       } else dd.textContent = row.value;
       return [dt, dd];
     }));
-    el.insight.textContent = describeInsight(r.insight);
+    el.insight.textContent = describeInsight(r.insight, r.homeYield?.insight);
     renderAfterReport(v);
   }
 
@@ -1031,7 +1346,15 @@ export function createSanctuaryPanel(el, handlers) {
       const name = document.createElement('span');
       name.className = 'pack-row__name pack-row__name--small';
       name.textContent = t.short;
+      name.append(rankMarks(u.level, u.max));
       text.append(headlineOf(t.headline, t.glyph), name);
+      const budget = document.createElement('span');
+      budget.className = 'upgrade-budget';
+      budget.textContent = u.cost === null ? 'Fully learned'
+        : u.cost > v.insight ? `${u.cost - v.insight} more insight needed`
+          : `${v.insight - u.cost} insight left after learning`;
+      li.dataset.state = u.cost === null ? 'complete' : u.check.ok ? 'ready' : 'short';
+      text.append(budget);
       li.title = t.about;
       li.append(text);
       // (A price past what you have, and "Learned", are said by the button itself.)
@@ -1044,6 +1367,7 @@ export function createSanctuaryPanel(el, handlers) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'hud-button hud-button--small pack-button';
+      if (u.check.ok) btn.classList.add('hud-button--primary');
       btn.dataset.upgrade = u.id;
       // "Learn" and its price as a chip with insight's mark, like every other cost.
       const [verb, price] = t.button.split(' · ');
@@ -1063,6 +1387,8 @@ export function createSanctuaryPanel(el, handlers) {
     renderLeads(v);
     picker?.render();
     renderStations(v);
+    renderSections();
+    syncModel(v);
     // "Set out", and under it, small, which expedition and from where: one line for the deed, on any screen.
     const said = setOutText(v.next, from && v.starts.find((s) => s.at.q === from.q && s.at.r === from.r)?.name);
     const [deed, ...rest] = said.split(' · ');
@@ -1087,7 +1413,7 @@ export function createSanctuaryPanel(el, handlers) {
    */
   function renderStations(v) {
     const { ready } = stationNeeds(v);
-    const counts = { stone: ready.learn, workbench: ready.research + ready.craft, armoury: ready.temper };
+    const counts = { stone: ready.learn, workbench: ready.build + ready.research + ready.craft, armoury: ready.temper + ready.hone };
     const shownIds = [];
     for (const b of buttons) {
       const id = b.dataset.station;
@@ -1105,9 +1431,24 @@ export function createSanctuaryPanel(el, handlers) {
       if (n > 0) b.dataset.badge = String(n);
       else delete b.dataset.badge;
       b.setAttribute('aria-label', `${stationName(id)}: ${status}`);
+      const link = shortcuts.get(id);
+      b.title = `${stationName(id)} · ${status}`;
+      link.hidden = !shown;
+      link.setAttribute('aria-current', String(open === id));
+      link.title = `${stationName(id)} · ${status}`;
     }
     // On a phone the stations are a grid two wide (css/sanctuary.css): the last of an odd number takes the row.
     el.dialog.toggleAttribute('data-odd', shownIds.length % 2 === 1);
+    if (el.projects) {
+      el.projects.hidden = !shownIds.includes('workbench') || stage !== 'home';
+      if (!el.projects.hidden) {
+        const sites = v.research.projects.filter((p) => p.def.building);
+        const count = sites.filter((p) => p.level).length;
+        const heading = document.createElement('span');
+        heading.textContent = `Buildings · ${count} of ${sites.length}`;
+        el.projects.replaceChildren(heading, ...sites.map((p) => projectButton(p, false)));
+      }
+    }
     if (open && buttons.find((b) => b.dataset.station === open)?.hidden) closeStation();
     // The one thing to do next, and the light on it.
     guide = stage === 'home' ? nextStep(ready, { shown: shownIds, fresh, next: v.next }) : null;
@@ -1123,6 +1464,12 @@ export function createSanctuaryPanel(el, handlers) {
   /** The stones of the ring: the strip on the card, the marks in the scene (those still waiting on the rite stay dark), and the gate's road ahead. */
   function renderSaga(v) {
     const stones = (v.saga ?? []).map((x) => ({ id: x.id, lit: x.lit && !pendingStones.includes(x.id) }));
+    if (el.objective) {
+      const next = stones.find((x) => !x.lit);
+      const title = document.createElement('h3');
+      title.textContent = next ? stoneName(next.id) : 'The ring is lit';
+      el.objective.replaceChildren(title, next ? STONES[next.id].deed : 'Every stone remembers a deed.');
+    }
     for (const x of stones) {
       const m = markOf(x.id);
       if (!m) continue;
@@ -1200,16 +1547,17 @@ export function createSanctuaryPanel(el, handlers) {
   function renderScene(v) {
     const band = v.banner?.band ?? 0;
     const tools = v.tools ?? [];
+    const buildings = v.buildings ?? [];
     const saga = v.saga ?? [];
     const fire = Math.round((v.fire ?? 0) * 12) / 12;
-    const key = `${band}|${tools.join(',')}|${saga.map((x) => x.id).join(',')}|${fire}|${(v.candles ?? []).length}|${v.heart ?? ''}`;
+    const key = `${band}|${tools.join(',')}|${buildings.join(',')}|${saga.map((x) => x.id).join(',')}|${fire}|${(v.candles ?? []).length}|${v.heart ?? ''}`;
     if (key !== sceneKey) {
       sceneKey = key;
       // (Which stones are lit and which stations lie in shadow are classes, set by `renderSaga` and `renderStations`,
       // so lighting one never draws the scene again.)
-      el.scene.innerHTML = sanctuarySceneMarkup({ band, tools, idPrefix: 'sanctuary', saga: saga.map((x) => ({ id: x.id, lit: false })), fire,
+      el.scene.innerHTML = sanctuarySceneMarkup({ band, tools, buildings, idPrefix: 'sanctuary', saga: saga.map((x) => ({ id: x.id, lit: false })), fire,
         candles: (v.candles ?? []).map((c) => ({ country: c.country, lit: false })), heart: v.heart ?? null });
-      el.scene.setAttribute('aria-label', sceneLabel(tools.map((t) => toolDef(t)?.name ?? t)));
+      el.scene.setAttribute('aria-label', sceneLabel([...tools.map((t) => toolDef(t)?.name ?? t), ...buildings.map((id) => projectDef(id)?.name ?? id)]));
     }
     if (open) el.scene.querySelector(`.ss-station[data-station="${open}"]`)?.classList.add('is-open');
     for (const g of el.scene.querySelectorAll('.ss-station.is-open')) if (g.dataset.station !== open) g.classList.remove('is-open');
@@ -1224,7 +1572,10 @@ export function createSanctuaryPanel(el, handlers) {
     renderBalance(shownInsight ?? v.insight);
     el.balance.setAttribute('aria-label', describeBalance(v.insight));
     const chips = () => storesOf(v).map((s) => {
-      const c = chipNode({ icon: s.key === 'lore' ? undefined : itemIcon(s.key), glyph: s.key === 'lore' ? 'learn' : undefined, text: `${s.label} ${s.count}`, tone: 'plain' });
+      const c = chipNode({ icon: s.key === 'lore' ? undefined : itemIcon(s.key), glyph: s.key === 'lore' ? 'learn' : undefined, text: String(s.count), tone: 'plain' });
+      c.querySelector('.chip__text').prepend(Object.assign(document.createElement('span'), { className: 'store-name', textContent: s.label + ' ' }));
+      c.setAttribute('aria-label', `${s.label} ${s.count}`);
+      c.title = `${s.label} ${s.count}`;
       c.dataset.key = s.key;
       return c;
     });
@@ -1232,7 +1583,11 @@ export function createSanctuaryPanel(el, handlers) {
     if (el.stationStores) {
       const show = open === 'workbench' || open === 'armoury' || open === 'stone';
       el.stationStores.hidden = !show;
-      if (show) el.stationStores.replaceChildren(...(open === 'stone' ? [el.balance.cloneNode(true)] : chips()));
+      if (show) {
+        const balance = el.balance.cloneNode(true);
+        balance.removeAttribute('id');
+        el.stationStores.replaceChildren(balance, ...(open === 'stone' ? [] : chips()));
+      }
     }
   }
 
@@ -1279,12 +1634,17 @@ export function createSanctuaryPanel(el, handlers) {
 
   return {
     /** Open on the latest report (main.js, after a return or a defeat). */
+    prepare() { cairn?.prepare(); },
     show() {
       armed = null;
       el.message.textContent = '';
       picker?.reset();
       const opening = !el.dialog.open;
       if (opening) {
+        choices.clear();
+        selectedPlot = null;
+        selectedTool = null;
+        pendingSalvage = null;
         // Every return arrives at the stones, with the arrival card up.
         open = null;
         el.station.hidden = true;
@@ -1298,6 +1658,7 @@ export function createSanctuaryPanel(el, handlers) {
       if (opening) {
         up = true;
         el.dialog.showModal();
+        cairn?.show();
         arrive(el.arrivalTiles);
       }
       // Coming home, the way on is Continue; otherwise it is Set out. (Focused without scrolling to it.)
@@ -1308,6 +1669,7 @@ export function createSanctuaryPanel(el, handlers) {
       cancelAnimationFrame(counting);
       counting = 0;
       up = false;
+      cairn?.hide();
       if (el.dialog.open) el.dialog.close();
     },
     get open() {
