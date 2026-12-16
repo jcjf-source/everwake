@@ -245,18 +245,15 @@ export function createHud(el, handlers) {
       document.getElementById('turn-banner')?.classList.remove('is-shown');
     },
     /**
-     * Keep the complete clock line in reading order. Show the country and
-     * expedition together on the plaque, with the turn by the Wake.
+     * The expedition and turn ("Expedition 2 · turn 14"). Its two halves are their own spans; the panel
+     * shows the expedition only (the turn is on its chip by the Wake: showTurn), and the whole is read out.
      */
     showClock(text) {
       if (el.clock.textContent === text) return;
       const [what, ...rest] = text.split(' · ');
       if (!rest.length || typeof document === 'undefined') { el.clock.textContent = text; return; }
       const span = (cls, t) => { const s = document.createElement('span'); s.className = cls; s.textContent = t; return s; };
-      const words = [span('hud-clock__what', what)];
-      if (rest.length > 1) words.push(span('hud-clock__sep', ' · '), span('hud-clock__expedition', rest.shift()));
-      words.push(span('hud-clock__sep', ' · '), span('hud-clock__turn', rest.join(' · ')));
-      el.clock.replaceChildren(...words);
+      el.clock.replaceChildren(span('hud-clock__what', what), span('hud-clock__sep', ' · '), span('hud-clock__turn', rest.join(' · ')));
     },
     /**
      * Carried resources: `[{ id, name, count }]`, each its small drawing

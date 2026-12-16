@@ -146,7 +146,7 @@
     </div>
 
     <header class="hud-top">
-      <h1 class="sr-only">Everwake</h1>
+      <h1 class="hud-title">Everwake</h1>
       <div class="hud-actions">
         <button type="button" id="seed-button" class="hud-button hud-button--menu"
                 aria-haspopup="dialog" aria-label="Menu: world, save and settings" title="Menu: world, save and settings">
@@ -158,6 +158,22 @@
         </button>
       </div>
     </header>
+
+    <!-- The way to the place tracked in the atlas (main.js showTrail): the needle turns with the map. -->
+    <div id="trail" class="trail" hidden>
+      <button class="trail__target" type="button" aria-haspopup="dialog" title="Open the atlas">
+        <svg class="trail__dial" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
+          <circle class="trail__rim" cx="24" cy="24" r="21" stroke-width="1.5"/>
+          <circle class="trail__marks" cx="24" cy="24" r="17" stroke-width="2" stroke-dasharray="1.5 11.85" stroke-dashoffset="0.75"/>
+          <g class="trail__needle">
+            <path class="trail__to" d="M24 6L30 28L24 24L18 28Z"/>
+            <path class="trail__from" d="M24 41L20 27L24 29L28 27Z"/>
+          </g>
+        </svg>
+        <span><strong></strong><small></small></span>
+      </button>
+      <button class="trail__clear" type="button" aria-label="Stop tracking" title="Stop tracking">×</button>
+    </div>
 
     <nav class="hud-zoom" aria-label="View controls">
       <button type="button" id="zoom-in" class="hud-button hud-button--icon" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -263,21 +279,8 @@
       <p id="selection-readout" class="hud-readout" aria-live="polite"></p>
     </div>
 
+    <!-- What is known of a hex, by the pointer over it or the finger held on it (ui/fieldNote.js). -->
     <aside id="field-note" class="field-note" hidden><strong></strong><span></span></aside>
-    <div id="trail" class="trail" hidden>
-      <button class="trail__target" type="button" aria-haspopup="dialog" title="Open the atlas">
-        <svg class="trail__dial" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-          <circle cx="24" cy="24" r="21" stroke="#d9ae67" stroke-width="1"/>
-          <circle cx="24" cy="24" r="18" stroke="#f6dc9e" stroke-dasharray="1 3.712"/>
-          <g class="trail__needle">
-            <path d="M24 6L30 28L24 24L18 28Z" fill="#ffdc84"/>
-            <path d="M24 41L20 27L24 29L28 27Z" fill="#af713d"/>
-          </g>
-        </svg>
-        <span><strong></strong><small></small></span>
-      </button>
-      <button class="trail__clear" type="button" aria-label="Stop tracking" title="Stop tracking">×</button>
-    </div>
     <!-- A fall (render/fall.js): the edges darken as the camera closes in, then the screen goes dark. -->
     <div id="fall-veil" class="fall-veil" hidden></div>
     <!-- Going into a cave and coming out (ui/caveVeil.js): the dark between, the cave's name on it, and the light opening from the lantern. -->
